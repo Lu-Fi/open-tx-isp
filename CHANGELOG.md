@@ -10,6 +10,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `private_raw_mutex_init` and `private_init_waitqueue_head` took no argument and did nothing (tx_isp_fs_probe, vic/csi probe, tuning init passed a stale a0). They now tail-call `__mutex_init` / `__init_waitqueue_head`, and every caller passes the stock object (vic +644/+688, csi +576, tuning +0x68, fs queue +4 / +0x20c, channel +0x2d4). Mutex lock/unlock stay stubs (separate finding).
 - `func_gauss_local` (stock 0x56fd0, was `return 0`) computes the 24 local-light weights of the channel's soft block (+136) with the oracle-proven `t40_adr_gauss_local` (openimp #1422); `adr_gauss_local` is now the same table as `t40_adr_gauss_w`. `tisp_adr_sec_init` and `subsection_up` (stock 0x57c44 / 0x5a2d0, empty stubs, no caller) removed (openimp #1527). `tisp_wdr_get_data` stays open.
 - Guard `tests/check_t40_wrappers_1525.sh --mutate` (make `t40_wrappers_1525_check`); fails on the old source. check-soc t40: only the wrappers, their callers and the three new functions differ (layout-shifted .bss/.LC numbers masked).
+## 2026-12-18: T30 translation round, batch 1: 7 functions readable, bit-exact (openimp #539)
+
+- `driver/t30`: `sensor_set_mode` (structured, no gotos; the OEM reuses the first argument for the core pointer, kept as the `core` parameter; named views for the core and sensor-attribute words), `sharpening_initialize` (named row accessor), `flash_processing`, `tx_isp_t30_core_direct_report` + `tx_isp_t30_ispcore_stream_off` (frame DMA writer registers named after the vendor SDK), `tx_isp_ncu_show`, `isp_info_show` (stab fields via `offsetof`, `m->private`). `check-soc t30` 860 SAME.
+- `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
 ## 2026-12-18: T30 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)

@@ -12127,7 +12127,7 @@ _Static_assert(__builtin_offsetof(struct tx_isp_t30_info_sensor_view,
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a7bc origin=model_output original=isp_info_show */
 int32_t isp_info_show(struct seq_file *m)
 {
-	void *priv = *(void **)((char *)m + 0x3c);
+	void *priv = m->private;
 	void *sensor;
 	int32_t total;
 	uint32_t cmd_val;
@@ -12220,9 +12220,9 @@ int32_t isp_info_show(struct seq_file *m)
 		if ((uint32_t)priv >= 0xfffff001u)
 			priv = NULL;
 		else
-			/* #464, OEM 0xa800: the ISP core device is module+0xd4
+			/* #464, OEM 0xa800: the ISP core device is the module's dev_priv
 			 * (dev_priv); the lift read a mislabelled relocation. */
-			priv = *(void **)((char *)priv + 0xd4);
+			priv = *(void **)((char *)priv + T30_NCUS_NCU);	/* dev_priv */
 	}
 	sensor = priv;
 
@@ -12289,8 +12289,10 @@ int32_t isp_info_show(struct seq_file *m)
 		val_78 = cmd_val;
 
 		apical_api_calibration(0x58, 1, &cal_byte, 1, &cal_int);
-		/* #202 symval: OEM ko 0xab1c..0xab24 sums lbu 28/30/32(stab) (s8 = stab, 0xaaec); the lift read cal_byte+0/2/4, i.e. the stack past a 1-byte local */
-		exp_val = math_exp2(stab[0x1c] + stab[0x1e] + stab[0x20], 5, 8);
+		/* #202 symval: OEM ko 0xab1c..0xab24 sums the bytes stab+28/30/32 (stab loaded at 0xaaec); the lift read cal_byte+0/2/4, i.e. the stack past a 1-byte local */
+		exp_val = math_exp2(stab[offsetof(struct stab_t, global_sensor_analog_gain)] +
+				   stab[offsetof(struct stab_t, global_sensor_digital_gain)] +
+				   stab[offsetof(struct stab_t, global_isp_digital_gain)], 5, 8);
 
 		/* #464: name_ptr is a char **; dereference it once for the name. */
 		sensor_name =
@@ -12300,7 +12302,7 @@ int32_t isp_info_show(struct seq_file *m)
 			"";
 		sensor_w = ((struct tx_isp_t30_info_sensor_view *)sensor)->width;
 		sensor_h = ((struct tx_isp_t30_info_sensor_view *)sensor)->height;
-		integ_time = *(uint16_t *)(stab + 0x18);	/* OEM abe4 lhu a2,24(s8), s8 = stab (#371) */
+		integ_time = *(uint16_t *)(stab + offsetof(struct stab_t, global_integration_time));	/* OEM abe4 (#371) */
 		isp_top = APICAL_READ_32(0x40);
 
 		total += ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("Software Version : %s\n"), (uintptr_t)("H20190523a"));
@@ -12554,18 +12556,32 @@ int64_t ispcore_frame_channel_streamoff_isra_0(uintptr_t a0) __asm__("ispcore_fr
 /* Direct (bypass) writer counters, see tx_isp_t30_core_direct_irq(). */
 static u32 tx_isp_t30_direct_stat[8];
 
+/* Apical frame DMA writer, one block per output channel (vendor SDK tx-isp-core.c):
+ * Y writer at +0x00, UV writer at +0x80 with the same layout. */
+enum {
+	T30_DMAW_BASE = 0xb00,
+	T30_DMAW_STRIDE = 0x100,
+	T30_DMAW_UV = 0x80,
+	T30_DMAW_PRIMARY = 0x00,	/* format; bit 9 = write enable */
+	T30_DMAW_BANK0 = 0x08,		/* bank 0 address (bank n at +4n) */
+	T30_DMAW_BANK1 = 0x0c,
+	T30_DMAW_BANK_CTL = 0x1c,	/* max bank; 0x08 = AXI port off + frame write cancel */
+	T30_DMAW_LINEOFFSET = 0x20,
+	T30_DMAW_STATUS = 0x24,		/* bits 8..10 current bank, bit 16 busy */
+};
+
 static void tx_isp_t30_core_direct_report(const char *when, int index)
 {
-	u32 base = 0xb00 + index * 0x100;
+	u32 base = T30_DMAW_BASE + index * T30_DMAW_STRIDE;
 
 	pr_debug("tx-isp-t30: direct ch=%d %s irq fs=%u fe=%u fr=%u ds=%u filled=%u done=%u nobank=%u ch1ev=%u wr=%08x ctl=%08x banks=%08x b0=%08x b1=%08x\n",
 	       index, when, tx_isp_t30_direct_stat[0], tx_isp_t30_direct_stat[1],
 	       tx_isp_t30_direct_stat[2], tx_isp_t30_direct_stat[3],
 	       tx_isp_t30_direct_stat[4], tx_isp_t30_direct_stat[5],
 	       tx_isp_t30_direct_stat[6], tx_isp_t30_direct_stat[7],
-	       APICAL_READ_32(base),
-	       APICAL_READ_32(base + 0x24), APICAL_READ_32(base + 0x1c),
-	       APICAL_READ_32(base + 0x08), APICAL_READ_32(base + 0x0c));
+	       APICAL_READ_32(base + T30_DMAW_PRIMARY),
+	       APICAL_READ_32(base + T30_DMAW_STATUS), APICAL_READ_32(base + T30_DMAW_BANK_CTL),
+	       APICAL_READ_32(base + T30_DMAW_BANK0), APICAL_READ_32(base + T30_DMAW_BANK1));
 }
 
 static int tx_isp_t30_ispcore_stream_off(struct tx_isp_t30_subdev_pad *pad)
@@ -12610,16 +12626,16 @@ static int tx_isp_t30_ispcore_stream_off(struct tx_isp_t30_subdev_pad *pad)
 			pr_err("tx-isp-t30: LFB close handshake timed out\n");
 	}
 
-	base = 0xb00 + chan->index * 0x100;
+	base = T30_DMAW_BASE + chan->index * T30_DMAW_STRIDE;
 	switch (chan->fmt.pix.pixelformat) {
 	case V4L2_PIX_FMT_NV12:
 	case V4L2_PIX_FMT_NV21:
 		for (retry = 100000;
-		     retry && (APICAL_READ_32(base + 0xa4) & BIT(16)); retry--)
+		     retry && (APICAL_READ_32(base + T30_DMAW_UV + T30_DMAW_STATUS) & BIT(16)); retry--)
 			cpu_relax();
-		value = APICAL_READ_32(base + 0x80) & ~BIT(9);
-		APICAL_WRITE_32(base + 0x80, value);
-		APICAL_WRITE_32(base + 0x9c, 0x08);
+		value = APICAL_READ_32(base + T30_DMAW_UV + T30_DMAW_PRIMARY) & ~BIT(9);
+		APICAL_WRITE_32(base + T30_DMAW_UV + T30_DMAW_PRIMARY, value);
+		APICAL_WRITE_32(base + T30_DMAW_UV + T30_DMAW_BANK_CTL, 0x08);
 		/* OEM fall-through disables the Y writer too. */
 	case V4L2_PIX_FMT_YUYV:
 	case V4L2_PIX_FMT_UYVY:
@@ -12629,11 +12645,11 @@ static int tx_isp_t30_ispcore_stream_off(struct tx_isp_t30_subdev_pad *pad)
 	case V4L2_PIX_FMT_BGR32:
 	default:
 		for (retry = 100000;
-		     retry && (APICAL_READ_32(base + 0x24) & BIT(16)); retry--)
+		     retry && (APICAL_READ_32(base + T30_DMAW_STATUS) & BIT(16)); retry--)
 			cpu_relax();
-		value = APICAL_READ_32(base) & ~BIT(9);
-		APICAL_WRITE_32(base, value);
-		APICAL_WRITE_32(base + 0x1c, 0x08);
+		value = APICAL_READ_32(base + T30_DMAW_PRIMARY) & ~BIT(9);
+		APICAL_WRITE_32(base + T30_DMAW_PRIMARY, value);
+		APICAL_WRITE_32(base + T30_DMAW_BANK_CTL, 0x08);
 		break;
 	}
 
@@ -16012,83 +16028,72 @@ struct tx_isp_t30_sensor_mode_info {
 	u32 field_2c;		/* 0x2c: sensor attr +110 */
 };
 
+/* Core fields read by sensor_set_mode (ispcore object). */
+struct tx_isp_t30_mode_core_view {
+	uint8_t pad_000[0x7c];
+	uint32_t notify;		/* 0x7c: int (*)(core, cmd, arg) */
+	uint8_t pad_080[0xec - 0x80];
+	uint32_t width;			/* 0xec: sensor output width */
+	uint32_t height;		/* 0xf0: sensor output height */
+	uint8_t pad_0f4[0x120 - 0xf4];
+	uint32_t attr;			/* 0x120: sensor attributes */
+};
+
+/* Sensor attribute words copied into the mode report (offsets as in the OEM loads). */
+struct tx_isp_t30_mode_attr_view {
+	uint8_t pad_00[0x68];
+	uint16_t attr_68;		/* 0x68 -> report +0x20 */
+	uint8_t pad_6a[0x6e - 0x6a];
+	uint16_t attr_6e;		/* 0x6e -> report +0x2c */
+	uint8_t pad_70[0x74 - 0x70];
+	uint16_t attr_74;		/* 0x74 -> report +0x02 */
+	uint16_t attr_76;		/* 0x76 -> report +0x04 */
+	uint16_t attr_78;		/* 0x78 -> report +0x24 and +0x28 */
+};
+
+#define T30_MODE_CORE(f) offsetof(struct tx_isp_t30_mode_core_view, f)
+#define T30_MODE_ATTR(f) offsetof(struct tx_isp_t30_mode_attr_view, f)
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b54 origin=fragment_seed original=sensor_set_mode */
-uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
+uint32_t sensor_set_mode(uint32_t core, uint32_t mode, uintptr_t out_addr)
 {
     /* beyond vendor (user OK 2026-12-13): the vendor writes only the low byte of this word and the
      * sensor RESIZE handlers read all of it; we send a fully defined value. */
-    uint32_t local_10 = 0;
+    uint32_t sel = 0;
     int32_t (*notify)(void *, uint32_t, void *);
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    struct tx_isp_t30_sensor_mode_info *out;
+    char *attr;
+    uint32_t val;
 
-    local_10 = 1;
-    a0 = *(uint32_t *)((char *)((char *)&ispcore));
-    s2 = *(uint32_t *)((char *)a0 + 288);
-    s1 = a1;
+    sel = 1;
+    /* the OEM ignores the first argument and reuses it for the core pointer */
+    core = *(uint32_t *)&ispcore;
+    attr = *(char **)((char *)core + T30_MODE_CORE(attr));	/* sensor attributes, loaded before the NULL test as in the OEM */
+    out = (struct tx_isp_t30_sensor_mode_info *)out_addr;
 
-    s0 = a2;
-    if (LIFT_LIKELY(a1 != 1)) {
-
-        if (a1 != 0) { goto sensor_set_mode0x8c; }
-
-        local_10 = 2;	/* mode 0 selects 2, mode 1 keeps 1 */
-
+    if (LIFT_LIKELY(mode != 1)) {
+        if (mode != 0)
+            return printk("^^^ %s mode(%d) is invalid! ^^^\n", "sensor_set_mode", mode);
+        sel = 2;	/* mode 0 selects 2, mode 1 keeps 1 */
     }
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)a0 + 124);
-
-        if (v0 == 0) { goto sensor_set_mode0x70; }
-
-        local_18 = a0;
+    if (LIFT_LIKELY(core != 0)) {
+        notify = *(int32_t (**)(void *, uint32_t, void *))((char *)core + T30_MODE_CORE(notify));
         /* OEM: core->notify(core, 0x200000b, &mode), vendor 0x10bb4 (jalr) */
-        notify = (int32_t (*)(void *, uint32_t, void *))(uintptr_t)v0;
-        v0 = (uintptr_t *)(uintptr_t)notify((void *)a0, 0x200000b, &local_10);
-
-        a0 = local_18;
-        if (v0 == 0) { goto sensor_set_mode0xc4; }
-
+        if (notify != 0 && notify((void *)core, 0x200000b, &sel) == 0) {
+            out->field_06 = *(uint32_t *)((char *)core + T30_MODE_CORE(width));
+            out->field_08 = *(uint32_t *)((char *)core + T30_MODE_CORE(height));
+            out->field_02 = *(uint16_t *)(attr + T30_MODE_ATTR(attr_74));
+            out->field_04 = *(uint16_t *)(attr + T30_MODE_ATTR(attr_76));
+            out->field_20 = *(uint16_t *)(attr + T30_MODE_ATTR(attr_68));
+            out->field_24 = *(uint16_t *)(attr + T30_MODE_ATTR(attr_78));
+            out->field_28 = *(uint16_t *)(attr + T30_MODE_ATTR(attr_78));
+            val = *(uint16_t *)(attr + T30_MODE_ATTR(attr_6e));
+            out->mode = mode;
+            out->field_2c = val;
+            return val;
+        }
     }
-sensor_set_mode0x70:
-    v0 = (uintptr_t *)(uintptr_t)printk("%s", "Failed to set sensor mode!!!\n");
-
-    goto sensor_set_mode0xb0;
-
-sensor_set_mode0x8c:
-    v0 = (uintptr_t *)(uintptr_t)printk("^^^ %s mode(%d) is invalid! ^^^\n", "sensor_set_mode", a1);
-
-sensor_set_mode0xac:
-    return (uint32_t)v0;
-
-sensor_set_mode0xb0:
-    return (uint32_t)v0;
-
-sensor_set_mode0xc4:
-    v0 = *(uint32_t *)((char *)a0 + 236);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_06 = v0;
-    v0 = *(uint32_t *)((char *)a0 + 240);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_08 = v0;
-    v0 = *(uint16_t *)((char *)s2 + 116);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_02 = v0;
-    v0 = *(uint16_t *)((char *)s2 + 118);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_04 = v0;
-    v0 = *(uint16_t *)((char *)s2 + 104);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_20 = v0;
-    v0 = *(uint16_t *)((char *)s2 + 120);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_24 = v0;
-    v0 = *(uint16_t *)((char *)s2 + 120);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_28 = v0;
-    v0 = *(uint16_t *)((char *)s2 + 110);
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->mode = s1;
-
-    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_2c = v0;
-    goto sensor_set_mode0xac;
-
-    return (uint32_t)v0;
+    return printk("%s", "Failed to set sensor mode!!!\n");
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010c60 origin=model_output original=sensor_read_black_pedestal */
@@ -16840,20 +16845,20 @@ int tx_isp_ncu_show(struct seq_file *m)
 		goto out;
 
 	flags = arch_local_irq_save();
-	T30_GP_PREEMPT() += 1;	/* OEM gp+20 (#371) */
+	T30_GP_PREEMPT() += 1;	/* OEM preempt_count at thread_info+20 (#371) */
 
 	iter = *(void **)((char *)ncu + T30_NCUD_INFIFO);
-	end = (char *)ncu + 0x194;
+	end = (char *)ncu + T30_NCUD_INFIFO;	/* list head */
 	while (iter != end) {
-		/* OEM 0x12630 lw a2,8(s5): the entry's buffer address, not the list link (#377) */
+		/* OEM 0x12630 prints the entry's buffer address (+8), not the list link (#377) */
 		result = (uintptr_t)result + seq_printf(m, "infifo addr: 0x%08x\n",
-				     *(uint32_t *)((char *)iter + 8));
+				     *(uint32_t *)((char *)iter + T30_NCU_ENTRY_ADDR));
 		iter = *(void **)iter;
 	}
 
 	cur = *(void **)((char *)ncu + T30_NCUD_CUR);
 	if (cur != NULL)
-		inbuf = *(uint32_t *)((char *)cur + 8);
+		inbuf = *(uint32_t *)((char *)cur + T30_NCU_ENTRY_ADDR);
 	else
 		inbuf = 0;
 
@@ -37738,7 +37743,10 @@ int32_t setup_parameters_to_default(uintptr_t fsm_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035f08 origin=model_output original=sharpening_initialize */
-uint32_t sharpening_initialize(int32_t *arg1)
+/* Packed sharpening rows are { u16 gain, u16 value }: value of row n. */
+#define T30_SHARP_ROW_VALUE(tab, row) (*(uint16_t *)((char *)((uintptr_t)(tab) + ((row) << 2)) + 2))
+
+uint32_t sharpening_initialize(int32_t *ctx)
 {
 	enum {
 		CALIBRATION_GAMMA_LINEAR = 0xb,
@@ -37754,7 +37762,7 @@ uint32_t sharpening_initialize(int32_t *arg1)
 		SHARPENING_UN_DIRECTIONAL_NATIVE = 0x49,
 		SHARPENING_UN_DIRECTIONAL_FS_LIN = 0x4a,
 	};
-	struct t20_fsm_sharpening *sharp = (struct t20_fsm_sharpening *)arg1;
+	struct t20_fsm_sharpening *sharp = (struct t20_fsm_sharpening *)ctx;
 	struct t20_isp_ctx *isp = sharp->hdr.isp;
 	struct stab_t *system;
 	uint8_t wdr_mode = isp->general.wdr_mode;
@@ -37803,54 +37811,54 @@ uint32_t sharpening_initialize(int32_t *arg1)
 	if (result == 1) {
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_FS_HDR);
 		system = (struct stab_t *)stab;
-		system->global_maximum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_FS_HDR);
 		rows = _GET_ROWS(SHARPENING_DIRECTIONAL_FS_HDR);
-		system->global_minimum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		system->global_minimum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_FS_HDR);
-		system->global_maximum_un_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_un_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_FS_HDR);
 		rows = _GET_ROWS(SHARPENING_UN_DIRECTIONAL_FS_HDR);
-		result = (uint32_t)(uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		result = (uint32_t)(uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		system->global_minimum_un_directional_sharpening = (uint8_t)result;
 	} else if (result == 0) {
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_LINEAR);
 		system = (struct stab_t *)stab;
-		system->global_maximum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_LINEAR);
 		rows = _GET_ROWS(SHARPENING_DIRECTIONAL_LINEAR);
-		system->global_minimum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		system->global_minimum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_LINEAR);
-		system->global_maximum_un_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_un_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_LINEAR);
 		rows = _GET_ROWS(SHARPENING_UN_DIRECTIONAL_LINEAR);
-		result = (uint32_t)(uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		result = (uint32_t)(uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		system->global_minimum_un_directional_sharpening = (uint8_t)result;
 	} else if (result == 2) {
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_NATIVE);
 		system = (struct stab_t *)stab;
-		system->global_maximum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_NATIVE);
 		rows = _GET_ROWS(SHARPENING_DIRECTIONAL_NATIVE);
-		system->global_minimum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		system->global_minimum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_NATIVE);
-		system->global_maximum_un_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_un_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_NATIVE);
 		rows = _GET_ROWS(SHARPENING_UN_DIRECTIONAL_NATIVE);
-		result = (uint32_t)(uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		result = (uint32_t)(uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		system->global_minimum_un_directional_sharpening = (uint8_t)result;
 	} else if (result == 3) {
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_FS_LIN);
 		system = (struct stab_t *)stab;
-		system->global_maximum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_DIRECTIONAL_FS_LIN);
 		rows = _GET_ROWS(SHARPENING_DIRECTIONAL_FS_LIN);
-		system->global_minimum_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		system->global_minimum_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		entry = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_FS_LIN);
-		system->global_maximum_un_directional_sharpening = (uint8_t)(*(uint16_t *)((char *)entry + 2));
+		system->global_maximum_un_directional_sharpening = (uint8_t)(T30_SHARP_ROW_VALUE(entry, 0));
 		entry2 = (int32_t *)_GET_MOD_ENTRY16_PTR(SHARPENING_UN_DIRECTIONAL_FS_LIN);
 		rows = _GET_ROWS(SHARPENING_UN_DIRECTIONAL_FS_LIN);
-		result = (uint32_t)(uint8_t)(*(uint16_t *)((char *)((uintptr_t)entry2 + ((rows - 1) << 2)) + 2));
+		result = (uint32_t)(uint8_t)(T30_SHARP_ROW_VALUE(entry2, rows - 1));
 		system->global_minimum_un_directional_sharpening = (uint8_t)result;
 	}
 
@@ -38208,7 +38216,7 @@ int32_t flash_processing(int32_t *ctx)
     struct t20_fsm_flash *fl = (struct t20_fsm_flash *)ctx;
     uint8_t state = fl->state;
     int32_t *result;
-    struct t20_isp_ctx *s1;
+    struct t20_isp_ctx *ictx;
     struct stab_t *system;
     uint8_t phase;
     int32_t *cur;
@@ -38238,21 +38246,21 @@ int32_t flash_processing(int32_t *ctx)
         return write_to_flash_output_port(0);
     }
 
-    s1 = (struct t20_isp_ctx *)*(int32_t **)ctx;
+    ictx = (struct t20_isp_ctx *)*(int32_t **)ctx;
     phase = *((uint8_t *)ctx + 0x11);	/* #463: phase byte +0x11 (vendor 3619c lbu 17(a0)), not +0x14 */
 
     if (phase == 0) {
         fl->sequence_step = 1;
-        fl->ref_val = s1->ae.exposure_log2;
+        fl->ref_val = ictx->ae.exposure_log2;
         system = (struct stab_t *)stab;
         system->global_manual_awb = 1;
-        s1->awb.ccm_transition_steps = 1;
-        s1->awb.light_source_hold_frames = 1;
+        ictx->awb.ccm_transition_steps = 1;
+        ictx->awb.light_source_hold_frames = 1;
         write_to_flash_output_port(1);
         fl->count = 0;
-        result = s1->ae.exposure_log2;
+        result = ictx->ae.exposure_log2;
     } else if (phase == 1) {
-        cur = s1->ae.exposure_log2;
+        cur = ictx->ae.exposure_log2;
         prev = fl->ref_val;
         diff1 = (uintptr_t)cur - (uintptr_t)prev;
         sign1 = diff1 >> 31;
@@ -38281,23 +38289,23 @@ int32_t flash_processing(int32_t *ctx)
             system->global_awb_red_gain = new1;
             system->global_awb_blue_gain = new2;
             fl->sequence_step = 2;
-            result = s1->ae.exposure_log2;
+            result = ictx->ae.exposure_log2;
         } else {
-            result = s1->ae.exposure_log2;
+            result = ictx->ae.exposure_log2;
         }
     } else if (phase < 6) {
         fl->count += 1;
         fl->sequence_step = phase + 1;
-        result = s1->ae.exposure_log2;
+        result = ictx->ae.exposure_log2;
     } else {
         system = (struct stab_t *)stab;
         system->global_manual_awb = 0;
         fl->sequence_step = 0;
-        s1->awb.ccm_transition_steps = 0x23;
-        s1->awb.light_source_hold_frames = 0xf;
+        ictx->awb.ccm_transition_steps = 0x23;
+        ictx->awb.light_source_hold_frames = 0xf;
         apical_isp_raise_event(fl->hdr.isp, 10);
         write_to_flash_output_port(0);
-        result = s1->ae.exposure_log2;
+        result = ictx->ae.exposure_log2;
     }
 
     fl->last_val = result;

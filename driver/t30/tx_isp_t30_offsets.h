@@ -184,5 +184,6 @@
 #define T30_NCUD_DONE_LO	0x1c0
 #define T30_NCUD_DONE_HI	0x1c4
 #define T30_NCUD_RESET_CNT	0x1c8
+#define T30_NCU_ENTRY_ADDR	0x08	/* NCU fifo entry: buffer address after the list link */
 
 #endif
