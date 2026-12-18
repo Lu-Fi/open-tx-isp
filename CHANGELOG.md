@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T23 de-lift: 7 functions readable, bit-exact (openimp #539)
+
+- `driver/t23`: `isp_vic_interrupt_service_routine`, `isp_irq_handle_body`, `tx_isp_subdev_pipo`, `__vb2_queue_free`, `frame_channel_open`, `tisp_channel_main_attr_set`, `tisp_stream_on`. Interrupt and stream on/off paths: the VIC interrupt routine and the raw pipe setup read their devices through documented views (t23_vic_irq_regs, t23_vic_pipe_device, t23_vic_raw_pipe), the shared interrupt handler and the channel/stream setup use named register, record and attribute offsets, the frame channel open path uses t23_frame_channel_abi / t23_vb2_queue_view. No behaviour change: the compiled functions are identical to the previous build (check-soc 898 SAME).
+
 ## 2026-12-18: T21 de-lift: 2 hard functions readable, bit-exact (openimp #539)
 
 - `driver/t21`: `ispcore_activate_module`, `tx_isp_module_init`. Module activation (clocks, channels, tuning notify, subdevice activate) and module init: struct views instead of raw offsets and word indices. No behaviour change: the compiled functions are identical to the previous build (check-soc 656 SAME).
