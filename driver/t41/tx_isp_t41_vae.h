@@ -97,10 +97,10 @@ VAE_ST(sb, u8, 0)
 #define vd_sh(a, v, pc) (*(u16 *)(uintptr_t)(a) = (u16)(v))
 #define vd_sb(a, v, pc) (*(u8 *)(uintptr_t)(a) = (u8)(v))
 
-/* hi:lo as one u64 (hi in the upper word); x/0 leaves 0 instead of trapping */
+/* hi:lo as one u64 (hi in the upper word); x/0 gives hi=x lo=0 like the XBurst2 divu (openimp #1501) */
 static inline u64 vae_divu(u32 x, u32 y, u32 pc)
 {
-	if (unlikely(!y)) { vae_fault_note(0, pc); return 0; }
+	if (unlikely(!y)) { vae_fault_note(0, pc); return (u64)x << 32; }
 	return ((u64)(x % y) << 32) | (x / y);
 }
 static inline u64 vae_divs(u32 x, u32 y, u32 pc)
