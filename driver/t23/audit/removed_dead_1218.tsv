@@ -1,0 +1,28 @@
+# Removed dead lifted T23 code, round 2 (openimp #539). Columns: function, stock tx-isp-t23.ko address (- = not in the stock ko), removed lines.
+# No caller in any build variant (default, TRACE=y, BRINGUP_PARAMS, LOAD_STATS; no-inline builds emit no symbol), not named by any test/tool.
+# The object file is byte-identical before/after. Restore: git show <commit>^:driver/t23/tx_isp_t23_core.c
+tx_isp_vic_probe	0xde0	58
+isp_vic_cmd_set	0x1c78	686
+tisp_vic_ctrl_ioctl	0x2710	197
+apical_isp_af_hist_s_attr_isra_48	-	184
+isp_frame_done_wait	0x89bc	113
+isp_irq_handle_generated_unused	0xb1f0	196
+proc_ivdc_writel	0xbc40	349
+ivdc_pad_event_handle	0xcedc	526
+tiziano_load_parameters	0x169f4	431
+tisp_init	0x17130	313
+tisp_msca_ch_curve_write_generated_unused	0x18c68	430
+tisp_code_tuning_ioctl	0x1c3a0	802
+JZ_Isp_Awb_Reg2par	0x1e070	46
+tisp_lsc_judge_ct_update_flag	0x216d8	113
+printf_func0	0x44408	76
+tisp_ae1_expt	0x4783c	408
+tiziano_ae_set_hardware_param	0x493b8	60
+tiziano_ae_para_addr	0x496f0	173
+tisp_ae_manual_set	0x4a1b4	164
+tisp_ae_param_array_get	0x4b0fc	181
+tisp_ae_param_array_set	0x4b638	219
+Tiziano_af_fpga	0x4c718	259
+tisp_s_osd_block_attr	0x67a2c	192
+isp_core_cmd_set	0x68968	170
+tx_isp_core_probe	0x6b3b4	106

@@ -1091,3 +1091,14 @@ callers never pass them). Kept although now unreferenced (own hand work or oracl
 still have older dead callers (`tisp_g_ev_attr`, `tisp_awb_get_ct_trend`, `tisp_g_awb_start`,
 `tisp_g_adr_str_internal`, `tisp_g_defog_str_internal`, `tiziano_g_awb_start`).
 Size of tx_isp_t23_core.o: text 590752 -> 580028, data 60045 -> 59101, bss 392884 -> 391796.
+
+## Removed dead lifted code, round 2 (2026-12-18, openimp #539)
+
+25 machine-lifted functions of `tx_isp_t23_core.c` (6501 lines) that no build variant references are removed
+(default, `TX_ISP_T23_TRACE=y`, `TX_ISP_T23_BRINGUP_PARAMS`, `TX_ISP_LOAD_STATS`: builds without inlining emit no
+symbol for them; no test or tool addresses them). List with stock addresses and line counts:
+`audit/removed_dead_1218.tsv`. The object file is byte-identical before and after. Restore a body with
+`git show <commit>^:driver/t23/tx_isp_t23_core.c`. Kept although unreferenced: functions a guard or oracle cuts
+out of the source (`tiziano_ae_params_refresh`, `isp_info_show_isra_1`, the #1315 `*_param_array_get/set` set),
+`tx_isp_open` (named by the unused `tx_isp_fops` table) and `subdev_sensor_ops_set_input` (called, but compiles
+to nothing).
