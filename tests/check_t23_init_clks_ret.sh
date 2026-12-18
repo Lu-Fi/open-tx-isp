@@ -17,7 +17,7 @@ a = s.index('int isp_subdev_init_clks(void *sd, int32_t *clk_table)\n{'); f = s[
 f = re.sub(r'/\*.*?\*/', '', f, flags=re.S)
 k = f.index('"Failed to set %s clock rate'); e = f.index('done_bytes = (uintptr_t)index << 2;', k)
 m = re.search(r'\berr = private_clk_set_rate\(clk, rate\);', f)
-if not m or not re.search(r'\bresult = \(int32_t \*\)\(intptr_t\)err;', f[k:e]) or not re.search(r'\breturn result;', f[e:]):
+if not m or not re.search(r'\bresult = \(int32_t \*\)\(long\)err;', f[k:e]) or not re.search(r'\breturn result;', f[e:]):
     sys.exit("FAIL: T23 isp_subdev_init_clks does not return the clk_set_rate error")
 PY
 }
