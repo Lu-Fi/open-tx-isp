@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T41 core get_fmt vendor-equal (openimp #1517)
+- `ispcore_frame_channel_get_fmt` returns 0 without a memcpy on the NULL-data, NULL-channel and core+444==1 paths like the vendor (`tx-isp-t41.ko` 0x6f1a8..0x6f1f0); it copied 116 bytes from NULL there. Guard `tests/check_t41_get_fmt_1517.sh` (4 paths, 4 mutants); only this function differs in check-soc. Fixes openimp #1517.
+
 ## 2026-12-18: docs round 36
 ## 2026-12-18: T21 de-lift: 4 functions readable (parameter names), bit-exact (openimp #539)
 
