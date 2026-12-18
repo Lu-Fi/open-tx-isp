@@ -10142,7 +10142,7 @@ int32_t isp_core_tuning_event(struct tx_isp_t30_tuning_event_view *tuning,
 	}
 	return ret;
 }
-
+#include "tx_isp_t30_s_ctrl_expr.h"
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006128 origin=model_output original=apical_isp_core_ops_s_ctrl */
 int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 {
@@ -10181,41 +10181,41 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_ae_s_roi"), (uintptr_t)(0x95f));
 				return 0xffffffff;
 			}
-			case 0x8000025: {
-				int32_t *s1 = val;
-				void *s0 = *(void **)(*(void **)(arg1[0] + 0xd4) + 0x120);
-				uint32_t *s2;
-				uint32_t s1_50 = 0;
-				int32_t var_4c = 1;
-				int16_t var_48 = 0;
-				var_2c = 0;
-				if ((((uint32_t)((uintptr_t)s1 + 0xc) | (uint32_t)s1) & (uint32_t)T30_GP_ADDR_LIMIT()) == 0) {
-					__might_sleep("include/linux/kernel.h", 0xc9, 0);
-					copy_from_user(&var_50, (const void __user *)(uintptr_t)((void *)s1), 0xc);
-				}
-				s2 = var_50;
-				if (var_4c != 1 || s2 == 0)
-					goto expr_err;
-				{
-					uint32_t v = *(uint32_t *)(s0 + 0x80);
-					if (v != 0)
-						s1_50 = (uint32_t)(uint16_t)var_48 / v;
-				}
-				{
-					int32_t a2 = (uint32_t)s2 < 1 ? 1 : 0;
-					if (apical_command(1, 0xf, a2, 0, &var_2c) == 0) {
-						if (s2 == 0)
-							return 0;
-						if (apical_command(1, 0x22, s1_50, 0, &var_2c) == 0)
-							return 0;
-					}
-					((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_expr_s_ctrl"), (uintptr_t)(0x8f7));
-					return 0xffffffff;
-				}
-			expr_err:
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d one_line_expr_in_us = %d \n"), (uintptr_t)("apical_isp_expr_s_ctrl"), (uintptr_t)(0x8ec), (uintptr_t)((int32_t)s2));
-				return 0xffffffff;
-			}
+			case 0x8000025:
+				/*
+				 * EXPR_ATTR (openimp #1537): t30_s_ctrl_expr() in
+				 * tx_isp_t30_s_ctrl_expr.h, vendor 0x7f04..0x8004.
+				 *
+				 * The lift copied the 12-byte user struct
+				 * { mode, unit, time } into a 4-byte local (kernel
+				 * stack overwrite) and never read unit/time; it
+				 * also inverted the manual flag (vendor sltu
+				 * a2,zero,s2 = mode != 0) and read the line time
+				 * as u32 (vendor lhu 128(attr)).
+				 *
+				 * User struct (12 bytes, vendor sp+24):
+				 *   +0 u32 mode (0 = auto)
+				 *   +4 u32 unit (1 = us)
+				 *   +8 u16 time
+				 *
+				 * Vendor flow:
+				 *   copy 12 bytes to { mode, unit, time }
+				 *   it = 0; if unit == 1 and mode != 0:
+				 *     line = u16 attr+0x80; line == 0 -> err 0x8ec
+				 *     it = time / line
+				 *   cmd(1, 0x0f, mode != 0) fails -> err 0x8f7
+				 *   mode == 0 -> return 0
+				 *   cmd(1, 0x22, it) fails -> err 0x902, else 0
+				 *
+				 * Kept beyond vendor (BEYOND_VENDOR.md, #1446):
+				 * unit != 1 sends the time unchanged (vendor 0).
+				 * The live EXPR path is tx_isp_t30_tuning_ctl_set
+				 * (tx_isp_t30_tuning_ctl.h), which handles this
+				 * id first; this arm is the vendor fallback.
+				 */
+				return t30_s_ctrl_expr(
+					*(void **)(*(void **)(arg1[0] + 0xd4) + 0x120),
+					(uintptr_t)val);
 			case 0x8000026:
 			case 0x8000027:
 			case 0x800002f:
