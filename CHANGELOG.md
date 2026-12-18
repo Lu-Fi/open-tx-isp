@@ -32,6 +32,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-18: T23: isp_subdev_init_clks returns the clk_set_rate error like the vendor (openimp #539)
+
+- `driver/t23`: when `clk_set_rate` failed, the lifted `isp_subdev_init_clks` left its return value unset (the object returned a stale stack slot); the vendor returns the `clk_set_rate` error. Now the same. Proof: Unicorn oracle `tools/ko_emu/oracle_t23_init_clks.py` (1500 states, 118/118 vendor instructions, 0 mismatches; the old object fails 390 states), source guard `tests/check_t23_init_clks_ret.sh` (+ mutation). Only this function's code changes. Not device-tested (error path).
+
 ## 2026-12-18: T23 de-lift: 10 functions readable (named offsets, real names), bit-exact (openimp #539)
 
 - `driver/t23`: `tisp_msca_para_calc`, `tisp_msca_init_chx_cfg`, `tisp_msca_curve_calc`, `tisp_msca_chx_cfg_load`, `tisp_msca_api_get_fcrop` (record / parameter / register offsets named), `clm_lut2reg`, `vic_sensor_ops_ioctl`, `ispcore_pad_event_handle`, `tx_isp_fs_probe`, `isp_subdev_init_clks` (register-style names replaced, offsets named). No behaviour change: `check-soc t23` 898 SAME.

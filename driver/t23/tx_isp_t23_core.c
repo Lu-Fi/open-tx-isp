@@ -36518,6 +36518,8 @@ int isp_subdev_init_clks(void *sd, int32_t *clk_table)
                         break;
                     } else {
                         ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to set %s clock rate(%ld)\n"), (uintptr_t)(*desc), (uintptr_t)(rate));
+                        /* stock: the clk_set_rate error is the return value (move s1,v0) */
+                        result = (int32_t *)(long)err;
                         done_bytes = (uintptr_t)index << 2;
                     }
                 } else {
