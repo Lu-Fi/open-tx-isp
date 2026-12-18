@@ -20,5 +20,5 @@ tiziano_defog_params_init	s/system_reg_write(reg + 8, t23_defog_pack8(p + n0 + 3
 tiziano_defog_params_init	s/t23_defog_wr_ctl(0x5a60, T23_ADR_D(0x32bc8u), 3, 4);/t23_defog_wr_ctl(0x5a60, T23_ADR_D(0x32bc8u), 3, 3);/
 tiziano_defog_params_init	s/(mp\[2\] \& 1) | (mp\[3\] \& 0xf) << 2/(mp[2] \& 1) | (mp[3] \& 0x1f) << 2/
 tiziano_defog_params_init	s/system_reg_write(0x5a18, (cc\[4\] \& 0xff) | (cc\[9\] \& 0x3f) << 16);/system_reg_write(0x5a18, (cc[4] \& 0xff) | (cc[9] \& 0x3f) << 8);/
-tiziano_defog_params_init	s/system_reg_write(0x5b10, (fp\[1\] \& 0xff) | (fp\[2\] \& 0xff) << 16);/system_reg_write(0x5b10, (fp[0] \& 0xff) | (fp[2] \& 0xff) << 16);/
-tiziano_defog_params_init	s/const uint32_t \*fp = (const uint32_t \*)(uintptr_t)\*T23_ADR_D(0x2f8b4u);/const uint32_t *fp = T23_ADR_D(0x32d60u);/
+tiziano_defog_params_init	s/system_reg_write(0x5b10, (fpga_par\[1\] \& 0xff) | (fpga_par\[2\] \& 0xff) << 16);/system_reg_write(0x5b10, (fpga_par[0] \& 0xff) | (fpga_par[2] \& 0xff) << 16);/
+tiziano_defog_params_init	s/const uint32_t \*fpga_par = (const uint32_t \*)(uintptr_t)\*T23_ADR_D(0x2f8b4u);/const uint32_t *fpga_par = T23_ADR_D(0x32d60u);/

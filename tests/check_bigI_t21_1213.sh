@@ -21,8 +21,8 @@ run21() {
 	need "$1" 'return bhold << 28 | sego << 24 | ewin << 16 | iwin << 8 | bwin;' &&
 	need "$1" 'return wei << 24 | opt << 16 | wei << 8 | opt;' &&
 	need "$1" 'system_reg_write(reg + 4, 400 << 16 | 300);' &&
-	need "$1" 'system_reg_write(reg + 8, mdns_sad_slope(s1 - s2, thres) << 16 | ((s0 - s1) << 3) / 10);' &&
-	need "$1" 'system_reg_write(reg + 12, ((s3 << 3) / 110) << 16 | ((s2 - s3) << 3) / 100);' &&
+	need "$1" 'system_reg_write(reg + 8, mdns_sad_slope(sad1 - sad2, thres) << 16 | ((sad0 - sad1) << 3) / 10);' &&
+	need "$1" 'system_reg_write(reg + 12, ((sad3 << 3) / 110) << 16 | ((sad2 - sad3) << 3) / 100);' &&
 	need "$1" 'mdns_write_pairs(0x1c90, mdns_y_pbt_stren_intp, mdns_y_pbt_npv_array, 32);' &&
 	need "$1" 'mdns_write_pairs(0x1df0, mdns_c_pbt_stren_intp, mdns_c_pbt_npv_array, 32);' &&
 	need "$1" 'defog_write_u16_pairs(0x1380, param_defog_cent5_w_dis_array, 31);' &&
@@ -42,7 +42,7 @@ if [ $mut = 1 ]; then
 	mutant t21 quadreg 's/mdns_write_quads(0x1d04,/mdns_write_quads(0x1d08,/'
 	mutant t21 winshift 's/iwin << 8 | bwin;/iwin << 4 | bwin;/'
 	mutant t21 sadconst 's/400 << 16 | 300/300 << 16 | 400/'
-	mutant t21 slope 's|((s0 - s1) << 3) / 10);|((s0 - s1) << 3) / 100);|'
+	mutant t21 slope 's|((sad0 - sad1) << 3) / 10);|((s0 - s1) << 3) / 100);|'
 	mutant t21 cent5 's/param_defog_cent5_w_dis_array, 31);/param_defog_cent5_w_dis_array, 30);/'
 	mutant t21 soft 's/&defog_fpga_para\[2\]/\&defog_fpga_para[0]/'
 	[ $m = 0 ] || exit 1

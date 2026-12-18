@@ -18,7 +18,7 @@ chk "$core" 't32_hw_mdns_mem_cfg(bi.word1, vi->width, vi->height, isp_memopt);' 
 awk '/^void t32_hw_stream_on\(void\)/{f=1} f&&/t32_dma_addr_guard\(\);/{g=NR} f&&/isp_wr\(0x1040, 1\);/{if(!g){print "check_t32_ipc_dma: zero-address guard not before 0x1040 = 1"; exit 1} exit 0}' "$hw" || fail=1
 # #852: the ISR acknowledges finished register lists at 0x2202c with st[5] (vendor 0xac390), else
 # 0x22014 stays 0x20000 on the silicon; defog stays bypassed until tisp_defog_init is wired (streaks)
-chk "$hw" 'isp_wr(T32_RDMA_IRQ_CLR, s4);' "T32 ISR: 0x2202c = st[5] (list done acknowledge, #852)"
+chk "$hw" 'isp_wr(T32_RDMA_IRQ_CLR, sta4);' "T32 ISR: 0x2202c = st[5] (list done acknowledge, #852)"
 chk "$hw" 't32_defog_unwired_bypass();' "T32 defog bypass when the defog path did not attach (#852)"
 # #854: tisp_defog_init at stream-on, bit 10 in the block dispatch, the bypass only without it (else no defog)
 chk "$hw" 't32_defog_attach(bin, bytes, width, height);' "T32 tisp_defog_init at stream-on (#854)"

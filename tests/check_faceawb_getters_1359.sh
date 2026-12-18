@@ -26,8 +26,8 @@ run() {
 		|| { echo "$F: T32 face AWB set is not recorded"; return 1; }
 	echo "$s32" | grep -q 't32_awb_api_set_face(&c, ch, in, tb_awb_face_pos, &c);' \
 		|| { echo "$F: T32 face AWB set skips tisp_awb_api_set_face"; return 1; }
-	fn "$b" 'static void tb_awb_face_pos(void *priv, u32 ch, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5)' \
-		| grep -q 't32_awb_face_pos(priv, a1, a2, a3, a4, a5, tb_awb_face_wr, tb_awb_face_trig, NULL);' \
+	fn "$b" 'static void tb_awb_face_pos(void *priv, u32 ch, u32 flag, u32 face_x0, u32 face_x1, u32 face_y0, u32 face_y1)' \
+		| grep -q 't32_awb_face_pos(priv, flag, face_x0, face_x1, face_y0, face_y1, tb_awb_face_wr, tb_awb_face_trig, NULL);' \
 		|| { echo "$F: T32 tisp_awb_face_pos not called"; return 1; }
 	grep -q 'static void tb_awb_face_wr(void \*p, u32 reg, u32 val) { t32_hw_wr(reg, val); }' "$b" \
 		&& grep -q 'static void tb_awb_face_trig(void \*p, u32 kind, u32 arg) { t32_hw_wr(T32_AWB_TRIG, 1); }' "$b" \
