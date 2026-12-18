@@ -7391,7 +7391,7 @@ int32_t tisp_hardware_reg_refresh(uintptr_t a0);
 int32_t tisp_push_frame_count(int32_t arg1);
 int32_t tisp_event_init(uint32_t channel);
 int32_t tisp_event_set_cb(int32_t arg1, int32_t arg2, int32_t arg3);
-int64_t tisp_event_push(uint32_t a0, uintptr_t a1);
+int64_t tisp_event_push(uint32_t chn, uintptr_t event_ptr);
 int32_t tisp_event_exit(uint32_t a0);
 int64_t tisp_event_process(uint32_t a0);
 int64_t tisp_ae_params_transmit(uintptr_t a0, uint32_t a1);
@@ -7596,7 +7596,7 @@ int32_t tisp_dmsc_sec_init(void);
 int32_t tisp_gamma_get_wlut_frequency(uint32_t a0, uintptr_t a1);
 int32_t tisp_gamma_set_wlut_frequency(uint32_t a0, uintptr_t a1);
 int32_t tisp_gamma_prepare_write_lut(int32_t vinum);
-int32_t tisp_gamma_real_write_lut(uint32_t a0);
+int32_t tisp_gamma_real_write_lut(uint32_t chn);
 int32_t tisp_gamma_get_wlut_times(uint32_t sensor, uint32_t *wlut_times);
 int32_t tisp_gamma_strength_transform(uint32_t a0);
 int64_t tisp_gamma_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
@@ -52654,7 +52654,7 @@ int32_t tisp_event_set_cb(int32_t channel, int32_t event, int32_t callback)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000205e0 origin=fragment_seed original=tisp_event_push */
-int64_t tisp_event_push(uint32_t a0, uintptr_t a1)
+int64_t tisp_event_push(uint32_t chn, uintptr_t event_ptr)
 {
     struct regtrace_tisp_event_channel *ch;
     struct regtrace_tisp_event_node *node;
@@ -52663,20 +52663,20 @@ int64_t tisp_event_push(uint32_t a0, uintptr_t a1)
     int ret;
 
     regtrace_tisp_event_push_count++;
-    regtrace_tisp_event_push_last_channel = a0;
+    regtrace_tisp_event_push_last_channel = chn;
     regtrace_tisp_event_push_last_event = 0;
     regtrace_tisp_event_push_last_ret = -EINVAL;
 
-    if (a0 >= REGTRACE_TISP_EVENT_CHANNELS || !a1)
+    if (chn >= REGTRACE_TISP_EVENT_CHANNELS || !event_ptr)
         return -EINVAL;
 
-    ret = probe_kernel_read(src, (const void *)(uintptr_t)a1, sizeof(src));
+    ret = probe_kernel_read(src, (const void *)(uintptr_t)event_ptr, sizeof(src));
     if (ret) {
         regtrace_tisp_event_push_last_ret = ret;
         return ret;
     }
 
-    ch = &regtrace_tisp_events[a0];
+    ch = &regtrace_tisp_events[chn];
     if (!ch->initialized) {
         regtrace_tisp_event_push_last_ret = -EAGAIN;
         return -EAGAIN;
@@ -52685,7 +52685,7 @@ int64_t tisp_event_push(uint32_t a0, uintptr_t a1)
     spin_lock_irqsave(&ch->lock, flags);
     node = regtrace_tisp_event_list_pop(&ch->free_head);
     if (!node) {
-        regtrace_tisp_event_push_busy_count[a0]++;
+        regtrace_tisp_event_push_busy_count[chn]++;
         event_busy++;
         spin_unlock_irqrestore(&ch->lock, flags);
         regtrace_tisp_event_push_last_event = src[2];
@@ -69548,9 +69548,9 @@ static int t40_writer_lsc_control(unsigned int sensor, unsigned int op,
     }
 }
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048460 origin=fragment_seed original=tisp_gamma_real_write_lut */
-int32_t tisp_gamma_real_write_lut(uint32_t a0)
+int32_t tisp_gamma_real_write_lut(uint32_t chn)
 {
-    if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_run(a0, 1); }
+    if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_run(chn, 1); }
 
     uint32_t *local_10 = 0;
     uint32_t *local_18 = 0;
@@ -69592,11 +69592,11 @@ int32_t tisp_gamma_real_write_lut(uint32_t a0)
     local_38 = s4;
     local_34 = s3;
     local_2c = s1;
-    s2 = a0;
+    s2 = chn;
     local_10 = 0;
 
     s0 = 327680;
-    if (a0 != v0) { goto tisp_gamma_real_write_lut0x1d8; }
+    if (chn != v0) { goto tisp_gamma_real_write_lut0x1d8; }
 
     v0 = s0 + 148;
     s4 = s0 + 112;
@@ -69650,7 +69650,7 @@ tisp_gamma_real_write_lut0x5c:
     v0 = ((char *)&gamma_wlut_times);
 
     /* OEM 0x488f8/0x488fc/0x48900: addu s2,s2,%lo(gamma_wlut_times); sb zero,0(s2).
-       The base add was lost, leaving a store to the bare index a0 (0/1). */
+       The base add was lost, leaving a store to the bare index chn (0/1). */
     *(uint8_t *)((char *)&gamma_wlut_times + (uintptr_t)s2) = 0;
     ra = local_4c;
     s8 = local_48;
