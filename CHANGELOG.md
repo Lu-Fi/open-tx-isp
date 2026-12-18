@@ -27,6 +27,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-18: T41 de-lift: 11 hard functions readable, bit-exact (openimp #539)
 
 - `driver/t41`: `tisp_wdr_long_ev_update`, `tisp_wdr_short_ev_update`, `ispcore_s_wdr_en`, `tisp_resume_all`, `tisp_suspend_all`, `tx_isp_fs_remove`, `isp_core_tunning_open`, `frame_channel_release`, `tx_isp_ivdc_show`, `sensor_set_mode`, `tx_isp_init`. Typed views and real names instead of register-named locals and raw offsets; frame_channel_release, ispcore_s_wdr_en, tx_isp_fs_remove and tx_isp_ivdc_show are structured C, sensor_set_mode and tx_isp_init keep the lift's block order with named labels and temporaries. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
+## 2026-12-18: T41 de-lift: unreachable machine-lifted tails of 3 hot functions removed, bit-exact (openimp #539)
+
+- `driver/t41`: `isp_vic_interrupt_service_routine`, `ispcore_interrupt_service_routine` (both per-IRQ) and `frame_channel_unlocked_ioctl` (per-frame QBUF/DQBUF dispatch) each consisted of a hand-written body that returns on every path, followed by the machine-lifted original (454, 561 and 1281 lines) that could not be reached: behind the always-defined `REGTRACE_KERNEL_TREE_BUILD` block in the two interrupt routines, behind the ENOTTY gate in the ioctl dispatcher. The tails and their unused lifted locals are removed; the functions are now only the readable body. `tests/check_t41_jalr_1131.sh` no longer looks for the `private_kmalloc(12, ...)` text that sat in the removed dispatcher tail. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
 
 ## 2026-12-18: T32 / T33 review lows: DQBUF stamp, device order, MEMORY_MALLOC order, T33 per-frame kick (openimp #1516)
 
