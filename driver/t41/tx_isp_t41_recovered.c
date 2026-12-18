@@ -38008,168 +38008,85 @@ void *tisp_gib_rgb2channel(int32_t chan_id) {
     return info;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000032e08 origin=fragment_seed original=tisp_gib_write_reg */
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000032e08 origin=hand original=tisp_gib_write_reg */
+/*
+ * T41-GIB (openimp #1521): hand translation of the stock tisp_gib_write_reg (tx-isp-t41.ko a7149dfe
+ * 0x32e48..0x33264).  gib_info[a0] points to the GIB state: word 0 = parameter block (mode 0/1 fields
+ * at +110..+112 and +806..+811), halfwords +30..+38 (mode 0/2), byte +41 = LUT enable, word 1 = LUT
+ * block (+198..+226 regs, three 33-entry curves at +0 / +66 / +132).
+ *   mode 0: all; 1: 0x8008/0x800c; 2: 0x8030..0x8038; 3: LUT only.  Always returns 0.
+ * The lifted loop read curve entry i+1 (index taken after the increment) for the first curve.
+ */
+#define T41_GIB_H(p, o) ((uint32_t)*(const uint16_t *)((const uint8_t *)(p) + (o)))
+#define T41_GIB_B(p, o) ((uint32_t)*((const uint8_t *)(p) + (o)))
+#define T41_GIB_STATE(a0) ((const uint8_t *)(uintptr_t)gib_info[a0])
+#define T41_GIB_WORD(st, n) ((const uint8_t *)(uintptr_t)((const uint32_t *)(const void *)(st))[n])
 int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1)
 {
-    uint32_t local_30 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    const uint8_t *p, *t;
+    uint32_t i;
 
-    v0 = a1 < 2;
-
-    s1 = (uint32_t *)&gib_info;
-    local_30 = s7;
-    s3 = a1;
-    s2 = a0 << 2;
-
-    s1 = (uint32_t *)((char *)&gib_info);
-    if (v0 != 0) { goto tisp_gib_write_reg0xc8; }
-
-    v0 = 2;
-
-    s4 = (uintptr_t)s1 + (uintptr_t)s2;
-    if (a1 != v0) { goto tisp_gib_write_reg0x188; }
-
-tisp_gib_write_reg0x4c:
-    s5 = 268369920;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32816, *(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 30) & 4095);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32820, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 34)) << 16) & s5) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 32) & 4095));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32824, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 38)) << 16) & s5) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 36) & 4095));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32832, 1);
-
-    v0 = (uintptr_t)s1 + (uintptr_t)s2;
-    goto tisp_gib_write_reg0x18c;
-
-tisp_gib_write_reg0xc8:
-    s4 = (uintptr_t)s1 + (uintptr_t)s2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32776, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 0)) + 112)) << 16) & 268369920) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s4) + 0)) + 0)) + 110) & 4095));
-
-    v0 = *(uint32_t *)((char *)s4 + 0);
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint8_t *)((char *)v1 + 810);
-    a0 = *(uint8_t *)((char *)v1 + 811);
-    a1 = *(uint8_t *)((char *)v1 + 808);
-    v0 = (uintptr_t)v0 << 2;
-    a0 = a0 << 4;
-    a0 = a0 & 255;
-    v0 = (uintptr_t)v0 & 4;
-    v0 = (uintptr_t)v0 | a0;
-    a1 = a1 << 8;
-    a1 = a1 & 256;
-    v0 = (uintptr_t)v0 | 16384;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)v1 + 807);
-    a0 = 32780;
-    a1 = a1 << 10;
-    a1 = a1 & 1024;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)v1 + 806);
-    a1 = a1 << 12;
-    a1 = a1 & 4096;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)v1 + 809);
-    v1 = 65536;
-    a1 = a1 << 16;
-    a1 = a1 & (uintptr_t)v1;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)v0 | a1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32832, 1);
-
-    s4 = (uintptr_t)s1 + (uintptr_t)s2;
-    if (s3 == 0) { goto tisp_gib_write_reg0x4c; }
-
-tisp_gib_write_reg0x188:
-    v0 = (uintptr_t)s1 + (uintptr_t)s2;
-
-tisp_gib_write_reg0x18c:
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint8_t *)((char *)v0 + 41);
-
-    if (v1 == 0) { goto tisp_gib_write_reg0x3f4; }
-
-    v1 = 3;
-    if (LIFT_LIKELY(s3 != 0)) {
-
-        s7 = local_30;
-        if (s3 != v1) { goto tisp_gib_write_reg0x3f8; }
-
+    if (a1 < 2) {
+        p = T41_GIB_WORD(T41_GIB_STATE(a0), 0);                     /* 0x32f14 lw; lw */
+        system_reg_write(0x8008, ((T41_GIB_H(p, 112) << 16) & 0xfff0000) | (T41_GIB_H(p, 110) & 0xfff));
+        p = T41_GIB_WORD(T41_GIB_STATE(a0), 0);
+        system_reg_write(0x800c, ((T41_GIB_B(p, 810) << 2) & 0x4) | ((T41_GIB_B(p, 811) << 4) & 0xff) |
+                         0x4000 | ((T41_GIB_B(p, 808) << 8) & 0x100) | ((T41_GIB_B(p, 807) << 10) & 0x400) |
+                         ((T41_GIB_B(p, 806) << 12) & 0x1000) | ((T41_GIB_B(p, 809) << 16) & 0x10000));
+        system_reg_write(0x8040, 1);
     }
-    s3 = 67043328;
-    s1 = (uintptr_t)s1 + (uintptr_t)s2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32784, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)v0) + 4)) + 200)) << 16) & 67043328) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)v0) + 4)) + 198) & 1023));
-
-    s2 = 327680;
-    s5 = 0;
-    s6 = (uintptr_t)s2 + 324;
-    s4 = (uintptr_t)s2 + 340;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32788, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 204)) << 16) & s3) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 202) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32792, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 210)) << 16) & s3) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 208) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32796, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 214)) << 16) & s3) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 212) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32800, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 220)) << 16) & s3) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 218) & 1023));
-
-    s3 = ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 224)) << 16) & s3;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32804, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 224)) << 16) & s3) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 222) & 1023));
-
-    s3 = 16711680;
-    s3 = s3 | 61440;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32808, (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 216)) << 16) & 268369920) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 206) & 4095));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32812, *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + 226) & 4095);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32832, 1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 320, 257);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 336, 257);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 352, 257);
-
-    do {
-        s7 = s5 << 1;
-        s5 = s5 + 1;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s6, (((*(uint16_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + (s5 << 1)) + 2)) << 12) & s3) | (*(uint16_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + (s5 << 1)) + 0) & 4095));
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4, (((*(uint16_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + s7) + 68)) << 12) & s3) | (*(uint16_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + s7) + 66) & 4095));
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 356, (((*(uint16_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + s7) + 134)) << 12) & s3) | (*(uint16_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + s7) + 132) & 4095));
-
-        v0 = 32;
-
-        a0 = (uintptr_t)s2 + 320;
-    } while (LIFT_UNLIKELY(s5 != v0));
-
-    s1 = 2031616;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)s1 | 258); /* 0x50140 = 0x1f0102: the lift lost the value argument (#189) */
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 336, (uintptr_t)s1 | 258);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 352, (uintptr_t)s1 | 258);
-
-    return (int32_t)v0;
-
-tisp_gib_write_reg0x3f4:
-    return (int32_t)v0;
-
-tisp_gib_write_reg0x3f8:
-
-    v0 = 0;
-
+    if (a1 == 0 || a1 == 2) {                                       /* 0x32e94 */
+        p = T41_GIB_STATE(a0);
+        system_reg_write(0x8030, T41_GIB_H(p, 30) & 0xfff);
+        p = T41_GIB_STATE(a0);
+        system_reg_write(0x8034, ((T41_GIB_H(p, 34) << 16) & 0xfff0000) | (T41_GIB_H(p, 32) & 0xfff));
+        p = T41_GIB_STATE(a0);
+        system_reg_write(0x8038, ((T41_GIB_H(p, 38) << 16) & 0xfff0000) | (T41_GIB_H(p, 36) & 0xfff));
+        system_reg_write(0x8040, 1);
+    }
+    if (!T41_GIB_B(T41_GIB_STATE(a0), 41) || (a1 != 0 && a1 != 3)) /* 0x32fd8 / 0x32fec */
+        return 0;
+#define T41_GIB_LUT() T41_GIB_WORD(T41_GIB_STATE(a0), 1)
+#define T41_GIB_PAIR(hi, lo, m) ((((T41_GIB_H(t, hi)) << 16) & ((m) << 16)) | (T41_GIB_H(t, lo) & (m)))
+    t = T41_GIB_LUT();
+    system_reg_write(0x8010, T41_GIB_PAIR(200, 198, 0x3ff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x8014, T41_GIB_PAIR(204, 202, 0x3ff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x8018, T41_GIB_PAIR(210, 208, 0x3ff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x801c, T41_GIB_PAIR(214, 212, 0x3ff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x8020, T41_GIB_PAIR(220, 218, 0x3ff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x8024, T41_GIB_PAIR(224, 222, 0x3ff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x8028, T41_GIB_PAIR(216, 206, 0xfff));
+    t = T41_GIB_LUT();
+    system_reg_write(0x802c, T41_GIB_H(t, 226) & 0xfff);
+    system_reg_write(0x8040, 1);
+    system_reg_write(0x50140, 257);
+    system_reg_write(0x50150, 257);
+    system_reg_write(0x50160, 257);
+    for (i = 0; i < 32; i++) {                                      /* 0x3317c: entry i (s7 = 2 * i before s5++) */
+        t = T41_GIB_LUT() + 2 * i;
+        system_reg_write(0x50144, ((T41_GIB_H(t, 2) << 12) & 0xfff000) | (T41_GIB_H(t, 0) & 0xfff));
+        t = T41_GIB_LUT() + 2 * i;
+        system_reg_write(0x50154, ((T41_GIB_H(t, 68) << 12) & 0xfff000) | (T41_GIB_H(t, 66) & 0xfff));
+        t = T41_GIB_LUT() + 2 * i;
+        system_reg_write(0x50164, ((T41_GIB_H(t, 134) << 12) & 0xfff000) | (T41_GIB_H(t, 132) & 0xfff));
+    }
+    system_reg_write(0x50140, 0x1f0102);
+    system_reg_write(0x50150, 0x1f0102);
+    system_reg_write(0x50160, 0x1f0102);
     return 0;
+#undef T41_GIB_PAIR
+#undef T41_GIB_LUT
 }
+#undef T41_GIB_WORD
+#undef T41_GIB_STATE
+#undef T41_GIB_B
+#undef T41_GIB_H
 
 /* GIB block trigger: latches the registers written by tisp_gib_write_reg(). */
 #define T41_GIB_TRIGGER_REG 0x8040U
