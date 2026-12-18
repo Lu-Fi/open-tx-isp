@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T40 lifted tail-call stubs and init wrappers fixed like stock (openimp #1525 #1526)
+
+- `driver/t40`: `private_i2c_new_device`, `private_i2c_unregister_device`, `tisp_get_ae_tgain`, `tisp_s_ae_step`, `tisp_g_ae_step` returned 0 where the stock ko tail-calls (`jr t9`) i2c_new_device, i2c_unregister_device, tisp_ae_get_tgain, tisp_ae_api_set_step, tisp_ae_api_get_step; they now forward. The three AE targets were missing and are added from stock 0x2cedc / 0x2cf64 / 0x2cfa0 (channel ? sec : main; tgain = ctrls word 10; step halfwords behind ctx+0x124). Effect: `ispcore_irq_main_fd_work` sent tgain=0 to the sensor every frame, the sensor i2c client was never created or released through the wrapper.
+- `private_raw_mutex_init` and `private_init_waitqueue_head` took no argument and did nothing (tx_isp_fs_probe, vic/csi probe, tuning init passed a stale a0). They now tail-call `__mutex_init` / `__init_waitqueue_head`, and every caller passes the stock object (vic +644/+688, csi +576, tuning +0x68, fs queue +4 / +0x20c, channel +0x2d4). Mutex lock/unlock stay stubs (separate finding).
+- Guard `tests/check_t40_wrappers_1525.sh --mutate` (make `t40_wrappers_1525_check`); fails on the old source. check-soc t40: only the wrappers, their callers and the three new functions differ (layout-shifted .bss/.LC numbers masked).
+
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
 ## 2026-12-18: T30 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
