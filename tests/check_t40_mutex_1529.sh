@@ -1,0 +1,66 @@
+#!/bin/sh
+# check_t40_mutex_1529.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1529)
+# Source guard: the T40 private_mutex_lock/unlock wrappers tail-call mutex_lock/mutex_unlock like the stock
+# tx-isp-t40.ko (0x404/0x414 jr t9), every caller passes the stock mutex object (vic +644, vin +296,
+# frame channel +724, ADR main = t40_adr_lock), and tx_isp_vic_slake_subdev scans the three slots (stock 0x2ee8).
+# --mutate: each check must also fail on a one-line mutation of the source.
+mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
+d=${1:-$(dirname "$0")/../driver/t40}
+f=$d/tx_isp_t40_recovered.c
+[ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t40]" >&2; exit 2; }
+run() { # $1 = source file
+	python3 - "$1" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+bad = 0
+def body(name):
+    m = re.search(r'^[^\n;]*\b' + name + r'\([^;{]*\)[^\n;{]*\n\{\n(.*?)\n\}\n', s, re.S | re.M)
+    return m.group(1) if m else None
+def need(name, pat, n, why):
+    global bad
+    b = body(name)
+    if b is None or len(re.findall(pat, b)) != n:
+        print('check_t40_mutex_1529: %s: %s' % (name, why)); bad = 1
+need('private_mutex_lock', r'\bmutex_lock\(lock\);', 1, 'must call mutex_lock(lock)')
+need('private_mutex_unlock', r'\bmutex_unlock\(lock\);', 1, 'must call mutex_unlock(lock)')
+if re.search(r'\bprivate_mutex_(lock|unlock)\(\s*\)', s):
+    print('check_t40_mutex_1529: private_mutex_lock/unlock called without the mutex'); bad = 1
+if re.search(r'private_mutex_(lock|unlock)\(void\)', s):
+    print('check_t40_mutex_1529: argument-less private_mutex prototype'); bad = 1
+V = r'\(\(struct mutex \*\)\(\(char \*\)%s \+ %d\)\)'
+for fn, obj, off in (('tx_isp_vic_activate_subdev', 'vic_dev', 644), ('tx_isp_vic_slake_subdev', 'vic_dev', 644),
+                     ('subdev_sensor_ops_set_input', 'arg1', 296), ('tx_isp_vin_activate_subdev', 'vin', 296),
+                     ('subdev_sensor_ops_enum_input', 'vin', 296)):
+    need(fn, r'private_mutex_lock' + V % (obj, off), 1, 'must lock %s + %d' % (obj, off))
+    need(fn, r'private_mutex_unlock' + V % (obj, off), 1, 'must unlock %s + %d' % (obj, off))
+need('frame_channel_open', r'private_mutex_lock' + V % ('channel', 724), 1, 'must lock channel + 724')
+need('frame_channel_open', r'private_mutex_unlock' + V % ('channel', 724), 2, 'must unlock channel + 724 on both paths')
+need('tisp_adr_main_deinit', r'private_mutex_lock\(&t40_adr_lock\)', 1, 'must lock the ADR main mutex')
+need('tisp_adr_main_deinit', r'private_mutex_unlock\(&t40_adr_lock\)', 1, 'must unlock the ADR main mutex')
+need('tx_isp_vic_slake_subdev', r'for \(i = 0; i < 3; i\+\+, state\+\+\)', 1, 'three slots (stock bne s1,3), not an endless scan')
+need('tx_isp_vic_slake_subdev', r'arg\[1\] = i;', 1, 'slot index in the second argument word (stock sw s1,20(sp))')
+if re.search(r'^[a-z0-9_]+ tisp_adr_sec_deinit\(', s, re.M):
+    print('check_t40_mutex_1529: tisp_adr_sec_deinit is callerless (stock 0x54648) and stays removed'); bad = 1
+sys.exit(bad)
+PY
+}
+fail=0
+run "$f" || fail=1
+if [ $mut = 1 ] && [ $fail = 0 ]; then
+	t=$(mktemp)
+	for m in 's/^    mutex_lock(lock);/    (void)lock;/' 's/^    mutex_unlock(lock);/    (void)lock;/' \
+		's/private_mutex_lock((struct mutex \*)((char \*)vic_dev + 644)); \/\* OEM 0x1b34/private_mutex_lock((struct mutex *)((char *)vic_dev + 688)); \/* OEM 0x1b34/' \
+		's/private_mutex_lock((struct mutex \*)((char \*)arg1 + 296))/private_mutex_lock((struct mutex *)((char *)arg1 + 276))/' \
+		's/private_mutex_unlock((struct mutex \*)((char \*)vin + 296));$/private_mutex_unlock();/' \
+		's/private_mutex_lock((struct mutex \*)((char \*)channel + 724))/private_mutex_lock((struct mutex *)((char *)channel + 720))/' \
+		's/private_mutex_lock(&t40_adr_lock)/private_mutex_lock((struct mutex *)\&isp_memopt)/' \
+		's/for (i = 0; i < 3; i++, state++)/for (i = 0; ; i++, state++)/' 's/arg\[1\] = i;/arg[1] = 0;/' \
+		's/^int32_t tisp_adr_main_deinit(void)$/int32_t tisp_adr_sec_deinit(void) { return 0; }\nint32_t tisp_adr_main_deinit(void)/'; do
+		sed "$m" "$f" > "$t"
+		if cmp -s "$f" "$t"; then echo "check_t40_mutex_1529: mutation did not apply: $m"; fail=1
+		elif run "$t" >/dev/null 2>&1; then echo "check_t40_mutex_1529: mutant survived: $m"; fail=1; fi
+	done
+	rm -f "$t"
+fi
+[ $fail = 0 ] && echo "check_t40_mutex_1529: OK"
+exit $fail
