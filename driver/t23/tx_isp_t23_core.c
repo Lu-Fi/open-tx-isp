@@ -13034,7 +13034,7 @@ static int dump_isp_vic_frd_open(struct inode *inode, struct file *file);
 static int isp_vic_frd_show(struct seq_file *seq, void *v);
 static int32_t tisp_vic_mmap(uint32_t a0, uintptr_t a1);
 int tx_isp_vic_activate_subdev(struct tx_isp_subdev *sd);
-int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
+int32_t vic_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg);
 int vic_sensor_ops_sync_sensor_attr(void *arg1, void *arg2, void *arg3);
 static int32_t dump_vic_reg(void);
 static void check_vic_error(void);
@@ -13379,7 +13379,7 @@ static int32_t tx_isp_open(int32_t arg1, void *arg2);
 int tx_isp_notify(void *module, unsigned int notification, void *data);
 static int64_t find_subdev_link_pad(uintptr_t isp_dev, uintptr_t desc);
 static int32_t isp_subdev_release_clks(void *sd);
-int isp_subdev_init_clks(void * arg1, int32_t * arg2);
+int isp_subdev_init_clks(void *sd, int32_t *clk_table);
 static int32_t tx_isp_unregister_platforms(uintptr_t a0);
 static int32_t tx_isp_exit(void);
 struct t23_subdev_link_record;
@@ -24363,6 +24363,31 @@ static int tisp_event_process(uint32_t channel);
 static int32_t tisp_msca_normalized(uintptr_t tap_count, uint32_t last_coeff_index,
                                     uintptr_t coeff_table);
 static int32_t tisp_sin(uint32_t a0, uint32_t a1, uintptr_t a2);
+/* Byte layout of one msca_chN_scale_paras record (little-endian words). */
+enum {
+    T23_MSCA_PARA_REG70_LOW = 0x00,   /* 10 bits, register +0x70 [9:0] */
+    T23_MSCA_PARA_REG70_HIGH = 0x04,  /* 10 bits, register +0x70 [25:16] */
+    T23_MSCA_PARA_REG74_LOW = 0x08,   /* one byte, register +0x74 [7:0] */
+    T23_MSCA_PARA_REG74_MID = 0x0c,   /* register +0x74 [15:8] */
+    T23_MSCA_PARA_PHASE = 0x10,       /* register +0x74 [24:16] */
+    T23_MSCA_PARA_TAPS = 0x14,        /* register +0x74 [31:28] */
+    T23_MSCA_PARA_STEP_WIDTH = 0x18,  /* (source width << 14) / target width */
+    T23_MSCA_PARA_STEP_HEIGHT = 0x1c,
+};
+
+/* Registers of one MSCA channel, relative to (channel + 0xd1) << 8. */
+enum {
+    T23_MSCA_REG_FCROP_ORIGIN = 0x00,
+    T23_MSCA_REG_SCALE_SIZE = 0x04,
+    T23_MSCA_REG_CROP_ORIGIN = 0x08,
+    T23_MSCA_REG_CROP_SIZE = 0x0c,
+    T23_MSCA_REG_STEP_HEIGHT = 0x10,
+    T23_MSCA_REG_STEP_WIDTH = 0x14,
+    T23_MSCA_REG_OUT_CTRL = 0x28,
+    T23_MSCA_REG_PARA_LOW = 0x70,
+    T23_MSCA_REG_PARA_HIGH = 0x74,
+};
+
 int32_t tisp_msca_para_calc(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_msca_init_chx_cfg(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_msca_ch_curve_write(uint32_t a0, uintptr_t a1);
@@ -28701,29 +28726,30 @@ int tx_isp_vic_activate_subdev(struct tx_isp_subdev *sd)
  * switch that was shifted by two and returned -ENOSYS for every command.  sd -> vic (sd+212); 0x200000c / 0x200000f
  * start the VIC, 0x200000e / 0x2000013 store the VIC state word (vic+184), 0x2000017 requests (or, with a non-zero
  * flag at +40, frees) the ten "vic_done_gpio%d" GPIOs of the table a2, 0x2000018 stores the 42-byte GPIO table. */
-int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
+int32_t vic_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg)
 {
-    char local_10[20];  /* stock sp+16, 20-byte gpio label (openimp #1082) */
+    enum { SD_HOST = 212, VIC_REGS = 184 };   /* subdev -> VIC device, VIC device -> register base */
+    char label[20];  /* stock sp+16, 20-byte gpio label (openimp #1082) */
     uintptr_t vic;
-    uint16_t *g = (uint16_t *)a2;
+    uint16_t *g = (uint16_t *)arg;
     int32_t ret;
     uint32_t i;
 
-    if (a0 == 0 || a0 >= (uintptr_t)-4095)
+    if (sd == 0 || sd >= (uintptr_t)-4095)
         return 0;
-    vic = *(uint32_t *)((char *)a0 + 212);
+    vic = *(uint32_t *)(sd + SD_HOST);
     if (vic == 0 || vic >= (uintptr_t)-4095)
         return 0;
-    switch (a1) {
+    switch (cmd) {
     case 0x200000c:
     case 0x200000f:
         return tx_isp_vic_start((void *)vic);
     case 0x200000e:
-        **(uint32_t **)((char *)vic + 184) = 16;
+        **(uint32_t **)(vic + VIC_REGS) = 16;
         return 0;
     case 0x2000013:
-        **(uint32_t **)((char *)vic + 184) = 0;
-        **(uint32_t **)((char *)vic + 184) = 4;
+        **(uint32_t **)(vic + VIC_REGS) = 0;
+        **(uint32_t **)(vic + VIC_REGS) = 4;
         return 0;
     case 0x2000017:
         if (g[20] != 0) {
@@ -28736,8 +28762,8 @@ int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
         for (i = 0; i < 10; i++) {
             if (g[i] == 255)
                 return 0;
-            snprintf(local_10, 20, "vic_done_gpio%d", (int)i);
-            if (private_gpio_request(g[i], local_10) == 0) {
+            snprintf(label, 20, "vic_done_gpio%d", (int)i);
+            if (private_gpio_request(g[i], label) == 0) {
                 ret = private_gpio_direction_output(g[i], g[i + 10]);
                 if (ret < 0)
                     return -1;
@@ -28745,8 +28771,8 @@ int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
         }
         return 0;
     case 0x2000018:
-        *(uint32_t *)((char *)&gpio_switch_state) = 1;
-        memcpy((void *)gpio_info, (void *)a2, 42);
+        *(uint32_t *)&gpio_switch_state = 1;
+        memcpy((void *)gpio_info, (void *)arg, 42);
         return 0;
     default:
         return 0;
@@ -35371,6 +35397,13 @@ static struct lock_class_key t23_vfp_q_key T23VFP, t23_vfp_chan_key T23VFP;
  */
 static int tx_isp_fs_probe(struct platform_device *pdev)
 {
+	enum {
+		PDEV_PLATFORM_DATA = 0x58, FS_PAD_COUNT = 0xc8,
+		/* frame channel record */
+		CHAN_QUEUE = 0x24, CHAN_QUEUE_MUTEX = 0x28, CHAN_QUEUED_LIST = 0x210, CHAN_DONE_LIST = 0x21c,
+		CHAN_QUEUE_LOCK = 0x224, CHAN_DONE_WAIT = 0x228, CHAN_NAME = 0x2ac, CHAN_LOCK = 0x2c4,
+		CHAN_COMPLETION = 0x2d4,
+	};
 	uintptr_t fs, chan, pad;
 	int32_t i, ret;
 
@@ -35381,13 +35414,13 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 	}
 	memset((void *)fs, 0, 0xe8);
 	if (tx_isp_subdev_init(pdev, (void *)fs, fs_subdev_ops) != 0) {
-		uint8_t *pd = *(uint8_t **)((char *)pdev + 0x58);
+		uint8_t *pd = *(uint8_t **)((char *)pdev + PDEV_PLATFORM_DATA);
 
 		isp_printf(2, t23_pf_52, pd[2], pd[3]);
 		ret = -12;
 		goto free_fs;
 	}
-	FC32(fs, 0xe0) = *(uint16_t *)((char *)fs + 0xc8);
+	FC32(fs, 0xe0) = *(uint16_t *)((char *)fs + FS_PAD_COUNT);
 	if (FC32(fs, 0xe0) != 0) {
 		FC32(fs, 0xdc) = (uintptr_t)private_kmalloc(FC32(fs, 0xe0) * 0x2ec, 0xd0);
 		memset((void *)FC32(fs, 0xdc), 0, FC32(fs, 0xe0) * 0x2ec);
@@ -35396,7 +35429,7 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 			pad = FC32(fs, 0xcc) + i * 0x24;
 			if (FC_BAD(chan) || FC_BAD(pad)) {
 				ret = -22;
-				goto unwind;
+				goto err_unwind;
 			}
 			FC32(chan, 0x2bc) = pad;
 			FC32(chan, 0x2c0) = FC8(pad, 4);
@@ -35404,37 +35437,37 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 				FC32(chan, 0x2d0) = 0;
 				continue;
 			}
-			sprintf((char *)chan + 0x2ac, "framechan%d", FC8(pad, 4));
+			sprintf((char *)chan + CHAN_NAME, "framechan%d", FC8(pad, 4));
 			FC32(chan, 0) = 255;				/* MISC_DYNAMIC_MINOR */
 			FC32(chan, 8) = (uintptr_t)fs_channel_ops;	/* fops */
-			FC32(chan, 4) = chan + 0x2ac;			/* name */
+			FC32(chan, 4) = chan + CHAN_NAME;			/* name */
 			if (private_misc_register((struct miscdevice *)chan) < 0) {
 				isp_printf(2, "Failed to register framechan%d!\n", FC32(chan, 0x2c0));
 				ret = -2;
-				goto unwind;
+				goto err_unwind;
 			}
-			if (FC_BAD(chan + 0x24)) {
+			if (FC_BAD(chan + CHAN_QUEUE)) {
 				private_misc_deregister((struct miscdevice *)chan);
 				ret = -22;
-				goto unwind;
+				goto err_unwind;
 			}
-			memset((void *)(chan + 0x24), 0, 0x218);
+			memset((void *)(chan + CHAN_QUEUE), 0, 0x218);
 			FC32(chan, 0x3c) = 2;		/* queue type */
 			FC32(chan, 0x34) = 0x84;	/* io modes */
 			FC32(chan, 0x38) = 0x2000;
-			FC32(chan, 0x210) = chan + 0x210;
-			FC32(chan, 0x214) = chan + 0x210;
-			FC32(chan, 0x21c) = chan + 0x21c;
-			FC32(chan, 0x220) = chan + 0x21c;
+			FC32(chan, 0x210) = chan + CHAN_QUEUED_LIST;
+			FC32(chan, 0x214) = chan + CHAN_QUEUED_LIST;
+			FC32(chan, 0x21c) = chan + CHAN_DONE_LIST;
+			FC32(chan, 0x220) = chan + CHAN_DONE_LIST;
 			FC32(chan, 0x24) = 1;
-			private_spin_lock_init((spinlock_t *)(chan + 0x224));
-			private_raw_mutex_init((struct mutex *)(chan + 0x28), "&q->mlock", &t23_vfp_q_key);
+			private_spin_lock_init((spinlock_t *)(chan + CHAN_QUEUE_LOCK));
+			private_raw_mutex_init((struct mutex *)(chan + CHAN_QUEUE_MUTEX), "&q->mlock", &t23_vfp_q_key);
 			FC32(chan, 0x218) = 0;
 			FC32(chan, 0x224) = 0;
-			private_init_waitqueue_head((wait_queue_head_t *)(chan + 0x228));
-			private_spin_lock_init((spinlock_t *)(chan + 0x2c4));
-			private_raw_mutex_init((struct mutex *)(chan + 0x2c4), "&chan->mlock", &t23_vfp_chan_key);
-			private_init_completion((struct completion *)(chan + 0x2d4));
+			private_init_waitqueue_head((wait_queue_head_t *)(chan + CHAN_DONE_WAIT));
+			private_spin_lock_init((spinlock_t *)(chan + CHAN_LOCK));
+			private_raw_mutex_init((struct mutex *)(chan + CHAN_LOCK), "&chan->mlock", &t23_vfp_chan_key);
+			private_init_completion((struct completion *)(chan + CHAN_COMPLETION));
 			FC32(pad, 0x1c) = (uintptr_t)frame_chan_event;
 			FC32(chan, 0x2d0) = 1;
 		}
@@ -35445,7 +35478,7 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 	FC32(fs, 0xd4) = fs;
 	return 0;
 
-unwind:
+err_unwind:
 	while (--i > 0)
 		tx_isp_frame_chan_deinit((struct tx_isp_frame_channel *)(FC32(fs, 0xdc) + i * 0x2ec));
 free_fs:
@@ -36433,86 +36466,88 @@ static int32_t isp_subdev_release_clks(void *sd)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010908 origin=model_output original=isp_subdev_init_clks */
-int isp_subdev_init_clks(void * arg1, int32_t * arg2) {
-    int32_t s5 = *(int32_t *)((char *)arg1 + 0xc0);
-    int32_t *s1;
-    int32_t * s6;
-    int32_t * s4;
-    int32_t *s0;
-    int32_t *v0_1;
-    int32_t *v0_3;
-    int32_t a1_1;
-    int32_t result_1;
+int isp_subdev_init_clks(void *sd, int32_t *clk_table)
+{
+    enum { SD_DEV = 4, SD_CLKS = 0xbc, SD_CLK_COUNT = 0xc0 };   /* subdev: device, clock array, clock count */
+    int32_t clk_count = *(int32_t *)((char *)sd + SD_CLK_COUNT);
+    int32_t *bytes;
+    int32_t * desc;
+    int32_t * slot;
+    int32_t *index;
+    int32_t *clks;
+    int32_t *clk;
+    int32_t rate;
+    int32_t err;
     int32_t *result;
-    int32_t s0_3;
-    void * i;
+    int32_t done_bytes;
+    void * p;
 
-    if (s5 != 0) {
-        s1 = (int32_t *)((uintptr_t)s5 << 2);
-        v0_1 = private_kmalloc((size_t)(uintptr_t)s1, GFP_KERNEL);
+    if (clk_count != 0) {
+        bytes = (int32_t *)((uintptr_t)clk_count << 2);
+        clks = private_kmalloc((size_t)(uintptr_t)bytes, GFP_KERNEL);
 
-        if (v0_1 == 0) {
+        if (clks == 0) {
             ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("isp_subdev_init_clks[%d] Failed to allocate core's clks\n"), (uintptr_t)(0));
             return -12;
         }
 
-        memset(v0_1, 0, s1);
-        s6 = arg2;
-        s4 = v0_1;
-        s0 = 0;
+        memset(clks, 0, bytes);
+        desc = clk_table;
+        slot = clks;
+        index = 0;
 
         while (1) {
-            v0_3 = private_clk_get(*(int32_t *)((char *)arg1 + 4), *s6);
-            *s4 = v0_3;
+            clk = private_clk_get(*(int32_t *)((char *)sd + SD_DEV), *desc);
+            *slot = clk;
 
-            if ((uint32_t)v0_3 < 0xfffff001) {
-                a1_1 = s6[1];
+            if ((uint32_t)clk < 0xfffff001) {
+                rate = desc[1];
 
-                if (a1_1 != 0xffff) {
-                    result_1 = private_clk_set_rate(v0_3, a1_1);
+                if (rate != 0xffff) {
+                    err = private_clk_set_rate(clk, rate);
 
-                    if (a1_1 == 0xffff || result_1 == 0) {
-                        s0 = (void *)(uintptr_t)((uintptr_t)s0 + (1));
-                        s6 = &s6[2];
-                        s4 = &s4[1];
+                    if (rate == 0xffff || err == 0) {
+                        index = (void *)(uintptr_t)((uintptr_t)index + (1));
+                        desc = &desc[2];
+                        slot = &slot[1];
 
-                        if (s0 != s5)
+                        if (index != clk_count)
                             continue;
 
-                        *(int32_t *)((char *)arg1 + 0xbc) = (int32_t)v0_1;
+                        *(int32_t *)((char *)sd + SD_CLKS) = (int32_t)clks;
                         break;
                     } else {
-                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to set %s clock rate(%ld)\n"), (uintptr_t)(*s6), (uintptr_t)(a1_1));
-                        s0_3 = (uintptr_t)s0 << 2;
+                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to set %s clock rate(%ld)\n"), (uintptr_t)(*desc), (uintptr_t)(rate));
+                        done_bytes = (uintptr_t)index << 2;
                     }
                 } else {
-                    s0 = (void *)(uintptr_t)((uintptr_t)s0 + (1));
-                    s6 = &s6[2];
-                    s4 = &s4[1];
+                    index = (void *)(uintptr_t)((uintptr_t)index + (1));
+                    desc = &desc[2];
+                    slot = &slot[1];
 
-                    if (s0 != s5)
+                    if (index != clk_count)
                         continue;
 
-                    *(int32_t *)((char *)arg1 + 0xbc) = (int32_t)v0_1;
+                    *(int32_t *)((char *)sd + SD_CLKS) = (int32_t)clks;
                     break;
                 }
             } else {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to get %s clock %ld\n"), (uintptr_t)(*s6), (uintptr_t)(v0_3));
-                result = *s4;
-                s0_3 = (uintptr_t)s0 << 2;
+                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to get %s clock %ld\n"), (uintptr_t)(*desc), (uintptr_t)(clk));
+                result = *slot;
+                done_bytes = (uintptr_t)index << 2;
             }
 
-            for (i = (void *)((char *)v0_1 + s0_3); v0_1 != i; i = (void *)((char *)i - 4)) {
-                private_clk_put(*((int32_t *)((char *)i - 4)));
+            for (p = (void *)((char *)clks + done_bytes); clks != p; p = (void *)((char *)p - 4)) {
+                private_clk_put(*((int32_t *)((char *)p - 4)));
             }
 
-            private_kfree(v0_1);
+            private_kfree(clks);
             return result;
         }
 
         return 0;
     } else {
-        *(int32_t *)((char *)arg1 + 0xbc) = 0;
+        *(int32_t *)((char *)sd + SD_CLKS) = 0;
         return 0;
     }
 }
@@ -38381,19 +38416,19 @@ int32_t tisp_msca_para_calc(uint32_t unused, uint32_t channel,
     else
         params = msca_ch2_scale_paras;
 
-    source_width = regtrace_t23_get_le32(cfg + 0x18);
-    source_height = regtrace_t23_get_le32(cfg + 0x1c);
-    target_width = regtrace_t23_get_le32(cfg + 0x20);
-    target_height = regtrace_t23_get_le32(cfg + 0x24);
+    source_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_WIDTH);
+    source_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_HEIGHT);
+    target_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH);
+    target_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT);
     if (!source_width || !source_height || !target_width || !target_height)
         return -EINVAL;
 
     /* The initialized T23 kernel tables select phase 0 and eight taps. */
-    regtrace_t23_put_le32(params + 0x10, 0);
-    regtrace_t23_put_le32(params + 0x14, 8);
-    regtrace_t23_put_le32(params + 0x18,
+    regtrace_t23_put_le32(params + T23_MSCA_PARA_PHASE, 0);
+    regtrace_t23_put_le32(params + T23_MSCA_PARA_TAPS, 8);
+    regtrace_t23_put_le32(params + T23_MSCA_PARA_STEP_WIDTH,
                           (source_width << 14) / target_width);
-    regtrace_t23_put_le32(params + 0x1c,
+    regtrace_t23_put_le32(params + T23_MSCA_PARA_STEP_HEIGHT,
                           (source_height << 14) / target_height);
     return 0;
 }
@@ -38463,50 +38498,50 @@ int32_t tisp_msca_init_chx_cfg(uint32_t unused, uint32_t channel,
 
         if (regtrace_t23_msca_rel_origin)
             regtrace_t23_msca_global_origin(&origin_left, &origin_top);
-        value = ((regtrace_t23_get_le32(cfg + 0x10) - origin_left) << 16) |
-            (regtrace_t23_get_le32(cfg + 0x14) - origin_top);
+        value = ((regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_LEFT) - origin_left) << 16) |
+            (regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_TOP) - origin_top);
     }
-    system_reg_write(base + 0x00, value);
-    target_width = regtrace_t23_get_le32(cfg + 0x20);
-    target_height = regtrace_t23_get_le32(cfg + 0x24);
-    system_reg_write(base + 0x04, (target_width << 16) | target_height);
+    system_reg_write(base + T23_MSCA_REG_FCROP_ORIGIN, value);
+    target_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH);
+    target_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT);
+    system_reg_write(base + T23_MSCA_REG_SCALE_SIZE, (target_width << 16) | target_height);
 
-    crop_left = regtrace_t23_get_le32(cfg + 0x28);
-    crop_top = regtrace_t23_get_le32(cfg + 0x2c);
-    crop_width = regtrace_t23_get_le32(cfg + 0x30);
-    crop_height = regtrace_t23_get_le32(cfg + 0x34);
+    crop_left = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_LEFT);
+    crop_top = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_TOP);
+    crop_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_WIDTH);
+    crop_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_HEIGHT);
     if (target_width < crop_left + crop_width) {
         crop_width = target_width - crop_left;
-        regtrace_t23_put_le32(cfg + 0x30, crop_width);
+        regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_WIDTH, crop_width);
     }
     if (target_height < crop_top + crop_height) {
         crop_height = target_height - crop_top;
-        regtrace_t23_put_le32(cfg + 0x34, crop_height);
+        regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_HEIGHT, crop_height);
     }
-    system_reg_write(base + 0x08,
+    system_reg_write(base + T23_MSCA_REG_CROP_ORIGIN,
                      ((crop_left & 0x1fffU) << 16) |
                      (crop_top & 0x0fffU));
-    system_reg_write(base + 0x0c,
+    system_reg_write(base + T23_MSCA_REG_CROP_SIZE,
                      ((crop_width & 0x1fffU) << 16) |
                      (crop_height & 0x0fffU));
 
-    system_reg_write(base + 0x70,
-                     ((regtrace_t23_get_le32(params + 0x04) & 0x3ffU) << 16) |
-                     (regtrace_t23_get_le32(params + 0x00) & 0x3ffU));
-    value = (params[0x08] & 0xffU) |
-        ((regtrace_t23_get_le32(params + 0x0c) << 8) & 0xffffU) |
-        ((regtrace_t23_get_le32(params + 0x10) & 0x1ffU) << 16) |
-        (regtrace_t23_get_le32(params + 0x14) << 28);
-    system_reg_write(base + 0x74, value);
-    system_reg_write(base + 0x14,
-                     regtrace_t23_get_le32(params + 0x18) & 0x7ffffU);
-    system_reg_write(base + 0x10,
-                     regtrace_t23_get_le32(params + 0x1c) & 0x7ffffU);
+    system_reg_write(base + T23_MSCA_REG_PARA_LOW,
+                     ((regtrace_t23_get_le32(params + T23_MSCA_PARA_REG70_HIGH) & 0x3ffU) << 16) |
+                     (regtrace_t23_get_le32(params + T23_MSCA_PARA_REG70_LOW) & 0x3ffU));
+    value = (params[T23_MSCA_PARA_REG74_LOW] & 0xffU) |
+        ((regtrace_t23_get_le32(params + T23_MSCA_PARA_REG74_MID) << 8) & 0xffffU) |
+        ((regtrace_t23_get_le32(params + T23_MSCA_PARA_PHASE) & 0x1ffU) << 16) |
+        (regtrace_t23_get_le32(params + T23_MSCA_PARA_TAPS) << 28);
+    system_reg_write(base + T23_MSCA_REG_PARA_HIGH, value);
+    system_reg_write(base + T23_MSCA_REG_STEP_WIDTH,
+                     regtrace_t23_get_le32(params + T23_MSCA_PARA_STEP_WIDTH) & 0x7ffffU);
+    system_reg_write(base + T23_MSCA_REG_STEP_HEIGHT,
+                     regtrace_t23_get_le32(params + T23_MSCA_PARA_STEP_HEIGHT) & 0x7ffffU);
 
     out_control = (msca_ch_out[channel * 2U] & 0x3U) |
         ((msca_ch_out[channel * 2U + 1U] & 0x1U) << 6);
-    system_reg_write(base + 0x28, out_control);
-    return system_reg_write(base + 0x28, 0);
+    system_reg_write(base + T23_MSCA_REG_OUT_CTRL, out_control);
+    return system_reg_write(base + T23_MSCA_REG_OUT_CTRL, 0);
 }
 
 static unsigned char *regtrace_t23_msca_hard_param(uint32_t channel)
@@ -38696,10 +38731,10 @@ int32_t tisp_msca_curve_calc(uint32_t path, uint32_t channel)
     if (!cfg || channel >= 3)
         return -EINVAL;
 
-    source_width = regtrace_t23_get_le32(cfg + 0x18);
-    source_height = regtrace_t23_get_le32(cfg + 0x1c);
-    target_width = regtrace_t23_get_le32(cfg + 0x20);
-    target_height = regtrace_t23_get_le32(cfg + 0x24);
+    source_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_WIDTH);
+    source_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_HEIGHT);
+    target_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH);
+    target_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT);
     if (!source_width || !source_height || !target_width || !target_height)
         return -EINVAL;
 
@@ -38877,7 +38912,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t unused, uint32_t channel,
     regtrace_t23_msca_commit_global_window();
 
     base = (channel + 0xd0U) << 8;
-    cfg_word = regtrace_t23_get_le32(cfg + 0x30);
+    cfg_word = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_WIDTH);
     /* vendor @0x29d18: channel 0 of the direct mode writes to the IVDC */
     if (regtrace_t23_ivdc_ch((int)channel))
         cfg_word = T23_IVDC_STRIDE;
@@ -38894,12 +38929,12 @@ int32_t tisp_msca_chx_cfg_load(uint32_t unused, uint32_t channel,
     }
     printk(KERN_WARNING "t23: T23 MSCA cfg-load ch=%u source=%ux%u target=%ux%u crop=%ux%u load=0x%x work=0x%x\n",
            channel,
-           regtrace_t23_get_le32(cfg + 0x18),
-           regtrace_t23_get_le32(cfg + 0x1c),
-           regtrace_t23_get_le32(cfg + 0x20),
-           regtrace_t23_get_le32(cfg + 0x24),
-           regtrace_t23_get_le32(cfg + 0x30),
-           regtrace_t23_get_le32(cfg + 0x34), cfg_word, work);
+           regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_WIDTH),
+           regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_HEIGHT),
+           regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH),
+           regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT),
+           regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_WIDTH),
+           regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_HEIGHT), cfg_word, work);
     return 0;
 }
 
@@ -39460,10 +39495,10 @@ int32_t tisp_msca_api_get_fcrop(uint32_t ctx, uintptr_t value)
     if (!out)
         return -EINVAL;
     out[0] = fcrop_en != 0;
-    memcpy(out + 8, msca + 0x10, 4);    /* left */
-    memcpy(out + 4, msca + 0x14, 4);    /* top */
-    memcpy(out + 12, msca + 0x18, 4);   /* width */
-    memcpy(out + 16, msca + 0x1c, 4);   /* height */
+    memcpy(out + 8, msca + T23_MSCA_CFG_FCROP_LEFT, 4);    /* left */
+    memcpy(out + 4, msca + T23_MSCA_CFG_FCROP_TOP, 4);    /* top */
+    memcpy(out + 12, msca + T23_MSCA_CFG_FCROP_WIDTH, 4);   /* width */
+    memcpy(out + 16, msca + T23_MSCA_CFG_FCROP_HEIGHT, 4);   /* height */
     return 0;
 }
 
@@ -50622,7 +50657,7 @@ int32_t clm_lut2reg(int16_t *s_lut, uint8_t *h_lut, void *s_reg_buf,
 			uint32_t s1_high = (uint16_t)s_lut[-4] & 0x1e0;
 			int32_t s1_shift = (int32_t)s1_high;
 			s1_shift >>= 5;
-			*(uintptr_t *)((uintptr_t)s_reg - 4) = (sv3 << 4) | (uint32_t)s1_shift;
+			s_reg[-1] = (sv3 << 4) | (uint32_t)s1_shift;
 
 			/* First H word: h0..h3 and the low bits of h4. */
 			uint32_t h4 = h_cursor[-1];
@@ -71049,6 +71084,12 @@ static int32_t t23_vfp_channel_start(int32_t ch)
  */
 static int32_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t direction)
 {
+	enum {
+		CORE_EVENT_BLOCK = 0x1c4,	/* core: 24-byte frame-channel event block */
+		SD_SUBDEVS = 0x38, SD_SUBDEVS_END = 0x78,	/* subdev: 16 sub-device pointers */
+		MSCA_CH_STEP = 0x100,		/* register distance between two MSCA channels */
+		MSCA_REG_Y_ADDR = 0xd130, MSCA_REG_UV_ADDR = 0xd150,
+	};
 	uintptr_t sd = 0, core = 0, chan, ent, sub;
 	unsigned long flags;
 	uint32_t i, last, w, h;
@@ -71086,10 +71127,10 @@ static int32_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t
 			return -22;
 		chan = FC32(ctx, 0x20);
 		if (FC32(core, 0x160) == 1) {
-			memset((void *)(core + 0x1c4), 0, 0x18);
+			memset((void *)(core + CORE_EVENT_BLOCK), 0, 0x18);
 			FC32(core, 0x1d8) = ctx;
 			FC32(core, 0x1c8) = (uintptr_t)ispcore_frame_channel_dqbuf;
-			for (sub = sd + 0x38; sub != sd + 0x78; sub += 4) {
+			for (sub = sd + SD_SUBDEVS; sub != sd + SD_SUBDEVS_END; sub += 4) {
 				uintptr_t s = FC32(sub, 0);
 
 				if (s == 0 || FC32(FC32(s, 0xc4), 0) == 0)
@@ -71097,13 +71138,13 @@ static int32_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t
 				fn = (void *)FC32(FC32(FC32(s, 0xc4), 0), 0x1c);
 				if (fn == NULL)
 					continue;
-				ret = fn(s, 0x300000a, core + 0x1c4);
+				ret = fn(s, 0x300000a, core + CORE_EVENT_BLOCK);
 				if (ret != 0 && ret != -515)
 					return 0;
 			}
 			return 0;
 		}
-		for (sub = sd + 0x38; sub != sd + 0x78; sub += 4) {
+		for (sub = sd + SD_SUBDEVS; sub != sd + SD_SUBDEVS_END; sub += 4) {
 			uintptr_t s = FC32(sub, 0);
 
 			if (s == 0 || FC32(FC32(s, 0xc4), 0) == 0)
@@ -71226,11 +71267,11 @@ static int32_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t
 		if (t23_ivdc_direct_mode != 0 && FC32(chan, 0x70) == 0) {
 			/* direct mode channel 0: the IVDC feeds the encoder, no DMA addresses */
 			FC32(FC32(sd, 0xb8), 0xd130) = 0x80000000;
-			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * 0x100 + 0xd150) = 0x81000000;
+			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * MSCA_CH_STEP + MSCA_REG_UV_ADDR) = 0x81000000;
 		} else {
 			FC32(direction, 0xc) = w + FC32(direction, 8);
-			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * 0x100 + 0xd130) = FC32(direction, 8);
-			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * 0x100 + 0xd150) = FC32(direction, 0xc);
+			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * MSCA_CH_STEP + MSCA_REG_Y_ADDR) = FC32(direction, 8);
+			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * MSCA_CH_STEP + MSCA_REG_UV_ADDR) = FC32(direction, 0xc);
 		}
 		private_spin_unlock_irqrestore(FCP(chan, 0x9c), flags);
 		return 0;
