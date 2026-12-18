@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T33 stream-off stops the defog / LCE / AF works (vendor-equal; openimp #1512)
+
+- `driver/t32/tx_isp_t32_hw.c` `t32_hw_stream_off` (T33 build only): stream-off and the last close stopped only the AE / AWB works; the AF work (`t33_af_w`, reads 0x1811c), the LCE work (`t33_lcepf_w`, reads the LSF data register) and the defog event work ran on until rmmod, so a work queued by the last frame's interrupt could read an ISP register after the last close gated the clock (bus hang / lost read by construction). Now `t33_dpf_stop`, `t33_lcepf_stop` (with `synchronize_irq`) and `cancel_work_sync(&t33_af_w)` run after the interrupt enables are 0, like the vendor `lib_tisp_deinit` 0x262b4 (defog / af / lce deinit before `tisp_top_deinit`); the next stream-on attaches them again. Guard `tests/check_t33_review_1512.sh` (fails on the old code, 5/5 mutants). check-soc-wt: only `t32_hw_stream_off` of the T33 object differs; T32 objects unchanged.
+
 ## 2026-12-16: T31 drop the stale vic_snapnv12 prototype (openimp #539)
 
 - `driver/t31/include/tx_isp_vic.h`: `vic_saveraw` / `vic_snapnv12` have no definition or caller left on next (removed with the 34-function dead pass); the leftover prototype is dropped. Header only, objects unchanged.

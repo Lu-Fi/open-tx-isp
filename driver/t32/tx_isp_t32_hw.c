@@ -6124,6 +6124,17 @@ void t32_hw_stream_off(void)
 	t32_vic_wr(0, T32_VIC_INT_CLR2, readl(isp_base + T32_VIC_BASE(0) + T32_VIC_INT_STA2));
 	t32_lsc_drv_detach();	/* no more LSC list runs */
 	t32_pf_stop();		/* per-frame contexts (the vmalloc'd LCE state) end with the stream */
+#ifdef TX_ISP_T33
+	/*
+	 * openimp #1512: the defog / LCE / AF works end with the stream, like AE / AWB above (vendor
+	 * lib_tisp_deinit 0x262b4: defog, af, lce deinit before tisp_top_deinit); the interrupt enables are 0
+	 * here, so none is queued again.  A work of the last frame read 0x1811c / the LSF data register after
+	 * the last close gated the ISP clock.  The next stream-on (t33_tisp_init) attaches them again.
+	 */
+	t33_dpf_stop();
+	t33_lcepf_stop();	/* synchronize_irq: no interrupt queues the AF work after this */
+	cancel_work_sync(&t33_af_w);
+#endif
 }
 
 /* ------------------------------------------------------------------ */
