@@ -2,7 +2,8 @@
 # check_t40_mutex_1529.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1529)
 # Source guard: the T40 private_mutex_lock/unlock wrappers tail-call mutex_lock/mutex_unlock like the stock
 # tx-isp-t40.ko (0x404/0x414 jr t9), every caller passes the stock mutex object (vic +644, vin +296,
-# frame channel +724, ADR main = t40_adr_lock), and tx_isp_vic_slake_subdev scans the three slots (stock 0x2ee8).
+# frame channel +724, ADR main = t40_adr_lock), tx_isp_vic_slake_subdev scans the three slots (stock 0x2ee8), and
+# private_i2c_put_adapter / try_module_get / module_put / do_gettimeofday forward their argument.
 # --mutate: each check must also fail on a one-line mutation of the source.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t40}
@@ -39,6 +40,9 @@ need('tisp_adr_main_deinit', r'private_mutex_lock\(&t40_adr_lock\)', 1, 'must lo
 need('tisp_adr_main_deinit', r'private_mutex_unlock\(&t40_adr_lock\)', 1, 'must unlock the ADR main mutex')
 need('tx_isp_vic_slake_subdev', r'for \(i = 0; i < 3; i\+\+, state\+\+\)', 1, 'three slots (stock bne s1,3), not an endless scan')
 need('tx_isp_vic_slake_subdev', r'arg\[1\] = i;', 1, 'slot index in the second argument word (stock sw s1,20(sp))')
+for w, call in (('private_i2c_put_adapter', r'\bi2c_put_adapter\(adap\);'), ('private_try_module_get', r'return try_module_get\(mod\);'),
+                ('private_module_put', r'\bmodule_put\(mod\);'), ('private_do_gettimeofday', r'\bdo_gettimeofday\(tv\);')):
+    need(w, call, 1, 'must forward its argument (stock jr t9 tail call)')
 if re.search(r'^[a-z0-9_]+ tisp_adr_sec_deinit\(', s, re.M):
     print('check_t40_mutex_1529: tisp_adr_sec_deinit is callerless (stock 0x54648) and stays removed'); bad = 1
 sys.exit(bad)
@@ -55,6 +59,8 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/private_mutex_lock((struct mutex \*)((char \*)channel + 724))/private_mutex_lock((struct mutex *)((char *)channel + 720))/' \
 		's/private_mutex_lock(&t40_adr_lock)/private_mutex_lock((struct mutex *)\&isp_memopt)/' \
 		's/for (i = 0; i < 3; i++, state++)/for (i = 0; ; i++, state++)/' 's/arg\[1\] = i;/arg[1] = 0;/' \
+		's/i2c_put_adapter(adap);/i2c_put_adapter(NULL);/' 's/return try_module_get(mod);/return try_module_get(NULL);/' \
+		's/^    module_put(mod);/    module_put(NULL);/' 's/do_gettimeofday(tv);/do_gettimeofday(\&t40_tv_frame_end[0]);/' \
 		's/^int32_t tisp_adr_main_deinit(void)$/int32_t tisp_adr_sec_deinit(void) { return 0; }\nint32_t tisp_adr_main_deinit(void)/'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_mutex_1529: mutation did not apply: $m"; fail=1
