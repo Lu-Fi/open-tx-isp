@@ -32,6 +32,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-19: T23: day/night AWB 0xb038 from the running AE (openimp #1524)
+
+- `driver/t23` `tiziano_awb_set_lum_th_freq` (day/night refresh through `tiziano_awb_set_hardware_param`) took its mean from the core.c copy of `tisp_ae_mean_update`, which divides by `_ae_reg +8`; nothing in core.c writes that word, so each refresh wrote an undefined 0xb038 until the next AWB interrupt. It now runs the live twin `t23x_awb_set_lum_th_freq` (running AE objects, no write without a running AE or with a 0 divisor) with local IRQs off. Beyond vendor (user OK 2026-12-19), see docs/BEYOND_VENDOR.md. The dead `tisp_ae_mean_update` copy and its `wmean_new` are removed (no caller left; layout-pinned compare: only `tiziano_awb_set_lum_th_freq` changed). Host guard `tests/check_t23_awb_lum_1524.sh` (fails on the old source, 8 mutants). Not device-tested (device proof owed).
+
 ## 2026-12-19: T23: lifted subdev / VIC functions vendor-equal (openimp #1539 #1532 #1547 #1523 #1522 #1549)
 
 - `driver/t23` `ispcore_activate_module`: the 16 subdev pointers are walked with a 4-byte stride (the lift stepped one byte and called through unaligned words) and the tuning event hook gets `(tun, 0x4000000, 0)` (the lift invented three more arguments) (#1539).
