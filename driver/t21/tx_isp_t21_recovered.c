@@ -9046,22 +9046,36 @@ struct t21_vic_isr_device_view {
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000174c origin=model_output original=isp_vic_interrupt_service_routine */
 int32_t isp_vic_interrupt_service_routine(void *param0)
 {
-    void *ptr0;
-    void *v0_3;
+    /* VIC registers (word index): 0x100 interrupt status, 0x104 mask, 0x108 clear, 0x200 DMA control */
+    struct t21_vic_irq_dev {
+        uint8_t reserved_000[184];
+        uint32_t *regs;                 /* +0xb8 */
+        uint8_t reserved_0bc[136];
+        uint8_t frame_done[24];         /* +0x144: completion of the raw-frame capture */
+        uint32_t frame_count;           /* +0x15c */
+        uint32_t restart_count;         /* +0x160 */
+    } *vic;
+    struct t21_vic_irq_subdev {
+        uint8_t reserved_000[184];
+        uint32_t *regs;                 /* +0xb8 */
+        uint8_t reserved_0bc[24];
+        struct t21_vic_irq_dev *vic;    /* +0xd4 */
+    } *sd = param0;
+    uint32_t *sd_regs;
     uint32_t status;
-    uint32_t err_all_val;
-    uint32_t *ptr;
+    uint32_t error_index;
+    uint32_t *regs;
     uint32_t frame_id;
 
     if (param0 == NULL || (unsigned long)param0 >= 0xfffff001UL)
         return 1;
 
-    ptr0 = *(void **)((char *)param0 + 0xd4);
+    vic = sd->vic;
 
-    if (ptr0 != NULL && (unsigned long)ptr0 < 0xfffff001UL) {
-        v0_3 = *(void **)((char *)param0 + 0xb8);
-        status = (~(*(uint32_t *)((uintptr_t)v0_3 + 0x104))) & (*(uint32_t *)((uintptr_t)v0_3 + 0x100));
-        *(uint32_t *)((char *)v0_3 + 0x108) = status;
+    if (vic != NULL && (unsigned long)vic < 0xfffff001UL) {
+        sd_regs = sd->regs;
+        status = ~sd_regs[0x104 / 4] & sd_regs[0x100 / 4];
+        sd_regs[0x108 / 4] = status;
 
         if ((status & 0x178) != 0) {
             /* Stock logs (frame id, status) of the first 1000 errors into
@@ -9073,12 +9087,12 @@ int32_t isp_vic_interrupt_service_routine(void *param0)
              * (isp_vic_frd_show) prints them, so they are kept again with
              * word indices like stock (.text 0x7f8-0x838: frame id = vic
              * +0x15c into .bss+16, status into .bss+4016, n < 1000). */
-            err_all_val = err_all;
-            if (err_all_val < T21_VIC_ERR_LOG) {
-                t21_vic_err_frame[err_all_val] = *(uint32_t *)((char *)ptr0 + 0x15c);
-                t21_vic_err_status[err_all_val] = status;
+            error_index = err_all;
+            if (error_index < T21_VIC_ERR_LOG) {
+                t21_vic_err_frame[error_index] = vic->frame_count;
+                t21_vic_err_status[error_index] = status;
             }
-            err_all = err_all_val + 1;
+            err_all = error_index + 1;
             /* Review2 L2: hard IRQ; isp_printf(2) also dumps the stack. */
             printk_ratelimited(KERN_WARNING "## VIC ERROR status = 0x%08x\n", status);
         }
@@ -9087,23 +9101,23 @@ int32_t isp_vic_interrupt_service_routine(void *param0)
             async_vf += 1;
 
         if ((status & 0x30) != 0) {
-            *(uint32_t *)((uintptr_t)ptr0 + 0x160) += 1;
-            ptr = *(uint32_t **)((char *)ptr0 + 0xb8);
-            *ptr |= 4;
+            vic->restart_count += 1;
+            regs = vic->regs;
+            regs[0] |= 4;
             printk_ratelimited(KERN_WARNING "## VIC ERROR status = 0x%08x (restart)\n", status);
         }
 
         if ((status & 0x80) != 0) {
-            ptr = *(uint32_t **)((char *)ptr0 + 0xb8);
-            *(uint32_t *)((char *)ptr + 0x200) = 0;
-            private_complete((void *)((char *)ptr0 + 0x144));
+            regs = vic->regs;
+            regs[0x200 / 4] = 0;
+            private_complete(vic->frame_done);
         }
 
         if ((status & 1) == 0)
-            frame_id = *(uint32_t *)((char *)ptr0 + 0x15c);
+            frame_id = vic->frame_count;
         else {
-            *(uint32_t *)((uintptr_t)ptr0 + 0x15c) += 1;
-            frame_id = *(uint32_t *)((char *)ptr0 + 0x15c);
+            vic->frame_count += 1;
+            frame_id = vic->frame_count;
             /* one tick per captured frame for IMP WaitFrame (0x8000162) */
             t21_frame_done_wakeup();
         }
