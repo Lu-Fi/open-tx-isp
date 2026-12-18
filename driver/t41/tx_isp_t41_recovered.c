@@ -38324,9 +38324,9 @@ int32_t tisp_gib_deinit(uint32_t chan_id)
     uint8_t *info;
     uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
 
-    if (chan_id >= 2)
-        return -EINVAL;
-    info = (uint8_t *)(uintptr_t)gib_info[chan_id];
+    /* openimp #1456: stock returns 0 for every channel; a slot outside gib_info is skipped (stock reads the
+     * next .bss object), the PM hooks are cleared like stock. */
+    info = chan_id < ARRAY_SIZE(gib_info) ? (uint8_t *)(uintptr_t)gib_info[chan_id] : NULL;
     if (info) {
         uint32_t workspace = *(uint32_t *)(void *)(info + 4);
 
@@ -38955,9 +38955,9 @@ int32_t tisp_blc_deinit(uint32_t channel)
     t41_heapwatch_mark("tisp_blc_deinit");
 	uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
 
-	if (channel >= ARRAY_SIZE(blc_info))
-		return -EINVAL;
-	if (blc_info[channel]) {
+	/* openimp #1456: stock returns 0 for every channel; a slot outside blc_info (stock reads the next
+	 * .bss object) is skipped, the PM hooks are cleared like stock. */
+	if (channel < ARRAY_SIZE(blc_info) && blc_info[channel]) {
 		private_kfree((void *)(uintptr_t)blc_info[channel]);
 		blc_info[channel] = 0;
 	}
@@ -40844,9 +40844,10 @@ int tisp_dpc_deinit(int channel)
         (struct t41_dpc_pm_hooks *)(void *)tpm_cb_storage;
     struct t41_dpc_slot *slot;
 
-    if (channel < 0 || channel >= ARRAY_SIZE(dpc_info))
-        return -EINVAL;
-    slot = (struct t41_dpc_slot *)(uintptr_t)dpc_info[channel];
+    /* openimp #1456: stock returns 0 for every channel; a slot outside dpc_info is skipped (stock reads the
+     * next .bss object), the PM hooks are cleared like stock. */
+    slot = channel >= 0 && channel < ARRAY_SIZE(dpc_info) ?
+           (struct t41_dpc_slot *)(uintptr_t)dpc_info[channel] : NULL;
     if (slot) {
         if (slot->state)
             private_kfree(slot->state);
@@ -41455,12 +41456,15 @@ int32_t tisp_dmsc_deinit(int32_t channel)
         (struct t41_dmsc_pm_hooks *)(void *)tpm_cb_storage;
     struct t41_dmsc_info *info;
 
-    if (channel < 0 || channel >= ARRAY_SIZE(dmsc_info))
-        return -EINVAL;
-    info = (struct t41_dmsc_info *)(uintptr_t)dmsc_info[channel];
+    /* openimp #1456: stock returns 0 for every channel; a slot outside dmsc_info is skipped (stock reads the
+     * next .bss object), the PM hooks are cleared like stock. */
+    info = channel >= 0 && channel < ARRAY_SIZE(dmsc_info) ?
+           (struct t41_dmsc_info *)(uintptr_t)dmsc_info[channel] : NULL;
     if (info) {
-        if (info->state_buffer)
+        if (info->state_buffer) {
             private_vfree((void *)(uintptr_t)info->state_buffer);
+            info->state_buffer = 0;	/* stock clears it before the kfree */
+        }
         private_kfree(info);
         dmsc_info[channel] = 0;
     }
@@ -41917,9 +41921,9 @@ int32_t tisp_gamma_deinit(uint32_t channel)
 
     t41_heapwatch_mark("tisp_gamma_deinit");
 
-    if (channel >= ARRAY_SIZE(gamma_info))
-        return -EINVAL;
-    if (gamma_info[channel]) {
+    /* openimp #1456: stock returns 0 for every channel; a slot outside gamma_info is skipped (stock reads
+     * the next .bss object), the PM hooks are cleared like stock. */
+    if (channel < ARRAY_SIZE(gamma_info) && gamma_info[channel]) {
         private_kfree((void *)(uintptr_t)gamma_info[channel]);
         gamma_info[channel] = 0;
     }
@@ -49852,15 +49856,16 @@ int32_t tisp_sdns_deinit(uint32_t a0)
     uint8_t *info;
     uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
 
-    if (a0 != 0)
-        return -EINVAL;
-
-    info = (uint8_t *)(uintptr_t)sdns_info;
+    /* openimp #1456: one SDNS state (stock sdns_info is one word too); stock returns 0 for every channel
+     * and reads the next .bss object as the slot of channel != 0, ours skips it and clears the hooks. */
+    info = a0 == 0 ? (uint8_t *)(uintptr_t)sdns_info : NULL;
     if (info) {
         uint32_t runtime = *(uint32_t *)(void *)(info + 4);
 
-        if (runtime)
+        if (runtime) {
             private_vfree((void *)(uintptr_t)runtime);
+            *(uint32_t *)(void *)(info + 4) = 0;	/* stock clears info->runtime before the kfree */
+        }
         private_kfree(info);
         sdns_info = 0;
     }
@@ -50137,15 +50142,16 @@ int tisp_ysp_deinit(int arg1) {
     uint8_t *info;
     uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
 
-    if (arg1 != 0)
-        return -EINVAL;
-
-    info = (uint8_t *)(uintptr_t)ysp_info;
+    /* openimp #1456: one YSP state (stock ysp_info is one word too); stock returns 0 for every channel
+     * and reads the next .bss object as the slot of channel != 0, ours skips it. */
+    info = arg1 == 0 ? (uint8_t *)(uintptr_t)ysp_info : NULL;
     if (info) {
         uint32_t runtime = *(uint32_t *)(void *)(info + 4);
 
-        if (runtime)
+        if (runtime) {
             private_vfree((void *)(uintptr_t)runtime);
+            *(uint32_t *)(void *)(info + 4) = 0;	/* stock clears info->runtime before the kfree */
+        }
         private_kfree(info);
         ysp_info = 0;
     }
@@ -51303,11 +51309,10 @@ int32_t tisp_bcsh_deinit(uint32_t channel)
     struct t41_bcsh_pm_hooks *pm_hooks =
         (struct t41_bcsh_pm_hooks *)(void *)tpm_cb_storage;
 
-    if (channel != 0)
-        return -EINVAL;
-
+    /* openimp #1456: stock bcsh_info has two words and frees bcsh_info[channel]; ours keeps one state
+     * (channel 0), so channel != 0 has no slot: skipped, the PM hooks are cleared and 0 returned like stock. */
     mutex_lock(&t41_bcsh_lock);
-    if (bcsh_info) {
+    if (channel == 0 && bcsh_info) {
         private_kfree((void *)(uintptr_t)bcsh_info);
         bcsh_info = 0;
     }
@@ -51524,9 +51529,9 @@ int32_t tisp_hldc_deinit(uint32_t ch)
     uint32_t *tpm = (uint32_t *)(void *)tpm_cb_storage;
 
     t41_heapwatch_mark("tisp_hldc_deinit");
-    if (ch >= ARRAY_SIZE(hldc_info))
-        return -EINVAL;
-    if (hldc_info[ch]) {
+    /* openimp #1456: stock returns 0 for every channel; a slot outside hldc_info is skipped (stock reads
+     * the next .bss object), the PM hooks are cleared like stock. */
+    if (ch < ARRAY_SIZE(hldc_info) && hldc_info[ch]) {
         private_kfree((void *)(uintptr_t)hldc_info[ch]);
         hldc_info[ch] = 0;
     }
@@ -53475,11 +53480,13 @@ int32_t tisp_msca_deinit(int32_t arg1)
     void *workspace;
     unsigned int i;
 
-    if (arg1 != 0)
-        return -EINVAL;
-
-    workspace = *(void **)(void *)&msca_info;
-    *(void **)(void *)&msca_info = NULL;
+    /* openimp #1456: stock msca_info has two words and frees msca_info[channel], then the shared
+     * mscaHardParTmp descriptors and the hooks for every channel; ours keeps one workspace (channel 0). */
+    workspace = NULL;
+    if (arg1 == 0) {
+        workspace = *(void **)(void *)&msca_info;
+        *(void **)(void *)&msca_info = NULL;
+    }
     if (workspace)
         private_kfree(workspace);
 
