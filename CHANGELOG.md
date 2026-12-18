@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T41 de-lift: unreachable machine-lifted tails of 3 hot functions removed, bit-exact (openimp #539)
+
+- `driver/t41`: `isp_vic_interrupt_service_routine`, `ispcore_interrupt_service_routine` (both per-IRQ) and `frame_channel_unlocked_ioctl` (per-frame QBUF/DQBUF dispatch) each consisted of a hand-written body that returns on every path, followed by the machine-lifted original (454, 561 and 1281 lines) that could not be reached: behind the always-defined `REGTRACE_KERNEL_TREE_BUILD` block in the two interrupt routines, behind the ENOTTY gate in the ioctl dispatcher. The tails and their unused lifted locals are removed; the functions are now only the readable body. `tests/check_t41_jalr_1131.sh` no longer looks for the `private_kmalloc(12, ...)` text that sat in the removed dispatcher tail. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
+
 ## 2026-12-18: T32 / T33 review lows: DQBUF stamp, device order, MEMORY_MALLOC order, T33 per-frame kick (openimp #1516)
 
 - `driver/t32/tx_isp_t32_fs.c` `t32_fs_dqbuf` (T32 and T33): ts / seq were read after `f->lock` was released; in IVDC direct mode the buffer is BUF_HW again and the IVDC frame interrupt could stamp it in between (seq / sec / usec of two frames in one answer). They are now copied inside the lock.

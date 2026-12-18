@@ -8,8 +8,9 @@
 #    tisp_suspend_all 0x1f758..0x1f778  isp_printf(2, "...(size: %d %d)", "tisp_suspend_all", 697, v0, v1)
 #    tisp_resume_all  0x1f788..0x1f7dc  isp_printf(0, "Enter the resume", "tisp_resume_all", 713)
 #    tisp_resume_all  0x1f8f4..0x1f914  isp_printf(2, "[%s %d] [%s %d]", "tisp_resume_all", 738, ...)
-#    frame_channel_unlocked_ioctl 0x11700  jalr s4 = private_kmalloc(12, s7 | 0xc0)
-# --mutate: three reverted sites must fail the check.
+#    (frame_channel_unlocked_ioctl 0x11700 jalr s4 = private_kmalloc(12, s7 | 0xc0) sat in the unreachable recovered
+#    dispatch behind the ENOTTY gate; that tail is removed, openimp #539)
+# --mutate: two reverted sites must fail the check.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
@@ -46,8 +47,7 @@ for m in re.finditer(r'isp_printf\)?\s*\(',src):
 for need,msg in (('isp_printf(0, t41_pf_42, t41_pf_209, 659)','tisp_suspend_all entry print (stock 0x1f564)'),
                  ('isp_printf(2, t41_pf_211, t41_pf_209, 697,','tisp_suspend_all size print (stock 0x1f758)'),
                  ('isp_printf(0, t41_pf_213, t41_pf_210, 713)','tisp_resume_all entry print (stock 0x1f788)'),
-                 ('isp_printf(2, t41_pf_212, t41_pf_210, 738, t41_pf_210, 738)','tisp_resume_all print (stock 0x1f8f4)'),
-                 ('private_kmalloc(12, (gfp_t)(s7 | 192))','frame_channel_unlocked_ioctl kmalloc (stock 0x11700)')):
+                 ('isp_printf(2, t41_pf_212, t41_pf_210, 738, t41_pf_210, 738)','tisp_resume_all print (stock 0x1f8f4)')):
     if need not in src: print('missing #1131 stock call: '+msg); bad=1
 for name,val in (('t41_pf_209','tisp_suspend_all'),('t41_pf_210','tisp_resume_all'),('t41_pf_213','[%s %d] Enter the resume ... \\n')):
     if not re.search(r'static const char %s\[\][^=]*= "%s";' % (name,re.escape(val)),src): print('string %s != stock "%s"' % (name,val)); bad=1
@@ -59,7 +59,6 @@ echo "check_t41_jalr_1131: ok (#1131 no unresolved-jalr isp_printf in compiled T
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
 for m in 's/isp_printf(0, t41_pf_42, t41_pf_209, 659)/isp_printf(0)/' \
-	 's/(uintptr_t)private_kmalloc(12, (gfp_t)(s7 | 192))/((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(12, s7 | 192)/' \
 	 's/isp_printf(2, t41_pf_212, t41_pf_210, 738, t41_pf_210, 738)/((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(s3)/'; do
 	n=$((n + 1)); sed "$m" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t41_jalr_1131: mutation $n did not apply"; exit 1; }
