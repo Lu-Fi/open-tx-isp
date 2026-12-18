@@ -15328,8 +15328,8 @@ void *mem_write_u16(uint8_t *addr, int16_t value)
 	if (result == 0) {
 		*(uint16_t *)addr = (uint16_t)val;
 	} else {
-		((void **)addr)[0] = (uint8_t)val;
-		((void **)addr)[1] = (uint8_t)(val >> 8);
+		addr[0] = (uint8_t)val;	/* vendor 0x28e28 (T10 0x286a8): sb 0(a0), sb 1(a0) (openimp #1536) */
+		addr[1] = (uint8_t)(val >> 8);
 	}
 
 	return (void *)result;

@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T20/T10 mem_write_u16 stores two bytes at odd addresses like the vendor (openimp #1536)
+
+- `driver/t20/tx_isp_t20_firmware.c` `mem_write_u16`: the lift stored two 32-bit words (`((void **)addr)[0/1]`, 8 bytes) for an odd address; the vendor (tx-isp-t20.ko 0x28e28, tx-isp-t10.ko 0x286a8) stores two bytes (`sb 0(a0)`, `sb 1(a0)`). Caller: `apical_sbus_read_data_u16` (odd destination buffer). Object compare vs the parent: only `mem_write_u16` differs (471 SAME). Guard `tests/check_t20_mem_write_u16_1536.sh --mutate` (make `t20_mem_write_u16_1536_check`) fails on the old code.
+
 ## 2026-12-18: T30 translation round, batch 3: 3 functions readable, bit-exact (openimp #539)
 
 - `driver/t30`: named offsets in `awb_range_low` (range-low CT/gain words) and `video_input_cmd_show` (`tx_isp_t30_offsets.h`); `tx_isp_t30_tuning_ctl_get` error label renamed. `check-soc t30` 860 SAME.
