@@ -45,6 +45,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `driver/t30`: `sensor_set_mode` (structured, no gotos; the OEM reuses the first argument for the core pointer, kept as the `core` parameter; named views for the core and sensor-attribute words), `sharpening_initialize` (named row accessor), `flash_processing`, `tx_isp_t30_core_direct_report` + `tx_isp_t30_ispcore_stream_off` (frame DMA writer registers named after the vendor SDK), `tx_isp_ncu_show`, `isp_info_show` (stab fields via `offsetof`, `m->private`). `check-soc t30` 860 SAME.
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
+## 2026-12-18: T41 dead tisp_s_mscaler_mask_block_attr removed (openimp #1471)
+
+- `driver/t41`: the lifted `tisp_s_mscaler_mask_block_attr` (stock 0x6ce9c) had no caller in any variant (the mask ioctl runs `t41_msca_mask_set()`), and its body was broken (missing `jr ra` -> endless loop storing to address 48, typed-pointer index scaling). Removed with its prototype (94 lines, `driver/t41/audit/removed_unreachable.tsv` class a), `tests/lifted_ptr_scale_baseline.txt` rows dropped. check-soc t41: only this function ONLYOLD, all other functions unchanged by this commit.
+
 ## 2026-12-18: T41 core oracle rows resolved: freebufs signed index like stock, the rest proven or documented (openimp #1459)
 
 - `driver/t41`: `ispcore_frame_channel_freebufs` compared the output index unsigned; stock (tx-isp-t41.ko a7149dfe 0x705bc `slti`) compares it signed. Fixed (only matters with `t41_msca_freebufs_fifo_clear=1`; the default 0 keeps skipping the FIFO clear, README "Output restart hang").
