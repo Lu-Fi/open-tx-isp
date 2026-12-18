@@ -11415,12 +11415,12 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 	uint32_t lut_len = _GET_LEN(_GET_HDR_TABLE_INDEX(11, mode));
 	uint32_t i;
 	uint16_t gamma_plus[TX_ISP_GAMMA_PLUS_POINTS];
-	const uint16_t *gp = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mode, gamma_plus);
+	const uint16_t *lut_out = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mode, gamma_plus);
 
 	printk(KERN_INFO "T20FW switch_wdr mode=%u idx11=%u len11=%u lut=%p\n",
 	       mode, hdr_idx_11, lut_len, lut_ptr);
-	if (gp)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
-		lut_ptr = (uint16_t *)gp;
+	if (lut_out)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
+		lut_ptr = (uint16_t *)lut_out;
 	/* table 11: the same LUT into three register blocks */
 	for (i = 0; i != lut_len; i++) {
 		uint32_t off = (uintptr_t)i << 2;
@@ -16874,7 +16874,7 @@ module_param_named(ae_speed_k, t20_ae_apical.k, int, 0444);
 static noinline void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode)
 {
 	uint16_t buf[TX_ISP_GAMMA_PLUS_POINTS];
-	const uint16_t *lut, *gp;
+	const uint16_t *lut, *lut_out;
 	uint32_t len, i, ev;
 
 	if (exposure_log2 < 0)
@@ -16886,15 +16886,15 @@ static noinline void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mod
 		return;
 	lut = (const uint16_t *)_GET_USHORT_PTR(_GET_HDR_TABLE_INDEX(11, wdr_mode));
 	len = _GET_LEN(_GET_HDR_TABLE_INDEX(11, wdr_mode));
-	gp = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut, len, wdr_mode, buf);
-	if (!gp)
-		gp = lut;
-	if (!gp || len != TX_ISP_GAMMA_PLUS_APICAL_LEN)
+	lut_out = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut, len, wdr_mode, buf);
+	if (!lut_out)
+		lut_out = lut;
+	if (!lut_out || len != TX_ISP_GAMMA_PLUS_APICAL_LEN)
 		return;
 	for (i = 0; i != len; i++) {
-		APICAL_WRITE_32((i << 2) + 0x10400, gp[i]);
-		APICAL_WRITE_32((i << 2) + 0x11000, gp[i]);
-		APICAL_WRITE_32((i << 2) + 0x12000, gp[i]);
+		APICAL_WRITE_32((i << 2) + 0x10400, lut_out[i]);
+		APICAL_WRITE_32((i << 2) + 0x11000, lut_out[i]);
+		APICAL_WRITE_32((i << 2) + 0x12000, lut_out[i]);
 	}
 }
 
