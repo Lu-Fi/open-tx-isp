@@ -4249,7 +4249,7 @@ int ispcore_activate_module(struct tx_isp_dev *isp_dev)
  */
 int tx_isp_video_s_stream(struct tx_isp_dev *dev, int enable)
 {
-    struct tx_isp_subdev **s4;
+    struct tx_isp_subdev **sd_slot;
     int i;
     int result;
 
@@ -4263,18 +4263,18 @@ int tx_isp_video_s_stream(struct tx_isp_dev *dev, int enable)
             return result;
     }
 
-    /* Binary Ninja: int32_t* $s4 = dev + 0x38 */
-    s4 = dev->subdevs;
+    /* Binary Ninja: int32_t* $sd_slot = dev + 0x38 */
+    sd_slot = dev->subdevs;
 
 
     /* Binary Ninja: for (int32_t i = 0; i != 0x10; ) */
     for (i = 0; i != 0x10; ) {
-        /* Binary Ninja: void* $a0 = *$s4 */
-        struct tx_isp_subdev *a0 = *s4;
+        /* Binary Ninja: void* $sd = *$sd_slot */
+        struct tx_isp_subdev *sd = *sd_slot;
 
-        if (a0 != 0) {
-            /* Binary Ninja: int32_t* $v0_3 = *(*($a0 + 0xc4) + 4) */
-            struct tx_isp_subdev_video_ops *v0_3 = a0->ops ? a0->ops->video : NULL;
+        if (sd != 0) {
+            /* Binary Ninja: int32_t* $v0_3 = *(*($sd + 0xc4) + 4) */
+            struct tx_isp_subdev_video_ops *v0_3 = sd->ops ? sd->ops->video : NULL;
 
             if (v0_3 == 0) {
                 i += 1;
@@ -4285,9 +4285,9 @@ int tx_isp_video_s_stream(struct tx_isp_dev *dev, int enable)
                 if (v0_4 == 0) {
                     i += 1;
                 } else {
-                    /* Binary Ninja: int32_t result = $v0_4($a0, enable) */
+                    /* Binary Ninja: int32_t result = $v0_4($sd, enable) */
                     pr_info("*** tx_isp_video_s_stream: Calling subdev[%d]->ops->video->s_stream(%d) ***\n", i, enable);
-                    result = v0_4(a0, enable);
+                    result = v0_4(sd, enable);
 
                     if (result == 0) {
                         pr_info("*** tx_isp_video_s_stream: subdev[%d] s_stream SUCCESS ***\n", i);
@@ -4343,8 +4343,8 @@ int tx_isp_video_s_stream(struct tx_isp_dev *dev, int enable)
             i += 1;
         }
 
-        /* Binary Ninja: $s4 = &$s4[1] */
-        s4 = &s4[1];
+        /* Binary Ninja: $sd_slot = &$sd_slot[1] */
+        sd_slot = &sd_slot[1];
     }
 
     /* All subdevs processed successfully */
@@ -8171,7 +8171,7 @@ static int sensor_subdev_video_s_stream(struct tx_isp_subdev *sd, int enable)
             if (vin_device && !vin_init_in_progress) {
                 if (vin_device->state != TX_ISP_MODULE_INIT &&
                     vin_device->state != TX_ISP_MODULE_RUNNING) {
-                    extern int tx_isp_vin_init(void* arg1, int32_t arg2);
+                    extern int tx_isp_vin_init(void* vin_arg, int32_t vin_cfg);
                     pr_info("*** CRITICAL: VIN NOT INITIALIZED (state=%d), INITIALIZING NOW ***\n",
                             vin_device->state);
 
@@ -8639,7 +8639,7 @@ static uint32_t fix_point_mult2_32(uint32_t pos, uint32_t val1, uint32_t val2)
 }
 
 /* Tiziano_ae1_fpga - FPGA AE processing stub */
-static void Tiziano_ae1_fpga(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4)
+static void Tiziano_ae1_fpga(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4)
 {
     pr_debug("Tiziano_ae1_fpga: Processing AE FPGA parameters\n");
     /* FPGA-specific AE processing would go here */
@@ -8652,7 +8652,7 @@ static uint32_t last_integration_time_sent = 0xffffffff;
 static uint32_t last_gain_sent = 0xffffffff;
 
 /* tisp_ae1_expt - AE exposure time processing */
-static void tisp_ae1_expt(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4)
+static void tisp_ae1_expt(uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4)
 {
     pr_debug("tisp_ae1_expt: Processing AE exposure parameters\n");
     /* Exposure time calculation would go here */
@@ -8810,11 +8810,11 @@ static int tisp_ae1_ctrls_update(void)
 static int tisp_ae1_process_impl(void)
 {
     uint32_t AePointPos_1 = _AePointPos;
-    uint32_t var_30 = 0x4000400;
-    uint32_t var_2c = 0x4000400;
-    uint32_t v0 = 1 << (AePointPos_1 & 0x1f);
-    uint32_t var_38 = v0;
-    uint32_t var_34 = v0;
+    uint32_t reg_100c = 0x4000400;
+    uint32_t reg_1010 = 0x4000400;
+    uint32_t unity = 1 << (AePointPos_1 & 0x1f);
+    uint32_t dg_gain_a = unity;
+    uint32_t dg_gain_b = unity;
 
     uint32_t v0_1;
     pr_info("*** tisp_ae1_process_impl: CRITICAL AE PROCESSING WITH REGISTER WRITES ***\n");
@@ -8846,18 +8846,18 @@ static int tisp_ae1_process_impl(void)
     dg1_cache[0] = data_d04b0;
 
     /* Binary Ninja: JZ_Isp_Ae_Dg2reg call */
-    JZ_Isp_Ae_Dg2reg(AePointPos_1, &var_30, dg1_cache[EffectFrame], &var_38);
+    JZ_Isp_Ae_Dg2reg(AePointPos_1, &reg_100c, dg1_cache[EffectFrame], &dg_gain_a);
 
     /* *** CRITICAL: THE MISSING REGISTER WRITES THAT PREVENT CONTROL LIMIT VIOLATIONS! *** */
     pr_info("*** CRITICAL: WRITING AE REGISTERS TO PREVENT CONTROL LIMIT VIOLATIONS ***\n");
 
-    /* Binary Ninja: system_reg_write_ae(3, 0x100c, var_30) */
-    system_reg_write_ae(3, 0x100c, var_30);
-    pr_info("*** AE REGISTER WRITE: system_reg_write_ae(3, 0x100c, 0x%x) ***\n", var_30);
+    /* Binary Ninja: system_reg_write_ae(3, 0x100c, reg_100c) */
+    system_reg_write_ae(3, 0x100c, reg_100c);
+    pr_info("*** AE REGISTER WRITE: system_reg_write_ae(3, 0x100c, 0x%x) ***\n", reg_100c);
 
-    /* Binary Ninja: system_reg_write_ae(3, 0x1010, var_2c) */
-    system_reg_write_ae(3, 0x1010, var_2c);
-    pr_info("*** AE REGISTER WRITE: system_reg_write_ae(3, 0x1010, 0x%x) ***\n", var_2c);
+    /* Binary Ninja: system_reg_write_ae(3, 0x1010, reg_1010) */
+    system_reg_write_ae(3, 0x1010, reg_1010);
+    pr_info("*** AE REGISTER WRITE: system_reg_write_ae(3, 0x1010, 0x%x) ***\n", reg_1010);
 
     pr_info("*** tisp_ae1_process_impl: CRITICAL AE REGISTER WRITES COMPLETED! ***\n");
     pr_info("*** THIS SHOULD PREVENT THE 0x200000 CONTROL LIMIT VIOLATION! ***\n");

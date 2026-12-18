@@ -172,10 +172,10 @@ u32 vic_read32(u32 reg)
  */
 static int __maybe_unused csi_wait_w01_phase(int timeout_ms)
 {
-    const u32 t0 = 0x00000230;
-    const u32 t1 = 0x00000300;
-    const u32 t2 = 0x00000330;
-    const u32 t3 = 0x00000630;
+    const u32 phase0 = 0x00000230;
+    const u32 phase1 = 0x00000300;
+    const u32 phase2 = 0x00000330;
+    const u32 phase3 = 0x00000630;
     u32 prev = vic_read32(0x14);
     int stable = 0;
     int waited = 0;
@@ -185,7 +185,7 @@ static int __maybe_unused csi_wait_w01_phase(int timeout_ms)
         private_msleep(1);
         waited += 1;
         cur = vic_read32(0x14);
-        match = (cur == t0) || (cur == t1) || (cur == t2) || (cur == t3);
+        match = (cur == phase0) || (cur == phase1) || (cur == phase2) || (cur == phase3);
         if (match && cur == prev) {
             stable++;
             if (stable >= 2) {

@@ -5,6 +5,11 @@ Newest first, grouped by date. Everything listed was device-tested on the SoC na
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-18: T31 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t31` (13 functions: AE1 process, AF fv run, CSI phase wait, fcrop control, ADR output curve, WDR FPGA entry, video s_stream, ...): register-style / Binary Ninja names renamed after their use. `check-soc t31` all SAME (ae_zone, core, csi, module, tuning units).
+
+## 2026-12-18: T21 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
 - `driver/t40`: register-style names replaced 1:1 in `t40_dfg_process`, `t40_lce_process`, `t40_adr_process` (event arguments, profiling stamps), `t40_ct_update`, `t40_ctc_lsc_update`, `t40_clm_copy`, `t40_aet_aim`, `ISPAWBInterpolation1`, `Tiziano_Awb_Ct_Cal`, `Tiziano_Awb_Ct_Detect_GrayWorld_mode`, `Tiziano_Awb_Ct_Detect_GrayWorld`, `tisp_awb_ct_detect`, `tisp_event_process`, `tisp_bcsh_Tccm_RGBYUV`, `tisp_stream_on`, `tisp_ae_main_s_max_again`, `tisp_ae_sec_s_max_again`, `tisp_s_dpc_ratio`, `tisp_gamma_strength_transform`, `fs_slake_module`; `tx_vic_enable_irq` (VIC IRQ mask / clear register names) and `vic_mdma_enable` (parameter names, VIC slot offsets as named constants). No behaviour change (check-soc t40: 1265 SAME). The guards and host oracles that pinned the old names (`check_t40_procfs_1103`, `check_t40_ratio_contrast_1409`, `check_t40_printf_1146`, `t40_fs_slake_1366_host`, `t40_ct_chain_host`, `t40_ae_target_host`) follow the new names with the same checks and mutants.
 

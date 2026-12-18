@@ -133,40 +133,40 @@ static inline void t31_af_fv_run(struct t31_af_params *p,
 {
 	uint32_t rows = t31_af_rows(p), cols = t31_af_cols(p);
 	uint32_t q = p->tilt[4] & 31U, one = 1U << q;
-	uint32_t t5 = p->tilt[0], fp = p->tilt[1], s7 = p->tilt[2],
-		 s6 = p->tilt[3];
-	uint32_t s1 = 0, s0 = 0, wsum = 0, lo = 0, lo1 = 0, s5, alt, n, i, j;
+	uint32_t tilt0 = p->tilt[0], tilt1 = p->tilt[1], tilt2 = p->tilt[2],
+		 tilt3 = p->tilt[3];
+	uint32_t sum_a = 0, sum_b = 0, wsum = 0, lo = 0, lo1 = 0, mean_fv, alt, n, i, j;
 
 	for (i = 0; i < rows; i++) {
 		for (j = 0; j < cols; j++) {
 			uint32_t k = i * 15U + j;
-			uint32_t a = t31_af_mult(q, st->iird0[k] << q, t5) +
-				     t31_af_mult(q, st->fird0[k] << q, one - t5);
-			uint32_t b = t31_af_mult(q, st->iird1[k] << q, fp) +
-				     t31_af_mult(q, st->fird1[k] << q, one - fp);
+			uint32_t a = t31_af_mult(q, st->iird0[k] << q, tilt0) +
+				     t31_af_mult(q, st->fird0[k] << q, one - tilt0);
+			uint32_t b = t31_af_mult(q, st->iird1[k] << q, tilt1) +
+				     t31_af_mult(q, st->fird1[k] << q, one - tilt1);
 			uint32_t w = p->weight[k];
 
-			res->fv_value[k] = (t31_af_mult(q, a << q, s7) +
-					    t31_af_mult(q, b << q, s6)) >> q;
-			s1 += (a >> q) * w;
-			s0 += (b >> q) * w;
+			res->fv_value[k] = (t31_af_mult(q, a << q, tilt2) +
+					    t31_af_mult(q, b << q, tilt3)) >> q;
+			sum_a += (a >> q) * w;
+			sum_b += (b >> q) * w;
 			wsum += w;
 		}
 	}
 	if (wsum) {
-		lo = s1 / wsum;
-		lo1 = s0 / wsum;
+		lo = sum_a / wsum;
+		lo1 = sum_b / wsum;
 	}
-	s5 = (t31_af_mult(q, lo << q, s7) + t31_af_mult(q, lo1 << q, s6)) >> q;
-	alt = (t31_af_mult(q, (s1 >> 3) << q, s7) +
-	       t31_af_mult(q, (s0 >> 3) << q, s6)) >> q;
+	mean_fv = (t31_af_mult(q, lo << q, tilt2) + t31_af_mult(q, lo1 << q, tilt3)) >> q;
+	alt = (t31_af_mult(q, (sum_a >> 3) << q, tilt2) +
+	       t31_af_mult(q, (sum_b >> 3) << q, tilt3)) >> q;
 	for (i = 1; i < 15U; i++)
 		p->fv_wmean[i - 1U] = p->fv_wmean[i];
-	p->fv_wmean[14] = s5;
+	p->fv_wmean[14] = mean_fv;
 	n = rows * cols;
 	p->fv[0] = lo * n;
 	p->fv[1] = lo1 * n;
-	p->fv[2] = s5 * n;
+	p->fv[2] = mean_fv * n;
 	res->fv_alt = alt;
 }
 

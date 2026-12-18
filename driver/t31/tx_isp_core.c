@@ -3476,50 +3476,50 @@ EXPORT_SYMBOL(data_b2d84);
  * tisp_s_fcrop_control - EXACT Binary Ninja implementation
  * Set frame crop control parameters
  */
-int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5)
+int tisp_s_fcrop_control(int32_t ch, int32_t off_lo, int32_t off_hi, int32_t crop_w, int32_t crop_h)
 {
     uint32_t msca_ch_en_1 = msca_ch_en;
     u32 channel0_width = data_b2de8 ? data_b2de8 :
                          tisp_channel_sensor_width(g_ispcore);
     u32 channel0_height = data_b2dec ? data_b2dec :
                           tisp_channel_sensor_height(g_ispcore);
-    int32_t arg_0 = arg1;
+    int32_t ch_save = ch;
 
-    int32_t arg_4;
+    int32_t off_lo_save;
     uint32_t msca_ch_en_4;
     uint32_t a1_15;
-    int32_t arg_8;
+    int32_t off_hi_save;
     int32_t arg_c;
     if (!(msca_ch_en_1 != 0)) {
         msca_ch_en_1 = 0;
     }
 
-    arg_4 = arg2;
-    arg_8 = arg3;
-    arg_c = arg4;
+    off_lo_save = off_lo;
+    off_hi_save = off_hi;
+    arg_c = crop_w;
 
     msca_ch_en = msca_ch_en_1;
 
-    if ((arg1 & 0xff) == 0) {
+    if ((ch & 0xff) == 0) {
         isp_printf(2, "The parameter is invalid!\n");
         msca_ch_en_4 = msca_ch_en;
     } else {
         uint32_t msca_ch_en_2;
         uint32_t msca_ch_en_3;
-        data_b2e08 = arg3;
-        data_b2e0c = arg2;
-        data_b2e10 = arg4;
+        data_b2e08 = off_hi;
+        data_b2e0c = off_lo;
+        data_b2e10 = crop_w;
         data_b2e04 = 1;
-        data_b2e14 = arg5;
+        data_b2e14 = crop_h;
 
         tisp_channel_attr_word_set(ds0_attr, 8, 1);
-        tisp_channel_attr_word_set(ds0_attr, 9, arg3);
-        tisp_channel_attr_word_set(ds0_attr, 10, arg2);
-        tisp_channel_attr_word_set(ds0_attr, 11, arg4);
-        tisp_channel_attr_word_set(ds0_attr, 12, arg5);
+        tisp_channel_attr_word_set(ds0_attr, 9, off_hi);
+        tisp_channel_attr_word_set(ds0_attr, 10, off_lo);
+        tisp_channel_attr_word_set(ds0_attr, 11, crop_w);
+        tisp_channel_attr_word_set(ds0_attr, 12, crop_h);
 
-        system_reg_write(0x9860, arg3 << 0x10 | arg2);
-        system_reg_write(0x9864, arg4 << 0x10 | arg5);
+        system_reg_write(0x9860, off_hi << 0x10 | off_lo);
+        system_reg_write(0x9864, crop_w << 0x10 | crop_h);
 
         msca_ch_en_2 = msca_ch_en;
 
@@ -3529,8 +3529,8 @@ int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4,
                 return -EINVAL;
             }
             system_reg_write(0x9904,
-                ((arg4 << 9) / channel0_width) << 0x10 |
-                (uint16_t)((arg5 << 9) / channel0_height));
+                ((crop_w << 9) / channel0_width) << 0x10 |
+                (uint16_t)((crop_h << 9) / channel0_height));
             msca_ch_en_2 = msca_ch_en;
         }
 
@@ -3540,8 +3540,8 @@ int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4,
             if (!data_b2db4 || !data_b2db8)
                 return -EINVAL;
             system_reg_write(0x9a04,
-                ((arg4 << 9) / data_b2db4) << 0x10 |
-                (uint16_t)((arg5 << 9) / data_b2db8));
+                ((crop_w << 9) / data_b2db4) << 0x10 |
+                (uint16_t)((crop_h << 9) / data_b2db8));
             msca_ch_en_3 = msca_ch_en;
         }
 
@@ -3551,8 +3551,8 @@ int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4,
             if (!data_b2d80 || !data_b2d84)
                 return -EINVAL;
             system_reg_write(0x9b04,
-                ((arg4 << 9) / data_b2d80) << 0x10 |
-                (uint16_t)((arg5 << 9) / data_b2d84));
+                ((crop_w << 9) / data_b2d80) << 0x10 |
+                (uint16_t)((crop_h << 9) / data_b2d84));
             msca_ch_en_4 = msca_ch_en;
         }
     }

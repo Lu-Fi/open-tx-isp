@@ -29,11 +29,11 @@ static struct {
  * Copies 225 uint32_t zone luminance values from the internal buffer
  * to the caller's buffer.  Called per-frame by tisp_ae_mean_update
  * and by libimp via ioctl. */
-int tisp_ae_get_y_zone(void *arg1)
+int tisp_ae_get_y_zone(void *dst)
 {
     unsigned long flags;
 
-    if (!arg1)
+    if (!dst)
         return -EINVAL;
 
     /* Initialize AE zone data on first access */
@@ -45,7 +45,7 @@ int tisp_ae_get_y_zone(void *arg1)
     }
 
     spin_lock_irqsave(&ae_zone_data.lock, flags);
-    memcpy(arg1, ae_zone_data.zone_data, AE_ZONE_DATA_SIZE);
+    memcpy(dst, ae_zone_data.zone_data, AE_ZONE_DATA_SIZE);
     spin_unlock_irqrestore(&ae_zone_data.lock, flags);
 
     return 0;

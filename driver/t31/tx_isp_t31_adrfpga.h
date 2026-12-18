@@ -388,44 +388,44 @@ static int32_t interpolate_adr_x8_y12(int32_t ev_lo, int32_t ev_hi,
  * arg4 = output Y values (11 entries, later committed into min_kneepoint_y[10]
  *        plus the tail register slot data_9f0a8)
  */
-static void adr_compute_output_curve(int32_t *knees, int32_t *arg10,
+static void adr_compute_output_curve(int32_t *knees, int32_t *y_tab,
 				     int32_t *arg3_x, int32_t *arg4_out)
 {
-	int32_t knee0 = knees[0];  /* var_16c */
-	int32_t knee1 = knees[1];  /* var_168 */
-	int32_t knee2 = knees[2];  /* var_164 */
-	int32_t knee3 = knees[3];  /* var_160 */
-	int32_t knee4 = knees[4];  /* var_15c */
-	int32_t knee8 = knees[8];  /* var_14c */
-	int32_t y_last = arg10[8];
-	int32_t y0 = arg10[0];
+	int32_t knee0 = knees[0];  /* slot_16c */
+	int32_t knee1 = knees[1];  /* slot_168 */
+	int32_t knee2 = knees[2];  /* slot_164 */
+	int32_t knee3 = knees[3];  /* slot_160 */
+	int32_t knee4 = knees[4];  /* slot_15c */
+	int32_t knee8 = knees[8];  /* slot_14c */
+	int32_t y_last = y_tab[8];
+	int32_t y0 = y_tab[0];
 	int32_t gap01 = knee1 - knee0;
 	int32_t gap12 = knee2 - knee1;
 	int32_t gap23 = knee3 - knee2;
 	int32_t gap34 = knee4 - knee3;
-	int32_t s4, s2, s3, s1_10;
+	int32_t lvl1, lvl2, lvl3, lvl4;
 	int i;
 	int32_t *x_ptr = arg3_x;
 
 	/* Compute 5 output kneepoint Y values with minimum gap constraints */
-	s4 = y0 + gap01;
-	if (arg10[1] - y0 >= gap01)
-		s4 = arg10[1];
+	lvl1 = y0 + gap01;
+	if (y_tab[1] - y0 >= gap01)
+		lvl1 = y_tab[1];
 
-	s2 = arg10[2] + s4 - arg10[1];
-	if (s2 - s4 < gap12)
-		s2 = gap12 + s4;
+	lvl2 = y_tab[2] + lvl1 - y_tab[1];
+	if (lvl2 - lvl1 < gap12)
+		lvl2 = gap12 + lvl1;
 
-	s3 = arg10[3] + s2 - arg10[2];
-	if (s3 - s2 < gap23)
-		s3 = gap23 + s2;
+	lvl3 = y_tab[3] + lvl2 - y_tab[2];
+	if (lvl3 - lvl2 < gap23)
+		lvl3 = gap23 + lvl2;
 
-	s1_10 = arg10[4] + s3 - arg10[3];
-	if (s1_10 - s3 < gap34)
-		s1_10 = gap34 + s3;
+	lvl4 = y_tab[4] + lvl3 - y_tab[3];
+	if (lvl4 - lvl3 < gap34)
+		lvl4 = gap34 + lvl3;
 
-	if (s1_10 >= 0xfff)
-		s1_10 = 0xfff;
+	if (lvl4 >= 0xfff)
+		lvl4 = 0xfff;
 
 	/* Piecewise linear interpolation for 11 output bins */
 	for (i = 0; i < 11; i++) {
@@ -437,26 +437,26 @@ static void adr_compute_output_curve(int32_t *knees, int32_t *arg10,
 				fix_point_div_32(0xa, y0 << 0xa, knee0 << 0xa),
 				(knee0 - x) << 0xa) + 0x200) >> 0xa);
 		} else if (x < knee1) {
-			out = s4 - ((int32_t)(fix_point_mult2_32(0xa,
-				fix_point_div_32(0xa, (s4 - y0) << 0xa, gap01 << 0xa),
+			out = lvl1 - ((int32_t)(fix_point_mult2_32(0xa,
+				fix_point_div_32(0xa, (lvl1 - y0) << 0xa, gap01 << 0xa),
 				(knee1 - x) << 0xa) + 0x200) >> 0xa);
 		} else if (x < knee2) {
-			out = s2 - ((int32_t)(fix_point_mult2_32(0xa,
-				fix_point_div_32(0xa, (s2 - s4) << 0xa, gap12 << 0xa),
+			out = lvl2 - ((int32_t)(fix_point_mult2_32(0xa,
+				fix_point_div_32(0xa, (lvl2 - lvl1) << 0xa, gap12 << 0xa),
 				(knee2 - x) << 0xa) + 0x200) >> 0xa);
 		} else if (x < knee3) {
-			out = s3 - ((int32_t)(fix_point_mult2_32(0xa,
-				fix_point_div_32(0xa, (s3 - s2) << 0xa, gap23 << 0xa),
+			out = lvl3 - ((int32_t)(fix_point_mult2_32(0xa,
+				fix_point_div_32(0xa, (lvl3 - lvl2) << 0xa, gap23 << 0xa),
 				(knee3 - x) << 0xa) + 0x200) >> 0xa);
 		} else if (x < knee4) {
-			out = s1_10 - ((int32_t)(fix_point_mult2_32(0xa,
-				fix_point_div_32(0xa, (s1_10 - s3) << 0xa, gap34 << 0xa),
+			out = lvl4 - ((int32_t)(fix_point_mult2_32(0xa,
+				fix_point_div_32(0xa, (lvl4 - lvl3) << 0xa, gap34 << 0xa),
 				(knee4 - x) << 0xa) + 0x200) >> 0xa);
 		} else if (x >= knee8) {
 			out = y_last;
 		} else {
 			out = y_last - ((int32_t)(fix_point_mult2_32(0xa,
-				fix_point_div_32(0xa, (y_last - s1_10) << 0xa,
+				fix_point_div_32(0xa, (y_last - lvl4) << 0xa,
 					(knee8 - knee4) << 0xa),
 				(knee8 - x) << 0xa) + 0x200) >> 0xa);
 		}
