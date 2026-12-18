@@ -16,29 +16,22 @@
 #include "include/tx_isp_debug.h"
 
 
-/* CSI periodic dump thread controls */
-static struct task_struct *csi_dump_kthread;
+/* The periodic CSI dump thread was never started and is removed; both
+ * parameters are kept (no effect) so existing insmod lines still load. */
 static int csi_dump_interval_ms = 1000; /* default 1s */
 module_param(csi_dump_interval_ms, int, S_IRUGO);
-MODULE_PARM_DESC(csi_dump_interval_ms, "CSI dump interval in milliseconds");
+MODULE_PARM_DESC(csi_dump_interval_ms, "No effect (CSI dump removed)");
 
 /* Gate to enable the CSI dump thread (default off to avoid instability) */
 static int csi_dump_enable = 0;
 module_param(csi_dump_enable, int, S_IRUGO);
-MODULE_PARM_DESC(csi_dump_enable, "Enable CSI periodic dump to /opt/csi.txt (0=off, 1=on)");
+MODULE_PARM_DESC(csi_dump_enable, "No effect (CSI dump removed)");
 
 
 
 
 
 
-static const char *csi_dump_path = "/opt/csi.txt";
-
-static int csi_dump_thread_fn(void *data);
-static void __maybe_unused csi_start_dump_thread(struct tx_isp_csi_device *csi_dev);
-static void csi_stop_dump_thread(void);
-static void csi_dump_once_to_file(struct tx_isp_csi_device *csi_dev, const char *tag);
-static void csi_write_file(const char *buf, size_t len);
 
 #define CSI_RAW_SELF_OFFSET        0xd4
 #define CSI_RAW_SENSOR_ATTR_OFFSET 0x110
@@ -956,171 +949,6 @@ int tx_isp_csi_remove(struct platform_device *pdev)
     return 0;
 }
 
-/* DesignWare CSI host and ISP wrapper register offsets used by the dump. */
-#define CSI_HOST_VERSION       0x00
-#define CSI_HOST_N_LANES       0x04
-#define CSI_HOST_PHY_SHUTDOWNZ 0x08
-#define CSI_HOST_DPHY_RSTZ     0x0c
-#define CSI_HOST_CSI2_RESETN   0x10
-#define CSI_HOST_PHY_STATE     0x14
-#define CSI_HOST_ERR1          0x20
-#define CSI_HOST_ERR2          0x24
-#define CSI_HOST_CTRL          0x40
-#define CSI_WRAP_TIMING        0x000
-#define CSI_WRAP_UNKNOWN_080   0x080   /* OEM dump prints this word as "???" */
-#define CSI_WRAP_CFG0          0x110
-#define CSI_WRAP_CFG1          0x114
-#define CSI_WRAP_LANES         0x128
-#define CSI_WRAP_RATE0         0x160
-#define CSI_WRAP_RATE1         0x1e0
-#define CSI_WRAP_RATE2         0x260
-
-/* CSI register dump function for debugging */
-#line 1192
-/* Write buffer to file at csi_dump_path using kernel I/O (3.10 style) */
-static void csi_write_file(const char *buf, size_t len)
-{
-    struct file *filp;
-    mm_segment_t old_fs;
-    loff_t pos = 0;
-
-    filp = filp_open(csi_dump_path, O_WRONLY | O_CREAT | O_APPEND, 0644);
-    if (IS_ERR(filp)) {
-        pr_warn("CSI dump: filp_open(%s) failed: %ld\n", csi_dump_path, PTR_ERR(filp));
-        return;
-    }
-
-    old_fs = get_fs();
-    set_fs(KERNEL_DS);
-#if defined(HAVE_KERNEL_WRITE)
-    kernel_write(filp, buf, len, &filp->f_pos);
-#else
-    vfs_write(filp, buf, len, &pos);
-#endif
-    set_fs(old_fs);
-
-    filp_close(filp, NULL);
-}
-
-static void csi_dump_once_to_file(struct tx_isp_csi_device *csi_dev, const char *tag)
-{
-    char buf[1024];
-    int n = 0;
-
-    void __iomem *csi_base;
-    void __iomem *isp_csi_regs = NULL;
-
-    if (!csi_dev)
-        return;
-
-    csi_base = csi_dev->csi_regs;
-    if (!csi_base)
-        return;
-
-    /* BN +0x13c slot resolves to ISP core wrapper/config mapping. */
-    isp_csi_regs = csi_get_wrapper_regs(csi_dev);
-
-    n += scnprintf(buf + n, sizeof(buf) - n, "=== CSI DUMP ===\n");
-    n += scnprintf(buf + n, sizeof(buf) - n, "[TAG  ] %s\n", tag ? tag : "UNTAGGED");
-    n += scnprintf(buf + n, sizeof(buf) - n, "[PTRS ] csi_base=%p isp_csi=%p cpm[0xC4]=%08x\n", csi_base, isp_csi_regs, cpm_read32(0xC4));
-    /* Read-only CPM diagnostics to locate gating/reset bits (mirrors vic_start path) */
-    n += scnprintf(buf + n, sizeof(buf) - n, "[CPM  ] 0x20=%08x 0x24=%08x 0x28=%08x 0x2C=%08x 0x34=%08x 0x38=%08x\n",
-                   cpm_read32(0x20), cpm_read32(0x24), cpm_read32(0x28), cpm_read32(0x2C), cpm_read32(0x34), cpm_read32(0x38));
-    n += scnprintf(buf + n, sizeof(buf) - n, "[CPM2 ] 0x30=%08x 0x3C=%08x\n",
-                   cpm_read32(0x30), cpm_read32(0x3C));
-    {
-        u32 clkgr0 = cpm_read32(0x20);
-        u32 clkgr1 = cpm_read32(0x28);
-        int csi_dphy_gated = (clkgr0 >> 7) & 1;   /* 1=gated, 0=ungated */
-        int wrap_gated     = (clkgr1 >> 2) & 1;   /* 1=gated, 0=ungated */
-        n += scnprintf(buf + n, sizeof(buf) - n, "[CLKG ] CSI_DPHY=%s WRAP=%s\n",
-                       csi_dphy_gated ? "GATED" : "UNGATED",
-                       wrap_gated     ? "GATED" : "UNGATED");
-    }
-    n += scnprintf(buf + n, sizeof(buf) - n, "[BASIC] 0x00=%08x 0x04=%08x 0x08=%08x 0x0C=%08x 0x10=%08x 0x14=%08x\n",
-                   readl(csi_base + 0x00), readl(csi_base + 0x04), readl(csi_base + 0x08),
-                   readl(csi_base + 0x0C), readl(csi_base + 0x10), readl(csi_base + 0x14));
-    n += scnprintf(buf + n, sizeof(buf) - n, "[BASIC] 0x20=%08x 0x24=%08x 0x40=%08x 0x128=%08x\n",
-                   readl(csi_base + 0x20), readl(csi_base + 0x24), readl(csi_base + 0x40), readl(csi_base + 0x128));
-    n += scnprintf(buf + n, sizeof(buf) - n, "[ISP  ] 0x128=%08x\n", (isp_csi_regs ? readl(isp_csi_regs + 0x128) : 0));
-    n += scnprintf(buf + n, sizeof(buf) - n,
-                   "[LANEC] 0x200=%08x 0x204=%08x 0x210=%08x 0x230=%08x 0x250=%08x 0x254=%08x 0x2F4=%08x\n",
-                   readl(csi_base + 0x200), readl(csi_base + 0x204), readl(csi_base + 0x210),
-                   readl(csi_base + 0x230), readl(csi_base + 0x250), readl(csi_base + 0x254), readl(csi_base + 0x2F4));
-    /* w01 diagnostic (primary mapping 0x10023000) */
-    n += scnprintf(buf + n, sizeof(buf) - n, "[W01  ] 0x14=%08x 0x40=%08x\n", vic_read32(0x14), vic_read32(0x40));
-
-    {
-        u32 w01_phase = vic_read32(0x14);
-        const char *phase_str = (w01_phase == 0x00000230 || w01_phase == 0x00000300 || w01_phase == 0x00000330)
-                                ? "GRANT"
-                                : (w01_phase == 0x00000200 ? "INIT" : "OTHER");
-        n += scnprintf(buf + n, sizeof(buf) - n, "[W01P ] %s 0x14=%08x\n", phase_str, w01_phase);
-    }
-
-
-    if (isp_csi_regs) {
-        n += scnprintf(buf + n, sizeof(buf) - n, "[ISP  ] 0x000=%08x 0x080=%08x 0x10C=%08x 0x110=%08x 0x114=%08x 0x128=%08x\n",
-                       readl(isp_csi_regs + 0x000), readl(isp_csi_regs + 0x080), readl(isp_csi_regs + 0x10C), readl(isp_csi_regs + 0x110),
-                       readl(isp_csi_regs + 0x114), readl(isp_csi_regs + 0x128));
-        n += scnprintf(buf + n, sizeof(buf) - n, "[ISP  ] 0x160=%08x 0x1E0=%08x 0x260=%08x\n",
-                       readl(isp_csi_regs + 0x160), readl(isp_csi_regs + 0x1E0), readl(isp_csi_regs + 0x260));
-        n += scnprintf(buf + n, sizeof(buf) - n, "[ISP  ] 0x100=%08x 0x104=%08x 0x108=%08x 0x11C=%08x 0x120=%08x 0x124=%08x\n",
-                       readl(isp_csi_regs + 0x100), readl(isp_csi_regs + 0x104), readl(isp_csi_regs + 0x108),
-                       readl(isp_csi_regs + 0x11C), readl(isp_csi_regs + 0x120), readl(isp_csi_regs + 0x124));
-        n += scnprintf(buf + n, sizeof(buf) - n, "[ISP  ] 0x12C=%08x 0x130=%08x 0x140=%08x 0x144=%08x 0x148=%08x 0x150=%08x\n",
-                       readl(isp_csi_regs + 0x12C), readl(isp_csi_regs + 0x130), readl(isp_csi_regs + 0x140),
-                       readl(isp_csi_regs + 0x144), readl(isp_csi_regs + 0x148), readl(isp_csi_regs + 0x150));
-
-    } else {
-        n += scnprintf(buf + n, sizeof(buf) - n, "[ISP  ] (null)\n");
-    }
-    n += scnprintf(buf + n, sizeof(buf) - n, "\n");
-
-    csi_write_file(buf, n);
-
-}
-
-static int csi_dump_thread_fn(void *data)
-{
-    struct tx_isp_csi_device *csi_dev = (struct tx_isp_csi_device *)data;
-
-    pr_info("CSI dump thread started (interval=%d ms, path=%s)\n", csi_dump_interval_ms, csi_dump_path);
-    while (!kthread_should_stop()) {
-        csi_dump_once_to_file(csi_dev, "PERIODIC");
-        if (csi_dump_interval_ms <= 0)
-            csi_dump_interval_ms = 1000;
-        msleep(csi_dump_interval_ms);
-    }
-    pr_info("CSI dump thread stopped\n");
-    return 0;
-}
-
-static void __maybe_unused csi_start_dump_thread(struct tx_isp_csi_device *csi_dev)
-{
-    if (!csi_dump_enable) {
-        pr_info("CSI dump thread disabled (csi_dump_enable=0)\n");
-        return;
-    }
-    if (!csi_dump_kthread && csi_dev) {
-        csi_dump_kthread = kthread_run(csi_dump_thread_fn, csi_dev, "csi-dump");
-        if (IS_ERR(csi_dump_kthread)) {
-            pr_err("Failed to start CSI dump thread: %ld\n", PTR_ERR(csi_dump_kthread));
-            csi_dump_kthread = NULL;
-        } else {
-            pr_info("CSI dump thread created\n");
-        }
-    }
-}
-
-static void csi_stop_dump_thread(void)
-{
-    if (csi_dump_kthread) {
-        kthread_stop(csi_dump_kthread);
-        csi_dump_kthread = NULL;
-    }
-}
-
 /* CSI activation function - matching reference driver */
 
 /* tx_isp_csi_activate_subdev - EXACT Binary Ninja implementation */
@@ -1238,9 +1066,6 @@ int tx_isp_csi_slake_subdev(struct tx_isp_subdev *sd)
     }
 
     mutex_unlock(&csi_dev->mlock);
-
-	    /* Stop periodic CSI dump thread when CSI is slaked */
-	    csi_stop_dump_thread();
 
     pr_info("*** tx_isp_csi_slake_subdev: CSI slake complete, final state=%d ***\n", csi_dev->state);
     return 0;

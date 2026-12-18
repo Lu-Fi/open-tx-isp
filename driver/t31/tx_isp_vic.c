@@ -406,7 +406,6 @@ static void debug_vic_start_ok_change(int new_value, const char *location, int l
 }
 void tx_vic_enable_irq(struct tx_isp_vic_device *vic_dev);
 static int ispcore_activate_module(struct tx_isp_dev *isp_dev);
-static int tx_isp_vic_apply_full_config(struct tx_isp_vic_device *vic_dev);
 static int vic_enabled = 0;
 
 /* NOTE: deferred_vic_run removed — OEM issues VIC RUN immediately in
@@ -1804,16 +1803,8 @@ int isp_vic_frd_show(struct seq_file *seq, void *v)
 }
 
 /* Dump ISP VIC FRD open - EXACT Binary Ninja implementation */
-#line 2323
-/* VIC MDMA snapshot register offsets. */
-#define VIC_MDMA_CTRL          0x300
-#define VIC_MDMA_FRAME_SIZE    0x304
-#define VIC_MDMA_ENABLE        0x308
-#define VIC_MDMA_Y_STRIDE      0x310
-#define VIC_MDMA_UV_STRIDE     0x314
-#define VIC_MDMA_Y_BANK        0x318
-#define VIC_MDMA_NV12_UV_BANK  0x32c
-#define VIC_MDMA_CH1_BANK      0x340
+/* VIC_MDMA_* register offsets: include/tx_isp_vic.h */
+#line 2332
 
 /* vic_mdma_enable — OEM EXACT: program VIC MDMA for snapshot capture. */
 static void vic_mdma_enable(struct tx_isp_vic_device *vic_dev, int channel,
@@ -3194,51 +3185,3 @@ EXPORT_SYMBOL(vic_core_s_stream);  /* CRITICAL: Export the missing function */
 /* Export VIC platform init/exit for main module */
 EXPORT_SYMBOL(tx_isp_vic_platform_init);
 EXPORT_SYMBOL(tx_isp_vic_platform_exit);
-
-/**
- * tx_isp_vic_apply_full_config - Apply complete VIC configuration after sensor initialization
- * This function applies the full VIC register configuration that was deferred during initialization
- */
-static int tx_isp_vic_apply_full_config(struct tx_isp_vic_device *vic_dev)
-{
-    void __iomem *vic_regs;
-
-    if (!vic_dev || !vic_dev->vic_regs) {
-        pr_err("tx_isp_vic_apply_full_config: Invalid VIC device\n");
-        return -EINVAL;
-    }
-
-    vic_regs = vic_dev->vic_regs;
-
-    pr_info("*** VIC FULL CONFIG: Applying complete VIC configuration after sensor initialization ***\n");
-
-    /* Apply VIC interrupt system configuration */
-    writel(0x2d0, vic_regs + 0x100);        /* Interrupt configuration */
-    writel(0x2b, vic_regs + 0x14);          /* Interrupt control - reference driver value */
-    wmb();
-
-    /* Apply essential VIC control registers */
-    writel(0x800800, vic_regs + 0x60);      /* Control register */
-    writel(0x9d09d0, vic_regs + 0x64);      /* Control register */
-    writel(0x6002, vic_regs + 0x70);        /* Control register */
-    writel(0x7003, vic_regs + 0x74);        /* Control register */
-    wmb();
-
-    /* Apply VIC color space configuration */
-    writel(0xeb8080, vic_regs + 0xc0);      /* Color space config */
-    writel(0x108080, vic_regs + 0xc4);      /* Color space config */
-    writel(0x29f06e, vic_regs + 0xc8);      /* Color space config */
-    writel(0x913622, vic_regs + 0xcc);      /* Color space config */
-    wmb();
-
-    /* Apply VIC processing configuration */
-    writel(0x515af0, vic_regs + 0xd0);      /* Processing config */
-    writel(0xaaa610, vic_regs + 0xd4);      /* Processing config */
-    writel(0xd21092, vic_regs + 0xd8);      /* Processing config */
-    writel(0x6acade, vic_regs + 0xdc);      /* Processing config */
-    wmb();
-
-    pr_info("*** VIC FULL CONFIG: Complete VIC configuration applied successfully ***\n");
-
-    return 0;
-}
