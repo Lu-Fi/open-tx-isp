@@ -30406,13 +30406,43 @@ int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003124 origin=fragment_seed original=isp_vic_interrupt_service_routine */
+/* VIC interrupt register block (word offsets from the VIC base). */
+struct t23_vic_irq_regs {
+    uint32_t control;                         /* 0x000: 4 = reset, 1 = start */
+    uint8_t reserved_004[260 - 4];
+    uint32_t irq_enable_cfg[2];               /* 0x104, 0x108 */
+    uint8_t reserved_10c[480 - 268];
+    uint32_t status[2];                       /* 0x1e0, 0x1e4 */
+    uint32_t mask[2];                         /* 0x1e8, 0x1ec */
+    uint32_t clear[2];                        /* 0x1f0, 0x1f4 */
+    uint8_t reserved_1f8[936 - 504];
+    uint32_t hor_err_ch0;                     /* 0x3a8 */
+};
+
+struct t23_vic_irq_device {
+    uint8_t reserved_000[184];
+    volatile struct t23_vic_irq_regs *regs;   /* 0xb8 */
+    uint8_t reserved_0bc[356 - 188];
+    uint32_t frame_count;                     /* 0x164 */
+};
+
+struct t23_vic_irq_subdev {
+    uint8_t reserved_000[184];
+    struct t23_vic_irq_regs *regs;            /* 0xb8 */
+    uint8_t reserved_0bc[212 - 188];
+    struct t23_vic_irq_device *vic;           /* 0xd4 */
+};
+
+#define T23_VIC_IRQ_FRAME_DONE   (1u << 0)
+#define T23_VIC_IRQ_RESTART_MASK 0xde00u     /* fifo overflow, hor err ch0-2, ver err ch0-1 */
+
 int64_t isp_vic_interrupt_service_routine(uintptr_t ctx, uint32_t value)
 {
-    uint32_t v1_7;
-    uint32_t v1_10;
-    uintptr_t *sv0;
-    uintptr_t v0_ptr;
-    uint32_t tmp;
+    struct t23_vic_irq_subdev *sd = (struct t23_vic_irq_subdev *)ctx;
+    struct t23_vic_irq_device *vic;
+    struct t23_vic_irq_regs *regs;
+    uint32_t pending;
+    uint32_t pending2;
 
     if (ctx == 0)
         return 1;
@@ -30420,170 +30450,166 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t ctx, uint32_t value)
     if ((uintptr_t)ctx >= (uintptr_t)0xfffff001U)
         return 1;
 
-    sv0 = *(uintptr_t *)((char *)ctx + 0xd4);
+    vic = sd->vic;
 
-    if (sv0 == 0)
+    /* NULL or ERR_PTR */
+    if ((uintptr_t)vic - 1 >= 0xfffff000UL)
         return 1;
 
-    if ((uintptr_t)sv0 >= (uintptr_t)0xfffff001U)
-        return 1;
+    regs = sd->regs;
 
-    v0_ptr = *(uintptr_t *)((char *)ctx + 0xb8);
+    /* unmasked sources, acknowledged at once */
+    pending = ~regs->mask[0] & regs->status[0];
+    pending2 = ~regs->mask[1] & regs->status[1];
 
-    tmp = *(uint32_t *)((char *)v0_ptr + 0x1e8);
-    v1_7 = ~tmp & *(uint32_t *)((char *)v0_ptr + 0x1e0);
-
-    tmp = *(uint32_t *)((char *)v0_ptr + 0x1ec);
-    v1_10 = ~tmp & *(uint32_t *)((char *)v0_ptr + 0x1e4);
-
-    *(uint32_t *)((char *)v0_ptr + 0x1f0) = v1_7;
-    *(uint32_t *)((char *)v0_ptr + 0x1f4) = v1_10;
+    regs->clear[0] = pending;
+    regs->clear[1] = pending2;
 
     if (vic_start_ok != 0) {
-        if ((v1_7 & 1) != 0) {
-            *(uint32_t *)((uintptr_t)sv0 + 0x164) += 1;
-            vic_framedone_irq_function(sv0);
+        if ((pending & T23_VIC_IRQ_FRAME_DONE) != 0) {
+            vic->frame_count += 1;
+            vic_framedone_irq_function(vic);
         }
 
-        if ((v1_7 & 0x200) != 0) {
+        if ((pending & 0x200) != 0) {
             data_a8f6c += 1;
             isp_printf(1, "Err [VIC_INT] : frame asfifo ovf!!!!!\n");
         }
 
-        if ((v1_7 & 0x400) != 0) {
+        if ((pending & 0x400) != 0) {
             vic_err += 1;
             isp_printf(1, "Err [VIC_INT] : hor err ch0 !!!!! 0x3a8 = 0x%08x\n",
-                       *(uint32_t *)((char *)v0_ptr + 0x3a8));
+                       regs->hor_err_ch0);
         }
 
-        if ((v1_7 & 0x800) != 0) {
+        if ((pending & 0x800) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : hor err ch1 !!!!!\n");
         }
 
         /* stock: andi 0x1000 (the lift had &tparams here, openimp #1081) */
-        if ((v1_7 & 0x1000) != 0) {
+        if ((pending & 0x1000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : hor err ch2 !!!!!\n");
         }
 
-        if ((v1_7 & 0x2000) != 0) {
+        if ((pending & 0x2000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : hor err ch3 !!!!!\n");
         }
 
-        if ((v1_7 & 0x4000) != 0) {
+        if ((pending & 0x4000) != 0) {
             data_a8f44 += 1;
             isp_printf(1, "Err [VIC_INT] : ver err ch0 !!!!!\n");
         }
 
-        if ((v1_7 & 0x8000) != 0) {
+        if ((pending & 0x8000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : ver err ch1 !!!!!\n");
         }
 
-        if ((v1_7 & 0x10000) != 0) {
+        if ((pending & 0x10000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : ver err ch2 !!!!!\n");
         }
 
-        if ((v1_7 & 0x20000) != 0) {
+        if ((pending & 0x20000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : ver err ch3 !!!!!\n");
         }
 
-        if ((v1_7 & 0x40000) != 0) {
+        if ((pending & 0x40000) != 0) {
             data_a8f48 += 1;
             isp_printf(1, "Err [VIC_INT] : hvf err !!!!!\n");
         }
 
         /* stock: lui 0x8 = 0x80000 (the lift had &tparams + 0xb000, openimp #1081) */
-        if ((v1_7 & 0x80000) != 0) {
+        if ((pending & 0x80000) != 0) {
             data_a8f4c += 1;
             isp_printf(1, "Err [VIC_INT] : dvp hcomp err!!!!\n");
         }
 
-        if ((v1_7 & 0x100000) != 0) {
+        if ((pending & 0x100000) != 0) {
             data_a8f50 += 1;
             isp_printf(1, "Err [VIC_INT] : dma syfifo ovf!!!\n");
         }
 
-        if ((v1_7 & 0x200000) != 0) {
+        if ((pending & 0x200000) != 0) {
             data_a8f54 += 1;
             isp_printf(1, "Err [VIC_INT] : control limit err!!!\n");
         }
 
-        if ((v1_7 & 0x400000) != 0) {
+        if ((pending & 0x400000) != 0) {
             data_a8f58 += 1;
             isp_printf(1, "Err [VIC_INT] : image syfifo ovf !!!\n");
         }
 
-        if ((v1_7 & 0x800000) != 0) {
+        if ((pending & 0x800000) != 0) {
             data_a8f5c += 1;
             isp_printf(1, "Err [VIC_INT] : mipi fid asfifo ovf!!!\n");
         }
 
-        if ((v1_7 & 0x1000000) != 0) {
+        if ((pending & 0x1000000) != 0) {
             data_a8f60 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch0 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x2000000) != 0) {
+        if ((pending & 0x2000000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch1 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x4000000) != 0) {
+        if ((pending & 0x4000000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch2 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x8000000) != 0) {
+        if ((pending & 0x8000000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch3 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x10000000) != 0) {
+        if ((pending & 0x10000000) != 0) {
             data_a8f64 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch0 vcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x20000000) != 0) {
+        if ((pending & 0x20000000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch1 vcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x40000000) != 0) {
+        if ((pending & 0x40000000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch2 vcomp err !!!\n");
         }
 
-        if ((int32_t)v1_7 < 0) {
+        if ((int32_t)pending < 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : mipi ch3 vcomp err !!!\n");
         }
 
-        if ((v1_10 & 1) != 0) {
+        if ((pending2 & 1) != 0) {
             isp_printf(1, "Info[VIC_INT] : dma ch0 frame done\n");
-            vic_mdma_irq_function(sv0, 0);
+            vic_mdma_irq_function((struct tx_isp_vic_device *)vic, 0);
         }
 
-        if ((v1_10 & 2) != 0) {
+        if ((pending2 & 2) != 0) {
             isp_printf(1, "Info[VIC_INT] : dma ch1 frame done\n");
-            vic_mdma_irq_function(sv0, 1);
+            vic_mdma_irq_function((struct tx_isp_vic_device *)vic, 1);
         }
 
-        if ((v1_10 & 4) != 0) {
+        if ((pending2 & 4) != 0) {
             isp_printf(1, "Err [VIC_INT] : dma arb trans done ovf!!!\n");
         }
 
-        if ((v1_10 & 8) != 0) {
+        if ((pending2 & 8) != 0) {
             data_a8f68 += 1;
             isp_printf(1, "Err [VIC_INT] : dma chid ovf  !!!\n");
         }
 
-        if ((v1_7 & 0xde00) != 0 && vic_start_ok == 1) {
-            volatile uint32_t *vic_regs;
+        if ((pending & T23_VIC_IRQ_RESTART_MASK) != 0 && vic_start_ok == 1) {
+            volatile struct t23_vic_irq_regs *vic_regs;
 
             isp_printf(1, "error handler!!!\n");
             /*
@@ -30592,13 +30618,13 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t ctx, uint32_t value)
              * The lift stored 4 and 1 into the register-base pointer itself
              * and then dereferenced address 4 (oops, openimp #1081).
              */
-            vic_regs = *(volatile uint32_t **)((char *)sv0 + 0xb8);
-            vic_regs[0] = 4;
-            while (vic_regs[0] != 0)
-                isp_printf(1, "addr ctl is 0x%x\n", vic_regs[0]);
-            vic_regs[0x104 / 4] = vic_regs[0x104 / 4];
-            vic_regs[0x108 / 4] = vic_regs[0x108 / 4];
-            vic_regs[0] = 1;
+            vic_regs = vic->regs;
+            vic_regs->control = 4;
+            while (vic_regs->control != 0)
+                isp_printf(1, "addr ctl is 0x%x\n", vic_regs->control);
+            vic_regs->irq_enable_cfg[0] = vic_regs->irq_enable_cfg[0];
+            vic_regs->irq_enable_cfg[1] = vic_regs->irq_enable_cfg[1];
+            vic_regs->control = 1;
         }
     }
 
@@ -30606,46 +30632,89 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t ctx, uint32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000038dc origin=fragment_seed original=tx_isp_subdev_pipo */
+/* One DMA bank of the VIC raw pipe (28 bytes). */
+struct t23_vic_bank_node {
+    struct list_head list;
+    uint32_t addr;                            /* +8: buffer address */
+    uint32_t reserved_0c;
+    uint32_t index;                           /* +16: bank register index */
+    uint32_t reserved_14[2];
+};
+
+/* VIC device, raw pipe part. */
+struct t23_vic_pipe_device {
+    uint8_t reserved_000[184];
+    uint32_t *regs;                           /* 0xb8 */
+    uint8_t reserved_0bc[364 - 188];
+    struct t23_vic_bank_node bank[5];         /* 0x16c */
+    struct list_head queue;                   /* 0x1f8 */
+    struct list_head free;                    /* 0x200 */
+    struct list_head busy;                    /* 0x208 */
+    uint32_t pipe_set;                        /* 0x210 */
+    uint32_t active;                          /* 0x214 */
+    uint32_t pipe_on;                         /* 0x218 */
+    uint32_t busy_count;                      /* 0x21c */
+};
+
+/* Callback table the frame source hands to the VIC. */
+struct t23_vic_raw_pipe {
+    void *qbuf;
+    void *buffer_done;
+    void *clearbuf;
+    void *s_stream;
+    uintptr_t vic_sd;
+    void *buffer_done_arg;
+};
+
+#define T23_VIC_DMA_BANK_REG 0xc6u           /* word index of the first bank address register */
+
+/* Fields by integer address: typed pointers fold the list-head addresses into the stores and change the stock code. */
+#define T23_PIPE_OFF(field) offsetof(struct t23_vic_pipe_device, field)
+#define T23_PIPE_WORD(vic, field) (*(uintptr_t *)((vic) + T23_PIPE_OFF(field)))
+#define T23_BANK_WORD(node, field) (*(uintptr_t *)((node) + offsetof(struct t23_vic_bank_node, field)))
+#define T23_RAW_PIPE_SLOT(field) (*(uintptr_t *)(raw_pipe + offsetof(struct t23_vic_raw_pipe, field)))
+
 int64_t tx_isp_subdev_pipo(uintptr_t ctx, uintptr_t value)
 {
-    /* #189: OEM (vendor 1.3.0 compared): byte offsets into the vic device (*(ctx + 0xd4)); the pipe ops table
-     * pointer is stored in the module global raw_pipe (a local copy shadowed it); lists at +0x1f8 / +0x200 /
-     * +0x208, 5 bank nodes of 28 bytes from +0x16c, dma register array +0xb8. */
-    uintptr_t vic = 0, qlist, banks, busy, node, tail;
+    /* #189: OEM (vendor 1.3.0 compared); the pipe table pointer is kept in the module global raw_pipe. */
+    uintptr_t vic = 0, queue, free, busy, node, tail;
     uint32_t i;
 
     if (ctx != 0 && ctx < 0xfffff001UL)
-        vic = *(uintptr_t *)(ctx + 0xd4);
-    *(uint32_t *)(vic + 0x210) = 1;
+        vic = *(uintptr_t *)(ctx + offsetof(struct t23_vic_stream_subdev, dev_priv));
+    *(uint32_t *)(vic + T23_PIPE_OFF(pipe_set)) = 1;
     raw_pipe = value;
     if (value == 0) {
-        *(uint32_t *)(vic + 0x218) = 0;
+        *(uint32_t *)(vic + T23_PIPE_OFF(pipe_on)) = 0;
         return 0;
     }
-    qlist = vic + 0x1f8;
-    banks = vic + 0x200;
-    busy = vic + 0x208;
-    *(uintptr_t *)(vic + 0x208) = busy;
-    *(uintptr_t *)(vic + 0x20c) = busy;
-    *(uintptr_t *)(vic + 0x1f8) = qlist;
-    *(uintptr_t *)(vic + 0x1fc) = qlist;
-    *(uintptr_t *)(vic + 0x200) = banks;
-    *(uintptr_t *)(vic + 0x204) = banks;
-    private_spin_lock_init((spinlock_t *)qlist);
-    *(uintptr_t *)(raw_pipe + 0) = (uintptr_t)&ispvic_frame_channel_qbuf;
-    *(uintptr_t *)(raw_pipe + 8) = (uintptr_t)&ispvic_frame_channel_clearbuf;
-    *(uintptr_t *)(raw_pipe + 12) = (uintptr_t)&ispvic_frame_channel_s_stream;
-    *(uintptr_t *)(raw_pipe + 16) = ctx;
-    for (i = 0, node = vic + 0x16c; i != 5; i++, node += 28) {
-        *(uint32_t *)(node + 16) = i;
-        tail = *(uintptr_t *)(vic + 0x204);
-        *(uintptr_t *)(vic + 0x204) = node;
-        *(uintptr_t *)(node + 4) = tail;
-        *(uintptr_t *)(node + 0) = banks;
-        *(uintptr_t *)(tail + 0) = node;
-        *(uint32_t *)(*(uintptr_t *)(vic + 0xb8) + (i + 0xc6) * 4) = 0;
+    queue = vic + T23_PIPE_OFF(queue);
+    free = vic + T23_PIPE_OFF(free);
+    busy = vic + T23_PIPE_OFF(busy);
+    /* three empty lists */
+    T23_PIPE_WORD(vic, busy.next) = busy;
+    T23_PIPE_WORD(vic, busy.prev) = busy;
+    T23_PIPE_WORD(vic, queue.next) = queue;
+    T23_PIPE_WORD(vic, queue.prev) = queue;
+    T23_PIPE_WORD(vic, free.next) = free;
+    T23_PIPE_WORD(vic, free.prev) = free;
+    private_spin_lock_init((spinlock_t *)queue);
+    T23_RAW_PIPE_SLOT(qbuf) = (uintptr_t)&ispvic_frame_channel_qbuf;
+    T23_RAW_PIPE_SLOT(clearbuf) = (uintptr_t)&ispvic_frame_channel_clearbuf;
+    T23_RAW_PIPE_SLOT(s_stream) = (uintptr_t)&ispvic_frame_channel_s_stream;
+    T23_RAW_PIPE_SLOT(vic_sd) = ctx;
+    /* all five banks go to the free list, their address registers are cleared */
+    for (i = 0, node = vic + T23_PIPE_OFF(bank); i != 5; i++, node += sizeof(struct t23_vic_bank_node)) {
+        *(uint32_t *)(node + offsetof(struct t23_vic_bank_node, index)) = i;
+        /* list_add_tail(node, free) */
+        tail = T23_PIPE_WORD(vic, free.prev);
+        T23_PIPE_WORD(vic, free.prev) = node;
+        T23_BANK_WORD(node, list.prev) = tail;
+        T23_BANK_WORD(node, list.next) = free;
+        *(uintptr_t *)tail = node;
+        *(uint32_t *)(T23_PIPE_WORD(vic, regs) + (i + T23_VIC_DMA_BANK_REG) * 4) = 0;
     }
-    *(uint32_t *)(vic + 0x218) = 1;
+    *(uint32_t *)(vic + T23_PIPE_OFF(pipe_on)) = 1;
     return 0;
 }
 
@@ -34052,6 +34121,33 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id)
     return ret;
 }
 
+/* Register offsets read by the shared interrupt handler. */
+#define T23_IRQ_VIC_CONTROL          0x0U
+#define T23_IRQ_VIC_ENABLE0          0x104U
+#define T23_IRQ_VIC_ENABLE1          0x108U
+#define T23_IRQ_VIC_STATUS0          0x1e0U
+#define T23_IRQ_VIC_STATUS1          0x1e4U
+#define T23_IRQ_VIC_MASK0            0x1e8U
+#define T23_IRQ_VIC_MASK1            0x1ecU
+#define T23_IRQ_VIC_CLEAR0           0x1f0U
+#define T23_IRQ_VIC_CLEAR1           0x1f4U
+#define T23_IRQ_CORE_TOP_BYPASS      0x1cU
+#define T23_IRQ_CORE_STATUS          0xb4U
+#define T23_IRQ_CORE_CLEAR           0xb8U
+#define T23_IRQ_MSCA_CH0_ENABLE      0xd040U   /* MSCA channel 0 block + 64 */
+#define T23_IRQ_MSCA_CH_BASE(ch)     (((uint32_t)(ch) + 0xd0U) << 8)
+#define T23_IRQ_MSCA_FIFO_Y          0x138U
+#define T23_IRQ_MSCA_FIFO_STATUS     0x13cU
+#define T23_IRQ_MSCA_FIFO_UV         0x158U
+#define T23_IRQ_IVDC_STATUS          0x44U
+#define T23_IRQ_IVDC_CLEAR           0x54U
+
+/* Subdevice prefix up to the mapped register base. */
+struct t23_irq_regs_owner {
+    uint8_t reserved_000[184];
+    u32 regs;                                 /* 0xb8: ioremap address */
+};
+
 static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
 {
     unsigned char *sd;
@@ -34068,20 +34164,20 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
 
     sd = (unsigned char *)dev_id - REGTRACE_TX_ISP_MODULE_IRQDEV_OFFSET;
     if (sd == regtrace_t23_vic_sd) {
-        base = (void __iomem *)(uintptr_t)*(u32 *)(sd + 0xb8);
+        base = (void __iomem *)(uintptr_t)((struct t23_irq_regs_owner *)sd)->regs;
         if (!regtrace_t23_valid_ptr((uintptr_t)base))
             return IRQ_NONE;
 
-        status0 = readl(base + 0x1e0);
-        status1 = readl(base + 0x1e4);
-        mask0 = readl(base + 0x1e8);
-        mask1 = readl(base + 0x1ec);
+        status0 = readl(base + T23_IRQ_VIC_STATUS0);
+        status1 = readl(base + T23_IRQ_VIC_STATUS1);
+        mask0 = readl(base + T23_IRQ_VIC_MASK0);
+        mask1 = readl(base + T23_IRQ_VIC_MASK1);
         pending0 = status0 & ~mask0;
         pending1 = status1 & ~mask1;
         if (pending0)
-            writel(pending0, base + 0x1f0);
+            writel(pending0, base + T23_IRQ_VIC_CLEAR0);
         if (pending1)
-            writel(pending1, base + 0x1f4);
+            writel(pending1, base + T23_IRQ_VIC_CLEAR1);
         if (pending0 || pending1)
             wmb();
         if (pending1 && ACCESS_ONCE(regtrace_t23_snapraw_active))
@@ -34103,7 +34199,7 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
          * go idle, re-latch 0x104/0x108 and restart it (ctrl=1). Stock
          * polls unbounded; bound it to ~1 ms in hard IRQ like T31.
          */
-        if ((pending0 & 0xde00U) && vic_start_ok == 1 &&
+        if ((pending0 & T23_VIC_IRQ_RESTART_MASK) && vic_start_ok == 1 &&
             ACCESS_ONCE(regtrace_t23_vic_streaming)) {
             unsigned int timeout = 1000;
             u32 ctl;
@@ -34112,20 +34208,20 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
             printk_ratelimited(KERN_WARNING
                                "t23: VIC error 0x%x, restarting VIC (n=%u)\n",
                                pending0, regtrace_t23_vic_err_restarts);
-            writel(4, base + 0x0);
+            writel(4, base + T23_IRQ_VIC_CONTROL);
             wmb();
-            ctl = readl(base + 0x0);
+            ctl = readl(base + T23_IRQ_VIC_CONTROL);
             while (ctl != 0 && timeout--) {
                 udelay(1);
-                ctl = readl(base + 0x0);
+                ctl = readl(base + T23_IRQ_VIC_CONTROL);
             }
             if (ctl != 0)
                 printk_ratelimited(KERN_WARNING
                                    "t23: VIC did not stop, addr ctl is 0x%x\n",
                                    ctl);
-            writel(readl(base + 0x104), base + 0x104);
-            writel(readl(base + 0x108), base + 0x108);
-            writel(1, base + 0x0);
+            writel(readl(base + T23_IRQ_VIC_ENABLE0), base + T23_IRQ_VIC_ENABLE0);
+            writel(readl(base + T23_IRQ_VIC_ENABLE1), base + T23_IRQ_VIC_ENABLE1);
+            writel(1, base + T23_IRQ_VIC_CONTROL);
             wmb();
         }
         return IRQ_HANDLED;
@@ -34135,7 +34231,7 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
         int channel;
         int drained_total = 0;
 
-        base = (void __iomem *)(uintptr_t)*(u32 *)(sd + 0xb8);
+        base = (void __iomem *)(uintptr_t)((struct t23_irq_regs_owner *)sd)->regs;
         if (!regtrace_t23_valid_ptr((uintptr_t)base))
             return IRQ_NONE;
 
@@ -34151,7 +34247,7 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
              */
             int32_t vret;
 
-            status0 = readl(base + 0xb4);
+            status0 = readl(base + T23_IRQ_CORE_STATUS);
             vret = ispcore_interrupt_service_routine((uintptr_t)sd);
             tx_ls_isr(&status0, 1);
             regtrace_t23_core_irq_count++;
@@ -34174,10 +34270,10 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
                 return regtrace_t23_irq_none("core", irq);
             return IRQ_HANDLED;
         }
-        status0 = readl(base + 0xb4);
+        status0 = readl(base + T23_IRQ_CORE_STATUS);
         tx_ls_isr(&status0, 1);
         if (status0) {
-            writel(status0, base + 0xb8);
+            writel(status0, base + T23_IRQ_CORE_CLEAR);
             wmb();
         }
         regtrace_t23_core_irq_count++;
@@ -34212,14 +34308,14 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
          * read-modify-write is atomic against the process-context 0x1c
          * writes (#919 L4). */
         if ((status0 & 0x1000U) && t23_ivdc_direct_mode == 1 &&
-            (readl(base + 0xd040U) & 1U)) {
+            (readl(base + T23_IRQ_MSCA_CH0_ENABLE) & 1U)) {
             uint32_t top;
             bool fixed = false;
 
             spin_lock(&t23_top1c_lock);
-            top = readl(base + 0x1cU);
+            top = readl(base + T23_IRQ_CORE_TOP_BYPASS);
             if (t23_ivdc_tag_unsafe(t23_ivdc_direct_mode, top)) {
-                writel(t23_ivdc_core_top1c(1, top), base + 0x1cU);
+                writel(t23_ivdc_core_top1c(1, top), base + T23_IRQ_CORE_TOP_BYPASS);
                 fixed = true;
             }
             spin_unlock(&t23_top1c_lock);
@@ -34244,14 +34340,14 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
                 if (!((regtrace_t23_msca_ch_en | regtrace_t23_msca_kept) &
                       (1U << channel)))
                     continue;
-                fifo_base = ((uint32_t)channel + 0xd0U) << 8;
-                fifo_status = readl(base + fifo_base + 0x13cU);
+                fifo_base = T23_IRQ_MSCA_CH_BASE(channel);
+                fifo_status = readl(base + fifo_base + T23_IRQ_MSCA_FIFO_STATUS);
                 while (drained < REGTRACE_FRAMECHAN_QBUF_SLOTS &&
                        !(fifo_status & 1U)) {
                     uint32_t y_phys =
-                        readl(base + fifo_base + 0x138U) & ~7U;
+                        readl(base + fifo_base + T23_IRQ_MSCA_FIFO_Y) & ~7U;
                     uint32_t uv_phys =
-                        readl(base + fifo_base + 0x158U) & ~7U;
+                        readl(base + fifo_base + T23_IRQ_MSCA_FIFO_UV) & ~7U;
 
                     if (regtrace_t23_ivdc_ch(channel)) {
                         /* direct mode: the IVDC pair goes back into the FIFO
@@ -34270,7 +34366,7 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
                         regtrace_framechan_complete_fifo(channel, y_phys,
                                                          uv_phys);
                     drained++;
-                    fifo_status = readl(base + fifo_base + 0x13cU);
+                    fifo_status = readl(base + fifo_base + T23_IRQ_MSCA_FIFO_STATUS);
                 }
                 if (channel == 0 && regtrace_t23_ivdc_ch(0) && (status0 & 1U)) {
                     t23_ivdc_cnt[0]++;
@@ -34291,7 +34387,7 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
     }
 
     if (sd == regtrace_t23_ivdc_sd) {
-        base = (void __iomem *)(uintptr_t)*(u32 *)(sd + 0xb8);
+        base = (void __iomem *)(uintptr_t)((struct t23_irq_regs_owner *)sd)->regs;
         if (!regtrace_t23_valid_ptr((uintptr_t)base))
             return IRQ_NONE;
         /* #910: no access to the gated IVDC (bus hang); the probe
@@ -34302,9 +34398,9 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
         if (regtrace_t23_direct_enable_clks && !regtrace_t23_ivdc_clks_enabled)
             return regtrace_t23_irq_none("IVDC gated", irq);
 
-        status0 = readl(base + 0x44);
+        status0 = readl(base + T23_IRQ_IVDC_STATUS);
         if (status0) {
-            writel(status0, base + 0x54);
+            writel(status0, base + T23_IRQ_IVDC_CLEAR);
             wmb();
         }
         if (!status0)
@@ -36196,23 +36292,29 @@ int32_t __frame_channel_vb2_streamoff(struct t23_vb2_streamoff_channel *chan,
  * num_buffers, re-read every pass like the vendor), empties the queued list (q +0x1ec) and, under the
  * done lock (q +0x200), the done list (q +0x1f8), then tells the pad (q +0x298) event 0x3000008.
  */
+/* Queue fields by byte offset: typed access changes the stock code of the list resets. */
+#define T23_VBQ_OFF(field) offsetof(struct t23_vb2_queue_view, field)
+#define T23_VBQ_WORD(q, field) FC32(q, T23_VBQ_OFF(field))
+
 int32_t __vb2_queue_free(uintptr_t q, uint32_t n)
 {
 	unsigned long flags = 0;
 	uint32_t i;
 
-	for (i = FC32(q, 0x1e8) - n; i < FC32(q, 0x1e8); i++) {
-		private_kfree((void *)FC32(q, 0xe8 + 4 * i));
-		FC32(q, 0xe8 + 4 * i) = 0;
+	/* free the last n buffer records */
+	for (i = T23_VBQ_WORD(q, num_buffers) - n; i < T23_VBQ_WORD(q, num_buffers); i++) {
+		private_kfree((void *)FC32(q, T23_VBQ_OFF(buffers) + 4 * i));
+		FC32(q, T23_VBQ_OFF(buffers) + 4 * i) = 0;
 	}
-	FC32(q, 0x1e8) -= n;
-	FC32(q, 0x1ec) = q + 0x1ec;
-	FC32(q, 0x1f0) = q + 0x1ec;
-	__private_spin_lock_irqsave((void *)(q + 0x200), &flags);
-	FC32(q, 0x1f8) = q + 0x1f8;
-	FC32(q, 0x1fc) = q + 0x1f8;
-	private_spin_unlock_irqrestore((void *)(q + 0x200), flags);
-	return tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000008, NULL);
+	T23_VBQ_WORD(q, num_buffers) -= n;
+	/* both lists empty; the done list under its lock (the done_count word) */
+	T23_VBQ_WORD(q, queued.next) = q + T23_VBQ_OFF(queued);
+	T23_VBQ_WORD(q, queued.prev) = q + T23_VBQ_OFF(queued);
+	__private_spin_lock_irqsave((void *)(q + T23_VBQ_OFF(done_count)), &flags);
+	T23_VBQ_WORD(q, done.next) = q + T23_VBQ_OFF(done);
+	T23_VBQ_WORD(q, done.prev) = q + T23_VBQ_OFF(done);
+	private_spin_unlock_irqrestore((void *)(q + T23_VBQ_OFF(done_count)), flags);
+	return tx_isp_send_event_to_remote((void *)T23_VBQ_WORD(q, remote_pad), 0x3000008, NULL);
 }
 
 /* Frame-source channel stride and the two words the slake path touches. */
@@ -36845,6 +36947,7 @@ out:
 static int frame_channel_open(struct inode *inode, struct file *file)
 {
 	uintptr_t chan = (uintptr_t)file->private_data;
+	struct t23_frame_channel_abi *channel = (struct t23_frame_channel_abi *)chan;
 
 	(void)inode;
 	if (FC_BAD(chan))
@@ -36852,19 +36955,19 @@ static int frame_channel_open(struct inode *inode, struct file *file)
 	t23_fs_wait_prime(file);		/* fast start: a user open waits for the kernel prime (#1199 L4) */
 	if (t23_fs_ignore(0, chan, 1))		/* ZRT 0xe388: primed channel, first user open */
 		return 0;
-	private_mutex_lock((struct mutex *)(chan + 0x2c4));
-	if (FCS32(chan, 0x2d0) < T23_MODULE_ACTIVATE) {
-		private_mutex_unlock((struct mutex *)(chan + 0x2c4));
-		isp_printf(2, "Frame channel%d is slake now, Please activate it firstly!\n", FC32(chan, 0x2c0));
+	private_mutex_lock((struct mutex *)channel->mlock);
+	if (channel->state < T23_MODULE_ACTIVATE) {
+		private_mutex_unlock((struct mutex *)channel->mlock);
+		isp_printf(2, "Frame channel%d is slake now, Please activate it firstly!\n", channel->index);
 		return -1;
 	}
-	private_mutex_unlock((struct mutex *)(chan + 0x2c4));
-	memset((void *)(chan + 0x23c), 0, 0x70);
-	FC32(chan, 0x2e0) = 0;
-	FC32(chan, 0x2e4) = 0;
-	private_init_completion((struct completion *)(chan + 0x2d4));
-	__vb2_queue_free(chan + 0x24, FC32(chan, 0x20c));
-	FC32(chan, 0x2d0) = T23_MODULE_INIT;
+	private_mutex_unlock((struct mutex *)channel->mlock);
+	memset(&channel->fmt, 0, sizeof(channel->fmt));
+	channel->out_frames = 0;
+	channel->losed_frames = 0;
+	private_init_completion((struct completion *)channel->completion);
+	__vb2_queue_free((uintptr_t)channel->vbq, channel->num_buffers);
+	channel->state = T23_MODULE_INIT;
 	return 0;
 }
 
@@ -39710,6 +39813,30 @@ static int32_t tisp_ipc_triger(void *ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000163f8 origin=fragment_seed original=tisp_stream_on */
+/* Word index into the stream descriptor handed to tisp_stream_on. */
+enum {
+    T23_STREAM_DESC_WIDTH = 0,
+    T23_STREAM_DESC_HEIGHT = 1,
+    T23_STREAM_DESC_BAYER = 2,
+    T23_STREAM_DESC_TAIL = 0x0d,
+    T23_STREAM_DESC_MODE = 0x1e,
+    T23_STREAM_DESC_CHANNEL = 0x20,
+    T23_STREAM_DESC_SENSOR_INFO = 0x21,
+};
+/* Byte offsets in one tisp_par_info[] record. */
+enum {
+    T23_PAR_INFO_WIDTH = 0,
+    T23_PAR_INFO_HEIGHT = 4,
+    T23_PAR_INFO_BAYER = 8,
+    T23_PAR_INFO_TAIL = 13,
+    T23_PAR_INFO_MODE = 120,
+    T23_PAR_INFO_STATE = 124,
+    T23_PAR_INFO_CHANNEL = 128,
+};
+#define T23_PAR_INFO_BYTES       156U
+#define T23_PAR_INFO_TAIL_BYTES  0x10
+#define T23_SENSOR_INFO_BYTES    0x18
+
 static int32_t tisp_stream_on(uintptr_t ctx)
 {
     const uint32_t *desc = (const uint32_t *)(uintptr_t)ctx;
@@ -39718,19 +39845,19 @@ static int32_t tisp_stream_on(uintptr_t ctx)
 
     if (!desc)
         return -EINVAL;
-    channel = desc[0x20];
-    if (channel >= sizeof(tisp_par_info) / 156U)
+    channel = desc[T23_STREAM_DESC_CHANNEL];
+    if (channel >= sizeof(tisp_par_info) / T23_PAR_INFO_BYTES)
         return -EINVAL;
 
-    channel_info = tisp_par_info + channel * 156U;
-    regtrace_t23_put_le32(channel_info + 0, desc[0]);
-    regtrace_t23_put_le32(channel_info + 4, desc[1]);
-    regtrace_t23_put_le32(channel_info + 8, desc[2]);
-    regtrace_t23_put_le32(channel_info + 120, desc[0x1e]);
-    regtrace_t23_put_le32(channel_info + 124, 0);
-    regtrace_t23_put_le32(channel_info + 128, channel);
-    memcpy(sensor_info, &desc[0x21], 0x18);
-    memcpy(channel_info + 13, &desc[0x0d], 0x10);
+    channel_info = tisp_par_info + channel * T23_PAR_INFO_BYTES;
+    regtrace_t23_put_le32(channel_info + T23_PAR_INFO_WIDTH, desc[T23_STREAM_DESC_WIDTH]);
+    regtrace_t23_put_le32(channel_info + T23_PAR_INFO_HEIGHT, desc[T23_STREAM_DESC_HEIGHT]);
+    regtrace_t23_put_le32(channel_info + T23_PAR_INFO_BAYER, desc[T23_STREAM_DESC_BAYER]);
+    regtrace_t23_put_le32(channel_info + T23_PAR_INFO_MODE, desc[T23_STREAM_DESC_MODE]);
+    regtrace_t23_put_le32(channel_info + T23_PAR_INFO_STATE, 0);
+    regtrace_t23_put_le32(channel_info + T23_PAR_INFO_CHANNEL, channel);
+    memcpy(sensor_info, &desc[T23_STREAM_DESC_SENSOR_INFO], T23_SENSOR_INFO_BYTES);
+    memcpy(channel_info + T23_PAR_INFO_TAIL, &desc[T23_STREAM_DESC_TAIL], T23_PAR_INFO_TAIL_BYTES);
 
     tisp_event_set_cb(channel, 4,
                       (void *)(uintptr_t)tisp_long_tgain_update);
@@ -39866,6 +39993,37 @@ static int32_t tisp_channel_main_fifo_clear(int32_t channel)
 }
 
 /* Source-equivalent translation of the T23 0x1688c channel-state builder. */
+/* Byte layout of one msca[] channel record (56 bytes, little-endian words). */
+enum {
+    T23_MSCA_CFG_SET = 0,            /* flags, one byte each */
+    T23_MSCA_CFG_BUSY = 1,
+    T23_MSCA_CFG_ACTIVE = 2,
+    T23_MSCA_CFG_FCROP_HELD = 3,     /* set: keep the stored front crop / scaler / crop */
+    T23_MSCA_CFG_SCALE_HELD = 4,
+    T23_MSCA_CFG_CROP_HELD = 5,
+    T23_MSCA_CFG_OUT_WIDTH = 0x08,
+    T23_MSCA_CFG_OUT_HEIGHT = 0x0c,
+    T23_MSCA_CFG_FCROP_LEFT = 0x10,
+    T23_MSCA_CFG_FCROP_TOP = 0x14,
+    T23_MSCA_CFG_FCROP_WIDTH = 0x18,
+    T23_MSCA_CFG_FCROP_HEIGHT = 0x1c,
+    T23_MSCA_CFG_SCALE_WIDTH = 0x20,
+    T23_MSCA_CFG_SCALE_HEIGHT = 0x24,
+    T23_MSCA_CFG_CROP_LEFT = 0x28,
+    T23_MSCA_CFG_CROP_TOP = 0x2c,
+    T23_MSCA_CFG_CROP_WIDTH = 0x30,
+    T23_MSCA_CFG_CROP_HEIGHT = 0x34,
+};
+
+/* Word index into the caller's channel attribute block. */
+enum {
+    T23_MAIN_ATTR_SCALE_EN, T23_MAIN_ATTR_SCALE_WIDTH, T23_MAIN_ATTR_SCALE_HEIGHT,
+    T23_MAIN_ATTR_CROP_EN, T23_MAIN_ATTR_CROP_LEFT, T23_MAIN_ATTR_CROP_TOP,
+    T23_MAIN_ATTR_CROP_WIDTH, T23_MAIN_ATTR_CROP_HEIGHT,
+    T23_MAIN_ATTR_FCROP_EN, T23_MAIN_ATTR_FCROP_LEFT, T23_MAIN_ATTR_FCROP_TOP,
+    T23_MAIN_ATTR_FCROP_WIDTH, T23_MAIN_ATTR_FCROP_HEIGHT,
+};
+
 int64_t tisp_channel_main_attr_set(uint32_t channel, uintptr_t attr_ptr)
 {
     unsigned char *cfg;
@@ -39880,13 +40038,13 @@ int64_t tisp_channel_main_attr_set(uint32_t channel, uintptr_t attr_ptr)
     if (channel >= 3 || !attr)
         return -EINVAL;
 
-    cfg = msca + channel * 56U;
-    if (!cfg[3]) {
-        if (attr[8] == 1U) {
-            regtrace_t23_put_le32(cfg + 0x10, attr[9]);
-            regtrace_t23_put_le32(cfg + 0x14, attr[10]);
-            regtrace_t23_put_le32(cfg + 0x18, attr[11]);
-            regtrace_t23_put_le32(cfg + 0x1c, attr[12]);
+    cfg = msca + channel * REGTRACE_T23_MSCA_CFG_BYTES;
+    if (!cfg[T23_MSCA_CFG_FCROP_HELD]) {
+        if (attr[T23_MAIN_ATTR_FCROP_EN] == 1U) {
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_LEFT, attr[T23_MAIN_ATTR_FCROP_LEFT]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_TOP, attr[T23_MAIN_ATTR_FCROP_TOP]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_WIDTH, attr[T23_MAIN_ATTR_FCROP_WIDTH]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_HEIGHT, attr[T23_MAIN_ATTR_FCROP_HEIGHT]);
         } else {
             source_width = regtrace_t23_get_le32(tisp_par_info + 0);
             source_height = regtrace_t23_get_le32(tisp_par_info + 4);
@@ -39894,54 +40052,54 @@ int64_t tisp_channel_main_attr_set(uint32_t channel, uintptr_t attr_ptr)
                 source_width = regtrace_t23_source_sensor_width;
             if (!source_height)
                 source_height = regtrace_t23_source_sensor_height;
-            regtrace_t23_put_le32(cfg + 0x10, 0);
-            regtrace_t23_put_le32(cfg + 0x14, 0);
-            regtrace_t23_put_le32(cfg + 0x18, source_width);
-            regtrace_t23_put_le32(cfg + 0x1c, source_height);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_LEFT, 0);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_TOP, 0);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_WIDTH, source_width);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_FCROP_HEIGHT, source_height);
         }
     }
 
-    if (!cfg[4]) {
-        if (attr[0]) {
-            regtrace_t23_put_le32(cfg + 0x20, attr[1]);
-            regtrace_t23_put_le32(cfg + 0x24, attr[2]);
+    if (!cfg[T23_MSCA_CFG_SCALE_HELD]) {
+        if (attr[T23_MAIN_ATTR_SCALE_EN]) {
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH, attr[T23_MAIN_ATTR_SCALE_WIDTH]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT, attr[T23_MAIN_ATTR_SCALE_HEIGHT]);
         } else {
-            regtrace_t23_put_le32(cfg + 0x20,
-                                  regtrace_t23_get_le32(cfg + 0x18));
-            regtrace_t23_put_le32(cfg + 0x24,
-                                  regtrace_t23_get_le32(cfg + 0x1c));
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH,
+                                  regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_WIDTH));
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT,
+                                  regtrace_t23_get_le32(cfg + T23_MSCA_CFG_FCROP_HEIGHT));
         }
     }
 
-    if (!cfg[5]) {
-        if (attr[3]) {
-            regtrace_t23_put_le32(cfg + 0x28, attr[4]);
-            regtrace_t23_put_le32(cfg + 0x2c, attr[5]);
-            regtrace_t23_put_le32(cfg + 0x30, attr[6]);
-            regtrace_t23_put_le32(cfg + 0x34, attr[7]);
+    if (!cfg[T23_MSCA_CFG_CROP_HELD]) {
+        if (attr[T23_MAIN_ATTR_CROP_EN]) {
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_LEFT, attr[T23_MAIN_ATTR_CROP_LEFT]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_TOP, attr[T23_MAIN_ATTR_CROP_TOP]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_WIDTH, attr[T23_MAIN_ATTR_CROP_WIDTH]);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_HEIGHT, attr[T23_MAIN_ATTR_CROP_HEIGHT]);
         } else {
-            regtrace_t23_put_le32(cfg + 0x28, 0);
-            regtrace_t23_put_le32(cfg + 0x2c, 0);
-            regtrace_t23_put_le32(cfg + 0x30,
-                                  regtrace_t23_get_le32(cfg + 0x20));
-            regtrace_t23_put_le32(cfg + 0x34,
-                                  regtrace_t23_get_le32(cfg + 0x24));
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_LEFT, 0);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_TOP, 0);
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_WIDTH,
+                                  regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_WIDTH));
+            regtrace_t23_put_le32(cfg + T23_MSCA_CFG_CROP_HEIGHT,
+                                  regtrace_t23_get_le32(cfg + T23_MSCA_CFG_SCALE_HEIGHT));
         }
     }
 
-    crop_left = regtrace_t23_get_le32(cfg + 0x28);
-    crop_top = regtrace_t23_get_le32(cfg + 0x2c);
-    crop_width = regtrace_t23_get_le32(cfg + 0x30);
-    crop_height = regtrace_t23_get_le32(cfg + 0x34);
-    regtrace_t23_put_le32(cfg + 0x08, crop_width);
-    regtrace_t23_put_le32(cfg + 0x0c, crop_height);
+    crop_left = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_LEFT);
+    crop_top = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_TOP);
+    crop_width = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_WIDTH);
+    crop_height = regtrace_t23_get_le32(cfg + T23_MSCA_CFG_CROP_HEIGHT);
+    regtrace_t23_put_le32(cfg + T23_MSCA_CFG_OUT_WIDTH, crop_width);
+    regtrace_t23_put_le32(cfg + T23_MSCA_CFG_OUT_HEIGHT, crop_height);
     regtrace_t23_put_le16(mscaler + channel * 2U,
                           (uint16_t)(crop_width - crop_left));
     regtrace_t23_put_le16(mscaler + (channel + 3U) * 2U,
                           (uint16_t)(crop_height - crop_top));
-    cfg[1] = 0;
-    cfg[2] = 0;
-    cfg[0] = 1;
+    cfg[T23_MSCA_CFG_BUSY] = 0;
+    cfg[T23_MSCA_CFG_ACTIVE] = 0;
+    cfg[T23_MSCA_CFG_SET] = 1;
     return 0;
 }
 

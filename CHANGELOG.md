@@ -16,6 +16,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-18: T41 de-lift: 7 functions readable (parameter names), bit-exact (openimp #539)
 
 README completeness date set to 2026-12-18 (numbers unchanged); wiki Beyond-the-Vendor gained the rows #1435, #1485, #1490, #1489, #1495, #1502, #1500, the wiki Changelog the 2026-12-18 section, the wiki Module-Parameters `list_check` and `awb_diag_en`.
+## 2026-12-18: T23 de-lift: 7 functions readable, bit-exact (openimp #539)
+
+- `driver/t23`: `isp_vic_interrupt_service_routine`, `isp_irq_handle_body`, `tx_isp_subdev_pipo`, `__vb2_queue_free`, `frame_channel_open`, `tisp_channel_main_attr_set`, `tisp_stream_on`. Interrupt and stream on/off paths: the VIC interrupt routine and the raw pipe setup read their devices through documented views (t23_vic_irq_regs, t23_vic_pipe_device, t23_vic_raw_pipe), the shared interrupt handler and the channel/stream setup use named register, record and attribute offsets, the frame channel open path uses t23_frame_channel_abi / t23_vb2_queue_view. No behaviour change: the compiled functions are identical to the previous build (check-soc 898 SAME).
 
 ## 2026-12-18: T21 de-lift: 2 hard functions readable, bit-exact (openimp #539)
 
