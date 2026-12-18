@@ -5041,8 +5041,8 @@ int32_t tisp_process_init(void);
 int32_t tisp_process_deinit(uint32_t channel);
 __pure int32_t tisp_activate_all(void);
 int32_t tisp_slake_all(void);
-int64_t tisp_suspend_all(uint32_t pm_arg);
-int32_t tisp_resume_all(uint32_t pm_arg);
+int64_t tisp_suspend_all(uint32_t a0);
+int32_t tisp_resume_all(uint32_t a0);
 int tisp_deinit(int channel);
 int32_t tisp_fw_process(uint32_t channel);
 int32_t tisp_channel_main_start(uint32_t a0);
@@ -28462,7 +28462,7 @@ int32_t tisp_slake_all(void)
  * it stored, and returned the pointer/difference instead of the callback sum on two paths.
  * Returns the sum of the callback results (-14 per missing callback), minus 1 if vmalloc fails.
  */
-int64_t tisp_suspend_all(uint32_t pm_arg)
+int64_t tisp_suspend_all(uint32_t a0)
 {
 	uint32_t *tcb = (uint32_t *)(void *)tpm_cb_storage;
 	uint32_t size = 0;
@@ -28478,7 +28478,7 @@ int64_t tisp_suspend_all(uint32_t pm_arg)
 	for (i = 0; i < 28; i++) {
 		int32_t (*fn)(uint32_t, uint32_t *) = (int32_t (*)(uint32_t, uint32_t *))(uintptr_t)tcb[i * 3];
 
-		ret += fn ? fn(pm_arg, &size) : -14;
+		ret += fn ? fn(a0, &size) : -14;
 	}
 	size += 123;
 	cur = private_vmalloc(size << 3);
@@ -28489,7 +28489,7 @@ int64_t tisp_suspend_all(uint32_t pm_arg)
 	for (i = 0; i < 28; i++) {
 		int32_t (*fn)(uint32_t, uint32_t **) = (int32_t (*)(uint32_t, uint32_t **))(uintptr_t)tcb[i * 3 + 1];
 
-		ret += fn ? fn(pm_arg, &cur) : -14;
+		ret += fn ? fn(a0, &cur) : -14;
 	}
 	*cur++ = 0x1000;
 	*cur++ = system_reg_read(0x1000);
@@ -28517,7 +28517,7 @@ int64_t tisp_suspend_all(uint32_t pm_arg)
  * incremented before the address was taken): pair 0 was lost and one pair past the list was read.
  * Returns the sum of the callback results (-14 per missing callback).
  */
-int32_t tisp_resume_all(uint32_t pm_arg)
+int32_t tisp_resume_all(uint32_t a0)
 {
 	uint32_t *tcb = (uint32_t *)(void *)tpm_cb_storage;
 	uint32_t size = 0;
@@ -28533,7 +28533,7 @@ int32_t tisp_resume_all(uint32_t pm_arg)
 	for (i = 0; i < 28; i++) {
 		int32_t (*fn)(uint32_t, uint32_t *) = (int32_t (*)(uint32_t, uint32_t *))(uintptr_t)tcb[i * 3];
 
-		ret += fn ? fn(pm_arg, &size) : -14;
+		ret += fn ? fn(a0, &size) : -14;
 	}
 	size += 123;
 	list = (uint32_t *)(uintptr_t)reg_list;
@@ -28547,7 +28547,7 @@ int32_t tisp_resume_all(uint32_t pm_arg)
 	for (i = 0; i < 28; i++) {
 		int32_t (*fn)(uint32_t, uint32_t **) = (int32_t (*)(uint32_t, uint32_t **))(uintptr_t)tcb[i * 3 + 2];
 
-		ret += fn ? fn(pm_arg, &cur) : -14;
+		ret += fn ? fn(a0, &cur) : -14;
 	}
 	tisp_ipc_triger();
 	private_vfree(list);
