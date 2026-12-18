@@ -4893,7 +4893,7 @@ struct t41_ivdc_irq_sd;
 int32_t ivdc_activate_module(struct t41_ivdc_irq_sd *sd);
 int32_t ivdc_core_interrupt_service_routine(uintptr_t a0);
 int64_t ivdc_core_ops_init(uintptr_t a0, uintptr_t a1);
-int32_t ivdc_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
+int32_t ivdc_core_ops_ioctl(uintptr_t sd, uint32_t cmd, uint32_t arg);
 int32_t ivdc_resume_module(uintptr_t a0);
 int32_t ivdc_suspend_module(uintptr_t a0);
 int32_t ivdc_misc_open(void);
@@ -4963,7 +4963,7 @@ int32_t isp_subdev_release_clks(void *arg1);
 void tx_isp_unregister_platforms(uintptr_t a0);
 int32_t tx_isp_sensor_register_sensor(uintptr_t isp, uint32_t user_ptr);
 int32_t tx_isp_sensor_release_sensor(uintptr_t a0, uint32_t a1);
-int32_t tx_isp_video_s_stream(uintptr_t a0, uint32_t a1);
+int32_t tx_isp_video_s_stream(uintptr_t vdev, uint32_t user_arg);
 int32_t tx_isp_video_link_stream(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_exit(void);
 struct t41_subdev_link_record;
@@ -5161,7 +5161,7 @@ int32_t tisp_awb_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_show_para_update(uint32_t a0);
 int tisp_awb_deinit(int arg1);
 int64_t tisp_awb_params_refresh(uint32_t a0);
-int32_t system_reg_set_awb_trig(uint32_t a0, uint32_t a1);
+int32_t system_reg_set_awb_trig(uint32_t mode, uint32_t value);
 int32_t tisp_awb_set_regional_threshold(uint32_t a0);
 int32_t tisp_awb_set_lum_th_freq(uint32_t a0);
 int32_t tisp_awb_set_hardware_param(uint32_t a0);
@@ -5269,7 +5269,7 @@ int32_t tisp_wdr_log2(uint32_t a0);
 u32 tisp_wdr_degweight_ev(const u16 *cfg, const u32 *xs, const u16 *ys, u32 d, const u32 *ext);
 u32 tisp_wdr_getVar(const u16 *idx);
 int64_t tisp_wdr_get_lum_s(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4);
-int64_t tisp_wdr_paixu(uintptr_t a0, uint32_t a1, uint32_t a2);
+int64_t tisp_wdr_paixu(uintptr_t table_addr, uint32_t count, uint32_t mode);
 int64_t Tiziano_wdr_fusion_fpga(uint32_t a0);
 int Tiziano_wdr_deghost_fpga(uint32_t ch);
 int32_t tisp_wdr_default_reg_refresh(uint32_t a0);
@@ -5561,7 +5561,7 @@ int64_t tisp_msca_set_line(uintptr_t a0, uintptr_t a1);
 int32_t tisp_msca_set_mask(uintptr_t a0, uintptr_t a1);
 int32_t tisp_msca_cfg_shd_ram(uint32_t arg1, uintptr_t arg2, uint32_t arg3);
 int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2);
-int32_t tisp_msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2);
+int32_t tisp_msca_addr_fifo_write(uint32_t chn, uint32_t y_addr, uint32_t uv_addr);
 int32_t tisp_msca_addr_fifo_read(uint32_t a0, uintptr_t a1, uintptr_t a2);
 int32_t tisp_msca_ir_init(uint32_t fmt, uint32_t dtype, uint32_t stride);
 int32_t tisp_msca_addr_ir_fifo_read(uint32_t *addr_out);
@@ -17623,23 +17623,23 @@ stop_requested:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ee88 origin=fragment_seed original=ivdc_core_ops_ioctl */
-int32_t ivdc_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
+int32_t ivdc_core_ops_ioctl(uintptr_t sd, uint32_t cmd, uint32_t arg)
 {
     uintptr_t ops_ref;
     uintptr_t ops;
     uintptr_t callback;
     int ret;
 
-    if (a1 != 0x01000000)
+    if (cmd != 0x01000000)
         return 0;
-    if (!t41_kernel_data_ptr((void *)a0))
+    if (!t41_kernel_data_ptr((void *)sd))
         return -ENODEV;
 
     /* OEM HLIL: callback = (**(arg1 + 0xfc))[1], then
      * callback(arg1, arg3).  The generated recovery replaced this indirect
      * call with private_math_exp2(arg1), so ivdc_core_ops_init never ran and
      * its global 0xb33f0030 enable write was lost. */
-    ops_ref = *(uint32_t *)(a0 + 0xfc);
+    ops_ref = *(uint32_t *)(sd + 0xfc);
     if (!t41_kernel_data_ptr((void *)ops_ref))
         return 0;
     ops = *(uint32_t *)ops_ref;
@@ -17649,7 +17649,7 @@ int32_t ivdc_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
     if (!t41_kernel_data_ptr((void *)callback))
         return 0;
 
-    ret = ((int (*)(uintptr_t, uintptr_t))(uintptr_t)callback)(a0, a2);
+    ret = ((int (*)(uintptr_t, uintptr_t))(uintptr_t)callback)(sd, arg);
     return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
@@ -23167,26 +23167,26 @@ static void t41_capture_register_snapshot(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000137b8 origin=fragment_seed original=tx_isp_video_s_stream */
-int32_t tx_isp_video_s_stream(uintptr_t a0, uint32_t a1)
+int32_t tx_isp_video_s_stream(uintptr_t vdev, uint32_t user_arg)
 {
     int32_t stream[2];
     unsigned int i;
     int ret;
 
-    if (!a0 || !a1)
+    if (!vdev || !user_arg)
         return -EINVAL;
-    if (copy_from_user(stream, (const void __user *)(uintptr_t)a1,
+    if (copy_from_user(stream, (const void __user *)(uintptr_t)user_arg,
                        sizeof(stream)))
         return -EFAULT;
     if (!stream[0])
         t41_tmo_stream_stop();
     if (stream[0]) {
-        t41_video_stream_owner = a0;
+        t41_video_stream_owner = vdev;
         t41_video_stream_vinum = stream[1];
     }
 
     for (i = 0; i < 16; i++) {
-        uintptr_t subdev = t41_load_ptr(a0, 60 + i * sizeof(uint32_t));
+        uintptr_t subdev = t41_load_ptr(vdev, 60 + i * sizeof(uint32_t));
         uintptr_t ops;
         uintptr_t video_ops;
         uintptr_t stream_cb;
@@ -23216,7 +23216,7 @@ int32_t tx_isp_video_s_stream(uintptr_t a0, uint32_t a1)
             int32_t stop[2] = { 0, stream[1] };
 
             while (i-- > 0) {
-                subdev = t41_load_ptr(a0,
+                subdev = t41_load_ptr(vdev,
                         60 + i * sizeof(uint32_t));
                 if (!subdev)
                     continue;
@@ -35671,22 +35671,22 @@ int64_t tisp_awb_params_refresh(uint32_t chan_id)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ecc0 origin=fragment_seed original=system_reg_set_awb_trig */
-int32_t system_reg_set_awb_trig(uint32_t a0, uint32_t a1)
+int32_t system_reg_set_awb_trig(uint32_t mode, uint32_t value)
 {
     uint32_t trigger;
 
     /* Exact H20250310a switch.  The recovered tail call dropped
      * system_reg_write entirely, so AWB gain writes remained in the shadow
      * bank and every active register except one stayed at unity. */
-    switch (a0) {
+    switch (mode) {
     case 1:
         trigger = 0x18000U;
         break;
     case 2:
-        trigger = (a1 + 0x200U) << 5;
+        trigger = (value + 0x200U) << 5;
         break;
     case 3:
-        trigger = (a1 + 0x280U) << 5;
+        trigger = (value + 0x280U) << 5;
         break;
     default:
         return 3;
@@ -39474,15 +39474,15 @@ int32_t tisp_wdr_log2(uint32_t value)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037b5c origin=fragment_seed original=tisp_wdr_paixu */
 /* OEM tisp_wdr_paixu (vendor 0x37b9c, openimp #1407): order != 0: ascending selection sort of the 225-entry u16
  * table (same loop as part.1 with the comparison reversed); order == 0: tail call to part.1 (descending). */
-int64_t tisp_wdr_paixu(uintptr_t a0, uint32_t a1, uint32_t a2)
+int64_t tisp_wdr_paixu(uintptr_t table_addr, uint32_t count, uint32_t mode)
 {
-    uint16_t *t = (uint16_t *)a0, *dest = t, a, b;
+    uint16_t *t = (uint16_t *)table_addr, *dest = t, a, b;
     uint32_t i = 0, j;
 
-    if (a2 == 0)
-        return tisp_wdr_paixu_part_1(a0, a1);
+    if (mode == 0)
+        return tisp_wdr_paixu_part_1(table_addr, count);
     for (;;) {
-        int more = i != a1;
+        int more = i != count;
 
         i++;
         if (!more)
@@ -54543,7 +54543,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000063034 origin=fragment_seed original=tisp_msca_addr_fifo_write */
-int32_t tisp_msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_msca_addr_fifo_write(uint32_t chn, uint32_t y_addr, uint32_t uv_addr)
 {
     static unsigned int trace_count;
     uint32_t channel_base;
@@ -54551,22 +54551,22 @@ int32_t tisp_msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2)
     bool live_rearm = false;
     int ret;
 
-    if (a0 >= 3)
+    if (chn >= 3)
         return -EINVAL;
-    channel_base = a0 << 8;
-    t41_msca_last_y[a0] = a1;
-    t41_msca_last_uv[a0] = a2;
+    channel_base = chn << 8;
+    t41_msca_last_y[chn] = y_addr;
+    t41_msca_last_uv[chn] = uv_addr;
 
     /* Exact H20250310a sequence.  The recovered tail-call version dropped
-     * a1 from the first write and lost the second write entirely, leaving
+     * y_addr from the first write and lost the second write entirely, leaving
      * MSCA without a valid Y/UV buffer pair. */
-    ret = system_reg_write(channel_base + 0x0f016cU, a1);
+    ret = system_reg_write(channel_base + 0x0f016cU, y_addr);
     if (!ret)
-        ret = system_reg_write(channel_base + 0x0f0184U, a2);
+        ret = system_reg_write(channel_base + 0x0f0184U, uv_addr);
     global_enable = system_reg_read(0x0f0008U);
     if (!ret && t41_msca_fifo_ctrl_after_live_qbuf <= 0 &&
-        (global_enable & (1U << a0)) && a1 < 0x10000000U &&
-        a2 < 0x10000000U) {
+        (global_enable & (1U << chn)) && y_addr < 0x10000000U &&
+        uv_addr < 0x10000000U) {
         uint32_t y_ctrl = system_reg_read(channel_base + 0x0f0170U);
         uint32_t uv_ctrl = system_reg_read(channel_base + 0x0f0188U);
 
@@ -54586,7 +54586,7 @@ int32_t tisp_msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2)
         t41_note(
                "t41: MSCA FIFO write channel=%u "
                "y=%#x uv=%#x enabled=%#x live-rearm=%u ret=%d\n",
-               a0, a1, a2, global_enable, live_rearm ? 1U : 0U, ret);
+               chn, y_addr, uv_addr, global_enable, live_rearm ? 1U : 0U, ret);
     trace_count++;
     return ret;
 }
