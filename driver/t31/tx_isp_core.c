@@ -649,8 +649,8 @@ static void isp_core_early_cpm_bringup(void)
      * plus private_reset_tx_isp_module() follow that OEM sequence.
      */
     pr_info("[CPM][CORE] pre-clock state: clkgr0=%08x clkgr1=%08x vpucdr=%08x cppsr=%08x cpsppr=%08x srbc=%08x\n",
-            readl(cpm + 0x20), readl(cpm + 0x28), readl(cpm + 0x30),
-            readl(cpm + 0x34), readl(cpm + 0x38), readl(cpm + 0xc4));
+            readl(cpm + T31_CPM_CLKGR0), readl(cpm + T31_CPM_CLKGR1), readl(cpm + T31_CPM_VPUCDR),
+            readl(cpm + T31_CPM_CPPSR), readl(cpm + T31_CPM_CPSPPR), readl(cpm + T31_CPM_SRBC));
 
     iounmap(cpm);
 }
@@ -717,10 +717,10 @@ int tx_isp_core_prepare_prestream(struct tx_isp_dev *isp_dev, const char *origin
 
         pr_info("%s: core pre-stream ctl10=%08x irq1c=%08x clr30=%08x pipe800=%08x mode804=%08x enL=%08x maskL=%08x enN=%08x maskN=%08x\n",
                 origin,
-                readl(core + 0x10), readl(core + 0x1c), readl(core + 0x30),
-                readl(core + 0x800), readl(core + 0x804),
-                readl(core + 0xb0), readl(core + 0xbc),
-                readl(core + 0x98b0), readl(core + 0x98bc));
+                readl(core + ISP_REG_010), readl(core + ISP_REG_01C), readl(core + ISP_REG_030),
+                readl(core + ISP_REG_800), readl(core + ISP_REG_804),
+                readl(core + ISP_IRQ_EN), readl(core + ISP_IRQ_MASK),
+                readl(core + ISP_IRQ2_EN), readl(core + ISP_IRQ2_MASK));
     }
 
     return 0;
@@ -744,11 +744,11 @@ static int isp_core_enable_prestream_irqs(struct tx_isp_dev *isp_dev)
         return -ENODEV;
     }
 
-    pend_legacy = readl(core + 0xb4);
-    pend_new = readl(core + 0x98b4);
+    pend_legacy = readl(core + ISP_IRQ_PEND);
+    pend_new = readl(core + ISP_IRQ2_PEND);
 
-    writel(pend_legacy, core + 0xb8);
-    writel(pend_new, core + 0x98b8);
+    writel(pend_legacy, core + ISP_IRQ_CLR);
+    writel(pend_new, core + ISP_IRQ2_CLR);
     wmb();
 
     /* OEM pre-stream work is limited to clearing pending IRQ state.
@@ -756,10 +756,10 @@ static int isp_core_enable_prestream_irqs(struct tx_isp_dev *isp_dev)
      * ispcore_video_s_stream, and tx_isp_vic_start. */
     pr_info("[IRQ][CORE] pre-stream clear: pendL=%08x pendN=%08x ctl10=%08x irq1c=%08x pipe=%08x/%08x enL=%08x maskL=%08x enN=%08x maskN=%08x\n",
             pend_legacy, pend_new,
-            readl(core + 0x10), readl(core + 0x1c),
-            readl(core + 0x800), readl(core + 0x804),
-            readl(core + 0xb0), readl(core + 0xbc),
-            readl(core + 0x98b0), readl(core + 0x98bc));
+            readl(core + ISP_REG_010), readl(core + ISP_REG_01C),
+            readl(core + ISP_REG_800), readl(core + ISP_REG_804),
+            readl(core + ISP_IRQ_EN), readl(core + ISP_IRQ_MASK),
+            readl(core + ISP_IRQ2_EN), readl(core + ISP_IRQ2_MASK));
 
     return 0;
 }
@@ -1483,10 +1483,10 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
      * frame-done may be signalled through a shared interrupt line without
      * a dedicated status bit in the ISP core status register.
      */
-    interrupt_status = readl(isp_regs + ISP_REG_0B4);
+    interrupt_status = readl(isp_regs + ISP_IRQ_PEND);
     tx_ls_isr(&interrupt_status, 1);
     if (interrupt_status) {
-        writel(interrupt_status, isp_regs + ISP_REG_0B8);
+        writel(interrupt_status, isp_regs + ISP_IRQ_CLR);
         wmb();
         isp_core_irq_seq++;
     }
@@ -1720,7 +1720,7 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
                     readl(isp_regs + ISP_REG_800), readl(isp_regs + ISP_REG_804));
             pr_debug("ISP pipe: 0x20=0x%x 0x24=0x%x 0x28=0x%x 0xb0=0x%x\n",
                     readl(isp_regs + ISP_REG_020), readl(isp_regs + ISP_REG_024),
-                    readl(isp_regs + ISP_REG_028), readl(isp_regs + ISP_REG_0B0));
+                    readl(isp_regs + ISP_REG_028), readl(isp_regs + ISP_IRQ_EN));
         }
     }
 #endif
@@ -2002,12 +2002,12 @@ int tx_isp_setup_pipeline(struct tx_isp_dev *isp)
 
     /* Configure default data path settings */
     if (isp->csi_dev) {
-        if (*(u32 *)((char *)isp->csi_dev + 0x128) < 1) {
-            *(u32 *)((char *)isp->csi_dev + 0x128) = 1;
+        if (isp->csi_dev->raw_state < 1) {
+            isp->csi_dev->raw_state = 1;
             isp->csi_dev->state = 1; /* INIT state */
             pr_info("CSI device ready for configuration\n");
         } else {
-            isp->csi_dev->state = *(u32 *)((char *)isp->csi_dev + 0x128);
+            isp->csi_dev->state = isp->csi_dev->raw_state;
             pr_info("CSI device already initialized (state=%d), preserving state\n",
                     isp->csi_dev->state);
         }
@@ -2848,16 +2848,16 @@ int tisp_channel_start(int channel_id, struct tx_isp_channel_attr *attr)
                  (1U << ((channel_id + 0xb) & 0x1f));
 
     if (scaled) {
-        system_reg_write(channel_base + 0x1c0, 0x40080);
-        system_reg_write(channel_base + 0x1c4, 0x40080);
-        system_reg_write(channel_base + 0x1c8, 0x40080);
-        system_reg_write(channel_base + 0x1cc, 0x40080);
+        system_reg_write(channel_base + MSCA_CH_LEVEL0, 0x40080);
+        system_reg_write(channel_base + MSCA_CH_LEVEL1, 0x40080);
+        system_reg_write(channel_base + MSCA_CH_LEVEL2, 0x40080);
+        system_reg_write(channel_base + MSCA_CH_LEVEL3, 0x40080);
         msca_ch_en |= scale_mask;
     } else {
-        system_reg_write(channel_base + 0x1c0, 0x200);
-        system_reg_write(channel_base + 0x1c4, 0);
-        system_reg_write(channel_base + 0x1c8, 0x200);
-        system_reg_write(channel_base + 0x1cc, 0);
+        system_reg_write(channel_base + MSCA_CH_LEVEL0, 0x200);
+        system_reg_write(channel_base + MSCA_CH_LEVEL1, 0);
+        system_reg_write(channel_base + MSCA_CH_LEVEL2, 0x200);
+        system_reg_write(channel_base + MSCA_CH_LEVEL3, 0);
         msca_ch_en &= ~scale_mask;
     }
 
@@ -2871,12 +2871,12 @@ int tisp_channel_start(int channel_id, struct tx_isp_channel_attr *attr)
             channel_id,
             system_reg_read(0x9804), system_reg_read(0x9808),
             system_reg_read(0x9818), system_reg_read(0x9864),
-            system_reg_read(channel_base + 0x100),
-            system_reg_read(channel_base + 0x104),
-            system_reg_read(channel_base + 0x1c0),
-            system_reg_read(channel_base + 0x1c4),
-            system_reg_read(channel_base + 0x1c8),
-            system_reg_read(channel_base + 0x1cc));
+            system_reg_read(channel_base + MSCA_CH_OUT),
+            system_reg_read(channel_base + MSCA_CH_STEP),
+            system_reg_read(channel_base + MSCA_CH_LEVEL0),
+            system_reg_read(channel_base + MSCA_CH_LEVEL1),
+            system_reg_read(channel_base + MSCA_CH_LEVEL2),
+            system_reg_read(channel_base + MSCA_CH_LEVEL3));
 
     ISP_INFO("channel %u: started\n", channel_id);
     return 0;
@@ -3386,10 +3386,10 @@ void tx_isp_msca_fifo_push(u32 channel, u32 y_addr, u32 uv_addr)
 int tisp_channel_fifo_clear(uint32_t channel_id)
 {
     uint32_t base = 0x9800 + channel_id * 0x100;
-    system_reg_write(base + 0x19c, 1);
-    system_reg_write(base + 0x1a0, 1);
-    system_reg_write(base + 0x1a4, 1);
-    system_reg_write(base + 0x1a8, 1);
+    system_reg_write(base + MSCA_CH_FIFO_CLR0, 1);
+    system_reg_write(base + MSCA_CH_FIFO_CLR1, 1);
+    system_reg_write(base + MSCA_CH_FIFO_CLR2, 1);
+    system_reg_write(base + MSCA_CH_FIFO_CLR3, 1);
 
     return 0;
 }

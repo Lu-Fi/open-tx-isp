@@ -3635,7 +3635,7 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
     struct tx_isp_dev *isp_dev = (struct tx_isp_dev *)dev_id;
     struct tx_isp_vic_device *vic_dev;
     void __iomem *vic_regs;
-    u32 v1_7, v1_10;
+    u32 pend1, pend2;
     u32 addr_ctl;
     u32 reg_val;
     int timeout;
@@ -3644,7 +3644,6 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
     if (!isp_dev || (unsigned long)isp_dev >= 0xfffff001)
         return IRQ_HANDLED;
 
-    /* Binary Ninja: void* $s0 = *(arg1 + 0xd4) */
     vic_dev = isp_dev->vic_dev;
     if (!vic_dev || (unsigned long)vic_dev >= 0xfffff001)
         return IRQ_HANDLED;
@@ -3660,30 +3659,26 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
     if (!vic_regs)
         return IRQ_HANDLED;
 
-    /* Binary Ninja: int32_t $v1_7 = not.d(*($v0_4 + 0x1e8)) & *($v0_4 + 0x1e0) */
-    /* Binary Ninja: int32_t $v1_10 = not.d(*($v0_4 + 0x1ec)) & *($v0_4 + 0x1e4) */
-    v1_7 = (~readl(vic_regs + VIC_REG_1E8)) & readl(vic_regs + VIC_REG_1E0);
-    v1_10 = (~readl(vic_regs + VIC_REG_1EC)) & readl(vic_regs + VIC_REG_1E4);
+    pend1 = (~readl(vic_regs + VIC_IRQ_MASK1)) & readl(vic_regs + VIC_IRQ_STATUS1);
+    pend2 = (~readl(vic_regs + VIC_IRQ_MASK2)) & readl(vic_regs + VIC_IRQ_STATUS2);
 
-    /* Binary Ninja: *($v0_4 + 0x1f0) = $v1_7 */
-    writel(v1_7, vic_regs + VIC_REG_1F0);
-    /* Binary Ninja: *(*(arg1 + 0xb8) + 0x1f4) = $v1_10 */
-    writel(v1_10, vic_regs + VIC_REG_1F4);
+    writel(pend1, vic_regs + VIC_IRQ_CLEAR1);
+    writel(pend2, vic_regs + VIC_IRQ_CLEAR2);
     wmb();
 
     /* OEM HLIL: if (zx.d(vic_start_ok) != 0) */
     if (vic_start_ok != 0) {
         /* DIAG: print every ~30 IRQs to avoid log flood */
-        if (v1_7 || v1_10) {
+        if (pend1 || pend2) {
             static unsigned int vic_isr_count;
             if ((vic_isr_count++ % 30) == 0)
                 pr_debug("VIC ISR[%u]: v1_7=0x%x v1_10=0x%x stream_state=%d\n",
-                        vic_isr_count, v1_7, v1_10,
+                        vic_isr_count, pend1, pend2,
                         vic_dev->stream_state);
         }
 
-        /* OEM HLIL: if (($v1_7 & 1) != 0) → frame_done */
-        if ((v1_7 & 1) != 0) {
+        /* OEM HLIL: if ((pend1 & 1) != 0) → frame_done */
+        if ((pend1 & 1) != 0) {
             /* OEM HLIL: *($s0 + 0x160) += 1 */
             vic_dev->frame_count++;
             /* isp_dev->frame_count ("ch0 done" in isp-m0) counts channel 0
@@ -3705,127 +3700,122 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
             vic_framedone_irq_function(vic_dev);
         }
 
-        vic_count_errors(vic_dev, v1_7, v1_10);
+        vic_count_errors(vic_dev, pend1, pend2);
 
-        /* Binary Ninja: Error handling for frame asfifo overflow */
-        if ((v1_7 & 0x200) != 0) {
+        if ((pend1 & 0x200) != 0) {
             vic_irq_err("Err [VIC_INT] : frame asfifo ovf!!!!!\n");
         }
 
-        /* Binary Ninja: Error handling for horizontal errors */
-        if ((v1_7 & 0x400) != 0) {
+        if ((pend1 & 0x400) != 0) {
             u32 reg_3a8 = readl(vic_regs + VIC_REG_3A8);
             vic_irq_err("Err [VIC_INT] : hor err ch0 !!!!! 0x3a8 = 0x%08x\n", reg_3a8);
         }
 
-        if ((v1_7 & 0x800) != 0) {
+        if ((pend1 & 0x800) != 0) {
             vic_irq_err("Err [VIC_INT] : hor err ch1 !!!!!\n");
         }
 
-        if ((v1_7 & 0x1000) != 0) {
+        if ((pend1 & 0x1000) != 0) {
             vic_irq_err("Err [VIC_INT] : hor err ch2 !!!!!\n");
         }
 
-        if ((v1_7 & 0x2000) != 0) {
+        if ((pend1 & 0x2000) != 0) {
             vic_irq_err("Err [VIC_INT] : hor err ch3 !!!!!\n");
         }
 
-        /* Binary Ninja: Error handling for vertical errors */
-        if ((v1_7 & 0x4000) != 0) {
+        if ((pend1 & 0x4000) != 0) {
             vic_irq_err("Err [VIC_INT] : ver err ch0 !!!!!\n");
         }
 
-        if ((v1_7 & 0x8000) != 0) {
+        if ((pend1 & 0x8000) != 0) {
             vic_irq_err("Err [VIC_INT] : ver err ch1 !!!!!\n");
         }
 
-        if ((v1_7 & 0x10000) != 0) {
+        if ((pend1 & 0x10000) != 0) {
             vic_irq_err("Err [VIC_INT] : ver err ch2 !!!!!\n");
         }
 
-        if ((v1_7 & 0x20000) != 0) {
+        if ((pend1 & 0x20000) != 0) {
             vic_irq_err("Err [VIC_INT] : ver err ch3 !!!!!\n");
         }
 
-        /* Binary Ninja: Additional error handling */
-        if ((v1_7 & 0x40000) != 0) {
+        if ((pend1 & 0x40000) != 0) {
             vic_irq_err("Err [VIC_INT] : hvf err !!!!!\n");
         }
 
-        if ((v1_7 & 0x80000) != 0) {
+        if ((pend1 & 0x80000) != 0) {
             vic_irq_err("Err [VIC_INT] : dvp hcomp err!!!!\n");
         }
 
-        if ((v1_7 & 0x100000) != 0) {
+        if ((pend1 & 0x100000) != 0) {
             vic_irq_err("Err [VIC_INT] : dma syfifo ovf!!!\n");
         }
 
-        if ((v1_7 & 0x200000) != 0) {
+        if ((pend1 & 0x200000) != 0) {
             vic_irq_err("Err2 [VIC_INT] : control limit err!!!\n");
         }
 
-        if ((v1_7 & 0x400000) != 0) {
+        if ((pend1 & 0x400000) != 0) {
             vic_irq_err("Err [VIC_INT] : image syfifo ovf !!!\n");
         }
 
-        if ((v1_7 & 0x800000) != 0) {
+        if ((pend1 & 0x800000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi fid asfifo ovf!!!\n");
         }
 
-        if ((v1_7 & 0x1000000) != 0) {
+        if ((pend1 & 0x1000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch0 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x2000000) != 0) {
+        if ((pend1 & 0x2000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch1 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x4000000) != 0) {
+        if ((pend1 & 0x4000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch2 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x8000000) != 0) {
+        if ((pend1 & 0x8000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch3 hcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x10000000) != 0) {
+        if ((pend1 & 0x10000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch0 vcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x20000000) != 0) {
+        if ((pend1 & 0x20000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch1 vcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x40000000) != 0) {
+        if ((pend1 & 0x40000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch2 vcomp err !!!\n");
         }
 
-        if ((v1_7 & 0x80000000) != 0) {
+        if ((pend1 & 0x80000000) != 0) {
             vic_irq_err("Err [VIC_INT] : mipi ch3 vcomp err !!!\n");
         }
 
-        /* OEM HLIL: if (($v1_10 & 1) != 0) → MDMA ch0 done */
-        if ((v1_10 & 1) != 0)
+        /* OEM HLIL: if ((pend2 & 1) != 0) → MDMA ch0 done */
+        if ((pend2 & 1) != 0)
             vic_mdma_irq_function(vic_dev, 0);
 
-        /* OEM HLIL: if (($v1_10 & 2) != 0) → MDMA ch1 done */
-        if ((v1_10 & 2) != 0)
+        /* OEM HLIL: if ((pend2 & 2) != 0) → MDMA ch1 done */
+        if ((pend2 & 2) != 0)
             vic_mdma_irq_function(vic_dev, 1);
 
-        if ((v1_10 & 4) != 0) {
+        if ((pend2 & 4) != 0) {
             vic_irq_err("Err [VIC_INT] : dma arb trans done ovf!!!\n");
         }
 
-        if ((v1_10 & 8) != 0) {
+        if ((pend2 & 8) != 0) {
             vic_irq_err("Err [VIC_INT] : dma chid ovf  !!!\n");
         }
 
-		/* OEM HLIL: Error recovery — if (($v1_7 & 0xde00) != 0 && vic_start_ok != 0) */
-		if ((v1_7 & 0xde00) != 0 && vic_start_ok != 0) {
+		/* OEM HLIL: Error recovery — if ((pend1 & 0xde00) != 0 && vic_start_ok != 0) */
+		if ((pend1 & 0xde00) != 0 && vic_start_ok != 0) {
             pr_err_ratelimited("VIC error handler: status 0x%x, restarting VIC\n",
-                               v1_7);
+                               pend1);
 
-            /* Binary Ninja: **($s0 + 0xb8) = 4 */
             writel(4, vic_regs + 0x0);
             wmb();
 
@@ -3842,14 +3832,12 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
                 pr_err_ratelimited("VIC error handler: VIC did not stop, addr ctl is 0x%x\n",
                                    addr_ctl);
 
-            /* Binary Ninja: Final recovery steps */
             reg_val = readl(vic_regs + VIC_REG_104);
             writel(reg_val, vic_regs + VIC_REG_104);  /* Self-write like Binary Ninja */
 
             reg_val = readl(vic_regs + VIC_REG_108);
             writel(reg_val, vic_regs + VIC_REG_108);  /* Self-write like Binary Ninja */
 
-            /* Binary Ninja: **($s0 + 0xb8) = 1 */
             writel(1, vic_regs + 0x0);
             wmb();
         }
@@ -3861,10 +3849,9 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
     } else {
         if (__ratelimit(&vic_irq_err_rs))
             pr_warn("VIC interrupt ignored: vic_start_ok=0 (v1_7=0x%x, v1_10=0x%x)\n",
-                    v1_7, v1_10);
+                    pend1, pend2);
     }
 
-    /* Binary Ninja: return 1 */
     return IRQ_HANDLED;
 }
 
@@ -4263,76 +4250,51 @@ int tx_isp_video_s_stream(struct tx_isp_dev *dev, int enable)
             return result;
     }
 
-    /* Binary Ninja: int32_t* $sd_slot = dev + 0x38 */
+    /* OEM: call s_stream(enable) on all 16 subdev slots; on a real error switch the
+     * already started slots back (in reverse order) and return the error.
+     * -ENOIOCTLCMD (0xfffffdfd) counts as success. */
     sd_slot = dev->subdevs;
-
-
-    /* Binary Ninja: for (int32_t i = 0; i != 0x10; ) */
     for (i = 0; i != 0x10; ) {
-        /* Binary Ninja: void* $sd = *$sd_slot */
         struct tx_isp_subdev *sd = *sd_slot;
 
         if (sd != 0) {
-            /* Binary Ninja: int32_t* $v0_3 = *(*($sd + 0xc4) + 4) */
-            struct tx_isp_subdev_video_ops *v0_3 = sd->ops ? sd->ops->video : NULL;
+            struct tx_isp_subdev_video_ops *vops = sd->ops ? sd->ops->video : NULL;
 
-            if (v0_3 == 0) {
+            if (vops == 0) {
                 i += 1;
             } else {
-                /* Binary Ninja: int32_t $v0_4 = *$v0_3 */
-                int (*v0_4)(struct tx_isp_subdev *, int) = v0_3->s_stream;
+                int (*s_stream)(struct tx_isp_subdev *, int) = vops->s_stream;
 
-                if (v0_4 == 0) {
+                if (s_stream == 0) {
                     i += 1;
                 } else {
-                    /* Binary Ninja: int32_t result = $v0_4($sd, enable) */
                     pr_info("*** tx_isp_video_s_stream: Calling subdev[%d]->ops->video->s_stream(%d) ***\n", i, enable);
-                    result = v0_4(sd, enable);
+                    result = s_stream(sd, enable);
 
                     if (result == 0) {
                         pr_info("*** tx_isp_video_s_stream: subdev[%d] s_stream SUCCESS ***\n", i);
                         i += 1;
                     } else {
-                        /* Binary Ninja: if (result != 0xfffffdfd) */
                         if (result != 0xfffffdfd) {
-                            /* Binary Ninja: void* $s0_1 = dev + (i << 2) */
-                            struct tx_isp_subdev **s0_1 = &dev->subdevs[i];
+                            struct tx_isp_subdev **back = &dev->subdevs[i];
 
-                            /* Binary Ninja: while (dev != $s0_1) */
-                            while (&dev->subdevs[0] != s0_1) {
-                                /* Binary Ninja: void* $a0_1 = *($s0_1 + 0x38) */
-                                /* Move back one position */
-                                s0_1 -= 1;
-                                struct tx_isp_subdev *a0_1 = *s0_1;
+                            while (&dev->subdevs[0] != back) {
+                                struct tx_isp_subdev *prev;
+                                struct tx_isp_subdev_video_ops *prev_vops;
+                                int (*prev_s_stream)(struct tx_isp_subdev *, int);
 
-                                if (a0_1 == 0) {
-                                    /* Binary Ninja: $s0_1 -= 4 */
+                                back -= 1;
+                                prev = *back;
+                                if (prev == 0)
                                     continue;
-                                } else {
-                                    /* Binary Ninja: int32_t* $v0_6 = *(*($a0_1 + 0xc4) + 4) */
-                                    struct tx_isp_subdev_video_ops *v0_6 = a0_1->ops ? a0_1->ops->video : NULL;
-
-                                    if (v0_6 == 0) {
-                                        /* Binary Ninja: $s0_1 -= 4 */
-                                        continue;
-                                    } else {
-                                        /* Binary Ninja: int32_t $v0_7 = *$v0_6 */
-                                        int (*v0_7)(struct tx_isp_subdev *, int) = v0_6->s_stream;
-
-                                        if (v0_7 == 0) {
-                                            /* Binary Ninja: $s0_1 -= 4 */
-                                            continue;
-                                        } else {
-                                            /* Binary Ninja: $v0_7($a0_1, enable u< 1 ? 1 : 0) */
-                                            int rollback_enable = (enable < 1) ? 1 : 0;
-                                            v0_7(a0_1, rollback_enable);
-                                            /* Binary Ninja: $s0_1 -= 4 */
-                                        }
-                                    }
-                                }
+                                prev_vops = prev->ops ? prev->ops->video : NULL;
+                                if (prev_vops == 0)
+                                    continue;
+                                prev_s_stream = prev_vops->s_stream;
+                                if (prev_s_stream == 0)
+                                    continue;
+                                prev_s_stream(prev, (enable < 1) ? 1 : 0);
                             }
-
-                            /* Binary Ninja: return result */
                             return result;
                         }
                         i += 1;
@@ -4343,11 +4305,9 @@ int tx_isp_video_s_stream(struct tx_isp_dev *dev, int enable)
             i += 1;
         }
 
-        /* Binary Ninja: $sd_slot = &$sd_slot[1] */
         sd_slot = &sd_slot[1];
     }
 
-    /* All subdevs processed successfully */
     return 0;
 }
 
@@ -7854,11 +7814,11 @@ static int tx_isp_module_notify(struct tx_isp_module *module, unsigned int notif
 /* ispvic_frame_channel_qbuf - MIPS-SAFE implementation with alignment checks */
 static int ispvic_frame_channel_qbuf(struct tx_isp_vic_device *vic_dev, void *buffer)
 {
-    unsigned long var_18 = 0;
-    unsigned long a1_4;
-    void *a3_1;
-    int a1_2;
-    int v1_1;
+    unsigned long flags = 0;
+    unsigned long saved_flags;
+    void *in_buf;
+    int buf_addr;
+    int bank;
 
     pr_info("*** ispvic_frame_channel_qbuf: MIPS-SAFE implementation with alignment checks ***\n");
 
@@ -7887,63 +7847,63 @@ static int ispvic_frame_channel_qbuf(struct tx_isp_vic_device *vic_dev, void *bu
     }
 
     /* MIPS SAFE: Acquire spinlock with proper alignment */
-    spin_lock_irqsave(&vic_dev->buffer_lock, var_18);
+    spin_lock_irqsave(&vic_dev->buffer_lock, flags);
 
     /* MIPS SAFE: Validate queue head structures alignment */
     if (((uintptr_t)&vic_dev->queue_head & 0x3) != 0 ||
         ((uintptr_t)&vic_dev->free_head & 0x3) != 0) {
         pr_err("*** MIPS ALIGNMENT ERROR: queue structures not aligned ***\n");
-        spin_unlock_irqrestore(&vic_dev->buffer_lock, var_18);
+        spin_unlock_irqrestore(&vic_dev->buffer_lock, flags);
         return -EINVAL;
     }
 
     /* MIPS SAFE: Check if we have free buffers */
     if (list_empty(&vic_dev->free_head)) {
         pr_info("ispvic_frame_channel_qbuf: bank no free (MIPS-safe)\n");
-        a1_4 = var_18;
+        saved_flags = flags;
     } else if (list_empty(&vic_dev->queue_head)) {
         pr_info("ispvic_frame_channel_qbuf: qbuffer null (MIPS-safe)\n");
-        a1_4 = var_18;
+        saved_flags = flags;
     } else {
         /* MIPS SAFE: Get free buffer with alignment validation */
         struct vic_buffer_entry *free_buf = pop_buffer_fifo(&vic_dev->free_head);
 
         if (free_buf && ((uintptr_t)free_buf & 0x3) == 0) {
-            a3_1 = buffer;  /* Input buffer data */
+            in_buf = buffer;  /* Input buffer data */
 
             /* MIPS SAFE: Extract buffer address with alignment check */
-            if (a3_1 && ((uintptr_t)((char*)a3_1 + 8) & 0x3) == 0) {
-                a1_2 = *((int*)((char*)a3_1 + 8));  /* Buffer physical address from +8 */
+            if (in_buf && ((uintptr_t)((char*)in_buf + 8) & 0x3) == 0) {
+                buf_addr = *((int*)((char*)in_buf + 8));  /* Buffer physical address from +8 */
 
                 /* MIPS SAFE: Validate buffer address alignment */
-                if ((a1_2 & 0x3) != 0) {
-                    pr_err("*** MIPS ALIGNMENT ERROR: buffer address 0x%x not 4-byte aligned ***\n", a1_2);
-                    spin_unlock_irqrestore(&vic_dev->buffer_lock, var_18);
+                if ((buf_addr & 0x3) != 0) {
+                    pr_err("*** MIPS ALIGNMENT ERROR: buffer address 0x%x not 4-byte aligned ***\n", buf_addr);
+                    spin_unlock_irqrestore(&vic_dev->buffer_lock, flags);
                     return -EINVAL;
                 }
 
                 /* MIPS SAFE: Get buffer index with bounds checking */
-                v1_1 = free_buf->buffer_index;
-                if (v1_1 < 0 || v1_1 >= 8) {
-                    pr_err("*** MIPS ERROR: buffer index %d out of range (0-7) ***\n", v1_1);
-                    spin_unlock_irqrestore(&vic_dev->buffer_lock, var_18);
+                bank = free_buf->buffer_index;
+                if (bank < 0 || bank >= 8) {
+                    pr_err("*** MIPS ERROR: buffer index %d out of range (0-7) ***\n", bank);
+                    spin_unlock_irqrestore(&vic_dev->buffer_lock, flags);
                     return -EINVAL;
                 }
 
                 /* MIPS SAFE: Store buffer address */
-                free_buf->buffer_addr = a1_2;
+                free_buf->buffer_addr = buf_addr;
 
                 /* MIPS SAFE: VIC register write with alignment validation */
                 if (vic_dev->vic_regs && ((uintptr_t)vic_dev->vic_regs & 0x3) == 0) {
-                    u32 buffer_reg_offset = (v1_1 + 0xc6) << 2;
+                    u32 buffer_reg_offset = VIC_MDMA_BANK_REG(bank);
 
                     /* MIPS SAFE: Validate register offset alignment */
                     if ((buffer_reg_offset & 0x3) == 0) {
-                        writel(a1_2, vic_dev->vic_regs + buffer_reg_offset);
+                        writel(buf_addr, vic_dev->vic_regs + buffer_reg_offset);
                         wmb();
 
                         pr_debug("*** MIPS-SAFE: VIC BUFFER WRITE - reg[0x%x] = 0x%x (buffer[%d] addr) ***\n",
-                               buffer_reg_offset, a1_2, v1_1);
+                               buffer_reg_offset, buf_addr, bank);
                     } else {
                         pr_err("*** MIPS ALIGNMENT ERROR: register offset 0x%x not aligned ***\n", buffer_reg_offset);
                     }
@@ -7970,11 +7930,11 @@ static int ispvic_frame_channel_qbuf(struct tx_isp_vic_device *vic_dev, void *bu
             pr_debug("ispvic_frame_channel_qbuf: no free buffer or buffer not aligned\n");
         }
 
-        a1_4 = var_18;
+        saved_flags = flags;
     }
 
     /* MIPS SAFE: Release spinlock */
-    spin_unlock_irqrestore(&vic_dev->buffer_lock, a1_4);
+    spin_unlock_irqrestore(&vic_dev->buffer_lock, saved_flags);
 
     pr_info("*** ispvic_frame_channel_qbuf: MIPS-SAFE completion ***\n");
     return 0;
