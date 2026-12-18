@@ -21,10 +21,10 @@ run() {
 		echo "$b" | grep -qF "$l" || { echo "check_t41_wdr_process_1165: tisp_wdr_process lacks: $l"; return 1; }
 	done
 	for k in long:l short:s; do
-		w=$(fn "$1" "int32_t tisp_wdr_${k%%:*}_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)")
+		w=$(fn "$1" "int32_t tisp_wdr_${k%%:*}_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi)")
 		[ -n "$w" ] || { echo "check_t41_wdr_process_1165: tisp_wdr_${k%%:*}_ev_update not found"; return 1; }
 		echo "$w" | grep -q 'ivdc_threshold_line' && { echo "check_t41_wdr_process_1165: lifted .bss anchor left in tisp_wdr_${k%%:*}_ev_update"; return 1; }
-		echo "$w" | grep -qF "ev_wdr_${k#*:}[2 * a0] = a2 >> 10 | a3 << 22;" || { echo "check_t41_wdr_process_1165: tisp_wdr_${k%%:*}_ev_update does not store ev_wdr_${k#*:}[a0]"; return 1; }
+		echo "$w" | grep -qF "ev_wdr_${k#*:}[2 * channel] = ev_lo >> 10 | ev_hi << 22;" || { echo "check_t41_wdr_process_1165: tisp_wdr_${k%%:*}_ev_update does not store ev_wdr_${k#*:}[channel]"; return 1; }
 	done
 	grep -q '^static uint32_t ev_wdr_s\[4\]' "$1" || { echo "check_t41_wdr_process_1165: ev_wdr_s is not u64 [2]"; return 1; }
 	return 0
@@ -34,7 +34,7 @@ echo "check_t41_wdr_process_1165: ok (wdr_info/wdr_count/ev_wdr_s/l by name, cou
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
 for m in 's/r = lim_dg < lim ? lim_dg : lim;/r = lim_dg > lim ? lim_dg : lim;/' \
-	 's/^    ev_wdr_s\[2 \* a0\] = a2 >> 10 | a3 << 22;/    *(uint32_t *)((char *)\&ivdc_threshold_line + 16104 + 8 * a0) = a2 >> 10 | a3 << 22;/'; do
+	 's/^    ev_wdr_s\[2 \* channel\] = ev_lo >> 10 | ev_hi << 22;/    *(uint32_t *)((char *)\&ivdc_threshold_line + 16104 + 8 * channel) = ev_lo >> 10 | ev_hi << 22;/'; do
 	sed "$m" "$f" > "$tmp"
 	cmp -s "$tmp" "$f" && { echo "check_t41_wdr_process_1165: mutation did not apply: $m"; exit 1; }
 	run "$tmp" >/dev/null && { echo "check_t41_wdr_process_1165: mutation not caught: $m"; exit 1; }
