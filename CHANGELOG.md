@@ -20,6 +20,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tisp_wdr_main_short_ev_update` / `tisp_wdr_main_short_tgain_update` (0x39d14 / 0x39d68, openimp #1551 part a): the vendor short-frame stores (EV >> 10, total gain >> 16, 64 bit into two words). No caller yet: the vendor calls them from the event 10 / 12 handlers, the open AE has no short-frame producer (decision pending).
 - Reachability: the T40 WDR main step runs only in sensor WDR mode, which no T40 board of ours uses (#1384 decision: `tisp_wdr_main_init` not on our path); this is vendor-equality of the code, no device row.
 - Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_wdr_fusion_1550.py` (Unicorn, vendor ko vs our object, native helpers, all stock instructions but 12 provably unreachable executed); host guard `tests/t40_wdr_fusion_1550.sh` (frozen vendor results from `tools/gen_t40_wdr_fusion_1550.py`, mutants must die); `tisp_wdr_main_process` + short stores: `tools/ko_emu/oracle_t40_wdr_main_1542.py` (callees trapped, 130/130 stock instructions) and `tests/t40_wdr_main_1542.sh` (frozen vendor results, mutants).
+## 2026-12-19: T41 vendor AE: divide by zero gives the XBurst2 divu result (openimp #1501)
+
+- `driver/t41/tx_isp_t41_vae.h` `vae_divu`: x/0 now returns hi=x lo=0 like the bare `divu` of the vendor module (SDK 1.2.5 tx-isp-t41.ko @0x152d0, no teq); measured on T41 .34: 100/0 -> lo 0 hi 0x64. Before it returned 0/0, so `t41ae_fix_div_32` (caller `t41ae_par_calc`, empty `ev_list[i].it` entries of the sc5336 bin, dark scenes) produced a different fraction. The guard note stays. Guard `tests/check_t41_divu0_1501.sh` (old code fails, mutant killed). Not yet compared on the device picture.
 
 ## 2026-12-18: T30 s_ctrl EXPR_ATTR: no kernel stack overwrite, flag and line time like the vendor (openimp #1537)
 
