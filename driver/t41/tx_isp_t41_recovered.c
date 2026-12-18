@@ -38955,11 +38955,12 @@ int32_t tisp_blc_deinit(uint32_t channel)
     t41_heapwatch_mark("tisp_blc_deinit");
 	uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
 
-	/* openimp #1456: stock returns 0 for every channel; a slot outside blc_info (stock reads the next
-	 * .bss object) is skipped, the PM hooks are cleared like stock. */
-	if (channel < ARRAY_SIZE(blc_info) && blc_info[channel]) {
-		private_kfree((void *)(uintptr_t)blc_info[channel]);
-		blc_info[channel] = 0;
+	/* openimp #1456: stock returns 0 for every channel and clears the PM hooks.  Only channel 0 has a
+	 * BLC slot here: blc_info[1] backs clm_info (no channel 1 on this target), so it is never freed
+	 * from here; stock frees its channel-1 slot, which init never fills on a one-sensor build. */
+	if (channel == 0 && blc_info[0]) {
+		private_kfree((void *)(uintptr_t)blc_info[0]);
+		blc_info[0] = 0;
 	}
 	callbacks[6] = 0;
 	callbacks[7] = 0;
@@ -41921,11 +41922,12 @@ int32_t tisp_gamma_deinit(uint32_t channel)
 
     t41_heapwatch_mark("tisp_gamma_deinit");
 
-    /* openimp #1456: stock returns 0 for every channel; a slot outside gamma_info is skipped (stock reads
-     * the next .bss object), the PM hooks are cleared like stock. */
-    if (channel < ARRAY_SIZE(gamma_info) && gamma_info[channel]) {
-        private_kfree((void *)(uintptr_t)gamma_info[channel]);
-        gamma_info[channel] = 0;
+    /* openimp #1456: stock returns 0 for every channel and clears the PM hooks.  Only channel 0 has a
+     * gamma slot here: gamma_info[1] backs ccm_info (no channel 1 on this target), so it is never
+     * freed from here; stock frees its channel-1 slot, which init never fills on a one-sensor build. */
+    if (channel == 0 && gamma_info[0]) {
+        private_kfree((void *)(uintptr_t)gamma_info[0]);
+        gamma_info[0] = 0;
     }
     pm_hooks->get_regsize = NULL;
     pm_hooks->suspend = NULL;
