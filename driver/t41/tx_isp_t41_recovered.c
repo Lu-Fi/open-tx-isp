@@ -63204,7 +63204,7 @@ int32_t ispcore_frame_channel_get_fmt(uintptr_t pad, uintptr_t data)
 
         channel_or_src = *(uint32_t *)((char *)pad + 32);
 
-        if (channel_or_src == 0) { goto copy_from_null; }
+        if (channel_or_src == 0) { goto out; }
 
         core = *(uint32_t *)((char *)channel_or_src + 136);
         output_mode = *(uint32_t *)((char *)core + 444);
@@ -63221,11 +63221,10 @@ int32_t ispcore_frame_channel_get_fmt(uintptr_t pad, uintptr_t data)
         *(uint8_t *)((char *)data + 52) = 0;
         *(uint8_t *)((char *)data + 72) = 0;
         *(uint32_t *)((char *)data + 24) = (uintptr_t)channel_or_src;
+        goto out;
 
     }
-copy_from_null:
-
-    channel_or_src = 0;
+    goto out;
 
 do_copy:
 
@@ -63234,6 +63233,7 @@ do_copy:
                                          (void *)(uintptr_t)channel_or_src, 116);
 
     *(uint32_t *)((char *)dst + 24) = 0;
+out:
     dst = (uintptr_t *)zero_size;
     channel_or_src = 0;
 
