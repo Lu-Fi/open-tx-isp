@@ -28019,11 +28019,11 @@ struct list_head *pop_buffer_fifo(struct list_head *fifo_head)
     prev->next = next;
 
     /*
-     * The stock helper poisons the fifo head's next link and the popped
-     * node's prev link (LIST_POISON1/2), not the node's own next link.
-     * Keep those exact store targets.
+     * openimp #1549: stock list_del poisons the popped node (lw a0,0(v0)
+     * reuses a0 for node->next, so sw v1,0(v0) stores into the node); the
+     * lift poisoned the fifo head, the next pop then read 0x00100100.
      */
-    fifo_head->next = LIST_POISON1;
+    buffer->next = LIST_POISON1;
     buffer->prev = LIST_POISON2;
     return buffer;
 }
@@ -29285,184 +29285,124 @@ int32_t (*vic_framedone_irq_function(void *arg1))(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002d2c origin=fragment_seed original=vic_mdma_irq_function */
+/* stock list_add_tail of the VIC MDMA buffer lists (node: next +0, prev +4) */
+static inline void t23_mdma_add_tail(char *node, char *head)
+{
+	char *prev = *(char **)(head + 4);
+
+	*(char **)(head + 4) = node;
+	*(char **)(node + 4) = prev;
+	*(char **)(node + 0) = head;
+	*(char **)(prev + 0) = node;
+}
+
+/* raw pipe callback: (*(raw_pipe + 4))(*(raw_pipe + 0x14), buf) */
+static inline void t23_mdma_raw_cb(char *buf)
+{
+	((void (*)(uint32_t, void *))*(uintptr_t *)(raw_pipe + 4))(*(uint32_t *)(raw_pipe + 0x14), buf);
+}
+
 int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel)
 {
-    int32_t *vic_mdma_ch1_sub_get_num_1;
-    int32_t *sv0;
-    uint32_t *sv5;
-    int32_t *s7_1;
-    int32_t *sv2;
-    uint32_t *val0;
-    uint32_t v0_5;
-    int32_t *v0_2;
-    int32_t **v0_3;
-    int32_t *v0_15;
-    uint32_t v0_15_idx;
-    int32_t **a0_7;
-    void *v1_1;
-    uint32_t raw_pipe_1;
-    uint32_t vic_mdma_ch0_sub_get_num_1;
-    uint32_t vic_mdma_ch1_set_buff_index_1;
-    uint32_t hi_2;
-    int32_t s0_5;
-    uint32_t vic_mdma_ch0_set_buff_index_1;
-    uint32_t hi_1;
-    int32_t s0_4;
-    uint32_t v0_28;
-    void *a0_16;
-    int32_t *a2_9;
-    int32_t *a2_8;
-    uint32_t a2_1;
-    uint32_t v0_8;
-    int32_t **v0_11;
-    uintptr_t sv8;
+	/*
+	 * openimp #1522 (stock 0x2d2c).  Raw pipe on (+0x218): take the done buffer
+	 * from the busy fifo (+0x208, count +0x21c), hand it to the raw pipe, queue
+	 * it on +0x200; if its address is not the current DMA address (+0x380)
+	 * drain until it is.  Then move one free bank (+0x1f8) address onto the
+	 * next buffer of +0x200, queue that one busy again and program its bank
+	 * register.  The lift linked a stack slot into the lists and dropped the
+	 * address copy; the channel 0 path set 0x10000 where stock ors 0x70000.
+	 */
+	char *vic = (char *)vic_dev;
+	char *regs;
+	char *buf;
+	char *bank;
+	uint32_t cur;
+	uint32_t num;
+	uint32_t i;
+	uint32_t idx;
+	int32_t size;
 
-    sv8 = (uintptr_t)vic_dev;
+	if (*(uint32_t *)(vic + 0x218) != 0) {
+		if (*(uint32_t *)(vic + 0x214) == 0)
+			return 0;
+		cur = *(uint32_t *)(*(char **)(vic + 0xb8) + 0x380);
+		buf = (char *)pop_buffer_fifo((struct list_head *)(vic + 0x208));
+		if (buf == NULL) {
+			isp_printf(1, "busy_buf null; busy_buf_count= %d\n", *(uint32_t *)(vic + 0x21c));
+		} else {
+			*(uint32_t *)(vic + 0x21c) -= 1;
+			t23_mdma_raw_cb(buf);
+			t23_mdma_add_tail(buf, vic + 0x200);
+			if (*(uint32_t *)(buf + 8) != cur) {
+				num = *(uint32_t *)(vic + 0x21c);
+				for (i = 0; ; i++) {
+					if (i == num) {
+						isp_printf(2, "function: %s ; vic dma addrrss error!!!\n", "vic_mdma_irq_function");
+						isp_printf(2, "VIC_ADDR_DMA_CONTROL : 0x%x\n",
+							   *(uint32_t *)(*(char **)(vic + 0xb8) + 0x300));
+						break;
+					}
+					buf = (char *)pop_buffer_fifo((struct list_head *)(vic + 0x208));
+					if (buf == NULL) {
+						isp_printf(1, "line = %d, i=%d ;num = %d;busy_buf_count %d\n", 674, i, num,
+							   *(uint32_t *)(vic + 0x21c));
+						continue;
+					}
+					*(uint32_t *)(vic + 0x21c) -= 1;
+					isp_printf(1, "line : %d; bank_addr:0x%x; addr:0x%x\n", 668, cur, *(uint32_t *)(buf + 8));
+					t23_mdma_raw_cb(buf);
+					t23_mdma_add_tail(buf, vic + 0x200);
+					if (*(uint32_t *)(buf + 8) == cur)
+						break;
+				}
+			}
+		}
+		if (*(char **)(vic + 0x200) == vic + 0x200)
+			return 0;
+		if (*(char **)(vic + 0x1f8) == vic + 0x1f8)
+			return 0;
+		bank = (char *)pop_buffer_fifo((struct list_head *)(vic + 0x1f8));
+		buf = (char *)pop_buffer_fifo((struct list_head *)(vic + 0x200));
+		*(uint32_t *)(buf + 8) = *(uint32_t *)(bank + 8);
+		t23_mdma_add_tail(buf, vic + 0x208);
+		*(uint32_t *)(vic + 0x21c) += 1;
+		regs = *(char **)(vic + 0xb8);
+		*(uint32_t *)(regs + (*(uint32_t *)(buf + 16) + 0xc6) * 4) = *(uint32_t *)(buf + 8);
+		return 0;
+	}
 
-    /* Check *(ctx + 0x218) == 0 */
-    val0 = *(void **)((char *)vic_dev + 0x218);
-    if (val0 == 0) {
-        /* Channel 0 path */
-        sv0 = *(int32_t *)((char *)vic_dev + 0xdc) * *(int32_t *)((char *)vic_dev + 0xe0);
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("Info[VIC_MDAM_IRQ] : channel[%d] frame done\n"), (uintptr_t)(channel));
-        sv0 = (uintptr_t)sv0 << 1;
-
-        if (channel != 0) {
-            if (channel != 1) {
-                goto label_30e8;
-            }
-
-            /* channel == 1 */
-            vic_mdma_ch0_sub_get_num_1 = vic_mdma_ch0_sub_get_num;
-
-            if (vic_mdma_ch1_sub_get_num != 0) {
-                vic_mdma_ch1_set_buff_index_1 = vic_mdma_ch1_set_buff_index;
-                a2_9 = *(int32_t **)((char *)vic_dev + 0xb8);
-                hi_2 = (vic_mdma_ch1_set_buff_index_1 + 1) % 5;
-                s0_5 = (uintptr_t)sv0 + *(int32_t *)((uintptr_t)a2_9 + ((vic_mdma_ch1_set_buff_index_1 + 0xc6) << 2));
-                vic_mdma_ch1_set_buff_index = hi_2;
-                *(int32_t *)((uintptr_t)a2_9 + ((hi_2 + 0xc6) << 2)) = s0_5;
-                vic_mdma_ch1_sub_get_num -= 1;
-            }
-        label_30e8:
-            vic_mdma_ch0_sub_get_num_1 = vic_mdma_ch0_sub_get_num;
-
-            vic_mdma_ch1_sub_get_num_1 = (int32_t *)"line : %d; bank_addr:0x%x; addr:0x%x\n";  /* stock $LC71 of tx-isp-vic.c (openimp #1082) */
-
-            if (vic_mdma_ch0_sub_get_num_1 == 0) {
-                goto label_2fc0;
-            }
-        } else {
-            /* channel == 0 */
-            if (vic_mdma_ch0_sub_get_num != 0) {
-                vic_mdma_ch0_set_buff_index_1 = vic_mdma_ch0_set_buff_index;
-                a2_8 = *(int32_t **)((char *)vic_dev + 0xb8);
-                hi_1 = (vic_mdma_ch0_set_buff_index_1 + 1) % 5;
-                s0_4 = (uintptr_t)sv0 + *(int32_t *)((uintptr_t)a2_8 + ((vic_mdma_ch0_set_buff_index_1 + 0xc6) << 2));
-                vic_mdma_ch0_set_buff_index = hi_1;
-                *(int32_t *)((uintptr_t)a2_8 + ((hi_1 + 0xc6) << 2)) = s0_4;
-                v0_28 = vic_mdma_ch0_sub_get_num - 1;
-                vic_mdma_ch0_sub_get_num = v0_28;
-
-                if (v0_28 != 7) {
-                    goto label_30e8;
-                }
-
-                a0_16 = *(void **)((char *)vic_dev + 0xb8);
-                *(uint32_t *)((uintptr_t)a0_16 + 0x300) = (*(uint32_t *)((uintptr_t)a0_16 + 0x300) & 0xfff0ffff) | 0x10000;
-            } else {
-            label_2fc0:
-                vic_mdma_ch1_sub_get_num_1 = (int32_t *)vic_mdma_ch1_sub_get_num;
-
-                if (vic_mdma_ch1_sub_get_num_1 == 0) {
-                    private_complete(sv8 + 0x14c);
-                    return 0;
-                }
-            }
-        }
-    } else {
-        /* Channel 1 path */
-        vic_mdma_ch1_sub_get_num_1 = *(int32_t **)((char *)vic_dev + 0x214);
-
-        if (vic_mdma_ch1_sub_get_num_1 != 0) {
-            sv5 = *(void **)((char *)(*(void **)((char *)vic_dev + 0xb8)) + 0x380);
-            v0_2 = pop_buffer_fifo(sv8 + 0x208);
-            a2_1 = *(void **)((char *)vic_dev + 0x21c);
-
-            if (v0_2 == 0) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("busy_buf null; busy_buf_count= %d\n"), (uintptr_t)(a2_1));
-                vic_mdma_ch1_sub_get_num_1 = *(int32_t **)((char *)vic_dev + 0x200);
-            } else {
-                raw_pipe_1 = raw_pipe;
-                *(uint32_t *)((char *)vic_dev + 0x21c) = a2_1 - 1;
-                ((void (*)(void *, int32_t *))(*(uint32_t *)((char *)raw_pipe_1 + 4)))(*(uint32_t *)((char *)raw_pipe_1 + 0x14), v0_2);
-                v0_3 = *(int32_t ***)((char *)vic_dev + 0x204);
-                *(int32_t ***)((char *)vic_dev + 0x204) = &v0_2;
-                ((uint32_t *)v0_2)[1] = *v0_3;
-                *v0_2 = (int32_t *)(sv8 + 0x200);
-                *v0_3 = v0_2;
-
-                if (v0_2[2] == sv5) {
-                    vic_mdma_ch1_sub_get_num_1 = *(int32_t **)((char *)vic_dev + 0x200);
-                } else {
-                    v0_5 = *(void **)((char *)vic_dev + 0x21c);
-                    sv2 = 0;
-
-                    while (1) {
-                        if (sv2 == v0_5) {
-                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("function: %s ; vic dma addrrss error!!!\n"), (uintptr_t)("vic_mdma_irq_function"));
-                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("VIC_ADDR_DMA_CONTROL : 0x%x\n"), (uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)vic_dev + 0xb8)) + 0x300)));
-                            vic_mdma_ch1_sub_get_num_1 = *(int32_t **)((char *)vic_dev + 0x200);
-                            break;
-                        }
-
-                        s7_1 = pop_buffer_fifo(sv8 + 0x208);
-                        v0_8 = *(void **)((char *)vic_dev + 0x21c);
-
-                        if (s7_1 == 0) {
-                            sv2 = (void *)(uintptr_t)((uintptr_t)sv2 + (1));
-                        } else {
-                            *(uint32_t *)((char *)vic_dev + 0x21c) = v0_8 - 1;
-                            v0_11 = *(int32_t ***)((char *)vic_dev + 0x204);
-                            ((void (*)(void *, int32_t *))(*(uint32_t *)((char *)raw_pipe + 4)))(*(uint32_t *)((char *)raw_pipe + 0x14), s7_1);
-                            *(int32_t ***)((char *)vic_dev + 0x204) = &s7_1;
-                            ((uint32_t *)s7_1)[1] = *v0_11;
-                            *s7_1 = (int32_t *)(sv8 + 0x200);
-                            *v0_11 = s7_1;
-
-                            if (s7_1[2] == sv5) {
-                                vic_mdma_ch1_sub_get_num_1 = *(int32_t **)((char *)vic_dev + 0x200);
-                                break;
-                            }
-
-                            sv2 = (void *)(uintptr_t)((uintptr_t)sv2 + (1));
-                        }
-                    }
-                }
-            }
-
-            if ((uintptr_t)vic_mdma_ch1_sub_get_num_1 != (sv8 + 0x200)) {
-                vic_mdma_ch1_sub_get_num_1 = *(int32_t **)((char *)vic_dev + 0x1f8);
-
-                if ((sv8 + 0x1f8) != (uintptr_t)vic_mdma_ch1_sub_get_num_1) {
-                    pop_buffer_fifo(sv8 + 0x1f8);
-                    v0_15 = pop_buffer_fifo(sv8 + 0x200);
-                    v0_15_idx = *(void **)((char *)v0_15 + 8);
-                    a0_7 = *(int32_t ***)((char *)vic_dev + 0x20c);
-                    *(int32_t ***)((char *)vic_dev + 0x20c) = &v0_15;
-                    ((uint32_t *)v0_15)[1] = *a0_7;
-                    *v0_15 = (int32_t *)(sv8 + 0x208);
-                    *a0_7 = v0_15;
-                    v1_1 = *(void **)((char *)vic_dev + 0xb8);
-                    *(uint32_t *)((char *)vic_dev + 0x21c) += 1;
-                    vic_mdma_ch1_sub_get_num_1 = (int32_t *)((uintptr_t)v1_1 + ((v0_15[4] + 0xc6) << 2));
-                    *vic_mdma_ch1_sub_get_num_1 = v0_15_idx;
-                }
-            }
-        }
-    }
-
-    return (int)(uintptr_t)vic_mdma_ch1_sub_get_num_1;
+	size = *(int32_t *)(vic + 0xdc) * *(int32_t *)(vic + 0xe0);
+	isp_printf(1, "Info[VIC_MDAM_IRQ] : channel[%d] frame done\n", channel);
+	size <<= 1;
+	regs = *(char **)(vic + 0xb8);
+	if (channel == 0) {
+		if (vic_mdma_ch0_sub_get_num != 0) {
+			idx = vic_mdma_ch0_set_buff_index;
+			size += *(int32_t *)(regs + (idx + 0xc6) * 4);
+			idx = (idx + 1) % 5;
+			vic_mdma_ch0_set_buff_index = idx;
+			*(int32_t *)(regs + (idx + 0xc6) * 4) = size;
+			vic_mdma_ch0_sub_get_num -= 1;
+			if (vic_mdma_ch0_sub_get_num == 7) {
+				regs = *(char **)(vic + 0xb8);
+				*(uint32_t *)(regs + 0x300) = (*(uint32_t *)(regs + 0x300) & 0xfff0ffff) | 0x70000;
+				return 0;
+			}
+		}
+	} else if (channel == 1) {
+		if (vic_mdma_ch1_sub_get_num != 0) {
+			idx = vic_mdma_ch1_set_buff_index;
+			size += *(int32_t *)(regs + (idx + 0xc6) * 4);
+			idx = (idx + 1) % 5;
+			vic_mdma_ch1_set_buff_index = idx;
+			*(int32_t *)(regs + (idx + 0xc6) * 4) = size;
+			vic_mdma_ch1_sub_get_num -= 1;
+		}
+	}
+	if (vic_mdma_ch0_sub_get_num == 0 && vic_mdma_ch1_sub_get_num == 0)
+		private_complete((void *)(vic + 0x14c));
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003124 origin=fragment_seed original=isp_vic_interrupt_service_routine */
