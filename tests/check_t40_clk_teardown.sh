@@ -10,8 +10,8 @@ f=$d/tx_isp_t40_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [driver/t40]" >&2; exit 2; }
 fail=0
 chk() { grep -q -- "$1" "$f" || { echo "check_t40_clk_teardown: missing: $2"; fail=1; }; }
-chk 't40_clk_own_add((struct clk \*)arg1, 1);' 'enable counted'
-chk 't40_clk_own_add((struct clk \*)a0, -1);' 'disable uncounted'
+chk 't40_clk_own_add((struct clk \*)clk_addr, 1);' 'enable counted'
+chk 't40_clk_own_add((struct clk \*)clk_addr, -1);' 'disable uncounted'
 chk 'static void t40_clk_release_all(void)' 'release helper'
 a=$(grep -n 'regtrace_core_exit_steps(REGTRACE_EXIT_STEPS, 0);' "$f" | tail -1 | cut -d: -f1)
 b=$(grep -n '^    t40_clk_release_all();' "$f" | tail -1 | cut -d: -f1)

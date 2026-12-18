@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T40 translation round, batch 1: 18 functions readable, 2 dead functions removed, bit-exact (openimp #539)
+
+- `driver/t40`: register-style names replaced 1:1 in `pop_buffer_fifo`, `private_clk_disable_unprepare`, `private_clk_prepare_enable`, `private_getrawmonotonic`, `t40_ae_main_process_open`, `tiziano_load_custom`, `tiziano_load_parameters`, `tisp_ae_params_refresh`, `tisp_awb_main_sel_en`, `tisp_awb_algo_deinit_internal`, `tisp_lce_deinit`, `tisp_defog_deinit`, `tisp_defog_param_array_set`, `tisp_ccm_get_attr`, `tisp_lsc_hvflip`, `tisp_awb_algo_handle` (result words as an array); `tisp_ae_get_statistics` reads the 16-byte zone records and writes the zone rows as arrays; `isp_main_pre_frame_dequeue` (the per-frame dequeue sleep + event 0x3000006) uses named offsets and one named variable per lift register. Removed the unused `t40_aet_wmean` and `t40_vawb_main_ev_update` (no caller in any build variant, no test). No behaviour change: the compiled functions are identical to the previous build (check-soc t40: 1265 SAME). Source guards (`check_delift_1518_1519`, `check_t40_clk_teardown`, `check_t40_frame_ts`, `check_t40_lsc_mirror_flip_1408`, `t40_hardcoded_anchor_check`) follow the new names with the same checks and mutants.
+
 ## 2026-12-18: docs round 36
 ## 2026-12-18: T21 de-lift: 4 functions readable (parameter names), bit-exact (openimp #539)
 

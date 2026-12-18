@@ -323,13 +323,6 @@ static inline uint32_t t40_aet_wmean_b(const uint32_t *s0, const uint32_t *s1, c
 	return (uint32_t)num ? (uint32_t)num : 1U;
 }
 
-static inline uint32_t t40_aet_wmean(const uint32_t *s0, const uint32_t *s1, const uint32_t *s2,
-				     const uint32_t *c0, const uint32_t *c2, const uint16_t *rowh, const uint16_t *colw,
-				     uint32_t rows, uint32_t cols, const uint8_t *w, uint32_t p3, uint32_t p4, uint32_t p10)
-{
-	return t40_aet_wmean_b(s0, s1, s2, c0, c2, rowh, colw, rows, cols, w, p3, p4, p10, (uint32_t *)0);
-}
-
 /*
  * OEM tisp_ae_long_alogrithm highlight mode 1: luma x (npix + H) / npix with
  * H = sum over bins b >= b0 of hist[b] x frac((p4 - 1) / p10) x ((b - b0) / (256 - b0))^2 (Q16 / Q5 OEM arithmetic;

@@ -10,7 +10,7 @@ src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
                                                           "../driver/t40/tx_isp_t40_recovered.c")
 text = open(src, encoding="utf-8", errors="replace").read()
 bad = []
-m = re.search(r"\bint32_t tisp_awb_algo_deinit_internal\(int32_t arg1\)\s*\{(.*?)\n\}", text, re.S)
+m = re.search(r"\bint32_t tisp_awb_algo_deinit_internal\(int32_t sec\)\s*\{(.*?)\n\}", text, re.S)
 if not m:
     bad.append("tisp_awb_algo_deinit_internal definition not found")
 else:

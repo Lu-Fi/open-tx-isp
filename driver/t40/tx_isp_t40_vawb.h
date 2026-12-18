@@ -693,12 +693,6 @@ static uint32_t t40_vawb_dn_params_refresh(uint32_t a0)
 	VAWB_TOP();
 	return (uint32_t)VAWB_CTL(vawb_s_tisp_awb_dn_params_refresh, a0, 0, 0);
 }
-static int32_t t40_vawb_main_ev_update(uint32_t a0)
-{
-	VAWB_TOP();
-	t40_am_main_ev_update(a0);
-	return 0;
-}
 static int32_t t40_vawb_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2)
 {
 	VAWB_TOP();
