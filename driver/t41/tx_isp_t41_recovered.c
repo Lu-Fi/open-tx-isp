@@ -8522,48 +8522,74 @@ tx_isp_vic_start0xa10:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* VIC device fields used by the frame-channel ops. */
+struct t41_vic_dev_view {
+	uint8_t reserved_000[0x114];
+	uint32_t width;			/* +0x114 */
+	uint32_t height;		/* +0x118 */
+	uint8_t reserved_11c[0xb4];
+	uint32_t frame_count;		/* +0x1d0 */
+	uint8_t reserved_1d4[0xc];
+	uint32_t mdma_done[2];		/* +0x1e0, +0x1e4 */
+};
+
+/* DMA address node: 32 bytes, T41_VIC_NODES per stream at vic + 500 + 160 * stream. */
+struct t41_vic_dma_node {
+	struct t41_vic_list list;
+	uint32_t y_addr;		/* +0x08 */
+	uint32_t uv_addr;		/* +0x0c */
+	uint32_t index;			/* +0x10: address register pair */
+	uint8_t reserved[12];
+};
+
+/* Buffer as queued by the frame source: the list node sits 24 bytes behind the queue counter. */
+struct t41_vic_user_buffer {
+	uint32_t queued_count;		/* node - 0x18 */
+	uint8_t reserved[20];
+	struct t41_vic_list list;	/* the node handed to qbuf */
+	uint32_t addr;			/* node + 0x08: buffer DMA address */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001f20 origin=clean_c original=vic_frame_channel_qbuf */
 int64_t vic_frame_channel_qbuf(uintptr_t chan_addr, uintptr_t list_addr)
 {
 	char *vic = (char *)(uintptr_t)dump_vsd;
 	struct t41_vic_list *user = (struct t41_vic_list *)list_addr;
-	struct t41_vic_list *queued, *node;
+	struct t41_vic_dev_view *dev = (struct t41_vic_dev_view *)vic;
+	struct t41_vic_user_buffer *buf;
+	struct t41_vic_dma_node *node;
 	volatile uint32_t *regs;
 	unsigned long flags = 0;
-	char *bank;
-	uint32_t *buf, *dma;
+	struct t41_vic_stream_bank *bank;
 	unsigned int stream, idx;
 
 	if (!vic || vic >= (char *)-4095 || !user || (char *)user >= (char *)-4095)
 		return -22;
-	bank = t41_vic_bank(vic, *(uint8_t *)(chan_addr + 4));
-	stream = (uint8_t)bank[1];
+	bank = (struct t41_vic_stream_bank *)t41_vic_bank(vic, ((struct t41_vic_frame_channel *)chan_addr)->pad_index);
+	stream = (uint8_t)bank->stream;
 	regs = t41_vic_regs(vic);
 
-	__private_spin_lock_irqsave((uint32_t)(uintptr_t)(bank + 0x10), (uintptr_t)&flags);
-	t41_vic_list_add_tail(user, (struct t41_vic_list *)(bank + 0x14));
-	if (*(char **)(bank + 0x1c) == bank + 0x1c) {
+	__private_spin_lock_irqsave((uint32_t)(uintptr_t)&bank->lock, (uintptr_t)&flags);
+	t41_vic_list_add_tail(user, (struct t41_vic_list *)&bank->queued);
+	if (bank->free_nodes.next == &bank->free_nodes) {
 		isp_printf(0, "bank no free\n");
-	} else if (*(char **)(bank + 0x14) == bank + 0x14) {
+	} else if (bank->queued.next == &bank->queued) {
 		isp_printf(0, "qbuffer null\n");
 	} else {
-		queued = (struct t41_vic_list *)pop_buffer_fifo((struct list_head *)(bank + 0x14));
-		node = (struct t41_vic_list *)pop_buffer_fifo((struct list_head *)(bank + 0x1c));
-		buf = (uint32_t *)queued;
-		dma = (uint32_t *)node;
-		dma[2] = buf[2];
-		dma[3] = ((*(uint32_t *)(vic + 0x118) + 15U) & ~15U) *
-			 *(uint32_t *)(vic + 0x114) + buf[2];
-		idx = dma[4];
-		regs[t41_vic_addr_reg(stream, idx, 0) / 4] = dma[2];
-		regs[t41_vic_addr_reg(stream, idx, 1) / 4] = dma[3];
-		if (bank[0xd])
+		buf = container_of((struct t41_vic_list *)pop_buffer_fifo(&bank->queued), struct t41_vic_user_buffer, list);
+		node = (struct t41_vic_dma_node *)pop_buffer_fifo(&bank->free_nodes);
+		node->y_addr = buf->addr;
+		node->uv_addr = ((dev->height + 15U) & ~15U) * dev->width + buf->addr;
+		idx = node->index;
+		regs[t41_vic_addr_reg(stream, idx, 0) / 4] = node->y_addr;
+		regs[t41_vic_addr_reg(stream, idx, 1) / 4] = node->uv_addr;
+		if (*(const char *)&bank->sync_flag)	/* the lift tests it as a signed char */
 			regs[0x370 / 4] = 1;
-		t41_vic_list_add_tail(node, (struct t41_vic_list *)(bank + 0x24));
-		(*(uint32_t *)(bank + 0x30))++;
-		((uint32_t *)user)[-6]++;
+		t41_vic_list_add_tail(&node->list, (struct t41_vic_list *)&bank->dma_owned);
+		bank->dma_owned_count++;
+		container_of(user, struct t41_vic_user_buffer, list)->queued_count++;
 	}
-	private_spin_unlock_irqrestore((void *)(bank + 0x10), flags);
+	private_spin_unlock_irqrestore(&bank->lock, flags);
 	return 0;
 }
 
@@ -8571,11 +8597,12 @@ int64_t vic_frame_channel_qbuf(uintptr_t chan_addr, uintptr_t list_addr)
 int64_t vic_frame_channel_streamoff(uintptr_t chan_addr)
 {
 	char *vic = (char *)(uintptr_t)dump_vsd;
-	char *bank;
+	struct t41_vic_dev_view *dev = (struct t41_vic_dev_view *)vic;
+	struct t41_vic_stream_bank *bank;
 
 	if (!vic || vic >= (char *)-4095)
 		return -22;
-	bank = t41_vic_bank(vic, *(uint8_t *)(chan_addr + 4));
+	bank = (struct t41_vic_stream_bank *)t41_vic_bank(vic, ((struct t41_vic_frame_channel *)chan_addr)->pad_index);
 	if (isp_bypass_graph) {
 		volatile uint32_t *r = t41_vic_regs(vic);
 
@@ -8583,12 +8610,12 @@ int64_t vic_frame_channel_streamoff(uintptr_t chan_addr)
 		       "t41: bypass VIC streamoff ctl=%#x st=%#x/%#x mask=%#x/%#x sel=%#x dma=%#x size=%#x stride=%#x addr=%#x/%#x frames=%u mdma=%u/%u queued=%d\n",
 		       r[0], r[0x1e0 / 4], r[0x1e4 / 4], r[0x1e8 / 4], r[0x1ec / 4],
 		       r[0x1ac / 4], r[0x300 / 4], r[0x304 / 4], r[0x310 / 4],
-		       r[0x318 / 4], r[0x31c / 4], *(uint32_t *)(vic + 0x1d0),
-		       *(uint32_t *)(vic + 0x1e0), *(uint32_t *)(vic + 0x1e4),
-		       *(int32_t *)(bank + 0x30));
+		       r[0x318 / 4], r[0x31c / 4], dev->frame_count,
+		       dev->mdma_done[0], dev->mdma_done[1],
+		       (int32_t)bank->dma_owned_count);
 	}
 	t41_vic_regs(vic)[0x300 / 4] = 0;
-	*(uint32_t *)(bank + 0x2c) = 0;
+	bank->streaming = 0;
 	return 0;
 }
 
@@ -8600,46 +8627,47 @@ int64_t vic_frame_channel_set_fmt(uintptr_t chan_addr, uintptr_t fmt_addr)
 	struct t41_vic_list *queue, *free_list, *busy;
 	unsigned int stream, i, shift;
 	uint32_t sel;
-	char *bank;
+	struct t41_vic_stream_bank *bank;
+	uint32_t *fmt = (uint32_t *)fmt_addr;	/* frame format words */
 
 	if (!vic || vic >= (char *)-4095)
 		return -22;
-	bank = t41_vic_bank(vic, *(uint8_t *)(chan_addr + 4));
-	stream = (uint8_t)bank[1];
+	bank = (struct t41_vic_stream_bank *)t41_vic_bank(vic, ((struct t41_vic_frame_channel *)chan_addr)->pad_index);
+	stream = (uint8_t)bank->stream;
 	regs = t41_vic_regs(vic);
-	queue = (struct t41_vic_list *)(bank + 0x14);
-	free_list = (struct t41_vic_list *)(bank + 0x1c);
-	busy = (struct t41_vic_list *)(bank + 0x24);
+	queue = (struct t41_vic_list *)&bank->queued;
+	free_list = (struct t41_vic_list *)&bank->free_nodes;
+	busy = (struct t41_vic_list *)&bank->dma_owned;
 
-	*(uint32_t *)(bank + 4) = ((uint32_t *)fmt_addr)[3];
+	bank->format = fmt[TX_ISP_FRAME_FORMAT_WORD_PIXELFORMAT];
 	{
 		/* RAW8/RAW16: line and frame size like ispcore_frame_channel_s_fmt
 		 * (the generic fallback sized the queue for NV12, smaller than a
 		 * RAW16 frame) */
 		uint32_t bpl, size;
 
-		if (!t41_vic_raw_layout(((uint32_t *)fmt_addr)[3], ((uint32_t *)fmt_addr)[1],
-					((uint32_t *)fmt_addr)[2], &bpl, &size)) {
-			((uint32_t *)fmt_addr)[5] = bpl;
-			((uint32_t *)fmt_addr)[6] = size;
+		if (!t41_vic_raw_layout(fmt[TX_ISP_FRAME_FORMAT_WORD_PIXELFORMAT], fmt[TX_ISP_FRAME_FORMAT_WORD_WIDTH],
+					fmt[TX_ISP_FRAME_FORMAT_WORD_HEIGHT], &bpl, &size)) {
+			fmt[TX_ISP_FRAME_FORMAT_WORD_BYTESPERLINE] = bpl;
+			fmt[TX_ISP_FRAME_FORMAT_WORD_SIZEIMAGE] = size;
 		}
 	}
 	queue->next = queue->prev = queue;
 	busy->next = busy->prev = busy;
-	*(uintptr_t *)(bank + 8) = chan_addr;
+	bank->core_pad = (char *)chan_addr;
 	free_list->next = free_list->prev = free_list;
-	private_spin_lock_init((int32_t *)(bank + 0x10));
+	private_spin_lock_init((int32_t *)&bank->lock);
 	for (i = 0; i < T41_VIC_NODES; i++) {
-		uint32_t *node = (uint32_t *)(vic + 500 + 160 * stream + 32 * i);
+		struct t41_vic_dma_node *node = (struct t41_vic_dma_node *)(vic + 500 + 160 * stream + 32 * i);
 
-		node[4] = i;
-		t41_vic_list_add_tail((struct t41_vic_list *)node, free_list);
+		node->index = i;
+		t41_vic_list_add_tail(&node->list, free_list);
 		regs[t41_vic_addr_reg(stream, i, 0) / 4] = 0;
 		regs[t41_vic_addr_reg(stream, i, 1) / 4] = 0;
 	}
 	shift = stream << 2;
 	sel = regs[0x1ac / 4];
-	regs[0x1ac / 4] = ((uint32_t)(uint8_t)bank[0] << shift) | (sel & ~(0xfU << shift));
+	regs[0x1ac / 4] = ((uint32_t)bank->input << shift) | (sel & ~(0xfU << shift));
 	return 0;
 }
 

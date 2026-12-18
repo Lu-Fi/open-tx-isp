@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T41 de-lift: 3 hard functions readable, bit-exact (openimp #539)
+
+- `driver/t41`: `vic_frame_channel_streamoff`, `vic_frame_channel_qbuf`, `vic_frame_channel_set_fmt`. VIC frame-channel ops (stream off, per-frame qbuf, set format): struct views for the stream bank, the VIC device, the DMA address nodes and the queued buffer instead of raw offsets. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
+
 ## 2026-12-18: T41 de-lift: 15 hard functions readable, bit-exact (openimp #539)
 
 - `driver/t41`: `tisp_lsc_pm_suspend`, `tisp_cdns_dn_params_refresh`, `tisp_sdns_dn_params_refresh`, `tisp_ydns_dn_params_refresh`, `tisp_ysp_dn_params_refresh`, `tisp_lce_top_change_state`, `tisp_cdns_deinit`, `tisp_gamma_write_lut_ir`, `tisp_lce_interrupt_static`, `tisp_ccm_init`, `tisp_ydns_init`, `tisp_cdns_init`, `tisp_dmsc_init`, `tisp_tmo_interrupt_static`, `tisp_blc_calc_self_gain`. Hand-written bodies that still counted as machine code by their register-named parameters: real parameter names (vinum, black0..3, reg_cursor_addr). No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
