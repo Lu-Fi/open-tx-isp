@@ -3169,137 +3169,137 @@ static void t41ae_clm_write_lut(u32 ch)
 /* ---- register-form entries (a0..a3, caller frame) for the callers that are not rewritten yet ---- */
 #define T41AE_STACK_ARG(csp, n) vd_lw((csp) + 16U + 4U * (n), 0)	/* o32 stack argument n = 5th, 6th .. argument */
 
-u64 noinline vae_fix_point_mult2_32(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_mult2_32(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_mult2_32(a0, a1, a2);
+	return t41ae_fix_mult2_32(x0, x1, x2);
 }
 
-u64 noinline vae_fix_point_mult3_32(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_mult3_32(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_mult3_32(a0, a1, a2, a3);
+	return t41ae_fix_mult3_32(x0, x1, x2, x3);
 }
 
-u64 noinline vae_fix_point_div_32(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_div_32(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_div_32(a0, a1, a2);
+	return t41ae_fix_div_32(x0, x1, x2);
 }
 
-u64 noinline vae_fix_point_mult2(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_mult2(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_mult2(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
+	return t41ae_fix_mult2(x0, T41AE_U64(x2, x3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
 }
 
-u64 noinline vae_fix_point_mult3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_mult3(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_mult3(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)),
+	return t41ae_fix_mult3(x0, T41AE_U64(x2, x3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)),
 			       T41AE_U64(T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3)));
 }
 
-u64 noinline vae_fix_point_div(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_div(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_div(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
+	return t41ae_fix_div(x0, T41AE_U64(x2, x3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
 }
 
-u64 noinline vae_fix_point_div_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_div_64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_div(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
+	return t41ae_fix_div(x0, T41AE_U64(x2, x3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
 }
 
-u64 noinline vae_tisp_round_int64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_round_int64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return (u64)t41ae_round_int64((s64)T41AE_U64(a0, a1), a2);
+	return (u64)t41ae_round_int64((s64)T41AE_U64(x0, x1), x2);
 }
 
-u64 noinline vae_tisp_clm_itp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_clm_itp(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return (u32)t41ae_clm_itp(a0, a1, a2);
+	return (u32)t41ae_clm_itp(x0, x1, x2);
 }
 
-u64 noinline vae_tisp_max(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_max(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return (u64)t41ae_max((s64)T41AE_U64(a0, a1), (s64)T41AE_U64(a2, a3));
+	return (u64)t41ae_max((s64)T41AE_U64(x0, x1), (s64)T41AE_U64(x2, x3));
 }
 
-u64 noinline vae_tisp_log2_int_to_fixed(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_log2_int_to_fixed(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_log2_int_to_fixed(a0, (s32)a1, a2);
+	return t41ae_log2_int_to_fixed(x0, (s32)x1, x2);
 }
 
-u64 noinline vae_tisp_log2_fixed_to_fixed(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_log2_fixed_to_fixed(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_log2_fixed_to_fixed(a0, a1, a2);
+	return t41ae_log2_fixed_to_fixed(x0, x1, x2);
 }
 
-u64 noinline vae_system_reg_set_ae_trig(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_system_reg_set_ae_trig(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	return t41ae_reg_set_ae_trig();
 }
 
-u64 noinline vae_tisp_ae_weight_mean(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_weight_mean(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	*(u32 *)(uintptr_t)a1 = t41ae_weight_mean(a0, (u32 *)(uintptr_t)a2, a3, (u16)T41AE_STACK_ARG(csp, 0),
+	*(u32 *)(uintptr_t)x1 = t41ae_weight_mean(x0, (u32 *)(uintptr_t)x2, x3, (u16)T41AE_STACK_ARG(csp, 0),
 						  (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1));
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_algorithm(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_algorithm(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_algorithm(a0);
+	t41ae_algorithm(x0);
 	return 0;
 }
 
-u64 noinline vae_fix_point_mult2_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_mult2_64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_mult2_64(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
+	return t41ae_fix_mult2_64(x0, T41AE_U64(x2, x3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
 }
 
-u64 noinline vae_fix_point_mult3_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_fix_point_mult3_64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fix_mult3_64(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)),
+	return t41ae_fix_mult3_64(x0, T41AE_U64(x2, x3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)),
 				  T41AE_U64(T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3)));
 }
 
-u64 noinline vae_tisp_ae_lib_div_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_lib_div_64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_lib_div_64(T41AE_U64(a0, a1), T41AE_U64(a2, a3));
+	return t41ae_lib_div_64(T41AE_U64(x0, x1), T41AE_U64(x2, x3));
 }
 
-u64 noinline vae_tisp_math_exp2(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_math_exp2(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_math_exp2(a0, a1, a2);
+	return t41ae_math_exp2(x0, x1, x2);
 }
 
-u64 noinline vae_tisp_log2_int_to_fixed_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_log2_int_to_fixed_64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_log2_int_to_fixed_64(T41AE_U64(a0, a1), (s32)a2, a3);
+	return t41ae_log2_int_to_fixed_64(T41AE_U64(x0, x1), (s32)x2, x3);
 }
 
-u64 noinline vae_tisp_log2_fixed_to_fixed_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_log2_fixed_to_fixed_64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_log2_fixed_to_fixed_64(T41AE_U64(a0, a1), a2, a3);
+	return t41ae_log2_fixed_to_fixed_64(T41AE_U64(x0, x1), x2, x3);
 }
 
-u64 noinline vae_tisp_ae_sort_H2L(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_sort_H2L(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_sort_h2l((s32 *)(uintptr_t)a0, (s32 *)(uintptr_t)a1);
+	t41ae_sort_h2l((s32 *)(uintptr_t)x0, (s32 *)(uintptr_t)x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_fliker_detect(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_fliker_detect(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_fliker_detect(a0, (const void *)(uintptr_t)a1);
+	t41ae_fliker_detect(x0, (const void *)(uintptr_t)x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_get_bv(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_get_bv(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_get_bv(a0);
+	t41ae_get_bv(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_tune(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_tune(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_tune(a0, a1, (const u32 *)(uintptr_t)a2, (const u32 *)(uintptr_t)a3);
+	return t41ae_tune(x0, x1, (const u32 *)(uintptr_t)x2, (const u32 *)(uintptr_t)x3);
 }
 
 u64 noinline vae_tisp_ae_lib_bilinear_intp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
@@ -3311,169 +3311,169 @@ u64 noinline vae_tisp_ae_lib_bilinear_intp(u32 a0, u32 a1, u32 a2, u32 a3, u32 c
 	return T41AE_U64(y, y1 < y0 ? y0 - y : y - y0);	/* v1 = the quotient, as the vendor leaves it */
 }
 
-u64 noinline vae_tisp_ae_long_target(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_long_target(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_long_target(T41AE_U64(a0, a1), (const u64 *)(uintptr_t)a2, (const u16 *)(uintptr_t)a3,
+	return t41ae_long_target(T41AE_U64(x0, x1), (const u64 *)(uintptr_t)x2, (const u16 *)(uintptr_t)x3,
 				 T41AE_STACK_ARG(csp, 0) & 0xffff);
 }
 
-u64 noinline vae_tisp_ae_calc_convergence_speed(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_calc_convergence_speed(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_convergence_speed((const u32 *)(uintptr_t)a0, (u16 *)(uintptr_t)a1, (u16 *)(uintptr_t)a2, a3,
+	t41ae_convergence_speed((const u32 *)(uintptr_t)x0, (u16 *)(uintptr_t)x1, (u16 *)(uintptr_t)x2, x3,
 				T41AE_STACK_ARG(csp, 0) & 0xffff, T41AE_STACK_ARG(csp, 1));
 	return 0;
 }
 
-u64 noinline vae_sensor_alloc_analog_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_alloc_analog_gain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_sensor_alloc_again(a0, (struct t41_vae_sensor_ctl *)(uintptr_t)a1);
+	return t41ae_sensor_alloc_again(x0, (struct t41_vae_sensor_ctl *)(uintptr_t)x1);
 }
 
-u64 noinline vae_sensor_alloc_analog_gain_short(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_alloc_analog_gain_short(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_sensor_alloc_again_short(a0, (struct t41_vae_sensor_ctl *)(uintptr_t)a1);
+	return t41ae_sensor_alloc_again_short(x0, (struct t41_vae_sensor_ctl *)(uintptr_t)x1);
 }
 
-u64 noinline vae_sensor_alloc_digital_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_alloc_digital_gain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_sensor_alloc_dgain(a0, (struct t41_vae_sensor_ctl *)(uintptr_t)a1);
+	return t41ae_sensor_alloc_dgain(x0, (struct t41_vae_sensor_ctl *)(uintptr_t)x1);
 }
 
-u64 noinline vae_sensor_alloc_integration_time(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_alloc_integration_time(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_sensor_alloc_it(a0, (struct t41_vae_sensor_ctl *)(uintptr_t)a1);
+	return t41ae_sensor_alloc_it(x0, (struct t41_vae_sensor_ctl *)(uintptr_t)x1);
 }
 
-u64 noinline vae_sensor_alloc_integration_time_short(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_alloc_integration_time_short(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_sensor_alloc_it_short(a0, (struct t41_vae_sensor_ctl *)(uintptr_t)a1);
+	return t41ae_sensor_alloc_it_short(x0, (struct t41_vae_sensor_ctl *)(uintptr_t)x1);
 }
 
-u64 noinline vae_sensor_set_integration_time(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_set_integration_time(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_sensor_set_it(a0, ((const struct t41_vae_sensor_time_ctl *)(uintptr_t)a1)->ctl.ch);
+	t41ae_sensor_set_it(x0, ((const struct t41_vae_sensor_time_ctl *)(uintptr_t)x1)->ctl.ch);
 	return 0;
 }
 
-u64 noinline vae_sensor_set_integration_time_short(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_set_integration_time_short(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_sensor_set_it_short(a0, ((const struct t41_vae_sensor_time_ctl *)(uintptr_t)a1)->ctl.ch);
+	t41ae_sensor_set_it_short(x0, ((const struct t41_vae_sensor_time_ctl *)(uintptr_t)x1)->ctl.ch);
 	return 0;
 }
 
-u64 noinline vae_sensor_set_analog_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_set_analog_gain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_sensor_set_again(a0, ((const struct t41_vae_sensor_ctl *)(uintptr_t)a1)->ch);
+	t41ae_sensor_set_again(x0, ((const struct t41_vae_sensor_ctl *)(uintptr_t)x1)->ch);
 	return 0;
 }
 
-u64 noinline vae_sensor_set_analog_gain_short(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_set_analog_gain_short(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_sensor_set_again_short(a0, ((const struct t41_vae_sensor_ctl *)(uintptr_t)a1)->ch);
+	t41ae_sensor_set_again_short(x0, ((const struct t41_vae_sensor_ctl *)(uintptr_t)x1)->ch);
 	return 0;
 }
 
-u64 noinline vae_sensor_set_digital_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_set_digital_gain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_sensor_set_dgain(a0, ((const struct t41_vae_sensor_ctl *)(uintptr_t)a1)->ch);
+	t41ae_sensor_set_dgain(x0, ((const struct t41_vae_sensor_ctl *)(uintptr_t)x1)->ch);
 	return 0;
 }
 
 /* the vendor's two are empty as well */
-u64 noinline vae_sensor_start_changes(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_start_changes(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	return 0;
 }
 
-u64 noinline vae_sensor_end_changes(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_sensor_end_changes(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_algo_handle(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_algo_handle(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_algo_handle(a0, (const struct t41_vae_custom_expo *)(uintptr_t)(a1 + 16));
+	t41ae_algo_handle(x0, (const struct t41_vae_custom_expo *)(uintptr_t)(x1 + 16));
 	return 0;
 }
 
-u64 noinline vae_tisp_blc_ae_write_dgain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_blc_ae_write_dgain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_blc_write_dgain(a0, a1, a2, a3, T41AE_STACK_ARG(csp, 0));
+	t41ae_blc_write_dgain(x0, x1, x2, x3, T41AE_STACK_ARG(csp, 0));
 	return 0;
 }
 
-u64 noinline vae_tisp_gib_ae_write_dgain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_gib_ae_write_dgain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_gib_write_dgain(a0, a1, a2, a3, T41AE_STACK_ARG(csp, 0));
+	t41ae_gib_write_dgain(x0, x1, x2, x3, T41AE_STACK_ARG(csp, 0));
 	return 0;
 }
 
 /* sensor_ctrl_main by value from the third argument word on: its +332 / +372 are at csp + 340 / + 380 */
-u64 noinline vae_tisp_set_sensor_analog_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_set_sensor_analog_gain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_set_sensor_again(a0, a1, vd_lw(csp + 340U, 0), vd_lw(csp + 380U, 0));
+	return t41ae_set_sensor_again(x0, x1, vd_lw(csp + 340U, 0), vd_lw(csp + 380U, 0));
 }
 
-u64 noinline vae_tisp_set_sensor_short_analog_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_set_sensor_short_analog_gain(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_set_sensor_again_short(a0, a1, vd_lw(csp + 344U, 0), vd_lw(csp + 384U, 0));
+	return t41ae_set_sensor_again_short(x0, x1, vd_lw(csp + 344U, 0), vd_lw(csp + 384U, 0));
 }
 
-u64 noinline vae_tisp_set_ae_long_ag(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_set_ae_long_ag(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_set_long_ag(a0);
+	t41ae_set_long_ag(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_set_ae_short_ag(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_set_ae_short_ag(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_set_short_ag(a0);
+	t41ae_set_short_ag(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_long_set_sensor_integration_time(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_long_set_sensor_integration_time(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_long_set_sensor_it(a0);
+	t41ae_long_set_sensor_it(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_short_set_sensor_integration_time(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_short_set_sensor_integration_time(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_short_set_sensor_it(a0);
+	t41ae_short_set_sensor_it(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_fps_calc_max_exp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_fps_calc_max_exp(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_fps_calc_max_exp(a0, a1);
+	return t41ae_fps_calc_max_exp(x0, x1);
 }
 
-u64 noinline vae_tisp_ae_max_exp_calc_fps(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_max_exp_calc_fps(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_max_exp_calc_fps(a0, a1);
+	return t41ae_max_exp_calc_fps(x0, x1);
 }
 
-u64 noinline vae_tisp_set_ae_sensor_fps(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_set_ae_sensor_fps(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_set_sensor_fps(a0);
+	t41ae_set_sensor_fps(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_long_ev_alloc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_long_ev_alloc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_long_ev_alloc(a0);
+	t41ae_long_ev_alloc(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_short_ev_alloc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_short_ev_alloc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_short_ev_alloc(a0);
+	t41ae_short_ev_alloc(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_clac_deflicker_cfg(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_clac_deflicker_cfg(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_clac_deflicker_cfg(a0);
+	t41ae_clac_deflicker_cfg(x0);
 	return 0;
 }
 
@@ -3486,9 +3486,9 @@ u64 noinline vae_tisp_ae_calc_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 	return T41AE_U64(0, custom == 1 ? 0 : custom);	/* v1 as the vendor leaves it */
 }
 
-u64 noinline vae_tisp_ae_algo_deinit_internal(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_algo_deinit_internal(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_algo_deinit_internal(a0);
+	t41ae_algo_deinit_internal(x0);
 	return 0;
 }
 
@@ -3515,74 +3515,74 @@ u64 noinline vae_tisp_ae_short_sensor_par_ctrls_update(u32 a0, u32 a1, u32 a2, u
 	return T41AE_U64(0, (u32)(uintptr_t)t41ae_bank(a0));	/* v1 as the vendor leaves it */
 }
 
-u64 noinline vae_tisp_ae_par_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_par_calc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_par_calc(a0);
+	t41ae_par_calc(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_par_update_trig(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_par_update_trig(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_par_update_trig(a0);
+	t41ae_par_update_trig(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_short_expt(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_short_expt(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_short_expt(a0);
+	t41ae_short_expt(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_short_ev_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_short_ev_alloc_calc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_short_ev_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0),
+	t41ae_short_ev_alloc_calc(x0, T41AE_U64(x2, x3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0),
 				  (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2));
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_ev_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_ev_alloc_calc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_ev_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
+	t41ae_ev_alloc_calc(x0, T41AE_U64(x2, x3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
 			    (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3));
 	return 0;
 }
 
-u64 noinline vae_api_ae_long_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_api_ae_long_process(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_api_long_process(a0);
+	t41ae_api_long_process(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_roi_point(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_roi_point(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return (u32)t41ae_roi_point(a0, a1, a2, a3, T41AE_STACK_ARG(csp, 0) & 0xffff);
+	return (u32)t41ae_roi_point(x0, x1, x2, x3, T41AE_STACK_ARG(csp, 0) & 0xffff);
 }
 
-u64 noinline vae_tisp_ae_algo_init(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_algo_init(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_algo_init(a0, a1, (struct t41_vae_algo_attr *)(uintptr_t)a2);
+	t41ae_algo_init(x0, x1, (struct t41_vae_algo_attr *)(uintptr_t)x2);
 	return 0;
 }
 
-u64 noinline vae_tisp_clm_write_csc_para(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_clm_write_csc_para(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41ae_clm_write_csc_para(a0);
+	return t41ae_clm_write_csc_para(x0);
 }
 
-u64 noinline vae_tisp_clm_ct_interp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_clm_ct_interp(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return (u32)t41ae_clm_ct_interp(a0, a1, a2);
+	return (u32)t41ae_clm_ct_interp(x0, x1, x2);
 }
 
-u64 noinline vae_tisp_clm_write_lut(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_clm_write_lut(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_clm_write_lut(a0);
+	t41ae_clm_write_lut(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_ae_ev_list_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_ae_ev_list_alloc_calc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41ae_ev_list_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
+	t41ae_ev_list_alloc_calc(x0, T41AE_U64(x2, x3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
 				 (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3));
 	return 0;
 }

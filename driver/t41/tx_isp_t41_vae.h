@@ -178,36 +178,36 @@ static inline u64 vae_call(u32 tg, u32 a0, u32 a1, u32 a2, u32 a3, u32 sp, u32 p
 }
 
 /* ---- external leaves the OEM code calls (same ABI) ---- */
-static u64 vae_x_memcpy(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_memcpy(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (!vae_ok(a0, 0) || !vae_ok(a1, 0) || a2 > 0x10000) { vae_fault_note(a0, 1); return a0; }
-	memcpy((void *)(uintptr_t)a0, (const void *)(uintptr_t)a1, a2);
-	return a0;
+	if (!vae_ok(x0, 0) || !vae_ok(x1, 0) || x2 > 0x10000) { vae_fault_note(x0, 1); return x0; }
+	memcpy((void *)(uintptr_t)x0, (const void *)(uintptr_t)x1, x2);
+	return x0;
 }
-static u64 vae_x_memset(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_memset(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (!vae_ok(a0, 0) || a2 > 0x10000) { vae_fault_note(a0, 2); return a0; }
-	memset((void *)(uintptr_t)a0, (int)a1, a2);
-	return a0;
+	if (!vae_ok(x0, 0) || x2 > 0x10000) { vae_fault_note(x0, 2); return x0; }
+	memset((void *)(uintptr_t)x0, (int)x1, x2);
+	return x0;
 }
-static u64 vae_x_private_complete(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_private_complete(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (vae_ok(a0, 3))
-		private_complete((struct completion *)(uintptr_t)a0);
+	if (vae_ok(x0, 3))
+		private_complete((struct completion *)(uintptr_t)x0);
 	return 0;
 }
 /* T41 is single core: the OEM wrappers reduce to irq save/restore. */
-static u64 vae_x___private_spin_lock_irqsave(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x___private_spin_lock_irqsave(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	unsigned long flags;
 
 	local_irq_save(flags);
-	vae_sw(a1, (u32)flags, 3);
+	vae_sw(x1, (u32)flags, 3);
 	return 0;
 }
-static u64 vae_x_private_spin_unlock_irqrestore(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_private_spin_unlock_irqrestore(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	local_irq_restore((unsigned long)a1);
+	local_irq_restore((unsigned long)x1);
 	return 0;
 }
 /* OEM system_reg_write(reg, value): only the first two words are arguments;
@@ -231,16 +231,16 @@ module_param(t41_vae_events, uint, 0644);
 MODULE_PARM_DESC(t41_vae_events, "vendor AE: forward OEM AE event ids (bitmask, default 0)");
 static u32 vae_events_seen, vae_events_dropped;
 static bool t41_dfg_event(u32 ch, u32 id, u32 ev);
-static u64 vae_x_tisp_event_push(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_tisp_event_push(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	u32 id = vae_lw(a1 + 8, 5);
+	u32 id = vae_lw(x1 + 8, 5);
 
-	if (t41_dfg_event(a0, id, a1))
-		return (u32)tisp_event_push(a0, a1);
+	if (t41_dfg_event(x0, id, x1))
+		return (u32)tisp_event_push(x0, x1);
 
 	vae_events_seen |= id < 32 ? BIT(id) : BIT(31);
 	if (id < 32 && (t41_vae_events & BIT(id)))
-		return (u32)tisp_event_push(a0, a1);
+		return (u32)tisp_event_push(x0, x1);
 	vae_events_dropped++;
 	return 0;
 }
@@ -256,23 +256,23 @@ static u64 vae_x___ashrdi3(u32 low, u32 high, u32 shift, u32 unused, u32 caller_
 {
 	return (u64)((s64)(((u64)high << 32) | low) >> (shift & 63));
 }
-static u64 vae_x___div64_32(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x___div64_32(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	u64 n;
 	u32 rem;
 
-	if (!vae_ok(a0, 3) || !a1) { vae_fault_note(a0, 3); return 0; }
-	n = *(u64 *)(uintptr_t)a0;
-	rem = do_div(n, a1);
-	*(u64 *)(uintptr_t)a0 = n;
+	if (!vae_ok(x0, 3) || !x1) { vae_fault_note(x0, 3); return 0; }
+	n = *(u64 *)(uintptr_t)x0;
+	rem = do_div(n, x1);
+	*(u64 *)(uintptr_t)x0 = n;
 	return rem;
 }
-static u64 vae_x_div64_u64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_div64_u64(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	u64 b = ((u64)a3 << 32) | a2;
+	u64 b = ((u64)x3 << 32) | x2;
 
 	if (!b) { vae_fault_note(0, 4); return 0; }
-	return div64_u64(((u64)a1 << 32) | a0, b);
+	return div64_u64(((u64)x1 << 32) | x0, b);
 }
 
 #include "tx_isp_t41_vae_gen.inc"

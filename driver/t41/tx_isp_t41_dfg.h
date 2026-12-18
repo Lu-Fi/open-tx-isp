@@ -41,11 +41,11 @@ module_param_named(defog_live, t41_dfg_live, uint, 0444);
 u64 vae_tisp_defog_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
 u64 vae_tisp_defog_interrupt_static(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
 
-static u64 vae_x_private_dma_cache_sync(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_private_dma_cache_sync(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (!vae_ok(a1, 0) || a2 > 0x10000) { vae_fault_note(a1, 5); return 0; }
-	return (u32)private_dma_cache_sync((struct device *)(uintptr_t)a0,
-					   (void *)(uintptr_t)a1, a2, a3);
+	if (!vae_ok(x1, 0) || x2 > 0x10000) { vae_fault_note(x1, 5); return 0; }
+	return (u32)private_dma_cache_sync((struct device *)(uintptr_t)x0,
+					   (void *)(uintptr_t)x1, x2, x3);
 }
 /* OEM calls kmalloc(size, flags) with its own flag word (0xd0 at the generated
  * call sites); this runtime deliberately allocates with GFP_KERNEL instead. */
@@ -59,16 +59,16 @@ static u64 vae_x_private_vmalloc(u32 size, u32 unused0, u32 unused1, u32 unused2
 {
 	return (u32)(uintptr_t)private_vmalloc(size);
 }
-static u64 vae_x_private_kfree(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_private_kfree(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (vae_ok(a0, 3))
-		private_kfree((void *)(uintptr_t)a0);
+	if (vae_ok(x0, 3))
+		private_kfree((void *)(uintptr_t)x0);
 	return 0;
 }
-static u64 vae_x_private_vfree(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_private_vfree(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (a0 >= 0x80000000U && a0 < 0xfffff000U)
-		private_vfree((void *)(uintptr_t)a0);
+	if (x0 >= 0x80000000U && x0 < 0xfffff000U)
+		private_vfree((void *)(uintptr_t)x0);
 	return 0;
 }
 static u64 vae_x_system_irq_func_set(u32 channel, u32 irq, u32 handler, u32 unused, u32 caller_sp)
@@ -94,11 +94,11 @@ static int t41_dfg_process_cb(uint32_t channel)
 	t41_dfg_frames++;
 	return (int)vae_tisp_defog_process(channel, 0, 0, 0, 0);
 }
-static u64 vae_x_tisp_event_set_cb(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_tisp_event_set_cb(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (a1 == 3 && a2 == (u32)(uintptr_t)vae_tisp_defog_process)
-		a2 = (u32)(uintptr_t)t41_dfg_process_cb;
-	return (u32)tisp_event_set_cb(a0, a1, a2);
+	if (x1 == 3 && x2 == (u32)(uintptr_t)vae_tisp_defog_process)
+		x2 = (u32)(uintptr_t)t41_dfg_process_cb;
+	return (u32)tisp_event_set_cb(x0, x1, x2);
 }
 
 #include "tx_isp_t41_dfg_rodata.inc"

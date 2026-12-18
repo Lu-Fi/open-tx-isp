@@ -32094,39 +32094,39 @@ free_ae_info:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002917c origin=fragment_seed original=tisp_ae_deinit */
-int32_t tisp_ae_deinit(uint32_t a0)
+int32_t tisp_ae_deinit(uint32_t ch)
 {
     t41_heapwatch_mark("tisp_ae_deinit");
     uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
     uint32_t *info;
     uint32_t *dma_info;
 
-    if (a0 >= ARRAY_SIZE(ae_info))
+    if (ch >= ARRAY_SIZE(ae_info))
         return -EINVAL;
 
-    smp_store_release(&t41_ae_ready[a0], 0);
-    memset(&t41_safe_ae[a0], 0, sizeof(t41_safe_ae[a0]));
+    smp_store_release(&t41_ae_ready[ch], 0);
+    memset(&t41_safe_ae[ch], 0, sizeof(t41_safe_ae[ch]));
 
-    tisp_event_set_cb(a0, 1, 0);
-    info = (uint32_t *)(uintptr_t)ae_info[a0];
+    tisp_event_set_cb(ch, 1, 0);
+    info = (uint32_t *)(uintptr_t)ae_info[ch];
     if (info) {
         if (info[1])
             private_kfree((void *)(uintptr_t)info[1]);
         private_kfree(info);
-        ae_info[a0] = 0;
+        ae_info[ch] = 0;
     }
 
-    dma_info = (uint32_t *)(uintptr_t)ae_buf_info[a0];
+    dma_info = (uint32_t *)(uintptr_t)ae_buf_info[ch];
     if (dma_info) {
         /* As the OEM: no write to 0x1904c (buffer setup, 0 = one
          * buffer, not off); the ISP clock gate stops the DMA. */
         if (dma_info[1])
             private_kfree((void *)(uintptr_t)dma_info[1]);
         private_kfree(dma_info);
-        ae_buf_info[a0] = 0;
+        ae_buf_info[ch] = 0;
     }
 
-    if (a0 == 0) {
+    if (ch == 0) {
         if (fliker_info)
             private_kfree((void *)(uintptr_t)fliker_info);
         if (fliker_para)
@@ -35190,40 +35190,40 @@ struct t41_af_workspace {
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e150 origin=fragment_seed original=tisp_af_calc_process */
 /* AF statistics callback: run the channel's AF algorithm; its result is unused. */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e178 origin=fragment_seed original=tisp_af_init */
-int32_t tisp_af_init(uint32_t a0, uintptr_t win)
+int32_t tisp_af_init(uint32_t ch, uintptr_t win)
 {
     uint8_t *info;
     uint8_t *workspace;
     uint32_t *params;
     struct t41_af_info *af;
 
-    if (a0 >= 2 || !win)
+    if (ch >= 2 || !win)
         return -EINVAL;
-    if (!tisp_af_malloc_cfg(a0))
+    if (!tisp_af_malloc_cfg(ch))
         return -ENOMEM;
 
     info = private_kmalloc(16, 0x024000c0);
     if (!info) {
         isp_printf(2, "[%s %d] Kmalloc error!!!\n", "tisp_af_init", 591);
-        tisp_af_deinit(a0);
+        tisp_af_deinit(ch);
         return -ENOMEM;
     }
     memset(info, 0, 16);
-    af_info[a0] = (uint32_t)(uintptr_t)info;
+    af_info[ch] = (uint32_t)(uintptr_t)info;
     af = (struct t41_af_info *)info;
 
     workspace = private_kmalloc(6432, 0x024000c0);
     if (!workspace) {
         isp_printf(2, "[%s %d] Kmalloc error!!!\n", "tisp_af_init", 598);
-        tisp_af_deinit(a0);
+        tisp_af_deinit(ch);
         return -ENOMEM;
     }
     memset(workspace, 0, 6432);
     af->workspace = (uint32_t)(uintptr_t)workspace;
 
-    params = (uint32_t *)(uintptr_t)((uint32_t *)(void *)tparamsP_storage)[a0];
+    params = (uint32_t *)(uintptr_t)((uint32_t *)(void *)tparamsP_storage)[ch];
     if (!params) {
-        tisp_af_deinit(a0);
+        tisp_af_deinit(ch);
         return -EINVAL;
     }
     af->params = (uint32_t)(uintptr_t)((uint8_t *)params + T41_AF_PARAM_SECTION_OFFSET);
@@ -35236,12 +35236,12 @@ int32_t tisp_af_init(uint32_t a0, uintptr_t win)
      * re-translated tisp_af_set_hardware_param / IRQ / algorithm in
      * tx_isp_t41_af.h.  Default: keep the block off and its IRQ masked.
      */
-    if (!t41_af_start(a0, info))
+    if (!t41_af_start(ch, info))
         return 0;
     system_reg_write(0x1a000, 0);
     t41_note(
            "t41: af-init safe disabled channel=%u %ux%u\n",
-           a0, af->width, af->height);
+           ch, af->width, af->height);
 
     return 0;
 }
@@ -35770,17 +35770,17 @@ int32_t tisp_awb_set_hardware_param(uint32_t channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f328 origin=fragment_seed original=tisp_awb_set_gain */
-int64_t tisp_awb_set_gain(uint32_t a0)
+int64_t tisp_awb_set_gain(uint32_t ch)
 {
     if (t41_native_awb) {
-        int ret = t41_native_awb_writer(a0, 0);
+        int ret = t41_native_awb_writer(ch, 0);
         return ret ? ret : 0x10000;
     }
     uint32_t *info, words[2], write_enable, bank;
     unsigned char *p, *s, *report;
-    if (a0 >= ARRAY_SIZE(awb_info))
+    if (ch >= ARRAY_SIZE(awb_info))
         return -EINVAL;
-    info = (uint32_t *)(uintptr_t)awb_info[a0];
+    info = (uint32_t *)(uintptr_t)awb_info[ch];
     if (!t41_kernel_data_ptr(info))
         return -ENODEV;
     p = (unsigned char *)(uintptr_t)info[0];
@@ -35793,7 +35793,7 @@ int64_t tisp_awb_set_gain(uint32_t a0)
                             report, 0x41a, words, &write_enable))
         return -EINVAL;
     if (write_enable) {
-        bank = (a0 + 512) << 5;
+        bank = (ch + 512) << 5;
         system_reg_write(bank + 4, words[0]);
         system_reg_write(bank + 8, words[1]);
         system_reg_write(bank + 12, words[0]);
@@ -35803,8 +35803,8 @@ int64_t tisp_awb_set_gain(uint32_t a0)
         system_reg_write(bank + 0x1008, words[1]);
         system_reg_write(bank + 0x100c, words[0]);
         system_reg_write(bank + 0x1010, words[1]);
-        system_reg_set_awb_trig(3, a0);
-        if (!a0) {
+        system_reg_set_awb_trig(3, ch);
+        if (!ch) {
             t41_awb_last_rgain = words[0] & 0x3fff;
             t41_awb_last_bgain = words[1] & 0x3fff;
         }
@@ -51602,16 +51602,16 @@ int32_t tisp_hldc_init(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ec4c origin=fragment_seed original=tisp_hldc_deinit */
-int32_t tisp_hldc_deinit(uint32_t a0)
+int32_t tisp_hldc_deinit(uint32_t ch)
 {
     uint32_t *tpm = (uint32_t *)(void *)tpm_cb_storage;
 
     t41_heapwatch_mark("tisp_hldc_deinit");
-    if (a0 >= ARRAY_SIZE(hldc_info))
+    if (ch >= ARRAY_SIZE(hldc_info))
         return -EINVAL;
-    if (hldc_info[a0]) {
-        private_kfree((void *)(uintptr_t)hldc_info[a0]);
-        hldc_info[a0] = 0;
+    if (hldc_info[ch]) {
+        private_kfree((void *)(uintptr_t)hldc_info[ch]);
+        hldc_info[ch] = 0;
     }
     tpm[T41_HLDC_PM_SLOT] = 0;
     tpm[T41_HLDC_PM_SLOT + 1] = 0;
@@ -56769,22 +56769,22 @@ tisp_ccm_interp_by_ct0x2b8:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065da0 origin=fragment_seed original=tisp_ccm_ev_update */
-int32_t tisp_ccm_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_ccm_ev_update(uint32_t unused0, uint32_t unused1, uint32_t unused2, uint32_t unused3)
 {
     /* CCM stays neutral until its interpolation and register writer are safe. */
-    (void)a0;
-    (void)a1;
-    (void)a2;
-    (void)a3;
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065e50 origin=fragment_seed original=tisp_ccm_ct_update */
-int32_t tisp_ccm_ct_update(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_ccm_ct_update(uint32_t unused0, uint32_t unused1, uint32_t unused2)
 {
-    (void)a0;
-    (void)a1;
-    (void)a2;
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
     return 0;
 }
 
@@ -57802,7 +57802,7 @@ int32_t tisp_tmo_params_fristframe_reg_refresh(void)
     return 0;
 }
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067c54 origin=fragment_seed original=tisp_tmo_params_hard_refresh */
-int32_t tisp_tmo_params_hard_refresh(uint32_t a0)
+int32_t tisp_tmo_params_hard_refresh(uint32_t ch)
 {
     static const struct {
         uint16_t dst;
@@ -57820,9 +57820,9 @@ int32_t tisp_tmo_params_hard_refresh(uint32_t a0)
     uint8_t *params;
     unsigned int i;
 
-    if (a0 >= 2)
+    if (ch >= 2)
         return -EINVAL;
-    info = (uint8_t *)(uintptr_t)tmo_info[a0];
+    info = (uint8_t *)(uintptr_t)tmo_info[ch];
     if (!info)
         return -EINVAL;
     runtime = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 8);
@@ -58077,7 +58077,7 @@ static inline void t41_tmo_ram_data(void __iomem *regs, uint32_t reg,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069570 origin=fragment_seed original=tisp_tmo_ram_reg_refresh */
-int32_t tisp_tmo_ram_reg_refresh(uint32_t a0)
+int32_t tisp_tmo_ram_reg_refresh(uint32_t ch)
 {
 
     {
@@ -58092,9 +58092,9 @@ int32_t tisp_tmo_ram_reg_refresh(uint32_t a0)
         uint32_t value;
         void __iomem *regs;
 
-        if (a0 >= 2 || !tmo_info[a0] || !statYOut)
+        if (ch >= 2 || !tmo_info[ch] || !statYOut)
             return -EINVAL;
-        info = (uint8_t *)(uintptr_t)tmo_info[a0];
+        info = (uint8_t *)(uintptr_t)tmo_info[ch];
         runtime = (uint8_t *)(uintptr_t)
             *(uint32_t *)(void *)(info + 8);
         stats = (uint8_t *)(uintptr_t)statYOut;
