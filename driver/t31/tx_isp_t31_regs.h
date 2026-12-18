@@ -32,21 +32,30 @@
 
 #define VIC_REG_104 0x104
 #define VIC_REG_108 0x108
-#define VIC_REG_1E0 0x1e0
-#define VIC_REG_1E4 0x1e4
-#define VIC_REG_1E8 0x1e8
-#define VIC_REG_1EC 0x1ec
-#define VIC_REG_1F0 0x1f0
-#define VIC_REG_1F4 0x1f4
+/* VIC interrupt banks: status, mask (bit=1 masked), acknowledge (write 1 to clear) */
+#define VIC_IRQ_STATUS1 0x1e0
+#define VIC_IRQ_STATUS2 0x1e4
+#define VIC_IRQ_MASK1 0x1e8
+#define VIC_IRQ_MASK2 0x1ec
+#define VIC_IRQ_CLEAR1 0x1f0
+#define VIC_IRQ_CLEAR2 0x1f4
 #define VIC_REG_3A8 0x3a8
 
 #define ISP_REG_010 0x10
 #define ISP_REG_020 0x20
 #define ISP_REG_024 0x24
 #define ISP_REG_028 0x28
-#define ISP_REG_0B0 0xb0
-#define ISP_REG_0B4 0xb4
-#define ISP_REG_0B8 0xb8
+/* core interrupt banks: legacy at 0xb0, second bank at 0x98b0 (enable, pending, clear, mask) */
+#define ISP_IRQ_EN 0xb0
+#define ISP_IRQ_PEND 0xb4
+#define ISP_IRQ_CLR 0xb8
+#define ISP_IRQ_MASK 0xbc
+#define ISP_IRQ2_EN 0x98b0
+#define ISP_IRQ2_PEND 0x98b4
+#define ISP_IRQ2_CLR 0x98b8
+#define ISP_IRQ2_MASK 0x98bc
+#define ISP_REG_01C 0x1c
+#define ISP_REG_030 0x30
 #define ISP_REG_800 0x800
 #define ISP_REG_804 0x804
 #define ISP_REG_9804 0x9804
@@ -139,6 +148,9 @@
 #define TISP_ADR_PAGE1 0x1000
 #define TISP_ADR_PAGE2 0x2000
 #define TISP_ADR_PAGE3 0x3000
+#define TISP_DEFOG_PAGE1 0x1000
+#define TISP_DEFOG_PAGE2 0x2000
+#define TISP_DEFOG_PAGE3 0x3000
 #define TISP_DPC_PAGE1 0x1000
 #define TISP_DPC_PAGE2 0x2000
 #define TISP_DPC_PAGE3 0x3000
@@ -185,4 +197,32 @@
 #define VIC_BASE_PRI_REG_7828 0x7828
 
 
+/* T31 CPM (clock/power, 0x10000000) words read by the early bring-up log */
+#define T31_CPM_CLKGR0 0x20
+#define T31_CPM_CLKGR1 0x28
+#define T31_CPM_VPUCDR 0x30
+#define T31_CPM_CPPSR 0x34
+#define T31_CPM_CPSPPR 0x38
+#define T31_CPM_SRBC 0xc4
+/* mscaler channel block at 0x9800 + ch * 0x100 */
+#define MSCA_CH_OUT 0x100
+#define MSCA_CH_STEP 0x104
+#define MSCA_CH_FIFO_CLR0 0x19c
+#define MSCA_CH_FIFO_CLR1 0x1a0
+#define MSCA_CH_FIFO_CLR2 0x1a4
+#define MSCA_CH_FIFO_CLR3 0x1a8
+#define MSCA_CH_LEVEL0 0x1c0	/* scaler filter-level registers 0..3 */
+#define MSCA_CH_LEVEL1 0x1c4
+#define MSCA_CH_LEVEL2 0x1c8
+#define MSCA_CH_LEVEL3 0x1cc
+/* sparse halfwords of the OEM EV attribute buffer */
+#define T31_EV_ATTR_IT_MIN 0x6c	/* u16 minimum integration time */
+#define T31_EV_ATTR_IT_MAX 0x6e	/* u16 maximum integration time */
+#define T31_EV_ATTR_LINE_US 0x7c	/* u16 line time, us */
+#define GB_BLC_CH_BYTES 0x24 /* 9 u32 per BLC channel */
+/* AWB info block returned to user space (TX_ISP_AWB_INFO_SIZE bytes) */
+#define TX_ISP_AWB_INFO_R_GAIN 0x08	/* first word after the header */
+#define TX_ISP_AWB_INFO_B_GAIN 0x0c
+#define TX_ISP_AWB_INFO_STATIS 0x10	/* r/b gain statis, r/b weighted statis */
+#define TX_ISP_AWB_INFO_ZONE 0x20
 #endif

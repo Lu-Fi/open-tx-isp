@@ -7328,11 +7328,11 @@ static int tisp_g_ev_attr(uint32_t *ev_buffer, struct isp_tuning_data *tuning)
 	 * SetAe_IT_MAX (0x8000032) write and tisp_ae0_ctrls_update() feeds
 	 * into the AE solver, so GetExpr reports the cap actually in force.
 	 * The previous separate static was never written and read back 0. */
-	*(uint16_t *)((uint8_t *)ev_buffer + 0x6c) =
+	*(uint16_t *)((uint8_t *)ev_buffer + T31_EV_ATTR_IT_MIN) =
 		(uint16_t)tisp_ae_ctrls[30];
-	*(uint16_t *)((uint8_t *)ev_buffer + 0x6e) =
+	*(uint16_t *)((uint8_t *)ev_buffer + T31_EV_ATTR_IT_MAX) =
 		(uint16_t)tisp_ae_ctrls[7];
-	*(uint16_t *)((uint8_t *)ev_buffer + 0x7c) =
+	*(uint16_t *)((uint8_t *)ev_buffer + T31_EV_ATTR_LINE_US) =
 		(uint16_t)div_u64((uint64_t)fps_den * 1000000U,
 				  (uint64_t)fps_num * total_height);
 
@@ -25649,15 +25649,15 @@ int tiziano_defog_interrupt_static(void)
         if (reg_val == phys_base) {
             private_dma_cache_sync(NULL, defog_dma_virt, 0x1000, 0);
             tiziano_defog_get_data(defog_dma_virt);
-        } else if (reg_val == phys_base + 0x1000) {
-            private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x1000, 0x1000, 0);
-            tiziano_defog_get_data((char *)defog_dma_virt + 0x1000);
-        } else if (reg_val == phys_base + 0x2000) {
-            private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x2000, 0x1000, 0);
-            tiziano_defog_get_data((char *)defog_dma_virt + 0x2000);
-        } else if (reg_val == phys_base + 0x3000) {
-            private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x3000, 0x1000, 0);
-            tiziano_defog_get_data((char *)defog_dma_virt + 0x3000);
+        } else if (reg_val == phys_base + TISP_DEFOG_PAGE1) {
+            private_dma_cache_sync(NULL, (char *)defog_dma_virt + TISP_DEFOG_PAGE1, 0x1000, 0);
+            tiziano_defog_get_data((char *)defog_dma_virt + TISP_DEFOG_PAGE1);
+        } else if (reg_val == phys_base + TISP_DEFOG_PAGE2) {
+            private_dma_cache_sync(NULL, (char *)defog_dma_virt + TISP_DEFOG_PAGE2, 0x1000, 0);
+            tiziano_defog_get_data((char *)defog_dma_virt + TISP_DEFOG_PAGE2);
+        } else if (reg_val == phys_base + TISP_DEFOG_PAGE3) {
+            private_dma_cache_sync(NULL, (char *)defog_dma_virt + TISP_DEFOG_PAGE3, 0x1000, 0);
+            tiziano_defog_get_data((char *)defog_dma_virt + TISP_DEFOG_PAGE3);
         }
 
     }
@@ -26663,15 +26663,15 @@ int tiziano_adr_interrupt_static(void)
         if (reg_val == phys_base) {
             private_dma_cache_sync(NULL, adr_dma_virt, 0x1000, 0);
             tiziano_adr_get_data((uint32_t *)adr_dma_virt);
-        } else if (reg_val == phys_base + 0x1000) {
-            private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x1000, 0x1000, 0);
-            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x1000));
-        } else if (reg_val == phys_base + 0x2000) {
-            private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x2000, 0x1000, 0);
-            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x2000));
-        } else if (reg_val == phys_base + 0x3000) {
-            private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x3000, 0x1000, 0);
-            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x3000));
+        } else if (reg_val == phys_base + TISP_ADR_PAGE1) {
+            private_dma_cache_sync(NULL, (char *)adr_dma_virt + TISP_ADR_PAGE1, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + TISP_ADR_PAGE1));
+        } else if (reg_val == phys_base + TISP_ADR_PAGE2) {
+            private_dma_cache_sync(NULL, (char *)adr_dma_virt + TISP_ADR_PAGE2, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + TISP_ADR_PAGE2));
+        } else if (reg_val == phys_base + TISP_ADR_PAGE3) {
+            private_dma_cache_sync(NULL, (char *)adr_dma_virt + TISP_ADR_PAGE3, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + TISP_ADR_PAGE3));
         }
 
     }
@@ -27987,11 +27987,11 @@ static int tisp_gb_params_refresh(void)
         /* OEM reads BLC offset channels 4,3,2,1 from tuning blob (REVERSE order).
          * Channel 0 comes from tisp_gb_blc_ir BSS variable (zero init). */
         /* OEM loads R→Gr→Gb→B→IR sequentially into array[0..44] */
-        memcpy(&tisp_gb_blc_offset[0],  p + GB_TBIN_BLC_OFFSET_BASE,        0x24); /* ch0=R */
-        memcpy(&tisp_gb_blc_offset[9],  p + GB_TBIN_BLC_OFFSET_BASE + 0x24, 0x24); /* ch1=Gr */
-        memcpy(&tisp_gb_blc_offset[18], p + GB_TBIN_BLC_OFFSET_BASE + 0x48, 0x24); /* ch2=Gb */
-        memcpy(&tisp_gb_blc_offset[27], p + GB_TBIN_BLC_OFFSET_BASE + 0x6C, 0x24); /* ch3=B */
-        memcpy(&tisp_gb_blc_offset[36], p + GB_TBIN_BLC_OFFSET_BASE + 0x90, 0x24); /* ch4=IR */
+        memcpy(&tisp_gb_blc_offset[0],  p + GB_TBIN_BLC_OFFSET_BASE + 0 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch0=R */
+        memcpy(&tisp_gb_blc_offset[9],  p + GB_TBIN_BLC_OFFSET_BASE + 1 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch1=Gr */
+        memcpy(&tisp_gb_blc_offset[18], p + GB_TBIN_BLC_OFFSET_BASE + 2 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch2=Gb */
+        memcpy(&tisp_gb_blc_offset[27], p + GB_TBIN_BLC_OFFSET_BASE + 3 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch3=B */
+        memcpy(&tisp_gb_blc_offset[36], p + GB_TBIN_BLC_OFFSET_BASE + 4 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch4=IR */
         memcpy(tisp_gb_blc_min_en,      p + GB_TBIN_BLC_MIN_EN,       0x08); /* 2 x u32 from tuning bin */
         memcpy(tisp_gb_blc_min,         p + GB_TBIN_BLC_MIN,          0x24);
     } else {
@@ -28856,7 +28856,7 @@ static int tisp_gb_blc_again_interp(uint32_t gain, int channel)
     uint32_t lo = gain & 0xffff;
     uint32_t hi = gain >> 16;
     uint32_t blc_r, blc_gr, blc_gb, blc_b, blc_ir, blc_min_val;
-    uint32_t fp, v1_out, s1_out, s2_out, s0_out;
+    uint32_t c_lo, b_lo, b_hi, a_hi, a_lo;
     u32 reg_a, reg_b, reg_c, bayer;
 
     blc_r   = tisp_simple_intp(hi, lo, &tisp_gb_blc_offset[0]);
@@ -28877,42 +28877,42 @@ static int tisp_gb_blc_again_interp(uint32_t gain, int channel)
     }
 
     bayer = system_reg_read(8) & 0x1f;
-    s0_out = blc_ir;
+    a_lo = blc_ir;
 
     switch (bayer) {
-    case 0x00: fp=blc_r;  s1_out=blc_gr; v1_out=blc_gb; s2_out=blc_b;  s0_out=blc_ir; break;
-    case 0x01: fp=blc_r;  s1_out=blc_ir; v1_out=blc_b;  s2_out=blc_gb; s0_out=blc_gr; break;
-    case 0x02: fp=blc_r;  s1_out=blc_gb; v1_out=blc_gr; s2_out=blc_ir; s0_out=blc_b;  break;
-    case 0x03: fp=blc_r;  s1_out=blc_b;  v1_out=blc_ir; s2_out=blc_gr; s0_out=blc_gb; break;
-    case 0x08: fp=blc_gb; s1_out=blc_gr; v1_out=blc_r;  s2_out=blc_b;  s0_out=blc_ir; break;
-    case 0x09: fp=blc_b;  s1_out=blc_ir; v1_out=blc_r;  s2_out=blc_gb; s0_out=blc_gr; break;
-    case 0x0a: fp=blc_b;  s1_out=blc_gr; v1_out=blc_gb; s2_out=blc_r;  s0_out=blc_ir; break;
-    case 0x0b: fp=blc_gb; s1_out=blc_ir; v1_out=blc_b;  s2_out=blc_r;  s0_out=blc_gr; break;
-    case 0x0c: fp=blc_gb; s1_out=blc_r;  v1_out=blc_gr; s2_out=blc_ir; s0_out=blc_b;  break;
-    case 0x0d: fp=blc_b;  s1_out=blc_r;  v1_out=blc_ir; s2_out=blc_gr; s0_out=blc_gb; break;
-    case 0x0e: fp=blc_b;  s1_out=blc_gb; v1_out=blc_gr; s2_out=blc_ir; s0_out=blc_r;  break;
-    case 0x0f: fp=blc_gb; s1_out=blc_b;  v1_out=blc_ir; s2_out=blc_gr; s0_out=blc_r;  break;
-    case 0x10: fp=blc_gr; s1_out=blc_r;  v1_out=blc_gb; s2_out=blc_b;  s0_out=blc_ir; break;
-    case 0x11: fp=blc_ir; s1_out=blc_r;  v1_out=blc_b;  s2_out=blc_gb; s0_out=blc_gr; break;
-    case 0x12: fp=blc_gr; s1_out=blc_gb; v1_out=blc_r;  s2_out=blc_ir; s0_out=blc_b;  break;
-    case 0x13: fp=blc_ir; s1_out=blc_b;  v1_out=blc_r;  s2_out=blc_gr; s0_out=blc_gb; break;
-    case 0x14: fp=blc_gr; s1_out=blc_b;  v1_out=blc_ir; s2_out=blc_r;  s0_out=blc_gb; break;
-    case 0x15: fp=blc_ir; s1_out=blc_gb; v1_out=blc_gr; s2_out=blc_r;  s0_out=blc_b;  break;
-    case 0x16: fp=blc_gr; s1_out=blc_ir; v1_out=blc_b;  s2_out=blc_gb; s0_out=blc_r;  break;
-    case 0x17: fp=blc_ir; s1_out=blc_gr; v1_out=blc_gb; s2_out=blc_b;  s0_out=blc_r;  break;
+    case 0x00: c_lo=blc_r;  b_hi=blc_gr; b_lo=blc_gb; a_hi=blc_b;  a_lo=blc_ir; break;
+    case 0x01: c_lo=blc_r;  b_hi=blc_ir; b_lo=blc_b;  a_hi=blc_gb; a_lo=blc_gr; break;
+    case 0x02: c_lo=blc_r;  b_hi=blc_gb; b_lo=blc_gr; a_hi=blc_ir; a_lo=blc_b;  break;
+    case 0x03: c_lo=blc_r;  b_hi=blc_b;  b_lo=blc_ir; a_hi=blc_gr; a_lo=blc_gb; break;
+    case 0x08: c_lo=blc_gb; b_hi=blc_gr; b_lo=blc_r;  a_hi=blc_b;  a_lo=blc_ir; break;
+    case 0x09: c_lo=blc_b;  b_hi=blc_ir; b_lo=blc_r;  a_hi=blc_gb; a_lo=blc_gr; break;
+    case 0x0a: c_lo=blc_b;  b_hi=blc_gr; b_lo=blc_gb; a_hi=blc_r;  a_lo=blc_ir; break;
+    case 0x0b: c_lo=blc_gb; b_hi=blc_ir; b_lo=blc_b;  a_hi=blc_r;  a_lo=blc_gr; break;
+    case 0x0c: c_lo=blc_gb; b_hi=blc_r;  b_lo=blc_gr; a_hi=blc_ir; a_lo=blc_b;  break;
+    case 0x0d: c_lo=blc_b;  b_hi=blc_r;  b_lo=blc_ir; a_hi=blc_gr; a_lo=blc_gb; break;
+    case 0x0e: c_lo=blc_b;  b_hi=blc_gb; b_lo=blc_gr; a_hi=blc_ir; a_lo=blc_r;  break;
+    case 0x0f: c_lo=blc_gb; b_hi=blc_b;  b_lo=blc_ir; a_hi=blc_gr; a_lo=blc_r;  break;
+    case 0x10: c_lo=blc_gr; b_hi=blc_r;  b_lo=blc_gb; a_hi=blc_b;  a_lo=blc_ir; break;
+    case 0x11: c_lo=blc_ir; b_hi=blc_r;  b_lo=blc_b;  a_hi=blc_gb; a_lo=blc_gr; break;
+    case 0x12: c_lo=blc_gr; b_hi=blc_gb; b_lo=blc_r;  a_hi=blc_ir; a_lo=blc_b;  break;
+    case 0x13: c_lo=blc_ir; b_hi=blc_b;  b_lo=blc_r;  a_hi=blc_gr; a_lo=blc_gb; break;
+    case 0x14: c_lo=blc_gr; b_hi=blc_b;  b_lo=blc_ir; a_hi=blc_r;  a_lo=blc_gb; break;
+    case 0x15: c_lo=blc_ir; b_hi=blc_gb; b_lo=blc_gr; a_hi=blc_r;  a_lo=blc_b;  break;
+    case 0x16: c_lo=blc_gr; b_hi=blc_ir; b_lo=blc_b;  a_hi=blc_gb; a_lo=blc_r;  break;
+    case 0x17: c_lo=blc_ir; b_hi=blc_gr; b_lo=blc_gb; a_hi=blc_b;  a_lo=blc_r;  break;
     default:
         /* Runs per gain change with local IRQs off (tisp_event_process). */
         pr_err_ratelimited("blc byper error!!!\n");
-        fp = 0; s1_out = 0; v1_out = 0; s2_out = 0; s0_out = 0;
+        c_lo = 0; b_hi = 0; b_lo = 0; a_hi = 0; a_lo = 0;
         break;
     }
 
     /* OEM EXACT: uses plain system_reg_write for BLC registers, NOT system_reg_write_gb.
      * The OEM does not write the 0x1070 latch for these per-frame BLC updates. */
     system_reg_write(0x1014, (tisp_gb_blc_min_en[1] << 16) | tisp_gb_blc_min_en[0]);
-    system_reg_write(reg_a, (s2_out << 16) | s0_out);
-    system_reg_write(reg_b, (s1_out << 16) | v1_out);
-    system_reg_write(reg_c, (blc_min_val << 16) | fp);
+    system_reg_write(reg_a, (a_hi << 16) | a_lo);
+    system_reg_write(reg_b, (b_hi << 16) | b_lo);
+    system_reg_write(reg_c, (blc_min_val << 16) | c_lo);
     return 0;
 }
 
@@ -33150,12 +33150,12 @@ int tx_isp_get_awb_algo_handle(void __user *arg)
 		mutex_unlock(&awb_algo_mutex);
 		return -ENODEV;
 	}
-	memset(info + 8, 0, TX_ISP_AWB_INFO_SIZE - 8);
-	tisp_g_wb_zone(info + 0x20);
+	memset(info + TX_ISP_AWB_INFO_R_GAIN, 0, TX_ISP_AWB_INFO_SIZE - TX_ISP_AWB_INFO_R_GAIN);
+	tisp_g_wb_zone(info + TX_ISP_AWB_INFO_ZONE);
 	tisp_g_wb_attr(attr);
-	memcpy(info + 0x08, &attr[1], 4);	/* cur_r_gain */
-	memcpy(info + 0x0c, &attr[2], 4);	/* cur_b_gain */
-	memcpy(info + 0x10, &attr[3], 16);	/* r/b gain statis, r/b weighted statis */
+	memcpy(info + TX_ISP_AWB_INFO_R_GAIN, &attr[1], 4);	/* cur_r_gain */
+	memcpy(info + TX_ISP_AWB_INFO_B_GAIN, &attr[2], 4);	/* cur_b_gain */
+	memcpy(info + TX_ISP_AWB_INFO_STATIS, &attr[3], 16);	/* r/b gain statis, r/b weighted statis */
 	if (copy_to_user(arg, info, TX_ISP_AWB_INFO_SIZE)) {
 		pr_err("[ %s:%d ] copy to user error\n", __func__, __LINE__);
 		ret = -EFAULT;

@@ -655,18 +655,18 @@ static void vic_program_irq_registers(struct tx_isp_vic_device *vic_dev,
      * state identical for every sensor/interface instead of selecting a
      * sensor-specific subset here.
      */
-    writel(0xFFFFFFFF, vic_base + 0x1f0);   /* clear all bank 1 pending */
-    writel(0xFFFFFFFF, vic_base + 0x1f4);   /* clear all bank 2 pending */
+    writel(0xFFFFFFFF, vic_base + VIC_IRQ_CLEAR1);   /* clear all bank 1 pending */
+    writel(0xFFFFFFFF, vic_base + VIC_IRQ_CLEAR2);   /* clear all bank 2 pending */
     wmb();
 
-    writel(0, vic_base + 0x1e8);
-    writel(0, vic_base + 0x1ec);
+    writel(0, vic_base + VIC_IRQ_MASK1);
+    writel(0, vic_base + VIC_IRQ_MASK2);
     wmb();
 
     pr_info("%s: VIC IRQ regs status=0x%08x/0x%08x mask=0x%08x/0x%08x\n",
             origin,
-            readl(vic_base + 0x1e0), readl(vic_base + 0x1e4),
-            readl(vic_base + 0x1e8), readl(vic_base + 0x1ec));
+            readl(vic_base + VIC_IRQ_STATUS1), readl(vic_base + VIC_IRQ_STATUS2),
+            readl(vic_base + VIC_IRQ_MASK1), readl(vic_base + VIC_IRQ_MASK2));
 }
 
 /* Mask every VIC interrupt source and acknowledge all pending bits.  Called before the
@@ -680,10 +680,10 @@ void tx_isp_vic_quiesce_irq(struct tx_isp_vic_device *vic_dev)
 
     if (!vic_base)
         return;
-    writel(0xFFFFFFFF, vic_base + 0x1e8);
-    writel(0xFFFFFFFF, vic_base + 0x1ec);
-    writel(0xFFFFFFFF, vic_base + 0x1f0);
-    writel(0xFFFFFFFF, vic_base + 0x1f4);
+    writel(0xFFFFFFFF, vic_base + VIC_IRQ_MASK1);
+    writel(0xFFFFFFFF, vic_base + VIC_IRQ_MASK2);
+    writel(0xFFFFFFFF, vic_base + VIC_IRQ_CLEAR1);
+    writel(0xFFFFFFFF, vic_base + VIC_IRQ_CLEAR2);
     wmb();
 }
 
