@@ -113,6 +113,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: Unicorn oracle `tools/ko_emu/oracle_t41_tstp_1520.py` stock vs our compiled object, 2004 blocks, 0 mismatches (unmodified code: 204/204 mismatch). check-soc t41: 1484 SAME, only `tisp_tstp_reg_cfg` DIFF. Guard `t41_tstp_1520_check` (frozen stock table, 5/5 mutations caught, fails on the old code). Host only; device register dump owed.
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-18: T23 de-lift: 10 functions readable (named offsets, real names), bit-exact (openimp #539)
+
+- `driver/t23`: `tisp_msca_para_calc`, `tisp_msca_init_chx_cfg`, `tisp_msca_curve_calc`, `tisp_msca_chx_cfg_load`, `tisp_msca_api_get_fcrop` (record / parameter / register offsets named), `clm_lut2reg`, `vic_sensor_ops_ioctl`, `ispcore_pad_event_handle`, `tx_isp_fs_probe`, `isp_subdev_init_clks` (register-style names replaced, offsets named). No behaviour change: `check-soc t23` 898 SAME.
+
 ## 2026-12-18: T23: CCM colour-temperature list sort like the vendor (openimp #1531)
 
 - `driver/t23`: `tisp_ccm_sort_ct_list` (day/night CCM parameter refresh, CCM attribute set) was a wrong lift: it compared and swapped `ct_list[4 * j]` (outside the four-word list), ran the 1024 K floor loop up to an address instead of four entries, scaled the last 400 K distance by four and compared signed. Rewritten from the vendor function: unsigned sort with the 16-bit cut, floors 1024..4096, 400 K neighbour distance. Proof: Unicorn oracle `tools/ko_emu/oracle_t23_ccm_sort.py` (2000 states, all 55 vendor instructions run, 0 mismatches; the old object fails), host guard `tests/t23_ccm_sort_check.sh` with frozen vendor results and 12 mutations. Layout-pinned compare: only this function differs. Not device-tested.
