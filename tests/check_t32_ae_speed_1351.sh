@@ -4,17 +4,18 @@
 # predictor hook sits before t32_ae_tune in the T32 chain, sets 1 / 4 keep the bin words on T32 (T33 unchanged), only a
 # rising exposure is predicted, lat default 3 and clamped, ae_speed_runs / ae_speed_trips exposed, the hunting guard used.
 d=${1:-$(dirname "$0")/../driver/t32}
+. "$(dirname "$0")/lib_mutant.sh"
 h=$d/tx_isp_t32_aespeed.h; c=$d/tx_isp_t32_aechain.h
 if [ "$2" = --mutate ]; then
 	self=$0; bad=0; n=0
-	for m in 's/if (x_now <= x_eff)/if (0)/' 's/T32AES = 3;/T32AES = 0;/' 's/	if (mode == 1 || mode == TX_ISP_AE_SPEED_LATCOMP)\n\t\tmode = 0;//' \
+	for m in 's/if (x_now <= x_eff)/if (0)/' 's/T32AES = 3;/T32AES = 0;/' '/^\tif (mode == 1 || mode == TX_ISP_AE_SPEED_LATCOMP)$/{N;d}' \
 		 's/module_param_named(ae_speed_runs/module_param_named(ae_speed_runz/' 's/tx_isp_ae_speed_guard_mode(&s->g, mode)/1/' \
 		 's/lat > 8 ? 8 : lat/lat/'; do
-		t=$(mktemp -d); cp -r "$d" "$t"/t32; sed -i "$m" "$t/t32/tx_isp_t32_aespeed.h"; n=$((n + 1))
-		if cmp -s "$h" "$t/t32/tx_isp_t32_aespeed.h"; then rm -rf "$t"; continue; fi
+		t=$(mktemp -d); cp -r "$d" "$t"/t32; n=$((n + 1))
+		mut_sed_i "$m" "$t/t32/tx_isp_t32_aespeed.h" || { echo "mutation $n stale: $m"; rm -rf "$t"; exit 1; }
 		sh "$self" "$t/t32" >/dev/null 2>&1; [ $? -eq 1 ] || { echo "mutation $n not caught: $m"; bad=1; }; rm -rf "$t"
 	done
-	t=$(mktemp -d); cp -r "$d" "$t"/t32; sed -i '/T32_AE_SPEED_PREDICT(ch, a->b.T, a->b.B, &mean)/d' "$t/t32/tx_isp_t32_aechain.h"
+	t=$(mktemp -d); cp -r "$d" "$t"/t32; mut_sed_i '/T32_AE_SPEED_PREDICT(ch, a->b.T, a->b.B, &mean)/d' "$t/t32/tx_isp_t32_aechain.h" || { echo "hook mutation stale"; exit 1; }
 	sh "$self" "$t/t32" >/dev/null 2>&1; [ $? -eq 1 ] || { echo "mutation hook not caught"; bad=1; }; rm -rf "$t"
 	[ $bad -eq 0 ] && echo "check_t32_ae_speed_1351: mutations caught"; exit $bad
 fi

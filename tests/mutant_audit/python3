@@ -1,0 +1,4 @@
+#!/bin/bash
+d=$(dirname "$(readlink -f "$0")")
+if [ "${1##*.}" = py ] && [ -f "$1" ]; then exec /usr/bin/python3 "$d/pyaudit.py" "$@"; fi
+exec /usr/bin/python3 "$@"

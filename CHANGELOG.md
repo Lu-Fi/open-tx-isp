@@ -19,6 +19,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-18: T31 translation round, batch 2: 17 functions readable, bit-exact (openimp #539)
 
 - `driver/t31`: register offsets named (`tx_isp_t31_regs.h`: VIC IRQ status/mask/clear banks, core IRQ banks `ISP_IRQ*`/`ISP_IRQ2*`, CPM words, mscaler channel FIFO-clear and filter-level registers, defog pages, EV-attribute and AWB-info offsets, BLC channel size) in `vic_program_irq_registers`, `tx_isp_vic_quiesce_irq`, `isp_vic_interrupt_service_routine` (pend1/pend2), `isp_core_early_cpm_bringup`, `tx_isp_core_prepare_prestream`, `isp_core_enable_prestream_irqs`, `tisp_channel_start`, `tisp_channel_fifo_clear`, `tisp_g_ev_attr`, `tisp_gb_params_refresh`, `tiziano_defog_interrupt_static`, `tiziano_adr_interrupt_static`, `tx_isp_get_awb_algo_handle`; `tx_isp_setup_pipeline` uses `csi_dev->raw_state`; `tx_isp_video_s_stream` without decompiler comments; lift names renamed in `ispvic_frame_channel_qbuf` and `tisp_gb_blc_again_interp`. `check-soc t31` all SAME (7 units).
+## 2026-12-18: stale-mutant audit of the --mutate guards (openimp #1543)
+
+- `tests/mutant_audit.sh` runs all 120 `--mutate` recipes with logging sed / sed -i / str.replace / gcc shims (`tests/mutant_audit/`): a mutant that changes nothing, or only dies by a compile error, is listed. Result on next: one stale mutant, `check_t32_ae_speed_1351.sh` mutant 3 (a `\n` pattern on a line editor, identical copies were silently skipped); no stale python mutants.
+- New `tests/lib_mutant.sh` (`mut_sed`, `mut_sed_i`: an identical copy is an error, rc 2) with guard `tests/check_lib_mutant.sh` (make `lib_mutant_check`); `check_t32_ae_speed_1351.sh` uses it and its mutant 3 now applies and dies.
 
 ## 2026-12-18: T40 lifted tail-call stubs and init wrappers fixed like stock (openimp #1525 #1526)
 
