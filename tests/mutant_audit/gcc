@@ -1,0 +1,4 @@
+#!/bin/bash
+/usr/bin/gcc "$@"; rc=$?
+[ $rc -ne 0 ] && echo "[$MUT_TAG] cwd=$PWD :: gcc-fail rc=$rc $*" | cut -c1-300 >> ${MUT_LOG:-/dev/null}
+exit $rc

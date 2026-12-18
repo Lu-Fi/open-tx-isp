@@ -43,6 +43,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tx_isp_vic_slake_subdev`: the lift scanned the state words endlessly and passed a one-word argument; it now visits the three slots like stock (0x2ee8..0x2f64, `{0, slot}` argument).
 - `tisp_adr_sec_deinit` (stock 0x54648) had no caller in any variant and called the wrappers without arguments: removed.
 - Guard `tests/check_t40_mutex_1529.sh --mutate` (make `t40_mutex_1529_check`); fails on the old source. check-soc t40: only the wrappers and the callers above differ in size; 16 more functions differ only in anchor-relative .bss immediates (layout shift).
+## 2026-12-18: stale-mutant audit of the --mutate guards (openimp #1543)
+
+- `tests/mutant_audit.sh` runs all 120 `--mutate` recipes with logging sed / sed -i / str.replace / gcc shims (`tests/mutant_audit/`): a mutant that changes nothing, or only dies by a compile error, is listed. Result on next: one stale mutant, `check_t32_ae_speed_1351.sh` mutant 3 (a `\n` pattern on a line editor, identical copies were silently skipped); no stale python mutants.
+- New `tests/lib_mutant.sh` (`mut_sed`, `mut_sed_i`: an identical copy is an error, rc 2) with guard `tests/check_lib_mutant.sh` (make `lib_mutant_check`); `check_t32_ae_speed_1351.sh` uses it and its mutant 3 now applies and dies.
 
 ## 2026-12-18: T40 lifted tail-call stubs and init wrappers fixed like stock (openimp #1525 #1526)
 
