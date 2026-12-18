@@ -1,0 +1,19 @@
+0,/                                        s2++;/s//                                        s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));/
+s/((char \*)a0_6 + 0x40d0))(a0_6, 0x4000000, 0);/((char *)a0_6 + 0x40d0))(a0_6, 0x4000000, 1);/
+s/ret = op(vin, 0x1000000, &on);/ret = 0;/
+s/ret = op(cur, 0x1000001, NULL);/ret = 0;/
+s/ret = op(sensor, 0x1000001, sensor + 0x23c);/ret = op(sensor, 0x1000001, NULL);/
+s/^	on = 1;$/	on = 0;/
+s/^	\*(char \*\*)(vin + 0xe4) = sensor;$/	(void)sensor;/
+s/\*input = \*(int32_t \*)(sensor + 0x274) << 16 | \*(uint16_t \*)(sensor + 0x278);/*input = *(int32_t *)(sensor + 0x274);/
+s/if (active_sensor != 0 \&\& (uintptr_t)active_sensor < 0xfffff001)/if (active_sensor != 0 \&\& (uintptr_t)active_sensor >= 0xfffff001)/
+/result = subdev_sensor_ops_set_input(arg1, arg3);/{n;s/goto label_4b8c;/break;/}
+/result = subdev_sensor_ops_enum_input(arg1, arg3);/{n;s/goto label_4b8c;/break;/}
+/^	if (enable != 0) {$/{n;n;s/return 0;/state = 4;/}
+s/video = \*(void \*\*)(\*(char \*\*)((char \*)sensor + 0xc4) + 4);/video = *(char **)((char *)sensor + 0xc4) + 4;/
+/^		if (s_stream == NULL)$/{n;s/return -515;/return 0;/}
+0,/			t23_mdma_add_tail(buf, vic + 0x200);/s//			t23_mdma_add_tail((char *)\&buf, vic + 0x200);/
+s/\*(uint32_t \*)(buf + 8) = \*(uint32_t \*)(bank + 8);/(void)bank;/
+s/& 0xfff0ffff) | 0x70000;/\& 0xfff0ffff) | 0x10000;/
+s/^	\*(char \*\*)(node + 4) = prev;$/	*(char **)(node + 4) = head;/
+s/^    buffer->next = LIST_POISON1;$/    fifo_head->next = LIST_POISON1;/

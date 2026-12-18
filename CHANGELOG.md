@@ -32,6 +32,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-19: T23: lifted subdev / VIC functions vendor-equal (openimp #1539 #1532 #1547 #1523 #1522 #1549)
+
+- `driver/t23` `ispcore_activate_module`: the 16 subdev pointers are walked with a 4-byte stride (the lift stepped one byte and called through unaligned words) and the tuning event hook gets `(tun, 0x4000000, 0)` (the lift invented three more arguments) (#1539).
+- `subdev_sensor_ops_set_input` has its stock body again (stop the active sensor, look the index up in the sensor list, init + stream it, return the mbus code); the lift had no reachable body and GCC dropped the call (#1532). `subdev_sensor_ops_ioctl`: get-input (0x2000003) returned -1 for every valid sensor (inverted error-pointer test); enum/set input dropped the callee result (#1547).
+- `vin_s_stream`: the +0xf4 state test, `ops->video->s_stream` (the lift called the video-ops pointer) and -515 for a missing op (#1523).
+- `vic_mdma_irq_function` raw-pipe path: buffers are linked themselves (the lift linked a stack slot), the bank address is copied to the requeued buffer, channel 0 sets 0x70000 (was 0x10000) (#1522). `pop_buffer_fifo` poisons the popped node, not the FIFO head (the second pop read 0x00100100) (#1549).
+- Liveness: these run only through the vendor subdev / frame-path tables (frame_path=1, #1173) and the VIC MDMA irq (MDMA is never enabled on T23); the default regtrace path does not call them. Proof: Unicorn oracles `tools/ko_emu/oracle_t23_vin_1539.py` and `oracle_t23_mdma_1522.py` (vendor tx-isp-t23.ko vs our object, 0 mismatches in 1500 states per function; vendor instructions run: activate 160/160, vin_s_stream 42/42, set_input 145/147, vic_mdma 254/254), oracle-proven, not bit-exact; source guard `tests/check_t23_lift_1539.sh` (19 mutants). Not device-tested.
+
 ## 2026-12-18: T23: isp_subdev_init_clks returns the clk_set_rate error like the vendor (openimp #539)
 
 - `driver/t23`: when `clk_set_rate` failed, the lifted `isp_subdev_init_clks` left its return value unset (the object returned a stale stack slot); the vendor returns the `clk_set_rate` error. Now the same. Proof: Unicorn oracle `tools/ko_emu/oracle_t23_init_clks.py` (1500 states, 118/118 vendor instructions, 0 mismatches; the old object fails 390 states), source guard `tests/check_t23_init_clks_ret.sh` (+ mutation). Only this function's code changes. Not device-tested (error path).
