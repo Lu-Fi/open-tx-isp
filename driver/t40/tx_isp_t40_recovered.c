@@ -6934,7 +6934,7 @@ int private_seq_printf(int seq, int value, int unused);
 int32_t private_simple_strtoull(void);
 int32_t * private_ktime_set(int32_t *ktime_out, int32_t sec, int32_t nsec);
 int32_t * private_set_current_state(int32_t state);
-int32_t private_schedule_hrtimeout(void);
+int32_t private_schedule_hrtimeout(ktime_t *expires, int mode);
 int32_t private_schedule_work(int32_t arg);
 int32_t private_do_gettimeofday(void);
 int32_t* pop_buffer_fifo(uintptr_t a0);
@@ -29755,10 +29755,10 @@ int32_t *private_set_current_state(int32_t state)
     return NULL;
 }
 
-/* OEM private_schedule_hrtimeout (ko 0xa48) */
-int32_t private_schedule_hrtimeout(void)
+/* OEM private_schedule_hrtimeout (ko 0xad8): tail call of schedule_hrtimeout(expires, mode), both arguments pass through (openimp #1518) */
+int32_t private_schedule_hrtimeout(ktime_t *expires, int mode)
 {
-    return schedule_hrtimeout(NULL, 0);
+    return schedule_hrtimeout(expires, (const enum hrtimer_mode)mode);
 }
 
 /* OEM private_schedule_work (ko 0xa58) */
@@ -79970,7 +79970,7 @@ char* ispcore_irq_main_fd_work(void)
 int32_t isp_main_pre_frame_dequeue(void)
 {
     uint32_t local_28 = 0;
-    uint32_t local_30 = 0;
+    int32_t local_30[2] __attribute__((aligned(8))) = { 0, 0 };   /* 8-byte ktime like the vendor sp+48 */
     uintptr_t a0 = 0;
     uintptr_t a1 = 0;
     uintptr_t a2 = 0;
@@ -79979,11 +79979,13 @@ int32_t isp_main_pre_frame_dequeue(void)
     uintptr_t v1 = 0;
 
     s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&ispcore_sd))) + 268);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_ktime_set)(&local_30, *(uint32_t *)((char *)(uintptr_t)&isp_ch0_pre_dequeue_time), 1000 * (983040 + 16960));
+    { /* OEM 0x75fdc: ktime_set(sp+48, ms / 1000, (ms % 1000) * 1000000) (openimp #1518) */
+      int32_t ms = *(int32_t *)((char *)(uintptr_t)&isp_ch0_pre_dequeue_time);
+      private_ktime_set(local_30, ms / 1000, (ms % 1000) * 1000000); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_set_current_state)(2);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_schedule_hrtimeout)(&local_30, 1);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_schedule_hrtimeout)((uintptr_t)local_30, 1);
 
     v0 = 1;
 
