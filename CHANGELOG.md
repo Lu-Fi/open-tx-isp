@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: stale-mutant audit of the --mutate guards (openimp #1543)
+
+- `tests/mutant_audit.sh` runs all 120 `--mutate` recipes with logging sed / sed -i / str.replace / gcc shims (`tests/mutant_audit/`): a mutant that changes nothing, or only dies by a compile error, is listed. Result on next: one stale mutant, `check_t32_ae_speed_1351.sh` mutant 3 (a `\n` pattern on a line editor, identical copies were silently skipped); no stale python mutants.
+- New `tests/lib_mutant.sh` (`mut_sed`, `mut_sed_i`: an identical copy is an error, rc 2) with guard `tests/check_lib_mutant.sh` (make `lib_mutant_check`); `check_t32_ae_speed_1351.sh` uses it and its mutant 3 now applies and dies.
+
 ## 2026-12-18: T40 lifted tail-call stubs and init wrappers fixed like stock (openimp #1525 #1526)
 
 - `driver/t40`: `private_i2c_new_device`, `private_i2c_unregister_device`, `tisp_get_ae_tgain`, `tisp_s_ae_step`, `tisp_g_ae_step` returned 0 where the stock ko tail-calls (`jr t9`) i2c_new_device, i2c_unregister_device, tisp_ae_get_tgain, tisp_ae_api_set_step, tisp_ae_api_get_step; they now forward. The three AE targets were missing and are added from stock 0x2cedc / 0x2cf64 / 0x2cfa0 (channel ? sec : main; tgain = ctrls word 10; step halfwords behind ctx+0x124). Effect: `ispcore_irq_main_fd_work` sent tgain=0 to the sensor every frame, the sensor i2c client was never created or released through the wrapper.

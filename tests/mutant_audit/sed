@@ -1,0 +1,19 @@
+#!/bin/bash
+real=/usr/bin/sed
+inpl=0; for a in "$@"; do case "$a" in -i*|--in-place*) inpl=1;; esac; done
+if [ $inpl = 1 ]; then
+  files=(); for a in "$@"; do [ -f "$a" ] && files+=("$a"); done
+  declare -A h; for f in "${files[@]}"; do h[$f]=$(md5sum < "$f"); done
+  $real "$@"; rc=$?
+  ch=0; for f in "${files[@]}"; do [ "${h[$f]}" != "$(md5sum < "$f")" ] && ch=1; done
+  [ ${#files[@]} -gt 0 ] && [ $ch = 0 ] && echo "[$MUT_TAG] cwd=$PWD :: sed-i-noop $*" | cut -c1-400 >> ${MUT_LOG:-/dev/null}
+  exit $rc
+fi
+for a in "$@"; do case "$a" in -n|-s|-ne) exec $real "$@";; esac; done
+last="${@: -1}"
+if [ -f "$last" ] && [ $# -ge 2 ]; then
+  t=$(mktemp); $real "$@" > $t; rc=$?
+  if cmp -s $t "$last"; then echo "[$MUT_TAG] cwd=$PWD :: sed-noop $*" | cut -c1-400 >> ${MUT_LOG:-/dev/null}; fi
+  cat $t; rm -f $t; exit $rc
+fi
+exec $real "$@"
