@@ -12,8 +12,8 @@ fail=0
 body() { awk -v s="$2" 'index($0, s) == 1 {on = 1} on {print} on && /^}/ {exit}' "$1"; }
 need() { echo "$1" | grep -q -- "$2" || { echo "check_t32_vic_err: $3"; fail=1; }; }
 i=$(body "$hw" 'static irqreturn_t t32_vic_irq(')
-need "$i" 'if (ACCESS_ONCE(t32_vic_on) && (s0 & 0xffffff00U))' 'VIC0 error status does not trigger the recovery, or not gated on the stream (#915)'
-need "$i" 'if (ACCESS_ONCE(t32_vic_on) && (t0 & 0xffffff00U))' 'VIC1 error status does not trigger the recovery, or not gated on the stream (#915)'
+need "$i" 'if (ACCESS_ONCE(t32_vic_on) && (vic0_sta & 0xffffff00U))' 'VIC0 error status does not trigger the recovery, or not gated on the stream (#915)'
+need "$i" 'if (ACCESS_ONCE(t32_vic_on) && (vic1_sta & 0xffffff00U))' 'VIC1 error status does not trigger the recovery, or not gated on the stream (#915)'
 # #915: stream-off clears the gate and masks the VIC interrupts before the VIC stops (vendor order)
 o=$(body "$hw" 'void t32_hw_stream_off(')
 g=$(echo "$o" | grep -n 'ACCESS_ONCE(t32_vic_on) = false;' | head -1 | cut -d: -f1)

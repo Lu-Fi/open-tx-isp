@@ -41,7 +41,7 @@ need "$t" 'SCHED_FIFO' 'frame-start thread is not SCHED_FIFO'
 need "$t" 't32_core_sensor_expo(v)' 'frame-start thread does not send the queued exposure'
 need "$t" ', 200);' 'frame-start wait has no 200 tick timeout (vendor wait_for_completion_timeout 200)'
 i=$(body "$hw" 'static irqreturn_t t32_vic_irq(')
-need "$i" 'if ((s0 & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))' 'VIC 0 frame start (index 0) gate missing'
+need "$i" 'if ((vic0_sta & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))' 'VIC 0 frame start (index 0) gate missing'
 need "$i" 't32_aec_frame_start();' 'VIC interrupt does not wake the frame-start sensor write'
 x=$(body "$ae" 'void t32_aec_detach(')
 c=$(echo "$x" | grep -n 'WRITE_ONCE(aec_task, NULL);' | head -1 | cut -d: -f1)
