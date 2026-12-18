@@ -5387,8 +5387,22 @@ L_30dac:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* The stock AE ROI handlers keep their 264-byte frames on the heap: the
+ * 16-byte o32 home area, the 225-byte packed weight map and four shadow
+ * register slots the lifted code still saves. */
+struct t21_ae_roi_frame {
+	uint32_t home[4];		/* 0x00 */
+	uint8_t map[225];		/* 0x10: 15x15 packed zone weights */
+	uint8_t pad[7];			/* 0xe1 */
+	uint32_t saved_s0;		/* 0xf8 */
+	uint32_t saved_s1;		/* 0xfc */
+	uint32_t saved_s2;		/* 0x100 */
+	uint32_t saved_ra;		/* 0x104 */
+};
+_Static_assert(sizeof(struct t21_ae_roi_frame) == 264, "t21_ae_roi_frame");
+
+static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5396,114 +5410,104 @@ static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t r_a0, uint32_t r_a1, uint
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_s_roi_isra_45__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_ae_s_roi_isra_45__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_ae_s_roi.isra.45: read 225 user bytes (the 15x15 AE ROI
+ * weight map), widen each to a 32-bit word in a 900-byte buffer, and pass the
+ * buffer to tisp_s_aeroi_weight().  Any weight above 8 is rejected with -1;
+ * the helper's result is returned.  The cast calls carry four o32 argument
+ * words: the extra ones are the stock register leftovers, so the incoming
+ * argument names are reused across the loop as row, row buffer base, stride
+ * and the kfree/printf leftovers.
+ */
+static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t ctx, uint32_t call_arg1,
+						    uint32_t call_arg2, uint32_t call_arg3,
+						    uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	*(uint32_t *)(uintptr_t)(sp_base + 252) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 260) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 256) = r_s1;
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kmalloc + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	if (r_v0 != 0u) {
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_38d8; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2072));
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_39c8;
-L_38d8:
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	{ int c_ = (r_a1 == 0u);
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	if (c_) goto L_39b8; }
-	r_s0 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)225);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_a1 = (uint32_t)(0u + 0u);
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_a3 = (uint32_t)(0u + (uint32_t)60);
-	goto L_3968;
-L_390c:
-	r_a0 = (uint32_t)(r_t0 + r_v1);
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a0 + (uint32_t)0));
-	r_t1 = (uint32_t)(r_a0 < (uint32_t)9);
-	{ int c_ = (r_t1 != 0u);
-	r_t1 = (uint32_t)(r_v1 << 2);
-	if (c_) goto L_394c; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_840 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 544u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1257);
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_39b8;
-L_394c:
-	r_t1 = (uint32_t)(r_a2 + r_t1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	*(uint32_t *)(uintptr_t)(r_t1 + (uint32_t)0) = r_a0;
-	if (c_) goto L_390c; }
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	if (r_a1 == r_v1) {
-	r_v0 = (uint32_t)(0x2030000u);
-	goto L_3980; }
-L_3968:
-	r_v1 = (uint32_t)(r_a1 * r_v0);
-	r_t0 = (uint32_t)(r_v1 + r_s0);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-	r_a2 = (uint32_t)(r_v1 + r_s1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_390c;
-L_3980:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1076));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	{ uint64_t q_ = L_tisp_s_aeroi_weight(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_39b8; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_7f8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 544u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1267);
-	r_v0 = 0;
-L_39b8:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kfree + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(r_a0, r_a1, r_a2, r_a3);
-L_39c8:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 260));
-	r_v0 = (uint32_t)(r_s0 + 0u);
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 256));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 252));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, offset = 0;
+	uint32_t src_ptr = 0, word_ptr = 0;
+	uint32_t roi_weight = 0, stack_buf = 0;
+	uint32_t result = 0, ctx_addr = 0;
+
+	(void)csp;
+	call_arg1 = 208;
+	f->saved_s1 = 0;
+	f->saved_ra = 0;
+	f->saved_s2 = 0;
+	ctx_addr = ctx;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
+	if (value != 0) {
+		call_arg1 = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+		goto allocate_ok;
+	}
+	result = (uint32_t)-1;
+	goto done;
+allocate_ok:
+	roi_weight = value;
+	result = (uint32_t)-1;
+	if (call_arg1 == 0u)
+		goto free_roi;
+	stack_buf = frame_addr + 16;
+	scratch = stack_buf;
+	call_arg2 = 225;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(scratch, call_arg1, call_arg2, call_arg3);
+	call_arg1 = 0;
+	value = 15;
+	call_arg3 = 60;
+	goto row_start;
+pack_byte:
+	scratch = src_ptr + offset;
+	scratch = *(uint8_t *)(uintptr_t)(scratch + 0u);
+	word_ptr = (scratch < 9);
+	{ int c_ = (word_ptr != 0u);
+	word_ptr = offset << 2;
+	if (c_) goto store_byte; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_840;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 544u;
+	call_arg3 = 1257;
+	result = (uint32_t)-1;
+	goto free_roi;
+store_byte:
+	word_ptr = call_arg2 + word_ptr;
+	offset = offset + 1;
+	{ int c_ = (offset != value);
+	*(uint32_t *)(uintptr_t)(word_ptr + 0u) = scratch;
+	if (c_) goto pack_byte; }
+	call_arg1 = call_arg1 + 1;
+	if (call_arg1 == offset) {
+		/* Stock dead seed for the L_tisp_s_aeroi_weight VA; the
+		 * compile-time LIFT_XLATE below folds to that symbol. */
+		value = (uint32_t)(0x2030000u);
+		goto call_getter;
+	}
+row_start:
+	offset = call_arg1 * value;
+	src_ptr = offset + stack_buf;
+	offset = call_arg1 * call_arg3;
+	call_arg2 = offset + roi_weight;
+	offset = 0;
+	goto pack_byte;
+call_getter:
+	value = (uint32_t)(LIFT_XLATE(value + (uint32_t)1076));
+	scratch = roi_weight;
+	{ uint64_t q_ = L_tisp_s_aeroi_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
+	{ int c_ = (value == 0u);
+	result = value;
+	if (c_) goto free_roi; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_7f8;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 544u;
+	call_arg3 = 1267;
+free_roi:
+	scratch = roi_weight;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
+done:
+	return ((uint64_t)offset << 32) | result;
 }
 
 static uint64_t L_tisp_s_max_isp_dgain(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -5519,8 +5523,8 @@ static uint64_t L_tisp_s_max_isp_dgain(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5528,114 +5532,104 @@ static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t r_a0, uint32
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_zone_weight_s_attr_isra_50__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_ae_zone_weight_s_attr_isra_50__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_ae_zone_weight_s_attr.isra.50: copy the 225-byte user
+ * weight map from ctrl->value, widen each 15x15 byte into a u32 word in the
+ * 900-byte heap buffer and pass it to tisp_s_aezone_weight().  Any weight
+ * above 8 is rejected with -1; the helper's result is returned.  The cast
+ * calls carry four o32 argument words: the extra ones are the stock register
+ * leftovers, so the incoming argument names are reused across the loop as
+ * row, row buffer base, stride and the kfree/printf leftovers.
+ */
+static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, uint32_t call_arg1,
+								    uint32_t call_arg2, uint32_t call_arg3,
+								    uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	*(uint32_t *)(uintptr_t)(sp_base + 252) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 260) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 256) = r_s1;
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kmalloc + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	if (r_v0 != 0u) {
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_3a30; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2144));
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_3b20;
-L_3a30:
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	{ int c_ = (r_a1 == 0u);
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	if (c_) goto L_3b10; }
-	r_s0 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)225);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_a1 = (uint32_t)(0u + 0u);
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_a3 = (uint32_t)(0u + (uint32_t)60);
-	goto L_3ac0;
-L_3a64:
-	r_a0 = (uint32_t)(r_t0 + r_v1);
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a0 + (uint32_t)0));
-	r_t1 = (uint32_t)(r_a0 < (uint32_t)9);
-	{ int c_ = (r_t1 != 0u);
-	r_t1 = (uint32_t)(r_v1 << 2);
-	if (c_) goto L_3aa4; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_884 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 624u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1328);
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_3b10;
-L_3aa4:
-	r_t1 = (uint32_t)(r_a2 + r_t1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	*(uint32_t *)(uintptr_t)(r_t1 + (uint32_t)0) = r_a0;
-	if (c_) goto L_3a64; }
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	if (r_a1 == r_v1) {
-	r_v0 = (uint32_t)(0x2030000u);
-	goto L_3ad8; }
-L_3ac0:
-	r_v1 = (uint32_t)(r_a1 * r_v0);
-	r_t0 = (uint32_t)(r_v1 + r_s0);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-	r_a2 = (uint32_t)(r_v1 + r_s1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_3a64;
-L_3ad8:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1364));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	{ uint64_t q_ = L_tisp_s_aezone_weight(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_3b10; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_7f8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 624u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1338);
-	r_v0 = 0;
-L_3b10:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kfree + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(r_a0, r_a1, r_a2, r_a3);
-L_3b20:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 260));
-	r_v0 = (uint32_t)(r_s0 + 0u);
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 256));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 252));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, offset = 0;
+	uint32_t src_ptr = 0, word_ptr = 0;
+	uint32_t zone_weight = 0, stack_buf = 0;
+	uint32_t result = 0, ctx_addr = 0;
+
+	(void)csp;
+	call_arg1 = 208;
+	f->saved_s1 = 0;
+	f->saved_ra = 0;
+	f->saved_s2 = 0;
+	ctx_addr = ctx;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
+	if (value != 0) {
+		call_arg1 = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+		goto allocate_ok;
+	}
+	result = (uint32_t)-1;
+	goto done;
+allocate_ok:
+	zone_weight = value;
+	result = (uint32_t)-1;
+	if (call_arg1 == 0u)
+		goto free_zone_weight;
+	stack_buf = frame_addr + 16;
+	scratch = stack_buf;
+	call_arg2 = 225;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(scratch, call_arg1, call_arg2, call_arg3);
+	call_arg1 = 0;
+	value = 15;
+	call_arg3 = 60;
+	goto row_start;
+pack_byte:
+	scratch = src_ptr + offset;
+	scratch = *(uint8_t *)(uintptr_t)(scratch + 0u);
+	word_ptr = (scratch < 9);
+	{ int c_ = (word_ptr != 0u);
+	word_ptr = offset << 2;
+	if (c_) goto store_word; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_884;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 624u;
+	call_arg3 = 1328;
+	result = (uint32_t)-1;
+	goto free_zone_weight;
+store_word:
+	word_ptr = call_arg2 + word_ptr;
+	offset = offset + 1;
+	{ int c_ = (offset != value);
+	*(uint32_t *)(uintptr_t)(word_ptr + 0u) = scratch;
+	if (c_) goto pack_byte; }
+	call_arg1 = call_arg1 + 1;
+	if (call_arg1 == offset) {
+		/* Stock dead seed for the L_tisp_s_aezone_weight VA; the
+		 * compile-time LIFT_XLATE below folds to that symbol. */
+		value = (uint32_t)(0x2030000u);
+		goto call_setter;
+	}
+row_start:
+	offset = call_arg1 * value;
+	src_ptr = offset + stack_buf;
+	offset = call_arg1 * call_arg3;
+	call_arg2 = offset + zone_weight;
+	offset = 0;
+	goto pack_byte;
+call_setter:
+	value = (uint32_t)(LIFT_XLATE(value + (uint32_t)1364));
+	scratch = zone_weight;
+	{ uint64_t q_ = L_tisp_s_aezone_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
+	{ int c_ = (value == 0u);
+	result = value;
+	if (c_) goto free_zone_weight; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_7f8;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 624u;
+	call_arg3 = 1338;
+free_zone_weight:
+	scratch = zone_weight;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
+done:
+	return ((uint64_t)offset << 32) | result;
 }
 
 static uint64_t L_tisp_s_ae_min(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -5659,8 +5653,25 @@ static uint64_t L_tisp_s_ae_min(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uin
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_s_ae_hist__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_tisp_s_ae_hist(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * The stock tisp_s_ae_hist handler keeps its 1080-byte frame on the heap:
+ * the 16-byte o32 argument home area, the 1052-byte histogram payload copied
+ * from the parent frame, padding and the saved-ra slot.
+ */
+struct t21_ae_hist_frame {
+	uint32_t home[4];		/* 0x000: o32 argument home area */
+	uint8_t hist[1052];		/* 0x010: histogram payload from the parent frame */
+	uint8_t pad[8];			/* 0x42c */
+	uint32_t saved_ra;		/* 0x434 */
+};
+_Static_assert(sizeof(struct t21_ae_hist_frame) == 1080, "t21_ae_hist_frame");
+
+static uint64_t L_tisp_s_ae_hist__body(uint32_t call_arg0, uint32_t call_arg1,
+				       uint32_t call_arg2, uint32_t call_arg3,
+				       uint32_t csp, uint32_t *frame);
+static uint64_t L_tisp_s_ae_hist(uint32_t call_arg0, uint32_t call_arg1,
+				 uint32_t call_arg2, uint32_t call_arg3,
+				 uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(270);
@@ -5668,50 +5679,46 @@ static uint64_t L_tisp_s_ae_hist(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, ui
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_tisp_s_ae_hist__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_tisp_s_ae_hist__body(call_arg0, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_tisp_s_ae_hist__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM tisp_s_ae_hist: stage the parent frame's 1052-byte AE histogram
+ * payload in the heap frame, record the four incoming o32 argument words in
+ * the parent home area and pass the staged frame as csp to
+ * tisp_ae_set_hist_custome().  The helper's result is not used; the stock
+ * handler always returns 0.
+ */
+static uint64_t L_tisp_s_ae_hist__body(uint32_t call_arg0, uint32_t call_arg1,
+				       uint32_t call_arg2, uint32_t call_arg3,
+				       uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u + 0u);
-	*(uint32_t *)(uintptr_t)(csp + 0) = r_a0;
-	*(uint32_t *)(uintptr_t)(sp_base + 1076) = r_ra;
-	*(uint32_t *)(uintptr_t)(csp + 4) = r_a1;
-	*(uint32_t *)(uintptr_t)(csp + 8) = r_a2;
-	*(uint32_t *)(uintptr_t)(csp + 12) = r_a3;
-	r_a0 = (uint32_t)((sp_base + 16));
-	goto L_30910;
-L_308fc:
-	r_a1 = (uint32_t)(r_a2 + r_v0);
-	r_a1 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a1 + (uint32_t)0));
-	r_v1 = (uint32_t)(r_a0 + r_v0);
-	*(uint8_t *)(uintptr_t)(r_v1 + (uint32_t)0) = (uint8_t)r_a1;
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-L_30910:
-	r_v1 = (uint32_t)(r_v0 < (uint32_t)1052);
-	{ int c_ = (r_v1 != 0u);
-	r_a2 = (uint32_t)((csp + 16));
-	if (c_) goto L_308fc; }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 0));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 4));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 8));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_set_hist_custome + 0))) + 0u)));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 12));
-	{ uint64_t q_ = L_tisp_ae_set_hist_custome(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1076));
-	r_v0 = (uint32_t)(0u + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_hist_frame *f = (struct t21_ae_hist_frame *)(uintptr_t)frame;
+	struct t21_ae_hist_frame *parent = (struct t21_ae_hist_frame *)(uintptr_t)csp;
+	uint32_t hist_base = (uint32_t)(uintptr_t)frame + 16;
+	uint32_t parent_hist = (uint32_t)(uintptr_t)csp + 16;
+	uint32_t offset;
+
+	parent->home[0] = call_arg0;
+	f->saved_ra = 0;
+	parent->home[1] = call_arg1;
+	parent->home[2] = call_arg2;
+	parent->home[3] = call_arg3;
+	for (offset = 0; offset < sizeof(f->hist); offset++) {
+		uint32_t src = parent_hist + offset;
+		uint32_t dst = hist_base + offset;
+		*(uint8_t *)(uintptr_t)dst = *(const uint8_t *)(uintptr_t)src;
+	}
+	(void)L_tisp_ae_set_hist_custome(parent->home[0], parent->home[1],
+					 parent->home[2], parent->home[3],
+					 (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
-static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5719,114 +5726,104 @@ static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t r_a0, uint32_t r_
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_af_weight_s_attr_isra_54__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_af_weight_s_attr_isra_54__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_af_weight_s_attr.isra.54: copy the 225-byte user AF
+ * weight map from ctrl->value, widen each 15x15 byte into a u32 word in the
+ * 900-byte heap buffer and pass it to tisp_s_af_weight().  Any weight
+ * above 8 is rejected with -1; the helper's result is returned.  The cast
+ * calls carry four o32 argument words: the extra ones are the stock register
+ * leftovers, so the incoming argument names are reused across the loop as
+ * row, row buffer base, stride and the kfree/printf leftovers.
+ */
+static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t ctx, uint32_t call_arg1,
+							    uint32_t call_arg2, uint32_t call_arg3,
+							    uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	*(uint32_t *)(uintptr_t)(sp_base + 252) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 260) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 256) = r_s1;
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kmalloc + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	if (r_v0 != 0u) {
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_3b88; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2216));
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_3c78;
-L_3b88:
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	{ int c_ = (r_a1 == 0u);
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	if (c_) goto L_3c68; }
-	r_s0 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)225);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_a1 = (uint32_t)(0u + 0u);
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_a3 = (uint32_t)(0u + (uint32_t)60);
-	goto L_3c18;
-L_3bbc:
-	r_a0 = (uint32_t)(r_t0 + r_v1);
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a0 + (uint32_t)0));
-	r_t1 = (uint32_t)(r_a0 < (uint32_t)9);
-	{ int c_ = (r_t1 != 0u);
-	r_t1 = (uint32_t)(r_v1 << 2);
-	if (c_) goto L_3bfc; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_840 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 688u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1403);
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_3c68;
-L_3bfc:
-	r_t1 = (uint32_t)(r_a2 + r_t1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	*(uint32_t *)(uintptr_t)(r_t1 + (uint32_t)0) = r_a0;
-	if (c_) goto L_3bbc; }
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	if (r_a1 == r_v1) {
-	r_v0 = (uint32_t)(0x2030000u);
-	goto L_3c30; }
-L_3c18:
-	r_v1 = (uint32_t)(r_a1 * r_v0);
-	r_t0 = (uint32_t)(r_v1 + r_s0);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-	r_a2 = (uint32_t)(r_v1 + r_s1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_3bbc;
-L_3c30:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1564));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	{ uint64_t q_ = L_tisp_s_af_weight(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_3c68; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_7f8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 688u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1413);
-	r_v0 = 0;
-L_3c68:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kfree + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(r_a0, r_a1, r_a2, r_a3);
-L_3c78:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 260));
-	r_v0 = (uint32_t)(r_s0 + 0u);
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 256));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 252));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, offset = 0;
+	uint32_t src_ptr = 0, word_ptr = 0;
+	uint32_t af_weight = 0, stack_buf = 0;
+	uint32_t result = 0, ctx_addr = 0;
+
+	(void)csp;
+	call_arg1 = 208;
+	f->saved_s1 = 0;
+	f->saved_ra = 0;
+	f->saved_s2 = 0;
+	ctx_addr = ctx;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
+	if (value != 0) {
+		call_arg1 = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+		goto allocate_ok;
+	}
+	result = (uint32_t)-1;
+	goto done;
+allocate_ok:
+	af_weight = value;
+	result = (uint32_t)-1;
+	if (call_arg1 == 0u)
+		goto free_af_weight;
+	stack_buf = frame_addr + 16;
+	scratch = stack_buf;
+	call_arg2 = 225;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(scratch, call_arg1, call_arg2, call_arg3);
+	call_arg1 = 0;
+	value = 15;
+	call_arg3 = 60;
+	goto row_start;
+pack_byte:
+	scratch = src_ptr + offset;
+	scratch = *(uint8_t *)(uintptr_t)(scratch + 0u);
+	word_ptr = (scratch < 9);
+	{ int c_ = (word_ptr != 0u);
+	word_ptr = offset << 2;
+	if (c_) goto store_word; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_840;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 688u;
+	call_arg3 = 1403;
+	result = (uint32_t)-1;
+	goto free_af_weight;
+store_word:
+	word_ptr = call_arg2 + word_ptr;
+	offset = offset + 1;
+	{ int c_ = (offset != value);
+	*(uint32_t *)(uintptr_t)(word_ptr + 0u) = scratch;
+	if (c_) goto pack_byte; }
+	call_arg1 = call_arg1 + 1;
+	if (call_arg1 == offset) {
+		/* Stock dead seed for the L_tisp_s_af_weight VA; the
+		 * compile-time LIFT_XLATE below folds to that symbol. */
+		value = (uint32_t)(0x2030000u);
+		goto call_setter;
+	}
+row_start:
+	offset = call_arg1 * value;
+	src_ptr = offset + stack_buf;
+	offset = call_arg1 * call_arg3;
+	call_arg2 = offset + af_weight;
+	offset = 0;
+	goto pack_byte;
+call_setter:
+	value = (uint32_t)(LIFT_XLATE(value + (uint32_t)1564));
+	scratch = af_weight;
+	{ uint64_t q_ = L_tisp_s_af_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
+	{ int c_ = (value == 0u);
+	result = value;
+	if (c_) goto free_af_weight; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_7f8;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 688u;
+	call_arg3 = 1413;
+free_af_weight:
+	scratch = af_weight;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
+done:
+	return ((uint64_t)offset << 32) | result;
 }
 
 static uint64_t L_tisp_s_ev_start(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -5938,8 +5935,8 @@ static uint64_t L_tisp_g_drc_strength(uint32_t r_a0, uint32_t r_a1, uint32_t r_a
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5947,106 +5944,112 @@ static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t r_a0, uint32_t r_a1, uint
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_g_roi_isra_64__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_ae_g_roi_isra_64__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_ae_g_roi.isra.64: read the 15x15 AE ROI weight map from the
+ * AE backend (tisp_g_aeroi_weight fills 225 u32 words = 900 bytes), pack the
+ * low byte of each word into the stack frame and copy the 225-byte map to
+ * the user buffer in ctrl->value.  The getter's result is returned; a failed
+ * allocation returns -1.  The stock error branch also materialises the
+ * printf format/name/line words in the o32 argument slots; they survive only
+ * as the extra arguments of the following private_kfree() call.
+ */
+static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t ctx, uint32_t call_arg1,
+						    uint32_t call_arg2, uint32_t call_arg3,
+						    uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	*(uint32_t *)(uintptr_t)(sp_base + 256) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 260) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 252) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 248) = r_s0;
-	r_s2 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kmalloc + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	if (r_v0 != 0u) {
-	r_a0 = (uint32_t)(r_v0 + 0u);
-	goto L_4a1c; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2072));
-	r_v0 = 0;
-	r_s1 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_4ae0;
-L_4a1c:
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_g_aeroi_weight + 0))) + 0u)));
-	{ uint64_t q_ = L_tisp_g_aeroi_weight(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	{ int c_ = (r_v0 == 0u);
-	r_a1 = (uint32_t)(0u + 0u);
-	if (c_) goto L_4a98; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_a20 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 824u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1289);
-	r_v0 = 0;
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4ad4;
-L_4a68:
-	r_t1 = (uint32_t)(r_v1 << 2);
-	r_t1 = (uint32_t)(r_a2 + r_t1);
-	r_t1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_t1 + (uint32_t)0));
-	r_t0 = (uint32_t)(r_a0 + r_v1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	*(uint8_t *)(uintptr_t)(r_t0 + (uint32_t)0) = (uint8_t)r_t1;
-	if (c_) goto L_4a68; }
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	{ int c_ = (r_a1 != r_v1);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-	if (c_) goto L_4aa4; }
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4abc;
-L_4a98:
-	r_a3 = (uint32_t)(0u + (uint32_t)60);
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-L_4aa4:
-	r_t0 = (uint32_t)(r_a1 * r_v0);
-	r_a2 = (uint32_t)(r_v1 + r_s0);
-	r_v1 = (uint32_t)((sp_base + 16));
-	r_a0 = (uint32_t)(r_t0 + r_v1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_4a68;
-L_4abc:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)4));
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1192));
-	r_a2 = (uint32_t)(0u + (uint32_t)225);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(0x2000000u);
-L_4ad4:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1048));
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(r_a0, r_a1, r_a2, r_a3);
-L_4ae0:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 260));
-	r_v0 = (uint32_t)(r_s1 + 0u);
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 256));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 252));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 248));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, offset = 0;
+	uint32_t dest_ptr = 0, word = 0;
+	uint32_t roi_weight = 0;
+	uint32_t result = 0;
+	uint32_t ctx_addr = 0;
+
+	(void)csp;
+	call_arg1 = 208;
+	f->saved_s2 = 0;
+	f->saved_ra = 0;
+	f->saved_s1 = 0;
+	f->saved_s0 = 0;
+	ctx_addr = ctx;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
+	if (value != 0) {
+		scratch = value;
+		goto get_roi;
+	}
+	result = (uint32_t)-1;
+	goto done;
+get_roi:
+	roi_weight = value;
+	{ uint64_t q_ = L_tisp_g_aeroi_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
+	result = value;
+	{ int c_ = (value == 0u);
+	call_arg1 = 0;
+	if (c_) goto pack_first_row; }
+	/* Getter failed: the stock error branch loaded the printf name/line
+	 * words into the argument registers and kept them for the kfree call. */
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_a20;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 824u;
+	call_arg3 = 1289;
+	goto free_roi;
+pack_col:
+	word = offset << 2;
+	word = call_arg2 + word;
+	word = *(uint32_t *)(uintptr_t)(word + 0u);
+	dest_ptr = scratch + offset;
+	offset = offset + 1;
+	{ int c_ = (offset != value);
+	*(uint8_t *)(uintptr_t)(dest_ptr + 0u) = (uint8_t)word;
+	if (c_) goto pack_col; }
+	call_arg1 = call_arg1 + 1;
+	{ int c_ = (call_arg1 != offset);
+	offset = call_arg1 * call_arg3;
+	if (c_) goto pack_row; }
+	goto copy_map;
+pack_first_row:
+	call_arg3 = 60;
+	value = 15;
+	offset = call_arg1 * call_arg3;
+pack_row:
+	dest_ptr = call_arg1 * value;
+	call_arg2 = offset + roi_weight;
+	offset = frame_addr + 16;
+	scratch = dest_ptr + offset;
+	offset = 0;
+	goto pack_col;
+copy_map:
+	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+	call_arg1 = frame_addr + 16;
+	call_arg2 = 225;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
+free_roi:
+	scratch = roi_weight;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
+done:
+	return ((uint64_t)offset << 32) | result;
 }
 
-static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * The stock AE zone get handler keeps its 928-byte frame on the heap: the
+ * 16-byte o32 home area, the 15x15 32-bit zone luma buffer and two shadow
+ * register slots the lifted code still saves.
+ */
+struct t21_ae_zone_g_frame {
+	uint32_t home[4];		/* 0x000 */
+	uint32_t zone_luma[225];	/* 0x010: 15x15 AE zone luma values */
+	uint32_t pad;			/* 0x394 */
+	uint32_t saved_s0;		/* 0x398 */
+	uint32_t saved_ra;		/* 0x39c */
+};
+_Static_assert(sizeof(struct t21_ae_zone_g_frame) == 928, "t21_ae_zone_g_frame");
+
+static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(232);
@@ -6054,38 +6057,41 @@ static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t r_a0, uint32_t r_a1
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_zone_g_ctrl_isra_69__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_ae_zone_g_ctrl_isra_69__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_ae_zone_g_ctrl.isra.69: let tisp_g_ae_zone() fill the 15x15
+ * AE zone luma block (225 u32 words = 900 bytes) in the heap frame and copy
+ * it to the user buffer in ctrl->value.  Every path returns 0; the copy result
+ * is ignored as in the stock code.
+ */
+static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t ctx, uint32_t call_arg1,
+							   uint32_t call_arg2, uint32_t call_arg3,
+							   uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_g_ae_zone + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 924) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 920) = r_s0;
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	r_a0 = (uint32_t)((sp_base + 16));
-	{ uint64_t q_ = L_tisp_g_ae_zone(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_to_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(r_a0, r_a1, r_a2, r_a3);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 924));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 920));
-	r_v0 = (uint32_t)(0u + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_zone_g_frame *f = (struct t21_ae_zone_g_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, high = 0;
+	uint32_t zone_buf = 0, ctx_addr = 0;
+
+	(void)csp;
+	f->saved_ra = 0;
+	f->saved_s0 = 0;
+	ctx_addr = ctx;
+	zone_buf = frame_addr + 16;
+	{ uint64_t q_ = L_tisp_g_ae_zone(zone_buf, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; high = (uint32_t)(q_ >> 32); }
+	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+	call_arg1 = zone_buf;
+	call_arg2 = 900;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
+	return ((uint64_t)high << 32) | 0u;
 }
 
-static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -6093,102 +6099,92 @@ static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t r_a0, uint32
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_zone_weight_g_attr_isra_70__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_ae_zone_weight_g_attr_isra_70__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_ae_zone_weight_g_attr.isra.70: let the AE backend getter
+ * (tisp_g_aezone_weight fills 225 u32 words = 900 bytes) fill the heap
+ * buffer, pack the low byte of each weight word into the 15x15 stack map and
+ * copy the 225-byte map to the user buffer in ctrl->value.  The getter's
+ * result is returned; a failed allocation returns -1.  The stock error branch
+ * also materialises the printf format/name/line words in the argument slots;
+ * they survive only as the extra arguments of the following private_kfree().
+ */
+static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t ctx, uint32_t call_arg1,
+								 uint32_t call_arg2, uint32_t call_arg3,
+								 uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	*(uint32_t *)(uintptr_t)(sp_base + 256) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 260) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 252) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 248) = r_s0;
-	r_s2 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kmalloc + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	if (r_v0 != 0u) {
-	r_a0 = (uint32_t)(r_v0 + 0u);
-	goto L_4cdc; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2144));
-	r_v0 = 0;
-	r_s1 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_4da0;
-L_4cdc:
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_g_aezone_weight + 0))) + 0u)));
-	{ uint64_t q_ = L_tisp_g_aezone_weight(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	{ int c_ = (r_v0 == 0u);
-	r_a1 = (uint32_t)(0u + 0u);
-	if (c_) goto L_4d58; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_a20 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 984u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1362);
-	r_v0 = 0;
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4d94;
-L_4d28:
-	r_t1 = (uint32_t)(r_v1 << 2);
-	r_t1 = (uint32_t)(r_a2 + r_t1);
-	r_t1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_t1 + (uint32_t)0));
-	r_t0 = (uint32_t)(r_a0 + r_v1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	*(uint8_t *)(uintptr_t)(r_t0 + (uint32_t)0) = (uint8_t)r_t1;
-	if (c_) goto L_4d28; }
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	{ int c_ = (r_a1 != r_v1);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-	if (c_) goto L_4d64; }
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4d7c;
-L_4d58:
-	r_a3 = (uint32_t)(0u + (uint32_t)60);
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-L_4d64:
-	r_t0 = (uint32_t)(r_a1 * r_v0);
-	r_a2 = (uint32_t)(r_v1 + r_s0);
-	r_v1 = (uint32_t)((sp_base + 16));
-	r_a0 = (uint32_t)(r_t0 + r_v1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_4d28;
-L_4d7c:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)4));
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1192));
-	r_a2 = (uint32_t)(0u + (uint32_t)225);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(0x2000000u);
-L_4d94:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1048));
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(r_a0, r_a1, r_a2, r_a3);
-L_4da0:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 260));
-	r_v0 = (uint32_t)(r_s1 + 0u);
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 256));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 252));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 248));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, offset = 0;
+	uint32_t dest_ptr = 0, word = 0;
+	uint32_t zone_weight = 0;
+	uint32_t result = 0;
+	uint32_t ctx_addr = 0;
+
+	(void)csp;
+	call_arg1 = 208;
+	f->saved_s2 = 0;
+	f->saved_ra = 0;
+	f->saved_s1 = 0;
+	f->saved_s0 = 0;
+	ctx_addr = ctx;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
+	if (value != 0) {
+		scratch = value;
+		goto get_zone_weight;
+	}
+	result = (uint32_t)-1;
+	goto done;
+get_zone_weight:
+	zone_weight = value;
+	{ uint64_t q_ = L_tisp_g_aezone_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
+	result = value;
+	{ int c_ = (value == 0u);
+	call_arg1 = 0;
+	if (c_) goto pack_first_row; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_a20;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 984u;
+	call_arg3 = 1362;
+	goto free_zone_weight;
+pack_col:
+	word = offset << 2;
+	word = call_arg2 + word;
+	word = *(uint32_t *)(uintptr_t)(word + 0u);
+	dest_ptr = scratch + offset;
+	offset = offset + 1;
+	{ int c_ = (offset != value);
+	*(uint8_t *)(uintptr_t)(dest_ptr + 0u) = (uint8_t)word;
+	if (c_) goto pack_col; }
+	call_arg1 = call_arg1 + 1;
+	{ int c_ = (call_arg1 != offset);
+	offset = call_arg1 * call_arg3;
+	if (c_) goto pack_row; }
+	goto copy_map;
+pack_first_row:
+	call_arg3 = 60;
+	value = 15;
+	offset = call_arg1 * call_arg3;
+pack_row:
+	dest_ptr = call_arg1 * value;
+	call_arg2 = offset + zone_weight;
+	offset = frame_addr + 16;
+	scratch = dest_ptr + offset;
+	offset = 0;
+	goto pack_col;
+copy_map:
+	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+	call_arg1 = frame_addr + 16;
+	call_arg2 = 225;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
+free_zone_weight:
+	scratch = zone_weight;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
+done:
+	return ((uint64_t)offset << 32) | result;
 }
 
 static uint64_t L_tisp_g_ae_hist(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -6207,8 +6203,8 @@ static uint64_t L_tisp_g_ae_hist(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, ui
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
+static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -6216,102 +6212,92 @@ static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t r_a0, uint32_t r_
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_af_weight_g_attr_isra_74__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_apical_isp_af_weight_g_attr_isra_74__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM apical_isp_af_weight_g_attr.isra.74: let the AF backend getter
+ * (tisp_g_af_weight fills 225 u32 words = 900 bytes) fill the heap buffer,
+ * pack the low byte of each weight word into the 15x15 stack map and copy the
+ * 225-byte map to the user buffer in ctrl->value.  The getter's result is
+ * returned; a failed allocation returns -1.  The stock error branch also
+ * materialises the printf format/name/line words in the argument slots; they
+ * survive only as the extra arguments of the following private_kfree().
+ */
+static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t ctx, uint32_t call_arg1,
+							    uint32_t call_arg2, uint32_t call_arg3,
+							    uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	*(uint32_t *)(uintptr_t)(sp_base + 256) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 260) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 252) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 248) = r_s0;
-	r_s2 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kmalloc + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	if (r_v0 != 0u) {
-	r_a0 = (uint32_t)(r_v0 + 0u);
-	goto L_4ebc; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2216));
-	r_v0 = 0;
-	r_s1 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_4f80;
-L_4ebc:
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_g_af_weight + 0))) + 0u)));
-	{ uint64_t q_ = L_tisp_g_af_weight(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	{ int c_ = (r_v0 == 0u);
-	r_a1 = (uint32_t)(0u + 0u);
-	if (c_) goto L_4f38; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_a20 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 1020u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1435);
-	r_v0 = 0;
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4f74;
-L_4f08:
-	r_t1 = (uint32_t)(r_v1 << 2);
-	r_t1 = (uint32_t)(r_a2 + r_t1);
-	r_t1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_t1 + (uint32_t)0));
-	r_t0 = (uint32_t)(r_a0 + r_v1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	*(uint8_t *)(uintptr_t)(r_t0 + (uint32_t)0) = (uint8_t)r_t1;
-	if (c_) goto L_4f08; }
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	{ int c_ = (r_a1 != r_v1);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-	if (c_) goto L_4f44; }
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4f5c;
-L_4f38:
-	r_a3 = (uint32_t)(0u + (uint32_t)60);
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_v1 = (uint32_t)(r_a1 * r_a3);
-L_4f44:
-	r_t0 = (uint32_t)(r_a1 * r_v0);
-	r_a2 = (uint32_t)(r_v1 + r_s0);
-	r_v1 = (uint32_t)((sp_base + 16));
-	r_a0 = (uint32_t)(r_t0 + r_v1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_4f08;
-L_4f5c:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)4));
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1192));
-	r_a2 = (uint32_t)(0u + (uint32_t)225);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(0x2000000u);
-L_4f74:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)1048));
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(r_a0, r_a1, r_a2, r_a3);
-L_4f80:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 260));
-	r_v0 = (uint32_t)(r_s1 + 0u);
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 256));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 252));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 248));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t scratch = 0, value = 0, offset = 0;
+	uint32_t dest_ptr = 0, word = 0;
+	uint32_t af_weight = 0;
+	uint32_t result = 0;
+	uint32_t ctx_addr = 0;
+
+	(void)csp;
+	call_arg1 = 208;
+	f->saved_s2 = 0;
+	f->saved_ra = 0;
+	f->saved_s1 = 0;
+	f->saved_s0 = 0;
+	ctx_addr = ctx;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
+	if (value != 0) {
+		scratch = value;
+		goto get_af_weight;
+	}
+	result = (uint32_t)-1;
+	goto done;
+get_af_weight:
+	af_weight = value;
+	{ uint64_t q_ = L_tisp_g_af_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
+	result = value;
+	{ int c_ = (value == 0u);
+	call_arg1 = 0;
+	if (c_) goto pack_first_row; }
+	call_arg1 = (uint32_t)(uintptr_t)oem_str_a20;
+	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 1020u;
+	call_arg3 = 1435;
+	goto free_af_weight;
+pack_col:
+	word = offset << 2;
+	word = call_arg2 + word;
+	word = *(uint32_t *)(uintptr_t)(word + 0u);
+	dest_ptr = scratch + offset;
+	offset = offset + 1;
+	{ int c_ = (offset != value);
+	*(uint8_t *)(uintptr_t)(dest_ptr + 0u) = (uint8_t)word;
+	if (c_) goto pack_col; }
+	call_arg1 = call_arg1 + 1;
+	{ int c_ = (call_arg1 != offset);
+	offset = call_arg1 * call_arg3;
+	if (c_) goto pack_row; }
+	goto copy_map;
+pack_first_row:
+	call_arg3 = 60;
+	value = 15;
+	offset = call_arg1 * call_arg3;
+pack_row:
+	dest_ptr = call_arg1 * value;
+	call_arg2 = offset + af_weight;
+	offset = frame_addr + 16;
+	scratch = dest_ptr + offset;
+	offset = 0;
+	goto pack_col;
+copy_map:
+	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
+	call_arg1 = frame_addr + 16;
+	call_arg2 = 225;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
+free_af_weight:
+	scratch = af_weight;
+	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
+done:
+	return ((uint64_t)offset << 32) | result;
 }
 
 static __always_inline uint32_t t21_awb_absdiff(uint32_t a, uint32_t b)
@@ -10446,8 +10432,29 @@ L_c400:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_s_aeroi_weight__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_tisp_s_aeroi_weight(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * The stock tisp_s_aeroi_weight handler keeps its 936-byte frame on the
+ * heap: the 16-byte o32 argument home area, the 225-word inverted weight
+ * table (8 - roi per zone), the 900-byte block length and three saved
+ * register slots.
+ */
+struct t21_aeroi_weight_frame {
+	uint32_t home[4];		/* 0x000 */
+	uint32_t inv[225];		/* 0x010: 8 - roi per zone */
+	uint32_t size;			/* 0x394: 900 */
+	uint32_t pad;			/* 0x398 */
+	uint32_t saved_s0;		/* 0x39c */
+	uint32_t saved_s1;		/* 0x3a0 */
+	uint32_t saved_ra;		/* 0x3a4 */
+};
+_Static_assert(sizeof(struct t21_aeroi_weight_frame) == 936, "t21_aeroi_weight_frame");
+
+static uint64_t L_tisp_s_aeroi_weight__body(uint32_t roi_addr, uint32_t unused1,
+					   uint32_t unused2, uint32_t call_word3,
+					   uint32_t csp, uint32_t *frame);
+static uint64_t L_tisp_s_aeroi_weight(uint32_t roi_addr, uint32_t unused1,
+				     uint32_t unused2, uint32_t call_word3,
+				     uint32_t csp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(234);
@@ -10455,63 +10462,52 @@ static uint64_t L_tisp_s_aeroi_weight(uint32_t r_a0, uint32_t r_a1, uint32_t r_a
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_tisp_s_aeroi_weight__body(r_a0, r_a1, r_a2, r_a3, csp, frame);
+	q_ = L_tisp_s_aeroi_weight__body(roi_addr, unused1, unused2, call_word3, csp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
 
-static uint64_t L_tisp_s_aeroi_weight__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/*
+ * OEM tisp_s_aeroi_weight: build the inverted AE ROI weight table (8 - roi
+ * per zone) in the heap frame, copy the incoming ROI weights and the
+ * inverted copy into the main tparams AE blocks (scene_roi_weight at 28672
+ * and the stock scene_roui_weight address resolved by LIFT_XLATE) and hand
+ * both arrays plus their 900-byte length to tisp_ae_param_array_set().
+ */
+static uint64_t L_tisp_s_aeroi_weight__body(uint32_t roi_addr, uint32_t unused1,
+					   uint32_t unused2, uint32_t call_word3,
+					   uint32_t csp, uint32_t *frame)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u + (uint32_t)900);
-	r_a2 = (uint32_t)(0u + (uint32_t)8);
-	*(uint32_t *)(uintptr_t)(sp_base + 924) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 916) = r_v0;
-	*(uint32_t *)(uintptr_t)(sp_base + 932) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 928) = r_s1;
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(0u + 0u);
-	r_v1 = (uint32_t)(0u + (uint32_t)900);
-L_3045c:
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_a0 = (uint32_t)(r_a1 + r_v0);
-	r_a1 = (uint32_t)(r_s0 + r_v0);
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)0));
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4);
-	r_a1 = (uint32_t)(r_a2 - r_a1);
-	{ int c_ = (r_v0 != r_v1);
-	*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)0) = r_a1;
-	if (c_) goto L_3045c; }
-	r_a0 = (uint32_t)(0x14000000u);
-	r_s1 = (uint32_t)(0xe0000000u);
-	r_a1 = (uint32_t)(r_s0 + 0u);
-	r_s1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)&memcpy) + 0u)));
-	r_a0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tparams + 0))) + 28672u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)900);
-	r_v0 = (uint32_t)(uintptr_t)memcpy((void *)(uintptr_t)r_a0, (const void *)(uintptr_t)r_a1, r_a2);
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 916));
-	r_a0 = (uint32_t)(0x14000000u);
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_a0 = (uint32_t)(LIFT_XLATE(r_a0 + (uint32_t)30412));
-	r_v0 = (uint32_t)(uintptr_t)memcpy((void *)(uintptr_t)r_a0, (const void *)(uintptr_t)r_a1, r_a2);
-	r_a1 = (uint32_t)(r_s0 + 0u);
-	r_s0 = (uint32_t)(0x2030000u);
-	r_a2 = (uint32_t)((sp_base + 916));
-	r_s0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_param_array_set + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u + (uint32_t)18);
-	{ uint64_t q_ = L_tisp_ae_param_array_set(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_a2 = (uint32_t)((sp_base + 916));
-	r_a0 = (uint32_t)(0u + (uint32_t)17);
-	{ uint64_t q_ = L_tisp_ae_param_array_set(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 932));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 928));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 924));
-	r_v0 = (uint32_t)(0u + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_aeroi_weight_frame *f = (struct t21_aeroi_weight_frame *)(uintptr_t)frame;
+	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
+	uint32_t *size_ptr = &f->size;
+	uint32_t offset = 0;
+	uint32_t limit = 900;
+	uint32_t dst_addr, src_addr, weight, inverted;
+
+	(void)unused1;
+	(void)unused2;
+	(void)csp;
+	f->saved_s0 = 0;
+	*size_ptr = 900;
+	f->saved_ra = 0;
+	f->saved_s1 = 0;
+	do {
+		dst_addr = frame_addr + 16 + offset;
+		src_addr = roi_addr + offset;
+		weight = *(const uint32_t *)(uintptr_t)src_addr;
+		offset += 4;
+		inverted = 8 - weight;
+		*(uint32_t *)(uintptr_t)dst_addr = inverted;
+	} while (offset != limit);
+	memcpy(tparams + 28672, (const void *)(uintptr_t)roi_addr, 900);
+	memcpy((void *)(uintptr_t)LIFT_XLATE(0x14000000u + 30412u),
+	       (const void *)(uintptr_t)(frame_addr + 16), *size_ptr);
+	(void)L_tisp_ae_param_array_set(18, roi_addr, (uint32_t)(uintptr_t)size_ptr,
+					call_word3, frame_addr);
+	(void)L_tisp_ae_param_array_set(17, frame_addr + 16, (uint32_t)(uintptr_t)size_ptr,
+					call_word3, frame_addr);
+	return 0;
 }
 
 static uint64_t L_tisp_s_aezone_weight(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -10714,17 +10710,24 @@ static noinline uint64_t L_tisp_ae_param_array_set(uint32_t id, uint32_t src, ui
 	return 0;
 }
 
-static uint64_t L_tisp_g_adr_str_internal(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_g_adr_str_internal: store the current ADR strength (adr_ratio)
+ * through the caller's output pointer and return it in the low word of the
+ * 64-bit result (the stock high word stays zero).  The remaining o32 argument
+ * words and csp are unused by the stock code.
+ */
+static uint64_t L_tisp_g_adr_str_internal(uint32_t out_addr, uint32_t unused1,
+					  uint32_t unused2, uint32_t unused3,
+					  uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x14040000u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&adr_ratio + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)0) = r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t strength = (uint32_t)adr_ratio;
+
+	(void)unused1;
+	(void)unused2;
+	(void)unused3;
+	(void)csp;
+	*(uint32_t *)(uintptr_t)out_addr = strength;
+	return (uint64_t)strength;
 }
 
 static uint64_t L_tisp_g_aeroi_weight(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
