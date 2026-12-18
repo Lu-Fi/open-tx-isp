@@ -6896,12 +6896,12 @@ int32_t private_mutex_unlock(struct mutex *lock);
 static struct lock_class_key t40_mutex_key;   /* stands for the OEM .sbss lock key of the mutex inits */
 void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key);
 int private_i2c_get_adapter(int nr);
-int32_t private_i2c_put_adapter(void);
+int32_t private_i2c_put_adapter(struct i2c_adapter *adap);
 int32_t private_i2c_new_device(uintptr_t adapter, uintptr_t board);
 void private_i2c_unregister_device(uintptr_t client);
-int32_t private_try_module_get(void);
+int32_t private_try_module_get(struct module *mod);
 int32_t private_request_module(int32_t wait, const char *fmt, ...);
-int32_t private_module_put(void);
+int32_t private_module_put(struct module *mod);
 int32_t private_init_completion(struct completion *completion);
 int32_t private_complete(uintptr_t a0);
 int private_wait_for_completion_interruptible(uintptr_t a0);
@@ -6937,7 +6937,7 @@ int32_t * private_ktime_set(int32_t *ktime_out, int32_t sec, int32_t nsec);
 int32_t * private_set_current_state(int32_t state);
 int32_t private_schedule_hrtimeout(ktime_t *expires, int mode);
 int32_t private_schedule_work(int32_t arg);
-int32_t private_do_gettimeofday(void);
+int32_t private_do_gettimeofday(struct timeval *tv);
 int32_t* pop_buffer_fifo(uintptr_t a0);
 int64_t tx_isp_vic_index_cal(uintptr_t a0, uint32_t a1);
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3);
@@ -7011,7 +7011,7 @@ int32_t tx_isp_osd_g_attr_isra_36(uint32_t a0, uintptr_t a1);
 int32_t tx_isp_single_osd_g_attr_isra_37(uint32_t a0, uintptr_t a1);
 int32_t tx_isp_draw_g_attr_isra_38(uint32_t a0, uintptr_t a1);
 int32_t tx_isp_ae_g_explist_isra_56(uint32_t a0, uintptr_t a1);
-int64_t isp_frame_done_wait(uint32_t a0, uint32_t a1, uintptr_t a2, uint32_t a3);
+int32_t isp_frame_done_wait(uint32_t a0, uint32_t a1, uintptr_t a2, uint32_t a3);
 int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4);
 int32_t tx_isp_core_ops_g_ctrl(uint32_t arg1, int32_t* arg2, int32_t* arg3);
 int32_t isp_core_tunning_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
@@ -7510,7 +7510,7 @@ int32_t tisp_gib_tool_2_real(int32_t arg1);
 int32_t tisp_gib_interp_by_gain(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_gib_blc_value_to_self_gain(int32_t arg1);
 int32_t tisp_gib_calc_digital_gain(int32_t arg1);
-int64_t tisp_gib_interp_by_ir(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force);
+int32_t tisp_gib_interp_by_ir(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force);
 int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1);
 int32_t tisp_gib_a_gian_update(uint32_t a0, uint32_t a1);
 int32_t tisp_gib_dn_params_refresh(uint32_t a0);
@@ -29303,10 +29303,10 @@ int private_i2c_get_adapter(int nr)
     return i2c_get_adapter(nr);
 }
 
-/* OEM private_i2c_put_adapter (ko 0x444) */
-int32_t private_i2c_put_adapter(void)
+/* OEM private_i2c_put_adapter (ko 0x444): tail call to i2c_put_adapter (openimp #1529; the lift put NULL) */
+int32_t private_i2c_put_adapter(struct i2c_adapter *adap)
 {
-    i2c_put_adapter(NULL);
+    i2c_put_adapter(adap);
     return 0;
 }
 
@@ -29326,10 +29326,10 @@ void private_i2c_unregister_device(uintptr_t client)
 /* The lift dropped the GPIO-number parameter: the baseline body passes zero to
  * gpio_to_desc() (the OEM wrapper forwarded its argument).  Keep the zero so
  * the thunk stays bit-exact. */
-/* OEM private_try_module_get (ko 0x4f8) */
-int32_t private_try_module_get(void)
+/* OEM private_try_module_get (ko 0x4f8): tail call to try_module_get (openimp #1529; the lift got NULL) */
+int32_t private_try_module_get(struct module *mod)
 {
-    return try_module_get(NULL);
+    return try_module_get(mod);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000508 origin=model_output original=private_request_module */
@@ -29350,10 +29350,10 @@ int32_t private_request_module(int32_t wait, const char *fmt, ...)
     return ret;
 }
 
-/* OEM private_module_put (ko 0x554) */
-int32_t private_module_put(void)
+/* OEM private_module_put (ko 0x554): tail call to module_put (openimp #1529; the lift put NULL) */
+int32_t private_module_put(struct module *mod)
 {
-    module_put(NULL);
+    module_put(mod);
     return 0;
 }
 
@@ -29726,11 +29726,11 @@ int32_t private_schedule_work(int32_t arg)
     return queue_work_on(2, system_wq, (struct work_struct *)arg);
 }
 
-/* OEM private_do_gettimeofday (ko 0xa74) */
-int32_t private_do_gettimeofday(void)
+/* OEM private_do_gettimeofday (ko 0xa74): tail call to do_gettimeofday on the caller's timeval
+ * (openimp #1529; the lift filled a local, so tv_frame_* never changed) */
+int32_t private_do_gettimeofday(struct timeval *tv)
 {
-    struct timeval tv;
-    do_gettimeofday(&tv);
+    do_gettimeofday(tv);
     return 0;
 }
 
@@ -39413,9 +39413,11 @@ int32_t tx_isp_ae_g_explist_isra_56(uint32_t bank, uintptr_t user_addr)
  * ISP cond of channel 0 instead of the VIC one (then a stale VIC cond ends the wait at once);
  * here every leg clears the cond it waits for.  The lift kept one u32 counter and a hand-made
  * wait queue layout and was never reached with a woken queue (the frame-done event was an
- * unresolved jalr in ispcore_irqstatus_func).
+ * unresolved jalr in ispcore_irqstatus_func).  Returns int like the OEM (openimp #1458).  The
+ * NULL count check is ours (both callers pass a stack counter); vinum >= 2 (tuning ioctl value)
+ * returns -EINVAL here, the OEM takes any vinum != 0 as channel 1 and reads cnt[vinum].
  */
-int64_t isp_frame_done_wait(uint32_t bank, uint32_t timeout, uintptr_t cnt_out, uint32_t use_vic)
+int32_t isp_frame_done_wait(uint32_t bank, uint32_t timeout, uintptr_t cnt_out, uint32_t use_vic)
 {
 	uint32_t *cond;
 	wait_queue_head_t *wq;
@@ -40421,10 +40423,9 @@ int32_t* isp_core_tuning_init(uint32_t dev)
 /* OEM isp_core_tuning_deinit (ko 0xce6c) */
 void isp_core_tuning_deinit(int32_t tuning_addr)
 {
-    /* OEM: kfree(tuning) - the 132-byte object from isp_core_tuning_init; the lift freed NULL */
-    if (!regtrace_is_kernel_ptr((void *)(uintptr_t)tuning_addr))
-        return;
-    private_kfree((void *)(uintptr_t)tuning_addr);
+    /* OEM 0xcefc: kfree(tuning) when non-NULL - the 132-byte object from isp_core_tuning_init (openimp #1460) */
+    if (tuning_addr)
+        private_kfree((void *)(uintptr_t)tuning_addr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ce8c origin=model_output original=isp_core_tuning_clear */
@@ -60196,7 +60197,7 @@ static void t40_gib_ir_mix(uint8_t *r, const uint8_t *t, const uint32_t up[4], c
 }
 
 /* OEM 0x36110: DEIR matrix by IR level, 3 thresholds sets A/B/C (tool +150..+156) */
-int64_t tisp_gib_interp_by_ir(uint32_t s, uint32_t gain_a, uint32_t ir, uint32_t gain_b, uint32_t force)
+int32_t tisp_gib_interp_by_ir(uint32_t s, uint32_t gain_a, uint32_t ir, uint32_t gain_b, uint32_t force)
 {
 	static const uint32_t A[4] = { 584, 650, 716, 842 }, B[4] = { 386, 452, 518, 812 },
 			      C[4] = { 188, 254, 320, 782 };
@@ -60204,13 +60205,15 @@ int64_t tisp_gib_interp_by_ir(uint32_t s, uint32_t gain_a, uint32_t ir, uint32_t
 	uint32_t i = s ? 1 : 0, old = T40_GIB_IR[i], d, t150, t152, t154, t156;
 	int32_t span;
 
-	if (!t || !r)
-		return -1;
 	d = old < ir ? ir - old : old - ir;
 	if (t40_gib_ir_mode[i] == 0)
 		return 1;
 	if (!d && !force)
 		return 1;	/* OEM never stores ir into gib_IR here */
+	/* OEM 0x35d84 returns 1 above before it touches the tables (openimp #1458); ours keeps the
+	 * NULL check (tables not allocated yet) after those returns, where the OEM would fault */
+	if (!t || !r)
+		return -1;
 	t150 = T40_GIB_U16(t, 150);
 	t152 = T40_GIB_U16(t, 152);
 	t154 = T40_GIB_U16(t, 154);
@@ -67131,18 +67134,112 @@ main_params:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004194c origin=model_output original=tisp_wdr_get_data */
+/* OEM 0x419dc (openimp #1527): unpack the WDR statistics DMA block of one frame (a0 = 6144-byte buffer,
+ * a1 = channel) into the WDR state: 450 packed 24-bit block sums (6 words -> 8 values), split into the long
+ * and short exposure sums by (index / 15) & 1, the short-exposure max values and long-exposure rates, the
+ * 40 x 4 short histogram, and (stat_en of the channel = tool byte 0x522) the 2 x 3 x 256 21-bit RGB
+ * histograms; everything is copied into main_wdr_used_para (+0xac0 .. +0x2bc8).  The "last" values are
+ * cleared before they are saved, as in the OEM, so the frame average halves the new value. */
 int32_t tisp_wdr_get_data(int32_t *arg1, int32_t arg2)
 {
-    return 0;
+    const uint32_t *in = (const uint32_t *)arg1, *p;
+    uint32_t *sum = (uint32_t *)wdr_sum_block, *o, *hr, *hg, *hb;
+    int32_t *ms = (int32_t *)maxvalue_short, *msl = (int32_t *)maxvalue_short_last;
+    int32_t *rl = (int32_t *)rate_long, *rll = (int32_t *)rate_long_last;
+    uint32_t *sl = (uint32_t *)sum_block_long, *ss = (uint32_t *)sum_block_short;
+    uint32_t *hs = (uint32_t *)hist_short;
+    uint8_t *used;
+    uint32_t i, nl, ns, w0, w1, w2, w3, w4, w5;
+    int k;
+
+    memset(sum, 0, 1800);
+    memset(msl, 0, 16);
+    memset(rll, 0, 8);
+    memset(ms, 0, 16);
+    memset(rl, 0, 8);
+    memset(sl, 0, 900);
+    memset(ss, 0, 900);
+    memset(hs, 0, 640);
+    memcpy(msl, ms, 16);
+    memcpy(rll, rl, 8);
+    stat_en[arg2] = *(uint8_t *)(main_wdr_tool_para + 0x522);
+
+    /* 450 sums of 24 bits, packed 8 per 6 words; the last group holds two */
+    for (o = sum, p = in;; o += 8, p += 6) {
+        w0 = p[0]; w1 = p[1]; w2 = p[2]; w3 = p[3]; w4 = p[4]; w5 = p[5];
+        o[0] = w0 & 0xffffff;
+        o[1] = ((w1 & 0xffff) << 8) | (w0 >> 24);
+        if (o + 8 == sum + 456)
+            break;
+        o[2] = ((w2 & 0xff) << 16) | (w1 >> 16);
+        o[3] = w2 >> 8;
+        o[4] = w3 & 0xffffff;
+        o[5] = ((w4 & 0xffff) << 8) | (w3 >> 24);
+        o[6] = ((w5 & 0xff) << 16) | (w4 >> 16);
+        o[7] = w5 >> 8;
+    }
+    for (i = 0, nl = 0, ns = 0; i < 450; i++) {
+        if (((i / 15) & 1) == 0)
+            sl[nl++] = sum[i];
+        else
+            ss[ns++] = sum[i];
+    }
+
+    ms[0] = in[338] & 0xfff;
+    ms[1] = (in[338] >> 16) & 0xfff;
+    ms[2] = in[339] & 0xfff;
+    ms[3] = (in[339] >> 16) & 0xfff;
+    rl[0] = in[340] & 0x7fffff;
+    rl[1] = in[341] & 0x7fffff;
+
+    /* 40 x 3 words -> 4 values: bytes 0-2, 3-5, 6-8, and the word at byte 8 >> 8 (OEM lwl/lwr pair) */
+    for (o = hs, p = in + 342; p != in + 462; p += 3, o += 4) {
+        w0 = p[0]; w1 = p[1]; w2 = p[2];
+        o[0] = w0 & 0xffffff;
+        o[1] = ((w1 & 0xffff) << 8) | (w0 >> 24);
+        o[2] = ((w2 & 0xff) << 16) | (w1 >> 16);
+        o[3] = w2 >> 8;
+    }
+
+    if (stat_en[arg2] == 1) {
+        for (k = 0; k < 2; k++) {
+            hr = (uint32_t *)(k ? main_wdr_hist_R1 : main_wdr_hist_R0);
+            hg = (uint32_t *)(k ? main_wdr_hist_G1 : main_wdr_hist_G0);
+            hb = (uint32_t *)(k ? main_wdr_hist_B1 : main_wdr_hist_B0);
+            for (p = in + 462 + k * 512, i = 0; i < 256; i++, p += 2) {
+                hr[i] = p[0] & 0x1fffff;
+                hg[i] = ((p[1] << 11) | (p[0] >> 21)) & 0x1fffff;
+                hb[i] = (p[1] >> 10) & 0x1fffff;
+            }
+        }
+    }
+
+    used = (uint8_t *)main_wdr_used_para;
+    memcpy(used + 0xac0, (void *)main_wdr_hist_R0, 1024);
+    memcpy(used + 0xec0, (void *)main_wdr_hist_G0, 1024);
+    memcpy(used + 0x12c0, (void *)main_wdr_hist_B0, 1024);
+    memcpy(used + 0x16c0, (void *)main_wdr_hist_R1, 1024);
+    memcpy(used + 0x1ac0, (void *)main_wdr_hist_G1, 1024);
+    memcpy(used + 0x1ec0, (void *)main_wdr_hist_B1, 1024);
+    if (wdr_frm_num != 0) {
+        for (k = 0; k < 4; k++)
+            ms[k] = (ms[k] + msl[k]) / 2;
+        rl[0] = (rl[0] + rll[0]) / 2;
+        rl[1] = (rl[1] + rll[1]) / 2;
+    }
+    memcpy(used + 0x24a8, ms, 16);
+    memcpy(used + 0x24b8, rl, 8);
+    memcpy(used + 0x24c0, sl, 900);
+    memcpy(used + 0x2844, ss, 900);
+    return (int32_t)(uintptr_t)memcpy(used + 0x2bc8, hs, 640);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000041ee4 origin=fragment_seed original=tisp_wdr_main_interrupt_static */
 /*
  * WDR main-frame interrupt: drop the dcache lines of the WDR main statistics
  * buffer selected by the WDR bank register, then queue event 15 (main-frame
- * done) with no payload.  The lift's tisp_wdr_get_data() call sits on a
- * constant-returning stub under REGTRACE_KERNEL_TREE_BUILD and therefore does
- * not survive into the machine code.
+ * done) with no payload; tisp_wdr_get_data() unpacks the buffer first
+ * (OEM order).
  */
 int32_t tisp_wdr_main_interrupt_static(void)
 {
@@ -75229,15 +75326,18 @@ int64_t tisp_bcsh_Tccm_RGBYUV(uintptr_t out_addr, uintptr_t m1_addr, uintptr_t m
 }
 
 /* OEM tisp_bcsh_para2reg: converts one 9-word BCSH parameter matrix to the
- * packed 14-bit register form; the converted last word is also the return
- * value, like the OEM v0. */
+ * register form (negative words as 14-bit two's complement, like
+ * tx_isp_t40_bcsh.h); the converted last word is also the return value,
+ * like the OEM v0. */
 int32_t tisp_bcsh_para2reg(int32_t *reg, int32_t *para)
 {
     int32_t value;
     int32_t *end = para + 9;
 
     do {
-        value = *para & 0x3fff;
+        value = *para;
+        if (value < 0)              /* OEM 0x6a56c bgez: only negative values are cut to 14 bits (openimp #1460) */
+            value &= 0x3fff;
         *reg = value;
         reg++;
         para++;
@@ -82108,8 +82208,7 @@ int64_t ispcore_irqstatusSec_func(uintptr_t core)
     uint32_t fill;
 
     if (*vb_state == 2) {
-        /* private_do_gettimeofday is declared (void); the OEM call passes a timeval pointer */
-        ((int32_t (*)(void *))(void *)private_do_gettimeofday)(&t40_tv_frame_end[1]); /* T40-LAYOUT: OEM tv_frame_* */
+            ((int32_t (*)(void *))(void *)private_do_gettimeofday)(&t40_tv_frame_end[1]); /* T40-LAYOUT: OEM tv_frame_* */
         *vb_state = 3;
     }
 
