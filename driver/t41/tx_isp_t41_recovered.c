@@ -64609,7 +64609,8 @@ int ispcore_frame_channel_freebufs(struct t41_core_pad *pad) {
             __private_spin_lock_irqsave((uint32_t)(uintptr_t)&channel->lock,
                                         (uintptr_t)&flags);
 
-            if (channel->output_index < 3 &&
+            /* stock 0x705bc slti: signed compare (openimp #1459) */
+            if ((int32_t)channel->output_index < 3 &&
                 t41_msca_freebufs_fifo_clear > 0)
                 tisp_channel_main_fifo_clear(channel->index);
 
