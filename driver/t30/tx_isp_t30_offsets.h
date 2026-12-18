@@ -186,4 +186,13 @@
 #define T30_NCUD_RESET_CNT	0x1c8
 #define T30_NCU_ENTRY_ADDR	0x08	/* NCU fifo entry: buffer address after the list link */
 
+/* AWB object: low end of the colour-temperature range (awb_range_low) */
+#define T30_AWB_RANGE_LOW_CT100	0xed0	/* u32 colour temperature * 100 */
+#define T30_AWB_RANGE_LOW_RGAIN	0xed8	/* u16 0xffff / r/g at that CT */
+#define T30_AWB_RANGE_LOW_BGAIN	0xeda	/* u16 0xffff / b/g at that CT */
+
+/* vin module (video_input_cmd_show) */
+#define T30_VINM_VIN	0xd8	/* module -> vin object */
+#define T30_VIN_STATE	0xf4	/* vin state, >= 4 when streaming */
+
 #endif
