@@ -39905,10 +39905,10 @@ int32_t tisp_wdr_deinit(uint32_t chan_id)
     static const unsigned int owned_offsets[] = { 16, 20, 24, 4 };
     unsigned int i;
 
-    if (chan_id >= ARRAY_SIZE(wdr_info))
-        return -EINVAL;
-
-    info = (uint8_t *)(uintptr_t)wdr_info[chan_id];
+    /* openimp #1457: stock wdr_info is one word, freed unchecked as wdr_info[channel]; the histogram
+     * buffers and hooks are released and 0 returned for every channel.  wdr_info[1] backs ysp_info here,
+     * so only channel 0 has a WDR slot. */
+    info = chan_id == 0 ? (uint8_t *)(uintptr_t)wdr_info[0] : NULL;
     if (info) {
         /* WDR statistics DMA enable (tisp_wdr_init: 0x6030 = 3) off before
          * its kmalloc'd target (info + 4) is freed. */
@@ -39923,7 +39923,7 @@ int32_t tisp_wdr_deinit(uint32_t chan_id)
         }
         *(uint32_t *)(void *)(info + 8) = 0;
         private_kfree(info);
-        wdr_info[chan_id] = 0;
+        wdr_info[0] = 0;
     }
 
     for (i = 0; i < ARRAY_SIZE(histograms); ++i) {
@@ -55834,10 +55834,9 @@ int32_t tisp_clm_deinit(uint32_t a0)
     t41_heapwatch_mark("tisp_clm_deinit");
     uint8_t *info;
 
-    if (a0 != 0)
-        return -EINVAL;
-
-    info = (uint8_t *)(uintptr_t)clm_info;
+    /* openimp #1457: stock frees clm_info[channel] unchecked, clears the hooks and returns 0 for every
+     * channel; ours keeps one CLM state (channel 0, stored in blc_info[1]), channel != 0 has no slot. */
+    info = a0 == 0 ? (uint8_t *)(uintptr_t)clm_info : NULL;
     if (info) {
         private_kfree(info);
         clm_info = 0;
@@ -56679,11 +56678,10 @@ int32_t tisp_ccm_deinit(uint32_t a0)
     t41_heapwatch_mark("tisp_ccm_deinit");
     uint8_t *info;
 
-    if (a0 != 0)
-        return -EINVAL;
-
+    /* openimp #1457: stock frees ccm_info[channel] unchecked, clears the hooks and returns 0 for every
+     * channel; ours keeps one CCM state (channel 0, stored in gamma_info[1]), channel != 0 has no slot. */
     mutex_lock(&t41_ccm_lock);
-    info = (uint8_t *)(uintptr_t)ccm_info;
+    info = a0 == 0 ? (uint8_t *)(uintptr_t)ccm_info : NULL;
     if (info) {
         private_kfree(info);
         ccm_info = 0;
@@ -58807,9 +58805,6 @@ int32_t tisp_tmo_deinit(uint32_t chan_id)
     };
     unsigned int i;
 
-    if (chan_id >= 2)
-        return -EINVAL;
-
     t41_tmo_stream_stop();
     mutex_lock(&t41_tmo_map_lock);
     t41_tmo_state.ready = -1;
@@ -58821,7 +58816,9 @@ int32_t tisp_tmo_deinit(uint32_t chan_id)
         }
     }
 
-    info = (uint8_t *)(uintptr_t)tmo_info[chan_id];
+    /* openimp #1457: stock frees tmo_info[channel] unchecked and returns 0 for every channel; a slot
+     * outside tmo_info is skipped (stock reads the next .bss object there). */
+    info = chan_id < ARRAY_SIZE(tmo_info) ? (uint8_t *)(uintptr_t)tmo_info[chan_id] : NULL;
     if (info) {
         static const unsigned int owned_offsets[] = { 8, 4, 12, 20 };
 
