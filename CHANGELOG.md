@@ -30,6 +30,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `driver/t30`: `sensor_set_mode` (structured, no gotos; the OEM reuses the first argument for the core pointer, kept as the `core` parameter; named views for the core and sensor-attribute words), `sharpening_initialize` (named row accessor), `flash_processing`, `tx_isp_t30_core_direct_report` + `tx_isp_t30_ispcore_stream_off` (frame DMA writer registers named after the vendor SDK), `tx_isp_ncu_show`, `isp_info_show` (stab fields via `offsetof`, `m->private`). `check-soc t30` 860 SAME.
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
+## 2026-12-18: T41 tisp_tstp_reg_cfg writes the stock pipeline-top values (openimp #1520)
+
+- `driver/t41`: the lifted `tisp_tstp_reg_cfg` wrote a stale `a1` (the value of the previous call) to 22 of the 31 pipeline-top registers 0x60000..0x600a8 (every word field and 0x60010/0x60020) and lost the mask of 0x60004 (same lift defect as T40 #142). Hand-translated from stock tx-isp-t41.ko a7149dfe 0x63d00 into `t41_tstp_regs()` (`tx_isp_t41_tstp.h`); returns the tail-call result like stock. Runs at boot (`tisp_tstp_init`) and in `tisp_tstp_param_array_set`.
+- Proof: Unicorn oracle `tools/ko_emu/oracle_t41_tstp_1520.py` stock vs our compiled object, 2004 blocks, 0 mismatches (unmodified code: 204/204 mismatch). check-soc t41: 1484 SAME, only `tisp_tstp_reg_cfg` DIFF. Guard `t41_tstp_1520_check` (frozen stock table, 5/5 mutations caught, fails on the old code). Host only; device register dump owed.
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
 ## 2026-12-18: T23 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
