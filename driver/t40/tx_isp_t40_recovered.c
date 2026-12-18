@@ -31770,6 +31770,12 @@ struct t40_vic_regs_view {
  * the instruction stream, so the cast is intentional and not lift noise.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002b18 origin=model_output original=tx_vic_enable_irq */
+/* VIC interrupt registers (bank per VIC at irq_index << 16): mask words (a set bit masks the source, see the frame
+ * done / frame start note below) and the two words written with all ones before unmasking */
+#define T40_VIC_IRQ_MASK0   0x1e8
+#define T40_VIC_IRQ_MASK1   0x1ec
+#define T40_VIC_IRQ_CLR0    0x1f0
+#define T40_VIC_IRQ_CLR1    0x1f4
 void tx_vic_enable_irq(int32_t irq_index)
 {
     uintptr_t subdev = (uintptr_t)dump_vsd;
@@ -31812,15 +31818,15 @@ void tx_vic_enable_irq(int32_t irq_index)
             volatile void __iomem *irq_regs = regs + off;
 
             if (regtrace_enable_vic_irq_ack_filter) {
-                writel(0xffffffffU, irq_regs + 0x1f0);
-                writel(0xffffffffU, irq_regs + 0x1f4);
+                writel(0xffffffffU, irq_regs + T40_VIC_IRQ_CLR0);
+                writel(0xffffffffU, irq_regs + T40_VIC_IRQ_CLR1);
                 wmb();
                 /* frame done (bit 0), + frame start (bit 4, #505) on VIC0/VIC1 where the vendor ISR queues the fs works */
-                writel((READ_ONCE(t40_vic_fs_irq) && irq_index < 2) ? 0xffffffeeU : 0xfffffffeU, irq_regs + 0x1e8);
-                writel(0xfffffffcU, irq_regs + 0x1ec);
+                writel((READ_ONCE(t40_vic_fs_irq) && irq_index < 2) ? 0xffffffeeU : 0xfffffffeU, irq_regs + T40_VIC_IRQ_MASK0);
+                writel(0xfffffffcU, irq_regs + T40_VIC_IRQ_MASK1);
             } else {
-                writel(0U, irq_regs + 0x1e8);
-                writel(0U, irq_regs + 0x1ec);
+                writel(0U, irq_regs + T40_VIC_IRQ_MASK0);
+                writel(0U, irq_regs + T40_VIC_IRQ_MASK1);
             }
         }
 
@@ -31990,29 +31996,34 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
  * planes), 0x32c.. the NV12 UV addresses, 0x300 = enable | frames << 16 (8+ frames: 8) | 0x20 | format.  The lift read
  * the three stack arguments from zeroed locals (format 0, 0 frames, DMA address 0) and scaled the slot offset by 4
  * (uintptr_t * arithmetic): the first call oopsed on vic + vinum * 0x60 * 4 + 0x114. */
-int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
+/* VIC device: +0xe8 register base; per-sensor slots of 0x60 bytes with the frame width / height at +0x114 / +0x118 */
+#define T40_VIC_SD_REGS       0xe8
+#define T40_VIC_SLOT_STRIDE   0x60
+#define T40_VIC_SLOT_WIDTH    0x114
+#define T40_VIC_SLOT_HEIGHT   0x118
+int64_t vic_mdma_enable(uintptr_t vic_addr, uint32_t index, uint32_t unused, uint32_t wdr, uint32_t buf_num, uint32_t buf_phys, uint32_t fmt_arg)
 {
-    uintptr_t vic = a0, slot = a0 + a1 * 0x60;
-    uint32_t w = *(uint32_t *)(slot + 0x114), h = *(uint32_t *)(slot + 0x118);
-    uint32_t fmt = (uint8_t)arg6, num = arg4, pa = arg5;
+    uintptr_t vic = vic_addr, slot = vic_addr + index * T40_VIC_SLOT_STRIDE;
+    uint32_t w = *(uint32_t *)(slot + T40_VIC_SLOT_WIDTH), h = *(uint32_t *)(slot + T40_VIC_SLOT_HEIGHT);
+    uint32_t fmt = (uint8_t)fmt_arg, num = buf_num, pa = buf_phys;
     uint32_t line = fmt == 7 ? w : w << 1;
     uint32_t p = line * h;                                  /* one plane */
     volatile uint32_t *r;
 
-    (void)a2;
-    r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + ((uint32_t)tx_isp_vic_index_cal(vic, a1) << 16));
+    (void)unused;
+    r = (volatile uint32_t *)(*(uintptr_t *)(vic + T40_VIC_SD_REGS) + ((uint32_t)tx_isp_vic_index_cal(vic, index) << 16));
     vic_mdma_ch0_set_buff_index = 4;
     vic_mdma_ch1_set_buff_index = 4;
     vic_mdma_bypass_onoff = 1;
     vic_mdma_ch0_sub_get_num = num;
-    if (a3)
+    if (wdr)
         vic_mdma_ch1_sub_get_num = num;
     r[0x308 / 4] = 1;
-    r[0x304 / 4] = *(uint32_t *)(slot + 0x114) << 16 | *(uint32_t *)(slot + 0x118);
+    r[0x304 / 4] = *(uint32_t *)(slot + T40_VIC_SLOT_WIDTH) << 16 | *(uint32_t *)(slot + T40_VIC_SLOT_HEIGHT);
     r[0x310 / 4] = line;
     r[0x314 / 4] = line;
     r[0x318 / 4] = pa;
-    if (a3) {                                               /* WDR: ch0 even planes, ch1 odd planes */
+    if (wdr) {                                               /* WDR: ch0 even planes, ch1 odd planes */
         r[0x31c / 4] = pa + 2 * p;
         r[0x320 / 4] = pa + 4 * p;
         r[0x324 / 4] = pa + 6 * p;
@@ -45111,13 +45122,13 @@ fs_core_ops_ioctl0x12c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010464 origin=fragment_seed original=fs_slake_module */
-int32_t fs_slake_module(uintptr_t a0)
+int32_t fs_slake_module(uintptr_t fs_addr)
 {
     /* Vendor 0x104f4: stop the frame source.  fs: offset 276 channel array (900 bytes each), 280 channel
      * count, 284 state (1 = slaked).  Channel: offset 40 misc device registered, 44 vb2 queue (536 its buffer
      * count), 740 state (4 = streaming, 1 = slaked).  A NULL or error pointer is -EINVAL like the vendor
      * (#1366: the lift returned 0 there). */
-    uint8_t *fs = (uint8_t *)a0, *chan;
+    uint8_t *fs = (uint8_t *)fs_addr, *chan;
     int32_t i;
 
     if (!fs)
@@ -50660,7 +50671,7 @@ int32_t tisp_ipc_triger(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c54c origin=fragment_seed original=tisp_stream_on */
-int32_t tisp_stream_on(uintptr_t a0)
+int32_t tisp_stream_on(uintptr_t attr_addr)
 {
     uint32_t desc[38];
     uint32_t channel;
@@ -50669,12 +50680,12 @@ int32_t tisp_stream_on(uintptr_t a0)
     int ret = 0;
     int subret;
 
-    if (!a0) {
+    if (!attr_addr) {
         regtrace_tisp_stream_on_last_ret = -EINVAL;
         return -EINVAL;
     }
 
-    subret = probe_kernel_read(desc, (const void *)(uintptr_t)a0,
+    subret = probe_kernel_read(desc, (const void *)(uintptr_t)attr_addr,
                                sizeof(desc));
     if (subret) {
         regtrace_tisp_stream_on_last_ret = subret;
@@ -52806,7 +52817,7 @@ static uint32_t regtrace_vendor_per_frame_hash(const void *base)
 #endif /* REGTRACE_KERNEL_TREE_BUILD */
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020768 origin=fragment_seed original=tisp_event_process */
-int64_t tisp_event_process(uint32_t a0)
+int64_t tisp_event_process(uint32_t channel)
 {
     struct regtrace_tisp_event_channel *ch;
     struct regtrace_tisp_event_node *node;
@@ -52820,15 +52831,15 @@ int64_t tisp_event_process(uint32_t a0)
     uint32_t pf_h0 = 0, pf_h1 = 0, pf_h2 = 0, pf_n0 = 0, pf_n1 = 0, pf_n2 = 0;
 
     regtrace_tisp_event_process_count++;
-    regtrace_tisp_event_process_last_channel = a0;
+    regtrace_tisp_event_process_last_channel = channel;
     regtrace_tisp_event_process_last_event = 0;
     regtrace_tisp_event_process_last_cb = 0;
     regtrace_tisp_event_process_last_ret = -EINVAL;
 
-    if (a0 >= REGTRACE_TISP_EVENT_CHANNELS)
+    if (channel >= REGTRACE_TISP_EVENT_CHANNELS)
         return -EINVAL;
 
-    ch = &regtrace_tisp_events[a0];
+    ch = &regtrace_tisp_events[channel];
     if (!ch->initialized) {
         regtrace_tisp_event_process_last_ret = -EAGAIN;
         return -EAGAIN;
@@ -52860,7 +52871,7 @@ int64_t tisp_event_process(uint32_t a0)
 
     event = node->event;
     cb_ptr = event < REGTRACE_TISP_EVENT_COUNT ?
-        regtrace_tisp_event_cb[a0][event] : NULL;
+        regtrace_tisp_event_cb[channel][event] : NULL;
     /*
      * head-to-head trace link #2: which events get dispatched and whether they
      * find a registered callback. event 1 = AE main process, 14 = AWB main
@@ -52875,7 +52886,7 @@ int64_t tisp_event_process(uint32_t a0)
             evp_trace_count++;
             if (evp_trace_count <= 24 || (evp_trace_count & 0x7fU) == 0)
                 printk(KERN_INFO "tx_isp_t40_recovered: TRACE event_process ch=%u event=%u cb=0x%x\n",
-                       a0, event, (uint32_t)(uintptr_t)cb_ptr);
+                       channel, event, (uint32_t)(uintptr_t)cb_ptr);
         }
     }
     cb_ret = 0;
@@ -52899,13 +52910,13 @@ int64_t tisp_event_process(uint32_t a0)
     {   /* T40-EVSTAT: per-event dispatch count and max callback time (us), printed every 32 dispatches */
         static uint32_t ev_n[2], ev_max_us[2], ev_last_us[2];
         unsigned int slot = (event == 14U) ? 1U : 0U;
-        unsigned long long t0 = sched_clock();
+        unsigned long long t_start = sched_clock();
         regtrace_t40_ev_cur = event; regtrace_t40_ev_cur_n++;   /* T40-EVCUR */
         {
             u64 ls_start = tx_ls_work_begin();
 
 #ifdef TX_ISP_LOAD_STATS
-            t40_ls_ev_slot = (a0 < 2 && event < 32) ? T40_LS_WORK_EVENT(a0, event) : 64;
+            t40_ls_ev_slot = (channel < 2 && event < 32) ? T40_LS_WORK_EVENT(channel, event) : 64;
             WRITE_ONCE(t40_ls_ev_task, current);
 #endif
             cb_ret = cb(node->args[0], node->args[1],
@@ -52915,12 +52926,12 @@ int64_t tisp_event_process(uint32_t a0)
 #ifdef TX_ISP_LOAD_STATS
             WRITE_ONCE(t40_ls_ev_task, NULL);
 #endif
-            if (a0 < 2 && event < 32)
-                tx_ls_work_end(T40_LS_WORK_EVENT(a0, event), ls_start);
+            if (channel < 2 && event < 32)
+                tx_ls_work_end(T40_LS_WORK_EVENT(channel, event), ls_start);
         }
         regtrace_t40_ev_cur = 0;   /* T40-EVCUR */
         if (event == 1U || event == 14U) {
-            uint32_t us = (uint32_t)((sched_clock() - t0) >> 10);
+            uint32_t us = (uint32_t)((sched_clock() - t_start) >> 10);
             ev_n[slot]++;
             ev_last_us[slot] = us;
             if (us > ev_max_us[slot]) ev_max_us[slot] = us;
@@ -56407,17 +56418,17 @@ int tisp_ae_main_manual_set(const uint32_t *w)
 /* OEM tisp_ae_main_s_max_again: reject a max again above the sensor limit (word at +0x28 of the sensor control
  * block, shifted left 11), else store exp2 (Q5 -> Q10) in the main AE control block and clear the byte at
  * the pointer in the AE context. */
-int64_t tisp_ae_main_s_max_again(uint32_t a0)
+int64_t tisp_ae_main_s_max_again(uint32_t max_again)
 {
     uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x28) << 11;
 
-    if (!(limit < a0)) {
-        *(uint32_t *)((char *)&tisp_ae_main_ctrls + 0x14) = tisp_math_exp2(a0, 5, 10);
+    if (!(limit < max_again)) {
+        *(uint32_t *)((char *)&tisp_ae_main_ctrls + 0x14) = tisp_math_exp2(max_again, 5, 10);
         *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstMainAeOri + 0xac) = 0;
         return (int64_t)(uint32_t)&tisp_ae_main_ctrls << 32;
     }
     __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
-    isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)a0, (uintptr_t)limit);
+    isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)max_again, (uintptr_t)limit);
     return -1;
 }
 
@@ -56541,17 +56552,17 @@ int32_t tisp_ae_sec_manual_set(const uint32_t *w)
 /* OEM tisp_ae_sec_s_max_again: reject a max again above the sensor limit (word at +0x94 of the sensor control
  * block, shifted left 11), else store exp2 (Q5 -> Q10) in the sec AE control block and clear the byte at
  * the pointer in the AE context. */
-int64_t tisp_ae_sec_s_max_again(uint32_t a0)
+int64_t tisp_ae_sec_s_max_again(uint32_t max_again)
 {
     uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x94) << 11;
 
-    if (!(limit < a0)) {
-        *(uint32_t *)((char *)&tisp_ae_sec_ctrls + 0x14) = tisp_math_exp2(a0, 5, 10);
+    if (!(limit < max_again)) {
+        *(uint32_t *)((char *)&tisp_ae_sec_ctrls + 0x14) = tisp_math_exp2(max_again, 5, 10);
         *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstSecAeOri + 0xac) = 0;
         return (int64_t)(uint32_t)&tisp_ae_sec_ctrls << 32;
     }
     __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
-    isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)a0, (uintptr_t)limit);
+    isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)max_again, (uintptr_t)limit);
     return -1;
 }
 
@@ -68250,13 +68261,13 @@ int dpc_remove(struct platform_device *pdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004453c origin=fragment_seed original=tisp_s_dpc_ratio */
-int32_t tisp_s_dpc_ratio(uint32_t a0)
+int32_t tisp_s_dpc_ratio(uint32_t sec)
 {
     /* OEM 0x445cc on the C DPC state (openimp #1409): entry 3 (dpc) of the
      * module ratio block, 128 when disabled. */
     uint8_t *t = (uint8_t *)(uintptr_t)*(uint32_t *)&tisp_tattr;
 
-    if (a0 != 0 || !regtrace_is_kernel_ptr(t))
+    if (sec != 0 || !regtrace_is_kernel_ptr(t))
         return -EINVAL;
     return t40_dpc_ratio(*(uint32_t *)(t + 856) ? t[860] : 128);
 }
@@ -69726,18 +69737,18 @@ int32_t tisp_gamma_get_wlut_times(uint32_t sensor, uint32_t *wlut_times)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000486c0 origin=fragment_seed original=tisp_gamma_strength_transform */
-int32_t tisp_gamma_strength_transform(uint32_t a0)
+int32_t tisp_gamma_strength_transform(uint32_t chn)
 {
     /* Vendor 0x48750: blend the gamma curve with the 32 * i ramp by the strength word (t40_gamma_strength_lut,
-     * proven against the vendor instructions by tests/t40_gamma_ev_host.sh).  ctx = gamma ctx of channel a0:
+     * proven against the vendor instructions by tests/t40_gamma_ev_host.sh).  ctx = gamma ctx of channel chn:
      * offset 4 -> block whose word at offset 4 points at the source curve, offset 8 -> write LUT (word 0 =
      * strength, 129 u16 from offset 4), offset 16 -> state (byte 5 = custom curve: nothing to do, return 1).
      * #1368: the lift lost the negu of the step, read the curve one entry ahead and returned 0 for a custom
      * curve. */
     uint8_t *ctx, *lut;
 
-    if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_run(a0, 0); }
-    ctx = (uint8_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + ((uintptr_t)a0 << 2));   /* T40-ZEROBASE */
+    if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_run(chn, 0); }
+    ctx = (uint8_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + ((uintptr_t)chn << 2));   /* T40-ZEROBASE */
     if (!regtrace_is_kernel_ptr((void *)ctx)) return 0;
     if (((uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 16))[5] == 1)
         return 1;
@@ -75353,18 +75364,18 @@ static void t40_tccm_split(int32_t *sign, uint32_t *mag, const int32_t *v, int n
     }
 }
 
-int64_t tisp_bcsh_Tccm_RGBYUV(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uint32_t arg4)
+int64_t tisp_bcsh_Tccm_RGBYUV(uintptr_t out_addr, uintptr_t m1_addr, uintptr_t m2_addr, uintptr_t m3_addr, uint32_t hue_arg)
 {
-    int32_t *out = (int32_t *)a0;
+    int32_t *out = (int32_t *)out_addr;
     int32_t sa[9], sb[9], sc[9], st[3], so[9];
     uint32_t ma[9], mb[9], mc[9], mt[3], mo[9];
-    uint32_t hue = arg4 & 0xff, cosv, sinv, acc;
+    uint32_t hue = hue_arg & 0xff, cosv, sinv, acc;
     int32_t hs, v = 0;
     int i, j, k;
 
-    t40_tccm_split(sa, ma, (const int32_t *)a1, 9);
-    t40_tccm_split(sb, mb, (const int32_t *)a2, 9);
-    t40_tccm_split(sc, mc, (const int32_t *)a3, 9);
+    t40_tccm_split(sa, ma, (const int32_t *)m1_addr, 9);
+    t40_tccm_split(sb, mb, (const int32_t *)m2_addr, 9);
+    t40_tccm_split(sc, mc, (const int32_t *)m3_addr, 9);
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 3; j++) {
             acc = 0;

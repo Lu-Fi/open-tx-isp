@@ -72,7 +72,7 @@ return (uint16_t)((int32_t)((uint32_t)bin * comp) >> 7);@return (uint16_t)((int3
 evl[i] = (uint32_t)p->sc[1] * evl[i] >> 7;@evl[i] = (uint32_t)p->sc[1] * evl[i] >> 6;
 * p->scw[i] * sc_word >> 14;@* p->scw[i] * sc_word >> 13;
 if (!tgl[i])@if (!evl[i])
-(t0 & 0xffffU) << T40_AET_Q@t0 << T40_AET_Q
+(target & 0xffffU) << T40_AET_Q@target << T40_AET_Q
 } else if (p->hl[0] != 1U && scene > 2U) {@} else if (p->hl[0] != 1U && scene > 3U) {
 a = scene == 2U ? p->hl[5]@a = scene == 2U ? p->hl[7]
 *p10 = p->mp[6] ? p->mp[6] : 1U;@*p10 = p->mp[6] ? p->mp[6] : 2U;

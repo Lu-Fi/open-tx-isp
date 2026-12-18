@@ -838,12 +838,12 @@ static int32_t t40_lce_isr(void)
 }
 
 /* event 0x10 (OEM tisp_lce_main_process) */
-static int32_t t40_lce_process(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
+static int32_t t40_lce_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
 {
 	struct t40_lce_ctx *c = t40_lce;
 	uint32_t duan = (int32_t)*(volatile uint32_t *)wdr_lce_para >> 7;
 
-	(void)a0; (void)a1; (void)a2; (void)a3; (void)a4;
+	(void)ev0; (void)ev1; (void)ev2; (void)ev3; (void)ev4;
 	if (!c)
 		return 0;
 	if (duan != t40_lce_wdr_duan) {

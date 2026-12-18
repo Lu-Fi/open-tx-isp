@@ -79,9 +79,9 @@ static bool t40_lut_frame_due(uint64_t *saved, uint8_t freq, uint64_t fnum)
 }
 
 /* OEM tisp_lsc_ct_update(bank, -, ct, a3, fnum): saved = lsc_frm_num_saved, freq = lsc_wlut_frequency */
-static int32_t t40_ctc_lsc_update(uint32_t bank, uint32_t ct, uint32_t a3, uint64_t fnum, uint64_t *saved, const uint8_t *freq)
+static int32_t t40_ctc_lsc_update(uint32_t bank, uint32_t ct, uint32_t aux, uint64_t fnum, uint64_t *saved, const uint8_t *freq)
 {
-	if (T40_LSC_INTERP(bank, ct, a3) == 0 && t40_lut_frame_due(&saved[bank], freq[bank], fnum))
+	if (T40_LSC_INTERP(bank, ct, aux) == 0 && t40_lut_frame_due(&saved[bank], freq[bank], fnum))
 		T40_LSC_PREPARE(bank);
 	return 0;
 }
@@ -97,18 +97,18 @@ static int32_t t40_ctc_clm_update(uint32_t bank, uint32_t ct, uint64_t fnum, uin
 }
 
 /* OEM tisp_ct_update(ct, a1): event 13 */
-static int32_t t40_ct_update(uint32_t ct, uint32_t a1, uint64_t fnum)
+static int32_t t40_ct_update(uint32_t ct, uint32_t aux, uint64_t fnum)
 {
 	uint32_t top = T40_CT_TOP();
 
 	if (!(top & T40_TOP_BYPASS_CCM))
-		T40_CT_CCM(ct, a1);
+		T40_CT_CCM(ct, aux);
 	if (!(top & T40_TOP_BYPASS_LSC))
-		T40_CT_LSC(ct, a1, fnum);
+		T40_CT_LSC(ct, aux, fnum);
 	if (!(top & T40_TOP_BYPASS_BCSH))
-		T40_CT_BCSH(ct, a1);
+		T40_CT_BCSH(ct, aux);
 	if (!(top & T40_TOP_BYPASS_CLM))
-		T40_CT_CLM(ct, a1, fnum);
+		T40_CT_CLM(ct, aux, fnum);
 	return 0;
 }
 
