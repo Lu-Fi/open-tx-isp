@@ -82,20 +82,20 @@ static inline void t33_msca_set_mirr_flip(u32 ch, const u8 *flip, u8 *const *att
 {
 	u8 *base = attr[ch & 0xff];
 	u32 reg = *cfg_mode ? 7 : 0xf0050;
-	u32 f = flip[0], k, t4, t5, t6, s, v;
+	u32 f = flip[0], k, attr_ch0, attr_ch1, attr_ch2, s, v;
 	u8 *e = base + (f & 3) * T33_MSCA_MF_STRIDE;
 
 	for (k = 0; k < 6; k++)
 		e[80] = (u8)((e[80] & ~(1U << k)) | t33_msca_bit(f, 2 + k) << k);
-	t6 = t33_le32(base + 4048);
-	t5 = t33_le32(base + 2064);
-	t4 = t33_le32(base + 80);
-	s = t33_msca_bit(t6, 3) << 29 | t33_msca_bit(t5, 3) << 28 | t33_msca_bit(t4, 3) << 27 |
-	    t33_msca_bit(t6, 1) << 26 | t33_msca_bit(t5, 1) << 25 | t33_msca_bit(t4, 1) << 24 |
-	    t33_msca_bit(t6, 2) << 21 | t33_msca_bit(t5, 2) << 20 | t33_msca_bit(t4, 2) << 19 |
-	    t33_msca_bit(t6, 0) << 18 | t33_msca_bit(t5, 0) << 17 | t33_msca_bit(t4, 0) << 16 |
-	    t33_msca_bit(t6, 5) << 15 | t33_msca_bit(t6, 4) << 14 | t33_msca_bit(t5, 5) << 13 |
-	    t33_msca_bit(t5, 4) << 12 | t33_msca_bit(t4, 5) << 11 | t33_msca_bit(t4, 4) << 10;
+	attr_ch2 = t33_le32(base + 4048);
+	attr_ch1 = t33_le32(base + 2064);
+	attr_ch0 = t33_le32(base + 80);
+	s = t33_msca_bit(attr_ch2, 3) << 29 | t33_msca_bit(attr_ch1, 3) << 28 | t33_msca_bit(attr_ch0, 3) << 27 |
+	    t33_msca_bit(attr_ch2, 1) << 26 | t33_msca_bit(attr_ch1, 1) << 25 | t33_msca_bit(attr_ch0, 1) << 24 |
+	    t33_msca_bit(attr_ch2, 2) << 21 | t33_msca_bit(attr_ch1, 2) << 20 | t33_msca_bit(attr_ch0, 2) << 19 |
+	    t33_msca_bit(attr_ch2, 0) << 18 | t33_msca_bit(attr_ch1, 0) << 17 | t33_msca_bit(attr_ch0, 0) << 16 |
+	    t33_msca_bit(attr_ch2, 5) << 15 | t33_msca_bit(attr_ch2, 4) << 14 | t33_msca_bit(attr_ch1, 5) << 13 |
+	    t33_msca_bit(attr_ch1, 4) << 12 | t33_msca_bit(attr_ch0, 5) << 11 | t33_msca_bit(attr_ch0, 4) << 10;
 	v = tisp_reg_read_t33(ch & 0xff, 23, reg);
 	tisp_reg_write_t33(ch & 0xff, 23, reg, (v & 0xc00001ffU) | s);
 	tisp_reg_write_t33(ch & 0xff, 23, *cfg_mode ? 1 : 0xf0010, 1);

@@ -132,7 +132,7 @@ static inline int t32_awb_ct_detect_prep(struct t32_awb *a, struct t32_awb_ctd *
 {
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
-	u32 fp = par->fp_shift, os = par->out_shift;
+	u32 fp_bits = par->fp_shift, os = par->out_shift;
 	u32 rows = par->zones_h, cols = par->zones_w;
 	u32 row, col, i, zmax;
 
@@ -168,7 +168,7 @@ static inline int t32_awb_ct_detect_prep(struct t32_awb *a, struct t32_awb_ctd *
 		return 0;
 	}
 
-	/* largest raw value of the zone grid, then each value scaled to fp bits by it */
+	/* largest raw value of the zone grid, then each value scaled to fp_bits bits by it */
 	zmax = st->zw_raw[0];
 	for (row = 0; row < rows; row++)
 		for (col = 0; col < cols; col++)
@@ -181,7 +181,7 @@ static inline int t32_awb_ct_detect_prep(struct t32_awb *a, struct t32_awb_ctd *
 				t32_awb_ct_detect_fallback(a, out, valid);
 				return 0;
 			}
-			st->zw_norm[row * 32 + col] = t32_awb_udiv(st->zw_raw[row * 32 + col] << (fp & 31), zmax);
+			st->zw_norm[row * 32 + col] = t32_awb_udiv(st->zw_raw[row * 32 + col] << (fp_bits & 31), zmax);
 		}
 	}
 
@@ -269,7 +269,7 @@ static inline int t32_awb_ct_detect_zones(struct t32_awb *a, struct t32_awb_ctd 
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
 	const u32 *cg = (const u32 *)(par->raw + 2164);
-	u32 fp = par->fp_shift, osu = par->out_shift, os = osu & 31;	/* fixdiv / fixmul get the unmasked shifts */
+	u32 fp_bits = par->fp_shift, osu = par->out_shift, os = osu & 31;	/* fixdiv / fixmul get the unmasked shifts */
 	u32 rows = par->zones_h, cols = par->zones_w;
 	u32 row, col;
 
@@ -297,7 +297,7 @@ static inline int t32_awb_ct_detect_zones(struct t32_awb *a, struct t32_awb_ctd 
 
 					ct = (q + d->half) >> os;
 				}
-				v = t32_awb_zone_ct_weight(ct, st->vec, st->pair[1], fp, v, &d->w);
+				v = t32_awb_zone_ct_weight(ct, st->vec, st->pair[1], fp_bits, v, &d->w);
 			}
 			st->gw_map[z] = v;
 			d->zwt[z] = (u16)(d->w >> 6);
@@ -392,9 +392,9 @@ static inline int t32_awb_ct_detect_norm(struct t32_awb *a, struct t32_awb_ctd *
 {
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
-	u32 fp = par->fp_shift, rows = par->zones_h, cols = par->zones_w;
+	u32 fp_bits = par->fp_shift, rows = par->zones_h, cols = par->zones_w;
 	u32 zmax = 0, row, col, tail = cols & ~3u;
-	u32 *gw = st->gw_map, *t2 = st->zt2;
+	u32 *gw = st->gw_map, *zt2_tab = st->zt2;
 
 	if ((u16)(par->sat_mode - 1) >= 2)
 		return 0;
@@ -402,13 +402,13 @@ static inline int t32_awb_ct_detect_norm(struct t32_awb *a, struct t32_awb_ctd *
 		return -1;
 	for (row = 0; row < rows; row++)
 		for (col = 0; col < cols; col++)
-			if (zmax < t2[row * 32 + col])
-				zmax = t2[row * 32 + col];
+			if (zmax < zt2_tab[row * 32 + col])
+				zmax = zt2_tab[row * 32 + col];
 	if (zmax < 2)
 		return 0;
 	for (row = 0; row < rows; row++) {
 		for (col = 0; col < tail + 4; col++) {
-			u32 z = row * 32 + col, v = t32_awb_lane_mul(fp, gw[z], t2[z]);
+			u32 z = row * 32 + col, v = t32_awb_lane_mul(fp_bits, gw[z], zt2_tab[z]);
 
 			if (col < 32)
 				d->prod[col] = v;
@@ -418,7 +418,7 @@ static inline int t32_awb_ct_detect_norm(struct t32_awb *a, struct t32_awb_ctd *
 			}
 		}
 		for (col = 0; col < cols; col++)
-			gw[row * 32 + col] = t32_awb_fixdiv(fp, d->prod[col], zmax);
+			gw[row * 32 + col] = t32_awb_fixdiv(fp_bits, d->prod[col], zmax);
 	}
 	return 0;
 }
@@ -618,7 +618,7 @@ static inline int t32_awb_ct_detect_refine_mx(struct t32_awb *a)
  * (two parameter blocks, two run states).  1 when every byte of both matches in every case.
  */
 static inline int t32_awb_refine_mx_selftest(const struct t32_awb_par *live, struct t32_awb_par *p0,
-					     struct t32_awb_par *p1, struct t32_awb_state *s0, struct t32_awb_state *s1,
+					     struct t32_awb_par *p1, struct t32_awb_state *st0, struct t32_awb_state *st1,
 					     void (*mx_begin)(void), void (*mx_end)(void))
 {
 	u32 rs = 0x1342u, c, i, os;
@@ -626,7 +626,7 @@ static inline int t32_awb_refine_mx_selftest(const struct t32_awb_par *live, str
 
 #define AWBMX_RND() (rs ^= rs << 13, rs ^= rs >> 17, rs ^= rs << 5, rs)
 	for (c = 0; c < 8; c++) {
-		struct t32_awb a0 = { p0, s0, NULL }, a1 = { p1, s1, NULL };
+		struct t32_awb ctx0 = { p0, st0, NULL }, ctx1 = { p1, st1, NULL };
 
 		memcpy(p0, live, sizeof(*p0));
 		p0->zones_w = (u16)((c & 4 ? 29 : 13) + (c & 3));
@@ -640,26 +640,26 @@ static inline int t32_awb_refine_mx_selftest(const struct t32_awb_par *live, str
 			p0->out_shift = 8;
 			os = 8;
 		}
-		memset(s0, 0, sizeof(*s0));
+		memset(st0, 0, sizeof(*st0));
 		for (i = 0; i < 60; i++) {
-			s0->pt_r[i] = i % 11 == 3 ? 0 : 200 + AWBMX_RND() % 2000;
-			s0->pt_b[i] = 200 + AWBMX_RND() % 2000;
+			st0->pt_r[i] = i % 11 == 3 ? 0 : 200 + AWBMX_RND() % 2000;
+			st0->pt_b[i] = 200 + AWBMX_RND() % 2000;
 		}
 		for (i = 0; i < 1024; i++) {
 			u32 k = AWBMX_RND() % 60, d = c & 2 ? 64 : 16;
 
-			s0->zstat[0][0][i] = ((s0->pt_r[k] + AWBMX_RND() % (2 * d + 1) - d) << os) + AWBMX_RND() % (1u << os);
-			s0->zstat[0][1][i] = ((s0->pt_b[k] + AWBMX_RND() % (2 * d + 1) - d) << os) + AWBMX_RND() % (1u << os);
+			st0->zstat[0][0][i] = ((st0->pt_r[k] + AWBMX_RND() % (2 * d + 1) - d) << os) + AWBMX_RND() % (1u << os);
+			st0->zstat[0][1][i] = ((st0->pt_b[k] + AWBMX_RND() % (2 * d + 1) - d) << os) + AWBMX_RND() % (1u << os);
 		}
 		memcpy(p1, p0, sizeof(*p0));
-		memcpy(s1, s0, sizeof(*s0));
-		r0 = t32_awb_ct_detect_refine(&a0);
+		memcpy(st1, st0, sizeof(*st0));
+		r0 = t32_awb_ct_detect_refine(&ctx0);
 		if (mx_begin)
 			mx_begin();
-		r1 = t32_awb_ct_detect_refine_mx(&a1);
+		r1 = t32_awb_ct_detect_refine_mx(&ctx1);
 		if (mx_end)
 			mx_end();
-		if (r0 || r1 || memcmp(p0, p1, sizeof(*p0)) || memcmp(s0, s1, sizeof(*s0)))
+		if (r0 || r1 || memcmp(p0, p1, sizeof(*p0)) || memcmp(st0, st1, sizeof(*st0)))
 			return 0;
 	}
 #undef AWBMX_RND
@@ -925,8 +925,8 @@ static inline int t32_awb_ct_detect_sums(struct t32_awb *a, struct t32_awb_ctd *
 {
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
-	u32 fp = par->fp_shift & 0xffff, os = par->out_shift & 0xffff;
-	u32 fm = t32_awb_lowmask(fp), om = t32_awb_lowmask(os);
+	u32 fp_bits = par->fp_shift & 0xffff, os = par->out_shift & 0xffff;
+	u32 fm = t32_awb_lowmask(fp_bits), om = t32_awb_lowmask(os);
 	u32 rows = par->zones_h, cols = par->zones_w;
 	u32 row, col, l;
 
@@ -949,12 +949,12 @@ static inline int t32_awb_ct_detect_sums(struct t32_awb *a, struct t32_awb_ctd *
 				pl = p & om;
 				w = pl * f2 + ph * fl + ((ph * f2) << (os & 31)) + ((pl * fl) >> (os & 31));
 				ws = w << 8;
-				wh = ws >> (fp & 31);
+				wh = ws >> (fp_bits & 31);
 				wl = ws & fm;
 				r = st->zstat[0][0][z];
 				b = st->zstat[0][1][z];
-				rw = (r & fm) * wh + (r >> (fp & 31)) * wl + (((r >> (fp & 31)) * wh) << (fp & 31)) + (((r & fm) * wl) >> (fp & 31));
-				bw = (b & fm) * wh + (b >> (fp & 31)) * wl + (((b >> (fp & 31)) * wh) << (fp & 31)) + (((b & fm) * wl) >> (fp & 31));
+				rw = (r & fm) * wh + (r >> (fp_bits & 31)) * wl + (((r >> (fp_bits & 31)) * wh) << (fp_bits & 31)) + (((r & fm) * wl) >> (fp_bits & 31));
+				bw = (b & fm) * wh + (b >> (fp_bits & 31)) * wl + (((b >> (fp_bits & 31)) * wh) << (fp_bits & 31)) + (((b & fm) * wl) >> (fp_bits & 31));
 				d->tw[l] += w;
 				d->tr[l] += rw;
 				d->tb[l] += bw;
@@ -997,8 +997,8 @@ static inline int t32_awb_ct_detect_sums_mx(struct t32_awb *a, struct t32_awb_ct
 {
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
-	u32 fp = par->fp_shift & 0xffff, os = par->out_shift & 0xffff;
-	u32 fm = t32_awb_lowmask(fp), om = t32_awb_lowmask(os);
+	u32 fp_bits = par->fp_shift & 0xffff, os = par->out_shift & 0xffff;
+	u32 fm = t32_awb_lowmask(fp_bits), om = t32_awb_lowmask(os);
 	u32 rows = par->zones_h, cols = par->zones_w;
 	u32 row, col, l;
 
@@ -1006,7 +1006,7 @@ static inline int t32_awb_ct_detect_sums_mx(struct t32_awb *a, struct t32_awb_ct
 		return -1;
 	valid[0] = 0;
 	VMFW(2, 0); VMFW(1, 0); VMFW(0, 0);
-	VMFW(3, os & 31); VMFW(4, om); VMFW(5, fp & 31); VMFW(6, fm);
+	VMFW(3, os & 31); VMFW(4, om); VMFW(5, fp_bits & 31); VMFW(6, fm);
 	VLD(7, t32_awbmx_byte[0]); VLD(8, t32_awbmx_byte[1]);
 	for (row = 0; row < rows; row++) {
 		for (col = 0; col < cols; col += 4) {
@@ -1054,7 +1054,7 @@ static inline int t32_awb_sums_mx_selftest(const struct t32_awb_par *live, struc
 					   void (*mx_begin)(void), void (*mx_end)(void))
 {
 	struct t32_awb a = { p, s, NULL };
-	u32 rs = 0x1322u, c, i, tw[4], tb[4], tr[4], sw, sb, sr, v0[2], v1[2];
+	u32 rs = 0x1322u, c, i, tw[4], tb[4], tr[4], sw, sb, sr, sums0[2], sums1[2];
 	int r0, r1;
 
 #define AWBMX_RND() (rs ^= rs << 13, rs ^= rs >> 17, rs ^= rs << 5, rs)
@@ -1076,8 +1076,8 @@ static inline int t32_awb_sums_mx_selftest(const struct t32_awb_par *live, struc
 			s->zstat[0][0][i] = AWBMX_RND() >> (c & 2 ? 0 : 10);
 			s->zstat[0][1][i] = AWBMX_RND() >> (c & 2 ? 0 : 10);
 		}
-		v0[0] = v1[0] = 1;
-		r0 = t32_awb_ct_detect_sums(&a, d, v0);
+		sums0[0] = sums1[0] = 1;
+		r0 = t32_awb_ct_detect_sums(&a, d, sums0);
 		memcpy(tw, d->tw, sizeof(tw));
 		memcpy(tb, d->tb, sizeof(tb));
 		memcpy(tr, d->tr, sizeof(tr));
@@ -1090,10 +1090,10 @@ static inline int t32_awb_sums_mx_selftest(const struct t32_awb_par *live, struc
 		d->sw = d->sb = d->sr = 0;
 		if (mx_begin)
 			mx_begin();
-		r1 = t32_awb_ct_detect_sums_mx(&a, d, v1);
+		r1 = t32_awb_ct_detect_sums_mx(&a, d, sums1);
 		if (mx_end)
 			mx_end();
-		if (r0 != r1 || v0[0] != v1[0] || memcmp(tw, d->tw, sizeof(tw)) || memcmp(tb, d->tb, sizeof(tb)) ||
+		if (r0 != r1 || sums0[0] != sums1[0] || memcmp(tw, d->tw, sizeof(tw)) || memcmp(tb, d->tb, sizeof(tb)) ||
 		    memcmp(tr, d->tr, sizeof(tr)) || sw != d->sw || sb != d->sb || sr != d->sr)
 			return 0;
 	}
@@ -1117,9 +1117,9 @@ static inline int t32_awb_ct_detect_mean(struct t32_awb *a, struct t32_awb_ctd *
 {
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
-	u32 fp = par->fp_shift, os = par->out_shift;
+	u32 fp_bits = par->fp_shift, os = par->out_shift;
 	u32 rows = par->zones_h, cols = par->zones_w;
-	u32 row, col, s1 = 0, s0 = 0, hi, lo, span, one;
+	u32 row, col, var_sum = 0, w_sum = 0, hi, lo, span, one;
 
 	if (rows > 32 || cols > 32)
 		return -1;
@@ -1133,44 +1133,44 @@ static inline int t32_awb_ct_detect_mean(struct t32_awb *a, struct t32_awb_ctd *
 		for (col = 0; col < cols; col++) {
 			u32 z = row * 32 + col;
 			u32 dr = t32_awb_absdiff(st->zstat[0][0][z], d->mr), db = t32_awb_absdiff(st->zstat[0][1][z], d->mb);
-			u32 dd = t32_awb_fixmul(fp, dr, dr) + t32_awb_fixmul(fp, db, db);
+			u32 dd = t32_awb_fixmul(fp_bits, dr, dr) + t32_awb_fixmul(fp_bits, db, db);
 
 			st->zdist[z] = dd;
 			if (!st->gw_map[z] || !st->zw_norm[z] || !par->zone_flag[z])
 				continue;
-			s1 += t32_awb_fixmul(fp, t32_awb_fixmul3(fp, dd, st->gw_map[z], st->zw_norm[z]), (u32)par->zone_flag[z] << (fp & 31));
+			var_sum += t32_awb_fixmul(fp_bits, t32_awb_fixmul3(fp_bits, dd, st->gw_map[z], st->zw_norm[z]), (u32)par->zone_flag[z] << (fp_bits & 31));
 		}
 	}
-	d->var = t32_awb_fixdiv(fp, s1, d->sw);
+	d->var = t32_awb_fixdiv(fp_bits, var_sum, d->sw);
 	if (!d->var)
 		return 0;
 	d->ran = 2;
 	hi = par->var_hi << 6;
 	lo = par->var_lo << 6;
 	span = (par->var_hi - par->var_lo) << 6;
-	one = 1u << (fp & 31);
+	one = 1u << (fp_bits & 31);
 	d->vr = d->vb = 0;
 	for (row = 0; row < rows; row++) {
 		for (col = 0; col < cols; col++) {
 			u32 z = row * 32 + col;
-			u32 dn = t32_awb_fixdiv(fp, st->zdist[z], d->var), wt, w3;
+			u32 dn = t32_awb_fixdiv(fp_bits, st->zdist[z], d->var), wt, w3;
 
 			if (hi < dn)
 				wt = 0;
 			else if (dn < lo)
 				wt = st->gw_map[z];
 			else
-				wt = t32_awb_fixmul(fp, st->gw_map[z], one - t32_awb_fixdiv(fp, dn - lo, span));
+				wt = t32_awb_fixmul(fp_bits, st->gw_map[z], one - t32_awb_fixdiv(fp_bits, dn - lo, span));
 			st->zwt3[z] = wt;
 			w3 = t32_awb_fixmul3(os, wt >> 8, st->zw_norm[z] >> 8, (u32)par->zone_flag[z] << (os & 31));
-			d->vr += t32_awb_fixmul(fp, st->zstat[0][0][z], w3 << 8);
-			d->vb += t32_awb_fixmul(fp, st->zstat[0][1][z], w3 << 8);
-			s0 += w3;
+			d->vr += t32_awb_fixmul(fp_bits, st->zstat[0][0][z], w3 << 8);
+			d->vb += t32_awb_fixmul(fp_bits, st->zstat[0][1][z], w3 << 8);
+			w_sum += w3;
 		}
 	}
-	if (s0) {
-		d->mr = t32_awb_fixdiv(os, d->vr, s0);
-		d->mb = t32_awb_fixdiv(os, d->vb, s0);
+	if (w_sum) {
+		d->mr = t32_awb_fixdiv(os, d->vr, w_sum);
+		d->mb = t32_awb_fixdiv(os, d->vb, w_sum);
 	}
 	return 0;
 }

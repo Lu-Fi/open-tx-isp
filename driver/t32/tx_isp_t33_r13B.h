@@ -11,9 +11,9 @@
 #include "tx_isp_t32_log2.h"
 
 /* tisp_log2_int_to_fixed */
-static inline u32 t33_log2_i2f(u32 v, u32 fp, u32 out)
+static inline u32 t33_log2_i2f(u32 v, u32 frac_bits, u32 out)
 {
-	return t32_log2_int_to_fixed(v, fp, out);
+	return t32_log2_int_to_fixed(v, frac_bits, out);
 }
 
 /* tisp_log2_fixed_to_fixed */
@@ -23,9 +23,9 @@ static inline u32 t33_log2_f2f(u32 v, u32 in_fp, u32 out_fp)
 }
 
 /* tisp_log2_int_to_fixed_64 */
-static inline u32 t33_log2_i2f_64(unsigned long long v, u32 fp, u32 out)
+static inline u32 t33_log2_i2f_64(unsigned long long v, u32 frac_bits, u32 out)
 {
-	return t32_log2_int_to_fixed_64(v, fp, out);
+	return t32_log2_int_to_fixed_64(v, frac_bits, out);
 }
 
 /* tisp_log2_fixed_to_fixed_64 */

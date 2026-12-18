@@ -40,13 +40,13 @@ static inline u32 t32_aev_lsr(u32 v, u32 sh)
  * *s1, *s2.  Returns 1 when the vendor sets its "limited" flag (the caller of
  * tisp_ae_ev_alloc_calc counts it in st[1184]).
  */
-static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 t5, u32 t6, u32 k50, u32 n, u32 a2,
-			       u32 a3, u32 m, u32 *ps0, u32 *ps1, u32 *ps2, const struct t32_aev_ops *ops)
+static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 af_mode, u32 af_period, u32 k50, u32 n, u32 target_lo,
+			       u32 target_hi, u32 m, u32 *ps0, u32 *ps1, u32 *ps2, const struct t32_aev_ops *ops)
 {
 	u32 sx = sh & 31, sB = t32_ld32(st, 612), sC = t32_ld32(st, 620);
-	u32 s0 = *ps0, s1 = *ps1, s2 = *ps2, flag = 0;
+	u32 it = *ps0, gain_c = *ps1, gain_b = *ps2, flag = 0;
 	u32 amax = t32_ld32(st, 608) << sx;
-	t32_u64 xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, m), px;
+	t32_u64 xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, m), px;
 	u32 lo = (u32)xx, hi = (u32)(xx >> 32), th, v, r;
 
 	if (hi == 0 && lo < amax) {
@@ -57,45 +57,45 @@ static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 t5, u32 t6, u
 	if (mode == 1) {
 		th = t32_ld32(st, T32_AER_HI(1700)) << sx;
 		if (hi == 0 && lo < th) {
-			if (t5 == 0) {
+			if (af_mode == 0) {
 				v = t32_aev_lsr(lo, sh) << sx;
-				if (v < s0)
-					s0 = v;
-				lo = ops->div32(sh, lo, s0);
-				if (!(s2 < lo)) {
-					s1 = mode << sx;
-					s2 = lo;
-				} else if (!(ops->mult2_32(sh, s2, s1) < lo)) {
-					s1 = ops->div32(sh, lo, s2);
+				if (v < it)
+					it = v;
+				lo = ops->div32(sh, lo, it);
+				if (!(gain_b < lo)) {
+					gain_c = mode << sx;
+					gain_b = lo;
+				} else if (!(ops->mult2_32(sh, gain_b, gain_c) < lo)) {
+					gain_c = ops->div32(sh, lo, gain_b);
 				}
-			} else if (t5 == mode) {
-				if (th < s0)
-					s0 = th;
-				s2 = t5 << sx;
-				s1 = s2;
+			} else if (af_mode == mode) {
+				if (th < it)
+					it = th;
+				gain_b = af_mode << sx;
+				gain_c = gain_b;
 			} else {
-				int f = th < s0;
+				int f = th < it;
 
-				r = ops->div32(sh, t6 << sx, k50 << sx);
+				r = ops->div32(sh, af_period << sx, k50 << sx);
 				r = ops->mult2_32(sh, th, r);
 				r = (r >> sx) << sx;
 				if (f)
-					s0 = th;
-				if (r < s0)
-					s0 = r;
-				s2 = mode << sx;
-				if (!(lo < s0)) {
-					s0 = t32_aev_lsr(lo, sh) << sx;
-					s2 = ops->div32(sh, lo, s0);
+					it = th;
+				if (r < it)
+					it = r;
+				gain_b = mode << sx;
+				if (!(lo < it)) {
+					it = t32_aev_lsr(lo, sh) << sx;
+					gain_b = ops->div32(sh, lo, it);
 				}
-				s1 = 1U << sx;
+				gain_c = 1U << sx;
 			}
 		} else {
 			const u8 *tbl = st + T32_AER_HI(1700);
 			u32 idx = 1, lim;
 
 			v = ops->div32(sh, t32_ld32(tbl, 4 * n) << sx, amax);
-			lim = (20U << sx) + s0;
+			lim = (20U << sx) + it;
 			for (;;) {
 				if (!(lim < v))
 					break;
@@ -114,46 +114,46 @@ static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 t5, u32 t6, u
 				break;
 			}
 			v = t32_ld32(tbl, 4 * (idx - 1)) << sx;
-			if (v < s0)
-				s0 = v;
-			v = (u32)ops->div64(sh, xx, s0);
-			if (!(s2 < v)) {
-				s1 = 1U << sx;
-				s2 = v;
+			if (v < it)
+				it = v;
+			v = (u32)ops->div64(sh, xx, it);
+			if (!(gain_b < v)) {
+				gain_c = 1U << sx;
+				gain_b = v;
 			} else {
-				r = ops->div32(sh, v, s2);
-				if (r < s1)
-					s1 = r;
+				r = ops->div32(sh, v, gain_b);
+				if (r < gain_c)
+					gain_c = r;
 				flag = 1;
 			}
 		}
 	} else {
 		r = ops->mult2_32(sh, m, amax);
-		if (a3 == 0 && !(r < a2)) {
-			s1 = sC;
-			s2 = sB;
-			s0 = amax;
+		if (target_hi == 0 && !(r < target_lo)) {
+			gain_c = sC;
+			gain_b = sB;
+			it = amax;
 			flag = 1;
-		} else if (hi == 0 && !(s0 < lo)) {
-			s0 = t32_aev_lsr(lo, sh) << sx;
-			s1 = (u32)ops->div64(sh, lo, s0);
-			s2 = 1024;
+		} else if (hi == 0 && !(it < lo)) {
+			it = t32_aev_lsr(lo, sh) << sx;
+			gain_c = (u32)ops->div64(sh, lo, it);
+			gain_b = 1024;
 		} else {
-			px = ops->mult2_64(sh, s0, s2);
+			px = ops->mult2_64(sh, it, gain_b);
 			if (!(px < xx)) {
-				s2 = (u32)ops->div64(sh, xx, s0);
-				s1 = 1U << sx;
-			} else if (!(ops->mult3_64(sh, s0, s2, s1) < xx)) {
-				px = ops->mult2_64(sh, s0, s2);
-				s1 = (u32)ops->div64(sh, xx, px);
+				gain_b = (u32)ops->div64(sh, xx, it);
+				gain_c = 1U << sx;
+			} else if (!(ops->mult3_64(sh, it, gain_b, gain_c) < xx)) {
+				px = ops->mult2_64(sh, it, gain_b);
+				gain_c = (u32)ops->div64(sh, xx, px);
 			} else {
 				flag = 1;
 			}
 		}
 	}
-	*ps0 = s0;
-	*ps1 = s1;
-	*ps2 = s2;
+	*ps0 = it;
+	*ps1 = gain_c;
+	*ps2 = gain_b;
 	return flag;
 }
 
@@ -234,13 +234,13 @@ static inline u32 t32_aev_clamp(u8 *buf, u32 off, u32 nv, u32 floor)
  * k50 is the vendor's 8th argument.  The vendor return value (a leftover
  * pointer) is not reproduced.
  */
-static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 a2, u32 a3, u32 *o_a,
+static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 target_lo, u32 target_hi, u32 *o_a,
 					 u32 *o_b, u32 *o_c, u32 k50, const struct t32_aev_ops *ops)
 {
 	u32 sh = t32_st16(tune, 1736), sx = sh & 31, sA = t32_ld32(st, 608), sB = t32_ld32(st, 612);
 	u32 sC = t32_ld32(st, 620), sD = t32_ld32(st, 628), sE = t32_ld32(st, 624), sF = t32_ld32(st, 636);
-	u32 s0 = sE << sx, s1 = ops->div32(sh, sF, sC), m = ops->mult2_32(sh, sB, sC);
-	u32 s2 = ops->div32(sh, sD, sB), sel, s7, m2, xlo, flag = 0;
+	u32 it = sE << sx, gain_c = ops->div32(sh, sF, sC), m = ops->mult2_32(sh, sB, sC);
+	u32 gain_b = ops->div32(sh, sD, sB), sel, aux, m2, xlo, flag = 0;
 	t32_u64 xx, p;
 	int xf;
 
@@ -251,12 +251,12 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 a2
 		sel = 0;
 	switch (sel) {
 	case 1:
-		s0 = t32_aev_clamp(buf, 8608, sE, sA) << sx;
-		s7 = 1U << sx;
-		xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, s0);
+		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
+		aux = 1U << sx;
+		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, it);
 		xlo = (u32)xx;
 		{
-			u32 xhi = (u32)(xx >> 32), lhi = (u32)((int)s7 >> 31);
+			u32 xhi = (u32)(xx >> 32), lhi = (u32)((int)aux >> 31);
 			u32 d = sD, f = sF;
 			int s2f = 0, c18 = 0;
 
@@ -264,131 +264,131 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 a2
 				s2f = 1;
 				c18 = 1;
 			} else if (xhi != lhi) {
-				d = f = s7;
+				d = f = aux;
 			} else {
 				s2f = xhi != 0;
-				if (s7 < xlo)
+				if (aux < xlo)
 					c18 = 1;
 				else
-					d = f = s7;
+					d = f = aux;
 			}
 			if (c18) {
 				if (!s2f && !(d < xlo)) {
-					d = (u32)ops->div64(sh, (t32_u64)a3 << 32 | a2, s0);
-					f = s7;
+					d = (u32)ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, it);
+					f = aux;
 				} else {
 					m2 = ops->mult2_32(sh, d, f);
 					if (!s2f && !(m2 < xlo))
 						f = (u32)ops->div64(sh, xlo, d);
 				}
 			}
-			s2 = d;
-			s1 = f;
+			gain_b = d;
+			gain_c = f;
 		}
-		*o_b = ops->mult2_32(sh, s2, sB);
-		*o_c = ops->mult2_32(sh, s1, sC);
+		*o_b = ops->mult2_32(sh, gain_b, sB);
+		*o_c = ops->mult2_32(sh, gain_c, sC);
 		break;
 	case 2:
-		s2 = t32_aev_clamp(buf, 8612, sD, sB);
-		xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, s2);
+		gain_b = t32_aev_clamp(buf, 8612, sD, sB);
+		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, gain_b);
 		xlo = (u32)xx;
 		xf = (xx >> 32) != 0;
-		s7 = sA << sx;
-		m2 = ops->mult2_32(sh, m, s7);
+		aux = sA << sx;
+		m2 = ops->mult2_32(sh, m, aux);
 		if (!xf && !(m2 < xlo)) {
-			s1 = 1U << sx;
-			s0 = s7;
-		} else if (!xf && !(s0 < xlo)) {
-			s0 = t32_aev_lsr(xlo, sh) << sx;
-			s1 = 1U << sx;
+			gain_c = 1U << sx;
+			it = aux;
+		} else if (!xf && !(it < xlo)) {
+			it = t32_aev_lsr(xlo, sh) << sx;
+			gain_c = 1U << sx;
 		} else {
-			m2 = ops->mult2_32(sh, s0, s1);
+			m2 = ops->mult2_32(sh, it, gain_c);
 			if (!xf && !(m2 < xlo))
-				s1 = (u32)ops->div64(sh, xlo, s0);
+				gain_c = (u32)ops->div64(sh, xlo, it);
 		}
-		*o_b = s2;
-		*o_c = ops->mult2_32(sh, s1, sC);
+		*o_b = gain_b;
+		*o_c = ops->mult2_32(sh, gain_c, sC);
 		break;
 	case 3:
-		s0 = t32_aev_clamp(buf, 8608, sE, sA) << sx;
-		s1 = t32_aev_clamp(buf, 8612, sD, sB);
-		p = ops->mult2_64(sh, s0, s1);
-		xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, p);
-		s7 = sF;
+		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
+		gain_c = t32_aev_clamp(buf, 8612, sD, sB);
+		p = ops->mult2_64(sh, it, gain_c);
+		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, p);
+		aux = sF;
 		if ((xx >> 32) == 0) {
 			if ((u32)xx < sC)
-				s7 = sC;
-			else if ((u32)xx < s7)
-				s7 = (u32)xx;
+				aux = sC;
+			else if ((u32)xx < aux)
+				aux = (u32)xx;
 		}
-		*o_b = s1;
-		*o_c = ops->mult2_32(sh, s7, sC);
+		*o_b = gain_c;
+		*o_c = ops->mult2_32(sh, aux, sC);
 		break;
 	case 4:
-		s1 = t32_aev_clamp(buf, 8620, sF, sC);
-		xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, s1);
+		gain_c = t32_aev_clamp(buf, 8620, sF, sC);
+		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, gain_c);
 		xlo = (u32)xx;
 		xf = (xx >> 32) != 0;
-		s7 = sA << sx;
-		m2 = ops->mult2_32(sh, m, s7);
+		aux = sA << sx;
+		m2 = ops->mult2_32(sh, m, aux);
 		if (!xf && !(m2 < xlo)) {
-			s2 = sB;
-			s0 = s7;
-		} else if (!xf && !(s0 < xlo)) {
-			s0 = t32_aev_lsr(xlo, sh) << sx;
-			s2 = sB;
+			gain_b = sB;
+			it = aux;
+		} else if (!xf && !(it < xlo)) {
+			it = t32_aev_lsr(xlo, sh) << sx;
+			gain_b = sB;
 		} else {
-			m2 = ops->mult2_32(sh, s0, s2);
+			m2 = ops->mult2_32(sh, it, gain_b);
 			if (!xf && !(m2 < xlo))
-				s2 = (u32)ops->div64(sh, xlo, s0);
+				gain_b = (u32)ops->div64(sh, xlo, it);
 		}
-		*o_b = ops->mult2_32(sh, s2, sB);
-		*o_c = s1;
+		*o_b = ops->mult2_32(sh, gain_b, sB);
+		*o_c = gain_c;
 		break;
 	case 5:
-		s0 = t32_aev_clamp(buf, 8608, sE, sA) << sx;
-		s1 = t32_aev_clamp(buf, 8620, sF, sC);
-		p = ops->mult2_64(sh, s0, s1);
-		xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, p);
-		s7 = sD;
+		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
+		gain_c = t32_aev_clamp(buf, 8620, sF, sC);
+		p = ops->mult2_64(sh, it, gain_c);
+		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, p);
+		aux = sD;
 		if ((xx >> 32) == 0) {
 			if ((u32)xx < sB)
-				s7 = sB;
-			else if ((u32)xx < s7)
-				s7 = (u32)xx;
+				aux = sB;
+			else if ((u32)xx < aux)
+				aux = (u32)xx;
 		}
-		*o_b = ops->mult2_32(sh, s7, sB);
-		*o_c = s1;
+		*o_b = ops->mult2_32(sh, aux, sB);
+		*o_c = gain_c;
 		break;
 	case 6:
-		s2 = t32_aev_clamp(buf, 8612, sD, sB);
-		s1 = t32_aev_clamp(buf, 8620, sF, sC);
-		p = ops->mult2_64(sh, s2, s1);
-		xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, p);
-		s7 = sA << sx;
-		m2 = ops->mult2_32(sh, m, s7);
+		gain_b = t32_aev_clamp(buf, 8612, sD, sB);
+		gain_c = t32_aev_clamp(buf, 8620, sF, sC);
+		p = ops->mult2_64(sh, gain_b, gain_c);
+		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, p);
+		aux = sA << sx;
+		m2 = ops->mult2_32(sh, m, aux);
 		if ((xx >> 32) == 0) {
 			if (!(m2 < (u32)xx))
-				s0 = s7;
-			else if (!(s0 < (u32)xx))
-				s0 = t32_aev_lsr((u32)xx, sh) << sx;
+				it = aux;
+			else if (!(it < (u32)xx))
+				it = t32_aev_lsr((u32)xx, sh) << sx;
 		}
-		*o_b = s2;
-		*o_c = s1;
+		*o_b = gain_b;
+		*o_c = gain_c;
 		break;
 	case 7:
-		s0 = t32_aev_clamp(buf, 8608, sE, sA) << sx;
+		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
 		*o_b = t32_aev_clamp(buf, 8612, sD, sB);
 		*o_c = t32_aev_clamp(buf, 8620, sF, sC);
 		break;
 	default:
 		flag = t32_aev_core(st, sh, t32_st16(tune, 2920), T32_FLK_AFMODE(t32_st16(tune, 2922)), t32_st16(tune, 2924),
-				    k50, buf[12842], a2, a3, m, &s0, &s1, &s2, ops);
-		*o_b = ops->mult2_32(sh, s2, sB);
-		*o_c = ops->mult2_32(sh, s1, sC);
+				    k50, buf[12842], target_lo, target_hi, m, &it, &gain_c, &gain_b, ops);
+		*o_b = ops->mult2_32(sh, gain_b, sB);
+		*o_c = ops->mult2_32(sh, gain_c, sC);
 		break;
 	}
-	*o_a = s0 >> sx;
+	*o_a = it >> sx;
 	if (flag) {
 		u32 cnt = t32_ld32(st, 1184) + 1;
 
@@ -420,7 +420,7 @@ static inline u32 t32_aev_st_tab(const u8 *st, u32 k)
 
 /* frame rate state shared by the cases of tisp_ae_ev_list_alloc_calc */
 struct t32_aev_fps {
-	u32 nv, t1, t2, t3, t4, ch;
+	u32 nv, rate_lim, rate_cur, ev_thr, rate_restore, ch;
 };
 
 /*
@@ -436,18 +436,18 @@ static inline void t32_aev_fps_adjust(u8 *tune, const struct t32_aev_fps *f, u32
 	u32 r;
 
 	if (f->nv < v) {
-		if (f->t2 != f->t1) {
-			t32_wr32(tune, 1664, f->t1);
+		if (f->rate_cur != f->rate_lim) {
+			t32_wr32(tune, 1664, f->rate_lim);
 			ops->set_fps(f->ch);
 		}
-	} else if (f->t3 < v) {
+	} else if (f->ev_thr < v) {
 		r = ops->max_exp_fps(f->ch, v);
-		if (f->t1 < r && f->t2 != r) {
+		if (f->rate_lim < r && f->rate_cur != r) {
 			t32_wr32(tune, 1664, r);
 			ops->set_fps(f->ch);
 		}
-	} else if (v < f->t3 && f->t4 != f->t2 && f->t2 != 0) {
-		t32_wr32(tune, 1664, f->t4);
+	} else if (v < f->ev_thr && f->rate_restore != f->rate_cur && f->rate_cur != 0) {
+		t32_wr32(tune, 1664, f->rate_restore);
 		ops->set_fps(f->ch);
 	}
 }
@@ -697,9 +697,9 @@ static inline void t32_aev_list_alloc_calc(const u8 *ctune, u8 *buf, u8 *st, u32
 					r = ops->max_exp_fps(ch, nf1);
 					t32_wr32(tune, 1664, r);
 					ops->set_fps(ch);
-				} else if (f1 < sE && nf1 < sE && f.t3 < sE) {
+				} else if (f1 < sE && nf1 < sE && f.ev_thr < sE) {
 					r = ops->max_exp_fps(ch, nf1);
-					t32_wr32(tune, 1664, f.t4 < r ? f.t4 : r);
+					t32_wr32(tune, 1664, f.rate_restore < r ? f.rate_restore : r);
 					ops->set_fps(ch);
 				}
 				d = t32_aev_div64_lo(ops, sh, X, ops->mult2_32(sh, f2, f3));

@@ -106,7 +106,7 @@ static inline u32 t32_calc_exp(u32 x, u32 n, u32 a, u32 q)
  */
 static inline void t32_lce_gauss_wgt(u8 *sec, const u8 *src, u8 *dst, u32 n)
 {
-	u32 b = src[1], s3 = (b << 1) * b, t0 = (u32)((int)s3 >> 1), s6 = (u32)src[0] << 12;
+	u32 b = src[1], two_sigma_sq = (b << 1) * b, sigma_sq = (u32)((int)two_sigma_sq >> 1), amp = (u32)src[0] << 12;
 	u8 w[32];
 	int i, d;
 
@@ -114,8 +114,8 @@ static inline void t32_lce_gauss_wgt(u8 *sec, const u8 *src, u8 *dst, u32 n)
 		u32 e;
 
 		d = 8 * i - src[2];
-		e = t32_calc_exp(t32_lce_sdiv(((u32)(d * d) << 12) + t0, s3), 10, 12, 12);
-		w[i] = (u8)t32_lce_sdiv((u32)((int)e >> 1) + s6, e);
+		e = t32_calc_exp(t32_lce_sdiv(((u32)(d * d) << 12) + sigma_sq, two_sigma_sq), 10, 12, 12);
+		w[i] = (u8)t32_lce_sdiv((u32)((int)e >> 1) + amp, e);
 	}
 	memcpy(dst, w, 8);
 	for (i = 0; i < 12; i++)

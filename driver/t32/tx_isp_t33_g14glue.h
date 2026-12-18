@@ -636,9 +636,9 @@ static int t33_g14c_new_para(u8 *sec)
 
 #include "tx_isp_t33_bcshI.h"
 
-static int tisp_bcsh_interp_by_ev(u32 ch, u32 a1, u32 lo, u32 hi, u32 force)
+static int tisp_bcsh_interp_by_ev(u32 ch, u32 ev_cur, u32 lo, u32 hi, u32 force)
 {
-	return t33_bcsh_interp_by_ev(ch & 3, a1, lo, hi, force);
+	return t33_bcsh_interp_by_ev(ch & 3, ev_cur, lo, hi, force);
 }
 
 /* bcsh_para[ch]: the OEM per-channel state, word 0 holds the live IQ section */
