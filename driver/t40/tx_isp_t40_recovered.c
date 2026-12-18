@@ -6893,11 +6893,12 @@ int private_spin_unlock_irqrestore(void);
 int32_t private_spin_lock_init(int32_t *lock);
 int32_t private_mutex_lock(void);
 int32_t private_mutex_unlock(void);
-int32_t private_raw_mutex_init(void);
+static struct lock_class_key t40_mutex_key;   /* stands for the OEM .sbss lock key of the mutex inits */
+void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key);
 int private_i2c_get_adapter(int nr);
 int32_t private_i2c_put_adapter(void);
-int32_t private_i2c_new_device(void);
-int32_t private_i2c_unregister_device(void);
+int32_t private_i2c_new_device(uintptr_t adapter, uintptr_t board);
+void private_i2c_unregister_device(uintptr_t client);
 int32_t private_try_module_get(void);
 int32_t private_request_module(int32_t wait, const char *fmt, ...);
 int32_t private_module_put(void);
@@ -6908,7 +6909,7 @@ int32_t private_wait_for_completion_timeout(uintptr_t a0, unsigned long timeout)
 int32_t private_wait_event_interruptible(wait_queue_head_t *queue,
                                          int32_t (*state)(void *), void *data);
 int32_t private_wake_up_all(void *wq);
-int32_t private_init_waitqueue_head(void);
+void private_init_waitqueue_head(wait_queue_head_t *q);
 int32_t private_misc_register(void);
 int32_t private_misc_deregister(void);
 int32_t private_vmalloc(void);
@@ -7876,6 +7877,9 @@ int32_t tisp_ae_face_set(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_face_get(void);
 uint32_t tisp_switch_bin(uint32_t a0, uintptr_t a1);
 int64_t tisp_get_antiflicker_step(uint32_t vinum, int32_t table_out, int16_t *step_out);
+int32_t tisp_ae_get_tgain(uint32_t ch, uint32_t *out);
+int32_t tisp_ae_api_set_step(uint32_t ch, const uint16_t *in);
+int32_t tisp_ae_api_get_step(uint32_t ch, uint16_t *out);
 int32_t tisp_get_ae_tgain(uint32_t a0, uintptr_t a1);
 int tisp_ae_algo_deinit(int sec);
 int tisp_awb_algo_deinit(int sec);
@@ -29289,9 +29293,9 @@ int32_t private_mutex_unlock(void)
 }
 
 /* OEM private_raw_mutex_init (ko 0x424) */
-int32_t private_raw_mutex_init(void)
+void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key)
 {
-    return 0;
+    __mutex_init(lock, name, key);   /* OEM: tail call to __mutex_init */
 }
 
 /* OEM private_i2c_get_adapter (ko 0x434) */
@@ -29307,30 +29311,16 @@ int32_t private_i2c_put_adapter(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000464 origin=fragment_seed original=private_i2c_new_device */
-int32_t private_i2c_new_device(void)
+/* OEM private_i2c_new_device (ko tail call to i2c_new_device) */
+int32_t private_i2c_new_device(uintptr_t adapter, uintptr_t board)
 {
-    uint32_t t9 = 0;
-
-    t9 = 0x0;
-
-    /* asm: 46c:	03200008 	jr	t9 */
-    /* asm: 470:	00000000 	nop */
-
-    return 0;
+    return (int32_t)(uintptr_t)i2c_new_device((struct i2c_adapter *)adapter, (struct i2c_board_info *)board);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000474 origin=fragment_seed original=private_i2c_unregister_device */
-int32_t private_i2c_unregister_device(void)
+/* OEM private_i2c_unregister_device (ko tail call to i2c_unregister_device) */
+void private_i2c_unregister_device(uintptr_t client)
 {
-    uint32_t t9 = 0;
-
-    t9 = 0x0;
-
-    /* asm: 47c:	03200008 	jr	t9 */
-    /* asm: 480:	00000000 	nop */
-
-    return 0;
+    i2c_unregister_device((struct i2c_client *)client);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000484 origin=fragment_seed original=private_gpio_direction_input */
@@ -29461,41 +29451,11 @@ int32_t private_wake_up_all(void *wq)
     return 0;
 }
 
-/* OEM private_init_waitqueue_head */
-int32_t private_init_waitqueue_head(void)
+/* OEM private_init_waitqueue_head (name $LC2 and a .sbss key, then tail call to __init_waitqueue_head) */
+static struct lock_class_key t40_wq_key;
+void private_init_waitqueue_head(wait_queue_head_t *q)
 {
-    register void *a2 asm("a2");
-    register void *a1 asm("a1");
-    register void *t9 asm("t9");
-    
-    a2 = (void *)__builtin_extract_return_addr((void *)0);
-    a1 = (void *)__builtin_extract_return_addr((void *)0);
-    t9 = (void *)__builtin_extract_return_addr((void *)0);
-    
-    __asm__ volatile (
-        "lui %0, %%hi(.sbss)\n\t"
-        "addiu %0, %0, %%lo(.sbss)\n\t"
-        : "=r" (a2)
-        :
-        :
-    );
-    __asm__ volatile (
-        "lui %0, %%hi($LC2)\n\t"
-        "addiu %0, %0, %%lo($LC2)\n\t"
-        : "=r" (a1)
-        :
-        :
-    );
-    __asm__ volatile (
-        "lui %0, %%hi(__init_waitqueue_head)\n\t"
-        "addiu %0, %0, %%lo(__init_waitqueue_head)\n\t"
-        : "=r" (t9)
-        :
-        :
-    );
-    
-    __asm__ volatile ("jr %0" :: "r" (t9));
-    return 0;
+    __init_waitqueue_head(q, "private_init_waitqueue_head", &t40_wq_key);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000006ec origin=model_output original=private_misc_register */
@@ -30332,8 +30292,8 @@ int tx_isp_vic_probe(struct platform_device *pdev)
     private_platform_set_drvdata(pdev, vic_dev);
     vic_dev->proc_fops = &isp_vic_frd_fops;
     private_spin_lock_init((int32_t *)&vic_dev->lock);
-    private_raw_mutex_init();
-    private_raw_mutex_init();
+    private_raw_mutex_init((struct mutex *)((char *)vic_dev + 644), "vic_mutex0", &t40_mutex_key);
+    private_raw_mutex_init((struct mutex *)((char *)vic_dev + 688), "vic_mutex1", &t40_mutex_key);
     private_init_completion(&vic_dev->completion);
     vic_dev->run_state[0] = 1;
     vic_dev->run_state[1] = 1;
@@ -37548,7 +37508,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             csi_dev->phy_res = mem_region;
             private_spin_lock_init((int32_t *)&csi_dev->state_lock);
             private_spin_lock_init((int32_t *)&csi_dev->stream_lock);
-            private_raw_mutex_init();
+            private_raw_mutex_init((struct mutex *)((char *)csi_dev + 576), "csi_mutex", &t40_mutex_key);
             private_platform_set_drvdata(pdev, csi_dev);
             csi_dev->channel_state[0] = 1;
             csi_dev->channel_state[1] = 1;
@@ -40448,7 +40408,7 @@ int32_t* isp_core_tuning_init(uint32_t dev)
          * with byte adds; the lift's typed-pointer scaling would have run past
          * the 132-byte object. */
         private_spin_lock_init(&tuning->lock);
-        private_raw_mutex_init();   /* the OEM names the mutex "IBRG" (LC25) */
+        private_raw_mutex_init((struct mutex *)&tuning->mutex, LC25, &t40_mutex_key);   /* the OEM names the mutex "IBRG" (LC25) */
         tuning->tuning_enabled = 1;
         /* #agg51: the OEM stores &isp_core_tunning_fops in fops and
          * isp_core_tuning_event in event; the lift stored sclk_name + 3872*4
@@ -44767,12 +44727,12 @@ int tx_isp_fs_probe(struct platform_device *pdev)
                         *(uint32_t *)(s0_1->vb2_queue + 0x1fc) = (uint32_t)(s0_1->vb2_queue + 0x1fc);
                         *(uint32_t *)(s0_1->vb2_queue + 0x200) = (uint32_t)(s0_1->vb2_queue + 0x1fc);
                         private_spin_lock_init((spinlock_t *)(s0_1->vb2_queue + 0x204));
-                        private_raw_mutex_init();
+                        private_raw_mutex_init((struct mutex *)(s0_1->vb2_queue + 4), "fs_vb2_mutex", &t40_mutex_key);
                         *(uint32_t *)(s0_1->vb2_queue + 0x1f8) = 0;
                         *(uint32_t *)(s0_1->vb2_queue + 0x208) = 0;
-                        private_init_waitqueue_head();
+                        private_init_waitqueue_head((wait_queue_head_t *)(s0_1->vb2_queue + 0x20c));
                         private_spin_lock_init((spinlock_t *)((char *)s0_1 + 0x2d0));
-                        private_raw_mutex_init();
+                        private_raw_mutex_init((struct mutex *)((char *)s0_1 + 0x2d4), "fs_chan_mutex", &t40_mutex_key);
                         private_init_completion(&s0_1->completion);
                         s2_1->event = (uintptr_t)frame_chan_event;
                         s0_1->state = 1;
@@ -56933,18 +56893,6 @@ int32_t tisp_ae_api_get_exp_list(int32_t bank, uint32_t* count_out, int32_t* lis
 }
 
 
-
-/* Per-channel AE state block: the exposure-step word pair used by the AE
- * SetStep/GetStep controls lives behind a pointer past the fixed part. */
-struct t40_ae_state {
-    uint8_t reserved_000[0x124];
-    uint16_t *step_values;
-};
-
-/* OEM tisp_ae_api_get_step (ko 0x2cf10) */
-#define T40_AE_ORI_MAIN_BSS    14268U   /* AE context of channel 0 in the OEM .bss array */
-#define T40_AE_ORI_SEC_BSS     14624U   /* channel 1 */
-#define T40_AE_ORI_STEP_WORD   0x49     /* word holding the pointer to the step/table pair */
 
 /* Vendor AE cache block (ae_cache[ch]): the per-frame flicker flag the AE
  * leaves for the GetAEFlickerFlag control. */
@@ -79354,18 +79302,10 @@ int64_t tisp_get_antiflicker_step(uint32_t vinum, int32_t table_out, int16_t *st
 
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075328 origin=fragment_seed original=tisp_get_ae_tgain */
+/* OEM tisp_get_ae_tgain (tail call, jr.hb) */
 int32_t tisp_get_ae_tgain(uint32_t a0, uintptr_t a1)
 {
-    uint32_t t9 = 0;
-
-    t9 = 0x0;
-
-    /* asm: 75330:	03200408 	jr.hb	t9 */
-
-    /* asm: 75334:	00000000 	nop */
-
-    return 0;
+    return tisp_ae_get_tgain(a0, (uint32_t *)a1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000075338 origin=reference_derived original=tisp_ae_algo_deinit */
@@ -79631,32 +79571,16 @@ int32_t tisp_g_ae_explist(int32_t vinum, uint32_t *buf)
     return tisp_ae_api_get_exp_list(vinum, buf, &buf[1]);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000759d4 origin=fragment_seed original=tisp_s_ae_step */
+/* OEM tisp_s_ae_step (tail call, jr.hb) */
 int32_t tisp_s_ae_step(uint32_t a0, uintptr_t a1)
 {
-    uint32_t t9 = 0;
-
-    t9 = 0x0;
-
-    /* asm: 759dc:	03200408 	jr.hb	t9 */
-
-    /* asm: 759e0:	00000000 	nop */
-
-    return 0;
+    return tisp_ae_api_set_step(a0, (const uint16_t *)a1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000759e4 origin=fragment_seed original=tisp_g_ae_step */
+/* OEM tisp_g_ae_step (tail call, jr.hb) */
 int32_t tisp_g_ae_step(uint32_t a0, uintptr_t a1)
 {
-    uint32_t t9 = 0;
-
-    t9 = 0x0;
-
-    /* asm: 759ec:	03200408 	jr.hb	t9 */
-
-    /* asm: 759f0:	00000000 	nop */
-
-    return 0;
+    return tisp_ae_api_get_step(a0, (uint16_t *)a1);
 }
 
 /* OEM tisp_s_coefft_wb (ko 0x759f4) */
@@ -86733,3 +86657,34 @@ static noinline __attribute__((noclone)) void t40_ae_speed_update(struct t40_aet
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("tx isp driver");
 MODULE_AUTHOR("Ingenic xhshen");
+
+/* OEM tisp_ae_get_tgain (ko 0x2cedc): total gain word (+0x28) of the channel's AE control block, stored and returned. */
+noinline int32_t tisp_ae_get_tgain(uint32_t ch, uint32_t *out)
+{
+    const uint32_t *c = ch ? tisp_ae_sec_ctrls_storage : tisp_ae_main_ctrls_storage;
+
+    *out = c[10];
+    return (int32_t)c[10];
+}
+
+/* OEM tisp_ae_api_set_step / tisp_ae_api_get_step (ko 0x2cf64 / 0x2cfa0): the two exposure-step halfwords behind the
+ * pointer at ctx+0x124 of pstMainAeOri / pstSecAeOri. */
+noinline int32_t tisp_ae_api_set_step(uint32_t ch, const uint16_t *in)
+{
+    uint16_t *st = (uint16_t *)t40_ae_p(t40_ae_ctx(ch), 292);
+
+    st[0] = in[0];
+    st = (uint16_t *)t40_ae_p(t40_ae_ctx(ch), 292);
+    st[1] = in[1];
+    return 0;
+}
+
+noinline int32_t tisp_ae_api_get_step(uint32_t ch, uint16_t *out)
+{
+    const uint16_t *st = (const uint16_t *)t40_ae_p(t40_ae_ctx(ch), 292);
+
+    out[0] = st[0];
+    st = (const uint16_t *)t40_ae_p(t40_ae_ctx(ch), 292);
+    out[1] = st[1];
+    return 0;
+}
