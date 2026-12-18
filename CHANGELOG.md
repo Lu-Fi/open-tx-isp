@@ -45,6 +45,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-18: T41 core get_fmt vendor-equal (openimp #1517)
 - `ispcore_frame_channel_get_fmt` returns 0 without a memcpy on the NULL-data, NULL-channel and core+444==1 paths like the vendor (`tx-isp-t41.ko` 0x6f1a8..0x6f1f0); it copied 116 bytes from NULL there. Guard `tests/check_t41_get_fmt_1517.sh` (4 paths, 4 mutants); only this function differs in check-soc. Fixes openimp #1517.
+## 2026-12-18: T32 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t32` (T32-only share: TMO ADR/FPGA blocks, AF, MSCA line words, AE helpers): register-style names renamed after their use; `t32_aev_list_alloc_calc` skipped (reused variables, needs vendor-flow study). No behaviour change; `check-soc t32` all SAME, test mutation patterns follow the new names.
+
 ## 2026-12-18: T33 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
 - `driver/t32`, `driver/t33` (T33 share of the machine-lifted "rename-only" class): register-style names (a0..a3, s0..s8, t0..t9, v0/v1, fp, sp, ra, arg4) of parameters, locals and a few struct fields renamed after their use in the vendor flow (e.g. `fp` -> `fp_bits`, `s2` -> `sigma_sq`, `t3/t4/t5` -> `mix_a/mix_b/tbl_scale`). No behaviour change; `check-soc t33` all SAME. Test mutation patterns that pinned the old spelling follow the new names (same checks, same mutants).

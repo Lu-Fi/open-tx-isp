@@ -425,7 +425,7 @@ static inline void t32_af_par_init(struct t32_af_state *st, u32 ch)
 	u32 cols = t32_af_r16(p, T32_AF_P_COLS);
 	u32 y0 = t32_af_r16(p, T32_AF_P_Y0);
 	u32 rows = t32_af_r16(p, T32_AF_P_ROWS);
-	u32 v, i, ra, rb, rc, rd, t2, t3, t4, t5, top, k, src;
+	u32 v, i, sel_a, sel_b, sel_c, sel_d, rng0_lo, rng3_lo, rng2_lo, rng1_lo, top, k, src;
 
 	v = t32_af_zone_len(c->width, x0, cols, 14U);
 	for (i = 0; i < cols; i++)
@@ -437,8 +437,8 @@ static inline void t32_af_par_init(struct t32_af_state *st, u32 ch)
 	if (p[T32_AF_P_MODE] == 0) {
 		if (t32_af_r16(p, T32_AF_P_RNG0_LO) >= 6U)
 			t32_af_w16(p, T32_AF_P_RNG0_LO, 5U);
-		t5 = t32_af_r16(p, T32_AF_P_RNG1_LO);
-		if (t5 >= 6U)
+		rng1_lo = t32_af_r16(p, T32_AF_P_RNG1_LO);
+		if (rng1_lo >= 6U)
 			t32_af_w16(p, T32_AF_P_RNG0_LO, 5U);	/* vendor writes RNG0 here */
 		if (t32_af_r16(p, T32_AF_P_RNG2_LO) >= 9U)
 			t32_af_w16(p, T32_AF_P_RNG2_LO, 8U);
@@ -453,34 +453,34 @@ static inline void t32_af_par_init(struct t32_af_state *st, u32 ch)
 			t32_af_w16(p, T32_AF_P_RNG2_HI, 9U);
 		if (t32_af_r16(p, T32_AF_P_RNG3_HI) >= 10U)
 			t32_af_w16(p, T32_AF_P_RNG3_HI, 9U);
-		t2 = t32_af_r16(p, T32_AF_P_RNG0_LO);
-		if (t2 >= t32_af_r16(p, T32_AF_P_RNG0_HI))
-			t32_af_w16(p, T32_AF_P_RNG0_HI, t2 + 1U);
-		if (t5 >= top)
-			t32_af_w16(p, T32_AF_P_RNG1_HI, t5 + 1U);
-		t4 = t32_af_r16(p, T32_AF_P_RNG2_LO);
-		if (t4 >= t32_af_r16(p, T32_AF_P_RNG2_HI))
-			t32_af_w16(p, T32_AF_P_RNG2_HI, t4 + 1U);
-		t3 = t32_af_r16(p, T32_AF_P_RNG3_LO);
-		if (t3 >= t32_af_r16(p, T32_AF_P_RNG3_HI))
-			t32_af_w16(p, T32_AF_P_RNG3_HI, t3 + 1U);
-		ra = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG0_HI) - t2) & 0xffffU) - 1, 6U) + t2) & 0xffffU;
-		rb = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG1_HI) - t5) & 0xffffU) - 1, 6U) + t5) & 0xffffU;
-		rc = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG2_HI) - t4) & 0xffffU) - 1, 9U) + t4) & 0xffffU;
-		rd = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG3_HI) - t3) & 0xffffU) - 1, 9U) + t3) & 0xffffU;
-		t32_af_row12(x, st->tbl_row12, ra);
-		t32_af_row12(y, st->tbl_row12, rb);
-		t32_af_row5(z, st->tbl_row5, rc);
-		t32_af_row5(wv, st->tbl_row5, rd);
+		rng0_lo = t32_af_r16(p, T32_AF_P_RNG0_LO);
+		if (rng0_lo >= t32_af_r16(p, T32_AF_P_RNG0_HI))
+			t32_af_w16(p, T32_AF_P_RNG0_HI, rng0_lo + 1U);
+		if (rng1_lo >= top)
+			t32_af_w16(p, T32_AF_P_RNG1_HI, rng1_lo + 1U);
+		rng2_lo = t32_af_r16(p, T32_AF_P_RNG2_LO);
+		if (rng2_lo >= t32_af_r16(p, T32_AF_P_RNG2_HI))
+			t32_af_w16(p, T32_AF_P_RNG2_HI, rng2_lo + 1U);
+		rng3_lo = t32_af_r16(p, T32_AF_P_RNG3_LO);
+		if (rng3_lo >= t32_af_r16(p, T32_AF_P_RNG3_HI))
+			t32_af_w16(p, T32_AF_P_RNG3_HI, rng3_lo + 1U);
+		sel_a = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG0_HI) - rng0_lo) & 0xffffU) - 1, 6U) + rng0_lo) & 0xffffU;
+		sel_b = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG1_HI) - rng1_lo) & 0xffffU) - 1, 6U) + rng1_lo) & 0xffffU;
+		sel_c = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG2_HI) - rng2_lo) & 0xffffU) - 1, 9U) + rng2_lo) & 0xffffU;
+		sel_d = (t32_af_tri((int)((t32_af_r16(p, T32_AF_P_RNG3_HI) - rng3_lo) & 0xffffU) - 1, 9U) + rng3_lo) & 0xffffU;
+		t32_af_row12(x, st->tbl_row12, sel_a);
+		t32_af_row12(y, st->tbl_row12, sel_b);
+		t32_af_row5(z, st->tbl_row5, sel_c);
+		t32_af_row5(wv, st->tbl_row5, sel_d);
 	} else {
 		i = (st->tgain[ch] >> 16) & 0xffffU;
 		st->tgain[ch] = i;
-		ra = p[T32_AF_P_GIDX_A + i];
-		rc = p[T32_AF_P_GIDX_C + i];
-		t32_af_row12(x, st->tbl_row12, ra);
-		t32_af_row12(y, st->tbl_row12, ra + 1U);
-		t32_af_row5(z, st->tbl_row5, rc);
-		t32_af_row5(wv, st->tbl_row5, rc + 1U);
+		sel_a = p[T32_AF_P_GIDX_A + i];
+		sel_c = p[T32_AF_P_GIDX_C + i];
+		t32_af_row12(x, st->tbl_row12, sel_a);
+		t32_af_row12(y, st->tbl_row12, sel_a + 1U);
+		t32_af_row5(z, st->tbl_row5, sel_c);
+		t32_af_row5(wv, st->tbl_row5, sel_c + 1U);
 	}
 	t32_af_w16(p, 288U, z[2]);
 	t32_af_w16(p, 290U, z[3]);
@@ -573,8 +573,8 @@ static inline u32 t32_af_alogrithm(struct t32_af_state *st, u32 ch)
 	struct t32_af_ctx *c;
 	u8 *b, *p;
 	u32 rows, cols, ac, bc, cc, gc, sh, dsh, one, state;
-	u32 wsum = 0, a1800 = 0, a0 = 0, a2700 = 0, a900 = 0;
-	u32 r, i, idx, wgt, x3, x4, q1, q2, v1, v2, n, old, focus, diff, d, val;
+	u32 wsum = 0, a1800 = 0, a000 = 0, a2700 = 0, a900 = 0;
+	u32 r, i, idx, wgt, x3, x4, q1, q2, meas1, meas2, n, old, focus, diff, d, val;
 
 	ch &= 0xffU;
 	c = st->ctx[ch];
@@ -595,29 +595,29 @@ static inline u32 t32_af_alogrithm(struct t32_af_state *st, u32 ch)
 			wsum += wgt;
 			a1800 += wgt * t32_af_r32(b, 1800U + idx);
 			a2700 += wgt * t32_af_r32(b, 2700U + idx);
-			a0 += wgt * t32_af_r32(b, idx);
+			a000 += wgt * t32_af_r32(b, idx);
 			a900 += wgt * t32_af_r32(b, 900U + idx);
 		}
 	}
 	one = 1U << (sh & 31U);
 	x3 = t32_af_mult2(sh, a1800 << (sh & 31U), ac) +
-	     t32_af_mult2(sh, a0 << (sh & 31U), one - ac);
+	     t32_af_mult2(sh, a000 << (sh & 31U), one - ac);
 	x4 = t32_af_mult2(sh, a2700 << (sh & 31U), bc) +
 	     t32_af_mult2(sh, a900 << (sh & 31U), one - bc);
 	q1 = wsum ? x3 / wsum : 0xffffffffU;
 	q2 = wsum ? x4 / wsum : 0xffffffffU;
-	v1 = (t32_af_mult2(sh, q1 << (sh & 31U), cc) + t32_af_mult2(sh, q2 << (sh & 31U), gc)) >> (sh & 31U);
-	v2 = (t32_af_mult2(sh, (x3 >> 3) << (sh & 31U), cc) +
+	meas1 = (t32_af_mult2(sh, q1 << (sh & 31U), cc) + t32_af_mult2(sh, q2 << (sh & 31U), gc)) >> (sh & 31U);
+	meas2 = (t32_af_mult2(sh, (x3 >> 3) << (sh & 31U), cc) +
 	      t32_af_mult2(sh, (x4 >> 3) << (sh & 31U), gc)) >> (sh & 31U);
 	for (i = 1; i < 15U; i++)
 		t32_af_w32(p, 4U * i, t32_af_r32(p, 4U * i + 4U));
-	t32_af_w32(p, T32_AF_P_V1, v1);
-	t32_af_w32(p, T32_AF_P_V2, v2);
+	t32_af_w32(p, T32_AF_P_V1, meas1);
+	t32_af_w32(p, T32_AF_P_V2, meas2);
 	n = cols * rows;
 	old = st->last_focus[ch];
 	focus = q1 * n;
 	t32_af_w32(p, T32_AF_P_FOCUS, focus);
-	t32_af_w32(p, T32_AF_P_V1N, v1 * n);
+	t32_af_w32(p, T32_AF_P_V1N, meas1 * n);
 	t32_af_w32(p, T32_AF_P_Q2N, q2 * n);
 	diff = old < focus ? focus - old : old - focus;
 	if (old == 0)
