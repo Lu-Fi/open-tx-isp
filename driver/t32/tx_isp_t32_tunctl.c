@@ -886,7 +886,7 @@ static bool t32_tc_served(u32 id)
  * 0x80, +8 = 0x190001 (25/1 fps), +12 = 0 (the sensor flip mode 0x73 compares against).  Without it the
  * flip mode of the previous client survived a streamer restart while the re-initialised sensor came up
  * unflipped, and the same mode from the new client was skipped (openimp #1317: picture 180 degrees,
- * magenta).  Called on the first open of isp-m0 (the vendor refuses a second opener; kept open here).
+ * magenta).  Called on the first open of isp-m0 (like the vendor, a second opener is refused: #1514).
  */
 void t32_tunctl_open(void)
 {
