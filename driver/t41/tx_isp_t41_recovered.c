@@ -17205,6 +17205,9 @@ int32_t tx_isp_ivdc_show(uintptr_t seq_addr)
 struct t41_ivdc_irq_regs {
 	uint8_t pad_00[0x40];
 	uint32_t irq_mask;			/* +0x40 IVDC interrupt mask */
+	uint32_t irq_status;			/* +0x44 pending interrupts */
+	uint8_t pad_48[0x0c];
+	uint32_t irq_clear;			/* +0x54 write 1 to acknowledge */
 };
 
 struct t41_ivdc_irq_priv {
@@ -17300,262 +17303,109 @@ static void t41_ivdc_irq_notify_state(uintptr_t sd)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ea68 origin=fragment_seed original=ivdc_core_interrupt_service_routine */
 int32_t ivdc_core_interrupt_service_routine(uintptr_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_ivdc_irq_priv *ivdc = ((struct t41_ivdc_irq_sd *)a0)->priv;
+    struct t41_ivdc_irq_regs *regs;
+    uint32_t status;
+    uint32_t cur, next;
 
-    s2 = *(uint32_t *)((char *)a0 + 268);
-    s1 = a0;
-    /* #1318 R1, beyond vendor: IRQ 21 is requested in tx_isp_subdev_init before sd.priv/regs are set */
-    if (!s2 || (uintptr_t)s2 >= 0xfffff001UL ||
-        !*(uint32_t *)((char *)s2 + 272))
+    /*
+     * Each status bit is taken before the block of the previous one runs
+     * (cur/next), as the vendor code does in its branch delay slots.  The
+     * vendor returns 1 on every path; this build returns 0, or the
+     * isp_printf() result after a DMA frame.  isp_irq_handle() only tests
+     * the result for IRQ_WAKE_THREAD.
+     */
+
+    /* #1318 R1, beyond vendor: IRQ 21 is requested in tx_isp_subdev_init before sd.priv/regs are set.
+     * NULL or an ERR_PTR value: one range test. */
+    if ((uintptr_t)ivdc - 1 >= 0xfffff000UL || !ivdc->regs)
         return 1;
-    v0 = *(uint32_t *)((char *)s2 + 272);
-    s0 = *(uint32_t *)((char *)v0 + 68);
-    *(uint32_t *)((char *)v0 + 84) = s0;
-    v0 = (uintptr_t)s0 & 8;
+    regs = ivdc->regs;
+    status = regs->irq_status;
+    regs->irq_clear = status;     /* acknowledge */
 
-    int _bc_v0_2 = v0 == 0;
-    v0 = (uintptr_t)s0 & 4;
-    if (_bc_v0_2) { goto ivdc_core_interrupt_service_routine0x88; }
-
-
-    v0 = *(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow));
-    v0 = (uintptr_t)v0 + 1;
-    *(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow)) = v0;
-    a1 = *(uint32_t *)((char *)((char *)&ivdc_stream_state));
-    v1 = 1;
-
-    if (LIFT_LIKELY(a1 != v1)) {
-
-        *(uint32_t *)((char *)((char *)&ivdc_stream_state)) = v1;
-        v0 = (uintptr_t)v0 + 928;
-        local_10 = 0;
-
-        if (a0 == 0) { goto ivdc_core_interrupt_service_routine0x84; }
-
-        v0 = *(uint32_t *)((char *)a0 + 128);
-
-        a2 = (uintptr_t)&local_10;
-        if (v0 == 0) { goto ivdc_core_interrupt_service_routine0x84; }
-
-        t41_ivdc_irq_notify_state(a0); /* event 0x01000007, vendor 0xd824 */
-
+    next = status & 4;
+    if (status & 8) {
+        ivdc_fifo_c_overflow++;
+        if (LIFT_LIKELY(ivdc_stream_state != 1)) {
+            ivdc_stream_state = 1;
+            if (a0 && *(uint32_t *)(a0 + 0x80))
+                t41_ivdc_irq_notify_state(a0); /* event 0x01000007, vendor 0xd824 */
+        }
     }
-ivdc_core_interrupt_service_routine0x84:
-    v0 = (uintptr_t)s0 & 4;
-
-ivdc_core_interrupt_service_routine0x88:
-    int _bc_v0_12 = v0 == 0;
-    v0 = (uintptr_t)s0 & 2;
-    if (_bc_v0_12) { goto ivdc_core_interrupt_service_routine0xe8; }
-
-
-    v0 = *(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow));
-    v0 = (uintptr_t)v0 + 1;
-    *(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow)) = v0;
-    a0 = *(uint32_t *)((char *)((char *)&ivdc_stream_state));
-    v1 = 1;
-
-    if (LIFT_LIKELY(a0 != v1)) {
-
-        *(uint32_t *)((char *)((char *)&ivdc_stream_state)) = v1;
-        v0 = (uintptr_t)v0 + 928;
-        local_10 = 0;
-
-        if (s1 == 0) { goto ivdc_core_interrupt_service_routine0xe4; }
-
-        v0 = *(uint32_t *)((char *)s1 + 128);
-
-        a1 = 16777216;
-        if (v0 == 0) { goto ivdc_core_interrupt_service_routine0xe4; }
-
-        t41_ivdc_irq_notify_state(s1); /* event 0x01000007, vendor 0xd884/0xd91c */
-
+    cur = next;
+    next = status & 2;
+    if (cur) {
+        ivdc_fifo_y_overflow++;
+        if (LIFT_LIKELY(ivdc_stream_state != 1)) {
+            ivdc_stream_state = 1;
+            if (a0 && *(uint32_t *)(a0 + 0x80))
+                t41_ivdc_irq_notify_state(a0); /* event 0x01000007, vendor 0xd884/0xd91c */
+        }
     }
-ivdc_core_interrupt_service_routine0xe4:
-    v0 = (uintptr_t)s0 & 2;
-
-ivdc_core_interrupt_service_routine0xe8:
-    int _bc_v0_22 = v0 == 0;
-    v0 = (uintptr_t)s0 & 1;
-    if (LIFT_LIKELY(!_bc_v0_22)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&ivdc_ddr_c_overflow));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&ivdc_ddr_c_overflow)) = v0;
-        v0 = (uintptr_t)s0 & 1;
-
+    cur = next;
+    next = status & 1;
+    if (LIFT_LIKELY(cur))
+        ivdc_ddr_c_overflow++;
+    cur = next;
+    next = (status >> 16) & 1;
+    if (LIFT_LIKELY(cur))
+        ivdc_ddr_y_overflow++;
+    cur = next;
+    next = (status >> 17) & 1;
+    if (cur) {
+        isp_frm_done++;
+        if (LIFT_LIKELY(ivdc_stream_state != 2)) {
+            ivdc_stream_state = 2;
+            if (a0 && *(uint32_t *)(a0 + 0x80))
+                t41_ivdc_irq_notify_state(a0); /* event 0x01000007, vendor 0xd884/0xd91c */
+        }
     }
-    int _bc_v0_25 = v0 == 0;
-    v0 = ((uintptr_t)s0 >> 16) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-    if (LIFT_LIKELY(!_bc_v0_25)) {
+    cur = next;
+    next = (status >> 18) & 1;
+    if (LIFT_LIKELY(cur))
+        isp_frm_start++;
+    cur = next;
+    next = status & (1U << 14);
+    if (LIFT_LIKELY(cur))
+        vpu0_end++;
+    cur = next;
+    next = (status >> 19) & 1;
+    if (LIFT_LIKELY(cur))
+        vpu0_half_end++;
+    cur = next;
+    next = status & (1U << 15);
+    if (LIFT_LIKELY(cur))
+        vpu1_end++;
+    cur = next;
+    next = (status >> 26) & 1;
+    if (LIFT_LIKELY(cur))
+        vpu1_half_end++;
+    cur = next;
+    next = status & 128;
+    if (LIFT_LIKELY(cur))
+        vpu_err++;
+    cur = next;
+    next = status & 64;
+    if (LIFT_LIKELY(cur))
+        isp_rst++;
+    cur = next;
+    next = status & 32;
+    if (LIFT_LIKELY(cur))
+        isp_frm_err++;
+    cur = next;
+    next = status & 16;
+    if (LIFT_LIKELY(cur))
+        vpu_stop_over++;
+    if (LIFT_LIKELY(next))
+        vpu_discard_over++;
 
-
-        v0 = *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow)) = v0;
-        v0 = ((uintptr_t)s0 >> 16) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-
+    if (LIFT_LIKELY((status >> 22) & 1)) {
+        ivdc_dma_done++;
+        private_complete((struct completion *)((char *)ivdc + 0x1d0) /* DMA frame completion */);
+        /* the unused LC63 address load is part of the previous build's code */
+        return (int32_t)isp_printf(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC63)); t41_1139_211; })));
     }
-    int _bc_v0_28 = v0 == 0;
-    v0 = ((uintptr_t)s0 >> 17) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-    if (_bc_v0_28) { goto ivdc_core_interrupt_service_routine0x180; }
-
-
-    v0 = *(uint32_t *)((char *)((char *)&isp_frm_done));
-    v0 = (uintptr_t)v0 + 1;
-    *(uint32_t *)((char *)((char *)&isp_frm_done)) = v0;
-    a0 = *(uint32_t *)((char *)((char *)&ivdc_stream_state));
-    v1 = 2;
-
-    if (LIFT_LIKELY(a0 != v1)) {
-
-        *(uint32_t *)((char *)((char *)&ivdc_stream_state)) = v1;
-        v0 = (uintptr_t)v0 + 928;
-        local_10 = 0;
-
-        if (s1 == 0) { goto ivdc_core_interrupt_service_routine0x17c; }
-
-        v0 = *(uint32_t *)((char *)s1 + 128);
-
-        a1 = 16777216;
-        if (v0 == 0) { goto ivdc_core_interrupt_service_routine0x17c; }
-
-        t41_ivdc_irq_notify_state(s1); /* event 0x01000007, vendor 0xd884/0xd91c */
-
-    }
-ivdc_core_interrupt_service_routine0x17c:
-    v0 = ((uintptr_t)s0 >> 17) & 0x1;
-
-ivdc_core_interrupt_service_routine0x180:
-    int _bc_v0_38 = v0 == 0;
-    v0 = ((uintptr_t)s0 >> 18) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-    if (LIFT_LIKELY(!_bc_v0_38)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&isp_frm_start));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&isp_frm_start)) = v0;
-        v0 = ((uintptr_t)s0 >> 18) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-
-    }
-    int _bc_v0_41 = v0 == 0;
-    v0 = (uintptr_t)s0 & 16384;
-    if (LIFT_LIKELY(!_bc_v0_41)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu0_end));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu0_end)) = v0;
-        v0 = (uintptr_t)s0 & 16384;
-
-    }
-    int _bc_v0_44 = v0 == 0;
-    v0 = ((uintptr_t)s0 >> 19) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-    if (LIFT_LIKELY(!_bc_v0_44)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu0_half_end));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu0_half_end)) = v0;
-        v0 = ((uintptr_t)s0 >> 19) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-
-    }
-    int _bc_v0_47 = v0 == 0;
-    v0 = (uintptr_t)s0 & 32768;
-    if (LIFT_LIKELY(!_bc_v0_47)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu1_end));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu1_end)) = v0;
-        v0 = (uintptr_t)s0 & 32768;
-
-    }
-    int _bc_v0_50 = v0 == 0;
-    v0 = ((uintptr_t)s0 >> 26) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-    if (LIFT_LIKELY(!_bc_v0_50)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu1_half_end));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu1_half_end)) = v0;
-        v0 = ((uintptr_t)s0 >> 26) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
-
-    }
-    int _bc_v0_53 = v0 == 0;
-    v0 = (uintptr_t)s0 & 128;
-    if (LIFT_LIKELY(!_bc_v0_53)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu_err));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu_err)) = v0;
-        v0 = (uintptr_t)s0 & 128;
-
-    }
-    int _bc_v0_56 = v0 == 0;
-    v0 = (uintptr_t)s0 & 64;
-    if (LIFT_LIKELY(!_bc_v0_56)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&isp_rst));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&isp_rst)) = v0;
-        v0 = (uintptr_t)s0 & 64;
-
-    }
-    int _bc_v0_59 = v0 == 0;
-    v0 = (uintptr_t)s0 & 32;
-    if (LIFT_LIKELY(!_bc_v0_59)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&isp_frm_err));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&isp_frm_err)) = v0;
-        v0 = (uintptr_t)s0 & 32;
-
-    }
-    int _bc_v0_62 = v0 == 0;
-    v0 = (uintptr_t)s0 & 16;
-    if (LIFT_LIKELY(!_bc_v0_62)) {
-
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu_stop_over));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu_stop_over)) = v0;
-        v0 = (uintptr_t)s0 & 16;
-
-    }
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)((char *)&vpu_discard_over));
-        v0 = (uintptr_t)v0 + 1;
-        *(uint32_t *)((char *)((char *)&vpu_discard_over)) = v0;
-
-    }
-    s0 = ((uintptr_t)s0 >> 22) & 0x1;
-
-    if (LIFT_LIKELY(s0 != 0)) {
-
-        *(uint32_t *)((char *)((char *)&ivdc_dma_done)) = ((*(uint32_t *)((char *)((char *)&ivdc_dma_done))) + 1);
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)((uintptr_t)s2 + 464);
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC63)); (uintptr_t)t41_1139_211; })));
-
-        return (int32_t)v0;
-
-    }
-
-    v0 = 1;
-
     return 0;
 }
 

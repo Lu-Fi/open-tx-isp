@@ -25,7 +25,7 @@ c = [
  ('remove quiesces', 't41_ivdc_quiesce(ivdc, "remove");' in rm),
  ('quiesce gated on started + state != 1', re.search(r'!t41_ivdc_started \|\| \*\(uint32_t \*\)\(\(char \*\)priv \+ 0x1b0\) == 1', body('t41_ivdc_quiesce'))),
  ('remove quiesces before deinit/kfree', re.search(r't41_ivdc_quiesce\(ivdc, "remove"\);.*(tx_isp_subdev_deinit|private_kfree)', rm, re.S)),
- ('R1 ISR returns early on NULL priv/regs', re.search(r'\+ 268\);.*?!s2 \|\|.*?\+ 272\)\)\s*return 1;', body('ivdc_core_interrupt_service_routine'), re.S)),
+ ('R1 ISR returns early on NULL priv/regs', re.search(r'->priv;.*?\(uintptr_t\)ivdc - 1 >= 0xfffff000UL \|\| !ivdc->regs\)\s*return 1;', body('ivdc_core_interrupt_service_routine'), re.S)),
  ('R1 probe masks/acks after subdev_init', 't41_ivdc_probe_quiet(ivdc_dev);' in body('tx_isp_ivdc_probe') and re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_probe_quiet'))),
  ('R2 -EIO path marks started', re.search(r't41_ivdc_started = true;[^\n]*\n\s*return -EIO;', init)),
  ('R3 slake disables the IRQ before the quiesce', re.search(r'isd->irqdev\.disable_irq\(&isd->irqdev, 0\);.*t41_ivdc_quiesce\(ivdc, \"slake\"\)', slake, re.S)),
@@ -101,7 +101,7 @@ if [ $MUT = 1 ]; then
   T=$(mktemp); sed 's/^[ \t]*t41_ivdc_started = true;\t\/\* #1318 R2.*$//' "$F" > "$T"
   if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: R2 mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: R2 mutation caught"
-  T=$(mktemp); sed 's/^\(\s*\)if (!s2 || (uintptr_t)s2 >= 0xfffff001UL ||/\1if (0 ||/' "$F" > "$T"
+  T=$(mktemp); sed 's/^\(\s*\)if ((uintptr_t)ivdc - 1 >= 0xfffff000UL ||/\1if (0 ||/' "$F" > "$T"
   if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: ISR guard mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: ISR guard mutation caught"
   T=$(mktemp); sed 's/isd->irqdev.disable_irq(&isd->irqdev, 0);//' "$F" > "$T"
