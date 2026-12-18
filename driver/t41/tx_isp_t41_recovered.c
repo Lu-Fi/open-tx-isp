@@ -5699,7 +5699,6 @@ int32_t tisp_g_antiflick(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_antiflick(uint32_t a0, uintptr_t a1);
 int64_t tisp_s_autozoom_control(uint32_t isp_params, const uint32_t *request);
 int32_t tisp_g_autozoom_control(uint32_t a0, uintptr_t a1);
-int64_t tisp_s_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1);
 int tisp_g_mscaler_mask_block_attr(int unused, char *attr);
 struct t41_osd_attr_request;
 int32_t tisp_s_osd_attr(uint32_t unused,
@@ -60747,101 +60746,6 @@ int32_t tisp_g_autozoom_control(uint32_t unused, uintptr_t out)
     } while (dst != end);
 
     return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006ce5c origin=fragment_seed original=tisp_s_mscaler_mask_block_attr */
-int64_t tisp_s_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1)
-{
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    a0 = *(uint8_t *)((char *)a1 + 1);
-    a2 = *(uint8_t *)((char *)a1 + 2);
-    v0 = (uintptr_t)v1 << 2;
-    v0 = v0 + a0;
-    v1 = (unsigned int *)&mscaler;
-    v0 = v0 + 112;
-    v0 = (uintptr_t)v0 << 4;
-    a3 = 1;
-
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    if (a2 != a3) { goto tisp_s_mscaler_mask_block_attr0x12c; }
-
-    *(uint8_t *)((char *)v0 + 48) = a2;
-    v0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint8_t *)((char *)a1 + 1);
-    a0 = *(uint16_t *)((char *)a1 + 4);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = v0 + a2;
-    v0 = v0 + 112;
-    v0 = (uintptr_t)v0 << 4;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    *(uint16_t *)((char *)v0 + 52) = a0;
-    v0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint8_t *)((char *)a1 + 1);
-    a0 = *(uint16_t *)((char *)a1 + 6);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = v0 + a2;
-    v0 = v0 + 112;
-    v0 = (uintptr_t)v0 << 4;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    *(uint16_t *)((char *)v0 + 50) = a0;
-    v0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint8_t *)((char *)a1 + 1);
-    a0 = *(uint16_t *)((char *)a1 + 8);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = v0 + a2;
-    v0 = v0 + 112;
-    v0 = (uintptr_t)v0 << 4;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    *(uint16_t *)((char *)v0 + 54) = a0;
-    v0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint8_t *)((char *)a1 + 1);
-
-    a0 = *(uint16_t *)((char *)a1 + 10);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = v0 + a2;
-    v0 = v0 + 112;
-    v0 = (uintptr_t)v0 << 4;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    *(uint16_t *)((char *)v0 + 56) = a0;
-    v0 = *(uint8_t *)((char *)a1 + 0);
-    a0 = *(uint8_t *)((char *)a1 + 1);
-    a2 = *(uint8_t *)((char *)a1 + 20);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = v0 + a0;
-    a0 = *(uint8_t *)((char *)a1 + 19);
-    a2 = a2 << 8;
-    v0 = v0 + 112;
-    a0 = a0 << 16;
-    a0 = a0 | a2;
-    a2 = *(uint8_t *)((char *)a1 + 21);
-    v0 = (uintptr_t)v0 << 4;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    a0 = a0 | a2;
-    *(uint32_t *)((char *)v0 + 60) = a0;
-
-tisp_s_mscaler_mask_block_attr0x100:
-    v0 = *(uint8_t *)((char *)a1 + 0);
-    a0 = *(uint8_t *)((char *)a1 + 1);
-    v0 = (uintptr_t)v0 << 2;
-    a0 = v0 + a0;
-    v0 = 1;
-    v0 = (uintptr_t)v0 << a0;
-    a0 = *(uint32_t *)((char *)v1 + 2648);
-    v0 = (uintptr_t)v0 | a0;
-    *(uint32_t *)((char *)v1 + 2648) = v0;
-
-    v0 = 0;
-
-tisp_s_mscaler_mask_block_attr0x12c:
-    *(uint8_t *)((char *)v0 + 48) = 0;
-    goto tisp_s_mscaler_mask_block_attr0x100;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
 /*
