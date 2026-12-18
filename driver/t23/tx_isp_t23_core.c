@@ -13061,7 +13061,7 @@ int vin_s_stream(struct tx_isp_subdev *sd, int enable);
 struct t23_vin_device;
 int32_t tx_isp_vin_activate_subdev(struct t23_vin_device *vin);
 int32_t tx_isp_vin_init(void *vin_ptr, int32_t enable);
-static int32_t subdev_sensor_ops_set_input(uintptr_t a0, uintptr_t a1, uint32_t a2);
+static int32_t subdev_sensor_ops_set_input(void *sd, int32_t *input);
 int32_t tx_isp_vin_reset(void *sd);
 static int tx_isp_vin_probe(struct platform_device *pdev);
 int video_input_cmd_open(struct inode *inode, struct file *file);
@@ -30003,168 +30003,93 @@ int32_t tx_isp_vin_init(void *vin_ptr, int32_t enable)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003cdc origin=fragment_seed original=subdev_sensor_ops_set_input */
-static int32_t subdev_sensor_ops_set_input(uintptr_t ctx, uintptr_t value, uint32_t direction)
+static int32_t subdev_sensor_ops_set_input(void *sd, int32_t *input)
 {
-    uint32_t *loc_10 = 0;
-    uint32_t *sv0 = 0;
-    uintptr_t *sv1 = 0;
-    uintptr_t *sv2 = 0;
-    uintptr_t *sv3 = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+	/*
+	 * openimp #1532 (stock 0x3cdc): VIN set_input.  The active sensor sits at
+	 * sd+0xe4 (its index at +0xdc); the registered sensors are listed at
+	 * sd+0xdc (node at sensor+0xe4, the list mutex at sd+0xe8).  Switching
+	 * stops the old sensor (op +0x7c event 0x1000000, then 0x1000001 with
+	 * NULL), looks the new index up, starts it (0x1000001 with its attr at
+	 * +0x23c, then 0x1000000 with 1) and returns its mbus code (+0x274 << 16 |
+	 * +0x278).  The lift had no reachable body.  The first stop call reads the
+	 * op of the VIN subdev itself (stock lw v0,124(a0) with a0 = sd), kept.
+	 */
+	char *vin = sd;
+	char *cur;
+	char *sensor;
+	int32_t (*op)(void *, uint32_t, void *);
+	int32_t on = 0;
+	int32_t ret;
 
-    loc_10 = 0;
+	if (vin == NULL || input == NULL)
+		return -22;
 
-    sv0 = -22;
-    if (ctx == 0) { goto subdev_sensor_ops_set_input0x22c; }
+	cur = *(char **)(vin + 0xe4);
+	if (cur != NULL) {
+		if (*input == *(int32_t *)(cur + 0xdc))
+			return 0;
+		if (*(uint32_t *)(vin + 0xf4) == 4) {
+			isp_printf(1, t23_pf_111);
+			return -1;
+		}
+		op = *(int32_t (**)(void *, uint32_t, void *))(vin + 0x7c);
+		if (op == NULL) {
+			ret = -515;
+			isp_printf(1, t23_pf_109, *(char **)(cur + 0x140));
+			return ret;
+		}
+		ret = op(vin, 0x1000000, &on);
+		if (ret != 0) {
+			isp_printf(1, t23_pf_109, *(char **)(cur + 0x140));
+			return ret;
+		}
+		*(char **)(vin + 0xe4) = NULL;
+		op = *(int32_t (**)(void *, uint32_t, void *))(cur + 0x7c);
+		if (op == NULL)
+			return -515;
+		ret = op(cur, 0x1000001, NULL);
+		if (ret != 0)
+			return ret;
+	}
 
-    sv2 = ctx;
-    if (value == 0) { goto subdev_sensor_ops_set_input0x22c; }
+	if (*input == -1)
+		return 0;
 
-    sv1 = *(uint32_t *)((char *)ctx + 228);
+	private_mutex_lock(vin + 0xe8);
+	for (sensor = *(char **)(vin + 0xdc) - 0xe4; sensor + 0xe4 != vin + 0xdc;
+	     sensor = *(char **)(sensor + 0xe4) - 0xe4) {
+		if (*(int32_t *)(sensor + 0xdc) == *input)
+			break;
+	}
+	private_mutex_unlock(vin + 0xe8);
+	if (*(int32_t *)(sensor + 0xdc) != *input) {
+		isp_printf(2, t23_pf_110, *input);
+		return -22;
+	}
+	*(char **)(vin + 0xe4) = sensor;
 
-    sv3 = value;
-    if (sv1 != 0) { goto subdev_sensor_ops_set_input0x50; }
-
-subdev_sensor_ops_set_input0x38:
-    val1 = *(uint32_t *)((char *)sv3 + 0);
-    val0 = -1;
-
-    /* asm: 3d1c:	54620026 	bnel	val1,val0,3db8 <subdev_sensor_ops_set_input+0xdc> */
-
-    sv0 = sv2 + 232;
-
-    sv0 = 0;
-    goto subdev_sensor_ops_set_input0x22c;
-
-subdev_sensor_ops_set_input0x50:
-    val1 = *(uint32_t *)((char *)value + 0);
-    val0 = *(uint32_t *)((char *)sv1 + 220);
-
-    /* asm: 3d34:	54620003 	bnel	val1,val0,3d44 <subdev_sensor_ops_set_input+0x68> */
-
-    val1 = *(uint32_t *)((char *)ctx + 244);
-
-    sv0 = 0;
-    goto subdev_sensor_ops_set_input0x22c;
-
-    { __asm__ volatile("" : : "r"(&LC1)); val0 = (uintptr_t *)isp_printf(1, t23_pf_111); }
-
-    sv0 = -1;
-    goto subdev_sensor_ops_set_input0x22c;
-
-    direction = (uint32_t *)&loc_10;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(ctx);
-
-        sv0 = val0;
-        if (val0 == 0) { goto subdev_sensor_ops_set_input0x1f8; }
-
-        direction = *(uint32_t *)((char *)(sv1) + 320);
-        goto subdev_sensor_ops_set_input0xbc;
-
-    }
-    sv0 = -515;
-    direction = *(uint32_t *)((char *)sv1 + 320);
-
-subdev_sensor_ops_set_input0xbc:
-    { __asm__ volatile("" : : "r"(&LC2)); val0 = (uintptr_t *)isp_printf(1, t23_pf_109, (const char *)(uintptr_t)*(uint32_t *)((char *)(sv1) + 320)); }
-
-    goto subdev_sensor_ops_set_input0x230;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(sv0);
-
-    sv1 = *(uint32_t *)((char *)sv2 + 220);
-    val0 = sv2 + 220;
-    sv1 = sv1 - 228;
-
-subdev_sensor_ops_set_input0xf8:
-    sv1 = *(uint32_t *)((char *)(sv1) + 228);
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(sv0);
-
-    *(uint32_t *)((char *)sv2 + 228) = sv1;
-    { __asm__ volatile("" : : "r"(&LC3)); val0 = (uintptr_t *)isp_printf(2, t23_pf_110, *(uint32_t *)((char *)(sv3) + 0)); }
-
-    sv0 = -22;
-    goto subdev_sensor_ops_set_input0x22c;
-
-    sv1 = sv1 - 228;
-    goto subdev_sensor_ops_set_input0xf8;
-
-    sv0 = -2;
-    if (sv1 == 0) { goto subdev_sensor_ops_set_input0x22c; }
-
-    val0 = *(uint32_t *)((char *)sv1 + 124);
-
-    value = 16777216;
-    if (val0 == 0) { goto subdev_sensor_ops_set_input0x228; }
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(sv1, value + 1, sv1 + 572);
-
-    sv0 = val0;
-    if (val0 != 0) { goto subdev_sensor_ops_set_input0x22c; }
-
-    val0 = 1;
-
-    loc_10 = val0;
-    val0 = *(uint32_t *)((char *)sv1 + 124);
-
-    direction = (uint32_t *)&loc_10;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(sv1, 16777216);
-
-        sv2 = val0;
-        if (val0 == 0) { goto subdev_sensor_ops_set_input0x1e0; }
-
-        direction = *(uint32_t *)((char *)(sv1) + 320);
-        goto subdev_sensor_ops_set_input0x1c0;
-
-    }
-    sv2 = -515;
-    direction = *(uint32_t *)((char *)sv1 + 320);
-
-subdev_sensor_ops_set_input0x1c0:
-    { __asm__ volatile("" : : "r"(&LC2)); val0 = (uintptr_t *)isp_printf(1, t23_pf_109, (const char *)(uintptr_t)*(uint32_t *)((char *)(sv1) + 320)); }
-
-    sv0 = sv2;
-    goto subdev_sensor_ops_set_input0x22c;
-
-subdev_sensor_ops_set_input0x1e0:
-    val0 = *(uint32_t *)((char *)sv1 + 628);
-    val1 = *(uint16_t *)((char *)sv1 + 632);
-    val0 = (uintptr_t)val0 << 16;
-    val0 = (uintptr_t)val0 | val1;
-
-    *(uint32_t *)((char *)sv3 + 0) = val0;
-    goto subdev_sensor_ops_set_input0x22c;
-
-subdev_sensor_ops_set_input0x1f8:
-    *(uint32_t *)((char *)sv2 + 228) = 0;
-    val0 = *(uint32_t *)((char *)sv1 + 124);
-
-    value = 16777216;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(sv1, value + 1, 0);
-
-        sv0 = val0;
-        if (val0 == 0) { goto subdev_sensor_ops_set_input0x38; }
-
-        goto subdev_sensor_ops_set_input0x230;
-
-    }
-subdev_sensor_ops_set_input0x228:
-    sv0 = -515;
-
-subdev_sensor_ops_set_input0x22c:
-    return (int32_t)val0;
-
-subdev_sensor_ops_set_input0x230:
-    val0 = sv0;
-
-    return 0;
+	if (sensor == NULL)
+		return -2;
+	op = *(int32_t (**)(void *, uint32_t, void *))(sensor + 0x7c);
+	if (op == NULL)
+		return -515;
+	ret = op(sensor, 0x1000001, sensor + 0x23c);
+	if (ret != 0)
+		return ret;
+	on = 1;
+	op = *(int32_t (**)(void *, uint32_t, void *))(sensor + 0x7c);
+	if (op == NULL) {
+		isp_printf(1, t23_pf_109, *(char **)(sensor + 0x140));
+		return -515;
+	}
+	ret = op(sensor, 0x1000000, &on);
+	if (ret != 0) {
+		isp_printf(1, t23_pf_109, *(char **)(sensor + 0x140));
+		return ret;
+	}
+	*input = *(int32_t *)(sensor + 0x274) << 16 | *(uint16_t *)(sensor + 0x278);
+	return 0;
 }
 
 /*
@@ -30766,25 +30691,22 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 
     case 0x2000002:
         result = subdev_sensor_ops_enum_input(arg1, arg3);
-        break;
+        goto label_4b8c;	/* openimp #1547: stock maps only -515 to 0 */
 
     case 0x2000003:
         if (arg1 == 0 || arg3 == 0)
             return -22;
 
+        /* openimp #1547: stock 0x4994 reads the index only for a valid pointer (the lift had the test inverted) */
         v0_tmp = -1;
-        if (active_sensor != 0) {
-            if ((int32_t)((uintptr_t)active_sensor < 0xfffff001 ? 1 : 0) == 0)
-                v0_tmp = *(int32_t *)((char *)active_sensor + 0xdc);
-            else
-                v0_tmp = -1;
-        }
+        if (active_sensor != 0 && (uintptr_t)active_sensor < 0xfffff001)
+            v0_tmp = *(int32_t *)((char *)active_sensor + 0xdc);
         *arg3 = v0_tmp;
         return 0;
 
     case 0x2000004:
-        result = subdev_sensor_ops_set_input(arg1, arg3, 0);
-        break;
+        result = subdev_sensor_ops_set_input(arg1, arg3);
+        goto label_4b8c;	/* openimp #1532: stock maps only -515 to 0 */
 
     case 0x2000005:
     case 0x2000006:
