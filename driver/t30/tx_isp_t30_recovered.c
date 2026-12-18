@@ -7971,7 +7971,7 @@ int64_t vin_vic_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd, void *arg)
 {
 	const struct vin_vic_subdev_view *sd = (const struct vin_vic_subdev_view *)sd_addr;
 	const struct vin_vic_cb_ops_view *ops;
-	long a1;
+	long cb_arg;
 	int32_t ret;
 
 	if (cmd != 0x01000000 && cmd != 0x01000001)
@@ -7980,14 +7980,14 @@ int64_t vin_vic_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd, void *arg)
 		return -19; /* -ENODEV */
 	if (cmd == 0x01000000) {
 		ops = sd->ops->core;
-		a1 = *(int *)arg;
+		cb_arg = *(int *)arg;
 	} else {
 		ops = sd->ops->sensor;
-		a1 = (long)arg;
+		cb_arg = (long)arg;
 	}
 	if (ops == NULL || ops->cb_04 == NULL)
 		return 0;
-	ret = ops->cb_04((void *)sd, a1);
+	ret = ops->cb_04((void *)sd, cb_arg);
 	return ret == -515 ? 0 : ret; /* -ENOIOCTLCMD */
 }
 
@@ -17193,7 +17193,7 @@ static int tx_isp_t30_ncu_set_format(struct tx_isp_t30_subdev_pad *pad,
 	if (fmt->pix.pixelformat != V4L2_PIX_FMT_NV12 &&
 	    fmt->pix.pixelformat != V4L2_PIX_FMT_NV21) {
 		isp_printf(2, "%s can't support the fmt(%c%c%c%c)\n", sd->module.name,
-			   (s8)fourcc[0], (s8)fourcc[1], (s8)fourcc[2], (s8)fourcc[3]);
+			   (signed char)fourcc[0], (signed char)fourcc[1], (signed char)fourcc[2], (signed char)fourcc[3]);
 		return -EINVAL;
 	}
 	ncu = pad->priv;
@@ -35705,16 +35705,16 @@ static noinline void t30_gamma_plus_write(uint32_t mode)
 	uint16_t buf[T30_GAMMA_LUT_SIZE];
 	const uint16_t *lut = (const uint16_t *)_GET_USHORT_PTR(_GET_HDR_TABLE_INDEX(0xb, mode));
 	uint32_t len = _GET_LEN(_GET_HDR_TABLE_INDEX(0xb, mode)), i;
-	const uint16_t *gp = t30_gamma_plus_lut(lut, len, mode, buf);
+	const uint16_t *lut_out = t30_gamma_plus_lut(lut, len, mode, buf);
 
-	if (!gp)
-		gp = lut;
-	if (!gp || len != T30_GAMMA_LUT_SIZE)
+	if (!lut_out)
+		lut_out = lut;
+	if (!lut_out || len != T30_GAMMA_LUT_SIZE)
 		return;
 	for (i = 0; i != len; i++) {
-		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_0, gp[i]);
-		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_1, gp[i]);
-		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_2, gp[i]);
+		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_0, lut_out[i]);
+		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_1, lut_out[i]);
+		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_2, lut_out[i]);
 	}
 }
 
