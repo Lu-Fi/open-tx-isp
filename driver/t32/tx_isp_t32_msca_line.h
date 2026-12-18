@@ -54,24 +54,24 @@ static inline int t32_msca_line_words(const u8 *l, u32 i, u32 w[4])
 		u32 x1 = t32_msa_r16(l + 126), y1 = t32_msa_r16(l + 128);
 		u32 dx = (x1 - x0) & 0xffff, dy = (y1 - y0) & 0xffff;
 		u32 minx = x0, miny = y0 < y1 ? y0 : y1;
-		int v1, s7;
+		int dx_s, dy_s;
 
 		if (x1 < x0) {
 			dx = -dx;
 			dy = -dy;
 			minx = x1;
 		}
-		v1 = (int16_t)dx;
-		s7 = (int16_t)dy;
-		if (s7 == 0 || v1 == 0) {
-			s7 = s7 < 0 ? -s7 : s7;
-			s7 = (int16_t)s7;
-			if (s7 == 0)
-				s7 = l[136];
-			if (v1 == 0)
-				v1 = l[136];
+		dx_s = (int16_t)dx;
+		dy_s = (int16_t)dy;
+		if (dy_s == 0 || dx_s == 0) {
+			dy_s = dy_s < 0 ? -dy_s : dy_s;
+			dy_s = (int16_t)dy_s;
+			if (dy_s == 0)
+				dy_s = l[136];
+			if (dx_s == 0)
+				dx_s = l[136];
 			w[0] = minx << 16 | miny;
-			w[1] = (u32)v1 << 16 | (u32)s7;
+			w[1] = (u32)dx_s << 16 | (u32)dy_s;
 			w[3] = (u32)l[137] << 8 | l[120];
 			return 0;
 		}
@@ -81,20 +81,20 @@ static inline int t32_msca_line_words(const u8 *l, u32 i, u32 w[4])
 			if (i >= 8 && l[120])
 				return 1;
 			if (l[120]) {
-				if (s7 < 0) {
-					s7 = (int16_t)-s7;
+				if (dy_s < 0) {
+					dy_s = (int16_t)-dy_s;
 					sel = 1;
 				}
-				if (v1 < s7) {
-					q = (u32)((int)((u32)v1 << 8) / s7);
+				if (dx_s < dy_s) {
+					q = (u32)((int)((u32)dx_s << 8) / dy_s);
 					sel |= 2;
 				} else {
-					q = (u32)((int)((u32)s7 << 8) / v1);
+					q = (u32)((int)((u32)dy_s << 8) / dx_s);
 				}
 				q &= 0xffff;
 			}
 			w[0] = minx << 16 | miny;
-			w[1] = (u32)v1 << 16 | (u32)s7;
+			w[1] = (u32)dx_s << 16 | (u32)dy_s;
 			w[3] = ((sel << 9 | q) << 16) | (u32)l[137] << 8 | ((l[120] | 0x20) & 0xff);
 		}
 	}

@@ -243,13 +243,13 @@ static void aec_expo_update(void)
 
 static int aec_fs_thread(void *d)
 {
-	struct sched_param sp = { .sched_priority = 99 };
+	struct sched_param rt_param = { .sched_priority = 99 };
 	unsigned long fl;
 	bool pend;
 	u32 v;
 
 	(void)d;
-	sched_setscheduler(current, SCHED_FIFO, &sp);
+	sched_setscheduler(current, SCHED_FIFO, &rt_param);
 	while (!kthread_should_stop()) {
 		wait_event_interruptible_timeout(aec_fs_wq, READ_ONCE(aec_fs_kick) || kthread_should_stop(), 200);
 		if (kthread_should_stop())
@@ -340,10 +340,10 @@ static DECLARE_WAIT_QUEUE_HEAD(aec_wq);
 
 static int aec_thread(void *d)
 {
-	struct sched_param sp = { .sched_priority = 98 };
+	struct sched_param rt_param = { .sched_priority = 98 };
 
 	(void)d;
-	sched_setscheduler(current, SCHED_FIFO, &sp);
+	sched_setscheduler(current, SCHED_FIFO, &rt_param);
 	while (!kthread_should_stop()) {
 		wait_event_interruptible(aec_wq, READ_ONCE(aec_kick_pend) || kthread_should_stop());
 		if (kthread_should_stop())

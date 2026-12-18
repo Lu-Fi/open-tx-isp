@@ -435,9 +435,9 @@ static inline void t32_tmob_init(int ch, const u32 *info, u8 *ctx, const u8 *gam
 /* ---- per frame from the AE ---- */
 
 /* tisp_tmo_tgain_update (ch, gain): a2 / a3 = the low / high word of the 64 bit total gain */
-static inline void t32_tmob_tgain_update(int ch, u32 a2, u32 a3)
+static inline void t32_tmob_tgain_update(int ch, u32 ev_lo, u32 ev_hi)
 {
-	t32_tmo_tgain_update(t32_tmob_rw(ch) + 9, (u16 *)&t32_tmob.e3520[ch], &t32_tmob.tg.b[ch], &t32_tmob.tg.a[ch], a2, a3);
+	t32_tmo_tgain_update(t32_tmob_rw(ch) + 9, (u16 *)&t32_tmob.e3520[ch], &t32_tmob.tg.b[ch], &t32_tmob.tg.a[ch], ev_lo, ev_hi);
 }
 
 static void t32_tmob_evu_adr(void *cb, int ch) { (void)cb; t32_tmob_tmoadr_default(ch); }

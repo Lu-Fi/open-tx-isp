@@ -232,7 +232,7 @@ static inline int t32_tmo_adr_ispint_64(long long x, const long long *xs, const 
  * a[-1] / b[-1] are read for a hit on the first point) with sh0 fraction bits, then
  * mix the result s5 with the scale and divide by 100 in sh2 fraction bits.
  */
-static inline int t32_tmo_adr_subsection_map(int pos, int s5, int s1, const s16 *a, const s16 *b, const int *tab,
+static inline int t32_tmo_adr_subsection_map(int pos, int ref_val, int blend, const s16 *a, const s16 *b, const int *tab,
 					     int mul, u32 sh2, u32 sh0, u32 mode)
 {
 	int best = 10000, cnt = 0, sum = 0, k, v, half, t, r;
@@ -269,10 +269,10 @@ static inline int t32_tmo_adr_subsection_map(int pos, int s5, int s1, const s16 
 			break;
 		}
 	}
-	if (mode == 1 || !(s5 < r))
-		v = (int)((u32)s5 * 100U + (u32)(r - s5) * (u32)s1);
+	if (mode == 1 || !(ref_val < r))
+		v = (int)((u32)ref_val * 100U + (u32)(r - ref_val) * (u32)blend);
 	else
-		v = (int)((u32)s5 * 100U);
+		v = (int)((u32)ref_val * 100U);
 	t = (int)t32_awb_fixdiv(sh2, (u32)v << (sh2 & 31U), 100U << (sh2 & 31U));
 	return (int)((u32)t32_tmo_sdiv((int)(1U << (sh2 & 31U)), 2) + (u32)t) >> (sh2 & 31U);
 }
@@ -411,7 +411,7 @@ struct t32_tmo_dark_out {
 /* tisp_tmo_tmo_dark_ctr_interp: six interpolations over the matching interval, clamps, the derived 240 / 248 / 244 */
 static inline void t32_tmo_dark_ctr_interp(const u8 *ctx, struct t32_tmo_dark_out *o, u32 ev0, u32 ev1, u32 ev1m)
 {
-	u32 mode = t32_tmo_ld8(ctx, T32_TMO_CTX_MODE) != 0, w, t2 = 0, t4 = 0, i;
+	u32 mode = t32_tmo_ld8(ctx, T32_TMO_CTX_MODE) != 0, w, shift_a248 = 0, shift_a240 = 0, i;
 	const u32 *tbl = (const u32 *)(ctx + (mode ? 1008 : 888));
 	u32 v;
 
@@ -422,33 +422,33 @@ static inline void t32_tmo_dark_ctr_interp(const u8 *ctx, struct t32_tmo_dark_ou
 		int a = (int)tbl[i], b = (int)tbl[i + 1];
 
 		o->a246 = (u16)ip(a, b, t32_tmo_ld16(ctx, 2798 + 2 * i), t32_tmo_ld16(ctx, 2800 + 2 * i), (int)x);
-		t2 = ip(a, b, t32_tmo_ld16(ctx, 2820 + 2 * i), t32_tmo_ld16(ctx, 2822 + 2 * i), (int)x) & 0xffffU;
+		shift_a248 = ip(a, b, t32_tmo_ld16(ctx, 2820 + 2 * i), t32_tmo_ld16(ctx, 2822 + 2 * i), (int)x) & 0xffffU;
 		o->a238 = (u16)ip(a, b, t32_tmo_ld16(ctx, 2710 + 2 * i), t32_tmo_ld16(ctx, 2712 + 2 * i), (int)x);
-		t4 = ip(a, b, t32_tmo_ld16(ctx, 2732 + 2 * i), t32_tmo_ld16(ctx, 2734 + 2 * i), (int)x) & 0xffffU;
+		shift_a240 = ip(a, b, t32_tmo_ld16(ctx, 2732 + 2 * i), t32_tmo_ld16(ctx, 2734 + 2 * i), (int)x) & 0xffffU;
 		o->a242 = (u16)ip(a, b, t32_tmo_ld16(ctx, 2754 + 2 * i), t32_tmo_ld16(ctx, 2756 + 2 * i), (int)x);
 		o->a244 = (u16)ip(a, b, t32_tmo_ld16(ctx, 2776 + 2 * i), t32_tmo_ld16(ctx, 2778 + 2 * i), (int)x);
 	}
 	if (t32_tmo_ev_hi(tbl, mode, ev0, ev1, ev1m)) {
 		o->a246 = (u16)t32_tmo_ld16(ctx, 2816);
 		o->a238 = (u16)t32_tmo_ld16(ctx, 2728);
-		t2 = t32_tmo_ld16(ctx, 2838);
+		shift_a248 = t32_tmo_ld16(ctx, 2838);
 		o->a242 = (u16)t32_tmo_ld16(ctx, 2772);
-		t4 = t32_tmo_ld16(ctx, 2750);
+		shift_a240 = t32_tmo_ld16(ctx, 2750);
 		o->a244 = (u16)t32_tmo_ld16(ctx, 2794);
 	}
 	if (t32_tmo_ev_lo(tbl, mode, ev0, ev1, ev1m)) {
 		o->a246 = (u16)t32_tmo_ld16(ctx, 2798);
 		o->a238 = (u16)t32_tmo_ld16(ctx, 2710);
-		t2 = t32_tmo_ld16(ctx, 2820);
+		shift_a248 = t32_tmo_ld16(ctx, 2820);
 		o->a242 = (u16)t32_tmo_ld16(ctx, 2754);
-		t4 = t32_tmo_ld16(ctx, 2732);
+		shift_a240 = t32_tmo_ld16(ctx, 2732);
 		o->a244 = (u16)t32_tmo_ld16(ctx, 2776);
 	}
 	if (o->a238 < 128)
 		o->a238 = 128;
-	v = (1U << (t2 & 31)) & 0xffffU;
+	v = (1U << (shift_a248 & 31)) & 0xffffU;
 	o->a248 = (u16)(v + o->a246);
-	o->a240 = (u16)((1U << (t4 & 31)) + o->a238);
+	o->a240 = (u16)((1U << (shift_a240 & 31)) + o->a238);
 	if (o->a248 >= 4096) {
 		o->a248 = 4095;
 		o->a246 = (u16)(4095U - v);
@@ -874,12 +874,12 @@ static inline void t32_tmo_timeratio_curve_adjust(struct t32_tmo_rec *r, u32 x, 
 	t = ((x * base) >> 8) & 0xffffU;
 	if (t >= 2) {
 		for (i = 0; i != 178; i++) {
-			u32 lo = r->c090c[i], hi = r->c090c[i + 1], s0;
+			u32 lo = r->c090c[i], hi = r->c090c[i + 1], y_lo;
 
 			if (!(lo < t) || hi < t)
 				continue;
-			s0 = r->c07a4[i];
-			s = (u32)t32_tmo_sdiv((int)((hi - lo) * s0 + (r->c07a4[i + 1] - s0) * (t - lo)), (int)r->c06d8[r->c06f0[i]]) & 0xffffU;
+			y_lo = r->c07a4[i];
+			s = (u32)t32_tmo_sdiv((int)((hi - lo) * y_lo + (r->c07a4[i + 1] - y_lo) * (t - lo)), (int)r->c06d8[r->c06f0[i]]) & 0xffffU;
 			break;
 		}
 	}
@@ -898,9 +898,9 @@ static inline void t32_tmo_timeratio_curve_adjust(struct t32_tmo_rec *r, u32 x, 
 		if (a5 < m)
 			m = a5;
 		for (a = 1; a < m + 1; a++) {
-			int t1 = out[V - m - 1];
+			int y_prev = out[V - m - 1];
 
-			out[V - a] = (u16)(t1 + t32_tmo_sdiv((8191 - t1) * (int)(m + 1 - a), (int)(m + 1)));
+			out[V - a] = (u16)(y_prev + t32_tmo_sdiv((8191 - y_prev) * (int)(m + 1 - a), (int)(m + 1)));
 		}
 	}
 	*r->e3501 = 1;
@@ -1100,7 +1100,7 @@ static inline void t32_tmo_adr_gauss_local(int *out, const u8 *ctx, s16 *cache, 
 	default: T = tab + 48; off = 120; break;	/* 1, 4, 5 */
 	}
 	for (i = 0; i < 24; i++) {
-		u32 a0 = (u32)tab[i] - (u32)(t - 100), w = (u32)T[i] - (u32)(s - off), d = w * w + a0 * a0, m, e, r;
+		u32 dist_y = (u32)tab[i] - (u32)(t - 100), w = (u32)T[i] - (u32)(s - off), d = w * w + dist_y * dist_y, m, e, r;
 
 		d = (int)d < 500001 ? d : 500000U;
 		m = t32_awb_fixmul(16, t32_awb_fixdiv(10, d << 10, den) << 6, K);
@@ -1127,7 +1127,7 @@ static inline void t32_tmo_adr_gauss_local(int *out, const u8 *ctx, s16 *cache, 
  */
 static inline int t32_tmo_adr_local_info(u32 centre, u32 value, u32 sigma_hi, u32 sigma_lo, u32 base, t32_tmo_exp2_fn exp2)
 {
-	u32 inv_ln2 = t32_awb_fixdiv(16, 0x385b0000U, 0x27100000U), s = (int)base > 0 ? base : 1U, s2 = centre << 16, d, sg, m, e, r;
+	u32 inv_ln2 = t32_awb_fixdiv(16, 0x385b0000U, 0x27100000U), s = (int)base > 0 ? base : 1U, centre_q16 = centre << 16, d, sg, m, e, r;
 	int out;
 
 	if ((int)value < (int)s) {
@@ -1142,11 +1142,11 @@ static inline int t32_tmo_adr_local_info(u32 centre, u32 value, u32 sigma_hi, u3
 	m = t32_awb_fixmul(16, t32_awb_fixdiv(10, d << 10, (2U * sg * sg) << 10) << 6, inv_ln2);
 	m = (int)m < 0xf0000 ? m : 0xeffffU;
 	e = exp2(m, 16, 16);
-	r = t32_awb_fixdiv(16, s2, e);
+	r = t32_awb_fixdiv(16, centre_q16, e);
 	if ((int)value < (int)s)
 		out = (int)r >> 16;
 	else
-		out = ((int)(s2 - r) >> 16) + (int)centre;
+		out = ((int)(centre_q16 - r) >> 16) + (int)centre;
 	out = out < 10001 ? out : 10000;
 	return ((int)t32_awb_fixdiv(10, (u32)out << 10, 0x19000U) + 512) >> 10;
 }
@@ -1278,36 +1278,36 @@ static inline void t32_tmo_adr_map_y_filter_sp(s16 *xs, u32 *b, int iters, const
  * the first 3 samples blended ((15 Q0 + Q1) / 1048560, (7 Q0 + Q1) / 524280, (3 Q0 + Q1) / 262140, (Q0 + Q1) / 131070,
  * Q1 / 65535, (Q1 + Q2) / 131070, all * 4095), out[6 .. 13] = Q[2, 3, 4, 6, 8, 12, 16, 24] * 4095 / 65535.
  */
-static inline void t32_tmo_adr_map_curve1(u32 *out, int a1, int a2, const int *d8324)
+static inline void t32_tmo_adr_map_curve1(u32 *out, int sel, int mval, const int *d8324)
 {
 	static const u8 qi[8] = { 2, 3, 4, 6, 8, 12, 16, 24 };
-	u32 Q[33], m, s8, s5, s6;
+	u32 Q[33], m, inv_m, m_sq, m_cube;
 	int k, i;
 
-	a1 = a1 < 0 ? 0 : a1 < 256 ? a1 : 255;
-	a2 = a2 < 0 ? 0 : a2 < 256 ? a2 : 255;
-	m = (u32)a2;
-	s5 = m * m;
-	s6 = m * s5;
-	s8 = 256U - m;
-	k = d8324[a1];
+	sel = sel < 0 ? 0 : sel < 256 ? sel : 255;
+	mval = mval < 0 ? 0 : mval < 256 ? mval : 255;
+	m = (u32)mval;
+	m_sq = m * m;
+	m_cube = m * m_sq;
+	inv_m = 256U - m;
+	k = d8324[sel];
 	for (i = 0; i < 33; i++) {
-		u32 x = (u32)(k >= 0 ? i : 32 - i) << 3, a3 = 256U - (m + x), v0, v1, lo;
+		u32 x = (u32)(k >= 0 ? i : 32 - i) << 3, inv_mx = 256U - (m + x), den, num, lo;
 		u64 W, N, q;
 
 		if (k >= 0) {
-			v1 = (u32)(k + 256) * x;
-			v0 = (u32)k + x;
+			num = (u32)(k + 256) * x;
+			den = (u32)k + x;
 		} else {
-			v1 = (u32)(256 - k) * x;
-			v0 = x - (u32)k;
+			num = (u32)(256 - k) * x;
+			den = x - (u32)k;
 		}
-		W = (u64)((long long)(int)a3 * (int)a3);
-		W *= (u64)(long long)(int)s8;
-		W *= (u64)(long long)(int)a3;
-		W += (u64)((long long)(int)s5 * (int)s5);
-		N = W * (u64)(long long)(int)v1;
-		q = t32_awb_fixdiv64(0, N, (u64)((long long)(int)v0 * (int)s6));
+		W = (u64)((long long)(int)inv_mx * (int)inv_mx);
+		W *= (u64)(long long)(int)inv_m;
+		W *= (u64)(long long)(int)inv_mx;
+		W += (u64)((long long)(int)m_sq * (int)m_sq);
+		N = W * (u64)(long long)(int)num;
+		q = t32_awb_fixdiv64(0, N, (u64)((long long)(int)den * (int)m_cube));
 		lo = (q >> 32) || (u32)q > 0x10000U ? 0x10000U : (u32)q;
 		Q[i] = k >= 0 ? lo : 0x10000U - lo;
 	}
@@ -1460,42 +1460,42 @@ static inline int t32_tmo_up_lookup(int v, const s16 *x, const s16 *y, u32 sh)
 	return y[128];
 }
 
-static inline void t32_tmo_adr_subsection_up(u32 *out, int s1, const s16 *y, const s16 *x, const int *tab, int mul, u32 sh,
+static inline void t32_tmo_adr_subsection_up(u32 *out, int blend, const s16 *y, const s16 *x, const int *tab, int mul, u32 sh,
 					     u32 sh0, u32 mode)
 {
 #define UP_R(v) ((int)((u32)(v) + 512U) >> (sh & 31U))
-#define UP_SM(pos, s5) t32_tmo_adr_subsection_map((pos), (s5), s1, y, x, tab, mul, sh, sh0, mode)
+#define UP_SM(pos, sub_b) t32_tmo_adr_subsection_map((pos), (sub_b), blend, y, x, tab, mul, sh, sh0, mode)
 #define UP_LK(v) t32_tmo_up_lookup((v), x, y, sh)
 #define UP_HALF(i) t32_tmo_sdiv(tab[i], 2)
-	u32 two = 2U << (sh & 31U), s6;
-	int s8, s5, o6, o4, o2, o5, o1, o3, e, ia, ib, t;
+	u32 two = 2U << (sh & 31U), mul_fp;
+	int sub_a, sub_b, o6, o4, o2, o5, o1, o3, e, ia, ib, t;
 
 	out[10] = 4095;
 	out[0] = 0;
-	s8 = UP_SM(5000, UP_R(t32_awb_fixdiv(sh, 4095U << (sh & 31U), two)));
-	o6 = UP_LK(s8);
+	sub_a = UP_SM(5000, UP_R(t32_awb_fixdiv(sh, 4095U << (sh & 31U), two)));
+	o6 = UP_LK(sub_a);
 	out[6] = (u32)o6;
-	s6 = (u32)mul << (sh & 31U);
-	t = UP_HALF(UP_R(t32_awb_fixdiv(sh, (u32)o6 << (sh & 31U), s6)));
-	s5 = UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)s8 << (sh & 31U), two)));
-	o4 = UP_LK(s5);
+	mul_fp = (u32)mul << (sh & 31U);
+	t = UP_HALF(UP_R(t32_awb_fixdiv(sh, (u32)o6 << (sh & 31U), mul_fp)));
+	sub_b = UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)sub_a << (sh & 31U), two)));
+	o4 = UP_LK(sub_b);
 	out[4] = (u32)o4;
-	t = UP_HALF(UP_R(t32_awb_fixdiv(sh, (u32)o4 << (sh & 31U), s6)));
-	e = UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)s5 << (sh & 31U), two)));
+	t = UP_HALF(UP_R(t32_awb_fixdiv(sh, (u32)o4 << (sh & 31U), mul_fp)));
+	e = UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)sub_b << (sh & 31U), two)));
 	o2 = UP_LK(e);
 	out[2] = (u32)o2;
-	ia = UP_R(t32_awb_fixdiv(sh, (u32)o4 << (sh & 31U), s6));
-	ib = UP_R(t32_awb_fixdiv(sh, (u32)o6 << (sh & 31U), s6));
+	ia = UP_R(t32_awb_fixdiv(sh, (u32)o4 << (sh & 31U), mul_fp));
+	ib = UP_R(t32_awb_fixdiv(sh, (u32)o6 << (sh & 31U), mul_fp));
 	t = t32_tmo_sdiv((int)((u32)tab[ib] + (u32)tab[ia]), 2);
-	o5 = UP_LK(UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)(s8 + s5) << (sh & 31U), two))));
+	o5 = UP_LK(UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)(sub_a + sub_b) << (sh & 31U), two))));
 	out[5] = (u32)o5;
-	t = UP_HALF(UP_R(t32_awb_fixdiv(sh, (u32)o2 << (sh & 31U), s6)));
+	t = UP_HALF(UP_R(t32_awb_fixdiv(sh, (u32)o2 << (sh & 31U), mul_fp)));
 	o1 = UP_LK(UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)e << (sh & 31U), two))));
 	out[1] = (u32)o1;
-	ia = UP_R(t32_awb_fixdiv(sh, (u32)o2 << (sh & 31U), s6));
-	ib = UP_R(t32_awb_fixdiv(sh, (u32)o4 << (sh & 31U), s6));
+	ia = UP_R(t32_awb_fixdiv(sh, (u32)o2 << (sh & 31U), mul_fp));
+	ib = UP_R(t32_awb_fixdiv(sh, (u32)o4 << (sh & 31U), mul_fp));
 	t = t32_tmo_sdiv((int)((u32)tab[ib] + (u32)tab[ia]), 2);
-	o3 = UP_LK(UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)(s5 + e) << (sh & 31U), two))));
+	o3 = UP_LK(UP_SM(t, UP_R(t32_awb_fixdiv(sh, (u32)(sub_b + e) << (sh & 31U), two))));
 	out[3] = (u32)o3;
 	out[7] = (u32)o6 + 1U;
 	out[8] = (u32)o6 + 2U;
@@ -1931,19 +1931,19 @@ static inline int t32_tmo_interrupt_static(u16 *e3516, u32 *e350c, u32 (*rdreg)(
 					   u32 buf, const u8 *st, u16 *rec44, u16 *rec46, u16 *rec50, u32 *e3504,
 					   void (*hook)(void *, int, int, u32), void *cb, int ch)
 {
-	u32 s4 = st[385], v, s2;
+	u32 mode = st[385], v, dma_addr;
 
 	v = (u32)(u16)(*e3516 + 1U);
 	*e3516 = v < 201 ? (u16)v : 0;
 	v = *e350c + 1U;
 	*e350c = (int)v < 601 ? v : 0;
-	s2 = buf + ((rdreg(cb, 28952) & 3U) << 14);
-	dma(cb, s2, 16384);
-	hook(cb, 0, ch, s2);
-	if (s4 == 1) {
+	dma_addr = buf + ((rdreg(cb, 28952) & 3U) << 14);
+	dma(cb, dma_addr, 16384);
+	hook(cb, 0, ch, dma_addr);
+	if (mode == 1) {
 		hook(cb, 1, ch, 0);
 		hook(cb, 2, ch, 0);
-	} else if (s4 == 0) {
+	} else if (mode == 0) {
 		hook(cb, 3, ch, 0);
 	}
 	v = (u32)(u16)(*rec44 + 1U);
@@ -2040,7 +2040,7 @@ static inline void t32_tmo_adr_get_statistics(u32 st385, const u8 *src, u8 *blk,
  */
 static inline void t32_tmo_tmo2fbf_process(const u8 *st, const u8 *fbf, u32 (*rd)(void *, u32), void (*regw)(void *, u32, u32), void *cb)
 {
-	u32 s1 = st[414] | (u32)st[415] << 8, s3 = st[416] | (u32)st[417] << 8, n, v;
+	u32 val_hi = st[414] | (u32)st[415] << 8, val_lo = st[416] | (u32)st[417] << 8, n, v;
 	const u8 *g;
 
 	regw(cb, 0x32290U, 257);
@@ -2051,7 +2051,7 @@ static inline void t32_tmo_tmo2fbf_process(const u8 *st, const u8 *fbf, u32 (*rd
 	}
 	regw(cb, 0x32294U, (u32)st[1165] << 4 | (u32)st[791] << 8 | st[790] | (u32)st[1166] << 12 | (u32)st[792] << 16 | (u32)st[1167] << 20);
 	regw(cb, 0x32290U, 0x10102U);
-	regw(cb, 0x24020U, (s1 << 16) | s3);
+	regw(cb, 0x24020U, (val_hi << 16) | val_lo);
 	v = rd(cb, 28952);
 	regw(cb, 0x24018U, ((v & 3U) << 14) + t32_tmo_rd32(fbf + 8));
 	regw(cb, 0x2401cU, t32_tmo_rd32(fbf + 16));
@@ -2688,7 +2688,7 @@ static inline u8 t32_tmo_i3(int x, const u8 *th, const u8 *v, int strict_hi)
 static inline void t32_tmo_tmo2fbf_input_prep(u8 *st, const u8 *ctx, const u8 *big, u32 geom18)
 {
 	u32 mode = ctx[10928], sh = geom18 & 31U, oi, ii, k, m, n, r;
-	u32 t0 = 0, t9 = 0;
+	u32 sad_gain = 0, cnt_weight = 0;
 
 	if (mode == 1) {
 		memset(st + 418, ctx[10930], 375);
@@ -2699,7 +2699,7 @@ static inline void t32_tmo_tmo2fbf_input_prep(u8 *st, const u8 *ctx, const u8 *b
 		return;
 	for (oi = 0; oi < 13; oi++)
 		for (ii = 0; ii < 23; ii++) {
-			u32 p = 250 * oi + 10 * ii, acc = 0, sad = 0, cnt = 0, loc[10], S7 = 0, T, a, b, mixed, d, s1, t1;
+			u32 p = 250 * oi + 10 * ii, acc = 0, sad = 0, cnt = 0, loc[10], S7 = 0, T, a, b, mixed, d, sad_n, cnt_n;
 			int A, B;
 
 			for (k = 0; k < 10; k++) {
@@ -2716,7 +2716,7 @@ static inline void t32_tmo_tmo2fbf_input_prep(u8 *st, const u8 *ctx, const u8 *b
 						sad += (v < loc[k] ? loc[k] - v : v - loc[k]) & 0xffffU;
 					}
 			}
-			s1 = sad >> 6;
+			sad_n = sad >> 6;
 			for (k = 0; k < 7; k++)
 				S7 += loc[k];
 			S7 &= 0xffffU;
@@ -2726,33 +2726,33 @@ static inline void t32_tmo_tmo2fbf_input_prep(u8 *st, const u8 *ctx, const u8 *b
 			a = t32_tmo_i3(A, ctx + 10894, ctx + 10900, 0);
 			b = t32_tmo_i3(B, ctx + 10897, ctx + 10903, 0);
 			mixed = (u32)((int)(a + b + 8U) >> 4);
-			t1 = cnt;
-			if (t1 < ctx[10906]) {
-				t9 = ctx[10914];
-			} else if (!(t1 < ctx[10908])) {
-				t9 = ctx[10916];
+			cnt_n = cnt;
+			if (cnt_n < ctx[10906]) {
+				cnt_weight = ctx[10914];
+			} else if (!(cnt_n < ctx[10908])) {
+				cnt_weight = ctx[10916];
 			} else {
 				for (k = 0; k < 2; k++)
-					if (!(t1 < ctx[10906 + k]) && t1 < ctx[10907 + k])
-						t9 = (u32)t32_tmo_interplate(ctx[10906 + k], ctx[10907 + k], ctx[10914 + k], ctx[10915 + k], (int)t1) & 0xffU;
+					if (!(cnt_n < ctx[10906 + k]) && cnt_n < ctx[10907 + k])
+						cnt_weight = (u32)t32_tmo_interplate(ctx[10906 + k], ctx[10907 + k], ctx[10914 + k], ctx[10915 + k], (int)cnt_n) & 0xffU;
 			}
 			d = t32_tmo_i3((int)(acc >> 12), ctx + 10922, ctx + 10925, 1);
-			if (s1 < t32_tmo_ld16(ctx, 8202)) {
-				t0 = (t32_tmo_ld16(ctx, 8218) >> 6) & 0xffU;
-			} else if (!(s1 < t32_tmo_ld16(ctx, 8216))) {
-				t0 = (t32_tmo_ld16(ctx, 8232) >> 6) & 0xffU;
+			if (sad_n < t32_tmo_ld16(ctx, 8202)) {
+				sad_gain = (t32_tmo_ld16(ctx, 8218) >> 6) & 0xffU;
+			} else if (!(sad_n < t32_tmo_ld16(ctx, 8216))) {
+				sad_gain = (t32_tmo_ld16(ctx, 8232) >> 6) & 0xffU;
 			} else {
 				for (k = 0; k < 7; k++) {
-					u32 a0 = t32_tmo_ld16(ctx, 8202 + 2 * k), a1 = t32_tmo_ld16(ctx, 8204 + 2 * k);
+					u32 thr_lo = t32_tmo_ld16(ctx, 8202 + 2 * k), thr_hi = t32_tmo_ld16(ctx, 8204 + 2 * k);
 
-					if (s1 < a0 || !(s1 < a1))
+					if (sad_n < thr_lo || !(sad_n < thr_hi))
 						continue;
-					r = (u32)t32_tmo_interplate((int)a0, (int)a1, (int)t32_tmo_ld16(ctx, 8218 + 2 * k), (int)t32_tmo_ld16(ctx, 8220 + 2 * k), (int)s1);
-					t0 = (u32)(((int)r + 32) / 64) & 0xffU;
+					r = (u32)t32_tmo_interplate((int)thr_lo, (int)thr_hi, (int)t32_tmo_ld16(ctx, 8218 + 2 * k), (int)t32_tmo_ld16(ctx, 8220 + 2 * k), (int)sad_n);
+					sad_gain = (u32)(((int)r + 32) / 64) & 0xffU;
 				}
 			}
-			st[444 + 25 * oi + ii] = (u8)t0;
-			st[819 + 25 * oi + ii] = (u8)((int)(ctx[10892] * t9 + ctx[10891] * mixed + ctx[10893] * d + 8U) >> 4);
+			st[444 + 25 * oi + ii] = (u8)sad_gain;
+			st[819 + 25 * oi + ii] = (u8)((int)(ctx[10892] * cnt_weight + ctx[10891] * mixed + ctx[10893] * d + 8U) >> 4);
 		}
 	for (k = 0; k < 25; k++) {
 		st[418 + k] = st[443 + k];
@@ -2815,10 +2815,10 @@ struct t32_tmo_adr_sums {
  * block 1 (9ace0 .. 9afd4): acc = sum of (cum[k] - cum[k - 1]) * d8120[k] (cum[-1] = 0), k = 0 .. 127; sum->at16 / at32 / at64 / at96 =
  * acc / d8320 after k = 16 / 32 / 64 / 96 (inclusive), sum->total = acc / d8320 at the end.
  */
-static inline void t32_tmo_adr_fpga_blk1(u8 *s0, const u8 *C, const struct t32_tmo_fpga_env *e)
+static inline void t32_tmo_adr_fpga_blk1(u8 *blk, const u8 *C, const struct t32_tmo_fpga_env *e)
 {
 	const int *cum = (const int *)(C + T32_TMO_ADR_C_CUM);
-	struct t32_tmo_adr_sums *sum = (struct t32_tmo_adr_sums *)(s0 + 48);
+	struct t32_tmo_adr_sums *sum = (struct t32_tmo_adr_sums *)(blk + 48);
 	u32 acc = 0;
 	int k;
 
@@ -2844,7 +2844,7 @@ static inline void t32_tmo_adr_fpga_blk1(u8 *s0, const u8 *C, const struct t32_t
  * 0 .. 1024 of ctx s16 [8316 + 2 i] (i < 3), ctx s16 [8820 + 2 i] (3 <= i < 11), 0 (i >= 11); else local_info (g, s16 [8316], [8318], [8320], x); g = s16 [8314].
  * w[j] = r * e31b0[j] / 10000 when s16 [9270] == 1, else r.  s0 u16 [j] by the ctx s16 [100] mode: 2: r (the unscaled value), 3: x, 4: y, 5: e31b0[j], else 0.
  */
-static inline void t32_tmo_adr_fpga_blk2(u8 *s0, const u8 *ctx, const u8 *C, const struct t32_tmo_fpga_env *e, int *w, int *mn, int *mx)
+static inline void t32_tmo_adr_fpga_blk2(u8 *blk, const u8 *ctx, const u8 *C, const struct t32_tmo_fpga_env *e, int *w, int *mn, int *mx)
 {
 	const int *cx = (const int *)(C + 9664), *cy = (const int *)(C + 9760);
 	int g = t32_tmo_ls16(ctx, 8314), mode = t32_tmo_ls16(ctx, 9574), j, i;
@@ -2875,7 +2875,7 @@ static inline void t32_tmo_adr_fpga_blk2(u8 *s0, const u8 *ctx, const u8 *C, con
 		}
 		w[j] = t32_tmo_ls16(ctx, 9270) == 1 ? t32_tmo_sdiv((int)((u32)r * (u32)e->e31b0[j]), 10000) : r;
 		m100 = t32_tmo_ls16(ctx, 100);
-		t32_tmo_st16(s0, 2 * j, m100 == 2 ? r : m100 == 3 ? x : m100 == 4 ? cy[j] : m100 == 5 ? e->e31b0[j] : 0);
+		t32_tmo_st16(blk, 2 * j, m100 == 2 ? r : m100 == 3 ? x : m100 == 4 ? cy[j] : m100 == 5 ? e->e31b0[j] : 0);
 	}
 }
 
@@ -2888,33 +2888,33 @@ static inline void t32_tmo_adr_fpga_blk2(u8 *s0, const u8 *ctx, const u8 *C, con
  * d87a0, p2) -> p3; (iv) (c0488 copy, p3, d88a4, 13, 23) -> B + 872 (23 s16); ctx u16 byte 376 + 2 k = B s16 byte 874 + 2 k (k < 21) when s16 [9822] == 1, else
  * ctx u16 byte 376 + 2 k = d88a4[1 + k] (k < 21); with *e3518 != 1 nothing of this runs (the s16 [9822] value is read only inside).
  */
-static inline void t32_tmo_adr_fpga_blk3(u8 *s0, u8 *ctx, u8 *B, const u8 *C, const struct t32_tmo_fpga_env *e, int mn, int mx)
+static inline void t32_tmo_adr_fpga_blk3(u8 *blk, u8 *ctx, u8 *B, const u8 *C, const struct t32_tmo_fpga_env *e, int mn, int mx)
 {
 	int m100 = t32_tmo_ls16(ctx, 100), k;
 	s16 *d4 = e->d88d4;
 
 	if (m100 == 0) {
-		t32_tmo_st16(s0, 0, (int)t32_tmo_ld32(C, 10048));
-		t32_tmo_st16(s0, 2, (int)t32_tmo_ld32(C, 10052));
+		t32_tmo_st16(blk, 0, (int)t32_tmo_ld32(C, 10048));
+		t32_tmo_st16(blk, 2, (int)t32_tmo_ld32(C, 10052));
 	}
 	if (m100 == 1) {
-		t32_tmo_st16(s0, 0, mn);
-		t32_tmo_st16(s0, 2, mx);
+		t32_tmo_st16(blk, 0, mn);
+		t32_tmo_st16(blk, 2, mx);
 	}
 	if (t32_tmo_ls16(ctx, 9906) == 1) {
-		int b155 = t32_tmo_ls16(ctx, 9910) + 155, s4 = t32_tmo_ls16(ctx, 9908), p = b155 < 155 ? 155 : b155;
+		int b155 = t32_tmo_ls16(ctx, 9910) + 155, pct = t32_tmo_ls16(ctx, 9908), p = b155 < 155 ? 155 : b155;
 		u32 c[14];
 
-		if (s4 < 0)
-			s4 = 0;
-		if (!(s4 < 101))
-			s4 = 100;
+		if (pct < 0)
+			pct = 0;
+		if (!(pct < 101))
+			pct = 100;
 		t32_tmo_adr_map_curve1(c, 30, p < 256 ? p : 255, e->d8324);
 		for (k = 0; k < 14; k++)
-			t32_tmo_st16(s0, 100 + 2 * k, t32_tmo_sdiv((int)((u32)d4[1 + k] * 100U + (c[k] - (u32)d4[1 + k]) * (u32)s4 + 50U), 100));
+			t32_tmo_st16(blk, 100 + 2 * k, t32_tmo_sdiv((int)((u32)d4[1 + k] * 100U + (c[k] - (u32)d4[1 + k]) * (u32)pct + 50U), 100));
 	} else {
 		for (k = 0; k < 14; k++)
-			t32_tmo_st16(s0, 100 + 2 * k, d4[1 + k]);
+			t32_tmo_st16(blk, 100 + 2 * k, d4[1 + k]);
 	}
 	if (t32_tmo_ls16(ctx, 9844) == 1) {
 		s16 o[9];
@@ -2929,10 +2929,10 @@ static inline void t32_tmo_adr_fpga_blk3(u8 *s0, u8 *ctx, u8 *B, const u8 *C, co
 			o[k] = (s16)t32_tmo_sdiv((int)((u32)v << 10), 100);
 		}
 		for (k = 0; k < 16; k++)
-			t32_tmo_st16(s0, 68 + 2 * k, t32_tmo_adr_ispint_16(d4[k], e->c04a4, o, 9));
+			t32_tmo_st16(blk, 68 + 2 * k, t32_tmo_adr_ispint_16(d4[k], e->c04a4, o, 9));
 	} else {
 		for (k = 0; k < 16; k++)
-			t32_tmo_st16(s0, 68 + 2 * k, 1024);
+			t32_tmo_st16(blk, 68 + 2 * k, 1024);
 	}
 	if (*e->e3518 == 1) {
 		s16 ax[13], p1[13], p2[13], p3[14], cc[13];
@@ -2968,22 +2968,22 @@ static inline void t32_tmo_adr_fpga_blk3(u8 *s0, u8 *ctx, u8 *B, const u8 *C, co
  * (g788 s[k] + g784 f[k] + g792 t[k]) / s7, s7 = max (g784 + g788 + g792, 1); y[k] = f / s / t / u / d88d4[1 + k] by the ctx s16 [9916] sel (0 .. 4); the y filter by the ctx s16 [9864] fm:
  * 1: map_y_filter_sp (d88d4, y, 3), 2: _sp (.., ctx s16 [9862]), 3: map_y_filter (.., ctx s16 [9862], ctx s16 [9860]); s0 u16 [64 + 14 col + k] = y[k].
  */
-static inline void t32_tmo_adr_fpga_blk4(u8 *s0, u8 *ctx, const u8 *C, const struct t32_tmo_fpga_env *e, const int *w)
+static inline void t32_tmo_adr_fpga_blk4(u8 *blk, u8 *ctx, const u8 *C, const struct t32_tmo_fpga_env *e, const int *w)
 {
 	s16 *d4 = e->d88d4;
 	u32 *e60 = e->e3160;
 	int sel = t32_tmo_ls16(ctx, 9916), fm = t32_tmo_ls16(ctx, 9864), g784 = t32_tmo_ls16(ctx, 9918), g788 = t32_tmo_ls16(ctx, 9920);
-	int g792 = t32_tmo_ls16(ctx, 9922), col, k, p, s7 = g784 + g788 + g792;
+	int g792 = t32_tmo_ls16(ctx, 9922), col, k, p, wsum3 = g784 + g788 + g792;
 
-	if (!(0 < s7))
-		s7 = 1;
+	if (!(0 < wsum3))
+		wsum3 = 1;
 	for (col = 0; col < 24; col++) {
-		int s5 = w[col];
+		int blend_pct = w[col];
 		u16 x7[8], y7[8];
 		s16 o508[16];
 		u32 f[14], s[14], t[14], u[14], y[14];
 
-		t32_tmo_adr_subsection_up(e60, s5, e->d87a0, (const s16 *)(ctx + 9272), (const int *)(C + 5696), 8, 10, 16, 1);
+		t32_tmo_adr_subsection_up(e60, blend_pct, e->d87a0, (const s16 *)(ctx + 9272), (const int *)(C + 5696), 8, 10, 16, 1);
 		e60[0] = 0 < (int)e60[0] ? e60[0] : 1U;
 		for (k = 0; k < 10; k++)
 			if (!((int)e60[k] < (int)e60[k + 1]))
@@ -2994,19 +2994,19 @@ static inline void t32_tmo_adr_fpga_blk4(u8 *s0, u8 *ctx, const u8 *C, const str
 		y7[0] = 0;
 		y7[7] = 4095;
 		for (p = 0; p < 6; p++) {
-			int a = (s16)t32_tmo_ld16(ctx, 8336 + 2 * p), t4, dl;
+			int a = (s16)t32_tmo_ld16(ctx, 8336 + 2 * p), cur, dl;
 			u32 tt;
 
 			if (!(a < 251))
 				a = 250;
 			t32_tmo_st16(ctx, 8336 + 2 * p, a);
 			tt = (u32)t32_tmo_sdiv((int)((u32)t32_tmo_ls16(ctx, 8754 + 2 * p) * (u32)(int)(s16)a + 50U), 100);
-			t4 = (s16)tt;
+			cur = (s16)tt;
 			y7[p + 1] = (u16)(y7[p] + tt);
 			dl = (u16)(x7[p + 1] - x7[p]);
-			if (t4 < (s16)dl)
+			if (cur < (s16)dl)
 				y7[p + 1] = (u16)(y7[p] + (u32)dl);
-			t32_tmo_st16(ctx, 8732 + 2 * p, t4);
+			t32_tmo_st16(ctx, 8732 + 2 * p, cur);
 		}
 		t32_tmo_st16(ctx, 8750, (int)t32_tmo_ld16(ctx, 8740));
 		t32_tmo_st16(ctx, 8752, (int)t32_tmo_ld16(ctx, 8742));
@@ -3037,7 +3037,7 @@ static inline void t32_tmo_adr_fpga_blk4(u8 *s0, u8 *ctx, const u8 *C, const str
 
 			if ((int)s[k] < d)
 				s[k] = (u32)d;
-			s[k] = (u32)t32_tmo_sdiv((int)((u32)d * (u32)(100 - s5) + (u32)s5 * s[k] + 50U), 100);
+			s[k] = (u32)t32_tmo_sdiv((int)((u32)d * (u32)(100 - blend_pct) + (u32)blend_pct * s[k] + 50U), 100);
 		}
 		t32_tmo_adr_map_curve1(t, t32_tmo_ls16(ctx, 8322), t32_tmo_ls16(ctx, 8324), e->d8324);
 		for (k = 0; k < 14; k++) {
@@ -3045,10 +3045,10 @@ static inline void t32_tmo_adr_fpga_blk4(u8 *s0, u8 *ctx, const u8 *C, const str
 
 			if ((int)t[k] < d)
 				t[k] = (u32)d;
-			t[k] = (u32)t32_tmo_sdiv((int)((u32)(100 - s5) * (u32)d + (u32)s5 * t[k] + 50U), 100);
+			t[k] = (u32)t32_tmo_sdiv((int)((u32)(100 - blend_pct) * (u32)d + (u32)blend_pct * t[k] + 50U), 100);
 		}
 		for (k = 0; k < 14; k++) {
-			u[k] = (u32)t32_tmo_sdiv((int)((u32)g788 * s[k] + (u32)g784 * f[k] + (u32)g792 * t[k]), s7);
+			u[k] = (u32)t32_tmo_sdiv((int)((u32)g788 * s[k] + (u32)g784 * f[k] + (u32)g792 * t[k]), wsum3);
 			y[k] = sel == 0 ? f[k] : sel == 1 ? s[k] : sel == 2 ? t[k] : sel == 3 ? u[k] : (u32)(int)d4[1 + k];
 		}
 		if (fm == 1)
@@ -3058,7 +3058,7 @@ static inline void t32_tmo_adr_fpga_blk4(u8 *s0, u8 *ctx, const u8 *C, const str
 		else if (fm == 3)
 			t32_tmo_adr_map_y_filter(d4, y, t32_tmo_ls16(ctx, 9862), t32_tmo_ls16(ctx, 9860));
 		for (k = 0; k < 14; k++)
-			t32_tmo_st16(s0, 128 + 28 * col + 2 * k, (int)y[k]);
+			t32_tmo_st16(blk, 128 + 28 * col + 2 * k, (int)y[k]);
 	}
 }
 
@@ -3071,9 +3071,9 @@ static inline void t32_tmo_adr_fpga_blk4(u8 *s0, u8 *ctx, const u8 *C, const str
  * W = s16 [9938]: cu < V: nothing; W < cu: dst[col][k] = d88d4[1 + k]; else dst[col][k] -= (dst[col][k] - d88d4[1 + k]) (cu - V) / (W - V).  Finally
  * faceae_curve_adjust when e3500 == 1 (the block of q[0], i.e. the untouched s0).
  */
-static inline void t32_tmo_adr_fpga_blk5(u8 *s0, const u8 *ctx, u8 *B, const u8 *C, const struct t32_tmo_fpga_env *e)
+static inline void t32_tmo_adr_fpga_blk5(u8 *blk, const u8 *ctx, u8 *B, const u8 *C, const struct t32_tmo_fpga_env *e)
 {
-	s16 *dst = (s16 *)(s0 + 128), *prev = (s16 *)(B + 200), *d4 = e->d88d4;
+	s16 *dst = (s16 *)(blk + 128), *prev = (s16 *)(B + 200), *d4 = e->d88d4;
 	int col, k, r;
 
 	if (t32_tmo_ls16(ctx, 9926) == 1) {
@@ -3129,11 +3129,11 @@ static inline void t32_tmo_adr_fpga_blk5(u8 *s0, const u8 *ctx, u8 *B, const u8 
 			int v = 0;
 
 			for (k = 0; k < 14; k++) {
-				int a0 = d4[k + 1] - d4[k];
+				int span = d4[k + 1] - d4[k];
 
-				if (a0 == 0)
-					a0 = 1;
-				v += t32_tmo_sdiv((int)((u32)t32_tmo_ls16(ctx, 9640 + 2 * k) * (u32)a0 + 50U), 100);
+				if (span == 0)
+					span = 1;
+				v += t32_tmo_sdiv((int)((u32)t32_tmo_ls16(ctx, 9640 + 2 * k) * (u32)span + 50U), 100);
 				if (c[k] < v)
 					v = c[k];
 				v = (s16)v;
@@ -3165,17 +3165,17 @@ static inline void t32_tmo_adr_fpga_blk5(u8 *s0, const u8 *ctx, u8 *B, const u8 
 		}
 	}
 	if (e->e3500 == 1)
-		t32_adr_faceae_curve_adjust(s0, e->e3244, e->e34e8, e->e3248);
+		t32_adr_faceae_curve_adjust(blk, e->e3244, e->e34e8, e->e3248);
 }
 
 /* tisp_tmo_adr_fpga (ch): q0 / B / C = e35b0[ch] words 0 / 1 / 2, ctx = e35e0[ch]'s context; hook-free, all callees are ports. */
-static inline void t32_tmo_adr_fpga(u8 *ctx, u8 *s0, u8 *B, const u8 *C, const struct t32_tmo_fpga_env *e)
+static inline void t32_tmo_adr_fpga(u8 *ctx, u8 *blk, u8 *B, const u8 *C, const struct t32_tmo_fpga_env *e)
 {
 	int w[24], mn, mx;
 
-	t32_tmo_adr_fpga_blk1(s0, C, e);
-	t32_tmo_adr_fpga_blk2(s0, ctx, C, e, w, &mn, &mx);
-	t32_tmo_adr_fpga_blk3(s0, ctx, B, C, e, mn, mx);
-	t32_tmo_adr_fpga_blk4(s0, ctx, C, e, w);
-	t32_tmo_adr_fpga_blk5(s0, ctx, B, C, e);
+	t32_tmo_adr_fpga_blk1(blk, C, e);
+	t32_tmo_adr_fpga_blk2(blk, ctx, C, e, w, &mn, &mx);
+	t32_tmo_adr_fpga_blk3(blk, ctx, B, C, e, mn, mx);
+	t32_tmo_adr_fpga_blk4(blk, ctx, C, e, w);
+	t32_tmo_adr_fpga_blk5(blk, ctx, B, C, e);
 }
