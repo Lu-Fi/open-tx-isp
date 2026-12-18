@@ -71344,7 +71344,6 @@ int ispcore_activate_module(void *arg1) {
                     t23_clk_set_parent(&t23_clk_kernel_ops, clka_name, "cgu_vpu");
 
                     int *i = 0;
-                    int *var_2c;
 
                     while ((unsigned int)i < *(int *)((char *)arg1 + 0xc0)) {
                         int rate = private_clk_get_rate(*s1);
@@ -71362,12 +71361,10 @@ int ispcore_activate_module(void *arg1) {
                          */
                         if (i == 0) {
                             a0_3 = *s1;
-                            var_2c = a0_3;
-                            private_clk_set_rate(var_2c, get_isp_clk());
+                            private_clk_set_rate(a0_3, get_isp_clk());
                         } else if (i == 1) {
                             a0_3 = *s1;
-                            var_2c = a0_3;
-                            private_clk_set_rate(var_2c, get_isp_clka());
+                            private_clk_set_rate(a0_3, get_isp_clka());
                         }
 
                         if (rate != 0xffff)
@@ -71378,19 +71375,16 @@ int ispcore_activate_module(void *arg1) {
                     }
 
                     int *a2 = 0;
-                    void *a3;
 
                     while (1) {
-                        a3 = (void *)((uintptr_t)a2 * 0xc4);
-
                         if ((unsigned int)a2 >= *(int *)((char *)s0 + 0x158))
                             break;
 
                         {
-                            void *v0_10 = (void *)((char *)a3 + *(int *)((char *)s0 + 0x154));
+                            void *v0_10 = (void *)((uintptr_t)a2 * 0xc4 + *(int *)((char *)s0 + 0x154));
 
                             if (*((int *)((char *)v0_10 + 0x74)) != 1) {
-                                printf("The state of channel%d is invalid when be activated!\n", a2);
+                                isp_printf(2, LC84, a2);	/* stock 0x6a580 */
                                 return -1;
                             }
 
@@ -71401,34 +71395,37 @@ int ispcore_activate_module(void *arg1) {
 
                     {
                         void *a0_6 = *(void **)((char *)s0 + 0x1c0);
-                        (*(void (**)(void *, int, int, void *, void *, int))((char *)a0_6 + 0x40d0))(a0_6, 0x4000000, 0, a3, &data_10000, var_2c);
+                        /* openimp #1539: stock 0x6a5b4 calls the tuning event hook with (tun, 0x4000000, 0) */
+                        (*(int (**)(void *, int, int))((char *)a0_6 + 0x40d0))(a0_6, 0x4000000, 0);
                     }
 
                     {
+                        /* openimp #1539: stock walks the 16 subdev pointers s0+0x38..0x74 with a 4-byte stride
+                         * (addiu s2,s2,4); the lift stepped one byte */
                         int *s2 = (int *)((char *)s0 + 0x38);
                         void *s1_2 = *(void **)s2;
 
                         while (1) {
                             if (s1_2 == 0) {
-                                s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));
+                                s2++;
                             } else if ((unsigned int)s1_2 >= 0xfffff001) {
-                                s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));
+                                s2++;
                             } else {
                                 int *v0_14 = *(int **)((*(void **)((char *)s1_2 + 0xc4)) + 0x10);
 
                                 if (v0_14 == 0) {
-                                    s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));
+                                    s2++;
                                 } else {
                                     int *v0_15 = *v0_14;
 
                                     if (v0_15 == 0) {
-                                        s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));
+                                        s2++;
                                     } else {
                                         int v0_16 = ((int (*)(uintptr_t))v0_15)(s1_2);
-                                        s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));
+                                        s2++;
 
                                         if (v0_16 != 0 && v0_16 != 0xfffffdfd) {
-                                            printf("Failed to activate %s\n", *(char **)((char *)s1_2 + 8));
+                                            isp_printf(2, LC85, *(char **)((char *)s1_2 + 8));	/* stock 0x6a610 */
                                             break;
                                         }
                                     }
