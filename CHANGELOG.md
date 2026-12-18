@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T30 translation round, batch 3: 3 functions readable, bit-exact (openimp #539)
+
+- `driver/t30`: named offsets in `awb_range_low` (range-low CT/gain words) and `video_input_cmd_show` (`tx_isp_t30_offsets.h`); `tx_isp_t30_tuning_ctl_get` error label renamed. `check-soc t30` 860 SAME.
+
 ## 2026-12-18: T31 translation round, batch 2: 17 functions readable, bit-exact (openimp #539)
 
 - `driver/t31`: register offsets named (`tx_isp_t31_regs.h`: VIC IRQ status/mask/clear banks, core IRQ banks `ISP_IRQ*`/`ISP_IRQ2*`, CPM words, mscaler channel FIFO-clear and filter-level registers, defog pages, EV-attribute and AWB-info offsets, BLC channel size) in `vic_program_irq_registers`, `tx_isp_vic_quiesce_irq`, `isp_vic_interrupt_service_routine` (pend1/pend2), `isp_core_early_cpm_bringup`, `tx_isp_core_prepare_prestream`, `isp_core_enable_prestream_irqs`, `tisp_channel_start`, `tisp_channel_fifo_clear`, `tisp_g_ev_attr`, `tisp_gb_params_refresh`, `tiziano_defog_interrupt_static`, `tiziano_adr_interrupt_static`, `tx_isp_get_awb_algo_handle`; `tx_isp_setup_pipeline` uses `csi_dev->raw_state`; `tx_isp_video_s_stream` without decompiler comments; lift names renamed in `ispvic_frame_channel_qbuf` and `tisp_gb_blc_again_interp`. `check-soc t31` all SAME (7 units).

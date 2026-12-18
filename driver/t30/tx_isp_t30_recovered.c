@@ -8984,7 +8984,7 @@ int video_input_cmd_show(struct seq_file *m, void *v)
 {
 	/*
 	 * #464, OEM 0x1f70: m->private is the vin module; the vin object is
-	 * module+0xd8 and its state module+0xf4.  OEM prints the command buffer
+	 * the module word T30_VINM_VIN and its state T30_VIN_STATE.  OEM prints the command buffer
 	 * written through isp-w00 (video_input_cmd_set, not ported); without a
 	 * write it is empty, so a streaming sensor prints an empty line.
 	 */
@@ -8993,10 +8993,10 @@ int video_input_cmd_show(struct seq_file *m, void *v)
 
 	if (!mod || IS_ERR(mod))
 		goto invalid;
-	vin = *(void **)((char *)mod + 0xd8);
+	vin = *(void **)((char *)mod + T30_VINM_VIN);
 	if (!vin || IS_ERR(vin))
 		goto invalid;
-	if (*(int *)((char *)vin + 0xf4) < 4)
+	if (*(int *)((char *)vin + T30_VIN_STATE) < 4)
 		seq_printf(m, "sensor doesn't work, please enable sensor\n");
 	else
 		seq_printf(m, "%s\n", tx_isp_t30_vin_cmd_buf);
@@ -27030,7 +27030,7 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 			return status;
 		}
 		{
-			uint32_t stored = *(uint32_t *)((char *)obj + 0xed0);
+			uint32_t stored = *(uint32_t *)((char *)obj + T30_AWB_RANGE_LOW_CT100);
 			uint32_t div_result;
 			__asm__ __volatile__("div %0, %1, %2\n\t"
 				"mflo %0"
@@ -27116,7 +27116,7 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 			}
 
 			result = bg_lo - (uintptr_t)interp;
-			*(uint32_t *)((char *)obj + 0xed0) = val * 100;
+			*(uint32_t *)((char *)obj + T30_AWB_RANGE_LOW_CT100) = val * 100;
 
 			if (rg_lo != 0) {
 				uint32_t div_result;
@@ -27124,9 +27124,9 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 					"mflo %0"
 					: "=r"(div_result)
 					: "r"(0xffff), "r"(rg_lo));
-				*(uint16_t *)((char *)obj + 0xed8) = (int16_t)div_result;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_RGAIN) = (int16_t)div_result;
 			} else {
-				*(uint16_t *)((char *)obj + 0xed8) = 1;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_RGAIN) = 1;
 			}
 
 			if (result != 0) {
@@ -27135,9 +27135,9 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 					"mflo %0"
 					: "=r"(div_result)
 					: "r"(0xffff), "r"(result));
-				*(uint16_t *)((char *)obj + 0xeda) = (int16_t)div_result;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_BGAIN) = (int16_t)div_result;
 			} else {
-				*(uint16_t *)((char *)obj + 0xeda) = 1;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_BGAIN) = 1;
 			}
 		} else {
 			uint32_t div_result;
@@ -27149,7 +27149,7 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 			} else {
 				div_result = 1;
 			}
-			*(uint32_t *)((char *)obj + 0xed0) = div_result;
+			*(uint32_t *)((char *)obj + T30_AWB_RANGE_LOW_CT100) = div_result;
 
 			rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
 			rg_len = _GET_LEN(CALIBRATION_CT_RG_POS_CALC);
@@ -27160,9 +27160,9 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 					"mflo %0"
 					: "=r"(div_result)
 					: "r"(0xffff), "r"(rg_hi));
-				*(uint16_t *)((char *)obj + 0xed8) = (int16_t)div_result;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_RGAIN) = (int16_t)div_result;
 			} else {
-				*(uint16_t *)((char *)obj + 0xed8) = 1;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_RGAIN) = 1;
 			}
 
 			bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
@@ -27174,9 +27174,9 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 					"mflo %0"
 					: "=r"(div_result)
 					: "r"(0xffff), "r"(bg_hi));
-				*(uint16_t *)((char *)obj + 0xeda) = (int16_t)div_result;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_BGAIN) = (int16_t)div_result;
 			} else {
-				*(uint16_t *)((char *)obj + 0xeda) = 1;
+				*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_BGAIN) = 1;
 			}
 		}
 	} else {
@@ -27189,7 +27189,7 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 		} else {
 			div_result = 1;
 		}
-		*(uint32_t *)((char *)obj + 0xed0) = div_result;
+		*(uint32_t *)((char *)obj + T30_AWB_RANGE_LOW_CT100) = div_result;
 
 		rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
 		rg_lo = *(uint16_t *)rg_curve;
@@ -27198,9 +27198,9 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 				"mflo %0"
 				: "=r"(div_result)
 				: "r"(0xffff), "r"(rg_lo));
-			*(uint16_t *)((char *)obj + 0xed8) = (int16_t)div_result;
+			*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_RGAIN) = (int16_t)div_result;
 		} else {
-			*(uint16_t *)((char *)obj + 0xed8) = 1;
+			*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_RGAIN) = 1;
 		}
 
 		bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
@@ -27210,9 +27210,9 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 				"mflo %0"
 				: "=r"(div_result)
 				: "r"(0xffff), "r"(bg_lo));
-			*(uint16_t *)((char *)obj + 0xeda) = (int16_t)div_result;
+			*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_BGAIN) = (int16_t)div_result;
 		} else {
-			*(uint16_t *)((char *)obj + 0xeda) = 1;
+			*(uint16_t *)((char *)obj + T30_AWB_RANGE_LOW_BGAIN) = 1;
 		}
 	}
 

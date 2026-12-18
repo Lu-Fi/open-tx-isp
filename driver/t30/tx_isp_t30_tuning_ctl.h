@@ -1007,30 +1007,30 @@ static int tx_isp_t30_tuning_ctl_get(void *tuning, void *core,
 		memset(&ev, 0, sizeof(ev));
 		if (tctl_cmd(TCTL_T_SYSTEM, TCTL_SYS_MANUAL_EXP_TIME, -1,
 			     TCTL_DIR_GET, &r))
-			goto ev_err;
+			goto err_ev;
 		ev.ev = r;
 		if (tctl_cmd(TCTL_T_SYSTEM, TCTL_SYS_SENSOR_AGAIN, -1,
 			     TCTL_DIR_GET, &r))
-			goto ev_err;
+			goto err_ev;
 		ev.again = r;
 		if (tctl_cmd(TCTL_T_SYSTEM, TCTL_SYS_ISP_DGAIN, -1,
 			     TCTL_DIR_GET, &r))
-			goto ev_err;
+			goto err_ev;
 		ev.dgain = r;
 		if (tctl_cmd(TCTL_T_ALGO, TCTL_AE_EXPOSURE, -1, TCTL_DIR_GET, &r))
-			goto ev_err;
+			goto err_ev;
 		ev.expr_us = r;
 		if (tctl_cmd(TCTL_T_CALIB, TCTL_CAL_EXPOSURE_LOG2, -1,
 			     TCTL_DIR_GET, &r))
-			goto ev_err;
+			goto err_ev;
 		ev.ev_log2 = r;
 		if (tctl_cmd(TCTL_T_CALIB, TCTL_CAL_GAIN_LOG2, -1, TCTL_DIR_GET,
 			     &r))
-			goto ev_err;
+			goto err_ev;
 		ev.gain_log2 = r;
 		return copy_to_user(tctl_uptr(c->value), &ev, sizeof(ev)) ?
 		       -EFAULT : 0;
-ev_err:
+err_ev:
 		pr_err("err: %s,%d apical_command err \n", __func__, __LINE__);
 		return -1;
 	}
