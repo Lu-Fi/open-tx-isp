@@ -16,6 +16,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-18: T23 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t23`: `__divdi3`/`__moddi3` stubs, `apical_isp_core_ops_g_ctrl`, `tiziano_af_set_hardware_param`, `LD_tiziano_defog_params_init` (a0..a3, sp, fp renamed). Most of the T23 list was already renamed by the Fable batch. `check-soc t23` all SAME.
+
 ## 2026-12-18: T30 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
 - `driver/t30`: `vin_vic_core_ops_ioctl`, `tx_isp_t30_ncu_set_format`, `t30_gamma_plus_write` renamed (a1, s8 casts, gp). `check-soc t30` all SAME.
