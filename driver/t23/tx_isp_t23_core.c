@@ -12450,6 +12450,7 @@ static uintptr_t lsc_curr_str;
 static uintptr_t lsc_last_str;
 static int32_t lsc_count;
 static uintptr_t lsc_gain_update_flag;
+/* Unused since openimp #1531 (was the wrong loop bound of tisp_ccm_sort_ct_list); goes with the next dead-data round. */
 static unsigned char __attribute__((aligned(4))) jump_table_6d900[64] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0x00, 0x00, 
@@ -43429,77 +43430,37 @@ int32_t cm_control(int32_t *ccm_param, int32_t sat_value, int32_t *output)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000022a00 origin=model_output original=tisp_ccm_sort_ct_list */
 int32_t tisp_ccm_sort_ct_list(int32_t *ct_list)
 {
-    int32_t *current_point = ct_list;
-    int32_t *floor_point = ct_list;
-    int32_t minimum;
+    uint32_t *ct = (uint32_t *)ct_list;
+    uint32_t floor;
     uint32_t i;
+    uint32_t j;
 
-    /* Sort the four CT points ascending.  The recovered body compares as
-     * unsigned, masks the displaced value to 16 bits, and walks the candidate
-     * slot with the lift's word index (j << 2); all three are kept as-is. */
-    for (i = 0; i != 3U; ) {
-        uint32_t j;
-        uint32_t candidate_index;
+    /* Sort the four CT points ascending (unsigned).  Like the vendor the
+     * displaced value is cut to 16 bits. */
+    for (i = 0; i < 3; i++) {
+        for (j = i + 1; j < 4; j++) {
+            if (ct[j] < ct[i]) {
+                uint32_t displaced = ct[i];
 
-        i++;
-        j = i;
-        candidate_index = j << 2;
-        do {
-            int32_t *candidate_point = ct_list + candidate_index;
-            uint32_t current_value = (uint32_t)*current_point;
-            uint32_t candidate_value = (uint32_t)*candidate_point;
-
-            if (candidate_value < current_value) {
-                *current_point = (int32_t)candidate_value;
-                *candidate_point = (int32_t)(current_value & 0xffffU);
+                ct[i] = ct[j];
+                ct[j] = displaced & 0xffffU;
             }
-
-            j = (uint8_t)(j + 1U);
-            candidate_index = j << 2;
-        } while (j != 4U);
-
-        current_point++;
-    }
-
-    /* Raise the points to successive 0x400 floors.  The stock upper bound is
-     * the address of the 0x1400 jump table, kept as a symbol for the same
-     * relocation. */
-    for (minimum = 0x400; minimum != ((char *)&jump_table_6d900); ) {
-        if (*floor_point < minimum)
-            *floor_point = minimum;
-        minimum += 0x400;
-        floor_point++;
-    }
-
-    {
-        int32_t point2 = ct_list[2];
-        int32_t point1;
-
-        if (ct_list[3] >= point2 + 0x190) {
-            point1 = ct_list[1];
-        } else {
-            ct_list[3] = point2 + 0x192;
-            point1 = ct_list[1];
         }
-
-        int32_t *low_bound;
-
-        if (point2 >= point1 + 0x190) {
-            low_bound = *ct_list;
-        } else {
-            /* The recovered body stores this point through a pointer-typed
-             * slot; keeping that form also keeps the following reload. */
-            ((void **)ct_list)[1] = point2 - 0x192;
-            low_bound = *ct_list;
-        }
-
-        point1 = ct_list[1];
-
-        /* low_bound is pointer-typed in the recovered body, so +0x190 is
-         * scaled by four (0x640) and the compare is unsigned; kept as-is. */
-        if (point1 < low_bound + 0x190)
-            ct_list[0] = point1 - 0x192;
     }
+
+    /* Point k is at least (k + 1) * 1024 K. */
+    for (i = 0, floor = 1024; i < 4; i++, floor += 1024) {
+        if (ct[i] < floor)
+            ct[i] = floor;
+    }
+
+    /* Keep neighbours at least 400 K apart: move them to 402 K. */
+    if (ct[3] < ct[2] + 400)
+        ct[3] = ct[2] + 402;
+    if (ct[2] < ct[1] + 400)
+        ct[1] = ct[2] - 402;
+    if (ct[1] < ct[0] + 400)
+        ct[0] = ct[1] - 402;
 
     return 0;
 }
