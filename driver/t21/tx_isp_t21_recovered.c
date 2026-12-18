@@ -15449,31 +15449,46 @@ int32_t tx_isp_send_event_to_remote(struct t21_frame_pad_view *pad, uint32_t eve
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b478 origin=model_output original=tx_isp_module_init */
-int32_t tx_isp_module_init(void *param62, void *param63)
+int32_t tx_isp_module_init(void *pdev_arg, void *module_arg)
 {
-    uint32_t *dst = (uint32_t *)param63;
-    uint32_t *src = (uint32_t *)param62;
-    uint32_t src_ptr;
+    struct t21_module_init_pdev {
+        uint32_t name;                  /* +0x00 */
+        uint8_t reserved_04[12];
+        uint8_t dev[72];                /* +0x10: embedded struct device */
+        uint32_t platform_data;         /* +0x58: 4-byte module description */
+    } *pdev = pdev_arg;
+    struct t21_module_init_view {
+        uint32_t description;           /* +0x00: copied from the platform data */
+        void *dev;                      /* +0x04 */
+        void *name;                     /* +0x08 */
+        uint8_t reserved_0c[36];
+        void *word_30;                  /* +0x30 */
+        void *word_34;                  /* +0x34 */
+        uint8_t submods[64];            /* +0x38 */
+        void *word_78;                  /* +0x78 */
+        void *notify;                   /* +0x7c */
+    } *module = module_arg;
+    uint32_t platform_data;
 
-    if (param63 == NULL) {
+    if (module_arg == NULL) {
         isp_printf(2, "%s the parameters are invalid!\n", "tx_isp_module_init");
         return -22;
     }
 
-    if (param62 != NULL) {
-        src_ptr = src[0x16];
-        if (src_ptr != 0) {
-            memcpy(param63, (void *)src_ptr, 4);
+    if (pdev_arg != NULL) {
+        platform_data = pdev->platform_data;
+        if (platform_data != 0) {
+            memcpy(module_arg, (void *)platform_data, 4);
         }
     }
 
-    ((void **)dst)[0x1e] = 0;
-    memset((char *)param63 + 0x38, 0, 0x40);
-    ((void **)dst)[2] = src[0];
-    ((void **)dst)[0x1f] = (uint32_t)(uintptr_t)tx_isp_notify;
-    ((void **)dst)[0xc] = 0;
-    ((void **)dst)[0xd] = 0;
-    ((void **)dst)[1] = (uint32_t)(uintptr_t)((char *)param62 + 0x10);
+    module->word_78 = 0;
+    memset(module->submods, 0, sizeof(module->submods));
+    module->name = pdev->name;
+    module->notify = (uint32_t)(uintptr_t)tx_isp_notify;
+    module->word_30 = 0;
+    module->word_34 = 0;
+    module->dev = (uint32_t)(uintptr_t)pdev->dev;
     return 0;
 }
 
@@ -27217,10 +27232,49 @@ int32_t isp_info_show(struct seq_file *m)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000327ec origin=fragment_seed original=ispcore_activate_module */
-int32_t ispcore_activate_module(uintptr_t param142)
+int32_t ispcore_activate_module(uintptr_t sd_addr)
 {
-	u8 *isp_dev = (u8 *)param142;
-	u8 *core;
+	struct t21_activate_internal_ops {
+		int (*activate)(void *subdev);
+	};
+	struct t21_activate_ops {
+		u8 reserved[16];
+		struct t21_activate_internal_ops *internal;	/* +0x10 */
+	};
+	struct t21_activate_subdev {
+		u8 reserved_00[8];
+		const char *name;			/* +0x08 */
+		u8 reserved_0c[184];
+		struct t21_activate_ops *ops;		/* +0xc4 */
+	};
+	struct t21_activate_channel {			/* 160 bytes each */
+		u8 reserved_00[80];
+		u32 state;				/* +0x50: 1 -> 2 */
+		u8 reserved_54[76];
+	};
+	struct t21_activate_tuning {
+		u8 reserved[16588];
+		int (*notify)(void *tuning, u32 event, int arg);	/* +0x40cc */
+	};
+	struct t21_activate_core {
+		u8 reserved_000[56];
+		struct t21_activate_subdev *subdevs[16];	/* +0x38 */
+		u8 reserved_078[112];
+		u32 state;				/* +0xe8: 1 -> 2 */
+		u8 reserved_0ec[96];
+		struct t21_activate_channel *channels;	/* +0x14c */
+		u32 channel_count;			/* +0x150 */
+		u8 reserved_154[72];
+		struct t21_activate_tuning *tuning;	/* +0x19c */
+	};
+	struct t21_activate_isp {
+		u8 reserved_00[188];
+		struct clk **clks;			/* +0xbc */
+		u32 clk_count;				/* +0xc0 */
+		u8 reserved_c4[16];
+		struct t21_activate_core *core;		/* +0xd4 */
+	} *isp_dev = (void *)sd_addr;
+	struct t21_activate_core *core;
 	struct clk **clks;
 	u32 clk_count;
 	u32 i;
@@ -27228,15 +27282,15 @@ int32_t ispcore_activate_module(uintptr_t param142)
 	if (!isp_dev || (uintptr_t)isp_dev >= (uintptr_t)-4095)
 		return -EINVAL;
 
-	core = *(u8 **)(isp_dev + 0xd4);
+	core = isp_dev->core;
 	if (!core || (uintptr_t)core >= (uintptr_t)-4095)
 		return -EINVAL;
 
-	if (*(u32 *)(core + 0xe8) != 1)
+	if (core->state != 1)
 		return 0;
 
-	clks = *(struct clk ***)(isp_dev + 0xbc);
-	clk_count = *(u32 *)(isp_dev + 0xc0);
+	clks = isp_dev->clks;
+	clk_count = isp_dev->clk_count;
 	for (i = 0; i < clk_count; i++) {
 		struct clk *clk = clks[i];
 
@@ -27255,49 +27309,43 @@ int32_t ispcore_activate_module(uintptr_t param142)
 	}
 	ACCESS_ONCE(t21_isp_clocks_off) = 0;
 
-	for (i = 0; i < *(u32 *)(core + 0x150); i++) {
-		u8 *channel = *(u8 **)(core + 0x14c) + i * 0xa0;
+	for (i = 0; i < core->channel_count; i++) {
+		struct t21_activate_channel *channel = &core->channels[i];
 
-		if (*(u32 *)(channel + 0x50) != 1) {
+		if (channel->state != 1) {
 			isp_printf(2, LC55, i);
 			return -1;
 		}
-		*(u32 *)(channel + 0x50) = 2;
+		channel->state = 2;
 	}
 
 	{
-		u8 *tuning = *(u8 **)(core + 0x19c);
-		int (*notify)(void *, u32, int) =
-			*(int (**)(void *, u32, int))(tuning + 0x40cc);
+		struct t21_activate_tuning *tuning = core->tuning;
 
-		notify(tuning, 0x4000000, 0);
+		tuning->notify(tuning, 0x4000000, 0);
 	}
 
 	for (i = 0; i < 16; i++) {
-		u8 *subdev = *(u8 **)(core + 0x38 + i * sizeof(void *));
-		void **ops;
-		void **internal;
-		int (*activate)(void *);
+		struct t21_activate_subdev *subdev = core->subdevs[i];
+		struct t21_activate_internal_ops *internal;
 		int ret;
 
 		if (!subdev || (uintptr_t)subdev >= (uintptr_t)-4095)
 			continue;
-		ops = *(void ***)(subdev + 0xc4);
-		internal = *(void ***)((u8 *)ops + 0x10);
+		internal = subdev->ops->internal;
 		if (!internal)
 			continue;
-		activate = (int (*)(void *))internal[0];
-		if (!activate)
+		if (!internal->activate)
 			continue;
 
-		ret = activate(subdev);
+		ret = internal->activate(subdev);
 		if (ret && ret != -ENOIOCTLCMD) {
-			isp_printf(2, LC56, *(const char **)(subdev + 8));
+			isp_printf(2, LC56, subdev->name);
 			break;
 		}
 	}
 
-	*(u32 *)(core + 0xe8) = 2;
+	core->state = 2;
 	return 0;
 }
 
