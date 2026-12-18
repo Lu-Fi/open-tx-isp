@@ -13521,8 +13521,8 @@ void *private_kmalloc(size_t size, gfp_t flags) { return kmalloc(size, flags); }
 void private_kfree(void *p) { kfree(p); }
 long private_copy_from_user(void *to, const void __user *from, long size) { return copy_from_user(to, from, size); }
 
-uintptr_t __divdi3(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0; }
-uintptr_t __moddi3(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3) { (void)a0; (void)a1; (void)a2; (void)a3; return 0; }
+uintptr_t __divdi3(uintptr_t x0, uintptr_t x1, uintptr_t x2, uintptr_t x3) { (void)x0; (void)x1; (void)x2; (void)x3; return 0; }
+uintptr_t __moddi3(uintptr_t x0, uintptr_t x1, uintptr_t x2, uintptr_t x3) { (void)x0; (void)x1; (void)x2; (void)x3; return 0; }
 static void call_text_func(void) {}
 #define REGTRACE_T23_COMMON_IFACE_ISPMEM_OFFSET 476U
 #define REGTRACE_T23_COMMON_IFACE_FLAGS1_OFFSET 480U
@@ -33334,15 +33334,15 @@ isp_frame_done_wait0xfc:
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008b04 origin=fragment_seed original=apical_isp_core_ops_g_ctrl */
 #line 32591
-int32_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2)
+int32_t apical_isp_core_ops_g_ctrl(uintptr_t sd_addr, uintptr_t arg_addr, uint32_t param)
 {
     uint32_t control;
     uint32_t value;
     uint8_t hue;
 
-    if (!regtrace_t23_valid_ptr(a1))
+    if (!regtrace_t23_valid_ptr(arg_addr))
         return -EINVAL;
-    control = *(uint32_t *)(uintptr_t)a1;
+    control = *(uint32_t *)(uintptr_t)arg_addr;
     if (regtrace_t23_source_bcsh_trace)
         printk(KERN_INFO "t23: BCSH g_ctrl cmd=0x%x\n",
                control);
@@ -33366,14 +33366,14 @@ int32_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2)
         break;
     case 0x800002a:
         return tisp_g_Hilightdepress(
-            (uint32_t *)(uintptr_t)(a1 + sizeof(uint32_t)));
+            (uint32_t *)(uintptr_t)(arg_addr + sizeof(uint32_t)));
     case 0x8000037:
         return tisp_g_BacklightComp(
-            (uint32_t *)(uintptr_t)(a1 + sizeof(uint32_t)));
+            (uint32_t *)(uintptr_t)(arg_addr + sizeof(uint32_t)));
     default:
         return -EINVAL;
     }
-    *(uint32_t *)(uintptr_t)(a1 + sizeof(uint32_t)) = value;
+    *(uint32_t *)(uintptr_t)(arg_addr + sizeof(uint32_t)) = value;
     return 0;
 }
 
@@ -66490,12 +66490,12 @@ void tiziano_af_set_hardware_param(void)
 #define Z(i)   regtrace_t23_get_le32(data_98848 + 4 * (i))   /* stAFParam_Zone */
 #define TE(i)  regtrace_t23_get_le32(data_98814 + 4 * (i))   /* stAFParam_ThresEnable */
 #define T(t, i) regtrace_t23_get_le32((t) + 4 * (i))
-    const uint32_t *sp = (const uint32_t *)IspAfStaticParam;
+    const uint32_t *static_par = (const uint32_t *)IspAfStaticParam;
     uint32_t v, n, i;
 
     /* horizontal zone width: (width - 15) / zones_h, even */
     n = Z(3);
-    v = n ? (sp[12] - 15) / n : 0;  /* OEM divu has no zero trap */
+    v = n ? (static_par[12] - 15) / n : 0;  /* OEM divu has no zero trap */
     if (v & 1)
         v--;
     regtrace_t23_put_le32(data_98848 + 4 * 4, v);
@@ -66504,7 +66504,7 @@ void tiziano_af_set_hardware_param(void)
 
     /* vertical zone height: (height - 3) / zones_v, even */
     n = Z(1);
-    v = n ? (sp[13] - 3) / n : 0;
+    v = n ? (static_par[13] - 3) / n : 0;
     if (v & 1)
         v--;
     regtrace_t23_put_le32(data_98848 + 4 * 19, v);

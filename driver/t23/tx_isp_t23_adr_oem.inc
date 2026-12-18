@@ -10319,7 +10319,7 @@ static void t23_defog_wr_ctl(uint32_t reg, const uint32_t *p, uint32_t n0, uint3
 static noinline uint64_t LD_tiziano_defog_params_init(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
 {
 	const uint32_t *mp = (const uint32_t *)(uintptr_t)*T23_ADR_D(0x2f8b0u);	/* param_defog_main_para_array_now */
-	const uint32_t *fp = (const uint32_t *)(uintptr_t)*T23_ADR_D(0x2f8b4u);	/* param_defog_fpga_para_array_now */
+	const uint32_t *fpga_par = (const uint32_t *)(uintptr_t)*T23_ADR_D(0x2f8b4u);	/* param_defog_fpga_para_array_now */
 	const uint32_t *cc = T23_ADR_D(0x32c84u);			/* param_defog_color_control_array */
 	const uint32_t *lcs = T23_ADR_D(0x32c5cu);			/* param_defog_lc_s_array */
 	const uint32_t *ccs = T23_ADR_D(0x32c14u);			/* param_defog_cc_s_array */
@@ -10351,7 +10351,7 @@ static noinline uint64_t LD_tiziano_defog_params_init(uint32_t r_a0, uint32_t r_
 	t23_defog_wr_ctl(0x5a50, T23_ADR_D(0x32bf0u), 3, 3);		/* param_defog_cc_v_array */
 	t23_defog_wr_ctl(0x5a60, T23_ADR_D(0x32bc8u), 3, 4);		/* param_defog_dark_l1_array */
 	t23_defog_wr_ctl(0x5a70, T23_ADR_D(0x32ba0u), 3, 4);		/* param_defog_dark_l2_array */
-	system_reg_write(0x5b10, (fp[1] & 0xff) | (fp[2] & 0xff) << 16);
+	system_reg_write(0x5b10, (fpga_par[1] & 0xff) | (fpga_par[2] & 0xff) << 16);
 	return 0;
 }
 
