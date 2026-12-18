@@ -11988,15 +11988,15 @@ static char t21_vic_cmd_buf[33] __attribute__((section(".bss.t21_1103w")));	/* s
 
 static void t21w_save_file(const char *name, const void *vaddr, size_t n)
 {
-	struct file *fp = private_filp_open(name, 0x301, 0x1f6);	/* O_WRONLY|O_CREAT|O_TRUNC, 0766 */
+	struct file *filp = private_filp_open(name, 0x301, 0x1f6);	/* O_WRONLY|O_CREAT|O_TRUNC, 0766 */
 	mm_segment_t old;
 
-	if (IS_ERR_OR_NULL(fp))
+	if (IS_ERR_OR_NULL(filp))
 		return;
 	old = private_get_fs();
 	private_set_fs(KERNEL_DS);
-	private_vfs_write(fp, vaddr, n, &fp->f_pos);
-	private_filp_close(fp, NULL);
+	private_vfs_write(filp, vaddr, n, &filp->f_pos);
+	private_filp_close(filp, NULL);
 	private_set_fs(old);
 }
 
@@ -21655,13 +21655,13 @@ static void mdns_write_sad(uint32_t reg, uint32_t wei_reg, uint32_t stren, const
 			   uint32_t wei_max, uint32_t wei_min, uint32_t thres)
 {
 	const uint32_t *v = (const uint32_t *)tab;
-	uint32_t s0 = stren * v[0], s1 = stren * v[1], s2 = stren * v[2], s3 = stren * v[3];
+	uint32_t sad0 = stren * v[0], sad1 = stren * v[1], sad2 = stren * v[2], sad3 = stren * v[3];
 
-	system_reg_write(reg, s1 << 16 | s0);
-	system_reg_write(reg + 4, s3 << 16 | s2);
+	system_reg_write(reg, sad1 << 16 | sad0);
+	system_reg_write(reg + 4, sad3 << 16 | sad2);
 	system_reg_write(wei_reg, wei_max << 16 | wei_min);
-	system_reg_write(reg + 8, mdns_sad_slope(s1 - s2, thres) << 16 | ((s0 - s1) << 3) / 10);
-	system_reg_write(reg + 12, ((s3 << 3) / 110) << 16 | ((s2 - s3) << 3) / 100);
+	system_reg_write(reg + 8, mdns_sad_slope(sad1 - sad2, thres) << 16 | ((sad0 - sad1) << 3) / 10);
+	system_reg_write(reg + 12, ((sad3 << 3) / 110) << 16 | ((sad2 - sad3) << 3) / 100);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001db00 origin=fragment_seed original=tisp_mdns_y_3d_param_cfg */
@@ -25269,9 +25269,9 @@ static int t21_ae_speed_run;	/* ae_speed of the current AE run (read once per ru
 
 /* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): the rise step takes min(bin boost, 2) (T21: one boost word,
  * _exp_parameter[8]; stock ae_tune2 calls tisp_ae_tune at 0x2aec0, the jalr before L_2aec8, only while _exp_parameter[7] == 1) */
-static uint64_t t21_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp)
+static uint64_t t21_ae_speed_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
 {
-	return tx_isp_ae_speed_tune_split(L_tisp_ae_tune, &t21_ae_speed_st, t21_ae_speed_run, 4, a0, a1, a2, a3, csp);
+	return tx_isp_ae_speed_tune_split(L_tisp_ae_tune, &t21_ae_speed_st, t21_ae_speed_run, 4, p0, p1, p2, p3, csp);
 }
 
 /* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): step factor kept in 0.5..1.5 after the minimum step */
