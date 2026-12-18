@@ -62,6 +62,9 @@ README completeness date set to 2026-12-18 (numbers unchanged); wiki Beyond-the-
 ## 2026-12-18: T41 de-lift: 3 functions readable (parameter names), bit-exact (openimp #539)
 
 - `driver/t41`: `system_reg_set_awb_trig`, `tisp_wdr_paixu`, `ivdc_core_ops_ioctl`. Register-named parameters (a0/a1/a2) renamed to mode/value/table_addr/count/sd/cmd/arg (the other nine renames of this series were already done by the landed Fable batches). No behaviour change: the compiled functions are identical to the previous build (check-soc T41 SAME).
+## 2026-12-18: T41 de-lift: 11 hard functions readable, bit-exact (openimp #539)
+
+- `driver/t41`: `tisp_wdr_long_ev_update`, `tisp_wdr_short_ev_update`, `ispcore_s_wdr_en`, `tisp_resume_all`, `tisp_suspend_all`, `tx_isp_fs_remove`, `isp_core_tunning_open`, `frame_channel_release`, `tx_isp_ivdc_show`, `sensor_set_mode`, `tx_isp_init`. Typed views and real names instead of register-named locals and raw offsets; frame_channel_release, ispcore_s_wdr_en, tx_isp_fs_remove and tx_isp_ivdc_show are structured C, sensor_set_mode and tx_isp_init keep the lift's block order with named labels and temporaries. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
 
 ## 2026-12-18: T32 / T33 review lows: DQBUF stamp, device order, MEMORY_MALLOC order, T33 per-frame kick (openimp #1516)
 
