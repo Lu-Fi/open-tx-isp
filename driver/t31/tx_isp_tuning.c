@@ -2400,7 +2400,7 @@ static int tisp_set_active_param_block(const void *src, const char *name)
 
 static int tisp_read_file_into_buffer(const char *path, void **out_buf, int *out_size)
 {
-	struct file *fp;
+	struct file *filp;
 	mm_segment_t old_fs;
 	loff_t pos = 0;
 	void *buf;
@@ -2410,27 +2410,27 @@ static int tisp_read_file_into_buffer(const char *path, void **out_buf, int *out
 	if (!path || !out_buf || !out_size)
 		return -EINVAL;
 
-	fp = filp_open(path, O_RDONLY, 0);
-	if (IS_ERR(fp))
-		return PTR_ERR(fp);
+	filp = filp_open(path, O_RDONLY, 0);
+	if (IS_ERR(filp))
+		return PTR_ERR(filp);
 
-	size = i_size_read(file_inode(fp));
+	size = i_size_read(file_inode(filp));
 	if (size <= 0) {
-		filp_close(fp, NULL);
+		filp_close(filp, NULL);
 		return -EINVAL;
 	}
 
 	buf = vmalloc(size);
 	if (!buf) {
-		filp_close(fp, NULL);
+		filp_close(filp, NULL);
 		return -ENOMEM;
 	}
 
 	old_fs = get_fs();
 	set_fs(KERNEL_DS);
-	ret = vfs_read(fp, (char *)buf, size, &pos);
+	ret = vfs_read(filp, (char *)buf, size, &pos);
 	set_fs(old_fs);
-	filp_close(fp, NULL);
+	filp_close(filp, NULL);
 
 	if (ret != size) {
 		vfree(buf);
@@ -18939,7 +18939,7 @@ struct st_ctdet_out {
 	u32 zone[2 * T31_AWB_ZONES];
 	u32 wght[T31_AWB_ZONES], pixw[T31_AWB_ZONES];
 	u32 dis[T31_AWB_ZONES], dwght[T31_AWB_ZONES];
-	u32 v1[CLUSTER_ENTRIES * 3], v2[CLUSTER_ENTRIES * 4];
+	u32 clu1[CLUSTER_ENTRIES * 3], clu2[CLUSTER_ENTRIES * 4];
 };
 
 static void t31_awb_selftest_run(int mode, u32 q, const u32 *zone_in,
@@ -18951,24 +18951,24 @@ static void t31_awb_selftest_run(int mode, u32 q, const u32 *zone_in,
 				 struct st_ctdet_out *o, u64 *ns)
 {
 	u32 pp = q;
-	u64 t0;
+	u64 t_start;
 
 	memcpy(o->zone, zone_in, sizeof(o->zone));
 	o->ct = 5000;
 	o->status = 0xdead;
 	o->rgbg[0] = o->rgbg[1] = 0;
 	awb_ctdet_mode = mode;
-	t0 = ktime_to_ns(ktime_get());
+	t_start = ktime_to_ns(ktime_get());
 	Tiziano_Awb_Ct_Detect(o->zone, pix, light, n_lights, ctw, ctmode, wmesh,
 			      15, 15, rg_pos, bg_pos, ct_mesh, awbw, dis, &o->ct,
 			      lut, &pp, cl, o->rgbg, &o->status);
-	*ns += ktime_to_ns(ktime_get()) - t0;
+	*ns += ktime_to_ns(ktime_get()) - t_start;
 	memcpy(o->wght, rgbg_wght, sizeof(o->wght));
 	memcpy(o->pixw, zone_pix_wgh, sizeof(o->pixw));
 	memcpy(o->dis, rgbg_dis, sizeof(o->dis));
 	memcpy(o->dwght, rgbg_d_wght, sizeof(o->dwght));
-	memcpy(o->v1, Cluster_rgbg_value1, sizeof(o->v1));
-	memcpy(o->v2, Cluster_rgbg_value2, sizeof(o->v2));
+	memcpy(o->clu1, Cluster_rgbg_value1, sizeof(o->clu1));
+	memcpy(o->clu2, Cluster_rgbg_value2, sizeof(o->clu2));
 }
 
 /* two scenes' worth of buffers, static: too big for a kernel stack */

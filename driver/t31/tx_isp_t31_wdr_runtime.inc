@@ -271,19 +271,19 @@ int tisp_wdr_ev_calculate(void)
 }
 
 /* Public OEM ABI, including all twenty-six stack arguments. */
-int Tiziano_wdr_fpga(u32 *a1, u32 *a2, u32 *a3, u32 *a4, u32 *a5,
-	u32 *a6, u32 *a7, u32 *a8, u32 *a9, u32 *a10, u32 *a11, u32 *a12,
-	u32 *a13, u32 *a14, u32 *a15, u32 *a16, u32 *a17, u32 *a18,
-	u32 *a19, u32 *a20, u32 *a21, u32 *a22, u32 *a23, u32 *a24,
-	u32 *a25, u32 *a26, u32 *a27, u32 *a28, u32 *a29, u32 *a30)
+int Tiziano_wdr_fpga(u32 *in_model, u32 *in_deviation, u32 *in_ratio, u32 *in_x, u32 *in_y,
+	u32 *in_threshold, u32 *in_xy, u32 *in_motion, u32 *in_normal, u32 *in_normal1, u32 *in_normal2, u32 *in_minimum,
+	u32 *in_secondary, u32 *in_low, u32 *in_high, u32 *in_h00, u32 *in_h01, u32 *in_h02,
+	u32 *in_h10, u32 *in_h11, u32 *in_h12, u32 *in_map0, u32 *in_map2, u32 *in_map1,
+	u32 *in_labels, u32 *in_label_bits, u32 *in_all, u32 *in_range, u32 *in_detail_in, u32 *in_detail)
 {
 	struct t31_wdr_fpga p = {
-		.model=a1, .deviation=a2, .ratio=a3, .x=a4, .y=a5, .threshold=a6,
-		.xy=a7, .motion=a8, .normal=a9, .normal1=a10, .normal2=a11,
-		.minimum=a12, .secondary=a13, .low=a14, .high=a15,
-		.hist={{a16,a17,a18},{a19,a20,a21}}, .map={a22,a24,a23},
-		.labels=a25, .label_bits=a26, .all=a27, .range=a28,
-		.detail_in=a29, .detail=a30
+		.model=in_model, .deviation=in_deviation, .ratio=in_ratio, .x=in_x, .y=in_y, .threshold=in_threshold,
+		.xy=in_xy, .motion=in_motion, .normal=in_normal, .normal1=in_normal1, .normal2=in_normal2,
+		.minimum=in_minimum, .secondary=in_secondary, .low=in_low, .high=in_high,
+		.hist={{in_h00,in_h01,in_h02},{in_h10,in_h11,in_h12}}, .map={in_map0,in_map1,in_map2},
+		.labels=in_labels, .label_bits=in_label_bits, .all=in_all, .range=in_range,
+		.detail_in=in_detail_in, .detail=in_detail
 	};
 	int ret;
 	/* External callers share the instance scratch with the frame worker. */

@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T31 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t31` (13 functions: AE1 process, AF fv run, CSI phase wait, fcrop control, ADR output curve, WDR FPGA entry, video s_stream, ...): register-style / Binary Ninja names renamed after their use. `check-soc t31` all SAME (ae_zone, core, csi, module, tuning units).
+
 ## 2026-12-18: T21 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
 - `driver/t21`: `t21w_save_file`, `mdns_write_sad`, `t21_ae_speed_tune`, `t21_lift_call5/6`, `t21_ccm_call`, `t21_awb_ctdet_post` renamed (a0..a3, s0..s3, fp, sp); three OEM shadow-slot functions skipped. `check-soc t21` all SAME; `tests/check_awb_gwfb_t21_t23.sh` follows the new name.
