@@ -7533,6 +7533,65 @@ int vic_frame_channel_freebufs(struct t41_vic_frame_channel *chan)
 	return -22;
 }
 
+/* Partial views of the OEM VIC runtime, its per-channel records and the
+ * MIPI sensor attribute block; names follow the T31 VIC MIPI start path. */
+struct t41_vic_mipi_channel {
+    uint8_t reserved_000[276];
+    uint32_t width;                 /* +276 */
+    uint32_t height;                /* +280 */
+    uint8_t reserved_11c[328 - 284];
+    uintptr_t attr;                 /* +328: MIPI attribute address */
+};
+
+struct t41_vic_mipi_device {
+    uint8_t reserved_000[232];
+    uintptr_t regs;                 /* +232: VIC MMIO register window */
+    uint8_t reserved_0ec[392 - 236];
+    uint32_t control;               /* +392 */
+};
+
+struct t41_vic_mipi_attr {
+    uint8_t reserved_000[20];
+    uint32_t dbus_type;             /* +20 */
+    uint32_t mipi_mode;             /* +24 */
+    uint8_t reserved_01c[48 - 28];
+    uint32_t image_twidth;          /* +48 */
+    uint32_t image_height;          /* +52 */
+    uint8_t reserved_038[68 - 56];
+    uint32_t hcrop_diff_en;         /* +68 */
+    uint32_t mipi_vcomp_en;         /* +72 */
+    uint32_t mipi_hcomp_en;         /* +76 */
+    uint16_t mipi_crop_start0x;     /* +80 */
+    uint16_t mipi_crop_start0y;     /* +82 */
+    uint16_t mipi_crop_start1x;     /* +84 */
+    uint16_t mipi_crop_start1y;     /* +86 */
+    uint16_t mipi_crop_start2x;     /* +88 */
+    uint16_t mipi_crop_start2y;     /* +90 */
+    uint16_t mipi_crop_start3x;     /* +92 */
+    uint16_t mipi_crop_start3y;     /* +94 */
+    uint32_t line_sync_mode;        /* +96 */
+    uint32_t work_start_flag;       /* +100 */
+    uint32_t data_type_en;          /* +104 */
+    uint32_t data_type_value;       /* +108 */
+    uint32_t del_start;             /* +112 */
+    uint32_t sensor_fid_mode;       /* +116 */
+    uint32_t sensor_frame_mode;     /* +120 */
+    uint32_t sensor_mode;           /* +124 */
+    uint32_t sensor_csi_fmt;        /* +128 */
+    uint8_t reserved_084[148 - 132];
+    uint32_t expo_fs;               /* +148 */
+};
+
+/* Field-named loads of the OEM 32/16-bit words. */
+#define T41_VIC_DEV_U32(dev, field) \
+    (*(uint32_t *)((dev) + offsetof(struct t41_vic_mipi_device, field)))
+#define T41_VIC_CHAN_U32(chan, field) \
+    (*(uint32_t *)((chan) + offsetof(struct t41_vic_mipi_channel, field)))
+#define T41_VIC_ATTR_U32(attr, field) \
+    (*(uint32_t *)((attr) + offsetof(struct t41_vic_mipi_attr, field)))
+#define T41_VIC_ATTR_U16(attr, field) \
+    (*(uint16_t *)((attr) + offsetof(struct t41_vic_mipi_attr, field)))
+
 /*
  * The fragment reconstruction below loses several values across branches in
  * the normal MIPI path (most importantly the saved return value).  Keep the
@@ -7564,36 +7623,38 @@ static int regtrace_t41_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
         return -EINVAL;
 
     ch = vic_dev + channel * 96U;
-    attr = *(uint32_t *)(ch + 328);
-    regs_addr = *(uint32_t *)(vic_dev + 232);
+    attr = T41_VIC_CHAN_U32(ch, attr);
+    regs_addr = T41_VIC_DEV_U32(vic_dev, regs);
     if (!attr || attr >= (uintptr_t)-4095 ||
         !regs_addr || regs_addr >= (uintptr_t)-4095)
         return -EINVAL;
 
-    dbus = *(uint32_t *)(attr + 20);
-    width = *(uint32_t *)(ch + 276);
-    height = *(uint32_t *)(ch + 280);
+    dbus = T41_VIC_ATTR_U32(attr, dbus_type);
+    width = T41_VIC_CHAN_U32(ch, width);
+    height = T41_VIC_CHAN_U32(ch, height);
     t41_trace_printk(KERN_WARNING
            "t41: VIC start ch=%u vic=%p attr=%p dbus=%u %ux%u mode=%u frame=%u sensor=%u expo_fs=%u\n",
            channel, (void *)vic_dev, (void *)attr, dbus, width, height,
-           *(uint32_t *)(attr + 24), *(uint32_t *)(attr + 120),
-           *(uint32_t *)(attr + 124), *(uint32_t *)(attr + 148));
+           T41_VIC_ATTR_U32(attr, mipi_mode),
+           T41_VIC_ATTR_U32(attr, sensor_frame_mode),
+           T41_VIC_ATTR_U32(attr, sensor_mode),
+           T41_VIC_ATTR_U32(attr, expo_fs));
 
     if (dbus != 1U)
         return -EOPNOTSUPP;
 
     regs = (void __iomem *)regs_addr;
-    image_twidth = *(uint32_t *)(attr + 48);
+    image_twidth = T41_VIC_ATTR_U32(attr, image_twidth);
     if (!width)
         width = image_twidth;
     if (!height)
-        height = *(uint32_t *)(attr + 52);
+        height = T41_VIC_ATTR_U32(attr, image_height);
     if (!width || !height)
         return -EINVAL;
     if (!image_twidth)
         image_twidth = width;
 
-    csi_fmt = *(uint32_t *)(attr + 128);
+    csi_fmt = T41_VIC_ATTR_U32(attr, sensor_csi_fmt);
     switch (csi_fmt) {
     case 0:
         bits_per_pixel = 8;
@@ -7611,39 +7672,39 @@ static int regtrace_t41_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
         return -EINVAL;
     }
 
-    frame_mode = *(uint32_t *)(attr + 120);
-    sensor_fid = *(uint32_t *)(attr + 116);
-    sensor_mode = *(uint32_t *)(attr + 124);
-    if (*(uint32_t *)(attr + 24) == 1U)
+    frame_mode = T41_VIC_ATTR_U32(attr, sensor_frame_mode);
+    sensor_fid = T41_VIC_ATTR_U32(attr, sensor_fid_mode);
+    sensor_mode = T41_VIC_ATTR_U32(attr, sensor_mode);
+    if (T41_VIC_ATTR_U32(attr, mipi_mode) == 1U)
         writel(0x00020000, regs + 0x10);
     writel(0x000a000a, regs + 0x1a4);
     writel(((bits_per_pixel * image_twidth) + 31U) >> 5,
            regs + 0x100);
 
-    vic_ctrl = *(uint32_t *)(vic_dev + 392) | 1U;
+    vic_ctrl = T41_VIC_DEV_U32(vic_dev, control) | 1U;
     writel(vic_ctrl, regs + 0x1c0);
     writel(vic_ctrl, regs + 0x101c0);
     writel(2, regs + 0x0c);
     writel(csi_fmt, regs + 0x14);
     writel((width << 16) | height, regs + 0x04);
 
-    reg_10c = (*(uint32_t *)(attr + 68) << 25) |
-              (*(uint32_t *)(attr + 72) << 24) |
-              (*(uint32_t *)(attr + 76) << 23) |
-              (*(uint32_t *)(attr + 96) << 22) |
-              (*(uint32_t *)(attr + 100) << 20) |
-              (*(uint32_t *)(attr + 104) << 18) |
-              (*(uint32_t *)(attr + 108) << 12) |
-              (*(uint32_t *)(attr + 112) << 8) |
+    reg_10c = (T41_VIC_ATTR_U32(attr, hcrop_diff_en) << 25) |
+              (T41_VIC_ATTR_U32(attr, mipi_vcomp_en) << 24) |
+              (T41_VIC_ATTR_U32(attr, mipi_hcomp_en) << 23) |
+              (T41_VIC_ATTR_U32(attr, line_sync_mode) << 22) |
+              (T41_VIC_ATTR_U32(attr, work_start_flag) << 20) |
+              (T41_VIC_ATTR_U32(attr, data_type_en) << 18) |
+              (T41_VIC_ATTR_U32(attr, data_type_value) << 12) |
+              (T41_VIC_ATTR_U32(attr, del_start) << 8) |
               (frame_mode << 4) |
               (sensor_fid << 2) |
               sensor_mode;
     writel(reg_10c, regs + 0x10c);
-    writel((image_twidth << 16) | *(uint16_t *)(attr + 80),
-           regs + 0x110);
-    writel(*(uint16_t *)(attr + 84), regs + 0x114);
-    writel(*(uint16_t *)(attr + 88), regs + 0x118);
-    writel(*(uint16_t *)(attr + 92), regs + 0x11c);
+    writel((image_twidth << 16) |
+           T41_VIC_ATTR_U16(attr, mipi_crop_start0x), regs + 0x110);
+    writel(T41_VIC_ATTR_U16(attr, mipi_crop_start1x), regs + 0x114);
+    writel(T41_VIC_ATTR_U16(attr, mipi_crop_start2x), regs + 0x118);
+    writel(T41_VIC_ATTR_U16(attr, mipi_crop_start3x), regs + 0x11c);
 
     switch (frame_mode) {
     case 1:
@@ -7667,10 +7728,10 @@ static int regtrace_t41_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
     writel(2, regs + 0x00);
     writel(4, regs + 0x00);
     writel((frame_mode << 4) | sensor_mode, regs + 0x1a0);
-    writel((*(uint16_t *)(attr + 86) << 16) |
-           *(uint16_t *)(attr + 82), regs + 0x104);
-    writel((*(uint16_t *)(attr + 94) << 16) |
-           *(uint16_t *)(attr + 90), regs + 0x108);
+    writel((T41_VIC_ATTR_U16(attr, mipi_crop_start1y) << 16) |
+           T41_VIC_ATTR_U16(attr, mipi_crop_start0y), regs + 0x104);
+    writel((T41_VIC_ATTR_U16(attr, mipi_crop_start3y) << 16) |
+           T41_VIC_ATTR_U16(attr, mipi_crop_start2y), regs + 0x108);
     writel(1, regs + 0x00);
     wmb();
 
@@ -7683,6 +7744,11 @@ static int regtrace_t41_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
     return 0;
 }
 #endif
+
+#undef T41_VIC_DEV_U32
+#undef T41_VIC_CHAN_U32
+#undef T41_VIC_ATTR_U32
+#undef T41_VIC_ATTR_U16
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000014dc origin=fragment_seed original=tx_isp_vic_start */
 int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)
@@ -11840,6 +11906,7 @@ error:
 #define T41_SENSOR_VIDEO_INFO_OFF     780
 #define T41_SUBDEV_NOTIFY_OFF         124
 #define T41_SUBDEV_EVENT_OFF          128
+#define T41_SUBDEV_CHIP_OFF           180	/* embedded tx_isp_chip_ident */
 #define T41_SUBDEV_OPS_OFF            252
 #define T41_SUBDEV_CLIENT_OFF         268
 #define T41_SUBDEV_HOSTDATA_OFF       272
@@ -12108,6 +12175,39 @@ static int t41_sensor_owned_by_other_session(uintptr_t vin, uintptr_t arg)
 	return found;
 }
 
+/* OEM sensor_register_info passed to AddSensor; 100 bytes are copied into
+ * the sensor object's info block.  Field names follow the T40 mirror. */
+struct t41_sensor_i2c_info {
+	char type[20];			/* +36 in register_info: board type */
+	int32_t addr;			/* +56: I2C address */
+	int32_t adapter_id;		/* +60: I2C adapter number */
+};
+
+struct t41_sensor_register_info {
+	char name[32];			/* +0: sensor name */
+	int32_t cbus_type;		/* +32: control bus (1 = I2C) */
+	union {
+		struct t41_sensor_i2c_info i2c;
+		char spi[36];
+	};				/* +36 */
+	int32_t rst_gpio;		/* +72 */
+	int32_t pwdn_gpio;		/* +76 */
+	int32_t power_gpio;		/* +80 */
+	uint16_t sensor_id;		/* +84 */
+	uint16_t reserved_086;		/* +86 */
+	int32_t video_interface;	/* +88 */
+	int32_t mclk;			/* +92 */
+	int32_t default_boot;		/* +96 */
+};
+
+/* Field-named reads of the AddSensor argument words. */
+#define T41_SENSOR_ARG_U16(addr, field) \
+	(*(uint16_t *)((addr) + offsetof(struct t41_sensor_register_info, field)))
+#define T41_SENSOR_ARG_U32(addr, field) \
+	(*(uint32_t *)((addr) + offsetof(struct t41_sensor_register_info, field)))
+#define T41_SENSOR_ARG_CHAR(addr, field) \
+	((char *)((addr) + offsetof(struct t41_sensor_register_info, field)))
+
 static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 {
 	struct i2c_board_info board_info;
@@ -12127,7 +12227,7 @@ static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 	if (!vin || !arg)
 		return -EINVAL;
 
-	sensor_id = *(uint16_t *)(arg + 84);
+	sensor_id = T41_SENSOR_ARG_U16(arg, sensor_id);
 	if (sensor_id >= T41_SENSOR_MAX_VIN)
 		return -EINVAL;
 	if (*(uint32_t *)(vin + T41_VIN_SENSOR_STATE_OFF +
@@ -12136,7 +12236,7 @@ static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 		return -1;
 	}
 
-	cbus_type = *(uint32_t *)(arg + 32);
+	cbus_type = T41_SENSOR_ARG_U32(arg, cbus_type);
 	if (cbus_type != 1) {
 		isp_printf(1, "unsupported sensor control bus %u\n", cbus_type);
 		return -EINVAL;
@@ -12158,28 +12258,28 @@ static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 	if (t41_sensor_owned_by_other_session(vin, arg)) {
 		printk(KERN_WARNING
 		       "t41: sensor %.32s busy: another session holds tx-isp, AddSensor refused\n",
-		       (char *)arg);
+		       T41_SENSOR_ARG_CHAR(arg, name));
 		return -EBUSY;
 	}
 	t41_reclaim_stale_sensor(vin, arg, sensor_id);
 
-	adapter = private_i2c_get_adapter(*(uint32_t *)(arg + 60));
+	adapter = private_i2c_get_adapter(T41_SENSOR_ARG_U32(arg, i2c.adapter_id));
 	if (!adapter) {
 		isp_printf(2, "failed to get I2C adapter %u\n",
-			   *(uint32_t *)(arg + 60));
+			   T41_SENSOR_ARG_U32(arg, i2c.adapter_id));
 		return -EINVAL;
 	}
 
 #ifdef CONFIG_TX_ISP_T41_V4L2
 	/* A mainline V4L2 sensor already probed from DT: use the bridge */
 	sensor_sd = (struct tx_isp_subdev *)tx_isp_t41_v4l2_sensor_get(
-		adapter, (const char *)(arg + 36));
+		adapter, T41_SENSOR_ARG_CHAR(arg, i2c.type));
 	if (!sensor_sd) {
 #endif
 		memset(&board_info, 0, sizeof(board_info));
-		memcpy(board_info.type, (void *)(arg + 36),
+		memcpy(board_info.type, T41_SENSOR_ARG_CHAR(arg, i2c.type),
 		       sizeof(board_info.type));
-		board_info.addr = *(uint32_t *)(arg + 56);
+		board_info.addr = T41_SENSOR_ARG_U32(arg, i2c.addr);
 		/* Beyond vendor: a client left at this address by a previous
 		 * driver instance (rmmod without IMP_ISP_DelSensor) would make
 		 * i2c_new_device() fail with -EBUSY until reboot. */
@@ -12191,7 +12291,7 @@ static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 	if (!sensor_sd || IS_ERR(sensor_sd)) {
 		private_i2c_put_adapter(adapter);
 		isp_printf(2, "failed to acquire sensor subdev %s\n",
-			   (char *)(arg + 36));
+			   T41_SENSOR_ARG_CHAR(arg, i2c.type));
 		return -EINVAL;
 	}
 
@@ -12211,7 +12311,7 @@ static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 	chip_ident = core_ops ? t41_load_ptr(core_ops, 0) : 0;
 	ret = chip_ident ?
 		((int (*)(uintptr_t, uintptr_t))chip_ident)
-		((uintptr_t)sensor_sd, (uintptr_t)sensor_sd + 180) :
+		((uintptr_t)sensor_sd, (uintptr_t)sensor_sd + T41_SUBDEV_CHIP_OFF) :
 		-ENOIOCTLCMD;
 	if (ret) {
 		t41_unregister_i2c_sensor((uintptr_t)sensor_sd);
@@ -12250,6 +12350,10 @@ static int t41_register_sensor(uintptr_t vin, uintptr_t arg)
 #endif
 	return ret ? -1 : 0;
 }
+
+#undef T41_SENSOR_ARG_U16
+#undef T41_SENSOR_ARG_U32
+#undef T41_SENSOR_ARG_CHAR
 
 static int t41_release_sensor(uintptr_t vin, uintptr_t arg)
 {
@@ -24449,6 +24553,29 @@ static void t41_apply_stock_spatial_profile(void)
 
 #include "tx_isp_t41_adr_runtime.inc"
 
+/* TMO per-channel context words touched by t41_apply_stock_tmo_profile();
+ * mirrors the prefix of struct t41_tmo_ev_shadow below and adds word 10. */
+struct t41_tmo_profile_ctx {
+    uint32_t params;        /* +0: 6044-byte parameter block */
+    uint32_t output;        /* +4: 402-byte curve output */
+    uint32_t runtime;       /* +8: 790-byte runtime block */
+    uint32_t reserved[5];   /* +12..+31 */
+    uint32_t ev;            /* +32 */
+    uint32_t force_last;    /* +36 */
+    uint32_t gain;          /* +40 */
+};
+
+/* Fields of the TMO runtime block written by the stock profile replay. */
+struct t41_tmo_profile_runtime {
+    uint8_t reserved_000[48];
+    uint16_t reg_1e080_lo;      /* +48: low byte of TMO register 0x1e080 */
+    uint16_t reg_1e080_mid;     /* +50: bits 15:8 of 0x1e080 */
+    uint16_t reg_1e080_hi;      /* +52: bits 27:16 of 0x1e080 */
+    uint8_t reserved_054[318 - 54];
+    uint16_t curve[201];        /* +318: 402-byte tone curve */
+    uint8_t reserved_1c2[766 - 720];
+    uint16_t reg_1e07c_1e084;   /* +766: 0x1e07c low byte, 0x1e084 high byte */
+};
 
 static void t41_apply_stock_tmo_profile(void)
 {
@@ -24508,8 +24635,8 @@ static void t41_apply_stock_tmo_profile(void)
         0x1fc4, 0x1fca, 0x1fd0, 0x1fd6, 0x1fdc, 0x1fe1, 0x1fe7, 0x1fed, 0x1ff3, 0x1ff9,
         0x1fff,
     };
-    uint8_t *info;
-    uint8_t *runtime;
+    struct t41_tmo_profile_ctx *info;
+    struct t41_tmo_profile_runtime *runtime;
     uint16_t *shadow;
     uint32_t *bypass;
     bool shadow_valid;
@@ -24518,11 +24645,11 @@ static void t41_apply_stock_tmo_profile(void)
     if (t41_stock_tmo_profile > 0)
         return;
     info = t41_kernel_data_ptr((void *)(uintptr_t)tmo_info[0]) ?
-        (uint8_t *)(uintptr_t)tmo_info[0] : NULL;
+        (struct t41_tmo_profile_ctx *)(uintptr_t)tmo_info[0] : NULL;
     shadow = info ?
-        (uint16_t *)(uintptr_t)*(uint32_t *)(void *)(info + 4) : NULL;
+        (uint16_t *)(uintptr_t)info->output : NULL;
     runtime = info ?
-        (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 8) : NULL;
+        (struct t41_tmo_profile_runtime *)(uintptr_t)info->runtime : NULL;
     shadow_valid = t41_kernel_data_ptr(shadow) &&
         t41_kernel_data_ptr(runtime);
 
@@ -24532,15 +24659,15 @@ static void t41_apply_stock_tmo_profile(void)
      * reconstructed on a cold boot. */
     if (shadow_valid) {
         memcpy(shadow, stock_curve_settled, sizeof(stock_curve_settled));
-        memcpy(runtime + 318, stock_curve_settled,
+        memcpy(runtime->curve, stock_curve_settled,
                sizeof(stock_curve_settled));
-        *(uint16_t *)(void *)(runtime + 48) = 0x0060;
-        *(uint16_t *)(void *)(runtime + 50) = 0x0066;
-        *(uint16_t *)(void *)(runtime + 52) = 0x06b1;
-        *(uint16_t *)(void *)(runtime + 766) = 0x1800;
-        *(uint32_t *)(void *)(info + 32) = 0x000028b2;
-        *(uint32_t *)(void *)(info + 36) = 0;
-        *(uint32_t *)(void *)(info + 40) = 0x0002d244;
+        runtime->reg_1e080_lo = 0x0060;
+        runtime->reg_1e080_mid = 0x0066;
+        runtime->reg_1e080_hi = 0x06b1;
+        runtime->reg_1e07c_1e084 = 0x1800;
+        info->ev = 0x000028b2;
+        info->force_last = 0;
+        info->gain = 0x0002d244;
     }
 
     /* Upload only the settled tone curve.  The recovered full RAM refresh
@@ -24583,8 +24710,8 @@ static void t41_apply_stock_tmo_profile(void)
            "t41: stock TMO runtime profile applied "
            "curve=%u ev=%#x gain=%#x statYOut=%#x controls=%#x/%#x/%#x shadow=%s\n",
            (unsigned int)ARRAY_SIZE(stock_curve_settled),
-           shadow_valid ? *(uint32_t *)(void *)(info + 32) : 0x000028b2,
-           shadow_valid ? *(uint32_t *)(void *)(info + 40) : 0x0002d244,
+           shadow_valid ? info->ev : 0x000028b2,
+           shadow_valid ? info->gain : 0x0002d244,
            statYOut,
            system_reg_read(0x1e040), system_reg_read(0x1e080),
            system_reg_read(0x1e084), shadow_valid ? "valid" : "missing");
