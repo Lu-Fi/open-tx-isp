@@ -4,7 +4,7 @@
 # Vendor tx-isp-t40.ko tisp_lsc_hvflip is a tail call of tisp_lsc_mirror_flip
 # (flip modes 4..6 turn / mirror the three LSC tool LUTs and rebuild the real
 # LUT).  Ours runs regtrace_lsc_lit_mirror_flip on the live lit LSC state.
-# Source guard: tisp_lsc_hvflip returns regtrace_lsc_lit_mirror_flip(a0..arg4)
+# Source guard: tisp_lsc_hvflip returns regtrace_lsc_lit_mirror_flip(bank..mirror)
 # when the lit chain is on, and the frame hook calls the lit gain update every
 # frame (restores the gain the OEM mirror/flip computes from lsc_ct).
 # Oracle (needs T40_OEM_KO, T40_RECOVERED_O = tx_isp_t40_recovered.o of this
@@ -18,9 +18,9 @@ f=$d/tx_isp_t40_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t40]" >&2; exit 2; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 run() {  # $1 = source file
-	awk '/^int32_t tisp_lsc_hvflip\(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4\)$/ {p=1; next}
+	awk '/^int32_t tisp_lsc_hvflip\(uintptr_t bank, uint32_t width, uint32_t height, uint32_t flip, uint32_t mirror\)$/ {p=1; next}
 		p && /^}/ {exit}
-		p && /^    return regtrace_lsc_lit_mirror_flip\(a0, a1, a2, a3, arg4\);$/ {ok=1}
+		p && /^    return regtrace_lsc_lit_mirror_flip\(bank, width, height, flip, mirror\);$/ {ok=1}
 		END {exit !ok}' "$1" ||
 		{ echo "check_t40_lsc_mirror_flip_1408: tisp_lsc_hvflip does not run the LSC mirror/flip"; return 1; }
 	grep -qE '^        regtrace_lsc_lit_gain_update\(0, regtrace_lsc_lit_gain\);$' "$1" ||
@@ -34,7 +34,7 @@ if [ $mut = 1 ]; then
 		n=$((n + 1)); sed "$2" "$f" > "$W/m.c"
 		if run "$W/m.c" > /dev/null; then echo "check_t40_lsc_mirror_flip_1408: mutant '$1' survived"; m=1; fi
 	}
-	mutant stub 's/^    return regtrace_lsc_lit_mirror_flip(a0, a1, a2, a3, arg4);$/    return 0;/'
+	mutant stub 's/^    return regtrace_lsc_lit_mirror_flip(bank, width, height, flip, mirror);$/    return 0;/'
 	mutant cached 's/^        regtrace_lsc_lit_gain_update(0, regtrace_lsc_lit_gain);$/        if (0) regtrace_lsc_lit_gain_update(0, regtrace_lsc_lit_gain);/'
 	[ $m = 0 ] || exit 1
 	echo "check_t40_lsc_mirror_flip_1408: ok ($n/$n source mutants killed)"

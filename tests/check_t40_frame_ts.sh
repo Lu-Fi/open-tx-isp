@@ -14,10 +14,10 @@ d=${1:-$(dirname "$0")/../driver/t40}
 f=$d/tx_isp_t40_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [driver/t40]" >&2; exit 2; }
 fail=0
-body=$(awk '/^int32_t private_getrawmonotonic\(int32_t \*arg1\)$/{p=1} p{print} p&&/^}/{exit}' "$f")
+body=$(awk '/^int32_t private_getrawmonotonic\(int32_t \*ts_out\)$/{p=1} p{print} p&&/^}/{exit}' "$f")
 echo "$body" | grep -q 'struct timespec64 ts;' || { echo "check_t40_frame_ts: private_getrawmonotonic does not use struct timespec64"; fail=1; }
 echo "$body" | grep -q 'getrawmonotonic64(&ts);' || { echo "check_t40_frame_ts: private_getrawmonotonic does not pass &ts"; fail=1; }
-echo "$body" | grep -q 'arg1\[1\] = (int32_t)ts.tv_nsec;' || { echo "check_t40_frame_ts: private_getrawmonotonic word 1 is not tv_nsec"; fail=1; }
+echo "$body" | grep -q 'ts_out\[1\] = (int32_t)ts.tv_nsec;' || { echo "check_t40_frame_ts: private_getrawmonotonic word 1 is not tv_nsec"; fail=1; }
 n=$(grep -c 'getrawmonotonic64(var_' "$f")
 [ "$n" = 0 ] || { echo "check_t40_frame_ts: $n getrawmonotonic64 calls into a local array"; fail=1; }
 st=$(awk '/^static void regtrace_frame_stamp\(uint32_t ts\[2\]\)$/{p=1} p{print} p&&/^}/{exit}' "$f")
