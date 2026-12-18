@@ -39414,8 +39414,9 @@ int32_t tx_isp_ae_g_explist_isra_56(uint32_t bank, uintptr_t user_addr)
  * here every leg clears the cond it waits for.  The lift kept one u32 counter and a hand-made
  * wait queue layout and was never reached with a woken queue (the frame-done event was an
  * unresolved jalr in ispcore_irqstatus_func).  Returns int like the OEM (openimp #1458).  The
- * NULL count check is ours (both callers pass a stack counter); vinum >= 2 (tuning ioctl value)
- * returns -EINVAL here, the OEM takes any vinum != 0 as channel 1 and reads cnt[vinum].
+ * NULL count check is ours (both callers pass a stack counter).  Beyond vendor (user OK
+ * 2026-12-18, docs/BEYOND_VENDOR.md): each leg clears its own cond, vinum >= 2 -> -EINVAL
+ * (the OEM takes any vinum != 0 as channel 1 and copies cnt[vinum] out of bounds).
  */
 int32_t isp_frame_done_wait(uint32_t bank, uint32_t timeout, uintptr_t cnt_out, uint32_t use_vic)
 {
