@@ -1008,43 +1008,43 @@ static void t41dfg_pm_suspend(u32 *cursor)
 /* ---- register-form entries (a0..a3, caller frame) for the callers that are not rewritten yet ---- */
 #define T41DFG_STACK_ARG(csp, n) (*(u32 *)(uintptr_t)((csp) + 16U + 4U * (n)))	/* o32 stack argument n = 5th, 6th .. argument */
 
-u64 noinline vae_dfg_array_cmp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_dfg_array_cmp(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41dfg_array_same((const u8 *)(uintptr_t)a0, (const u8 *)(uintptr_t)a1, (s32)a2);
+	return t41dfg_array_same((const u8 *)(uintptr_t)x0, (const u8 *)(uintptr_t)x1, (s32)x2);
 }
 
-u64 noinline vae_tisp_defog_max_filter(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_max_filter(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_max_filter((const u8 *)(uintptr_t)a0, (u8 *)(uintptr_t)a1);
+	t41dfg_max_filter((const u8 *)(uintptr_t)x0, (u8 *)(uintptr_t)x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_img_filter9(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_img_filter9(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_img_filter((const u8 *)(uintptr_t)a0, (u8 *)(uintptr_t)a1, (const u8 *)(uintptr_t)a2, 1, 0x44b60);
+	t41dfg_img_filter((const u8 *)(uintptr_t)x0, (u8 *)(uintptr_t)x1, (const u8 *)(uintptr_t)x2, 1, 0x44b60);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_img_filter25(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_img_filter25(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_img_filter((const u8 *)(uintptr_t)a0, (u8 *)(uintptr_t)a1, (const u8 *)(uintptr_t)a2, 2, 0x44c90);
+	t41dfg_img_filter((const u8 *)(uintptr_t)x0, (u8 *)(uintptr_t)x1, (const u8 *)(uintptr_t)x2, 2, 0x44c90);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_interp_trans_k(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_interp_trans_k(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	const u8 *tab[5] = {
-		(const u8 *)(uintptr_t)a2, (const u8 *)(uintptr_t)a3, (const u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 0),
+		(const u8 *)(uintptr_t)x2, (const u8 *)(uintptr_t)x3, (const u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 0),
 		(const u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 1), (const u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 2),
 	};
 
-	t41dfg_interp_trans_k(a0, (const u32 *)(uintptr_t)a1, tab, (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 3));
+	t41dfg_interp_trans_k(x0, (const u32 *)(uintptr_t)x1, tab, (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 3));
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_update_trans_k(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_update_trans_k(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_update_trans_k(a0);
+	t41dfg_update_trans_k(x0);
 	return 0;
 }
 
@@ -1054,72 +1054,72 @@ u64 noinline vae_tisp_defog_get_data(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 	return a1 + 1448;	/* v0 as the vendor leaves it */
 }
 
-u64 noinline vae_tisp_defog_ev_update(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_ev_update(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_ev_update(a0, ((u64)a3 << 32) | a2);
+	t41dfg_ev_update(x0, ((u64)x3 << 32) | x2);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_process(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_process(a0);
+	t41dfg_process(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_strength_itp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_strength_itp(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_strength_itp(a0, (const u8 *)(uintptr_t)a1, (u8 *)(uintptr_t)a2);
+	t41dfg_strength_itp(x0, (const u8 *)(uintptr_t)x1, (u8 *)(uintptr_t)x2);
 	return 0;
 }
 
 /* vendor tisp_defog_api_set_strength / tisp_defog_api_get_strength: empty in the vendor module */
-u64 noinline vae_tisp_defog_api_set_strength(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_api_set_strength(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_api_get_strength(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_api_get_strength(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	return 0;
 }
 
 /* vendor tisp_defog_pm_get_regsize: the defog block saves 199 register words over suspend */
-u64 noinline vae_tisp_defog_pm_get_regsize(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_pm_get_regsize(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (!vae_ok(a1, 3)) {
-		vae_fault_note(a1, 0x44930);
+	if (!vae_ok(x1, 3)) {
+		vae_fault_note(x1, 0x44930);
 		return 0;
 	}
-	*(u32 *)(uintptr_t)a1 += 199;
+	*(u32 *)(uintptr_t)x1 += 199;
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_update_reg_para2(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_update_reg_para2(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_update_reg_para2(a0);
+	t41dfg_update_reg_para2(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_write_reg_para3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_write_reg_para3(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41dfg_write_reg_para3(a0);
+	return t41dfg_write_reg_para3(x0);
 }
 
-u64 noinline vae_defog_wei_interpcot(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_defog_wei_interpcot(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_wei_interpcot(a0, (const u8 *)(uintptr_t)a1, (const u8 *)(uintptr_t)a2, (u8 *)(uintptr_t)a3);
+	t41dfg_wei_interpcot(x0, (const u8 *)(uintptr_t)x1, (const u8 *)(uintptr_t)x2, (u8 *)(uintptr_t)x3);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_interrupt_static(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_interrupt_static(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_interrupt_static(a0);
+	t41dfg_interrupt_static(x0);
 	return 1;
 }
 
-u64 noinline vae_tisp_defog_deinit(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_deinit(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_deinit(a0);
+	t41dfg_deinit(x0);
 	return 0;
 }
 
@@ -1134,92 +1134,92 @@ static bool t41dfg_has_block(u32 ch, u32 site)
 	return false;
 }
 
-u64 noinline vae_tisp_defog_wdr_en(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_wdr_en(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (t41dfg_has_block(a0, 0x493a4))
-		t41dfg_wdr_en(a0, a1);
+	if (t41dfg_has_block(x0, 0x493a4))
+		t41dfg_wdr_en(x0, x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_dn_params_refresh(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_dn_params_refresh(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (t41dfg_has_block(a0, 0x493f0))
-		t41dfg_dn_params_refresh(a0, a1, a2, a3);
+	if (t41dfg_has_block(x0, 0x493f0))
+		t41dfg_dn_params_refresh(x0, x1, x2, x3);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_param_array_get(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_param_array_get(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (!t41dfg_has_block(a0, 0x4977c) || !vae_ok(a1, 0) || !vae_ok(a2, 3))
+	if (!t41dfg_has_block(x0, 0x4977c) || !vae_ok(x1, 0) || !vae_ok(x2, 3))
 		return 0;
-	memcpy((void *)(uintptr_t)a1, (const void *)(uintptr_t)t41dfg_info(a0)->par, T41_DFG_PAR_SIZE);
-	*(u32 *)(uintptr_t)a2 = T41_DFG_PAR_SIZE;
+	memcpy((void *)(uintptr_t)x1, (const void *)(uintptr_t)t41dfg_info(x0)->par, T41_DFG_PAR_SIZE);
+	*(u32 *)(uintptr_t)x2 = T41_DFG_PAR_SIZE;
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_param_array_set(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_param_array_set(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (t41dfg_has_block(a0, 0x497d8) && vae_ok(a1, 0))
-		t41dfg_param_array_set(a0, (const void *)(uintptr_t)a1);
+	if (t41dfg_has_block(x0, 0x497d8) && vae_ok(x1, 0))
+		t41dfg_param_array_set(x0, (const void *)(uintptr_t)x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_s_defog_ratio(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_s_defog_ratio(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (t41dfg_has_block(a0, 0x49a5c))
-		t41dfg_s_ratio(a0);
+	if (t41dfg_has_block(x0, 0x49a5c))
+		t41dfg_s_ratio(x0);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_pm_suspend(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_pm_suspend(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (!vae_ok(a1, 3) || !vae_ok(*(u32 *)(uintptr_t)a1, 3)) {
-		vae_fault_note(a1, 0x44944);
+	if (!vae_ok(x1, 3) || !vae_ok(*(u32 *)(uintptr_t)x1, 3)) {
+		vae_fault_note(x1, 0x44944);
 		return 0;
 	}
-	t41dfg_pm_suspend((u32 *)(uintptr_t)a1);
+	t41dfg_pm_suspend((u32 *)(uintptr_t)x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_pm_resume(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_pm_resume(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	t41dfg_write_reg_para3(0);
 	system_reg_write(0xc2ac, 1);
 	return 0;
 }
 
-u64 noinline vae_defog_count_weight35abc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_defog_count_weight35abc(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
 	u8 *const curve[5] = {
 		(u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 1), (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 2), (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 3),
 		(u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 4), (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 5),
 	};
 
-	t41dfg_count_weight35abc(a0, a1, a2, (u16 *)(uintptr_t)a3, (u16 *)(uintptr_t)T41DFG_STACK_ARG(csp, 0), curve);
+	t41dfg_count_weight35abc(x0, x1, x2, (u16 *)(uintptr_t)x3, (u16 *)(uintptr_t)T41DFG_STACK_ARG(csp, 0), curve);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_write_reg_para1(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_write_reg_para1(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41dfg_write_reg_para1(a0);
+	return t41dfg_write_reg_para1(x0);
 }
 
-u64 noinline vae_tisp_defog_write_reg_para2(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_write_reg_para2(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	return t41dfg_write_reg_para2(a0);
+	return t41dfg_write_reg_para2(x0);
 }
 
-u64 noinline vae_Tiziano_defog_soft(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_Tiziano_defog_soft(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	t41dfg_soft(a0, (struct t41_dfg_work *)(uintptr_t)a1);
+	t41dfg_soft(x0, (struct t41_dfg_work *)(uintptr_t)x1);
 	return 0;
 }
 
-u64 noinline vae_tisp_defog_init(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+u64 noinline vae_tisp_defog_init(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 {
-	if (a0 >= 2 || !vae_ok(a1, 3)) {
-		vae_fault_note(a1, 0x48bd8);
+	if (x0 >= 2 || !vae_ok(x1, 3)) {
+		vae_fault_note(x1, 0x48bd8);
 		return (u32)-1;
 	}
-	return (u32)t41dfg_init(a0, (const u32 *)(uintptr_t)a1);
+	return (u32)t41dfg_init(x0, (const u32 *)(uintptr_t)x1);
 }

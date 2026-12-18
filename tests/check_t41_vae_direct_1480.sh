@@ -38,7 +38,7 @@ for tag, inc, lst, roots in (('vae', vae, lae, ['tisp_ae_calc_process', 'tisp_ae
                              ('dfg', dfg, ldf, ['tisp_defog_process', 'tisp_defog_interrupt_static', 'tisp_defog_ev_update'])):
     src = open(inc).read() + open(aec if tag == 'vae' else dfc).read()
     typed = {m.group(1): m.group(2) for m in re.finditer(r'^static [^\n(]*\b(t41(?:ae|dfg)_\w+)\([^)]*\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
-    bodies = {m.group(1): m.group(2) for m in re.finditer(r'^u64 noinline vae_(\w+)\(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
+    bodies = {m.group(1): m.group(2) for m in re.finditer(r'^u64 noinline vae_(\w+)\(u32 \w+, u32 \w+, u32 \w+, u32 \w+, u32 csp\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
     listed = {l.strip() for l in open(lst) if l.strip() and not l.startswith('#')}
     for r in roots:
         if r not in bodies: bad.append('%s: root %s not found' % (tag, r))
@@ -60,7 +60,7 @@ for tag, inc, lst, roots in (('vae', vae, lae, ['tisp_ae_calc_process', 'tisp_ae
         k = len(GUARD.findall(bodies[n]))
         if k: bad.append('%s: %s has %d guarded accesses' % (tag, n, k))
     if not listed or not seen: bad.append('%s: empty list or call tree' % tag)
-ENTRY = r'^u64 noinline vae_%s\(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp\)\n\{'
+ENTRY = r'^u64 noinline vae_%s\(u32 \w+, u32 \w+, u32 \w+, u32 \w+, u32 csp\)\n\{'
 for cf, cc, gen in ((cfn, aec, vae), (cfd, dfc, dfg)):    # c_functions*.txt == the C file (AE; defog)
     for n in [l.strip() for l in open(cf) if l.strip() and not l.startswith('#')]:
         if not re.search(ENTRY % re.escape(n), open(cc).read(), re.M): bad.append('%s is in the C function list but has no entry in the C file' % n)

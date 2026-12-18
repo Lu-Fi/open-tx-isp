@@ -19,7 +19,7 @@ no() { echo "check_t41_af_gate: $*"; fail=1; }
 
 grep -q '^static int t41_af __attribute__((section(".data")));' "$I" || no "t41_af must default to 0 (no initializer)"
 grep -q '^#define T41_ISR_G0_UNUSED[[:space:]]*BIT(6)' "$R" || no "IRQ bit 6 no longer masked by default"
-awk '/^int32_t tisp_af_init\(/,/^}/' "$R" | tr -d '\n' | grep -q 'if (!t41_af_start(a0, info))        return 0;    system_reg_write(0x1a000, 0);' \
+awk '/^int32_t tisp_af_init\(/,/^}/' "$R" | tr -d '\n' | grep -q 'if (!t41_af_start(ch, info))        return 0;    system_reg_write(0x1a000, 0);' \
 	|| no "tisp_af_init: disabled path must write 0x1a000 = 0 when t41_af_start() refuses"
 awk '/^int32_t tisp_af_deinit\(/,/^}/' "$R" | awk '/t41_af_stop\(\)/{s=NR} /private_kfree/{if(!k)k=NR} END{exit !(s && k && s<k)}' \
 	|| no "tisp_af_deinit: t41_af_stop() must run before the first private_kfree"
