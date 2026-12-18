@@ -7539,8 +7539,9 @@ static uint32_t defog_ev_now;
  * isp_breakfrm, 0x28330 isp_overflow, 0x28334 isp_err, 0x28338
  * isp_ip_frm_done, 0x2833c/0x28340/0x28344 isp_ch2/1/0_frm_done (ISR
  * counters); .data 0x34d94 first_into (1); .bss 0x10154 ccm_real (24 B,
- * already ccm_real) and .data 0x2bbd0 _ev (CCM EV, 0x64000); .data 0x342ec
- * wmean_new (0x400); .bss 0x1f278 tisp_ae_hist_last (1052 B); .data
+ * already ccm_real) and .data 0x2bbd0 _ev (CCM EV, 0x64000); .bss 0x1f278
+ * tisp_ae_hist_last (1052 B; stock .data 0x342ec wmean_new lives in the
+ * live AE glue, openimp #1524); .data
  * 0x34bdc isp_output_fmt (10 x 44 B).
  */
 static uint8_t frame_vb_measure T23VFP;
@@ -7556,7 +7557,6 @@ static uint32_t isp_ch1_frm_done;
 static uint32_t isp_ch0_frm_done;
 static uint32_t first_into T23VFP = 1U;
 static uint32_t ccm_ev = 0x64000U;
-static uint32_t wmean_new = 0x400U;
 static unsigned char __attribute__((aligned(4))) tisp_ae_hist_last[1052];
 static const unsigned char __attribute__((aligned(4), section(".rodata.t23vfp"))) isp_output_fmt[440] = {
     0x59, 0x55, 0x56, 0x20, 0x34, 0x3a, 0x32, 0x3a, 0x30, 0x20, 0x73, 0x65, 0x6d, 0x69, 0x20, 0x70,
@@ -24792,7 +24792,6 @@ static int32_t tisp_ae_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 static uint32_t* Tiziano_ae0_fpga(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11);
 static uint32_t tisp_set_ae0_ag(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 static uint32_t tisp_set_ae1_ag(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
-int32_t tisp_ae_mean_update(uintptr_t a0, uintptr_t a1);
 static void ae1_weight_mean2(uint32_t *r, uint32_t *g, uint32_t *b,
 			     uint32_t *out, uint32_t *params);
 static int32_t tisp_ae0_ctrls_update(void);
@@ -41889,52 +41888,20 @@ JZ_Isp_Awb0x744:
     return 0;
 }
 
-/* Tail of the AWB tuning block (_awb_parameter): the luminance mean limit
- * and the two static fields packed into AWB register 0xb038. */
-struct t23_awb_lum_threshold {
-    uint32_t reserved[42];  /* +0x00 .. +0xa7: other AWB parameters */
-    uint32_t mean_limit;    /* +0xa8: maximum acceptable scene mean */
-    uint32_t freq_base;     /* +0xac: static field shifted into bits 8..15 */
-    uint32_t freq_mode;     /* +0xb0: static field shifted into bits 16..23 */
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ff78 origin=fragment_seed original=tiziano_awb_set_lum_th_freq */
 /*
- * The mean and scale staging words are pointer-sized in the stock object,
- * and the min/multiply sequence below is what keeps the instruction
- * selection identical; keep the pointer types.
+ * Stock @0x1ff78 writes 0xb038 from tisp_ae_mean_update.  The core.c AE
+ * copy of that (_ae_reg +8) is never filled, so it divided by 0; run the
+ * live twin on the running AE instead (user OK 2026-12-19, beyond vendor,
+ * openimp #1524).  It skips the write without a running AE or a 0 divisor.
  */
 int32_t tiziano_awb_set_lum_th_freq(void)
 {
-    struct t23_awb_lum_threshold *awb =
-        (struct t23_awb_lum_threshold *)(void *)_awb_parameter;
-    uint32_t *scale = (uint32_t *)1024;
-    uint32_t *mean = 0;
-    uint32_t *value = 0;
-    uint32_t *reg_word = 0;
-    uint32_t mean_below_limit = 0;
+    unsigned long flags;
 
-    tisp_ae_mean_update((uintptr_t)&mean, (uintptr_t)&scale);
-
-    value = mean;
-    reg_word = (uint32_t *)(uintptr_t)awb->mean_limit;
-
-    mean_below_limit = value < reg_word ? 1 : 0;
-    if (mean_below_limit == 0)
-        value = reg_word;
-
-    value = (uint32_t *)(uintptr_t)
-        (((uintptr_t)value * (uintptr_t)scale) >> 10);
-    if (value == 0)
-        value = (uint32_t *)1;
-
-    reg_word = (uint32_t *)(uintptr_t)awb->freq_mode;
-    reg_word = (uint32_t *)((uintptr_t)reg_word << 16);
-    reg_word = (uint32_t *)((uintptr_t)reg_word |
-                            ((uintptr_t)awb->freq_base << 8));
-    reg_word = (uint32_t *)((uintptr_t)reg_word | (uintptr_t)value);
-
-    system_reg_write_awb(1, 0xb038, (uint32_t)(uintptr_t)reg_word);
+    local_irq_save(flags);
+    t23x_awb_set_lum_th_freq();
+    local_irq_restore(flags);
     return 0;
 }
 
@@ -57978,80 +57945,6 @@ store_out:
     result = *tp_2138;
     out_pair[5] = result;
     return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000047db8 origin=fragment_seed original=tisp_ae_mean_update */
-int32_t tisp_ae_mean_update(uintptr_t ctx, uintptr_t value)
-{
-    uint32_t *direction = 0;
-    /* result / tmp3 / tmp4 are a count, a byte offset and a byte address (#189: `tmp3 + val1` scaled val1 by 4, `tmp4 + 4` stepped 16) */
-    uintptr_t result = 0;
-    uintptr_t *tmp0 = 0;
-    uint32_t tmp1 = 0;
-    uint32_t tmp2 = 0;
-    uintptr_t tmp3 = 0;
-    uintptr_t tmp4 = 0;
-    uint32_t tmp5 = 0;
-    uint32_t *tmp6 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
-    uint32_t lo = 0;
-
-    result = (uint32_t *)&_ae_parameter;
-    val0 = (uintptr_t *)&IspAe0WmeanParam;
-    tmp0 = (uint32_t *)&sclk_name;
-
-    val1 = *(uint32_t *)((char *)((char *)&IspAe0WmeanParam + 0x1c));
-    tmp2 = *(uint32_t *)((char *)((char *)&wmean_new));
-    val0 = *(uint16_t *)((char *)result + 4);
-    result = *(uint16_t *)((char *)result + 12);
-    direction = 0;
-    tmp1 = 0;
-    tmp5 = 60;
-
-tisp_ae_mean_update0x2c:
-    tmp3 = tmp1 < val0;
-    if (tmp3 == 0) { goto tisp_ae_mean_update0x68; }
-
-    tmp3 = tmp1 * tmp5;
-    tmp4 = tmp3 + val1;
-    tmp3 = 0;
-
-tisp_ae_mean_update0x40:
-    tmp6 = tmp3 < result;
-    tmp3 = tmp3 + 1;
-    if (LIFT_LIKELY(tmp6 != 0)) {
-
-        direction = *(uint32_t *)((char *)tmp4 + 0);
-        tmp2 = tmp2 + (uintptr_t)direction;
-        tmp4 = tmp4 + 4;
-        direction = 1;
-        goto tisp_ae_mean_update0x40;
-
-    }
-    tmp1 = tmp1 + 1;
-    goto tisp_ae_mean_update0x2c;
-
-tisp_ae_mean_update0x68:
-    val0 = (uintptr_t)result * (uintptr_t)val0;
-    val1 = *(uint32_t *)((char *)((char *)&wmean_new));
-
-    if (direction != 0) {
-        val1 = tmp2;
-    }
-
-    lo = val1 / (uintptr_t)val0;
-    val1 = (uintptr_t)&_ae_reg;
-    direction = *(uint32_t *)((char *)val1 + 8);
-    val0 = lo << 10;
-    val0 = (uintptr_t)val0 / (uintptr_t)direction;
-
-    *(uint32_t *)((char *)ctx + 0) = val0;
-    *(uint32_t *)((char *)((char *)&wmean_new)) = val0;
-    val0 = *(uint32_t *)((char *)((char *)&_ae_reg + 0x8));
-    *(uint32_t *)((char *)value + 0) = val0;
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000047e60 origin=model_output original=ae1_weight_mean2 */

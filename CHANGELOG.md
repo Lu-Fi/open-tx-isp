@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: T23: day/night AWB 0xb038 from the running AE (openimp #1524)
+
+- `driver/t23` `tiziano_awb_set_lum_th_freq` (day/night refresh through `tiziano_awb_set_hardware_param`) took its mean from the core.c copy of `tisp_ae_mean_update`, which divides by `_ae_reg +8`; nothing in core.c writes that word, so each refresh wrote an undefined 0xb038 until the next AWB interrupt. It now runs the live twin `t23x_awb_set_lum_th_freq` (running AE objects, no write without a running AE or with a 0 divisor) with local IRQs off. Beyond vendor (user OK 2026-12-19), see docs/BEYOND_VENDOR.md. The dead `tisp_ae_mean_update` copy and its `wmean_new` are removed (no caller left; layout-pinned compare: only `tiziano_awb_set_lum_th_freq` changed). Host guard `tests/check_t23_awb_lum_1524.sh` (fails on the old source, 8 mutants). Not device-tested (device proof owed).
+
 ## 2026-12-19: T23: lifted subdev / VIC functions vendor-equal (openimp #1539 #1532 #1547 #1523 #1522 #1549)
 
 - `driver/t23` `ispcore_activate_module`: the 16 subdev pointers are walked with a 4-byte stride (the lift stepped one byte and called through unaligned words) and the tuning event hook gets `(tun, 0x4000000, 0)` (the lift invented three more arguments) (#1539).

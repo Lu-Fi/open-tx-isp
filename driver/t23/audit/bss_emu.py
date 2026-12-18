@@ -105,19 +105,8 @@ same = all(co.rdbytes(mo.addr(s), n) == cb.rdbytes(mb.addr(d), n) for s, d, n in
 check('tiziano_af_params_refresh AF blocks == stock', same)
 guard('tiziano_af_params_refresh', cb, {d for _, d, _ in AF})
 
-# 2. tisp_ae_mean_update: wmean_new.  Values are not compared: the
-# recovered body still scales the table pointer (uint32_t * arithmetic) and
-# reads _ae_reg + 8 from a 4-byte object (both outside this audit), so only
-# the store targets are checked (table placed where the scaled pointer lands).
-m, c = new(OURS)
-c.w32(0x60100000, 0x1000)
-c.w32(m.addr('IspAe0WmeanParam') + 0x1c, 0x18040000)
-c.w16(m.addr('_ae_parameter') + 4, 1)
-c.w16(m.addr('_ae_parameter') + 12, 1)
-c.w32(m.addr('_ae_reg') + 8, 0x400)
-c.log = True
-c.call('tisp_ae_mean_update', (0x60200000, 0x60200004))
-guard('tisp_ae_mean_update', c, {'wmean_new'})
+# 2. tisp_ae_mean_update: removed (dead, openimp #1524; the live path is
+# t23_aelift_mean_update, oracle tests/t23_awb_lum_oracle.sh).
 
 # 3. jz_isp_ccm: prologue up to the first callee (the rest of the recovered
 # body is outside this audit): reads the CCM EV, sets ccm_real[16] = 100.
