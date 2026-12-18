@@ -5923,7 +5923,7 @@ int32_t apical_isp_core_ops_g_ctrl(struct t21_tuning_state_view *tuning,
 static long isp_core_tunning_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
 void * isp_core_tuning_init(void *arg1);
 int isp_core_tuning_deinit(int32_t arg1);
-uint32_t private_math_exp2(int32_t arg1, char arg2, char arg3);
+uint32_t private_math_exp2(int32_t value, char frac_bits, char out_bias);
 int private_clk_enable(struct clk *clk);
 void private_clk_disable(struct clk *clk);
 void private_clk_put(struct clk *clk);
@@ -6108,7 +6108,7 @@ int32_t tx_isp_subdev_deinit(uintptr_t a0);
 int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops);
 int32_t tx_isp_create_graph_and_nodes(void *arg1);
 int tx_isp_probe(struct platform_device *pdev);
-uint32_t tisp_math_exp2(int32_t arg1, char arg2, char arg3);
+uint32_t tisp_math_exp2(int32_t value, char frac_bits, char out_bias);
 int32_t fix_point_add(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int32_t fix_point_sub(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int32_t fix_point_mult2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
@@ -6123,10 +6123,10 @@ int32_t fix_point_add_32(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t fix_point_sub_32(int32_t point_pos, int32_t minuend, int32_t subtrahend);
 int32_t fix_point_mult2_32(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
 int32_t fix_point_mult3_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
-int32_t fix_point_div_32(int32_t arg1, int32_t arg2, int32_t arg3);
+int32_t fix_point_div_32(int32_t frac_bits, int32_t numerator, int32_t denominator);
 int32_t fix_point_intp(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
 int32_t table_intp(int32_t arg1, int32_t *arg2, int32_t arg3, int32_t arg4);
-int32_t tisp_simple_intp(int32_t arg1, int32_t arg2, void *arg3);
+int32_t tisp_simple_intp(int32_t index, int32_t frac, void *table);
 int32_t tisp_log2_int_to_fixed(uint32_t val, uint32_t int_bits, uint32_t frac_bits);
 int32_t tisp_log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, char arg3);
 int32_t tisp_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, char arg3, char arg4);
@@ -10767,11 +10767,11 @@ int isp_core_tuning_deinit(int32_t param26)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000061e0 origin=model_output original=private_math_exp2 */
 #ifndef TX_ISP_T21_SHARED_MATH
-uint32_t private_math_exp2(int32_t arg1, char arg2, char arg3)
+uint32_t private_math_exp2(int32_t value, char frac_bits, char out_bias)
 {
-	uint32_t shift = (uint8_t)arg2;
-	uint32_t mask = ((1U << shift) - 1U) & (uint32_t)arg1;
-	uint32_t integer = (uint32_t)arg1 >> shift;
+	uint32_t shift = (uint8_t)frac_bits;
+	uint32_t mask = ((1U << shift) - 1U) & (uint32_t)value;
+	uint32_t integer = (uint32_t)value >> shift;
 	uint32_t result;
 
 	if (shift < 6) {
@@ -10786,7 +10786,7 @@ uint32_t private_math_exp2(int32_t arg1, char arg2, char arg3)
 			 (uint32_t)(((uint64_t)delta * fraction) >> frac_shift);
 	}
 
-	return result >> ((30U - integer - (uint8_t)arg3) & 31U);
+	return result >> ((30U - integer - (uint8_t)out_bias) & 31U);
 }
 #endif
 
@@ -16077,11 +16077,11 @@ out_free:
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c220 origin=model_output original=tisp_math_exp2 */
 #ifndef TX_ISP_T21_SHARED_MATH
-uint32_t tisp_math_exp2(int32_t arg1, char arg2, char arg3)
+uint32_t tisp_math_exp2(int32_t value, char frac_bits, char out_bias)
 {
-	uint32_t shift = (uint8_t)arg2;
-	uint32_t mask = ((1U << shift) - 1U) & (uint32_t)arg1;
-	uint32_t integer = (uint32_t)arg1 >> shift;
+	uint32_t shift = (uint8_t)frac_bits;
+	uint32_t mask = ((1U << shift) - 1U) & (uint32_t)value;
+	uint32_t integer = (uint32_t)value >> shift;
 	uint32_t result;
 
 	if (shift < 6) {
@@ -16096,7 +16096,7 @@ uint32_t tisp_math_exp2(int32_t arg1, char arg2, char arg3)
 			 (uint32_t)(((uint64_t)delta * fraction) >> frac_shift);
 	}
 
-	return result >> ((30U - integer - (uint8_t)arg3) & 31U);
+	return result >> ((30U - integer - (uint8_t)out_bias) & 31U);
 }
 #endif
 
@@ -16162,37 +16162,37 @@ int32_t fix_point_mult3_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cc70 origin=model_output original=fix_point_div_32 */
-int32_t fix_point_div_32(int32_t arg1, int32_t arg2, int32_t arg3)
+int32_t fix_point_div_32(int32_t frac_bits, int32_t numerator, int32_t denominator)
 {
-	uint32_t rem = (uint32_t)arg2 % (uint32_t)arg3;
-	uint32_t div = (uint32_t)arg2 / (uint32_t)arg3;
+	uint32_t rem = (uint32_t)numerator % (uint32_t)denominator;
+	uint32_t div = (uint32_t)numerator / (uint32_t)denominator;
 	uint32_t result = 0;
 	uint32_t i = 0;
 
-	while (i != (uint32_t)arg1) {
+	while (i != (uint32_t)frac_bits) {
 		rem <<= 1;
-		if (arg3 >= rem) {
-			if (rem == arg3) {
-				result = (result | 1) << ((arg1 - 1 - i) & 0x1f);
+		if (denominator >= rem) {
+			if (rem == denominator) {
+				result = (result | 1) << ((frac_bits - 1 - i) & 0x1f);
 				break;
 			}
 			i++;
 		} else {
 			result |= 1;
-			rem -= arg3;
+			rem -= denominator;
 			i++;
 		}
 	}
 
-	return (int32_t)(result | __ashldi3(div, 0, arg1, 0, 0));
+	return (int32_t)(result | __ashldi3(div, 0, frac_bits, 0, 0));
 }
 #endif
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cf3c origin=model_output original=tisp_simple_intp */
 #ifndef TX_ISP_T21_SHARED_MATH
-int32_t tisp_simple_intp(int32_t arg1, int32_t arg2, void *arg3)
+int32_t tisp_simple_intp(int32_t index, int32_t frac, void *table)
 {
-	int32_t *base = (int32_t *)arg3;
+	int32_t *base = (int32_t *)table;
 	int32_t result;
 	int32_t next;
 	int32_t diff;
@@ -16200,11 +16200,11 @@ int32_t tisp_simple_intp(int32_t arg1, int32_t arg2, void *arg3)
 	int32_t scaled;
 	int32_t adj;
 
-	if ((uint32_t)arg1 >= 8u)
+	if ((uint32_t)index >= 8u)
 		return base[8];
 
-	result = base[arg1];
-	next = base[arg1 + 1];
+	result = base[index];
+	next = base[index + 1];
 
 	if (result == next)
 		return result;
@@ -16217,7 +16217,7 @@ int32_t tisp_simple_intp(int32_t arg1, int32_t arg2, void *arg3)
 		sign = 0;
 	}
 
-	scaled = diff * arg2;
+	scaled = diff * frac;
 	adj = (scaled >> 16) + ((scaled & 0x8000) >> 15);
 
 	if (sign == 0)
