@@ -6891,8 +6891,8 @@ void private_free_irq(unsigned int irq, void *dev_id);
 int32_t __private_spin_lock_irqsave(uint32_t a0, uintptr_t a1);
 int private_spin_unlock_irqrestore(void);
 int32_t private_spin_lock_init(int32_t *lock);
-int32_t private_mutex_lock(void);
-int32_t private_mutex_unlock(void);
+int32_t private_mutex_lock(struct mutex *lock);
+int32_t private_mutex_unlock(struct mutex *lock);
 static struct lock_class_key t40_mutex_key;   /* stands for the OEM .sbss lock key of the mutex inits */
 void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key);
 int private_i2c_get_adapter(int nr);
@@ -7635,7 +7635,6 @@ int32_t * tiziano_adr_hard_para_refresh(int32_t channel);
 int32_t tiziano_adr_params_refresh(int32_t channel);
 int32_t tiziano_adr_hardpars_ctl(int32_t arg1);
 int32_t tisp_adr_main_deinit(void);
-int32_t tisp_adr_sec_deinit(void);
 int32_t func_adr_reg_write_sometimes(uint32_t a0);
 int32_t func_adr_reg_write_every(uint32_t a0);
 int32_t tiziano_adr_sec_interrupt_static(void);
@@ -29278,15 +29277,17 @@ int32_t private_spin_lock_init(int32_t *lock)
     return 0;
 }
 
-/* OEM private_mutex_lock (ko 0x404) */
-int32_t private_mutex_lock(void)
+/* OEM private_mutex_lock (ko 0x404): tail call to mutex_lock (openimp #1529) */
+int32_t private_mutex_lock(struct mutex *lock)
 {
+    mutex_lock(lock);
     return 0;
 }
 
-/* OEM private_mutex_unlock (ko 0x414) */
-int32_t private_mutex_unlock(void)
+/* OEM private_mutex_unlock (ko 0x414): tail call to mutex_unlock (openimp #1529) */
+int32_t private_mutex_unlock(struct mutex *lock)
 {
+    mutex_unlock(lock);
     return 0;
 }
 
@@ -30469,7 +30470,7 @@ int32_t tx_isp_vic_activate_subdev(uintptr_t subdev_addr)
 
         if (slot_state == 0) { goto out; }
 
-        result = (uintptr_t *)(uintptr_t)private_mutex_lock();
+        result = (uintptr_t *)(uintptr_t)private_mutex_lock((struct mutex *)((char *)vic_dev + 644)); /* OEM 0x1b34: vic_mutex0 */
 
         slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[0];
         result = (uintptr_t *)1;
@@ -30501,7 +30502,7 @@ int32_t tx_isp_vic_activate_subdev(uintptr_t subdev_addr)
             vic_dev->run_state[2] = (uint32_t)(uintptr_t)result;
 
         }
-        result = (uintptr_t *)(uintptr_t)private_mutex_unlock();
+        result = (uintptr_t *)(uintptr_t)private_mutex_unlock((struct mutex *)((char *)vic_dev + 644));
 
         result = 0;
 
@@ -31907,7 +31908,8 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
 {
     void *vic_dev;
     uint32_t *state;
-    uint32_t enable;
+    uint32_t arg[2];    /* OEM sp+16: { enable = 0, channel index } */
+    uint32_t i;
 
     if (subdev == NULL || (uintptr_t)subdev >= 0xfffff001)
         return -EINVAL;
@@ -31919,30 +31921,27 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
 
     state = (uint32_t *)((char *)vic_dev + REGTRACE_VIC_STATE_OFFSET);
 
-    /* The recovered cursor was a pointer stepping by four bytes, so its
-     * "!= 3" test can never fire: this OEM slot scan never returns. */
-    for (;;) {
-        uint32_t slot_state;
+    /* OEM 0x2ee8..0x2f64: three channel slots (s1 = 0..2, bne s1,3), each under vic_mutex0
+     * (+644); the lift had an endless pointer scan and passed a one-word argument (openimp #1529). */
+    for (i = 0; i < 3; i++, state++) {
+        arg[0] = 0;
+        arg[1] = i;
 
-        enable = 0;
-        slot_state = *state;
+        if (*state == 4)
+            vic_core_s_stream((uintptr_t)subdev, (uintptr_t)arg);
 
-        if (slot_state == 4) {
-            vic_core_s_stream(subdev, &enable);
-            slot_state = *state;
-        }
+        if (*state == 3)
+            vic_core_ops_init((uintptr_t)subdev, (uintptr_t)arg);
 
-        if (slot_state == 3)
-            vic_core_ops_init(subdev, &enable);
-
-        private_mutex_lock();
+        private_mutex_lock((struct mutex *)((char *)vic_dev + 644));
 
         if (*state == 2)
             *state = 1;
 
-        private_mutex_unlock();
-        state++;
+        private_mutex_unlock((struct mutex *)((char *)vic_dev + 644));
     }
+
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002f14 origin=fragment_seed original=vic_mdma_enable */
@@ -35753,7 +35752,7 @@ int32_t subdev_sensor_ops_set_input(void* arg1, int32_t* arg2)   /* #193: OEM 0x
             result = 0;
 
             if (*arg2 != 0) {
-                private_mutex_lock();
+                private_mutex_lock((struct mutex *)((char *)arg1 + 296)); /* OEM 0x68f4: VIN mutex */
                 void* s0_3 = *(void**)((char*)arg1 + 0x114) - (void*)0x120;
 
                 while ((char*)s0_3 + 0x120 != (char*)arg1 + 0x114) {
@@ -35763,7 +35762,7 @@ int32_t subdev_sensor_ops_set_input(void* arg1, int32_t* arg2)   /* #193: OEM 0x
                     s0_3 = *(void**)((char*)s0_3 + 0x120) - (void*)0x120;
                 }
 
-                private_mutex_unlock();
+                private_mutex_unlock((struct mutex *)((char *)arg1 + 296));
 
                 if (*(int32_t*)((char*)arg1 + 0x148) != 1) {
                     int32_t v0_13 = arg2[1];
@@ -35819,9 +35818,8 @@ int32_t tx_isp_vin_activate_subdev(void *vin_addr)
 {
     struct t40_vin_stream_dev *vin = (struct t40_vin_stream_dev *)vin_addr;
 
-    /* The lift's private_mutex_lock stub takes no argument; the OEM locks the
-     * VIN mutex (mlock, inside the reserved bytes) around the state changes. */
-    private_mutex_lock();
+    /* OEM 0x6a7c: the VIN mutex (+0x128, inside the reserved bytes) guards the state changes. */
+    private_mutex_lock((struct mutex *)((char *)vin + 296));
 
     if (vin->state[0] == T40_VIN_MODULE_SLAKE)
         vin->state[0] = T40_VIN_MODULE_ACTIVATE;
@@ -35830,7 +35828,7 @@ int32_t tx_isp_vin_activate_subdev(void *vin_addr)
     if (vin->state[2] == T40_VIN_MODULE_SLAKE)
         vin->state[2] = T40_VIN_MODULE_ACTIVATE;
 
-    private_mutex_unlock();
+    private_mutex_unlock((struct mutex *)((char *)vin + 296));
     vin->refcnt += 1;
 
     return 0;
@@ -36634,7 +36632,7 @@ int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg)
     if (vin == NULL || input == NULL)
         return -EINVAL;
 
-    private_mutex_lock();
+    private_mutex_lock((struct mutex *)((char *)vin + 296)); /* OEM 0x7768: VIN mutex */
 
     sensor = (struct t40_sensor_object *)((char *)vin->sensors.next -
                                           offsetof(struct t40_sensor_object, list));
@@ -36672,7 +36670,7 @@ int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg)
                                               offsetof(struct t40_sensor_object, list));
     }
 
-    private_mutex_unlock();
+    private_mutex_unlock((struct mutex *)((char *)vin + 296));
 
     if (sensor->index != input->index)
         return -EINVAL;
@@ -43978,15 +43976,15 @@ int32_t frame_channel_open(struct inode *inode, struct file *file)
     if (channel == NULL || (uintptr_t)channel >= 0xfffff001)
         return -22;
 
-    private_mutex_lock();
+    private_mutex_lock((struct mutex *)((char *)channel + 724)); /* OEM 0xe330: fs_chan_mutex */
 
     if (channel->state < 2) {
-        private_mutex_unlock();
+        private_mutex_unlock((struct mutex *)((char *)channel + 724));
         isp_printf(2, "[%s %d] Frame channel%d is slake now, Please activate it firstly!\n", "frame_channel_open", __LINE__, 0);
         return -1;
     }
 
-    private_mutex_unlock();
+    private_mutex_unlock((struct mutex *)((char *)channel + 724));
     memset(channel->format, 0, sizeof(channel->format));
     channel->last_out_seq = 0;
     channel->error_count = 0;
@@ -71892,7 +71890,7 @@ int32_t tisp_adr_main_deinit(void)
     uint32_t t9 = 0;
     uintptr_t v0 = 0;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(&isp_memopt);
+    v0 = (uintptr_t *)(uintptr_t)private_mutex_lock(&t40_adr_lock); /* OEM 0x54348 .bss+17960 = ADR main mutex (t40_adr_lock of the C ADR); the lift passed &isp_memopt */
 
     a0 = *(uint32_t *)((char *)((char *)&main_adr_paras));
 
@@ -72221,158 +72219,12 @@ int32_t tisp_adr_main_deinit(void)
 
     t9 = 0x0;
 
-    ((void (*)(uintptr_t))(uintptr_t)private_mutex_unlock)((uintptr_t)a0); /* #1418: vendor 0x546d0 jr.hb t9 = mutex_unlock tail call (the lift lost t9) */
+    (void)a0;
+    private_mutex_unlock(&t40_adr_lock); /* #1418/#1529: vendor 0x546d0 jr.hb t9 = mutex_unlock(.bss+17960) tail call */
 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000054648 origin=model_output original=tisp_adr_sec_deinit */
-int32_t tisp_adr_sec_deinit(void)
-{
-    void *lock_addr = (void *)((char *)&stMainAwbInterOri + 0x5860);
-    
-    /* Acquire mutex */
-    private_mutex_lock();
-    
-    /* Check and free each global pointer */
-    if (data_a8944 != NULL) {
-        private_vfree();
-        data_a8944 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a893c != NULL) {
-        private_vfree();
-        data_a893c = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a8934 != NULL) {
-        private_vfree();
-        data_a8934 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a892c != NULL) {
-        private_vfree();
-        data_a892c = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a8924 != NULL) {
-        private_vfree();
-        data_a8924 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a891c != NULL) {
-        private_vfree();
-        data_a891c = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a8914 != NULL) {
-        private_vfree();
-        data_a8914 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a890c != NULL) {
-        private_vfree();
-        data_a890c = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a8904 != NULL) {
-        private_vfree();
-        data_a8904 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88fc != NULL) {
-        private_vfree();
-        data_a88fc = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88f4 != NULL) {
-        private_vfree();
-        data_a88f4 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88f0 != NULL) {
-        private_vfree();
-        data_a88f0 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88ec != NULL) {
-        private_vfree();
-        data_a88ec = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88e8 != NULL) {
-        private_vfree();
-        data_a88e8 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88e4 != NULL) {
-        private_vfree();
-        data_a88e4 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88e0 != NULL) {
-        private_vfree();
-        data_a88e0 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88c8 != NULL) {
-        private_vfree();
-        data_a88c8 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88c0 != NULL) {
-        private_vfree();
-        data_a88c0 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88bc != NULL) {
-        private_vfree();
-        data_a88bc = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88b0 != NULL) {
-        private_vfree();
-        data_a88b0 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88ac != NULL) {
-        private_vfree();
-        data_a88ac = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88a8 != NULL) {
-        private_vfree();
-        data_a88a8 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88a4 != NULL) {
-        private_vfree();
-        data_a88a4 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a88a0 != NULL) {
-        private_vfree();
-        data_a88a0 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a889c != NULL) {
-        private_vfree();
-        data_a889c = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a8898 != NULL) {
-        private_vfree();
-        data_a8898 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    if (data_a8894 != NULL) {
-        private_vfree();
-        data_a8894 = (uintptr_t (*)())(uintptr_t)NULL;
-    }
-    
-    /* Release mutex via tail call */
-    return (int32_t)private_mutex_unlock();
-}
 
 static int regtrace_adr_is_kernel_addr(uintptr_t value)
 {
