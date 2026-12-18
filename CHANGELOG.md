@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T41 de-lift: 116 rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t41` (`tx_isp_t41_recovered.c`, `ae_c.inc`, `dfg_c.inc`, `dfg.h`, `vae.h`): conservative renames only: per-channel index `a0` -> `ch` where the body indexes per-channel tables, unused parameters `(void)aN` -> `unusedN`, o32 pass-through args of the `vae_*` call stubs -> `x0..x3`. About 82 functions with decompiler-style bodies (e.g. `tx_isp_unlocked_ioctl`, `tisp_set_ae_info`, `t41ae_split_fixed`) are left for a flow-based pass. `ispcore_frame_channel_get_fmt` / `vic_frame_channel_get_fmt` untouched. `check-soc t41` all SAME against a base containing the #1517 fix; `check_t41_af_gate.sh` and `check_t41_vae_direct_1480.sh` follow the new names (same checks, 8 mutants still caught).
+
 ## 2026-12-18: T41 core get_fmt vendor-equal (openimp #1517)
 - `ispcore_frame_channel_get_fmt` returns 0 without a memcpy on the NULL-data, NULL-channel and core+444==1 paths like the vendor (`tx-isp-t41.ko` 0x6f1a8..0x6f1f0); it copied 116 bytes from NULL there. Guard `tests/check_t41_get_fmt_1517.sh` (4 paths, 4 mutants); only this function differs in check-soc. Fixes openimp #1517.
 
