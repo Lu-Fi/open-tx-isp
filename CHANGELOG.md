@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T30 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t30`: `vin_vic_core_ops_ioctl`, `tx_isp_t30_ncu_set_format`, `t30_gamma_plus_write` renamed (a1, s8 casts, gp). `check-soc t30` all SAME.
+
+## 2026-12-18: T20/T10 de-lift: rename-only functions readable (register-style names), object-identical (openimp #539)
+
+- `driver/t20` (shared by T10): `apical_switch_wdr_mode`, `t20_gamma_plus_hook` (`gp` -> `lut_out`). No check-soc for T20/T10: `tx_isp_t20_firmware.o` built at parent and at this commit with the same flags, `objdump -d -r`, `-s` and `-h` are identical.
+
 ## 2026-12-18: T31 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
 - `driver/t31` (13 functions: AE1 process, AF fv run, CSI phase wait, fcrop control, ADR output curve, WDR FPGA entry, video s_stream, ...): register-style / Binary Ninja names renamed after their use. `check-soc t31` all SAME (ae_zone, core, csi, module, tuning units).
