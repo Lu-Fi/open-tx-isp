@@ -7,6 +7,10 @@
 #  - #1513: the MSCA address-FIFO drain in the hard interrupt (t32_fs_done_irq) is bounded by T32_FS_POP_MAX
 #    = T32_FS_MAX_BUFS + 1 pops in both the IVDC and the buffer branch (vendor ispcore_channel_framedone_process
 #    reads one entry per done); a cut drain is counted;
+#  - #1514: /dev/isp-m0 has the vendor tuning state (struct +144: 1 idle, 2 closed, 3 open): the first /dev/tx-isp
+#    open sets closed (ispcore_activate_module event 0x4000000), the last close idle (ispcore_slake_module
+#    0x4000001), isp_core_tunning_open (0x73a8) -1 unless closed (no second opener), the ioctl (0xae48) -1 unless
+#    open, the release (0x7330) closed; frame channel REQBUFS and release run under f->op, the table under f->lock;
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
 [ -f "$d/t32/tx_isp_t32_hw.c" ] || { echo "usage: $0 [driver]" >&2; exit 2; }
@@ -39,6 +43,41 @@ run() {		# run <driver dir>: prints the findings, returns their number
 		{ echo "check_t33_review_1512: #1513 cut drain not counted"; n=$((n + 1)); }
 	grep -q '^#define T32_FS_POP_MAX	(T32_FS_MAX_BUFS + 1)$' "$D/t32/tx_isp_t32_fs.c" ||
 		{ echo "check_t33_review_1512: #1513 T32_FS_POP_MAX not MAX_BUFS + 1"; n=$((n + 1)); }
+	# #1514: tuning state machine
+	C=$D/t32/tx_isp_t32_core.c
+	grep -q '^static int t32_tun_state = T32_TUN_IDLE;$' "$C" && grep -q 'T32_TUN_IDLE = 1, T32_TUN_CLOSED = 2, T32_TUN_OPEN = 3' "$C" ||
+		{ echo "check_t33_review_1512: #1514 tuning state not idle at load / values not the vendor's"; n=$((n + 1)); }
+	B=$(fbody "$C" t32_isp_open)
+	a=$(echo "$B" | first 't32_clks_activate();'); l=$(echo "$B" | first 't32_tun_state = T32_TUN_CLOSED;')
+	[ "$a" -gt 0 ] && [ "$l" -gt "$a" ] && [ "$(echo "$B" | first 'mutex_unlock(&core.lock);')" -gt "$l" ] ||
+		{ echo "check_t33_review_1512: #1514 first /dev/tx-isp open does not set the tuning state closed"; n=$((n + 1)); }
+	B=$(fbody "$C" t32_isp_release)
+	a=$(echo "$B" | first 't32_clks_deactivate();'); l=$(echo "$B" | first 't32_tun_state = T32_TUN_IDLE;')
+	[ "$l" -gt 0 ] && [ "$a" -gt "$l" ] ||
+		{ echo "check_t33_review_1512: #1514 last /dev/tx-isp close does not set the tuning state idle"; n=$((n + 1)); }
+	B=$(fbody "$C" t32_m0_open)
+	echo "$B" | grep -A1 -F 'if (t32_tun_state != T32_TUN_CLOSED)' | grep -q 'ret = -EPERM;' &&
+		echo "$B" | grep -q 't32_tun_state = T32_TUN_OPEN;' ||
+		{ echo "check_t33_review_1512: #1514 isp-m0 open not refused outside closed"; n=$((n + 1)); }
+	fbody "$C" t32_m0_release | grep -q 't32_tun_state = T32_TUN_CLOSED;' ||
+		{ echo "check_t33_review_1512: #1514 isp-m0 release does not close"; n=$((n + 1)); }
+	B=$(fbody "$C" t32_m0_ioctl)
+	l=$(echo "$B" | first 'if (ACCESS_ONCE(t32_tun_state) != T32_TUN_OPEN)'); a=$(echo "$B" | first 'if (cmd == T32_IOC_TUNING_DEFAULT)')
+	[ "$l" -gt 0 ] && [ "$a" -gt "$l" ] && echo "$B" | grep -A1 -F 'if (ACCESS_ONCE(t32_tun_state) != T32_TUN_OPEN)' | grep -q 'return -EPERM;' ||
+		{ echo "check_t33_review_1512: #1514 isp-m0 ioctl served while the tuning device is not open"; n=$((n + 1)); }
+	# #1514: REQBUFS / release under f->op
+	F=$D/t32/tx_isp_t32_fs.c
+	B=$(awk '/case T32_IOC_FS_REQBUFS:/{p=1} p&&/case T32_IOC_FS_QBUF:/{exit} p' "$F")
+	l=$(echo "$B" | first 'mutex_lock(&f->op);'); a=$(echo "$B" | first 'memset(f->buf, 0, sizeof(f->buf));')
+	[ "$l" -gt 0 ] && [ "$a" -gt "$l" ] && echo "$B" | grep -q 't32_fs_streamoff_locked(f);' &&
+		[ "$(echo "$B" | grep -c 'mutex_unlock(&f->op);')" = 2 ] && ! echo "$B" | grep -q 't32_fs_streamoff(f);' ||
+		{ echo "check_t33_review_1512: #1514 REQBUFS not under f->op"; n=$((n + 1)); }
+	echo "$B" | awk '/spin_lock_irqsave\(&f->lock, flags\);/{k=1} /memset\(f->buf/{if(k) ok=1} /spin_unlock_irqrestore/{k=0} END{exit !ok}' ||
+		{ echo "check_t33_review_1512: #1514 REQBUFS table not under f->lock"; n=$((n + 1)); }
+	B=$(fbody "$F" t32_fs_release)
+	l=$(echo "$B" | first 'mutex_lock(&f->op);'); a=$(echo "$B" | first 'f->nbufs = 0;')
+	[ "$l" -gt 0 ] && [ "$a" -gt "$l" ] && [ "$(echo "$B" | first 'mutex_unlock(&f->op);')" -gt "$a" ] && ! echo "$B" | grep -q 't32_fs_streamoff(f);' ||
+		{ echo "check_t33_review_1512: #1514 frame channel release not under f->op"; n=$((n + 1)); }
 	return $n
 }
 run "$d"; fail=$?
@@ -61,6 +100,18 @@ t32/tx_isp_t32_fs.c|0,/for (n = 0; n < T32_FS_POP_MAX \&\& !t32_hw_msca_pop_done
 t32/tx_isp_t32_fs.c|s/for (n = 0; n < T32_FS_POP_MAX \&\& !t32_hw_msca_pop_done(c, \&y, \&uv); n++) {/while (!t32_hw_msca_pop_done(c, \&y, \&uv)) {/
 t32/tx_isp_t32_fs.c|s/^#define T32_FS_POP_MAX	(T32_FS_MAX_BUFS + 1)$/#define T32_FS_POP_MAX	0x7fffffff/
 t32/tx_isp_t32_fs.c|0,/^			if (n == T32_FS_POP_MAX)$/{/^			if (n == T32_FS_POP_MAX)$/,+1d}
+t32/tx_isp_t32_core.c|s/^static int t32_tun_state = T32_TUN_IDLE;$/static int t32_tun_state = T32_TUN_CLOSED;/
+t32/tx_isp_t32_core.c|/^		t32_tun_state = T32_TUN_CLOSED;	\/\* ispcore_activate_module/d
+t32/tx_isp_t32_core.c|/^		t32_tun_state = T32_TUN_IDLE;	\/\* ispcore_slake_module/d
+t32/tx_isp_t32_core.c|/^	if (t32_tun_state != T32_TUN_CLOSED)$/{n;s/ret = -EPERM;/ret = 0;/}
+t32/tx_isp_t32_core.c|/^static int t32_m0_release/,/^}/{/t32_tun_state = T32_TUN_CLOSED;/d}
+t32/tx_isp_t32_core.c|/^	if (ACCESS_ONCE(t32_tun_state) != T32_TUN_OPEN)$/,+1d
+t32/tx_isp_t32_fs.c|/case T32_IOC_FS_REQBUFS:/,/case T32_IOC_FS_QBUF:/{/^		mutex_lock(&f->op);$/d}
+t32/tx_isp_t32_fs.c|/case T32_IOC_FS_REQBUFS:/,/case T32_IOC_FS_QBUF:/{/^				mutex_unlock(&f->op);$/d}
+t32/tx_isp_t32_fs.c|/case T32_IOC_FS_REQBUFS:/,/case T32_IOC_FS_QBUF:/s/t32_fs_streamoff_locked(f);/t32_fs_streamoff(f);/
+t32/tx_isp_t32_fs.c|/case T32_IOC_FS_REQBUFS:/,/case T32_IOC_FS_QBUF:/{/^		v = rq\[0\] \&\& t32_ivdc_direct(f->ch);$/,/^		spin_unlock_irqrestore(&f->lock, flags);$/{/spin_lock_irqsave/d}}
+t32/tx_isp_t32_fs.c|/^static int t32_fs_release/,/^}/{/mutex_lock(&f->op);/d}
+t32/tx_isp_t32_fs.c|/^static int t32_fs_release/,/^}/s/t32_fs_streamoff_locked(f);/t32_fs_streamoff(f);/
 MUT
 	echo "check_t33_review_1512: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1

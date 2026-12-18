@@ -477,6 +477,7 @@ static long t32_fs_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	struct t32_fchan *f = container_of(file->private_data, struct t32_fchan, misc);
 	void __user *up = (void __user *)arg;
 	u32 w[T32_QBUF_WORDS], v, rq[5];
+	unsigned long flags;
 	long ret = 0;
 
 	switch (cmd) {
@@ -490,18 +491,31 @@ static long t32_fs_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return -EFAULT;
 		if (rq[0] > T32_FS_MAX_BUFS)
 			rq[0] = T32_FS_MAX_BUFS;
-		t32_fs_streamoff(f);
+		/*
+		 * #1514: the whole REQBUFS under f->op (and the buffer table under f->lock): a STREAMON / QBUF of a
+		 * second thread no longer runs between the stream off and the cleared table (MSCA holding addresses of
+		 * IDLE buffers -> every done unmatched, no frames until the next REQBUFS).
+		 */
+		mutex_lock(&f->op);
+		t32_fs_streamoff_locked(f);
+		v = rq[0] && t32_ivdc_direct(f->ch);
+		spin_lock_irqsave(&f->lock, flags);
 		f->nbufs = rq[0];
 		memset(f->buf, 0, sizeof(f->buf));
-		f->direct = rq[0] && t32_ivdc_direct(f->ch);
-		if (f->direct) {
+		f->direct = v;
+		spin_unlock_irqrestore(&f->lock, flags);
+		if (v) {
 			ret = t32_ivdc_reqbufs(rq[0]);	/* the DDR ring (pad event 7) */
 			if (ret) {
+				spin_lock_irqsave(&f->lock, flags);
 				f->nbufs = 0;
 				f->direct = 0;
+				spin_unlock_irqrestore(&f->lock, flags);
+				mutex_unlock(&f->op);
 				return ret;
 			}
 		}
+		mutex_unlock(&f->op);
 		if (rq[0])
 			isp_printf(0, "tx-isp-t32: framechan%d %u buffers%s\n", f->ch, rq[0],
 				   f->direct ? " (IVDC direct)" : "");
@@ -545,10 +559,16 @@ static int t32_fs_release(struct inode *inode, struct file *file)
 {
 	struct t32_fchan *f = container_of(file->private_data, struct t32_fchan, misc);
 
-	/* the process is gone: its buffers are no target for the MSCA any more */
-	t32_fs_streamoff(f);
+	unsigned long flags;
+
+	/* the process is gone: its buffers are no target for the MSCA any more (#1514: under f->op / f->lock) */
+	mutex_lock(&f->op);
+	t32_fs_streamoff_locked(f);
+	spin_lock_irqsave(&f->lock, flags);
 	f->nbufs = 0;
 	f->direct = 0;
+	spin_unlock_irqrestore(&f->lock, flags);
+	mutex_unlock(&f->op);
 	return 0;
 }
 

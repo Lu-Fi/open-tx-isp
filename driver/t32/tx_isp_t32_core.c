@@ -1706,6 +1706,17 @@ static void t32_isp_soft_reset(void)
 	pr_warn("tx-isp-t32: ISP stop (SRBC bit 20) not acknowledged\n");
 }
 
+/*
+ * openimp #1514: the tuning device state of the vendor (tx-isp-t33.ko / tx-isp-t32.ko tuning struct +144):
+ * 1 idle at load, 2 closed after ispcore_activate_module sent event 0x4000000 (T33 0x1006f8, the first open of
+ * /dev/tx-isp), 3 open after isp_core_tunning_open (0x73a8: -1 unless closed, so no second opener and no open
+ * before the core is up), 1 again after ispcore_slake_module sent 0x4000001 (0x101ff4, the last close).
+ * isp_core_tunning_unlocked_ioctl (0xae48) answers -1 unless open; isp_core_tunning_release (0x7330) sets
+ * closed.  Under core.lock.
+ */
+enum { T32_TUN_IDLE = 1, T32_TUN_CLOSED = 2, T32_TUN_OPEN = 3 };
+static int t32_tun_state = T32_TUN_IDLE;
+
 static int t32_isp_open(struct inode *inode, struct file *file)
 {
 	mutex_lock(&core.lock);
@@ -1713,6 +1724,7 @@ static int t32_isp_open(struct inode *inode, struct file *file)
 		t32_srbc_dump("pre-clk");
 		t32_clks_activate();
 		t32_isp_soft_reset();
+		t32_tun_state = T32_TUN_CLOSED;	/* ispcore_activate_module: tuning event 0x4000000 */
 	}
 	mutex_unlock(&core.lock);
 	return 0;
@@ -1768,6 +1780,7 @@ static int t32_isp_release(struct inode *inode, struct file *file)
 #ifdef TX_ISP_T33
 		t33_hw_lib_deinit();	/* lib_tisp_deinit: tisp_all_reset, LDC mask */
 #endif
+		t32_tun_state = T32_TUN_IDLE;	/* ispcore_slake_module: tuning event 0x4000001 (#1514) */
 		t32_clks_deactivate();
 		t32_ivdc_unlive();	/* #828: last close without STREAMOFF, no stream runs any more */
 		/*
@@ -1983,6 +1996,9 @@ static long t32_m0_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	u32 w[4];
 	long ret = -ENOTTY;
 
+	/* #1514: isp_core_tunning_unlocked_ioctl 0xae48: -1 unless the tuning device is open */
+	if (ACCESS_ONCE(t32_tun_state) != T32_TUN_OPEN)
+		return -EPERM;
 	if (cmd == T32_IOC_TUNING_DEFAULT) {
 		if (copy_from_user(w, (void __user *)arg, sizeof(w)))
 			return -EFAULT;
@@ -2025,26 +2041,31 @@ out:
 	return ret;
 }
 
-/* #1317: the vendor isp_core_tunning_open resets the channel entries when the device opens from closed */
-static int t32_m0_users;
-
+/*
+ * #1317: the vendor isp_core_tunning_open resets the channel entries when the device opens from closed.
+ * #1514: like the vendor (0x73a8) it answers -1 unless the state is closed: no second opener, no open before
+ * the first open of /dev/tx-isp; the release (0x7330) puts an open (or idle) device to closed.
+ */
 static int t32_m0_open(struct inode *inode, struct file *file)
 {
-	bool first;
+	int ret = 0;
 
 	mutex_lock(&core.lock);
-	first = !t32_m0_users++;
+	if (t32_tun_state != T32_TUN_CLOSED)
+		ret = -EPERM;
+	else
+		t32_tun_state = T32_TUN_OPEN;
 	mutex_unlock(&core.lock);
-	if (first)
+	if (!ret)
 		t32_tunctl_open();
-	return 0;
+	return ret;
 }
 
 static int t32_m0_release(struct inode *inode, struct file *file)
 {
 	mutex_lock(&core.lock);
-	if (t32_m0_users)
-		t32_m0_users--;
+	if (t32_tun_state != T32_TUN_CLOSED)
+		t32_tun_state = T32_TUN_CLOSED;
 	mutex_unlock(&core.lock);
 	return 0;
 }
