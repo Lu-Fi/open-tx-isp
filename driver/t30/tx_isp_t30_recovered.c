@@ -10151,7 +10151,6 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 	int32_t ret;
 	uint32_t var_50 = 0;
 	uint32_t var_2c = 0;
-	int32_t s2_ret;
 
 	if (cmd < 0x8000043) {
 		if (cmd >= 0x8000022) {
@@ -10252,53 +10251,8 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_max_dgain_s_ctrl"), (uintptr_t)(0xa7f));
 				return 0;
 			}
-			case 0x800002a: {
-				void *v0 = arg1[0];
-				int32_t s5 = val;
-				int32_t v1 = *(int32_t *)(*(void **)(v0 + 0xd4) + 0x19c);
-				var_50 = 0;
-				if (arg1[0x3b9] == 1) {
-					s2_ret = 0xffffffff;
-					printk("err: wdr enabled\n");
-				} else if (v1 != 0) {
-					void *s1_53 = (void *)((int32_t)arg1[0x102b] * 0x454 + v1);
-					void *v2 = *(void **)(s1_53 + 0x27c);
-					uint32_t s3 = *(uint32_t *)(v2 + 8);
-					int32_t sz = (int32_t)(*(uint32_t *)((uintptr_t)v2 + 4) * *(uint32_t *)((uintptr_t)v2 + 6) * s3);
-					void *buf = __kmalloc(sz, 0x80d0);
-					if (buf != 0) {
-						memcpy(buf, *(void **)(s1_53 + 0x27c), sz);
-						if (s3 == 1)
-							*(uint8_t *)(buf + 2) = (uint8_t)s5;
-						else if (s3 != 2) {
-							if (s3 != 4) {
-								((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s(%d),format error !\n"), (uintptr_t)("apical_isp_hi_light_depress_s_ctrl"), (uintptr_t)(0xad3));
-								kfree(buf);
-								return 0xffffffff;
-							}
-							*(uint32_t *)(buf + 8) = (uint32_t)s5;
-						} else {
-							*(uint16_t *)(buf + 4) = (uint16_t)s5;
-						}
-						ret = apical_api_calibration(0x88, 0, buf, sz, &var_50);
-						s2_ret = var_50;
-						if (s2_ret == 0)
-							kfree(buf);
-						else {
-							s2_ret = 0xffffffff;
-							kfree(buf);
-							((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d, status = %d, ret = %d\n"), (uintptr_t)("apical_isp_hi_light_depress_s_ctrl"), (uintptr_t)(0xadb), (uintptr_t)(ret), (uintptr_t)(var_50));
-						}
-					} else {
-						s2_ret = 0xffffffff;
-						printk("err: Failed to allocate isp table mem\n");
-					}
-				} else {
-					s2_ret = 0xffffffff;
-					printk("err: param == NULL\n");
-				}
-				return s2_ret;
-			}
+			/* 0x800002a HILIGHT_DEPRESS: served by tx_isp_t30_tuning_ctl_set (tctl_hilight), openimp #1544 */
+#line 10039
 			case 0x800002b:
 				return apical_isp_gamma_s_attr(val);
 			case 0x800002c:
