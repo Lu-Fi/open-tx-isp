@@ -407,7 +407,13 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		t33_aec_irq5(isp_rd(T33_AE_IDX_REG));	/* tisp_ae_interrupt_hist: zone buffer index */
 #endif
 		t32_bringup_ae_kick();
+#ifndef TX_ISP_T33
+		/*
+		 * #1516: T32 only; the T33 blocks run on their own interrupts and the vendor has no such work
+		 * (T33L: "per-frame ported paths: runs 0" over 546k frames, one useless work per frame)
+		 */
 		t32_pf_kick();
+#endif
 	}
 #ifdef TX_ISP_T33
 	/* index registers for the proc read-out only; no per-frame statistics pass (the vendor has none, #1322) */
