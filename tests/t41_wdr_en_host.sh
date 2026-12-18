@@ -16,9 +16,10 @@ run "$SRC" || exit 1
 # ispcore_s_wdr_en (stock 0x73ed4): tail call tisp_s_wdr_en(arg[1], arg[0], isp_mbus_to_bayer(...)) (0x73f20..0x73f44)
 python3 - "$SRC" <<'PY' || { echo "t41_wdr_en_host: ispcore_s_wdr_en does not tail-call tisp_s_wdr_en like stock"; exit 1; }
 import sys, re
-s = open(sys.argv[1]).read(); i = s.index('int32_t ispcore_s_wdr_en(uintptr_t a0, uintptr_t a1)\n{'); b = s[i:s.index('\n}\n', i)]
-ok = 's0 = *(uint32_t *)((char *)(a1) + 4);' in b and 's1 = *(uint32_t *)((char *)(a1) + 0);' in b and 'a1 = s1;' in b \
-    and 'a0 = s0;' in b and 'return tisp_s_wdr_en((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1, (uint32_t)(uintptr_t)v0);' in b
+s = open(sys.argv[1]).read(); i = s.index('int32_t ispcore_s_wdr_en(uintptr_t sd_addr, uintptr_t arg_addr)\n{'); b = s[i:s.index('\n}\n', i)]
+# readable form (bit-exact with the lift, #539): arg = { enable (+0), vinum (+4) }
+ok = '        uint32_t enable;\n        uint32_t vinum;\n    } *arg = (void *)arg_addr;' in b and 'vinum = arg->vinum;' in b \
+    and 'enable = arg->enable;' in b and 'return tisp_s_wdr_en(vinum, enable, (uint32_t)bayer);' in b
 sys.exit(0 if ok else 1)
 PY
 [ "$1" = "--mutate" ] || exit 0
