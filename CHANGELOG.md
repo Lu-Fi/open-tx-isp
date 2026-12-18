@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T41 de-lift: 11 hard functions readable, bit-exact (openimp #539)
+
+- `driver/t41`: `tisp_wdr_long_ev_update`, `tisp_wdr_short_ev_update`, `ispcore_s_wdr_en`, `tisp_resume_all`, `tisp_suspend_all`, `tx_isp_fs_remove`, `isp_core_tunning_open`, `frame_channel_release`, `tx_isp_ivdc_show`, `sensor_set_mode`, `tx_isp_init`. Typed views and real names instead of register-named locals and raw offsets; frame_channel_release, ispcore_s_wdr_en, tx_isp_fs_remove and tx_isp_ivdc_show are structured C, sensor_set_mode and tx_isp_init keep the lift's block order with named labels and temporaries. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
+
 ## 2026-12-18: T32 / T33 review lows: DQBUF stamp, device order, MEMORY_MALLOC order, T33 per-frame kick (openimp #1516)
 
 - `driver/t32/tx_isp_t32_fs.c` `t32_fs_dqbuf` (T32 and T33): ts / seq were read after `f->lock` was released; in IVDC direct mode the buffer is BUF_HW again and the IVDC frame interrupt could stamp it in between (seq / sec / usec of two frames in one answer). They are now copied inside the lock.
