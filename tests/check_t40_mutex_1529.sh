@@ -43,6 +43,15 @@ need('tx_isp_vic_slake_subdev', r'arg\[1\] = i;', 1, 'slot index in the second a
 for w, call in (('private_i2c_put_adapter', r'\bi2c_put_adapter\(adap\);'), ('private_try_module_get', r'return try_module_get\(mod\);'),
                 ('private_module_put', r'\bmodule_put\(mod\);'), ('private_do_gettimeofday', r'\bdo_gettimeofday\(tv\);')):
     need(w, call, 1, 'must forward its argument (stock jr t9 tail call)')
+need('__private_spin_lock_irqsave', r'spin_lock_irqsave\(\(spinlock_t \*\)\(uintptr_t\)lock_addr, flags\);\n\s*\*\(unsigned long \*\)flags_addr = flags;', 1, 'must lock and save the flags (stock 0x3c0)')
+need('private_spin_unlock_irqrestore', r'spin_unlock_irqrestore\(\(spinlock_t \*\)lock_addr, \(unsigned long\)flags\);', 1, 'must unlock with the saved flags (stock 0x3ec)')
+if re.search(r'\bprivate_spin_unlock_irqrestore\(\s*\)', s) or \
+   re.search(r'\(\(uintptr_t \(\*\)\(uintptr_t\)\)\(uintptr_t\)private_spin_unlock_irqrestore\)', s):
+    print('check_t40_mutex_1529: private_spin_unlock_irqrestore called without lock and flags'); bad = 1
+if re.search(r'private_spin_unlock_irqrestore\)?\([^;\n]{0,160},\s*(\(uintptr_t\)\s*)?\(?0\)?\)', s):
+    print('check_t40_mutex_1529: private_spin_unlock_irqrestore with constant flags'); bad = 1
+if re.search(r'define T40_AE_UNLOCK\(l, f\) private_spin_unlock_irqrestore\(\)', s):
+    print('check_t40_mutex_1529: T40_AE_UNLOCK drops lock and flags'); bad = 1
 if re.search(r'^[a-z0-9_]+ tisp_adr_sec_deinit\(', s, re.M):
     print('check_t40_mutex_1529: tisp_adr_sec_deinit is callerless (stock 0x54648) and stays removed'); bad = 1
 sys.exit(bad)
@@ -61,6 +70,9 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/for (i = 0; i < 3; i++, state++)/for (i = 0; ; i++, state++)/' 's/arg\[1\] = i;/arg[1] = 0;/' \
 		's/i2c_put_adapter(adap);/i2c_put_adapter(NULL);/' 's/return try_module_get(mod);/return try_module_get(NULL);/' \
 		's/^    module_put(mod);/    module_put(NULL);/' 's/do_gettimeofday(tv);/do_gettimeofday(\&t40_tv_frame_end[0]);/' \
+		's/^    spin_lock_irqsave((spinlock_t \*)(uintptr_t)lock_addr, flags);/    flags = 0;/' 's/^    spin_unlock_irqrestore((spinlock_t \*)lock_addr, (unsigned long)flags);/    (void)flags;/' \
+		's/private_spin_unlock_irqrestore((uintptr_t)(s3_2), (uintptr_t)(var_30));/private_spin_unlock_irqrestore();/' \
+		's/private_spin_unlock_irqrestore)(s7, local_18);/private_spin_unlock_irqrestore)(s7, 0);/' \
 		's/^int32_t tisp_adr_main_deinit(void)$/int32_t tisp_adr_sec_deinit(void) { return 0; }\nint32_t tisp_adr_main_deinit(void)/'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_mutex_1529: mutation did not apply: $m"; fail=1

@@ -6889,7 +6889,7 @@ int32_t private_enable_irq(unsigned int irq);
 int32_t private_disable_irq(unsigned int irq);
 void private_free_irq(unsigned int irq, void *dev_id);
 int32_t __private_spin_lock_irqsave(uint32_t a0, uintptr_t a1);
-int private_spin_unlock_irqrestore(void);
+int private_spin_unlock_irqrestore(uintptr_t lock_addr, uintptr_t flags);
 int32_t private_spin_lock_init(int32_t *lock);
 int32_t private_mutex_lock(struct mutex *lock);
 int32_t private_mutex_unlock(struct mutex *lock);
@@ -16131,7 +16131,7 @@ static int regtrace_core_irq_oem_enable(uintptr_t core_sd, uint32_t irq_index)
     }
     after = *statep;
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore(irq_base + irq_index * sizeof(uint32_t), (uintptr_t)flags);
 
     regtrace_core_irq_oem_last_index = irq_index;
     regtrace_core_irq_oem_last_state_before = before;
@@ -16188,7 +16188,7 @@ static int regtrace_core_irq_oem_disable(uintptr_t core_sd,
     }
     after = *statep;
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore(irq_base + irq_index * sizeof(uint32_t), (uintptr_t)flags);
 
     regtrace_core_irq_oem_last_index = irq_index;
     regtrace_core_irq_oem_last_state_before = before;
@@ -29256,17 +29256,20 @@ void private_free_irq(unsigned int irq, void *dev_id)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000003c0 origin=fragment_seed original=__private_spin_lock_irqsave */
+/* OEM 0x3c0: *flags = _raw_spin_lock_irqsave(lock) (openimp #1529; the lift took no lock and stored 0) */
 int32_t __private_spin_lock_irqsave(uint32_t lock_addr, uintptr_t flags_addr)
 {
-    (void)lock_addr;
-    if (flags_addr)
-        *(uint32_t *)(uintptr_t)flags_addr = 0;
+    unsigned long flags;
+
+    spin_lock_irqsave((spinlock_t *)(uintptr_t)lock_addr, flags);
+    *(unsigned long *)flags_addr = flags;
     return 0;
 }
 
-/* OEM private_spin_unlock_irqrestore (ko 0x3ec) */
-int private_spin_unlock_irqrestore(void)
+/* OEM private_spin_unlock_irqrestore (ko 0x3ec): tail call to _raw_spin_unlock_irqrestore (openimp #1529) */
+int private_spin_unlock_irqrestore(uintptr_t lock_addr, uintptr_t flags)
 {
+    spin_unlock_irqrestore((spinlock_t *)lock_addr, (unsigned long)flags);
     return 0;
 }
 
@@ -29897,7 +29900,7 @@ int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3)
         *(int *)((char *)arg3 - 0x18) += 1;
     }
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(s3_2), (uintptr_t)(var_30));
     return 0;
 
 return_err:
@@ -29969,7 +29972,7 @@ int64_t ispvic_frame_channel_clearbuf(uintptr_t sd_addr, uint32_t channel)
     queue->busy_buf_count = 0;
     queue->busy_buf = 0;
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(&queue->lock), (uintptr_t)(flags));
     return 0;
 }
 
@@ -31759,7 +31762,7 @@ void tx_vic_enable_irq(int32_t irq_index)
             printk(KERN_INFO "tx_isp_t40_recovered: tx_vic_enable_irq skipped idx=%d vsd=%p\n",
                    irq_index, (void *)subdev);
         }
-        private_spin_unlock_irqrestore();
+        private_spin_unlock_irqrestore((uintptr_t)(irq_table + (irq_index * sizeof(uint32_t))), (uintptr_t)(flags));
         return;
     }
 
@@ -31795,7 +31798,7 @@ void tx_vic_enable_irq(int32_t irq_index)
                irq_index, (void *)subdev);
     }
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(irq_table + (irq_index * sizeof(uint32_t))), (uintptr_t)(flags));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002c00 origin=model_output original=tx_vic_disable_irq */
@@ -31826,7 +31829,7 @@ void *tx_vic_disable_irq(int32_t irq_index)
                irq_index, (void *)subdev);
     }
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(irq_table + (irq_index * sizeof(uint32_t))), (uintptr_t)(flags));
     return NULL;
 }
 
@@ -37622,7 +37625,7 @@ csi_core_ops_init0x68:
 csi_core_ops_init0xac:
     req = local_10;
 csi_core_ops_init0xb0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s2);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s2, local_10);
     v0 = 0;
     goto csi_core_ops_init0x50;
 csi_core_ops_init0xc8:
@@ -38196,7 +38199,7 @@ int32_t csi_video_s_stream(void *sd, struct t40_csi_stream_cmd *cmd)
 
     __private_spin_lock_irqsave((char *)sd + T40_CSI_STREAM_LOCK_OFFSET, &irq_flags);
     *(int32_t *)((char *)sd + (((uintptr_t)channel + REGTRACE_CSI_DECOMPILER_STATE_BASE_INDEX) << 2) + 4) = 3;
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)((char *)sd + T40_CSI_STREAM_LOCK_OFFSET), (uintptr_t)(irq_flags));
 
     return start;
 }
@@ -43227,7 +43230,7 @@ void __vb2_queue_cancel(void *queue)
     q->queued_count = 0;
     q->done_count = 0;
 
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(&q->done_lock), (uintptr_t)(flags));
 
     tx_isp_send_event_to_remote(q->remote, 0x3000007, NULL);
 
@@ -43284,7 +43287,7 @@ int32_t __vb2_queue_free(void *queue_data, int32_t release_count)
     link = (uintptr_t)queue + offsetof(struct t40_vb2_queue, done_list);
     *(void **)link = (void *)link;
     queue->done_list.prev = (struct list_head *)link;
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(&queue->done_lock), (uintptr_t)(flags));
 
     return tx_isp_send_event_to_remote(queue->remote, 0x3000007, NULL);
 }
@@ -44610,7 +44613,7 @@ int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2)
     if (chidx < ARRAY_SIZE(lastaddr))
         lastaddr[chidx] = FCE32(a2 + 8);
 unlock:
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(ch + 0x2d0), (uintptr_t)(flags));
     return 0;
 #undef FCE32
 #undef FCE8
@@ -53849,7 +53852,7 @@ int32_t tisp_ae_main_deinit(void)
    and tisp_ae_algo_init are gone; tisp_ae_main/sec_min_max_set and tisp_ae_set_exprinfo_attr moved here too (#204). */
 #define T40_AE_OK(p) regtrace_is_kernel_ptr_any((const void *)(uintptr_t)(p))
 #define T40_AE_LOCK(l, f) __private_spin_lock_irqsave((uint32_t)(uintptr_t)(l), (uintptr_t)(f))
-#define T40_AE_UNLOCK(l, f) private_spin_unlock_irqrestore()
+#define T40_AE_UNLOCK(l, f) private_spin_unlock_irqrestore((uintptr_t)(l), (uintptr_t)(f))
 #define T40_AE_CACHE(ch) regtrace_ae_cache_for_channel(ch)
 #define T40_AE_CTRLS_LOCK(f) spin_lock_irqsave(&t40_ae_ctrls_lock, f)
 #define T40_AE_CTRLS_UNLOCK(f) spin_unlock_irqrestore(&t40_ae_ctrls_lock, f)
@@ -76189,7 +76192,7 @@ int32_t Tzn_Msca_Shd_mask(uint32_t channel, void *state)
     system_reg_write(0x50320, 0x250102);
     system_reg_write(0x50420, 0x24000001);
 
-    return private_spin_unlock_irqrestore();
+    return private_spin_unlock_irqrestore((uintptr_t)((uintptr_t)state + 0x740), (uintptr_t)(flags));
 }
 
 /* View of an OSD slot cursor inside the mscaler state: fields at their absolute offsets
@@ -76312,7 +76315,7 @@ int32_t Tzn_Msca_Shd_osd(int32_t arg1, void* arg2)
     system_reg_write(0x50420, 0x41000001);
     spin_unlock_irqrestore(&t40_osd_slot_lock, t40_osd_fl);
 
-    return private_spin_unlock_irqrestore();
+    return private_spin_unlock_irqrestore((uintptr_t)((uintptr_t)arg2 + 0x740), (uintptr_t)(var_48));
 }
 
 static void t40_line_sink(void *ctx, u32 value, u32 addr)
@@ -76345,7 +76348,7 @@ int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
     system_reg_write(0x50320, 0x400102);
     /* OEM Tzn_Msca_Shd_line_chx @0x6d258: a0 = 0x50000 + 0x420 (shadow kick), not 0x834 */
     system_reg_write(0x50420, 0x3f000001);
-    return private_spin_unlock_irqrestore();
+    return private_spin_unlock_irqrestore((uintptr_t)((uintptr_t)msca_state + 0x740), (uintptr_t)(irq_flags));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d50c origin=fragment_seed original=Tzn_Msca_addr_fifo_write */
@@ -77249,7 +77252,7 @@ int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
     memcpy(&data_b3700, (void *)((char *)&tisp_gsm_sec_hist_last + 0x414), 0x10);
 
     /* First spin_unlock */
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(((char *)&stMainAwbInterOri + 0x6580)), (uintptr_t)(var_48));
 
     /* Load data_b3700 value */
     data_b3700 = (uintptr_t (*)())(uintptr_t)data_b3700;
@@ -77353,7 +77356,7 @@ int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
     memcpy((void *)((char *)&tisp_gsm_sec_hist_last + 0x400), &data_b36ec, 0x14);
 
     /* Second spin_unlock and return */
-    return private_spin_unlock_irqrestore();
+    return private_spin_unlock_irqrestore((uintptr_t)(((char *)&stMainAwbInterOri + 0x6580)), (uintptr_t)(var_48));
 }
 
 /* OEM tisp_gsm_sec_process (ko 0x71198) */
@@ -77397,7 +77400,7 @@ int32_t tisp_gsm_get_hist_bin(uint32_t channel, uint32_t dst)
 
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)lock, (uintptr_t)&flags);
     memcpy((void *)(uintptr_t)dst, hist, sizeof(tisp_gsm_main_hist_last));
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(lock), (uintptr_t)(flags));
 
     return 0;
 }
@@ -77428,7 +77431,7 @@ int32_t tisp_gsm_set_hist_bin(uint32_t channel, uint32_t src)
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)lock, (uintptr_t)&flags);
     memcpy((void *)(hist + T40_GSM_HIST_BIN_WORD), (const void *)(uintptr_t)src,
            sizeof(uint32_t));
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(lock), (uintptr_t)(flags));
 
     return 0;
 }
@@ -82540,7 +82543,7 @@ ispcore_video_s_stream0x274:
     a1 = local_18;
 
 ispcore_video_s_stream0x278:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s7);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s7, local_18);
 
     v1 = *(uint32_t *)((char *)s4 + 744);
     v0 = 1;
@@ -82658,7 +82661,7 @@ ispcore_video_s_stream0x398:
     a1 = local_18;
 
 ispcore_video_s_stream0x39c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1, local_18);
 
     v1 = *(uint32_t *)((char *)s4 + 744);
     v0 = 1;
@@ -82882,7 +82885,7 @@ ispcore_core_ops_init0xb4:
     a0 = s7;
     if (s3 == s8) { goto ispcore_core_ops_init0x190; }
 
-  private_spin_unlock_irqrestore();
+  private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(*__p_c0));
 
     (*__p_20) = 3;
     s0 = (uintptr_t)s0 + (((*(uint32_t *)((char *)((uintptr_t)s1) + 4)) + 74) << 2);
@@ -82897,7 +82900,7 @@ ispcore_core_ops_init0xb4:
 ispcore_core_ops_init0x190:
     /* #1131: OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore(s7, flags) (v0 loaded 0x7abf4/0x7abf8,
      * a0 = s7 in the 0x7ac00 delay slot); the lifted extra isp_printf(lock pointer as level, no format) is dropped */
-    private_spin_unlock_irqrestore();
+    private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(*__p_c0));
 
     a2 = *(uint32_t *)((char *)s1 + 4);
     v0 = (uintptr_t)a2 * s6;
