@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T23: CCM colour-temperature list sort like the vendor (openimp #1531)
+
+- `driver/t23`: `tisp_ccm_sort_ct_list` (day/night CCM parameter refresh, CCM attribute set) was a wrong lift: it compared and swapped `ct_list[4 * j]` (outside the four-word list), ran the 1024 K floor loop up to an address instead of four entries, scaled the last 400 K distance by four and compared signed. Rewritten from the vendor function: unsigned sort with the 16-bit cut, floors 1024..4096, 400 K neighbour distance. Proof: Unicorn oracle `tools/ko_emu/oracle_t23_ccm_sort.py` (2000 states, all 55 vendor instructions run, 0 mismatches; the old object fails), host guard `tests/t23_ccm_sort_check.sh` with frozen vendor results and 12 mutations. Layout-pinned compare: only this function differs. Not device-tested.
+
 ## 2026-12-18: T23 de-lift: 25 dead machine-lifted functions removed, object byte-identical (openimp #539)
 
 - `driver/t23`: 25 lifted functions of `tx_isp_t23_core.c` without a caller in any build variant are deleted (6501 lines; list `driver/t23/audit/removed_dead_1218.tsv`, README "Removed dead lifted code, round 2"). No behaviour change: `tx_isp_t23_core.o` is byte-identical (`check-soc t23` 898 SAME, same undefined symbols and sizes).

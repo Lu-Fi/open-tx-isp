@@ -1,0 +1,12 @@
+s/if (ct\[j\] < ct\[i\]) {/if (ct[j * 4] < ct[i]) {/
+s/if (ct\[j\] < ct\[i\]) {/if ((int32_t)ct[j] < (int32_t)ct[i]) {/
+s/ct\[j\] = displaced & 0xffffU;/ct[j] = displaced;/
+s/for (j = i + 1; j < 4; j++) {/for (j = i + 2; j < 4; j++) {/
+s/for (i = 0, floor = 1024; i < 4; i++, floor += 1024) {/for (i = 0, floor = 1024; i < 3; i++, floor += 1024) {/
+s/if (ct\[i\] < floor)/if ((int32_t)ct[i] < (int32_t)floor)/
+s/if (ct\[3\] < ct\[2\] + 400)/if ((int32_t)ct[3] < (int32_t)(ct[2] + 400))/
+s/ct\[3\] = ct\[2\] + 402;/ct[3] = ct[2] + 400;/
+s/if (ct\[2\] < ct\[1\] + 400)/if (ct[2] < ct[1] + 402)/
+s/ct\[1\] = ct\[2\] - 402;/ct[2] = ct[1] + 402;/
+s/if (ct\[1\] < ct\[0\] + 400)/if (ct[1] < ct[0] + 1600)/
+s/ct\[0\] = ct\[1\] - 402;/ct[0] = ct[1] - 400;/
