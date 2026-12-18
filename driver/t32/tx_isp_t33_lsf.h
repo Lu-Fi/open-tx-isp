@@ -57,17 +57,17 @@ static inline void t33_lce_gauss_lpf(u32 sigma, u32 out[10])
 {
 	u32 w[7][7];
 	u16 q[7][7];
-	u32 s2, tot = 0, r, c, u5 = 9;
+	u32 sigma_sq, tot = 0, r, c, u5 = 9;
 	u16 sum = 0;
 	int dy, dx;
 
 	if (sigma < 9)
 		sigma = 9;
-	s2 = sigma * sigma;
+	sigma_sq = sigma * sigma;
 	for (dy = -3; dy <= 3; dy++) {
 		for (dx = -3; dx <= 3; dx++) {
 			u32 r2 = (u32)(dx * dx + dy * dy) & 0xff;
-			int e = (int)t32_calc_exp((r2 * 0x80000U + (s2 >> 1)) / s2, 15, 10, 8);
+			int e = (int)t32_calc_exp((r2 * 0x80000U + (sigma_sq >> 1)) / sigma_sq, 15, 10, 8);
 			u32 v = (u32)t32_lce_sdiv((u32)((e >> 1) + 0x100000), (u32)e);
 
 			w[dy + 3][dx + 3] = v;

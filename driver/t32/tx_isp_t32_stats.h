@@ -204,18 +204,18 @@ static inline int t32_awb_div(int a, int b)
 static inline void t32_awb_params_refresh(u8 *loc, u32 width, u32 height)
 {
 	u32 x0 = t32_st16(loc, 0), x1 = t32_st16(loc, 2), x2 = t32_st16(loc, 4), x3 = t32_st16(loc, 6);
-	int a0 = t32_awb_div((int)(width - x2 + 1), 2), v1;
-	u32 a3, q0, i;
+	int half_w = t32_awb_div((int)(width - x2 + 1), 2), half_h;
+	u32 cell_w, q0, i;
 
 	for (;;) {
-		a3 = (u32)t32_awb_div(a0, (int)x3) & 0xffff;
-		if (a3 < 127)
+		cell_w = (u32)t32_awb_div(half_w, (int)x3) & 0xffff;
+		if (cell_w < 127)
 			break;
 		x3 = (x3 + 1) & 0xffff;
 	}
-	v1 = t32_awb_div((int)(height - x0 + 1), 2);
+	half_h = t32_awb_div((int)(height - x0 + 1), 2);
 	for (;;) {
-		q0 = (u32)t32_awb_div(v1, (int)x1) & 0xffff;
+		q0 = (u32)t32_awb_div(half_h, (int)x1) & 0xffff;
 		if (q0 < 127)
 			break;
 		x1 = (x1 + 1) & 0xffff;
@@ -223,10 +223,10 @@ static inline void t32_awb_params_refresh(u8 *loc, u32 width, u32 height)
 	loc[2] = (u8)x1; loc[3] = (u8)(x1 >> 8);
 	loc[6] = (u8)x3; loc[7] = (u8)(x3 >> 8);
 	for (i = 0; i < 15; i++) {
-		loc[8 + 2 * i] = (u8)a3; loc[9 + 2 * i] = (u8)(a3 >> 8);
+		loc[8 + 2 * i] = (u8)cell_w; loc[9 + 2 * i] = (u8)(cell_w >> 8);
 		loc[38 + 2 * i] = (u8)q0; loc[39 + 2 * i] = (u8)(q0 >> 8);
 	}
-	loc[106] = (u8)a3; loc[107] = (u8)(a3 >> 8);
+	loc[106] = (u8)cell_w; loc[107] = (u8)(cell_w >> 8);
 	loc[108] = (u8)q0; loc[109] = (u8)(q0 >> 8);
 }
 
@@ -513,7 +513,7 @@ static inline u32 t32_ae_calc_convergence_speed(const u8 *p, u8 *hist_dn, u8 *hi
 
 /* stat: vendor e15d8[ch], st: e1588[ch]; outputs *mean, ratio[2], wsum[2] */
 static inline u32 t32_ae_weight_mean(const struct t32_ae_ctx *c, u8 *stat, u8 *st, u32 ch, u32 *mean,
-				     u32 *ratio, u32 cnt, u32 arg4, u32 *wsum,
+				     u32 *ratio, u32 cnt, u32 cnt_alt, u32 *wsum,
 				     const struct t32_ae_ops *ops)
 {
 	const u8 *tune = c->tune, *wt = tune + 3062, *mp = tune + 1270;
@@ -521,8 +521,8 @@ static inline u32 t32_ae_weight_mean(const struct t32_ae_ctx *c, u8 *stat, u8 *s
 	u32 nx = t32_st16(tune, 2774), ny = t32_st16(tune, 2770), lum = t32_st16(tune, 2778);
 	u32 divf = t32_st16(tune, 2944), shift = t32_st16(tune, 1736), mode = t32_ld32(tune, 1684);
 	u32 b1 = t32_st16(buf, 11796), b2 = t32_st16(buf, 11826);
-	u32 a3m1 = (cnt & 0xffff) - 1, x16 = 0, x20 = 0, x24 = 0, x4 = 0, x5 = 0, s5 = 0, s0 = 0, s2 = 0;
-	u32 t6 = 0, row, k, vsum = 0, vcnt = 0, t4, a3, ea, eb, lo;
+	u32 a3m1 = (cnt & 0xffff) - 1, x16 = 0, x20 = 0, x24 = 0, x4 = 0, x5 = 0, sum_inv_m = 0, w_total = 0, mean_acc = 0;
+	u32 row_off = 0, row, k, vsum = 0, vcnt = 0, roi_row, roi_base, ea, eb, lo;
 
 	for (row = 0; row < ny; row++) {
 		for (k = 0; k < nx; k++) {
@@ -534,10 +534,10 @@ static inline u32 t32_ae_weight_mean(const struct t32_ae_ctx *c, u8 *stat, u8 *s
 			u32 sum = e1 + e2 + e3, q1, q2, l1, l2;
 
 			t32_wr32(tmp, i, area ? sum / area : ~0U);
-			t32_wr32(stat, (k + t6 + 2712) * 4 + 8, t32_ld32(tmp, t6 * 4 + 4 * k) << 4);
+			t32_wr32(stat, (k + row_off + 2712) * 4 + 8, t32_ld32(tmp, row_off * 4 + 4 * k) << 4);
 			x16 += m * sum;
 			x20 += area * m;
-			s5 += (8 - m) * sum;
+			sum_inv_m += (8 - m) * sum;
 			x24 += area * (8 - m);
 			q1 = divf ? e4 * a3m1 / divf : ~0U;
 			l1 = q1 + w * e4;
@@ -545,34 +545,34 @@ static inline u32 t32_ae_weight_mean(const struct t32_ae_ctx *c, u8 *stat, u8 *s
 			q2 = divf ? e1 * a3m1 / divf : ~0U;
 			l2 = q2 + w * sum;
 			x4 += l1;
-			s2 += l2;
-			s0 = (area - (e4 + e5)) * w + (w * e5 + l1 + s0);
+			mean_acc += l2;
+			w_total = (area - (e4 + e5)) * w + (w * e5 + l1 + w_total);
 		}
-		t6 += nx;
+		row_off += nx;
 	}
 	if (t32_ld32(tune, 1748) == 1)
 		ops->flicker(ch, stat + 10856);
-	if (!s0)
-		s0 = 1;
-	s2 = s2 / s0;
-	if (!s2)
-		s2 = 1;
-	*mean = s2;
-	t32_wr32(st, 1524, s2);
+	if (!w_total)
+		w_total = 1;
+	mean_acc = mean_acc / w_total;
+	if (!mean_acc)
+		mean_acc = 1;
+	*mean = mean_acc;
+	t32_wr32(st, 1524, mean_acc);
 	wsum[0] = x20 ? x16 / x20 : ~0U;
-	wsum[1] = x24 ? s5 / x24 : ~0U;
+	wsum[1] = x24 ? sum_inv_m / x24 : ~0U;
 	ea = c->roi_y0;
 	eb = c->roi_y1;
-	a3 = ea * 15;
-	for (t4 = ea; t4 < eb; t4++) {
-		u32 t3 = c->roi_x0, t7 = c->roi_x1, a0 = ((vcnt << 30) - vcnt + a3 + t3) << 2;
+	roi_base = ea * 15;
+	for (roi_row = ea; roi_row < eb; roi_row++) {
+		u32 roi_x = c->roi_x0, roi_x_end = c->roi_x1, byte_off = ((vcnt << 30) - vcnt + roi_base + roi_x) << 2;
 
-		t3 -= vcnt;
-		while (vcnt + t3 < t7) {
-			vsum += t32_ld32(tmp, (vcnt << 2) + a0);
+		roi_x -= vcnt;
+		while (vcnt + roi_x < roi_x_end) {
+			vsum += t32_ld32(tmp, (vcnt << 2) + byte_off);
 			vcnt++;
 		}
-		a3 += 15;
+		roi_base += 15;
 	}
 	if (vsum)
 		lo = vcnt ? vsum / vcnt : ~0U;
@@ -580,31 +580,31 @@ static inline u32 t32_ae_weight_mean(const struct t32_ae_ctx *c, u8 *stat, u8 *s
 		lo = t32_ld32(tmp, (ea * 15 + c->roi_x0) << 2);
 	t32_wr32(st, 1528, lo);
 	if (st[1297]) {
-		u32 v1 = t32_ld32(st, 1536), a0 = t32_ld32(st, 1532), a1 = t32_ld32(st, 1524);
-		u32 a2 = a0 + v1, v0 = lo * v1 + a0 * a1;
+		u32 w_roi = t32_ld32(st, 1536), w_mean = t32_ld32(st, 1532), cur_mean = t32_ld32(st, 1524);
+		u32 w_sum = w_mean + w_roi, blend_num = lo * w_roi + w_mean * cur_mean;
 
-		if (!a2)
-			a2 = 1;
-		*mean = v0 / a2;
+		if (!w_sum)
+			w_sum = 1;
+		*mean = blend_num / w_sum;
 	}
 	if (!*mean)
 		*mean = 1;
-	s0 <<= shift & 31;
-	ratio[0] = ops->div32(shift, x5 << (shift & 31), s0);
-	ratio[1] = ops->div32(shift, x4 << (shift & 31), s0);
+	w_total <<= shift & 31;
+	ratio[0] = ops->div32(shift, x5 << (shift & 31), w_total);
+	ratio[1] = ops->div32(shift, x4 << (shift & 31), w_total);
 	if (mode == 1) {
-		u32 lm = lum < 255 ? ((lum << 1) / 3) & 0xffff : 255, d, s7, si, t0 = 0, area, r;
+		u32 lm = lum < 255 ? ((lum << 1) / 3) & 0xffff : 255, d, range_q16, si, tail_sum = 0, area, r;
 
-		d = ops->div32(16, ((arg4 & 0xffff) - 1) << 16, divf << 16);
-		s7 = (256 - lm) << 16;
+		d = ops->div32(16, ((cnt_alt & 0xffff) - 1) << 16, divf << 16);
+		range_q16 = (256 - lm) << 16;
 		for (si = lm; si != 256; si++) {
-			r = ops->div32(16, (si - lm) << 16, s7);
+			r = ops->div32(16, (si - lm) << 16, range_q16);
 			r = ops->mult2_32(16, r, r);
 			r = ops->mult2_32(16, d, r);
-			t0 += ops->mult2_32(5, t32_ld32(buf, si << 2) << 5, r >> 11) >> 5;
+			tail_sum += ops->mult2_32(5, t32_ld32(buf, si << 2) << 5, r >> 11) >> 5;
 		}
 		area = nx * ny * b1 * b2;
-		r = ops->div32(shift, area + t0, area);
+		r = ops->div32(shift, area + tail_sum, area);
 		*mean = (r * *mean) >> (shift & 31);
 	}
 	if (*mean >= 256)
@@ -686,61 +686,61 @@ static inline unsigned int t32_ae_algo_handle(u32 ch, const struct t32_ae_algo_i
 {
 	u8 fa[64] = { 0 }, fc[32] = { 0 };
 	u8 *blk = fa + 8, *buf = st->buf;
-	u32 r140, r148 = 0, s2 = in->x36, s3 = 0, s4 = 0, s5 = 0, s6, s7, s8 = in->x20, x1, regv, l;
+	u32 r140, r148 = 0, ev_b = in->x36, gain_b = 0, curve_b = 0, total_b = 0, gain_a, total_a, ev_a = in->x20, x1, regv, l;
 	unsigned int n = 0;
 
 	t32_wr32(blk, 0, ch);
 	r140 = h->h140(in->x16, blk);
 	if (in->x16 != r140)
-		s8 = ops->div32(10, ops->mult2_32(10, s8, in->x16 << 10), r140 << 10);
+		ev_a = ops->div32(10, ops->mult2_32(10, ev_a, in->x16 << 10), r140 << 10);
 	h->h168(t32_st16(fa, 24), fa);
 	t32_wr32(buf, 8608, r140);
 	t32_wr32(fc, 0, ch);
-	x1 = t32_ae_curve(h, h->h124, s8, fc);
+	x1 = t32_ae_curve(h, h->h124, ev_a, fc);
 	h->h184(t32_st16(fc, 4), fc);
 	t32_wr32(buf, 8612, x1);
 	t32_wr32(fc, 0, ch);
-	s6 = t32_ae_curve(h, h->h132, in->x24, fc);
+	gain_a = t32_ae_curve(h, h->h132, in->x24, fc);
 	h->h192(t32_st16(fc, 6), fc);
-	t32_wr32(buf, 8616, s6);
+	t32_wr32(buf, 8616, gain_a);
 	regv = in->x28 << 16 | (in->x28 & 0xffff);
 	n = t32_stats_add(w, n, T32_AE_REG_A, regv);
 	n = t32_stats_add(w, n, T32_AE_REG_B, regv);
 	n = t32_stats_add(w, n, T32_AE_REG_E, 0xffffffffU);
 	n = t32_stats_add(w, n, T32_AE_TRIG, 1);
 	t32_wr32(buf, 8620, in->x28);
-	s7 = ops->mult2_32(10, ops->mult3_32(10, r140 << 10, x1, s6), in->x28);
-	s6 = ops->mult3_32(10, x1, s6, in->x28);
+	total_a = ops->mult2_32(10, ops->mult3_32(10, r140 << 10, x1, gain_a), in->x28);
+	gain_a = ops->mult3_32(10, x1, gain_a, in->x28);
 	if (st->flag == 1) {
 		t32_wr32(blk, 0, ch);
 		r148 = h->h148(in->x32, blk);
 		if (in->x32 != r148)
-			s2 = ops->div32(10, ops->mult2_32(10, s2, in->x32 << 10), r148 << 10);
+			ev_b = ops->div32(10, ops->mult2_32(10, ev_b, in->x32 << 10), r148 << 10);
 		h->h172(t32_st16(fa, 26), fa);
 		t32_wr32(buf, 8624, r148);
 		t32_wr32(fc, 0, ch);
-		s2 = t32_ae_curve(h, h->h128, s2, fc);
+		ev_b = t32_ae_curve(h, h->h128, ev_b, fc);
 		h->h188(t32_st16(fc, 14), fc);
-		t32_wr32(buf, 8628, s2);
+		t32_wr32(buf, 8628, ev_b);
 		t32_wr32(fc, 0, ch);
-		s4 = t32_ae_curve(h, h->h136, in->x40, fc);
+		curve_b = t32_ae_curve(h, h->h136, in->x40, fc);
 		h->h196(t32_st16(fc, 20), fc);
-		t32_wr32(buf, 8632, s4);
-		s3 = ops->mult2_32(10, in->x36, in->x40);
-		s3 = ops->mult2_32(10, in->x44, ops->div32(10, s3, ops->mult2_32(10, s2, s4)));
+		t32_wr32(buf, 8632, curve_b);
+		gain_b = ops->mult2_32(10, in->x36, in->x40);
+		gain_b = ops->mult2_32(10, in->x44, ops->div32(10, gain_b, ops->mult2_32(10, ev_b, curve_b)));
 		n = t32_stats_add(w, n, T32_AE_TRIG, 1);
-		t32_wr32(buf, 8636, s3);
-		s5 = ops->mult2_32(10, ops->mult3_32(10, r148 << 10, s2, s4), s3);
-		s3 = ops->mult3_32(10, s2, s4, s3);
+		t32_wr32(buf, 8636, gain_b);
+		total_b = ops->mult2_32(10, ops->mult3_32(10, r148 << 10, ev_b, curve_b), gain_b);
+		gain_b = ops->mult3_32(10, ev_b, curve_b, gain_b);
 	}
-	if (*st->e1568 != s7) {
-		t32_ae_push(h, ch, 6, s7, buf, 7472, 1);
-		*st->e1568 = s7;
+	if (*st->e1568 != total_a) {
+		t32_ae_push(h, ch, 6, total_a, buf, 7472, 1);
+		*st->e1568 = total_a;
 	}
-	if (*st->e1558 != s6) {
-		l = h->log2(s6 << 6, 16, 16);
+	if (*st->e1558 != gain_a) {
+		l = h->log2(gain_a << 6, 16, 16);
 		t32_ae_push(h, ch, 4, l, buf, 7480, 0);
-		*st->e1558 = s6;
+		*st->e1558 = gain_a;
 	}
 	if (*st->e1548 != x1) {
 		l = h->log2(x1 << 6, 16, 16);
@@ -748,20 +748,20 @@ static inline unsigned int t32_ae_algo_handle(u32 ch, const struct t32_ae_algo_i
 		*st->e1548 = x1;
 		t32_wr32(buf, 8612, x1);
 	}
-	if (*st->e1560 != s5) {
-		t32_ae_push(h, ch, 10, s5, buf, 7504, 1);
-		*st->e1560 = s5;
+	if (*st->e1560 != total_b) {
+		t32_ae_push(h, ch, 10, total_b, buf, 7504, 1);
+		*st->e1560 = total_b;
 	}
-	if (*st->e1550 != s3) {
-		l = h->log2(s3 << 6, 16, 16);
+	if (*st->e1550 != gain_b) {
+		l = h->log2(gain_b << 6, 16, 16);
 		t32_ae_push(h, ch, 8, l, buf, 7512, 0);
-		*st->e1550 = s3;
+		*st->e1550 = gain_b;
 	}
-	if (*st->bf404 != s2) {
-		l = h->log2(s2 << 6, 16, 16);
+	if (*st->bf404 != ev_b) {
+		l = h->log2(ev_b << 6, 16, 16);
 		t32_ae_push(h, ch, 9, l, buf, 7520, 0);
-		*st->e1548 = s2;
-		t32_wr32(buf, 8628, s2);
+		*st->e1548 = ev_b;
+		t32_wr32(buf, 8628, ev_b);
 	}
 	return n;
 }
@@ -1120,10 +1120,10 @@ static inline u32 t32_aea_get_tgain(const struct t32_aea_ctx *c)
 	return t32_ld32(c->buf, T32_AEA_BUF_TGAIN);
 }
 
-static inline void t32_aea_set_ev_start(const struct t32_aea_ctx *c, u32 a2, u32 a3)
+static inline void t32_aea_set_ev_start(const struct t32_aea_ctx *c, u32 ev_lo, u32 ev_hi)
 {
-	t32_wr32(c->tune, T32_AEA_T_EVSTART, a2);
-	t32_wr32(c->tune, T32_AEA_T_EVSTART + 4, a3);
+	t32_wr32(c->tune, T32_AEA_T_EVSTART, ev_lo);
+	t32_wr32(c->tune, T32_AEA_T_EVSTART + 4, ev_hi);
 }
 
 /* mean of the 256-bin histogram (buf words 0..255) over the tune / buf size product;
@@ -1706,12 +1706,12 @@ static inline unsigned int t32_ae_short_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *
 						 const u8 *dd2d4, const struct t32_ae_ev_ops *ops,
 						 struct t32_stats_write *w)
 {
-	u32 s1 = t32_ld32(tune, 1656) & 0xffff, sh, p, pc, lg, ev[8] = { 0 };
+	u32 depth = t32_ld32(tune, 1656) & 0xffff, sh, p, pc, lg, ev[8] = { 0 };
 	unsigned int n = 0;
 	int k;
 
 	if (st0[2183] == 1)
-		s1 = dd2d4[ch * 232 + 123];
+		depth = dd2d4[ch * 232 + 123];
 	if (t32_st16(buf, 8568) && !st[1285])
 		return 0;
 	sh = t32_ld32(tune, 1736) & 0xffff;
@@ -1721,7 +1721,7 @@ static inline unsigned int t32_ae_short_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *
 	t32_wr32(buf, 7632, t32_ld32(st, 592));
 	t32_wr32(buf, 7636, t32_ld32(st, 596));
 	t32_wr32(buf, 7644, t32_ld32(st, 604));
-	for (k = (short)s1; k >= 0; k--) {
+	for (k = (short)depth; k >= 0; k--) {
 		t32_wr32(st, 368 + 4 * (k + 1), t32_ld32(st, 368 + 4 * k));
 		t32_wr32(st, 528 + 4 * (k + 1), t32_ld32(st, 528 + 4 * k));
 		t32_wr32(st, 488 + 4 * (k + 1), t32_ld32(st, 488 + 4 * k));
@@ -1730,19 +1730,19 @@ static inline unsigned int t32_ae_short_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *
 					t32_ld32(st, 604)));
 	t32_wr32(st, 528, ops->mult2_32(sh, t32_ld32(st, 596), t32_ld32(st, 604)));
 	t32_wr32(st, 488, t32_ld32(st, 604));
-	p = t32_ld32(st, 488 + 4 * s1);
+	p = t32_ld32(st, 488 + 4 * depth);
 	pc = (p & 0xffff) | p << 16;
 	n = t32_stats_add(w, n, 0x3208, pc);
 	n = t32_stats_add(w, n, 0x320c, pc);
 	n = t32_stats_add(w, n, 0x3010, 0xffffffffU);
-	p = t32_ld32(st, 368 + 4 * s1 + 4);
+	p = t32_ld32(st, 368 + 4 * depth + 4);
 	t32_wr32(buf, 7508, 0);
 	t32_wr32(buf, 7504, p);
 	ev[2] = 10;
 	ev[4] = p;
 	ev[6] = t32_ld32(buf, 11792);
 	ops->event(ch, ev);
-	lg = ops->log2(t32_ld32(st, 528 + 4 * s1 + 4) << 6, 16, 16);
+	lg = ops->log2(t32_ld32(st, 528 + 4 * depth + 4) << 6, 16, 16);
 	t32_wr32(buf, 7512, lg);
 	t32_wr32(buf, 7516, 0);
 	memset(ev, 0, sizeof(ev));
@@ -1758,7 +1758,7 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 						const struct t32_ae_ev_ops *ops,
 						struct t32_stats_write *w)
 {
-	u32 sh = t32_ld32(tune, 1736) & 0xffff, s3 = t32_ld32(tune, 1656) & 0xffff;
+	u32 sh = t32_ld32(tune, 1736) & 0xffff, depth = t32_ld32(tune, 1656) & 0xffff;
 	u32 i, p, pc, bv, rd, lg, ev[8] = { 0 };
 	unsigned int n = 0;
 	t32_u64 e;
@@ -1766,7 +1766,7 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 
 	st0[2183] = (u8)ops->running_mode(st0);
 	if (st0[2183] == 1)
-		s3 = dd2d4[ch * 232 + 123];
+		depth = dd2d4[ch * 232 + 123];
 	ops->set_it(ch, 1);
 	ops->set_ag(ch, 1);
 	t32_wr32(buf, 7616, t32_ld32(st, 576));
@@ -1781,7 +1781,7 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 	for (i = 0; i < 255; i++)
 		t32_wr32(buf, 10748 + 4 * i, t32_ld32(buf, 10752 + 4 * i));
 	t32_wr32(buf, 11768, t32_ld32(st, 588));
-	for (k = (short)s3; k >= 0; k--) {
+	for (k = (short)depth; k >= 0; k--) {
 		t32_wr32(st, 8 * (k + 1), t32_ld32(st, 8 * k));
 		t32_wr32(st, 8 * (k + 1) + 4, t32_ld32(st, 8 * k + 4));
 		t32_wr32(st, 328 + 4 * (k + 1), t32_ld32(st, 328 + 4 * k));
@@ -1791,14 +1791,14 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 	i = ops->mult2_32(sh, t32_ld32(st, 580), t32_ld32(st, 588));
 	t32_wr64(st, 0, e);
 	t32_wr32(st, 328, i);
-	for (k = (short)s3; k >= 0; k--) {
+	for (k = (short)depth; k >= 0; k--) {
 		t32_wr32(st, 248 + 4 * (k + 1), t32_ld32(st, 248 + 4 * k));
 		t32_wr32(st, 288 + 4 * (k + 1), t32_ld32(st, 288 + 4 * k));
 	}
 	t32_wr32(st, 248, t32_ld32(st, 580));
 	t32_wr32(st, 288, t32_ld32(st, 588));
 	bv = ops->get_bv(ch);
-	p = t32_ld32(st, 288 + 4 * s3);
+	p = t32_ld32(st, 288 + 4 * depth);
 	pc = (p & 0xffff) | p << 16;
 	n = t32_stats_add(w, n, 0x3058, pc);
 	n = t32_stats_add(w, n, 0x305c, pc);
@@ -1810,12 +1810,12 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 	rd = ops->reg_read(ch, 0x3044);
 	n = t32_stats_add(w, n, 0x26048, p << 16 | (rd & 0x1ff));
 	n = t32_stats_add(w, n, 0x2603c, 1);
-	t32_wr32(buf, 7472, t32_ld32(st, 8 * (s3 + 1)));
-	t32_wr32(buf, 7476, t32_ld32(st, 8 * (s3 + 1) + 4));
+	t32_wr32(buf, 7472, t32_ld32(st, 8 * (depth + 1)));
+	t32_wr32(buf, 7476, t32_ld32(st, 8 * (depth + 1) + 4));
 	ev[2] = 6;
 	if (!st[1695]) {
-		ev[4] = t32_ld32(st, 8 * (s3 + 1));
-		ev[5] = t32_ld32(st, 8 * (s3 + 1) + 4);
+		ev[4] = t32_ld32(st, 8 * (depth + 1));
+		ev[5] = t32_ld32(st, 8 * (depth + 1) + 4);
 	} else {
 		st[1695]--;
 		ev[4] = t32_ld32(tune, 368) << 10;
@@ -1823,7 +1823,7 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 	}
 	ev[6] = bv;
 	ops->event(ch, ev);
-	lg = ops->log2(t32_ld32(st, 328 + 4 * s3 + 4) << 6, 16, 16);
+	lg = ops->log2(t32_ld32(st, 328 + 4 * depth + 4) << 6, 16, 16);
 	t32_wr32(buf, 7480, lg);
 	t32_wr32(buf, 7484, 0);
 	if (t32_ld32(buf, 11784) == 1)
@@ -1834,7 +1834,7 @@ static inline unsigned int t32_ae_long_ev_alloc(u32 ch, u8 *tune, u8 *buf, u8 *s
 	ev[6] = bv;
 	ops->event(ch, ev);
 	t32_wr32(buf, 11788, lg);
-	lg = ops->log2(t32_ld32(st, 248 + 4 * s3 + 4) << 6, 16, 16);
+	lg = ops->log2(t32_ld32(st, 248 + 4 * depth + 4) << 6, 16, 16);
 	t32_wr32(buf, 7488, lg);
 	t32_wr32(buf, 7492, 0);
 	memset(ev, 0, sizeof(ev));
@@ -2478,10 +2478,10 @@ static inline void t32_aea_long_process(const struct t32_aea_ctx *c)
 typedef void (*t32_awb_wr_fn)(void *priv, u32 reg, u32 val);
 typedef void (*t32_awb_trig_fn)(void *priv, u32 kind, u32 arg);
 
-static inline void t32_awb_face_pos(const struct t32_awb_ctx *c, u32 flag, u32 a2, u32 a3, u32 a4, u32 a5,
+static inline void t32_awb_face_pos(const struct t32_awb_ctx *c, u32 flag, u32 face_x0, u32 face_x1, u32 face_y0, u32 face_y1,
 				    t32_awb_wr_fn wr, t32_awb_trig_fn trig, void *priv)
 {
-	u32 x0 = a2 & 0xffff, x1 = a3 & 0xffff, y0 = a4 & 0xffff, y1 = a5 & 0xffff;
+	u32 x0 = face_x0 & 0xffff, x1 = face_x1 & 0xffff, y0 = face_y0 & 0xffff, y1 = face_y1 & 0xffff;
 	u32 thr = (t32_st16(c->sec, T32_AWB_SEC_FACE_W) * t32_st16(c->sec, T32_AWB_SEC_FACE_H)) >> 3;
 	u32 n, cnt;
 

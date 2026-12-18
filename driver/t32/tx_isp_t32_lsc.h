@@ -806,7 +806,7 @@ static inline void t32_lsc_write_flip_reg(struct t32_lsc_ctx *ctx, u8 ch)
  * elements of every line (mirror counter stats[10]).  The vendor takes its channel lock
  * (lsc_para[ch] + 0x10) around each of the two parts; that is left to the caller.
  */
-static inline void t32_lsc_mesh_flip(u8 *tab, u32 rows, u32 cols, u32 ntab, u32 a3, u32 arg4, u8 *stats,
+static inline void t32_lsc_mesh_flip(u8 *tab, u32 rows, u32 cols, u32 ntab, u32 flip, u32 mirror, u8 *stats,
 				     const struct t32_lsc_xops *ops)
 {
 	u8 buf[256];
@@ -814,7 +814,7 @@ static inline void t32_lsc_mesh_flip(u8 *tab, u32 rows, u32 cols, u32 ntab, u32 
 	u32 y, x, t, k;
 
 	memset(buf, 0, sizeof(buf));
-	if (a3 == 1) {
+	if (flip == 1) {
 		for (y = 0; y < rows; y++)
 			for (t = 0; t < ntab; t++)
 				for (k = 0; k < 3; k++)
@@ -822,7 +822,7 @@ static inline void t32_lsc_mesh_flip(u8 *tab, u32 rows, u32 cols, u32 ntab, u32 
 						   y * cols2, last - y * cols2, cols * 4);
 		stats[9]++;
 	}
-	if (arg4 == 1) {
+	if (mirror == 1) {
 		for (y = 0; y != rows * 2; y++)
 			for (x = 0; x < cols; x++)
 				for (t = 0; t < ntab; t++)
@@ -847,10 +847,10 @@ static inline int t32_lsc_mirror_flip(struct t32_lsc_ctx *ctx, u8 ch, u32 flip, 
 }
 
 /* tisp_lsc_hvflip: the vendor's wrapper around tisp_lsc_mirror_flip, always 0 */
-static inline int t32_lsc_hvflip(struct t32_lsc_ctx *ctx, u8 ch, u32 a3, u32 arg4,
+static inline int t32_lsc_hvflip(struct t32_lsc_ctx *ctx, u8 ch, u32 flip, u32 mirror,
 				 const struct t32_lsc_xops *ops)
 {
-	t32_lsc_mirror_flip(ctx, ch, a3, arg4, ops);
+	t32_lsc_mirror_flip(ctx, ch, flip, mirror, ops);
 	return 0;
 }
 

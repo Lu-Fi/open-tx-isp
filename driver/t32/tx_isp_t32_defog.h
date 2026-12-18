@@ -418,25 +418,25 @@ static inline void t32_defog_update_reg_para2(struct t32_defog_chan *c, u32 ch)
 	const u8 *s = x->sec;
 	struct t32_defog_par *par = x->par;
 	struct t32_defog_p2 *p = x->p2;
-	u32 t3 = s[393], t4 = s[411], t5 = s[360];
+	u32 mix_a = s[393], mix_b = s[411], tbl_scale = s[360];
 	u32 i;
 
 	(void)ch;
 	for (i = 0; i < 17; i++) {
 		u32 a = s[394 + i], b = s[412 + i];
 
-		if ((int)t3 < 65)
-			a = (u32)((int)(a * t3) >> 6);
+		if ((int)mix_a < 65)
+			a = (u32)((int)(a * mix_a) >> 6);
 		else
-			a = 127U - (u32)((int)((127U - a) * (128U - t3)) >> 6);
-		if ((int)t4 < 65)
-			b = (u32)((int)(b * t4) >> 6);
+			a = 127U - (u32)((int)((127U - a) * (128U - mix_a)) >> 6);
+		if ((int)mix_b < 65)
+			b = (u32)((int)(b * mix_b) >> 6);
 		else
-			b = 127U - (u32)((int)((127U - b) * (128U - t4)) >> 6);
+			b = 127U - (u32)((int)((127U - b) * (128U - mix_b)) >> 6);
 		p->w[i] = (b & 0x7f) << 7 | (a & 0x7f);
 	}
 	for (i = 0; i < 32; i++)
-		p->tbl[i] = (u8)((((u32)s[361 + i] * t5) >> 7) & 0x7f);
+		p->tbl[i] = (u8)((((u32)s[361 + i] * tbl_scale) >> 7) & 0x7f);
 	p->flag[3] = s[327];
 	p->flag[2] = s[262];
 	p->flag[1] = s[261];
@@ -555,7 +555,7 @@ static inline int t32_defog_init(struct t32_defog_chan *c, u32 ch, const u32 *si
 	int wd = (int)size[0], h = (int)size[1];
 	int h2 = h >> 1, w2 = wd >> 1;
 	u32 hh = (u32)(h2 / 10) << 1, ww = (u32)(w2 / 18) << 1;
-	u32 ra = (u32)(h2 % 10), rb = (u32)(w2 % 18);
+	u32 rem_h = (u32)(h2 % 10), rem_w = (u32)(w2 % 18);
 	u32 ga = hh + 2, gb = ww + 2, area = ga * gb, cls, phys;
 	struct t32_defog_ctx *x;
 	u8 *s, *b;
@@ -609,11 +609,11 @@ static inline int t32_defog_init(struct t32_defog_chan *c, u32 ch, const u32 *si
 		cls = 1;
 	else
 		cls = area < 0x8001U ? 2 : 3;
-	b[2455] = (u8)ra;
-	b[2456] = (u8)rb;
+	b[2455] = (u8)rem_h;
+	b[2456] = (u8)rem_w;
 	b[2457] = (u8)cls;
 	T32_DEFOG_W(c, w, n, 0xa040U, 2439U, (hh & 0xff) << 16 | (ww & 0xff));
-	T32_DEFOG_W(c, w, n, 0xa044U, 2440U, (ra & 0x1f) << 16 | (rb & 0x1f));
+	T32_DEFOG_W(c, w, n, 0xa044U, 2440U, (rem_h & 0x1f) << 16 | (rem_w & 0x1f));
 	T32_DEFOG_W(c, w, n, 0xa04cU, 2442U, 0);
 	T32_DEFOG_W(c, w, n, 0xa204U, 2552U, 0);
 	T32_DEFOG_W(c, w, n, 0xa208U, 2553U, cls);

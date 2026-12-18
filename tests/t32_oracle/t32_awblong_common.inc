@@ -145,8 +145,8 @@ static void aim_gain(u8 *par, u8 *stt, u8 *hw, u32 tbl)
 	if (t32_awb_lg_gate(&sa, &sl) || t32_awb_lg_detect(&sa, &sl, &sd, tbl))
 		return;
 	half = 1u << ((sl.os - 1) & 31);
-	gr = ((u32)t32_awb_fixdiv64(sl.fp, sl.one, sl.out[0]) + half) >> (sl.os & 31);
-	gb = ((u32)t32_awb_fixdiv64(sl.fp, sl.one, sl.out[1]) + half) >> (sl.os & 31);
+	gr = ((u32)t32_awb_fixdiv64(sl.fp_bits, sl.one, sl.out[0]) + half) >> (sl.os & 31);
+	gb = ((u32)t32_awb_fixdiv64(sl.fp_bits, sl.one, sl.out[1]) + half) >> (sl.os & 31);
 	p32(par, 16, gr + dr);
 	p32(par, 20, gb - db);
 	d = dr + db;

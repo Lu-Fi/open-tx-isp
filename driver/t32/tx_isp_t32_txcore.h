@@ -145,9 +145,9 @@ static inline int t32_tx_isp_send_event_to_remote(u32 pad, u32 event, u32 arg)
  * tx_isp_unlocked_ioctl_first(a0, a1): tail call tx_isp_unlocked_ioctl(0, a0, a1, a3);
  * the vendor passes its own a3 register on unchanged (x here).
  */
-static inline int t32_tx_isp_unlocked_ioctl_first(u32 a0, u32 a1, u32 x)
+static inline int t32_tx_isp_unlocked_ioctl_first(u32 file, u32 cmd, u32 x)
 {
-	return t32_tx_os_unlocked_ioctl(0, a0, a1, x);
+	return t32_tx_os_unlocked_ioctl(0, file, cmd, x);
 }
 
 /* tx_isp_notify(sd, event, arg): forward to every subdevice (core / sensor ops ioctl) */

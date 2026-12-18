@@ -258,23 +258,23 @@ static inline void t33_tmo_overflow_process(u8 *const *info, u8 cfgmode, const v
 /* the list 8 write sequence shared by the soft process and the overflow process */
 static inline void t33_tmo_list8_write(u8 *v, u8 cfgmode, const struct t33_tmoq_ops *o, u32 c, u32 ch)
 {
-	u32 a3;
+	u32 regval;
 	unsigned int i;
 
 	if (!v[T33_TMOQ_FLAG]) {
 		for (i = 0; i < 8; i++)
 			*(u32 *)(v + 1640 + 4 * i) = 256;
 	}
-	a3 = ((t33_tmoq_w(v, 1480) & 0xfff) << 16) | (t33_tmoq_w(v, 1476) & 0xfff);
-	o->reg_write(c, 8, cfgmode ? 14 : 28748, a3);
-	a3 = t33_tmoq_w(v, 1484) & 0xfff;
-	o->reg_write(c, 8, cfgmode ? 15 : 28752, a3);
-	a3 = t33_tmoq_w(v, 1472) & 3;
-	o->reg_write(c, 8, cfgmode ? 16 : 28756, a3);
-	a3 = (t33_tmoq_w(v, 1488) & 3) << 4;
-	o->reg_write(c, 8, cfgmode ? 17 : 28760, a3);
-	a3 = t33_tmoq_w(v, 1504) & 7;
-	o->reg_write(c, 8, cfgmode ? 20 : 28772, a3);
+	regval = ((t33_tmoq_w(v, 1480) & 0xfff) << 16) | (t33_tmoq_w(v, 1476) & 0xfff);
+	o->reg_write(c, 8, cfgmode ? 14 : 28748, regval);
+	regval = t33_tmoq_w(v, 1484) & 0xfff;
+	o->reg_write(c, 8, cfgmode ? 15 : 28752, regval);
+	regval = t33_tmoq_w(v, 1472) & 3;
+	o->reg_write(c, 8, cfgmode ? 16 : 28756, regval);
+	regval = (t33_tmoq_w(v, 1488) & 3) << 4;
+	o->reg_write(c, 8, cfgmode ? 17 : 28760, regval);
+	regval = t33_tmoq_w(v, 1504) & 7;
+	o->reg_write(c, 8, cfgmode ? 20 : 28772, regval);
 	o->reg_write(c, 8, cfgmode ? 50 : 28780, t33_tmoq_pair(v, 1608, 0x1fff) & ~0U);
 	o->reg_write(c, 8, cfgmode ? 51 : 28780, ((t33_tmoq_w(v, 1620) & 0x1fff) << 16) | (t33_tmoq_w(v, 1616) & 0x1fff));
 	o->reg_write(c, 8, cfgmode ? 52 : 28780, ((t33_tmoq_w(v, 1628) & 0x1fff) << 16) | (t33_tmoq_w(v, 1624) & 0x1fff));
@@ -283,18 +283,18 @@ static inline void t33_tmo_list8_write(u8 *v, u8 cfgmode, const struct t33_tmoq_
 	o->reg_write(c, 8, cfgmode ? 56 : 28784, ((t33_tmoq_w(v, 1652) & 0x1ff) << 16) | (t33_tmoq_w(v, 1648) & 0x1ff));
 	o->reg_write(c, 8, cfgmode ? 57 : 28784, ((t33_tmoq_w(v, 1660) & 0x1ff) << 16) | (t33_tmoq_w(v, 1656) & 0x1ff));
 	o->reg_write(c, 8, cfgmode ? 58 : 28784, ((t33_tmoq_w(v, 1668) & 0x1ff) << 16) | (t33_tmoq_w(v, 1664) & 0x1ff));
-	a3 = ((t33_tmoq_w(v, 1676) & 0xf) << 8) | ((t33_tmoq_w(v, 1680) & 0xf) << 16) | (t33_tmoq_w(v, 1672) & 0xf) |
+	regval = ((t33_tmoq_w(v, 1676) & 0xf) << 8) | ((t33_tmoq_w(v, 1680) & 0xf) << 16) | (t33_tmoq_w(v, 1672) & 0xf) |
 	     ((t33_tmoq_w(v, 1684) & 0xf) << 23);
-	o->reg_write(c, 8, cfgmode ? 60 : 28788, a3);
-	a3 = ((t33_tmoq_w(v, 1692) & 0xf) << 8) | ((t33_tmoq_w(v, 1696) & 0xf) << 16) | (t33_tmoq_w(v, 1688) & 0xf);
-	o->reg_write(c, 8, cfgmode ? 61 : 28788, a3);
-	a3 = ((t33_tmoq_w(v, 1704) & 1) << 4) | ((t33_tmoq_w(v, 1708) & 1) << 8) | (t33_tmoq_w(v, 1700) & 1) |
+	o->reg_write(c, 8, cfgmode ? 60 : 28788, regval);
+	regval = ((t33_tmoq_w(v, 1692) & 0xf) << 8) | ((t33_tmoq_w(v, 1696) & 0xf) << 16) | (t33_tmoq_w(v, 1688) & 0xf);
+	o->reg_write(c, 8, cfgmode ? 61 : 28788, regval);
+	regval = ((t33_tmoq_w(v, 1704) & 1) << 4) | ((t33_tmoq_w(v, 1708) & 1) << 8) | (t33_tmoq_w(v, 1700) & 1) |
 	     ((t33_tmoq_w(v, 1712) & 0xfff) << 12);
-	o->reg_write(c, 8, cfgmode ? 22 : 28792, a3);
-	a3 = t33_tmoq_w(v, 2620) & 1;
-	o->reg_write(c, 8, cfgmode ? 24 : 28800, a3);
-	a3 = t33_tmoq_w(v, 2632) & 1;
-	o->reg_write(c, 8, cfgmode ? 26 : 28808, a3);
+	o->reg_write(c, 8, cfgmode ? 22 : 28792, regval);
+	regval = t33_tmoq_w(v, 2620) & 1;
+	o->reg_write(c, 8, cfgmode ? 24 : 28800, regval);
+	regval = t33_tmoq_w(v, 2632) & 1;
+	o->reg_write(c, 8, cfgmode ? 26 : 28808, regval);
 	o->reg_write(c, 8, cfgmode ? 77 : 28812, t33_tmoq_pair(v, 2640, 0xfff) & ~0U);
 	o->reg_write(c, 8, cfgmode ? 78 : 28812, ((t33_tmoq_w(v, 2652) & 0xfff) << 16) | (t33_tmoq_w(v, 2648) & 0xfff));
 	o->reg_write(c, 8, cfgmode ? 79 : 28812, ((t33_tmoq_w(v, 2660) & 0xfff) << 16) | (t33_tmoq_w(v, 2656) & 0xfff));

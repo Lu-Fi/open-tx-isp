@@ -30,10 +30,10 @@ static inline u32 t33_aeq_le16(const u8 *p)
 }
 
 /* tisp_ae_calc_process: forwards everything to tisp_normal_ae_calc_process */
-static inline int t33_ae_calc_process_fwd(u32 a0, u32 a1, u32 a2, u32 a3, u32 s0, u32 s1, u32 s2, u32 s3,
-					  u32 s4, u32 s5, const struct t33_aeq_ops *o)
+static inline int t33_ae_calc_process_fwd(u32 ch, u32 par1, u32 par2, u32 par3, u32 par4, u32 par5, u32 par6, u32 par7,
+					  u32 par8, u32 par9, const struct t33_aeq_ops *o)
 {
-	o->normal_calc(a0, a1, a2, a3, s0, s1, s2, s3, s4, s5);
+	o->normal_calc(ch, par1, par2, par3, par4, par5, par6, par7, par8, par9);
 	return 0;
 }
 

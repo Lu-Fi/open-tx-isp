@@ -842,9 +842,9 @@ static void aq_reg(u32 ch, u32 mod, u32 slot, u32 val) { tisp_reg_write_t33(ch, 
 static void aq_err(u32 level) { isp_printf(level, "[ISP][%s]: ROI point error!\n", "tisp_ae_roi_point"); }
 static const struct t33_aeq_ops aq_ops = { aq_reg, aq_err, NULL, aew_deflicker };
 
-static u32 i9j_face_get(u32 ch, u32 buf, u32 a2, u32 a3)
+static u32 i9j_face_get(u32 ch, u32 buf, u32 pad2, u32 pad3)
 {
-	(void)a2; (void)a3;
+	(void)pad2; (void)pad3;
 	return t33_ae_get_faceae((u8 *const *)ae_cache, ch, (u8 *)(unsigned long)buf);
 }
 

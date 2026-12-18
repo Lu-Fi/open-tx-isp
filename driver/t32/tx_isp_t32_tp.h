@@ -39,7 +39,7 @@ typedef int8_t s8;
  */
 struct t32_fdiv {
 	u32 m;
-	u8 s1, s2;
+	u8 sh1, sh2;
 };
 
 static inline struct t32_fdiv t32_fdiv_init(u32 d)
@@ -50,8 +50,8 @@ static inline struct t32_fdiv t32_fdiv_init(u32 d)
 	while (l < 32 && (1ULL << l) < d)
 		l++;
 	f.m = (u32)t32_tp_div64((1ULL << 32) * ((1ULL << l) - d), (unsigned long long)d) + 1;
-	f.s1 = l ? 1 : 0;
-	f.s2 = l ? (u8)(l - 1) : 0;
+	f.sh1 = l ? 1 : 0;
+	f.sh2 = l ? (u8)(l - 1) : 0;
 	return f;
 }
 
@@ -59,7 +59,7 @@ static inline u32 t32_fdiv_q(u32 n, const struct t32_fdiv *f)
 {
 	u32 t = (u32)(((unsigned long long)f->m * n) >> 32);
 
-	return (t + ((n - t) >> f->s1)) >> f->s2;
+	return (t + ((n - t) >> f->sh1)) >> f->sh2;
 }
 
 #ifndef T32_FWR

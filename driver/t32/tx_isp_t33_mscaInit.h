@@ -96,7 +96,7 @@ static inline int t33_msca_t33_init(u8 chn, const u8 *par, u8 **attr_tab, u8 **i
 				    void *frame_irq)
 {
 	u8 *attr, *info, *b;
-	u32 i, s5, s6, width_sel, w = t33_msca_h(par + T33_MSCAINIT_PAR_W),
+	u32 i, slot_off, reg_off, width_sel, w = t33_msca_h(par + T33_MSCAINIT_PAR_W),
 	    h = t33_msca_h(par + T33_MSCAINIT_PAR_H);
 	int ret;
 
@@ -133,8 +133,8 @@ static inline int t33_msca_t33_init(u8 chn, const u8 *par, u8 **attr_tab, u8 **i
 	*(u8 **)(info + T33_MSCAINIT_INFO_CURVE_PTR) = tparams[chn] + T33_MSCAINIT_TPARAM_CURVE;
 
 	for (i = 0; i < 3; i++) {
-		s5 = T33_MSCAINIT_CH_SLOT_STRIDE * i;
-		s6 = T33_MSCAINIT_CH_REG_STRIDE * i;
+		slot_off = T33_MSCAINIT_CH_SLOT_STRIDE * i;
+		reg_off = T33_MSCAINIT_CH_REG_STRIDE * i;
 		b = attr + T33_MSCAINIT_ENTRY_STRIDE * i;
 		t33_msca_sh(b + T33_MSCAINIT_ZOOM_W, w);
 		t33_msca_sh(b + T33_MSCAINIT_ZOOM_H, h);
@@ -148,26 +148,26 @@ static inline int t33_msca_t33_init(u8 chn, const u8 *par, u8 **attr_tab, u8 **i
 		t33_msca_sh(b + T33_MSCAINIT_CROP_Y, 0);
 		attr[T33_MSCAINIT_ATTR_STREAM_FLAG + i] = 1;
 
-		t33_msca_wr(chn, cfg, 26 + s5, 0xf0100 + s6, 0);
+		t33_msca_wr(chn, cfg, 26 + slot_off, 0xf0100 + reg_off, 0);
 		if (init_flag == 1 && cfg)
 			width_sel = 2 * (i + 202);
 		else
-			width_sel = cfg ? 53 + s5 : 0xf0170 + s6;
+			width_sel = cfg ? 53 + slot_off : 0xf0170 + reg_off;
 		t33_msca_regw(chn, T33_MOD_MSCA, width_sel, t33_msca_h(b + T33_MSCAINIT_ZOOM_W));
-		t33_msca_wr(chn, cfg, 27 + s5, 0xf0104 + s6, t33_msca_h(b + 10) << 16 | t33_msca_h(b + 12));
-		t33_msca_wr(chn, cfg, 28 + s5, 0xf0108 + s6, 0);
-		t33_msca_wr(chn, cfg, 29 + s5, 0xf010c + s6, t33_msca_h(b + T33_MSCAINIT_CROP_W) << 16 |
+		t33_msca_wr(chn, cfg, 27 + slot_off, 0xf0104 + reg_off, t33_msca_h(b + 10) << 16 | t33_msca_h(b + 12));
+		t33_msca_wr(chn, cfg, 28 + slot_off, 0xf0108 + reg_off, 0);
+		t33_msca_wr(chn, cfg, 29 + slot_off, 0xf010c + reg_off, t33_msca_h(b + T33_MSCAINIT_CROP_W) << 16 |
 			    t33_msca_h(b + T33_MSCAINIT_CROP_H));
-		t33_msca_wr(chn, cfg, 30 + s5, 0xf0110 + s6, 16384);
-		t33_msca_wr(chn, cfg, 31 + s5, 0xf0114 + s6, 16384);
+		t33_msca_wr(chn, cfg, 30 + slot_off, 0xf0110 + reg_off, 16384);
+		t33_msca_wr(chn, cfg, 31 + slot_off, 0xf0114 + reg_off, 16384);
 		if (i != 0)
-			t33_msca_wr(chn, cfg, 54 + s5, 0xf0174 + s6,
+			t33_msca_wr(chn, cfg, 54 + slot_off, 0xf0174 + reg_off,
 				    *(const u32 *)(*(u8 **)info_tab[chn] + T33_MSCAINIT_SEC_U32));
 		if (init_flag != 1)
-			t33_msca_wr(chn, cfg, 35 + s5, 0xf0128 + s6, 0);
+			t33_msca_wr(chn, cfg, 35 + slot_off, 0xf0128 + reg_off, 0);
 		else
-			t33_msca_sysw(0xf0128 + s6, 0);
-		t33_msca_wr(chn, cfg, 34 + s5, 0xf0124 + s6, 0xffffffff);
+			t33_msca_sysw(0xf0128 + reg_off, 0);
+		t33_msca_wr(chn, cfg, 34 + slot_off, 0xf0124 + reg_off, 0xffffffff);
 		t33_msca_wr(chn, cfg, 6, 0xf004c, 0x77);
 
 		if (i == 0)
@@ -178,12 +178,12 @@ static inline int t33_msca_t33_init(u8 chn, const u8 *par, u8 **attr_tab, u8 **i
 			t33_msca_coef(chn, cfg, 268, 0xf0580, 34, 0, 27, 10, 22);
 
 		if (init_flag == 1) {
-			t33_msca_wr(chn, cfg, 44 + s5, 0xf014c + s6, 0);
-			t33_msca_wr(chn, cfg, 52 + s5, 0xf016c + s6, 0);
+			t33_msca_wr(chn, cfg, 44 + slot_off, 0xf014c + reg_off, 0);
+			t33_msca_wr(chn, cfg, 52 + slot_off, 0xf016c + reg_off, 0);
 		}
 		if (init_flag != 1) {
-			t33_msca_wr(chn, cfg, 44 + s5, 0xf014c + s6, 2);
-			t33_msca_wr(chn, cfg, 52 + s5, 0xf016c + s6, 2);
+			t33_msca_wr(chn, cfg, 44 + slot_off, 0xf014c + reg_off, 2);
+			t33_msca_wr(chn, cfg, 52 + slot_off, 0xf016c + reg_off, 2);
 		}
 	}
 	t33_msca_wr(chn, cfg, 3, 0xf0040, 0);

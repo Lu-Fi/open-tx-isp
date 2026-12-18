@@ -20,30 +20,30 @@ struct t33_i9j_ops {
 };
 
 /* tisp_ae_face_get */
-static inline int t33_ae_face_get(const struct t33_i9j_ops *o, u32 a0, u32 a1, u32 a2, u32 a3)
+static inline int t33_ae_face_get(const struct t33_i9j_ops *o, u32 ch, u32 buf, u32 pad2, u32 pad3)
 {
-	o->face_get(a0, a1, a2, a3);
+	o->face_get(ch, buf, pad2, pad3);
 	return 0;
 }
 
 /* tisp_ae_face_set */
-static inline int t33_ae_face_set(const struct t33_i9j_ops *o, u32 a0, u32 a1, u32 a2, u32 a3)
+static inline int t33_ae_face_set(const struct t33_i9j_ops *o, u32 ch, u32 buf, u32 pad2, u32 pad3)
 {
-	o->face_set(a0, a1, a2, a3);
+	o->face_set(ch, buf, pad2, pad3);
 	return 0;
 }
 
 /* tisp_g_antiflick */
-static inline int t33_g_antiflick(const struct t33_i9j_ops *o, u32 a0, u32 a1, u32 a2, u32 a3)
+static inline int t33_g_antiflick(const struct t33_i9j_ops *o, u32 ch, u32 buf, u32 pad2, u32 pad3)
 {
-	o->af_get(a0, a1, a2, a3);
+	o->af_get(ch, buf, pad2, pad3);
 	return 0;
 }
 
 /* tisp_s_antiflick */
-static inline int t33_s_antiflick(const struct t33_i9j_ops *o, u32 a0, u32 a1, u32 a2, u32 a3)
+static inline int t33_s_antiflick(const struct t33_i9j_ops *o, u32 ch, u32 buf, u32 pad2, u32 pad3)
 {
-	o->af_set(a0, a1, a2, a3);
+	o->af_set(ch, buf, pad2, pad3);
 	return 0;
 }
 

@@ -131,13 +131,13 @@ static inline u32 t32_awb_axis_index(const u8 *raw, u32 axis_off, u32 v, u32 s)
 static inline void t32_awb_ct_cal(struct t32_awb_par *par, u32 r, u32 b)
 {
 	const u8 *raw = par->raw;
-	u32 fp = par->fp_shift, s = par->out_shift & 31;
+	u32 fp_bits = par->fp_shift, s = par->out_shift & 31;
 	u32 rlo = par->ct_axis_r[0] << s, rhi = par->ct_axis_r[14] << s;
 	u32 blo = par->ct_axis_b[0] << s, bhi = par->ct_axis_b[14] << s;
 	u32 ir, ib, v, q;
 	u32 x0, x1;
 
-	(void)fp;
+	(void)fp_bits;
 	if (r > rhi)
 		r = rhi;
 	else if (r < rlo)
@@ -196,7 +196,7 @@ static inline void t32_awb_ct_cal(struct t32_awb_par *par, u32 r, u32 b)
 static inline void t32_awb_grayworld_mode(struct t32_awb_par *par, struct t32_awb_state *st, const u32 *stats,
 					  u32 mode, u32 *valid, u32 out[2])
 {
-	u32 fp = par->fp_shift, os = par->out_shift, o31 = os & 31, f31 = fp & 31;
+	u32 fp_bits = par->fp_shift, os = par->out_shift, o31 = os & 31, f31 = fp_bits & 31;
 	u32 one = 1U << f31, w4 = 4U << f31;
 	u32 lo_r = par->ct_axis_r[0] << o31, hi_r = par->ct_axis_r[14] << o31;
 	u32 lo_b = par->ct_axis_b[0] << o31, hi_b = par->ct_axis_b[14] << o31;
@@ -215,9 +215,9 @@ static inline void t32_awb_grayworld_mode(struct t32_awb_par *par, struct t32_aw
 				w = one;
 			else
 				w = hi_b < sb ? one : w4;
-			sum_r += t32_awb_fixmul3(fp, sr, flag, w);
-			sum_b += t32_awb_fixmul3(fp, sb, flag, w);
-			sum_w += t32_awb_fixmul(fp, flag, w);
+			sum_r += t32_awb_fixmul3(fp_bits, sr, flag, w);
+			sum_b += t32_awb_fixmul3(fp_bits, sb, flag, w);
+			sum_w += t32_awb_fixmul(fp_bits, flag, w);
 		}
 	}
 	if (!sum_w || !sum_r || !sum_b) {
@@ -227,8 +227,8 @@ static inline void t32_awb_grayworld_mode(struct t32_awb_par *par, struct t32_aw
 		return;
 	}
 	*valid = 0;
-	r = t32_awb_fixdiv(fp, sum_r, sum_w);
-	b = t32_awb_fixdiv(fp, sum_b, sum_w);
+	r = t32_awb_fixdiv(fp_bits, sum_r, sum_w);
+	b = t32_awb_fixdiv(fp_bits, sum_b, sum_w);
 
 	if (par->gw_en[2] == 1) {
 		u32 half = 1U << ((os - 1) & 31), mr = (r + half) >> o31, mb = (b + half) >> o31;
@@ -264,17 +264,17 @@ static inline void t32_awb_grayworld_mode(struct t32_awb_par *par, struct t32_aw
 				const u32 *zs = stats + mode * 2048 + row * 32 + col;
 				u32 flag = (u32)par->zone_flag[row * 32 + col] << f31, cw = st->gw_map[row * 32 + col];
 
-				sum_r += t32_awb_fixmul3(fp, zs[0], flag, cw);
-				sum_b += t32_awb_fixmul3(fp, zs[1024], flag, cw);
-				sum_w += t32_awb_fixmul(fp, flag, cw);
+				sum_r += t32_awb_fixmul3(fp_bits, zs[0], flag, cw);
+				sum_b += t32_awb_fixmul3(fp_bits, zs[1024], flag, cw);
+				sum_w += t32_awb_fixmul(fp_bits, flag, cw);
 			}
 		}
 		if (!sum_w || !sum_r || !sum_b) {
 			*valid = 1;
 			par->ct = 5000;
 		} else {
-			r = t32_awb_fixdiv(fp, sum_r, sum_w);
-			b = t32_awb_fixdiv(fp, sum_b, sum_w);
+			r = t32_awb_fixdiv(fp_bits, sum_r, sum_w);
+			b = t32_awb_fixdiv(fp_bits, sum_b, sum_w);
 		}
 	}
 	t32_awb_ct_cal(par, r, b);

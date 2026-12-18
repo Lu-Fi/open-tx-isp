@@ -44,9 +44,9 @@ static inline int t33_bcsh_refresh_by_csc(const struct t33_clmp_ops *ops, u8 *co
 }
 
 /* tisp_get_csc_attr */
-static inline int t33_get_csc_attr(const struct t33_clmp_ops *ops, u32 ch, u32 a1)
+static inline int t33_get_csc_attr(const struct t33_clmp_ops *ops, u32 ch, u32 attr)
 {
-	return ops->api_get(ch & 0xff, a1);
+	return ops->api_get(ch & 0xff, attr);
 }
 
 /* tisp_set_csc_attr */

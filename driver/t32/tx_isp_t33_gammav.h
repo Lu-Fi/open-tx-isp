@@ -44,15 +44,15 @@ typedef int (*t33_gv_trig_fn)(u32 ch, u32 mod);
 /* the vendor's .data defaults: gamma_cp { 0xff, 0, curve }, gamma_sp { 0, 0xff, curve }, gamma_ap { 0, curve } */
 static inline void t33_gv_defaults(unsigned long *g)
 {
-	u8 *cp = T33_GV_P(g, 1), *sp = T33_GV_P(g, 3), *ap = T33_GV_P(g, 5);
+	u8 *cp = T33_GV_P(g, 1), *sp_blk = T33_GV_P(g, 3), *ap = T33_GV_P(g, 5);
 
 	memset(cp, 0, T33_GV_CP_BYTES);
-	memset(sp, 0, T33_GV_SP_BYTES);
+	memset(sp_blk, 0, T33_GV_SP_BYTES);
 	memset(ap, 0, T33_GV_AP_BYTES);
 	cp[0] = 0xff;
-	sp[1] = 0xff;
+	sp_blk[1] = 0xff;
 	memcpy(cp + 2, t33_gamma_ap_def, T33_GV_CURVE_BYTES);
-	memcpy(sp + 2, t33_gamma_ap_def, T33_GV_CURVE_BYTES);
+	memcpy(sp_blk + 2, t33_gamma_ap_def, T33_GV_CURVE_BYTES);
 	memcpy(ap + 4, t33_gamma_ap_def, T33_GV_CURVE_BYTES);
 	memset(T33_GV_P(g, 2), 0, 8);
 }

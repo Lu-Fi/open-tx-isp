@@ -42,11 +42,11 @@ static struct t32_awb_lgdiag *t32_awb_lg_diag;
 
 /* The locals of the vendor function that outlive a phase (vendor stack slot in the comment) */
 struct t32_awb_lg {
-	u32 fp;			/* s3: par fp_shift */
+	u32 fp_bits;			/* s3: par fp_shift */
 	u32 os;			/* sp60: par out_shift */
 	u32 rows, cols;		/* sp68, sp64: zone grid */
 	u32 one;		/* sp56 (and sp40 .. sp52 at entry): 1 << fp */
-	u32 s7;			/* fp - 10 */
+	u32 cal_shift;			/* fp - 10 */
 	u32 mr, mb;		/* sp88, sp92: the calibration gains cal_r / cal_b << (fp - 10) times 1.0 in fp bits */
 	u32 sat_thr;		/* sp96: par sat_thr */
 	u32 p8, p12, p16, p20, p24, p28;	/* sp108, sp100, sp80, sp84, sp72, sp76: par +8 .. +28 at entry */
@@ -104,12 +104,12 @@ static inline void t32_awb_lg_entry(struct t32_awb *a, struct t32_awb_lg *l)
 	const struct t32_awb_par *par = a->par;
 	u32 i;
 
-	l->fp = par->fp_shift;
+	l->fp_bits = par->fp_shift;
 	l->os = par->out_shift;
 	l->rows = par->zones_h;
 	l->cols = par->zones_w;
-	l->one = 1u << (l->fp & 31);
-	l->s7 = l->fp - 10;
+	l->one = 1u << (l->fp_bits & 31);
+	l->cal_shift = l->fp_bits - 10;
 	l->sat_thr = par->sat_thr;
 	l->p8 = par->lg_cnt_a;
 	l->p12 = par->lg_cnt_b;
@@ -140,12 +140,12 @@ static inline int t32_awb_lg_zones(struct t32_awb *a, struct t32_awb_lg *l)
 	const struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
 	struct t32_awb_hw *hw = a->hw;
-	u32 row, col, z, fp = l->fp, s7 = l->s7 & 31;
+	u32 row, col, z, fpb = l->fp_bits, cal_sh = l->cal_shift & 31;
 
 	if (l->rows > 32 || l->cols > 32)
 		return -1;
-	l->mr = t32_awb_fixmul(fp, l->one, par->cal_r << s7);
-	l->mb = t32_awb_fixmul(fp, l->one, par->cal_b << s7);
+	l->mr = t32_awb_fixmul(fpb, l->one, par->cal_r << cal_sh);
+	l->mb = t32_awb_fixmul(fpb, l->one, par->cal_b << cal_sh);
 	for (row = 0; row < l->rows; row++) {
 		for (col = 0; col < l->cols; col++) {
 			z = row * 32 + col;
@@ -158,8 +158,8 @@ static inline int t32_awb_lg_zones(struct t32_awb *a, struct t32_awb_lg *l)
 			} else {
 				u32 d = st->g0_den[z];
 
-				st->zstat[0][0][z] = t32_awb_fixmul(fp, t32_awb_udiv(st->g0_n_r[z] << 10, d) << s7, l->mr);
-				st->zstat[0][1][z] = t32_awb_fixmul(fp, t32_awb_udiv(st->g0_n_b[z] << 10, d) << s7, l->mb);
+				st->zstat[0][0][z] = t32_awb_fixmul(fpb, t32_awb_udiv(st->g0_n_r[z] << 10, d) << cal_sh, l->mr);
+				st->zstat[0][1][z] = t32_awb_fixmul(fpb, t32_awb_udiv(st->g0_n_b[z] << 10, d) << cal_sh, l->mb);
 				st->zw_raw[z] = st->g0_w[z];
 				hw->lg_ra[z] = (u16)t32_awb_udiv(st->g0_n_r[z] << 10, d);
 				hw->lg_ba[z] = (u16)t32_awb_udiv(st->g0_n_b[z] << 10, d);
@@ -173,8 +173,8 @@ static inline int t32_awb_lg_zones(struct t32_awb *a, struct t32_awb_lg *l)
 			} else {
 				u32 d = st->g1_den[z];
 
-				st->zstat[1][0][z] = t32_awb_fixmul(fp, t32_awb_udiv(st->g1_n_r[z] << 10, d) << s7, l->mr);
-				st->zstat[1][1][z] = t32_awb_fixmul(fp, t32_awb_udiv(st->g1_n_b[z] << 10, d) << s7, l->mb);
+				st->zstat[1][0][z] = t32_awb_fixmul(fpb, t32_awb_udiv(st->g1_n_r[z] << 10, d) << cal_sh, l->mr);
+				st->zstat[1][1][z] = t32_awb_fixmul(fpb, t32_awb_udiv(st->g1_n_b[z] << 10, d) << cal_sh, l->mb);
 				st->zw_raw2[z] = st->g1_w[z];
 			}
 		}
@@ -207,10 +207,10 @@ static inline void t32_awb_lg_means(struct t32_awb *a, struct t32_awb_lg *l)
 			l->cntb -= st->zstat[1][1][z] == 0;
 		}
 	}
-	l->xr = t32_awb_fixdiv64(l->fp, l->sumr, l->mr);
+	l->xr = t32_awb_fixdiv64(l->fp_bits, l->sumr, l->mr);
 	l->half = t32_awb_sdiv(1u << (l->os & 31), 2);
 	l->half_hi = (u32)((int)l->half >> 31);
-	l->xb = t32_awb_fixdiv64(l->fp, l->sumb, l->mb);
+	l->xb = t32_awb_fixdiv64(l->fp_bits, l->sumb, l->mb);
 	half64 = (u64)l->half_hi << 32 | l->half;
 	st->avg[2] = st->avg[0];
 	st->avg[3] = st->avg[1];
@@ -272,12 +272,12 @@ static inline void t32_awb_lg_clear(struct t32_awb *a, const struct t32_awb_lg *
 
 	for (row = 0; row < l->rows; row++) {
 		for (col = 0; col < l->cols; col++) {
-			u32 s0, s1;
+			u32 pm0, pm1;
 
 			z = row * 32 + col;
-			s1 = t32_awb_udiv(1000 * st->g1_w[z], l->area) & 0xffff;
-			s0 = t32_awb_udiv(1000 * st->g0_w[z], l->area) & 0xffff;
-			if (!(l->sat_thr < s0)) {
+			pm1 = t32_awb_udiv(1000 * st->g1_w[z], l->area) & 0xffff;
+			pm0 = t32_awb_udiv(1000 * st->g0_w[z], l->area) & 0xffff;
+			if (!(l->sat_thr < pm0)) {
 				st->zstat[0][0][z] = 0;
 				st->zstat[0][1][z] = 0;
 				st->zw_raw[z] = 0;
@@ -286,7 +286,7 @@ static inline void t32_awb_lg_clear(struct t32_awb *a, const struct t32_awb_lg *
 				st->zs2[0][z] = 0;
 				st->zs2[1][z] = hw->lg_ba[z];
 			}
-			if (!(l->sat_thr < s1)) {
+			if (!(l->sat_thr < pm1)) {
 				st->zstat[1][0][z] = 0;
 				st->zstat[1][1][z] = 0;
 				st->zw_raw2[z] = 0;
@@ -462,8 +462,8 @@ static inline int t32_awb_lg_apply(struct t32_awb *a, struct t32_awb_lg *l)
 		st->lg_calm = 1;
 		return 1;
 	}
-	gr = (u32)t32_awb_fixdiv64(l->fp, l->one, l->out[0]);
-	gb = (u32)t32_awb_fixdiv64(l->fp, l->one, l->out[1]);
+	gr = (u32)t32_awb_fixdiv64(l->fp_bits, l->one, l->out[0]);
+	gb = (u32)t32_awb_fixdiv64(l->fp_bits, l->one, l->out[1]);
 	gr = (half + gr) >> os;
 	gb = (half + gb) >> os;
 	l->gain[0] = gr;

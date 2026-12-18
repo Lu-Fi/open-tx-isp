@@ -19,7 +19,7 @@ struct t33_blc_info {
 	u8 *sec;
 	u32 *ip;
 	u8 *cp;
-	u8 *sp;
+	u8 *sp_par;
 	u8 *ap;
 	u32 ipd[2];
 	u32 cpd[11];
@@ -198,11 +198,11 @@ static inline int t33_blc_init_ch(u32 ch, const u8 *isp, u8 *tparams, struct t33
 	b->sec = tparams + 17640;
 	b->ip = b->ipd;
 	b->cp = (u8 *)b->cpd;
-	b->sp = b->spd;
+	b->sp_par = b->spd;
 	b->ap = b->apd;
 	t33_blc_cpy((u8 *)b->ip, ops->ip0, 8);
 	t33_blc_cpy(b->cp, ops->cp0, 44);
-	t33_blc_cpy(b->sp, ops->sp0, 1);
+	t33_blc_cpy(b->sp_par, ops->sp0, 1);
 	t33_blc_cpy(b->ap, ops->ap0, 12);
 	b->ip[0] = t33_le32(isp + 928);
 	b->ip[1] = t33_le32(isp + 4) & 0x1f;

@@ -188,7 +188,7 @@ static inline void t32_ae_sensor_par_ctrls_update(const struct t32_ae_blk *b, co
 	u32 itmin = t32_ld32(T, T32_AET_IT_MIN), agmin = t32_ld32(T, T32_AET_AG_MIN);
 	u32 dgmin = t32_ld32(T, T32_AET_DG_MIN), itmax = t32_ld32(T, T32_AET_IT_MAX);
 	u32 agmax = t32_ld32(T, T32_AET_AG_MAX), dgmax = t32_ld32(T, T32_AET_DG_MAX);
-	u32 sh = t32_aei_frac(b), ra = t32_ld32(S, 56), rb = t32_ld32(S, 60), rc = t32_ld32(S, 64);
+	u32 sh = t32_aei_frac(b), ratio_raw = t32_ld32(S, 56), rb = t32_ld32(S, 60), rc = t32_ld32(S, 64);
 	int k;
 
 	if (t32_ld32(T, T32_AET_MODE) == 1)
@@ -222,9 +222,9 @@ static inline void t32_ae_sensor_par_ctrls_update(const struct t32_ae_blk *b, co
 		o->warn(705);
 		rb = 0x50001;
 	}
-	if (!ra)
-		ra = 0x190001;
-	t32_wr32(R, T32_AER_RATIO, t32_aei_ratio(o, sh, ra));
+	if (!ratio_raw)
+		ratio_raw = 0x190001;
+	t32_wr32(R, T32_AER_RATIO, t32_aei_ratio(o, sh, ratio_raw));
 	t32_wr32(R, T32_AER_RATIO + 4, t32_aei_ratio(o, sh, rb));
 	t32_wr32(R, T32_AER_RATIO + 8, t32_aei_ratio(o, sh, rc));
 	t32_wr32(T, T32_AET_RATIO_A, ((rc << 1) & 0xffff0000U) + 2);

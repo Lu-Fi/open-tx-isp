@@ -63,7 +63,7 @@ static inline void t32_aef_decide(u8 *p, const u8 *q, u8 *r, u32 *ev, const stru
 {
 	t32_aef_s32 m[15][9], v[15], nlim = (t32_aef_s32)t32_ld32(q, 8), tq = (t32_aef_s32)t32_ld32(q, 4);
 	t32_aef_s32 n2 = (t32_aef_s32)t32_ld32(q, 12), mx, mn, thr, d, ntq = (t32_aef_s32)(0U - (u32)tq);
-	u32 val[15], idx[15], k, j, i, flag, w0, t1, t2, c, sum;
+	u32 val[15], idx[15], k, j, i, flag, w0, hits, hits_need, c, sum;
 
 	for (k = 0; k < 9; k++) {
 		for (j = 0; j < 15; j++) {
@@ -99,17 +99,17 @@ static inline void t32_aef_decide(u8 *p, const u8 *q, u8 *r, u32 *ev, const stru
 	}
 	thr = (t32_aef_s32)((u32)((t32_aef_s32)(sum - (u32)mn - (u32)mx) / 256) + 6) / 13;
 	/* history entries within the tolerance of their neighbour (and ev[0] of the new value) */
-	t1 = 0;
+	hits = 0;
 	for (c = 0; (t32_aef_s32)c < n2 - 2; c = (c + 1) & 0xff) {
 		d = (t32_aef_s32)(ev[c + 1] - ev[c]);
 		if (!(tq < d))
-			t1 += !(d < ntq);
+			hits += !(d < ntq);
 	}
 	d = (t32_aef_s32)(ev[0] - (u32)thr);
 	if (!(tq < d))
-		t1 += !(d < ntq);
-	t2 = (u32)n2 - 1;
-	if (t1 != t2) {
+		hits += !(d < ntq);
+	hits_need = (u32)n2 - 1;
+	if (hits != hits_need) {
 		/* the history shifts up, the new value enters at 0 */
 		for (c = ((u32)n2 - 2) & 0xff; c; c = (c - 1) & 0xff)
 			ev[c] = ev[c - 1];

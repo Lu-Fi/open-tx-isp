@@ -275,7 +275,7 @@ static inline int t32_tx_sc_hv_flip(u32 ch, u32 isp, u32 ctrl)
 static inline int t32_tx_sc_hlc_blc(u32 ch, u32 ctrl)
 {
 	u32 m[24], s[24];
-	u8 *s8 = (u8 *)s, *m8 = (u8 *)m;
+	u8 *s_bytes = (u8 *)s, *m8 = (u8 *)m;
 	int r;
 
 	t32_tx_sc_in(m, ctrl, 8, "tx_isp_ae_hlc_or_blc_s_attr", 1370);
@@ -287,18 +287,18 @@ static inline int t32_tx_sc_hlc_blc(u32 ch, u32 ctrl)
 	if (m[0] == 0) {
 		s[0] = 1;
 		s[2] = 1;
-		s8[4] = 0;
-		s8[12] = 0;
+		s_bytes[4] = 0;
+		s_bytes[12] = 0;
 	} else if (m[0] == 1) {
 		s[2] = 1;
 		s[0] = 3;
-		s8[4] = m8[4];
-		s8[12] = 0;
+		s_bytes[4] = m8[4];
+		s_bytes[12] = 0;
 	} else if (m[0] == 2) {
 		s[2] = 3;
 		s[0] = 1;
-		s8[4] = 0;
-		s8[12] = m8[4];
+		s_bytes[4] = 0;
+		s_bytes[12] = m8[4];
 	} else {
 		t32_tx_os_isp_printf(1, "[ %s:%d ] HBLC_Mode=%d\n", "tx_isp_ae_hlc_or_blc_s_attr", 1395, m[0]);
 	}
