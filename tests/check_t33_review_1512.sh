@@ -11,6 +11,10 @@
 #    open sets closed (ispcore_activate_module event 0x4000000), the last close idle (ispcore_slake_module
 #    0x4000001), isp_core_tunning_open (0x73a8) -1 unless closed (no second opener), the ioctl (0xae48) -1 unless
 #    open, the release (0x7330) closed; frame channel REQBUFS and release run under f->op, the table under f->lock;
+#  - #1516: DQBUF reads ts / seq inside f->lock; the misc devices are registered after t32_hw_init (vendor
+#    tx_isp_probe registers /dev/tx-isp after the subdevice probes) and deregistered first; MEMORY_MALLOC answers
+#    -ENOMEM above the page allocator's largest order (vendor failed kmalloc -> -12) instead of a WARN;
+#    the AE-histogram interrupt kicks the T32 per-frame work only on T32 (T33L proc: 0 runs, vendor has none);
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
 [ -f "$d/t32/tx_isp_t32_hw.c" ] || { echo "usage: $0 [driver]" >&2; exit 2; }
@@ -78,6 +82,32 @@ run() {		# run <driver dir>: prints the findings, returns their number
 	l=$(echo "$B" | first 'mutex_lock(&f->op);'); a=$(echo "$B" | first 'f->nbufs = 0;')
 	[ "$l" -gt 0 ] && [ "$a" -gt "$l" ] && [ "$(echo "$B" | first 'mutex_unlock(&f->op);')" -gt "$a" ] && ! echo "$B" | grep -q 't32_fs_streamoff(f);' ||
 		{ echo "check_t33_review_1512: #1514 frame channel release not under f->op"; n=$((n + 1)); }
+	# #1516 item 4: DQBUF ts / seq inside the lock
+	B=$(fbody "$F" t32_fs_dqbuf)
+	u=$(echo "$B" | grep -n 'spin_unlock_irqrestore(&f->lock, flags);' | tail -1 | cut -d: -f1)
+	for x in 'w[5] = b->ts.tv_sec;' 'w[6] = b->ts.tv_usec;' 'w[11] = b->seq;'; do
+		l=$(echo "$B" | first "$x")
+		{ [ "$l" -gt 0 ] && [ "$l" -lt "${u:-0}" ]; } || { echo "check_t33_review_1512: #1516 DQBUF reads $x after the unlock"; n=$((n + 1)); }
+	done
+	# #1516 item 6: devices after the hardware, removed first
+	B=$(fbody "$C" tx_isp_t32_core_init)
+	h=$(echo "$B" | first 'ret = t32_hw_init();'); sl=$(echo "$B" | first 'ret = t32_snapldc_init();')
+	for x in 'ret = misc_register(&t32_isp_misc);' 'ret = misc_register(&t32_m0_misc);' 'ret = misc_register(&t32_ivdc_misc);' 'ret = t32_fs_register();'; do
+		l=$(echo "$B" | first "$x")
+		{ [ "$h" -gt 0 ] && [ "$l" -gt "$sl" ] && [ "$sl" -gt "$h" ]; } || { echo "check_t33_review_1512: #1516 $x not after the hardware init"; n=$((n + 1)); }
+	done
+	fbody "$F" t32_fs_init | grep -q 'misc_register' && { echo "check_t33_review_1512: #1516 t32_fs_init registers the frame channels"; n=$((n + 1)); }
+	B=$(fbody "$C" tx_isp_t32_core_exit)
+	l=$(echo "$B" | first 't32_fs_deregister();'); a=$(echo "$B" | first 't32_fs_stop_all();')
+	[ "$l" -gt 0 ] && [ "$a" -gt "$l" ] && [ "$(echo "$B" | first 'misc_deregister(&t32_isp_misc);')" -lt "$a" ] ||
+		{ echo "check_t33_review_1512: #1516 devices not removed first at exit"; n=$((n + 1)); }
+	# #1516 item 7: no order beyond the allocator
+	[ "$(grep -cE 'if \(get_order\((max_t\(u32, bi->size, T33_MEM_MIN_BYTES\)|bi->size)\) >= MAX_ORDER\)' "$C")" = 2 ] ||
+		{ echo "check_t33_review_1512: #1516 MEMORY_MALLOC without the MAX_ORDER check (both variants)"; n=$((n + 1)); }
+	# #1516 item 8: no T32 per-frame kick on T33
+	B=$(fbody "$D/t32/tx_isp_t32_hw.c" t32_isp_irq)
+	echo "$B" | awk '/^#ifndef TX_ISP_T33$/{k=1} /^#ifdef TX_ISP_T33$/{k=0} /^#endif/{k=0} /t32_pf_kick\(\);/{ if (k) ok++; else bad++ } END{exit !(ok == 1 && !bad)}' ||
+		{ echo "check_t33_review_1512: #1516 t32_pf_kick in the T33 interrupt path"; n=$((n + 1)); }
 	return $n
 }
 run "$d"; fail=$?
@@ -112,6 +142,17 @@ t32/tx_isp_t32_fs.c|/case T32_IOC_FS_REQBUFS:/,/case T32_IOC_FS_QBUF:/s/t32_fs_s
 t32/tx_isp_t32_fs.c|/case T32_IOC_FS_REQBUFS:/,/case T32_IOC_FS_QBUF:/{/^		v = rq\[0\] \&\& t32_ivdc_direct(f->ch);$/,/^		spin_unlock_irqrestore(&f->lock, flags);$/{/spin_lock_irqsave/d}}
 t32/tx_isp_t32_fs.c|/^static int t32_fs_release/,/^}/{/mutex_lock(&f->op);/d}
 t32/tx_isp_t32_fs.c|/^static int t32_fs_release/,/^}/s/t32_fs_streamoff_locked(f);/t32_fs_streamoff(f);/
+t32/tx_isp_t32_fs.c|/^	\/\* #1516: inside the lock/,/^	w\[11\] = b->seq;$/{/^	w\[11\] = b->seq;$/d};/^	w\[3\] = T32_BUF_FLAG_TS_MONO | T32_BUF_FLAG_DONE;$/a\	w[11] = b->seq;
+t32/tx_isp_t32_fs.c|/^	\/\* #1516: inside the lock/,/^	w\[11\] = b->seq;$/{/^	w\[5\] = b->ts.tv_sec;$/d};/^	w\[3\] = T32_BUF_FLAG_TS_MONO | T32_BUF_FLAG_DONE;$/a\	w[5] = b->ts.tv_sec;
+t32/tx_isp_t32_core.c|/^	t32_clks_probe();$/a\	ret = misc_register(\&t32_isp_misc);
+t32/tx_isp_t32_core.c|/^	ret = t32_fs_register();$/d;/^	ret = t32_fs_init();$/a\	ret = t32_fs_register();
+t32/tx_isp_t32_fs.c|/^		f->misc.fops = &t32_fs_fops;$/a\		misc_register(\&f->misc);
+t32/tx_isp_t32_core.c|/^	\/\* #1516: the devices first/,/^	misc_deregister(&t32_isp_misc);$/{/^	misc_deregister(&t32_isp_misc);$/d};/^	t32_fs_exit();$/a\	misc_deregister(\&t32_isp_misc);
+t32/tx_isp_t32_core.c|/^	\/\* #1516: the devices first/,/^	misc_deregister(&t32_isp_misc);$/{/^	t32_fs_deregister();$/d}
+t32/tx_isp_t32_core.c|/^	if (get_order(bi->size) >= MAX_ORDER)/,+1d
+t32/tx_isp_t32_core.c|/^	if (get_order(max_t(u32, bi->size, T33_MEM_MIN_BYTES)) >= MAX_ORDER)$/,+1d
+t32/tx_isp_t32_hw.c|/^		t32_bringup_ae_kick();$/a\		t32_pf_kick();
+t32/tx_isp_t32_hw.c|/^		t32_pf_kick();$/d
 MUT
 	echo "check_t33_review_1512: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1

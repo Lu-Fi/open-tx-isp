@@ -315,13 +315,14 @@ static int t32_fs_dqbuf(struct t32_fchan *f, u32 *w)
 	b = &f->buf[i];
 	b->state = f->direct && f->streaming ? BUF_HW : BUF_IDLE;	/* direct: queued again */
 	memcpy(w, b->w, sizeof(b->w));
+	/* #1516: inside the lock; a direct buffer is BUF_HW again and the IVDC interrupt may stamp it */
+	w[5] = b->ts.tv_sec;
+	w[6] = b->ts.tv_usec;
+	w[11] = b->seq;
 	spin_unlock_irqrestore(&f->lock, flags);
 	w[0] = i;
 	w[2] = 0;
 	w[3] = T32_BUF_FLAG_TS_MONO | T32_BUF_FLAG_DONE;
-	w[5] = b->ts.tv_sec;
-	w[6] = b->ts.tv_usec;
-	w[11] = b->seq;
 	w[15] = t32_core_sensor_fps();
 	w[20] = 2;
 	w[22] = t32_dq_frame_type(f->direct);	/* 3 = IVDC in direct mode (vendor; libimp then encodes from the IVDC, #414) */
@@ -656,9 +657,10 @@ void t32_fs_show(struct seq_file *m)
 			   fchan[c].unmatched, fchan[c].drops);
 }
 
+/* channel state only; the devices appear in t32_fs_register, after the hardware is set up (#1516) */
 int t32_fs_init(void)
 {
-	int c, ret;
+	int c;
 
 	for (c = 0; c < T32_MSCA_CHANNELS; c++) {
 		struct t32_fchan *f = &fchan[c];
@@ -673,7 +675,16 @@ int t32_fs_init(void)
 		f->misc.minor = MISC_DYNAMIC_MINOR;
 		f->misc.name = f->name;
 		f->misc.fops = &t32_fs_fops;
-		ret = misc_register(&f->misc);
+	}
+	return 0;
+}
+
+int t32_fs_register(void)
+{
+	int c, ret;
+
+	for (c = 0; c < T32_MSCA_CHANNELS; c++) {
+		ret = misc_register(&fchan[c].misc);
 		if (ret) {
 			while (--c >= 0)
 				misc_deregister(&fchan[c].misc);
@@ -683,11 +694,15 @@ int t32_fs_init(void)
 	return 0;
 }
 
-void t32_fs_exit(void)
+void t32_fs_deregister(void)
 {
 	int c;
 
-	t32_fs_stop_all();
 	for (c = 0; c < T32_MSCA_CHANNELS; c++)
 		misc_deregister(&fchan[c].misc);
+}
+
+void t32_fs_exit(void)
+{
+	t32_fs_stop_all();
 }

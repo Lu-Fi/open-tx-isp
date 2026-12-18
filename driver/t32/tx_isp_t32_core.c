@@ -448,6 +448,13 @@ static int t32_malloc(struct t32_buf_info *bi)
 
 	if (!bi->size || bi->size > (16U << 20))
 		return -EINVAL;
+	/*
+	 * #1516: above the largest block the page allocator gives (order MAX_ORDER - 1, 4 MiB here) the answer is
+	 * the vendor's failed private_kmalloc (T33 tx_isp_unlocked_ioctl 0x19084 -> -12 at 0x19080), without the
+	 * allocator's order WARN backtrace.
+	 */
+	if (get_order(max_t(u32, bi->size, T33_MEM_MIN_BYTES)) >= MAX_ORDER)
+		return -ENOMEM;
 	list_for_each_entry(a, &core.allocs, node) {
 		n++;
 		if (!slot && !a->used)
@@ -529,6 +536,8 @@ static int t32_malloc(struct t32_buf_info *bi)
 
 	if (!bi->size || bi->size > (16U << 20))
 		return -EINVAL;
+	if (get_order(bi->size) >= MAX_ORDER)	/* #1516: -ENOMEM like a failed vendor kmalloc, no WARN */
+		return -ENOMEM;
 	a = kzalloc(sizeof(*a), GFP_KERNEL);
 	if (!a)
 		return -ENOMEM;
@@ -2449,6 +2458,19 @@ static const struct file_operations t32_proc_fops = {
 
 /* ------------------------------------------------------------------ */
 
+static void t32_core_proc_exit(void)
+{
+#ifdef TX_ISP_T33
+	t33_tisp_proc_exit();
+#endif
+	if (core.proc) {
+		remove_proc_entry("isp-m0", core.proc);
+		remove_proc_entry("isp-w02", core.proc);
+		proc_remove(core.proc);
+		core.proc = NULL;
+	}
+}
+
 int tx_isp_t32_core_init(void)
 {
 	int ret, i;
@@ -2458,17 +2480,6 @@ int tx_isp_t32_core_init(void)
 	t32_srbc_dump("load");
 
 	t32_clks_probe();
-	ret = misc_register(&t32_isp_misc);
-	if (ret) {
-		t32_clks_put();
-		return ret;
-	}
-	ret = misc_register(&t32_m0_misc);
-	if (ret)
-		goto err_m0;
-	ret = misc_register(&t32_ivdc_misc);
-	if (ret)
-		goto err_ivdc;
 	ret = t32_fs_init();
 	if (ret)
 		goto err_fc;
@@ -2495,17 +2506,40 @@ int tx_isp_t32_core_init(void)
 	if (t33_tisp_proc_init())	/* the vendor tisp debug view (#589) */
 		pr_warn(T32_SOC_DRV ": /proc/tisp not created\n");
 #endif
+	/*
+	 * #1516: the devices last, as the vendor tx_isp_probe registers /dev/tx-isp (0x19f80) after the subdevice
+	 * platform devices (register maps, interrupts) and creates the nodes after it: an open + ioctl of a client
+	 * polling for the device while the module loads no longer runs on isp_base == NULL.
+	 */
+	ret = misc_register(&t32_isp_misc);
+	if (ret)
+		goto err_isp;
+	ret = misc_register(&t32_m0_misc);
+	if (ret)
+		goto err_m0;
+	ret = misc_register(&t32_ivdc_misc);
+	if (ret)
+		goto err_ivdc;
+	ret = t32_fs_register();
+	if (ret)
+		goto err_fs;
 	pr_info(T32_SOC_DRV ": open driver loaded (S3: 3 channels, sensor fps, no tisp) (memopt %u)\n", isp_memopt);
 	return 0;
 
-err_hw:
-	t32_fs_exit();
-err_fc:
+err_fs:
 	misc_deregister(&t32_ivdc_misc);
 err_ivdc:
 	misc_deregister(&t32_m0_misc);
 err_m0:
 	misc_deregister(&t32_isp_misc);
+err_isp:
+	t32_core_proc_exit();
+	t32_snapldc_exit();
+	t32_ivdc_exit();
+	t32_hw_exit();
+err_hw:
+	t32_fs_exit();
+err_fc:
 	t32_clks_put();
 	return ret;
 }
@@ -2514,6 +2548,11 @@ void tx_isp_t32_core_exit(void)
 {
 	int i;
 
+	/* #1516: the devices first (they appeared last) */
+	t32_fs_deregister();
+	misc_deregister(&t32_ivdc_misc);
+	misc_deregister(&t32_m0_misc);
+	misc_deregister(&t32_isp_misc);
 	t32_fs_stop_all();
 	mutex_lock(&core.lock);
 	for (i = 0; i < T32_MAX_VI; i++) {
@@ -2523,14 +2562,7 @@ void tx_isp_t32_core_exit(void)
 	}
 	t32_free_all();
 	mutex_unlock(&core.lock);
-#ifdef TX_ISP_T33
-	t33_tisp_proc_exit();
-#endif
-	if (core.proc) {
-		remove_proc_entry("isp-m0", core.proc);
-		remove_proc_entry("isp-w02", core.proc);
-		proc_remove(core.proc);
-	}
+	t32_core_proc_exit();
 	t32_snapldc_exit();
 	t32_ivdc_exit();
 	t32_hw_exit();
@@ -2540,8 +2572,5 @@ void tx_isp_t32_core_exit(void)
 	t33_bin_prev = t33_bin_cur = NULL;
 #endif
 	t32_fs_exit();
-	misc_deregister(&t32_ivdc_misc);
-	misc_deregister(&t32_m0_misc);
-	misc_deregister(&t32_isp_misc);
 	t32_clks_put();
 }

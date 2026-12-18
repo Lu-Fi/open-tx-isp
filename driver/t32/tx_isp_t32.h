@@ -298,6 +298,8 @@ bool t32_afgsm_gsm_api_set(u32 ch, const u8 *scratch);
 /* tx_isp_t32_fs.c */
 struct seq_file;
 int t32_fs_init(void);
+int t32_fs_register(void);
+void t32_fs_deregister(void);
 void t32_fs_exit(void);
 void t32_fs_stop_all(void);
 void t32_fs_done_irq(u32 done);
