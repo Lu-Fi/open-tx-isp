@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_t40_wrappers_1525.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1525 #1526)
+# check_t40_wrappers_1525.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1525 #1526 #1527)
 # Source guard: the T40 private_* tail-call wrappers and the tisp_* AE stubs forward to their targets like the stock
 # tx-isp-t40.ko (jr t9 to i2c_new_device / i2c_unregister_device / __mutex_init / __init_waitqueue_head /
 # tisp_ae_get_tgain / tisp_ae_api_{set,get}_step), and the probe callers pass the objects.
@@ -31,6 +31,10 @@ need('tisp_g_ae_step', r'return tisp_ae_api_get_step\(a0,', 'must forward to tis
 need('tisp_ae_get_tgain', r'ch \? tisp_ae_sec_ctrls_storage : tisp_ae_main_ctrls_storage[^\n]*\n[^\n]*\n[^\n]*\*out = c\[10\]', 'tgain = ctrls word 10 of the channel')
 need('tisp_ae_api_set_step', r'st\[0\] = in\[0\];.*st\[1\] = in\[1\];', 'both step halfwords')
 need('tisp_ae_api_get_step', r'out\[0\] = st\[0\];.*out\[1\] = st\[1\];', 'both step halfwords')
+need('func_gauss_local', r't40_adr_gauss_local\(arg1, t40_adr_gauss_old, \(const int16_t \*\)prm\);', '#1527: must compute the weights (stock 0x56fd0), not return 0')
+for dead in ('tisp_adr_sec_init', 'subsection_up'):
+    if re.search(r'^[a-z0-9_]+ ' + dead + r'\(', s, re.M):
+        print('check_t40_wrappers_1525: %s is callerless (stock 0x57c44 / 0x5a2d0) and stays removed' % dead); bad = 1
 # no argument-less call of the init wrappers (a0 would be whatever the register holds)
 for w in ('private_raw_mutex_init', 'private_init_waitqueue_head'):
     if re.search(r'\b' + w + r'\(\s*\)\s*;', s):
@@ -51,7 +55,7 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/return tisp_ae_api_get_step(a0,/return 0 + (a0,/' 's/\*out = c\[10\];/*out = c[9];/' \
 		's/st\[1\] = in\[1\];/st[1] = in[0];/' 's/i2c_unregister_device((struct i2c_client \*)client);/(void)client;/' \
 		's/return (int32_t)(uintptr_t)i2c_new_device(.*/return 0;/' \
-		's/private_init_waitqueue_head((wait_queue_head_t \*)(s0_1->vb2_queue + 0x20c));/private_init_waitqueue_head();/'; do
+		's/t40_adr_gauss_local(arg1, t40_adr_gauss_old,/(void)(arg1, t40_adr_gauss_old,/' 's/^int32_t tisp_lsc_deinit(/int32_t tisp_adr_sec_init(uint32_t a, uint32_t b) { return 0; }\nint32_t tisp_lsc_deinit(/' 's/private_init_waitqueue_head((wait_queue_head_t \*)(s0_1->vb2_queue + 0x20c));/private_init_waitqueue_head();/'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_wrappers_1525: mutation did not apply: $m"; fail=1
 		elif run "$t" >/dev/null 2>&1; then echo "check_t40_wrappers_1525: mutant survived: $m"; fail=1; fi
