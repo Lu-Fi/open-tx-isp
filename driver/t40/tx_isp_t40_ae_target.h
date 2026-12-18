@@ -231,11 +231,11 @@ static inline uint32_t t40_aet_ev_q10(uint32_t it, uint32_t again_q10, uint32_t 
  * OEM tisp_ae_long_tune2 target: t0 at the current EV, then the target at the EV the step aims at
  * (EV x t0 / luma, l.304-374).  *ev_aim (optional) gets that EV (Q10).
  */
-static inline uint32_t t40_aet_aim(uint32_t ev_q10, uint32_t t0, uint32_t luma)
+static inline uint32_t t40_aet_aim(uint32_t ev_q10, uint32_t target, uint32_t luma)
 {
 	if (!luma)
 		luma = 1;
-	return t40_aet_mul32(T40_AET_Q, ev_q10, t40_aet_div32(T40_AET_Q, (t0 & 0xffffU) << T40_AET_Q, luma << T40_AET_Q));
+	return t40_aet_mul32(T40_AET_Q, ev_q10, t40_aet_div32(T40_AET_Q, (target & 0xffffU) << T40_AET_Q, luma << T40_AET_Q));
 }
 
 static inline uint32_t t40_aet_target(const uint32_t *evl, const uint32_t *tgl, uint32_t ev_q10, uint32_t luma,

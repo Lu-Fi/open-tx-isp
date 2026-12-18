@@ -45,8 +45,9 @@ need=[(fops('t40_isp_vic_frd_fops'), r'\.write = t40_isp_vic_cmd_set,', 'isp-w02
       (b, r'memcpy\(t40_vic_dir_buf, buf \+ 4, count - 5\);', 'dir copy (count - 5)'),
       (b, r'if \(count > 0x43\)', 'dir length limit 0x43'),
       (b, r'kfree\(\(void \*\)\(uintptr_t\)va\);[\s\S]*isp_free_buffer\(pa\);', 'mode 0/1 buffers released'),
-      (me, r'uint32_t fmt = \(uint8_t\)arg6, num = arg4, pa = arg5;', 'vic_mdma_enable stack args 5..7 = frames, DMA address, format byte'),
-      (me, r'slot = a0 \+ a1 \* 0x60;', 'vic_mdma_enable slot = vic + vinum * 0x60 (byte offset)'),
+      (me, r'uint32_t fmt = \(uint8_t\)fmt_arg, num = buf_num, pa = buf_phys;', 'vic_mdma_enable stack args 5..7 = frames, DMA address, format byte'),
+      (me, r'slot = vic_addr \+ index \* T40_VIC_SLOT_STRIDE;', 'vic_mdma_enable slot = vic + vinum * 0x60 (byte offset)'),
+      (src, r'\n#define T40_VIC_SLOT_STRIDE +0x60\n', 'vic_mdma_enable slot stride 0x60'),
       (me, r'uint32_t line = fmt == 7 \? w : w << 1;', 'vic_mdma_enable line NV12 w / RAW16 w * 2'),
       (me, r'r\[0x31c / 4\] = pa \+ 2 \* p;[\s\S]*r\[0x31c / 4\] = pa \+ p;', 'vic_mdma_enable ring WDR / linear'),
       (me, r'r\[0x300 / 4\] = \(num < 8 \? num << 16 \| 0x80000020U : 0x80080020U\) \| fmt;', 'vic_mdma_enable 0x300 enable word'),
@@ -90,7 +91,7 @@ for m in 's/    .write = t40_isp_vic_cmd_set,.*//' \
 	 's/            ctl \&= ~(1U << 13);//' \
 	 's/loops == 1 ? 0x4441 : 0x4440/loops == 1 ? 0x4440 : 0x4441/' \
 	 's/for (tries = 0; tries < 50; tries++)/for (;;)/' \
-	 's/uint32_t fmt = (uint8_t)arg6, num = arg4, pa = arg5;/uint32_t fmt = 0, num = arg4, pa = arg5;/' \
+	 's/uint32_t fmt = (uint8_t)fmt_arg, num = buf_num, pa = buf_phys;/uint32_t fmt = 0, num = buf_num, pa = buf_phys;/' \
 	 's/r\[0x300 \/ 4\] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;/r[0x300 \/ 4] = 0x80080020U | fmt;/' \
 	 's/uint8_t reserved_completion\[0x2a0 - 0x26c\];/uint8_t reserved_completion[0x288 - 0x26c];/' \
 	 's/"%s\/snap%d.%s", t40_vic_dir_buf, nv12 ? i : loops - 1 + i \* 2,/"%s\/snap%d.%s", t40_vic_dir_buf, i,/' \

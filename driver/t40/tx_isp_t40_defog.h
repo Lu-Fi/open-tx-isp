@@ -777,11 +777,11 @@ static int32_t t40_dfg_isr(void)
 }
 
 /* event 4 (OEM tisp_defog_main_process) */
-static int32_t t40_dfg_process(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
+static int32_t t40_dfg_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
 {
 	struct t40_dfg_ctx *c = t40_dfg;
 
-	(void)a0; (void)a1; (void)a2; (void)a3; (void)a4;
+	(void)ev0; (void)ev1; (void)ev2; (void)ev3; (void)ev4;
 	if (!c)
 		return 0;
 	t40_dfg_update_levels(c);

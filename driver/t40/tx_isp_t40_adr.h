@@ -1514,33 +1514,33 @@ static int32_t t40_adr_isr(void)
 }
 
 /* event 2 (OEM tisp_adr_main_process) */
-static int32_t t40_adr_process(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
+static int32_t t40_adr_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
 {
 	struct t40_adr_ctx *c = t40_adr;
-	uint32_t t0, t1;
+	uint32_t prof_start, prof_now;
 
-	(void)a0; (void)a1; (void)a2; (void)a3; (void)a4;
+	(void)ev0; (void)ev1; (void)ev2; (void)ev3; (void)ev4;
 	if (!c)
 		return 0;
 	mutex_lock(&t40_adr_lock);
-	ADR_PROF_T(t0);
+	ADR_PROF_T(prof_start);
 	if (t40_adr_frames < 0x10000)
 		t40_adr_frames++;
-	ADR_PROF_T(t1);
+	ADR_PROF_T(prof_now);
 	t40_adr_stat_calc(c);
-	ADR_PROF_ADD(0, t1);
-	ADR_PROF_T(t1);
+	ADR_PROF_ADD(0, prof_now);
+	ADR_PROF_T(prof_now);
 	t40_adr_ev_func(c);
-	ADR_PROF_ADD(1, t1);
+	ADR_PROF_ADD(1, prof_now);
 	if (t40_adr_tgain_changed == 1)	/* OEM tiziano_adr_tgain_func: nothing uses the gain yet */
 		t40_adr_tgain_changed = 0;
-	ADR_PROF_T(t1);
+	ADR_PROF_T(prof_now);
 	t40_adr_algorithm(c);
-	ADR_PROF_ADD(2, t1);
-	ADR_PROF_T(t1);
+	ADR_PROF_ADD(2, prof_now);
+	ADR_PROF_T(prof_now);
 	t40_adr_write_curves(c);
-	ADR_PROF_ADD(3, t1);
-	ADR_PROF_ADD(4, t0);
+	ADR_PROF_ADD(3, prof_now);
+	ADR_PROF_ADD(4, prof_start);
 	mutex_unlock(&t40_adr_lock);
 	return 0;
 }

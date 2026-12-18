@@ -69,15 +69,15 @@ static uint32_t t40_awb_ctd_div64(uint32_t p, uint64_t num, uint64_t den)
 
 /* ISPAWBInterpolation1 (OEM 0x17c00): linear interpolation of raw table values s0/s1 (shifted by fraction here)
  * between the raw knots x0/x1 for the Q(fraction) position v.  Result is Q(fraction). */
-int64_t ISPAWBInterpolation1(uint32_t p, uint32_t f, uint32_t v, uint32_t x0, uint32_t x1, uint32_t s0, uint32_t s1)
+int64_t ISPAWBInterpolation1(uint32_t p, uint32_t f, uint32_t v, uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1)
 {
     uint32_t dx = (x1 - x0) << f, dv = v - (x0 << f), r;
-    if (s1 >= s0) {
-        r = t40_awb_ctd_div(p, t40_awb_ctd_mul2(p, (s1 - s0) << f, dv), dx);
-        return (s0 << f) + r;
+    if (y1 >= y0) {
+        r = t40_awb_ctd_div(p, t40_awb_ctd_mul2(p, (y1 - y0) << f, dv), dx);
+        return (y0 << f) + r;
     }
-    r = t40_awb_ctd_div(p, t40_awb_ctd_mul2(p, (s0 - s1) << f, dv), dx);
-    return (s0 << f) - r;
+    r = t40_awb_ctd_div(p, t40_awb_ctd_mul2(p, (y0 - y1) << f, dv), dx);
+    return (y0 << f) - r;
 }
 
 /* ISPAWBInterpolation2 (OEM 0x17cb4): same, but w0/w1 are already Q(fraction) values. */
@@ -148,9 +148,9 @@ static uint32_t t40_awb_ctd_mired_to_ct(uint32_t f, uint32_t mired_q)
 }
 
 /* Tiziano_Awb_Ct_Cal (OEM 0x17e04): CT from the mired surface for the Q(fraction) means r, b; writes *out[11]. */
-int64_t Tiziano_Awb_Ct_Cal(uintptr_t a0, uint32_t r, uint32_t b)
+int64_t Tiziano_Awb_Ct_Cal(uintptr_t out_addr, uint32_t r, uint32_t b)
 {
-    const uint32_t *out = (const uint32_t *)a0;
+    const uint32_t *out = (const uint32_t *)out_addr;
     const uint16_t *pf = (const uint16_t *)(uintptr_t)out[13];
     const uint32_t *x = (const uint32_t *)(uintptr_t)out[6], *y = (const uint32_t *)(uintptr_t)out[7];
     const uint32_t *mired = (const uint32_t *)(uintptr_t)out[8];
@@ -186,10 +186,10 @@ static uint32_t t40_awb_ctd_lut(const uint16_t *lut, uint32_t d)
 
 /* Tiziano_Awb_Ct_Detect_GrayWorld_mode (OEM 0x1813c): gray-world estimate over the ratio half `mode`
  * (0 = first, 1 = second, 225 words apart per plane).  Runs only while flags[0] == 1 and out[14][mode] == 1. */
-int64_t Tiziano_Awb_Ct_Detect_GrayWorld_mode(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uint32_t mode)
+int64_t Tiziano_Awb_Ct_Detect_GrayWorld_mode(uintptr_t ratios_addr, uint32_t unused, uintptr_t out_addr, uintptr_t gains_addr, uintptr_t flags_addr, uint32_t mode)
 {
-    const uint32_t *ratios = (const uint32_t *)a0, *out = (const uint32_t *)a2;
-    uint32_t *gains = (uint32_t *)a3, *flags = (uint32_t *)a4;
+    const uint32_t *ratios = (const uint32_t *)ratios_addr, *out = (const uint32_t *)out_addr;
+    uint32_t *gains = (uint32_t *)gains_addr, *flags = (uint32_t *)flags_addr;
     const uint16_t *modes = (const uint16_t *)(uintptr_t)out[14], *pf = (const uint16_t *)(uintptr_t)out[13];
     const uint16_t *o5 = (const uint16_t *)(uintptr_t)out[5];
     const uint32_t *x = (const uint32_t *)(uintptr_t)out[6], *y = (const uint32_t *)(uintptr_t)out[7];
@@ -201,7 +201,7 @@ int64_t Tiziano_Awb_Ct_Detect_GrayWorld_mode(uintptr_t a0, uint32_t a1, uintptr_
     const uint32_t *red = ratios + mode * 450, *blue = red + 225;
     uint64_t sum_r = 0, sum_b = 0, sum_w = 0;
     uint32_t r, c, mean_r, mean_b;
-    (void)a1;
+    (void)unused;
     if (mode > 1 || modes[mode] != 1 || flags[0] != 1) return 0;
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
         uint32_t w = r * 15 + c, sp = (uint32_t)spatial[w] << p;
@@ -244,12 +244,12 @@ int64_t Tiziano_Awb_Ct_Detect_GrayWorld_mode(uintptr_t a0, uint32_t a1, uintptr_
 }
 
 /* Tiziano_Awb_Ct_Detect_GrayWorld (OEM 0x1888c): gray-world 0 then 1, each gated by out[14][0]/[1] == 1. */
-uint32_t Tiziano_Awb_Ct_Detect_GrayWorld(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4)
+uint32_t Tiziano_Awb_Ct_Detect_GrayWorld(uintptr_t ratios_addr, uint32_t unused, uintptr_t out_addr, uintptr_t gains_addr, uintptr_t flags_addr)
 {
-    const uint32_t *out = (const uint32_t *)a2;
+    const uint32_t *out = (const uint32_t *)out_addr;
     const uint16_t *modes = (const uint16_t *)(uintptr_t)out[14];
-    if (modes[0] == 1) (void)Tiziano_Awb_Ct_Detect_GrayWorld_mode(a0, a1, a2, a3, a4, 0);
-    if (modes[1] == 1) (void)Tiziano_Awb_Ct_Detect_GrayWorld_mode(a0, a1, a2, a3, a4, 1);
+    if (modes[0] == 1) (void)Tiziano_Awb_Ct_Detect_GrayWorld_mode(ratios_addr, unused, out_addr, gains_addr, flags_addr, 0);
+    if (modes[1] == 1) (void)Tiziano_Awb_Ct_Detect_GrayWorld_mode(ratios_addr, unused, out_addr, gains_addr, flags_addr, 1);
     return 0;
 }
 
@@ -475,9 +475,9 @@ static void t40_awb_ctd_clusters(const uint32_t *out, uint32_t rows, uint32_t co
 
 static unsigned int regtrace_t40_awb_ctd_calls, regtrace_t40_awb_ctd_valid;
 
-int64_t tisp_awb_ct_detect(uintptr_t a0, uintptr_t a1, uint32_t a2)
+int64_t tisp_awb_ct_detect(uintptr_t out_addr, uintptr_t gains_addr, uint32_t flags_addr)
 {
-    uint32_t *out = (uint32_t *)a0, *gains = (uint32_t *)a1, *flags = (uint32_t *)(uintptr_t)a2;
+    uint32_t *out = (uint32_t *)out_addr, *gains = (uint32_t *)gains_addr, *flags = (uint32_t *)(uintptr_t)flags_addr;
     const uint16_t *modes, *pf, *o5, *inc, *exc, *lut, *sred, *sblue;
     const uint32_t *x, *y, *surf, *mired, *knots, *prior, *refp, *cprm, *radius, *sat, *cnt;
     const uint8_t *spatial, *ncent, *smode;
@@ -678,7 +678,7 @@ int64_t tisp_awb_ct_detect(uintptr_t a0, uintptr_t a1, uint32_t a2)
             }
         }
     }
-    ct = (uint32_t)Tiziano_Awb_Ct_Cal(a0, mean_r, mean_b);
+    ct = (uint32_t)Tiziano_Awb_Ct_Cal(out_addr, mean_r, mean_b);
     gains[0] = mean_r; gains[1] = mean_b;
     flags[0] = flags[1] = 0;
     for (k = 0, i = 0; i < count; i++) k += cnt[i] != 0;

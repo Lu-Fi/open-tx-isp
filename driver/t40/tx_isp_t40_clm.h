@@ -100,10 +100,10 @@ static void t40_clm_blend(struct t40_clm *c, uint32_t lo8, uint32_t hi8, uint32_
 	}
 }
 
-static void t40_clm_copy(struct t40_clm *c, uint32_t t8, uint32_t t16)
+static void t40_clm_copy(struct t40_clm *c, uint32_t tail_off, uint32_t head_off)
 {
-	memcpy(c->real + 2100U, c->params + t8, 1050U);
-	memcpy(c->real, c->params + t16, 2100U);
+	memcpy(c->real + 2100U, c->params + tail_off, 1050U);
+	memcpy(c->real, c->params + head_off, 2100U);
 }
 
 /* OEM tisp_clm_ct_interp(sensor, ct, force): 0 = LUT image rebuilt, 1 = unchanged, -1 = CT outside the zone (state kept) */

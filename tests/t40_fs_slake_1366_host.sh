@@ -10,7 +10,7 @@ W=$(mktemp -d); trap 'rm -rf $W' EXIT
 python3 - "$SRC" "$W/fn.inc" <<'PY'
 import re, sys
 src = open(sys.argv[1], errors="replace").read().split("\n")
-idx = [k for k, l in enumerate(src) if re.match(r"^int32_t fs_slake_module\(uintptr_t a0\)$", l)]
+idx = [k for k, l in enumerate(src) if re.match(r"^int32_t fs_slake_module\(uintptr_t fs_addr\)$", l)]
 assert len(idx) == 1
 j = idx[0]
 while src[j] != "}": j += 1

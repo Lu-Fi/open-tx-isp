@@ -23,7 +23,7 @@ run() {  # $1 = source file
 	body "$1" 'int32_t tisp_s_module_ratio_attr(uint32_t ratio_bank, uintptr_t attr_addr)' |
 		grep -qE '^ +int pret = tisp_s_dpc_ratio\(ratio_bank\);$' ||
 		{ echo "check_t40_ratio_contrast_1409: module ratio entry 3 does not call tisp_s_dpc_ratio"; return 1; }
-	body "$1" 'int32_t tisp_s_dpc_ratio(uint32_t a0)' |
+	body "$1" 'int32_t tisp_s_dpc_ratio(uint32_t sec)' |
 		grep -qF 'return t40_dpc_ratio(*(uint32_t *)(t + 856) ? t[860] : 128);' ||
 		{ echo "check_t40_ratio_contrast_1409: tisp_s_dpc_ratio does not apply the dpc ratio entry"; return 1; }
 	b=$(body "$1" 'int32_t tisp_s_fixed_contrast_attr(uintptr_t bank, uintptr_t range_bytes)')
