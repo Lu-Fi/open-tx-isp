@@ -40,6 +40,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T23 `mbus_to_bayer_write` (`driver/t23/tx_isp_t23_core.c`) was a broken jump-table lift (called a word of the format string). It is not dead (the #1173 `ispcore_interrupt_service_routine` calls it), so it is rewritten as the vendor switch (`tx-isp-t23.ko` 0x6b74c): codes 12289..12308 index the 20-entry table at `.rodata` 0x1924 and call `system_reg_write(8, pattern)` (patterns 1,2,1,1,1,1,1,1,2,2,1,3,0,3,0,3,2,0,3,0 read from the vendor table); other codes log the vendor message.
 - Guard `tests/check_delift_1518_1519.sh` (+7 mutants; the pre-fix sources fail it). check-soc-wt: T40 only `isp_main_pre_frame_dequeue` and `private_schedule_hrtimeout` differ (1263 SAME); T23 only `mbus_to_bayer_write` differs. No device run.
 
+## 2026-12-18: T41 de-lift: 11 hard functions readable, bit-exact (openimp #539)
+
+- `driver/t41`: `tisp_wdr_long_ev_update`, `tisp_wdr_short_ev_update`, `ispcore_s_wdr_en`, `tisp_resume_all`, `tisp_suspend_all`, `tx_isp_fs_remove`, `isp_core_tunning_open`, `frame_channel_release`, `tx_isp_ivdc_show`, `sensor_set_mode`, `tx_isp_init`. Typed views and real names instead of register-named locals and raw offsets; frame_channel_release, ispcore_s_wdr_en, tx_isp_fs_remove and tx_isp_ivdc_show are structured C, sensor_set_mode and tx_isp_init keep the lift's block order with named labels and temporaries. No behaviour change: the compiled functions are identical to the previous build (check-soc 1485 SAME).
+
 ## 2026-12-18: T32 / T33 review lows: DQBUF stamp, device order, MEMORY_MALLOC order, T33 per-frame kick (openimp #1516)
 
 - `driver/t32/tx_isp_t32_fs.c` `t32_fs_dqbuf` (T32 and T33): ts / seq were read after `f->lock` was released; in IVDC direct mode the buffer is BUF_HW again and the IVDC frame interrupt could stamp it in between (seq / sec / usec of two frames in one answer). They are now copied inside the lock.
