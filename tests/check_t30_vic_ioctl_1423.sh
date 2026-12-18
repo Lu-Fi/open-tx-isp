@@ -46,9 +46,11 @@ EOF
   return 0; }
 run "$F" || exit 1
 if [ $mut = 1 ]; then
-  sed 's/return ret == -515 ? 0 : ret;/return ret;/' "$F" > $T/m1.c; run $T/m1.c >/dev/null && { echo "mutant 1 survived"; exit 1; }
-  sed 's/a1 = \*(int \*)arg;/a1 = 0;/' "$F" > $T/m2.c; run $T/m2.c >/dev/null && { echo "mutant 2 survived"; exit 1; }
-  sed 's/ops = sd->ops->sensor;/ops = sd->ops->core;/' "$F" > $T/m3.c; run $T/m3.c >/dev/null && { echo "mutant 3 survived"; exit 1; }
-  sed 's/notify((void \*)a0, 0x200000b/tx_isp_release_device((void *)a0, 0x200000b/' "$F" > $T/m4.c; run $T/m4.c >/dev/null && { echo "mutant 4 survived"; exit 1; }
+  # a mutant whose pattern no longer matches would "survive" as an identical copy (rename 4fc016047): refuse it
+  stale() { cmp -s "$F" "$1" && { echo "mutant pattern stale: $1"; exit 1; }; return 0; }
+  sed 's/return ret == -515 ? 0 : ret;/return ret;/' "$F" > $T/m1.c; stale $T/m1.c; run $T/m1.c >/dev/null && { echo "mutant 1 survived"; exit 1; }
+  sed 's/cb_arg = \*(int \*)arg;/cb_arg = 0;/' "$F" > $T/m2.c; stale $T/m2.c; run $T/m2.c >/dev/null && { echo "mutant 2 survived"; exit 1; }
+  sed 's/ops = sd->ops->sensor;/ops = sd->ops->core;/' "$F" > $T/m3.c; stale $T/m3.c; run $T/m3.c >/dev/null && { echo "mutant 3 survived"; exit 1; }
+  sed 's/notify((void \*)core, 0x200000b/tx_isp_release_device((void *)core, 0x200000b/' "$F" > $T/m4.c; stale $T/m4.c; run $T/m4.c >/dev/null && { echo "mutant 4 survived"; exit 1; }
 fi
 echo "t30_vic_ioctl_1423: ok"
