@@ -29880,48 +29880,41 @@ vic_core_ops_ioctl0x5c:
 /* OEM: vin_s_stream */
 int vin_s_stream(struct tx_isp_subdev *sd, int enable)
 {
-	uint32_t old_state;
-	struct tx_isp_subdev *state_sd;
-	void *sensor;
-	void *ops;
-	uintptr_t s_stream;
-	int32_t *ret;
-	uint32_t new_state;
-
 	/*
-	 * The state word at +0xf4 is read and compared with 4, but both outcomes
-	 * reach the same code; the compiled object keeps no load of it. The
-	 * shape is kept because it determines the OEM register allocation.
+	 * openimp #1523 (stock 0x3b24): nothing to do when the VIN already is in the
+	 * requested state (+0xf4: 4 = streaming); a missing sensor video op is
+	 * -ENOIOCTLCMD (-515).  The lift had no state test, called the video-ops
+	 * pointer itself and returned 0 for the missing op.
 	 */
-	old_state = *(uint32_t *)((char *)sd + 0xf4);
-	if (enable != 0)
-		state_sd = sd;
-	else if (old_state == 4)
-		state_sd = sd;
+	uint32_t state = *(uint32_t *)((char *)sd + 0xf4);
+	void *sensor;
+	void *video;
+	int (*s_stream)(void *, int);
+	int ret;
+
+	if (enable != 0) {
+		if (state == 4)
+			return 0;
+	} else if (state != 4) {
+		return 0;
+	}
 
 	/* Active sensor at +0xe4; without one only the state word is updated. */
 	sensor = *(void **)((char *)sd + 0xe4);
-	if (sensor == NULL)
-		goto update_state;
+	if (sensor != NULL) {
+		/* sensor ops at +0xc4, video ops at ops+4, s_stream = video word 0 */
+		video = *(void **)(*(char **)((char *)sensor + 0xc4) + 4);
+		if (video == NULL)
+			return -515;
+		s_stream = *(int (**)(void *, int))video;
+		if (s_stream == NULL)
+			return -515;
+		ret = s_stream(sensor, enable);
+		if (ret != 0)
+			return ret;
+	}
 
-	/* Sensor callback table at +0xc4, stream callback in its word at +4. */
-	ops = (void *)*(uint32_t *)((char *)sensor + 0xc4);
-	if (ops == NULL)
-		return 0;
-	s_stream = *(uintptr_t *)((char *)ops + 4);
-	if (s_stream == 0)
-		return 0;
-
-	ret = (int32_t *)((int32_t (*)(void *, int))s_stream)(sensor, enable);
-	if (ret == NULL)
-		goto update_state;
-	return (int)ret;
-
-update_state:
-	new_state = 4;
-	if (enable == 0)
-		new_state = 3;
-	*(uint32_t *)((char *)state_sd + 0xf4) = new_state;
+	*(uint32_t *)((char *)sd + 0xf4) = enable != 0 ? 4 : 3;
 	return 0;
 }
 
