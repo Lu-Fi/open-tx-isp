@@ -55186,136 +55186,28 @@ int32_t tisp_tstp_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000063cc0 origin=fragment_seed original=tisp_tstp_reg_cfg */
+#include "tx_isp_t41_tstp.h"
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000063cc0 origin=hand original=tisp_tstp_reg_cfg */
+/*
+ * T41-TSTP (openimp #1520): hand translation of the stock tisp_tstp_reg_cfg (tx-isp-t41.ko a7149dfe
+ * 0x63d00): the 31 pipeline-top writes of main_tstp are t41_tstp_regs() (tx_isp_t41_tstp.h, checked
+ * against the stock code by tests/t41_tstp_1520); the last write is the stock tail call
+ * (0x64108 jr.hb t9 = system_reg_write), whose result is returned.  The lifted body passed a stale
+ * a1 to 22 of the writes (every lwl/lwr word and +0x10/+0x20 got the a1 of the previous call) and
+ * dropped the and of reg 0x60004 (same lift defect as T40 #142).  Like stock, the block is not
+ * checked for NULL.
+ */
 int32_t tisp_tstp_reg_cfg(void)
 {
-    uint32_t local_14 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *local_28 = 0;
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    const uint8_t *p = (const uint8_t *)(uintptr_t)main_tstp;
+    uint32_t reg[T41_TSTP_NREGS], val[T41_TSTP_NREGS];
+    unsigned int i, n;
+    int32_t ret = 0;
 
-    s4 = 458752;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(393216, a1);
-
-    v1 = *(uint32_t *)((char *)((char *)&main_tstp));
-    s3 = 7340032;
-    s2 = 393216;
-    v0 = *(uint16_t *)((char *)v1 + 6);
-    a0 = *(uint16_t *)((char *)v1 + 8);
-    a1 = *(uint16_t *)((char *)v1 + 4);
-    v0 = (uintptr_t)v0 << 4;
-    a0 = (uintptr_t)a0 << 8;
-    a0 = (uintptr_t)a0 & 3840;
-    v0 = (uintptr_t)v0 & 255;
-    v0 = (uintptr_t)v0 | (uintptr_t)a0;
-    a1 = a1 & 15;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint16_t *)((char *)v1 + 10);
-    a0 = (uintptr_t)s2 + 4;
-    s5 = 16711680;
-    a1 = a1 << 12;
-    a1 = a1 & 4096;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint16_t *)((char *)v1 + 12);
-    a1 = a1 << 16;
-    a1 = a1 & (uintptr_t)s4;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint16_t *)((char *)v1 + 14);
-    a1 = a1 << 20;
-    a1 = a1 & s3;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint16_t *)((char *)v1 + 16);
-    v1 = 16777216;
-    a1 = a1 << 24;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)v0 | (a1 & (uintptr_t)v1)); /* jalr target resolved by relocation; value = v0 | (a1 & 0x1000000): the lift lost the delay-slot `and a1, a1, v1` and the argument (#189) */
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 8, (*(uint8_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 18)) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 24)) << 24) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 20)) << 8 & 65535) | (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 22)) << 16) & s5));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 12, (*(uint8_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 26)) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 32)) << 24) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 28)) << 8 & 65535) | (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 30)) << 16) & s5));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 16, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 20, ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 40)) << 8 & 3840) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 42)) << 12 & 4096) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 38) & 15) | (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 44)) << 16) & (uintptr_t)s4) | (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 46)) << 20) & s3));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 32, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 36, ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 54)) << 8 & 3840) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 56)) << 12 & 4096) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 52) & 15) | (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 58)) << 16) & (uintptr_t)s4) | (((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 60)) << 20) & s3));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 40, ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 64)) << 4 & 48) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 66)) << 8 & 768) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 62) & 1));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 48, ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 70)) << 4 & 16) | ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 72)) << 8 & 256) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 68) & 1));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 64, ((*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 76)) << 4 & 48) | (*(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 74) & 7));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 80, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 84, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 88, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 92, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 96, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 100, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 104, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 108, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 112, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 116, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 120, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 124, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 128, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 132, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 136, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 140, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 144, *(uint16_t *)((char *)(*(uint32_t *)((char *)(uintptr_t)&main_tstp)) + 142) & 3);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 160, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 164, a1);
-
-    v0 = *(uint32_t *)((char *)((char *)&main_tstp));
-    s5 = local_28;
-    a1 = *(uint16_t *)((char *)v0 + 152);
-    s4 = local_24;
-    s3 = local_20;
-    t9 = s0;
-    a0 = (uintptr_t)s2 + 168;
-    s0 = local_14;
-    s2 = local_1c;
-    a1 = a1 & 3;
-
-    /* vendor asm, translated below (#1418 checked): 64108:	03200408 	jr.hb	t9 */
-
-    /* vendor asm, translated below (#1418 checked): 6410c:	27bd0030 	addiu	sp,sp,48 */
-
-    /* stock tail call: *(regbase + 0x600a8) = main_tstp[0x26 words].u16 & 3 (system_reg_write(0x600a8, ...)); the lift dropped
-     * the `jr t9` (#189) */
-    system_reg_write(393216 + 168, (*(uint16_t *)((char *)(uintptr_t)main_tstp + 152)) & 3);
-    return 0;
+    n = t41_tstp_regs(p, reg, val);
+    for (i = 0; i < n; i++)
+        ret = system_reg_write(reg[i], val[i]);
+    return ret;
 }
 
 /* Halfword fields of the object referenced by the main_tstp pointer word (offsets per OEM code). */
