@@ -53,7 +53,7 @@ static inline void t33_tmo_wcopy(u32 *v, u32 dst, u32 src, u32 nbytes)
 /* func_tmo_ic_para_update */
 static inline void t33_tmo_ic_para(u32 *v)
 {
-	u32 a0, a1, t;
+	u32 span_a, span_b, t;
 
 	t33_tmo_wcopy(v, 1400, 32, 48);
 	t33_tmo_wcopy(v, 1472, 104, 4);
@@ -80,17 +80,17 @@ static inline void t33_tmo_ic_para(u32 *v)
 	t33_tmo_wcopy(v, 1816, 448, 804);
 	if ((int)v[362] < 128)
 		v[362] = 128;
-	a1 = 1U << (v[25] & 31);
-	a0 = 1U << (v[21] & 31);
-	v[367] = a1 + v[366];
-	v[363] = a0 + v[362];
+	span_b = 1U << (v[25] & 31);
+	span_a = 1U << (v[21] & 31);
+	v[367] = span_b + v[366];
+	v[363] = span_a + v[362];
 	if ((int)v[367] >= 4096) {
 		v[367] = 4095;
-		v[366] = 4095 - a1;
+		v[366] = 4095 - span_b;
 	}
 	if ((int)v[363] >= 0x10000) {
 		v[363] = 0xffff;
-		v[362] = 0xffff - a0;
+		v[362] = 0xffff - span_a;
 	}
 	t = v[363] - 128;
 	if ((int)t < (int)v[365])

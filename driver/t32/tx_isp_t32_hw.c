@@ -293,7 +293,7 @@ static void t32_vic_count(u32 s0, u32 s1)
 
 static irqreturn_t t32_isp_irq(int irq, void *dev)
 {
-	u32 sta, done, s2, msca, s3, s4, s5 = 0;
+	u32 sta, done, sta2, msca, sta3, sta4, sta5 = 0;
 
 	sta = isp_rd(T32_INT_STA);
 	done = isp_rd(T32_CHDONE_STA);
@@ -303,36 +303,36 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	 * before #393 -> on the T33 silicon an interrupt storm and
 	 * "irq 37: nobody cared" right after the first frame.
 	 */
-	s2 = isp_rd(T32_INT2_STA);
+	sta2 = isp_rd(T32_INT2_STA);
 	msca = isp_rd(T32_MSCADONE_STA);
-	s3 = isp_rd(T32_INT3_STA);
-	s4 = isp_rd(T32_INT4_STA);
+	sta3 = isp_rd(T32_INT3_STA);
+	sta4 = isp_rd(T32_INT4_STA);
 	if (T32_SOC_LIST_IRQ)
-		s5 = isp_rd(T32_INT5_STA);
-	if (!(sta | done | s2 | msca | s3 | s4 | s5))
+		sta5 = isp_rd(T32_INT5_STA);
+	if (!(sta | done | sta2 | msca | sta3 | sta4 | sta5))
 		return IRQ_NONE;
 #ifndef TX_ISP_T33
 	t32_irq_or[0] |= sta;
 	t32_irq_or[1] |= done;
-	t32_irq_or[2] |= s2;
+	t32_irq_or[2] |= sta2;
 	t32_irq_or[3] |= msca;
-	t32_irq_or[4] |= s3;
-	t32_irq_or[5] |= s5;
-	t32_irq_or[6] |= s4;
+	t32_irq_or[4] |= sta3;
+	t32_irq_or[5] |= sta5;
+	t32_irq_or[6] |= sta4;
 #endif
 	isp_wr(T32_INT_CLR, sta);
 	isp_wr(T32_CHDONE_CLR, done);
-	if (s2)
-		isp_wr(T32_INT2_STA - 4, s2);
+	if (sta2)
+		isp_wr(T32_INT2_STA - 4, sta2);
 #ifdef TX_ISP_T33
-	if (s2)		/* vendor: error status acknowledged, then the TMO overflow process (#1498) */
+	if (sta2)		/* vendor: error status acknowledged, then the TMO overflow process (#1498) */
 		t33_tmo_overflow();
 #endif
 	isp_wr(T32_MSCADONE_CLR, msca);
-	isp_wr(T32_INT3_CLR, s3);
+	isp_wr(T32_INT3_CLR, sta3);
 	if (T32_SOC_LIST_IRQ)
-		isp_wr(T32_INT5_CLR, s5);
-	isp_wr(T32_INT4_CLR, s4);
+		isp_wr(T32_INT5_CLR, sta5);
+	isp_wr(T32_INT4_CLR, sta4);
 #ifdef TX_ISP_T33
 	isp_wr(T32_RDMA_IRQ_CLR, 0);
 #else
@@ -342,11 +342,11 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	 * register list: bit 17 clears bit 17 of 0x22014 (list 49, the stream-on / LSC
 	 * list).  Writing 0 here left 0x22014 = 0x20000 forever (openimp #852).
 	 */
-	isp_wr(T32_RDMA_IRQ_CLR, s4);
+	isp_wr(T32_RDMA_IRQ_CLR, sta4);
 #endif
 	t32_hw_stats.isp_irqs++;
 #ifdef TX_ISP_T33
-	t33_tisp_count_isp(sta, done, s2, msca, s3, s5, s4);	/* /proc/tisp counters (#589) */
+	t33_tisp_count_isp(sta, done, sta2, msca, sta3, sta5, sta4);	/* /proc/tisp counters (#589) */
 #endif
 	if (sta & 1) {
 		t32_hw_stats.frame_ends++;
@@ -442,8 +442,8 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	if (done)
 		t32_fs_done_irq(done);
 #ifdef TX_ISP_T33
-	if ((msca & 1) || (s3 & 0x10))	/* bits 32 / 68: RAW snapshot WDMA (openimp #491) */
-		t32_snap_isp_irq(msca, s3);
+	if ((msca & 1) || (sta3 & 0x10))	/* bits 32 / 68: RAW snapshot WDMA (openimp #491) */
+		t32_snap_isp_irq(msca, sta3);
 #endif
 #ifdef TX_ISP_T33
 	if (msca)			/* system irqs 38..56: tisp_*_t33_frame_done_interrupt */
@@ -523,46 +523,46 @@ static void t32_vic_err_restart(void)
 
 static irqreturn_t t32_vic_irq(int irq, void *dev)
 {
-	u32 s0 = readl(isp_base + T32_VIC_BASE(0) + T32_VIC_INT_STA);
-	u32 s1 = readl(isp_base + T32_VIC_BASE(0) + T32_VIC_INT_STA2);
-	u32 t0 = readl(isp_base + T32_VIC_BASE(1) + T32_VIC_INT_STA);
-	u32 t1 = readl(isp_base + T32_VIC_BASE(1) + T32_VIC_INT_STA2);
+	u32 vic0_sta = readl(isp_base + T32_VIC_BASE(0) + T32_VIC_INT_STA);
+	u32 vic0_sta2 = readl(isp_base + T32_VIC_BASE(0) + T32_VIC_INT_STA2);
+	u32 vic1_sta = readl(isp_base + T32_VIC_BASE(1) + T32_VIC_INT_STA);
+	u32 vic1_sta2 = readl(isp_base + T32_VIC_BASE(1) + T32_VIC_INT_STA2);
 
-	if (!(s0 | s1 | t0 | t1))
+	if (!(vic0_sta | vic0_sta2 | vic1_sta | vic1_sta2))
 		return IRQ_NONE;
 	/* both VICs share the line; the vendor clears both each time */
-	writel(s0, isp_base + T32_VIC_BASE(0) + T32_VIC_INT_CLR);
-	writel(s1, isp_base + T32_VIC_BASE(0) + T32_VIC_INT_CLR2);
-	writel(t0, isp_base + T32_VIC_BASE(1) + T32_VIC_INT_CLR);
-	writel(t1, isp_base + T32_VIC_BASE(1) + T32_VIC_INT_CLR2);
+	writel(vic0_sta, isp_base + T32_VIC_BASE(0) + T32_VIC_INT_CLR);
+	writel(vic0_sta2, isp_base + T32_VIC_BASE(0) + T32_VIC_INT_CLR2);
+	writel(vic1_sta, isp_base + T32_VIC_BASE(1) + T32_VIC_INT_CLR);
+	writel(vic1_sta2, isp_base + T32_VIC_BASE(1) + T32_VIC_INT_CLR2);
 	t32_hw_stats.vic_irqs++;
 #ifdef TX_ISP_T33
-	t33_tisp_count_vic(0, s0, s1);	/* /proc/tisp VIC counters (#589) */
-	t33_tisp_count_vic(1, t0, t1);
+	t33_tisp_count_vic(0, vic0_sta, vic0_sta2);	/* /proc/tisp VIC counters (#589) */
+	t33_tisp_count_vic(1, vic1_sta, vic1_sta2);
 #else
-	t32_vic_or[0] |= s0;
-	t32_vic_or[1] |= s1;
-	t32_vic_or[2] |= t0;
-	t32_vic_or[3] |= t1;
-	t32_vic_count(s0, s1);
-	if (ACCESS_ONCE(t32_vic_on) && (s0 & 0xffffff00U))	/* vendor: per VIC channel, one-channel VIC (#897) */
+	t32_vic_or[0] |= vic0_sta;
+	t32_vic_or[1] |= vic0_sta2;
+	t32_vic_or[2] |= vic1_sta;
+	t32_vic_or[3] |= vic1_sta2;
+	t32_vic_count(vic0_sta, vic0_sta2);
+	if (ACCESS_ONCE(t32_vic_on) && (vic0_sta & 0xffffff00U))	/* vendor: per VIC channel, one-channel VIC (#897) */
 		t32_vic_err_restart();
-	if (ACCESS_ONCE(t32_vic_on) && (t0 & 0xffffff00U))
+	if (ACCESS_ONCE(t32_vic_on) && (vic1_sta & 0xffffff00U))
 		t32_vic_err_restart();
 #endif
-	t33_vic_hold_tick(s0);		/* the sensor flip's VIC hold (T33 #669, T32 #689) */
+	t33_vic_hold_tick(vic0_sta);		/* the sensor flip's VIC hold (T33 #669, T32 #689) */
 #ifdef TX_ISP_T33
 	/* vendor isp_vic_interrupt_service_routine 0x289c..0x2a2c: VIC 0 frame start, frame index 0 -> fs_work0 */
-	if ((s0 & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))
+	if ((vic0_sta & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))
 		t33_aec_frame_start();	/* the queued sensor exposure, expo_fs 1 (openimp #1333) */
 #endif
 #ifndef TX_ISP_T33
 	/* vendor isp_vic_interrupt_service_routine 0x1eb0..0x1f48: VIC 0 frame start, frame index 0 -> fs_work_comp */
-	if ((s0 & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))
+	if ((vic0_sta & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))
 		t32_aec_frame_start();	/* the queued sensor exposure (openimp #1327) */
 	/* RAW snapshot through the VIC's MDMA (vendor lib_tisp_vic_intp_handle, openimp #491) */
-	t32_snap_vic_irq(0, s0, s1);
-	t32_snap_vic_irq(1, t0, t1);
+	t32_snap_vic_irq(0, vic0_sta, vic0_sta2);
+	t32_snap_vic_irq(1, vic1_sta, vic1_sta2);
 #endif
 	return IRQ_HANDLED;
 }
@@ -1874,9 +1874,9 @@ static u32 t33_mdns_v[T33_MDNS_WORDS];
 #define tispTopRefresh t33_top_refresh	/* the vendor name of the TOP refresh state (tx_isp_t33_top.h) */
 #include "tx_isp_t33_bst.h"
 
-static int t33_tmo_fd_wr(u32 ch, u32 blk, u32 reg, u32 a3)
+static int t33_tmo_fd_wr(u32 ch, u32 blk, u32 reg, u32 val)
 {
-	return tisp_reg_write_t33(ch, blk, reg, a3);
+	return tisp_reg_write_t33(ch, blk, reg, val);
 }
 
 /* tisp_rcfg_module_cfg_trig: run the list at this frame end (the dirty refresh below, no list runs here) */
@@ -3847,9 +3847,9 @@ static int t33_g14e_csc_api_set(u32 ch, u32 buf_addr)
 	return 0;
 }
 
-static int t33_g14e_csc_api_get(u32 ch, u32 a1)
+static int t33_g14e_csc_api_get(u32 ch, u32 attr)
 {
-	return t33_csc_api_get(csc_para, ch, (u8 *)(unsigned long)a1);
+	return t33_csc_api_get(csc_para, ch, (u8 *)(unsigned long)attr);
 }
 
 static int t33_g14e_clm_calc(u32 ch)
@@ -6418,7 +6418,7 @@ u32 t33_msca_soff_waits, t33_msca_soff_timeouts, t33_msca_soff_last_ms, t33_msca
  */
 int t32_hw_msca_stop_wait(int ch)
 {
-	unsigned long t0 = jiffies;
+	unsigned long t_start = jiffies;
 	u32 n;
 
 	for (n = T32_SOFF_WAIT_MS; n; n--) {
@@ -6431,7 +6431,7 @@ int t32_hw_msca_stop_wait(int ch)
 		msleep(1);
 	}
 	t33_msca_soff_waits++;
-	t33_msca_soff_last_ms = jiffies_to_msecs(jiffies - t0);
+	t33_msca_soff_last_ms = jiffies_to_msecs(jiffies - t_start);
 	if (!n) {
 		t33_msca_soff_timeouts++;
 		isp_printf(1, "CH%d Streamoff Timeout !!!\n", ch);

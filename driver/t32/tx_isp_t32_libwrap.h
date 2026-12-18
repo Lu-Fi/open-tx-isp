@@ -125,10 +125,10 @@ static inline u32 t32_api_ev_alloc_calc(const struct t32_lib_hooks *h, u32 ch)
 	return h->ae_ev_alloc_calc(h->ctx, ch & 0xff);
 }
 
-static inline u32 t32_lce_self_light_correct_global(const struct t32_lib_hooks *h, u32 a0, u32 a1, u32 a2,
-						    u32 a3, u32 a4)
+static inline u32 t32_lce_self_light_correct_global(const struct t32_lib_hooks *h, u32 ch, u32 par1, u32 par2,
+						    u32 par3, u32 par4)
 {
-	return h->lce_correct_local(h->ctx, a0, a1, a2, a3, a4);
+	return h->lce_correct_local(h->ctx, ch, par1, par2, par3, par4);
 }
 
 static inline u32 t32_lib_get_ipc_output_pos(const struct t32_lib_hooks *h)
@@ -148,9 +148,9 @@ static inline u32 t32_lib_empty(void)
 	return 0;
 }
 
-static inline u32 t32_ldc_cmd_set(u32 a0, u32 a1, u32 size)
+static inline u32 t32_ldc_cmd_set(u32 cmd, u32 data, u32 size)
 {
-	(void)a0; (void)a1;
+	(void)cmd; (void)data;
 	return size;
 }
 
@@ -228,10 +228,10 @@ static inline u32 t32_lib_tmo_strength_ctrl(const struct t32_lib_hooks *h, u32 c
 
 /* mem_set = t32_data_dd674 */
 static inline u32 t32_lib_set_isp_memory_space(const struct t32_lib_hooks *h, unsigned char *mem_set, u32 ch,
-					       u32 a1, u32 a2, u32 a3)
+					       u32 pa, u32 par2, u32 par3)
 {
 	*mem_set = 1;
-	return h->mdns_set_mem_cfg(h->ctx, ch & 0xff, a1, a2, a3);
+	return h->mdns_set_mem_cfg(h->ctx, ch & 0xff, pa, par2, par3);
 }
 
 /* mdns = t32_data_dc074, state = t32_data_dc284 */

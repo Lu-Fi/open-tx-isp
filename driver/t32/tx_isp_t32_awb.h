@@ -437,14 +437,14 @@ static inline unsigned int t32_awb_set_gain(struct t32_awb *a, struct t32_stats_
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
 	struct t32_awb_hw *hw = a->hw;
-	u32 fp = par->fp_shift, osh = par->out_shift & 31;
+	u32 fp_bits = par->fp_shift, osh = par->out_shift & 31;
 	u32 round = 1U << ((par->out_shift - 1) & 31);
 	u32 r, b, r_reg, b_reg, diff;
 	u16 r16, b16;
 	unsigned int n = 0;
 
-	r = (t32_awb_fixmul(fp, par->wb_r << osh, par->cal_r << ((fp - 10) & 31)) + round) >> osh;
-	b = (t32_awb_fixmul(fp, par->wb_b << osh, par->cal_b << ((fp - 10) & 31)) + round) >> osh;
+	r = (t32_awb_fixmul(fp_bits, par->wb_r << osh, par->cal_r << ((fp_bits - 10) & 31)) + round) >> osh;
+	b = (t32_awb_fixmul(fp_bits, par->wb_b << osh, par->cal_b << ((fp_bits - 10) & 31)) + round) >> osh;
 	r16 = (u16)r;
 	b16 = (u16)b;
 
@@ -730,7 +730,7 @@ static inline unsigned int t32_awb_spec_calculate(struct t32_awb *a, u32 (*rd)(v
 	static const u32 off_b[5] = { 3488, 3492, 3492, 3496, 3496 };
 	struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
-	u32 s5 = 0, s6 = 0, v_a, v_b, v_c, ctl;
+	u32 ratio_r = 0, ratio_b = 0, v_a, v_b, v_c, ctl;
 	unsigned int n = 0, k;
 
 	memcpy(st->spec_flags, par->raw + 5704, 10);
@@ -742,18 +742,18 @@ static inline unsigned int t32_awb_spec_calculate(struct t32_awb *a, u32 (*rd)(v
 		v_b = rd(rdp, 0x16194);
 		v_c = rd(rdp, 0x16198);
 		if (v_b) {
-			s5 = (v_a << 8) / v_b;
-			s6 = (v_c << 8) / v_b;
+			ratio_r = (v_a << 8) / v_b;
+			ratio_b = (v_c << 8) / v_b;
 		}
-		par->spec_r[0] = (u16)s5;
-		par->spec_b[0] = (u16)s6;
+		par->spec_r[0] = (u16)ratio_r;
+		par->spec_b[0] = (u16)ratio_b;
 		if (par->spec_en == 1) {
-			w[n].reg = 0x16090; w[n++].val = (u32)par->spec_r[1] << 16 | (s5 & 0xffff);
+			w[n].reg = 0x16090; w[n++].val = (u32)par->spec_r[1] << 16 | (ratio_r & 0xffff);
 			w[n].reg = 0x160a4; w[n++].val = t32_awb_u32at(par->raw, 3480);
 			ctl = (u32)st->spec_flags[0] << 16 | par->spec_ctl;
 		} else {
-			st->spec_r0 = t32_awb_calibrate(s5, par->cal_r);
-			st->spec_b0 = t32_awb_calibrate(s6, par->cal_b);
+			st->spec_r0 = t32_awb_calibrate(ratio_r, par->cal_r);
+			st->spec_b0 = t32_awb_calibrate(ratio_b, par->cal_b);
 			ctl = par->spec_ctl;
 		}
 	} else {
@@ -774,8 +774,8 @@ static inline unsigned int t32_awb_spec_calculate(struct t32_awb *a, u32 (*rd)(v
 		v_b = rd(rdp, 0x16194);
 		v_c = rd(rdp, 0x16198);
 		if (v_b) {
-			s5 = (v_a << 8) / v_b;
-			s6 = (v_c << 8) / v_b;
+			ratio_r = (v_a << 8) / v_b;
+			ratio_b = (v_c << 8) / v_b;
 		}
 		slot = 0;
 		for (i = 1; i <= 5; i++) {
@@ -791,8 +791,8 @@ static inline unsigned int t32_awb_spec_calculate(struct t32_awb *a, u32 (*rd)(v
 		}
 		st->spec_ring = (int)slot;
 		par->raw[5704 + slot] = 1;
-		t32_awb_put16at(par->raw, 3460 + 2 * slot, s5);
-		t32_awb_put16at(par->raw, 3480 + 2 * slot, s6);
+		t32_awb_put16at(par->raw, 3460 + 2 * slot, ratio_r);
+		t32_awb_put16at(par->raw, 3480 + 2 * slot, ratio_b);
 	}
 
 	for (k = 0; k < 5; k++) {
@@ -869,8 +869,8 @@ static inline void t32_awb_get_statistics(struct t32_awb *a, const u32 *buf)
 		u32 rowz = (y << 5) & 0xffff;
 
 		for (x = 0; x < w; x++) {
-			u32 t1 = x & 3;
-			u32 b = (row_base + t1 * 6 + (x >> 2) * 26) & 0xffff;
+			u32 lane = x & 3;
+			u32 b = (row_base + lane * 6 + (x >> 2) * 26) & 0xffff;
 			const u32 *p = buf + b;
 			u32 z = (x + rowz) & 0xffff;
 			u32 sel;
@@ -887,7 +887,7 @@ static inline void t32_awb_get_statistics(struct t32_awb *a, const u32 *buf)
 			st->g0_n_b[z] = ((p[5] & 0xff) << 14) | (p[4] >> 18);
 			st->g0_p[z] = (p[5] >> 8) & 0x3fffff;
 			if (x < (w & ~3U)) {
-				switch (t1) {
+				switch (lane) {
 				case 0: sel = p[24]; break;
 				case 1: sel = p[18] >> 16; break;
 				case 2: sel = p[13]; break;
@@ -896,11 +896,11 @@ static inline void t32_awb_get_statistics(struct t32_awb *a, const u32 *buf)
 			} else {
 				u32 rest = (w - x) * 6;
 
-				if (t1 == 0)
+				if (lane == 0)
 					sel = buf[rest + b];
-				else if (t1 == 1)
+				else if (lane == 1)
 					sel = buf[rest + b] >> 16;
-				else if (t1 == 2)
+				else if (lane == 2)
 					sel = buf[b + ((w - x) * 24 + 4) / 4];
 				else
 					continue;

@@ -304,8 +304,8 @@ static inline void t32_lce_16bit_data_converge_simd(u32 gain, u32 lo, u32 hi, co
 static inline void t32_lce_16bit_data_converge_16bit_simd(u32 gain, u32 lo, u32 hi, const u8 *target, u8 *cur)
 {
 	unsigned int i;
-	u32 g = (u16)(s8)gain;
-	int l = (s8)lo, h = (s8)hi;
+	u32 g = (u16)(signed char)gain;
+	int l = (signed char)lo, h = (signed char)hi;
 
 	for (i = 0; i < 20; i++) {
 		int t = target[i], c = cur[i], d, r;
@@ -466,8 +466,8 @@ struct t32_lce_hm16_par {
 static inline void t32_lce_hist_method_16bit_simd(const u16 *hist, u16 *out, const struct t32_lce_hm16_par *p)
 {
 	u32 n = (p->n & 0xff) > 31 ? 31 : p->n & 0xff, c1 = p->c1 & 0xffff, c3 = p->c3 & 0xff, k8 = p->k8 & 0xff;	/* BEYOND VENDOR (#281) */
-	u32 ra = (p->a & 0xffff) * t32_lce_hm16_recip[n], rb = (p->b & 0xff) * t32_lce_hm16_recip[n];
-	u32 sa = (u32)((int)ra >> 10), sb = (u32)((int)rb >> 10);
+	u32 scale_a = (p->a & 0xffff) * t32_lce_hm16_recip[n], scale_b = (p->b & 0xff) * t32_lce_hm16_recip[n];
+	u32 step_a = (u32)((int)scale_a >> 10), step_b = (u32)((int)scale_b >> 10);
 	u32 a[32], b[32], bsum = 0, sum = 0, tot = 0, rem, i;
 	u16 m[32];
 	u16 buf[32];
@@ -476,8 +476,8 @@ static inline void t32_lce_hist_method_16bit_simd(const u16 *hist, u16 *out, con
 	for (i = 0; i < 32; i++) {
 		u32 x = i < n ? i : 31 - i;
 
-		a[i] = i == n ? p->e1 & 0xffff : c1 + sa * x;
-		b[i] = i == n ? p->e2 & 0xffff : c3 + sb * x;
+		a[i] = i == n ? p->e1 & 0xffff : c1 + step_a * x;
+		b[i] = i == n ? p->e2 & 0xffff : c3 + step_b * x;
 		bsum += b[i];
 	}
 	for (i = 0; i < 32; i++) {
@@ -752,16 +752,16 @@ static inline void t32_lce_hist_method32(const u32 *hist, u32 *out, const struct
 					 u32 sh_b, u32 sh_a)
 {
 	u32 n = p->n & 0xff, c1 = p->c1 & 0xffff, c3 = p->c3 & 0xff, k8 = p->k8 & 0xff;
-	u32 ra, rb, sa, sb;
+	u32 scale_a, scale_b, sa, sb;
 	u32 a[32], b[32], m[32], buf[32], bsum = 0, sum = 0, tot = 0, rem, i;
 	int h;
 
 	if (n > 46)
 		n = 46;
-	ra = (p->a & 0xffff) * t32_lce_hm_recip[n];
-	rb = (p->b & 0xff) * t32_lce_hm_recip[n];
-	sa = (u32)((int)ra >> 10);
-	sb = (u32)((int)rb >> 10);
+	scale_a = (p->a & 0xffff) * t32_lce_hm_recip[n];
+	scale_b = (p->b & 0xff) * t32_lce_hm_recip[n];
+	sa = (u32)((int)scale_a >> 10);
+	sb = (u32)((int)scale_b >> 10);
 	for (i = 0; i < n; i++) {
 		u32 av = c1 + sa * i, bv = c3 + sb * i;
 
@@ -862,7 +862,7 @@ static inline void t32_lce_thres_search_simd(const u16 hist[16][32], const u16 *
 	unsigned int k, i;
 
 	for (k = 0; k < 16; k++) {
-		u32 sum = 0, t0 = thr[0], t1 = thr[1], t2 = thr[2];
+		u32 sum = 0, thr0 = thr[0], thr1 = thr[1], thr2 = thr[2];
 
 		out0[k] = 8;
 		out1[k] = 16;
@@ -871,17 +871,17 @@ static inline void t32_lce_thres_search_simd(const u16 hist[16][32], const u16 *
 			sum += hist[k][i];
 			if (sum > 0xffff)
 				sum = 0xffff;
-			if (t0 <= sum) {
+			if (thr0 <= sum) {
 				out0[k] = (u8)i;
-				t0 = 0xffff;
+				thr0 = 0xffff;
 			}
-			if (t1 <= sum) {
+			if (thr1 <= sum) {
 				out1[k] = (u8)i;
-				t1 = 0xffff;
+				thr1 = 0xffff;
 			}
-			if (t2 <= sum) {
+			if (thr2 <= sum) {
 				out2[k] = (u8)i;
-				t2 = 0xffff;
+				thr2 = 0xffff;
 			}
 		}
 	}
@@ -1156,7 +1156,7 @@ static inline void t32_lce_t41_blk4(struct t32_lce_t41_st *st)
 	u32 j, i;
 
 	for (j = 0; j < 8; j++) {
-		u32 tile = s->tid[j], thr, ra, rb, sb = 0, sm = 0, tot = 0, rem, h, outv[32];
+		u32 tile = s->tid[j], thr, slope_a, slope_b, sb = 0, sm = 0, tot = 0, rem, h, outv[32];
 		u16 bins[32];
 
 		memcpy(bins, st->w + tile * 64, 64);
@@ -1165,8 +1165,8 @@ static inline void t32_lce_t41_blk4(struct t32_lce_t41_st *st)
 			s->thr[j] = par[230];
 		st->w[T32_LCE_T41_THR + tile] = (u8)s->thr[j];
 		thr = (u8)s->thr[j] & 31;
-		ra = (u32)((int)(par[235] * 8 * t32_lce_hm_recip[thr]) >> 10);
-		rb = (u32)((int)(par[237] * t32_lce_hm_recip[thr]) >> 10);
+		slope_a = (u32)((int)(par[235] * 8 * t32_lce_hm_recip[thr]) >> 10);
+		slope_b = (u32)((int)(par[237] * t32_lce_hm_recip[thr]) >> 10);
 		for (i = 0; i < 32; i++) {
 			u32 d = i < thr ? i : (i > thr ? 31 - i : 0);
 
@@ -1174,8 +1174,8 @@ static inline void t32_lce_t41_blk4(struct t32_lce_t41_st *st)
 				s->a[i] = (par[234] + par[235]) << 3;
 				s->b[i] = par[236] + par[237];
 			} else {
-				s->a[i] = ra * d + (par[234] << 3);
-				s->b[i] = rb * d + par[236];
+				s->a[i] = slope_a * d + (par[234] << 3);
+				s->b[i] = slope_b * d + par[236];
 			}
 			sb += s->b[i];
 		}
@@ -1280,7 +1280,7 @@ static inline void t32_lce_t41_blk7(struct t32_lce_t41_st *st)
 		}
 		if (st->mode != 4)
 			for (i = 0; i < 20; i++)
-				row[i] = t32_lce_t41_limit(row[i], prev[i], (s8)par[119], (s8)par[120], (s8)par[121]);
+				row[i] = t32_lce_t41_limit(row[i], prev[i], (signed char)par[119], (signed char)par[120], (signed char)par[121]);
 		memcpy(prev, row, 20);
 		for (i = 0; i < 20; i++) {
 			u32 x = st->a[i] + (128 - k) * row[i];

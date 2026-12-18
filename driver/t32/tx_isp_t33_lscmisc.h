@@ -76,12 +76,12 @@ static inline void t33_lsc_para_update_info(u32 *v)
 static inline void t33_lsc_mesh_check(int h, int w, int mh, int mw, u8 *rem_h, u8 *rem_w, u8 *rows,
 				      u8 *cols, u32 *cells, u8 *valid, u32 *stride)
 {
-	int a = (h >> 1) + (mh >> 1), b = (w >> 1) + (mw >> 1), ra, rb;
+	int a = (h >> 1) + (mh >> 1), b = (w >> 1) + (mw >> 1), mod_h, mod_w;
 
-	ra = a % mh;
-	rb = b % mw;
-	*rem_h = ra > 0 ? (u8)(mh - ra) : 0;
-	*rem_w = rb > 0 ? (u8)(mw - rb) : 0;
+	mod_h = a % mh;
+	mod_w = b % mw;
+	*rem_h = mod_h > 0 ? (u8)(mh - mod_h) : 0;
+	*rem_w = mod_w > 0 ? (u8)(mw - mod_w) : 0;
 	*cols = (u8)(((*rem_w != 0) + b / mw) * 2);
 	*rows = (u8)(((*rem_h != 0) + a / mh) * 2);
 	*cells = (u32)*rows * *cols;

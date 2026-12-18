@@ -167,7 +167,7 @@ static inline void t33_mdns_set_mem_cfg(u8 chn, u32 pa, const struct t33_mdns_me
 	u32 w = ip[12] | ip[13] << 8, h = ip[14] | ip[15] << 8;
 	u32 r = mi[8] | mi[9] << 8;
 	u32 mode = *e->cfg_mode, sw904 = t33_le32(e->init_par + 904);
-	u32 bytes, off, units, wl, st, s7;
+	u32 bytes, off, units, wl, st, uv_stride;
 
 	mi[16] = pa & 0xff;
 	mi[17] = pa >> 8 & 0xff;
@@ -192,10 +192,10 @@ static inline void t33_mdns_set_mem_cfg(u8 chn, u32 pa, const struct t33_mdns_me
 	ops->reg_write(chn, 15, mode ? 14 : 0xd054, st);
 	off += ((((h + 7) * st) >> 3) + 1023) >> 10 << 10;
 	if (mi[11] != 1) {
-		s7 = ((w >> 1) + 7) & 0xfff8;
+		uv_stride = ((w >> 1) + 7) & 0xfff8;
 		ops->reg_write(chn, 15, mode ? 15 : 0xd058, pa + off);
-		ops->reg_write(chn, 15, mode ? 16 : 0xd05c, s7);
-		off += (((h * s7) >> 1) + 1023) >> 10 << 10;
+		ops->reg_write(chn, 15, mode ? 16 : 0xd05c, uv_stride);
+		off += (((h * uv_stride) >> 1) + 1023) >> 10 << 10;
 	} else {
 		t33_mdns_mem_words(chn, mode, e->mdns_info[chn], ops);
 	}

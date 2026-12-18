@@ -78,7 +78,7 @@ enum {
 static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_mode, u32 ch, const u8 *buf)
 {
 	u32 s = buf[T33_R11E_SCL_BUF_SET], mode, a, denom, coef0, coef1, coef2, bypass, lv[3], tap0, tap1, tap2;
-	u8 *b, *curve0, *a3;
+	u8 *b, *curve0, *coef_tab;
 
 	if (s > 2) {
 		isp_printf(2, "scaler level: bad set\n");
@@ -90,7 +90,7 @@ static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_
 		return -1;
 	}
 	curve0 = b + (s == 1 ? T33_R11E_SCL_CURVE_SET1 : s == 2 ? T33_R11E_SCL_CURVE_SET2 : T33_R11E_SCL_CURVE_SET0);
-	a3 = b + (s == 1 ? T33_R11E_SCL_COEF_SET1 : s == 2 ? T33_R11E_SCL_COEF_SET2 : T33_R11E_SCL_COEF_SET0);
+	coef_tab = b + (s == 1 ? T33_R11E_SCL_COEF_SET1 : s == 2 ? T33_R11E_SCL_COEF_SET2 : T33_R11E_SCL_COEF_SET0);
 	mode = t33_le32(buf + T33_R11E_SCL_BUF_MODE);
 	if (mode == 0) {
 		b[T33_R11E_SCL_FILTER0 + T33_R11E_SCL_FILTER_STRIDE * s] = 0;
@@ -122,26 +122,26 @@ static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_
 		t33_r11e_w16(curve0 + 8, 1024);
 		t33_r11e_w16(curve0 + 10, 1024);
 		if (s == 0) {
-			t33_r11e_w16(a3, tap0);
-			t33_r11e_w16(a3 + 2, tap1);
-			t33_r11e_w16(a3 + 4, tap2);
-			t33_r11e_w16(a3 + 6, tap0);
-			t33_r11e_w16(a3 + 8, 1024);
-			t33_r11e_w16(a3 + 10, 1024);
+			t33_r11e_w16(coef_tab, tap0);
+			t33_r11e_w16(coef_tab + 2, tap1);
+			t33_r11e_w16(coef_tab + 4, tap2);
+			t33_r11e_w16(coef_tab + 6, tap0);
+			t33_r11e_w16(coef_tab + 8, 1024);
+			t33_r11e_w16(coef_tab + 10, 1024);
 		} else {
 			denom = 3 * lv[0] + 2 * lv[1] + lv[2];
 			coef0 = (lv[0] << 11) / denom;
 			coef1 = (lv[1] << 11) / denom;
 			coef2 = (lv[2] << 11) / denom;
-			t33_r11e_w16(a3, coef0);
-			t33_r11e_w16(a3 + 2, coef1);
-			t33_r11e_w16(a3 + 4, coef2);
-			t33_r11e_w16(a3 + 6, coef0);
-			t33_r11e_w16(a3 + 8, coef0);
-			t33_r11e_w16(a3 + 10, 2048 - 3 * (coef0 & 0xffff) - coef1 - coef2);
-			t33_r11e_w16(a3 + 12, 682);
-			t33_r11e_w16(a3 + 14, 682);
-			t33_r11e_w16(a3 + 16, 684);
+			t33_r11e_w16(coef_tab, coef0);
+			t33_r11e_w16(coef_tab + 2, coef1);
+			t33_r11e_w16(coef_tab + 4, coef2);
+			t33_r11e_w16(coef_tab + 6, coef0);
+			t33_r11e_w16(coef_tab + 8, coef0);
+			t33_r11e_w16(coef_tab + 10, 2048 - 3 * (coef0 & 0xffff) - coef1 - coef2);
+			t33_r11e_w16(coef_tab + 12, 682);
+			t33_r11e_w16(coef_tab + 14, 682);
+			t33_r11e_w16(coef_tab + 16, 684);
 		}
 	} else {
 		isp_printf(2, "scaler level: bad mode\n");

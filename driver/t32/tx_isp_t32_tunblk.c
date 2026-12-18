@@ -123,8 +123,8 @@ static u32 tb_mult2_32(u32 sh, u32 a, u32 b) { return t32_aem_mult2_32(sh, a, b)
 static const struct t32_ae_ops tb_ae_ops = { .div32 = tb_div32, .mult2_32 = tb_mult2_32 };
 
 static void tb_msleep(void *p, u32 ms) { t32_aec_api_sleep(ms); }
-static u32 tb_log2(void *p, u32 a0, u32 a1, u32 a2) { return t32_log2_fixed_to_fixed(a0, a1, a2); }
-static u32 tb_exp2(void *p, u32 a0, u32 a1, u32 a2) { return t32_aem_exp2(a0, a1, a2); }
+static u32 tb_log2(void *p, u32 v, u32 iq, u32 oq) { return t32_log2_fixed_to_fixed(v, iq, oq); }
+static u32 tb_exp2(void *p, u32 v, u32 iq, u32 oq) { return t32_aem_exp2(v, iq, oq); }
 static void tb_warn(void *p) { isp_printf(2, "tx-isp-t32: AE API: value refused\n"); }
 
 static int tb_zero(void *buf, u32 n) { memset(buf, 0, n); return 0; }
@@ -402,7 +402,7 @@ static int tb_awb_set_mode(u32 ch, const u32 *mode3)
 	return 0;
 }
 
-static void tb_awb_gain(void *p, u32 ch, const u32 *in, u32 a2, u32 a3) { t32_awbc_api_set_gain(); }
+static void tb_awb_gain(void *p, u32 ch, const u32 *in, u32 pad2, u32 pad3) { t32_awbc_api_set_gain(); }
 
 static int tb_awb_set_start(u32 ch, const void *start)
 {

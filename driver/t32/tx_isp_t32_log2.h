@@ -56,18 +56,18 @@ static inline u32 t32_log2_msb32(u32 v)
 }
 
 /* tisp_log2_int_to_fixed(v, fp, out) */
-static inline u32 t32_log2_int_to_fixed(u32 v, u32 fp, u32 out)
+static inline u32 t32_log2_int_to_fixed(u32 v, u32 frac_bits, u32 out)
 {
 	u32 msb, m, frac = 0;
 	int i;
 
-	fp &= 0xff;
+	frac_bits &= 0xff;
 	out &= 0xff;
 	if (!v)
 		return 0;
 	msb = t32_log2_msb32(v);
 	m = msb < 16 ? v << ((15 - msb) & 31) : v >> ((msb - 15) & 31);
-	for (i = 0; i < (int)fp; i++) {
+	for (i = 0; i < (int)frac_bits; i++) {
 		m *= m;
 		frac <<= 1;
 		if (m & 0x80000000U) {
@@ -77,7 +77,7 @@ static inline u32 t32_log2_int_to_fixed(u32 v, u32 fp, u32 out)
 			m >>= 15;
 		}
 	}
-	return ((msb << (fp & 31)) + frac) << (out & 31) | (m & 0x7fff) >> ((15 - out) & 31);
+	return ((msb << (frac_bits & 31)) + frac) << (out & 31) | (m & 0x7fff) >> ((15 - out) & 31);
 }
 
 /* tisp_log2_fixed_to_fixed(v, in_fp, out_fp) */
@@ -88,19 +88,19 @@ static inline u32 t32_log2_fixed_to_fixed(u32 v, u32 in_fp, u32 out_fp)
 }
 
 /* tisp_log2_int_to_fixed_64(v, fp, out) */
-static inline u32 t32_log2_int_to_fixed_64(uint64_t v, u32 fp, u32 out)
+static inline u32 t32_log2_int_to_fixed_64(uint64_t v, u32 frac_bits, u32 out)
 {
 	uint64_t m;
 	u32 msb, frac = 0;
 	int i;
 
-	fp &= 0xff;
+	frac_bits &= 0xff;
 	out &= 0xff;
 	if (!v)
 		return 0;
 	msb = (u32)(v >> 32) ? 32 + t32_log2_msb32((u32)(v >> 32)) : t32_log2_msb32((u32)v);
 	m = (int)msb < 16 ? v << ((15 - msb) & 63) : v >> ((msb - 15) & 63);
-	for (i = 0; i < (int)fp; i++) {
+	for (i = 0; i < (int)frac_bits; i++) {
 		m *= m;
 		frac <<= 1;
 		if (m >> 31) {
@@ -111,7 +111,7 @@ static inline u32 t32_log2_int_to_fixed_64(uint64_t v, u32 fp, u32 out)
 		}
 	}
 	/* the vendor sums and shifts in 64 bit; for out <= 15 only the low word reaches the result */
-	return ((msb << (fp & 31)) + frac) << out | ((u32)m & 0x7fff) >> (15 - out);
+	return ((msb << (frac_bits & 31)) + frac) << out | ((u32)m & 0x7fff) >> (15 - out);
 }
 
 /* tisp_log2_fixed_to_fixed_64(v, in_fp, out_fp) */
