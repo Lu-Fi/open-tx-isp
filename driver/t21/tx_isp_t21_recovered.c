@@ -10747,27 +10747,33 @@ out:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000060e8 origin=model_output original=isp_core_tuning_init */
-void *isp_core_tuning_init(void *param25)
+void *isp_core_tuning_init(void *core)
 {
-    void *ptr;
-    void *lock_ptr;
+    /* tuning state: 0x40d0 bytes, the owner first and this tail at +0x40b8 */
+    struct t21_tuning_state {
+        void *core;
+        uint8_t reserved[16564];
+        uint8_t mlock[12];              /* +0x40b8: spinlock, then mutex "&tuning->mlock" */
+        uint32_t state;                 /* +0x40c4 */
+        void *fops;                     /* +0x40c8 */
+        void *event;                    /* +0x40cc */
+    } *tuning;
 
 	/* vzalloc: the 16.2 KiB tuning state is CPU-only; kmalloc made it an
 	 * order-3 block (32 KiB). */
-	ptr = vzalloc(0x40d0);
-    if (ptr == NULL) {
+	tuning = vzalloc(sizeof(*tuning));
+    if (tuning == NULL) {
         isp_printf(2, "Failed to allocate isp image tuning device\n", 0);
         return NULL;
     }
 
-    *(void **)ptr = param25;
-    lock_ptr = (void *)((char *)ptr + 0x40b8);
-    private_spin_lock_init((spinlock_t *)lock_ptr);
-    private_raw_mutex_init((struct mutex *)lock_ptr, "&tuning->mlock", NULL);
-    *(uint32_t *)((char *)ptr + 0x40c4) = 1;
-    *(void **)((char *)ptr + 0x40c8) = &isp_core_tunning_fops;
-    *(void **)((char *)ptr + 0x40cc) = (void *)isp_core_tuning_event;
-    return ptr;
+    tuning->core = core;
+    private_spin_lock_init((spinlock_t *)tuning->mlock);
+    private_raw_mutex_init((struct mutex *)tuning->mlock, "&tuning->mlock", NULL);
+    tuning->state = 1;
+    tuning->fops = &isp_core_tunning_fops;
+    tuning->event = (void *)isp_core_tuning_event;
+    return tuning;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000061c0 origin=model_output original=isp_core_tuning_deinit */
@@ -13418,10 +13424,23 @@ have_core:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009a9c origin=model_output original=sensor_init */
-int32_t sensor_init(void *param45)
+int32_t sensor_init(void *ctrl)
 {
-	struct t21_sensor_ctrl_view *dst = param45;
-	u8 *sensor = *(u8 **)((u8 *)(uintptr_t)g_ispcore + 0x120);
+	struct t21_sensor_init_attr {
+		u8 reserved_00[88];
+		u32 exp2_input_a;		/* +0x58 */
+		u32 exp2_input_b;		/* +0x5c */
+		u8 reserved_60[8];
+		u16 min_integration_time;	/* +0x68 */
+		u8 reserved_6a[14];
+		u16 max_integration_time;	/* +0x78 */
+		u16 timing_32;			/* +0x7a */
+		u16 timing_33;			/* +0x7c */
+		u16 timing_34;			/* +0x7e */
+	} *sensor;
+	struct t21_sensor_ctrl_view *dst = ctrl;
+
+	sensor = *(struct t21_sensor_init_attr **)((u8 *)(uintptr_t)g_ispcore + 0x120);
 
 	BUILD_BUG_ON(sizeof(*dst) != sizeof(sensor_ctrl));
 	BUILD_BUG_ON(offsetof(struct t21_sensor_ctrl_view,
@@ -13429,13 +13448,13 @@ int32_t sensor_init(void *param45)
 	BUILD_BUG_ON(offsetof(struct t21_sensor_ctrl_view,
 			      set_analog_gain) != 0x68);
 
-	dst->exp2_input_a = *(u32 *)(sensor + 0x58);
-	dst->exp2_input_b = *(u32 *)(sensor + 0x5c);
-	dst->timing_32 = *(u16 *)(sensor + 0x7a);
-	dst->timing_33 = *(u16 *)(sensor + 0x7c);
-	dst->timing_34 = *(u16 *)(sensor + 0x7e);
-	dst->min_integration_time = *(u16 *)(sensor + 0x68);
-	dst->max_integration_time = *(u16 *)(sensor + 0x78);
+	dst->exp2_input_a = sensor->exp2_input_a;
+	dst->exp2_input_b = sensor->exp2_input_b;
+	dst->timing_32 = sensor->timing_32;
+	dst->timing_33 = sensor->timing_33;
+	dst->timing_34 = sensor->timing_34;
+	dst->min_integration_time = sensor->min_integration_time;
+	dst->max_integration_time = sensor->max_integration_time;
 	dst->hw_reset_disable = sensor_hw_reset_disable;
 	dst->hw_reset_enable = sensor_hw_reset_enable;
 	dst->alloc_analog_gain = sensor_alloc_analog_gain;
@@ -26869,28 +26888,41 @@ int32_t ispcore_irq_thread_handle(void *param140)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031d8c origin=model_output original=ispcore_frame_channel_streamoff */
-int32_t ispcore_frame_channel_streamoff(int32_t *param141)
+int32_t ispcore_frame_channel_streamoff(int32_t *pad_arg)
 {
-	struct t21_frame_pad_view *pad = (void *)param141;
+	struct t21_streamoff_tuning {
+		u8 reserved_00[96];
+		u32 word_60;		/* +0x60, cleared on stream off */
+		u8 reserved_64[12];
+		u32 word_70;		/* +0x70, cleared on stream off */
+	} *tuning;
+	struct t21_streamoff_core {
+		u8 reserved_000[288];
+		struct t21_streamoff_tuning *tuning;	/* +0x120 */
+	} *core;
+	struct t21_streamoff_owner {
+		u8 reserved_00[184];
+		void __iomem *base;	/* +0xb8: ISP register window */
+		u8 reserved_bc[24];
+		struct t21_streamoff_core *core;	/* +0xd4 */
+	} *owner;
+	struct t21_frame_pad_view *pad = (void *)pad_arg;
 	struct t21_ispcore_channel_abi *channel;
-	u8 *owner;
-	u8 *core;
-	u8 *tuning;
 	void __iomem *base;
 	unsigned long flags = 0;
 	u32 writer_base;
 
 	if (!t21_isp_valid_ptr(pad) || pad->state != 4)
 		return 0;
-	owner = pad->owner;
+	owner = (void *)pad->owner;
 	channel = pad->event_priv;
 	if (!t21_isp_valid_ptr(owner) || !t21_isp_valid_ptr(channel))
 		return -EINVAL;
-	core = *(u8 **)(owner + 0xd4);
-	base = *(void __iomem **)(owner + 0xb8);
+	core = owner->core;
+	base = owner->base;
 	if (!t21_isp_valid_ptr(core) || !t21_isp_valid_ptr(base))
 		return -EINVAL;
-	tuning = *(u8 **)(core + 0x120);
+	tuning = core->tuning;
 
 	__private_spin_lock_irqsave((spinlock_t *)channel->state_lock, &flags);
 	if (channel->state != pad->state) {
@@ -26910,8 +26942,8 @@ int32_t ispcore_frame_channel_streamoff(int32_t *param141)
 	pad->state = 3;
 	memset(&channel->format, 0, sizeof(channel->format));
 	if (t21_isp_valid_ptr(tuning)) {
-		*(u32 *)(tuning + 0x60) = 0;
-		*(u32 *)(tuning + 0x70) = 0;
+		tuning->word_60 = 0;
+		tuning->word_70 = 0;
 	}
 	return 0;
 }
