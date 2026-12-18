@@ -701,23 +701,23 @@ static uint32_t lift_xlate(uint32_t va)
 
 /* OEM-layer call with one o32 stack argument (callee reads it at csp + 16). */
 static __always_inline uint32_t t21_lift_call5(uint64_t (*fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
-					       uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
+					       uint32_t x0, uint32_t x1, uint32_t x2, uint32_t x3, uint32_t stk4)
 {
 	uint32_t stk[8] = { 0 };
 
-	stk[4] = a4;
-	return (uint32_t)fn(a0, a1, a2, a3, (uint32_t)(uintptr_t)stk);
+	stk[4] = stk4;
+	return (uint32_t)fn(x0, x1, x2, x3, (uint32_t)(uintptr_t)stk);
 }
 
 /* OEM-layer call with two o32 stack arguments (csp + 16, csp + 20). */
 static __always_inline uint32_t t21_lift_call6(uint64_t (*fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
-					       uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5)
+					       uint32_t x0, uint32_t x1, uint32_t x2, uint32_t x3, uint32_t stk4, uint32_t stk5)
 {
 	uint32_t stk[8] = { 0 };
 
-	stk[4] = a4;
-	stk[5] = a5;
-	return (uint32_t)fn(a0, a1, a2, a3, (uint32_t)(uintptr_t)stk);
+	stk[4] = stk4;
+	stk[5] = stk5;
+	return (uint32_t)fn(x0, x1, x2, x3, (uint32_t)(uintptr_t)stk);
 }
 
 static uint64_t L_tisp_adr_process(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -6517,11 +6517,11 @@ static __attribute__((optimize("O2"))) uint64_t L_Tiziano_awb_fpga(uint32_t r_a0
 #define T21_OEM_VA_CCM_PARAMETER 0x1900c96cu
 
 static __always_inline void t21_ccm_call(uint64_t (*fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
-			 uint32_t a0, uint32_t a1, uint32_t a2)
+			 uint32_t x0, uint32_t x1, uint32_t x2)
 {
 	uint32_t stk[8] = { 0 };
 
-	fn(a0, a1, a2, 0, T21_CCM_PTR(stk));
+	fn(x0, x1, x2, 0, T21_CCM_PTR(stk));
 }
 
 static __always_inline uint32_t t21_ccm_absdiff(uint32_t a, uint32_t b)

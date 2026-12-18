@@ -15,7 +15,7 @@ B=$(awk '/^static __attribute__.*L_Tiziano_Awb_Ct_Detect\(uint32_t r_a0/{p=1} p&
 for o in 36 40 44 48 56 60 64 68 72; do echo "$B" | grep -q "(csp + $o))" || die "T21 Ct_Detect does not read csp+$o"; done
 echo "$B" | grep -A2 'r_t0 = (uint32_t)(\*(uint32_t \*)(uintptr_t)(csp + 72));' | grep -q '0u + (uint32_t)1)' || die "T21 status (csp+72) failure write moved"
 echo "$B" | grep -q '\*(uint32_t \*)(uintptr_t)(sp_base + 172) = r_t0;' || die "T21 ct pointer (arg 15) save moved"
-grep -q 'T21_CTDET_PTR(sp, 19), \*rgbg = T21_CTDET_PTR(sp, 18), \*ct = T21_CTDET_PTR(sp, 15)' t21/tx_isp_t21_awb_x.c || die "T21 hook argument numbers changed"
+grep -q 'T21_CTDET_PTR(stk, 19), \*rgbg = T21_CTDET_PTR(stk, 18), \*ct = T21_CTDET_PTR(stk, 15)' t21/tx_isp_t21_awb_x.c || die "T21 hook argument numbers changed"
 grep -q 't31_awb_gwfb_invalidate(&t21_awb_gwfb_ws)' t21/tx_isp_t21_recovered.c || die "T21 bank refresh does not drop the hold point"
 R=t23/tx_isp_t23_awb_runtime.inc
 grep -q 'T23_AWB_GWFB_OK(result);' $R || die "T23 success hook missing"
