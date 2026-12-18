@@ -4896,7 +4896,7 @@ static int tisp_ae0_get_hist(void *buffer, int mode, int flag)
 {
     unsigned long irq_flags;
     const uint32_t *src = (const uint32_t *)buffer;
-    uint32_t *hist_words = (uint32_t *)tisp_ae_hist;
+    struct t31_ae_hist_block *hist = (struct t31_ae_hist_block *)tisp_ae_hist;
     uint32_t total = 0;
     uint32_t dark_sum = 0;
     uint32_t mid1_sum = 0;
@@ -4913,7 +4913,7 @@ static int tisp_ae0_get_hist(void *buffer, int mode, int flag)
     /* OEM 0x4f344 takes the bucket edges from the SetAeHist block each
      * frame (memcpy 0xc4b80 under the histogram lock). */
     spin_lock_irqsave(&ae_hist_lock, irq_flags);
-    memcpy(edge, tisp_ae_hist_last + 0x414, sizeof(edge));
+    memcpy(edge, ((struct t31_ae_hist_block *)tisp_ae_hist_last)->edge, sizeof(edge));
     spin_unlock_irqrestore(&ae_hist_lock, irq_flags);
     for (i = 0; i < 4; i++) {
         if (edge[i] > 256)
@@ -4938,7 +4938,7 @@ static int tisp_ae0_get_hist(void *buffer, int mode, int flag)
         uint32_t sample = src[i] & 0x1fffff;
 
         ae_hist_bins[i] = sample;
-        hist_words[i] = sample;
+        hist->bin[i] = sample;
         total += sample;
 
         if ((uint32_t)i < dark_end)
@@ -4963,24 +4963,24 @@ static int tisp_ae0_get_hist(void *buffer, int mode, int flag)
 
         /* Stock normalizes buckets 1..4, then makes bucket 0 the exact
          * 0xffff complement so rounding cannot change the total. */
-        hist_words[0x101] = norm_mid1;
-        hist_words[0x102] = norm_mid2;
-        hist_words[0x103] = norm_mid3;
-        hist_words[0x104] = norm_bright;
-        hist_words[0x100] = 0xffff - norm_mid1 - norm_mid2 -
+        hist->bucket[1] = norm_mid1;
+        hist->bucket[2] = norm_mid2;
+        hist->bucket[3] = norm_mid3;
+        hist->bucket[4] = norm_bright;
+        hist->bucket[0] = 0xffff - norm_mid1 - norm_mid2 -
                             norm_mid3 - norm_bright;
     } else {
-        hist_words[0x100] = 0xffff;
-        hist_words[0x101] = 0;
-        hist_words[0x102] = 0;
-        hist_words[0x103] = 0;
-        hist_words[0x104] = 0;
+        hist->bucket[0] = 0xffff;
+        hist->bucket[1] = 0;
+        hist->bucket[2] = 0;
+        hist->bucket[3] = 0;
+        hist->bucket[4] = 0;
     }
 
-    /* bins and bucket sums only (OEM copies 0x400 + 0x14): the SetAeHist
-     * edges at +0x414 and the node counts stay as set */
+    /* bins and bucket shares only (OEM copies 0x414 bytes): the SetAeHist
+     * edges and the node values stay as set */
     spin_lock_irqsave(&ae_hist_lock, irq_flags);
-    memcpy(tisp_ae_hist_last, tisp_ae_hist, 0x414);
+    memcpy(tisp_ae_hist_last, tisp_ae_hist, offsetof(struct t31_ae_hist_block, edge));
     spin_unlock_irqrestore(&ae_hist_lock, irq_flags);
 
     pr_debug("AE0 histogram unpacked from DMA: mode=%d flag=%d total=%u\n",
@@ -32842,25 +32842,27 @@ int tisp_ae_algo_handle(void *attr)
     return 0;
 }
 
+/* little-endian u16 as two byte stores (the OEM buffer has no alignment) */
+static inline void put_le16_bytes(uint8_t *dst, uint16_t v)
+{
+    dst[0] = (uint8_t)v;
+    dst[1] = (uint8_t)(v >> 8);
+}
+
 /* OEM EXACT: tx_isp_get_ae_algo_handle (0xda34)
  * Called from ioctl 0x800456db when custom AE (ta_custom_en==1) is active.
  * Waits for AE frame completion, gathers AE zone stats + histogram + metadata,
- * and copies the full 0x7d8-byte ae_info_mine buffer to userspace.
- *
- * Layout of ae_info_mine (0x7d8 bytes total):
- *   +0x000: 8 bytes reserved header
- *   +0x008: AE zone data (0x384 bytes = 225 zones × u32)
- *   +0x38c: AE histogram (0x400 bytes = 256 bins × u32)
- *   +0x78c: histogram metadata (16 bytes)
- *   +0x7a0: AE control attributes (8 × u32 selected from tisp_ae_ctrls)
- *   +0x7c0: ISP core state (6 × u32: WDR, DG, IT, AG)
+ * and copies the struct t31_ae_algo_info (0x7d8 bytes) to user space.
  */
 int tx_isp_get_ae_algo_handle(void __user *arg)
 {
     uint32_t ae_attr[38]; /* tisp_get_ae_attr output: 0x98 bytes */
-    uint32_t *statis;
-    uint8_t *info;
+    const struct t31_ae_hist_block *hist, *fresh;
+    struct t31_ae_algo_info *info;
     int ret = 0;
+
+    BUILD_BUG_ON(sizeof(struct t31_ae_hist_block) != 0x42c);
+    BUILD_BUG_ON(sizeof(struct t31_ae_algo_info) != 0x7d8);
 
     if (!ae_info_mine || !ae_statis_mine)
         return -ENOMEM;
@@ -32889,87 +32891,52 @@ int tx_isp_get_ae_algo_handle(void __user *arg)
         return -ENODEV;
     }
 
-    info = ae_info_mine;
-    statis = (uint32_t *)ae_statis_mine;
+    info = (struct t31_ae_algo_info *)ae_info_mine;
+    hist = (const struct t31_ae_hist_block *)ae_statis_mine;
 
-    /* OEM: clear the data region (skip 8-byte header) */
-    memset(info + 8, 0, 0x7d0);
-
-    /* OEM: fill AE zone luminance data at offset +0x8 (0x384 bytes) */
-    tisp_ae_get_y_zone(info + 8);
-
-    /* OEM: fill temporary histogram buffer (0x42c bytes) */
+    /* clear everything behind the 8-byte header */
+    memset(info->zone_y, 0, sizeof(*info) - sizeof(info->header));
+    tisp_ae_get_y_zone(info->zone_y);
     tisp_g_ae_hist(ae_statis_mine);
+    memcpy(info->hist, ae_statis_mine, sizeof(info->hist));
 
-    /* OEM: copy first 0x400 bytes of histogram to ae_info_mine+0x38c */
-    memcpy(info + 0x38c, ae_statis_mine, 0x400);
+    /* The OEM re-reads ae_statis_mine (same buffer as hist) for the edge
+     * and node bytes and takes only their low byte. */
+    fresh = (const struct t31_ae_hist_block *)ae_statis_mine;
+    info->edge[0] = *(const uint8_t *)&fresh->edge[0];
+    info->edge[1] = *(const uint8_t *)&fresh->edge[1];
+    info->edge[2] = *(const uint8_t *)&fresh->edge[2];
+    info->edge[3] = *(const uint8_t *)&fresh->edge[3];
+    put_le16_bytes(&info->bucket[0], hist->bucket[0]);
+    put_le16_bytes(&info->bucket[2], hist->bucket[1]);
+    put_le16_bytes(&info->bucket[4], hist->bucket[2]);
+    put_le16_bytes(&info->bucket[6], hist->bucket[3]);
+    put_le16_bytes(&info->bucket[8], hist->bucket[4]);
+    info->node[0] = *(const uint8_t *)&fresh->node[0];
+    info->node[1] = *(const uint8_t *)&fresh->node[1];
 
-    /* OEM: copy histogram metadata bytes from ae_statis_mine to ae_info_mine.
-     * Offsets 0x414-0x420 are single-byte values (likely zone row/col counts),
-     * 0x400-0x410 are u16 values (zone dimensions/params),
-     * 0x424-0x428 are single-byte values. */
-    info[0x78c] = ((uint8_t *)ae_statis_mine)[0x414];
-    info[0x78d] = ((uint8_t *)ae_statis_mine)[0x418];
-    info[0x78e] = ((uint8_t *)ae_statis_mine)[0x41c];
-    info[0x78f] = ((uint8_t *)ae_statis_mine)[0x420];
-
-    /* OEM: u16 values split into byte pairs (little-endian) */
-    {
-        uint16_t v;
-        v = (uint16_t)statis[0x400/4]; /* statis+0x400 */
-        info[0x790] = (uint8_t)v;
-        info[0x791] = (uint8_t)(v >> 8);
-
-        v = (uint16_t)statis[0x404/4]; /* statis+0x404 */
-        info[0x792] = (uint8_t)v;
-        info[0x793] = (uint8_t)(v >> 8);
-
-        v = (uint16_t)statis[0x408/4]; /* statis+0x408 */
-        info[0x794] = (uint8_t)v;
-        info[0x795] = (uint8_t)(v >> 8);
-
-        v = (uint16_t)statis[0x40c/4]; /* statis+0x40c */
-        info[0x796] = (uint8_t)v;
-        info[0x797] = (uint8_t)(v >> 8);
-
-        v = (uint16_t)statis[0x410/4]; /* statis+0x410 */
-        info[0x798] = (uint8_t)v;
-        info[0x799] = (uint8_t)(v >> 8);
-    }
-
-    info[0x79a] = ((uint8_t *)ae_statis_mine)[0x424];
-    info[0x79b] = ((uint8_t *)ae_statis_mine)[0x428];
-
-    /* OEM: get AE control attributes and copy selected fields.
-     * tisp_get_ae_attr fills 0x98 bytes = 38 u32s from tisp_ae_ctrls.
-     * OEM picks specific indices into ae_info_mine. */
+    /* selected tisp_get_ae_attr words (OEM order) */
     tisp_get_ae_attr(ae_attr);
+    info->ae_attr[0] = ae_attr[3];   /* IT */
+    info->ae_attr[1] = ae_attr[1];   /* AE mode */
+    info->ae_attr[2] = ae_attr[2];   /* AE target */
+    info->ae_attr[3] = ae_attr[4];   /* AG */
+    info->ae_attr[4] = ae_attr[19];
+    info->ae_attr[5] = ae_attr[18];
+    info->ae_attr[6] = ae_attr[25];
+    info->ae_attr[7] = ae_attr[27];
 
-    ((uint32_t *)(info + 0x7a0))[0] = ae_attr[3];   /* IT */
-    ((uint32_t *)(info + 0x7a0))[1] = ae_attr[1];   /* AE mode */
-    ((uint32_t *)(info + 0x7a0))[2] = ae_attr[2];   /* AE target */
-    ((uint32_t *)(info + 0x7a0))[3] = ae_attr[4];   /* AG */
-    ((uint32_t *)(info + 0x7a0))[4] = ae_attr[19];  /* ctrl param */
-    ((uint32_t *)(info + 0x7a0))[5] = ae_attr[18];  /* ctrl param */
-    ((uint32_t *)(info + 0x7a0))[6] = ae_attr[25];  /* ctrl param */
-    ((uint32_t *)(info + 0x7a0))[7] = ae_attr[27];  /* ctrl param */
+    /* ISP core state */
+    info->wdr_mode = ae_wdr_mode;
+    info->dg_low = (uint16_t)data_c46a4;
+    info->dg_high = (uint16_t)data_c46ac;
+    info->it_max = data_c46a8;
+    info->it = _ae_reg.data[0];
+    info->again = data_c46a0;
 
-    /* OEM: fill ISP core state fields.
-     * +0x7c0 = WDR mode flag (*($s0+0x17c))
-     * +0x7c4 = DG register u16 low (*(*($s0+0x120)+0xb0))
-     * +0x7c8 = DG register u16 high (*(*($s0+0x120)+0xb2))
-     * +0x7cc = max/allocated IT (*($s0+0x12c))
-     * +0x7d0 = current IT (*($s0+0x124))
-     * +0x7d4 = current AG (*($s0+0x128)) */
-    ((uint32_t *)(info + 0x7c0))[0] = ae_wdr_mode;
-    ((uint32_t *)(info + 0x7c0))[1] = (uint32_t)(uint16_t)data_c46a4;  /* DG low */
-    ((uint32_t *)(info + 0x7c0))[2] = (uint32_t)(uint16_t)data_c46ac;  /* DG high */
-    ((uint32_t *)(info + 0x7c0))[3] = data_c46a8;   /* allocated IT */
-    ((uint32_t *)(info + 0x7c0))[4] = _ae_reg.data[0]; /* current IT */
-    ((uint32_t *)(info + 0x7c0))[5] = data_c46a0;   /* current AG */
-
+#line 33611
     /* OEM: copy entire 0x7d8 bytes to userspace */
-    if (copy_to_user(arg, info, 0x7d8)) {
+    if (copy_to_user(arg, info, sizeof(*info))) {
         pr_err("[ %s:%d ] copy to user error\n", __func__, __LINE__);
         ret = -EFAULT;
     }
