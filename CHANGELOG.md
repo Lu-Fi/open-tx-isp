@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: T40 core probe and core init return like the vendor on error paths (openimp #1559)
+
+- `driver/t40/tx_isp_t40_recovered.c` `tx_isp_core_probe`: a failed first `private_kmalloc` returned the `isp_printf` result (0) instead of -ENOMEM (vendor b311092b 0x7ae98 `li s3,-12`, common exit `move v0,s3`).
+- `ispcore_core_ops_init`: label 0x80 returned `v0` instead of falling into the common exit `move v0,s2` (vendor 0x7a1c8): NULL / IS_ERR subdev or core returned 0 instead of -EINVAL, the "already in this state" path 1 instead of 0. Both lift defects predate #1529; the merge oracle saw them once the functions became spec-generable (DEVIATION, was UNGEN).
+- Proof: `oracle_auto.py --only ispcore_core_ops_init,tx_isp_core_probe` (300 cases) vs the vendor ko, see openimp #1559. Guard `tests/check_t40_return_paths_1559.sh` (target `t40_return_paths_1559_check`, 2 mutants, red on the old lift).
+
 ## 2026-12-19: T40 private_* wrappers forward their arguments, fw threads get real functions (openimp #1529)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `private_kthread_run` returns the task like the vendor (0x8d4; returned 0), `private_kthread_stop` / `private_misc_register` / `private_misc_deregister` / `private_single_open_size` / `private_simple_strtoull` / `private_vfs_write` forward their arguments like the vendor tail jumps (no-ops, NULL arguments or an asm thunk before). Callers: `ispcore_core_ops_init` starts `isp_fw_process` / `isp_fw_process1` (the lift passed lift-source absolute addresses), `tx_isp_frame_chan_misc_register` passes its node, `video_input_cmd_open` passes file, show and `PDE_DATA(inode)`, `video_input_cmd_set` passes the vendor end pointer / base to `simple_strtoull`.
