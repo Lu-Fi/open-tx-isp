@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: T23: isp-w02 prints the vendor VIC frame and error counters (openimp #1553 #1315)
+
+- `driver/t23` `/proc/jz/isp/isp-w02` (`regtrace_t23_vic_proc_show`) now does what the vendor `isp_vic_frd_show` (tx-isp-t23.ko 0x1074) does: line 1 is ` %d, %d` = VIC frame count (vic+0x164) and the sum of the 13 `vic_err` words (stored to vic+0x168), line 2 the 13 words. Before it printed the sensor flag and 13 constant zeros. `vic_err` is now the real 13-word object (stock .bss 0x80, 0x34 bytes) and the 12 `data_a8f44..70` statics of the VIC ISR are its words, so the ISR counters reach the show.
+- `tests/check_t23_vic_frd_1553.sh` (9 mutants killed, the old code fails): format, frame offset, sum, 13 words, and the ISR counter offsets in the stock order (24 increments from `isp_vic_interrupt_service_routine`, 44 0 48 48 48 4 ...). Device proof on .30 owed.
+
 ## 2026-12-19: T23: isp-m0 raw pattern names like the vendor, guards on the live functions (openimp #1530 #1298)
 
 - `driver/t23` `/proc/jz/isp/isp-m0` "SENSOR OUTPUT RAW PATTERN" (`regtrace_t23_raw_pattern`) now names the codes like the vendor `isp_info_show` (tx-isp-t23.ko 0x6922c..0x695b4): DPCM / A-law codes print the RGB/YUV422 line, the RGB-IR codes 0x3100..0x33ff (low byte 0..15) print their vendor names. The #1298 fix sat only in the lifted `isp_info_show_isra_1`, which is in no build. Not device-tested (device proof owed).
