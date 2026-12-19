@@ -1212,12 +1212,12 @@ L_3539c:
  * frame; the stock code leaves the old return-address slot zeroed in it.
  */
 static noinline uint64_t LD_tiziano_adr_dn_params_refresh(uint32_t unused0,
-		uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t csp)
+		uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 
-	(void)csp;
+	(void)caller_sp;
 	/* Stock stores zero in the outgoing frame's saved-RA slot. */
 	*(volatile uint32_t *)(uintptr_t)(frame_base + 20) = 0;
 	(void)LD_tiziano_adr_params_refresh(unused0, unused1, unused2, unused3,
@@ -1239,12 +1239,12 @@ static noinline uint64_t LD_tiziano_adr_dn_params_refresh(uint32_t unused0,
  */
 static noinline uint64_t LD_tisp_adr_ev_update(uint32_t ev, uint32_t aux_ev,
 					       uint32_t unused2, uint32_t unused3,
-					       uint32_t csp)
+					       uint32_t caller_sp)
 {
 	uint32_t adr_image = (uint32_t)(uintptr_t)oemd_blob_bss_10a30;
 	uint32_t ev_now = (aux_ev << 22) | (ev >> 10);
 
-	(void)unused2; (void)unused3; (void)csp;
+	(void)unused2; (void)unused3; (void)caller_sp;
 	*(uint32_t *)(uintptr_t)(adr_image + T23_ADR_EV_CHANGED_OFF) = 1;
 	*(uint32_t *)(uintptr_t)(adr_image + T23_ADR_EV_NOW_OFF) = ev_now;
 	return 0x100000000ULL;
@@ -1382,12 +1382,12 @@ static noinline uint64_t LD_tiziano_adr_interrupt_static(
 	return ((uint64_t)result_hi << 32) | 1ULL;
 }
 
-static noinline uint64_t LD_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t LD_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_algorithm + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -1398,12 +1398,12 @@ static noinline uint64_t LD_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t 
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static noinline uint64_t LD_tisp_adr_param_array_get(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t LD_tisp_adr_param_array_get(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, save2 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = save2;
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = save1;
 	save2 = (uint32_t)(p1 | 0u);
@@ -2419,11 +2419,11 @@ static noinline uint64_t LD_tisp_g_adr_str_internal(uint32_t context,
 						    uint32_t strength_out,
 						    uint32_t unused2,
 						    uint32_t unused3,
-						    uint32_t csp)
+						    uint32_t caller_sp)
 {
 	uint32_t ratio = *(const uint32_t *)(const void *)(oemd_blob_data_2c120 + T23_ADR_DATA_RATIO_OFF);
 
-	(void)context; (void)unused2; (void)unused3; (void)csp;
+	(void)context; (void)unused2; (void)unused3; (void)caller_sp;
 	*(uint32_t *)(uintptr_t)strength_out = ratio;
 	return ratio;
 }
@@ -3689,13 +3689,13 @@ L_39fc8:
  * return-address slot zeroed in it.
  */
 static noinline uint64_t LD_tiziano_defog_dn_params_refresh(uint32_t unused0,
-		uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t csp)
+		uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint64_t result;
 
-	(void)csp;
+	(void)caller_sp;
 	/* Stock stores zero in the outgoing frame's saved-RA slot. */
 	*(volatile uint32_t *)(uintptr_t)(frame_base + 20) = 0;
 	(void)LD_tiziano_defog_params_refresh(unused0, unused1, unused2, unused3,
@@ -3719,11 +3719,11 @@ static noinline uint64_t LD_tiziano_defog_dn_params_refresh(uint32_t unused0,
  */
 static noinline uint64_t LD_tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev,
 						 uint32_t unused2, uint32_t unused3,
-						 uint32_t csp)
+						 uint32_t caller_sp)
 {
 	uint32_t defog_ev = (aux_ev << 22) | (ev >> 10);
 
-	(void)unused2; (void)unused3; (void)csp;
+	(void)unused2; (void)unused3; (void)caller_sp;
 	*(uint32_t *)(uintptr_t)(oemd_blob_bss_10a30 + T23_ADR_DEFOG_EV_OFF) = defog_ev;
 	return 0;
 }
@@ -3844,24 +3844,24 @@ static noinline uint64_t LD_tiziano_defog_interrupt_static(
  */
 static noinline uint64_t LD_tisp_defog_process(uint32_t unused0, uint32_t unused1,
 					       uint32_t unused2, uint32_t unused3,
-					       uint32_t csp)
+					       uint32_t caller_sp)
 {
 	uint32_t stack_context[6] __aligned(8);
 	uint32_t stack_base = (uint32_t)(uintptr_t)stack_context;
 	uint64_t result;
 
-	(void)csp;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(stack_base + T23_ADRLIFT_FRAME_RA_OFF) = 0;
 	result = LD_tiziano_defog_algorithm(unused0, unused1, unused2, unused3, stack_base);
 	return result & 0xffffffff00000000ULL;
 }
 
-static noinline uint64_t LD_tisp_defog_param_array_get(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t LD_tisp_defog_param_array_get(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, save2 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = save2;
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = save1;
 	save2 = (uint32_t)(p1 | 0u);
@@ -4732,11 +4732,11 @@ static noinline uint64_t LD_tisp_g_defog_str_internal(uint32_t context,
 						      uint32_t strength_out,
 						      uint32_t unused2,
 						      uint32_t unused3,
-						      uint32_t csp)
+						      uint32_t caller_sp)
 {
 	uint32_t strength = *(const uint32_t *)(const void *)(oemd_blob_data_2c120 + T23_ADR_DATA_DEFOG_STRENGTH_OFF);
 
-	(void)context; (void)unused2; (void)unused3; (void)csp;
+	(void)context; (void)unused2; (void)unused3; (void)caller_sp;
 	*(uint8_t *)(uintptr_t)strength_out = (uint8_t)strength;
 	return strength;
 }
