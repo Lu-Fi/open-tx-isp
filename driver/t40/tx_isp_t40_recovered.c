@@ -78928,7 +78928,8 @@ ispcore_core_ops_init0x7c:
     s2 = 0;
 
 ispcore_core_ops_init0x80:
-    return (int64_t)v0;
+    /* OEM 0x7a1c8: falls into the common exit (move v0,s2); the lift returned v0, so NULL / IS_ERR
+     * arguments gave 0 instead of -EINVAL and the "already in this state" path gave 1 instead of 0 */
 
 ispcore_core_ops_init0x84:
     v0 = s2;
@@ -79804,9 +79805,7 @@ int tx_isp_core_probe(struct platform_device *pdev)
     local_10 = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC176), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_104, t40_pf_105, 3709, t40_pf_105, 3709); }
 
-    s3 = -12;
-
-    return (int)v0;
+    s3 = -12;   /* OEM 0x7ae98: li s3,-12, then the common exit returns s3 (the lift returned the isp_printf result) */
 
 tx_isp_core_probe0x88:
     v0 = s3;
