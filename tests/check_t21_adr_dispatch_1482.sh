@@ -39,7 +39,7 @@ if [ "${1:-}" = "--mutate" ]; then
 	T=$(mktemp -d); trap 'rm -rf $T' EXIT; k=0
 	for e in 's/q_ = L_dispatch_adr(r_s7,/q_ = L_dispatch(r_s7,/' 's/q_ = L_dispatch_adr(r_s3,/q_ = L_dispatch(r_s3,/' \
 		's/q_ = L_dispatch_adr(r_v1,/q_ = L_dispatch(r_v1,/' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
-		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)csp;$/\tstatic int32_t dist[512];\n&/'; do
+		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)caller_sp;$/\tstatic int32_t dist[512];\n&/'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
 		cmp -s "$SRC" $T/m.inc && { echo "check_t21_adr_dispatch_1482: mutation $k not applied"; exit 1; }
 		if guard $T/m.inc 2>/dev/null; then echo "check_t21_adr_dispatch_1482: FAIL (mutant $k survived)"; exit 1; fi
