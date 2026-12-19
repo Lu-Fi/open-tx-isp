@@ -18,6 +18,7 @@
 
 #ifdef TX_ISP_T20_K7
 #include <jz_proc.h>
+#include "../tx_isp_t20_v4l2.h"
 
 /*
  * Linux 7.x has no board code: the SDK's platform glue (sdk/platform.c)
@@ -49,8 +50,11 @@ int __init init_module(void)
 	}
 #ifdef TX_ISP_T20_K7
 	if (!ret) {
+		/* the device tree sensor, for the streamer to find (tx_isp_t20_v4l2.c) */
+		tx_isp_t20_v4l2_sensor_publish();
 		ret = platform_driver_register(&tx_isp_glue_driver);
 		if (ret) {
+			tx_isp_t20_v4l2_sensor_unpublish();
 			frame_channel_dmabuf_resolver_unregister();
 			tx_isp_sinfo_exit();
 			tx_isp_exit();
@@ -65,6 +69,9 @@ int __init init_module(void)
 void __exit cleanup_module(void)
 {
 	frame_channel_dmabuf_resolver_unregister();
+#ifdef TX_ISP_T20_K7
+	tx_isp_t20_v4l2_sensor_unpublish();
+#endif
 	tx_isp_sinfo_exit();
 #ifdef TX_ISP_T20_K7
 	/* unregisters the block devices: tx-isp unbinds from them first */
