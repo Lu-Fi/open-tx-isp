@@ -29283,6 +29283,9 @@ int private_spin_unlock_irqrestore(uintptr_t lock_addr, uintptr_t flags)
 /* OEM private_spin_lock_init (ko 0x3fc) */
 int32_t private_spin_lock_init(int32_t *lock)
 {
+    /* the vendor layout gives every spinlock one word (IRQ slot arrays, GSM / channel locks, openimp #1562):
+     * a lock debugging kernel (DEBUG_SPINLOCK, lockdep) would overwrite the neighbours */
+    BUILD_BUG_ON(sizeof(spinlock_t) != sizeof(int32_t));
     *lock = 0;
     return 0;
 }
@@ -29304,6 +29307,9 @@ int32_t private_mutex_unlock(struct mutex *lock)
 /* OEM private_raw_mutex_init (ko 0x424) */
 void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key)
 {
+    /* the vendor layout leaves 16 bytes per mutex (fs channel +0x2d4, tuning +0x68, openimp #1562): a kernel with
+     * DEBUG_MUTEXES / lockdep / MUTEX_SPIN_ON_OWNER makes struct mutex larger and would overwrite the neighbours */
+    BUILD_BUG_ON(sizeof(struct mutex) != 16);
     __mutex_init(lock, name, key);   /* OEM: tail call to __mutex_init */
 }
 
@@ -72237,13 +72243,13 @@ int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
     memcpy(&tisp_gsm_sec_hist, arg1, 0x400);
 
     /* First spin_lock */
-    __private_spin_lock_irqsave(((char *)&stMainAwbInterOri + 0x6580), &var_48);
+    __private_spin_lock_irqsave(&sec_gsm_slock_hist, &var_48);
 
     /* Second memcpy: copy from 0xb32e4 to data_b3700 (16 bytes) */
     memcpy(&data_b3700, (void *)((char *)&tisp_gsm_sec_hist_last + 0x414), 0x10);
 
     /* First spin_unlock */
-    private_spin_unlock_irqrestore((uintptr_t)(((char *)&stMainAwbInterOri + 0x6580)), (uintptr_t)(var_48));
+    private_spin_unlock_irqrestore((uintptr_t)&sec_gsm_slock_hist, (uintptr_t)(var_48));
 
     /* Load data_b3700 value */
     data_b3700 = (uintptr_t (*)())(uintptr_t)data_b3700;
@@ -72338,7 +72344,7 @@ int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
     }
 
     /* Second spin_lock */
-    __private_spin_lock_irqsave(((char *)&stMainAwbInterOri + 0x6580), &var_48);
+    __private_spin_lock_irqsave(&sec_gsm_slock_hist, &var_48);
 
     /* Copy tisp_gsm_sec_hist to tisp_gsm_sec_hist_last */
     memcpy(&tisp_gsm_sec_hist_last, &tisp_gsm_sec_hist, 0x400);
@@ -72347,7 +72353,7 @@ int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
     memcpy((void *)((char *)&tisp_gsm_sec_hist_last + 0x400), &data_b36ec, 0x14);
 
     /* Second spin_unlock and return */
-    return private_spin_unlock_irqrestore((uintptr_t)(((char *)&stMainAwbInterOri + 0x6580)), (uintptr_t)(var_48));
+    return private_spin_unlock_irqrestore((uintptr_t)&sec_gsm_slock_hist, (uintptr_t)(var_48));
 }
 
 /* OEM tisp_gsm_sec_process (ko 0x71198) */
@@ -72363,29 +72369,23 @@ int32_t tisp_gsm_sec_process(void)
 }
 
 /*
- * The GSM histogram locks sit at the end of the AWB interrupt block: the
- * secondary histogram lock first, then the main one.
+ * GSM histogram locks: vendor b311092b .bss sec_gsm_slock_hist (0x5358, initialised by tisp_gsm_sec_init) and
+ * main_gsm_slock_hist (0x535c).  The lift addressed them at offsets 0x6580 / 0x6584 of stMainAwbInterOri, inside the AWB
+ * block and not the object tisp_gsm_sec_init initialises (openimp #1562).
  */
-struct t40_gsm_locks {
-    uint8_t reserved[0x6580];
-    uint32_t sec_lock;
-    uint32_t main_lock;
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000711c4 origin=fragment_seed original=tisp_gsm_get_hist_bin */
 int32_t tisp_gsm_get_hist_bin(uint32_t channel, uint32_t dst)
 {
     uint32_t *flags;
-    const struct t40_gsm_locks *locks;
     const void *lock;
     const void *hist;
 
-    locks = (const struct t40_gsm_locks *)(const void *)stMainAwbInterOri;
     if (channel == 0) {
-        lock = &locks->main_lock;
+        lock = &main_gsm_slock_hist;
         hist = tisp_gsm_main_hist_last;
     } else {
-        lock = &locks->sec_lock;
+        lock = &sec_gsm_slock_hist;
         hist = tisp_gsm_sec_hist_last;
     }
 
@@ -72406,16 +72406,14 @@ int32_t tisp_gsm_get_hist_bin(uint32_t channel, uint32_t dst)
 int32_t tisp_gsm_set_hist_bin(uint32_t channel, uint32_t src)
 {
     uint32_t *flags;
-    const struct t40_gsm_locks *locks;
     const void *lock;
     uint32_t *hist;
 
-    locks = (const struct t40_gsm_locks *)(const void *)stMainAwbInterOri;
     if (channel == 0) {
-        lock = &locks->main_lock;
+        lock = &main_gsm_slock_hist;
         hist = (uint32_t *)(void *)tisp_gsm_main_hist_last;
     } else {
-        lock = &locks->sec_lock;
+        lock = &sec_gsm_slock_hist;
         hist = (uint32_t *)(void *)tisp_gsm_sec_hist_last;
     }
 
