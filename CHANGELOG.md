@@ -36,6 +36,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `driver/t23` `/proc/jz/isp/isp-m0` "SENSOR OUTPUT RAW PATTERN" (`regtrace_t23_raw_pattern`) now names the codes like the vendor `isp_info_show` (tx-isp-t23.ko 0x6922c..0x695b4): DPCM / A-law codes print the RGB/YUV422 line, the RGB-IR codes 0x3100..0x33ff (low byte 0..15) print their vendor names. The #1298 fix sat only in the lifted `isp_info_show_isra_1`, which is in no build. Not device-tested (device proof owed).
 - `tests/t23_info_show_1298_check.sh` checks the live `regtrace_t23_raw_pattern` against the vendor table (65536 codes, 7 mutants, the pre-#1530 live code fails); `tests/check_t23_tparams_slots.sh` checks the compiled AE refresh `LA_tiziano_ae_params_refresh` (34 block copies from tparams + 0x13180 like the vendor 0x487bc) instead of the dead core.c copy.
+- Dead code removed (in no build, 4 no-inline variants; tx_isp_t23_core.o byte-identical): the lifted core.c `tiziano_ae_params_refresh` (the compiled one is `LA_tiziano_ae_params_refresh`), `isp_info_show_isra_1` with `isp_core_debug_show` / `dump_isp_info_open` / `isp_info_proc_fops`, `isp_vic_frd_show` / `dump_isp_vic_frd_open`, 14 `tisp_*_param_array_get/set` (the vendor code-tuning node is not built), `tx_isp_open` / `tx_isp_fops`, `jump_table_6d900`. `tests/t23_lift_1315_host` tested only these dead functions and is removed; the live isp-w02 show still differs from the vendor (openimp #1553).
 
 ## 2026-12-19: T23: day/night AWB 0xb038 from the running AE (openimp #1524)
 
