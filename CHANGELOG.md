@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
+
+- `driver/t21`, `driver/t23`: CPU-register names (`r_a0`.., `r_v0`, `sp_base`, ...) in the rename-only lifted ABI wrappers become role names (`p0..p3`, `ret_lo`/`ret_hi`, `frame_base`); unused register declarations dropped. Names only: check-soc t21 656 SAME, t23 897 SAME. Functions pinned by name in host tests are left alone.
+
 ## 2026-12-18: T31/T30 translation round 2 (openimp #539)
 
 - `driver/t31`: `tx_isp_get_ae_algo_handle` and `tisp_ae0_get_hist` use `struct t31_ae_hist_block` (0x42c) and `struct t31_ae_algo_info` (0x7d8, `include/tx_isp_tuning.h`) instead of raw byte offsets; the vic-mdma proc file uses the `VIC_MDMA_*` names (moved to `include/tx_isp_vic.h`). Removed dead code: the never-started CSI dump thread (`csi_write_file`, `csi_dump_once_to_file`, `csi_dump_thread_fn`, `csi_start_dump_thread`, `csi_stop_dump_thread`) and `tx_isp_vic_apply_full_config`; `csi_dump_enable`/`csi_dump_interval_ms` stay as no-op module parameters. Bit-exact (check-soc all SAME) except the CSI unit: pinned layout, only the 4-byte .bss shift of the removed thread pointer and string label numbers.
