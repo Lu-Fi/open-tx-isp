@@ -7,6 +7,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
 
 - `driver/t21`, `driver/t23`: CPU-register names (`r_a0`.., `r_v0`, `sp_base`, ...) in the rename-only lifted ABI wrappers become role names (`p0..p3`, `ret_lo`/`ret_hi`, `frame_base`); unused register declarations dropped. Names only: check-soc t21 656 SAME, t23 897 SAME. Functions pinned by name in host tests are left alone.
+## 2026-12-19: T41 de-lift batch 2: dead lifted tails dropped, more parameter names (openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: `tisp_dpc_l_gain_update` / `tisp_dpc_s_gain_update` lose the `#ifdef REGTRACE_KERNEL_TREE_BUILD` wrapper and the lifted tail after its `return` (the define is always set by `driver/t41/Kbuild`, the tail was unreachable; `#line` keeps `__LINE__`). Parameters named in `tisp_dmsc_par_refresh` (aliases dropped), `tisp_s_wdr_en` (ch, en, mode), `tisp_gib_calc_self_gain`, `tisp_gib_ae_write_dgain`, `tisp_gib_write_reg`, `tx_isp_video_link_destroy_isra_3`, `tisp_ae_roi_point` (x0, y0, x1, y1 from the stock message), `tisp_tmo_faceae_refresh`, `cleanup_module`.
+- `driver/t41/tx_isp_t41_ae_c.inc`: internal helpers `t41ae_split_*`, `t41ae_ev_alloc_calc`, `t41ae_short_ev_alloc_calc` (`sp` -> `split`), `t41ae_lifted*` / `t41ae_call_ptr` (o32 words `w0..w3`, stack words `stk4..stk7`). The `vae_*` register-form entries keep `a0..a3, csp` (ABI convention the 1480 / vae_diff guards rely on).
+- check-soc t41: 1482 SAME. Guards moved to the new spelling: t41_gib_1521 (5/5 mutants, stock oracle equal), t41_wdr_en_host, dn_refresh_1364.
+
 ## 2026-12-19: T41 de-lift: 38 rename-only functions get readable parameter names (openimp #539)
 
 - `driver/t41/tx_isp_t41_recovered.c`: register-style parameters (`a0`..`a2`, `arg1`, `arg2`) of 38 already structured functions renamed (channel / vinum, in_buf / out_buf, inode / filp, ...): `tisp_*_deinit`, `tisp_suspend_all` / `tisp_resume_all`, `tisp_event_push` / `tisp_event_process`, `tisp_g_antiflick` / `tisp_s_antiflick`, `tx_isp_release`, `private_get_isp_priv_mem`, ADR / DMSC / DPC / LSC wrappers and others. No logic change: check-soc t41 1482 SAME (the two DIFFs are the #1566 commit). Text guards moved to the new spelling (hldc_1370, antiflick_1259, suspend_all_1213, procfs_1103, mdns_deinit_1416, ispmem_1235, dn_refresh_1364, custom_ae / custom_awb, deinit_1456).

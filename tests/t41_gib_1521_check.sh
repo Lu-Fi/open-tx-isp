@@ -9,7 +9,7 @@ H=$(cd "$(dirname "$0")" && pwd); D=${T41_DIR:-$H/../driver/t41}
 CC=${CC:-cc}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 check() {
 	awk '/^\/\* WHOLE_DRIVER_CANDIDATE fn_0000000000032e08 /{p=1} p{print} p&&/^#undef T41_GIB_H$/{exit}' "$1/tx_isp_t41_recovered.c" > "$T/cut.c"
-	grep -q '^int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1)$' "$T/cut.c" || { echo "t41_gib_1521: tisp_gib_write_reg not found"; return 1; }
+	grep -q '^int32_t tisp_gib_write_reg(uint32_t channel, uint32_t mode)$' "$T/cut.c" || { echo "t41_gib_1521: tisp_gib_write_reg not found"; return 1; }
 	$CC -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-unused-function -I"$H" -DT41_GIB_CUT="\"$T/cut.c\"" -o "$T/h" "$H/t41_gib_1521_host.c" || { echo "t41_gib_1521: host build"; return 1; }
 	"$T/h"
 }
@@ -17,7 +17,7 @@ check "$D" || { echo "t41_gib_1521: FAIL"; exit 1; }
 if [ "$1" = "--mutate" ]; then
 	mkdir -p "$T/d"; cp "$D/tx_isp_t41_recovered.c" "$T/d/"; k=0
 	for m in 't = T41_GIB_LUT() + 2 * i;@t = T41_GIB_LUT() + 2 * (i + 1);' \
-		 'if (a1 == 0 || a1 == 2) {@if (a1 == 2) {' \
+		 'if (mode == 0 || mode == 2) {@if (mode == 2) {' \
 		 'T41_GIB_PAIR(216, 206, 0xfff)@T41_GIB_PAIR(216, 206, 0x3ff)' \
 		 '((T41_GIB_B(p, 806) << 12) & 0x1000)@((T41_GIB_B(p, 806) << 12) & 0x3000)' \
 		 '    system_reg_write(0x50160, 0x1f0102);@    system_reg_write(0x50160, 0x1f0101);'; do

@@ -374,23 +374,23 @@ static inline u32 t41ae_udiv(u32 x, u32 y, u32 site)
 }
 
 /* call a function that is still in register form: o32 caller frame (4 home slots + 4 stack argument words) */
-static inline u64 t41ae_lifted(vae_fn_t fn, u32 a0, u32 a1, u32 a2, u32 a3)
+static inline u64 t41ae_lifted(vae_fn_t fn, u32 w0, u32 w1, u32 w2, u32 w3)
 {
 	u32 frame[8] __aligned(8);
 
-	return vae_call((u32)(uintptr_t)fn, a0, a1, a2, a3, (u32)(uintptr_t)frame, 0);
+	return vae_call((u32)(uintptr_t)fn, w0, w1, w2, w3, (u32)(uintptr_t)frame, 0);
 }
 
 /* the same with o32 stack arguments (5th .. 8th argument word) */
-static inline u64 t41ae_lifted_stk(vae_fn_t fn, u32 a0, u32 a1, u32 a2, u32 a3, u32 s0, u32 s1, u32 s2, u32 s3)
+static inline u64 t41ae_lifted_stk(vae_fn_t fn, u32 w0, u32 w1, u32 w2, u32 w3, u32 stk4, u32 stk5, u32 stk6, u32 stk7)
 {
 	u32 frame[8] __aligned(8);
 
-	frame[4] = s0;
-	frame[5] = s1;
-	frame[6] = s2;
-	frame[7] = s3;
-	return vae_call((u32)(uintptr_t)fn, a0, a1, a2, a3, (u32)(uintptr_t)frame, 0);
+	frame[4] = stk4;
+	frame[5] = stk5;
+	frame[6] = stk6;
+	frame[7] = stk7;
+	return vae_call((u32)(uintptr_t)fn, w0, w1, w2, w3, (u32)(uintptr_t)frame, 0);
 }
 
 /* ---- fixed-point helpers ---- */
@@ -990,11 +990,11 @@ struct t41ae_split {
 	u32 dgain_span, min_gain, again_span;	/* max / min; lowest analog x digital gain */
 };
 
-static void t41ae_split_init(struct t41ae_split *sp)
+static void t41ae_split_init(struct t41ae_split *split)
 {
-	sp->dgain_span = t41ae_fix_div_32(sp->pos, sp->max_dgain, sp->min_dgain);
-	sp->min_gain = t41ae_fix_mult2_32(sp->pos, sp->min_again, sp->min_dgain);
-	sp->again_span = t41ae_fix_div_32(sp->pos, sp->max_again, sp->min_again);
+	split->dgain_span = t41ae_fix_div_32(split->pos, split->max_dgain, split->min_dgain);
+	split->min_gain = t41ae_fix_mult2_32(split->pos, split->min_again, split->min_dgain);
+	split->again_span = t41ae_fix_div_32(split->pos, split->max_again, split->min_again);
 }
 
 /* keep flags of time, analog gain, digital gain -> 0 (automatic) or 1..7 (bit 0 / 1 / 2: fixed) */
@@ -1007,9 +1007,9 @@ static u32 t41ae_split_mode(u32 keep_it, u32 keep_again, u32 keep_dgain, u32 kee
 	return mode - 1 < 7 ? mode : 0;
 }
 
-static u64 t41ae_split_prod(const struct t41ae_split *sp, u32 a, u32 b)
+static u64 t41ae_split_prod(const struct t41ae_split *split, u32 a, u32 b)
 {
-	return sp->wide ? t41ae_fix_mult2_64(sp->pos, a, b) : t41ae_fix_mult2_32(sp->pos, a, b);
+	return split->wide ? t41ae_fix_mult2_64(split->pos, a, b) : t41ae_fix_mult2_32(split->pos, a, b);
 }
 
 /*
@@ -1017,27 +1017,27 @@ static u64 t41ae_split_prod(const struct t41ae_split *sp, u32 a, u32 b)
  * where the vendor repeats them; with the time fixed the analog gain is compared as an absolute value but written
  * as a multiple of the lowest gain; a rest that is the lowest gain is still multiplied by the lowest gain.
  */
-static void t41ae_split_fixed(const struct t41ae_split *sp, u32 mode, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain)
+static void t41ae_split_fixed(const struct t41ae_split *split, u32 mode, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain)
 {
-	u32 pos = sp->pos, sh = pos & 31, one = 1U << sh;
-	u32 it_fx = sp->max_it << sh, min_it_fx = sp->min_it << sh, again = 0, dgain = 0, gain;
+	u32 pos = split->pos, sh = pos & 31, one = 1U << sh;
+	u32 it_fx = split->max_it << sh, min_it_fx = split->min_it << sh, again = 0, dgain = 0, gain;
 	u64 q;
 
 	if (mode == 7) {
-		it_fx = t41ae_fixed_keep(sp->real_it, sp->min_it, sp->max_it) << sh;
-		again = t41ae_fixed_keep(sp->real_again, sp->min_again, sp->max_again);
-		dgain = t41ae_fixed_keep(sp->real_dgain, sp->min_dgain, sp->max_dgain);
+		it_fx = t41ae_fixed_keep(split->real_it, split->min_it, split->max_it) << sh;
+		again = t41ae_fixed_keep(split->real_again, split->min_again, split->max_again);
+		dgain = t41ae_fixed_keep(split->real_dgain, split->min_dgain, split->max_dgain);
 		*out_it = it_fx >> sh;
 		*out_again = again;
 		*out_dgain = dgain;
 		return;
 	}
 	if (mode & 1)
-		it_fx = t41ae_fixed_from(sp->want_it, sp->min_it, sp->max_it, sp->real_it) << sh;
+		it_fx = t41ae_fixed_from(split->want_it, split->min_it, split->max_it, split->real_it) << sh;
 	if (mode & 2)
-		again = t41ae_fixed_keep(sp->real_again, sp->min_again, sp->max_again);
+		again = t41ae_fixed_keep(split->real_again, split->min_again, split->max_again);
 	if (mode & 4)
-		dgain = t41ae_fixed_from(sp->want_dgain, sp->min_dgain, sp->max_dgain, sp->real_dgain);
+		dgain = t41ae_fixed_from(split->want_dgain, split->min_dgain, split->max_dgain, split->real_dgain);
 
 	switch (mode) {
 	case 1:		/* time fixed */
@@ -1045,53 +1045,53 @@ static void t41ae_split_fixed(const struct t41ae_split *sp, u32 mode, u64 ev, u3
 		again = one;
 		dgain = one;
 		if (q > (u64)(s64)(s32)one) {
-			if (t41ae_upto(q, sp->max_again)) {
+			if (t41ae_upto(q, split->max_again)) {
 				again = (u32)t41ae_fix_div(pos, ev, it_fx);
 			} else {
-				again = sp->max_again;
-				dgain = sp->max_dgain;
-				if (t41ae_upto(q, t41ae_fix_mult2_32(pos, sp->max_again, sp->max_dgain)))
-					dgain = (u32)t41ae_fix_div(pos, (u32)q, sp->max_again);
+				again = split->max_again;
+				dgain = split->max_dgain;
+				if (t41ae_upto(q, t41ae_fix_mult2_32(pos, split->max_again, split->max_dgain)))
+					dgain = (u32)t41ae_fix_div(pos, (u32)q, split->max_again);
 			}
 		}
-		*out_again = t41ae_fix_mult2_32(pos, again, sp->min_again);
-		*out_dgain = t41ae_fix_mult2_32(pos, dgain, sp->min_dgain);
+		*out_again = t41ae_fix_mult2_32(pos, again, split->min_again);
+		*out_dgain = t41ae_fix_mult2_32(pos, dgain, split->min_dgain);
 		break;
 	case 2:		/* analog gain fixed */
 	case 4:		/* digital gain fixed */
 		q = t41ae_fix_div(pos, ev, mode == 2 ? again : dgain);
-		gain = mode == 2 ? one : sp->min_again;		/* the free gain */
-		if (t41ae_upto(q, t41ae_fix_mult2_32(pos, sp->min_gain, min_it_fx))) {
+		gain = mode == 2 ? one : split->min_again;		/* the free gain */
+		if (t41ae_upto(q, t41ae_fix_mult2_32(pos, split->min_gain, min_it_fx))) {
 			it_fx = min_it_fx;
 		} else if (t41ae_upto(q, it_fx)) {
 			it_fx = t41ae_whole((u32)q, pos);
 		} else {
-			gain = mode == 2 ? sp->dgain_span : sp->again_span;
+			gain = mode == 2 ? split->dgain_span : split->again_span;
 			if (t41ae_upto(q, t41ae_fix_mult2_32(pos, it_fx, gain)))
-				gain = mode == 4 && !sp->wide ? t41ae_fix_div_32(pos, (u32)q, it_fx) :
+				gain = mode == 4 && !split->wide ? t41ae_fix_div_32(pos, (u32)q, it_fx) :
 				       (u32)t41ae_fix_div(pos, (u32)q, it_fx);
 		}
 		if (mode == 2) {
 			*out_again = again;
-			*out_dgain = t41ae_fix_mult2_32(pos, gain, sp->min_dgain);
+			*out_dgain = t41ae_fix_mult2_32(pos, gain, split->min_dgain);
 		} else {
-			*out_again = t41ae_fix_mult2_32(pos, gain, sp->min_again);
+			*out_again = t41ae_fix_mult2_32(pos, gain, split->min_again);
 			*out_dgain = dgain;
 		}
 		break;
 	case 3:		/* time and analog gain fixed */
-		q = t41ae_fix_div(pos, ev, t41ae_split_prod(sp, it_fx, again));
+		q = t41ae_fix_div(pos, ev, t41ae_split_prod(split, it_fx, again));
 		*out_again = again;
-		*out_dgain = t41ae_fix_mult2_32(pos, t41ae_rest_gain(q, sp->min_dgain, sp->max_dgain), sp->min_dgain);
+		*out_dgain = t41ae_fix_mult2_32(pos, t41ae_rest_gain(q, split->min_dgain, split->max_dgain), split->min_dgain);
 		break;
 	case 5:		/* time and digital gain fixed */
-		q = t41ae_fix_div(pos, ev, t41ae_split_prod(sp, it_fx, dgain));
-		*out_again = t41ae_fix_mult2_32(pos, t41ae_rest_gain(q, sp->min_again, sp->max_again), sp->min_again);
+		q = t41ae_fix_div(pos, ev, t41ae_split_prod(split, it_fx, dgain));
+		*out_again = t41ae_fix_mult2_32(pos, t41ae_rest_gain(q, split->min_again, split->max_again), split->min_again);
 		*out_dgain = dgain;
 		break;
 	default:	/* 6: both gains fixed */
-		q = t41ae_fix_div(pos, ev, t41ae_split_prod(sp, again, dgain));
-		gain = t41ae_fix_mult2_32(pos, sp->min_gain, min_it_fx);
+		q = t41ae_fix_div(pos, ev, t41ae_split_prod(split, again, dgain));
+		gain = t41ae_fix_mult2_32(pos, split->min_gain, min_it_fx);
 		if (!(q >> 32)) {
 			if ((u32)q <= gain)
 				it_fx = min_it_fx;
@@ -1110,24 +1110,24 @@ static void t41ae_split_fixed(const struct t41ae_split *sp, u32 mode, u64 ev, u3
  * to *it_fx (the longest time), then analog gain, then digital gain (both as multiples of the lowest gain; they
  * come in as their spans).  Returns true when even all three at their end are not enough.
  */
-static bool t41ae_split_auto(const struct t41ae_split *sp, u64 time, u32 *it_fx, u32 *again, u32 *dgain)
+static bool t41ae_split_auto(const struct t41ae_split *split, u64 time, u32 *it_fx, u32 *again, u32 *dgain)
 {
-	u32 pos = sp->pos, one = 1U << (pos & 31);
+	u32 pos = split->pos, one = 1U << (pos & 31);
 
 	if (t41ae_upto(time, *it_fx)) {
 		*it_fx = t41ae_whole((u32)time, pos);
 		t41ae_split_gain(pos, (u32)t41ae_fix_div(pos, (u32)time, *it_fx), again, dgain);
 		return false;
 	}
-	if (sp->wide ? !(t41ae_fix_mult2_64(pos, *it_fx, *again) < time) : t41ae_upto(time, t41ae_fix_mult2_32(pos, *it_fx, *again))) {
+	if (split->wide ? !(t41ae_fix_mult2_64(pos, *it_fx, *again) < time) : t41ae_upto(time, t41ae_fix_mult2_32(pos, *it_fx, *again))) {
 		*again = (u32)t41ae_fix_div(pos, time, *it_fx);
 		*dgain = one;
 		return false;
 	}
-	if (sp->wide ? t41ae_fix_mult3_64(pos, *it_fx, *again, *dgain) < time :
+	if (split->wide ? t41ae_fix_mult3_64(pos, *it_fx, *again, *dgain) < time :
 		       !t41ae_upto(time, t41ae_fix_mult3_32(pos, *it_fx, *again, *dgain)))
 		return true;
-	*dgain = (u32)t41ae_fix_div(pos, time, t41ae_split_prod(sp, *it_fx, *again));
+	*dgain = (u32)t41ae_fix_div(pos, time, t41ae_split_prod(split, *it_fx, *again));
 	return false;
 }
 
@@ -1164,31 +1164,31 @@ static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32
 	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
 	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
 	struct t41_vae_cache *cache = t41ae_cache(ch);
-	struct t41ae_split sp = {
+	struct t41ae_split split = {
 		.pos = (u16)par->fix_pos, .min_it = cache->min_it, .max_it = cache->max_it, .min_again = cache->min_again,
 		.max_again = cache->max_again, .min_dgain = cache->min_dgain, .max_dgain = cache->max_dgain,
 		.want_it = cache->expo[0], .want_dgain = cache->expo[3], .real_it = &st->real.it,
 		.real_again = &st->real.again, .real_dgain = &st->real.isp_dgain, .wide = true,
 	};
 	u32 antiflicker = par->speed_sel, deflick_short = par->deflick_short, deflick_luma = par->deflick_luma;
-	u32 pos = sp.pos, sh = pos & 31, one = 1U << sh, n = t41ae_deflick_n(st->deflick_n);
-	u32 it_fx = sp.max_it << sh, min_it_fx = sp.min_it << sh, again, dgain, mode, gain;
+	u32 pos = split.pos, sh = pos & 31, one = 1U << sh, n = t41ae_deflick_n(st->deflick_n);
+	u32 it_fx = split.max_it << sh, min_it_fx = split.min_it << sh, again, dgain, mode, gain;
 	bool limit = false;
 	u64 time;
 
-	t41ae_split_init(&sp);
+	t41ae_split_init(&split);
 	mode = t41ae_split_mode(cache->keep[0], cache->keep[1], cache->keep[3], cache->keep_dgain_all);
 	if (mode) {
-		t41ae_split_fixed(&sp, mode, ev, out_it, out_again, out_dgain);
+		t41ae_split_fixed(&split, mode, ev, out_it, out_again, out_dgain);
 		cache->limit_count = 0;
 		return;
 	}
 
-	time = t41ae_fix_div(pos, ev, sp.min_gain);	/* the time at the lowest gain */
+	time = t41ae_fix_div(pos, ev, split.min_gain);	/* the time at the lowest gain */
 	if (time <= min_it_fx)
 		time = min_it_fx;
-	again = sp.again_span;
-	dgain = sp.dgain_span;
+	again = split.again_span;
+	dgain = split.dgain_span;
 	if (antiflicker == 1) {
 		/* plain pointer to the table */
 		const u16 *period = (const u16 *)(const void *)((const u8 *)st + offsetof(struct t41_vae_state, deflick_it));
@@ -1243,16 +1243,16 @@ static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32
 				dgain = one;
 			}
 		}
-	} else if (t41ae_upto(ev, t41ae_fix_mult2_32(pos, sp.min_gain, min_it_fx))) {
+	} else if (t41ae_upto(ev, t41ae_fix_mult2_32(pos, split.min_gain, min_it_fx))) {
 		it_fx = min_it_fx;
-		again = sp.min_again;
-		dgain = sp.min_dgain;
+		again = split.min_again;
+		dgain = split.min_dgain;
 	} else {
-		limit = t41ae_split_auto(&sp, time, &it_fx, &again, &dgain);
+		limit = t41ae_split_auto(&split, time, &it_fx, &again, &dgain);
 	}
 	*out_it = it_fx >> sh;
-	*out_again = t41ae_fix_mult2_32(pos, again, sp.min_again);
-	*out_dgain = t41ae_fix_mult2_32(pos, dgain, sp.min_dgain);
+	*out_again = t41ae_fix_mult2_32(pos, again, split.min_again);
+	*out_dgain = t41ae_fix_mult2_32(pos, dgain, split.min_dgain);
 
 	if (!limit)
 		cache->limit_count = 0;
@@ -1270,41 +1270,41 @@ static void t41ae_short_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_agai
 	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
 	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
 	struct t41_vae_cache *cache = t41ae_cache(ch);
-	struct t41ae_split sp = {
+	struct t41ae_split split = {
 		.pos = (u16)par->fix_pos, .min_it = cache->min_it_short, .max_it = cache->max_it_short,
 		.min_again = cache->min_again_short, .max_again = cache->max_again_short, .min_dgain = cache->min_dgain_short,
 		.max_dgain = cache->max_dgain_short, .want_it = cache->expo_short[0], .want_dgain = cache->expo_short[3],
 		.real_it = &st->real.it_short, .real_again = &st->real.again_short, .real_dgain = &st->real.isp_dgain_short,
 		.wide = false,
 	};
-	u32 pos = sp.pos, sh = pos & 31, it_fx = sp.max_it << sh, min_it_fx = sp.min_it << sh, again, dgain, mode;
+	u32 pos = split.pos, sh = pos & 31, it_fx = split.max_it << sh, min_it_fx = split.min_it << sh, again, dgain, mode;
 	u64 time;
 
-	t41ae_split_init(&sp);
+	t41ae_split_init(&split);
 	if (par->short_ag_fixed == 1) {
 		cache->keep[5] = 1;
 		st->real.again_short = cache->expo[1];
 	}
 	mode = t41ae_split_mode(cache->keep[4], cache->keep[5], cache->keep[7], cache->keep_dgain_all);
 	if (mode) {
-		t41ae_split_fixed(&sp, mode, ev, out_it, out_again, out_dgain);
+		t41ae_split_fixed(&split, mode, ev, out_it, out_again, out_dgain);
 		return;
 	}
-	if (t41ae_upto(ev, t41ae_fix_mult2_32(pos, sp.min_gain, min_it_fx))) {
+	if (t41ae_upto(ev, t41ae_fix_mult2_32(pos, split.min_gain, min_it_fx))) {
 		it_fx = min_it_fx;
-		again = sp.min_again;
-		dgain = sp.min_dgain;
+		again = split.min_again;
+		dgain = split.min_dgain;
 	} else {
-		time = t41ae_fix_div(pos, ev, sp.min_gain);
+		time = t41ae_fix_div(pos, ev, split.min_gain);
 		if (time <= min_it_fx)
 			time = min_it_fx;
-		again = sp.again_span;
-		dgain = sp.dgain_span;
-		t41ae_split_auto(&sp, time, &it_fx, &again, &dgain);
+		again = split.again_span;
+		dgain = split.dgain_span;
+		t41ae_split_auto(&split, time, &it_fx, &again, &dgain);
 	}
 	*out_it = it_fx >> sh;
-	*out_again = t41ae_fix_mult2_32(pos, again, sp.min_again);
-	*out_dgain = t41ae_fix_mult2_32(pos, dgain, sp.min_dgain);
+	*out_again = t41ae_fix_mult2_32(pos, again, split.min_again);
+	*out_dgain = t41ae_fix_mult2_32(pos, dgain, split.min_dgain);
 }
 
 /* Target luma for an exposure value (vendor tisp_ae_long_target): interpolated in the target table of 15
@@ -1667,11 +1667,11 @@ static inline const struct t41_vae_sensor_ops *t41ae_sensor_ops(void)
 
 /* call through a function pointer of the sensor block or of sensor_ctrl_main; a pointer that is not a kernel
  * address gives 0 and a guard note (the vendor jumps to it) */
-static u32 t41ae_call_ptr(u32 fn, u32 a0, u32 a1, u32 a2, u32 site)
+static u32 t41ae_call_ptr(u32 fn, u32 w0, u32 w1, u32 w2, u32 site)
 {
 	u32 frame[8] __aligned(8);
 
-	return (u32)vae_call(fn, a0, a1, a2, 0, (u32)(uintptr_t)frame, site);
+	return (u32)vae_call(fn, w0, w1, w2, 0, (u32)(uintptr_t)frame, site);
 }
 
 /* ask the sensor driver for the nearest gain it can do: its register code goes to *code, the realized gain is returned */
