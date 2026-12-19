@@ -16,7 +16,6 @@ check_csi_error dead
 check_vic_error dead
 find_new_buffer dead
 frame_chan_event dead
-isp_info_show_isra_1 dead
 isp_mem_init dead
 isp_vic_cmd_set dead
 ispcore_interrupt_service_routine dead
