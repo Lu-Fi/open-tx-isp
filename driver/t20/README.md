@@ -75,6 +75,30 @@ The August 29, 2026 device-tested checkpoint is an ELF32 little-endian MIPS32
 R1 module with the expected Linux 3.10.14 vermagic. Rebuild locally before
 comparing an artifact hash; the module is intentionally not checked in.
 
+### Linux 7.x (mainline, ingenic-7.4)
+
+The same sources build for the mainline T20 kernel (Kbuild: `VERSION >= 5`,
+`TX_ISP_T20_K7`).  `external/ingenic-sdk/7.x` must point at the SDK tree of
+the build (thingino links it from the ingenic-sdk package):
+
+- headers and the SDK-only units (calibrations, log, system_*, debug) come
+  from the SDK's own 7.x port in `7.x/isp/t20`, with its compat headers;
+  the in-repo copies of the SDK sources (`sdk/source/`) keep their fixes
+  and carry the 7.x API under `#ifdef TX_ISP_T20_K7`; `tx_isp_t20_k7.h`
+  maps the remaining 3.10 names;
+- `sdk/platform.c` (the SDK's 7.x platform glue) binds the
+  `ingenic,t20-isp` device tree node: mapped interrupt, CIM pinctrl state,
+  `isp`/`csi` clocks, `ispmem` memory-region, and registers the ISP block
+  devices; rmmod unregisters them;
+- `tx_isp_t20_v4l2.c` drives the sensor's mainline V4L2 driver (device tree
+  node with an endpoint) through the SDK's `7.x/sensor-src/v4l2-shim-core.h`
+  when the streamer registers that sensor: no sensor module, any V4L2
+  sensor driver with exposure, analogue gain (linear, 1024 = 1x), h/vblank
+  and pixel rate controls.
+
+The 3.10 module stays the same: built with `KCFLAGS=-D__LINE__=0` before
+and after the 7.x port, the 3.10 T20 and T10 modules are byte-identical.
+
 ## Binary audit
 
 ```sh

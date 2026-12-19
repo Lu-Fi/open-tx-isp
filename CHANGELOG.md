@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: T20 on Linux 7.x (openimp #1580, #1578, #1574)
+
+- `driver/t20`: builds and runs on mainline 7.x (ingenic-7.4) next to the vendor 3.10 kernel, written against ingenic-7.4 and the SDK's own 7.x port (`external/ingenic-sdk/7.x/isp/t20`), as asked in the review of themactep/thingino-firmware#2655 (replaces the thingino `package/open-tx-isp/t20-7.x` patch stack). The in-repo sources keep their fixes and carry the 7.x API under `TX_ISP_T20_K7` (proc_ops, vb2, media, v4l2_fh, dma_buf, kernel_read); SDK-only units and headers come from the SDK's 7.x port, nothing is copied or patched.
+- Platform glue: the SDK's 7.x `platform.c` binds `ingenic,t20-isp` (mapped virq, CIM pinctrl, `isp`/`csi` clocks, `ispmem` memory-region) and registers the ISP block devices; rmmod unregisters them and removes /proc/jz, so rmmod + insmod works. No clkdev aliases, no ispmem from the command line.
+- Sensor: `tx_isp_t20_v4l2.c` drives the sensor's mainline V4L2 driver through the SDK's `v4l2-shim-core.h` (any V4L2 sensor; gain steps from `V4L2_CID_ANALOGUE_GAIN`, linear 1024 = 1x, fixes the 1x gain of #1578) and publishes it in /proc/jz/sensor at load for the streamer.
+- 7.x LISTEN_BUF: the wait for a frame drops the channel lock (7.x runs private ioctls under vfd->lock and has no v4l2_disable_ioctl_locking()).
+- 3.10: T20 and T10 modules byte-identical with `__LINE__` held constant; T20 host checks pass. Device (Wyze Cam v2 T20X/JXF23, 7.4, full OTA, main + sub 30 min each): open + timps 25.0/25 both, no decode errors, snapshot 200, MemAvailable steady; open + raptor stable at 13.2/15.8 of 25 (unchanged #1574, ISP 25 fps); rmmod + insmod with the streamer stopped works; JXF23 register 0x00 follows AE (0x15..0x24 at night with IR, 0x40 = 16x in forced day mode in the dark); day/night both ways.
+
 ## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
 
 - `driver/t21`, `driver/t23`: CPU-register names (`r_a0`.., `r_v0`, `sp_base`, ...) in the rename-only lifted ABI wrappers become role names (`p0..p3`, `ret_lo`/`ret_hi`, `frame_base`); unused register declarations dropped. Names only: check-soc t21 656 SAME, t23 897 SAME. Functions pinned by name in host tests are left alone.
