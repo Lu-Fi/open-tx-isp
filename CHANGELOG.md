@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: tests/Makefile lists are cumulative again, T40 oracles back in check-oracles (openimp #1555)
+
+- `tests/Makefile`: a second `ORACLES :=` (merge artefact) reset the list after the T40 `+=` lines, so `make check-oracles` ran none of the T40 dispatcher/leaf oracles. One leading `:=` (with the T10 p1393 entries of the later copy), one T40 `+=` block (duplicate block and duplicate `t32_awbi_oracle` removed), `t40_tccm_1419_oracle` added.
+- `tests/Makefile`: `check_t40_t30_jalr.sh --mutate .. ./check_t23_isp_fs.sh ../driver/t23` was one recipe line (since 2026-12-02), so `check_t23_isp_fs.sh` only ran as an ignored argument; split into two lines (the guard is green).
+- Guard: `tests/check_makefile_lists_1555.sh` (target `makefile_lists_1555_check`, 8 mutants): one leading `:=` for ORACLES/CHECK_TARGETS/TESTS/TARGET_TESTS, no duplicate or target-less ORACLES entries, every oracle target in ORACLES or in `tests/oracles_outside_check.txt` with a reason, no two scripts on one recipe line. Red on the old Makefile.
+
 ## 2026-12-19: T40 private_* wrappers forward their arguments, fw threads get real functions (openimp #1529)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `private_kthread_run` returns the task like the vendor (0x8d4; returned 0), `private_kthread_stop` / `private_misc_register` / `private_misc_deregister` / `private_single_open_size` / `private_simple_strtoull` / `private_vfs_write` forward their arguments like the vendor tail jumps (no-ops, NULL arguments or an asm thunk before). Callers: `ispcore_core_ops_init` starts `isp_fw_process` / `isp_fw_process1` (the lift passed lift-source absolute addresses), `tx_isp_frame_chan_misc_register` passes its node, `video_input_cmd_open` passes file, show and `PDE_DATA(inode)`, `video_input_cmd_set` passes the vendor end pointer / base to `simple_strtoull`.
