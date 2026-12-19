@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_t40_wrappers_1525.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1525 #1526 #1527)
+# check_t40_wrappers_1525.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1525 #1526 #1527 #1529)
 # Source guard: the T40 private_* tail-call wrappers and the tisp_* AE stubs forward to their targets like the stock
 # tx-isp-t40.ko (jr t9 to i2c_new_device / i2c_unregister_device / __mutex_init / __init_waitqueue_head /
 # tisp_ae_get_tgain / tisp_ae_api_{set,get}_step), and the probe callers pass the objects.
@@ -32,6 +32,21 @@ need('tisp_ae_get_tgain', r'ch \? tisp_ae_sec_ctrls_storage : tisp_ae_main_ctrls
 need('tisp_ae_api_set_step', r'st\[0\] = in\[0\];.*st\[1\] = in\[1\];', 'both step halfwords')
 need('tisp_ae_api_get_step', r'out\[0\] = st\[0\];.*out\[1\] = st\[1\];', 'both step halfwords')
 need('func_gauss_local', r't40_adr_gauss_local\(arg1, t40_adr_gauss_old, \(const int16_t \*\)prm\);', '#1527: must compute the weights (stock 0x56fd0), not return 0')
+# openimp #1529: the remaining private_* wrappers forward their arguments like the stock tail jumps (ko 0x8d4..0xa6c)
+need('private_kthread_run', r'return task;', '#1529: must return the task like kthread_run (stock 0x8d4)')
+need('private_kthread_stop', r'return kthread_stop\(k\);', '#1529: must stop the task it is given')
+need('private_misc_register', r'return misc_register\(misc\);', '#1529: must register the device it is given')
+need('private_misc_deregister', r'misc_deregister\(misc\);', '#1529: must deregister the device it is given')
+need('private_single_open_size', r'return single_open_size\(file, show, data, size\);', '#1529: must forward its arguments')
+need('private_simple_strtoull', r'return simple_strtoull\(cp, endp, base\);', '#1529: must forward its arguments')
+need('private_vfs_write', r'return vfs_write\(file, buf, count, pos\);', '#1529: must forward its arguments')
+b = body('ispcore_core_ops_init')
+if b is None or not re.search(r'private_kthread_run\)\(\(uintptr_t\)isp_fw_process, 0,', b) \
+   or not re.search(r'private_kthread_run\)\(\(uintptr_t\)isp_fw_process1, 0,', b):
+    print('check_t40_wrappers_1525: ispcore_core_ops_init must start isp_fw_process / isp_fw_process1 (#1529, not the lift-source addresses)'); bad = 1
+b = body('tx_isp_frame_chan_misc_register')
+if b is None or 'private_misc_register((struct miscdevice *)node);' not in b:
+    print('check_t40_wrappers_1525: tx_isp_frame_chan_misc_register must pass its node (#1529)'); bad = 1
 for dead in ('tisp_adr_sec_init', 'subsection_up'):
     if re.search(r'^[a-z0-9_]+ ' + dead + r'\(', s, re.M):
         print('check_t40_wrappers_1525: %s is callerless (stock 0x57c44 / 0x5a2d0) and stays removed' % dead); bad = 1
@@ -55,7 +70,11 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/return tisp_ae_api_get_step(a0,/return 0 + (a0,/' 's/\*out = c\[10\];/*out = c[9];/' \
 		's/st\[1\] = in\[1\];/st[1] = in[0];/' 's/i2c_unregister_device((struct i2c_client \*)client);/(void)client;/' \
 		's/return (int32_t)(uintptr_t)i2c_new_device(.*/return 0;/' \
-		's/t40_adr_gauss_local(arg1, t40_adr_gauss_old,/(void)(arg1, t40_adr_gauss_old,/' 's/^int32_t tisp_lsc_deinit(/int32_t tisp_adr_sec_init(uint32_t a, uint32_t b) { return 0; }\nint32_t tisp_lsc_deinit(/' 's/private_init_waitqueue_head((wait_queue_head_t \*)(s0_1->vb2_queue + 0x20c));/private_init_waitqueue_head();/'; do
+		's/t40_adr_gauss_local(arg1, t40_adr_gauss_old,/(void)(arg1, t40_adr_gauss_old,/' 's/^int32_t tisp_lsc_deinit(/int32_t tisp_adr_sec_init(uint32_t a, uint32_t b) { return 0; }\nint32_t tisp_lsc_deinit(/' 's/private_init_waitqueue_head((wait_queue_head_t \*)(s0_1->vb2_queue + 0x20c));/private_init_waitqueue_head();/' \
+		's/^    return task;$/    return 0;/' 's/return kthread_stop(k);/return 0;/' 's/return misc_register(misc);/return 0;/' \
+		's/^    misc_deregister(misc);/    (void)misc;/' 's/return single_open_size(file, show, data, size);/return single_open_size(NULL, NULL, NULL, 0);/' \
+		's/return simple_strtoull(cp, endp, base);/return 0;/' 's/return vfs_write(file, buf, count, pos);/return 0;/' \
+		's/((uintptr_t)isp_fw_process, 0,/(458752 + 24860, 0,/' 's/private_misc_register((struct miscdevice \*)node);/private_misc_register(NULL);/'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_wrappers_1525: mutation did not apply: $m"; fail=1
 		elif run "$t" >/dev/null 2>&1; then echo "check_t40_wrappers_1525: mutant survived: $m"; fail=1; fi
