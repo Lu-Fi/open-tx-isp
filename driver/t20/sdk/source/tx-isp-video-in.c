@@ -113,7 +113,12 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 	}
 	sensor->info = *info;
 
+#ifdef TX_ISP_T20_K7
+	/* 7.x has no g_chip_ident subdev op */
+	ret = v4l2_subdev_call(sd, core, ioctl, TX_ISP_SENSOR_IOCTL_CHIP_IDENT, NULL);
+#else
 	ret = v4l2_subdev_call(sd, core, g_chip_ident, NULL);
+#endif
 	T20_TRACE("register_sensor chip_ident sd=%p name=%s ret=%d\n",
 	       sd, sd->name, ret);
 	if (ret == ISP_SUCCESS && info->cbus_type == TX_SENSOR_CONTROL_INTERFACE_I2C) {
@@ -307,7 +312,11 @@ static long subdev_core_ops_enum_input(struct tx_isp_video_in_device *vi, void *
 		sensor->index = i++;
 		if(sensor->index == input->index){
 			input->type = sensor->type;
+#ifdef TX_ISP_T20_K7
+			strscpy(input->name, sensor->info.name, sizeof(input->name));
+#else
 			strncpy(input->name, sensor->info.name, sizeof(sensor->info.name));
+#endif
 			break;
 		}
 	}

@@ -852,14 +852,24 @@ static int isp_core_init_clk(struct tx_isp_core_device *core)
 		goto exit;
 	}
 	for (i = 0; i < num; i++) {
+#ifdef TX_ISP_T20_K7
+		/* the DT node's clock-names, as the SDK's 7.x port (sdk/platform.c) */
+		clks[i] = tx_isp_clk_get(core->dev, info[i].name);
+#else
 		clks[i] = clk_get(core->dev, info[i].name);
+#endif
 		if (IS_ERR(clks[i])) {
 			v4l2_err(v4l2_dev, "Failed to get %s clock %ld\n", info[i].name, PTR_ERR(clks[i]));
 			ret = PTR_ERR(clks[i]);
 			goto failed_to_get_clk;
 		}
 		if (info[i].rate != DUMMY_CLOCK_RATE) {
+#ifdef TX_ISP_T20_K7
+			/* the nearest rate the mainline CGU dividers can make */
+			ret = tx_isp_clk_set_rate(clks[i], isp_clk);
+#else
 			ret = clk_set_rate(clks[i], isp_clk);
+#endif
 			if (ret) {
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
 				goto failed_to_get_clk;
@@ -2107,7 +2117,11 @@ static int isp_core_frame_channel_free_buffer(struct tx_isp_core_device *core, i
 	if (tx_isp_t2x_entry_linked(&vbuf->buf.entry)) {
 		list_del_init(&vbuf->buf.entry);
 		pr_warn_ratelimited("tx-isp: chan%d: freed buffer %d was still on the core FIFO (#467)\n",
+#ifdef TX_ISP_T20_K7
+				    vdev->index, vbuf->vb.index);
+#else
 				    vdev->index, vbuf->vb.v4l2_buf.index);
+#endif
 	}
 	spin_unlock_irqrestore(&chan->slock, flags);
 	return ISP_SUCCESS;
@@ -2198,8 +2212,11 @@ static const struct v4l2_subdev_core_ops isp_core_subdev_core_ops ={
 	.init = isp_core_ops_init,
 	.reset = isp_core_ops_reset,
 	.s_power = isp_core_ops_s_power,
+#ifndef TX_ISP_T20_K7
+	/* 7.x has no g_ctrl/s_ctrl subdev core ops: callers use them directly */
 	.g_ctrl = isp_core_ops_g_ctrl,
 	.s_ctrl = isp_core_ops_s_ctrl,
+#endif
 	.ioctl = isp_core_ops_ioctl,
 	.interrupt_service_routine = isp_core_interrupt_service_routine,
 };
@@ -2820,12 +2837,21 @@ static int dump_isp_info_open(struct inode *inode, struct file *file)
 	return single_open_size(file, isp_info_show, PDE_DATA(inode),8192);
 }
 
+#ifdef TX_ISP_T20_K7
+static const struct proc_ops isp_info_proc_fops = {
+	.proc_read = seq_read,
+	.proc_open = dump_isp_info_open,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+};
+#else
 static const struct file_operations isp_info_proc_fops ={
 	.read = seq_read,
 	.open = dump_isp_info_open,
 	.llseek = seq_lseek,
 	.release = single_release,
 };
+#endif
 
 /*
  * /proc/jz/isp/isp-m0: the T31-format "ISP INFO" block.
@@ -3058,12 +3084,21 @@ static int isp_m0_open(struct inode *inode, struct file *file)
 	return single_open_size(file, isp_m0_show, PDE_DATA(inode), 4096);
 }
 
+#ifdef TX_ISP_T20_K7
+static const struct proc_ops isp_m0_proc_fops = {
+	.proc_read = seq_read,
+	.proc_open = isp_m0_open,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+};
+#else
 static const struct file_operations isp_m0_proc_fops = {
 	.read = seq_read,
 	.open = isp_m0_open,
 	.llseek = seq_lseek,
 	.release = single_release,
 };
+#endif
 /*
  * /proc/jz/isp/isp-frames (open driver only, #896): per output channel the
  * delivered frames, the vb2 "bank done without a buffer" count and the
@@ -3092,12 +3127,21 @@ static int isp_frames_open(struct inode *inode, struct file *file)
 	return single_open_size(file, isp_frames_show, PDE_DATA(inode), 1024);
 }
 
+#ifdef TX_ISP_T20_K7
+static const struct proc_ops isp_frames_proc_fops = {
+	.proc_read = seq_read,
+	.proc_open = isp_frames_open,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+};
+#else
 static const struct file_operations isp_frames_proc_fops = {
 	.read = seq_read,
 	.open = isp_frames_open,
 	.llseek = seq_lseek,
 	.release = single_release,
 };
+#endif
 
 /* gamma info */
 static int isp_gamma_show(struct seq_file *m, void *v)
@@ -3196,6 +3240,15 @@ err_gamma_parse:
 	return count;
 }
 
+#ifdef TX_ISP_T20_K7
+static const struct proc_ops isp_gamma_proc_fops = {
+	.proc_read = seq_read,
+	.proc_open = dump_isp_gamma_open,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+	.proc_write = isp_gamma_put,
+};
+#else
 static const struct file_operations isp_gamma_proc_fops ={
 	.read = seq_read,
 	.open = dump_isp_gamma_open,
@@ -3203,6 +3256,7 @@ static const struct file_operations isp_gamma_proc_fops ={
 	.release = single_release,
 	.write = isp_gamma_put,
 };
+#endif
 
 
 /* hilight func info */
@@ -3219,7 +3273,11 @@ static int isp_de_hilight_show(struct seq_file *m, void *v)
 
 	ctrl.id = IMAGE_TUNING_CID_HILIGHT_DEPRESS_STRENGTH;
 	ctrl.value = 0;
+#ifdef TX_ISP_T20_K7
+	isp_core_ops_g_ctrl(&core->sd, &ctrl);
+#else
 	v4l2_subdev_call(&core->sd, core, g_ctrl, &ctrl);
+#endif
 	len += seq_printf(m ,"de_hilight_strength:%d\n", ctrl.value);
 
 	len += seq_printf(m ,"hist0:%d\n", apical_isp_metering_hist_0_read());
@@ -3251,7 +3309,11 @@ static ssize_t isp_de_hilight_strength_set(struct file *file, const char __user 
 	v = simple_strtoull(buf, NULL, 0);
 	ctrl.id = IMAGE_TUNING_CID_HILIGHT_DEPRESS_STRENGTH;
 	ctrl.value = v;
+#ifdef TX_ISP_T20_K7
+	isp_core_ops_s_ctrl(&core->sd, &ctrl);
+#else
 	v4l2_subdev_call(&core->sd, core, s_ctrl, &ctrl);
+#endif
 	kfree(buf);
 	return count;
 }
@@ -3259,6 +3321,15 @@ static int dump_isp_de_hilight_open(struct inode *inode, struct file *file)
 {
 	return single_open_size(file, isp_de_hilight_show, PDE_DATA(inode),8192);
 }
+#ifdef TX_ISP_T20_K7
+static const struct proc_ops isp_de_hilight_fops = {
+	.proc_read = seq_read,
+	.proc_open = dump_isp_de_hilight_open,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+	.proc_write = isp_de_hilight_strength_set,
+};
+#else
 static const struct file_operations isp_de_hilight_fops ={
 	.read = seq_read,
 	.open = dump_isp_de_hilight_open,
@@ -3266,6 +3337,7 @@ static const struct file_operations isp_de_hilight_fops ={
 	.release = single_release,
 	.write = isp_de_hilight_strength_set,
 };
+#endif
 
 
 
@@ -3437,6 +3509,15 @@ static int isp_cmd_open(struct inode *inode, struct file *file)
 {
 	return single_open_size(file, isp_cmd_show, PDE_DATA(inode),8192);
 }
+#ifdef TX_ISP_T20_K7
+static const struct proc_ops isp_cmd_fops = {
+	.proc_read = seq_read,
+	.proc_open = isp_cmd_open,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+	.proc_write = isp_cmd_set,
+};
+#else
 static const struct file_operations isp_cmd_fops ={
 	.read = seq_read,
 	.open = isp_cmd_open,
@@ -3444,6 +3525,7 @@ static const struct file_operations isp_cmd_fops ={
 	.release = single_release,
 	.write = isp_cmd_set,
 };
+#endif
 
 
 static const struct media_entity_operations core_media_ops = {

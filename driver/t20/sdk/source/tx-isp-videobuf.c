@@ -9,6 +9,11 @@
 #include <media/videobuf2-memops.h>
 #include "tx-isp-debug.h"
 #include "tx-isp-videobuf.h"
+#ifdef TX_ISP_T20_K7
+/* 7.x memops find the channel's buffer manager through the queue */
+#include "tx-isp-frame-channel.h"
+MODULE_IMPORT_NS("DMA_BUF");
+#endif
 
 #define TX_ISP_T20_GET_DMA_PHY \
 	_IOWR('q', 18, struct tx_isp_t20_dma_info)
@@ -24,9 +29,14 @@ struct frame_channel_dmabuf_attachment {
 	enum dma_data_direction direction;
 };
 
+#ifdef TX_ISP_T20_K7
+static int frame_channel_dmabuf_attach(struct dma_buf *dma_buffer,
+				       struct dma_buf_attachment *attachment)
+#else
 static int frame_channel_dmabuf_attach(struct dma_buf *dma_buffer,
 				       struct device *device,
 				       struct dma_buf_attachment *attachment)
+#endif
 {
 	struct vb2_dc_buf *buf = dma_buffer->priv;
 	struct frame_channel_dmabuf_attachment *private;
@@ -88,6 +98,17 @@ static void frame_channel_dmabuf_unmap(struct dma_buf_attachment *attachment,
 {
 }
 
+#ifdef TX_ISP_T20_K7
+/* 7.x: no kmap in dma_buf_ops, vmap fills an iosys_map */
+static int frame_channel_dmabuf_vmap(struct dma_buf *dma_buffer,
+				     struct iosys_map *map)
+{
+	struct vb2_dc_buf *buf = dma_buffer->priv;
+
+	iosys_map_set_vaddr(map, buf->vaddr);
+	return 0;
+}
+#else
 static void *frame_channel_dmabuf_kmap(struct dma_buf *dma_buffer,
 				       unsigned long page)
 {
@@ -102,6 +123,7 @@ static void *frame_channel_dmabuf_vmap(struct dma_buf *dma_buffer)
 
 	return buf->vaddr;
 }
+#endif
 
 static int frame_channel_dmabuf_mmap(struct dma_buf *dma_buffer,
 				     struct vm_area_struct *area);
@@ -113,8 +135,10 @@ static const struct dma_buf_ops frame_channel_dmabuf_ops = {
 	.detach = frame_channel_dmabuf_detach,
 	.map_dma_buf = frame_channel_dmabuf_map,
 	.unmap_dma_buf = frame_channel_dmabuf_unmap,
+#ifndef TX_ISP_T20_K7
 	.kmap_atomic = frame_channel_dmabuf_kmap,
 	.kmap = frame_channel_dmabuf_kmap,
+#endif
 	.vmap = frame_channel_dmabuf_vmap,
 	.mmap = frame_channel_dmabuf_mmap,
 	.release = frame_channel_dmabuf_release,
@@ -136,7 +160,11 @@ static void frame_channel_vb2_put(void *buf_priv)
 	struct vb2_dc_buf *buf = buf_priv;
 	struct vb2_dc_conf *conf = buf->conf;
 
+#ifdef TX_ISP_T20_K7
+	if (refcount_dec_and_test(&buf->refcount)) {
+#else
 	if (atomic_dec_and_test(&buf->refcount)) {
+#endif
 		struct vb2_mmap_conf *mmap = &conf->mmap;
 
 		mutex_lock(&conf->mlock);
@@ -152,9 +180,17 @@ static void frame_channel_vb2_put(void *buf_priv)
 	}
 }
 
+#ifdef TX_ISP_T20_K7
+static void *frame_channel_vb2_alloc(struct vb2_buffer *vb, struct device *dev,
+				     unsigned long size)
+{
+	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vb->vb2_queue);
+	struct vb2_dc_conf *conf = (struct vb2_dc_conf *)vdev->vbm;
+#else
 static void *frame_channel_vb2_alloc(void *alloc_ctx, unsigned long size, gfp_t gfp_flags)
 {
 	struct vb2_dc_conf *conf = alloc_ctx;
+#endif
 	struct vb2_mmap_conf *mmap = &conf->mmap;
 	struct vb2_dc_buf *buf;
 
@@ -196,19 +232,31 @@ static void *frame_channel_vb2_alloc(void *alloc_ctx, unsigned long size, gfp_t 
 	buf->handler.put = frame_channel_vb2_put;
 	buf->handler.arg = buf;
 
+#ifdef TX_ISP_T20_K7
+	refcount_set(&buf->refcount, 1);
+#else
 	atomic_inc(&buf->refcount);
+#endif
 
 	return buf;
 }
 
+#ifdef TX_ISP_T20_K7
+static void *frame_channel_vb2_cookie(struct vb2_buffer *vb, void *buf_priv)
+#else
 static void *frame_channel_vb2_cookie(void *buf_priv)
+#endif
 {
 	struct vb2_dc_buf *buf = buf_priv;
 
 	return (void *)buf->paddr;
 }
 
+#ifdef TX_ISP_T20_K7
+static void *frame_channel_vb2_vaddr(struct vb2_buffer *vb, void *buf_priv)
+#else
 static void *frame_channel_vb2_vaddr(void *buf_priv)
+#endif
 {
 	struct vb2_dc_buf *buf = buf_priv;
 	if (!buf)
@@ -221,7 +269,11 @@ static unsigned int frame_channel_vb2_num_users(void *buf_priv)
 {
 	struct vb2_dc_buf *buf = buf_priv;
 
+#ifdef TX_ISP_T20_K7
+	return refcount_read(&buf->refcount);
+#else
 	return atomic_read(&buf->refcount);
+#endif
 }
 
 static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
@@ -261,7 +313,11 @@ static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
 		return ret;
 	}
 #endif
+#ifdef TX_ISP_T20_K7
+	vm_flags_set(vma, VM_DONTEXPAND | VM_DONTDUMP);
+#else
 	vma->vm_flags		|= VM_DONTEXPAND | VM_DONTDUMP;
+#endif
 	vma->vm_private_data	= &buf->handler;
 	vma->vm_ops		= &vb2_common_vm_ops;
 
@@ -289,6 +345,28 @@ static void frame_channel_dmabuf_release(struct dma_buf *dma_buffer)
 	frame_channel_vb2_put(dma_buffer->priv);
 }
 
+#ifdef TX_ISP_T20_K7
+static struct dma_buf *frame_channel_vb2_get_dmabuf(struct vb2_buffer *vb,
+						    void *buf_priv,
+						    unsigned long flags)
+{
+	struct vb2_dc_buf *buf = buf_priv;
+	struct dma_buf *dma_buffer;
+	DEFINE_DMA_BUF_EXPORT_INFO(exp_info);
+
+	exp_info.ops = &frame_channel_dmabuf_ops;
+	exp_info.size = buf->size;
+	exp_info.flags = O_RDWR;
+	exp_info.priv = buf;
+	dma_buffer = dma_buf_export(&exp_info);
+	if (IS_ERR(dma_buffer))
+		return NULL;
+
+	/* The exported fd may outlive the V4L2 queue allocation. */
+	refcount_inc(&buf->refcount);
+	return dma_buffer;
+}
+#else
 static struct dma_buf *frame_channel_vb2_get_dmabuf(void *buf_priv)
 {
 	struct vb2_dc_buf *buf = buf_priv;
@@ -303,9 +381,15 @@ static struct dma_buf *frame_channel_vb2_get_dmabuf(void *buf_priv)
 	atomic_inc(&buf->refcount);
 	return dma_buffer;
 }
+#endif
 
+#ifdef TX_ISP_T20_K7
+static void *frame_channel_vb2_get_userptr(struct vb2_buffer *vb, struct device *dev,
+					unsigned long vaddr, unsigned long size)
+#else
 static void *frame_channel_vb2_get_userptr(void *alloc_ctx, unsigned long vaddr,
 					unsigned long size, int write)
+#endif
 {
 	struct vb2_dc_buf *buf;
 

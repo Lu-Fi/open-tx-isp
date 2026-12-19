@@ -16,6 +16,18 @@
 
 #include "source/tx-isp-device.c"
 
+#ifdef TX_ISP_T20_K7
+#include <jz_proc.h>
+
+/*
+ * Linux 7.x has no board code: the SDK's platform glue (sdk/platform.c)
+ * binds the "ingenic,t20-isp" device tree node (interrupt, pinctrl, clocks,
+ * ispmem region) and registers the ISP block devices tx-isp binds to.  It
+ * goes last, when everything tx-isp's probe can reach is ready.
+ */
+extern struct platform_driver tx_isp_glue_driver;
+#endif
+
 int __init init_module(void)
 {
 	int ret;
@@ -35,6 +47,17 @@ int __init init_module(void)
 		tx_isp_sinfo_exit();
 		tx_isp_exit();
 	}
+#ifdef TX_ISP_T20_K7
+	if (!ret) {
+		ret = platform_driver_register(&tx_isp_glue_driver);
+		if (ret) {
+			frame_channel_dmabuf_resolver_unregister();
+			tx_isp_sinfo_exit();
+			tx_isp_exit();
+			jz_proc_cleanup();
+		}
+	}
+#endif
 
 	return ret;
 }
@@ -43,5 +66,13 @@ void __exit cleanup_module(void)
 {
 	frame_channel_dmabuf_resolver_unregister();
 	tx_isp_sinfo_exit();
+#ifdef TX_ISP_T20_K7
+	/* unregisters the block devices: tx-isp unbinds from them first */
+	platform_driver_unregister(&tx_isp_glue_driver);
+#endif
 	tx_isp_exit();
+#ifdef TX_ISP_T20_K7
+	/* a module, not the vendor kernel, created /proc/jz */
+	jz_proc_cleanup();
+#endif
 }
