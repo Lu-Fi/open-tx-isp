@@ -190,44 +190,13 @@ static void awbc_diag_rec(int rc, const struct t32_awb_lgdiag *ld)
  * Box r1211e: 0 fired during the dimming sweep, and the sweep excursion with awb_recover 25 / 0 is the same (9.59 %):
  * the larger excursion than the vendor is the open AWB following the light while the vendor AWB stays put.
  */
-#define T32_AWB_RECOVER_THR 24U
 static u16 rec_ref_r, rec_ref_b;
 static unsigned int rec_cnt, rec_armed;
 static void awbc_recover(int rc)
 {
-	unsigned int n = ACCESS_ONCE(awb_recover);
-	struct t32_awb_state *st = ai.a.st;
-	u32 dr, db;
-
-	if (!n || rc) {
-		rec_cnt = rec_armed = 0;
-		return;
-	}
-	if (!rec_armed || (proc.rc == 0 && proc.path >= 3)) {	/* gains changed: new reference */
-		rec_ref_r = st->avg[0];
-		rec_ref_b = st->avg[1];
-		rec_armed = 1;
-		rec_cnt = 0;
-		return;
-	}
-	dr = st->avg[0] > rec_ref_r ? st->avg[0] - rec_ref_r : rec_ref_r - st->avg[0];
-	db = st->avg[1] > rec_ref_b ? st->avg[1] - rec_ref_b : rec_ref_b - st->avg[1];
-	/* still gate with an unfinished gain transition (lg_cnt_a != 0), or a scene colour change the gate / a hold ignores */
-	if (!((proc.rc == 1 && ai.a.par->lg_cnt_a) ||
-	      (dr + db > T32_AWB_RECOVER_THR && (proc.rc == 1 || (proc.rc == 0 && proc.path == 2))))) {
-		rec_cnt = 0;
-		return;
-	}
-	if (++rec_cnt < n)
-		return;
-	if (proc.rc == 1)
-		st->lg_calm = 0;	/* still gate: let the next frame run the detection */
-	else
-		st->lg_have = 0;	/* detection held: restart the history (window 1) */
-	rec_ref_r = st->avg[0];
-	rec_ref_b = st->avg[1];
-	rec_cnt = 0;
-	awb_recover_fired++;
+	if (t32_awb_recover_step(ACCESS_ONCE(awb_recover), rc, &proc.rc, &proc.path, &ai.a, &rec_ref_r, &rec_ref_b,
+				 &rec_cnt, &rec_armed))
+		awb_recover_fired++;
 }
 
 static void awbc_work_fn(struct work_struct *w)

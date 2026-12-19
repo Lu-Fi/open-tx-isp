@@ -210,6 +210,15 @@ struct t33_awbv {
 	u32 ctd_bad;			/* ct_detect refused its input (grid / axis check of the port) */
 };
 
+/* openimp #1581: ct_detect calls (the still gate let the frame through); the driver counts in an other unit's word so
+ * that no data of this unit moves; without T33_AWBV_CT_RUNS (host tests) nothing is counted */
+#ifdef T33_AWBV_CT_RUNS
+#define T33_AWBV_CT_COUNT()	(T33_AWBV_CT_RUNS++)
+#else
+#define T33_AWBV_CT_COUNT()	do { } while (0)
+#define T33_AWBV_CT_RUNS	0U
+#endif
+
 static inline u32 t33_awbv_addr(const void *p)
 {
 	return (u32)(unsigned long)p;
@@ -254,8 +263,64 @@ static inline void t33_awbv_ct(u8 *d, u32 *rb, u32 *flag)
 {
 	const u32 *tbl = (const u32 *)(unsigned long)t33_aL_r32(d, 16);
 
+	T33_AWBV_CT_COUNT();
 	if (t32_awb_ct_detect(t33_awbv_now->a, t33_awbv_now->ctd, tbl, rb, flag))
 		t33_awbv_now->ctd_bad++;
+}
+
+/*
+ * openimp #1581 (awb_recover on T33): what t33_awbL_long did, in the terms of the T32 port (t32_awb_long_alogrithm rc,
+ * t32_awb_lg_apply path), from the state around the call: the vendor-structured function itself reports nothing.
+ * rc 2 the buffer was dropped, 1 the still gate (ct_detect did not run), 0 it ran: path 1 calm (history kept, no
+ * gain word changed and the calm test of lg_apply holds on the result), 3 a transition started (lg_cnt_a 0 -> 1),
+ * 4 one was running (paths 4 .. 6: the gain words are updated), 2 held (no transition, nothing changed).
+ */
+struct t33_awb_lgpre {
+	u32 runs, w[6];
+	u8 have;
+};
+
+static inline void t33_awb_lg_pre(const struct t33_awbv *v, struct t33_awb_lgpre *p)
+{
+	const struct t32_awb_par *par = v->a->par;
+
+	p->runs = T33_AWBV_CT_RUNS;
+	p->have = v->a->st->lg_have;
+	p->w[0] = par->lg_cnt_a;
+	p->w[1] = par->lg_cnt_b;
+	p->w[2] = par->lg_gr;
+	p->w[3] = par->lg_gb;
+	p->w[4] = par->wb_r;
+	p->w[5] = par->wb_b;
+}
+
+static inline void t33_awb_lg_outcome(const struct t33_awbv *v, const struct t33_awb_lgpre *p, int drop, int *rc,
+				      int *path)
+{
+	const struct t32_awb_par *par = v->a->par;
+	const struct t32_awb_state *st = v->a->st;
+
+	*path = 0;
+	if (drop) {
+		*rc = 2;
+		return;
+	}
+	if (T33_AWBV_CT_RUNS == p->runs) {
+		*rc = 1;
+		return;
+	}
+	*rc = 0;
+	if (p->have == 1 && par->lg_cnt_a == p->w[0] && par->lg_cnt_b == p->w[1] && par->lg_gr == p->w[2] &&
+	    par->lg_gb == p->w[3] && par->wb_r == p->w[4] && par->wb_b == p->w[5] &&
+	    st->ring_r[13] == st->ring_r[14] && st->ring_b[13] == st->ring_b[14] &&
+	    !(t32_awb_u32at(st->raw, T32_AWB_SO(107596)) & 0x00ff00ffU) && par->lg_gr == par->wb_r && par->lg_gb == par->wb_b)
+		*path = 1;
+	else if (p->w[0])
+		*path = 4;
+	else if (par->lg_cnt_a == 1)
+		*path = 3;
+	else
+		*path = 2;
 }
 
 static const struct t33_awbL_ops t33_awbv_ops = {

@@ -17,7 +17,7 @@
 
 #define T32_AWB_SAT_MAX 2U
 
-extern unsigned int awb_sat_weight;
+extern unsigned int awb_sat_weight, awb_recover, awb_recover_fired;
 
 /* returns 1 when the word was patched (call t32_awb_plus_leave with the same save), 0 = vendor, nothing touched */
 static inline int t32_awb_plus_enter(struct t32_awb_par *par, unsigned int sel, u16 *save)
@@ -82,5 +82,58 @@ struct t32_awb_diagrec {
 
 extern unsigned int awb_sat_bin, awb_diag, awb_recover, awb_recover_fired;
 void t32_awb_diag_push(const struct t32_awb_diagrec *r);
+
+/*
+ * openimp #1348 awb_recover, shared by T32 (tx_isp_t32_awbc.c awbc_recover) and T33 (openimp #1581,
+ * tx_isp_t33_awbc.c): one AWB frame's decision.  n = awb_recover (0 = vendor: only the counters are cleared),
+ * refused = the frame was refused, *rcp / *pathp = what the long algorithm did (rc 1 the still gate, 0 it ran with
+ * apply path 1 calm / 2 held / 3 .. 6 gains changed, 2 dropped buffer).  ref_r / ref_b / cnt / armed: the caller's
+ * state.  Returns 1 when it acted (lg_calm or lg_have cleared), for awb_recover_fired.  The rule: see awbc_recover.
+ */
+#define T32_AWB_RECOVER_THR 24U
+struct t32_awb_rec {	/* the caller's awb_recover state (T33: in the awb_plus unit, no data of the AWB unit moves) */
+	u16 ref_r, ref_b;
+	unsigned int cnt, armed;
+};
+#ifdef TX_ISP_T33
+extern struct t32_awb_rec t33_awb_rec;
+extern u32 t33_awb_ct_runs;
+#endif
+static inline int t32_awb_recover_step(unsigned int n, int refused, const int *rcp, const int *pathp, struct t32_awb *a,
+				       u16 *ref_r, u16 *ref_b, unsigned int *cnt, unsigned int *armed)
+{
+	struct t32_awb_state *st = a->st;
+	u32 dr, db;
+
+	if (!n || refused) {
+		*cnt = *armed = 0;
+		return 0;
+	}
+	if (!*armed || (*rcp == 0 && *pathp >= 3)) {	/* gains changed: new reference */
+		*ref_r = st->avg[0];
+		*ref_b = st->avg[1];
+		*armed = 1;
+		*cnt = 0;
+		return 0;
+	}
+	dr = st->avg[0] > *ref_r ? st->avg[0] - *ref_r : *ref_r - st->avg[0];
+	db = st->avg[1] > *ref_b ? st->avg[1] - *ref_b : *ref_b - st->avg[1];
+	/* still gate with an unfinished gain transition (lg_cnt_a != 0), or a scene colour change the gate / a hold ignores */
+	if (!((*rcp == 1 && a->par->lg_cnt_a) ||
+	      (dr + db > T32_AWB_RECOVER_THR && (*rcp == 1 || (*rcp == 0 && *pathp == 2))))) {
+		*cnt = 0;
+		return 0;
+	}
+	if (++*cnt < n)
+		return 0;
+	if (*rcp == 1)
+		st->lg_calm = 0;	/* still gate: let the next frame run the detection */
+	else
+		st->lg_have = 0;	/* detection held: restart the history (window 1) */
+	*ref_r = st->avg[0];
+	*ref_b = st->avg[1];
+	*cnt = 0;
+	return 1;
+}
 
 #endif

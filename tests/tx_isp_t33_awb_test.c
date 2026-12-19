@@ -21,8 +21,19 @@
 #include <string.h>
 #include <sys/mman.h>
 typedef uint64_t u64;	/* host: the AWB headers take the kernel type */
+static uint32_t t33_awb_ct_runs;	/* openimp #1581: ct_detect calls, as the driver counts them */
+#define T33_AWBV_CT_RUNS t33_awb_ct_runs
+#ifdef T33_AWBL_RET_TRUTH
+/* check_t33_awb_recover_1581.sh builds this test with a copy of tx_isp_t33_awbL.h whose returns of t33_awbL_long
+ * are numbered (T33_AWBL_RET(n), 1 = dropped buffer, 2 = still gate, 3 = calm, 4 .. 8 = apply paths 2 .. 6) */
+static int t33_awbl_ret;
+#define T33_AWBL_RET(n) (t33_awbl_ret = (n))
+#endif
 #include "../driver/t32/tx_isp_t32_rcfg33.h"
 #include "../driver/t32/tx_isp_t32_iq.h"
+#ifdef T33_AWBL_RET_TRUTH
+#include T33_AWBL_RET_TRUTH	/* the numbered copy; its guard makes awbalg.h skip the original */
+#endif
 #include "../driver/t32/tx_isp_t33_awbalg.h"
 #include "../driver/t32/tx_isp_t33_awb.h"
 
@@ -85,12 +96,15 @@ static void unit(void)
 
 
 /* the two paths from the same init on frames whose zone sums move (frame f, buffer f & 3) */
-static void cmp_paths(const u8 *sec, u32 frames)
+static void cmp_paths(const u8 *sec, u32 frames, int strong)
 {
 	struct t32_stats_write w[T32_AWB_MAX_WRITES];
 	struct t32_awb_init ai[2];
 	struct t33_awb_out o[2];
 	struct t33_awbv v;
+	struct t33_awb_lgpre pre;
+	u32 paths[7] = { 0 }, outbad = 0, outn = 0, d0f;
+	int orc, opath, rpath, insync;
 	struct t32_awb_ctd *d0 = calloc(1, sizeof(*d0)), *d1 = calloc(1, sizeof(*d1));
 	u8 *par[2], *bufs = h_alloc(NULL, 4 * T33_AWB_STAT_ONE);
 	u32 drops0 = 0, drops1 = 0, f, k, rows, cols, diff = 0, changes = 0, lr = 0, lb = 0;
@@ -126,12 +140,30 @@ static void cmp_paths(const u8 *sec, u32 frames)
 				put32(z + 12, g + (f / 10 % 3) * 4000); put32(z + 16, 50000 + 100 * (r ^ c));
 				put32(z + 20, 70000 - g / 2); put32(z + 8, 60000 + 50 * c);
 				put16(z + 26, 600 + 13 * ((r + c + f / 10) % 9));
+				if (strong) {	/* #1581: CT steps of varying size and length, held (still) stretches, noise */
+					u32 blk = f / 23, h = (blk * 2654435761u) >> 7, nz = (f % 23 < 12) ? 0 : (f * 7 + r + c) % 5;
+
+					put32(z + 12, 20000 + h % 40000 + 23 * ((r * 5 + c) % 7) + 200 * nz);
+					put32(z + 16, 50000 + 100 * (r ^ c));
+					put32(z + 20, 20000 + (h >> 11) % 45000 + 31 * ((r + c * 3) % 5));
+					put32(z + 8, 60000 + 50 * c + 300 * nz);
+				}
 			}
 		if (f % 37 == 36)
 			put16(stat + t33_awb_tag_off(rows, cols), 0x7777);
 		memcpy(b, stat, sizeof(stat) < T33_AWB_STAT_ONE ? sizeof(stat) : T33_AWB_STAT_ONE);
 		t33_awb_load(ai[0].a.st, b, rows, cols);
 		CHECK(!t33_awb_process(&ai[0].a, d0, h_rd, NULL, b, &c0, &drops0, &o[0]));
+		if (strong)	/* #1581: a still threshold in every second block, so that the still gate runs too */
+			for (k = 0; k < 2; k++)
+				t33_aL_w16(par[k], 3316, (f / 23) & 1 ? 2 : 0);
+		/* both paths in the same state before the frame (the reference may drift by a rounding step, see below) */
+		insync = !memcmp(par[0], par[1], 64);
+		for (k = 0; k < sizeof(st_words) / sizeof(st_words[0]); k++)
+			insync &= !memcmp(ai[0].a.st->raw + T32_AWB_SO(st_words[k][0]), ai[1].a.st->raw + T32_AWB_SO(st_words[k][0]),
+					  st_words[k][1]);
+		d0f = diff;
+		t33_awb_lg_pre(&v, &pre);
 		CHECK(!t33_awb_process_v(&v, ai[1].tbl, bufs, f & 3, (u8 *)&drops1, &c1, &o[1]));
 		if (o[0].gain_set != o[1].gain_set || o[0].gain_r != o[1].gain_r || o[0].gain_b != o[1].gain_b ||
 		    o[0].ct != o[1].ct || o[0].nspec != o[1].nspec || c0 != c1 || drops0 != drops1 ||
@@ -155,6 +187,31 @@ static void cmp_paths(const u8 *sec, u32 frames)
 					printf("  frame %u st %u differs\n", f, st_words[k][0]);
 				diff++;
 			}
+		/* openimp #1581: the outcome read from the state = the reference's rc / apply path (4 .. 6 as 4), on frames
+		 * where both paths started from the same state and ended in the same state */
+		t33_awb_lg_outcome(&v, &pre, o[1].rc == 2, &orc, &opath);
+		rpath = o[0].rc == 0 ? (o[0].path > 4 ? 4 : o[0].path) : 0;
+#ifdef T33_AWBL_RET_TRUTH
+		/* the vendor-layout function's own return site is the truth: every frame counts */
+		insync = 1;
+		d0f = diff;
+		o[0].rc = t33_awbl_ret == 1 ? 2 : t33_awbl_ret == 2 ? 1 : 0;
+		o[0].path = t33_awbl_ret >= 3 ? t33_awbl_ret - 2 : 0;
+		rpath = o[0].rc == 0 ? (o[0].path > 4 ? 4 : o[0].path) : 0;
+		t33_awbl_ret = 0;
+#endif
+		if (insync && diff == d0f) {
+			outn++;
+			if (orc != o[0].rc || opath != rpath) {
+				if (outbad < 3)
+					printf("  frame %u outcome rc %d/%d path %d/%d\n", f, orc, o[0].rc, opath, o[0].path);
+				outbad++;
+			}
+			if (o[0].rc == 1)
+				paths[0]++;
+			else if (o[0].rc == 0 && o[0].path >= 1 && o[0].path <= 6)
+				paths[o[0].path]++;
+		}
 		if (diff && diff < 4)
 			printf("  path diff at frame %u: r 0x%x/0x%x b 0x%x/0x%x ct %u/%u drops %u/%u\n", f, o[0].gain_r,
 			       o[1].gain_r, o[0].gain_b, o[1].gain_b, o[0].ct, o[1].ct, drops0, drops1);
@@ -165,7 +222,14 @@ static void cmp_paths(const u8 *sec, u32 frames)
 	}
 	printf("vendor-layout path vs reference: %u frames, %u gain changes, %u drops, %u differences, ctd_bad %u\n",
 	       frames, changes, drops1, diff, v.ctd_bad);
-	CHECK(!diff && drops1 == frames / 37);
+	if (!strong)
+		CHECK(!diff && drops1 == frames / 37);
+	printf("awb_recover outcome (#1581): %u of %u in-sync frames mismatch; still gate %u, paths 1..6: %u %u %u %u %u %u\n",
+	       outbad, outn, paths[0], paths[1], paths[2], paths[3], paths[4], paths[5], paths[6]);
+	CHECK(!outbad);
+#ifdef T33_AWBL_RET_TRUTH
+	CHECK(!strong || (outn == frames && paths[0] && paths[1] && paths[2] && paths[3] && paths[4] && paths[5] && paths[6]));
+#endif
 }
 
 int main(void)
@@ -251,7 +315,8 @@ int main(void)
 			seq[1][ns++] = o.gain_b;
 		}
 	}
-	cmp_paths(bin + off, 400);
+	cmp_paths(bin + off, 400, 0);
+	cmp_paths(bin + off, 3000, 1);	/* openimp #1581: the awb_recover outcome on CT steps and still stretches */
 	printf("awbg sequence: %u distinct steps, last r 0x%x b 0x%x, drops %u\n", ns, seq[0][ns - 1], seq[1][ns - 1], drops);
 	if (rp) {
 		u32 r, b, k = 0, miss = 0;

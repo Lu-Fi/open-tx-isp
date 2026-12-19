@@ -9,6 +9,15 @@ unsigned int awb_sat_weight;
 #ifdef TX_ISP_T33
 module_param(awb_sat_weight, uint, 0644);
 MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T33: AWB saturation weighting of the zones (0 = tuning bin = vendor, default; beyond vendor: 1 = min/max, 2 = min/mean on RAW colour, 3 = min/max, 4 = min/mean in white-balanced space)");
+
+/* openimp #1581: the T32 awb_recover rule (#1348, t32_awb_recover_step) on the T33 long algorithm (beyond vendor, default 0) */
+unsigned int awb_recover, awb_recover_fired;
+struct t32_awb_rec t33_awb_rec;
+u32 t33_awb_ct_runs;
+module_param(awb_recover, uint, 0644);
+MODULE_PARM_DESC(awb_recover, "oimp_awb_plus: T33: 0 = vendor (default); N = restart the AWB history after N AWB frames held while the zone means moved (beyond vendor)");
+module_param(awb_recover_fired, uint, 0444);
+MODULE_PARM_DESC(awb_recover_fired, "oimp_awb_plus: T33: times awb_recover restarted the AWB history (read-only)");
 #else
 #include <linux/spinlock.h>
 #include <linux/kernel.h>

@@ -38,6 +38,8 @@
 #include <linux/workqueue.h>
 #include <linux/seq_file.h>
 #include "tx_isp_t32.h"
+#define T33_AWBV_CT_RUNS t33_awb_ct_runs	/* openimp #1581 (awb_recover): word in the awb_plus unit */
+extern u32 t33_awb_ct_runs;
 #include "tx_isp_t33_awbalg.h"
 #include "tx_isp_t33_aemisc.h"
 #include "tx_isp_t33_awbQ.h"
@@ -256,6 +258,19 @@ static const u8 *awbc_stat_cached(const u8 *unc)
 #endif
 }
 
+/* openimp #1581 awb_recover (T32 #1348 rule, t32_awb_recover_step; beyond vendor, default 0 = vendor) */
+static void awbc_recover(int refused, const struct t33_awb_lgpre *pre, const struct t33_awb_out *o)
+{
+	unsigned int n = ACCESS_ONCE(awb_recover);
+	int rc = 0, path = 0;
+
+	if (n && !refused)
+		t33_awb_lg_outcome(&awbv, pre, o->rc == 2, &rc, &path);
+	if (t32_awb_recover_step(n, refused, &rc, &path, &ai.a, &t33_awb_rec.ref_r, &t33_awb_rec.ref_b,
+				 &t33_awb_rec.cnt, &t33_awb_rec.armed))
+		awb_recover_fired++;
+}
+
 static void awbc_work_fn(struct work_struct *w)
 {
 	static struct t33_awb_out awbc_out;	/* #1476: under awbc_lock; vendor tisp_awb_process 0x3b0d4 allocates nothing */
@@ -264,6 +279,7 @@ static void awbc_work_fn(struct work_struct *w)
 	unsigned int i;
 	int s, satw_on;
 	u16 satw_save;
+	struct t33_awb_lgpre pre;
 
 	(void)w;
 	mutex_lock(&awbc_lock);
@@ -274,10 +290,12 @@ static void awbc_work_fn(struct work_struct *w)
 	stat = (const u32 *)(unsigned long)stAwbStatBuff[0];
 	/* tisp_awb_process (event 12) on the buffer num_stat[0] of tisp_awb_interrupt_static */
 	satw_on = t33_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save, &t32_awb_lg_sat_wb);	/* oimp_awb_plus, default off */
+	t33_awb_lg_pre(&awbv, &pre);
 	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0],
 			      awbc_stat_cached((const u8 *)(unsigned long)stat[1]),
 			      ACCESS_ONCE(num_stat[0]), (u8 *)&info[T33_AWBV_DROPS], &counter, o);
 	t32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb);
+	awbc_recover(s, &pre, o);	/* openimp #1581, default off */
 	if (s) {
 		awbc_st.refused++;
 		goto out;
