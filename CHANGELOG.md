@@ -23,6 +23,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-19: T41 vendor AE: divide by zero gives the XBurst2 divu result (openimp #1501)
 
 - `driver/t41/tx_isp_t41_vae.h` `vae_divu`: x/0 now returns hi=x lo=0 like the bare `divu` of the vendor module (SDK 1.2.5 tx-isp-t41.ko @0x152d0, no teq); measured on T41 .34: 100/0 -> lo 0 hi 0x64. Before it returned 0/0, so `t41ae_fix_div_32` (caller `t41ae_par_calc`, empty `ev_list[i].it` entries of the sc5336 bin, dark scenes) produced a different fraction. The guard note stays. Guard `tests/check_t41_divu0_1501.sh` (old code fails, mutant killed). Not yet compared on the device picture.
+## 2026-12-19: T41 AE C oracle green on next again, stale base object now caught (openimp #1548)
+
+- Tools/tests only. `oracle_t41_ae_c.py` failed on clean next: its BASE_O did not know the #1502 histogram change (random input, bins 1052..1059) and the chain compare saw `t41_awb_diag_en` (#1483), an object that exists only in the new build. `data_diff` now skips objects absent from BASE_O and masks the two #1502 words; `check_t41_vae_direct_1480.sh` runs all oracle parts (`--leaf --chain` alone always ended in "not exercised").
+- Guard `tests/check_t41_ae_base_1548.sh` (+ mutants, `tests/t41_ae_base.txt`): every non-#539 commit on the T41 AE files must be listed as accounted, and `T41_BASE_OBJ` must match the pinned sha256, so a stale base fails at once.
 
 ## 2026-12-18: T30 s_ctrl EXPR_ATTR: no kernel stack overwrite, flag and line time like the vendor (openimp #1537)
 

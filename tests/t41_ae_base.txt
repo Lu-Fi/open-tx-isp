@@ -1,0 +1,10 @@
+# Reference object (BASE_O) of tools/ko_emu/oracle_t41_ae_c.py: the tree before the AE rewrite into C (openimp #539,
+# commit c3c84b766), unchanged (the faithful instruction translation).  Later AE behaviour changes are not built in; the oracle tolerates them where
+# the input is invalid for the vendor (listed under "accounted" with the place that handles it).  Maintained by hand; checked by
+# tests/check_t41_ae_base_1548.sh.  Rebuild: worktree at c3c84b766, build
+# driver/t41/tx_isp_t41_recovered.o, put its sha256 here.
+base_sha256 518000ceed6612bc6d417d44a735e275ceb9d5bbb90d4e36fd2e8b1784619382
+# commits after c3c84b766 on tx_isp_t41_ae_c.inc / _vae_gen.inc / _vae.h that are NOT part of the #539 rewrite series:
+# a new one must be handled in the oracle (or proven bit-exact) and then listed here
+accounted 08e381b45 #1502 bounded deflicker search, 8-byte threshold copy (oracle: _mask1502 in oracle_t41_vae_direct_1480.py, --defects)
+accounted b95937449 #1480 direct accesses, bit-exact

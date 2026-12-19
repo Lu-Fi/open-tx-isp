@@ -101,8 +101,11 @@ print(len(hits), " ".join(sorted(set(hits))[:6]))' $T/direct_ae.txt $T/direct_df
 	if [ -n "$T41_OEM_KO" ] && [ -n "$T41_UC_PY" ] && [ -n "$T41_AE_TUNE_DUMPS" ]; then
 		"$T41_UC_PY" $R/tools/ko_emu/oracle_t41_vae_direct_1480.py "$T41_OEM_KO" "$T41_OBJ" --dumps $T41_AE_TUNE_DUMPS --ratio 1.3 || exit 1
 		# openimp #539: C rewrite against the instruction translation (T41_BASE_OBJ: the object of commit c3c84b766)
-		[ -z "$T41_BASE_OBJ" ] || "$T41_UC_PY" $R/tools/ko_emu/oracle_t41_ae_c.py "$T41_OEM_KO" "$T41_OBJ" --base "$T41_BASE_OBJ" \
-			--dumps $T41_AE_TUNE_DUMPS --leaf 300 --chain 4 || exit 1
+		# #1548: BASE_O must be the pinned one (tests/t41_ae_base.txt); all parts run, --leaf/--chain alone always ends in "not exercised"
+		[ -z "$T41_BASE_OBJ" ] || { sh $R/tests/check_t41_ae_base_1548.sh $R || exit 1
+			"$T41_UC_PY" $R/tools/ko_emu/oracle_t41_ae_c.py "$T41_OEM_KO" "$T41_OBJ" --base "$T41_BASE_OBJ" \
+			--dumps $T41_AE_TUNE_DUMPS --leaf 300 --meter 3 --flick 60 --tune 300 --algo 100 --expo 300 --par 300 --alloc 300 \
+			--hist 300 --lst 300 --misc 60 --chain 4 || exit 1; }  # no --defects: old code is slow, tests/check_t41_ae_defects_1502.sh covers it
 	fi
 fi
 echo "check_t41_vae_direct_1480: ok (per-frame vendor AE / defog translation uses direct accesses)"
