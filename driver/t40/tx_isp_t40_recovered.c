@@ -6899,8 +6899,8 @@ int32_t private_wait_event_interruptible(wait_queue_head_t *queue,
                                          int32_t (*state)(void *), void *data);
 int32_t private_wake_up_all(void *wq);
 void private_init_waitqueue_head(wait_queue_head_t *q);
-int32_t private_misc_register(void);
-int32_t private_misc_deregister(void);
+int32_t private_misc_register(struct miscdevice *misc);
+int32_t private_misc_deregister(struct miscdevice *misc);
 int32_t private_vmalloc(void);
 int private_vfree(void);
 void *private_kmalloc(size_t size, gfp_t flags);
@@ -6910,18 +6910,18 @@ int32_t private_copy_to_user(int32_t dst, int32_t src, int32_t len);
 struct file * private_filp_open(const char *pathname, int flags, umode_t mode);
 int private_filp_close(struct file *filp, fl_owner_t id);
 int private_vfs_read(void);
-int private_vfs_write(void);
+ssize_t private_vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos);
 int64_t private_get_fs(uint32_t *fs_out);
 int32_t private_set_fs(int32_t fs);
 int32_t private_dma_cache_sync(void);
 int32_t private_getrawmonotonic(int32_t *arg1);
 int32_t private_kthread_should_stop(void);
-int32_t private_kthread_run(int (*threadfn)(void *data), void *data, const char *name);
-int private_kthread_stop(void);
-int32_t private_single_open_size(void);
+struct task_struct *private_kthread_run(int (*threadfn)(void *data), void *data, const char *name);
+int private_kthread_stop(struct task_struct *k);
+int32_t private_single_open_size(struct file *file, int (*show)(struct seq_file *, void *), void *data, size_t size);
 extern struct proc_dir_entry *jz_proc_mkdir(char *name);
 int private_seq_printf(int seq, int value, int unused);
-int32_t private_simple_strtoull(void);
+unsigned long long private_simple_strtoull(const char *cp, char **endp, unsigned int base);
 int32_t * private_ktime_set(int32_t *ktime_out, int32_t sec, int32_t nsec);
 int32_t * private_set_current_state(int32_t state);
 int32_t private_schedule_hrtimeout(ktime_t *expires, int mode);
@@ -7893,8 +7893,9 @@ char* ispcore_irq_main_fd_work(void);
 int32_t isp_main_pre_frame_dequeue(void);
 int32_t ispcore_frame_channel_dqbuf(struct t40_frame_channel_subdev *pad,
                                     uint32_t channel, uintptr_t buffer);
-int32_t isp_fw_process1(void);
-int32_t isp_fw_process(void);
+int isp_fw_process1(void *data);
+int isp_fw_process(void *data);
+int t40_video_input_cmd_show(struct seq_file *m, void *v);
 int64_t ispcore_frame_channel_streamoff(uintptr_t a0);
 int dump_isp_info_open(struct inode *inode, struct file *file);
 int64_t ispcore_sync_sensor_attr(uintptr_t a0, uint32_t a1);
@@ -29451,25 +29452,15 @@ void private_init_waitqueue_head(wait_queue_head_t *q)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000006ec origin=model_output original=private_misc_register */
-int32_t private_misc_register(void)
+int32_t private_misc_register(struct miscdevice *misc)
 {
-    __asm__ volatile (
-        "lui $t9, %%hi(misc_register)\n\t"
-        "addiu $t9, $t9, %%lo(misc_register)\n\t"
-        "jr $t9\n\t"
-        "nop"
-        :
-        :
-        : "$t9"
-    );
-    return 0;
+    return misc_register(misc);   /* OEM tail jump (openimp #1529: was an asm thunk relying on the caller's a0) */
 }
 
 /* OEM private_misc_deregister (ko 0x6fc) */
-int32_t private_misc_deregister(void)
+int32_t private_misc_deregister(struct miscdevice *misc)
 {
-    struct miscdevice *misc = NULL;
-    misc_deregister(misc);
+    misc_deregister(misc);   /* OEM tail jump (openimp #1529: deregistered NULL); void on 4.4 */
     return 0;
 }
 
@@ -29561,9 +29552,9 @@ int private_vfs_read(void)
 }
 
 /* OEM private_vfs_write (ko 0x83c) */
-int private_vfs_write(void)
+ssize_t private_vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
 {
-    return vfs_write(NULL, NULL, 0, NULL);
+    return vfs_write(file, buf, count, pos);   /* OEM tail jump (openimp #1529: wrote NULL) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000085c origin=fragment_seed original=private_get_fs */
@@ -29642,26 +29633,28 @@ int32_t private_kthread_should_stop(void)
  * creation failures are not cold on this path and the hint changes the OEM
  * branch layout (one instruction shorter, 1 DIFF).
  */
-int32_t private_kthread_run(int (*threadfn)(void *data), void *data, const char *name)
+struct task_struct *private_kthread_run(int (*threadfn)(void *data), void *data, const char *name)
 {
     struct task_struct *task = kthread_create_on_node(threadfn, data, -1, name);
 
+    /* OEM 0x964 (b311092b): wake a created thread, return the task (or the ERR_PTR) like kthread_run()
+     * (openimp #1529: returned 0, so ispcore_core_ops_init stored no task and nothing could stop it) */
     if ((unsigned long)task < (unsigned long)-MAX_ERRNO)
         wake_up_process(task);
 
-    return 0;
+    return task;
 }
 
 /* OEM private_kthread_stop (ko 0x924) */
-int private_kthread_stop(void)
+int private_kthread_stop(struct task_struct *k)
 {
-    return 0;
+    return kthread_stop(k);   /* OEM tail jump to kthread_stop (openimp #1529: was a no-op) */
 }
 
 /* OEM private_single_open_size (ko 0x964) */
-int32_t private_single_open_size(void)
+int32_t private_single_open_size(struct file *file, int (*show)(struct seq_file *, void *), void *data, size_t size)
 {
-    return single_open_size(NULL, NULL, NULL, 0);
+    return single_open_size(file, show, data, size);   /* OEM tail jump (openimp #1529: passed NULLs) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000994 origin=model_output original=private_seq_printf */
@@ -29683,9 +29676,9 @@ int private_seq_printf(int seq, int value, int unused)
 }
 
 /* OEM private_simple_strtoull (ko 0x9dc) */
-int32_t private_simple_strtoull(void)
+unsigned long long private_simple_strtoull(const char *cp, char **endp, unsigned int base)
 {
-    return simple_strtoull(NULL, NULL, 0);
+    return simple_strtoull(cp, endp, base);   /* OEM tail jump (openimp #1529: parsed NULL) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000a08 origin=model_output original=private_ktime_set */
@@ -35950,9 +35943,9 @@ tx_isp_vin_probe0x8c:
  * /proc open handler is t40_video_input_cmd_open(). */
 int32_t video_input_cmd_open(int32_t inode, int32_t file)
 {
-    void *pde_data = PDE_DATA(NULL);
-
-    return private_single_open_size();
+    /* openimp #1529: the lift passed PDE_DATA(NULL) and no arguments */
+    return private_single_open_size((struct file *)(uintptr_t)file, t40_video_input_cmd_show,
+                                    PDE_DATA((struct inode *)(uintptr_t)inode), 0x200);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006c6c origin=fragment_seed original=video_input_cmd_set */
@@ -36110,7 +36103,7 @@ video_input_cmd_set0x1fc:
     a2 = 0;
     if (v1 == v0) { goto video_input_cmd_set0x2c8; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_simple_strtoull)(a0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_simple_strtoull)(a0, 0, 0);   /* #1529: OEM a1 = a2 = 0 */
 
     s5 = v0;
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_18, (void *)(uintptr_t)(s3 + 180), 32);
@@ -36203,7 +36196,7 @@ video_input_cmd_set0x380:
     s5 = (uintptr_t)&private_simple_strtoull;
     if (LIFT_LIKELY(v1 != v0)) {
 
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_simple_strtoull)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_simple_strtoull)(a0, (uintptr_t)&local_58, 0);   /* #1529: OEM a1 = sp + 88 (end pointer), a2 = 0 */
 
         s3 = v0;
         v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_simple_strtoull)(local_58 + 1, 0, 0);
@@ -44945,7 +44938,7 @@ int32_t tx_isp_frame_chan_misc_register(int32_t *node_arg)
      * ignores its result and reports the node as created (this path is dead
      * on T40, the framechan nodes are registered at probe).
      */
-    private_misc_register();
+    private_misc_register((struct miscdevice *)node);
     isp_printf(1, " Create %s OK! \n", node->log_name);
     node->registered = 1;
     return 0;
@@ -76023,7 +76016,7 @@ struct t40_frame_channel_subdev {
  * Firmware event kthread body for the second channel: pump channel 1 until
  * the thread is asked to stop (counterpart of isp_fw_process() below).
  */
-int32_t isp_fw_process1(void)
+int isp_fw_process1(void *data)
 {
     for (;;) {
         if (private_kthread_should_stop() != 0)
@@ -76034,7 +76027,7 @@ int32_t isp_fw_process1(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007611c origin=fragment_seed original=isp_fw_process */
-int32_t isp_fw_process(void)
+int isp_fw_process(void *data)
 {
     /* Firmware event kthread body: pump channel 0 until the thread is asked
      * to stop.  No yield here; tisp_event_process() has its own timeout. */
@@ -79294,7 +79287,7 @@ ispcore_core_ops_init0x620:
     a2 = (uint32_t *)&LC171;
     if (v0 != 0) { goto ispcore_core_ops_init0x6e4; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_kthread_run)(458752 + 24860, 0, &LC171);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_kthread_run)((uintptr_t)isp_fw_process, 0, (uintptr_t)&LC171);
 
     int _bc_v0_94 = v0 == 0;
     *(uint32_t *)((char *)s0 + 984) = v0;
@@ -79346,7 +79339,7 @@ ispcore_core_ops_init0x6e4:
         a2 = (uint32_t *)&LC173;
         if (v0 != 0) { goto ispcore_core_ops_init0x760; }
 
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_kthread_run)(458752 + 24776, 0, &LC173);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_kthread_run)((uintptr_t)isp_fw_process1, 0, (uintptr_t)&LC173);
 
         int _bc_v0_110 = v0 == 0;
         *(uint32_t *)((char *)s0 + 988) = v0;

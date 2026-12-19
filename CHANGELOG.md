@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-19: T40 private_* wrappers forward their arguments, fw threads get real functions (openimp #1529)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `private_kthread_run` returns the task like the vendor (0x8d4; returned 0), `private_kthread_stop` / `private_misc_register` / `private_misc_deregister` / `private_single_open_size` / `private_simple_strtoull` / `private_vfs_write` forward their arguments like the vendor tail jumps (no-ops, NULL arguments or an asm thunk before). Callers: `ispcore_core_ops_init` starts `isp_fw_process` / `isp_fw_process1` (the lift passed lift-source absolute addresses), `tx_isp_frame_chan_misc_register` passes its node, `video_input_cmd_open` passes file, show and `PDE_DATA(inode)`, `video_input_cmd_set` passes the vendor end pointer / base to `simple_strtoull`.
+- Live-path note: with the task returned, `ispcore_core_ops_init` now takes the vendor branch after `kthread_run` (before it took the "kthread_run was failed" exit whenever it reached it). Device proof owed on .184.
+- Guard: `tests/check_t40_wrappers_1525.sh` (+9 #1529 checks and mutants; red on the old wrappers).
+
 ## 2026-12-19: T40 WDR fusion and main frame step from the vendor (openimp #1550, #1542, #1551)
 
 - `driver/t40/tx_isp_t40_wdr_fusion.h` (new): `Tiziano_wdr_fusion_fpga` as readable C of the vendor function (tx-isp-t40.ko b311092b 0x3a92c, 2888 instructions). The machine lift had 84 lost div/mflo/madd/seh/negu sites and compiled without a return path (538 instructions, no `jr ra`), so `tisp_wdr_main_process` ended after the call. The fusion state (`fix_y_tmp`, `thr_maxvalue_tmp`, `ev_change_switch`, `ev_last_switch`, `frameSum`, `frameSum_fix_y`, `wdr_fus_par01_tmp`) has the vendor sizes (the lift declared 4-byte scalars, `fix_y_tmp` is 10 bytes) and `maxvalue_16bit_tmp` starts at 0xfff like the vendor .data (was 0).
