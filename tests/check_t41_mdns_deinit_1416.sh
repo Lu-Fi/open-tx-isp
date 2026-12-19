@@ -19,7 +19,7 @@ f=$d/tx_isp_t41_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t41]" >&2; exit 2; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 run() {  # $1 = source file
-	awk '/^int32_t tisp_mdns_deinit\(int32_t arg1\)$/ {p=1; next}
+	awk '/^int32_t tisp_mdns_deinit\(int32_t vinum\)$/ {p=1; next}
 		p && /^}/ {exit}
 		p && /private_vfree\(/ {v=NR}
 		p && /^ +\*\(uint32_t \*\)\(void \*\)\(info \+ 4\) = 0;$/ && v && !k {z=NR}
@@ -39,7 +39,7 @@ if [ $mut = 1 ]; then
 		n=$((n + 1)); sed "$2" "$f" > "$W/m.c"
 		if run "$W/m.c" > /dev/null; then echo "check_t41_mdns_deinit_1416: mutant '$1' survived"; m=1; fi
 	}
-	L=$(grep -n '^int32_t tisp_mdns_deinit(int32_t arg1)$' "$f" | cut -d: -f1)
+	L=$(grep -n '^int32_t tisp_mdns_deinit(int32_t vinum)$' "$f" | cut -d: -f1)
 	mutant noclear "$L,/^}/{/(info + 4) = 0;/d;}"
 	mutant offset "$L,/^}/s/(info + 4) = 0;/(info + 8) = 0;/"
 	mutant hook "$L,/^}/{/callbacks\[148 \/ 4\] = 0;/d;}"

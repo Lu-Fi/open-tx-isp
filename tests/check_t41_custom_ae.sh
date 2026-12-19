@@ -24,6 +24,6 @@ grep -q 'vae_tisp_ae_algo_deinit_internal(ch, 0, 0, 0' "$v" && grep -q 'vae_tisp
 grep -q 't41_ae_algo_info = NULL;' "$v" || { echo "check_t41_custom_ae: close must clear the info pointer (a second close freed it twice, #65 on T40)"; fail=1; }
 grep -q 'vae_ta_custom_en\[channel\] ? (const unsigned char \*)(uintptr_t)info\[1\] + 8608' "$v" || { echo "check_t41_custom_ae: the realized exposure of a custom AE is the library's answer (AE state +8608..)"; fail=1; }
 awk '/^static int t41_ae_algo_hw_precheck\(/,/^}/' "$v" | grep -q 't41_vendor_ae <= 0' || { echo "check_t41_custom_ae: open must refuse the safe AE controller (no statistics event)"; fail=1; }
-awk '/^int32_t tx_isp_release\(uint32_t a0, uintptr_t a1\)$/,/^}/' "$f" | head -9 | grep -q 't41_ae_algo_release(a1);' || { echo "check_t41_custom_ae: tx_isp_release must call t41_ae_algo_release (a killed client must not leave the library registered, extra beyond the vendor)"; fail=1; }
+awk '/^int32_t tx_isp_release\(uint32_t inode, uintptr_t filp\)$/,/^}/' "$f" | head -9 | grep -q 't41_ae_algo_release(filp);' || { echo "check_t41_custom_ae: tx_isp_release must call t41_ae_algo_release (a killed client must not leave the library registered, extra beyond the vendor)"; fail=1; }
 [ $fail = 0 ] && echo "check_t41_custom_ae: ok"
 exit $fail

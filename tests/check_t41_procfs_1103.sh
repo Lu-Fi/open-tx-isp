@@ -28,7 +28,7 @@ def fops(name):
     m=re.search(r'static struct file_operations %s = \{(.*?)\n\};' % name, src, re.S)
     return m.group(1) if m else ''
 need=[(body('dump_aisp_info_open'), r'single_open_size\([^;]*aisp_core_debug_show[^;]*1024\)', 'dump_aisp_info_open: single_open_size(aisp_core_debug_show, 1024)'),
-      (body('aisp_save_cmd_set'), r'return \(int32_t\)a2;', 'aisp_save_cmd_set returns the count (stock move v0,a2)'),
+      (body('aisp_save_cmd_set'), r'return \(int32_t\)count;', 'aisp_save_cmd_set returns the count (stock move v0,a2)'),
       (fops('aisp_info_proc_fops'), r'\.open = [^\n]*dump_aisp_info_open,', 'aisp_info_proc_fops.open'),
       (fops('aisp_info_proc_fops'), r'\.write = ', 'aisp_info_proc_fops.write'),
       (body('proc_ivdc_open'), r'single_open_size\([^;]*tx_isp_ivdc_show[^;]*2048\)', 'proc_ivdc_open: single_open_size(tx_isp_ivdc_show, 2048)'),
@@ -68,7 +68,7 @@ out=$(run "$f") || { echo "check_t41_procfs_1103: failures:"; echo "$out" | head
 echo "check_t41_procfs_1103: ok (#1103 isp-m2, isp-ivdc, isp-fs open/show like stock)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
-for m in 's/    return (int32_t)a2;/    return 0;/' \
+for m in 's/    return (int32_t)count;/    return 0;/' \
 	 's/    .open = (int (\*)(struct inode \*, struct file \*))proc_ivdc_open,/    .open = t41_unrecovered_proc_open,/' \
 	 's/	isp_framesource_fops.open = dump_isp_framesource_open;/	isp_framesource_fops.open = NULL;/' \
 	 's/    .write = t41_video_input_cmd_set,//' \

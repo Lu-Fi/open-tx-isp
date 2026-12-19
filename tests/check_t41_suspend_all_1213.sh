@@ -13,7 +13,7 @@ d=${1:-$(dirname "$0")/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t41]" >&2; exit 2; }
 check() {
-	body=$(awk '/^int64_t tisp_suspend_all\(uint32_t a0\)$/{p=1} p{print} p&&/^}/{exit}' "$1")
+	body=$(awk '/^int64_t tisp_suspend_all\(uint32_t channel\)$/{p=1} p{print} p&&/^}/{exit}' "$1")
 	[ -n "$body" ] || { echo "check_t41_suspend_all_1213: function not found"; return 1; }
 	echo "$body" | grep -q 'reg_list = (uint32_t)(uintptr_t)cur;' || { echo "check_t41_suspend_all_1213: save list not stored in reg_list"; return 1; }
 	echo "$body" | grep -q '5552' && { echo "check_t41_suspend_all_1213: NULL-based 5552 store back"; return 1; }

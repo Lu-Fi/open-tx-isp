@@ -29,7 +29,7 @@ src() {
 	body "$1" gamma | grep -q 'if (channel == 0 && gamma_info\[0\]) {' || { echo "check_t41_deinit_1456: gamma frees a channel-1 slot (= ccm_info)"; return 1; }
 	body "$1" wdr | grep -q 'info = chan_id == 0 ? (uint8_t \*)(uintptr_t)wdr_info\[0\] : NULL;' || { echo "check_t41_deinit_1456: wdr frees a channel-1 slot (= ysp_info)"; return 1; }
 	body "$1" tmo | grep -q 'info = chan_id < ARRAY_SIZE(tmo_info) ?' || { echo "check_t41_deinit_1456: tmo slot check missing"; return 1; }
-	body "$1" msca | grep -q '^    if (arg1 == 0) {$' || { echo "check_t41_deinit_1456: msca shared teardown not for every channel"; return 1; }
+	body "$1" msca | grep -q '^    if (vinum == 0) {$' || { echo "check_t41_deinit_1456: msca shared teardown not for every channel"; return 1; }
 	return 0
 }
 src "$f" || exit 1
@@ -38,11 +38,11 @@ if [ $mut = 1 ]; then
 	for m in 's/^\(    info = chan_id < ARRAY_SIZE(gib_info) ?.*\)$/    if (chan_id >= 2) return -EINVAL;\n\1/' \
 		 '/info->state_buffer = 0;/d' \
 		 '0,/\*(uint32_t \*)(void \*)(info + 4) = 0;	\/\* stock clears/{/stock clears info->runtime/d}' \
-		 's/^    if (arg1 == 0) {$/    if (arg1 != 0) return -EINVAL; {/' \
+		 's/^    if (vinum == 0) {$/    if (vinum != 0) return -EINVAL; {/' \
 		 's/^    if (channel == 0 \&\& bcsh_info) {$/    if (channel) return -EINVAL; if (bcsh_info) {/' \
 		 's/^	if (channel == 0 \&\& blc_info\[0\]) {$/	if (channel < ARRAY_SIZE(blc_info) \&\& blc_info[channel]) {/' \
 		 's/^    info = chan_id == 0 ? (uint8_t \*)(uintptr_t)wdr_info\[0\] : NULL;$/    info = (uint8_t *)(uintptr_t)wdr_info[chan_id];/' \
-		 's/^    info = a0 == 0 ? (uint8_t \*)(uintptr_t)clm_info : NULL;$/    if (a0) return -EINVAL; info = (uint8_t *)(uintptr_t)clm_info;/'; do
+		 's/^    info = vinum == 0 ? (uint8_t \*)(uintptr_t)clm_info : NULL;$/    if (vinum) return -EINVAL; info = (uint8_t *)(uintptr_t)clm_info;/'; do
 		sed "$m" "$f" > "$T/m.c"; cmp -s "$f" "$T/m.c" && { echo "check_t41_deinit_1456: mutant did not apply: $m"; exit 1; }
 		src "$T/m.c" >/dev/null && { echo "check_t41_deinit_1456: mutant survived: $m"; exit 1; }
 		n=$((n + 1))
