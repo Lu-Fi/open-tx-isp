@@ -16,7 +16,7 @@ f=$d/tx_isp_t41_recovered.c; v=$d/tx_isp_t41_vae.h
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 fn() { awk -v h="$2" '$0 == h {p=1} p{print} p&&/^}/{exit}' "$1"; }
 run() {  # $1 = recovered.c, $2 = vae.h
-	s=$(fn "$1" 'int32_t tisp_s_antiflick(uint32_t a0, uintptr_t a1)'); g=$(fn "$1" 'int32_t tisp_g_antiflick(uint32_t a0, uintptr_t a1)')
+	s=$(fn "$1" 'int32_t tisp_s_antiflick(uint32_t channel, uintptr_t in_attr)'); g=$(fn "$1" 'int32_t tisp_g_antiflick(uint32_t channel, uintptr_t out_attr)')
 	[ -n "$s" ] && [ -n "$g" ] || { echo "check_t41_antiflick_1259: tisp_s/g_antiflick not found"; return 1; }
 	for b in "$s" "$g"; do
 		echo "$b" | awk '/t41_vendor_ae > 0/{v=NR} /t41_safe_ae_controller <= 0/{c=NR} END{exit !(v && c && v < c)}' ||

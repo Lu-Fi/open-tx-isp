@@ -7,6 +7,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
 
 - `driver/t21`, `driver/t23`: CPU-register names (`r_a0`.., `r_v0`, `sp_base`, ...) in the rename-only lifted ABI wrappers become role names (`p0..p3`, `ret_lo`/`ret_hi`, `frame_base`); unused register declarations dropped. Names only: check-soc t21 656 SAME, t23 897 SAME. Functions pinned by name in host tests are left alone.
+## 2026-12-19: T41 de-lift: 38 rename-only functions get readable parameter names (openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: register-style parameters (`a0`..`a2`, `arg1`, `arg2`) of 38 already structured functions renamed (channel / vinum, in_buf / out_buf, inode / filp, ...): `tisp_*_deinit`, `tisp_suspend_all` / `tisp_resume_all`, `tisp_event_push` / `tisp_event_process`, `tisp_g_antiflick` / `tisp_s_antiflick`, `tx_isp_release`, `private_get_isp_priv_mem`, ADR / DMSC / DPC / LSC wrappers and others. No logic change: check-soc t41 1482 SAME (the two DIFFs are the #1566 commit). Text guards moved to the new spelling (hldc_1370, antiflick_1259, suspend_all_1213, procfs_1103, mdns_deinit_1416, ispmem_1235, dn_refresh_1364, custom_ae / custom_awb, deinit_1456).
+
 ## 2026-12-19: T41 tisp_slake_all tail-calls tisp_wdr_process_deinit like the vendor (openimp #1566)
 
 - `driver/t41/tx_isp_t41_recovered.c` `tisp_slake_all`: stock 0x1f550 is `lui/addiu t9, tisp_wdr_process_deinit; jr.hb t9`; the lift kept `t9 = 0` and returned 0, so slake never freed the eight WDR process buffers (tisp_deinit frees them later, no leak). The allow list called it dead, but `ispcore_slake_module` (ops +4, live) calls it. Now `return tisp_wdr_process_deinit();` (idempotent). check-soc t41: 1482 SAME, DIFF only `tisp_slake_all` and its caller `ispcore_slake_module` (call no longer folded away). Guard `tests/check_t41_slake_wdr_1566.sh` (target `t41_slake_wdr_1566_check`, 2 mutants). Not device-tested yet (proof owed: one slake/activate cycle).

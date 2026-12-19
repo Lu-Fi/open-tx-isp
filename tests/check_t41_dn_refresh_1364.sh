@@ -21,7 +21,7 @@ check() {
 	b=$(fn "$1" 'int32_t tisp_ccm_dn_params_refresh(uint32_t channel)')
 	echo "$b" | grep -q 'info + 144' && echo "$b" | grep -q 'info + 136' && echo "$b" | grep -q 't41_ccm_update(ct, ev, 1)' ||
 		{ echo "check_t41_dn_refresh_1364: ccm dn refresh not last CT(+144)/EV(+136) forced"; return 1; }
-	b=$(fn "$1" 'int32_t tisp_bcsh_dn_params_refresh(uint32_t a0, uint32_t a1)')
+	b=$(fn "$1" 'int32_t tisp_bcsh_dn_params_refresh(uint32_t channel, uint32_t dn_mode)')
 	echo "$b" | grep -q 'info->ct' && echo "$b" | grep -q 'info->ev' && echo "$b" | grep -q 't41_bcsh_update(ct, ev, 1)' ||
 		{ echo "check_t41_dn_refresh_1364: bcsh dn refresh not last CT/EV forced"; return 1; }
 	b=$(fn "$1" 'int32_t tisp_clm_dn_params_refresh(uint32_t unused)')
