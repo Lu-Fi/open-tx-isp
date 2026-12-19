@@ -9,6 +9,9 @@
 #include <media/v4l2-mediabus.h>
 
 #include "tx-isp-video-in.h"
+#ifdef TX_ISP_T20_K7
+#include "../../tx_isp_t20_v4l2.h"
+#endif
 
 #ifdef TX_ISP_NO_TRACE
 #define t20_trace 0	/* TX_ISP_TRACE=n: traces compiled out */
@@ -61,6 +64,23 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 	if(info->cbus_type == TX_SENSOR_CONTROL_INTERFACE_I2C){
 		struct i2c_adapter *adapter;
 		struct i2c_board_info board_info;
+#ifdef TX_ISP_T20_K7
+		/*
+		 * A V4L2 sensor driver bound from the device tree: the i2c core
+		 * will not create a second client at its address, so the ISP
+		 * drives it through the bridge (tx_isp_t20_v4l2.c).
+		 */
+		sd = tx_isp_t20_v4l2_sensor_get(info);
+		if (IS_ERR(sd))
+			return -ISP_ERROR;
+		if (sd) {
+			if (v4l2_device_register_subdev(v4l2_dev, sd)) {
+				tx_isp_t20_v4l2_sensor_put(sd);
+				return -ISP_ERROR;
+			}
+			goto have_sd;
+		}
+#endif
 		adapter = i2c_get_adapter(info->i2c.i2c_adapter_id);
 		if (!adapter) {
 			v4l2_warn(v4l2_dev,
@@ -92,6 +112,9 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 		v4l2_warn(v4l2_dev, "%s[%d] the type of sensor SBUS hasn't been defined.\n",__func__,__LINE__);
 		return -ISP_ERROR;
 	}
+#ifdef TX_ISP_T20_K7
+have_sd:
+#endif
 	/* add private data of sensor */
 	sensor = (struct tx_isp_sensor *)v4l2_get_subdev_hostdata(sd);
 	if (!sensor) {
@@ -135,6 +158,13 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 			ret = -ENODEV;
 	}
 	if(ret != ISP_SUCCESS){
+#ifdef TX_ISP_T20_K7
+		if (tx_isp_t20_v4l2_sensor_is_bridge(sd)) {
+			v4l2_device_unregister_subdev(sd);
+			tx_isp_t20_v4l2_sensor_put(sd);
+			return -ISP_ERROR;
+		}
+#endif
 		if(info->cbus_type == TX_SENSOR_CONTROL_INTERFACE_I2C){
 			struct i2c_client *client = v4l2_get_subdevdata(sd);
 			struct i2c_adapter *adapter = client->adapter;
@@ -168,6 +198,11 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 
 		if (sinfo_client && sinfo_client->dev.driver)
 			sinfo_owner = sinfo_client->dev.driver->owner;
+#ifdef TX_ISP_T20_K7
+		/* the bridge published its sensor under the ISP module (tx_isp_t20_v4l2_sensor_publish) */
+		if (tx_isp_t20_v4l2_sensor_is_bridge(sd))
+			sinfo_owner = THIS_MODULE;
+#endif
 		tx_isp_sinfo_sensor_bind(sensor, sinfo_owner);
 	}
 	v4l2_info(v4l2_dev, "Registered sensor subdevice %s\n", sd->name);
@@ -193,6 +228,15 @@ static void tx_isp_video_in_drop_sensor(struct tx_isp_sensor *sensor)
 	client = v4l2_get_subdevdata(sd);
 	adapter = client->adapter;
 	owner = client->dev.driver ? client->dev.driver->owner : NULL;
+#ifdef TX_ISP_T20_K7
+	if (tx_isp_t20_v4l2_sensor_is_bridge(sd)) {
+		/* the client belongs to its V4L2 driver: drop only our subdev */
+		v4l2_device_unregister_subdev(sd);
+		tx_isp_t20_v4l2_sensor_put(sd);
+		module_put(owner);
+		return;
+	}
+#endif
 	i2c_unregister_device(client);
 	if (adapter)
 		i2c_put_adapter(adapter);

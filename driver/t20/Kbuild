@@ -62,17 +62,19 @@ ccflags-y += -I$(src)/sdk/source/apical-isp
 # sources and headers (external/ingenic-sdk/7.x/isp/t20) in place of the
 # 3.10 ones, its compat headers (mach/tx_isp.h, soc/gpio.h, jz_proc.h), the
 # platform glue that takes the ISP blocks from the "ingenic,t20-isp" device
-# tree node.
+# tree node, and the V4L2 sensor bridge on the SDK's v4l2-shim-core.h.
 # tx_isp_t20_k7.h maps the 3.10 kernel API the in-repo sources use.  The
 # 3.10 build is unchanged.
 ifeq ($(shell [ $(VERSION) -ge 5 ] && echo y),y)
 TX_ISP_T20_SDK := $(src)/../../external/ingenic-sdk/7.x
 tx-isp-t20-objs += \
 	sdk/platform.o \
-	sdk/jz-proc.o
+	sdk/jz-proc.o \
+	tx_isp_t20_v4l2.o
 ccflags-y += -DCONFIG_SOC_T20 -DTX_ISP_T20_K7
 ccflags-y += -include $(src)/tx_isp_t20_k7.h
 ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20/compat
+ccflags-y += -I$(TX_ISP_T20_SDK)/sensor-src
 else
 TX_ISP_T20_SDK := $(src)/../../external/ingenic-sdk/3.10.14
 ccflags-y += -I$(src)/../../external/ingenic-sdk/include
