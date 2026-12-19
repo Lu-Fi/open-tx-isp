@@ -7,6 +7,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
 
 - `driver/t21`, `driver/t23`: CPU-register names (`r_a0`.., `r_v0`, `sp_base`, ...) in the rename-only lifted ABI wrappers become role names (`p0..p3`, `ret_lo`/`ret_hi`, `frame_base`); unused register declarations dropped. Names only: check-soc t21 656 SAME, t23 897 SAME. Functions pinned by name in host tests are left alone.
+## 2026-12-19: T41 tisp_slake_all tail-calls tisp_wdr_process_deinit like the vendor (openimp #1566)
+
+- `driver/t41/tx_isp_t41_recovered.c` `tisp_slake_all`: stock 0x1f550 is `lui/addiu t9, tisp_wdr_process_deinit; jr.hb t9`; the lift kept `t9 = 0` and returned 0, so slake never freed the eight WDR process buffers (tisp_deinit frees them later, no leak). The allow list called it dead, but `ispcore_slake_module` (ops +4, live) calls it. Now `return tisp_wdr_process_deinit();` (idempotent). check-soc t41: 1482 SAME, DIFF only `tisp_slake_all` and its caller `ispcore_slake_module` (call no longer folded away). Guard `tests/check_t41_slake_wdr_1566.sh` (target `t41_slake_wdr_1566_check`, 2 mutants). Not device-tested yet (proof owed: one slake/activate cycle).
 
 ## 2026-12-18: T31/T30 translation round 2 (openimp #539)
 

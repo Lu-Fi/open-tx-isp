@@ -28438,15 +28438,15 @@ __pure int32_t tisp_activate_all(void) {
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f510 origin=fragment_seed original=tisp_slake_all */
 int32_t tisp_slake_all(void)
 {
-    uint32_t *t9 = 0;
+    /*
+     * openimp #1566: stock 0x1f550 is a jr.hb tail call into
+     * tisp_wdr_process_deinit (frees the eight WDR process buffers;
+     * idempotent, tisp_deinit may already have freed them).
+     */
 
-    t9 = 0x0;
 
-    /* asm: 1f518:	03200408 	jr.hb	t9 */
 
-    /* asm: 1f51c:	00000000 	nop */
-
-    return 0;
+    return tisp_wdr_process_deinit();
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f520 origin=fragment_seed original=tisp_suspend_all */
