@@ -235,12 +235,6 @@ t40 Tiziano_adr_fpga loop 43 shim #189 T40 triage 2: t40_adr_on=Y on the image (
 t40 Tiziano_adr_fpga off 17 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 Tiziano_adr_fpga step 88 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 Tiziano_adr_fpga var 11 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
-t40 Tiziano_wdr_deghost_fpga ctr 12 unreach
-t40 Tiziano_wdr_deghost_fpga loop 16 unreach
-t40 Tiziano_wdr_deghost_fpga off 40 unreach
-t40 Tiziano_wdr_deghost_fpga step 53 unreach
-t40 Tiziano_wdr_deghost_fpga tailcall 1 unreach
-t40 Tiziano_wdr_deghost_fpga var 1 unreach
 t40 Tiziano_wdr_fusion_fpga ctr 52 unreach
 t40 Tiziano_wdr_fusion_fpga loop 55 unreach
 t40 Tiziano_wdr_fusion_fpga off 24 unreach
@@ -350,12 +344,9 @@ t40 tisp_sdns_wdr_en off 248 unreach
 t40 tisp_sdns_wdr_en step 2 unreach
 t40 tisp_slake_all tailcall 1 shim #189 T40: confirmed lost tail call tisp_wdr_process_deinit() (WDR buffers only, linear sensors never allocate them); the lifted callee frees private_kfree(NULL) pointers: rewrite it before restoring the tail
 t40 tisp_wdr_default_reg_refresh step 1 unreach
-t40 tisp_wdr_degweight_ev off 1 unreach
-t40 tisp_wdr_degweight_ev var 1 unreach
 t40 tisp_wdr_direct_reg_refresh loop 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
 t40 tisp_wdr_direct_reg_refresh off 5 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
 t40 tisp_wdr_direct_reg_refresh step 3 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
-t40 tisp_wdr_getVar step 2 unreach
 t40 tisp_wdr_get_lum_s off 4 unreach
 t40 tisp_wdr_get_lum_s step 2 unreach
 t40 tisp_wdr_get_lum_s var 2 unreach
@@ -820,7 +811,6 @@ t41 vic_mdma_irq_function var 5 unreach
 t41 video_input_cmd_set loop 4 unreach
 t41 video_input_cmd_set step 7 unreach
 t40 Tiziano_adr_fpga arity 15 shim lifted ADR chain runs only with t40_adr_on=0 (default 1: C chain t40_adr_init); not entered in the default flow (#193)
-t40 Tiziano_wdr_deghost_fpga arity 6 unreach
 t40 Tiziano_wdr_fusion_fpga arity 26 unreach
 t40 frame_channel_reqbufs arity 2 unreach
 t40 frame_channel_vidioc_get_fmt arity 1 unreach

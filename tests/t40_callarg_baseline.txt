@@ -26,10 +26,6 @@ argc Tiziano_defog_soft tisp_defog_img_filter25 1/3
 argc Tiziano_defog_soft tisp_defog_img_filter25 2/3
 argc Tiziano_defog_soft tisp_defog_img_filter25 2/3
 argc Tiziano_defog_soft tisp_defog_img_filter9 1/3
-argc Tiziano_wdr_deghost_fpga tisp_wdr_degweight_ev 4/5
-argc Tiziano_wdr_deghost_fpga tisp_wdr_interplate 4/5
-argc Tiziano_wdr_deghost_fpga tisp_wdr_interplate 4/5
-argc Tiziano_wdr_deghost_fpga tisp_wdr_interplate 4/5
 argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
 argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
 argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5

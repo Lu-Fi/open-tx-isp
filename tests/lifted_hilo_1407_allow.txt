@@ -3,7 +3,6 @@
 #   removal batches delete them; pending = live, open work (user decision on the lifted ADR / WDR fusion)
 t40 Tisp_lce_soft 4 dead
 t40 Tiziano_adr_fpga 51 pending: lifted ADR, only with t40_adr_on=0 (default C ADR tx_isp_t40_adr.h)
-t40 Tiziano_wdr_deghost_fpga 14 dead
 t40 defog_count_weight35abc 4 dead
 t40 func_map_y_filter_sp 9 pending: callee of the lifted Tiziano_adr_fpga only
 t40 isp_vic_cmd_set 1 dead
@@ -33,7 +32,6 @@ t40 tisp_s_ae_step 1 dead
 t40 tisp_s_dpc_ratio 3 dead
 t40 tisp_s_drc_ratio 27 dead
 t40 tisp_s_mdns_ratio 1 dead
-t40 tisp_wdr_degweight_ev 4 dead
 t40 tisp_wdr_main_init 3 dead
 t40 tisp_wdr_softout_reg_refresh 1 dead
 t41 Tiziano_defog_soft 14 dead
