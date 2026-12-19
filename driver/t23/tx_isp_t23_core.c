@@ -67484,14 +67484,35 @@ static void regtrace_t23_ev_info_get(struct regtrace_t23_ev_info *info)
             (uint32_t)ev_q10, 10U, 16U);
 }
 
+/*
+ * Stock isp_info_show.isra.1 0x6922c..0x695b4 (openimp #1298 #1530): plain
+ * Bayer codes only (DPCM / A-law codes print the RGB/YUV line), and the
+ * RGB-IR codes 0x3100..0x310f, 0x3200..0x320f, 0x3300..0x330f by their low
+ * byte (vendor strings, "SGIBG" included).
+ */
 static const char *regtrace_t23_raw_pattern(uint32_t mbus_code)
 {
-    static const char *const names[] = { "RGGB", "BGGR", "GRBG", "GBRG" };
-    uint32_t bayer;
+    static const char *const rgbir[16] = {
+        "RGGB", "RGGB", "RGGB", "BIGR", "GRBI", "GBRI", "IRBG", "IBRG",
+        "RGGI", "BGGI", "GRIG", "GBIG", "GIRG", "SGIBG", "IGGR", "IGGB",
+    };
+    uint32_t hi = mbus_code >> 8, lo = mbus_code & 0xffU;
 
-    if (regtrace_t23_bayer_from_mbus(mbus_code, &bayer) || bayer > 3U)
-        return "The format of isp input is RGB or YUV422";
-    return names[bayer];
+    switch (mbus_code) {
+    case 0x3001U: case 0x3007U: case 0x3008U:
+        return "BGGR";
+    case 0x300eU: case 0x3010U: case 0x3013U:
+        return "GBRG";
+    case 0x3002U: case 0x300aU: case 0x3011U:
+        return "GRBG";
+    case 0x300fU: case 0x3012U: case 0x3014U:
+        return "RGGB";
+    default:
+        break;
+    }
+    if (hi >= 0x31U && hi <= 0x33U && lo < 16U)
+        return rgbir[lo];
+    return "The format of isp input is RGB or YUV422";
 }
 
 /*

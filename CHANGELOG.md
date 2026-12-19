@@ -113,6 +113,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: Unicorn oracle `tools/ko_emu/oracle_t41_tstp_1520.py` stock vs our compiled object, 2004 blocks, 0 mismatches (unmodified code: 204/204 mismatch). check-soc t41: 1484 SAME, only `tisp_tstp_reg_cfg` DIFF. Guard `t41_tstp_1520_check` (frozen stock table, 5/5 mutations caught, fails on the old code). Host only; device register dump owed.
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-19: T23: isp-m0 raw pattern names like the vendor, guards on the live functions (openimp #1530 #1298)
+
+- `driver/t23` `/proc/jz/isp/isp-m0` "SENSOR OUTPUT RAW PATTERN" (`regtrace_t23_raw_pattern`) now names the codes like the vendor `isp_info_show` (tx-isp-t23.ko 0x6922c..0x695b4): DPCM / A-law codes print the RGB/YUV422 line, the RGB-IR codes 0x3100..0x33ff (low byte 0..15) print their vendor names. The #1298 fix sat only in the lifted `isp_info_show_isra_1`, which is in no build. Not device-tested (device proof owed).
+- `tests/t23_info_show_1298_check.sh` checks the live `regtrace_t23_raw_pattern` against the vendor table (65536 codes, 7 mutants, the pre-#1530 live code fails); `tests/check_t23_tparams_slots.sh` checks the compiled AE refresh `LA_tiziano_ae_params_refresh` (34 block copies from tparams + 0x13180 like the vendor 0x487bc) instead of the dead core.c copy.
+
 ## 2026-12-19: T23: day/night AWB 0xb038 from the running AE (openimp #1524)
 
 - `driver/t23` `tiziano_awb_set_lum_th_freq` (day/night refresh through `tiziano_awb_set_hardware_param`) took its mean from the core.c copy of `tisp_ae_mean_update`, which divides by `_ae_reg +8`; nothing in core.c writes that word, so each refresh wrote an undefined 0xb038 until the next AWB interrupt. It now runs the live twin `t23x_awb_set_lum_th_freq` (running AE objects, no write without a running AE or with a 0 divisor) with local IRQs off. Beyond vendor (user OK 2026-12-19), see docs/BEYOND_VENDOR.md. The dead `tisp_ae_mean_update` copy and its `wmean_new` are removed (no caller left; layout-pinned compare: only `tiziano_awb_set_lum_th_freq` changed). Host guard `tests/check_t23_awb_lum_1524.sh` (fails on the old source, 8 mutants). Not device-tested (device proof owed).
