@@ -17,6 +17,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Sensor: `tx_isp_t20_v4l2.c` drives the sensor's mainline V4L2 driver through the SDK's `v4l2-shim-core.h` (any V4L2 sensor; gain steps from `V4L2_CID_ANALOGUE_GAIN`, linear 1024 = 1x, fixes the 1x gain of #1578) and publishes it in /proc/jz/sensor at load for the streamer.
 - 7.x LISTEN_BUF: the wait for a frame drops the channel lock (7.x runs private ioctls under vfd->lock and has no v4l2_disable_ioctl_locking()).
 - 3.10: T20 and T10 modules byte-identical with `__LINE__` held constant; T20 host checks pass. Device (Wyze Cam v2 T20X/JXF23, 7.4, full OTA, main + sub 30 min each): open + timps 25.0/25 both, no decode errors, snapshot 200, MemAvailable steady; open + raptor stable at 13.2/15.8 of 25 (unchanged #1574, ISP 25 fps); rmmod + insmod with the streamer stopped works; JXF23 register 0x00 follows AE (0x15..0x24 at night with IR, 0x40 = 16x in forced day mode in the dark); day/night both ways.
+## 2026-12-19: T40: tisp_wdr_main_process returns int32 like the vendor (openimp #1596)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `tisp_wdr_main_process` was declared `int64_t` (decompiler artefact). Vendor tx-isp-t40.ko returns `move v0,zero; jr ra` (0x4111c/0x41120) on every path and only registers it as event-15 callback, nobody reads v1. Prototype and definition now `int32_t`; the oracle spec becomes RET v0 and the v1 DEVIATION of the #1560/#1562 chain goes away.
 
 ## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
 

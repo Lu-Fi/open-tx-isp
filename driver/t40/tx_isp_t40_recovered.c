@@ -7563,7 +7563,7 @@ int32_t Tiziano_wdr_deghost_fpga(uintptr_t a0);
 int32_t tisp_wdr_default_reg_refresh(uint32_t a0);
 int32_t tisp_wdr_direct_reg_refresh(uint32_t a0);
 int32_t tisp_wdr_softout_reg_refresh(uint32_t a0);
-int64_t tisp_wdr_main_process(void);
+int32_t tisp_wdr_main_process(void);
 void tisp_wdr_main_short_ev_update(uint32_t lo, uint32_t hi);
 void tisp_wdr_main_short_tgain_update(uint32_t lo, uint32_t hi);
 int64_t tisp_wdr_params_tool_refresh(uint32_t a0);
@@ -61922,7 +61922,7 @@ void tisp_wdr_main_short_tgain_update(uint32_t lo, uint32_t hi)
  * long EV into the used block, run deghost (when enabled) and fusion, then pick the soft-out value
  * (tool +0x18) from the deghost results, refresh the soft-out registers and mark the first frame done.
  * (The lift ended after the fusion call: 29 of 130 vendor instructions.) */
-int64_t tisp_wdr_main_process(void)
+int32_t tisp_wdr_main_process(void)
 {
     uint8_t *tool = (uint8_t *)main_wdr_tool_para;
     uint8_t *used = (uint8_t *)main_wdr_used_para;

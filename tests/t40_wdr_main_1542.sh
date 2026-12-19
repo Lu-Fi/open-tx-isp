@@ -9,10 +9,10 @@ trap 'rm -rf "$T"' EXIT
 CC=${CC:-cc}
 SRC="$H/../driver/t40/tx_isp_t40_recovered.c"
 extract() {
-	awk '/^\/\* OEM tisp_wdr_main_short_ev_update \(b311092b 0x39d14/ {f=1} f {print} f && /^int64_t tisp_wdr_main_process\(void\)$/ {g=1} g && /^}/ {exit}' "$1"
+	awk '/^\/\* OEM tisp_wdr_main_short_ev_update \(b311092b 0x39d14/ {f=1} f {print} f && /^int32_t tisp_wdr_main_process\(void\)$/ {g=1} g && /^}/ {exit}' "$1"
 }
 extract "$SRC" > "$T/t40_wdr_main.c"
-grep -q '^int64_t tisp_wdr_main_process(void)$' "$T/t40_wdr_main.c" || { echo "t40_wdr_main_1542: functions not found"; exit 1; }
+grep -q '^int32_t tisp_wdr_main_process(void)$' "$T/t40_wdr_main.c" || { echo "t40_wdr_main_1542: functions not found"; exit 1; }
 $CC -O1 -Wall -Wextra -Werror -I"$T" -o "$T/host" "$H/t40_wdr_main_1542/host.c"
 "$T/host" "$H/t40_wdr_main_1542/expected.txt"
 [ "${1:-}" = --mutate ] || exit 0
