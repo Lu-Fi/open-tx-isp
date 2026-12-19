@@ -45,6 +45,7 @@
 #include "tx_isp_t33_lsf.h"
 #ifdef TX_ISP_T33
 #include "tx_isp_t33_defogpf.h"	/* the per-frame defog (irq 10, event 3, irq 47; openimp #878) */
+#include "tx_isp_t33_gamma_plus.h"	/* oimp_gamma_plus (openimp #1581, default off = vendor) */
 static bool t33_dpf_active(void);
 static u32 t33_dpf_runs[5];	/* irqs, pars, ev updates, event queue full, irq 47 list starts */
 static void t33_lcepf_lock_irq(void);
@@ -3682,12 +3683,18 @@ static int t33_gamma_tmp_wr(u32 ch, u32 mod, u32 reg, u32 val)
 static void t33_gamma_ev_upd(u32 lo, u32 hi)
 {
 	unsigned long flags;
+	int r;
 
 	if (!gamma_para[0])
 		return;
 	local_irq_save(flags);
-	if (!t33_gv_ev_update(0, t33_gamma_v, t33_gamma_tab, lo, hi, gammaCfgMode, tisp_reg_write_t33,
-			      tisp_rcfg_get_dma_state, &tispGammaRefresh))
+	r = t33_gamma_plus_ev_update(0, t33_gamma_v, t33_gamma_tab, lo, hi, gammaCfgMode, tisp_reg_write_t33,
+				     tisp_rcfg_get_dma_state, &tispGammaRefresh, &t32_gamma_plus_st,
+				     t32_gamma_ev_knot, t32_gamma_ev_str);	/* oimp_gamma_plus, default off */
+	if (r == 2)
+		r = t33_gv_ev_update(0, t33_gamma_v, t33_gamma_tab, lo, hi, gammaCfgMode, tisp_reg_write_t33,
+				     tisp_rcfg_get_dma_state, &tispGammaRefresh);
+	if (!r)
 		t33_gamma_runs[1]++;
 	local_irq_restore(flags);
 }
@@ -3934,6 +3941,7 @@ int t33_tisp_s_gamma(u32 ch, void *buf)
 	local_irq_save(flags);
 	if (!t33_gv_api_set(0, t33_gamma_v, t33_gamma_tab, buf, gammaCfgMode, tisp_reg_write_t33, &tispGammaRefresh))
 		t33_gamma_runs[2]++;
+	tx_isp_gamma_plus_fix(&t32_gamma_plus_st);	/* a user curve stops the plus law (as T32 / T41) */
 	local_irq_restore(flags);
 	mutex_unlock(&t33_gr_lock);
 	return 0;
