@@ -8,3 +8,5 @@ base_sha256 518000ceed6612bc6d417d44a735e275ceb9d5bbb90d4e36fd2e8b1784619382
 # a new one must be handled in the oracle (or proven bit-exact) and then listed here
 accounted 08e381b45 #1502 bounded deflicker search, 8-byte threshold copy (oracle: _mask1502 in oracle_t41_vae_direct_1480.py, --defects)
 accounted b95937449 #1480 direct accesses, bit-exact
+accounted d036e3e43 #1501 vae_divu x/0 gives hi=x lo=0 (XBurst2 divu, measured on .34); oracle: no input of the full run reaches a raw x/0 divu (zero divisors in the C helpers are cut before it, see e517e7668), full oracle on the rebased tree == base; guard: tests/check_t41_divu0_1501.sh
+accounted e517e7668 #1501 diagnostic: zero-divisor note carries the source line, result unchanged (0); oracle: leaf fix_point_div_32 81 divide-by-zero cases new == before, guard-note cases in --leaf/--tune equal, full run ok
