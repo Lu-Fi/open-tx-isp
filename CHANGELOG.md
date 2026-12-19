@@ -27,6 +27,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tests/Makefile`: a second `ORACLES :=` (merge artefact) reset the list after the T40 `+=` lines, so `make check-oracles` ran none of the T40 dispatcher/leaf oracles. One leading `:=` (with the T10 p1393 entries of the later copy), one T40 `+=` block (duplicate block and duplicate `t32_awbi_oracle` removed), `t40_tccm_1419_oracle` added.
 - `tests/Makefile`: `check_t40_t30_jalr.sh --mutate .. ./check_t23_isp_fs.sh ../driver/t23` was one recipe line (since 2026-12-02), so `check_t23_isp_fs.sh` only ran as an ignored argument; split into two lines (the guard is green).
+- `tests/t40_wdr/wdr_interplate_oracle.py`: found `tisp_wdr_interplate` by its old parameter names (renamed in 494af7124) and failed unseen while it was out of the list (openimp #1558); it now matches the signature by regex and normalises the names (strict run: 19404 inputs equal to the vendor, 0 mismatches, 10 mutants).
 - Guard: `tests/check_makefile_lists_1555.sh` (target `makefile_lists_1555_check`, 8 mutants): one leading `:=` for ORACLES/CHECK_TARGETS/TESTS/TARGET_TESTS, no duplicate or target-less ORACLES entries, every oracle target in ORACLES or in `tests/oracles_outside_check.txt` with a reason, no two scripts on one recipe line. Red on the old Makefile.
 
 ## 2026-12-19: T40 private_* wrappers forward their arguments, fw threads get real functions (openimp #1529)

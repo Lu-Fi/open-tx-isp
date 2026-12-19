@@ -17,9 +17,14 @@ def vendor_code(ko):
 
 def ours_code(cc, src, mutate=None):
     t = open(src).read()
-    i = t.index("int32_t tisp_wdr_interplate(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5)\n{")
+    # the parameter names changed (494af7124); normalise them to arg1..arg5 so the mutants below still apply
+    # (openimp #1555: this oracle was out of check-oracles and failed unseen)
+    m = re.search(r"^int32_t tisp_wdr_interplate\(" + ", ".join([r"int32_t (\w+)"] * 5) + r"\)\n\{", t, re.M)
+    i = m.start()
     j = t.index("\n}\n", i) + 3
     fn = t[i:j]
+    for k, nm in enumerate(m.groups()):
+        fn = re.sub(r"\b%s\b" % nm, "arg%d" % (k + 1), fn)
     if mutate:
         a, b = mutate
         assert a in fn, a
