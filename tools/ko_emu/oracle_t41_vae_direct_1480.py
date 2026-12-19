@@ -249,8 +249,19 @@ def pm_victims(img):
 def data_diff(new, base):
     """names of the module objects that differ.  Not compared: IGNORE; dfg_tpm_cb (grew with #1503; part_defog checks
     its three callback words in NEW_O); in BASE_O (built before #1503) the objects the stray callback stores hit."""
-    skip = IGNORE | {'dfg_tpm_cb'} | pm_victims(base)
-    return sorted(n for n in set(new) | set(base) if n not in skip and new.get(n) != base.get(n))
+    # objects the tree grew after BASE_O was built (t41_awb_diag_en, #1483) exist only in NEW_O: base code cannot
+    # touch them and the AE code only reads them as module parameters (#1548)
+    skip = IGNORE | {'dfg_tpm_cb'} | pm_victims(base) | (set(new) - set(base))
+    return sorted(n for n in set(new) | set(base) if n not in skip and _mask1502(n, new.get(n)) != _mask1502(n, base.get(n)))
+
+
+def _mask1502(name, v):
+    """openimp #1502 (beyond vendor, user OK): api_ae_long_process no longer copies bins 0 and 1 of channel 1 (histogram
+    bytes 1052..1059) into the neighbour block; a BASE_O built before it still does on random input, so those two words
+    are not compared in vae_tisp_ae_hist.  Valid input (equal bins) is covered by part_hist (#1548)."""
+    if name != 'vae_tisp_ae_hist' or not v: return v
+    ws = list(v[0]); ws[263:265] = [0, 0]
+    return (ws,) + tuple(v[1:])
 
 
 def part_chain(a, eo, eb, vd):
