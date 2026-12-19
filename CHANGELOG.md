@@ -32,6 +32,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
 
 ## 2026-12-18: T40 translation round, batch 3: 22 functions readable, bit-exact (openimp #539)
+## 2026-12-19: T23: isp-w02 prints the vendor VIC frame and error counters (openimp #1553 #1315)
+
+- `driver/t23` `/proc/jz/isp/isp-w02` (`regtrace_t23_vic_proc_show`) now does what the vendor `isp_vic_frd_show` (tx-isp-t23.ko 0x1074) does: line 1 is ` %d, %d` = VIC frame count (vic+0x164) and the sum of the 13 `vic_err` words (stored to vic+0x168), line 2 the 13 words. Before it printed the sensor flag and 13 constant zeros. `vic_err` is now the real 13-word object (stock .bss 0x80, 0x34 bytes) and the 12 `data_a8f44..70` statics of the VIC ISR are its words, so the ISR counters reach the show.
+- `tests/check_t23_vic_frd_1553.sh` (9 mutants killed, the old code fails): format, frame offset, sum, 13 words, and the ISR counter offsets in the stock order (24 increments from `isp_vic_interrupt_service_routine`, 44 0 48 48 48 4 ...). Device proof on .30 owed.
+
 ## 2026-12-19: T23: isp-m0 raw pattern names like the vendor, guards on the live functions (openimp #1530 #1298)
 
 - `driver/t23` `/proc/jz/isp/isp-m0` "SENSOR OUTPUT RAW PATTERN" (`regtrace_t23_raw_pattern`) now names the codes like the vendor `isp_info_show` (tx-isp-t23.ko 0x6922c..0x695b4): DPCM / A-law codes print the RGB/YUV422 line, the RGB-IR codes 0x3100..0x33ff (low byte 0..15) print their vendor names. The #1298 fix sat only in the lifted `isp_info_show_isra_1`, which is in no build. Not device-tested (device proof owed).

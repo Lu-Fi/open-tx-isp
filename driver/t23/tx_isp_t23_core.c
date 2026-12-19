@@ -1112,22 +1112,21 @@ static const char LC96[] = "Failed to init isp module(%d.%d)\n";
 static const char LC97[] = "&core_dev->mlock";
 static const char LC98[] = "Failed to init output channels!\n";
 static const char LC99[] = "Failed to init tuning module!\n";
-static uintptr_t data_a8f6c;
-/* stock object is 52 bytes; the recovered code reads/writes past the
- * first word, so it gets the stock size (uses go through .v) */
-static union { uintptr_t v; uint32_t stock_[13]; } vic_err;
-#define vic_err (vic_err.v)
-static uintptr_t data_a8f70;
-static uintptr_t data_a8f44;
-static uintptr_t data_a8f48;
-static uintptr_t data_a8f4c;
-static uintptr_t data_a8f50;
-static uintptr_t data_a8f54;
-static uintptr_t data_a8f58;
-static uintptr_t data_a8f5c;
-static uintptr_t data_a8f60;
-static uintptr_t data_a8f64;
-static uintptr_t data_a8f68;
+/* stock vic_err: 13 words in .bss (0x80 in tx-isp-t23.ko), counted by the VIC ISR and printed by isp_vic_frd_show */
+static uint32_t vic_err_words[13];
+#define vic_err (vic_err_words[0])
+#define data_a8f44 (vic_err_words[1])
+#define data_a8f48 (vic_err_words[2])
+#define data_a8f4c (vic_err_words[3])
+#define data_a8f50 (vic_err_words[4])
+#define data_a8f54 (vic_err_words[5])
+#define data_a8f58 (vic_err_words[6])
+#define data_a8f5c (vic_err_words[7])
+#define data_a8f60 (vic_err_words[8])
+#define data_a8f64 (vic_err_words[9])
+#define data_a8f68 (vic_err_words[10])
+#define data_a8f6c (vic_err_words[11])
+#define data_a8f70 (vic_err_words[12])
 static struct file_operations video_input_cmd_fops;
 static struct file_operations isp_vic_frd_fops;
 static const struct file_operations regtrace_t23_isp_m0_proc_fops;
@@ -15285,9 +15284,24 @@ out:
 
 static int regtrace_t23_vic_proc_show(struct seq_file *seq, void *unused)
 {
+    /* stock isp_vic_frd_show (tx-isp-t23.ko 0x1074) */
+    unsigned char *vic = regtrace_t23_vic_sd;
+    uint32_t sum = 0;
+    unsigned int i;
+
     (void)unused;
-    seq_printf(seq, "%u, 0\n", regtrace_t23_vic_sd ? 1U : 0U);
-    seq_printf(seq, "0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0\n");
+    if (!vic)
+        return 0;
+    for (i = 0; i < 13; i++)
+        sum += vic_err_words[i];
+    *(uint32_t *)(vic + 360) = sum;
+    seq_printf(seq, " %d, %d\n", *(uint32_t *)(vic + 356), sum);
+    seq_printf(seq, "%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d\n",
+               vic_err_words[0], vic_err_words[1], vic_err_words[2],
+               vic_err_words[3], vic_err_words[4], vic_err_words[5],
+               vic_err_words[6], vic_err_words[7], vic_err_words[8],
+               vic_err_words[9], vic_err_words[10], vic_err_words[11],
+               vic_err_words[12]);
     return 0;
 }
 
