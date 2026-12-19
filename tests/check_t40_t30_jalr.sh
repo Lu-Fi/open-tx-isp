@@ -4,7 +4,7 @@
 # arguments, and two real indirect calls became prints (stock vendor-tx-isp-t40.ko md5 e64d88e9):
 # 1. T40 + T30 compiled code: every isp_printf call passes a level constant first, except the repaired OEM print
 #    tails marked "#1131: OEM ... print tail" and the uncompiled lifted copy t40_ae_sensor_inform_unlocked;
-# 2. T40 ispcore_core_ops_init 0x190 (OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore) has no print;
+# 2. T40 ispcore_core_ops_init 0x190 (OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore(s7, flags), #1529) has no print;
 # 3. T40 tx_isp_vic_start 0xb1c returns s1 (OEM 0x3068 move v0,s1), not the print result;
 # 4. T30 frame_channel_unlocked_ioctl 0x4fc path calls memcpy (OEM 0x144 jalr v0 = memcpy), not isp_printf.
 # Since #1138 the KNOWN list is empty: no level-only isp_printf(N) is left in compiled T40 code.  The mutations run on
@@ -56,7 +56,7 @@ for f in sys.argv[1:]:
         print('%s:%d: isp_printf(%s) in %s (dropped format / unresolved jalr?)' % (f.split('/')[-1],ln,a[:30],fn)); bad=1
 s40=open(sys.argv[1]).read(); s30=open(sys.argv[2]).read()
 m=re.search(r'\nispcore_core_ops_init0x190:\n((?:.*\n){4})',s40)
-if not m or 'private_spin_unlock_irqrestore()' not in m.group(1) or 'isp_printf)(' in m.group(1):
+if not m or 'private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(*__p_c0));' not in m.group(1) or 'isp_printf)(' in m.group(1):
     print('t40 ispcore_core_ops_init 0x190: expected the unlock jalr (OEM 0x7ac68) and no isp_printf'); bad=1
 m=re.search(r'\ntx_isp_vic_start0xb1c:\n(.*?)\n\w+0x[0-9a-f]+:',s40,re.S)
 if not m or not re.search(r'v0 = s1;\s*return \(int64_t\)v0;',m.group(1)):
@@ -71,7 +71,7 @@ out=$(run "$f40" "$f30") || { echo "check_t40_t30_jalr: #1131 failures:"; echo "
 echo "check_t40_t30_jalr: ok (#1131 no dropped-format isp_printf / unresolved jalr in compiled T40/T30 code)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
-for fm in "$f40|/^ispcore_core_ops_init0x190:/,/private_spin_unlock_irqrestore();/s/private_spin_unlock_irqrestore();/private_spin_unlock_irqrestore();\n    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);/" \
+for fm in "$f40|/^ispcore_core_ops_init0x190:/,/private_spin_unlock_irqrestore((uintptr_t)/s/private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(\*__p_c0));/&\n    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);/" \
 	  "$f40|/^tx_isp_vic_start0xb1c:/,/return (int64_t)/s/^    v0 = s1;$//" \
 	  "$f40|s/isp_printf(0, t40_j1131_vic_index, t40_j1131_fn_vic_start, 213,/isp_printf(0); (void)(t40_j1131_vic_index, t40_j1131_fn_vic_start, 213,/" \
 	  "$f40|s/v0 = (uintptr_t \*)(uintptr_t)isp_printf(1, (const char \*)(uintptr_t)a1);/v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);/" \
