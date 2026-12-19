@@ -1350,6 +1350,17 @@ translated chain (`tx_isp_t41_vae_gen.inc`).
   identically in a default build (the flag pair needs the bring-up build).
 
 
+- 2026-12-19, openimp #539 (T41 de-lift round): 181 functions (45 machine-lifted, 136 readable but unreached; 6943
+  lines) with no code reference in any build variant (comments/strings ignored, prototypes ignored, cascade over
+  callers that are themselves dead). Kept although dead: names used by T41 tests/tools/oracles, `init_module` /
+  `cleanup_module`, `__divdi3` (implicit libgcc call target), asm operands, and every function whose vendor caller
+  is live in ours (class b, triage in openimp #1568). List: `audit/removed_unreachable.tsv` (class
+  `dead-machine-1219` / `dead-1219`). Proof: layout-pinned build (`-fno-toplevel-reorder -fno-section-anchors`)
+  of `tx_isp_t41_recovered.c` against next e7af6de70, relocations as symbol + offset: 1557 SAME, 176 ONLYOLD, 2 DIFF
+  only by GCC partial inlining (`tisp_mdns_addr_alloc.part.0` folded back into `tisp_mdns_addr_alloc` /
+  `t41_isp_vic_cmd_set`), no new undefined symbols; text 795479 -> 767627 bytes (vendor ko 523537).
+  Restore: `git show <commit>^:driver/t41/tx_isp_t41_recovered.c` and copy the function back.
+
 ## Lifted `.bss` anchor accesses (openimp #1167)
 
 The machine lift addressed stock `.bss` objects of tx-isp-t41.ko (1.2.5, md5 4bf4e6fb) as `&ivdc_threshold_line`
