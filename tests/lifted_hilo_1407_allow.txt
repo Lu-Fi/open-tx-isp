@@ -74,7 +74,6 @@ t41 tisp_msca_set_line 12 dead
 t41 tisp_s_dpc_ratio 5 dead
 t41 tisp_s_drc_ratio 14 dead
 t41 tisp_set_scaler_level_control_set 13 dead
-t41 tisp_slake_all 1 dead
 t41 tisp_top_param_array_set 1 dead
 t41 tisp_top_write_bypass 2 dead
 t23 JZ_Isp_Awb 20 dead
