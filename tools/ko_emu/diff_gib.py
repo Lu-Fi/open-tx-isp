@@ -17,7 +17,9 @@ from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_V0, U
 
 ap = argparse.ArgumentParser(); ap.add_argument("oem"); ap.add_argument("our")
 ap.add_argument("--n", type=int, default=1500); ap.add_argument("--seed", type=int, default=3)
-ap.add_argument("--fn", default="tool_2_real,interp_by_gain,self_gain,calc_digital_gain,interp_by_ir,write_reg,a_gian_update,ir_update,dn_params_refresh")
+# ir_update is not in the default list: tisp_gib_ir_update has no caller in the vendor ko (b311092b: its only relocation
+# is in .pdr) and was removed from the driver as unreachable (492abf2cd, openimp #539); openimp #1560
+ap.add_argument("--fn", default="tool_2_real,interp_by_gain,self_gain,calc_digital_gain,interp_by_ir,write_reg,a_gian_update,dn_params_refresh")
 a = ap.parse_args(); rnd = random.Random(a.seed); M32 = 0xffffffff
 FN = {"tool_2_real": "tisp_gib_tool_2_real", "interp_by_gain": "tisp_gib_interp_by_gain", "self_gain": "tisp_gib_blc_value_to_self_gain",
       "calc_digital_gain": "tisp_gib_calc_digital_gain", "interp_by_ir": "tisp_gib_interp_by_ir", "write_reg": "tisp_gib_write_reg",

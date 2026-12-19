@@ -49,7 +49,7 @@ mut calc_digital_gain '(mx >> 16) == 1' '(mx >> 16) == 2'
 mut calc_digital_gain 'else if (mx >> 10)' 'else if (mx >> 11)'
 mut calc_digital_gain 'T40_GIB_U16(r, 48 + 2 * k) = 1024' 'T40_GIB_U16(r, 48 + 2 * k) = 1023'
 mut calc_digital_gain 'r[27] = bsft' 'r[27] = bsft & 1'
-mut interp_by_ir,ir_update 'C[4] = { 188, 254, 320, 782 }' 'C[4] = { 188, 254, 320, 783 }'
+mut interp_by_ir 'C[4] = { 188, 254, 320, 782 }' 'C[4] = { 188, 254, 320, 783 }'
 mut interp_by_ir 'B[4] = { 386, 452, 518, 812 }' 'B[4] = { 386, 452, 519, 812 }'
 mut interp_by_ir 'A[4] = { 584, 650, 716, 842 }' 'A[4] = { 584, 650, 716, 841 }'
 mut interp_by_ir 'if (t40_gib_ir_mode[i] == 0)' 'if (t40_gib_ir_mode[i] == 1)'
@@ -72,7 +72,8 @@ mut write_reg 'if (mode == 0 || mode == 3)' 'if (mode == 0 || mode == 4)'
 mut a_gian_update 'tisp_gib_write_reg(s, 3);' 'tisp_gib_write_reg(s, 2);'
 mut a_gian_update 'tisp_gib_blc_value_to_self_gain(s);
 	tisp_gib_write_reg(s, 3)' 'tisp_gib_write_reg(s, 3)'
-mut ir_update 'tisp_gib_write_reg(s, 4)' 'tisp_gib_write_reg(s, 3)'
+# (no ir_update mutant: tisp_gib_ir_update has no caller in the vendor ko, only a .pdr relocation, and was removed as
+# unreachable in 492abf2cd; openimp #1560)
 mut dn_params_refresh 'memcpy(t, bin + 0xd610, 872)' 'memcpy(t, bin + 0xd610, 871)'
 mut dn_params_refresh 't40_gib_ir_mode[s ? 1 : 0] = t40_gib_bayer(s) >= 4' 't40_gib_ir_mode[s ? 1 : 0] = t40_gib_bayer(s) >= 5'
 mut dn_params_refresh 'tisp_gib_calc_digital_gain(s);

@@ -18,7 +18,9 @@ from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, U
 
 ap = argparse.ArgumentParser(); ap.add_argument("oem"); ap.add_argument("our")
 ap.add_argument("--n", type=int, default=1000); ap.add_argument("--seed", type=int, default=5)
-ap.add_argument("--fn", default="reg_cfg,reg_trig,intp,wdr_en,all_reg,intp_reg,par_refresh,params,refresh")
+# intp_reg not in the default list: tisp_ydns_intp_reg_refresh has no vendor caller (b311092b: only a .pdr relocation) and was
+# removed from the driver as unreachable (492abf2cd, openimp #539); openimp #1560
+ap.add_argument("--fn", default="reg_cfg,reg_trig,intp,wdr_en,all_reg,par_refresh,params,refresh")
 a = ap.parse_args(); rnd = random.Random(a.seed); M32 = 0xffffffff
 PAR, COMB, INTP, BIN = 465 + 64, 80, 22, 0x119ba + 465
 FN = {"reg_cfg": "tisp_ydns_reg_cfg", "reg_trig": "tisp_ydns_reg_trig", "intp": "tisp_ydns_intp", "wdr_en": "tisp_ydns_wdr_en",

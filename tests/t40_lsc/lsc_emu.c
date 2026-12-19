@@ -14,6 +14,9 @@ typedef int spinlock_t;
 #define printk(...) ((void)0)
 #define spin_lock_irqsave(l, f) do { (void)(l); (f) = 0; } while (0)
 #define spin_unlock_irqrestore(l, f) do { (void)(l); (void)(f); } while (0)
+#ifndef noinline	/* kernel attribute used by the LSC block since db0f911f8 (openimp #1408, #1560) */
+#define noinline __attribute__((noinline))
+#endif
 extern int system_reg_write(uint32_t reg, uint32_t val);
 
 #include LSC_INC

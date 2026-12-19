@@ -62379,29 +62379,6 @@ int32_t tisp_wdr_seco_deinit(void)
     return 0;
 }
 
-/* tisp_wdr_seco_process (OEM 0x42210): refresh the second-sensor WDR used
- * block from the EV/gain words and run the fusion step.  Byte 1 of
- * wdr_ev_changed is the second-sensor "EV changed" flag; the long EV word is
- * ev_wdr_l[2].  The frame counter is the word after the .bss anchor slot the
- * lift reached from wdr_frm_num by T40_WDR_SECO_FRAME_WORD pointer words
- * (that slot has no symbol of its own; it is never written here and folds to
- * zero).  Tiziano_wdr_fusion_fpga has no return path in this object, so the
- * counter bump and the softout refresh after it are dead code in the object.
- */
-enum { T40_WDR_SECO_FRAME_WORD = 16936 };   /* lift anchor, in pointer words */
-struct t40_wdr_used_para {
-    uint8_t frame;              /* +0x00 */
-    uint8_t reserved_001[11];
-    uint32_t ev_short;          /* +0x0c */
-    uint32_t ev_long;           /* +0x10 */
-    uint8_t reserved_014[20];
-    uint32_t ev_long_prev;      /* +0x28 */
-    uint32_t tgain_short;       /* +0x2c */
-};
-struct t40_wdr_seco_frame {
-    uint32_t unknown_000;       /* unknown word at +0x00 */
-    uint32_t counter;           /* +0x04 */
-};
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000422b0 origin=fragment_seed original=tisp_wdr_param_array_get */
 int32_t tisp_wdr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
 {

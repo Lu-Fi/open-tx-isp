@@ -4,7 +4,9 @@
 # source, so the object is exactly what the module compiles (a mutated copy of the source can be passed as the 3rd argument)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); SRC=${3:-$HERE/../../driver/t40/tx_isp_t40_recovered.c}; W=$(mktemp -d); trap 'rm -rf $W' EXIT
-awk '/^int32_t tisp_ydns_reg_cfg\(uint32_t a0\)$/ {p=1} /original=tisp_ydns_main_init/ {p=0} p {print}' "$SRC" > $W/ydns.inc
+# block = tisp_ydns_reg_cfg (any parameter name) up to tisp_ydns_main_init (openimp #1560: parameters renamed in
+# 494af7124, the main_init lift header removed in 492abf2cd; the old fixed-text match found nothing)
+awk '/^int32_t tisp_ydns_reg_cfg\(uint32_t [A-Za-z_][A-Za-z_0-9]*\)$/ {p=1} /^int32_t tisp_ydns_main_init\(void\)$/ {p=0} p {print}' "$SRC" > $W/ydns.inc
 test "$(wc -l < $W/ydns.inc)" -gt 150 || { echo "build_emu: YDNS block not found in $SRC" >&2; exit 1; }
 $1 -O1 -g0 -march=mips32r2 -msoft-float -fno-pic -mno-abicalls -G0 -mno-shared -mlong-calls -fno-strict-aliasing -Wall -Wno-unused-variable -Werror \
 	-DYDNS_INC="\"$W/ydns.inc\"" $HERE/ydns_emu.c -c -o $2

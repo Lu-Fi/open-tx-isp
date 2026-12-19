@@ -47,6 +47,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-18: T30 HILIGHT_DEPRESS: wrong shadowed s_ctrl lift removed (openimp #1544)
 
 - `driver/t30` `apical_isp_core_ops_s_ctrl` case 0x800002a read the calibration table's rows/cols/width as u32 at +4/+6/+8 (unaligned word at +6) and copied from the table descriptor instead of its data pointer; the vendor (tx-isp-t30.ko 0x830c..0x8354) uses `lhu 4/6/8` and `memcpy(buf, table->ptr, size)`. The arm was unreachable: `tx_isp_t30_tuning_ctl_set` serves 0x0800002a with `tctl_hilight` (vendor-equal table access, plus a size check) and never falls through, so the dead arm is removed instead of fixed. Object: only `apical_isp_core_ops_s_ctrl` changes, every other function differs only by string label numbers. Guard `tests/check_t30_hilight_1544.sh --mutate` (make `t30_hilight_1544_check`): host test of `tctl_hilight` with stubs (u16 fields, size, data copy, entry 2 by width, calibration 0x88) + 6 mutants; fails on the old code.
+## 2026-12-19: four T40 oracles run again after they rotted out of check-oracles (openimp #1560)
+
+All four were spec drift, no driver deviation (strict runs against vendor ko b311092b):
+- `t40_wdr_log2_host`: matched `tisp_wdr_log2(uint32_t a0)`, renamed in 494af7124; the function is now found by any parameter name and normalised to `a0` for the mutants (70105 inputs, 0 differences, 3/3 mutants).
+- `t40_ydns_host` (`tests/t40_ydns/build_emu.sh`, `tools/ko_emu/diff_ydns.py`): block match by any parameter name up to `tisp_ydns_main_init`, 11 mutants rewritten to the new parameter names; `tisp_ydns_intp_reg_refresh` dropped from the compared set and its mutant removed (no caller in the vendor ko, only a `.pdr` relocation; removed as unreachable in 492abf2cd). 0 mismatches, 32 mutants.
+- `t40_gib_host` (`tools/ko_emu/diff_gib.py`): `tisp_gib_ir_update` dropped likewise (no vendor caller, `.pdr` only, removed in 492abf2cd). 0 mismatches, 49 mutants.
+- `t40_lsc_host` (`tests/t40_lsc/lsc_emu.c`): the emulator build lacked the kernel `noinline` attribute the LSC block uses since db0f911f8. 0 mismatches, 55 mutants.
+- `driver/t40/tx_isp_t40_recovered.c`: the orphaned comment and three unused types of the removed `tisp_wdr_seco_process` (dead in the vendor too, removed in 48b54b81f) are gone; the comment still said the fusion had no return path (fixed in #1550).
+
 ## 2026-12-19: T40 core probe and core init return like the vendor on error paths (openimp #1559)
 
 - `driver/t40/tx_isp_t40_recovered.c` `tx_isp_core_probe`: a failed first `private_kmalloc` returned the `isp_printf` result (0) instead of -ENOMEM (vendor b311092b 0x7ae98 `li s3,-12`, common exit `move v0,s3`).

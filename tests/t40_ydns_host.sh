@@ -14,8 +14,8 @@ python3 "$HERE/../tools/ko_emu/diff_ydns.py" "$KO" $W/ok.o --n ${N:-1000} || { e
 SRC="$HERE/../driver/t40/tx_isp_t40_recovered.c"; NM=0; NF=0
 mut() {		# mut FUNCTIONS FROM TO : edit the YDNS block of a copy of the driver source
 	python3 - "$2" "$3" "$SRC" $W/src.c <<'PY' || { echo "t40_ydns_host: mutation text not found: $2"; exit 1; }
-import sys
-a, b, src, dst = sys.argv[1:5]; t = open(src).read(); i = t.index("int32_t tisp_ydns_reg_cfg(uint32_t a0)\n{"); j = t.index("original=tisp_ydns_main_init", i)
+import re, sys
+a, b, src, dst = sys.argv[1:5]; t = open(src).read(); i = re.search(r"^int32_t tisp_ydns_reg_cfg\(uint32_t \w+\)\n\{", t, re.M).start(); j = t.index("\nint32_t tisp_ydns_main_init(void)\n", i)
 blk = t[i:j]
 if a not in blk: sys.exit(1)
 open(dst, "w").write(t[:i] + blk.replace(a, b, 1) + t[j:])
@@ -32,7 +32,7 @@ mut reg_cfg 'w[3] | (w[4] << 8)' 'w[2] | (w[4] << 8)'
 mut reg_cfg 'base + 0x48' 'base + 0x4c'
 mut reg_cfg '((uint32_t)w[13] << 16)' '((uint32_t)w[13] << 17)'
 mut reg_trig ' + 4, 1)' ' + 4, 2)'
-mut reg_trig '(arg1 + 0x100) << 8' '(arg1 + 0x100) << 9'
+mut reg_trig '(vinum + 0x100) << 8' '(vinum + 0x100) << 9'
 mut intp '(void *)(par + 135)' '(void *)(par + 136)'
 mut intp '(void *)(par + 146)' '(void *)(par + 145)'
 mut intp 'comb[12 + i]);' 'comb[13 + i]);'
@@ -40,27 +40,26 @@ mut intp 'i < 12; i++)
         out[i] = (uint8_t)tisp_simple_intp_int8(hi, lo,' 'i < 11; i++)
         out[i] = (uint8_t)tisp_simple_intp_int8(hi, lo,'
 mut intp 'out[14 + i]' 'out[15 + i]'
-mut intp '(int32_t)a1 >> 16' '(int32_t)(a1 >> 16)'
+mut intp '(int32_t)gain_pos >> 16' '(int32_t)(gain_pos >> 16)'
 mut wdr_en 'par + 3 + 11 * i' 'par + 4 + 11 * i'
 mut wdr_en 'par + 157 + 11 * i' 'par + 158 + 11 * i'
 mut wdr_en 'comb[19] = (uint32_t)(uintptr_t)(par + 234)' 'comb[19] = (uint32_t)(uintptr_t)(par + 235)'
 mut wdr_en 'par + 245 + 11 * i' 'par + 246 + 11 * i'
 mut wdr_en 'par + 377 + 11 * i' 'par + 378 + 11 * i'
 mut wdr_en 'par + 454' 'par + 455'
-mut wdr_en 'if (arg2 == 0)' 'if (arg2 != 0)'
-mut wdr_en 'arg1 < 2)' 'arg1 < 1)'
-mut par_refresh,refresh 'if (delta < a2)' 'if (delta <= a2)'
-mut par_refresh,refresh 'regtrace_ydns_gain_old[a0] = a1;' 'regtrace_ydns_gain_old[a0] = a1 + 1;'
+mut wdr_en 'if (wdr_en == 0)' 'if (wdr_en != 0)'
+mut wdr_en 'bank < 2)' 'bank < 1)'
+mut par_refresh,refresh 'if (delta < gain_thresh)' 'if (delta <= gain_thresh)'
+mut par_refresh,refresh 'regtrace_ydns_gain_old[bank] = gain_val;' 'regtrace_ydns_gain_old[bank] = gain_val + 1;'
 mut par_refresh 'cached != 0xffffffffU' 'cached != 0xfffffffeU'
 mut params '0x119baU' '0x119bbU'
 mut params 'nbuf + 0x119baU), 465)' 'nbuf + 0x119baU), 464)'
-mut params 'arg1 ? sec_ydns : main_ydns' 'arg1 ? main_ydns : sec_ydns'
-mut refresh 'tisp_ydns_par_refresh(a0, a1, 256)' 'tisp_ydns_par_refresh(a0, a1, 255)'
-mut refresh 'tisp_ydns_all_reg_refresh(a0, regtrace_ydns_gain_old[a0])' 'tisp_ydns_all_reg_refresh(a0, a1)'
-mut all_reg 'return tisp_ydns_reg_trig((int32_t)a0)' 'return 0'
-mut all_reg '(void)tisp_ydns_intp(a0, a1);' ''
-mut intp_reg 'return tisp_ydns_all_reg_refresh(a0, a1);
-}' 'return 0;
-}'
+mut params 'bank ? sec_ydns : main_ydns' 'bank ? main_ydns : sec_ydns'
+mut refresh 'tisp_ydns_par_refresh(ch, gain, 256)' 'tisp_ydns_par_refresh(ch, gain, 255)'
+mut refresh 'tisp_ydns_all_reg_refresh(ch, regtrace_ydns_gain_old[ch])' 'tisp_ydns_all_reg_refresh(ch, gain)'
+mut all_reg 'return tisp_ydns_reg_trig((int32_t)ch)' 'return 0'
+mut all_reg '(void)tisp_ydns_intp(ch, gain);' ''
+# (no intp_reg mutant: tisp_ydns_intp_reg_refresh has no caller in the vendor ko, only a .pdr relocation, and was removed
+# as unreachable in 492abf2cd; openimp #1560)
 [ $NF -eq 0 ] || exit 1
 echo "t40_ydns_host: ok (0 mismatches, $NM mutations detected)"
