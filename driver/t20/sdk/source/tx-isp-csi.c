@@ -32,14 +32,24 @@ static int isp_csi_init_clk(struct tx_isp_csi_driver *csd)
 		goto exit;
 	}
 	for (i = 0; i < num; i++) {
+#ifdef TX_ISP_T20_K7
+		/* the DT node's clock-names, as the SDK's 7.x port (sdk/platform.c) */
+		clks[i] = tx_isp_clk_get(csd->dev, info[i].name);
+#else
 		clks[i] = clk_get(csd->dev, info[i].name);
+#endif
 		if (IS_ERR(clks[i])) {
 			v4l2_err(v4l2_dev, "Failed to get %s clock %ld\n", info[i].name, PTR_ERR(clks[i]));
 			ret = PTR_ERR(clks[i]);
 			goto failed_to_get_clk;
 		}
 		if(info[i].rate != DUMMY_CLOCK_RATE) {
+#ifdef TX_ISP_T20_K7
+			/* the nearest rate the mainline CGU dividers can make */
+			ret = tx_isp_clk_set_rate(clks[i], info[i].rate);
+#else
 			ret = clk_set_rate(clks[i], info[i].rate);
+#endif
 			if(ret){
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
 				goto failed_to_get_clk;
@@ -457,8 +467,11 @@ static const struct v4l2_subdev_internal_ops csi_internal_ops = {
 
 static const struct v4l2_subdev_core_ops csi_core_ops = {
 //	.g_chip_ident = csi_g_chip_ident,
+#ifndef TX_ISP_T20_K7
+	/* 7.x has no g_ctrl/s_ctrl subdev core ops; nothing calls these */
 	.g_ctrl = csi_g_ctrl,
 	.s_ctrl = csi_s_ctrl,
+#endif
 //	.queryctrl = csi_queryctrl,
 //	.reset = csi_reset,
 	.init = csi_init,
