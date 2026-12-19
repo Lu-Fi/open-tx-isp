@@ -120,9 +120,10 @@ def gen_case():
     r = rnd.random(); p[0x367c] = 1 if r < 0.7 else 0 if r < 0.9 else R8()
     struct.pack_into("<I", p, 0x3684, rnd.choice([0, 0, 1, 1, 2, R32()]))
     p[0x3142] = rnd.choice([1, 3, 3, 0, R8()])
-    # log2line index (p[0x310c] & 0x7f) * 8 + 1 must stay inside the 122 entry value_log2line table (both sides
-    # read past it into different neighbours above 15)
-    p[0x310c] = rnd.randint(0, 15) | rnd.choice([0, 0x80])
+    # log2line index (p[0x310c] & 0x7f) * 8 + 1 reads past the 122 entry value_log2line table for values > 15: up to 69
+    # both sides read the adjacent value_line2log / label_line2log (driver keeps the vendor .data order, openimp #1561);
+    # from 70 the vendor reads tisp_fops pointers and AE state, so the domain stops at 69
+    p[0x310c] = rnd.choice([rnd.randint(0, 15), rnd.randint(16, 69), 14, 69]) | rnd.choice([0, 0x80])
     for off, n in KNOTS:
         if rnd.random() < 0.8:
             for i, x in enumerate(ksort(n, 4200)): struct.pack_into("<H", p, off + 2 * i, x)

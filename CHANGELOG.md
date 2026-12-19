@@ -47,6 +47,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-18: T30 HILIGHT_DEPRESS: wrong shadowed s_ctrl lift removed (openimp #1544)
 
 - `driver/t30` `apical_isp_core_ops_s_ctrl` case 0x800002a read the calibration table's rows/cols/width as u32 at +4/+6/+8 (unaligned word at +6) and copied from the table descriptor instead of its data pointer; the vendor (tx-isp-t30.ko 0x830c..0x8354) uses `lhu 4/6/8` and `memcpy(buf, table->ptr, size)`. The arm was unreachable: `tx_isp_t30_tuning_ctl_set` serves 0x0800002a with `tctl_hilight` (vendor-equal table access, plus a size check) and never falls through, so the dead arm is removed instead of fixed. Object: only `apical_isp_core_ops_s_ctrl` changes, every other function differs only by string label numbers. Guard `tests/check_t30_hilight_1544.sh --mutate` (make `t30_hilight_1544_check`): host test of `tctl_hilight` with stubs (u16 fields, size, data copy, entry 2 by width, calibration 0x88) + 6 mutants; fails on the old code.
+## 2026-12-19: T40 WDR log tables keep the vendor .data order (openimp #1561)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `value_log2line`, `value_line2log`, `label_line2log` are one object in the vendor b311092b .data order (0x1300 / 0x13f4 / 0x15a4, 1120 bytes up to `tisp_fops`). The fusion reads `value_log2line[(p[0x310c] & 0x7f) * 8 + 1]`, past the 122 entries for tuning values above 15; with the vendor layout values up to 69 now read the same constants as the vendor (before: whatever the compiler placed after the table). From 70 on the vendor reads `tisp_fops` pointers and `stSecAeInterOri` (address and runtime dependent): not mirrored, a clamp would be beyond vendor (open question). All 66 banks of the 33 known T40 tuning bins hold 14.
+- Proof: `oracle_t40_wdr_fusion_1550.py` with the domain widened to 0..69: 300 cases, 0 mismatches (the old layout: 128 mismatches). Host guard `tests/t40_wdr_fusion_1550.sh` regenerated (1500 frozen vendor cases, same domain) plus a layout mutant (10 mutants).
+
 ## 2026-12-19: four T40 oracles run again after they rotted out of check-oracles (openimp #1560)
 
 All four were spec drift, no driver deviation (strict runs against vendor ko b311092b):

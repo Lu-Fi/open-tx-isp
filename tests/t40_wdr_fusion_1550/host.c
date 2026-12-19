@@ -207,7 +207,8 @@ static void gen(struct rec *r, uint32_t seed)
 	p[0x367c] = (u8)(k < 7 ? 1 : k < 9 ? 0 : rnd());
 	p32(p, 0x3684, rnd() % 5 < 2 ? 0 : rnd() % 3 ? 1 : rnd() % 3);
 	p[0x3142] = (u8)(rnd() % 4 ? 3 : 1);
-	p[0x310c] = (u8)(rnd() % 16 | (rnd() % 2 ? 0x80 : 0));
+	k = rnd() % 4;	/* up to 69: the vendor-order table block (openimp #1561) */
+	p[0x310c] = (u8)((k == 0 ? rnd() % 16 : k == 1 ? 16 + rnd() % 54 : k == 2 ? 14 : 69) | (rnd() % 2 ? 0x80 : 0));
 	for (i = 0; i < ARRAY_SIZE(kn); i++) {
 		u16 x[11];
 
