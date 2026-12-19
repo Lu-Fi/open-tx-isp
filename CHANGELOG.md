@@ -47,6 +47,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-18: T30 HILIGHT_DEPRESS: wrong shadowed s_ctrl lift removed (openimp #1544)
 
 - `driver/t30` `apical_isp_core_ops_s_ctrl` case 0x800002a read the calibration table's rows/cols/width as u32 at +4/+6/+8 (unaligned word at +6) and copied from the table descriptor instead of its data pointer; the vendor (tx-isp-t30.ko 0x830c..0x8354) uses `lhu 4/6/8` and `memcpy(buf, table->ptr, size)`. The arm was unreachable: `tx_isp_t30_tuning_ctl_set` serves 0x0800002a with `tctl_hilight` (vendor-equal table access, plus a size check) and never falls through, so the dead arm is removed instead of fixed. Object: only `apical_isp_core_ops_s_ctrl` changes, every other function differs only by string label numbers. Guard `tests/check_t30_hilight_1544.sh --mutate` (make `t30_hilight_1544_check`): host test of `tctl_hilight` with stubs (u16 fields, size, data copy, entry 2 by width, calibration 0x88) + 6 mutants; fails on the old code.
+## 2026-12-19: binary oracle: random pointers only into memory both sides map (openimp #1562)
+
+- `tools/ko_emu/t33_binoracle.py` (rule change, user OK 2026-12-19): a random u32 argument (incl. harvested immediates) that is an address mapped on only one side (the vendor and our module images differ in size) is resampled. Such a value made a memcpy fault on the vendor side only and was reported as DEVIATION (`tisp_gsm_get_hist_bin` after the #1562 lock fix: 3/300 -> 0/300). Real deviations stay visible (`tx_isp_core_probe` / `ispcore_core_ops_init` of the pre-#1559 lift: still 300/300 and 9/300). `ORACLE_ONESIDED_PTRS=1` turns the rule off for comparisons.
+- Selftest `tests/check_binoracle_onesided_1562.py` (target `binoracle_onesided_1562_check`, 2 mutants).
+
 ## 2026-12-19: T40 GSM locks on the vendor objects, lock sizes checked at build time (openimp #1562)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tisp_gsm_sec_long_process_api` and `tisp_gsm_get_hist_bin` / `tisp_gsm_set_hist_bin` locked offsets 0x6580 / 0x6584 of `stMainAwbInterOri` (inside the AWB block); the vendor b311092b locks .bss `sec_gsm_slock_hist` (0x5358, the object `tisp_gsm_sec_init` initialises; 0x70f90, 0x71278, 0x71314) and `main_gsm_slock_hist` (0x535c; 0x71380). Now the same objects.

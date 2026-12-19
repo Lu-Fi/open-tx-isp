@@ -283,13 +283,35 @@ def parse(path):
     return fns, gl, vec
 
 
+def mapped_ranges(emu):
+    """[(lo, hi)] of the memory the emulator has mapped (module image, stubs, stack, heap)"""
+    return sorted((lo, hi + 1) for lo, hi, _ in emu.uc.mem_regions())
+
+
+def one_sided(v, a_ranges, b_ranges):
+    """v is an address mapped on exactly one side (openimp #1562 rule, user OK 2026-12-19): a random pointer there
+    faults on one side only (the module images differ in size), which is a harness artefact, not a deviation"""
+    inside = lambda rs: any(lo <= v < hi for lo, hi in rs)
+    return inside(a_ranges) != inside(b_ranges)
+
+
 class Gen:
     pool = []     # --harvest: immediates of the vendor function (+-1) as extra argument / buffer word values
+    ranges = None  # (vendor ranges, ours ranges): random u32 arguments never point into memory only one side maps
 
     def __init__(s, rnd):
         s.r = rnd
 
     def value(s, a, case):
+        v = s.value0(a, case)
+        if a == 'u32' and s.ranges and isinstance(v, int):
+            for _ in range(64):         # resample (edge values and non-addresses stay as they are)
+                if not one_sided(v & M32, *s.ranges):
+                    break
+                v = s.r.getrandbits(32) if s.r.random() < .5 else s.r.getrandbits(s.r.randint(1, 31))
+        return v
+
+    def value0(s, a, case):
         r = s.r
         if a == 'u32' and s.pool and case >= len(EDGE32) and r.random() < .5:
             return r.choice(s.pool)
@@ -757,6 +779,7 @@ def main():
         if vfn not in oem.symaddr or ofn not in our.symaddr:
             print('t33_binoracle: %s / %s missing' % (vfn, ofn)); return 2
         rnd = random.Random('%d:%s' % (a.seed, vfn)); g = Gen(rnd); nf = 0
+        Gen.ranges = None if os.environ.get('ORACLE_ONESIDED_PTRS') else (mapped_ranges(oem), mapped_ranges(our))
         Gen.pool = harvest(oem, vfn) if a.harvest else []
         st = {'cases': 0, 'kinds': {}, 'rets': set(), 'modified': 0, 'with_calls': 0}; bcov = BranchCov(oem, vfn) if a.report else None
         fixed = vec.get(vfn, [])
