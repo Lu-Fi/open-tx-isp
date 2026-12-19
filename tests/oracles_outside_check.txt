@@ -1,0 +1,16 @@
+# Oracle targets that are deliberately NOT in ORACLES (make check-oracles), one per line + reason.
+# check_makefile_lists_1555.sh fails on any other oracle target missing from ORACLES (Lu-Fi/openimp #1555).
+flicker_plus_oracle            # no vendor input, never SKIPs: runs in make check
+gamma_plus_oracle              # no vendor input, never SKIPs: runs in make check
+t32_awbctmx_oracle             # reference C not in next (upstream PR #15), SKIPs on every branch but t32-ds-batch
+t32_awbfmx_oracle              # reference C not in next (upstream PR #15), SKIPs on every branch but t32-ds-batch
+t32_lcev4mx_oracle             # reference C not in next (upstream PR #15), SKIPs on every branch but t32-ds-batch
+t30_sdk_oracle                 # strict switch is T30_ORACLE_STRICT, not set by check-oracles (follow-up)
+t23_bl_1426_oracle             # strict switch is T23_*, needs T23_OEM_KO/T23_CORE_O, not wired into check-oracles (follow-up)
+t23_oracle_1397_oracle         # strict switch is T23_*, needs T23_OEM_KO/T23_CORE_O, not wired into check-oracles (follow-up)
+t23_vsio_1424_oracle           # strict switch is T23_*, needs T23_OEM_KO/T23_CORE_O, not wired into check-oracles (follow-up)
+t41_bcsh_ct_1407_oracle        # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)
+t41_ev13_1432_oracle           # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)
+t41_paixu_1407_oracle          # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)
+t41_wdr_deghost_1427_oracle    # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)
+t41_wdr_fusion_1407_oracle     # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)

@@ -17,6 +17,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t40/tx_isp_t40_recovered.c` `tx_isp_core_probe`: a failed first `private_kmalloc` returned the `isp_printf` result (0) instead of -ENOMEM (vendor b311092b 0x7ae98 `li s3,-12`, common exit `move v0,s3`).
 - `ispcore_core_ops_init`: label 0x80 returned `v0` instead of falling into the common exit `move v0,s2` (vendor 0x7a1c8): NULL / IS_ERR subdev or core returned 0 instead of -EINVAL, the "already in this state" path 1 instead of 0. Both lift defects predate #1529; the merge oracle saw them once the functions became spec-generable (DEVIATION, was UNGEN).
 - Proof: `oracle_auto.py --only ispcore_core_ops_init,tx_isp_core_probe` (300 cases) vs the vendor ko, see openimp #1559. Guard `tests/check_t40_return_paths_1559.sh` (target `t40_return_paths_1559_check`, 2 mutants, red on the old lift).
+## 2026-12-19: tests/Makefile lists are cumulative again, T40 oracles back in check-oracles (openimp #1555)
+
+- `tests/Makefile`: a second `ORACLES :=` (merge artefact) reset the list after the T40 `+=` lines, so `make check-oracles` ran none of the T40 dispatcher/leaf oracles. One leading `:=` (with the T10 p1393 entries of the later copy), one T40 `+=` block (duplicate block and duplicate `t32_awbi_oracle` removed), `t40_tccm_1419_oracle` added.
+- `tests/Makefile`: `check_t40_t30_jalr.sh --mutate .. ./check_t23_isp_fs.sh ../driver/t23` was one recipe line (since 2026-12-02), so `check_t23_isp_fs.sh` only ran as an ignored argument; split into two lines (the guard is green).
+- Guard: `tests/check_makefile_lists_1555.sh` (target `makefile_lists_1555_check`, 8 mutants): one leading `:=` for ORACLES/CHECK_TARGETS/TESTS/TARGET_TESTS, no duplicate or target-less ORACLES entries, every oracle target in ORACLES or in `tests/oracles_outside_check.txt` with a reason, no two scripts on one recipe line. Red on the old Makefile.
 
 ## 2026-12-19: T40 private_* wrappers forward their arguments, fw threads get real functions (openimp #1529)
 
