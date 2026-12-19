@@ -247,13 +247,25 @@ static inline void t40_wdrf_ramp(u8 *p, u32 at, u32 n, s16 d)
  *  - fusion curve by the scaled limit between the exposure knots, luminance blend, 99 entry
  *    curve +0x2f46, 33 entry tone curve +0x300c, slopes, log2 widths, register mirror.
  */
+/*
+ * log-to-line table index (p[0x310c] & 0x7f) * 8: the vendor reads value_log2line past its 122 entries for values
+ * above 15.  Up to 69 it reads the adjacent log tables, kept in the vendor .data order (vendor-equal); from 70 it
+ * reads tisp_fops pointers and AE state.  BEYOND VENDOR (openimp #1561, user OK 2026-12-19): 70..127 take 15, the
+ * last value inside the table.  All known T40 tuning bins hold 14.
+ */
+static inline u32 t40_wdrf_l2l_sel(u8 v)
+{
+	v &= 0x7f;
+	return v > 69 ? 15 : v;
+}
+
 int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 {
 	u8 *p = (u8 *)a0;
 	u32 frm = p[0], lexp = t40_wdrf_r32(p, 0xc), exp = t40_wdrf_r32(p, 0x10), g4 = t40_wdrf_r16(p, 0x3152);
 	u32 maxv = t40_wdrf_r32(p, 0x24bc), nsort = t40_wdrf_r16(p, 0x3140) & 0xff;
 	u32 gcol = t40_wdrf_r16(p, 0x314a), grow = t40_wdrf_r16(p, 0x314c), gcor = t40_wdrf_r16(p, 0x314e);
-	u32 gin = t40_wdrf_r16(p, 0x3150), l50 = (p[0x310c] & 0x7f) << 9;
+	u32 gin = t40_wdrf_r16(p, 0x3150), l50 = t40_wdrf_l2l_sel(p[0x310c]) << 9;
 	u32 ratio, t, t2, t2c, avg, top, maxc, gdiv, gain, thr, lim, sc, u, v, i, mode, x;
 	int off_a = 0, off_b, ws[5];
 	u16 lut[160], fus[97], c[T40_WDRF_N], dc[5] = { 0 }, e8[5] = { 0 }, f4[5] = { 0 }, q[5] = { 0 };
