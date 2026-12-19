@@ -1109,7 +1109,7 @@ L_26d88:
  */
 static uint64_t L_tisp_s_adr_str_internal(uint32_t strength, uint32_t call_arg1,
 					  uint32_t call_arg2, uint32_t call_arg3,
-					  uint32_t csp)
+					  uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
@@ -1126,7 +1126,7 @@ static uint64_t L_tisp_s_adr_str_internal(uint32_t strength, uint32_t call_arg1,
 	uint32_t scaled;
 	int low_strength;
 
-	(void)csp;
+	(void)caller_sp;
 	adr_ratio = strength;
 	fade = strength - 128;
 	mapb4 = (uint32_t)(uintptr_t)adr_mapb4_list;
@@ -1215,12 +1215,12 @@ static uint64_t L_tisp_s_adr_str_internal(uint32_t strength, uint32_t call_arg1,
 	return ((uint64_t)1 << 32) | 0x19010000u;
 }
 
-static uint64_t L_tisp_defog_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_defog_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2020000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_defog_algorithm + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -1427,12 +1427,12 @@ L_24b04:
 	return ((uint64_t)i << 32) | offset;
 }
 
-static uint64_t L_tisp_ae_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_ctrls_update + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -1714,12 +1714,12 @@ L_2d604:
 	return ((uint64_t)value << 32) | result;
 }
 
-static uint64_t L_tiziano_ae_dn_params_refresh(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tiziano_ae_dn_params_refresh(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0u + (uint32_t)1);
 	ret_hi = (uint32_t)(0x14040000u);
 	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&ftune + 0))) + 0u)) = ret_lo;
@@ -1753,9 +1753,9 @@ static uint64_t L_tiziano_ae_dn_params_refresh(uint32_t p0, uint32_t p1, uint32_
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002c398 origin=oracle_rewrite original=tiziano_ae_params_refresh */
 static noinline uint64_t L_tiziano_ae_params_refresh(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3,
-						     uint32_t csp)
+						     uint32_t caller_sp)
 {
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	T21_AE_BLOCK(_ae_parameter, 26256, 152);
 	T21_AE_BLOCK(ae_switch_night_mode, 26408, 16);
 	T21_AE_BLOCK(_AePointPos, 26424, 8);
@@ -1820,12 +1820,12 @@ L_2bae4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_ae_g_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_g_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)csp;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x14040000u);
 	ret_lo = (uint32_t)(*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&min_it + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(p0 + (uint32_t)0) = ret_lo;
@@ -1837,12 +1837,12 @@ static uint64_t L_tisp_ae_g_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t 
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tiziano_ae_compensation_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tiziano_ae_compensation_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)csp;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x14040000u);
 	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&ae_compensation + 0))) + 0u)) = p0;
 	ret_hi = (uint32_t)(0x19010000u);
@@ -1856,12 +1856,12 @@ static uint64_t L_tiziano_ae_compensation_set(uint32_t p0, uint32_t p1, uint32_t
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tiziano_ae_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tiziano_ae_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)csp;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x14040000u);
 	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem_ae_ev_init_strict + 0))) + 0u)) = p0;
 	ret_hi = (uint32_t)(0u + (uint32_t)1);
@@ -1936,12 +1936,12 @@ L_2c670:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tiziano_ae_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tiziano_ae_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2010000u);
 	p1 = (uint32_t)(0u + (uint32_t)5);
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -1956,34 +1956,34 @@ static uint64_t L_tiziano_ae_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t 
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_ae_manual_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_manual_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)csp;
-	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 52));
+	(void)caller_sp;
+	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 52));
 	ret_lo = (uint32_t)(0x19010000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(ret_lo + (uint32_t)52) = ret_hi;
 	*(uint32_t *)(uintptr_t)(ret_lo + (uint32_t)12) = p3;
 	ret_lo = (uint32_t)(0x14040000u);
 	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&trig_cal + 0))) + 0u)) = 0u;
-	*(uint32_t *)(uintptr_t)(csp + 0) = p0;
-	*(uint32_t *)(uintptr_t)(csp + 4) = p1;
-	*(uint32_t *)(uintptr_t)(csp + 8) = p2;
-	*(uint32_t *)(uintptr_t)(csp + 12) = p3;
+	*(uint32_t *)(uintptr_t)(caller_sp + 0) = p0;
+	*(uint32_t *)(uintptr_t)(caller_sp + 4) = p1;
+	*(uint32_t *)(uintptr_t)(caller_sp + 8) = p2;
+	*(uint32_t *)(uintptr_t)(caller_sp + 12) = p3;
 	ret_lo = (uint32_t)(0u + 0u);
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tiziano_deflicker_expt_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tiziano_deflicker_expt_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x14040000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&_deflick_lut + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 16) = ret_lo;
@@ -2000,7 +2000,7 @@ static uint64_t L_tiziano_deflicker_expt_tune(uint32_t p0, uint32_t p1, uint32_t
 }
 
 static uint64_t L_apical_isp_core_ops_s_ctrl__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(296);
@@ -2008,7 +2008,7 @@ static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t p0, uint32_t p1, uint32_t 
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_core_ops_s_ctrl__body(p0, p1, p2, p3, csp, frame);
+	q_ = L_apical_isp_core_ops_s_ctrl__body(p0, p1, p2, p3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -3466,7 +3466,7 @@ L_566c:
  * argument words are zero (the stock left stack garbage there).
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000feb0 origin=oracle_rewrite original=JZ_Isp_Awb */
-static noinline uint64_t L_JZ_Isp_Awb(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t L_JZ_Isp_Awb(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t *ctd = T21_WORDS(IspAwbCtDetectParam);
 	uint32_t *fpga = T21_WORDS(IspAwbFpgaParam);
@@ -3478,7 +3478,7 @@ static noinline uint64_t L_JZ_Isp_Awb(uint32_t p0, uint32_t p1, uint32_t p2, uin
 	uint32_t stk[25] = { 0 };
 	uint32_t event[12] = { 0 };
 
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	*T21_WORDS(_awb_ct_last) = *T21_WORDS(_awb_ct);
 
 	ctd[0] = T21_VA(_light_src);
@@ -3544,12 +3544,12 @@ static noinline uint64_t L_JZ_Isp_Awb(uint32_t p0, uint32_t p1, uint32_t p2, uin
 	return 0;
 }
 
-static uint64_t L_awb_interrupt_static(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_awb_interrupt_static(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[20] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 72) = save1;
 	save1 = (uint32_t)(0x19000000u);
@@ -3680,13 +3680,13 @@ L_f438:
  * lifted callees receive as their o32 fifth argument.
  */
 static uint64_t L_tisp_ct_update(uint32_t ct, uint32_t reserved, uint32_t unused_a2,
-				 uint32_t unused_a3, uint32_t csp)
+				 uint32_t unused_a3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t shadow_s1 = 0, shadow_s0 = 0, shadow_ra = 0;
 
-	(void)csp;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = shadow_ra;
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = shadow_s1;
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = shadow_s0;
@@ -3735,7 +3735,7 @@ L_1a624:
  * colour matrix; re-run jz_isp_ccm() when it moved by more than
  * ccm_real.ev_threshold.  frame[] is the OEM shadow frame/o32 home area.
  */
-static uint64_t L_tisp_ccm_ev_update(uint32_t ev, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ccm_ev_update(uint32_t ev, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
@@ -3743,7 +3743,7 @@ static uint64_t L_tisp_ccm_ev_update(uint32_t ev, uint32_t p1, uint32_t p2, uint
 	uint32_t last_ev, ev_q10, diff, neg_diff, below, val, tmp;
 	uint64_t q;
 
-	(void)csp;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = 0;	/* shadow s1 */
 	last_ev = ccm->last_ev;
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = 0;	/* shadow s0 */
@@ -3775,13 +3775,13 @@ static uint64_t L_tisp_ccm_ev_update(uint32_t ev, uint32_t p1, uint32_t p2, uint
  */
 static uint64_t L_tisp_lsc_ct_update(uint32_t ct_value, uint32_t reserved,
 				     uint32_t reserved2, uint32_t reserved3,
-				     uint32_t csp)
+				     uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ct_last_value;
 
-	(void)csp;
+	(void)caller_sp;
 	/* OEM shadow slots s1/s0: dead saves the stock stream still contains. */
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = 0;
 	*(uint32_t *)(uintptr_t)(frame_base + 16) = 0;
@@ -3873,7 +3873,7 @@ static inline uint32_t t21_adr_ev_interp(const uint32_t *list, uint32_t i, uint3
  * (words 0..3 in a0..a3, words 4..15 as o32 stack arguments).
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026f94 origin=oracle_rewrite original=tiziano_adr_algorithm */
-static uint64_t L_tiziano_adr_algorithm(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tiziano_adr_algorithm(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	static const struct { const void *list; void *dst; uint32_t word; } t21_adr_ev_tab[6] = {
 		{ adr_ligb_list, adr_light_end, 28 },
@@ -3888,7 +3888,7 @@ static uint64_t L_tiziano_adr_algorithm(uint32_t p0, uint32_t p1, uint32_t p2, u
 	const uint32_t *evl = (const uint32_t *)adr_ev_list;
 	uint32_t ev = tisp_adr_ev_now, i, k;
 
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	if (tisp_adr_ev_changed == 1) {
 		tisp_adr_ev_changed = 0;
 		for (i = 0; i < 9 && evl[i] < ev; i++)
@@ -3934,9 +3934,9 @@ static uint64_t L_tiziano_adr_algorithm(uint32_t p0, uint32_t p1, uint32_t p2, u
  * bit-exact).
  */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000277b8 origin=oracle_rewrite original=tiziano_adr_params_init */
-static noinline uint64_t L_tiziano_adr_params_init(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t L_tiziano_adr_params_init(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	return (uint32_t)tiziano_adr_params_init();
 }
 
@@ -4695,14 +4695,14 @@ static __always_inline uint32_t t21_ae_pack4(const uint32_t *p)
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cfdc origin=oracle_rewrite original=tiziano_ae_set_hardware_param */
 static noinline uint64_t L_tiziano_ae_set_hardware_param(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3,
-							 uint32_t csp)
+							 uint32_t caller_sp)
 {
 	const uint32_t *p = (const uint32_t *)(void *)_ae_parameter;
 	uint32_t *first_done = (uint32_t *)(void *)ae_first;
 	uint32_t thr = p[35];
 	uint32_t ctl;
 
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	if (*first_done == 0) {
 		*first_done = 1;
 		system_reg_write(0x704, p[3] << 28 | p[2] << 16 | p[0] | p[1] << 12);
@@ -4764,12 +4764,12 @@ L_29508:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_set_sensor_analog_gain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_set_sensor_analog_gain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[12] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2010000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 36) = save0;
 	save0 = (uint32_t)(0x19000000u);
@@ -5056,25 +5056,25 @@ L_2c7ec:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_s_max_again(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_max_again(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, tmp9 = 0;
-	(void)csp;
+	(void)caller_sp;
 	tmp9 = (uint32_t)(0x2030000u);
 	tmp9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_s_max_again + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_ae_s_max_again(p0, p1, p2, p3, csp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = L_tiziano_ae_s_max_again(p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_s_Hilightdepress(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_Hilightdepress(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[20] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, save2 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 68) = save1;
 	*(uint32_t *)(uintptr_t)(frame_base + 64) = save0;
 	save1 = (uint32_t)(0x14000000u);
@@ -5112,12 +5112,12 @@ static uint64_t L_tisp_s_Hilightdepress(uint32_t p0, uint32_t p1, uint32_t p2, u
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_s_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_adr_str_internal + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -5262,12 +5262,12 @@ L_301e8:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_set_brightness(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_set_brightness(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 16) = save0;
 	save0 = (uint32_t)(p0 & 0xff);
@@ -5402,7 +5402,7 @@ struct t21_ae_roi_frame {
 _Static_assert(sizeof(struct t21_ae_roi_frame) == 264, "t21_ae_roi_frame");
 
 static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5410,7 +5410,7 @@ static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t ctx, uint32_t call_arg1, 
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_s_roi_isra_45__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_ae_s_roi_isra_45__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -5510,21 +5510,21 @@ done:
 	return ((uint64_t)offset << 32) | result;
 }
 
-static uint64_t L_tisp_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, tmp9 = 0;
-	(void)csp;
+	(void)caller_sp;
 	tmp9 = (uint32_t)(0x2030000u);
 	tmp9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_s_max_isp_dgain + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_ae_s_max_isp_dgain(p0, p1, p2, p3, csp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = L_tiziano_ae_s_max_isp_dgain(p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
 static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5532,7 +5532,7 @@ static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t ctx, uint32_
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_zone_weight_s_attr_isra_50__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_ae_zone_weight_s_attr_isra_50__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -5632,17 +5632,17 @@ done:
 	return ((uint64_t)offset << 32) | result;
 }
 
-static uint64_t L_tisp_s_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_s_min + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	*(uint32_t *)(uintptr_t)(csp + 0) = p0;
-	*(uint32_t *)(uintptr_t)(csp + 4) = p1;
+	*(uint32_t *)(uintptr_t)(caller_sp + 0) = p0;
+	*(uint32_t *)(uintptr_t)(caller_sp + 4) = p1;
 	{ uint64_t q_ = L_tisp_ae_s_min(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
 	ret_lo = (uint32_t)((int32_t)ret_lo < 0);
 	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
@@ -5671,7 +5671,7 @@ static uint64_t L_tisp_s_ae_hist__body(uint32_t call_arg0, uint32_t call_arg1,
 				       uint32_t csp, uint32_t *frame);
 static uint64_t L_tisp_s_ae_hist(uint32_t call_arg0, uint32_t call_arg1,
 				 uint32_t call_arg2, uint32_t call_arg3,
-				 uint32_t csp)
+				 uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(270);
@@ -5679,7 +5679,7 @@ static uint64_t L_tisp_s_ae_hist(uint32_t call_arg0, uint32_t call_arg1,
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_tisp_s_ae_hist__body(call_arg0, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_tisp_s_ae_hist__body(call_arg0, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -5693,12 +5693,12 @@ static uint64_t L_tisp_s_ae_hist(uint32_t call_arg0, uint32_t call_arg1,
  */
 static uint64_t L_tisp_s_ae_hist__body(uint32_t call_arg0, uint32_t call_arg1,
 				       uint32_t call_arg2, uint32_t call_arg3,
-				       uint32_t csp, uint32_t *frame)
+				       uint32_t caller_sp, uint32_t *frame)
 {
 	struct t21_ae_hist_frame *f = (struct t21_ae_hist_frame *)(uintptr_t)frame;
-	struct t21_ae_hist_frame *parent = (struct t21_ae_hist_frame *)(uintptr_t)csp;
+	struct t21_ae_hist_frame *parent = (struct t21_ae_hist_frame *)(uintptr_t)caller_sp;
 	uint32_t hist_base = (uint32_t)(uintptr_t)frame + 16;
-	uint32_t parent_hist = (uint32_t)(uintptr_t)csp + 16;
+	uint32_t parent_hist = (uint32_t)(uintptr_t)caller_sp + 16;
 	uint32_t offset;
 
 	parent->home[0] = call_arg0;
@@ -5718,7 +5718,7 @@ static uint64_t L_tisp_s_ae_hist__body(uint32_t call_arg0, uint32_t call_arg1,
 }
 
 static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5726,7 +5726,7 @@ static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t ctx, uint32_t cal
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_af_weight_s_attr_isra_54__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_af_weight_s_attr_isra_54__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -5826,15 +5826,15 @@ done:
 	return ((uint64_t)offset << 32) | result;
 }
 
-static uint64_t L_tisp_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, tmp9 = 0;
-	(void)csp;
+	(void)caller_sp;
 	tmp9 = (uint32_t)(0x2030000u);
 	tmp9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_s_ev_start + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_ae_s_ev_start(p0, p1, p2, p3, csp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = L_tiziano_ae_s_ev_start(p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
@@ -5895,12 +5895,12 @@ L_3032c:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_g_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_g_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_g_min + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = saved_ra;
@@ -5919,12 +5919,12 @@ static uint64_t L_tisp_g_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t 
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_g_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_g_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_g_adr_str_internal + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -5936,7 +5936,7 @@ static uint64_t L_tisp_g_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uin
 }
 
 static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -5944,7 +5944,7 @@ static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t ctx, uint32_t call_arg1, 
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_g_roi_isra_64__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_ae_g_roi_isra_64__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -6049,7 +6049,7 @@ struct t21_ae_zone_g_frame {
 _Static_assert(sizeof(struct t21_ae_zone_g_frame) == 928, "t21_ae_zone_g_frame");
 
 static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(232);
@@ -6057,7 +6057,7 @@ static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t ctx, uint32_t call_
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_zone_g_ctrl_isra_69__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_ae_zone_g_ctrl_isra_69__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -6070,14 +6070,14 @@ static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69(uint32_t ctx, uint32_t call_
  */
 static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t ctx, uint32_t call_arg1,
 							   uint32_t call_arg2, uint32_t call_arg3,
-							   uint32_t csp, uint32_t *frame)
+							   uint32_t caller_sp, uint32_t *frame)
 {
 	struct t21_ae_zone_g_frame *f = (struct t21_ae_zone_g_frame *)(uintptr_t)frame;
 	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
 	uint32_t scratch = 0, value = 0, high = 0;
 	uint32_t zone_buf = 0, ctx_addr = 0;
 
-	(void)csp;
+	(void)caller_sp;
 	f->saved_ra = 0;
 	f->saved_s0 = 0;
 	ctx_addr = ctx;
@@ -6091,7 +6091,7 @@ static uint64_t L_apical_isp_ae_zone_g_ctrl_isra_69__body(uint32_t ctx, uint32_t
 }
 
 static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -6099,7 +6099,7 @@ static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t ctx, uint32_
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_ae_zone_weight_g_attr_isra_70__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_ae_zone_weight_g_attr_isra_70__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -6187,12 +6187,12 @@ done:
 	return ((uint64_t)offset << 32) | result;
 }
 
-static uint64_t L_tisp_g_ae_hist(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_g_ae_hist(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_get_hist_custome + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -6204,7 +6204,7 @@ static uint64_t L_tisp_g_ae_hist(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t
 }
 
 static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp)
+static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(66);
@@ -6212,7 +6212,7 @@ static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t ctx, uint32_t cal
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_af_weight_g_attr_isra_74__body(ctx, call_arg1, call_arg2, call_arg3, csp, frame);
+	q_ = L_apical_isp_af_weight_g_attr_isra_74__body(ctx, call_arg1, call_arg2, call_arg3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -6608,7 +6608,7 @@ static const char t21_lsc_mesh_scale_msg[] __attribute__((section(".rodata.t21_z
  * pair) from the D/T/A tables, applies the mesh strength and writes it.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017708 origin=oracle_rewrite original=jz_isp_lsc_ct */
-static noinline uint64_t L_jz_isp_lsc_ct(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t L_jz_isp_lsc_ct(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	const uint32_t *pt = (const uint32_t *)(void *)tiziano_lsc_ct_points;
 	const uint32_t *d_tab = (const uint32_t *)(void *)d_linear;
@@ -6618,7 +6618,7 @@ static noinline uint64_t L_jz_isp_lsc_ct(uint32_t p0, uint32_t p1, uint32_t p2, 
 	uint32_t strength = 4096;
 	uint32_t now_ct, zone, step = 0, i, k;
 
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	if (lsc_gain_old != 0xffffffffu)
 		strength = t21_lift_call5(L_tisp_simple_intp, lsc_gain_old >> 16, lsc_gain_old & 0xffff,
 					  (uint32_t)(uintptr_t)mesh_lsc_str, 0, 0);
@@ -10454,7 +10454,7 @@ static uint64_t L_tisp_s_aeroi_weight__body(uint32_t roi_addr, uint32_t unused1,
 					   uint32_t csp, uint32_t *frame);
 static uint64_t L_tisp_s_aeroi_weight(uint32_t roi_addr, uint32_t unused1,
 				     uint32_t unused2, uint32_t call_word3,
-				     uint32_t csp)
+				     uint32_t caller_sp)
 {
 	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
 	uint32_t *frame = lift_frame_alloc(234);
@@ -10462,7 +10462,7 @@ static uint64_t L_tisp_s_aeroi_weight(uint32_t roi_addr, uint32_t unused1,
 
 	if (!frame)
 		return (uint32_t)-ENOMEM;
-	q_ = L_tisp_s_aeroi_weight__body(roi_addr, unused1, unused2, call_word3, csp, frame);
+	q_ = L_tisp_s_aeroi_weight__body(roi_addr, unused1, unused2, call_word3, caller_sp, frame);
 	lift_frame_free(frame);
 	return q_;
 }
@@ -10476,7 +10476,7 @@ static uint64_t L_tisp_s_aeroi_weight(uint32_t roi_addr, uint32_t unused1,
  */
 static uint64_t L_tisp_s_aeroi_weight__body(uint32_t roi_addr, uint32_t unused1,
 					   uint32_t unused2, uint32_t call_word3,
-					   uint32_t csp, uint32_t *frame)
+					   uint32_t caller_sp, uint32_t *frame)
 {
 	struct t21_aeroi_weight_frame *f = (struct t21_aeroi_weight_frame *)(uintptr_t)frame;
 	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
@@ -10487,7 +10487,7 @@ static uint64_t L_tisp_s_aeroi_weight__body(uint32_t roi_addr, uint32_t unused1,
 
 	(void)unused1;
 	(void)unused2;
-	(void)csp;
+	(void)caller_sp;
 	f->saved_s0 = 0;
 	*size_ptr = 900;
 	f->saved_ra = 0;
@@ -10510,12 +10510,12 @@ static uint64_t L_tisp_s_aeroi_weight__body(uint32_t roi_addr, uint32_t unused1,
 	return 0;
 }
 
-static uint64_t L_tisp_s_aezone_weight(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_aezone_weight(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0u + (uint32_t)900);
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = save0;
 	*(uint32_t *)(uintptr_t)(frame_base + 16) = ret_lo;
@@ -10541,27 +10541,27 @@ static uint64_t L_tisp_s_aezone_weight(uint32_t p0, uint32_t p1, uint32_t p2, ui
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_ae_set_hist_custome(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_set_hist_custome(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2000000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = save0;
 	save0 = (uint32_t)(0x18000000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = saved_ra;
-	*(uint32_t *)(uintptr_t)(csp + 0) = p0;
-	*(uint32_t *)(uintptr_t)(csp + 4) = p1;
+	*(uint32_t *)(uintptr_t)(caller_sp + 0) = p0;
+	*(uint32_t *)(uintptr_t)(caller_sp + 4) = p1;
 	p0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem___key_34044 + 0))) + 0u)));
 	p1 = (uint32_t)((frame_base + 16));
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&__private_spin_lock_irqsave + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(csp + 12) = p3;
-	*(uint32_t *)(uintptr_t)(csp + 8) = p2;
+	*(uint32_t *)(uintptr_t)(caller_sp + 12) = p3;
+	*(uint32_t *)(uintptr_t)(caller_sp + 8) = p2;
 	{ unsigned long f_; spin_lock_irqsave(&lift_lock, f_); *(uint32_t *)(uintptr_t)p1 = (uint32_t)f_; } ret_lo = 0;
 	p0 = (uint32_t)(0x19010000u);
 	ret_lo = (uint32_t)(0xe0000000u);
-	p1 = (uint32_t)((csp + 1044));
+	p1 = (uint32_t)((caller_sp + 1044));
 	p0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_hist_last + 0))) + 1044u)));
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)&memcpy) + 0u)));
 	p2 = (uint32_t)(0u + (uint32_t)16);
@@ -10578,12 +10578,12 @@ static uint64_t L_tisp_ae_set_hist_custome(uint32_t p0, uint32_t p1, uint32_t p2
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_s_af_weight(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_s_af_weight(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0u + (uint32_t)900);
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = save0;
 	*(uint32_t *)(uintptr_t)(frame_base + 16) = ret_lo;
@@ -10655,12 +10655,12 @@ static __always_inline void *t21_ae_param_block(uint32_t id, uint32_t *len)
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d73c origin=oracle_rewrite original=tisp_ae_param_array_get */
 static noinline uint64_t L_tisp_ae_param_array_get(uint32_t id, uint32_t dst, uint32_t len_out, uint32_t p3,
-						   uint32_t csp)
+						   uint32_t caller_sp)
 {
 	uint32_t len;
 	const void *blk = t21_ae_param_block(id, &len);
 
-	(void)p3; (void)csp;
+	(void)p3; (void)caller_sp;
 	if (!blk) {
 		isp_printf(2, t21_ae_param_id_msg, t21_ae_param_get_fn, 2383, id);
 		return 0xffffffffu;
@@ -10680,13 +10680,13 @@ static noinline uint64_t L_tisp_ae_param_array_get(uint32_t id, uint32_t dst, ui
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d8fc origin=oracle_rewrite original=tisp_ae_param_array_set */
 static noinline uint64_t L_tisp_ae_param_array_set(uint32_t id, uint32_t src, uint32_t len_in, uint32_t p3,
-						   uint32_t csp)
+						   uint32_t caller_sp)
 {
 	uint32_t len;
 	void *blk = t21_ae_param_block(id, &len);
 	uint32_t got;
 
-	(void)p3; (void)csp;
+	(void)p3; (void)caller_sp;
 	if (!blk) {
 		isp_printf(2, t21_ae_param_id_msg, t21_ae_param_set_fn, 2503, id);
 		return 0xffffffffu;
@@ -10718,14 +10718,14 @@ static noinline uint64_t L_tisp_ae_param_array_set(uint32_t id, uint32_t src, ui
  */
 static uint64_t L_tisp_g_adr_str_internal(uint32_t out_addr, uint32_t unused1,
 					  uint32_t unused2, uint32_t unused3,
-					  uint32_t csp)
+					  uint32_t caller_sp)
 {
 	uint32_t strength = (uint32_t)adr_ratio;
 
 	(void)unused1;
 	(void)unused2;
 	(void)unused3;
-	(void)csp;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)out_addr = strength;
 	return (uint64_t)strength;
 }
@@ -10765,12 +10765,12 @@ L_30548:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_g_ae_zone(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_g_ae_zone(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2030000u);
 	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_get_y_zone + 0))) + 0u)));
 	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
@@ -10816,12 +10816,12 @@ L_30610:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_ae_get_hist_custome(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_get_hist_custome(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[10] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2000000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = save0;
 	save0 = (uint32_t)(0x18000000u);
@@ -12972,13 +12972,13 @@ L_c6cc:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_jz_isp_lsc_interpolate(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_jz_isp_lsc_interpolate(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, mul_hi = 0, mul_lo = 0;
-	(void)csp;
-	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 16));
+	(void)caller_sp;
+	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 16));
 	p1 = (uint32_t)(p1 - p2);
 	ret_lo = (uint32_t)(ret_hi >> 8);
 	p0 = (uint32_t)(p0 - p2);
@@ -13003,12 +13003,12 @@ static uint64_t L_jz_isp_lsc_interpolate(uint32_t p0, uint32_t p1, uint32_t p2, 
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_jz_isp_lsc_inter_str(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_jz_isp_lsc_inter_str(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[2] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)csp;
+	(void)caller_sp;
 	p2 = (uint32_t)(p2 - p1);
 	ret_lo = (uint32_t)(p2 * p0);
 	p1 = (uint32_t)(p1 << 12);
@@ -13524,12 +13524,12 @@ split:
 	return arg[6];
 }
 
-static uint64_t L_tisp_set_sensor_digital_gain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_set_sensor_digital_gain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[12] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2010000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 36) = save0;
 	save0 = (uint32_t)(0x19000000u);
@@ -13659,12 +13659,12 @@ L_c7d0:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_ae_get_y_zone(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_get_y_zone(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[10] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	ret_lo = (uint32_t)(0x2000000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = save0;
 	save0 = (uint32_t)(0x18000000u);
@@ -13735,12 +13735,12 @@ static __always_inline void *t21_af_param_block(uint32_t id, uint32_t *len)
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f2e0 origin=oracle_rewrite original=tisp_af_param_array_get */
 static noinline uint64_t L_tisp_af_param_array_get(uint32_t id, uint32_t dst, uint32_t len_out, uint32_t p3,
-						   uint32_t csp)
+						   uint32_t caller_sp)
 {
 	uint32_t len;
 	const void *blk = t21_af_param_block(id, &len);
 
-	(void)p3; (void)csp;
+	(void)p3; (void)caller_sp;
 	if (!blk) {
 		isp_printf(2, t21_af_param_id_msg, t21_af_param_get_fn, 670, id);
 		return 0xffffffffu;
@@ -13758,12 +13758,12 @@ static noinline uint64_t L_tisp_af_param_array_get(uint32_t id, uint32_t dst, ui
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f484 origin=oracle_rewrite original=tisp_af_param_array_set */
 static noinline uint64_t L_tisp_af_param_array_set(uint32_t id, uint32_t src, uint32_t len_out, uint32_t p3,
-						   uint32_t csp)
+						   uint32_t caller_sp)
 {
 	uint32_t len;
 	void *blk = t21_af_param_block(id, &len);
 
-	(void)p3; (void)csp;
+	(void)p3; (void)caller_sp;
 	if (!blk) {
 		isp_printf(2, t21_af_param_id_msg, t21_af_param_set_fn, 763, id);
 		return 0xffffffffu;
@@ -14044,9 +14044,9 @@ static __always_inline int32_t t21_fp_asr(uint32_t v, uint32_t q)
  * The stock's 2 KiB distance table is folded into one pass (openimp #1482).
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012af0 origin=oracle_rewrite original=subsection_map */
-static noinline uint64_t L_subsection_map(uint32_t value, uint32_t base, uint32_t gain, uint32_t knot_x_addr, uint32_t csp)
+static noinline uint64_t L_subsection_map(uint32_t value, uint32_t base, uint32_t gain, uint32_t knot_x_addr, uint32_t caller_sp)
 {
-	const uint32_t *arg = (const uint32_t *)(uintptr_t)csp;
+	const uint32_t *arg = (const uint32_t *)(uintptr_t)caller_sp;
 	const int32_t *knot_x = (const int32_t *)(uintptr_t)knot_x_addr;
 	const int32_t *knot_y = (const int32_t *)(uintptr_t)arg[4];
 	const int32_t *bins = (const int32_t *)(uintptr_t)arg[5];
@@ -14147,9 +14147,9 @@ static inline int32_t t21_adr_bin_idx(int32_t idx)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012d44 origin=oracle_rewrite original=subsection */
 static noinline uint64_t L_subsection(uint32_t out_addr, uint32_t gain, uint32_t knot_x_addr, uint32_t knot_y_addr,
-				      uint32_t csp)
+				      uint32_t caller_sp)
 {
-	const uint32_t *arg = (const uint32_t *)(uintptr_t)csp;
+	const uint32_t *arg = (const uint32_t *)(uintptr_t)caller_sp;
 	int32_t *out = (int32_t *)(uintptr_t)out_addr;
 	const int32_t *knot_x = (const int32_t *)(uintptr_t)knot_x_addr;
 	const int32_t *knot_y = (const int32_t *)(uintptr_t)knot_y_addr;
@@ -14353,9 +14353,9 @@ L_2a878:
 
 /* Beyond vendor: SetBrightness scales the AE target (tx_isp_t21_ae_comp.h);
  * ae_compensation == 128 returns the stock value untouched. */
-static uint64_t L_tisp_ae_target(uint32_t cur_ev_q, uint32_t ev_list, uint32_t at_list, uint32_t q, uint32_t csp)
+static uint64_t L_tisp_ae_target(uint32_t cur_ev_q, uint32_t ev_list, uint32_t at_list, uint32_t q, uint32_t caller_sp)
 {
-	uint64_t stock_target = L_tisp_ae_target_stock(cur_ev_q, ev_list, at_list, q, csp);
+	uint64_t stock_target = L_tisp_ae_target_stock(cur_ev_q, ev_list, at_list, q, caller_sp);
 	uint32_t compensation = t21_ae_comp_combine((uint32_t)ACCESS_ONCE(ae_compensation),
 						    ACCESS_ONCE(t21_ae_comp_user));
 
@@ -14365,12 +14365,12 @@ static uint64_t L_tisp_ae_target(uint32_t cur_ev_q, uint32_t ev_list, uint32_t a
 	return (stock_target & ~0xffffffffull) | t21_ae_comp_scale((uint32_t)stock_target, compensation);
 }
 
-static uint64_t L_tisp_ae_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_tisp_ae_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[14] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, tmp0 = 0, save0 = 0, save1 = 0, save2 = 0, save3 = 0, save4 = 0, save5 = 0, save6 = 0, save7 = 0, save8 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 52) = saved_ra;
 	*(uint32_t *)(uintptr_t)(frame_base + 48) = save8;
 	*(uint32_t *)(uintptr_t)(frame_base + 44) = save7;
@@ -14384,7 +14384,7 @@ static uint64_t L_tisp_ae_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p
 	save2 = (uint32_t)(p2 + 0u);
 	save3 = (uint32_t)(*(uint32_t *)(uintptr_t)(p1 + (uint32_t)0));
 	p2 = (uint32_t)(*(uint32_t *)(uintptr_t)(p0 + (uint32_t)0));
-	tmp0 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 20));
+	tmp0 = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 20));
 	save8 = (uint32_t)(p1 + 0u);
 	p1 = (uint32_t)(save3 + p2);
 	ret_lo = (uint32_t)(tmp0 - save3);
@@ -14392,7 +14392,7 @@ static uint64_t L_tisp_ae_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p
 	if (p1 != 0) p2 = ret_lo;
 	save1 = (uint32_t)(*(uint32_t *)(uintptr_t)(p0 + (uint32_t)4));
 	ret_lo = (uint32_t)(*(uint32_t *)(uintptr_t)(save2 + (uint32_t)0));
-	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 16));
+	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 16));
 	p0 = (uint32_t)(ret_lo + save1);
 	save7 = (uint32_t)(p3 << (save0 & 31));
 	p0 = (uint32_t)(tmp0 < p0);
@@ -14440,12 +14440,12 @@ static uint64_t L_tisp_ae_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_fix_point_mult2_64(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_fix_point_mult2_64(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[16] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, tmp0 = 0, tmp1 = 0, save0 = 0, save1 = 0, save2 = 0, save3 = 0, save4 = 0, save5 = 0, save6 = 0, save7 = 0, save8 = 0, saved_ra = 0, mul_hi = 0, mul_lo = 0;
-	(void)csp; (void)saved_ra;
+	(void)caller_sp;
 	*(uint32_t *)(uintptr_t)(frame_base + 40) = save4;
 	*(uint32_t *)(uintptr_t)(frame_base + 36) = save3;
 	*(uint32_t *)(uintptr_t)(frame_base + 32) = save2;
@@ -14463,11 +14463,11 @@ static uint64_t L_fix_point_mult2_64(uint32_t p0, uint32_t p1, uint32_t p2, uint
 	*(uint32_t *)(uintptr_t)(frame_base + 48) = save6;
 	*(uint32_t *)(uintptr_t)(frame_base + 44) = save5;
 	save6 = (uint32_t)(p3 + 0u);
-	save5 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 16));
+	save5 = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 16));
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = save1;
 	*(uint32_t *)(uintptr_t)(frame_base + 24) = save0;
 	{ uint64_t v_ = (((uint64_t)p1 << 32) | p0) >> (p2 & 63); ret_lo = (uint32_t)v_; ret_hi = (uint32_t)(v_ >> 32); }
-	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 20));
+	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 20));
 	save1 = (uint32_t)(ret_hi + 0u);
 	p0 = (uint32_t)(save4 + 0u);
 	p1 = (uint32_t)(save6 + 0u);
@@ -14550,19 +14550,19 @@ static uint64_t L_fix_point_mult2_64(uint32_t p0, uint32_t p1, uint32_t p2, uint
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_fix_point_mult3_64(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static uint64_t L_fix_point_mult3_64(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
 	uint32_t frame[12] __aligned(8);
 	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
 	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, save1 = 0, save2 = 0, save3 = 0, tmp9 = 0, saved_ra = 0;
-	(void)csp; (void)saved_ra;
-	ret_lo = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 16));
-	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 20));
+	(void)caller_sp;
+	ret_lo = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 16));
+	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 20));
 	*(uint32_t *)(uintptr_t)(frame_base + 36) = save2;
 	*(uint32_t *)(uintptr_t)(frame_base + 32) = save1;
 	*(uint32_t *)(uintptr_t)(frame_base + 28) = save0;
-	save1 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 28));
-	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 24));
+	save1 = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 28));
+	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 24));
 	save2 = (uint32_t)(0x2010000u);
 	*(uint32_t *)(uintptr_t)(frame_base + 40) = save3;
 	save2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_fix_point_mult2_64 + 0))) + 0u)));
@@ -14571,8 +14571,8 @@ static uint64_t L_fix_point_mult3_64(uint32_t p0, uint32_t p1, uint32_t p2, uint
 	*(uint32_t *)(uintptr_t)(frame_base + 44) = saved_ra;
 	save3 = (uint32_t)(p0 + 0u);
 	{ uint64_t q_ = L_fix_point_mult2_64(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	*(uint32_t *)(uintptr_t)(csp + 16) = save0;
-	*(uint32_t *)(uintptr_t)(csp + 20) = save1;
+	*(uint32_t *)(uintptr_t)(caller_sp + 16) = save0;
+	*(uint32_t *)(uintptr_t)(caller_sp + 20) = save1;
 	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 44));
 	save1 = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 32));
 	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 28));
@@ -14582,7 +14582,7 @@ static uint64_t L_fix_point_mult3_64(uint32_t p0, uint32_t p1, uint32_t p2, uint
 	save2 = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 36));
 	p2 = (uint32_t)(ret_lo + 0u);
 	p3 = (uint32_t)(ret_hi + 0u);
-	{ uint64_t q_ = L_dispatch(tmp9, p0, p1, p2, p3, csp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = L_dispatch(tmp9, p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
@@ -14707,9 +14707,9 @@ L_c25c:
  * function; openimp #539, oracle-proven against the vendor, not bit-exact).
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e8f8 origin=oracle_rewrite original=tiziano_af_set_regs */
-static noinline uint64_t L_tiziano_af_set_regs(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t csp)
+static noinline uint64_t L_tiziano_af_set_regs(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	(void)p0; (void)p1; (void)p2; (void)p3; (void)csp;
+	(void)p0; (void)p1; (void)p2; (void)p3; (void)caller_sp;
 	return (uint32_t)tiziano_af_set_regs();
 }
 
