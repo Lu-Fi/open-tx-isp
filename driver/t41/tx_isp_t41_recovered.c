@@ -23395,12 +23395,12 @@ struct t41_link_config {
 /* Vendor 0x13b40: tear down the links of one link configuration.  a0 is the ISP graph (miscdev - 12), whose
  * word array at offset 0x124 marks the configured links; direct mode always uses configuration 3 (#1363: the lift
  * lost the movz and always used 3).  A destroy error other than -515 ends the walk and is returned. */
-int32_t tx_isp_video_link_destroy_isra_3(uintptr_t a0, uint32_t a1)
+int32_t tx_isp_video_link_destroy_isra_3(uintptr_t isp, uint32_t link_index)
 {
     const struct t41_link_config *cfg;
     const uint8_t *pad;
-    uint32_t link = direct_mode ? 3 : a1;
-    int32_t *configured = (int32_t *)(a0 + 292) + link;
+    uint32_t link = direct_mode ? 3 : link_index;
+    int32_t *configured = (int32_t *)(isp + 292) + link;
     int32_t i, ret;
 
     if (*configured <= 0)
@@ -23408,9 +23408,9 @@ int32_t tx_isp_video_link_destroy_isra_3(uintptr_t a0, uint32_t a1)
     cfg = (const struct t41_link_config *)configs + link;
     pad = (const uint8_t *)cfg->pads;
     for (i = 0; i < cfg->count; i++, pad += 20) {
-        uintptr_t src = (uintptr_t)find_subdev_link_pad((void *)a0,
+        uintptr_t src = (uintptr_t)find_subdev_link_pad((void *)isp,
                 (const struct tx_isp_subdev_pad_descriptor *)pad);
-        uintptr_t dst = (uintptr_t)find_subdev_link_pad((void *)a0,
+        uintptr_t dst = (uintptr_t)find_subdev_link_pad((void *)isp,
                 (const struct tx_isp_subdev_pad_descriptor *)(pad + 8));
 
         if (!src || !dst)
@@ -31792,23 +31792,23 @@ int64_t tisp_ae_par_calc(uint32_t channel, uint32_t unused)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000028a4c origin=fragment_seed original=tisp_ae_roi_point */
-int64_t tisp_ae_roi_point(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
+int64_t tisp_ae_roi_point(uint32_t channel, uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
 {
     if (t41_vendor_ae > 0) {
         /* OEM body (writes the ROI area at ae_cache+1284 the vendor
          * weight_mean divides by) */
         uint32_t argarea[8] = { 0 };
 
-        argarea[4] = arg4;
-        return (int64_t)vae_tisp_ae_roi_point(a0, a1, a2, a3,
+        argarea[4] = y1;
+        return (int64_t)vae_tisp_ae_roi_point(channel, x0, y0, x1,
                                               (uint32_t)(uintptr_t)argarea);
     }
     /* Lifted fallback: the lift tests the address of ae_cache against 0 (never
      * true) before the ROI range check, so it always reports the ROI as invalid
      * and fails; the OEM area store and the ROI register writes are unreachable.
      * The last argument is the lift's never-set saved register (0). */
-    __asm__ volatile("" : : "r"((uintptr_t)(&LC3)), "r"((uintptr_t)(a1)));
-    isp_printf(1, t41_pf_139, a1, a3, a2, 0);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC3)), "r"((uintptr_t)(x0)));
+    isp_printf(1, t41_pf_139, x0, x1, y0, 0);
     return -1;
 }
 
@@ -37959,17 +37959,17 @@ int32_t tisp_gib_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032ca8 origin=fragment_seed original=tisp_gib_calc_self_gain */
-int32_t tisp_gib_calc_self_gain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5)
+int32_t tisp_gib_calc_self_gain(uint32_t channel, uint32_t black0, uint32_t black1, uint32_t black2, uint32_t black3, uint32_t black4)
 {
     uint8_t *info;
-    unsigned short black[5] = { a1, a2, a3, arg4, arg5 };
+    unsigned short black[5] = { black0, black1, black2, black3, black4 };
     unsigned int result;
-    if (a0 >= ARRAY_SIZE(gib_info))
+    if (channel >= ARRAY_SIZE(gib_info))
         return -EINVAL;
-    info = (uint8_t *)(uintptr_t)gib_info[a0];
+    info = (uint8_t *)(uintptr_t)gib_info[channel];
     if (!t41_kernel_data_ptr(info))
         return -ENODEV;
-    if (a1 > 65535 || a2 > 65535 || a3 > 65535 || arg4 > 65535 || arg5 > 65535 ||
+    if (black0 > 65535 || black1 > 65535 || black2 > 65535 || black3 > 65535 || black4 > 65535 ||
         t41_gib_self_gain(black, info[41], &result))
         return -EINVAL;
     return result;
@@ -38020,32 +38020,32 @@ void *tisp_gib_rgb2channel(int32_t chan_id) {
 #define T41_GIB_B(p, o) ((uint32_t)*((const uint8_t *)(p) + (o)))
 #define T41_GIB_STATE(a0) ((const uint8_t *)(uintptr_t)gib_info[a0])
 #define T41_GIB_WORD(st, n) ((const uint8_t *)(uintptr_t)((const uint32_t *)(const void *)(st))[n])
-int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1)
+int32_t tisp_gib_write_reg(uint32_t channel, uint32_t mode)
 {
     const uint8_t *p, *t;
     uint32_t i;
 
-    if (a1 < 2) {
-        p = T41_GIB_WORD(T41_GIB_STATE(a0), 0);                     /* 0x32f14 lw; lw */
+    if (mode < 2) {
+        p = T41_GIB_WORD(T41_GIB_STATE(channel), 0);                     /* 0x32f14 lw; lw */
         system_reg_write(0x8008, ((T41_GIB_H(p, 112) << 16) & 0xfff0000) | (T41_GIB_H(p, 110) & 0xfff));
-        p = T41_GIB_WORD(T41_GIB_STATE(a0), 0);
+        p = T41_GIB_WORD(T41_GIB_STATE(channel), 0);
         system_reg_write(0x800c, ((T41_GIB_B(p, 810) << 2) & 0x4) | ((T41_GIB_B(p, 811) << 4) & 0xff) |
                          0x4000 | ((T41_GIB_B(p, 808) << 8) & 0x100) | ((T41_GIB_B(p, 807) << 10) & 0x400) |
                          ((T41_GIB_B(p, 806) << 12) & 0x1000) | ((T41_GIB_B(p, 809) << 16) & 0x10000));
         system_reg_write(0x8040, 1);
     }
-    if (a1 == 0 || a1 == 2) {                                       /* 0x32e94 */
-        p = T41_GIB_STATE(a0);
+    if (mode == 0 || mode == 2) {                                       /* 0x32e94 */
+        p = T41_GIB_STATE(channel);
         system_reg_write(0x8030, T41_GIB_H(p, 30) & 0xfff);
-        p = T41_GIB_STATE(a0);
+        p = T41_GIB_STATE(channel);
         system_reg_write(0x8034, ((T41_GIB_H(p, 34) << 16) & 0xfff0000) | (T41_GIB_H(p, 32) & 0xfff));
-        p = T41_GIB_STATE(a0);
+        p = T41_GIB_STATE(channel);
         system_reg_write(0x8038, ((T41_GIB_H(p, 38) << 16) & 0xfff0000) | (T41_GIB_H(p, 36) & 0xfff));
         system_reg_write(0x8040, 1);
     }
-    if (!T41_GIB_B(T41_GIB_STATE(a0), 41) || (a1 != 0 && a1 != 3)) /* 0x32fd8 / 0x32fec */
+    if (!T41_GIB_B(T41_GIB_STATE(channel), 41) || (mode != 0 && mode != 3)) /* 0x32fd8 / 0x32fec */
         return 0;
-#define T41_GIB_LUT() T41_GIB_WORD(T41_GIB_STATE(a0), 1)
+#define T41_GIB_LUT() T41_GIB_WORD(T41_GIB_STATE(channel), 1)
 #define T41_GIB_PAIR(hi, lo, m) ((((T41_GIB_H(t, hi)) << 16) & ((m) << 16)) | (T41_GIB_H(t, lo) & (m)))
     t = T41_GIB_LUT();
     system_reg_write(0x8010, T41_GIB_PAIR(200, 198, 0x3ff));
@@ -38373,13 +38373,13 @@ int32_t tisp_gib_param_array_set(uint32_t channel, const void *in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033940 origin=fragment_seed original=tisp_gib_ae_write_dgain */
-int32_t tisp_gib_ae_write_dgain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
+int32_t tisp_gib_ae_write_dgain(uint32_t channel, uint32_t gain0, uint32_t gain1, uint32_t gain2, uint32_t gain3)
 {
     uint8_t *info;
-    unsigned int gains[4] = { a1, a2, a3, arg4 }, words[3];
-    if (a0 >= ARRAY_SIZE(gib_info))
+    unsigned int gains[4] = { gain0, gain1, gain2, gain3 }, words[3];
+    if (channel >= ARRAY_SIZE(gib_info))
         return -EINVAL;
-    info = (uint8_t *)(uintptr_t)gib_info[a0];
+    info = (uint8_t *)(uintptr_t)gib_info[channel];
     if (!t41_kernel_data_ptr(info))
         return -ENODEV;
     if (t41_gib_dgain(*(uint32_t *)(void *)(info + 16), info[41], gains, words))
@@ -40689,7 +40689,6 @@ struct t41_dpc_slot {
 int32_t tisp_dpc_l_gain_update(uint32_t channel, uint32_t unused,
                                uint32_t gain)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
     struct t41_dpc_slot *slot;
     int ret;
 
@@ -40700,28 +40699,13 @@ int32_t tisp_dpc_l_gain_update(uint32_t channel, uint32_t unused,
     slot->long_gain = gain;
     ret = tisp_dpc_gain_interp(channel, 0);
     return ret ? ret : (int)tisp_dpc_write_reg_long(channel);
-#endif
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    if (channel >= ARRAY_SIZE(dpc_info) || !dpc_info[channel])
-        return -EINVAL;
-    *(uint32_t *)((char *)(uintptr_t)dpc_info[channel] + 12) = gain;
-    s0 = channel;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_gain_interp)(channel, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_long)(s0);
-
-    v0 = 0;
-
-    return 0;
 }
+#line 76436
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003e864 origin=fragment_seed original=tisp_dpc_s_gain_update */
 int32_t tisp_dpc_s_gain_update(uint32_t channel, uint32_t unused,
                                uint32_t gain)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
     struct t41_dpc_slot *slot;
     int ret;
 
@@ -40732,22 +40716,8 @@ int32_t tisp_dpc_s_gain_update(uint32_t channel, uint32_t unused,
     slot->short_gain = gain;
     ret = tisp_dpc_gain_interp(channel, 1);
     return ret ? ret : (int)tisp_dpc_write_reg_short(channel);
-#endif
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    if (channel >= ARRAY_SIZE(dpc_info) || !dpc_info[channel])
-        return -EINVAL;
-    *(uint32_t *)((char *)(uintptr_t)dpc_info[channel] + 16) = gain;
-    s0 = channel;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_gain_interp)(channel, 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_short)(s0);
-
-    v0 = 0;
-
-    return 0;
 }
+#line 76468
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003e8c0 origin=fragment_seed original=tisp_dpc_wdr_en */
 int32_t tisp_dpc_wdr_en(uint32_t channel, uint32_t enable)
@@ -41342,11 +41312,8 @@ struct t41_dmsc_gain_state {
 /* Refresh the DMSC gain stage for one channel. The first refresh after init
  * (gain_last still all ones) always runs the full register refresh; later
  * requests are skipped while the 16.16 gain moves by less than min_delta. */
-int64_t tisp_dmsc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
+int64_t tisp_dmsc_par_refresh(uint32_t channel, uint32_t gain, uint32_t min_delta)
 {
-    uint32_t channel = a0;
-    uint32_t gain = a1;
-    uint32_t min_delta = a2;
     struct t41_dmsc_gain_state *info =
         (struct t41_dmsc_gain_state *)(uintptr_t)t41_dmsc_info_checked(channel);
     uint32_t previous, delta;
@@ -41365,6 +41332,7 @@ int64_t tisp_dmsc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
         info->gain_last = gain;
     return ret;
 }
+#line 77085
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042294 origin=fragment_seed original=tisp_dmsc_refresh */
 /*
@@ -58641,7 +58609,7 @@ int32_t tisp_tmo_interrupt_static(uint32_t vinum)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a4b4 origin=fragment_seed original=tisp_tmo_faceae_refresh - lifted body removed (openimp #1293), native body above */
-int32_t tisp_tmo_faceae_refresh(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
+int32_t tisp_tmo_faceae_refresh(uint32_t unused0, uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t unused4, uint32_t unused5, uint32_t unused6)
 {
     /* No concurrent legacy face writer may mutate the worker's runtime. */
     return -EOPNOTSUPP;
@@ -60150,9 +60118,9 @@ int32_t tisp_g_Gamma(uint32_t channel, uint32_t unused)
 #ifndef T41_WDR_LA
 #define T41_WDR_LA(sym) ({ void *p_; __asm__("la %0, " #sym : "=r"(p_)); p_; })
 #endif
-int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_s_wdr_en(uint32_t ch, uint32_t en, uint32_t mode)
 {
-	uint32_t ch = a0, en = a1, bayer = a2 & 0x1f, top, pos = 0, mask = 0, v, i;
+	uint32_t bayer = mode & 0x1f, top, pos = 0, mask = 0, v, i;
 	uint32_t *top_bypass = T41_WDR_LA(top_bypass_global);
 	uint32_t *tparams = T41_WDR_LA(tparamsP_storage);
 	uint32_t *deir = T41_WDR_LA(deir_en_storage);
@@ -60196,7 +60164,7 @@ int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2)
 	if (en == 1) {							/* 0x6cad4..0x6cb18 */
 		top &= ~8U;
 		*par_info = en;
-		v = system_reg_read(0x88) | (((int32_t)a2 >> 8) & 0x300) | 0x10000;
+		v = system_reg_read(0x88) | (((int32_t)mode >> 8) & 0x300) | 0x10000;
 	} else {							/* 0x6cd2c..0x6cd58 */
 		int32_t r = (int32_t)system_reg_read(0x88);
 
@@ -69371,7 +69339,7 @@ int32_t init_module(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074cd0 origin=fragment_seed original=cleanup_module */
 void cleanup_module(void)
 {
-    uintptr_t t9 = (uintptr_t)&tx_isp_exit;
+    uintptr_t exit_fn = (uintptr_t)&tx_isp_exit;
 
 	unregister_reboot_notifier(&t41_reboot_nb);
 	t41_heapwatch_step("exit:begin");
@@ -69380,7 +69348,7 @@ void cleanup_module(void)
 	tx_isp_sinfo_exit();
 	t41_heapwatch_step("exit:sinfo");
 	t41_heapwatch_census("exit");
-    ((void (*)(void))(uintptr_t)t9)();
+    ((void (*)(void))(uintptr_t)exit_fn)();
 	t41_heapwatch_step("exit:tx_isp_exit");
 	tx_isp_t41_sensor_clients_exit();
 

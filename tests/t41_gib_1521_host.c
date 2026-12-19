@@ -20,7 +20,7 @@ static int32_t system_reg_write(uint32_t reg, uint32_t val)
     nw++;
     return 0x15210000 + (int32_t)nw;
 }
-int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1);
+int32_t tisp_gib_write_reg(uint32_t channel, uint32_t mode);
 #include T41_GIB_CUT
 
 static uint32_t crc32(const uint8_t *b, size_t n)

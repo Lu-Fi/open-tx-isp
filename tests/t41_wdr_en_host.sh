@@ -7,7 +7,7 @@ extract() { # $1 source $2 header: from the T41_WDR_LA guard to the end of tisp_
 	python3 - "$1" "$2" <<'PY'
 import sys
 s = open(sys.argv[1]).read(); i = s.index('#ifndef T41_WDR_LA\n')
-j = s.index('int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2)\n{', i); k = s.index('\n}\n', j) + 3
+j = s.index('int32_t tisp_s_wdr_en(uint32_t ch, uint32_t en, uint32_t mode)\n{', i); k = s.index('\n}\n', j) + 3
 open(sys.argv[2], 'w').write(s[i:k])
 PY
 }
@@ -24,7 +24,7 @@ sys.exit(0 if ok else 1)
 PY
 [ "$1" = "--mutate" ] || exit 0
 n=0
-for m in 'en, 1, (int32_t)dnw_b\[1\]|en, 1, (int32_t)dnw_b[3]' 'top \&= ~8U;|top \&= ~4U;' '(int32_t)a2 >> 8) \& 0x300)|(int32_t)a2 >> 9) \& 0x300)'; do
+for m in 'en, 1, (int32_t)dnw_b\[1\]|en, 1, (int32_t)dnw_b[3]' 'top \&= ~8U;|top \&= ~4U;' '(int32_t)mode >> 8) \& 0x300)|(int32_t)mode >> 9) \& 0x300)'; do
 	n=$((n + 1)); sed "s|$m|" "$SRC" > "$W/m.c" || { echo "t41_wdr_en_host: mutation $n sed error"; exit 1; }; cmp -s "$SRC" "$W/m.c" && { echo "t41_wdr_en_host: mutation $n did not apply"; exit 1; }
 	run "$W/m.c" > /dev/null && { echo "t41_wdr_en_host: mutation $n not detected"; exit 1; }
 done

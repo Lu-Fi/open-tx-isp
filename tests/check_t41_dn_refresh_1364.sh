@@ -39,7 +39,7 @@ check() {
 		{ echo "check_t41_dn_refresh_1364: ccm wdr_en not the dn refresh"; return 1; }
 	fn "$1" 'int32_t tisp_bcsh_wdr_en(uint32_t channel, uint32_t enable)' | grep -q 'return tisp_bcsh_dn_params_refresh(channel, enable);' ||
 		{ echo "check_t41_dn_refresh_1364: bcsh wdr_en not the dn refresh"; return 1; }
-	fn "$1" 'int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2)' | grep -q '^	t41_dfg_wdr_en(ch, en);' ||
+	fn "$1" 'int32_t tisp_s_wdr_en(uint32_t ch, uint32_t en, uint32_t mode)' | grep -q '^	t41_dfg_wdr_en(ch, en);' ||
 		{ echo "check_t41_dn_refresh_1364: s_wdr_en skips the live defog"; return 1; }
 	b=$(fn "$1" 'static void t41_vae_dn_poll(unsigned char *cache)')
 	echo "$b" | grep -q 'tisp_ae_set_hardware_param(0);' && echo "$b" | grep -q 'vae_tisp_ae_clac_deflicker_cfg(0,' &&
