@@ -8,7 +8,7 @@ d=${1:-$(dirname "$0")/../driver/t23}; c=$d/tx_isp_t23_core.c
 [ -f "$c" ] || { echo "usage: $0 [driver/t23]" >&2; exit 2; }
 fail=0
 fn() { awk -v n="$1" '$0 ~ "^[a-z].*[ *]"n"\\(" && !/;$/ {on=1} on{print} on&&/^}/{exit}' "$c"; }
-for f in tiziano_mdns_params_refresh tiziano_ae_params_refresh tisp_msca_params_refresh tiziano_ccm_params_refresh tiziano_awb_params_refresh; do
+for f in tiziano_mdns_params_refresh tisp_msca_params_refresh tiziano_ccm_params_refresh tiziano_awb_params_refresh; do
   b=$(fn $f); [ -n "$b" ] || { echo "check_t23_tparams_slots: $f not found"; fail=1; continue; }
   n=$(echo "$b" | grep -c 'memcpy(.*&tparams[,)]')
   [ "$n" = 0 ] || { echo "check_t23_tparams_slots: $f has $n copies from tparams + 0"; fail=1; }
@@ -24,7 +24,14 @@ want tiziano_ccm_params_refresh 'struct t23_ccm_tuning \*)(tparams + 0x1e330)'
 hdr 'offsetof(struct t23_ccm_tuning, tiziano_ccm_a_linear) == 0x14'
 hdr 'offsetof(struct t23_ccm_tuning, ccm_ct_list) == 0x1a0'
 want tiziano_mdns_params_refresh 'struct t23_mdns_tuning \*)(tparams + 0x202b8)'
-want tiziano_ae_params_refresh 'struct t23_ae_tuning \*)(tparams + 0x13180)'
+# AE: the compiled refresh is LA_tiziano_ae_params_refresh (tx_isp_t23_ae_oem.inc; the core.c copy was dead, #1530):
+# every block copy goes through T23_AE_BLOCK = tparams + 0x13180 + field offset (stock 0x487bc)
+a=$d/tx_isp_t23_ae_oem.inc
+grep -qF '#define T23_AE_BLOCK(dst, off, len) memcpy((void *)(dst), tparams + 0x13180 + (off), (len))' "$a" || { echo "check_t23_tparams_slots: T23_AE_BLOCK lacks stock slot tparams + 0x13180"; fail=1; }
+b=$(awk '/^static noinline uint64_t LA_tiziano_ae_params_refresh\(.*\)$/ {on=1} on{print} on&&/^}/{exit}' "$a")
+[ -n "$b" ] || { echo "check_t23_tparams_slots: LA_tiziano_ae_params_refresh not found"; fail=1; }
+n=$(echo "$b" | grep -c 'T23_AE_BLOCK(oem_'); [ "$n" = 34 ] || { echo "check_t23_tparams_slots: LA_tiziano_ae_params_refresh has $n of 34 stock block copies"; fail=1; }
+echo "$b" | grep -q 'memcpy\|tparams' && { echo "check_t23_tparams_slots: LA_tiziano_ae_params_refresh copies outside T23_AE_BLOCK"; fail=1; }
 want tisp_msca_params_refresh 'struct t23_msca_tuning \*)(tparams + 0x288a0)'
 fn awb_interrupt_static | grep -q '&tparams' && { echo "check_t23_tparams_slots: awb_interrupt_static syncs &tparams bytes"; fail=1; }
 [ $fail -eq 0 ] && echo "check_t23_tparams_slots: OK"
