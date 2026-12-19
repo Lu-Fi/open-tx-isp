@@ -243,6 +243,14 @@ static inline void t33_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *state, u32
  *    (t33_ae_tune returns -1 without touching the blocks).
  * Returns 0, 1 for the early exits, -1 for the unported step.
  */
+/* openimp #1581: the fall floor of a run (vendor 0.75 = d1 - q4); tx_isp_t32_aespeed.h makes it 0.5 for ae_speed 5 */
+#ifndef T33_AE_FALL_FLOOR
+#define T33_AE_FALL_FLOOR(ch, q4) (q4)
+#endif
+/* ... and the fall step of a run far above the target (vendor: the law's W); ae_speed 5 takes the floor itself */
+#ifndef T33_AE_FALL_FAR
+#define T33_AE_FALL_FAR(ch, W, lo) (W)
+#endif
 static inline int t33_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u32 total, const u8 *p,
 			      int tagerr, const struct t32_aeu_ops *o)
 {
@@ -305,18 +313,21 @@ static inline int t33_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u
 		if (d1 + q4 < W)
 			W = d1 + q4;
 	} else {
+		t32_u64 fl = T33_AE_FALL_FLOOR(ch, q4);
+
 		H = t32_aeu_shl(t32_st16(h198, 0), sh);
 		if (0U - t32_st16(T, 2860) < 0U - r) {
 			t32_u64 d = o->ev->div64(sh2, o->ev->mult3_64(sh2, H, R64, R64), t32_aeu_shl(1024 - r, sh));
 
-			W = one < d ? d1 - q4 : one - d;
+			W = one < d ? d1 - fl : one - d;
 		} else {
 			t32_u64 e = o->ev->mult2_64(sh2, H, R64);
 
-			W = one < e ? d1 - q4 : one - e;
+			W = one < e ? d1 - fl : one - e;
 		}
-		if (W < d1 - q4)
-			W = d1 - q4;
+		if (W < d1 - fl)
+			W = d1 - fl;
+		W = T33_AE_FALL_FAR(ch, W, d1 - fl);
 	}
 	G = t32_aeu_shl(t32_st16(T, 2856), sh);
 	U = G + d1;
@@ -383,6 +394,7 @@ static void t33_aec_cp_alg(u32 ch)
 	t32_wr32(rp, 4, ratio[1]);
 	T32_FLK_FRAME(ch, a->b.T, a->b.D);	/* openimp #1341 oimp_flicker_plus, default off */
 	T32_AE_SPEED_UPDATE(ch, a->b.T);	/* openimp #1335, default off */
+	T32_AE_SPEED_PREDICT(ch, a->b.T, a->b.B, &mean);	/* openimp #1581 ae_speed 5, default off */
 	t33_ae_tune(a->b.T, a->b.B, a->b.R, a->b.R + T33_AE_R_READY, a->dcw, ch, mean, rp, t33_ae_tagerr, &t32_aec_uops);
 }
 
