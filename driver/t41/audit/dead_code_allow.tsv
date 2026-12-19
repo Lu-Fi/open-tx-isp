@@ -1,0 +1,3 @@
+# function<TAB>reason: reviewed DIFFs of the layout-pinned dead-code proof (mergeq pinned mode, openimp #1556)
+tisp_mdns_addr_alloc	GCC partial inlining: with the dead callers gone GCC folds the cold split unlikely.tisp_mdns_addr_alloc.part.0 (printk path) back into the function; source unchanged (reviewed 2026-12-19)
+t41_isp_vic_cmd_set	inlined copy of tisp_mdns_addr_alloc changes the same way (part.0 folded back, register allocation); source unchanged (reviewed 2026-12-19)

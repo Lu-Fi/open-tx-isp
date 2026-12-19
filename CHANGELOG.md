@@ -7,6 +7,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-19: T21/T23 rename-only lifted wrappers (openimp #539)
 
 - `driver/t21`, `driver/t23`: CPU-register names (`r_a0`.., `r_v0`, `sp_base`, ...) in the rename-only lifted ABI wrappers become role names (`p0..p3`, `ret_lo`/`ret_hi`, `frame_base`); unused register declarations dropped. Names only: check-soc t21 656 SAME, t23 897 SAME. Functions pinned by name in host tests are left alone.
+## 2026-12-19: T41: 181 unreached functions removed (45 machine-lifted, openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: 181 functions without any code reference in any build variant (6943 lines, text 795479 -> 767627 bytes): the lifted tuning-ioctl chain (`tisp_code_tuning_ioctl`, `tisp_*_param_array_*`), lost-tail getter stubs (`tisp_g_gib_blc`, `tisp_g_coefft_wb`, `tisp_g_ae_explist`, ...), `tisp_s_drc_ratio`, `tisp_s_dpc_ratio`, `tisp_msca_ch_curve_write`, `tisp_vic_ctrl_ioctl` / `tisp_vic_mmap` and others. Kept: names used by T41 tests/tools, implicit `__divdi3`, and class-b functions whose vendor caller is live in ours (triage openimp #1568). List in `driver/t41/audit/removed_unreachable.tsv`, note in `driver/t41/README.md`. Proof: pinned-layout normalised compare 1557 SAME / 176 ONLYOLD / 2 DIFF from GCC partial inlining only (default and all-options build), no new undefined symbols; all 121 T41 test targets green. Stale `lifted_hilo_1407_allow.txt` entries dropped.
+
 ## 2026-12-19: T41 de-lift batch 2: dead lifted tails dropped, more parameter names (openimp #539)
 
 - `driver/t41/tx_isp_t41_recovered.c`: `tisp_dpc_l_gain_update` / `tisp_dpc_s_gain_update` lose the `#ifdef REGTRACE_KERNEL_TREE_BUILD` wrapper and the lifted tail after its `return` (the define is always set by `driver/t41/Kbuild`, the tail was unreachable; `#line` keeps `__LINE__`). Parameters named in `tisp_dmsc_par_refresh` (aliases dropped), `tisp_s_wdr_en` (ch, en, mode), `tisp_gib_calc_self_gain`, `tisp_gib_ae_write_dgain`, `tisp_gib_write_reg`, `tx_isp_video_link_destroy_isra_3`, `tisp_ae_roi_point` (x0, y0, x1, y1 from the stock message), `tisp_tmo_faceae_refresh`, `cleanup_module`.
