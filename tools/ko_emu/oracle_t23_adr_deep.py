@@ -39,10 +39,13 @@ ADR_NOW = [("data", now, [(("data" if lin >= 0x2c120 else "bss"), lin), ("bss", 
     (0x2eeb0, 0x13e24, 0x13c28), (0x2eeac, 0x13e00, 0x13c04), (0x2eea8, 0x13ddc, 0x13be0), (0x2eea4, 0x13db8, 0x13bbc),
     (0x2eea0, 0x13d94, 0x13b98), (0x2ee9c, 0x13d70, 0x13b74), (0x2ee98, 0x13d4c, 0x13b50))]    # ADR *_now: linear / WDR table
 FUNCS = {
-    "tiziano_adr_init": (["rnd", "mode"], (0x26800, 0x1600), ADR_NOW, [("tp", 0x278fc), ("bss", 0x13e90)]),   # tool ctl[0], adr_wdr_en
+    "tiziano_adr_init": (["rnd", "mode"], (0x26800, 0x1600), ADR_NOW, [("tp", 0x278fc), ("bss", 0x13e90, 2)]),   # tool ctl[0], adr_wdr_en (flag)
     "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc), ("tp", 0x27908)]),   # tool ctl[0], ctl[3] (ctc kneepoints)
     "tisp_defog_soft_process": ([], (0x26800, 0x1600), [], []),
     "tiziano_adr_5x5_param": ([], (0x26800, 0x1600), [], []),
+    # #1491: tisp_defog_soft_process reads its 5th+ arguments from the caller frame (stock 0x35a80 lw v0,292(sp)), so it
+    # is driven through its real caller (prep tiziano_defog_init, then the per-frame algorithm with the stock arguments)
+    "tiziano_defog_algorithm": ([], (0x26800, 0x1600), [], []),
     "tiziano_defog_init": (["rnd", "mode"], (0x26800, 0x1600), [("data", 0x2f8b0, [("data", 0x32cbc), ("bss", 0x154d0)]),
                                                                 ("data", 0x2f8b4, [("data", 0x32d60), ("bss", 0x13f00)])], []),
 }
@@ -61,9 +64,11 @@ ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours
 ap.add_argument("--n", type=int, default=1000); ap.add_argument("--seed", type=int, default=539)
 ap.add_argument("--show", type=int, default=3)
 ap.add_argument("--bin", default=None, help="T23 sensor tuning bin: tparams slice from its day bank instead of random words")
-ap.add_argument("--redraw", type=int, default=2, help="prep image: re-draw a non-pointer word with probability 1/REDRAW")
+ap.add_argument("--redraw", default="2,64", help="prep image: re-draw a non-pointer word with probability 1/REDRAW; a list "
+                "R1,R2,.. is used per state in turn (#1491: 2 alone puts every state into div0/clamp)")
 ap.add_argument("--perturb", type=int, default=8, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
 a = ap.parse_args()
+REDRAW = [int(x) for x in str(a.redraw).split(",")]
 ARGS, TPS, PTRS, CTRL = FUNCS[a.func]
 ROFF = {r: o for r, o, _, _ in RANGES}; size = {r: n for r, _, n, _ in RANGES}
 V = KoEmu(a.vendor, max_insns=int(os.environ.get("VMAX", 4_000_000))); O = KoEmu(a.ours, max_insns=int(os.environ.get("OMAX", 8_000_000)))
@@ -148,6 +153,9 @@ for e in (V, O):
     e.hle["div_u64"] = lambda e: _ret64(_q(e) // e.get_reg(UC_MIPS_REG_A2) if e.get_reg(UC_MIPS_REG_A2) else 0)
     for nm in ("vmalloc", "private_vmalloc", "kmalloc", "__kmalloc", "private_kmalloc"): e.hle[nm] = valloc
     for nm in ("vfree", "private_vfree", "kfree", "private_kfree"): e.hle[nm] = lambda e: 0
+    # #1491: stock tisp_defog_soft_process takes its seven scratch buffers with kmem_cache_alloc(kmalloc_caches[7..10])
+    # (128..1024 bytes; ours: a fixed pool, t23_adrlift_slab_alloc): a fresh zeroed 1024-byte block per call
+    e.hle["kmem_cache_alloc"] = lambda e: e.alloc(1024, bytes(1024))
 # openimp #1391 (beyond vendor, user OK 2026-12-12): our subsection clamps its histogram bin index to 0..511, the stock
 # does not.  The four stock bin loads (subsection 0x2a780 / 0x2a8b8 / 0x2aa1c / 0x2aa20) flag a state whose index
 # leaves the 512 bins; such a state is counted as "clamp" and not compared (outside the vendor-defined domain).
@@ -243,8 +251,9 @@ for n in range(a.n):
         elif k == "small": args.append(nx() & 3)
         else: args.append(nx())
     RD[0] = nx()
-    for k, (r, off) in enumerate(CTRL):
-        v = (0, 1, nx())[(n // 4 + k) % 3]
+    for k, c in enumerate(CTRL):     # (region, offset[, 2 = enable flag: 0/1 only, #1491: a random flag word runs
+        r, off = c[0], c[1]           # tiziano_adr_5x5_param_distance into the instruction cap on both sides = prep-stop)
+        v = (0, 1, nx())[(n // 4 + k) % (c[2] if len(c) > 2 else 3)]
         if r == "tp": tpi[(off - TPS[0]) // 4] = v
         else: img[r][(off - ROFF[r]) // 4] = v
     DIV0[0] = False
@@ -255,12 +264,16 @@ for n in range(a.n):
             e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
             pr = e.call(PREP[a.func], *pa) if e is V else e.call("LD_" + PREP[a.func], *(pa + [0]), stack_args=(stk,))
             if pr.stop or pr.insns >= e.max_insns: PSTOP[0] = True      # emu_start(count=) ends silently at the cap (#1429)
+            if os.environ.get("ORACLE_TRACE") and (pr.stop or pr.insns >= e.max_insns):
+                pc = e.get_reg(UC_MIPS_REG_PC); fa = max((x for x in CODE[id(e)] if x <= pc), default=0)
+                print("case %d prep %s: %d insns, stop %s, pc %s+%#x, redraw %d" % (n, "VO"[e is O], pr.insns, pr.stop,
+                      CODE[id(e)].get(fa, "?"), pc - fa, REDRAW[n % len(REDRAW)]), flush=True)
             pim[id(e)] = {r: list(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r]))) for r in size}
         for r in size:
             for i in range(size[r] // 4):
                 wv, wo = pim[id(V)][r][i], pim[id(O)][r][i]
                 if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
-                elif nx() % a.redraw: img[r][i] = wv       # else: keep the random word of this state
+                elif nx() % REDRAW[n % len(REDRAW)]: img[r][i] = wv       # else: keep the random word of this state
         HP = {id(e): e.heap_ptr for e in (V, O)}
     res = []; OOB[0] = False; KNOT[0] = False; IM = {}
     for e in (V, O):
@@ -303,6 +316,7 @@ for n in range(a.n):
         cv["both-stop"] = cv.get("both-stop", 0) + 1; continue     # both sides fault (random pointer word): counted, not compared
     if "max_insns" in (res[0][0], res[1][0]):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue     # runaway loop on random tables: not compared, counted
+    cv["compared"] = cv.get("compared", 0) + 1     # #1491: states that reached the comparison (MIN_COMPARED guard)
     weq = all(x[0] == y[0] or x[1] == y[1] for r in size for x, y in zip(res[0][1][r], res[1][1][r]))
     if not weq or res[0][2:] != res[1][2:] or (res[0][0] is None) != (res[1][0] is None):
         bad += 1
@@ -328,4 +342,8 @@ print("oracle_t23_adr_deep %s: %d cases, %d mismatches; vendor insns run %d/%d; 
       " ".join("%s:%d" % kv for kv in sorted(cv.items())), stops or "-"))
 if os.environ.get("COVOUT"):      # executed vendor instruction addresses (module .text offsets), for merging shards
     open(os.environ["COVOUT"], "w").write("".join("%x\n" % (x - V.secbase[secidx[".text"]]) for x in sorted(SEEN)))
+# #1491: an oracle whose states all land in not-compared domains passes with 0 mismatches and proves nothing
+if cv.get("compared", 0) < int(os.environ.get("MIN_COMPARED", 0)):
+    print("oracle_t23_adr_deep %s: only %d states compared (MIN_COMPARED=%s): harness blind" % (a.func, cv.get("compared", 0),
+          os.environ["MIN_COMPARED"])); sys.exit(1)
 sys.exit(1 if bad else 0)

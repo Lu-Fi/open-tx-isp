@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-20: T23 deep oracle compares states again (openimp #1491, harness only, host-tested)
+
+- `tools/ko_emu/oracle_t23_adr_deep.py`: every state landed in a not-compared domain, so the oracle passed with
+  "0 mismatches" without comparing anything. Changes:
+  - `adr_wdr_en` is drawn as a 0/1 flag (a random word ran the prep into the instruction cap).
+  - `--redraw` takes a per-state list, default `2,64` (2 alone put every state into div0/clamp).
+  - A `tiziano_defog_algorithm` entry drives `tisp_defog_soft_process` through its real caller (it reads its 5th+
+    arguments from the caller frame, stock 0x35a80).
+  - `kmem_cache_alloc` is an HLE (stock defog scratch buffers): the vendor side stopped there before.
+  - ORACLE_TRACE prints the prep stop pc, the summary counts `compared`, and `MIN_COMPARED=N` fails a blind run.
+  - The verdict rules are unchanged.
+- Result: tiziano_defog_algorithm 21 of 24 states compared, 0 mismatches. tiziano_adr_algorithm still compares
+  almost nothing: clamp domain (#1391) also on a real gc2053 bin with the pure init state. The stock subsection bin
+  index needs realistic ADR statistics, which is still open in #1491.
+- `tests/check_t23_deep_oracle_1491.sh` (`t23_deep_oracle_1491_check`, new): >= 4 compared defog states with 0
+  mismatches; 4 source mutants; a run mutant without the kmem_cache_alloc HLE must fail.
+
 ## 2026-12-20: T23 MSCA attribute guards documented as beyond vendor (openimp #1461, user OK)
 
 - `docs/BEYOND_VENDOR.md`: the -EINVAL guards of `tisp_channel_main_attr_set` (channel >= 3, NULL attr) and `tisp_msca_para_calc` (channel >= 3, zero fcrop / scale size) are kept beyond the vendor (stock 0x1688c / 0x1880c / 0x18820 have no checks: NULL dereference, out-of-slot write, divide by zero). No code change; the NULL-config return of `tisp_msca_para_calc` is -1 like stock since 610cfd5d6.
