@@ -4747,6 +4747,13 @@ void private_kfree(void *p)
     kfree(p);
 }
 
+#line 4969
+void private_i2c_del_driver(struct i2c_driver *driver)
+{
+    i2c_del_driver(driver);
+    tx_isp_sinfo_driver_del(driver);
+}
+
 #line 4975
 int private_gpio_request(unsigned int gpio, const char *label)
 {
@@ -4779,6 +4786,52 @@ void private_clk_disable(struct clk *clk)
 #endif
 }
 
+#line 5006
+void *private_i2c_get_clientdata(const struct i2c_client *client)
+{
+    return i2c_get_clientdata(client);
+}
+
+bool private_capable(int cap)
+{
+    return capable(cap);
+}
+
+void private_i2c_set_clientdata(struct i2c_client *client, void *data)
+{
+    i2c_set_clientdata(client, data);
+}
+
+int private_i2c_transfer(struct i2c_adapter *adap, struct i2c_msg *msgs, int num)
+{
+    return i2c_transfer(adap, msgs, num);
+}
+
+int private_i2c_add_driver_addr(struct i2c_driver *driver,
+                                unsigned short default_i2c_addr)
+{
+    int ret;
+    int sinfo_ret;
+
+    /* Owner = the sensor module, so the sensor pins hold it (guard.h). */
+    ret = tx_isp_i2c_add_sensor_driver(driver);
+    if (ret)
+        return ret;
+
+    sinfo_ret = tx_isp_sinfo_driver_add(driver, default_i2c_addr,
+                                        driver->driver.owner);
+    if (sinfo_ret)
+        pr_warn("failed to publish sensor driver %s: %d\n",
+                driver->driver.name, sinfo_ret);
+
+    return 0;
+}
+
+int private_i2c_add_driver(struct i2c_driver *driver)
+{
+    return private_i2c_add_driver_addr(driver, 0);
+}
+
 #line 5051
 int private_gpio_direction_output(unsigned int gpio, int value)
 {
@@ -4798,6 +4851,17 @@ int private_clk_enable(struct clk *clk)
     if (ret)
         pr_err("[CLK] Failed to enable clock: %d\n", ret);
     return ret;
+}
+
+#line 5071
+void private_clk_put(struct clk *clk)
+{
+    clk_put(clk);
+}
+
+int private_clk_set_rate(struct clk *clk, unsigned long rate)
+{
+    return clk_set_rate(clk, rate);
 }
 
 #line 5081
@@ -4877,6 +4941,29 @@ EXPORT_SYMBOL(private_jzgpio_set_func);
 static struct jz_driver_common_interfaces *pfaces = NULL;
 
 
+#line 5157
+int32_t private_driver_get_interface()
+{
+    struct jz_driver_common_interfaces *pfaces = NULL;  // Declare pfaces locally
+    int32_t result = private_get_driver_interface(&pfaces);  // Call the function with the address of pfaces
+
+    if (result != 0) {
+        // Handle error, pfaces should still be NULL if the function failed
+        return result;
+    }
+
+    // Proceed with further logic, now that pfaces is properly initialized
+    // Example: check flags or other interface fields
+    if (pfaces != NULL) {
+        // You can now access pfaces->flags_0, pfaces->flags_1, etc.
+        if (pfaces->flags_0 != pfaces->flags_1) {
+            ISP_ERROR("Mismatch between flags_0 and flags_1");
+            return -1;  // Some error condition
+        }
+    }
+
+    return 0;  // Success
+}
 #line 5179
 EXPORT_SYMBOL(private_driver_get_interface);
 __must_check int private_get_driver_interface(struct jz_driver_common_interfaces **pfaces)

@@ -17,6 +17,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-20: T10/T20 T20FW bring-up prints compiled out by default (openimp #1583, host-tested)
 
 - `driver/t20/tx_isp_t20_firmware.c` (also the T10 build): the 50 `printk(KERN_INFO "T20FW ...")` progress lines (load_sequence, fw_init, isp_init switches/process, mesh_reload, switch_wdr, general_wdr, dis_init, 0x2108 bus writes) go through `t20fw_trace()`: compiled out with `TX_ISP_NO_TRACE` (default), behind `t20_trace_events` in `TX_ISP_TRACE=y` builds. The vendor prints none; a T20 stream start printed 195 dmesg lines. The `KERN_ERR` selftest line stays. Object compare (T20 -Os and T10-style -O0, same flags as the build): only the 14 functions that held those prints change; all other functions SAME (modulo `.rodata` string offsets).
+## 2026-12-20: T31 sensor-API exports defined again; load check sees exports without a body (openimp #1600)
+
+- `driver/t31/tx_isp_core.c`: the 10 sensor-facing functions on the export whitelist (`private_capable`, `private_clk_put`, `private_clk_set_rate`, `private_driver_get_interface`, `private_i2c_add_driver`, `private_i2c_add_driver_addr`, `private_i2c_del_driver`, `private_i2c_get_clientdata`, `private_i2c_set_clientdata`, `private_i2c_transfer`) are back. 5828956f9 (#539) removed them as uncalled, but `tx_isp_t31_exports.h` exports them to the sensor modules, so the ko carried them as undefined (`nm`: `U`) and insmod would fail with "Unknown symbol". Restored bodies at their old `#line`, objdump equal to the pre-5828956f9 build except string-literal label numbers.
+- `tests/check_ko_symbols.sh`: the module's own `__ksymtab_strings` no longer counts as provided (only what it defines does); the next ko before this fix now fails with the 10 names.
 
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)
 

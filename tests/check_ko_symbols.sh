@@ -20,12 +20,18 @@ T=$(mktemp -d) || exit 2
 trap 'rm -rf "$T"' EXIT
 
 awk '{print $2}' "$SYMVERS" > "$T/exp"
-# provider modules (and the module itself, for self-references) export via
-# __ksymtab_strings (survives "ld -x" and gc-sections)
-for p in "$KO" "$@"; do
+# provider modules export via __ksymtab_strings (survives "ld -x" and
+# gc-sections).  The module itself only provides what it DEFINES: a name in
+# its own __ksymtab_strings that nm lists as U is an export without a body
+# (openimp #1600: 10 whitelisted T31 sensor-API exports lost their
+# definitions and still counted as resolved).
+for p in "$@"; do
 	[ -f "$p" ] || continue
 	"$OBJCOPY" -O binary --only-section=__ksymtab_strings "$p" "$T/ks" 2>/dev/null &&
 		tr '\0' '\n' < "$T/ks" >> "$T/exp"
+done
+for p in "$KO" "$@"; do
+	[ -f "$p" ] || continue
 	"$NM" "$p" 2>/dev/null | awk '$2 ~ /^[A-TV-Z]$/ && $2 != "U" {print $3}' >> "$T/exp"
 done
 sort -u "$T/exp" > "$T/exp.s"
