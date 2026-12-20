@@ -72396,29 +72396,27 @@ int32_t tisp_gsm_get_hist_bin(uint32_t channel, uint32_t dst)
     return 0;
 }
 
-/*
- * The recovered setter addresses one word of the saved histogram through a
- * uint32_t pointer (a word index, not a byte offset); keep that scaling.
- */
-#define T40_GSM_HIST_BIN_WORD 0x414U
+/* Stock 0x712f0: memcpy(hist_last + 0x414, src, 4), a BYTE offset into the
+ * 0x41c-byte table (addiu a0,s1,1044). */
+#define T40_GSM_HIST_BIN_OFF 0x414U
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000071260 origin=fragment_seed original=tisp_gsm_set_hist_bin */
 int32_t tisp_gsm_set_hist_bin(uint32_t channel, uint32_t src)
 {
     uint32_t *flags;
     const void *lock;
-    uint32_t *hist;
+    unsigned char *hist;
 
     if (channel == 0) {
         lock = &main_gsm_slock_hist;
-        hist = (uint32_t *)(void *)tisp_gsm_main_hist_last;
+        hist = tisp_gsm_main_hist_last;
     } else {
         lock = &sec_gsm_slock_hist;
-        hist = (uint32_t *)(void *)tisp_gsm_sec_hist_last;
+        hist = tisp_gsm_sec_hist_last;
     }
 
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)lock, (uintptr_t)&flags);
-    memcpy((void *)(hist + T40_GSM_HIST_BIN_WORD), (const void *)(uintptr_t)src,
+    memcpy(hist + T40_GSM_HIST_BIN_OFF, (const void *)(uintptr_t)src,
            sizeof(uint32_t));
     private_spin_unlock_irqrestore((uintptr_t)(lock), (uintptr_t)(flags));
 
