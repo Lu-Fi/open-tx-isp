@@ -5,8 +5,8 @@ mult, madd, msub, mtlo, mthi, seh, seb, negu, lwl, lwr) and tail calls (jr.hb, o
 products, sign extensions and unaligned loads were never computed.  Fixed sites use the tx_isp_lift_div.h macros from
 the vendor instruction sequence.  A function may keep such comments only if it is listed in
 tests/lifted_hilo_1407_allow.txt ("<soc> <function> <max sites> <reason>": dead code awaiting removal, or a live
-function still pending with its own issue); any other function, or more sites than listed, fails.
---mutate: an asm div comment put back into tx_isp_vic_start / tisp_bcsh_interp_by_ct must fail the check."""
+function still pending with its own issue); any other function, more sites than listed or a stale entry (fewer sites) fails.
+--mutate: an asm div comment put back into tx_isp_vic_start / tisp_bcsh_interp_by_ct must fail the check, and so must a stale allow entry."""
 import os, re, sys
 mut = '--mutate' in sys.argv; args = [a for a in sys.argv[1:] if a != '--mutate']
 d = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver')
@@ -38,9 +38,11 @@ for l in open(allow_p):
         soc, fn, n = l.split()[:3]; allow[(soc, fn)] = int(n)
 
 def check(soc, text, quiet=False):
-    bad = []
-    for fn, n in sorted(scan(text).items(), key=lambda x: str(x[0])):
+    bad = []; cnt = scan(text)
+    for fn, n in sorted(cnt.items(), key=lambda x: str(x[0])):
         if n > allow.get((soc, fn), 0): bad.append('%s %s: %d asm HI/LO comment(s), allowed %d' % (soc, fn, n, allow.get((soc, fn), 0)))
+    for (s, fn), n in sorted(allow.items()):  # #1407: stale entries hide nothing, keep the list exact
+        if s == soc and cnt.get(fn, 0) < n: bad.append('%s %s: stale allow entry %d, now %d (tighten the allow-list)' % (soc, fn, n, cnt.get(fn, 0)))
     if not quiet:
         for b in bad: print('FAIL', b)
     return not bad
@@ -66,4 +68,7 @@ if mut:
         t = texts[soc]; i = t.index('\n{', re.search(r'\nint64_t %s\([^;\n]*\)\n' % fn, t).start()) + 3
         m = t[:i] + '    /* asm: 1f3c:\t0043001a \tdiv\tzero,v0,v1 */\n' + t[i:]
         if check(soc, m, quiet=True): print('FAIL mutate: asm div in %s not detected' % fn); ok = False
+    allow[('t40', 'tx_isp_vic_start')] = 1  # stale entry must fail
+    if check('t40', texts['t40'], quiet=True): print('FAIL mutate: stale allow entry not detected'); ok = False
+    del allow[('t40', 'tx_isp_vic_start')]
 print('lifted_hilo_1407_check: %s' % ('ok' if ok else 'FAIL')); sys.exit(0 if ok else 1)

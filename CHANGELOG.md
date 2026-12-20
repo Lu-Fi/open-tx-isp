@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-20: lifted HI/LO guard closes on T40/T41 (openimp #1407)
+
+- No live T40/T41 function keeps an asm `div`/`mflo`/`seh` comment any more (livecount on origin/next 496788ba6,
+  default build: the 4 T40 and 24 T41 functions still listed have no caller; `frame_chan_event_legacy` is not built).
+  `tests/lifted_hilo_1407_allow.txt`: 56 stale entries dropped (sites fixed or functions removed, e.g. the lifted T40
+  ADR `Tiziano_adr_fpga` / `func_map_y_filter_sp`, #539). `tests/check_lifted_hilo_1407.py` now also fails on a stale
+  entry (allowed count above the real one), with a mutant for it. Host-only, no driver code changed.
+
 ## 2026-12-20: T10/T20 firmware unit without -Wreturn-type errors (openimp #1603)
 
 - `driver/t20/tx_isp_t20_firmware.c` `defect_pixel_fsm_switch_state` / `color_matrix_fsm_switch_state`: a state other
