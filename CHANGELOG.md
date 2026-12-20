@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-20: T23 MSCA attribute guards documented as beyond vendor (openimp #1461, user OK)
+
+- `docs/BEYOND_VENDOR.md`: the -EINVAL guards of `tisp_channel_main_attr_set` (channel >= 3, NULL attr) and `tisp_msca_para_calc` (channel >= 3, zero fcrop / scale size) are kept beyond the vendor (stock 0x1688c / 0x1880c / 0x18820 have no checks: NULL dereference, out-of-slot write, divide by zero). No code change; the NULL-config return of `tisp_msca_para_calc` is -1 like stock since 610cfd5d6.
+
 ## 2026-12-20: T23 lift oracles and the T40 lock-path scan run in the default check (openimp #1564, host-tested)
 
 - `tests/oracle_local_defaults.sh` (new): default oracle inputs on the Lu-Fi build host (T23/T40 vendor ko, Kbuild command files of the reference builds), set only when unset and present; elsewhere the oracles SKIP as before.
