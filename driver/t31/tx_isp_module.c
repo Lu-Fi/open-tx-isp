@@ -707,7 +707,7 @@ long subdev_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *a
         struct tx_isp_sensor_register_info *reg_info =
                 (struct tx_isp_sensor_register_info *)arg;
         struct i2c_adapter *adapter;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+#ifndef TX_ISP_T31_V4L2_SENSOR
         struct i2c_board_info sensor_board_info;
 #endif
         struct tx_isp_subdev *sensor_sd = NULL;
@@ -731,7 +731,7 @@ long subdev_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *a
                 return -ENODEV;
             }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+#ifdef TX_ISP_T31_V4L2_SENSOR
             pr_info("*** subdev_sensor_ops_ioctl: request sensor=%s addr=0x%02x adapter=%d ***\n",
                     reg_info->i2c.type, reg_info->i2c.addr, i2c_adapter_num);
 
