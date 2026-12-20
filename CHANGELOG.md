@@ -37,6 +37,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   fix #1597 did the same). The vendor has no V4L2 bridge.
 - `tests/check_t41_v4l2_lock_1604.sh` (`t41_v4l2_lock_1604_check`, new): source guard, 6 mutants.
 
+## 2026-12-20: T40 VIC device fields at the stock offsets (openimp #1535, host-tested)
+
+- `driver/t40/tx_isp_t40_recovered.c` `struct t40_vic_device`: the fields from +588 on sat 24 bytes below the stock ones.
+  Now like stock tx-isp-t40.ko (tx_isp_vic_probe+0x130..0x1ac, index_cal, vic_start, ISR): sync flags +564 (set by
+  sync_sensor_attr), VIC -> ISP selector +588 (probe 4, index_cal), run state +612 (probe 1), index_cal mux word +624,
+  spinlock +640, ISR counter +764, dual-control mirror +788 (probe 1), +792/+808 = 0.  The probe wrote the selector 4
+  into the sync flags, index_cal overwrote the sync flag of the channel with its index, the lifted ISR passed the run
+  state as selector and incremented the mirror, and the lifted vic_start read an unset mirror at +788.
+- `REGTRACE_VIC_INDEX/CTRL_WORD/STATE/DUAL_CTRL_MIRROR/MUTEX_OFFSET` follow the struct (layout assert ties them);
+  `REGTRACE_VIC_MDMA_*` are register offsets and are unchanged.  Three channel slots like stock (`T40_VIC_CHANNELS`),
+  vic_core_s_stream clamps the index to them.  Live paths (vic_start_mipi, IRQ ack filter) read the same values as before.
+- `tests/check_t40_vic_layout_1535.sh` (`t40_vic_layout_1535_check`, new): layout asserts, offsets, probe/sync stores,
+  re-reads the stock probe stores from the vendor ko when present; 10 mutants.  `check_t40_procfs_1103.sh` follows the
+  new reserved run before the completion.
 ## 2026-12-20: T23 MSCA attribute guards documented as beyond vendor (openimp #1461, user OK)
 
 - `docs/BEYOND_VENDOR.md`: the -EINVAL guards of `tisp_channel_main_attr_set` (channel >= 3, NULL attr) and `tisp_msca_para_calc` (channel >= 3, zero fcrop / scale size) are kept beyond the vendor (stock 0x1688c / 0x1880c / 0x18820 have no checks: NULL dereference, out-of-slot write, divide by zero). No code change; the NULL-config return of `tisp_msca_para_calc` is -1 like stock since 610cfd5d6.

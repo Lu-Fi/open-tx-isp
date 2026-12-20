@@ -59,7 +59,7 @@ need=[(fops('t40_isp_vic_frd_fops'), r'\.write = t40_isp_vic_cmd_set,', 'isp-w02
       (b, r'if \(tries == 50\) \{[^}]*?t40_snap_mdma_disarm\(vic, vinum\);', '#1254 timeout disarms the MDMA before the buffer is freed'),
       (body('t40_snap_mdma_disarm'), r'r\[0x300 / 4\] = 0;\s*r\[0x308 / 4\] = 0;[\s\S]*msleep\(100\);', '#1254 disarm: 0x300 = 0, 0x308 = 0, 100 ms grace'),
       (body('isp_malloc_buffer'), r'__asm__ volatile\("" : : "r"\(ispmem\), "r"\(g_abs_b436c\)\);', 'lift .bss anchors ispmem / g_abs_b436c referenced (layout)'),
-      (src, r'uint8_t reserved_completion\[0x2a0 - 0x26c\];\s*struct completion completion;', 'VIC completion at +0x2a0 (#1232)'),
+      (src, r'uint8_t reserved_completion\[0x2a0 - 0x284\];\s*struct completion completion;', 'VIC completion at +0x2a0 (#1232)'),
       (src, r'_Static_assert\(offsetof\(struct t40_vic_device, completion\) == 0x2a0', 'static assert of the completion offset'),
       (src, r'snapraw_mode\[4\] = \{\s*0x02, 0x00, 0x00, 0x00,', 'snapraw mode default 2 (stock .data 0xc08)'),
       (src, r'static char t40_vic_dir_buf\[64\] T40C2 = "/tmp";', 'snapraw dir default /tmp (stock .data 0xc0c)')]
@@ -93,7 +93,7 @@ for m in 's/    .write = t40_isp_vic_cmd_set,.*//' \
 	 's/for (tries = 0; tries < 50; tries++)/for (;;)/' \
 	 's/uint32_t fmt = (uint8_t)fmt_arg, num = buf_num, pa = buf_phys;/uint32_t fmt = 0, num = buf_num, pa = buf_phys;/' \
 	 's/r\[0x300 \/ 4\] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;/r[0x300 \/ 4] = 0x80080020U | fmt;/' \
-	 's/uint8_t reserved_completion\[0x2a0 - 0x26c\];/uint8_t reserved_completion[0x288 - 0x26c];/' \
+	 's/uint8_t reserved_completion\[0x2a0 - 0x284\];/uint8_t reserved_completion[0x288 - 0x284];/' \
 	 's/"%s\/snap%d.%s", t40_vic_dir_buf, nv12 ? i : loops - 1 + i \* 2,/"%s\/snap%d.%s", t40_vic_dir_buf, i,/' \
 	 's/        isp_printf(1, "\\t\\t\\t \\"snapraw\\"  is cmd; \\n");//' \
 	 's/strncmp(buf, "dir", 3)/strncmp(buf, "dir ", 4)/' \

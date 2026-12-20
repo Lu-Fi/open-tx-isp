@@ -12664,12 +12664,13 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_TISP_PIX_FMT_NV12_ENUM 10U
 #define REGTRACE_TISP_PIX_FMT_NV12_FOURCC 0x3231564eU
 #define REGTRACE_TISP_VI_FMT_SGRBG10_1X10 0x5206U
+#define T40_VIC_CHANNELS 3U  /* OEM VIC device keeps three channel slots */
 #define REGTRACE_VIC_CHANNEL_STRIDE 0x58U
 #define REGTRACE_VIC_BASE_OFFSET 0xe8U
-#define REGTRACE_VIC_INDEX_OFFSET 0x234U
-#define REGTRACE_VIC_CTRL_WORD_OFFSET 0x258U
+#define REGTRACE_VIC_INDEX_OFFSET 0x24cU          /* OEM +588 selector (#1535) */
+#define REGTRACE_VIC_CTRL_WORD_OFFSET 0x270U      /* OEM +624 mux word (#1535) */
 #define REGTRACE_VIC_MAPPED_INDEX_OFFSET REGTRACE_VIC_CTRL_WORD_OFFSET
-#define REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET 0x2fcU
+#define REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET 0x314U /* OEM +788 (#1535) */
 #define REGTRACE_VIC_CH_WIDTH_OFFSET 0x114U
 #define REGTRACE_VIC_CH_HEIGHT_OFFSET 0x118U
 #define REGTRACE_VIC_CH_MBUS_CODE_OFFSET 0x11cU
@@ -12683,8 +12684,8 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_SENSOR_DIM_SOURCE_LIVE_VIC_ATTR 5U
 #define REGTRACE_SENSOR_DIM_SOURCE_FALLBACK 6U
 #define REGTRACE_SENSOR_DIM_SOURCE_PROC_JZ_SENSOR 7U
-#define REGTRACE_VIC_STATE_OFFSET 0x24cU
-#define REGTRACE_VIC_MUTEX_OFFSET 0x26cU
+#define REGTRACE_VIC_STATE_OFFSET 0x264U          /* OEM +612 run state (#1535) */
+#define REGTRACE_VIC_MUTEX_OFFSET 0x284U          /* OEM +644 vic_mutex0 (#1535) */
 #define REGTRACE_VIC_MDMA_CTRL_OFFSET 0x300U
 #define REGTRACE_VIC_MDMA_SIZE_OFFSET 0x304U
 #define REGTRACE_VIC_MDMA_ENABLE_OFFSET 0x308U
@@ -28506,7 +28507,7 @@ static int regtrace_debug_proc_show(struct seq_file *m, void *v)
                    regtrace_get_u32(vic_dev, REGTRACE_VIC_STATE_OFFSET),
                    regtrace_get_u32(vic_dev, REGTRACE_VIC_STATE_OFFSET + 4),
                    regtrace_get_u32(vic_dev, REGTRACE_VIC_STATE_OFFSET + 8),
-                   regtrace_get_u32(vic_dev, 0x268),
+                   regtrace_get_u32(vic_dev, 0x280),
                    regtrace_get_u32(vic_dev, REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET),
                    (void *)(uintptr_t)regtrace_get_u32(vic_dev, REGTRACE_VIC_BASE_OFFSET));
     }
@@ -30252,24 +30253,43 @@ struct t40_vic_device {
     struct t40_vic_device *self;        /* +0x10c: device self pointer */
     uint8_t reserved_sensor_attr[0x114 - 0x110];
     struct t40_sensor_attr_slot sensor_attr[3]; /* +0x114: per-channel copies */
-    uint32_t pre_state[3];              /* +0x234: channel mux pre-states */
-    uint8_t reserved_run_state[0x24c - 0x240];
-    uint32_t run_state[REGTRACE_MAX_IRQS_PER_DEVICE]; /* +0x24c: run-states */
-    uint8_t reserved_lock[0x268 - 0x25c];
-    uint32_t lock;                      /* +0x268: spinlock word */
-    uint8_t reserved_completion[0x2a0 - 0x26c];
+    uint32_t sync_flag[T40_VIC_CHANNELS]; /* +0x234: 1 after sync_sensor_attr (OEM +564) */
+    uint8_t reserved_selector[0x24c - 0x240];
+    uint32_t selector[T40_VIC_CHANNELS]; /* +0x24c: VIC -> ISP channel, probe 4, index_cal (OEM +588) */
+    uint8_t reserved_run_state[0x264 - 0x258];
+    uint32_t run_state[T40_VIC_CHANNELS]; /* +0x264: run states 1..4 (OEM +612) */
+    uint32_t mux[T40_VIC_CHANNELS];     /* +0x270: index_cal mux word, read by vic_start (OEM +624) */
+    uint8_t reserved_lock[0x280 - 0x27c];
+    uint32_t lock;                      /* +0x280: spinlock word (OEM probe spin_lock_init(+640)) */
+    uint8_t reserved_completion[0x2a0 - 0x284];
     struct completion completion;       /* +0x2a0: VIC MDMA completion (OEM probe 0x1f24 init_completion(+672); the
                                          * MDMA IRQ and isp_vic_cmd_set use +0x2a0; was +0x288, openimp #1232) */
-    uint8_t reserved_dual_ctrl[0x2fc - 0x2a0 - sizeof(struct completion)];
-    uint32_t dual_ctrl_mirror;          /* +0x2fc: dual-control mirror */
-    uint32_t mdma_ctrl;                 /* +0x300 */
-    uint8_t reserved_mdma_stride[0x310 - 0x304];
-    uint32_t mdma_stride_y;             /* +0x310 */
-    uint8_t reserved_tail[0x800 - 0x314];
+    uint8_t reserved_isr_count[0x2fc - 0x2a0 - sizeof(struct completion)];
+    uint32_t isr_count;                 /* +0x2fc: incremented by the OEM ISR (OEM +764) */
+    uint8_t reserved_dual_ctrl[0x314 - 0x300];
+    uint32_t dual_ctrl_mirror;          /* +0x314: dual-control mirror, probe 1 (OEM +788) */
+    uint32_t mdma_ctrl;                 /* +0x318: probe 0 (OEM +792) */
+    uint8_t reserved_mdma_stride[0x328 - 0x31c];
+    uint32_t mdma_stride_y;             /* +0x328: probe 0 (OEM +808) */
+    uint8_t reserved_tail[0x800 - 0x32c];
 };
+/* openimp #1535: stock tx_isp_vic_probe+0x130..0x1ac stores 612/616/620 = 1, 788 = 1, 588/592/596 = 4,
+ * 792/808 = 0 and spin_lock_init(+640); before this fix the fields from +588 on sat 24 bytes lower. */
 _Static_assert(offsetof(struct t40_vic_device, completion) == 0x2a0 &&
-               offsetof(struct t40_vic_device, dual_ctrl_mirror) == 0x2fc &&
-               offsetof(struct t40_vic_device, mdma_ctrl) == 0x300, "t40_vic_device layout (OEM)");
+               offsetof(struct t40_vic_device, sync_flag) == 564 &&
+               offsetof(struct t40_vic_device, selector) == 588 &&
+               offsetof(struct t40_vic_device, run_state) == 612 &&
+               offsetof(struct t40_vic_device, mux) == 624 &&
+               offsetof(struct t40_vic_device, lock) == 640 &&
+               offsetof(struct t40_vic_device, isr_count) == 764 &&
+               offsetof(struct t40_vic_device, dual_ctrl_mirror) == 788 &&
+               offsetof(struct t40_vic_device, mdma_ctrl) == 792 &&
+               offsetof(struct t40_vic_device, mdma_stride_y) == 808 &&
+               offsetof(struct t40_vic_device, selector) == REGTRACE_VIC_INDEX_OFFSET &&
+               offsetof(struct t40_vic_device, run_state) == REGTRACE_VIC_STATE_OFFSET &&
+               offsetof(struct t40_vic_device, mux) == REGTRACE_VIC_CTRL_WORD_OFFSET &&
+               offsetof(struct t40_vic_device, dual_ctrl_mirror) == REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET,
+               "t40_vic_device layout (OEM)");
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000138c origin=fragment_seed original=tx_isp_vic_probe */
 #line 31157
@@ -30307,9 +30327,9 @@ int tx_isp_vic_probe(struct platform_device *pdev)
     vic_dev->run_state[2] = 1;
     vic_dev->dual_ctrl_mirror = 1;
     vic_dev->self = vic_dev;
-    vic_dev->pre_state[0] = 4;
-    vic_dev->pre_state[1] = 4;
-    vic_dev->pre_state[2] = 4;
+    vic_dev->selector[0] = 4;
+    vic_dev->selector[1] = 4;
+    vic_dev->selector[2] = 4;
     vic_dev->mdma_ctrl = 0;
     vic_dev->mdma_stride_y = 0;
     dump_vsd = vic_dev;
@@ -30442,7 +30462,7 @@ int32_t vic_sensor_ops_sync_sensor_attr(void *sd, int32_t attr_addr)
      * keeping that declared type reproduces the baseline's alias analysis. */
     memcpy(attr_copy_slot, attr_addr, 0x60);
     memcpy(vic_dev->sensor_attr[(*attr_copy_slot)[0]].data, attr_addr, 0x60);
-    vic_dev->pre_state[(*channel_slot)] = 1;
+    vic_dev->sync_flag[(*channel_slot)] = 1;
 
     return 0;
 }
@@ -31872,7 +31892,7 @@ int64_t vic_core_s_stream(uintptr_t sd_addr, uintptr_t arg_addr)
 
     enable = ((struct t40_vic_stream_arg *)arg_addr)->enable;
     idx = ((struct t40_vic_stream_arg *)arg_addr)->idx;
-    if (idx >= REGTRACE_MAX_IRQS_PER_DEVICE) {
+    if (idx >= T40_VIC_CHANNELS) {
         printk("tx_isp_t40_recovered: vic_core_s_stream invalid idx=%u, forcing 0\n",
                idx);
         idx = 0;
@@ -41876,8 +41896,8 @@ static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
     regtrace_vic_irq_last_pending1 = pending1;
     /* #505: vendor isp_vic_interrupt_service_routine: device counters of bits 0..3 (isp-w02 row 2) and the frame-start
      * works on bit 4 (vendor: queue_work_on(2 = WORK_CPU_UNBOUND with NR_CPUS 2, system_wq, ...)) */
-    /* vendor selector vic+0x24c+idx*4 (VIC -> ISP channel, tx_isp_vic_index_cal) has no field of its own here: this
-     * driver keeps the VIC stream state at +0x24c (vendor +0x264).  One sensor per VIC: a streaming VIC (state 4) feeds
+    /* vendor selector vic+0x24c+idx*4 (VIC -> ISP channel, tx_isp_vic_index_cal; struct field since #1535) is not
+     * used here: the stream state sits at the vendor +0x264 (#1535).  One sensor per VIC: a streaming VIC (state 4) feeds
      * ISP channel idx (VIC0 -> main, as the vendor's "vic index: 0, 4, 4" on the T40 box), an idle VIC = 4 (no work). */
     switch (t40_vic_irq_account((uint8_t *)vic_dev, idx, pending0,
                                 (idx < 2U && regtrace_get_u32(vic_dev, REGTRACE_VIC_STATE_OFFSET + idx * 4U) == 4U) ?
@@ -41919,7 +41939,7 @@ static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
      * vic_mdma_irq_function0(vic, selector, 0 / 1), which re-arms the snap ring and completes vic +0x2a0 after the
      * last frame.  Only while an isp-w02 snapraw runs (vic_mdma_bypass_onoff): the frame channels of this driver do
      * not use the VIC MDMA channel table (+0x32c), so the vendor's channel branch has nothing to do here.  Selector =
-     * the vinum of the capture (vendor vic +0x24c, which this driver uses for the stream state). */
+     * the vinum of the capture (vendor selector vic +0x24c). */
     if ((pending1 & 0x3U) && READ_ONCE(vic_mdma_bypass_onoff)) {
         if (pending1 & 0x1)
             vic_mdma_irq_function0((void *)vic_dev, (int)t40_snap_vinum, 0);
