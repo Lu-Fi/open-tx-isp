@@ -34,6 +34,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-20: T40 tisp_gsm_set_hist_bin writes inside the histogram table like stock (openimp #1590, host-tested)
 
 - `driver/t40/tx_isp_t40_recovered.c` `tisp_gsm_set_hist_bin`: the 4-byte hist-bin copy goes to byte offset 0x414 of `tisp_gsm_{main,sec}_hist_last` (0x41c bytes) like the stock module (tx-isp-t40.ko 0x712f0, `addiu a0,s1,1044`, `li a2,4`). The lift indexed a `uint32_t *` with 0x414 and wrote 4 bytes at byte 0x1050, 3124 bytes past the table, on every statistics-config set with the histogram enabled (`tisp_s_statis_config_attr`). Guard `t40_gsm_hist_bin_1590_check` (+3 mutants; fails on the old source).
+## 2026-12-20: T33 i9F hand-oracle mutant builds again (openimp #1573, host-tested)
+
+- `tests/t33_binoracle/i9F.conf`: mutation 2 wrote `a1` into `par + 3290`, a variable the readable rewrite no longer has (mutant did not build); it now writes `y_zone` instead of `t4`. Strict run against the vendor tx-isp-t33.ko: 1000 cases, 0 mismatches, 19/19 mutants detected.
 
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)
 
