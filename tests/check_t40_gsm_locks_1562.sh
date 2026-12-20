@@ -22,6 +22,12 @@ if 'private_spin_lock_init(&sec_gsm_slock_hist)' not in init:
 lp = body('tisp_gsm_sec_long_process_api')
 if lp.count('&sec_gsm_slock_hist') != 4:
     bad.append('tisp_gsm_sec_long_process_api: expected 2 lock/unlock pairs on sec_gsm_slock_hist')
+# openimp #1565: the main path (vendor 0x70798 / 0x70c04) on main_gsm_slock_hist
+if 'private_spin_lock_init(&main_gsm_slock_hist)' not in body('tisp_gsm_main_init'):
+    bad.append('tisp_gsm_main_init does not initialise main_gsm_slock_hist')
+lp = body('tisp_gsm_main_long_process_api')
+if lp.count('&main_gsm_slock_hist') != 4 or 'sec_gsm_slock_hist' in lp:
+    bad.append('tisp_gsm_main_long_process_api: expected 2 lock/unlock pairs on main_gsm_slock_hist')
 for fn in ('tisp_gsm_get_hist_bin', 'tisp_gsm_set_hist_bin'):
     b = body(fn)
     if not re.search(r'channel == 0\) \{\n\s*lock = &main_gsm_slock_hist;', b) or 'lock = &sec_gsm_slock_hist;' not in b:
@@ -47,7 +53,9 @@ while IFS='|' read -r name e; do
 	check "$T" >/dev/null && { echo "check_t40_gsm_locks_1562: mutant $name survived"; exit 1; }
 	n=$((n + 1))
 done <<'M'
-old_lock|0,/__private_spin_lock_irqsave(&sec_gsm_slock_hist, /s//__private_spin_lock_irqsave(((char *)\&stMainAwbInterOri + 0x6580), /
+old_lock|0,/__private_spin_lock_irqsave((uint32_t)(uintptr_t)&sec_gsm_slock_hist, /s//__private_spin_lock_irqsave((uint32_t)(uintptr_t)((char *)\&stMainAwbInterOri + 0x6580), /
+main_lp_sec|0,/__private_spin_lock_irqsave((uint32_t)(uintptr_t)&main_gsm_slock_hist, /s//__private_spin_lock_irqsave((uint32_t)(uintptr_t)\&sec_gsm_slock_hist, /
+no_main_init|s/private_spin_lock_init(&main_gsm_slock_hist);/(void)0;/
 main_sec|0,/lock = &main_gsm_slock_hist;/s//lock = \&sec_gsm_slock_hist;/
 no_init|s/private_spin_lock_init(&sec_gsm_slock_hist);/private_spin_lock_init(\&main_gsm_slock_hist);/
 no_bug_spin|/BUILD_BUG_ON(sizeof(spinlock_t) != sizeof(int32_t));/d

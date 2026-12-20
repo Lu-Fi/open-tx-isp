@@ -23,6 +23,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-20: T41 native AWB diag off by default (openimp #1483)
 
 - `awb_diag_en` (0644) now defaults to 0 (user decision 2026-12-20): the vendor AWB has no per-frame diag block, so the 8192-word bank walk, 20 MMIO reads and the `awb_diag`, `awb_diag_p`, `awb_diag_raw`, `awb_diag_cal` fills no longer run by default. Tools or tests that read those arrays set `awb_diag_en=1` first (`echo 1 > /sys/module/tx_isp_t41/parameters/awb_diag_en`). AWB output is unchanged; `awb_diag_mode` is updated outside the block and keeps working. Added MODULE_PARM_DESC.
+## 2026-12-20: T40 GSM main histogram path back, vendor-equal (openimp #1565, oracle-proven, device proof owed)
+
+- `driver/t40`: the vendor `tisp_main_init` runs `tisp_gsm_main_init` (b311092b 0x70798) right before
+  `tisp_tstp_main_init`: pstMainGsmOri, IRQ 7 = `tisp_gsm_interrupt_hist`, event 20 of channel 0 =
+  `tisp_gsm_main_process`, main_gsm_slock_hist, 0x1b020/0x1b060 = 0x4080. Our shim never called it and the chain had
+  been removed as unreachable (#539), so `tisp_gsm_get_hist_bin(0)` returned a table that was never refreshed.
+  Translated from the vendor: `tisp_gsm_main_init`, `tisp_gsm_single_get_hist`, `tisp_gsm_dual_get_hist`,
+  `tisp_gsm_interrupt_hist`, `tisp_gsm_main_long_process_api`, `tisp_gsm_main_process`, and wired into the shim.
+- The sec path is now vendor-equal too (the lifted `tisp_gsm_sec_long_process_api` passed zeros to fix_point_mult2,
+  `tisp_gsm_sec_process` passed `&isp_memopt`). `tisp_gsm_sec_init` stays uncalled: its vendor caller `tisp_sec_init`
+  is refused here (no second-sensor pipeline, #161).
+- Vendor defect not copied: both long_process_api copy 16 bytes at +0x414 of the 0x41c-byte tables, 8 bytes past the
+  end (main: into tx_isp_core_driver, sec: into tisp_gsm_main_hist_last). Ours copies the 8 in-object bytes; the
+  tables are otherwise identical.
+- Proof: `tools/ko_emu/oracle_t40_gsm_1565.py` (stock vs ours in Unicorn, nine functions, 10200 calls, 0 mismatches,
+  687/687 stock instructions), host guard `tests/t40_gsm_1565.sh` (600 frozen stock hashes, 16 mutants + wiring
+  mutant), `check_t40_gsm_locks_1562.sh` extended to the main lock; layout-pinned compare: only the GSM functions
+  and `tisp_main_init` differ. Not device-tested yet (.184 proof owed: IRQ 7 / event 20 refresh the table).
 
 ## 2026-12-20: T30 tx-isp-t30.ko loads again, APICAL_READ_16 defined (openimp #1601)
 

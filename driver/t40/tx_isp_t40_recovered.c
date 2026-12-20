@@ -2000,17 +2000,9 @@ static unsigned char __attribute__((aligned(4))) sec_hldc_attr_para[12] = {
     0x80, 0x00, 0x80, 0x07, 0x38, 0x04, 0xc0, 0x03, 0x1c, 0x02, 0x00, 0x00, 
 };
 static char _bss;
-static uintptr_t data_b36ec;
-static uintptr_t data_b36f0;
-static uintptr_t data_b36f4;
-static uintptr_t data_b36f8;
-static uintptr_t (*data_b36fc)();
-static uintptr_t (*data_b3700)();
-static uintptr_t (*data_b3701)();
-static uintptr_t (*data_b3702)();
-static uintptr_t (*data_b3703)();
-static uintptr_t tisp_gsm_sec_hist_storage[263] __attribute__((aligned(4)));   /* #1375: vendor object size 1052 */
-#define tisp_gsm_sec_hist (*(uintptr_t (**)())(void *)tisp_gsm_sec_hist_storage)
+/* GSM work tables (vendor .data tisp_gsm_sec_hist / tisp_gsm_main_hist, 0x41c bytes each, openimp #1565) */
+static unsigned char __attribute__((aligned(4))) tisp_gsm_sec_hist[1052];
+static unsigned char __attribute__((aligned(4))) tisp_gsm_main_hist[1052];
 static unsigned char __attribute__((aligned(4))) tisp_gsm_sec_hist_last[1052] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -7813,8 +7805,14 @@ int32_t tisp_ccm_param_array_set(uint32_t a0, uint32_t a1);
 int64_t tisp_ccm_wdr_en(uint32_t a0, uint32_t a1);
 int32_t tisp_ccm_get_attr(int32_t arg1);
 char* tisp_ccm_set_attr(uint32_t a0, uint32_t a1);
+int32_t tisp_gsm_main_init(void);
 int32_t tisp_gsm_sec_init(void);
-int32_t tisp_gsm_sec_long_process_api(int32_t *arg1);
+int32_t tisp_gsm_single_get_hist(uintptr_t *ori);
+int32_t tisp_gsm_dual_get_hist(uintptr_t *ori, uint32_t sec);
+int32_t tisp_gsm_interrupt_hist(void);
+int32_t tisp_gsm_main_long_process_api(uintptr_t *ori);
+int32_t tisp_gsm_main_process(void);
+int32_t tisp_gsm_sec_long_process_api(uintptr_t *ori);
 int32_t tisp_gsm_sec_process(void);
 int32_t tisp_gsm_get_hist_bin(uint32_t channel, uint32_t dst);
 int32_t tisp_gsm_set_hist_bin(uint32_t channel, uint32_t src);
@@ -52051,6 +52049,8 @@ int64_t tisp_main_init(uintptr_t a0, uint32_t a1)
      * called it, so the block kept its hardware defaults (0x28=0x200, 0x40=0x22, 0x90=2, 0xa8=2) while the
      * vendor reads 0.  The deinit first frees the block of an earlier stream start.
      */
+    /* #1565: OEM tisp_main_init 0x1ee98 runs tisp_gsm_main_init (IRQ 7 + event 20 GSM histogram) right before it */
+    tisp_gsm_main_init();
     tisp_tstp_main_deinit();
     subret = tisp_tstp_main_init();
     if (subret && !ret)
@@ -72239,181 +72239,200 @@ char *tisp_ccm_set_attr(uint32_t vinum, uint32_t attr_addr)
 
 #line 117647
 
-/* OEM tisp_gsm_sec_init (ko 0x707ac) */
+/*
+ * GSM histogram (vendor tiziano-gsm.c, b311092b 0x70798..0x71254, openimp #1565).  The hardware has two 256-bin
+ * banks (main: ready 0x1b004, ack 0x1b000, RAM 0x501a0/0x501a8; sec: 0x1b044, 0x1b040, 0x501b0/0x501b8).  IRQ 7
+ * (tisp_gsm_interrupt_hist) reads the ready bank(s) into st{Main,Sec}GsmInterOri and pushes event 20 (channel 0) or
+ * 21 (channel 1); the event thread folds the 256 bins into five ranges at the edge bytes +0x414..+0x417, normalised to
+ * 0xffff, and publishes the table under the hist lock for tisp_gsm_get_hist_bin.
+ */
+
+/* OEM tisp_gsm_main_init (b311092b 0x70798) */
+int32_t tisp_gsm_main_init(void)
+{
+    pstMainGsmOri = (uintptr_t)stMainGsmInterOri;
+    system_irq_func_set(7, (int32_t)(uintptr_t)tisp_gsm_interrupt_hist);
+    tisp_event_set_cb(0, 20, (int32_t)(uintptr_t)tisp_gsm_main_process);
+    private_spin_lock_init(&main_gsm_slock_hist);
+    system_reg_write(0x1b020, 0x4080);
+    system_reg_write(0x1b060, 0x4080);
+    return 0;
+}
+
+/* OEM tisp_gsm_sec_init (b311092b 0x7083c) */
 int32_t tisp_gsm_sec_init(void)
 {
-    /* OEM 0x70838: pstSecGsmOri = &stSecGsmInterOri, register the sec GSM
-     * process as event 21 of channel 1, init sec_gsm_slock_hist.  The lift
-     * pointed pstSecGsmOri at isp_memopt, called the process function
-     * directly and zeroed isp_memopt as the "spinlock". */
     pstSecGsmOri = (uintptr_t)stSecGsmInterOri;
     tisp_event_set_cb(1, 21, (int32_t)(uintptr_t)tisp_gsm_sec_process);
     private_spin_lock_init(&sec_gsm_slock_hist);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000070e9c origin=fragment_seed original=tisp_gsm_sec_long_process_api */
-int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
+/* OEM tisp_gsm_single_get_hist (b311092b 0x70894): both banks ready -> one histogram, bin = main + sec */
+int32_t tisp_gsm_single_get_hist(uintptr_t *ori)
 {
-    int32_t var_48 = 0;
-    int32_t *data_b36ec = 0;
-    int32_t *data_b36f0 = 0;
-    int32_t *data_b36f4 = 0;
-    int32_t *data_b36f8 = 0;
-    int32_t *data_b36fc = 0;
-    uint32_t *data_b3700;
-    uint32_t *data_b3701;
-    uint32_t *data_b3702;
-    uint32_t *data_b3703;
-    int32_t *a0;
-    int32_t *v0_1;
-    int32_t *a0_1;
-    int32_t a2_2;
-    int32_t *v1_1;
-    int32_t a2_3;
-    int32_t a1_6;
-    int32_t *a2_4;
-    int32_t v1_2;
-    int32_t s6_2;
-    int32_t s6_3;
-    int32_t *i;
-    int32_t *v0_7;
-    int32_t *v1_3;
-    int32_t a1_17;
-    int32_t *s7_1;
-    int32_t *v1;
-    int32_t a1_10;
-    int32_t a1_12;
-    int32_t a1_15;
-    int32_t a0_9;
-    int32_t s6_1_local;
+    uint32_t *bin = (uint32_t *)*ori;
+    int32_t ready;
+    int i;
 
-    /* First memcpy: copy arg1 to tisp_gsm_sec_hist (1024 bytes) */
-    memcpy(&tisp_gsm_sec_hist, arg1, 0x400);
+    if (system_reg_read(0x1b004) != 1)
+        return 1;
+    ready = system_reg_read(0x1b044);
+    if (ready != 1)
+        return ready;
+    system_reg_write(0x501a0, 0x201);
+    system_reg_write(0x501b0, 0x201);
+    for (i = 0; i < 256; i++) {
+        uint32_t m = (uint32_t)system_reg_read(0x501a8) & 0x3fffffU;
 
-    /* First spin_lock */
-    __private_spin_lock_irqsave(&sec_gsm_slock_hist, &var_48);
-
-    /* Second memcpy: copy from 0xb32e4 to data_b3700 (16 bytes) */
-    memcpy(&data_b3700, (void *)((char *)&tisp_gsm_sec_hist_last + 0x414), 0x10);
-
-    /* First spin_unlock */
-    private_spin_unlock_irqrestore((uintptr_t)&sec_gsm_slock_hist, (uintptr_t)(var_48));
-
-    /* Load data_b3700 value */
-    data_b3700 = (uintptr_t (*)())(uintptr_t)data_b3700;
-    v1 = data_b3700;
-
-    /* memset data_b36ec area to 0 (20 bytes) */
-    __builtin_memset(&data_b36ec, 0, 0x14);
-
-    /* First loop: accumulate from arg1[0..v1-1] into data_b36ec */
-    a0 = 0;
-    while (1) {
-        v0_1 = data_b36ec;
-        if ((uint32_t)a0 >= v1)
-            break;
-        a1_10 = arg1[(uintptr_t)a0];
-        a0 = (void *)(uintptr_t)((uintptr_t)a0 + (1));
-        data_b36ec = a1_10 + (uintptr_t)v0_1;
+        bin[i] = m + ((uint32_t)system_reg_read(0x501b8) & 0x3fffffU);
     }
-
-    /* Load data_b3701 value */
-    data_b3701 = (uintptr_t (*)())(uintptr_t)data_b3701;
-    a0_1 = data_b3701;
-
-    /* Second loop: accumulate from arg1[v1..a0_1-1] into data_b36f0 */
-    while (1) {
-        a2_2 = data_b36f0;
-        if ((uint32_t)v1 >= a0_1)
-            break;
-        a1_12 = arg1[(uintptr_t)v1];
-        v1 = (void *)(uintptr_t)((uintptr_t)v1 + (1));
-        data_b36f0 = a1_12 + a2_2;
-    }
-
-    /* Load data_b3702 value */
-    data_b3702 = (uintptr_t (*)())(uintptr_t)data_b3702;
-    v1_1 = data_b3702;
-
-    /* Third loop: accumulate from arg1[a0_1..v1_1-1] into data_b36f4 */
-    while (1) {
-        a2_3 = data_b36f4;
-        if ((uint32_t)a0_1 >= v1_1)
-            break;
-        a1_15 = arg1[(uintptr_t)a0_1];
-        a0_1 = (void *)(uintptr_t)((uintptr_t)a0_1 + (1));
-        data_b36f4 = a1_15 + a2_3;
-    }
-
-    /* Load data_b3703 value */
-    data_b3703 = (uintptr_t (*)())(uintptr_t)data_b3703;
-    a1_6 = data_b3703;
-
-    /* Fourth loop: accumulate from arg1[v1_1..a1_6-1] into data_b36f8 */
-    while (1) {
-        a2_4 = data_b36f8;
-        if ((uint32_t)v1_1 >= a1_6)
-            break;
-        a0_9 = arg1[(uintptr_t)v1_1];
-        v1_1 = (void *)(uintptr_t)((uintptr_t)v1_1 + (1));
-        data_b36f8 = a0_9 + (uintptr_t)a2_4;
-    }
-
-    /* Fifth loop (do-while): accumulate from arg1[a1_6..255] into data_b36fc */
-    v1_2 = 0;
-    do {
-        s6_1_local = arg1[a1_6 + v1_2];
-        v1_2 += 1;
-        s6_2 = s6_1_local + (uintptr_t)data_b36fc;
-        data_b36fc = (uintptr_t (*)())(uintptr_t)s6_2;
-    } while ((uint32_t)(a1_6 + v1_2) < 0x100);
-
-    /* Compute sum */
-    s6_3 = s6_2 + (uintptr_t)v0_1 + a2_2 + a2_3 + (uintptr_t)a2_4;
-
-    if (s6_3 != 0) {
-        s7_1 = &tisp_gsm_sec_hist;
-        for (i = 1; i != 5; ) {
-            v0_7 = 0;
-            v1_3 = 0;
-            a1_17 = 0;
-            fix_point_mult2(0, 0, 0, 0, 0, 0);
-            *(int32_t *)((char *)s7_1 + 0x404) = fix_point_div(0, a1_17, v0_7, v1_3, s6_3, 0);
-            i = (void *)(uintptr_t)((uintptr_t)i + (1));
-            s7_1 = (void *)(uintptr_t)((uintptr_t)s7_1 + (1));
-        }
-        data_b36ec = 0xffff - (uintptr_t)data_b36fc - ((uintptr_t)data_b36f0 + (uintptr_t)data_b36f4 + (uintptr_t)data_b36f8);
-    } else {
-        data_b36ec = 0xffff;
-        data_b36f0 = 0;
-        data_b36f4 = 0;
-        data_b36f8 = 0;
-        data_b36fc = 0;
-    }
-
-    /* Second spin_lock */
-    __private_spin_lock_irqsave(&sec_gsm_slock_hist, &var_48);
-
-    /* Copy tisp_gsm_sec_hist to tisp_gsm_sec_hist_last */
-    memcpy(&tisp_gsm_sec_hist_last, &tisp_gsm_sec_hist, 0x400);
-
-    /* Copy data_b36ec area to 0xb32d0 */
-    memcpy((void *)((char *)&tisp_gsm_sec_hist_last + 0x400), &data_b36ec, 0x14);
-
-    /* Second spin_unlock and return */
-    return private_spin_unlock_irqrestore((uintptr_t)&sec_gsm_slock_hist, (uintptr_t)(var_48));
+    system_reg_write(0x501a0, 0xff0202);
+    system_reg_write(0x501b0, 0xff0202);
+    system_reg_write(0x1b000, 1);
+    return system_reg_write(0x1b040, 1);
 }
 
-/* OEM tisp_gsm_sec_process (ko 0x71198) */
+/* OEM tisp_gsm_dual_get_hist (b311092b 0x709d8): one bank (sec = 0 main, else sec), bin = 2 * bank */
+int32_t tisp_gsm_dual_get_hist(uintptr_t *ori, uint32_t sec)
+{
+    uint32_t *bin = (uint32_t *)*ori;
+    uint32_t ack = sec ? 0x1b040 : 0x1b000;
+    uint32_t ram = sec ? 0x501b0 : 0x501a0;
+    int32_t ready;
+    int i;
+
+    ready = system_reg_read(ack + 4);
+    if (ready != 1)
+        return ready;
+    system_reg_write(ram, 0x201);
+    for (i = 0; i < 256; i++)
+        bin[i] = ((uint32_t)system_reg_read(ram + 8) & 0x3fffffU) << 1;
+    system_reg_write(ram, 0xff0202);
+    return system_reg_write(ack, 1);
+}
+
+/* OEM tisp_gsm_interrupt_hist (b311092b 0x70ae4): tisp_par_info + 456 == 1 is the single (summed) mode */
+int32_t tisp_gsm_interrupt_hist(void)
+{
+    uint32_t ev[12] = { 0 };
+    int32_t main_ready = system_reg_read(0x1b004);
+    int32_t sec_ready = system_reg_read(0x1b044);
+    uint32_t mode;
+
+    memcpy(&mode, tisp_par_info + 456, sizeof(mode));
+    if (mode == 1) {
+        if (main_ready == 1 && sec_ready == 1)
+            tisp_gsm_single_get_hist(&pstMainGsmOri);
+    } else if (main_ready == 1) {
+        tisp_gsm_dual_get_hist(&pstMainGsmOri, 0);
+    } else if (sec_ready == 1) {
+        tisp_gsm_dual_get_hist(&pstSecGsmOri, 1);
+    }
+
+    memcpy(&mode, tisp_par_info + 456, sizeof(mode));
+    if (mode == 1 || main_ready == 1) {
+        ev[2] = 20;
+        tisp_event_push(0, (uintptr_t)ev);
+    } else if (sec_ready == 1) {
+        ev[2] = 21;
+        tisp_event_push(1, (uintptr_t)ev);
+    }
+    return 2;
+}
+
+/*
+ * Both long_process_api: bins [0,e0) [e0,e1) [e1,e2) [e2,e3) [e3,256) of the 256-bin histogram are summed into
+ * range[0..4] (hist + 0x400), the edges e0..e3 are the bytes hist + 0x414..0x417.  A non-empty histogram scales
+ * range[1..4] to range * 0xffff / total and gives range[0] the rest; an empty one reads {0xffff, 0, 0, 0, 0}.
+ */
+static void t40_gsm_ranges(unsigned char *hist, const uint32_t *bin)
+{
+    uint32_t *range = (uint32_t *)(hist + 0x400);
+    const uint8_t *edge = hist + 0x414;
+    uint32_t i, k, total;
+
+    memset(range, 0, 5 * sizeof(*range));
+    for (i = 0; i < edge[0]; i++)
+        range[0] += bin[i];
+    for (i = edge[0]; i < edge[1]; i++)
+        range[1] += bin[i];
+    for (i = edge[1]; i < edge[2]; i++)
+        range[2] += bin[i];
+    for (i = edge[2]; i < edge[3]; i++)
+        range[3] += bin[i];
+    for (i = edge[3]; i < 256; i++)
+        range[4] += bin[i];
+
+    total = range[4] + range[0] + range[1] + range[2] + range[3];
+    if (total == 0) {
+        range[0] = 0xffff;
+        range[1] = range[2] = range[3] = range[4] = 0;
+        return;
+    }
+    for (k = 1; k < 5; k++) {
+        int64_t scaled = fix_point_mult2(0, 0, (int32_t)range[k], 0, 0xffff, 0);
+
+        range[k] = (uint32_t)fix_point_div(0, 0, (int32_t)(uint32_t)scaled, (int32_t)((uint64_t)scaled >> 32),
+                                           (int32_t)total, 0);
+    }
+    range[0] = 0xffff - range[4] - (range[1] + range[2] + range[3]);
+}
+
+/*
+ * The vendor copies 16 bytes from hist_last + 0x414 to hist + 0x414: 8 bytes past the end of both 0x41c-byte tables
+ * (b311092b: reads the next table, writes into tx_isp_core_driver / tisp_gsm_main_hist_last).  Only the 8 in-object
+ * bytes (edges + the two following bytes) are copied here.
+ */
+#define T40_GSM_EDGE_COPY 8U
+
+/* OEM tisp_gsm_main_long_process_api (b311092b 0x70c04) */
+int32_t tisp_gsm_main_long_process_api(uintptr_t *ori)
+{
+    uint32_t flags = 0;
+
+    memcpy(tisp_gsm_main_hist, (const void *)*ori, 0x400);
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&main_gsm_slock_hist, (uintptr_t)&flags);
+    memcpy(tisp_gsm_main_hist + 0x414, tisp_gsm_main_hist_last + 0x414, T40_GSM_EDGE_COPY);
+    private_spin_unlock_irqrestore((uintptr_t)&main_gsm_slock_hist, flags);
+
+    t40_gsm_ranges(tisp_gsm_main_hist, (const uint32_t *)*ori);
+
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&main_gsm_slock_hist, (uintptr_t)&flags);
+    memcpy(tisp_gsm_main_hist_last, tisp_gsm_main_hist, 0x400);
+    memcpy(tisp_gsm_main_hist_last + 0x400, tisp_gsm_main_hist + 0x400, 0x14);
+    return private_spin_unlock_irqrestore((uintptr_t)&main_gsm_slock_hist, flags);
+}
+
+/* OEM tisp_gsm_main_process (b311092b 0x70f00), event 20 of channel 0 */
+int32_t tisp_gsm_main_process(void)
+{
+    tisp_gsm_main_long_process_api(&pstMainGsmOri);
+    return 0;
+}
+
+/* OEM tisp_gsm_sec_long_process_api (b311092b 0x70f2c), the main one on the sec objects */
+int32_t tisp_gsm_sec_long_process_api(uintptr_t *ori)
+{
+    uint32_t flags = 0;
+
+    memcpy(tisp_gsm_sec_hist, (const void *)*ori, 0x400);
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&sec_gsm_slock_hist, (uintptr_t)&flags);
+    memcpy(tisp_gsm_sec_hist + 0x414, tisp_gsm_sec_hist_last + 0x414, T40_GSM_EDGE_COPY);
+    private_spin_unlock_irqrestore((uintptr_t)&sec_gsm_slock_hist, flags);
+
+    t40_gsm_ranges(tisp_gsm_sec_hist, (const uint32_t *)*ori);
+
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&sec_gsm_slock_hist, (uintptr_t)&flags);
+    memcpy(tisp_gsm_sec_hist_last, tisp_gsm_sec_hist, 0x400);
+    memcpy(tisp_gsm_sec_hist_last + 0x400, tisp_gsm_sec_hist + 0x400, 0x14);
+    return private_spin_unlock_irqrestore((uintptr_t)&sec_gsm_slock_hist, flags);
+}
+
+/* OEM tisp_gsm_sec_process (b311092b 0x71228), event 21 of channel 1 (the lift passed &isp_memopt) */
 int32_t tisp_gsm_sec_process(void)
 {
-    uintptr_t *ret_unused = 0;
-
-    ret_unused = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gsm_sec_long_process_api)(&isp_memopt);
-
-    ret_unused = 0;
-
+    tisp_gsm_sec_long_process_api(&pstSecGsmOri);
     return 0;
 }
 

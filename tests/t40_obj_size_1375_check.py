@@ -40,6 +40,7 @@ VENDOR = {
     "pstSecBcshOri": 288,
     "pstSecCcmOri": 104,
     "tispPollValue": 4,
+    "tisp_gsm_main_hist": 1052,
     "tisp_gsm_sec_hist": 1052,
     "tiziano_enable": 12,
     "tparams_day": 8,
