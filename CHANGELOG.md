@@ -49,6 +49,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   fix #1597 did the same). The vendor has no V4L2 bridge.
 - `tests/check_t41_v4l2_lock_1604.sh` (`t41_v4l2_lock_1604_check`, new): source guard, 6 mutants.
 
+## 2026-12-20: T40 tx_isp_vic_index_cal like stock (openimp #1605, oracle-tested, .184 proof owed)
+
+- `driver/t40/tx_isp_t40_recovered.c` `tx_isp_vic_index_cal`: was an identity map (selector[idx] = idx, mux[idx] = idx,
+  idx >= 3 -> 0).  Now the stock branch table (tx-isp-t40.ko b311092b 0xb68..0xd80): count of channels with sync flag
+  (+564) 1 and sensor attr (+0x148 + ch * 0x60) +20 == 1 / byte +40 == 1 (>= 2: stock error print), slot by the
+  dual-control mirror (+788) 1 / 2 / 3 (other: stock error print, slot 0), mux 0 or 2, selector[slot] = idx, returns
+  the slot.  A NULL sensor attr (stock oopses) counts as no match; a NULL device returns 0 as before.
+- Binary oracle (oracle_auto, 300 cases): 299 equal, the 1 other is the NULL device (stock faults at +0x234).
+  `tests/check_t40_vic_index_cal_1605.sh` (`t40_vic_index_cal_1605_check`): host run over mirror x sync x attr x idx
+  (3840 cases) against the stock table, 7 mutants; the old identity map fails it.
+- Live effect: slot and mux now follow the sensor attrs (single sensor in mirror 1: slot 1, mux 2 like stock); the
+  two-sensor Eufy .184 stream proof (main + sub picture) is owed before release.
+
 ## 2026-12-20: T40 VIC device fields at the stock offsets (openimp #1535, host-tested)
 
 - `driver/t40/tx_isp_t40_recovered.c` `struct t40_vic_device`: the fields from +588 on sat 24 bytes below the stock ones.

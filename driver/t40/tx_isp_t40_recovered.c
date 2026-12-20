@@ -29767,37 +29767,65 @@ int32_t* pop_buffer_fifo(uintptr_t link)
     return (int32_t *)node;
 }
 
-/* OEM tx_isp_vic_index_cal (kernel-tree port; the unreachable lifted body was removed, #539) */
+/*
+ * OEM tx_isp_vic_index_cal (stock tx-isp-t40.ko b311092b 0xb68..0xd80, openimp #1605): s0 = channels whose sync
+ * flag (+564 + ch * 4) is 1 and whose sensor attr (+0x148 + ch * 0x60) has +20 == 1 and byte +40 == 1 (s0 >= 2:
+ * error line 147).  The dual-control mirror (+788) picks the slot: 1: s0 != 0; 2: by the attr of channel idx
+ * (s0 == 0: +20 != 1, else +20 == 1 && +40 == 1); mux (idx == slot) ? 0 : 2.  3: attr +20 == 1 && +40 == 0 ->
+ * slot 0, mux (idx == 0) ? 0 : 2, else slot idx, mux 0.  Other: error line 187, slot 0, mux 0.  Stores
+ * selector[slot] = idx (+588), mux[slot] (+624) and returns the slot.  A NULL attr (stock oopses) counts as no match.
+ */
+static int t40_vic_attr_is(uintptr_t vic, uint32_t ch, uint32_t b40)
+{
+    uintptr_t attr = *(uint32_t *)(vic + 0x148 + ch * 0x60);
+
+    return attr && *(uint32_t *)(attr + 20) == 1 && *(uint8_t *)(attr + 40) == b40;
+}
+
 int64_t tx_isp_vic_index_cal(uintptr_t vic_addr, uint32_t index_arg)
 {
-    static unsigned int log_count;
-    uint32_t idx = index_arg;
-    uint32_t vic_idx = idx;
+    uint32_t idx = index_arg, mux[3] = { 0, 0, 0 }, slot, ch;
+    int s0 = 0;
+    uintptr_t attr;
 
-    if (idx >= 3) {
-        printk(KERN_WARNING
-               "tx_isp_t40_recovered: vic index %u out of range, forcing 0\n",
-               idx);
-        vic_idx = 0;
+    if (!vic_addr)
+        return 0;
+    for (ch = 0; ch < 3; ch++)
+        if (*(uint32_t *)(vic_addr + 564 + ch * 4) == 1 && t40_vic_attr_is(vic_addr, ch, 1))
+            s0++;
+    if (s0 >= 2)
+        isp_printf(2, "[%s %d] [ %s:%d ] Sensor data interface Error\n ",
+                   "tx_isp_vic_index_cal", 147, "tx_isp_vic_index_cal", 147);
+    switch (*(uint32_t *)(vic_addr + REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET)) {
+    case 1:
+        slot = s0 != 0;
+        mux[slot] = idx == slot ? 0 : 2;
+        break;
+    case 2:
+        attr = *(uint32_t *)(vic_addr + 0x148 + idx * 0x60);
+        if (s0 == 0)
+            slot = !(attr && *(uint32_t *)(attr + 20) == 1);
+        else
+            slot = t40_vic_attr_is(vic_addr, idx, 1);
+        mux[slot] = idx == slot ? 0 : 2;
+        break;
+    case 3:
+        if (t40_vic_attr_is(vic_addr, idx, 0)) {
+            slot = 0;
+            mux[0] = idx == 0 ? 0 : 2;
+        } else {
+            slot = idx;                 /* stock: mux 0 (its local array is zeroed, also for slot 2) */
+        }
+        break;
+    default:
+        isp_printf(2, "[%s %d] [ %s:%d ] Can not support this sensor num!!!\n",
+                   "tx_isp_vic_index_cal", 187, "tx_isp_vic_index_cal", 187);
+        slot = 0;
+        break;
     }
-
-    if (vic_addr) {
-        *(uint32_t *)((char *)vic_addr + REGTRACE_VIC_INDEX_OFFSET +
-                      (vic_idx * sizeof(uint32_t))) = idx;
-        *(uint32_t *)((char *)vic_addr + REGTRACE_VIC_MAPPED_INDEX_OFFSET +
-                      (vic_idx * sizeof(uint32_t))) = vic_idx;
-    }
-
-    if (log_count < 8) {
-        printk(KERN_INFO
-               "tx_isp_t40_recovered: vic index map requested=%u mapped=%u vic=%p\n",
-               idx, vic_idx, (void *)vic_addr);
-    } else if (log_count == 8) {
-        printk(KERN_INFO
-               "tx_isp_t40_recovered: vic index map logging suppressed\n");
-    }
-    log_count++;
-    return vic_idx;
+    *(uint32_t *)(vic_addr + REGTRACE_VIC_INDEX_OFFSET + slot * 4) = idx;
+    *(uint32_t *)(vic_addr + REGTRACE_VIC_CTRL_WORD_OFFSET + slot * 4) = slot < 3 ? mux[slot] : 0;
+    return slot;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000cf0 origin=fragment_seed original=ispvic_frame_channel_qbuf */
