@@ -11,6 +11,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/lifted_hilo_1407_allow.txt`: 56 stale entries dropped (sites fixed or functions removed, e.g. the lifted T40
   ADR `Tiziano_adr_fpga` / `func_map_y_filter_sp`, #539). `tests/check_lifted_hilo_1407.py` now also fails on a stale
   entry (allowed count above the real one), with a mutant for it. Host-only, no driver code changed.
+## 2026-12-20: T10 on Linux 7.x natively, no firmware patch set (openimp #1616)
+
+- `driver/t10/Kbuild`: on `VERSION >= 5` the T10 builds the T20 7.x platform layer like `driver/t20/Kbuild`
+  (`CONFIG_SOC_T10` + `TX_ISP_T20_K7`, `driver/t20/tx_isp_t20_k7.h`, the SDK's 7.x T20 tree with its T10 branches and
+  the `ingenic,t10-isp` node); new thin wrappers `sdk/platform.c`, `sdk/jz-proc.c`, `tx_isp_t10_v4l2.c`.  The 3.10
+  include lines moved into the else branch unchanged: the 3.10 tx-isp-t10.ko is byte-identical to origin/next
+  (`KCFLAGS=-D__LINE__=0`, thingino 3.10.14 T10 kernel + SDK fb8d2ee).  Channel limits on 7.x preprocessed equal to
+  the 3.10 build (input/FR 1280x960, DS1 640x640, no CSI, no DS2).  Replaces the thingino patch sets
+  `package/open-tx-isp/t10-7.x` and `t20-7.x` (built on the old pin 18601ae).
+- `driver/t20/tx_isp_t20_v4l2.c` (7.x only): per-sensor vendor apply delays; jxh42 takes integration 2, again 1,
+  dgain 1 (Ingenic SDK `sensor/t10/jxh42.c` sensor_attr), every other sensor keeps 2/2/0 (jxf23 unchanged).
+- `tests/check_t10_k7_1616.sh` (`t10_k7_1616_check`): Kbuild 7.x block, 3.10 includes kept, wrappers, jxh42
+  delays; 12 mutants.
 
 ## 2026-12-20: T10/T20 firmware unit without -Wreturn-type errors (openimp #1603)
 

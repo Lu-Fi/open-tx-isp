@@ -59,11 +59,40 @@ ccflags-y += -DTX_ISP_T10
 ccflags-y += -DCONFIG_ISP_MODULE_USE_MMAP
 ccflags-y += -I$(src)/../include
 ccflags-y += -I$(src)/../t20/sdk/source/apical-isp
+# Linux 7.x (mainline): the T20 7.x platform layer of driver/t20/Kbuild built
+# for the T10 (it already runs the T20 sources): the SDK's 7.x T20 tree
+# (external/ingenic-sdk/7.x/isp/t20, CONFIG_SOC_T10 picks its T10 branches and
+# the "ingenic,t10-isp" device tree node), the 7.x API map
+# driver/t20/tx_isp_t20_k7.h, /proc/jz and the V4L2 sensor bridge.  The
+# SDK's 7.x tx-isp-common.h gives the T10 the channel limits the 3.10 build
+# uses (its 3.10 tx-isp-common.h overrides the kernel's mach/tx_isp.h: input
+# and FR 1280x960, DS1 640x640, no CSI, no DS2).  The 3.10 build is unchanged.
+ifeq ($(shell [ $(VERSION) -ge 5 ] && echo y),y)
+TX_ISP_T10_SDK := $(src)/../../external/ingenic-sdk/7.x
+tx-isp-t10-objs += \
+	sdk/platform.o \
+	sdk/jz-proc.o \
+	tx_isp_t10_v4l2.o
+ccflags-y += -DCONFIG_SOC_T10 -DTX_ISP_T20_K7
+ccflags-y += -include $(src)/../t20/tx_isp_t20_k7.h
+ccflags-y += -I$(TX_ISP_T10_SDK)/isp/t20/compat
+ccflags-y += -I$(TX_ISP_T10_SDK)/sensor-src
+# 7.x-only units without -w, as on the T20 (openimp #1599)
+CFLAGS_REMOVE_tx_isp_t10_v4l2.o += -w
+CFLAGS_REMOVE_sdk/platform.o += -w
+CFLAGS_tx_isp_t10_v4l2.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
+CFLAGS_sdk/platform.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
+ccflags-y += -I$(TX_ISP_T10_SDK)/isp/t20
+ccflags-y += -I$(TX_ISP_T10_SDK)/isp/t20/apical-isp
+ccflags-y += -I$(TX_ISP_T10_SDK)/isp/t20/include
+ccflags-y += -I$(TX_ISP_T10_SDK)/sensor-src/include
+else
 ccflags-y += -I$(src)/../../external/ingenic-sdk/include
 ccflags-y += -I$(src)/../../external/ingenic-sdk/3.10.14/isp/t10
 ccflags-y += -I$(src)/../../external/ingenic-sdk/3.10.14/isp/t10/apical-isp
 ccflags-y += -I$(src)/../../external/ingenic-sdk/3.10.14/isp/t10/include
 ccflags-y += -I$(src)/../../external/ingenic-sdk/3.10.14/sensor-src/include
+endif
 # memory: all units build at the kernel default (-Os).  The recovered
 # firmware unit (driver/t20/tx_isp_t20_firmware.c) used to need -O0; the
 # spots that relied on it are fixed and tests/t20_fw checks -O0 vs -Os

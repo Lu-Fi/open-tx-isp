@@ -72,6 +72,22 @@ make -C "$KDIR" M="$(pwd)/driver/t10" \
 
 Expected artifact: `driver/t10/tx-isp-t10.ko`.
 
+### Linux 7.x (mainline, ingenic-7.4)
+
+The same sources build for the mainline T10 kernel (Kbuild: `VERSION >= 5`,
+openimp #1616), with the T20 7.x platform layer (see `driver/t20/README.md`):
+`CONFIG_SOC_T10` + `TX_ISP_T20_K7`, the API map `driver/t20/tx_isp_t20_k7.h`,
+the SDK's 7.x T20 tree (`external/ingenic-sdk/7.x/isp/t20`, its T10 branches
+and the `ingenic,t10-isp` device tree node in `platform.c`), and thin T10
+wrappers `sdk/platform.c`, `sdk/jz-proc.c` and `tx_isp_t10_v4l2.c` (the V4L2
+sensor bridge; the JXH42 keeps its vendor apply delays: integration 2,
+again 1, dgain 1 from the SDK's `sensor/t10/jxh42.c`).  No firmware patch set.
+
+The channel limits stay those of the 3.10 build: there the SDK's
+`tx-isp-common.h` T10 branch overrides the kernel's `mach/tx_isp.h`
+(preprocessed: input and FR 1280x960, DS1 640x640, no CSI, no DS2), and the
+SDK's 7.x `tx-isp-common.h` has the same values.
+
 The August 30, 2026 clean-build checkpoint is ELF32 little-endian MIPS32 R1,
 has Linux 3.10.14 vermagic, and has SHA-256
 `e38c95053f9f1e722a1ad58f77f296ed49498bfce82a39f989556bf7bce59b0b`.

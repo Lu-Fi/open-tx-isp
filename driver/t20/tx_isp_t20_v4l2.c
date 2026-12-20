@@ -48,6 +48,33 @@ static u32 shim_exp2_q10(u32 log2_q16)
 /* frames between a gain/exposure write and its effect, as the vendor DVP drivers */
 #define TX_ISP_T20_V4L2_APPLY_DELAY	2
 
+/*
+ * Sensors whose vendor driver uses other apply delays than the default (2, 2, 0).
+ * jxh42 (T10): Ingenic SDK sensor/t10/jxh42.c sensor_attr: integration 2, again 1, dgain 1.
+ */
+static const struct {
+	const char *name;
+	u8 it, again, dgain;
+} tx_isp_t20_v4l2_delays[] = {
+	{ "jxh42", 2, 1, 1 },
+};
+
+static void tx_isp_t20_v4l2_fill_delays(struct tx_isp_sensor_attribute *attr)
+{
+	unsigned int i;
+
+	attr->integration_time_apply_delay = TX_ISP_T20_V4L2_APPLY_DELAY;
+	attr->again_apply_delay = TX_ISP_T20_V4L2_APPLY_DELAY;
+	attr->dgain_apply_delay = 0;
+	for (i = 0; i < ARRAY_SIZE(tx_isp_t20_v4l2_delays); i++) {
+		if (strcmp(attr->name, tx_isp_t20_v4l2_delays[i].name))
+			continue;
+		attr->integration_time_apply_delay = tx_isp_t20_v4l2_delays[i].it;
+		attr->again_apply_delay = tx_isp_t20_v4l2_delays[i].again;
+		attr->dgain_apply_delay = tx_isp_t20_v4l2_delays[i].dgain;
+	}
+}
+
 struct tx_isp_t20_v4l2 {
 	struct tx_isp_sensor sensor;	/* the ISP's view; its sd is ours */
 	struct shim_core core;
@@ -283,9 +310,7 @@ static int tx_isp_t20_v4l2_fill_attr(struct tx_isp_t20_v4l2 *b)
 	attr->cbus_device = c->client->addr;
 	attr->max_again = c->gain_log2[c->n_gains - 1];
 	attr->max_dgain = 0;
-	attr->integration_time_apply_delay = TX_ISP_T20_V4L2_APPLY_DELAY;
-	attr->again_apply_delay = TX_ISP_T20_V4L2_APPLY_DELAY;
-	attr->dgain_apply_delay = 0;
+	tx_isp_t20_v4l2_fill_delays(attr);
 	attr->sensor_ctrl.alloc_again = tx_isp_t20_v4l2_alloc_again;
 	attr->sensor_ctrl.alloc_dgain = tx_isp_t20_v4l2_alloc_dgain;
 

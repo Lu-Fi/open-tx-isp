@@ -94,7 +94,9 @@ the build (thingino links it from the ingenic-sdk package):
   node with an endpoint) through the SDK's `7.x/sensor-src/v4l2-shim-core.h`
   when the streamer registers that sensor: no sensor module, any V4L2
   sensor driver with exposure, analogue gain (linear, 1024 = 1x), h/vblank
-  and pixel rate controls.
+  and pixel rate controls.  Apply delays are the vendor DVP drivers' 2/2/0;
+  sensors whose vendor driver differs carry their values in a small table
+  (jxh42 on the T10: 2/1/1, openimp #1616).
 
 The 3.10 module stays the same: built with `KCFLAGS=-D__LINE__=0` before
 and after the 7.x port, the 3.10 T20 and T10 modules are byte-identical.
