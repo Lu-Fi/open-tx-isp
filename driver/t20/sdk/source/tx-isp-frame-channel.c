@@ -322,6 +322,10 @@ static int frame_channel_vb2_start_streaming(struct vb2_queue *vq, unsigned int 
 		ret = -EBUSY;
 		goto refused;
 	}
+#ifdef TX_ISP_T20_K7
+	/* stop_streaming() completed all LISTEN_BUF waiters: count afresh */
+	reinit_completion(&vdev->comp);
+#endif
 	ioctl.dir = TX_ISP_PRIVATE_IOCTL_SET;
 	ioctl.cmd = TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_STREAM_ON;
 	ioctl.value = (int)vdev;
@@ -388,6 +392,10 @@ static int frame_channel_vb2_stop_streaming(struct vb2_queue *vq)
 		if (buf->vb.state == VB2_BUF_STATE_ACTIVE)
 			vb2_buffer_done(&buf->vb, VB2_BUF_STATE_ERROR);
 	}
+#ifdef TX_ISP_T20_K7
+	/* wake a LISTEN_BUF waiter: no frame comes any more (openimp #1599) */
+	complete_all(&vdev->comp);
+#endif
 	return ret;
 }
 
@@ -950,6 +958,14 @@ static inline long frame_channel_listen_buffer(frame_chan_vdev_t *vdev, void *ar
 #endif
 	/* -ERESTARTSYS value return to sdk */
 	ret = wait_for_completion_interruptible(&vdev->comp);
+#ifdef TX_ISP_T20_K7
+	/* woken by stop_streaming() or unregister (complete_all), not by a frame */
+	if (!ret && (atomic_read(&vdev->state) != TX_ISP_STATE_RUN ||
+		     READ_ONCE(vdev->comp.done) == UINT_MAX)) {
+		*(int *)arg = -1;
+		return -EPERM;
+	}
+#endif
 	if (ret < 0)
 		*(int *)arg = ret;
 	else
@@ -1326,6 +1342,10 @@ exit:
 
 void tx_isp_frame_channel_device_unregister(frame_chan_vdev_t *vdev)
 {
+#ifdef TX_ISP_T20_K7
+	/* a LISTEN_BUF waiter must not sleep on a channel that goes away (openimp #1599) */
+	complete_all(&vdev->comp);
+#endif
 	video_unregister_device(vdev->video);
 	vb2_queue_release(&vdev->vbq);
 	clear_bitmap(vdev->index);

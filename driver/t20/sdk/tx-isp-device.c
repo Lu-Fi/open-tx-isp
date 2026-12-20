@@ -40,6 +40,10 @@ int __init init_module(void)
 	ret = tx_isp_sinfo_init();
 	if (ret) {
 		tx_isp_exit();
+#ifdef TX_ISP_T20_K7
+		/* the sinfo may have created /proc/jz (openimp #1599) */
+		jz_proc_cleanup();
+#endif
 		return ret;
 	}
 
@@ -47,6 +51,9 @@ int __init init_module(void)
 	if (ret) {
 		tx_isp_sinfo_exit();
 		tx_isp_exit();
+#ifdef TX_ISP_T20_K7
+		jz_proc_cleanup();
+#endif
 	}
 #ifdef TX_ISP_T20_K7
 	if (!ret) {

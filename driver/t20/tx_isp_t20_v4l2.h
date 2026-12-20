@@ -5,10 +5,14 @@
 
 #include <linux/types.h>
 
+struct device;
+struct module;
 struct v4l2_subdev;
 struct v4l2_tx_isp_sensor_register_info;
 
-struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_register_info *info);
+struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_register_info *info,
+					       struct device *isp);
+struct module *tx_isp_t20_v4l2_sensor_owner(struct v4l2_subdev *sd);
 void tx_isp_t20_v4l2_sensor_put(struct v4l2_subdev *sd);
 bool tx_isp_t20_v4l2_sensor_is_bridge(struct v4l2_subdev *sd);
 void tx_isp_t20_v4l2_sensor_publish(void);

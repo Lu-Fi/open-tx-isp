@@ -70,7 +70,7 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 		 * will not create a second client at its address, so the ISP
 		 * drives it through the bridge (tx_isp_t20_v4l2.c).
 		 */
-		sd = tx_isp_t20_v4l2_sensor_get(info);
+		sd = tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev);
 		if (IS_ERR(sd))
 			return -ISP_ERROR;
 		if (sd) {
@@ -230,7 +230,11 @@ static void tx_isp_video_in_drop_sensor(struct tx_isp_sensor *sensor)
 	owner = client->dev.driver ? client->dev.driver->owner : NULL;
 #ifdef TX_ISP_T20_K7
 	if (tx_isp_t20_v4l2_sensor_is_bridge(sd)) {
-		/* the client belongs to its V4L2 driver: drop only our subdev */
+		/*
+		 * the client belongs to its V4L2 driver: drop only our subdev;
+		 * the owner as pinned at bind time, the driver may be unbound
+		 */
+		owner = tx_isp_t20_v4l2_sensor_owner(sd);
 		v4l2_device_unregister_subdev(sd);
 		tx_isp_t20_v4l2_sensor_put(sd);
 		module_put(owner);

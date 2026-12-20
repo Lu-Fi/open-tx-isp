@@ -75,6 +75,13 @@ ccflags-y += -DCONFIG_SOC_T20 -DTX_ISP_T20_K7
 ccflags-y += -include $(src)/tx_isp_t20_k7.h
 ccflags-y += -I$(TX_ISP_T20_SDK)/isp/t20/compat
 ccflags-y += -I$(TX_ISP_T20_SDK)/sensor-src
+# The 7.x-only units build with warnings on: a module-wide -w (below) hid
+# kernel API signature mismatches (openimp #1599); these must stay clean.
+# 7.x kbuild keys per-file flags by the path below $(obj) (sdk/platform.o).
+CFLAGS_REMOVE_tx_isp_t20_v4l2.o += -w
+CFLAGS_REMOVE_sdk/platform.o += -w
+CFLAGS_tx_isp_t20_v4l2.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
+CFLAGS_sdk/platform.o += -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -Werror=return-type
 else
 TX_ISP_T20_SDK := $(src)/../../external/ingenic-sdk/3.10.14
 ccflags-y += -I$(src)/../../external/ingenic-sdk/include

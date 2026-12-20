@@ -19,6 +19,7 @@
 
 #include <linux/i2c.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/slab.h>
 #include <media/v4l2-device.h>
 #include <tx-isp-common.h>
@@ -50,10 +51,18 @@ static u32 shim_exp2_q10(u32 log2_q16)
 struct tx_isp_t20_v4l2 {
 	struct tx_isp_sensor sensor;	/* the ISP's view; its sd is ours */
 	struct shim_core core;
+	/*
+	 * ISP (consumer) -> sensor client (supplier): a sysfs unbind of the
+	 * V4L2 sensor driver unbinds the ISP first, so the bridge never uses
+	 * the controls that driver frees (openimp #1599).
+	 */
+	struct device_link *link;
 };
 
 /* the ISP asks one sensor at a time (alloc_again carries no sensor) */
 static struct tx_isp_t20_v4l2 *tx_isp_t20_v4l2_active;
+/* serialises sensor_get/put: two REGISTER_SENSOR ioctls must not both bind (openimp #1597) */
+static DEFINE_MUTEX(tx_isp_t20_v4l2_lock);
 
 static const struct v4l2_subdev_ops tx_isp_t20_v4l2_ops;
 
@@ -71,9 +80,17 @@ bool tx_isp_t20_v4l2_sensor_is_bridge(struct v4l2_subdev *sd)
 static unsigned int tx_isp_t20_v4l2_alloc_again(unsigned int isp_gain, unsigned char shift,
 						 unsigned int *sensor_again)
 {
-	struct shim_core *c = &tx_isp_t20_v4l2_active->core;
-	unsigned int t = shim_core_gain_token(c, isp_gain);
+	struct tx_isp_t20_v4l2 *b = READ_ONCE(tx_isp_t20_v4l2_active);
+	struct shim_core *c;
+	unsigned int t;
 
+	/* no bridge bound (before get, after put): gain token 0, log2 gain 0 (openimp #1597) */
+	if (!b) {
+		*sensor_again = 0;
+		return 0;
+	}
+	c = &b->core;
+	t = shim_core_gain_token(c, isp_gain);
 	*sensor_again = t;
 
 	return c->gain_log2[t];
@@ -297,7 +314,8 @@ static int tx_isp_t20_v4l2_fill_attr(struct tx_isp_t20_v4l2 *b)
  * return a subdev the ISP drives the vendor way.  NULL: no such client, the
  * ISP creates a vendor sensor client as on 3.10.
  */
-struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_register_info *info)
+struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_register_info *info,
+					       struct device *isp)
 {
 	struct shim_match m = { info->i2c.i2c_adapter_id, info->i2c.addr, NULL };
 	struct tx_isp_t20_v4l2 *b;
@@ -305,20 +323,26 @@ struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_r
 	bool dt_sensor;
 	int ret;
 
-	if (tx_isp_t20_v4l2_active)
-		return ERR_PTR(-EBUSY);
+	mutex_lock(&tx_isp_t20_v4l2_lock);
+	if (tx_isp_t20_v4l2_active) {
+		sd = ERR_PTR(-EBUSY);
+		goto out;
+	}
 
 	bus_for_each_dev(&i2c_bus_type, NULL, &m, shim_client_match);
+	sd = NULL;
 	if (!m.found)
-		return NULL;
+		goto out;
 	dt_sensor = m.found->of_node && shim_has_endpoint(m.found);
 	put_device(m.found);
 	if (!dt_sensor)
-		return NULL;
+		goto out;
 
 	b = kzalloc(sizeof(*b), GFP_KERNEL);
-	if (!b)
-		return ERR_PTR(-ENOMEM);
+	if (!b) {
+		sd = ERR_PTR(-ENOMEM);
+		goto out;
+	}
 
 	ret = shim_core_bind(&b->core, info->i2c.i2c_adapter_id, info->i2c.addr, NULL);
 	if (ret)
@@ -330,7 +354,12 @@ struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_r
 
 	tx_isp_t20_v4l2_fill_video(b);
 	b->sensor.video.attr = &b->sensor.attr;
-	tx_isp_t20_v4l2_active = b;
+	if (isp) {
+		b->link = device_link_add(isp, &b->core.client->dev, 0);
+		if (!b->link)
+			dev_warn(&b->core.client->dev, "no device link to the ISP\n");
+	}
+	WRITE_ONCE(tx_isp_t20_v4l2_active, b);
 	tx_isp_t20_v4l2_refresh_attr(b);
 
 	sd = &b->sensor.sd;
@@ -352,14 +381,16 @@ struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_r
 		(b->core.gain_q10[b->core.n_gains - 1] % 1024) * 1000 / 1024,
 		b->core.exposure->minimum, b->core.exposure->maximum,
 		b->core.fps >> 16);
-
-	return sd;
+	goto out;
 
 err_unbind:
 	shim_core_unbind(&b->core);
 err_free:
 	kfree(b);
-	return ERR_PTR(ret);
+	sd = ERR_PTR(ret);
+out:
+	mutex_unlock(&tx_isp_t20_v4l2_lock);
+	return sd;
 }
 
 /*
@@ -398,6 +429,16 @@ void tx_isp_t20_v4l2_sensor_unpublish(void)
 	tx_isp_t20_v4l2_published = false;
 }
 
+/*
+ * The V4L2 driver module the bridge pinned at bind time: client->dev.driver
+ * is NULL after a sysfs unbind, so the ISP must not read the owner there
+ * when it drops its own reference (openimp #1599).
+ */
+struct module *tx_isp_t20_v4l2_sensor_owner(struct v4l2_subdev *sd)
+{
+	return tx_isp_t20_v4l2_sensor_is_bridge(sd) ? to_bridge(sd)->core.owner : NULL;
+}
+
 /* undo tx_isp_t20_v4l2_sensor_get(); the ISP has unregistered the subdev */
 void tx_isp_t20_v4l2_sensor_put(struct v4l2_subdev *sd)
 {
@@ -406,8 +447,12 @@ void tx_isp_t20_v4l2_sensor_put(struct v4l2_subdev *sd)
 	if (!tx_isp_t20_v4l2_sensor_is_bridge(sd))
 		return;
 	b = to_bridge(sd);
-	shim_core_unbind(&b->core);
+	mutex_lock(&tx_isp_t20_v4l2_lock);
 	if (tx_isp_t20_v4l2_active == b)
-		tx_isp_t20_v4l2_active = NULL;
+		WRITE_ONCE(tx_isp_t20_v4l2_active, NULL);
+	shim_core_unbind(&b->core);
+	if (b->link)
+		device_link_del(b->link);
+	mutex_unlock(&tx_isp_t20_v4l2_lock);
 	kfree(b);
 }
