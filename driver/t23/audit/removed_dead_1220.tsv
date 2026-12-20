@@ -1,0 +1,5 @@
+# Removed dead lifted T23 code, 2026-12-20 (openimp #1467). Columns: function, stock tx-isp-t23.ko address, removed lines.
+# Stock caller tisp_switch_bin (s_ctrl 0x8000185) is live; ours runs regtrace_t23_switch_bin_prepare / _commit instead, so the
+# lifted copy had no caller in any build variant (not linked, no symbol in the object); only tests/lifted_ptr_scale_baseline.txt named it.
+# Restore: git show <commit>^:driver/t23/tx_isp_t23_core.c
+tisp_core_switch_bin	0x17b0c	tx_isp_t23_core.c 37626-37850 (+ prototype 24359)

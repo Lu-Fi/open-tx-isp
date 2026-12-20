@@ -7,6 +7,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-20: T23 MSCA attribute guards documented as beyond vendor (openimp #1461, user OK)
 
 - `docs/BEYOND_VENDOR.md`: the -EINVAL guards of `tisp_channel_main_attr_set` (channel >= 3, NULL attr) and `tisp_msca_para_calc` (channel >= 3, zero fcrop / scale size) are kept beyond the vendor (stock 0x1688c / 0x1880c / 0x18820 have no checks: NULL dereference, out-of-slot write, divide by zero). No code change; the NULL-config return of `tisp_msca_para_calc` is -1 like stock since 610cfd5d6.
+## 2026-12-20: T23 dead-code: lifted tisp_core_switch_bin removed (openimp #1467)
+
+- `driver/t23/tx_isp_t23_core.c`: the lifted `tisp_core_switch_bin` (stock 0x17b0c, 224 lines) had no caller: our `tisp_switch_bin` runs the two-step `regtrace_t23_switch_bin_prepare` / `_commit` instead of the stock function. Not linked before (no symbol), object unchanged. List `driver/t23/audit/removed_dead_1220.tsv`; its two `tests/lifted_ptr_scale_baseline.txt` rows dropped.
 
 ## 2026-12-20: T23 lift oracles and the T40 lock-path scan run in the default check (openimp #1564, host-tested)
 
