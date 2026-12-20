@@ -11,6 +11,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t23_lift_1539_check`: builds `T23_CORE_O` and runs `oracle_t23_vin_1539.py` / `oracle_t23_mdma_1522.py` (Unicorn, vendor vs ours) by default; `--mutate` adds one behaviour mutant (vic_mdma bank copy dropped) that the mdma oracle must kill.
 - `tools/t40_lockpath.py`: lock/unlock calls are found by register data flow from the `%lo` relocation to the `jalr` / tail-call `jr` (was: the next jalr after the `lui` or `addiu`, which marked unrelated calls); on the current object 65 locking functions, 2 PATH (`__private_spin_lock_irqsave` by design, `Tzn_Msca_Shd_osd` busy return as stock), both also PATH in the stock ko (the old scan reported 8, 4 of them false).
 - `t40_lockpath_1564_check` (new, in `check` and `ORACLES`): every lock-held exit in our T40 object must exist in the stock ko too; mutants: a lock-leaking and a balanced test function (PATH / OK) and the gate fails on the leak.
+## 2026-12-20: T23 tisp_msca_para_calc returns -1 for a NULL config like stock (openimp #1461, host-tested)
+
+- `driver/t23/tx_isp_t23_core.c` `tisp_msca_para_calc`: a NULL `cfg` returns -1 like the stock module (tx-isp-t23.ko 0x187f8 `beqz a2` with `li v0,-1` in the slot), was -EINVAL. The live caller `tisp_msca_chx_cfg_load` checks `cfg` before, so no live path changes. The other guards (channel >= 3, zero sizes; `tisp_channel_main_attr_set` channel / NULL attr) are beyond the vendor (stock divides by zero / dereferences) and wait for a decision in #1461. check-soc t23: 895 SAME, DIFF only tisp_msca_para_calc and its inlining caller tisp_msca_chx_cfg_load.
 
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)
 

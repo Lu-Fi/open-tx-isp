@@ -38090,7 +38090,9 @@ int32_t tisp_msca_para_calc(uint32_t unused, uint32_t channel,
 
     (void)unused;
     channel &= 0xffU;
-    if (!cfg || channel >= 3)
+    if (!cfg)
+        return -1;      /* stock 0x187f8: beqz a2 -> li v0,-1 */
+    if (channel >= 3)
         return -EINVAL;
 
     if (channel == 0)
