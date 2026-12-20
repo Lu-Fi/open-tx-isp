@@ -24476,7 +24476,22 @@ int32_t apical_loop_buffer_write_u8(int32_t *buf, int32_t offset, uint8_t val)
  * accesses to the ISP register file; 1 and 2 byte writes are a read-modify-
  * write of the containing 32 bit word.  Other sizes use the 32 bit access.
  */
-uint32_t APICAL_READ_16(uint32_t addr);
+/* OEM APICAL_READ_16 (ko 0x1f360, 28 insns, no calls); the same split as
+ * APICAL_READ_8: ISP registers below 0x1ffff, else the ext system memory. */
+uint32_t APICAL_READ_16(uint32_t addr)
+{
+	uint32_t off;
+
+	if (addr < 0x1ffff)
+		return system_isp_read_16(addr);
+
+	off = addr - 0x40100u;
+	if (off > sizeof(apical_ext_sytem_mem) - sizeof(uint16_t))
+		return 0;
+
+	return (uint32_t)apical_ext_sytem_mem[off] |
+	       ((uint32_t)apical_ext_sytem_mem[off + 1] << 8);
+}
 
 /* OEM isp_io_write_sample (ko 0x1e1f0) */
 int32_t isp_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t value,

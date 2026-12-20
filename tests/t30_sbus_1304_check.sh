@@ -24,7 +24,9 @@ int32_t system_hw_interrupts_disable(void) { irq_dis++; return 0; }
 int32_t system_hw_interrupts_enable(void) { irq_en++; return 0; }
 int32_t APICAL_READ_32(int32_t a) { return reg[a / 4]; }
 uint32_t APICAL_READ_8(uint32_t a) { return (reg[a / 4] >> ((a & 3) * 8)) & 0xff; }
-uint32_t APICAL_READ_16(uint32_t a) { return (reg[a / 4] >> ((a & 2) * 8)) & 0xffff; }
+/* APICAL_READ_16 is the real one from the cut (openimp #1601: a mock here hid its missing body) */
+static unsigned char apical_ext_sytem_mem[248];
+uint16_t system_isp_read_16(uint32_t a) { return (reg[a / 4] >> ((a & 2) * 8)) & 0xffff; }
 int32_t APICAL_WRITE_32(int32_t a, uint32_t v) { reg[a / 4] = v; return 0; }
 #include "fn.inc"
 int main(void)
@@ -43,6 +45,8 @@ int main(void)
 	isp_io_write_sample(&b, 4, 0x01020304, 4); assert(reg[1] == 0x01020304);
 	assert(isp_io_read_sample(&b, 4, 4) == 0x01020304);
 	assert(isp_io_read_sample(&b, 6, 2) == 0x0102);
+	apical_ext_sytem_mem[2] = 0x34; apical_ext_sytem_mem[3] = 0x12;
+	assert(APICAL_READ_16(0x40102) == 0x1234 && APICAL_READ_16(0x40100 + 247) == 0);
 	assert(isp_io_read_sample(&b, 5, 1) == 0x03);
 	assert(isp_io_read_sample(&b, 5, 2) == -1 && isp_io_read_sample(&b, 6, 4) == -1);
 	/* i2c: stubs write nothing, so the read value is the address bytes + length rule */
