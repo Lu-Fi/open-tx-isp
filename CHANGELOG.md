@@ -14,6 +14,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-20: T23 tisp_msca_para_calc returns -1 for a NULL config like stock (openimp #1461, host-tested)
 
 - `driver/t23/tx_isp_t23_core.c` `tisp_msca_para_calc`: a NULL `cfg` returns -1 like the stock module (tx-isp-t23.ko 0x187f8 `beqz a2` with `li v0,-1` in the slot), was -EINVAL. The live caller `tisp_msca_chx_cfg_load` checks `cfg` before, so no live path changes. The other guards (channel >= 3, zero sizes; `tisp_channel_main_attr_set` channel / NULL attr) are beyond the vendor (stock divides by zero / dereferences) and wait for a decision in #1461. check-soc t23: 895 SAME, DIFF only tisp_msca_para_calc and its inlining caller tisp_msca_chx_cfg_load.
+## 2026-12-20: T10/T20 T20FW bring-up prints compiled out by default (openimp #1583, host-tested)
+
+- `driver/t20/tx_isp_t20_firmware.c` (also the T10 build): the 50 `printk(KERN_INFO "T20FW ...")` progress lines (load_sequence, fw_init, isp_init switches/process, mesh_reload, switch_wdr, general_wdr, dis_init, 0x2108 bus writes) go through `t20fw_trace()`: compiled out with `TX_ISP_NO_TRACE` (default), behind `t20_trace_events` in `TX_ISP_TRACE=y` builds. The vendor prints none; a T20 stream start printed 195 dmesg lines. The `KERN_ERR` selftest line stays. Object compare (T20 -Os and T10-style -O0, same flags as the build): only the 14 functions that held those prints change; all other functions SAME (modulo `.rodata` string offsets).
 
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)
 

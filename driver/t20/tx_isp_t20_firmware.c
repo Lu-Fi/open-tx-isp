@@ -692,6 +692,9 @@ static unsigned int t20_awb_ev[20], t20_awb_irq4, t20_awb_switch[12];
 module_param(t20_trace_events, int, 0644);
 MODULE_PARM_DESC(t20_trace_events, "trace T20 firmware event dispatch");
 #endif
+/* T20FW bring-up progress lines (stream start, mesh/WDR reload): the vendor
+ * prints none; compiled out with TX_ISP_NO_TRACE, else behind t20_trace_events. */
+#define t20fw_trace(...) do { if (t20_trace_events) printk(KERN_INFO __VA_ARGS__); } while (0)
 static unsigned int t20_fsm_irq_allow_mask = 0xff;
 module_param(t20_fsm_irq_allow_mask, uint, 0644);
 MODULE_PARM_DESC(t20_fsm_irq_allow_mask,
@@ -2868,13 +2871,13 @@ char *load_isp_sequence(char sequence_idx)
 	apical_sbus_isp_init(&bus);
 	bus.flags = 0xa7;
 	custom_ret = apical_custom_sequence();
-	printk(KERN_INFO "T20FW load_sequence idx=%u bus=%p read=%p write=%p data=%p\n",
+	t20fw_trace("T20FW load_sequence idx=%u bus=%p read=%p write=%p data=%p\n",
 	       (uint32_t)(sequence_idx & 0xff), &bus, (void *)bus.pad[3],
 	       (void *)bus.write_fn, (void *)custom_ret);
 	if (custom_ret != 0) {
 		char *result = sensor_load_binary_sequence((int32_t *)&bus,
 			(void *)custom_ret, (uint32_t)(sequence_idx & 0xff));
-		printk(KERN_INFO "T20FW load_sequence done result=%p\n", result);
+		t20fw_trace("T20FW load_sequence done result=%p\n", result);
 		return result;
 	}
 	return NULL;
@@ -2940,9 +2943,9 @@ int32_t apical_fw_init(int32_t *fw_words)
 	fw->isp_index = 0;
 	fw->isp[0].word_00 = 0;
 	fw->isp[0].fw = fw;
-	printk(KERN_INFO "T20FW fw_init isp begin fw=%p\n", fw);
+	t20fw_trace("T20FW fw_init isp begin fw=%p\n", fw);
 	apical_isp_init((uintptr_t)&fw->isp[0]);
-	printk(KERN_INFO "T20FW fw_init isp done\n");
+	t20fw_trace("T20FW fw_init isp done\n");
 	fw->isp[0].sensor.field_f1 = 0x1e;
 	fw->irq_locked = 0;
 	system_hw_interrupts_enable();
@@ -3760,7 +3763,7 @@ int32_t isp_io_write_sample(int32_t bus, int32_t addr, int32_t value, char sampl
     int32_t val;
 
 	if ((uint32_t)bus == 0x2108 || (uint32_t)addr == 0x2108)
-		printk(KERN_INFO "T20FW isp_write bus=%p addr=0x%x val=0x%x size=%u\n",
+		t20fw_trace("T20FW isp_write bus=%p addr=0x%x val=0x%x size=%u\n",
 		       (void *)bus, addr, value, size);
 
     if (size == 2) {
@@ -4479,7 +4482,7 @@ int32_t APICAL_WRITE_32(int32_t addr, uint32_t value)
 	int32_t i;
 
 	if ((uint32_t)addr == 0x2108)
-		printk(KERN_INFO "T20FW apical_write32 addr=0x%x val=0x%x system_write=%p\n",
+		t20fw_trace("T20FW apical_write32 addr=0x%x val=0x%x system_write=%p\n",
 		       addr, value, system_isp_write_32);
 
     if ((uint32_t)addr < 0x1ffffu) {
@@ -10298,7 +10301,7 @@ int32_t shading_mesh_reload(int32_t mesh_mode)
 	uint32_t mirror_bypassed;
 	uint32_t top_ctrl;
 
-	printk(KERN_INFO "T20FW mesh_reload enter mode=%d\n", mesh_mode);
+	t20fw_trace("T20FW mesh_reload enter mode=%d\n", mesh_mode);
 	memset(table_addr, 0, sizeof(table_addr));
 
 	top_ctrl = APICAL_READ_32(0x40);
@@ -10331,7 +10334,7 @@ int32_t shading_mesh_reload(int32_t mesh_mode)
 	table_addr[9] = (uint32_t)_GET_UCHAR_PTR(_GET_HDR_TABLE_INDEX(0xba, mesh_mode));
 	table_addr[10] = (uint32_t)_GET_UCHAR_PTR(_GET_HDR_TABLE_INDEX(0xbf, mesh_mode));
 	table_addr[11] = (uint32_t)_GET_UCHAR_PTR(_GET_HDR_TABLE_INDEX(0xc4, mesh_mode));
-	printk(KERN_INFO "T20FW mesh_reload tables done p0=%p p11=%p\n",
+	t20fw_trace("T20FW mesh_reload tables done p0=%p p11=%p\n",
 	       (void *)(uintptr_t)table_addr[0], (void *)(uintptr_t)table_addr[11]);
 
 	tables = table_addr;
@@ -10354,7 +10357,7 @@ int32_t shading_mesh_reload(int32_t mesh_mode)
 	}
 
 	APICAL_WRITE_32(0x380, APICAL_READ_32(0x380) | 1);
-	printk(KERN_INFO "T20FW mesh_reload data done\n");
+	t20fw_trace("T20FW mesh_reload data done\n");
 	return APICAL_WRITE_32(0x380, APICAL_READ_32(0x380) & 0xfffffffd);
 }
 
@@ -11417,7 +11420,7 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 	uint16_t gamma_plus[TX_ISP_GAMMA_PLUS_POINTS];
 	const uint16_t *lut_out = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mode, gamma_plus);
 
-	printk(KERN_INFO "T20FW switch_wdr mode=%u idx11=%u len11=%u lut=%p\n",
+	t20fw_trace("T20FW switch_wdr mode=%u idx11=%u len11=%u lut=%p\n",
 	       mode, hdr_idx_11, lut_len, lut_ptr);
 	if (lut_out)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
 		lut_ptr = (uint16_t *)lut_out;
@@ -11429,7 +11432,7 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 		APICAL_WRITE_32(off + 0x11000, val);
 		APICAL_WRITE_32(off + 0x12000, val);
 	}
-	printk(KERN_INFO "T20FW switch_wdr lut11 done\n");
+	t20fw_trace("T20FW switch_wdr lut11 done\n");
 
 	if (mode != 0 && mode != 3) {
 		/* tables 26 and 31 (16 or 32 bit entries) under bit 3 of 0x188 */
@@ -11469,7 +11472,7 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 		/* table 6: bytes packed into the words from 0x1d80 */
 		uint8_t *uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(_GET_HDR_TABLE_INDEX(6, mode));
 		uint32_t len_6 = _GET_LEN(_GET_HDR_TABLE_INDEX(6, mode));
-		printk(KERN_INFO "T20FW switch_wdr table6 len=%u ptr=%p\n", len_6, uchar_ptr);
+		t20fw_trace("T20FW switch_wdr table6 len=%u ptr=%p\n", len_6, uchar_ptr);
 		for (i = 0; i < len_6; i++) {
 			uint32_t shift = ((uintptr_t)i & 3) << 3;
 			uint32_t addr = ((uintptr_t)i & 0xfffffffc) + 0x1d80;
@@ -11477,13 +11480,13 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 			APICAL_WRITE_32(addr, (APICAL_READ_32(addr) & mask) | ((uint32_t)uchar_ptr[(uintptr_t)i] << shift));
 		}
 	}
-	printk(KERN_INFO "T20FW switch_wdr table6 done\n");
+	t20fw_trace("T20FW switch_wdr table6 done\n");
 
 	{
 		/* table 1: bytes packed into the words from 0x1d00 and 0x1c80 */
 		uint8_t *uchar_ptr2 = (uint8_t *)_GET_UCHAR_PTR(_GET_HDR_TABLE_INDEX(1, mode));
 		uint32_t len_1 = _GET_LEN(_GET_HDR_TABLE_INDEX(1, mode));
-		printk(KERN_INFO "T20FW switch_wdr table1 len=%u ptr=%p\n", len_1, uchar_ptr2);
+		t20fw_trace("T20FW switch_wdr table1 len=%u ptr=%p\n", len_1, uchar_ptr2);
 		for (i = 0; i < len_1; i++) {
 			uint32_t shift = ((uintptr_t)i & 3) << 3;
 			uint32_t word = ((uintptr_t)i & 0xfffffffc);
@@ -11495,7 +11498,7 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 			APICAL_WRITE_32(second, (APICAL_READ_32(second) & mask) | (val << shift));
 		}
 	}
-	printk(KERN_INFO "T20FW switch_wdr table1 done mesh begin\n");
+	t20fw_trace("T20FW switch_wdr table1 done mesh begin\n");
 
 	/* OEM 0x22dcc..0x22df4: lui 0x4 | 0x100, the ext_system word at
 	 * 0x40100 (APICAL_READ/WRITE_32 shadow block), not ISP register 0x4100 */
@@ -11545,10 +11548,10 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 	uint8_t strength;
 	struct t20_isp_ctx *isp;
 
-	printk(KERN_INFO "T20FW general_wdr enter fsm=%p isp=%p mode=%u\n",
+	t20fw_trace("T20FW general_wdr enter fsm=%p isp=%p mode=%u\n",
 	       fsm, (void *)base, mode);
 	apical_switch_wdr_mode(mode);
-	printk(KERN_INFO "T20FW general_wdr switch done\n");
+	t20fw_trace("T20FW general_wdr switch done\n");
 
 	if (mode == T20_WDR_MODE_FS_HDR) {
 		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_max);
@@ -11560,7 +11563,7 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		strength = T20_MOD_ENTRY_Y_LO(last_entry, rows - 1);
 		stab.global_maximum_sinter_strength = strength;
 		load_isp_sequence(0);
-		printk(KERN_INFO "T20FW general_wdr sequence 0 done\n");
+		t20fw_trace("T20FW general_wdr sequence 0 done\n");
 		isp = general->hdr.isp;
 	} else if (mode == T20_WDR_MODE_LINEAR) {
 		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_limit);
@@ -11572,7 +11575,7 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		strength = T20_MOD_ENTRY_Y_LO(last_entry, rows - 1);
 		stab.global_maximum_sinter_strength = strength;
 		load_isp_sequence(1);
-		printk(KERN_INFO "T20FW general_wdr sequence 1 done\n");
+		t20fw_trace("T20FW general_wdr sequence 1 done\n");
 		isp = general->hdr.isp;
 	} else if (mode == T20_WDR_MODE_NATIVE) {
 		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_max);
@@ -11597,9 +11600,9 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		isp = general->hdr.isp;
 	}
 
-	printk(KERN_INFO "T20FW general_wdr iridix begin\n");
+	t20fw_trace("T20FW general_wdr iridix begin\n");
 	iridix_initialize((int32_t *)t20_member_ptr(isp, iridix));
-	printk(KERN_INFO "T20FW general_wdr iridix done sharpening begin\n");
+	t20fw_trace("T20FW general_wdr iridix done sharpening begin\n");
 	return sharpening_initialize(t20_member_ptr(
 		(struct t20_isp_ctx *)general->hdr.isp, sharpening));
 }
@@ -11609,7 +11612,7 @@ int32_t general_initialize(int32_t *fsm)
 {
 	struct t20_fsm_general *general = (struct t20_fsm_general *)fsm;
 
-	printk(KERN_INFO "T20FW general_init enter fsm=%p\n", fsm);
+	t20fw_trace("T20FW general_init enter fsm=%p\n", fsm);
 	apical_sbus_isp_init((void *)&general->sbus);
 	general->sbus.mask = 0x15;
 	general->irq_mask = 0x81;
@@ -11617,7 +11620,7 @@ int32_t general_initialize(int32_t *fsm)
 	general->scene_mode = 0x40;
 	general->register_source = 0x5b;
 	general_set_wdr_mode(fsm);
-	printk(KERN_INFO "T20FW general_init wdr done\n");
+	t20fw_trace("T20FW general_init wdr done\n");
 	return general_request_interrupt(fsm, (int32_t)general->irq_mask);
 }
 
@@ -13379,7 +13382,7 @@ int32_t apical_isp_init(uintptr_t ctx_addr)
 	isp->matrix_yuv.hdr.isp = isp;
 	matrix_yuv_fsm_clear((void *)&isp->matrix_yuv);
 
-	printk(KERN_INFO "T20FW isp_init switches begin base=%p\n", isp);
+	t20fw_trace("T20FW isp_init switches begin base=%p\n", isp);
 	sensor_fsm_switch_state((int32_t *)&isp->sensor, 4);
 	cmos_fsm_switch_state((int32_t *)&isp->cmos, 2);
 	defect_pixel_fsm_switch_state((int32_t *)&isp->defect_pixel, 0);
@@ -13392,32 +13395,32 @@ int32_t apical_isp_init(uintptr_t ctx_addr)
 	flash_fsm_switch_state((int32_t *)&isp->flash, 0);
 	crop_fsm_switch_state((int32_t *)&isp->crop, 4);
 	general_fsm_switch_state((int32_t *)&isp->general, 0);
-	printk(KERN_INFO "T20FW isp_init dis switch begin\n");
+	t20fw_trace("T20FW isp_init dis switch begin\n");
 	dis_fsm_switch_state((int32_t *)&isp->dis, 0);
-	printk(KERN_INFO "T20FW isp_init dis switch done\n");
+	t20fw_trace("T20FW isp_init dis switch done\n");
 	matrix_yuv_fsm_switch_state((int32_t *)&isp->matrix_yuv, 0);
-	printk(KERN_INFO "T20FW isp_init switches done\n");
+	t20fw_trace("T20FW isp_init switches done\n");
 
-	printk(KERN_INFO "T20FW process sensor\n"); sensor_fsm_process_state((int32_t *)&isp->sensor);
-	printk(KERN_INFO "T20FW process cmos\n"); cmos_fsm_process_state((int32_t *)&isp->cmos);
-	printk(KERN_INFO "T20FW process defect_pixel\n"); defect_pixel_fsm_process_state((int32_t *)&isp->defect_pixel);
-	printk(KERN_INFO "T20FW process ae\n"); AE_fsm_process_state((int32_t *)&isp->ae);
-	printk(KERN_INFO "T20FW process awb\n"); AWB_fsm_process_state((int32_t *)&isp->awb);
+	t20fw_trace("T20FW process sensor\n"); sensor_fsm_process_state((int32_t *)&isp->sensor);
+	t20fw_trace("T20FW process cmos\n"); cmos_fsm_process_state((int32_t *)&isp->cmos);
+	t20fw_trace("T20FW process defect_pixel\n"); defect_pixel_fsm_process_state((int32_t *)&isp->defect_pixel);
+	t20fw_trace("T20FW process ae\n"); AE_fsm_process_state((int32_t *)&isp->ae);
+	t20fw_trace("T20FW process awb\n"); AWB_fsm_process_state((int32_t *)&isp->awb);
 	/* The incomplete OEM state graph stops before arming AWB statistics. */
 	if (t20_simple_awb)
 		AWB_request_interrupt((int32_t *)&isp->awb, 1 << 4);
-	printk(KERN_INFO "T20FW process color_matrix\n"); color_matrix_fsm_process_state((int32_t *)&isp->color_matrix);
-	printk(KERN_INFO "T20FW process iridix\n"); iridix_fsm_process_state((int32_t *)&isp->iridix);
-	printk(KERN_INFO "T20FW process noise_reduction\n"); noise_reduction_fsm_process_state((void *)&isp->noise_reduction);
-	printk(KERN_INFO "T20FW process sharpening\n"); sharpening_fsm_process_state((int32_t *)&isp->sharpening);
-	printk(KERN_INFO "T20FW process flash\n"); flash_fsm_process_state((int32_t *)&isp->flash);
-	printk(KERN_INFO "T20FW process crop\n"); crop_fsm_process_state((int32_t *)&isp->crop);
-	printk(KERN_INFO "T20FW process general\n"); general_fsm_process_state((int32_t *)&isp->general);
-	printk(KERN_INFO "T20FW isp_init dis process begin\n");
+	t20fw_trace("T20FW process color_matrix\n"); color_matrix_fsm_process_state((int32_t *)&isp->color_matrix);
+	t20fw_trace("T20FW process iridix\n"); iridix_fsm_process_state((int32_t *)&isp->iridix);
+	t20fw_trace("T20FW process noise_reduction\n"); noise_reduction_fsm_process_state((void *)&isp->noise_reduction);
+	t20fw_trace("T20FW process sharpening\n"); sharpening_fsm_process_state((int32_t *)&isp->sharpening);
+	t20fw_trace("T20FW process flash\n"); flash_fsm_process_state((int32_t *)&isp->flash);
+	t20fw_trace("T20FW process crop\n"); crop_fsm_process_state((int32_t *)&isp->crop);
+	t20fw_trace("T20FW process general\n"); general_fsm_process_state((int32_t *)&isp->general);
+	t20fw_trace("T20FW isp_init dis process begin\n");
 	dis_fsm_process_state((int32_t *)&isp->dis);
-	printk(KERN_INFO "T20FW isp_init dis process done\n");
+	t20fw_trace("T20FW isp_init dis process done\n");
 	matrix_yuv_fsm_process_state((int32_t *)&isp->matrix_yuv);
-	printk(KERN_INFO "T20FW isp_init process done\n");
+	t20fw_trace("T20FW isp_init process done\n");
 	return 0;
 }
 
@@ -15460,7 +15463,7 @@ uint32_t apical_sbus_read_u32(int32_t *base, uint32_t offset)
 	uint32_t result;
 
 	if (offset == 0x2108)
-		printk(KERN_INFO "T20FW sbus_read32 bus=%p flags=0x%x read=%p\n",
+		t20fw_trace("T20FW sbus_read32 bus=%p flags=0x%x read=%p\n",
 		       base, flags, (void *)base[4]);
 
 	if ((flags & 4) == 0) {
@@ -15629,7 +15632,7 @@ int32_t apical_sbus_write_u8(int32_t *bus, int32_t addr, char value)
 
 	mapped = apical_sbus_map_addr(flags, (uint32_t)addr);
 	if (mapped == 0x2108 || write_fn == 0)
-		printk(KERN_INFO "T20FW sbus_write8 bus=%p addr=0x%x val=0x%x fn=%p\n",
+		t20fw_trace("T20FW sbus_write8 bus=%p addr=0x%x val=0x%x fn=%p\n",
 		       bus, mapped, (uint32_t)(uint8_t)value, (void *)write_fn);
 
 	return ((sbus_write_fn)write_fn)(bus, mapped, (uint32_t)(uint8_t)value, 1);
@@ -15643,7 +15646,7 @@ int32_t apical_sbus_write_u16(int32_t *bus, uint32_t addr_in, int16_t value)
 	uint32_t val = (uint32_t)(uint16_t)value;
 
 	if (addr_in == 0x2108 || bus[5] == 0)
-		printk(KERN_INFO "T20FW sbus_write16 bus=%p addr=0x%x val=0x%x fn=%p\n",
+		t20fw_trace("T20FW sbus_write16 bus=%p addr=0x%x val=0x%x fn=%p\n",
 		       bus, addr_in, val, (void *)bus[5]);
 
 	if (!(flags & 0x2)) {
@@ -15673,7 +15676,7 @@ int32_t apical_sbus_write_u32(struct apical_sbus_dev *dev, uint32_t reg, uint32_
 	uint32_t flags = dev->flags;
 
 	if (reg == 0x2108 || dev->write_fn == 0)
-		printk(KERN_INFO "T20FW sbus_write32 bus=%p reg=0x%x val=0x%x fn=%p\n",
+		t20fw_trace("T20FW sbus_write32 bus=%p reg=0x%x val=0x%x fn=%p\n",
 		       dev, reg, val, (void *)dev->write_fn);
 
 	if ((flags & 0x4) == 0) {
@@ -19969,13 +19972,13 @@ int32_t dis_initialize(uintptr_t fsm_addr)
 	uint32_t val;
 
 	dis_get_default_settings(settings);
-	printk(KERN_INFO "T20FW dis_init open begin fsm=%p settings=%d,%d,%d,%d,%d,%d,%d,%d\n",
+	t20fw_trace("T20FW dis_init open begin fsm=%p settings=%d,%d,%d,%d,%d,%d,%d,%d\n",
 		fsm, settings[0], settings[1], settings[2], settings[3],
 		settings[4], settings[5], settings[6], settings[7]);
 	result = dis_open((void **)((uint8_t *)fsm + 0x10),
 		settings[0], settings[1], settings[2], settings[3],
 		settings[4], settings[5], settings[6], settings[7], 1);
-	printk(KERN_INFO "T20FW dis_init open done result=%d ctx=%p\n",
+	t20fw_trace("T20FW dis_init open done result=%d ctx=%p\n",
 		result, *(void **)((uint8_t *)fsm + 0x10));
 	if (result != 0)
 		return result;
@@ -19983,9 +19986,9 @@ int32_t dis_initialize(uintptr_t fsm_addr)
 	val = APICAL_READ_32(0x20170);
 	APICAL_WRITE_32(0x20170, (val & 0xfffeffff) | 0x10000);
 	fsm[3] = 0x60;
-	printk(KERN_INFO "T20FW dis_init request begin\n");
+	t20fw_trace("T20FW dis_init request begin\n");
 	result = dis_request_interrupt(fsm, 0x60);
-	printk(KERN_INFO "T20FW dis_init request done result=%d\n", result);
+	t20fw_trace("T20FW dis_init request done result=%d\n", result);
 	((struct t20_fsm_dis *)fsm)->enabled = 0;
 	return result;
 }
