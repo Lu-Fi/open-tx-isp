@@ -51,6 +51,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_t40_vic_layout_1535.sh` (`t40_vic_layout_1535_check`, new): layout asserts, offsets, probe/sync stores,
   re-reads the stock probe stores from the vendor ko when present; 10 mutants.  `check_t40_procfs_1103.sh` follows the
   new reserved run before the completion.
+- Merge oracle follow-up: the device object is 0x8a4 bytes like the stock probe (`private_kmalloc(0x8a4, GFP_KERNEL)` +
+  memset 2212; was 0x800): `oracle_auto` tx_isp_vic_probe was DEVIATION (kmalloc 0x800 vs 0x8a4), sizeof assert + guard
+  (stock `li a0,2212`, 12 mutants).
 ## 2026-12-20: T23 MSCA attribute guards documented as beyond vendor (openimp #1461, user OK)
 
 - `docs/BEYOND_VENDOR.md`: the -EINVAL guards of `tisp_channel_main_attr_set` (channel >= 3, NULL attr) and `tisp_msca_para_calc` (channel >= 3, zero fcrop / scale size) are kept beyond the vendor (stock 0x1688c / 0x1880c / 0x18820 have no checks: NULL dereference, out-of-slot write, divide by zero). No code change; the NULL-config return of `tisp_msca_para_calc` is -1 like stock since 610cfd5d6.

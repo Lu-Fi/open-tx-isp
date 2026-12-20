@@ -30271,11 +30271,12 @@ struct t40_vic_device {
     uint32_t mdma_ctrl;                 /* +0x318: probe 0 (OEM +792) */
     uint8_t reserved_mdma_stride[0x328 - 0x31c];
     uint32_t mdma_stride_y;             /* +0x328: probe 0 (OEM +808) */
-    uint8_t reserved_tail[0x800 - 0x32c];
+    uint8_t reserved_tail[0x8a4 - 0x32c]; /* OEM probe private_kmalloc(0x8a4 = 2212) + memset */
 };
 /* openimp #1535: stock tx_isp_vic_probe+0x130..0x1ac stores 612/616/620 = 1, 788 = 1, 588/592/596 = 4,
  * 792/808 = 0 and spin_lock_init(+640); before this fix the fields from +588 on sat 24 bytes lower. */
 _Static_assert(offsetof(struct t40_vic_device, completion) == 0x2a0 &&
+               sizeof(struct t40_vic_device) == 0x8a4 &&
                offsetof(struct t40_vic_device, sync_flag) == 564 &&
                offsetof(struct t40_vic_device, selector) == 588 &&
                offsetof(struct t40_vic_device, run_state) == 612 &&

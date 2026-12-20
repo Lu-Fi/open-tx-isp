@@ -29,6 +29,8 @@ for fld, off in (("sync_flag",564),("selector",588),("run_state",612),("mux",624
                  ("dual_ctrl_mirror",788),("mdma_ctrl",792),("mdma_stride_y",808)):
     if not re.search(r'offsetof\(struct t40_vic_device, %s\) == %d\b' % (fld, off), asrt):
         fail("layout assert %s == %d missing" % (fld, off))
+if not re.search(r'sizeof\(struct t40_vic_device\) == 0x8a4\b', asrt): fail("layout assert sizeof == 0x8a4 (OEM kmalloc 2212) missing")
+if not re.search(r'reserved_tail\[0x8a4 - 0x32c\]', st): fail("struct t40_vic_device does not end at 0x8a4")
 for fld in ("selector","run_state","mux"):
     if not re.search(r'uint32_t %s\[T40_VIC_CHANNELS\];' % fld, st): fail("%s is not a 3-slot array" % fld)
 if not re.search(r'#define T40_VIC_CHANNELS 3U', src): fail("T40_VIC_CHANNELS != 3")
@@ -58,7 +60,7 @@ fi
 OD=${CC%gcc}objdump
 if [ -r "${T40_OEM_KO:-}" ] && [ -x "$OD" ]; then
 	dis=$("$OD" -d --no-show-raw-insn "$T40_OEM_KO" | sed -n '/<tx_isp_vic_probe>:/,/<dump_isp_vic_frd_open>:/p')
-	for w in 'a0,s0,640' 'sw	v1,612(s0)' 'sw	v1,788(s0)' 'sw	a0,588(s0)' 'sw	zero,792(s0)' 'sw	zero,808(s0)'; do
+	for w in 'li	a0,2212' 'li	a2,2212' 'a0,s0,640' 'sw	v1,612(s0)' 'sw	v1,788(s0)' 'sw	a0,588(s0)' 'sw	zero,792(s0)' 'sw	zero,808(s0)'; do
 		printf '%s\n' "$dis" | grep -qF "$w" || { echo "FAIL: stock probe lacks '$w'"; exit 1; }
 	done
 	echo "stock probe stores confirmed"
@@ -76,6 +78,8 @@ if [ $mut = 1 ]; then
 		's/vic_dev->selector\[1\] = 4;/vic_dev->sync_flag[1] = 4;/' \
 		's/vic_dev->dual_ctrl_mirror = 1;/vic_dev->isr_count = 1;/' \
 		's/idx >= T40_VIC_CHANNELS/idx >= REGTRACE_MAX_IRQS_PER_DEVICE/' \
+		's/reserved_tail\[0x8a4 - 0x32c\]/reserved_tail[0x800 - 0x32c]/' \
+		's/sizeof(struct t40_vic_device) == 0x8a4/sizeof(struct t40_vic_device) == 0x800/' \
 		's/uint32_t run_state\[T40_VIC_CHANNELS\];/uint32_t run_state[REGTRACE_MAX_IRQS_PER_DEVICE];/'; do
 		n=$((n + 1)); sed "$s" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "mutant $n did not apply: $s"; rm -f "$t"; exit 1; fi
