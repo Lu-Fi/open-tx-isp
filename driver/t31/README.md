@@ -49,6 +49,23 @@ just cosmetic:
 Register addresses, recovered object layouts, IRQ acknowledgement, tuning
 tables, and sensor-specific profiles remain T31-local.
 
+## Linux 7.x (mainline, openimp #1589)
+
+- Sensors: with the kernel's V4L2 core (`CONFIG_VIDEO_DEV`) the module drives
+  the sensor's mainline V4L2 driver through `tx_isp_v4l2_sensor.c`; without
+  it the sensors are the vendor sources from `sensor-src/t31`, as on 3.10
+  (`TX_ISP_T31_V4L2_SENSOR`, stubs in `tx_isp_v4l2_sensor.h`).
+- Clocks: the vendor sensor sources ask for `cgu_cim` with a bare
+  `clk_get(NULL, ...)`. Like the SDK's 7.x T31 port (`7.x/isp/t31/tx-isp-abi.c`),
+  `tx_isp_init` takes the clocks from the `ingenic,t31-isp` (`isp`, `cim`)
+  and `ingenic,t31-csi` (`csi`) device tree nodes by clock-names and
+  publishes `cgu_isp`, `isp`, `cgu_cim` and `csi` as clkdev entries until
+  rmmod; a name the kernel already has is left alone. The T20 needs no such
+  entries: its 7.x sensor is a mainline V4L2 driver with its own DT clock.
+- Rates: `private_clk_set_rate` (and every vendor call site, through
+  `tx_isp_clk_set_rate`) rounds to a rate the CGU can make on 7.x, as the
+  SDK's 7.x port does; 3.10 keeps the plain `clk_set_rate` (ko byte-identical).
+
 ## Public V4L2 adapter
 
 Build the optional `/dev/video0` capture adapter with

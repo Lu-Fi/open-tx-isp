@@ -1917,7 +1917,7 @@ int tx_isp_configure_clocks(struct tx_isp_dev *isp)
 
     pr_info("[CLK] Setting ISP clock rate to %lu Hz (current=%lu Hz)\n",
             target_rate, clk_get_rate(cgu_isp));
-    ret = clk_set_rate(cgu_isp, target_rate);
+    ret = tx_isp_clk_set_rate(cgu_isp, target_rate);
     if (ret) {
         pr_warn("[CLK] Failed to set CGU ISP clock rate to %lu Hz: %d (continuing with current rate)\n",
                 target_rate, ret);
@@ -1927,7 +1927,7 @@ int tx_isp_configure_clocks(struct tx_isp_dev *isp)
     }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
-    ret = clk_set_rate(isp_core_clk, target_rate);
+    ret = tx_isp_clk_set_rate(isp_core_clk, target_rate);
     if (ret)
         pr_warn("[CLK] Failed to set ISP core clock rate to %lu Hz: %d (continuing with current rate)\n",
                 target_rate, ret);
@@ -4623,7 +4623,78 @@ static const struct {
     { "cgu_cim", "div_cim"  },
 };
 #endif
+
+#include <linux/clkdev.h>
+/*
+ * The vendor sensor sources ask for the 3.10 clock names with a bare
+ * clk_get(NULL, ...) ("cgu_cim" for the sensor MCLK), which never reaches
+ * private_clk_get().  As the SDK's 7.x T31 port does (7.x/isp/t31/
+ * tx-isp-abi.c, tx_isp_abi_init), the clocks come from the ISP and CSI device
+ * tree nodes by their clock-names and the vendor names are published as
+ * clkdev entries for the module's lifetime.  A name the kernel already has
+ * is left alone.  The SDK's "vpll" alias is for its firmware blob; nothing
+ * here or in the sensor sources asks for it.
+ */
+static const struct {
+    const char *alias;
+    const char *compat;
+    const char *clock_name;
+} tx_isp_dt_clk_aliases[] = {
+    { "cgu_isp", "ingenic,t31-isp", "isp" },
+    { "isp",     "ingenic,t31-isp", "isp" },
+    { "cgu_cim", "ingenic,t31-isp", "cim" },
+    { "csi",     "ingenic,t31-csi", "csi" },
+};
+
+static struct clk_lookup *tx_isp_dt_clk_lookups[ARRAY_SIZE(tx_isp_dt_clk_aliases)];
+
+void tx_isp_clk_aliases_register(void)
+{
+    int i;
+
+    for (i = 0; i < ARRAY_SIZE(tx_isp_dt_clk_aliases); i++) {
+        struct device_node *np;
+        struct clk *clk = clk_get(NULL, tx_isp_dt_clk_aliases[i].alias);
+
+        if (!IS_ERR(clk)) {
+            clk_put(clk);
+            continue;
+        }
+        np = of_find_compatible_node(NULL, NULL, tx_isp_dt_clk_aliases[i].compat);
+        if (!np)
+            continue;
+        clk = of_clk_get_by_name(np, tx_isp_dt_clk_aliases[i].clock_name);
+        of_node_put(np);
+        if (IS_ERR(clk)) {
+            pr_warn("[CLK] no '%s' clock in %s for '%s': %ld\n",
+                    tx_isp_dt_clk_aliases[i].clock_name,
+                    tx_isp_dt_clk_aliases[i].compat,
+                    tx_isp_dt_clk_aliases[i].alias, PTR_ERR(clk));
+            continue;
+        }
+        tx_isp_dt_clk_lookups[i] =
+            clkdev_create(clk, tx_isp_dt_clk_aliases[i].alias, NULL);
+        clk_put(clk);
+        if (tx_isp_dt_clk_lookups[i])
+            pr_info("[CLK] '%s' published from %s '%s'\n",
+                    tx_isp_dt_clk_aliases[i].alias,
+                    tx_isp_dt_clk_aliases[i].compat,
+                    tx_isp_dt_clk_aliases[i].clock_name);
+    }
+}
+
+void tx_isp_clk_aliases_unregister(void)
+{
+    int i;
+
+    for (i = 0; i < ARRAY_SIZE(tx_isp_dt_clk_lookups); i++) {
+        if (tx_isp_dt_clk_lookups[i])
+            clkdev_drop(tx_isp_dt_clk_lookups[i]);
+        tx_isp_dt_clk_lookups[i] = NULL;
+    }
+}
 #endif
+#line 4814
 
 struct clk * private_clk_get(struct device *dev, const char *id)
 {
@@ -4861,6 +4932,14 @@ void private_clk_put(struct clk *clk)
 
 int private_clk_set_rate(struct clk *clk, unsigned long rate)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+    /* 3.10 took the nearest rate; the 7.x CGU refuses one it cannot make
+     * exactly (the SDK's 7.x priv_clk_set_rate rounds the same way). */
+    long rounded = clk_round_rate(clk, rate);
+
+    if (rounded > 0)
+        rate = rounded;
+#endif
     return clk_set_rate(clk, rate);
 }
 

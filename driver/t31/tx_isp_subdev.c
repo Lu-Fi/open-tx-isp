@@ -533,7 +533,7 @@ int isp_subdev_init_clks(struct tx_isp_subdev *sd, int clk_count)
                 /* Binary Ninja: if ($a1_1 != 0xffff) */
                 if (clk_rate != 0xffff) {
                     /* Binary Ninja: result_1 = private_clk_set_rate($v0_3, $a1_1) */
-                    result = clk_set_rate(clk, clk_rate);
+                    result = tx_isp_clk_set_rate(clk, clk_rate);
                     pr_info("Clock %s: set rate %lu Hz, result=%d\n", clk_name, clk_rate, result);
                 }
 

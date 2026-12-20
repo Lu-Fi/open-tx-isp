@@ -170,6 +170,23 @@ static inline void getrawmonotonic(struct timespec *ts)
 #define tx_isp_clk_get(dev, id)	clk_get((dev), (id))
 #endif
 
+/* The vendor sets these rates through private_clk_set_rate(); on 7.x that
+ * rounds to a rate the CGU can make, 3.10 keeps the plain clk_set_rate(). */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+#define tx_isp_clk_set_rate(clk, rate)	private_clk_set_rate((clk), (rate))
+#else
+#define tx_isp_clk_set_rate(clk, rate)	clk_set_rate((clk), (rate))
+#endif
+
+/* Vendor clock names published as clkdev entries on 7.x (tx_isp_core.c). */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+void tx_isp_clk_aliases_register(void);
+void tx_isp_clk_aliases_unregister(void);
+#else
+static inline void tx_isp_clk_aliases_register(void) { }
+static inline void tx_isp_clk_aliases_unregister(void) { }
+#endif
+
 /* platform_driver::remove returns void since 6.11. */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0)
 #define TX_ISP_REMOVE_FN(fn)	((void (*)(struct platform_device *))(fn))

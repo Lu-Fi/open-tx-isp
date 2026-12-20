@@ -4160,7 +4160,7 @@ int ispcore_activate_module(struct tx_isp_dev *isp_dev)
                         if (clk_array[i]) {
                             unsigned long current_rate = clk_get_rate(clk_array[i]);
                             if (current_rate != 0xffff) {
-                                clk_set_rate(clk_array[i], isp_clk);
+                                tx_isp_clk_set_rate(clk_array[i], isp_clk);
                             }
 
                             private_clk_enable(clk_array[i]);
@@ -6756,6 +6756,10 @@ static int tx_isp_init(void)
         return -ENOMEM;
     }
 
+    /* 7.x: vendor clock names for the sensor sources (tx_isp_core.c) */
+    tx_isp_clk_aliases_register();
+
+#line 6805
     /* Initialize device structure */
     spin_lock_init(&ourISPdev->lock);
     init_waitqueue_head(&ourISPdev->poll_wait);
@@ -6771,6 +6775,8 @@ static int tx_isp_init(void)
             pr_err("Failed to create VIC device structure: %d\n", ret);
             kfree(ourISPdev);
             ourISPdev = NULL;
+            tx_isp_clk_aliases_unregister();
+#line 6820
             return ret;
         }
     } else {
@@ -7154,6 +7160,8 @@ err_cleanup_base:
 err_free_dev:
     kfree(ourISPdev);
     ourISPdev = NULL;
+    tx_isp_clk_aliases_unregister();
+#line 7203
     return ret;
 }
 
@@ -7381,6 +7389,8 @@ static void tx_isp_exit(void)
         tisp_free_param_blocks();
     }
 
+    tx_isp_clk_aliases_unregister();
+#line 7430
     pr_info("TX ISP driver removed\n");
 }
 
