@@ -28,6 +28,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `driver/t31/tx_isp_core.c`: the 10 sensor-facing functions on the export whitelist (`private_capable`, `private_clk_put`, `private_clk_set_rate`, `private_driver_get_interface`, `private_i2c_add_driver`, `private_i2c_add_driver_addr`, `private_i2c_del_driver`, `private_i2c_get_clientdata`, `private_i2c_set_clientdata`, `private_i2c_transfer`) are back. 5828956f9 (#539) removed them as uncalled, but `tx_isp_t31_exports.h` exports them to the sensor modules, so the ko carried them as undefined (`nm`: `U`) and insmod would fail with "Unknown symbol". Restored bodies at their old `#line`, objdump equal to the pre-5828956f9 build except string-literal label numbers.
 - `tests/check_ko_symbols.sh`: the module's own `__ksymtab_strings` no longer counts as provided (only what it defines does); the next ko before this fix now fails with the 10 names.
+## 2026-12-20: binary oracle: T40 tisp_gib_tool_2_real draws its buffer pointers into memory both sides map (openimp #1591, user OK)
+
+- `tools/ko_emu/specgen.py`, `specgen_globals.tsv`: optional `fn=<f,g>` column limits an entry to those functions; `gib_{main,seco}_tool_para` (872 bytes) / `gib_{main,seco}_real_para` (284 bytes, the kmalloc sizes of tisp_gib_init) are `ptr` globals for `tisp_gib_tool_2_real` only (user OK 2026-12-20, option 2; "both fault = equal" not approved). Before: 286-294 of 300 states faulted on both sides on random pointer words and 1-3 of them counted as mismatches by fault text (seeds 1-6), so the verdict flipped WEAK/DEVIATION by seed. After: seeds 1-6 each 300 cases, 0 faults, 0 mismatches; oracle_auto PROVEN, automatic mutant m0 killed (m1 `|| -> &&` on the NULL guard stays alive: the pointers are never NULL under this rule).
 
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)
 

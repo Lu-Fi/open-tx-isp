@@ -143,13 +143,20 @@ def _globals_tsv():
     if os.path.exists(p):
         for ln in open(p):
             c = ln.split('#')[0].split()
+            # optional 4th column fn=<f,g> (openimp #1591, user OK 2026-12-20): the entry applies to those functions only
+            fns = None
+            if len(c) == 4 and c[3].startswith('fn='):
+                fns = set(c[3][3:].split(',')); c = c[:3]
             if len(c) == 3 and c[1] in ('ptr', 'size', 'set'):
+                if fns is not None:
+                    FNSCOPE[c[0]] = fns
                 out[c[0]] = (c[1], int(c[2], 0))
             elif len(c) == 3 and c[1] == 'bank':      # bank: our pointer == the vendor array VSYM:SIZE (GBANK)
                 v, _, n = c[2].partition(':'); out[c[0]] = ('bank', (v, int(n, 0)))
     return out
 
 
+FNSCOPE = {}   # global name -> functions its specgen_globals.tsv entry is limited to (fn= column)
 GLOBALS = _globals_tsv()
 
 
@@ -424,6 +431,8 @@ def gen(a):
             out.append('KEEPV1')
     for vn, n, sz in glob:
         g = GLOBALS.get(n)
+        if g and n in FNSCOPE and a.func not in FNSCOPE[n]:
+            g = None
         if g and g[0] in ('ptr', 'bank') and sz == 4:    # a bank pointer whose vendor side reads the pointer too
             out.append('GLOBAL %s %s 4 p:0:%d' % (vn, n, g[1] if g[0] == 'ptr' else g[1][1])); continue
         if g and g[0] == 'size' and vn in ksym and n in osym:

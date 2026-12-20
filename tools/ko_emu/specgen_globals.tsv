@@ -1,5 +1,6 @@
 # specgen_globals.tsv: <our name> TAB ptr|size TAB <bytes>   (tools/ko_emu/specgen.py; oracle triage 2026-12-05)
 # ptr:  a 4-byte pointer global whose pointee the function reads: it points to <bytes> random bytes (same on both sides)
+# fn=<f,g> (optional 4th column, openimp #1591): the entry applies to these functions only
 # size: a table bigger than the 4096-byte cap that the function reads/writes past the cap: seed/compare up to <bytes>
 #       (min with both symbol sizes)
 tparams	size	0x28944	# T21/T23 tuning bank array, whole T23 object (tiziano_bcsh_params_refresh reads +0x28258, openimp #1417; min() with both object sizes)
@@ -23,3 +24,7 @@ main_wdr_hist_B0	ptr	1024	# T40 WDR (#1527)
 main_wdr_hist_R1	ptr	1024	# T40 WDR (#1527)
 main_wdr_hist_G1	ptr	1024	# T40 WDR (#1527)
 main_wdr_hist_B1	ptr	1024	# T40 WDR (#1527)
+gib_main_tool_para	ptr	872	fn=tisp_gib_tool_2_real	# T40 GIB tool/real buffers (kmalloc 872/284 in tisp_gib_init): pointers drawn into memory both sides map (openimp #1591, user OK 2026-12-20; random words made both sides fault with different texts)
+gib_seco_tool_para	ptr	872	fn=tisp_gib_tool_2_real	# openimp #1591
+gib_main_real_para	ptr	284	fn=tisp_gib_tool_2_real	# openimp #1591
+gib_seco_real_para	ptr	284	fn=tisp_gib_tool_2_real	# openimp #1591

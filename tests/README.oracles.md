@@ -238,6 +238,7 @@ artefacts (triage 2026-12-05):
   `ORACLE_NO_SYMTOK=1` restores the raw compare.
 - CALLS records as many argument registers as the callee's prototype in our unit has (max 4; else 2).
 - `tools/ko_emu/specgen_globals.tsv`: `ptr` (a pointer global gets a random pointee of N bytes), `size` (seed/compare a
+  Optional 4th column `fn=<f,g>`: the entry applies to those functions only (#1591, user OK 2026-12-20: the T40 GIB `gib_{main,seco}_{tool,real}_para` pointers of `tisp_gib_tool_2_real` point into memory both sides map; random words made both sides fault with different fault texts and the verdict flipped WEAK/DEVIATION by seed. "Both fault = equal" was not approved).
   table past the 4096-byte cap), `set` (an ours-only guard word, spec line `SETO`), `bank VSYM:N` (the vendor array VSYM
   holds what our pointer points to, spec line `GBANK`: T31 vendor `tparams` vs our `tparams_day`).
 - specgen pairs HI16/LO16 relocations in relocation-table order (two statics of one section loaded back to back were
