@@ -12,6 +12,10 @@ In a plain `make -C tests check` they print `SKIP` and exit 0 when the inputs ar
 stays usable without vendor files). Such a SKIP counts as passed, so `check` ends with a line
 `!!!! N oracles SKIPPED (...)` naming them. Do not read a green `check` as "oracles ran" when that line is there.
 
+On the Lu-Fi build host `tests/oracle_local_defaults.sh` supplies default inputs (T23/T40 vendor ko and Kbuild
+command files under `ORACLE_LOCAL_DIR`) for the scripts that source it (#1564: `t23_lift_1539_check`,
+`t40_lockpath_1564_check`); unset variables stay unset elsewhere.
+
 `make -C tests check-oracles` runs only the oracles with `T40_ORACLE_STRICT=1`: a SKIP is a failure.
 Required before a merge that touches the T40 colour/denoise/GIB/LSC chains.
 

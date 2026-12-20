@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-20: T23 lift oracles and the T40 lock-path scan run in the default check (openimp #1564, host-tested)
+
+- `tests/oracle_local_defaults.sh` (new): default oracle inputs on the Lu-Fi build host (T23/T40 vendor ko, Kbuild command files of the reference builds), set only when unset and present; elsewhere the oracles SKIP as before.
+- `tests/t23_core_o.sh` (new, like `t40_recovered_o.sh`): builds `T23_CORE_O` from this tree with the Kbuild flags of a thingino T23 build (`T23_KBUILD_CMD`), optional mutated source.
+- `t23_lift_1539_check`: builds `T23_CORE_O` and runs `oracle_t23_vin_1539.py` / `oracle_t23_mdma_1522.py` (Unicorn, vendor vs ours) by default; `--mutate` adds one behaviour mutant (vic_mdma bank copy dropped) that the mdma oracle must kill.
+- `tools/t40_lockpath.py`: lock/unlock calls are found by register data flow from the `%lo` relocation to the `jalr` / tail-call `jr` (was: the next jalr after the `lui` or `addiu`, which marked unrelated calls); on the current object 65 locking functions, 2 PATH (`__private_spin_lock_irqsave` by design, `Tzn_Msca_Shd_osd` busy return as stock), both also PATH in the stock ko (the old scan reported 8, 4 of them false).
+- `t40_lockpath_1564_check` (new, in `check` and `ORACLES`): every lock-held exit in our T40 object must exist in the stock ko too; mutants: a lock-leaking and a balanced test function (PATH / OK) and the gate fails on the leak.
+
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)
 
 - `driver/t32/tx_isp_t33_gamma_plus.h`, `driver/t33/tx_isp_t33_gamma_plus.c`: **oimp_gamma_plus** on T33 (`gamma_ev_knot` / `gamma_ev_str` / `gamma_ev_fixed`, read-only `gamma_ev_strength` / `_now` / `_updates`), the shared T32 parameter unit and the common EV strength law on the T33 vendor gamma block (`t33_gamma_ev_upd`). All strengths 255 (default) = the vendor `tisp_gamma_ev_update` untouched; a user curve stops the law; a bin switch's strength is replaced on the next EV event. Host test 20000 EVs (default leaves the block untouched), 8 mutants; check-soc t33: only the two hooks differ.

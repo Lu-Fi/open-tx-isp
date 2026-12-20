@@ -10,7 +10,8 @@
 #   vic_mdma_irq_function     list links of the buffer itself, bank address copy, channel 0 mask 0x70000
 #   pop_buffer_fifo           poisons the popped node, not the fifo head
 # Behaviour proof: tools/ko_emu/oracle_t23_vin_1539.py and oracle_t23_mdma_1522.py (Unicorn, vendor vs our object),
-# run here when T23_OEM_KO and T23_CORE_O are set (else only the source guard).  --mutate: every mutant must fail.
+# run here when T23_OEM_KO and T23_CORE_O are set (else only the source guard); the Makefile target takes the host
+# defaults of oracle_local_defaults.sh and builds T23_CORE_O with t23_core_o.sh (#1564).  --mutate: every mutant must fail.
 set -e
 cd "$(dirname "$0")"
 SRC=../driver/t23/tx_isp_t23_core.c
@@ -65,6 +66,16 @@ oracle() {
 	tail -4 $T/o1.log; tail -1 $T/o2.log
 	[ $r = 0 ] || { echo "FAIL: T23 lift fixes differ from the vendor (oracle)"; return 1; }
 }
+# #1564: one behaviour mutant (vic_mdma bank copy dropped), built with t23_core_o.sh: the mdma oracle must see it
+oracle_mutant() {
+	[ -r "${T23_OEM_KO:-}" ] && [ -r "${T23_CORE_O:-}" ] && [ -r "${T23_KBUILD_CMD:-}" ] || { echo "check_t23_lift_1539: oracle mutant SKIP (T23_OEM_KO / T23_CORE_O / T23_KBUILD_CMD missing)"; return 0; }
+	sed 's/\*(uint32_t \*)(buf + 8) = \*(uint32_t \*)(bank + 8);/(void)bank;/' $SRC > $T/om.c
+	cmp -s $SRC $T/om.c && { echo "FAIL: oracle mutation does not apply"; return 1; }
+	sh ./t23_core_o.sh $T/om.o $T/om.c > $T/omb.log 2>&1 || { echo "FAIL: oracle mutant does not build"; tail -5 $T/omb.log; return 1; }
+	if python3 ../tools/ko_emu/oracle_t23_mdma_1522.py "$T23_OEM_KO" $T/om.o --n 300 > $T/om.log 2>&1; then echo "FAIL: oracle mutant survived (bank copy)"; return 1; fi
+	grep -q 'mismatch' $T/om.log || { echo "FAIL: oracle mutant did not run"; tail -3 $T/om.log; return 1; }
+	echo "check_t23_lift_1539: oracle mutant killed"
+}
 if [ "$1" = "--mutate" ]; then
 	check $SRC > $T/base.log 2>&1 || { echo "FAIL: unmutated source does not pass"; cat $T/base.log; exit 1; }
 	n=0
@@ -76,6 +87,7 @@ if [ "$1" = "--mutate" ]; then
 		n=$((n + 1))
 	done < check_t23_lift_1539_mutations.txt
 	echo "check_t23_lift_1539: $n/$n mutations killed"
+	oracle_mutant || exit 1
 else
 	check $SRC || exit 1
 	echo "check_t23_lift_1539: OK"
