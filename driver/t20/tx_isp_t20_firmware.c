@@ -14107,6 +14107,7 @@ int defect_pixel_fsm_switch_state(int32_t *fsm, int32_t new_state)
 
 	if (new_state == 3)
 		return defect_pixel_update(fsm);
+	return 0;	/* stock jr ra with v0 unset (no defined value), as the unchanged-state path above (#1603) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027c8c origin=model_output original=defect_pixel_fsm_process_state */
@@ -14497,6 +14498,7 @@ int color_matrix_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 	} else {
 		return color_matrix_initialize(fsm_ptr);
 	}
+	return 0;	/* stock jr ra with v0 unset (no defined value), as the unchanged-state path above (#1603) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000285f4 origin=model_output original=color_matrix_fsm_process_state */
