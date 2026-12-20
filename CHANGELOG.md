@@ -20,6 +20,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   index needs realistic ADR statistics, which is still open in #1491.
 - `tests/check_t23_deep_oracle_1491.sh` (`t23_deep_oracle_1491_check`, new): >= 4 compared defog states with 0
   mismatches; 4 source mutants; a run mutant without the kmem_cache_alloc HLE must fail.
+## 2026-12-20: T41 V4L2 sensor bridge get/put under a lock (openimp #1604, compile-tested on 7.x)
+
+- `driver/t41/tx_isp_t41_v4l2_sensor.c` (7.x only, `CONFIG_TX_ISP_T41_V4L2`): AddSensor reaches
+  `tx_isp_t41_v4l2_sensor_get()` from `tx_isp_unlocked_ioctl` without a lock, so two callers could both see no active
+  sensor and attach it twice (two subdev inits, one leaked). One static mutex now covers the whole lookup / attach and
+  the clear in `sensor_put`, and `sensor_put` only clears the active pointer when it is the sensor being put (the T20
+  fix #1597 did the same). The vendor has no V4L2 bridge.
+- `tests/check_t41_v4l2_lock_1604.sh` (`t41_v4l2_lock_1604_check`, new): source guard, 6 mutants.
 
 ## 2026-12-20: T23 MSCA attribute guards documented as beyond vendor (openimp #1461, user OK)
 

@@ -21,6 +21,7 @@
 #include <linux/list.h>
 #include <linux/math64.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/kmod.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
@@ -296,6 +297,9 @@ static const u32 t41_gain_lut[] = {
 };
 
 static struct t41_v4l2_sensor *t41_v4l2_active_sensor;
+/* openimp #1604: AddSensor runs from tx_isp_unlocked_ioctl without a lock; two
+ * callers could both see no active sensor and attach it twice (T20 #1597). */
+static DEFINE_MUTEX(t41_v4l2_sensor_lock);
 
 static struct t41_v4l2_sensor *sd_to_v4l2_sensor(void *sd)
 {
@@ -825,7 +829,7 @@ static void t41_v4l2_sensor_free(struct t41_v4l2_sensor *s)
 	kfree(s);
 }
 
-void *tx_isp_t41_v4l2_sensor_get(struct i2c_adapter *adapter, const char *name)
+static void *t41_v4l2_sensor_get_locked(struct i2c_adapter *adapter, const char *name)
 {
 	struct t41_v4l2_lookup lookup = { .name = name };
 	struct t41_v4l2_sensor *s;
@@ -988,6 +992,16 @@ void tx_isp_t41_v4l2_sensor_unpublish(void *sd)
 	tx_isp_sinfo_sensor_unbind(sd, s->owner);
 }
 
+void *tx_isp_t41_v4l2_sensor_get(struct i2c_adapter *adapter, const char *name)
+{
+	void *sd;
+
+	mutex_lock(&t41_v4l2_sensor_lock);
+	sd = t41_v4l2_sensor_get_locked(adapter, name);
+	mutex_unlock(&t41_v4l2_sensor_lock);
+	return sd;
+}
+
 void tx_isp_t41_v4l2_sensor_put(void *sd)
 {
 	struct t41_v4l2_sensor *s;
@@ -996,7 +1010,10 @@ void tx_isp_t41_v4l2_sensor_put(void *sd)
 		return;
 
 	s = sd_to_v4l2_sensor(sd);
-	t41_v4l2_active_sensor = NULL;
+	mutex_lock(&t41_v4l2_sensor_lock);
+	if (t41_v4l2_active_sensor == s)
+		t41_v4l2_active_sensor = NULL;
+	mutex_unlock(&t41_v4l2_sensor_lock);
 	tx_isp_subdev_deinit(s);
 	t41_v4l2_sensor_free(s);
 }
