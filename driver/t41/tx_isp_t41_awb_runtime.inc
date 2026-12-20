@@ -103,9 +103,10 @@ module_param_named(awb_diag_frz_th, t41_awb_diag_frz_th, uint, 0444);
  * global R/G/B sums (0x180ac..), the centre zone's first R/G/B plane values,
  * the published CT, the calibrated CT and the published reciprocal gains,
  * and the last frame error. */
-/* awb_diag_en=0 skips the whole per-frame diag block below (bank walk, MMIO reads); default 1 keeps the output unchanged. */
-static unsigned int t41_awb_diag_en = 1;
+/* awb_diag_en=1 enables the per-frame diag block (bank walk, 20 MMIO reads, awb_diag/awb_diag_p/awb_diag_raw/awb_diag_det/awb_diag_cal arrays); default 0 like the vendor (no such block). */
+static unsigned int t41_awb_diag_en;
 module_param_named(awb_diag_en, t41_awb_diag_en, uint, 0644);
+MODULE_PARM_DESC(awb_diag_en, "T41 native AWB: 1 = fill the awb_diag* arrays every frame (debug, costs a bank walk + 20 MMIO reads); 0 = off (default, vendor has no diag block); tests that read awb_diag* must set 1 first");
 static unsigned int t41_awb_diag[30] __attribute__((section(".data")));
 static unsigned int t41_awb_diag_n = 30;
 module_param_array_named(awb_diag, t41_awb_diag, uint, &t41_awb_diag_n, 0444);

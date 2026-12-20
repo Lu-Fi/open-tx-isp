@@ -12,6 +12,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (was 2 errors, hidden by `-w`).  Callers reach them through the FSM table and ignore the value.
 - `tests/check_t20_fw_return_1603.sh` (`t20_fw_return_1603_check`): host build of `tests/t20_fw/fw_unit.c` with
   `-Werror=return-type`; the old source fails it.
+## 2026-12-20: T41 native AWB diag off by default (openimp #1483)
+
+- `awb_diag_en` (0644) now defaults to 0 (user decision 2026-12-20): the vendor AWB has no per-frame diag block, so the 8192-word bank walk, 20 MMIO reads and the `awb_diag`, `awb_diag_p`, `awb_diag_raw`, `awb_diag_cal` fills no longer run by default. Tools or tests that read those arrays set `awb_diag_en=1` first (`echo 1 > /sys/module/tx_isp_t41/parameters/awb_diag_en`). AWB output is unchanged; `awb_diag_mode` is updated outside the block and keeps working. Added MODULE_PARM_DESC.
 
 ## 2026-12-20: T30 tx-isp-t30.ko loads again, APICAL_READ_16 defined (openimp #1601)
 
