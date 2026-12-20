@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_t20_k7_review_1597.sh [--mutate] [driver/t20]   (Lu-Fi/openimp #1597, #1599)
+# check_t20_k7_review_1597.sh [--mutate] [driver/t20]   (Lu-Fi/openimp #1597, #1599, #1602)
 # T20 Linux 7.x port guards (review 2026-12-20, all code under TX_ISP_T20_K7 or in 7.x-only units):
 #  #1597 tx_isp_t20_v4l2.c: sensor_get/put serialised by one static mutex (two REGISTER_SENSOR
 #        ioctls must not both bind), alloc_again tests the active bridge for NULL.
@@ -7,6 +7,7 @@
 #        (complete_all) on stop_streaming and unregister, re-armed on stream-on; the bridge pins
 #        the ISP to the sensor client with a device link and reports the module owner it pinned;
 #        the 7.x-only units build without -w.
+#  #1602 apical_sensor_early_init() takes the core of every probe on 7.x (glue rebind re-probes it).
 # --mutate: every guard must fail on a mutant of the fixed source.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t20}
@@ -53,6 +54,10 @@ check() {
 	awk '/^#if/{n++; s[n]=($0 ~ /^#ifdef TX_ISP_T20_K7/); if(s[n])k++} /^#el/{if(s[n]){s[n]=0;k--}} /^#endif/{if(s[n])k--; n--}
 		/complete_all\(&vdev->comp\)|reinit_completion\(&vdev->comp\)/{if(!k)bad=1} END{exit bad}' $FC ||
 		{ echo "FAIL 1599: LISTEN_BUF wake-up outside TX_ISP_T20_K7"; f=1; }
+	# #1602 the core pointer follows every core probe on 7.x (glue rebind re-probes the core)
+	SD=$D/sdk/source/apical-isp/sensor_drv.c
+	body $SD apical_sensor_early_init | awk '/^#ifdef TX_ISP_T20_K7/{k=1} /^#else/{k=0} k && /^\tispcore = core;/{ok=1} END{exit !ok}' ||
+		{ echo "FAIL 1602: 7.x keeps the first (maybe freed) core in ispcore"; f=1; }
 	# #1599 7.x-only units build with warnings
 	grep -q '^CFLAGS_REMOVE_tx_isp_t20_v4l2.o += -w$' $KB && grep -q '^CFLAGS_REMOVE_sdk/platform.o += -w$' $KB ||
 		{ echo "FAIL 1599: 7.x-only units still build with -w"; f=1; }
@@ -88,4 +93,5 @@ mutant sdk/source/tx-isp-frame-channel.c '/reinit_completion(&vdev->comp);/d' "s
 mutant sdk/source/tx-isp-frame-channel.c 's/READ_ONCE(vdev->comp.done) == UINT_MAX/0/' "wake-up seen as a frame"
 mutant sdk/source/tx-isp-frame-channel.c '/^#ifdef TX_ISP_T20_K7$/{N;s|^#ifdef TX_ISP_T20_K7\n\t/\* wake a LISTEN_BUF waiter|#if 1\n\t/* wake a LISTEN_BUF waiter|}' "wake-up in the 3.10 build"
 mutant Kbuild '/^CFLAGS_REMOVE_sdk\/platform.o += -w$/d' "platform unit with -w"
+mutant sdk/source/apical-isp/sensor_drv.c 's/^\tispcore = core;$/\tif(!ispcore)\n\t\tispcore = core;/' "ispcore set once"
 echo "check_t20_k7_review_1597: OK ($n mutants killed)"

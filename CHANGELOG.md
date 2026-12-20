@@ -45,13 +45,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tests/t33_binoracle/i9F.conf`: mutation 2 wrote `a1` into `par + 3290`, a variable the readable rewrite no longer has (mutant did not build); it now writes `y_zone` instead of `t4`. Strict run against the vendor tx-isp-t33.ko: 1000 cases, 0 mismatches, 19/19 mutants detected.
 ## 2026-12-20: T20 Linux 7.x port hardening from the 2026-12-20 review (openimp #1597, #1599)
+## 2026-12-20: T20 Linux 7.x port hardening from the 2026-12-20 review (openimp #1597, #1599, #1602)
 
 - `driver/t20/tx_isp_t20_v4l2.c`: `sensor_get` / `sensor_put` run under one static mutex, so two parallel REGISTER_SENSOR ioctls can no longer both bind the V4L2 sensor (the second gets -EBUSY); `alloc_again` returns gain token 0 when no bridge is bound instead of dereferencing NULL (#1597).
 - Same file + `sdk/source/tx-isp-video-in.c`: the bridge adds a device link ISP -> sensor client, so a sysfs unbind of the V4L2 sensor driver unbinds the ISP first instead of leaving the bridge on freed controls; the ISP drops the sensor-module reference with the owner pinned at bind time (after an unbind `client->dev.driver` is NULL and the reference leaked) (#1599).
 - `driver/t20/sdk/tx-isp-device.c`: the init_module error paths after the sinfo / dma-buf resolver also remove `/proc/jz` (#1599).
 - `driver/t20/sdk/source/tx-isp-frame-channel.c`: a LISTEN_BUF waiter is woken (`complete_all`) on stop_streaming and on unregister and gets -EPERM / -1 as for a stopped channel; stream-on re-arms the completion (#1599).
 - `driver/t20/Kbuild`: the 7.x-only units (`tx_isp_t20_v4l2.o`, `sdk/platform.o`) build without the module-wide `-w`, with API mismatch warnings as errors (one full 7.x build without `-w`: no 7.x API signature errors; the remaining warnings are in the shared recovered firmware unit, recorded in #1599).
-- All changes are under `TX_ISP_T20_K7` or in 7.x-only units: the 3.10 T20 module is byte-identical. Guard `tests/check_t20_k7_review_1597.sh` (16 mutants).
+- `driver/t20/sdk/source/apical-isp/sensor_drv.c`: on 7.x `apical_sensor_early_init()` takes the core of every probe; it kept the first one, so after a glue unbind/bind (fresh core device, #1598) the next stream start oopsed in `sensor_init()` on the freed core (#1602, found in the .107 device proof).
+- All changes are under `TX_ISP_T20_K7` or in 7.x-only units: the 3.10 T20 module is identical (with `-D__LINE__=0`; without it only the `__LINE__` immediates of the vendor log calls in video-in / frame-channel move). Guard `tests/check_t20_k7_review_1597.sh` (17 mutants).
+- Device proof Wyze Cam v2 (T20X, jxf23) on 7.4 open + timps: 30 min main+sub, 2x rmmod/insmod, 2x glue unbind/bind, sensor-driver unbind/bind (device link), 0 oops/WARN; /proc/iomem shows the exact block ranges.
 - SDK side (#1598, branch for thingino/ingenic-sdk): `7.x/isp/t20/platform.c` registers fresh platform devices per probe and ends its MEM resources at base + size - 1; open-tx-isp compiles that file through `driver/t20/sdk/platform.c` (no copy here; it arrives with the thingino SDK pin).
 
 ## 2026-12-19: T33 OIMP Plus: oimp_gamma_plus, awb_recover, ae_speed 5 (openimp #1581, host-tested, box proof owed)

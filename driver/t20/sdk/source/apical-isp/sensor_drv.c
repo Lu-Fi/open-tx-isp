@@ -656,8 +656,13 @@ int apical_sensor_early_init(struct tx_isp_core_device *core)
 {
 	if(!core)
 		return -ISP_ERROR;
+#ifdef TX_ISP_T20_K7
+	/* 7.x: the core re-probes after a glue unbind/bind; never keep the freed one (openimp #1602) */
+	ispcore = core;
+#else
 	if(!ispcore)
 		ispcore = core;
+#endif
 	return ISP_SUCCESS;
 }
 //*************************************************************************************
