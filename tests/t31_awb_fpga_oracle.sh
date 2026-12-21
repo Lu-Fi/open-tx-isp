@@ -27,6 +27,8 @@ if [ ! -r "$KO" ] || [ ! -d "$BD" ] || [ ! -r "$KCC" ] || ! python3 -c "import u
 	[ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0
 fi
 . "$KCC"
+# #1638: name the vendor module the run used (the tool places the bin day block relative to its tparams symbol)
+echo "t31_awb_fpga_oracle: vendor ko md5 $(md5sum "$KO" | cut -c1-8)"
 build() {  # $1 = worktree root, $2 = out .o (tx_isp_tuning.o, linked -r with the AWB study hook unit when present, #1133)
 	local cc cg; cc=${CC//@WT@/$1}; cc=${cc//@BASE@/tx_isp_tuning}
 	( cd "$KDIR" && PATH=$HOSTBIN:$PATH eval "$cc -ffunction-sections -w -c -o $2 $1/driver/t31/tx_isp_tuning.c" ) > "$2.log" 2>&1 || return 1

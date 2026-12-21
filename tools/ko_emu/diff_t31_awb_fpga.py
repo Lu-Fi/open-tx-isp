@@ -62,14 +62,19 @@ def w32(e, sym, vals): e.write(e.addr(sym), struct.pack("<%dI" % len(vals), *val
 def r32(e, sym, n): return list(struct.unpack("<%dI" % n, e.read(e.addr(sym), 4 * n)))
 
 
+T31_DAY_OFF = 0x111c0     # bin day block (bin + 0x18) relative to the stock tparams array
+
+
 def setup(binpath):
     day = open(binpath, "rb").read()[0x18:0x18 + 0x137f0]
     V = mkemu(a.oem, ["system_reg_write_awb", "system_reg_write", "system_reg_read", "tisp_event_push", "private_complete",
                       "system_irq_func_set", "tisp_event_set_cb", "isp_printf", "tisp_rdns_awb_gain_updata",
                       "tisp_ae_mean_update"])
     O = mkemu(a.our, ["tisp_event_push.isra.0", "tisp_event_push"])
-    # stock tiziano_awb_params_refresh copies from the static day block at .data + 0x11e60 (+0x1010 = _awb_parameter)
-    V.write([b for i, b in V.secbase.items() if V.secname[i] == ".data"][0] + 0x11e60, day)
+    # stock tiziano_awb_params_refresh copies _awb_parameter from tparams + 0x121d0 (= bin day block + 0x1010), so the day
+    # block sits at tparams + 0x111c0 (.data + 0x11e60 in tx-isp-t31.ko 86b9235f, + 0x11e70 in b5ba5fa8; #1638: a fixed
+    # .data offset fed the wrong bytes to other kos)
+    V.write(V.addr("tparams") + T31_DAY_OFF, day)
     w32(O, "tparams_day", [O.alloc(len(day), day)]); w32(O, "tuning_bin_loaded", [1])
     if "t31_awb_impl" in O.symaddr:
         w32(O, "t31_awb_impl", [a.impl])

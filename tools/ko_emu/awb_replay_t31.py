@@ -82,7 +82,7 @@ def setup_v():
     V = mkemu(a.oem, ["system_reg_write_awb", "system_reg_write", "system_reg_read", "tisp_event_push", "private_complete",
                       "system_irq_func_set", "tisp_event_set_cb", "isp_printf", "tisp_rdns_awb_gain_updata",
                       "tisp_ae_mean_update"])
-    V.write([b for i, b in V.secbase.items() if V.secname[i] == ".data"][0] + 0x11e60, DAY)
+    V.write(V.addr("tparams") + 0x111c0, DAY)   # day block = tparams + 0x111c0 (any T31 ko, #1638)
     V.call("tiziano_awb_init", 1440, 2560); V.rec.clear()
     return V
 

@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
+
+- `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
+  wrote the tuning bin's day block to the fixed `.data + 0x11e60` of the ko it was written against (86b9235f), but in
+  b5ba5fa8 `tparams` sits 0x10 higher, so the stock AWB ran on shifted parameters. `diff_t31_awb_fpga.py` and
+  `awb_replay_t31.py` now place it at `tparams + 0x111c0`; the oracle prints the ko md5. Test fault, no driver change:
+  0/384 mismatches with both kos.
+
 ## 2026-12-21: T23 oracles run with T23_CORE_O again (openimp #1648)
 
 - `t23_vsio_1424_oracle` named `tx_isp_vic_start` as a stubbed callee, but GCC inlined that static wrapper into
