@@ -54,6 +54,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   20 fps), 10 proc reads while streaming, `isp-w02` vic index / mux unchanged before / after every read, single-sensor
   phase, rmmod / insmod, 0 oops; installed ko restored.
 - #1605 entry below corrected: the single-sensor "slot 1, mux 2" claim was host/oracle-only; .184 single sensor = 0 / 0.
+## 2026-12-21: T23 defog_3x3_5x5_params_init vendor-equal for all inputs (openimp #1632)
+
+- `defog_3x3_5x5_params_init` (vendor tx-isp-t23.ko 0x38860) had three deviations from the stock flow: an added
+  `if (!width || !height) return -EINVAL;` (stock has no argument check and returns 0, writing the cent3/cent5
+  tables), a hard-coded 100 where stock reads `defog_rgbra_list[1]` (set from the tuning bin), and a logical
+  `>> 6` of the distance where stock uses an arithmetic shift (`sra`). All three now follow the vendor.
+- A zero-size block (width < 9 or height < 5) no longer counts as an allocation failure; stock runs on with empty
+  loops. The NULL check of a non-empty `private_vmalloc` stays (stock dereferences NULL there; safety guard on an
+  oops-only path; beyond vendor, pending the user's OK). Oracle: hand spec `tools/ko_emu/hand_t23/` (vmalloc
+  returns a block) PROVEN: 300 cases, 0 mismatches, 48/48 branch directions; the old code mismatches it ((0,0) -> -22, cent
+  tables wrong when `defog_rgbra_list[1]` != 100). Host only, init path.
+- specgen: kernel callees declared only in kernel headers (vmalloc, vfree, kfree, kmalloc ...) get their real
+  arity in CALLS, so stale argument registers are no longer compared (vmalloc was logged with a garbage $a1).
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 

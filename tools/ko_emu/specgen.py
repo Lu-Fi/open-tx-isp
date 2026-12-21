@@ -52,6 +52,11 @@ def parse_proto(src, func, line):
 _ARITY = {}
 
 
+# Kernel API callees declared only in kernel headers (not in our unit): their real arity, so that stale argument
+# registers are not compared (openimp #1632: vmalloc(size) was logged with 2 arguments, $a1 held loop leftovers).
+KERNEL_ARITY = {'vmalloc': 1, 'vzalloc': 1, 'vfree': 1, 'kfree': 1, 'kzalloc': 2, 'kmalloc': 2, '__kmalloc': 2}
+
+
 def callee_arity(src, name):
     """Number of arguments (max 4) of callee NAME from its prototype/definition in our unit, else 2.  Comparing more
     argument registers than the callee takes compares leftover register garbage (triage 2026-12-05:
@@ -60,7 +65,7 @@ def callee_arity(src, name):
         _ARITY[src] = open(src, errors='replace').read()
     m = re.search(r'(?m)^[A-Za-z_][\w \t\*]*?\b%s\s*\(([^()]*)\)\s*[;{]' % re.escape(name), _ARITY[src])
     if not m:
-        return 2
+        return KERNEL_ARITY.get(name, 2)
     a = m.group(1).strip()
     if '...' in a:
         return 2

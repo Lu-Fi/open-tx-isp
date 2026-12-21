@@ -48124,7 +48124,7 @@ uint32_t *defog_wei_interpcot(int32_t obj, int32_t val, void *dir, void *res, ui
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000038860 origin=fragment_seed original=defog_3x3_5x5_params_init */
-int32_t defog_3x3_5x5_params_init(uint32_t ctx, uint32_t value)
+int32_t defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
 {
     static const uint32_t cent3_base[24] = {
         0xff, 0x209, 0x31f, 0x442, 0x573, 0x6b5, 0x809, 0x971,
@@ -48165,13 +48165,12 @@ int32_t defog_3x3_5x5_params_init(uint32_t ctx, uint32_t value)
     int col;
     int ret = 0;
 
-    if (!ctx || !value)
-        return -EINVAL;
-    rows = (value + 5U) / 10U;
-    cols = (ctx + 9U) / 18U;
+    /* Vendor 0x38860: no argument check; scale from defog_rgbra_list[1]. */
+    rows = (height + 5U) / 10U;
+    cols = (width + 9U) / 18U;
     row_bytes = cols << 2;
-    block_scale = ((((ctx * value) + 0x3f4U) / 0x7e9U) * 100U +
-                   0x32U) / 0x64U;
+    block_scale = ((((width * height) + 0x3f4U) / 0x7e9U) *
+                   regtrace_t23_get_le32(defog_rgbra_list + 4) + 0x32U) / 0x64U;
 
     for (i = 0; i < ARRAY_SIZE(cent3_base); ++i)
         regtrace_t23_put_le32(param_defog_cent3_w_dis_array_tmp + i * 4U,
@@ -48190,7 +48189,7 @@ int32_t defog_3x3_5x5_params_init(uint32_t ctx, uint32_t value)
     bytes = total_blocks * sizeof(uint32_t);
 #define REGTRACE_T23_DEFOG_ALLOC(name) do { \
     (name) = private_vmalloc(bytes); \
-    if (!(name)) { ret = -ENOMEM; goto out; } \
+    if (!(name) && bytes) { ret = -ENOMEM; goto out; } \
 } while (0)
     REGTRACE_T23_DEFOG_ALLOC(raw22);
     REGTRACE_T23_DEFOG_ALLOC(raw21);
@@ -48236,7 +48235,7 @@ int32_t defog_3x3_5x5_params_init(uint32_t ctx, uint32_t value)
             int bin;
 
 #define REGTRACE_T23_DEFOG_FIND_BIN(target, distance_expr) do { \
-    distance = ((uint32_t)(distance_expr) + 0x20U) >> 6; \
+    distance = (uint32_t)((int32_t)((uint32_t)(distance_expr) + 0x20U) >> 6); \
     for (bin = 0; bin < ARRAY_SIZE(cent5_dense_base); ++bin) { \
         uint32_t limit = (block_scale * cent5_dense_base[bin] + \
                           0x1000U) >> 13; \
