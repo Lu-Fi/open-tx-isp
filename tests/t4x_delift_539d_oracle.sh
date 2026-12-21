@@ -1,0 +1,28 @@
+#!/bin/sh
+# t4x_delift_539d_oracle.sh: openimp #539 in Unicorn, vendor vs ours:
+#   T40 isp_mbus_to_bayer   exhaustive (tools/ko_emu/oracle_mbus_to_bayer.py)
+#   T40 ispvic_frame_channel_s_stream  random states (tools/ko_emu/oracle_t40_vic_s_stream.py); 5 input mutants must fail
+#   T41 isp_mbus_to_bayer   exhaustive, without 0x520c..0x5213 (our quartet table answers there, the vendor refuses)
+# Needs T40_OEM_KO + T40_RECOVERED_O and/or T41_OEM_KO + T41_RECOVERED_O (objects of this tree, Kbuild flags) and
+# python3 unicorn + pyelftools, else SKIP per SoC.
+H=$(cd "$(dirname "$0")" && pwd); K=$H/../tools/ko_emu; rc=0
+if ! python3 -c "import unicorn, elftools" 2>/dev/null; then
+	echo "t4x_delift_539d_oracle: source ok, oracle SKIP (python3 unicorn+pyelftools missing)"; exit 0
+fi
+if [ -r "${T40_OEM_KO:-}" ] && [ -r "${T40_RECOVERED_O:-}" ]; then
+	python3 "$K/oracle_mbus_to_bayer.py" "$T40_OEM_KO" "$T40_RECOVERED_O" || rc=1
+	python3 "$K/oracle_t40_vic_s_stream.py" "$T40_OEM_KO" "$T40_RECOVERED_O" --n "${N:-1500}" || rc=1
+	for m in 1 2 3 4 5; do
+		python3 "$K/oracle_t40_vic_s_stream.py" "$T40_OEM_KO" "$T40_RECOVERED_O" --n 200 --mutate $m >/dev/null 2>&1 &&
+			{ echo "t4x_delift_539d_oracle: T40 s_stream mutant $m survived"; rc=1; }
+	done
+else
+	echo "t4x_delift_539d_oracle: T40 SKIP (T40_OEM_KO / T40_RECOVERED_O)"
+fi
+if [ -r "${T41_OEM_KO:-}" ] && [ -r "${T41_RECOVERED_O:-}" ]; then
+	python3 "$K/oracle_mbus_to_bayer.py" "$T41_OEM_KO" "$T41_RECOVERED_O" --skip 0x520c-0x5213 || rc=1
+else
+	echo "t4x_delift_539d_oracle: T41 SKIP (T41_OEM_KO / T41_RECOVERED_O)"
+fi
+[ $rc = 0 ] && echo "t4x_delift_539d_oracle: ok" || echo "t4x_delift_539d_oracle: FAIL"
+exit $rc
