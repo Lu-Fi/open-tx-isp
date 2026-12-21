@@ -13010,8 +13010,6 @@ static unsigned char jump_table_6de04[32];
 int32_t isp_printf(uint32_t level, const char *fmt, ...);
 static uint32_t get_isp_clk(void);
 static uint32_t get_isp_clka(void);
-static const char *get_clk_name(void);
-static const char *get_clka_name(void);
 void *private_vmalloc(unsigned long size);
 void private_vfree(void *addr);
 void private_set_current_state(unsigned int state);
@@ -13020,18 +13018,14 @@ bool private_schedule_work(struct work_struct *work);
 void private_do_gettimeofday(struct timeval *tv);
 void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
 int64_t private_get_driver_interface(uintptr_t a0);
-static int32_t tx_isp_release_device(void);
 struct list_head *pop_buffer_fifo(struct list_head *fifo_head);
 static int32_t tx_isp_vic_start(void* arg1);
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3);
 int32_t ispvic_frame_channel_clearbuf(void *arg1);
-static int32_t tisp_vic_ctrl_release(int32_t arg1, int32_t arg2);
 static int32_t tisp_vic_mmap(uint32_t a0, uintptr_t a1);
 int tx_isp_vic_activate_subdev(struct tx_isp_subdev *sd);
 int32_t vic_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg);
 int vic_sensor_ops_sync_sensor_attr(void *arg1, void *arg2, void *arg3);
-static int32_t dump_vic_reg(void);
-static void check_vic_error(void);
 static void tx_vic_enable_irq(void);
 static void tx_vic_disable_irq(struct tx_isp_vic_device *vic_dev);
 int32_t vic_core_s_stream(struct tx_isp_subdev *sd, int32_t enable);
@@ -13057,7 +13051,6 @@ int32_t tx_isp_vin_activate_subdev(struct t23_vin_device *vin);
 int32_t tx_isp_vin_init(void *vin_ptr, int32_t enable);
 static int32_t subdev_sensor_ops_set_input(void *sd, int32_t *input);
 int32_t tx_isp_vin_reset(void *sd);
-static int tx_isp_vin_probe(struct platform_device *pdev);
 int video_input_cmd_open(struct inode *inode, struct file *file);
 ssize_t video_input_cmd_set(struct file *file, const char __user *buffer,
                             size_t count, loff_t *ppos);
@@ -13073,12 +13066,9 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1);
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd);
 int csi_video_s_stream(struct tx_isp_subdev *sd, int enable);
 int tx_isp_csi_slake_subdev(void *sd);
-static int32_t dump_csi_reg(void *arg1);
-static void check_csi_error(void);
 static int32_t csi_set_on_lanes(void *arg1, char arg2);
 static int32_t isp_core_tunning_release(uint32_t a0, uintptr_t a1);
 static int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file_ptr);
-int32_t apical_isp_sensor_hvflip_update(uintptr_t core_private, uint32_t mode);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t apical_isp_gamma_s_attr_isra_32(uint32_t a0) __asm__("apical_isp_gamma_s_attr.isra.32");
 #endif
@@ -13088,9 +13078,7 @@ int32_t apical_isp_expr_s_ctrl_isra_33(uintptr_t a0, uint32_t a1) __asm__("apica
 #endif
 int32_t apical_isp_expr_s_ctrl_isra_33(uintptr_t a0, uint32_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_s_roi_isra_34(int32_t *arg1) __asm__("apical_isp_ae_s_roi.isra.34");
 #endif
-static int32_t apical_isp_ae_s_roi_isra_34(int32_t *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t apical_isp_ae_zone_weight_s_attr_isra_45(uintptr_t a0) __asm__("apical_isp_ae_zone_weight_s_attr.isra.45");
 #endif
@@ -13107,57 +13095,31 @@ int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0) __asm__("apical_i
 int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0);
 int32_t apical_isp_core_ops_s_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_expr_g_ctrl_isra_75(uintptr_t a0) __asm__("apical_isp_expr_g_ctrl.isra.75");
 #endif
-static int32_t apical_isp_expr_g_ctrl_isra_75(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_max_again_g_ctrl_isra_76(uintptr_t a0) __asm__("apical_isp_max_again_g_ctrl.isra.76");
 #endif
-static int32_t apical_isp_max_again_g_ctrl_isra_76(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_max_dgain_g_ctrl_isra_77(uintptr_t a0) __asm__("apical_isp_max_dgain_g_ctrl.isra.77");
 #endif
-static int32_t apical_isp_max_dgain_g_ctrl_isra_77(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ev_g_attr_isra_78(uintptr_t a0) __asm__("apical_isp_ev_g_attr.isra.78");
 #endif
-static int32_t apical_isp_ev_g_attr_isra_78(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_gamma_g_attr_isra_79(uintptr_t a0) __asm__("apical_isp_gamma_g_attr.isra.79");
 #endif
-static int32_t apical_isp_gamma_g_attr_isra_79(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_g_roi_isra_80(uintptr_t user_arg) __asm__("apical_isp_ae_g_roi.isra.80");
 #endif
-static int32_t apical_isp_ae_g_roi_isra_80(uintptr_t user_arg);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg) __asm__("apical_isp_ae_zone_g_ctrl.isra.87");
 #endif
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_af_zone_g_ctrl_isra_88(int32_t *user_arg) __asm__("apical_isp_af_zone_g_ctrl.isra.88");
 #endif
-static int32_t apical_isp_af_zone_g_ctrl_isra_88(int32_t *user_arg);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t arg1) __asm__("apical_isp_ae_zone_weight_g_attr.isra.92");
 #endif
-static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_hist_origin_g_attr_isra_95(uintptr_t a0) __asm__("apical_isp_ae_hist_origin_g_attr.isra.95");
 #endif
-static int32_t apical_isp_ae_hist_origin_g_attr_isra_95(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_awb_zone_statis_g_attr_isra_97(uintptr_t user_arg) __asm__("apical_isp_awb_zone_statis_g_attr.isra.97");
 #endif
-static int32_t apical_isp_awb_zone_statis_g_attr_isra_97(uintptr_t user_arg);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_af_hist_g_attr_isra_98(int32_t *arg1) __asm__("apical_isp_af_hist_g_attr.isra.98");
 #endif
-static int32_t apical_isp_af_hist_g_attr_isra_98(int32_t *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_af_weight_g_attr_isra_99(uintptr_t a0) __asm__("apical_isp_af_weight_g_attr.isra.99");
 #endif
-static int32_t apical_isp_af_weight_g_attr_isra_99(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t tiziano_isp_ae_manual_attr_g_ctrl_isra_106(uintptr_t a0) __asm__("tiziano_isp_ae_manual_attr_g_ctrl.isra.106");
 #endif
@@ -13168,12 +13130,7 @@ static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg) __a
 static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg);
 int32_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2);
 static long isp_core_tunning_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
-static void isp_frame_done_wakeup(void);
-static int32_t isp_core_tuning_event(void *arg1, int32_t arg2);
 struct t23_tuning_data;
-static struct t23_tuning_data *isp_core_tuning_init(uint32_t core_dev);
-static void isp_core_tuning_deinit(int32_t arg1);
-static uint32_t private_math_exp2(uint32_t value, char input_precision, char output_precision);
 int private_clk_enable(struct clk *clk);
 void private_clk_disable(struct clk *clk);
 void private_clk_put(struct clk *clk);
@@ -13186,14 +13143,10 @@ int private_i2c_add_driver(struct i2c_driver *driver);
 int private_gpio_request(unsigned int gpio, const char *label);
 void private_gpio_free(unsigned int gpio);
 int private_gpio_direction_output(unsigned int gpio, int value);
-static int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func, unsigned long pins);
 void private_msleep(unsigned int msecs);
 bool private_capable(int cap);
 int32_t private_driver_get_interface(void);
-static int32_t private_leading_one_position_64(uint32_t value_lo, uint32_t value_hi);
-static int32_t private_log2_int_to_fixed_64(uint32_t value_lo, uint32_t value_hi, char out_precision, char shift_out);
 static int private_platform_driver_register(struct platform_driver *drv);
-static void private_platform_driver_unregister(struct platform_driver *drv);
 static void private_platform_set_drvdata(struct platform_device *pdev, void *data);
 static void *private_platform_get_drvdata(const struct platform_device *pdev);
 static int private_platform_device_register(struct platform_device *pdev);
@@ -13212,7 +13165,6 @@ static void private_disable_irq(unsigned int irq);
 void private_free_irq(unsigned int irq, void *dev_id);
 void __private_spin_lock_irqsave(spinlock_t *lock, unsigned long *flags);
 void private_spin_unlock_irqrestore(spinlock_t *lock, unsigned long flags);
-static void private_spin_lock_init(spinlock_t *lock);
 void private_mutex_lock(struct mutex *lock);
 void private_mutex_unlock(struct mutex *lock);
 void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key);
@@ -13243,11 +13195,8 @@ int private_misc_register(struct miscdevice *mdev);
 static int private_misc_deregister(struct miscdevice *mdev);
 struct proc_dir_entry *private_proc_create_data(const char *name, umode_t mode, struct proc_dir_entry *parent, const struct file_operations *proc_fops, void *data);
 ssize_t private_seq_read(struct file *file, char __user *buf, size_t size, loff_t *ppos);
-static loff_t private_seq_lseek(struct file *file, loff_t offset, int whence);
-static int private_single_release(struct inode *inode, struct file *file);
 static int private_single_open_size(struct file *file, int (*show)(struct seq_file *, void *), void *data, size_t size);
 struct proc_dir_entry *private_jz_proc_mkdir(char *s);
-static void private_proc_remove(struct proc_dir_entry *de);
 int private_seq_printf(struct seq_file *m, const char *f, ...);
 unsigned long long private_simple_strtoull(const char *cp, char **endp, unsigned int base);
 bool private_kthread_should_stop(void);
@@ -13260,21 +13209,11 @@ long private_copy_to_user(void __user *to, const void *from, long size);
 static struct file *private_filp_open(const char *filename, int flags, umode_t mode);
 int private_filp_close(struct file *filp, fl_owner_t id);
 static ssize_t private_vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos);
-static ssize_t private_vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos);
 mm_segment_t private_get_fs(void);
 void private_set_fs(mm_segment_t val);
 void private_dma_cache_sync(struct device *dev, void *vaddr, size_t size, enum dma_data_direction direction);
 static void private_getrawmonotonic(struct timespec *ts);
-static struct net *private_get_init_net(void);
-static void private_get_isp_priv_mem(unsigned int *phyaddr, unsigned int *size);
-static int32_t find_new_buffer(uintptr_t a0, uint32_t a1, uint32_t a2);
-static void* isp_mem_init(void);
-static int32_t isp_malloc_buffer(int32_t arg1);
 static int32_t isp_free_buffer(int32_t addr);
-static struct clk *private_devm_clk_get(struct device *dev, const char *id);
-static int private_clk_prepare_enable(struct clk *clk);
-static void private_clk_disable_unprepare(struct clk *clk);
-static void private_devm_clk_put(struct device *dev, struct clk *clk);
 int32_t isp_irq_handle(int32_t arg1, void *arg2);
 /* MSCA channel config: front crop (ioctl) vs the core ISR FIFO drain */
 static DEFINE_SPINLOCK(regtrace_t23_msca_lock);
@@ -13282,7 +13221,6 @@ static DEFINE_SPINLOCK(regtrace_t23_msca_lock);
 int32_t tx_isp_enable_irq(uintptr_t a0);
 int32_t tx_isp_disable_irq(uintptr_t irq_info);
 int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq_info);
-static void tx_isp_free_irq(int32_t *arg1);
 int32_t ivdc_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t ivdc_video_s_stream(void);
 int32_t ivdc_link_setup(void);
@@ -13290,7 +13228,6 @@ static int32_t ivdc_misc_release(void);
 static int32_t ivdc_misc_read(void);
 static int tx_isp_ivdc_probe(struct platform_device *pdev);
 static long ivdc_misc_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
-static int32_t proc_ivdc_open(struct inode *inode, struct file *file);
 static int32_t tx_isp_ivdc_show(uintptr_t a0);
 int32_t ivdc_core_interrupt_service_routine(uintptr_t a0, uintptr_t a1);
 uint32_t ivdc_core_ops_init(uintptr_t a0, uint32_t a1, uint32_t a2);
@@ -13298,8 +13235,6 @@ static int32_t ivdc_misc_open(void);
 int32_t ivdc_slake_module(uintptr_t a0);
 struct t23_ivdc_subdev;
 int ivdc_activate_module(struct t23_ivdc_subdev *sd);
-static int32_t ivdc_enable_irq(struct t23_ivdc_subdev *sd);
-static int32_t ivdc_disable_irq(struct t23_ivdc_subdev *sd);
 int32_t fs_activate_module(void *arg1);
 int32_t __enqueue_in_driver(uintptr_t a0);
 void __vb2_queue_cancel(uintptr_t a0);
@@ -13331,49 +13266,19 @@ static void t23_fs_sensor_going(void);
 static int32_t check_state(void *arg1);
 static void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan);
 static int tx_isp_fs_probe(struct platform_device *pdev);
-static int sensor_alloc_analog_gain(int gain, void *sensor_code_out);
-static int32_t sensor_alloc_analog_gain_short(int32_t arg1, int32_t *arg2);
-static int32_t sensor_alloc_digital_gain(int32_t arg1, void *arg2);
 static int32_t sensor_alloc_integration_time(int32_t time,
                                              void *sensor_time_out);
-static int32_t sensor_alloc_integration_time_short(int32_t arg1, void *arg2);
-static uint32_t sensor_set_integration_time(uint32_t a0);
-static uint32_t sensor_set_integration_time_short(uint32_t a0);
-static uint32_t sensor_set_analog_gain(uint32_t a0);
-static uint32_t sensor_set_analog_gain_short(uint32_t gain);
-static uint32_t sensor_set_digital_gain(uint32_t gain);
-static uint32_t sensor_get_normal_fps(void);
 static int32_t sensor_read_black_pedestal(void);
-static int sensor_end_changes(void);
-static uint32_t sensor_get_id(void);
-static int sensor_set_wdr_mode(void);
 struct t23_sensor_fps_state;
-static int64_t sensor_fps_control(uint32_t fps, struct t23_sensor_fps_state *state);
-static int sensor_disable_isp(void);
-static int32_t sensor_get_lines_per_second(void);
-static uint32_t sensor_set_mode(uint32_t mode, struct t23_sensor_fps_state *param);
-static int sensor_start_changes(void);
-static int sensor_hw_reset_enable(void);
-static int sensor_hw_reset_disable(void);
-static int32_t sensor_init(uintptr_t a0);
 int32_t sensor_early_init(uint32_t arg1);
 struct t23_video_graph_view;
 int32_t tx_isp_video_s_stream(struct t23_video_graph_view *graph,
                               int32_t enable);
-static int32_t tx_isp_video_link_stream(void *arg1, int32_t arg2);
 int tx_isp_notify(void *module, unsigned int notification, void *data);
-static int64_t find_subdev_link_pad(uintptr_t isp_dev, uintptr_t desc);
-static int32_t isp_subdev_release_clks(void *sd);
 int isp_subdev_init_clks(void *sd, int32_t *clk_table);
-static int32_t tx_isp_unregister_platforms(uintptr_t a0);
-static int32_t tx_isp_exit(void);
 struct t23_subdev_link_record;
-static int32_t subdev_video_destroy_link(struct t23_subdev_link_record *link);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t tx_isp_video_link_destroy_isra_9(uintptr_t isp_dev) __asm__("tx_isp_video_link_destroy.isra.9");
 #endif
-static int32_t tx_isp_video_link_destroy_isra_9(uintptr_t isp_dev);
-static int32_t tx_isp_release(uint32_t a0, uintptr_t a1);
 int32_t tx_isp_init(void);
 static long tx_isp_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
 int private_reset_tx_isp_module(int arg);
@@ -13501,7 +13406,6 @@ long private_copy_from_user(void *to, const void __user *from, long size) { retu
 
 uintptr_t __divdi3(uintptr_t x0, uintptr_t x1, uintptr_t x2, uintptr_t x3) { (void)x0; (void)x1; (void)x2; (void)x3; return 0; }
 uintptr_t __moddi3(uintptr_t x0, uintptr_t x1, uintptr_t x2, uintptr_t x3) { (void)x0; (void)x1; (void)x2; (void)x3; return 0; }
-static void call_text_func(void) {}
 #define REGTRACE_T23_COMMON_IFACE_ISPMEM_OFFSET 476U
 #define REGTRACE_T23_COMMON_IFACE_FLAGS1_OFFSET 480U
 
@@ -14109,7 +14013,6 @@ int32_t tiziano_defog_params_init(void);
 int32_t defog_3x3_5x5_params_init(uint32_t width, uint32_t height);
 int32_t tisp_hldc_con_par_cfg(void);
 int32_t tisp_hldc_par_refresh_part_1(void);
-static int32_t tiziano_hldc_init(void);
 int tisp_dmsc_sharpness_set(uint32_t a0, uint32_t a1);
 int32_t tisp_msca_addr_fifo_write(char arg1, int32_t arg2, int32_t arg3);
 int32_t tisp_channel_start(int32_t arg1);
@@ -19774,40 +19677,6 @@ static void regtrace_t23_tisp_stream_regs(int enable,
            reason ? reason : "?");
 }
 
-static int regtrace_t23_msca_cfg_load(int channel, const char *reason)
-{
-    unsigned char *cfg;
-    uint32_t base;
-    uint32_t cfg_word;
-    uint32_t before;
-    uint32_t after;
-
-    if (!regtrace_t23_direct_msca_cfg_load)
-        return 0;
-    if (channel < 0 || channel >= 3)
-        return -EINVAL;
-
-    cfg = msca + channel * 56;
-    cfg[0] = 1;
-    cfg_word = regtrace_t23_get_le32(cfg + 0x30);
-    if (!cfg_word) {
-        cfg_word = 0x1000U;
-        regtrace_t23_put_le32(cfg + 0x30, cfg_word);
-    }
-
-    base = ((uint32_t)channel + 0xd0U) << 8;
-    before = system_reg_read(0xd040U);
-    system_reg_write(base + 0x140U, cfg_word);
-    if (channel == 0)
-        system_reg_write(base + 0x160U, cfg_word);
-    system_reg_write(0xd040U, before | (1U << (channel & 0x1f)));
-    after = system_reg_read(0xd040U);
-
-    printk(KERN_WARNING "t23: direct MSCA cfg-load ch=%d base=0x%x cfg=0x%x d040 0x%x->0x%x reason=%s\n",
-           channel, base, cfg_word, before, after, reason ? reason : "?");
-    return 0;
-}
-
 struct regtrace_v4l2_input {
     u32 index;
     u8 name[32];
@@ -24300,10 +24169,7 @@ EXPORT_SYMBOL(tx_isp_subdev_init);
 EXPORT_SYMBOL(tx_isp_subdev_deinit);
 
 int32_t tx_isp_create_graph_and_nodes(uintptr_t a0);
-static int tx_isp_probe(struct platform_device *pdev);
-static int32_t get_isp_memopt(void);
 uint32_t tisp_math_exp2(uint32_t a0, uint32_t a1, uint32_t a2);
-static int32_t fix_point_mult2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 static uint64_t fix_point_mult3(uint32_t point_pos, uint64_t first,
                                 uint64_t second, uint64_t third);
 static int32_t fix_point_mult2_64(uint32_t point_pos, uint32_t abi_pad,
@@ -24318,46 +24184,30 @@ static int32_t fix_point_div(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
 int32_t fix_point_add_32(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t fix_point_sub_32(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t fix_point_mult2_32(int32_t arg1, int32_t arg2, int32_t arg3);
-static int32_t fix_point_mult3_32(int32_t arg1, int32_t arg2, int32_t arg3);
 int fix_point_div_32(int arg1, int arg2, int arg3);
-static int32_t fix_point_intp(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
-static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x);
 int32_t tisp_simple_intp(int32_t arg1, int32_t arg2, void *arg3);
 int32_t tisp_log2_int_to_fixed(uint32_t arg1, char arg2, char arg3);
 int32_t tisp_log2_fixed_to_fixed(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, char arg3, char arg4);
 int32_t tisp_log2_fixed_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, char arg4);
-static int32_t ISPAWBInterpolation1(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
-static int32_t ISPAWBInterpolation2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 static int32_t func_zone_ct_weight(uint32_t inv_ct, const uint32_t *cw, uint32_t ct_scale,
 				   uint32_t q, uint32_t zone_wght_q, uint32_t ramp_bg,
 				   uint32_t ramp_rg);
 static int32_t* Tiziano_Awb_Ct_Detect(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7, uint32_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uintptr_t arg13, uintptr_t arg14, uintptr_t arg15, uintptr_t arg16, uintptr_t arg17, uintptr_t arg18, uintptr_t arg19) __attribute__((noipa));
-static int32_t crc32(const uint32_t *data, uint32_t word_count);
 static int32_t tisp_long_tgain_update(uint32_t unused0, uint32_t unused1,
                                       uint32_t gain_q16);
 static int32_t tisp_ct_update(int32_t arg1, int32_t arg2, uint32_t arg3);
 static int32_t tisp_ae_ir_update(uint32_t unused0, uint32_t unused1, uint32_t ir_value);
 static int32_t tisp_long_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 static int32_t tisp_long_again_update(void);
-static int32_t tisp_short_tgain_update(void);
-static int32_t tisp_short_ev_update(void);
-static int32_t tisp_ipc_triger(void *arg1);
 static int32_t tisp_stream_on(uintptr_t a0);
-static int32_t tisp_process_init(void);
-static int32_t tisp_process_deinit(uint32_t a0);
-static int tisp_slake_all(void);
-static int tisp_deinit(int arg1);
 int32_t tisp_channel_start(int32_t arg1);
 static int32_t tisp_channel_main_stop(int32_t arg1);
 static int32_t tisp_channel_main_fifo_clear(int32_t channel);
 int64_t tisp_channel_main_attr_set(uint32_t a0, uintptr_t a1);
 static int32_t tiziano_sync_sensor_attr(uintptr_t attr_addr);
-static int tisp_event_init(uint32_t channel);
 int tisp_event_set_cb(uint32_t channel, uint32_t event_id, void *callback);
 int32_t tisp_event_push(uint32_t channel, const void *event);
-static int32_t tisp_event_exit(uint32_t channel);
-static int tisp_event_process(uint32_t channel);
 static int32_t tisp_msca_normalized(uintptr_t tap_count, uint32_t last_coeff_index,
                                     uintptr_t coeff_table);
 static int32_t tisp_sin(uint32_t a0, uint32_t a1, uintptr_t a2);
@@ -24420,35 +24270,18 @@ int32_t tisp_get_current_csc(int32_t arg1, uint32_t *version,
                              int32_t *params);
 int32_t tiziano_gamma_lut_parameter(void);
 int32_t tiziano_gamma_params_refresh(void);
-static int tisp_gamma_wdr_en(int enable);
 int32_t tiziano_gamma_dn_params_refresh(void);
 int32_t tiziano_gamma_init(void);
 int32_t tisp_gamma_param_array_get(int32_t param_id, int32_t *out_buf,
                                    int32_t *size_buf);
-static int32_t tisp_gamma_param_array_set(int32_t arg1, const void *arg2);
 static int32_t tisp_api_gamma_param_set(const void *src);
-static int32_t tisp_api_gamma_param_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
 int tiziano_adr_gamma_refresh(void);
 static unsigned int isp_tunning_poll(struct file *file,
                                      struct poll_table_struct *wait);
 static ssize_t isp_tunning_read(struct file *file, char __user *buf,
                                 size_t count, loff_t *ppos);
-static int tisp_code_tuning_release(struct inode *inode, struct file *file);
-static int32_t tisp_code_tuning_open(void);
-static int32_t tisp_top_param_array_get(uint32_t *out, uint32_t *size_buf);
-static int32_t tisp_comn_param_array_get(void *out, uint32_t *out_size);
 static int32_t tisp_comn_param_array_set(uint32_t channel,
                                          const void *payload);
-static int32_t tisp_top_param_array_set(int32_t arg1);
-static int32_t tisp_get_ae_info(uintptr_t param);
-static int32_t tisp_set_ae_info(uintptr_t param);
-static int32_t tisp_get_awb_info(uintptr_t a0);
-static int32_t tisp_set_awb_info(uintptr_t a0);
-static int32_t tisp_set_ae_minmax(void *param_ptr);
-static int32_t tisp_reg_map_get(uint32_t reg_offset, void *param, void *size_out);
-static int32_t tisp_reg_map_set(const void *in_buf);
-static int32_t tisp_code_create_tuning_node(void);
-static int32_t tisp_code_destroy_tuning_node(void);
 int32_t system_reg_write_gib(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t tisp_gib_gain_interpolation(uint32_t a0);
 int32_t tiziano_gib_lut_parameter(void);
@@ -24463,13 +24296,10 @@ uint32_t tiziano_gib_deir_interpolate(uint32_t *out, uint32_t sample,
                                       const uint32_t *low);
 uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value);
 int32_t tisp_gib_deir_ir_update(uint32_t ir_value);
-static int32_t tiziano_gib_init(void);
-static int32_t tisp_gib_param_array_set(uint32_t a0, uint32_t a1);
 static int64_t JZ_Isp_Awb_Awbg2reg(uintptr_t a0, uintptr_t a1);
 static uint32_t JZ_Isp_Get_Awb_Statistics(uintptr_t a0, uint32_t a1);
 int32_t tisp_awb_ev_update(uint32_t ev);
 int32_t tiziano_awb_params_refresh(void);
-static int32_t tiziano_awb_dump(void);
 int32_t system_reg_write_awb(int32_t block, int32_t reg, int32_t value);
 /* noipa: stock calling conventions kept for the binary oracle of t23_awb_fpga (openimp #1377) */
 static int32_t t23_awb_fpga(const uint32_t *f, const uint32_t *c) __attribute__((noipa));
@@ -24482,38 +24312,23 @@ int32_t tiziano_awb_set_hardware_param(void);
 int32_t tiziano_awb_dn_params_refresh(void);
 int32_t tiziano_awb_init(uint32_t a0, uint32_t a1);
 int32_t tisp_g_wb_mode(void *arg1);
-static int32_t tisp_awb_set_frz(uint32_t a0, uint32_t a1);
-static int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb);
-static uint32_t tisp_awb_get_ct(uint32_t unused0, uintptr_t out_buf);
-static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct);
 static void tisp_api_awb_zone_weight_set(uint32_t ctx, const void *src);
 static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
-int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains);
-static int32_t tiziano_s_wb_algo(int32_t arg1, int32_t arg2);
-static int32_t tisp_awb_get_zone(uint32_t unused0, uintptr_t out_buf);
 int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr);
-static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf);
-static int32_t * tisp_awb_algo_init(int32_t arg1, int32_t arg2, int32_t arg3);
-static int32_t tisp_awb_algo_handle(void *ctx, uintptr_t unused);
-static int32_t tisp_awb_deinit(void);
 int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,
                                  uint32_t cell_height, uint32_t cell_width,
                                  uint32_t lut_stride);
-static int tisp_lsc_wdr_en(int arg1);
 int32_t tisp_lsc_ct_update(uint32_t a0);
 static int32_t tisp_lsc_gain_update(uint32_t a0);
 int32_t tiziano_lsc_dn_params_refresh(void);
-static int tisp_lsc_param_array_get(int param_id, void *out_buf, int *size_buf);
 int32_t tisp_lsc_judge_gain_update_flag(void);
 int32_t tisp_lsc_write_lut_datas(void);
 int32_t tiziano_lsc_init(uint32_t arg1, uint32_t arg2);
-static int tisp_lsc_param_array_set(int unused0, const void *in_buf, int mode);
 int tisp_lsc_upside_down_lut(uint32_t *lut, int rows, int cols_padded);
 int32_t tisp_lsc_lut_mirror_exchange(void *lut_mem, int32_t idx_a, int32_t idx_b,
                                      int32_t lane_a, int32_t lane_b);
 int32_t tisp_lsc_mirror_flip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
-static int32_t tisp_lsc_deinit(void);
 int32_t cm_control(int32_t *ccm_param, int32_t sat_value, int32_t *output);
 int32_t tisp_ccm_sort_ct_list(int32_t *arg1);
 int32_t tiziano_ccm_lut_parameter(void *arg1);
@@ -24523,13 +24338,10 @@ int32_t jz_isp_ccm_parameter_convert(void);
 uint32_t tiziano_ct_ccm_interpolation(int32_t arg1);
 int32_t jz_isp_ccm(void);
 static int tisp_ccm_ev_update(void);
-static int tisp_ccm_ct_update(uint32_t current_ct);
 int tiziano_ccm_params_refresh(void);
 static int32_t tisp_ccm_wdr_en(void);
 int32_t tiziano_ccm_dn_params_refresh(void);
-static int32_t tiziano_ccm_init(void);
 struct t23_ccm_attr;
-static char *tisp_ccm_set_attr(uint32_t context, const struct t23_ccm_attr *attr);
 struct t23_ccm_param_blob;
 static int32_t tisp_ccm_param_array_set(int32_t context,
                                         const struct t23_ccm_param_blob *params);
@@ -24557,7 +24369,6 @@ int32_t tisp_bcsh_ct_update(uint32_t ct, uintptr_t ignored);
 void tiziano_bcsh_params_refresh(void);
 int32_t tiziano_bcsh_dn_params_refresh(void);
 int32_t tiziano_bcsh_init(void);
-static int32_t tisp_bcsh_param_array_set(uint32_t unused_pipe, const void *param_block);
 static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
                                         uint32_t y_range_low,
                                         uint32_t y_range_high);
@@ -24569,8 +24380,6 @@ uint8_t tisp_bcsh_g_hue(uint32_t a0, uintptr_t a1);
 static uint32_t tisp_bcsh_g_brightness(void);
 static uint32_t tisp_bcsh_g_saturation(void);
 static uint32_t tisp_bcsh_g_contrast(void);
-static int32_t tisp_bcsh_set_attr(uintptr_t context, const void *in);
-static int32_t tisp_bcsh_s_rgb_coefft(int32_t arg1, int16_t *arg2);
 int32_t tisp_ctr_md_np_cfg(void);
 int32_t tisp_ctr_std_np_cfg(void);
 int32_t tisp_dpc_s_par_cfg(void);
@@ -24585,7 +24394,6 @@ int32_t tisp_dpc_all_reg_refresh(int32_t arg1);
 int32_t tisp_dpc_intp_reg_refresh(int32_t arg1);
 int tisp_dpc_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_write);
 int32_t tisp_dpc_refresh(uint32_t gain);
-static int32_t tisp_dpc_param_array_set(uint32_t unused0, const void *param_block);
 int32_t tiziano_dpc_params_refresh(void);
 int32_t tiziano_dpc_dn_params_refresh(void);
 int tiziano_dpc_init(void);
@@ -24594,66 +24402,45 @@ int32_t tisp_ydns_intp(uint32_t a0);
 static int32_t tisp_ydns_all_reg_refresh(int32_t gain);
 static int32_t tisp_ydns_intp_reg_refresh(int32_t arg1);
 int32_t tisp_ydns_par_refresh(uint32_t gain_q16);
-static int32_t tisp_ydns_gain_update(uint32_t arg1);
 int32_t tiziano_ydns_params_refresh(void);
 int32_t tiziano_ydns_dn_params_refresh(void);
 int32_t tiziano_ydns_init(void);
 static int32_t tisp_ydns_refresh(uint32_t gain_q16);
-static int32_t tisp_ydns_param_array_set(uint32_t param_id, uint32_t in_buf);
 static int32_t subsection_map(int32_t target, int32_t mapped_value,
                        int32_t blend_percent, int16_t *gamma_x,
                        int16_t *gamma_y, int32_t *lookup,
                        int32_t bins, int32_t output_precision,
                        int32_t internal_precision, int32_t blend_mode);
-static int32_t subsection(int32_t *arg1, int32_t arg2, int16_t *arg3, int16_t *arg4, int32_t *arg5, int32_t arg6, int32_t arg7, int32_t arg8, int32_t arg9);
 static int32_t subsection_up(int32_t *output, const uint32_t *targets,
                       const int32_t *lookup, int32_t scale);
 static int32_t subsection_light(const uint32_t *mesh_a, const uint32_t *mesh_b,
                                 int32_t weight, int32_t *out);
-static int32_t Tiziano_adr_fpga(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uintptr_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uintptr_t arg13, uintptr_t arg14, uintptr_t arg15);
 static int32_t interpolate_adr_x8_y12(int32_t ev_lo, int32_t ev_hi,
 				      int32_t val_lo, int32_t val_hi,
 				      int32_t ev_target);
 int32_t tisp_adr_ev_update(uint32_t ev, uint32_t aux_ev);
-int32_t tiziano_adr_get_data(int32_t *arg1);
 int32_t tiziano_adr_algorithm(void);
 int32_t tisp_adr_process(void);
 int32_t tisp_adr_set_params(void);
-int32_t tiziano_adr_interrupt_static(void);
 int32_t tiziano_adr_5x5_param_distance(int32_t cx, int32_t cy, int32_t x, int32_t y, const uint32_t *dist_lut);
 int32_t tiziano_adr_5x5_param(void);
 int tiziano_adr_params_init(void);
 int tiziano_adr_gamma_refresh(void);
-int32_t tisp_adr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_adr_param_array_set(uint32_t a0, uintptr_t a1);
-uint32_t tisp_g_adr_str_internal(uint32_t context, uintptr_t strength_out);
 int32_t tiziano_adr_params_refresh(void);
 int32_t tiziano_adr_dn_params_refresh(void);
-int32_t tisp_adr_wdr_en(uint32_t arg1);
 int32_t tiziano_adr_init(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t * tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev, uint32_t spare2, uint32_t spare3);
-static int32_t* tiziano_defog_get_data(uintptr_t a0);
 int32_t tiziano_defog_set_reg_params(void);
-int32_t tiziano_defog_interrupt_static(void);
-static char tisp_defog_max_filter3(uintptr_t a0, uint32_t a1);
-static char tisp_defog_img_filter5(uintptr_t a0, uint32_t a1, uintptr_t a2);
-static int32_t tisp_defog_soft_process(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uintptr_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uintptr_t arg13, uintptr_t arg14, uintptr_t arg15, uintptr_t arg16, uintptr_t arg17, uintptr_t arg18, uintptr_t arg19, uintptr_t arg20, uintptr_t arg21, uintptr_t arg22, uintptr_t arg23);
-static int32_t tiziano_defog_algorithm(void);
-int32_t tisp_defog_process(void);
 int32_t tiziano_defog_params_init(void);
 void tiziano_defog_params_refresh(void);
-int tisp_defog_wdr_en(int enable);
 int32_t tiziano_defog_dn_params_refresh(void);
 uint32_t * defog_wei_interpcot(int32_t arg1, int32_t arg2, void *arg3, void *arg4, uint32_t *arg5);
 int32_t defog_3x3_5x5_params_init(uint32_t a0, uint32_t a1);
-int32_t tiziano_defog_init(uint32_t a0, uint32_t a1, uint32_t a2);
-int tisp_defog_param_array_get(int param_id, void *out_buf, int *size_buf);
 struct t23_defog_params_blob;
 int32_t tisp_defog_param_array_set(int32_t param_id,
                                    const struct t23_defog_params_blob *in);
 static int32_t defog_itp(int32_t strength, int32_t max_val, int32_t param);
-uint8_t tisp_g_defog_str_internal(uint32_t context, uintptr_t strength_out);
-int32_t tisp_s_defog_str_internal(uint32_t a0, uintptr_t a1);
 /* MIPS O32 word view of the SDK tisp_round_int64(s64, s32) ABI. */
 int64_t tisp_round_int64(int32_t value_low, int32_t value_high,
 			 int32_t precision);
@@ -24666,38 +24453,7 @@ int32_t tiziano_clm_dn_params_refresh(void);
 int32_t tisp_clm_itp(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_clm_interp_by_ct(int32_t ignored, uint32_t ct, uint8_t force);
 int32_t tisp_clm_ct_update(int32_t ignored, uint32_t ct);
-static int32_t tiziano_clm_init(void);
-static int32_t tisp_clm_param_array_get(int32_t param_id, int32_t *out_buf, int32_t *size_buf);
-static int32_t tisp_clm_param_array_set(uint32_t unused, uint32_t params_addr);
-static int32_t tisp_sdns_grad_thres_opt_cfg(void);
-static int32_t tisp_sdns_h_mv_wei_opt_cfg(void);
-static int32_t tisp_sdns_mv_seg_number_num_thres_cfg(void);
 static int32_t tisp_sdns_g_det_val_div_cfg(void);
-static int32_t tisp_sdns_r_s_mv_cfg(void);
-static int32_t tisp_sdns_h_s_cfg(void);
-static int32_t tisp_sdns_h_mv_cfg(void);
-static int32_t tisp_sdns_dark_light_tt_opt_cfg(void);
-static int32_t tisp_sdns_d_s1_thres_cfg(void);
-static int32_t tisp_sdns_w_thres_cfg(void);
-static int32_t tisp_sdns_hls_en_ave_filter_cfg(void);
-static int32_t tisp_sdns_gaussian_y_cfg(void);
-static int32_t tisp_sdns_gaussian_x_cfg(void);
-static int32_t tisp_sdns_gaussian_k_cfg(void);
-static int32_t tisp_sdns_h_line_cfg(void);
-static int32_t tisp_sdns_sp_std_en_seg_opt_cfg(void);
-static int32_t tisp_sdns_sp_uu_cfg(void);
-static int32_t tisp_sdns_sp_v2_d_w_b_ll_hl_flat_cfg(void);
-static int32_t tisp_sdns_sp_ud_v2_v1_coef_w_wei_opt_cfg(void);
-static int32_t tisp_sdns_sp_ud_w_stren_cfg(void);
-static int32_t tisp_sdns_sp_ud_w_limit_b_wei_opt_cfg(void);
-static int32_t tisp_sdns_sp_ud_b_stren_cfg(void);
-static int32_t tisp_sdns_sp_ud_b_limit_srd_ll_hl_flat_cfg(void);
-static int32_t tisp_sdns_sp_ud_stren_shift_opt_cfg(void);
-static int32_t tisp_sdns_sp_uu_np_array_cfg(void);
-static int32_t tisp_sdns_sp_d_w_wei_np_array_cfg(void);
-static int32_t tisp_sdns_sp_d_b_wei_np_array_cfg(void);
-static int32_t tisp_sdns_sp_ud_w_wei_np_array_cfg(void);
-static int32_t tisp_sdns_sp_ud_b_wei_np_array_cfg(void);
 int32_t tisp_sdns_intp(int32_t arg1);
 int32_t tisp_sdns_all_reg_refresh(int32_t arg1);
 int32_t tisp_sdns_intp_reg_refresh(int32_t arg1);
@@ -24705,7 +24461,6 @@ int32_t tisp_sdns_par_refresh(uint32_t ev_value, uint32_t threshold,
                               uint32_t enable_write);
 int32_t tisp_sdns_refresh(uint32_t arg1);
 int32_t tisp_s_sdns_ratio(uint32_t a0);
-static int tisp_sdns_wdr_en(int enable);
 void tiziano_sdns_params_refresh(void);
 int tiziano_sdns_init(void);
 int32_t tiziano_sdns_dn_params_refresh(void);
@@ -24727,14 +24482,11 @@ int32_t tiziano_sharpen_params_refresh(void);
 int32_t tiziano_sharpen_init(void);
 int32_t tisp_sharpen_refresh(uint32_t arg1);
 int32_t tiziano_sharpen_dn_params_refresh(void);
-static int32_t tisp_sharpen_param_array_set(uint32_t a0, uint32_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tisp_hldc_par_refresh_part_1(void) __asm__("tisp_hldc_par_refresh.part.1");
 #endif
 int32_t tisp_hldc_par_refresh_part_1(void);
 int32_t tisp_hldc_con_par_cfg(void);
-static int16_t tisp_hldc_strength_adjust_k(char strength_in, int16_t *k1_out, int16_t *k2_out);
-static int32_t tisp_hldc_para_validity_judge(int32_t k1, int32_t k2);
 static int32_t tisp_hldc_quadratic_func(int32_t unsigned_x_coeff,
                                         int32_t signed_x_coeff,
                                         int32_t square_coeff,
@@ -24743,117 +24495,50 @@ static int32_t tisp_hldc_quadratic_func(int32_t unsigned_x_coeff,
 static int32_t tisp_hldc_calc_para(int32_t k1, int32_t k2, int32_t width,
                             int32_t height, int32_t center_x,
                             int32_t center_y, int32_t out[4]);
-static int32_t tisp_hldc_par_refresh(uint32_t a0);
-static int32_t tisp_hldc_set_attr(int32_t arg1, const void *arg2);
-static int32_t tisp_hldc_get_attr(int32_t arg1, void *arg2);
-static int32_t tiziano_hldc_params_refresh(void);
-static int32_t tiziano_hldc_init(void);
-static int32_t tisp_hldc_param_array_get(int32_t param_id, void *out_buf, int32_t *size_buf);
-static int32_t tisp_hldc_param_array_set(int32_t arg1, const void *arg2);
-static void tisp_set_sensor_integration_time(uint32_t arg1);
-static int32_t tisp_set_sensor_integration_time_short(uint32_t a0);
-static uint32_t tisp_set_sensor_analog_gain(int32_t gain_q6);
 static uint32_t tisp_set_sensor_analog_gain_short(uint32_t arg1);
-static uint32_t tisp_set_sensor_digital_gain_short(uint32_t arg1);
-static int32_t JZ_Isp_Ae_Dg2reg(int32_t precision, int32_t *regs, int32_t dg_val, int32_t *gain_pair);
-static int tisp_ae0_get_statistics(void *buffer, uint32_t flags);
-int32_t ae0_interrupt_static(void);
-static int32_t tisp_ae1_get_statistics(uint32_t *packed, uint32_t flags);
-static void tisp_ae1_get_hist(const uint32_t *packed);
-static int tisp_ae0_get_hist(void *buffer, int mode, int flag);
-int32_t ae0_interrupt_hist(void);
-static int32_t tisp_ae_get_hist_custome(uintptr_t buffer);
-static int32_t AePweightCalculate(uint32_t q, uint32_t ev, uint32_t ag, uint32_t dg);
-static int32_t ae0_weight_mean2(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uint32_t arg6, uintptr_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uint32_t arg13, uint32_t arg14, uintptr_t arg15, uint32_t arg16, uint32_t arg17, uintptr_t arg18, uintptr_t arg19, uintptr_t arg20, uintptr_t arg21, uintptr_t arg22);
 static int32_t tisp_ae_tune(int32_t *ratios, int32_t *step_dn, int32_t *step_up,
 			    int32_t steps, int32_t q, int32_t one);
 static int32_t tisp_ae_target(uint32_t cur_ev_q, const uint32_t *ev_list,
                               const uint32_t *at_list, uint32_t q);
-static int64_t ae0_tune2(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uintptr_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uintptr_t arg13, uintptr_t arg14, uintptr_t arg15, uintptr_t arg16, uintptr_t arg17, uintptr_t arg18, uintptr_t arg19, uintptr_t arg20, uintptr_t arg21, uintptr_t arg22, uintptr_t arg23, uintptr_t arg24, uint32_t arg25, uintptr_t arg26, uint32_t arg27, uint32_t arg28, uint32_t arg29, uint32_t arg30, uint32_t arg31, uint32_t arg32);
-static int32_t tisp_ae_g_min(int32_t arg1, int32_t *arg2);
-static int32_t tisp_ae_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
-static uint32_t* Tiziano_ae0_fpga(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11);
 static uint32_t tisp_set_ae0_ag(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 static uint32_t tisp_set_ae1_ag(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 static void ae1_weight_mean2(uint32_t *r, uint32_t *g, uint32_t *b,
 			     uint32_t *out, uint32_t *params);
-static int32_t tisp_ae0_ctrls_update(void);
-static int32_t tiziano_ae_dump(void);
-static int tiziano_ae_s_max_again(uint32_t value);
-static int32_t tiziano_ae_s_max_isp_dgain(uint32_t a0, uint32_t a1);
-static int tisp_ae_s_at_list(uint32_t *in);
-static int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3, uint32_t param4, uint32_t *lut_array, uint32_t *nodes_count);
-static int32_t tiziano_deflicker_expt_tune(int32_t flicker_t, int32_t packed_fps, int32_t frame_height, int32_t frame_width);
 static int32_t system_reg_write_ae(int32_t ae_id, int32_t reg, int32_t value);
 static int32_t tiziano_ae_set_hardware_param(uint32_t ae_index,
                                              const uint32_t *param,
                                              uint32_t full_update);
 int32_t tiziano_ae_init_exp_th(void);
-static int tisp_ae_wdr_en(int enable);
-int32_t tiziano_ae_init(uint32_t arg1, uint32_t arg2, uint32_t arg3);
-static int32_t tisp_ae_min_max_set(int32_t arg0, int32_t arg1);
-static int32_t tiziano_ae_s_ev_start(int32_t arg1, uint32_t arg2);
-static int32_t tisp_ae_manual_get(uint32_t unused, uintptr_t ctrls_out);
 static int32_t tisp_ae_get_y_zone(uint32_t a0, uint32_t a1);
 int32_t tisp_ae_s_comp(uint32_t a0);
 int32_t tiziano_ae_dn_params_refresh(void);
 static char tisp_ae_g_comp(uint32_t a0, char *arg2);
 uint8_t tisp_ae_g_luma(uint8_t *arg1);
-static int tisp_ae_g_scene_luma(uint32_t *arg1);
-static int32_t tisp_ae0_process_impl(void);
-int32_t tisp_ae0_process(void);
-static int32_t tisp_ae_get_antiflicker_step(int32_t arg1, void *arg2, uint32_t *arg3);
 int32_t tisp_ae_trig(void);
 static void* tisp_ae_deinit(void);
-static int32_t tisp_ae_algo_init(uint32_t enable, void *attr_buf);
-static int32_t tisp_ae_algo_handle(uintptr_t arg1);
-static int16_t tisp_ae_get_converge_step(uint32_t a0, uintptr_t a1);
 static int64_t tisp_ae_set_converge_step(uint32_t channel,
                                          uintptr_t parameters);
-static int tisp_api_ae_deflick_para_set(void);
-static int tisp_api_ae_flick_t_set(void *a1);
 int32_t tisp_api_ae_scene_pare_set(uint32_t context, const void *params);
 int32_t tisp_api_ae_scene_pare_get(uint32_t context, void *params,
 				   uint32_t *params_size);
-static int32_t tisp_api_ae_roi_weight_set(uint32_t context, const void *src);
 static int32_t tisp_api_ae_roi_weight_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-static int32_t tisp_api_ae_roui_weight_set(uint32_t context, const void *src);
-static int32_t tisp_api_ae_zone_weight_set(uint32_t context, const void *src);
 static int32_t tisp_api_ae_zone_weight_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-static int32_t tisp_af_get_statistics(void *arg1, int32_t *arg2, int32_t arg3, char arg4);
 static int32_t tisp_af_process_impl(void);
-static int af_interrupt_static(void);
 int32_t tiziano_af_params_refresh(void);
 int32_t system_reg_write_af(int32_t arg1, int32_t arg2, int32_t arg3);
 void tiziano_af_set_hardware_param(void);
-static int32_t tiziano_af_init(uint32_t height, uint32_t width);
-static int tisp_af_get_metric(uint32_t *out_metric);
-static int32_t tisp_af_get_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_af_set_attr_refresh(void);
-static int32_t tisp_af_set_attr(uint32_t unused, uint32_t attr_word0);
 int32_t tiziano_af_dn_params_refresh(void);
 static int tisp_af_param_array_get(int param_id, void *out_buf, int *size_buf);
 static int32_t tisp_af_param_array_set(uint32_t arg1, uint32_t arg2);
-static int32_t tisp_af_get_zone(void);
-static int tisp_api_af_weight_set(uint32_t context, const void *weights);
-static int32_t tisp_api_af_weight_get(uint32_t context, void *weights, uint32_t *weights_size);
-static int tisp_csccr_print_para(void);
 static int32_t tisp_csccr_para_refresh_by_mode(uint32_t a0, uint32_t a1, uintptr_t a2);
-static int32_t tisp_csccr_write_reg(void);
-static int64_t tisp_csccr_update_para(void);
-static int32_t tisp_csccr_sync_api_para(uint32_t a0);
-static int32_t tiziano_csccr_init(void);
-static int32_t tisp_csccr_param_array_get(uint32_t a0, uintptr_t a1, uintptr_t a2);
-static int32_t tisp_csccr_param_array_set(uint32_t a0, uintptr_t a1);
 static int tisp_csccr_api_set(int32_t * arg1);
-static int32_t tisp_csccr_api_get(uintptr_t out);
 int32_t tisp_dmsc_noref_reg_cfg(void);
 int32_t tisp_dmsc_ref_reg_cfg(void);
 int32_t tisp_dmsc_intp(uint32_t a0);
 int32_t tisp_dmsc_all_reg_refresh(int32_t arg1);
 int32_t tisp_dmsc_intp_reg_refresh(uint32_t a0);
 int32_t tisp_dmsc_par_refresh(uint32_t gain, uint32_t delta, uint32_t commit);
-static int32_t tisp_dmsc_refresh(int32_t gain);
 int tisp_dmsc_sharpness_set(uint32_t a0, uint32_t a1);
 int32_t tiziano_dmsc_params_refresh(void);
 int32_t tiziano_dmsc_dn_params_refresh(void);
@@ -24865,32 +24550,22 @@ static int32_t tisp_mdns_y_2d_param_cfg(void);
 static int32_t tisp_mdns_c_3d_param_cfg(void);
 static int32_t tisp_mdns_c_2d_param_cfg(void);
 int32_t tisp_mdns_intp(uint32_t a0);
-static int tisp_mdns_wdr_en(void);
 int32_t tisp_mdns_all_reg_refresh(int32_t arg1);
 int32_t tisp_mdns_top_func_refresh(void);
 int32_t tisp_mdns_reg_trigger(void);
 int32_t tisp_mdns_intp_reg_refresh(int32_t arg1);
 int32_t tisp_mdns_par_refresh(uint32_t interp_key, uint32_t threshold);
 int32_t tisp_mdns_bypass(int32_t arg1);
-static int32_t tisp_mdns_get_malloc_cfg(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_mdns_set_malloc_cfg(uint32_t mode, uint32_t width,
                                  uint32_t height, uint32_t paddr);
 int32_t tisp_mdns_malloc_reflash(void);
-static int32_t tisp_mdns_refresh(uint32_t gain);
 int32_t tisp_s_mdns_ratio(uint32_t a0);
 int32_t tiziano_mdns_params_refresh(void);
 void tiziano_mdns_dn_params_refresh(void);
 int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2);
 int32_t tisp_api_mdns_y_filter_get(int32_t unused_pipe, uint32_t *enabled_out);
 int32_t tisp_api_mdns_y_filter_set(int32_t unused_pipe, const uint32_t *enabled_in);
-static int32_t tisp_api_mdns_share_mem(uint32_t *share_mem_out);
-static int32_t tisp_api_mdns_share_mem_en(uint32_t enable);
-static int32_t tisp_ipc_frame_done_interrupt_static(void);
-static int32_t tisp_top_init(int32_t arg1);
-static int32_t lib_tisp_debug_info(struct seq_file *m);
 static int32_t tisp_enable_tuning(void);
-static void tisp_disable_tuning(void);
-static uint32_t tisp_get_tuning(void);
 int64_t tisp_day_or_night_s_ctrl(uintptr_t slot, uint32_t mode);
 int32_t tisp_cust_mode_s_ctrl(uint32_t arg1, uint32_t arg2);
 uint32_t tisp_cust_mode_g_ctrl(void);
@@ -24899,9 +24574,6 @@ uint32_t tisp_switch_bin(uint32_t a0);
 int32_t tisp_hv_flip_enable(int32_t msca, unsigned char mask);
 uint32_t tisp_set_fps(uint32_t a0, uint32_t a1);
 static int32_t tisp_set_brightness(int32_t unused0, uint8_t value);
-static int32_t tisp_set_ae_comp(uint32_t a0, uint32_t a1);
-static char tisp_get_ae_comp(int32_t unused0, char *comp_out);
-static int32_t tisp_get_ae_luma(uint32_t unused, uint8_t *luma_out);
 int32_t tisp_set_sharpness(uint32_t unused, uint32_t value);
 int32_t tisp_set_saturation(int32_t unused0, uint8_t value);
 int32_t tisp_set_contrast(int32_t unused0, uint8_t value);
@@ -24912,76 +24584,22 @@ static uint32_t tisp_get_saturation(void);
 static uint32_t tisp_get_contrast(void);
 uint8_t tisp_get_bcsh_hue(int32_t unused0, uint8_t *hue_out);
 int32_t tisp_top_sel(void);
-static int32_t tisp_top_read(void);
-static int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2);
 int32_t tisp_s_Hilightdepress(uint32_t a0, uint32_t a1);
 int tisp_g_Hilightdepress(uint32_t *out);
 int32_t tisp_s_BacklightComp(uint32_t a0, uint32_t a1);
 int tisp_g_BacklightComp(uint32_t *out);
 static int32_t tisp_s_Gamma(uint32_t channel, uint32_t gamma_addr);
-static int32_t tisp_g_Gamma(uint32_t unused, int32_t *gamma_data);
-static int32_t tisp_s_aeroi_weight(uint32_t a0, uintptr_t a1);
-static int32_t tisp_g_aeroi_weight(uint32_t a0, uint32_t a1);
-static int32_t tisp_s_aezone_weight(uint32_t ctx, uint32_t weights_addr);
-static int32_t tisp_g_aezone_weight(uint32_t a0, uint32_t a1);
-static int32_t tisp_s_af_weight(uint32_t a0, uint32_t a1);
-static int32_t tisp_g_af_weight(uint32_t a0, uint32_t a1);
 int32_t tisp_g_ev_attr(uint32_t arg1, uint32_t *arg2);
-static int32_t tisp_g_wb_attr(uint32_t unused0, uintptr_t wb_attr_out);
-static int32_t tisp_s_wb_attr(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6);
-static int32_t tisp_g_wb_zone(uint32_t unused0, uintptr_t zone_out);
-static int32_t tisp_g_wb_ct(uint32_t unused0, uintptr_t ct_out);
-static int32_t tisp_s_wb_ct(uint32_t unused0, uintptr_t ct_in);
 static int32_t tisp_g_awb_ct_trend(uint32_t a0, uintptr_t a1);
-static int tisp_s_ccm_attr(uintptr_t context, const void *in);
-static int32_t tisp_s_ae_converge_step(uint32_t a0, uintptr_t a1);
-static int32_t tisp_g_ae_converge_step(char arg1, int16_t *arg2);
-static int32_t tisp_g_ae_hist(uint32_t unused0, uintptr_t buffer);
-static int32_t tisp_s_ae_at_list(uint32_t at_list, uint32_t unused);
-static int32_t tisp_s_3dns_ratio(int32_t arg1, int32_t arg2);
-static int32_t tisp_s_2dns_ratio(int32_t arg1, uint32_t arg2);
-static int32_t tisp_s_ae_attr(int32_t handle, int32_t it, int32_t unused);
-static int32_t tisp_g_ae_min(uint32_t channel, uint32_t *ae_min_out);
-static int32_t tisp_s_ae_min(int32_t channel, int32_t min_it, int32_t min_again, int32_t reserved, int32_t unused_abi_arg);
-static int32_t tisp_g_ae_zone(uint32_t unused0, uintptr_t buffer);
-static int32_t tisp_g_af_zone(void);
-static int32_t tisp_g_af_metric(uint32_t unused, uintptr_t out_metric);
-static int32_t tisp_s_af_attr(uint32_t a0, uint32_t a1);
-static int32_t tisp_s_wb_frz(int32_t arg1, char arg2);
 int32_t tisp_s_module_control(int32_t arg1, int32_t arg2);
 int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2);
-static int32_t tisp_s_fcrop_control(uint32_t control);
 static int32_t tisp_s_wdr_en(void);
 static int32_t tisp_g_wdr_en(void);
-static int32_t tisp_s_max_again(int32_t arg1, int32_t arg2);
-static int32_t tisp_s_max_isp_dgain(int32_t arg1, int32_t arg2);
-static int32_t tisp_g_drc_strength(uint32_t context, uintptr_t unused1);
-static int32_t tisp_mscaler_mask_change(void);
 static int32_t tisp_mscaler_mask_setreg(int32_t arg1, int32_t arg2, int32_t arg3);
-static int tisp_s_mscaler_mask_attr(void);
 static int32_t tisp_g_mscaler_mask_attr(void);
 static int tisp_s_mscaler_hvflip_mask(void);
-static int32_t tisp_s_ev_start(int32_t unused0, uint32_t value);
-static int32_t tisp_g_awb_start(int unused0, int32_t *mf_gains);
-static int32_t tisp_s_awb_algo(uint32_t unused_ctx, uint32_t mode);
 static int32_t isp_tlib_api_s_awb_zone_weight(uint32_t a0, uint32_t a1);
 static int32_t isp_tlib_api_g_awb_zone_weight(uint32_t a0, uint32_t a1);
-int32_t tisp_s_ae_it_max(void);
-static int32_t tisp_g_ae_it_max(uint32_t unused0, uintptr_t it_max_out);
-static int tisp_s_adr_enable(int adr_ctx, int enable);
-static int tisp_s_defog_enable(int defog_ctx, int enable);
-static int32_t tisp_set_ae_freeze(uint32_t a0, uint32_t a1);
-static int32_t tisp_get_antiflicker_step(int32_t unused0, void *lut_out, uint32_t *count_out);
-static int32_t tisp_set_ae_attr(int32_t arg1, int32_t *arg2);
-static int32_t tisp_get_ae_attr(int32_t unused0, uintptr_t ctrls_out);
-static int32_t tisp_set_defog_strength(uint32_t unused0, uintptr_t strength);
-static int32_t tisp_get_defog_strength(uint32_t context, uintptr_t unused1);
-static int32_t tisp_set_csc_attr(int32_t context, const int32_t *attr);
-static void * tisp_ae_algo_deinit(void);
-static int32_t tisp_awb_algo_deinit(void);
-static int32_t tisp_set_wdr_output_mode(void);
-static int32_t tisp_get_wdr_output_mode(void);
-static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg);
 
 /* IMPISPFrameDrop record: the 12-byte user layout shared with the T31 twin. */
 struct tisp_frame_drop_user {
@@ -25007,16 +24625,11 @@ int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop);
 static int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
 				   struct tisp_frame_drop_user *drop);
-static int32_t tisp_s_rgb_coefft(int32_t unused, int16_t *coeff);
 int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
                         uint32_t flip, uint32_t mirror);
-static int32_t tisp_s_osd_attr(int32_t unused, uint8_t *attr);
 struct t23_osd_block_out;
 static int32_t tisp_msca_state(void);
-static int32_t tisp_g_draw_block_attr(uint32_t unused, uintptr_t attr_ptr);
 int32_t tisp_msca_Shd_ctrl(char arg1);
-static int32_t tisp_s_hldc_attr(int32_t channel, int16_t *attr);
-static int32_t tisp_g_hldc_attr(int32_t channel, int16_t *attr);
 int32_t ispcore_sensor_ops_release_all_sensor(void *core_data);
 int32_t ispcore_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg);
 static int32_t ispcore_sensor_ops_ioctl_off(uintptr_t sd, uint32_t cmd, uintptr_t arg);
@@ -25034,15 +24647,12 @@ int32_t isp_pre_frame_dequeue(void);
 int32_t isp_ch1_frame_dequeue_delay(void);
 static int32_t ispcore_frame_channel_dqbuf(void *arg1, int32_t arg2);
 int32_t ispcore_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
-static int32_t isp_fw_process(void);
 static int32_t ispcore_frame_channel_streamoff(int32_t *pad_data);
 int ispcore_sync_sensor_attr(struct tx_isp_subdev *sd, struct tx_isp_sensor_attribute *attr);
 int32_t ispcore_irq_thread_handle(uintptr_t a0);
 static int32_t sub_68e08(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uintptr_t arg8);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t ispcore_set_clk_parent_isra_0(char *clk_name, char *parent_name) __asm__("ispcore_set_clk_parent.isra.0");
 #endif
-static int32_t ispcore_set_clk_parent_isra_0(char *clk_name, char *parent_name);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 #endif
 static int32_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -25052,13 +24662,9 @@ int32_t system_reg_write(uint32_t a0, uint32_t a1);
 int32_t system_reg_read(uint32_t a0);
 int32_t exception_handle(void);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t tx_isp_enable_irq_1(void *arg1) __asm__("tx_isp_enable_irq");
 #endif
-static int32_t tx_isp_enable_irq_1(void *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t tx_isp_disable_irq_1(void *arg1) __asm__("tx_isp_disable_irq");
 #endif
-static int32_t tx_isp_disable_irq_1(void *arg1);
 int32_t ispcore_video_s_stream(void *subdev, int32_t enable);
 int32_t ispcore_core_ops_init(uintptr_t a0, uint32_t a1);
 int32_t ispcore_slake_module(uintptr_t arg1);
@@ -25067,13 +24673,7 @@ int32_t mbus_to_bayer_write(uint32_t a0);
 int32_t ispcore_interrupt_service_routine(uintptr_t a0);
 int32_t init_module(void);
 void cleanup_module(void);
-static int tx_isp_vic_remove(struct platform_device *pdev);
-static int tx_isp_vin_remove(struct platform_device *pdev);
-static int tx_isp_csi_remove(struct platform_device *pdev);
-static int tx_isp_ivdc_remove(struct platform_device *pdev);
 static int tx_isp_fs_remove(struct platform_device *pdev);
-static int tx_isp_remove(struct platform_device *pdev);
-static int tx_isp_core_remove(struct platform_device *pdev);
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
 struct regtrace_tx_isp_device_descriptor {
@@ -27836,27 +27436,7 @@ static uint32_t get_isp_clka(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000009c origin=fragment_seed original=get_clk_name */
-/*
- * Parent-clock name override (module parameter clk_name, default NULL).
- * Same accessor as the T41 twin; the lifted body returned the pointer
- * truncated to a char, which was then misused as a call target (#813).
- */
-static const char *get_clk_name(void)
-{
-    return clk_name;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000000a8 origin=fragment_seed original=get_clka_name */
-/*
- * AXI-bus parent-clock name override (module parameter clka_name, default
- * NULL).  Same accessor as the T41 twin; the lifted body truncated the
- * pointer to a char, which was then misused as a call target (#813).
- */
-static const char *get_clka_name(void)
-{
-    return clka_name;
-}
-
 void *private_vmalloc(unsigned long size)
 {
     return vmalloc(size);
@@ -27951,14 +27531,6 @@ private_get_driver_interface0x7c:
     val0 = val1;
 
     return ((int64_t)(uint32_t)val1 << 32) | (uint32_t)val0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000240 origin=fragment_seed original=tx_isp_release_device */
-static int32_t tx_isp_release_device(void)
-{
-    /* asm: 244:	00000000 	nop */
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000250 origin=model_output original=pop_buffer_fifo */
@@ -28123,34 +27695,6 @@ int32_t ispvic_frame_channel_clearbuf(void *ctx)
 	private_spin_unlock_irqrestore((spinlock_t *)head, flags);
 
 	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000f60 origin=model_output original=tisp_vic_ctrl_release */
-static int32_t tisp_vic_ctrl_release(int32_t ctx, int32_t value)
-{
-    uint32_t mode = *(uint8_t *)((char *)&data_a8f96 + 27);
-
-    if (mode == 0) {
-        void *vaddr_local = vaddr;
-        if (vaddr_local != NULL) {
-            kfree(vaddr_local);
-            *(void **)((char *)((char *)&dump_csd + 0x8) - ((char *)&data_a8f96 + 176)) = NULL;
-            vaddr = NULL;
-        }
-    } else if (mode == 1) {
-        void *st_vic_save_par_local = st_vic_save_par;
-        if (st_vic_save_par_local != NULL) {
-            isp_free_buffer(st_vic_save_par_local);
-            *(void **)((char *)((char *)&frame_done_cond) - ((char *)&data_a8f96 + 176)) = NULL;
-            st_vic_save_par = (uintptr_t (*)())(uintptr_t)NULL;
-        }
-    } else if (mode == 2) {
-        tisp_api_mdns_share_mem_en(0);
-    }
-
-    *(uint8_t *)((char *)&data_a8f96 + 30) = 0;
-
-    return private_single_release(ctx, value);
 }
 
 
@@ -28373,41 +27917,7 @@ struct t23_vic_device_view {
     void __iomem *regs;
 };
 
-/*
- * Dump the VIC register window used by the VIC error watcher: walk the first
- * dump-sized block of words and print offset/value pairs.
- */
-static int32_t dump_vic_reg(void)
-{
-    struct t23_vic_device_view *vic =
-        (struct t23_vic_device_view *)regtrace_t23_vic_sd;
-    uint32_t offset;
-
-    BUILD_BUG_ON(offsetof(struct t23_vic_device_view, regs) != 0xb8);
-
-    if (!vic || !vic->regs)
-        return 0;
-
-    for (offset = 4; offset != 436; offset += 4)
-        isp_printf(1, "register is 0x%x, value is 0x%x\n",
-                   offset, readl(vic->regs + offset));
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000170c origin=fragment_seed original=check_vic_error */
-/*
- * Debug helper: endlessly dump the VIC register window, exactly like the
- * vendor check_vic_error() in tx-isp-vic.c.  It has no caller (a debugger
- * enters it); the recovered body's extra load of a lost .bss word has no
- * vendor identity, so only the register dump remains.
- */
-static void check_vic_error(void)
-{
-	while (true)
-		dump_vic_reg();
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001738 origin=fragment_seed original=tx_vic_enable_irq */
 static void tx_vic_enable_irq(void)
 {
@@ -28571,75 +28081,6 @@ struct t23_vic_mdma_view {
     uint32_t width;
     uint32_t height;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001ae8 origin=fragment_seed original=vic_mdma_enable */
-static uint32_t vic_mdma_enable(struct tx_isp_vic_device *vic_dev, int channel,
-                                int dual_ch, uint32_t num_frames,
-                                uint32_t buf_phys, int fmt)
-{
-    struct t23_vic_mdma_view *vic = (struct t23_vic_mdma_view *)vic_dev;
-    struct t23_vic_mdma_regs *regs = vic->regs;
-    uint32_t width = vic->width;
-    uint32_t height = vic->height;
-    uint32_t stride, frame_size, dbl_frame, addr;
-    uint32_t ctrl;
-    int i;
-
-    (void)channel;
-
-    /* OEM: stride = width, doubled for every format except NV12 (fmt 7). */
-    stride = width;
-    if (fmt != 7)
-        stride <<= 1;
-
-    frame_size = stride * height;
-    dbl_frame = frame_size << 1;
-
-    /* Reset the snapshot bank/remaining-frame bookkeeping. */
-    vic_mdma_ch0_set_buff_index = 4;
-    vic_mdma_ch1_set_buff_index = 4;
-    vic_mdma_ch0_sub_get_num = num_frames;
-    vic_mdma_ch1_sub_get_num = dual_ch ? num_frames : 0;
-
-    /* Arm the engine, then program the frame geometry and line strides. */
-    regs->enable = 1;
-    regs->size = (width << 16) | height;
-    regs->stride_luma = stride;
-    regs->stride_chroma = stride;
-
-    /* Y plane banks: back-to-back frames, or 2x frame spacing when dual. */
-    addr = buf_phys;
-    for (i = 0; i < 5; i++) {
-        regs->y_bank[i] = addr;
-        addr += dual_ch ? dbl_frame : frame_size;
-    }
-
-    /* Channel 1 / UV banks start one frame behind the Y banks. */
-    addr = buf_phys + frame_size;
-    for (i = 0; i < 5; i++) {
-        regs->ch1_bank[i] = addr;
-        addr += dbl_frame;
-    }
-
-    /* NV12 additionally scans out the UV plane from its own bank window. */
-    if (fmt == 7) {
-        addr = buf_phys + frame_size;
-        for (i = 0; i < 5; i++) {
-            regs->uv_bank[i] = addr;
-            addr += dbl_frame;
-        }
-    }
-
-    /* One-shot control word: frame count in bits 16.. plus the format tag. */
-    if (num_frames < 8)
-        ctrl = (num_frames << 16) | 0x80000020U | (uint32_t)fmt;
-    else
-        ctrl = 0x80080020U | (uint32_t)fmt;
-
-    regs->control = ctrl;
-
-    return ctrl;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002a48 origin=fragment_seed original=vic_pipo_mdma_enable */
 void* vic_pipo_mdma_enable(void *vic_dev)
@@ -29582,50 +29023,6 @@ int32_t tx_isp_vin_reset(void *sd)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000003f9c origin=fragment_seed original=tx_isp_vin_probe */
-static int tx_isp_vin_probe(struct platform_device *pdev)
-{
-	struct t23_vin_device *vin;
-	uint32_t *pdev_info;
-
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, debug_ops) != 0x34);
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, host_data) != 0xd8);
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, sensors) != 0xdc);
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, active) != 0xe4);
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, mlock) != 0xe8);
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, state) != 0xf4);
-	BUILD_BUG_ON(offsetof(struct t23_vin_device, refcnt) != 0xf8);
-	BUILD_BUG_ON(sizeof(struct t23_vin_device) != 0xfc);
-
-	vin = private_kmalloc(sizeof(*vin), GFP_KERNEL);
-	if (!vin) {
-		isp_printf(2, "Failed to allocate sensor subdev\n");
-		return -12;
-	}
-
-	memset(vin, 0, sizeof(*vin));
-	private_raw_mutex_init((struct mutex *)vin->mlock, "&vin->mlock", 0);
-	INIT_LIST_HEAD(&vin->sensors);
-	vin->refcnt = 0;
-	vin->active = NULL;
-
-	pdev_info = *(uint32_t **)((char *)pdev + 88);
-
-	if (tx_isp_subdev_init((uintptr_t)pdev, (uintptr_t)vin,
-			       (uint32_t)(uintptr_t)&vin_subdev_ops) != 0) {
-		isp_printf(2, "Failed to init isp module(%d.%d)\n",
-			   pdev_info[2], pdev_info[3]);
-		private_kfree(vin);
-		return -12;
-	}
-
-	vin->host_data = vin;
-	private_platform_set_drvdata(pdev, vin);
-	vin->debug_ops = &video_input_cmd_fops;
-	vin->state = 1;
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000040e0 origin=fragment_seed original=video_input_cmd_open */
 int video_input_cmd_open(struct inode *inode, struct file *file)
 {
@@ -30491,13 +29888,6 @@ out_return:
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000059c4 origin=model_output original=dump_csi_reg */
-static int32_t dump_csi_reg(void *arg1)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
 /* CSI host status registers polled by check_csi_error(). */
 #define T23_CSI_ERR1_REG 0x20U
 #define T23_CSI_ERR2_REG 0x24U
@@ -30509,40 +29899,6 @@ struct t23_csi_device_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005b54 origin=fragment_seed original=check_csi_error */
-/*
- * Watch the CSI front end: dump its register window, then report the latched
- * ERR1/ERR2 words.  The OEM function loops forever without a delay.
- */
-static void check_csi_error(void)
-{
-    struct t23_csi_device_view *csi =
-        (struct t23_csi_device_view *)regtrace_t23_csi_sd;
-    void __iomem *regs;
-    uint32_t err1;
-    uint32_t err2;
-
-    BUILD_BUG_ON(offsetof(struct t23_csi_device_view, regs) != 0xb8);
-
-    if (!csi)
-        return;
-
-    for (;;) {
-        dump_csi_reg(csi);
-
-        regs = csi->regs;
-        if (!regs)
-            continue;
-
-        err1 = readl(regs + T23_CSI_ERR1_REG);
-        err2 = readl(regs + T23_CSI_ERR2_REG);
-
-        if (err1)
-            isp_printf(0, "error-------- 1:0x%08x\n", err1);
-        if (err2)
-            isp_printf(0, "error-------- 2:0x%08x\n", err2);
-    }
-}
-
 /*
  * Lane-control register window behind csi->regs.  The recovered body reads
  * the control word through the word-aligned view and merges the new lane
@@ -30687,36 +30043,6 @@ struct t23_core_hvflip_view {
     uint8_t sensor_flip_state;
 };
 
-int32_t apical_isp_sensor_hvflip_update(uintptr_t core_private, uint32_t mode)
-{
-    struct t23_core_hvflip_view *core = (struct t23_core_hvflip_view *)core_private;
-    uint32_t conflict;
-    uint32_t width;
-    uint32_t height;
-
-    conflict = core->isp_flip_state & mode;
-    width = core->vi_max_width;
-    height = core->vi_max_height;
-    core->sensor_flip_state = (uint8_t)mode;
-
-    if (conflict)
-        isp_printf(1, "%s:%d Warning,mirror or flip may conflict!!!\n",
-                   "apical_isp_sensor_hvflip_update", 128);
-
-    if (core->shvflip != 1) {
-        isp_printf(1, "%s:%d Please enable sensor shvflip!!!\n",
-                   "apical_isp_sensor_hvflip_update", 142);
-    } else {
-        /* the OEM call site passes only the mesh dimensions, not flip/mirror */
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_lsc_hvflip)(0,
-                                                                                     width,
-                                                                                     height);
-        core->sensor_flip_pending = 1;
-        core->sensor_flip_request = mode;
-    }
-    return 0;
-}
-
 /*
  * apical_isp_gamma_s_attr (stock tx-isp-t23.ko 0x5f60, #1131): copy the 129-entry user gamma curve (258 bytes),
  * repack it halfword by halfword into a second stack buffer (OEM 0x5f94-0x5fb0) and hand it to tisp_s_Gamma(0, buf);
@@ -30744,49 +30070,7 @@ int32_t apical_isp_gamma_s_attr_isra_32(uint32_t ctx)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006150 origin=model_output original=apical_isp_ae_s_roi.isra.34 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_s_roi_isra_34(int32_t *arg1) __asm__("apical_isp_ae_s_roi.isra.34");
 #endif
-static int32_t apical_isp_ae_s_roi_isra_34(int32_t *ctx)
-{
-    uintptr_t *buf;
-    int32_t *result = -1;
-    private_kmalloc(0x384, 0xd0);
-    buf = 0;
-    if (buf == 0) {
-        isp_printf(1, "Failed to private_kmalloc roi_weight\n");
-        return -1;
-    }
-    int32_t user_ptr = *ctx;
-    if (user_ptr == 0) {
-        goto cleanup;
-    }
-    char stack_buf[236];
-    private_copy_from_user(stack_buf, (void *)user_ptr, 0xe1);
-    uint32_t *i = 0;
-    uint32_t stride_offset = 0;
-    do {
-        for (uint32_t j = 0; j < 15;) {
-            uint8_t val = stack_buf[(uintptr_t)i + j];
-            if (val >= 9) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s:%d::ae weight overflow!!!\n"), (uintptr_t)("apical_isp_ae_s_roi"), (uintptr_t)(655));
-                result = -1;
-                goto cleanup;
-            }
-            *(uint32_t *)((uintptr_t)buf + stride_offset + ((int32_t)(j << 2))) = val;
-            j++;
-        }
-        i = (void *)(uintptr_t)((uintptr_t)i + (15));
-        stride_offset = (uintptr_t)i << 2;
-    } while (i != 0xe1);
-    result = tisp_s_aeroi_weight(0, buf);
-    if (result != 0) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)(""), (uintptr_t)(2120), (uintptr_t)(665));
-    }
-cleanup:
-    private_kfree(buf);
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000062a4 origin=fragment_seed original=apical_isp_ae_zone_weight_s_attr.isra.45 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t apical_isp_ae_zone_weight_s_attr_isra_45(uintptr_t a0) __asm__("apical_isp_ae_zone_weight_s_attr.isra.45");
@@ -31006,7 +30290,6 @@ int32_t apical_isp_core_ops_s_ctrl(uintptr_t obj, uintptr_t val, uint32_t dir)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007e64 origin=fragment_seed original=apical_isp_expr_g_ctrl.isra.75 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_expr_g_ctrl_isra_75(uintptr_t user_arg) __asm__("apical_isp_expr_g_ctrl.isra.75");
 #endif
 /* tisp_g_ev_attr() image; word 15 (+0x3c) is the manual-IT enable flag. */
 struct t23_ev_attr_view {
@@ -31015,107 +30298,15 @@ struct t23_ev_attr_view {
     uint32_t reserved_40[48];
 };
 
-/*
- * GetExpr g_ctrl: the OEM getter reports the AE manual-integration-time
- * enable flag as the mode word of the 12-byte IMPISPExpr result.
- */
-static int32_t apical_isp_expr_g_ctrl_isra_75(uintptr_t user_arg)
-{
-    struct t23_ev_attr_view attr = { 0 };
-    struct tx_isp_tuning_expr expr = { 0 };
-    uintptr_t user_dst = (uintptr_t)*(uint32_t *)(void *)user_arg;
-
-    tisp_g_ev_attr(0, (uint32_t *)(void *)&attr);
-    expr.mode = attr.manual_it_enable != 0;
-    private_copy_to_user((void __user *)user_dst, &expr, sizeof(expr));
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007ee0 origin=fragment_seed original=apical_isp_max_again_g_ctrl.isra.76 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_max_again_g_ctrl_isra_76(uintptr_t a0) __asm__("apical_isp_max_again_g_ctrl.isra.76");
 #endif
-/*
- * GetControl for the maximum sensor analog gain.  The recovered fragment
- * keeps a one-word EV-attribute scratch slot and reports zero; the live AE
- * bridge supplies the real ceiling through t23_aelift_g_max().
- */
-static int32_t apical_isp_max_again_g_ctrl_isra_76(uintptr_t value_addr)
-{
-    uint32_t ev_attr_word = 0;
-    uint32_t max_again = 0;
-    uint32_t *value = (uint32_t *)value_addr;
-    uintptr_t *status;
-
-    status = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_g_ev_attr)(0, (uintptr_t)&ev_attr_word);
-
-    if (status == 0) {
-        *value = max_again;
-        goto done;
-    }
-
-    { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_91, 1547); }
-
-done:
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007f5c origin=fragment_seed original=apical_isp_max_dgain_g_ctrl.isra.77 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_max_dgain_g_ctrl_isra_77(uintptr_t a0) __asm__("apical_isp_max_dgain_g_ctrl.isra.77");
 #endif
-/*
- * GetControl for the maximum ISP digital gain.  The recovered fragment keeps
- * a one-word EV-attribute scratch slot and reports zero; the live AE bridge
- * supplies the real ceiling through t23_aelift_g_max().
- */
-static int32_t apical_isp_max_dgain_g_ctrl_isra_77(uintptr_t value_addr)
-{
-    uint32_t ev_attr_word = 0;
-    uint32_t max_dgain = 0;
-    uint32_t *value = (uint32_t *)value_addr;
-    uintptr_t *status;
-
-    status = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_g_ev_attr)(0, (uintptr_t)&ev_attr_word);
-
-    if (status == 0) {
-        *value = max_dgain;
-        goto done;
-    }
-
-    { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_90, 1573); }
-
-done:
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007fd8 origin=fragment_seed original=apical_isp_ev_g_attr.isra.78 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ev_g_attr_isra_78(uintptr_t a0) __asm__("apical_isp_ev_g_attr.isra.78");
 #endif
-/*
- * GetControl for the EV attribute: tisp_g_ev_attr() fills the 24-byte
- * IMPISPEVAttr record, which is then copied to the user address stored in
- * the argument word.  The lift collapsed that record into one-word locals;
- * use the real six-word record so the copy covers the whole ABI.
- */
-static int32_t apical_isp_ev_g_attr_isra_78(uintptr_t user_arg)
-{
-    uint32_t ev_attr[6] = { 0 };
-    int32_t status;
-
-    status = tisp_g_ev_attr(0, ev_attr);
-
-    if (status != 0) {
-        { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_88, 1702); }
-        return 0;
-    }
-
-    return (int32_t)private_copy_to_user(
-        (void __user *)(uintptr_t)*(uint32_t *)(void *)user_arg,
-        ev_attr, sizeof(ev_attr));
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008094 origin=fragment_seed original=apical_isp_gamma_g_attr.isra.79 */
 /*
  * GetControl for the gamma LUT.  tisp_g_Gamma() validates and fills the
@@ -31124,32 +30315,7 @@ static int32_t apical_isp_ev_g_attr_isra_78(uintptr_t user_arg)
  * block.  A failed get is logged and returns the getter status.
  */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_gamma_g_attr_isra_79(uintptr_t user_arg) __asm__("apical_isp_gamma_g_attr.isra.79");
 #endif
-static int32_t apical_isp_gamma_g_attr_isra_79(uintptr_t user_arg)
-{
-    int16_t gamma_stage[REGTRACE_T23_GAMMA_TUNING_SIZE / sizeof(int16_t)];
-    int16_t gamma_lut[REGTRACE_T23_GAMMA_TUNING_SIZE / sizeof(int16_t)];
-    int32_t status;
-    int i;
-
-    status = tisp_g_Gamma(0, (int32_t *)(void *)gamma_stage);
-
-    if (status != 0) {
-        { __asm__ volatile("" : : "r"(&LC33)); isp_printf(1, t23_pf_82, t23_pf_87, 599); }
-        return status;
-    }
-
-    /* the stock stages the table through a second stack buffer */
-    for (i = 0; i < (int)ARRAY_SIZE(gamma_lut); i++)
-        gamma_lut[i] = gamma_stage[i];
-
-    private_copy_to_user((void __user *)(uintptr_t)*(uint32_t *)(void *)user_arg,
-                         gamma_lut, sizeof(gamma_lut));
-
-    return status;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008148 origin=fragment_seed original=apical_isp_ae_g_roi.isra.80 */
 /*
  * GetAeRoi g_ctrl: let the AE backend fill a 15x15 image of 32-bit ROI
@@ -31158,74 +30324,15 @@ static int32_t apical_isp_gamma_g_attr_isra_79(uintptr_t user_arg)
  * buffer is freed without copying.
  */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_g_roi_isra_80(uintptr_t user_arg) __asm__("apical_isp_ae_g_roi.isra.80");
 #endif
-static int32_t apical_isp_ae_g_roi_isra_80(uintptr_t user_arg)
-{
-    uint32_t *roi_weight;
-    uint8_t packed[T23X_ZONES];
-    int32_t result;
-
-    roi_weight = private_kmalloc(T23X_ZONES * sizeof(*roi_weight), GFP_KERNEL);
-    if (!roi_weight) {
-        isp_printf(1, "Failed to private_kmalloc roi_weight\n");
-        return -1;
-    }
-
-    result = tisp_g_aeroi_weight(0, (uint32_t)(uintptr_t)roi_weight);
-    if (result != 0) {
-        isp_printf(1, "%s:%d get control failed!!!\n",
-                   "apical_isp_ae_g_roi", 687);
-    } else {
-        t23x_weight_pack(roi_weight, packed);
-        private_copy_to_user((void __user *)(uintptr_t)*(uint32_t *)user_arg,
-                             packed, sizeof(packed));
-    }
-
-    private_kfree(roi_weight);
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008270 origin=model_output original=apical_isp_ae_zone_g_ctrl.isra.87 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg) __asm__("apical_isp_ae_zone_g_ctrl.isra.87");
 #endif
-/*
- * Get the 15x15 AE0 zone statistics (225 32-bit luma values, 900 bytes) and
- * copy them to the user buffer whose address is stored in *user_arg.
- */
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg)
-{
-	uint32_t zone_luma[225];
-	uintptr_t user_dst = (uintptr_t)*user_arg;
-
-	tisp_g_ae_zone(0, (uint32_t)(uintptr_t)zone_luma);
-	private_copy_to_user((void __user *)user_dst, zone_luma, sizeof(zone_luma));
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000082c0 origin=fragment_seed original=apical_isp_af_zone_g_ctrl.isra.88 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_af_zone_g_ctrl_isra_88(int32_t *user_arg) __asm__("apical_isp_af_zone_g_ctrl.isra.88");
 #endif
-/*
- * GetAfZone (OEM apical_isp_af_zone_g_ctrl.isra.88): copy the 225-word
- * (900-byte) AF zone snapshot to the user buffer whose address is stored in
- * *user_arg.  The live counterpart is t23_af_zone_get() in tx_isp_t23_af.inc.
- */
-static int32_t apical_isp_af_zone_g_ctrl_isra_88(int32_t *user_arg)
-{
-	uint32_t af_zone[225];
-	uintptr_t user_dst = (uintptr_t)*user_arg;
-
-	tisp_g_af_zone();
-	private_copy_to_user((void __user *)user_dst, af_zone, sizeof(af_zone));
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008310 origin=fragment_seed original=apical_isp_ae_zone_weight_g_attr.isra.92 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t arg1) __asm__("apical_isp_ae_zone_weight_g_attr.isra.92");
 #endif
 /*
  * GetAeWeight g_ctrl: let the AE backend fill the 15x15 zone-weight table
@@ -31238,55 +30345,6 @@ static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t arg1) __asm__(
 #define T23_ZONE_WEIGHT_STAGE_BYTES 232U
 #define T23_ZONE_ROW 15U
 
-static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t user_arg)
-{
-    int32_t get_ret;
-    uint32_t *weights;
-    uintptr_t cursor;
-    uint8_t *out;
-    uint32_t *row_word_offset;
-    uint32_t row_width;
-    uint32_t zone_total;
-    uint32_t row_offset;
-    uint8_t packed[T23_ZONE_WEIGHT_STAGE_BYTES];
-
-    weights = private_kmalloc(T23X_ZONES * sizeof(*weights), GFP_KERNEL);
-    if (!weights) {
-        { __asm__ volatile("" : : "r"(&LC10)); isp_printf(1, t23_pf_86); }
-        return 0;
-    }
-
-    get_ret = tisp_g_aezone_weight(0, (void *)weights);
-    if (get_ret == 0) {
-        row_offset = 0;
-        row_width = T23_ZONE_ROW;
-        zone_total = T23X_ZONES;
-        row_word_offset = 0;
-
-        do {
-            cursor = 0;
-            do {
-                out = (uint8_t *)((uintptr_t)&packed[T23_ZONE_WEIGHT_STAGE_OFF] +
-                                  row_offset + cursor);
-                cursor = (cursor << 2) + (uintptr_t)row_word_offset;
-                cursor = *(uint32_t *)((uintptr_t)weights + cursor);
-                *out = (uint8_t)cursor;
-                cursor += sizeof(uint32_t);
-            } while (cursor != row_width);
-            row_offset += T23_ZONE_ROW;
-            row_word_offset = row_offset << 2;
-        } while (row_offset != zone_total);
-
-        private_copy_to_user(*(uint32_t *)user_arg,
-                             &packed[T23_ZONE_WEIGHT_STAGE_OFF], T23X_ZONES);
-    } else {
-        { __asm__ volatile("" : : "r"(&LC33)); isp_printf(1, t23_pf_82, t23_pf_85, 1338); }
-    }
-
-    private_kfree(weights);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008438 origin=fragment_seed original=apical_isp_ae_hist_origin_g_attr.isra.95 */
 /*
  * GetAeHist_Origin handler: allocate the AE histogram image, let the AE
@@ -31295,62 +30353,15 @@ static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t user_arg)
  * through a 256-word stack buffer.
  */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_hist_origin_g_attr_isra_95(uintptr_t user_arg) __asm__("apical_isp_ae_hist_origin_g_attr.isra.95");
 #endif
-static int32_t apical_isp_ae_hist_origin_g_attr_isra_95(uintptr_t user_arg)
-{
-    uint32_t hist[T23X_AE_HIST_BINS / sizeof(uint32_t)];
-    uint8_t *image;
-
-    image = private_kmalloc(T23X_AE_HIST_BYTES, GFP_KERNEL);
-    if (!image) {
-        isp_printf(1, t23_pf_84);
-        return -1;
-    }
-
-    tisp_g_ae_hist(0, (uintptr_t)image);
-    memcpy(hist, image, sizeof(hist));
-    private_copy_to_user((void __user *)(uintptr_t)*(const uint32_t *)user_arg,
-                         hist, sizeof(hist));
-    private_kfree(image);
-
-    return 0;
-}
-
 /* OEM allocation size of the AWB-zone reply block. */
 #define T23_AWB_ZONE_ALLOC_BYTES 28U
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000084f4 origin=fragment_seed original=apical_isp_awb_zone_statis_g_attr.isra.97 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_awb_zone_statis_g_attr_isra_97(uintptr_t user_arg) __asm__("apical_isp_awb_zone_statis_g_attr.isra.97");
 #endif
-static int32_t apical_isp_awb_zone_statis_g_attr_isra_97(uintptr_t user_arg)
-{
-    uintptr_t zone_word = 0;
-    void *zone_buf;
-
-    zone_buf = ((void *(*)(uintptr_t))(uintptr_t)private_vmalloc)(
-        T23_AWB_ZONE_ALLOC_BYTES);
-
-    if (zone_buf) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_g_wb_zone)(
-            0, (uintptr_t)zone_buf);
-        memcpy(&zone_word, zone_buf, T23X_AWB_ZONE_BYTES);
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(
-            *(uint32_t *)user_arg, &zone_word, T23X_AWB_ZONE_BYTES);
-        ((void (*)(uintptr_t))(uintptr_t)private_vfree)((uintptr_t)zone_buf);
-        return 0;
-    }
-
-    __asm__ volatile("" : : "r"(&LC34));
-    isp_printf(1, t23_pf_83);
-    /* The OEM body reports success even when the allocation fails. */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000085ac origin=model_output original=apical_isp_af_hist_g_attr.isra.98 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_af_hist_g_attr_isra_98(int32_t *arg1) __asm__("apical_isp_af_hist_g_attr.isra.98");
 #endif
 /* This won't compile as-is since dots aren't valid in identifiers. * Instead, we use the underscored version which is the actual C symbol. */ int32_t apical_isp_af_hist_g_attr_isra_98(int32_t *arg1)
 {
@@ -31360,14 +30371,7 @@ static int32_t apical_isp_af_hist_g_attr_isra_98(int32_t *arg1) __asm__("apical_
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000879c origin=fragment_seed original=apical_isp_af_weight_g_attr.isra.99 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_af_weight_g_attr_isra_99(uintptr_t a0) __asm__("apical_isp_af_weight_g_attr.isra.99");
 #endif
-static int32_t apical_isp_af_weight_g_attr_isra_99(uintptr_t a0)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000088c4 origin=fragment_seed original=tiziano_isp_ae_manual_attr_g_ctrl.isra.106 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t tiziano_isp_ae_manual_attr_g_ctrl_isra_106(uintptr_t a0) __asm__("tiziano_isp_ae_manual_attr_g_ctrl.isra.106");
@@ -31508,19 +30512,6 @@ struct frame_done_flag {
 	uint32_t set;
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000009bc4 origin=fragment_seed original=isp_frame_done_wakeup */
-static void isp_frame_done_wakeup(void)
-{
-	struct frame_done_counter *cnt = (struct frame_done_counter *)frame_done_cnt;
-	struct frame_done_flag *flag = (struct frame_done_flag *)frame_done_cond;
-
-	if (++cnt->lo == 0)
-		cnt->hi++;
-
-	flag->set = 1;
-	__wake_up((void *)frame_done_wq, TASK_NORMAL, 1, NULL);
-}
-
 /* OEM tuning events (same values as the T31 ISP_TUNING_EVENT_* set) */
 enum t23_tuning_event {
 	T23_TUNING_EVENT_MODE0 = 0x4000000,
@@ -31550,81 +30541,7 @@ struct t23_tuning_data {
 	int32_t (*event)(void *tuning, int32_t event);	/* event handler */
 };
 
-static int32_t isp_core_tuning_event(void *ctx, int32_t value)
-{
-	struct t23_tuning_data *tuning = ctx;
-
-	if (value == T23_TUNING_EVENT_MODE1) {
-		tuning->state = T23_TUNING_OPEN;
-		return 0;
-	}
-
-	if ((uint32_t)value >= T23_TUNING_EVENT_FRAME) {
-		if (value == T23_TUNING_EVENT_FRAME) {
-			isp_frame_done_wakeup();
-			return 0;
-		}
-		if (value == T23_TUNING_EVENT_DN) {
-			int mode = tuning->running_mode;
-
-			tisp_day_or_night_s_ctrl(0, mode);
-			tuning->running_mode = mode;
-			return 0;
-		}
-		return 0;
-	}
-
-	if (value == T23_TUNING_EVENT_MODE0)
-		tuning->state = T23_TUNING_RELEASED;
-
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000009cb0 origin=fragment_seed original=isp_core_tuning_init */
-static struct t23_tuning_data *isp_core_tuning_init(uint32_t core_dev)
-{
-    struct t23_tuning_data *tuning;
-
-    BUILD_BUG_ON(sizeof(struct t23_tuning_data) != 16596);
-
-    tuning = private_kmalloc(sizeof(*tuning), GFP_KERNEL);
-    if (!tuning) {
-        isp_printf(2, t23_pf_79);
-        return NULL;
-    }
-
-    memset(tuning, 0, sizeof(*tuning));
-    tuning->core_dev = core_dev;
-    private_spin_lock_init((spinlock_t *)tuning->mlock);
-    private_raw_mutex_init((struct mutex *)tuning->mlock,
-                           "&tuning->mlock", NULL);
-    tuning->state = 1;
-    tuning->fops = &isp_core_tunning_fops;
-    tuning->event = isp_core_tuning_event;
-
-    return tuning;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000009d88 origin=model_output original=isp_core_tuning_deinit */
-static void isp_core_tuning_deinit(int32_t arg1)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009db0 origin=fragment_seed original=private_math_exp2 */
-/*
- * Fixed-point 2^x in Q(output_precision) with `input_precision` fractional
- * bits.  Same adapter as the T21 sibling; the Q30 table and the linear
- * interpolation live in tx_isp_exp2_u32().
- */
-static uint32_t private_math_exp2(uint32_t value, char input_precision,
-                                  char output_precision)
-{
-    return tx_isp_exp2_u32(value, (uint8_t)input_precision,
-                           (uint8_t)output_precision);
-}
-
 int private_clk_enable(struct clk *clk)
 {
     return clk_enable(clk);
@@ -31710,11 +30627,6 @@ int private_gpio_direction_output(unsigned int gpio, int value)
 }
 
 
-static int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func, unsigned long pins)
-{
-    return jzgpio_set_func(port, func, pins);
-}
-
 
 void private_msleep(unsigned int msecs)
 {
@@ -31758,97 +30670,7 @@ int32_t private_driver_get_interface(void)
  * the bit loop lives in tx_isp_log2_fixed_u32().
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a168 origin=model_output original=private_leading_one_position_64 */
-/*
- * Index of the most significant set bit of the 64-bit value `value_hi:value_lo`
- * (0..63, 0 for zero).  The o32 ABI passes the value as two 32-bit halves; the
- * body keeps the T41 twin's names and shift ladder on the reassembled value.
- */
-static int32_t private_leading_one_position_64(uint32_t value_lo, uint32_t value_hi)
-{
-    uint64_t value = ((uint64_t)value_hi << 32) | value_lo;
-    int32_t position = 0;
-
-    if (value >= (1ULL << 32)) {
-        value >>= 32;
-        position += 32;
-    }
-
-    if (value >= (1U << 16)) {
-        value >>= 16;
-        position += 16;
-    }
-
-    if (value >= (1U << 8)) {
-        value >>= 8;
-        position += 8;
-    }
-
-    if (value >= (1U << 4)) {
-        value >>= 4;
-        position += 4;
-    }
-
-    if (value >= (1U << 2)) {
-        value >>= 2;
-        position += 2;
-    }
-
-    if (value >= (1U << 1))
-        position++;
-
-    return position;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a204 origin=model_output original=private_log2_int_to_fixed_64 */
-/*
- * Fixed-point log2 of the 64-bit value `value_hi:value_lo`, returned in
- * Q(output_shift) with `out_precision` fractional bits.  The value is
- * normalised to a 15-bit mantissa and squared `out_precision` times; the
- * integer part is the leading-one position.  Same contract and names as the
- * T41 private_log2_int_to_fixed_64() (the o32 ABI splits the value into its
- * low and high 32-bit halves).
- */
-static int32_t private_log2_int_to_fixed_64(uint32_t value_lo, uint32_t value_hi,
-                                            char out_precision, char shift_out)
-{
-    uint32_t precision = (uint8_t)out_precision;
-    uint32_t output_shift = (uint8_t)shift_out;
-    uint32_t normalized;
-    uint32_t fraction = 0;
-    uint32_t bit_position;
-    uint64_t shifted_value;
-    uint32_t i;
-
-    if ((value_lo | value_hi) == 0)
-        return 0;
-
-    bit_position = private_leading_one_position_64(value_lo, value_hi);
-
-    shifted_value = ((uint64_t)value_hi << 32) | value_lo;
-    if (bit_position >= 16U)
-        shifted_value >>= bit_position - 15U;
-    else
-        shifted_value <<= 15U - bit_position;
-    normalized = (uint32_t)shifted_value;
-
-    for (i = 0; i < precision; ++i) {
-        uint64_t square = (uint64_t)normalized * normalized;
-
-        fraction <<= 1;
-        if ((square & 0x80000000ULL) == 0) {
-            normalized = (uint32_t)(square >> 15);
-        } else {
-            ++fraction;
-            normalized = (uint32_t)(square >> 16);
-        }
-    }
-
-    return (int32_t)((((bit_position << (precision & 31)) + fraction)
-                      << (output_shift & 31)) |
-                     ((normalized & 0x7fffU) >>
-                      ((15U - output_shift) & 31)));
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a384 origin=model_output original=private_log2_fixed_to_fixed_64 */
 /*
  * Fixed-point log2 of the 64-bit value `value_hi:value_lo`, returned in
@@ -31888,11 +30710,6 @@ static ssize_t private_vfs_read(struct file *file, char __user *buf, size_t coun
 }
 
 
-static ssize_t private_vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
-{
-    return vfs_write(file, buf, count, pos);
-}
-
 
 mm_segment_t private_get_fs(void)
 {
@@ -31918,17 +30735,6 @@ static void private_getrawmonotonic(struct timespec *ts)
 }
 
 
-static struct net *private_get_init_net(void)
-{
-    return &init_net;
-}
-
-
-static void private_get_isp_priv_mem(unsigned int *phyaddr, unsigned int *size)
-{
-    extern void get_isp_priv_mem(unsigned int *phyaddr, unsigned int *size);
-    get_isp_priv_mem(phyaddr, size);
-}
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000aab0 origin=fragment_seed original=find_new_buffer */
@@ -31944,38 +30750,6 @@ enum {
     T23_BUFFER_TABLE_OFFSET = 400,  /* stock table relative to the .bss anchor */
     T23_BUFFER_TABLE_SLOTS = 20,
 };
-
-/*
- * find_new_buffer - allocate a slot from the stock ISP buffer table.
- *
- * The recovered body had resolved the table to the `ivdc_threshold_line`
- * .bss anchor; the stock table follows that anchor.  Walk the slots for a
- * free one, clear it, mark it used and return its payload pointer.  Return
- * NULL when all slots are in use.
- */
-static int32_t find_new_buffer(uintptr_t unused0, uint32_t unused1, uint32_t unused2)
-{
-    struct t23_buffer_entry *table =
-        (struct t23_buffer_entry *)((uint8_t *)&ivdc_threshold_line +
-                                    T23_BUFFER_TABLE_OFFSET);
-    int i;
-
-    (void)unused0;
-    (void)unused1;
-    (void)unused2;
-
-    for (i = 0; i < T23_BUFFER_TABLE_SLOTS; i++) {
-        if (!table[i].used)
-            break;
-    }
-
-    if (i == T23_BUFFER_TABLE_SLOTS)
-        return 0;
-
-    memset(&table[i], 0, sizeof(table[i]));
-    table[i].used = 1;
-    return (int32_t)(uintptr_t)&table[i].data[12];
-}
 
 /* One block descriptor of the stock ISP private-memory pool; chained
  * through t23_isp_mem_pool.free_list and walked by isp_malloc_buffer() /
@@ -32004,80 +30778,7 @@ struct t23_isp_mem_pool {
     struct mutex lock;
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000ab40 origin=fragment_seed original=isp_mem_init */
-static void* isp_mem_init(void)
-{
-    struct t23_isp_mem_pool *pool = (struct t23_isp_mem_pool *)ispmem;
-    struct t23_isp_mem_block *buf;
-
-    memset(pool, 0, 0x1acU);
-    private_get_isp_priv_mem(&pool->phys_addr, &pool->size);
-    private_raw_mutex_init(&pool->lock, "&ispmem.lock", NULL);
-    /* find_new_buffer() returns the first free slot of the stock buffer
-     * table; seed it with the pool's physical range. */
-    buf = (struct t23_isp_mem_block *)(uintptr_t)find_new_buffer(0, 0, 0);
-    pool->free_list = buf;
-    buf->used = 0;
-    buf->prev = NULL;
-    buf->next = NULL;
-    buf->phys_addr = pool->phys_addr;
-    buf->size = pool->size;
-    return buf;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000abf8 origin=fragment_seed original=isp_malloc_buffer */
-/*
- * isp_malloc_buffer - carve a page-aligned block out of the stock ISP
- * private-memory pool and return its physical address.  Walks
- * pool->free_list, splits an oversized free block through
- * find_new_buffer() and marks the chosen block used.
- */
-static int32_t isp_malloc_buffer(int32_t request_size)
-{
-    struct t23_isp_mem_pool *pool = (struct t23_isp_mem_pool *)ispmem;
-    struct t23_isp_mem_block *block;
-    uint32_t size;
-    uint32_t address = 0;
-
-    if (pool->free_list == NULL)
-        return 0;
-    if (request_size == 0)
-        return 0;
-
-    size = (request_size + 4095) & 0xfffff000;
-    private_mutex_lock(&pool->lock);
-
-    for (block = pool->free_list; block != NULL; block = block->next) {
-        if (block->used || block->size < size)
-            continue;
-
-        if (block->size > size) {
-            struct t23_isp_mem_block *split;
-
-            split = (struct t23_isp_mem_block *)(uintptr_t)
-                find_new_buffer(0, 0, 0);
-            if (split == NULL)
-                break;
-
-            split->phys_addr = block->phys_addr + size;
-            split->size = block->size - size;
-            split->prev = block;
-            split->next = block->next;
-            if (split->next != NULL)
-                split->next->prev = split;
-            block->next = split;
-        }
-
-        block->size = size;
-        block->used = 1;
-        address = block->phys_addr;
-        break;
-    }
-
-    private_mutex_unlock(&pool->lock);
-    return address;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ad18 origin=model_output original=isp_free_buffer */
 /*
  * Release one buffer of the stock ISP private-memory pool.  The list head
@@ -32105,33 +30806,8 @@ static int32_t isp_free_buffer(int32_t addr)
  * not exist in the vendor instruction stream.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000af3c origin=model_output original=sub_af3c */
-/*
- * Clear the 32-bit word pointed to by `out_word` and return the pointer.
- * Same lift artifact as sub_13104: zero is materialised through a stack
- * temporary and then stored as an int32_t.
- */
-static struct clk *private_devm_clk_get(struct device *dev, const char *id)
-{
-    return devm_clk_get(dev, id);
-}
 
 
-static int private_clk_prepare_enable(struct clk *clk)
-{
-    return clk_prepare_enable(clk);
-}
-
-
-static void private_clk_disable_unprepare(struct clk *clk)
-{
-    clk_disable_unprepare(clk);
-}
-
-
-static void private_devm_clk_put(struct device *dev, struct clk *clk)
-{
-    devm_clk_put(dev, clk);
-}
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b124 origin=model_output original=sub_b124 */
@@ -32703,13 +31379,6 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000b4a4 origin=model_output original=tx_isp_free_irq */
-static void tx_isp_free_irq(int32_t *arg1)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b4f0 origin=fragment_seed original=ivdc_core_ops_ioctl */
 int32_t ivdc_core_ops_ioctl(uintptr_t ctx, uint32_t value, uint32_t direction)
 {
@@ -32796,18 +31465,6 @@ static long ivdc_misc_unlocked_ioctl(struct file *filp, unsigned int cmd, unsign
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b914 origin=fragment_seed original=proc_ivdc_open */
-/*
- * /proc/jz/isp/isp-ivdc open: 2 KiB seq buffer shown by tx_isp_ivdc_show().
- * The lifted body encoded the show callback as a negative offset from the slock_af_hist symbol (18084 bytes)
- * (uint32_t units); it is named directly here.
- */
-static int32_t proc_ivdc_open(struct inode *inode, struct file *file)
-{
-    return private_single_open_size(
-        file, (int (*)(struct seq_file *, void *))tx_isp_ivdc_show,
-        PDE_DATA(inode), 2048);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b95c origin=fragment_seed original=tx_isp_ivdc_show */
 /*
  * /proc/jz/isp/isp-ivdc reader.  The seq private word is the IVDC sub-device:
@@ -33090,44 +31747,6 @@ int ivdc_activate_module(struct t23_ivdc_subdev *sd)
         private_spin_unlock_irqrestore(&priv->lock, flags);
     }
     return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000cdcc origin=fragment_seed original=ivdc_enable_irq */
-static int32_t ivdc_enable_irq(struct t23_ivdc_subdev *sd)
-{
-    struct t23_ivdc_priv *priv = sd->priv;
-    void (*enable_irq)(struct t23_ivdc_irqdev *dev,
-                       unsigned long flags);
-    unsigned long flags = 0;
-
-    BUILD_BUG_ON(offsetof(struct t23_ivdc_regs, irq_mask) != 0x40);
-    BUILD_BUG_ON(offsetof(struct t23_ivdc_priv, regs) != 0xdc);
-    BUILD_BUG_ON(offsetof(struct t23_ivdc_priv, lock) != 0x17c);
-
-    __private_spin_lock_irqsave(&priv->lock, &flags);
-    enable_irq = sd->irqdev.enable_irq;
-    if (enable_irq) {
-        enable_irq(&sd->irqdev, flags);
-        writel(T23_IVDC_IRQ_MASK, &priv->regs->irq_mask);
-    }
-    private_spin_unlock_irqrestore(&priv->lock, flags);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000ce60 origin=fragment_seed original=ivdc_disable_irq */
-static int32_t ivdc_disable_irq(struct t23_ivdc_subdev *sd)
-{
-    struct t23_ivdc_priv *priv = sd->priv;
-    void (*disable_irq)(struct t23_ivdc_irqdev *dev,
-                        unsigned long flags);
-    unsigned long flags = 0;
-
-    __private_spin_lock_irqsave(&priv->lock, &flags);
-    disable_irq = sd->irqdev.disable_irq;
-    if (disable_irq)
-        disable_irq(&sd->irqdev, flags);
-    private_spin_unlock_irqrestore(&priv->lock, flags);
-    return 0;
 }
 
 
@@ -34890,286 +33509,20 @@ struct t23_sensor_exposure_runtime {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fe78 origin=fragment_seed original=sensor_alloc_integration_time */
-/*
- * Long-exposure integration-time allocator: ask the bound sensor driver to
- * translate the requested time (mode 0) into a sensor register code and cache
- * that code in the caller's first halfword slot.  Without an allocator the
- * requested time itself is cached.
- */
-static int32_t sensor_alloc_integration_time(int32_t time,
-                                             void *sensor_time_out)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t sensor_time = 0;
-    int32_t result;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime, sensor) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr,
-                          alloc_integration_time) != 0xd4);
-
-    if (sensor->alloc_integration_time != NULL) {
-        result = sensor->alloc_integration_time(time, 0, &sensor_time);
-        *(int16_t *)((char *)sensor_time_out + 0x10) = (int16_t)sensor_time;
-    } else {
-        result = time;
-        *(int16_t *)((char *)sensor_time_out + 0x10) = (int16_t)time;
-    }
-
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fed0 origin=model_output original=sensor_alloc_integration_time_short */
-/*
- * Short-exposure integration-time allocator: the stock guard tests the bound
- * sensor's long integration-time allocator, then the short allocator
- * translates the requested time into a sensor register code.  The code is
- * cached in the caller's halfword slot; without an allocator the requested
- * time itself is cached.
- */
-static int32_t sensor_alloc_integration_time_short(int32_t time,
-                                                   void *sensor_time_out)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t sensor_time = 0;
-    int32_t result;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr,
-                          alloc_integration_time) != 0xd4);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr,
-                          alloc_integration_time_short) != 0xd8);
-
-    if (sensor->alloc_integration_time != NULL) {
-        result = sensor->alloc_integration_time_short(time, 0, &sensor_time);
-        *(int16_t *)((char *)sensor_time_out + 0x12) = (int16_t)sensor_time;
-    } else {
-        result = time;
-        *(int16_t *)((char *)sensor_time_out + 0x12) = (int16_t)time;
-    }
-
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fda0 origin=fragment_seed original=sensor_alloc_analog_gain */
-/*
- * Ask the bound sensor driver's alloc_again callback to translate a log2 gain
- * (mode 0x10) into a sensor register code.  The callback's return value is
- * handed back to the caller; the sensor code is cached in the caller's
- * halfword slot.
- */
-static int sensor_alloc_analog_gain(int gain, void *sensor_code_out)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t sensor_code = 0;
-    int result;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime, sensor) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr, alloc_again) != 0xc4);
-
-    result = sensor->alloc_again(gain, 0x10, &sensor_code);
-    *(int16_t *)sensor_code_out = (int16_t)sensor_code;
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fde8 origin=fragment_seed original=sensor_alloc_analog_gain_short */
-/*
- * Short-exposure variant of sensor_alloc_analog_gain(): ask the sensor's
- * alloc_again callback for the register code of a log2 gain (mode 0x10) and
- * cache the low halfword in the caller's short-exposure record.
- */
-static int32_t sensor_alloc_analog_gain_short(int32_t gain, int32_t *sensor_code_out)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t sensor_code = 0;
-    int32_t result;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime, sensor) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr,
-                          alloc_again_short) != 0xc8);
-
-    result = sensor->alloc_again_short(gain, 0x10, &sensor_code);
-    *(uint16_t *)((char *)sensor_code_out + 0xe) = (uint16_t)sensor_code;
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fe30 origin=fragment_seed original=sensor_alloc_digital_gain */
-/*
- * Digital-gain variant: ask the sensor's alloc_dgain callback for the register
- * code of a log2 gain (mode 0x10) and cache the low halfword in the caller's
- * exposure record.
- */
-static int32_t sensor_alloc_digital_gain(int32_t gain, void *sensor_code_out)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t sensor_code = 0;
-    int32_t result;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime, sensor) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr, alloc_dgain) != 0xcc);
-
-    result = sensor->alloc_dgain(gain, 0x10, &sensor_code);
-    *(uint16_t *)((char *)sensor_code_out + 2) = (uint16_t)sensor_code;
-    return result;
-}
-
 struct t23_thread_ispcore {
     uint8_t reserved_000[0x480];
     struct t23_sensor_exposure_runtime *ispcore;
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000ff2c origin=fragment_seed original=sensor_set_integration_time */
-static uint32_t sensor_set_integration_time(uint32_t integration_time)
-{
-    struct t23_thread_ispcore *thread = (struct t23_thread_ispcore *)get_gp();
-    struct t23_sensor_exposure_runtime *core = thread->ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t current_time = sensor->integration_time;
-    uint32_t value = integration_time & 0xffff;
-    uint32_t combined;
-
-    if (value == current_time)
-        return (uint32_t)(uintptr_t)core;
-
-    combined = sensor->combined_exposure;
-    combined = (combined & 0xffff0000U) + value;
-    sensor->combined_exposure = combined;
-    sensor->integration_time = value;
-    core->integration_time_pending = 1;
-    core->integration_time = value;
-    core->combined_exposure_pending = 1;
-    combined = sensor->combined_exposure;
-    core->combined_exposure = combined;
-
-    return (uint32_t)(uintptr_t)core;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ff7c origin=fragment_seed original=sensor_set_integration_time_short */
-/*
- * Cache the short integration time on the bound sensor and raise the runtime
- * short-integration-time pending slot when it changes.
- */
-static uint32_t sensor_set_integration_time_short(uint32_t time)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t value = time & 0xffff;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr,
-                          integration_time_short) != 0xe0);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          integration_time_short_pending) != 0x1a4);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          integration_time_short) != 0x1a8);
-
-    if (value != sensor->integration_time_short) {
-        sensor->integration_time_short = value;
-        core->integration_time_short_pending = 1;
-        core->integration_time_short = value;
-    }
-
-    return (uint32_t)(uintptr_t)core;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ffb0 origin=fragment_seed original=sensor_set_analog_gain */
-/*
- * Cache the long analog gain on the bound sensor.  The packed exposure word
- * keeps the integration time in the low half and the analog gain in the high
- * half; a changed gain raises the matching runtime pending slots, exactly like
- * the short/ISP-digital gain setters below.
- */
-static uint32_t sensor_set_analog_gain(uint32_t again)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-    uint32_t combined;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr, again) != 0xa0);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr,
-                          combined_exposure) != 0xf0);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          again_pending) != 0x184);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime, again) != 0x188);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          combined_exposure_pending) != 0x1b4);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          combined_exposure) != 0x1b8);
-
-    if (sensor->again == again)
-        return (uint32_t)(uintptr_t)core;
-
-    combined = sensor->combined_exposure;
-    combined = (combined & 0xffffU) | (again << 16);
-    sensor->combined_exposure = combined;
-    sensor->again = again;
-    core->again_pending = 1;
-    core->again = again;
-    core->combined_exposure_pending = 1;
-    core->combined_exposure = sensor->combined_exposure;
-
-    return (uint32_t)(uintptr_t)core;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000fff8 origin=fragment_seed original=sensor_set_analog_gain_short */
-static uint32_t sensor_set_analog_gain_short(uint32_t gain)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr, again_short) != 0xe8);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          again_short_pending) != 0x18c);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          again_short) != 0x190);
-
-    if (sensor->again_short != gain) {
-        sensor->again_short = gain;
-        core->again_short_pending = 1;
-        core->again_short = gain;
-    }
-
-    return (uint32_t)(uintptr_t)core;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010028 origin=fragment_seed original=sensor_set_digital_gain */
-static uint32_t sensor_set_digital_gain(uint32_t gain)
-{
-    struct t23_sensor_exposure_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_exposure_attr *sensor = core->sensor;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_attr, dgain) != 0xa4);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          dgain_pending) != 0x194);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_exposure_runtime,
-                          dgain) != 0x198);
-
-    if (sensor->dgain != gain) {
-        sensor->dgain = gain;
-        core->dgain_pending = 1;
-        core->dgain = gain;
-    }
-
-    return (uint32_t)(uintptr_t)core;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010058 origin=fragment_seed original=sensor_get_normal_fps */
-static uint32_t sensor_get_normal_fps(void)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010094 origin=fragment_seed original=sensor_read_black_pedestal */
 static int32_t sensor_read_black_pedestal(void)
 {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001009c origin=model_output original=sensor_end_changes */
-static int sensor_end_changes(void) {
     return 0;
 }
 
@@ -35186,22 +33539,6 @@ struct t23_sensor_bridge_runtime {
     uint8_t reserved_000[0x120];
     struct t23_sensor_bridge_state *sensor;
 };
-
-static uint32_t sensor_get_id(void)
-{
-    struct t23_sensor_bridge_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_bridge_state *sensor = core->sensor;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_bridge_runtime, sensor) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_bridge_state, chip_id) != 0x04);
-
-    return sensor->chip_id;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000100b8 origin=model_output original=sensor_set_wdr_mode */
-static int sensor_set_wdr_mode(void) {
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000100c0 origin=fragment_seed original=sensor_fps_control */
 /*
@@ -35263,128 +33600,8 @@ struct t23_sensor_fps_runtime {
     uint32_t fps;
 };
 
-static int64_t sensor_fps_control(uint32_t fps,
-                                  struct t23_sensor_fps_state *state)
-{
-    struct t23_sensor_fps_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_fps_attr *attr = core->attr;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, min_integration_time) != 0xa8);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, total_width) != 0xb4);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_integration_time) != 0xb8);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, min_integration_time_short) != 0xdc);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, total_width) != 0x02);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, total_height) != 0x04);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, min_integration_time) != 0x28);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, max_integration_time_native) != 0x30);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, min_integration_time_short) != 0x50);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, attr) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, fps) != 0x12c);
-
-    state->total_width = attr->total_width;
-    state->total_height = attr->total_height;
-    state->min_integration_time = attr->min_integration_time;
-    state->max_integration_time = attr->max_integration_time;
-    state->min_integration_time_short = attr->min_integration_time_short;
-    state->max_integration_time_short = attr->max_integration_time_short;
-    state->max_integration_time_native = attr->max_integration_time;
-    state->integration_time_limit = attr->integration_time_limit;
-
-    (void)fps;
-
-    return ((int64_t)(uint32_t)(uintptr_t)core << 32) | core->fps;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010114 origin=model_output original=sensor_disable_isp */
-static int sensor_disable_isp(void) {
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001011c origin=fragment_seed original=sensor_get_lines_per_second */
-/* OEM stub: the T23 sensor driver reports no line rate, matching the T31
- * twin (`return 0`). */
-static int32_t sensor_get_lines_per_second(void)
-{
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010124 origin=fragment_seed original=sensor_set_mode */
-/* Fill the caller's sensor mode description from the bound sensor attribute
- * and the live ISP output geometry.  The mode set itself goes through the
- * core's notify hook as a sensor subdev ioctl (0x200000d); a missing hook or
- * a non-zero ioctl result prints the failure and returns 1.
- * The output block is the same layout sensor_fps_control() uses. */
-static uint32_t sensor_set_mode(uint32_t mode, struct t23_sensor_fps_state *param)
-{
-    struct t23_sensor_fps_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_fps_attr *attr;
-    volatile uint8_t mode_flag = 1;
-    uint16_t limit;
-    uint32_t ret;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, notify) != 0x7c);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, output_width) != 0xec);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, output_height) != 0xf0);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, attr) != 0x120);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, mode) != 0x00);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, active_width) != 0x06);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, active_height) != 0x08);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, max_integration_time) != 0x2c);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, integration_time_limit) != 0x34);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, max_integration_time_short) != 0x54);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, total_width) != 0xb4);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, total_height) != 0xb6);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_integration_time) != 0xb8);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, integration_time_limit) != 0xae);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, min_integration_time_short) != 0xdc);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_integration_time_short) != 0xde);
-
-    if (core == NULL)
-        goto failed;
-    if (core->notify == NULL)
-        goto failed;
-
-    /* The attribute is snapshotted before the ioctl, like the OEM body. */
-    attr = core->attr;
-    ret = core->notify((uintptr_t)core, 0x200000d, (uint8_t *)&mode_flag);
-    if (ret != 0)
-        goto failed;
-
-    param->active_width = (uint16_t)core->output_width;
-    param->active_height = (uint16_t)core->output_height;
-    param->total_width = attr->total_width;
-    param->total_height = attr->total_height;
-    param->min_integration_time = attr->min_integration_time;
-    param->max_integration_time = attr->max_integration_time;
-    param->min_integration_time_short = attr->min_integration_time_short;
-    param->max_integration_time_short = attr->max_integration_time_short;
-    param->max_integration_time_native = attr->max_integration_time;
-    limit = attr->integration_time_limit;
-    param->mode = (uint8_t)mode;
-    param->integration_time_limit = limit;
-
-    return limit;
-
-failed:
-    isp_printf(1, "Failed to set sensor mode=%u\n", 1);
-    return 1;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010214 origin=model_output original=sensor_start_changes */
-static int sensor_start_changes(void) {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001021c origin=model_output original=sensor_hw_reset_enable */
-static int sensor_hw_reset_enable(void) {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010224 origin=model_output original=sensor_hw_reset_disable */
-static int sensor_hw_reset_disable(void) {
-    return 0;
-}
-
 /*
  * Sensor control block (the 0xb4-byte firmware object built by sensor_init):
  * the sensor's exposure limits, the per-channel apply delays and the sensor
@@ -35431,75 +33648,6 @@ struct t23_sensor_ctrl {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001022c origin=fragment_seed original=sensor_init */
-/*
- * SensorInit: fill the shared sensor-control block from the bound sensor
- * attribute (exposure limits and per-channel apply delays) and install the
- * sensor callbacks.  The recovered body addressed the attribute through the
- * core object and stored every callback as a `&slock_af_hist +/- N` address;
- * the callback order matches the T31 twin slot for slot.
- */
-static int32_t sensor_init(uintptr_t ctrl_addr)
-{
-    struct t23_sensor_ctrl *ctrl = (struct t23_sensor_ctrl *)ctrl_addr;
-    struct t23_sensor_fps_runtime *core = *(void **)&g_ispcore;
-    struct t23_sensor_fps_attr *attr = core->attr;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl, max_again) != 0x20);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl, min_integration_time) != 0x28);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl,
-                          integration_time_apply_delay) != 0x3a);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl,
-                          min_integration_time_short) != 0x50);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl, max_again_short) != 0x58);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl, hw_reset_disable) != 0x5c);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_ctrl,
-                          get_lines_per_second) != 0xb0);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_again) != 0x98);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, min_integration_time) != 0xa8);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_integration_time) != 0xb8);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr,
-                          integration_time_apply_delay) != 0xba);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr,
-                          min_integration_time_short) != 0xdc);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_again_short) != 0xe4);
-
-    ctrl->max_again = attr->max_again;
-    ctrl->max_dgain = attr->max_dgain;
-    ctrl->integration_time_apply_delay = attr->integration_time_apply_delay;
-    ctrl->again_apply_delay = attr->again_apply_delay;
-    ctrl->dgain_apply_delay = attr->dgain_apply_delay;
-    ctrl->min_integration_time = attr->min_integration_time;
-    ctrl->max_integration_time = attr->max_integration_time;
-    ctrl->min_integration_time_short = attr->min_integration_time_short;
-    ctrl->max_integration_time_short = attr->max_integration_time_short;
-    ctrl->max_again_short = attr->max_again_short;
-
-    ctrl->hw_reset_disable = sensor_hw_reset_disable;
-    ctrl->hw_reset_enable = sensor_hw_reset_enable;
-    ctrl->alloc_again = sensor_alloc_analog_gain;
-    ctrl->alloc_again_short = sensor_alloc_analog_gain_short;
-    ctrl->alloc_dgain = sensor_alloc_digital_gain;
-    ctrl->alloc_integration_time = sensor_alloc_integration_time;
-    ctrl->alloc_integration_time_short = sensor_alloc_integration_time_short;
-    ctrl->set_integration_time = sensor_set_integration_time;
-    ctrl->set_integration_time_short = sensor_set_integration_time_short;
-    ctrl->start_changes = sensor_start_changes;
-    ctrl->end_changes = sensor_end_changes;
-    ctrl->set_again = sensor_set_analog_gain;
-    ctrl->set_again_short = sensor_set_analog_gain_short;
-    ctrl->set_dgain = sensor_set_digital_gain;
-    ctrl->get_normal_fps = sensor_get_normal_fps;
-    ctrl->read_black_pedestal = sensor_read_black_pedestal;
-    ctrl->set_mode = sensor_set_mode;
-    ctrl->set_wdr_mode = sensor_set_wdr_mode;
-    ctrl->fps_control = sensor_fps_control;
-    ctrl->get_id = sensor_get_id;
-    ctrl->disable_isp = sensor_disable_isp;
-    ctrl->get_lines_per_second = sensor_get_lines_per_second;
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010394 origin=model_output original=sensor_early_init */
 int32_t sensor_early_init(uint32_t core_dev)
 {
@@ -35599,13 +33747,6 @@ int32_t tx_isp_video_s_stream(struct t23_video_graph_view *graph,
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000104c0 origin=model_output original=tx_isp_video_link_stream */
-static int32_t tx_isp_video_link_stream(void *ctx, int32_t value)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010684 origin=model_output original=tx_isp_notify */
 /*
  * module.notify of the bound sensor.  Sensor modules call it through
@@ -35670,16 +33811,6 @@ static void regtrace_t23_install_sensor_notify(uintptr_t sd)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010798 origin=fragment_seed original=find_subdev_link_pad */
 /*
- * Resolve a pad description against the ISP device graph.  The common
- * resolver reports its status through the third argument, which this legacy
- * caller does not need.
- */
-static int64_t find_subdev_link_pad(uintptr_t isp_dev, uintptr_t desc)
-{
-    return tx_isp_t23_resolve_link_pad(isp_dev, desc, 0);
-}
-
-/*
  * Clock array of struct tx_isp_subdev, at the recovered legacy-subdevice
  * ABI offsets, as released by this helper.
  */
@@ -35688,26 +33819,6 @@ struct t23_subdev_clks_view {
 	struct clk **clks;
 	u32 clk_num;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010878 origin=fragment_seed original=isp_subdev_release_clks */
-static int32_t isp_subdev_release_clks(void *sd)
-{
-	struct t23_subdev_clks_view *subdev = sd;
-	struct clk **clk;
-	uint32_t i;
-
-	if (subdev->clks == NULL)
-		return 0;
-
-	clk = subdev->clks;
-	for (i = 0; i < subdev->clk_num; i++)
-		private_clk_put(*clk++);
-
-	private_kfree(clk);
-	subdev->clks = NULL;
-
-	return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010908 origin=model_output original=isp_subdev_init_clks */
 int isp_subdev_init_clks(void *sd, int32_t *clk_table)
@@ -35798,34 +33909,6 @@ int isp_subdev_init_clks(void *sd, int32_t *clk_table)
     }
 }
 
-/*
- * Unregister the driver's fixed table of 16 platform devices.  The table is
- * passed as an array of device pointers; NULL entries are ignored.
- *
- * Not emitted: the only caller passes a constant base, the function is
- * inlined, and the enclosing tx_isp_remove() is itself unreferenced.
- */
-static int32_t tx_isp_unregister_platforms(uintptr_t platforms)
-{
-    struct platform_device **devs = (struct platform_device **)platforms;
-    int i;
-
-    for (i = 0; i < 16; i++) {
-        if (devs[i])
-            private_platform_device_unregister(devs[i]);
-    }
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010b50 origin=fragment_seed original=tx_isp_exit */
-static int32_t tx_isp_exit(void)
-{
-    private_platform_driver_unregister(&tx_isp_driver);
-    private_platform_device_unregister(&tx_isp_platform_device);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b88 origin=fragment_seed original=subdev_video_destroy_link */
 /* Active link record embedded in a 32-bit recovered pad (see tx_isp_subdev_abi.h). */
 struct t23_subdev_link_record {
@@ -35835,31 +33918,6 @@ struct t23_subdev_link_record {
     uint32_t flags;
     uint32_t state;
 };
-
-/* Tear down a pad's active link and free both endpoints without callbacks. */
-static int32_t subdev_video_destroy_link(struct t23_subdev_link_record *link)
-{
-    unsigned int source;
-    unsigned int reverse;
-    unsigned int sink;
-
-    if (!link->flags)
-        return 0;
-
-    tx_isp_subdev_detach_link(link, &source, &reverse, &sink);
-
-    *(uint8_t *)((char *)(uintptr_t)source + TX_ISP_ABI_PAD_STATE_OFFSET) =
-        TX_ISP_ABI_PADSTATE_FREE;
-
-    if (reverse)
-        tx_isp_subdev_clear_link_endpoints((void *)(uintptr_t)reverse);
-
-    if (sink)
-        *(uint8_t *)((char *)(uintptr_t)sink + TX_ISP_ABI_PAD_STATE_OFFSET) =
-            TX_ISP_ABI_PADSTATE_FREE;
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010be4 origin=fragment_seed original=tx_isp_video_link_destroy.isra.9 */
 /* One configured video link: source and sink pad descriptions plus its flag
@@ -35896,56 +33954,6 @@ struct t23_video_link_isp_view {
     int32_t active_link;
 };
 
-/*
- * Destroy the links of the active OEM video-link config.  Direct mode always
- * uses the IVDC config (index 2); both the source and the sink pad links are
- * destroyed and the walk stops on any error other than -ENOIOCTLCMD.  The
- * fragment seed had lost the second find_subdev_link_pad() argument, the
- * second subdev_video_destroy_link() call and the configs[] indexing; the flow
- * is the vendor tx_isp_video_link_destroy (T30 SDK, external/ingenic-sdk).
- * Not emitted in this unit because tx_isp_fops is unreferenced.
- */
-static int32_t tx_isp_video_link_destroy_isra_9(uintptr_t isp_dev)
-{
-    struct t23_video_link_isp_view *isp =
-        (struct t23_video_link_isp_view *)isp_dev;
-    const struct t23_link_configs_view *table =
-        (const struct t23_link_configs_view *)(const void *)configs;
-    const struct t23_link_configs_view *entry;
-    const struct t23_link_config_view *link;
-    struct t23_video_pad_view *src;
-    struct t23_video_pad_view *dst;
-    int32_t length;
-    int32_t ret = 0;
-    int32_t i;
-
-    if (isp->active_link < 0)
-        return 0;
-
-    if (t23_ivdc_direct_mode)
-        isp->active_link = 2;
-
-    entry = &table[isp->active_link];
-    link = entry->config;
-    length = (int32_t)entry->length;
-    for (i = 0; i < length; i++, link++) {
-        src = (struct t23_video_pad_view *)(uintptr_t)
-            find_subdev_link_pad(isp_dev, (uintptr_t)&link->src);
-        dst = (struct t23_video_pad_view *)(uintptr_t)
-            find_subdev_link_pad(isp_dev, (uintptr_t)&link->dst);
-        if (!src || !dst)
-            continue;
-
-        ret = subdev_video_destroy_link(&src->link);
-        ret = subdev_video_destroy_link(&dst->link);
-        if (ret && ret != -ENOIOCTLCMD)
-            return ret;
-    }
-
-    isp->active_link = -1;
-    return 0;
-}
-
 /* File-private anchor of /dev/tx-isp (file->private_data). */
 struct t23_isp_file_view {
     uint8_t pad[0x70];
@@ -35977,62 +33985,6 @@ struct t23_isp_release_dev {
     int32_t refcnt;
     int32_t active_link;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010d0c origin=fragment_seed original=tx_isp_release */
-static int32_t tx_isp_release(uint32_t inode, uintptr_t file_addr)
-{
-    struct t23_isp_file_view *file = (struct t23_isp_file_view *)file_addr;
-    struct t23_isp_release_dev *isp = file->private_data;
-    struct t23_isp_release_subdev *subdev;
-    struct t23_isp_release_ops *ops;
-    struct t23_isp_release_internal_ops *internal;
-    int32_t (*slake_module)(struct t23_isp_release_subdev *subdev);
-    int32_t result = 0;
-    int32_t ret;
-    unsigned int i;
-
-    BUILD_BUG_ON(offsetof(struct t23_isp_file_view, private_data) != 0x70);
-    BUILD_BUG_ON(offsetof(struct t23_isp_release_dev, submods) != 0x2c);
-    BUILD_BUG_ON(offsetof(struct t23_isp_release_dev, refcnt) != 0x108);
-    BUILD_BUG_ON(offsetof(struct t23_isp_release_dev, active_link) != 0x10c);
-    BUILD_BUG_ON(offsetof(struct t23_isp_release_subdev, ops) != 0xc4);
-    BUILD_BUG_ON(offsetof(struct t23_isp_release_ops, internal) != 0x10);
-    BUILD_BUG_ON(offsetof(struct t23_isp_release_internal_ops, slake_module) != 4);
-
-    if (isp->refcnt != 0) {
-        isp->refcnt--;
-        return 0;
-    }
-
-    for (i = 0; i < ARRAY_SIZE(isp->submods); i++) {
-        subdev = isp->submods[i];
-        if (subdev == NULL)
-            continue;
-
-        ops = subdev->ops;
-        internal = ops ? ops->internal : NULL;
-        slake_module = internal ? internal->slake_module : NULL;
-        if (slake_module == NULL) {
-            result = -515;
-            continue;
-        }
-
-        ret = slake_module(subdev);
-        if (ret == 0)
-            continue;
-        if (ret != -515)
-            return ret;
-        result = -515;
-    }
-
-    if (result != -515 && result != 0)
-        return 0;
-
-    if (isp->active_link >= 0)
-        tx_isp_video_link_destroy_isra_9((uintptr_t)((char *)isp - 0xc));
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010e08 origin=fragment_seed original=tx_isp_init */
 int32_t tx_isp_init(void)
@@ -36070,19 +34022,6 @@ static long tx_isp_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000012ca8 origin=fragment_seed original=tx_isp_probe */
-static int tx_isp_probe(struct platform_device *pdev)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000013080 origin=fragment_seed original=get_isp_memopt */
-static int32_t get_isp_memopt(void)
-{
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013104 origin=model_output original=sub_13104 */
 /*
  * Clear the 32-bit word pointed to by `out_word` and return the pointer.
@@ -36090,198 +34029,8 @@ static int32_t get_isp_memopt(void)
  * pointer to an int32_t; the effect is a plain zero-word store.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000133a8 origin=model_output original=fix_point_mult2 */
-/*
- * Q-format product of two 64-bit values carried as (lo, hi) word pairs,
- * keeping only the low 32 bits of (first * second) >> point_pos.
- * first_frac/second_frac are the q fraction bits, first_int/second_int the
- * integer parts.  The two __lshrdi3/__ashldi3 calls per shift are the low
- * and high words of the 64-bit libgcc shift.
- */
-static int32_t fix_point_mult2(int32_t point_pos, int32_t unused,
-                               int32_t first_lo, int32_t first_hi,
-                               int32_t second_lo, int32_t second_hi)
-{
-    uintptr_t mask_lo;
-    uintptr_t mask_hi;
-
-    (void)unused;
-
-    if (point_pos == 0) {
-        mask_lo = 0;
-        mask_hi = 0;
-    } else {
-        uintptr_t half_lo;
-        uintptr_t half_hi;
-        half_lo = __lshrdi3(0xffffffff, 0xffffffff, 0x40 - point_pos);
-        half_hi = __lshrdi3(0xffffffff, 0xffffffff, 0x40 - point_pos + 32);
-        mask_lo = half_lo;
-        mask_hi = half_hi;
-    }
-
-    int32_t first_int_lo;
-    int32_t first_int_hi;
-    first_int_lo = __lshrdi3(first_lo, first_hi, point_pos);
-    first_int_hi = __lshrdi3(first_lo, first_hi, point_pos + 32);
-
-    int32_t second_int_lo, second_int_hi;
-    second_int_lo = __lshrdi3(second_lo, second_hi, point_pos);
-    second_int_hi = __lshrdi3(second_lo, second_hi, point_pos + 32);
-
-    int32_t first_frac_lo = mask_lo & first_lo;
-
-    int64_t int_cross = ((int64_t)second_int_hi * (int64_t)(uintptr_t)first_int_lo) +
-                        ((int64_t)second_int_lo * (int64_t)first_int_hi);
-    int32_t int_cross_lo = (int32_t)int_cross;
-
-    int32_t second_frac_lo = mask_lo & second_lo;
-
-    int64_t int_int = ((uint64_t)(uintptr_t)first_int_lo * (uint64_t)second_int_lo);
-    int32_t int_int_hi = (int32_t)(int_int >> 32);
-    int32_t int_int_lo = (int32_t)int_int;
-
-    int32_t int_int_shift_lo, int_int_shift_hi;
-    int_int_shift_lo = __ashldi3(int_int_lo, int_cross_lo + int_int_hi, point_pos);
-    int_int_shift_hi = __ashldi3(int_int_lo, int_cross_lo + int_int_hi, point_pos + 32);
-
-    int64_t int_frac = ((uint64_t)(uintptr_t)first_int_lo * (uint64_t)second_frac_lo);
-    int32_t int_frac_lo = (int32_t)int_frac;
-
-    int64_t frac_int = ((uint64_t)first_frac_lo * (uint64_t)second_int_lo);
-    int32_t frac_int_lo = (int32_t)frac_int;
-
-    int64_t frac_frac_cross = ((int64_t)(mask_hi & second_hi) * (int64_t)first_frac_lo) +
-                              ((int64_t)(mask_hi & first_hi) * (int64_t)second_frac_lo);
-    int32_t frac_frac_cross_lo = (int32_t)frac_frac_cross;
-
-    int64_t frac_frac = ((uint64_t)first_frac_lo * (uint64_t)second_frac_lo);
-    int32_t frac_frac_hi = (int32_t)(frac_frac >> 32);
-    int32_t frac_frac_lo = (int32_t)frac_frac;
-
-    int32_t frac_frac_shift_lo, frac_frac_shift_hi;
-    frac_frac_shift_lo = __lshrdi3(frac_frac_lo, frac_frac_cross_lo + frac_frac_hi, point_pos);
-    frac_frac_shift_hi = __lshrdi3(frac_frac_lo, frac_frac_cross_lo + frac_frac_hi, point_pos + 32);
-
-    return int_frac_lo + frac_int_lo + int_int_shift_lo + frac_frac_shift_lo;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000013558 origin=model_output original=fix_point_mult3 */
-static uint64_t fix_point_mult3(uint32_t point_pos, uint64_t first,
-                                uint64_t second, uint64_t third)
-{
-    uint64_t pair = tx_isp_fixmul_u64(point_pos, first, second);
-
-    return tx_isp_fixmul_u64(point_pos, pair, third);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013670 origin=fragment_seed original=fix_point_mult2_64 */
-/*
- * Low-word half of the OEM 64-bit Q-format multiply for (lo, hi) word pairs.
- * The fragment keeps the original mixed pointer/scalar arithmetic and the
- * __lshrdi3/__ashldi3 helper calls (with their original arities); mask_lo/
- * mask_hi are the q fraction bits.  The second operand words come from the
- * zero seed placeholders, not from the caller arguments, and the lifted
- * function returns 0.
- */
-static int32_t fix_point_mult2_64(uint32_t point_pos, uint32_t abi_pad,
-                                  uint32_t first_lo, uint32_t first_hi,
-                                  uint32_t second_lo, uint32_t second_hi)
-{
-    uint32_t *mask_lo = 0;          /* later reused for second_int_hi */
-    uint32_t *first_frac_hi = 0;
-    uint32_t second_lo_seed = 0;
-    uint32_t second_hi_seed = 0;
-    uint32_t *hi_word = 0;          /* first_hi, then second_int_lo */
-    uint32_t *lo_result = 0;        /* first_int_lo, then the result lo */
-    uint32_t *point_bits = 0;
-    uint32_t *first_lo_word = 0;    /* first_lo, then first_frac_lo */
-    uint32_t *mask_hi_word = 0;
-    uint32_t *first_int_hi = 0;
-    uint32_t second_hi_word = 0;
-    uint32_t second_lo_word = 0;
-    uint32_t *zero_lo = 0;
-    uint32_t cross_lo = 0;
-    uint32_t carry_lo = 0;
-    uint32_t *second_int_hi = 0;
-    uint32_t *zero_hi = 0;
-    uint32_t cross_hi = 0;
-    uintptr_t *shift_lo = 0;
-    uint32_t shift_hi = 0;
-
-    first_lo_word = first_lo;
-    point_bits = point_pos;
-    hi_word = first_hi;
-    shift_lo = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)__lshrdi3)(-1, -1, 64 - point_pos);
-
-    second_hi_word = second_hi_seed;
-    second_lo_word = second_lo_seed;
-    mask_hi_word = shift_hi;
-    mask_lo = shift_lo;
-    shift_lo = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(first_lo_word, hi_word, point_bits);
-
-    lo_result = shift_lo;
-    first_lo_word = (uintptr_t)first_lo_word & (uintptr_t)mask_lo;
-    first_int_hi = shift_hi;
-    first_frac_hi = (uintptr_t)hi_word & (uintptr_t)mask_hi_word;
-    shift_lo = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)__lshrdi3)(second_lo_word, second_hi_word, (uintptr_t)point_bits, (uintptr_t)hi_word & (uintptr_t)mask_hi_word);
-
-    hi_word = shift_lo;
-    mask_hi_word = second_hi_word & (uintptr_t)mask_hi_word;
-    second_lo_word = second_lo_word & (uintptr_t)mask_lo;
-    mask_lo = shift_hi;
-    shift_lo = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)__ashldi3)(point_pos, mask_lo + abi_pad, point_bits);
-
-    /* asm: 1374c:	02b10018 	mult	mask_hi_word,lo_result */
-
-    second_int_hi = mask_lo;
-
-    /* asm: 13754:	73d60000 	madd	second_lo_word,first_int_hi */
-
-    first_hi = first_frac_hi;
-    first_lo = point_bits;
-    cross_lo = first_int_hi + cross_lo;
-
-    /* asm: 13778:	70f00000 	madd	first_hi,hi_word */
-
-    carry_lo = (uintptr_t)zero_lo + (uintptr_t)zero_hi;
-    cross_hi = second_int_hi + cross_hi;
-    lo_result = cross_lo + cross_hi;
-    hi_word = carry_lo + (uintptr_t)shift_lo;
-    lo_result = (carry_lo < (uintptr_t)zero_lo) + (uintptr_t)lo_result;
-    carry_lo = hi_word < carry_lo;
-    lo_result = lo_result + shift_hi;
-    lo_result = carry_lo + (uintptr_t)lo_result;
-    shift_lo = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__lshrdi3)(((uintptr_t)zero_lo + (uintptr_t)zero_hi) < (uintptr_t)zero_lo, first_hi + abi_pad);
-
-    shift_lo = (uintptr_t)hi_word + (uintptr_t)shift_lo;
-
-    hi_word = shift_lo < hi_word;
-    shift_hi = lo_result + shift_hi;
-    shift_hi = hi_word + shift_hi;
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013810 origin=fragment_seed original=fix_point_mult3_64 */
-/*
- * Two-stage Q-format multiply at `pointpos`: (first * second) * third.  The
- * eight words are the flattened OEM 64-bit argument words: a0 = pointpos,
- * a1 = ABI pad, (a2,a3) = first, (arg4,arg5) = second and (arg6,arg7) = third.
- * Only the low word of the intermediate 64-bit product is kept, matching the
- * lifted int32 return type of fix_point_mult2_64().
- */
-static int32_t fix_point_mult3_64(uint32_t pointpos, uint32_t pad,
-                                  uint32_t first_lo, uint32_t first_hi,
-                                  uint32_t second_lo, uint32_t second_hi,
-                                  uint32_t third_lo, uint32_t third_hi)
-{
-	int32_t product_lo;
-
-	product_lo = fix_point_mult2_64(pointpos, pad, first_lo, first_hi,
-	                                second_lo, second_hi);
-	return fix_point_mult2_64(pointpos, pad, product_lo, 0,
-	                          third_lo, third_hi);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013884 origin=fragment_seed original=fix_point_div_64 */
 static int32_t fix_point_div_64(uint32_t pointpos, uint32_t pad,
                                 uint32_t numerator_lo, uint32_t numerator_hi,
@@ -36373,142 +34122,7 @@ static int32_t fix_point_div(uint32_t ctx, uint32_t value, uint32_t direction, u
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013aa8 origin=model_output original=fix_point_mult3_32 */
-/* Two Q-format multiplies; the second one keeps the lifted operand order. */
-static int32_t fix_point_mult3_32(int32_t precision, int32_t factor1, int32_t factor2)
-{
-    int32_t product = fix_point_mult2_32(precision, factor1, factor2);
-
-    return fix_point_mult2_32(product, factor2, factor2);
-}
-
-/*
- * Vendor fix_point_intp: the original divides div64_u64(0, x1 - x0), so the
- * quotient is always zero; the result is y0 when both y values are equal and
- * 0 otherwise.  A descending or zero-width domain is reported as an error.
- * No caller in this unit, so the vendor-equal form is kept.
- */
-static int32_t fix_point_intp(int32_t point_pos, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
-{
-    (void)point_pos;
-    if ((uint32_t)x1 < (uint32_t)x0)
-        isp_printf(2, "%s,%d: error\n", "fix_point_intp");
-    if (y0 == y1)
-        return y0;
-    if (x1 == x0)
-        isp_printf(2, "%s,%d: error\n", "fix_point_intp");
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000013d04 origin=model_output original=table_intp */
-static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x)
-{
-	uint8_t idx = 1;
-	int32_t *hi_pair, *lo_pair;
-
-	if (!table || count <= 0)
-		return 0;
-	if ((uint32_t)table[1] >= (uint32_t)x)
-		return table[0];
-	for (;; idx++) {
-		if ((uint32_t)idx >= (uint32_t)count)
-			return table[(count - 1) * 2];
-		hi_pair = &table[idx * 2];
-		if ((uint32_t)hi_pair[1] >= (uint32_t)x)
-			break;
-	}
-	lo_pair = &table[(idx - 1) * 2];
-	return fix_point_intp(point_pos, lo_pair[1], hi_pair[1], lo_pair[0], hi_pair[0]);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000141a0 origin=model_output original=ISPAWBInterpolation1 */
-/*
- * Fixed-point linear interpolation of one AWB table segment: (x0, y0) and
- * y1 are the anchor values, x the sample point and q the Q-format fraction
- * (the shifts use the low 5 bits).  A y1 below y0 interpolates downwards from
- * y0_q, otherwise upwards.  The two stock math calls go through the ISP math
- * op table: _fix_point_mult2_32_ptr / _fix_point_div_32_ptr are the
- * placeholders for it, so the calls stay indirect.  Nothing in this unit
- * fills the placeholders in, so the form is kept and not repaired here.
- */
-static int32_t ISPAWBInterpolation1(int32_t q, int32_t x, int32_t x0, int32_t x1,
-                              int32_t y0, int32_t y1)
-{
-    int32_t y0_q = y0 << (q & 0x1f);
-    int32_t x0_q = x0 << (q & 0x1f);
-    int32_t x_span = x1 - x0;   /* Q-scaled separately in each arm */
-
-    if ((uint32_t)y1 < (uint32_t)y0) {
-        int32_t product = _fix_point_mult2_32_ptr(q, (y0 - y1) << (q & 0x1f),
-                                                  x - x0_q);
-        int32_t offset = _fix_point_div_32_ptr(q, product,
-                                               (uint32_t)x_span << (q & 0x1f));
-
-        return y0_q - offset;
-    }
-
-    int32_t product = _fix_point_mult2_32_ptr(q, (y1 - y0) << (q & 0x1f),
-                                              x - x0_q);
-    int32_t offset = _fix_point_div_32_ptr(q, product,
-                                           (uint32_t)x_span << (q & 0x1f));
-
-    return y0_q + offset;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000014250 origin=hlil_exact original=ISPAWBInterpolation2 */
-static int32_t ISPAWBInterpolation2(int32_t q, int32_t x, int32_t x0,
-                             int32_t x1, int32_t y0, int32_t y1)
-{
-    int32_t denominator = (x1 - x0) << (q & 0x1f);
-    int32_t x_delta = x - (x0 << (q & 0x1f));
-
-    if (y1 < y0)
-        return y0 - fix_point_div_32(
-            q, fix_point_mult2_32(q, y0 - y1, x_delta), denominator);
-
-    return y0 + fix_point_div_32(
-        q, fix_point_mult2_32(q, y1 - y0, x_delta), denominator);
-}
-
-/* OEM func_zone_ct_weight: scale the zone CT-mesh weight by how far the
- * zone's inverse-CT (1000000/CT) sits from the CT-weight window cw[0..3].
- * Outside the window the ct_scale prior applies; the two ramp bands blend
- * it toward full weight with ramp_bg/ramp_rg; the plateau keeps it at 0x100.
- * Same structure as the T31 twin (tx_isp_tuning.c). */
-static int32_t func_zone_ct_weight(uint32_t inv_ct, const uint32_t *cw,
-				   uint32_t ct_scale, uint32_t q,
-				   uint32_t zone_wght_q, uint32_t ramp_bg,
-				   uint32_t ramp_rg)
-{
-	uint32_t ct_hi = cw[3];
-	uint32_t ct_lo_inner = cw[1];
-	uint32_t scale_q;
-
-	if (inv_ct >= ct_hi) {
-		/* Outside high boundary */
-		scale_q = ct_scale << (q & 0x1f);
-	} else if (ct_lo_inner >= inv_ct) {
-		/* Outside low boundary */
-		scale_q = ct_scale << (q & 0x1f);
-	} else if (cw[2] < inv_ct) {
-		/* Between ct_hi_inner and ct_hi: ramp toward ct_scale */
-		scale_q = (ct_scale << (q & 0x1f)) +
-			fix_point_mult2_32(q, (ct_hi - inv_ct) << (q & 0x1f),
-					   ramp_bg);
-	} else if (inv_ct < cw[0]) {
-		/* Between ct_lo_inner and ct_lo_outer: ramp toward ct_scale */
-		scale_q = (ct_scale << (q & 0x1f)) +
-			fix_point_mult2_32(q, (inv_ct - ct_lo_inner) << (q & 0x1f),
-					   ramp_rg);
-	} else {
-		/* Fully inside - full weight */
-		scale_q = 0x100u << (q & 0x1f);
-	}
-
-	return fix_point_div_32(q,
-			fix_point_mult2_32(q, zone_wght_q, scale_q),
-			0x100u << (q & 0x1f));
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000143c8 origin=fragment_seed original=Tiziano_Awb_Ct_Detect */
 static int32_t* Tiziano_Awb_Ct_Detect(uintptr_t ctx, uintptr_t value, uintptr_t direction, uint32_t result, uintptr_t extra1, uintptr_t extra2, uintptr_t extra3, uint32_t extra4, uint32_t extra5, uintptr_t extra6, uintptr_t extra7, uintptr_t extra8, uintptr_t extra9, uintptr_t extra10, uintptr_t extra11, uintptr_t extra12, uintptr_t extra13, uintptr_t extra14, uintptr_t extra15, uintptr_t extra16)
 {
@@ -36613,48 +34227,7 @@ no_valid_zones:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000160a0 origin=fragment_seed original=crc32 */
-/*
- * Word-wise CRC32 table lookup.  The recovered fragment loads its eight-entry
- * lookup table from a fixed address and returns zero; both details are kept
- * because the fragment's checksum paths are unreachable in this object.
- */
-static int32_t crc32(const uint32_t *data, uint32_t word_count)
-{
-    const uint32_t *table = (const uint32_t *)3704U;
-    uint32_t crc = 0;
-    uint32_t word;
-
-    for (word = 0; word < word_count; word++) {
-        crc ^= data[word];
-        crc ^= table[crc & 7U];
-    }
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000160e4 origin=fragment_seed original=tisp_long_tgain_update */
-/*
- * Refresh every gain-dependent block for a new long-exposure total gain.
- * The OEM event wrapper forwards the gain to the GIB interpolator and to
- * each refresh helper; the LSC and YDNS gain updates get a NULL second
- * word, kept in a local so the call ABI stays unchanged.
- */
-static int32_t tisp_long_tgain_update(uint32_t unused0, uint32_t unused1,
-                                      uint32_t gain_q16)
-{
-    uint32_t second_word = 0;
-
-    tisp_gib_gain_interpolation(gain_q16);
-    tisp_dmsc_refresh(gain_q16);
-    tisp_sharpen_refresh(gain_q16);
-    tisp_sdns_refresh(gain_q16);
-    tisp_dpc_refresh(gain_q16);
-    ((int32_t (*)(uint32_t, uint32_t))tisp_lsc_gain_update)(gain_q16, second_word);
-    ((int32_t (*)(uint32_t, uint32_t))tisp_ydns_gain_update)(gain_q16, second_word);
-    tisp_mdns_refresh(gain_q16);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001619c origin=model_output original=tisp_ct_update */
 /*
  * CT fan-out: read the TOP bypass word once and refresh the colour blocks it
@@ -36723,35 +34296,12 @@ static int32_t tisp_long_again_update(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001639c origin=fragment_seed original=tisp_short_tgain_update */
-static int32_t tisp_short_tgain_update(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000163a4 origin=fragment_seed original=tisp_short_ev_update */
-static int32_t tisp_short_ev_update(void)
-{
-    return 0;
-}
-
 /* Word 8 of the 0x9c-byte tisp_par_info descriptor: the core mode handed to
  * the ISP IPC block.  A 0x14 mode selects command 28, every other mode 30. */
 struct t23_par_mode {
 	uint32_t reserved[8];
 	uint32_t ipc_mode;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000163ac origin=model_output original=tisp_ipc_triger */
-static int32_t tisp_ipc_triger(void *ctx)
-{
-	const struct t23_par_mode *par = ctx;
-	uint32_t core_mode;
-
-	core_mode = (par->ipc_mode == 0x14) ? 28 : 30;
-	system_reg_write(0x804, core_mode);
-	return system_reg_write(0x800, 1);
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000163f8 origin=fragment_seed original=tisp_stream_on */
 /* Word index into the stream descriptor handed to tisp_stream_on. */
@@ -36810,73 +34360,6 @@ static int32_t tisp_stream_on(uintptr_t ctx)
                       (void *)(uintptr_t)tisp_ct_update);
     return tisp_event_set_cb(channel, 7,
                              (void *)(uintptr_t)tisp_ae_ir_update);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016514 origin=fragment_seed original=tisp_process_init */
-static int32_t tisp_process_init(void)
-{
-    int32_t result;
-
-    result = tisp_code_create_tuning_node();
-    if (result == 0)
-        return 0;
-
-    /* OEM error path: format string, .rodata function-name offset, line. */
-    { __asm__ volatile("" : : "r"(&LC0)); return isp_printf(2, t23_pf_50, t23_pf_49, 655, result); }
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016568 origin=fragment_seed original=tisp_process_deinit */
-static int32_t tisp_process_deinit(uint32_t ctx)
-{
-	uint32_t ret;
-
-	ret = tisp_event_exit(ctx);
-	if (ret == 0) {
-		goto out;
-	}
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("[[ %s:%d ]] tisp_event_exit error %d\n"), (uintptr_t)("tisp_process_deinit"), (uintptr_t)(663), (uintptr_t)(ret));
-out:
-	return ret;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000165c4 origin=model_output original=tisp_slake_all */
-static int tisp_slake_all(void) {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000165d4 origin=fragment_seed original=tisp_deinit */
-static int tisp_deinit(int destroy_tuning_node)
-{
-	tisp_ae_deinit();
-	tisp_awb_deinit();
-	tisp_msca_deinit();
-	tisp_lsc_deinit();
-
-	/*
-	 * The OEM frees the statistics buffers it keeps in tispinfo here.
-	 * The recovered code read them from &tisp_init, i.e. from this
-	 * module's text, kfree()d instruction words and zeroed instructions.
-	 * This driver keeps its statistics buffers in
-	 * regtrace_t23_core_dma_bufs, freed by cleanup_module().
-	 */
-
-	if (tparams_day) {
-		private_vfree((void *)0);
-		tparams_day = 0;
-	}
-	if (tparams_night) {
-		private_vfree((void *)0);
-		tparams_night = 0;
-	}
-	if (tparams_cust) {
-		private_vfree((void *)0);
-		tparams_cust = 0;
-	}
-
-	if (destroy_tuning_node)
-		tisp_code_destroy_tuning_node();
-
-	return 0;
 }
 
 /* OEM tisp_channel_start: per-channel scaler state (stride 608, enable byte at +12) and MSCA config (stride 56, enable byte at +0). */
@@ -37185,40 +34668,6 @@ static int32_t tiziano_sync_sensor_attr(uintptr_t attr_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017f60 origin=fragment_seed original=tisp_event_init */
-static struct tisp_event_channel *tisp_event_channel_get(uint32_t channel)
-{
-    if (channel >= TISP_EVENT_CHANNELS)
-        return NULL;
-    return &tisp_event_queues[channel];
-}
-
-static int tisp_event_init(uint32_t channel)
-{
-    struct tisp_event_channel *queue;
-    unsigned long flags;
-    unsigned int i;
-
-    BUILD_BUG_ON(sizeof(struct tisp_event_record) != 48U);
-
-    queue = tisp_event_channel_get(channel);
-    if (!queue)
-        return -EINVAL;
-
-    init_completion(&queue->completion);
-    spin_lock_irqsave(&tisp_event_lock, flags);
-    INIT_LIST_HEAD(&queue->pending);
-    INIT_LIST_HEAD(&queue->free);
-    for (i = 0; i < TISP_EVENT_QUEUE_DEPTH; ++i) {
-        INIT_LIST_HEAD(&queue->records[i].link);
-        list_add_tail(&queue->records[i].link, &queue->free);
-    }
-    event_busy[channel] = 0;
-    event_empty[channel] = 0;
-    spin_unlock_irqrestore(&tisp_event_lock, flags);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018038 origin=fragment_seed original=tisp_event_set_cb */
 int tisp_event_set_cb(uint32_t channel, uint32_t event_id, void *callback)
 {
@@ -37252,57 +34701,6 @@ int32_t tisp_event_push(uint32_t channel, const void *event)
         return -EINVAL;
     ++event_busy[channel];
     return -ENODEV;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000181c0 origin=model_output original=tisp_event_exit */
-static int32_t tisp_event_exit(uint32_t channel)
-{
-    struct tisp_event_record event = { .event_id = 0 };
-
-    tisp_event_push(channel, &event);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000181ec origin=fragment_seed original=tisp_event_process */
-static int tisp_event_process(uint32_t channel)
-{
-    struct tisp_event_channel *queue;
-    struct tisp_event_record *record;
-    tisp_event_callback_t callback;
-    unsigned long flags;
-    unsigned long waited;
-
-    queue = tisp_event_channel_get(channel);
-    if (!queue)
-        return -EINVAL;
-
-    waited = wait_for_completion_timeout(&queue->completion, 0x14U);
-    if (!waited)
-        return 0;
-
-    spin_lock_irqsave(&tisp_event_lock, flags);
-    if (list_empty(&queue->pending)) {
-        ++event_empty[channel];
-        spin_unlock_irqrestore(&tisp_event_lock, flags);
-        return -ENOENT;
-    }
-
-    record = list_first_entry(&queue->pending, struct tisp_event_record, link);
-    list_del(&record->link);
-    spin_unlock_irqrestore(&tisp_event_lock, flags);
-
-    callback = record->event_id < TISP_EVENT_CALLBACKS
-        ? cb[channel][record->event_id] : NULL;
-    if (callback)
-        callback(channel, record->args[3],
-                 record->args[0], record->args[1], record->args[2],
-                 record->args[3], record->args[4], record->args[5],
-                 record->args[6], record->args[7]);
-
-    spin_lock_irqsave(&tisp_event_lock, flags);
-    list_add_tail(&record->link, &queue->free);
-    spin_unlock_irqrestore(&tisp_event_lock, flags);
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000183f0 origin=fragment_seed original=tisp_msca_normalized */
@@ -38690,15 +36088,6 @@ int32_t tiziano_gamma_params_refresh(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bae4 origin=fragment_seed original=tisp_gamma_wdr_en */
-static int tisp_gamma_wdr_en(int enable)
-{
-    gamma_wdr_en = !!enable;
-    tiziano_gamma_lut_now = gamma_wdr_en
-        ? tiziano_gamma_lut_wdr : tiziano_gamma_lut;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bb14 origin=model_output original=tiziano_gamma_dn_params_refresh */
 int32_t tiziano_gamma_dn_params_refresh(void)
 {
@@ -38738,24 +36127,6 @@ int32_t tisp_gamma_param_array_get(int32_t param_id, int32_t *out_buf,
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bc30 origin=model_output original=tisp_gamma_param_array_set */
-static int32_t tisp_gamma_param_array_set(int32_t ctx, const void *value)
-{
-    const unsigned char *in = value;
-
-    (void)ctx;
-    if (!in)
-        return -EINVAL;
-
-    memcpy(tiziano_gamma_lut, in, sizeof(tiziano_gamma_lut));
-    memcpy(tiziano_gamma_lut_wdr, in + sizeof(tiziano_gamma_lut),
-           sizeof(tiziano_gamma_lut_wdr));
-    tiziano_gamma_lut_now = gamma_wdr_en
-        ? tiziano_gamma_lut_wdr : tiziano_gamma_lut;
-    tiziano_gamma_lut_parameter();
-    return tiziano_adr_gamma_refresh();
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bca8 origin=model_output original=tisp_api_gamma_param_set */
 static int32_t tisp_api_gamma_param_set(const void *src)
 {
@@ -38763,52 +36134,7 @@ static int32_t tisp_api_gamma_param_set(const void *src)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bcd8 origin=model_output original=tisp_api_gamma_param_get */
-static int32_t tisp_api_gamma_param_get(int32_t ctx, int32_t *value, int32_t *direction)
-{
-	memcpy(value, &tiziano_gamma_lut, 0x102);
-	*direction = 0x102;
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bd20 origin=fragment_seed original=isp_tunning_poll */
-/*
- * Poll handler of the tuning node.  tispPollValue is set by the day/night
- * switch; while it is non-zero, reads report the new state as readable.
- */
-static unsigned int isp_tunning_poll(struct file *file,
-                                     struct poll_table_struct *wait)
-{
-    if (wait)
-        poll_wait(file, &dumpQueue, wait);
-
-    return tispPollValue ? (POLLIN | POLLRDNORM) : 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bd70 origin=fragment_seed original=isp_tunning_read */
-static ssize_t isp_tunning_read(struct file *file, char __user *buf,
-                                size_t count, loff_t *ppos)
-{
-    /* tispPollValue is word-sized; only its first byte is the pending flag. */
-    struct t23_poll_byte {
-        uint8_t pending;
-        uint8_t reserved[3];
-    };
-    struct t23_poll_byte *poll = (void *)&tispPollValue;
-
-    if (file->f_flags & O_NONBLOCK)
-        return -EAGAIN;
-    if (!poll->pending)
-        return 0;
-
-    __might_sleep((const char *)&LC0, 201, 0);
-    if (__copy_user(buf, poll, count))
-        return 0;
-
-    poll->pending = 0;
-    return 0;
-}
-
 /*
  * Beyond vendor (openimp C3, user 2026-11-29): the vendor release frees the global buffer
  * without clearing the pointer and open overwrites it (two openers: double free).  Reuse an
@@ -38817,66 +36143,10 @@ static ssize_t isp_tunning_read(struct file *file, char __user *buf,
 static DEFINE_MUTEX(t23_code_tuning_mutex);
 static unsigned int t23_code_tuning_refs;
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001be24 origin=fragment_seed original=tisp_code_tuning_release */
-static int tisp_code_tuning_release(struct inode *inode, struct file *file)
-{
-    void *ptr = NULL;
-
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)("func is %s, lined is %d\n"), (uintptr_t)("tisp_code_tuning_release"), (uintptr_t)(537));
-
-    mutex_lock(&t23_code_tuning_mutex);
-    if (tisp_tuning_buf_release(tisp_par_ioctl, &t23_code_tuning_refs)) {
-        ptr = (void *)tisp_par_ioctl;
-        tisp_par_ioctl = 0;
-    }
-    mutex_unlock(&t23_code_tuning_mutex);
-    if (ptr)
-        private_kfree(ptr);
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001be78 origin=fragment_seed original=tisp_code_tuning_open */
-static int32_t tisp_code_tuning_open(void)
-{
-    void *buf;
-
-    mutex_lock(&t23_code_tuning_mutex);
-    if (tisp_tuning_buf_open(tisp_par_ioctl, &t23_code_tuning_refs)) {
-        buf = (void *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(20508, 208);
-        if (!buf) {
-            t23_code_tuning_refs = 0;
-            mutex_unlock(&t23_code_tuning_mutex);
-            return -ENOMEM;
-        }
-        memset(buf, 0, 20508);
-        tisp_par_ioctl = (uintptr_t)buf;
-    }
-    mutex_unlock(&t23_code_tuning_mutex);
-    return 0;
-}
-
 /* Top-level tuning parameter block: the 32-bit status word is expanded to
  * one 32-bit entry per bit. */
 #define T23_TOP_PARAM_REG 12U
 #define T23_TOP_PARAM_WORDS 32U
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bec4 origin=fragment_seed original=tisp_top_param_array_get */
-static int32_t tisp_top_param_array_get(uint32_t *out, uint32_t *size_buf)
-{
-    uint32_t words[T23_TOP_PARAM_WORDS];
-    uint32_t value;
-    unsigned int i;
-
-    value = system_reg_read(T23_TOP_PARAM_REG);
-
-    for (i = 0; i < ARRAY_SIZE(words); ++i)
-        words[i] = (value >> i) & 1U;
-
-    memcpy(out, words, sizeof(words));
-    *size_buf = sizeof(words);
-    return 0;
-}
 
 /*
  * Channel-descriptor prefix read by the common-parameter reply: width,
@@ -38909,97 +36179,10 @@ struct t23_comn_param {
     uint8_t reserved_c0[0x14];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bf48 origin=fragment_seed original=tisp_comn_param_array_get */
-static int32_t tisp_comn_param_array_get(void *out, uint32_t *out_size)
-{
-    struct t23_par_info_common *par =
-        (struct t23_par_info_common *)(void *)tisp_par_info;
-    struct t23_comn_param *comn =
-        (struct t23_comn_param *)(void *)st_tisp_com_par;
-
-    memcpy(comn->name, tisp_par_info, sizeof(comn->name));
-    snprintf(comn->name, sizeof(comn->name), "%s", LC2);
-
-    comn->width = par->width;
-    comn->height = par->height;
-    comn->stream_word = par->stream_word;
-    comn->day_night = (uint8_t)par->day_night;
-    comn->reserved_a1 = 0;
-    comn->valid = 1;
-    comn->version = (2U << 16) | 0xb0a0U;
-
-    memcpy(out, comn, sizeof(*comn));
-    *out_size = sizeof(*comn);
-    return 0;
-}
-
 /* tisp_par_info holds one 156-byte descriptor per channel. */
 #define T23_PAR_INFO_SLOT_SIZE 156U
 
-/*
- * Common-parameter setter: copy the 212-byte reply for one channel, then
- * propagate its day/night byte to the stored channel descriptor.  A mode
- * change notifies tisp_day_or_night_s_ctrl() and programs the CSC output
- * clip register (0xff00ff00 day, 0xff008080 night) before latching the mode.
- * Matches the stock tisp_comn_param_array_set body.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c01c origin=fragment_seed original=tisp_comn_param_array_set */
-static int32_t tisp_comn_param_array_set(uint32_t channel, const void *payload)
-{
-    struct t23_comn_param *comn =
-        (struct t23_comn_param *)(void *)st_tisp_com_par;
-    struct t23_par_info_common *par =
-        (struct t23_par_info_common *)(void *)(tisp_par_info +
-                                               channel * T23_PAR_INFO_SLOT_SIZE);
-    uint32_t day_night;
-
-    BUILD_BUG_ON(sizeof(struct t23_comn_param) != 212);
-    BUILD_BUG_ON(offsetof(struct t23_comn_param, day_night) != 0xa2);
-    BUILD_BUG_ON(offsetof(struct t23_par_info_common, day_night) != 0x7c);
-
-    memcpy(comn, payload, sizeof(*comn));
-
-    day_night = comn->day_night;
-    if (day_night == par->day_night)
-        return 0;
-
-    par->day_night = day_night;
-    tisp_day_or_night_s_ctrl(channel, day_night);
-
-    day_night = par->day_night;
-    system_reg_write(0x6030U, day_night == 0 ? 0xff00ff00U : 0xff008080U);
-    system_reg_write(0x6000U, 0xffffffffU);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c0cc origin=model_output original=tisp_top_param_array_set */
-/*
- * Top-level tuning parameter setter: fold the leading words of the parameter
- * block into the status register value and write the top-level mode register.
- * The recovered ABI takes the block address in the first argument word and
- * keeps accumulating into that same word; its loop walks the buffer one word
- * at a time and uses the byte offset as the bit shift, so only the first
- * eight words are folded.
- */
-static int32_t tisp_top_param_array_set(int32_t param_word)
-{
-    int32_t words[T23_TOP_PARAM_WORDS];
-    uint32_t value = (uint32_t)param_word;
-    uint32_t *word;
-    uint32_t shift;
-
-    memcpy(words, (void *)param_word, sizeof(words));
-
-    for (word = (uint32_t *)words, shift = 0;
-         shift < (uint32_t)T23_TOP_PARAM_WORDS;
-         word++, shift += sizeof(*word))
-        value |= *word << shift;
-
-    system_reg_write(T23_TOP_PARAM_REG, value);
-    return 0;
-}
-
 /*
  * The tuning parameter block shared by the Get* handlers: the item id at
  * +0x00 (1..41), the payload size at +0x04 and the payload at +0x1B.
@@ -39012,36 +36195,7 @@ struct t23_tuning_param {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c138 origin=fragment_seed original=tisp_get_ae_info */
-/*
- * GetAeInfo: store the size of the 44-word AE control block in the parameter
- * block and copy tisp_ae_ctrls (176 bytes) to the payload.  The recovered
- * call site passes 0 (the stock ioctl copies the block in earlier), so only
- * the offset/size pair is taken from the OEM code.
- */
-static int32_t tisp_get_ae_info(uintptr_t param)
-{
-    struct t23_tuning_param *info = (struct t23_tuning_param *)param;
-
-    info->size = sizeof(tisp_ae_ctrls);
-    memcpy(info->payload, tisp_ae_ctrls, sizeof(tisp_ae_ctrls));
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c174 origin=fragment_seed original=tisp_set_ae_info */
-/*
- * SetAeInfo: the parameter block stores the 176-byte AE control block size at
- * +0x04 and its payload at +0x1B; write the size and copy the payload into
- * tisp_ae_ctrls.
- */
-static int32_t tisp_set_ae_info(uintptr_t param)
-{
-    struct t23_tuning_param *info = (struct t23_tuning_param *)param;
-
-    info->size = sizeof(tisp_ae_ctrls);
-    memcpy(tisp_ae_ctrls, info->payload, sizeof(tisp_ae_ctrls));
-    return 0;
-}
-
 /*
  * The GetAwbInfo reply: the size goes to +0x04 like the other Get* blocks, but
  * this SoC's WB attribute payload sits at +0x6C, not at the shared +0x1B.
@@ -39053,147 +36207,16 @@ struct t23_awb_info_param {
     uint8_t wb_attr[0x1c];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c1b0 origin=fragment_seed original=tisp_get_awb_info */
-static int32_t tisp_get_awb_info(uintptr_t param)
-{
-    struct t23_awb_info_param *info = (struct t23_awb_info_param *)param;
-    uint8_t wb_attr[0x1c];
-
-    tisp_g_wb_mode(wb_attr);
-
-    info->size = sizeof(wb_attr);
-    memcpy(info->wb_attr, wb_attr, sizeof(wb_attr));
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c204 origin=fragment_seed original=tisp_set_awb_info */
-/*
- * SetAwbInfo: report the 28-byte WB attribute block in the parameter size
- * field and apply the six attributes from the +0x1B payload.
- */
-static int32_t tisp_set_awb_info(uintptr_t param)
-{
-    struct t23_tuning_param *info = (struct t23_tuning_param *)param;
-    uint32_t wb_attr[7];
-
-    info->size = sizeof(wb_attr);
-    memcpy(wb_attr, info->payload, sizeof(wb_attr));
-
-    return tisp_s_wb_attr(0, wb_attr[0], wb_attr[1], wb_attr[2],
-                          wb_attr[3], wb_attr[4], wb_attr[5]);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c270 origin=model_output original=tisp_set_ae_minmax */
-/*
- * SetAeMinMax: report the AE control block size in the parameter header and
- * stage the payload copy in a local buffer, as the stock handler does.  The
- * staged copy is not consumed further here.
- */
-static int32_t tisp_set_ae_minmax(void *param_ptr)
-{
-	struct t23_tuning_param *param = param_ptr;
-	uint8_t ae_minmax[sizeof(tisp_ae_ctrls)];
-
-	param->size = sizeof(ae_minmax);
-	memcpy(ae_minmax, param->payload, sizeof(ae_minmax));
-	return 0;
-}
-
 /* Tuning register-map request layout shared by get and set: the register
  * offset word sits at +0x1b and the value word at +0x1f. */
 #define T23_TUNING_REG_MAP_OFFSET_POS 0x1bU
 #define T23_TUNING_REG_MAP_VALUE_POS  0x1fU
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c2a8 origin=fragment_seed original=tisp_reg_map_get */
-/* tisp_reg_map_get - read one register of the mapped ISP window.
- * reg_offset is the window offset passed at +8 of the tuning block; the
- * answer overwrites the block's offset/value slots and reports 8 bytes. */
-static int32_t tisp_reg_map_get(uint32_t reg_offset, void *param, void *size_out)
-{
-    uint8_t *request = param;
-    uint32_t reg_value;
-
-    reg_value = (uint32_t)system_reg_read(0xecd00000U + reg_offset);
-
-    memcpy(request + T23_TUNING_REG_MAP_OFFSET_POS, &reg_offset,
-           sizeof(reg_offset));
-    memcpy(request + T23_TUNING_REG_MAP_VALUE_POS, &reg_value,
-           sizeof(reg_value));
-
-    *(uint32_t *)size_out = 8;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c32c origin=model_output original=tisp_reg_map_set */
-static int32_t tisp_reg_map_set(const void *in_buf)
-{
-	const uint8_t *request = in_buf;
-	uint32_t reg_offset;
-	uint32_t reg_value;
-
-	memcpy(&reg_offset, request + T23_TUNING_REG_MAP_OFFSET_POS,
-	       sizeof(reg_offset));
-	memcpy(&reg_value, request + T23_TUNING_REG_MAP_VALUE_POS,
-	       sizeof(reg_value));
-
-	system_reg_write(0xecd00000U + reg_offset, reg_value);
-	return 0;
-}
 #undef T23_TUNING_REG_MAP_OFFSET_POS
 #undef T23_TUNING_REG_MAP_VALUE_POS
-
-/*
- * Create the OEM tuning character node.  The vendor body works on .bss words
- * that the lifter resolved to nearby symbols: major stands for the major
- * number, ivdc_threshold_line for the cdev storage, cls for the class pointer
- * and LC11 for the device name.  This path is not run by the live driver.
- */
-static int32_t tisp_code_create_tuning_node(void)
-{
-    const char *tuning_name = (const char *)&LC11;
-    void *tuning_cdev = (void *)&ivdc_threshold_line;
-    uint32_t tuning_major = *(uint32_t *)(void *)major;
-    uint32_t tuning_devno;
-
-    if (tuning_major == 0) {
-        alloc_chrdev_region(&tuning_devno, 0, 1, tuning_name);
-        tuning_major = tuning_devno >> 20;
-        *(uint32_t *)(void *)major = tuning_major;
-    } else {
-        tuning_devno = tuning_major << 20;
-        register_chrdev_region(tuning_devno, 1, tuning_name);
-    }
-
-    cdev_init(tuning_cdev, (void *)&tisp_fops);
-    cdev_add(tuning_cdev, tuning_devno, 1);
-    cls = (uintptr_t)__class_create(&__this_module, tuning_name, (void *)0);
-    device_create((void *)cls, (void *)0, tuning_major << 20, (void *)0,
-                  tuning_name);
-    *(uint8_t *)(void *)&tispPollValue = 0;
-    init_waitqueue_head(&dumpQueue);
-    return 0;
-}
-
-/*
- * Tear down the tuning character device: drop the cdev, destroy the device
- * node and class, then release the character-device region.
- */
-static int32_t tisp_code_destroy_tuning_node(void)
-{
-    void *tuning_cdev = &ivdc_threshold_line;
-    uint32_t tuning_major = *(uint32_t *)(void *)major;
-    uint32_t tuning_devno = tuning_major << 20;
-
-    if (cls != 0) {
-        cdev_del(tuning_cdev);
-        device_destroy((void *)cls, tuning_devno);
-        class_destroy((void *)cls);
-        cls = 0;
-    }
-
-    return ((int32_t (*)())unregister_chrdev_region)(tuning_devno, 1);
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cf80 origin=model_output original=system_reg_write_gib */
 int32_t system_reg_write_gib(int32_t sync, int32_t reg, int32_t val) {
@@ -39411,25 +36434,6 @@ int32_t tisp_gib_deir_ir_update(uint32_t ir_value)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001db04 origin=fragment_seed original=tiziano_gib_init */
 /*
- * GIB init: reload the tuning-bank parameters, clear the DEIR enable bit in
- * the config line, program the LUT registers and push the medium-brightness
- * R/G/B DEIR tables.
- */
-static int32_t tiziano_gib_init(void)
-{
-    tiziano_gib_params_refresh();
-
-    tiziano_gib_config_line[3] = 0;
-
-    tiziano_gib_lut_parameter();
-    tiziano_gib_deir_reg((uintptr_t)tiziano_gib_deir_r_m,
-                         (uintptr_t)tiziano_gib_deir_g_m,
-                         (uintptr_t)tiziano_gib_deir_b_m);
-
-    return 0;
-}
-
-/*
  * T23 GIB parameter blob.  The recovered setter indexed the input as an
  * array of 32-bit words, so the padding members keep that word spacing while
  * giving every copied table a name.
@@ -39478,52 +36482,6 @@ struct t23_gib_word_params {
     uint32_t reserved_before_matrix_l[45];
     uint32_t deir_matrix_l[15];
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001de6c origin=fragment_seed original=tisp_gib_param_array_set */
-static int32_t tisp_gib_param_array_set(uint32_t param_id, uint32_t in_addr)
-{
-    const struct t23_gib_word_params *params =
-        (const struct t23_gib_word_params *)(uintptr_t)in_addr;
-
-    (void)param_id;
-    memcpy(tiziano_gib_config_line, params->config_line,
-           sizeof(params->config_line));
-    memcpy(tiziano_gib_r_g_linear, params->r_g_linear,
-           sizeof(params->r_g_linear));
-    memcpy(tiziano_gib_b_ir_linear, params->b_ir_linear,
-           sizeof(params->b_ir_linear));
-    memcpy(tiziano_gib_deirm_blc_r_linear, params->deirm_blc_r_linear,
-           sizeof(params->deirm_blc_r_linear));
-    memcpy(tiziano_gib_deirm_blc_gr_linear, params->deirm_blc_gr_linear,
-           sizeof(params->deirm_blc_gr_linear));
-    memcpy(tiziano_gib_deirm_blc_gb_linear, params->deirm_blc_gb_linear,
-           sizeof(params->deirm_blc_gb_linear));
-    memcpy(tiziano_gib_deirm_blc_b_linear, params->deirm_blc_b_linear,
-           sizeof(params->deirm_blc_b_linear));
-    memcpy(tiziano_gib_deirm_blc_ir_linear, params->deirm_blc_ir_linear,
-           sizeof(params->deirm_blc_ir_linear));
-    memcpy(gib_ir_point, params->ir_point, sizeof(params->ir_point));
-    memcpy(gib_ir_reser, params->ir_reserved, sizeof(params->ir_reserved));
-    memcpy(tiziano_gib_deir_r_h, params->deir_r_h, sizeof(params->deir_r_h));
-    memcpy(tiziano_gib_deir_g_h, params->deir_g_h, sizeof(params->deir_g_h));
-    memcpy(tiziano_gib_deir_b_h, params->deir_b_h, sizeof(params->deir_b_h));
-    memcpy(tiziano_gib_deir_r_m, params->deir_r_m, sizeof(params->deir_r_m));
-    memcpy(tiziano_gib_deir_g_m, params->deir_g_m, sizeof(params->deir_g_m));
-    memcpy(tiziano_gib_deir_b_m, params->deir_b_m, sizeof(params->deir_b_m));
-    memcpy(tiziano_gib_deir_r_l, params->deir_r_l, sizeof(params->deir_r_l));
-    memcpy(tiziano_gib_deir_g_l, params->deir_g_l, sizeof(params->deir_g_l));
-    memcpy(tiziano_gib_deir_b_l, params->deir_b_l, sizeof(params->deir_b_l));
-    memcpy(tiziano_gib_deir_matrix_h, params->deir_matrix_h,
-           sizeof(params->deir_matrix_h));
-    memcpy(tiziano_gib_deir_matrix_m, params->deir_matrix_m,
-           sizeof(params->deir_matrix_m));
-    memcpy(tiziano_gib_deir_matrix_l, params->deir_matrix_l,
-           sizeof(params->deir_matrix_l));
-
-    tiziano_gib_lut_parameter();
-    *(uint32_t *)trig_set_deir = 1U;
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e070 origin=model_output original=JZ_Isp_Awb_Reg2par */
 /*
@@ -39842,40 +36800,6 @@ int32_t tiziano_awb_params_refresh(void)
     }
     awb_dn_refresh_flag = 0;
     return 0;
-}
-
-/* One-shot AWB register dump: the guard keeps the 0xb000-0xb058 window
- * logged only once.  Same shape as the t31 twin. */
-static int32_t tiziano_awb_dump(void)
-{
-    if (awb_dump_done)
-        return 0;
-    awb_dump_done = 1;
-
-    isp_printf(2, t23_pf_40);
-    isp_printf(2, t23_pf_23, 0xb000, system_reg_read(0xb000));
-    isp_printf(2, t23_pf_23, 0xb004, system_reg_read(0xb004));
-    isp_printf(2, t23_pf_23, 0xb008, system_reg_read(0xb008));
-    isp_printf(2, t23_pf_23, 0xb00c, system_reg_read(0xb00c));
-    isp_printf(2, t23_pf_23, 0xb010, system_reg_read(0xb010));
-    isp_printf(2, t23_pf_23, 0xb014, system_reg_read(0xb014));
-    isp_printf(2, t23_pf_23, 0xb018, system_reg_read(0xb018));
-    isp_printf(2, t23_pf_23, 0xb01c, system_reg_read(0xb01c));
-    isp_printf(2, t23_pf_23, 0xb020, system_reg_read(0xb020));
-    isp_printf(2, t23_pf_23, 0xb024, system_reg_read(0xb024));
-    isp_printf(2, t23_pf_23, 0xb028, system_reg_read(0xb028));
-    isp_printf(2, t23_pf_23, 0xb02c, system_reg_read(0xb02c));
-    isp_printf(2, t23_pf_23, 0xb030, system_reg_read(0xb030));
-    isp_printf(2, t23_pf_23, 0xb034, system_reg_read(0xb034));
-    isp_printf(2, t23_pf_23, 0xb038, system_reg_read(0xb038));
-    isp_printf(2, t23_pf_23, 0xb03c, system_reg_read(0xb03c));
-    isp_printf(2, t23_pf_23, 0xb040, system_reg_read(0xb040));
-    isp_printf(2, t23_pf_23, 0xb044, system_reg_read(0xb044));
-    isp_printf(2, t23_pf_23, 0xb048, system_reg_read(0xb048));
-    isp_printf(2, t23_pf_23, 0xb04c, system_reg_read(0xb04c));
-    isp_printf(2, t23_pf_23, 0xb050, system_reg_read(0xb050));
-    isp_printf(2, t23_pf_23, 0xb054, system_reg_read(0xb054));
-    return isp_printf(2, t23_pf_23, 0xb058, system_reg_read(0xb058));
 }
 
 /*
@@ -41156,26 +38080,6 @@ int32_t tisp_g_wb_mode(void *ctx)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000205d4 origin=fragment_seed original=tisp_awb_set_frz */
-static int32_t tisp_awb_set_frz(uint32_t ctx, uint32_t value)
-{
-    (void)ctx;
-    ACCESS_ONCE(awb_frz) = value & 0xffU;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000205e4 origin=fragment_seed original=tisp_awb_get_frz */
-static int32_t tisp_awb_get_frz(uint32_t obj, uintptr_t val)
-{
-    uint8_t value = (uint8_t)ACCESS_ONCE(awb_frz);
-
-    (void)obj;
-    if (!val)
-        return -EINVAL;
-    *(uint8_t *)val = value;
-    return value;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000205f4 origin=fragment_seed original=tisp_s_wb_mode */
 int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb)
 {
@@ -41214,32 +38118,7 @@ int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002075c origin=fragment_seed original=tisp_awb_get_ct */
-/*
- * Read the 32-bit AWB colour temperature from its byte-typed storage and
- * hand it back through the caller's output word.  `unused0` is the context
- * word the stock GetAWBCt handler ignores.
- */
-static uint32_t tisp_awb_get_ct(uint32_t unused0, uintptr_t out_buf)
-{
-    uint32_t ct = *(const uint32_t *)(const void *)_awb_ct;
-
-    *(uint32_t *)(void *)out_buf = ct;
-    return ct;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002076c origin=fragment_seed original=tisp_awb_set_ct */
-/*
- * Set the manual AWB colour temperature from the caller's 32-bit word.
- * `unused0` is the context word the stock SetAWBCt handler ignores.
- * The lift's return value (a byte offset into the B-plane statistics
- * buffer) is kept verbatim; the only caller is unemitted and discards it.
- */
-static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct)
-{
-    awb_ct_manual = *(const uint32_t *)in_ct;
-    return (int64_t)(uintptr_t)&awb_array_b[0x148];
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002077c origin=model_output original=tisp_api_awb_zone_weight_set */
 /* vendor 0x2053c: the context in a0 is unused, the table comes in a1 (openimp #1637) */
 static void tisp_api_awb_zone_weight_set(uint32_t ctx, const void *src)
@@ -41257,76 +38136,8 @@ static __attribute__((noipa)) int32_t tisp_api_awb_zone_weight_get(int32_t ctx, 
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002082c origin=model_output original=tiziano_g_awb_start */
-/*
- * GetAwbStart helper: report the manual-frame RG/BG gain pair kept in
- * _awb_mf_para words [2]/[3] and return the BG word.  `unused0` is the
- * context word the stock handler ignores.
- */
-int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains)
-{
-    int32_t *mf = (int32_t *)(void *)_awb_mf_para;
-
-    (void)unused0;
-    if (!mf_gains)
-        return -EINVAL;
-    mf_gains[0] = mf[2];
-    mf_gains[1] = mf[3];
-    return mf[3];
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020848 origin=model_output original=tiziano_s_wb_algo */
-/*
- * Stock tiziano_s_wb_algo: select the AWB algorithm mode.  Mode 1 selects the
- * first light source, modes 0 and 2 the default one; anything else is logged
- * and rejected with -1.  After a successful store the stock hardware-parameter
- * writer is re-run.  `unused_ctx` is the context word the stock handler passes
- * in the first argument and this function ignores.
- *
- * The store target is the lifted expression below: the whole 80-byte
- * _light_src table advanced 19 array strides, so it does NOT alias
- * _light_src[76] - the algorithm word the live driver writes through
- * t23x_wb_algo_set().  Kept at the lifted address: moving it to the algorithm
- * word would change where the value lands.
- */
-static int32_t tiziano_s_wb_algo(int32_t unused_ctx, int32_t mode)
-{
-	int32_t *algo_mode_word = (int32_t *)(&_light_src + 19);
-
-	(void)unused_ctx;
-
-	if (mode == 1) {
-		*algo_mode_word = mode;
-		tiziano_awb_set_hardware_param();
-		return 0;
-	}
-	if (mode == 0) {
-		*algo_mode_word = 0;
-		tiziano_awb_set_hardware_param();
-		return 0;
-	}
-	if (mode == 2) {
-		*algo_mode_word = 0;
-		tiziano_awb_set_hardware_param();
-		return 0;
-	}
-
-	isp_printf(2, "%s:%d::Can not support this awb algo mode!!!\n",
-		   "tiziano_s_wb_algo", 1440); /* OEM 0x30718: line 0x5a0 (#1129) */
-	return -1;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000208d0 origin=fragment_seed original=tisp_awb_get_zone */
-/*
- * GetAwbZone: copy the 675-byte IMPISPAWBZone image (225 mean bytes each
- * for R, G and B) from tisp_wb_zone_attr.  `unused0` is the context word
- * the stock handler ignores; `out_buf` is the caller's 675-byte buffer.
- */
-static int32_t tisp_awb_get_zone(uint32_t unused0, uintptr_t out_buf)
-{
-    memcpy((void *)out_buf, tisp_wb_zone_attr, T23X_AWB_ZONE_BYTES);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020904 origin=model_output original=tisp_awb_set_cluster_awb_params */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000209e8 origin=fragment_seed original=tisp_awb_set_ct_trend */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020a70 origin=fragment_seed original=tisp_awb_get_ct_trend */
@@ -41358,72 +38169,6 @@ int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020e84 origin=fragment_seed original=tisp_awb_param_array_set */
 /*
- * AWB parameter-array setter: `in_buf` holds the flat byte layout produced by
- * tisp_awb_param_array_get().  Each block is copied into its parameter
- * storage, the API status words are marked as set, and the hardware layer is
- * refreshed.  The lift had typed the flat input as uint32_t *, scaling every
- * byte offset by four; the offsets below are the byte offsets emitted by the
- * getter.
- */
-static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf)
-{
-    const uint8_t *src = in_buf;
-    uint32_t *cluster_status = (uint32_t *)(void *)awb_cluster_api_status;
-    uint32_t *trend_status = (uint32_t *)(void *)awb_trend_api_status;
-	const struct t23_awb_params *blk = (const struct t23_awb_params *)(src);
-    (void)unused;
-
-    memcpy(&_awb_parameter, &blk->_awb_parameter, 180);
-    memcpy(&_pixel_cnt_th, &blk->_pixel_cnt_th, 4);
-    memcpy(&_awb_lowlight_rg_th, &blk->_awb_lowlight_rg_th, 8);
-    memcpy(&_AwbPointPos, &blk->_AwbPointPos, 8);
-    memcpy(&_awb_cof, &blk->_awb_cof, 8);
-    memcpy(&_awb_mf_para, &blk->_awb_mf_para, 24);
-    memcpy(&_awb_mode, &blk->_awb_mode, 12);
-    memcpy(&_awb_ct, &blk->_awb_ct, 4);
-    memcpy(&_awb_ct_last, &blk->_awb_ct_last, 4);
-    memcpy(&_wb_static, &blk->_wb_static, 8);
-    memcpy(&_light_src, &blk->_light_src, 80);
-    memcpy(&_light_src_num, &blk->_light_src_num, 4);
-    memcpy(&_rg_pos, &blk->_rg_pos, 60);
-    memcpy(&_bg_pos, &blk->_bg_pos, 60);
-    memcpy(&_awb_ct_th_ot_luxhigh, &blk->_awb_ct_th_ot_luxhigh, 16);
-    memcpy(&_awb_ct_th_ot_luxlow, &blk->_awb_ct_th_ot_luxlow, 16);
-    memcpy(&_awb_ct_th_in, &blk->_awb_ct_th_in, 16);
-    memcpy(&_awb_ct_para_ot, &blk->_awb_ct_para_ot, 8);
-    memcpy(&_awb_ct_para_in, &blk->_awb_ct_para_in, 8);
-    memcpy(&_awb_dis_tw, &blk->_awb_dis_tw, 12);
-    memcpy(&_rgbg_weight, &blk->_rgbg_weight, 900);
-    memcpy(&_color_temp_mesh, &blk->_color_temp_mesh, 900);
-    memcpy(&_awb_wght, &blk->_awb_wght, 900);
-    memcpy(&_rgbg_weight_ot, &blk->_rgbg_weight_ot, 900);
-    memcpy(&_ls_w_lut, &blk->_ls_w_lut, 2056);
-    memcpy(&awb_cluster_api_status, &blk->awb_cluster_api_status, 8);
-    cluster_status[1] = 1;
-    memcpy(&awb_cluster_api_para, &blk->awb_cluster_api_para, 40);
-    memcpy(&awb_trend_api_status, &blk->awb_trend_api_status_blk, 8);
-    trend_status[1] = 1;
-    memcpy(&awb_trend_api_para, &blk->awb_trend_api_para, 28);
-
-    /* status 2: the API owns the cluster / trend parameters */
-    if (cluster_status[0] != 2)
-        memcpy(&_awb_cluster, &awb_cluster_api_para, 0x28);
-    if (trend_status[0] != 2)
-        memcpy(&_awb_trend, &awb_trend_api_para, 0x1c);
-
-    tiziano_awb_set_hardware_param();
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002117c origin=fragment_seed original=tisp_awb_algo_init */
-static int32_t * tisp_awb_algo_init(int32_t ctx, int32_t value, int32_t direction)
-{
-	uintptr_t val0 = (uintptr_t)&ivdc_threshold_line;
-	*(uint32_t *)((char *)((char *)&tawb_custom_en)) = ctx;
-	return (int32_t *)val0;
-}
-
-/*
  * AWB custom-algorithm request: the enable flag followed by the manual red
  * and blue gains.  The T31 twin reads the same three words from its context.
  */
@@ -41433,32 +38178,6 @@ struct t23_awb_algo_request {
     uint32_t r_gain;
     uint32_t b_gain;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000021188 origin=fragment_seed original=tisp_awb_algo_handle */
-static int32_t tisp_awb_algo_handle(void *ctx, uintptr_t unused)
-{
-    struct t23_awb_algo_request *request =
-        (struct t23_awb_algo_request *)ctx;
-    uint32_t flag;
-
-    (void)unused;
-    flag = request->flag;
-    if (flag != 1)
-        return (int32_t)flag;
-
-    return tisp_s_wb_attr(0, flag, request->r_gain, request->b_gain,
-                          0, 0, 0);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002120c origin=model_output original=tisp_awb_deinit */
-static int32_t tisp_awb_deinit(void)
-{
-    static int tawb_custom_en_value;
-    if (tawb_custom_en_value == 1)
-        tawb_custom_en_value = 0;
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021230 origin=fragment_seed original=tisp_lsc_lut_valid_judge */
 int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,
@@ -41532,19 +38251,6 @@ struct t23_lsc_mesh_state {
     uintptr_t mesh_str;         /* +0x20: active mesh-strength table */
 };
 
-static int tisp_lsc_wdr_en(int enable)
-{
-    struct t23_lsc_mesh_state *const mesh =
-        (struct t23_lsc_mesh_state *)((char *)&lsc_mesh_str_now - 17504);
-    int *const lsc_wdr_en = (int *)((char *)&data_c2cdc - 25068);
-
-    *lsc_wdr_en = enable;
-    mesh->mesh_str = (enable != 0) ? (uintptr_t)&data_c2cdc
-                                   : (uintptr_t)&data_c2d00;
-    mesh->force_update = 1;
-    return (int)(uintptr_t)&data_a0000;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021400 origin=fragment_seed original=tisp_lsc_ct_update */
 int32_t tisp_lsc_ct_update(uint32_t ct)
 {
@@ -41605,50 +38311,6 @@ struct t23_lsc_param_blob {
     uint8_t mesh_str_wdr[36];
     uint8_t mv_wei_uu[4];
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000021594 origin=fragment_seed original=tisp_lsc_param_array_get */
-static int tisp_lsc_param_array_get(int param_id, void *out_buf, int *size_buf)
-{
-    struct t23_lsc_param_blob *blob =
-        (struct t23_lsc_param_blob *)out_buf;
-    uint32_t offset;
-
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, lut_num) != 0);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, mesh_scale) != 4);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, lut_stride) != 8);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, mesh_size) != 12);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, ct_points) != 20);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, mesh_str) != 36);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, mesh_str_wdr) != 72);
-    BUILD_BUG_ON(offsetof(struct t23_lsc_param_blob, mv_wei_uu) != 108);
-    BUILD_BUG_ON(sizeof(struct t23_lsc_param_blob) != 112);
-
-    *size_buf = 0;
-    memcpy(blob->lut_num, lsc_lut_num, 4);
-    offset = *size_buf + 4;
-    *size_buf = offset;
-    memcpy(blob->mesh_scale, lsc_mesh_scale, 4);
-    offset = *size_buf + 4;
-    *size_buf = offset;
-    memcpy(blob->lut_stride, lsc_lut_stride, 4);
-    offset = *size_buf + 4;
-    *size_buf = offset;
-    memcpy(blob->mesh_size, lsc_mesh_size, 8);
-    offset = *size_buf + 8;
-    *size_buf = offset;
-    memcpy(blob->ct_points, lsc_ct_points, 0x10);
-    offset = *size_buf + 0x10;
-    *size_buf = offset;
-    memcpy(blob->mesh_str, data_c2d00, 0x24);
-    offset = *size_buf + 0x24;
-    *size_buf = offset;
-    memcpy(blob->mesh_str_wdr, data_c2cdc, 0x24);
-    offset = *size_buf + 0x24;
-    *size_buf = offset;
-    memcpy(blob->mv_wei_uu, sdns_sp_mv_wei_uu_value, 4);
-    *size_buf += 4;
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000217b8 origin=fragment_seed original=tisp_lsc_judge_gain_update_flag */
 /*
@@ -41857,56 +38519,6 @@ static inline uint32_t t23_lsc_word(const void *p)
     return word;
 }
 
-/*
- * tisp_lsc_param_array_set - apply one LSC parameter block.
- *
- * The third argument is the tuning-ioctl selector, not a size pointer:
- *   0 - settings block (lut num, mesh scale, lut stride, mesh size,
- *       ct points, linear and WDR mesh strength, mean enable)
- *   1 - A LUT (8188 bytes)
- *   2 - T LUT (8188 bytes)
- *   3 - D LUT (8188 bytes)
- * Every selector ends with the LSC register refresh.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000021ed8 origin=fragment_seed original=tisp_lsc_param_array_set */
-static int tisp_lsc_param_array_set(int unused0, const void *in_buf, int mode)
-{
-    const uint8_t *params = (const uint8_t *)in_buf;
-    uint32_t selector = (uint32_t)mode & 0xffffU;
-
-    (void)unused0;
-
-    if (selector == 1) {
-        memcpy(data_c6d1c, params, 8188);
-    } else if (selector == 0) {
-        memcpy(&lsc_lut_num, params + 0, 4);
-        memcpy(&lsc_mesh_scale, params + 4, 4);
-        memcpy(&lsc_lut_stride, params + 8, 4);
-        memcpy(&lsc_mesh_size, params + 12, 8);
-        memcpy(&lsc_ct_points, params + 20, 16);
-        memcpy(&lsc_mesh_str, params + 36, 36);
-        memcpy(&lsc_mesh_str_wdr, params + 72, 36);
-        memcpy(&lsc_mean_en, params + 108, 4);
-    } else if (selector == 2) {
-        memcpy(data_c4d20, params, 8188);
-    } else if (selector == 3) {
-        memcpy(data_c2d24, params, 8188);
-    }
-
-    system_reg_write(0x3800U,
-        (t23_lsc_word(lsc_mesh_size + 4) << 16) |
-        t23_lsc_word(lsc_mesh_size));
-    system_reg_write(0x3804U,
-        (t23_lsc_word(lsc_lut_stride) << 16) |
-        (lsc_mean_en << 15) | t23_lsc_word(lsc_mesh_scale));
-
-    lsc_last_mode = 5;
-    lsc_last_str = 0;
-    lsc_force_update = 1;
-    tisp_lsc_write_lut_datas();
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000220a8 origin=fragment_seed original=tisp_lsc_upside_down_lut */
 int tisp_lsc_upside_down_lut(uint32_t *lut, int rows, int cols_padded)
 {
@@ -42095,14 +38707,6 @@ out_unlock:
     spin_unlock_irqrestore(&regtrace_t23_lsc_lut_lock, flags);
     return ret;
 
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000022624 origin=model_output original=tisp_lsc_deinit */
-static int32_t tisp_lsc_deinit(void)
-{
-	private_vfree(tmp_space);
-	tmp_space = NULL;
-	return 0;
 }
 
 /*
@@ -42423,33 +39027,6 @@ static int tisp_ccm_ev_update(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002336c origin=fragment_seed original=tisp_ccm_ct_update */
-/*
- * tisp_ccm_ct_update - refresh the CCM when the colour temperature moved by
- * more than the gate `data_b9024`; `ccm_ct_value_now` caches the newest CT
- * and `ccm_ct_value_old` is the CT the applied matrix was built from (#1016).
- */
-static int tisp_ccm_ct_update(uint32_t current_ct)
-{
-	uint32_t previous_ct = ccm_ct_value_old;
-	uint32_t ct_diff;
-
-	if (current_ct < previous_ct)
-		ct_diff = previous_ct - current_ct;
-	else
-		ct_diff = current_ct - previous_ct;
-
-	ccm_ct_value_now = current_ct;
-
-	/* The lift compares the gate slot's address instead of its value; kept
-	 * verbatim because this function is unreferenced (no section is emitted). */
-	if ((uintptr_t)data_b9024 >= ct_diff)
-		return 0;
-
-	jz_isp_ccm();
-	ccm_ct_value_old = current_ct;
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000233e0 origin=fragment_seed original=tiziano_ccm_params_refresh */
 int tiziano_ccm_params_refresh(void)
 {
@@ -42495,51 +39072,6 @@ int32_t tiziano_ccm_dn_params_refresh(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000235b0 origin=fragment_seed original=tiziano_ccm_init */
-static int32_t tiziano_ccm_init(void)
-{
-    struct t23_ccm_ev_state *state = (struct t23_ccm_ev_state *)ccm_real;
-    const void **a_now = (const void **)tiziano_ccm_a_now;
-    const void **t_now = (const void **)tiziano_ccm_t_now;
-    const void **d_now = (const void **)tiziano_ccm_d_now;
-    const void **d2_now = (const void **)tiziano_ccm_d2_now;
-    const void **ev_list_now = (const void **)cm_ev_list_now;
-    const void **sat_list_now = (const void **)cm_sat_list_now;
-
-    /* Select the linear CCM parameter set and its EV/saturation tables. */
-    *a_now = tiziano_ccm_a_linear;
-    *t_now = tiziano_ccm_t_linear;
-    *d_now = tiziano_ccm_d_linear;
-    *d2_now = tiziano_ccm_d2_linear;
-    *ev_list_now = cm_ev_list;
-    *sat_list_now = cm_sat_list;
-
-    /*
-     * openimp #6 (open-tx-isp): the stock tiziano_ccm_init (SDK 1.3.0 pike)
-     * clears the CCM state block and the attribute copy, then seeds the
-     * state for a forced first update.  The recovered code addressed the
-     * block through the ivdc_threshold_line / ivdc_mem_line / direct_mode
-     * placeholders.
-     */
-    memset(state, 0, sizeof(*state));
-    memset(ccm_ctrl, 0, sizeof(ccm_ctrl));
-
-    state->last_ev = ccm_ev >> 10;
-    state->last_ct = 0xffff;
-    state->saturation = 256;
-    state->force_update = 1;
-    state->ct_threshold = 32;
-    state->ev_threshold = 40;
-
-    tiziano_ccm_params_refresh();
-
-    memcpy(ccm_parameter_itp, _ccm_d_parameter, sizeof(ccm_parameter_itp));
-
-    jz_isp_ccm();
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000236e4 origin=model_output original=tisp_ccm_get_attr */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023700 origin=fragment_seed original=tisp_ccm_set_attr */
 /*
@@ -42573,52 +39105,6 @@ struct t23_ccm_tuning_bank {
     uint8_t ct_list[16];            /* 0x1e4d0 */
 };
 
-static char *tisp_ccm_set_attr(uint32_t context, const struct t23_ccm_attr *attr)
-{
-    struct t23_ccm_attr *ctrl = (void *)ccm_ctrl;
-    const struct t23_ccm_tuning_bank *bank = (const void *)tparams;
-    unsigned int i;
-
-    BUILD_BUG_ON(sizeof(struct t23_ccm_attr) != 40);
-    BUILD_BUG_ON(offsetof(struct t23_ccm_attr, matrix) != 0x04);
-    BUILD_BUG_ON(offsetof(struct t23_ccm_tuning_bank, a_linear) != 0x1e344);
-    BUILD_BUG_ON(offsetof(struct t23_ccm_tuning_bank, d_linear) != 0x1e38c);
-    BUILD_BUG_ON(offsetof(struct t23_ccm_tuning_bank, sat_list) != 0x1e3f8);
-    BUILD_BUG_ON(offsetof(struct t23_ccm_tuning_bank, sat_list_wdr) != 0x1e4ac);
-
-    (void)context;
-
-    memcpy(ctrl, attr, sizeof(*ctrl));
-
-    if (ctrl->manual_enable == 1) {
-        memcpy(tiziano_ccm_a_linear, ctrl->matrix, sizeof(ctrl->matrix));
-        memcpy(tiziano_ccm_t_linear, ctrl->matrix, sizeof(ctrl->matrix));
-        memcpy(tiziano_ccm_d_linear, ctrl->matrix, sizeof(ctrl->matrix));
-        memcpy(tiziano_ccm_d2_linear, ctrl->matrix, sizeof(ctrl->matrix));
-        memcpy(tiziano_ccm_a_wdr, ctrl->matrix, sizeof(ctrl->matrix));
-        memcpy(tiziano_ccm_t_wdr, ctrl->matrix, sizeof(ctrl->matrix));
-        memcpy(tiziano_ccm_d_wdr, ctrl->matrix, sizeof(ctrl->matrix));
-
-        if (ctrl->saturation_enable == 0) {
-            for (i = 0; i < ARRAY_SIZE(ctrl->matrix); i++) {
-                ((uint32_t *)(void *)cm_sat_list)[i] = 0x100;
-                ((uint32_t *)(void *)cm_sat_list_wdr)[i] = 0x100;
-            }
-        }
-    } else {
-        memcpy(tiziano_ccm_a_linear, bank->a_linear, sizeof(bank->a_linear));
-        memcpy(tiziano_ccm_t_linear, bank->t_linear, sizeof(bank->t_linear));
-        memcpy(tiziano_ccm_d_linear, bank->d_linear, sizeof(bank->d_linear));
-        memcpy(cm_sat_list, bank->sat_list, sizeof(bank->sat_list));
-        memcpy(tiziano_ccm_a_wdr, bank->a_wdr, sizeof(bank->a_wdr));
-        memcpy(tiziano_ccm_t_wdr, bank->t_wdr, sizeof(bank->t_wdr));
-        memcpy(tiziano_ccm_d_wdr, bank->d_wdr, sizeof(bank->d_wdr));
-        memcpy(cm_sat_list_wdr, bank->sat_list_wdr, sizeof(bank->sat_list_wdr));
-    }
-
-    return (char *)(uintptr_t)jz_isp_ccm();
-}
-
 /*
  * CCM parameter block consumed by tisp_ccm_param_array_set(): the 20-byte DP
  * configuration followed by the linear/WDR matrices, the EV/saturation lists
@@ -42642,37 +39128,6 @@ struct t23_ccm_param_blob {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023aec origin=fragment_seed original=tisp_ccm_param_array_set */
-/*
- * Load a complete CCM parameter block, sort the colour-temperature list and
- * force the next CCM update.  `context` is the stock call ABI word;
- * jz_isp_ccm() takes no argument of its own.
- */
-static int32_t tisp_ccm_param_array_set(int32_t context,
-                                        const struct t23_ccm_param_blob *params)
-{
-    struct t23_ccm_ev_state *state = (struct t23_ccm_ev_state *)ccm_real;
-
-    memcpy(&tiziano_ccm_dp_cfg, params->dp_cfg, sizeof(params->dp_cfg));
-    memcpy(&tiziano_ccm_a_linear, params->a_linear, sizeof(params->a_linear));
-    memcpy(&tiziano_ccm_t_linear, params->t_linear, sizeof(params->t_linear));
-    memcpy(&tiziano_ccm_d_linear, params->d_linear, sizeof(params->d_linear));
-    memcpy(&tiziano_ccm_d2_linear, params->d2_linear, sizeof(params->d2_linear));
-    memcpy(&cm_ev_list, params->ev_list, sizeof(params->ev_list));
-    memcpy(&cm_sat_list, params->sat_list, sizeof(params->sat_list));
-    memcpy(&tiziano_ccm_a_wdr, params->a_wdr, sizeof(params->a_wdr));
-    memcpy(&tiziano_ccm_t_wdr, params->t_wdr, sizeof(params->t_wdr));
-    memcpy(&tiziano_ccm_d_wdr, params->d_wdr, sizeof(params->d_wdr));
-    memcpy(&cm_ev_list_wdr, params->ev_list_wdr, sizeof(params->ev_list_wdr));
-    memcpy(&cm_sat_list_wdr, params->sat_list_wdr, sizeof(params->sat_list_wdr));
-    memcpy(&ccm_ct_list, params->ct_list, sizeof(params->ct_list));
-
-    tisp_ccm_sort_ct_list(&ccm_ct_list);
-    state->force_update = 1;
-    (void)context;
-    jz_isp_ccm();
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023c50 origin=model_output original=tiziano_bcsh_StrenCal.part.0 */
 /*
  * Low-anchor BCSH strength interpolation: start from value_lo and add the
@@ -43809,68 +40264,6 @@ int32_t tiziano_bcsh_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000277ec origin=fragment_seed original=tisp_bcsh_param_array_set */
-/*
- * SetBcshParamArray: copy the ioctl payload (the packed BCSH tuning block read
- * by tiziano_bcsh_params_refresh) into the working banks, sort the
- * colour-temperature list and refresh the interpolated values.  The recovered
- * body typed the payload as uint32_t* and used word indices, i.e. four times
- * the byte offsets below; the getter's cumulative sizes confirm this packed
- * layout.
- */
-static int32_t tisp_bcsh_param_array_set(uint32_t unused_pipe, const void *param_block)
-{
-    const uint8_t *params = (const uint8_t *)param_block;
-    struct t23_isp_mem_pool *pool = (struct t23_isp_mem_pool *)ispmem;
-	const struct t23_bcsh_params *blk = (const struct t23_bcsh_params *)(params);
-    (void)unused_pipe;
-
-    memcpy(tisp_BCSH_au32CCMMatrix_d2, &blk->tisp_BCSH_au32CCMMatrix_d2, 36);
-    memcpy(tisp_BCSH_au32CCMMatrix_d, &blk->tisp_BCSH_au32CCMMatrix_d, 36);
-    memcpy(tisp_BCSH_au32CCMMatrix_t, &blk->tisp_BCSH_au32CCMMatrix_t, 36);
-    memcpy(tisp_BCSH_au32CCMMatrix_a, &blk->tisp_BCSH_au32CCMMatrix_a, 36);
-    memcpy(&bcsh_ccm_en, &blk->bcsh_ccm_en, 4);
-    memcpy(bcsh_ct_list, &blk->bcsh_ct_list, 16);
-    tisp_bcsh_sort_ct_list((int32_t *)(void *)bcsh_ct_list);
-    memcpy(tisp_BCSH_au32HDP, &blk->tisp_BCSH_au32HDP, 12);
-    memcpy(tisp_BCSH_au32HBP, &blk->tisp_BCSH_au32HBP, 12);
-    memcpy(tisp_BCSH_au32HLSP, &blk->tisp_BCSH_au32HLSP, 12);
-    memcpy(tisp_BCSH_au32Sthres, &blk->tisp_BCSH_au32Sthres, 12);
-    memcpy(tisp_BCSH_au32EvList, &blk->tisp_BCSH_au32EvList, 36);
-    memcpy(tisp_BCSH_au32SminListS, &blk->tisp_BCSH_au32SminListS, 36);
-    memcpy(tisp_BCSH_au32SmaxListS, &blk->tisp_BCSH_au32SmaxListS, 36);
-    memcpy(tisp_BCSH_au32SminListM, &blk->tisp_BCSH_au32SminListM, 36);
-    memcpy(tisp_BCSH_au32SmaxListM, &blk->tisp_BCSH_au32SmaxListM, 36);
-    memcpy(tisp_BCSH_au32C, &blk->tisp_BCSH_au32C, 20);
-    memcpy(tisp_BCSH_au32Cxl, &blk->tisp_BCSH_au32Cxl, 36);
-    memcpy(tisp_BCSH_au32Cxh, &blk->tisp_BCSH_au32Cxh, 36);
-    memcpy(tisp_BCSH_au32Cyl, &blk->tisp_BCSH_au32Cyl, 36);
-    memcpy(tisp_BCSH_au32Cyh, &blk->tisp_BCSH_au32Cyh, 36);
-    memcpy(&tisp_BCSH_u32B, &blk->tisp_BCSH_u32B, 4);
-    memcpy(tisp_BCSH_au32OffsetRGB, &blk->tisp_BCSH_au32OffsetRGB, 12);
-    memcpy(tisp_BCSH_au32OffsetYUVy, &blk->tisp_BCSH_au32OffsetYUVy, 8);
-    memcpy(tisp_BCSH_au32clip0, &blk->tisp_BCSH_au32clip0, 16);
-    memcpy(tisp_BCSH_au32clip1, &blk->tisp_BCSH_au32clip1, 16);
-    memcpy(tisp_BCSH_au32CCMMatrix_d_wdr, &blk->tisp_BCSH_au32CCMMatrix_d_wdr, 36);
-    memcpy(tisp_BCSH_au32CCMMatrix_t_wdr, &blk->tisp_BCSH_au32CCMMatrix_t_wdr, 36);
-    memcpy(tisp_BCSH_au32CCMMatrix_a_wdr, &blk->tisp_BCSH_au32CCMMatrix_a_wdr, 36);
-    memcpy(tisp_BCSH_au32HDP_wdr, &blk->tisp_BCSH_au32HDP_wdr, 12);
-    memcpy(tisp_BCSH_au32HBP_wdr, &blk->tisp_BCSH_au32HBP_wdr, 12);
-    memcpy(tisp_BCSH_au32HLSP_wdr, &blk->tisp_BCSH_au32HLSP_wdr, 12);
-    memcpy(tisp_BCSH_au32Sthres_wdr, &blk->tisp_BCSH_au32Sthres_wdr, 12);
-    memcpy(tisp_BCSH_au32EvList_wdr, &blk->tisp_BCSH_au32EvList_wdr, 36);
-    memcpy(tisp_BCSH_au32SminListS_wdr, &blk->tisp_BCSH_au32SminListS_wdr, 36);
-    memcpy(tisp_BCSH_au32SmaxListS_wdr, &blk->tisp_BCSH_au32SmaxListS_wdr, 36);
-    memcpy(tisp_BCSH_au32SminListM_wdr, &blk->tisp_BCSH_au32SminListM_wdr, 36);
-    memcpy(tisp_BCSH_au32SmaxListM_wdr, &blk->tisp_BCSH_au32SmaxListM_wdr, 36);
-    memcpy(tisp_BCSH_au32OffsetRGB_wdr, &blk->tisp_BCSH_au32OffsetRGB_wdr, 12);
-    memcpy(MMatrix, &blk->MMatrix, 36);
-    memcpy(MinvMatrix, &blk->MinvMatrix, 36);
-    memcpy(tisp_BCSH_au32clip2, &blk->tisp_BCSH_au32clip2, 16);
-
-    pool->bcsh_params_pending = 1;
-    return tiziano_bcsh_update();
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027b84 origin=fragment_seed original=tisp_bcsh_set_mjpeg_contrast */
 static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
                                         uint32_t y_range_low,
@@ -43948,48 +40341,6 @@ static uint32_t tisp_bcsh_g_saturation(void)
 static uint32_t tisp_bcsh_g_contrast(void)
 {
     return bcsh_contrast;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000027ce8 origin=fragment_seed original=tisp_bcsh_set_attr */
-static int32_t tisp_bcsh_set_attr(uintptr_t context, const void *in)
-{
-    static const uint32_t identity[9] = {
-        0x400, 0, 0,
-        0, 0x400, 0,
-        0, 0, 0x400,
-    };
-
-    (void)context;
-    if (!regtrace_t23_valid_ptr((uintptr_t)in))
-        return -EINVAL;
-    memcpy(bcsh_ctrl, in, 0x28);
-    if ((int8_t)bcsh_ctrl[0] != 1) {
-        tiziano_bcsh_params_refresh();
-    } else {
-        memcpy(tisp_BCSH_au32CCMMatrix_d2, identity, 0x24);
-        memcpy(tisp_BCSH_au32CCMMatrix_d, identity, 0x24);
-        memcpy(tisp_BCSH_au32CCMMatrix_t, identity, 0x24);
-        memcpy(tisp_BCSH_au32CCMMatrix_a, identity, 0x24);
-        memcpy(tisp_BCSH_au32CCMMatrix_d_wdr, identity, 0x24);
-        memcpy(tisp_BCSH_au32CCMMatrix_t_wdr, identity, 0x24);
-        memcpy(tisp_BCSH_au32CCMMatrix_a_wdr, identity, 0x24);
-        if ((int8_t)bcsh_ctrl[1] == 0) {
-            memset(tisp_BCSH_au32Sthres, 0, 0x0c);
-            memset(tisp_BCSH_au32Sthres_wdr, 0, 0x0c);
-        }
-    }
-    BCSH_real = 1;
-    return tiziano_bcsh_update();
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000027ee8 origin=model_output original=tisp_bcsh_s_rgb_coefft */
-static int32_t tisp_bcsh_s_rgb_coefft(int32_t ctx, int16_t *value)
-{
-	/* zx.d is a zero-extension builtin/macro, not a direct call */
-	((void **)tisp_BCSH_au32OffsetRGB_now)[0] = (uint32_t)(uint16_t)value[0];
-	((void **)tisp_BCSH_au32OffsetRGB_now)[1] = (uint32_t)(uint16_t)value[1];
-	((void **)tisp_BCSH_au32OffsetRGB_now)[2] = (uint32_t)(uint16_t)value[2];
-	return tiziano_bcsh_update();
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027f18 origin=fragment_seed original=tisp_bcsh_g_rgb_coefft */
@@ -44279,58 +40630,6 @@ int32_t tisp_dpc_refresh(uint32_t gain)
     return 0;
 }
 
-/*
- * tisp_dpc_param_array_set - load the whole DPC parameter block.
- *
- * The ioctl hands over one contiguous block; every engine array is copied
- * out of it in register order.  The byte offsets/sizes below match the
- * vendor libt23-firmware tisp_dpc_param_array_set (and the layout that
- * tiziano_dpc_params_refresh() reads from the tuning file).  After the
- * copy the DPC hardware is refreshed from the gain-old block.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002916c origin=fragment_seed original=tisp_dpc_param_array_set */
-static int32_t tisp_dpc_param_array_set(uint32_t unused0, const void *param_block)
-{
-    const uint8_t *params = (const uint8_t *)param_block;
-	const struct t23_dpc_params *blk = (const struct t23_dpc_params *)(params);
-    (void)unused0;
-
-    memcpy(&ctr_md_np_array, &blk->ctr_md_np_array, 64);
-    memcpy(&ctr_std_np_array, &blk->ctr_std_np_array, 64);
-    memcpy(&dpc_s_con_par_array, &blk->dpc_s_con_par_array, 20);
-    memcpy(&dpc_d_m1_fthres_array, &blk->dpc_d_m1_fthres_array, 36);
-    memcpy(&dpc_d_m1_dthres_array, &blk->dpc_d_m1_dthres_array, 36);
-    memcpy(&dpc_d_m1_con_par_array, &blk->dpc_d_m1_con_par_array, 12);
-    memcpy(&dpc_d_m2_level_array, &blk->dpc_d_m2_level_array, 36);
-    memcpy(&dpc_d_m2_hthres_array, &blk->dpc_d_m2_hthres_array, 36);
-    memcpy(&dpc_d_m2_lthres_array, &blk->dpc_d_m2_lthres_array, 36);
-    memcpy(&dpc_d_m2_p0_d1_thres_array, &blk->dpc_d_m2_p0_d1_thres_array, 36);
-    memcpy(&dpc_d_m2_p1_d1_thres_array, &blk->dpc_d_m2_p1_d1_thres_array, 36);
-    memcpy(&dpc_d_m2_p2_d1_thres_array, &blk->dpc_d_m2_p2_d1_thres_array, 36);
-    memcpy(&dpc_d_m2_p3_d1_thres_array, &blk->dpc_d_m2_p3_d1_thres_array, 36);
-    memcpy(&dpc_d_m2_p0_d2_thres_array, &blk->dpc_d_m2_p0_d2_thres_array, 36);
-    memcpy(&dpc_d_m2_p1_d2_thres_array, &blk->dpc_d_m2_p1_d2_thres_array, 36);
-    memcpy(&dpc_d_m2_p2_d2_thres_array, &blk->dpc_d_m2_p2_d2_thres_array, 36);
-    memcpy(&dpc_d_m2_p3_d2_thres_array, &blk->dpc_d_m2_p3_d2_thres_array, 36);
-    memcpy(&dpc_d_m2_con_par_array, &blk->dpc_d_m2_con_par_array, 20);
-    memcpy(&dpc_d_m3_fthres_array, &blk->dpc_d_m3_fthres_array, 36);
-    memcpy(&dpc_d_m3_dthres_array, &blk->dpc_d_m3_dthres_array, 36);
-    memcpy(&dpc_d_m3_con_par_array, &blk->dpc_d_m3_con_par_array, 16);
-    memcpy(&dpc_d_cor_par_array, &blk->dpc_d_cor_par_array, 44);
-    memcpy(&ctr_stren_array, &blk->ctr_stren_array, 36);
-    memcpy(&ctr_md_thres_array, &blk->ctr_md_thres_array, 36);
-    memcpy(&ctr_el_thres_array, &blk->ctr_el_thres_array, 36);
-    memcpy(&ctr_eh_thres_array, &blk->ctr_eh_thres_array, 36);
-    memcpy(&dpc_d_m1_fthres_wdr_array, &blk->dpc_d_m1_fthres_wdr_array, 36);
-    memcpy(&dpc_d_m1_dthres_wdr_array, &blk->dpc_d_m1_dthres_wdr_array, 36);
-    memcpy(&dpc_d_m3_fthres_wdr_array, &blk->dpc_d_m3_fthres_wdr_array, 36);
-    memcpy(&dpc_d_m3_dthres_wdr_array, &blk->dpc_d_m3_dthres_wdr_array, 36);
-    memcpy(&ctr_con_par_array, &blk->ctr_con_par_array, 28);
-
-    tisp_dpc_all_reg_refresh(regtrace_t23_dpc_gain_old + 0x200);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029574 origin=fragment_seed original=tiziano_dpc_params_refresh */
 /*
  * DPC strength (IMAGE_TUNING_CID_DPC_STRENGTH, 0..255, 128 neutral), the
@@ -44603,13 +40902,6 @@ int32_t tisp_ydns_par_refresh(uint32_t gain_q16)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000029d80 origin=model_output original=tisp_ydns_gain_update */
-static int32_t tisp_ydns_gain_update(uint32_t ctx)
-{
-    tisp_ydns_par_refresh(ctx);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029da8 origin=model_output original=tiziano_ydns_params_refresh */
 int32_t tiziano_ydns_params_refresh(void)
 {
@@ -44690,412 +40982,8 @@ static int32_t tisp_ydns_refresh(uint32_t gain_q16)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a21c origin=fragment_seed original=tisp_ydns_param_array_set */
-/*
- * OEM "set all" variant of the YDNS parameter setter: the dispatcher passes
- * the whole IQ-bank block (edge_out followed by fourteen nine-word tables,
- * the layout of regtrace_t23_ydns_tuning_image), so param_id is ignored and
- * every live array is overwritten in one go.  The stock tail then re-applies
- * the interpolated registers at the gain anchor (see the bss audit above)
- * plus 0x200.
- */
-static int32_t tisp_ydns_param_array_set(uint32_t param_id, uint32_t in_buf)
-{
-    const struct regtrace_t23_ydns_tuning_image *src =
-        (const struct regtrace_t23_ydns_tuning_image *)(uintptr_t)in_buf;
-
-    BUILD_BUG_ON(sizeof(*src) != 0x1fcU);
-    (void)param_id;
-
-    memcpy(&ydns_edge_out_array, &src->edge_out,
-           sizeof(ydns_edge_out_array));
-    memcpy(ydns_mv_thres0_array, src->mv_thres0,
-           sizeof(ydns_mv_thres0_array));
-    memcpy(ydns_mv_thres1_array, src->mv_thres1,
-           sizeof(ydns_mv_thres1_array));
-    memcpy(ydns_mv_thres2_array, src->mv_thres2,
-           sizeof(ydns_mv_thres2_array));
-    memcpy(ydns_fus_level_array, src->fus_level,
-           sizeof(ydns_fus_level_array));
-    memcpy(ydns_fus_min_thres_array, src->fus_min_thres,
-           sizeof(ydns_fus_min_thres_array));
-    memcpy(ydns_fus_max_thres_array, src->fus_max_thres,
-           sizeof(ydns_fus_max_thres_array));
-    memcpy(ydns_fus_sswei_array, src->fus_sswei,
-           sizeof(ydns_fus_sswei_array));
-    memcpy(ydns_fus_sewei_array, src->fus_sewei,
-           sizeof(ydns_fus_sewei_array));
-    memcpy(ydns_fus_mswei_array, src->fus_mswei,
-           sizeof(ydns_fus_mswei_array));
-    memcpy(ydns_fus_mewei_array, src->fus_mewei,
-           sizeof(ydns_fus_mewei_array));
-    memcpy(ydns_fus_uvwei_array, src->fus_uvwei,
-           sizeof(ydns_fus_uvwei_array));
-    memcpy(ydns_edge_wei_array, src->edge_wei,
-           sizeof(ydns_edge_wei_array));
-    memcpy(ydns_edge_div_array, src->edge_div,
-           sizeof(ydns_edge_div_array));
-    memcpy(ydns_edge_thres_array, src->edge_thres,
-           sizeof(ydns_edge_thres_array));
-
-    tisp_ydns_intp_reg_refresh(
-        *(const uint32_t *)((const char *)&sclk_name - 16112) + 0x200);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002a390 origin=fragment_seed original=subsection_map */
-static int32_t subsection_map(int32_t target, int32_t mapped_value,
-                       int32_t blend_percent, int16_t *gamma_x,
-                       int16_t *gamma_y, int32_t *lookup,
-                       int32_t bins, int32_t output_precision,
-                       int32_t internal_precision, int32_t blend_mode)
-{
-    int32_t best_distance = 10000;
-    int32_t best_sum = 0;
-    int32_t best_count = 0;
-    int32_t half;
-    int32_t table_position;
-    int32_t interpolated;
-    int32_t blended;
-    int i;
-
-    if (!gamma_x || !gamma_y || !lookup || bins <= 0)
-        return mapped_value;
-
-    for (i = 0; i < 512; ++i) {
-        int32_t distance = target >= lookup[i]
-            ? target - lookup[i] : lookup[i] - target;
-
-        if (distance < best_distance) {
-            best_distance = distance;
-            best_sum = i;
-            best_count = 1;
-        } else if (distance == best_distance) {
-            best_sum += i;
-            ++best_count;
-        }
-    }
-    if (best_sum <= 0)
-        best_sum = 1;
-    if (best_count <= 0)
-        best_count = 1;
-
-    half = (1U << (internal_precision & 31)) >> 1;
-    table_position =
-        ((fix_point_div_32(internal_precision,
-                           best_sum << (internal_precision & 31),
-                           best_count << (internal_precision & 31)) + half) >>
-         (internal_precision & 31)) * bins - 1;
-
-    interpolated = gamma_y[128];
-    for (i = 0; i < 129; ++i) {
-        int32_t x = gamma_x[i];
-
-        if (table_position < x) {
-            int32_t previous_x;
-            int32_t previous_y;
-            int32_t slope;
-            int32_t delta;
-
-            if (!i) {
-                interpolated = gamma_y[0];
-                break;
-            }
-            previous_x = gamma_x[i - 1];
-            previous_y = gamma_y[i - 1];
-            if (x == previous_x) {
-                interpolated = gamma_y[i];
-                break;
-            }
-            slope = fix_point_div_32(
-                internal_precision,
-                ((int32_t)gamma_y[i] - previous_y) <<
-                    (internal_precision & 31),
-                (x - previous_x) << (internal_precision & 31));
-            delta = fix_point_mult2_32(
-                internal_precision, slope,
-                (x - table_position) << (internal_precision & 31));
-            interpolated = gamma_y[i] -
-                ((delta + half) >> (internal_precision & 31));
-            break;
-        }
-    }
-
-    if (blend_mode == 1 || mapped_value >= interpolated)
-        blended = mapped_value * 100 +
-                  (interpolated - mapped_value) * blend_percent;
-    else
-        blended = mapped_value * 100;
-
-    half = (1U << (output_precision & 31)) >> 1;
-    return (half + fix_point_div_32(
-                       output_precision,
-                       blended << (output_precision & 31),
-                       100 << (output_precision & 31))) >>
-           (output_precision & 31);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002a5fc origin=fragment_seed original=subsection */
-static int32_t subsection(int32_t *obj, int32_t val, int16_t *dir, int16_t *res, int32_t *ex1, int32_t ex2, int32_t ex3, int32_t ex4, int32_t ex5)
-{
-    int32_t *sv4 = obj;
-    int16_t *sv0 = dir;
-    int16_t *sv2 = res;
-    int16_t *sv3 = res;
-    int32_t *sv5;
-    int32_t *sv6;
-    int32_t sv7;
-    int32_t sv8;
-    int32_t *val0;
-    int32_t val1;
-    int16_t *a1_ptr;
-    int32_t tmp1;
-    int32_t idx;
-    int32_t *v0_48;
-    int32_t a1_24;
-    int32_t v0_58;
-    int32_t result_1;
-    int32_t *result;
-    int32_t diff_arg3;
-    int32_t diff_arg4;
-    int32_t diff_s5;
-    int32_t div_result;
-    int32_t mult_result;
-    int16_t *loc_1;
-
-    sv6 = ex3;
-    sv7 = 2 << (uintptr_t)sv6;
-    val0 = 4095;
-    ((uint32_t *)sv4)[0] = 0;
-    ((uint32_t *)sv4)[8] = 4095;
-    val0 = fix_point_div_32((uintptr_t)sv6, 4095 << (uintptr_t)sv6, sv7);
-    val0 = subsection_map(5000, ((uintptr_t)val0 + 512) >> (uintptr_t)sv6, val, dir, res, ex1, ex2, ex3, ex4, ex5);
-    sv5 = val0;
-    a1_ptr = sv2;
-    val1 = 0;
-    while (1) {
-        val0 = (uintptr_t *)*a1_ptr;
-        if ((int32_t)sv5 < (int32_t)val0) {
-            loc_1 = &sv0[val1];
-            diff_arg3 = (int16_t)*loc_1 - (int16_t)sv0[val1 - 1];
-            diff_arg4 = (int16_t)*a1_ptr - (int16_t)sv2[val1 - 1];
-            diff_s5 = (int16_t)*(uintptr_t *)(uintptr_t)a1_ptr - (uintptr_t)sv5;
-            div_result = fix_point_div_32((uintptr_t)sv6, diff_arg3 << (uintptr_t)sv6, diff_arg4 << (uintptr_t)sv6);
-            mult_result = fix_point_mult2_32((uintptr_t)sv6, div_result, diff_s5 << (uintptr_t)sv6);
-            val0 = (uintptr_t *)*(uintptr_t *)(uintptr_t)loc_1 - ((mult_result + 512) >> (uintptr_t)sv6);
-            break;
-        }
-        val1++;
-        a1_ptr++;
-        if (val1 == 129) {
-            val0 = (uintptr_t *)sv0[128];
-            break;
-        }
-    }
-    sv8 = ex2 << (uintptr_t)sv6;
-    ((uint32_t *)sv4)[4] = val0;
-    val0 = fix_point_div_32((uintptr_t)sv6, (uintptr_t)val0 << (uintptr_t)sv6, sv8);
-    val1 = ex1[((uintptr_t)val0 + 512) >> (uintptr_t)sv6];
-    val0 = subsection_map(((val1 >> 31) + val1) >> 1, (fix_point_div_32((uintptr_t)sv6, (uintptr_t)sv5 << (uintptr_t)sv6, sv7) + 512) >> (uintptr_t)sv6, val, dir, res, ex1, ex2, ex3, ex4, ex5);
-    sv7 = val0;
-    a1_ptr = sv2;
-    val1 = 0;
-    while (1) {
-        val0 = (uintptr_t *)*a1_ptr;
-        if ((int32_t)sv7 < (int32_t)val0) {
-            loc_1 = &sv0[val1];
-            diff_arg3 = (int16_t)*loc_1 - (int16_t)sv0[val1 - 1];
-            diff_arg4 = (int16_t)*a1_ptr - (int16_t)sv2[val1 - 1];
-            diff_s5 = (int16_t)*a1_ptr - sv7;
-            div_result = fix_point_div_32((uintptr_t)sv6, diff_arg3 << (uintptr_t)sv6, diff_arg4 << (uintptr_t)sv6);
-            mult_result = fix_point_mult2_32((uintptr_t)sv6, div_result, diff_s5 << (uintptr_t)sv6);
-            val0 = (uintptr_t *)*(uintptr_t *)(uintptr_t)loc_1 - ((mult_result + 512) >> (uintptr_t)sv6);
-            break;
-        }
-        val1++;
-        a1_ptr++;
-        if (val1 == 129) {
-            val0 = (uintptr_t *)sv0[128];
-            break;
-        }
-    }
-    ((uint32_t *)sv4)[2] = val0;
-    val0 = fix_point_div_32((uintptr_t)sv6, (uintptr_t)val0 << (uintptr_t)sv6, sv8);
-    val1 = ex1[((uintptr_t)val0 + 512) >> (uintptr_t)sv6];
-    val0 = subsection_map(((val1 >> 31) + val1) >> 1, (fix_point_div_32((uintptr_t)sv6, sv7 << (uintptr_t)sv6, sv7) + 512) >> (uintptr_t)sv6, val, dir, res, ex1, ex2, ex3, ex4, ex5);
-    sv7 = val0;
-    a1_ptr = sv2;
-    val1 = 0;
-    while (1) {
-        val0 = (uintptr_t *)*a1_ptr;
-        if ((int32_t)sv7 < (int32_t)val0) {
-            loc_1 = &sv0[val1];
-            diff_arg3 = (int16_t)*loc_1 - (int16_t)sv0[val1 - 1];
-            diff_arg4 = (int16_t)*a1_ptr - (int16_t)sv2[val1 - 1];
-            diff_s5 = (int16_t)*a1_ptr - sv7;
-            div_result = fix_point_div_32((uintptr_t)sv6, diff_arg3 << (uintptr_t)sv6, diff_arg4 << (uintptr_t)sv6);
-            mult_result = fix_point_mult2_32((uintptr_t)sv6, div_result, diff_s5 << (uintptr_t)sv6);
-            val0 = (uintptr_t *)*(uintptr_t *)(uintptr_t)loc_1 - ((mult_result + 512) >> (uintptr_t)sv6);
-            break;
-        }
-        val1++;
-        a1_ptr++;
-        if (val1 == 129) {
-            val0 = (uintptr_t *)sv0[128];
-            break;
-        }
-    }
-    ((uint32_t *)sv4)[1] = val0;
-    a1_24 = sv4[2] << (uintptr_t)sv6;
-    val0 = fix_point_div_32(sv6, a1_24, sv8);
-    idx = (fix_point_div_32((uintptr_t)sv6, sv4[4] << (uintptr_t)sv6, sv8) + 512) >> (uintptr_t)sv6;
-    v0_48 = &ex1[idx];
-    val1 = ex1[((uintptr_t)val0 + 512) >> (uintptr_t)sv6] + *v0_48;
-    val0 = subsection_map(((val1 >> 31) + val1) >> 1, (fix_point_div_32((uintptr_t)sv6, (sv7 + (uintptr_t)sv5) << (uintptr_t)sv6, sv7) + 512) >> (uintptr_t)sv6, val, dir, res, ex1, ex2, ex3, ex4, ex5);
-    sv7 = val0;
-    val1 = 0;
-    while (1) {
-        val0 = (uintptr_t *)*sv3;
-        if ((int32_t)sv7 < (int32_t)val0) {
-            loc_1 = &sv0[val1];
-            diff_arg3 = (int16_t)*loc_1 - (int16_t)sv0[val1 - 1];
-            diff_arg4 = (int16_t)*sv3 - (int16_t)sv2[val1 - 1];
-            diff_s5 = (int16_t)*sv3 - sv7;
-            div_result = fix_point_div_32((uintptr_t)sv6, diff_arg3 << (uintptr_t)sv6, diff_arg4 << (uintptr_t)sv6);
-            mult_result = fix_point_mult2_32((uintptr_t)sv6, div_result, diff_s5 << (uintptr_t)sv6);
-            tmp1 = (int16_t)*(uintptr_t *)(uintptr_t)loc_1 - ((mult_result + 512) >> (uintptr_t)sv6);
-            break;
-        }
-        val1++;
-        sv3++;
-        if (val1 == 129) {
-            tmp1 = (int16_t)sv0[128];
-            break;
-        }
-    }
-    ((uint32_t *)sv4)[3] = tmp1;
-    v0_58 = sv4[4];
-    ((uintptr_t *)(uintptr_t)(sv4))[5] = v0_58 + 1;
-    ((uintptr_t *)(uintptr_t)(sv4))[6] = v0_58 + 2;
-    ((uintptr_t *)(uintptr_t)(sv4))[7] = v0_58 + 3;
-    if (v0_58 + 3 >= 4095) {
-        ((uint32_t *)sv4)[4] = 4091;
-        ((uint32_t *)sv4)[5] = 4092;
-        ((uint32_t *)sv4)[6] = 4093;
-        ((uint32_t *)sv4)[7] = 4094;
-    }
-    result_1 = sv4[8];
-    result = 4095;
-    if (result_1 < 4096) {
-        result = result_1;
-    }
-    ((uint32_t *)sv4)[8] = result;
-    return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002abcc origin=fragment_seed original=subsection_up */
-static int32_t subsection_up(int32_t *output, const uint32_t *targets,
-                      const int32_t *lookup, int32_t scale)
-{
-    int32_t result = 0;
-    int i;
-
-    if (!output || !targets || !lookup || scale <= 0)
-        return -EINVAL;
-
-    output[0] = 0;
-    output[8] = 0xfff;
-    for (i = 1; i < 8; ++i) {
-        int32_t best_distance = 10000;
-        int32_t best_sum = 0;
-        int32_t best_count = 0;
-        int j;
-
-        for (j = 0; j < 512; ++j) {
-            int32_t distance = (int32_t)targets[i] >= lookup[j]
-                ? (int32_t)targets[i] - lookup[j]
-                : lookup[j] - (int32_t)targets[i];
-
-            if (distance < best_distance) {
-                best_distance = distance;
-                best_sum = j;
-                best_count = 1;
-            } else if (distance == best_distance) {
-                best_sum += j;
-                ++best_count;
-            }
-        }
-        if (best_count <= 0)
-            best_count = 1;
-        result = (best_sum << 12) / best_count;
-        result = ((result + (result < 0 ? 0x17ff : 0x800)) >> 12) *
-                 scale - 1;
-        output[i] = result;
-    }
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002acc0 origin=model_output original=subsection_light */
-/*
- * Blend two light-source meshes entry by entry.  The returned status is the
- * signed comparison of the final pair; the lower entry is scaled toward the
- * higher one by weight/1000.  The lower path then subtracts its delta once
- * more, matching the recovered expression rather than the T31 helper.
- */
-static int32_t subsection_light(const uint32_t *mesh_a, const uint32_t *mesh_b,
-                                int32_t weight, int32_t *out)
-{
-    int32_t result = 0;
-    int i;
-
-    for (i = 0; i < 9; i++) {
-        int32_t a = (int32_t)mesh_a[i];
-        int32_t b = (int32_t)mesh_b[i];
-        int32_t a_minus_b = a - b;
-        int32_t b_minus_a = b - a;
-
-        result = b < a;
-        if (result)
-            out[i] = (a * 1000 - a_minus_b * weight) / 1000;
-        else
-            out[i] = (b * 1000 - b_minus_a * weight) / 1000 -
-                     b_minus_a * weight;
-    }
-
-    return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002ad7c origin=fragment_seed original=Tiziano_adr_fpga */
-static int32_t Tiziano_adr_fpga(uintptr_t ctx, uintptr_t value, uintptr_t direction, uintptr_t result, uintptr_t extra1, uintptr_t extra2, uintptr_t extra3, uintptr_t extra4, uintptr_t extra5, uintptr_t extra6, uintptr_t extra7, uintptr_t extra8, uintptr_t extra9, uintptr_t extra10, uintptr_t extra11, uintptr_t extra12)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002dfa4 origin=model_output original=interpolate_adr_x8_y12 */
-/*
- * Linear interpolation between two ADR knee points: map ev_target from the
- * ev_lo..ev_hi range onto val_lo..val_hi, rounded from Q10.
- */
-static int32_t interpolate_adr_x8_y12(int32_t ev_lo, int32_t ev_hi,
-				      int32_t val_lo, int32_t val_hi,
-				      int32_t ev_target)
-{
-    int32_t ev_range = ev_hi - ev_lo;
-    int64_t val_10bit;
-    int64_t rounded_10bit;
-
-    if (!ev_range)
-        return val_lo;
-
-    val_10bit = (int64_t)val_lo << 10;
-    val_10bit += ((int64_t)(ev_target - ev_lo) * (val_hi - val_lo) << 10) /
-                 ev_range;
-    rounded_10bit = val_10bit + 0x200;
-    if (rounded_10bit < 0)
-        rounded_10bit = val_10bit + 0x5ff;
-    return (int32_t)(rounded_10bit >> 10);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e030 origin=fragment_seed original=tisp_adr_ev_update */
 int32_t tisp_adr_ev_update(uint32_t ev, uint32_t aux_ev)
 {
@@ -45114,86 +41002,6 @@ int32_t tisp_adr_ev_update(uint32_t ev, uint32_t aux_ev)
     adr_ev_now = ev_shifted;
 
     return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e058 origin=model_output original=tiziano_adr_get_data */
-int32_t tiziano_adr_get_data(int32_t *ctx)
-{
-    /* One 16-byte ADR statistics record from the DMA block.  The counts of
-     * a record are interleaved with the next record's Y sum (the hardware
-     * streams one extra word per row), hence the record++ pattern below. */
-    struct t23_adr_block_record {
-        uint32_t y;
-        uint16_t reserved0;
-        uint16_t reserved1;
-        uint16_t bin0, bin1, bin2, bin3;
-    };
-    enum {
-        ADR_BLOCK_ROWS = 6,
-        ADR_BLOCK_COLS = 8,
-        ADR_ROW_WORDS = 0x20,
-        ADR_BLOCK_HIST_STRIDE = 30,
-        ADR_BLOCK_HIST_PER_ROW = 5,
-        ADR_BLOCK_Y_MASK = 0x0FFFFFFF,
-        ADR_HIST_IN_START = 0xc2,
-        ADR_HIST_IN_END = 0x216,
-        ADR_HIST_VALUE_MASK = 0x1FFFFF,
-        ADR_HIST_LOW_MASK = 0x3FF,
-        ADR_HIST_LOW_SHIFT = 11,
-        ADR_HIST_HIGH_SHIFT = 21,
-        ADR_HIST_TOP_SHIFT = 10,
-    };
-    uint32_t *input = (uint32_t *)ctx;
-    uint32_t *block_hist = (uint32_t *)adr_block_hist;
-    uint32_t *block_y = (uint32_t *)adr_block_y;
-    uint32_t *hist = (uint32_t *)adr_hist;
-    uint32_t *row = input;
-    unsigned int i;
-    unsigned int j;
-
-    BUILD_BUG_ON(sizeof(struct t23_adr_block_record) != 16);
-
-    for (i = 0; i != ADR_BLOCK_ROWS; ++i, row += ADR_ROW_WORDS) {
-        struct t23_adr_block_record *record =
-            (struct t23_adr_block_record *)(void *)row;
-        uint32_t *dst = block_hist + i * ADR_BLOCK_HIST_PER_ROW;
-
-        for (j = 0; j != ADR_BLOCK_COLS; ++j, dst += ADR_BLOCK_HIST_STRIDE) {
-            dst[0] = record->bin0;
-            dst[1] = record->bin1;
-            record++;
-            dst[2] = record[-1].bin2;
-            dst[3] = record[-1].bin3;
-            dst[4] = record->reserved0;
-            block_y[i + j * ADR_BLOCK_ROWS] =
-                record->y & ADR_BLOCK_Y_MASK;
-        }
-    }
-
-    /* 170 word pairs pack three 21-bit histogram counters each. */
-    input += ADR_HIST_IN_START;
-    while (input != (uint32_t *)ctx + ADR_HIST_IN_END) {
-        uint32_t w0 = input[0];
-        uint32_t w1 = input[1];
-
-        hist[0] = w0 & ADR_HIST_VALUE_MASK;
-        hist[1] = ((w1 & ADR_HIST_LOW_MASK) << ADR_HIST_LOW_SHIFT) |
-                  (w0 >> ADR_HIST_HIGH_SHIFT);
-        hist[2] = (w1 >> ADR_HIST_TOP_SHIFT) & ADR_HIST_VALUE_MASK;
-        hist += 3;
-        input += 2;
-    }
-
-    {
-        uint32_t last = ((uint32_t *)ctx)[ADR_HIST_IN_END];
-
-        *(uint32_t *)data_bca08 = last & ADR_HIST_VALUE_MASK;
-        *(uint32_t *)data_bca0c =
-            ((((uint32_t *)ctx)[ADR_HIST_IN_END + 1] & ADR_HIST_LOW_MASK)
-             << ADR_HIST_LOW_SHIFT) |
-            (last >> ADR_HIST_HIGH_SHIFT);
-        return *(uint32_t *)data_bca0c;
-    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e17c origin=model_output original=tiziano_adr_algorithm */
@@ -46206,63 +42014,6 @@ int32_t tisp_adr_set_params(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000315d8 origin=fragment_seed original=tiziano_adr_interrupt_static */
-int32_t tiziano_adr_interrupt_static(void)
-{
-    /*
-     * Stock tispinfo information block: the ADR statistics ring is kept in
-     * word 18 (virtual address) and word 19 (physical address).  tispinfo
-     * is not set in this build, so the handler addresses the stock block
-     * through this zero-based view.
-     */
-    struct t23_adr_dma_ring {
-        uint32_t reserved[18];
-        uint32_t virt;
-        uint32_t phys;
-    };
-    enum { T23_ADR_RING_SLOT_SIZE = 0x1000 };
-    struct t23_adr_dma_ring *ring =
-        (struct t23_adr_dma_ring *)(void *)tispinfo;
-    struct tisp_event_record event = { .event_id = 2 };
-    uint32_t written_phys;
-    uint32_t expected_phys;
-
-    tisp_adr_set_params();
-
-    written_phys = system_reg_read(((char *)&LC0));
-    expected_phys = ring->phys;
-
-    if (written_phys == expected_phys) {
-        private_dma_cache_sync(0, ring->virt, ((char *)&tparams), 0);
-        tiziano_adr_get_data(ring->virt);
-        expected_phys = ring->phys + T23_ADR_RING_SLOT_SIZE;
-    }
-
-    if (written_phys == expected_phys) {
-        private_dma_cache_sync(0, ring->virt + T23_ADR_RING_SLOT_SIZE,
-                               ((char *)&tparams), 0);
-        tiziano_adr_get_data(ring->virt + T23_ADR_RING_SLOT_SIZE);
-        expected_phys = ring->phys + 2 * T23_ADR_RING_SLOT_SIZE;
-    }
-
-    if (written_phys == expected_phys) {
-        private_dma_cache_sync(0, ring->virt + 2 * T23_ADR_RING_SLOT_SIZE,
-                               ((char *)&tparams), 0);
-        tiziano_adr_get_data(ring->virt + 2 * T23_ADR_RING_SLOT_SIZE);
-        expected_phys = ring->phys + 3 * T23_ADR_RING_SLOT_SIZE;
-    }
-
-    if (written_phys == expected_phys) {
-        private_dma_cache_sync(0, ring->virt + 3 * T23_ADR_RING_SLOT_SIZE,
-                               ((char *)&tparams), 0);
-        tiziano_adr_get_data(ring->virt + 3 * T23_ADR_RING_SLOT_SIZE);
-    }
-
-    tisp_event_push(0, &event);
-
-    return 1;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031748 origin=model_output original=tiziano_adr_5x5_param_distance */
 /* ADR spatial bin: quantise |x-cx| and |y-cy| in 8-pixel steps, then return
  * the first distance-LUT entry (1..31) whose radius covers dx^2 + dy^2. */
@@ -46648,163 +42399,6 @@ tiziano_adr_gamma_refresh(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000330fc origin=fragment_seed original=tisp_adr_param_array_get */
-int32_t tisp_adr_param_array_get(uint32_t ctx, uint32_t value, uintptr_t direction)
-{
-    if (regtrace_t23_source_adr_oem)
-        return (int32_t)t23_adrlift_entry(LD_tisp_adr_param_array_get, ctx, value, (uint32_t)direction, 0, true);
-    /* fallback (source_adr_oem=0): stock @0x32ebc copies to out + *size
-     * (bytes); the lift scaled x4 and added the size twice (openimp #1078) */
-    uint32_t *loc_10 = 0;
-    uint32_t *loc_18 = 0;
-    uintptr_t *sv0 = 0;
-    uint32_t *sv2 = 0;
-    uintptr_t *val0 = 0;
-
-    sv2 = value;
-    sv0 = direction;
-    *(uint32_t *)((char *)direction + 0) = 0;
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)sv2, (void *)(uintptr_t)&param_adr_para_array, 32);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 32);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_weight_20_lut_array, 128);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 128);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_weight_02_lut_array, 128);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 128);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_weight_12_lut_array, 128);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 128);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_weight_22_lut_array, 128);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 128);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_weight_21_lut_array, 128);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 128);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_ctc_kneepoint_array, 68);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 68);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_min_kneepoint_array, 92);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 92);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_map_kneepoint_array, 92);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 92);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_coc_kneepoint_y1_array, 48);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 48);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_coc_kneepoint_y2_array, 48);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 48);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_coc_kneepoint_y3_array, 48);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 48);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_coc_kneepoint_y4_array, 48);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 48);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_coc_kneepoint_y5_array, 48);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 48);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_coc_adjust_array, 56);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 56);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_centre_w_dis_array, 124);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 124);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_stat_block_hist_diff_array, 16);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 16);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_tm_base_lut, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_gam_x_array, 258);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 258);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_gam_y_array, 258);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 258);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_ctc_map2cut_y, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_light_end, 116);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 116);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_block_light, 60);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 60);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_map_mode, 44);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 44);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&histSub_4096_diff, 32);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 32);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&param_adr_tool_control_array, 56);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 56);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_ev_list, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_ligb_list, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb1_list, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb2_list, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb3_list, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb4_list, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_ctc_map2cut_y_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_light_end_wdr, 116);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 116);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_block_light_wdr, 60);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 60);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_map_mode_wdr, 44);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 44);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_ev_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_ligb_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb1_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb2_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb3_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_mapb4_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_blp2_list_wdr, 36);
-
-    *(uint32_t *)((char *)sv0 + 0) = ((*(uint32_t *)((char *)(sv0) + 0)) + 36);
-    val0 = (uintptr_t *)memcpy((void *)((char *)sv2 + *(uint32_t *)sv0), (void *)(uintptr_t)&adr_blp2_list, 36);
-
-    val0 = *(uint32_t *)((char *)sv0 + 0);
-    val0 = val0 + 36;
-    *(uint32_t *)((char *)sv0 + 0) = val0;
-    sv2 = loc_18;
-    sv0 = loc_10;
-    val0 = 0;
-
-    return 0;
-}
-
 /* Copy @len bytes from the tuning blob; @word_off counts uint32_t words (lifted scaling, see LIFT-BUG). */
 static inline __attribute__((always_inline)) void adr_blob_copy(void *dst, const uint32_t *blob,
                                                                 unsigned int word_off, size_t len)
@@ -46900,18 +42494,6 @@ int32_t tisp_adr_param_array_set(uint32_t extra39, uintptr_t blob_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000033b54 origin=fragment_seed original=tisp_g_adr_str_internal */
-uint32_t tisp_g_adr_str_internal(uint32_t context, uintptr_t strength_out)
-{
-    if (regtrace_t23_source_adr_oem)
-        return t23_adrlift_entry(LD_tisp_g_adr_str_internal, context,
-                                 (uint32_t)strength_out, 0, 0, true);
-
-    *(uint32_t *)strength_out = adr_ratio;
-
-    return adr_ratio;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033dac origin=fragment_seed original=tiziano_adr_params_refresh */
 
 int32_t tiziano_adr_params_refresh(void)
@@ -46967,48 +42549,6 @@ int32_t tiziano_adr_dn_params_refresh(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034358 origin=fragment_seed original=tisp_adr_wdr_en */
-/*
- * Select the WDR or linear ADR parameter tables and refresh the block.
- * The `_now` globals are pointer slots rendered as four-byte byte arrays in
- * this unit; regtrace_t23_adr_store_pointer() stores the table address in a
- * slot.
- */
-int32_t tisp_adr_wdr_en(uint32_t enable)
-{
-    if (regtrace_t23_source_adr_oem)
-        return (int32_t)t23_adrlift_entry(LD_tisp_adr_wdr_en, enable, 0, 0, 0, true);
-
-    if (enable != 0) {
-        regtrace_t23_adr_store_pointer(adr_ctc_map2cut_y_now,
-                                       adr_ctc_map2cut_y_wdr);
-        regtrace_t23_adr_store_pointer(adr_light_end_now, adr_light_end_wdr);
-        regtrace_t23_adr_store_pointer(adr_block_light_now, adr_block_light_wdr);
-        regtrace_t23_adr_store_pointer(adr_map_mode_now, adr_map_mode_wdr);
-        regtrace_t23_adr_store_pointer(adr_ev_list_now, adr_ev_list_wdr);
-        regtrace_t23_adr_store_pointer(adr_ligb_list_now, adr_ligb_list_wdr);
-        regtrace_t23_adr_store_pointer(adr_mapb1_list_now, adr_mapb1_list_wdr);
-        regtrace_t23_adr_store_pointer(adr_mapb2_list_now, adr_mapb2_list_wdr);
-        regtrace_t23_adr_store_pointer(adr_mapb3_list_now, adr_mapb3_list_wdr);
-        regtrace_t23_adr_store_pointer(adr_mapb4_list_now, adr_mapb4_list_wdr);
-        regtrace_t23_adr_store_pointer(adr_blp2_list_now, adr_blp2_list_wdr);
-    } else {
-        regtrace_t23_adr_store_pointer(adr_ctc_map2cut_y_now, adr_ctc_map2cut_y);
-        regtrace_t23_adr_store_pointer(adr_light_end_now, adr_light_end);
-        regtrace_t23_adr_store_pointer(adr_block_light_now, adr_block_light);
-        regtrace_t23_adr_store_pointer(adr_map_mode_now, adr_map_mode);
-        regtrace_t23_adr_store_pointer(adr_ev_list_now, adr_ev_list);
-        regtrace_t23_adr_store_pointer(adr_ligb_list_now, adr_ligb_list);
-        regtrace_t23_adr_store_pointer(adr_mapb1_list_now, adr_mapb1_list);
-        regtrace_t23_adr_store_pointer(adr_mapb2_list_now, adr_mapb2_list);
-        regtrace_t23_adr_store_pointer(adr_mapb3_list_now, adr_mapb3_list);
-        regtrace_t23_adr_store_pointer(adr_mapb4_list_now, adr_mapb4_list);
-        regtrace_t23_adr_store_pointer(adr_blp2_list_now, adr_blp2_list);
-    }
-
-    tiziano_adr_params_refresh();
-    return tiziano_adr_params_init();
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000344c4 origin=fragment_seed original=tiziano_adr_init */
 
 int32_t tiziano_adr_init(uint32_t extra39, uint32_t width, uint32_t height)
@@ -47155,74 +42695,6 @@ int32_t *tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev, uint32_t spare2, uin
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003543c origin=fragment_seed original=tiziano_defog_get_data */
-/*
- * Unpack the defog statistics blocks: each block is four packed dwords that
- * become the B/G/R sums and a three-word histogram group.  The OEM walks 45
- * blocks and advances by one dword in the sum arrays and three words in the
- * histogram, so both arrays are written sparsely.
- */
-static int32_t* tiziano_defog_get_data(uintptr_t src_addr)
-{
-    uintptr_t tmp;
-    uintptr_t block_offset;
-    uintptr_t block_end;
-    uintptr_t sum_b_addr;
-    uintptr_t sum_g_addr;
-    uintptr_t sum_r_addr;
-    uintptr_t sum_addr;
-    uint32_t *hist;
-    uint32_t word0;
-    uint32_t word1;
-    uint32_t word2;
-    uint32_t word3;
-    uint32_t sum_val;
-    uint32_t mask;
-
-    hist = (uint32_t *)defog_block_hist_info;
-    sum_b_addr = (uintptr_t)defog_sum_block_b;
-    mask = 0xffffff;
-    sum_g_addr = (uintptr_t)defog_sum_block_g;
-    sum_r_addr = (uintptr_t)defog_sum_block_r;
-    src_addr = src_addr + 8;
-    block_offset = 0;
-    block_end = 720;
-
-    do {
-        word0 = *(uint32_t *)(src_addr + 0);
-        word1 = *(uint32_t *)(src_addr + 4);
-        tmp = sum_b_addr + block_offset;
-        sum_val = word0 & mask;
-        word2 = *(uint32_t *)(src_addr + 8);
-        word3 = *(uint32_t *)(src_addr + 12);
-        *(uint32_t *)tmp = sum_val;
-        tmp = (word1 & 0xffff) << 8;
-        word0 = word0 >> 24;
-        sum_addr = sum_g_addr + block_offset;
-        word0 = tmp | word0;
-        *(uint32_t *)sum_addr = word0;
-        word0 = word3 >> 16;
-        word0 = word0 & 0xfff;
-        tmp = word0 << 12;
-        word0 = word1 >> 16;
-        word0 = word0 & 0xfff;
-        sum_addr = sum_r_addr + block_offset;
-        word0 = tmp | word0;
-        *(uint32_t *)sum_addr = word0;
-        word3 = word3 & 0xffff;
-        word0 = word2 & 0xffff;
-        block_offset = block_offset + 16;
-        word2 = word2 >> 16;
-        hist[0] = word0;
-        hist[1] = word2;
-        hist[2] = word3;
-        src_addr = src_addr + 16;
-
-        hist = hist + 12;
-    } while (block_offset != block_end);
-
-    return (int32_t *)hist;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000354f4 origin=model_output original=tiziano_defog_set_reg_params */
 int32_t tiziano_defog_set_reg_params(void)
 {
@@ -47247,334 +42719,6 @@ int32_t tiziano_defog_set_reg_params(void)
     }
 
     return 0x48;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000355fc origin=fragment_seed original=tiziano_defog_interrupt_static */
-int32_t tiziano_defog_interrupt_static(void)
-{
-    /*
-     * Stock tispinfo information block: the defog statistics ring is kept in
-     * word 21 (virtual address) and word 22 (physical address).  tispinfo
-     * is not set in this build, so the handler addresses the stock block
-     * through this zero-based view.
-     */
-    struct t23_defog_dma_ring {
-        uint32_t reserved[21];
-        uint32_t virt;
-        uint32_t phys;
-    };
-    enum {
-        T23_DEFOG_RING_SLOT_SIZE = 0x1000,
-        /* the recovered pointer arithmetic scales these two steps by
-         * sizeof(uint32_t), so the compares use 0x8000 and 0xc000 */
-        T23_DEFOG_RING_SCALED_SLOT_2 = 8192 * sizeof(uint32_t),
-        T23_DEFOG_RING_SCALED_SLOT_3 = 12288 * sizeof(uint32_t),
-    };
-    struct t23_defog_dma_ring *ring =
-        (struct t23_defog_dma_ring *)(void *)tispinfo;
-    struct tisp_event_record event = { .event_id = 3 };
-    uint32_t written_phys;
-    uint32_t expected_phys;
-
-    tiziano_defog_set_reg_params();
-
-    written_phys = system_reg_read(0x5ba4U);
-    expected_phys = ring->phys;
-
-    if (written_phys == expected_phys) {
-        private_dma_cache_sync(0, ring->virt, T23_DEFOG_RING_SLOT_SIZE, 0);
-        tiziano_defog_get_data(ring->virt);
-        expected_phys = ring->phys + T23_DEFOG_RING_SLOT_SIZE;
-    }
-
-    if (written_phys == expected_phys) {
-        uint32_t phys = ring->phys;
-
-        private_dma_cache_sync(0, ring->virt, T23_DEFOG_RING_SLOT_SIZE, 0);
-        tiziano_defog_get_data(ring->virt);
-        expected_phys = phys + T23_DEFOG_RING_SCALED_SLOT_2;
-    }
-
-    if (written_phys == expected_phys) {
-        uint32_t phys = ring->phys;
-
-        private_dma_cache_sync(0, ring->virt, T23_DEFOG_RING_SLOT_SIZE, 0);
-        tiziano_defog_get_data(ring->virt);
-        expected_phys = phys + T23_DEFOG_RING_SCALED_SLOT_3;
-    }
-
-    if (written_phys == expected_phys) {
-        private_dma_cache_sync(0, ring->virt, T23_DEFOG_RING_SLOT_SIZE, 0);
-        tiziano_defog_get_data(ring->virt);
-    }
-
-    tisp_event_push(0, &event);
-
-    return 1;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003576c origin=fragment_seed original=tisp_defog_max_filter3 */
-static char tisp_defog_max_filter3(uintptr_t obj, uint32_t val)
-{
-    uint8_t *input = (uint8_t *)obj;
-    uint8_t *output = (uint8_t *)(uintptr_t)val;
-    uint8_t filtered[180];
-    int row;
-    int col;
-
-    for (row = 0; row < 10; ++row) {
-        int first_row = row ? row - 1 : 0;
-        int last_row = row != 9 ? row + 1 : 9;
-
-        for (col = 0; col < 18; ++col) {
-            int first_col = col ? col - 1 : 0;
-            int last_col = col != 17 ? col + 1 : 17;
-            uint8_t maximum = 0;
-            int scan_row;
-            int scan_col;
-
-            for (scan_row = first_row; scan_row <= last_row; ++scan_row) {
-                for (scan_col = first_col; scan_col <= last_col; ++scan_col) {
-                    uint8_t value = input[scan_row * 18 + scan_col];
-
-                    if (value > maximum)
-                        maximum = value;
-                }
-            }
-            filtered[row * 18 + col] = maximum;
-        }
-    }
-    memcpy(output, filtered, sizeof(filtered));
-    return 0;
-
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000358a4 origin=fragment_seed original=tisp_defog_img_filter5 */
-static char tisp_defog_img_filter5(uintptr_t obj, uint32_t val, uintptr_t dir)
-{
-    uint8_t *input = (uint8_t *)obj;
-    uint8_t *output = (uint8_t *)(uintptr_t)val;
-    const int32_t *kernel = (const int32_t *)dir;
-    uint8_t filtered[180];
-    int row;
-    int col;
-
-    for (row = 0; row < 10; ++row) {
-        int first_row = row ? -1 : 0;
-        int last_row = row != 9 ? 1 : 0;
-
-        for (col = 0; col < 18; ++col) {
-            int first_col = col ? -1 : 0;
-            int last_col = col != 17 ? 1 : 0;
-            uint32_t weighted_sum = 0;
-            uint32_t weight_sum = 0;
-            int row_offset;
-            int col_offset;
-
-            for (row_offset = first_row;
-                 row_offset <= last_row; ++row_offset) {
-                for (col_offset = first_col;
-                     col_offset <= last_col; ++col_offset) {
-                    uint32_t weight =
-                        kernel[(row_offset + 1) * 3 + col_offset + 1];
-                    uint32_t value =
-                        input[(row + row_offset) * 18 + col + col_offset];
-
-                    weight_sum += weight;
-                    weighted_sum += value * weight;
-                }
-            }
-            filtered[row * 18 + col] =
-                (weighted_sum + (weight_sum >> 1)) / weight_sum;
-        }
-    }
-    memcpy(output, filtered, sizeof(filtered));
-    return 0;
-
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000359f8 origin=fragment_seed original=tisp_defog_soft_process */
-static int32_t tisp_defog_soft_process(uintptr_t ctx, uintptr_t value, uintptr_t direction, uintptr_t result, uintptr_t extra1, uintptr_t extra2, uintptr_t extra3, uintptr_t extra4, uintptr_t extra5, uintptr_t extra6, uintptr_t extra7, uintptr_t extra8, uintptr_t extra9, uintptr_t extra10, uintptr_t extra11, uintptr_t extra12, uintptr_t extra13, uintptr_t extra14, uintptr_t extra15, uintptr_t extra16, uintptr_t extra17, uintptr_t extra18, uintptr_t extra19, uintptr_t extra20)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000036b7c origin=fragment_seed original=tiziano_defog_algorithm */
-static int32_t tiziano_defog_algorithm(void)
-{
-    uint32_t *loc_10 = 0;
-    uintptr_t *ctx = 0;
-    uintptr_t *value = 0;
-    uintptr_t *direction = 0;
-    uint32_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uintptr_t *tmp0 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
-
-    sv0 = (uintptr_t *)&ivdc_threshold_line;
-
-    ctx = defog_frm_num;
-    val0 = (uintptr_t *)&defog_rgbra_list;
-    ctx = ctx < 2;
-    val1 = (uintptr_t)&defog_update_paras;
-
-    val0 = (uintptr_t *)&defog_rgbra_list;
-    if (LIFT_LIKELY(ctx != 0)) {
-
-        *(uint32_t *)((char *)val1 + 0) = 0;
-        goto tiziano_defog_algorithm0x44;
-
-    }
-    ctx = *(uint32_t *)((char *)val0 + 32);
-
-    /* asm: 36bb0:	50800003 	beqzl	ctx,36bc0 <tiziano_defog_algorithm+0x44> */
-
-    *(uint32_t *)((char *)((char *)&defog_update_paras)) = 0;
-    ctx = 1;
-    *(uint32_t *)((char *)((char *)&defog_update_paras)) = ctx;
-
-tiziano_defog_algorithm0x44:
-    ;
-    ctx = 1320;
-
-    *(uint32_t *)((char *)val1 + 4) = ctx;
-    ctx = 300;
-    *(uint32_t *)((char *)val1 + 8) = ctx;
-    ctx = 4000;
-    *(uint32_t *)((char *)val1 + 12) = ctx;
-    ctx = *(uint32_t *)((char *)val0 + 24);
-
-    /* asm: 36be0:	50800003 	beqzl	ctx,36bf0 <tiziano_defog_algorithm+0x74> */
-
-    *(uint32_t *)((char *)val1 + 16) = 0;
-    ctx = 1;
-    *(uint32_t *)((char *)val1 + 16) = ctx;
-    ctx = *(uint32_t *)((char *)val0 + 28);
-
-    /* asm: 36bf4:	50800003 	beqzl	ctx,36c04 <tiziano_defog_algorithm+0x88> */
-
-    *(uint32_t *)((char *)val1 + 20) = 0;
-    ctx = 1;
-    *(uint32_t *)((char *)val1 + 20) = ctx;
-    ctx = *(uint32_t *)((char *)val0 + 8);
-    value = 1;
-    val0 = (uintptr_t *)&defog_manual_ctrl;
-
-    direction = (uint32_t *)&defog_manual_ctrl;
-    if (LIFT_LIKELY(ctx == value)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        value = defog_ev_now;
-        *(uint32_t *)((char *)((char *)&defog_manual_ctrl)) = ctx;
-        *(uint32_t *)((char *)direction + 4) = value;
-
-    }
-    val0 = (uintptr_t *)&defog_block_hist_info;
-    ctx = (uintptr_t *)&TizianoDefogStructMe;
-    value = (uint32_t *)&defog_sum_block_r;
-
-    *(uint32_t *)((char *)((char *)&TizianoDefogStructMe)) = val0;
-    val0 = ctx;
-    *(uint32_t *)((char *)val0 + 4) = value;
-    value = (uint32_t *)&defog_sum_block_g;
-    *(uint32_t *)((char *)val0 + 8) = value;
-    value = (uint32_t *)&defog_sum_block_b;
-    *(uint32_t *)((char *)val0 + 12) = value;
-    value = (uint32_t *)&defog_block_mean_y_last;
-    *(uint32_t *)((char *)val0 + 16) = value;
-    value = (uint32_t *)&param_defog_block_t_x_array_now;
-    value = *(uint32_t *)((char *)((char *)&param_defog_block_t_x_array_now));
-    *(uint32_t *)((char *)val0 + 88) = direction;
-    *(uint32_t *)((char *)val0 + 20) = value;
-    value = (uint32_t *)&param_defog_block_t_y_array;
-    *(uint32_t *)((char *)val0 + 24) = value;
-    value = (uint32_t *)&sclk_name;
-    value = value + 11788;
-    *(uint32_t *)((char *)val0 + 28) = value;
-    value = (uint32_t *)&sclk_name;
-    value = value + 11780;
-    *(uint32_t *)((char *)val0 + 32) = value;
-    value = (uint32_t *)&param_defog_fpga_para_array_now;
-    value = *(uint32_t *)((char *)((char *)&param_defog_fpga_para_array_now));
-    *(uint32_t *)((char *)val0 + 92) = val1;
-    *(uint32_t *)((char *)val0 + 36) = value;
-    value = (uint32_t *)&defog_block_transmit_t;
-
-    *(uint32_t *)((char *)val0 + 40) = value;
-    value = (uint32_t *)&defog_block_air_light_r;
-    *(uint32_t *)((char *)val0 + 44) = value;
-    value = (uint32_t *)&defog_block_air_light_g;
-    *(uint32_t *)((char *)val0 + 48) = value;
-    value = (uint32_t *)&defog_block_air_light_b;
-    *(uint32_t *)((char *)val0 + 52) = value;
-    value = (uint32_t *)&defog_ev_list_now;
-    value = *(uint32_t *)((char *)((char *)&defog_ev_list_now));
-    val1 = 0;
-    *(uint32_t *)((char *)val0 + 56) = value;
-    value = (uint32_t *)&defog_trsy0_list_now;
-    value = *(uint32_t *)((char *)((char *)&defog_trsy0_list_now));
-    direction = (uint32_t *)&loc_10;
-    *(uint32_t *)((char *)val0 + 60) = value;
-    value = (uint32_t *)&defog_trsy1_list_now;
-    value = *(uint32_t *)((char *)((char *)&defog_trsy1_list_now));
-    result = val0 + 16;
-    *(uint32_t *)((char *)val0 + 64) = value;
-    value = (uint32_t *)&defog_trsy2_list_now;
-    value = *(uint32_t *)((char *)((char *)&defog_trsy2_list_now));
-    *(uint32_t *)((char *)val0 + 68) = value;
-    value = (uint32_t *)&defog_trsy3_list_now;
-    value = *(uint32_t *)((char *)((char *)&defog_trsy3_list_now));
-    *(uint32_t *)((char *)val0 + 72) = value;
-    value = (uint32_t *)&defog_trsy4_list_now;
-    value = *(uint32_t *)((char *)((char *)&defog_trsy4_list_now));
-
-    *(uint32_t *)((char *)val0 + 76) = value;
-    value = (uint32_t *)&defog_t_par_list1;
-    *(uint32_t *)((char *)val0 + 80) = value;
-    value = (uint32_t *)&defog_t_par_list2;
-    *(uint32_t *)((char *)val0 + 84) = value;
-
-tiziano_defog_algorithm0x1d0:
-    value = val1 < 80;
-
-    tmp0 = result + val1;
-    if (LIFT_LIKELY(value != 0)) {
-
-        tmp0 = *(uint8_t *)((char *)tmp0 + 0);
-        value = direction + val1;
-        *(uint8_t *)((char *)value + 0) = tmp0;
-
-        val1 = val1 + 1;
-        goto tiziano_defog_algorithm0x1d0;
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_defog_soft_process)(*(uint32_t *)((char *)((char *)&TizianoDefogStructMe)), *(uint32_t *)((char *)(val0) + 4), *(uint32_t *)((char *)(val0) + 8), *(uint32_t *)((char *)(val0) + 12));
-
-    val0 = defog_frm_num;
-    ctx = 65536;
-    val0 = val0 + 1;
-
-    val1 = (uintptr_t)&ivdc_threshold_line;
-    if (LIFT_LIKELY(val0 == ctx)) {
-
-        val0 = 128;
-
-    }
-
-    defog_frm_num = val0;
-    val0 = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000036db8 origin=model_output original=tisp_defog_process */
-int32_t tisp_defog_process(void)
-{
-	tiziano_defog_algorithm();
-	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036de0 origin=fragment_seed original=tiziano_defog_params_init */
@@ -47742,26 +42886,6 @@ void tiziano_defog_params_refresh(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000038570 origin=fragment_seed original=tisp_defog_wdr_en */
-/*
- * WDR enable for the defog block (T31 twin: tx_isp_tuning.c
- * tisp_defog_wdr_en).  The recovered body keeps the enable word in the
- * fixed image window and then refreshes the defog block; the lifted table
- * selections only wrote local shadows and do not survive compilation.
- */
-int tisp_defog_wdr_en(int enable)
-{
-    uintptr_t *const recovered_bss = (uintptr_t *)0x10000;
-
-    if (regtrace_t23_source_adr_oem)
-        return (int)t23_adrlift_entry(LD_tisp_defog_wdr_en, (uint32_t)enable, 0, 0, 0, true);
-
-    recovered_bss[0x5538] = (uintptr_t)enable;
-
-    tiziano_defog_params_refresh();
-    tiziano_defog_params_init();
-    return tiziano_defog_set_reg_params();
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000386b4 origin=model_output original=tiziano_defog_dn_params_refresh */
 int32_t tiziano_defog_dn_params_refresh(void)
 {
@@ -47983,823 +43107,6 @@ out:
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000038fec origin=fragment_seed original=tiziano_defog_init */
-int32_t tiziano_defog_init(uint32_t ctx, uint32_t value, uint32_t direction)
-{
-    if (regtrace_t23_source_adr_oem)
-        return t23_adrlift_defog_init(ctx, value, direction);
-    uint32_t *loc_18 = 0;
-    uintptr_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uintptr_t *sv1 = 0;
-    uintptr_t *sv2 = 0;
-    uint32_t *sv3 = 0;
-    uintptr_t *sv4 = 0;
-    uintptr_t *sv5 = 0;
-    uintptr_t *sv6 = 0;
-    uint32_t sv7 = 0;
-    uintptr_t *tmp0 = 0;
-    uintptr_t tmp1 = 0;
-    uintptr_t tmp2 = 0;
-    uintptr_t *tmp3 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
-
-
-    defog_frm_num = 0;
-    val0 = defog_wdr_en;
-    tmp3 = (uint32_t *)&defog_ev_list_now;
-    tmp2 = (uintptr_t)&defog_trsy0_list_now;
-    sv7 = direction * value;
-    sv3 = direction;
-    sv2 = value;
-    tmp1 = (uintptr_t)&defog_trsy1_list_now;
-    tmp0 = (uint32_t *)&defog_trsy2_list_now;
-    result = (uint32_t *)&defog_trsy3_list_now;
-    direction = (uint32_t *)&defog_trsy4_list_now;
-    value = (uint32_t *)&param_defog_block_t_x_array_now;
-    ctx = (uintptr_t *)&param_defog_fpga_para_array_now;
-
-    val1 = (uintptr_t)&param_defog_main_para_array_now;
-    if (LIFT_LIKELY(val0 == 0)) {
-
-        val0 = 0x0;
-
-        *(uint32_t *)((char *)((char *)&defog_ev_list_now)) = val0;
-        val0 = (uintptr_t *)&defog_trsy0_list;
-        *(uint32_t *)((char *)((char *)&defog_trsy0_list_now)) = val0;
-        val0 = (uintptr_t *)&defog_trsy1_list;
-        *(uint32_t *)((char *)((char *)&defog_trsy1_list_now)) = val0;
-        val0 = (uintptr_t *)&defog_trsy2_list;
-        *(uint32_t *)((char *)((char *)&defog_trsy2_list_now)) = val0;
-        val0 = (uintptr_t *)&defog_trsy3_list;
-        *(uint32_t *)((char *)((char *)&defog_trsy3_list_now)) = val0;
-        val0 = (uintptr_t *)&defog_trsy4_list;
-        *(uint32_t *)((char *)((char *)&defog_trsy4_list_now)) = val0;
-        val0 = (uintptr_t *)&param_defog_block_t_x_array;
-        *(uint32_t *)((char *)((char *)&param_defog_block_t_x_array_now)) = val0;
-        val0 = (uintptr_t *)&param_defog_fpga_para_array;
-        *(uint32_t *)((char *)((char *)&param_defog_fpga_para_array_now)) = val0;
-
-        val0 = (uintptr_t *)((char *)&tparams + 0x1cbc);
-        goto tiziano_defog_init0x144;
-
-    }
-    val0 = 0x0;
-
-    *(uint32_t *)((char *)((char *)&defog_ev_list_now)) = val0;
-    *(uint32_t *)((char *)((char *)&defog_trsy0_list_now)) = val0;
-    *(uint32_t *)((char *)((char *)&defog_trsy1_list_now)) = val0;
-    *(uint32_t *)((char *)((char *)&defog_trsy2_list_now)) = val0;
-    *(uint32_t *)((char *)((char *)&defog_trsy3_list_now)) = val0;
-    *(uint32_t *)((char *)((char *)&defog_trsy4_list_now)) = val0;
-    *(uint32_t *)((char *)((char *)&param_defog_block_t_x_array_now)) = val0;
-    *(uint32_t *)((char *)((char *)&param_defog_fpga_para_array_now)) = val0;
-    val0 = val0 + 21712;
-
-tiziano_defog_init0x144:
-    *(uint32_t *)((char *)val1 + 0) = val0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_defog_params_refresh)(ctx);
-
-    val0 = 720;
-
-    sv0 = (uintptr_t *)&sclk_name;
-    if (LIFT_LIKELY(sv3 == val0)) {
-
-        value = (uint32_t *)&sclk_name;
-        direction = 44;
-
-        value = (uint32_t *)((char *)&tparams + 0x97c);
-        goto tiziano_defog_init0x18c;
-
-    }
-    val0 = 1080;
-
-    int _bc_s3_14 = sv3 != val0;
-    val0 = 1296;
-    if (_bc_s3_14) { goto tiziano_defog_init0x1a4; }
-
-    value = (uint32_t *)&sclk_name;
-    direction = 44;
-    value = value + 6480;
-
-tiziano_defog_init0x18c:
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&defog_block_sizem, (void *)(uintptr_t)value, direction);
-
-    *(uint32_t *)((char *)sv0 + 11780) = 0;
-    goto tiziano_defog_init0x274;
-
-tiziano_defog_init0x1a4:
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&defog_block_sizem, (void *)(uintptr_t)&sclk_name, 44);
-
-    val0 = 6;
-    goto tiziano_defog_init0x228;
-
-    int _bc_s3_20 = sv3 != val0;
-    val0 = 1920;
-    if (LIFT_LIKELY(!_bc_s3_20)) {
-
-        value = (uint32_t *)&sclk_name;
-        direction = 44;
-
-        value = (uint32_t *)((char *)&tparams + 0x8f8);
-        goto tiziano_defog_init0x18c;
-
-    }
-    int _bc_s3_23 = sv3 != val0;
-    val0 = 1944;
-    if (LIFT_LIKELY(!_bc_s3_23)) {
-
-        value = (uint32_t *)&sclk_name;
-        direction = 44;
-
-        value = (uint32_t *)((char *)&tparams + 0x8cc);
-        goto tiziano_defog_init0x18c;
-
-    }
-    int _bc_s3_26 = sv3 != val0;
-    val0 = 10;
-    if (_bc_s3_26) { goto tiziano_defog_init0x230; }
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&defog_block_sizem, (void *)(uintptr_t)&sclk_name, 44);
-
-    val0 = 4;
-
-tiziano_defog_init0x228:
-    *(uint32_t *)((char *)sv0 + 11780) = val0;
-    goto tiziano_defog_init0x274;
-
-tiziano_defog_init0x230:
-    /* asm: 3921c:	0262001b 	divu	zero,sv3,val0 */
-
-    ctx = sv4;
-    value = 1;
-    result = 11;
-    val1 = direction * (uintptr_t)val0;
-    val0 = sv3 - val1;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e04)) = val0;
-
-    do {
-        val1 = *(uint32_t *)((char *)ctx + 0);
-        tmp0 = val0 < value;
-
-        val1 = direction + val1;
-        if (LIFT_LIKELY(tmp0 == 0)) {
-
-            val1 = val1 + 1;
-
-        }
-        value = value + 1;
-
-        *(uint32_t *)((char *)ctx + 4) = val1;
-
-        ctx = ctx + 4;
-    } while (LIFT_UNLIKELY(value != result));
-
-tiziano_defog_init0x274:
-    val0 = 1280;
-    sv0 = sv0 + 11780;
-
-    sv1 = (int32_t *)&defog_block_sizen;
-    if (LIFT_LIKELY(sv2 == val0)) {
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)sv1, (void *)(uintptr_t)&sclk_name, 76);
-
-        val0 = 2;
-        goto tiziano_defog_init0x2dc;
-
-    }
-    val0 = 1920;
-
-    int _bc_s2_44 = sv2 != val0;
-    val0 = 2304;
-    if (_bc_s2_44) { goto tiziano_defog_init0x2e4; }
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)sv1, (void *)(uintptr_t)&sclk_name, 76);
-
-    val0 = 12;
-
-tiziano_defog_init0x2dc:
-    *(uint32_t *)((char *)sv0 + 4) = val0;
-    goto tiziano_defog_init0x398;
-
-tiziano_defog_init0x2e4:
-    int _bc_s2_48 = sv2 != val0;
-    val0 = 2560;
-    if (LIFT_LIKELY(!_bc_s2_48)) {
-
-        value = (uint32_t *)&sclk_name;
-        direction = 76;
-
-        value = (uint32_t *)((char *)&tparams + 0x7bc);
-        goto tiziano_defog_init0x33c;
-
-    }
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)sv1, (void *)(uintptr_t)&sclk_name, 76);
-
-    val0 = 4;
-    goto tiziano_defog_init0x2dc;
-
-    int _bc_s2_53 = sv2 != val0;
-    val0 = 18;
-    if (_bc_s2_53) { goto tiziano_defog_init0x354; }
-
-    value = (uint32_t *)&sclk_name;
-    direction = 76;
-    value = value + 5924;
-
-tiziano_defog_init0x33c:
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)sv1, (void *)(uintptr_t)value, direction);
-
-    *(uint32_t *)((char *)sv0 + 4) = 0;
-    goto tiziano_defog_init0x398;
-
-tiziano_defog_init0x354:
-    /* asm: 39340:	0242001b 	divu	zero,sv2,val0 */
-
-    ctx = sv1;
-    value = 1;
-    result = 19;
-    val1 = direction * (uintptr_t)val0;
-    val0 = sv2 - val1;
-
-    *(uint32_t *)((char *)sv0 + 4) = val0;
-
-    do {
-        val1 = *(uint32_t *)((char *)ctx + 0);
-        tmp0 = val0 < value;
-
-        val1 = direction + val1;
-        if (LIFT_LIKELY(tmp0 == 0)) {
-
-            val1 = val1 + 1;
-
-        }
-        value = value + 1;
-
-        *(uint32_t *)((char *)ctx + 4) = val1;
-
-        ctx = ctx + 4;
-    } while (LIFT_UNLIKELY(value != result));
-
-tiziano_defog_init0x398:
-    val0 = 917504;
-    val0 = val0 + 4096;
-
-    sv0 = (uintptr_t *)((char *)&tparams + 0x1e0c);
-    if (LIFT_LIKELY(sv7 == val0)) {
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = 0xc78031;
-
-        *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-        val0 = 13238272;
-        val1 = val0 + 20357;
-        val0 = val0 + 17799;
-        *(uint32_t *)((char *)sv0 + 8) = val0;
-        val0 = 13434880;
-        *(uint32_t *)((char *)sv0 + 4) = val1;
-
-        val0 = val0 + 7897;
-        goto tiziano_defog_init0xf14;
-
-    }
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x59e7fd;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = 5898240;
-    val0 = (uintptr_t)val0 | 49438;
-    *(uint32_t *)((char *)sv0 + 4) = val0;
-    val0 = val0 - 1029;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    val0 = 5963776;
-
-    val0 = (uintptr_t)val0 | 38974;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x3e86e2;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = val0 + 31766;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-
-    val0 = val0 + 32262;
-    goto tiziano_defog_init0xf14;
-
-    val0 = val0 + 16384;
-
-    int _bc_s7_99 = sv7 != val0;
-    val0 = 4915200;
-    if (LIFT_LIKELY(!_bc_s7_99)) {
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-        val0 = 0x329202;
-
-        *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-        val0 = val0 + 23015;
-        *(uint32_t *)((char *)sv0 + 4) = val1;
-        *(uint32_t *)((char *)sv0 + 8) = val0;
-
-        val1 = val1 + 23177;
-        goto tiziano_defog_init0x8ec;
-
-    }
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x25fe46;
-
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-    val1 = val0 + 12969;
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    *(uint32_t *)((char *)sv0 + 8) = val1;
-
-    val0 = val0 + 30595;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t)val0 | 58112;
-
-    int _bc_s7_121 = sv7 != val0;
-    val0 = 3145728;
-    if (_bc_s7_121) { goto tiziano_defog_init0x8f4; }
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x2515bd;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val1;
-    val1 = val0 + 22443;
-    val0 = val0 + 18093;
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    val1 = val1 + 12615;
-
-tiziano_defog_init0x8ec:
-    *(uint32_t *)((char *)sv0 + 12) = val1;
-    goto tiziano_defog_init0xf18;
-
-tiziano_defog_init0x8f4:
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val1 = 0x3bba3d;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val1;
-    val1 = val1 + 25584;
-    *(uint32_t *)((char *)sv0 + 4) = val0;
-    *(uint32_t *)((char *)sv0 + 8) = val1;
-
-    val0 = val0 + 25810;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x6e7e23;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = 7340032;
-    val1 = val0 + 1792;
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-    val1 = 7274496;
-    val1 = val1 + 22889;
-    *(uint32_t *)((char *)sv0 + 8) = val1;
-
-    val0 = (uintptr_t)val0 | 58705;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x4f2c75;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = 5242880;
-    val1 = val0 + 6889;
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-    val1 = val0 - 20242;
-    *(uint32_t *)((char *)sv0 + 8) = val1;
-
-    val0 = (uintptr_t)val0 | 41201;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x7449ee;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = 7667712;
-    val1 = (uintptr_t)val0 | 62262;
-    val0 = val0 + 13874;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    val0 = 7733248;
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-
-    val0 = (uintptr_t)val0 | 58075;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0xb623a9;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = 12124160;
-    val0 = val0 + 25676;
-    *(uint32_t *)((char *)sv0 + 4) = val0;
-    val0 = 11993088;
-    val0 = (uintptr_t)val0 | 62960;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    val0 = 12255232;
-
-    val0 = val0 + 16103;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)defog_3x3_5x5_params_init)(&param_defog_cent3_w_dis_array_tmp, &sclk_name, 96);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array_tmp, (void *)(uintptr_t)&sclk_name, 124);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut22_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut12_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut21_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut20_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_weightlut02_tmp, (void *)(uintptr_t)&sclk_name, 128);
-
-    val0 = 0x6aff5f;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x1e0c)) = val0;
-    val0 = 7077888;
-    val1 = val0 + 6594;
-    val0 = val0 + 5133;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    val0 = 7143424;
-    *(uint32_t *)((char *)sv0 + 4) = val1;
-
-    val0 = val0 + 12618;
-    goto tiziano_defog_init0xf14;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)defog_3x3_5x5_params_init)(sv2, sv3);
-
-    loc_18 = sv3 + 1;
-    sv2 = sv2 + 1;
-    sv7 = ((uintptr_t)sv3 + 1) * (uintptr_t)sv2;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_64)(0, sv3 + 1, 0, 16);
-
-    sv2 = sv7 - (uintptr_t)sv2;
-    *(uint32_t *)((char *)sv6 + 11788) = val0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_64)(0, sv7 - (uintptr_t)loc_18, 0, 16);
-
-    *(uint32_t *)((char *)sv0 + 4) = val0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(0);
-
-    sv3 = (uintptr_t)sv2 - (uintptr_t)sv3;
-    *(uint32_t *)((char *)sv0 + 8) = val0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(0);
-
-tiziano_defog_init0xf14:
-    *(uint32_t *)((char *)sv0 + 12) = val0;
-
-tiziano_defog_init0xf18:
-
-    val0 = *(uint32_t *)((char *)((char *)&defog_rgbra_list));
-
-    if (LIFT_LIKELY(val0 == 0)) {
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array, (void *)(uintptr_t)&param_defog_cent3_w_dis_array_tmp, 96);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent5_w_dis_array, (void *)(uintptr_t)&param_defog_cent5_w_dis_array_tmp, 124);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&sclk_name, (void *)(uintptr_t)&param_defog_weightlut22_tmp, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&sclk_name, (void *)(uintptr_t)&param_defog_weightlut12_tmp, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&sclk_name, (void *)(uintptr_t)&param_defog_weightlut21_tmp, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&sclk_name, (void *)(uintptr_t)&param_defog_weightlut20_tmp, 128);
-
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&sclk_name, (void *)(uintptr_t)&param_defog_weightlut02_tmp, 128);
-
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)system_reg_write)(23300, 0);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)system_reg_write)(23308, -1);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)system_reg_write)(23296, 0);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22528, ((*(uint32_t *)((char *)((uintptr_t)sv2) + 4) & 4095) << 16) | (*(uint32_t *)((char *)(uintptr_t)&defog_block_sizem) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22532, ((*(uint32_t *)((char *)((uintptr_t)sv2) + 12) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv2) + 8) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22536, ((*(uint32_t *)((char *)((uintptr_t)sv2) + 20) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv2) + 16) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22540, ((*(uint32_t *)((char *)((uintptr_t)sv2) + 28) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv2) + 24) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22544, ((*(uint32_t *)((char *)((uintptr_t)sv2) + 36) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv2) + 32) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22548, *(uint32_t *)((char *)((uintptr_t)sv2) + 40) & 4095);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22560, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 4) & 4095) << 16) | (*(uint32_t *)((char *)(uintptr_t)&defog_block_sizen) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22564, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 12) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 8) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22568, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 20) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 16) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22572, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 28) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 24) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22576, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 36) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 32) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22580, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 44) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 40) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22584, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 52) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 48) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22588, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 60) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 56) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22592, ((*(uint32_t *)((char *)((uintptr_t)sv1) + 68) & 4095) << 16) | (*(uint32_t *)((char *)((uintptr_t)sv1) + 64) & 4095));
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(22596, *(uint32_t *)((char *)((uintptr_t)sv1) + 72) & 4095);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_defog_params_init)(ctx);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_defog_set_reg_params)(ctx);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tiziano_defog_interrupt_static)(0, 20, &tiziano_defog_interrupt_static);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_defog_process)(0, 3, &tisp_defog_process);
-
-    val0 = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003a260 origin=fragment_seed original=tisp_defog_param_array_get */
-int tisp_defog_param_array_get(int param_id, void *out_buf, int *size_buf)
-{
-    if (regtrace_t23_source_adr_oem)
-        return (int)t23_adrlift_entry(LD_tisp_defog_param_array_get, (uint32_t)param_id, (uint32_t)(uintptr_t)out_buf, (uint32_t)(uintptr_t)size_buf, 0, true);
-    uint32_t offset;
-
-    offset = 0;
-    *size_buf = offset;
-    memcpy(out_buf, (const void *)((char *)&sclk_name + 0x6), 128);
-    offset += 128;
-    offset += 128;
-    *size_buf = offset;
-    offset += 128;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_weightlut02, 128);
-    offset += 128;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_weightlut12, 128);
-    offset += 128;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)((char *)&isp_clka + 0x3), 128);
-    offset += 128;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_weightlut21, 128);
-    offset += 128;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_col_ct_array, 56);
-    offset += 56;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_cent3_w_dis_array, 96);
-    offset += 96;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_cent5_w_dis_array, 124);
-    offset += 124;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_ev_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy0_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy1_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy2_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy3_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy4_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_rgbra_list, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_main_para_array, 44);
-    offset += 44;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_color_control_array, 56);
-    offset += 56;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_lc_s_array, 40);
-    offset += 40;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_lc_v_array, 40);
-    offset += 40;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_cc_s_array, 32);
-    offset += 32;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_cc_v_array, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_dark_l1_array, 40);
-    offset += 40;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_dark_l2_array, 40);
-    offset += 40;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&_PKAK_Z_str + 5, 20);
-    offset += 20;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&_PKAK_Z_str, 20);
-    offset += 20;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_t_par_list1, 44);
-    offset += 44;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_t_par_list2, 116);
-    offset += 116;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_manual_ctrl, 28);
-    offset += 28;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_ev_list_wdr, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy0_list_wdr, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy1_list_wdr, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy2_list_wdr, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy3_list_wdr, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&defog_trsy4_list_wdr, 36);
-    offset += 36;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_main_para_wdr_array, 44);
-    offset += 44;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_block_t_x_wdr_array, 20);
-    offset += 20;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_fpga_para_wdr_array, 64);
-    offset += 64;
-    *size_buf = offset;
-    memcpy((void *)(uintptr_t)(out_buf + offset), (const void *)&param_defog_fpga_para_array, 64);
-    offset += 64;
-    *size_buf = offset;
-    return 0;
-}
-
 /*
  * Wire layout of the defog parameter blob handed to the tuning setter.
  * Members are byte arrays at the vendor offsets; the destination copies
@@ -48847,63 +43154,6 @@ struct t23_defog_params_blob {
 	u8 fpga_para[0x40];		/* +0x814 */
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003a764 origin=model_output original=tisp_defog_param_array_set */
-int32_t tisp_defog_param_array_set(int32_t param_id,
-				   const struct t23_defog_params_blob *in)
-{
-	if (regtrace_t23_source_adr_oem)
-		return (int32_t)t23_adrlift_entry(LD_tisp_defog_param_array_set,
-						  (uint32_t)param_id,
-						  (uint32_t)(uintptr_t)in,
-						  0, 0, true);
-
-	memcpy(&param_defog_weightlut20[6], in->weightlut20, 0x80);
-	memcpy(&param_defog_weightlut02, in->weightlut02, 0x80);
-	memcpy(&param_defog_weightlut12, in->weightlut12, 0x80);
-	memcpy(&param_defog_weightlut21[0xb], in->weightlut21_0b, 0x80);
-	memcpy(&param_defog_weightlut21, in->weightlut21, 0x80);
-	memcpy(&param_defog_col_ct_array, in->col_ct, 0x38);
-	memcpy(&param_defog_cent3_w_dis_array, in->cent3_w_dis, 0x60);
-	memcpy(&param_defog_cent5_w_dis_array[5], in->cent5_w_dis, 0x7c);
-	memcpy(&defog_ev_list, in->ev_list, 0x24);
-	memcpy(&defog_trsy0_list, in->trsy0_list, 0x24);
-	memcpy(&defog_trsy1_list, in->trsy1_list, 0x24);
-	memcpy(&defog_trsy2_list, in->trsy2_list, 0x24);
-	memcpy(&defog_trsy3_list, in->trsy3_list, 0x24);
-	memcpy(&defog_trsy4_list, in->trsy4_list, 0x24);
-	memcpy(&defog_rgbra_list, in->rgbra_list, 0x24);
-
-	/* The recovered NULL test compared the array address, not its contents;
-	 * that branch was unreachable and is absent from the OEM object. */
-
-	memcpy(&param_defog_main_para_array, in->main_para, 0x2c);
-	memcpy(&param_defog_color_control_array, in->color_control, 0x38);
-	memcpy(&param_defog_lc_s_array, in->lc_s, 0x28);
-	memcpy(&param_defog_lc_v_array, in->lc_v, 0x28);
-	memcpy(&param_defog_cc_s_array, in->cc_s, 0x20);
-	memcpy(&param_defog_cc_v_array, in->cc_v, 0x24);
-	memcpy(&param_defog_dark_l1_array, in->dark_l1, 0x28);
-	memcpy(&param_defog_dark_l2_array, in->dark_l2, 0x28);
-	memcpy(&param_defog_cc_s_array[5], in->cc_s_tail, 0x14);
-	memcpy(&param_defog_cc_v_array[5], in->cc_v_tail, 0x14);
-	memcpy(&defog_t_par_list1, in->t_par_list1, 0x2c);
-	memcpy(&defog_t_par_list2, in->t_par_list2, 0x74);
-	memcpy(&defog_manual_ctrl, in->manual_ctrl, 0x1c);
-	memcpy(&defog_ev_list_wdr, in->ev_list_wdr, 0x24);
-	memcpy(&defog_trsy0_list_wdr, in->trsy0_list_wdr, 0x24);
-	memcpy(&defog_trsy1_list_wdr, in->trsy1_list_wdr, 0x24);
-	memcpy(&defog_trsy2_list_wdr, in->trsy2_list_wdr, 0x24);
-	memcpy(&defog_trsy3_list_wdr, in->trsy3_list_wdr, 0x24);
-	memcpy(&defog_trsy4_list_wdr, in->trsy4_list_wdr, 0x24);
-	memcpy(&param_defog_main_para_wdr_array, in->main_para_wdr, 0x2c);
-	memcpy(&param_defog_block_t_x_wdr_array, in->block_t_x_wdr, 0x14);
-	memcpy(&param_defog_fpga_para_wdr_array, in->fpga_para_wdr, 0x40);
-	memcpy(&param_defog_fpga_para_array, in->fpga_para, 0x40);
-
-	tiziano_defog_params_init();
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003ab74 origin=model_output original=defog_itp */
 /*
  * Defog strength interpolation (vendor defog_itp @0x3ab74): below 128
@@ -48924,24 +43174,6 @@ struct t23_tparams_defog_view {
     uint8_t defog_strength;
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003abd0 origin=fragment_seed original=tisp_g_defog_str_internal */
-uint8_t tisp_g_defog_str_internal(uint32_t context, uintptr_t strength_out)
-{
-    const struct t23_tparams_defog_view *params =
-        (const struct t23_tparams_defog_view *)(const void *)tparams;
-    uint8_t defog_strength;
-
-    BUILD_BUG_ON(offsetof(struct t23_tparams_defog_view, defog_strength) != 0x1ebc);
-    if (regtrace_t23_source_adr_oem)
-        return (uint8_t)t23_adrlift_entry(LD_tisp_g_defog_str_internal, context,
-                                          (uint32_t)strength_out, 0, 0, true);
-
-    defog_strength = params->defog_strength;
-    *(uint8_t *)strength_out = defog_strength;
-
-    return defog_strength;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003abe0 origin=fragment_seed original=tisp_s_defog_str_internal */
 /* Offsets inside the defog strength source block (tparams + 0x6bc8). */
 enum {
@@ -48952,134 +43184,6 @@ enum {
     DEFOG_TRSY_WDR3 = 916,
     DEFOG_TRSY_WDR4 = 952,
 };
-
-/*
- * Interpolate the five 9-entry defog transmission lists for an 8-bit
- * strength.  The source block holds the five linear lists consecutively;
- * the WDR branch reads trsy4, trsy1, trsy2 and trsy3 WDR lists and repeats
- * the trsy4 result.  The `*_list_now` globals hold the address of the
- * currently selected (linear or WDR) destination list.  The saved_*
- * assignments mirror the recovered register-save tail and keep the same
- * callee-saved register live range as the stock object.
- */
-int32_t tisp_s_defog_str_internal(uint32_t unused0, uintptr_t strength_ptr)
-{
-    /* stock reads one byte through a1 unchecked; kernel callers only */
-    if (!regtrace_t23_valid_ptr(strength_ptr))
-        return -EINVAL;
-    if (regtrace_t23_source_adr_oem)
-        return (int32_t)t23_adrlift_s_defog_str(*(const uint8_t *)strength_ptr);
-    uint32_t *trsy1_slot;
-    uint32_t *trsy0_slot;
-    uint32_t *wdr_en;
-    uint32_t *itp_func;
-    uint32_t *trsy2_value;
-    uint32_t *trsy3_value;
-    uint32_t *trsy1_value;
-    uint32_t trsy0_value;
-    uint32_t src_offset;
-    uint32_t work;
-    uint32_t *strength;
-    uint32_t *itp_call;
-    uint32_t offset;
-    uint32_t *offset_end;
-    uint32_t trsy4_slot, trsy3_slot, trsy2_slot;
-    uint32_t *result;
-    uint32_t dst;
-    uint32_t *saved_trsy1_slot;
-    uint32_t *saved_trsy0_slot;
-    uint32_t saved_wdr_en;
-    uint32_t saved_itp_func;
-    uint32_t saved_trsy2_value;
-    uint32_t saved_trsy3_value;
-    uint32_t saved_trsy1_value;
-    uint32_t saved_trsy0_value;
-    uint32_t saved_ra;
-    uint32_t saved_ra_value;
-
-    result = *(uint32_t *)&param_defog_main_para_array_now;
-    saved_itp_func = (uint32_t)itp_func;
-    saved_wdr_en = (uint32_t)wdr_en;
-    saved_trsy0_slot = (uint32_t *)trsy0_slot;
-    saved_trsy1_slot = (uint32_t *)trsy1_slot;
-    saved_ra = saved_ra_value;
-    saved_trsy0_value = trsy0_value;
-    saved_trsy1_value = (uint32_t)trsy1_value;
-    saved_trsy3_value = (uint32_t)trsy3_value;
-    saved_trsy2_value = (uint32_t)trsy2_value;
-    result = *(uint32_t *)&param_defog_main_para_array_now;
-    work = 31;
-    work = result < 31;
-    strength = *(uint8_t *)(strength_ptr);
-    *(uint32_t *)&sclk_name = (uint32_t)strength;
-    src_offset = (uint32_t)&tparams;
-    wdr_en = *(uint32_t *)&ivdc_threshold_line;
-    work = 31;
-    src_offset = src_offset + DEFOG_TRSY_SRC_OFF;
-    offset = 0;
-    itp_func = (uintptr_t *)&defog_itp;
-    trsy0_slot = (int32_t *)&defog_trsy0_list_now;
-    trsy1_slot = (uintptr_t *)&defog_trsy1_list_now;
-    trsy2_slot = (uint32_t)&defog_trsy2_list_now;
-    trsy3_slot = (uint32_t)&defog_trsy3_list_now;
-    trsy4_slot = (uint32_t)&defog_trsy4_list_now;
-    offset_end = 36;
-
-    do {
-        itp_call = (uint32_t *)&defog_itp;
-        if (wdr_en != 0) {
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_WDR4));
-            trsy0_value = (uint32_t)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_WDR1));
-            trsy1_value = (uint32_t *)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_WDR2));
-            trsy2_value = (uint32_t *)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_WDR3));
-            trsy3_value = (uint32_t *)result;
-            result = (uint32_t *)trsy0_value;
-            dst = *(uint32_t *)&defog_trsy0_list_now;
-        } else {
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + 0));
-            trsy0_value = (uint32_t)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_BYTES));
-            trsy1_value = (uint32_t *)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_BYTES * 2));
-            trsy2_value = (uint32_t *)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_BYTES * 3));
-            trsy3_value = (uint32_t *)result;
-            result = defog_itp(strength, work, *(uint32_t *)(src_offset + DEFOG_TRSY_BYTES * 4));
-            dst = *(uint32_t *)&defog_trsy0_list_now;
-        }
-
-        src_offset = src_offset + 4;
-        dst = dst + offset;
-        *(uint32_t *)dst = trsy0_value;
-        dst = *(uint32_t *)&defog_trsy1_list_now;
-        dst = dst + offset;
-        *(uint32_t *)dst = (uint32_t)trsy1_value;
-        dst = *(uint32_t *)&defog_trsy2_list_now;
-        dst = dst + offset;
-        *(uint32_t *)dst = (uint32_t)trsy2_value;
-        dst = *(uint32_t *)&defog_trsy3_list_now;
-        dst = dst + offset;
-        *(uint32_t *)dst = (uint32_t)trsy3_value;
-        dst = *(uint32_t *)&defog_trsy4_list_now;
-        dst = dst + offset;
-        offset = offset + 4;
-        *(uint32_t *)dst = (uint32_t)result;
-    } while (offset != (uint32_t)offset_end);
-
-    saved_ra_value = saved_ra;
-    trsy0_value = saved_trsy0_value;
-    trsy1_value = (uint32_t *)saved_trsy1_value;
-    trsy3_value = (uint32_t *)saved_trsy3_value;
-    trsy2_value = (uint32_t *)saved_trsy2_value;
-    itp_func = (uint32_t *)saved_itp_func;
-    wdr_en = (uint32_t *)saved_wdr_en;
-    trsy0_slot = saved_trsy0_slot;
-    trsy1_slot = saved_trsy1_slot;
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003af20 origin=model_output original=system_reg_write_clm */
 int32_t system_reg_write_clm(int32_t sync, int32_t reg, int32_t val) {
@@ -49292,17 +43396,6 @@ int32_t tisp_clm_ct_update(int32_t ignored, uint32_t ct)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003b76c origin=fragment_seed original=tiziano_clm_init */
-static int32_t tiziano_clm_init(void)
-{
-    int32_t ret = tiziano_clm_params_refresh();
-
-    if (ret)
-        return ret;
-    tisp_clm_interp_by_ct(0, clm_ct_value_now, 1U);
-    return tiziano_set_parameter_clm();
-}
-
 /*
  * Dump the full CLM parameter block (day/night H and S tables, CT list and
  * shift) into out_buf.  Twin: driver/t31/tx_isp_tuning.c:13437 (per-id
@@ -49316,30 +43409,6 @@ static int32_t tiziano_clm_init(void)
 #define CLM_S_LUT_SIZE      0x834
 #define CLM_CT_LIST_SIZE    0xc
 #define CLM_LUT_SHIFT_SIZE  4
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003b7c0 origin=model_output original=tisp_clm_param_array_get */
-static int32_t tisp_clm_param_array_get(int32_t param_id, int32_t *out_buf,
-					int32_t *size_buf)
-{
-	*size_buf = 0;
-	memcpy(out_buf, &tiziano_clm_h_a_lut, CLM_H_LUT_SIZE);
-	*size_buf += CLM_H_LUT_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_s_a_lut, CLM_S_LUT_SIZE);
-	*size_buf += CLM_S_LUT_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_h_t_lut, CLM_H_LUT_SIZE);
-	*size_buf += CLM_H_LUT_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_s_t_lut, CLM_S_LUT_SIZE);
-	*size_buf += CLM_S_LUT_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_h_d_lut, CLM_H_LUT_SIZE);
-	*size_buf += CLM_H_LUT_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_s_d_lut, CLM_S_LUT_SIZE);
-	*size_buf += CLM_S_LUT_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_ct_list, CLM_CT_LIST_SIZE);
-	*size_buf += CLM_CT_LIST_SIZE;
-	memcpy(out_buf + *size_buf, &tiziano_clm_lut_shift, CLM_LUT_SHIFT_SIZE);
-	*size_buf += CLM_LUT_SHIFT_SIZE;
-	return 0;
-}
 
 /*
  * Flat CLM tuning payload consumed by tisp_clm_param_array_set: the H/S LUT
@@ -49358,81 +43427,8 @@ struct t23_clm_params {
     uint32_t lut_shift;
 };
 
-/*
- * Load the complete CLM parameter block, re-interpolate the tables for the
- * current colour temperature and program the CLM registers.  The first
- * argument is unused by the OEM routine.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003b904 origin=fragment_seed original=tisp_clm_param_array_set */
-static int32_t tisp_clm_param_array_set(uint32_t unused, uint32_t params_addr)
-{
-    const struct t23_clm_params *params =
-        (const struct t23_clm_params *)(uintptr_t)params_addr;
-
-    (void)unused;
-
-    memcpy(tiziano_clm_h_a_lut, params->h_a_lut, CLM_H_LUT_SIZE);
-    memcpy(tiziano_clm_s_a_lut, params->s_a_lut, CLM_S_LUT_SIZE);
-    memcpy(tiziano_clm_h_t_lut, params->h_t_lut, CLM_H_LUT_SIZE);
-    memcpy(tiziano_clm_s_t_lut, params->s_t_lut, CLM_S_LUT_SIZE);
-    memcpy(tiziano_clm_h_d_lut, params->h_d_lut, CLM_H_LUT_SIZE);
-    memcpy(tiziano_clm_s_d_lut, params->s_d_lut, CLM_S_LUT_SIZE);
-    memcpy(tiziano_clm_ct_list, params->ct_list, CLM_CT_LIST_SIZE);
-    memcpy(&tiziano_clm_lut_shift, &params->lut_shift, CLM_LUT_SHIFT_SIZE);
-
-    tisp_clm_interp_by_ct(0, clm_ct_value_now, 1U);
-    tiziano_set_parameter_clm();
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003ba00 origin=model_output original=tisp_sdns_grad_thres_opt_cfg */
-static int32_t tisp_sdns_grad_thres_opt_cfg(void)
-{
-	uint32_t data_c363c = sdns_aa_mv_det_opt[1];
-	uint32_t data_c3638 = sdns_aa_mv_det_opt[0];
-	uint32_t data_c3640 = sdns_aa_mv_det_opt[2];
-
-	system_reg_write(0x8800, (data_c363c << 4) | data_c3638);
-	system_reg_write(0x8804, (sdns_grad_zy_thres_intp << 16) | sdns_grad_zx_thres_intp);
-	system_reg_write(0x8808, (sdns_std_thr1_intp << 4) | (sdns_std_thr2_intp << 16) | data_c3640);
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003ba9c origin=fragment_seed original=tisp_sdns_h_mv_wei_opt_cfg */
-/*
- * Pack the four 4-bit horizontal-motion weights into SDNS register 0x880c.
- * `sdns_h_mv_wei_now` points at the active (day/night/WDR) weight table.
- */
-static int32_t tisp_sdns_h_mv_wei_opt_cfg(void)
-{
-    const uint32_t *wei = (const uint32_t *)sdns_h_mv_wei_now;
-
-    system_reg_write(0x880c,
-                     wei[0] | (wei[1] << 4) | (wei[2] << 8) | (wei[3] << 12));
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003baf4 origin=fragment_seed original=tisp_sdns_mv_seg_number_num_thres_cfg */
-/*
- * Program the SDNS motion-segmentation count (0x8810) and the 5x5/7x7/9x9/
- * 11x11 motion-segment thresholds (0x8814).  The option bytes are read as
- * words through the generated SDNS word view, as in the .inc writer.
- */
-static int32_t tisp_sdns_mv_seg_number_num_thres_cfg(void)
-{
-    system_reg_write(0x8810U,
-                     REGTRACE_T23_SDNS_WORD(sdns_aa_mv_det_opt, 3) |
-                     (REGTRACE_T23_SDNS_WORD(sdns_aa_mv_det_opt, 4) << 8));
-    system_reg_write(0x8814U,
-                     sdns_mv_num_thr_5x5_intp |
-                     (sdns_mv_num_thr_7x7_intp << 8) |
-                     (sdns_mv_num_thr_9x9_intp << 16) |
-                     (sdns_mv_num_thr_11x11_intp << 24));
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bb7c origin=fragment_seed original=tisp_sdns_g_det_val_div_cfg */
 static int32_t tisp_sdns_g_det_val_div_cfg(void)
 {
@@ -49446,445 +43442,11 @@ static int32_t tisp_sdns_g_det_val_div_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bbbc origin=fragment_seed original=tisp_sdns_r_s_mv_cfg */
-/*
- * Program the seven radial-sharpen coefficient pairs, the trailing single
- * coefficient and the matching radial-motion pairs from `sdns_r_s` and
- * `sdns_r_mv`, using the same layout as the T31 twin and the emitted
- * regtrace_t23_sdns_r_s_mv_cfg().
- */
-static int32_t tisp_sdns_r_s_mv_cfg(void)
-{
-    int i;
-
-    for (i = 0; i < 7; i++)
-        system_reg_write(0x881c + i * 4,
-                         REGTRACE_T23_SDNS_WORD(sdns_r_s, i * 2) |
-                         (REGTRACE_T23_SDNS_WORD(sdns_r_s, i * 2 + 1) << 16));
-    system_reg_write(0x8838, REGTRACE_T23_SDNS_WORD(sdns_r_s, 14));
-
-    for (i = 0; i < 7; i++)
-        system_reg_write(0x883c + i * 4,
-                         REGTRACE_T23_SDNS_WORD(sdns_r_mv, i * 2) |
-                         (REGTRACE_T23_SDNS_WORD(sdns_r_mv, i * 2 + 1) << 16));
-    system_reg_write(0x8858, REGTRACE_T23_SDNS_WORD(sdns_r_mv, 14));
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003bd64 origin=model_output original=tisp_sdns_h_s_cfg */
-static int32_t tisp_sdns_h_s_cfg(void)
-{
-    system_reg_write(0x885c,
-        (uint32_t)sdns_h_s_1_intp |
-        ((uint32_t)sdns_h_s_2_intp << 8) |
-        ((uint32_t)sdns_h_s_3_intp << 16) |
-        ((uint32_t)sdns_h_s_4_intp << 24));
-    system_reg_write(0x8860,
-        (uint32_t)sdns_h_s_5_intp |
-        ((uint32_t)sdns_h_s_6_intp << 8) |
-        ((uint32_t)sdns_h_s_7_intp << 16) |
-        ((uint32_t)sdns_h_s_8_intp << 24));
-    system_reg_write(0x8864,
-        (uint32_t)sdns_h_s_9_intp |
-        ((uint32_t)sdns_h_s_10_intp << 8) |
-        ((uint32_t)sdns_h_s_11_intp << 16) |
-        ((uint32_t)sdns_h_s_12_intp << 24));
-    system_reg_write(0x8868,
-        (uint32_t)sdns_h_s_13_intp |
-        ((uint32_t)sdns_h_s_14_intp << 8) |
-        ((uint32_t)sdns_h_s_15_intp << 16) |
-        ((uint32_t)sdns_h_s_16_intp << 24));
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003be8c origin=model_output original=tisp_sdns_h_mv_cfg */
-static int32_t tisp_sdns_h_mv_cfg(void) {
-	system_reg_write(0x886c, sdns_h_mv_2_intp << 8 | sdns_h_mv_3_intp << 0x10 | sdns_h_mv_1_intp | sdns_h_mv_4_intp << 0x18);
-	system_reg_write(0x8870, sdns_h_mv_6_intp << 8 | sdns_h_mv_7_intp << 0x10 | sdns_h_mv_5_intp | sdns_h_mv_8_intp << 0x18);
-	system_reg_write(0x8874, sdns_h_mv_10_intp << 8 | sdns_h_mv_11_intp << 0x10 | sdns_h_mv_9_intp | sdns_h_mv_12_intp << 0x18);
-	system_reg_write(0x8878, sdns_h_mv_14_intp << 8 | sdns_h_mv_15_intp << 0x10 | sdns_h_mv_13_intp | sdns_h_mv_16_intp << 0x18);
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003bfb4 origin=model_output original=tisp_sdns_dark_light_tt_opt_cfg */
-static int32_t tisp_sdns_dark_light_tt_opt_cfg(void) {
-    int32_t combined;
-    combined = (sdns_light_thres_intp << 8)
-             | (sdns_h_val_max << 0x10)
-             | sdns_dark_thres_intp
-             | (sdns_sharpen_tt_opt_intp << 0x18);
-    system_reg_write(0x887c, combined);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003c014 origin=fragment_seed original=tisp_sdns_d_s1_thres_cfg */
-/*
- * tisp_sdns_d_s1_thres_cfg - program the seven SDNS dark S1 threshold pairs
- * and the trailing single threshold from `sdns_d_s1_thr` (T31 twin layout).
- */
-static int32_t tisp_sdns_d_s1_thres_cfg(void)
-{
-	const uint32_t *thr = (const uint32_t *)(const void *)sdns_d_s1_thr;
-	int i;
-
-	for (i = 0; i < 7; i++)
-		system_reg_write(0x8880 + i * 4,
-				 thr[i * 2] | (thr[i * 2 + 1] << 16));
-	system_reg_write(0x889c, thr[14]);
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003c100 origin=fragment_seed original=tisp_sdns_w_thres_cfg */
-/*
- * tisp_sdns_w_thres_cfg - program the eight SDNS white threshold pairs from
- * `sdns_w_thr` (T31 twin layout).
- */
-static int32_t tisp_sdns_w_thres_cfg(void)
-{
-	const uint32_t *thr = (const uint32_t *)(const void *)sdns_w_thr;
-	int i;
-
-	for (i = 0; i < 8; i++)
-		system_reg_write(0x88a0 + i * 4,
-				 thr[i * 2] | (thr[i * 2 + 1] << 8));
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003c1f8 origin=fragment_seed original=tisp_sdns_hls_en_ave_filter_cfg */
-/*
- * Pack the HLS enable and average-filter settings into SDNS register 0x88c0.
- * `sdns_ave_fliter_now` points at the active three-word filter table.
- */
-static int32_t tisp_sdns_hls_en_ave_filter_cfg(void)
-{
-    const uint32_t *flt = (const uint32_t *)sdns_ave_fliter_now;
-
-    system_reg_write(0x88c0,
-                     flt[0] | (flt[1] << 1) | (sdns_ave_thres_intp << 4) |
-                     (flt[2] << 16));
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c254 origin=fragment_seed original=tisp_sdns_gaussian_y_cfg */
-static int32_t tisp_sdns_gaussian_y_cfg(void)
-{
-	system_reg_write(0x88c4, 0x2999a);
-	system_reg_write(0x88c8, 0x1999a);
-	system_reg_write(0x88cc, 0x999a);
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c2ac origin=fragment_seed original=tisp_sdns_gaussian_x_cfg */
-static int32_t tisp_sdns_gaussian_x_cfg(void)
-{
-    static const uint32_t lut[32] = {
-        0x000f0007, 0x0033001e, 0x003b001c, 0x00ce0079,
-        0x0084003e, 0x01d00111, 0x00eb006e, 0x033801e5,
-        0x016f00ad, 0x050802f7, 0x021000f8, 0x073e0445,
-        0x02ce0152, 0x09db05d0, 0x03aa01b9, 0x0ce00797,
-        0x04a3022e, 0x104c099b, 0x05ba02b1, 0x141e0bdb,
-        0x04960342, 0x18580e59, 0x083f03e1, 0x1cf91113,
-        0x09ae048d, 0x22001409, 0x0b3b0547, 0x276f173e,
-        0x0ce3047f, 0x2d441aad, 0x0ea906e5, 0x33801e5b
-    };
-    int i;
-
-    for (i = 0; i < 32; i++)
-        system_reg_write(0x88d0 + i * 4, lut[i]);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003c4d4 origin=fragment_seed original=tisp_sdns_gaussian_k_cfg */
-/*
- * SDNS Gaussian kernel coefficients: 64 words programmed at 0x8950..0x8a4c.
- * Same table as regtrace_t23_sdns_gaussian_k_cfg() in the SDNS writers.
- */
-static int32_t tisp_sdns_gaussian_k_cfg(void)
-{
-    static const uint32_t kernel_lut[64] = {
-        0x3333, 0x2000, 0x1111, 0x055d, 0x0ccd, 0x0842, 0x0421, 0x0153,
-        0x05c8, 0x03a8, 0x01d1, 0x0097, 0x0342, 0x020c, 0x0106, 0x0055,
-        0x0212, 0x0152, 0x00a7, 0x0037, 0x0172, 0x00ea, 0x0074, 0x0026,
-        0x010f, 0x00ac, 0x0055, 0x001c, 0x00d0, 0x0084, 0x0041, 0x0015,
-        0x00a4, 0x0068, 0x0034, 0x0011, 0x0085, 0x0054, 0x002a, 0x000e,
-        0x006e, 0x0046, 0x0023, 0x000b, 0x005c, 0x003b, 0x001d, 0x0009,
-        0x004f, 0x0032, 0x0019, 0x0008, 0x0044, 0x002b, 0x0015, 0x0007,
-        0x003b, 0x0025, 0x0013, 0x0006, 0x0034, 0x0021, 0x0010, 0x0005
-    };
-    int i;
-
-    for (i = 0; i < 64; i++)
-        system_reg_write(0x8950 + i * 4, kernel_lut[i]);
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c7fc origin=fragment_seed original=tisp_sdns_h_line_cfg */
-static int32_t tisp_sdns_h_line_cfg(void)
-{
-    system_reg_write(0x8a50, 0x04030201);
-    system_reg_write(0x8a54, 0x08070605);
-    system_reg_write(0x8a58, 0x0c0b0a09);
-    system_reg_write(0x8a5c, 0x100f0e0d);
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c864 origin=fragment_seed original=tisp_sdns_sp_std_en_seg_opt_cfg */
-static int32_t tisp_sdns_sp_std_en_seg_opt_cfg(void)
-{
-    uintptr_t *val0 = 0;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(35424, ((*(uint32_t *)((char *)((char *)&sdns_sharpen_g_std + 0x4))) << 4) | (*(uint32_t *)((char *)(uintptr_t)&sdns_sharpen_g_std)));
-
-    val0 = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c8a4 origin=fragment_seed original=tisp_sdns_sp_uu_cfg */
-static int32_t tisp_sdns_sp_uu_cfg(void)
-{
-    const uint32_t *uu_par = (const uint32_t *)sdns_sp_uu_par;
-    const uint32_t *mv_uu_wei = (const uint32_t *)sdns_sp_mv_wei_uu_value;
-
-    system_reg_write(0x8a64, uu_par[0] | ((uint32_t)sdns_sp_uu_thres_intp << 8));
-
-    system_reg_write(0x8a68, (uint32_t)sdns_sp_uu_stren_intp |
-                     (uu_par[1] << 16) | (uu_par[2] << 24));
-
-    system_reg_write(0x8a6c, (uint32_t)sdns_sp_mv_uu_thres_intp |
-                     ((uint32_t)sdns_sp_mv_uu_stren_intp << 8));
-
-    system_reg_write(0x8a70, mv_uu_wei[0] | (mv_uu_wei[1] << 4) |
-                     (mv_uu_wei[2] << 8) | (mv_uu_wei[3] << 12));
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c978 origin=model_output original=tisp_sdns_sp_v2_d_w_b_ll_hl_flat_cfg */
-static int32_t tisp_sdns_sp_v2_d_w_b_ll_hl_flat_cfg(void)
-{
-    uint32_t *slope = (uint32_t *)(void *)sdns_sp_d_v2_sigma_win5_slope;
-    uint32_t *flat = (uint32_t *)(void *)sdns_sp_d_wbhl_flat;
-
-    system_reg_write(0x8a74,
-        slope[0] | ((uint32_t)sdns_sp_d_v2_win5_thres_intp << 8) |
-        (slope[1] << 16) | (flat[0] << 24));
-    system_reg_write(0x8a78,
-        (uint32_t)sdns_sp_d_w_sp_stren_0_intp |
-        ((uint32_t)sdns_sp_d_w_sp_stren_1_intp << 16));
-    system_reg_write(0x8a7c,
-        (uint32_t)sdns_sp_d_w_sp_stren_2_intp |
-        ((uint32_t)sdns_sp_d_w_sp_stren_3_intp << 16));
-    system_reg_write(0x8a80, flat[1] | (flat[2] << 16));
-    system_reg_write(0x8a84,
-        (uint32_t)sdns_sp_d_b_sp_stren_0_intp |
-        ((uint32_t)sdns_sp_d_b_sp_stren_1_intp << 16));
-    system_reg_write(0x8a88,
-        (uint32_t)sdns_sp_d_b_sp_stren_2_intp |
-        ((uint32_t)sdns_sp_d_b_sp_stren_3_intp << 16));
-    system_reg_write(0x8a8c, flat[3] | (flat[4] << 16));
-    system_reg_write(0x8a90, flat[5] | (flat[6] << 16));
-    system_reg_write(0x8a94,
-        flat[7] | ((uint32_t)sdns_sp_d_flat_thres_intp << 16));
-    system_reg_write(0x8a98,
-        flat[8] | ((uint32_t)sdns_sp_d_flat_stren_intp << 16));
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003caec origin=model_output original=tisp_sdns_sp_ud_v2_v1_coef_w_wei_opt_cfg */
-static int32_t tisp_sdns_sp_ud_v2_v1_coef_w_wei_opt_cfg(void)
-{
-	/* s0 points into sdns_sp_ud_v2_1_coef */
-	const uint16_t *coef = sdns_sp_ud_v2_1_coef;
-
-	/* Build first value:
-	 *   data_c2b04 << 4 | data_c2b08 << 8 | coef[0] | data_c2b0c << 0xc | data_c2b10 << 0x10
-	 * where data_c2b04 = coef[1], data_c2b08 = coef[2], data_c2b0c = coef[3],
-	 *       data_c2b10 = coef[4], data_c2b14 = coef[5], data_c2b18 = coef[6],
-	 *       data_c2b1c = coef[7], data_c2b20 = coef[8]
-	 */
-	uint32_t val0 = ((uint32_t)coef[1] << 4)
-		      | ((uint32_t)coef[2] << 8)
-		      | ((uint32_t)coef[0])
-		      | ((uint32_t)coef[3] << 0xc)
-		      | ((uint32_t)coef[4] << 0x10);
-
-	system_reg_write(0x8a9c, val0);
-
-	/* Build second value:
-	 *   data_c2b18 << 8 | data_c2b1c << 0xc | coef2[0] | sdns_sp_ud_wbhl_flat << 0x10
-	 * where data_c2b18 = coef[6], data_c2b1c = coef[7],
-	 *       coef2[0] = coef[5], and sdns_sp_ud_wbhl_flat is a global
-	 */
-	uint32_t val1 = ((uint32_t)coef[6] << 8)
-		      | ((uint32_t)coef[7] << 0xc)
-		      | ((uint32_t)coef[5])
-		      | ((uint32_t)sdns_sp_ud_wbhl_flat[0] << 0x10);
-
-	system_reg_write(0x8aa0, val1);
-
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003cb94 origin=fragment_seed original=tisp_sdns_sp_ud_w_stren_cfg */
-static int32_t tisp_sdns_sp_ud_w_stren_cfg(void)
-{
-    system_reg_write(0x8aa4, sdns_sp_ud_w_sp_stren_0_intp | (sdns_sp_ud_w_sp_stren_1_intp << 16));
-    system_reg_write(0x8aa8, sdns_sp_ud_w_sp_stren_2_intp | (sdns_sp_ud_w_sp_stren_3_intp << 16));
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003cbfc origin=fragment_seed original=tisp_sdns_sp_ud_w_limit_b_wei_opt_cfg */
-static int32_t tisp_sdns_sp_ud_w_limit_b_wei_opt_cfg(void)
-{
-    uintptr_t *val0 = 0;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(35500, ((*(uint32_t *)((char *)((char *)&sdns_sp_ud_wbhl_flat + 0x8))) << 16) | (*(uint32_t *)((char *)((char *)&sdns_sp_ud_wbhl_flat + 0x4))));
-
-    val0 = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003cc3c origin=model_output original=tisp_sdns_sp_ud_b_stren_cfg */
-static int32_t tisp_sdns_sp_ud_b_stren_cfg(void)
-{
-	system_reg_write(0x8ab0, sdns_sp_ud_b_sp_stren_1_intp << 0x10 | sdns_sp_ud_b_sp_stren_0_intp);
-	system_reg_write(0x8ab4, sdns_sp_ud_b_sp_stren_3_intp << 0x10 | sdns_sp_ud_b_sp_stren_2_intp);
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003cca4 origin=fragment_seed original=tisp_sdns_sp_ud_b_limit_srd_ll_hl_flat_cfg */
-static int32_t tisp_sdns_sp_ud_b_limit_srd_ll_hl_flat_cfg(void)
-{
-    const uint32_t *flat = (const uint32_t *)sdns_sp_ud_wbhl_flat;
-
-    system_reg_write(0x8ab8, flat[3] | ((uint32_t)sdns_sp_ud_std_thres_intp << 16) |
-                     ((uint32_t)sdns_sp_ud_std_stren_intp << 24));
-    system_reg_write(0x8abc, flat[4] | (flat[5] << 8) | (flat[6] << 16));
-    system_reg_write(0x8ac0, flat[7] | (flat[8] << 8) |
-                     ((uint32_t)sdns_sp_ud_flat_thres_intp << 20));
-    system_reg_write(0x8ac4, flat[9] | ((uint32_t)sdns_sp_ud_flat_stren_intp << 16));
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003cd70 origin=fragment_seed original=tisp_sdns_sp_ud_stren_shift_opt_cfg */
-static int32_t tisp_sdns_sp_ud_stren_shift_opt_cfg(void)
-{
-    uintptr_t *val0 = 0;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(35528, *(uint32_t *)((char *)((char *)&sdns_sp_ud_wbhl_flat + 0x28)));
-
-    val0 = 0;
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003cda0 origin=model_output original=tisp_sdns_sp_uu_np_array_cfg */
-/*
- * Program the four packed SP UU noise-profile registers (0x8acc..0x8ad8).
- * The word indices, the shared tail word and the << 18 come from the lift;
- * the shipped register writer is regtrace_t23_sdns_sp_uu_np_array_cfg().
- */
-static int32_t tisp_sdns_sp_uu_np_array_cfg(void)
-{
-	const uint32_t *noise_profile = (const uint32_t *)sdns_sp_uu_np_array;
-
-	system_reg_write(0x8acc, noise_profile[1] << 8 | noise_profile[2] << 16 | noise_profile[0] | noise_profile[3] << 18);
-	system_reg_write(0x8ad0, noise_profile[4] << 8 | noise_profile[5] << 16 | noise_profile[3] | noise_profile[6] << 18);
-	system_reg_write(0x8ad4, noise_profile[7] << 8 | noise_profile[8] << 16 | noise_profile[6] | noise_profile[9] << 18);
-	system_reg_write(0x8ad8, noise_profile[10] << 8 | noise_profile[11] << 16 | noise_profile[9] | noise_profile[12] << 18);
-	return 0;
-}
-
-/*
- * Program the five packed SP D-W weight noise-profile registers
- * (0x8adc..0x8aec) and the shared tail word at 0x8af0 from the 22-word
- * sdns_sp_d_w_wei_np_array.  The lift lost the `s0` base (it stayed 0), so
- * the array is addressed directly as in the neighbouring
- * tisp_sdns_sp_uu_np_array_cfg().
- *
- * Twin: driver/t31/tx_isp_tuning.c:23689.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003ce98 origin=fragment_seed original=tisp_sdns_sp_d_w_wei_np_array_cfg */
-static int32_t tisp_sdns_sp_d_w_wei_np_array_cfg(void)
-{
-	const uint32_t *noise_profile = (const uint32_t *)sdns_sp_d_w_wei_np_array;
-	int i;
-
-	for (i = 0; i < 5; i++)
-		system_reg_write(0x8adc + i * 4,
-				 noise_profile[i * 4] |
-				 (noise_profile[i * 4 + 1] << 8) |
-				 (noise_profile[i * 4 + 2] << 16) |
-				 (noise_profile[i * 4 + 3] << 24));
-
-	system_reg_write(0x8af0,
-			 noise_profile[20] | (noise_profile[21] << 8));
-
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003cfd8 origin=fragment_seed original=tisp_sdns_sp_d_b_wei_np_array_cfg */
-static int32_t tisp_sdns_sp_d_b_wei_np_array_cfg(void)
-{
-	const uint32_t *weights = (const uint32_t *)sdns_sp_d_b_wei_np_array;
-	int i;
-
-	for (i = 0; i < 5; i++)
-		system_reg_write(0x8af4 + i * 4,
-				 weights[i * 4] |
-				 (weights[i * 4 + 1] << 8) |
-				 (weights[i * 4 + 2] << 16) |
-				 (weights[i * 4 + 3] << 24));
-
-	system_reg_write(0x8b08, weights[20] | (weights[21] << 8));
-
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003d118 origin=fragment_seed original=tisp_sdns_sp_ud_w_wei_np_array_cfg */
-static int32_t tisp_sdns_sp_ud_w_wei_np_array_cfg(void)
-{
-    const uint32_t *weights = (const uint32_t *)sdns_sp_ud_w_wei_np_array;
-    int i;
-
-    for (i = 0; i < 5; i++)
-        system_reg_write(0x8b0c + i * 4,
-                         weights[i * 4] |
-                         (weights[i * 4 + 1] << 8) |
-                         (weights[i * 4 + 2] << 16) |
-                         (weights[i * 4 + 3] << 24));
-
-    system_reg_write(0x8b20, weights[20] | (weights[21] << 8));
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003d258 origin=fragment_seed original=tisp_sdns_sp_ud_b_wei_np_array_cfg */
-static int32_t tisp_sdns_sp_ud_b_wei_np_array_cfg(void)
-{
-	const uint32_t *weights = (const uint32_t *)sdns_sp_ud_b_wei_np_array;
-	int i;
-
-	for (i = 0; i < 5; i++)
-		system_reg_write(0x8b24 + i * 4,
-				 weights[i * 4] |
-				 (weights[i * 4 + 1] << 8) |
-				 (weights[i * 4 + 2] << 16) |
-				 (weights[i * 4 + 3] << 24));
-
-	system_reg_write(0x8b38, weights[20] | (weights[21] << 8));
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003d398 origin=model_output original=tisp_sdns_intp */
 int32_t tisp_sdns_intp(int32_t ctx)
 {
@@ -51245,86 +44807,6 @@ tisp_s_sdns_ratio0xaa8:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000403b4 origin=manual_recovery original=tisp_sdns_wdr_en */
-static int tisp_sdns_wdr_en(int enable)
-{
-    uint32_t ratio;
-
-    regtrace_t23_source_sdns_wdr = enable != 0;
-    if (regtrace_t23_source_sdns_wdr) {
-        sdns_h_mv_wei_now = (uintptr_t)&sdns_h_mv_wei_wdr;
-        sdns_std_thr2_array_now = (uintptr_t)&sdns_std_thr2_wdr_array;
-        sdns_grad_zx_thres_array_now =
-            (uintptr_t)&sdns_grad_zx_thres_wdr_array;
-        sdns_grad_zy_thres_array_now =
-            (uintptr_t)&sdns_grad_zy_thres_wdr_array;
-        sdns_std_thr1_array_now = (uintptr_t)&sdns_std_thr1_wdr_array;
-        sdns_h_s_1_array_now = (uintptr_t)&sdns_h_s_1_wdr_array;
-        sdns_h_s_2_array_now = (uintptr_t)&sdns_h_s_2_wdr_array;
-        sdns_h_s_3_array_now = (uintptr_t)&sdns_h_s_3_wdr_array;
-        sdns_h_s_4_array_now = (uintptr_t)&sdns_h_s_4_wdr_array;
-        sdns_h_s_5_array_now = (uintptr_t)&sdns_h_s_5_wdr_array;
-        sdns_h_s_6_array_now = (uintptr_t)&sdns_h_s_6_wdr_array;
-        sdns_h_s_7_array_now = (uintptr_t)&sdns_h_s_7_wdr_array;
-        sdns_h_s_8_array_now = (uintptr_t)&sdns_h_s_8_wdr_array;
-        sdns_h_s_9_array_now = (uintptr_t)&sdns_h_s_9_wdr_array;
-        sdns_h_s_10_array_now = (uintptr_t)&sdns_h_s_10_wdr_array;
-        sdns_h_s_11_array_now = (uintptr_t)&sdns_h_s_11_wdr_array;
-        sdns_h_s_12_array_now = (uintptr_t)&sdns_h_s_12_wdr_array;
-        sdns_h_s_13_array_now = (uintptr_t)&sdns_h_s_13_wdr_array;
-        sdns_h_s_14_array_now = (uintptr_t)&sdns_h_s_14_wdr_array;
-        sdns_h_s_15_array_now = (uintptr_t)&sdns_h_s_15_wdr_array;
-        sdns_h_s_16_array_now = (uintptr_t)&sdns_h_s_16_wdr_array;
-        sdns_sharpen_tt_opt_array_now =
-            (uintptr_t)&sdns_sharpen_tt_opt_wdr_array;
-        sdns_ave_fliter_now = (uintptr_t)&sdns_ave_fliter_wdr;
-        sdns_sp_uu_thres_array_now =
-            (uintptr_t)&sdns_sp_uu_thres_wdr_array;
-        sdns_sp_uu_stren_array_now =
-            (uintptr_t)&sdns_sp_uu_stren_wdr_array;
-        sdns_sp_mv_uu_thres_array_now =
-            (uintptr_t)&sdns_sp_mv_uu_thres_wdr_array;
-        sdns_sp_mv_uu_stren_array_now =
-            (uintptr_t)&sdns_sp_mv_uu_stren_wdr_array;
-        sdns_ave_thres_array_now = (uintptr_t)&sdns_ave_thres_wdr_array;
-    } else {
-        sdns_h_mv_wei_now = (uintptr_t)&sdns_h_mv_wei;
-        sdns_std_thr2_array_now = (uintptr_t)&sdns_std_thr2_array;
-        sdns_grad_zx_thres_array_now = (uintptr_t)&sdns_grad_zx_thres_array;
-        sdns_grad_zy_thres_array_now = (uintptr_t)&sdns_grad_zy_thres_array;
-        sdns_std_thr1_array_now = (uintptr_t)&sdns_std_thr1_array;
-        sdns_h_s_1_array_now = (uintptr_t)&sdns_h_s_1_array;
-        sdns_h_s_2_array_now = (uintptr_t)&sdns_h_s_2_array;
-        sdns_h_s_3_array_now = (uintptr_t)&sdns_h_s_3_array;
-        sdns_h_s_4_array_now = (uintptr_t)&sdns_h_s_4_array;
-        sdns_h_s_5_array_now = (uintptr_t)&sdns_h_s_5_array;
-        sdns_h_s_6_array_now = (uintptr_t)&sdns_h_s_6_array;
-        sdns_h_s_7_array_now = (uintptr_t)&sdns_h_s_7_array;
-        sdns_h_s_8_array_now = (uintptr_t)&sdns_h_s_8_array;
-        sdns_h_s_9_array_now = (uintptr_t)&sdns_h_s_9_array;
-        sdns_h_s_10_array_now = (uintptr_t)&sdns_h_s_10_array;
-        sdns_h_s_11_array_now = (uintptr_t)&sdns_h_s_11_array;
-        sdns_h_s_12_array_now = (uintptr_t)&sdns_h_s_12_array;
-        sdns_h_s_13_array_now = (uintptr_t)&sdns_h_s_13_array;
-        sdns_h_s_14_array_now = (uintptr_t)&sdns_h_s_14_array;
-        sdns_h_s_15_array_now = (uintptr_t)&sdns_h_s_15_array;
-        sdns_h_s_16_array_now = (uintptr_t)&sdns_h_s_16_array;
-        sdns_sharpen_tt_opt_array_now =
-            (uintptr_t)&sdns_sharpen_tt_opt_array;
-        sdns_ave_fliter_now = (uintptr_t)&sdns_ave_fliter;
-        sdns_sp_uu_thres_array_now = (uintptr_t)&sdns_sp_uu_thres_array;
-        sdns_sp_uu_stren_array_now = (uintptr_t)&sdns_sp_uu_stren_array;
-        sdns_sp_mv_uu_thres_array_now =
-            (uintptr_t)&sdns_sp_mv_uu_thres_array;
-        sdns_sp_mv_uu_stren_array_now =
-            (uintptr_t)&sdns_sp_mv_uu_stren_array;
-        sdns_ave_thres_array_now = (uintptr_t)&sdns_ave_thres_array;
-    }
-
-    memcpy(&ratio, sdns_ratio, sizeof(ratio));
-    return tisp_s_sdns_ratio(ratio);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000040750 origin=fragment_seed original=tiziano_sdns_params_refresh */
 void tiziano_sdns_params_refresh(void)
 {
@@ -51819,72 +45301,6 @@ struct t23_sharpen_tuning_bank {
 #define T23_SHARPEN_COPY(dst, field) \
     memcpy(&(dst), params->field, sizeof(params->field))
 
-static int32_t tisp_sharpen_param_array_set(uint32_t unused0, uint32_t in_addr)
-{
-    const struct t23_sharpen_set_blob *params =
-        (const struct t23_sharpen_set_blob *)(uintptr_t)in_addr;
-    struct t23_sharpen_tuning_bank *bank =
-        (struct t23_sharpen_tuning_bank *)(void *)tparams;
-
-    (void)unused0;
-    BUILD_BUG_ON(sizeof(*params) != 0x6d8U);
-    BUILD_BUG_ON(offsetof(struct t23_sharpen_tuning_bank,
-                          sharpen_base) != 0x1f60U);
-
-    T23_SHARPEN_COPY(y_sp_out_opt_array, out_opt);
-    T23_SHARPEN_COPY(y_sp_sl_exp_thres_array, sl_exp_thres);
-    T23_SHARPEN_COPY(y_sp_sl_exp_num_array, sl_exp_num);
-    T23_SHARPEN_COPY(y_sp_std_cfg_array, std_cfg);
-    T23_SHARPEN_COPY(y_sp_uu_min_stren_array, uu_min_stren);
-    T23_SHARPEN_COPY(y_sp_uu_min_thres_array, uu_min_thres);
-    T23_SHARPEN_COPY(y_sp_uu_thres_array, uu_thres);
-    T23_SHARPEN_COPY(y_sp_mv_uu_thres_array, mv_uu_thres);
-    T23_SHARPEN_COPY(y_sp_mv_uu_stren_array, mv_uu_stren);
-    T23_SHARPEN_COPY(y_sp_uu_stren_array, uu_stren);
-    T23_SHARPEN_COPY(y_sp_uu_par_cfg_array, uu_par_cfg);
-    T23_SHARPEN_COPY(y_sp_fl_std_thres_array, fl_std_thres);
-    T23_SHARPEN_COPY(y_sp_mv_fl_std_thres_array, mv_fl_std_thres);
-    T23_SHARPEN_COPY(y_sp_fl_thres_array, fl_thres);
-    T23_SHARPEN_COPY(y_sp_fl_min_thres_array, fl_min_thres);
-    T23_SHARPEN_COPY(y_sp_mv_fl_thres_array, mv_fl_thres);
-    T23_SHARPEN_COPY(y_sp_mv_fl_min_thres_array, mv_fl_min_thres);
-    T23_SHARPEN_COPY(y_sp_fl_par_cfg_array, fl_par_cfg);
-    T23_SHARPEN_COPY(y_sp_v2_win5_thres_array, v2_win5_thres);
-    T23_SHARPEN_COPY(y_sp_v1_v2_coef_par_cfg_array, v1_v2_coef_par_cfg);
-    T23_SHARPEN_COPY(y_sp_w_b_ll_par_cfg_array, w_b_ll_par_cfg);
-    T23_SHARPEN_COPY(y_sp_uu_np_array, uu_np);
-    T23_SHARPEN_COPY(y_sp_w_wei_np_array, w_wei_np);
-    T23_SHARPEN_COPY(y_sp_b_wei_np_array, b_wei_np);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_0_array, w_sl_stren_0);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_1_array, w_sl_stren_1);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_2_array, w_sl_stren_2);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_3_array, w_sl_stren_3);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_0_array, b_sl_stren_0);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_1_array, b_sl_stren_1);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_2_array, b_sl_stren_2);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_3_array, b_sl_stren_3);
-    T23_SHARPEN_COPY(y_sp_uu_sl_0_array, uu_sl_0);
-    T23_SHARPEN_COPY(y_sp_uu_sl_1_array, uu_sl_1);
-    T23_SHARPEN_COPY(y_sp_uu_sl_2_array, uu_sl_2);
-    T23_SHARPEN_COPY(y_sp_uu_sl_3_array, uu_sl_3);
-    T23_SHARPEN_COPY(y_sp_fl_sl_0_array, fl_sl_0);
-    T23_SHARPEN_COPY(y_sp_fl_sl_1_array, fl_sl_1);
-    T23_SHARPEN_COPY(y_sp_fl_sl_2_array, fl_sl_2);
-    T23_SHARPEN_COPY(y_sp_uu_thres_wdr_array, uu_thres_wdr);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_0_wdr_array, w_sl_stren_0_wdr);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_1_wdr_array, w_sl_stren_1_wdr);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_2_wdr_array, w_sl_stren_2_wdr);
-    T23_SHARPEN_COPY(y_sp_w_sl_stren_3_wdr_array, w_sl_stren_3_wdr);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_0_wdr_array, b_sl_stren_0_wdr);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_1_wdr_array, b_sl_stren_1_wdr);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_2_wdr_array, b_sl_stren_2_wdr);
-    T23_SHARPEN_COPY(y_sp_b_sl_stren_3_wdr_array, b_sl_stren_3_wdr);
-    T23_SHARPEN_COPY(y_sp_fl_sl_3_array, fl_sl_3);
-
-    tisp_sharpen_all_reg_refresh((int32_t)(bank->sharpen_base + 512U));
-    return 0;
-}
-
 #undef T23_SHARPEN_COPY
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043620 origin=fragment_seed original=tisp_hldc_par_refresh.part.1 */
@@ -51921,256 +45337,9 @@ int32_t tisp_hldc_con_par_cfg(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043740 origin=model_output original=tisp_hldc_strength_adjust_k */
-static int16_t tisp_hldc_strength_adjust_k(char strength_in, int16_t *k1_out, int16_t *k2_out)
-{
-    uint32_t strength = (uint8_t)strength_in;
-    uint32_t index = strength >> 5;
-    int32_t fraction = strength & 0x1fU;
-    int32_t inverse = 0x20 - fraction;
-
-    *k1_out = (int16_t)((_rodata_table_a[index + 1] * fraction +
-                        _rodata_table_a[index] * inverse + 0x10) >> 5);
-    *k2_out = (int16_t)((_rodata_table_b[index + 1] * fraction +
-                        _rodata_table_b[index] * inverse + 0x10) >> 5);
-    return *k2_out;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043818 origin=model_output original=tisp_hldc_para_validity_judge */
-/*
- * OEM 0x435d8: check the HLDC coefficient pair produced by
- * tisp_hldc_strength_adjust_k().  k1/k2 must be 9-bit, the quadratic
- * 9*k1^2 - 0x5000*k2 must be positive and the pair must lie inside the
- * usable band (10*k2 < 3*k1 and 5*k2 - 3*k1 + 0x400 >= 1); 1 = usable,
- * -1 = reject.
- */
-static int32_t tisp_hldc_para_validity_judge(int32_t k1, int32_t k2)
-{
-    int32_t discriminant;
-
-    if ((uint32_t)k1 >= 0x200U || (uint32_t)k2 >= 0x200U)
-        return -1;
-
-    discriminant = k1 * 9 * k1 - k2 * 0x5000;
-    if (discriminant <= 0)
-        return 1;
-    if (k2 * 10 >= k1 * 3)
-        return -1;
-    return (-k1 * 3 + k2 * 5 + 0x400) >= 1 ? 1 : -1;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004389c origin=model_output original=tisp_hldc_quadratic_func */
-/*
- * HLDC quadratic helper.  curve_x is the product of the two curve inputs; its
- * square is split into the Q32 word and the two bits above it, combined with
- * the four coefficients through signed and unsigned 64-bit products, and the
- * high/low words are folded back into one value (the 256 constant is part of
- * the low-word correction).  origin=model_output: the OEM function is a
- * 35-instruction inline HI/LO sequence and the recovered 3-instruction stub
- * did not reproduce it; this helper has no caller in the unit.
- */
-static int32_t tisp_hldc_quadratic_func(int32_t unsigned_x_coeff,
-                                       int32_t signed_x_coeff,
-                                       int32_t square_coeff,
-                                       int32_t square_scale,
-                                       int32_t x_a, int32_t x_b)
-{
-    int32_t curve_x = (int32_t)((uint32_t)x_a * (uint32_t)x_b);
-    int64_t square = (int64_t)curve_x * curve_x;
-    uint32_t square_word = (uint32_t)((uint64_t)square >> 30);
-    int32_t square_top = (int32_t)((uint64_t)square >> 62);
-    int64_t square_acc = (int64_t)square_scale * (int32_t)square_word +
-                         (int64_t)square_top * square_coeff;
-    uint64_t square_prod = (uint64_t)square_word * (uint32_t)square_coeff;
-    int32_t x_negative = (uint32_t)curve_x >> 31;
-    int64_t x_acc = (int64_t)signed_x_coeff * curve_x +
-                    (int64_t)x_negative * unsigned_x_coeff;
-    uint64_t x_prod = (uint64_t)(uint32_t)curve_x *
-                      (uint32_t)unsigned_x_coeff;
-    uint32_t square_high = (uint32_t)square_acc +
-                           (uint32_t)(square_prod >> 32);
-    uint32_t middle = (uint32_t)x_acc + (uint32_t)(x_prod >> 32);
-    uint32_t negated_low = 0U - (uint32_t)x_prod;
-    uint32_t borrow = negated_low != 0U;
-    uint32_t low_sum = (uint32_t)square_prod + negated_low;
-    uint32_t carry = low_sum < (uint32_t)square_prod;
-    uint32_t result = 256U - middle - borrow;
-
-    result += square_high + carry;
-    return (int32_t)result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043928 origin=fragment_seed original=tisp_hldc_calc_para */
-static int32_t tisp_hldc_calc_para(int32_t k1, int32_t k2, int32_t width,
-                            int32_t height, int32_t center_x,
-                            int32_t center_y, int32_t out[4])
-{
-    int32_t far_x = width - center_x - 1;
-    int32_t near_x = center_x - 1;
-    int32_t far_y = height - center_y - 1;
-    int32_t near_y = center_y - 1;
-    uint32_t radius_sq;
-    uint32_t scale;
-    uint64_t normalized;
-    uint64_t normalized_sq;
-    int64_t outer_value;
-    int64_t inner_value;
-    int64_t selected;
-
-    if (!out)
-        return -EINVAL;
-    if (far_y < near_y)
-        far_y = near_y;
-    if (far_x < near_x) {
-        int32_t tmp = far_x;
-
-        far_x = near_x;
-        near_x = tmp;
-    }
-
-    radius_sq = (uint32_t)(far_x * far_x + far_y * far_y);
-    if (!radius_sq)
-        return -EINVAL;
-    scale = 0x3fffffffU / radius_sq;
-
-    normalized = (uint64_t)radius_sq * scale;
-    normalized_sq = (normalized * normalized) >> 30;
-    outer_value = (1LL << 40) - (int64_t)k1 * normalized +
-                  (int64_t)k2 * normalized_sq;
-
-    normalized = (uint64_t)(near_x * near_x) * scale;
-    normalized_sq = (normalized * normalized) >> 30;
-    inner_value = (1LL << 40) - (int64_t)k1 * normalized +
-                  (int64_t)k2 * normalized_sq;
-    selected = outer_value >= inner_value ? outer_value : inner_value;
-    if (selected <= 0)
-        return -ERANGE;
-
-    out[0] = scale;
-    out[1] = (int32_t)div64_u64(1ULL << 51, (uint64_t)selected) - 5;
-    if (out[1] <= 0)
-        out[1] = 1;
-    out[2] = center_x - width / 2;
-    out[3] = center_y - height / 2;
-    return 2;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043b24 origin=fragment_seed original=tisp_hldc_par_refresh */
-static int32_t tisp_hldc_par_refresh(uint32_t ctx)
-{
-    tisp_hldc_con_par_cfg();
-    if (ctx == 1)
-        tisp_hldc_par_refresh_part_1();
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043b70 origin=model_output original=tisp_hldc_set_attr */
-static int32_t tisp_hldc_set_attr(int32_t ctx, const void *value)
-{
-    const uint8_t *attr = value;
-    int16_t k1;
-    int16_t k2;
-    int16_t dimensions[4];
-    int32_t full[4] = { 0 };
-    int32_t half[4] = { 0 };
-    int32_t validity;
-    int32_t result;
-
-    (void)ctx;
-    if (!attr)
-        return -EINVAL;
-    memcpy(dimensions, attr + 2, sizeof(dimensions));
-    tisp_hldc_strength_adjust_k(attr[0], &k1, &k2);
-    validity = tisp_hldc_para_validity_judge((uint16_t)k1, (uint16_t)k2);
-    if (validity < 0)
-        return validity;
-
-    result = tisp_hldc_calc_para((uint16_t)k1, (uint16_t)k2,
-                                  dimensions[0], dimensions[1],
-                                  dimensions[2], dimensions[3], full);
-    if (result < 0)
-        return result;
-    result = tisp_hldc_calc_para((uint16_t)k1, (uint16_t)k2,
-                                  dimensions[0] / 2, dimensions[1] / 2,
-                                  dimensions[2] / 2, dimensions[3] / 2,
-                                  half);
-    if (result < 0)
-        return result;
-
-    memcpy(hldc_attr_para, attr, 10);
-    hldc_con_par_array[2] = (uint16_t)k1;
-    hldc_con_par_array[3] = (uint16_t)k2;
-    hldc_con_par_array[4] = (uint16_t)k1;
-    hldc_con_par_array[5] = (uint16_t)k2;
-    hldc_con_par_array[6] = full[1];
-    hldc_con_par_array[7] = half[1];
-    hldc_con_par_array[8] = full[0];
-    hldc_con_par_array[9] = half[0];
-    hldc_con_par_array[10] = full[2];
-    hldc_con_par_array[11] = full[3];
-    hldc_con_par_array[12] = half[2];
-    hldc_con_par_array[13] = half[3];
-    tisp_hldc_con_par_cfg();
-    tisp_hldc_par_refresh_part_1();
-    return validity;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043d5c origin=fragment_seed original=tisp_hldc_get_attr */
-static int32_t tisp_hldc_get_attr(int32_t ctx, void *value)
-{
-    (void)ctx;
-    if (!value)
-        return -EINVAL;
-    memcpy(value, hldc_attr_para, 10);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043d90 origin=fragment_seed original=tiziano_hldc_params_refresh */
-static int32_t tiziano_hldc_params_refresh(void)
-{
-    memcpy(hldc_con_par_array,
-           tparams + T23_TPARAMS_ACTIVE_OFFSET + T23_TPARAMS_HLDC_OFFSET,
-           sizeof(hldc_con_par_array));
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043dc8 origin=fragment_seed original=tiziano_hldc_init */
-static int32_t tiziano_hldc_init(void)
-{
-    tiziano_hldc_params_refresh();
-    tisp_hldc_con_par_cfg();
-    tisp_hldc_par_refresh_part_1();
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043e10 origin=model_output original=tisp_hldc_param_array_get */
-/*
- * Copy the 18-word HLDC constraint array to user space.  The t23 stock
- * handler ignores the parameter id and only validates the two pointers.
- */
-static int32_t tisp_hldc_param_array_get(int32_t param_id, void *out_buf,
-					 int32_t *size_buf)
-{
-    (void)param_id;
-    if (!out_buf || !size_buf)
-        return -EINVAL;
-    memcpy(out_buf, hldc_con_par_array, sizeof(hldc_con_par_array));
-    *size_buf = sizeof(hldc_con_par_array);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043e58 origin=fragment_seed original=tisp_hldc_param_array_set */
-static int32_t tisp_hldc_param_array_set(int32_t ctx, const void *value)
-{
-    (void)ctx;
-    if (!value)
-        return -EINVAL;
-    memcpy(hldc_con_par_array, value, sizeof(hldc_con_par_array));
-    tisp_hldc_con_par_cfg();
-    tisp_hldc_par_refresh_part_1();
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043eb0 origin=fragment_seed original=tisp_set_sensor_integration_time */
 /* Long-exposure AE control words used by the integration-time setter. */
 struct t23_ae_integration_state {
@@ -52188,49 +45357,6 @@ struct t23_ae_point_position {
     uint32_t precision;
     uint32_t reserved_004;
 };
-
-static void tisp_set_sensor_integration_time(uint32_t integration_time)
-{
-    struct t23_ae_integration_state *ae =
-        (struct t23_ae_integration_state *)(void *)tisp_ae_ctrls;
-    struct t23_sensor_ctrl *sensor =
-        (struct t23_sensor_ctrl *)(void *)sensor_ctrl;
-    struct t23_ae_integration_regs *ae_reg =
-        (struct t23_ae_integration_regs *)(void *)&_ae_reg;
-    struct t23_ae_point_position *point =
-        (struct t23_ae_point_position *)(void *)_AePointPos;
-    struct t23_aelift_sensor_ctx sensor_ctx;
-    uint32_t allocated_time;
-    uint16_t device_time;
-
-    if (!ae->manual_gate) {
-        allocated_time = sensor->alloc_integration_time(integration_time,
-                                                        &sensor_ctx);
-        ae_reg->integration_time = allocated_time;
-
-        if (integration_time != allocated_time) {
-            uint32_t scaled;
-
-            scaled = fix_point_mult2_32(
-                point->precision, ae_reg->analog_gain,
-                (uintptr_t)integration_time << (point->precision & 0x1f));
-            scaled = fix_point_div_32(
-                point->precision, scaled,
-                (uintptr_t)allocated_time << (point->precision & 0x1f));
-            ae_reg->analog_gain = scaled;
-        }
-    } else {
-        allocated_time = sensor->alloc_integration_time(
-            ae->integration_time, &sensor_ctx);
-        ae_reg->integration_time = allocated_time;
-        ae->integration_time = allocated_time;
-    }
-
-    device_time = sensor_ctx.integration_time;
-    ((uint32_t (*)(uint32_t, uint32_t))(uintptr_t)
-        sensor->set_integration_time)(device_time, 0);
-    ae->integration_time = ae_reg->integration_time;
-}
 
 /* Slots used by the short-integration-time path in `tisp_ae_ctrls`. */
 struct t23_ae_control_view {
@@ -52253,78 +45379,7 @@ struct t23_ae_register_view {
 
 typedef uintptr_t (*t23_ae_callback_fn)(uintptr_t, uintptr_t);
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043fbc origin=fragment_seed original=tisp_set_sensor_integration_time_short */
-static int32_t tisp_set_sensor_integration_time_short(uint32_t integration_time)
-{
-    struct t23_ae_control_view *ae =
-        (struct t23_ae_control_view *)(void *)tisp_ae_ctrls;
-    struct t23_ae_register_view *ae_reg =
-        (struct t23_ae_register_view *)(void *)&_ae_reg;
-    uint32_t precision = *(uint32_t *)(void *)_AePointPos;
-    uint32_t callback_arg = 0;
-    uintptr_t callback_ret;
-
-    if (ae->gate != 0) {
-        uintptr_t callback_addr = ae->callback_slot;
-
-        callback_ret = ((t23_ae_callback_fn)callback_addr)(
-            callback_addr, (uintptr_t)&callback_arg);
-        ae_reg->callback_result = callback_ret;
-        ae->callback_slot = callback_ret;
-        ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, 0);
-        return 0;
-    }
-
-    callback_ret = ((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(
-        integration_time);
-    ae_reg->callback_result = callback_ret;
-
-    if ((uintptr_t)integration_time != callback_ret) {
-        uint32_t scaled = fix_point_mult2_32(precision,
-                                             ae_reg->exposure_q,
-                                             integration_time << precision);
-
-        scaled = fix_point_div_32(precision, scaled,
-                                  callback_ret << precision);
-        ae_reg->exposure_q = scaled;
-    }
-
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, 0);
-    ae->callback_slot = ae_reg->callback_result;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000440c4 origin=model_output original=tisp_set_sensor_analog_gain */
-/*
- * Convert the requested analogue gain (Q6) to the sensor's register code:
- * take the log2 in Q16, clamp it through the sensor's alloc_again callback,
- * convert the clipped log2 value back to linear Q16 and latch the callback's
- * 16-bit register code through set_again.
- */
-static uint32_t tisp_set_sensor_analog_gain(int32_t gain_q6)
-{
-	struct t23_sensor_ctrl *ctrl = (struct t23_sensor_ctrl *)&sensor_ctrl;
-	data_abc4c_fn alloc_again = (data_abc4c_fn)ctrl->alloc_again;
-	data_abc70_fn set_again = (data_abc70_fn)ctrl->set_again;
-	uint16_t gain_code = 0;
-	int32_t log_gain;
-	int32_t clipped_log_gain;
-	uint32_t linear_gain;
-
-	log_gain = tisp_log2_fixed_to_fixed(gain_q6 << 6, 16, 16);
-
-	/* alloc_again(log_gain << 6, &gain_code): the callback clamps the
-	 * log2 gain and returns it, storing its 16-bit register code. */
-	clipped_log_gain = alloc_again(log_gain << 6, (int16_t *)&gain_code);
-
-	linear_gain = tisp_math_exp2(clipped_log_gain, 16, 16);
-
-	/* set_again(gain_code, 0): the second word is the delay-slot zero. */
-	set_again(gain_code, 0);
-
-	return linear_gain >> 6;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044148 origin=fragment_seed original=tisp_set_sensor_analog_gain_short */
 static uint32_t tisp_set_sensor_analog_gain_short(uint32_t ctx)
 {
@@ -52341,27 +45396,6 @@ static uint32_t tisp_set_sensor_analog_gain_short(uint32_t ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000441cc origin=fragment_seed original=tisp_set_sensor_digital_gain_short */
-/*
- * Short-path sensor digital gain: convert the requested Q10 gain to log2 Q16,
- * clip it through the sensor's alloc_dgain callback, convert the clipped
- * value back to linear and latch the callback's 16-bit dgain register code
- * through set_dgain.  Returns the applied gain in Q10.
- */
-static uint32_t tisp_set_sensor_digital_gain_short(uint32_t gain)
-{
-    struct t23_sensor_ctrl *ctrl =
-        (struct t23_sensor_ctrl *)(void *)sensor_ctrl;
-    struct t23_aelift_sensor_ctx result = { 0 };
-    int32_t clipped_gain;
-    uint32_t exp_gain;
-
-    clipped_gain = ctrl->alloc_dgain(
-        tisp_log2_fixed_to_fixed(gain << 6, 16, 16), &result);
-    exp_gain = tisp_math_exp2(clipped_gain, 16, 16);
-    ctrl->set_dgain(result.dgain);
-    return exp_gain >> 6;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044260 origin=model_output original=JZ_Isp_Ae_Reg2par */
 /*
  * Unpack the AE statistics register block into the parameter image.
@@ -52370,141 +45404,6 @@ static uint32_t tisp_set_sensor_digital_gain_short(uint32_t gain)
  * Same layout as the T31 twin.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044378 origin=model_output original=JZ_Isp_Ae_Dg2reg */
-/*
- * Digital gain to register: scale both Q-format gain factors by dg_val,
- * pack each product with dg_val into one 32-bit AE gain register and
- * return the second register value.
- */
-static int32_t JZ_Isp_Ae_Dg2reg(int32_t precision, int32_t *regs,
-				int32_t dg_val, int32_t *gain_pair)
-{
-	int32_t product0 = fix_point_mult2_32(precision, gain_pair[0], dg_val);
-	int32_t product1 = fix_point_mult2_32(precision, gain_pair[1], dg_val);
-	int32_t reg1 = (product1 << 16) | dg_val;
-
-	regs[0] = (dg_val << 16) | product0;
-	regs[1] = reg1;
-	return reg1;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044828 origin=fragment_seed original=tisp_ae0_get_statistics */
-static int tisp_ae0_get_statistics(void *buffer, uint32_t flags)
-{
-    enum {
-        AE0_ZONE_WORDS = 225,
-        AE0_PLANE_G_BYTE = 1 * AE0_ZONE_WORDS * 4,
-        AE0_PLANE_B_BYTE = 2 * AE0_ZONE_WORDS * 4,
-        AE0_PLANE_EXTRA_BYTE = 3 * AE0_ZONE_WORDS * 4,
-        AE0_PLANE_DARK_BYTE = 4 * AE0_ZONE_WORDS * 4,
-        AE0_PLANE_BRIGHT_BYTE = 5 * AE0_ZONE_WORDS * 4,
-    };
-    /*
-     * AE0 packed-statistics unpacker.
-     *
-     * The recovered OEM code uses pointer-typed limits/masks and adds the
-     * IspAeStatic address to a uint32_t * (row_offset + dst_base); that
-     * scales dst_base by the word size, so the destination base is
-     * 4 * IspAeStatic and the row step is four words (240 bytes).  Keep the
-     * pointer types and arithmetic exactly as lifted; the stock machine code
-     * depends on them.  Plane byte offsets below are relative to the row
-     * start; the stores use +4 because dst_addr is advanced by one word
-     * before the first plane store.
-     */
-    uint32_t *cols_limit = flags >> 28;
-    uint32_t dst_base = (uint32_t)&IspAeStatic;
-    uint32_t rows_limit = (flags & 0xf000) >> 12;
-    uint32_t *plane_r_mask = 0x1fffff;
-    uint32_t *plane_b_mask = 0x7ffffc00;
-    uint32_t plane_bright_mask = 0x1ff000;
-    uint32_t row_stride = (uintptr_t)cols_limit << 4;
-    uint32_t *row_index = 0;
-    uint32_t row_bytes = 60;
-    uint32_t *row_offset;
-    uint32_t dst_addr;
-    uint32_t src_addr;
-    uint32_t zone_index;
-    uint32_t zone_seen;
-    uint32_t word0;
-    uint32_t word1;
-    uint32_t *green_hi;
-    uint32_t word0_hi;
-    uint32_t *value;
-
-    while (row_index != (uint32_t *)rows_limit) {
-        row_offset = (uint32_t *)(uintptr_t)((uintptr_t)row_index * row_bytes);
-        dst_addr = (uint32_t)(uintptr_t)(row_offset + dst_base);
-        src_addr = (uint32_t)buffer;
-        zone_index = 0;
-
-        while ((uint32_t *)zone_index != cols_limit) {
-            zone_seen = zone_index;
-            zone_index = zone_index + 1;
-            if ((uint32_t *)zone_seen == cols_limit) break;
-
-            word0 = *(uint32_t *)((char *)src_addr + 0);
-            *(uint32_t *)((char *)dst_addr + 0) =
-                word0 & (uintptr_t)plane_r_mask;
-
-            word1 = *(uint32_t *)((char *)src_addr + 4);
-            dst_addr = dst_addr + 4;
-            green_hi = (uint32_t *)(uintptr_t)((word1 & 0x3ff) << 11);
-
-            word0_hi = *(uint32_t *)((char *)src_addr + 0);
-            src_addr = src_addr + 16;
-            value = (uint32_t *)(uintptr_t)(word0_hi >> 21);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)green_hi |
-                                            (uintptr_t)value);
-            *(uint32_t *)((char *)dst_addr + (AE0_PLANE_G_BYTE - 4)) =
-                (uint32_t)(uintptr_t)value;
-
-            value = (uint32_t *)(uintptr_t)
-                *(uint32_t *)((char *)src_addr + -12);
-            value = (uint32_t *)(uintptr_t)
-                ((uintptr_t)value & (uintptr_t)plane_b_mask);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value >> 10);
-            *(uint32_t *)((char *)dst_addr + (AE0_PLANE_B_BYTE - 4)) =
-                (uint32_t)(uintptr_t)value;
-
-            value = (uint32_t *)(uintptr_t)
-                *(uint32_t *)((char *)src_addr + -8);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value & 0xfff);
-            green_hi = (uint32_t *)(uintptr_t)((uintptr_t)value << 1);
-            value = (uint32_t *)(uintptr_t)
-                *(uint32_t *)((char *)src_addr + -12);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value >> 31);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)green_hi |
-                                            (uintptr_t)value);
-            *(uint32_t *)((char *)dst_addr + (AE0_PLANE_DARK_BYTE - 4)) =
-                (uint32_t)(uintptr_t)value;
-
-            value = (uint32_t *)(uintptr_t)
-                *(uint32_t *)((char *)src_addr + -8);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value &
-                                            plane_bright_mask);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value >> 12);
-            *(uint32_t *)((char *)dst_addr + (AE0_PLANE_BRIGHT_BYTE - 4)) =
-                (uint32_t)(uintptr_t)value;
-
-            value = (uint32_t *)(uintptr_t)
-                *(uint32_t *)((char *)src_addr + -4);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value & 0x3fff);
-            green_hi = (uint32_t *)(uintptr_t)((uintptr_t)value << 7);
-            value = (uint32_t *)(uintptr_t)
-                *(uint32_t *)((char *)src_addr + -8);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)value >> 25);
-            value = (uint32_t *)(uintptr_t)((uintptr_t)green_hi |
-                                            (uintptr_t)value);
-            *(uint32_t *)((char *)dst_addr + (AE0_PLANE_EXTRA_BYTE - 4)) =
-                (uint32_t)(uintptr_t)value;
-        }
-
-        row_index = row_index + 1;
-        buffer = (void *)((char *)buffer + row_stride);
-    }
-
-    return (int)((uintptr_t)row_index * row_bytes);
-}
-
 /*
  * AE0 status-hold block: word 4 is the "AE stable hold" request raised by
  * the compensation and trigger paths (data_a0df0 in the T31 twin).
@@ -52540,34 +45439,6 @@ struct t23_tispinfo_ae0_stats {
 	uint32_t ae0_stats_base;  /* word 3: AE0 statistics ring */
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004491c origin=fragment_seed original=ae0_interrupt_static */
-int32_t ae0_interrupt_static(void)
-{
-    struct t23_tispinfo_ae0_stats *info = (void *)&tispinfo;
-    struct t23_ae0_flags *flags = (void *)(void *)IspAeFlag;
-    struct t23_ae0_tune_param *tune = (void *)(void *)IspAeTuneParam;
-    uint32_t bank_reg;
-    uint32_t bank_offset;
-
-    bank_reg = system_reg_read(0xa050);
-    bank_offset = (bank_reg << 8) & 0x3000;
-    private_dma_cache_sync(NULL,
-                           (void *)(uintptr_t)(bank_offset + info->ae0_stats_base),
-                           4096, DMA_BIDIRECTIONAL);
-    tisp_ae0_get_statistics(
-        (void *)(uintptr_t)(bank_offset + info->ae0_stats_base),
-        0xf001f001);
-
-    if (flags->stable_hold == 1) {
-        flags->stable_hold = 0;
-        if (tune->stat)
-            tune->stat->stable = 0;
-    }
-
-    frameNum = frameNum + 1;
-    return 1;
-}
-
 /*
  * AE1 zone statistics stored in IspAeStatic: five consecutive 225-word
  * planes (R, G, B, dark, bright).  A plane covers 15 banks of 15 zones; the
@@ -52593,40 +45464,6 @@ struct t23_ae1_stats_view {
 	uint32_t plane[T23_AE1_STAT_PLANES * T23_AE1_ZONES_PER_PLANE + 1];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000449d8 origin=model_output original=tisp_ae1_get_statistics */
-static int32_t tisp_ae1_get_statistics(uint32_t *packed, uint32_t flags)
-{
-	unsigned int zones = flags >> 28;
-	unsigned int banks = (flags >> 12) & 0xf;
-	struct t23_ae1_stats_view *stats =
-		(struct t23_ae1_stats_view *)(void *)IspAeStatic;
-	unsigned int bank, zone;
-
-	BUILD_BUG_ON(offsetof(struct t23_ae1_stats_view, plane) != 0x1d14);
-
-	for (bank = 0; bank < banks; bank++) {
-		const uint32_t *src = packed + bank * zones * 4;
-
-		for (zone = 0; zone < zones; zone++) {
-			const uint32_t *w = src + zone * 4;
-			unsigned int idx = bank * T23_AE1_WORDS_PER_BANK + zone + 1;
-
-			stats->plane[T23_AE1_STAT_R * T23_AE1_ZONES_PER_PLANE + idx] =
-				w[0] & 0x1fffff;
-			stats->plane[T23_AE1_STAT_G * T23_AE1_ZONES_PER_PLANE + idx] =
-				((w[1] & 0x3ff) << 11) | (w[0] >> 21);
-			stats->plane[T23_AE1_STAT_B * T23_AE1_ZONES_PER_PLANE + idx] =
-				(w[1] & 0x7ffffc00) >> 10;
-			stats->plane[T23_AE1_STAT_DARK * T23_AE1_ZONES_PER_PLANE + idx] =
-				((w[2] & 0xfff) << 1) | (w[1] >> 31);
-			stats->plane[T23_AE1_STAT_BRIGHT * T23_AE1_ZONES_PER_PLANE + idx] =
-				(w[2] & 0x1fff000) >> 12;
-		}
-	}
-
-	return banks * 0x3c;
-}
-
 /* 256-bin AE1 histogram stored in IspAeStatic right after the zone planes. */
 #define T23_AE1_HIST_BINS	256
 
@@ -52634,264 +45471,6 @@ struct t23_ae1_hist_view {
 	uint32_t zone_stats[0x2eac / sizeof(uint32_t)];
 	uint32_t hist[T23_AE1_HIST_BINS];	/* +0x2eac */
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044ab0 origin=fragment_seed original=tisp_ae1_get_hist */
-static void tisp_ae1_get_hist(const uint32_t *packed)
-{
-	struct t23_ae1_hist_view *stats =
-		(struct t23_ae1_hist_view *)(void *)IspAeStatic;
-	unsigned int bin;
-
-	BUILD_BUG_ON(offsetof(struct t23_ae1_hist_view, hist) != 0x2eac);
-
-	for (bin = 0; bin < T23_AE1_HIST_BINS; bin++)
-		stats->hist[bin] = packed[bin] & 0x1fffffU;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044af0 origin=fragment_seed original=tisp_ae0_get_hist */
-static int tisp_ae0_get_hist(void *buffer, int mode, int flag)
-{
-    uintptr_t ctx = (uintptr_t)buffer;
-    uint32_t *value = mode;
-    uint32_t *direction = flag;
-    uint32_t *loc_18 = 0;
-    uint32_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uintptr_t *sv1 = 0;
-    uintptr_t *sv4 = 0;
-    uint32_t *sv5 = 0;
-    uint32_t sv8 = 0;
-    uint32_t *tmp0 = 0;
-    uint32_t tmp1 = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
-
-    sv1 = 0x0;
-
-    tmp1 = ctx + 1024;
-    val0 = sv1;
-    sv4 = sv1;
-    tmp0 = 1;
-    val1 = val1 | 65535;
-
-tisp_ae0_get_hist0x4c:
-    if (value != tmp0) { goto tisp_ae0_get_hist0x84; }
-
-    result = *(uint32_t *)((char *)ctx + 0);
-    result = (uintptr_t)result & val1;
-    *(uint32_t *)((char *)val0 + 5400) = result;
-    result = *(uint32_t *)((char *)ctx + 4);
-    result = (uintptr_t)result & val1;
-
-    *(uint32_t *)((char *)val0 + 5404) = result;
-    if (direction != value) { goto tisp_ae0_get_hist0xa4; }
-
-    result = *(uint32_t *)((char *)ctx + 1024);
-    result = (uintptr_t)result & val1;
-    *(uint32_t *)((char *)val0 + 6424) = result;
-
-    result = *(uint32_t *)((char *)(ctx) + 1028);
-    goto tisp_ae0_get_hist0x9c;
-
-tisp_ae0_get_hist0x84:
-    /* asm: 44b74:	54c80008 	bnel	direction,tmp0,44b98 <tisp_ae0_get_hist+0xa8> */
-
-    ctx = ctx + 8;
-
-    result = *(uint32_t *)((char *)ctx + 0);
-    result = (uintptr_t)result & val1;
-    *(uint32_t *)((char *)val0 + 6424) = result;
-    result = *(uint32_t *)((char *)ctx + 4);
-
-tisp_ae0_get_hist0x9c:
-    result = (uintptr_t)result & val1;
-
-    *(uint32_t *)((char *)val0 + 6428) = result;
-
-tisp_ae0_get_hist0xa4:
-    ctx = ctx + 8;
-
-    val0 = val0 + 8;
-    if (ctx != tmp1) { goto tisp_ae0_get_hist0x4c; }
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ivdc_threshold_line, (void *)(uintptr_t)&IspAeStatic, 1024);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ivdc_threshold_line, (void *)(uintptr_t)&ivdc_threshold_line, 4);
-
-    ctx = *(uint8_t *)((char *)sv0 + 1044);
-    *(uint32_t *)((char *)sv0 + 1024) = 0;
-    *(uint32_t *)((char *)sv0 + 1028) = 0;
-    *(uint32_t *)((char *)sv0 + 1032) = 0;
-    *(uint32_t *)((char *)sv0 + 1036) = 0;
-    value = 0;
-    val0 = 0;
-    val1 = 0;
-
-tisp_ae0_get_hist0x10c:
-    direction = val1 < ctx;
-
-    sv1 = sv1 + 4;
-    if (LIFT_LIKELY(direction != 0)) {
-
-        value = *(uint32_t *)((char *)sv1 + 5396);
-        val1 = val1 + 1;
-        val0 = (uintptr_t)val0 + (uintptr_t)value;
-
-        value = 1;
-        goto tisp_ae0_get_hist0x10c;
-
-    }
-    /* asm: 44c1c:	54a00001 	bnezl	value,44c24 <tisp_ae0_get_hist+0x134> */
-
-    *(uint32_t *)((char *)sv0 + 1024) = val0;
-    val0 = *(uint32_t *)((char *)sv0 + 1024);
-    val1 = *(uint8_t *)((char *)sv0 + 1045);
-    direction = 0;
-    value = 0;
-
-tisp_ae0_get_hist0x144:
-    result = ctx < val1;
-
-    if (LIFT_LIKELY(result != 0)) {
-
-        direction = ctx << 2;
-        direction = (uintptr_t)sv4 + (uintptr_t)direction;
-
-        direction = *(uint32_t *)((char *)direction + 5400);
-        ctx = ctx + 1;
-        value = (uintptr_t)value + (uintptr_t)direction;
-
-        direction = 1;
-        goto tisp_ae0_get_hist0x144;
-
-    }
-    /* asm: 44c5c:	54c00001 	bnezl	direction,44c64 <tisp_ae0_get_hist+0x174> */
-
-    *(uint32_t *)((char *)sv0 + 1028) = value;
-    sv1 = *(uint32_t *)((char *)sv0 + 1028);
-    ctx = *(uint8_t *)((char *)sv0 + 1046);
-    val0 = (uintptr_t)val0 + (uintptr_t)sv1;
-    direction = 0;
-    value = 0;
-
-tisp_ae0_get_hist0x188:
-    result = val1 < ctx;
-
-    if (LIFT_LIKELY(result != 0)) {
-
-        direction = val1 << 2;
-        direction = (uintptr_t)sv4 + (uintptr_t)direction;
-
-        direction = *(uint32_t *)((char *)direction + 5400);
-        val1 = val1 + 1;
-        value = (uintptr_t)value + (uintptr_t)direction;
-
-        direction = 1;
-        goto tisp_ae0_get_hist0x188;
-
-    }
-    /* asm: 44ca0:	54c00001 	bnezl	direction,44ca8 <tisp_ae0_get_hist+0x1b8> */
-
-    *(uint32_t *)((char *)sv0 + 1032) = value;
-    sv1 = *(uint32_t *)((char *)sv0 + 1032);
-    val1 = *(uint8_t *)((char *)sv0 + 1047);
-    sv1 = (uintptr_t)val0 + (uintptr_t)sv1;
-    value = 0;
-    val0 = 0;
-
-tisp_ae0_get_hist0x1cc:
-    direction = ctx < val1;
-
-    if (LIFT_LIKELY(direction != 0)) {
-
-        value = ctx << 2;
-        value = (uintptr_t)sv4 + (uintptr_t)value;
-
-        value = *(uint32_t *)((char *)value + 5400);
-        ctx = ctx + 1;
-        val0 = (uintptr_t)val0 + (uintptr_t)value;
-
-        value = 1;
-        goto tisp_ae0_get_hist0x1cc;
-
-    }
-    /* asm: 44ce4:	54a00001 	bnezl	value,44cec <tisp_ae0_get_hist+0x1fc> */
-
-    *(uint32_t *)((char *)sv0 + 1036) = val0;
-    val0 = *(uint32_t *)((char *)sv0 + 1036);
-    value = 256;
-    val0 = (uintptr_t)sv1 + (uintptr_t)val0;
-    sv1 = 0;
-
-    do {
-        ctx = val1 << 2;
-        ctx = sv4 + ctx;
-
-        ctx = *(uint32_t *)((char *)ctx + 5400);
-        val1 = val1 + 1;
-
-        sv1 = sv1 + ctx;
-    } while (LIFT_UNLIKELY(val1 != value));
-
-    *(uint32_t *)((char *)sv0 + 1040) = sv1;
-    sv1 = (uintptr_t)val0 + (uintptr_t)sv1;
-
-    sv5 = (uintptr_t *)&ivdc_threshold_line;
-    if (LIFT_LIKELY(sv1 == 0)) {
-
-        val0 = 65535;
-
-        *(uint32_t *)((char *)sv0 + 1024) = val0;
-        *(uint32_t *)((char *)sv0 + 1028) = 0;
-        *(uint32_t *)((char *)sv0 + 1032) = 0;
-        *(uint32_t *)((char *)sv0 + 1036) = 0;
-
-        *(uint32_t *)((char *)sv0 + 1040) = 0;
-        goto tisp_ae0_get_hist0x2dc;
-
-    }
-    sv4 = sv0;
-    sv5 = sv5 - 2396;
-    value = (uint32_t *)&fix_point_mult2;
-    sv8 = (uintptr_t)&fix_point_div;
-
-    do {
-        loc_18 = value;
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2)(0, value, *(uint32_t *)((char *)(sv4) + 1028), 0);
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div)(0);
-
-        *(uint32_t *)((char *)sv4 + 1028) = val0;
-        sv4 = sv4 + 4;
-
-        value = loc_18;
-    } while (LIFT_UNLIKELY(sv4 != sv5));
-
-    val1 = *(uint32_t *)((char *)sv0 + 1040);
-    val0 = 65535;
-    val1 = val0 - val1;
-    ctx = *(uint32_t *)((char *)sv0 + 1032);
-    val0 = *(uint32_t *)((char *)sv0 + 1028);
-    val0 = val0 + ctx;
-    ctx = *(uint32_t *)((char *)sv0 + 1036);
-    val0 = val0 + ctx;
-    val0 = val1 - (uintptr_t)val0;
-    *(uint32_t *)((char *)sv0 + 1024) = val0;
-
-tisp_ae0_get_hist0x2dc:
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ivdc_threshold_line, (void *)(uintptr_t)&ivdc_threshold_line, 1024);
-
-    value = (uint32_t *)&ivdc_threshold_line;
-    ctx = (uintptr_t *)&ivdc_threshold_line;
-
-    direction = 20;
-    value = value - 1388;
-    ctx = ctx - 2440;
-
-    return memcpy((void *)(uintptr_t)ctx, (void *)(uintptr_t)value, direction);
-
-    return 0;
-}
 
 /*
  * The global tispinfo block (t23_aelift_init): word 3 is the AE0 statistics
@@ -52905,37 +45484,7 @@ struct t23_tispinfo_ae_rings {
     uint32_t ae0_hist_base;   /* word 6: AE0 histogram ring */
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044e28 origin=model_output original=ae0_interrupt_hist */
-int32_t ae0_interrupt_hist(void) {
-    struct t23_tispinfo_ae_rings *info = (void *)&tispinfo;
-    uint32_t bank_reg = system_reg_read(0xa050);
-    uint32_t bank_offset = (bank_reg & 3) << 11;
-    struct tisp_event_record event = { .event_id = 1 };
-
-    private_dma_cache_sync(NULL,
-                           (void *)(uintptr_t)(bank_offset + info->ae0_hist_base),
-                           0x800, DMA_BIDIRECTIONAL);
-
-    tisp_ae0_get_hist((void *)(uintptr_t)(bank_offset + info->ae0_hist_base),
-                      1, 1);
-
-    tisp_event_push(0, &event);
-
-    return 2;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044ec8 origin=fragment_seed original=tisp_ae_get_hist_custome */
-/*
- * GetAeHist: hand back the last AE histogram image (1024 bin words plus
- * the four bin thresholds and the node statistics, 1052 bytes) held in
- * tisp_ae_hist_last.  `buffer` is the caller's 1052-byte buffer.
- */
-static int32_t tisp_ae_get_hist_custome(uintptr_t buffer)
-{
-    memcpy((void *)buffer, tisp_ae_hist_last, T23X_AE_HIST_BYTES);
-    return 0;
-}
-
 /*
  * Fixed-point AWB weighting.  The T23 OEM code calls the math helpers through
  * narrowed function-pointer types: the first division explicitly supplies
@@ -52950,2315 +45499,8 @@ typedef int32_t (*t23_ae_log2_fn)(uint32_t value, uint32_t input_precision,
                                   uint32_t output_precision);
 typedef int32_t (*t23_ae_mult2_fn)(uint32_t q, uint32_t first, uint32_t second);
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044f38 origin=fragment_seed original=AePweightCalculate */
-static int32_t AePweightCalculate(uint32_t q, uint32_t ev, uint32_t ag, uint32_t dg)
-{
-    uint32_t ev_q;
-    uint32_t ag_q;
-    uint32_t point_pos;
-    int32_t result;
-
-    if (ev == 0)
-        return 0;
-
-    ev_q = ev << q;
-    ag_q = ag;
-    point_pos = q;
-    result = ((t23_ae_div1_fn)(uintptr_t)fix_point_div_32)(q);
-    result = ((t23_ae_log2_fn)(uintptr_t)tisp_log2_fixed_to_fixed)(
-        result, point_pos, point_pos & 255);
-    result = ((t23_ae_mult2_fn)(uintptr_t)fix_point_mult2_32)(
-        point_pos, ev_q, result);
-    ag_q = ag_q << point_pos;
-    return ((t23_ae_div4_fn)(uintptr_t)fix_point_div_32)(
-        point_pos, result, ag_q, dg);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044fe0 origin=fragment_seed original=ae0_weight_mean2 */
-static int32_t ae0_weight_mean2(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uint32_t arg6, uintptr_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uint32_t arg13, uint32_t arg14, uintptr_t arg15, uint32_t arg16, uint32_t arg17, uintptr_t arg18, uintptr_t arg19, uintptr_t arg20, uintptr_t arg21, uintptr_t arg22)
-{
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t *local_38 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
-    uint32_t local_78 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_80 = 0;
-    uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t local_94 = 0;
-    uint32_t local_9c = 0;
-    uint32_t local_a0 = 0;
-    uint32_t local_a4 = 0;
-    uint32_t local_a8 = 0;
-    uint32_t local_ac = 0;
-    uint32_t local_b0 = 0;
-    uint32_t local_b4 = 0;
-    uint32_t local_b8 = 0;
-    uint32_t local_bc = 0;
-    uint32_t local_c0 = 0;
-    uint32_t local_c4 = 0;
-    uint32_t local_c8 = 0;
-    uint32_t local_cc = 0;
-    uint32_t local_d0 = 0;
-    uint32_t local_d4 = 0;
-    uint32_t local_d8 = 0;
-    uint32_t local_dc = 0;
-    uint32_t local_e0 = 0;
-    uint32_t local_e4 = 0;
-    uint32_t local_e8 = 0;
-    uint32_t local_ec = 0;
-    uint32_t local_100 = 0;
-    uint32_t local_104 = 0;
-    uint32_t local_10c = 0;
-    uint32_t local_110 = 0;
-    uint32_t local_114 = 0;
-    uint32_t local_118 = 0;
-    uint32_t local_11c = 0;
-    uint32_t local_120 = 0;
-    uint32_t local_124 = 0;
-    uint32_t local_128 = 0;
-    uint32_t local_12c = 0;
-    uint32_t local_130 = 0;
-    uint32_t local_134 = 0;
-    uint32_t local_138 = 0;
-    uint32_t local_13c = 0;
-    uint32_t local_140 = 0;
-    uint32_t local_144 = 0;
-    uint32_t local_148 = 0;
-    uint32_t local_14c = 0;
-    uint32_t local_150 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t *t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t *t3 = 0;
-    uintptr_t *t4 = 0;
-    uintptr_t t5 = 0;
-    uintptr_t *t6 = 0;
-    uintptr_t t7 = 0;
-    uint32_t t8 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = local_100;
-    local_e4 = s7;
-    local_5c = v0;
-    v0 = local_104;
-    local_dc = s5;
-    local_60 = v0;
-    v0 = local_118;
-    s5 = local_114;
-    local_64 = v0;
-    v0 = local_11c;
-    local_d0 = s2;
-    local_68 = v0;
-    v0 = local_124;
-    local_cc = s1;
-    local_6c = v0;
-    v0 = local_128;
-    local_ec = ra;
-    local_70 = v0;
-    v0 = local_12c;
-    local_e8 = s8;
-    local_e0 = s6;
-    local_d8 = s4;
-    local_d4 = s3;
-    local_c8 = s0;
-    local_50 = a0;
-    local_54 = a1;
-
-    local_58 = a2;
-    v0 = local_130;
-    v1 = *(uint32_t *)((char *)((char *)&vic_err + 0xc));
-    v0 = local_134;
-    local_4c = v1;
-    s2 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    v0 = local_10c;
-    v1 = local_120;
-    local_44 = v0;
-    v0 = local_110;
-    v1 = *(uint32_t *)((char *)&ivdc_mem_line);
-    local_74 = v0;
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    local_7c = v1;
-    local_48 = v0;
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    v1 = local_48;
-    local_78 = v0;
-    v0 = *(uint32_t *)((char *)((char *)&vic_err + 0x8));
-    v1 = v1 << 2;
-    local_80 = v1;
-    v1 = v0 + 1;
-    local_8c = v1;
-    v1 = (uintptr_t)&AePweightCalculate;
-    v1 = local_4c;
-    local_38 = 0;
-    v1 = v1 - 1;
-
-    v0 = v1 - (uintptr_t)v0;
-
-    local_34 = 0;
-    local_30 = 0;
-    local_2c = 0;
-    local_28 = 0;
-    local_24 = 0;
-    local_20 = 0;
-    local_1c = 0;
-    local_18 = 0;
-    local_94 = v0;
-    v0 = (uintptr_t *)&fix_point_mult2_32;
-    s1 = 0;
-    s7 = 0;
-
-ae0_weight_mean20x12c:
-    v0 = local_78;
-
-    int _bc_s7_6 = s7 == v0;
-    v0 = local_64;
-    if (_bc_s7_6) { goto ae0_weight_mean20x438; }
-
-    t6 = s5 + 16;
-    t7 = (uintptr_t)v0 + (uintptr_t)s1;
-
-    v0 = local_50;
-    t8 = 0;
-    t0 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_54;
-    v1 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_58;
-    s8 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_44;
-    t5 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_70;
-    t4 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_6c;
-    t3 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_60;
-    t2 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = local_5c;
-    t1 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = s7 << 2;
-    v0 = (uintptr_t)s5 + (uintptr_t)v0;
-    local_88 = v0;
-
-ae0_weight_mean20x190:
-    v0 = local_48;
-
-    int _bc_t8_10 = t8 == v0;
-    v0 = local_88;
-    if (_bc_t8_10) { goto ae0_weight_mean20x428; }
-
-    a1 = *(uint32_t *)((char *)v1 + 0);
-    s0 = *(uint32_t *)((char *)v0 + 76);
-    v0 = *(uint32_t *)((char *)t6 + 0);
-    a0 = *(uint32_t *)((char *)t0 + 0);
-    v0 = (uintptr_t)s0 * (uintptr_t)v0;
-    a0 = a0 + a1;
-    a1 = *(uint32_t *)((char *)s8 + 0);
-    a2 = local_148;
-    a0 = a0 + a1;
-
-    /* asm: 451a0:	0082001b 	divu	zero,a0,v0 */
-
-    /* asm: 451a4:	00002812 	mflo	a1 */
-
-    *(uint32_t *)((char *)t5 + 0) = a1;
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    a1 = a2 + a1;
-    a2 = local_148;
-    *(uint32_t *)((char *)a2 + 0) = a1;
-    a2 = local_2c;
-    a1 = *(uint32_t *)((char *)t4 + 0);
-
-    /* asm: 451c4:	00c00013 	mtlo	a2 */
-
-    /* asm: 451c8:	70850000 	madd	a0,a1 */
-
-    s0 = *(uint32_t *)((char *)t2 + 0);
-    s4 = *(uint32_t *)((char *)s8 + 0);
-    local_2c = a2;
-    a2 = local_30;
-
-    /* asm: 451e0:	00c00013 	mtlo	a2 */
-
-    /* asm: 451e4:	70450000 	madd	v0,a1 */
-
-    a2 = local_34;
-
-    /* asm: 451f0:	00c00013 	mtlo	a2 */
-
-    local_30 = a1;
-    a1 = *(uint32_t *)((char *)t3 + 0);
-
-    /* asm: 451fc:	70850000 	madd	a0,a1 */
-
-    /* asm: 45200:	00002012 	mflo	a0 */
-
-    local_34 = a0;
-    a0 = local_38;
-
-    /* asm: 4520c:	00800013 	mtlo	a0 */
-
-    /* asm: 45210:	70450000 	madd	v0,a1 */
-
-    a1 = local_138;
-    v0 = (uintptr_t)v0 - (uintptr_t)s0;
-    local_38 = a0;
-    a0 = local_13c;
-    t9 = (uintptr_t)s0 * a0;
-    a0 = *(uint32_t *)((char *)t1 + 0);
-    a1 = a0 * a1;
-    s0 = v0 - a0;
-    a0 = local_13c;
-    v0 = *(uint32_t *)((char *)t0 + 0);
-    a0 = local_138;
-    s4 = *(uint32_t *)((char *)v1 + 0);
-
-    /* asm: 4524c:	70820000 	madd	a0,v0 */
-
-    s3 = t9 + a1;
-    s3 = (uintptr_t)s3 + (uintptr_t)s0;
-    v0 = (uintptr_t)v0 + (uintptr_t)s4;
-
-    local_84 = v0;
-    v0 = local_18;
-    local_c4 = t9;
-    v0 = v0 + t9;
-    local_18 = v0;
-    v0 = local_1c;
-    v0 = v0 + a1;
-    local_1c = v0;
-    v0 = local_20;
-    v0 = (uintptr_t)v0 + (uintptr_t)s3;
-    local_20 = v0;
-    v0 = local_68;
-    a0 = *(uint32_t *)((char *)v0 + 36);
-
-    v0 = 1;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        a0 = local_7c;
-
-        a3 = local_8c;
-        if (a0 == v0) { goto ae0_weight_mean20x3c0; }
-
-        local_c0 = t1;
-        local_bc = t2;
-        local_b8 = t3;
-        local_b4 = t4;
-        local_b0 = t5;
-        local_ac = v1;
-        local_a8 = t0;
-        local_a4 = t7;
-        local_a0 = t6;
-        local_9c = t8;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)AePweightCalculate)(s2);
-
-        s6 = v0;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)AePweightCalculate)(s2, s0, s3, local_94);
-
-        s0 = v0;
-        t9 = local_c4;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)AePweightCalculate)(s2, local_c4, s3, 256 - local_4c);
-
-        s6 = (uintptr_t)s6 + (uintptr_t)s0;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s2, (uintptr_t)s6 + (uintptr_t)v0, (uintptr_t)s6 + (uintptr_t)v0);
-
-        v0 = (uintptr_t)v0 >> (uintptr_t)s2;
-        v0 = (uintptr_t)v0 >> 2;
-
-        t1 = local_c0;
-        t2 = local_bc;
-        t3 = local_b8;
-        t4 = local_b4;
-        t5 = local_b0;
-        v1 = local_ac;
-        t0 = local_a8;
-        t7 = local_a4;
-        t6 = local_a0;
-        t8 = local_9c;
-        v0 = v0 + 1;
-
-    }
-ae0_weight_mean20x3c0:
-    a0 = *(uint32_t *)((char *)t7 + 0);
-    a1 = local_84;
-    t8 = t8 + 1;
-    s4 = a1 * a0;
-    a1 = local_24;
-    t7 = t7 + 4;
-
-    /* asm: 453b8:	00a00013 	mtlo	a1 */
-
-    /* asm: 453bc:	72820000 	madd	s4,v0 */
-
-    t6 = t6 + 4;
-    s3 = (uintptr_t)s3 * a0;
-
-    a0 = local_28;
-    local_24 = a1;
-
-    /* asm: 453d4:	00800013 	mtlo	a0 */
-
-    /* asm: 453d8:	72620000 	madd	s3,v0 */
-
-    t0 = t0 + 4;
-    v1 = v1 + 4;
-
-    local_28 = v0;
-    s8 = s8 + 4;
-    t5 = t5 + 4;
-    t4 = t4 + 4;
-    t3 = t3 + 4;
-    t2 = t2 + 4;
-
-    t1 = t1 + 4;
-    goto ae0_weight_mean20x190;
-
-ae0_weight_mean20x428:
-    v0 = local_80;
-    s7 = s7 + 1;
-
-    s1 = (uintptr_t)s1 + (uintptr_t)v0;
-    goto ae0_weight_mean20x12c;
-
-ae0_weight_mean20x438:
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)local_74, (void *)(uintptr_t)local_44, 900);
-
-    v0 = local_2c;
-    v1 = local_30;
-    s1 = (int32_t *)&fix_point_div_32;
-
-    /* asm: 4543c:	0043001b 	divu	zero,v0,v1 */
-
-    v0 = local_14c;
-    a0 = s2;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = local_34;
-    v1 = local_38;
-
-    *(uint32_t *)((char *)local_150 + 0) = v1;
-    *(uint32_t *)((char *)local_140 + 0) = local_24;
-    s0 = local_20 << (uintptr_t)s2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_32)(a0);
-
-    *(uint32_t *)((char *)local_144 + 0) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s2, local_1c << (uintptr_t)s2, (uintptr_t)s0);
-
-    v1 = local_144;
-    *(uint32_t *)((char *)v1 + 4) = v0;
-    ra = local_ec;
-    s8 = local_e8;
-    s7 = local_e4;
-    s6 = local_e0;
-    s5 = local_dc;
-    s4 = local_d8;
-    s3 = local_d4;
-    s2 = local_d0;
-    s1 = local_cc;
-    s0 = local_c8;
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000454f8 origin=model_output original=tisp_ae_tune */
-/*
- * Fold the two measured AE ratios into the down/up interpolation steps.
- * Each ratio is clamped so that ratio + step stays within one, then squared
- * by fix_point_mult3_32 and scaled: step += steps * ratio^2 / 128.
- *
- * ratios:  [0] = down ratio, [1] = up ratio
- * step_dn: rounded down-step accumulator (updated in place)
- * step_up: rounded up-step accumulator (updated in place)
- * steps:   step count before the Q-format shift
- * q:       Q-format precision and shift count
- * one:     unity in the same Q format
- */
-static int32_t tisp_ae_tune(int32_t *ratios, int32_t *step_dn, int32_t *step_up,
-			    int32_t steps, int32_t q, int32_t one)
-{
-	int32_t ratio_dn = ratios[0];
-	int32_t ratio_up = ratios[1];
-	int32_t dn = *step_dn;
-	int32_t up = *step_up;
-	int32_t steps_q = steps << (q & 0x1f);
-	int32_t div128;
-	int32_t result;
-
-	if ((uint32_t)one < (uint32_t)ratio_dn + (uint32_t)dn)
-		ratio_dn = one - dn;
-	if ((uint32_t)one < (uint32_t)ratio_up + (uint32_t)up)
-		ratio_up = one - up;
-
-	div128 = 128 << (q & 0x1f);
-
-	*step_dn = dn + fix_point_div_32(q,
-			fix_point_mult3_32(q, steps_q, ratio_dn), div128);
-
-	/* Reload step_up: the stock code rereads it after the first update. */
-	result = *step_up + fix_point_div_32(q,
-			fix_point_mult3_32(q, steps_q, ratio_up), div128);
-	*step_up = result;
-
-	return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004560c origin=model_output original=tisp_ae_target */
-/*
- * Interpolate the AE brightness target for the current exposure value.
- * Mirrors the T31 twin's tisp_ae_target_ex() (tx_isp_tuning.c), but takes the
- * 10-entry EV threshold list and the matching target list as arguments.
- *
- * cur_ev_q: current exposure value in Q format
- * q:        Q-format shift
- */
-static int32_t tisp_ae_target(uint32_t cur_ev_q, const uint32_t *ev_list,
-                              const uint32_t *at_list, uint32_t q)
-{
-    uint32_t cur_ev = cur_ev_q >> (q & 31);
-    uint32_t x0, x1, y0, y1, dx, num;
-    int i, idx = 0;
-
-    /* Below the first threshold / above the last one: clamp to the table end. */
-    if (cur_ev <= ev_list[0])
-        return at_list[0];
-    if (cur_ev >= ev_list[9])
-        return at_list[9];
-
-    /* Find the EV interval [ev_list[i], ev_list[i + 1]] bracketing cur_ev. */
-    for (i = 0; i < 9; i++) {
-        if (cur_ev >= ev_list[i] && cur_ev <= ev_list[i + 1]) {
-            idx = i;
-            break;
-        }
-        if (cur_ev < ev_list[i])
-            idx = i;
-    }
-
-    x0 = ev_list[idx];
-    x1 = ev_list[idx + 1];
-    y0 = at_list[idx];
-    y1 = at_list[idx + 1];
-
-    if (x1 == x0)
-        return y0;
-
-    dx = (x1 > x0) ? (x1 - x0) : (x0 - x1);
-    num = (cur_ev > x0) ? (cur_ev - x0) : 0;
-
-    /* Linear interpolation along the rising or falling target curve. */
-    if (y1 >= y0)
-        return y0 + (y1 - y0) * num / dx;
-    else
-        return y0 - (y0 - y1) * num / dx;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000457e0 origin=fragment_seed original=ae0_tune2 */
-static int64_t ae0_tune2(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uintptr_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uintptr_t arg13, uintptr_t arg14, uintptr_t arg15, uintptr_t arg16, uintptr_t arg17, uintptr_t arg18, uintptr_t arg19, uintptr_t arg20, uintptr_t arg21, uintptr_t arg22, uintptr_t arg23, uintptr_t arg24, uint32_t arg25, uintptr_t arg26, uint32_t arg27, uint32_t arg28, uint32_t arg29, uint32_t arg30, uint32_t arg31, uint32_t arg32)
-{
-    uint32_t local_20 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
-    uint32_t local_78 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_80 = 0;
-    uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t local_90 = 0;
-    uint32_t local_94 = 0;
-    uint32_t local_98 = 0;
-    uint32_t local_9c = 0;
-    uint32_t local_a0 = 0;
-    uint32_t local_a4 = 0;
-    uint32_t local_a8 = 0;
-    uint32_t local_ac = 0;
-    uint32_t local_b0 = 0;
-    uint32_t local_b4 = 0;
-    uint32_t local_b8 = 0;
-    uint32_t local_bc = 0;
-    uint32_t local_c0 = 0;
-    uint32_t local_c4 = 0;
-    uint32_t local_c8 = 0;
-    uint32_t local_d0 = 0;
-    uint32_t local_d4 = 0;
-    uint32_t local_d8 = 0;
-    uint32_t local_dc = 0;
-    uint32_t local_e0 = 0;
-    uint32_t local_e4 = 0;
-    uint32_t local_e8 = 0;
-    uint32_t local_ec = 0;
-    uint32_t local_f0 = 0;
-    uint32_t local_f4 = 0;
-    uint32_t local_f8 = 0;
-    uint32_t local_fc = 0;
-    uint32_t local_100 = 0;
-    uint32_t local_104 = 0;
-    uint32_t local_108 = 0;
-    uint32_t local_10c = 0;
-    uint32_t local_110 = 0;
-    uint32_t local_114 = 0;
-    uint32_t local_118 = 0;
-    uint32_t local_11c = 0;
-    uint32_t local_120 = 0;
-    uint32_t local_128 = 0;
-    uint32_t local_12c = 0;
-    uint32_t local_130 = 0;
-    uint32_t local_134 = 0;
-    uint32_t local_138 = 0;
-    uint32_t local_13c = 0;
-    uint32_t local_140 = 0;
-    uint32_t local_144 = 0;
-    uint32_t local_148 = 0;
-    uint32_t local_14c = 0;
-    uint32_t local_160 = 0;
-    uint32_t local_164 = 0;
-    uint32_t local_168 = 0;
-    uint32_t local_16c = 0;
-    uint32_t local_170 = 0;
-    uint32_t local_174 = 0;
-    uint32_t local_178 = 0;
-    uint32_t local_17c = 0;
-    uint32_t local_184 = 0;
-    uint32_t local_188 = 0;
-    uint32_t local_18c = 0;
-    uint32_t local_194 = 0;
-    uint32_t local_198 = 0;
-    uint32_t local_19c = 0;
-    uint32_t local_1a0 = 0;
-    uint32_t local_1a4 = 0;
-    uint32_t local_1ac = 0;
-    uint32_t local_1b0 = 0;
-    uint32_t local_1b8 = 0;
-    uint32_t local_1bc = 0;
-    uint32_t local_1c0 = 0;
-    uint32_t local_1c8 = 0;
-    uint32_t local_1ec = 0;
-    uint32_t local_1f0 = 0;
-    uint32_t local_1f4 = 0;
-    uint32_t local_1f8 = 0;
-    uint32_t local_1fc = 0;
-    uint32_t local_200 = 0;
-    uint32_t local_204 = 0;
-    uint32_t local_208 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *s5 = 0;
-    uintptr_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t *t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t *t3 = 0;
-    uintptr_t *t4 = 0;
-    uint32_t t5 = 0;
-    uint32_t *t6 = 0;
-    uint32_t t7 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    local_120 = a2;
-    a2 = local_168;
-    v0 = local_17c;
-    local_b4 = a2;
-    a2 = local_16c;
-    local_14c = ra;
-    local_148 = s8;
-    local_144 = s7;
-    local_140 = s6;
-    local_13c = s5;
-    local_138 = s4;
-    local_134 = s3;
-    local_130 = s2;
-    local_12c = s1;
-    local_128 = s0;
-    t6 = local_160;
-    local_78 = a2;
-    a3 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    a2 = local_174;
-    s5 = a0;
-    v1 = local_188;
-    local_11c = t6;
-    a0 = local_164;
-    a1 = local_184;
-    local_b0 = a2;
-    s6 = local_170;
-
-    a2 = local_178;
-    local_74 = a3;
-    a3 = *(uint32_t *)((char *)&ivdc_mem_line);
-    t1 = local_198;
-    local_70 = a3;
-    a3 = *(uint32_t *)((char *)&direct_mode);
-    t4 = local_19c;
-    local_d0 = a3;
-    a3 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    v0 = *(uint32_t *)((char *)&gpio_info);
-    local_118 = t1;
-    local_e0 = v0;
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    local_114 = t4;
-    local_d4 = v0;
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    local_d8 = a3;
-    local_e8 = v0;
-    v0 = *(uint32_t *)((char *)&direct_mode);
-    s4 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    local_ec = v0;
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    t5 = (uintptr_t)&__ashldi3;
-    local_f0 = v0;
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    local_8c = v0;
-    v0 = *(uint32_t *)((char *)&direct_mode);
-    a1 = 0;
-    local_f4 = v0;
-
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    local_f8 = v0;
-    v0 = local_18c;
-    s0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    v0 = local_194;
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    local_a8 = v0;
-    t3 = local_1a0;
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    t2 = local_1a4;
-    local_a0 = v0;
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    local_110 = t3;
-    local_b8 = v0;
-    v0 = *(uint32_t *)((char *)&direct_mode);
-    local_c0 = t2;
-    local_fc = v0;
-    v0 = local_1ac;
-    s2 = *(uint32_t *)((char *)s5 + 8);
-    s3 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    v0 = local_1b0;
-    a2 = s0;
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    local_7c = v0;
-    v0 = local_1b8;
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    local_84 = v0;
-    v0 = local_1bc;
-    s1 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    v0 = local_1c0;
-
-    s7 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    v0 = local_1c8;
-    s8 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    local_c4 = v0;
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    local_c8 = v0;
-    v0 = *(uint32_t *)((char *)&direct_mode);
-    v0 = local_78;
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    a0 = local_c4;
-    local_80 = v0;
-    v0 = local_78;
-    local_90 = t5;
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    local_9c = v0;
-    v0 = local_78;
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    local_94 = v0;
-    v0 = local_78;
-    v0 = *(uint32_t *)((char *)&gpio_info);
-
-    local_98 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__ashldi3)(a0);
-
-    local_88 = (uintptr_t)&fix_point_mult3_64;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult3_64)(s0, &fix_point_mult3_64, local_c8, 0);
-
-    local_a4 = v0;
-    v0 = *(uint32_t *)((char *)s5 + 28);
-    t5 = local_90;
-    local_100 = v0;
-    v0 = *(uint32_t *)((char *)s5 + 32);
-    a1 = local_88;
-    local_104 = v0;
-    v0 = *(uint32_t *)((char *)s5 + 0);
-    t7 = local_120;
-    local_108 = v0;
-    v0 = *(uint32_t *)((char *)s5 + 4);
-    t6 = local_11c;
-    t1 = local_118;
-    t4 = local_114;
-    t3 = local_110;
-    t2 = local_c0;
-    local_ac = v1;
-    local_10c = v0;
-    s5 = t5;
-    v0 = 0;
-    local_bc = a1;
-    v1 = 40;
-
-    do {
-        a1 = t7 + (uintptr_t)v0;
-
-        a1 = *(uint32_t *)((char *)a1 + 0);
-        a0 = (uintptr_t *)&local_48;
-        a0 = a0 + (uintptr_t)v0;
-        *(uint32_t *)((char *)a0 + 0) = a1;
-        a1 = (uintptr_t)t6 + (uintptr_t)v0;
-        a0 = (uintptr_t *)&local_20;
-        a1 = *(uint32_t *)((char *)a1 + 0);
-        a0 = a0 + (uintptr_t)v0;
-        v0 = v0 + 4;
-
-        *(uint32_t *)((char *)a0 + 0) = a1;
-    } while (LIFT_UNLIKELY(v0 != v1));
-
-    a0 = *(uint32_t *)((char *)t1 + 0);
-    v1 = 1;
-
-    v0 = 0;
-    if (a0 != v1) { goto ae0_tune20x320; }
-
-    a1 = (uint32_t *)&local_48;
-    a0 = (uintptr_t *)&local_20;
-    t5 = t2 + 40;
-    a3 = 1;
-
-    do {
-        v1 = *(uint32_t *)((char *)a0 + 0);
-        v0 = *(uint32_t *)((char *)t1 + 4);
-        a2 = *(uint32_t *)((char *)a1 + 0);
-        t6 = *(uint32_t *)((char *)t1 + 8);
-        a2 = (uintptr_t)v0 * a2;
-        v0 = (uintptr_t)v0 * v1;
-        a2 = a2 >> 7;
-        v1 = (uintptr_t)v0 >> 7;
-        v0 = *(uint32_t *)((char *)t2 + 0);
-        *(uint32_t *)((char *)a1 + 0) = a2;
-        v0 = (uintptr_t)v0 * (uintptr_t)t6;
-        v0 = v1 * (uintptr_t)v0;
-        v0 = (uintptr_t)v0 >> 14;
-
-        *(uint32_t *)((char *)a0 + 0) = v0;
-        if (LIFT_LIKELY(a2 == 0)) {
-
-            *(uint32_t *)((char *)a1 + 0) = a3;
-
-        }
-        /* asm: 45ac4:	50400001 	beqzl	v0,45acc <ae0_tune2+0x2ec> */
-
-        *(uint32_t *)((char *)a0 + 0) = a3;
-        v0 = *(uint32_t *)((char *)a1 + 0);
-        t2 = t2 + 4;
-        *(uint32_t *)((char *)t4 + 0) = v0;
-        v0 = *(uint32_t *)((char *)a0 + 0);
-        a1 = a1 + 4;
-        *(uint32_t *)((char *)t3 + 0) = v0;
-        a0 = a0 + 4;
-        t4 = t4 + 4;
-
-        t3 = t3 + 4;
-    } while (LIFT_UNLIKELY(t2 != t5));
-
-    v0 = s6 + 4;
-
-ae0_tune20x318:
-    v1 = s6 + 60;
-    goto ae0_tune20x35c;
-
-ae0_tune20x320:
-    v1 = 40;
-
-    do {
-        a1 = (uint32_t *)&local_48;
-        a1 = a1 + (uintptr_t)v0;
-
-        a1 = *(uint32_t *)((char *)a1 + 0);
-        a0 = (uintptr_t)t4 + (uintptr_t)v0;
-        *(uint32_t *)((char *)a0 + 0) = a1;
-        a1 = (uint32_t *)&local_20;
-        a1 = a1 + (uintptr_t)v0;
-        a1 = *(uint32_t *)((char *)a1 + 0);
-        a0 = (uintptr_t)t3 + (uintptr_t)v0;
-        v0 = v0 + 4;
-
-        *(uint32_t *)((char *)a0 + 0) = a1;
-    } while (LIFT_UNLIKELY(v0 != v1));
-
-    v0 = s6 + 4;
-    goto ae0_tune20x318;
-
-ae0_tune20x35c:
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = v0 + 4;
-
-    *(uint32_t *)((char *)v0 + -8) = a0;
-    if (v0 != v1) { goto ae0_tune20x35c; }
-
-    v0 = local_1ec;
-    a0 = 1;
-    *(uint32_t *)((char *)s6 + 56) = v0;
-    v0 = (uintptr_t *)&sclk_name;
-    v1 = *(uint32_t *)((char *)((char *)&tparams + 0x32bc));
-
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-    if (v1 != a0) { goto ae0_tune20x39c; }
-
-    a0 = local_9c;
-
-    int _bc_a0_32 = a0 == v1;
-    *(uint32_t *)((char *)v0 + -3516) = v1;
-    if (_bc_a0_32) { goto ae0_tune20x3a8; }
-
-ae0_tune20x394:
-    v0 = local_1ec;
-    goto ae0_tune20x408;
-
-ae0_tune20x39c:
-    a1 = local_9c;
-
-    int _bc_a1_35 = a1 != a0;
-    a0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3516);
-    if (_bc_a1_35) { goto ae0_tune20x3b0; }
-
-ae0_tune20x3a8:
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3516) = 0;
-    a0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3516);
-
-ae0_tune20x3b0:
-    v0 = 1;
-
-    int _bc_a0_38 = a0 == v0;
-    a0 = s2 < 16;
-    if (_bc_a0_38) { goto ae0_tune20x394; }
-
-    /* asm: 45b9c:	50800002 	beqzl	a0,45ba8 <ae0_tune2+0x3c8> */
-
-    s2 = 15;
-    if (s2 == 0) { s2 = v0; }
-    v0 = 15;
-    v0 = (uintptr_t)v0 - (uintptr_t)s2;
-    a0 = (uintptr_t)v0 << 2;
-    s6 = s6 + a0;
-    a1 = 0;
-    a0 = 0;
-    a2 = 15;
-
-    do {
-        a3 = *(uint32_t *)((char *)s6 + 0);
-        v0 = v0 + 1;
-        t0 = (uintptr_t)v0 * a3;
-        a1 = a1 + (uintptr_t)v0;
-        a0 = t0 + a0;
-
-        s6 = s6 + 4;
-    } while (LIFT_UNLIKELY(v0 != a2));
-
-    /* asm: 45be0:	0085001b 	divu	zero,a0,a1 */
-
-    /* asm: 45be4:	00001012 	mflo	v0 */
-
-ae0_tune20x408:
-    local_88 = v0;
-    a0 = local_88;
-    v0 = 1;
-    s6 = (uintptr_t *)&sclk_name;
-    local_88 = a0;
-
-    s6 = (uintptr_t *)((char *)&tparams + 0x32bc);
-    if (LIFT_LIKELY(v1 == v0)) {
-
-        v0 = (uintptr_t *)&ae_ev_init_en;
-
-        a0 = *(uint32_t *)((char *)((char *)&ae_ev_init_en));
-
-        int _bc_a0_49 = a0 != v1;
-        a0 = local_a4;
-        if (LIFT_LIKELY(!_bc_a0_49)) {
-
-            v1 = (uintptr_t)&ae_ev_init_strict;
-            v1 = *(uint32_t *)((char *)((char *)&ae_ev_init_strict));
-            local_ac = 0;
-            v1 = v1 << (uintptr_t)s0;
-            local_a4 = v1;
-            *(uint32_t *)((char *)s6 + 28) = 0;
-            *(uint32_t *)((char *)((char *)&ae_ev_init_en)) = 0;
-            a0 = local_a4;
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_target)(a0);
-
-        local_80 = v0;
-
-    }
-    s2 = local_88 << (uintptr_t)s0;
-    local_90 = (uintptr_t)&fix_point_div_32;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s0, local_80 << (uintptr_t)s0, local_88 << (uintptr_t)s0);
-
-    local_110 = v0;
-    local_c0 = (uintptr_t)&fix_point_mult2_64;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_64)(s0, &fix_point_mult2_64, local_a4, local_ac);
-
-    a0 = local_9c;
-    v1 = 1;
-
-    t2 = local_110;
-    if (LIFT_LIKELY(a0 == v1)) {
-
-        s4 = t2 < s4;
-
-        v1 = local_78;
-        if (LIFT_LIKELY(s4 != 0)) {
-
-            v1 = local_8c;
-            v1 = v1 < t2;
-
-            /* asm: 45cc8:	54600004 	bnezl	v1,45cdc <ae0_tune2+0x4fc> */
-
-            v0 = local_78;
-            v1 = local_78;
-
-        }
-        *(uint32_t *)((char *)v1 + 4) = 0;
-        goto ae0_tune20x524;
-
-        v1 = local_1ec;
-        s2 = local_a4;
-        *(uint32_t *)((char *)v0 + 8) = v1;
-        v0 = 1;
-        s4 = local_ac;
-
-        local_8c = v0;
-        goto ae0_tune20xa60;
-
-    }
-    v1 = local_9c;
-
-    /* asm: 45cfc:	54600148 	bnezl	v1,46220 <ae0_tune2+0xa40> */
-
-    v0 = local_9c;
-
-ae0_tune20x524:
-    a0 = local_f4;
-    v1 = local_80;
-    v1 = v1 - a0;
-    a0 = local_88;
-    v1 = a0 < v1;
-
-    /* asm: 45d18:	54600013 	bnezl	v1,45d68 <ae0_tune2+0x588> */
-
-    local_8c = 0;
-    a0 = local_f8;
-    v1 = local_80;
-    v1 = v1 + a0;
-    a0 = local_88;
-    v1 = v1 < a0;
-
-    local_8c = 0;
-    *(uint32_t *)((char *)local_78 + 8) = local_1ec;
-    *(uint32_t *)((char *)local_78 + 4) = 1;
-    *(uint32_t *)((char *)local_78 + 0) = local_80;
-    local_8c = 1;
-    *(uint32_t *)((char *)s6 + 20) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_ae_target)(1, &local_48, &local_20, s0);
-
-    local_80 = v0;
-    v1 = local_80;
-    v0 = local_78;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = local_88;
-    v0 = v0 < v1;
-
-    /* asm: 45da0:	50400004 	beqzl	v0,45db4 <ae0_tune2+0x5d4> */
-
-    v0 = local_88;
-    v0 = v1;
-
-    v1 = local_88;
-    goto ae0_tune20x5d8;
-
-    v1 = local_80;
-
-ae0_tune20x5d8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s0, ((uintptr_t)v0 - v1) << (uintptr_t)s0, (uintptr_t)s2);
-
-    v1 = local_a0;
-    s4 = v0;
-    v0 = 1;
-
-    s2 = (uintptr_t)v0 << (uintptr_t)s0;
-    if (LIFT_LIKELY(v1 == 0)) {
-
-        a3 = local_100;
-        goto ae0_tune20x618;
-
-    }
-    int _bc_v1_81 = v1 != v0;
-    v0 = local_88;
-    if (_bc_v1_81) { goto ae0_tune20x640; }
-
-    a3 = local_104;
-
-ae0_tune20x618:
-    v0 = (uintptr_t *)&tisp_ae_tune;
-    if (LIFT_LIKELY(!(a3 <= 0))) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_ae_tune)(local_1f0, &local_74, &local_70);
-
-    }
-    v0 = local_88;
-
-ae0_tune20x640:
-    v1 = local_80;
-    v0 = v0 < v1;
-
-    /* asm: 45e28:	50400048 	beqzl	v0,45f4c <ae0_tune2+0x76c> */
-
-    v1 = local_e0;
-    v0 = local_d8;
-    a2 = s0;
-    v0 = v0 < s4;
-    a0 = s2;
-
-    a1 = 0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__ashldi3)(a0);
-
-        local_f8 = v0;
-        local_f4 = v1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(local_70, 0, s0);
-
-        t0 = (uintptr_t)s0 << 1;
-        local_d8 = t0;
-        local_e0 = v0;
-        local_e4 = v1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(s4, 0, s0);
-
-        t2 = local_e0;
-        t3 = local_e4;
-        t0 = local_d8;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_64)(local_d8);
-
-        t1 = local_f8;
-        t4 = local_f4;
-        v0 = v0 + t1;
-        t1 = v0 < t1;
-
-        v1 = v1 + (uintptr_t)t4;
-        goto ae0_tune20x760;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__ashldi3)(a0);
-
-    local_f4 = v0;
-    local_e0 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(s4, 0, s0);
-
-    local_d8 = v0;
-    local_dc = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(local_70, 0, s0);
-
-    t2 = local_d8;
-    t3 = local_dc;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult3_64)((uintptr_t)s0 << 1);
-
-    t1 = local_f4;
-    t0 = local_e0;
-    v0 = v0 + t1;
-    t1 = v0 < t1;
-    v1 = v1 + (uintptr_t)t0;
-
-ae0_tune20x760:
-    t0 = v0;
-
-    s4 = t1 + v1;
-    goto ae0_tune20x8d8;
-
-    /* asm: 45f4c:	00141023 	negu	v0,s4 */
-
-    /* asm: 45f50:	00031823 	negu	v1,v1 */
-
-    v0 = v1 < v0;
-    a2 = s0;
-    a0 = s2;
-
-    a1 = 0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__ashldi3)(a0);
-
-        t0 = (uintptr_t)s0 << 1;
-        local_e0 = t0;
-        local_f8 = v0;
-        local_f4 = v1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(s4, 0, s0);
-
-        local_d8 = v0;
-        local_dc = v1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(local_74, 0, s0);
-
-        t2 = local_d8;
-        t3 = local_dc;
-        t0 = local_e0;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult3_64)(local_e0);
-
-        local_d8 = v0;
-        local_dc = v1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)__ashldi3)((uintptr_t)s2 - (uintptr_t)s4, 0, (uintptr_t)s0);
-
-        t2 = local_d8;
-        t3 = local_dc;
-        t0 = local_e0;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(local_e0);
-
-        t1 = local_f8;
-        t4 = local_f4;
-        v0 = t1 - (uintptr_t)v0;
-        t1 = t1 < v0;
-
-        s4 = t4 - v1;
-        goto ae0_tune20x8d0;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__ashldi3)(a0);
-
-    local_f8 = v0;
-    local_f4 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(local_74, 0, s0);
-
-    t0 = (uintptr_t)s0 << 1;
-    local_d8 = t0;
-    local_e0 = v0;
-    local_e4 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(s4, 0, s0);
-
-    t4 = local_e0;
-    t5 = local_e4;
-    t0 = local_d8;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_64)(local_d8);
-
-    t1 = local_f8;
-    t2 = local_f4;
-    v0 = t1 - (uintptr_t)v0;
-    t1 = t1 < v0;
-    s4 = t2 - v1;
-
-ae0_tune20x8d0:
-    t0 = v0;
-    s4 = s4 - t1;
-
-ae0_tune20x8d8:
-    local_f8 = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(s2, 0, s0);
-
-    local_f4 = v0;
-    local_e0 = v1;
-    local_d8 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(local_d0, 0, s0);
-
-    a3 = local_f4;
-    t1 = local_e0;
-    a1 = v0 + a3;
-    a2 = v1 + t1;
-    a0 = a1 < a3;
-    a0 = a0 + a2;
-    a2 = s4 < a0;
-    t2 = local_d8;
-
-    t0 = local_f8;
-    if (LIFT_LIKELY(a2 == 0)) {
-
-        /* asm: 46110:	5494000d 	bnel	a0,s4,46148 <ae0_tune2+0x968> */
-
-        v0 = a3 - (uintptr_t)v0;
-        a2 = t0 < a1;
-
-        /* asm: 4611c:	50c0000a 	beqzl	a2,46148 <ae0_tune2+0x968> */
-
-        v0 = a3 - (uintptr_t)v0;
-
-    }
-    a2 = t1 < s4;
-
-    /* asm: 46128:	54c0001c 	bnezl	a2,4619c <ae0_tune2+0x9bc> */
-
-    t0 = a1;
-
-    /* asm: 46130:	568a0005 	bnel	s4,t2,46148 <ae0_tune2+0x968> */
-
-    v0 = a3 - (uintptr_t)v0;
-    a2 = a3 < t0;
-
-    /* asm: 4613c:	54c00017 	bnezl	a2,4619c <ae0_tune2+0x9bc> */
-
-    t0 = a1;
-    v0 = a3 - (uintptr_t)v0;
-    a0 = a3 < v0;
-    v1 = t1 - v1;
-    v1 = v1 - a0;
-    a0 = v1 < s4;
-
-    /* asm: 46158:	54800007 	bnezl	a0,46178 <ae0_tune2+0x998> */
-
-    t1 = s4 < t1;
-
-    /* asm: 46160:	56830012 	bnel	s4,v1,461ac <ae0_tune2+0x9cc> */
-
-    t1 = (uintptr_t)s0 << 1;
-    a0 = v0 < t0;
-
-    /* asm: 4616c:	5080000f 	beqzl	a0,461ac <ae0_tune2+0x9cc> */
-
-    t1 = (uintptr_t)s0 << 1;
-    t1 = s4 < t1;
-
-    /* asm: 46178:	5520000a 	bnezl	t1,461a4 <ae0_tune2+0x9c4> */
-
-    t0 = v0;
-
-    t1 = (uintptr_t)s0 << 1;
-    if (t2 != s4) { goto ae0_tune20x9cc; }
-
-    a3 = t0 < a3;
-
-    /* asm: 4618c:	54e00005 	bnezl	a3,461a4 <ae0_tune2+0x9c4> */
-
-    t0 = v0;
-
-    a0 = local_a4;
-    goto ae0_tune20x9d0;
-
-    s4 = a0;
-    goto ae0_tune20x9c8;
-
-    s4 = v1;
-
-ae0_tune20x9c8:
-    t1 = (uintptr_t)s0 << 1;
-
-ae0_tune20x9cc:
-    a0 = local_a4;
-
-ae0_tune20x9d0:
-    local_d8 = t0;
-    local_d0 = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__ashldi3)(a0);
-
-    t0 = local_d8;
-    t1 = local_d0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_64)(local_d0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(v0, v1, s0);
-
-    s4 = 0;
-    if (LIFT_LIKELY(v1 == 0)) {
-
-        a0 = s2 < v0;
-
-        /* asm: 4620c:	5080000d 	beqzl	a0,46244 <ae0_tune2+0xa64> */
-
-        v0 = (uintptr_t *)&_ae_ev;
-
-    }
-    s2 = v0;
-
-    s4 = v1;
-    goto ae0_tune20xa60;
-
-    s2 = 0;
-
-    local_8c = v0;
-
-    s4 = 0;
-    goto ae0_tune20xa5c;
-
-    local_8c = v0;
-
-ae0_tune20xa5c:
-    local_80 = 0;
-
-ae0_tune20xa60:
-    v0 = (uintptr_t *)&_ae_ev;
-
-    *(uint32_t *)((char *)((char *)&_ae_ev)) = s2;
-    *(uint32_t *)((char *)((char *)&_ae_ev + 0x4)) = s4;
-    v0 = local_a4;
-
-    int _bc_v0_170 = v0 != s2;
-    v0 = (uintptr_t *)&tisp_ae_ctrls;
-    if (LIFT_LIKELY(!_bc_v0_170)) {
-
-        v0 = local_ac;
-
-        int _bc_v0_172 = v0 != s4;
-        v0 = (uintptr_t *)&tisp_ae_ctrls;
-        if (_bc_v0_172) { goto ae0_tune20xaa0; }
-
-        v0 = *(uint32_t *)((char *)s6 + 24);
-
-        int _bc_v0_174 = v0 != 0;
-        v0 = (uintptr_t *)&tisp_ae_ctrls;
-        if (_bc_v0_174) { goto ae0_tune20xaa0; }
-
-        v0 = *(uint32_t *)((char *)s6 + 28);
-
-        /* asm: 46274:	54400320 	bnezl	v0,46ef8 <ae0_tune2+0x1718> */
-
-        v0 = 0x0;
-
-    }
-ae0_tune20xaa0:
-    ;
-
-    a0 = *(uint32_t *)((char *)v0 + 60);
-    a1 = 1;
-    *(uint32_t *)((char *)s6 + 28) = a1;
-    *(uint32_t *)((char *)s6 + 24) = 0;
-
-    v1 = v0;
-    if (a0 != 0) { goto ae0_tune20xfc4; }
-
-    a0 = *(uint32_t *)((char *)v0 + 64);
-
-    if (a0 != 0) { goto ae0_tune20x10f8; }
-
-    v0 = *(uint32_t *)((char *)v0 + 68);
-
-    s5 = (uintptr_t *)&fix_point_mult2_32;
-    if (v0 != 0) { goto ae0_tune20x11e8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s7, s8);
-
-    t0 = v0;
-    local_a4 = t0;
-    local_ac = (uintptr_t)s1 << (uintptr_t)s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s0, (uintptr_t)v0, (uintptr_t)s1 << (uintptr_t)s0);
-
-    t0 = local_a4;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        v0 = v0 < s2;
-
-        int _bc_v0_190 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_190) { goto ae0_tune20x1724; }
-
-    }
-    ;
-    local_c0 = t0;
-    local_a4 = (uintptr_t)&fix_point_div_64;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    s4 = v0;
-    s6 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_div_32)(s0, local_7c, s7);
-
-    s2 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_div_32)(s0, local_84, s8);
-
-    s1 = v0;
-    t0 = local_c0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s0, local_108 << (uintptr_t)s0, local_c0);
-
-    a3 = v0;
-
-    v0 = local_a4;
-    local_7c = v0;
-    v0 = local_a0;
-
-    s3 = (uintptr_t)s3 << (uintptr_t)s0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_b0;
-        v1 = *(uint32_t *)((char *)v0 + 0);
-        v1 = v1 << (uintptr_t)s0;
-        v0 = s3 < v1;
-
-        /* asm: 463a0:	5040004d 	beqzl	v0,464d8 <ae0_tune2+0xcf8> */
-
-        a0 = local_a0;
-
-    }
-    local_84 = a3;
-    if (LIFT_LIKELY(s6 == 0)) {
-
-        v0 = s3 < s4;
-
-        int _bc_v0_203 = v0 != 0;
-        v0 = (uintptr_t *)&__lshrdi3;
-        if (_bc_v0_203) { goto ae0_tune20xc48; }
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(s4, 0, s0);
-
-        a3 = local_84;
-        a3 = a3 < s4;
-
-        s3 = (uintptr_t)v0 << (uintptr_t)s0;
-        if (LIFT_LIKELY(a3 == 0)) {
-
-            s2 = 1;
-            s2 = (uintptr_t)s2 << (uintptr_t)s0;
-
-            s1 = s2;
-            goto ae0_tune20xf78;
-
-        }
-        ;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-        s6 = v0;
-        v0 = s2 < v0;
-
-        a2 = s1;
-        if (v0 != 0) { goto ae0_tune20xd74; }
-
-        s1 = 1;
-
-        s1 = (uintptr_t)s1 << (uintptr_t)s0;
-        goto ae0_tune20xd68;
-
-    }
-ae0_tune20xc48:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s3, s2);
-
-    /* asm: 46438:	56c0000b 	bnezl	s6,46468 <ae0_tune2+0xc88> */
-
-    v0 = local_bc;
-    v0 = v0 < s4;
-
-    /* asm: 46444:	54400008 	bnezl	v0,46468 <ae0_tune2+0xc88> */
-
-    v0 = local_bc;
-    a2 = s4;
-    a3 = 0;
-    a0 = s0;
-
-    v0 = local_7c;
-    goto ae0_tune20xe4c;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    a0 = v1 < s6;
-
-    /* asm: 4648c:	548000b9 	bnezl	a0,46774 <ae0_tune2+0xf94> */
-
-    s4 = 1;
-
-    v0 = v0 < s4;
-    if (LIFT_LIKELY(s6 == v1)) {
-
-        s4 = 1;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s3, s2);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    s1 = v0;
-    goto ae0_tune20xf78;
-
-    v0 = 1;
-
-    /* asm: 464dc:	548200a2 	bnel	a0,v0,46768 <ae0_tune2+0xf88> */
-
-    s4 = 0;
-
-    v0 = s4 < v1;
-    if (s6 != 0) { goto ae0_tune20xe64; }
-
-    int _bc_v0_233 = v0 == 0;
-    v0 = local_b8;
-    if (_bc_v0_233) { goto ae0_tune20xe64; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(s4, 0, s0);
-
-    s3 = (uintptr_t)v0 << (uintptr_t)s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    s6 = v0;
-    v0 = s2 < v0;
-
-    int _bc_v0_237 = v0 != 0;
-    v0 = local_a0;
-    if (_bc_v0_237) { goto ae0_tune20xd70; }
-
-    s1 = (uintptr_t)v0 << (uintptr_t)s0;
-
-ae0_tune20xd68:
-    s2 = s6;
-    goto ae0_tune20xf78;
-
-ae0_tune20xd70:
-    a2 = s1;
-
-ae0_tune20xd74:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s2);
-
-    v0 = v0 < s6;
-
-    s4 = 0;
-    if (v0 != 0) { goto ae0_tune20xf94; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_div_32)(s0, s6, s2);
-
-    s1 = v0;
-    goto ae0_tune20xf94;
-
-    /* asm: 46588:	54440005 	bnel	v0,a0,465a0 <ae0_tune2+0xdc0> */
-
-    v0 = local_80;
-    s2 = (uintptr_t)v0 << (uintptr_t)s0;
-    s1 = s2;
-
-    s3 = v1;
-    goto ae0_tune20xf78;
-
-    local_7c = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s0, local_fc << (uintptr_t)s0, (uintptr_t)v0 << (uintptr_t)s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, local_7c, v0);
-
-    v0 = (uintptr_t)v0 >> (uintptr_t)s0;
-
-    v1 = local_7c;
-    v0 = (uintptr_t)v0 << (uintptr_t)s0;
-    s3 = v0 < v1;
-    v1 = local_a0;
-    s3 = v0;
-    v0 = s4 < v0;
-
-    s2 = v1 << (uintptr_t)s0;
-    if (v0 != 0) { goto ae0_tune20xe58; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(s4, 0, s0);
-
-    s3 = (uintptr_t)v0 << (uintptr_t)s0;
-    v0 = local_a4;
-    a2 = s4;
-    a3 = 0;
-    a0 = s0;
-
-ae0_tune20xe4c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(a0);
-
-    s2 = v0;
-
-ae0_tune20xe58:
-    s1 = 1;
-
-    s1 = (uintptr_t)s1 << (uintptr_t)s0;
-    goto ae0_tune20xf78;
-
-ae0_tune20xe64:
-    local_84 = local_b0 + (local_a8 << 2);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s0, (*(uint32_t *)((char *)(local_b0 + (local_a8 << 2)) + 0)) << (uintptr_t)s0, local_ac);
-
-    a0 = 20;
-    a0 = a0 << (uintptr_t)s0;
-
-    v1 = local_84;
-    a0 = a0 + (uintptr_t)s3;
-
-ae0_tune20xea0:
-    v0 = a0 < v0;
-
-    int _bc_v0_264 = v0 == 0;
-    v0 = local_a8;
-    if (LIFT_LIKELY(!_bc_v0_264)) {
-
-        v1 = v1 - 4;
-        v0 = v0 - 1;
-
-        int _bc_v0_266 = v0 == 0;
-        local_a8 = v0;
-        if (LIFT_LIKELY(!_bc_v0_266)) {
-
-            v0 = *(uint32_t *)((char *)v1 + 0);
-
-            v0 = (uintptr_t)v0 << (uintptr_t)s0;
-            goto ae0_tune20xea0;
-
-        }
-        v0 = 1;
-
-        local_a8 = v0;
-
-    }
-    v0 = local_b0;
-    a0 = v0 + 4;
-    v0 = 1;
-
-ae0_tune20xedc:
-    v1 = local_a8;
-    v1 = v1 < v0;
-
-    /* asm: 466c4:	5460000a 	bnezl	v1,466f0 <ae0_tune2+0xf10> */
-
-    v1 = local_b0;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    a0 = a0 + 4;
-
-    v1 = v1 << (uintptr_t)s0;
-    if (LIFT_LIKELY(s6 == 0)) {
-
-        v1 = s4 < v1;
-
-        int _bc_v1_277 = v1 != 0;
-        v1 = local_b0;
-        if (_bc_v1_277) { goto ae0_tune20xf10; }
-
-    }
-    v0 = v0 + 1;
-    goto ae0_tune20xedc;
-
-ae0_tune20xf10:
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(s0);
-
-    s1 = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_div_32)(s0, v0, s2);
-
-    v1 = v0 < s1;
-
-    goto ae0_tune20xf80;
-
-    s1 = (uintptr_t)s1 << (uintptr_t)s0;
-    s2 = v0;
-
-ae0_tune20xf78:
-    s4 = 0;
-    goto ae0_tune20xf94;
-
-ae0_tune20xf80:
-    s4 = 1;
-    goto ae0_tune20xf94;
-
-    s1 = 0;
-    s2 = 0;
-    s3 = 0;
-
-ae0_tune20xf94:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s2, s7);
-
-    s7 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s1, s8);
-
-    s3 = (uintptr_t)s3 >> (uintptr_t)s0;
-
-    s8 = v0;
-    goto ae0_tune20x15e0;
-
-ae0_tune20xfc4:
-    /* asm: 467a4:	54850183 	bnel	a0,a1,46db4 <ae0_tune2+0x15d4> */
-
-    s4 = 0;
-
-    v0 = *(uint32_t *)((char *)v0 + 64);
-
-    if (v0 != 0) { goto ae0_tune20x1308; }
-
-    v0 = *(uint32_t *)((char *)v1 + 68);
-
-    if (v0 != 0) { goto ae0_tune20x13d4; }
-
-    v0 = *(uint32_t *)((char *)v1 + 12);
-    a0 = s1 < v0;
-
-    s6 = (uintptr_t)s1 << (uintptr_t)s0;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        s1 = v0 < s3;
-        s1 = v0;
-        s6 = (uintptr_t)s1 << (uintptr_t)s0;
-
-    }
-    *(uint32_t *)((char *)v1 + 12) = s1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult3_32)(s0, s6, s7, s8);
-
-    v0 = v0 < s2;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        int _bc_v0_302 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_302) { goto ae0_tune20x1724; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s1, 0, s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    s7 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, local_7c, s8);
-
-    v0 = v0 < s7;
-
-    a2 = local_7c;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s6, s8);
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-        s7 = v0;
-        goto ae0_tune20x1720;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s6);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    v1 = local_84;
-    s8 = local_84;
-    v1 = v0 < v1;
-
-    s7 = local_7c;
-    goto ae0_tune20x1490;
-
-ae0_tune20x10f8:
-    /* asm: 468d8:	548501b1 	bnel	a0,a1,46fa0 <ae0_tune2+0x17c0> */
-
-    s8 = 0;
-
-    v0 = *(uint32_t *)((char *)v0 + 68);
-
-    if (v0 != 0) { goto ae0_tune20x1498; }
-
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    v0 = s7 < a0;
-
-    int _bc_v0_320 = v0 == 0;
-    v0 = (uintptr_t *)&fix_point_mult3_32;
-    if (LIFT_LIKELY(!_bc_v0_320)) {
-
-        v0 = local_7c;
-        s7 = local_7c;
-        v0 = a0 < v0;
-        v0 = (uintptr_t *)&fix_point_mult3_32;
-
-    }
-    *(uint32_t *)((char *)v1 + 4) = s7;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult3_32)((uintptr_t)s0, (uintptr_t)s1 << (uintptr_t)s0, s7, s8);
-
-    v0 = v0 < s2;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        int _bc_v0_324 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_324) { goto ae0_tune20x1724; }
-
-    }
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    s6 = v0;
-    local_7c = (uintptr_t)s3 << (uintptr_t)s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s0, (uintptr_t)s3 << (uintptr_t)s0, s8);
-
-    v0 = v0 < s6;
-
-    v1 = local_7c;
-    if (v0 == 0) { goto ae0_tune20x1284; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, v1, s7);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    v1 = local_84;
-    s8 = local_84;
-    v1 = v0 < v1;
-
-    goto ae0_tune20x17ac;
-
-ae0_tune20x11e8:
-    /* asm: 469c8:	54450175 	bnel	v0,a1,46fa0 <ae0_tune2+0x17c0> */
-
-    s8 = 0;
-
-    a0 = *(uint32_t *)((char *)v1 + 16);
-    v0 = s8 < a0;
-
-    int _bc_v0_336 = v0 == 0;
-    v0 = (uintptr_t *)&fix_point_mult3_32;
-    if (LIFT_LIKELY(!_bc_v0_336)) {
-
-        v0 = local_84;
-        s8 = local_84;
-        v0 = a0 < v0;
-        v0 = (uintptr_t *)&fix_point_mult3_32;
-
-    }
-    *(uint32_t *)((char *)v1 + 16) = s8;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult3_32)((uintptr_t)s0, (uintptr_t)s1 << (uintptr_t)s0, s7, s8);
-
-    v0 = v0 < s2;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        int _bc_v0_340 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_340) { goto ae0_tune20x1724; }
-
-    }
-    s6 = (uintptr_t)s3 << (uintptr_t)s0;
-    s5 = (uintptr_t *)&fix_point_mult2_32;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_div_32)(s0, s2, s8);
-
-    s1 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s6, s7);
-
-    v0 = v0 < s1;
-    s1 = (int32_t *)&fix_point_div_64;
-
-    s1 = (int32_t *)&fix_point_div_64;
-    if (v0 != 0) { goto ae0_tune20x12cc; }
-
-ae0_tune20x1284:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s7, s8);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(v0, v1, s0);
-
-    s1 = v0;
-    goto ae0_tune20x1720;
-
-ae0_tune20x12cc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s8, s6);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__lshrdi3)(s0);
-
-    v1 = local_7c;
-    s7 = local_7c;
-    v1 = v0 < v1;
-
-    goto ae0_tune20x17ac;
-
-ae0_tune20x1308:
-    /* asm: 46ae8:	5444012d 	bnel	v0,a0,46fa0 <ae0_tune2+0x17c0> */
-
-    s8 = 0;
-
-    a0 = *(uint32_t *)((char *)v1 + 68);
-
-    if (a0 != 0) { goto ae0_tune20x156c; }
-
-    v0 = *(uint32_t *)((char *)v1 + 12);
-    a0 = s1 < v0;
-
-    int _bc_a0_358 = a0 == 0;
-    a0 = *(uint32_t *)((char *)(v1) + 4);
-    if (LIFT_LIKELY(!_bc_a0_358)) {
-
-        s1 = v0 < s3;
-        if (s1 == 0) { v0 = s3; }
-        s1 = v0;
-
-    }
-    v0 = s7 < a0;
-
-    *(uint32_t *)((char *)v1 + 12) = s1;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_7c;
-        s7 = local_7c;
-        v0 = a0 < v0;
-
-    }
-    s3 = (uintptr_t)s1 << (uintptr_t)s0;
-    *(uint32_t *)((char *)v1 + 4) = s7;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult3_32)((uintptr_t)s0, (uintptr_t)s1 << (uintptr_t)s0, s7, s8);
-
-    v0 = v0 < s2;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        int _bc_v0_365 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_365) { goto ae0_tune20x1724; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s3, s7);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    v1 = local_84;
-    s8 = local_84;
-    v1 = v0 < v1;
-
-    goto ae0_tune20x1490;
-
-ae0_tune20x13d4:
-    /* asm: 46bb4:	544400fa 	bnel	v0,a0,46fa0 <ae0_tune2+0x17c0> */
-
-    s8 = 0;
-
-    v0 = *(uint32_t *)((char *)v1 + 12);
-    a0 = s1 < v0;
-
-    int _bc_a0_373 = a0 == 0;
-    a0 = *(uint32_t *)((char *)(v1) + 16);
-    if (LIFT_LIKELY(!_bc_a0_373)) {
-
-        s1 = v0 < s3;
-        if (s1 == 0) { v0 = s3; }
-        s1 = v0;
-
-    }
-    v0 = s8 < a0;
-
-    *(uint32_t *)((char *)v1 + 12) = s1;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_84;
-        s8 = local_84;
-        v0 = a0 < v0;
-
-    }
-    s3 = (uintptr_t)s1 << (uintptr_t)s0;
-    *(uint32_t *)((char *)v1 + 16) = s8;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult3_32)((uintptr_t)s0, (uintptr_t)s1 << (uintptr_t)s0, s7, s8);
-
-    v0 = v0 < s2;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        int _bc_v0_380 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_380) { goto ae0_tune20x1724; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s3, s8);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    v1 = local_7c;
-    s7 = local_7c;
-    v1 = v0 < v1;
-
-ae0_tune20x1490:
-    s3 = s1;
-    goto ae0_tune20x17ac;
-
-ae0_tune20x1498:
-    /* asm: 46c78:	544400c9 	bnel	v0,a0,46fa0 <ae0_tune2+0x17c0> */
-
-    s8 = 0;
-
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    v0 = s7 < a0;
-
-    /* asm: 46c88:	50400006 	beqzl	v0,46ca4 <ae0_tune2+0x14c4> */
-
-    a0 = *(uint32_t *)((char *)v1 + 16);
-    v0 = local_7c;
-    s7 = local_7c;
-    v0 = a0 < v0;
-    a0 = *(uint32_t *)((char *)v1 + 16);
-    v0 = s8 < a0;
-
-    *(uint32_t *)((char *)v1 + 4) = s7;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_84;
-        s8 = local_84;
-        v0 = a0 < v0;
-
-    }
-    *(uint32_t *)((char *)v1 + 16) = s8;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult3_32)((uintptr_t)s0, (uintptr_t)s1 << (uintptr_t)s0, s7, s8);
-
-    v0 = v0 < s2;
-    if (LIFT_LIKELY(s4 == 0)) {
-
-        int _bc_v0_394 = v0 == 0;
-        v0 = local_8c;
-        if (_bc_v0_394) { goto ae0_tune20x1724; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s8, s7);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div_64)(s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__lshrdi3)(v0, v1, s0);
-
-    v1 = v0 < s3;
-
-    goto ae0_tune20x17ac;
-
-ae0_tune20x156c:
-    /* asm: 46d4c:	54820094 	bnel	a0,v0,46fa0 <ae0_tune2+0x17c0> */
-
-    s8 = 0;
-
-    v0 = *(uint32_t *)((char *)v1 + 12);
-    a0 = s1 < v0;
-
-    int _bc_a0_403 = a0 == 0;
-    a0 = *(uint32_t *)((char *)(v1) + 4);
-    if (LIFT_LIKELY(!_bc_a0_403)) {
-
-        s1 = v0 < s3;
-        if (s1 == 0) { v0 = s3; }
-        s1 = v0;
-
-    }
-    v0 = s7 < a0;
-
-    *(uint32_t *)((char *)v1 + 12) = s1;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_7c;
-        s7 = local_7c;
-        v0 = a0 < v0;
-
-    }
-    a0 = *(uint32_t *)((char *)v1 + 16);
-    v0 = s8 < a0;
-
-    *(uint32_t *)((char *)v1 + 4) = s7;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_84;
-        s8 = local_84;
-        v0 = a0 < v0;
-
-    }
-    *(uint32_t *)((char *)v1 + 16) = s8;
-    goto ae0_tune20x1720;
-
-    s8 = 0;
-    s7 = 0;
-    s3 = 0;
-
-ae0_tune20x15e0:
-    v0 = local_8c;
-
-    v1 = local_9c;
-    if (v0 != 0) { goto ae0_tune20x16f0; }
-
-    v0 = 1;
-
-    int _bc_v1_416 = v1 == v0;
-    v0 = local_78;
-    if (_bc_v1_416) { goto ae0_tune20x16f4; }
-
-ae0_tune20x15f8:
-    v0 = local_80;
-    v1 = local_88;
-    v0 = v1 < v0;
-
-    v1 = local_1f8;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v1 = local_200;
-        v0 = local_1fc;
-        v0 = v1 < v0;
-
-        int _bc_v0_420 = v0 == 0;
-        v0 = local_78;
-        if (_bc_v0_420) { goto ae0_tune20x16f4; }
-
-        s5 = local_204 << (uintptr_t)s0;
-        s1 = local_208 << (uintptr_t)s0;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s0, local_208 << (uintptr_t)s0, local_ec);
-
-        v0 = v0 < s5;
-
-        int _bc_v0_423 = v0 == 0;
-        v0 = local_204;
-        if (LIFT_LIKELY(!_bc_v0_423)) {
-
-            v1 = 2;
-            v0 = v0 < 41;
-
-            local_94 = v1;
-            if (v0 == 0) { goto ae0_tune20x16f0; }
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s5, local_d4);
-
-        v0 = v0 < s1;
-
-        local_94 = 0;
-        if (v0 == 0) { goto ae0_tune20x16f0; }
-
-        v0 = local_208;
-        s1 = v0 < 41;
-
-        v0 = (uintptr_t)s1 ^ 1;
-        goto ae0_tune20x16ec;
-
-    }
-    v0 = local_1f4;
-    v0 = v1 < v0;
-
-    int _bc_v0_432 = v0 == 0;
-    v0 = local_78;
-    if (_bc_v0_432) { goto ae0_tune20x16f4; }
-
-    s5 = local_204 << (uintptr_t)s0;
-    s1 = local_208 << (uintptr_t)s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s0, local_208 << (uintptr_t)s0, local_f0);
-
-    v0 = v0 < s5;
-    v1 = 2;
-
-    local_94 = v1;
-    if (v0 != 0) { goto ae0_tune20x16f0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s0, s5, local_e8);
-
-    v0 = v0 < s1;
-
-ae0_tune20x16ec:
-    local_94 = v0;
-
-ae0_tune20x16f0:
-    v0 = local_78;
-
-ae0_tune20x16f4:
-    v1 = local_94;
-
-    *(uint32_t *)((char *)v0 + 12) = v1;
-    if (s4 == 0) { goto ae0_tune20x173c; }
-
-ae0_tune20x1700:
-    v0 = local_98;
-    v1 = local_98;
-    v0 = v0 < 255;
-    v0 = v1 + (uintptr_t)v0;
-
-    local_98 = v0;
-    goto ae0_tune20x1740;
-
-    return (int64_t)v0;
-
-ae0_tune20x1720:
-    v0 = local_8c;
-
-ae0_tune20x1724:
-    v1 = local_9c;
-    if (v0 == 0) { goto ae0_tune20x17e8; }
-
-ae0_tune20x172c:
-    v0 = local_78;
-    v1 = local_94;
-    s3 = s1;
-    *(uint32_t *)((char *)v0 + 12) = v1;
-
-ae0_tune20x173c:
-    local_98 = 0;
-
-ae0_tune20x1740:
-    v0 = local_98;
-    v1 = local_10c;
-    a0 = local_8c;
-    v1 = (uintptr_t)v0 ^ v1;
-    v0 = 1;
-    v0 = local_78;
-    v1 = local_98;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    v0 = local_b4;
-    local_8c = a0;
-    *(uint32_t *)((char *)v0 + 0) = s3;
-    *(uint32_t *)((char *)v0 + 4) = s7;
-    *(uint32_t *)((char *)v0 + 8) = s8;
-    ra = local_14c;
-    s8 = local_148;
-    s7 = local_144;
-    s6 = local_140;
-    s5 = local_13c;
-    s4 = local_138;
-    s3 = local_134;
-    s2 = local_130;
-    s1 = local_12c;
-    s0 = local_128;
-
-    return (int64_t)v0;
-
-ae0_tune20x17ac:
-    v0 = local_8c;
-
-    v1 = local_9c;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = local_78;
-        goto ae0_tune20x17dc;
-
-        s7 = 0;
-
-        s1 = 0;
-        goto ae0_tune20x1720;
-
-    }
-    v0 = 1;
-
-    s4 = 1;
-    if (v1 != v0) { goto ae0_tune20x15f8; }
-
-    v0 = local_78;
-
-ae0_tune20x17dc:
-    v1 = local_94;
-
-    *(uint32_t *)((char *)v0 + 12) = v1;
-    goto ae0_tune20x1700;
-
-ae0_tune20x17e8:
-    v0 = 1;
-
-    s3 = s1;
-    if (v1 == v0) { goto ae0_tune20x172c; }
-
-    s4 = 0;
-    goto ae0_tune20x15f8;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000046fdc origin=model_output original=tisp_ae_g_min */
-static int32_t tisp_ae_g_min(int32_t ctx, int32_t *value)
-{
-	int32_t *data = &IspAeExp[0];
-	((void **)value)[0] = data[4];
-	((void **)value)[1] = data[5];
-	return 0;
-}
-
 /*
  * IspAeExp is the pointer table behind the AE limit diagnostics: word 0
  * points at the maximum integration time, word 1 at the maximum analog gain.
@@ -55278,354 +45520,6 @@ struct t23_ae_min_bank {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000047004 origin=fragment_seed original=tisp_ae_s_min */
-/*
- * The recovered control flow left the limit-apply stores behind
- * unconditional jumps, so they never run, and computed two comparisons whose
- * results were discarded.  The reachable stock effect is the three
- * diagnostics plus clearing the AE tuning bank's reload flag; keep that.
- */
-static int32_t tisp_ae_s_min(uint32_t unused_channel, uint32_t it_min,
-                             uint32_t again_min, uint32_t it_short_min)
-{
-    struct t23_ae_exp_limits *limits =
-        (struct t23_ae_exp_limits *)(void *)IspAeExp;
-    struct t23_ae_min_bank *bank =
-        (struct t23_ae_min_bank *)(void *)tparams;
-
-    (void)unused_channel;
-
-    /* #1129: OEM prints four limits; the open caller passes no fifth stack
-     * argument, so the short-frame again limit stays zero. */
-    { __asm__ volatile("" : : "r"(&LC12)); isp_printf(0, t23_pf_28, it_min, again_min, it_short_min, 0); }
-
-    { __asm__ volatile("" : : "r"(&LC13)); isp_printf(1, t23_pf_27, it_min, *limits->max_it); }
-
-    { __asm__ volatile("" : : "r"(&LC14)); isp_printf(1, t23_pf_26, again_min, *limits->max_again); }
-
-    bank->reload = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000047124 origin=fragment_seed original=Tiziano_ae0_fpga */
-static uint32_t* Tiziano_ae0_fpga(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11)
-{
-    uint32_t *local_10 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_c0 = 0;
-    uint32_t local_c8 = 0;
-    uint32_t local_cc = 0;
-    uint32_t local_d0 = 0;
-    uint32_t local_d4 = 0;
-    uint32_t local_d8 = 0;
-    uint32_t local_dc = 0;
-    uint32_t local_e0 = 0;
-    uint32_t local_e4 = 0;
-    uint32_t local_e8 = 0;
-    uint32_t local_ec = 0;
-    uint32_t local_f0 = 0;
-    uint32_t local_f4 = 0;
-    uint32_t local_f8 = 0;
-    uint32_t local_128 = 0;
-    uint32_t local_12c = 0;
-    uint32_t local_130 = 0;
-    uint32_t local_134 = 0;
-    uint32_t local_138 = 0;
-    uint32_t local_140 = 0;
-    uint32_t local_14c = 0;
-    uint32_t local_170 = 0;
-    uint32_t local_174 = 0;
-    uint32_t local_178 = 0;
-    uint32_t local_17c = 0;
-    uint32_t local_180 = 0;
-    uint32_t local_18c = 0;
-    uint32_t local_1a0 = 0;
-    uint32_t local_1cc = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t *s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t *t0 = 0;
-    uint32_t t1 = 0;
-    uint32_t t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t t5 = 0;
-    uint32_t *t6 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = local_1a0;
-    v1 = *(uint32_t *)((char *)&direct_mode);
-    local_128 = a0;
-    local_12c = a1;
-    local_134 = a3;
-    t2 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    s1 = *(uint32_t *)((char *)&ivdc_mem_line);
-    t3 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    s4 = *(uint32_t *)((char *)&gpio_info);
-    a1 = *(uint32_t *)((char *)((char *)&gpio_info + 0x4));
-    s8 = *(uint32_t *)((char *)((char *)&gpio_info + 0x8));
-    t4 = *(uint32_t *)((char *)((char *)&gpio_info + 0xc));
-    a0 = *(uint32_t *)((char *)((char *)&gpio_info + 0x10));
-    a3 = *(uint32_t *)((char *)((char *)&gpio_info + 0x14));
-    t1 = *(uint32_t *)((char *)((char *)&gpio_info + 0x18));
-    v0 = local_18c;
-    local_130 = a2;
-    local_d8 = v1;
-    a2 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    local_d4 = 0;
-
-    local_c8 = 0;
-    local_c0 = 0;
-    v0 = local_14c;
-    v1 = *(uint32_t *)((char *)((char *)&direct_mode + 0x4));
-    s3 = local_140;
-    local_dc = v1;
-    s7 = *(uint32_t *)((char *)&ivdc_mem_line);
-    s6 = *(uint32_t *)((char *)&gpio_info);
-    s5 = *(uint32_t *)((char *)&vic_mdma_ch1_set_buff_index);
-
-    s0 = *(uint32_t *)((char *)((char *)&vic_err + 0xc));
-    if (LIFT_LIKELY(t2 != 0)) {
-
-        v0 = 1;
-
-        t5 = 2;
-        if (t2 == v0) { goto Tiziano_ae0_fpga0xe8; }
-
-        /* asm: 471dc:	50cd000c 	beql	a2,t5,47210 <Tiziano_ae0_fpga+0xec> */
-
-        a0 = s8;
-
-        a1 = t4;
-        if (a2 == v0) { goto Tiziano_ae0_fpga0xec; }
-
-        a0 = t1;
-        a1 = a3;
-        if (a2 != 0) { a0 = 0; }
-
-        goto Tiziano_ae0_fpga0xec;
-
-    }
-    a0 = 1;
-
-    a1 = 1;
-    goto Tiziano_ae0_fpga0xec;
-
-Tiziano_ae0_fpga0xe8:
-    a0 = s8;
-
-Tiziano_ae0_fpga0xec:
-    v0 = (uintptr_t *)&local_cc;
-
-    v0 = (uintptr_t *)&local_d0;
-    local_5c = v0;
-    v0 = (uintptr_t *)&local_c8;
-    v0 = (uintptr_t *)&local_c0;
-    v0 = (uintptr_t *)&local_d4;
-    v0 = 0;
-    s2 = (uintptr_t *)&local_10;
-
-Tiziano_ae0_fpga0x124:
-    a0 = v0 < 56;
-
-    v1 = (uintptr_t)&local_138;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        a1 = v1 + (uintptr_t)v0;
-
-        a1 = *(uint8_t *)((char *)a1 + 0);
-        a0 = (uintptr_t)s2 + (uintptr_t)v0;
-        *(uint8_t *)((char *)a0 + 0) = a1;
-
-        v0 = v0 + 1;
-        goto Tiziano_ae0_fpga0x124;
-
-    }
-    local_e4 = t3;
-    local_e0 = t2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)ae0_weight_mean2)(local_128, local_12c, local_130, local_134);
-
-    v0 = (uintptr_t)s1 << 2;
-
-    t2 = local_e0;
-    t3 = local_e4;
-    a0 = s1 + 1;
-    v0 = (uintptr_t)s3 + (uintptr_t)v0;
-    a3 = 0;
-
-Tiziano_ae0_fpga0x184:
-    a1 = a0 < 256;
-
-    v0 = v0 + 4;
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        a1 = *(uint32_t *)((char *)v0 + 0);
-        a0 = a0 + 1;
-
-        a3 = a3 + a1;
-        goto Tiziano_ae0_fpga0x184;
-
-    }
-    a0 = s3;
-    v0 = 0;
-    t1 = 0;
-
-Tiziano_ae0_fpga0x1ac:
-    int _bc_v0_29 = v0 == t3;
-    v0 = v0 + 1;
-    if (LIFT_LIKELY(!_bc_v0_29)) {
-
-        a1 = *(uint32_t *)((char *)a0 + 0);
-        t1 = t1 + a1;
-
-        a0 = a0 + 4;
-        goto Tiziano_ae0_fpga0x1ac;
-
-    }
-    s1 = 1;
-    if (LIFT_LIKELY(s8 != 0)) {
-
-        v0 = s8 < 33;
-        s1 = 32;
-        if (v0 != 0) { s1 = s8; }
-
-    }
-    v0 = 1;
-
-    int _bc_t2_35 = t2 != v0;
-    v0 = local_cc;
-    if (_bc_t2_35) { goto Tiziano_ae0_fpga0x2f4; }
-
-    v0 = s0 < 255;
-
-    s1 = s1 - 1;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        t0 = (uintptr_t)s0 << 1;
-        v0 = 3;
-
-        /* asm: 4731c:	0102001b 	divu	zero,t0,v0 */
-
-        /* asm: 47320:	00008012 	mflo	s0 */
-
-    }
-    t3 = 256;
-    v0 = (uintptr_t)s1 << 16;
-    t3 = (uintptr_t)t3 - (uintptr_t)s0;
-    t2 = (uintptr_t)s0 << 2;
-    t3 = (uintptr_t)t3 << 16;
-
-    local_e0 = v0;
-    s1 = s3 + t2;
-    t4 = s0;
-    v1 = 0;
-    t6 = (uintptr_t *)&fix_point_div_32;
-    s8 = (uintptr_t)&fix_point_mult2_32;
-
-Tiziano_ae0_fpga0x22c:
-    v0 = t4 < 256;
-
-    a1 = (uintptr_t)t4 - (uintptr_t)s0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        local_f8 = v1;
-        local_f4 = t1;
-        local_f0 = a3;
-        local_ec = t4;
-        local_e8 = t3;
-        local_e4 = t6;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(16, a1 << 16, (uintptr_t)t3, a3);
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(16, v0, v0);
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(16, local_e0, v0);
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(5, (*(uint32_t *)((char *)((uintptr_t)s1) + 0)) << 5, (uintptr_t)v0 >> 11);
-
-        v1 = local_f8;
-        t4 = local_ec;
-        v0 = (uintptr_t)v0 >> 5;
-        v1 = v1 + (uintptr_t)v0;
-        t4 = t4 + 1;
-        s1 = s1 + 4;
-        t1 = local_f4;
-        a3 = local_f0;
-        t3 = local_e8;
-
-        t6 = local_e4;
-        goto Tiziano_ae0_fpga0x22c;
-
-    }
-    v0 = local_dc;
-    s0 = (uintptr_t)v0 * s7;
-    s6 = (uintptr_t)s0 * (uintptr_t)s6;
-    s5 = (uintptr_t)s6 * (uintptr_t)s5;
-    s6 = local_d4;
-    v1 = v1 + (uintptr_t)s5;
-    v1 = v1 * (uintptr_t)s6;
-
-    /* asm: 47408:	0075001b 	divu	zero,v1,s5 */
-
-    /* asm: 4740c:	00001812 	mflo	v1 */
-
-    local_d4 = v1;
-    v0 = local_cc;
-
-Tiziano_ae0_fpga0x2f4:
-    ;
-    v0 = local_d0;
-    v0 = local_d8;
-    v0 = (uintptr_t *)&local_c0;
-    v0 = local_d4;
-    a0 = (uintptr_t *)&local_5c;
-    v0 = 0;
-
-Tiziano_ae0_fpga0x32c:
-    v1 = v0 < 64;
-
-    a1 = (uint32_t *)&local_1cc;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        a1 = a1 + (uintptr_t)v0;
-
-        a1 = *(uint8_t *)((char *)a1 + 0);
-        v1 = a0 + (uintptr_t)v0;
-        *(uint8_t *)((char *)v1 + 0) = a1;
-
-        v0 = v0 + 1;
-        goto Tiziano_ae0_fpga0x32c;
-
-    }
-    v0 = 0;
-
-Tiziano_ae0_fpga0x354:
-    v1 = v0 < 76;
-
-    a0 = (uintptr_t *)&local_180;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        a0 = a0 + (uintptr_t)v0;
-
-        a0 = *(uint8_t *)((char *)a0 + 0);
-        v1 = (uintptr_t)s2 + (uintptr_t)v0;
-        *(uint8_t *)((char *)v1 + 0) = a0;
-
-        v0 = v0 + 1;
-        goto Tiziano_ae0_fpga0x354;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)ae0_tune2)(local_170, local_174, local_178, local_17c);
-
-    return (uint32_t*)v0;
-}
-
 /* OEM: tisp_set_ae0_ag */
 static uint32_t tisp_set_ae0_ag(uintptr_t unused0, uintptr_t unused1, uintptr_t unused2, uintptr_t unused3)
 {
@@ -55758,194 +45652,6 @@ store_out:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000047e60 origin=model_output original=ae1_weight_mean2 */
-/* Weighted mean of the three AE1 zone planes: each zone's RGB sum is divided
- * by its column weight (params[4 + col]) times its row weight
- * (params[19 + row]). */
-static void ae1_weight_mean2(uint32_t *r, uint32_t *g, uint32_t *b,
-			     uint32_t *out, uint32_t *params)
-{
-	int rows = params[1];
-	int cols = params[3];
-	uint32_t *row_weight = params + 19;
-	int row, col;
-
-	for (row = 0; row < rows; row++) {
-		for (col = 0; col < cols; col++) {
-			int idx = row * cols + col;
-			uint32_t divisor = params[4 + col] * row_weight[row];
-
-			out[idx] = (r[idx] + g[idx] + b[idx]) / divisor;
-		}
-	}
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000047f50 origin=fragment_seed original=tisp_ae0_ctrls_update */
-static int32_t tisp_ae0_ctrls_update(void)
-{
-    uint32_t *loc_14 = 0;
-    uintptr_t *ctx = 0;
-    uintptr_t *value = 0;
-    uint32_t *direction = 0;
-    uintptr_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uint32_t *tmp0 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
-
-    sv0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3480);
-    *(uint32_t *)((char *)sv0 + 7536) = (*(uint32_t *)((char *)((char *)&sensor_ctrl + 0x28)));
-    *(uint32_t *)((char *)sv0 + 7540) = 1024;
-    *(uint32_t *)((char *)sv0 + 7548) = 1024;
-    *(uint32_t *)((char *)sv0 + 7552) = (*(uint32_t *)((char *)((char *)&sensor_ctrl + 0x2c)));
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(*(uint32_t *)((char *)((char *)&sensor_ctrl + 0x20)), 16, 10);
-
-    result = *(uint32_t *)((char *)&ivdc_threshold_line + -3480);
-    *(uint32_t *)((char *)sv0 + 7556) = val0;
-    val0 = 16384;
-    *(uint32_t *)((char *)result + 7564) = val0;
-    val0 = (uintptr_t *)&ae_extra_at_list_wdr;
-    val1 = val0;
-    tmp0 = *(uint32_t *)((char *)val1 + 16);
-    ctx = val0;
-    value = 1;
-    val0 = (uintptr_t *)&tisp_ae_ctrls;
-
-    direction = *(uint32_t *)((char *)(result) + 7552);
-    if (LIFT_LIKELY(tmp0 == value)) {
-
-        value = (uint32_t *)&ae_exp_th;
-
-        value = *(uint32_t *)((char *)((char *)&ae_exp_th));
-        *(uint32_t *)((char *)val0 + 28) = value;
-        value = direction < value;
-
-        /* asm: 47fe8:	50a00003 	beqzl	value,47ff8 <tisp_ae0_ctrls_update+0xa8> */
-
-        tmp0 = *(uint32_t *)((char *)val1 + 20);
-
-    }
-    *(uint32_t *)((char *)val0 + 28) = direction;
-    tmp0 = *(uint32_t *)((char *)val1 + 20);
-    value = 1;
-
-    direction = *(uint32_t *)((char *)(result) + 7556);
-    if (LIFT_LIKELY(tmp0 == value)) {
-
-        value = (uint32_t *)&ae_exp_th;
-
-        value = *(uint32_t *)((char *)((char *)&ae_exp_th + 0x4));
-        *(uint32_t *)((char *)val0 + 20) = value;
-        value = direction < value;
-
-        /* asm: 48014:	50a00003 	beqzl	value,48024 <tisp_ae0_ctrls_update+0xd4> */
-
-        direction = *(uint32_t *)((char *)val1 + 28);
-
-    }
-    *(uint32_t *)((char *)val0 + 20) = direction;
-    direction = *(uint32_t *)((char *)val1 + 28);
-    value = 1;
-
-    int _bc_a2_15 = direction != value;
-    value = 16384;
-    if (LIFT_LIKELY(!_bc_a2_15)) {
-
-        value = (uint32_t *)&ae_exp_th;
-
-        value = *(uint32_t *)((char *)((char *)&ae_exp_th + 0xc));
-        *(uint32_t *)((char *)val0 + 32) = value;
-        value = value < 16385;
-
-        direction = *(uint32_t *)((char *)((char *)&ae_extra_at_list_wdr));
-        if (value != 0) { goto tisp_ae0_ctrls_update0x104; }
-
-        value = 16384;
-
-    }
-    *(uint32_t *)((char *)val0 + 32) = value;
-    direction = *(uint32_t *)((char *)((char *)&ae_extra_at_list_wdr));
-
-tisp_ae0_ctrls_update0x104:
-    ctx = 1;
-
-    value = *(uint32_t *)((char *)(result) + 7536);
-    if (LIFT_LIKELY(direction == ctx)) {
-
-        ctx = (uintptr_t *)&ae_exp_th;
-
-        ctx = *(uint32_t *)((char *)((char *)&ae_exp_th + 0x10));
-        *(uint32_t *)((char *)val0 + 128) = ctx;
-        ctx = ctx < value;
-
-        /* asm: 48070:	50800003 	beqzl	ctx,48080 <tisp_ae0_ctrls_update+0x130> */
-
-        direction = *(uint32_t *)((char *)val1 + 4);
-
-    }
-    *(uint32_t *)((char *)val0 + 128) = value;
-    direction = *(uint32_t *)((char *)val1 + 4);
-    ctx = 1;
-
-    value = *(uint32_t *)((char *)(result) + 7540);
-    if (LIFT_LIKELY(direction == ctx)) {
-
-        ctx = (uintptr_t *)&ae_exp_th;
-
-        ctx = *(uint32_t *)((char *)((char *)&ae_exp_th + 0x14));
-        *(uint32_t *)((char *)val0 + 120) = ctx;
-        ctx = ctx < value;
-
-        /* asm: 4809c:	50800003 	beqzl	ctx,480ac <tisp_ae0_ctrls_update+0x15c> */
-
-        value = *(uint32_t *)((char *)val1 + 12);
-
-    }
-    *(uint32_t *)((char *)val0 + 120) = value;
-    value = *(uint32_t *)((char *)val1 + 12);
-    val1 = 1;
-
-    ctx = *(uint32_t *)((char *)(result) + 7548);
-    if (LIFT_LIKELY(value == val1)) {
-
-        val1 = (uintptr_t)&ae_exp_th;
-
-        val1 = *(uint32_t *)((char *)((char *)&ae_exp_th + 0x1c));
-        *(uint32_t *)((char *)val0 + 132) = val1;
-        val1 = val1 < ctx;
-
-        int _bc_v1_37 = val1 == 0;
-        val1 = (uintptr_t)&IspAeExp;
-        if (_bc_v1_37) { goto tisp_ae0_ctrls_update0x188; }
-
-    }
-    *(uint32_t *)((char *)val0 + 132) = ctx;
-    val1 = (uintptr_t)&IspAeExp;
-
-tisp_ae0_ctrls_update0x188:
-    value = *(uint32_t *)((char *)val0 + 28);
-    ctx = *(uint32_t *)((char *)((char *)&IspAeExp));
-    *(uint32_t *)((char *)ctx + 0) = value;
-    value = *(uint32_t *)((char *)val0 + 20);
-    ctx = *(uint32_t *)((char *)val1 + 4);
-    *(uint32_t *)((char *)ctx + 0) = value;
-    value = *(uint32_t *)((char *)val0 + 32);
-    ctx = *(uint32_t *)((char *)val1 + 12);
-    *(uint32_t *)((char *)ctx + 0) = value;
-    value = *(uint32_t *)((char *)val0 + 128);
-    ctx = *(uint32_t *)((char *)val1 + 16);
-    *(uint32_t *)((char *)ctx + 0) = value;
-    value = *(uint32_t *)((char *)val0 + 120);
-    ctx = *(uint32_t *)((char *)val1 + 20);
-    *(uint32_t *)((char *)ctx + 0) = value;
-    val0 = *(uint32_t *)((char *)val0 + 132);
-    val1 = *(uint32_t *)((char *)val1 + 28);
-    *(uint32_t *)((char *)val1 + 0) = val0;
-    sv0 = loc_14;
-    val0 = 0;
-
-    return 0;
-}
-
 /*
  * Word 12 (+0x30) of the tispinfo block is the AE1 histogram DMA base;
  * register 0xa850 bits [1:0] select one of its 2 KiB banks.
@@ -55954,220 +45660,6 @@ struct t23_tispinfo_ae1_hist {
     uint32_t reserved[12];
     uint32_t ae1_hist_base;   /* +0x30 */
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004826c origin=fragment_seed original=tiziano_ae_dump */
-static int32_t tiziano_ae_dump(void)
-{
-    uint32_t *ctx = 0;
-    uint32_t *value = 0;
-    uint32_t *direction = 0;
-    uint32_t *result = 0;
-    uint32_t *sv1 = 0;
-    uint32_t *sv2 = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
-
-    val0 = (uintptr_t *)&ivdc_threshold_line;
-
-    val1 = *(uint32_t *)((char *)&ivdc_threshold_line + -3520);
-
-    if (LIFT_LIKELY(val1 == 0)) {
-
-        sv1 = (int32_t *)&system_reg_read;
-        sv1 = (int32_t *)&system_reg_read;
-        *(uint32_t *)((char *)val0 + -3520) = 1;
-        { __asm__ volatile("" : : "r"(&LC15)); val0 = (uintptr_t *)isp_printf(1, t23_pf_25); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40964);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40964, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40968);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40968, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40972);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40972, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40976);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40976, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40980);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40980, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40984);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40984, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40988);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40988, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40992);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40992, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40996);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40996, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41000);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41000, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41004);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41004, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41008);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41008, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41012);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41012, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41016);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41016, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41020);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41020, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41024);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41024, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41028);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41028, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41032);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41032, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41036);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41036, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41040);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41040, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41076);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41076, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41080);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41080, val0); }
-
-        { __asm__ volatile("" : : "r"(&LC17)); val0 = (uintptr_t *)isp_printf(1, t23_pf_24); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43012);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43012, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43016);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43016, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43020);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43020, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43024);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43024, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43028);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43028, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43032);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43032, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43036);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43036, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43040);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43040, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43044);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43044, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43048);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43048, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43052);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43052, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43056);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43056, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43060);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43060, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43064);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43064, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43068);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43068, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43072);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43072, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43076);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43076, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43080);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43080, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43084);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43084, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43088);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43088, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43124);
-
-        { __asm__ volatile("" : : "r"(&LC16)); val0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43124, val0); }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43128);
-
-        value = sv2;
-
-        result = val0;
-        direction = 43128;
-        ctx = 1;
-
-        return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(ctx), (uintptr_t)(value), (uintptr_t)(direction), (uintptr_t)(result));
-
-    }
-
-    /* asm: 487b8:	00000000 	nop */
-
-    return 0;
-}
 
 /*
  * The trailing word of the active AE tuning bank is the AE parameter reload
@@ -56179,53 +45671,7 @@ struct t23_ae_bank_flags {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048bc0 origin=fragment_seed original=tiziano_ae_s_max_again */
-/*
- * Stock tiziano_ae_s_max_again: the user's analog-gain ceiling.  A request
- * above the sensor's limit is rejected with -1 before any state is touched;
- * otherwise the ceiling is stored as the AE control word 1 (Q10 gain), the
- * matching reload flag is raised and the AE parameters are asked to reload.
- */
-static int tiziano_ae_s_max_again(uint32_t value)
-{
-    uint32_t *exp_thresholds = (uint32_t *)(void *)ae_exp_th;
-    uint32_t *reload_flags = (uint32_t *)(void *)ae_extra_at_list_wdr;
-    struct t23_sensor_ctrl *sensor = (struct t23_sensor_ctrl *)(void *)sensor_ctrl;
-    struct t23_ae_bank_flags *bank = (struct t23_ae_bank_flags *)(void *)tparams;
-
-    if ((sensor->max_again << 11) < value) {
-        isp_printf(1, "%d not in range, max_again must between 0~%d\n",
-                   value, value);
-        return -1;
-    }
-
-    reload_flags[5] = 1;
-    exp_thresholds[1] = tisp_math_exp2(value, 5, 10);
-    bank->reload = 0;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048c44 origin=fragment_seed original=tiziano_ae_s_max_isp_dgain */
-/*
- * Stock tiziano_ae_s_max_isp_dgain (0x58B14): store the ISP digital-gain
- * ceiling.  value is log2 in 1/32 steps; the Q10 gain goes to ae_exp_th[3]
- * and the AE reload flags are raised for the next AE pass.
- */
-static int32_t tiziano_ae_s_max_isp_dgain(uint32_t unused0, uint32_t value)
-{
-    uint32_t *exp_thresholds = (uint32_t *)(void *)ae_exp_th;
-    uint32_t *reload_flags = (uint32_t *)(void *)ae_extra_at_list_wdr;
-    struct t23_ae_bank_flags *bank =
-        (struct t23_ae_bank_flags *)(void *)tparams;
-
-    (void)unused0;
-
-    reload_flags[7] = 1;
-    exp_thresholds[3] = tisp_math_exp2(value, 5, 10);
-    bank->reload = 0;
-
-    return 0;
-}
-
 /*
  * The OEM parameter block keeps the 10-word AE target list ("at_list") at
  * tparams+0x232a8.  The words that follow it are the AE state flags the
@@ -56240,20 +45686,6 @@ struct t23_ae_at_list_view {
     uint32_t reserved2;        /* +0x3c */
     uint32_t converging;       /* +0x40: convergence started */
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000048c90 origin=fragment_seed original=tisp_ae_s_at_list */
-static int tisp_ae_s_at_list(uint32_t *in)
-{
-    struct t23_ae_at_list_view *at =
-        (struct t23_ae_at_list_view *)(void *)((char *)&tparams + 0x232a8);
-
-    memcpy(at->at_list, in, sizeof(at->at_list));
-    at->dn_state = 1;
-    at->converging = 0;
-    at->hysteresis = 1;
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048ce8 origin=model_output original=tisp_ae_g_at_list */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048d10 origin=fragment_seed original=tiziano_deflicker_expt */
@@ -56271,71 +45703,7 @@ struct t23_deflick_trigger {
     uint32_t reload;
 };
 
-/*
- * Build the anti-flicker exposure-node table in sensor lines.  One node is
- * one mains half-cycle; the last valid LUT index is published as the count,
- * matching the stock AE request convention.
- */
-static int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t packed_fps,
-                                  uint32_t frame_height, uint32_t frame_width,
-                                  uint32_t *lut_array, uint32_t *nodes_count)
-{
-    struct t23_deflick_ctx *ctx = (struct t23_deflick_ctx *)(void *)_flicker_t;
-    uint32_t flicker_period_q16;
-    uint32_t fps_q16;
-    uint32_t lines_per_half_cycle_q16;
-    uint32_t node_count;
-    uint32_t i;
-
-    if (!lut_array || !nodes_count || !flicker_t ||
-        !(packed_fps & 0xffff))
-        return -EINVAL;
-
-    ctx->flicker_hz = flicker_t;
-    ctx->packed_fps = packed_fps;
-    ctx->frame_height = frame_height;
-    ctx->frame_width = frame_width;
-
-    fps_q16 = fix_point_div_32(16, packed_fps & 0xffff0000,
-                               packed_fps << 16);
-    flicker_period_q16 = flicker_t << 17;
-    if (!fps_q16)
-        return -EINVAL;
-
-    lines_per_half_cycle_q16 =
-        fix_point_div_32(16, flicker_period_q16, fps_q16);
-    node_count = lines_per_half_cycle_q16 >> 16;
-    if (!node_count)
-        node_count = 1;
-    if (node_count > 120)
-        node_count = 120;
-    *nodes_count = node_count;
-
-    for (i = 1; i <= node_count; i++) {
-        lut_array[i - 1] =
-            (fix_point_mult3_32(16, i << 16,
-                                lines_per_half_cycle_q16) + 0x8000) >> 16;
-    }
-
-    for (i = node_count; i < 120; i++)
-        lut_array[i] = lut_array[node_count - 1];
-    *nodes_count = node_count - 1;
-
-    ((struct t23_deflick_trigger *)(void *)IspAeFlag)->reload = 1;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048eac origin=model_output original=tiziano_deflicker_expt_tune */
-/* OEM anti-flicker entry point: hands the shared LUT and node-count storage to
- * the table builder above; same arguments as tiziano_deflicker_expt(). */
-static int32_t tiziano_deflicker_expt_tune(int32_t flicker_t, int32_t packed_fps,
-					   int32_t frame_height, int32_t frame_width)
-{
-	/* Pass addresses of _deflick_lut and _nodes_num as pointer args */
-	return tiziano_deflicker_expt(flicker_t, packed_fps, frame_height, frame_width,
-				      &_deflick_lut, &_nodes_num);
-}
-
 /*
  * Write one AE/GIB hardware register.  A selector of 1 or 2 latches the AE0
  * or AE1 statistics window before the write; selector 3 latches the GIB
@@ -56421,97 +45789,6 @@ struct t23_flicker_sensor {
     uint16_t frame_width;		/* 0x4a */
 };
 
-/*
- * OEM AE WDR enable: raise the tuning-bank update requests, store the WDR
- * mode in both flag words, publish the current sensor timing and geometry as
- * the deflicker context, rebuild the exposure table and reload the AE
- * hardware parameters for both channels.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000049c54 origin=fragment_seed original=tisp_ae_wdr_en */
-static int tisp_ae_wdr_en(int enable)
-{
-    struct t23_ae_wdr_request *request =
-        (struct t23_ae_wdr_request *)((char *)tparams + 0x32bc);
-    struct t23_flicker_ctx *flicker =
-        (struct t23_flicker_ctx *)(void *)_flicker_t;
-    const struct t23_flicker_sensor *sensor =
-        (const struct t23_flicker_sensor *)(const void *)sensor_info;
-    uint32_t *wdr_mode_word =
-        (uint32_t *)((char *)&ivdc_threshold_line - 3476);
-    uint32_t packed_fps, frame_height, frame_width;
-
-    BUILD_BUG_ON(sizeof(*request) != 0x2cU);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, flicker_hz) != 0x00);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, packed_fps) != 0x04);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, frame_height) != 0x08);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, frame_width) != 0x0c);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, packed_fps) != 0x30);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_height) != 0x48);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_width) != 0x4a);
-
-    regtrace_t23_ae_wdr_en = enable ? 1U : 0U;
-
-    request->request[0] = 1;
-    request->request[1] = 1;
-    request->request[4] = 1;
-    request->request[5] = 1;
-    request->request[6] = 1;
-    request->request[T23_AE_REQ_WDR_MODE] = (uint32_t)enable;
-    request->request[9] = 1;
-    request->request[10] = 1;
-    request->request[T23_AE_REQ_RELOAD] = 0;
-    *wdr_mode_word = (uint32_t)enable;
-
-    packed_fps = sensor->packed_fps;
-    frame_height = sensor->frame_height;
-    frame_width = sensor->frame_width;
-    flicker->packed_fps = packed_fps;
-    flicker->frame_height = frame_height;
-    flicker->frame_width = frame_width;
-
-    tiziano_deflicker_expt(flicker->flicker_hz, packed_fps,
-                           frame_height, frame_width,
-                           (uint32_t *)(void *)_deflick_lut,
-                           (uint32_t *)&_nodes_num);
-    tiziano_ae_init_exp_th();
-    tiziano_ae_para_addr();
-    tiziano_ae_set_hardware_param(0, (uintptr_t)_ae_parameter, 1);
-    tiziano_ae_set_hardware_param(1, (uintptr_t)_ae_parameter, 1);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000049d48 origin=fragment_seed original=tiziano_ae_init */
-int32_t tiziano_ae_init(uint32_t ctx, uint32_t value, uint32_t direction)
-{
-    int ret;
-
-    ret = tiziano_ae_init_exp_th();
-    if (ret)
-        return ret;
-    regtrace_t23_source_ae_hlil_reset();
-    printk(KERN_INFO
-           "t23: source AE runtime initialized context=0x%x info=0x%x mode=0x%x states=%u\n",
-           ctx, value, direction, REGTRACE_T23_AE_HLIL_STATE_COUNT);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004a12c origin=model_output original=tisp_ae_min_max_set */
-static int32_t tisp_ae_min_max_set(int32_t extra39, int32_t ctx)
-{
-    int32_t stack[2];
-    ((void **)stack)[0] = extra39;
-    ((void **)stack)[1] = ctx;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004a13c origin=model_output original=tiziano_ae_s_ev_start */
-static int32_t tiziano_ae_s_ev_start(int32_t ctx, uint32_t value)
-{
-    ae_ev_init_strict = (uintptr_t (*)())(uintptr_t)value;
-    ae_ev_init_en = 1;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004a154 origin=fragment_seed original=tisp_ae_state_get */
 /* Byte-typed AE convergence state (`_ae_stat`): word 0 is the AE target,
  * word 1 the stable/converged flag, word 2 the last sample.  Mirrors the T31
@@ -56524,18 +45801,6 @@ struct t23_ae_stat_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004a180 origin=fragment_seed original=tisp_ae_manual_get */
-/*
- * Copy the software AE control image (44 uint32_t words, tisp_ae_ctrls) to the
- * caller's output buffer.  The leading context word is ignored, like the stock
- * GetAeAttr chain.
- */
-static int32_t tisp_ae_manual_get(uint32_t unused, uintptr_t ctrls_out)
-{
-    (void)unused;
-    memcpy((uint32_t *)ctrls_out, tisp_ae_ctrls, sizeof(tisp_ae_ctrls));
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004a540 origin=fragment_seed original=tisp_ae_get_y_zone */
 static int32_t tisp_ae_get_y_zone(uint32_t ctx, uint32_t value)
 {
@@ -56626,506 +45891,6 @@ uint8_t tisp_ae_g_luma(uint8_t *ctx)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004a7cc origin=fragment_seed original=tisp_ae_g_scene_luma */
-static int tisp_ae_g_scene_luma(uint32_t *ctx)
-{
-    uint32_t luma = regtrace_t23_source_ae_hlil_luma;
-    uint32_t weighted = 0;
-    uint32_t i;
-
-    if (!ctx)
-        return -EINVAL;
-    if (!regtrace_t23_source_ae_scene_luma_valid) {
-        for (i = 0; i < ARRAY_SIZE(regtrace_t23_source_ae_scene_luma); ++i)
-            regtrace_t23_source_ae_scene_luma[i] = luma;
-        regtrace_t23_source_ae_scene_luma_valid = true;
-    } else {
-        for (i = 0; i + 1U < ARRAY_SIZE(regtrace_t23_source_ae_scene_luma); ++i)
-            regtrace_t23_source_ae_scene_luma[i] =
-                regtrace_t23_source_ae_scene_luma[i + 1U];
-        regtrace_t23_source_ae_scene_luma[
-            ARRAY_SIZE(regtrace_t23_source_ae_scene_luma) - 1U] = luma;
-    }
-    for (i = 0; i < ARRAY_SIZE(regtrace_t23_source_ae_scene_luma); ++i)
-        weighted += (i + 1U) * regtrace_t23_source_ae_scene_luma[i];
-    *ctx = weighted / 36U;
-    return (int)*ctx;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004a974 origin=fragment_seed original=tisp_ae0_process_impl */
-static int32_t tisp_ae0_process_impl(void)
-{
-    uint32_t *loc_10 = 0;
-    uint32_t loc_48 = 0;
-    uint32_t loc_5c = 0;
-    uint32_t loc_a4 = 0;
-    uint32_t loc_e8 = 0;
-    uint32_t loc_f8 = 0;
-    uint32_t loc_fc = 0;
-    uint32_t loc_118 = 0;
-    uint32_t loc_120 = 0;
-    uint32_t loc_124 = 0;
-    uint32_t loc_128 = 0;
-    uint32_t loc_12c = 0;
-    uintptr_t *ctx = 0;
-    uintptr_t *value = 0;
-    uintptr_t *direction = 0;
-    uintptr_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uintptr_t *sv1 = 0;
-    uintptr_t *sv2 = 0;
-    uintptr_t *sv3 = 0;
-    uintptr_t *sv4 = 0;
-    uintptr_t *sv5 = 0;
-    uint32_t *sv6 = 0;
-    uintptr_t sv7 = 0;
-    uintptr_t sv8 = 0;
-    uintptr_t *tmp0 = 0;
-    uintptr_t tmp1 = 0;
-    uint32_t tmp2 = 0;
-    uintptr_t *tmp3 = 0;
-    uint32_t *tmp4 = 0;
-    uint32_t tmp5 = 0;
-    uint32_t *tmp6 = 0;
-    uint32_t tmp7 = 0;
-    uint32_t tmp8 = 0;
-    uint32_t tmp9 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
-
-    val0 = (uintptr_t *)&_AePointPos;
-
-    sv5 = *(uint32_t *)((char *)((char *)&_AePointPos));
-    val0 = 67108864;
-    val0 = val0 + 1024;
-    loc_120 = val0;
-    loc_124 = val0;
-    val0 = 1;
-    val0 = (uintptr_t)val0 << (uintptr_t)sv5;
-    val1 = (uintptr_t)&IspAeExp;
-    loc_118 = val0;
-    ctx = (uintptr_t *)&IspAe0WmeanParam;
-    val0 = 0;
-    direction = (uint32_t *)&loc_a4;
-
-tisp_ae0_process_impl0x68:
-    value = val0 < 64;
-
-    result = val0 + val1;
-    if (LIFT_LIKELY(value != 0)) {
-
-        result = *(uint8_t *)((char *)result + 0);
-        value = (uintptr_t)direction + (uintptr_t)val0;
-        *(uint8_t *)((char *)value + 0) = result;
-
-        val0 = val0 + 1;
-        goto tisp_ae0_process_impl0x68;
-
-    }
-    val1 = (uintptr_t)&IspAeTuneParam;
-    val0 = 0;
-    direction = (uint32_t *)&loc_48;
-
-tisp_ae0_process_impl0x98:
-    value = val0 < 92;
-
-    result = val0 + val1;
-    if (LIFT_LIKELY(value != 0)) {
-
-        result = *(uint8_t *)((char *)result + 0);
-        value = (uintptr_t)direction + (uintptr_t)val0;
-        *(uint8_t *)((char *)value + 0) = result;
-
-        val0 = val0 + 1;
-        goto tisp_ae0_process_impl0x98;
-
-    }
-    val0 = ctx;
-    val1 = 0;
-    sv0 = (uintptr_t *)&loc_10;
-    direction = val0 + 16;
-
-tisp_ae0_process_impl0xc8:
-    value = val1 < 56;
-
-    result = direction + val1;
-    if (LIFT_LIKELY(value != 0)) {
-
-        result = *(uint8_t *)((char *)result + 0);
-        value = sv0 + val1;
-        *(uint8_t *)((char *)value + 0) = result;
-
-        val1 = val1 + 1;
-        goto tisp_ae0_process_impl0xc8;
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tiziano_ae0_fpga)(*(uint32_t *)((char *)((char *)&IspAe0WmeanParam)), *(uint32_t *)((char *)(val0) + 4), *(uint32_t *)((char *)(val0) + 8), *(uint32_t *)((char *)(val0) + 12));
-
-    val0 = (uintptr_t *)&ivdc_threshold_line;
-
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3472);
-
-    sv4 = (uintptr_t *)&_ae_reg;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        sv6 = 0;
-        goto tisp_ae0_process_impl0x660;
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_set_sensor_integration_time)(*(uint32_t *)((char *)((char *)&_ae_reg)));
-
-    sv6 = val0;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        { __asm__ volatile("" : : "r"(&LC21)); val0 = (uintptr_t *)isp_printf(1, t23_pf_22); }
-
-        sv6 = -1;
-        goto tisp_ae0_process_impl0x660;
-
-    }
-    val1 = (uintptr_t)&IspAeExp;
-    ctx = (uintptr_t *)&IspAeTuneParam;
-    val0 = 0;
-    direction = (uint32_t *)&loc_5c;
-
-tisp_ae0_process_impl0x168:
-    value = val0 < 64;
-
-    result = val0 + val1;
-    if (LIFT_LIKELY(value != 0)) {
-
-        result = *(uint8_t *)((char *)result + 0);
-        value = (uintptr_t)direction + (uintptr_t)val0;
-        *(uint8_t *)((char *)value + 0) = result;
-
-        val0 = val0 + 1;
-        goto tisp_ae0_process_impl0x168;
-
-    }
-    val0 = ctx;
-    val1 = 0;
-    direction = val0 + 16;
-
-tisp_ae0_process_impl0x194:
-    value = val1 < 76;
-
-    result = direction + val1;
-    if (LIFT_LIKELY(value != 0)) {
-
-        result = *(uint8_t *)((char *)result + 0);
-        value = sv0 + val1;
-        *(uint8_t *)((char *)value + 0) = result;
-
-        val1 = val1 + 1;
-        goto tisp_ae0_process_impl0x194;
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_set_ae0_ag)(*(uint32_t *)((char *)((char *)&IspAeTuneParam)), *(uint32_t *)((char *)(val0) + 4), *(uint32_t *)((char *)(val0) + 8), *(uint32_t *)((char *)(val0) + 12));
-
-    val0 = (uintptr_t *)&_exp_parameter;
-
-    val0 = *(uint32_t *)((char *)((char *)&_exp_parameter + 0x28));
-    tmp0 = (uint32_t *)&sclk_name;
-    tmp1 = (uintptr_t)&sclk_name;
-    sv0 = (uintptr_t *)&ivdc_threshold_line;
-    sv7 = (uintptr_t)&ivdc_threshold_line;
-    result = val0 + 1;
-    val1 = (uintptr_t)val0 << 3;
-    sv2 = tmp0 + 12520;
-    direction = (uintptr_t)val0 << 2;
-    sv1 = tmp1 + 12476;
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3484) = val0;
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = val0;
-    tmp2 = result;
-    val1 = sv2 + val1;
-    direction = (uintptr_t)sv1 + (uintptr_t)direction;
-    ctx = 0;
-
-tisp_ae0_process_impl0x214:
-    int _bc_t2_39 = tmp2 <= 0;
-    tmp2 = tmp2 - 1;
-    if (LIFT_LIKELY(!_bc_t2_39)) {
-
-        ctx = *(uint32_t *)((char *)val1 + 0);
-        value = *(uint32_t *)((char *)val1 + 4);
-        *(uint32_t *)((char *)val1 + 8) = ctx;
-        ctx = *(uint32_t *)((char *)direction + 0);
-        *(uint32_t *)((char *)val1 + 12) = value;
-        *(uint32_t *)((char *)direction + 4) = ctx;
-        val1 = val1 - 8;
-        direction = direction - 4;
-
-        ctx = 1;
-        goto tisp_ae0_process_impl0x214;
-
-    }
-    val1 = result < 0;
-    if (val1 != 0) { result = 0; }
-
-    val0 = (uintptr_t)val0 - (uintptr_t)result;
-    if (LIFT_LIKELY(ctx != 0)) {
-
-        *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = val0;
-
-    }
-    loc_12c = tmp1;
-    loc_128 = tmp0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)__ashldi3)(*(uint32_t *)((char *)((char *)&_ae_reg)), 0, sv5);
-
-    loc_10 = *(uint32_t *)((char *)(uintptr_t) + 4);
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult3_64)(sv5);
-
-    tmp0 = loc_128;
-    *(uint32_t *)((char *)tmp0 + 12520) = val0;
-    *(uint32_t *)((char *)tmp0 + 12524) = val1;
-    val0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(sv5, *(uint32_t *)((char *)(uintptr_t *) + 4), *(uint32_t *)((char *)(uintptr_t) + 8));
-
-    tmp1 = loc_12c;
-    val1 = (uintptr_t)&sclk_name;
-    *(uint32_t *)((char *)((char *)&tparams + 0x20bc)) = val0;
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3484);
-    direction = (uint32_t *)&sclk_name;
-    tmp8 = (uintptr_t)val0 << 2;
-    sv3 = val1 + 12440;
-    tmp3 = direction + 12404;
-    tmp6 = sv3 + tmp8;
-    tmp7 = tmp3 + tmp8;
-    tmp0 = loc_128;
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = val0;
-    value = tmp6;
-    ctx = tmp7;
-    result = val0;
-    tmp4 = 0;
-
-tisp_ae0_process_impl0x310:
-    value = value - 4;
-
-    ctx = ctx - 4;
-    if (LIFT_LIKELY(!(result <= 0))) {
-
-        tmp2 = *(uint32_t *)((char *)value + 0);
-        result = result - 1;
-        *(uint32_t *)((char *)value + 4) = tmp2;
-        tmp2 = *(uint32_t *)((char *)ctx + 0);
-        tmp4 = 1;
-
-        *(uint32_t *)((char *)ctx + 4) = tmp2;
-        goto tisp_ae0_process_impl0x310;
-
-    }
-    tmp2 = val0 < 0;
-    ctx = val0;
-    if (tmp2 == 0) { ctx = 0; }
-
-    tmp2 = ctx;
-    if (LIFT_LIKELY(tmp4 != 0)) {
-
-        *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = ctx;
-
-    }
-    ctx = *(uint32_t *)((char *)sv8 + 4);
-    *(uint32_t *)((char *)((char *)&tparams + 0x2098)) = ctx;
-    ctx = *(uint32_t *)((char *)sv8 + 8);
-    sv8 = (uintptr_t)&sclk_name;
-    sv8 = sv8 + 17084;
-    value = *(uint32_t *)((char *)sv8 + 36);
-    *(uint32_t *)((char *)((char *)&tparams + 0x2074)) = ctx;
-    ctx = 1;
-    *(uint32_t *)((char *)sv8 + 36) = 0;
-    ctx = (uintptr_t *)&_ae_result;
-
-tisp_ae0_process_impl0x37c:
-    loc_128 = tmp3;
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_result, (void *)(uintptr_t)&_ae_reg, 24);
-
-    tmp3 = loc_128;
-    tmp3 = (uintptr_t)tmp3 + ((*(uint32_t *)((char *)&ivdc_threshold_line + -3484)) << 2);
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)JZ_Isp_Ae_Dg2reg)((uintptr_t)sv5, &loc_120, *(uint32_t *)((char *)(loc_128 + ((*(uint32_t *)((char *)&ivdc_threshold_line + -3484)) << 2)) + 0), &loc_118);
-
-    val0 = *(uint32_t *)((char *)sv8 + 32);
-
-    val1 = 1;
-    if (val0 != 0) { goto tisp_ae0_process_impl0x488; }
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)system_reg_write_ae)(3, 4144, loc_120);
-
-    direction = loc_124;
-
-    value = 4148;
-    goto tisp_ae0_process_impl0x4b0;
-
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = val0;
-    tmp5 = val0 + 1;
-    tmp9 = (uintptr_t)val0 << 3;
-    tmp4 = 0;
-
-tisp_ae0_process_impl0x404:
-    tmp4 = tmp4 - 4;
-    if (LIFT_LIKELY(!(tmp5 <= 0))) {
-
-        result = (uintptr_t)tmp4 << 1;
-
-        ctx = *(uint32_t *)((char *)((char *)&tparams + 0x20e8));
-        value = *(uint32_t *)((char *)((char *)&tparams + 0x20ec));
-        result = result + tmp9;
-        result = (uintptr_t)sv2 + (uintptr_t)result;
-        *(uint32_t *)((char *)result + 16) = ctx;
-        *(uint32_t *)((char *)result + 20) = value;
-        ctx = tmp4 + tmp8;
-        value = *(uint32_t *)((char *)((char *)&tparams + 0x20bc));
-        ctx = (uintptr_t)sv1 + (uintptr_t)ctx;
-        *(uint32_t *)((char *)ctx + 8) = value;
-
-        tmp5 = tmp5 - 1;
-        goto tisp_ae0_process_impl0x404;
-
-    }
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = val0;
-    ctx = 0;
-    value = 0;
-
-tisp_ae0_process_impl0x44c:
-    result = *(uint32_t *)((char *)((char *)&tparams + 0x2098));
-    if (LIFT_LIKELY(!(val0 <= 0))) {
-
-        value = (uintptr_t)tmp6 + (uintptr_t)ctx;
-
-        *(uint32_t *)((char *)value + 0) = result;
-        result = *(uint32_t *)((char *)((char *)&tparams + 0x2074));
-        value = tmp7 + (uintptr_t)ctx;
-        *(uint32_t *)((char *)value + 0) = result;
-        val0 = val0 - 1;
-        ctx = ctx - 4;
-
-        value = 1;
-        goto tisp_ae0_process_impl0x44c;
-
-    }
-    /* asm: 4adec:	54a0ffbf 	bnezl	value,4acec <tisp_ae0_process_impl+0x378> */
-
-    *(uint32_t *)((char *)&ivdc_threshold_line + -3488) = tmp2;
-
-    ctx = (uintptr_t *)&_ae_result;
-    goto tisp_ae0_process_impl0x37c;
-
-tisp_ae0_process_impl0x488:
-    ctx = (uintptr_t *)&_ae_parameter;
-    if (val0 != val1) { goto tisp_ae0_process_impl0x4bc; }
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)system_reg_write_ae)(3, 4096, loc_120);
-
-    direction = loc_124;
-    value = 4100;
-
-tisp_ae0_process_impl0x4b0:
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_write_ae)(3);
-
-    ctx = (uintptr_t *)&_ae_parameter;
-
-tisp_ae0_process_impl0x4bc:
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_g_scene_luma)(&_ae_parameter);
-
-    val0 = 6;
-    ctx = (uintptr_t *)&frame_cunt;
-
-    val0 = *(uint32_t *)((char *)((char *)&frame_cunt));
-
-    /* asm: 4ae50:	50400009 	beqzl	val0,4ae78 <tisp_ae0_process_impl+0x504> */
-
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3484);
-    val1 = (uintptr_t)&ae_ev_init_strict;
-    val1 = *(uint32_t *)((char *)((char *)&ae_ev_init_strict));
-    val0 = val0 - 1;
-    val1 = val1 << 10;
-    loc_f8 = val1;
-    loc_fc = 0;
-
-    *(uint32_t *)((char *)ctx + 0) = val0;
-    goto tisp_ae0_process_impl0x520;
-
-    val0 = val0 + 1;
-    val0 = (uintptr_t)val0 << 3;
-    sv2 = (uintptr_t)sv2 + (uintptr_t)val0;
-    val0 = *(uint32_t *)((char *)sv2 + 0);
-    val1 = *(uint32_t *)((char *)sv2 + 4);
-    loc_f8 = val0;
-    loc_fc = val1;
-
-tisp_ae0_process_impl0x520:
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_event_push)(0, &loc_e8);
-
-    sv5 = (uintptr_t *)&tisp_ae_ctrls;
-
-    val0 = loc_f8;
-    ctx = *(uint32_t *)((char *)&ivdc_threshold_line + -3480);
-    sv4 = sv5;
-    val1 = loc_fc;
-    *(uint32_t *)((char *)sv4 + 40) = val0;
-    *(uint32_t *)((char *)ctx + 7472) = val0;
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3484);
-    *(uint32_t *)((char *)ctx + 7476) = val1;
-    val0 = val0 + 1;
-    val0 = (uintptr_t)val0 << 2;
-    sv1 = (uintptr_t)sv1 + (uintptr_t)val0;
-    ctx = *(uint32_t *)((char *)sv1 + 0);
-    val0 = (uintptr_t *)&total_gain_new;
-    ctx = (uintptr_t)ctx << 6;
-    *(uint32_t *)((char *)((char *)&total_gain_new)) = ctx;
-    val0 = (uintptr_t *)&total_gain_old;
-    *(uint32_t *)((char *)sv4 + 44) = val1;
-    val1 = *(uint32_t *)((char *)((char *)&total_gain_old));
-
-    sv1 = sv7;
-    if (LIFT_LIKELY(ctx == val1)) {
-
-        val1 = *(uint32_t *)((char *)((char *)&tisp_ae_ctrls));
-        val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3484);
-
-    }
-    *(uint32_t *)((char *)val0 + 0) = ctx;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_log2_fixed_to_fixed)(ctx, 16, 16);
-
-    sv7 = val0;
-    loc_f8 = sv7;
-    loc_fc = 0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_event_push)(0, &loc_e8);
-
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3480);
-    *(uint32_t *)((char *)sv4 + 48) = sv7;
-    *(uint32_t *)((char *)val0 + 7480) = sv7;
-    *(uint32_t *)((char *)val0 + 7484) = 0;
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3484);
-    val0 = (uintptr_t)val0 << 2;
-    sv3 = (uintptr_t)sv3 + (uintptr_t)val0;
-    ctx = *(uint32_t *)((char *)sv3 + 0);
-    val0 = (uintptr_t *)&again_new;
-    ctx = (uintptr_t)ctx << 6;
-    *(uint32_t *)((char *)((char *)&again_new)) = ctx;
-    val0 = (uintptr_t *)&again_old;
-    val1 = *(uint32_t *)((char *)((char *)&again_old));
-
-    *(uint32_t *)((char *)val0 + 0) = ctx;
-    sv6 = 0;
-    *(uint32_t *)((char *)val0 + 0) = ctx;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_log2_fixed_to_fixed)(ctx, 16, 16);
-
-    sv0 = val0;
-    loc_f8 = sv0;
-    loc_fc = 0;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_event_push)(0, &loc_e8);
-
-    val0 = *(uint32_t *)((char *)&ivdc_threshold_line + -3480);
-    *(uint32_t *)((char *)sv4 + 52) = sv0;
-    *(uint32_t *)((char *)val0 + 7488) = sv0;
-    *(uint32_t *)((char *)val0 + 7492) = 0;
-
-tisp_ae0_process_impl0x660:
-
-    val0 = sv6;
-
-    return 0;
-}
-
 /*
  * Stock ta_custom_en flag (t31 twin: driver/t31/tx_isp_tuning.c:7038).  The
  * recovered .bss lays it down at .bss+0x221c (inside awb_array_r); the
@@ -57133,31 +45898,6 @@ tisp_ae0_process_impl0x660:
  * identical, so it cannot be turned into a separate variable.
  */
 #define T23_STOCK_TA_CUSTOM_EN (*(uint32_t *)((char *)&ivdc_threshold_line - 3472))
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004b008 origin=fragment_seed original=tisp_ae0_process */
-int32_t tisp_ae0_process(void)
-{
-    if (T23_STOCK_TA_CUSTOM_EN == 0)
-        tisp_ae0_ctrls_update();
-
-    tisp_ae0_process_impl();
-
-    if (T23_STOCK_TA_CUSTOM_EN == 1)
-        private_complete(&ae_algo_comp);
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004b0a4 origin=model_output original=tisp_ae_get_antiflicker_step */
-static int32_t tisp_ae_get_antiflicker_step(int32_t ctx, void *value, uint32_t *direction)
-{
-	if (_deflicker_para != 1)
-		return -1;
-
-	*direction = _nodes_num;
-	memcpy(value, _deflick_lut, 480);
-	return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004bb10 origin=fragment_seed original=tisp_ae_trig */
 int32_t tisp_ae_trig(void)
@@ -57231,229 +45971,11 @@ struct t23_ae_hist_tail {
     uint8_t stats[4];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004bbcc origin=model_output original=tisp_ae_algo_init */
-static int32_t tisp_ae_algo_init(uint32_t enable, void *attr_buf)
-{
-    struct t23_ae_init_attr *attr = attr_buf;
-    struct t23_ae_hist_tail *hist;
-    const uint32_t *ctrl = (const uint32_t *)(const void *)tisp_ae_ctrls;
-    unsigned int i;
-
-    ta_custom_en = enable;
-    if (enable != 1U)
-        return 0;
-    if (!attr)
-        return -EINVAL;
-
-    hist = private_kmalloc(sizeof(*hist), GFP_KERNEL);
-    if (!hist)
-        return -ENOMEM;
-    memset(hist, 0, sizeof(*hist));
-
-    attr->unit = 0;
-    attr->integration_time = ctrl[3];
-    attr->analog_gain = ctrl[1];
-    attr->isp_digital_gain = ctrl[4];
-    attr->short_integration_time = ctrl[21];
-    attr->short_analog_gain = ctrl[20];
-    attr->short_isp_digital_gain = ctrl[29];
-    attr->max_analog_gain = ctrl[5];
-    attr->max_integration_time = ctrl[7];
-    attr->max_isp_digital_gain = ctrl[8];
-    attr->short_max_analog_gain = ctrl[22];
-    attr->short_max_integration_time = ctrl[23];
-    attr->short_max_isp_digital_gain = ctrl[25];
-    attr->min_analog_gain = ctrl[30];
-    attr->min_integration_time = ctrl[32];
-    attr->min_isp_digital_gain = ctrl[33];
-    attr->short_min_analog_gain = ctrl[34];
-    attr->short_min_integration_time = ctrl[35];
-    attr->short_min_isp_digital_gain = ctrl[37];
-
-    attr->sensor_digital_gain = 0x400U;
-    attr->min_sensor_digital_gain = 0x400U;
-    attr->max_sensor_digital_gain = 0x400U;
-    attr->short_sensor_digital_gain = 0x400U;
-    attr->short_min_sensor_digital_gain = 0x400U;
-    attr->short_max_sensor_digital_gain = 0x400U;
-
-    tisp_ae_get_hist_custome((uint32_t)(uintptr_t)hist);
-    attr->hist_checksum = hist->checksum;
-    for (i = 0; i < ARRAY_SIZE(attr->hist_band); ++i)
-        attr->hist_band[i] = (uint16_t)hist->band[i];
-    attr->hist_tail[0] = hist->stats[0];
-    attr->hist_tail[1] = hist->stats[1];
-    private_kfree(hist);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004bd58 origin=fragment_seed original=tisp_ae_algo_handle */
 typedef uint32_t (*regtrace_t23_ae_alloc_fn)(uint32_t value,
                                              uint16_t *sensor_value);
 typedef int32_t (*regtrace_t23_ae_apply_fn)(uint32_t sensor_value,
                                             void *context);
-
-static uint32_t regtrace_t23_q10_mul(uint32_t left, uint32_t right)
-{
-    return (uint32_t)fix_point_mult2_32(10, left, right);
-}
-
-static uint32_t regtrace_t23_q10_div(uint32_t numerator,
-                                     uint32_t denominator)
-{
-    if (!denominator)
-        return 0;
-    return (uint32_t)fix_point_div_32(10, numerator, denominator);
-}
-
-static uint32_t regtrace_t23_ae_quantize_integration(uint32_t requested,
-                                                      unsigned int alloc_offset,
-                                                      unsigned int apply_offset,
-                                                      uint16_t *sensor_value)
-{
-    regtrace_t23_ae_alloc_fn alloc =
-        *(regtrace_t23_ae_alloc_fn *)(void *)(sensor_ctrl + alloc_offset);
-    regtrace_t23_ae_apply_fn apply =
-        *(regtrace_t23_ae_apply_fn *)(void *)(sensor_ctrl + apply_offset);
-    uint32_t actual = requested;
-
-    *sensor_value = (uint16_t)requested;
-    if (alloc)
-        actual = alloc(requested, sensor_value);
-    if (apply)
-        apply(*sensor_value, NULL);
-    return actual;
-}
-
-static uint32_t regtrace_t23_ae_quantize_gain(uint32_t requested,
-                                               unsigned int alloc_offset,
-                                               unsigned int apply_offset)
-{
-    regtrace_t23_ae_alloc_fn alloc =
-        *(regtrace_t23_ae_alloc_fn *)(void *)(sensor_ctrl + alloc_offset);
-    regtrace_t23_ae_apply_fn apply =
-        *(regtrace_t23_ae_apply_fn *)(void *)(sensor_ctrl + apply_offset);
-    uint16_t sensor_value = 0;
-    uint32_t logarithmic;
-
-    if (!requested)
-        requested = 1;
-    logarithmic = tisp_log2_fixed_to_fixed(requested << 6, 16, 16);
-    if (alloc)
-        logarithmic = alloc(logarithmic, &sensor_value);
-    if (apply)
-        apply(sensor_value, NULL);
-    return tisp_math_exp2(logarithmic, 16, 16) >> 6;
-}
-
-static int regtrace_t23_ae_emit_event(uint32_t event_id, uint32_t value)
-{
-    struct tisp_event_record event = { .event_id = event_id };
-
-    event.args[0] = value;
-    return tisp_event_push(0, &event);
-}
-
-static int32_t tisp_ae_algo_handle(uintptr_t ctx)
-{
-    const uint32_t *input = (const uint32_t *)(uintptr_t)ctx;
-    uint32_t *ctrl = (uint32_t *)(void *)tisp_ae_ctrls;
-    uint16_t integration_code;
-    uint16_t short_integration_code;
-    uint32_t integration;
-    uint32_t analog_gain;
-    uint32_t isp_gain;
-    uint32_t exposure;
-    uint32_t total_gain;
-    uint32_t short_integration = 0;
-    uint32_t short_analog_gain = 0;
-    uint32_t short_isp_gain = 0;
-    uint32_t numerator;
-    uint32_t denominator;
-    int ret = 0;
-
-    if (!input)
-        return -EINVAL;
-
-    integration = regtrace_t23_ae_quantize_integration(
-        input[4], 0x70U, 0x78U, &integration_code);
-    analog_gain = input[5];
-    if (input[4] != integration && integration)
-        analog_gain = regtrace_t23_q10_div(
-            regtrace_t23_q10_mul(analog_gain, input[4] << 10),
-            integration << 10);
-    analog_gain = regtrace_t23_ae_quantize_gain(analog_gain, 0x64U, 0x88U);
-
-    numerator = regtrace_t23_q10_mul(input[5], input[6]);
-    denominator = regtrace_t23_q10_mul(analog_gain, 0x400U);
-    isp_gain = regtrace_t23_q10_mul(
-        input[7], regtrace_t23_q10_div(numerator, denominator));
-    system_reg_write_ae(3, regtrace_t23_ae_wdr_en ? 0x1000 : 0x1030,
-                        (isp_gain << 16) | (isp_gain & 0xffffU));
-    system_reg_write_ae(3, regtrace_t23_ae_wdr_en ? 0x1004 : 0x1034,
-                        (isp_gain << 16) | (isp_gain & 0xffffU));
-
-    ctrl[2] = 0x400U;
-    ctrl[3] = integration;
-    ctrl[4] = isp_gain;
-    exposure = regtrace_t23_q10_mul(
-        regtrace_t23_q10_mul(integration << 10, analog_gain), isp_gain);
-    total_gain = regtrace_t23_q10_mul(
-        regtrace_t23_q10_mul(analog_gain, 0x400U), isp_gain);
-
-    if (regtrace_t23_ae_wdr_en) {
-        short_integration = regtrace_t23_ae_quantize_integration(
-            input[8], 0x74U, 0x7cU, &short_integration_code);
-        short_analog_gain = input[9];
-        if (input[8] != short_integration && short_integration)
-            short_analog_gain = regtrace_t23_q10_div(
-                regtrace_t23_q10_mul(short_analog_gain, input[8] << 10),
-                short_integration << 10);
-        short_analog_gain = regtrace_t23_ae_quantize_gain(
-            short_analog_gain, 0x68U, 0x8cU);
-        numerator = regtrace_t23_q10_mul(input[9], input[10]);
-        denominator = regtrace_t23_q10_mul(short_analog_gain, 0x400U);
-        short_isp_gain = regtrace_t23_q10_mul(
-            input[11], regtrace_t23_q10_div(numerator, denominator));
-        system_reg_write_ae(3, 0x100c,
-                            (short_isp_gain << 16) |
-                            (short_isp_gain & 0xffffU));
-        system_reg_write_ae(3, 0x1010,
-                            (short_isp_gain << 16) |
-                            (short_isp_gain & 0xffffU));
-        ctrl[21] = short_integration;
-        ctrl[27] = 0x400U;
-        ctrl[29] = short_isp_gain;
-    }
-
-    if (exposure != regtrace_t23_ta_custom_ev) {
-        ret = regtrace_t23_ae_emit_event(6, exposure);
-        ctrl[10] = exposure;
-        ctrl[11] = 0;
-        regtrace_t23_ta_custom_ev = exposure;
-        regtrace_t23_put_le32(data_c8068, exposure);
-        regtrace_t23_put_le32(data_c806c, 0);
-    }
-    if (total_gain != regtrace_t23_ta_custom_tgain) {
-        uint32_t logarithmic =
-            tisp_log2_fixed_to_fixed(total_gain << 6, 16, 16);
-
-        ret = regtrace_t23_ae_emit_event(4, logarithmic);
-        ctrl[12] = logarithmic;
-        regtrace_t23_ta_custom_tgain = total_gain;
-    }
-    if (analog_gain != regtrace_t23_ta_custom_again) {
-        uint32_t logarithmic =
-            tisp_log2_fixed_to_fixed(analog_gain << 6, 16, 16);
-
-        ret = regtrace_t23_ae_emit_event(5, logarithmic);
-        ctrl[1] = analog_gain;
-        ctrl[13] = logarithmic;
-        regtrace_t23_ta_custom_again = analog_gain;
-        regtrace_t23_put_le32(data_c8044, analog_gain);
-    }
-    return ret;
-}
 
 /*
  * AE convergence-step request: four 16-bit steps carried by the tuning
@@ -57484,71 +46006,7 @@ struct t23_ae_exposure_conv {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c260 origin=fragment_seed original=tisp_ae_get_converge_step */
-/*
- * GetAeConvergeStep: hand out the four 16-bit convergence steps of the active
- * AE tuning image - the step and the hold word of the exposure block, then the
- * two EV-step words.  The last EV-step word is returned, sign-extended from
- * its low half, as the stock getter does.
- */
-static int16_t tisp_ae_get_converge_step(uint32_t channel, uintptr_t parameters)
-{
-    struct t23_ae_tune_state *tune = (void *)IspAeTuneParam;
-    struct t23_ae_exposure_conv *exposure = (void *)tune->exp_parameter;
-    uint32_t *ev_step = tune->ev_step;
-    struct t23_ae_converge_steps *steps = (void *)parameters;
-
-    (void)channel;
-
-    steps->step[0] = exposure->converge_step;
-    steps->step[1] = exposure->converge_step_hold;
-    steps->step[2] = ev_step[0];
-    steps->step[3] = ev_step[1];
-
-    return (int16_t)ev_step[1];
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c29c origin=fragment_seed original=tisp_ae_set_converge_step */
-
-/*
- * Copy the four 16-bit convergence steps into the exposure and EV-step tuning
- * blocks.  The recovered tail leaves the EV-step block address in the low
- * return word and the last step in the high word; keep that value.
- */
-static int64_t tisp_ae_set_converge_step(uint32_t channel,
-                                         uintptr_t parameters)
-{
-    struct t23_ae_tune_state *tune = (void *)IspAeTuneParam;
-    struct t23_ae_exposure_conv *exposure = (void *)tune->exp_parameter;
-    uint32_t *ev_step = tune->ev_step;
-    const struct t23_ae_converge_steps *steps = (const void *)parameters;
-
-    BUILD_BUG_ON(offsetof(struct t23_ae_tune_state, ev_step) != 44);
-    BUILD_BUG_ON(offsetof(struct t23_ae_exposure_conv, converge_step) != 28);
-    BUILD_BUG_ON(offsetof(struct t23_ae_exposure_conv,
-                          converge_step_hold) != 32);
-
-    exposure->converge_step = steps->step[0];
-    exposure->converge_step_hold = steps->step[1];
-    ev_step[0] = steps->step[2];
-    ev_step[1] = steps->step[3];
-
-    return ((int64_t)steps->step[3] << 32) | (uint32_t)tune->ev_step;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c2d4 origin=model_output original=tisp_api_ae_deflick_para_set */
-static int tisp_api_ae_deflick_para_set(void) {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c318 origin=model_output original=tisp_api_ae_flick_t_set */
-static int tisp_api_ae_flick_t_set(void *value)
-{
-    memcpy(&_flicker_t, value, 0x18);
-    ((void **)data_982bc)[4] = 1;
-    ((void **)data_982bc)[5] = 1;
-    ((void **)data_982bc)[7] = 0;
-    return (int)((char *)data_982bc);
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c35c origin=fragment_seed original=tisp_api_ae_scene_pare_set */
 /*
@@ -57601,21 +46059,6 @@ int32_t tisp_api_ae_scene_pare_get(uint32_t context, void *params,
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c3fc origin=model_output original=tisp_api_ae_roi_weight_set */
-static int32_t tisp_api_ae_roi_weight_set(uint32_t context, const void *src)
-{
-    uint32_t *flags = (uint32_t *)(void *)IspAeFlag;
-
-    (void)context;
-    if (!src)
-        return -EINVAL;
-    memcpy(_scene_roi_weight, src, sizeof(_scene_roi_weight));
-    flags[4] = 1;
-    flags[5] = 1;
-    flags[7] = 0;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c440 origin=fragment_seed original=tisp_api_ae_roi_weight_get */
 static int32_t tisp_api_ae_roi_weight_get(uint32_t ctx, uint32_t value, uintptr_t direction)
 {
@@ -57627,36 +46070,6 @@ static int32_t tisp_api_ae_roi_weight_get(uint32_t ctx, uint32_t value, uintptr_
     memcpy((void *)(uintptr_t)value, _scene_roi_weight,
            sizeof(_scene_roi_weight));
     *(uint32_t *)(uintptr_t)direction = sizeof(_scene_roi_weight);
-    flags[4] = 1;
-    flags[5] = 1;
-    flags[7] = 0;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c49c origin=fragment_seed original=tisp_api_ae_roui_weight_set */
-static int32_t tisp_api_ae_roui_weight_set(uint32_t context, const void *src)
-{
-    uint32_t *flags = (uint32_t *)(void *)IspAeFlag;
-
-    (void)context;
-    if (!src)
-        return -EINVAL;
-    memcpy(_scene_roui_weight, src, sizeof(_scene_roui_weight));
-    flags[4] = 1;
-    flags[5] = 1;
-    flags[7] = 0;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c4e0 origin=model_output original=tisp_api_ae_zone_weight_set */
-static int32_t tisp_api_ae_zone_weight_set(uint32_t context, const void *src)
-{
-    uint32_t *flags = (uint32_t *)(void *)IspAeFlag;
-
-    (void)context;
-    if (!src)
-        return -EINVAL;
-    memcpy(_ae_zone_weight, src, sizeof(_ae_zone_weight));
     flags[4] = 1;
     flags[5] = 1;
     flags[7] = 0;
@@ -57680,59 +46093,6 @@ static int32_t tisp_api_ae_zone_weight_get(uint32_t ctx, uint32_t value, uintptr
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c580 origin=fragment_seed original=tisp_af_get_statistics */
-/*
- * Unpack one AF statistics page: grid_size x grid_size zones of four 32-bit
- * words each.  The six result arrays keep the stock 15-word row stride.  The
- * fragment also carried two unused arguments (the stock unpacker takes the
- * grid dimensions from the AF parameters).
- */
-static int32_t tisp_af_get_statistics(void *stats_page, int32_t *reserved,
-                                      int32_t grid_size, char flags)
-{
-    const uint8_t *page = (const uint8_t *)stats_page;
-    const uint32_t *status = (const uint32_t *)stats_page;
-    uint32_t *const fird0 = (uint32_t *)(void *)af_array_fird0;
-    uint32_t *const fird1 = (uint32_t *)(void *)af_array_fird1;
-    uint32_t *const iird0 = (uint32_t *)(void *)af_array_iird0;
-    uint32_t *const iird1 = (uint32_t *)(void *)af_array_iird1;
-    uint32_t *const y_sum = (uint32_t *)(void *)af_array_y_sum;
-    uint32_t *const high_luma = (uint32_t *)(void *)af_array_high_luma_cnt;
-    uint32_t zones = (uint32_t)grid_size;
-    uint32_t row, col;
-    uint32_t frame;
-
-    (void)reserved;
-    (void)flags;
-
-    for (row = 0; row < zones; row++) {
-        const uint32_t *zone = (const uint32_t *)(page + row * zones * 16U);
-
-        for (col = 0; col < zones; col++) {
-            uint32_t index = row * 15U + col;
-            uint32_t w0 = zone[0];
-            uint32_t w1 = zone[1];
-            uint32_t w2 = zone[2];
-            uint32_t w3 = zone[3];
-
-            fird0[index] = w0 & 0x3fffffU;
-            fird1[index] = ((w1 & 0xfffU) << 10) | (w0 >> 22);
-            iird0[index] = ((w2 & 3U) << 20) | (w1 >> 12);
-            iird1[index] = (w2 & 0xfffffcU) >> 2;
-            y_sum[index] = ((w3 & 0x7fffU) << 8) | (w2 >> 24);
-            high_luma[index] = (w3 & 0x3fff1000U) >> 15;
-            zone += 4;
-        }
-    }
-
-    frame = (page[63] & 0xc0U) |
-            ((status[11] >> 30) << 4) |
-            (status[3] >> 30) |
-            ((status[7] >> 30) << 2);
-    *(uint8_t *)&frame_num = (uint8_t)frame;
-
-    return (int32_t)frame;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004caac origin=model_output original=tisp_af_process_impl */
 static int32_t tisp_af_process_impl(void)
 {
@@ -57778,31 +46138,6 @@ struct t23_tisp_af_stats_view {
 #define T23_AF_RING_PAGE_BYTES 0x1000U
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004cba4 origin=model_output original=af_interrupt_static */
-/*
- * AF statistics page of the bank selected by the AF bank register, synced and
- * unpacked by tisp_af_get_statistics(), then processed by the AF backend.
- * The fragment passed the tparams address as the cache-sync size and scaled
- * the byte offset; stock syncs the full 4 KiB page.
- */
-static int af_interrupt_static(void)
-{
-    struct t23_tisp_af_stats_view *tisp_info = (void *)tispinfo;
-    char *stats;
-    int32_t *stat_arg0;
-    int32_t stat_arg1;
-
-    stats = (char *)(uintptr_t)(system_reg_read(T23_AF_BANK_REG) << 12);
-    stats += tisp_info->stat_byte_offset;
-    private_dma_cache_sync(NULL, stats, T23_AF_RING_PAGE_BYTES, 0);
-
-    stat_arg0 = (int32_t *)(void *)((char *)&tparams + T23_AF_STAT_ARG0_OFFSET);
-    stat_arg1 = *(int32_t *)(void *)((char *)&tparams + T23_AF_STAT_ARG1_OFFSET);
-    tisp_af_get_statistics(stats, stat_arg0, stat_arg1, 0);
-
-    tisp_af_process_impl();
-    return 1;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004cc3c origin=fragment_seed original=tiziano_af_params_refresh */
 int32_t tiziano_af_params_refresh(void)
 {
@@ -57993,43 +46328,6 @@ struct t23_af_attr_view {
 	uint8_t pad_tail[2];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004da80 origin=fragment_seed original=tiziano_af_init */
-static int32_t tiziano_af_init(uint32_t height, uint32_t width)
-{
-	struct t23_af_attr_view *attr = (struct t23_af_attr_view *)af_attr;
-	uint32_t *const af_static = (uint32_t *)IspAfStaticParam;
-	const uint8_t *const tilt = data_986c0;		/* AFParam_Tilt */
-	const uint8_t *const threshold = data_98814;	/* stAFParam_ThresEnable */
-	const uint8_t *const zone = data_98848;		/* stAFParam_Zone */
-
-	BUILD_BUG_ON(sizeof(*attr) != T23_AF_ATTR_BYTES);
-	BUILD_BUG_ON(sizeof(IspAfStaticParam) != 14 * sizeof(uint32_t));
-
-	af_first = 0;
-	tiziano_af_params_refresh();
-	af_static[12] = width;
-	af_static[13] = height;
-	tiziano_af_set_hardware_param();
-	/* stock system_irq_func_set(0, 31, af_interrupt_static) */
-	system_irq_func_set(0, 31, (int32_t)(uintptr_t)af_interrupt_static);
-
-	memset(attr, 0, T23_AF_ATTR_BYTES);
-	attr->shift = 0;
-	attr->tilt_hi = (uint16_t)regtrace_t23_get_le32(tilt + 4 * 2);
-	attr->tilt_lo = (uint16_t)regtrace_t23_get_le32(tilt + 4 * 3);
-	attr->threshold = (uint16_t)regtrace_t23_get_le32(threshold + 4 * 4);
-	attr->tilt_base = (uint16_t)regtrace_t23_get_le32(tilt + 4 * 0);
-	attr->tilt_step = (uint16_t)regtrace_t23_get_le32(tilt + 4 * 1);
-	attr->zone_rows = (uint8_t)regtrace_t23_get_le32(zone + 4 * 2);
-	attr->zone_mode = (uint8_t)regtrace_t23_get_le32(zone + 4 * 0);
-	attr->zone_cols = (uint8_t)regtrace_t23_get_le32(zone + 4 * 3);
-	attr->zone_step = (uint8_t)regtrace_t23_get_le32(zone + 4 * 1);
-	/* the lift lost the stock lock argument (NULL is a no-op here) */
-	private_spin_lock_init(NULL);
-
-	return 0;
-}
-
 /*
  * OEM GetAFMetrices scratch view: the whole-driver lift keeps the accumulated
  * focus value fv[2] in the shared 900-byte AF/AWB statistics buffer.
@@ -58039,16 +46337,6 @@ struct af_metric_scratch {
 	uint8_t reserved[0x84];
 	uint32_t fv2;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004db90 origin=fragment_seed original=tisp_af_get_metric */
-static int tisp_af_get_metric(uint32_t *out_metric)
-{
-	const struct af_metric_scratch *scratch = (const struct af_metric_scratch *)rgbg_wght;
-	uint8_t shift = af_attr[17];
-
-	*out_metric = scratch->fv2 >> (shift & 0x1f);
-	return 0;
-}
 
 /*
  * One 32-bit stAFParam_* table word (the recovered tables are byte arrays).
@@ -58072,73 +46360,6 @@ struct t23_af_work_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004dbb0 origin=fragment_seed original=tisp_af_get_attr */
-/*
- * GetAfAttr: rebuild the 88-byte IMPISPAFAttr from the AF run state and the
- * stAFParam_* tables, the inverse of tisp_af_set_attr_refresh().  The focus
- * values are shifted right by the attribute's fractional-bit count.
- *
- * The recovered body read the tables through the &ivdc_threshold_line and
- * &sclk_name section placeholders (and tparams with a lost relocation), so
- * it is rewritten against the named AF tables.  It has no caller in the
- * recovered driver, hence no .text section is emitted for it.
- */
-static int32_t tisp_af_get_attr(uint32_t unused, uintptr_t out_addr)
-{
-	const unsigned char *const ldg_table[4] = {
-		data_987e0, data_9879c, data_98744, data_986ec,
-	};
-	const struct t23_af_work_view *const state =
-		(const struct t23_af_work_view *)rgbg_wght;
-	const uint8_t *const tilt = data_986c0;
-	const uint8_t *const threshold = data_98814;
-	const uint8_t *const zone = data_98848;
-	struct t23_af_attr_view *attr = (struct t23_af_attr_view *)out_addr;
-	uint8_t shift = af_attr[17];
-	uint32_t frac = shift & 0x1fU;
-	unsigned int i;
-
-	BUILD_BUG_ON(sizeof(struct t23_af_ldg_attr) != 12);
-	BUILD_BUG_ON(sizeof(struct t23_af_attr_view) != T23_AF_ATTR_BYTES);
-	BUILD_BUG_ON(offsetof(struct t23_af_attr_view, ldg) != 38);
-	BUILD_BUG_ON(offsetof(struct t23_af_work_view, fv) != 0x7c);
-	BUILD_BUG_ON(offsetof(struct t23_af_work_view, fv_alt) != 0x8c);
-
-	(void)unused;
-	attr->fv2 = state->fv[2] >> frac;
-	attr->fv_alt = state->fv_alt >> frac;
-	attr->fv0 = state->fv[0] >> frac;
-	attr->fv1 = state->fv[1] >> frac;
-	attr->enable = regtrace_t23_af_enable;
-	attr->shift = shift;
-	attr->tilt_hi = (uint16_t)t23_af_table_word(tilt, 2);
-	attr->tilt_lo = (uint16_t)t23_af_table_word(tilt, 3);
-	attr->threshold = (uint16_t)t23_af_table_word(threshold, 4);
-	attr->tilt_base = (uint16_t)t23_af_table_word(tilt, 0);
-	attr->tilt_step = (uint16_t)t23_af_table_word(tilt, 1);
-	attr->zone_rows = (uint8_t)t23_af_table_word(zone, 2);
-	attr->zone_mode = (uint8_t)t23_af_table_word(zone, 0);
-	attr->zone_cols = (uint8_t)t23_af_table_word(zone, 3);
-	attr->zone_step = (uint8_t)t23_af_table_word(zone, 1);
-	attr->frame_num = (uint8_t)frame_num;
-	for (i = 0; i < ARRAY_SIZE(attr->thres); i++)
-		attr->thres[i] = (uint8_t)t23_af_table_word(threshold, 5 + i);
-	for (i = 0; i < ARRAY_SIZE(ldg_table); i++) {
-		const unsigned char *t = ldg_table[i];
-		struct t23_af_ldg_attr *l = &attr->ldg[i];
-
-		l->w0 = (uint8_t)t23_af_table_word(t, 0);
-		l->w1 = (uint8_t)t23_af_table_word(t, 1);
-		l->w2 = (uint16_t)t23_af_table_word(t, 2);
-		l->w4 = (uint8_t)t23_af_table_word(t, 3);
-		l->w5 = (uint8_t)t23_af_table_word(t, 4);
-		l->w6 = (uint8_t)t23_af_table_word(t, 5);
-		l->w8 = (uint16_t)t23_af_table_word(t, 6);
-		l->w10 = (uint8_t)t23_af_table_word(t, 7);
-	}
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004ddcc origin=model_output original=tisp_af_set_attr_refresh */
 static int32_t tisp_af_set_attr_refresh(void)
 {
@@ -58195,23 +46416,6 @@ static int32_t tisp_af_set_attr_refresh(void)
 #undef AF_W
 	tiziano_af_set_hardware_param();
 	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004df8c origin=fragment_seed original=tisp_af_set_attr */
-static int32_t tisp_af_set_attr(uint32_t unused, uint32_t attr_word0)
-{
-    /*
-     * OEM: the 88-byte attribute arrives by value (attr_word0 followed by
-     * the stack); the recovered code copied it over ivdc_threshold_line.
-     * Take the first word, as the recovered prototype carries only that one.
-     */
-    (void)unused;
-    af_first = 0;
-    memset(af_attr, 0, 88);
-    memcpy(af_attr, &attr_word0, sizeof(attr_word0));
-    tisp_af_set_attr_refresh();
-    regtrace_t23_af_set_trig = 1;
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004dff0 origin=model_output original=tiziano_af_dn_params_refresh */
@@ -58312,36 +46516,6 @@ static int32_t tisp_af_param_array_set(uint32_t ctx, uint32_t value)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e4a4 origin=fragment_seed original=tisp_af_get_zone */
-static int32_t tisp_af_get_zone(void)
-{
-    return (int32_t)memcpy((void *)0, (void *)((char *)&rgbg_wght + 0x90), 900);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e4c0 origin=model_output original=tisp_api_af_weight_set */
-static int tisp_api_af_weight_set(uint32_t context, const void *weights)
-{
-    (void)context;
-    /* stock AFWeight_Param[225], 900 bytes of runtime zone weights */
-    return (int)memcpy(data_98300, weights, 900);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e4d8 origin=fragment_seed original=tisp_api_af_weight_get */
-static int32_t tisp_api_af_weight_get(uint32_t context, void *weights, uint32_t *weights_size)
-{
-    (void)context;
-    /* stock AFWeight_Param[225], 900 bytes of runtime zone weights */
-    memcpy(weights, &sclk_name, 900);
-    *weights_size = 900;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e520 origin=model_output original=tisp_csccr_print_para */
-static int tisp_csccr_print_para(void) {
-    return 0;
-}
-
 /* OEM: tisp_csccr_para_refresh_by_mode */
 static int32_t tisp_csccr_para_refresh_by_mode(uint32_t mode, uint32_t sel, uintptr_t dst)
 {
@@ -58376,25 +46550,6 @@ static int32_t tisp_csccr_para_refresh_by_mode(uint32_t mode, uint32_t sel, uint
     }
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e610 origin=fragment_seed original=tisp_csccr_write_reg */
-static int32_t tisp_csccr_write_reg(void)
-{
-    static const uint16_t params[] = {
-        0x400U, 0U, 0xffU, 0U, 0x400U, 0x180U, 0x7fU,
-    };
-
-    system_reg_write(0xc040U, params[0] & 0x7ffU);
-    system_reg_write(0xc044U,
-        (uint32_t)params[1] |
-        ((uint32_t)params[2] << 8) |
-        ((uint32_t)params[3] << 16));
-    system_reg_write(0xc050U, params[4] & 0x7ffU);
-    system_reg_write(0xc054U,
-        ((uint32_t)(params[6] & 0x1ffU) << 16) |
-        (uint32_t)(params[5] & 0x1ffU));
-    return system_reg_write(0xc010U, 0xffffffffU);
-}
-
 /*
  * CSCCR parameter blocks: tiziano_csccr_init() fills this table with the
  * working parameters (bp), the coefficient block (cp) and the API copy (ap).
@@ -58422,179 +46577,7 @@ struct t23_csccr_coeff {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004e6c8 origin=fragment_seed original=tisp_csccr_update_para */
-/*
- * Derive the coefficient block from the eight range bytes of the parameter
- * block.  bp[9] selects the source: 1 is the working block, any other
- * non-zero value the API block; when it is zero the working block is only
- * used while bp[10] < 2.  A reversed range fails with -1.  A zero input
- * range divides by zero (the divider returns -1) and the signed clamp keeps
- * that value, like the T32 twin.
- */
-static int64_t tisp_csccr_update_para(void)
-{
-    struct t23_csccr_blocks *const blocks =
-        (struct t23_csccr_blocks *)(void *)csccr_para_test;
-    struct t23_csccr_coeff *const coeff =
-        (struct t23_csccr_coeff *)(void *)blocks->cp;
-    const uint8_t *ranges;
-    uint32_t y_in, y_out, c_in, c_out;
-    uint32_t y_gain, c_gain;
-
-    if (blocks->bp[9] == 1)
-        ranges = blocks->bp + 1;
-    else if (blocks->bp[9] != 0)
-        ranges = blocks->ap + 4;
-    else if (blocks->bp[10] < 2)
-        ranges = blocks->bp + 1;
-    else
-        return -1;
-
-    if (ranges[1] < ranges[0] || ranges[3] < ranges[2] ||
-        ranges[5] < ranges[4] || ranges[7] < ranges[6])
-        return -1;
-
-    y_in = ranges[1] - ranges[0];
-    y_out = ranges[3] - ranges[2];
-    c_in = ranges[5] - ranges[4];
-    c_out = ranges[7] - ranges[6];
-    y_gain = y_in ? (y_out * 0x400U + y_in / 2U) / y_in : 0xffffffffU;
-    c_gain = c_in ? (c_out * 0x400U + c_in / 2U) / c_in : 0xffffffffU;
-    if ((int32_t)y_gain > 0x7ff)
-        y_gain = 0x7ff;
-    if ((int32_t)c_gain > 0x7ff)
-        c_gain = 0x7ff;
-
-    coeff->y_gain = (uint16_t)y_gain;
-    coeff->y_in_min = ranges[0];
-    coeff->y_out_range = (uint16_t)y_out;
-    coeff->y_out_min = ranges[2];
-    coeff->c_gain = (uint16_t)c_gain;
-    coeff->c_out_min = (uint16_t)(ranges[6] - 0x80);
-    coeff->c_out_max = (uint16_t)(ranges[7] - 0x80);
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e808 origin=fragment_seed original=tisp_csccr_sync_api_para */
-static int32_t tisp_csccr_sync_api_para(uint32_t direction)
-{
-    struct t23_csccr_blocks *const blocks =
-        (struct t23_csccr_blocks *)(void *)csccr_para_test;
-    uint8_t *const bp = blocks->bp;
-    uint8_t *const ap = blocks->ap;
-
-    BUILD_BUG_ON(sizeof(struct t23_csccr_blocks) != 16);
-
-    if (direction == 1) {
-        if (bp[11] != 1)
-            return 0;
-
-        ap[0] = bp[0];
-        ap[1] = 0;
-        ap[2] = 0;
-        ap[3] = 0;
-        memcpy(ap + 4, bp + 1, 8);
-    } else {
-        if (bp[12] != 1)
-            return 0;
-
-        bp[0] = ap[0];
-        memcpy(bp + 1, ap + 4, 8);
-    }
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004e934 origin=fragment_seed original=tiziano_csccr_init */
-/*
- * openimp #6: the stock tiziano_csccr_init publishes the working,
- * coefficient and API blocks through csccr_para_test, then copies the CSCCR
- * default parameter bytes from the tuning default table in front of tparams
- * (the table has one parameter per 32-bit word, and the reserved bytes 9/10
- * stay zero).  Finally it runs the mode refresh / derive / write chain and
- * stamps the CSCCR block version.
- */
-static int32_t tiziano_csccr_init(void)
-{
-    struct t23_csccr_blocks *const blocks =
-        (struct t23_csccr_blocks *)(void *)csccr_para_test;
-    const uint8_t *const tp = tparams;
-    /* stock CSCCR default table: one parameter byte per 32-bit word */
-    const uint32_t *const defaults = (const uint32_t *)(tp - 30612);
-    uint8_t *const bp = csccr_bp;
-
-    blocks->bp = csccr_bp;
-    blocks->cp = csccr_cp;
-    blocks->ap = csccr_ap;
-    bp[1] = (uint8_t)defaults[1];
-    bp[0] = (uint8_t)defaults[0];
-    bp[2] = (uint8_t)defaults[2];
-    bp[3] = (uint8_t)defaults[3];
-    bp[4] = (uint8_t)defaults[4];
-    bp[9] = 0;
-    bp[5] = (uint8_t)defaults[5];
-    bp[10] = 0;
-    bp[6] = (uint8_t)defaults[6];
-    bp[7] = (uint8_t)defaults[7];
-    bp[8] = (uint8_t)defaults[8];
-    bp[11] = (uint8_t)defaults[11];
-    bp[12] = (uint8_t)defaults[12];
-
-    tisp_csccr_para_refresh_by_mode(bp[0], 0, 0);
-    tisp_csccr_update_para();
-    tisp_csccr_write_reg();
-    system_reg_write(0xc000, 0x20230115);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004ea2c origin=fragment_seed original=tisp_csccr_param_array_get */
-static int32_t tisp_csccr_param_array_get(uint32_t ctx, uintptr_t value, uintptr_t direction)
-{
-    enum { CSCCR_PARAM_COUNT = 13 };
-    struct t23_csccr_blocks *const blocks =
-        (struct t23_csccr_blocks *)(void *)csccr_para_test;
-    const uint8_t *const params = blocks->bp;
-    uint32_t *const values = (uint32_t *)value;
-    unsigned int i;
-
-    /* The API block is 13 bytes; each one is returned in its own word. */
-    *(uint32_t *)direction = CSCCR_PARAM_COUNT * sizeof(*values);
-    for (i = 0; i < CSCCR_PARAM_COUNT; i++)
-        values[i] = params[i];
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004eab0 origin=fragment_seed original=tisp_csccr_param_array_set */
-static int32_t tisp_csccr_param_array_set(uint32_t unused, uintptr_t param_addr)
-{
-    struct t23_csccr_blocks *const blocks =
-        (struct t23_csccr_blocks *)(void *)csccr_para_test;
-    const uint32_t *const params = (const uint32_t *)param_addr;
-    uint8_t *const bp = blocks->bp;
-    unsigned int i;
-
-    (void)unused;
-
-    /*
-     * The ioctl packs one byte per word: mode, eight range bytes, a reserved
-     * byte, the source flag and the two API sync gates.  The working copy
-     * ignores the caller's source flag and always marks itself as source.
-     */
-    for (i = 0; i < 10; i++)
-        bp[i] = (uint8_t)params[i];
-    bp[11] = (uint8_t)params[11];
-    bp[12] = (uint8_t)params[12];
-    bp[10] = 1;
-
-    ((int32_t (*)(uint32_t))tisp_csccr_para_refresh_by_mode)(bp[0]);
-    tisp_csccr_sync_api_para(1);
-    tisp_csccr_update_para();
-    tisp_csccr_write_reg();
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004eb8c origin=model_output original=tisp_csccr_api_set */
 static int tisp_csccr_api_set(int32_t *attr) {
     *(uint8_t *)((char *)csccr_para_test + 0xa) = 2;
@@ -58607,22 +46590,6 @@ static int tisp_csccr_api_set(int32_t *attr) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004ec2c origin=fragment_seed original=tisp_csccr_api_get */
-/*
- * CSCCR parameter API getter: copy the 12-byte API parameter block to the
- * caller's buffer.  tiziano_csccr_init() fills the csccr_para_test table with
- * the working (bp), coefficient (cp) and API (ap) blocks; the API copy is the
- * one handed out here.  Stock returns 0.
- */
-static int32_t tisp_csccr_api_get(uintptr_t out)
-{
-    struct t23_csccr_blocks *const blocks =
-        (struct t23_csccr_blocks *)(void *)csccr_para_test;
-
-    memcpy((void *)out, blocks->ap, 12);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004ec60 origin=fragment_seed original=tisp_dmsc_noref_reg_cfg */
 static uint32_t regtrace_t23_dmsc_field_word(const void *field, size_t offset)
 {
@@ -58698,13 +46665,6 @@ int32_t tisp_dmsc_par_refresh(uint32_t gain, uint32_t delta, uint32_t commit)
     if (commit == 1U)
         system_reg_write(0x499cU, 1U);
 
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000051a28 origin=model_output original=tisp_dmsc_refresh */
-static int32_t tisp_dmsc_refresh(int32_t gain)
-{
-    tisp_dmsc_par_refresh(gain, 0x100, 1);
     return 0;
 }
 
@@ -59559,11 +47519,6 @@ int32_t tisp_mdns_intp(uint32_t ctx)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005ae34 origin=model_output original=tisp_mdns_wdr_en */
-static int tisp_mdns_wdr_en(void) {
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ae3c origin=model_output original=tisp_mdns_all_reg_refresh */
 int32_t tisp_mdns_all_reg_refresh(int32_t ctx)
 {
@@ -59636,39 +47591,6 @@ int32_t tisp_mdns_bypass(int32_t ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005b070 origin=fragment_seed original=tisp_mdns_get_malloc_cfg */
-/*
- * Size of the MDNS auxiliary buffer for a width x height frame: Y plane plus
- * half-size UV plane, the reference banks (one when the memory-optimized
- * layout is active, otherwise four) and, for the full layout, the two UV
- * banks and the tiny plane.  The result is rounded up to a 4 KiB page.
- */
-static int32_t tisp_mdns_get_malloc_cfg(uint32_t mode, uint32_t width,
-                                        uint32_t height)
-{
-    uint32_t height_x8 = height << 3;
-    uint32_t y_size = ((width + 7) >> 3) * height_x8;
-    uint32_t nv12_size = (y_size >> 1) + y_size;
-    uint32_t reference_stride = (((width + 31) >> 5) + 7) >> 3;
-    uint32_t reference_height = ((height + 15) >> 4) + 1;
-    uint32_t reference_size = reference_stride * (reference_height << 3);
-    uint32_t used_size = nv12_size + reference_size;
-    uint32_t pad;
-
-    (void)mode;
-
-    if (!t23_isp_memopt) {
-        uint32_t uv_size = ((((width >> 1) + 7) >> 3)) * height_x8;
-        uint32_t tiny_size =
-            (((((width >> 5) + 7) >> 3)) * height_x8) >> 5;
-
-        used_size = nv12_size + 4U * reference_size + uv_size +
-                    (uv_size >> 1) + tiny_size;
-    }
-
-    pad = (4096U - (used_size & 4095U)) & 65535U;
-    return (int32_t)(used_size + pad);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005b110 origin=fragment_seed original=tisp_mdns_set_malloc_cfg */
 /*
  * Program the MDNS buffer-layout registers.  The mode argument is kept for
@@ -59742,13 +47664,6 @@ int32_t tisp_mdns_malloc_reflash(void)
 	system_reg_write(0x7858, 0);
 	system_reg_write(0x7860, 0);
 	return system_reg_write(0x7868, 0);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005b4c0 origin=fragment_seed original=tisp_mdns_refresh */
-static int32_t tisp_mdns_refresh(uint32_t gain)
-{
-    tisp_mdns_par_refresh(gain, 0x100);
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000061644 origin=fragment_seed original=tisp_s_mdns_ratio */
@@ -60559,13 +48474,6 @@ struct t23_mdns_buff_entry {
 static struct t23_mdns_buff_entry mdns_buff[2]
     __attribute__((section(".bss.t23_mdns_buff")));
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064a44 origin=fragment_seed original=tisp_api_mdns_share_mem */
-static int32_t tisp_api_mdns_share_mem(uint32_t *share_mem_out)
-{
-    *share_mem_out = mdns_buff[0].base;
-    return 0;
-}
-
 /*
  * MDNS top-level registers touched by the shared-buffer enable switch: the
  * packed top control word (Y/UV filter and output-adjust modes), its
@@ -60579,53 +48487,7 @@ static int32_t tisp_api_mdns_share_mem(uint32_t *share_mem_out)
 #define T23_MDNS_CTRL_RUN	0x111U
 #define T23_MDNS_TOP_ENABLE_MASK 0x11111111U
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064a54 origin=fragment_seed original=tisp_api_mdns_share_mem_en */
-static int32_t tisp_api_mdns_share_mem_en(uint32_t enable)
-{
-	enable &= 0xffU;
-
-	if (enable == 1U) {
-		system_reg_write(T23_MDNS_TOP_CONTROL,
-				 system_reg_read(T23_MDNS_TOP_CONTROL) &
-				 T23_MDNS_TOP_ENABLE_MASK);
-		system_reg_write(T23_MDNS_TOP_AUX, 0);
-		system_reg_write(T23_MDNS_CTRL,
-				 system_reg_read(T23_MDNS_CTRL) | 1U);
-	} else {
-		system_reg_write(T23_MDNS_CTRL, T23_MDNS_CTRL_RUN);
-		tisp_mdns_top_func_cfg(1);
-		system_reg_write(T23_MDNS_TOP_REFRESH, 1U);
-	}
-
-	return tisp_mdns_reg_trigger();
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064b10 origin=fragment_seed original=tisp_ipc_frame_done_interrupt_static */
-/*
- * Frame-done interrupt: unless LSC is bypassed (top register 0x0c, bit 6),
- * rewrite the LSC LUTs.  The OEM handler always returns 2; the recovered tail
- * returned the callee's status or zero instead.
- */
-static int32_t tisp_ipc_frame_done_interrupt_static(void)
-{
-    if (!(system_reg_read(0xc) & 0x40))
-        tisp_lsc_write_lut_datas();
-
-    return 2;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064b54 origin=model_output original=tisp_top_init */
-static int32_t tisp_top_init(int32_t ctx)
-{
-	return system_irq_func_set(ctx, 0xd, tisp_ipc_frame_done_interrupt_static);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064b70 origin=model_output original=lib_tisp_debug_info */
-static int32_t lib_tisp_debug_info(struct seq_file *m) {
-    private_seq_printf(m, "****************** LIB ISP INFO **********************\n", 0);
-    return private_seq_printf(m, "isp version  : %s \n", "isp_20250722a");
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064bd0 origin=model_output original=tisp_enable_tuning */
 static int32_t tisp_enable_tuning(void)
 {
@@ -60634,25 +48496,7 @@ static int32_t tisp_enable_tuning(void)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064c00 origin=fragment_seed original=tisp_disable_tuning */
-static void tisp_disable_tuning(void)
-{
-    if (tisp_tattr) {
-        private_vfree((void *)tisp_tattr);
-        tisp_tattr = 0;
-    }
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064c3c origin=fragment_seed original=tisp_get_tuning */
-/*
- * Tuning-attribute buffer handle used by the tuning setup paths; zero while
- * no tuning state is held.
- */
-static uint32_t tisp_get_tuning(void)
-{
-    return tisp_tattr;
-}
-
 /*
  * Sensor flip as last requested through the sensor-flip controls (bit 0
  * mirror, bit 1 flip), or -1 while the sensor still runs as it was loaded,
@@ -61689,35 +49533,8 @@ static int32_t tisp_set_brightness(int32_t unused0, uint8_t value) {
     return tisp_bcsh_brightness(unused0, value);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000065780 origin=fragment_seed original=tisp_set_ae_comp */
-static int32_t tisp_set_ae_comp(uint32_t ctx, uint32_t value)
-{
-    return tisp_ae_s_comp(value & 255);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065790 origin=model_output original=tisp_get_ae_comp */
-/*
- * GetAeComp trampoline.  `unused0` is the context word the stock handler
- * ignores; `comp_out`, when non-NULL, receives the current AE compensation
- * byte (low byte of regtrace_t23_source_ae_compensation).  The byte is also
- * returned.
- */
-static char tisp_get_ae_comp(int32_t unused0, char *comp_out)
-{
-	return tisp_ae_g_comp(unused0, comp_out);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657a0 origin=fragment_seed original=tisp_get_ae_luma */
-/* AE luma getter (control 0x8000033): the context word is unused, the luma is
- * returned and optionally stored through luma_out. */
-static int32_t tisp_get_ae_luma(uint32_t unused, uint8_t *luma_out)
-{
-    (void)unused;
-    return tisp_ae_g_luma(luma_out);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657b0 origin=fragment_seed original=tisp_set_sharpness */
 int32_t tisp_set_sharpness(uint32_t unused, uint32_t value)
 {
@@ -61800,14 +49617,6 @@ int32_t tisp_top_sel(void)
     return system_reg_write(0xc, system_reg_read(0xc) | 0x80000000);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000065878 origin=fragment_seed original=tisp_top_read */
-static int32_t tisp_top_read(void)
-{
-    return system_reg_read(12);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065888 origin=fragment_seed original=tisp_g_ncuinfo */
 /*
  * GetNCUInfo: the OEM getter only validates the destination address; it does
@@ -61834,71 +49643,6 @@ enum {
     T23_TEVENT_ANTIFLICK_TABLE_FIRST = 0x14,
     T23_TEVENT_ANTIFLICK_TABLE_SECOND = 0x10,
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000658c4 origin=fragment_seed original=tisp_s_antiflick */
-static int64_t tisp_s_antiflick(uint32_t ae_id, uintptr_t unused, uint32_t hz)
-{
-    const struct t23_sensor_deflick_view *sensor =
-        (const struct t23_sensor_deflick_view *)(const void *)sensor_info;
-    uint32_t para[3];
-    uint32_t flicker[6];
-    uint32_t hz_value;
-
-    BUILD_BUG_ON(offsetof(struct t23_sensor_deflick_view, packed_fps) != 0x30);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_deflick_view, frame_width) != 0x48);
-    BUILD_BUG_ON(offsetof(struct t23_sensor_deflick_view, frame_height) != 0x4a);
-
-    (void)unused;
-
-    if (hz)
-        hz_value = hz;
-    else
-        memcpy(&hz_value, flicker_hz, sizeof(hz_value));
-
-    /* The lifted stock snapshot keeps both parameter blocks at the start of
-     * tparams; para and the flicker table overlap there and are written back
-     * in that order, exactly as the stock setter does. */
-    memcpy(para, tparams, sizeof(para));
-    memcpy(flicker, tparams, sizeof(flicker));
-
-    if (hz == 50 || hz == 60) {
-        para[0] = 1;
-    } else if (hz != 0) {
-        isp_printf(2, "%s,%d,Cant support this hz(%d)!!!\n",
-                   "tisp_s_antiflick", 0, hz);
-        return -1;
-    } else {
-        para[0] = 0;
-    }
-
-    tiziano_deflicker_expt_tune(hz_value, sensor->packed_fps,
-                                sensor->frame_height, sensor->frame_width);
-
-    flicker[0] = hz_value;
-
-    memcpy(tparams, para, sizeof(para));
-    tisp_api_ae_deflick_para_set();
-
-    memcpy(tparams, flicker, sizeof(flicker));
-    ((t23_ae_flick_t_set_fn)tisp_api_ae_flick_t_set)(ae_id, flicker);
-
-    memcpy(tevent_info + T23_TEVENT_ANTIFLICK_PARA_FIRST,
-           para, sizeof(para));
-    memcpy(tevent_info + T23_TEVENT_ANTIFLICK_PARA_SECOND,
-           para, sizeof(para));
-    memcpy(tevent_info + T23_TEVENT_ANTIFLICK_TABLE_FIRST,
-           flicker, sizeof(flicker));
-    memcpy(tevent_info + T23_TEVENT_ANTIFLICK_TABLE_SECOND,
-           flicker, sizeof(flicker));
-
-    tisp_ae_trig();
-
-    isp_printf(0, "%s:%d::deflicker_lt is %d,%d,%d,%d\n",
-               "tisp_s_antiflick", 0, sensor->frame_width,
-               sensor->frame_height, sensor->packed_fps, flicker[0]);
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065af4 origin=fragment_seed original=tisp_s_Hilightdepress */
 int32_t tisp_s_Hilightdepress(uint32_t ctx, uint32_t value)
@@ -61988,24 +49732,6 @@ static int32_t tisp_s_Gamma(uint32_t channel, uint32_t gamma_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065e00 origin=fragment_seed original=tisp_g_Gamma */
-/* Copy the gamma LUT into the caller's buffer; 0x102 (258) bytes is the full
- * table, so only that size counts as success. */
-static int32_t tisp_g_Gamma(uint32_t unused, int32_t *gamma_data)
-{
-	int32_t size = 0;
-
-	tisp_api_gamma_param_get(unused, gamma_data, &size);
-
-	if (size == 0x102)
-		return 0;
-
-	/* #1131: OEM 0x65e2c-0x65e40 isp_printf(2, $LC11, "tisp_g_Gamma", 734); the recovered call had level and
-	 * format swapped (a string pointer as level, 2 as the format pointer). */
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d:::Get Gamma failed!!!\n"), (uintptr_t)("tisp_g_Gamma"), (uintptr_t)(734));
-
-	return -1;
-}
-
 /* ROI weight block of one tuning bank: the inverted copy first, then the
  * caller's weights (225 entries each, in the stock parameter layout). */
 struct t23_tparams_roi_weight_view {
@@ -62014,132 +49740,8 @@ struct t23_tparams_roi_weight_view {
     uint32_t roi[225];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000065e60 origin=fragment_seed original=tisp_s_aeroi_weight */
-static int32_t tisp_s_aeroi_weight(uint32_t ctx, uintptr_t value)
-{
-    const uint32_t *roi = (const uint32_t *)(uintptr_t)value;
-    struct t23_tparams_roi_weight_view *params;
-    uint32_t inv[225];
-    unsigned int i;
-
-    BUILD_BUG_ON(offsetof(struct t23_tparams_roi_weight_view, roui) != 0x6cc);
-    BUILD_BUG_ON(offsetof(struct t23_tparams_roi_weight_view, roi) != 0xa50);
-    if (!roi)
-        return -EINVAL;
-    for (i = 0; i < ARRAY_SIZE(inv); i++)
-        inv[i] = 8U - roi[i];
-
-    if (tparams_day) {
-        params = (struct t23_tparams_roi_weight_view *)(void *)tparams_day;
-        memcpy(params->roi, roi, sizeof(inv));
-        memcpy(params->roui, inv, sizeof(inv));
-    }
-    if (tparams_night) {
-        params = (struct t23_tparams_roi_weight_view *)(void *)tparams_night;
-        memcpy(params->roi, roi, sizeof(inv));
-        memcpy(params->roui, inv, sizeof(inv));
-    }
-    tisp_api_ae_roi_weight_set(ctx, roi);
-    tisp_api_ae_roui_weight_set(ctx, inv);
-    tisp_ae_trig();
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000065f94 origin=fragment_seed original=tisp_g_aeroi_weight */
-static int32_t tisp_g_aeroi_weight(uint32_t ctx, uint32_t value)
-{
-    uint32_t size = 0;
-    int ret = tisp_api_ae_roi_weight_get(ctx, value, (uintptr_t)&size);
-
-    if (ret)
-        return ret;
-    return size == sizeof(_scene_roi_weight) ? 0 : -EINVAL;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000065ff4 origin=fragment_seed original=tisp_s_aezone_weight */
-static int32_t tisp_s_aezone_weight(uint32_t ctx, uint32_t weights_addr)
-{
-    const void *weights = (const void *)(uintptr_t)weights_addr;
-    const uintptr_t bank_zone_weight =
-        T23X_TP_AE_ZONE_WEIGHT - T23X_TP_BANK_BASE;
-
-    if (!weights)
-        return -EINVAL;
-    if (tparams_day)
-        memcpy((void *)(tparams_day + bank_zone_weight), weights,
-               sizeof(_ae_zone_weight));
-    if (tparams_night)
-        memcpy((void *)(tparams_night + bank_zone_weight), weights,
-               sizeof(_ae_zone_weight));
-    tisp_api_ae_zone_weight_set(ctx, weights);
-    tisp_ae_trig();
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066098 origin=fragment_seed original=tisp_g_aezone_weight */
-static int32_t tisp_g_aezone_weight(uint32_t ctx, uint32_t value)
-{
-    uint32_t size = 0;
-    int ret = tisp_api_ae_zone_weight_get(ctx, value, (uintptr_t)&size);
-
-    if (ret)
-        return ret;
-    return size == sizeof(_ae_zone_weight) ? 0 : -EINVAL;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000660f8 origin=fragment_seed original=tisp_s_af_weight */
-/*
- * SetAfWeight trampoline: the 225 AF zone weights (900 bytes, one word per
- * zone) go into the active tuning image and into the day / night IQ banks,
- * then to the runtime setter.  Two lift artifacts are kept because they are
- * what the recovered machine code carries: the active-image copy lost its
- * relocation addend and writes at the start of tparams (the stock destination
- * is T23_AF_ACTIVE_WEIGHT_OFFSET), and the night copy adds the bank offset
- * through a uint32_t pointer, which scales it by four.
- */
-static int32_t tisp_s_af_weight(uint32_t context, uint32_t weights)
-{
-    /* byte offset of the AF zone-weight block in one day / night IQ bank
-     * (T23_AF_BANK_WEIGHT_OFFSET, tx_isp_t23_af.h) */
-    const uintptr_t bank_weight = 65536 + 19924;
-    const uintptr_t night_weight = 65536 + 19924 * sizeof(uint32_t);
-    const void *w = (const void *)(uintptr_t)weights;
-
-    memcpy((void *)tparams, w, 900);
-    memcpy((void *)(tparams_day + bank_weight), w, 900);
-    memcpy((void *)(tparams_night + night_weight), w, 900);
-
-    tisp_api_af_weight_set(context, w);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006619c origin=fragment_seed original=tisp_g_af_weight */
-/*
- * GetAFWeight trampoline.  The recovered body lost both its output buffer and
- * the size-out pointer: it hands tisp_api_af_weight_get() the device word only
- * and tests a size local that nothing ever writes, so the 225-word / 900-byte
- * check always fails and only the diagnostic runs - the stock handler returns
- * 0 either way.  The image has no caller for this handler, so the recovered
- * call shape is kept as it is.
- */
-static int32_t tisp_g_af_weight(uint32_t context, uint32_t unused)
-{
-    uint32_t size = 0;
-
-    (void)unused;
-
-    ((void (*)(uintptr_t))(uintptr_t)tisp_api_af_weight_get)(context);
-
-    if (size != 900) {
-        { __asm__ volatile("" : : "r"(&LC14)); isp_printf(2, t23_pf_21, t23_pf_20, 830); }
-    }
-
-    return 0;
-}
-
 /* Base + byte offset readers for the lifted tisp_ae_ctrls / sensor_info images. */
 static inline uint32_t t23_ev_rd32(uint32_t base, uint32_t off)
 {
@@ -62200,79 +49802,10 @@ int32_t tisp_g_ev_attr(uint32_t unused, uint32_t *ev_attr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000663d0 origin=fragment_seed original=tisp_g_wb_attr */
-/*
- * GetWBAttr trampoline: `unused0` is the context word the stock handler
- * ignores; `wb_attr_out` receives the 28-byte (7-word) AWB attribute record
- * copied from tisp_wb_attr by tisp_g_wb_mode.
- */
-static int32_t tisp_g_wb_attr(uint32_t unused0, uintptr_t wb_attr_out)
-{
-    (void)unused0;
-    tisp_g_wb_mode((void *)wb_attr_out);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000663f8 origin=fragment_seed original=tisp_s_wb_attr */
-/*
- * AWB attribute setter: unused0 is the OEM call's first argument, the
- * mode/r_gain/b_gain triple goes to tisp_s_wb_mode.  The fourth argument is
- * part of the OEM call (the callee ignores it).
- */
-static int32_t tisp_s_wb_attr(uint32_t unused0, uint32_t mode, uint32_t r_gain, uint32_t b_gain,
-                              uint32_t p4, uint32_t p5, uint32_t p6)
-{
-    (void)unused0;
-    (void)p4;
-    (void)p5;
-    (void)p6;
-
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_s_wb_mode)(
-        mode, r_gain, b_gain, 0);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066454 origin=fragment_seed original=tisp_g_wb_zone */
-/*
- * GetAwbZone trampoline: `unused0` is the context word the stock handler
- * ignores; `zone_out` is the 675-byte IMPISPAWBZone destination (225 mean
- * bytes each for R, G and B).  The stock fragment forwards only the context
- * word (the out pointer rides in the second argument register), so keep that
- * one-argument call shape.
- */
-static int32_t tisp_g_wb_zone(uint32_t unused0, uintptr_t zone_out)
-{
-    (void)zone_out;
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_get_zone)(unused0);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006647c origin=fragment_seed original=tisp_g_wb_ct */
-/*
- * GetAWBCt trampoline: `unused0` is the context word the stock handler
- * ignores; `ct_out` is the 4-byte AWB colour temperature destination.  The
- * stock fragment forwards only the context word (the out pointer rides in
- * the second argument register), so keep that one-argument call shape.
- */
-static int32_t tisp_g_wb_ct(uint32_t unused0, uintptr_t ct_out)
-{
-    (void)ct_out;
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_get_ct)(unused0);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000664a4 origin=fragment_seed original=tisp_s_wb_ct */
-/*
- * SetAWBCt trampoline: `unused0` is the context word the stock handler
- * ignores; `ct_in` is the 4-byte AWB colour temperature the caller passes
- * in the second argument register, so keep the one-argument call shape.
- */
-static int32_t tisp_s_wb_ct(uint32_t unused0, uintptr_t ct_in)
-{
-    (void)ct_in;
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_set_ct)(unused0);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066534 origin=fragment_seed original=tisp_g_awb_cluster */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000665a4 origin=fragment_seed original=tisp_g_awb_ct_trend */
 static int32_t tisp_g_awb_ct_trend(uint32_t ctx, uintptr_t value)
@@ -62286,117 +49819,10 @@ static int32_t tisp_g_awb_ct_trend(uint32_t ctx, uintptr_t value)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000665cc origin=fragment_seed original=tisp_g_ccm_attr */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066690 origin=fragment_seed original=tisp_s_ccm_attr */
-static int tisp_s_ccm_attr(uintptr_t context, const void *in)
-{
-    uint8_t ccm_attr[0x28];
-    uint32_t mode;
-
-    if (!regtrace_t23_valid_ptr((uintptr_t)in))
-        return -EINVAL;
-    mode = system_reg_read(12);
-    if (mode & 0x10000) {
-        tisp_ccm_set_attr((uint32_t)context, (uint32_t)(uintptr_t)in);
-    } else if (mode & 0x200) {
-        tisp_bcsh_set_attr(context, in);
-    } else {
-        memcpy(ccm_attr, in, sizeof(ccm_attr));
-        ccm_attr[1] = 0;
-        tisp_ccm_set_attr((uint32_t)context,
-                          (uint32_t)(uintptr_t)ccm_attr);
-        tisp_bcsh_set_attr(context, in);
-    }
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066790 origin=fragment_seed original=tisp_s_ae_converge_step */
-/*
- * AE convergence-step setter trampoline: the OEM body masks the channel to its
- * low byte and tail-jumps into tisp_ae_set_converge_step(), so the callee's
- * result is handed straight back to the tuning caller.  A missing parameter
- * block leaves the AE tuning image untouched and reports success.
- */
-static int32_t tisp_s_ae_converge_step(uint32_t channel, uintptr_t parameters)
-{
-    if (parameters == 0)
-        return 0;
-
-    return (int32_t)tisp_ae_set_converge_step(channel & 0xff, parameters);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000667c8 origin=model_output original=tisp_g_ae_converge_step */
-static int32_t tisp_g_ae_converge_step(char ctx, int16_t *value)
-{
-	if (value == NULL)
-		return 0;
-
-	tisp_ae_get_converge_step((uint32_t)(uint8_t)ctx, (int32_t)value);
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066800 origin=fragment_seed original=tisp_g_ae_hist */
-/*
- * GetAeHist trampoline: `unused0` is the context word (always 0 at the
- * recovered call sites); `buffer` receives the 1052-byte AE histogram
- * image from tisp_ae_get_hist_custome.  Always returns 0.
- */
-static int32_t tisp_g_ae_hist(uint32_t unused0, uintptr_t buffer)
-{
-    tisp_ae_get_hist_custome(buffer);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066890 origin=fragment_seed original=tisp_s_ae_at_list */
-/* The recovered body copied an uninitialised 28-byte stack block onto a
- * stack block that was never read again, then dropped the fixed-up
- * register copies; that staging is dead lifter output.  The live body is
- * the hand-off to the AE backend followed by the constant zero return. */
-static int32_t tisp_s_ae_at_list(uint32_t at_list, uint32_t unused)
-{
-    (void)unused;
-    tisp_ae_s_at_list((uint32_t *)(uintptr_t)at_list);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066920 origin=model_output original=tisp_s_3dns_ratio */
-static int32_t tisp_s_3dns_ratio(int32_t ctx, int32_t value)
-{
-	tisp_s_mdns_ratio(value);
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066948 origin=model_output original=tisp_s_2dns_ratio */
-static int32_t tisp_s_2dns_ratio(int32_t ctx, uint32_t value)
-{
-    tisp_s_sdns_ratio(value);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066970 origin=model_output original=tisp_s_ae_attr */
-/*
- * Stage the current 176-byte AE control image and apply it through the
- * manual AE setter.  `handle` is forwarded as the setter's first argument,
- * `it` is the manual integration-time value, and `unused` is not read.
- * The lifted body also filled a write-only 168-byte shadow buffer with
- * ctrls[8..175]; that block and its copy loop are dead and dropped here.
- */
-static int32_t tisp_s_ae_attr(int32_t handle, int32_t it, int32_t unused)
-{
-    uint8_t ctrls[176];
-
-    (void)unused;
-
-    memset(ctrls, 0, sizeof(ctrls));
-    memcpy(ctrls, tisp_ae_ctrls, sizeof(ctrls));
-
-    tisp_ae_manual_set(handle, (int32_t)(uintptr_t)ctrls,
-                       (int32_t)(uintptr_t)&ctrls[4], it,
-                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066a24 origin=model_output original=tisp_g_ae_attr */
 /*
  * GetAeAttr compatibility copy: tisp_ae_manual_get() fills the 44-word
@@ -62404,72 +49830,9 @@ static int32_t tisp_s_ae_attr(int32_t handle, int32_t it, int32_t unused)
  * manual-IT enable flag.  (Same layout as t23x_ae_manual_set().)
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066a68 origin=fragment_seed original=tisp_g_ae_min */
-/*
- * GetAeMin: tisp_ae_g_min() writes both minimum limits of `channel` through
- * its second argument; hand the integration-time and analog-gain limits to
- * the caller's two-word block.  The recovered body dropped that second
- * argument and copied uninitialised stack slots instead.
- */
-static int32_t tisp_g_ae_min(uint32_t channel, uint32_t *ae_min_out)
-{
-    uint32_t raw[2];
-
-    tisp_ae_g_min((int32_t)channel, (int32_t *)raw);
-    ae_min_out[0] = raw[0];
-    ae_min_out[1] = raw[1];
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066aac origin=model_output original=tisp_s_ae_min */
-/*
- * AE minimum-limit setter: forwards the channel, the minimum integration time
- * and the minimum analog gain to tisp_ae_s_min().  `reserved` is forwarded
- * unchanged but ignored there; the fifth ABI argument is never set up by the
- * only caller.  tisp_ae_s_min() returns a 0..3 mask of applied limits, and
- * the vendor wrapper folds every non-negative value to 0 (asr 31).
- */
-static int32_t tisp_s_ae_min(int32_t channel, int32_t min_it, int32_t min_again,
-			     int32_t reserved, int32_t unused_abi_arg)
-{
-	(void)unused_abi_arg; /* not passed by the caller's 4-argument call */
-	int32_t applied = tisp_ae_s_min(channel, min_it, min_again, reserved);
-	/* arithmetic right shift by 31: map the non-negative mask to 0 */
-	return applied >> 31;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066ae4 origin=fragment_seed original=tisp_g_ae_zone */
-/*
- * GetAeZone trampoline: `unused0` is the context word (always 0 at the
- * recovered call site) and `buffer` is the 900-byte 15x15 AE0 luma-zone
- * destination.  Both are forwarded to tisp_ae_get_y_zone(), whose first
- * parameter is unused and whose second is the destination; stock returns 0.
- */
-static int32_t tisp_g_ae_zone(uint32_t unused0, uintptr_t buffer)
-{
-    tisp_ae_get_y_zone(unused0, buffer);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066b0c origin=model_output original=tisp_g_af_zone */
-static int32_t tisp_g_af_zone(void)
-{
-    tisp_af_get_zone();
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066b34 origin=fragment_seed original=tisp_g_af_metric */
-/*
- * GetAfMetric trampoline: `unused` is the context word (0 at the recovered
- * call site); `out_metric` receives the 4-byte AF metric word.  The getter
- * status is not propagated; stock returns 0.
- */
-static int32_t tisp_g_af_metric(uint32_t unused, uintptr_t out_metric)
-{
-    (void)unused;
-    tisp_af_get_metric((uint32_t *)out_metric);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066b5c origin=fragment_seed original=tisp_g_af_attr */
 /*
  * GetAfAttr trampoline: `unused` is the context word (the backend overwrites
@@ -62477,24 +49840,6 @@ static int32_t tisp_g_af_metric(uint32_t unused, uintptr_t out_metric)
  * backend status is not propagated; stock returns 0.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066b84 origin=fragment_seed original=tisp_s_af_attr */
-/*
- * SetAfAttr trampoline: the 88-byte AF attribute arrives by value, with its
- * first word in attr_word0.  The copy of the dead staging buffer in the
- * recovered body was a lift artifact; pass the word straight to the backend.
- */
-static int32_t tisp_s_af_attr(uint32_t unused, uint32_t attr_word0)
-{
-    return tisp_af_set_attr(unused, attr_word0);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066bec origin=model_output original=tisp_s_wb_frz */
-static int32_t tisp_s_wb_frz(int32_t ctx, char value)
-{
-    int (*fn)(int, char) = tisp_awb_set_frz;
-    value &= 0xff;
-    return fn(ctx, value);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066c0c origin=model_output original=tisp_s_module_control */
 int32_t tisp_s_module_control(int32_t ctx, int32_t value)
 {
@@ -62539,18 +49884,6 @@ struct t23_msca_ch_cfg {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066f04 origin=fragment_seed original=tisp_s_fcrop_control */
-/*
- * OEM 0x66cc4: front-crop trampoline of the stock 0x80000e3 control.  The
- * OEM tail-calls tisp_msca_api_set_fcrop() with the enable byte (a0 & 0xff)
- * and forwards its a1..a3 window words; the recovered one-argument signature
- * dropped those words, so they stay zero here to keep the inlined stock call
- * bit-exact.
- */
-static int32_t tisp_s_fcrop_control(uint32_t control)
-{
-    return tisp_msca_api_set_fcrop(control & 0xffU, 0, 0, 0, 0, 0);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066f20 origin=fragment_seed original=tisp_s_wdr_en */
 static int32_t tisp_s_wdr_en(void)
 {
@@ -62563,58 +49896,11 @@ static int32_t tisp_g_wdr_en(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066f38 origin=model_output original=tisp_s_max_again */
-static int32_t tisp_s_max_again(int32_t ctx, int32_t value)
-{
-	int32_t ret = ((uintptr_t (*)(uintptr_t, uintptr_t))tiziano_ae_s_max_again)((uintptr_t)(ctx), (uintptr_t)(value));
-
-	/* the lifted stock AE0 has its own ae_exp_th: stock slot 1 */
-	if (!ret)
-		t23_aelift_s_max_gain(1U, 0x14U, (uint32_t)value);
-	return ret;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066f48 origin=model_output original=tisp_s_max_isp_dgain */
-static int32_t tisp_s_max_isp_dgain(int32_t ctx, int32_t value)
-{
-	int32_t ret = tiziano_ae_s_max_isp_dgain(ctx, value);
-
-	/* stock slot 3 */
-	if (!ret)
-		t23_aelift_s_max_gain(3U, 0x1cU, (uint32_t)value);
-	return ret;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066f58 origin=fragment_seed original=tisp_g_dpc_strength */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066fa8 origin=fragment_seed original=tisp_g_drc_strength */
-/*
- * GetDrcStrength trampoline: `context` is forwarded to
- * tisp_g_adr_str_internal() as in the stock ABI (the recovered call site
- * passes 0).  `unused1` is the caller's value pointer; the lifted body does
- * not reference it, and making it explicit changes the inlined code in
- * apical_isp_core_ops_g_ctrl(), so the indirect one-argument call is kept.
- * Always returns 0.
- */
-static int32_t tisp_g_drc_strength(uint32_t context, uintptr_t unused1)
-{
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_adr_str_internal)(context);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066ff8 origin=model_output original=tisp_mscaler_mask_change */
-static int32_t tisp_mscaler_mask_change(void) {
-    int32_t *result = 0;
-    return result;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067000 origin=model_output original=tisp_mscaler_mask_setreg */
 static int32_t tisp_mscaler_mask_setreg(int32_t ctx, int32_t value, int32_t direction)
 {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067014 origin=model_output original=tisp_s_mscaler_mask_attr */
-static int tisp_s_mscaler_mask_attr(void) {
     return 0;
 }
 
@@ -62630,13 +49916,6 @@ static int tisp_s_mscaler_hvflip_mask(void) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067038 origin=model_output original=tisp_s_ev_start */
-/* AE exposure-start trampoline: the stock handler passes a context word
- * (ignored) plus the strict-start value the callee programs. */
-static int32_t tisp_s_ev_start(int32_t unused0, uint32_t value)
-{
-	return tiziano_ae_s_ev_start(unused0, value);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067048 origin=model_output original=tisp_s_awb_start */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006705c origin=model_output original=tisp_g_awb_start */
 /*
@@ -62645,22 +49924,7 @@ static int32_t tisp_s_ev_start(int32_t unused0, uint32_t value)
  * (two int32_t words, 8 bytes, the p[2]/p[3] words of _awb_mf_para).
  */
 __attribute__((used))
-static int32_t tisp_g_awb_start(int32_t unused0, int32_t *mf_gains) {
-	return tiziano_g_awb_start(unused0, mf_gains);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006706c origin=fragment_seed original=tisp_s_awb_algo */
-/*
- * Set the AWB algorithm mode.  The stock handler passes a context word in the
- * first argument and the mode in the second; tiziano_s_wb_algo() reads only
- * its second argument.
- */
-static int32_t tisp_s_awb_algo(uint32_t unused_ctx, uint32_t mode)
-{
-    tiziano_s_wb_algo(unused_ctx, mode);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067094 origin=fragment_seed original=isp_tlib_api_s_awb_zone_weight */
 /*
  * SetAwbZoneWeight toolbox wrapper, vendor isp_tlib_api_s_awb_zone_weight
@@ -62715,56 +49979,6 @@ static __attribute__((noipa)) int32_t isp_tlib_api_g_awb_zone_weight(uint32_t ch
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000671a8 origin=fragment_seed original=tisp_s_ae_it_max */
-/*
- * OEM AE_IT_MAX setter, recovered fragment.
- *
- * The lift lost both incoming arguments (context in a0, it_max in a1) and the
- * body of tisp_ae_min_max_set(): the stock function at 0x66f68 in
- * libt23-firmware-540-310.a copies tisp_ae_ctrls into a 176-byte control
- * block, overwrites word 7 with it_max and forwards the block to
- * tisp_ae_min_max_set().  What remains here is the control-block snapshot and
- * a 168-byte request copy; keep that exact fragment, because restoring the
- * stock shape would change the emitted object code.  Its only recovered
- * caller is the lifted apical_isp_core_ops_s_ctrl shim; the live AE_IT_MAX
- * ioctl path returns 0 for the OEM AE source (ae_runtime.inc owns the
- * non-OEM path), so this fragment is not reached at runtime.
- *
- * `copy_snapshot` is the memcpy destination the fragment declares as one
- * word; the OEM stack frame held the full control block.  The loop below
- * walks both stack slots with a word-sized cursor, one byte per step, as in
- * the lifted code.
- */
-int32_t tisp_s_ae_it_max(void)
-{
-    uint32_t copy_destination = 0;
-    uint32_t copy_snapshot = 0;
-    uint32_t copy_source = 0;
-    uint32_t *context = 0;
-    uintptr_t *source_cursor = 0;
-    uint32_t *target = 0;
-    uintptr_t *cursor = 0;
-    uintptr_t source_byte = 0;
-
-    target = context;
-    memcpy(&copy_snapshot, tisp_ae_ctrls, sizeof(tisp_ae_ctrls));
-
-    context = (uintptr_t *)&copy_destination;
-
-    for (cursor = 0; cursor < (uintptr_t *)168; cursor++) {
-        source_cursor = (uint32_t *)&copy_source;
-        source_cursor = (uintptr_t *)((uintptr_t)source_cursor + (uintptr_t)cursor);
-        source_cursor = (uintptr_t *)*(uint8_t *)source_cursor;
-        source_byte = (uintptr_t)context + (uintptr_t)cursor;
-        *(uint8_t *)source_byte = (uint8_t)source_cursor;
-    }
-
-    cursor = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_min_max_set)(target);
-
-    cursor = 0;
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006723c origin=fragment_seed original=tisp_g_ae_it_max */
 /* Byte-typed AE control block (`tisp_ae_ctrls`); word 7 at +0x1c is the
  * integration-time limit reported to libimp. */
@@ -62773,225 +49987,16 @@ struct t23_ae_ctrl_view {
     uint32_t it_max;        /* +0x1c */
 };
 
-static int32_t tisp_g_ae_it_max(uint32_t unused0, uintptr_t it_max_out)
-{
-    const struct t23_ae_ctrl_view *ctrls = (const void *)tisp_ae_ctrls;
-
-    (void)unused0;
-    *(uint32_t *)it_max_out = ctrls->it_max;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067250 origin=fragment_seed original=tisp_s_adr_enable */
-/*
- * tisp_s_adr_enable - toggle the OEM ADR block (register 0xc bit 7).
- * `enable` 1 clears bypass and re-initialises the block with the cached
- * sensor width/height, 0 sets bypass; any other value is reported as an
- * error.  `adr_ctx` is forwarded to the init (the ioctl dispatcher passes 0).
- */
-static int tisp_s_adr_enable(int adr_ctx, int enable)
-{
-    uint32_t reg = system_reg_read(0xc);
-
-    if (enable == 1) {
-        /*
-         * OEM: sensor_info width and height. The recovered code read two
-         * instruction words of sensor_init() instead.
-         */
-        uint32_t width = regtrace_t23_get_le32(sensor_info + 0);
-        uint32_t height = regtrace_t23_get_le32(sensor_info + 4);
-
-        if (!width || !height) {
-            width = regtrace_t23_source_sensor_width;
-            height = regtrace_t23_source_sensor_height;
-        }
-        tiziano_adr_init(adr_ctx, width, height);
-        reg &= 0xffffff7fU;
-    } else {
-        reg |= 0x80U;
-        if (enable != 0) {
-            isp_printf(2, "adr enable error!!! mode is %d\n", enable);
-            return -1;
-        }
-    }
-
-    system_reg_write(0xc, reg);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006730c origin=model_output original=tisp_s_defog_enable */
-/*
- * tisp_s_defog_enable - toggle the OEM defog block (register 0xc bit 11).
- * `enable` 1 clears bypass and re-initialises the block, 0 sets bypass, any
- * other value is reported as an error.  `defog_ctx` is forwarded to the init.
- */
-static int tisp_s_defog_enable(int defog_ctx, int enable)
-{
-	uint32_t reg = system_reg_read(0xc);
-	int current_enable = ((reg >> 11) ^ 1) & 1;
-
-	if (current_enable == enable)
-		return 0;
-
-	if (enable == 1) {
-		system_reg_write(0xc, reg & ~0x800U);
-		tiziano_defog_init(defog_ctx, regtrace_t23_get_le32(sensor_info),
-				   regtrace_t23_get_le32(sensor_info + 4));
-		return 0;
-	}
-
-	if (enable != 0) {
-		isp_printf(2, "defog enable error!!! mode is %d\n", enable);
-		return -1;
-	}
-
-	system_reg_write(0xc, reg | 0x800U);
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000673e8 origin=fragment_seed original=tisp_set_ae_freeze */
-/*
- * Stage the current 176-byte AE control image with the freeze flag in word 0
- * and the short-frame freeze in word 26, then hand it to the manual AE
- * setter.  `handle` is forwarded as the setter's first argument; freeze modes
- * other than 0 and 1 are rejected.  The lifted body also filled a write-only
- * 168-byte shadow buffer from the tail of the control image; that staging is
- * dead lifter output and is dropped here.
- */
-static int32_t tisp_set_ae_freeze(uint32_t handle, uint32_t on)
-{
-    uint32_t ctrls[44];
-
-    if (on > 1) {
-        isp_printf(2, "ae freeze mode error!!! mode is %d\n", on);
-        return -EINVAL;
-    }
-
-    memcpy(ctrls, tisp_ae_ctrls, sizeof(ctrls));
-    ctrls[0] = on;
-    ctrls[26] = on;
-
-    tisp_ae_manual_set(handle, (int32_t)(uintptr_t)ctrls,
-                       (int32_t)(uintptr_t)&ctrls[4], (int32_t)ctrls[3],
-                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000674dc origin=model_output original=tisp_get_antiflicker_step */
-/*
- * GetAntiflickerStep trampoline.  `unused0` is the context word the stock
- * handler ignores; `lut_out` receives the 480-byte deflicker LUT and
- * `count_out` the active node count (_nodes_num).  Returns -1 while no
- * deflicker table is loaded (_deflicker_para != 1), else 0.
- */
-static int32_t tisp_get_antiflicker_step(int32_t unused0, void *lut_out, uint32_t *count_out)
-{
-    return tisp_ae_get_antiflicker_step(unused0, lut_out, count_out);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000674ec origin=model_output original=tisp_set_ae_attr */
-static int32_t tisp_set_ae_attr(int32_t ctx, int32_t *value)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067540 origin=model_output original=tisp_get_ae_attr */
-/*
- * GetAeAttr trampoline.  `unused0` is the context word the stock handler
- * ignores; `ctrls_out` receives a copy of tisp_ae_ctrls (44 uint32_t words,
- * 176 bytes; layout in tx_isp_t23_tuning_ext.h).
- */
-static int32_t tisp_get_ae_attr(int32_t unused0, uintptr_t ctrls_out)
-{
-	return tisp_ae_manual_get(unused0, ctrls_out);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067550 origin=model_output original=tisp_get_ae_state */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067568 origin=fragment_seed original=tisp_set_defog_strength */
-/*
- * SetDefogStrength trampoline: the stock wrapper forwards both ABI words to
- * tisp_s_defog_str_internal() and reports success.  `unused0` is the context
- * word the stock caller passes as 0 (and the target ignores); `strength` is
- * the caller's one-byte defog strength.
- */
-static int32_t tisp_set_defog_strength(uint32_t unused0, uintptr_t strength)
-{
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_defog_str_internal)(unused0, strength);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067590 origin=fragment_seed original=tisp_get_defog_strength */
-/*
- * GetDefogStrength trampoline: `context` is forwarded to
- * tisp_g_defog_str_internal() as in the stock ABI (the recovered call site
- * passes 0).  `unused1` is the caller's value pointer; the lifted body does
- * not reference it, and making it explicit changes the inlined code in
- * apical_isp_core_ops_g_ctrl(), so the indirect one-argument call is kept.
- * Always returns 0.
- */
-static int32_t tisp_get_defog_strength(uint32_t context, uintptr_t unused1)
-{
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_defog_str_internal)(context);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000675b8 origin=model_output original=tisp_set_csc_attr */
-/*
- * CSC attribute setter: attr[0] is the version.  Versions 0..3 select a
- * built-in preset, version 4 carries a user preset in attr[1..15].  The
- * context word is accepted for the stock call ABI and ignored by both
- * setters.
- */
-static int32_t tisp_set_csc_attr(int32_t context, const int32_t *attr)
-{
-	uint32_t version = (uint32_t)attr[0];
-
-	if (version < 4U) {
-		tisp_set_csc_version((uint32_t)context, version);
-		return 0;
-	}
-
-	if (version == 4U)
-		tisp_set_user_csc((uint32_t)context,
-				  (uint32_t)(uintptr_t)&attr[1]);
-
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006763c origin=model_output original=tisp_ae_algo_deinit */
-static void *tisp_ae_algo_deinit(void)
-{
-	return tisp_ae_deinit();
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006764c origin=model_output original=tisp_awb_algo_deinit */
-static int32_t tisp_awb_algo_deinit(void)
-{
-    return tisp_awb_deinit();
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006765c origin=fragment_seed original=tisp_set_wdr_output_mode */
-static int32_t tisp_set_wdr_output_mode(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067664 origin=fragment_seed original=tisp_get_wdr_output_mode */
-static int32_t tisp_get_wdr_output_mode(void)
-{
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006766c origin=model_output original=tisp_set_bcsh_fixed_contrast */
-/* cfg is the 3-byte {mode, y_range_low, y_range_high} contrast tuple the
- * s_ctrl caller copies out of the user request. */
-static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg)
-{
-	tisp_bcsh_set_mjpeg_contrast(unused_pipe, (uint8_t)cfg[0], (uint8_t)cfg[1], (uint8_t)cfg[2]);
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006769c origin=fragment_seed original=tisp_set_frame_drop */
 int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop)
@@ -63030,48 +50035,7 @@ int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 #define T23_FRAME_DROP_REG_FMARK              0x124U
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067748 origin=model_output original=tisp_get_frame_drop */
-/**
- * tisp_get_frame_drop - Read back the per-channel frame-drop registers.
- *
- * @unused: unused by the OEM routine.
- * @channel: channel index; the register block is based on channel + 0xd0.
- * @drop: user record that receives enable (always 1), lsize and fmark.
- *
- * Returns 0 on success.
- */
-static int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
-                                   struct tisp_frame_drop_user *drop)
-{
-	uint32_t base = T23_FRAME_DROP_CHANNEL_BASE(channel);
-
-	(void)unused;
-
-	drop->lsize = (uint8_t)system_reg_read(base + T23_FRAME_DROP_REG_LSIZE);
-	drop->fmark = system_reg_read(base + T23_FRAME_DROP_REG_FMARK);
-	drop->enable = 1;
-
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000677ac origin=model_output original=tisp_s_rgb_coefft */
-static int32_t tisp_s_rgb_coefft(int32_t unused, int16_t *coeff)
-{
-    return tisp_bcsh_s_rgb_coefft(unused, coeff);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677cc origin=fragment_seed original=tisp_lsc_hvflip */
-/*
- * LSC mesh orientation trampoline.  `unused` is the context word the stock
- * handler ignores; `width`/`height` are the sensor dimensions and `flip`
- * (bit 1, vertical) / `mirror` (bit 0, horizontal) are 0/1 flags.  The
- * callee rejects zero dimensions or flags above 1.
- */
-int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
-                        uint32_t flip, uint32_t mirror)
-{
-    return tisp_lsc_mirror_flip(unused, width, height, flip, mirror);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677dc origin=fragment_seed original=tisp_s_mscaler_mask_block_attr */
 /*
  * Set/GetMaskBlock attribute (IMPISPMaskBlockAttr): chx, pinum, mask_en,
@@ -63104,14 +50068,6 @@ struct t23_mask_block {
     uint16_t reserved_0a;
     uint32_t colour;                /* 0x0c */
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000679ac origin=model_output original=tisp_s_osd_attr */
-static int32_t tisp_s_osd_attr(int32_t unused, uint8_t *attr)
-{
-	(void)unused;
-	t23x_osd_attr_set(mscaler, attr);
-	return 0;
-}
 
 /*
  * User block of GetOSDBlock (0x08000182), 20 bytes: index, enable, the
@@ -63214,50 +50170,6 @@ struct t23_draw_block_req {
     uint16_t pad3;
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067f7c origin=fragment_seed original=tisp_g_draw_block_attr */
-static int32_t tisp_g_draw_block_attr(uint32_t unused, uintptr_t attr_ptr)
-{
-    struct t23_draw_block_req *req = (struct t23_draw_block_req *)attr_ptr;
-    struct t23_draw_block_slot *slot =
-        (struct t23_draw_block_slot *)(mscaler + T23X_MSCA_DRAW_OFF) + req->index;
-    uint32_t type = slot->type;
-
-    (void)unused;
-
-    req->type = type;
-    switch (type) {
-    case 0:
-    case 2:
-        req->enable = slot->enable;
-        req->x = slot->x;
-        req->y = slot->y;
-        req->width = slot->width;
-        req->height = slot->height;
-        req->line = slot->line;
-        req->alpha = slot->alpha;
-        break;
-    case 1:
-        req->enable = slot->enable;
-        req->x = slot->x;
-        req->y = slot->y;
-        req->width = slot->width;
-        req->height = slot->height;
-        req->line = slot->line;
-        req->alpha = slot->alpha;
-        req->extend = slot->extend;
-        break;
-    default:
-        /* Types above 2 only return the stored type byte. */
-        return 0;
-    }
-
-    req->red = slot->color.bytes.red;
-    req->green = slot->color.bytes.green;
-    /* Stock slip: the low byte of the packed colour overwrites green. */
-    req->green = (uint8_t)slot->color.packed;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068054 origin=model_output original=tisp_msca_Shd_ctrl */
 int32_t tisp_msca_Shd_ctrl(char ctx)
 {
@@ -63272,35 +50184,7 @@ int32_t tisp_msca_Shd_ctrl(char ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068094 origin=model_output original=tisp_s_hldc_attr */
-/*
- * Apply a 10-byte HLDC attribute and log it.  The attribute is five 16-bit
- * words: word 0 packs strength (low byte) and reserved (high byte), words 1..4
- * are width, height, center_x and center_y (same layout as hldc_attr_para).
- * `channel` is ignored by tisp_hldc_set_attr().
- */
-static int32_t tisp_s_hldc_attr(int32_t channel, int16_t *attr)
-{
-	printk(fmt, "tisp_s_hldc_attr", 0xa41,
-		attr[0], attr[1], attr[2], attr[3], attr[4]);
-	return tisp_hldc_set_attr(channel, attr);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068114 origin=fragment_seed original=tisp_g_hldc_attr */
-/*
- * Read the 10-byte HLDC attribute into the caller's five 16-bit words and log
- * it.  The words are strength/reserved, width, height, center_x and center_y
- * (same layout as the setter above and hldc_attr_para).
- */
-static int32_t tisp_g_hldc_attr(int32_t channel, int16_t *attr)
-{
-	int32_t ret = tisp_hldc_get_attr(channel, attr);
-
-	printk(KERN_INFO "[%s %d] %d %d %d %d %d\n", "tisp_g_hldc_attr", 0xa52,
-		attr[0], attr[1], attr[2], attr[3], attr[4]);
-
-	return ret;
-}
-
 /* First ops slot of a subdev: release() is called without arguments. */
 struct t23_ispcore_subdev_ops {
 	sensor_op_func_t release;		/* +0x00 */
@@ -63543,13 +50427,6 @@ int32_t ispcore_core_ops_ioctl(uintptr_t ctx, uint32_t value, uintptr_t directio
     if (own_failed)
         ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s %d Failed to ioctl!\n"), (uintptr_t)("ispcore_core_ops_ioctl"), (uintptr_t)(1223));
     return ret;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000687a8 origin=fragment_seed original=isp_fw_process */
-static int32_t isp_fw_process(void)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
 }
 
 /*
@@ -63835,41 +50712,7 @@ struct t23_sclk_names {
 };
 
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t ispcore_set_clk_parent_isra_0(char *clk_name, char *parent_name) __asm__("ispcore_set_clk_parent.isra.0");
 #endif
-static int32_t ispcore_set_clk_parent_isra_0(char *clk_name, char *parent_name)
-{
-    const struct t23_sclk_names *parents =
-        (const struct t23_sclk_names *)(const void *)sclk_name;
-    struct clk *clk;
-    struct clk *parent;
-    unsigned int i;
-    int ret;
-
-    for (i = 0; i < 2; i++)
-        if (!strcmp(clk_name, parents->name[i]))
-            break;
-
-    clk = clk_get(NULL, parent_name);
-    if (IS_ERR(clk)) {
-        isp_printf(1, "get %s failed!\n", parent_name);
-        return 0;
-    }
-
-    if (i == 2) {
-        isp_printf(1, "The %s was not found!\n", clk_name);
-        return 0;
-    }
-
-    parent = clk_get(NULL, parents->name[i]);
-    ret = clk_set_parent(clk, parent);
-    if (ret == 0)
-        return (int32_t)(uintptr_t)clk;
-
-    isp_printf(1, "Failed to modify the parent clock.\n", ret);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000690e4 origin=fragment_seed original=isp_info_show.isra.1 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 #endif
@@ -64309,53 +51152,10 @@ struct t23_irq_device_view {
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a73c origin=fragment_seed original=tx_isp_enable_irq */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t tx_isp_enable_irq_1(void *arg1) __asm__("tx_isp_enable_irq");
 #endif
-static int32_t tx_isp_enable_irq_1(void *ctx)
-{
-	struct t23_irq_device_view *irq_dev =
-		(struct t23_irq_device_view *)((char *)ctx +
-					       REGTRACE_TX_ISP_MODULE_IRQDEV_OFFSET);
-	spinlock_t *lock = (spinlock_t *)(void *)irq_dev;
-	unsigned long flags = 0;
-
-	__private_spin_lock_irqsave(lock, &flags);
-	if (irq_dev->enable_irq != 0) {
-		void (*enable_irq_hook)(void *irq_dev) =
-			(void (*)(void *))irq_dev->enable_irq;
-
-		enable_irq_hook(irq_dev);
-	}
-	private_spin_unlock_irqrestore(lock, flags);
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a7a8 origin=model_output original=tx_isp_disable_irq */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t tx_isp_disable_irq_1(void *arg1) __asm__("tx_isp_disable_irq");
 #endif
-static int32_t tx_isp_disable_irq_1(void *ctx)
-{
-	struct t23_irq_device_view *irq_dev =
-		(struct t23_irq_device_view *)((char *)ctx +
-					       REGTRACE_TX_ISP_MODULE_IRQDEV_OFFSET);
-	spinlock_t *lock = (spinlock_t *)(void *)irq_dev;
-	unsigned long flags = 0;
-
-	__private_spin_lock_irqsave(lock, &flags);
-	if (irq_dev->enable_irq != 0) {
-		void (*disable_irq_hook)(void *irq_dev, unsigned long flags) =
-			(void (*)(void *, unsigned long))irq_dev->disable_irq;
-
-		disable_irq_hook(irq_dev, flags);
-		flags = 0;
-	}
-	private_spin_unlock_irqrestore(lock, flags);
-
-	return 0;
-}
-
 /* Spinlock storage at the core device's 0xdc slot (empty spinlock_t on !SMP). */
 union t23_isp_stream_lock {
     spinlock_t lock;
@@ -64972,63 +51772,7 @@ void cleanup_module(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bf60 origin=model_output original=tx_isp_vic_remove */
-/*
- * Unreferenced recovered VIC remove callback.  The lift lost the
- * platform_get_drvdata() result, so the recovered body tears down with NULL
- * arguments; the OEM callback reads the drvdata and frees the VIC device
- * stored in the subdev's private0 slot (audit marks this function "shorter"
- * than OEM).  Keep exactly that call sequence until the callback is wired up.
- */
-static int tx_isp_vic_remove(struct platform_device *pdev)
-{
-	struct tx_isp_subdev *sd = NULL;
-	struct tx_isp_vic_device *vic = NULL;
-
-	(void)private_platform_get_drvdata(pdev);
-
-	if (sd != NULL) {
-		if (!IS_ERR(sd))
-			vic = *(struct tx_isp_vic_device **)((char *)sd +
-				REGTRACE_TX_ISP_MODULE_SELF_OFFSET);
-		else
-			sd = NULL;
-	}
-
-	private_platform_set_drvdata(pdev, NULL);
-	tx_isp_subdev_deinit(sd);
-	private_kfree(vic);
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bff0 origin=model_output original=tx_isp_vin_remove */
-/*
- * Unreferenced recovered VIN remove callback.  The lift lost the
- * platform_get_drvdata() result, so the recovered body tears down with NULL
- * arguments; keep exactly that call sequence until the callback is wired up.
- */
-static int tx_isp_vin_remove(struct platform_device *pdev)
-{
-	void *drvdata;
-	void *vin;
-
-	(void)private_platform_get_drvdata(pdev);
-
-	drvdata = NULL;
-	vin = NULL;
-
-	if (drvdata != NULL) {
-		if (IS_ERR(drvdata))
-			drvdata = NULL;
-		vin = drvdata;
-	}
-
-	private_platform_set_drvdata(pdev, NULL);
-	tx_isp_subdev_deinit(vin);
-	private_kfree(vin);
-
-	return 0;
-}
-
 /* Tail of the CSI platform device used by the recovered remove callback:
  * the register base, the requested memory window and its aliased tail slot. */
 struct t23_csi_remove_view {
@@ -65048,46 +51792,6 @@ struct t23_csi_ctrl_regs {
 	uint32_t enable;			/* +0x10 */
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006c07c origin=model_output original=tx_isp_csi_remove */
-static int tx_isp_csi_remove(struct platform_device *pdev)
-{
-	struct t23_csi_remove_view *csi;
-	struct t23_csi_ctrl_regs *regs;
-	void *drvdata;
-	void __iomem *iomem;
-	unsigned long mem_start;
-	unsigned long mem_size;
-
-	private_platform_get_drvdata(pdev);
-	drvdata = NULL;
-
-	/*
-	 * The lifted body drops the drvdata value above and tests the zero
-	 * local, so this teardown is unreachable in the stock object; keep it
-	 * verbatim.  No caller references this static function.
-	 */
-	if (drvdata != NULL && (uintptr_t)drvdata < (uintptr_t)&tparams) {
-		csi = (struct t23_csi_remove_view *)drvdata;
-		regs = (struct t23_csi_ctrl_regs *)csi->reg_base;
-		iomem = csi->tail.iomem;
-
-		regs->enable &= 0xfffffffe;
-		regs->enable |= 1;
-
-		private_platform_set_drvdata(pdev, NULL);
-		private_iounmap(iomem);
-
-		mem_start = csi->mem_start;
-		mem_size = csi->tail.mem_size;
-		private_release_mem_region(mem_start, mem_size + 1 - mem_start);
-
-		tx_isp_subdev_deinit(drvdata);
-		private_kfree(drvdata);
-	}
-
-	return 0;
-}
-
 /* IVDC module prefix: the block-private misc device pointer at byte 212. */
 struct t23_ivdc_module_view {
 	uint8_t reserved_000[0xd4];
@@ -65095,26 +51799,6 @@ struct t23_ivdc_module_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c170 origin=model_output original=tx_isp_ivdc_remove */
-/*
- * OEM 0x210: the lifted body lost the platform_get_drvdata() result (it
- * passed NULL and then read the block-private pointer from a null base).
- * Restore the drvdata: deregister the misc device, tear the subdevice down
- * and free the private device.
- */
-static int tx_isp_ivdc_remove(struct platform_device *pdev)
-{
-	struct t23_ivdc_module_view *module = private_platform_get_drvdata(pdev);
-	void *ivdc;
-
-	BUILD_BUG_ON(offsetof(struct t23_ivdc_module_view, ivdc) != 0xd4);
-	ivdc = module->ivdc;
-	g_ivdc = 0;
-	private_misc_deregister((struct miscdevice *)ivdc);
-	tx_isp_subdev_deinit((struct tx_isp_subdev *)(void *)module);
-	kfree(ivdc);
-	return 0;
-}
-
 /*
  * Frame-source device allocated by tx_isp_fs_probe(): the embedded subdev
  * comes first, followed by the self pointer, the frame-channel array and
@@ -65160,28 +51844,6 @@ static int tx_isp_fs_remove(struct platform_device *pdev)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c29c origin=fragment_seed original=tx_isp_remove */
 /*
- * Unreferenced recovered remove callback.  The lifted body lost the
- * platform_get_drvdata() result, so the teardown arguments are constants:
- * the platform list is the stock drvdata + 0x84 offset, and the misc/proc
- * handles were folded away.  Keep exactly those calls.
- */
-static int tx_isp_remove(struct platform_device *pdev)
-{
-	void *drvdata;
-
-	drvdata = private_platform_get_drvdata(pdev + 1);
-	(void)drvdata;
-
-	private_misc_deregister(NULL);
-	private_proc_remove((struct proc_dir_entry *)pdev);
-	tx_isp_unregister_platforms(0x84);
-	private_platform_set_drvdata(pdev, NULL);
-	private_kfree(NULL);
-
-	return 0;
-}
-
-/*
  * Core device as built by tx_isp_core_probe(): the subdev self pointer at
  * 0xd4, the core state at 0xe8, the output-channel array and count at
  * 0x154/0x158, a flag at 0x15c set when the array is released, and the
@@ -65199,40 +51861,6 @@ struct t23_core_device {
 	uint8_t reserved_160[0x1c0 - 0x160];
 	void *tuning;
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006c330 origin=fragment_seed original=tx_isp_core_remove */
-static int tx_isp_core_remove(struct platform_device *pdev)
-{
-	struct t23_core_device *drvdata;
-	struct t23_core_device *core;
-
-	BUILD_BUG_ON(offsetof(struct t23_core_device, self) != 0xd4);
-	BUILD_BUG_ON(offsetof(struct t23_core_device, state) != 0xe8);
-	BUILD_BUG_ON(offsetof(struct t23_core_device, channels) != 0x154);
-	BUILD_BUG_ON(offsetof(struct t23_core_device, channel_count) != 0x158);
-	BUILD_BUG_ON(offsetof(struct t23_core_device, channels_released) != 0x15c);
-	BUILD_BUG_ON(offsetof(struct t23_core_device, tuning) != 0x1c0);
-
-	drvdata = private_platform_get_drvdata(pdev);
-	core = drvdata->self;
-
-	if (core->tuning != NULL) {
-		isp_core_tuning_deinit((int32_t)(uintptr_t)core->tuning);
-		core->tuning = NULL;
-	}
-
-	if (core->state >= 2)
-		ispcore_slake_module((uintptr_t)core);
-
-	private_kfree(core->channels);
-	core->channels_released = 1;
-	core->channels = NULL;
-	tx_isp_subdev_deinit((struct tx_isp_subdev *)(void *)drvdata);
-	tisp_deinit(0);
-	private_kfree(core);
-
-	return 0;
-}
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("tx isp driver");
