@@ -9,7 +9,7 @@ import re, sys
 src = open(sys.argv[1], errors="replace").read().split("\n")
 out = ["#include <stdint.h>", '#include "%s"' % sys.argv[1].replace("t40/tx_isp_t40_recovered.c", "include/tx_isp/tx_isp_lift_hint.h")]   # #1288: LIFT_LIKELY in de-lifted bodies
 out += [l for l in src if l.startswith("static const char t40_1146_")]   # #1146: stock print strings used by the extracted bodies
-for fn in ("system_reg_write_af", "tisp_s_module_control"):
+for fn in ("tisp_s_module_control",):
     idx = [i for i, l in enumerate(src) if re.match(r"^[A-Za-z_][\w \*]*?[ \*]" + fn + r"\([^;]*\)\s*$", l) and src[i + 1] == "{"]
     assert idx, fn
     i = idx[-1]
