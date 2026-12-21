@@ -1111,7 +1111,20 @@ The lifted AutoZoom helpers `apical_isp_autozoom_s_attr` / `_g_attr` and `tisp_s
 tail (round 1); AutoZoom 0x80000e8 runs through `t23x_autozoom_set` / `t23x_autozoom_get` (`tx_isp_t23_tuning_ext.inc`).
 List: `audit/removed_dead_1221.tsv`. `tx_isp_vic_start` is `noinline` so the #1424 oracle can stub it, as in the stock ko.
 
-## Removed dead lifted code, round 4 (2026-12-24, openimp #1755)
+## Removed dead lifted code, round 4 (2026-12-22, openimp #539)
+
+372 lifted functions of `tx_isp_t23_core.c` (13372 lines with their comments, 342 with a stock address) had no caller in any build
+variant. Most are the HLIL copies of the AE0 / ADR / defog chains (`tisp_ae0_process`, `ae0_tune2`,
+`ae0_weight_mean2`, `Tiziano_ae0_fpga`, `tiziano_adr_algorithm`, `tiziano_defog_init`, ...): those features run
+from the OEM instruction lifts (`tx_isp_t23_ae_oem.inc`, `tx_isp_t23_adr_oem.inc`, the oracles test the `LA_` / `LD_`
+copies). Liveness: `-fno-inline -fkeep-static-functions` objects of the default, BRINGUP_PARAMS + LOAD_STATS and
+TRACE builds; roots are relocations from non-text sections, names used by the other units and init/cleanup_module.
+Kept although dead: the AWB HLIL chain (`JZ_Isp_Awb` ..., run by `audit/awb_emu.py`), the MSCA OSD/mask helpers
+(emulator audits), the `t23_*lift_emu_*` hooks, `tisp_af_param_array_get` / `_set` (#1079 guard; the stock param-array path has no caller here) and the functions other de-lift workers hold. Layout-pinned compare
+(`-fno-toplevel-reorder -fno-section-anchors`, strings and data by name): every kept live function SAME.
+List: `audit/removed_dead_1222.tsv`.
+
+## Removed dead lifted code, round 5 (2026-12-24, openimp #1755)
 
 `tisp_awb_get_ct_trend` and its only caller `tisp_g_awb_ct_trend` (stock 0x20a70 / 0x665a4) had no caller: the AWB CT
 trend get of `apical_isp_core_ops_g_ctrl` runs through `t23x_awb_trend_get` (`tx_isp_t23_tuning_ext.h`), which copies

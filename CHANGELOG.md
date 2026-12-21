@@ -1459,6 +1459,13 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
   mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
 
+## 2026-12-22: T23 dead lifted code removed, round 4 (openimp #539)
+
+- 372 functions of `driver/t23/tx_isp_t23_core.c` (13372 lines) had no caller in any build variant, mostly the HLIL
+  copies of the AE0 / ADR / defog chains that run from the OEM lifts instead. Removed; list with stock addresses in
+  `driver/t23/audit/removed_dead_1222.tsv`, method in `driver/t23/README.md`. No code change in any kept function
+  (layout-pinned compare SAME); no device test needed.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool

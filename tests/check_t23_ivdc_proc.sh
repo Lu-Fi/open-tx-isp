@@ -3,7 +3,8 @@
 # #4: /proc/jz/isp/isp-ivdc exists (0444), the IVDC ISR counts the status bits like the vendor ISR
 #     (tx-isp-t23.ko 0xbf84) and the show routine keeps the vendor line set.
 # #6: the lifted tiziano_ccm_init / tiziano_csccr_init / tisp_msca_init no longer address stock
-#     statics through the ivdc_threshold_line / ivdc_mem_line / direct_mode placeholders.
+#     statics through the ivdc_threshold_line / ivdc_mem_line / direct_mode placeholders (tiziano_ccm_init and
+#     tiziano_csccr_init had no caller and were removed, openimp #539 driver/t23/audit/removed_dead_1222.tsv).
 d=${1:-$(dirname "$0")/../driver/t23}
 f=$d/tx_isp_t23_core.c
 [ -f "$f" ] || { echo "usage: $0 [driver/t23]" >&2; exit 2; }
@@ -21,7 +22,7 @@ for l in 'IVDC INFO' 'IVDC FIFO Overflow' 'IVDC DDR Overflow' 'IVDC Vpu Err' 'IS
 	echo "$show" | grep -q "$l" || { echo "check_t23_ivdc_proc: show lacks '$l'"; fail=1; }
 done
 echo "$show" | grep -q 'regtrace_t23_ivdc_clks_enabled' || { echo "check_t23_ivdc_proc: show reads 0xec without the clock gate"; fail=1; }
-for fn in tiziano_ccm_init tiziano_csccr_init tisp_msca_init; do
+for fn in tisp_msca_init; do
 	body=$(sed -n "/^static int32_t $fn(/,/^}/p" "$f" | grep -v '^[[:space:]]*\(/\*\|\*\)')
 	[ -n "$body" ] || { echo "check_t23_ivdc_proc: $fn missing"; fail=1; continue; }
 	echo "$body" | grep -q 'ivdc_threshold_line\|ivdc_mem_line\|direct_mode' &&
