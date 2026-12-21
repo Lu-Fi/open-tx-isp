@@ -24487,7 +24487,7 @@ static int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb);
 static uint32_t tisp_awb_get_ct(uint32_t unused0, uintptr_t out_buf);
 static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct);
-static int tisp_api_awb_zone_weight_set(const void *src);
+static void tisp_api_awb_zone_weight_set(uint32_t ctx, const void *src);
 static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
 int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains);
 static int32_t tiziano_s_wb_algo(int32_t arg1, int32_t arg2);
@@ -31755,6 +31755,28 @@ static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg)
         { __asm__ volatile("" : : "r"(&LC3)); isp_printf(2, t23_pf_81, t23_pf_80, 2460); }
 
     return copy_ret;
+}
+
+/*
+ * OEM AWB zone-weight setter, vendor apical_isp_awb_zone_weight_s_attr.isra.68
+ * (tx-isp-t23.ko 7695c89c 0x6570): the 900-byte mesh is copied from the user
+ * address into a stack copy (a failed copy is only logged, like the vendor),
+ * the toolbox setter takes it and its result is returned (logged when not 0).
+ * openimp #1637: the function was missing, SetAwbZoneWeight was unrouted.
+ */
+int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t user_ptr)
+{
+    uint32_t zone_weight[sizeof(_awb_wght) / 4];
+    int32_t ret;
+
+    if (private_copy_from_user(zone_weight,
+                               (const void __user *)(uintptr_t)user_ptr,
+                               sizeof(zone_weight)) != 0)
+        isp_printf(2, t23_pf_81, t23_pf_93, 2441);
+    ret = isp_tlib_api_s_awb_zone_weight(0, (uint32_t)(uintptr_t)zone_weight);
+    if (ret != 0)
+        isp_printf(1, t23_pf_94, t23_pf_93, 2445);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000089bc origin=fragment_seed original=isp_frame_done_wait */
@@ -41613,10 +41635,11 @@ static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002077c origin=model_output original=tisp_api_awb_zone_weight_set */
-static int tisp_api_awb_zone_weight_set(const void *src)
+/* vendor 0x2053c: the context in a0 is unused, the table comes in a1 (openimp #1637) */
+static void tisp_api_awb_zone_weight_set(uint32_t ctx, const void *src)
 {
+	(void)ctx;
 	memcpy(_awb_wght, src, 900);
-	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020794 origin=model_output original=tisp_api_awb_zone_weight_get */
@@ -63002,31 +63025,31 @@ static int32_t tisp_s_awb_algo(uint32_t unused_ctx, uint32_t mode)
     return 0;
 }
 
-static void t23x_tparams_put(unsigned int off, const void *src, size_t n);
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067094 origin=fragment_seed original=isp_tlib_api_s_awb_zone_weight */
 /*
- * Set the AWB zone weight table (stock: 225 words to the active tuning
- * bank and its day/night copies, then the AWB zone weight setter).
+ * SetAwbZoneWeight toolbox wrapper, vendor isp_tlib_api_s_awb_zone_weight
+ * (tx-isp-t23.ko 7695c89c 0x66e54): no table -1; else the 225 words go to
+ * tparams + 0x14a34 (active bank), to the day and night banks (+0x1934) and
+ * to _awb_wght, 0.  openimp #1637: the lift called an undefined bank helper
+ * and passed the table to the setter in the wrong register.  The day/night
+ * copies are skipped while a bank pointer is still unset (the stock module
+ * would write through a null pointer; the ioctl is only reachable after the
+ * bin load set both).
  */
-static int32_t isp_tlib_api_s_awb_zone_weight(uint32_t channel,
-                                              uint32_t weight_table)
+static __attribute__((noipa)) int32_t isp_tlib_api_s_awb_zone_weight(uint32_t channel,
+                                                                    uint32_t weight_table)
 {
-    const void *src = (const void *)weight_table;
+    const void *src = (const void *)(uintptr_t)weight_table;
+    const uintptr_t bank_off = T23X_TP_AWB_ZONE_WEIGHT - T23X_TP_BANK_BASE;
 
     if (!src)
         return -1;
-
-    t23x_tparams_put(T23X_TP_AWB_ZONE_WEIGHT, src,
-                     T23X_ZONES * sizeof(uint32_t));
-
-    /*
-     * Stock setter takes the channel as an extra first word; the rebuilt
-     * stub keeps only the table pointer, so keep the stock call shape.
-     */
-    ((int (*)(uint32_t, uintptr_t))(uintptr_t)tisp_api_awb_zone_weight_set)(
-        channel & 0xffU, (uintptr_t)src);
-
+    memcpy(tparams + T23X_TP_AWB_ZONE_WEIGHT, src, sizeof(_awb_wght));
+    if (tparams_day)
+        memcpy((void *)(tparams_day + bank_off), src, sizeof(_awb_wght));
+    if (tparams_night)
+        memcpy((void *)(tparams_night + bank_off), src, sizeof(_awb_wght));
+    tisp_api_awb_zone_weight_set(channel & 0xffU, src);
     return 0;
 }
 
@@ -65624,6 +65647,7 @@ MODULE_AUTHOR("Ingenic xhshen");
 #define REGTRACE_TISP_CTRL_POWER_LINE 0x00980918U
 #define REGTRACE_TISP_CTRL_WB_ATTR 0x08000004U
 #define REGTRACE_TISP_CTRL_AWB_WEIGHT 0x08000006U
+#define REGTRACE_TISP_CTRL_AWB_ZONE_WEIGHT 0x08000010U
 #define REGTRACE_TISP_CTRL_AWB_HIST 0x08000007U
 #define REGTRACE_TISP_CTRL_WB_GOL_STATIS 0x08000009U
 #define REGTRACE_TISP_CTRL_MAX_AGAIN 0x08000028U
@@ -66157,6 +66181,11 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value)
                  ((b ? b : REGTRACE_TISP_WB_GAIN_NEUTRAL) & 0xffffU);
         return 0;
     }
+    case REGTRACE_TISP_CTRL_AWB_ZONE_WEIGHT:
+        /* vendor s_ctrl / g_ctrl 0x8000010: the word is the user mesh address */
+        if (get)
+            return apical_isp_awb_zone_weight_g_attr_isra_115((int32_t *)value);
+        return apical_isp_awb_zone_weight_s_attr_isra_68(v);
     case REGTRACE_TISP_CTRL_AWB_WEIGHT:
     case REGTRACE_TISP_CTRL_AWB_HIST:
     case REGTRACE_TISP_CTRL_MOVESTATE:
