@@ -153,7 +153,8 @@ WDR store); see the deviations in the header.
 `t23_awb_lum_oracle` runs `driver/t23/audit/awb_lum_emu.py` (pure-Python MIPS emulator, no Unicorn): the built
 `driver/t23/tx-isp-t23.o` (`t23x_awb_set_lum_th_freq` + `t23_aelift_mean_update`) against the vendor
 `tiziano_awb_set_lum_th_freq` / `tisp_ae_mean_update`, 0xb038 and wmean_new frame by frame. Needs
-`T23_OEM_KO=<vendor tx-isp-t23.ko (ISVP T23 1.3.0)>` and a built T23 module (`T23_OBJ`, default
+`T23_OEM_KO=<vendor tx-isp-t23.ko (ISVP T23 1.3.0), md5 8237acb1..., the ko of the T23 lift>` (the frozen lists of
+t23_blob_rel_1413 / t23_deep_oracle_1491 come from it; the T23DL stock ko 5da49680 has a shifted .data, #1646) and a built T23 module (`T23_OBJ`, default
 `driver/t23/tx-isp-t23.o`; the .ko has no local symbols); else SKIP.
 
 

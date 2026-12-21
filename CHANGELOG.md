@@ -108,6 +108,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (hue 0..180, above is unreachable), T41 `tisp_bcsh_H_adjust`, vendor module vs our C in Unicorn on random hue / matrices.
   Result on next 69d7ca268: 0 mismatches on all seven; the T32 / T40 / T41 mutants (wrong hue sign / rounding rule) are detected.
   SKIP without the vendor ko, a mipsel gcc, unicorn+pyelftools (t10/t20: `external/ingenic-sdk`, t30: built T30 module).
+## 2026-12-21: oracle-gate baseline faults (openimp #1637 #1646 #1647)
+
+- T23 Set/GetAwbZoneWeight (cid 0x8000010) now work like stock (openimp #1637): the T23 tuning path routes the cid to
+  `apical_isp_awb_zone_weight_g_attr.isra.115` / the new `apical_isp_awb_zone_weight_s_attr.isra.68` (vendor ko
+  7695c89c 0x86d4 / 0x6570, called from stock g_ctrl 0x97cc / s_ctrl 0x7a00). Before, the cid was unrouted (-EINVAL),
+  so the getter and its toolbox wrapper had no caller and were dropped from the object, and the zb1213 specs of
+  t23_vfp_oracle failed with "missing". `isp_tlib_api_s_awb_zone_weight` (0x66e54) called an undefined bank helper
+  and passed the table to `tisp_api_awb_zone_weight_set` in the wrong register (stock: table in a1); both fixed
+  (active bank tparams + 0x14a34, day/night banks + 0x1934, `_awb_wght`). Oracle-proven, not bit-exact: new specs
+  zb1637_awb_zone_weight_s_attr / zb1637_isp_tlib_api_s_awb_zone_weight, 300 / 600 cases, 0 mismatches; a
+  wrong-bank mutant fails both. Not device-tested.
+- t3x_alias.tsv: T33 rows regenerated (openimp #1647). The tmoQ port block (629c52525) added `t33_tmo_deinit`,
+  `t33_tmo_ev_update` and `t33_tmo_overflow_process`, which map to `tisp_tmo_deinit`, `tisp_tmo_ev_update` and
+  `tisp_tmo_s0s1_overflow_process`; the committed table did not have them yet, so t3x_alias_1453_check failed. Table
+  only, no driver change.
+- check_t23_blob_rel_1413 names the md5 of T23_OEM_KO when the frozen list differs (openimp #1646): the list comes
+  from the ko of the T23 lift (8237acb1, tests/oracle_local_defaults.sh); the oracle-gate env had set the T23DL stock
+  ko 5da49680, whose .data is shifted. The env now uses 8237acb1; with it both checks pass.
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
