@@ -1123,25 +1123,32 @@ static void tiziano_bcsh_build_active_ccm(int32_t out[9], uint32_t ct)
 }
 
 
-/* Multiply two Q16 3x3 matrices with sign-aware fixed-point math */
-/* Q16 fixed-point 3×3 matrix multiply using 64-bit products.
- * The OEM's fused triple product uses <<6 pre-shift + final >>6 which cancel
- * in a chained approach.  Only the Q16 >>16 per multiply is needed. */
-/* OEM-matched matrix multiply for BCSH.
- * The OEM RGBYUV function splits values into sign+magnitude, then uses
- * fix_point_mult2_32(16, mag_a, mag_b << 6).  This is equivalent to
- * standard Q16 multiply when the <<6 and final >>6 cancel out.
- * Use plain Q16 here and rely on the final >>6 for hardware scaling. */
-/* OEM-exact fixed-point multiply: unsigned magnitude with separate sign.
- * Rounds toward zero (not toward -inf like signed >>), matching
- * the OEM's fix_point_mult2_32 used in tiziano_bcsh_Tccm_RGBYUV. */
-static inline int32_t oem_fixmul(int32_t a, int32_t b, int shift)
+/*
+ * OEM 0x28a48: every product of tiziano_bcsh_Tccm_RGBYUV is
+ * fix_point_mult2_32(16, |a|, |b|) on the magnitudes (32-bit split multiply,
+ * wraps like the OEM); the CCM stage passes |ccm| << 6 (sll 6, 0x28b50..).
+ * Signs are applied by the caller (openimp #1623 cross-SoC, T31).
+ */
+static inline int32_t t31_bcsh_fixmul(int32_t a, int32_t b)
 {
-    int sign = 1;
-    uint32_t ma = (a < 0) ? (sign = -sign, (uint32_t)(-a)) : (uint32_t)a;
-    uint32_t mb = (b < 0) ? (sign = -sign, (uint32_t)(-b)) : (uint32_t)b;
-    uint32_t prod = (uint32_t)(((uint64_t)ma * mb) >> shift);
-    return sign < 0 ? -(int32_t)prod : (int32_t)prod;
+    return (int32_t)fix_point_mult2_32(16, (uint32_t)a, (uint32_t)b);
+}
+
+/* OEM .data CosValue / SinValue / HueIndex (0x27a4c / 0x27a40 / 0x27a58) */
+static const uint32_t t31_bcsh_cos_value[3] = { 0x8000, 0x10000, 0x8000 };
+static const uint32_t t31_bcsh_sin_value[3] = { 0xddb4, 0, 0xddb4 };
+static const uint32_t t31_bcsh_hue_index[3] = { 0, 0x3c, 0x78 };
+
+/* OEM hue step: v[k] moved towards v[k + 1] by |hue - idx[k]| (32-bit mul / divu like stock) */
+static uint32_t t31_bcsh_hue_intp(const uint32_t *v, int k, uint32_t hue)
+{
+    const uint32_t *idx = t31_bcsh_hue_index;
+    uint32_t dist = hue >= idx[k] ? hue - idx[k] : idx[k] - hue;
+    uint32_t span = idx[k + 1] >= idx[k] ? idx[k + 1] - idx[k] : idx[k] - idx[k + 1];
+
+    if (v[k + 1] < v[k])
+        return v[k] - dist * (v[k] - v[k + 1]) / span;
+    return v[k] + dist * (v[k + 1] - v[k]) / span;
 }
 
 /* Hue rotation is now applied inline inside tiziano_bcsh_Tccm_RGBYUV,
@@ -1203,27 +1210,27 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
 
         T1[base + 0] =
             M_sm[(base + 0) * 2] * CCM_sm[0 * 2] *
-            oem_fixmul(M_sm[(base + 0) * 2 + 1], CCM_sm[0 * 2 + 1], 10) +
+            t31_bcsh_fixmul(M_sm[(base + 0) * 2 + 1], (int32_t)((uint32_t)CCM_sm[0 * 2 + 1] << 6)) +
             M_sm[(base + 1) * 2] * CCM_sm[3 * 2] *
-            oem_fixmul(M_sm[(base + 1) * 2 + 1], CCM_sm[3 * 2 + 1], 10) +
+            t31_bcsh_fixmul(M_sm[(base + 1) * 2 + 1], (int32_t)((uint32_t)CCM_sm[3 * 2 + 1] << 6)) +
             M_sm[(base + 2) * 2] * CCM_sm[6 * 2] *
-            oem_fixmul(M_sm[(base + 2) * 2 + 1], CCM_sm[6 * 2 + 1], 10);
+            t31_bcsh_fixmul(M_sm[(base + 2) * 2 + 1], (int32_t)((uint32_t)CCM_sm[6 * 2 + 1] << 6));
 
         T1[base + 1] =
             M_sm[(base + 0) * 2] * CCM_sm[1 * 2] *
-            oem_fixmul(M_sm[(base + 0) * 2 + 1], CCM_sm[1 * 2 + 1], 10) +
+            t31_bcsh_fixmul(M_sm[(base + 0) * 2 + 1], (int32_t)((uint32_t)CCM_sm[1 * 2 + 1] << 6)) +
             M_sm[(base + 1) * 2] * CCM_sm[4 * 2] *
-            oem_fixmul(M_sm[(base + 1) * 2 + 1], CCM_sm[4 * 2 + 1], 10) +
+            t31_bcsh_fixmul(M_sm[(base + 1) * 2 + 1], (int32_t)((uint32_t)CCM_sm[4 * 2 + 1] << 6)) +
             M_sm[(base + 2) * 2] * CCM_sm[7 * 2] *
-            oem_fixmul(M_sm[(base + 2) * 2 + 1], CCM_sm[7 * 2 + 1], 10);
+            t31_bcsh_fixmul(M_sm[(base + 2) * 2 + 1], (int32_t)((uint32_t)CCM_sm[7 * 2 + 1] << 6));
 
         T1[base + 2] =
             M_sm[(base + 0) * 2] * CCM_sm[2 * 2] *
-            oem_fixmul(M_sm[(base + 0) * 2 + 1], CCM_sm[2 * 2 + 1], 10) +
+            t31_bcsh_fixmul(M_sm[(base + 0) * 2 + 1], (int32_t)((uint32_t)CCM_sm[2 * 2 + 1] << 6)) +
             M_sm[(base + 1) * 2] * CCM_sm[5 * 2] *
-            oem_fixmul(M_sm[(base + 1) * 2 + 1], CCM_sm[5 * 2 + 1], 10) +
+            t31_bcsh_fixmul(M_sm[(base + 1) * 2 + 1], (int32_t)((uint32_t)CCM_sm[5 * 2 + 1] << 6)) +
             M_sm[(base + 2) * 2] * CCM_sm[8 * 2] *
-            oem_fixmul(M_sm[(base + 2) * 2 + 1], CCM_sm[8 * 2 + 1], 10);
+            t31_bcsh_fixmul(M_sm[(base + 2) * 2 + 1], (int32_t)((uint32_t)CCM_sm[8 * 2 + 1] << 6));
     }
 
     for (i = 0; i < 9; ++i) {
@@ -1242,55 +1249,46 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
 
         T2[base + 0] =
             T2_sm[(base + 0) * 2] * Minv_sm[0 * 2] *
-            oem_fixmul(T2_sm[(base + 0) * 2 + 1], Minv_sm[0 * 2 + 1], 16) +
+            t31_bcsh_fixmul(T2_sm[(base + 0) * 2 + 1], Minv_sm[0 * 2 + 1]) +
             T2_sm[(base + 1) * 2] * Minv_sm[3 * 2] *
-            oem_fixmul(T2_sm[(base + 1) * 2 + 1], Minv_sm[3 * 2 + 1], 16) +
+            t31_bcsh_fixmul(T2_sm[(base + 1) * 2 + 1], Minv_sm[3 * 2 + 1]) +
             T2_sm[(base + 2) * 2] * Minv_sm[6 * 2] *
-            oem_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[6 * 2 + 1], 16);
+            t31_bcsh_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[6 * 2 + 1]);
 
         T2[base + 1] =
             T2_sm[(base + 0) * 2] * Minv_sm[1 * 2] *
-            oem_fixmul(T2_sm[(base + 0) * 2 + 1], Minv_sm[1 * 2 + 1], 16) +
+            t31_bcsh_fixmul(T2_sm[(base + 0) * 2 + 1], Minv_sm[1 * 2 + 1]) +
             T2_sm[(base + 1) * 2] * Minv_sm[4 * 2] *
-            oem_fixmul(T2_sm[(base + 1) * 2 + 1], Minv_sm[4 * 2 + 1], 16) +
+            t31_bcsh_fixmul(T2_sm[(base + 1) * 2 + 1], Minv_sm[4 * 2 + 1]) +
             T2_sm[(base + 2) * 2] * Minv_sm[7 * 2] *
-            oem_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[7 * 2 + 1], 16);
+            t31_bcsh_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[7 * 2 + 1]);
 
         T2[base + 2] =
             T2_sm[(base + 0) * 2] * Minv_sm[2 * 2] *
-            oem_fixmul(T2_sm[(base + 0) * 2 + 1], Minv_sm[2 * 2 + 1], 16) +
+            t31_bcsh_fixmul(T2_sm[(base + 0) * 2 + 1], Minv_sm[2 * 2 + 1]) +
             T2_sm[(base + 1) * 2] * Minv_sm[5 * 2] *
-            oem_fixmul(T2_sm[(base + 1) * 2 + 1], Minv_sm[5 * 2 + 1], 16) +
+            t31_bcsh_fixmul(T2_sm[(base + 1) * 2 + 1], Minv_sm[5 * 2 + 1]) +
             T2_sm[(base + 2) * 2] * Minv_sm[8 * 2] *
-            oem_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[8 * 2 + 1], 16);
+            t31_bcsh_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[8 * 2 + 1]);
     }
 
     /* Compute hue rotation parameters (cos_mix=cos, sin_mix=sin, sgn=direction) */
     hue = bcsh_hue_scaled;
 
     {
-        /* OEM constants from HLIL */
-        const int32_t CosValue = 0x8000;
-        const int32_t SinValue = (int32_t)0xddb4;
-        const int32_t A = 0x10000;
-        const int32_t Z = 0x0000;
-        const int32_t P = 0x3c;
-        const int32_t Q_val = 0x78;
-
-        if (hue == P) {
-            cos_mix = A; sin_mix = Z; sgn = 1;
-        } else if (hue < P) {
-            int32_t dx = P - (int32_t)hue;
-            int32_t span = P;
-            cos_mix = CosValue + (int32_t)div64_s64((int64_t)(A - CosValue) * dx, span);
-            sin_mix = SinValue + (int32_t)div64_s64((int64_t)(Z - SinValue) * dx, span);
+        /* OEM 0x28f0c..0x29170: CosValue / SinValue over HueIndex,
+         * entries 0..1 below 60, entries 1..2 above (#1623) */
+        if (hue == 0x3c) {
+            cos_mix = (int32_t)t31_bcsh_cos_value[1];
+            sin_mix = (int32_t)t31_bcsh_sin_value[1];
+            sgn = 1;
+        } else if (hue < 0x3c) {
+            cos_mix = (int32_t)t31_bcsh_hue_intp(t31_bcsh_cos_value, 0, hue);
+            sin_mix = (int32_t)t31_bcsh_hue_intp(t31_bcsh_sin_value, 0, hue);
             sgn = -1;
         } else {
-            int32_t dx = (int32_t)hue - P;
-            int32_t span = Q_val - P;
-            if (span <= 0) span = 1;
-            cos_mix = A + (int32_t)div64_s64((int64_t)(CosValue - A) * dx, span);
-            sin_mix = Z + (int32_t)div64_s64((int64_t)(SinValue - Z) * dx, span);
+            cos_mix = (int32_t)t31_bcsh_hue_intp(t31_bcsh_cos_value, 1, hue);
+            sin_mix = (int32_t)t31_bcsh_hue_intp(t31_bcsh_sin_value, 1, hue);
             sgn = 1;
         }
     }
@@ -1316,14 +1314,14 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
             out[i] = T2_sm[i * 2] * T2_sm[i * 2 + 1];
         } else if (i < 6) {
             out[i] =
-                T2_sm[i * 2] * oem_fixmul(cos_mix, T2_sm[i * 2 + 1], 16) +
+                T2_sm[i * 2] * t31_bcsh_fixmul(cos_mix, T2_sm[i * 2 + 1]) +
                 sgn * T2_sm[(i + 3) * 2] *
-                oem_fixmul(sin_mix, T2_sm[(i + 3) * 2 + 1], 16);
+                t31_bcsh_fixmul(sin_mix, T2_sm[(i + 3) * 2 + 1]);
         } else {
             out[i] =
-                T2_sm[i * 2] * oem_fixmul(cos_mix, T2_sm[i * 2 + 1], 16) +
+                T2_sm[i * 2] * t31_bcsh_fixmul(cos_mix, T2_sm[i * 2 + 1]) +
                 (-sgn) * T2_sm[(i - 3) * 2] *
-                oem_fixmul(sin_mix, T2_sm[(i - 3) * 2 + 1], 16);
+                t31_bcsh_fixmul(sin_mix, T2_sm[(i - 3) * 2 + 1]);
         }
     }
 

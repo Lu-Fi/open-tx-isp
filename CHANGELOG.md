@@ -78,6 +78,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `make check` / `make check-par` end with one `ORACLE-RES <name> ran|skip|fail` line per item (skipped = ran-but-SKIP
   oracle, now also for partial skips such as "static OK; Unicorn SKIP (...)"), so the merge queue can tell
   "ran and passed" from "skipped" and flag lost coverage.
+## 2026-12-21: T31 BCSH CCM->YUV matrix hue rotation and products like the vendor (openimp #1628, cross-SoC #1623 / #1624)
+
+- `tiziano_bcsh_Tccm_RGBYUV` (T31) interpolated the hue rotation from the wrong end below hue 60 (hue 0 gave
+  cos 0x10000 / sin 0, stock cos 0x8000 / sin 0xddb4) and multiplied exactly in 64 bit. It now steps over the stock
+  CosValue / SinValue / HueIndex tables (entries 0..1 below 60, 1..2 above) and multiplies with
+  `fix_point_mult2_32(16, |a|, |b|)`, the CCM stage with `|ccm| << 6`, like stock 0x28a48.
+- Proof (host only, oracle-proven, not bit-exact): `tools/ko_emu/oracle_t31_bcsh_rgbyuv_1623.py` against the vendor
+  tx-isp-t31.ko, 3000 cases (every hue 0..120, random 121..255, module and random M / Minv, small / mid / full 32-bit
+  CCM): next 1641 mismatches, fix 0; mutants (wrong-end hue, old exact multiply) fail. Guard
+  `t31_bcsh_rgbyuv_1623_check` (source checks, 8 mutants; oracle with `T31_OEM_KO` + `T31_TUNING_O`).
+- Cross-SoC: T10 / T20 / T30 `matrix_compute_hue_saturation`, T32 / T33 `tisp_bcsh_adjust_hue`, T41
+  `tisp_bcsh_H_adjust` and T40 `tisp_bcsh_Tccm_RGBYUV` (hue 0..120) are vendor-equal (Unicorn sweeps, 0 mismatches);
+  T21 has no BCSH hue stage.
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
