@@ -126,6 +126,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   class `dead-1221`).  Two statements in compiled-out code became comments.  Proof (layout-pinned compare vs origin/next dd0952c8b,
   default build): 1523 SAME, 36 ONLYOLD (the removed functions and their part/constprop clones), 0 DIFF, no new undefined symbols;
   the all-options + V4L2 build compiles with the same undefined set.  `tests/lifted_hilo_1407_allow.txt`: the T41 entries are gone.
+## 2026-12-21: T23 BCSH re-init keeps the stream's EV / CT like the vendor (openimp #1620)
+
+- `tiziano_bcsh_init` reset the BCSH EV / CT to 1436 << 10 / 3187 at every init (each first stream-on, i.e. every
+  streamer restart); after a restart on an unchanged EV / CT (gates closed) the BCSH tables stayed at that EV / CT.
+  The vendor init (tx-isp-t23.ko 0x270d8) only loads `BCSH_ev` / `BCSH_ct` (0x271fc / 0x27220) to re-arm the EV / CT
+  gates; only `tisp_bcsh_ev_update` / `tisp_bcsh_ct_update` write them. Now the same, with the vendor load values
+  400 << 10 / 6000 and the gates (`t23_bcsh_prev_ev` / `_ct`) re-armed by the init like the vendor `BCSH_real` block.
+- `tisp_bcsh_ct_update` takes the CT in its first argument like the vendor (0x2685c, `tisp_ct_update` passes ct, aux);
+  the AWB runtime caller is adjusted (the old order made the unused event path pass aux as CT).
+- Proof: Unicorn oracle `tools/ko_emu/oracle_t23_bcsh_restart_1620.py` (init / EV / CT / re-init sequences on the 40
+  T23 SDK IQ banks + random banks; EV / CT / gate state, 65 BCSH tables and the register log): 300 cases 0 mismatches,
+  437 re-inits on a kept EV; the old init with the vendor load values fails 86 of 100 cases at the re-init. 104 cases
+  compare state only: lut_parameter / TransitParam clip sources differ from the first init on (#1621, open). Guard
+  `t23_bcsh_restart_1620_check` (source checks, 4 mutants, oracle when the vendor ko is present).
 
 ## 2026-12-20: lifted HI/LO guard closes on T40/T41 (openimp #1407)
 

@@ -1159,7 +1159,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
                 result.ct - regtrace_t23_source_bcsh_last_ct;
 
             if (delta > 0x20U) {
-                tisp_bcsh_ct_update(0, result.ct);
+                tisp_bcsh_ct_update(result.ct, 0);
                 regtrace_t23_source_bcsh_last_ct = result.ct;
                 regtrace_t23_source_bcsh_ct_events++;
             }

@@ -7220,8 +7220,15 @@ static void regtrace_t23_bcsh_user_defaults(void)
     s_bcsh_mjpeg_y_range_high = 0;
     regtrace_t23_bcsh_user_kept = true;
 }
-static uint32_t regtrace_t23_bcsh_ev = 1436U << 10;
-static uint32_t regtrace_t23_bcsh_ct = 3187U;
+/*
+ * EV / CT of the BCSH interpolation (OEM BCSH_ev / BCSH_ct, .data 400 << 10 / 6000).  Only the EV / CT updates
+ * write them; tiziano_bcsh_init keeps them, so a re-init (streamer restart) builds the tables at the stream's
+ * EV / CT (openimp #1620).  The gate values (OEM bcsh_ctrl block after BCSH_real) are re-armed by the init.
+ */
+static uint32_t regtrace_t23_bcsh_ev = 400U << 10;
+static uint32_t regtrace_t23_bcsh_ct = 6000U;
+static uint32_t t23_bcsh_prev_ev;
+static uint32_t t23_bcsh_prev_ct;
 static unsigned char __attribute__((aligned(4))) tisp_BCSH_au32C[20] = {
     0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x44, 0x03, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 
     0x4c, 0x03, 0x00, 0x00, 
@@ -17889,7 +17896,7 @@ static void regtrace_t23_source_awb_hlil_reset(void);
 int tiziano_dpc_init(void);
 int32_t tisp_dpc_refresh(uint32_t gain);
 int32_t tisp_bcsh_ev_update(uintptr_t ev, uintptr_t ignored);
-int32_t tisp_bcsh_ct_update(uintptr_t ignored, uint32_t ct);
+int32_t tisp_bcsh_ct_update(uint32_t ct, uintptr_t ignored);
 int32_t tiziano_bcsh_init(void);
 int32_t tisp_lsc_ct_update(uint32_t ct);
 int32_t tisp_lsc_write_lut_datas(void);
@@ -24546,7 +24553,7 @@ uint32_t tiziano_bcsh_StrenCal(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a
 int32_t* tiziano_bcsh_TransitParam(void);
 int32_t tiziano_bcsh_update(void);
 int32_t tisp_bcsh_ev_update(uintptr_t a0, uintptr_t a1);
-int32_t tisp_bcsh_ct_update(uintptr_t a0, uint32_t a1);
+int32_t tisp_bcsh_ct_update(uint32_t ct, uintptr_t ignored);
 void tiziano_bcsh_params_refresh(void);
 int32_t tiziano_bcsh_dn_params_refresh(void);
 int32_t tiziano_bcsh_init(void);
@@ -43922,33 +43929,32 @@ int32_t tiziano_bcsh_update(void)
 
 int32_t tisp_bcsh_ev_update(uintptr_t ev, uintptr_t ignored)
 {
-    static uint32_t previous_ev = 1436U;
     uint32_t shifted = (uint32_t)ev >> 10;
-    uint32_t delta = previous_ev >= shifted ?
-                     previous_ev - shifted : shifted - previous_ev;
+    uint32_t delta = t23_bcsh_prev_ev >= shifted ?
+                     t23_bcsh_prev_ev - shifted : shifted - t23_bcsh_prev_ev;
 
     (void)ignored;
     regtrace_t23_bcsh_ev = (uint32_t)ev;
     if (BCSH_real == 1 || delta > 0x28) {
         tiziano_bcsh_update();
         BCSH_real = 0;
-        previous_ev = shifted;
+        t23_bcsh_prev_ev = shifted;
     }
     return 0;
 }
 
-int32_t tisp_bcsh_ct_update(uintptr_t ignored, uint32_t ct)
+/* OEM 0x2685c: CT in a0 (tisp_ct_update passes ct, aux) */
+int32_t tisp_bcsh_ct_update(uint32_t ct, uintptr_t ignored)
 {
-    static uint32_t previous_ct = 3187U;
-    uint32_t delta = previous_ct >= ct ?
-                     previous_ct - ct : ct - previous_ct;
+    uint32_t delta = t23_bcsh_prev_ct >= ct ?
+                     t23_bcsh_prev_ct - ct : ct - t23_bcsh_prev_ct;
 
     (void)ignored;
     regtrace_t23_bcsh_ct = ct;
     if (BCSH_real == 1 || delta > 0x20) {
         tiziano_bcsh_update();
         BCSH_real = 0;
-        previous_ct = ct;
+        t23_bcsh_prev_ct = ct;
     }
     return 0;
 }
@@ -44106,8 +44112,9 @@ int32_t tiziano_bcsh_init(void)
      */
     if (!regtrace_t23_bcsh_user_kept)
         regtrace_t23_bcsh_user_defaults();
-    regtrace_t23_bcsh_ev = 1436U << 10;
-    regtrace_t23_bcsh_ct = 3187U;
+    /* OEM 0x271f8..0x2722c: re-arm the gates at the kept EV / CT, never reset them */
+    t23_bcsh_prev_ev = regtrace_t23_bcsh_ev >> 10;
+    t23_bcsh_prev_ct = regtrace_t23_bcsh_ct;
     BCSH_real = 1;
     tiziano_bcsh_params_refresh();
     if (regtrace_t23_source_bcsh_tuning_status)
