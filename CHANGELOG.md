@@ -740,6 +740,14 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `t40_csc_state`. Oracle-proven, not bit-exact: `t40_csc_set_1656_oracle` 0/2000 vs the vendor ko (old lift 150/200
   wrong), 6/6 source mutants die; pinned compare only `tisp_csc_set_attr` DIFF. Host/oracle only, no device test.
 
+## 2026-12-21: T40 ae_leaf oracle refuses a wrong factory module (openimp #1642)
+
+- `t40_ae_leaf_host` failed sensor_trig 1000/1000, s_scence 790/1000, ev_start_set 430/1000 when the oracle env set
+  `T40_OEM_KO_FAC` to the backup-eufy rootfs ko (md5 e64d88e9, `.data` 189648). That is not the factory module the
+  three leaves were proven against (md5 5cc09743, `.data` 190016, other ae_cache layout). Test fault, no driver change:
+  with the 190016-byte module all leaves have 0 mismatches. The script now checks the `.data` size and fails with a
+  clear message on any other module.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
