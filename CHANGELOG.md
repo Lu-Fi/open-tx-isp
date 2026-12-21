@@ -465,6 +465,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   memory (function 0). Layout-pinned compare: only these three functions differ, undefined symbols equal.
 - Guard `t40_mdma_irq_1657_check` (source facts + 8 source mutants; oracle and one behaviour mutant on the build host).
   `tests/t40_recovered_o.sh` builds a given source copy with `SRC=`. Not device-tested (needs frame-channel MDMA, #1431).
+## 2026-12-22: per-tree T21 / T41 recovered objects for the vendor oracles (openimp #1654)
+
+- New `tests/t21_recovered_o.sh` and `tests/t41_recovered_o.sh` (same scheme as `t40_recovered_o.sh`, from a thingino
+  `.tx_isp_t<N>_recovered.o.cmd`) build `T21_RECOVERED_O` / `T41_RECOVERED_O` / `T41_OBJ` of the tree under test.
+  With `oracle_env.sh` (also `T20_OEM_KO`, `T21_OEM_KO`, `T30_CORE_O`) these oracles now run against the stock ko instead
+  of printing SKIP: check_bigI_t21_1213, check_bigI_t30_1213, check_t30_ctrl_1214, t41_core_1459, t41_deinit_1456,
+  t41_mdns_deinit_1416 (vendor == ours). Test tooling only, no driver change.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
