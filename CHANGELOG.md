@@ -1602,6 +1602,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
   mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
 
+## 2026-12-23: T40 de-lift: isp_mbus_to_bayer, ispvic_frame_channel_s_stream, tisp_adr_main_deinit readable (openimp #539)
+
+- Rescued from the 2026-12-22 translator branch (T40 half of 73f429f97; the T41 half with the `vic_mdma_enable`
+  stack-argument fix #1658 is not part of this chain).
+- Readable, oracle-proven against `tx-isp-t40.ko`, not bit-exact: `isp_mbus_to_bayer` (two real switch tables instead
+  of 440 lifted lines, every code 0x4f00..0x54ff compared) and `ispvic_frame_channel_s_stream`
+  (`oracle_t40_vic_s_stream.py`, 12 path classes, 5 input mutants die). The old lifts were oracle-equal too.
+- Bit-exact (layout-pinned, normalised compare): `tisp_adr_main_deinit` (27 repeated vfree blocks as one macro).
+- New guard `t4x_delift_539d_oracle` (T40 parts + the T41 `isp_mbus_to_bayer` comparison on the unchanged T41 lift).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
