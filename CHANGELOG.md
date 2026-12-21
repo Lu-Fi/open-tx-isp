@@ -662,6 +662,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   their inlining callers DIFF. Guard `tests/check_t23_oracle_1398.sh --mutate` (10/10). Oracle-proven, not
   bit-exact; not device-tested.
 
+## 2026-12-22: T31 hand oracles build and run again (openimp #1573)
+
+- Test faults only, no driver change. `t31_selforacle_ae0tune` / `flk1161`: the wrappers lacked the hook state the
+  current `ae0_tune2` uses outside the extracted region (`ae_speed_guard`, `ae_speed_raw_luma`, `ae_flicker_auto_run`,
+  `local_irq_save` shims, as `aesp1126.c` has them); `flk1161` keeps `ae_speed` 0 / 3 like `aesp1126`, because the
+  oimp_ae_plus review 2 (026a76021) changed sets 1 / 2 / 4 on purpose after its base (coverage floor 65 %). `t31_binoracle_p533a`: eight of its helpers left the tree as
+  compiler-dropped dead code (820f42a79); the block now proves the live `tisp_log2_fixed_to_fixed` and
+  `fix_point_intp`. `t31_binoracle_adralgo`: `GLOBAL ev_now@1db1c` only matched the 86b9235f ko; it is now
+  `TizianoAdrFpgaStructMe+0x44`, valid in both T31 vendor builds.
+- Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
+  mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
