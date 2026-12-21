@@ -40,6 +40,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   box scene, so the box rows cannot show that switch (#1649). Findings without a code change: `awb_recover` has no
   case on this bin (still threshold word 3316 = 0, fired 0 with N = 1, #1650); `gamma_ev_str` stays at 255 .. 224 over
   the box EV range 400 .. 13000 with the default knots (#1651).
+## 2026-12-21: T40 tisp_gsm_dual_get_hist NULL-bin guard (openimp #1626, beyond vendor, host-tested, .184 sanity)
+
+- `tisp_gsm_dual_get_hist` acks the bank (`write ack, 1`) and returns when `*ori` is NULL.  `pstSecGsmOri` is set only
+  by `tisp_gsm_sec_init` (via `tisp_sec_init`, refused by the open driver), the vendor (0x709d8) has no check; latent
+  because `tisp_par_info+456 == 1` on the Eufy T40.  Valid pointer flow unchanged.  Guard
+  `tests/check_t40_gsm_null_1626.sh` (4 mutants); row in `docs/BEYOND_VENDOR.md`.  Stacked on #1627.
+
 ## 2026-12-21: T40 VIC debug proc reader is read-only (openimp #1627, host-tested, .184 proof)
 
 - `driver/t40/tx_isp_t40_recovered.c` `regtrace_debug_proc_show_vic_regs` (`/proc/tx_isp_t40_recovered` with

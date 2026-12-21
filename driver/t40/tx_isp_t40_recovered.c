@@ -71700,6 +71700,9 @@ int32_t tisp_gsm_dual_get_hist(uintptr_t *ori, uint32_t sec)
     ready = system_reg_read(ack + 4);
     if (ready != 1)
         return ready;
+    /* beyond vendor (openimp #1626): pstSecGsmOri is set only by tisp_sec_init, which we refuse; ack and skip, no store */
+    if (!bin)
+        return system_reg_write(ack, 1);
     system_reg_write(ram, 0x201);
     for (i = 0; i < 256; i++)
         bin[i] = ((uint32_t)system_reg_read(ram + 8) & 0x3fffffU) << 1;
