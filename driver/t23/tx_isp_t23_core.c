@@ -12975,7 +12975,6 @@ static unsigned char g_abs_6f7ec[16384];
 static unsigned char jump_table_6de04[32];
 
 /* WHOLE_DRIVER_FORWARD_DECLARATIONS */
-#define apical_isp_autozoom_s_attr apical_isp_autozoom_s_attr_isra_28
 #define apical_isp_gamma_s_attr apical_isp_gamma_s_attr_isra_32
 #define apical_isp_expr_s_ctrl apical_isp_expr_s_ctrl_isra_33
 #define apical_isp_ae_s_roi apical_isp_ae_s_roi_isra_34
@@ -12983,7 +12982,6 @@ static unsigned char jump_table_6de04[32];
 #define apical_isp_af_hist_s_attr apical_isp_af_hist_s_attr_isra_48
 #define apical_isp_af_weight_s_attr apical_isp_af_weight_s_attr_isra_49
 #define apical_isp_awb_zone_weight_s_attr apical_isp_awb_zone_weight_s_attr_isra_68
-#define apical_isp_autozoom_g_attr apical_isp_autozoom_g_attr_isra_71
 #define apical_isp_expr_g_ctrl apical_isp_expr_g_ctrl_isra_75
 #define apical_isp_max_again_g_ctrl apical_isp_max_again_g_ctrl_isra_76
 #define apical_isp_max_dgain_g_ctrl apical_isp_max_dgain_g_ctrl_isra_77
@@ -13074,10 +13072,6 @@ static int32_t isp_core_tunning_release(uint32_t a0, uintptr_t a1);
 static int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file_ptr);
 int32_t apical_isp_sensor_hvflip_update(uintptr_t core_private, uint32_t mode);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t a0) __asm__("apical_isp_autozoom_s_attr.isra.28");
-#endif
-static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t a0);
-#ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t apical_isp_gamma_s_attr_isra_32(uint32_t a0) __asm__("apical_isp_gamma_s_attr.isra.32");
 #endif
 int32_t apical_isp_gamma_s_attr_isra_32(uint32_t a0);
@@ -13104,10 +13098,6 @@ int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0) __asm__("apical_i
 #endif
 int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0);
 int32_t apical_isp_core_ops_s_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2);
-#ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_autozoom_g_attr_isra_71(uintptr_t a0) __asm__("apical_isp_autozoom_g_attr.isra.71");
-#endif
-static int32_t apical_isp_autozoom_g_attr_isra_71(uintptr_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t apical_isp_expr_g_ctrl_isra_75(uintptr_t a0) __asm__("apical_isp_expr_g_ctrl.isra.75");
 #endif
@@ -24953,8 +24943,6 @@ static int32_t tisp_s_af_attr(uint32_t a0, uint32_t a1);
 static int32_t tisp_s_wb_frz(int32_t arg1, char arg2);
 int32_t tisp_s_module_control(int32_t arg1, int32_t arg2);
 int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2);
-static int32_t tisp_s_autozoom_control(int32_t arg1, int32_t *arg2);
-static int32_t tisp_g_autozoom_control(int32_t arg1, uint32_t *arg2);
 static int32_t tisp_s_fcrop_control(uint32_t control);
 static int32_t tisp_s_wdr_en(void);
 static int32_t tisp_g_wdr_en(void);
@@ -27993,7 +27981,7 @@ struct list_head *pop_buffer_fifo(struct list_head *fifo_head)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000290 origin=model_output original=tx_isp_vic_start */
-static int32_t tx_isp_vic_start(void* obj)
+static int32_t __attribute__((__noinline__, __noclone__)) tx_isp_vic_start(void* obj) /* own function like the vendor (0x290); oracle seam #1648 */
 {
     return regtrace_t23_vic_start_repaired((unsigned char *)obj,
                                            "tx_isp_vic_start");
@@ -31065,51 +31053,6 @@ int32_t apical_isp_sensor_hvflip_update(uintptr_t core_private, uint32_t mode)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005e48 origin=fragment_seed original=apical_isp_autozoom_s_attr.isra.28 */
-#ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t a0) __asm__("apical_isp_autozoom_s_attr.isra.28");
-#endif
-static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t ctx)
-{
-    /* stock frame @0x5e48: sp+16 = 100-byte autozoom control block, sp+116 = 36-byte user attr (openimp #1426) */
-    uint32_t zoom[25];
-    uint32_t attr[9];
-    uint32_t i;
-    int32_t ret;
-
-    memset(zoom, 0, sizeof(zoom));
-    ret = (int32_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)((uintptr_t)attr, *(uint32_t *)((char *)ctx + 0), 36);
-    if (ret != 0) {
-        { __asm__ volatile("" : : "r"(&LC3)); isp_printf(2, t23_pf_81, t23_pf_105, 2212); }
-        /* stock @0x5f50: returns the copy_from_user result */
-        return ret;
-    }
-
-    /* stock @0x5ef4 (bnel): only window entry attr[0] gets the zoom fields, the others get 0 at +40 */
-    for (i = 0; i < 3; i++) {
-        uint32_t *e = zoom + i;
-
-        if (attr[0] != i) {
-            e[10] = 0;
-            continue;
-        }
-        e[10] = attr[4];
-        e[13] = attr[5];
-        e[16] = attr[6];
-        e[19] = attr[7];
-        e[22] = attr[8];
-        e[4] = attr[2];
-        e[7] = attr[3];
-        e[1] = attr[1];
-        /* stock @0x5f30 bnezl: zoom[0] = the matched channel (stays 0 otherwise) */
-        zoom[0] = attr[0];
-    }
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_s_autozoom_control)(0, (uintptr_t)zoom);
-
-    /* stock @0x5f50: returns s0 (0 here), not the control result */
-    return 0;
-}
-
 /*
  * apical_isp_gamma_s_attr (stock tx-isp-t23.ko 0x5f60, #1131): copy the 129-entry user gamma curve (258 bytes),
  * repack it halfword by halfword into a second stack buffer (OEM 0x5f94-0x5fb0) and hand it to tisp_s_Gamma(0, buf);
@@ -31395,29 +31338,6 @@ int32_t apical_isp_core_ops_s_ctrl(uintptr_t obj, uintptr_t val, uint32_t dir)
     /* Unreached: callers pass only the seven image controls (switch above).
      * The lifted OEM tail (CCM, mask block, AE/AWB, ...) was removed, #539. */
     return -EINVAL;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000007c90 origin=fragment_seed original=apical_isp_autozoom_g_attr.isra.71 */
-/*
- * Getter clone handed out through the core ops table.  The snapshot helper
- * tisp_g_autozoom_control() never returns: its word loop starts at cust_mode
- * and walks upwards, while the day_night end marker sits below cust_mode, so
- * the source pointer never reaches it.  The compiler proves that for this
- * clone, so the user-record handling after the zeroed attribute buffer is
- * unreachable; the compiled function is exactly this buffer setup plus the
- * endless spin.
- */
-#ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_autozoom_g_attr_isra_71(uintptr_t a0) __asm__("apical_isp_autozoom_g_attr.isra.71");
-#endif
-static int32_t apical_isp_autozoom_g_attr_isra_71(uintptr_t ctx)
-{
-    uint8_t attribute[100];
-
-    (void)ctx;
-    memset(attribute, 0, sizeof(attribute));
-    for (;;)
-        ;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007e64 origin=fragment_seed original=apical_isp_expr_g_ctrl.isra.75 */
@@ -62938,31 +62858,6 @@ int32_t tisp_g_module_control(int32_t ctx, int32_t *value)
     return (int32_t)result;
 }
 
-/*
- * Per-channel view of the interleaved autozoom request/attribute block:
- * the eight attribute words sit at 4-byte strides inside the 3-channel
- * array, i.e. word (1 + 3 * field + channel).  Only the field positions
- * matter here; the gaps are the other channels' words.
- */
-struct t23_autozoom_attr {
-    uint32_t pad0;        /* 0x00 */
-    uint32_t scaler_en;   /* 0x04 */
-    uint32_t pad1[2];
-    uint32_t out_w;       /* 0x10 */
-    uint32_t pad2[2];
-    uint32_t out_h;       /* 0x1c */
-    uint32_t pad3[2];
-    uint32_t crop_en;     /* 0x28 */
-    uint32_t pad4[2];
-    uint32_t crop_x;      /* 0x34 */
-    uint32_t pad5[2];
-    uint32_t crop_y;      /* 0x40 */
-    uint32_t pad6[2];
-    uint32_t crop_w;      /* 0x4c */
-    uint32_t pad7[2];
-    uint32_t crop_h;      /* 0x58 */
-};
-
 /* One MSCA channel block; tisp_msca_para_calc/init_chx_cfg use 0x10..0x24. */
 struct t23_msca_ch_cfg {
     uint8_t pad0[3];
@@ -62977,113 +62872,6 @@ struct t23_msca_ch_cfg {
     uint32_t dst_h;       /* 0x24 */
     uint8_t pad2[0x10];
 };
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066d1c origin=model_output original=tisp_s_autozoom_control */
-static int32_t tisp_s_autozoom_control(int32_t unused, int32_t *request)
-{
-    int32_t channel = request[0];
-    const struct t23_autozoom_attr *attr =
-        (const struct t23_autozoom_attr *)(void *)(request + channel);
-    int32_t crop_en = (int32_t)attr->crop_en;
-    uint32_t input_h;
-    struct t23_msca_ch_cfg *cfg;
-    int32_t scaler_en;
-    int32_t dst_h;
-
-    BUILD_BUG_ON(sizeof(*attr) != 0x5c);
-
-    if (crop_en != 1) {
-        cfg = (struct t23_msca_ch_cfg *)(void *)(msca + channel * 56);
-        cfg->crop_en = (uint8_t)crop_en;
-        cfg->crop_x = attr->crop_x;
-        cfg->crop_y = attr->crop_y;
-        cfg->src_w = attr->crop_w;
-        input_h = attr->crop_h; /* unused when the scaler is off */
-    } else {
-        cfg = (struct t23_msca_ch_cfg *)(void *)(msca + channel * 56);
-        cfg->crop_x = 0;
-        input_h = zx_d(&mscaler[channel * 2 + 3]);
-        cfg->src_w = input_h;
-        cfg->crop_y = 0;
-        input_h = zx_d(&mscaler[channel * 2 + 3]);
-        cfg->src_h = input_h;
-    }
-
-    BUILD_BUG_ON(sizeof(*cfg) != 56);
-
-    scaler_en = (int32_t)attr->scaler_en;
-    if (scaler_en != 1) {
-        dst_h = (int32_t)cfg->src_h;
-    } else {
-        cfg->scaler_en = (uint8_t)scaler_en;
-        cfg->dst_w = attr->out_w;
-        dst_h = (int32_t)attr->out_h;
-    }
-    cfg->dst_h = (uint32_t)dst_h;
-
-    {
-        struct t23_autozoom_attr *stored =
-            (struct t23_autozoom_attr *)(void *)(tisp_tattr +
-                                                 (channel << 2));
-
-        stored->scaler_en = attr->scaler_en;
-        stored->out_w = attr->out_w;
-        stored->out_h = attr->out_h;
-        stored->crop_en = attr->crop_en;
-        stored->crop_x = attr->crop_x;
-        stored->crop_y = attr->crop_y;
-        stored->crop_w = attr->crop_w;
-        stored->crop_h = attr->crop_h;
-    }
-
-    tisp_msca_crop_api(unused, (uint32_t)(channel & 0xff), cfg);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066e5c origin=fragment_seed original=tisp_g_autozoom_control */
-static int32_t tisp_g_autozoom_control(int32_t ctx, uint32_t *value)
-{
-    uint32_t *src = (uint32_t *)((char *)((char *)&cust_mode));
-    uint32_t *dst = value + 1;
-    uint32_t *end = (uint32_t *)((char *)((char *)&day_night));
-    uint32_t val;
-
-    do {
-        val = *src;
-        src++;
-        *dst = val;
-        dst++;
-        *dst = src[2];
-        dst++;
-        *dst = src[3];
-        dst++;
-        *dst = src[4];
-        dst++;
-        *dst = src[5];
-        dst++;
-        *dst = src[6];
-        dst++;
-        *dst = src[7];
-        dst++;
-        *dst = src[8];
-        dst++;
-        *dst = src[9];
-        dst++;
-        *dst = src[10];
-        dst++;
-        *dst = src[11];
-        dst++;
-        *dst = src[12];
-        dst++;
-        *dst = src[13];
-        dst++;
-        *dst = src[14];
-        dst++;
-        *dst = src[15];
-    } while (src != end);
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066f04 origin=fragment_seed original=tisp_s_fcrop_control */
 /*

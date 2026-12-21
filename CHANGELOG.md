@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-21: T23 oracles run with T23_CORE_O again (openimp #1648)
+
+- `t23_vsio_1424_oracle` named `tx_isp_vic_start` as a stubbed callee, but GCC inlined that static wrapper into
+  `vic_sensor_ops_ioctl`, so the oracle could not find it. It is now `noinline` (the stock ko has it as its own
+  function, `tx-isp-t23.ko` 0x290); code flow unchanged. Oracle: 2000 cases, 0 mismatches.
+- `t23_bl_1426_oracle` tested the lifted `apical_isp_autozoom_s_attr` copy, which nothing calls: AutoZoom (0x80000e8)
+  runs through `t23x_autozoom_set` / `_get`, and the lifted s_ctrl tail that called the copy was removed in d988a3bd9.
+  That copy, `apical_isp_autozoom_g_attr`, `tisp_s/g_autozoom_control` (stock 0x5e48 / 0x7c90 / 0x66d1c / 0x66e5c)
+  and their spec / guard rules are removed (`driver/t23/audit/removed_dead_1221.tsv`). `ivdc_core_ops_init` keeps
+  its oracle. All 8 T23_CORE_O checks pass with `tests/t23_core_o.sh` (plain Kbuild flags).
+
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
 - The open T40 driver never ran the stock AF set-up: `tisp_af_main_init` (from `tisp_main_init` when tparams_status

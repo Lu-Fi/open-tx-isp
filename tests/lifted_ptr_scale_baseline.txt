@@ -52,8 +52,6 @@ t23 apical_isp_af_weight_s_attr_isra_49 ctr 1 dead #189 T23 pass 5: not linked -
 t23 apical_isp_af_weight_s_attr_isra_49 loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_af_weight_s_attr_isra_49 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_af_weight_s_attr_isra_49 var 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_autozoom_g_attr_isra_71 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_autozoom_s_attr_isra_28 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_gamma_g_attr_isra_79 ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_gamma_g_attr_isra_79 loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_gamma_g_attr_isra_79 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs

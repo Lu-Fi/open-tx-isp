@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """check_t23_oracle_1426.py [--mutate] [driver dir]: source guard for the T23 vendor-flow fixes of openimp #1426 /
 #1397 / #1398 / #1399 (driver/t23/tx_isp_t23_core.c), each checked inside its own function body:
-apical_isp_autozoom_s_attr (0x5e48: one 100-byte control block, bnel window loop, copy status returned),
 ivdc_core_ops_init (0xc3f0: beqzl NULL / IS_ERR of ctx and ctx+212, a1 kept),
 tisp_dpc_s_par_cfg (0x28140 signed slti / slt), tisp_lsc_lut_valid_judge (0x21230: -1, u16 counts, no stride check),
 tiziano_bcsh_Toffset_RGBYUV (0x25508: fix_point_mult2_32(16, |m|, |rgb| << 6)), tisp_s_wb_mode (0x205f4 jump table,
@@ -24,9 +23,6 @@ def body(s, head):
 
 # (function head, [required snippets], [forbidden snippets])
 RULES = [
-    ('static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t ctx)\n{',
-     ['uint32_t zoom[25];', 'memset(zoom, 0, sizeof(zoom));', 'if (attr[0] != i) {', 'e[10] = 0;', 'zoom[0] = attr[0];',
-      'return ret;', '(0, (uintptr_t)zoom);'], ['&loc_10', 'val0 = val0 + 4;']),
     ('uint32_t ivdc_core_ops_init(uintptr_t ctx, uint32_t value, uint32_t direction)\n{',
      ['if (ctx != 0 && ctx < (uintptr_t)-4095) {', 'if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {',
       '*(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));'],
@@ -51,8 +47,6 @@ RULES = [
 
 # old code (before the fixes): each must make the guard fail
 MUTATIONS = [
-    ('if (attr[0] != i) {', 'if (attr[0] == i) {'),
-    ('        return ret;\n    }\n\n    /* stock @0x5ef4', '        return 0;\n    }\n\n    /* stock @0x5ef4'),
     ('if (ctx != 0 && ctx < (uintptr_t)-4095) {', 'if (ctx != 0) {'),
     ('if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {', 'if ((uintptr_t)sv0 < (uintptr_t)-4095) {'),
     ('if ((int32_t)cfg[4] >= 10)', 'if (cfg[4] >= 10U)'),
@@ -87,7 +81,7 @@ static int isp_printf(int l, const char *f, ...) { (void)l; (void)f; return 0; }
 
 def lsc_run(s):
     import subprocess, tempfile
-    b = body(s, RULES[3][0])
+    b = body(s, RULES[2][0])
     if b is None:
         return ['lsc: function missing']
     main = 'int main(void){' + ''.join('printf("%%d\\n", tisp_lsc_lut_valid_judge(%du,%du,%du,%du,%du));' % c[:5]

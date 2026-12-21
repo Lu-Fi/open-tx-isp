@@ -1102,3 +1102,10 @@ symbol for them; no test or tool addresses them). List with stock addresses and 
 out of the source (`tiziano_ae_params_refresh`, `isp_info_show_isra_1`, the #1315 `*_param_array_get/set` set),
 `tx_isp_open` (named by the unused `tx_isp_fops` table) and `subdev_sensor_ops_set_input` (called, but compiles
 to nothing).
+
+## Removed dead lifted code, round 3 (2026-12-21, openimp #1648)
+
+The lifted AutoZoom helpers `apical_isp_autozoom_s_attr` / `_g_attr` and `tisp_s_autozoom_control` /
+`tisp_g_autozoom_control` (stock 0x5e48 / 0x7c90 / 0x66d1c / 0x66e5c) lost their only caller with the s_ctrl/g_ctrl
+tail (round 1); AutoZoom 0x80000e8 runs through `t23x_autozoom_set` / `t23x_autozoom_get` (`tx_isp_t23_tuning_ext.inc`).
+List: `audit/removed_dead_1221.tsv`. `tx_isp_vic_start` is `noinline` so the #1424 oracle can stub it, as in the stock ko.

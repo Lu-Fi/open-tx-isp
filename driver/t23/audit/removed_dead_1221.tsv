@@ -1,0 +1,9 @@
+# Removed dead lifted T23 code, 2026-12-21 (openimp #1648). Columns: function, stock tx-isp-t23.ko address, removed lines.
+# Stock caller apical_isp_core_ops_s_ctrl / g_ctrl (AutoZoom 0x80000e8, stock @0x6f14) is live; ours runs t23x_autozoom_set /
+# t23x_autozoom_get (tx_isp_t23_tuning_ext.inc, 933cea7d6) and the lifted s_ctrl/g_ctrl tail that called these was removed in
+# d988a3bd9, so they had no caller in any build variant (no symbol in the object); only the #1426 spec and guard named them.
+# Restore: git show <commit>^:driver/t23/tx_isp_t23_core.c
+apical_isp_autozoom_s_attr.isra.28	0x5e48	40 (+ prototypes, #define)
+apical_isp_autozoom_g_attr.isra.71	0x7c90	9 (+ prototypes, #define)
+tisp_s_autozoom_control	0x66d1c	61 (+ prototype, struct t23_autozoom_attr)
+tisp_g_autozoom_control	0x66e5c	44 (+ prototype)
