@@ -123,8 +123,9 @@ static unsigned step(int what, uint32_t v, uint8_t *bank, const char *tag)
     case S_CSC: lit_csc(v); break;
     case S_EVUPD: tisp_bcsh_ev_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, v); break;
     case S_CTUPD: tisp_bcsh_ct_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, v); break;
-    case S_MEV: lit_main_ev(v); break;
-    case S_MCT: lit_main_ct(v); break;
+    /* #1462: the OEM init keeps the EV / CT slots of stMainBcshInterOri, so bcsh_ev / bcsh_ct follow them */
+    case S_MEV: lit_main_ev(v); lit_bcsh_ev = v; break;
+    case S_MCT: lit_main_ct(v); lit_bcsh_ct = (uint16_t)v; break;
     case S_MJPEG: s_bcsh_mjpeg_mode_lit[0] = v; s_bcsh_mjpeg_y_range_low_lit[0] = v >> 8; s_bcsh_mjpeg_y_range_high_lit[0] = v >> 16;
         tisp_bcsh_ev_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, 0); tisp_bcsh_ct_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, 0); break;
     }
@@ -244,6 +245,38 @@ static unsigned user_full_check(uint8_t *bank)
     return bad;
 }
 
+/* #1462: a re-init (streamer restart, day/night refresh) keeps the EV / CT of the last main update, as the OEM
+ * tisp_bcsh_main_init does (stMainBcshInterOri +0x1b0 / +0x1bc persist): the tables after the re-init must be
+ * the tables of an init at the stream's EV / CT, not the ones of the load-time EV 400 / CT 6000 (the running
+ * tables themselves may differ: a main EV update repacks with the previous CT).  Fails on the pre-#1462
+ * glue that wrote the fixed module parameters at every init. */
+static unsigned restart_keep_check(uint8_t *bank)
+{
+    static const uint32_t evs[] = { 12000, 90000, 286830, 700 }, cts[] = { 2800, 4100, 6500, 9000 };
+    uint8_t before[T40_BCSH_OUT_BYTES];
+    unsigned bad = 0, i, n;
+    uint32_t ev, ct;
+    tparamsN[0] = (uintptr_t)bank;
+    regtrace_bcsh_ev = 400; regtrace_bcsh_ct = 6000;
+    t40_bcsh_init(2); free(snap(&n));
+    for (i = 0; i < 4; i++) {
+        t40_bcsh_main_ev_update(evs[i]); t40_bcsh_main_ct_update(cts[i]);
+        t40_bcsh_init(2); free(snap(&n));	/* the restart */
+        memcpy(before, t40_bcsh.out, sizeof(before));
+        ev = *t40_bcsh_in32(BI_EV); ct = *t40_bcsh_in16(BI_CT);
+        regtrace_bcsh_ev = evs[i]; regtrace_bcsh_ct = cts[i];	/* reference: an init at the stream's EV / CT */
+        t40_bcsh_init(2); free(snap(&n));
+        if (ev != evs[i] || ct != cts[i] || memcmp(before, t40_bcsh.out, sizeof(before))) {
+            printf("  restart %u: ev %u (want %u) ct %u (want %u) tables %s\n", i, ev, evs[i], ct, cts[i],
+                   memcmp(before, t40_bcsh.out, sizeof(before)) ? "differ" : "same");
+            bad++;
+        }
+    }
+    regtrace_bcsh_ev = 400; regtrace_bcsh_ct = 6000;
+    printf("bcsh restart_keep: %s\n", bad ? "FAIL" : "ok (re-init keeps the last EV / CT, OEM InterOri)");
+    return bad;
+}
+
 static int chain_main(int argc, char **argv)
 {
     unsigned total = 0;
@@ -303,6 +336,8 @@ static int chain_main(int argc, char **argv)
     }
     if (argc > 1)
         total += user_full_check(bank_of(load_bin(argv[1]), 0));
+    if (argc > 1)
+        total += restart_keep_check(bank_of(load_bin(argv[1]), 0));
     printf("bcsh: %d bins, %lu steps, %lu register writes compared, %u differences\n", argc - 1, nsteps, nwr, total);
     return total != 0;
 }

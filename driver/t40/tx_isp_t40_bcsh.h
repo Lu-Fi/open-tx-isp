@@ -628,7 +628,12 @@ static inline uint8_t *t40_bcsh_ctl(uint32_t off) { return &t40_bcsh.in[off]; }
 
 /* OEM tisp_bcsh_main_init as the literal glue runs it (also on a day/night
  * refresh): select the half, load the CSC mode and the bank, set EV/CT
- * from the module state, run both paths */
+ * from the module state, run both paths.  The OEM init does not touch the
+ * EV/CT slots of stMainBcshInterOri (Eufy ko .data 0x2cd44 +0x1b0 = 400, +0x1bc =
+ * 6000 at load): a re-init (streamer restart, day/night) builds the tables at the
+ * last EV/CT that tisp_bcsh_main_ev_update 0x6a990 / _ct_update 0x6aa38 stored.
+ * bcsh_ev / bcsh_ct follow those updates, so this matches (#1462); writing
+ * the parameters by hand still overrides the next init. */
 static int t40_bcsh_init(uint32_t mode)
 {
 	const uint8_t *bank = (const uint8_t *)(uintptr_t)tparamsN[0];
@@ -662,6 +667,7 @@ static void t40_bcsh_main_ev_update(uint32_t ev)
 	if (!t40_bcsh.ready)
 		return;
 	*t40_bcsh_in32(BI_EV) = ev;
+	regtrace_bcsh_ev = ev;	/* #1462: the next init keeps this EV (OEM stMainBcshInterOri+0x1b0 persists) */
 	if (t40_bcsh.in[BI_BUSY] == 1 || t40_bcsh_absdiff(last, ev) > *t40_bcsh_in32(BI_EV_THRESH)) {
 		t40_bcsh_ev_update(0);
 		t40_bcsh.in[BI_BUSY] = 0;
@@ -676,6 +682,7 @@ static void t40_bcsh_main_ct_update(uint32_t ct)
 	if (!t40_bcsh.ready)
 		return;
 	*t40_bcsh_in16(BI_CT) = (uint16_t)ct;
+	regtrace_bcsh_ct = (uint16_t)ct;	/* #1462: kept by the next init (OEM +0x1bc persists) */
 	if (t40_bcsh.in[BI_BUSY] == 1 ||
 	    (last > ct ? last - ct : ct - last) > *t40_bcsh_in16(BI_CT_THRESH)) {
 		t40_bcsh_ct_update(0);

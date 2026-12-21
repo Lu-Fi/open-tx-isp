@@ -26,6 +26,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (50/50 equal), unchanged over 3 x night/day via `daynight` (ircut followed, TOP 0x7fd9004d / 0x7fd0000d), 0 oops.
 - The other #1212 steps checked against the stock step list (0x718a8): GIB (#1211) and HLDC (906f4467a) done before;
   gamma equal (bank re-read, API curve kept, EV interpolation + strength); WDR branch n/a (no WDR mode on T40 open).
+## 2026-12-21: T40 BCSH re-init keeps the stream's EV / CT like the vendor (openimp #1462)
+
+- Audit of the T40 gain / EV gates across a streamer restart (Eufy vendor tx-isp-t40.ko vs ours): the EV gate
+  (vendor `ev_last` .bss 0x1a80, only written by `tisp_main_long_ev_update` 0x1bfb0; ours `t40_ev_last`) and the tgain
+  gates behave the same in both; CCM, defog, ADR and AWB keep their last EV across a re-init in both; gamma re-inits
+  at the last EV in ours (vendor: EV 0, ours stays better).
+- One deviation, fixed: our `t40_bcsh_init` wrote the load-time `bcsh_ev` 400 / `bcsh_ct` 6000 into the BCSH state at
+  every init (streamer restart, day/night refresh). The vendor `tisp_bcsh_main_init` 0x6a7c8 never touches the EV / CT
+  slots of `stMainBcshInterOri` (.data 0x2cd44 +0x1b0 = 400, +0x1bc = 6000 at load); `tisp_bcsh_main_ev_update` 0x6a990
+  / `_ct_update` 0x6aa38 store them on every call. A stream that came back on the previous EV (gate closed) therefore
+  kept the BCSH tables of EV 400 / CT 6000. Now `bcsh_ev` / `bcsh_ct` follow the main updates, so the re-init builds
+  the tables at the stream's EV / CT (vendor-equal); writing the parameters by hand still sets the next init.
+- Proof: Unicorn oracle `make -C tests t40_bcsh_restart_1462_oracle` (vendor init / main EV / main CT / re-init vs
+  ours: inner state, outer tables, register writes; 300 cases, 0 mismatches against the Eufy ko and a second vendor T40 ko; every case
+  mismatches on the old glue), host guard `restart_keep_check` in `tests/t40/c_chains_host/bcsh.c` (fails on the old
+  glue; real sc830ai bin: tables differ). Device (Eufy T40XP sc830ai, night, AE on a constant EV 2808 across 3 timps
+  restarts per ko): base ko keeps `bcsh_ev` 400 / `bcsh_ct` 6000, fix ko follows the stream (2808 / live CT), 0 oops;
+  the night bank's BCSH EV nodes are flat, so no register change there (bright-scene register proof owed).
 
 ## 2026-12-20: lifted HI/LO guard closes on T40/T41 (openimp #1407)
 
