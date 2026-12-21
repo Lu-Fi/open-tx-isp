@@ -91,6 +91,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Cross-SoC: T10 / T20 / T30 `matrix_compute_hue_saturation`, T32 / T33 `tisp_bcsh_adjust_hue`, T41
   `tisp_bcsh_H_adjust` and T40 `tisp_bcsh_Tccm_RGBYUV` (hue 0..120) are vendor-equal (Unicorn sweeps, 0 mismatches);
   T21 has no BCSH hue stage.
+## 2026-12-21: T40 dead-code removal (openimp #539)
+
+- `driver/t40/tx_isp_t40_recovered.c`: removes 5 T40 functions (167 lines; list `driver/t40/audit/removed_unreachable.tsv`,
+  class `dead-1221`): `system_reg_write_af`, `tisp_ae_main_s_max_again`, `tisp_ae_sec_s_max_again`, `lce_compress_data`,
+  `tiziano_adr_hardpars_ctl`.  No build variant reaches them and no vendor caller is live in our build.  The other
+  livecount-dead functions stay: live code still references them in compiled-out branches, a live vendor caller exists
+  (class b), or removing them renames a GCC constprop clone (`private_seq_printf`).  Proof: layout-pinned compare vs
+  origin/next cb9a4ce54 (tools/pinned_cmp.sh): 1798 SAME, 5 ONLYOLD, 0 DIFF, 0 ONLYNEW, undefined symbols equal.  Guards
+  adapted (`check_t40_printf_1146.sh`, `t40_lost_tail_host`, the ptr-scale expect-clean list).
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 

@@ -243,3 +243,8 @@ u3bw	0x3eb54	32	d	not in the vendor ko
 vic_core_ops_ioctl_1	-	73	d	not in the vendor ko
 vic_mdma_sec_enable	0x0467c	141	d	vendor does not reach it either
 video_input_cmd_show	0x07bcc	41	c	vendor reaches it via: video_input_cmd_open
+tisp_ae_main_s_max_again	0x29f6c	13	dead-1221	dead in every variant, no class-b vendor caller
+tisp_ae_sec_s_max_again	0x2b0ac	13	dead-1221	dead in every variant, no class-b vendor caller
+system_reg_write_af	0x2d6ac	29	dead-1221	dead in every variant, no class-b vendor caller
+lce_compress_data	0x4d030	14	dead-1221	dead in every variant, no class-b vendor caller
+tiziano_adr_hardpars_ctl	0x53d68	98	dead-1221	dead in every variant, no class-b vendor caller

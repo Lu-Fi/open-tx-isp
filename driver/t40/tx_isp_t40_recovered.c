@@ -7445,14 +7445,12 @@ int32_t tisp_ae_main_get_antiflicker_step(int32_t table_out, int16_t *step_out);
 int tisp_ae_main_manual_set(const uint32_t *w);
 int tisp_ae_main_min_max_set(const uint32_t *w);
 int32_t* tisp_ae_ev_start_set(uint32_t a0, uint32_t a1, uint32_t a2);
-int64_t tisp_ae_main_s_max_again(uint32_t a0);
 int32_t tisp_ae_g_luma(int32_t arg1, uint8_t *arg2);
 uint32_t tisp_ae_g_scene_luma(uint32_t a0, uintptr_t a1);
 int64_t tisp_ae_sec_mean_update(uintptr_t a0, uintptr_t a1);
 int32_t tisp_ae_sec_get_antiflicker_step(int32_t table_out, int16_t *step_out);
 int32_t tisp_ae_sec_manual_set(const uint32_t *w);
 int tisp_ae_sec_min_max_set(const uint32_t *w);
-int64_t tisp_ae_sec_s_max_again(uint32_t a0);
 int32_t * tisp_ae_param_now_get(int32_t arg1);
 int32_t tisp_ae_get_hist_bin(int32_t arg1, int32_t arg2);
 int32_t tisp_ae_set_hist_bin(int32_t arg1, int32_t arg2);
@@ -7468,7 +7466,6 @@ int32_t tisp_ae_algo_deinit_internal(int32_t arg1);
 uint32_t tisp_ae_get_state(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 int32_t tisp_af_main_deinit(void);
 int32_t tisp_af_sec_deinit(void);
-int32_t system_reg_write_af(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_af_main_init(uint32_t a0, uint32_t a1);
 int32_t tisp_af_sec_init(uint32_t a0, uint32_t a1);
 int32_t tisp_af_get_statistics(void* arg1, int32_t* arg2, int32_t arg3, char arg4);
@@ -7632,7 +7629,6 @@ int64_t tisp_lce_tool_to_awdr(uint32_t a0);
 int32_t tisp_lce_wdr_en(uint32_t channel, uint32_t enable);
 int32_t tisp_lce_deinit(uint32_t a0);
 int tisp_lce_remove(struct platform_device *pdev);
-uint16_t lce_compress_data(int32_t mode, const int16_t *src, int16_t *dst);
 int64_t tisp_lce_get_show_data(uintptr_t a0, uintptr_t a1);
 int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1);
@@ -7648,7 +7644,6 @@ int64_t tiziano_adr_top_para_refresh(uint32_t a0);
 int64_t tiziano_adr_soft_para_refresh(uint32_t a0);
 int32_t * tiziano_adr_hard_para_refresh(int32_t channel);
 int32_t tiziano_adr_params_refresh(int32_t channel);
-int32_t tiziano_adr_hardpars_ctl(int32_t arg1);
 int32_t tisp_adr_main_deinit(void);
 int32_t func_adr_reg_write_sometimes(uint32_t a0);
 int32_t func_adr_reg_write_every(uint32_t a0);
@@ -56487,20 +56482,6 @@ int tisp_ae_main_manual_set(const uint32_t *w)
 /* OEM tisp_ae_main_s_max_again: reject a max again above the sensor limit (word at +0x28 of the sensor control
  * block, shifted left 11), else store exp2 (Q5 -> Q10) in the main AE control block and clear the byte at
  * the pointer in the AE context. */
-int64_t tisp_ae_main_s_max_again(uint32_t max_again)
-{
-    uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x28) << 11;
-
-    if (!(limit < max_again)) {
-        *(uint32_t *)((char *)&tisp_ae_main_ctrls + 0x14) = tisp_math_exp2(max_again, 5, 10);
-        *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstMainAeOri + 0xac) = 0;
-        return (int64_t)(uint32_t)&tisp_ae_main_ctrls << 32;
-    }
-    __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
-    isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)max_again, (uintptr_t)limit);
-    return -1;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029f64 origin=fragment_seed original=tisp_ae_main_s_max_isp_dgain */
 /* OEM 0x29f64: set the main channel's maximum ISP digital gain.
  * The request is Q5 log2 (32 per doubling); the AE control block stores
@@ -56621,20 +56602,6 @@ int32_t tisp_ae_sec_manual_set(const uint32_t *w)
 /* OEM tisp_ae_sec_s_max_again: reject a max again above the sensor limit (word at +0x94 of the sensor control
  * block, shifted left 11), else store exp2 (Q5 -> Q10) in the sec AE control block and clear the byte at
  * the pointer in the AE context. */
-int64_t tisp_ae_sec_s_max_again(uint32_t max_again)
-{
-    uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x94) << 11;
-
-    if (!(limit < max_again)) {
-        *(uint32_t *)((char *)&tisp_ae_sec_ctrls + 0x14) = tisp_math_exp2(max_again, 5, 10);
-        *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstSecAeOri + 0xac) = 0;
-        return (int64_t)(uint32_t)&tisp_ae_sec_ctrls << 32;
-    }
-    __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
-    isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)max_again, (uintptr_t)limit);
-    return -1;
-}
-
 /* OEM tisp_ae_sec_g_min: copy the secondary-channel AE lower bounds
  * (minimum integration time, minimum analogue gain) to the output block. */
 /* OEM tisp_ae_param_now_get (ko 0x2b99c) */
@@ -57015,36 +56982,6 @@ int32_t tisp_af_main_deinit(void)
 {
     T40_VFREE_WORD(stMainAfOuter);
     return 0;
-}
-
-/* OEM: system_reg_write_af */
-int32_t system_reg_write_af(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
-{
-    uint32_t trigger_reg;
-
-    /* stock block order: a1 == 0 leg, shared trigger write, AF store, then the a1 != 0 leg
-     * (written with gotos because structured forms change the block layout) */
-    if (a1 != 0)
-        goto trigger_a1_set;
-    if (a0 != 1)
-        goto af_store;
-    trigger_reg = 0x1a000;
-
-write_trigger:
-    system_reg_write(trigger_reg, 1);
-
-    /* #189 stock fall-through: both legs continue with system_reg_write(a2, a3) (the AF register store); the lift returned after the
-     * trigger write and also dropped the `jr t9` tail call (s0 = system_reg_write), so no AF register ever got written */
-
-af_store:
-    /* stock tail call: system_reg_write(a2, a3) (a0 = s1, a1 = s2 in the delay slots, t9 = s0 = system_reg_write) (#189) */
-    return system_reg_write(a2, a3);
-
-trigger_a1_set:
-    if (a0 != 1)
-        goto af_store;
-    trigger_reg = 0x1a200;
-    goto write_trigger;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f254 origin=fragment_seed original=tisp_af_set_attr */
@@ -65459,21 +65396,6 @@ int tisp_lce_remove(struct platform_device *pdev)
  * The mode argument is not read by this build: the base object overwrites a0
  * before any use (the mode-1 path is lce_compress_data_part_1).
  */
-uint16_t lce_compress_data(int32_t mode, const int16_t *src, int16_t *dst)
-{
-    int16_t value = 0;
-    int32_t i;
-
-    (void)mode;
-
-    for (i = 0; i < 64; i += 2) {
-        value = (int16_t)(src[i] >> 5);
-        dst[i >> 1] = value;
-    }
-
-    return (uint16_t)value;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004d2a0 origin=fragment_seed original=tisp_lce_get_show_data */
 /* #agg54: hand translations of OEM tisp_lce_get_show_data / tisp_lce_param_array_get/set (SDK 1.3.1
  * 0x4c810 / 0x4ce50 / 0x4cef0) on the C LCE state (tx_isp_t40_lce.h: c->tool = OEM lce_main_tool_para,
@@ -66500,105 +66422,6 @@ struct adr_hardpars_view {
     int32_t *ptr_c0;
     int32_t *ptr_c4;
 };
-
-/* OEM: tiziano_adr_hardpars_ctl */
-int32_t tiziano_adr_hardpars_ctl(int32_t vinum)
-{
-    uintptr_t *dst;
-    struct adr_hardpars_view *cfg;
-    int32_t init_tbl[18];
-    int32_t tbl0[6];
-    int32_t tbl1[6];
-    int32_t tbl2[6];
-    int32_t tbl3[6];
-    int32_t tbl4[6];
-    int32_t tbl5[6];
-    int32_t tbl6[6];
-    int32_t tbl7[6];
-    int32_t tbl8[6];
-    int32_t tbl9[6];
-    int32_t tbl10[6];
-    int32_t fallback_tbl[6];
-    int32_t sel;
-    /* Step counter: kept pointer-typed, advanced by 2 per iteration (as in the OEM-matching form). */
-    int32_t *i;
-
-    if (vinum == 0) {
-        cfg = (struct adr_hardpars_view *)((char *)&stMainAwbInterOri + 0x57e8);
-        dst = (uintptr_t *)((char *)&stMainAwbInterOri + 0x57d8);
-    } else {
-        cfg = (struct adr_hardpars_view *)((char *)&stMainAwbInterOri + 0x57e4);
-        dst = (uintptr_t *)((char *)&stMainAwbInterOri + 0x57d4);
-    }
-
-    __builtin_memcpy(init_tbl, "\xa0\x00\xcd\x00\x66\x02\x00\x04\x9a\x05\x33\x07\xd5\x00\x9a\x01\xcd\x02\x00\x04\x33\x05\x66\x06\x40\x01\x66\x02\x33\x03\x00\x04\xcd\x04\x9a\x05", 0x24);
-    __builtin_memcpy(tbl0, (void *)((char *)&g_abs_7ea70), 0x18);
-    __builtin_memcpy(tbl1, (void *)((char *)&g_abs_7ea88), 0x18);
-    __builtin_memcpy(tbl2, (void *)((char *)&g_abs_7eaa0), 0x18);
-    __builtin_memcpy(tbl3, (void *)((char *)&g_abs_7eab8), 0x18);
-    __builtin_memcpy(tbl4, (void *)((char *)&g_abs_7ead0), 0x18);
-    __builtin_memcpy(tbl5, (void *)((char *)&g_abs_7eae8), 0x18);
-    __builtin_memcpy(tbl6, (void *)((char *)&g_abs_7eb00), 0x18);
-    __builtin_memcpy(tbl7, (void *)((char *)&g_abs_7eb18), 0x18);
-    __builtin_memcpy(tbl8, (void *)((char *)&g_abs_7eb30), 0x18);
-    __builtin_memcpy(tbl9, (void *)((char *)&g_abs_7eb48), 0x18);
-    __builtin_memcpy(tbl10, (void *)((char *)&g_abs_7eb60), 0x18);
-
-    ((int16_t *)((int32_t)((char *)&stMainAwbInterOri + 0x5804) + (vinum << 1)))[0] = 1;
-
-    sel = *cfg->ptr_c4;
-
-    if (sel != 2) {
-        if (sel == 1) {
-            i = 0;
-            do {
-                dst[(uintptr_t)i] = ((int16_t *)init_tbl)[(uintptr_t)i];
-                i = (void *)((uintptr_t)i + 2);
-            } while (i != 0xc);
-
-            for (i = 0; i != 0x18; ) {
-                dst[6 + (uintptr_t)i / 2] = ((uintptr_t *)tbl1)[(uintptr_t)i / 2];
-                dst[7 + (uintptr_t)i / 2] = ((uintptr_t *)tbl3)[(uintptr_t)i / 2];
-                dst[8 + (uintptr_t)i / 2] = ((uintptr_t *)tbl5)[(uintptr_t)i / 2];
-                dst[9 + (uintptr_t)i / 2] = ((uintptr_t *)tbl7)[(uintptr_t)i / 2];
-                dst[10 + (uintptr_t)i / 2] = ((int16_t *)tbl9)[(uintptr_t)i / 2];
-                i = (void *)((uintptr_t)i + 2);
-            }
-        } else {
-            i = 0;
-            do {
-                dst[(uintptr_t)i] = ((int16_t *)fallback_tbl)[(uintptr_t)i];
-                i = (void *)((uintptr_t)i + 2);
-            } while (i != 0xc);
-
-            for (i = 0; i != 0x18; ) {
-                dst[6 + (uintptr_t)i / 2] = ((uintptr_t *)tbl2)[(uintptr_t)i / 2];
-                dst[7 + (uintptr_t)i / 2] = ((uintptr_t *)tbl4)[(uintptr_t)i / 2];
-                dst[8 + (uintptr_t)i / 2] = ((uintptr_t *)tbl5)[(uintptr_t)i / 2];
-                dst[9 + (uintptr_t)i / 2] = ((uintptr_t *)tbl6)[(uintptr_t)i / 2];
-                dst[10 + (uintptr_t)i / 2] = ((int16_t *)tbl8)[(uintptr_t)i / 2];
-                i = (void *)((uintptr_t)i + 2);
-            }
-        }
-    } else {
-        i = 0;
-        do {
-            dst[(uintptr_t)i] = ((int16_t *)init_tbl)[(uintptr_t)i];
-            i = (void *)((uintptr_t)i + 2);
-        } while (i != 0xc);
-
-        for (i = 0; i != 0x18; ) {
-            dst[6 + (uintptr_t)i / 2] = ((uintptr_t *)tbl0)[(uintptr_t)i / 2];
-            dst[7 + (uintptr_t)i / 2] = ((uintptr_t *)tbl2)[(uintptr_t)i / 2];
-            dst[8 + (uintptr_t)i / 2] = ((uintptr_t *)tbl5)[(uintptr_t)i / 2];
-            dst[9 + (uintptr_t)i / 2] = ((uintptr_t *)tbl8)[(uintptr_t)i / 2];
-            dst[10 + (uintptr_t)i / 2] = ((int16_t *)tbl10)[(uintptr_t)i / 2];
-            i = (void *)((uintptr_t)i + 2);
-        }
-    }
-
-    return *cfg->ptr_c0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000542a4 origin=fragment_seed original=tisp_adr_main_deinit */
 int32_t tisp_adr_main_deinit(void)
