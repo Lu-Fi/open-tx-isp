@@ -124,6 +124,63 @@ static inline void t33_awbL_sat_weight(const struct t33_awbL_ops *o, const u8 *p
 	}
 }
 
+/*
+ * openimp #1649 awb_sat_weight 3 / 4 on T33 (beyond vendor): tisp_t33_awb_sat_weight in white-balanced space, the
+ * T32 rule (t32_awb_sat_weight_wb).  The vendor weighs the RAW white sums (wt = one): a neutral grey under warm
+ * light gets the weight of a saturated colour.  Here R and B are scaled by the applied gains of the previous frame
+ * (gain[0] / gain[1], Q8: 256 = 1x = the G gain) in 64 bit.  Zone choice, the weight 1 of a skipped zone, the bank
+ * (0x1608c) and the min / max (word 3438 = 1) and min / mean rules are the vendor's.
+ * t33_awbL_sat_wb: the two gains while the driver asks for it for this frame; 0 = vendor (the oracle builds).
+ */
+#ifdef __KERNEL__
+#include <linux/math64.h>
+#define t33_aL_div64(a, b)	div64_u64((a), (b))
+#else
+#define t33_aL_div64(a, b)	((a) / (b))
+#endif
+static u32 t33_awbL_sat_wb[2];
+
+static inline void t33_awbL_sat_weight_wb(const struct t33_awbL_ops *o, const u8 *par, const u8 *buf, u8 *out,
+					  const u32 *gain)
+{
+	const u32 rows = t33_aL_r16(par, 3186), cols = t33_aL_r16(par, 3190);
+	const u32 lim = t33_aL_r32(par, 4), sh = t33_aL_r16(par, 3306) & 31;
+	const unsigned long long gr = gain[0] ? gain[0] : 256, gb = gain[1] ? gain[1] : 256;
+	u32 idx, row, col;
+
+	idx = o->reg_read(0x1608c) & 3;
+	for (row = 0; row < rows; row++) {
+		const u8 *zb = buf + idx * 29696U + ((cols & 1) ? 4 * row : 0) + row * cols * 28;
+
+		for (col = 0; col < cols; col++) {
+			const u8 *r = zb + col * 28;
+			unsigned long long wg = t33_aL_r32(r, 24), v = 1;
+
+			if (wg && lim < t33_aL_r16(r, 34)) {
+				unsigned long long a = (t33_aL_r32(r, 20) * gr) >> 8;
+				unsigned long long b = (t33_aL_r32(r, 28) * gb) >> 8;
+				unsigned long long mn = a < b ? a : b, den;
+
+				if (wg < mn)
+					mn = wg;
+				if (mn) {
+					if (t33_aL_r16(par, 3438) == 1) {
+						den = a > b ? a : b;
+						if (den < wg)
+							den = wg;
+					} else {
+						den = t33_aL_div64(a + b + wg, 3);
+					}
+					v = den ? t33_aL_div64(mn << sh, den) : 0xffffffffULL;
+					if (v > 0xffffffffULL)
+						v = 0xffffffffULL;
+				}
+			}
+			t33_aL_w32(out, 4 * (row * 32 + col), (u32)v);
+		}
+	}
+}
+
 /* tisp_t33_awb_long_alogrithm; d the ct detection context, drops the counter word (awbInfo + 20) */
 static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u8 *st, u8 *hist, u8 *drops,
 				 const u8 *buf, u32 num)
@@ -303,8 +360,12 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 		zo = (zo + ((cols - 32) & 0xffff)) & 0xffff;
 	}
 
-	if (((t33_aL_r16(par, 3438) - 1) & 0xffff) < 2)
-		t33_awbL_sat_weight(o, par, buf, st + 24576, wt);
+	if (((t33_aL_r16(par, 3438) - 1) & 0xffff) < 2) {
+		if (t33_awbL_sat_wb[0])	/* openimp #1649 awb_sat_weight 3 / 4 (beyond vendor) */
+			t33_awbL_sat_weight_wb(o, par, buf, st + 24576, t33_awbL_sat_wb);
+		else
+			t33_awbL_sat_weight(o, par, buf, st + 24576, wt);
+	}
 
 	/* the closing tag of the buffer must be the head tag */
 	if (cols & 1)

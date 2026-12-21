@@ -23,6 +23,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   and their spec / guard rules are removed (`driver/t23/audit/removed_dead_1221.tsv`). `ivdc_core_ops_init` keeps
   its oracle. All 8 T23_CORE_O checks pass with `tests/t23_core_o.sh` (plain Kbuild flags).
 
+## 2026-12-21: T33 Plus hooks moved onto the live AWB frame: dn_vis works, awb_sat_weight 3 / 4 act (openimp #1582 #1649)
+
+- Light-box Plus run r1221p (T33L cv2005): `dn_vis=1` showed 0 valid zones in every frame with the lamps on. The
+  figure read the T32 zone tables (`t32_awb_dn_vis`), which the live T33 frame (`t33_awbL_long`, flat zone records)
+  never fills: they are parked and stay 0. New `t33_awb_dn_vis` (driver/t32/tx_isp_t32_dn_vis.h) takes the records of
+  the frame's statistics bank: `dn_vis` 1 = white quads, 2 = all quads; torn banks are skipped; a zone needs more
+  quads than the vendor zone threshold and than 1 / 16 of the zone (a dark frame's noise quads gave figure 320 / 824).
+- `awb_sat_weight` 3 / 4 (white-balanced space) were only wired into the host reference path and acted as 1 / 2 on
+  the camera. `t33_awbL_sat_weight_wb` (the T32 rule on the flat records, 64 bit) now runs in `t33_awbL_long` for
+  these modes; default and modes 1 / 2 are the vendor function, unchanged. Read-only `awb_sat_bin` on T33.
+- Default behaviour unchanged (both switches 0 = vendor).
+- Proof: `tests/t33_plus_live_1582_host.c`, `check_t33_plus_live_1582.sh` (12 mutants). Device T33L cv2005 (ko from
+  /tmp, stock ko restored): 215 / 219 of 225 zones valid at 3000 K 88 %, figure 141 / 292 (dn_vis 1 / 2), 0 zones with
+  the lamps off; `awb_sat_bin` 0; `awb_sat_weight` 0 / 1 / 3 / 4 give the same chart grey (R/G 1.021) on the one-colour
+  box scene, so the box rows cannot show that switch (#1649). Findings without a code change: `awb_recover` has no
+  case on this bin (still threshold word 3316 = 0, fired 0 with N = 1, #1650); `gamma_ev_str` stays at 255 .. 224 over
+  the box EV range 400 .. 13000 with the default knots (#1651).
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
 - The open T40 driver never ran the stock AF set-up: `tisp_af_main_init` (from `tisp_main_init` when tparams_status

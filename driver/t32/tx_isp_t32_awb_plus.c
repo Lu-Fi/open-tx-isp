@@ -9,6 +9,10 @@ unsigned int awb_sat_weight;
 #ifdef TX_ISP_T33
 module_param(awb_sat_weight, uint, 0644);
 MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T33: AWB saturation weighting of the zones (0 = tuning bin = vendor, default; beyond vendor: 1 = min/max, 2 = min/mean on RAW colour, 3 = min/max, 4 = min/mean in white-balanced space)");
+/* openimp #1649: the bin's own word 3438 (what OFF means on this sensor), as T32 */
+unsigned int awb_sat_bin;
+module_param(awb_sat_bin, uint, 0444);
+MODULE_PARM_DESC(awb_sat_bin, "oimp_awb_plus: T33: read-only, the tuning bin's saturation weighting word (0 none, 1 min/max, 2 min/mean)");
 
 /* openimp #1581: the T32 awb_recover rule (#1348, t32_awb_recover_step) on the T33 long algorithm (beyond vendor, default 0) */
 unsigned int awb_recover, awb_recover_fired;

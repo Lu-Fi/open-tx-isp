@@ -276,7 +276,9 @@ static void awbc_work_fn(struct work_struct *w)
 	static struct t33_awb_out awbc_out;	/* #1476: under awbc_lock; vendor tisp_awb_process 0x3b0d4 allocates nothing */
 	struct t33_awb_out *o = &awbc_out;
 	const u32 *info, *stat;
+	const u8 *bank;
 	unsigned int i;
+	u32 num;
 	int s, satw_on;
 	u16 satw_save;
 	struct t33_awb_lgpre pre;
@@ -290,18 +292,25 @@ static void awbc_work_fn(struct work_struct *w)
 	stat = (const u32 *)(unsigned long)stAwbStatBuff[0];
 	/* tisp_awb_process (event 12) on the buffer num_stat[0] of tisp_awb_interrupt_static */
 	satw_on = t33_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save, &t32_awb_lg_sat_wb);	/* oimp_awb_plus, default off */
+	if (t32_awb_lg_sat_wb) {	/* openimp #1649: 3 / 4 reach the live long algorithm (the applied gains, Q8) */
+		t33_awbL_sat_wb[0] = ai.a.hw->gain_r ? ai.a.hw->gain_r : 256;
+		t33_awbL_sat_wb[1] = ai.a.hw->gain_b ? ai.a.hw->gain_b : 256;
+	}
 	t33_awb_lg_pre(&awbv, &pre);
-	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0],
-			      awbc_stat_cached((const u8 *)(unsigned long)stat[1]),
-			      ACCESS_ONCE(num_stat[0]), (u8 *)&info[T33_AWBV_DROPS], &counter, o);
+	bank = awbc_stat_cached((const u8 *)(unsigned long)stat[1]);
+	num = ACCESS_ONCE(num_stat[0]);
+	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0], bank, num,
+			      (u8 *)&info[T33_AWBV_DROPS], &counter, o);
 	t32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb);
+	t33_awbL_sat_wb[0] = t33_awbL_sat_wb[1] = 0;
+	awb_sat_bin = ai.a.par->sat_mode;	/* openimp #1649: read-only word for the user */
 	awbc_recover(s, &pre, o);	/* openimp #1581, default off */
 	if (s) {
 		awbc_st.refused++;
 		goto out;
 	}
-	if (unlikely(ACCESS_ONCE(dn_vis)))	/* observer, read-only on the zone tables */
-		t32_awb_dn_vis(&ai.a);
+	if (unlikely(ACCESS_ONCE(dn_vis)))	/* observer on the frame's statistics bank (openimp #1582) */
+		t33_awb_dn_vis(&ai.a, bank + (num & 3) * AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));
 	for (i = 0; i < o->nspec; i++) {
 		s = t33_awb_slot(o->spec[i].reg);
 		if (s >= 0)
