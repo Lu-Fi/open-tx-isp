@@ -234,6 +234,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   callbacks (`sensor_ctrl` words 23 and 32) still go through the checked `L_dispatch`.
 - `fix_point_div_32` (0xc390) is readable too (the Q-format divide used by AE, AWB and anti-flicker; 52 lines become
   20, still out of line and O2). Oracle: quotient and the shifted-out high word against the vendor code.
+## 2026-12-22: T23 dead lifted code removed, round 4 (openimp #539)
+
+- 372 functions of `driver/t23/tx_isp_t23_core.c` (13372 lines) had no caller in any build variant, mostly the HLIL
+  copies of the AE0 / ADR / defog chains that run from the OEM lifts instead. Removed; list with stock addresses in
+  `driver/t23/audit/removed_dead_1222.tsv`, method in `driver/t23/README.md`. No code change in any kept function
+  (layout-pinned compare SAME); no device test needed.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
