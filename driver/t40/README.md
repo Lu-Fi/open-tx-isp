@@ -1085,3 +1085,8 @@ The sensor i2c client follows the vendor `subdev_sensor_ops_ioctl` (0x181d0): RE
 0x80645406 unregisters it, a failed register unregisters it, the same sensor reuses it. Beyond vendor
 (user OK 2026-12-13, docs/BEYOND_VENDOR.md): another sensor replaces the one client, refused while a
 stream runs.
+
+- 2026-12-21, openimp #539: 10 more dead functions (1319 lines; `private_vfs_write`, `private_simple_strtoull`, `isp_vic_cmd_set`,
+  `video_input_cmd_set`, `isp_csi_show`, `tisp_ae_main_s_max_again`, `tisp_ae_sec_s_max_again`, `system_reg_write_af`, `lce_compress_data`, `tiziano_adr_hardpars_ctl`) that no variant
+  reaches and no vendor caller live in our build calls (class b is kept, see openimp #1568).  Rows in `audit/removed_unreachable.tsv` (class
+  `dead-1221`); restore from git history.

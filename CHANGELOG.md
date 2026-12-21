@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-21: T40 dead-code removal (openimp #539)
+
+- `driver/t40/tx_isp_t40_recovered.c`: removes 10 T40 functions (1319 lines; list `driver/t40/audit/removed_unreachable.tsv`,
+  class `dead-1221`) that no build variant reaches and whose vendor callers are not live in our build; the other dead candidates (livecount: 308)
+  stay because a live function still references them (compiled-out branches) or a live vendor caller exists (class b).
+  Proof: layout-pinned compare vs origin/next cb9a4ce54 (default and all-options build): no function body changed (remaining
+  DIFFs are .bss/.rodata offsets of the same symbols and GCC clone names), no new undefined symbols. Guards adapted
+  (`check_t40_lift_fixes.sh`, `check_t40_printf_1146.sh`, `check_t40_wrappers_1525.sh`).
+
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
 - The open T40 driver never ran the stock AF set-up: `tisp_af_main_init` (from `tisp_main_init` when tparams_status
