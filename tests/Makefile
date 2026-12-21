@@ -4789,3 +4789,10 @@ ORACLES += t40_gapfix_1848_oracle
 .PHONY: t40_gapfix_1848_oracle
 t40_gapfix_1848_oracle:
 	sh ./t40_gapfix_1848_oracle.sh
+
+# openimp #539: T40/T41 isp_mbus_to_bayer, T40 ispvic_frame_channel_s_stream vs the vendor kos
+CHECK_TARGETS += t4x_delift_539d_oracle
+ORACLES += t4x_delift_539d_oracle
+.PHONY: t4x_delift_539d_oracle
+t4x_delift_539d_oracle:
+	sh ./t4x_delift_539d_oracle.sh
