@@ -17,6 +17,11 @@
 int ae_speed, ae_speed_run;
 unsigned int ae_speed_custom[5];
 struct tx_isp_ae_speed_state ae_speed_st;
+/* openimp #1573: hook state of the current ae0_tune2 that lives outside the extracted region (#1156 / #1158 / #1161;
+ * zero = the hooks off, as the driver default) */
+int ae_flicker_auto_run;
+struct tx_isp_ae_speed_guard ae_speed_guard;
+uint32_t ae_speed_raw_luma, ev0_cache[16], EffectFrame;
 
 #define KERN_INFO ""
 int printk(const char *fmt, ...);
@@ -52,6 +57,10 @@ uint32_t ae_scene_wmean, ae_scene_total, ae_hist_bright_sum, ae_hist_dark_sum;
 unsigned int ae_fifo_depth_override;
 int32_t ae0_wm2_ratios[2];
 int isp_ae_log;
+
+/* review 2 S3 (#1160): ae0_tune2 turns interrupts off around the ae_speed apply (single-threaded oracle: no-ops) */
+#define local_irq_save(f) ((f) = 0)
+#define local_irq_restore(f) ((void)(f))
 
 #include "t31_extract.h"
 

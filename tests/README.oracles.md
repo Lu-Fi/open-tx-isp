@@ -227,6 +227,10 @@ unchanged-EV skip, call order, `ev_last`; #532) and `t31_binoracle_bcshtr` (`tis
 (`tiziano_ct_ccm_interpolation`, `tiziano_ct_bcsh_interpolation`; same header) and `t31_binoracle_bcshup`
 (`tiziano_bcsh_update`; `driver/t31/tx_isp_t31_bcshup.h`). Vendor static locals are named with their suffix
 (`cm_ev.31983`). A mutation line is split at `|`: mutation text must not contain `|`, and one VEC line holds one vector.
+`t31_oracle_build_check` (plain `make check`, openimp #1573) builds every block with `BUILD_ONLY=1` against the
+current `driver/t31` and checks that its mutation texts still exist, so a driver edit that rots a hand oracle fails at
+once. Two T31 vendor builds are in use (86b9235f in `audit/delift/vendor-ko`, stock b5ba5fa8 in `oracle_env.sh`): name a
+duplicate vendor local as `UNIQUE_SYM+OFF`, never `NAME@addr` (run.sh refuses that).
 
 ## Nightly oracle runs and T21 (openimp #539 step 5)
 

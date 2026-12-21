@@ -56,6 +56,10 @@ unsigned int ae_fifo_depth_override;
 int32_t ae0_wm2_ratios[2];
 int isp_ae_log;
 
+/* review 2 S3 (#1160): ae0_tune2 turns interrupts off around the ae_speed apply (single-threaded oracle: no-ops) */
+#define local_irq_save(f) ((f) = 0)
+#define local_irq_restore(f) ((void)(f))
+
 #include "t31_extract.h"
 
 int bo_ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target, uint32_t *it, uint32_t *ag, uint32_t *dg)
