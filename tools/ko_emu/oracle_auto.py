@@ -199,7 +199,7 @@ def main():
     ap.add_argument('--check-soc', dest='check_soc', default='/mnt/NVMe/git/scratch-clones/session-110bf918/deepcode/check-soc.sh')
     ap.add_argument('--n', type=int, default=600); ap.add_argument('--mut', type=int, default=4); ap.add_argument('--jobs', type=int, default=12)
     ap.add_argument('--max-insns', dest='max_insns', type=int, default=0, help='per-call instruction budget (wait loops of a channel state)')
-    ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173)')
+    ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173); default tools/ko_emu/hand_<soc> if present, none = off')
     ap.add_argument('--headers', action='store_true', help='also the functions of the headers / shared .c files this unit owns '
                     '(t3x_alias.header_owner: first unit that includes them; openimp #1453); with --fncache they are keyed through '
                     'the unit\'s #includes')
@@ -213,6 +213,12 @@ def main():
                     'in batches of N (cache saved after each batch); 0 = one batch')
     ap.add_argument('--no-keep-static', dest='keep_static', action='store_false', help='plain unit flags (no -fkeep-static-functions)')
     a = ap.parse_args()
+    # committed hand specs (tools/ko_emu/hand_<soc>/FUNC.spec) take precedence over the generated spec by default, so the
+    # nightly and the merge-time oracle prove the same state as the worker (openimp #1632); --hand none disables them
+    if a.hand == 'none':
+        a.hand = ''
+    elif not a.hand and os.path.isdir(os.path.join(HERE, 'hand_' + a.soc)):
+        a.hand = os.path.join(HERE, 'hand_' + a.soc)
     os.makedirs(a.work, exist_ok=True)
     src = '%s/driver/%s/%s.c' % (a.tree, a.soc, a.unit)
     rows = [r for r in csv.DictReader(open(a.inventory), delimiter='\t') if r['file'].endswith('/%s.c' % a.unit)]
@@ -441,7 +447,7 @@ def main():
                     r[1] = 'WEAK'; r[7] += ' all cases fault (prefix only): not booked'
                 # hand specs (#1173): a state spec that drives < 1/4 of the vendor branches both ways is a spec fault (e.g. a
                 # byte flag packed at the wrong end of its word), not a proof
-                if a.hand and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
+                if a.hand and os.path.exists('%s/%s.spec' % (a.hand, r[0])) and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
                     r[1] = 'WEAK'; r[7] = (r[7] + ' low-coverage').strip()
         # lifted (status machine) functions (Fable review 2026-12-13, #1291): equality plus one dead mutant is not enough for
         # code nobody has read; PROVEN needs >= 50 % of the vendor branch directions seen, >= 50 % non-faulting cases and at

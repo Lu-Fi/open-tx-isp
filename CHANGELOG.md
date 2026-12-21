@@ -62,11 +62,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `>> 6` of the distance where stock uses an arithmetic shift (`sra`). All three now follow the vendor.
 - A zero-size block (width < 9 or height < 5) no longer counts as an allocation failure; stock runs on with empty
   loops. The NULL check of a non-empty `private_vmalloc` stays (stock dereferences NULL there; safety guard on an
-  oops-only path; beyond vendor, pending the user's OK). Oracle: hand spec `tools/ko_emu/hand_t23/` (vmalloc
+  oops-only path; beyond vendor, user OK 2026-12-21, docs/BEYOND_VENDOR.md). Oracle: hand spec `tools/ko_emu/hand_t23/` (vmalloc
   returns a block) PROVEN: 300 cases, 0 mismatches, 48/48 branch directions; the old code mismatches it ((0,0) -> -22, cent
   tables wrong when `defog_rgbra_list[1]` != 100). Host only, init path.
 - specgen: kernel callees declared only in kernel headers (vmalloc, vfree, kfree, kmalloc ...) get their real
   arity in CALLS, so stale argument registers are no longer compared (vmalloc was logged with a garbage $a1).
+- oracle_auto: committed hand specs `tools/ko_emu/hand_<soc>/FUNC.spec` are used by default (nightly and merge-time
+  oracle prove the worker's state; `--hand none` turns them off); the hand-spec low-coverage rule applies only to
+  functions that have a hand spec.
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
