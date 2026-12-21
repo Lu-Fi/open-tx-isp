@@ -8617,163 +8617,54 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003708 origin=fragment_seed original=vic_mdma_enable */
-int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
+int64_t vic_mdma_enable(uintptr_t vic, uint32_t index, uint32_t unused, uint32_t wdr, uint32_t buf_num, uint32_t buf_phys, uint32_t fmt_arg)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uintptr_t *t5 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* openimp #1658: buf_num / buf_phys / fmt_arg are the vendor's stack arguments (16/20/24(sp), ko 0x3750..0x375c);
+     * the lift read them as zeroed locals.  Same register program as the T40 twin, without the per-input window. */
+    uintptr_t slot = vic + index * 96;                      /* per-input geometry, 96-byte stride */
+    uint32_t width = *(uint32_t *)(slot + 0x114), height = *(uint32_t *)(slot + 0x118);
+    uint32_t fmt = (uint8_t)fmt_arg, num = buf_num, pa = buf_phys;
+    uint32_t line = fmt == 7 ? width : width << 1;
+    uint32_t p = line * height;                             /* one plane */
+    volatile uint32_t *r = (volatile uint32_t *)*(uintptr_t *)(vic + 0xe8);
 
-    v0 = 96;
-    a2 = a1 * (uintptr_t)v0;
-
-    t1 = local_18;
-    t2 = 7;
-    v1 = local_10;
-    t4 = local_14;
-    v0 = a2 + a0;
-    a2 = *(uint32_t *)((char *)v0 + 276);
-    t0 = *(uint32_t *)((char *)v0 + 280);
-
-    v0 = a2 * t0;
-    if (LIFT_LIKELY(t1 != t2)) {
-
-        a2 = a2 << 1;
-        v0 = t0 * a2;
-
+    (void)unused;
+    vic_mdma_ch0_set_buff_index = 4;
+    vic_mdma_ch1_set_buff_index = 4;
+    vic_mdma_bypass_onoff = 1;
+    vic_mdma_ch0_sub_get_num = num;
+    if (wdr)
+        vic_mdma_ch1_sub_get_num = num;
+    r[0x308 / 4] = 1;
+    r[0x304 / 4] = width << 16 | height;
+    r[0x310 / 4] = line;
+    r[0x314 / 4] = line;
+    r[0x318 / 4] = pa;
+    if (wdr) {                                              /* WDR: ch0 even planes, ch1 odd planes */
+        r[0x31c / 4] = pa + 2 * p;
+        r[0x320 / 4] = pa + 4 * p;
+        r[0x324 / 4] = pa + 6 * p;
+        r[0x328 / 4] = pa + 8 * p;
+    } else {
+        r[0x31c / 4] = pa + p;
+        r[0x320 / 4] = pa + 2 * p;
+        r[0x324 / 4] = pa + 3 * p;
+        r[0x328 / 4] = pa + 4 * p;
     }
-    t0 = 4;
-    t2 = (uint32_t *)&vic_mdma_ch0_set_buff_index;
-
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch0_set_buff_index)) = t0;
-    t2 = (uint32_t *)&vic_mdma_ch1_set_buff_index;
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_set_buff_index)) = t0;
-    t0 = (uintptr_t)&vic_mdma_bypass_onoff;
-    t2 = 1;
-    *(uint32_t *)((char *)((char *)&vic_mdma_bypass_onoff)) = t2;
-    t0 = (uintptr_t)&vic_mdma_ch0_sub_get_num;
-
-    *(uint32_t *)((char *)t0 + 0) = v1;
-    if (LIFT_LIKELY(a3 != 0)) {
-
-        t0 = (uintptr_t)&vic_mdma_ch1_sub_get_num;
-
-        *(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num)) = v1;
-
+    r[0x340 / 4] = pa + p;
+    r[0x344 / 4] = pa + 3 * p;
+    r[0x348 / 4] = pa + 5 * p;
+    r[0x34c / 4] = pa + 7 * p;
+    r[0x350 / 4] = pa + 9 * p;
+    if (fmt == 7) {
+        r[0x32c / 4] = pa + p;
+        r[0x330 / 4] = pa + 3 * p;
+        r[0x334 / 4] = pa + 5 * p;
+        r[0x338 / 4] = pa + 7 * p;
+        r[0x33c / 4] = pa + 9 * p;
     }
-    t0 = *(uint32_t *)((char *)a0 + 232);
-    t2 = 1;
-    *(uint32_t *)((char *)t0 + 776) = t2;
-    t0 = 96;
-    t2 = a1 * t0;
-    t0 = (uintptr_t)t2 + a0; /* #1264: t2 is a pointer type, "t2 + a0" scaled a0 by 4 (oops in snapraw with a pool) */
-    a1 = *(uint32_t *)((char *)t0 + 276);
-    t0 = *(uint32_t *)((char *)t0 + 280);
-    t2 = (uintptr_t)v0 + (uintptr_t)t4;
-    a1 = a1 << 16;
-    a1 = a1 | t0;
-    t0 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)t0 + 772) = a1;
-    a1 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a1 + 784) = a2;
-    a1 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a1 + 788) = a2;
-    t5 = *(uint32_t *)((char *)a0 + 232);
-    a2 = (uintptr_t)v0 + (uintptr_t)t2;
-    t0 = v0 + a2;
-    a1 = (uintptr_t)v0 << 1;
-    t3 = v0 + t0;
-    *(uint32_t *)((char *)t5 + 792) = t4;
-
-    if (a3 == 0) { goto vic_mdma_enable0x180; }
-
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 796) = a2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 800) = t3;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    a2 = a1 + (uintptr_t)t3;
-    *(uint32_t *)((char *)a3 + 804) = a2;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    a2 = a2 + a1;
-    *(uint32_t *)((char *)a3 + 808) = a2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-
-vic_mdma_enable0xf8:
-    v0 = (uintptr_t)v0 + (uintptr_t)t3;
-
-    *(uint32_t *)((char *)a2 + 832) = t2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 836) = t0;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 840) = v0;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    a2 = v0 + a1;
-    a1 = a2 + a1;
-    *(uint32_t *)((char *)a3 + 844) = a2;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 848) = a1;
-    a3 = 7;
-
-    if (LIFT_LIKELY(t1 == a3)) {
-
-        a3 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)a3 + 812) = t2;
-        a3 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)a3 + 816) = t0;
-        a3 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)a3 + 820) = v0;
-        v0 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)v0 + 824) = a2;
-        v0 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)v0 + 828) = a1;
-
-    }
-    v0 = v1 < 8;
-
-    a0 = *(uint32_t *)((char *)(a0) + 232);
-    if (v0 != 0) { goto vic_mdma_enable0x1a8; }
-
-    v1 = 0x80080020;
-
-vic_mdma_enable0x170:
-    v1 = (uintptr_t)v1 | (uintptr_t)t1;
-
-    *(uint32_t *)((char *)a0 + 768) = v1;
-
-    return (int64_t)v0;
-
-    /* asm: 3884:	00000000 	nop */
-
-vic_mdma_enable0x180:
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 796) = t2;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 800) = a2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 804) = t0;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 808) = t3;
-
-    a2 = *(uint32_t *)((char *)(a0) + 232);
-    goto vic_mdma_enable0xf8;
-
-vic_mdma_enable0x1a8:
-    v0 = 2147483648;
-    v1 = (uintptr_t)v1 << 16;
-    v0 = v0 + 32;
-
-    v1 = (uintptr_t)v1 | (uintptr_t)v0;
-    goto vic_mdma_enable0x170;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    r[0x300 / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000038c4 origin=fragment_seed original=isp_vic_cmd_set */
@@ -44196,608 +44087,31 @@ int32_t ispcore_frame_channel_streamon(void *chan)
 #line 164899
 int64_t isp_mbus_to_bayer_isra_1(uintptr_t a0, uint32_t a1, uint32_t a2)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    static const uint8_t bayer_order[4] = { 1, 3, 2, 0 };
+    static const uint8_t bayer_order[4] = { 1, 3, 2, 0 };   /* BGGR, GBRG, GRBG, RGGB */
     const uint32_t mbus_code = *(const uint32_t *)a0;
+    uint32_t offset;
 
     (void)a1;
     (void)a2;
 
-    /* The generated branch recovery returns the raw enum offset for the
-     * ordinary Bayer formats.  H20250310a encodes the sample depth in bits
-     * 16..17 and maps each Bayer quartet through { BGGR=1, GBRG=3,
-     * GRBG=2, RGGB=0 }.  In particular OS04D10's SBGGR10 (0x5204) must
-     * become 0x10001, not 4; the latter incorrectly selects TISP's DEIR
-     * path and produces a flat, chroma-less frame. */
+    /* H20250310a: sample depth in bits 16..17, colour order in bits 0..4.  The plain Bayer quartets map
+     * through bayer_order; e.g. OS04D10's SBGGR10 (0x5204) must become 0x10001, not 4 (4 selects TISP's
+     * DEIR path and gives a flat, chroma-less frame). */
     if (mbus_code >= 0x5200 && mbus_code < 0x5214) {
-        uint32_t offset = mbus_code - 0x5200;
-
+        offset = mbus_code - 0x5200;
         return ((offset >> 2) << 16) | bayer_order[offset & 3];
     }
-#endif
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t v0 = 0;
-    uint32_t *v1 = 0;
-
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: MemoryAccess */
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v1 = v0 < 21000;
-
-    /* fragment 2: Branch */
-    s0 = a0;
-    if (v1 == 0) { goto isp_mbus_to_bayer_isra_10x94; }
-
-    /* fragment 3: Arithmetic */
-    v1 = v0 < 20996;
-
-    /* fragment 4: Branch */
-    int _bc_v1_4 = v1 == 0;
-    v1 = v0 < 20740;
-    if (_bc_v1_4) { goto isp_mbus_to_bayer_isra_10xc4; }
-
-    /* fragment 5: Branch */
-    int _bc_v1_5 = v1 == 0;
-    v1 = v0 < 20736;
-    if (_bc_v1_5) { goto isp_mbus_to_bayer_isra_10x80; }
-
-    /* fragment 6: Branch */
-    int _bc_v1_6 = v1 == 0;
-    v1 = (uintptr_t)v0 - 20480;
-    if (_bc_v1_6) { goto isp_mbus_to_bayer_isra_10x168; }
-
-    /* fragment 7: Arithmetic */
-    v1 = v1 < 4;
-
-    /* fragment 8: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x168; }
-
-isp_mbus_to_bayer_isra_10x44:
-    /* fragment 9: CallSetup */
-    local_18 = v0;
-    local_14 = 819;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC24)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_184, t41_pf_183, 819, t41_pf_183, 819, (uintptr_t)local_18); }); /* jalr target resolved by relocation */
-
-    /* fragment 10: Branch */
-    v0 = -1;
-    goto isp_mbus_to_bayer_isra_10xc8;
-
-isp_mbus_to_bayer_isra_10x80:
-    /* fragment 11: Arithmetic */
-    v1 = v0 < 20992;
-
-    /* fragment 12: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x44; }
-
-isp_mbus_to_bayer_isra_10x8c:
-    /* fragment 13: Branch */
-    v0 = 0;
-    goto isp_mbus_to_bayer_isra_10xc8;
-
-isp_mbus_to_bayer_isra_10x94:
-    /* fragment 14: Arithmetic */
-    v1 = v0 < 21264;
-
-    /* fragment 15: Branch */
-    int _bc_v1_15 = v1 == 0;
-    v1 = v0 < 21280;
-    if (_bc_v1_15) { goto isp_mbus_to_bayer_isra_10xbc; }
-
-    /* fragment 16: Arithmetic */
-    v1 = v0 < 21248;
-
-    /* fragment 17: Branch */
-    int _bc_v1_17 = v1 == 0;
-    v1 = v0 < 21004;
-    if (_bc_v1_17) { goto isp_mbus_to_bayer_isra_10x8c; }
-
-isp_mbus_to_bayer_isra_10xac:
-    /* fragment 18: Branch */
-    if (v1 == 0) { goto isp_mbus_to_bayer_isra_10x44; }
-
-    /* fragment 19: Branch */
-    v0 = 131072;
-    goto isp_mbus_to_bayer_isra_10xc8;
-
-isp_mbus_to_bayer_isra_10xbc:
-    /* fragment 20: Branch */
-    int _bc_v1_20 = v1 == 0;
-    v1 = v0 < 21296;
-    if (_bc_v1_20) { goto isp_mbus_to_bayer_isra_10xac; }
-
-isp_mbus_to_bayer_isra_10xc4:
-    /* fragment 21: Arithmetic */
-    v0 = 65536;
-
-isp_mbus_to_bayer_isra_10xc8:
-    /* fragment 22: MemoryAccess */
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    a0 = 21263;
-
-    /* fragment 23: Branch */
-    int _bc_v1_23 = v1 == a0;
-    a0 = v1 < 21264;
-    if (_bc_v1_23) { goto isp_mbus_to_bayer_isra_10x3b4; }
-
-    /* fragment 24: Branch */
-    int _bc_a0_24 = a0 == 0;
-    a0 = 21279;
-    if (_bc_a0_24) { goto isp_mbus_to_bayer_isra_10x28c; }
-
-    /* fragment 25: Arithmetic */
-    a0 = 21003;
-
-    /* fragment 26: Branch */
-    int _bc_v1_26 = v1 == a0;
-    a0 = v1 < 21004;
-    if (_bc_v1_26) { goto isp_mbus_to_bayer_isra_10x18c; }
-
-    /* fragment 27: Branch */
-    int _bc_a0_27 = a0 == 0;
-    a0 = 21255;
-    if (_bc_a0_27) { goto isp_mbus_to_bayer_isra_10x1dc; }
-
-    /* fragment 28: Arithmetic */
-    a0 = 20995;
-
-    /* fragment 29: Branch */
-    int _bc_v1_29 = v1 == a0;
-    a0 = v1 < 20996;
-    if (_bc_v1_29) { goto isp_mbus_to_bayer_isra_10x18c; }
-
-    /* fragment 30: Branch */
-    int _bc_a0_30 = a0 == 0;
-    a0 = 20999;
-    if (_bc_a0_30) { goto isp_mbus_to_bayer_isra_10x19c; }
-
-    /* fragment 31: Arithmetic */
-    a0 = v1 < 20740;
-
-    /* fragment 32: Branch */
-    int _bc_a0_32 = a0 == 0;
-    a0 = 20993;
-    if (_bc_a0_32) { goto isp_mbus_to_bayer_isra_10x170; }
-
-    /* fragment 33: Arithmetic */
-    a0 = v1 < 20736;
-
-    /* fragment 34: Branch */
-    int _bc_a0_34 = a0 == 0;
-    a0 = (uintptr_t)v1 - 20480;
-    if (_bc_a0_34) { goto isp_mbus_to_bayer_isra_10x18c; }
-
-    /* fragment 35: Arithmetic */
-    a0 = a0 < 4;
-
-    /* fragment 36: Branch */
-    if (a0 != 0) { goto isp_mbus_to_bayer_isra_10x190; }
-
-isp_mbus_to_bayer_isra_10x12c:
-    /* fragment 37: CallSetup */
-    local_14 = 937;
-    local_18 = v1;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC24)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_184, t41_pf_183, 937, t41_pf_183, 937, (uintptr_t)local_18); }); /* jalr target resolved by relocation */
-
-    /* fragment 38: Branch */
-    v0 = -1;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x168:
-    /* fragment 39: Branch */
-    v0 = 196608;
-    goto isp_mbus_to_bayer_isra_10xc8;
-
-isp_mbus_to_bayer_isra_10x170:
-    /* fragment 40: Branch */
-    int _bc_v1_40 = v1 == a0;
-    a0 = v1 < 20994;
-    if (_bc_v1_40) { goto isp_mbus_to_bayer_isra_10x3bc; }
-
-    /* fragment 41: Branch */
-    int _bc_a0_41 = a0 == 0;
-    a0 = 20992;
-    if (_bc_a0_41) { goto isp_mbus_to_bayer_isra_10x1c0; }
-
-    /* fragment 42: Branch */
-    if (v1 != a0) { goto isp_mbus_to_bayer_isra_10x12c; }
-
-isp_mbus_to_bayer_isra_10x188:
-    /* fragment 43: Arithmetic */
-    v0 = (uintptr_t)v0 + 1;
-
-isp_mbus_to_bayer_isra_10x18c:
-    /* fragment 44: Epilogue */
-    /* function epilogue: restore registers and return */
-    return (int64_t)v0;
-
-isp_mbus_to_bayer_isra_10x190:
-    /* fragment 45: Epilogue */
-    /* function epilogue: restore registers and return */
-    return (int64_t)v0;
-
-isp_mbus_to_bayer_isra_10x19c:
-    /* fragment 46: Branch */
-    int _bc_v1_46 = v1 == a0;
-    a0 = v1 < 21000;
-    if (_bc_v1_46) { goto isp_mbus_to_bayer_isra_10x18c; }
-
-    /* fragment 47: Branch */
-    int _bc_a0_47 = a0 == 0;
-    a0 = 20997;
-    if (_bc_a0_47) { goto isp_mbus_to_bayer_isra_10x1c8; }
-
-    /* fragment 48: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3bc; }
-
-    /* fragment 49: Arithmetic */
-    v1 = v1 < 20998;
-
-isp_mbus_to_bayer_isra_10x1b8:
-    /* fragment 50: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x188; }
-
-isp_mbus_to_bayer_isra_10x1c0:
-    /* fragment 51: Branch */
-    v0 = v0 + 2;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x1c8:
-    /* fragment 52: Arithmetic */
-    a0 = 21001;
-
-    /* fragment 53: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3bc; }
-
-    /* fragment 54: Branch */
-    v1 = v1 < 21002;
-    goto isp_mbus_to_bayer_isra_10x1b8;
-
-isp_mbus_to_bayer_isra_10x1dc:
-    /* fragment 55: Branch */
-    int _bc_v1_55 = v1 == a0;
-    a0 = v1 < 21256;
-    if (_bc_v1_55) { goto isp_mbus_to_bayer_isra_10x3e4; }
-
-    /* fragment 56: Branch */
-    int _bc_a0_56 = a0 == 0;
-    a0 = 21251;
-    if (_bc_a0_56) { goto isp_mbus_to_bayer_isra_10x23c; }
-
-    /* fragment 57: Branch */
-    int _bc_v1_57 = v1 == a0;
-    a0 = v1 < 21252;
-    if (_bc_v1_57) { goto isp_mbus_to_bayer_isra_10x3cc; }
-
-    /* fragment 58: Branch */
-    int _bc_a0_58 = a0 == 0;
-    a0 = 21249;
-    if (_bc_a0_58) { goto isp_mbus_to_bayer_isra_10x21c; }
-
-    /* fragment 59: Branch */
-    int _bc_v1_59 = v1 == a0;
-    a0 = v1 < 21250;
-    if (_bc_v1_59) { goto isp_mbus_to_bayer_isra_10x3c4; }
-
-    /* fragment 60: Branch */
-    int _bc_a0_60 = a0 == 0;
-    a0 = 21248;
-    if (_bc_a0_60) { goto isp_mbus_to_bayer_isra_10x2d4; }
-
-    /* fragment 61: Branch */
-    if (v1 != a0) { goto isp_mbus_to_bayer_isra_10x12c; }
-
-isp_mbus_to_bayer_isra_10x214:
-    /* fragment 62: Branch */
-    v0 = v0 + 4;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x21c:
-    /* fragment 63: Arithmetic */
-    a0 = 21253;
-
-    /* fragment 64: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3dc; }
-
-    /* fragment 65: Arithmetic */
-    v1 = v1 < 21254;
-
-isp_mbus_to_bayer_isra_10x22c:
-    /* fragment 66: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x3d4; }
-
-    /* fragment 67: Branch */
-    v0 = v0 + 10;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x23c:
-    /* fragment 68: Arithmetic */
-    a0 = 21259;
-
-    /* fragment 69: Branch */
-    int _bc_v1_69 = v1 == a0;
-    a0 = v1 < 21260;
-    if (_bc_v1_69) { goto isp_mbus_to_bayer_isra_10x3fc; }
-
-    /* fragment 70: Branch */
-    int _bc_a0_70 = a0 == 0;
-    a0 = 21257;
-    if (_bc_a0_70) { goto isp_mbus_to_bayer_isra_10x26c; }
-
-    /* fragment 71: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3f4; }
-
-    /* fragment 72: Arithmetic */
-    v1 = v1 < 21258;
-
-isp_mbus_to_bayer_isra_10x25c:
-    /* fragment 73: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x3ec; }
-
-    /* fragment 74: Branch */
-    v0 = v0 + 14;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x26c:
-    /* fragment 75: Arithmetic */
-    a0 = 21261;
-
-    /* fragment 76: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x40c; }
-
-    /* fragment 77: Arithmetic */
-    v1 = v1 < 21262;
-
-isp_mbus_to_bayer_isra_10x27c:
-    /* fragment 78: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x404; }
-
-isp_mbus_to_bayer_isra_10x284:
-    /* fragment 79: Branch */
-    v0 = v0 + 18;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x28c:
-    /* fragment 80: Branch */
-    int _bc_v1_80 = v1 == a0;
-    a0 = v1 < 21280;
-    if (_bc_v1_80) { goto isp_mbus_to_bayer_isra_10x3b4; }
-
-    /* fragment 81: Branch */
-    int _bc_a0_81 = a0 == 0;
-    a0 = 21287;
-    if (_bc_a0_81) { goto isp_mbus_to_bayer_isra_10x328; }
-
-    /* fragment 82: Arithmetic */
-    a0 = 21271;
-
-    /* fragment 83: Branch */
-    int _bc_v1_83 = v1 == a0;
-    a0 = v1 < 21272;
-    if (_bc_v1_83) { goto isp_mbus_to_bayer_isra_10x3e4; }
-
-    /* fragment 84: Branch */
-    int _bc_a0_84 = a0 == 0;
-    a0 = 21267;
-    if (_bc_a0_84) { goto isp_mbus_to_bayer_isra_10x2f0; }
-
-    /* fragment 85: Branch */
-    int _bc_v1_85 = v1 == a0;
-    a0 = v1 < 21268;
-    if (_bc_v1_85) { goto isp_mbus_to_bayer_isra_10x3cc; }
-
-    /* fragment 86: Branch */
-    int _bc_a0_86 = a0 == 0;
-    a0 = 21265;
-    if (_bc_a0_86) { goto isp_mbus_to_bayer_isra_10x2dc; }
-
-    /* fragment 87: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3c4; }
-
-    /* fragment 88: Arithmetic */
-    v1 = v1 < 21266;
-
-isp_mbus_to_bayer_isra_10x2cc:
-    /* fragment 89: Branch */
-    if (v1 != 0) { goto isp_mbus_to_bayer_isra_10x214; }
-
-isp_mbus_to_bayer_isra_10x2d4:
-    /* fragment 90: Branch */
-    v0 = v0 + 6;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x2dc:
-    /* fragment 91: Arithmetic */
-    a0 = 21269;
-
-    /* fragment 92: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3dc; }
-
-    /* fragment 93: Branch */
-    v1 = v1 < 21270;
-    goto isp_mbus_to_bayer_isra_10x22c;
-
-isp_mbus_to_bayer_isra_10x2f0:
-    /* fragment 94: Arithmetic */
-    a0 = 21275;
-
-    /* fragment 95: Branch */
-    int _bc_v1_95 = v1 == a0;
-    a0 = v1 < 21276;
-    if (_bc_v1_95) { goto isp_mbus_to_bayer_isra_10x3fc; }
-
-    /* fragment 96: Branch */
-    int _bc_a0_96 = a0 == 0;
-    a0 = 21273;
-    if (LIFT_LIKELY(!_bc_a0_96)) {
-
-        /* fragment 97: Branch */
-        if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3f4; }
-
-        /* fragment 98: Branch */
-        v1 = v1 < 21274;
-        goto isp_mbus_to_bayer_isra_10x25c;
-
+    /* 16 special patterns (orders 4..19) at 8 / 10 / 12 bit */
+    if (mbus_code >= 0x5300 && mbus_code < 0x5330) {
+        offset = mbus_code - 0x5300;
+        return ((offset >> 4) << 16) | (4 + (offset & 15));
     }
-    /* fragment 99: Arithmetic */
-    a0 = 21277;
-
-    /* fragment 100: Branch */
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x40c; }
-
-    /* fragment 101: Branch */
-    v1 = v1 < 21278;
-    goto isp_mbus_to_bayer_isra_10x27c;
-
-isp_mbus_to_bayer_isra_10x328:
-    /* fragment 102: Branch */
-    int _bc_v1_102 = v1 == a0;
-    a0 = v1 < 21288;
-    if (_bc_v1_102) { goto isp_mbus_to_bayer_isra_10x3e4; }
-
-    /* fragment 103: Branch */
-    int _bc_a0_103 = a0 == 0;
-    a0 = 21291;
-    if (LIFT_LIKELY(!_bc_a0_103)) {
-
-        /* fragment 104: Arithmetic */
-        a0 = 21283;
-
-        /* fragment 105: Branch */
-        int _bc_v1_105 = v1 == a0;
-        a0 = v1 < 21284;
-        if (_bc_v1_105) { goto isp_mbus_to_bayer_isra_10x3cc; }
-
-        /* fragment 106: Branch */
-        int _bc_a0_106 = a0 == 0;
-        a0 = 21281;
-        if (LIFT_LIKELY(!_bc_a0_106)) {
-
-            /* fragment 107: Branch */
-            if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3c4; }
-
-            /* fragment 108: Branch */
-            v1 = v1 < 21282;
-            goto isp_mbus_to_bayer_isra_10x2cc;
-
-        }
-        /* fragment 109: Arithmetic */
-        a0 = 21285;
-
-        /* fragment 110: Branch */
-        if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3dc; }
-
-        /* fragment 111: Branch */
-        v1 = v1 < 21286;
-        goto isp_mbus_to_bayer_isra_10x22c;
-
-    }
-    /* fragment 112: Branch */
-    int _bc_v1_112 = v1 == a0;
-    a0 = v1 < 21292;
-    if (_bc_v1_112) { goto isp_mbus_to_bayer_isra_10x3fc; }
-
-    /* fragment 113: Branch */
-    int _bc_a0_113 = a0 == 0;
-    a0 = 21293;
-    if (LIFT_LIKELY(!_bc_a0_113)) {
-
-        /* fragment 114: Arithmetic */
-        a0 = 21289;
-
-        /* fragment 115: Branch */
-        if (v1 == a0) { goto isp_mbus_to_bayer_isra_10x3f4; }
-
-        /* fragment 116: Branch */
-        v1 = v1 < 21290;
-        goto isp_mbus_to_bayer_isra_10x25c;
-
-    }
-    /* fragment 117: Branch */
-    int _bc_v1_117 = v1 == a0;
-    a0 = v1 < 21293;
-    if (_bc_v1_117) { goto isp_mbus_to_bayer_isra_10x40c; }
-
-    /* fragment 118: Branch */
-    int _bc_a0_118 = a0 != 0;
-    a0 = 21294;
-    if (_bc_a0_118) { goto isp_mbus_to_bayer_isra_10x404; }
-
-    /* fragment 119: Branch */
-    int _bc_v1_119 = v1 == a0;
-    a0 = 21295;
-    if (_bc_v1_119) { goto isp_mbus_to_bayer_isra_10x284; }
-
-    /* fragment 120: Branch */
-    if (v1 != a0) { goto isp_mbus_to_bayer_isra_10x12c; }
-
-isp_mbus_to_bayer_isra_10x3b4:
-    /* fragment 121: Branch */
-    v0 = v0 + 19;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3bc:
-    /* fragment 122: Branch */
-    v0 = v0 + 3;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3c4:
-    /* fragment 123: Branch */
-    v0 = v0 + 5;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3cc:
-    /* fragment 124: Branch */
-    v0 = v0 + 7;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3d4:
-    /* fragment 125: Branch */
-    v0 = v0 + 8;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3dc:
-    /* fragment 126: Branch */
-    v0 = v0 + 9;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3e4:
-    /* fragment 127: Branch */
-    v0 = v0 + 11;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3ec:
-    /* fragment 128: Branch */
-    v0 = v0 + 12;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3f4:
-    /* fragment 129: Branch */
-    v0 = v0 + 13;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x3fc:
-    /* fragment 130: Branch */
-    v0 = v0 + 15;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x404:
-    /* fragment 131: Branch */
-    v0 = v0 + 16;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-isp_mbus_to_bayer_isra_10x40c:
-    /* fragment 132: Branch */
-    v0 = v0 + 17;
-    goto isp_mbus_to_bayer_isra_10x18c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if ((mbus_code >= 0x5000 && mbus_code < 0x5004) || (mbus_code >= 0x5100 && mbus_code < 0x5104))
+        return 0x30000;
+    /* vendor: one message from the depth switch (line 819), one from the order switch (line 937) */
+    isp_printf(2, t41_pf_184, t41_pf_183, 819, t41_pf_183, 819, mbus_code);
+    isp_printf(2, t41_pf_184, t41_pf_183, 937, t41_pf_183, 937, mbus_code);
+    return (uint32_t)-1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000070ad8 origin=fragment_seed original=ispcore_frame_channel_s_fmt.isra.2 */
