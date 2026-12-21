@@ -711,6 +711,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `tests/t3x_alias_1453_check.py` part 1b (rule samples incl. near misses, own-SoC claim) and new frozen rows;
   five rule mutants fail it. Tooling only, no driver change.
 
+- The lifted `tisp_csc_set_attr` (reached only with `t40_csc_unsafe=1`) wrote `|c0|` alone to CSC 0xd010 and `|c0|`
+  instead of the clip word to 0xd030, and copied the 92-byte attribute over the `isp_memopt` int. Now readable C that
+  shares the register writer `t40_csc_write_user` with the default `t40_csc_attr_set` (unchanged) and stores into
+  `t40_csc_state`. Oracle-proven, not bit-exact: `t40_csc_set_1656_oracle` 0/2000 vs the vendor ko (old lift 150/200
+  wrong), 6/6 source mutants die; pinned compare only `tisp_csc_set_attr` DIFF. Host/oracle only, no device test.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
