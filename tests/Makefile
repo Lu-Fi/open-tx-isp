@@ -4233,3 +4233,10 @@ t41_vic_start_1659_check:
 # openimp #1745: T41 mipi_phy_stream_on compares the channel state signed and computes the settle time like stock; oracle with T41_OEM_KO + T41_NOINL_O
 t41_mipi_on_1745_check:
 	sh ./check_t41_mipi_on_1745.sh --mutate
+
+# openimp #539 / #1658: T40/T41 isp_mbus_to_bayer, T40 ispvic_frame_channel_s_stream, T41 vic_mdma_enable vs the vendor kos
+CHECK_TARGETS += t4x_delift_539d_oracle
+ORACLES += t4x_delift_539d_oracle
+.PHONY: t4x_delift_539d_oracle
+t4x_delift_539d_oracle:
+	sh ./t4x_delift_539d_oracle.sh
