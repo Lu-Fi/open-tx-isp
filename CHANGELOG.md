@@ -631,6 +631,14 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   under `skipped:` and as `ORACLE-RES <name> skip`, so the mergeq oracle gate sees them unchanged). Which tests run is unchanged.
   Guard `skip_count_1635_check` (with mutant).
 
+## 2026-12-21: T10/T20 iridix_update oracle covers the auto-strength store (openimp #1639)
+
+- `t10_binoracle gen10/iridix_update` did not kill the mutant that drops `stab.global_iridix_strength_target = val >> 8`:
+  the block filled `stab` with random bytes, so `global_manual_iridix` (stab+9, vendor `lbu v1,9(s0)` at 0x210cc) was
+  non-zero in ~255/256 cases and the auto branch (`sb v1,40(s0)` at 0x21100) almost never ran. gen10 and gen20 now pin
+  the u32 at stab+8 (`w:8:`) so the flag is 0 in 3/5 cases. Test fault, no driver change: both blocks PASS, 5/5 mutants
+  die (was 4/5 on gen10).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
