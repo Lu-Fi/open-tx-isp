@@ -24,7 +24,7 @@ BAD=re.compile(r'^(?:\(uintptr_t\)\()?(?:(?:\w+ \+ )?\d+|&?__param_str_\w+)\)?$'
 OEM_SHORT=('AE0 Current IntNum %d',)
 # Unreferenced lifted statics (not compiled into the module; nm shows no symbol): their short sites miss only int
 # arguments (%d/%ld); %s/%p arguments are still checked.  Remove a name once the function is wired or rewritten.
-DEAD_INT_ONLY={'fix_point_intp','tisp_ae_manual_get','tisp_code_tuning_ioctl'}
+DEAD_INT_ONLY=set()   # the last names were removed as dead code (openimp #539, removed_dead_1222.tsv)
 import bisect
 funcs=[(m.start(),m.group(1)) for m in re.finditer(r'^[a-zA-Z_][\w \*]*?\b(\w+)\([^;{]*\)\s*(?:\n)?\{',src,re.M)]
 starts=[x[0] for x in funcs]
@@ -82,7 +82,7 @@ n=0
 for fm in "$f23|s/, 344, ctx); }/, 344); }/" \
 	  "$f23|s/isp_printf(0, \(t23_pf_[0-9]*\), t23_pf_[0-9]*, 1096, /isp_printf(0, \1, 6572, 1096, /" \
 	  "$f21|s/, 670, param_id);/, 670);/" \
-	  "$f23|s/\"tiziano_s_wb_algo\", 1440);/\"tiziano_s_wb_algo\");/" \
+	  "$f23|s/\"isp_core_tunning_release\", 3111);/\"isp_core_tunning_release\");/" \
 	  "$f21|s/(uintptr_t)(219), (uintptr_t)(fmt));/(uintptr_t)(fmt));/" \
 	  "$f23|s/(uintptr_t)(\"ispcore_video_s_stream\"), (uintptr_t)(1320));/(uintptr_t)(\"ispcore_video_s_stream\"));/;s/\"ispcore_video_s_stream\", 1320);/\"ispcore_video_s_stream\");/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}
