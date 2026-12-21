@@ -22,6 +22,7 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t
 typedef int8_t s8; typedef int16_t s16; typedef int32_t s32; typedef int64_t s64;
 #define noinline __attribute__((noinline))
 #define __aligned(x) __attribute__((aligned(x)))
+#define __used __attribute__((used))
 #define unlikely(x) __builtin_expect(!!(x), 0)
 #define KERN_WARNING ""
 #define BIT(n) (1U << (n))
