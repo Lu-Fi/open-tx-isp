@@ -10876,6 +10876,25 @@ static uint8_t t40_csc_state[2][92] T40C2;
 static struct mutex t40_csc_attr_lock T40C2 = __MUTEX_INITIALIZER(t40_csc_attr_lock);
 static inline uint32_t t40_csc_abs(int32_t v) { return v < 0 ? (uint32_t)(-v) : (uint32_t)v; }
 
+/* OEM tisp_csc_set_attr, gamut 4: 0xd010/14/18 = |c1| << 10 | |c2 << 20| | |c0| per matrix row (words 1..9),
+ * 0xd020 = offset[2] (bytes 40..41), 0xd030 = clip[4] (bytes 42..45, unaligned) */
+static __always_inline void t40_csc_write_user(uint32_t vinum, const uint8_t *buf)
+{
+    const uint32_t *w = (const uint32_t *)buf;
+    uint32_t base = (vinum + 416U) << 7, a, b, c, v;
+
+    a = (t40_csc_abs((int32_t)w[2]) << 10) | t40_csc_abs((int32_t)(w[3] << 20)) | t40_csc_abs((int32_t)w[1]);
+    b = (t40_csc_abs((int32_t)w[5]) << 10) | t40_csc_abs((int32_t)(w[6] << 20)) | t40_csc_abs((int32_t)w[4]);
+    c = (t40_csc_abs((int32_t)w[8]) << 10) | t40_csc_abs((int32_t)(w[9] << 20)) | t40_csc_abs((int32_t)w[7]);
+    (void)system_reg_write(base + 16U, a);
+    (void)system_reg_write(base + 20U, b);
+    (void)system_reg_write(base + 24U, c);
+    v = (uint32_t)buf[40] | ((uint32_t)buf[41] << 8);
+    (void)system_reg_write(base + 32U, v);
+    v = (uint32_t)buf[42] | ((uint32_t)buf[43] << 8) | ((uint32_t)buf[44] << 16) | ((uint32_t)buf[45] << 24);
+    (void)system_reg_write(base + 48U, v);
+}
+
 /*
  * T40-CSC-BCSH: OEM tisp_set_csc_attr (1.3.1 0x717d0) = tisp_csc_set_attr + tisp_bcsh_csc_attr.  The second
  * half is what changes the picture: the ch0 RGB->YUV conversion is done by the BCSH block (0x110xx), whose
@@ -10907,8 +10926,7 @@ out:
 
 static int t40_csc_attr_set(uint32_t vinum, const uint8_t *buf)
 {
-    const uint32_t *w = (const uint32_t *)buf;
-    uint32_t std = w[0], base, a, b, c, v;
+    uint32_t std = *(const uint32_t *)buf;
     int ret = 0;
 
     if (vinum > 1)
@@ -10922,17 +10940,7 @@ static int t40_csc_attr_set(uint32_t vinum, const uint8_t *buf)
         ret = tisp_set_csc_version(vinum, std);   /* stores the standard in t40_csc_state */
         goto out;
     }
-    base = (vinum + 416U) << 7;
-    a = (t40_csc_abs((int32_t)w[2]) << 10) | t40_csc_abs((int32_t)(w[3] << 20)) | t40_csc_abs((int32_t)w[1]);
-    b = (t40_csc_abs((int32_t)w[5]) << 10) | t40_csc_abs((int32_t)(w[6] << 20)) | t40_csc_abs((int32_t)w[4]);
-    c = (t40_csc_abs((int32_t)w[8]) << 10) | t40_csc_abs((int32_t)(w[9] << 20)) | t40_csc_abs((int32_t)w[7]);
-    (void)system_reg_write(base + 16U, a);
-    (void)system_reg_write(base + 20U, b);
-    (void)system_reg_write(base + 24U, c);
-    v = (uint32_t)buf[40] | ((uint32_t)buf[41] << 8);
-    (void)system_reg_write(base + 32U, v);
-    v = (uint32_t)buf[42] | ((uint32_t)buf[43] << 8) | ((uint32_t)buf[44] << 16) | ((uint32_t)buf[45] << 24);
-    (void)system_reg_write(base + 48U, v);
+    t40_csc_write_user(vinum, buf);
     memcpy(t40_csc_state[vinum], buf, 92);
 out:
     mutex_unlock(&t40_csc_attr_lock);
@@ -70822,103 +70830,21 @@ int32_t tisp_set_csc_version(uint32_t vinum, uint32_t standard)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000714d8 origin=fragment_seed original=tisp_csc_set_attr */
-int32_t tisp_csc_set_attr(uint32_t a0, uintptr_t a1)
+/*
+ * OEM tisp_csc_set_attr (1.3.1 0x71568): gamut != 4 tail-calls tisp_set_csc_version(vinum, gamut); gamut 4 (user
+ * matrix) programs the CSC registers (t40_csc_write_user) and keeps the 92-byte block in csc_attr[vinum].  Reached
+ * only through tisp_set_csc_attr with t40_csc_unsafe=1.  The lift wrote |c0| alone to 0xd010 and |c0| to 0xd030
+ * instead of the clip word and copied the block over the isp_memopt int (openimp #1656).
+ */
+int32_t tisp_csc_set_attr(uint32_t vinum, uintptr_t attr)
 {
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t t9 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    const uint8_t *buf = (const uint8_t *)attr;
+    uint32_t gamut = *(const uint32_t *)buf;
 
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v1 = 4;
-
-    t9 = (uintptr_t)&tisp_set_csc_version;
-    if (LIFT_LIKELY(v0 != v1)) {
-
-        /* vendor asm, translated below (#1418 checked): 714ec:	03200408 	jr.hb	t9 */
-
-        a1 = v0;
-        /* stock tail call: tisp_set_csc_version(a0, *a1) for every mode != 4 (the lift dropped the `jr t9`, so a mode != 4 request fell through into the mode-4 matrix body) (#189) */
-        return tisp_set_csc_version(a0, (uint32_t)(uintptr_t)v0);
-
-    }
-
-    v0 = *(uint32_t *)((char *)a1 + 20);
-    s0 = a1;
-    s3 = a0 + 416;
-    v1 = (uintptr_t)v0 >> 31;
-    s2 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a1 + 24);
-    s2 = (uintptr_t)s2 - (uintptr_t)v1;
-    s2 = (uintptr_t)s2 << 10;
-    v0 = (uintptr_t)v0 << 20;
-    v1 = (uintptr_t)v0 >> 31;
-    v0 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    s2 = (uintptr_t)s2 | (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a1 + 16);
-    s3 = (uintptr_t)s3 << 7;
-    s5 = (uintptr_t)&system_reg_write;
-    v1 = (uintptr_t)v0 >> 31;
-    v0 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    s2 = (uintptr_t)s2 | (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a1 + 32);
-    s4 = a0;
-    v1 = (uintptr_t)v0 >> 31;
-    s1 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a1 + 36);
-    s1 = (uintptr_t)s1 - (uintptr_t)v1;
-    s1 = (uintptr_t)s1 << 10;
-    v0 = (uintptr_t)v0 << 20;
-    v1 = (uintptr_t)v0 >> 31;
-
-    v0 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    s1 = (uintptr_t)s1 | (uintptr_t)v0;
-
-    v0 = *(uint32_t *)((char *)a1 + 28);
-    a0 = s3 + 16;
-    v1 = (uintptr_t)v0 >> 31;
-    v0 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    s1 = (uintptr_t)s1 | (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a1 + 8);
-    v1 = *(uint32_t *)((char *)s0 + 12);
-    a1 = (uintptr_t)v0 >> 31;
-    v0 = a1 ^ (uintptr_t)v0;
-    v1 = (uintptr_t)v1 << 20;
-    v0 = v0 - a1;
-    a1 = (uintptr_t)v1 >> 31;
-    v1 = a1 ^ (uintptr_t)v1;
-    v1 = v1 - a1;
-    v0 = (uintptr_t)v0 << 10;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 4);
-    a1 = (uintptr_t)v1 >> 31;
-    v1 = a1 ^ (uintptr_t)v1;
-    a1 = v1 - a1;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, a1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 20 /* #agg51: byte register offset (OEM addiu), was x4 */, s2);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 24 /* #agg51: byte register offset (OEM addiu), was x4 */, s1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 32 /* #agg51: byte register offset (OEM addiu), was x4 */, *(uint16_t *)((char *)(s0) + 40));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 48 /* #agg51: byte register offset (OEM addiu), was x4 */, a1);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(((uintptr_t)s4 * 92) + &isp_memopt), (uintptr_t)s0, 92);
-
-    v0 = 0;
-
+    if (gamut != 4U)
+        return tisp_set_csc_version(vinum, gamut);
+    t40_csc_write_user(vinum, buf);
+    memcpy(t40_csc_state[vinum], buf, 92);
     return 0;
 }
 
