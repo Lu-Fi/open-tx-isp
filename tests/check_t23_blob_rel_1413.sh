@@ -33,7 +33,9 @@ for r in rs.iter_relocations():
 print(' '.join(out))
 PY
 )
-	[ "$(echo $got)" = "$(echo $WANT)" ] || { echo "check_t23_blob_rel_1413: stock .rel.data differs from the frozen list: $got"; exit 1; }
+	# the frozen list is from the ko of the T23 lift (md5 8237acb1..., tests/oracle_local_defaults.sh); another stock build
+	# (e.g. the T23DL image ko 5da49680) has a shifted .data and fails here (openimp #1646): name the md5 in the failure
+	[ "$(echo $got)" = "$(echo $WANT)" ] || { echo "check_t23_blob_rel_1413: stock .rel.data differs from the frozen list (T23_OEM_KO md5 $(md5sum "$T23_OEM_KO" | cut -c1-8), list from 8237acb1): $got"; exit 1; }
 fi
 run() {  # $1 = driver dir
 	have=$(awk '/^static const uint32_t t23_adrlift_blob_rel\[20\]\[2\] = \{$/ {p=1; next} p && /^\};/ {exit} p' "$1/tx_isp_t23_adr_oem_glue.inc" |
