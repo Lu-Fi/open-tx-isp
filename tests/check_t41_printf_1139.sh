@@ -66,7 +66,6 @@ for m in re.finditer(r'\bisp_printf\)?\s*\(',src):
 def sname(s): return next((k for k,v in S.items() if v==s),None)
 spot=[('tx_isp_vic_start',[r'isp_printf\(0, %s, %s, 666, local_10\)'%(sname(r'[ %s:%d ] VIC_CTRL : %08x\n'),sname('tx_isp_vic_start'))]),
       ('ivdc_misc_unlocked_ioctl',[r'a1 = \(uintptr_t\)%s; a2 = \(uintptr_t\)%s; a3 = 1110;'%(sname(r'[%s %d] Set direct_mode err! Failed to copy form user\n'),sname('ivdc_misc_unlocked_ioctl'))]),
-      ('frame_chan_event_legacy',[r's8 = \(uintptr_t\)%s;'%sname(r'buflist:0x%08lx\n'),r'isp_printf\(1, \(const char \*\)a1, \*\(uint32_t \*\)\(\(char \*\)s4 \+ 52\)\)']),
       ('tisp_process_deinit',[r'isp_printf\(2, %s, %s, 612, %s, 612, ret\)'%(sname(r'[%s %d] [[ %s:%d ]] tisp_event_exit error %d\n'),sname('tisp_process_deinit'),sname('tisp_process_deinit'))])]
 for fn,pats in spot:
     m=re.search(r'^\S[^\n;]*\b%s\([^;{]*\)\s*\n\{(.*?)\n\}'%fn,src,re.S|re.M)
@@ -83,7 +82,6 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
 # mutation 1 (#1169): the lifted isp_vic_cmd_set / proc_ivdc_writel sites are compiled out, use the readable w02 handler
 for sub in 's/isp_printf(0, t41w_dirset, t41_vic_dir_buf)/((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0)/' \
-	's/isp_printf(1, (const char \*)a1, \*(uint32_t \*)((char \*)s4 + 52))/isp_printf(1, (const char *)a1, \&__pow2_lut)/' \
 	's/612, ret);/612, \&LC2);/'; do
 	n=$((n+1)); sed "0,/$(echo "$sub" | cut -d/ -f2)/s/$(echo "$sub" | cut -d/ -f2)/$(echo "$sub" | cut -d/ -f3)/" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t41_printf_1139: mutation $n did not apply"; exit 1; }

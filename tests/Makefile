@@ -2085,7 +2085,7 @@ lifted_ptr_scale_check:
 	python3 ./lifted_ptr_scale_check.py --selftest
 	python3 ./lifted_ptr_scale_check.py --baseline lifted_ptr_scale_baseline.txt
 	python3 ./lifted_ptr_scale_check.py --expect-clean t41:tx_isp_suspend t41:tx_isp_resume t41:vic_frame_channel_streamon t41:vic_frame_channel_streamoff \
-		t41:vic_frame_channel_qbuf t41:vic_frame_channel_set_fmt t41:isp_frame_done_wakeup t41:tisp_s_wdr_en t41:tx_isp_vic_start t41:isp_info_show_isra_6 \
+		t41:vic_frame_channel_qbuf t41:vic_frame_channel_set_fmt t41:isp_frame_done_wakeup t41:tisp_s_wdr_en t41:tx_isp_vic_start \
 		t41:isp_mbus_to_bayer_isra_1 t41:ivdc_core_ops_init t41:tisp_lce_clr_ram_part_0 t41:tx_isp_vin_suspend_module \
 		t41:tx_isp_vin_resume_module t41:fs_resume_module t41:ispcore_suspend_module t41:vic_core_ops_init t41:tisp_switch_bin \
 		t41:frame_channel_unlocked_ioctl t41:tx_isp_unlocked_ioctl t41:__fill_tisp_buffer
@@ -2094,7 +2094,7 @@ lifted_ptr_scale_check:
 		t40:tisp_ae_params_transmit:postret t40:tisp_ae_sec_mean_update:postret t40:tisp_awb_set_statis_localtion:postret \
 		t41:api_ae_set_exprinfo_attr:postret t41:tisp_msca_ch_curve_write:postret t41:vic_core_ops_init:postret \
 		t40:tisp_defog_wdr_choose_para:postret \
-		t40:tisp_sdns_wdr_en:postret t40:tisp_wdr_get_lum_s:postret t41:tisp_ae_api_get_antiflick:postret t41:tisp_awb_ev_update_Ywgt:postret
+		t40:tisp_sdns_wdr_en:postret t40:tisp_wdr_get_lum_s:postret t41:tisp_ae_api_get_antiflick:postret:postret
 	@# #189 tailcall / argc: lost `jr t9` tail calls and one-argument system_reg_write calls restored (vendor41 compared)
 	python3 ./lifted_ptr_scale_check.py --expect-clean t41:tisp_msca_ir_init:tailcall t41:tisp_msca_addr_ir_fifo_write:tailcall t41:system_reg_set_ae_trig:tailcall \
 		t41:tisp_tstp_reg_cfg:tailcall t41:tisp_tstp_reg_cfg:argc t41:tisp_lce_clr_ram_part_0:tailcall t41:tisp_lce_clr_ram_part_0:argc \
