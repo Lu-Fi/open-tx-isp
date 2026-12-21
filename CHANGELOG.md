@@ -501,6 +501,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (vendor `slti`). Fixed in place (openimp #1661); oracle `oracle_t40_core_s_stream_state.py`: 100 of 100 cases
   differed before. The streaming paths of the function are still lifted.
 - New guard `t4x_delift_539d_oracle`; `t41_vicmdma_1264_check` follows the readable slot line.
+## 2026-12-22: T21 defog curve code readable (openimp #539)
+
+- The OEM-layer `L_Tiziano_defog_fpga` (vendor `tx-isp-t21.ko` 0x15bb0, 739 machine-lifted lines) and
+  `L_tiziano_defog_algorithm` (0x24d2c, 508 lines) are rewritten as readable C from the vendor code: knot-table
+  helpers (`t21_defog_rise` / `t21_defog_fall`), the EV interpolation shared with ADR, a loop for the 200 block
+  registers. Stock quirks kept: the slope sign and the base strength carry over when a knot segment is empty; the
+  stack word the stock reads before writing it (#1440) starts at 0 (was the lift's static frame). Oracle-proven, not
+  bit-exact: `oracle_t21_adr_deep.py` tiziano_defog_algorithm + tisp_defog_process, 6 T21 bins, 0 mismatches, source
+  mutants killed. Guards `check_t21_adr_dispatch_1482.sh` / `t21_defog_uninit_1440_check.sh` follow the rewrite.
+
 ## 2026-12-22: T21 Tiziano_adr_fpga in readable C (openimp #539)
 
 - `L_Tiziano_adr_fpga` (the ADR tone-curve computation, vendor `tx-isp-t21.ko` 0x132e0, 2379 instructions) was a
