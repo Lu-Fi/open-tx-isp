@@ -53,9 +53,11 @@ for soc in ('t40', 't41', 't23'):
     p = os.path.join(d, soc, UNIT[soc] + '.c'); texts[soc] = open(p).read()
     ok &= check(soc, texts[soc])
 # the fixed sites keep their macros
-need = {'t40': ['LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc', 'LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824',
+# vic_mdma_irq_function0/1/2 are readable C since #1657: the 0x4824 divu/mfhi is the ring modulo, the 0x48e8 tail call
+# the completion (both also pinned and oracle-checked by check_t40_mdma_irq_1657.sh)
+need = {'t40': ['LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc', '*ring_index = (*ring_index + 1) % 5;',
                 'case 2: break; case 3: goto t40_ioctl_dualbuf_mode3; case 4: goto t40_ioctl_dualbuf_mode4; default: s0 = 0; goto out; }',
-                'private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x48e8',
+                'private_complete((uintptr_t)vic + 672);',
                 'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
         't23': [],  # the g_ctrl tail with the fixed site was removed (#539)
         't41': ['int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force)',

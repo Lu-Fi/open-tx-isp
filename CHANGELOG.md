@@ -437,6 +437,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t41`: `tisp_dpc_gain_interp` drops its 241-line machine-lifted tail behind the always-defined
   `REGTRACE_KERNEL_TREE_BUILD` block (unreachable; the native DPC bank interpolation returns on every path); a `#line`
   keeps the later line numbers. Pinned compare: two `addu` operands swapped (commutative), no other change.
+## 2026-12-22: T40 VIC MDMA frame-done handlers rebuilt from the stock functions (openimp #1657, #539)
+
+- `vic_mdma_irq_function0/1/2` (stock `tx-isp-t40.ko` b311092b 0x3e8c / 0x43c0 / 0x495c) were machine-lifted and wrong:
+  functions 1/2 read the channel queue through a pointer scaled by 4, squared the channel index for the busy fifo and
+  took the next bank address from the link argument (NULL+8 load in the interrupt); function 0 called the channel
+  callback at `chan + 4` instead of through the pointer stored there and popped the busy fifo twice per flush round.
+  The three are now one readable body (`t40_vic_mdma_irq`, VIC block n at `regs + n * 0x10000`) with named queue /
+  buffer / channel records. Reached from the VIC interrupt (status 0x1e4 bits 0/1) and the raw snapshot path.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_mdma_irq.py` (Unicorn, stock instructions vs our object; lists,
+  busy counts, bank registers, callbacks, prints, completion): 3 x 1500 cases, 0 mismatches, every stock instruction
+  executed (333 / 359 / 364); the old lift differed in 55 / 51 of 60 cases (functions 1 / 2) and ran off into unmapped
+  memory (function 0). Layout-pinned compare: only these three functions differ, undefined symbols equal.
+- Guard `t40_mdma_irq_1657_check` (source facts + 8 source mutants; oracle and one behaviour mutant on the build host).
+  `tests/t40_recovered_o.sh` builds a given source copy with `SRC=`. Not device-tested (needs frame-channel MDMA, #1431).
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
