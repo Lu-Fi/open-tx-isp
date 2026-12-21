@@ -88,7 +88,10 @@ def setup(path):
 st, ou = setup(a.stock), setup(a.ours)
 e_regions = lambda e: None
 
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or os.path.join(os.path.dirname(os.environ.get("T40_CC", "")), "mipsel-linux-objdump")
+if not os.access(OD, os.X_OK):
+    print("t41_wdr_deghost_1427_oracle: SKIP (mipsel-linux-objdump not found: set MIPS_OBJDUMP or T40_CC)")
+    sys.exit(1 if os.environ.get("T40_ORACLE_STRICT") else 0)
 divs = {}; allins = set(); ranges = []
 for name, va, sz in COVER:
     fa = st.addr(name)

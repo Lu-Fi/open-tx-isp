@@ -20,6 +20,6 @@ else
 	so=$d/$t.so
 	if make --no-print-directory "$t" > "$so" 2>&1; then echo pass > "$d/$t.res"; cat "$so" >> "$o"
 	else cat "$so" >> "$o"; echo "=== $t: FAILED" >> "$o"; echo "fail:$t" > "$d/$t.res"; fi
-	if grep -q ': SKIP (' "$so"; then echo skip > "$d/$t.skip"; fi
+	if grep -q 'SKIP (' "$so"; then echo skip > "$d/$t.skip"; fi
 	rm -f "$so"
 fi

@@ -69,7 +69,10 @@ def setup(path, ours):
 
 st, ou = setup(a.stock, False), setup(a.ours, True)
 
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or os.path.join(os.path.dirname(os.environ.get("T40_CC", "")), "mipsel-linux-objdump")
+if not os.access(OD, os.X_OK):
+    print("t40_wdr_fusion_1550_oracle: SKIP (mipsel-linux-objdump not found: set MIPS_OBJDUMP or T40_CC)")
+    sys.exit(1 if os.environ.get("T40_ORACLE_STRICT") else 0)
 fa = st.addr(FN)
 # div sites of the fusion and of its helpers (paixu.part.0 0x39c50 .. end of the fusion): zero divisor or
 # INT_MIN / -1 = vendor-undefined (the driver's tisp_wdr_interplate returns y0 for x0 == x1, openimp #1043)

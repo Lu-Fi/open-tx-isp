@@ -776,7 +776,7 @@ check:
 		echo "=== $$c"; \
 		if $(MAKE) --no-print-directory $$c >$$so 2>&1; then pass="$$pass $$c"; cat $$so; \
 		else cat $$so; echo "=== $$c: FAILED"; fail="$$fail $$c"; fi; \
-		if grep -q ': SKIP (' $$so; then skip="$$skip $$c"; fi; \
+		if grep -q 'SKIP (' $$so; then skip="$$skip $$c"; fi; \
 	done; rm -f $$so; \
 	for f in *_test.c; do \
 		b=$${f%.c}; \
@@ -793,6 +793,8 @@ check:
 		echo "skipped:$$skip" | fold -s -w 100; \
 		echo "!!!! run them with: make -C tests check-oracles (see tests/README.oracles.md)"; \
 	fi; \
+	for p in $$pass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
+	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
 	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
 
 # check-par: same tests/targets/summary as `check`, run CHECK_JOBS at a time (default 8).  Per-item output is kept in
@@ -831,6 +833,8 @@ check-par:
 		echo "skipped:$$skip" | fold -s -w 100; \
 		echo "!!!! run them with: make -C tests check-oracles (see tests/README.oracles.md)"; \
 	fi; \
+	for p in $$pass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
+	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
 	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
 
 # The Unicorn / vendor-data oracles.  They SKIP (exit 0) in a plain `make check` when the vendor inputs are not

@@ -70,6 +70,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - oracle_auto: committed hand specs `tools/ko_emu/hand_<soc>/FUNC.spec` are used by default (nightly and merge-time
   oracle prove the worker's state; `--hand none` turns them off); the hand-spec low-coverage rule applies only to
   functions that have a hand spec.
+## 2026-12-21: oracle objdump from the environment, per-oracle result lines (openimp #1636, #1630)
+
+- `oracle_t40_wdr_fusion_1550.py`, `oracle_t41_ev13_1432.py`, `oracle_t41_wdr_deghost_1427.py` no longer use a
+  hard-coded objdump path of one build host: `MIPS_OBJDUMP`, else `mipsel-linux-objdump` next to `T40_CC`; if neither
+  exists they print `SKIP (...)` (exit 1 under `T40_ORACLE_STRICT`) instead of crashing.
+- `make check` / `make check-par` end with one `ORACLE-RES <name> ran|skip|fail` line per item (skipped = ran-but-SKIP
+  oracle, now also for partial skips such as "static OK; Unicorn SKIP (...)"), so the merge queue can tell
+  "ran and passed" from "skipped" and flag lost coverage.
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
