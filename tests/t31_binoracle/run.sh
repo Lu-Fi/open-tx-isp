@@ -8,11 +8,19 @@
 H=$(cd "$(dirname "$0")" && pwd); B=$1
 KO=${T31_OEM_KO:-}; CC=${T31_CC:-${T33_CC:-${T40_CC:-}}}
 [ -n "$B" ] && [ -r "$H/$B.conf" ] || { echo "usage: run.sh <block> (tests/t31_binoracle/<block>.conf)"; exit 2; }
-if [ ! -r "$KO" ] || [ ! -x "$CC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
+# BUILD_ONLY=1 (openimp #1573, target t31_oracle_build_check): only build the block against the current driver/t31 and
+# check that every MUTATIONS text is still there (no vendor module, no Unicorn): catches oracles rotted by driver edits.
+if [ -n "${BUILD_ONLY:-}" ]; then KO=${KO:-none}; [ -x "$CC" ] || { echo "t31_binoracle $B: SKIP build check (no T31_CC)"; exit 0; }
+elif [ ! -r "$KO" ] || [ ! -x "$CC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "t31_binoracle $B: SKIP (T31_OEM_KO / T31_CC / python3 unicorn+pyelftools missing)"; [ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0
 fi
 python3 "$H/../t33_binoracle/proof_audit.py" --mutation-conf "$H/$B.conf" >&2 || { echo "t31_binoracle $B: FAIL mutation guard (0 mutations or a stray quote in MUTATIONS)"; exit 1; }
 . "$H/$B.conf"
+# openimp #1573: NAME@addr pins a vendor local to one ko build (adralgo ev_now@1db1c matched only 86b9235f, not the stock
+# b5ba5fa8 of oracle_env.sh); address duplicate locals as UNIQUE_SYM+OFF instead
+if printf '%s\n' "$FUNCS" | grep -qE '^GLOBAL [A-Za-z_0-9]+@[0-9a-fx]+ '; then
+	echo "t31_binoracle $B: FAIL GLOBAL NAME@addr is vendor-build specific, use UNIQUE_SYM+OFF (openimp #1573)"; exit 1
+fi
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 printf '%s\n' "$FUNCS" > "$W/spec"
 PY="python3 $H/../../tools/ko_emu/t33_binoracle.py"
@@ -24,6 +32,16 @@ if [ -n "${EXTRACT:-}" ]; then
 	DIR=$W/x; mkdir -p "$DIR"; cp "$H"/../../driver/t31/*.h "$H/../../driver/t31/${EXTRACT%% *}" "$DIR/"; ext "$DIR" || exit 1
 fi
 "$H/../t33_binoracle/build_emu.sh" "$CC" "$H/$SRC" "$W/ok.o" "$DIR" || { echo "t31_binoracle $B: FAIL build"; exit 1; }
+if [ -n "${BUILD_ONLY:-}" ]; then
+	printf '%s\n' "$MUTATIONS" | grep . | python3 -c '
+import sys
+d = sys.argv[1]; bad = 0
+for m in sys.stdin.read().splitlines():
+    f, a, _b = m.split("|", 2); f = f.split("#")[0]
+    if a not in open(d + "/" + f).read(): print("mutation text not found: " + m); bad = 1
+sys.exit(bad)' "$DIR" || { echo "t31_binoracle $B: FAIL build check (mutation text)"; exit 1; }
+	echo "t31_binoracle $B: build check OK"; exit 0
+fi
 $PY "$KO" "$W/ok.o" "$W/spec" --n "${N:-2000}" || { echo "t31_binoracle $B: FAIL"; exit 1; }
 NM=0; NF=0; i=0
 printf '%s\n' "$MUTATIONS" | grep . > "$W/muts" || true

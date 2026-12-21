@@ -36,6 +36,8 @@ ext() { python3 "$H/extract.py" "$1/driver/t31/${EXTRACT%% *}" "$1/driver/t31/t3
 build() { "$H/../t33_binoracle/build_emu.sh" "$CC" "$H/$SRC" "$2" "$1/driver/t31"; }
 tree "$W/old" "$SELF_BASE" && ext "$W/old" && build "$W/old" "$W/old.o" || { echo "t31_selforacle $B: FAIL build old ($SELF_BASE)"; exit 1; }
 tree "$W/new" && ext "$W/new" && build "$W/new" "$W/new.o" || { echo "t31_selforacle $B: FAIL build new"; exit 1; }
+# BUILD_ONLY=1 (openimp #1573, target t31_oracle_build_check): stop after both builds (catches wrappers rotted by driver edits)
+[ -z "${BUILD_ONLY:-}" ] || { echo "t31_selforacle $B: build check OK"; exit 0; }
 $PY "$W/old.o" "$W/new.o" "$W/spec" --n "${N:-2000}" ${COVER:+--cover "$COVER"} > "$W/out" 2>&1; rc=$?
 cat "$W/out"; [ $rc = 0 ] || { echo "t31_selforacle $B: FAIL"; exit 1; }
 if [ -n "$COVER" ]; then
