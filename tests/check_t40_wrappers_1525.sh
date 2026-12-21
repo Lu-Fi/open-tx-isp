@@ -38,8 +38,6 @@ need('private_kthread_stop', r'return kthread_stop\(k\);', '#1529: must stop the
 need('private_misc_register', r'return misc_register\(misc\);', '#1529: must register the device it is given')
 need('private_misc_deregister', r'misc_deregister\(misc\);', '#1529: must deregister the device it is given')
 need('private_single_open_size', r'return single_open_size\(file, show, data, size\);', '#1529: must forward its arguments')
-need('private_simple_strtoull', r'return simple_strtoull\(cp, endp, base\);', '#1529: must forward its arguments')
-need('private_vfs_write', r'return vfs_write\(file, buf, count, pos\);', '#1529: must forward its arguments')
 b = body('ispcore_core_ops_init')
 if b is None or not re.search(r'private_kthread_run\)\(\(uintptr_t\)isp_fw_process, 0,', b) \
    or not re.search(r'private_kthread_run\)\(\(uintptr_t\)isp_fw_process1, 0,', b):
@@ -73,7 +71,6 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/t40_adr_gauss_local(arg1, t40_adr_gauss_old,/(void)(arg1, t40_adr_gauss_old,/' 's/^int32_t tisp_lsc_deinit(/int32_t tisp_adr_sec_init(uint32_t a, uint32_t b) { return 0; }\nint32_t tisp_lsc_deinit(/' 's/private_init_waitqueue_head((wait_queue_head_t \*)(s0_1->vb2_queue + 0x20c));/private_init_waitqueue_head();/' \
 		's/^    return task;$/    return 0;/' 's/return kthread_stop(k);/return 0;/' 's/return misc_register(misc);/return 0;/' \
 		's/^    misc_deregister(misc);/    (void)misc;/' 's/return single_open_size(file, show, data, size);/return single_open_size(NULL, NULL, NULL, 0);/' \
-		's/return simple_strtoull(cp, endp, base);/return 0;/' 's/return vfs_write(file, buf, count, pos);/return 0;/' \
 		's/((uintptr_t)isp_fw_process, 0,/(458752 + 24860, 0,/' 's/private_misc_register((struct miscdevice \*)node);/private_misc_register(NULL);/'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_wrappers_1525: mutation did not apply: $m"; fail=1

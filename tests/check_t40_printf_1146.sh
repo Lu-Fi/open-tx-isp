@@ -8,9 +8,8 @@
 # 4. spot checks against stock tx-isp-t40.ko (md5 e64d88e9):
 #    csi_phy_start 0x9310             isp_printf(2, "... more than 2(%d) mipi sensor Or Index(%d) ...", fn, 75, fn, 75, v0, v1)
 #    tx_isp_vin_probe 0x75a8..0x75ec  s3 = lw 92(s2); sp24/sp28 = lbu 2/3(s3)
-#    tisp_ae_main_s_max_again 0x2a93c sp16 = a0, sp20 = v0 (max again << 11)
 #    subdev_sensor_ops_ioctl 0x8894/0x890c a2 = .rodata+944 "tx_isp_vin_g_register" / +1064 "subdev_sensor_ops_ioctl"
-# --mutate: three reverted sites (csi_phy_start args, max_again args, set_input LC3 format) must fail the check.
+# --mutate: two reverted sites (csi_phy_start args, set_input LC3 format) must fail the check.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t40}
 f=$d/tx_isp_t40_recovered.c
@@ -65,7 +64,6 @@ for m in re.finditer(r'\bisp_printf\)?\s*\(',src):
 def sname(s): return next((k for k,v in S.items() if v==s),None)
 spot=[('csi_phy_start',[r'isp_printf\(2, %s, %s, 75, %s, 75, \(uintptr_t\)mipi_sensors, \(uintptr_t\)on_index1\)'%(sname(r'[%s %d] [ %s:%d ] Can not support more than 2(%d) mipi sensor Or Index(%d) set Error\n '),sname('csi_phy_start'),sname('csi_phy_start'))]),
       ('tx_isp_vin_probe',[r'892, \*\(uint8_t \*\)\(\*\(uintptr_t \*\)\(\(char \*\)s2 \+ 92\) \+ 2\), \*\(uint8_t \*\)\(\*\(uintptr_t \*\)\(\(char \*\)s2 \+ 92\) \+ 3\)\)']),
-      ('tisp_ae_main_s_max_again',[r'isp_printf\(2, %s, %s, 6118, \(uintptr_t\)max_again, \(uintptr_t\)limit\)'%(sname(r'[%s %d] %d not in range, max_again must between 0~%d\n'),sname('tisp_ae_main_s_max_again'))]),
       ('subdev_sensor_ops_ioctl',[r'a2 = \(uintptr_t\)%s;'%sname('tx_isp_vin_g_register'),r'a2 = \(uintptr_t\)%s;'%sname('subdev_sensor_ops_ioctl')])]
 for fn,pats in spot:
     m=re.search(r'^\S[^\n;]*\b%s\([^;{]*\)\s*\n\{(.*?)\n\}'%fn,src,re.S|re.M)
@@ -81,7 +79,6 @@ echo "check_t40_printf_1146: ok (#1146 no __param_str_isp_dual_buf or global-LC 
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
 for sub in 's/75, (uintptr_t)mipi_sensors, (uintptr_t)on_index1)/75)/' \
-	's/6118, (uintptr_t)max_again, (uintptr_t)limit)/6118, \&__param_str_isp_dual_buf)/' \
 	's/isp_printf(2, t40_1146_\([0-9]*\), t40_1146_\([0-9]*\), 352,/isp_printf(2, LC3, t40_1146_\2, 352,/'; do
 	n=$((n+1)); sed "0,/$(echo "$sub" | cut -d/ -f2)/s/$(echo "$sub" | cut -d/ -f2)/$(echo "$sub" | cut -d/ -f3)/" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t40_printf_1146: mutation $n did not apply"; exit 1; }

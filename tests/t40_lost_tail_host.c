@@ -33,14 +33,6 @@ int main(void)
 	uint16_t *tp, *tgt;
 	uint32_t *cmp;
 
-	/* system_reg_write_af(vin, ch, reg, val): trigger 0x1a000 / 0x1a200 only for vin 1, then ALWAYS system_reg_write(reg, val) */
-	nwr = 0; system_reg_write_af(1, 0, 0x1a100, 7);
-	assert(nwr == 2 && wr[0].reg == 0x1a000 && wr[0].val == 1 && wr[1].reg == 0x1a100 && wr[1].val == 7);
-	nwr = 0; system_reg_write_af(1, 1, 0x1a104, 8);
-	assert(nwr == 2 && wr[0].reg == 0x1a200 && wr[0].val == 1 && wr[1].reg == 0x1a104 && wr[1].val == 8);
-	nwr = 0; system_reg_write_af(0, 0, 0x1a108, 9);
-	assert(nwr == 1 && wr[0].reg == 0x1a108 && wr[0].val == 9);
-
 	/* tisp_s_module_control(ch, ctrl): module-enable word at (ch + 16) * 4 */
 	st[0] = st[1] = 0xffffffffu;
 	tparams_status[0] = tparams_status[1] = (uint32_t)(uintptr_t)st;

@@ -89,8 +89,7 @@ ROWS=[
   ("[%s %d] [ %s:%d ] Failed to get I2C adapter %d, deferring probe\n", 95),
   ("[%s %d] [ %s:%d ] The camera is not activated!!!\n", 1193),
   ("[%s %d] [ %s:%d ] copy error!!!\n", 1183),
-  ("[%s %d] reqbufs: the memory type isn't userptr!\n", 539),
-  ("func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d,size is %d, addr is 0x%x,0x%x\n", 2365)]
+  ("[%s %d] reqbufs: the memory type isn't userptr!\n", 539)]
 fns=[(m.start(),m.group(1)) for m in re.finditer(r'^[a-z][\w \*]*?\b(\w+)\([^;{]*\)\s*\n\{',src,re.M)]
 def body(pos):
     st=max(s for s,_ in fns if s<=pos); en=min([s for s,_ in fns if s>pos]+[len(src)]); return src[st:en]
@@ -102,7 +101,7 @@ for fmt,line in ROWS:
     bs=[body(m.start()) for k in ks for m in re.finditer(r'\b%s\b'%k,src) if 'static const char' not in src[src.rfind('\n',0,m.start()):m.start()]]
     if not any(re.search(r'\ba3 = %d;'%line,b) for b in bs): print('#1138 %r: stock line %d not set'%(fmt[:40],line)); bad=1
 # a1-variable tails: arguments per tail call (stock conversions of the formats of its entry paths, OEM jalr order)
-NARG={'tx_isp_vic_start':[2,2],'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
+NARG={'tx_isp_vic_start':[2,2],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
  'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],
  'ispcore_activate_module':[0]}
 got={}

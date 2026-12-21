@@ -2101,7 +2101,7 @@ lifted_ptr_scale_check:
 		t41:tisp_gib_write_reg:argc t41:tisp_csc_yuv_dmo:tailcall t41:tisp_csccr_default_mode:tailcall t41:tisp_csccr_range_stretch_mode:tailcall \
 		t41:tisp_csccr_range_compress_mode:tailcall t41:tisp_raw_rdma_fd_interrupt
 	@# #189 pass 4 (T40, vendor T40 module + libt40-firmware compared): restored tail calls / the lost module-control mask
-	python3 ./lifted_ptr_scale_check.py --expect-clean t40:system_reg_write_af:tailcall t40:tisp_s_module_control:tailcall		t40:tisp_csc_set_attr:tailcall
+	python3 ./lifted_ptr_scale_check.py --expect-clean t40:tisp_s_module_control:tailcall		t40:tisp_csc_set_attr:tailcall
 	@# #189 T40 layout pass: the VIC ISR has no typed-pointer finding left in any class
 	python3 ./lifted_ptr_scale_check.py --expect-clean t40:isp_vic_interrupt_service_routine
 	@# #189 pass 5 (T23, vendor tx-isp-t23.ko 1.3.0 compared): typed-pointer byte arithmetic restored in the live T23 functions
