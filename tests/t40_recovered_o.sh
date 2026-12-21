@@ -1,5 +1,5 @@
 #!/bin/sh
-# t40_recovered_o.sh [--noinline] OUT.o: build the oracle inputs from THIS tree's driver/t40/tx_isp_t40_recovered.c with
+# t40_recovered_o.sh [--noinline] OUT.o: (SRC=<file> builds that copy, e.g. a mutant) build the oracle inputs from THIS tree's driver/t40/tx_isp_t40_recovered.c with
 # the Kbuild flags of a thingino build: T40_RECOVERED_O (plain), or with --noinline T40_RECOVERED_NOINL_O (plus -fno-inline
 # and no IPA return/argument propagation: every callee stays a real call with its own result, so the dispatcher oracles
 # can trap it).  Needs T40_KBUILD_CMD = the Kbuild command file
@@ -22,4 +22,4 @@ L=$(echo "$FIRST" | sed -e 's/^cmd_[^:]*:= //' -e 's# -Wp,-MD,[^ ]*##' -e 's# -c
 KDIR=${T40_KDIR:-$(echo "$L" | grep -o '/[^ ]*/build/linux-[^/ ]*' | head -1)}
 [ -d "$KDIR" ] || { echo "t40_recovered_o: kernel tree $KDIR not found (set T40_KDIR)" >&2; exit 2; }
 cd "$KDIR"
-eval "$L $NOINL -w -c -o '$OUT' '$REPO/driver/t40/tx_isp_t40_recovered.c'"
+eval "$L $NOINL -w -iquote '$REPO/driver/t40' -c -o '$OUT' '${SRC:-$REPO/driver/t40/tx_isp_t40_recovered.c}'"
