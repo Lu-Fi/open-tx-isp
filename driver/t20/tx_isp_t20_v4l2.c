@@ -81,7 +81,11 @@ struct tx_isp_t20_v4l2 {
 	/*
 	 * ISP (consumer) -> sensor client (supplier): a sysfs unbind of the
 	 * V4L2 sensor driver unbinds the ISP first, so the bridge never uses
-	 * the controls that driver frees (openimp #1599).
+	 * the controls that driver frees (openimp #1599).  A managed link: it
+	 * goes when the ISP driver unbinds (AUTOREMOVE_CONSUMER), never by
+	 * device_link_del() while the ISP is registered (that only WARNs);
+	 * its release runs on device_link_wq, flushed by the module exit
+	 * (openimp #1622).
 	 */
 	struct device_link *link;
 };
@@ -380,7 +384,8 @@ struct v4l2_subdev *tx_isp_t20_v4l2_sensor_get(const struct v4l2_tx_isp_sensor_r
 	tx_isp_t20_v4l2_fill_video(b);
 	b->sensor.video.attr = &b->sensor.attr;
 	if (isp) {
-		b->link = device_link_add(isp, &b->core.client->dev, 0);
+		b->link = device_link_add(isp, &b->core.client->dev,
+					 DL_FLAG_AUTOREMOVE_CONSUMER);
 		if (!b->link)
 			dev_warn(&b->core.client->dev, "no device link to the ISP\n");
 	}
@@ -476,8 +481,7 @@ void tx_isp_t20_v4l2_sensor_put(struct v4l2_subdev *sd)
 	if (tx_isp_t20_v4l2_active == b)
 		WRITE_ONCE(tx_isp_t20_v4l2_active, NULL);
 	shim_core_unbind(&b->core);
-	if (b->link)
-		device_link_del(b->link);
+	/* b->link stays until the ISP unbinds; a later get reuses it (openimp #1622) */
 	mutex_unlock(&tx_isp_t20_v4l2_lock);
 	kfree(b);
 }

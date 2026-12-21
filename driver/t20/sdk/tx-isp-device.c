@@ -88,5 +88,12 @@ void __exit cleanup_module(void)
 #ifdef TX_ISP_T20_K7
 	/* a module, not the vendor kernel, created /proc/jz */
 	jz_proc_cleanup();
+	/*
+	 * The ISP block devices are static in this module: the release of the
+	 * ISP -> sensor device link (queued on device_link_wq when tx-isp
+	 * unbound) drops their last reference.  Wait for it, or it runs after
+	 * the module is gone (openimp #1622).
+	 */
+	device_link_wait_removal();
 #endif
 }

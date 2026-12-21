@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_t20_k7_review_1597.sh [--mutate] [driver/t20]   (Lu-Fi/openimp #1597, #1599, #1602)
+# check_t20_k7_review_1597.sh [--mutate] [driver/t20]   (Lu-Fi/openimp #1597, #1599, #1602, #1622)
 # T20 Linux 7.x port guards (review 2026-12-20, all code under TX_ISP_T20_K7 or in 7.x-only units):
 #  #1597 tx_isp_t20_v4l2.c: sensor_get/put serialised by one static mutex (two REGISTER_SENSOR
 #        ioctls must not both bind), alloc_again tests the active bridge for NULL.
@@ -8,6 +8,10 @@
 #        the ISP to the sensor client with a device link and reports the module owner it pinned;
 #        the 7.x-only units build without -w.
 #  #1602 apical_sensor_early_init() takes the core of every probe on 7.x (glue rebind re-probes it).
+#  #1622 the device link is managed with DL_FLAG_AUTOREMOVE_CONSUMER (device_link_del() on it
+#        only WARNs while the ISP is registered, so put leaves it), and cleanup_module flushes
+#        device_link_wq after the glue unregister: the link release drops the last reference of
+#        the module's static ISP devices (rmmod oops in device_link_wq on T10 7.4).
 # --mutate: every guard must fail on a mutant of the fixed source.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t20}
@@ -36,7 +40,11 @@ check() {
 		{ echo "FAIL 1597: alloc_again has no NULL test before the bridge use"; f=1; }
 	# #1599 device link + owner pinned at bind time
 	echo "$g" | grep -q 'device_link_add(isp, &b->core.client->dev' || { echo "FAIL 1599: no ISP->sensor device link"; f=1; }
-	echo "$p" | grep -q 'device_link_del(b->link)' || { echo "FAIL 1599: device link not removed on put"; f=1; }
+	echo "$g" | grep -q 'DL_FLAG_AUTOREMOVE_CONSUMER' || { echo "FAIL 1622: device link not removed with the ISP driver"; f=1; }
+	echo "$p" | grep -q 'device_link_del' && { echo "FAIL 1622: put deletes the managed device link (WARN, no-op)"; f=1; }
+	ex=$(body $DV cleanup_module)
+	echo "$ex" | awk '/platform_driver_unregister\(&tx_isp_glue_driver\)/{u=NR} /tx_isp_exit\(\)/{x=NR} /device_link_wait_removal\(\)/{w=NR} END{exit !(u && x && w && u < w && x < w)}' ||
+		{ echo "FAIL 1622: module exit does not flush device_link_wq after the ISP devices are gone"; f=1; }
 	grep -q 'tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev)' $VI || { echo "FAIL 1599: register_sensor does not pass the ISP device"; f=1; }
 	ds=$(body $VI tx_isp_video_in_drop_sensor)
 	echo "$ds" | awk '/owner = tx_isp_t20_v4l2_sensor_owner\(sd\)/{o=NR} /tx_isp_t20_v4l2_sensor_put\(sd\)/{p=NR} END{exit !(o && p && o < p)}' ||
@@ -82,8 +90,11 @@ mutant tx_isp_t20_v4l2.c '/^struct v4l2_subdev \*tx_isp_t20_v4l2_sensor_get/,/^}
 mutant tx_isp_t20_v4l2.c '/^struct v4l2_subdev \*tx_isp_t20_v4l2_sensor_get/,/^}/{s/\t\tsd = ERR_PTR(-EBUSY);/\t\treturn ERR_PTR(-EBUSY);/}' "get returns locked"
 mutant tx_isp_t20_v4l2.c '/^void tx_isp_t20_v4l2_sensor_put/,/^}/{/\tmutex_lock(&tx_isp_t20_v4l2_lock);/d}' "put unlocked"
 mutant tx_isp_t20_v4l2.c '/tx_isp_t20_v4l2_alloc_again(unsigned/,/^}/{s/if (!b) {/if (0) {/}' "alloc_again no NULL test"
-mutant tx_isp_t20_v4l2.c 's/b->link = device_link_add(isp, &b->core.client->dev, 0);/b->link = NULL;/' "no device link"
-mutant tx_isp_t20_v4l2.c 's/\t\tdevice_link_del(b->link);/\t\t;/' "device link kept"
+mutant tx_isp_t20_v4l2.c 's/b->link = device_link_add(isp, &b->core.client->dev,/b->link = NULL; (isp, \&b->core.client->dev,/' "no device link"
+mutant tx_isp_t20_v4l2.c 's/\t\t\t\t\t DL_FLAG_AUTOREMOVE_CONSUMER);/\t\t\t\t\t 0);/' "link without autoremove"
+mutant tx_isp_t20_v4l2.c 's|^\t/\* b->link stays until the ISP unbinds.*|\tif (b->link)\n\t\tdevice_link_del(b->link);|' "put deletes the managed link"
+mutant sdk/tx-isp-device.c '/^\tdevice_link_wait_removal();$/d' "no device_link_wq flush"
+mutant sdk/tx-isp-device.c '/^void __exit cleanup_module/,/^}/{/^\tdevice_link_wait_removal();$/d;s/^\tframe_channel_dmabuf_resolver_unregister();$/\tdevice_link_wait_removal();\n&/}' "flush before the unregister"
 mutant sdk/source/tx-isp-video-in.c 's/\t\towner = tx_isp_t20_v4l2_sensor_owner(sd);//' "owner from the driver"
 mutant sdk/source/tx-isp-video-in.c 's/tx_isp_t20_v4l2_sensor_get(info, v4l2_dev->dev)/tx_isp_t20_v4l2_sensor_get(info, NULL)/' "no ISP device"
 mutant sdk/tx-isp-device.c '0,/\t\tjz_proc_cleanup();/{/\t\tjz_proc_cleanup();/d}' "sinfo error path leaves /proc/jz"

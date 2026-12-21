@@ -170,6 +170,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/lifted_hilo_1407_allow.txt`: 56 stale entries dropped (sites fixed or functions removed, e.g. the lifted T40
   ADR `Tiziano_adr_fpga` / `func_map_y_filter_sp`, #539). `tests/check_lifted_hilo_1407.py` now also fails on a stale
   entry (allowed count above the real one), with a mutant for it. Host-only, no driver code changed.
+## 2026-12-21: T10/T20 7.x rmmod no longer oopses in device_link_wq (openimp #1622)
+
+- Cause: the V4L2 sensor bridge (`driver/t20/tx_isp_t20_v4l2.c`, 7.x only) links the ISP device (consumer) to the
+  device tree sensor client (supplier) with a managed device link (#1599).  `device_link_del()` on a managed link
+  only WARNs while the ISP device is registered, so the link stayed until `platform_device_unregister()` of the ISP
+  block devices at rmmod purged it; Linux 7.x releases a link on `device_link_wq`, and that work's
+  `put_device(consumer)` ran after the module (whose `tx_isp_pdevs[]` are static) was gone: paging fault at
+  `kobj.kref` of the static ISP device (T10 7.4 jxh42, BadVA in module space).
+- Fix: the link is `DL_FLAG_AUTOREMOVE_CONSUMER` (dropped when the ISP driver unbinds; a later sensor_get reuses
+  it), `sensor_put` no longer calls `device_link_del()`, and `cleanup_module` (`driver/t20/sdk/tx-isp-device.c`,
+  7.x only) calls `device_link_wait_removal()` after the glue/tx-isp unregister.  3.10 tx-isp-t10.ko and
+  tx-isp-t20.ko byte-identical (`KCFLAGS=-D__LINE__=0`).
+- `tests/check_t20_k7_review_1597.sh`: #1622 guards (autoremove flag, no del on put, flush after the unregister);
+  20 mutants.
+- Device proof (T10 SP1, native 7.4 image with this tree): 5 cycles of timps stop / `rmmod tx_isp_t10` /
+  `modprobe tx_isp_t10` / timps start: 0 oops, 0 WARN, stream ch0 25.0-25.1 fps after every reinsert (baseline
+  25.05).
+
 ## 2026-12-20: T10 on Linux 7.x natively, no firmware patch set (openimp #1616)
 
 - `driver/t10/Kbuild`: on `VERSION >= 5` the T10 builds the T20 7.x platform layer like `driver/t20/Kbuild`

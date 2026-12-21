@@ -89,7 +89,9 @@ the build (thingino links it from the ingenic-sdk package):
 - `sdk/platform.c` (the SDK's 7.x platform glue) binds the
   `ingenic,t20-isp` device tree node: mapped interrupt, CIM pinctrl state,
   `isp`/`csi` clocks, `ispmem` memory-region, and registers the ISP block
-  devices; rmmod unregisters them;
+  devices; rmmod unregisters them and waits for the device link release
+  (`device_link_wait_removal()`, the devices are static in the module,
+  openimp #1622);
 - `tx_isp_t20_v4l2.c` drives the sensor's mainline V4L2 driver (device tree
   node with an endpoint) through the SDK's `7.x/sensor-src/v4l2-shim-core.h`
   when the streamer registers that sensor: no sensor module, any V4L2
