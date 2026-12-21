@@ -4492,3 +4492,10 @@ ORACLES += t4x_delift_539d_oracle
 .PHONY: t4x_delift_539d_oracle
 t4x_delift_539d_oracle:
 	sh ./t4x_delift_539d_oracle.sh
+
+# openimp #1657: T40 vic_mdma_irq_function0/1/2 readable and stock-equal (source guard + mutations; Unicorn oracle and
+# one behaviour mutant when T40_OEM_KO and T40_RECOVERED_O are set, else SKIP of the oracle part)
+.PHONY: t40_mdma_irq_1657_check
+CHECK_TARGETS += t40_mdma_irq_1657_check
+t40_mdma_irq_1657_check:
+	@. ./oracle_local_defaults.sh; sh ./check_t40_mdma_irq_1657.sh && sh ./check_t40_mdma_irq_1657.sh --mutate
