@@ -3840,12 +3840,27 @@ t40_vic_proc_ro_1627_check:
 
 # BCSH hue of every SoC against its vendor module in Unicorn, random hue (openimp #1623/#1624 class, xsoc-hue-1221):
 # vendor ko + mipsel gcc (+ SDK submodule for t10/t20, built T30 module for t30) else SKIP; *_mut = wrong wrapper must be detected
-XSOC_HUE_SOCS := t10 t20 t30 t32 t33 t40 t41
-XSOC_HUE_TARGETS := $(addprefix xsoc_hue_,$(XSOC_HUE_SOCS)) xsoc_hue_t32_mut xsoc_hue_t40_mut xsoc_hue_t41_mut
+XSOC_HUE_TARGETS := xsoc_hue_t10 xsoc_hue_t20 xsoc_hue_t30 xsoc_hue_t32 xsoc_hue_t33 xsoc_hue_t40 xsoc_hue_t41 xsoc_hue_t32_mut xsoc_hue_t40_mut xsoc_hue_t41_mut
 .PHONY: $(XSOC_HUE_TARGETS)
-$(addprefix xsoc_hue_,$(XSOC_HUE_SOCS)): xsoc_hue_%:
-	@sh ./xsoc_hue_oracle.sh $*
-xsoc_hue_t32_mut xsoc_hue_t40_mut xsoc_hue_t41_mut: xsoc_hue_%_mut:
-	@sh ./xsoc_hue_oracle.sh $* mutate
+xsoc_hue_t10:
+	@sh ./xsoc_hue_oracle.sh t10
+xsoc_hue_t20:
+	@sh ./xsoc_hue_oracle.sh t20
+xsoc_hue_t30:
+	@sh ./xsoc_hue_oracle.sh t30
+xsoc_hue_t32:
+	@sh ./xsoc_hue_oracle.sh t32
+xsoc_hue_t33:
+	@sh ./xsoc_hue_oracle.sh t33
+xsoc_hue_t40:
+	@sh ./xsoc_hue_oracle.sh t40
+xsoc_hue_t41:
+	@sh ./xsoc_hue_oracle.sh t41
+xsoc_hue_t32_mut:
+	@sh ./xsoc_hue_oracle.sh t32 mutate
+xsoc_hue_t40_mut:
+	@sh ./xsoc_hue_oracle.sh t40 mutate
+xsoc_hue_t41_mut:
+	@sh ./xsoc_hue_oracle.sh t41 mutate
 CHECK_TARGETS += $(XSOC_HUE_TARGETS)
 ORACLES += $(XSOC_HUE_TARGETS)
