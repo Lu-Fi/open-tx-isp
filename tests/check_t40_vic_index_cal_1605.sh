@@ -16,7 +16,7 @@ import re, sys
 src = open(sys.argv[1]).read()
 def grab(sig):
     i = src.index(sig); j = src.index('\n}\n', i); return src[i:j + 3]
-out = grab('static int t40_vic_attr_is(') + grab('int64_t tx_isp_vic_index_cal(uintptr_t vic_addr, uint32_t index_arg)\n{')
+out = grab('static int t40_vic_attr_is(') + grab('static uint32_t t40_vic_index_slot(uintptr_t vic_addr, uint32_t idx, uint32_t *mux_out, int report)\n{') + grab('int64_t tx_isp_vic_index_cal(uintptr_t vic_addr, uint32_t index_arg)\n{')
 open(sys.argv[2], 'w').write(out)
 EOF
 	cat > "$w/h.c" <<'EOF'
@@ -82,7 +82,7 @@ if [ $mut = 1 ]; then
 		's/mux\[slot\] = idx == slot ? 0 : 2;/mux[slot] = idx == slot ? 0 : 1;/' \
 		's/slot = !(attr \&\& \*(uint32_t \*)(attr + 20) == 1);/slot = attr \&\& *(uint32_t *)(attr + 20) == 1;/' \
 		's/if (t40_vic_attr_is(vic_addr, idx, 0)) {/if (t40_vic_attr_is(vic_addr, idx, 1)) {/' \
-		's/if (s0 >= 2)/if (s0 >= 1)/' \
+		's/if (s0 >= 2 \&\& report)/if (s0 >= 1 \&\& report)/' \
 		's/== 1 \&\& t40_vic_attr_is(vic_addr, ch, 1))/== 1)/' \
 		's/= slot < 3 ? mux\[slot\] : 0;/= idx;/'; do
 		n=$((n + 1)); sed "$s" "$f" > "$t"

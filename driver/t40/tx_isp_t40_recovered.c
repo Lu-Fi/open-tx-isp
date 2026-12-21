@@ -6937,6 +6937,7 @@ int32_t private_schedule_work(int32_t arg);
 int32_t private_do_gettimeofday(struct timeval *tv);
 int32_t* pop_buffer_fifo(uintptr_t a0);
 int64_t tx_isp_vic_index_cal(uintptr_t a0, uint32_t a1);
+static uint32_t t40_vic_index_slot(uintptr_t vic_addr, uint32_t idx, uint32_t *mux_out, int report);
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3);
 int64_t ispvic_frame_channel_clearbuf(uintptr_t a0, uint32_t a1);
 int64_t ispvic_frame_channel_s_stream(uintptr_t a0, uint32_t a1, uint32_t a2);
@@ -27044,7 +27045,8 @@ static void regtrace_debug_proc_show_vic_regs(struct seq_file *m)
         return;
 
     for (ch = 0; ch < 2; ch++) {
-        uint32_t idx = (uint32_t)tx_isp_vic_index_cal(vic_dev, ch);
+        uint32_t mux;
+        uint32_t idx = t40_vic_index_slot(vic_dev, ch, &mux, 0);   /* #1627: read-only, no live slot store */
         volatile void __iomem *base;
         uint32_t raw0;
         uint32_t raw1;
@@ -29816,18 +29818,21 @@ static int t40_vic_attr_is(uintptr_t vic, uint32_t ch, uint32_t b40)
     return attr && *(uint32_t *)(attr + 20) == 1 && *(uint8_t *)(attr + 40) == b40;
 }
 
-int64_t tx_isp_vic_index_cal(uintptr_t vic_addr, uint32_t index_arg)
+/*
+ * openimp #1627: the slot / mux computation of tx_isp_vic_index_cal without its two stores, so a diagnostic reader
+ * (regtrace_debug_proc_show_vic_regs) can map a channel to its register bank without moving the live selector /
+ * mux words the MDMA ISR and the override path read.  report = 0 also drops the two stock error prints.
+ */
+static uint32_t t40_vic_index_slot(uintptr_t vic_addr, uint32_t idx, uint32_t *mux_out, int report)
 {
-    uint32_t idx = index_arg, mux[3] = { 0, 0, 0 }, slot, ch;
+    uint32_t mux[3] = { 0, 0, 0 }, slot, ch;
     int s0 = 0;
     uintptr_t attr;
 
-    if (!vic_addr)
-        return 0;
     for (ch = 0; ch < 3; ch++)
         if (*(uint32_t *)(vic_addr + 564 + ch * 4) == 1 && t40_vic_attr_is(vic_addr, ch, 1))
             s0++;
-    if (s0 >= 2)
+    if (s0 >= 2 && report)
         isp_printf(2, "[%s %d] [ %s:%d ] Sensor data interface Error\n ",
                    "tx_isp_vic_index_cal", 147, "tx_isp_vic_index_cal", 147);
     switch (*(uint32_t *)(vic_addr + REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET)) {
@@ -29852,13 +29857,25 @@ int64_t tx_isp_vic_index_cal(uintptr_t vic_addr, uint32_t index_arg)
         }
         break;
     default:
-        isp_printf(2, "[%s %d] [ %s:%d ] Can not support this sensor num!!!\n",
-                   "tx_isp_vic_index_cal", 187, "tx_isp_vic_index_cal", 187);
+        if (report)
+            isp_printf(2, "[%s %d] [ %s:%d ] Can not support this sensor num!!!\n",
+                       "tx_isp_vic_index_cal", 187, "tx_isp_vic_index_cal", 187);
         slot = 0;
         break;
     }
+    *mux_out = slot < 3 ? mux[slot] : 0;
+    return slot;
+}
+
+int64_t tx_isp_vic_index_cal(uintptr_t vic_addr, uint32_t index_arg)
+{
+    uint32_t idx = index_arg, mux, slot;
+
+    if (!vic_addr)
+        return 0;
+    slot = t40_vic_index_slot(vic_addr, idx, &mux, 1);
     *(uint32_t *)(vic_addr + REGTRACE_VIC_INDEX_OFFSET + slot * 4) = idx;
-    *(uint32_t *)(vic_addr + REGTRACE_VIC_CTRL_WORD_OFFSET + slot * 4) = slot < 3 ? mux[slot] : 0;
+    *(uint32_t *)(vic_addr + REGTRACE_VIC_CTRL_WORD_OFFSET + slot * 4) = mux;
     return slot;
 }
 

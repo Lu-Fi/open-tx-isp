@@ -40,6 +40,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   box scene, so the box rows cannot show that switch (#1649). Findings without a code change: `awb_recover` has no
   case on this bin (still threshold word 3316 = 0, fired 0 with N = 1, #1650); `gamma_ev_str` stays at 255 .. 224 over
   the box EV range 400 .. 13000 with the default knots (#1651).
+## 2026-12-21: T40 VIC debug proc reader is read-only (openimp #1627, host-tested, .184 proof)
+
+- `driver/t40/tx_isp_t40_recovered.c` `regtrace_debug_proc_show_vic_regs` (`/proc/tx_isp_t40_recovered` with
+  `TX_ISP_T40_DEBUG_PROC=y` and `proc_live_reads=1`) called `tx_isp_vic_index_cal` for ch 0..1 to find the register
+  bank; since #1605 that call stores selector[slot] (+0x24c) / mux[slot] (+0x270) like stock, so a proc read while
+  streaming could rewrite the live slot the MDMA ISR and the override path read.  The slot / mux computation is now
+  `t40_vic_index_slot` (no stores, no stock error prints in the reader); `tx_isp_vic_index_cal` = that + the two stock
+  stores (binary oracle vs stock ko unchanged).  Debug path only, no vendor flow changed.
+- `tests/check_t40_vic_proc_ro_1627.sh` (`t40_vic_proc_ro_1627_check`): the reader must use the helper, the helper
+  leaves the VIC object byte-equal and returns the slot / mux index_cal stores (3840 cases), 4 mutants.
+- Eufy .184 (otx ko with `TX_ISP_T40_DEBUG_PROC=y`, `proc_live_reads=1`): 20 min ch0 + ch1 RTSP (23994 frames each,
+  20 fps), 10 proc reads while streaming, `isp-w02` vic index / mux unchanged before / after every read, single-sensor
+  phase, rmmod / insmod, 0 oops; installed ko restored.
+- #1605 entry below corrected: the single-sensor "slot 1, mux 2" claim was host/oracle-only; .184 single sensor = 0 / 0.
+
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
 - The open T40 driver never ran the stock AF set-up: `tisp_af_main_init` (from `tisp_main_init` when tparams_status
@@ -182,8 +197,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Binary oracle (oracle_auto, 300 cases): 299 equal, the 1 other is the NULL device (stock faults at +0x234).
   `tests/check_t40_vic_index_cal_1605.sh` (`t40_vic_index_cal_1605_check`): host run over mirror x sync x attr x idx
   (3840 cases) against the stock table, 7 mutants; the old identity map fails it.
-- Live effect: slot and mux now follow the sensor attrs (single sensor in mirror 1: slot 1, mux 2 like stock); the
-  two-sensor Eufy .184 stream proof (main + sub picture) is owed before release.
+- Live effect: slot and mux follow the sensor attrs like stock.  Device-covered (#1627 re-check): the Eufy .184 shows
+  vic index 0, 4, 4 / mux 0 with both sensors and also with the sub sensor unloaded (single sensor), as before #1605.
+  The other branches (e.g. mirror 1 with an active sensor: slot 1, mux 2) are covered by the host table and the binary
+  oracle only (corrected in #1627: an earlier version of this entry claimed that branch for a single sensor).
 
 ## 2026-12-20: T40 VIC device fields at the stock offsets (openimp #1535, host-tested)
 
