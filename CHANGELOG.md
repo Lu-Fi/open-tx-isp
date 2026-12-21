@@ -383,6 +383,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   three leaves were proven against (md5 5cc09743, `.data` 190016, other ae_cache layout). Test fault, no driver change:
   with the 190016-byte module all leaves have 0 mismatches. The script now checks the `.data` size and fails with a
   clear message on any other module.
+## 2026-12-22: T41 VIC MDMA capture gets its buffer arguments; T40/T41 de-lift (openimp #1658, #1661, #539)
+
+- T41 `vic_mdma_enable` (isp-w02 snapraw) ignored its three stack arguments: the lift kept them as zeroed locals, so
+  the capture was programmed with buffer address 0 (0x318 and the plane ring), buffer count 0 and format 0. The
+  vendor reads them at `tx-isp-t41.ko` 0x3750..0x375c (`lw 16(sp)`, `lw 20(sp)`, `lbu 24(sp)`). Rewritten like the
+  T40 twin. Oracle `oracle_t41_mdma_enable.py`: 300 of 300 cases differed before, 0 of 2000 now; 4 input mutants die.
+  Not run on a device (T41 snapraw proof owed).
+- Readable, oracle-proven against the vendor kos, not bit-exact: T40 and T41 `isp_mbus_to_bayer` (two real switch
+  tables instead of 440 / 580 lifted lines, every code 0x4f00..0x54ff compared; the T41 quartet table for
+  0x5200..0x5213 is unchanged) and T40 `ispvic_frame_channel_s_stream` (`oracle_t40_vic_s_stream.py`, 12 path
+  classes, 5 input mutants die). The old lifts were oracle-equal too.
+- Bit-exact (layout-pinned, normalised compare): T40 `tisp_adr_main_deinit` (27 repeated vfree blocks as one macro).
+- T40 `ispcore_video_s_stream` returned 0 instead of -1 when the core channel is not initialised (the lift returned
+  the unlock result; vendor `tx-isp-t40.ko` 0x79de0 / 0x79de8 returns the saved -1) and compared the state unsigned
+  (vendor `slti`). Fixed in place (openimp #1661); oracle `oracle_t40_core_s_stream_state.py`: 100 of 100 cases
+  differed before. The streaming paths of the function are still lifted.
+- New guard `t4x_delift_539d_oracle`; `t41_vicmdma_1264_check` follows the readable slot line.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
