@@ -3837,3 +3837,15 @@ t40_vic_index_cal_1605_check:
 # openimp #1627: the VIC debug proc reader maps channels read-only (no live selector / mux store)
 t40_vic_proc_ro_1627_check:
 	sh ./check_t40_vic_proc_ro_1627.sh --mutate ../driver/t40
+
+# BCSH hue of every SoC against its vendor module in Unicorn, random hue (openimp #1623/#1624 class, xsoc-hue-1221):
+# vendor ko + mipsel gcc (+ SDK submodule for t10/t20, built T30 module for t30) else SKIP; *_mut = wrong wrapper must be detected
+XSOC_HUE_SOCS := t10 t20 t30 t32 t33 t40 t41
+XSOC_HUE_TARGETS := $(addprefix xsoc_hue_,$(XSOC_HUE_SOCS)) xsoc_hue_t32_mut xsoc_hue_t40_mut xsoc_hue_t41_mut
+.PHONY: $(XSOC_HUE_TARGETS)
+$(addprefix xsoc_hue_,$(XSOC_HUE_SOCS)): xsoc_hue_%:
+	@sh ./xsoc_hue_oracle.sh $*
+xsoc_hue_t32_mut xsoc_hue_t40_mut xsoc_hue_t41_mut: xsoc_hue_%_mut:
+	@sh ./xsoc_hue_oracle.sh $* mutate
+CHECK_TARGETS += $(XSOC_HUE_TARGETS)
+ORACLES += $(XSOC_HUE_TARGETS)

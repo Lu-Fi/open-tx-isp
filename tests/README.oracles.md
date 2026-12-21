@@ -175,6 +175,14 @@ same T30 source, `TX_ISP_T30_OS=n` (-O0) and the default `TX_ISP_T30_OS=y` (-Os)
 
 The vendor comparison of the same YUV sequence is the `matrix_yuv` case of `t30_lift_oracle` (in `check`).
 
+## BCSH hue oracles (`xsoc_hue_oracle.sh`, openimp #1630)
+
+`make -C tests xsoc_hue_<t10|t20|t30|t32|t33|t40|t41>` runs the hue stage of the BCSH matrix against the vendor module in Unicorn
+(`tools/ko_emu/oracle_xsoc_hue.py`) with random hue and matrices; the oracle must not use the neutral hue only (#1621 class).
+Inputs: `T10_OEM_KO` / `T20FW_VENDOR_KO` / `T30_OEM_KO` / `T32_OEM_KO` / `T33_OEM_KO` / `T40_OEM_KO` / `T41_OEM_KO`, `T40_CC`
+(or `T33_CC`), unicorn + pyelftools; t10/t20 also need the `external/ingenic-sdk` submodule, t30 a built `driver/t30/tx_isp_t30_recovered.o`.
+`xsoc_hue_t32_mut` / `_t40_mut` / `_t41_mut` build a deliberately wrong wrapper that must be reported.
+
 ## T30 vendor-module checks in `make check` (inputs)
 
 All of them print `SKIP` and exit 0 when an input is missing (a failure under `T40_ORACLE_STRICT=1`).

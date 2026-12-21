@@ -100,6 +100,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (class b), or removing them renames a GCC constprop clone (`private_seq_printf`).  Proof: layout-pinned compare vs
   origin/next cb9a4ce54 (tools/pinned_cmp.sh): 1798 SAME, 5 ONLYOLD, 0 DIFF, 0 ONLYNEW, undefined symbols equal.  Guards
   adapted (`check_t40_printf_1146.sh`, `t40_lost_tail_host`, the ptr-scale expect-clean list).
+## 2026-12-21: cross-SoC BCSH hue oracles in `make check` (openimp #1630)
+
+- The hue sweeps of the #1623/#1624/#1628 cross-SoC check are now committed oracles (`tests/xsoc_hue_oracle.sh`,
+  `tools/ko_emu/oracle_xsoc_hue.py`; make targets `xsoc_hue_<soc>` and the `_mut` wrong-wrapper guards, in `check` and
+  `check-oracles`): T10/T20/T30 `matrix_compute_hue_saturation`, T32/T33 `tisp_bcsh_adjust_hue`, T40 `tisp_bcsh_Tccm_RGBYUV`
+  (hue 0..180, above is unreachable), T41 `tisp_bcsh_H_adjust`, vendor module vs our C in Unicorn on random hue / matrices.
+  Result on next 69d7ca268: 0 mismatches on all seven; the T32 / T40 / T41 mutants (wrong hue sign / rounding rule) are detected.
+  SKIP without the vendor ko, a mipsel gcc, unicorn+pyelftools (t10/t20: `external/ingenic-sdk`, t30: built T30 module).
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 
