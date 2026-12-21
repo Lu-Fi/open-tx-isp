@@ -11,6 +11,12 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 KO=${T40_OEM_KO:-}; CC=${T40_CC:-}; FAC=${T40_OEM_KO_FAC:-}
 if [ ! -r "$KO" ] || [ ! -x "$CC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then echo "t40_ae_leaf_host: SKIP (T40_OEM_KO / T40_CC / python3 unicorn+pyelftools missing)"; [ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0; fi
 [ -r "$FAC" ] || { echo "t40_ae_leaf_host: note: T40_OEM_KO_FAC (factory Eufy module) missing, sensor_trig / ev_start_set / s_scence not compared"; [ -z "$T40_ORACLE_STRICT" ] || exit 1; FAC=; }
+# Guard (openimp #1642): the factory module is the one with .data 190016 bytes (md5 5cc09743); the thingino image ko (189632) or the
+# backup-eufy rootfs ko (189648, md5 e64d88e9) have another ae_cache layout and give false sensor_trig / ev_start_set / s_scence mismatches.
+if [ -n "$FAC" ]; then
+	FSZ=$(python3 -c "import sys; from elftools.elf.elffile import ELFFile; s=ELFFile(open(sys.argv[1],'rb')).get_section_by_name('.data'); print(s['sh_size'] if s else 0)" "$FAC" 2>/dev/null)
+	[ "$FSZ" = 190016 ] || { echo "t40_ae_leaf_host: FAIL T40_OEM_KO_FAC=$FAC is not the factory Eufy module (.data ${FSZ:-?} bytes, expected 190016; see tests/README.oracles.md)"; exit 1; }
+fi
 FACARG=; [ -z "$FAC" ] || FACARG="--fac $FAC"
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
 "$HERE/t40_ae_leaf/build_emu.sh" "$CC" $W/ok.o || { echo "t40_ae_leaf_host: FAIL build"; exit 1; }
