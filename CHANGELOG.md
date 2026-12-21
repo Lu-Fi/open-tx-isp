@@ -133,6 +133,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - check_t23_blob_rel_1413 names the md5 of T23_OEM_KO when the frozen list differs (openimp #1646): the list comes
   from the ko of the T23 lift (8237acb1, tests/oracle_local_defaults.sh); the oracle-gate env had set the T23DL stock
   ko 5da49680, whose .data is shifted. The env now uses 8237acb1; with it both checks pass.
+## 2026-12-21: T23 BCSH clip table, EV fade of 0x8050 and CCM -> YUV matrix like the vendor (openimp #1621, #1623, #1624)
+
+- `tiziano_bcsh_lut_parameter` took the per-bank `tisp_BCSH_au32clip0` block as the clip table of 0x8000 / 0x800c.
+  Stock (tx-isp-t23.ko 0x240f4, TransitParam 0x2586c) uses `tisp_BCSH_au32clip` (.data) there; clip0 is a control block
+  (bytes 0 / 4 / 8 / 12 = fade below an EV index / the index / fade above an index / the index, lbu 0x24358..) that
+  fades the HLSP value of 0x8050 with the BCSH EV (0x243ac..0x244e8). New `tiziano_bcsh_hlsp_ev` ports that path;
+  `tisp_BCSH_u32Cslope2` divides by clip1[1] - C[2] (lw 0x25e90) instead of clip0[1]; the register fields are packed
+  without 0xffff masks like stock. Affected SDK banks: jxq03p night, sc1346 day + night, sc3336 night (first init:
+  0x8000 0x3ff instead of 0x3fc, Cslope2 0x333 instead of 0x3d3); the other 36 (incl. sc2336p) were equal.
+- `tiziano_bcsh_Tccm_RGBYUV` (0x24bcc): products are `fix_point_mult2_32(16, |a|, |b|)`, the CCM stage with
+  |ccm| << 6, like stock (was an exact 64-bit product: other HMatrix for large CCM values, #1624); the hue rotation
+  interpolates CosValue / SinValue over HueIndex like stock (below hue 60 ours ran from the wrong end, i.e. mirrored;
+  hue 60 and above were equal, #1623).
+- Proof: `tools/ko_emu/oracle_t23_bcsh_restart_1620.py` is strict now (register log compared from the first init on,
+  random user hue per case, clip0 control blocks on half of the random banks): 300 cases 0 mismatches over the 40 SDK
+  bin banks + random banks (oracle-proven, not bit-exact); oracle mutants (clip0 table, old 0x8050, old Cslope2, exact
+  multiply, old hue) fail. Guard `t23_bcsh_lut_1621_check` (source checks, 9 mutants).
 
 ## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
 

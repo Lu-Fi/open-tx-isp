@@ -24538,7 +24538,7 @@ uint32_t tiziano_bcsh_StrenCal_part_0(int32_t control, int32_t anchor_lo, int32_
 #endif
 uint32_t tiziano_bcsh_StrenCal_part_0(int32_t control, int32_t anchor_lo, int32_t anchor_hi, int32_t value_lo, int32_t value_hi);
 int32_t tisp_bcsh_sort_ct_list(int32_t *arg1);
-int32_t tiziano_bcsh_lut_parameter(int32_t *clip0, int32_t *clip1,
+int32_t tiziano_bcsh_lut_parameter(int32_t *clip, int32_t *clip1,
                                   int32_t *clip2, int32_t *offset0);
 int32_t tiziano_bcsh_reg2para(uintptr_t a0, uintptr_t a1);
 void* tiziano_bcsh_para2reg(uintptr_t a0, uintptr_t a1);
@@ -43135,7 +43135,55 @@ int32_t tisp_bcsh_sort_ct_list(int32_t *ct_list)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000240f4 origin=model_output original=tiziano_bcsh_lut_parameter */
 
-int32_t tiziano_bcsh_lut_parameter(int32_t *clip0, int32_t *clip1,
+/*
+ * OEM tx-isp-t23.ko 0x240f4: clip = tisp_BCSH_au32clip (.data, set by
+ * TransitParam 0x2586c), not the clip0 bank block.  clip0 is a control block
+ * (bytes 0 / 4 / 8 / 12 = fade low / EV index / fade high / EV index,
+ * lbu 0x24358..0x24368): it fades the HLSP value of 0x8050 with the EV
+ * (0x243ac..0x244e8).  The fields are packed without masking (sll 16 / or).
+ */
+static uint32_t tiziano_bcsh_hlsp_ev(const uint32_t *hlsp)
+{
+    const uint8_t *ctl = (const uint8_t *)(void *)tisp_BCSH_au32clip0;
+    const uint32_t *ev_list = (const uint32_t *)(uintptr_t)tisp_BCSH_au32EvList_now;
+    const uint32_t *hlsp_now = (const uint32_t *)(uintptr_t)tisp_BCSH_au32HLSP_now;
+    uint32_t ev = regtrace_t23_bcsh_ev >> 10;
+    uint32_t value = (hlsp[2] << 16) | hlsp[1];
+    uint8_t lo_idx = ctl[4] >= 10 ? 9 : (ctl[4] ? ctl[4] : 1);
+    uint8_t hi_idx = ctl[12] >= 10 ? 9 : (ctl[12] ? ctl[12] : 1);
+    uint32_t edge, top, span, part, dist;
+
+    if (!regtrace_t23_valid_ptr((uintptr_t)ev_list))
+        ev_list = (const uint32_t *)(void *)tisp_BCSH_au32EvList;
+    if (!regtrace_t23_valid_ptr((uintptr_t)hlsp_now))
+        hlsp_now = hlsp;
+
+    edge = ev_list[(uint8_t)(lo_idx - 1)];
+    if (ctl[0] == 1 && ev < edge) {
+        /* fade in below the low EV edge; divu without a zero check (OEM) */
+        dist = ev < 2 ? 1 - ev : ev - 1;
+        span = edge ? edge - 1 : 1;
+        return (dist * hlsp_now[1]) / span |
+               ((dist * hlsp_now[2]) / span) << 16;
+    }
+    if (ctl[8] != 1)
+        return value;
+    top = ev_list[8];
+    if (ev >= top)
+        return 0;
+    edge = ev_list[(uint8_t)(hi_idx - 1)];
+    if (edge >= ev)
+        return value;
+    /* fade out from the high EV edge up to EvList[8] */
+    span = top >= edge ? top - edge : edge - top;
+    dist = ev - edge;
+    part = hlsp_now[2] ? (hlsp_now[2] - (dist * hlsp_now[2]) / span) << 16 : 0;
+    if (hlsp_now[1])
+        part |= hlsp_now[1] - (dist * hlsp_now[1]) / span;
+    return part;
+}
+
+int32_t tiziano_bcsh_lut_parameter(int32_t *clip, int32_t *clip1,
                                   int32_t *clip2, int32_t *offset0)
 {
     uint32_t *offset1 = (uint32_t *)(void *)tisp_BCSH_au32Offset1;
@@ -43147,7 +43195,7 @@ int32_t tiziano_bcsh_lut_parameter(int32_t *clip0, int32_t *clip1,
     uint32_t *sstep = (uint32_t *)(void *)tisp_BCSH_u32Sstep;
 
 #define BCSH_PACK16(high, low) \
-    ((((uint32_t)(high) & 0xffffU) << 16) | ((uint32_t)(low) & 0xffffU))
+    (((uint32_t)(high) << 16) | (uint32_t)(low))
 
     if (!regtrace_t23_valid_ptr((uintptr_t)hdp))
         hdp = (uint32_t *)(void *)tisp_BCSH_au32HDP;
@@ -43158,10 +43206,10 @@ int32_t tiziano_bcsh_lut_parameter(int32_t *clip0, int32_t *clip1,
     if (!regtrace_t23_valid_ptr((uintptr_t)sthres))
         sthres = (uint32_t *)(void *)tisp_BCSH_au32Sthres;
 
-    system_reg_write(0x8000, BCSH_PACK16(clip0[0], clip0[1]));
+    system_reg_write(0x8000, BCSH_PACK16(clip[0], clip[1]));
     system_reg_write(0x8004, BCSH_PACK16(clip1[0], clip1[1]));
     system_reg_write(0x8008, BCSH_PACK16(clip2[0], clip2[1]));
-    system_reg_write(0x800c, BCSH_PACK16(clip0[2], clip0[3]));
+    system_reg_write(0x800c, BCSH_PACK16(clip[2], clip[3]));
     system_reg_write(0x8010, BCSH_PACK16(clip1[2], clip1[3]));
     system_reg_write(0x8014, BCSH_PACK16(clip2[2], clip2[3]));
     system_reg_write(0x8018, BCSH_PACK16(offset1[0], offset0[0]));
@@ -43178,7 +43226,7 @@ int32_t tiziano_bcsh_lut_parameter(int32_t *clip0, int32_t *clip1,
     system_reg_write(0x8044, BCSH_PACK16(tisp_BCSH_u32HBPslope, hbp[0]));
     system_reg_write(0x8048, BCSH_PACK16(hbp[2], hbp[1]));
     system_reg_write(0x804c, BCSH_PACK16(tisp_BCSH_u32HLSPslope, hlsp[0]));
-    system_reg_write(0x8050, BCSH_PACK16(hlsp[2], hlsp[1]));
+    system_reg_write(0x8050, tiziano_bcsh_hlsp_ev(hlsp));
     system_reg_write(0x8054,
                      BCSH_PACK16(tisp_BCSH_u32Cslope0,
                                  tisp_BCSH_ai32C[0]));
@@ -43363,19 +43411,32 @@ static int32_t tisp_bcsh_wdr_en(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024bcc origin=fragment_seed original=tiziano_bcsh_Tccm_RGBYUV */
-static int32_t regtrace_t23_bcsh_fixmul(int32_t left, int32_t right, unsigned int shift)
+/*
+ * OEM 0x24bcc: every product is fix_point_mult2_32(16, |a|, |b|) on the
+ * magnitudes (32-bit split multiply, wraps like the OEM); the CCM stage
+ * passes |ccm| << 6 (sll 6, 0x24cd4..).  Signs are applied by the caller.
+ */
+static int32_t regtrace_t23_bcsh_fixmul(int32_t left, int32_t right)
 {
-	uint32_t left_mag = left < 0 ? -(uint32_t)left : (uint32_t)left;
-	uint32_t right_mag = right < 0 ? -(uint32_t)right : (uint32_t)right;
-	uint64_t product = (uint64_t)left_mag * right_mag;
-	int32_t result = product >> shift;
-
-	return (left < 0) ^ (right < 0) ? -result : result;
+	return fix_point_mult2_32(16, left, right);
 }
 
 static int32_t regtrace_t23_bcsh_shift6(int32_t value)
 {
 	return value < 0 ? -((-value) >> 6) : value >> 6;
+}
+
+/* OEM hue step: v[k] moved towards v[k + 1] by |hue - idx[k]| (32-bit mul / divu like stock) */
+static uint32_t tiziano_bcsh_hue_intp(const uint32_t *v, const uint32_t *idx,
+				      int k, uint32_t hue)
+{
+	uint32_t dist = hue >= idx[k] ? hue - idx[k] : idx[k] - hue;
+	uint32_t span = idx[k + 1] >= idx[k] ? idx[k + 1] - idx[k] :
+		       idx[k] - idx[k + 1];
+
+	if (v[k + 1] < v[k])
+		return v[k] - dist * (v[k] - v[k + 1]) / span;
+	return v[k] + dist * (v[k + 1] - v[k]) / span;
 }
 
 void* tiziano_bcsh_Tccm_RGBYUV(uintptr_t obj, uintptr_t val, uintptr_t dir, uintptr_t res, uint32_t ex1)
@@ -43395,6 +43456,9 @@ void* tiziano_bcsh_Tccm_RGBYUV(uintptr_t obj, uintptr_t val, uintptr_t dir, uint
 	int32_t sin_value;
 	int direction;
 	uint32_t hue = (uint8_t)bcsh_hue;
+	const uint32_t *cos_tab = (const uint32_t *)(void *)CosValue;
+	const uint32_t *sin_tab = (const uint32_t *)(void *)SinValue;
+	const uint32_t *hue_idx = (const uint32_t *)(void *)HueIndex;
 	int base;
 	int i;
 	int row;
@@ -43423,33 +43487,33 @@ void* tiziano_bcsh_Tccm_RGBYUV(uintptr_t obj, uintptr_t val, uintptr_t dir, uint
 		first[base] =
 			m_sm[(base + 0) * 2] * ccm_sm[0 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 0) * 2 + 1],
-						 ccm_sm[0 * 2 + 1], 10) +
+						 (int32_t)((uint32_t)ccm_sm[0 * 2 + 1] << 6)) +
 			m_sm[(base + 1) * 2] * ccm_sm[3 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 1) * 2 + 1],
-						 ccm_sm[3 * 2 + 1], 10) +
+						 (int32_t)((uint32_t)ccm_sm[3 * 2 + 1] << 6)) +
 			m_sm[(base + 2) * 2] * ccm_sm[6 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 2) * 2 + 1],
-						 ccm_sm[6 * 2 + 1], 10);
+						 (int32_t)((uint32_t)ccm_sm[6 * 2 + 1] << 6));
 		first[base + 1] =
 			m_sm[(base + 0) * 2] * ccm_sm[1 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 0) * 2 + 1],
-						 ccm_sm[1 * 2 + 1], 10) +
+						 (int32_t)((uint32_t)ccm_sm[1 * 2 + 1] << 6)) +
 			m_sm[(base + 1) * 2] * ccm_sm[4 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 1) * 2 + 1],
-						 ccm_sm[4 * 2 + 1], 10) +
+						 (int32_t)((uint32_t)ccm_sm[4 * 2 + 1] << 6)) +
 			m_sm[(base + 2) * 2] * ccm_sm[7 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 2) * 2 + 1],
-						 ccm_sm[7 * 2 + 1], 10);
+						 (int32_t)((uint32_t)ccm_sm[7 * 2 + 1] << 6));
 		first[base + 2] =
 			m_sm[(base + 0) * 2] * ccm_sm[2 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 0) * 2 + 1],
-						 ccm_sm[2 * 2 + 1], 10) +
+						 (int32_t)((uint32_t)ccm_sm[2 * 2 + 1] << 6)) +
 			m_sm[(base + 1) * 2] * ccm_sm[5 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 1) * 2 + 1],
-						 ccm_sm[5 * 2 + 1], 10) +
+						 (int32_t)((uint32_t)ccm_sm[5 * 2 + 1] << 6)) +
 			m_sm[(base + 2) * 2] * ccm_sm[8 * 2] *
 			regtrace_t23_bcsh_fixmul(m_sm[(base + 2) * 2 + 1],
-						 ccm_sm[8 * 2 + 1], 10);
+						 (int32_t)((uint32_t)ccm_sm[8 * 2 + 1] << 6));
 	}
 
 	for (i = 0; i < 9; i++) {
@@ -43465,50 +43529,47 @@ void* tiziano_bcsh_Tccm_RGBYUV(uintptr_t obj, uintptr_t val, uintptr_t dir, uint
 		second[base] =
 			first_sm[(base + 0) * 2] * minv_sm[0 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 0) * 2 + 1],
-						 minv_sm[0 * 2 + 1], 16) +
+						 minv_sm[0 * 2 + 1]) +
 			first_sm[(base + 1) * 2] * minv_sm[3 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 1) * 2 + 1],
-						 minv_sm[3 * 2 + 1], 16) +
+						 minv_sm[3 * 2 + 1]) +
 			first_sm[(base + 2) * 2] * minv_sm[6 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 2) * 2 + 1],
-						 minv_sm[6 * 2 + 1], 16);
+						 minv_sm[6 * 2 + 1]);
 		second[base + 1] =
 			first_sm[(base + 0) * 2] * minv_sm[1 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 0) * 2 + 1],
-						 minv_sm[1 * 2 + 1], 16) +
+						 minv_sm[1 * 2 + 1]) +
 			first_sm[(base + 1) * 2] * minv_sm[4 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 1) * 2 + 1],
-						 minv_sm[4 * 2 + 1], 16) +
+						 minv_sm[4 * 2 + 1]) +
 			first_sm[(base + 2) * 2] * minv_sm[7 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 2) * 2 + 1],
-						 minv_sm[7 * 2 + 1], 16);
+						 minv_sm[7 * 2 + 1]);
 		second[base + 2] =
 			first_sm[(base + 0) * 2] * minv_sm[2 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 0) * 2 + 1],
-						 minv_sm[2 * 2 + 1], 16) +
+						 minv_sm[2 * 2 + 1]) +
 			first_sm[(base + 1) * 2] * minv_sm[5 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 1) * 2 + 1],
-						 minv_sm[5 * 2 + 1], 16) +
+						 minv_sm[5 * 2 + 1]) +
 			first_sm[(base + 2) * 2] * minv_sm[8 * 2] *
 			regtrace_t23_bcsh_fixmul(first_sm[(base + 2) * 2 + 1],
-						 minv_sm[8 * 2 + 1], 16);
+						 minv_sm[8 * 2 + 1]);
 	}
 
+	/* OEM 0x25090..0x252f4: CosValue / SinValue over HueIndex, from entry 0 below 60, entry 1 above */
 	if (hue == 0x3cU) {
-		cos_value = 0x10000;
-		sin_value = 0;
+		cos_value = (int32_t)cos_tab[1];
+		sin_value = (int32_t)sin_tab[1];
 		direction = 1;
 	} else if (hue < 0x3cU) {
-		uint32_t distance = 0x3cU - hue;
-
-		cos_value = 0x8000 + distance * (0x10000 - 0x8000) / 0x3cU;
-		sin_value = 0xddb4 - distance * 0xddb4 / 0x3cU;
+		cos_value = (int32_t)tiziano_bcsh_hue_intp(cos_tab, hue_idx, 0, hue);
+		sin_value = (int32_t)tiziano_bcsh_hue_intp(sin_tab, hue_idx, 0, hue);
 		direction = -1;
 	} else {
-		uint32_t distance = hue - 0x3cU;
-
-		cos_value = 0x10000 - distance * (0x10000 - 0x8000) / 0x3cU;
-		sin_value = distance * 0xddb4 / 0x3cU;
+		cos_value = (int32_t)tiziano_bcsh_hue_intp(cos_tab, hue_idx, 1, hue);
+		sin_value = (int32_t)tiziano_bcsh_hue_intp(sin_tab, hue_idx, 1, hue);
 		direction = 1;
 	}
 
@@ -43526,17 +43587,17 @@ void* tiziano_bcsh_Tccm_RGBYUV(uintptr_t obj, uintptr_t val, uintptr_t dir, uint
 		} else if (i < 6) {
 			out[i] = second_sm[i * 2] *
 				 regtrace_t23_bcsh_fixmul(cos_value,
-							 second_sm[i * 2 + 1], 16) +
+							 second_sm[i * 2 + 1]) +
 				 direction * second_sm[(i + 3) * 2] *
 				 regtrace_t23_bcsh_fixmul(sin_value,
-							 second_sm[(i + 3) * 2 + 1], 16);
+							 second_sm[(i + 3) * 2 + 1]);
 		} else {
 			out[i] = second_sm[i * 2] *
 				 regtrace_t23_bcsh_fixmul(cos_value,
-							 second_sm[i * 2 + 1], 16) -
+							 second_sm[i * 2 + 1]) -
 				 direction * second_sm[(i - 3) * 2] *
 				 regtrace_t23_bcsh_fixmul(sin_value,
-							 second_sm[(i - 3) * 2 + 1], 16);
+							 second_sm[(i - 3) * 2 + 1]);
 		}
 	}
 	for (i = 0; i < 9; i++)
@@ -43654,8 +43715,7 @@ int32_t* tiziano_bcsh_TransitParam(void)
     uint32_t *offset1 = (uint32_t *)(void *)tisp_BCSH_au32Offset1;
     uint32_t *offset_yuv = (uint32_t *)(void *)tisp_BCSH_au32OffsetYUVy;
     uint32_t *offset_rgb = (uint32_t *)(void *)tisp_BCSH_u32OffsetRGB2yuv;
-    uint32_t *clip0 = (uint32_t *)(void *)tisp_BCSH_au32clip0;
-    uint32_t *fallback_clip = (uint32_t *)(void *)tisp_BCSH_au32clip;
+    uint32_t *clip1 = (uint32_t *)(void *)tisp_BCSH_au32clip1;
     uint32_t *sthres = (uint32_t *)(uintptr_t)tisp_BCSH_au32Sthres_now;
     uint32_t *hdp = (uint32_t *)(uintptr_t)tisp_BCSH_au32HDP_now;
     uint32_t *hbp = (uint32_t *)(uintptr_t)tisp_BCSH_au32HBP_now;
@@ -43770,7 +43830,7 @@ int32_t* tiziano_bcsh_TransitParam(void)
         tisp_BCSH_u32Cslope1 = 0;
     }
 
-    clip_high = clip0[1] ? clip0[1] : fallback_clip[1];
+    clip_high = clip1[1];   /* OEM lw 4(s3) 0x25e90: clip1[1] */
     if (tisp_BCSH_ai32C[2] < clip_high) {
         diff = tisp_BCSH_ai32C[4] >= clip_high ?
                tisp_BCSH_ai32C[4] - clip_high :
@@ -43940,7 +44000,7 @@ int32_t tiziano_bcsh_update(void)
     }
     if (regtrace_t23_source_bcsh_runtime)
         tiziano_bcsh_lut_parameter(
-            (int32_t *)(void *)tisp_BCSH_au32clip0,
+            (int32_t *)(void *)tisp_BCSH_au32clip,
             (int32_t *)(void *)tisp_BCSH_au32clip1,
             (int32_t *)(void *)tisp_BCSH_au32clip2,
             (int32_t *)(void *)tisp_BCSH_au32Offset0);

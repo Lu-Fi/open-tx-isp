@@ -9,6 +9,9 @@ Equal must be, after every step: the EV / CT state (vendor BCSH_ev / BCSH_ct, ou
 the gate block (vendor BCSH_real +0 / +4 / +12, ours BCSH_real / t23_bcsh_prev_ev / t23_bcsh_prev_ct), every
 BCSH value table both modules name alike (pointer slots excluded), the system_reg_write log and a clean stop.  The OEM init only loads
 BCSH_ev / BCSH_ct (0x271fc / 0x27220); the pre-#1620 init reset them to 1436 << 10 / 3187.
+#1621: the register log is compared from the first init on (lut_parameter clip sources, the EV fade of 0x8050 and the
+Tccm_RGBYUV products and hue rotation); random banks get a clip0 control block in half of the cases, every case a
+random user hue; --strict-lut is accepted for old command lines and is always on.
 OUR_T23_CORE_O = tx_isp_t23_core.o of the tree (tests/t23_core_o.sh).  Nothing of the vendor module is stored here.
 """
 import argparse, os, random, struct, sys
@@ -19,7 +22,7 @@ from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, U
 
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours"); ap.add_argument("bins", nargs="*")
 ap.add_argument("--random", type=int, default=4, help="every Nth case a random bank (0 = never)")
-ap.add_argument("--strict-lut", action="store_true", help="no accounting of first-init table / register deviations to #1621")
+ap.add_argument("--strict-lut", action="store_true", help="kept for old command lines: always strict since #1621")
 ap.add_argument("--n", type=int, default=300); ap.add_argument("--seed", type=int, default=1620)
 a = ap.parse_args()
 BANK_OFF, BANK_LEN = 0x28258, 0x418
@@ -107,14 +110,21 @@ for b in a.bins:
     d = open(b, "rb").read()
     for off in (0x15170, 0x15170 + 0x15844):
         if off + BANK_LEN <= len(d): banks.append(d[off:off + BANK_LEN])
-rnd = random.Random(a.seed); bad = 0; ops = {}; kept = 0; lut = 0
+rnd = random.Random(a.seed); bad = 0; ops = {}; kept = 0
 for k in range(a.n):
     rr = random.Random(rnd.getrandbits(32))
     rand = not banks or (a.random and k % a.random == 0)
     bank = bytes(rr.getrandbits(8) for _ in range(BANK_LEN)) if rand else banks[k % len(banks)]
+    if rand and rr.getrandbits(1):              # #1621: a clip0 control block (fade low / EV index / fade high / index)
+        ctl = bytearray(bank[0x244:0x254])
+        for j, v in ((0, rr.choice((0, 1, 1))), (4, rr.randrange(0, 12)), (8, rr.choice((0, 1, 1))), (12, rr.randrange(0, 12))):
+            ctl[j] = v
+        bank = bank[:0x244] + bytes(ctl) + bank[0x254:]
+    hue = rr.choice((0x3c, 0x3c, rr.randrange(0, 0x3c), rr.randrange(0x3d, 0x79), rr.randrange(0, 256)))
     for e in (V, O):
         for ad, d in snap[e]: e.write(ad, d)    # module load state (OEM BCSH_ev / BCSH_ct .data 400 << 10 / 6000)
         e.write(e.symaddr["tparams"] + BANK_OFF, bank)  # tparams is the tuning array itself in both modules
+        e.write(e.symaddr["bcsh_hue"], bytes([hue]))  # #1621: Tccm_RGBYUV hue rotation (OEM .data byte, ours low byte)
     seq = [("init", 0)]; ev = 400; ct = 6000
     for _ in range(12):
         op = rr.choice(("ev", "ev", "ev", "ct", "ct", "init"))
@@ -126,18 +136,12 @@ for k in range(a.n):
             seq.append(("ct", ct))
         else:
             seq.append(("init", 0))
-    only_state = False
     for i, (op, v) in enumerate(seq):
         LOG[:] = []; sv = step(V, op, v); lv = list(LOG)
         LOG[:] = []; so = step(O, op, v); lo = list(LOG); ops[op] = ops.get(op, 0) + 1
         (gv, tv), (go, to) = state(V), state(O)
         if op == "init" and i and gv[0] != 400 << 10: kept += 1
-        if only_state and sv is None and so is None and gv == go: continue
         if not (sv is None and so is None and gv == go and tv == to and lv == lo):
-            if i == 0 and not a.strict_lut and sv is None and so is None and gv == go:
-                # openimp #1621: the clip / clip0 / clip1 sources of lut_parameter / TransitParam differ already at the
-                # first init on some banks; the EV / CT / gate state must still stay vendor-equal over the restarts
-                lut += 1; only_state = True; continue
             bad += 1
             if bad <= 6:
                 d = next((j for j in range(len(tv)) if tv[j] != to[j]), None)
@@ -153,6 +157,6 @@ for k in range(a.n):
                 if w is not None: print("  write %d vendor %s ours %s" % (w, [hex(x) for x in lv[w]], [hex(x) for x in lo[w]]))
                 if sv or so: print("  last pc vendor %s ours %s" % (where(V), where(O)))
             break
-print("oracle_t23_bcsh_restart_1620: %d mismatches in %d cases (steps %s, %d re-inits on a kept EV != 400, %d tables %d bytes, %d bin banks, %d cases state-only: #1621 first-init clip deviation)" % (
-    bad, a.n, ops, kept, len(TABLES), sum(vs[n] for n in TABLES), len(banks), lut))
+print("oracle_t23_bcsh_restart_1620: %d mismatches in %d cases (steps %s, %d re-inits on a kept EV != 400, %d tables %d bytes, %d bin banks)" % (
+    bad, a.n, ops, kept, len(TABLES), sum(vs[n] for n in TABLES), len(banks)))
 sys.exit(1 if bad else 0)
