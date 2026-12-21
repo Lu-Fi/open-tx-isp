@@ -24,12 +24,18 @@ def body(name):
     m = re.search(r"\n(static [^\n]*\b%s\(uint32_t [^\n]*\n\{\n)" % re.escape(name), s)
     if not m: bad.append("%s not found" % name); return ""
     a = m.start(1); return s[a:s.index("\n}\n", a)]
-for f in ("L_Tiziano_adr_fpga", "L_Tiziano_defog_fpga", "L_tisp_adr_process"):
+for f in ("L_Tiziano_adr_fpga", "L_tisp_adr_process"):
     b = body(f)
     if re.search(r"[^_A-Za-z]L_dispatch\(", b): bad.append("%s calls L_dispatch() (hash cache / compare chain per call)" % f)
     # L_Tiziano_adr_fpga is readable C since #539 (direct calls of its helpers); the lifted ones go through L_dispatch_adr
     if b and f != "L_Tiziano_adr_fpga" and "L_dispatch_adr(r_" not in b: bad.append("%s lost its L_dispatch_adr calls" % f)
     if b and f == "L_Tiziano_adr_fpga" and "L_subsection(" not in b: bad.append("%s lost its direct L_subsection call" % f)
+# readable L_Tiziano_defog_fpga (openimp #539): direct helper calls only
+fb = s[s.index("static inline int32_t t21_fx_div("):]
+fb = fb[:fb.index("\n}\n", fb.index("L_Tiziano_defog_fpga(uint32_t a0"))]
+if re.search(r"L_dispatch(_adr|_fx)?\(", fb): bad.append("L_Tiziano_defog_fpga / its helpers call through a dispatcher")
+for t in ("L_fix_point_div_32(10,", "L_fix_point_mult2_32(10,", "L_fix_point_add_32(10,"):
+    if t not in fb: bad.append("L_Tiziano_defog_fpga without a direct %s call" % t)
 d = body("L_dispatch_adr")
 for t in ("&system_reg_write", "&L_tisp_math_exp2", "&L_subsection", "L_dispatch_fx("):
     if t not in d: bad.append("L_dispatch_adr without %s" % t)
@@ -40,7 +46,7 @@ PY
 }
 if [ "${1:-}" = "--mutate" ]; then
 	T=$(mktemp -d); trap 'rm -rf $T' EXIT; k=0
-	for e in 's/^\t\tL_subsection((uint32_t)(uintptr_t)knee_tab\[i\],/\t\tL_dispatch((uint32_t)(uintptr_t)\&L_subsection, (uint32_t)(uintptr_t)knee_tab[i],/' 's/q_ = L_dispatch_adr(r_s3,/q_ = L_dispatch(r_s3,/' \
+	for e in 's/^\t\tL_subsection((uint32_t)(uintptr_t)knee_tab\[i\],/\t\tL_dispatch((uint32_t)(uintptr_t)\&L_subsection, (uint32_t)(uintptr_t)knee_tab[i],/' 's/return (int32_t)L_fix_point_div_32(10, /return (int32_t)L_dispatch((uint32_t)(uintptr_t)\&L_fix_point_div_32, 10, /' \
 		's/q_ = L_dispatch_adr(r_v1,/q_ = L_dispatch(r_v1,/' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
 		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)caller_sp;$/\tstatic int32_t dist[512];\n&/'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
