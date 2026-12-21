@@ -279,7 +279,6 @@ t40 tisp_af_get_metric step 1 unreach
 t40 tisp_af_main_interrupt_static step 1 unreach
 t40 tisp_af_param_array_set step 1 layout #189 T40 triage 2: AF context at &isp_memopt + 15044 / &pstMainAfOri + 15212 (stray anchors); AF params go through t40_tisp_set_par / hand code
 t40 tisp_af_sec_interrupt_static step 1 unreach
-t40 tisp_af_set_attr step 2 layout #189 T40 triage 2: AF context at &isp_memopt + 15044 / &pstMainAfOri + 15212 (stray anchors); AF params go through t40_tisp_set_par / hand code
 t40 tisp_bcsh_Tccm_Comp2Orig tailcall 1 dead #189 T40: reached only through the lifted tisp events 6..13 (tisp_main_long_tgain_update / ev_update, skipped by default: t40_ev_updates=0) and the lifted module inits (enable_tisp_main_init_color_inits=0); the live EV/CT chains are the hand-written t40_vawb / t40_bcsh / t40_vct code. Lost tail call confirmed against libt40-firmware, not fixed
 t40 tisp_bcsh_brightness tailcall 1 unreach
 t40 tisp_bcsh_contrast tailcall 1 unreach

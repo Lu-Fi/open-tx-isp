@@ -4,6 +4,29 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-21: T40 AF statistics block set up from the tuning bank like stock (openimp #1212)
+
+- The open T40 driver never ran the stock AF set-up: `tisp_af_main_init` (from `tisp_main_init` when tparams_status
+  bit 24 is set) and `tisp_af_dn_params_refresh` (every `tisp_day_or_night_s_ctrl`, no TOP gate) were missing, so the
+  AF window / filter registers 0x1a004..0x1a0c8 kept values that did not come from the bin (Eufy T40XP sc830ai,
+  3840x2160: zone size 64 x 64 px, i.e. the 15 x 15 AF zones covered a quarter of the frame).
+- New `driver/t40/tx_isp_t40_af_hw.h` (readable C of stock `tisp_af_params_transmit` / `_params_refresh` /
+  `_set_attr_refresh` / `_set_hardware_param` / `_main_init` / `_dn_params_refresh` / `_set_attr` / `_set_weight`,
+  vendor 1.3.1 ko b311092b 0x2d000..0x2f2f0): AF init after HLDC in the block init, AF refresh after AWB in the
+  day/night switch, `SetAfAttr` and `SetAfWeight` now reach the AF registers (an API attribute stays across day/night).
+  Knob `t40_af_hw` (default 1, 0 = old: never written), counters `t40_af_hw_writes`, `t40_af_dn_calls`.
+- Fixed with it: the lifted `tisp_af_set_attr` took its AF context at `&pstMainAfOri + 15212` words (past the
+  168-byte object) and wrote through it (SetStatisConfig with AF on); the dead lifted `tisp_af_set_hardware_param`
+  is removed.
+- Guard (not in stock): a zero AF zone count (stock divides by zero) or a count past the outer block (stock writes
+  beyond it) skips the zone-size step.
+- Proof: `tools/ko_emu/oracle_t40_af_hw_1212.py` 2000 cases 0 mismatches, every stock instruction of the 9 functions
+  executed (oracle-proven, not bit-exact); `tests/t40/af_hw_host` 10 frozen stock hashes + 7 mutants. Device .184
+  (ko from /tmp, installed ko restored): AF registers after init = the stock computation from the camera's own bin
+  (50/50 equal), unchanged over 3 x night/day via `daynight` (ircut followed, TOP 0x7fd9004d / 0x7fd0000d), 0 oops.
+- The other #1212 steps checked against the stock step list (0x718a8): GIB (#1211) and HLDC (906f4467a) done before;
+  gamma equal (bank re-read, API curve kept, EV interpolation + strength); WDR branch n/a (no WDR mode on T40 open).
+
 ## 2026-12-20: lifted HI/LO guard closes on T40/T41 (openimp #1407)
 
 - No live T40/T41 function keeps an asm `div`/`mflo`/`seh` comment any more (livecount on origin/next 496788ba6,
