@@ -44,6 +44,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   glue; real sc830ai bin: tables differ). Device (Eufy T40XP sc830ai, night, AE on a constant EV 2808 across 3 timps
   restarts per ko): base ko keeps `bcsh_ev` 400 / `bcsh_ct` 6000, fix ko follows the stream (2808 / live CT), 0 oops;
   the night bank's BCSH EV nodes are flat, so no register change there (bright-scene register proof owed).
+## 2026-12-21: T41 dead-code removal, the last 24 lifted HI/LO functions (openimp #539, #1407)
+
+- `driver/t41/tx_isp_t41_recovered.c`: removes the 24 T41 functions that still kept lost `div`/`mflo`/`seh` asm comments
+  (no caller in any variant) plus 11 functions only they used (35 functions, 8004 lines; list: `driver/t41/audit/removed_unreachable.tsv`,
+  class `dead-1221`).  Two statements in compiled-out code became comments.  Proof (layout-pinned compare vs origin/next dd0952c8b,
+  default build): 1523 SAME, 36 ONLYOLD (the removed functions and their part/constprop clones), 0 DIFF, no new undefined symbols;
+  the all-options + V4L2 build compiles with the same undefined set.  `tests/lifted_hilo_1407_allow.txt`: the T41 entries are gone.
 
 ## 2026-12-20: lifted HI/LO guard closes on T40/T41 (openimp #1407)
 

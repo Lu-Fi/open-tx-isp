@@ -1388,6 +1388,12 @@ class: `audit/removed_unreachable.tsv`; the commit that removed them is the one 
 `git show <commit>^:driver/t41/tx_isp_t41_recovered.c` and copy the function back. Vendor paths that are not
 reachable in this driver but are real features are kept (issues #1364, #1370).
 
+- 2026-12-21, openimp #539 (#1407): 35 more dead functions (8004 lines): the 24 that still carried lost `div`/`mflo`/`seh`
+  asm comments (`Tiziano_defog_soft`, `tisp_awb_long_par_update`, `tisp_lce_get_show_data`, `tisp_msca_set_line`, ...)
+  and their dead-only callers/callees (`isp_info_show_isra_6`, `tisp_defog_process`, `tisp_s_defog_ratio`, ...).  Two
+  statements in compiled-out code are now comments (`tisp_bcsh_H_adjust` call after the BCS_adjust loop, the
+  `t41_native_awb == 1` dead IRQ registration in `tisp_awb_init`).  Rows in `audit/removed_unreachable.tsv` (class
+  `dead-1221`).
 - 2026-12-13, openimp #1415: the lifted vendor AWB colour-temperature chain behind
   `tisp_awb_long_alogrithm` (stock 0x30898): `tisp_awb_ct_detect`,
   `Tiziano_Awb_Ct_Detect_GrayWorld(_mode)`, `Tiziano_Awb_Ct_Cal`, `ISPAWBInterpolation1/2`,
