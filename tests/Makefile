@@ -4440,3 +4440,10 @@ ORACLES += t40_s_stream_539_oracle
 .PHONY: t40_s_stream_539_oracle
 t40_s_stream_539_oracle:
 	sh ./t40_s_stream_539_oracle.sh
+
+# openimp #1712 / #539: T40 subdev_sensor_ops_ioctl readable with the vendor event dispatch, vendor oracle (Unicorn)
+CHECK_TARGETS += t40_sensor_ioctl_1712_oracle
+ORACLES += t40_sensor_ioctl_1712_oracle
+.PHONY: t40_sensor_ioctl_1712_oracle
+t40_sensor_ioctl_1712_oracle:
+	sh ./t40_sensor_ioctl_1712_oracle.sh
