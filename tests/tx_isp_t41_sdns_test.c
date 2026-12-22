@@ -11,7 +11,7 @@ int main(void)
 	memcpy(before,s,sizeof(s)); memcpy(saved,words,sizeof(words));
 	assert(t41_sdns_interpolate(p+1,T41_SDNS_PARAM_BYTES-1,s+1,T41_SDNS_STATE_BYTES,0,128)<0);
 	assert(t41_sdns_interpolate(p+1,T41_SDNS_PARAM_BYTES,s+1,T41_SDNS_STATE_BYTES-1,0,128)<0);
-	assert(t41_sdns_interpolate(p+1,T41_SDNS_PARAM_BYTES,s+1,T41_SDNS_STATE_BYTES,~0U,128)<0);
+	/* no upper gain limit (stock sra + last knot, openimp #1777): ~0U is accepted */ assert(t41_sdns_interpolate(p+1,T41_SDNS_PARAM_BYTES,s+1,T41_SDNS_STATE_BYTES,~0U,128)>=0); memcpy(s,before,sizeof(s));
 	assert(t41_sdns_interpolate(p+1,T41_SDNS_PARAM_BYTES,s+1,T41_SDNS_STATE_BYTES,0,256)<0);
 	assert(!memcmp(s,before,sizeof(s)));
 	assert(t41_sdns_pack_static(p+1,T41_SDNS_PARAM_BYTES,2,words+1,29)<0);
