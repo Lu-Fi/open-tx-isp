@@ -347,6 +347,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
   `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
 
+## 2026-12-22: T21 de-lift: seven more OEM-layer functions readable (openimp #539)
+
+- `L_ISPAWBInterpolation1/2`, `L_jz_isp_lsc_interpolate`, `L_tiziano_defog_get_data`,
+  `L_jz_isp_ccm_parameter_convert`, `L_tiziano_ae_dn_params_refresh` and `L_tisp_s_ae_attr` in
+  `driver/t21/tx_isp_t21_adr_oem.inc` are readable C instead of register-level lift (321 lifted lines -> 129 readable ones).
+  No behaviour change: the existing lift was first checked equal to the vendor, then the rewrite was
+  oracle-proven, not bit-exact (`tools/ko_emu/oracle_t21_trc.py`, 10200 cases, all vendor instructions of the
+  seven functions run, object mutants die); layout-pinned compare: only these functions and their two inlining
+  callers (`L_jz_isp_ccm`, `jz_isp_ccm_parameter_convert`) differ. Guard `tests/t21_trc_539_check.sh` (+ `--mutate`).
+  Host-tested only.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
