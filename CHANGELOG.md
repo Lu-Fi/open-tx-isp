@@ -400,6 +400,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (vendor `slti`). Fixed in place (openimp #1661); oracle `oracle_t40_core_s_stream_state.py`: 100 of 100 cases
   differed before. The streaming paths of the function are still lifted.
 - New guard `t4x_delift_539d_oracle`; `t41_vicmdma_1264_check` follows the readable slot line.
+## 2026-12-22: T21 Tiziano_adr_fpga in readable C (openimp #539)
+
+- `L_Tiziano_adr_fpga` (the ADR tone-curve computation, vendor `tx-isp-t21.ko` 0x132e0, 2379 instructions) was a
+  2615-line instruction-level lift with a register file; it is now ~230 lines of C with five small helpers
+  (statistics normalisation, knee rows per EV knot, min curve, colour-tone knees, contrast weights, per-block
+  map curves with the three map modes and the slope limit). No behaviour change: oracle-proven, not bit-exact.
+  Proof: `tools/ko_emu/oracle_t21_adr_deep.py tiziano_adr_algorithm --modes` (new option: mode words from their
+  small value sets) 1400 states / 884 compared / 0 mismatches, and the new direct oracle
+  `tools/ko_emu/oracle_t21_adr_fpga.py` 480 states / 351 compared / 0 mismatches; all vendor instructions run
+  except 19 (row-0 copy for a negative per-block strength, same helper as the two covered lookups). Layout-pinned
+  normalised compare: only this function differs.
+- New host guard `t21_adr_fpga_check` (frozen vendor results, 28 source mutants killed);
+  `check_t21_adr_dispatch_1482.sh` accepts the direct C calls of the readable function.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
