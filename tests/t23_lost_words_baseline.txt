@@ -27,7 +27,6 @@ ivdc_core_ops_init dead
 ivdc_pad_event_handle dead
 printf_func0 dead
 proc_ivdc_writel dead
-regtrace_t23_recovered_sdns_ratio dead
 sensor_fps_control dead
 sensor_get_id dead
 sensor_init dead
