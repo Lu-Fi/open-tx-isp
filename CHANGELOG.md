@@ -718,6 +718,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - `fix_point_div_32` (0xc390) is readable too (the Q-format divide used by AE, AWB and anti-flicker; 52 lines become
   20, still out of line and O2). Oracle: quotient and the shifted-out high word against the vendor code.
 
+## 2026-12-22: T41 ispcore_resume/suspend_module readable and vendor-equal (openimp #1671, #539)
+
+- The machine-lifted `ispcore_resume_module` / `ispcore_suspend_module` (driver/t41) are rewritten as readable C. Two
+  deviations from stock tx-isp-t41.ko (a7149dfe 0x72860 / 0x72b24) found by the new Unicorn oracle are fixed: the state
+  at isp+296 was compared unsigned (stock `slti`, signed: a negative state now skips the PM walk like stock), and a
+  NULL / ERR_PTR core returned 0 instead of stock -EINVAL. Normal states 0..N behave as before.
+- Proof: `tools/ko_emu/oracle_t41_pm_1671.py` (2000 cases, all 222 stock instructions run, 0 mismatches; the old lift
+  gives 86/300 mismatches; 4/4 object mutants killed: unsigned state, -515 not skipped, NULL core 0, no ack poll), oracle-proven, not bit-exact. Guard `tests/check_t41_pm_1671.sh --mutate`
+  (`t41_pm_1671_check`). Host-only proof, no device test.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool

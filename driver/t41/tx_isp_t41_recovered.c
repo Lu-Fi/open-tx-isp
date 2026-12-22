@@ -52201,110 +52201,52 @@ int32_t isp_interrupts_enable(uintptr_t subdev_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072820 origin=fragment_seed original=ispcore_resume_module */
-int32_t ispcore_resume_module(uintptr_t a0)
+/* keeps the stock string / LUT references of the lifted PM functions (no code) */
+#define T41_PM_KEEP(s) __asm__ volatile("" : : "r"((uintptr_t)(&(s))), "r"((uintptr_t)(&__pow2_lut)))
+/* Stock 0x72860: clocks on, tuning resume, IRQs, IPC kick, then internal->resume_module of every child subdev in
+ * the 16 slots at isp+60 (an error other than -ENOIOCTLCMD ends the walk with a message); the MSCA PM word goes
+ * back to 0xf0008 and 5 to 0xb3380000.  NULL / ERR_PTR core or isp: -EINVAL; state isp+296 < 2 (signed, stock
+ * slti): nothing to do (#1671).  Oracle-proven: tools/ko_emu/oracle_t41_pm_1671.py. */
+int32_t ispcore_resume_module(uintptr_t core)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t s5 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t isp, sd, internal, *slot;
+    int32_t ret;
 
-    v0 = -22;
-    if (a0 == 0) { goto ispcore_resume_module0x1bc; }
+    if (core == 0 || core >= (uintptr_t)-4095)
+        return -22;
+    isp = *(uintptr_t *)(core + 268);
+    if (isp == 0 || isp >= (uintptr_t)-4095)
+        return -22;
+    if (*(int32_t *)(isp + 296) < 2)
+        return 0;
 
-    v1 = a0 < -4095;
+    T41_PM_KEEP(LC171);
+    isp_printf(0, t41_1139_10, t41_1139_88, 2196);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_clks_ops)(core, 1);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_resume_all)(0);
+    /* stock passes (core, 0) to the one-argument isp_interrupts_enable */
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_interrupts_enable)(core, 0);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ipc_triger)(core);
+    T41_PM_KEEP(LC171);
+    isp_printf(0, t41_1139_10, t41_1139_88, 2219);
 
-    if (v1 == 0) { goto ispcore_resume_module0x1bc; }
-
-    s1 = *(uint32_t *)((char *)a0 + 268);
-
-    v1 = s1 < -4095;
-    if (s1 == 0) { goto ispcore_resume_module0x184; }
-
-    if (v1 == 0) { goto ispcore_resume_module0x188; }
-
-    v1 = *(uint32_t *)((char *)s1 + 296);
-    v1 = v1 < 2;
-
-    v0 = 0;
-    if (v1 != 0) { goto ispcore_resume_module0x188; }
-
-    s2 = a0;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC171)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_88, 2196); });
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_clks_ops)(s2, 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_resume_all)(0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_interrupts_enable)(s2, 0);
-
-    s5 = -515;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ipc_triger)(a0);
-
-    s3 = (uintptr_t)s1 + 60;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC171)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_88, 2219); });
-
-    s1 = (uintptr_t)s1 + 124;
-
-ispcore_resume_module0xe4:
-    s2 = *(uint32_t *)((char *)s3 + 0);
-
-    v0 = s2 < -4095;
-    if (s2 == 0) { goto ispcore_resume_module0x1a8; }
-
-    if (v0 == 0) { goto ispcore_resume_module0x1a8; }
-
-    v0 = *(uint32_t *)((char *)s2 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 16);
-
-    if (v0 == 0) { goto ispcore_resume_module0x1a8; }
-
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    if (v0 == 0) { goto ispcore_resume_module0x1a8; }
-
-    /* vendor 1.2.6-720-4494 ispcore_resume_module 0x71674: child internal->resume_module(sd) */
-    v0 = t41_call_subdev_pm((uintptr_t)v0, (uintptr_t)s2);
-
-    if (v0 == 0) { goto ispcore_resume_module0x1a8; }
-
-    s3 = s3 + 4;
-    if (v0 == s5) { goto ispcore_resume_module0x1ac; }
-
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC172)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_191, t41_pf_190, 2230, t41_pf_190, 2230, *(uint32_t *)((char *)(s2) + 8)); });
-
-    v0 = 3006791680;
-    v1 = 5;
-
-ispcore_resume_module0x160:
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 8, *(uint32_t *)((char *)((char *)&msca_pm_work_en)));
-
-    v0 = 0;
-
-ispcore_resume_module0x184:
-    return (int32_t)v0;
-
-ispcore_resume_module0x188:
-    return (int32_t)v0;
-
-ispcore_resume_module0x1a8:
-    s3 = s3 + 4;
-
-ispcore_resume_module0x1ac:
-    v0 = 3006791680;
-    if (s1 != s3) { goto ispcore_resume_module0xe4; }
-
-    v1 = 5;
-    goto ispcore_resume_module0x160;
-
-ispcore_resume_module0x1bc:
-
-    /* asm: 729e0:	00000000 	nop */
-
+    for (slot = (uintptr_t *)(isp + 60); slot != (uintptr_t *)(isp + 124); slot++) {
+        sd = *slot;
+        if (sd == 0 || sd >= (uintptr_t)-4095)
+            continue;
+        internal = *(uintptr_t *)(*(uintptr_t *)(sd + 252) + 16);      /* sd->ops->internal */
+        if (internal == 0 || *(uintptr_t *)(internal + 12) == 0)
+            continue;
+        /* vendor 1.2.6-720-4494 ispcore_resume_module 0x71674: child internal->resume_module(sd) */
+        ret = t41_call_subdev_pm(*(uintptr_t *)(internal + 12), sd);
+        if (ret == 0 || ret == -515)
+            continue;
+        T41_PM_KEEP(LC172);
+        isp_printf(2, t41_pf_191, t41_pf_190, 2230, t41_pf_190, 2230, *(uint32_t *)(sd + 8));
+        break;
+    }
+    *(volatile uint32_t *)0xb3380000 = 5;
+    system_reg_write(0xf0000 + 8, msca_pm_work_en);
     return 0;
 }
 
@@ -52351,116 +52293,47 @@ int32_t isp_interrupts_disable(uintptr_t subdev_addr, uint32_t vinum)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072ae4 origin=fragment_seed original=ispcore_suspend_module */
-int32_t ispcore_suspend_module(uintptr_t a0)
+/* Stock 0x72b24: internal->suspend_module of every child subdev in the 16 slots at isp+60 (an error other than
+ * -ENOIOCTLCMD ends the walk with a message), save the MSCA PM word 0xf0008, IRQs off, request the frame stop
+ * (0x200 bit 0) and wait for its ack (0x204 bit 0), then suspend the tuning blocks.  NULL / ERR_PTR core or isp:
+ * -EINVAL; state isp+296 < 2 (signed, stock slti): nothing to do (#1671).  Oracle-proven: oracle_t41_pm_1671.py. */
+int32_t ispcore_suspend_module(uintptr_t core)
 {
-    uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t *s6 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t isp, sd, internal, *slot;
+    int32_t ret;
 
-    v0 = -22;
-    if (a0 == 0) { goto ispcore_suspend_module0x1ac; }
+    if (core == 0 || core >= (uintptr_t)-4095)
+        return -22;
+    isp = *(uintptr_t *)(core + 268);
+    if (isp == 0 || isp >= (uintptr_t)-4095)
+        return -22;
+    if (*(int32_t *)(isp + 296) < 2)
+        return 0;
 
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto ispcore_suspend_module0x1ac; }
-
-    s0 = *(uint32_t *)((char *)a0 + 268);
-
-    v1 = s0 < -4095;
-    if (s0 == 0) { goto ispcore_suspend_module0x170; }
-
-    if (v1 == 0) { goto ispcore_suspend_module0x174; }
-
-    v1 = *(uint32_t *)((char *)s0 + 296);
-    v1 = v1 < 2;
-
-    v0 = 0;
-    if (v1 != 0) { goto ispcore_suspend_module0x174; }
-
-    s2 = a0;
-    s4 = (uintptr_t)s0 + 60;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC173)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_12, t41_1139_89, 2134); });
-
-    s0 = (uintptr_t)s0 + 124;
-    s6 = -515;
-
-ispcore_suspend_module0x90:
-    s3 = *(uint32_t *)((char *)s4 + 0);
-
-    v0 = s3 < -4095;
-    if (s3 == 0) { goto ispcore_suspend_module0x198; }
-
-    if (v0 == 0) { goto ispcore_suspend_module0x198; }
-
-    v0 = *(uint32_t *)((char *)s3 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 16);
-
-    if (v0 == 0) { goto ispcore_suspend_module0x198; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    if (v0 == 0) { goto ispcore_suspend_module0x198; }
-
-    /* vendor 1.2.6-720-4494 ispcore_suspend_module 0x718e4: child internal->suspend_module(sd) */
-    v0 = t41_call_subdev_pm((uintptr_t)v0, (uintptr_t)s3);
-
-    if (v0 == 0) { goto ispcore_suspend_module0x198; }
-
-    a2 = (uintptr_t)&__pow2_lut;	/* #1169: stock .rodata+15668 = __func__ (keep-alive only, #1139) */
-    if (v0 == s6) { goto ispcore_suspend_module0x198; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC174)), "r"((uintptr_t)(a2))); isp_printf(2, t41_pf_193, t41_pf_192, 2145, t41_pf_192, 2145, *(uint32_t *)((char *)(s3) + 8)); });
-
-    a0 = 983040;
-    s0 = (unsigned int *)&system_reg_read;
-
-ispcore_suspend_module0x108:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(a0 + 8);
-
-    *(uint32_t *)((char *)((char *)&msca_pm_work_en)) = v0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_interrupts_disable)(s2, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(512);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(512, (uintptr_t)v0 | 1);
-
-ispcore_suspend_module0x14c:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(516);
-
-    v0 = (uintptr_t)v0 & 1;
-
-    int _bc_v0_29 = v0 == 0;
-    v0 = (unsigned int *)&tisp_suspend_all;
-    if (_bc_v0_29) { goto ispcore_suspend_module0x14c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_suspend_all)(0);
-
-    v0 = 0;
-
-ispcore_suspend_module0x170:
-    return (int32_t)v0;
-
-ispcore_suspend_module0x174:
-    return (int32_t)v0;
-
-ispcore_suspend_module0x198:
-    s4 = s4 + 4;
-
-    a0 = 983040;
-    if (s0 != s4) { goto ispcore_suspend_module0x90; }
-
-    s0 = (unsigned int *)&system_reg_read;
-    goto ispcore_suspend_module0x108;
-
-ispcore_suspend_module0x1ac:
-
-    /* asm: 72c94:	00000000 	nop */
-
+    T41_PM_KEEP(LC173);
+    isp_printf(0, t41_1139_12, t41_1139_89, 2134);
+    for (slot = (uintptr_t *)(isp + 60); slot != (uintptr_t *)(isp + 124); slot++) {
+        sd = *slot;
+        if (sd == 0 || sd >= (uintptr_t)-4095)
+            continue;
+        internal = *(uintptr_t *)(*(uintptr_t *)(sd + 252) + 16);      /* sd->ops->internal */
+        if (internal == 0 || *(uintptr_t *)(internal + 8) == 0)
+            continue;
+        /* vendor 1.2.6-720-4494 ispcore_suspend_module 0x718e4: child internal->suspend_module(sd) */
+        ret = t41_call_subdev_pm(*(uintptr_t *)(internal + 8), sd);
+        if (ret == 0 || ret == -515)
+            continue;
+        /* #1169: stock .rodata+15668 = __func__ (keep-alive only, #1139) */
+        T41_PM_KEEP(LC174);
+        isp_printf(2, t41_pf_193, t41_pf_192, 2145, t41_pf_192, 2145, *(uint32_t *)(sd + 8));
+        break;
+    }
+    msca_pm_work_en = system_reg_read(0xf0000 + 8);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_interrupts_disable)(core, 0);
+    system_reg_write(512, system_reg_read(512) | 1);
+    while ((system_reg_read(516) & 1) == 0)
+        ;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_suspend_all)(0);
     return 0;
 }
 
