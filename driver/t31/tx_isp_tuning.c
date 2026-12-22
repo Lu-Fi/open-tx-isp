@@ -16311,8 +16311,6 @@ int tisp_g_af_attr(void *buf) { if (buf) t31_af_hist_get(buf); return 0; }
 int tisp_af_get_attr(void *buf) { return tisp_g_af_attr(buf); }
 /* tisp_af_get_metric: tx_isp_t31_af.inc */
 int tisp_g_af_weight(void *buf) { if (buf) t31_af_weight_get(buf); return 0; }
-/* OEM: tisp_g_autozoom_control (0x64318) is __pure with empty body — return 0 is correct */
-int tisp_g_autozoom_control(uint32_t *v) { if (v) { *v = 0; return 0; } return -EINVAL; }
 /*
  * MSCA privacy mask (OEM tisp_s_mscaler_mask_attr 0x65850,
  * tisp_mscaler_mask_setreg 0x65114, tisp_mscaler_mask_change 0x64d14).
@@ -27652,7 +27650,6 @@ static int defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
 
 	return 0;
 }
-void tisp_s_wdr_init_en(int en) { (void)en; }
 /* OEM: printf_func0 — AE0 statistics debug print, rate-limited.
  * Returns 1 while the first 35000 calls are still allowed to print, else 0.
  * first_stat/last_stat are the stat-block range the OEM dump walks; this
