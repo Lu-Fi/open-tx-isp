@@ -30,10 +30,13 @@ if re.search(r'private_mutex_(lock|unlock)\(void\)', s):
     print('check_t40_mutex_1529: argument-less private_mutex prototype'); bad = 1
 V = r'\(\(struct mutex \*\)\(\(char \*\)%s \+ %d\)\)'
 for fn, obj, off in (('tx_isp_vic_activate_subdev', 'vic_dev', 644), ('tx_isp_vic_slake_subdev', 'vic_dev', 644),
-                     ('subdev_sensor_ops_set_input', 'arg1', 296), ('tx_isp_vin_activate_subdev', 'vin', 296),
+                     ('tx_isp_vin_activate_subdev', 'vin', 296),
                      ('subdev_sensor_ops_enum_input', 'vin', 296)):
     need(fn, r'private_mutex_lock' + V % (obj, off), 1, 'must lock %s + %d' % (obj, off))
     need(fn, r'private_mutex_unlock' + V % (obj, off), 1, 'must unlock %s + %d' % (obj, off))
+# subdev_sensor_ops_set_input is typed (#539): vin->lock is the +296 field of struct t40_vin_stream_dev (check_t40_vin_probe_1752.sh)
+need('subdev_sensor_ops_set_input', r'private_mutex_lock\(\(struct mutex \*\)vin->lock\)', 1, 'must lock vin->lock')
+need('subdev_sensor_ops_set_input', r'private_mutex_unlock\(\(struct mutex \*\)vin->lock\)', 1, 'must unlock vin->lock')
 need('frame_channel_open', r'private_mutex_lock' + V % ('channel', 724), 1, 'must lock channel + 724')
 need('frame_channel_open', r'private_mutex_unlock' + V % ('channel', 724), 2, 'must unlock channel + 724 on both paths')
 need('tisp_adr_main_deinit', r'private_mutex_lock\(&t40_adr_lock\)', 1, 'must lock the ADR main mutex')
@@ -63,7 +66,7 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 	t=$(mktemp)
 	for m in 's/^    mutex_lock(lock);/    (void)lock;/' 's/^    mutex_unlock(lock);/    (void)lock;/' \
 		's/private_mutex_lock((struct mutex \*)((char \*)vic_dev + 644)); \/\* OEM 0x1b34/private_mutex_lock((struct mutex *)((char *)vic_dev + 688)); \/* OEM 0x1b34/' \
-		's/private_mutex_lock((struct mutex \*)((char \*)arg1 + 296))/private_mutex_lock((struct mutex *)((char *)arg1 + 276))/' \
+		's/^    private_mutex_lock((struct mutex \*)vin->lock);$/    private_mutex_lock((struct mutex *)\&vin->sensors);/' \
 		's/private_mutex_unlock((struct mutex \*)((char \*)vin + 296));$/private_mutex_unlock();/' \
 		's/private_mutex_lock((struct mutex \*)((char \*)channel + 724))/private_mutex_lock((struct mutex *)((char *)channel + 720))/' \
 		's/private_mutex_lock(&t40_adr_lock)/private_mutex_lock((struct mutex *)\&isp_memopt)/' \
