@@ -12715,7 +12715,7 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_TISP_PIX_FMT_NV12_FOURCC 0x3231564eU
 #define REGTRACE_TISP_VI_FMT_SGRBG10_1X10 0x5206U
 #define T40_VIC_CHANNELS 3U  /* OEM VIC device keeps three channel slots */
-#define REGTRACE_VIC_CHANNEL_STRIDE 0x58U
+#define REGTRACE_VIC_CHANNEL_STRIDE 0x60U          /* stock link size: tx-isp-t40.ko tx_isp_vic_start 0x1c00 li 96, 0x1c2c mul */
 #define REGTRACE_VIC_BASE_OFFSET 0xe8U
 #define REGTRACE_VIC_INDEX_OFFSET 0x24cU          /* OEM +588 selector (#1535) */
 #define REGTRACE_VIC_CTRL_WORD_OFFSET 0x270U      /* OEM +624 mux word (#1535) */
