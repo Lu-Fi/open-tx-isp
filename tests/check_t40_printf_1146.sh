@@ -64,7 +64,7 @@ for m in re.finditer(r'\bisp_printf\)?\s*\(',src):
 def sname(s): return next((k for k,v in S.items() if v==s),None)
 spot=[('csi_phy_start',[r'isp_printf\(2, %s, %s, 75, %s, 75, \(uintptr_t\)mipi_sensors, \(uintptr_t\)on_index1\)'%(sname(r'[%s %d] [ %s:%d ] Can not support more than 2(%d) mipi sensor Or Index(%d) set Error\n '),sname('csi_phy_start'),sname('csi_phy_start'))]),
       ('tx_isp_vin_probe',[r'892, \*\(uint8_t \*\)\(\*\(uintptr_t \*\)\(\(char \*\)s2 \+ 92\) \+ 2\), \*\(uint8_t \*\)\(\*\(uintptr_t \*\)\(\(char \*\)s2 \+ 92\) \+ 3\)\)']),
-      ('subdev_sensor_ops_ioctl',[r'a2 = \(uintptr_t\)%s;'%sname('tx_isp_vin_g_register'),r'a2 = \(uintptr_t\)%s;'%sname('subdev_sensor_ops_ioctl')])]
+      ('subdev_sensor_ops_ioctl',[r'%s, 448\)'%sname('tx_isp_vin_g_register'),r'%s, 721\)'%sname('subdev_sensor_ops_ioctl')])]
 for fn,pats in spot:
     m=re.search(r'^\S[^\n;]*\b%s\([^;{]*\)\s*\n\{(.*?)\n\}'%fn,src,re.S|re.M)
     if not m: bad.append('spot %s: function not found'%fn); continue

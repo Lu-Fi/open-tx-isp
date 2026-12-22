@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T40 VIN sensor ioctl dispatches like the vendor (openimp #1712, #539)
+
+- T40 `subdev_sensor_ops_ioctl` (the VIN subdev's sensor ioctl, `tx-isp-t40.ko` 0x7840) had lost its 28-entry jump
+  table in the lift: every event 0x2000000..0x200001b ran `subdev_sensor_ops_enum_input` on the request block, so
+  fps set (0x200000a) and set-mode (0x200000d) through `tx_isp_notify` never reached the sensor, and S_INPUT / WDR /
+  frame-sync events were dropped. Rewritten as readable C with the vendor dispatch: register / release sensor, get /
+  set / enum input, dbg s/g_register, 0x200000c / 0x2000013 and all other events forwarded to the active sensor,
+  0x2000017 copy, frame sync start (0x200001b). SBUS type 2 register keeps the vendor's NULL read (unreachable here:
+  REGISTER/RELEASE come through the regtrace front end). Oracle-proven, not bit-exact:
+  `oracle_t40_sensor_ioctl_1712.py` 0 of 1000 cases differ, 609 of 609 vendor instructions run; the old lift differed in
+  738 of 800; 9 source mutants die (guard `t40_sensor_ioctl_1712_oracle`). Device A/B on the T40 still owed.
+
 ## 2026-12-22: T40 ispcore_video_s_stream readable (openimp #539, #1716)
 
 - T40 `ispcore_video_s_stream` rewritten as readable C (96 instead of 374 lifted lines): not-initialised exit (#1661),
