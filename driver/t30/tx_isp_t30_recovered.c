@@ -6749,7 +6749,7 @@ int32_t ncu_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
 			     int32_t log_arg);
 int32_t ncu_slake_module(void *arg1);
 int ncu_activate_module(void *arg1);
-int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2);
+int ncu_pad_event_handle(struct tx_isp_t30_subdev_pad *pad, uint32_t event, void *data);
 void tx_isp_sync_ncu(void);
 void tx_isp_sync_ldc(void);
 int32_t ldc_core_ops_ioctl(void *subdev, uint32_t event, void *data);
@@ -17284,261 +17284,104 @@ out_free_ref:
 	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000012f1c origin=fragment_seed original=ncu_pad_event_handle */
-int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
+/*
+ * OEM ncu_pad_event_handle tail (inlined twice, ko 0x13600.. / 0x137a0..): with the IRQ lock held and
+ * the in fifo not empty, take its first buffer and start the NCU job on it (Y at 0x30, UV at 0x40).
+ */
+static void ncu_start_next_inbuf(struct tx_isp_t30_ncu_device *ncu)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_20 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t gp = 0;
-    uintptr_t s0 = 0;	/* #375: untyped MIPS register: OEM addiu v1,s0,404 is the list head (byte offset) */
-    uintptr_t s1 = 0;	/* #375: untyped MIPS register: OEM addiu v1,s0,404 is the list head (byte offset) */
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uint32_t s4 = 0;
-    uintptr_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+	struct tx_isp_t30_frame_buffer *fb;
+	void __iomem *regs = ncu->sd.base;
 
-    v1 = *(uint8_t *)((char *)a0 + 5);
+	fb = list_first_entry(&ncu->infifo, struct tx_isp_t30_frame_buffer, entry);
+	list_del(&fb->entry);
+	writel(fb->addr, regs + 0x30);
+	writel(fb->addr + ncu->uv_offset, regs + 0x40);
+	ncu->current_inbuf = fb;
+	tx_isp_reg_set(&ncu->sd, 0x04, 0, 0, 1);	/* start */
+	ncu->start_cnt++;
+	ncu->ms_flag = 1;
+}
 
-    if (v1 == 0) { goto ncu_pad_event_handle0x70; }
+/*
+ * OEM ncu_pad_event_handle (ko 0x12f1c): frame events on the NCU pads.  GET/SET_FORMAT and STREAM_ON
+ * (#1444) have their own helpers; QUEUE_BUFFER (SDK ncu_frame_channel_qbuf) hands the finished input
+ * buffer back to the source pad, BUFFER_DONE (SDK ncu_frame_channel_dqbuf) queues a new input buffer;
+ * both start the next job when the NCU streams (state 4), is idle (0x04 bit 16) and has a buffer.
+ */
+int ncu_pad_event_handle(struct tx_isp_t30_subdev_pad *pad, uint32_t event, void *data)
+{
+	struct tx_isp_t30_frame_buffer *fb = data;
+	struct tx_isp_t30_subdev_pad *inpad;
+	struct tx_isp_t30_ncu_device *ncu;
+	unsigned long flags;
+
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, uv_offset) != 0x170);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, state) != 0x174);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, infifo) != 0x194);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, current_inbuf) != 0x19c);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, ms_flag) != 0x1a0);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, start_cnt) != 0x1b8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, done_cnt) != 0x1c0);
+
+	if (!pad->type)
+		return 0;
 	/* OEM 0x12f40: the format and stream-on events need a typed pad (+5) too */
-	if (a1 == TX_ISP_FRAME_EVENT_GET_FORMAT)
-		return tx_isp_t30_ncu_get_format((void *)a0, (void *)a2);
-	if (a1 == TX_ISP_FRAME_EVENT_SET_FORMAT)
-		return tx_isp_t30_ncu_set_format((void *)a0, (void *)a2);
-	if (a1 == TX_ISP_FRAME_EVENT_STREAM_ON)
-		return tx_isp_t30_ncu_stream_on((void *)a0);
+	switch (event) {
+	case TX_ISP_FRAME_EVENT_GET_FORMAT:
+		return tx_isp_t30_ncu_get_format(pad, data);
+	case TX_ISP_FRAME_EVENT_SET_FORMAT:
+		return tx_isp_t30_ncu_set_format(pad, data);
+	case TX_ISP_FRAME_EVENT_STREAM_ON:
+		return tx_isp_t30_ncu_stream_on(pad);
+	case TX_ISP_FRAME_EVENT_STREAM_OFF:
+		return ncu_frame_channel_streamoff(pad);
 
-    /* Normalize the six contiguous frame-channel events. */
-    a1 -= TX_ISP_FRAME_EVENT_GET_FORMAT;
+	case TX_ISP_FRAME_EVENT_QUEUE_BUFFER:	/* SDK ncu_frame_channel_qbuf (inlined); data unused */
+		inpad = NULL;
+		ncu = NULL;
+		if (pad && !IS_ERR(pad)) {
+			ncu = pad->priv;
+			if (pad->sd && !IS_ERR(pad->sd))
+				inpad = pad->sd->inpads;
+		}
+		if (inpad->link.flag & 0x20)
+			return 0;
+		flags = arch_local_irq_save();
+		T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
+		fb = ncu->current_inbuf;
+		ncu->ms_flag = 0;
+		if (fb) {
+			/* OEM 0x1372c: the held buffer goes back to the source pad (review M1, #365) */
+			tx_isp_send_event_to_remote(inpad, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, fb);
+			ncu->done_cnt++;
+			ncu->current_inbuf = NULL;
+		}
+		if (ncu->state == 4 && (readl(ncu->sd.base + 0x04) & 0x10000) && !list_empty(&ncu->infifo))
+			ncu_start_next_inbuf(ncu);
+		break;
 
-    if (!(a1 < 6)) { goto ncu_pad_event_handle0x70; }
+	case TX_ISP_FRAME_EVENT_BUFFER_DONE:	/* SDK DQUEUE_BUFFER, ncu_frame_channel_dqbuf (inlined) */
+		if (pad->link.flag & 0x20)
+			return 0;
+		ncu = pad->priv;
+		flags = arch_local_irq_save();
+		T30_GP_PREEMPT() += 1;
+		if (fb && ncu)
+			list_add_tail(&fb->entry, &ncu->infifo);
+		if (ncu->state == 4 && (readl(ncu->sd.base + 0x04) & 0x10000) && !ncu->ms_flag &&
+		    !list_empty(&ncu->infifo))
+			ncu_start_next_inbuf(ncu);
+		break;
 
-
-    a1 = a1 << 2;
-    s1 = a0;
-	s3 = (uintptr_t *)a2;
-
-    switch (a1) {
-        /* 0..8: GET/SET_FORMAT and STREAM_ON are served above */
-        case 12: return ncu_frame_channel_streamoff((void *)a0);
-        case 16: goto ncu_pad_event_handle_queue_buffer;
-        case 20: goto ncu_pad_event_handle_dqueue_buffer;
-        default: goto ncu_pad_event_handle0x70;
-    }
-
-ncu_pad_event_handle0x70:
-    s2 = 0;
-
-ncu_pad_event_handle0x74:
-    return (int64_t)s2;	/* OEM 12f8c: move v0,s2, the lift returned the stale v0 (#371) */
-
-ncu_pad_event_handle0x78:
-
-    v0 = s2;
-
-    return (int64_t)v0;
-
-ncu_pad_event_handle_dqueue_buffer:
-    /* BUFFER_DONE = SDK DQUEUE_BUFFER, ncu_frame_channel_dqbuf (inlined) */
-    v0 = *(uint32_t *)((char *)a0 + 20);
-    v0 = (uintptr_t)v0 & 32;
-
-    s2 = 0;
-    if (v0 != 0) { goto ncu_pad_event_handle0x74; }
-
-    s0 = *(uint32_t *)((char *)(a0) + 32);
-    v0 = (uintptr_t *)arch_local_irq_save();
-
-    s1 = v0;
-
-    T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-
-    if (LIFT_LIKELY(s3 != 0)) {
-
-        v1 = s0 + 404;
-        if (s0 == 0) { goto ncu_pad_event_handle0x698; }
-
-        v0 = *(uint32_t *)((char *)s0 + 408);
-        *(uint32_t *)((char *)s0 + 408) = s3;
-        *(uint32_t *)((char *)s3 + 0) = v1;
-        *(uint32_t *)((char *)s3 + 4) = v0;
-        *(uint32_t *)((char *)v0 + 0) = s3;
-
-    }
-ncu_pad_event_handle0x698:
-    v1 = *(uint32_t *)((char *)s0 + 372);
-    if (LIFT_LIKELY(v1 == 4)) {	/* not streaming */
-        v1 = 65536;
-
-        v0 = *(uint32_t *)((char *)s0 + 184);
-        v0 = readl((void __iomem *)((char *)v0 + 4));
-        v0 = (uintptr_t)v0 & v1;
-
-        if (v0 == 0) { goto ncu_pad_event_handle0x768; }
-
-        v0 = *(uint32_t *)((char *)s0 + 416);
-
-        v1 = s0 + 404;
-        if (v0 != 0) { goto ncu_pad_event_handle0x768; }
-
-        v0 = *(uint32_t *)((char *)s0 + 404);
-
-        if (v0 == v1) { goto ncu_pad_event_handle0x768; }
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        a0 = *(uint32_t *)((char *)v0 + 0);
-        *(uint32_t *)((char *)a0 + 4) = v1;
-        *(uint32_t *)((char *)v1 + 0) = a0;
-        *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
-        *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
-        if (v0 == 0) { goto ncu_pad_event_handle0x768; }
-
-        s2 = 1;
-        writel((*(uint32_t *)((char *)(v0) + 8)), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 48));
-        writel(((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s0) + 368))), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 64));
-        *(uint32_t *)((char *)s0 + 412) = v0;
-        local_10 = s2;
-        v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
-
-        v0 = *(uint32_t *)((char *)s0 + 440);
-        a0 = *(uint32_t *)((char *)s0 + 444);
-        v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
-        v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-        v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-        *(uint32_t *)((char *)s0 + 416) = s2;
-        *(uint32_t *)((char *)s0 + 440) = v1;
-        *(uint32_t *)((char *)s0 + 444) = v0;
-
-    }
-ncu_pad_event_handle0x768:
-    a0 = s1;
-
-
-ncu_pad_event_handle0x774:
-    arch_local_irq_restore(a0);
-
-    T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    v0 = T30_GP_FLAGS();
-    v0 = (uintptr_t)v0 & 4;
-
-    s2 = 0;
-    if (v0 == 0) { goto ncu_pad_event_handle0x74; }
-
-    preempt_schedule();
-
-    goto ncu_pad_event_handle0x78;
-
-ncu_pad_event_handle_queue_buffer:
-    /* QUEUE_BUFFER = SDK ncu_frame_channel_qbuf (inlined) */
-    s0 = 0;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = a0 < -4095;
-
-        if (v0 == 0) { goto ncu_pad_event_handle0x928; }
-
-        s0 = *(uint32_t *)((char *)a0 + 0);
-
-        s1 = *(uint32_t *)((char *)(a0) + 32);
-        if (s0 == 0) { goto ncu_pad_event_handle0x7e0; }
-
-        v0 = s0 < -4095;
-
-        if (v0 == 0) { goto ncu_pad_event_handle0x92c; }
-
-        s0 = *(uint32_t *)((char *)s0 + 208);
-
-    }
-ncu_pad_event_handle0x7e0:
-    v0 = *(uint32_t *)((char *)s0 + 20);
-    v0 = (uintptr_t)v0 & 32;
-
-    s2 = 0;
-    if (v0 != 0) { goto ncu_pad_event_handle0x74; }
-
-    v0 = (uintptr_t *)arch_local_irq_save();
-
-    s2 = v0;
-
-    T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    a2 = *(uint32_t *)((char *)s1 + 412);
-
-    *(uint32_t *)((char *)s1 + 416) = 0;
-    if (LIFT_LIKELY(a2 != 0)) {
-
-        /* OEM 0x1372c lw a2,412(s1): the held buffer goes to the remote pad as the 3rd argument
-         * (the lift dropped it; ispcore's fifo handler list_add_tail()s it). Review M1, #365. */
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s0, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, a2);
-
-        v0 = *(uint32_t *)((char *)s1 + 448);
-        a0 = *(uint32_t *)((char *)s1 + 452);
-        v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
-        v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-        v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-        *(uint32_t *)((char *)s1 + 412) = 0;
-        *(uint32_t *)((char *)s1 + 448) = v1;
-        *(uint32_t *)((char *)s1 + 452) = v0;
-
-    }
-    v1 = *(uint32_t *)((char *)s1 + 372);
-    if (LIFT_LIKELY(v1 == 4)) {	/* not streaming */
-        v1 = 65536;
-
-        v0 = *(uint32_t *)((char *)s1 + 184);
-        v0 = *(uint32_t *)((char *)v0 + 4);
-        v0 = (uintptr_t)v0 & v1;
-
-        v1 = s1 + 404;
-        if (v0 == 0) { goto ncu_pad_event_handle0x918; }
-
-        v0 = *(uint32_t *)((char *)s1 + 404);
-
-        if (v0 == v1) { goto ncu_pad_event_handle0x918; }
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        a0 = *(uint32_t *)((char *)v0 + 0);
-        *(uint32_t *)((char *)a0 + 4) = v1;
-        *(uint32_t *)((char *)v1 + 0) = a0;
-        *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
-        *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
-        if (v0 == 0) { goto ncu_pad_event_handle0x918; }
-
-        s0 = 1;
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 48) = (*(uint32_t *)((char *)(v0) + 8));
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 64) = ((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s1) + 368)));
-        *(uint32_t *)((char *)s1 + 412) = v0;
-        local_10 = s0;
-        v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s1, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
-
-        v0 = *(uint32_t *)((char *)s1 + 440);
-        a0 = *(uint32_t *)((char *)s1 + 444);
-        v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
-        v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-        v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-        *(uint32_t *)((char *)s1 + 416) = s0;
-        *(uint32_t *)((char *)s1 + 440) = v1;
-        *(uint32_t *)((char *)s1 + 444) = v0;
-
-    }
-ncu_pad_event_handle0x918:
-    a0 = s2;
-    goto ncu_pad_event_handle0x774;
-
-ncu_pad_event_handle0x928:
-    s1 = 0;
-
-ncu_pad_event_handle0x92c:
-    s0 = 0;
-    goto ncu_pad_event_handle0x7e0;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	default:
+		return 0;
+	}
+	arch_local_irq_restore(flags);
+	T30_GP_PREEMPT() -= 1;
+	if (T30_GP_FLAGS() & 4)
+		preempt_schedule();
+	return 0;
 }
 
 /*

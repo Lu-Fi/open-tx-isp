@@ -338,7 +338,11 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   (.bss 0x4b10, @0x10af4) (#1766). `tisp_sharpen_intp` gave the first curve a logical shift of the gain; stock uses one
   `sra` for all seven curves (#1767). Both vendor-equal now (oracle-proven, not bit-exact); no visible change expected
   (init path with awb_frz 0, gain words with bit 31 set only). Host oracle only, no device test.
-## 2026-12-22: T30 de-lift: LDC core init, LDC pad events, mscaler stream-off readable (openimp #539)
+## 2026-12-22: T30 de-lift: LDC core init / pad events, mscaler stream-off, NCU pad events readable (openimp #539)
+- `ncu_pad_event_handle` (OEM 0x12f1c) is readable C: one switch, QUEUE_BUFFER / BUFFER_DONE (SDK qbuf / dqbuf,
+  inlined) on the typed NCU device with the shared job start as `ncu_start_next_inbuf`; no behaviour change.
+  Oracle-proven, not bit-exact: `tests/bigI_t30_ncu_pad.spec` + `bigI_t30_ncu_fmt.spec` 4000 states, 0 mismatches,
+  9/9 mutants die.
 - `mscaler_frame_channel_streamoff.isra.0` (OEM 0x1677c) is readable C on the typed mscaler output / device; no
   behaviour change (the unused return value is now 0, #1682). Oracle-proven, not bit-exact:
   `tests/bigI_t30_msc_off.spec` 1000 states, 0 mismatches, 20/20 branch directions, 9/9 mutants die.
