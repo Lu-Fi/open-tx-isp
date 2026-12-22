@@ -25,7 +25,7 @@ import argparse, os, re, struct, sys
 HLE_RUN = {'memcpy', 'memset', 'memmove', 'strlen', 'strcmp', 'strncmp', 'strcpy', 'strncpy', 'memcmp', '__udivdi3',
            '__umoddi3', '__divdi3', '__moddi3', '__ashldi3', '__lshrdi3', '__ashrdi3', '_mcount',
            'div64_u64', 'div_u64', '__div64_32'}     # kernel math64 imports: exact t33_binoracle KERNEL_HLE models (#1291)
-SILENT = re.compile(r'^(arch_local_irq_(save|restore|disable|enable)|_raw_spin_\w+|mutex_(un)?lock\w*|_cond_resched|__might_sleep)$')   # kernel locking/irq helpers: no state the oracle compares
+SILENT = re.compile(r'^(arch_local_irq_(save|restore|disable|enable)|_raw_spin_\w+|mutex_(un)?lock\w*|_cond_resched|__might_sleep|(add|sub)_preempt_count|preempt_schedule)$')   # kernel locking/irq helpers: no state the oracle compares
 QUIET = re.compile(r'^(printk|_printk|isp_printf|pr_\w+|dev_\w+|__dynamic_\w+|__stack_chk_fail|dump_stack|__warn_printk|warn_slowpath\w*|___ratelimit)$')   # ___ratelimit: pr_*_ratelimited back end (t33_binoracle HLE: suppress), openimp #539
 KERNEL_DATA = {'init_net', 'jiffies', 'jiffies_64', 'nr_cpu_ids', 'cpu_online_mask', 'kmalloc_caches'}   # kernel data imports: their address is passed, not called (PTRSYM, openimp #539)
 
