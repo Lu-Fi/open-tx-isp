@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: tests: t33_binoracle mutation lines with a '|' in the C text (openimp #1790)
+
+- `tests/t33_binoracle/run.sh` split `file|from|to` at the first two `|`, so 12 mutation lines whose C text has a
+  `|` (`|`, `||`) applied another edit than written. New `mutsplit.py` (used by `run.sh` and `mutation_audit.py`):
+  `<header>|<from> ==> <to>` for such lines, a line with more than one `|` after the header and no ` ==> ` is
+  refused. The 12 lines are rewritten (aeQ, awbQ, bcshN, ccmP, ctup, i9E, i9F x2, mdnsA, msca-api3, r11E,
+  rcfgmisc); those blocks still detect every mutant. `t33_mutation_audit` checks the splitter and every line.
+  Host test only.
+
 ## 2026-12-22: T33 de-lift: YSP and DMSC register programs as tables (openimp #539)
 
 - The 91 YSP stores (list 14) were written out five times (`t33_ysp_store`, `tisp_ysp_par_refresh`,
