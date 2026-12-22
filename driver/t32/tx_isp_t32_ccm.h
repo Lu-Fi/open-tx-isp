@@ -382,47 +382,73 @@ static inline void t32_ccm_calc_para(struct t32_ccm *st)
 }
 
 /*
+ * tisp_ccm_write_reg: the register words of the three groups in the vendor's write order (struct t32_tp_field,
+ * tx_isp_t32_tp.h): V = a field of the parameter block cp, S = a field of section 12.
+ */
+#define R	T32_TP_R
+#define V	T32_TP_V
+#define S	T32_TP_S
+#define END	T32_TP_END
+
+/* the matrix part 0x9040..0x9050 */
+static const struct t32_tp_field t32_ccm_matrix_fields[] = {
+	R(0x9040), V(4, 14, 16), V(0, 14, 0),
+	R(0x9044), V(0xc, 14, 16), V(8, 14, 0),
+	R(0x9048), V(0x14, 14, 16), V(0x10, 14, 0),
+	R(0x904c), V(0x1c, 14, 16), V(0x18, 14, 0),
+	R(0x9050), S(0x359, 2, 28), S(0x358, 2, 24), S(0x357, 1, 20), S(0x356, 1, 16), V(0x20, 14, 0),
+	END,
+};
+
+/* the exposure part 0x9054..0x908c */
+static const struct t32_tp_field t32_ccm_ev_fields[] = {
+	R(0x9054), V(0x24, 4, 28), V(0x46, 11, 16), V(0x44, 11, 4), S(0x35a, 1, 0),
+	R(0x9058), V(0x28, 4, 28), S(0x27a, 12, 16), S(0x35b, 1, 12), V(0x26, 10, 0),
+	R(0x905c), V(0x2a, 10, 12), S(0x27c, 12, 0),
+	R(0x9060), V(0x2c, 4, 28), V(0x4a, 11, 16), V(0x48, 11, 4), S(0x35c, 1, 0),
+	R(0x9064), V(0x30, 4, 28), V(0x4c, 11, 16), S(0x35d, 1, 12), V(0x2e, 10, 0),
+	R(0x9068), V(0x32, 10, 12), V(0x4e, 11, 0),
+	R(0x906c), V(0x3e, 11, 16), V(0x3c, 11, 4), S(0x35e, 1, 0),
+	R(0x9070), V(0x42, 11, 12), V(0x40, 11, 0),
+	R(0x9074), V(0x38, 4, 28), V(0x34, 4, 24), V(0x3a, 10, 12), V(0x36, 10, 0),
+	R(0x9078), V(0x52, 14, 16), V(0x50, 14, 0),
+	R(0x907c), V(0x56, 14, 16), V(0x54, 14, 0),
+	R(0x9080), V(0x5a, 14, 16), V(0x58, 14, 0),
+	R(0x9084), V(0x5e, 14, 16), V(0x5c, 14, 0),
+	R(0x9088), V(0x62, 14, 16), V(0x60, 14, 0),
+	R(0x908c), V(0x66, 14, 16), V(0x64, 14, 0),
+	END,
+};
+
+/* the tail 0x9090, 0x9094 */
+static const struct t32_tp_field t32_ccm_tail_fields[] = {
+	R(0x9090), S(0x350, 8, 24), S(0x34e, 8, 16), S(0x34c, 8, 8), S(0x34a, 8, 0),
+	R(0x9094), S(0x354, 8, 8), S(0x352, 8, 0),
+	END,
+};
+
+#undef R
+#undef V
+#undef S
+#undef END
+
+/*
  * tisp_ccm_write_reg(mode): 0 all groups, 1 the exposure part (0x9054..0x908c),
  * 2 the matrix part (0x9040..0x9050), 3 the tail (0x9090, 0x9094); every mode
  * ends with the update strobe 0x9010.  Returns the number of writes.
  */
 static inline unsigned int t32_ccm_write(const struct t32_ccm *st, u32 mode, struct t32_front_write *w)
 {
-	const u8 *sec = st->sec, *cp = st->cp;
 	unsigned int n = 0;
-	int i;
 
 	mode &= 0xff;
-#define CP32(i)		t32_front_le32(cp + 4 * (i))
-#define CP16(o)		t32_tp_le16(cp + (o))
-	if (!(mode & 0xfd)) {
-		for (i = 0; i < 4; i++)
-			T32_FWR(w, n, 0x9040 + 4 * i, (CP32(2 * i + 1) & 0x3fff) << 16 | (CP32(2 * i) & 0x3fff));
-		T32_FWR(w, n, 0x9050, (sec[0x356] & 1U) << 16 | (sec[0x357] & 1U) << 20 | (CP32(8) & 0x3fff) |
-			(sec[0x358] & 3U) << 24 | (sec[0x359] & 3U) << 28);
-	}
-	if (mode < 2) {
-		T32_FWR(w, n, 0x9054, (sec[0x35a] & 1U) | (u32)cp[0x24] << 28 | (CP16(0x44) & 0x7ff) << 4 | (CP16(0x46) & 0x7ffU) << 16);
-		T32_FWR(w, n, 0x9058, (CP16(0x26) & 0x3ff) | (u32)cp[0x28] << 28 | (sec[0x35b] & 1U) << 12 |
-			(T32_CCM_S16(sec, 0x27a) & 0xfffU) << 16);
-		T32_FWR(w, n, 0x905c, (CP16(0x2a) & 0x3ffU) << 12 | (T32_CCM_S16(sec, 0x27c) & 0xfff));
-		T32_FWR(w, n, 0x9060, (sec[0x35c] & 1U) | (u32)cp[0x2c] << 28 | (CP16(0x48) & 0x7ff) << 4 | (CP16(0x4a) & 0x7ffU) << 16);
-		T32_FWR(w, n, 0x9064, (CP16(0x2e) & 0x3ff) | (u32)cp[0x30] << 28 | (sec[0x35d] & 1U) << 12 | (CP16(0x4c) & 0x7ffU) << 16);
-		T32_FWR(w, n, 0x9068, (CP16(0x32) & 0x3ffU) << 12 | (CP16(0x4e) & 0x7ff));
-		T32_FWR(w, n, 0x906c, (CP16(0x3c) & 0x7ff) << 4 | (CP16(0x3e) & 0x7ffU) << 16 | (sec[0x35e] & 1U));
-		T32_FWR(w, n, 0x9070, (CP16(0x42) & 0x7ffU) << 12 | (CP16(0x40) & 0x7ff));
-		T32_FWR(w, n, 0x9074, (CP16(0x36) & 0x3ff) | (u32)cp[0x38] << 28 | (CP16(0x3a) & 0x3ffU) << 12 | (cp[0x34] & 0xfU) << 24);
-		for (i = 0; i < 6; i++)
-			T32_FWR(w, n, 0x9078 + 4 * i, (CP16(0x52 + 4 * i) & 0x3fffU) << 16 | (CP16(0x50 + 4 * i) & 0x3fff));
-	}
-	if (mode == 0 || mode == 3) {
-		T32_FWR(w, n, 0x9090, (u32)sec[0x34a] | (u32)T32_CCM_S16(sec, 0x350) << 24 | (T32_CCM_S16(sec, 0x34c) & 0xffU) << 8 |
-			(u32)sec[0x34e] << 16);
-		T32_FWR(w, n, 0x9094, (T32_CCM_S16(sec, 0x354) & 0xffU) << 8 | sec[0x352]);
-	}
+	if (mode == 0 || mode == 2)
+		t32_tp_put_fields(t32_ccm_matrix_fields, st->sec, st->cp, w, &n);
+	if (mode < 2)
+		t32_tp_put_fields(t32_ccm_ev_fields, st->sec, st->cp, w, &n);
+	if (mode == 0 || mode == 3)
+		t32_tp_put_fields(t32_ccm_tail_fields, st->sec, st->cp, w, &n);
 	T32_FWR(w, n, 0x9010, 1);
-#undef CP32
-#undef CP16
 	return n;
 }
 
