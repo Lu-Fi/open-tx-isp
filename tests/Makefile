@@ -3872,3 +3872,9 @@ ORACLES += $(XSOC_HUE_TARGETS)
 # openimp #1626: tisp_gsm_dual_get_hist acks and returns when the sec bin pointer is NULL
 t40_gsm_null_1626_check:
 	sh ./check_t40_gsm_null_1626.sh --mutate ../driver/t40
+
+# openimp #539 / #1769: T21 tparams directory linked by one loop, all 3 x 409 pointers = vendor .rel.data (source guard + Unicorn oracle)
+t21_relocdata_539_check:
+	sh ./t21_relocdata_539_check.sh
+	sh ./t21_relocdata_539_check.sh --mutate
+CHECK_TARGETS += t21_relocdata_539_check
