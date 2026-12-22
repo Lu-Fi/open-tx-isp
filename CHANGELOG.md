@@ -83,6 +83,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Fix (user decision 2026-12-22): the callback is `tx_isp_disable_irq_nosync` (`disable_irq_nosync`), both lock holders call `synchronize_irq` after the unlock; both regtrace stream-off paths (last close and channel stream off) turn the core IRQ off after the sensor + VIC stream off, the vendor `ispcore_video_s_stream` (0x79d2c) order.
 - Host guard `check_t40_irq_disable_1729.sh` (fails on the old code, 9 mutants). Device stream-off loop on the T40 is owed.
 
+## 2026-12-22: T40 DelSensor/ISP_Close no longer fail after the last channel stops (openimp #1756)
+
+The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

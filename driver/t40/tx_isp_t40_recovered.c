@@ -23179,9 +23179,17 @@ static int regtrace_vinum_vic_refcnt[2];
 static bool regtrace_t40_sensor_stream_off_on_stop = true;
 module_param_named(t40_sensor_stream_off_on_stop, regtrace_t40_sensor_stream_off_on_stop, bool, 0644);
 
+/* the parked pipeline (#1207) holds one phantom VIC reference; it is no stream (#1756) */
+static bool regtrace_t40_pipe_parked[2];
+
 static bool regtrace_t40_sensor_streaming(void)
 {
-    return regtrace_vinum_vic_refcnt[0] > 0 || regtrace_vinum_vic_refcnt[1] > 0;
+    int vinum;
+
+    for (vinum = 0; vinum < 2; vinum++)
+        if (regtrace_vinum_vic_refcnt[vinum] > (regtrace_t40_pipe_parked[vinum] ? 1 : 0))
+            return true;
+    return false;
 }
 
 static long regtrace_framechan_call_vic_stream(int channel, int enable)
@@ -24580,7 +24588,6 @@ static void regtrace_t40_msca_snap(uint32_t tag)
 static bool regtrace_t40_pipe_park = true;
 module_param_named(t40_pipe_park, regtrace_t40_pipe_park, bool, 0644);
 MODULE_PARM_DESC(t40_pipe_park, "1 (default): keep sensor/CSI/VIC/core running when the last frame channel stops (vendor-equal, #1207); 0: stop them with the last channel");
-static bool regtrace_t40_pipe_parked[2];
 static bool regtrace_t40_tisp_booted;
 static uint regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count;
 static uint regtrace_t40_tisp_boot_skip_count;
