@@ -1,0 +1,94 @@
+tisp_ae_target	s/#define T23_AE_TARGET_NODES\t10/#define T23_AE_TARGET_NODES\t9/
+tisp_ae_target	s/step = span ? step \/ span : 0;/step = span ? step \/ (span + 1) : 0;/
+tisp_ae_target	s/target\[seg + 1\] < target\[seg\] ? target\[seg\] - step : target\[seg\] + step;/target[seg + 1] < target[seg] ? target[seg] + step : target[seg] - step;/
+tisp_ae_target	s/t23_ae_absdiff(node\[seg\], ev >> (point_pos \& 31))/t23_ae_absdiff(node[seg + 1], ev >> (point_pos \& 31))/
+tisp_ae_target	s/return a < b ? b - a : a - b;/return a < b ? a - b : b - a;/
+tisp_ae_target	s/if ((uint64_t)node\[0\] << point_pos >= ev)/if (node[0] << point_pos >= ev)/
+tisp_ae_target	s/t23_ae_absdiff(target\[seg\], target\[seg + 1\]);/t23_ae_absdiff(target[seg], target[seg]);/
+tisp_set_ae0_ag	s/if (\*force == 1 || applied/if (*force != 0 || applied/
+tisp_set_ae0_ag	s/applied\[T23_AE_EXP_DG\] != dg/applied[T23_AE_EXP_AG] != ag/
+tisp_set_ae0_ag	s/#define T23_AE_CTRL_ISPDG_HOLD\t17/#define T23_AE_CTRL_ISPDG_HOLD\t16/
+tisp_set_ae0_ag	s/if (\*ispdg_max < \*dg_new)/if (*ispdg_max > *dg_new)/
+tisp_set_ae0_ag	s/\*force = 0;/*force = 1;/
+tisp_set_ae0_ag	s/wanted = (uint32_t)LA_fix_point_mult2_32(point_pos, ag, dg, 0, 0);/wanted = (uint32_t)LA_fix_point_mult2_32(point_pos, ag, ag, 0, 0);/
+tisp_set_ae0_ag	s/exp\[T23_AE_EXP_AG\] = \*ag_new;/exp[T23_AE_EXP_AG] = ag;/
+tisp_set_ae0_ag	s/#define T23_AE_AG_ARG_ISPDG_MAX\t26/#define T23_AE_AG_ARG_ISPDG_MAX\t15/
+tisp_set_ae0_ag	s/ctrls\[T23_AE_CTRL_DG\] = \*dg_new;/ctrls[T23_AE_CTRL_DG] = dg;/
+tisp_set_ae0_ag	s/ag = ctrls\[T23_AE_CTRL_AG\];/ag = ctrls[T23_AE_CTRL_DG];/
+tisp_ae_g_scene_luma	s/#define T23_AE_PARAM_HIST_HIGH_WEIGHT\t39/#define T23_AE_PARAM_HIST_HIGH_WEIGHT\t38/
+tisp_ae_g_scene_luma	s/inside = ends < area ? area - ends : 1;/inside = ends < area ? area - ends : 0;/
+tisp_ae_g_scene_luma	s/(int32_t)(sensor\[1\] \* sensor\[0\]) \/ 4)/(sensor[1] * sensor[0]) \/ 4)/
+tisp_ae_g_scene_luma	s/for (i = 0; i < T23_AE_SCENE_LUMA_WORDS - 1; i++)/for (i = 0; i < T23_AE_SCENE_LUMA_WORDS - 2; i++)/
+tisp_ae_g_scene_luma	s/sum += (i + 1) \* history\[i\];/sum += i * history[i];/
+tisp_ae_g_scene_luma	s/#define T23_AE_SCENE_LUMA_WEIGHT_SUM\t36/#define T23_AE_SCENE_LUMA_WEIGHT_SUM\t35/
+tisp_ae_g_scene_luma	s/if (luma\[0\] == 0)/if (luma[0] == 1)/
+tisp_ae_g_scene_luma	s/0, 0) >> 2;/0, 0) >> 1;/
+tisp_ae_g_scene_luma	s/#define T23_AE_EXP_PARAM_CACHE_INDEX\t10/#define T23_AE_EXP_PARAM_CACHE_INDEX\t9/
+tiziano_deflicker_expt	s/#define T23_AE_DFK_MAX_NODES\t120/#define T23_AE_DFK_MAX_NODES\t119/
+tiziano_deflicker_expt	s/else if (n == 0)/else if (n == 1)/
+tiziano_deflicker_expt	s/ + 0x8000u) >> 16;/ + 0u) >> 16;/
+tiziano_deflicker_expt	s/lut\[i\] = lut\[\*nodes - 1\];/lut[i] = lut[*nodes];/
+tiziano_deflicker_expt	s/\*nodes -= 1;/*nodes -= 0;/
+tiziano_deflicker_expt	s/T23_AE_WORDS(oem_IspAeFlag)\[6\] = 1;/T23_AE_WORDS(oem_IspAeFlag)[5] = 1;/
+tiziano_deflicker_expt	s/flicker_hz << 17, fps, 0, 0) >> 16;/flicker_hz << 16, fps, 0, 0) >> 16;/
+tiziano_deflicker_expt	s/kept\[3\] = arg3;/kept[3] = lines;/
+tiziano_deflicker_expt	s/lines << 16, flicker_hz << 17, 0, 0);/lines << 16, flicker_hz << 16, 0, 0);/
+fix_point_mult2	s/const uint64_t frac_mask = q ? ~0ULL >> (64 - q) : 0;/const uint64_t frac_mask = q ? ~0ULL >> (63 - q) : 0;/
+fix_point_mult2	s/((x_frac \* y_frac) >> q);/0;/
+fix_point_mult2	s/x_int \* y_frac + x_frac \* y_int +/x_int * y_frac + x_frac * y_frac +/
+fix_point_mult2	s/| arg\[4\];/| arg[5];/
+fix_point_mult2	s/return ((x_int \* y_int) << q) +/return (x_int * y_int) +/
+tiziano_ae_para_addr	s/#define T23_AE0_STAT_TAIL_OFF\t0x32acu/#define T23_AE0_STAT_TAIL_OFF\t0x32a8u/
+tiziano_ae_para_addr	s/for (i = 4; i < 7; i++)/for (i = 3; i < 7; i++)/
+tiziano_ae_para_addr	s/const bool wdr = T23_AE_WORDS(oem_IspAeFlag)\[8\] != 0;/const bool wdr = T23_AE_WORDS(oem_IspAeFlag)[8] == 1;/
+tiziano_ae_para_addr	s/wmean\[12\] = T23_AE_VA(oem__ae_stat);/wmean[12] = T23_AE_VA(oem__ae_reg);/
+tiziano_ae_para_addr	s/tune\[21\] = wdr ? T23_AE_VA(oem_ae_extra_at_list_wdr) : T23_AE_VA(oem_ae_extra_at_list);/tune[21] = T23_AE_VA(oem_ae_extra_at_list);/
+tiziano_ae_para_addr	s/#define T23_AE_STAT_TUNE_OFF\t0x1918u/#define T23_AE_STAT_TUNE_OFF\t0x1d18u/
+tiziano_ae_para_addr	s/tune\[4\] = wdr ? T23_AE_VA(oem__at_list_wdr) : T23_AE_VA(oem__at_list);/tune[4] = wdr ? T23_AE_VA(oem__at_list) : T23_AE_VA(oem__at_list_wdr);/
+tisp_adr_param_array_get	s/{ 0x2f5bcu, 68 },/{ 0x2f5bcu, 64 },/
+tisp_adr_param_array_get	s/memcpy(buf + \*size, t23_ld_ptr(blk->va), blk->len);/memcpy(buf, t23_ld_ptr(blk->va), blk->len);/
+tisp_adr_param_array_get	s/{ 0x13e24u, 36 },/{ 0x13e00u, 36 },/
+tisp_adr_param_array_get	s/return va >= 0x2c120u ? (void \*)T23_LD_DATA(va) : (void \*)T23_LD_BSS(va);/return va > 0x2c120u ? (void *)T23_LD_DATA(va) : (void *)T23_LD_BSS(va);/
+tisp_adr_param_array_set	s/memcpy(dst + 8, src + 8, blk->len - 8);/memcpy(dst + 4, src + 4, blk->len - 4);/
+tisp_adr_param_array_set	s/if (\*T23_LD_DATA(T23_ADR_TOOL_CONTROL_VA) == 0)/if (*T23_LD_DATA(T23_ADR_TOOL_CONTROL_VA) != 0)/
+tisp_adr_param_array_set	s/\*T23_LD_BSS(T23_ADR_EV_CHANGED_VA) = 1;/*T23_LD_BSS(T23_ADR_EV_CHANGED_VA) = 0;/
+tisp_adr_param_array_set	s/(void)LD_tiziano_adr_params_init(0, 0, 0, 0, 0);//
+tisp_adr_param_array_set	s/{ 0x2f800u, 0x2e49cu, 128 },/{ 0x2f800u, 0x2e41cu, 128 },/
+tisp_adr_param_array_set	s/{ 0x2f2d0u, 36 },/{ 0x2f2d0u, 32 },/
+tisp_defog_param_array_get	s/{ 0x32dc8u, 36 },/{ 0x32dc8u, 32 },/
+tisp_defog_param_array_get	s/memcpy(buf + \*size, t23_ld_ptr(blk->va), blk->len);/memcpy(buf, t23_ld_ptr(blk->va), blk->len);/
+tisp_defog_param_array_get	s/\*size += blk->len;/*size += blk->len + 1;/
+tisp_defog_param_array_set	s/blk->va == T23_DEFOG_RGBRA_LIST_VA \&\& \*T23_LD_DATA(T23_DEFOG_RGBRA_LIST_VA) == 0)/blk->va == T23_DEFOG_RGBRA_LIST_VA \&\& *T23_LD_DATA(T23_DEFOG_RGBRA_LIST_VA) == 1)/
+tisp_defog_param_array_set	s/(void)LD_tiziano_defog_params_init(0, 0, 0, 0, 0);//
+tisp_defog_param_array_set	s/{ 0x329a0u, 0x32644u, 128 },/{ 0x329a0u, 0x326c4u, 128 },/
+tisp_defog_param_array_set	s/memcpy(t23_ld_ptr(blk->va), src, blk->len);/memcpy(t23_ld_ptr(blk->va), src + 4, blk->len);/
+fix_point_div_64	s/if (rem >= y) {/if (rem > y) {/
+fix_point_div_64	s/return (whole << q) | frac;/return (whole << q) + (frac >> 1);/
+fix_point_div_64	s/uint64_t rem = x - whole \* y, frac = 0;/uint64_t rem = x, frac = 0;/
+fix_point_div_64	s/for (i = 0; i != q; i++) {/for (i = 1; i != q; i++) {/
+fix_point_div_64:ld	s/if (rem >= y) {/if (rem > y) {/
+fix_point_div_64:ld	s/frac |= 1;/frac |= 2;/
+fix_point_div_64:ld	s/const uint64_t y = ((uint64_t)arg\[5\] << 32) | arg\[4\];/const uint64_t y = ((uint64_t)arg[4] << 32) | arg[5];/
+tiziano_adr_gamma_refresh	s/out\[k\] = x1 < x0 ? x0 - step : x0 + step;/out[k] = x1 < x0 ? x0 + step : x0 - step;/
+tiziano_adr_gamma_refresh	s/out\[k\] = last_x;/out[k] = first_x;/
+tiziano_adr_gamma_refresh	s/out\[k\] = first_x;/out[k] = 0;/
+tiziano_adr_gamma_refresh	s/tm_base\[k\] = out\[k\];/tm_base[k] = want;/
+tiziano_adr_gamma_refresh	s/diff\[k\] = out\[k + 1\] - out\[k\];/diff[k] = out[k] - out[k + 1];/
+tiziano_adr_gamma_refresh	s/memcpy(node_y, gamma, T23_ADR_GAMMA_NODES \* 2);/memcpy(node_y, gamma, T23_ADR_GAMMA_NODES * 2 - 2);/
+tiziano_adr_gamma_refresh	s/const uint32_t step = t23_ld_absdiff(node_y\[j - 1\], want)/const uint32_t step = t23_ld_absdiff(node_y[j], want)/
+tiziano_adr_gamma_refresh	s/for (k = 0; k < T23_ADR_HISTSUB_WORDS - 1; k++)/for (k = 0; k < T23_ADR_HISTSUB_WORDS - 2; k++)/
+tisp_s_defog_str_internal	s/const uint32_t limit = main0 < 31 ? 31 : (uint32_t)main0;/const uint32_t limit = main0 < 31 ? (uint32_t)main0 : 31;/
+tisp_s_defog_str_internal	s/#define T23_DEFOG_BANK_TRSY3\t\t27/#define T23_DEFOG_BANK_TRSY3\t\t28/
+tisp_s_defog_str_internal	s/#define T23_DEFOG_BANK_TRSY2_WDR\t220/#define T23_DEFOG_BANK_TRSY2_WDR\t229/
+tisp_s_defog_str_internal	s/list\[4\] = list\[0\];/list[4] = list[1];/
+tisp_s_defog_str_internal	s/if (wdr == 0) {/if (wdr != 1) {/
+tisp_s_defog_str_internal	s/\*T23_LD_DATA(0x32ebcu) = strength;/*T23_LD_DATA(0x32ebcu) = limit;/
+tisp_s_defog_str_internal	s/\*T23_LD_DATA(0x2f8ccu - 4 \* i))\[k\] = list\[i\];/*T23_LD_DATA(0x2f8ccu - 4 * i))[k] = list[4 - i];/
+tisp_s_defog_str_internal	s/last = list\[4\];/last = list[3];/
+tisp_s_defog_str_internal	s/for (k = 0; k < T23_DEFOG_TRSY_WORDS; k++, bank++) {/for (k = 0; k < T23_DEFOG_TRSY_WORDS - 1; k++, bank++) {/
+defog_wei_interpcot	s/const uint32_t mean = (sum\[c\] + (cells\[c\] >> 1)) \/ cells\[c\];/const uint32_t mean = sum[c] \/ cells[c];/
+defog_wei_interpcot	s/out\[c\] = mean < T23_DEFOG_WEI_LEVELS ? mean : T23_DEFOG_WEI_LEVELS - 1;/out[c] = mean;/
+defog_wei_interpcot	s/if (c != 0 \&\& out\[c\] < out\[c - 1\])/if (c != 0 \&\& out[c] > out[c - 1])/
+defog_wei_interpcot	s/(void)LD_tiziano_defog_set_reg_params(0, 0, 0, 0, 0);//
+defog_wei_interpcot	s/const uint32_t cls = class_map\[r \* cols + c\];/const uint32_t cls = class_map[r * rows + c];/
+defog_wei_interpcot	s/out\[c\] = 0;/out[c] = 1;/
