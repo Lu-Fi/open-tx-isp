@@ -2,7 +2,7 @@
 """oracle_t21_trc.py VENDOR_T21_KO OUR_T21_O [--n 3000] [--seed 539]
 
 openimp #539 (de-lift translator tr-t21c-1222): seven vendor OEM-layer functions of tx-isp-t21.ko against our
-readable L_* versions (OUR_T21_O = tx_isp_t21_recovered.o) in Unicorn:
+readable L_* versions (eight with para2reg; OUR_T21_O = tx_isp_t21_recovered.o) in Unicorn:
 - ISPAWBInterpolation1 / 2 (0x111a0 / 0x11290): (q, x, x0, x1, stack y0 / y1) -> v0, v1; fix_point_mult2_32 /
   fix_point_div_32 run as code on both sides; a zero span (x1 - x0) << q is left out (divide by zero inside
   fix_point_div_32, not part of these functions).
@@ -15,6 +15,9 @@ readable L_* versions (OUR_T21_O = tx_isp_t21_recovered.o) in Unicorn:
   order, random v0 / v1 from the second); ftune, ae_dn_refresh_flag, tisp_ae_ctrls compared.
 - tisp_s_ae_attr (0x30d68): 16-word by-value record (a0-a3 + 12 stack words); tisp_ae_manual_set runs as code;
   tisp_ae_ctrls, trig_cal, the home-area spill (record words 0-3), v0, v1 compared.
+- jz_isp_ccm_para2reg (0x1a020): (dst, src) nine signed words -> 14-bit register words, v0, v1.
+- sensor_get_normal_fps (0x9008, openimp #1696): 16-bit Q8 frame rate from the packed word at g_ispcore + 0x12c (den != 0;
+  den == 0 is an undefined divu in the vendor, ours returns 0).
 All vendor instructions of the seven functions must run, and the vendor must change every compared output table
 (vacuity guard).  Nothing of the vendor module is stored here.
 """
@@ -31,7 +34,7 @@ a = ap.parse_args()
 M32 = (1 << 32) - 1
 V = KoEmu(a.vendor, max_insns=400_000); O = KoEmu(a.ours, max_insns=400_000)
 FN = ("ISPAWBInterpolation1", "ISPAWBInterpolation2", "jz_isp_lsc_interpolate", "tiziano_defog_get_data",
-      "jz_isp_ccm_parameter_convert", "tiziano_ae_dn_params_refresh", "tisp_s_ae_attr")
+      "jz_isp_ccm_parameter_convert", "tiziano_ae_dn_params_refresh", "tisp_s_ae_attr", "jz_isp_ccm_para2reg")
 size = {s.name: s["st_size"] for s in V.elf.get_section_by_name(".symtab").iter_symbols() if s.name in FN}
 cov = {}
 for nm in FN:
@@ -67,6 +70,7 @@ def mag(): return rnd.getrandbits(rnd.choice((4, 8, 10, 12, 16, 20, 24, 31, 32))
 DB = ("defog_meam_block_b", "defog_meam_block_g", "defog_meam_block_r", "defog_meam_block_y", "defog_detial_block",
       "defog_variance_block")
 vbuf = V.alloc(3216, bytes(3216)); obuf = O.alloc(3216, bytes(3216))
+vb = V.alloc(72, bytes(72)); ob = O.alloc(72, bytes(72))
 for n in range(a.n):
     # interpolation 1 / 2
     q = rnd.choice(list(range(0, 32)) + [8, 10, 12, 16] * 6 + [32, 33, 255])
@@ -109,6 +113,13 @@ for n in range(a.n):
     vout = [rd(V, t, 36) for t in PA]
     live("ccmconv", all(x != bytes([0x5a]) * 36 for x in vout))
     chk("ccmconv", n, (rv.stop, rv.v0, rv.v1, vout), (ro.stop, ro.v0, ro.v1, [rd(O, t, 36) for t in PA]))
+    # para2reg (dst, src): signed parameters -> 14-bit register words
+    src = w32(*[rnd.choice((rnd.getrandbits(13), -rnd.getrandbits(13), rnd.getrandbits(32))) for _ in range(9)])
+    V.write(vb, bytes([0x5a]) * 36 + src); O.write(ob, bytes([0x5a]) * 36 + src)
+    rv = V.call("jz_isp_ccm_para2reg", vb, vb + 36, rnd.getrandbits(32), rnd.getrandbits(32))
+    ro = O.call("L_jz_isp_ccm_para2reg", ob, ob + 36, rnd.getrandbits(32), rnd.getrandbits(32), stack_args=(ostk,))
+    live("para2reg", V.read(vb, 36) != bytes([0x5a]) * 36)
+    chk("para2reg", n, (rv.stop, rv.v0, rv.v1, V.read(vb, 72)), (ro.stop, ro.v0, ro.v1, O.read(ob, 72)))
     # ae day/night refresh
     ctr = bytes(rnd.getrandbits(8) for _ in range(64)); ep = bytes(rnd.getrandbits(8) for _ in range(44))
     st["hv0"], st["hv1"] = 0, rnd.getrandbits(32)   # the vendor set_hardware_param returns v0 = 0 (our IPA may rely on it)
@@ -130,9 +141,21 @@ for n in range(a.n):
     G = lambda e: [rd(e, "tisp_ae_ctrls", 64), rd(e, "trig_cal", 4)]
     live("aeattr", G(V)[0] != ctr)
     chk("aeattr", n, (rv.stop, rv.v0, rv.v1, vhome, G(V)), (ro.stop, ro.v0, ro.v1, O.read(ostk, 16), G(O)))
+def normal_fps(Vk, Ok, tag, cnt_n):
+    vc, oc = Vk.alloc(0x200, bytes(0x200)), Ok.alloc(0x200, bytes(0x200))
+    Vk.write(Vk.addr("g_ispcore"), w32(vc)); Ok.write(Ok.addr("g_ispcore"), w32(oc))
+    for k in range(cnt_n):
+        num = rnd.choice((rnd.getrandbits(16), rnd.randrange(1, 121), 0, 0xffff))
+        den = rnd.choice((1, 1, 1000, 1001, rnd.randrange(1, 0x10000), 0xffff))
+        Vk.write(vc + 0x12c, w32(num << 16 | den)); Ok.write(oc + 0x12c, w32(num << 16 | den))
+        rv = Vk.call("sensor_get_normal_fps"); ro = Ok.call("sensor_get_normal_fps")
+        chk(tag, (num, den), (rv.stop, rv.v0), (ro.stop, ro.v0))
+        if rv.v0 != (((num // den) << 8) + (((num % den) << 8) // den)) & 0xffff:   # andi in the jr delay slot
+            chk(tag + "-model", (num, den), rv.v0, None)
+normal_fps(V, O, "normal_fps", 2000)
 ins = ", ".join("%s %d/%d" % (k, len(s), size[k] // 4) for k, s in cov.items())
 full = all(len(s) == size[k] // 4 for k, s in cov.items())
-vac = [k for k in ("defog", "ccmconv", "dnrefresh", "aeattr") if LIVE.get(k, 0) < ((a.n + 9) // 10) // 2]
+vac = [k for k in ("defog", "ccmconv", "dnrefresh", "aeattr", "para2reg") if LIVE.get(k, 0) < ((a.n + 9) // 10) // 2]
 if vac: full = False
 print("oracle_t21_trc: %d cases, %d mismatches %s; outputs %s; vendor insns run %s" % (ncase, bad, cnt,
       "VACUOUS %s" % vac if vac else "live", ins))

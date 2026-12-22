@@ -12741,28 +12741,25 @@ static noinline uint64_t L_cm_control(uint32_t ccm_addr, uint32_t sat, uint32_t 
 	return 0;
 }
 
-static uint64_t L_jz_isp_ccm_para2reg(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * jz_isp_ccm_para2reg (OEM 0x1a020): the nine signed CCM parameters to
+ * register words (negative values as 14-bit two's complement).  The return
+ * words are the stock v0 / v1 (36, the last value).
+ */
+static uint64_t L_jz_isp_ccm_para2reg(uint32_t reg_va, uint32_t par_va, uint32_t unused_a2, uint32_t unused_a3, uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u + 0u);
-	r_a3 = (uint32_t)(0u + (uint32_t)36);
-L_1a028:
-	r_v1 = (uint32_t)(r_a1 + r_v0);
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)0));
-	{ int c_ = ((int32_t)r_v1 >= 0);
-	r_a2 = (uint32_t)(r_a0 + r_v0);
-	if (c_) goto L_1a03c; }
-	r_v1 = (uint32_t)(r_v1 & 0x3fff);
-L_1a03c:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4);
-	{ int c_ = (r_v0 != r_a3);
-	*(uint32_t *)(uintptr_t)(r_a2 + (uint32_t)0) = r_v1;
-	if (c_) goto L_1a028; }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t *reg = (uint32_t *)(uintptr_t)reg_va;
+	const uint32_t *par = (const uint32_t *)(uintptr_t)par_va;
+	uint32_t i, v = 0;
+
+	(void)unused_a2; (void)unused_a3; (void)unused_csp;
+	for (i = 0; i < 9; i++) {
+		v = par[i];
+		if ((int32_t)v < 0)
+			v &= 0x3fff;
+		reg[i] = v;
+	}
+	return (uint64_t)v << 32 | 36;
 }
 
 /*
