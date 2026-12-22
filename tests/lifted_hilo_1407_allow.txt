@@ -6,7 +6,6 @@
 t40 isp_vic_cmd_set 1 dead
 t40 tisp_ae_main_mean_update 2 dead
 t40 tisp_wdr_main_init 3 dead
-t40 tisp_wdr_softout_reg_refresh 1 dead
 t23 JZ_Isp_Awb 20 dead
 t23 JZ_Isp_Awb_Awbg2reg 1 dead
 t23 JZ_Isp_Get_Awb_Statistics 1 dead
