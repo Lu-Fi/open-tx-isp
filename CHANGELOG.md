@@ -19,6 +19,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t41_vic_cmd_set_1732_check` (4 source mutants; oracle + 8 mutants with `T41_OEM_KO` + `T41_NOINL_O`).
 - `t41_procfs_1103_check` anchors follow the struct names (`attr->wdr_mode`, `dev->snap_paddr`, `dev->width`) and pin the three offsets (+0x94 / +0x114 / +0x1a8) in the struct definitions; 10 mutants die (openimp #1764: the gate was red on the old raw-offset text).
 
+## 2026-12-22: docs: T30 tuning control differences, SDK pin for 7.x builds (openimp #1446, #1599)
+- docs/BEYOND_VENDOR.md: two T30 rows (openimp #1446, user OK 2026-12-22): `ISP_TABLE_ATTR` get keeps -EPERM for an
+  unknown id, -1 for a NULL table and the zeroed-buffer calibration read (the vendor leaks uninitialised heap bytes);
+  `ISP_TABLE_ATTR` set size guard + kzalloc and the `HILIGHT_DEPRESS_STRENGTH` set table-format guard. No code change.
+- README.md, driver/t20/README.md: the `external/ingenic-sdk` pin (themactep 5e5d7d2) has no `7.x/` tree; T10 / T20
+  7.x builds use the thingino ingenic-sdk checkout (openimp #1599 item 5, option b: document, keep the pin).
+
 ## 2026-12-22: T41 AWB: optional dead-band freeze check (openimp #1273, beyond vendor)
 - New module parameter `awb_band_freeze` (default 0 = vendor): the long-term AWB history freezes only when the
   averaged answer is inside the dead band, so a small scene step no longer leaves the gains short for good

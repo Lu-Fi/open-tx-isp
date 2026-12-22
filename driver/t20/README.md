@@ -79,7 +79,15 @@ comparing an artifact hash; the module is intentionally not checked in.
 
 The same sources build for the mainline T20 kernel (Kbuild: `VERSION >= 5`,
 `TX_ISP_T20_K7`).  `external/ingenic-sdk/7.x` must point at the SDK tree of
-the build (thingino links it from the ingenic-sdk package):
+the build (thingino links it from the ingenic-sdk package).
+
+SDK pin (openimp #1599): the `external/ingenic-sdk` submodule pins
+themactep/ingenic-sdk 5e5d7d2, which has no `7.x/` tree.  The 7.x tree exists
+only on thingino/ingenic-sdk (k7 images use 7124fe88); that line and the
+themactep line (3.10 images, fb8d2ee) split at b7a7e791 and no single commit
+serves both.  So a plain submodule checkout builds the 3.10 modules only; a
+T10 / T20 7.x build needs `external/ingenic-sdk` (or its `7.x`) linked to the
+thingino ingenic-sdk checkout of the firmware build, as thingino does:
 
 - headers and the SDK-only units (calibrations, log, system_*, debug) come
   from the SDK's own 7.x port in `7.x/isp/t20`, with its compat headers;
