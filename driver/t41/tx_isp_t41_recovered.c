@@ -10538,12 +10538,38 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_arg, uint32_t video_arg)
     return 0;
 }
 
+/* bus part of the sensor attribute that the CSI start reads */
+struct t41_csi_bus_attr {
+    uint8_t pad_00[0x14];
+    uint32_t dbus_type;	/* +0x14: 1 MIPI, 2 and 6 the other receiver modes */
+    uint32_t pad_18;
+    uint32_t clock;	/* +0x1c: bit clock, sets the settle time */
+    uint8_t pad_20[9];
+    uint8_t lanes;	/* +0x29 */
+    uint8_t pad_2a[0x16];
+    uint32_t settle_ctrl;	/* +0x40: not 0 = keep the settle time registers */
+};
+
+/* CSI device block */
+#define T41_CSI_REGS      0xe8	/* receiver register window */
+#define T41_CSI_ATTR      0x148	/* + vinum * 0x60: struct t41_csi_bus_attr pointer */
+#define T41_CSI_LOCK      0x188	/* spinlock of the active count */
+#define T41_CSI_PHY_REGS  0x190	/* PHY register window */
+#define T41_CSI_ACTIVE(csi) (*(uint32_t *)((csi) + 0x19c))	/* started receivers */
+/* receiver registers (DesignWare CSI-2 host map) */
+#define T41_CSI_N_LANES       0x04
+#define T41_CSI_PHY_SHUTDOWNZ 0x08
+#define T41_CSI_DPHY_RSTZ     0x0c
+#define T41_CSI_CSI2_RESETN   0x10
+#define T41_CSI_MASK1         0x28
+#define T41_CSI_MASK2         0x2c
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000075f4 origin=model_output original=mipi_phy_stream_on.constprop.3 */
 #line 15670
 int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
 {
     char *csi;
-    char *attr;
+    const struct t41_csi_bus_attr *attr;
     char *csi_regs;
     char *phy_regs;
     unsigned long flags = 0;
@@ -10566,7 +10592,7 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
         return -EINVAL;
 
     state = *(uint32_t *)(csi + ((vinum + 0x5c) << 2) + 4);
-    if (state < 2 || !enable)
+    if ((int32_t)state < 2 || !enable)	/* signed like stock (0x76c4 slti) */
         return 0;
 
     if (t41_defer_csi_start) {
@@ -10577,9 +10603,9 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
         return 0;
     }
 
-    attr = *(char **)(csi + vinum * 0x60 + 0x148);
-    csi_regs = *(char **)(csi + 0xe8);
-    phy_regs = *(char **)(csi + 0x190);
+    attr = *(const struct t41_csi_bus_attr **)(csi + vinum * 0x60 + T41_CSI_ATTR);
+    csi_regs = *(char **)(csi + T41_CSI_REGS);
+    phy_regs = *(char **)(csi + T41_CSI_PHY_REGS);
     t41_note(
            "t41: mipi-on csi=%p vinum=%u state=%u attr=%p csi-regs=%p phy-regs=%p\n",
            csi, vinum, state, attr, csi_regs, phy_regs);
@@ -10587,22 +10613,22 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
         !t41_kernel_data_ptr(phy_regs))
         return -EINVAL;
 
-    dbus_type = *(uint32_t *)(attr + 0x14);
+    dbus_type = attr->dbus_type;
     t41_note(
            "t41: mipi-on attr dbus=%u lanes=%u clock=%u settle-control=%u active=%u\n",
-           dbus_type, (uint32_t)*(uint8_t *)(attr + 0x29),
-           *(uint32_t *)(attr + 0x1c), *(uint32_t *)(attr + 0x40),
-           *(uint32_t *)(csi + 0x19c));
+           dbus_type, (uint32_t)attr->lanes,
+           attr->clock, attr->settle_ctrl,
+           T41_CSI_ACTIVE(csi));
     if (dbus_type == 2) {
-        if (*(uint32_t *)(csi + 0x19c) == 0) {
-            writel(0, csi_regs + 0x0c);
+        if (T41_CSI_ACTIVE(csi) == 0) {
+            writel(0, csi_regs + T41_CSI_DPHY_RSTZ);
             private_msleep(1);
-            writel(1, csi_regs + 0x0c);
+            writel(1, csi_regs + T41_CSI_DPHY_RSTZ);
             __private_spin_lock_irqsave(
-                (uint32_t)(uintptr_t)(csi + 0x188),
+                (uint32_t)(uintptr_t)(csi + T41_CSI_LOCK),
                 (uintptr_t)&flags);
-            ++*(uint32_t *)(csi + 0x19c);
-            private_spin_unlock_irqrestore(csi + 0x188, flags);
+            ++T41_CSI_ACTIVE(csi);
+            private_spin_unlock_irqrestore(csi + T41_CSI_LOCK, flags);
         }
         writel(0x7d, phy_regs + 0x400);
         writel(1, phy_regs + 0x94c);
@@ -10610,16 +10636,16 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
     }
 
     if (dbus_type == 6) {
-        writel(0xffffffff, csi_regs + 0x08);
-        writel(0xffffffff, csi_regs + 0x0c);
-        writel(0xffffffff, csi_regs + 0x10);
+        writel(0xffffffff, csi_regs + T41_CSI_PHY_SHUTDOWNZ);
+        writel(0xffffffff, csi_regs + T41_CSI_DPHY_RSTZ);
+        writel(0xffffffff, csi_regs + T41_CSI_CSI2_RESETN);
         private_msleep(1);
-        writel(0, csi_regs + 0x0c);
-        writel(1, csi_regs + 0x04);
+        writel(0, csi_regs + T41_CSI_DPHY_RSTZ);
+        writel(1, csi_regs + T41_CSI_N_LANES);
         writel(3, csi_regs + 0x100);
-        writel(0xffffffff, csi_regs + 0x28);
-        writel(0xffffffff, csi_regs + 0x2c);
-        writel(1, csi_regs + 0x0c);
+        writel(0xffffffff, csi_regs + T41_CSI_MASK1);
+        writel(0xffffffff, csi_regs + T41_CSI_MASK2);
+        writel(1, csi_regs + T41_CSI_DPHY_RSTZ);
         private_msleep(1);
         private_msleep(1);
         writel(0x7d, phy_regs + 0x400);
@@ -10633,7 +10659,7 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
         writel(4, phy_regs + 0x94c);
         writel(0x0f, phy_regs + 0x980);
         isp_printf(0, "[%s %d] csi settle_time = 0x%x\n",
-                   "mipi_phy_stream_on", __LINE__, 0x2d);
+                   "mipi_phy_stream_on", 337, 0x2d);	/* stock line */
         private_msleep(10);
         return 0;
     }
@@ -10643,33 +10669,32 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
         return 0;
     }
 
-    writel(0xffffffff, csi_regs + 0x08);
-    writel(0xffffffff, csi_regs + 0x0c);
-    writel(0xffffffff, csi_regs + 0x10);
+    writel(0xffffffff, csi_regs + T41_CSI_PHY_SHUTDOWNZ);
+    writel(0xffffffff, csi_regs + T41_CSI_DPHY_RSTZ);
+    writel(0xffffffff, csi_regs + T41_CSI_CSI2_RESETN);
     t41_note(
            "t41: mipi-on csi reset writes complete\n");
     private_mdelay(1);
     t41_note(
            "t41: mipi-on initial delay complete\n");
 
-    if (*(uint32_t *)(csi + 0x19c) == 0) {
-        writel(0, csi_regs + 0x0c);
+    if (T41_CSI_ACTIVE(csi) == 0) {
+        writel(0, csi_regs + T41_CSI_DPHY_RSTZ);
         private_msleep(1);
         t41_note(
                "t41: mipi-on receiver disabled\n");
-        writel((uint32_t)*(uint8_t *)(attr + 0x29) - 1,
-               csi_regs + 0x04);
+        writel((uint32_t)attr->lanes - 1, csi_regs + T41_CSI_N_LANES);
         writel(3, csi_regs + 0x100);
-        writel(0xffffffff, csi_regs + 0x28);
-        writel(0xffffffff, csi_regs + 0x2c);
-        writel(dbus_type, csi_regs + 0x0c);
+        writel(0xffffffff, csi_regs + T41_CSI_MASK1);
+        writel(0xffffffff, csi_regs + T41_CSI_MASK2);
+        writel(dbus_type, csi_regs + T41_CSI_DPHY_RSTZ);
         t41_note(
                "t41: mipi-on receiver configured\n");
         __private_spin_lock_irqsave(
-            (uint32_t)(uintptr_t)(csi + 0x188),
+            (uint32_t)(uintptr_t)(csi + T41_CSI_LOCK),
             (uintptr_t)&flags);
-        ++*(uint32_t *)(csi + 0x19c);
-        private_spin_unlock_irqrestore(csi + 0x188, flags);
+        ++T41_CSI_ACTIVE(csi);
+        private_spin_unlock_irqrestore(csi + T41_CSI_LOCK, flags);
         t41_note(
                "t41: mipi-on active count incremented\n");
     }
@@ -10684,8 +10709,9 @@ int32_t mipi_phy_stream_on(const void *csi_arg, int32_t *stream)
     t41_note(
            "t41: mipi-on phy timing writes complete\n");
 
-    if (*(uint32_t *)(attr + 0x40) == 0) {
-        settle = (0x73 * *(uint32_t *)(attr + 0x1c)) / 0x7d0 + 4;
+    if (attr->settle_ctrl == 0) {
+        /* stock 0x782c..0x784c: 32-bit product, signed divide, unsigned clamp */
+        settle = (uint32_t)((int32_t)(115 * attr->clock) / 2000 + 4);
         if (settle >= 0x100)
             settle = 0xff;
         isp_printf(0, "csi settle_time = 0x%x\n", settle);
