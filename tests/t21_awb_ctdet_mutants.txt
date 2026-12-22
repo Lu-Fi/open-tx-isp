@@ -1,0 +1,33 @@
+s/if (v == pos\[14\] << (q \& 31))/if (v == pos[13] << (q \& 31))/
+s/if (pos\[i - 1\] << (q \& 31) <= v \&\& v < pos\[i\] << (q \& 31))/if (pos[i - 1] << (q \& 31) < v \&\& v < pos[i] << (q \& 31))/
+s/mesh\[bi \* 15 - 1\], mesh\[bi \* 15 + 14\]/mesh[bi * 15 - 1], mesh[bi * 15 + 13]/
+s/mesh\[209 + ri\], mesh\[210 + ri\]/mesh[209 + ri], mesh[209 + ri]/
+s/mesh\[k - 16\], mesh\[k - 15\]/mesh[k - 16], mesh[k - 16]/
+s/return t21_awb_interp2(m->q, bg, m->bg_pos\[bi - 1\], m->bg_pos\[bi\], lo, hi);/return t21_awb_interp2(m->q, bg, m->bg_pos[bi - 1], m->bg_pos[bi], hi, lo);/
+s/(ct_thr\[3\] - ct_thr\[2\]) << sh/(ct_thr[3] - ct_thr[1]) << sh/
+s/(ct_thr\[0\] - ct_thr\[1\]) << sh/(ct_thr[2] - ct_thr[1]) << sh/
+s/pix_w\[i \* 15\] = 0;/pix_w[i * 15] = 1;/
+s/pix\[i \* cols + j\] << sh, total << sh/pix[i * cols + j] << sh, (total + 1) << sh/
+s/zone\[z\] = rg_min;/zone[z] = rg_min + 1;/
+s/zone\[n + z\] = bg_max;/zone[n + z] = bg_max - 1;/
+s/wght\[c\] = wmesh\[224\] << sh;/wght[c] = wmesh[223] << sh;/
+s/ct = ctmesh\[224\];/ct = ctmesh[224] >> 1;/
+s/if (ct_on != 1)$/if (ct_on == 0)/
+s/ct = t21_awb_mesh_at(\&m, ctmesh, ri, bi, rg, bg) >> sh;/ct = t21_awb_mesh_at(\&m, ctmesh, ri, bi, rg, bg) >> (sh - 1);/
+s/stk\[5\] = slope_hi;/stk[5] = slope_lo;/
+s/uint32_t lrg = light\[2 \* k\] - 1,/uint32_t lrg = light[2 * k],/
+s/if (d2 >= 0x332)/if (d2 >= 0x2a7)/
+s/d2 < 0x21c ? 5 :/d2 < 0x21c ? 6 :/
+s/if (wght\[i \* 15 + j\] < w << sh)/if (wght[i * 15 + j] > w << sh)/
+s/sum_w += (uint32_t)L_fix_point_mult3_32(q, wght\[c\], pix_w\[c\], w, 0);/sum_w += (uint32_t)L_fix_point_mult3_32(q, wght[c], pix_w[c], w, 0) + 1;/
+s/dist\[c\] = (uint32_t)L_fix_point_mult2_32(q, dbg, dbg, 0, 0) + v;/dist[c] = (uint32_t)L_fix_point_mult2_32(q, dbg, dbg, 0, 0);/
+s/else if (rel < dis_lo)/else if (rel < dis_hi)/
+s/rel - dis_lo, dis_hi - dis_lo, 0, 0), 0, 0);/rel - dis_lo, dis_hi, 0, 0), 0, 0);/
+s/if (dis_on == 1) {/if (dis_on) {/
+s/else if (mean_rg <= rg_pos\[0\] << sh)/else if (mean_rg <= rg_pos[1] << sh)/
+s/out\[1\] = (half + mean_bg) >> sh;/out[1] = mean_bg >> sh;/
+s/1000000u << sh, ct, 0, 0) + half) >> sh : 5000;/1000000u << sh, ct, 0, 0)) >> sh : 5000;/
+s/\*ct_out = 5000;/*ct_out = 5001;/
+s/out\[0\] = 0x100;/out[0] = 0x101;/
+s/\*status = 1;/*status = 2;/
+s/if (!sum_w)$/if (0)/

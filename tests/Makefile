@@ -4093,3 +4093,10 @@ CHECK_TARGETS += t21_adr_fpga_check
 t21_adr_fpga_check:
 	sh ./t21_adr_fpga_check.sh
 	sh ./t21_adr_fpga_check.sh --mutate
+
+# openimp #539: readable T21 Tiziano_Awb_Ct_Detect against frozen vendor results (host), every source mutant reported
+.PHONY: t21_awb_ctdet_check
+CHECK_TARGETS += t21_awb_ctdet_check
+t21_awb_ctdet_check:
+	sh ./t21_awb_ctdet_check.sh
+	sh ./t21_awb_ctdet_check.sh --mutate

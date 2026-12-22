@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T21 Tiziano_Awb_Ct_Detect in readable C (openimp #539)
+
+- `L_Tiziano_Awb_Ct_Detect` (AWB white point and colour temperature from the zone statistics, vendor
+  `tx-isp-t21.ko` 0x11474, 1439 instructions) was a 1627-line instruction-level lift; it is now ~200 lines of C with
+  four helpers (knot interval, mesh interpolation). No behaviour change: oracle-proven, not bit-exact. Proof: new
+  direct oracle `tools/ko_emu/oracle_t21_awb_ctdet.py`, 480 states / 478 compared / 0 mismatches, 1436 of 1439
+  vendor instructions run (the 3 others belong to knot-search fall-throughs no input can reach in the zone loop).
+  Layout-pinned normalised compare: only this function differs.
+- New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
+  `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
+
 ## 2026-12-23: T21 Tiziano_adr_fpga in readable C (openimp #539)
 
 - `L_Tiziano_adr_fpga` (the ADR tone-curve computation, vendor `tx-isp-t21.ko` 0x132e0, 2379 instructions) was a
