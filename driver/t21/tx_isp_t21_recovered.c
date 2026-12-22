@@ -8836,9 +8836,6 @@ struct t21_vic_start_view {
 	u32 mbus_code;		/* 0xe4 */
 	u8 pad_e8[0x110 - 0xe8];
 	struct t21_sensor_dvp_view *sensor;	/* 0x110 */
-	u8 pad_114[0x13c - 0x114];
-	u32 snap_paddr;		/* 0x13c: raw snapshot buffer, 0 = idle */
-	u32 snap_vaddr;		/* 0x140: its KSEG0 address */
 };
 
 #define T21_VIC_REG_RESOLUTION	0x04	/* width << 16 | height */
@@ -12162,21 +12159,18 @@ static int t21w_vic_mdma(char *vic, u32 w, u32 h, u32 bpl, u32 paddr)
 	return -ETIMEDOUT;
 }
 
-#define T21_KSEG0_BASE	0x80000000	/* phys -> cached kernel address */
-
 ssize_t t21_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	struct seq_file *m = file->private_data;
-	struct t21_subdev_host_view *sd = m ? m->private : NULL;
-	struct t21_vic_start_view *vic = NULL;
-	char *buf;
+	void *sd = m ? m->private : NULL;
+	char *vic = NULL, *buf;
 	int small = count < 33, saveraw;
 	ssize_t ret = count;
 	u32 w, h, bpl, size, paddr, r2304 = 0;
 
 	(void)ppos;
 	if (sd && (uintptr_t)sd < 0xfffff001u)
-		vic = sd->host;			/* 0xb64..0xb84 */
+		vic = *(char **)((char *)sd + 0xd4);			/* 0xb64..0xb84 */
 	isp_printf(0, "count is %d\n", count);
 	if (!vic || (uintptr_t)vic >= 0xfffff001u)
 		return private_seq_printf(m, "Can't ops the node!\n");	/* 0x1044 */
@@ -12214,18 +12208,18 @@ ssize_t t21_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t c
 		*(volatile u32 *)0xb3302304 = 0;
 		mdelay(10);						/* stock: 10 x udelay(1000) */
 	}
-	w = vic->width;
-	h = vic->height;
+	w = *(u32 *)(vic + 0xdc);
+	h = *(u32 *)(vic + 0xe0);
 	bpl = w << 1;
 	size = bpl * h;
 	isp_printf(1, "width is %d, height is %d, imagesize is %d\n", w, h, size);
 	if (w > 2688) {
 		ret = private_seq_printf(m, "Can't output the width(%d)!\n", w);
-		goto out_restore;
+		goto restore;
 	}
-	if (vic->snap_paddr) {
+	if (*(u32 *)(vic + 0x13c)) {
 		ret = private_seq_printf(m, "The node is busy!\n");
-		goto out_restore;
+		goto restore;
 	}
 	if (saveraw) {
 		paddr = msca_ch_buf_addr;
@@ -12234,21 +12228,21 @@ ssize_t t21_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t c
 		paddr = isp_malloc_buffer(size);
 		isp_printf(0, "%d:%s:#####\n", 590, "isp_vic_cmd_set");
 	}
-	vic->snap_paddr = paddr;
+	*(u32 *)(vic + 0x13c) = paddr;
 	if (!paddr)
-		goto out_restore;
-	vic->snap_vaddr = paddr + T21_KSEG0_BASE;			/* KSEG0, as stock */
-	if (t21w_vic_mdma((char *)vic, w, h, bpl, paddr)) {
+		goto restore;
+	*(u32 *)(vic + 0x140) = paddr + 0x80000000;			/* KSEG0, as stock */
+	if (t21w_vic_mdma(vic, w, h, bpl, paddr)) {
 		private_seq_printf(m, "snapraw timeout!\n");
 	} else {
-		private_dma_cache_sync(NULL, (void *)(uintptr_t)(paddr + T21_KSEG0_BASE), size, DMA_FROM_DEVICE);
-		t21w_save_file("/tmp/snap.raw", (void *)(uintptr_t)vic->snap_vaddr, size);
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)(paddr + 0x80000000), size, DMA_FROM_DEVICE);
+		t21w_save_file("/tmp/snap.raw", (void *)(uintptr_t)*(u32 *)(vic + 0x140), size);
 	}
 	if (!saveraw)
 		isp_free_buffer(paddr);
-	vic->snap_paddr = 0;
-	vic->snap_vaddr = 0;
-out_restore:
+	*(u32 *)(vic + 0x13c) = 0;
+	*(u32 *)(vic + 0x140) = 0;
+restore:
 	if (saveraw)
 		*(volatile u32 *)0xb3302304 = r2304;
 out:
