@@ -23853,30 +23853,103 @@ int32_t tx_isp_module_deinit(uint32_t module)
 }
 
 #line 41155
+/* descriptor of an ISP sub device: the platform data of its platform device */
+struct t41_subdev_pad_desc {
+	uint8_t type;		/* 1 input, 2 output */
+	uint8_t links_type;
+};
+
+struct t41_subdev_desc {
+	uint8_t type;		/* 1: sub device with pads, 2: clocks only, else a header */
+	uint8_t pad_01[3];
+	uint8_t clks_num;	/* +0x04 */
+	uint8_t pad_05[3];
+	void *clks;		/* +0x08: {name, rate} table of isp_subdev_init_clks */
+	uint8_t pads_num;	/* +0x0c */
+	uint8_t pad_0d[3];
+	const struct t41_subdev_pad_desc *pads;	/* +0x10 */
+};
+
+/* one pad of a sub device, 36 bytes (tx_isp_subdev_pad of the Ingenic SDK header) */
+struct t41_subdev_pad {
+	void *sd;
+	uint8_t index;
+	uint8_t type;
+	uint8_t links_type;
+	uint8_t state;		/* 2: free */
+	uint32_t link_source;
+	uint32_t link_sink;
+	uint32_t link_reverse;
+	uint32_t link_flag;	/* +0x14 */
+	uint32_t link_state;
+	uint32_t event;
+	uint32_t priv;
+};
+
+/* the part of a sub device that tx_isp_subdev_init fills */
+struct t41_subdev_init_view {
+	uint8_t pad_000[8];
+	const char *name;	/* +0x08 */
+	uint8_t pad_00c[0x84 - 0x0c];
+	uint8_t irq[0xdc - 0x84];	/* +0x84: IRQ block of tx_isp_request_irq */
+	struct resource *res[3];	/* +0xdc: claimed "isp-device" regions */
+	void __iomem *base[3];	/* +0xe8: their mappings */
+	uint32_t pad_0f4;
+	uint32_t clks_num;	/* +0xf8 */
+	void *ops;		/* +0xfc */
+	uint16_t num_outpads;	/* +0x100 */
+	uint16_t num_inpads;	/* +0x102 */
+	struct t41_subdev_pad *outpads;	/* +0x104 */
+	struct t41_subdev_pad *inpads;	/* +0x108 */
+};
+
+static void t41_subdev_pad_setup(struct t41_subdev_pad *pad, void *sd, unsigned int index,
+				 const struct t41_subdev_pad_desc *desc)
+{
+	pad->sd = sd;
+	pad->index = index;
+	pad->type = desc->type;
+	pad->links_type = desc->links_type;
+	pad->state = 2;
+	pad->link_flag = 0;
+}
+
+/*
+ * OEM: tx_isp_subdev_init (stock tx-isp-t41.ko 0x163c8, with
+ * tx_isp_subdev_device_init inlined).  The way to a 0 return is equal to
+ * stock (tools/ko_emu/oracle_t41_subdev_init_539ab.py); the message line
+ * numbers are the stock ones.  Ours, not stock (openimp #1744): the cleanup
+ * after a failure (pad arrays freed, tx_isp_subdev_deinit), at most three
+ * register windows, the NULL checks of the resource name and the pad table,
+ * and input pads without an output pad (stock tests the output array after
+ * allocating the input array, 0x168a8, and fails with -ENOMEM).
+ */
 int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 {
-	unsigned char *desc;
-	unsigned char *pads;
+	struct t41_subdev_init_view *dev = sd;
+	const struct t41_subdev_desc *desc;
+	struct t41_subdev_pad *outpads = NULL;
+	struct t41_subdev_pad *inpads = NULL;
 	unsigned int resources;
-	unsigned int pads_num;
-	unsigned int out_count = 0;
-	unsigned int in_count = 0;
+	unsigned int index;
 	unsigned int i;
-	void *outpads = NULL;
-	void *inpads = NULL;
 	int ret;
+
+	BUILD_BUG_ON(sizeof(struct t41_subdev_pad) != 36);
+	BUILD_BUG_ON(offsetof(struct t41_subdev_init_view, res) != 0xdc);
+	BUILD_BUG_ON(offsetof(struct t41_subdev_init_view, inpads) != 0x108);
 
 	if (!pdev || !sd) {
 		isp_printf(2, "[%s %d] The parameter is invalid!\n",
-			   "tx_isp_subdev_init", __LINE__);
+			   "tx_isp_subdev_init", 2721);
 		return -EINVAL;
 	}
 
-	*(void **)((char *)sd + 0xfc) = ops;
+	dev->ops = ops;
 	ret = tx_isp_module_init((uintptr_t)pdev, (uintptr_t)sd);
 	if (ret) {
 		isp_printf(2, "[%s %d] Failed to init isp module(%s)\n",
-			   "tx_isp_subdev_init", __LINE__, pdev->name);
+			   "tx_isp_subdev_init", 2728, pdev->name);
 		return -ENOMEM;
 	}
 
@@ -23884,123 +23957,109 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 	if (!desc)
 		return 0;
 
-	ret = tx_isp_request_irq((uintptr_t)pdev,
-				 (uintptr_t)((char *)sd + 0x84));
+	ret = tx_isp_request_irq((uintptr_t)pdev, (uintptr_t)dev->irq);
 	if (ret) {
 		isp_printf(2, "[%s %d] Failed to request irq!\n",
-			   "tx_isp_subdev_init", __LINE__);
+			   "tx_isp_subdev_init", 2740);
 		goto failed;
 	}
 
+	/* claim and map the register windows named "isp-device" */
 	resources = pdev->num_resources;
-	if (resources > 3)
-		resources = 3;
+	if (resources > ARRAY_SIZE(dev->res))
+		resources = ARRAY_SIZE(dev->res);
 	for (i = 0; i < resources; i++) {
 		struct resource *res;
 		struct resource *claimed;
 		void __iomem *base;
-		resource_size_t size;
 
 		res = (struct resource *)(uintptr_t)
 			private_platform_get_resource(pdev, IORESOURCE_MEM, i);
 		if (!res || !res->name || strcmp(res->name, "isp-device"))
 			continue;
 
-		size = resource_size(res);
-		claimed = private_request_mem_region(res->start, size,
+		claimed = private_request_mem_region(res->start, resource_size(res),
 						     dev_name(&pdev->dev));
 		if (!claimed) {
 			isp_printf(2, "[%s %d] Not enough memory for resources\n",
-				   "tx_isp_subdev_init", __LINE__);
+				   "tx_isp_subdev_init", 2751);
 			ret = -EBUSY;
 			goto failed;
 		}
-		*(struct resource **)((char *)sd + 0xdc + i * 4) = claimed;
+		dev->res[i] = claimed;
 
 		base = private_ioremap(claimed->start, resource_size(claimed));
 		if (!base) {
 			isp_printf(2, "[%s %d] Unable to ioremap registers\n",
-				   "tx_isp_subdev_init", __LINE__);
+				   "tx_isp_subdev_init", 2758);
 			ret = -ENXIO;
 			goto failed;
 		}
-		*(void __iomem **)((char *)sd + 0xe8 + i * 4) = base;
+		dev->base[i] = base;
 	}
 
-	if (desc[0] != 1 && desc[0] != 2)
+	if (desc->type != 1 && desc->type != 2)
 		return 0;
 
-	*(uint32_t *)((char *)sd + 0xf8) = desc[4];
-	ret = isp_subdev_init_clks(sd, *(void **)(desc + 8));
+	dev->clks_num = desc->clks_num;
+	ret = isp_subdev_init_clks(sd, desc->clks);
 	if (ret) {
 		isp_printf(2, "[%s %d] Failed to init %s's clks!\n",
-			   "tx_isp_subdev_init", __LINE__,
-			   *(const char **)((char *)sd + 8));
+			   "tx_isp_subdev_init", 2639, dev->name);
 		goto failed;
 	}
 
-	if (desc[0] == 2)
+	if (desc->type == 2)
 		return 0;
 
-	pads_num = desc[12];
-	pads = *(unsigned char **)(desc + 16);
-	if (pads_num && !pads) {
+	if (desc->pads_num && !desc->pads) {
 		ret = -EINVAL;
 		goto failed;
 	}
 
-	*(uint16_t *)((char *)sd + 0x100) = 0;
-	*(uint16_t *)((char *)sd + 0x102) = 0;
-	for (i = 0; i < pads_num; i++) {
-		if (pads[i * 2] == 2)
-			out_count++;
+	/*
+	 * Like stock the pads are counted on top of the counters of the sub
+	 * device (zero in a fresh one); a pad that is not an output counts as
+	 * an input, but only type 1 gets an input pad entry.
+	 */
+	for (i = 0; i < desc->pads_num; i++) {
+		if (desc->pads[i].type == 2)
+			dev->num_outpads++;
 		else
-			in_count++;
+			dev->num_inpads++;
 	}
-	*(uint16_t *)((char *)sd + 0x100) = out_count;
-	*(uint16_t *)((char *)sd + 0x102) = in_count;
 
-	if (out_count) {
-		outpads = private_kmalloc(out_count * 36, 0x24000c0);
+	if (dev->num_outpads) {
+		outpads = private_kmalloc(dev->num_outpads * sizeof(*outpads), 0x24000c0);
 		if (!outpads) {
 			ret = -ENOMEM;
 			goto failed;
 		}
-		memset(outpads, 0, out_count * 36);
+		memset(outpads, 0, dev->num_outpads * sizeof(*outpads));
+		for (i = 0, index = 0; i < desc->pads_num; i++) {
+			if (desc->pads[i].type != 2)
+				continue;
+			t41_subdev_pad_setup(&outpads[index], sd, index, &desc->pads[i]);
+			index++;
+		}
 	}
-	if (in_count) {
-		inpads = private_kmalloc(in_count * 36, 0x24000c0);
+	if (dev->num_inpads) {
+		inpads = private_kmalloc(dev->num_inpads * sizeof(*inpads), 0x24000c0);
 		if (!inpads) {
 			ret = -ENOMEM;
 			goto failed;
 		}
-		memset(inpads, 0, in_count * 36);
-	}
-
-	out_count = 0;
-	in_count = 0;
-	for (i = 0; i < pads_num; i++) {
-		unsigned char *pad;
-		unsigned int index;
-
-		if (pads[i * 2] == 2) {
-			index = out_count++;
-			pad = (unsigned char *)outpads + index * 36;
-		} else {
-			index = in_count++;
-			pad = (unsigned char *)inpads + index * 36;
+		memset(inpads, 0, dev->num_inpads * sizeof(*inpads));
+		for (i = 0, index = 0; i < desc->pads_num; i++) {
+			if (desc->pads[i].type != 1)
+				continue;
+			t41_subdev_pad_setup(&inpads[index], sd, index, &desc->pads[i]);
+			index++;
 		}
-
-		*(void **)pad = sd;
-		pad[4] = index;
-		pad[5] = pads[i * 2];
-		pad[6] = pads[i * 2 + 1];
-		pad[7] = 2;
-		*(uint32_t *)(pad + 20) = 0;
 	}
 
-	*(void **)((char *)sd + 0x104) = outpads;
-	*(void **)((char *)sd + 0x108) = inpads;
+	dev->outpads = outpads;
+	dev->inpads = inpads;
 	return 0;
 
 failed:
