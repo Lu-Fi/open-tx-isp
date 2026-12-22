@@ -9,6 +9,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The function is readable C on `struct t40_vin_stream_dev` / `struct t40_vin_stream_sensor` (new fields: event callbacks at + 0x80, sensor index, list entry, slot, name, select block, size words), 111 -> 60 lines.
 - Proof: `tools/ko_emu/oracle_t40_set_input_539.py` (Unicorn, stock `tx-isp-t40.ko` 0x67d4 against our object; VIN device inside a 1024-byte block, listed and unlisted sensors, callbacks with planned results): 1000 cases, 0 mismatches, 167/167 stock instructions; old lift 285 of 600 differ; 10 behaviour mutants die. Guard `tests/check_t40_set_input_1760.sh`; `check_t40_mutex_1529.sh` and `check_t40_vin_probe_1752.sh` rows follow the typed fields.
 
+## 2026-12-22: T40 tx_isp_core_probe readable from the stock function (openimp #1715, #539)
+
+- `tx_isp_core_probe` (stock tx-isp-t40.ko b311092b 0x7ae18) is readable C now. The machine lift was vendor-equal
+  except for one compare: after a failed tuning init it tested the core state word unsigned, the stock code tests it
+  signed (`slti`) before it calls `ispcore_slake_module` (#1715; not reachable with the state values in use). Our
+  three deliberate differences stay and are named in the function comment: the ops table goes through
+  `regtrace_core_ops_arg`, the pad event handler is `regtrace_ispcore_pad_event_handle`, the mutex has no lock class key.
+- Proof: `tools/ko_emu/oracle_t40_core_probe_539.py` (`tests/t40_core_probe_539_oracle.sh`), stock vs ours with all
+  callees trapped: 600 cases, 0 mismatches, 283/283 stock instructions; the old lift: 21 of 300 cases differ; source
+  mutants die. Oracle-proven, not bit-exact. No device test (probe path unchanged for every state in use).
+- `tests/check_t40_return_paths_1559.sh` checks the new text of the failed-allocation path (returns -ENOMEM).
+
+
 ## 2026-12-22: T40 VIN sensor ioctl dispatches like the vendor (openimp #1712, #539)
 
 - T40 `subdev_sensor_ops_ioctl` (the VIN subdev's sensor ioctl, `tx-isp-t40.ko` 0x7840) had lost its 28-entry jump

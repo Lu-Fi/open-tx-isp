@@ -1090,3 +1090,5 @@ stream runs.
   `tisp_ae_sec_s_max_again`, `lce_compress_data`, `tiziano_adr_hardpars_ctl`) that no variant reaches and no vendor caller live
   in our build calls (class b is kept, see openimp #1568).  Rows in `audit/removed_unreachable.tsv` (class `dead-1221`);
   restore from git history.
+- 2026-12-22, openimp #539 / #1715: `tx_isp_core_probe` (stock b311092b 0x7ae18) is readable C; the lift compared
+  the core state unsigned in the failed-tuning path (stock: signed). Oracle `t40_core_probe_539_oracle`.
