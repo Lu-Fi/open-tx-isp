@@ -3939,3 +3939,10 @@ t31_oracle_build_check:
 		if grep -q '^SELF_BASE=' $$c; then r=./t31_binoracle/selfrun.sh; else r=./t31_binoracle/run.sh; fi; \
 		BUILD_ONLY=1 T40_ORACLE_STRICT= $$r $$b > /dev/null 2>&1 || { echo "t31_oracle_build_check: $$b FAIL"; fail="$$fail $$b"; }; \
 	done; [ -z "$$fail" ] || exit 1; echo "t31_oracle_build_check: PASS"
+
+# openimp #1673: T41 tisp_params_copy readable, table-driven and stock-equal (section table checksum, copy rules,
+# source mutations; Unicorn oracle when T41_OEM_KO and T41_RECOVERED_O are set, else SKIP of the oracle part)
+.PHONY: t41_params_copy_1673_check
+CHECK_TARGETS += t41_params_copy_1673_check
+t41_params_copy_1673_check:
+	sh ./check_t41_params_copy_1673.sh --mutate
