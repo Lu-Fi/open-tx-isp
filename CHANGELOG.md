@@ -244,6 +244,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Two more T41 functions shown equal to stock as they are (no driver change): `ispcore_irq_main_fd_work` (0x6f3c0; `oracle_t41_fd_work_539y.py`, 600 states, 118/118, 6 mutants; ours runs its own MSCA shadow commit where stock calls `tisp_msca_Shd_ctrl(0)`) and `tx_isp_open` (0x12e70; `oracle_t41_isp_open_539y.py`, 600 states, 52/52, 5 mutants; ours keeps its open count rule and the VIN fallback, both checked).
 - `ispcore_frame_channel_streamon` (0x70604): the stock part (state check, `tisp_channel_main_start`, direct-mode FIFO priming) equals stock (`oracle_t41_streamon_539y.py`, 500 states, 64/64, 5 mutants) after one fix: the FIFO priming passes the low byte of the MSCA channel like stock 0x706f0 (`lbu`; same value for channels 0..2). The late capture start behind it is our own code and stays as it is. Guard for all four: `t41_frame_paths_1726_check`.
 
+## 2026-12-22: T41 tx_isp_subdev_init counts and fills the pads like stock (openimp #1744, #539)
+- `tx_isp_subdev_init` (stock tx-isp-t41.ko 0x163c8) was a bring-up hand rewrite that was never compared with stock.
+  Two deviations on the way to a 0 return are fixed: the pads are counted on top of the counters already in the sub
+  device (ours zeroed them first), and only type 1 pads get an input pad entry (ours wrote one for every pad that is
+  not an output). A fresh sub device with pad types 1 / 2, as all T41 sub devices have, is initialised as before.
+- Readable C with typed views: `struct t41_subdev_desc`, `t41_subdev_pad_desc`, `t41_subdev_pad` (36 bytes),
+  `t41_subdev_init_view`; the messages carry the stock line numbers.
+- Kept, ours on purpose and beyond the vendor (listed in #1744 for a decision): the cleanup after a failure (pad
+  arrays freed, `tx_isp_subdev_deinit`), at most three "isp-device" windows, NULL checks, and input pads without an
+  output pad (stock fails with -ENOMEM there, 0x168a8).
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_subdev_init_539ab.py`: old code 69/800 mismatches, new code
+  0/800, 420/420 stock instructions run, 8 mutants die. Guard `t41_subdev_init_1744_check` (source + oracle with
+  `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested.
+
 ## 2026-12-22: T41 tx_isp_probe ends when the misc device is refused (openimp #1740, #539)
 - `tx_isp_probe` (stock tx-isp-t41.ko 0x16e7c) ignored a failed registration of the misc device "tx-isp": the lift kept
   the result in a pointer-typed variable and the compiler dropped the `< 0` test, so the driver went on without
