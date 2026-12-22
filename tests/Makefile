@@ -3561,6 +3561,12 @@ ORACLES += t40_notify_539_oracle
 t40_notify_539_oracle:
 	sh ./t40_notify_539_oracle.sh
 
+# openimp #539 / #1785: T40 tisp_s_statis_config_attr readable rewrite equals the vendor (Unicorn)
+ORACLES += t40_statis_cfg_539_oracle
+.PHONY: t40_statis_cfg_539_oracle
+t40_statis_cfg_539_oracle:
+	sh ./t40_statis_cfg_539_oracle.sh
+
 # openimp #539 / #1780: T40 tisp_bcsh_ct_interpolation readable rewrite equals the vendor (Unicorn)
 ORACLES += t40_bcsh_ct_interp_539_oracle
 .PHONY: t40_bcsh_ct_interp_539_oracle

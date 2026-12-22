@@ -72866,85 +72866,50 @@ int32_t tisp_g_ae_weight_attr(uint32_t vinum, uintptr_t buf_addr)
     return 0;
 }
 
-/* OEM: tisp_s_statis_config_attr */
+/*
+ * OEM tisp_s_statis_config_attr (1.3.1 0x74d84), IMP SetStatisConfig (124-byte attribute, copied in by
+ * tx_isp_statis_config_s_attr): three blocks, each kept in the channel's tisp_tattr copy (+1216 / +1240 / +1260,
+ * 124 bytes per channel) when its enable word is 1, else that copy's enable word is cleared.  AE (word 0, 24
+ * bytes): histogram bins from word 5 to AE and GSM.  AWB (word 6, 20 bytes): zone location from word 7.  AF
+ * (word 11, 80 bytes): repacked into the 76-byte tisp_af_set_attr layout by t40_af_statis_map.  The lift (#1785)
+ * built the AF block at 4x the offsets: it read up to byte 488 of the 124-byte attribute and wrote up to byte 359
+ * of a 120-byte stack buffer.  Bytes the OEM leaves as stack garbage (0..7 and the padding) are 0 here.
+ */
+static const struct {
+    uint8_t dst, src, len;
+} t40_af_statis_map[] = {
+    { 8, 44, 1 }, { 9, 60, 1 }, { 10, 62, 8 }, { 18, 48, 1 }, { 19, 52, 1 }, { 20, 56, 2 }, { 22, 70, 13 },
+    { 36, 84, 3 }, { 40, 88, 7 }, { 48, 96, 3 }, { 52, 100, 7 }, { 60, 108, 3 }, { 64, 112, 7 }, { 72, 120, 3 },
+};
+
 int tisp_s_statis_config_attr(int channel, int *attr)
 {
-    uint32_t tattr_base = tisp_tattr;
-    const char *in = (const char *)attr;
-    char stack_buf[120];
-    uint32_t *af = (uint32_t *)stack_buf;
+    char *const cfg = (char *)(uintptr_t)tisp_tattr + channel * 124;
+    const uint8_t *in = (const uint8_t *)attr;
+    uint8_t af[76] = { 0 };
+    size_t i;
 
-    if (attr[0] != 1) {
-        *(int *)((char *)tattr_base + channel * 124 + 1216) = 0;
-    } else {
-        memcpy((char *)tattr_base + channel * 124 + 1216, attr, 24);
+    if (attr[0] == 1) {
+        memcpy(cfg + 1216, &attr[0], 24);
         tisp_ae_set_hist_bin(channel, (int32_t)(uintptr_t)&attr[5]);
         tisp_gsm_set_hist_bin(channel, (uint32_t)(uintptr_t)&attr[5]);
-    }
-
-    if (attr[6] != 1) {
-        *(int *)((char *)tattr_base + channel * 124 + 1240) = 0;
     } else {
-        memcpy((char *)tattr_base + channel * 124 + 1240, &attr[6], 20);
+        *(int *)(cfg + 1216) = 0;
+    }
+    if (attr[6] == 1) {
+        memcpy(cfg + 1240, &attr[6], 20);
         tisp_awb_set_statis_localtion(channel, (uintptr_t)&attr[7]);
-    }
-
-    if (attr[11] != 1) {
-        *(int *)((char *)tattr_base + channel * 124 + 1260) = 0;
     } else {
-        memcpy((char *)tattr_base + channel * 124 + 1260, &attr[11], 80);
-
-        /* Build the buffer for tisp_af_set_attr from the attr fields */
-        af[24] = attr[11];
-        af[25] = in[240];
-        *(unsigned short *)(stack_buf + 26) = *(const unsigned short *)(in + 248);
-        *(unsigned short *)(stack_buf + 28) = *(const unsigned short *)(in + 256);
-        *(unsigned short *)(stack_buf + 30) = *(const unsigned short *)(in + 264);
-        *(unsigned short *)(stack_buf + 32) = *(const unsigned short *)(in + 272);
-        af[34] = attr[12];
-        af[35] = attr[13];
-        af[36] = in[224];
-        af[37] = in[228];
-        *(unsigned short *)(stack_buf + 38) = *(const unsigned short *)(in + 280);
-        af[40] = in[288];
-        af[41] = in[292];
-        af[42] = in[296];
-        af[43] = in[300];
-        af[44] = in[304];
-        af[45] = in[308];
-        *(unsigned short *)(stack_buf + 46) = *(const unsigned short *)(in + 312);
-        af[48] = in[320];
-        af[49] = in[324];
-        af[50] = in[328];
-        *(unsigned short *)(stack_buf + 52) = *(const unsigned short *)(in + 336);
-        af[54] = in[344];
-        af[56] = in[352];
-        af[57] = in[356];
-        *(unsigned short *)(stack_buf + 58) = *(const unsigned short *)(in + 360);
-        af[60] = in[368];
-        af[61] = in[372];
-        af[62] = in[376];
-        *(unsigned short *)(stack_buf + 64) = *(const unsigned short *)(in + 384);
-        af[66] = in[392];
-        af[68] = in[400];
-        af[69] = in[404];
-        *(unsigned short *)(stack_buf + 70) = *(const unsigned short *)(in + 408);
-        af[72] = in[416];
-        af[73] = in[420];
-        af[74] = in[424];
-        *(unsigned short *)(stack_buf + 76) = *(const unsigned short *)(in + 432);
-        af[78] = in[440];
-        af[80] = in[448];
-        af[81] = in[452];
-        af[82] = in[456];
-        *(unsigned short *)(stack_buf + 84) = *(const unsigned short *)(in + 464);
-        af[86] = in[472];
-        af[88] = in[480];
-        af[89] = in[488];
-
-        tisp_af_set_attr(channel, (uint32_t)(uintptr_t)stack_buf);
+        *(int *)(cfg + 1240) = 0;
     }
-
+    if (attr[11] == 1) {
+        memcpy(cfg + 1260, &attr[11], 80);
+        for (i = 0; i < ARRAY_SIZE(t40_af_statis_map); i++)
+            memcpy(&af[t40_af_statis_map[i].dst], &in[t40_af_statis_map[i].src], t40_af_statis_map[i].len);
+        tisp_af_set_attr(channel, (uint32_t)(uintptr_t)af);
+    } else {
+        *(int *)(cfg + 1260) = 0;
+    }
     return 0;
 }
 

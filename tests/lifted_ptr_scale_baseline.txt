@@ -334,7 +334,6 @@ t40 tisp_s_dpc_ratio step 3 unreach
 t40 tisp_s_dpc_ratio tailcall 1 unreach
 t40 tisp_s_dpc_ratio var 5 unreach
 t40 tisp_s_hldc_attr tailcall 1 shim #189 T40: confirmed lost tail call tisp_hldc_set_attr(ch, attr) (SetHLDC ctrl); the callee reads main_hldc_para/sec_hldc_para from the lifted HLDC init and never ran on T40: needs a QEMU case before the tail is restored
-t40 tisp_s_statis_config_attr off 1 ok #189 T40 triage 2: `s3 = s0 + 20` is a dead store (int* arg element step, s3 never read)
 t40 tisp_sdns_wdr_en off 248 unreach
 t40 tisp_sdns_wdr_en step 2 unreach
 t40 tisp_slake_all tailcall 1 shim #189 T40: confirmed lost tail call tisp_wdr_process_deinit() (WDR buffers only, linear sensors never allocate them); the lifted callee frees private_kfree(NULL) pointers: rewrite it before restoring the tail

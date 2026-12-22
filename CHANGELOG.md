@@ -219,6 +219,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T40 reload no longer oopses in IRQ context (openimp #1800)
 - Reloading `tx_isp_t40` oopsed in `ispcore_interrupt_service_routine` (BadVA 0x40028, `lw s2,40(v0)` with the core register base 0; QEMU 3/3 runs): `tx_isp_request_irq` enabled the line before the subdev registers were mapped, so a status latched by the previous load fired at once. The line is now requested with `IRQ_NOAUTOEN` (same depth 1 as before, the first `tx_isp_enable_irq` turns it on) and `isp_irq_handle` skips a subdev without mapped registers. Beyond vendor (the stock ko has the same window), row in `docs/BEYOND_VENDOR.md`. Guard `t40_irq_reload_1800_check` (fails on the old code). QEMU reload loop before/after in #1800; device row for the Eufy T40 owed.
 
+## 2026-12-22: T40 tisp_s_statis_config_attr: AF block at the stock offsets, readable (openimp #539, #1785)
+
+- The lifted SetStatisConfig handler built the 76-byte AF block for `tisp_af_set_attr` at 4x the stock offsets:
+  it read up to byte 488 of the 124-byte attribute and stored up to 204 bytes past its own stack frame (kernel
+  stack overwrite with the AF part enabled). Now readable C with a 14-entry repack table (stock 0x74e7c..0x74ff4);
+  the block is zero-filled where the stock leaves stack garbage (docs/BEYOND_VENDOR.md). Proof:
+  `tests/t40_statis_cfg_539_oracle.sh` 1000 cases 0 mismatches, 182/182 vendor instructions, 10/10 mutants die.
+  The pointer-scale baseline entry for the function is gone (no finding left).
+
 ## 2026-12-22: T40 tisp_bcsh_ct_interpolation and Tzn_Msca_Shd_osd readable, two fixes (openimp #539, #1780, #1782)
 
 - `tisp_bcsh_ct_interpolation` (stock 0x69b94, reached with `t40_csc_unsafe=1` only): the lift looped forever on CT
