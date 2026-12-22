@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T31: tisp_g_dpc_strength returns 0 like the vendor (openimp #1765)
+- Stock 0x64cc4 returns 0, ours returned the strength (the only caller ignores it). Block `tests/t31_binoracle/getw` covers it now: oracle-proven, not bit-exact, 11/11 mutants dead.
+
 ## 2026-12-22: T31: two dead lifted tuning stubs removed (openimp #539)
 - Removed `tisp_g_autozoom_control` and `tisp_s_wdr_init_en` (no caller, no stock caller); list in `driver/t31/audit/removed_dead_1222.tsv`. Layout-pinned compare of `tx_isp_tuning.o`: 813 SAME, the rest differ only in string label numbers. The other 18 names of the noinline liveness list are live (calls to empty pure functions are folded away by GCC, so the object scan saw no caller) or have a live stock caller (class b: `tisp_get_brightness/contrast/saturation` from stock `isp_info_show`, `tisp_g_af_weight`, `tisp_set_fps`; `ispcore_core_ops_ioctl` -> openimp #1763).
 

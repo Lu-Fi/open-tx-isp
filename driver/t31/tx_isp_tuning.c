@@ -16287,7 +16287,9 @@ int tisp_get_defog_strength(uint32_t *value)
 
 int tisp_g_dpc_strength(uint32_t *value)
 {
-    return tisp_g_dpc_str_internal(value);
+    /* Stock 0x64cc4: call, then return 0 (not the strength). */
+    tisp_g_dpc_str_internal(value);
+    return 0;
 }
 
 
