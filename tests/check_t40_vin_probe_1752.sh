@@ -16,7 +16,7 @@ src() {
 	while IFS='@' read -r cnt what pat; do
 		[ "$(printf '%s\n' "$body" | grep -cF -- "$pat")" = "$cnt" ] || { echo "check_t40_vin_probe_1752: $what"; r=1; }
 	done <<'LIST'
-1@sensor list is not at +0x114@    uint8_t reserved_03c[0x110 - 0x3c];
+1@sensor list is not at +0x114@    uint8_t reserved_084[0x110 - 0x84];
 1@sensor list is not at +0x114@    void *self;                                 /* +0x110
 1@sensor list head is not a list_head after self@    struct list_head sensors;                   /* +0x114
 1@mutex is not at +0x128 (16 bytes)@    uint8_t lock[0x138 - 0x128];
@@ -42,7 +42,7 @@ if [ $mut = 1 ]; then
 	done <<'MUT'
 s/^    private_raw_mutex_init((struct mutex \*)vin->lock, /    private_raw_mutex_init((struct mutex *)((uintptr_t *)vin + 296), /
 s/^    INIT_LIST_HEAD(&vin->sensors);//
-s/^    uint8_t reserved_03c\[0x110 - 0x3c\];/    uint8_t reserved_03c[0x114 - 0x3c];/
+s/^    uint8_t reserved_084\[0x110 - 0x84\];/    uint8_t reserved_084[0x114 - 0x84];/
 s/^    uint8_t lock\[0x138 - 0x128\];/    uint8_t lock[0x13c - 0x128];/
 s/^    vin = private_kmalloc(sizeof(\*vin), GFP_KERNEL);/    vin = private_kmalloc(348, GFP_KERNEL);/
 s/^        private_kfree(vin);//

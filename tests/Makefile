@@ -4595,3 +4595,10 @@ t40_ae_sensor_inform_539_check:
 CHECK_TARGETS += t40_vin_probe_1752_check
 t40_vin_probe_1752_check:
 	sh ./check_t40_vin_probe_1752.sh --mutate
+
+# openimp #1760 / #539: T40 subdev_sensor_ops_set_input readable and stock-equal (select with an active sensor, NULL
+# arguments; source guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_set_input_1760_check
+CHECK_TARGETS += t40_set_input_1760_check
+t40_set_input_1760_check:
+	sh ./check_t40_set_input_1760.sh --mutate
