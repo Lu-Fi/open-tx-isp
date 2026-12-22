@@ -5,6 +5,7 @@ Newest first, grouped by date. Everything listed was device-tested on the SoC na
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
 ## 2026-12-22: tests: T31 getter / wrapper binary oracle (openimp #539)
+- New block `tests/t31_binoracle/cttr`: `tisp_awb_set_ct_trend`, `tisp_s_awb_ct_trend` (stock by-value block): 4000 cases, 0 mismatches, 3/3 mutants dead.
 - New block `tests/t31_binoracle/wbalgo`: `tiziano_s_wb_algo`, `tisp_s_awb_algo` (mode in stock `_light_src` word 19): 4003 cases, 0 mismatches, 5/5 mutants dead.
 - New block `tests/t31_binoracle/getv`: `tisp_awb_get_ct`, `tisp_awb_set_ct`, `tisp_awb_get_ct_trend`, `tisp_awb_get_zone`
   vs the stock ko: 8000 cases, 0 mismatches, 5/5 mutants dead.
