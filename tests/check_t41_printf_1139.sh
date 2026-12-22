@@ -67,6 +67,9 @@ def sname(s): return next((k for k,v in S.items() if v==s),None)
 spot=[('tx_isp_vic_start',[r'isp_printf\(0, %s, %s, 666, local_10\)'%(sname(r'[ %s:%d ] VIC_CTRL : %08x\n'),sname('tx_isp_vic_start'))]),
       ('ivdc_misc_unlocked_ioctl',[r'a1 = \(uintptr_t\)%s; a2 = \(uintptr_t\)%s; a3 = 1110;'%(sname(r'[%s %d] Set direct_mode err! Failed to copy form user\n'),sname('ivdc_misc_unlocked_ioctl'))]),
       ('tisp_process_deinit',[r'isp_printf\(2, %s, %s, 612, %s, 612, ret\)'%(sname(r'[%s %d] [[ %s:%d ]] tisp_event_exit error %d\n'),sname('tisp_process_deinit'),sname('tisp_process_deinit'))])]
+# ivdc_misc_unlocked_ioctl: its lifted print tail (line 1110) was unreachable behind the hand-written switch and is
+# removed (#539, guard t41_dead_tails_539h_check); the spot check went with it
+spot=[x for x in spot if x[0]!='ivdc_misc_unlocked_ioctl']
 for fn,pats in spot:
     m=re.search(r'^\S[^\n;]*\b%s\([^;{]*\)\s*\n\{(.*?)\n\}'%fn,src,re.S|re.M)
     if not m: bad.append('spot %s: function not found'%fn); continue
