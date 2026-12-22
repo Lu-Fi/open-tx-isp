@@ -240,10 +240,13 @@ ONLY_BASE = {'fliker_ae_stable'}
 IGNORE = ONLY_BASE | {'vae_calls'}
 
 
+TPM_NAMES = ('dfg_tpm_cb', 'tpm_cb_storage')    # the defog PM table: tpm_cb_storage since openimp #1568
+
+
 def pm_victims(img):
     """objects other than dfg_tpm_cb that hold a defog PM callback address (openimp #1503: with the 16-word table the
     three stores of tisp_defog_init at +120..+128 landed in the .bss objects behind it)"""
-    return {n for n, (ws, tail) in img.items() if n != 'dfg_tpm_cb' and any(isinstance(w, str) and w.startswith('vae_tisp_defog_pm_') for w in ws)}
+    return {n for n, (ws, tail) in img.items() if n not in TPM_NAMES and any(isinstance(w, str) and w.startswith('vae_tisp_defog_pm_') for w in ws)}
 
 
 def data_diff(new, base):
@@ -251,7 +254,7 @@ def data_diff(new, base):
     its three callback words in NEW_O); in BASE_O (built before #1503) the objects the stray callback stores hit."""
     # objects the tree grew after BASE_O was built (t41_awb_diag_en, #1483) exist only in NEW_O: base code cannot
     # touch them and the AE code only reads them as module parameters (#1548)
-    skip = IGNORE | {'dfg_tpm_cb'} | pm_victims(base) | (set(new) - set(base))
+    skip = IGNORE | set(TPM_NAMES) | pm_victims(base) | (set(new) - set(base))
     return sorted(n for n in set(new) | set(base) if n not in skip and _mask1502(n, new.get(n)) != _mask1502(n, base.get(n)))
 
 
@@ -363,7 +366,7 @@ def part_defog(a, eo, eb, vk):
         res[tag] = (tot, outs)
     bad = 0
     # openimp #1503: the three PM callbacks must sit in dfg_tpm_cb (+120..+128) and nowhere else
-    img = res['new'][1][-1][2]; cb = img.get('dfg_tpm_cb', ((), b''))[0]
+    img = res['new'][1][-1][2]; cb = img.get('dfg_tpm_cb', img.get('tpm_cb_storage', ((), b'')))[0]
     if pm_victims(img) or list(cb[30:33]) != ['vae_tisp_defog_pm_get_regsize+0', 'vae_tisp_defog_pm_suspend+0', 'vae_tisp_defog_pm_resume+0']:
         print('defog: PM callbacks outside dfg_tpm_cb in %s, table words 30..32 %s (openimp #1503)' % (sorted(pm_victims(img)), list(cb[30:33]))); bad += 1
     if 'base' in res and pm_victims(res['base'][1][-1][2]):

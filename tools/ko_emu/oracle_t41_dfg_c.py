@@ -260,10 +260,18 @@ RESULT = {'dfg_array_cmp', 'tisp_defog_api_set_strength', 'tisp_defog_api_get_st
           'tisp_defog_write_reg_para1', 'tisp_defog_write_reg_para2', 'tisp_defog_init'}
 
 
+def ours_tpm(e):
+    """our PM callback table: tpm_cb_storage since openimp #1568 (older objects: the private dfg_tpm_cb)"""
+    try:
+        e.addr('dfg_tpm_cb'); return 'dfg_tpm_cb'
+    except Exception:
+        return 'tpm_cb_storage'
+
+
 def run(e, vendor, case, swap=False):
     writes, calls, reads = case; out = []; ins = {}
     slots = e.addr('defog_info') if vendor else e.addr('dfg_bss') + 240
-    tpm = e.addr('tpm_cb' if vendor else 'dfg_tpm_cb') + 120
+    tpm = e.addr('tpm_cb' if vendor else ours_tpm(e)) + 120
     e.kheap = K0 | D.KHEAP_PHYS; e.rr = 0
     if any(r[0] == 'heap' for r in reads): e.write(K0 | D.KHEAP_PHYS, bytes(0x3400))
     for w in writes:
