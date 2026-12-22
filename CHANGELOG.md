@@ -1649,6 +1649,19 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t40_mdma_irq_1657_check` (source facts + 8 source mutants; oracle and one behaviour mutant on the build host).
   `tests/t40_recovered_o.sh` builds a given source copy with `SRC=`. Not device-tested (needs frame-channel MDMA, #1431).
 
+## 2026-12-22: T40 LSC and gamma LUT streamers: stock bodies readable, LSC body restored with the right lock (openimp #1703, #539)
+
+- `tisp_lsc_real_write_lut` (stock tx-isp-t40.ko b311092b 0x37288) has its stock body again, as readable C. The entry
+  below removed the lifted body as unreachable, but it does run: `tisp_hardware_reg_refresh` calls the function only
+  with `isr_oem_hw_refresh=1`, the function tests the parameter again, and when the parameter is cleared between the
+  two tests the stock body streams the table (without the body that window ran the C writer: a behaviour change).
+  Fixed on the way: the lifted body took its spin lock at `&isp_memopt + 4 * bank` (lock words written into the
+  module parameter); the stock code takes `lsc_ram_lock[bank]` (0x372e0), ours `t40_writer_lsc_lock0/1`.
+- `tisp_gamma_real_write_lut` (0x484f0) is readable C; its lifted body was vendor-equal already.
+- Proof: `t40_wlut_539_oracle` (Unicorn; stock vs new and lifted vs new code, register writes, locks and counters:
+  300 cases, 0 mismatches, all 207 stock instructions executed; 14 source mutants die). Oracle-proven, not
+  bit-exact. Host proof only: the path needs the bring-up parameter and a write to it inside one interrupt.
+
 ## 2026-12-22: T40 tisp_hardware_reg_refresh and csi_core_ops_init readable, unreachable LSC writer copy removed (openimp #539)
 
 - `tisp_hardware_reg_refresh` (stock tx-isp-t40.ko b311092b 0x202fc; LUT handshake at frame done, runs only with
