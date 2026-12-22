@@ -44860,124 +44860,54 @@ int32_t tx_isp_frame_chan_misc_register(int32_t *node_arg)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001031c origin=fragment_seed original=fs_core_ops_ioctl */
+/*
+ * OEM fs_core_ops_ioctl (1.3.1 0x103ac): only cmd 0x1000002 (create the frame-channel misc devices) is handled.
+ * *arg = 1 registers channels 0..2, 2 registers 3..5, 3 registers channel 6 (each 900 bytes, array at sd+276).
+ * On a failure the OEM deregisters from the channel below the failed one down to channel 1 (channel 0 stays; for
+ * mode 3 the walk starts below the array) and clears the misc word (+40); kept vendor-equal (openimp #1666).
+ */
 int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    char *sd = (char *)a0, *chans, *p;
+    uint32_t i;
+    int32_t ret;
 
-    v0 = a0 < -4095;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        if (v0 == 0) { a0 = 0; }
-
+    (void)a3;
+    if (sd != NULL && (uintptr_t)sd >= (uintptr_t)-4095)
+        sd = NULL;
+    if (a1 != 0x1000002U)
+        return 0;
+    chans = *(char **)(sd + 276);
+    switch (*(uint32_t *)(uintptr_t)a2) {
+    case 1:
+        for (i = 0; i < 3; i++) {
+            ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + i * 900));
+            if (ret)
+                goto unwind;
+        }
+        return 0;
+    case 2:
+        for (i = 3; i < 6; i++) {
+            ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + i * 900));
+            if (ret)
+                goto unwind;
+        }
+        return 0;
+    case 3:
+        i = 0;
+        ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + 6 * 900));
+        if (ret)
+            goto unwind;
+        return 0;
+    default:
+        return 0;
     }
-    v0 = 0x1000002;
-
-    int _bc_a1_3 = a1 == v0;
-    v0 = 0;
-    if (LIFT_LIKELY(!_bc_a1_3)) {
-
-        return (int32_t)v0;
-
-        /* asm: 1033c:	00000000 	nop */
-
+unwind:
+    for (p = chans + i * 900; (p -= 900) != chans; ) {
+        private_misc_deregister((struct miscdevice *)p);
+        *(uint32_t *)(p + 40) = 0;
     }
-    v0 = *(uint32_t *)((char *)a2 + 0);
-    v1 = 2;
-
-    s1 = *(uint32_t *)((char *)(a0) + 276);
-    if (v0 == v1) { goto fs_core_ops_ioctl0xa0; }
-
-    v1 = 3;
-
-    int _bc_v0_9 = v0 == v1;
-    v1 = 1;
-    if (_bc_v0_9) { goto fs_core_ops_ioctl0xdc; }
-
-    int _bc_v0_10 = v0 != v1;
-    v0 = 0;
-    if (_bc_v0_10) { goto fs_core_ops_ioctl0x128; }
-
-    s2 = 65536;
-    s0 = 0;
-    s4 = 900;
-    s2 = s2 + 596;
-    s3 = 3;
-
-    do {
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_frame_chan_misc_register)(((uintptr_t)s0 * (uintptr_t)s4) + (uintptr_t)s1);
-
-        v1 = 900;
-        if (v0 != 0) { goto fs_core_ops_ioctl0xf8; }
-
-        s0 = s0 + 1;
-
-    } while (LIFT_UNLIKELY(s0 != s3));
-
-fs_core_ops_ioctl0x98:
-    v0 = 0;
-    goto fs_core_ops_ioctl0x128;
-
-fs_core_ops_ioctl0xa0:
-    s2 = 65536;
-    s0 = 3;
-    s4 = 900;
-    s2 = s2 + 596;
-    s3 = 6;
-
-    do {
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_frame_chan_misc_register)(((uintptr_t)s0 * (uintptr_t)s4) + (uintptr_t)s1);
-
-        v1 = 900;
-        if (v0 != 0) { goto fs_core_ops_ioctl0xf8; }
-
-        s0 = s0 + 1;
-
-        v0 = 0;
-    } while (LIFT_UNLIKELY(s0 != s3));
-
-    goto fs_core_ops_ioctl0x12c;
-
-fs_core_ops_ioctl0xdc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_frame_chan_misc_register)(s1 + 5400);
-
-    s0 = 0;
-    if (v0 == 0) { goto fs_core_ops_ioctl0x98; }
-
-    v1 = 900;
-
-fs_core_ops_ioctl0xf8:
-    a0 = (uintptr_t)s0 * (uintptr_t)v1;
-    s2 = (uintptr_t *)&private_misc_deregister;
-
-    s0 = a0 + (uintptr_t)s1;
-    goto fs_core_ops_ioctl0x11c;
-
-fs_core_ops_ioctl0x10c:
-    local_10 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_deregister)(a0);
-
-    v0 = local_10;
-    *(uint32_t *)((char *)s0 + 40) = 0;
-
-fs_core_ops_ioctl0x11c:
-    s0 = s0 - 900;
-
-    a0 = s0;
-    if (s1 != s0) { goto fs_core_ops_ioctl0x10c; }
-
-fs_core_ops_ioctl0x128:
-    return (int32_t)v0;
-
-fs_core_ops_ioctl0x12c:
-
-    return 0;
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010464 origin=fragment_seed original=fs_slake_module */
@@ -64123,113 +64053,50 @@ int32_t tisp_gamma_strength_transform(uint32_t chn)
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000487b4 origin=fragment_seed original=tisp_gamma_interp_by_ev */
+/*
+ * OEM tisp_gamma_interp_by_ev (1.3.1 0x48844): gamma strength weight for the EV.  ctx = gamma context of the vinum
+ * (.bss+17840 + vinum*4): word 1 -> parameter block {u32 *ev_tab (10 rising EV knots), -, u8 *weight (10)}, word 2 ->
+ * current weight, word 4 -> last EV.  First knot above the EV (auto mode only): knot 0 takes weight[0], else the
+ * rounded linear blend of weight[i-1] / weight[i] (equal knots: return 2); no knot above (or manual): weight[9].
+ * Returns 1 when the weight did not change and force is 0, else stores it and returns 0.
+ */
 int64_t tisp_gamma_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
 {
+    uint32_t ev = a2, manual = a3, force = arg4 & 0xffU;   /* OEM lbu t3,16(sp): 5th argument */
+    uint32_t *ctx, *cur, w = 0, i, d, x;
+    const uint32_t *ev_tab;
+    const uint8_t *weight;
+
     if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_ev(a0, a2, a3, arg4); }
-
-    uintptr_t t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t t3 = 0;
-    uintptr_t t4 = 0;
-    uintptr_t t5 = 0;
-    uintptr_t t6 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = ((char *)&gamma_para);
-
-    t1 = *(uint32_t *)(T40_GAMMA_CTX_BASE + ((uintptr_t)a0 << 2));   /* T40-ZEROBASE (OEM 0x491d4: lw t1,(.bss+17840 + ch*4)) - the lift dereferenced the channel number (MT54 gamma_init Oops NULL+0x10); same table/offset as tisp_gamma_ev_update */
-    if (!regtrace_is_kernel_ptr((void *)(uintptr_t)t1) || !regtrace_is_kernel_ptr((void *)(uintptr_t)*(uint32_t *)((char *)t1 + 4)) || !regtrace_is_kernel_ptr((void *)(uintptr_t)*(uint32_t *)((char *)t1 + 16))) { static unsigned int n; if (n++ < 2) printk(KERN_INFO "tx_isp_t40_recovered: gamma_interp_by_ev ch=%u: ctx %p not initialised\n", (unsigned)a0, (void *)(uintptr_t)t1); return 0; }
-    t3 = (uintptr_t)arg4 & 0xffU;   /* OEM lbu t3,16(sp): 5th argument */
-    a1 = 0;
-    v1 = *(uint32_t *)((char *)t1 + 4);
-    t5 = 9;
-    t4 = 10;
-    v0 = *(uint32_t *)((char *)v1 + 0);
-    t0 = *(uint32_t *)((char *)v1 + 8);
-    v1 = *(uint32_t *)((char *)t1 + 16);
-    t2 = v0;
-    *(uint32_t *)((char *)v1 + 0) = a2;
-    v1 = 0;
-
-tisp_gamma_interp_by_ev0x40:
-    a0 = *(uint32_t *)((char *)(t2) + 0);
-    if (a3 != 0) { goto tisp_gamma_interp_by_ev0xd0; }
-
-    t6 = a2 < a0;
-
-    if (t6 == 0) { goto tisp_gamma_interp_by_ev0xd0; }
-
-    v1 = a1 << 2;
-    if (a1 != 0) { goto tisp_gamma_interp_by_ev0x88; }
-
-    v1 = *(uint8_t *)((char *)t0 + 0);
-
-tisp_gamma_interp_by_ev0x60:
-    a0 = *(uint32_t *)((char *)t1 + 8);
-
-tisp_gamma_interp_by_ev0x64:
-    v0 = *(uint32_t *)((char *)a0 + 0);
-
-    if (LIFT_LIKELY(v0 == v1)) {
-
-        v0 = 1;
-        if (t3 == 0) { goto tisp_gamma_interp_by_ev0x80; }
-
+    (void)a1;
+    /* T40-ZEROBASE (OEM lw t1,(.bss+17840 + ch*4)) - the lift dereferenced the channel number (MT54 gamma_init Oops NULL+0x10); same table/offset as tisp_gamma_ev_update */
+    ctx = (uint32_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + ((uintptr_t)a0 << 2));
+    if (!regtrace_is_kernel_ptr((void *)(uintptr_t)ctx) || !regtrace_is_kernel_ptr((void *)(uintptr_t)*(uint32_t *)((char *)ctx + 4)) || !regtrace_is_kernel_ptr((void *)(uintptr_t)*(uint32_t *)((char *)ctx + 16))) { static unsigned int n; if (n++ < 2) printk(KERN_INFO "tx_isp_t40_recovered: gamma_interp_by_ev ch=%u: ctx %p not initialised\n", (unsigned)a0, (void *)(uintptr_t)ctx); return 0; }
+    ev_tab = (const uint32_t *)(uintptr_t)((uint32_t *)(uintptr_t)ctx[1])[0];
+    weight = (const uint8_t *)(uintptr_t)((uint32_t *)(uintptr_t)ctx[1])[2];
+    *(uint32_t *)(uintptr_t)ctx[4] = ev;
+    for (i = 0; i < 10; i++) {
+        if (!manual && ev < ev_tab[i]) {
+            if (i != 0) {
+                d = ev_tab[i] - ev_tab[i - 1];
+                if (d == 0)
+                    return 2;
+                x = ev - ev_tab[i - 1];
+                /* T40-DIV-RESTORE: OEM divu (the lift dropped the division, heap corruption via the gamma LUT writers, N6/MT85) */
+                w = (weight[i - 1] * (d - x) + weight[i] * x + (d >> 1)) / d;
+            } else {
+                w = weight[0];
+            }
+            break;
+        }
+        if (i == 9)
+            w = weight[9];
     }
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    v0 = 0;
-
-tisp_gamma_interp_by_ev0x80:
-    return (int64_t)v0;
-
-    /* asm: 48838:	00000000 	nop */
-
-tisp_gamma_interp_by_ev0x88:
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    v1 = *(uint32_t *)((char *)v0 + -4);
-    a0 = a0 - (uintptr_t)v1;
-
-    v0 = 2;
-    if (a0 == 0) { goto tisp_gamma_interp_by_ev0x80; }
-
-    a1 = t0 + a1;
-
-    v0 = *(uint8_t *)((char *)a1 + -1);
-    a1 = *(uint8_t *)((char *)a1 + 0);
-    a2 = a2 - (uintptr_t)v1;
-    a3 = a0 - a2;
-    t0 = a1 * a2;
-    v1 = a0 >> 1;
-    a1 = (uintptr_t)v0 * a3;
-    v1 = t0 + (uintptr_t)v1;
-    v1 = a1 + (uintptr_t)v1;
-    v1 = (uintptr_t)a0 ? (uintptr_t)v1 / (uintptr_t)a0 : 0;   /* T40-DIV-RESTORE: OEM 0x48b78 divu zero,v1,a0 ; mflo v1 - the lift dropped the division, so the blended gamma weight was written unscaled (heap corruption via the gamma LUT writers, N6/MT85) */
-
-    /* vendor asm, translated (#1407 checked): 48878:	0064001b 	divu	zero,v1,a0 */
-
-    goto tisp_gamma_interp_by_ev0x60;
-
-tisp_gamma_interp_by_ev0xd0:
-    int _bc_a1_21 = a1 != t5;
-    a1 = a1 + 1;
-    if (LIFT_LIKELY(!_bc_a1_21)) {
-
-        a1 = a1 - 1;
-
-        v1 = *(uint8_t *)((char *)t0 + 9);
-        a1 = a1 + 1;
-
-    }
-    t2 = t2 + 4;
-    if (a1 != t4) { goto tisp_gamma_interp_by_ev0x40; }
-
-    a0 = *(uint32_t *)((char *)(t1) + 8);
-    goto tisp_gamma_interp_by_ev0x64;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    cur = (uint32_t *)(uintptr_t)ctx[2];
+    if (*cur == w && !force)
+        return 1;
+    *cur = w;
+    return 0;
 }
 
 /* OEM tisp_gamma_dn_params_refresh: reload the 620-byte gamma parameters of the vinum from the tuning bin

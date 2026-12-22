@@ -295,6 +295,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   three leaves were proven against (md5 5cc09743, `.data` 190016, other ae_cache layout). Test fault, no driver change:
   with the 190016-byte module all leaves have 0 mismatches. The script now checks the `.data` size and fails with a
   clear message on any other module.
+- `tisp_gamma_interp_by_ev` (gamma strength weight per EV) readable: knot search loop instead of gotos, no behaviour
+  change. Oracle-proven, not bit-exact (register allocation): `t40_gamma_interp_539_oracle` 0/3000 vs the vendor ko
+  (old lift also 0/3000), source mutants die; pinned compare only this function DIFF.
+- `fs_core_ops_ioctl` (frame-channel misc device registration, cmd 0x1000002) readable, no behaviour change; the
+  vendor failure unwind (stops above channel 0, mode 3 walks below the array) is kept and documented. Oracle-proven,
+  not bit-exact: `t40_fs_ioctl_539_oracle` 0 mismatches vs the vendor ko on the noinline object, source mutants die.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 

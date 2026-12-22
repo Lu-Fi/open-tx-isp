@@ -850,7 +850,7 @@ ORACLES := t23_vfp_oracle t23_sctrl_1294_oracle t23_zrt_oracle t40_wdr_interplat
 
 # T40 dispatcher / leaf oracles on the object of this tree: built from T40_KBUILD_CMD (t40_recovered_o.sh) unless
 # T40_RECOVERED_O / T40_RECOVERED_NOINL_O are given.
-ORACLES += t40_adr_set_1422_oracle t40_oob_1375_oracle t40_set_fps_1365_oracle t40_bcsh_ev_1383_oracle t40_bcsh_transit_oracle t40_s_ctrl_oracle t40_ae_refresh_oracle t40_g_ctrl_oracle t40_wdr_fusion_1550_oracle t40_wdr_main_1542_oracle t40_gsm_1565_oracle t40_tccm_1419_oracle t40_wdr_deghost_1554_oracle t40_lockpath_1564_check t40_bcsh_restart_1462_oracle t40_csc_set_1656_oracle
+ORACLES += t40_adr_set_1422_oracle t40_oob_1375_oracle t40_set_fps_1365_oracle t40_bcsh_ev_1383_oracle t40_bcsh_transit_oracle t40_s_ctrl_oracle t40_ae_refresh_oracle t40_g_ctrl_oracle t40_wdr_fusion_1550_oracle t40_wdr_main_1542_oracle t40_gsm_1565_oracle t40_tccm_1419_oracle t40_wdr_deghost_1554_oracle t40_lockpath_1564_check t40_bcsh_restart_1462_oracle t40_csc_set_1656_oracle t40_gamma_interp_539_oracle t40_fs_ioctl_539_oracle
 
 check-oracles:
 	@if [ -n "$$T40_KBUILD_CMD" ]; then d=$$(mktemp -d "$${TMPDIR:-/tmp}/t40o.XXXXXX"); \
@@ -3679,6 +3679,14 @@ t40_bcsh_restart_1462_oracle:
 # openimp #1656: T40 tisp_csc_set_attr vendor-equal (Unicorn, vendor vs ours)
 t40_csc_set_1656_oracle:
 	sh ./t40_csc_set_1656_oracle.sh
+
+# openimp #539: T40 tisp_gamma_interp_by_ev readable rewrite equals the vendor (Unicorn)
+t40_gamma_interp_539_oracle:
+	sh ./t40_gamma_interp_539_oracle.sh
+
+# openimp #539: T40 fs_core_ops_ioctl readable rewrite equals the vendor (Unicorn, noinline object)
+t40_fs_ioctl_539_oracle:
+	sh ./t40_fs_ioctl_539_oracle.sh
 
 # openimp #1388, #539: T40 tx_isp_core_ops_s_ctrl readable + vendor-equal (source guard; Unicorn oracle needs T40_OEM_KO and T40_RECOVERED_NOINL_O)
 t40_s_ctrl_check:
