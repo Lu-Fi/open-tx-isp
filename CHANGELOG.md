@@ -471,6 +471,17 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: T23 dead code: unused lifted copy of tisp_s_sdns_ratio removed (openimp #539)
 - `regtrace_t23_recovered_sdns_ratio` (vendor `tisp_s_sdns_ratio` @0x3f8b8, 1117 machine-lifted lines, `__attribute__((unused))`, no caller in the default, all-options or bring-up build) is deleted from `driver/t23/tx_isp_t23_core.c`; its line leaves `tests/t23_lost_words_baseline.txt`. Proof: `tx_isp_t23_core.o` is byte-identical before and after (904 functions SAME). The live `tisp_s_sdns_ratio` is unchanged. Restore: `git show aeb35032a:driver/t23/tx_isp_t23_core.c`.
 
+## 2026-12-22: T41 ADR / LCE / defog register their PM hooks in tpm_cb like stock (openimp #1568)
+- Stock tisp_adr_init / tisp_lce_init store get_regsize / suspend / resume at tpm_cb+84 / +132; ours had no
+  ADR/LCE hooks, and the defog chain (tx_isp_t41_dfg_c.inc) wrote its three hooks into a private dfg_tpm_cb
+  that tisp_suspend_all / tisp_resume_all never read.  New readable hooks: adr counts 361 and saves
+  0x9000..0x95a0, resume = func_adr_reg_write_every(ch); lce counts 35 and saves 0xe000..0xe088, resume =
+  tisp_lce_write_all_reg(ch) (both drop the callee result and return 0 like stock); dfg_tpm_cb is now tpm_cb.
+  Proof: `t41_pm_hooks_1568_check` (33 oracles vs stock incl. the resume callees func_adr_reg_write_every and
+  tisp_lce_write_all_reg, 0 mismatches; 9 new source mutants and 2 binary mutants of the callees killed);
+  oracle_t41_dfg_c.py (defog PM functions == stock == before).  t33_binoracle.py: new SCRATCH window
+  (mapped, not compared) for ours-only work areas inside a state struct.
+
 ## 2026-12-22: T41 AF/BCSH/CCM/CDNS/MDNS/SDNS/YDNS/YSP register their PM hooks like stock (openimp #1568)
 - Stock tisp_<b>_init tails store get_regsize / suspend / resume in tpm_cb (bytes: mdns 144, af 156, ydns 168,
   cdns 180, sdns 192, ysp 204, bcsh 216, ccm 240); ours stored none, so suspend/resume skipped these blocks.

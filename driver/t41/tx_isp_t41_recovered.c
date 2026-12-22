@@ -5256,6 +5256,9 @@ int64_t tisp_lce_interrupt_static(uint32_t vinum);
 int32_t tisp_lce_tgain_update(uint32_t channel, uint32_t unused_ev, uint32_t gain_q16, uint32_t unused_hi);
 int64_t tisp_lce_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_lce_deinit(uint32_t a0);
+int32_t tisp_lce_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_lce_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
+int32_t tisp_lce_pm_resume(uint32_t channel);
 int32_t tisp_lce_param_array_get(uint32_t channel, void *out_buf,
                                  uint32_t *size_buf);
 int32_t tisp_defog_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
@@ -5295,6 +5298,9 @@ int32_t tiziano_adr_gamma_refresh(int32_t channel);
 int32_t tisp_adr_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi);
 int32_t tisp_adr_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_adr_deinit(uint32_t a0);
+int32_t tisp_adr_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_adr_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
+int32_t tisp_adr_pm_resume(uint32_t channel);
 int32_t func_adr_reg_write_one(uint32_t a0);
 int32_t func_adr_reg_write_5x5(uint32_t a0);
 int32_t func_adr_reg_write_sometimes(uint32_t a0);
@@ -35378,9 +35384,27 @@ int32_t tisp_lce_process(uint32_t index)
     return t41_lce_frame(READ_ONCE(t41_safe_ae_gain_q16));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000045898 origin=fragment_seed original=tisp_lce_pm_resume */
-/* PM resume hook: re-apply the channel's LCE register set.  The OEM wrapper
- * discards the register writer's result and always reports success. */
+/* openimp #1568: LCE PM hooks like stock (tx-isp-t41.ko tisp_lce_pm_get_regsize 0x433c0 +35,
+ * tisp_lce_pm_suspend 0x433d4 saves 0xe000..0xe088, tisp_lce_pm_resume 0x458d8 calls
+ * tisp_lce_write_all_reg(channel), drops its result and returns 0); tisp_lce_init stores them at tpm_cb+132. */
+int32_t tisp_lce_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 35;
+	return 0;
+}
+
+int32_t tisp_lce_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0xe000, 0xe08c);
+	return 0;
+}
+
+int32_t tisp_lce_pm_resume(uint32_t channel)
+{
+	tisp_lce_write_all_reg(channel);
+	return 0;
+}
+
 /* OEM: tisp_lce_curve_init_default */
 int32_t tisp_lce_curve_init_default(uint32_t channel)
 {
@@ -35628,6 +35652,7 @@ int64_t tisp_lce_init(uint32_t a0, uintptr_t a1)
     t41_lce_ready = -1; t41_lce_frames = 0; t41_lce_gain = 0; t41_lce_error = 0;
     system_irq_func_set(0, 8, tisp_lce_interrupt_static);
     system_reg_write(0x330, 0x20220801);
+    T41_PM_HOOKS(132, lce);
     mutex_unlock(&t41_lce_lock);
     return 0;
 }
@@ -36576,6 +36601,27 @@ int32_t func_adr_reg_write_sometimes(uint32_t channel)
 int64_t func_adr_reg_write_every(uint32_t channel)
 {
     return t41_native_adr_writer(channel, 3);
+}
+
+/* openimp #1568: ADR PM hooks like stock (tx-isp-t41.ko tisp_adr_pm_get_regsize 0x4c6e0 +361,
+ * tisp_adr_pm_suspend 0x4c6f4 saves 0x9000..0x95a0, tisp_adr_pm_resume 0x4d954 calls
+ * func_adr_reg_write_every(channel), drops its result and returns 0); tisp_adr_init stores them at tpm_cb+84. */
+int32_t tisp_adr_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 361;
+	return 0;
+}
+
+int32_t tisp_adr_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0x9000, 0x95a4);
+	return 0;
+}
+
+int32_t tisp_adr_pm_resume(uint32_t channel)
+{
+	func_adr_reg_write_every(channel);
+	return 0;
 }
 
 /* OEM: tiziano_adr_interrupt_static */
