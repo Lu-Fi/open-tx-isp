@@ -632,6 +632,10 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   tx-isp-t33.ko (2000 cases each, 0 mismatches, mutants re-pointed at the tables, all detected); the host-model
   stores `t33_ysp_store` / `t33_dmsc_store` equal their old code on 20000 random states. Oracle-proven, not
   bit-exact; no behaviour change.
+- `t33_tmo_ev_update` (`tisp_tmo_ev_update`): the 32 EV / BV interpolations of each branch are one table
+  (`t33_tmoq_ips`: block word, section offset, u8 / s8 / u16) and the 27 register stores one register program
+  (`t33_tmoq_regs`, packed by `t33_rpack()`); 140 -> 40 lines. Block tmoQ / tgB vs the stock module, mutants
+  re-pointed at the tables. Oracle-proven, not bit-exact.
 
 ## 2026-12-22: T33 de-lift: YSP register image and the MDNS parameter update readable (openimp #539)
 
