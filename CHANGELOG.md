@@ -330,6 +330,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-22: T41 tisp_awb_tgain_update readable C (openimp #539)
 - The machine-lifted body (nested casts into awb_info, a dead `t9` local) is now plain C through `struct t41_awb_context` / `struct t41_awb_algo_state` (`->gain`, +0xea9c), vendor 0x3216c. Proof: pinned object compare 1523 SAME (identical code). No behaviour change.
 
+## 2026-12-22: T23 VIC frame done runs the stock frame-done step; GPIO ioctls work (openimp #1710)
+- The live IRQ path `isp_irq_handle_body` never ran stock `vic_framedone_irq_function`
+  (tx-isp-t23.ko 0x2bbc), and the ioctls `0xc00456e8` / `0xc00456e9` (IMP_ISP_SET_GPIO_INIT_OR_FREE /
+  IMP_ISP_SET_GPIO_STA, stock `tx_isp_set_gpio_init` / `tx_isp_set_gpio_sta`) ended in the stub
+  `tx_isp_unlocked_ioctl` (return 0, nothing done): "set these GPIOs at the next frame" had no effect.
+- The ioctls now copy the 42-byte table and pass it as `TX_ISP_EVENT_GPIO_INIT` / `SET_GPIO_STATE`
+  to `vic_sensor_ops_ioctl` (the only stock handler); the live VIC frame done calls
+  `vic_framedone_irq_function` under the same `vic_start_ok` gate as the stock ISR.
+- `vic_framedone_irq_function` rewritten vendor-equal: the GPIO step also runs with the raw pipe on
+  (the lift skipped it) and its error print no longer reads wild addresses.
+- Not taken over: stock `vic_mdma_irq_function` on the live path (its raw pipe needs core +0x160 = 1,
+  never set here; the bypass graph and snapraw have their own completion paths).
+- Proof: `tools/ko_emu/oracle_t23_framedone_1710.py` vs the vendor ko, 2000 cases 0 mismatches, 92/92
+  vendor instructions; 3 behaviour mutants killed; `tests/check_t23_framedone_1710.sh` (5 source
+  mutants killed); `check_t23_vic_irq_count_1705.sh` now also pins the frame-done call (fails on the old
+  code). Device re-proof on T23 owed.
+
 ## 2026-12-22: T23 isp-w02 VIC frame/error counters fed on the live IRQ path (openimp #1705)
 - `/proc/jz/isp/isp-w02` printed all zeros while frames flowed: the only writer of the VIC frame
   count (vic+0x164) and the 13 error words was the lifted `isp_vic_interrupt_service_routine`
