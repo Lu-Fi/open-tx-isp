@@ -4,7 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-22: T30 de-lift: LDC core init readable (openimp #539)
+## 2026-12-22: T30 de-lift: LDC core init and pad events readable (openimp #539)
+- `ldc_pad_event_handle` (OEM 0x14a08) is readable C: typed LDC device (`fmt` at 0x124, chosen parameter entry
+  `param` at 0x174, `regs_shadow[10]` at 0x190), a typed 1104-byte `struct tx_isp_t30_ldc_param`, STREAM_ON in the
+  static helper `ldc_pad_stream_on`, kernel list helpers for the fifos; no behaviour change (the no-conversion
+  messages lose the extra `0` argument the lift added). Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_pad.spec`
+  2000 states, 0 mismatches; the register window is now 0x1000 bytes (STREAM_ON programming and the LUTs are compared,
+  before they faulted out of the 0x100 window), the out fifo of one line holds one entry (FREE_BUFFER walks it),
+  messages compared as strings; 10/10 mutants die. Layout-pinned compare: only the two LDC functions differ (39 other
+  DIFFs are string-label renumbering, checked by content).
 - `ldc_core_ops_init` (OEM 0x13f0c) is readable C with the inlined OEM `ldc_load_parameters` as a static helper and a
   typed `param_buf` (ldc + 0x1fc); no behaviour change. Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_init.spec`
   and the new `tests/bigI_t30_ldc_load.spec` (header size / CRC accept and reject paths with fixed data words) against
