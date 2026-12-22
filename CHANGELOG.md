@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T21 de-lift d: small lifted functions readable, two stock-equal edge fixes, oracle harness gaps (openimp #539, #1773, #1778)
+- Readable C, bit-exact (object compare SAME vs origin/next): `subdev_video_destroy_link` (pad link record named), `tiziano_gib_init`, `tiziano_adr_params_refresh` (block-light / light-end words indexed), `tx_isp_vin_probe` (`pdev->dev.platform_data`).
+- Readable C, oracle-proven against the stock tx-isp-t21.ko (not bit-exact): `tisp_dmsc_sp_d_sigma_3_np_cfg` (300 states, 6/6 mutants killed).
+- #1773: `__fill_v4l2_buffer` returned 0 for buffer states other than 1/3/4/5; stock @0x73ec returns the state (callers ignore the value). Rewritten goto-free as a switch with the stock return value.
+- #1778: `isp_vic_frd_show` bounded the error log with an unsigned compare; stock @0x10ec uses signed `i < err_all` (max 1000 lines). No runtime effect (err_all counts up from 0).
+- Oracle harness: `tools/ko_emu/hand_t21/` hand specs (`__fill_v4l2_buffer` state set, `tx_isp_module_init` / `tisp_netlink_init` / `isp_mem_init` symbol addresses as PTRSYM tokens); `add_preempt_count` / `sub_preempt_count` / `preempt_schedule` (inlined spin locks of the CONFIG_PREEMPT 3.10 kernel) are silent kernel helpers in specgen / t33_binoracle like the other lock helpers.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 
