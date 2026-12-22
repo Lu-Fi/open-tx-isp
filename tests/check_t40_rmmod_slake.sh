@@ -31,9 +31,10 @@ run() {
 	echo "$sl" | grep -q 'if ((int32_t)s1 >= 0) { goto ispcore_slake_module0x2c8; }' ||
 		{ echo "check_t40_rmmod_slake: #1128 slake clock walk is not a signed count"; bad=1; }
 	vs=$(body "$src" 'int64_t ispcore_video_s_stream(uintptr_t a0, uintptr_t a1)')
-	echo "$vs" | grep -q '^    uintptr_t s0 = 0;' && echo "$vs" | grep -q '^    uintptr_t s4 = 0;' ||
-		{ echo "check_t40_rmmod_slake: #1128 ispcore_video_s_stream s0/s4 are not byte addresses"; bad=1; }
-	echo "$vs" | grep -q 's4 = s4 + 216;' && echo "$vs" | grep -q 's6 = 1296;' ||
+	# #539: readable since 2026-12-22 (oracle_t40_s_stream_539.py): char * byte addresses, 6 x 216-byte channels
+	echo "$vs" | grep -q '^    char \*sd = (char \*)a0;' && echo "$vs" | grep -q 'slot = (uint32_t \*)(sd + 60); slot != (uint32_t \*)(sd + 124); slot++' ||
+		{ echo "check_t40_rmmod_slake: #1128 ispcore_video_s_stream sd/slot walk is not byte based (sd + 60 .. sd + 124)"; bad=1; }
+	echo "$vs" | grep -q 'for (i = 0; i < 6; i++) {' && echo "$vs" | grep -q '(core + 628) + i \* 216;' ||
 		{ echo "check_t40_rmmod_slake: #1128 channel walk is not 6 x 216 bytes"; bad=1; }
 	rs=$(body "$src" 'static int regtrace_release_sensor_subdev(uintptr_t sd)')
 	echo "$rs" | grep -q '(uintptr_t)ispcore_sd + 0x3c + k \* 4) = 0;' ||
@@ -55,8 +56,8 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
 for m in 's/^    local_20\[1\] = s2;/    local_20[1] = 0;/' \
 	 's/if ((int32_t)s1 >= 0) { goto ispcore_slake_module0x2c8; }/if (s1 >= 0) { goto ispcore_slake_module0x2c8; }/' \
-	 's/^    uintptr_t s4 = 0;/    uintptr_t *s4 = 0;/' \
-	 's/^    uintptr_t s0 = 0;/    uintptr_t *s0 = 0;/' \
+	 's/slot != (uint32_t \*)(sd + 124); slot++/slot != (uint32_t *)(sd + 496); slot++/' \
+	 's/(core + 628) + i \* 216;/(core + 628) + i * 864;/' \
 	 's/\[0\]\.write = t40_video_input_cmd_set;/[0].write = NULL;/' \
 	 's/\[1\]\.write = t40_isp_csi_cmd_set;/[1].write = NULL;/' \
 	 's/(dev + 0x234 + i \* 4) = 3;/(dev + 0x234 + i * 4) = 2;/' \
