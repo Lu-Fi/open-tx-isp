@@ -49,6 +49,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   instructions; `tests/check_t41_gpio_1717.sh` 6 source mutants + 1 behaviour mutant killed; `tests/t41_recovered_o.sh`
   builds the oracle object. T21, T30, T40: the vendor modules have no GPIO ioctl and no frame-done GPIO step (no
   `gpio_info` / `set_gpio` symbols or strings, `private_gpio_direction_output` only exported), nothing to do.
+## 2026-12-22: T41 de-lift: tisp_init and the tuning ioctl body without raw offsets (openimp #539)
+
+- `tisp_init` reads the sensor block through `struct t41_isp_init_config` (new fields `input_fmt` +0x0a, `tail_9c`
+  +0x9c) and indexes the per-channel words by channel; `isp_core_tunning_unlocked_ioctl_body` has named parameters
+  and reads the core's tuning pointer / running mode through `T41_CORE_TUNING` / `T41_TUNING_RUNNING_MODE`.
+  Names only: the object built with the Kbuild flags is byte-identical to the one before (debug sections aside).
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.

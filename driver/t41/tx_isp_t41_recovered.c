@@ -5108,10 +5108,10 @@ void *tisp_awb_set_statis_localtion(uint32_t channel, const void *request_buf);
 int32_t tisp_awb_get_converge_step(uint32_t a0, uintptr_t a1);
 /* Partial view of the init-time config: leading words plus the stream record. */
 struct t41_isp_init_config {
-    uint32_t width, height, input_mode;      /* +0x00..+0x08 */
+    uint32_t width, height; union { uint32_t input_mode; struct { uint16_t input_code, input_fmt; }; }; /* +0x00..+0x08; input_fmt (+0x0a) 3 = YUV */
     uint8_t pad_0c; char sensor_name[19];    /* +0x0d */
     uint8_t pad_20[0x78 - 0x20];
-    uint32_t flags, mode, channel; uint8_t common[24]; /* +0x78..+0x84 */
+    uint32_t flags, mode, channel; uint8_t common[24]; uint32_t tail_9c; /* +0x78..+0x84, +0x9c last word of the 160 bytes */
 };
 
 int32_t tisp_gib_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
@@ -14433,14 +14433,19 @@ int64_t isp_core_tunning_unlocked_ioctl(uintptr_t filp_addr, uint32_t cmd_code, 
     return ret;
 }
 
+/* The core's tuning state (core + 560) and its requested running mode (tuning + 24, 0 day / 1 night). */
+struct t41_core_tuning_ref { uint8_t pad_000[560]; char *tuning; };
+struct t41_tuning_mode_view { uint8_t pad_00[24]; u32 running_mode; };
+#define T41_CORE_TUNING(core) (((struct t41_core_tuning_ref *)(void *)(core))->tuning)
+#define T41_TUNING_RUNNING_MODE(tuning) (((struct t41_tuning_mode_view *)(void *)(tuning))->running_mode)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c784 origin=fragment_seed original=isp_core_tunning_unlocked_ioctl */
-static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, uint32_t a2)
+static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t cmd_code, uint32_t arg_addr)
 {
 #line 22546
     if (t41_runtime_trace)
         printk(KERN_WARNING
                "t41: isp-m0 ioctl enter cmd=0x%x arg=0x%x pid=%d comm=%s\n",
-               a1, a2, current->pid, current->comm);
+               cmd_code, arg_addr, current->pid, current->comm);
 
     /*
      * The OEM default ioctl first copies one 16-byte control envelope.  The
@@ -14449,7 +14454,7 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
      * each Raptor startup query to overwrite the kernel stack.  Keep startup
      * safe while we restore individual inner controls from the stock image.
      */
-    if (a1 == 0xc0105435U) {
+    if (cmd_code == 0xc0105435U) {
         static const struct tx_isp_tuning_cmd_desc startup_routes[] = {
             { TX_ISP_TUNING_CMD_T41_ANTIFLICKER,
               sizeof(struct tx_isp_tuning_t41_antiflicker),
@@ -14620,7 +14625,7 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
         int ret;
 
         if (private_copy_from_user(&request,
-                                   (void __user *)(uintptr_t)a2,
+                                   (void __user *)(uintptr_t)arg_addr,
                                    sizeof(request)))
             return -EFAULT;
         if (t41_runtime_trace && trace_count++ < 32)
@@ -14705,10 +14710,10 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
                 core = (char *)(uintptr_t)ispcore_sd;
                 if (!t41_kernel_data_ptr(core))
                     return -ENODEV;
-                tuning = *(char **)(core + 560);
+                tuning = T41_CORE_TUNING(core);
                 if (!t41_kernel_data_ptr(tuning))
                     return -ENODEV;
-                mode = *(u32 *)(void *)(tuning + 24);
+                mode = T41_TUNING_RUNNING_MODE(tuning);
                 return private_copy_to_user(
                     (void __user *)(uintptr_t)request.value_or_ptr,
                     &mode, sizeof(mode)) ? -EFAULT : 0;
@@ -14723,12 +14728,12 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
             core = (char *)(uintptr_t)ispcore_sd;
             if (!t41_kernel_data_ptr(core))
                 return -ENODEV;
-            tuning = *(char **)(core + 560);
+            tuning = T41_CORE_TUNING(core);
             if (!t41_kernel_data_ptr(tuning))
                 return -ENODEV;
 
             ret = tx_isp_daynight_stage(
-                (uint32_t *)(void *)(tuning + 24),
+                &T41_TUNING_RUNNING_MODE(tuning),
                 (uint32_t *)(void *)(core + 468 +
                     request.channel * sizeof(uint32_t)),
                 mode, &previous_mode);
@@ -15061,7 +15066,7 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
                                   (uintptr_t)&request.value_or_ptr);
             if (ret)
                 return ret;
-            if (private_copy_to_user((void __user *)(uintptr_t)a2,
+            if (private_copy_to_user((void __user *)(uintptr_t)arg_addr,
                                      &request, sizeof(request)))
                 return -EFAULT;
             return 0;
@@ -15077,15 +15082,15 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
                                 request.id, request.is_get ? "get" : "set");
         return -EPERM;
     }
-    if (a1 == 0xc0085433U || a1 == 0xc0085434U) {
+    if (cmd_code == 0xc0085433U || cmd_code == 0xc0085434U) {
         uint32_t request[2];
 
         if (private_copy_from_user(request,
-                                   (void __user *)(uintptr_t)a2,
+                                   (void __user *)(uintptr_t)arg_addr,
                                    sizeof(request)))
             return -EFAULT;
-        if (a1 == 0xc0085434U &&
-            private_copy_to_user((void __user *)(uintptr_t)a2,
+        if (cmd_code == 0xc0085434U &&
+            private_copy_to_user((void __user *)(uintptr_t)arg_addr,
                                  request, sizeof(request)))
             return -EFAULT;
         return 0;
@@ -15101,7 +15106,7 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
      * Refuse any other command.
      */
     pr_warn_once("%s: unhandled cmd=0x%x size=%u refused (recovered dispatch disabled)\n",
-                 __func__, a1, _IOC_SIZE(a1));
+                 __func__, cmd_code, _IOC_SIZE(cmd_code));
     return -ENOTTY;
 #line 23286
 }
@@ -26878,7 +26883,7 @@ free_binary:
 int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
 {
     unsigned int slot = channel * sizeof(uint32_t);
-    unsigned char *cfg = (unsigned char *)config;
+    const struct t41_isp_init_config *cfg = (const void *)config;
     unsigned char *par;
     unsigned char *params;
     unsigned char *selected_params;
@@ -26921,8 +26926,8 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     memcpy(par, cfg, 160);
     t41_note(
            "t41: tisp-core config copied %ux%u code=%#x\n",
-           *(uint32_t *)(cfg + 0), *(uint32_t *)(cfg + 4),
-           *(uint32_t *)(cfg + 8));
+           cfg->width, cfg->height,
+           cfg->input_mode);
 
     if (*sensor_info_slot || *params_slot)
         return -EBUSY;
@@ -26969,24 +26974,24 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     params = *params_slot;
     t41_note(
            "t41: tisp-core params-copy begin source=%p\n",
-           (void *)(uintptr_t)*(uint32_t *)((char *)&tparams_day + slot));
+           (void *)(uintptr_t)((uint32_t *)(void *)tparams_day_storage)[channel]);
     ret = tisp_params_copy(channel,
-                           *(uint32_t *)((char *)&tparams_day + slot),
-                           *(uint32_t *)(cfg + 120), 0,
+                           ((uint32_t *)(void *)tparams_day_storage)[channel],
+                           cfg->flags, 0,
                            ((unsigned char *)&dnw)[1]);
     if (ret < 0)
         isp_printf(2, "tisp_init: initial parameter copy failed (%d)\n", ret);
     t41_note(
            "t41: tisp-core params-copy exit ret=%d\n", ret);
 
-    if (*(uint16_t *)(cfg + 10) == 3)
+    if (cfg->input_fmt == 3)
         params[16] = 1;
 
-    width = *(uint32_t *)(cfg + 0);
-    height = *(uint32_t *)(cfg + 4);
+    width = cfg->width;
+    height = cfg->height;
     system_reg_write(0x80, (width << 16) | (height & 0xffff));
 
-    input_code = *(uint32_t *)(cfg + 8) & 0x1f;
+    input_code = cfg->input_mode & 0x1f;
     *deir_slot = 0;
     if (input_code <= 3) {
         system_reg_write(0x88, input_code);
@@ -26998,9 +27003,9 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     }
     par[12] = (unsigned char)*deir_slot;
 
-    reg_flags = (*(uint32_t *)(cfg + 8) >> 8) & 0x300;
+    reg_flags = (cfg->input_mode >> 8) & 0x300;
     reg88 = system_reg_read(0x88);
-    if (*(uint32_t *)(cfg + 120) & 1)
+    if (cfg->flags & 1)
         reg88 |= 0x10000 | reg_flags;
     else if (*deir_slot == 1)
         reg88 |= 0x100000 | reg_flags;
@@ -27016,7 +27021,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
 
     t41_csccr_select_bank(params);
 
-    if (*(uint16_t *)(cfg + 10) == 3)
+    if (cfg->input_fmt == 3)
         tisp_csc_yuv_dmo();
     else
         tisp_set_csc_version(2);
@@ -27027,10 +27032,10 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
         secondary_bypass &= ~(1U << i);
         secondary_bypass |= (uint32_t)(params[36 + i] & 1) << i;
     }
-    if (*(uint32_t *)(cfg + 120) & 1)
+    if (cfg->flags & 1)
         top_bypass &= ~BIT(3);
     top_bypass |= 0xfc000000;
-    *(uint32_t *)((char *)&top_bypass_global + slot) = top_bypass;
+    ((uint32_t *)(void *)top_bypass_global)[channel] = top_bypass;
     system_reg_write((channel + 16) << 2, top_bypass);
     system_reg_write(0x6c, secondary_bypass);
     system_reg_write(0x48, 0xffffffff);
@@ -27094,7 +27099,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     T41_INIT2(tisp_tstp_init);
     T41_INIT2(tisp_raw_init);
 
-    if (*(uint32_t *)(cfg + 120))
+    if (cfg->flags)
         T41_INIT2(tisp_wdr_init);
 #undef T41_INIT2
 
@@ -27129,15 +27134,15 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
                    profile_ret);
     }
 
-    if (*(uint32_t *)(cfg + 120) & 1) {
+    if (cfg->flags & 1) {
         *wdr_slot = 1;
         if (*day_slot) {
             selected_params = (unsigned char *)(uintptr_t)
-                *(uint32_t *)((char *)&tparams_night + slot);
+                ((uint32_t *)(void *)tparams_night_storage)[channel];
             i = ((unsigned char *)&dnw)[3];
         } else {
             selected_params = (unsigned char *)(uintptr_t)
-                *(uint32_t *)((char *)&tparams_day + slot);
+                ((uint32_t *)(void *)tparams_day_storage)[channel];
             i = ((unsigned char *)&dnw)[1];
         }
         tisp_params_copy(channel, (uintptr_t)selected_params, 1, 1, i);
@@ -27199,8 +27204,8 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     if (ret)
         isp_printf(2, "tisp_init: event initialization failed (%d)\n", ret);
 
-    *(uint32_t *)(par + 156) = *(uint32_t *)(cfg + 156);
-    if (*(uint32_t *)(par + 124) == 1) {
+    ((struct t41_isp_init_config *)(void *)par)->tail_9c = cfg->tail_9c;
+    if (((struct t41_isp_init_config *)(void *)par)->mode == 1) {
         /*
          * Night start (StartNightMode before the sensor stream, #1113).
          * Stock calls tisp_day_or_night_event(ch, 0, 1, 0) here.  With the
