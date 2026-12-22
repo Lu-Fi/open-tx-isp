@@ -17,8 +17,8 @@ body = s[p:q]
 m = re.search(r'\n    if \(core == 0\) \{\n(.*?)\n    \}\n', body, re.S)
 if not m or not re.search(r'isp_printf\(.*\);\n\s*return -ENOMEM;', m.group(1)):
     bad.append('tx_isp_core_probe: the kmalloc-fail path does not return -ENOMEM (vendor 0x7ae98: li s3,-12)')
-m = re.search(r'\nispcore_core_ops_init0x80:\n(.*?)\nispcore_core_ops_init0x84:\n\s*v0 = s2;', s, re.S)
-if not m or 'return' in re.sub(r'/\*.*?\*/', '', m.group(1), flags=re.S):
+m = re.search(r'\nint64_t ispcore_core_ops_init\(uintptr_t a0, uintptr_t a1\)\n\{\n(.*?)\n    input = arg\[1\];.*?\n    if \(state\[input\] == 1\)\n        return 0;\n', s, re.S)   # readable C since openimp #539
+if not m or m.group(1).count('return (uint32_t)-22;') != 2:
     bad.append('ispcore_core_ops_init: label 0x80 does not fall into the v0 = s2 exit (vendor 0x7a1c8)')
 for b in bad: print('FAIL ' + b)
 sys.exit(1 if bad else 0)
@@ -30,7 +30,7 @@ fi
 check "$F" >/dev/null || { echo "check_t40_return_paths_1559: base red"; exit 1; }
 T=$(mktemp); trap 'rm -f "$T"' EXIT
 n=0
-for e in 's/^        return -ENOMEM;   \/\* the lift returned.*$/        return (int)isp_printf(2, t40_pf_104, t40_pf_105, 3709, t40_pf_105, 3709);/' 's/^ispcore_core_ops_init0x80:$/&\n    return (int64_t)v0;/'; do
+for e in 's/^        return -ENOMEM;   \/\* the lift returned.*$/        return (int)isp_printf(2, t40_pf_104, t40_pf_105, 3709, t40_pf_105, 3709);/' 's/^    if (state\[input\] == 1)$/    if (state[input] == 7)/'; do
 	sed "$e" "$F" > "$T"
 	cmp -s "$T" "$F" && { echo "check_t40_return_paths_1559: mutant did not apply: $e"; exit 1; }
 	check "$T" >/dev/null && { echo "check_t40_return_paths_1559: mutant survived: $e"; exit 1; }
