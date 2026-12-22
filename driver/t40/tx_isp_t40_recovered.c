@@ -1012,8 +1012,8 @@ static uintptr_t rodata_0x7ee20;
 static uintptr_t rodata_0x7ee34;
 static uintptr_t s_bcsh_mjpeg_mode;
 static uintptr_t s_blc_bayer_type;
-static uintptr_t saveflag;
-static uintptr_t savenum;
+
+
 static uintptr_t sec_adr_gamma;
 static uintptr_t sec_adr_paras;
 static uintptr_t sec_dmsc;
@@ -2201,8 +2201,8 @@ static uint32_t regtrace_t40_ae_par_calc_count;
 t40_bringup_param_named(t40_ae_par_calc_count, regtrace_t40_ae_par_calc_count, uint, 0444);
 static inline uintptr_t t40_sensor_cb2(uint32_t off, uintptr_t value, uintptr_t ctx_addr);   /* T40-SENSOR-CB, defined before tisp_set_sensor_analog_gain */
 static const char LC181[] = "dl = %d y = %d uv = %d\n";
-static const char LC182[] = "[ %s:%d ] ispcore: irq-status unusual 0x%08x, 0x%x, 0x%x\n ";
-static const char LC183[] = "ispcore: isp overflow!!! isp_overflow_count = %d\n";
+
+
 static const char LC184[] = "[%s %d] [ %s:%d ] Failed to ioctl!\n";
 /* #1116: OEM isp_printf formats and __func__ strings of the rewritten error paths (per-object vendor $LC strings) */
 static const char t40_pf_0[] __attribute__((section(".rodata.t40_pf"))) = "[%s %d] [ %s:%d ] Can not support this sensor num!!!\n";
@@ -6823,7 +6823,7 @@ static unsigned char __attribute__((aligned(4))) tisp_gsm_main_hist_last[1052] =
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x0d, 0x40, 0x90, 0xc0, 0x0f, 0x0f, 0x00, 0x00, 
 };
-static int32_t irq_count;
+
 
 /* WHOLE_DRIVER_FORWARD_DECLARATIONS */
 #define isp_mbus_to_bayer isp_mbus_to_bayer_isra_0
@@ -75555,1465 +75555,473 @@ static void regtrace_isr_diag_dump(const char *why, uintptr_t sd, uintptr_t win,
     regtrace_isr_diag_n = 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007b29c origin=fragment_seed original=ispcore_interrupt_service_routine */
+/* One output channel of the frame schedule table (*(core state + 628)): three entries per sensor, 216 bytes each. */
+struct t40_isr_chan {
+    uint8_t reserved_000[112];
+    uint32_t link;                  /* +112: FIFO index of the frame this channel shares */
+    uint8_t reserved_074[4];
+    uint32_t slot;                  /* +120 */
+    uint8_t reserved_07c[4];
+    uint32_t pad;                   /* +128: remote pad that gets the frame */
+    uint8_t reserved_084[208 - 132];
+    uint8_t own_frame;              /* +208: deliver this entry, not its partner */
+    uint8_t fifo;                   /* +209: MSCA FIFO index (group * 3 + channel) */
+    uint8_t pending;                /* +210: frame-done interrupts not yet delivered */
+    uint8_t partner;                /* +211: table index of the partner entry */
+    uint8_t users;                  /* +212: >= 2: the frame is shared, one more address pair is queued */
+    uint8_t reserved_0d5[3];
+};
+_Static_assert(sizeof(struct t40_isr_chan) == 216 && offsetof(struct t40_isr_chan, link) == 112 &&
+               offsetof(struct t40_isr_chan, pad) == 128 && offsetof(struct t40_isr_chan, own_frame) == 208,
+               "T40 core ISR channel entry");
+
+enum { T40_ISR_LEG_DONE, T40_ISR_LEG_RETRY, T40_ISR_LEG_BAIL };
+
+/* The window of the ISP core registers the ISR uses (device +232). */
+static inline void __iomem *t40_isr_win(uintptr_t sd)
+{
+    return (void __iomem *)(uintptr_t)*(uint32_t *)(sd + 232);
+}
+
+/* frame-use countdown: a channel whose count runs out gets its enable bit back in the FIFO control word */
+static void t40_isr_frame_use_tick(uintptr_t sd, unsigned int sensor)
+{
+    void __iomem *ctrl = t40_isr_win(sd) + (sensor ? 0x17008 : 0x16008);
+    uint8_t *tmp = frame_use_num_tmp + 3 * sensor, *use = frame_use_num + 3 * sensor;
+    uint32_t word = readl(ctrl);
+    uint32_t ch;
+
+    for (ch = 0; ch < 3; ch++) {
+        if (!tmp[ch] || --tmp[ch])
+            continue;
+        if (use[ch]) {
+            word |= 1U << ch;
+            use[ch] = 0;
+        }
+    }
+    writel(word, ctrl);
+}
+
+/* frame done on a channel with a frame-use limit: stop the channel and start the countdown */
+static void t40_isr_frame_use_start(uintptr_t sd, unsigned int ch)
+{
+    void __iomem *ctrl = t40_isr_win(sd) + (ch < 3 ? 0x16008 : 0x17008);
+
+    if (frame_use_num[ch] == 0)
+        return;
+    writel(readl(ctrl) & ~(1U << (ch % 3)), ctrl);
+    frame_use_num_tmp[ch] = frame_use_num[ch];
+}
+
+/* a shared frame has one more address pair queued in front of ours: pop it */
+static void t40_isr_pop_shared(const struct t40_isr_chan *head, const struct t40_isr_chan *ent,
+                               uint32_t *y, uint32_t *uv)
+{
+    int32_t index;
+
+    if (head->users < 2)
+        return;
+    index = (int32_t)head->link;
+    if (head->link == head->fifo)
+        index = (int32_t)ent->link;
+    Tzn_Msca_addr_fifo_read((index / 3) & 255, (index % 3) & 255, (uintptr_t)y, (uintptr_t)uv);    /* stock: signed div */
+}
+
+/*
+ * Frame done of output 0 of a sensor: wait until the MSCA FIFO reports ready (bit 0 of 0x1617c / 0x1717c), popping
+ * one address pair per round, then hand the frame over.  Stock spins without a bound; ours gives up after
+ * isr_spin_budget rounds (both sensors together) and, with isr_tail_poll, leaves as soon as either FIFO is ready.
+ */
+static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned int sensor,
+                                uint32_t *y, uint32_t *uv, uint32_t *spin)
+{
+    struct t40_isr_chan *head = &tbl[3 * sensor], *ent, *src;
+    uintptr_t win = (uintptr_t)t40_isr_win(sd) + 0x10000;
+    uint32_t ready = sensor ? 0x717c : 0x617c;
+    uint32_t group, channel;
+    uint32_t desc = 0;
+
+    head->pending++;
+    if (head->pending == 0)
+        return T40_ISR_LEG_DONE;
+    ent = &tbl[head->partner];
+    if (ent->pending == 0)
+        return T40_ISR_LEG_DONE;
+    src = head->own_frame ? head : ent;
+    group = src->fifo / 3;
+    channel = src->fifo % 3;
+
+    while ((readl((void __iomem *)(win + ready)) & 1) == 0) {
+        if (sensor == 0 && *spin == 0) {
+            regtrace_isr_diag_isr++;
+            regtrace_isr_diag_n = 0;
+            regtrace_isr_diag_sample(win, 0, 'E', 0, 0);
+        }
+        t40_isr_pop_shared(head, ent, y, uv);
+        Tzn_Msca_addr_fifo_read(group, channel, (uintptr_t)y, (uintptr_t)uv);
+        if (*y >= 0xc0000000U) {
+            *y = tmp_addr;
+            *uv = tmp_addr_uv;
+        }
+        if (sensor == 0)
+            regtrace_isr_diag_sample(win, *spin + 1, 'P', *y, *uv);
+        if (regtrace_isr_tail_poll) {
+            uint32_t fifo_a = readl((void __iomem *)(win + 0x617c)) & 1U;    /* OEM 0x7b9d8 */
+            uint32_t fifo_b = readl((void __iomem *)(win + 0x717c)) & 1U;    /* OEM 0x7b9e8 */
+
+            if ((fifo_a | fifo_b) != 0) {
+                regtrace_isr_tail_poll_count++;
+#ifdef REGTRACE_FR2_EV_OFF   /* flight-recorder ring exists only in the fr chain */
+                regtrace_fr2_ev(0x22U, 0xa1U + sensor, *spin, fifo_a, fifo_b);
+#endif
+                return T40_ISR_LEG_RETRY;
+            }
+        }
+        if (regtrace_isr_spin_budget && ++*spin >= regtrace_isr_spin_budget) {
+            regtrace_isr_spin_bail_count++;
+#ifdef REGTRACE_FR2_EV_OFF
+            regtrace_fr2_ev(0x21U, 0xa1U + sensor, *spin, 0U, 0U);
+#endif
+            pr_err_ratelimited("tx_isp_t40_recovered: ISR drain leg %c stuck after %u iterations (win+0x1617C/0x1717C never ready), frame dropped\n",
+                               'A' + sensor, *spin);
+            if (sensor == 0 && regtrace_isr_diag_isr <= 4)
+                regtrace_isr_diag_dump("bailA", sd, win, *spin, (uintptr_t)tbl, (uintptr_t)ent, (uintptr_t)src,
+                                       group, channel);
+            return T40_ISR_LEG_BAIL;
+        }
+        if (sensor == 0)
+            regtrace_core_leg_a_iter_count++;
+        else
+            regtrace_core_leg_b_iter_count++;
+    }
+    if (sensor == 0 && *spin && regtrace_isr_diag_isr <= 4) {
+        regtrace_isr_diag_sample(win, 0, 'X', *y, *uv);
+        regtrace_isr_diag_dump("doneA", sd, win, *spin, (uintptr_t)tbl, (uintptr_t)ent, (uintptr_t)src, group, channel);
+    }
+    regtrace_core_isr_frame_done(src->pad, group, channel, *y, *uv, &desc);     /* OEM 0x7c1c4 / 0x7c518: event 0x3000006 */
+    head->pending--;
+    if (head->users >= 2)
+        ent->pending--;
+    return T40_ISR_LEG_DONE;
+}
+
+/* Frame done of output 1 of a sensor, as stock schedules it (ours pops output 1 of sensor 0 directly, see the caller). */
+static void t40_isr_output1_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned int sensor, uint32_t *y, uint32_t *uv)
+{
+    struct t40_isr_chan *head = &tbl[3 * sensor + 1], *ent, *src;
+    uint32_t group, channel;
+    uint32_t desc = 0;
+
+    t40_isr_frame_use_start(sd, 3 * sensor + 1);
+    head->pending++;
+    if (head->pending == 0)
+        return;
+    ent = &tbl[head->partner];
+    if (ent->pending == 0)
+        return;
+    src = head->own_frame ? head : ent;
+    group = src->fifo / 3;
+    channel = src->fifo % 3;
+    t40_isr_pop_shared(head, ent, y, uv);
+    Tzn_Msca_addr_fifo_read(group, channel, (uintptr_t)y, (uintptr_t)uv);
+    regtrace_core_isr_frame_done(src->pad, group, channel, *y, *uv, &desc);     /* OEM 0x7c364 / 0x7c6b0 */
+    head->pending--;
+    if (head->users >= 2)
+        ent->pending--;
+}
+
+/* Frame done of output 2 of a sensor: no schedule, pop and deliver. */
+static void t40_isr_output2_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned int sensor, uint32_t *y, uint32_t *uv)
+{
+    uint32_t desc = 0;
+
+    t40_isr_frame_use_start(sd, 3 * sensor + 2);
+    Tzn_Msca_addr_fifo_read(sensor, 2, (uintptr_t)y, (uintptr_t)uv);
+    regtrace_core_isr_frame_done(tbl[3 * sensor + 2].pad, sensor, 2, *y, *uv, &desc);   /* OEM 0x7c418 / 0x7c764 */
+}
+
+/* frame start of a sensor: the two time stamps of the vblank measurement, then the frame counter */
+static void t40_isr_frame_start(unsigned int sensor)
+{
+    uint8_t *measure = (uint8_t *)&frame_vb_measure + sensor;
+
+    if (*measure == 1) {
+        private_do_gettimeofday((struct timeval *)t40_tv_frame_start[sensor]);
+        *measure = 2;
+    }
+    if (*measure == 3) {
+        private_do_gettimeofday((struct timeval *)t40_tv_frame_start_next[sensor]);
+        *measure = 4;
+    }
+    tisp_push_frame_count(sensor);
+}
+
+/* the statistics interrupts of one status word only count */
+static void t40_isr_count_stats(uint32_t status, unsigned int sensor, uintptr_t sd)
+{
+    if (status & 0x200)
+        adr_static_tmp_storage[sensor]++;
+    if (status & 0x400) {
+        defog_static_tmp_storage[sensor]++;
+        if (sensor == 0)
+            t40_isr_frame_use_tick(sd, 0);
+    }
+    if (status & 0x100)
+        lce_static_tmp_storage[sensor]++;
+    if (status & 0x10) {
+        ae_static_tmp_storage[sensor]++;
+        if (sensor == 1)
+            t40_isr_frame_use_tick(sd, 1);      /* stock ticks sensor 1 on the AE interrupt (OEM 0x7b364) */
+    }
+    if (status & 0x20)
+        ae_hist_tmp_storage[sensor]++;
+    if (status & 8)
+        awb_static_tmp_storage[sensor]++;
+}
+
+/* T40-ISR-SLOT-COUNTERS: one handler call of the dispatch loop */
+static int32_t t40_isr_call_handler(unsigned int slot, unsigned int bank)
+{
+    regtrace_irq_func_cb_slot_count[slot]++;
+    regtrace_irq_func_cb_last_slot = slot;
+    regtrace_irq_func_cb_last_slot_valid = 1;
+    regtrace_irq_func_cb_frame_slots[slot >> 5] |= 1U << (slot & 31);
+    if (bank == 0)
+        regtrace_irq_func_cb_last_actual_index = slot;
+    else
+        regtrace_irq_func_cb_bank2_dispatch_count++;
+    regtrace_irq_func_cb_dispatch_count++;
+    regtrace_irq_func_cb_frame_calls++;
+    regtrace_irq_func_cb_last_bank = bank;
+    return ((int32_t (*)(uint32_t))(uintptr_t)(uint32_t)irq_func_cb[slot])(0);
+}
+
+/*
+ * The handlers registered with system_irq_func_set: bit i of status word 0 calls irq_func_cb[i], bit i of status
+ * word 1 calls irq_func_cb[i + 42].  Result: the last handler result that is not 1 (IRQ_HANDLED), else 1.
+ */
+static int32_t t40_isr_dispatch(uint32_t status0, uint32_t status1)
+{
+    int32_t result = 1, ret;
+    unsigned int i;
+
+    regtrace_irq_func_cb_frame_count++;
+    regtrace_irq_func_cb_frame_calls = 0;
+    regtrace_irq_func_cb_frame_primary_mask = status0;
+    regtrace_irq_func_cb_frame_secondary_mask = status1;
+    regtrace_irq_func_cb_frame_slots[0] = 0;
+    regtrace_irq_func_cb_frame_slots[1] = 0;
+    regtrace_irq_func_cb_frame_slots[2] = 0;
+    regtrace_irq_func_cb_last_bank = 2;
+    for (i = 0; i < 32; i++) {
+        if (status0 & (1U << i)) {
+            regtrace_irq_func_cb_tested_count++;
+            if (irq_func_cb[i] == 0) {
+                regtrace_irq_func_cb_null_count++;
+            } else {
+                ret = t40_isr_call_handler(i, 0);
+                if (ret != 1)
+                    result = ret;
+            }
+        }
+        if (status1 & (1U << i)) {
+            regtrace_irq_func_cb_bank2_tested_count++;
+            if (irq_func_cb[i + 42] == 0) {
+                regtrace_irq_func_cb_bank2_null_count++;
+            } else {
+                ret = t40_isr_call_handler(i + 42, 1);
+                if (ret != 1)
+                    result = ret;
+            }
+        }
+    }
+    regtrace_irq_func_cb_last_frame_calls = regtrace_irq_func_cb_frame_calls;
+    regtrace_irq_func_cb_last_frame_primary_mask = regtrace_irq_func_cb_frame_primary_mask;
+    regtrace_irq_func_cb_last_frame_secondary_mask = regtrace_irq_func_cb_frame_secondary_mask;
+    regtrace_irq_func_cb_last_frame_slots0 = regtrace_irq_func_cb_frame_slots[0];
+    regtrace_irq_func_cb_last_frame_slots1 = regtrace_irq_func_cb_frame_slots[1];
+    regtrace_irq_func_cb_last_frame_slots2 = regtrace_irq_func_cb_frame_slots[2];
+    if (regtrace_irq_func_cb_log_count < 8) {
+        regtrace_irq_func_cb_log_count++;
+        printk(KERN_INFO
+               "t40-slot-dbg: frame=%u calls=%u bank2=%u slots=%08x,%08x,%08x prim=%08x sec=%08x tested=%u null=%u oob=%u stride=%u last=%u/%u\n",
+               regtrace_irq_func_cb_frame_count, regtrace_irq_func_cb_frame_calls,
+               regtrace_irq_func_cb_bank2_dispatch_count, regtrace_irq_func_cb_frame_slots[0],
+               regtrace_irq_func_cb_frame_slots[1], regtrace_irq_func_cb_frame_slots[2],
+               regtrace_irq_func_cb_frame_primary_mask, regtrace_irq_func_cb_frame_secondary_mask,
+               regtrace_irq_func_cb_tested_count, regtrace_irq_func_cb_null_count, regtrace_irq_func_cb_oob_count,
+               regtrace_irq_func_cb_stride_mismatch_count, regtrace_irq_func_cb_last_slot,
+               regtrace_irq_func_cb_last_slot_valid);
+    }
+    return result;
+}
+
+/*
+ * OEM ispcore_interrupt_service_routine (core ops +0x24; stock tx-isp-t40.ko 0x7acd0): acknowledge the two ISP status
+ * words, count errors and statistics interrupts, deliver the finished frames of the six MSCA outputs (three per
+ * sensor) and call the registered per-bit handlers.  Ours differs from stock in the frame hand-over
+ * (regtrace_core_isr_frame_done: the driver's own done queue), the direct pop of output 1, the bound of the two FIFO
+ * wait loops and the counters / diagnostics; stock's frame-save mode has no setter here and is left out (#1724).
+ */
 int64_t ispcore_interrupt_service_routine(uintptr_t a0)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x14, 0);
-    uint32_t __isr_spin = 0;   /* T40-ISR-TAIL-POLL: drain-loop iteration budget */
-
-    uint32_t local_14 = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uintptr_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s7 = 0;
-    uintptr_t s8 = 0;
-    uint32_t t0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    v0 = *(uint32_t *)((char *)a0 + 232);
-    v1 = 262144;
-    s3 = *(uint32_t *)((char *)a0 + 268);
+    void __iomem *win = t40_isr_win(a0);
+    uintptr_t st = *(uint32_t *)(a0 + 268);
+    struct t40_isr_chan *tbl;
+    uint32_t status0, status1, err, wake;
+    uint32_t y = 0, uv = 0;         /* the last popped address pair, shared by all outputs */
+    uint32_t spin = 0;              /* T40-ISR-TAIL-POLL: rounds of the two FIFO wait loops */
+    int leg;
 
     /*
-     * T40-VENDOR-3A-ISR: the OEM ISR entry loads the per-mode state the body
-     * branches on:
-     *   0x7ad08 lw v0,744(s1)   ; v0 = *(st + 744)
-     *   0x7ad0c lw s4,764(s1)   ; s4 = *(st + 764)
-     *   0x7ad10 sw v0,72(sp)    ; local_48 = v0
-     * with s1 = *(a0 + 0x10c) == s3 here.  The reconstruction performs
-     * neither load: no 744/764 access and no read of local_48 exists in the
-     * ISR body, so every OEM s4&0xff / s4&0xf / s4&0xff0 / s4&0xf00f /
-     * s4&0xff00 branch is not reproduced.  Recorded here read-only.
+     * T40-VENDOR-3A-ISR: the OEM ISR entry loads the per-mode state the body branches on (0x7ad08 lw v0,744(s1);
+     * 0x7ad0c lw s4,764(s1)); recorded here read-only.
      */
     if (regtrace_isr_oem_state_load) {
-        uintptr_t __st = (uintptr_t)s3;
-
-        if (regtrace_is_kernel_ptr((const void *)__st)) {
-            regtrace_isr_oem_state744 = regtrace_get_u32(__st, 744);
-            regtrace_isr_oem_state764 = regtrace_get_u32(__st, 764);
+        if (regtrace_is_kernel_ptr((const void *)st)) {
+            regtrace_isr_oem_state744 = regtrace_get_u32(st, 744);
+            regtrace_isr_oem_state764 = regtrace_get_u32(st, 764);
             regtrace_isr_oem_state_load_count++;
             if (regtrace_isr_oem_state_load_count <= 4)
                 printk(KERN_INFO "tx_isp_t40_recovered: isr-oem-state #%u st=%p st744=0x%x st764=0x%x\n",
-                       regtrace_isr_oem_state_load_count, (void *)__st,
+                       regtrace_isr_oem_state_load_count, (void *)st,
                        regtrace_isr_oem_state744, regtrace_isr_oem_state764);
         } else {
             regtrace_isr_oem_state_load_bad++;
         }
     }
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    s2 = *(uint32_t *)((char *)v0 + 40);
-    s0 = a0;
-    *(uint32_t *)((char *)v0 + 36) = s2;
-    v0 = *(uint32_t *)((char *)a0 + 232);
-    s6 = (uintptr_t)s2 & 8192;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    s1 = *(uint32_t *)((char *)v0 + 56);
-    *(uint32_t *)((char *)v0 + 52) = s1;
-    v0 = *(uint32_t *)((char *)a0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    s5 = *(uint32_t *)((char *)v0 + 104);
+
+    status0 = readl(win + 0x40028);
+    writel(status0, win + 0x40024);
+    status1 = readl(win + 0x40038);
+    writel(status1, win + 0x40034);
+    err = readl(win + 0x40068);
     {
-        u32 ls_status[3] = { (u32)(uintptr_t)s2, (u32)(uintptr_t)s1,
-                             (u32)(uintptr_t)s5 };
+        u32 ls_status[3] = { status0, status1, err };
 
         tx_ls_isr(ls_status, 3);
     }
-    if (regtrace_fr_big) regtrace_fr_mark(0xd0U, (uint32_t)(uintptr_t)s2);
-    if (regtrace_fr_big) regtrace_fr_mark(0xd1U, (uint32_t)(uintptr_t)s1);
+    if (regtrace_fr_big)
+        regtrace_fr_mark(0xd0U, status0);
+    if (regtrace_fr_big)
+        regtrace_fr_mark(0xd1U, status1);
 
     if (regtrace_enable_isp_3a_diag) {
         regtrace_3a_isr_count++;
         if (regtrace_3a_isr_count <= 4) {
-            int __i;
+            int i;
+
             printk(KERN_INFO "tx_isp_t40_recovered: 3a-diag isr#%u status s2=0x%x s5=0x%x\n",
-                   regtrace_3a_isr_count, (uint32_t)(uintptr_t)s2,
-                   (uint32_t)(uintptr_t)s5);
-            for (__i = 0; __i < 16; __i++)
-                if (irq_func_cb[__i])
+                   regtrace_3a_isr_count, status0, err);
+            for (i = 0; i < 16; i++)
+                if (irq_func_cb[i])
                     printk(KERN_INFO "tx_isp_t40_recovered: 3a-diag   irq_func_cb[%d]=%p (3awb 4ae 5aehist 6af 9adr 10defog 11wdr)\n",
-                           __i, (void *)(uintptr_t)irq_func_cb[__i]);
+                           i, (void *)(uintptr_t)irq_func_cb[i]);
         }
     }
 
-    v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
-    if (LIFT_LIKELY(s6 != 0)) {
+    /* #1116: OEM 0x7bd3c..0x7bd8c: with a pre-dequeue time, print the FIFO levels when output 0 has frames queued */
+    if ((status0 & 0x2000) && isp_ch0_pre_dequeue_time > 0) {
+        uint32_t level_y = (uint32_t)system_reg_read(0x16170);
+        uint32_t level_uv = (uint32_t)system_reg_read(0x16188);
+        uint32_t line = (uint32_t)system_reg_read(0x167f4);
 
-        v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
-
-        s4 = (uintptr_t)s2 & 1;
-        if (v0 <= 0) { goto ispcore_interrupt_service_routine0xd8; }
-
-        /*
-         * #1116: OEM 0x7bd3c..0x7bd8c (vendor-tx-isp-t40.ko md5 e64d88e9): r1 = read(0x16170), a3 = ext(r1, 8, 4)
-         * (delay slot), r2 = read(0x16188), r3 = read(0x167f4); if (a3) isp_printf(1, t40_pf_110,
-         * r3 >> 16, a3, ext(r2, 8, 4)).  The lift dropped r1/r2 and tested a stale a3.
-         */
-        {
-            uintptr_t isr_r1, isr_r2;
-
-            isr_r1 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24944);
-            a3 = (uint32_t *)((isr_r1 >> 8) & 0xf);
-            isr_r2 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24968);
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 26612);
-            s4 = (uintptr_t)s2 & 1;
-            if (a3 == 0) { goto ispcore_interrupt_service_routine0xd8; }
-            v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_110, (uintptr_t)v0 >> 16, (uintptr_t)a3, (isr_r2 >> 8) & 0xf);
+        if ((level_y >> 8) & 0xf)
+            isp_printf(1, t40_pf_110, line >> 16, (level_y >> 8) & 0xf, (level_uv >> 8) & 0xf);
+    }
+    if (status0 & 1)
+        update_isp_osd();
+    if (err != 0) {
+        isp_printf(0, t40_pf_111, t40_pf_112, 742, err, readl(win + 0x40100), readl(win + 0x16750));
+        writel(err, win + 0x40064);     /* OEM 0x7be04: error acknowledge */
+        isp_err++;
+        if (err & 0x20) {
+            isp_overflow++;             /* #1375 */
+            isp_printf(1, t40_1146_203, isp_overflow + 1);
         }
-
+        if (err & 0x10)
+            isp_breakfrm++;
     }
-    s4 = (uintptr_t)s2 & 1;
+    wake = readl(win + 0x400a8);
+    writel(wake, win + 0x400a4);
+    wake &= 0x2000000;
 
-ispcore_interrupt_service_routine0xd8:
-    v0 = (uintptr_t *)&update_isp_osd;
-    if (LIFT_LIKELY(s4 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)update_isp_osd)(a0);
-
+    if (status0 & 0x2000) {
+        t40_isr_frame_start(0);
+        if (isp_ch0_pre_dequeue_time != 0)
+            private_schedule_work((int32_t)(uintptr_t)&pre_frame_dequeue);
     }
-    s8 = 262144;
-    if (LIFT_LIKELY(s5 != 0)) {
+    if (status1 & 0x2000)
+        t40_isr_frame_start(1);
+    t40_isr_count_stats(status0, 0, a0);
 
-        local_14 = *(uint32_t *)((char *)((*(uint32_t *)((char *)(s0) + 232)) + s8) + 256);
-        { __asm__ volatile("" : : "r"(&LC182), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_111, t40_pf_112, 742, s5, local_14, *(uint32_t *)((char *)((uintptr_t)*(uint32_t *)((char *)(s0) + 232) + 0x16750) + 0)); }
+    if (status0 & 1) {
+        uint8_t *measure = (uint8_t *)&frame_vb_measure;
 
-        v0 = *(uint32_t *)((char *)s0 + 232);
-        v1 = (int32_t *)&isp_memopt;
-        v0 = (uintptr_t *)((uintptr_t)v0 + s8);   /* T40-ISR-WIN-SCALE: win+0x40000 byte add (OEM 0x7be04 error ack 0x40064) */
-        *(uint32_t *)((char *)v0 + 100) = s5;
-        v0 = *(uint32_t *)((char *)((char *)&isp_err));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&isp_err)) = v0;
-        v0 = s5 & 32;
-
-        int _bc_v0_16 = v0 == 0;
-        v0 = (uintptr_t *)&isp_memopt;
-        if (LIFT_LIKELY(!_bc_v0_16)) {
-
-            *(uint32_t *)&isp_overflow = *(uint32_t *)&isp_overflow + 1;   /* #1375: vendor isp_overflow++ (the lift wrote isp_memopt + 22100, the %lo of isp_overflow) */
-            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC183))); isp_printf(1, t40_1146_203, (*(uint32_t *)((char *)((char *)&isp_overflow))) + 1); });
-
+        tbl = (struct t40_isr_chan *)(uintptr_t)*(uint32_t *)(st + 628);
+        isp_ch0_frm_done_storage[0]++;
+        update_isp_osd();
+        if (*measure == 2) {
+            private_do_gettimeofday((struct timeval *)t40_tv_frame_end[0]);
+            *measure = 3;
         }
-        s5 = s5 & 16;
-
-        v1 = (int32_t *)&isp_memopt;
-        if (s5 == 0) { goto ispcore_interrupt_service_routine0x198; }
-
-        v0 = *(uint32_t *)((char *)((char *)&isp_breakfrm));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&isp_breakfrm)) = v0;
-
+        t40_isr_frame_use_start(a0, 0);
+        if (t40_isr_output0_done(a0, tbl, 0, &y, &uv, &spin) == T40_ISR_LEG_BAIL)
+            return 1;
+primary_ack:
+        ispcore_irqstatus_func(st);     /* OEM 0x7b220 */
     }
-ispcore_interrupt_service_routine0x198:
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 262144;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)v0 + 168);
-    local_40 = v1;
-    *(uint32_t *)((char *)v0 + 164) = v1;
-
-    v0 = (uintptr_t)s1 & 8192;
-    if (LIFT_LIKELY(s6 != 0)) {
-
-        s5 = (uintptr_t)&isp_memopt;
-
-        v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
-        v0 = 1;
-
-        int _bc_v1_25 = v1 != v0;
-        v0 = 3;
-        if (LIFT_LIKELY(!_bc_v1_25)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
-
-            v0 = 2;
-
-            *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
-            v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
-            v0 = 3;
-
-        }
-        int _bc_v1_29 = v1 != v0;
-        v0 = (uintptr_t *)&tisp_push_frame_count;
-        if (LIFT_LIKELY(!_bc_v1_29)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start_next[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
-
-            v0 = 4;
-            *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
-            v0 = (uintptr_t *)&tisp_push_frame_count;
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_push_frame_count)(0);
-
-        v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
-
-        v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
-
-        int _bc_v0_35 = v0 == 0;
-        v0 = (uintptr_t)s1 & 8192;
-        if (_bc_v0_35) { goto ispcore_interrupt_service_routine0x24c; }
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_schedule_work)(&pre_frame_dequeue);
-
-        v0 = (uintptr_t)s1 & 8192;
-
-    }
-ispcore_interrupt_service_routine0x24c:
-    int _bc_v0_38 = v0 == 0;
-    v0 = (uintptr_t)s2 & 512;
-    if (LIFT_LIKELY(!_bc_v0_38)) {
-
-        s5 = ((char *)&frame_vb_measure);
-
-        v1 = *(uint8_t *)((char *)s5 + 1);
-        v0 = 1;
-
-        int _bc_v1_41 = v1 != v0;
-        v0 = 3;
-        if (LIFT_LIKELY(!_bc_v1_41)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
-
-            v0 = 2;
-
-            *(uint8_t *)((char *)s5 + 1) = v0;
-            v1 = *(uint8_t *)((char *)s5 + 1);
-            v0 = 3;
-
-        }
-        int _bc_v1_45 = v1 != v0;
-        v0 = (uintptr_t *)&tisp_push_frame_count;
-        if (LIFT_LIKELY(!_bc_v1_45)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start_next[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
-
-            v0 = 4;
-            *(uint8_t *)((char *)s5 + 1) = v0;
-            v0 = (uintptr_t *)&tisp_push_frame_count;
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_push_frame_count)(1);
-
-        v0 = (uintptr_t)s2 & 512;
-
-    }
-    int _bc_v0_50 = v0 == 0;
-    v0 = (uintptr_t)s2 & 1024;
-    if (LIFT_LIKELY(!_bc_v0_50)) {
-
-        v1 = (int32_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&adr_static_tmp));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&adr_static_tmp)) = v0;
-        v0 = (uintptr_t)s2 & 1024;
-
-    }
-    int _bc_v0_53 = v0 == 0;
-    v0 = (uintptr_t)s2 & 256;
-    if (LIFT_LIKELY(!_bc_v0_53)) {
-
-        v1 = (int32_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&defog_static_tmp));
-        a1 = *(uint32_t *)((char *)s0 + 232);
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&defog_static_tmp)) = v0;
-        v0 = 65536;
-        v0 = (uintptr_t)a1 + (uintptr_t)v0;
-        a2 = *(uint32_t *)((char *)v0 + 24584);
-        /* T40-LAYOUT: OEM loop over frame_use_num_tmp[0..2] / frame_use_num[0..2] (bytes).  The lift reached
-         * them as isp_memopt + 4 * {22060, 22052} and stepped the counter pointer by 4 bytes, so every
-         * frame-done with bit 8 wrote bytes ~88 KB behind isp_memopt into whatever object sits there. */
-        {
-            uint8_t *tmp = (uint8_t *)&frame_use_num_tmp, *use = (uint8_t *)&frame_use_num;
-            uint32_t ch;
-
-            for (ch = 0; ch < 3; ch++) {
-                if (!tmp[ch] || --tmp[ch])
-                    continue;
-                if (use[ch]) {
-                    a2 = (uintptr_t)a2 | (1U << ch);
-                    use[ch] = 0;
-                }
-            }
-        }
-
-        v0 = 65536;
-        a1 = (uintptr_t)a1 + (uintptr_t)v0;
-
-        *(uint32_t *)((char *)a1 + 24584) = a2;
-        v0 = (uintptr_t)s2 & 256;
-
-    }
-    int _bc_v0_69 = v0 == 0;
-    v0 = (uintptr_t)s2 & 16;
-    if (LIFT_LIKELY(!_bc_v0_69)) {
-
-        v1 = (int32_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&lce_static_tmp));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&lce_static_tmp)) = v0;
-        v0 = (uintptr_t)s2 & 16;
-
-    }
-    int _bc_v0_72 = v0 == 0;
-    v0 = (uintptr_t)s2 & 32;
-    if (LIFT_LIKELY(!_bc_v0_72)) {
-
-        v1 = (int32_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&ae_static_tmp));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&ae_static_tmp)) = v0;
-        v0 = (uintptr_t)s2 & 32;
-
-    }
-    int _bc_v0_75 = v0 == 0;
-    v0 = (uintptr_t)s2 & 8;
-    if (LIFT_LIKELY(!_bc_v0_75)) {
-
-        v1 = (int32_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&ae_hist_tmp));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&ae_hist_tmp)) = v0;
-        v0 = (uintptr_t)s2 & 8;
-
-    }
-    v1 = (int32_t *)&isp_memopt;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)((char *)&awb_static_tmp));
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        *(uint32_t *)((char *)((char *)&awb_static_tmp)) = v0;
-
-    }
-    v1 = local_40;
-    if (s4 == 0) { goto ispcore_interrupt_service_routine0x55c; }
-
-    s7 = *(uint32_t *)((char *)(s3) + 628);
-    *(uint32_t *)((char *)((char *)&isp_ch0_frm_done)) = ((*(uint32_t *)((char *)((char *)&isp_ch0_frm_done))) + 1);
-    s4 = *(uint8_t *)((char *)(s7) + 211);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)update_isp_osd)(&isp_memopt);
-
-    a0 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
-    v0 = 2;
-
-    int _bc_a0_83 = a0 != v0;
-    a0 = (uint32_t *)&isp_memopt;
-    if (LIFT_LIKELY(!_bc_a0_83)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_end[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
-
-        v0 = 3;
-
-        *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
-
-    }
-    a0 = (uint32_t *)&isp_memopt;
-
-    v0 = *(uint32_t *)((char *)((char *)&saveflag));
-
-    s5 = a0;
-    if (v0 != 0) { goto ispcore_interrupt_service_routine0xd70; }
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    a1 = *(uint8_t *)((char *)((char *)&frame_use_num));
-
-    a0 = 65536;
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        v0 = *(uint32_t *)((char *)s0 + 232);
-        a2 = -2;
-        v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-        a0 = *(uint32_t *)((char *)v0 + 24584);
-        a0 = a0 & (uintptr_t)a2;
-        *(uint32_t *)((char *)v0 + 24584) = a0;
-        v0 = (uintptr_t *)&isp_memopt;
-        *(uint8_t *)((char *)((char *)&frame_use_num_tmp)) = a1;
-
-    }
-    v0 = *(uint8_t *)((char *)s7 + 210);
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    v0 = (uintptr_t)v0 & 255;
-
-    int _bc_v0_95 = v0 == 0;
-    *(uint8_t *)((char *)s7 + 210) = v0;
-    if (_bc_v0_95) { goto ispcore_interrupt_service_routine0x548; }
-
-    v0 = 216;
-    v1 = (uintptr_t)s4 * (uintptr_t)v0;
-    s4 = (uintptr_t)v1 + (uintptr_t)s7;
-
-    v0 = *(uint8_t *)((char *)s4 + 210);
-
-    int _bc_v0_98 = v0 == 0;
-    v0 = 524288;
-    if (_bc_v0_98) { goto ispcore_interrupt_service_routine0x54c; }
-
-    s5 = *(uint8_t *)((char *)s7 + 208);
-    v0 = s7;
-    a0 = 3;
-    /* T40-ISR-MOVZ: OEM 0x7c168 movz v0,s4,s5 - the per-channel entry s4 when *(s7+208) == 0 */
-    if (s5 == 0)
-        v0 = s4;
-    s5 = v0;
-    v0 = *(uint8_t *)((char *)v0 + 209);
-    s6 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
-
-    /* vendor asm, translated (#1407 checked): 7b75c:	0044001b 	divu	zero,v0,a0 */
-    /* T40-ISR-FIFO-DIV: divu v0,a0 (testimage 0x7c17c): mfhi -> local_48, mflo -> local_44 */
-    v1 = a0 ? (uintptr_t)v0 / (uintptr_t)a0 : 0;
-    v0 = a0 ? (uintptr_t)v0 % (uintptr_t)a0 : 0;
-
-    s8 = (uintptr_t)&ispcore_sd;
-    v0 = (uintptr_t)v0 & 255;
-
-    local_48 = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    local_4c = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    local_44 = v1;
-    local_50 = v0;
-
-ispcore_interrupt_service_routine0x4ec:
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 65536;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    v0 = *(uint32_t *)((char *)v0 + 24956);
-    v0 = (uintptr_t)v0 & 1;
-
-    a1 = 50331648;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xca4; }
-
-    if (__isr_spin && regtrace_isr_diag_isr <= 4) {
-        regtrace_isr_diag_sample((uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U, 0, 'X', local_28, local_2c);
-        regtrace_isr_diag_dump("doneA", (uintptr_t)s0, (uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U, __isr_spin, (uintptr_t)s7, (uintptr_t)s4, (uintptr_t)s5, local_44, local_48);
-    }
-    v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s5) + 128), local_44, local_48, local_28, local_2c, &local_20); /* OEM 0x7c1c4: event 0x3000006, leg A */
-
-    v0 = *(uint8_t *)((char *)s7 + 210);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s7 + 210) = v0;
-    v0 = *(uint8_t *)((char *)s7 + 212);
-    v0 = v0 < 2;
-
-    int _bc_v0_107 = v0 != 0;
-    v0 = 524288;
-    if (_bc_v0_107) { goto ispcore_interrupt_service_routine0x54c; }
-
-    v0 = *(uint8_t *)((char *)s4 + 210);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s4 + 210) = v0;
-
-ispcore_interrupt_service_routine0x548:
-    v0 = 524288;
-
-ispcore_interrupt_service_routine0x54c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatus_func)(s3);
-
-    v1 = local_40;
-
-ispcore_interrupt_service_routine0x55c:
-    v0 = 33554432;
-    v0 = (uintptr_t)v1 & (uintptr_t)v0;
-
-    int _bc_v0_113 = v0 == 0;
-    local_40 = v0;
-    if (LIFT_LIKELY(!_bc_v0_113)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24584);
-
-        v0 = (uintptr_t)v0 & 1;
-
-        int _bc_v0_116 = v0 != 0;
-        v0 = (uintptr_t)s2 & 2;
-        if (_bc_v0_116) { goto ispcore_interrupt_service_routine0x5a0; }
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatus_func)(s3);
-
-    }
-    v0 = (uintptr_t)s2 & 2;
-
-ispcore_interrupt_service_routine0x5a0:
-    /* T40-ISR-CH1 (Eufy OEM 0x7b270..0x7b308): status0 bit 1 = MSCA output 1 frame done ->
-     * Tzn_Msca_addr_fifo_read(0, 1) and deliver it, exactly like the ch2 leg below (bit 2).  The
-     * lifted testimage leg gated the pop on a frame-schedule table (+426/+427/+210) the open driver
-     * never fills, so output 1 was never popped and its DMA stalled after the first buffer. */
-    if (regtrace_t40_isr_ch1_direct && v0 != 0) {
-        regtrace_t40_isr_ch1_irq++;
-        if (regtrace_fr_big) regtrace_fr_mark(0xa3U, (uint32_t)s2);
-        if (!*(uint32_t *)((char *)((char *)&saveflag))) {
-            local_28 = 0;
-            local_2c = 0;
-            Tzn_Msca_addr_fifo_read(0, 1, (uintptr_t)&local_28, (uintptr_t)&local_2c);
-            if (local_28) {
+    if (wake && (system_reg_read(0x16008) & 1) == 0)
+        ispcore_irqstatus_func(st);
+
+    tbl = (struct t40_isr_chan *)(uintptr_t)*(uint32_t *)(st + 628);
+    if (status0 & 2) {
+        if (regtrace_t40_isr_ch1_direct) {
+            /*
+             * T40-ISR-CH1 (Eufy OEM 0x7b270..0x7b308): pop output 1 and deliver it like output 2.  The schedule
+             * of t40_isr_output1_done is never filled by the open driver, so output 1 was never popped.
+             */
+            uint32_t desc = 0;
+
+            regtrace_t40_isr_ch1_irq++;
+            if (regtrace_fr_big)
+                regtrace_fr_mark(0xa3U, status0);
+            y = 0;
+            uv = 0;
+            Tzn_Msca_addr_fifo_read(0, 1, (uintptr_t)&y, (uintptr_t)&uv);
+            if (y) {
                 regtrace_t40_isr_ch1_pop++;
-                regtrace_core_isr_frame_done(0, 0, 1, local_28, local_2c, &local_20);
+                regtrace_core_isr_frame_done(0, 0, 1, y, uv, &desc);
             }
-        }
-        v0 = (uintptr_t)s2 & 4;
-        goto ispcore_interrupt_service_routine0x6f0;
-    }
-    int _bc_v0_119 = v0 == 0;
-    v0 = (uintptr_t)s2 & 4;
-    if (LIFT_LIKELY(!_bc_v0_119)) {
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&saveflag));
-
-        int _bc_v0_122 = v0 != 0;
-        v0 = (uintptr_t)s2 & 4;
-        if (_bc_v0_122) { goto ispcore_interrupt_service_routine0x6f0; }
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        s4 = *(uint32_t *)((char *)s3 + 628);
-        a0 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x1));
-
-        s8 = *(uint8_t *)((char *)(s4) + 427);
-        if (LIFT_LIKELY(a0 != 0)) {
-
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            v1 = 65536;
-            a1 = -3;
-            v0 = (uintptr_t)v0 + (uintptr_t)v1;
-            v1 = *(uint32_t *)((char *)v0 + 24584);
-            v1 = (uintptr_t)v1 & (uintptr_t)a1;
-            *(uint32_t *)((char *)v0 + 24584) = v1;
-            v0 = (uintptr_t *)&isp_memopt;
-            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x1)) = a0;
-
-        }
-        v0 = *(uint8_t *)((char *)s4 + 426);
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        v0 = (uintptr_t)v0 & 255;
-
-        int _bc_v0_128 = v0 == 0;
-        *(uint8_t *)((char *)s4 + 426) = v0;
-        if (LIFT_LIKELY(!_bc_v0_128)) {
-
-            v0 = 216;
-            v1 = s8 * (uintptr_t)v0;
-            s8 = (uintptr_t)v1 + (uintptr_t)s4;
-
-            v0 = *(uint8_t *)((char *)s8 + 210);
-
-            int _bc_v0_131 = v0 == 0;
-            v0 = (uintptr_t)s2 & 4;
-            if (_bc_v0_131) { goto ispcore_interrupt_service_routine0x6f0; }
-
-            v0 = *(uint8_t *)((char *)s4 + 424);
-
-            s6 = s8;
-            if (LIFT_LIKELY(v0 != 0)) {
-
-                s6 = (uintptr_t)s4 + 216; /* #agg52: OEM addiu s6,s4,216 (slot + 216 bytes), was x4 */
-
-            }
-            s7 = *(uint8_t *)((char *)s6 + 209);
-            a0 = 3;
-            v1 = *(uint8_t *)((char *)s4 + 428);
-
-            /* vendor asm, translated (#1407 checked): 7b8d4:	02e4001b 	divu	zero,s7,a0 */
-            /* T40-ISR-FIFO-DIV: divu s7,a0 (testimage 0x7c2f4): mfhi s5 -> local_44, mflo s7 */
-            s5 = a0 ? (uintptr_t)s7 % (uintptr_t)a0 : 0;
-            s7 = a0 ? (uintptr_t)s7 / (uintptr_t)a0 : 0;
-
-            v1 = v1 < 2;
-            v0 = s5 & 255;
-
-            local_44 = v0;
-            v0 = (uintptr_t *)&Tzn_Msca_addr_fifo_read;
-
-            s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
-            if (LIFT_LIKELY(v1 == 0)) {
-
-                a1 = *(uint32_t *)((char *)s4 + 328);
-                v1 = *(uint8_t *)((char *)s4 + 425);
-
-                if (LIFT_LIKELY(a1 == v1)) {
-
-                    a1 = *(uint32_t *)((char *)s8 + 112);
-
-                }
-                /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7c32c div a1,a0; mflo -> a0, mfhi -> a1: the FIFO read
-                 * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-                v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a0 ? (uintptr_t)a1 / (uintptr_t)a0 : 0) & 255, (a0 ? (uintptr_t)a1 % (uintptr_t)a0 : 0) & 255, &local_28, &local_2c);
-
-            }
-            ;
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(s7, local_44, &local_28, &local_2c);
-
-            v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), (uint32_t)s7, local_44, local_28, local_2c, &local_20); /* OEM 0x7c364: (s7, local_44) */
-
-            v0 = *(uint8_t *)((char *)s4 + 426);
-            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-            *(uint8_t *)((char *)s4 + 426) = v0;
-            v0 = *(uint8_t *)((char *)s4 + 428);
-            v0 = v0 < 2;
-
-            int _bc_v0_147 = v0 != 0;
-            v0 = (uintptr_t)s2 & 4;
-            if (_bc_v0_147) { goto ispcore_interrupt_service_routine0x6f0; }
-
-            v0 = *(uint8_t *)((char *)s8 + 210);
-            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-            *(uint8_t *)((char *)s8 + 210) = v0;
-
-        }
-        v0 = (uintptr_t)s2 & 4;
-
-    }
-ispcore_interrupt_service_routine0x6f0:
-    int _bc_v0_150 = v0 == 0;
-    v0 = (uintptr_t)s1 & 1;
-    if (LIFT_LIKELY(!_bc_v0_150)) {
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&saveflag));
-
-        int _bc_v0_153 = v0 != 0;
-        v0 = (uintptr_t)s1 & 1;
-        if (_bc_v0_153) { goto ispcore_interrupt_service_routine0x77c; }
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        v1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x2));
-
-        s4 = *(uint32_t *)((char *)(s3) + 628);
-        if (LIFT_LIKELY(v1 != 0)) {
-
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            a0 = 65536;
-            a1 = -5;
-            v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-            a0 = *(uint32_t *)((char *)v0 + 24584);
-            a0 = a0 & (uintptr_t)a1;
-            *(uint32_t *)((char *)v0 + 24584) = a0;
-            v0 = (uintptr_t *)&isp_memopt;
-            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x2)) = v1;
-
-        }
-        ;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(0, 2, &local_28, &local_2c);
-
-        v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s4) + 560), 0, 2, local_28, local_2c, &local_20); /* OEM 0x7c418: (0,2) */
-
-        v0 = (uintptr_t)s1 & 1;
-
-    }
-ispcore_interrupt_service_routine0x77c:
-    int _bc_v0_161 = v0 == 0;
-    v0 = local_40;
-    if (_bc_v0_161) { goto ispcore_interrupt_service_routine0x8b0; }
-
-    v0 = ((char *)&isp_ch0_frm_done);
-
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    s7 = *(uint32_t *)((char *)s3 + 628);
-    a0 = a0 + 1;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    v0 = (uintptr_t *)&isp_memopt;
-    a1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x3));
-
-    s4 = *(uint8_t *)((char *)(s7) + 859);
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        v0 = *(uint32_t *)((char *)s0 + 232);
-        a0 = 65536;
-        a2 = -2;
-        v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-        a0 = *(uint32_t *)((char *)v0 + 28680);
-        a0 = a0 & (uintptr_t)a2;
-        *(uint32_t *)((char *)v0 + 28680) = a0;
-        v0 = (uintptr_t *)&isp_memopt;
-        *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x3)) = a1;
-
-    }
-    v0 = *(uint8_t *)((char *)s7 + 858);
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    v0 = (uintptr_t)v0 & 255;
-
-    int _bc_v0_167 = v0 == 0;
-    *(uint8_t *)((char *)s7 + 858) = v0;
-    if (_bc_v0_167) { goto ispcore_interrupt_service_routine0x89c; }
-
-    v0 = 216;
-    v1 = (uintptr_t)s4 * (uintptr_t)v0;
-    s4 = (uintptr_t)v1 + (uintptr_t)s7;
-
-    v0 = *(uint8_t *)((char *)s4 + 210);
-
-    int _bc_v0_170 = v0 == 0;
-    v0 = 524288;
-    if (_bc_v0_170) { goto ispcore_interrupt_service_routine0x8a0; }
-
-    v0 = *(uint8_t *)((char *)s7 + 856);
-
-    s6 = s4;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        s6 = s7 + 648;
-
-    }
-    v0 = *(uint8_t *)((char *)s6 + 209);
-    a0 = 3;
-    s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
-
-    /* vendor asm, translated (#1407 checked): 7bab4:	0044001b 	divu	zero,v0,a0 */
-    /* T40-ISR-FIFO-DIV: divu v0,a0 (testimage 0x7c4d4): mfhi -> local_48, mflo -> local_44 */
-    v1 = a0 ? (uintptr_t)v0 / (uintptr_t)a0 : 0;
-    v0 = a0 ? (uintptr_t)v0 % (uintptr_t)a0 : 0;
-
-    s8 = (uintptr_t)&isp_memopt;
-    v0 = (uintptr_t)v0 & 255;
-
-    local_48 = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    local_44 = v1;
-    local_4c = v0;
-
-ispcore_interrupt_service_routine0x840:
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 65536;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    v0 = *(uint32_t *)((char *)v0 + 29052);
-    v0 = (uintptr_t)v0 & 1;
-
-    a1 = 50331648;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xe30; }
-
-    v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), local_44, local_48, local_28, local_2c, &local_20); /* OEM 0x7c518: leg B */
-
-    v0 = *(uint8_t *)((char *)s7 + 858);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s7 + 858) = v0;
-    v0 = *(uint8_t *)((char *)s7 + 860);
-    v0 = v0 < 2;
-
-    int _bc_v0_182 = v0 != 0;
-    v0 = 524288;
-    if (_bc_v0_182) { goto ispcore_interrupt_service_routine0x8a0; }
-
-    v0 = *(uint8_t *)((char *)s4 + 210);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s4 + 210) = v0;
-
-ispcore_interrupt_service_routine0x89c:
-    v0 = 524288;
-
-ispcore_interrupt_service_routine0x8a0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatusSec_func)(s3);
-
-    v0 = local_40;
-
-ispcore_interrupt_service_routine0x8b0:
-    int _bc_v0_187 = v0 == 0;
-    v0 = (uintptr_t)s1 & 2;
-    if (LIFT_LIKELY(!_bc_v0_187)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 28680);
-
-        v0 = (uintptr_t)v0 & 1;
-
-        int _bc_v0_190 = v0 != 0;
-        v0 = (uintptr_t)s1 & 2;
-        if (_bc_v0_190) { goto ispcore_interrupt_service_routine0x8ec; }
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatusSec_func)(s3);
-
-        v0 = (uintptr_t)s1 & 2;
-
-    }
-ispcore_interrupt_service_routine0x8ec:
-    int _bc_v0_193 = v0 == 0;
-    v0 = (uintptr_t)s1 & 4;
-    if (LIFT_LIKELY(!_bc_v0_193)) {
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&saveflag));
-
-        int _bc_v0_196 = v0 != 0;
-        v0 = (uintptr_t)s1 & 4;
-        if (_bc_v0_196) { goto ispcore_interrupt_service_routine0xa3c; }
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        s4 = *(uint32_t *)((char *)s3 + 628);
-        a0 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x4));
-
-        s8 = *(uint8_t *)((char *)(s4) + 1075);
-        if (LIFT_LIKELY(a0 != 0)) {
-
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            v1 = 65536;
-            a1 = -3;
-            v0 = (uintptr_t)v0 + (uintptr_t)v1;
-            v1 = *(uint32_t *)((char *)v0 + 28680);
-            v1 = (uintptr_t)v1 & (uintptr_t)a1;
-            *(uint32_t *)((char *)v0 + 28680) = v1;
-            v0 = (uintptr_t *)&isp_memopt;
-            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x4)) = a0;
-
-        }
-        v0 = *(uint8_t *)((char *)s4 + 1074);
-        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-        v0 = (uintptr_t)v0 & 255;
-
-        int _bc_v0_202 = v0 == 0;
-        *(uint8_t *)((char *)s4 + 1074) = v0;
-        if (LIFT_LIKELY(!_bc_v0_202)) {
-
-            v0 = 216;
-            v1 = s8 * (uintptr_t)v0;
-            s8 = (uintptr_t)v1 + (uintptr_t)s4;
-
-            v0 = *(uint8_t *)((char *)s8 + 210);
-
-            int _bc_v0_205 = v0 == 0;
-            v0 = (uintptr_t)s1 & 4;
-            if (_bc_v0_205) { goto ispcore_interrupt_service_routine0xa3c; }
-
-            v0 = *(uint8_t *)((char *)s4 + 1072);
-
-            s6 = s8;
-            if (LIFT_LIKELY(v0 != 0)) {
-
-                s6 = (uintptr_t)s4 + 864; /* #agg52: OEM addiu s6,s4,864 (slot + 864 bytes), was x4 */
-
-            }
-            s7 = *(uint8_t *)((char *)s6 + 209);
-            a1 = 3;
-            v1 = *(uint8_t *)((char *)s4 + 1076);
-
-            /* vendor asm, translated (#1407 checked): 7bc20:	02e5001b 	divu	zero,s7,a1 */
-            /* T40-ISR-FIFO-DIV: divu s7,a1 (testimage 0x7c640): mfhi s5 -> local_40, mflo s7 */
-            s5 = a1 ? (uintptr_t)s7 % (uintptr_t)a1 : 0;
-            s7 = a1 ? (uintptr_t)s7 / (uintptr_t)a1 : 0;
-
-            v1 = v1 < 2;
-            v0 = s5 & 255;
-
-            local_40 = v0;
-            v0 = (uintptr_t *)&Tzn_Msca_addr_fifo_read;
-
-            s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
-            if (LIFT_LIKELY(v1 == 0)) {
-
-                a0 = *(uint32_t *)((char *)s4 + 976);
-                v1 = *(uint8_t *)((char *)s4 + 1073);
-
-                if (LIFT_LIKELY(a0 == v1)) {
-
-                    a0 = *(uint32_t *)((char *)s8 + 112);
-
-                }
-                /* T40-ISR-FIFO-DIV: OEM (testimage) div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
-                 * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-                v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
-
-            }
-            ;
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(s7, local_40, &local_28, &local_2c);
-
-            v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), (uint32_t)s7, local_40, local_28, local_2c, &local_20); /* OEM 0x7c6b0: (s7, local_40) */
-
-            v0 = *(uint8_t *)((char *)s4 + 1074);
-            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-            *(uint8_t *)((char *)s4 + 1074) = v0;
-            v0 = *(uint8_t *)((char *)s4 + 1076);
-            v0 = v0 < 2;
-
-            int _bc_v0_221 = v0 != 0;
-            v0 = (uintptr_t)s1 & 4;
-            if (_bc_v0_221) { goto ispcore_interrupt_service_routine0xa3c; }
-
-            v0 = *(uint8_t *)((char *)s8 + 210);
-            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-            *(uint8_t *)((char *)s8 + 210) = v0;
-
-        }
-        v0 = (uintptr_t)s1 & 4;
-
-    }
-ispcore_interrupt_service_routine0xa3c:
-    int _bc_v0_224 = v0 == 0;
-    v0 = (uintptr_t)s1 & 512;
-    if (LIFT_LIKELY(!_bc_v0_224)) {
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        v0 = *(uint32_t *)((char *)((char *)&saveflag));
-
-        int _bc_v0_227 = v0 != 0;
-        v0 = (uintptr_t)s1 & 512;
-        if (_bc_v0_227) { goto ispcore_interrupt_service_routine0xac8; }
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-        v1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x5));
-
-        s3 = *(uint32_t *)((char *)(s3) + 628);
-        if (LIFT_LIKELY(v1 != 0)) {
-
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            a0 = 65536;
-            a1 = -5;
-            v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-            a0 = *(uint32_t *)((char *)v0 + 28680);
-            a0 = a0 & (uintptr_t)a1;
-            *(uint32_t *)((char *)v0 + 28680) = a0;
-            v0 = (uintptr_t *)&isp_memopt;
-            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x5)) = v1;
-
-        }
-        ;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(1, 2, &local_28, &local_2c);
-
-        v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s3) + 1208), 1, 2, local_28, local_2c, &local_20); /* OEM 0x7c764: (1,2) */
-
-        v0 = (uintptr_t)s1 & 512;
-
-    }
-ispcore_interrupt_service_routine0xac8:
-    int _bc_v0_235 = v0 == 0;
-    v0 = (uintptr_t)s1 & 1024;
-    if (LIFT_LIKELY(!_bc_v0_235)) {
-
-        v0 = ((char *)&adr_static_tmp);
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-        *(uint32_t *)((char *)v0 + 4) = v1;
-        v0 = (uintptr_t)s1 & 1024;
-
-    }
-    int _bc_v0_238 = v0 == 0;
-    v0 = (uintptr_t)s1 & 256;
-    if (LIFT_LIKELY(!_bc_v0_238)) {
-
-        v0 = ((char *)&defog_static_tmp);
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-        *(uint32_t *)((char *)v0 + 4) = v1;
-        v0 = (uintptr_t)s1 & 256;
-
-    }
-    int _bc_v0_241 = v0 == 0;
-    v0 = (uintptr_t)s1 & 16;
-    if (LIFT_LIKELY(!_bc_v0_241)) {
-
-        v0 = ((char *)&lce_static_tmp);
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-        *(uint32_t *)((char *)v0 + 4) = v1;
-        v0 = (uintptr_t)s1 & 16;
-
-    }
-    int _bc_v0_244 = v0 == 0;
-    v0 = (uintptr_t)s1 & 32;
-    if (LIFT_LIKELY(!_bc_v0_244)) {
-
-        v0 = ((char *)&ae_static_tmp);
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        a1 = *(uint32_t *)((char *)s0 + 232);
-        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-        *(uint32_t *)((char *)v0 + 4) = v1;
-        v0 = 65536;
-        v0 = (uintptr_t)a1 + (uintptr_t)v0;
-        a2 = *(uint32_t *)((char *)v0 + 28680);
-        /* #agg54: OEM 0x7b364..0x7b3c4 (SDK 1.3.1): second-sensor frame-use countdown over
-         * frame_use_num_tmp[3..5] / frame_use_num[3..5] (.bss+22044+3 / .bss+22036+3, both 6-byte OEM
-         * objects; the first sensor uses [0..2]). The lift reached them as isp_memopt + 4 * {22060, 22052}
-         * (wrong anchor, x4 pointer scaling), i.e. ~88 KB behind isp_memopt. */
-        {
-            uint8_t *tmp = frame_use_num_tmp + 3, *use = frame_use_num + 3;
-            uint32_t ch;
-
-            for (ch = 0; ch < 3; ch++) {
-                if (!tmp[ch] || --tmp[ch])
-                    continue;
-                if (use[ch]) {
-                    a2 = (uintptr_t)a2 | (1U << ch);
-                    use[ch] = 0;
-                }
-            }
-        }
-        v0 = 65536;
-        a1 = (uintptr_t)a1 + (uintptr_t)v0;
-        *(uint32_t *)((char *)a1 + 28680) = a2;
-        v0 = (uintptr_t)s1 & 32;
-
-    }
-    int _bc_v0_260 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8;
-    if (LIFT_LIKELY(!_bc_v0_260)) {
-
-        v0 = ((char *)&ae_hist_tmp);
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-        *(uint32_t *)((char *)v0 + 4) = v1;
-        v0 = (uintptr_t)s1 & 8;
-
-    }
-    s0 = (uintptr_t *)&irq_func_cb;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = ((char *)&awb_static_tmp);
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-        *(uint32_t *)((char *)v0 + 4) = v1;
-
-    }
-    ;
-    s4 = 0;
-    s3 = 1;
-    s7 = 1;
-    s6 = 32;
-
-    /* T40-ISR-SLOT-COUNTERS: start a new fire. */
-    regtrace_irq_func_cb_frame_count++;
-    regtrace_irq_func_cb_frame_calls = 0;
-    regtrace_irq_func_cb_frame_primary_mask = (uint32_t)s2;
-    regtrace_irq_func_cb_frame_secondary_mask = (uint32_t)s1;
-    regtrace_irq_func_cb_frame_slots[0] = 0;
-    regtrace_irq_func_cb_frame_slots[1] = 0;
-    regtrace_irq_func_cb_frame_slots[2] = 0;
-    regtrace_irq_func_cb_last_bank = 2;
-
-ispcore_interrupt_service_routine0xc10:
-    s5 = s7 << (uintptr_t)s4;
-    v0 = s5 & (uintptr_t)s2;
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        /* T40-ISR-SLOT-COUNTERS: status bit set, this slot is tested. */
-        regtrace_irq_func_cb_tested_count++;
-
-        v0 = *(uint32_t *)((char *)s0 + 0);
-
-        if (v0 == 0) {
-            /* T40-ISR-SLOT-COUNTERS: pending bit but no handler registered. */
-            regtrace_irq_func_cb_null_count++;
-            goto ispcore_interrupt_service_routine0xc3c;
-        }
-
-        /*
-         * T40-JALR-ISR(1/2): the real target is irq_func_cb[status bit] - a
-         * RUNTIME TABLE ENTRY, not a resolvable symbol.  The device ISR status
-         * loop (OEM 0x6d67c) is `lw a1,0(v1)` (v1 = &irq_func_cb + i*4) followed
-         * by `jalr.hb a1`, with `move a0,zero` a few instructions earlier, so the
-         * registered handler is invoked as cb(0) - it takes no argument.
-         * Fragment 269 has already loaded the handler into v0, therefore v0 is
-         * the call target; the previous
-         * regtrace_unresolved_jalr(a0) was wrong in BOTH the callee (a counting
-         * no-op instead of the table entry) and the argument (a0 instead of 0).
-         * The OEM also bumps a per-slot counter at (.bss+18192 + i*4) around the
-         * call; that counter is not modelled in this reconstruction.
-         *
-         * T40-ISR-SLOT-COUNTERS: count the call and the slot the code actually
-         * dereferenced (byte cursor / 4), and compare it with the slot the OEM
-         * loop (index i, 0x6d68c) would have used.
-         */
-        {
-            int32_t rt_slot_idx = (int32_t)(((uintptr_t)(void *)s0 -
-                                             (uintptr_t)(void *)&irq_func_cb) /
-                                            (int32_t)sizeof(uint32_t));
-            regtrace_irq_func_cb_last_actual_index =
-                (rt_slot_idx < 0) ? 0u : (unsigned int)rt_slot_idx;
-            if (rt_slot_idx >= 0 && rt_slot_idx < T40_IRQ_FUNC_CB_N) {
-                regtrace_irq_func_cb_slot_count[rt_slot_idx]++;
-                regtrace_irq_func_cb_last_slot = (unsigned int)rt_slot_idx;
-                regtrace_irq_func_cb_last_slot_valid = 1;
-                regtrace_irq_func_cb_frame_slots[rt_slot_idx >> 5] |=
-                    (1u << (rt_slot_idx & 31));
-            } else {
-                regtrace_irq_func_cb_oob_count++;
-            }
-            if (rt_slot_idx != (int32_t)s4)
-                regtrace_irq_func_cb_stride_mismatch_count++;
-            regtrace_irq_func_cb_dispatch_count++;
-            regtrace_irq_func_cb_frame_calls++;
-            regtrace_irq_func_cb_last_bank = 0;
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(0);
-
-        v1 = (uintptr_t)v0 ^ 1;
-        if (v1 != 0) { s3 = v0; }
-
-    }
-ispcore_interrupt_service_routine0xc3c:
-    s5 = s5 & (uintptr_t)s1;
-
-    if (LIFT_LIKELY(s5 != 0)) {
-
-        /* T40-ISR-SLOT-COUNTERS: second (s1) status word bit set. */
-        regtrace_irq_func_cb_bank2_tested_count++;
-
-        v0 = *(uint32_t *)((char *)s0 + 168);
-
-        if (v0 == 0) {
-            /* T40-ISR-SLOT-COUNTERS: pending bit but no handler at +168. */
-            regtrace_irq_func_cb_bank2_null_count++;
-            goto ispcore_interrupt_service_routine0xc64;
-        }
-
-        /*
-         * T40-JALR-ISR(2/2): same runtime-table dispatch for the secondary status
-         * bank.  s0 + 168 == &irq_func_cb[42], i.e. bank 1 slot (42 = the
-         * vendor's stride in system_irq_func_set, and exactly the offset the
-         * registrations at system_irq_func_set(46/47/0x32/0x33, ...) rely on).
-         * OEM 0x6d844 is `jalr.hb v0` with the delay slot `move a0,zero`, so this
-         * this handler is called as cb(0) as well; v0 already holds the entry.
-         *
-         * T40-ISR-SLOT-COUNTERS: same counting for the second site; the code reads
-         * s0 + 168 bytes (index +42), whereas the OEM continues at index i with a
-         * third mask word, so `stride_mismatch_count` covers both deviations.
-         */
-        {
-            int32_t rt_slot_idx2 = (int32_t)(((uintptr_t)((char *)s0 + 168) -
-                                              (uintptr_t)(void *)&irq_func_cb) /
-                                             (int32_t)sizeof(uint32_t));
-            if (rt_slot_idx2 >= 0 && rt_slot_idx2 < T40_IRQ_FUNC_CB_N) {
-                regtrace_irq_func_cb_slot_count[rt_slot_idx2]++;
-                regtrace_irq_func_cb_last_slot = (unsigned int)rt_slot_idx2;
-                regtrace_irq_func_cb_last_slot_valid = 1;
-                regtrace_irq_func_cb_frame_slots[rt_slot_idx2 >> 5] |=
-                    (1u << (rt_slot_idx2 & 31));
-            } else {
-                regtrace_irq_func_cb_oob_count++;
-            }
-            if (rt_slot_idx2 != (int32_t)(s4 + 42))
-                regtrace_irq_func_cb_stride_mismatch_count++;
-            regtrace_irq_func_cb_bank2_dispatch_count++;
-            regtrace_irq_func_cb_dispatch_count++;
-            regtrace_irq_func_cb_frame_calls++;
-            regtrace_irq_func_cb_last_bank = 1;
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(0);
-
-        v1 = (uintptr_t)v0 ^ 1;
-        if (v1 != 0) { s3 = v0; }
-
-    }
-ispcore_interrupt_service_routine0xc64:
-    /* T40-ISR-SLOT-COUNTERS: loop exit of this fire. */
-    if (s4 + 1 == s6) {
-        regtrace_irq_func_cb_last_frame_calls =
-            regtrace_irq_func_cb_frame_calls;
-        regtrace_irq_func_cb_last_frame_primary_mask =
-            regtrace_irq_func_cb_frame_primary_mask;
-        regtrace_irq_func_cb_last_frame_secondary_mask =
-            regtrace_irq_func_cb_frame_secondary_mask;
-        regtrace_irq_func_cb_last_frame_slots0 =
-            regtrace_irq_func_cb_frame_slots[0];
-        regtrace_irq_func_cb_last_frame_slots1 =
-            regtrace_irq_func_cb_frame_slots[1];
-        regtrace_irq_func_cb_last_frame_slots2 =
-            regtrace_irq_func_cb_frame_slots[2];
-        if (regtrace_irq_func_cb_log_count < 8) {
-            regtrace_irq_func_cb_log_count++;
-            printk(KERN_INFO
-                   "t40-slot-dbg: frame=%u calls=%u bank2=%u slots=%08x,%08x,%08x prim=%08x sec=%08x tested=%u null=%u oob=%u stride=%u last=%u/%u\n",
-                   regtrace_irq_func_cb_frame_count,
-                   regtrace_irq_func_cb_frame_calls,
-                   regtrace_irq_func_cb_bank2_dispatch_count,
-                   regtrace_irq_func_cb_frame_slots[0],
-                   regtrace_irq_func_cb_frame_slots[1],
-                   regtrace_irq_func_cb_frame_slots[2],
-                   regtrace_irq_func_cb_frame_primary_mask,
-                   regtrace_irq_func_cb_frame_secondary_mask,
-                   regtrace_irq_func_cb_tested_count,
-                   regtrace_irq_func_cb_null_count,
-                   regtrace_irq_func_cb_oob_count,
-                   regtrace_irq_func_cb_stride_mismatch_count,
-                   regtrace_irq_func_cb_last_slot,
-                   regtrace_irq_func_cb_last_slot_valid);
+        } else {
+            t40_isr_output1_done(a0, tbl, 0, &y, &uv);
         }
     }
+    if (status0 & 4)
+        t40_isr_output2_done(a0, tbl, 0, &y, &uv);
 
-    /*
-     * T40-OEM-LOOP-STRIDE: the OEM advances the index by 1 and the cursor by
-     * ONE table entry per iteration.  The recovered emitter kept the values
-     * (s4 += 1, s0 += 4) but s4/s0 are declared `uintptr_t *`, so C pointer
-     * scaling made them s4 += 4 entries and s0 += 16 bytes -- four entries.
-     * Index and cursor stayed in lockstep, the loop ran only 8 iterations and
-     * tested bits {0,4,8,12,16,20,24,28} of each status word.  24 of the 32
-     * slots per word (including 3/4/5/6 = per-frame 3A and 9 = ADR) could
-     * never be dispatched, and irq_func_cb_stride_mismatch_count could never
-     * fire.  Do the arithmetic on the raw address to restore OEM behaviour:
-     *   li s7,32 / sllv / lw 0(s1) / lw 168(s1) / jalr /
-     *   addiu s4,s4,1 / bne s4,s7 / addiu s1,s1,4
-     */
-    s4 = (uintptr_t *)((uintptr_t)s4 + 1);
-
-    s0 = (uintptr_t *)((uintptr_t)s0 + 4);
-    if (s4 != s6) { goto ispcore_interrupt_service_routine0xc10; }
-
-    v0 = s3;
-
-    return (int64_t)v0;
-
-ispcore_interrupt_service_routine0xca4:
-    if (__isr_spin == 0) {
-        regtrace_isr_diag_isr++;
-        regtrace_isr_diag_n = 0;
-        regtrace_isr_diag_sample((uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U, 0, 'E', 0, 0);
+    if (status1 & 1) {
+        isp_ch0_frm_done_storage[1]++;
+        t40_isr_frame_use_start(a0, 3);
+        leg = t40_isr_output0_done(a0, tbl, 1, &y, &uv, &spin);
+        if (leg == T40_ISR_LEG_BAIL)
+            return 1;
+        if (leg == T40_ISR_LEG_RETRY)
+            goto primary_ack;           /* isr_tail_poll: back to the first acknowledge, as the OEM tail test */
+        ispcore_irqstatusSec_func(st);
     }
-    v0 = *(uint8_t *)((char *)s7 + 212);
-    v0 = v0 < 2;
+    if (wake && (system_reg_read(0x17008) & 1) == 0)
+        ispcore_irqstatusSec_func(st);
+    if (status1 & 2)
+        t40_isr_output1_done(a0, tbl, 1, &y, &uv);
+    if (status1 & 4)
+        t40_isr_output2_done(a0, tbl, 1, &y, &uv);
+    t40_isr_count_stats(status1, 1, a0);
 
-    a0 = local_44;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        a0 = *(uint32_t *)((char *)s7 + 112);
-        v0 = *(uint8_t *)((char *)s7 + 209);
-
-        a1 = 3;
-        if (LIFT_LIKELY(a0 == v0)) {
-
-            a0 = *(uint32_t *)((char *)s4 + 112);
-
-        }
-        /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7c984 div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
-         * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
-
-        a0 = local_44;
-
-    }
-    /* T40-ISR-FIFO-DIV: OEM 0x7c9a4..0x7c9b4 / 0x7cb30..0x7cb40 (testimage): a0 = local_44,
-     * a1 = local_48, a2 = &local_28, a3 = &local_2c - the 1-argument cast dropped three. */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(local_44, local_48, &local_28, &local_2c);
-
-    v0 = local_28;
-    a0 = 3221225472;
-    v0 = v0 < a0;
-
-    int _bc_v0_293 = v0 != 0;
-    v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
-    if (LIFT_LIKELY(!_bc_v0_293)) {
-
-        v0 = local_4c;
-        v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
-        local_28 = v0;
-        v0 = local_50;
-        v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
-        local_2c = v0;
-        v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
-
-    }
-    ;
-    a0 = 65536;
-    v0 = *(uint32_t *)((char *)v0 + 232);
-    a1 = 96;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    a0 = *(uint32_t *)((char *)v0 + 26460);
-    v0 = *(uint32_t *)((char *)s5 + 120);
-    if (v0 > 2)   /* T40-SLOT-DIV guard: pipeline index (slot/3) is 0..2; never index off a bad slot word */
-        v0 = 0;
-    a0 = a0 >> 16;
-    v1 = (uintptr_t)v0 * (uintptr_t)a1;
-    v0 = (uintptr_t)v1 + (uintptr_t)s3;
-    v0 = *(uint32_t *)((char *)v0 + 380);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | a0;
-
-    regtrace_isr_diag_sample((uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U, __isr_spin + 1, 'P', local_28, local_2c);
-    /*
-     * T40-ISR-TAIL-POLL.  This is drain leg A: OEM 0x7b7d0..0x7b874, whose
-     * back edge (0x7b874 `b 0x7b208`) re-polls win+0x1617C.  Mirror the OEM
-     * tail test (0x7b9cc..0x7b9f4, both status words) so a leg that has data
-     * to deliver leaves for the retry head (label 0x54c == OEM 0x7b220,
-     * `jalr ispcore_irqstatus_func`) instead of draining again.
-     */
-    if (regtrace_isr_tail_poll) {
-        uintptr_t __win = (uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U;
-        uint32_t __fifo_a = *(uint32_t *)((char *)__win + 24956U) & 1U;   /* OEM 0x7b9d8 */
-        uint32_t __fifo_b = *(uint32_t *)((char *)__win + 29052U) & 1U;   /* OEM 0x7b9e8 */
-        if ((__fifo_a | __fifo_b) != 0) {
-            regtrace_isr_tail_poll_count++;
-#ifdef REGTRACE_FR2_EV_OFF   /* flight-recorder ring exists only in the fr chain */
-            regtrace_fr2_ev(0x22U, 0xa1U, __isr_spin, __fifo_a, __fifo_b);
-#endif
-            goto ispcore_interrupt_service_routine0x54c;   /* OEM 0x7b220 */
-        }
-    }
-    if (regtrace_isr_spin_budget && ++__isr_spin >= regtrace_isr_spin_budget) {
-        regtrace_isr_spin_bail_count++;
-#ifdef REGTRACE_FR2_EV_OFF
-        regtrace_fr2_ev(0x21U, 0xa1U, __isr_spin, 0U, 0U);
-#endif
-        pr_err_ratelimited("tx_isp_t40_recovered: ISR drain leg A stuck after %u iterations (win+0x1617C/0x1717C never ready), frame dropped\n",
-                           __isr_spin);
-        if (regtrace_isr_diag_isr <= 4)
-            regtrace_isr_diag_dump("bailA", (uintptr_t)s0, (uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U, __isr_spin, (uintptr_t)s7, (uintptr_t)s4, (uintptr_t)s5, local_44, local_48);
-        return (int64_t)v0;
-    }
-    regtrace_core_leg_a_iter_count++;
-    goto ispcore_interrupt_service_routine0x4ec;
-
-ispcore_interrupt_service_routine0xd70:
-    a0 = 1;
-
-    int _bc_v0_298 = v0 != a0;
-    v0 = 524288;
-    if (_bc_v0_298) { goto ispcore_interrupt_service_routine0x54c; }
-
-    s4 = (uintptr_t *)&isp_memopt;
-
-    v0 = *(uint32_t *)((char *)((char *)&irq_count));
-
-    int _bc_v0_301 = v0 != 0;
-    v0 = (uintptr_t *)&isp_memopt;
-    if (LIFT_LIKELY(!_bc_v0_301)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(0, 0, &isp_memopt, &isp_memopt);
-
-        v0 = (uintptr_t *)&isp_memopt;
-
-    }
-    a2 = *(uint32_t *)((char *)((char *)&irq_count));
-    a0 = *(uint32_t *)((char *)((char *)&savenum));
-    t0 = (uintptr_t)&Tzn_Msca_addr_fifo_write;
-
-    t0 = (uintptr_t)&Tzn_Msca_addr_fifo_write;
-    if (a2 != a0) { goto ispcore_interrupt_service_routine0xe00; }
-
-    *(uint32_t *)((char *)((char *)&savenum)) = 0;
-    v0 = (uintptr_t *)&isp_memopt;
-    a3 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
-    v0 = (uintptr_t *)&isp_memopt;
-    a2 = *(uint32_t *)((char *)((char *)&tmp_addr));
-    *(uint32_t *)((char *)((char *)&saveflag)) = 0;
-    *(uint32_t *)((char *)((char *)&irq_count)) = 0;
-
-ispcore_interrupt_service_routine0xde4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_write)(0, 0, a2, a3);
-
-    v0 = *(uint32_t *)((char *)((char *)&irq_count));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-
-    *(uint32_t *)((char *)s4 + 22076) = v0;
-    goto ispcore_interrupt_service_routine0x548;
-
-ispcore_interrupt_service_routine0xe00:
-    v0 = *(uint32_t *)((char *)s7 + 8);
-    a3 = *(uint32_t *)((char *)s7 + 4);
-    a3 = (uintptr_t)a3 * (uintptr_t)v0;
-    v0 = (uintptr_t)a3 << 1;
-    v0 = (uintptr_t)v0 + (uintptr_t)a3;
-    v0 = (uintptr_t)v0 >> 1;
-    v0 = (uintptr_t)v0 * (uintptr_t)a2;
-    a2 = 3221225472;
-    a3 = (uintptr_t)a3 + (uintptr_t)a2;
-    a3 = (uintptr_t)a3 + (uintptr_t)v0;
-
-    a2 = (uintptr_t)v0 + (uintptr_t)a2;
-    goto ispcore_interrupt_service_routine0xde4;
-
-ispcore_interrupt_service_routine0xe30:
-    v0 = *(uint8_t *)((char *)s7 + 860);
-    v0 = v0 < 2;
-
-    a0 = local_44;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        a0 = *(uint32_t *)((char *)s7 + 760);
-        v0 = *(uint8_t *)((char *)s7 + 857);
-
-        a1 = 3;
-        if (LIFT_LIKELY(a0 == v0)) {
-
-            a0 = *(uint32_t *)((char *)s4 + 112);
-
-        }
-        /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7cb10 div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
-         * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
-
-        a0 = local_44;
-
-    }
-    /* T40-ISR-FIFO-DIV: OEM 0x7c9a4..0x7c9b4 / 0x7cb30..0x7cb40 (testimage): a0 = local_44,
-     * a1 = local_48, a2 = &local_28, a3 = &local_2c - the 1-argument cast dropped three. */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(local_44, local_48, &local_28, &local_2c);
-
-    v0 = local_28;
-    a0 = 3221225472;
-    v0 = v0 < a0;
-
-    int _bc_v0_321 = v0 != 0;
-    v0 = local_4c;
-    if (LIFT_LIKELY(!_bc_v0_321)) {
-
-        v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
-        local_28 = v0;
-        v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
-        local_2c = v0;
-
-    }
-    ;
-    /*
-     * T40-ISR-TAIL-POLL.  This is drain leg B: OEM 0x7baa0..0x7baf4, whose
-     * back edge (0x7baf4 `b 0x7b43c`) re-polls win+0x1717C.  Same OEM tail
-     * test as in leg A above (0x7b9cc..0x7b9f4): with either FIFO word set,
-     * leave for the retry head (label 0x54c == OEM 0x7b220).
-     */
-    if (regtrace_isr_tail_poll) {
-        uintptr_t __win = (uintptr_t)(*(uint32_t *)((char *)s0 + 232)) + 65536U;
-        uint32_t __fifo_a = *(uint32_t *)((char *)__win + 24956U) & 1U;   /* OEM 0x7b9d8 */
-        uint32_t __fifo_b = *(uint32_t *)((char *)__win + 29052U) & 1U;   /* OEM 0x7b9e8 */
-        if ((__fifo_a | __fifo_b) != 0) {
-            regtrace_isr_tail_poll_count++;
-#ifdef REGTRACE_FR2_EV_OFF
-            regtrace_fr2_ev(0x22U, 0xa2U, __isr_spin, __fifo_a, __fifo_b);
-#endif
-            goto ispcore_interrupt_service_routine0x54c;   /* OEM 0x7b220 */
-        }
-    }
-    if (regtrace_isr_spin_budget && ++__isr_spin >= regtrace_isr_spin_budget) {
-        regtrace_isr_spin_bail_count++;
-#ifdef REGTRACE_FR2_EV_OFF
-        regtrace_fr2_ev(0x21U, 0xa2U, __isr_spin, 0U, 0U);
-#endif
-        pr_err_ratelimited("tx_isp_t40_recovered: ISR drain leg B stuck after %u iterations (win+0x1617C/0x1717C never ready), frame dropped\n",
-                           __isr_spin);
-        return (int64_t)v0;
-    }
-    regtrace_core_leg_b_iter_count++;
-    goto ispcore_interrupt_service_routine0x840;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return t40_isr_dispatch(status0, status1);
 }
+#line 138399
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007c150 origin=fragment_seed original=ispcore_irq_main_fs_work */
 /* T40-WORKER-FIX: OEM ispcore_irq_main_fs_work 0x7bb34 / ispcore_irq_sec_fs_work 0x7bca0 - same slot table as

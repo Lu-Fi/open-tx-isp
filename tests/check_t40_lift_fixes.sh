@@ -113,7 +113,7 @@ EOF
 )
 	[ -n "$t1138" ] && { echo "check_t40_lift_fixes: #1138 print tails:"; echo "$t1138" | head -5; bad=1; }
 	body=$(awk '/^int64_t ispcore_interrupt_service_routine\(uintptr_t a0\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
-	echo "$body" | grep -q 'a3 = (uint32_t \*)((isr_r1 >> 8) & 0xf);' && echo "$body" | grep -q 'isr_r2 >> 8) & 0xf)' ||
+	echo "$body" | grep -qF 'if ((level_y >> 8) & 0xf)' && echo "$body" | grep -qF 'line >> 16, (level_y >> 8) & 0xf, (level_uv >> 8) & 0xf);' ||
 		{ echo "check_t40_lift_fixes: #1116 ISR dl/y/uv print does not use ext(r1,8,4) / ext(r2,8,4)"; bad=1; }
 	body=$(awk '/^int32_t ispcore_slake_module\(uintptr_t a0\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
 	echo "$body" | grep -q 'system_reg_write)(36, r24 | 1);' && echo "$body" | grep -q 'system_reg_write)(36, r24 & (-2));' ||
@@ -140,7 +140,7 @@ echo "check_t40_lift_fixes: ok (#1116 printf args, ISR dl print, #1122 slake 0x2
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
 for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, v1); }/, 2689, \1, 2689); }/' \
-	 's/a3 = (uint32_t \*)((isr_r1 >> 8) \& 0xf);/a3 = a3;/' \
+	 's/        if ((level_y >> 8) \& 0xf)$/        if (level_y)/' \
 	 's/(36, r24 \& (-2));/(36, (uintptr_t)a2 \& (-2));/' \
 	 's/        second = 2;/        second = 1;/' \
 	 's/            \*vin_state = 4;/            *vin_state = 3;/' \
