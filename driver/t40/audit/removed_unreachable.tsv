@@ -257,4 +257,3 @@ tx_isp_init	0x11cac	35	dead-1222	dead in default and all-options (live.py -fno-i
 tisp_awb_main_sel_en	0x34a40	12	dead-1222	replaced: vendor tisp_main_init calls it with 0; ours allocates stMainAwbInter in regtrace_awb_main_inter_alloc and byte 13586 is write-only in the vendor ko (no reader), openimp #1467
 isp_info_show_isra_4	0x76df4	937	dead-1222	dead in every variant; only caller isp_core_debug_show; /proc/jz/isp/isp-m0 is t40_isp_status_show (#1218)
 isp_core_debug_show	0x77ce4	65	dead-1222	class b decided "replaced" (#1384: dump_isp_info_open uses t40_isp_status_show), dead in every variant
-tisp_lsc_real_write_lut (lifted body)	0x372a4	122	dead-1222	no caller with isr_oem_hw_refresh=0; with 1 the function returns through t40_writer_lsc_write (function kept as that call)

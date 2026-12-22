@@ -853,7 +853,7 @@ ORACLES := t23_vfp_oracle t23_sctrl_1294_oracle t23_zrt_oracle t40_wdr_interplat
 
 # T40 dispatcher / leaf oracles on the object of this tree: built from T40_KBUILD_CMD (t40_recovered_o.sh) unless
 # T40_RECOVERED_O / T40_RECOVERED_NOINL_O are given.
-ORACLES += t40_adr_set_1422_oracle t40_oob_1375_oracle t40_set_fps_1365_oracle t40_bcsh_ev_1383_oracle t40_bcsh_transit_oracle t40_s_ctrl_oracle t40_ae_refresh_oracle t40_g_ctrl_oracle t40_wdr_fusion_1550_oracle t40_wdr_main_1542_oracle t40_gsm_1565_oracle t40_tccm_1419_oracle t40_wdr_deghost_1554_oracle t40_lockpath_1564_check t40_bcsh_restart_1462_oracle t40_vic_start_1699_check t40_vic_isr_539_check t40_osd_attr_1711_check t40_csc_set_1656_oracle t40_gamma_interp_539_oracle t40_fs_ioctl_539_oracle t40_irqstatus_539_oracle t21_g_ctrl_oracle t21_s_ctrl_oracle t21_param_operate_oracle t21_small_j_oracle t40_wdr_regs_539_oracle t40_hwrefresh_csi_539_oracle
+ORACLES += t40_adr_set_1422_oracle t40_oob_1375_oracle t40_set_fps_1365_oracle t40_bcsh_ev_1383_oracle t40_bcsh_transit_oracle t40_s_ctrl_oracle t40_ae_refresh_oracle t40_g_ctrl_oracle t40_wdr_fusion_1550_oracle t40_wdr_main_1542_oracle t40_gsm_1565_oracle t40_tccm_1419_oracle t40_wdr_deghost_1554_oracle t40_lockpath_1564_check t40_bcsh_restart_1462_oracle t40_vic_start_1699_check t40_vic_isr_539_check t40_osd_attr_1711_check t40_csc_set_1656_oracle t40_gamma_interp_539_oracle t40_fs_ioctl_539_oracle t40_irqstatus_539_oracle t21_g_ctrl_oracle t21_s_ctrl_oracle t21_param_operate_oracle t21_small_j_oracle t40_wdr_regs_539_oracle t40_hwrefresh_csi_539_oracle t40_wlut_539_oracle
 
 check-oracles:
 	@if [ -n "$$T40_KBUILD_CMD" ]; then d=$$(mktemp -d "$${TMPDIR:-/tmp}/t40o.XXXXXX"); \
@@ -2416,6 +2416,9 @@ t40_wdr_regs_539_oracle:
 # T40 tisp_hardware_reg_refresh + csi_core_ops_init vs the stock functions (openimp #539)
 t40_hwrefresh_csi_539_oracle:
 	sh ./t40_hwrefresh_csi_539_oracle.sh
+
+t40_wlut_539_oracle:
+	sh ./t40_wlut_539_oracle.sh
 
 # openimp #1565: T40 GSM histogram path (main init/IRQ/process + sec), frozen stock hashes + mutants; Unicorn oracle
 t40_gsm_1565_host:

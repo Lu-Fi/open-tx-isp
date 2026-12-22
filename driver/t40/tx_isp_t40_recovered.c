@@ -57193,6 +57193,7 @@ int64_t tisp_gib_ae_write_dgain(uint32_t s, uint32_t g0, uint32_t g1, uint32_t g
 struct t40_writer_context;
 static struct t40_writer_context *t40_writer_lsc_get(unsigned int sensor);
 static uint8_t *t40_writer_lsc_real_of(struct t40_writer_context *p);
+static spinlock_t *t40_writer_lsc_lock(unsigned int sensor);
 static int t40_writer_lsc_tool_to_awdr(struct t40_writer_context *p,
                                        unsigned int sensor);
 static int t40_writer_lsc_write_reg(struct t40_writer_context *p,
@@ -57213,14 +57214,45 @@ static int t40_writer_lsc_stop(unsigned int sensor);
 static int t40_writer_lsc_control(unsigned int sensor, unsigned int op,
                                   void *arg, uint32_t *length_out);
 
-/* OEM tisp_lsc_real_write_lut (b311092b 0x372a4, openimp #539): write the pending LSC table of one bank.  Its only
- * caller is tisp_hardware_reg_refresh, which the core ISR runs only with isr_oem_hw_refresh=1, and then the table
- * is written by t40_writer_lsc_write (the C writer with its own state).  The lifted copy of the stock body that
- * followed here for isr_oem_hw_refresh=0 had no caller in that mode (and took &isp_memopt + 4 * bank for the stock
- * lsc_ram_lock, a stray .bss offset); it is removed (driver/t40/audit/removed_unreachable.tsv). */
-int32_t tisp_lsc_real_write_lut(uint32_t a0)
+/* The stock tisp_lsc_real_write_lut loads its table from the pointer statics lsc_{seco,main}_real_para, which
+ * tisp_lsc_init fills with the 27656 byte "real" buffer (cell count u16 at +13828, words from +13832).  This module
+ * keeps that buffer in the writer context (part[REAL]); the lifted statics are never written (#337). */
+static uintptr_t t40_lsc_real_base(unsigned int sensor)
 {
-    return t40_writer_lsc_write(a0);
+    struct t40_writer_context *p = t40_writer_lsc_get(sensor);
+    return p ? (uintptr_t)t40_writer_lsc_real_of(p) : 0;
+}
+
+/* OEM tisp_lsc_real_write_lut (b311092b 0x37288, openimp #539): stream the pending LSC table of one bank through
+ * its LUT port (bank 1: 0x50030 / 0x50034, else 0x50020 / 0x50024) under lsc_ram_lock[bank], then clear
+ * lsc_lut_write_times[bank].  The stock code writes 3 words per cell and has no bounds or NULL check; the -EAGAIN
+ * for a missing buffer is ours (#337).  With isr_oem_hw_refresh=1 the C writer with its own state does the job.
+ * The only caller is tisp_hardware_reg_refresh (core ISR, isr_oem_hw_refresh=1), so the stock body below runs only
+ * when the parameter is cleared between the ISR test and this one. */
+int32_t tisp_lsc_real_write_lut(uint32_t bank)
+{
+    const uint32_t port = bank == 1 ? 0x50030U : 0x50020U;
+    const uint32_t *words;
+    uintptr_t real, lock;
+    uint32_t flags = 0;
+    uint32_t cells, i;
+
+    if (regtrace_isr_oem_hw_refresh)
+        return t40_writer_lsc_write(bank);
+    real = t40_lsc_real_base(bank == 1);
+    if (!real)
+        return -EAGAIN;
+    cells = *(uint16_t *)(real + 13828);
+    lock = (uintptr_t)t40_writer_lsc_lock(bank);   /* stock &lsc_ram_lock[bank] */
+    __private_spin_lock_irqsave(lock, (uintptr_t)&flags);
+    system_reg_write(port, 0x101);
+    words = (const uint32_t *)(real + 13832);
+    for (i = 0; i != 3 * cells; i++)
+        system_reg_write(port + 4, words[i]);
+    system_reg_write(port, (cells - 1) << 16 | 0x102);
+    private_spin_unlock_irqrestore(lock, flags);
+    *((uint8_t *)&lsc_lut_write_times + bank) = 0;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037ad8 origin=fragment_seed original=tisp_lsc_deinit */
@@ -60361,137 +60393,38 @@ static int t40_writer_lsc_control(unsigned int sensor, unsigned int op,
         return -EINVAL;
     }
 }
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000048460 origin=fragment_seed original=tisp_gamma_real_write_lut */
+/* OEM tisp_gamma_real_write_lut (b311092b 0x484f0, openimp #539): stream the gamma table of one bank into its three
+ * LUT RAMs (bank 1: control 0x50050 / 0x50090 / 0x50070, else 0x50040 / 0x50080 / 0x50060; data port = control + 4)
+ * under the lock at +20 of the bank's gamma block, then clear gamma_wlut_times[bank].  The table is the u16 array at
+ * +4 of the buffer the block points to at +8; LUT word i packs entry i (12 bits) and entry i + 1 (bits 12..23), 128
+ * words.  With isr_oem_hw_refresh=1 the C writer with its own state does the job.  The only caller is
+ * tisp_hardware_reg_refresh (core ISR, isr_oem_hw_refresh=1), so the stock body below runs only when the parameter
+ * is cleared between the ISR test and this one. */
 int32_t tisp_gamma_real_write_lut(uint32_t chn)
 {
-    if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_run(chn, 1); }
+    const uint32_t ctrl = chn == 1 ? 0x50050U : 0x50040U;
+    const uint32_t *const block = (const uint32_t *)(void *)(T40_GAMMA_CTX_BASE + (chn << 2));
+    const uint16_t *lut;
+    uint32_t flags = 0;
+    uint32_t i;
 
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uintptr_t a2 = 0;
-    uint32_t ra = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t v0 = 0;
-
-    v0 = 1;
-
-    local_30 = s2;
-    local_28 = s0;
-    local_4c = ra;
-    local_48 = s8;
-    local_44 = s7;
-    local_40 = s6;
-    local_3c = s5;
-    local_38 = s4;
-    local_34 = s3;
-    local_2c = s1;
-    s2 = chn;
-    local_10 = 0;
-
-    s0 = 327680;
-    if (chn != v0) { goto tisp_gamma_real_write_lut0x1d8; }
-
-    v0 = s0 + 148;
-    s4 = s0 + 112;
-    s5 = s0 + 144;
-    s8 = s0 + 84;
-    s6 = s0 + 80;
-
-    local_18 = v0;
-    s0 = s0 + 116;
-
-tisp_gamma_real_write_lut0x5c:
-    local_20 = (uintptr_t)s2 << 2;
-    local_1c = (uintptr_t)T40_GAMMA_CTX_BASE;   /* T40-BSS: gamma ctx table (.bss+17840), the lift resolved it to &isp_memopt */
-    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(((uintptr_t)s2 << 2) + local_1c) + 0)) + 8);
-    s1 = (uintptr_t *)&system_reg_write;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)((*(uint32_t *)((char *)(((uintptr_t)s2 << 2) + local_1c) + 0)) + 20, &local_10);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s6, 257);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s5, 257);
-
-    s7 = s3 + 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s4, 257);
-
-    a2 = s3 + 260;
-    s3 = 16711680;
-    s3 = (uintptr_t)s3 | 61440;
-
-    do {
-        local_24 = a2;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s8, (((*(uint16_t *)((char *)(s7) + 2)) << 12) & (uintptr_t)s3) | (*(uint16_t *)((char *)(s7) + 0) & 4095), (uintptr_t)a2);
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)local_18, (((*(uint16_t *)((char *)(s7) + 2)) << 12) & (uintptr_t)s3) | (*(uint16_t *)((char *)(s7) + 0) & 4095));
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0, (((*(uint16_t *)((char *)(s7) + 2)) << 12) & (uintptr_t)s3) | (*(uint16_t *)((char *)(s7) + 0) & 4095));
-
-        a2 = local_24;
-        s7 = s7 + 2;
-
-    } while (LIFT_UNLIKELY(a2 != s7));
-
-    s0 = 8323072;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s6, 8323072 + 258);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s5, (uintptr_t)s0 | 258);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4, (uintptr_t)s0 | 258);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)((*(uint32_t *)((char *)(local_1c + (uintptr_t)local_20) + 0)) + 20, (uintptr_t)local_10);
-
-    v0 = ((char *)&gamma_wlut_times);
-
-    /* OEM 0x488f8/0x488fc/0x48900: addu s2,s2,%lo(gamma_wlut_times); sb zero,0(s2).
-       The base add was lost, leaving a store to the bare index chn (0/1). */
-    *(uint8_t *)((char *)&gamma_wlut_times + (uintptr_t)s2) = 0;
-    ra = local_4c;
-    s8 = local_48;
-    s7 = local_44;
-    s6 = local_40;
-    s5 = local_3c;
-    s4 = local_38;
-    s3 = local_34;
-    s2 = local_30;
-    s1 = local_2c;
-    s0 = local_28;
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_gamma_real_write_lut0x1d8:
-    v0 = s0 + 132;
-    s4 = s0 + 96;
-    s5 = s0 + 128;
-    s8 = s0 + 68;
-    s6 = s0 + 64;
-
-    local_18 = v0;
-
-    s0 = s0 + 100;
-    goto tisp_gamma_real_write_lut0x5c;
-
+    if (regtrace_isr_oem_hw_refresh)
+        return t40_writer_gamma_run(chn, 1);
+    lut = (const uint16_t *)(uintptr_t)(*(uint32_t *)(uintptr_t)(*block + 8) + 4);
+    __private_spin_lock_irqsave(*block + 20, (uintptr_t)&flags);
+    system_reg_write(ctrl, 0x101);
+    system_reg_write(ctrl + 0x40, 0x101);
+    system_reg_write(ctrl + 0x20, 0x101);
+    for (i = 0; i != 128; i++) {
+        system_reg_write(ctrl + 4, ((uint32_t)lut[i + 1] << 12 & 0xfff000) | (lut[i] & 0xfff));
+        system_reg_write(ctrl + 0x44, ((uint32_t)lut[i + 1] << 12 & 0xfff000) | (lut[i] & 0xfff));
+        system_reg_write(ctrl + 0x24, ((uint32_t)lut[i + 1] << 12 & 0xfff000) | (lut[i] & 0xfff));
+    }
+    system_reg_write(ctrl, 0x7f0102);
+    system_reg_write(ctrl + 0x40, 0x7f0102);
+    system_reg_write(ctrl + 0x20, 0x7f0102);
+    private_spin_unlock_irqrestore(*block + 20, flags);
+    *((uint8_t *)&gamma_wlut_times + chn) = 0;
     return 0;
 }
 
