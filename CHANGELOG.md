@@ -360,7 +360,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Rename only (tx_isp_t33_bcsh.h): `t33_bcsh_ct_interp`, `t33_bcsh_hue`, `t33_bcsh_calc_bcs`, `t33_bcsh_calc_tail`, `t33_bcsh_new_para`, `t33_bcsh_init`, `t33_bcsh_switch_state`, `t33_bcsh_ev_update` use named section / state / cp / ap fields instead of hex offsets. Proof: the six oracle wrapper objects that contain them (bcshct, bcshI, bcshlist, bcshO, bcshQ, bcshsw; mipsel -O1) are byte-identical in .text, .rodata/.data and relocations before and after; the 2523 mutation texts of the T33 oracle blocks still match (21 follow the renames).
 - Not device-tested (T33L in a soak); host proof only.
 
-## 2026-12-22: T32 MDNS / YSP register words readable (openimp #539)
+## 2026-12-22: T32 MDNS / YSP / DMSC register words readable (openimp #539)
 
 - `t32_mdns_regs` (`driver/t32/tx_isp_t32_mdns.h`, vendor `tisp_mdns_reg_cfg` 0x60b58) was 1440 machine-lifted lines.
   It is now a field table (`t32_mdns_fields`: 540 words, 1648 bit fields of the IQ section and the value block, in the
@@ -368,6 +368,10 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   midpoints, threshold pairs, reciprocals).
 - `t32_ysp_ref` (`tx_isp_t32_ysp.h`, vendor `tisp_ysp_ref_reg_cfg` 0x77aec, 435 lines) likewise: `t32_ysp_ref_fields`
   (99 words, 222 fields) plus the gain reciprocals and `t32_ysp_ramp` (three clipped eight-point ramps).
+- `t32_dmsc_ref` (`tx_isp_t32_dmsc.h`, vendor `tisp_dmsc_ref_reg_cfg` 0x467f4, 321 lines): the "off" levels of
+  disabled stages as a list (`t32_dmsc_ref_off`), `t32_dmsc_ref_fields` (133 words, 356 fields incl. constants) and
+  four computed words. Oracle `t32_binoracle_dmscref` (block `t32-dmscref`): 600 states, 0 mismatches in 137 calls and
+  both blocks, 22 of 22 vendor branch directions, 10 of 10 mutants.
 - The table reader is shared: `struct t32_tp_field`, `t32_tp_put_fields` in `tx_isp_t32_tp.h`.
 - No behaviour change, not bit-exact. Proof: new binary oracles `t32_binoracle_mdnsregs` / `t32_binoracle_yspref`
   (tests/t33_binoracle blocks `t32-mdnsregs`, `t32-yspref`) against the vendor `tx-isp-t32.ko` instructions: 600 states
