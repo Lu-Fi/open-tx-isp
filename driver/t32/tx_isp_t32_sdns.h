@@ -51,46 +51,68 @@ static inline u32 t32_sdns_scale(u32 v)
 	return v;
 }
 
+/*
+ * tisp_sdns_write_all_reg: the 25 register words in the vendor's write order.  Two table runs (struct
+ * t32_tp_field, tx_isp_t32_tp.h: V = a field of the 55 interpolated bytes, S = a field of section 22) around
+ * the five words of the scaled bytes 0..9 (tisp_sdns_param_scale, 12 bits each, the odd byte in the high half).
+ */
+#define R	T32_TP_R
+#define V	T32_TP_V
+#define S	T32_TP_S
+#define END	T32_TP_END
+
+static const struct t32_tp_field t32_sdns_fields[] = {
+	R(0x13020), S(4, 3, 0),
+	R(0x13024), S(5, 3, 0),
+	END,
+	R(0x1303c), V(0xa, 32, 0),
+	R(0x13040), V(0xe, 32, 0),
+	R(0x13044), S(0xcc, 6, 0),
+	R(0x13048), V(0x12, 16, 0),
+	R(0x1304c), V(0x14, 5, 8), S(0xe3, 6, 0),
+	R(0x13050), V(0x18, 7, 24), V(0x17, 7, 16), V(0x16, 7, 8), V(0x15, 7, 0),
+	R(0x13054), V(0x1c, 7, 24), V(0x1b, 7, 16), V(0x1a, 7, 8), V(0x19, 7, 0),
+	R(0x13058), S(0x153, 6, 16), V(0x1d, 8, 8), S(0x147, 6, 0),
+	R(0x1305c), S(0x16a, 2, 16), V(0x1f, 7, 8), V(0x1e, 7, 0),
+	R(0x13060), S(0x16d, 3, 12), S(0x16c, 3, 8), S(0x16b, 5, 0),
+	R(0x13064), S(0x172, 4, 16), S(0x171, 3, 12), S(0x170, 3, 8), S(0x16f, 3, 4), S(0x16e, 3, 0),
+	R(0x13068), S(0x189, 2, 16), V(0x21, 5, 8), V(0x20, 5, 0),
+	R(0x1306c), V(0x25, 5, 24), V(0x24, 5, 16), V(0x23, 5, 8), V(0x22, 5, 0),
+	R(0x13070), V(0x29, 5, 24), V(0x28, 5, 16), V(0x27, 5, 8), V(0x26, 5, 0),
+	R(0x13074), V(0x2a, 8, 1),
+	R(0x13078), V(0x2b, 32, 0),
+	R(0x1307c), V(0x2f, 32, 0),
+	R(0x13080), V(0x33, 32, 0),
+	END,
+};
+
+#undef R
+#undef V
+#undef S
+#undef END
+
+static inline void t32_sdns_put_regs(const u8 *sec, const u8 *o, struct t32_front_write *w, unsigned int *np)
+{
+	const struct t32_tp_field *f;
+	unsigned int n, k;
+
+	f = t32_tp_put_fields(t32_sdns_fields, sec, o, w, np);
+	n = *np;
+	for (k = 0; k < 10; k += 2)
+		T32_FWR(w, n, 0x13028 + 2 * k,
+			(t32_sdns_scale(o[k + 1]) & 0xfff) << 16 | (t32_sdns_scale(o[k]) & 0xfff));
+	*np = n;
+	t32_tp_put_fields(f, sec, o, w, np);
+}
+
 static inline int t32_sdns_init(const u8 *sec, struct t32_front_write *w)
 {
 	u8 o[55];
 	unsigned int n = 0, k;
-	u32 s[10];
 
 	for (k = 0; k < 55; k++)
 		o[t32_sdns_map[k][1]] = t32_tp_intp_u8(1, 0, sec + t32_sdns_map[k][0]);
-	for (k = 0; k < 10; k++)
-		s[k] = t32_sdns_scale(o[k]) & 0xfff;
-	T32_FWR(w, n, 0x13020, sec[4] & 7U);
-	T32_FWR(w, n, 0x13024, sec[5] & 7U);
-	T32_FWR(w, n, 0x13028, s[1] << 16 | s[0]);
-	T32_FWR(w, n, 0x1302c, s[3] << 16 | s[2]);
-	T32_FWR(w, n, 0x13030, s[5] << 16 | s[4]);
-	T32_FWR(w, n, 0x13034, s[7] << 16 | s[6]);
-	T32_FWR(w, n, 0x13038, s[9] << 16 | s[8]);
-	T32_FWR(w, n, 0x1303c, t32_front_le32(o + 10));
-	T32_FWR(w, n, 0x13040, t32_front_le32(o + 0xe));
-	T32_FWR(w, n, 0x13044, sec[0xcc] & 0x3fU);
-	T32_FWR(w, n, 0x13048, t32_tp_le16(o + 0x12));
-	T32_FWR(w, n, 0x1304c, (u32)(o[0x14] & 0x1f) << 8 | (sec[0xe3] & 0x3fU));
-	T32_FWR(w, n, 0x13050, (u32)(o[0x16] & 0x7f) << 8 | (u32)(o[0x17] & 0x7f) << 16 |
-		(o[0x15] & 0x7fU) | (u32)(o[0x18] & 0x7f) << 24);
-	T32_FWR(w, n, 0x13054, (u32)(o[0x1a] & 0x7f) << 8 | (u32)(o[0x1b] & 0x7f) << 16 |
-		(o[0x19] & 0x7fU) | (u32)(o[0x1c] & 0x7f) << 24);
-	T32_FWR(w, n, 0x13058, (sec[0x147] & 0x3fU) | (u32)o[0x1d] << 8 | (u32)(sec[0x153] & 0x3f) << 16);
-	T32_FWR(w, n, 0x1305c, (u32)(o[0x1f] & 0x7f) << 8 | (u32)(sec[0x16a] & 3) << 16 | (o[0x1e] & 0x7fU));
-	T32_FWR(w, n, 0x13060, (u32)(sec[0x16c] & 7) << 8 | (u32)(sec[0x16d] & 7) << 12 | (sec[0x16b] & 0x1fU));
-	T32_FWR(w, n, 0x13064, (u32)(sec[0x16f] & 7) << 4 | (u32)(sec[0x170] & 7) << 8 | (sec[0x16e] & 7U) |
-		(u32)(sec[0x171] & 7) << 12 | (u32)(sec[0x172] & 0xf) << 16);
-	T32_FWR(w, n, 0x13068, (u32)(o[0x21] & 0x1f) << 8 | (u32)(sec[0x189] & 3) << 16 | (o[0x20] & 0x1fU));
-	T32_FWR(w, n, 0x1306c, (u32)(o[0x23] & 0x1f) << 8 | (u32)(o[0x24] & 0x1f) << 16 |
-		(o[0x22] & 0x1fU) | (u32)(o[0x25] & 0x1f) << 24);
-	T32_FWR(w, n, 0x13070, (u32)(o[0x27] & 0x1f) << 8 | (u32)(o[0x28] & 0x1f) << 16 |
-		(o[0x26] & 0x1fU) | (u32)(o[0x29] & 0x1f) << 24);
-	T32_FWR(w, n, 0x13074, (u32)o[0x2a] << 1);
-	T32_FWR(w, n, 0x13078, t32_front_le32(o + 0x2b));
-	T32_FWR(w, n, 0x1307c, t32_front_le32(o + 0x2f));
-	T32_FWR(w, n, 0x13080, t32_front_le32(o + 0x33));
+	t32_sdns_put_regs(sec, o, w, &n);
 	T32_FWR(w, n, 0x13010, 1);
 	T32_FWR(w, n, 0x13000, T32_SDNS_ID);
 	return (int)n;
@@ -130,44 +152,8 @@ static inline void t32_sdns_intp(struct t32_sdns_ctx *ctx, u8 ch, u32 gain)
 static inline void t32_sdns_write_all_reg(const struct t32_sdns_ctx *ctx, u8 ch,
 					  struct t32_front_write *w, unsigned int *n)
 {
-	u8 *sec = ctx->sec;
-	u8 *o = ctx->param;
-	u32 s[10];
-	unsigned int k;
-
 	(void)ch;
-	for (k = 0; k < 10; k++)
-		s[k] = t32_sdns_scale(o[k]) & 0xfff;
-	T32_FWR(w, *n, 0x13020, sec[4] & 7U);
-	T32_FWR(w, *n, 0x13024, sec[5] & 7U);
-	T32_FWR(w, *n, 0x13028, s[1] << 16 | s[0]);
-	T32_FWR(w, *n, 0x1302c, s[3] << 16 | s[2]);
-	T32_FWR(w, *n, 0x13030, s[5] << 16 | s[4]);
-	T32_FWR(w, *n, 0x13034, s[7] << 16 | s[6]);
-	T32_FWR(w, *n, 0x13038, s[9] << 16 | s[8]);
-	T32_FWR(w, *n, 0x1303c, t32_front_le32(o + 10));
-	T32_FWR(w, *n, 0x13040, t32_front_le32(o + 0xe));
-	T32_FWR(w, *n, 0x13044, sec[0xcc] & 0x3fU);
-	T32_FWR(w, *n, 0x13048, t32_tp_le16(o + 0x12));
-	T32_FWR(w, *n, 0x1304c, (u32)(o[0x14] & 0x1f) << 8 | (sec[0xe3] & 0x3fU));
-	T32_FWR(w, *n, 0x13050, (u32)(o[0x16] & 0x7f) << 8 | (u32)(o[0x17] & 0x7f) << 16 |
-		(o[0x15] & 0x7fU) | (u32)(o[0x18] & 0x7f) << 24);
-	T32_FWR(w, *n, 0x13054, (u32)(o[0x1a] & 0x7f) << 8 | (u32)(o[0x1b] & 0x7f) << 16 |
-		(o[0x19] & 0x7fU) | (u32)(o[0x1c] & 0x7f) << 24);
-	T32_FWR(w, *n, 0x13058, (sec[0x147] & 0x3fU) | (u32)o[0x1d] << 8 | (u32)(sec[0x153] & 0x3f) << 16);
-	T32_FWR(w, *n, 0x1305c, (u32)(o[0x1f] & 0x7f) << 8 | (u32)(sec[0x16a] & 3) << 16 | (o[0x1e] & 0x7fU));
-	T32_FWR(w, *n, 0x13060, (u32)(sec[0x16c] & 7) << 8 | (u32)(sec[0x16d] & 7) << 12 | (sec[0x16b] & 0x1fU));
-	T32_FWR(w, *n, 0x13064, (u32)(sec[0x16f] & 7) << 4 | (u32)(sec[0x170] & 7) << 8 | (sec[0x16e] & 7U) |
-		(u32)(sec[0x171] & 7) << 12 | (u32)(sec[0x172] & 0xf) << 16);
-	T32_FWR(w, *n, 0x13068, (u32)(o[0x21] & 0x1f) << 8 | (u32)(sec[0x189] & 3) << 16 | (o[0x20] & 0x1fU));
-	T32_FWR(w, *n, 0x1306c, (u32)(o[0x23] & 0x1f) << 8 | (u32)(o[0x24] & 0x1f) << 16 |
-		(o[0x22] & 0x1fU) | (u32)(o[0x25] & 0x1f) << 24);
-	T32_FWR(w, *n, 0x13070, (u32)(o[0x27] & 0x1f) << 8 | (u32)(o[0x28] & 0x1f) << 16 |
-		(o[0x26] & 0x1fU) | (u32)(o[0x29] & 0x1f) << 24);
-	T32_FWR(w, *n, 0x13074, (u32)o[0x2a] << 1);
-	T32_FWR(w, *n, 0x13078, t32_front_le32(o + 0x2b));
-	T32_FWR(w, *n, 0x1307c, t32_front_le32(o + 0x2f));
-	T32_FWR(w, *n, 0x13080, t32_front_le32(o + 0x33));
+	t32_sdns_put_regs(ctx->sec, ctx->param, w, n);
 }
 
 static inline void t32_sdns_reg_trig(u8 ch, struct t32_front_write *w, unsigned int *n)
