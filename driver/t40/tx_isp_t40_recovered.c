@@ -34050,137 +34050,55 @@ isp_vic_interrupt_service_routine0xc84:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005e08 origin=fragment_seed original=ispvic_frame_get_raw */
+/* OEM ispvic_frame_get_raw (b311092b 0x5e98, openimp #539): capture one raw frame of a sensor into the caller's
+ * buffer through the VIC MDMA channel.  req: +0 buffer bus address, +12 width, +16 height, +20 bits per pixel (8 or
+ * 16), +22 sensor index (u16).  The request must match the sensor size (VIC +276 / +280 + 96 * index).  The buffer
+ * is handed to the device (dma sync, DMA_FROM_DEVICE), then the MDMA registers of the sensor's page (index << 16) are
+ * written: 776 = 1, 772 = width << 16 | height, 784 / 788 = line stride, 792 = buffer, 768 = start; the frame-done
+ * interrupt completes VIC +672 (300 jiffies). */
 int64_t ispvic_frame_get_raw(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    const uintptr_t vic = a0, req = a1;
+    const uint32_t index = *(uint16_t *)(req + 22);
+    const uint32_t height = *(uint32_t *)(req + 16);
+    const uint32_t width = *(uint32_t *)(req + 12);
+    const uint32_t *const sensor = (const uint32_t *)(vic + 96 * index + 276);   /* {width, height} */
+    uint32_t stride, bytes, mode, page;
 
-    s2 = *(uint16_t *)((char *)a1 + 22);
-    v0 = 96;
-    a3 = *(uint32_t *)((char *)a1 + 16);
-    v1 = (uintptr_t)s2 * (uintptr_t)v0;
-    s1 = *(uint32_t *)((char *)a1 + 12);
-    v0 = v1 + a0;
-    a2 = *(uint32_t *)((char *)v0 + 280);
-
-    v0 = *(uint32_t *)((char *)(v0) + 276);
-    if (LIFT_LIKELY(a2 == a3)) {
-
-        v1 = 8;
-        if (v0 == s1) { goto ispvic_frame_get_raw0x70; }
-
+    if (sensor[1] != height || sensor[0] != width) {
+        ({ __asm__ volatile("" : : "r"((uintptr_t)(&LC78))); isp_printf(1, t40_1146_27, (uintptr_t)width, (uintptr_t)height, (uintptr_t)sensor[0], (uintptr_t)sensor[1]); });
+        return (int64_t)-1;
     }
-    ;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC78))); isp_printf(1, t40_1146_27, (uintptr_t)s1, (uintptr_t)a3, (uintptr_t)v0, (uintptr_t)a2); });
-
-    v0 = -1;
-    goto ispvic_frame_get_raw0xb8;
-
-ispvic_frame_get_raw0x70:
-    v0 = *(uint8_t *)((char *)a1 + 20);
-
-    s0 = a0;
-    if (v0 != v1) { goto ispvic_frame_get_raw0xd4; }
-
-    a2 = (uintptr_t)a2 * (uintptr_t)s1;
-    s3 = 1;
-
-ispvic_frame_get_raw0x84:
-    a1 = *(uint32_t *)((char *)a1 + 0);
-    v0 = (uintptr_t *)&mips_dma_map_ops;
-    v0 = *(uint32_t *)((char *)&mips_dma_map_ops + 0);
-    *(uint32_t *)((char *)s0 + 664) = a1;
-    v0 = *(uint32_t *)((char *)v0 + 36);
-
-    a3 = 2;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        /* asm: 5ea8:	0040f809 	jalr	v0 */
-        /* asm: 5eac:	00002025 	move	a0,zero */
-
+    if (*(uint8_t *)(req + 20) == 8) {
+        stride = width;
+        bytes = sensor[1] * stride;
+        mode = 1;
+    } else if (*(uint8_t *)(req + 20) == 16) {
+        stride = width << 1;
+        bytes = sensor[1] * stride;
+        mode = 0;
+    } else {
+        stride = 0;
+        bytes = 0;
+        mode = 0;
     }
-    v0 = *(uint32_t *)((char *)s0 + 664);
-
-    int _bc_v0_13 = v0 != 0;
-    v0 = (uintptr_t)s2 << 16;
-    if (_bc_v0_13) { goto ispvic_frame_get_raw0xfc; }
-
-ispvic_frame_get_raw0xb4:
-    v0 = 0;
-
-ispvic_frame_get_raw0xb8:
-    return (int64_t)v0;
-
-ispvic_frame_get_raw0xd4:
-    v1 = 16;
-
-    if (v0 != v1) { goto ispvic_frame_get_raw0xf0; }
-
-    s1 = (uintptr_t)s1 << 1;
-    a2 = (uintptr_t)a2 * (uintptr_t)s1;
-
-ispvic_frame_get_raw0xe8:
-    s3 = 0;
-    goto ispvic_frame_get_raw0x84;
-
-ispvic_frame_get_raw0xf0:
-    s1 = 0;
-
-    a2 = 0;
-    goto ispvic_frame_get_raw0xe8;
-
-ispvic_frame_get_raw0xfc:
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = v0 + 776;
-    a0 = a0 + (uintptr_t)v1;
-    v1 = 1;
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    a1 = (uint32_t *)&vic_mdma_ch0_sub_get_num;
-    a0 = (uint32_t *)&vic_mdma_bypass_onoff;
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch0_sub_get_num)) = v1;
-    *(uint32_t *)((char *)((char *)&vic_mdma_bypass_onoff)) = v1;
-    v1 = 96;
-    a0 = (uintptr_t)s2 * (uintptr_t)v1;
-    a2 = v0 + 772;
-    s2 = a0 + (uintptr_t)s0;
-    a0 = *(uint32_t *)((char *)s2 + 276);
-    v1 = *(uint32_t *)((char *)s2 + 280);
-    a0 = a0 << 16;
-    a0 = a0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v1 = (uintptr_t)v1 + (uintptr_t)a2;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 784;
-    a2 = v0 + 792;
-    v1 = v1 + a0;
-    *(uint32_t *)((char *)v1 + 0) = s1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 788;
-    v0 = v0 + 768;
-    v1 = v1 + a0;
-    *(uint32_t *)((char *)v1 + 0) = s1;
-
-    *(uint32_t *)((char *)((*(uint32_t *)((char *)((uintptr_t)s0) + 232)) + (uintptr_t)a2) + 0) = (*(uint32_t *)((char *)((uintptr_t)s0) + 664));
-    *(uint32_t *)((char *)((*(uint32_t *)((char *)((uintptr_t)s0) + 232)) + (uintptr_t)v0) + 0) = (((*(uint32_t *)((char *)(uintptr_t)&vic_mdma_ch0_sub_get_num)) << 16) | (2147483648 + 32) | (uintptr_t)s3);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_wait_for_completion_timeout)((uintptr_t)s0 + 672, 300);
-
-    a1 = (uint32_t *)&LC79;
-    if (v0 != 0) { goto ispvic_frame_get_raw0xb4; }
-
-    { __asm__ volatile("" : : "r"(&LC79)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_23); }
-
-    v0 = -1;
-    goto ispvic_frame_get_raw0xb8;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    *(uint32_t *)(vic + 664) = *(uint32_t *)req;
+    dma_sync_single_for_device(NULL, *(uint32_t *)req, bytes, DMA_FROM_DEVICE);
+    if (*(uint32_t *)(vic + 664) == 0)
+        return 0;
+    page = index << 16;
+    *(uint32_t *)(*(uint32_t *)(vic + 232) + page + 776) = 1;
+    vic_mdma_ch0_sub_get_num = 1;
+    vic_mdma_bypass_onoff = 1;
+    *(uint32_t *)(*(uint32_t *)(vic + 232) + page + 772) = sensor[0] << 16 | sensor[1];
+    *(uint32_t *)(*(uint32_t *)(vic + 232) + page + 784) = stride;
+    *(uint32_t *)(*(uint32_t *)(vic + 232) + page + 788) = stride;
+    *(uint32_t *)(*(uint32_t *)(vic + 232) + page + 792) = *(uint32_t *)(vic + 664);
+    *(uint32_t *)(*(uint32_t *)(vic + 232) + page + 768) = (uint32_t)vic_mdma_ch0_sub_get_num << 16 | 0x80000020 | mode;
+    if (private_wait_for_completion_timeout(vic + 672, 300) != 0)
+        return 0;
+    { __asm__ volatile("" : : "r"(&LC79)); isp_printf(1, t40_pf_23); }
+    return (int64_t)-1;
 }
 
 /* Extended-subdevice view used by the VIC sensor-event dispatch: the private
@@ -35522,125 +35440,44 @@ int32_t subdev_sensor_ops_release_all_sensor(void *sd)
 	return -22;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000007428 origin=fragment_seed original=tx_isp_vin_slake_subdev */
+/* OEM tx_isp_vin_slake_subdev (b311092b 0x74b8, openimp #539): drop one user of the video-in subdev (count +324).
+ * With the last user gone each of the three inputs (state words +312..+320, sensor pointers +284..+292) is taken
+ * down one step at a time: streaming (4) -> stream off, initialised (3) -> deinit, sensor selected -> deselect,
+ * each with the request block {0, input}; then, under the mutex +296, the sensor list (+276) is released and
+ * state 2 becomes 1.  +328 is set to 1 in every case. */
 int32_t tx_isp_vin_slake_subdev(uintptr_t sd)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t *a1 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t *const users = (uint32_t *)(sd + 324);
+    uint32_t *const state = (uint32_t *)(sd + 312);
+    uint32_t request[2];
+    uint32_t input;
 
-    v0 = *(uint32_t *)((char *)sd + 324);	/* counter at +324 */
-
-    s0 = sd;
-    if (v0 != 0) {
-        v0 = v0 - 1;
-        *(uint32_t *)((char *)sd + 324) = v0;
+    if (*users != 0)
+        *users = *users - 1;
+    if (*users == 0) {
+        for (input = 0; input != 3; input++) {
+            request[1] = input;
+            request[0] = 0;
+            if (state[input] == 4)
+                vin_s_stream((void *)sd, (int32_t *)request);
+            if (state[input] == 3)
+                tx_isp_vin_init(sd, (uintptr_t)request);
+            if (*(uint32_t *)(sd + 284 + 4 * input) != 0) {
+                request[1] = input;
+                request[0] = 0;
+                subdev_sensor_ops_set_input((void *)sd, (int32_t *)request);
+            }
+        }
+        private_mutex_lock((struct mutex *)(sd + 296));
+        if (*(uint32_t *)(sd + 276) != sd + 276)
+            subdev_sensor_ops_release_all_sensor((void *)sd);
+        for (input = 0; input != 3; input++) {
+            if (state[input] == 2)
+                state[input] = 1;
+        }
+        private_mutex_unlock((struct mutex *)(sd + 296));
     }
-
-    v0 = *(uint32_t *)((char *)s0 + 324);
-
-    s3 = 0;
-    if (v0 == 0) {	/* counter at +324 is 0 */
-
-    s4 = 0;
-    s2 = s0 + 312;
-    s1 = 0;
-    s3 = s3 + 25684;
-    s4 = s4 + 26224;
-
-    do {	/* for each of the 3 vins; s1 = index, s2 = its state word */
-    v1 = *(uint32_t *)((char *)s2 + 0);
-    v0 = 4;
-
-    local_10 = 0;
-    if (v1 == v0) {	/* state word == 4 */
-        uint32_t __vin_arg[2] = { 0, (uint32_t)(uintptr_t)s1 }; /* #193: OEM local_28 = 0, local_24 = index: two adjacent words, the lift kept them as separate scalars */
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)vin_s_stream)(s0, (uintptr_t)__vin_arg);
-    }
-    v1 = *(uint32_t *)((char *)s2 + 0);
-    v0 = 3;
-
-    a1 = (uint32_t *)&local_10;
-    if (v1 == v0) {	/* state word == 3 */
-        uint32_t __vin_arg[2] = { 0, (uint32_t)(uintptr_t)s1 };
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_vin_init)(s0, (uintptr_t)__vin_arg); /* jalr target resolved by relocation; #193: OEM 0x17e48 tx_isp_vin_init(param_1, &local_28) */
-    }
-    v0 = *(uint32_t *)((char *)s2 + -28);
-
-    a1 = (uint32_t *)&local_10;
-    if (LIFT_LIKELY(v0 != 0)) {
-        uint32_t __vin_arg[2] = { 0, (uint32_t)(uintptr_t)s1 };
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_sensor_ops_set_input)(s0, (uintptr_t)__vin_arg); /* jalr target resolved by relocation; #193: OEM subdev_sensor_ops_set_input(param_1, &local_28) */
-    }
-    s1 = s1 + 1;
-    v0 = 3;
-
-    s2 = s2 + 4;
-    } while (s1 != v0);
-
-    s1 = s0 + 296;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(s0 + 296);
-
-    v1 = *(uint32_t *)((char *)s0 + 276);
-    v0 = s0 + 276;
-
-    int _bc_v1_21 = v1 == v0;
-    v0 = 0;
-    if (!_bc_v1_21) {	/* list head at +276 is not self-linked */
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)subdev_sensor_ops_release_all_sensor)(s0);
-    }
-
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    v0 = 2;
-
-    int _bc_v1_24 = v1 != v0;
-    v0 = 1;
-    if (!_bc_v1_24) {	/* state 2 -> 1 */
-        *(uint32_t *)((char *)s0 + 312) = v0;
-    }
-    v1 = *(uint32_t *)((char *)s0 + 316);
-    v0 = 2;
-
-    int _bc_v1_27 = v1 != v0;
-    v0 = 1;
-    if (!_bc_v1_27) {
-        *(uint32_t *)((char *)s0 + 316) = v0;
-    }
-    v1 = *(uint32_t *)((char *)s0 + 320);
-    v0 = 2;
-
-    int _bc_v1_30 = v1 != v0;
-    v0 = (uintptr_t *)&private_mutex_unlock;
-    if (!_bc_v1_30) {
-        v0 = 1;
-        *(uint32_t *)((char *)s0 + 320) = v0;
-        v0 = (uintptr_t *)&private_mutex_unlock;
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s1);
-
-    }
-
-    v0 = 1;
-
-    *(uint32_t *)((char *)s0 + 328) = v0;
-    s4 = local_2c;
-    s3 = local_28;
-    s2 = local_24;
-    s1 = local_20;
-    s0 = local_1c;
-    v0 = 0;
-
+    *(uint32_t *)(sd + 328) = 1;
     return 0;
 }
 
@@ -71758,152 +71595,60 @@ int isp_fw_process(void *data)
     }
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000076170 origin=fragment_seed original=ispcore_frame_channel_streamoff */
+/* OEM ispcore_frame_channel_streamoff (b311092b 0x76200, openimp #539): stream-off of one frame channel pad.
+ * pad: +0 subdev (core device at +268), +7 pad state, +32 channel block (lock +164, channel number +112, stop
+ * argument +116, frame source index +120, state +124).  A channel in bypass (core byte 1332 + 4 * channel) only runs
+ * its stream-off callback slot {fn core + 1008 + 48 * channel, ctx + 4}: fn(ctx, channel, 0), and clears the flag
+ * word.  Else a streaming channel (pad state 4 and channel state 4) is stopped (main: channels 0..2, second sensor:
+ * 3..5), both states go to 3, the first 112 bytes of the channel block and five counters are cleared.
+ * Like the stock code this reads channel + 120 before any check and only leaves with -EINVAL when the core device
+ * AND the channel block are missing. */
 int64_t ispcore_frame_channel_streamoff(uintptr_t a0)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x52, 0);
-    uint32_t *local_10 = 0;
-    uintptr_t a1 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    const uintptr_t pad = a0;
+    const uintptr_t sd = *(uint32_t *)pad;
+    uintptr_t core = 0, chan, slot, frame;
+    uint32_t flags = 0;
+    uint32_t source, ch, state;
+    int32_t ret;
 
-    v0 = *(uint32_t *)((char *)a0 + 0);
-
-    s1 = 0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v1 = v0 < -4095;
-
-        if (v1 == 0) { goto ispcore_frame_channel_streamoff0x40; }
-
-        s1 = *(uint32_t *)((char *)v0 + 268);
-
+    if (sd != 0 && sd < (uintptr_t)-4095)
+        core = *(uint32_t *)(sd + 268);
+    chan = *(uint32_t *)(pad + 32);
+    source = *(uint32_t *)(chan + 120);
+    if ((core == 0 || core >= (uintptr_t)-4095) && (chan == 0 || chan >= (uintptr_t)-4095))
+        return (int64_t)(uint32_t)-EINVAL;
+    ch = *(uint32_t *)(chan + 112);
+    if (*(uint8_t *)(core + 1332 + 4 * ch) != 0) {
+        slot = core + 48 * ch;
+        ret = 0;
+        if (*(uint32_t *)(slot + 1008) != 0)
+            ret = ((int32_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)*(uint32_t *)(slot + 1008))(*(uint32_t *)(slot + 1012), ch, 0);
+        memset((void *)(core + 1332 + 4 * *(uint32_t *)(chan + 112)), 0, 4);
+        return (int64_t)(uint32_t)ret;
     }
-ispcore_frame_channel_streamoff0x40:
-    s0 = *(uint32_t *)((char *)a0 + 32);
-    local_10 = 0;
-
-    s4 = *(uint32_t *)((char *)(s0) + 120);
-    if (LIFT_LIKELY(s1 != 0)) {
-
-        v0 = s1 < -4095;
-
-        if (v0 != 0) { goto ispcore_frame_channel_streamoff0x70; }
-
-    }
-    s2 = -22;
-    if (s0 == 0) { goto ispcore_frame_channel_streamoff0xd8; }
-
-    v0 = s0 < -4095;
-
-    if (v0 == 0) { goto ispcore_frame_channel_streamoff0xdc; }
-
-ispcore_frame_channel_streamoff0x70:
-    a1 = *(uint32_t *)((char *)s0 + 112);
-    v0 = a1 + 332;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s1 + (uintptr_t)v0;
-    v0 = *(uint8_t *)((char *)v0 + 4);
-
-    s3 = a0;
-    if (v0 == 0) { goto ispcore_frame_channel_streamoff0x104; }
-
-    v0 = 48;
-    v1 = (uintptr_t)a1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s1;
-
-    v1 = *(uint32_t *)((char *)v0 + 1008);
-
-    s2 = 0;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        /* #199: OEM 0x76c38 jalr v1: per-channel stream-off callback slot {fn 1008, ctx 1012}: fn(ctx, channel, 0) */
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v1)(*(uint32_t *)((char *)(v0) + 1012), a1, 0);
-
-        s2 = v0;
-
-    }
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)((uintptr_t)s1 + (((*(uint32_t *)((char *)((uintptr_t)s0) + 112)) + 333) << 2)), 0, 4);
-
-ispcore_frame_channel_streamoff0xd8:
-    v0 = s2;   /* #199: OEM 0x76c6c move v0,s2 (callback result / 0); the lift returned the memset result */
-    return (int64_t)v0;
-
-ispcore_frame_channel_streamoff0xdc:
-    v0 = s2;
-
-    return (int64_t)v0;
-
-ispcore_frame_channel_streamoff0x104:
-    s6 = *(uint8_t *)((char *)a0 + 7);
-    v0 = 4;
-
-    s2 = 0;
-    if (s6 != v0) { goto ispcore_frame_channel_streamoff0xd8; }
-
-    s5 = (uintptr_t)s0 + 164;  /* #agg51: byte (OEM addiu s5,s0,164) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)((uintptr_t)s0 + 164, &local_10); /* #agg51: byte offset, the channel lock of tx_isp_core_probe */
-
-    v1 = *(uint32_t *)((char *)s0 + 124);
-    v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    a1 = local_10;
-
-    a0 = s5;
-    if (LIFT_LIKELY(v1 != s6)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, (uintptr_t)a1); /* #agg51: OEM 0x75814 a1 = saved flags (the lift dropped it) */
-
-        goto ispcore_frame_channel_streamoff0xdc;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, (uintptr_t)a1); /* #agg51: OEM 0x75814 a1 = saved flags (the lift dropped it) */
-
-    v0 = *(uint32_t *)((char *)s0 + 112);
-    v1 = v0 < 3;
-
-    v0 = v0 < 6;
-    if (v1 == 0) { goto ispcore_frame_channel_streamoff0x1d0; }
-
-    a0 = *(uint32_t *)((char *)s0 + 116);
-    v0 = (uintptr_t *)&tisp_channel_main_stop;
-
-ispcore_frame_channel_streamoff0x178:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_channel_main_stop)(a0);
-
-ispcore_frame_channel_streamoff0x180:
-    s4 = ((uintptr_t)s4 * 96) + (uintptr_t)s1;
-    s2 = *(uint32_t *)((char *)(s4) + 368);
-    *(uint32_t *)((char *)s0 + 124) = 3;
-    *(uint8_t *)((char *)s3 + 7) = 3;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)s0, 0, 112);
-
-    *(uint32_t *)((char *)s2 + 160) = 0;
-    *(uint32_t *)((char *)s2 + 176) = 0;
-    *(uint32_t *)((char *)s1 + 732) = 0;
-    *(uint32_t *)((char *)s1 + 736) = 0;
-    *(uint32_t *)((char *)s1 + 740) = 0;
-
-    s2 = 0;
-    goto ispcore_frame_channel_streamoff0xd8;
-
-ispcore_frame_channel_streamoff0x1d0:
-    int _bc_v0_39 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_channel_sec_stop;
-    if (_bc_v0_39) { goto ispcore_frame_channel_streamoff0x180; }
-
-    a0 = *(uint32_t *)((char *)s0 + 116);
-
-    v0 = (uintptr_t *)&tisp_channel_sec_stop;
-    goto ispcore_frame_channel_streamoff0x178;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (*(uint8_t *)(pad + 7) != 4)
+        return 0;
+    __private_spin_lock_irqsave(chan + 164, (uintptr_t)&flags);
+    state = *(uint32_t *)(chan + 124);
+    private_spin_unlock_irqrestore(chan + 164, flags);
+    if (state != 4)
+        return 0;
+    if ((int32_t)*(uint32_t *)(chan + 112) < 3)
+        tisp_channel_main_stop(*(uint32_t *)(chan + 116));
+    else if ((int32_t)*(uint32_t *)(chan + 112) < 6)
+        tisp_channel_sec_stop(*(uint32_t *)(chan + 116));
+    frame = *(uint32_t *)(core + 96 * source + 368);
+    *(uint32_t *)(chan + 124) = 3;
+    *(uint8_t *)(pad + 7) = 3;
+    memset((void *)chan, 0, 112);
+    *(uint32_t *)(frame + 160) = 0;
+    *(uint32_t *)(frame + 176) = 0;
+    *(uint32_t *)(core + 732) = 0;
+    *(uint32_t *)(core + 736) = 0;
+    *(uint32_t *)(core + 740) = 0;
+    return 0;
 }
 
 /*
