@@ -16,6 +16,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   first `thingino-out/*/host/bin/mipsel-linux-objdump`. Harness fault only, no driver change.
 - Guard `check_fixed_toolchain_1764.sh --mutate` (in `make check`): no tools/tests file may name a fixed thingino-out
   build dir; the old line as mutant is caught.
+
+## 2026-12-22: tests: T41 noinline oracle object links tx_isp_t41_math.o (openimp #1764)
+- `t41_ae_init_1709_check` (oracle_t41_ae_limits_539r, 363/400 mismatches at state+8684/8692/8696) and
+  `t41_delift_539x_check` (oracle_t41_ae_scene_539x, 517/800) were red in the integ-1222p batch, the first batch in which
+  `t41_recovered_o.sh` (#1717) built the T41 objects so these oracles ran instead of SKIPping. Cause: the `--noinline`
+  object held only tx_isp_t41_recovered.o; `fix_point_div_32`, `fix_point_mult2_32`, `tisp_log2_*` were undefined and ran
+  as empty Unicorn stubs, while both checks require recovered.o + tx_isp_t41_math.o (ld -r). With the math object linked
+  both oracles report 0 mismatches on the batch head. Harness fault, no driver change.
+- `t41_recovered_o.sh --noinline` now compiles tx_isp_t41_math.c with the same flags and links it; it refuses an object
+  that still has undefined `fix_point_*` / `tisp_log2_*` (the old object has 7, the new 0).
+
 ## 2026-12-22: T31 frame-done GPIO step returns with the stream off like the vendor (openimp #1717)
 
 - Cross-SoC check of #1710. T31 had the GPIO ioctls and the live frame-done call since #408, but

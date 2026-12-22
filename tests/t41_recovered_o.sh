@@ -23,4 +23,18 @@ L=$(echo "$FIRST" | sed -e 's/^cmd_[^:]*:= //' -e 's# -Wp,-MD,[^ ]*##' -e 's# -c
 KDIR=${T41_KDIR:-$(echo "$L" | grep -o '/[^ ]*/build/linux-[^/ ]*' | head -1)}
 [ -d "$KDIR" ] || { echo "t41_recovered_o: kernel tree $KDIR not found (set T41_KDIR)" >&2; exit 2; }
 cd "$KDIR"
-eval "$L $NOINL -w -iquote '$REPO/driver/t41' -c -o '$OUT' '${SRC:-$REPO/driver/t41/tx_isp_t41_recovered.c}'"
+if [ -z "$NOINL" ]; then
+	eval "$L $NOINL -w -iquote '$REPO/driver/t41' -c -o '$OUT' '${SRC:-$REPO/driver/t41/tx_isp_t41_recovered.c}'"
+	exit 0
+fi
+# --noinline: link tx_isp_t41_math.o in (ld -r) like the T41 module does: the fix_point_* helpers then run as real code;
+# without it they were empty stubs and the AE oracles (t41_ae_init_1709, t41_delift_539x) compared garbage (#1764)
+TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+eval "$L $NOINL -w -iquote '$REPO/driver/t41' -c -o '$TMPD/rec.o' '${SRC:-$REPO/driver/t41/tx_isp_t41_recovered.c}'"
+eval "$L $NOINL -w -iquote '$REPO/driver/t41' -c -o '$TMPD/math.o' '$REPO/driver/t41/tx_isp_t41_math.c'"
+CC1=$(echo "$L" | awk '{print $1}')
+"${CC1%gcc}ld" -r -o "$OUT" "$TMPD/rec.o" "$TMPD/math.o"
+# guard (#1764): no fix_point_* / tisp_log2_* helper may stay undefined in the noinline object
+if "${CC1%gcc}nm" -u "$OUT" | grep -qE ' (fix_point_|tisp_log2_)'; then
+	echo "t41_recovered_o: $OUT still has undefined math helpers (tx_isp_t41_math.o not linked)" >&2; rm -f "$OUT"; exit 1
+fi
