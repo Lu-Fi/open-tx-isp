@@ -471,6 +471,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: T23 dead code: unused lifted copy of tisp_s_sdns_ratio removed (openimp #539)
 - `regtrace_t23_recovered_sdns_ratio` (vendor `tisp_s_sdns_ratio` @0x3f8b8, 1117 machine-lifted lines, `__attribute__((unused))`, no caller in the default, all-options or bring-up build) is deleted from `driver/t23/tx_isp_t23_core.c`; its line leaves `tests/t23_lost_words_baseline.txt`. Proof: `tx_isp_t23_core.o` is byte-identical before and after (904 functions SAME). The live `tisp_s_sdns_ratio` is unchanged. Restore: `git show aeb35032a:driver/t23/tx_isp_t23_core.c`.
 
+## 2026-12-22: T41 AF/BCSH/CCM/CDNS/MDNS/SDNS/YDNS/YSP register their PM hooks like stock (openimp #1568)
+- Stock tisp_<b>_init tails store get_regsize / suspend / resume in tpm_cb (bytes: mdns 144, af 156, ydns 168,
+  cdns 180, sdns 192, ysp 204, bcsh 216, ccm 240); ours stored none, so suspend/resume skipped these blocks.
+  New readable get_regsize for all eight (stock counts 72/29/8/20/173/102/19/100) and suspend for ccm, cdns,
+  mdns, sdns, ysp (stock register ranges); resumes rewritten readable: af 0x1a000, ccm 0xb000, cdns 0x1c004,
+  sdns 0x14054, ysp 0x13080 = 1; ydns now writes its trigger ((ch + 256) << 8) + 4 like stock (the lifted hook
+  was empty); mdns writes ((ch + 30) << 11) + 8 directly (stock unguarded tisp_mdns_start). AF registers only
+  when the block runs (t41_af start path: its resume re-enables AF). Stock quirk kept: ysp counts 100 registers
+  but saves 99, so the list ends with one zero pair (stock prints the size mismatch too).
+  Proof: `t41_pm_hooks_1568_check` (27 hook oracles vs stock, 0 mismatches; 4 binary + 8 source mutants killed);
+  `t41_deinit_1456_check` still vendor-equal.
+
 ## 2026-12-22: T41 CLM registers its PM hooks like stock (openimp #1568)
 - Stock `tisp_clm_init` (tx-isp-t41.ko 0x65134..0x6515c) stores get_regsize / suspend / resume in tpm_cb entry 19
   (bytes 228..236); ours registered none, so `tisp_suspend_all` / `tisp_resume_all` skipped the CLM block (10

@@ -13,7 +13,15 @@ d=${1:-$H/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t41]" >&2; exit 2; }
 # block  tpm_cb byte offset (vendor sw of tisp_<b>_pm_get_regsize)  register count (vendor get_regsize addiu)
-HOOKS='clm 228 10'
+HOOKS='af 156 72
+bcsh 216 29
+ccm 240 8
+cdns 180 20
+mdns 144 173
+sdns 192 102
+ydns 168 19
+ysp 204 100
+clm 228 10'
 fn() { awk -v h="$2" 'index($0, h) == 1 && !/;$/ {p=1} p{print} p&&/^}/{exit}' "$1"; }
 check() {
 	echo "$HOOKS" | while read -r b off n; do
@@ -32,7 +40,11 @@ if [ $mut = 1 ]; then
 	for m in 's/    T41_PM_HOOKS(228, clm);//' \
 		's/    T41_PM_HOOKS(228, clm);/    T41_PM_HOOKS(232, clm);/' \
 		'/^int32_t tisp_clm_pm_get_regsize(/,/^}/s/\*regsize += 10;/*regsize += 11;/' \
-		's/	e_\[2\] = (uint32_t)(uintptr_t)tisp_##b##_pm_resume;/	e_[2] = 0;/'; do
+		's/	e_\[2\] = (uint32_t)(uintptr_t)tisp_##b##_pm_resume;/	e_[2] = 0;/' \
+		's/        T41_PM_HOOKS(156, af);//' \
+		's/    T41_PM_HOOKS(204, ysp);/    T41_PM_HOOKS(208, ysp);/' \
+		'/^int32_t tisp_ysp_pm_get_regsize(/,/^}/s/\*regsize += 100;/*regsize += 99;/' \
+		's/    T41_PM_HOOKS(144, mdns);//'; do
 		sed "$m" "$f" > "$tmp/tx_isp_t41_recovered.c"
 		cmp -s "$f" "$tmp/tx_isp_t41_recovered.c" && { echo "check_t41_pm_hooks_1568: mutation did not apply: $m"; rm -rf "$tmp"; exit 1; }
 		if check "$tmp/tx_isp_t41_recovered.c" >/dev/null; then echo "check_t41_pm_hooks_1568: mutation not detected: $m"; rm -rf "$tmp"; exit 1; fi

@@ -5077,6 +5077,7 @@ int32_t tisp_ae_set_converge_step(struct t41_ae_bank **bank_slot,
                                   const struct t41_ae_converge_steps *steps);
 int32_t tisp_ae_api_get_fps(uint32_t channel, uint32_t *fps);
 int32_t tisp_af_pm_resume(void);
+int32_t tisp_af_pm_get_regsize(uint32_t unused, uint32_t *regsize);
 int32_t tisp_af_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t* tisp_af_malloc_cfg(uint32_t a0);
 int32_t system_reg_write_af(uint32_t block, uint32_t unused1, uint32_t unused2,
@@ -5310,6 +5311,8 @@ int32_t tisp_adr_param_array_get(uint32_t channel, void *out_buf,
 int32_t tisp_mdns_reg_cfg(uint32_t a0);
 int32_t tisp_mdns_start(uint32_t channel);
 int32_t tisp_mdns_pm_resume(uint32_t channel);
+int32_t tisp_mdns_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_mdns_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
 int32_t tisp_mdns_reg_trig(uint32_t channel);
 int32_t tisp_mdns_intp(uint32_t a0, uint32_t a1);
 int32_t tisp_mdns_wdr_en(int32_t channel, int32_t enable);
@@ -5326,6 +5329,7 @@ int tisp_mdns_addr_free(uint32_t a0);
 int32_t tisp_ydns_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_ydns_reg_cfg(uint32_t a0);
 int32_t tisp_ydns_pm_resume(uint32_t channel);
+int32_t tisp_ydns_pm_get_regsize(uint32_t unused, uint32_t *regsize);
 int32_t tisp_ydns_intp(uint32_t a0, uint32_t a1);
 int32_t tisp_ydns_all_reg_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_ydns_par_refresh(uint32_t a0, uint32_t a1);
@@ -5334,6 +5338,8 @@ int32_t tisp_ydns_init(uint32_t vinum);
 int32_t tisp_ydns_deinit(uint32_t a0);
 int32_t tisp_ydns_dn_params_refresh(uint32_t vinum);
 int32_t tisp_cdns_pm_resume(void);
+int32_t tisp_cdns_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_cdns_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
 int64_t tisp_cdns_reg_cfg(uint32_t a0);
 int32_t tisp_cdns_reg_trig(uint32_t channel);
 int32_t tisp_cdns_intp(uint32_t a0, uint32_t a1);
@@ -5344,6 +5350,8 @@ int32_t tisp_cdns_init(uint32_t vinum);
 int32_t tisp_cdns_deinit(uint32_t vinum);
 int32_t tisp_cdns_dn_params_refresh(uint32_t vinum);
 int32_t tisp_sdns_pm_resume(void);
+int32_t tisp_sdns_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_sdns_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
 int32_t tisp_sdns_noref_reg_cfg(uint32_t a0);
 int32_t tisp_sdns_ref_reg_cfg(uint32_t a0);
 int32_t tisp_sdns_intp(uint32_t a0, uint32_t a1);
@@ -5355,6 +5363,8 @@ int32_t tisp_sdns_init(uint32_t channel);
 int32_t tisp_sdns_deinit(uint32_t a0);
 int32_t tisp_sdns_dn_params_refresh(uint32_t vinum);
 int32_t tisp_ysp_pm_resume(void);
+int32_t tisp_ysp_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_ysp_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
 int32_t tisp_ysp_noref_reg_cfg(uint32_t a0);
 int32_t tisp_ysp_ref_reg_cfg(uint32_t a0);
 int32_t tisp_ysp_reg_trig(void);
@@ -5368,6 +5378,7 @@ int tisp_ysp_deinit(int arg1);
 int32_t tisp_ysp_dn_params_refresh(uint32_t vinum);
 int32_t tisp_ysp_sharpness_set(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_pm_resume(void);
+int32_t tisp_bcsh_pm_get_regsize(uint32_t unused, uint32_t *regsize);
 int32_t tisp_bcsh_pm_suspend(uint32_t a0, uintptr_t a1);
 struct t41_bcsh_param_slot;
 uint32_t tisp_bcsh_itp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
@@ -5436,6 +5447,8 @@ int32_t tisp_clm_dn_params_refresh(uint32_t a0);
 int32_t tisp_clm_init(uint32_t channel);
 int32_t tisp_clm_deinit(uint32_t a0);
 int32_t tisp_ccm_pm_resume(void);
+int32_t tisp_ccm_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_ccm_pm_suspend(uint32_t unused, uintptr_t cursor_addr);
 int64_t tisp_ccm_matrix_trans_by_sat(uint32_t a0);
 int32_t tisp_ccm_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_ccm_ct_update(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -30679,13 +30692,8 @@ int32_t tisp_ae_api_get_fps(uint32_t channel, uint32_t *fps)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ce34 origin=fragment_seed original=tisp_af_pm_resume */
 int32_t tisp_af_pm_resume(void)
 {
-    uintptr_t *ret = 0;
-
-    ret = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 | 40960, 1);
-
-    ret = 0;
-
-    return 0;
+	system_reg_write(0x1a000, 1);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ce64 origin=fragment_seed original=tisp_af_pm_suspend */
@@ -30816,6 +30824,13 @@ struct t41_af_workspace {
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e150 origin=fragment_seed original=tisp_af_calc_process */
 /* AF statistics callback: run the channel's AF algorithm; its result is unused. */
+/* AF PM hooks (openimp #1568): stock tisp_af_pm_get_regsize adds 72, tpm_cb entry at byte 156 */
+int32_t tisp_af_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 72;
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e178 origin=fragment_seed original=tisp_af_init */
 int32_t tisp_af_init(uint32_t ch, uintptr_t win)
 {
@@ -30863,8 +30878,11 @@ int32_t tisp_af_init(uint32_t ch, uintptr_t win)
      * re-translated tisp_af_set_hardware_param / IRQ / algorithm in
      * tx_isp_t41_af.h.  Default: keep the block off and its IRQ masked.
      */
-    if (!t41_af_start(ch, info))
+    if (!t41_af_start(ch, info)) {
+        /* stock: PM hooks at tpm_cb+156 (their resume re-enables AF: registered only when AF runs) */
+        T41_PM_HOOKS(156, af);
         return 0;
+    }
     system_reg_write(0x1a000, 0);
     t41_note(
            "t41: af-init safe disabled channel=%u %ux%u\n",
@@ -36943,13 +36961,14 @@ int32_t tisp_mdns_start(uint32_t channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000557f8 origin=fragment_seed original=tisp_mdns_pm_resume */
-/* PM resume hook: re-arm the MDNS start trigger for the channel.  The OEM
- * wrapper discards tisp_mdns_start()'s result and always reports success. */
+/* PM resume hook: re-arm the MDNS start trigger for the channel.  Stock calls the unguarded
+ * tisp_mdns_start (0x5581c: ((channel + 30) << 11) + 8 = 1) and returns 0; written directly here
+ * because our tisp_mdns_start refuses a missing buffer, and the hook only exists after a
+ * successful tisp_mdns_init (openimp #1568). */
 int32_t tisp_mdns_pm_resume(uint32_t channel)
 {
-    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(channel);
-
-    return 0;
+	system_reg_write(((channel + 30) << 11) + 8, 1);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000055820 origin=fragment_seed original=tisp_mdns_reg_trig */
@@ -37059,6 +37078,19 @@ struct t41_mdns_info_view {
 };
 
 /* OEM: tisp_mdns_init */
+/* MDNS PM hooks (openimp #1568): stock tisp_mdns_pm_get_regsize adds 173, tpm_cb entry at byte 144 */
+int32_t tisp_mdns_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 173;
+	return 0;
+}
+
+int32_t tisp_mdns_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0xf000, 0xf2b4);
+	return 0;
+}
+
 int32_t tisp_mdns_init(uint32_t channel, uintptr_t init_addr)
 {
     const uint32_t *cfg = (const uint32_t *)(uintptr_t)init_addr;
@@ -37117,6 +37149,7 @@ int32_t tisp_mdns_init(uint32_t channel, uintptr_t init_addr)
     if (ret)
         goto fail;
     system_reg_write(0x34c, 0x20220702U);
+    T41_PM_HOOKS(144, mdns);
     return 0;
 
 fail:
@@ -37757,13 +37790,11 @@ int32_t tisp_ydns_reg_cfg(uint32_t channel)
  * trigger register.  Keep that empty stub bit-identical.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000573c0 origin=fragment_seed original=tisp_ydns_pm_resume */
-/* PM resume hook: YDNS has no persistent channel state to restore on this
- * SoC, so the OEM wrapper is an empty function returning success. */
 int32_t tisp_ydns_pm_resume(uint32_t channel)
 {
-    (void)channel;
-
-    return 0;
+	/* stock 0x573c0 calls tisp_ydns_reg_trig(channel) (0x573e4): trigger register ((channel + 256) << 8) + 4 */
+	system_reg_write(((channel + 256) << 8) + 4, 1);
+	return 0;
 }
 
 /* OEM: tisp_ydns_intp */
@@ -37829,6 +37860,13 @@ int32_t tisp_ydns_refresh(uint32_t channel, uint32_t gain_q16)
 	return t41_ydns_runtime_refresh(channel, gain_q16);
 }
 
+/* YDNS PM hooks (openimp #1568): stock tisp_ydns_pm_get_regsize adds 19, tpm_cb entry at byte 168 */
+int32_t tisp_ydns_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 19;
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000057738 origin=fragment_seed original=tisp_ydns_init */
 int32_t tisp_ydns_init(uint32_t vinum)
 {
@@ -37870,6 +37908,7 @@ int32_t tisp_ydns_init(uint32_t vinum)
 
     if (t41_top_restore_bypass(BIT(14)))
         goto fail;
+    T41_PM_HOOKS(168, ydns);
     return 0;
 
 fail:
@@ -37914,13 +37953,8 @@ int32_t tisp_ydns_dn_params_refresh(uint32_t vinum)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000057aa4 origin=fragment_seed original=tisp_cdns_pm_resume */
 int32_t tisp_cdns_pm_resume(void)
 {
-    uintptr_t *ret = 0;
-
-    ret = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 | 49156, 1);
-
-    ret = 0;
-
-    return 0;
+	system_reg_write(0x1c004, 1);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000057b88 origin=fragment_seed original=tisp_cdns_reg_cfg */
@@ -38044,6 +38078,20 @@ int32_t tisp_cdns_refresh(uint32_t channel, uint32_t gain)
                                 *(const uint32_t *)(const void *)gain_thres);
 }
 
+/* CDNS PM hooks (openimp #1568): stock tisp_cdns_pm_get_regsize adds 20, tpm_cb entry at byte 180 */
+int32_t tisp_cdns_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 20;
+	return 0;
+}
+
+int32_t tisp_cdns_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0x1c000, 0x1c004);
+	t41_pm_dump_regs(cursor_addr, 0x1c008, 0x1c054);
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000581f4 origin=fragment_seed original=tisp_cdns_init */
 int32_t tisp_cdns_init(uint32_t vinum)
 {
@@ -38086,6 +38134,7 @@ int32_t tisp_cdns_init(uint32_t vinum)
     ret = t41_top_restore_bypass(BIT(19));
     if (ret)
         goto fail;
+    T41_PM_HOOKS(180, cdns);
     return 0;
 
 fail:
@@ -38130,13 +38179,8 @@ int32_t tisp_cdns_dn_params_refresh(uint32_t vinum)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000058564 origin=fragment_seed original=tisp_sdns_pm_resume */
 int32_t tisp_sdns_pm_resume(void)
 {
-    uintptr_t *ret = 0;
-
-    ret = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 + 16468, 1);
-
-    ret = 0;
-
-    return 0;
+	system_reg_write(0x14054, 1);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000058660 origin=fragment_seed original=tisp_sdns_noref_reg_cfg */
@@ -38284,6 +38328,20 @@ struct t41_sdns_context {
     uint32_t ratio;     /* SINTER ratio, 128 = neutral */
 };
 
+/* SDNS PM hooks (openimp #1568): stock tisp_sdns_pm_get_regsize adds 102, tpm_cb entry at byte 192 */
+int32_t tisp_sdns_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 102;
+	return 0;
+}
+
+int32_t tisp_sdns_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0x14000, 0x14054);
+	t41_pm_dump_regs(cursor_addr, 0x14058, 0x1419c);
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000595a4 origin=fragment_seed original=tisp_sdns_init */
 int32_t tisp_sdns_init(uint32_t channel)
 {
@@ -38316,6 +38374,7 @@ int32_t tisp_sdns_init(uint32_t channel)
     if (tisp_sdns_refresh(channel, 0x10000U)) goto fail;
     system_reg_write(0x358, 0x20220702U);
     if (t41_top_restore_bypass(BIT(18))) goto fail;
+    T41_PM_HOOKS(192, sdns);
     return 0;
 
 fail:
@@ -38361,13 +38420,8 @@ int32_t tisp_sdns_dn_params_refresh(uint32_t vinum)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000059944 origin=fragment_seed original=tisp_ysp_pm_resume */
 int32_t tisp_ysp_pm_resume(void)
 {
-    uintptr_t *ret = 0;
-
-    ret = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 + 12416, 1);
-
-    ret = 0;
-
-    return 0;
+	system_reg_write(0x13080, 1);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000059a40 origin=fragment_seed original=tisp_ysp_noref_reg_cfg */
@@ -38511,6 +38565,21 @@ struct ysp_info_view {
 };
 
 /* OEM: tisp_ysp_init */
+/* YSP PM hooks (openimp #1568): stock tisp_ysp_pm_get_regsize adds 100, tpm_cb entry at byte 204 */
+/* stock counts 100 registers but its suspend saves 99 (0x13000..0x1307c, 0x13084..0x1318c): kept like stock */
+int32_t tisp_ysp_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 100;
+	return 0;
+}
+
+int32_t tisp_ysp_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0x13000, 0x13080);
+	t41_pm_dump_regs(cursor_addr, 0x13084, 0x13190);
+	return 0;
+}
+
 int32_t tisp_ysp_init(uint32_t channel)
 {
     struct ysp_info_view *info;
@@ -38560,6 +38629,7 @@ int32_t tisp_ysp_init(uint32_t channel)
     ret = t41_top_restore_bypass(BIT(17));
     if (ret)
         goto fail;
+    T41_PM_HOOKS(204, ysp);
     return 0;
 
 fail:
@@ -39340,6 +39410,13 @@ struct bcsh_info_view {
 };
 
 /* OEM: tisp_bcsh_init */
+/* BCSH PM hooks (openimp #1568): stock tisp_bcsh_pm_get_regsize adds 29, tpm_cb entry at byte 216 */
+int32_t tisp_bcsh_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 29;
+	return 0;
+}
+
 int32_t tisp_bcsh_init(uint32_t channel)
 {
     struct bcsh_info_view *info;
@@ -39379,6 +39456,7 @@ int32_t tisp_bcsh_init(uint32_t channel)
     info->word_14c = 128;
 
     t41_bcsh_update(5000, 0, 1);
+    T41_PM_HOOKS(216, bcsh);
     t41_note("t41: calibration BCSH init ret=%d\n", t41_bcsh_error);
     return t41_bcsh_error;
 }
@@ -42918,13 +42996,8 @@ int32_t tisp_clm_deinit(uint32_t vinum)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065314 origin=fragment_seed original=tisp_ccm_pm_resume */
 int32_t tisp_ccm_pm_resume(void)
 {
-    uintptr_t *ret = 0;
-
-    ret = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(45056, 1);
-
-    ret = 0;
-
-    return 0;
+	system_reg_write(0xb000, 1);
+	return 0;
 }
 
 static int t41_ccm_update(uint32_t ct, uint32_t ev, int force)
@@ -43240,6 +43313,19 @@ int32_t tisp_ccm_dn_params_refresh(uint32_t channel)
     return t41_ccm_update(ct, ev, 1);
 }
 
+/* CCM PM hooks (openimp #1568): stock tisp_ccm_pm_get_regsize adds 8, tpm_cb entry at byte 240 */
+int32_t tisp_ccm_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 8;
+	return 0;
+}
+
+int32_t tisp_ccm_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+	t41_pm_dump_regs(cursor_addr, 0xb004, 0xb024);
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066008 origin=fragment_seed original=tisp_ccm_init */
 int32_t tisp_ccm_init(uint32_t vinum)
 {
@@ -43274,6 +43360,7 @@ int32_t tisp_ccm_init(uint32_t vinum)
     *(uint16_t *)(void *)(info + 192) = 0xff00U;
 
     t41_ccm_update(5000, 0, 1);
+    T41_PM_HOOKS(240, ccm);
 
     t41_note("t41: calibration CCM init ret=%d\n", t41_ccm_error);
     return t41_ccm_error;
