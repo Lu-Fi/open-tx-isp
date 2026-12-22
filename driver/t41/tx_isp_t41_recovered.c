@@ -24179,186 +24179,181 @@ int64_t tx_isp_create_graph_and_nodes(uintptr_t ispdev)
     return 0;
 }
 
-/* OEM: tx_isp_probe */
+/*
+ * ISP device block of tx_isp_probe (stock tx-isp-t41.ko 0x16e7c), 0x13c bytes.
+ * The miscdevice sits at +0x0c; its size depends on the kernel, so the block
+ * is reached through offsets and not through one struct.
+ */
+#define T41_ISPDEV_SIZE          0x13c
+#define T41_ISPDEV_MISC          0x0c	/* struct miscdevice "tx-isp" */
+#define T41_ISPDEV_FOPS          0x34	/* second copy of the file operations pointer */
+#define T41_ISPDEV_NUM_PLATFORMS 0x84	/* platform slots in use */
+#define T41_ISPDEV_PLATFORMS     0x88	/* 16 x struct t41_isp_platform_slot */
+#define T41_ISPDEV_VERSION       0x108	/* version string */
+#define T41_ISPDEV_LOCK          0x11c	/* spinlock */
+#define T41_ISPDEV_PROC_DIR      0x138	/* /proc/jz/isp */
+#define T41_ISP_MAX_PLATFORMS    16
+#define T41_ISP_NUM_DRIVERS      6	/* entries of isp_drivers */
+#define T41_ISPDEV_AT(dev, off, type) (*(type *)((char *)(dev) + (off)))
+
+/* platform data of the ISP platform device */
+struct t41_isp_platform_data {
+    uint8_t pad_00[2];
+    uint8_t module_major;	/* +2, printed as "(major.minor)" */
+    uint8_t module_minor;	/* +3 */
+    uint8_t num_devices;	/* +4 */
+    uint8_t pad_05[3];
+    struct platform_device **devices;	/* +8 */
+};
+
+/* one platform slot of the device block: a sub device and the ISP driver that took it */
+struct t41_isp_platform_slot {
+    struct platform_device *pdev;
+    struct platform_driver *driver;
+};
+
+/*
+ * OEM: tx_isp_probe (with tx_isp_match_and_register_platforms inlined).
+ * Oracle-proven against the stock ko (tools/ko_emu/oracle_t41_probe_539ab.py).
+ * Ours on top of stock: the bring-up gates, the /proc watchdog and the build
+ * id in the last print.
+ */
 int tx_isp_probe(struct platform_device *pdev)
 {
-    struct platform_device *arg1 = pdev;
+    void *ispdev = private_kmalloc(T41_ISPDEV_SIZE, 0x24000c0);
+    struct t41_isp_platform_slot *slots, *slot;
+    struct t41_isp_platform_data *pdata;
+    struct miscdevice *misc;
+    void *proc_dir;
+    uint32_t count;
+    uint32_t i;
+    int ret;
 
-    void *ispdev = private_kmalloc(0x13c, 0x24000c0);	/* ISP device block, 0x13c bytes */
-    /* pointer-typed as lifted; see the misc_register step below */
-    int32_t *result;
-
-    if (ispdev == 0) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] Failed to allocate camera device\n")), "r"((uintptr_t)("tx_isp_probe"))); isp_printf(2, t41_pf_113, t41_pf_112, 2893, t41_pf_112, 2893); });
-        return -12;
+    if (ispdev == NULL) {
+        isp_printf(2, t41_pf_113, t41_pf_112, 2893, t41_pf_112, 2893);
+        return -ENOMEM;
     }
 
-    memset(ispdev, 0, 0x13c);
+    memset(ispdev, 0, T41_ISPDEV_SIZE);
+    slots = &T41_ISPDEV_AT(ispdev, T41_ISPDEV_PLATFORMS, struct t41_isp_platform_slot);
+    pdata = pdev->dev.platform_data;
 
-    /* platform data of the ISP platform device */
-    void *pdata = arg1->dev.platform_data;
-    /* { pdev, driver } pairs at +0x88, 8 bytes each */
-    void *slot = (char *)ispdev + 0x88;
-
-    if (pdata == 0) {
-        result = -22;
+    if (pdata == NULL) {
+        ret = -EINVAL;
         goto out;
     }
 
-    uint32_t num_platforms = *(uint8_t *)((char *)pdata + 4);	/* platform count byte at +4 */
-    if (num_platforms > 16) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] The number of platform device is too much!\n")), "r"((uintptr_t)("tx_isp_match_and_register_platforms"))); isp_printf(2, t41_pf_115, t41_pf_114, 2451, t41_pf_114, 2451); });
-        result = -22;
+    count = pdata->num_devices;
+    if (count > T41_ISP_MAX_PLATFORMS) {
+        isp_printf(2, t41_pf_115, t41_pf_114, 2451, t41_pf_114, 2451);
+        ret = -EINVAL;
         goto out;
     }
 
-    int32_t fp = 0;
-    uint32_t count = num_platforms;
+    /*
+     * Each sub device goes into its slot; the first ISP driver with the same
+     * name gets it: the device is registered and the driver's probe is called
+     * directly.  A device without a driver keeps its slot, without a driver.
+     */
+    for (i = 0, slot = slots; i < count; i++, slot++) {
+        struct platform_driver *const *drivers = (struct platform_driver *const *)isp_drivers;
+        struct platform_device *sub = pdata->devices[i];
+        uint32_t d;
 
-    while (fp < count) {
-        /* platform device pointer array at platform data +8 */
-        struct platform_device **platforms = *(struct platform_device ***)((char *)pdata + 8);
-        struct platform_device *plat = platforms[fp];
-        *(struct platform_device **)slot = plat;
+        slot->pdev = sub;
 
-        void **isp_drivers_ptr = (void **)isp_drivers;
-        int32_t drv_idx = 0;
-        while (1) {
-            void **drv = *(void ***)isp_drivers_ptr;
-            /* inline strcmp of pdev->name with the driver name at entry +0x14 */
-            const char *dev_name = plat->name;
-            const char *drv_name = *(const char **)((char *)drv + 20);
-            uint32_t dev_ch = *(const uint8_t *)dev_name;
-            uint32_t at;
+        for (d = 0; d < T41_ISP_NUM_DRIVERS; d++) {
+            struct platform_driver *drv = drivers[d];
 
-            while (1) {
-                at = *(const uint8_t *)drv_name;
-                dev_name++;
-                drv_name++;
-                if (at != dev_ch)
-                    break;
-                uint32_t prev_ch = dev_ch;
-                dev_ch = *(const uint8_t *)dev_name;
-                if (prev_ch == 0) {
-                    dev_ch = at;
-                    break;
-                }
+            if (strcmp(sub->name, drv->driver.name) != 0)
+                continue;
+
+            ret = private_platform_device_register(sub);
+            if (ret != 0) {
+                isp_printf(2, t41_pf_rd, t41_pf_fn_match, 2462, t41_pf_fn_match, 2462, i);
+                slot->pdev = NULL;
+                goto cleanup_platforms;
             }
 
-            isp_drivers_ptr++;
-            if (dev_ch - at == 0) {
-                /* names match: register the platform device */
-                int32_t reg_result = private_platform_device_register(plat);
-                result = reg_result;
+            if (drv->probe != NULL)
+                drv->probe(sub);
 
-                if (reg_result != 0) {
-                    ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] Failed to register isp device(%d)\n"), "r"("tx_isp_match_and_register_platforms")); isp_printf(2, t41_pf_rd, t41_pf_fn_match, 2462, t41_pf_fn_match, 2462, fp); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
-                    *(struct platform_device **)slot = 0;
-                    goto cleanup_platforms;
-                }
-
-                /* optional hook in the first word of the driver entry, called as (pdev, pdev) */
-                void (*hook)(void *, void *) = *(void (**)(void *, void *))drv;
-                if (hook != 0)
-                    hook(plat, plat);
-
-                *(void **)((uintptr_t)slot + 4) = drv;
-                fp++;
-                break;
-            }
-
-            /* isp_drivers holds six entries */
-            drv_idx++;
-            if (drv_idx == 6) {
-                fp++;
-                break;
-            }
+            slot->driver = drv;
+            break;
         }
-
-        slot = (void *)((char *)slot + 8);
     }
 
-    *(uint32_t *)((char *)ispdev + 0x84) = count;	/* number of platform slots */
-    private_spin_lock_init((void *)((char *)ispdev + 0x11c));
+    T41_ISPDEV_AT(ispdev, T41_ISPDEV_NUM_PLATFORMS, uint32_t) = count;
+    private_spin_lock_init(&T41_ISPDEV_AT(ispdev, T41_ISPDEV_LOCK, int32_t));
 
-    if (tx_isp_module_init(arg1, ispdev) != 0) {
-        uint32_t var34 = *(uint8_t *)((char *)pdata + 3);
-        uint32_t var38 = *(uint8_t *)((char *)pdata + 2);
-        ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] Failed to init isp module(%d.%d)\n"), "r"("tx_isp_probe")); isp_printf(2, t41_pf_ip, t41_pf_fn_probe, 2911, t41_pf_fn_probe, 2911, var38, var34); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
-        result = -12;
+    if (tx_isp_module_init((uintptr_t)pdev, (uintptr_t)ispdev) != 0) {
+        isp_printf(2, t41_pf_ip, t41_pf_fn_probe, 2911, t41_pf_fn_probe, 2911,
+                   pdata->module_major, pdata->module_minor);
+        ret = -ENOMEM;
         goto cleanup_platforms;
     }
 
-    /* struct miscdevice at +0x0c */
-    struct miscdevice *misc = (struct miscdevice *)((char *)ispdev + 0xc);
-
-    *(uint8_t *)&misc->minor = 0xff;	/* byte store to the low byte of minor */
-    *(void **)((char *)ispdev + 0x34) = &tx_isp_fops;	/* unknown word at +0x34 */
-    misc->fops = &tx_isp_fops;
+    misc = &T41_ISPDEV_AT(ispdev, T41_ISPDEV_MISC, struct miscdevice);
+    misc->minor = MISC_DYNAMIC_MINOR;
     misc->name = "tx-isp";
+    misc->fops = &tx_isp_fops;
+    T41_ISPDEV_AT(ispdev, T41_ISPDEV_FOPS, const struct file_operations *) = &tx_isp_fops;
 
-    /*
-     * No error branch after misc_register in the reference build: the lifted
-     * "result < 0" test compared the pointer-typed result and never held.
-     */
-    result = private_misc_register(misc);
-    void *proc_dir = private_jz_proc_mkdir("isp");
-    *(void **)((char *)ispdev + 0x138) = proc_dir;
-
-    if (proc_dir == 0) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] Failed to create debug directory of tx-isp!\n")), "r"((uintptr_t)("tx_isp_probe"))); isp_printf(2, t41_pf_117, t41_pf_112, 2933, t41_pf_112, 2933); });
-        private_misc_deregister((void *)((char *)ispdev + 0xc));
+    /* openimp #1740: a refused misc device ends the probe with -ENOENT, as in stock */
+    ret = private_misc_register(misc);
+    if (ret < 0) {
+        isp_printf(2, t41_pf_116, t41_pf_112, 2926, t41_pf_112, 2926);
+        ret = -ENOENT;
         goto deinit_module;
     }
 
+    /* from here on stock returns what misc_register gave (0), also on the error paths */
+    proc_dir = private_jz_proc_mkdir("isp");
+    T41_ISPDEV_AT(ispdev, T41_ISPDEV_PROC_DIR, void *) = proc_dir;
+
+    if (proc_dir == NULL) {
+        isp_printf(2, t41_pf_117, t41_pf_112, 2933, t41_pf_112, 2933);
+        goto deregister_misc;
+    }
+
     proc_isp = (uint32_t)proc_dir;
-    private_platform_set_drvdata(arg1, ispdev);
+    private_platform_set_drvdata((uintptr_t)pdev, (uint32_t)(uintptr_t)ispdev);
     *(void **)&globe_ispdev = ispdev;
 
-    /*
-     * T40 creates the graph here, but the recovered T41 graph also registers
-     * per-subdev misc/proc nodes from not-yet-proven structures. Defer it for
-     * the insertion smoke path.
-     */
+    /* bring-up gate (ours): level 0 stops before the graph */
     if (tx_isp_bringup_level >= 1) {
-        /*
-         * Cast and volatile local kept for SAME: the reference build calls
-         * through a stack slot (sw/lw 32(sp)) and uses only the low word.
-         */
-        int32_t (*volatile create_graph)(uintptr_t) =
-            (int32_t (*)(uintptr_t))(uintptr_t)tx_isp_create_graph_and_nodes;
-        result = create_graph((uintptr_t)ispdev);
-
-        if (result != 0) {
+        ret = (int)tx_isp_create_graph_and_nodes((uintptr_t)ispdev);
+        if (ret != 0) {
             t41_procwatch_stop();
-            private_proc_remove(*(void **)((char *)ispdev + 0x138));
-            private_misc_deregister((void *)((char *)ispdev + 0xc));
-            goto deinit_module;
+            private_proc_remove(proc_dir);
+            goto deregister_misc;
         }
     }
 
-    /* Defer recovered memory bring-up until module insertion is stable. */
+    /* bring-up gate (ours): level 1 stops before the memory pool */
     if (tx_isp_bringup_level >= 2)
         isp_mem_init();
-    *(char **)((char *)ispdev + 0x108) = "H20250310a";
+    T41_ISPDEV_AT(ispdev, T41_ISPDEV_VERSION, const char *) = "H20250310a";
     t41_procwatch_start();
 #ifndef OTX_BUILD_ID
 #define OTX_BUILD_ID "unknown"
 #endif
     isp_printf(1, "@@@@ tx-isp-probe ok (version %s) build: %s @@@@\n",
 	       "H20250310a", OTX_BUILD_ID);
-    asm volatile("" ::: "memory");
     return 0;
 
+deregister_misc:
+    private_misc_deregister(misc);
+
 deinit_module:
-    tx_isp_module_deinit(ispdev);
+    tx_isp_module_deinit((uint32_t)(uintptr_t)ispdev);
 
 cleanup_platforms:
-    tx_isp_unregister_platforms((int32_t *)((char *)ispdev + 0x88));
+    tx_isp_unregister_platforms((uintptr_t)slots);
 
 out:
     private_kfree(ispdev);
-    return result;
+    return ret;
 }
 
 
