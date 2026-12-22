@@ -2,11 +2,12 @@
 # t21_aeleaf_539_check.sh   (Lu-Fi/openimp#539, T21 de-lift translator tr-t21b-1222)
 # The OEM-layer L_tisp_set_sensor_analog_gain / _digital_gain (one t21_set_sensor_gain), L_tiziano_ae_s_max_again,
 # L_tisp_s_Hilightdepress, L_AePweightCalculate, L_awb_interrupt_static, L_tisp_ae_tune and the weight-table
-# getters / setters (t21_g_weight / t21_s_weight) are readable C (vendor tx-isp-t21.ko 0x29520 / 0x295a4 / 0x2c610 /
+# getters / setters (t21_g_weight / t21_s_weight), the AE histogram / zone / min record copies,
+# L_JZ_Isp_Awb_Awbg2reg, L_tisp_ccm_ct_update, L_tisp_log2_fixed_to_fixed and L_jz_isp_ccm_reg2par are readable C (vendor tx-isp-t21.ko 0x29520 / 0x295a4 / 0x2c610 /
 # 0x30208 / 0x2a0bc / 0xf454 / 0x2a640 / 0x304ec ...). Source guard (always): the stock callback slots and register half, the max-again bound, its
 # warning (#1677) and the beyond-vendor clamp (#775), the highlight block words, the weight formula. Oracle
 # (T21_OEM_KO + T21_RECOVERED_O + unicorn/pyelftools, else SKIP): tools/ko_emu/oracle_t21_aeleaf.py, 0 mismatches,
-# all vendor instructions of the twelve functions run. --mutate: every source mutant must fail the guard.
+# all vendor instructions of the 21 functions run. --mutate: every source mutant must fail the guard.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
 SRC=$H/../driver/t21/tx_isp_t21_adr_oem.inc
@@ -63,6 +64,23 @@ need = {
    "return t21_s_weight(1, 408, 86012, src, a3);",),
  "static uint64_t L_tisp_s_aezone_weight(uint32_t src, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)\n{": (
    "return t21_s_weight(0, 16, 26872, src, a3);",),
+ "static uint64_t L_tisp_ae_set_hist_custome(uint32_t w0, uint32_t w1, uint32_t w2, uint32_t w3, uint32_t caller_sp)\n{": (
+   "memcpy(&tisp_ae_hist_last[1044], &rec[261], 16);", "spin_lock_irqsave(&lift_lock, flags);"),
+ "static uint64_t L_tisp_ae_get_hist_custome(uint32_t dst, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t unused_csp)\n{": (
+   "memcpy((void *)(uintptr_t)dst, tisp_ae_hist_last, 1068);",),
+ "static uint64_t L_tisp_ae_get_y_zone(uint32_t dst, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t unused_csp)\n{": (
+   "memcpy((void *)(uintptr_t)dst, y_zone_last, 900);",),
+ "static uint64_t L_tisp_ae_g_min(uint32_t dst_va, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t unused_csp)\n{": (
+   "dst[0] = *(const uint32_t *)(const void *)min_it;", "dst[1] = *(const uint32_t *)(const void *)min_ag;"),
+ "static uint64_t L_JZ_Isp_Awb_Awbg2reg(uint32_t gain_va, uint32_t reg_va, uint32_t unused_a2, uint32_t unused_a3, uint32_t unused_csp)\n{": (
+   "uint32_t g0 = gain[0] << 2, g1 = gain[1] << 2;", "if (g0 >= 4096)", "g0 = 4095;", "reg[0] = g0 | 0x4000000;", "reg[1] = g1 | 0x4000000;"),
+ "static uint64_t L_tisp_ccm_ct_update(uint32_t ct, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t unused_csp)\n{": (
+   "_ct = ct;", "if (ccm[4] < (ref < ct ? ct - ref : ref - ct)) {", "L_jz_isp_ccm(ref < ct, a1, a2, a3, 0);", "ccm[3] = ct;"),
+ "static uint64_t L_tisp_log2_fixed_to_fixed(uint32_t x, uint32_t q_in, uint32_t q_out_in, uint32_t a3, uint32_t unused_csp)\n{": (
+   "uint32_t q_out = q_out_in & 0xff;", "uint64_t r = L_tisp_log2_int_to_fixed(x, q_out, 0, a3, 0);",
+   "return (r & ~0xffffffffull) | (uint32_t)((uint32_t)r - (q_in << (q_out & 31)));"),
+ "static uint64_t L_jz_isp_ccm_reg2par(uint32_t par_va, uint32_t reg_va, uint32_t unused_a2, uint32_t unused_a3, uint32_t unused_csp)\n{": (
+   "for (i = 0; i < 9; i++) {", "if (v >= 8192)", "v -= 16384;", "par[i] = v;"),
  "static uint64_t L_AePweightCalculate(uint32_t q, uint32_t count, uint32_t total, uint32_t n, uint32_t csp)\n{": (
    "if (count == 0)", "count_q = count << (q & 31);",
    "inv_share = (uint32_t)L_fix_point_div_32(q, (n * total) << (q & 31), count_q, n, 0);",
@@ -88,6 +106,9 @@ if [ "${1:-}" = "--mutate" ]; then
 		's/\tif (limit < it0 + d_it)/\tif (limit <= it0 + d_it)/' \
 		's/return t21_s_weight(0, 16, 26872, src, a3);/return t21_s_weight(0, 16, 26876, src, a3);/' \
 		's/\tif (frame\[4\] == 900)/\tif (frame[4] >= 900)/' \
+		's/memcpy(\&tisp_ae_hist_last\[1044\], \&rec\[261\], 16);/memcpy(\&tisp_ae_hist_last[1040], \&rec[260], 16);/' \
+		's/\tif (ccm\[4\] < (ref < ct ? ct - ref : ref - ct)) {/\tif (ccm[4] <= (ref < ct ? ct - ref : ref - ct)) {/' \
+		's/\t\tif (v >= 8192)/\t\tif (v > 8192)/' \
 		's/lg = (uint32_t)L_tisp_log2_fixed_to_fixed(inv_share, q, q \& 0xff, n, 0);/lg = (uint32_t)L_tisp_log2_fixed_to_fixed(inv_share, q, 16, n, 0);/'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
 		cmp -s "$SRC" $T/m.inc && { echo "t21_aeleaf_539_check: mutation $k not applied"; exit 1; }
@@ -100,5 +121,5 @@ if [ ! -r "${T21_OEM_KO:-}" ] || [ ! -r "${T21_RECOVERED_O:-}" ] || ! python3 -c
 	echo "t21_aeleaf_539_check: source guard ok; oracle SKIP (T21_OEM_KO / T21_RECOVERED_O / unicorn missing)"; exit 0
 fi
 r=$(python3 "$ORA" "$T21_OEM_KO" "$T21_RECOVERED_O" --n 200 --seed 539 | tail -1); echo "$r"
-case "$r" in *" 0 mismatches;"*"tisp_set_sensor_analog_gain 33/33, tisp_set_sensor_digital_gain 33/33, tiziano_ae_s_max_again 27/27, tisp_s_Hilightdepress 36/36, AePweightCalculate 42/42, awb_interrupt_static 38/38, tisp_ae_tune 68/68, tisp_g_aeroi_weight 26/26, tisp_g_aezone_weight 26/26, tisp_g_af_weight 26/26, tisp_s_aezone_weight 24/24, tisp_s_af_weight 24/24"*) ;; *) echo "t21_aeleaf_539_check: FAIL"; exit 1;; esac
+case "$r" in *" 0 mismatches;"*"tisp_set_sensor_analog_gain 33/33, tisp_set_sensor_digital_gain 33/33, tiziano_ae_s_max_again 27/27, tisp_s_Hilightdepress 36/36, AePweightCalculate 42/42, awb_interrupt_static 38/38, tisp_ae_tune 68/68, tisp_g_aeroi_weight 26/26, tisp_g_aezone_weight 26/26, tisp_g_af_weight 26/26, tisp_s_aezone_weight 24/24, tisp_s_af_weight 24/24, tisp_ae_set_hist_custome 30/30, tisp_ae_get_hist_custome 29/29, tisp_ae_get_y_zone 30/30, tisp_ae_g_min 8/8, tisp_g_ae_min 17/17, JZ_Isp_Awb_Awbg2reg 15/15, tisp_ccm_ct_update 28/28, tisp_log2_fixed_to_fixed 18/18, jz_isp_ccm_reg2par 13/13"*) ;; *) echo "t21_aeleaf_539_check: FAIL"; exit 1;; esac
 echo "t21_aeleaf_539_check: ok"
