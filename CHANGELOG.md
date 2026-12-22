@@ -87,6 +87,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: T40 custom AE library: /proc and GetAeExprInfo report its exposure (openimp #1741)
+- With a custom AE library registered (`ta_custom_en[0] == 1`) the `/proc/jz/isp/isp-m0` rows (`AeIntegrationTime`, `AeAGain`, `AeDGain`, `AeIspDGain`, `TotalGainDb`, `ExposureValue`) and `IMP_ISP_Tuning_GetAeExprInfo` kept the last open-AE ring step (seen on the Eufy T40XP: 218 lines / 1035 while the library set 36 lines / 4096). Like the stock tx-isp-t40.ko 1.3.1 (`isp_info_show` 0x7775c and GetAeExprInfo through `tisp_g_ae_exprinfo_attr` 0x748bc) they now read what `tisp_ae_algo_handle` stored in `tisp_ae_main_ctrls` (IT +12, again +4, dgain +8, ISP dgain +16, total gain +40, EV +36 >> 10). Without a custom library nothing changes. Host guard `tests/t40/custom_ae_rep_1741` (`t40_custom_ae_rep_1741_check`, fails on the old code, 8/8 mutants killed); device proof owed.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 
