@@ -10,5 +10,4 @@ t40 tisp_wdr_softout_reg_refresh 1 dead
 t23 JZ_Isp_Awb 20 dead
 t23 JZ_Isp_Awb_Awbg2reg 1 dead
 t23 JZ_Isp_Get_Awb_Statistics 1 dead
-t23 __attribute__ 1 dead (not emitted: unused static)
 t23 vic_core_ops_ioctl_1 1 dead (not emitted: unused static)

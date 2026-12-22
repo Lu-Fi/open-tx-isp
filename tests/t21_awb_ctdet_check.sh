@@ -21,11 +21,12 @@ def line(start):
     a = s.index(start); return s[a:s.index('\n', a) + 1]
 open(sys.argv[2], 'w').write('\n'.join([
     cut('static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult3_32('),
-    cut('static __attribute__((optimize("O2"))) uint64_t L_fix_point_div_32(uint32_t r_a0'),
+    cut('static __attribute__((optimize("O2"))) noinline uint64_t L_fix_point_div_32('),
     cut('static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult2_32('),
-    cut('static __attribute__((optimize("O2"))) uint64_t L_ISPAWBInterpolation1(uint32_t r_a0'),
-    cut('static __attribute__((optimize("O2"))) uint64_t L_ISPAWBInterpolation2(uint32_t r_a0'),
-    cut('static uint64_t L_func_zone_ct_weight(uint32_t r_a0'),
+    cut('static __always_inline uint64_t t21_awb_interp('),
+    cut('static __attribute__((optimize("O2"))) uint64_t L_ISPAWBInterpolation1(uint32_t q, uint32_t x'),
+    cut('static __attribute__((optimize("O2"))) uint64_t L_ISPAWBInterpolation2(uint32_t q, uint32_t x'),
+    cut('static uint64_t L_func_zone_ct_weight(uint32_t x, uint32_t thresholds'),
     cut('static __always_inline uint32_t t21_awb_absdiff('),
     cut('/* y at x between the knots', 'L_Tiziano_Awb_Ct_Detect(uint32_t r_a0')]))
 PY
