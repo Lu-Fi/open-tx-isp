@@ -15,6 +15,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the u32 at stab+8 (`w:8:`) so the flag is 0 in 3/5 cases. Test fault, no driver change: both blocks PASS, 5/5 mutants
   die (was 4/5 on gen10).
 
+## 2026-12-22: T10/T20 7.x SDK glue guard (openimp #1598)
+
+- `tests/check_t20_7x_glue_1598.sh` (`t20_7x_glue_1598_check`): the 7.x glue
+  `7.x/isp/t20/platform.c` (included by `driver/t20/sdk/platform.c`) must create its child
+  platform devices per probe with `platform_device_register_full()`, unregister them in remove and
+  on the probe error path, and end its MEM resources at `base + size - 1`. The fix lives in the
+  ingenic-sdk fork (Lu-Fi/thingino-ingenic-sdk `claude/t20-glue-pdevs` 8976d440); the guard fails on
+  thingino/ingenic-sdk main 23c4cb85 (7 findings), passes on the fix and kills 6 mutants. It SKIPs
+  while the pinned `external/ingenic-sdk` has no 7.x tree (`SDK_7X=<checkout>` to run it). Host-only.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
