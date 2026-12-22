@@ -557,6 +557,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   New `tools/ko_emu/oracle_t21_aeleaf.py` (sensor callbacks, isp_printf and tisp_ae_param_array_set trapped) + guard
   `tests/t21_aeleaf_539_check.sh`: 0 mismatches, every vendor instruction of the seven functions run; object mutants
   killed.
+- The AE record copies `L_tisp_ae_set/get_hist_custome`, `L_tisp_ae_get_y_zone`, `L_tisp_ae_g_min`, `L_tisp_g_ae_min`
+  (0x2a044 / 0x29fd0 / 0x2d658 / 0x2ba6c / 0x30dec), `L_JZ_Isp_Awb_Awbg2reg` (0xf2f8, AWB gains to the WB register
+  words), `L_tisp_ccm_ct_update` (0x1a5cc), `L_tisp_log2_fixed_to_fixed` (0xc7d8) and `L_jz_isp_ccm_reg2par` (0x19fec)
+  are readable C, proven by the same oracle (21 functions, every vendor instruction run).
 - Dead code removed from `tx_isp_t21_recovered.c`: the uncompiled static `subdev_sensor_ops_set_input_collapsed`
   (181 broken lifted lines, no caller, no symbol in the object; the live `subdev_sensor_ops_set_input` stays) and the
   `#if 0` model copy of `tx_isp_vic_start` (282 lines). Restore from git history if ever needed.
