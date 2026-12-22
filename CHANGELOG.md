@@ -244,6 +244,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Two more T41 functions shown equal to stock as they are (no driver change): `ispcore_irq_main_fd_work` (0x6f3c0; `oracle_t41_fd_work_539y.py`, 600 states, 118/118, 6 mutants; ours runs its own MSCA shadow commit where stock calls `tisp_msca_Shd_ctrl(0)`) and `tx_isp_open` (0x12e70; `oracle_t41_isp_open_539y.py`, 600 states, 52/52, 5 mutants; ours keeps its open count rule and the VIN fallback, both checked).
 - `ispcore_frame_channel_streamon` (0x70604): the stock part (state check, `tisp_channel_main_start`, direct-mode FIFO priming) equals stock (`oracle_t41_streamon_539y.py`, 500 states, 64/64, 5 mutants) after one fix: the FIFO priming passes the low byte of the MSCA channel like stock 0x706f0 (`lbu`; same value for channels 0..2). The late capture start behind it is our own code and stays as it is. Guard for all four: `t41_frame_paths_1726_check`.
 
+## 2026-12-22: T41 tx_isp_probe ends when the misc device is refused (openimp #1740, #539)
+- `tx_isp_probe` (stock tx-isp-t41.ko 0x16e7c) ignored a failed registration of the misc device "tx-isp": the lift kept
+  the result in a pointer-typed variable and the compiler dropped the `< 0` test, so the driver went on without
+  `/dev/tx-isp` and returned 0. Now as in stock (0x16ff4): message "Failed to register tx-isp miscdev!", -ENOENT, module
+  deinit, platform devices unregistered, device block freed.
+- The function is readable C now: named device-block offsets (`T41_ISPDEV_*`), `struct t41_isp_platform_data`,
+  `struct t41_isp_platform_slot`, the six ISP drivers as `struct platform_driver` (name compare with `strcmp`, direct
+  `probe` call). Ours on top of stock stays: bring-up gates, /proc watchdog, build id in the "probe ok" line.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_probe_539ab.py` (Unicorn, stock vs ours): old code 151/800
+  mismatches (all with a negative misc_register answer), new code 0/800, 275/275 stock instructions run, 9 mutants die.
+  Guard `t41_probe_1740_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (misc_register
+  does not fail on a healthy camera); the normal probe path is unchanged.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
