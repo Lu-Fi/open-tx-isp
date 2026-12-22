@@ -205,6 +205,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t21_kmalloc_1694_check` (3 source mutants) with Unicorn oracle `oracle_t21_kmalloc_1694.py` (0 / 400 mismatches; old code 155 / 400). Source/oracle
   proof only, no device test.
 
+## 2026-12-22: T41 ispcore_video_s_stream like stock (openimp #1725)
+
+- Our rewrite of `ispcore_video_s_stream` (stock tx-isp-t41.ko 0x72cd8) differed from stock in three places, found by
+  the new Unicorn oracle `tools/ko_emu/oracle_t41_video_s_stream_539x.py` (old code: 488 of 800 states differ):
+  a not-ready input returned -EINVAL instead of -1; the input state was compared unsigned (stock `slti`), so a state
+  word >= 0x80000000 counted as ready (T40 #1716 class); and after a failing child stream callback the ISP start
+  (interrupt enable, IPC trigger) or stop (interrupt disable, register 0x200 stop request, idle wait, capture-layer
+  notice) was skipped. Stock runs it and returns the child's error; ours does now.
+- Proof: oracle 800 states, 0 mismatches, 164/164 stock instructions run, 6 input mutants die; guard
+  `t41_video_s_stream_1725_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (error
+  paths; the normal start / stop sequence is unchanged). T40's lifted function has the stock flow for the child error.
+
 ## 2026-12-22: T41 de-lift: tisp_init and the tuning ioctl body without raw offsets (openimp #539)
 
 - `tisp_init` reads the sensor block through `struct t41_isp_init_config` (new fields `input_fmt` +0x0a, `tail_9c`
