@@ -34,3 +34,25 @@ tiziano_defog_algorithm	s/for (i = 4; i < 24; i++)/for (i = 4; i < 23; i++)/
 tiziano_defog_algorithm	s/== 0x10000 ? 0x80/== 0x10000 ? 0x81/
 tiziano_defog_algorithm	s/me\[22\] = (uint32_t)(uintptr_t)manual/me[22] = (uint32_t)(uintptr_t)update/
 tiziano_defog_algorithm	s/manual\[1\] = \*T23_LD_BSS(0x1553cu)/manual[1] = *T23_LD_BSS(0x15534u)/
+tiziano_adr_5x5_param	s/(\*T23_LD_DATA(T23_ADR5_HEIGHT_DEF) + 2u) >> 2/(*T23_LD_DATA(T23_ADR5_HEIGHT_DEF) + 2u) >> 1/
+tiziano_adr_5x5_param	s/+ 3u) \/ 6u/+ 2u) \/ 6u/
+tiziano_adr_5x5_param	s/0x20000u) >> 18/0x20000u) >> 17/
+tiziano_adr_5x5_param	s/y <= (int32_t)(block_h \* 3u)/y < (int32_t)(block_h * 3u)/
+tiziano_adr_5x5_param	s/lut2_sum\[bin\] += (uint32_t)LD_tiziano_adr_5x5_param_distance(y, x, cy1, cx0, sp)/lut2_sum[bin] += (uint32_t)LD_tiziano_adr_5x5_param_distance(y, x, cy0, cx0, sp)/
+tiziano_adr_5x5_param	s/lut8_cnt\[bin\]++/lut7_cnt[bin]++/
+tiziano_adr_5x5_param	s/weight_02\[i\] = weight_02\[i - 1\]/weight_02[i] = 0/
+tiziano_adr_5x5_param	s/(uint32_t)(count \/ 2) + sum/sum/
+tiziano_adr_5x5_param	s/const uint32_t cx2 = block_w + cx1/const uint32_t cx2 = block_w + cx0/
+tiziano_adr_5x5_param	s/const uint64_t scale = (uint64_t)tool_ctl1 \* tool_ctl1/const uint64_t scale = tool_ctl1 * tool_ctl1/
+defog_3x3_5x5_params_init	s/(height + 5u) \/ 10u/(height + 4u) \/ 10u/
+defog_3x3_5x5_params_init	s/+ 1012u) \/ 2025u/+ 1012u) \/ 2024u/
+defog_3x3_5x5_params_init	s/+ 0x2000u) >> 14/+ 0x2000u) >> 13/
+defog_3x3_5x5_params_init	s/cent5\[i\] = radius\[2 \* i + 1\]/cent5[i] = radius[2 * i]/
+defog_3x3_5x5_params_init	s/(int32_t)(dist_sq + 0x20u) >> 6/(int32_t)(dist_sq + 0x10u) >> 6/
+defog_3x3_5x5_params_init	s/return T23_DEFOG35_RADII - k;/return T23_DEFOG35_RADII - k - 1;/
+defog_3x3_5x5_params_init	s/near\[1\]\[2\]\[cell\] = t23_defog35_bin(radius, x2 \* x2 + y1 \* y1)/near[1][2][cell] = t23_defog35_bin(radius, x2 * x2 + y2 * y2)/
+defog_3x3_5x5_params_init	s/mix\[1\]\[i\] = (near\[1\]\[1\]\[i\] + near\[1\]\[2\]\[i\]) >> 2/mix[1][i] = (near[1][1][i] + near[1][2][i]) >> 1/
+defog_3x3_5x5_params_init	s/(uint32_t)(uintptr_t)near\[0\]\[2\], sp)/(uint32_t)(uintptr_t)near[2][0], sp)/
+defog_3x3_5x5_params_init	s/const uint32_t x1 = x0 - 2u \* block_w/const uint32_t x1 = x0 - block_w/
+defog_3x3_5x5_params_init	s/vfree(mix\[i\])/vfree(mix[0])/
+defog_3x3_5x5_params_init	s/const uint32_t y0 = block_h \* 5u - 1u - 2u \* row/const uint32_t y0 = block_h * 5u - 2u * row/
