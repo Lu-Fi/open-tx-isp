@@ -1942,6 +1942,22 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   mode_only 1, linear 1`). `--mutate`: 162 of 162 table mutants die. Guard `t41_params_copy_1673_check` (table
   checksum, copy rules, 8 source mutants; oracle when `T41_OEM_KO` and `T41_RECOVERED_O` are set).
 - Not device-tested (needs a T41 WDR sensor: WDR on, then off).
+## 2026-12-22: T41: eleven more dead lifted functions removed (openimp #539)
+
+- Machine-lifted leftovers whose job is done by live native or translated code and that nothing reaches (reach scan,
+  no code reference in any `#if` branch): `isp_save_cmd_set` and `isp_csi_cmd_set` (proc `.write` handlers are
+  `t41_isp_save_cmd_set` / `t41_isp_csi_cmd_set`, #1103), `tisp_ae_algo_init`, `tisp_clm_ct_interp` (translated `vae_`
+  twins in `tx_isp_t41_ae_c.inc`), `tisp_defog_update_trans_k`, `tisp_defog_interrupt_static`, `tisp_defog_get_data`
+  (`tx_isp_t41_dfg_c.inc`), `tisp_msca_para_calc` (`tisp_msca_chx_cfg_load`), `tisp_msca_set_mask`
+  (`tx_isp_t41_msca_ctl.h`), `tisp_ae_sepc_area` (face AE in `tx_isp_t41_tuning_ctl.h`), `tisp_ae_api_set_antiflick`
+  (`t41_vae_antiflick_apply`, #1259), plus the word `tx_isp_core_ioctl_mask` only `isp_save_cmd_set` used.
+  1485 lines, no behaviour change.
+- Kept although dead, because a test or tool still reads them or the vendor step may be a gap: `api_ae_set_weight`,
+  `tisp_awb_get_converge_step`, `tisp_comn_param_array_get`, `tisp_ae_api_get_antiflick`, `__fill_tisp_buffer`,
+  `tisp_clm_write_lut` / `tisp_clm_pm_resume`, the AWB getters, `tisp_bcsh_matrix_multi`, `tisp_msca_normalized`.
+- Proof: layout-pinned, normalised compare against the parent commit (numbers in the commit message); guard
+  `t41_dead_lift_check` lists ten of the names; `removed_unreachable.tsv` rows added.
+
 ## 2026-12-22: T41 dead lifted functions that read never-assigned locals removed (openimp #539)
 
 - A scan for lifted code that reads a local the lift only declared (class of openimp #1658 / #1673: a lost stack
