@@ -333,7 +333,7 @@ int tisp_g_BacklightComp(uint32_t *out);
 int tisp_g_ccm_attr(void *out);
 int tiziano_s_awb_start(uint32_t gain0, uint32_t gain1);
 int tisp_s_wb_ct(void *ct_in);
-int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2);
+int tisp_s_awb_cluster(const void *cluster_in);
 int tisp_s_awb_ct_trend(void *ct_trend_in);
 int tisp_s_Hilightdepress(int depress_level);
 int apical_isp_gamma_s_attr(void __user *uptr);
@@ -9062,7 +9062,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
                 ret = -EFAULT;
                 { LIFT_HINT(); return ret; }
             }
-            tisp_s_awb_cluster(cluster_buf, cluster_buf[1], cluster_buf[2]);
+            tisp_s_awb_cluster(cluster_buf);
             break;
         }
 
@@ -13539,8 +13539,6 @@ static uint32_t awb_ct_trend[6] = {
  * head, 3..9 tail; word 8 = ToleranceEn, word 9 = its hold threshold (#1125) */
 static uint32_t _awb_cluster_head[3] = { 0, 0x12c, 0x12c };
 static uint32_t _awb_cluster_tail[7] = { 0x12c, 2, 0xa, 0, 0, 0, 0x20 };
-static uint32_t _awb_cluster_ext1;     /* data_a9e4c */
-static uint32_t _awb_cluster_ext2;     /* data_a9e50 */
 static uint8_t  tisp_wb_zone_attr[0x2a3]; /* AWB zone attribute blob */
 static unsigned long awb_zone_attr_stamp; /* jiffies of its statistics frame, 0 = none */
 static uint32_t awb_ev_data;           /* data_983b0 equivalent */
@@ -15224,17 +15222,19 @@ int tisp_awb_get_ct(void *out_buf)
     return _awb_ct;
 }
 
-int tisp_awb_set_cluster_awb_params(void *in_buf, uint32_t ext1, uint32_t ext2)
+/* Stock 0x19670 (struct by value): user words 0, 3..9 go to table words 0..7,
+ * user words 1/2 to table words 8/9 (ToleranceEn / hold); get is the inverse. */
+int tisp_awb_set_cluster_awb_params(const void *in_buf)
 {
-    uint32_t *p;
+    const uint32_t *p = in_buf;
+
     if (!in_buf) return -EINVAL;
-    p = (uint32_t *)in_buf;
     _awb_cluster_head[0] = p[0];
-    _awb_cluster_head[1] = p[1];
-    _awb_cluster_head[2] = p[2];
-    memcpy(_awb_cluster_tail, p + 3, sizeof(_awb_cluster_tail));
-    _awb_cluster_ext1 = ext1;
-    _awb_cluster_ext2 = ext2;
+    _awb_cluster_head[1] = p[3];
+    _awb_cluster_head[2] = p[4];
+    memcpy(_awb_cluster_tail, p + 5, 5 * sizeof(uint32_t));
+    _awb_cluster_tail[5] = p[1];
+    _awb_cluster_tail[6] = p[2];
     return 0;
 }
 
@@ -15244,9 +15244,11 @@ int tisp_awb_get_cluster_awb_params(void *out_buf)
     if (!out_buf) return -EINVAL;
     p = (uint32_t *)out_buf;
     p[0] = _awb_cluster_head[0];
-    p[1] = _awb_cluster_ext1;
-    p[2] = _awb_cluster_ext2;
-    memcpy((uint8_t *)out_buf + 0xc, _awb_cluster_tail, sizeof(_awb_cluster_tail));
+    p[1] = _awb_cluster_tail[5];
+    p[2] = _awb_cluster_tail[6];
+    p[3] = _awb_cluster_head[1];
+    p[4] = _awb_cluster_head[2];
+    memcpy(p + 5, _awb_cluster_tail, 5 * sizeof(uint32_t));
     return 0;
 }
 
@@ -15474,10 +15476,10 @@ int tisp_g_awb_ct_trend(void *ct_trend_out)
     return 0;
 }
 /* OEM EXACT: tisp_s_awb_cluster — set AWB cluster params.
- * Decompiled from OEM at 0x63a30. Copies the 0x28-byte block plus two ext words. */
-int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2)
+ * Stock 0x63a80: forwards the 0x28-byte block (by value in the stock ABI). */
+int tisp_s_awb_cluster(const void *cluster_in)
 {
-    tisp_awb_set_cluster_awb_params(cluster_in, ext1, ext2);
+    tisp_awb_set_cluster_awb_params(cluster_in);
     return 0;
 }
 /* OEM EXACT: tisp_g_awb_cluster — get AWB cluster params.
