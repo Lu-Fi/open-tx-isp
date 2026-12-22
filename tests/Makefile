@@ -3953,3 +3953,11 @@ t41_params_copy_1673_check:
 CHECK_TARGETS += t41_dead_tails_539h_check
 t41_dead_tails_539h_check:
 	sh ./check_t41_dead_tails_539h.sh --mutate
+
+# openimp #1674: T41 tx_isp_core_probe head readable and stock-equal (-ENOMEM on a failed core allocation, slake
+# call on the tuning-init failure path; source guard + mutations; Unicorn oracle when T41_OEM_KO and
+# T41_RECOVERED_O are set, else SKIP of the oracle part)
+.PHONY: t41_core_probe_1674_check
+CHECK_TARGETS += t41_core_probe_1674_check
+t41_core_probe_1674_check:
+	sh ./check_t41_core_probe_1674.sh --mutate
