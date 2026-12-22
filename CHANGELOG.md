@@ -686,6 +686,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   Proof: `check_t31_wdr_switch_1783` (host call-trace test vs the stock sequence, 5 mutants caught).
 
 ## 2026-12-22: tests: T31 getter / wrapper binary oracle (openimp #539)
+- New block `tests/t31_binoracle/cttr`: `tisp_awb_set_ct_trend`, `tisp_s_awb_ct_trend` (stock by-value block): 4000 cases, 0 mismatches, 3/3 mutants dead.
 - New block `tests/t31_binoracle/wbalgo`: `tiziano_s_wb_algo`, `tisp_s_awb_algo` (mode in stock `_light_src` word 19): 4003 cases, 0 mismatches, 5/5 mutants dead.
 - New block `tests/t31_binoracle/getv`: `tisp_awb_get_ct`, `tisp_awb_set_ct`, `tisp_awb_get_ct_trend`, `tisp_awb_get_zone`
   vs the stock ko: 8000 cases, 0 mismatches, 5/5 mutants dead.
