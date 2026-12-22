@@ -378,6 +378,29 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   mismatches, 1038/1038 stock instructions, 12 input mutants die; oracle-proven, not bit-exact); guard
   `t41_ae_init_1709_check`. Not device-tested (first AE setup only; every retune rewrote the same fields).
 
+## 2026-12-22: T41 tisp_msca_set_mirr_flip / tisp_s_hv_flip: named flip bytes (openimp #539)
+- The six flip bytes of a scaler context (`T41_MSCALER_HV_B2..B7`, context size `T41_MSCALER_CH_BYTES`) and their bit
+  positions in the MSCA flip word 0xf002c (`T41_MSCA_FLIP_POS_*`) are named; the 18 raw `settings[0x4d5] << 29` terms
+  became `HV(channel, bit)`. Checked against stock 0x61d8c: same 18 byte/shift pairs. No behaviour change:
+  layout-pinned compare of the T41 unit all SAME.
+
+## 2026-12-22: T41 t41_bcsh_compute_api: named tuning-bin offsets (openimp #539)
+- `t41_bcsh_compute_api` (driver/t41/tx_isp_t41_bcsh.h, the BCSH register image of the stock
+  `tisp_bcsh_aitp_to_hard` path) names the fields of the BCSH tuning block (`T41_BCSH_P_*`: EV / CT nodes, threshold
+  ranges, chroma gain knee, bias, RGB matrices) and its 11 EV curves (`T41_BCSH_EV_*`) instead of raw hex offsets and
+  `v[6]..v[10]`; the register-like local `t7` is `half`. No behaviour change: layout-pinned compare of the T41 unit all
+  SAME, `tx_isp_t41_bcsh_test` green.
+
+## 2026-12-22: T41 dead lifted tisp_clm_write_lut / tisp_clm_pm_resume removed (openimp #539, #1568)
+- The machine-lifted `tisp_clm_write_lut` (stock tx-isp-t41.ko 0x649c4, 143 lines, 200 raw register expressions) was a
+  dead, defective duplicate: its only caller was the unregistered `tisp_clm_pm_resume`, and its 16-bit LUT half read
+  through a lost base register. The live CLM path (`t41_clm_vendor_load`) uses the readable, oracle-proven
+  `t41ae_clm_write_lut` (`vae_tisp_clm_write_lut`, tx_isp_t41_ae_c.inc). `tisp_clm_pm_resume` (0x64c60) went with it: its
+  lift also dropped the stock tail write (reg 0x12000 = 1); a comment in `tisp_clm_init` keeps the stock hook layout
+  for the PM triage (#1568, no behaviour change: the CLM PM hooks were never registered). Rows in
+  `driver/t41/audit/removed_unreachable.tsv`. Layout-pinned compare: 1521 functions SAME, only these two gone; text
+  -488 bytes. Baselines of `lifted_ptr_scale_check` and the T41 call-arg check lose their rows.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
