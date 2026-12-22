@@ -35885,9 +35885,12 @@ struct t23_video_graph_view {
 /*
  * Stream switch of the device graph (stock tx-isp-t23.ko 0x103c0): every
  * registered subdev with a video s_stream callback gets the call; a
- * callback error other than -ENOIOCTLCMD ends the walk.  Stock then calls
- * the slots from the failed one down to slot 1 with the inverted switch
- * (slot 0 is not visited) and returns the error.
+ * callback error other than -ENOIOCTLCMD ends the walk and the error is
+ * returned.  Unwind (beyond vendor, openimp #1743 point 3, user 2026-12-22,
+ * as T21 / T30 / T40 / T41): the slots called before the failure get the
+ * inverted switch once each, from the last one down to slot 0.  Stock
+ * (0x1044c..0x10494) calls the failed slot down to slot 1 instead (the
+ * failed subdev twice, slot 0 never).
  */
 int32_t tx_isp_video_s_stream(struct t23_video_graph_view *graph,
                               int32_t enable)
@@ -35914,7 +35917,7 @@ int32_t tx_isp_video_s_stream(struct t23_video_graph_view *graph,
         if (result == 0 || result == -515)
             continue;
 
-        for (; i != 0; i--) {
+        while (i--) {
             subdev = graph->subdevs[i];
             if (subdev == NULL)
                 continue;
