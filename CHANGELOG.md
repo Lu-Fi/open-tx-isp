@@ -552,6 +552,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - `isp_vic_interrupt_service_routine` (T40): readable C, no behaviour change (the lift was stock-equal). Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_vic_isr.py` (every stock instruction executed, 0 mismatches; mutants die).
 - Guards: `t40_vic_start_1699_check`, `t40_vic_isr_539_check` (source facts + mutations, Unicorn oracle with `T40_OEM_KO` + `T40_RECOVERED_NOINL_O`); `t40_vic_layout_check`, `t40_lift_fixes_check`, `lifted_hilo_1407_check`, `t40_t30_jalr` adapted to the readable code.
 
+## 2026-12-22: T40 tisp_ae_main_init readable, AE bring-up log lines gone (openimp #539, #1747)
+- `tisp_ae_main_init` (T40) is readable C (struct fields, named sizes, no register locals, 102 -> 56 lines); the lifted body was already vendor-equal.
+- Fix (#1747): the `AEEVLIST` diagnostic printed `(not a kernel ptr)` for VALID list pointers on every ISP start (dangling else); it is gated by `t40_ae_diag` now and prints the right branch. The nine `AECHK` bring-up checkpoints of this function are removed (the stock module prints nothing here).
+- Kept differences to stock (checked by the oracle, not ignored): #749 manual-flag reset, open AE pass on event 1, sensor blocks read in place instead of by value, no start-frame bytes in `ae_cache` (factory-module layout; only the vendor image stores them).
+- Proof: `tools/ko_emu/oracle_t40_ae_main_init_539.py` (Unicorn, stock `tx-isp-t40.ko` 0x23bc4 against our object: return value, ordered callee log, buffer words and contents, context): 1000 cases, 0 mismatches, 179/179 stock instructions; the old lift 300 / 0; 10 behaviour mutants die. Guard: `tests/check_t40_ae_main_init_539.sh` (16 source facts, call order, 8 mutations, the oracle). Log-only change, not device-tested.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
