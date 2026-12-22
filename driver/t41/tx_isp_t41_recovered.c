@@ -41597,6 +41597,24 @@ tisp_msca_ch_curve_write0x1af4:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* The six flip bytes of one 612-byte scaler context (mscaler[ch]): bit n of the HVFLIP attribute byte, and its
+ * place in the MSCA flip word 0xf002c.  B2 is the mirror, B4 the flip of the output (IspFlipMode). */
+enum {
+    T41_MSCALER_CH_BYTES = 0x264,
+    T41_MSCALER_HV_B2 = 0x0a,
+    T41_MSCALER_HV_B3,
+    T41_MSCALER_HV_B4,
+    T41_MSCALER_HV_B5,
+    T41_MSCALER_HV_B6,
+    T41_MSCALER_HV_B7,
+};
+#define T41_MSCA_FLIP_POS_B2(ch) (16 + (ch))
+#define T41_MSCA_FLIP_POS_B3(ch) (24 + (ch))
+#define T41_MSCA_FLIP_POS_B4(ch) (19 + (ch))
+#define T41_MSCA_FLIP_POS_B5(ch) (27 + (ch))
+#define T41_MSCA_FLIP_POS_B6(ch) (10 + 2 * (ch))
+#define T41_MSCA_FLIP_POS_B7(ch) (11 + 2 * (ch))
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000061d4c origin=fragment_seed original=tisp_msca_set_mirr_flip */
 int32_t tisp_msca_set_mirr_flip(uint32_t chan_id, uintptr_t settings_addr)
 {
@@ -41604,27 +41622,29 @@ int32_t tisp_msca_set_mirr_flip(uint32_t chan_id, uintptr_t settings_addr)
     uint32_t bits;
     uint32_t value;
 
+#define HV(ch, bit) ((uint32_t)settings[(ch) * T41_MSCALER_CH_BYTES + T41_MSCALER_HV_##bit] << T41_MSCA_FLIP_POS_##bit(ch))
     (void)chan_id;
     if (!t41_kernel_data_ptr(settings))
         return -EINVAL;
-    bits = ((uint32_t)settings[0x4d5] << 29) |
-           ((uint32_t)settings[0x271] << 28) |
-           ((uint32_t)settings[0x00d] << 27) |
-           ((uint32_t)settings[0x4d3] << 26) |
-           ((uint32_t)settings[0x26f] << 25) |
-           ((uint32_t)settings[0x00b] << 24) |
-           ((uint32_t)settings[0x4d4] << 21) |
-           ((uint32_t)settings[0x270] << 20) |
-           ((uint32_t)settings[0x00c] << 19) |
-           ((uint32_t)settings[0x4d2] << 18) |
-           ((uint32_t)settings[0x26e] << 17) |
-           ((uint32_t)settings[0x00a] << 16) |
-           ((uint32_t)settings[0x4d7] << 15) |
-           ((uint32_t)settings[0x4d6] << 14) |
-           ((uint32_t)settings[0x273] << 13) |
-           ((uint32_t)settings[0x272] << 12) |
-           ((uint32_t)settings[0x00f] << 11) |
-           ((uint32_t)settings[0x00e] << 10);
+    bits = HV(2, B5) |
+           HV(1, B5) |
+           HV(0, B5) |
+           HV(2, B3) |
+           HV(1, B3) |
+           HV(0, B3) |
+           HV(2, B4) |
+           HV(1, B4) |
+           HV(0, B4) |
+           HV(2, B2) |
+           HV(1, B2) |
+           HV(0, B2) |
+           HV(2, B7) |
+           HV(2, B6) |
+           HV(1, B7) |
+           HV(1, B6) |
+           HV(0, B7) |
+           HV(0, B6);
+#undef HV
     value = system_reg_read(0x0f002c);
     /*
      * 0xf0010 = 1 requests an MSCA register update; the bit reads back 0
@@ -46655,13 +46675,13 @@ int32_t tisp_s_hv_flip(uint32_t chan_id, uintptr_t attr_addr)
     if (!t41_kernel_data_ptr((void *)attr_addr))
         return -EINVAL;
     value = *(uint8_t *)attr_addr;
-    channel = (uint8_t *)(void *)&mscaler + (value & 3) * 0x264;
-    channel[0x0a] = (value >> 2) & 1;
-    channel[0x0b] = (value >> 3) & 1;
-    channel[0x0c] = (value >> 4) & 1;
-    channel[0x0d] = (value >> 5) & 1;
-    channel[0x0e] = (value >> 6) & 1;
-    channel[0x0f] = (value >> 7) & 1;
+    channel = (uint8_t *)(void *)&mscaler + (value & 3) * T41_MSCALER_CH_BYTES;
+    channel[T41_MSCALER_HV_B2] = (value >> 2) & 1;
+    channel[T41_MSCALER_HV_B3] = (value >> 3) & 1;
+    channel[T41_MSCALER_HV_B4] = (value >> 4) & 1;
+    channel[T41_MSCALER_HV_B5] = (value >> 5) & 1;
+    channel[T41_MSCALER_HV_B6] = (value >> 6) & 1;
+    channel[T41_MSCALER_HV_B7] = (value >> 7) & 1;
     tisp_msca_set_mirr_flip(chan_id, (uintptr_t)(void *)&mscaler);
     return 0;
 }
