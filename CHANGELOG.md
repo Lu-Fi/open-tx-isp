@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: tests: T31 getter / wrapper binary oracle (openimp #539)
+- New block `tests/t31_binoracle/getw`: BCSH getters (`tisp_bcsh_g_brightness/contrast/saturation/hue`,
+  `tisp_bcsh_get_attr`) and seven thin AWB / BCSH wrappers vs the stock ko: 24000 cases, 0 mismatches, 10/10 mutants dead.
+- `tools/ko_emu/specgen_alias.tsv`: `bcsh_attr_blob` is the stock `.bss` `bcsh_ctrl` (the old `awb_array_r+292`
+  lost the 0x10000 part of the address and gave a false DEVIATION). No driver change.
+
 ## 2026-12-22: T31 AWB cluster set/get use the stock word mapping (openimp #1759)
 - `tisp_awb_set_cluster_awb_params` copied user words 1..9 straight into the cluster table and kept words 1/2 in
   unused globals; stock (0x19670) puts user words 3..9 into table words 1..7 and words 1/2 into table words 8/9
