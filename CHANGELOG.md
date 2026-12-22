@@ -778,7 +778,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
 - `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
 
-## 2026-12-22: T32 MDNS / YSP / DMSC register words readable (openimp #539)
+## 2026-12-22: T32 MDNS / YSP / DMSC / DPC register words readable (openimp #539)
 
 - `t32_mdns_regs` (`driver/t32/tx_isp_t32_mdns.h`, vendor `tisp_mdns_reg_cfg` 0x60b58) was 1440 machine-lifted lines.
   It is now a field table (`t32_mdns_fields`: 540 words, 1648 bit fields of the IQ section and the value block, in the
@@ -790,6 +790,11 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   disabled stages as a list (`t32_dmsc_ref_off`), `t32_dmsc_ref_fields` (133 words, 356 fields incl. constants) and
   four computed words. Oracle `t32_binoracle_dmscref` (block `t32-dmscref`): 600 states, 0 mismatches in 137 calls and
   both blocks, 22 of 22 vendor branch directions, 10 of 10 mutants.
+- `t32_dpc_long` / `t32_dpc_short` / `t32_dpc_other` (`tx_isp_t32_dpc.h`, vendor `tisp_dpc_write_reg_long` 0x9eee0 /
+  `_short` 0x9f5bc / `_other` 0x9fa44, 413 lines): one `t32_dpc_exposure` for both exposures (`t32_dpc_limits`,
+  `t32_dpc_mode_word`) and four field tables. Oracle `t32_binoracle_dpcreg` (block `t32-dpcreg`): 600 states per
+  function, 0 mismatches in the `tisp_reg_write` / `system_reg_write` calls, every vendor branch direction except the
+  "no value block" return, 10 of 10 mutants.
 - The table reader is shared: `struct t32_tp_field`, `t32_tp_put_fields` in `tx_isp_t32_tp.h`.
 - No behaviour change, not bit-exact. Proof: new binary oracles `t32_binoracle_mdnsregs` / `t32_binoracle_yspref`
   (tests/t33_binoracle blocks `t32-mdnsregs`, `t32-yspref`) against the vendor `tx-isp-t32.ko` instructions: 600 states
