@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T21 defog curve code, ADR register upload and fixed-point division readable (openimp #539)
+
+- The OEM-layer `L_Tiziano_defog_fpga` (vendor `tx-isp-t21.ko` 0x15bb0, 739 machine-lifted lines) and
+  `L_tiziano_defog_algorithm` (0x24d2c, 508 lines) are rewritten as readable C from the vendor code: knot-table
+  helpers (`t21_defog_rise` / `t21_defog_fall`), the EV interpolation shared with ADR, a loop for the 200 block
+  registers. Stock quirks kept: the slope sign and the base strength carry over when a knot segment is empty; the
+  stack word the stock reads before writing it (#1440) starts at 0 (was the lift's static frame). Oracle-proven, not
+  bit-exact: `oracle_t21_adr_deep.py` tiziano_defog_algorithm + tisp_defog_process, 6 T21 bins, 0 mismatches, source
+  mutants killed. Guards `check_t21_adr_dispatch_1482.sh` / `t21_defog_uninit_1440_check.sh` follow the rewrite.
+- `L_tisp_adr_process` (0x275e8, 139 lines) is readable C too: the ADR algorithm, then the curve registers in the
+  stock order (20 map curves, min curve, CTC knees and mux, 32 contrast weights, CT word) with direct
+  `system_reg_write` calls. Oracle: 480 states, 0 mismatches, all 124 vendor instructions run, ours/vendor 0.92.
+- `L_fix_point_div` / `L_fix_point_div_64` (0xbcf0 / 0xc124, the same vendor code, 113 lifted lines each) share one
+  readable `t21_fix_point_div` (64-bit Q-format quotient by shift-and-subtract). New `tools/ko_emu/oracle_t21_fxdiv.py`
+  + guard `tests/t21_fxdiv_539_check.sh`: 20000 cases, 0 mismatches, all 96 vendor instructions of both run.
+
 ## 2026-12-23: T21 Tiziano_Awb_Ct_Detect in readable C (openimp #539)
 
 - `L_Tiziano_Awb_Ct_Detect` (AWB white point and colour temperature from the zone statistics, vendor

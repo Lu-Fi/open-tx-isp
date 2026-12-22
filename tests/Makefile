@@ -4100,3 +4100,10 @@ CHECK_TARGETS += t21_awb_ctdet_check
 t21_awb_ctdet_check:
 	sh ./t21_awb_ctdet_check.sh
 	sh ./t21_awb_ctdet_check.sh --mutate
+
+# openimp #539: readable T21 fix_point_div / fix_point_div_64 (source guard; oracle needs T21_OEM_KO, T21_RECOVERED_O)
+.PHONY: t21_fxdiv_539_check
+CHECK_TARGETS += t21_fxdiv_539_check
+t21_fxdiv_539_check:
+	sh ./t21_fxdiv_539_check.sh
+	sh ./t21_fxdiv_539_check.sh --mutate
