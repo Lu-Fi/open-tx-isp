@@ -116,6 +116,11 @@ def mutated(c, k):
     return bytes(m), r
 
 
+def delta(before, after):
+    """The bytes a call changed: a mutant is judged by what the function did, not by its changed input."""
+    return tuple((i, after[i]) for i in range(len(after)) if after[i] != before[i])
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
     ap.add_argument("--n", type=int, default=800); ap.add_argument("--seed", type=int, default=41); ap.add_argument("--show", type=int, default=4)
@@ -128,6 +133,7 @@ def main():
             if mu is None: continue
             mem, rets = mu
         rv = V.run(c); ro = O.run(c, mem, rets); ran += 1
+        if a.mutate: rv = rv[:-1] + (delta(c["mem"], rv[-1]),); ro = ro[:-1] + (delta(mem or c["mem"], ro[-1]),)
         if rv[0] is not None: sys.exit("oracle: the vendor function stopped in case %d: %s" % (n, rv[0]))
         if rv != ro:
             bad += 1; d = []
@@ -136,7 +142,7 @@ def main():
             if rv[2] != ro[2]:
                 k = next((k for k in range(min(len(rv[2]), len(ro[2]))) if rv[2][k] != ro[2][k]), min(len(rv[2]), len(ro[2])))
                 d.append("call %d of %d/%d: vendor %s ours %s" % (k, len(rv[2]), len(ro[2]), rv[2][k:k + 1], ro[2][k:k + 1])); kinds["calls"] = kinds.get("calls", 0) + 1
-            if rv[3] != ro[3]:
+            if rv[3] != ro[3] and not a.mutate:
                 offs = sorted({i & ~3 for i in range(KSZ) if rv[3][i] != ro[3][i]}); kinds["mem"] = kinds.get("mem", 0) + 1
                 d.append("%d words differ, first +%#x: vendor %#x ours %#x" % (len(offs), offs[0], struct.unpack("<I", rv[3][offs[0]:offs[0] + 4])[0],
                                                                               struct.unpack("<I", ro[3][offs[0]:offs[0] + 4])[0]))

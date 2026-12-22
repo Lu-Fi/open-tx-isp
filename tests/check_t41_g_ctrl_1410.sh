@@ -30,7 +30,7 @@ run() {  # $1 = driver dir
 		grep -vE '^[^:]+:[0-9]+:[[:space:]]*(/?\*|//)' | grep -q .; then
 		echo "check_t41_g_ctrl_1410: lifted tx_isp_core_ops_g_ctrl / isp_core_tunning_default_ioctl is back"; return 1
 	fi
-	awk '/^static int64_t isp_core_tunning_unlocked_ioctl_body\(uintptr_t a0, uint32_t a1, uint32_t a2\)$/ {p=1}
+	awk '/^static int64_t isp_core_tunning_unlocked_ioctl_body\(uintptr_t filp_addr, uint32_t cmd_code, uint32_t arg_addr\)$/ {p=1}
 		p && /^    return -ENOTTY;$/ {g=1; next}
 		g && /^#line [0-9]+$/ {next}
 		g {ok = ($0 == "}"); exit}
@@ -69,10 +69,10 @@ int64_t tx_isp_core_ops_g_ctrl(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t
 EOF
 	mutant tail <<'EOF'
 /^    return -ENOTTY;$/a\
-    a1 = 0;
+    cmd_code = 0;
 EOF
 	mutant onearg <<'EOF'
-0,/^    return -ENOTTY;$/s/^    return -ENOTTY;$/    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_bv)(a1);\n    return -ENOTTY;/
+0,/^    return -ENOTTY;$/s/^    return -ENOTTY;$/    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_bv)(cmd_code);\n    return -ENOTTY;/
 EOF
 	[ $m = 0 ] || exit 1
 	echo "check_t41_g_ctrl_1410: ok (3/3 mutants killed)"
