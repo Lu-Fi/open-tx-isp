@@ -7,18 +7,17 @@
  *
  * IQ bin section 11 (4708 bytes).  The interpolation reads 340 point tables
  * (u8 or u16, 11 entries) of the section into a 0x1aa byte value block; the
- * register functions then combine section bytes and values (t32_dmsc_ref:
- * an "off" level list, a field table and four computed words;
- * t32_dmsc_noref is still a transcription of the vendor's flow).  They
+ * register functions then combine section bytes and values ("off" level
+ * lists, field tables and, in t32_dmsc_ref, four computed words).  They
  * clear fields of the value block and of the section when a feature
  * flag is off, so the section is modified: the caller passes a copy.  The
  * sharpness ratio (tisp_ratio) of the vendor's value block is 0x80 at init,
  * which leaves the values unchanged.
  *
  * Checked bit-exact against the vendor flow (Matt Davis' recovered C, PR #15)
- * by tests/t32_oracle (t32_dmsc_oracle); t32_dmsc_ref also against the
- * instructions of the vendor module's tisp_dmsc_ref_reg_cfg
- * (tests/t33_binoracle block t32-dmscref).
+ * by tests/t32_oracle (t32_dmsc_oracle); t32_dmsc_noref / t32_dmsc_ref also
+ * against the instructions of the vendor module's tisp_dmsc_noref_reg_cfg /
+ * tisp_dmsc_ref_reg_cfg (tests/t33_binoracle block t32-dmscref).
  */
 #ifndef TX_ISP_T32_DMSC_H
 #define TX_ISP_T32_DMSC_H
@@ -105,81 +104,76 @@ static const u16 t32_dmsc_map[340][3] = {
 	{8, 0x1241, 0x1a7}, {8, 0x124d, 0x1a8}, {8, 0x1258, 0x1a9}
 };
 
-/* The expressions below keep the operator precedence of the transcribed code. */
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wparentheses"
-#endif
+/*
+ * tisp_dmsc_noref_reg_cfg: the words that do not depend on the interpolated values.  The u16 pairs of the three
+ * stages whose enable byte is 0 are cleared in the section first (as the vendor does); t32_dmsc_noref_fields
+ * lists the words in the vendor's write order (struct t32_tp_field, tx_isp_t32_tp.h).
+ */
+static const struct {
+	u16 enable;	/* section byte: 0 = stage off */
+	u16 off;	/* two u16 of the section cleared */
+} t32_dmsc_noref_off[] = {
+	{ 0x6da, 0x36 }, { 0x6db, 0x3a }, { 0x6dc, 0x84 },
+};
 
-/* tisp_dmsc_noref_reg_cfg: the writes that do not depend on the interpolated values */
+#define R	T32_TP_R
+#define S	T32_TP_S
+#define END	T32_TP_END
+
+static const struct t32_tp_field t32_dmsc_noref_fields[] = {
+	R(0x8040), S(0x66e, 8, 0),
+	R(0x808c), S(0x36, 16, 0),
+	R(0x8090), S(0x38, 16, 0),
+	R(0x80a4), S(0x3a, 16, 0),
+	R(0x80a8), S(0x3c, 16, 0),
+	R(0x80c8), S(0x8a4, 8, 16), S(0x8a3, 8, 6), S(0x8a6, 8, 0),
+	R(0x80d8), S(0x829, 5, 27), S(0x82a, 8, 15), S(0x82b, 8, 8), S(0x82c, 8, 0),
+	R(0x80dc), S(0x820, 5, 27), S(0x821, 8, 24), S(0x822, 8, 16), S(0x823, 8, 8), S(0x824, 8, 4), S(0x825, 8, 0),
+	R(0x8140), S(0x694, 8, 8), S(0x695, 8, 0),	/* a big-endian u16 */
+	R(0x814c), S(0x54, 32, 0),
+	R(0x8150), S(0x58, 32, 0),
+	R(0x8154), S(0x5c, 32, 0),
+	R(0x8158), S(0x60, 32, 0),
+	R(0x815c), S(0x64, 32, 0),
+	R(0x8160), S(0x68, 32, 0),
+	R(0x8164), S(0x6c, 32, 0),
+	R(0x8168), S(0x70, 32, 0),
+	R(0x816c), S(0x74, 32, 0),
+	R(0x8170), S(0x78, 32, 0),
+	R(0x8174), S(0x7c, 32, 0),
+	R(0x8178), S(0x80, 32, 0),
+	R(0x8180), S(8, 4, 28), S(4, 16, 16), S(6, 16, 0),
+	R(0x8188), S(0x74c, 8, 24),
+	R(0x81a4), S(0x306, 32, 0),
+	R(0x81b0), S(0x30a, 32, 0),
+	R(0x81bc), S(0x30e, 32, 0),
+	R(0x81c0), S(0x312, 16, 0),
+	R(0x81c4), S(0x9ca, 8, 12), S(0x9cd, 8, 8), S(0x9cc, 8, 4), S(0x9cb, 8, 0),
+	R(0x81cc), S(0x9bd, 8, 8), S(0x9be, 8, 0),
+	R(0x81d0), S(0x9d1, 8, 12), S(0x9d0, 8, 8), S(0x9cf, 8, 4), S(0x9ce, 8, 0),
+	R(0x81d4), S(0x9d2, 8, 0),
+	R(0x81d8), S(0x9d5, 8, 12), S(0x9d4, 8, 8), S(0x9d3, 8, 0),
+	R(0x81e0), S(0x84, 16, 0),
+	R(0x81fc), S(0x6e0, 8, 8), S(0x6df, 8, 4), S(0x9d9, 8, 0),
+	R(0x821c), S(0x8a2, 8, 20), S(0x8a7, 8, 12), S(0x8a1, 8, 8), S(0x8a5, 8, 0),
+	R(0x8280), S(0x6d4, 3, 12), S(0x6d3, 1, 8), S(0x6d2, 2, 4), S(0x6d1, 1, 0),
+	END,
+};
+
+#undef R
+#undef S
+#undef END
+
 static inline void t32_dmsc_noref(u8 *sec, struct t32_front_write *w, unsigned int *np)
 {
-	unsigned int n = *np;
-	s8 cVar1;
-	u32 uVar4;
+	unsigned int k;
 
-	if (((s8)sec[0x6da]) == '\0') {
-		t32_tp_put16(sec + 0x36, 0);
-		t32_tp_put16(sec + 0x38, 0);
-	}
-	if (((s8)sec[0x6db]) == '\0') {
-		t32_tp_put16(sec + 0x3a, 0);
-		t32_tp_put16(sec + 0x3c, 0);
-		cVar1 = ((s8)sec[0x6dc]);
-	}
-	else {
-		cVar1 = ((s8)sec[0x6dc]);
-	}
-	if (cVar1 == '\0') {
-		t32_tp_put16(sec + 0x84, 0);
-		t32_tp_put16(sec + 0x86, 0);
-	}
-	T32_FWR(w, n, 0x8040, sec[0x66e]);
-	T32_FWR(w, n, 0x808c, t32_tp_le16(sec + 0x36));
-	T32_FWR(w, n, 0x8090, t32_tp_le16(sec + 0x38));
-	T32_FWR(w, n, 0x80a4, t32_tp_le16(sec + 0x3a));
-	T32_FWR(w, n, 0x80a8, t32_tp_le16(sec + 0x3c));
-	T32_FWR(w, n, 0x80c8, (u32)sec[0x8a3] << 6 | (u32)sec[0x8a4] << 0x10 | (u32)sec[0x8a6]);
-	T32_FWR(w, n, 0x80d8, (u32)sec[0x82b] << 8 | (u32)sec[0x82a] << 0xf | (u32)sec[0x82c] |
-			(u32)sec[0x829] << 0x1b);
-	T32_FWR(w, n, 0x80dc, (u32)sec[0x824] << 4 | (u32)sec[0x823] << 8 | (u32)sec[0x825] |
-			(u32)sec[0x822] << 0x10 | (u32)sec[0x821] << 0x18 |
-			(u32)sec[0x820] << 0x1b);
-	T32_FWR(w, n, 0x8140, (t32_tp_le16(sec + 0x694) << 8 | t32_tp_le16(sec + 0x694) >> 8) & 0xffff);
-	T32_FWR(w, n, 0x814c, t32_front_le32(sec + 0x54));
-	T32_FWR(w, n, 0x8150, t32_front_le32(sec + 0x58));
-	T32_FWR(w, n, 0x8154, t32_front_le32(sec + 0x5c));
-	T32_FWR(w, n, 0x8158, t32_front_le32(sec + 0x60));
-	T32_FWR(w, n, 0x815c, t32_front_le32(sec + 100));
-	T32_FWR(w, n, 0x8160, t32_front_le32(sec + 0x68));
-	T32_FWR(w, n, 0x8164, t32_front_le32(sec + 0x6c));
-	T32_FWR(w, n, 0x8168, t32_front_le32(sec + 0x70));
-	T32_FWR(w, n, 0x816c, t32_front_le32(sec + 0x74));
-	T32_FWR(w, n, 0x8170, t32_front_le32(sec + 0x78));
-	T32_FWR(w, n, 0x8174, t32_front_le32(sec + 0x7c));
-	T32_FWR(w, n, 0x8178, t32_front_le32(sec + 0x80));
-	T32_FWR(w, n, 0x8180, (u32)t32_tp_le16(sec + 4) << 0x10 |
-			(u32)t32_tp_le16(sec + 8) << 0x1c | (u32)t32_tp_le16(sec + 6));
-	T32_FWR(w, n, 0x8188, (u32)sec[0x74c] << 0x18);
-	T32_FWR(w, n, 0x81a4, t32_front_le32(sec + 0x306));
-	T32_FWR(w, n, 0x81b0, t32_front_le32(sec + 0x30a));
-	T32_FWR(w, n, 0x81bc, t32_front_le32(sec + 0x30e));
-	T32_FWR(w, n, 0x81c0, t32_tp_le16(sec + 0x312));
-	T32_FWR(w, n, 0x81c4, (u32)sec[0x9cc] << 4 | (u32)sec[0x9cd] << 8 | (u32)sec[0x9cb] |
-			(u32)sec[0x9ca] << 0xc);
-	T32_FWR(w, n, 0x81cc, ((u32)(u8)(sec[0x9bd]) << 8 | (u8)(sec[0x9be])));
-	T32_FWR(w, n, 0x81d0, (u32)sec[0x9cf] << 4 | (u32)sec[0x9d0] << 8 | (u32)sec[0x9ce] |
-			(u32)sec[0x9d1] << 0xc);
-	T32_FWR(w, n, 0x81d4, sec[0x9d2]);
-	T32_FWR(w, n, 0x81d8, (u32)sec[0x9d4] << 8 | (u32)sec[0x9d5] << 0xc | (u32)sec[0x9d3]);
-	T32_FWR(w, n, 0x81e0, t32_tp_le16(sec + 0x84));
-	T32_FWR(w, n, 0x81fc, (u32)sec[0x6df] << 4 | (u32)sec[0x6e0] << 8 | (u32)sec[0x9d9]);
-	T32_FWR(w, n, 0x821c, (u32)sec[0x8a1] << 8 | (u32)sec[0x8a7] << 0xc | (u32)sec[0x8a5] |
-			(u32)sec[0x8a2] << 0x14);
-	uVar4 = (sec[0x6d2] & 3) << 4 | (sec[0x6d3] & 1) << 8 | sec[0x6d1] & 1 |
-			(sec[0x6d4] & 7) << 0xc;
-	T32_FWR(w, n, 0x8280, uVar4);
-	*np = n;
+	for (k = 0; k < sizeof(t32_dmsc_noref_off) / sizeof(t32_dmsc_noref_off[0]); k++)
+		if (!sec[t32_dmsc_noref_off[k].enable]) {
+			t32_tp_put16(sec + t32_dmsc_noref_off[k].off, 0);
+			t32_tp_put16(sec + t32_dmsc_noref_off[k].off + 2, 0);
+		}
+	t32_tp_put_fields(t32_dmsc_noref_fields, sec, sec, w, np);
 }
 
 /*
@@ -396,10 +390,6 @@ static inline void t32_dmsc_ref(u8 *sec, u8 *o, struct t32_front_write *w, unsig
 	t32_tp_put_fields(f, sec, o, w, &n);
 	*np = n;
 }
-
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
 
 /*
  * sec: a writable copy of section 11 (T32_DMSC_SEC_BYTES); the writes go to w
