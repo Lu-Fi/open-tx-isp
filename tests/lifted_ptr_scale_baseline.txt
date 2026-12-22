@@ -699,7 +699,6 @@ t41 tisp_msca_set_mask step 6 dead #189 T41 triage: only via tisp_msca_cfg_shd_r
 t41 tisp_msca_set_osd loop 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_osd off 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_osd step 4 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_params_copy tailcall 1 ok #189 T41 triage: the lost tail is memcpy(dst, src, 0) in the OEM (size 0, Ghidra vendor41): no effect
 t41 tisp_raw_set_row_control argc 1 unreach
 t41 tisp_raw_set_rw_control argc 3 unreach
 t41 tisp_raw_set_rw_control loop 1 unreach
