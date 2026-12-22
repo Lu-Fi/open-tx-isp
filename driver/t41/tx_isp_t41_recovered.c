@@ -10429,55 +10429,29 @@ video_input_cmd_set0x430:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000623c origin=fragment_seed original=tx_isp_vin_reset */
-int64_t tx_isp_vin_reset(uintptr_t a0, uintptr_t a1)
+/* Stock 0x627c tx_isp_vin_reset(vin, arg): core_ops->reset(sd, arg) of the sensor subdev in slot arg->index
+ * (vin + 4 + (index + 70) * 4); no reset op: 0; -ENOIOCTLCMD counts as 0.  No sensor: message, -1 (stock passes
+ * the line number 52 as the %s argument, level 1).  Oracle-proven: tools/ko_emu/oracle_t41_vin_reset.py. */
+int64_t tx_isp_vin_reset(uintptr_t vin, uintptr_t arg)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t sd, core_ops, reset;
+    int32_t ret;
 
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    v0 = (uintptr_t)v0 + 70;
-    v0 = (uintptr_t)v0 << 2;
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)a0 + 4);
-
-    v0 = (unsigned int *)&isp_printf;
-    if (a0 == 0) { goto tx_isp_vin_reset0x6c; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 != 0) { goto tx_isp_vin_reset0x44; }
-
-tx_isp_vin_reset0x34:
-    v0 = 0;
-
-tx_isp_vin_reset0x38:
-    return (int64_t)v0;
-
-tx_isp_vin_reset0x3c:
-    return (int64_t)v0;
-
-tx_isp_vin_reset0x44:
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    if (v0 == 0) { goto tx_isp_vin_reset0x34; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(a0, a1);   /* openimp #1114: stock 0x4d7c core_ops->reset(sd, a1) */
-
-    v1 = -515;
-
-    if (v0 != v1) { goto tx_isp_vin_reset0x3c; }
-
-    v0 = 0;
-    goto tx_isp_vin_reset0x3c;
-
-tx_isp_vin_reset0x6c:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0))); isp_printf(1, t41_pf_38, 52, 52); });
-
-    v0 = -1;
-    goto tx_isp_vin_reset0x38;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    sd = *(uintptr_t *)(vin + ((*(uint32_t *)(arg + 4) + 70) << 2) + 4);
+    if (sd == 0) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC0)));
+        isp_printf(1, t41_pf_38, 52, 52);
+        return -1;
+    }
+    core_ops = *(uintptr_t *)*(uintptr_t *)(sd + 252);
+    if (core_ops == 0)
+        return 0;
+    reset = *(uintptr_t *)(core_ops + 8);
+    if (reset == 0)
+        return 0;
+    /* openimp #1114: stock 0x4d7c core_ops->reset(sd, a1) */
+    ret = ((int32_t (*)(uintptr_t, uintptr_t))reset)(sd, arg);
+    return ret == -515 ? 0 : ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000062cc origin=fragment_seed original=video_input_cmd_show */
@@ -24825,70 +24799,27 @@ int32_t tisp_short_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, 
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ddf4 origin=fragment_seed original=tisp_ct_update */
-int32_t tisp_ct_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/* Stock 0x1de34 tisp_ct_update(ch, a1, ct_lo, ct_hi), event 11: unless forced (force_triger) a zero CT is
+ * ignored; CCM, LSC, BCSH and CLM follow the new CT unless their TOP bypass bit (0x200, 0x2, 0x8000, bit 16) is
+ * set.  Returns 0 like stock (#1685: the lift returned the CCM bypass bit on the early exit).  Our CCM / CLM CT
+ * updates are the documented neutral stubs.  Oracle-proven: tools/ko_emu/oracle_t41_ct_update.py. */
+int32_t tisp_ct_update(uint32_t ch, uint32_t a1, uint32_t ct, uint32_t ct_hi)
 {
-    uint32_t *s0 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t bypass = *(uint32_t *)(top_bypass_global + ch * 4);
 
-    v1 = (unsigned int *)&top_bypass_global;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    s3 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint8_t *)((char *)((char *)&force_triger));
-
-    int _bc_v0_2 = v0 != 0;
-    v0 = s3 & 512;
-    if (LIFT_LIKELY(!_bc_v0_2)) {
-
-        v0 = a2 | a3;
-
-        int _bc_v0_4 = v0 == 0;
-        v0 = s3 & 512;
-        if (_bc_v0_4) { goto tisp_ct_update0xd0; }
-
-    }
-    ;
-
-    s0 = a0;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_ct_update)(a0, a1, a2);
-
-    }
-    v0 = s3 & 2;
-
-    int _bc_v0_9 = v0 != 0;
-    v0 = s3 & 32768;
-    if (LIFT_LIKELY(!_bc_v0_9)) {
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_ct_update)(s0, 0, a2); /* #1114: stock a2 = s2 = incoming a2 (move s2,a2 @0x1de80) */
-
-        v0 = s3 & 32768;
-
-    }
-    int _bc_v0_12 = v0 != 0;
-    v0 = (unsigned int *)&tisp_bcsh_ct_update;
-    if (LIFT_LIKELY(!_bc_v0_12)) {
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_ct_update)(s0, 0, a2, a3); /* #1114: stock a2/a3 = incoming a2/a3 (s2/s1) */
-
-    }
-    s3 = (s3 >> 16) & 0x1;
-
-    if (s3 != 0) { goto tisp_ct_update0xd4; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_clm_ct_update)(s0, 0, a2); /* #1114: stock a2 = incoming a2 */
-
-tisp_ct_update0xd0:
-    return (int32_t)v0;
-
-tisp_ct_update0xd4:
-
-    v0 = 0;
-
+    if (*(uint8_t *)&force_triger == 0 && (ct | ct_hi) == 0)
+        return 0;
+    if ((bypass & 0x200) == 0)
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_ct_update)(ch, a1, ct);
+    if ((bypass & 0x2) == 0)
+        /* #1114: stock a2 = s2 = incoming a2 (move s2,a2 @0x1de80) */
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_ct_update)(ch, 0, ct);
+    if ((bypass & 0x8000) == 0)
+        /* #1114: stock a2/a3 = incoming a2/a3 (s2/s1) */
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_ct_update)(ch, 0, ct, ct_hi);
+    if (((bypass >> 16) & 1) == 0)
+        /* #1114: stock a2 = incoming a2 */
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_clm_ct_update)(ch, 0, ct);
     return 0;
 }
 
