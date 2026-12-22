@@ -383,6 +383,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   three leaves were proven against (md5 5cc09743, `.data` 190016, other ae_cache layout). Test fault, no driver change:
   with the 190016-byte module all leaves have 0 mismatches. The script now checks the `.data` size and fails with a
   clear message on any other module.
+## 2026-12-22: T41 isp_mbus_to_bayer rejects 0x520c..0x5213 like stock (openimp #1668)
+
+- The quartet table of `isp_mbus_to_bayer` (stock tx-isp-t41.ko 0x70704) covered 0x5200..0x5213 and answered depth
+  3 / 4 for 0x520c..0x5213; stock knows 8 / 10 / 12 bit only (0x5200..0x520b) and returns -1 with its two messages
+  (lines 819 / 937) for those codes. No T41 sensor driver uses them (sdk-sensors: 8 / 10 / 12 bit only).
+  `t4x_delift_539d_oracle` now compares 0x4f00..0x54ff without the skip range (old code: 8 mismatches).
+
 ## 2026-12-22: T41 VIC MDMA capture gets its buffer arguments; T40/T41 de-lift (openimp #1658, #1661, #539)
 
 - T41 `vic_mdma_enable` (isp-w02 snapraw) ignored its three stack arguments: the lift kept them as zeroed locals, so
