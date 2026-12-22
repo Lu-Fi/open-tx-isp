@@ -89,7 +89,7 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
 Exit 0 = all cases equal, 1 = mismatch (first 5 printed), 2 = setup error.
 Nothing of the vendor module is stored here; point it at your own copy.
 """
-import argparse, os, random, struct, sys
+import argparse, os, random, re, struct, sys
 from unicorn import UC_HOOK_CODE
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu  # noqa: E402
@@ -611,7 +611,8 @@ def symtok(rng, v):
             return ('str', b.split(b'\0')[0])
     i = bisect.bisect_right(syms, (v, 1 << 40, '', 0)) - 1
     if i >= 0 and syms[i][0] <= v < syms[i][0] + syms[i][1]:
-        return (syms[i][2].split('.')[0], v - syms[i][0] + syms[i][3])        # gcc renames file statics name.NNNN: compare the base name
+        # gcc renames file statics name.NNNN, the lifter wrote them as name_NNNN: compare the base name (#539 2026-12-22)
+        return (re.sub(r'_\d{4,}$', '', syms[i][2].split('.')[0]), v - syms[i][0] + syms[i][3])
     return None
 
 
