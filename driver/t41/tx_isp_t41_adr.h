@@ -8,6 +8,24 @@
 #define T41_ADR_STATE_BYTES 0x320U
 #define T41_ADR_STATS_BYTES 0x2748U
 #define T41_ADR_WORK_BYTES 0x474U
+/* byte offsets in the statistics, state, work and parameter blocks */
+#define T41_ADR_STATS_TILE_MASS 0xf80	/* 24 x 14 u32 tile histogram mass per knee segment */
+#define T41_ADR_STATS_CDF 0x1640	/* int cumulative histogram */
+#define T41_ADR_STATS_TILE_MEAN 0x25c0	/* 24 u32 tile means */
+#define T41_ADR_STATS_TILE_SECOND 0x2620	/* 24 u32 second tile statistic */
+#define T41_ADR_STATS_DEBUG0 0x2740	/* two u32 words shown in debug mode 0 */
+#define T41_ADR_STATE_DARK_MEAN 0x30	/* u16 weighted dark mean (partial sums at +2..+8) */
+#define T41_ADR_STATE_CTC 0x44	/* 16 u16 contrast gains (1024 = 1.0) */
+#define T41_ADR_STATE_GLOBAL 0x64	/* 14 u16 global curve */
+#define T41_ADR_STATE_TILE 0x80	/* 24 x 14 u16 tile curves */
+#define T41_ADR_WORK_TILE_PREV 0xc8	/* 24 x 14 u16 tile curves of the last frame */
+#define T41_ADR_WORK_CTC_AXIS 0x368	/* 23 u16 resampled contrast axis */
+#define T41_ADR_P_CTC_AXIS 0x174	/* 21 u16 contrast axis */
+#define T41_ADR_P_SEG_SCALE 0x3be	/* 6 u16 segment width scales in percent (<= 250) */
+#define T41_ADR_P_SEG_OUT 0x54a	/* 6 u16 scaled segment widths */
+#define T41_ADR_P_SEG_WIDTH 0x560	/* 6 u16 gamma segment widths */
+#define T41_ADR_P_GAMMA 0x766	/* 129 u16 gamma curve */
+#define T41_ADR_Q21_HALF 0x100000	/* rounding of the 21 bit step ratio */
 
 static inline void t41_adr_put16(unsigned char *p,unsigned int v);
 
@@ -191,7 +209,7 @@ static inline int t41_adr_pack_curve(const unsigned char *p,unsigned int bytes,
 	out[1].address=0x50404; out[1].value=0xc20000;
 	out[2].address=0x50300; out[2].value=0x101;
 	for(i=0;i<8;++i) out[n++].value=t41_adr_pair(s+0x44+4*i,0xfff);
-	for(i=0;i<10;++i) out[n++].value=t41_adr_pair(p+0x174+4*i,0xfff);
+	for(i=0;i<10;++i) out[n++].value=t41_adr_pair(p+T41_ADR_P_CTC_AXIS+4*i,0xfff);
 	out[n++].value=t41_tmo_le16(p+0x19c)&0xfff;
 	for(i=0;i<7;++i) out[n++].value=t41_adr_pair(s+0x64+4*i,0xfff);
 	for(i=0;i<168;++i) out[n++].value=t41_adr_pair(s+0x80+4*i,0xfff);
@@ -716,13 +734,13 @@ static inline void t41_adr_context_init(struct t41_adr_context *ctx,unsigned cha
 	for(i=0;i<4;++i) ctx->gaussian_previous[i]=-1;
 	for(i=0;i<128;++i) { ctx->dark_weights[i]=t41_adr_dark_weight(i); ctx->dark_weight_sum+=ctx->dark_weights[i]; }
 	for(i=0;i<129;++i) t41_adr_put16(ctx->gamma_x+i*2,i==128 ? 4095 : i*32);
-	for(i=0;i<16;++i) { t41_adr_put16(ctx->knees+i*2,knees[i]); t41_adr_put16(state+0x44+i*2,0); }
-	for(i=0;i<14;++i) t41_adr_put16(state+0x64+i*2,knees[i+1]);
+	for(i=0;i<16;++i) { t41_adr_put16(ctx->knees+i*2,knees[i]); t41_adr_put16(state+T41_ADR_STATE_CTC+i*2,0); }
+	for(i=0;i<14;++i) t41_adr_put16(state+T41_ADR_STATE_GLOBAL+i*2,knees[i+1]);
 	for(j=0;j<24;++j) {
 		ctx->face_flags[j]=0;
 		for(i=0;i<14;++i) {
-			t41_adr_put16(state+0x80+j*28+i*2,knees[i+1]);
-			t41_adr_put16(work+0xc8+j*28+i*2,knees[i+1]);
+			t41_adr_put16(state+T41_ADR_STATE_TILE+j*28+i*2,knees[i+1]);
+			t41_adr_put16(work+T41_ADR_WORK_TILE_PREV+j*28+i*2,knees[i+1]);
 			t41_adr_put16(ctx->face_curve+j*28+i*2,knees[i+1]);
 		}
 	}
@@ -764,8 +782,8 @@ static inline int t41_adr_refresh(struct t41_adr_context *ctx,unsigned char *p,
 	for(i=0;i<258;++i) p[0x766+i]=gamma[i];
 	for(i=0;i<14;++i) {
 		unsigned int identity=t41_tmo_le16(ctx->knees+2+i*2);
-		t41_adr_put16(state+0x64+i*2,identity);
-		for(j=0;j<24;++j) t41_adr_put16(state+0x80+j*28+i*2,identity);
+		t41_adr_put16(state+T41_ADR_STATE_GLOBAL+i*2,identity);
+		for(j=0;j<24;++j) t41_adr_put16(state+T41_ADR_STATE_TILE+j*28+i*2,identity);
 	}
 	if((short)t41_tmo_le16(p+0x74)!=(int)width || (short)t41_tmo_le16(p+0x76)!=(int)height) {
 		t41_adr_put16(p+0x74,width); t41_adr_put16(p+0x76,height);
@@ -789,14 +807,14 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 	if(!ctx || !p || !state || !work || !stats || !coordinate_lut || bytes<T41_ADR_PARAM_BYTES ||
 	   state_bytes<T41_ADR_STATE_BYTES || work_bytes<T41_ADR_WORK_BYTES || stats_bytes<T41_ADR_STATS_BYTES ||
 	   ((unsigned long)stats&3) || !ctx->dark_weight_sum) return -1;
-	cdf=(const int *)(const void *)(stats+0x1640);
+	cdf=(const int *)(const void *)(stats+T41_ADR_STATS_CDF);
 	ctx->stage=1; ctx->tile=0;
 #define ADR_P(off) ((short)t41_tmo_le16(p+(off)))
 	/* Gamma-derived segment widths are refreshed each frame, exactly before
 	 * the adaptive curve. The uniform 129-entry abscissa is generated once. */
 	for(i=0;i<7;++i) t41_adr_put16(ctx->queries+i*2,i<5 ? i*256 : i==5 ? 1536 : 2048);
-	if(t41_adr_resample16(p+0x766,ctx->gamma_x,ctx->queries,ctx->sample,129,7)) return -1;
-	for(i=0;i<6;++i) t41_adr_put16(p+0x560+i*2,t41_tmo_le16(ctx->sample+(i+1)*2)-t41_tmo_le16(ctx->sample+i*2));
+	if(t41_adr_resample16(p+T41_ADR_P_GAMMA,ctx->gamma_x,ctx->queries,ctx->sample,129,7)) return -1;
+	for(i=0;i<6;++i) t41_adr_put16(p+T41_ADR_P_SEG_WIDTH+i*2,t41_tmo_le16(ctx->sample+(i+1)*2)-t41_tmo_le16(ctx->sample+i*2));
 	t41_adr_put16(p+0x56e,ADR_P(0x560)+ADR_P(0x562));
 	t41_adr_put16(p+0x570,ADR_P(0x564)+ADR_P(0x566));
 	t41_adr_put16(p+0x572,ADR_P(0x568)); t41_adr_put16(p+0x574,ADR_P(0x56a));
@@ -807,12 +825,12 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 			t41_adr_put16(state+slot,(int)sum/(int)ctx->dark_weight_sum);
 		}
 	}
-	t41_adr_put16(state+0x30,(int)sum/(int)ctx->dark_weight_sum);
+	t41_adr_put16(state+T41_ADR_STATE_DARK_MEAN,(int)sum/(int)ctx->dark_weight_sum);
 	mode=ADR_P(0x894);
 	ctx->stage=2;
 	for(i=0;i<24;++i) {
 		ctx->tile=i;
-		int mean=(int)t41_tmo_le32(stats+0x25c0+i*4),second=(int)t41_tmo_le32(stats+0x2620+i*4),strength,debug;
+		int mean=(int)t41_tmo_le32(stats+T41_ADR_STATS_TILE_MEAN+i*4),second=(int)t41_tmo_le32(stats+T41_ADR_STATS_TILE_SECOND+i*4),strength,debug;
 		if(mean<low) low=mean;
 		if(mean>high) high=mean;
 		if(mode==3) strength=(int)((unsigned int)ADR_P(0x89e + ((i%4)*6+i/4)*2)*(unsigned int)ADR_P(0x3a8))/51200;
@@ -828,33 +846,33 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 		debug=ADR_P(0x60)==2 ? strength : ADR_P(0x60)==3 ? mean : ADR_P(0x60)==4 ? second : ADR_P(0x60)==5 ? ctx->gaussian[i] : 0;
 		t41_adr_put16(state+i*2,debug);
 	}
-	if(ADR_P(0x60)==0) { t41_adr_put16(state,t41_tmo_le32(stats+0x2740)); t41_adr_put16(state+2,t41_tmo_le32(stats+0x2744)); }
+	if(ADR_P(0x60)==0) { t41_adr_put16(state,t41_tmo_le32(stats+T41_ADR_STATS_DEBUG0)); t41_adr_put16(state+2,t41_tmo_le32(stats+T41_ADR_STATS_DEBUG0+4)); }
 	if(ADR_P(0x60)==1) { t41_adr_put16(state,low); t41_adr_put16(state+2,high); }
 	if(ADR_P(0x9e0)==1) {
 		int knee=ADR_P(0x9e4)+155,strength=ADR_P(0x9e2);
 		if(knee<155) knee=155; else if(knee>255) knee=255;
 		if(strength<0) strength=0; else if(strength>100) strength=100;
 		if(t41_adr_map_curve(ctx->rational,30,knee,coordinate_lut)) return -1;
-		for(i=0;i<14;++i) { int identity=t41_tmo_le16(ctx->knees+(i+1)*2); t41_adr_put16(state+0x64+i*2,(identity*100+(ctx->rational[i]-identity)*strength+50)/100); }
-	} else for(i=0;i<14;++i) t41_adr_put16(state+0x64+i*2,t41_tmo_le16(ctx->knees+(i+1)*2));
+		for(i=0;i<14;++i) { int identity=t41_tmo_le16(ctx->knees+(i+1)*2); t41_adr_put16(state+T41_ADR_STATE_GLOBAL+i*2,(identity*100+(ctx->rational[i]-identity)*strength+50)/100); }
+	} else for(i=0;i<14;++i) t41_adr_put16(state+T41_ADR_STATE_GLOBAL+i*2,t41_tmo_le16(ctx->knees+(i+1)*2));
 	if(ADR_P(0x9a2)==1) {
 		for(i=0;i<9;++i) {
 			int value=ADR_P(0x98e + i*2); if(value<0) value=0; else if(value>800) value=800;
 			t41_adr_put16(ctx->x+i*2,ctc_x[i]); t41_adr_put16(ctx->y+i*2,value*1024/100);
 		}
-		for(i=0;i<16;++i) t41_adr_put16(state+0x44+i*2,t41_adr_interpolate16((short)t41_tmo_le16(ctx->knees+i*2),ctx->x,ctx->y,9));
-	} else for(i=0;i<16;++i) t41_adr_put16(state+0x44+i*2,1024);
+		for(i=0;i<16;++i) t41_adr_put16(state+T41_ADR_STATE_CTC+i*2,t41_adr_interpolate16((short)t41_tmo_le16(ctx->knees+i*2),ctx->x,ctx->y,9));
+	} else for(i=0;i<16;++i) t41_adr_put16(state+T41_ADR_STATE_CTC+i*2,1024);
 	if(ctx->ctc_changed) {
 		ctx->stage=3;
 		if(ADR_P(0x98c)==1) {
 			t41_adr_put16(ctx->y,0); t41_adr_put16(ctx->y+24,4095);
 			for(i=0;i<11;++i) t41_adr_put16(ctx->y+2+i*2,ADR_P(0x966+i*2));
-			if(t41_adr_resample16(ctx->gamma_x,p+0x766,ctx->ctc_grid,ctx->ctc_sample[0],129,13) ||
+			if(t41_adr_resample16(ctx->gamma_x,p+T41_ADR_P_GAMMA,ctx->ctc_grid,ctx->ctc_sample[0],129,13) ||
 			   t41_adr_resample16(ctx->ctc_grid,ctx->y,ctx->ctc_sample[0],ctx->ctc_sample[1],13,13) ||
-			   t41_adr_resample16(p+0x766,ctx->gamma_x,ctx->ctc_sample[1],ctx->ctc_sample[2],129,13) ||
-			   t41_adr_resample16(ctx->ctc_grid,ctx->ctc_sample[2],ctx->ctc_axis,work+0x368,13,23)) return -1;
-			for(i=0;i<21;++i) t41_adr_put16(p+0x174+i*2,t41_tmo_le16(work+0x36a+i*2));
-		} else for(i=0;i<21;++i) t41_adr_put16(p+0x174+i*2,t41_tmo_le16(ctx->ctc_axis+2+i*2));
+			   t41_adr_resample16(p+T41_ADR_P_GAMMA,ctx->gamma_x,ctx->ctc_sample[1],ctx->ctc_sample[2],129,13) ||
+			   t41_adr_resample16(ctx->ctc_grid,ctx->ctc_sample[2],ctx->ctc_axis,work+T41_ADR_WORK_CTC_AXIS,13,23)) return -1;
+			for(i=0;i<21;++i) t41_adr_put16(p+T41_ADR_P_CTC_AXIS+i*2,t41_tmo_le16(work+T41_ADR_WORK_CTC_AXIS+2+i*2));
+		} else for(i=0;i<21;++i) t41_adr_put16(p+T41_ADR_P_CTC_AXIS+i*2,t41_tmo_le16(ctx->ctc_axis+2+i*2));
 		ctx->ctc_changed=0;
 	}
 	/* This base curve is invariant across tiles; only its strength blend is
@@ -863,7 +881,7 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 	for(i=0;i<24;++i) {
 		int strength=ctx->strengths[i],last=0,mixture=ADR_P(0x9ec)+ADR_P(0x9ee)+ADR_P(0x9f0),result;
 		ctx->stage=4; ctx->tile=i;
-		result=t41_adr_subsections(ctx->cut,11,strength,ctx->gamma_x,p+0x766,cdf,8,10,16,1,1);
+		result=t41_adr_subsections(ctx->cut,11,strength,ctx->gamma_x,p+T41_ADR_P_GAMMA,cdf,8,10,16,1,1);
 		if(result) return result;
 		if(ctx->cut[0]<1) ctx->cut[0]=1;
 		for(j=0;j<10;++j) if(ctx->cut[j+1]<=ctx->cut[j]) ctx->cut[j+1]=ctx->cut[j]+1;
@@ -872,9 +890,9 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 		for(j=0;j<6;++j) {
 			int scale=ADR_P(0x3be + j*2),width,difference=(short)(ctx->cut[j+1]-ctx->cut[j]);
 			if(scale>250) scale=250;
-			t41_adr_put16(p+0x3be + j*2,scale);
+			t41_adr_put16(p+T41_ADR_P_SEG_SCALE + j*2,scale);
 			width=(short)((ADR_P(0x560+j*2)*scale+50)/100);
-			t41_adr_put16(p+0x54a+j*2,width);
+			t41_adr_put16(p+T41_ADR_P_SEG_OUT+j*2,width);
 			t41_adr_put16(ctx->y+(j+1)*2,t41_tmo_le16(ctx->y+j*2)+(width<difference ? difference : width));
 		}
 		t41_adr_put16(p+0x558,ADR_P(0x54a)+ADR_P(0x54c)); t41_adr_put16(p+0x55a,ADR_P(0x54e)+ADR_P(0x550));
@@ -882,7 +900,7 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 		if(t41_adr_resample16(ctx->x,ctx->y,ctx->knees,ctx->sample,8,16)) return -1;
 		for(j=0;j<14;++j) {
 			int identity=t41_tmo_le16(ctx->knees+(j+1)*2),x=t41_tmo_le16(ctx->knees+j*2),dx=identity-x;
-			int mass=(int)(t41_tmo_le32(stats+0xf80+i*56+j*4)*4095U+5000U)/10000;
+			int mass=(int)(t41_tmo_le32(stats+T41_ADR_STATS_TILE_MASS+i*56+j*4)*4095U+5000U)/10000;
 			int value=(ADR_P(0x58c+j*2)*dx+32)/64;
 			ctx->a[j]=(short)t41_tmo_le16(ctx->sample+(j+1)*2);
 			if(value>=mass) { value=mass; if(mass<dx) value=(4095-last)*dx/(4095-x); }
@@ -899,7 +917,7 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 		mode=ADR_P(0x9b6);
 		ctx->stage=5;
 		if(mode>=1 && mode<=3 && t41_adr_filter(ctx->knees,ctx->selected,mode==1 ? 3 : ADR_P(0x9b4),ADR_P(0x9b2),mode!=3)) return -1;
-		for(j=0;j<14;++j) t41_adr_put16(state+0x80+i*28+j*2,ctx->selected[j]);
+		for(j=0;j<14;++j) t41_adr_put16(state+T41_ADR_STATE_TILE+i*28+j*2,ctx->selected[j]);
 	}
 	for(i=0;i<24;++i) {
 		int step=ADR_P(0x9f6),distance=0;
@@ -907,31 +925,31 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 		if(step>512) step=512;
 		if(ADR_P(0x9f8)!=9 && step<1) step=1;
 		for(j=0;j<14;++j) {
-			int old=(short)t41_tmo_le16(work+0xc8+i*28+j*2),value=(short)t41_tmo_le16(state+0x80+i*28+j*2);
+			int old=(short)t41_tmo_le16(work+T41_ADR_WORK_TILE_PREV+i*28+j*2),value=(short)t41_tmo_le16(state+T41_ADR_STATE_TILE+i*28+j*2);
 			int delta=old>value ? old-value : value-old;
 			if(delta>distance) distance=delta;
 		}
 		for(j=0;j<14;++j) {
-			int value=(short)t41_tmo_le16(state+0x80+i*28+j*2);
+			int value=(short)t41_tmo_le16(state+T41_ADR_STATE_TILE+i*28+j*2);
 			if(ADR_P(0x9f4)==1) {
 				if(step<distance) {
-					int old=(short)t41_tmo_le16(work+0xc8+i*28+j*2),ratio=(int)((unsigned int)step<<21)/distance;
+					int old=(short)t41_tmo_le16(work+T41_ADR_WORK_TILE_PREV+i*28+j*2),ratio=(int)((unsigned int)step<<21)/distance;
 					int delta=old>=value ? old-value : value-old;
-					int change=(int)((unsigned int)delta*(unsigned int)ratio+0x100000)>>21;
+					int change=(int)((unsigned int)delta*(unsigned int)ratio+T41_ADR_Q21_HALF)>>21;
 					value=(short)(old>=value ? old-change : old+change);
 				}
 				if(value>4082+(int)j) value=4082+j;
-				t41_adr_put16(state+0x80+i*28+j*2,value);
+				t41_adr_put16(state+T41_ADR_STATE_TILE+i*28+j*2,value);
 			}
-			t41_adr_put16(work+0xc8+i*28+j*2,value);
+			t41_adr_put16(work+T41_ADR_WORK_TILE_PREV+i*28+j*2,value);
 		}
 	}
 	if(ADR_P(0x8d4)==1) for(i=0;i<24;++i) {
 		int last=0;
 		for(j=0;j<14;++j) {
-			int dx=t41_tmo_le16(ctx->knees+(j+1)*2)-t41_tmo_le16(ctx->knees+j*2),value=(short)t41_tmo_le16(state+0x80+i*28+j*2);
+			int dx=t41_tmo_le16(ctx->knees+(j+1)*2)-t41_tmo_le16(ctx->knees+j*2),value=(short)t41_tmo_le16(state+T41_ADR_STATE_TILE+i*28+j*2);
 			int limit=(ADR_P(0x8d6+j*2)*(dx ? dx : 1)+50)/100+last;
-			last=(short)(value<limit ? value : limit); t41_adr_put16(state+0x80+i*28+j*2,last);
+			last=(short)(value<limit ? value : limit); t41_adr_put16(state+T41_ADR_STATE_TILE+i*28+j*2,last);
 		}
 	}
 	if(ADR_P(0x9fc)==1) {
@@ -939,17 +957,17 @@ static inline int t41_adr_frame(struct t41_adr_context *ctx,unsigned char *p,uns
 		if(index<0) index=0; else if(index>511) index=511;
 		value=(short)cdf[index];
 		if(value>=lower) for(i=0;i<24;++i) for(j=0;j<14;++j) {
-			int current=(short)t41_tmo_le16(state+0x80+i*28+j*2),identity=t41_tmo_le16(ctx->knees+(j+1)*2);
+			int current=(short)t41_tmo_le16(state+T41_ADR_STATE_TILE+i*28+j*2),identity=t41_tmo_le16(ctx->knees+(j+1)*2);
 			if(value<=upper) { if(upper==lower) return -1; current-=(int)((unsigned int)(current-identity)*(unsigned int)(value-lower))/(upper-lower); }
 			else current=identity;
-			t41_adr_put16(state+0x80+i*28+j*2,current);
+			t41_adr_put16(state+T41_ADR_STATE_TILE+i*28+j*2,current);
 		}
 	}
 	if(ctx->face_enabled==1) {
 		if(++ctx->face_count>100000) ctx->face_count=0;
 		for(i=0;i<24;++i) if(ctx->face_flags[i]==1) for(j=0;j<14;++j) {
-			int value=(short)t41_tmo_le16(state+0x80+i*28+j*2),face=(short)t41_tmo_le16(ctx->face_curve+i*28+j*2);
-			t41_adr_put16(state+0x80+i*28+j*2,value>face ? value : face);
+			int value=(short)t41_tmo_le16(state+T41_ADR_STATE_TILE+i*28+j*2),face=(short)t41_tmo_le16(ctx->face_curve+i*28+j*2);
+			t41_adr_put16(state+T41_ADR_STATE_TILE+i*28+j*2,value>face ? value : face);
 		}
 	}
 #undef ADR_P

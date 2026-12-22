@@ -315,6 +315,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `sra` for all seven curves (#1767). Both vendor-equal now (oracle-proven, not bit-exact); no visible change expected
   (init path with awb_frz 0, gain words with bit 31 set only). Host oracle only, no device test.
 
+## 2026-12-22: T41 de-lift: WDR fusion and ADR frame offsets named (openimp #539)
+- `Tiziano_wdr_fusion_fpga` (`ch`, `peak` instead of register style names; hardware image / tuning block offsets as `T41_WDRF_*`) and `t41_adr_frame` / `t41_adr_refresh` (statistics, state, work and parameter offsets as `T41_ADR_*`). Names only: `tx_isp_t41_recovered.o` is byte-identical to the build before. Not device-tested (no code change).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
