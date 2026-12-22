@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T31: two dead lifted tuning stubs removed (openimp #539)
+- Removed `tisp_g_autozoom_control` and `tisp_s_wdr_init_en` (no caller, no stock caller); list in `driver/t31/audit/removed_dead_1222.tsv`. Layout-pinned compare of `tx_isp_tuning.o`: 813 SAME, the rest differ only in string label numbers. The other 18 names of the noinline liveness list are live (calls to empty pure functions are folded away by GCC, so the object scan saw no caller) or have a live stock caller (class b: `tisp_get_brightness/contrast/saturation` from stock `isp_info_show`, `tisp_g_af_weight`, `tisp_set_fps`; `ispcore_core_ops_ioctl` -> openimp #1763).
+
 ## 2026-12-22: T31: WDR state in sensor_info like the vendor (openimp #1762)
 - `tisp_s_wdr_en` / `tisp_g_wdr_en` / day-night and cust-mode s_ctrl / `tisp_top_param_array_get` use `sensor_info` word 0x17 (stock +0x5c) instead of the lifted shadow `data_b2e74` (never refreshed by the sensor sync or the param-array set); removed the shadow and its export.
 - `tisp_s_wdr_en` disable path adds the bank's bypass flag 7 back into bit 7 of the top bypass (stock 0x64968) and writes 0x804 = 0x10 only for enable == 1; day/night and cust mode test `== 1` like stock.
