@@ -73506,146 +73506,64 @@ int32_t system_reg_write(uint32_t reg, uint32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000079834 origin=fragment_seed original=ispcore_irqstatus_func */
+/*
+ * OEM ispcore_irqstatus_func (1.3.1 0x798c4), frame-done bottom half of the core.  core+992 = tuning device:
+ * word +32 = day (0) / night (1).  csc_switch == 1 (set by the previous day/night request): CSC 0xd030 = day value
+ * when day, then 0xd000 = ~0 (latch).  core+720 day/night request: 1 = CSC night value when night + latch,
+ * tuning event 0x4000003, csc_switch = 1; 2 / 3 = CSC day / night value only.  core+716 / +708 = pending h / v
+ * flip (values +712 / +704) -> tisp_hv_flip_enable(0, vflip << 1 | hflip).  Then tuning event 0x4000002 (frame
+ * done) and the main_fd_work on CPU 2.  The OEM calls tuning->ops[+128](tuning, event, &zero); here the guarded
+ * regtrace_t40_tuning_event_call (#agg52).
+ */
+#define T40_CSC_D030_DAY   0xff00ff00U
+#define T40_CSC_D030_NIGHT 0xff008080U
 int32_t ispcore_irqstatus_func(uintptr_t a0)
 {
-    int __maybe_unused __fr = regtrace_fr_mark(0x11, 0);
-    uint32_t *local_10 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    char *core = (char *)a0;
+    uintptr_t tuning;
+    uint32_t flip = 0, mode;
+    int flip_pending = 0;
 
-    s1 = (uintptr_t *)&isp_memopt;
-
-    v1 = *(uint32_t *)((char *)((char *)&csc_switch));
-    v0 = 1;
-    s0 = a0;
-
-    if (LIFT_LIKELY(v1 == v0)) {
-
-        v0 = *(uint32_t *)((char *)a0 + 992);
-        v1 = (int32_t *)&system_reg_write;
-        v0 = *(uint32_t *)((char *)v0 + 32);
-
-        v1 = (int32_t *)&system_reg_write;
-        if (LIFT_LIKELY(v0 == 0)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 65280);
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
-
-        *(uint32_t *)((char *)((char *)&csc_switch)) = 0;
-
+    (void)regtrace_fr_mark(0x11, 0);
+    if (csc_switch == 1) {
+        if (*(uint32_t *)(*(char **)(core + 992) + 32) == 0)
+            (void)system_reg_write(0xd030, T40_CSC_D030_DAY);
+        (void)system_reg_write(0xd000, 0xffffffffU);
+        csc_switch = 0;
     }
-    v0 = *(uint32_t *)((char *)s0 + 720);
-    v1 = 1;
-
-    if (v0 != v1) { goto ispcore_irqstatus_func0x120; }
-
-    v1 = *(uint32_t *)((char *)s0 + 992);
-    a0 = *(uint32_t *)((char *)v1 + 32);
-    v1 = (int32_t *)&system_reg_write;
-
-    v1 = (int32_t *)&system_reg_write;
-    if (LIFT_LIKELY(a0 == v0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 32896);
-
+    mode = *(uint32_t *)(core + 720);
+    if (mode == 1) {
+        if (*(uint32_t *)(*(char **)(core + 992) + 32) == 1)
+            (void)system_reg_write(0xd030, T40_CSC_D030_NIGHT);
+        (void)system_reg_write(0xd000, 0xffffffffU);
+        tuning = *(uint32_t *)(core + 992);
+        if (tuning != 0)
+            regtrace_t40_tuning_event_call(tuning, 0x4000003);   /* day/night request */
+        *(uint32_t *)(core + 720) = 0;
+        csc_switch = 1;
+    } else if (mode == 2) {
+        (void)system_reg_write(0xd030, T40_CSC_D030_DAY);
+        *(uint32_t *)(core + 720) = 0;
+    } else if (mode == 3) {
+        (void)system_reg_write(0xd030, T40_CSC_D030_NIGHT);
+        *(uint32_t *)(core + 720) = 0;
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
-
-    a0 = *(uint32_t *)((char *)s0 + 992);
-
-    a2 = (uint32_t *)&local_10;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        (void)0; regtrace_t40_tuning_event_call((uintptr_t)a0, 0x4000003); /* #agg52: day/night request (core+720): tuning->event(0x4000003) = OEM 0x78e54 */
-
+    if (*(uint32_t *)(core + 716) == 1) {
+        *(uint32_t *)(core + 716) = 0;
+        flip = *(uint32_t *)(core + 712) != 0;
+        flip_pending = 1;
     }
-    v0 = 1;
-
-    *(uint32_t *)((char *)s0 + 720) = 0;
-    *(uint32_t *)((char *)((char *)&csc_switch)) = v0;
-
-ispcore_irqstatus_func0xc4:
-    v1 = *(uint32_t *)((char *)s0 + 716);
-    v0 = 1;
-
-    int _bc_v1_21 = v1 != v0;
-    v1 = 0;
-    if (_bc_v1_21) { goto ispcore_irqstatus_func0x160; }
-
-    a1 = *(uint32_t *)((char *)s0 + 712);
-    *(uint32_t *)((char *)s0 + 716) = 0;
-    v1 = 1;
-    a1 = 0 < a1;
-
-ispcore_irqstatus_func0xe4:
-    a0 = *(uint32_t *)((char *)s0 + 708);
-    v0 = 1;
-
-    if (a0 != v0) { goto ispcore_irqstatus_func0x168; }
-
-    v0 = *(uint32_t *)((char *)s0 + 704);
-    *(uint32_t *)((char *)s0 + 708) = 0;
-    v0 = 0 < v0;
-    v0 = (uintptr_t)v0 << 1;
-    a1 = (uintptr_t)v0 | (uintptr_t)a1;
-    v0 = (uintptr_t *)&tisp_hv_flip_enable;
-
-ispcore_irqstatus_func0x10c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_hv_flip_enable)(0, (uintptr_t)a1); /* #agg51: OEM 0x78ea8 a1 = vflip<<1 | hflip (the lift computed it and dropped it) */
-
-    a0 = *(uint32_t *)((char *)(s0) + 992);
-    goto ispcore_irqstatus_func0x174;
-
-ispcore_irqstatus_func0x120:
-    v1 = 2;
-
-    int _bc_v0_29 = v0 != v1;
-    v1 = 3;
-    if (_bc_v0_29) { goto ispcore_irqstatus_func0x14c; }
-
-    a1 = 4278190080;
-    a1 = (uintptr_t)a1 | 65280;
-
-ispcore_irqstatus_func0x134:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, a1);
-
-    *(uint32_t *)((char *)s0 + 720) = 0;
-    goto ispcore_irqstatus_func0xc4;
-
-ispcore_irqstatus_func0x14c:
-    if (v0 != v1) { goto ispcore_irqstatus_func0xc4; }
-
-    a1 = 4278190080;
-
-    a1 = (uintptr_t)a1 | 32896;
-    goto ispcore_irqstatus_func0x134;
-
-ispcore_irqstatus_func0x160:
-    a1 = 0;
-    goto ispcore_irqstatus_func0xe4;
-
-ispcore_irqstatus_func0x168:
-    int _bc_v1_37 = v1 == v0;
-    v0 = (uintptr_t *)&tisp_hv_flip_enable;
-    if (_bc_v1_37) { goto ispcore_irqstatus_func0x10c; }
-
-    a0 = *(uint32_t *)((char *)s0 + 992);
-
-ispcore_irqstatus_func0x174:
-    a1 = 67108864;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        (void)0; regtrace_t40_tuning_event_call((uintptr_t)a0, 0x4000002); /* #agg52: frame done: tuning->event(0x4000002) = OEM 0x78f28 */
-
+    if (*(uint32_t *)(core + 708) == 1) {
+        *(uint32_t *)(core + 708) = 0;
+        flip |= (uint32_t)(*(uint32_t *)(core + 704) != 0) << 1;
+        flip_pending = 1;
     }
-    v0 = (uintptr_t *)queue_work_on(2, (void *)(uintptr_t)(*(uint32_t *)((char *)&system_wq + 0)), (void *)(uintptr_t)&main_fd_work);
-
+    if (flip_pending)
+        tisp_hv_flip_enable(0, flip);   /* #agg51: the lift computed the flip word and dropped it */
+    tuning = *(uint32_t *)(core + 992);
+    if (tuning != 0)
+        regtrace_t40_tuning_event_call(tuning, 0x4000002);   /* frame done */
+    queue_work_on(2, system_wq, (struct work_struct *)(void *)main_fd_work);
     return 0;
 }
 
