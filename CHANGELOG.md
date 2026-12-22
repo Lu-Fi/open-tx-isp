@@ -251,6 +251,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Batch 2: the recovered per-frame ADR (`tisp_adr_process`, `tiziano_adr_algorithm`), only registered in the tisp event
   callback table that nothing reads, and the HLIL MDNS `param_cfg` copies (6 functions, 1658 lines). Pinned compare:
   only `tiziano_adr_init` loses the dead callback store; the default build drops that store already.
+## 2026-12-22: T32/T33 name map round 3: norm and named rules (openimp #1453)
+
+- `tools/ko_emu/t3x_alias.py` gets two rules after modprefix / suffix: `norm` (names equal after lower-casing and
+  dropping the tisp_ / tiziano_ / lib_tisp_ / t3x_ / tx_os_ lead words and a _t33 word inside:
+  `t32_msca_curve_calc` -> `tisp_msca_t33_curve_calc`) and `named` (the comment above names one vendor function, our
+  argument count fits the argument registers it reads, and both names share a word: `t33_ysp_frame_done` ->
+  `tisp_ysp_t33_frame_done_interrupt`). Neither maps a t33_* name in the T32 build, and a norm / named claim of shared
+  t32 code loses against the one t33_* claim in the T33 build. A lead-comment address alone stays no signal (a section
+  comment over `t32_awb_axis_index` names `Tiziano_Awb_Ct_Cal`).
+- Mapped: T33 629 -> 726 of 3283, T32 819 -> 884 of 3484; no earlier mapping changed on T32, two T33 suffix rows
+  became ambiguous (NOVENDOR) against a stronger norm claim. Table regenerated.
+- Guard: `tests/t3x_alias_1453_check.py` part 1b (rule samples incl. near misses, own-SoC claim) and new frozen rows;
+  five rule mutants fail it. Tooling only, no driver change.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
