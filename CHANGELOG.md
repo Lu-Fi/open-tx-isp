@@ -325,6 +325,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   (`t33_mdns_put/cp/seg2/seg/arr/flat/p1p2/2d_ef`, `t33_mdns_cdiv/alup`); block `mdnspar` 20000 cases 0 mismatches,
   every vendor instruction executed, mutants re-pointed at the new code. Oracle-proven, not bit-exact; no behaviour change.
 
+## 2026-12-23: T33 de-lift: AF block init and BCSH EV interpolation readable, oracle-proven (openimp #539)
+- `t33_af_init` (driver/t32/tx_isp_t33_af.h) is split into `t33_af_par_ok` (what the vendor's `tisp_af_par_init` cannot take), `t33_af_par` (window sizes, pass-band clamps, FIR / IIR rows, parameter block; named section / block fields) and `t33_af_regs` (the 43 stores of `tisp_af_t33_all_reg_write` as a field table `t33_af_prog`, in the vendor's order). New oracle block `afinit` runs both vendor functions (0x343ac, 0x34dd8) of the stock T33 ko against them: 4000 cases equal, 10 of 10 mutants die. Until now this code had no vendor proof. No change of the list the driver builds; a section whose IIR set 1 would leave the vendor's filter table is now refused before anything is written (it was refused after the window sizes were stored).
+- Found by the oracle, no defect: the vendor stores 0x18124 / 0x18128 twice (first with 11-bit, last with 9-bit upper fields); the table keeps both, the list holds the last one as before.
+- `t33_bcsh_ev` (tisp_bcsh_interp_by_ev, tx_isp_t33_bcsh.h): knot search (`t33_bcsh_ev_seg`), a table of the 31 interpolated words and named section / state fields replace the offset macros. Oracle block `bcshI`: 6000 cases equal, 16 of 16 mutants die; its inputs now reach the API-source branches (bytes 0x472 / 0x478 / 0x4af = 2), which a random byte hit about once in 500 cases.
+- Not device-tested (T33L in a soak); host proof only.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

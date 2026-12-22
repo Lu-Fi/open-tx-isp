@@ -30,16 +30,6 @@ static inline void t33_bcsh_get_new_para(u8 *sec, u8 *t)
 	t33_bcsh_new_para(sec, t);
 }
 
-/* BCSH section / state words used by the EV (BV) interpolation */
-enum {
-	T33_BCSH_SEC_BV_MODE = 0x4c0,	/* section: keep / interpolate BV, not EV */
-	T33_BCSH_SEC_HYSTERESIS = 0x64,	/* section: skip threshold of the kept value */
-	T33_BCSH_ST_EV_LO = 8,		/* state: kept EV, low word */
-	T33_BCSH_ST_EV_HI = 0xc,	/* state: kept EV, high word */
-	T33_BCSH_ST_BV_LO = 0x10,	/* state: kept BV, low word */
-	T33_BCSH_ST_BV_HI = 0x14,	/* state: kept BV, high word */
-};
-
 /*
  * tisp_bcsh_interp_by_ev: EV (or BV) interpolation and state update.
  * The original a1 is unused; the 64-bit value is a2:a3 (o32 ABI).
