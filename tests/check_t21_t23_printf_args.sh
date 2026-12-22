@@ -83,7 +83,7 @@ for fm in "$f23|s/, 344, ctx); }/, 344); }/" \
 	  "$f23|s/isp_printf(0, \(t23_pf_[0-9]*\), t23_pf_[0-9]*, 1096, /isp_printf(0, \1, 6572, 1096, /" \
 	  "$f21|s/, 670, param_id);/, 670);/" \
 	  "$f23|s/\"tiziano_s_wb_algo\", 1440);/\"tiziano_s_wb_algo\");/" \
-	  "$f21|s/(uintptr_t)(219), (uintptr_t)(fmt));/(uintptr_t)(fmt));/" \
+	  "$f21|s/(uintptr_t)(92), (uintptr_t)(irq));/(uintptr_t)(irq));/" \
 	  "$f23|s/(uintptr_t)(\"ispcore_video_s_stream\"), (uintptr_t)(1320));/(uintptr_t)(\"ispcore_video_s_stream\"));/;s/\"ispcore_video_s_stream\", 1320);/\"ispcore_video_s_stream\");/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}
 	sed "$m" "$src" > "$tmp/m.c"
