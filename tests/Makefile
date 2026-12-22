@@ -5051,3 +5051,15 @@ ORACLES += t40_sensor_ioctl_1712_oracle
 .PHONY: t40_sensor_ioctl_1712_oracle
 t40_sensor_ioctl_1712_oracle:
 	sh ./t40_sensor_ioctl_1712_oracle.sh
+
+.PHONY: t40_wdr_regs_539_host
+CHECK_TARGETS += t40_wdr_regs_539_host
+ORACLES += t40_wdr_regs_539_oracle
+# T40 WDR register refresh trio + tuning getter vs frozen vendor results (openimp #539 / #1693)
+t40_wdr_regs_539_host:
+	sh ./t40_wdr_regs_539.sh --mutate
+
+
+# T40 WDR register refresh trio vs the stock functions (openimp #539)
+t40_wdr_regs_539_oracle:
+	sh ./t40_wdr_regs_539_oracle.sh
