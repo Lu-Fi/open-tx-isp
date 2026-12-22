@@ -3,7 +3,8 @@
 # five commands and skips -ENOIOCTLCMD (-515) answers.  Here regtrace_tx_isp_ioctl answers those five (and ten more
 # stock commands) before it delegates, so tx_isp_unlocked_ioctl must not handle them a second time.
 # Text guard: (1) every front-end command is tested before the delegate call and is no case of tx_isp_unlocked_ioctl,
-# (2) the two front-end handlers that call the sensor ioctl treat -ENOIOCTLCMD.  --mutate: each mutant must fail.
+# (2) the two front-end handlers that call the sensor ioctl treat -ENOIOCTLCMD, (3) the four OpenIMP algo commands
+# have a case (#1723: two of them were unreachable in the lift).  --mutate: each mutant must fail.
 set -e
 cd "$(dirname "$0")"
 SRC=../driver/t40/tx_isp_t40_recovered.c
@@ -29,6 +30,7 @@ ioc = body('\nint64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t 
 cases = {int(x, 16) for x in re.findall(r'\n    case (0x[0-9a-fA-F]+):', ioc)}
 if len(cases) < 30: bad.append('tx_isp_unlocked_ioctl: only %d case labels found' % len(cases))
 for c in sorted(cases & want): bad.append('tx_isp_unlocked_ioctl handles %#x, the front end answers it' % c)
+for c in sorted({0x800456dd, 0x800456de, 0xc00456e3, 0xc00456e4} - cases): bad.append('tx_isp_unlocked_ioctl has no case for the OpenIMP algo command %#x (openimp #1723)' % c)
 for fn in ('regtrace_tx_isp_set_input_ioctl(', 'regtrace_t40_sensor_register_ioctl('):
     p = s.find('\nstatic long ' + fn)
     if p < 0: p = s.find('\nstatic int ' + fn)
@@ -46,13 +48,14 @@ if [ "$1" = "--mutate" ]; then
 		'0,/^        if (ret == -ENOIOCTLCMD)$/s//        if (ret == -ENOTTY)/' \
 		's/^    if (cmd == REGTRACE_TISP_VIDIOC_S_INPUT) {$/    if (cmd == 1) {/' \
 		's/^    if (cmd == 0xc004542cU || cmd == 0xc004542dU) {$/    if (cmd == 0xc004542cU) {/' \
+		's/^    case 0xc00456e3:   \/\* OpenIMP AWB algo open/    case 0xc00456e5:   \/* OpenIMP AWB algo open/' \
 		's/^    case 0xc0045430:   \/\* OEM tx_isp_set_pre_dqtime/    case 0xc0045402:   \/* OEM tx_isp_set_pre_dqtime/'; do
 		sed "$e" $SRC > $T/m.c
 		cmp -s $T/m.c $SRC && { echo "FAIL: mutant did not apply: $e"; exit 1; }
 		if check $T/m.c >/dev/null 2>&1; then echo "FAIL: mutant survived: $e"; exit 1; fi
 		n=$((n + 1))
 	done
-	echo "t40_ioctl_enoioctlcmd_1305: $n/5 mutations killed"
+	echo "t40_ioctl_enoioctlcmd_1305: $n/6 mutations killed"
 else
 	check $SRC && echo "t40_ioctl_enoioctlcmd_1305: PASS (front end answers 14 commands, 2 handlers treat -ENOIOCTLCMD)"
 fi
