@@ -1303,41 +1303,22 @@ static noinline uint64_t L_tiziano_ae_params_refresh(uint32_t p0, uint32_t p1, u
 	return 0;
 }
 
-static uint64_t L_tisp_ae_s_min(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_ae_s_min (vendor tx-isp-t21.ko 0x2ba8c), rewritten from the
+ * vendor code (openimp #539, oracle-proven, not bit-exact): set the AE
+ * minimum integration time and minimum analog gain (Q10, at least 1.0).
+ */
+static uint64_t L_tisp_ae_s_min(uint32_t min_integration_time, uint32_t min_again, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	*(uint32_t *)(uintptr_t)(csp + 0) = r_a0;
-	{ int c_ = (r_a0 == 0u);
-	*(uint32_t *)(uintptr_t)(csp + 4) = r_a1;
-	if (c_) goto L_2baac; }
-	r_v0 = (uint32_t)(r_a1 < (uint32_t)1024);
-	if (r_v0 == 0u) {
-	r_v0 = (uint32_t)(0x14040000u);
-	goto L_2bacc; }
-L_2baac:
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)2);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)8172));
-	r_v0 = 0;
-	r_v0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_2bae4;
-L_2bacc:
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)19060) = r_a0;
-	r_v0 = (uint32_t)(0x14040000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&min_ag + 0))) + 0u)) = r_a1;
-	r_v0 = (uint32_t)(0x14040000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&trig_cal + 0))) + 0u)) = 0u;
-	r_v0 = (uint32_t)(0u + 0u);
-L_2bae4:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	(void)unused_a2; (void)unused_a3; (void)caller_sp;
+	if (!min_integration_time || min_again < 1024) {
+		isp_printf(2, oem_str_1fec);
+		return (uint32_t)-1;
+	}
+	*(uint32_t *)(void *)&min_it = min_integration_time;
+	*(uint32_t *)(void *)&min_ag = min_again;
+	*(uint32_t *)(void *)&trig_cal = 0;
+	return 0;
 }
 
 static uint64_t L_tisp_ae_g_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -3109,89 +3090,31 @@ static uint64_t L_awb_interrupt_static(uint32_t p0, uint32_t p1, uint32_t p2, ui
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_JZ_Isp_Get_Awb_Statistics(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM JZ_Isp_Get_Awb_Statistics (vendor tx-isp-t21.ko 0xf334), rewritten
+ * from the vendor code (openimp #539, oracle-proven, not bit-exact):
+ * unpack the AWB zone statistics.  cfg holds the zone columns (bits 28..31)
+ * and rows (bits 12..15); every zone is a 16-byte record with a 21-bit R
+ * sum, 21-bit G sum, 21-bit B sum and a 13-bit pixel count, stored into
+ * the 15-column awb_array_r / _g / _b / _p tables.
+ */
+static uint64_t L_JZ_Isp_Get_Awb_Statistics(uint32_t stat_buf, uint32_t cfg, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(r_a1 >> 28);
-	r_a1 = (uint32_t)(r_a1 & 0xf000);
-	*(uint32_t *)(uintptr_t)(sp_base + 8) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 4) = r_s0;
-	r_t7 = (uint32_t)(0x19000000u);
-	r_t5 = (uint32_t)(0x19000000u);
-	r_t3 = (uint32_t)(0x19000000u);
-	r_t1 = (uint32_t)(0x19000000u);
-	r_s0 = (uint32_t)(0x1f0000u);
-	r_s1 = (uint32_t)(0x7fff0000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s4;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s3;
-	*(uint32_t *)(uintptr_t)(sp_base + 12) = r_s2;
-	r_a3 = (uint32_t)(r_v0 << 4);
-	r_a1 = (uint32_t)(r_a1 >> 12);
-	r_t9 = (uint32_t)(r_v0 << 2);
-	r_a2 = (uint32_t)(0u + 0u);
-	r_t8 = (uint32_t)(0u + (uint32_t)60);
-	r_t7 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&awb_array_r + 0))) + 0u)));
-	r_t5 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&awb_array_g + 0))) + 0u)));
-	r_t3 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&awb_array_b + 0))) + 0u)));
-	r_t1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&awb_array_p + 0))) + 0u)));
-	r_s0 = (uint32_t)(r_s0 | 0xffff);
-	r_s1 = (uint32_t)(r_s1 | 0xfc00);
-	goto L_f414;
-L_f39c:
-	r_s2 = (uint32_t)(r_t6 + r_v1);
-	r_s3 = (uint32_t)(r_s3 & r_s0);
-	*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)0) = r_s3;
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4));
-	r_s4 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_s3 = (uint32_t)(r_s3 & 0x3ff);
-	r_s4 = (uint32_t)(r_s4 >> 21);
-	r_s3 = (uint32_t)(r_s3 << 11);
-	r_s2 = (uint32_t)(r_t4 + r_v1);
-	r_s3 = (uint32_t)(r_s3 | r_s4);
-	*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)0) = r_s3;
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4));
-	r_s2 = (uint32_t)(r_t2 + r_v1);
-	r_s3 = (uint32_t)(r_s3 & r_s1);
-	r_s3 = (uint32_t)(r_s3 >> 10);
-	*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)0) = r_s3;
-	r_s4 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)8));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4));
-	r_s4 = (uint32_t)(r_s4 & 0xfff);
-	r_s4 = (uint32_t)(r_s4 << 1);
-	r_s3 = (uint32_t)(r_s3 >> 31);
-	r_s2 = (uint32_t)(r_t0 + r_v1);
-	r_s3 = (uint32_t)(r_s4 | r_s3);
-	*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)0) = r_s3;
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)16);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)4);
-L_f404:
-	if (r_v1 != r_t9) {
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	goto L_f39c; }
-	r_a2 = (uint32_t)(r_a2 + (uint32_t)1);
-	r_a0 = (uint32_t)(r_a0 + r_a3);
-L_f414:
-	{ int c_ = (r_a2 == r_a1);
-	r_v0 = (uint32_t)(r_a2 * r_t8);
-	if (c_) goto L_f438; }
-	r_v1 = (uint32_t)(0u + 0u);
-	r_t6 = (uint32_t)(r_t7 + r_v0);
-	r_t4 = (uint32_t)(r_t5 + r_v0);
-	r_t2 = (uint32_t)(r_t3 + r_v0);
-	r_t0 = (uint32_t)(r_t1 + r_v0);
-	r_v0 = (uint32_t)(r_a0 + 0u);
-	goto L_f404;
-L_f438:
-	r_s4 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 12));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 8));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 4));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const uint32_t *rec = (const uint32_t *)(uintptr_t)stat_buf;
+	uint32_t *sum_r = (uint32_t *)(void *)awb_array_r, *sum_g = (uint32_t *)(void *)awb_array_g;
+	uint32_t *sum_b = (uint32_t *)(void *)awb_array_b, *pixels = (uint32_t *)(void *)awb_array_p;
+	uint32_t cols = cfg >> 28, rows = (cfg & 0xf000) >> 12, row, col;
+
+	(void)unused_a2; (void)unused_a3; (void)caller_sp;
+	for (row = 0; row < rows; row++) {
+		for (col = 0; col < cols; col++, rec += 4) {
+			sum_r[15 * row + col] = rec[0] & 0x1fffff;
+			sum_g[15 * row + col] = (rec[1] & 0x3ff) << 11 | rec[0] >> 21;
+			sum_b[15 * row + col] = (rec[1] & 0x7ffffc00) >> 10;
+			pixels[15 * row + col] = (rec[2] & 0xfff) << 1 | rec[1] >> 31;
+		}
+	}
+	return 0;
 }
 
 /*
@@ -3313,58 +3236,30 @@ static uint64_t L_tisp_lsc_ct_update(uint32_t ct_value, uint32_t reserved,
 }
 
 /*
- * OEM tisp_lsc_gain_update: gate the LSC gain interpolation on the sensor
- * gain change.  `force` selects the stock comparison: zero uses
- * |gain - old|, non-zero uses the unsigned gain - old (so any decrease
- * passes).  A change below 256 leaves the tables alone; the first gain
- * after init is only recorded.
+ * OEM tisp_lsc_gain_update (vendor tx-isp-t21.ko 0x17ce0), rewritten from
+ * the vendor code (openimp #539, oracle-proven, not bit-exact): rerun the
+ * LSC strength interpolation when the total gain moved by 256 or more
+ * since the last run.  The first call only records the gain.  With force
+ * set the difference is taken as gain - old without the magnitude.
  */
-static uint64_t L_tisp_lsc_gain_update(uint32_t gain, uint32_t force,
-				       uint32_t unused_a2, uint32_t unused_a3,
-				       uint32_t csp)
+static uint64_t L_tisp_lsc_gain_update(uint32_t gain, uint32_t force, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t old = lsc_gain_old;
-	uint32_t ret_hi = 0x14040000u;
-	uint32_t diff;
-	uint64_t q;
+	uint32_t old = lsc_gain_old, diff;
+	uint32_t stk[8] = { 0 };
 
-	(void)unused_a2;
-	(void)unused_a3;
-	(void)csp;
-	/*
-	 * Keep the OEM's single early-exit block and compare order: the exact
-	 * label layout is part of the shipped instruction stream.
-	 */
-	if (old != ~0U)
-		goto have_previous_gain;
-	lsc_gain_old = gain;
-early_out:
-	return (uint64_t)ret_hi << 32;
-
-have_previous_gain:
-	if (force != 0)
-		goto signed_diff;
-	ret_hi = old < gain;
-	if (ret_hi == 0) {
-		diff = old - gain;
-		goto check_diff;
+	(void)unused_a2; (void)unused_a3; (void)caller_sp;
+	if (old == ~0U) {
+		lsc_gain_old = gain;
+		return 0;
 	}
-signed_diff:
-	diff = gain - old;
-check_diff:
+	diff = !force && gain <= old ? old - gain : gain - old;
 	if (diff < 256)
-		goto early_out;
-
-	/* OEM shadow slots s1/s0: dead saves the stock stream still contains. */
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = 0;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = 0;
+		return 0;
 	gain_no_change = 0;
-	*(uint32_t *)LIFT_XLATE(0x14041fb0u) = gain;
-	q = L_jz_isp_lsc_ct(gain, force, 0x14040000u, ~0U, sp_base);
-	*(uint32_t *)LIFT_XLATE(0x190081dcu) = 1;
-	return ((uint64_t)(uint32_t)(q >> 32) << 32) | 0u;
+	lsc_gain_old = gain;
+	L_jz_isp_lsc_ct(0, 0, 0, 0, (uint32_t)(uintptr_t)stk);
+	gain_no_change = 1;
+	return 0;
 }
 
 /*
@@ -3969,67 +3864,31 @@ L_25448:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_ae_ctrls_update(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_ae_ctrls_update (vendor tx-isp-t21.ko 0x2c020), rewritten from
+ * the vendor code (openimp #539, oracle-proven, not bit-exact): bring the
+ * AE limits of the control block and of _exp_parameter in line.  A control
+ * limit above what the sensor can do (integration time, analog gain) falls
+ * back to the tuning value, otherwise the control limit becomes the tuning
+ * value; the ISP digital gain limit is always taken from the control.
+ */
+static uint64_t L_tisp_ae_ctrls_update(uint32_t unused_a0, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[8] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v1 = (uint32_t)(0x19000000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s1;
-	r_s1 = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s0;
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&sensor_ctrl + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 0u)));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)36));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)28));
-	r_s0 = (uint32_t)(0x14040000u);
-	r_a2 = (uint32_t)(r_a2 < r_a0);
-	r_a1 = (uint32_t)(r_v1 + 0u);
-	{ int c_ = (r_a2 != 0u);
-	r_v1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&_exp_parameter + 0))) + 0u)));
-	if (c_) goto L_2c064; }
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)8) = r_a0;
-	goto L_2c06c;
-L_2c064:
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)8));
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)28) = r_v1;
-L_2c06c:
-	r_v1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)9684));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)24));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a1 = (uint32_t)(0u + (uint32_t)16);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_math_exp2 + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)10);
-	{ uint64_t q_ = L_tisp_math_exp2(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)17496));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)20));
-	r_a1 = (uint32_t)(0x14040000u);
-	r_v0 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_v0 != 0u);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&_exp_parameter + 0))) + 0u)));
-	if (c_) goto L_2c0a8; }
-	*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)12) = r_a0;
-	goto L_2c0b0;
-L_2c0a8:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)12));
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)20) = r_v0;
-L_2c0b0:
-	r_s1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)17496));
-	r_s0 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)18820));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)32));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)16));
-	if (r_v0 != r_v1) {
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)16) = r_v0;
-	goto L_2c0c8; }
-L_2c0c8:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(0u + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct t21_ae_ctrls_view *ctrls = (struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls;
+	uint32_t *exp = (uint32_t *)(void *)_exp_parameter;
+	const uint32_t *sensor = (const uint32_t *)(const void *)sensor_ctrl;
+
+	(void)unused_a0; (void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	if (sensor[9] < ctrls->max_integration_time)
+		ctrls->max_integration_time = exp[2];
+	else
+		exp[2] = ctrls->max_integration_time;
+	if ((uint32_t)L_tisp_math_exp2(sensor[6], 16, 10, 0, 0) < ctrls->max_sensor_again)
+		ctrls->max_sensor_again = exp[3];
+	else
+		exp[3] = ctrls->max_sensor_again;
+	exp[4] = ctrls->max_isp_dgain;
+	return 0;
 }
 
 /* openimp #1386: largest effect delay whose shifts stay inside the caches
@@ -4245,43 +4104,24 @@ static noinline uint64_t L_tiziano_ae_set_hardware_param(uint32_t p0, uint32_t p
 	return 0;
 }
 
-static uint64_t L_tisp_set_sensor_integration_time(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_set_sensor_integration_time (vendor tx-isp-t21.ko 0x294c0),
+ * rewritten from the vendor code (openimp #539, oracle-proven, not
+ * bit-exact): hand the integration time to the sensor driver.  In manual
+ * mode (control word 0 or 13) the stored manual time is sent instead of
+ * the AE value.  Always returns 0.
+ */
+static uint64_t L_tisp_set_sensor_integration_time(uint32_t integration_time, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 0u)));
-	r_a1 = (uint32_t)(r_v0 + 0u);
-	r_v1 = (uint32_t)(0x19000000u);
-	{ int c_ = (r_a2 != 0u);
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	if (c_) goto L_294e8; }
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 0u)));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)52));
-	{ int c_ = (r_a2 == 0u);
-	r_v1 = (uint32_t)(LIFT_XLATE(r_v1 + (uint32_t)9684));
-	if (c_) goto L_294fc; }
-	goto L_294ec;
-L_294e8:
-	r_v1 = (uint32_t)(LIFT_XLATE(r_v1 + (uint32_t)9684));
-L_294ec:
-	r_a0 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)17496));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)92));
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_a0 + (uint32_t)12));
-	goto L_29508;
-L_294fc:
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)12) = r_a0;
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)92));
-	r_a0 = (uint32_t)(r_a0 & 0xffff);
-L_29508:
-	r_a1 = (uint32_t)(0u + 0u);
-	{ uint64_t q_ = L_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(0u + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t *ctrls = (uint32_t *)(void *)tisp_ae_ctrls;
+	const uint32_t *sensor = (const uint32_t *)(const void *)sensor_ctrl;
+	uint32_t stk[8] = { 0 };
+
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	if (!ctrls[0] && !ctrls[13])
+		ctrls[3] = integration_time;
+	L_dispatch(sensor[23], ctrls[3] & 0xffff, 0, 0, 0, (uint32_t)(uintptr_t)stk);
+	return 0;
 }
 
 static uint64_t L_tisp_set_sensor_analog_gain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -4324,45 +4164,23 @@ static uint64_t L_tisp_set_sensor_analog_gain(uint32_t p0, uint32_t p1, uint32_t
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_system_reg_write_ae(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM system_reg_write_ae (vendor tx-isp-t21.ko 0x2c874), rewritten from
+ * the vendor code (openimp #539, oracle-proven, not bit-exact): write an
+ * AE register; bank 1 / 2 first set the shadow-update bit of the AE1 / AE0
+ * block (0x700 / 0x400).  Out of line like the stock function: the binary
+ * oracles trap this entry.
+ */
+static noinline uint64_t L_system_reg_write_ae(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static uint64_t L_system_reg_write_ae(uint32_t bank, uint32_t reg, uint32_t value, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[8] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	r_s2 = (uint32_t)(r_a1 + 0u);
-	r_s1 = (uint32_t)(r_a2 + 0u);
-	{ int c_ = (r_a0 != r_v1);
-	r_s0 = (uint32_t)(0x2030000u);
-	if (c_) goto L_2c8a4; }
-	r_a0 = (uint32_t)(0u + (uint32_t)1792);
-	goto L_2c8b4;
-L_2c8a4:
-	r_v1 = (uint32_t)(0u + (uint32_t)2);
-	{ int c_ = (r_a0 != r_v1);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	if (c_) goto L_2c8c4; }
-	r_a0 = (uint32_t)(0u + (uint32_t)1024);
-L_2c8b4:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)10240));
-	r_a1 = (uint32_t)(0u + (uint32_t)1);
-	system_reg_write(r_a0, r_a1); r_v0 = 0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-L_2c8c4:
-	r_a0 = (uint32_t)(r_s2 + 0u);
-	r_a1 = (uint32_t)(r_s1 + 0u);
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_t9 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)10240));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	system_reg_write(r_a0, r_a1); r_v0 = 0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	(void)unused_a3; (void)caller_sp;
+	if (bank == 1)
+		system_reg_write(0x700, 1);
+	else if (bank == 2)
+		system_reg_write(0x400, 1);
+	system_reg_write(reg, value);
+	return 0;
 }
 
 static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult3_32(uint32_t point_pos, uint32_t first,
@@ -4634,67 +4452,45 @@ static uint64_t L_tisp_set_brightness(uint32_t p0, uint32_t p1, uint32_t p2, uin
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_set_fps(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_set_fps (vendor tx-isp-t21.ko 0x2f8f4), rewritten from the
+ * vendor code (openimp #539, oracle-proven, not bit-exact): ask the sensor
+ * driver for a frame rate (num << 16 | den, sent as the integer rate) and
+ * take over the timing it reports: the maximum integration time for the
+ * AE controls and the sensor_info copy (fps word, integration limits,
+ * total width / height).  The anti-flicker table follows when it is on.
+ */
+static uint64_t L_tisp_set_fps(uint32_t fps, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[8] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)((int32_t)r_a0 >> 16);
-	r_a0 = (uint32_t)(r_a0 & 0xffff);
-	if (r_a0) { r_lo = (uint32_t)((int32_t)r_v0 / (int32_t)r_a0); r_hi = (uint32_t)((int32_t)r_v0 % (int32_t)r_a0); }
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s0;
-	r_s0 = (uint32_t)(0x19000000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	r_s0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&sensor_ctrl + 0))) + 0u)));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)128));
-	r_a1 = (uint32_t)(r_s0 + 0u);
-	r_v1 = (uint32_t)(r_lo);
-	r_a0 = (uint32_t)(r_v1 & 0xff);
-	{ uint64_t q_ = L_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = ((int32_t)r_v0 >= 0);
-	r_a1 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_2f950; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)2);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)8556));
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_2f9b4;
-L_2f950:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)36));
-	r_v1 = (uint32_t)(0x19010000u);
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_s0 + (uint32_t)32));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 28u)) = r_v0;
-	r_v1 = (uint32_t)(0x19000000u);
-	r_v1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&sensor_info + 0))) + 0u)));
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)48) = (uint16_t)r_a0;
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)50) = (uint16_t)r_a0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)44));
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)52) = (uint16_t)r_v0;
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)64) = (uint16_t)r_v0;
-	r_v0 = (uint32_t)(0x14040000u);
-	r_a3 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_s0 + (uint32_t)2));
-	r_a2 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)54) = (uint16_t)r_a0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&flicker_hz + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)44) = r_a1;
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)60) = (uint16_t)r_a3;
-	*(uint16_t *)(uintptr_t)(r_v1 + (uint32_t)62) = (uint16_t)r_a2;
-	{ int c_ = (r_a0 == 0u);
-	r_s0 = (uint32_t)(0u + 0u);
-	if (c_) goto L_2f9b4; }
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_deflicker_expt_tune + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_deflicker_expt_tune(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-L_2f9b4:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_v0 = (uint32_t)(r_s0 + 0u);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const uint8_t *sensor = (const uint8_t *)sensor_ctrl;
+	uint8_t *info = (uint8_t *)sensor_info;
+	uint32_t den = fps & 0xffff, max_it, total_w, total_h;
+	uint32_t stk[8] = { 0 };
+	int32_t rate = den ? ((int32_t)fps >> 16) / (int32_t)den : 0;	/* x / 0: 0 like the lift */
+	int32_t sensor_fps;
+
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	sensor_fps = (int32_t)L_dispatch(*(const uint32_t *)(const void *)(sensor + 128), rate & 0xff,
+					 (uint32_t)(uintptr_t)sensor_ctrl, 0, 0, (uint32_t)(uintptr_t)stk);
+	if (sensor_fps < 0) {
+		isp_printf(2, oem_str_216c);
+		return (uint32_t)-1;
+	}
+	max_it = *(const uint32_t *)(const void *)(sensor + 36);
+	total_w = *(const uint16_t *)(const void *)(sensor + 2);
+	total_h = *(const uint16_t *)(const void *)(sensor + 4);
+	((struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls)->max_integration_time = max_it;
+	*(uint16_t *)(void *)(info + 48) = *(const uint16_t *)(const void *)(sensor + 32);
+	*(uint16_t *)(void *)(info + 50) = *(const uint16_t *)(const void *)(sensor + 32);
+	*(uint16_t *)(void *)(info + 52) = (uint16_t)max_it;
+	*(uint16_t *)(void *)(info + 64) = (uint16_t)max_it;
+	*(uint16_t *)(void *)(info + 54) = *(const uint16_t *)(const void *)(sensor + 44);
+	*(uint32_t *)(void *)(info + 44) = (uint32_t)sensor_fps;
+	*(uint16_t *)(void *)(info + 60) = (uint16_t)total_w;
+	*(uint16_t *)(void *)(info + 62) = (uint16_t)total_h;
+	if (*(const uint32_t *)(const void *)&flicker_hz)
+		L_tiziano_deflicker_expt_tune(*(const uint32_t *)(const void *)&flicker_hz, (uint32_t)sensor_fps, total_h, total_w, 0);
+	return 0;
 }
 
 /*
@@ -4747,98 +4543,75 @@ static uint64_t L_apical_isp_ae_s_roi_isra_45(uint32_t ctx, uint32_t call_arg1, 
 }
 
 /*
- * OEM apical_isp_ae_s_roi.isra.45: read 225 user bytes (the 15x15 AE ROI
- * weight map), widen each to a 32-bit word in a 900-byte buffer, and pass the
- * buffer to tisp_s_aeroi_weight().  Any weight above 8 is rejected with -1;
- * the helper's result is returned.  The cast calls carry four o32 argument
- * words: the extra ones are the stock register leftovers, so the incoming
- * argument names are reused across the loop as row, row buffer base, stride
- * and the kfree/printf leftovers.
+ * Shared body of the three stock "set weight map" controls (AE ROI, AE
+ * zone, AF): copy 225 user bytes, widen them to the 900-byte word table
+ * the tuning setter takes and reject any weight above 8.  -1 without a
+ * user pointer or on a bad weight, else the setter's result.
  */
-static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t ctx, uint32_t call_arg1,
-						    uint32_t call_arg2, uint32_t call_arg3,
-						    uint32_t csp, uint32_t *frame)
+typedef uint64_t (*t21_weight_fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static uint32_t t21_weight_map_set(const struct t21_v4l2_control_view *ctrl, uint8_t *map, t21_weight_fn_t set,
+				   const char *alloc_msg, const char *range_msg, const char *fn,
+				   int range_line, int fail_line)
 {
-	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
-	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
-	uint32_t scratch = 0, value = 0, offset = 0;
-	uint32_t src_ptr = 0, word_ptr = 0;
-	uint32_t roi_weight = 0, stack_buf = 0;
-	uint32_t result = 0, ctx_addr = 0;
+	uint32_t *weights = private_kmalloc(900, GFP_KERNEL);
+	uint32_t ret = (uint32_t)-1, i;
 
-	(void)csp;
-	call_arg1 = 208;
-	f->saved_s1 = 0;
-	f->saved_ra = 0;
-	f->saved_s2 = 0;
-	ctx_addr = ctx;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
-	if (value != 0) {
-		call_arg1 = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
-		goto allocate_ok;
+	if (!weights) {
+		isp_printf(1, alloc_msg);
+		return ret;
 	}
-	result = (uint32_t)-1;
-	goto done;
-allocate_ok:
-	roi_weight = value;
-	result = (uint32_t)-1;
-	if (call_arg1 == 0u)
-		goto free_roi;
-	stack_buf = frame_addr + 16;
-	scratch = stack_buf;
-	call_arg2 = 225;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(scratch, call_arg1, call_arg2, call_arg3);
-	call_arg1 = 0;
-	value = 15;
-	call_arg3 = 60;
-	goto row_start;
-pack_byte:
-	scratch = src_ptr + offset;
-	scratch = *(uint8_t *)(uintptr_t)(scratch + 0u);
-	word_ptr = (scratch < 9);
-	{ int c_ = (word_ptr != 0u);
-	word_ptr = offset << 2;
-	if (c_) goto store_byte; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_840;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 544u;
-	call_arg3 = 1257;
-	result = (uint32_t)-1;
-	goto free_roi;
-store_byte:
-	word_ptr = call_arg2 + word_ptr;
-	offset = offset + 1;
-	{ int c_ = (offset != value);
-	*(uint32_t *)(uintptr_t)(word_ptr + 0u) = scratch;
-	if (c_) goto pack_byte; }
-	call_arg1 = call_arg1 + 1;
-	if (call_arg1 == offset) {
-		/* Stock dead seed for the L_tisp_s_aeroi_weight VA; the
-		 * compile-time LIFT_XLATE below folds to that symbol. */
-		value = (uint32_t)(0x2030000u);
-		goto call_getter;
+	if (ctrl->value) {
+		private_copy_from_user(map, (const void __user *)(uintptr_t)(uint32_t)ctrl->value, 225);
+		for (i = 0; i < 225 && map[i] <= 8; i++)
+			weights[i] = map[i];
+		if (i < 225) {
+			isp_printf(1, range_msg, fn, range_line);
+		} else {
+			ret = (uint32_t)set((uint32_t)(uintptr_t)weights, 0, 0, 0, 0);
+			if (ret)
+				isp_printf(1, oem_str_7f8, fn, fail_line);
+		}
 	}
-row_start:
-	offset = call_arg1 * value;
-	src_ptr = offset + stack_buf;
-	offset = call_arg1 * call_arg3;
-	call_arg2 = offset + roi_weight;
-	offset = 0;
-	goto pack_byte;
-call_getter:
-	value = (uint32_t)(LIFT_XLATE(value + (uint32_t)1076));
-	scratch = roi_weight;
-	{ uint64_t q_ = L_tisp_s_aeroi_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
-	{ int c_ = (value == 0u);
-	result = value;
-	if (c_) goto free_roi; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_7f8;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 544u;
-	call_arg3 = 1267;
-free_roi:
-	scratch = roi_weight;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
-done:
-	return ((uint64_t)offset << 32) | result;
+	private_kfree(weights);
+	return ret;
+}
+
+/* Shared body of the three "get weight map" controls: the getter's word table narrowed to 225 user bytes. */
+static uint32_t t21_weight_map_get(const struct t21_v4l2_control_view *ctrl, uint8_t *map, t21_weight_fn_t get,
+				   const char *alloc_msg, const char *fn, int fail_line)
+{
+	uint32_t *weights = private_kmalloc(900, GFP_KERNEL);
+	uint32_t ret, i;
+
+	if (!weights) {
+		isp_printf(1, alloc_msg);
+		return (uint32_t)-1;
+	}
+	ret = (uint32_t)get((uint32_t)(uintptr_t)weights, 0, 0, 0, 0);
+	if (!ret) {
+		for (i = 0; i < 225; i++)
+			map[i] = (uint8_t)weights[i];
+		private_copy_to_user((void __user *)(uintptr_t)(uint32_t)ctrl->value, map, 225);
+	} else {
+		isp_printf(1, oem_str_a20, fn, fail_line);
+	}
+	private_kfree(weights);
+	return ret;
+}
+
+/*
+ * OEM apical_isp_ae_s_roi.isra.45 (vendor tx-isp-t21.ko 0x3888): the V4L2 control that
+ * sets the 15x15 AE ROI weight map (one byte per zone at the user pointer of the
+ * control).  Rewritten from the vendor code (openimp #539, oracle-proven,
+ * not bit-exact); frame is the heap copy of the stock stack frame, its
+ * byte buffer starts at word 4.
+ */
+static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t ctx, uint32_t unused_a1,
+		uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp, uint32_t *frame)
+{
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	return t21_weight_map_set((const struct t21_v4l2_control_view *)(uintptr_t)ctx, (uint8_t *)(frame + 4), L_tisp_s_aeroi_weight,
+				  oem_str_818, oem_str_840, "apical_isp_ae_s_roi", 1257, 1267);
 }
 
 static uint64_t L_tisp_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -4869,98 +4642,18 @@ static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50(uint32_t ctx, uint32_
 }
 
 /*
- * OEM apical_isp_ae_zone_weight_s_attr.isra.50: copy the 225-byte user
- * weight map from ctrl->value, widen each 15x15 byte into a u32 word in the
- * 900-byte heap buffer and pass it to tisp_s_aezone_weight().  Any weight
- * above 8 is rejected with -1; the helper's result is returned.  The cast
- * calls carry four o32 argument words: the extra ones are the stock register
- * leftovers, so the incoming argument names are reused across the loop as
- * row, row buffer base, stride and the kfree/printf leftovers.
+ * OEM apical_isp_ae_zone_weight_s_attr.isra.50 (vendor tx-isp-t21.ko 0x39e0): the V4L2 control that
+ * sets the 15x15 AE zone weight map (one byte per zone at the user pointer of the
+ * control).  Rewritten from the vendor code (openimp #539, oracle-proven,
+ * not bit-exact); frame is the heap copy of the stock stack frame, its
+ * byte buffer starts at word 4.
  */
-static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, uint32_t call_arg1,
-								    uint32_t call_arg2, uint32_t call_arg3,
-								    uint32_t csp, uint32_t *frame)
+static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, uint32_t unused_a1,
+		uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp, uint32_t *frame)
 {
-	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
-	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
-	uint32_t scratch = 0, value = 0, offset = 0;
-	uint32_t src_ptr = 0, word_ptr = 0;
-	uint32_t zone_weight = 0, stack_buf = 0;
-	uint32_t result = 0, ctx_addr = 0;
-
-	(void)csp;
-	call_arg1 = 208;
-	f->saved_s1 = 0;
-	f->saved_ra = 0;
-	f->saved_s2 = 0;
-	ctx_addr = ctx;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
-	if (value != 0) {
-		call_arg1 = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
-		goto allocate_ok;
-	}
-	result = (uint32_t)-1;
-	goto done;
-allocate_ok:
-	zone_weight = value;
-	result = (uint32_t)-1;
-	if (call_arg1 == 0u)
-		goto free_zone_weight;
-	stack_buf = frame_addr + 16;
-	scratch = stack_buf;
-	call_arg2 = 225;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(scratch, call_arg1, call_arg2, call_arg3);
-	call_arg1 = 0;
-	value = 15;
-	call_arg3 = 60;
-	goto row_start;
-pack_byte:
-	scratch = src_ptr + offset;
-	scratch = *(uint8_t *)(uintptr_t)(scratch + 0u);
-	word_ptr = (scratch < 9);
-	{ int c_ = (word_ptr != 0u);
-	word_ptr = offset << 2;
-	if (c_) goto store_word; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_884;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 624u;
-	call_arg3 = 1328;
-	result = (uint32_t)-1;
-	goto free_zone_weight;
-store_word:
-	word_ptr = call_arg2 + word_ptr;
-	offset = offset + 1;
-	{ int c_ = (offset != value);
-	*(uint32_t *)(uintptr_t)(word_ptr + 0u) = scratch;
-	if (c_) goto pack_byte; }
-	call_arg1 = call_arg1 + 1;
-	if (call_arg1 == offset) {
-		/* Stock dead seed for the L_tisp_s_aezone_weight VA; the
-		 * compile-time LIFT_XLATE below folds to that symbol. */
-		value = (uint32_t)(0x2030000u);
-		goto call_setter;
-	}
-row_start:
-	offset = call_arg1 * value;
-	src_ptr = offset + stack_buf;
-	offset = call_arg1 * call_arg3;
-	call_arg2 = offset + zone_weight;
-	offset = 0;
-	goto pack_byte;
-call_setter:
-	value = (uint32_t)(LIFT_XLATE(value + (uint32_t)1364));
-	scratch = zone_weight;
-	{ uint64_t q_ = L_tisp_s_aezone_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
-	{ int c_ = (value == 0u);
-	result = value;
-	if (c_) goto free_zone_weight; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_7f8;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 624u;
-	call_arg3 = 1338;
-free_zone_weight:
-	scratch = zone_weight;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
-done:
-	return ((uint64_t)offset << 32) | result;
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	return t21_weight_map_set((const struct t21_v4l2_control_view *)(uintptr_t)ctx, (uint8_t *)(frame + 4), L_tisp_s_aezone_weight,
+				  oem_str_860, oem_str_884, "apical_isp_ae_zone_weight_s_attr", 1328, 1338);
 }
 
 static uint64_t L_tisp_s_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -5063,98 +4756,18 @@ static uint64_t L_apical_isp_af_weight_s_attr_isra_54(uint32_t ctx, uint32_t cal
 }
 
 /*
- * OEM apical_isp_af_weight_s_attr.isra.54: copy the 225-byte user AF
- * weight map from ctrl->value, widen each 15x15 byte into a u32 word in the
- * 900-byte heap buffer and pass it to tisp_s_af_weight().  Any weight
- * above 8 is rejected with -1; the helper's result is returned.  The cast
- * calls carry four o32 argument words: the extra ones are the stock register
- * leftovers, so the incoming argument names are reused across the loop as
- * row, row buffer base, stride and the kfree/printf leftovers.
+ * OEM apical_isp_af_weight_s_attr.isra.54 (vendor tx-isp-t21.ko 0x3b38): the V4L2 control that
+ * sets the 15x15 AF weight map (one byte per zone at the user pointer of the
+ * control).  Rewritten from the vendor code (openimp #539, oracle-proven,
+ * not bit-exact); frame is the heap copy of the stock stack frame, its
+ * byte buffer starts at word 4.
  */
-static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t ctx, uint32_t call_arg1,
-							    uint32_t call_arg2, uint32_t call_arg3,
-							    uint32_t csp, uint32_t *frame)
+static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t ctx, uint32_t unused_a1,
+		uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp, uint32_t *frame)
 {
-	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
-	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
-	uint32_t scratch = 0, value = 0, offset = 0;
-	uint32_t src_ptr = 0, word_ptr = 0;
-	uint32_t af_weight = 0, stack_buf = 0;
-	uint32_t result = 0, ctx_addr = 0;
-
-	(void)csp;
-	call_arg1 = 208;
-	f->saved_s1 = 0;
-	f->saved_ra = 0;
-	f->saved_s2 = 0;
-	ctx_addr = ctx;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
-	if (value != 0) {
-		call_arg1 = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
-		goto allocate_ok;
-	}
-	result = (uint32_t)-1;
-	goto done;
-allocate_ok:
-	af_weight = value;
-	result = (uint32_t)-1;
-	if (call_arg1 == 0u)
-		goto free_af_weight;
-	stack_buf = frame_addr + 16;
-	scratch = stack_buf;
-	call_arg2 = 225;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(scratch, call_arg1, call_arg2, call_arg3);
-	call_arg1 = 0;
-	value = 15;
-	call_arg3 = 60;
-	goto row_start;
-pack_byte:
-	scratch = src_ptr + offset;
-	scratch = *(uint8_t *)(uintptr_t)(scratch + 0u);
-	word_ptr = (scratch < 9);
-	{ int c_ = (word_ptr != 0u);
-	word_ptr = offset << 2;
-	if (c_) goto store_word; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_840;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 688u;
-	call_arg3 = 1403;
-	result = (uint32_t)-1;
-	goto free_af_weight;
-store_word:
-	word_ptr = call_arg2 + word_ptr;
-	offset = offset + 1;
-	{ int c_ = (offset != value);
-	*(uint32_t *)(uintptr_t)(word_ptr + 0u) = scratch;
-	if (c_) goto pack_byte; }
-	call_arg1 = call_arg1 + 1;
-	if (call_arg1 == offset) {
-		/* Stock dead seed for the L_tisp_s_af_weight VA; the
-		 * compile-time LIFT_XLATE below folds to that symbol. */
-		value = (uint32_t)(0x2030000u);
-		goto call_setter;
-	}
-row_start:
-	offset = call_arg1 * value;
-	src_ptr = offset + stack_buf;
-	offset = call_arg1 * call_arg3;
-	call_arg2 = offset + af_weight;
-	offset = 0;
-	goto pack_byte;
-call_setter:
-	value = (uint32_t)(LIFT_XLATE(value + (uint32_t)1564));
-	scratch = af_weight;
-	{ uint64_t q_ = L_tisp_s_af_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
-	{ int c_ = (value == 0u);
-	result = value;
-	if (c_) goto free_af_weight; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_7f8;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 688u;
-	call_arg3 = 1413;
-free_af_weight:
-	scratch = af_weight;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
-done:
-	return ((uint64_t)offset << 32) | result;
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	return t21_weight_map_set((const struct t21_v4l2_control_view *)(uintptr_t)ctx, (uint8_t *)(frame + 4), L_tisp_s_af_weight,
+				  oem_str_8a8, oem_str_840, "apical_isp_af_weight_s_attr", 1403, 1413);
 }
 
 static uint64_t L_tisp_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -5170,60 +4783,25 @@ static uint64_t L_tisp_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_tisp_g_Hilightdepress(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_g_Hilightdepress (vendor tx-isp-t21.ko 0x30298), rewritten from
+ * the vendor code (openimp #539, oracle-proven, not bit-exact): read the
+ * highlight-depress strength from AE parameter 12 (11 words): 0 when the
+ * feature is off (word 0), else word 6 - 1.
+ */
+static uint64_t L_tisp_g_Hilightdepress(uint32_t strength_out, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[18] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_a1 = (uint32_t)((sp_base + 16));
-	*(uint32_t *)(uintptr_t)(sp_base + 64) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 68) = r_ra;
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	r_a2 = (uint32_t)((sp_base + 60));
-	r_a0 = (uint32_t)(0u + (uint32_t)12);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_param_array_get + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 60) = 0u;
-	{ uint64_t q_ = L_tisp_ae_param_array_get(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 60));
-	r_v0 = (uint32_t)(0u + (uint32_t)44);
-	if (r_v1 == r_v0) {
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	goto L_30300; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)2);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_21f0 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 6676u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)445);
-	r_v0 = 0;
-	r_v0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_3032c;
-L_30300:
-	if (r_v0 != 0u) {
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 40));
-	goto L_30310; }
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)0) = 0u;
-	goto L_3032c;
-L_30310:
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	{ int c_ = (r_v0 != r_v1);
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)-1);
-	if (c_) goto L_30324; }
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)0) = 0u;
-	goto L_30328;
-L_30324:
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)0) = r_v0;
-L_30328:
-	r_v0 = (uint32_t)(0u + 0u);
-L_3032c:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 64));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t *strength = (uint32_t *)(uintptr_t)strength_out;
+	uint32_t par[11], len = 0;
+
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	L_tisp_ae_param_array_get(12, (uint32_t)(uintptr_t)par, (uint32_t)(uintptr_t)&len, 0, 0);
+	if (len != 44) {
+		isp_printf(2, oem_str_21f0, "tisp_g_Hilightdepress", 445);
+		return (uint32_t)-1;
+	}
+	*strength = par[0] ? par[6] - 1 : 0;
+	return 0;
 }
 
 static uint64_t L_tisp_g_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -5281,88 +4859,18 @@ static uint64_t L_apical_isp_ae_g_roi_isra_64(uint32_t ctx, uint32_t call_arg1, 
 }
 
 /*
- * OEM apical_isp_ae_g_roi.isra.64: read the 15x15 AE ROI weight map from the
- * AE backend (tisp_g_aeroi_weight fills 225 u32 words = 900 bytes), pack the
- * low byte of each word into the stack frame and copy the 225-byte map to
- * the user buffer in ctrl->value.  The getter's result is returned; a failed
- * allocation returns -1.  The stock error branch also materialises the
- * printf format/name/line words in the o32 argument slots; they survive only
- * as the extra arguments of the following private_kfree() call.
+ * OEM apical_isp_ae_g_roi.isra.64 (vendor tx-isp-t21.ko 0x49c8): the V4L2 control that
+ * reads the 15x15 AE ROI weight map (one byte per zone at the user pointer of the
+ * control).  Rewritten from the vendor code (openimp #539, oracle-proven,
+ * not bit-exact); frame is the heap copy of the stock stack frame, its
+ * byte buffer starts at word 4.
  */
-static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t ctx, uint32_t call_arg1,
-						    uint32_t call_arg2, uint32_t call_arg3,
-						    uint32_t csp, uint32_t *frame)
+static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t ctx, uint32_t unused_a1,
+		uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp, uint32_t *frame)
 {
-	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
-	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
-	uint32_t scratch = 0, value = 0, offset = 0;
-	uint32_t dest_ptr = 0, word = 0;
-	uint32_t roi_weight = 0;
-	uint32_t result = 0;
-	uint32_t ctx_addr = 0;
-
-	(void)csp;
-	call_arg1 = 208;
-	f->saved_s2 = 0;
-	f->saved_ra = 0;
-	f->saved_s1 = 0;
-	f->saved_s0 = 0;
-	ctx_addr = ctx;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
-	if (value != 0) {
-		scratch = value;
-		goto get_roi;
-	}
-	result = (uint32_t)-1;
-	goto done;
-get_roi:
-	roi_weight = value;
-	{ uint64_t q_ = L_tisp_g_aeroi_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
-	result = value;
-	{ int c_ = (value == 0u);
-	call_arg1 = 0;
-	if (c_) goto pack_first_row; }
-	/* Getter failed: the stock error branch loaded the printf name/line
-	 * words into the argument registers and kept them for the kfree call. */
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_a20;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 824u;
-	call_arg3 = 1289;
-	goto free_roi;
-pack_col:
-	word = offset << 2;
-	word = call_arg2 + word;
-	word = *(uint32_t *)(uintptr_t)(word + 0u);
-	dest_ptr = scratch + offset;
-	offset = offset + 1;
-	{ int c_ = (offset != value);
-	*(uint8_t *)(uintptr_t)(dest_ptr + 0u) = (uint8_t)word;
-	if (c_) goto pack_col; }
-	call_arg1 = call_arg1 + 1;
-	{ int c_ = (call_arg1 != offset);
-	offset = call_arg1 * call_arg3;
-	if (c_) goto pack_row; }
-	goto copy_map;
-pack_first_row:
-	call_arg3 = 60;
-	value = 15;
-	offset = call_arg1 * call_arg3;
-pack_row:
-	dest_ptr = call_arg1 * value;
-	call_arg2 = offset + roi_weight;
-	offset = frame_addr + 16;
-	scratch = dest_ptr + offset;
-	offset = 0;
-	goto pack_col;
-copy_map:
-	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
-	call_arg1 = frame_addr + 16;
-	call_arg2 = 225;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
-free_roi:
-	scratch = roi_weight;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
-done:
-	return ((uint64_t)offset << 32) | result;
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	return t21_weight_map_get((const struct t21_v4l2_control_view *)(uintptr_t)ctx, (uint8_t *)(frame + 4), L_tisp_g_aeroi_weight,
+				  oem_str_818, "apical_isp_ae_g_roi", 1289);
 }
 
 /*
@@ -5436,86 +4944,18 @@ static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70(uint32_t ctx, uint32_
 }
 
 /*
- * OEM apical_isp_ae_zone_weight_g_attr.isra.70: let the AE backend getter
- * (tisp_g_aezone_weight fills 225 u32 words = 900 bytes) fill the heap
- * buffer, pack the low byte of each weight word into the 15x15 stack map and
- * copy the 225-byte map to the user buffer in ctrl->value.  The getter's
- * result is returned; a failed allocation returns -1.  The stock error branch
- * also materialises the printf format/name/line words in the argument slots;
- * they survive only as the extra arguments of the following private_kfree().
+ * OEM apical_isp_ae_zone_weight_g_attr.isra.70 (vendor tx-isp-t21.ko 0x4c88): the V4L2 control that
+ * reads the 15x15 AE zone weight map (one byte per zone at the user pointer of the
+ * control).  Rewritten from the vendor code (openimp #539, oracle-proven,
+ * not bit-exact); frame is the heap copy of the stock stack frame, its
+ * byte buffer starts at word 4.
  */
-static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t ctx, uint32_t call_arg1,
-								 uint32_t call_arg2, uint32_t call_arg3,
-								 uint32_t csp, uint32_t *frame)
+static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t ctx, uint32_t unused_a1,
+		uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp, uint32_t *frame)
 {
-	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
-	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
-	uint32_t scratch = 0, value = 0, offset = 0;
-	uint32_t dest_ptr = 0, word = 0;
-	uint32_t zone_weight = 0;
-	uint32_t result = 0;
-	uint32_t ctx_addr = 0;
-
-	(void)csp;
-	call_arg1 = 208;
-	f->saved_s2 = 0;
-	f->saved_ra = 0;
-	f->saved_s1 = 0;
-	f->saved_s0 = 0;
-	ctx_addr = ctx;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
-	if (value != 0) {
-		scratch = value;
-		goto get_zone_weight;
-	}
-	result = (uint32_t)-1;
-	goto done;
-get_zone_weight:
-	zone_weight = value;
-	{ uint64_t q_ = L_tisp_g_aezone_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
-	result = value;
-	{ int c_ = (value == 0u);
-	call_arg1 = 0;
-	if (c_) goto pack_first_row; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_a20;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 984u;
-	call_arg3 = 1362;
-	goto free_zone_weight;
-pack_col:
-	word = offset << 2;
-	word = call_arg2 + word;
-	word = *(uint32_t *)(uintptr_t)(word + 0u);
-	dest_ptr = scratch + offset;
-	offset = offset + 1;
-	{ int c_ = (offset != value);
-	*(uint8_t *)(uintptr_t)(dest_ptr + 0u) = (uint8_t)word;
-	if (c_) goto pack_col; }
-	call_arg1 = call_arg1 + 1;
-	{ int c_ = (call_arg1 != offset);
-	offset = call_arg1 * call_arg3;
-	if (c_) goto pack_row; }
-	goto copy_map;
-pack_first_row:
-	call_arg3 = 60;
-	value = 15;
-	offset = call_arg1 * call_arg3;
-pack_row:
-	dest_ptr = call_arg1 * value;
-	call_arg2 = offset + zone_weight;
-	offset = frame_addr + 16;
-	scratch = dest_ptr + offset;
-	offset = 0;
-	goto pack_col;
-copy_map:
-	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
-	call_arg1 = frame_addr + 16;
-	call_arg2 = 225;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
-free_zone_weight:
-	scratch = zone_weight;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
-done:
-	return ((uint64_t)offset << 32) | result;
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	return t21_weight_map_get((const struct t21_v4l2_control_view *)(uintptr_t)ctx, (uint8_t *)(frame + 4), L_tisp_g_aezone_weight,
+				  oem_str_860, "apical_isp_ae_zone_weight_g_attr", 1362);
 }
 
 static uint64_t L_tisp_g_ae_hist(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -5549,86 +4989,18 @@ static uint64_t L_apical_isp_af_weight_g_attr_isra_74(uint32_t ctx, uint32_t cal
 }
 
 /*
- * OEM apical_isp_af_weight_g_attr.isra.74: let the AF backend getter
- * (tisp_g_af_weight fills 225 u32 words = 900 bytes) fill the heap buffer,
- * pack the low byte of each weight word into the 15x15 stack map and copy the
- * 225-byte map to the user buffer in ctrl->value.  The getter's result is
- * returned; a failed allocation returns -1.  The stock error branch also
- * materialises the printf format/name/line words in the argument slots; they
- * survive only as the extra arguments of the following private_kfree().
+ * OEM apical_isp_af_weight_g_attr.isra.74 (vendor tx-isp-t21.ko 0x4e68): the V4L2 control that
+ * reads the 15x15 AF weight map (one byte per zone at the user pointer of the
+ * control).  Rewritten from the vendor code (openimp #539, oracle-proven,
+ * not bit-exact); frame is the heap copy of the stock stack frame, its
+ * byte buffer starts at word 4.
  */
-static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t ctx, uint32_t call_arg1,
-							    uint32_t call_arg2, uint32_t call_arg3,
-							    uint32_t csp, uint32_t *frame)
+static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t ctx, uint32_t unused_a1,
+		uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp, uint32_t *frame)
 {
-	struct t21_ae_roi_frame *f = (struct t21_ae_roi_frame *)(uintptr_t)frame;
-	uint32_t frame_addr = (uint32_t)(uintptr_t)frame;
-	uint32_t scratch = 0, value = 0, offset = 0;
-	uint32_t dest_ptr = 0, word = 0;
-	uint32_t af_weight = 0;
-	uint32_t result = 0;
-	uint32_t ctx_addr = 0;
-
-	(void)csp;
-	call_arg1 = 208;
-	f->saved_s2 = 0;
-	f->saved_ra = 0;
-	f->saved_s1 = 0;
-	f->saved_s0 = 0;
-	ctx_addr = ctx;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(900, call_arg1, call_arg2, call_arg3);
-	if (value != 0) {
-		scratch = value;
-		goto get_af_weight;
-	}
-	result = (uint32_t)-1;
-	goto done;
-get_af_weight:
-	af_weight = value;
-	{ uint64_t q_ = L_tisp_g_af_weight(scratch, call_arg1, call_arg2, call_arg3, frame_addr); value = (uint32_t)q_; offset = (uint32_t)(q_ >> 32); }
-	result = value;
-	{ int c_ = (value == 0u);
-	call_arg1 = 0;
-	if (c_) goto pack_first_row; }
-	call_arg1 = (uint32_t)(uintptr_t)oem_str_a20;
-	call_arg2 = (uint32_t)(uintptr_t)oem_rodata + 1020u;
-	call_arg3 = 1435;
-	goto free_af_weight;
-pack_col:
-	word = offset << 2;
-	word = call_arg2 + word;
-	word = *(uint32_t *)(uintptr_t)(word + 0u);
-	dest_ptr = scratch + offset;
-	offset = offset + 1;
-	{ int c_ = (offset != value);
-	*(uint8_t *)(uintptr_t)(dest_ptr + 0u) = (uint8_t)word;
-	if (c_) goto pack_col; }
-	call_arg1 = call_arg1 + 1;
-	{ int c_ = (call_arg1 != offset);
-	offset = call_arg1 * call_arg3;
-	if (c_) goto pack_row; }
-	goto copy_map;
-pack_first_row:
-	call_arg3 = 60;
-	value = 15;
-	offset = call_arg1 * call_arg3;
-pack_row:
-	dest_ptr = call_arg1 * value;
-	call_arg2 = offset + af_weight;
-	offset = frame_addr + 16;
-	scratch = dest_ptr + offset;
-	offset = 0;
-	goto pack_col;
-copy_map:
-	scratch = (uint32_t)((const struct t21_v4l2_control_view *)(uintptr_t)ctx_addr)->value;
-	call_arg1 = frame_addr + 16;
-	call_arg2 = 225;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_to_user))(scratch, call_arg1, call_arg2, call_arg3);
-free_af_weight:
-	scratch = af_weight;
-	value = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kfree))(scratch, call_arg1, call_arg2, call_arg3);
-done:
-	return ((uint64_t)offset << 32) | result;
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	return t21_weight_map_get((const struct t21_v4l2_control_view *)(uintptr_t)ctx, (uint8_t *)(frame + 4), L_tisp_g_af_weight,
+				  oem_str_8a8, "apical_isp_af_weight_g_attr", 1435);
 }
 
 static __always_inline uint32_t t21_awb_absdiff(uint32_t a, uint32_t b)
@@ -12104,116 +11476,47 @@ static uint64_t L_jz_isp_ccm_para2reg(uint32_t reg_va, uint32_t par_va, uint32_t
 }
 
 /*
- * OEM tiziano_ccm_lut_parameter: pack nine CCM coefficients into the five
- * 0x1204..0x1214 registers.  Coefficients are consumed in pairs and packed
- * low-half-first; the ninth coefficient is written alone.  The OEM mirrors
- * every packed word through the last word of tiziano_ccm_d_linear
- * (0x1900c9b0) before handing it to system_reg_write().
- *
- * lut_arg is the stock argument register; the OEM reuses it as the register
- * number after the first iteration.
+ * OEM tiziano_ccm_lut_parameter (vendor tx-isp-t21.ko 0x19f40), rewritten
+ * from the vendor code (openimp #539, oracle-proven, not bit-exact): write
+ * the nine CCM coefficients to 0x2408..0x2418, two 16-bit values per
+ * register and the ninth alone.
  */
-static uint64_t L_tiziano_ccm_lut_parameter(uint32_t lut_arg, uint32_t reg_value,
-					    uint32_t unused_a2, uint32_t unused_a3,
-					    uint32_t csp)
+static uint64_t L_tiziano_ccm_lut_parameter(uint32_t ccm, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[12] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t unused_at = 0, packed = 0, low = 0, unused_t0 = 0, unused_t1 = 0, unused_t2 = 0, unused_t3 = 0, unused_t4 = 0, unused_t5 = 0, unused_t6 = 0, unused_t7 = 0, index = 0, pair_addr = 0, stock_base = 0, lut_base = 0, index_limit = 0, reg_write_base = 0, pair_limit = 0, unused_s7 = 0, unused_t8 = 0, unused_t9 = 0, unused_k0 = 0, unused_k1 = 0, unused_gp = 0, unused_s8 = 0, spill_ra = 0, div_hi = 0, div_lo = 0;
-	(void)csp; (void)unused_at; (void)unused_k0; (void)unused_k1; (void)unused_gp; (void)spill_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 40) = pair_limit;
-	*(uint32_t *)(uintptr_t)(sp_base + 36) = reg_write_base;
-	*(uint32_t *)(uintptr_t)(sp_base + 32) = index_limit;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = lut_base;
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = stock_base;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = pair_addr;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = index;
-	*(uint32_t *)(uintptr_t)(sp_base + 44) = spill_ra;
-	lut_base = (uint32_t)(lut_arg + 0u);
-	pair_addr = (uint32_t)(lut_arg + (uint32_t)4);
-	index = (uint32_t)(0u + 0u);
-	pair_limit = (uint32_t)(0u + (uint32_t)8);
-	stock_base = (uint32_t)(0x19010000u);
-	reg_write_base = (uint32_t)(0x2030000u);
-	index_limit = (uint32_t)(0u + (uint32_t)10);
-L_19f80:
-	if (index != pair_limit) {
-	packed = (uint32_t)(*(uint32_t *)(uintptr_t)(pair_addr + (uint32_t)0));
-	goto L_19f90; }
-	packed = (uint32_t)(*(uint32_t *)(uintptr_t)(lut_base + (uint32_t)32));
-	goto L_19f9c;
-L_19f90:
-	low = (uint32_t)(*(uint32_t *)(uintptr_t)(pair_addr + (uint32_t)-4));
-	packed = (uint32_t)(packed << 16);
-	packed = (uint32_t)(packed | low);
-L_19f9c:
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(stock_base + (uint32_t)-13936) = packed;
-	lut_arg = (uint32_t)(index + (uint32_t)2306);
-	reg_value = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(stock_base + (uint32_t)-13936));
-	lut_arg = (uint32_t)(lut_arg << 1);
-	packed = (uint32_t)(LIFT_XLATE(reg_write_base + (uint32_t)10240));
-	index = (uint32_t)(index + (uint32_t)2);
-	system_reg_write(lut_arg, reg_value); packed = 0;
-	{ int c_ = (index != index_limit);
-	pair_addr = (uint32_t)(pair_addr + (uint32_t)8);
-	if (c_) goto L_19f80; }
-	spill_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 44));
-	pair_limit = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 40));
-	reg_write_base = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 36));
-	index_limit = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 32));
-	lut_base = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	stock_base = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	pair_addr = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	index = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	packed = (uint32_t)(0u + 0u);
-	return ((uint64_t)low << 32) | packed;
-	return ((uint64_t)low << 32) | packed;
+	const uint32_t *coef = (const uint32_t *)(uintptr_t)ccm;
+	uint32_t *reg_value = (uint32_t *)(void *)oem_tiziano_linear_value;
+	uint32_t i;
+
+	(void)unused_a1; (void)unused_a2; (void)unused_a3; (void)caller_sp;
+	for (i = 0; i < 10; i += 2) {
+		*reg_value = i == 8 ? coef[8] : coef[i + 1] << 16 | coef[i];
+		system_reg_write((0x902 + i) * 2, *reg_value);
+	}
+	return 0;
 }
 
-static uint64_t L_tisp_simple_intp(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_simple_intp (vendor tx-isp-t21.ko 0xc65c), rewritten from the
+ * vendor code (openimp #539, oracle-proven, not bit-exact): linear
+ * interpolation in a 9-point table: lut[idx] + frac (Q16) of the step to
+ * lut[idx + 1], rounded; the last point for idx >= 8.
+ */
+static uint64_t L_tisp_simple_intp(uint32_t idx, uint32_t frac, uint32_t table, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(r_a0 < (uint32_t)8);
-	if (r_v0 != 0u) {
-	r_v0 = (uint32_t)(r_a0 << 2);
-	goto L_c670; }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a2 + (uint32_t)32));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-L_c670:
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)1);
-	r_a0 = (uint32_t)(r_a0 << 2);
-	r_v0 = (uint32_t)(r_a2 + r_v0);
-	r_a2 = (uint32_t)(r_a2 + r_a0);
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a2 + (uint32_t)0));
-	{ int c_ = (r_v1 == r_v0);
-	r_a0 = (uint32_t)((int32_t)r_v1 < (int32_t)r_v0);
-	if (c_) goto L_c6cc; }
-	if (r_a0 == 0u) {
-	r_v0 = (uint32_t)(r_v1 - r_v0);
-	goto L_c6a4; }
-	r_v0 = (uint32_t)(r_v0 - r_v1);
-	r_a0 = (uint32_t)(0u + 0u);
-	goto L_c6a8;
-L_c6a4:
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-L_c6a8:
-	r_v0 = (uint32_t)(r_v0 * r_a1);
-	r_a1 = (uint32_t)((int32_t)r_v0 >> 16);
-	r_v0 = (uint32_t)(r_v0 & 0x8000);
-	r_v0 = (uint32_t)((int32_t)r_v0 >> 15);
-	r_a1 = (uint32_t)(r_a1 + r_v0);
-	r_v0 = (uint32_t)(r_v1 - r_a1);
-	r_v1 = (uint32_t)(r_v1 + r_a1);
-	if (r_a0 == 0) r_v0 = r_v1;
-	return ((uint64_t)r_v1 << 32) | r_v0;
-L_c6cc:
-	r_v0 = (uint32_t)(r_v1 + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const int32_t *lut = (const int32_t *)(uintptr_t)table;
+	int32_t from, to;
+	uint32_t prod, step;
+
+	(void)unused_a3; (void)caller_sp;
+	if (idx >= 8)
+		return (uint32_t)lut[8];
+	from = lut[idx];
+	to = lut[idx + 1];
+	if (from == to)
+		return (uint32_t)from;
+	prod = (from < to ? (uint32_t)to - (uint32_t)from : (uint32_t)from - (uint32_t)to) * frac;
+	step = (uint32_t)((int32_t)prod >> 16) + ((prod & 0x8000) >> 15);
+	return from < to ? (uint32_t)from + step : (uint32_t)from - step;
 }
 
 /*
@@ -13006,87 +12309,32 @@ static __attribute__((optimize("O2"))) uint64_t L_ISPAWBInterpolation2(uint32_t 
 	return t21_awb_interp(q, x, x0, x1, y[0], y[1], 0);
 }
 
-static uint64_t L_func_zone_ct_weight(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM func_zone_ct_weight (vendor tx-isp-t21.ko 0x1136c), rewritten from
+ * the vendor code (openimp #539, oracle-proven, not bit-exact): weight of
+ * an AWB zone from its colour temperature position x (all Q<q>).  The four
+ * thresholds form a trapezoid: outside th[1]..th[3] the weight is base,
+ * inside th[0]..th[2] it is 256, on the two ramps base plus the distance
+ * to the outer threshold times the ramp slope.  The result is
+ * scale * weight / 256.  Stack words 4 / 5 / 6: scale, the slope of the
+ * upper ramp, the slope of the lower ramp.
+ */
+static uint64_t L_func_zone_ct_weight(uint32_t x, uint32_t thresholds, uint32_t base, uint32_t q, uint32_t caller_sp)
 {
-	uint32_t frame[10] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 36) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 32) = r_s3;
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s1;
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)12));
-	r_v0 = (uint32_t)(r_a1 + 0u);
-	r_a1 = (uint32_t)(r_a0 < r_v1);
-	r_t0 = (uint32_t)(r_a2 + 0u);
-	r_s0 = (uint32_t)(r_a3 + 0u);
-	r_t1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)8));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 16));
-	r_t2 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 20));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 24));
-	{ int c_ = (r_a1 == 0u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4));
-	if (c_) goto L_113f8; }
-	r_a1 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_a1 == 0u);
-	r_a3 = (uint32_t)(r_a3 < r_a0);
-	if (c_) goto L_113f8; }
-	{ int c_ = (r_a3 != 0u);
-	r_t1 = (uint32_t)(r_a0 < r_t1);
-	if (c_) goto L_1145c; }
-	{ int c_ = (r_t1 == 0u);
-	r_s1 = (uint32_t)(0x2010000u);
-	if (c_) goto L_11448; }
-	r_a1 = (uint32_t)(r_a0 - r_v0);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_a1 = (uint32_t)(r_a1 << (r_s0 & 31));
-L_113dc:
-	r_s1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)-15620));
-	r_s3 = (uint32_t)(r_t0 << (r_s0 & 31));
-	{ uint64_t q_ = L_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a2 = (uint32_t)(r_v0 + r_s3);
-	r_s3 = (uint32_t)(0u + (uint32_t)256);
-	r_s3 = (uint32_t)(r_s3 << (r_s0 & 31));
-	goto L_1140c;
-L_113f8:
-	r_s3 = (uint32_t)(0u + (uint32_t)256);
-	r_s1 = (uint32_t)(0x2010000u);
-	r_a2 = (uint32_t)(r_t0 << (r_s0 & 31));
-	r_s3 = (uint32_t)(r_s3 << (r_s0 & 31));
-	r_s1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_fix_point_mult2_32 + 0))) + 0u)));
-L_1140c:
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_a1 = (uint32_t)(r_s2 + 0u);
-	{ uint64_t q_ = L_dispatch(r_s1, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 36));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_a2 = (uint32_t)(r_s3 + 0u);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 32));
-	r_t9 = (uint32_t)(0x2010000u);
-	r_a1 = (uint32_t)(r_v0 + 0u);
-	r_t9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_fix_point_div_32 + 0))) + 0u)));
-	{ uint64_t q_ = L_fix_point_div_32(r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-L_11448:
-	r_v0 = (uint32_t)(0u + (uint32_t)256);
-	r_a2 = (uint32_t)(r_v0 << (r_s0 & 31));
-	r_s3 = (uint32_t)(r_a2 + 0u);
-	r_s1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)-15620));
-	goto L_1140c;
-L_1145c:
-	r_a1 = (uint32_t)(r_v1 - r_a0);
-	r_s1 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_a1 = (uint32_t)(r_a1 << (r_s0 & 31));
-	r_a2 = (uint32_t)(r_t2 + 0u);
-	goto L_113dc;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const uint32_t *arg = (const uint32_t *)(uintptr_t)caller_sp;
+	const uint32_t *th = (const uint32_t *)(uintptr_t)thresholds;
+	uint32_t scale = arg[4], slope_up = arg[5], slope_low = arg[6];
+	uint32_t one = 256u << (q & 31), weight = base << (q & 31);
+
+	if (x < th[3] && x > th[1]) {
+		if (x > th[2])
+			weight += (uint32_t)L_fix_point_mult2_32(q, (th[3] - x) << (q & 31), slope_up, 0, 0);
+		else if (x < th[0])
+			weight += (uint32_t)L_fix_point_mult2_32(q, (x - th[1]) << (q & 31), slope_low, 0, 0);
+		else
+			weight = one;
+	}
+	return L_fix_point_div_32(q, (uint32_t)L_fix_point_mult2_32(q, scale, weight, 0, 0), one, 0, caller_sp);
 }
 
 static uint64_t L_jz_isp_ccm_reg2par(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
