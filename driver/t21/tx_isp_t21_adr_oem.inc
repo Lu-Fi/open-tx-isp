@@ -1386,889 +1386,239 @@ static uint64_t L_tiziano_deflicker_expt_tune(uint32_t p0, uint32_t p1, uint32_t
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_apical_isp_core_ops_s_ctrl__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
-{
-	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
-	uint32_t *frame = lift_frame_alloc(296);
-	uint64_t q_;
+/* V4L2 power line frequency (0 off, 1 50 Hz, 2 60 Hz) -> anti-flicker rate (stock CSWTCH.47) */
+static const int8_t t21_s_ctrl_flicker_hz[3] = { 0, 50, 60 };
 
-	if (!frame)
-		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_core_ops_s_ctrl__body(p0, p1, p2, p3, caller_sp, frame);
-	lift_frame_free(frame);
-	return q_;
+/* control ids the stock setter accepts and ignores */
+static bool t21_s_ctrl_noop(uint32_t id)
+{
+	switch (id) {
+	case 0x98091f: case 0x9a0914: case 0x9a091a:
+	case 0x8000001: case 0x8000002:
+	case 0x8000006 ... 0x8000008:
+	case 0x8000022: case 0x8000023:
+	case 0x800002c:
+	case 0x8000060: case 0x8000061:
+	case 0x8000081 ... 0x8000083:
+	case 0x80000a0: case 0x80000a1:
+	case 0x80000c0 ... 0x80000c2:
+	case 0x8000120: case 0x8000140:
+	case 0x8000161:
+	case 0x8000163 ... 0x8000169:
+		return true;
+	}
+	return false;
 }
 
-static uint64_t L_apical_isp_core_ops_s_ctrl__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/* words of the core device behind the tuning state (word 0 = the device, + 0xd4 = its state) */
+static uint32_t *t21_s_ctrl_core(const uint32_t *tuning)
 {
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 1176) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 1180) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 1172) = r_s0;
-	r_v1 = (uint32_t)(0x8000000u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)0));
-	r_s1 = (uint32_t)(r_a0 + 0u);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)45);
-	if (r_v0 == r_a0) {
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_4484; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)46);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_a0 == 0u);
-	r_s0 = (uint32_t)(r_a1 + 0u);
-	if (c_) goto L_3e34; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)3);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_a0 == 0u);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)36);
-	if (c_) goto L_3d8c; }
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	r_v1 = (uint32_t)(r_v0 < r_v1);
-	if (r_v1 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	r_v1 = (uint32_t)(0x980000u);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2325);
-	{ int c_ = (r_v0 == r_a0);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2326);
-	if (c_) goto L_4020; }
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_a0 == 0u);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2335);
-	if (c_) goto L_3d48; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2305);
-	{ int c_ = (r_v0 == r_a0);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2306);
-	if (c_) goto L_4124; }
-	r_a1 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_a1 == 0u);
-	if (c_) goto L_3d30; }
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)2304);
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	goto L_4100;
-L_3d30:
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)2324);
-	if (c_) goto L_40d8; }
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	goto L_3ff4;
-L_3d48:
-	{ int c_ = (r_v0 == r_a0);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2336);
-	if (c_) goto L_472c; }
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_v1 = (uint32_t)(0x9a0000u);
-	goto L_3d78; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2328);
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)2331);
-	if (c_) goto L_4068; }
-	{ int c_ = (r_v0 != r_v1);
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	if (c_) goto L_473c; }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	goto L_414c;
-L_3d78:
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)2324);
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)2330);
-	if (c_) goto L_472c; }
-	goto L_3f60;
-L_3d8c:
-	if (r_v0 == r_a0) {
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_434c; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)37);
-	r_a1 = (uint32_t)(r_v0 < r_a0);
-	if (r_a1 == 0u) {
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)41);
-	goto L_3dec; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)9);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)34);
-	goto L_3dd8; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)6);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)4);
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_4358;
-L_3dd8:
-	r_v0 = (uint32_t)(r_v0 < r_v1);
-	if (r_v0 != 0u) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4744;
-L_3dec:
-	{ int c_ = (r_v0 == r_a1);
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)42);
-	if (c_) goto L_4444; }
-	r_a1 = (uint32_t)(r_v0 < r_a1);
-	if (r_a1 == 0u) {
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)43);
-	goto L_3e18; }
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)40);
-	if (c_) goto L_4220; }
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_v0 = (uint32_t)(0x2030000u);
-	goto L_4438;
-L_3e18:
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)44);
-	if (c_) goto L_4210; }
-	r_v0 = (uint32_t)(r_v0 < r_v1);
-	if (r_v0 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	r_v0 = (uint32_t)(0x2030000u);
-	goto L_4454;
-L_3e34:
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)162);
-	r_a0 = (uint32_t)(r_v0 < r_a1);
-	{ int c_ = (r_a0 == 0u);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)226);
-	if (c_) goto L_3ee4; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)160);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)98);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	{ int c_ = (r_a0 == 0u);
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)132);
-	if (c_) goto L_3ea4; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)96);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)47);
-	{ int c_ = (r_v0 == r_a0);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (c_) goto L_4490; }
-	if (r_a0 != 0u) {
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_44c8; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)66);
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)68);
-	if (c_) goto L_4580; }
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_v0 = (uint32_t)(0x2000000u);
-	goto L_469c;
-L_3ea4:
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)133);
-	goto L_3ed4; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)129);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)128);
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_404c;
-L_3ed4:
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_46b4;
-L_3ee4:
-	if (r_v0 == r_a0) {
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	goto L_3fa0; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)227);
-	r_a2 = (uint32_t)(r_v0 < r_a0);
-	if (r_a2 == 0u) {
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)320);
-	goto L_3f44; }
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)195);
-	r_a0 = (uint32_t)(r_v0 < r_a0);
-	if (r_a0 == 0u) {
-	r_a0 = (uint32_t)(r_v1 + (uint32_t)224);
-	goto L_3f2c; }
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)192);
-	r_v1 = (uint32_t)(r_v0 < r_v1);
-	if (r_v1 == 0u) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	if (r_v0 != r_a1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_v0 = (uint32_t)(0x2030000u);
-	goto L_3fc4;
-L_3f2c:
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)225);
-	if (c_) goto L_4170; }
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	goto L_41ec;
-L_3f44:
-	{ int c_ = (r_v0 == r_a1);
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)321);
-	if (c_) goto L_472c; }
-	r_a1 = (uint32_t)(r_v0 < r_a1);
-	if (r_a1 == 0u) {
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)353);
-	goto L_3f70; }
-	{ int c_ = (r_v0 == r_a0);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)288);
-	if (c_) goto L_4718; }
-L_3f60:
-	if (r_v0 != r_v1) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_473c; }
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4744;
-L_3f70:
-	{ int c_ = (r_v0 == r_v1);
-	r_v1 = (uint32_t)(r_v0 < r_v1);
-	if (c_) goto L_472c; }
-	{ int c_ = (r_v1 != 0u);
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	if (c_) goto L_473c; }
-	r_v1 = (uint32_t)(0xf7ff0000u);
-	r_v1 = (uint32_t)(r_v1 | 0xfe9d);
-	r_v0 = (uint32_t)(r_v0 + r_v1);
-	r_v0 = (uint32_t)(r_v0 < (uint32_t)7);
-	{ int c_ = (r_v0 == 0u);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	if (c_) goto L_4748; }
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4748;
-L_3fa0:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)((sp_base + 1072));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)4);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(0x2030000u);
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1072));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_s_module_control + 0))) + 0u)));
-	goto L_4724;
-L_3fc4:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)4040));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	{ uint64_t q_ = L_tisp_s_drc_strength(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_4744; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_7f8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 464u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)2384);
-	goto L_40c0;
-L_3ff4:
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)3764) = r_v1;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)364));
-	if (r_a0 != r_v1) {
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)364) = r_v1;
-	goto L_4014; }
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4744;
-L_4014:
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)368) = r_v1;
-	goto L_472c;
-L_4020:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)4));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)3760) = r_v1;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)356));
-	if (r_a0 == r_v1) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)356) = r_v1;
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)360) = r_v1;
-	goto L_472c;
-L_404c:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(r_s1 + (uint32_t)16256);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)262);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4744;
-L_4068:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)4));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)3836) = r_v0;
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)4));
-	r_v1 = (uint32_t)(r_v0 < (uint32_t)3);
-	{ int c_ = (r_v1 == 0u);
-	r_a0 = (uint32_t)(0u + (uint32_t)-22);
-	if (c_) goto L_4090; }
-	r_v1 = (uint32_t)(0xc000000u);
-	r_v1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 428u)));
-	r_v0 = (uint32_t)(r_v0 + r_v1);
-	r_a0 = (uint32_t)((int32_t)*(int8_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-L_4090:
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_antiflick + 0))) + 0u)));
-	{ uint64_t q_ = L_tisp_s_antiflick(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_472c; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_7f8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 432u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)577);
-L_40c0:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_v0 = 0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_40d8:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)244));
-	r_v0 = (uint32_t)(0u + (uint32_t)8209);
-	{ int c_ = (r_v1 == r_v0);
-	r_v0 = (uint32_t)(0x2030000u);
-	if (c_) goto L_472c; }
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16528) = r_a0;
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_set_saturation + 0))) + 0u)));
-	goto L_4724;
-L_4100:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)244));
-	r_v0 = (uint32_t)(0u + (uint32_t)8209);
-	{ int c_ = (r_v1 == r_v0);
-	r_v0 = (uint32_t)(0x2030000u);
-	if (c_) goto L_472c; }
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16532) = r_a0;
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_set_brightness + 0))) + 0u)));
-	goto L_4724;
-L_4124:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)244));
-	r_v0 = (uint32_t)(0u + (uint32_t)8209);
-	{ int c_ = (r_v1 == r_v0);
-	r_v0 = (uint32_t)(0x2030000u);
-	if (c_) goto L_472c; }
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a1 + (uint32_t)4));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16524) = r_a0;
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_set_contrast + 0))) + 0u)));
-	goto L_4724;
-L_414c:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)244));
-	r_v0 = (uint32_t)(0u + (uint32_t)8209);
-	{ int c_ = (r_v1 == r_v0);
-	r_v0 = (uint32_t)(0x2030000u);
-	if (c_) goto L_472c; }
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a1 + (uint32_t)4));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16236) = r_a0;
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_set_sharpness + 0))) + 0u)));
-	goto L_4724;
-L_4170:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)212));
-	*(uint32_t *)(uintptr_t)(sp_base + 1156) = r_v0;
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)300));
-	if (r_v0 == r_v1) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	if (r_a0 == 0u) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-2);
-	goto L_41b8; }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)124));
-	if (r_v0 == 0u) {
-	r_s0 = (uint32_t)(0u + (uint32_t)-515);
-	goto L_41b8; }
-	r_a1 = (uint32_t)(0x2000000u);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)8);
-	r_a2 = (uint32_t)((sp_base + 1156));
-	{ uint64_t q_ = L_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_41d0; }
-L_41b8:
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_8c8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1156));
-	r_a3 = (uint32_t)(r_s0 + 0u);
-	goto L_40c0;
-L_41d0:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1156));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_set_fps + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16544) = r_a0;
-	{ uint64_t q_ = L_tisp_set_fps(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_41ec:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16548));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	if (r_v0 == r_a0) {
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4730; }
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)16548) = r_v0;
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)372) = r_v0;
-	goto L_472c;
-L_4210:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&apical_isp_gamma_s_attr_isra_44 + 0))) + 0u)));
-	goto L_46a4;
-L_4220:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)212));
-	r_a0 = (uint32_t)((sp_base + 1132));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)288));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)12);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1132));
-	{ int c_ = (r_v0 != 0u);
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	if (c_) goto L_4258; }
-	*(uint32_t *)(uintptr_t)(sp_base + 1120) = 0u;
-	goto L_42fc;
-L_4258:
-	{ int c_ = (r_v0 != r_v1);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1136));
-	if (c_) goto L_42e0; }
-	{ int c_ = (r_v0 != r_v1);
-	*(uint32_t *)(uintptr_t)(sp_base + 1120) = r_v1;
-	if (c_) goto L_42b4; }
-	r_v0 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_s1 + (uint32_t)128));
-	{ int c_ = (r_v0 == 0u);
-	r_v1 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1140));
-	if (c_) goto L_4284; }
-	if (r_v0) { r_lo = r_v1 / r_v0; r_hi = r_v1 % r_v0; }
-	r_a0 = (uint32_t)(r_lo);
-	*(uint32_t *)(uintptr_t)(sp_base + 1072) = r_a0;
-	goto L_42fc;
-L_4284:
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = 0u;
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_8f0 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 520u)));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1781);
-	r_v0 = 0;
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	goto L_4744;
-L_42b4:
-	{ int c_ = (r_v0 != 0u);
-	r_v0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1140));
-	if (c_) goto L_42c4; }
-	*(uint32_t *)(uintptr_t)(sp_base + 1072) = r_v0;
-	goto L_42fc;
-L_42c4:
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_918 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 520u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1787);
-	goto L_4608;
-L_42e0:
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_940 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 520u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1792);
-	goto L_4608;
-L_42fc:
-	r_v0 = (uint32_t)(0u + 0u);
-	r_a0 = (uint32_t)((sp_base + 16));
-	goto L_431c;
-L_4308:
-	r_a1 = (uint32_t)(r_a2 + r_v0);
-	r_a1 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a1 + (uint32_t)0));
-	r_v1 = (uint32_t)(r_a0 + r_v0);
-	*(uint8_t *)(uintptr_t)(r_v1 + (uint32_t)0) = (uint8_t)r_a1;
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-L_431c:
-	r_v1 = (uint32_t)(r_v0 < (uint32_t)44);
-	{ int c_ = (r_v1 != 0u);
-	r_a2 = (uint32_t)((sp_base + 1088));
-	if (c_) goto L_4308; }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1072));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1076));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1080));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_ae_attr + 0))) + 0u)));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1084));
-	{ uint64_t q_ = L_tisp_s_ae_attr(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s0 = (uint32_t)(0u + 0u);
-	goto L_4744;
-L_434c:
-	r_a0 = (uint32_t)(r_a1 + 0u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)14472));
-	goto L_46a4;
-L_4358:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)((sp_base + 1132));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)8);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1132));
-	r_v1 = (uint32_t)(r_v0 < (uint32_t)10);
-	{ int c_ = (r_v1 == 0u);
-	r_a1 = (uint32_t)(0xe000000u);
-	if (c_) goto L_43d8; }
-	r_v1 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(r_v0 << 2);
-	r_v1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 320u)));
-	r_v0 = (uint32_t)(r_v1 + r_v0);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	switch (r_v0) {
-	case 0x4398u: goto L_4398;
-	case 0x43a0u: goto L_43a0;
-	case 0x43a8u: goto L_43a8;
-	case 0x43b0u: goto L_43b0;
-	case 0x43b8u: goto L_43b8;
-	case 0x43c0u: goto L_43c0;
-	case 0x43c8u: goto L_43c8;
-	case 0x43d0u: goto L_43d0;
-	case 0x43f0u: goto L_43f0;
-	case 0x43f8u: goto L_43f8;
-	default: WARN_ON_ONCE(1); return 0; }
-L_4398:
-	r_a0 = (uint32_t)(0u + (uint32_t)2);
-	goto L_43fc;
-L_43a0:
-	r_a0 = (uint32_t)(0u + (uint32_t)3);
-	goto L_43fc;
-L_43a8:
-	r_a0 = (uint32_t)(0u + (uint32_t)4);
-	goto L_43fc;
-L_43b0:
-	r_a0 = (uint32_t)(0u + (uint32_t)5);
-	goto L_43fc;
-L_43b8:
-	r_a0 = (uint32_t)(0u + (uint32_t)6);
-	goto L_43fc;
-L_43c0:
-	r_a0 = (uint32_t)(0u + (uint32_t)7);
-	goto L_43fc;
-L_43c8:
-	r_a0 = (uint32_t)(0u + (uint32_t)8);
-	goto L_43fc;
-L_43d0:
-	r_a0 = (uint32_t)(0u + (uint32_t)9);
-	goto L_43fc;
-L_43d8:
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2408));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 564u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1956);
-	goto L_4608;
-L_43f0:
-	r_a0 = (uint32_t)(0u + 0u);
-	goto L_43fc;
-L_43f8:
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-L_43fc:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1088));
-	r_a1 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1136));
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_v0;
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1092));
-	r_a2 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1138));
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_v0;
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1096));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1084));
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_v0;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_s_wb_attr + 0))) + 0u)));
-	r_s0 = (uint32_t)(0u + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(tisp_s_wb_attr))(r_a0, r_a1, r_a2, r_a3);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_4438:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)4008));
-	goto L_4724;
-L_4444:
-	r_v0 = (uint32_t)(0x2030000u);
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_max_isp_dgain + 0))) + 0u)));
-	goto L_4724;
-L_4454:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)520));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	{ uint64_t q_ = L_tisp_s_Hilightdepress(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_4744; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_7f8 + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 588u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)2137);
-	goto L_40c0;
-L_4484:
-	r_a0 = (uint32_t)(r_a1 + 0u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)14816));
-	goto L_46a4;
-L_4490:
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	{ int c_ = (r_a1 == 0u);
-	r_v0 = (uint32_t)(0x2000000u);
-	if (c_) goto L_4738; }
-	r_a0 = (uint32_t)((sp_base + 1072));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)8);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1072));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_ae_min + 0))) + 0u)));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1076));
-	{ uint64_t q_ = L_tisp_s_ae_min(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	goto L_4744;
-L_44c8:
-	r_a0 = (uint32_t)(0u + (uint32_t)1068);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)960));
-	r_a1 = (uint32_t)(0u + (uint32_t)208);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_kmalloc))(r_a0, r_a1, r_a2, r_a3);
-	{ int c_ = (r_v0 != 0u);
-	r_s1 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_44f0; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_990 + 0))) + 0u)));
-	goto L_46cc;
-L_44f0:
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)((sp_base + 1072));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)16);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1072));
-	r_a0 = (uint32_t)((sp_base + 16));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)1044) = r_v0;
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1073));
-	r_a1 = (uint32_t)(r_s1 + (uint32_t)16);
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)1048) = r_v0;
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1074));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)1052) = r_v0;
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1075));
-	*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)1056) = r_v0;
-	r_v0 = (uint32_t)(0u + 0u);
-	goto L_4548;
-L_4538:
-	r_a2 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_a2 + (uint32_t)0));
-	r_v1 = (uint32_t)(r_a0 + r_v0);
-	*(uint8_t *)(uintptr_t)(r_v1 + (uint32_t)0) = (uint8_t)r_a2;
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-L_4548:
-	r_v1 = (uint32_t)(r_v0 < (uint32_t)1052);
-	{ int c_ = (r_v1 != 0u);
-	r_a2 = (uint32_t)(r_a1 + r_v0);
-	if (c_) goto L_4538; }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)0));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)4));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)8));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_ae_hist + 0))) + 0u)));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)12));
-	{ uint64_t q_ = L_tisp_s_ae_hist(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_kfree + 0))) + 0u)));
-	goto L_4724;
-L_4580:
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)((sp_base + 1132));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_copy_from_user + 0))) + 0u)));
-	r_a2 = (uint32_t)(0u + (uint32_t)24);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(private_copy_from_user))(r_a0, r_a1, r_a2, r_a3);
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1150));
-	{ int c_ = (r_v0 != 0u);
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1151));
-	if (c_) goto L_45b0; }
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	*(uint8_t *)(uintptr_t)(sp_base + 1150) = (uint8_t)r_v0;
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1151));
-L_45b0:
-	r_v0 = (uint32_t)(r_v0 < (uint32_t)3);
-	{ int c_ = (r_v0 == 0u);
-	r_v1 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1152));
-	if (c_) goto L_45c8; }
-	r_v0 = (uint32_t)(0u + (uint32_t)3);
-	*(uint8_t *)(uintptr_t)(sp_base + 1151) = (uint8_t)r_v0;
-	r_v1 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1152));
-L_45c8:
-	r_v0 = (uint32_t)(r_v1 < (uint32_t)16);
-	{ int c_ = (r_v0 == 0u);
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1153));
-	if (c_) goto L_45f0; }
-	r_a0 = (uint32_t)(r_v0 < (uint32_t)16);
-	{ int c_ = (r_a0 == 0u);
-	r_a0 = (uint32_t)(r_v1 < (uint32_t)5);
-	if (c_) goto L_45f0; }
-	{ int c_ = (r_a0 != 0u);
-	r_a0 = (uint32_t)(r_v0 < (uint32_t)5);
-	if (c_) goto L_45f0; }
-	{ int c_ = (r_a0 == 0u);
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1140));
-	if (c_) goto L_4620; }
-L_45f0:
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a2 = (uint32_t)(0xc000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_9ac + 0))) + 0u)));
-	r_a2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oem_rodata) + 660u)));
-	r_a3 = (uint32_t)(0u + (uint32_t)1625);
-L_4608:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	r_v0 = 0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_4620:
-	*(uint8_t *)(uintptr_t)(sp_base + 1093) = (uint8_t)r_v0;
-	*(uint8_t *)(uintptr_t)(sp_base + 1080) = (uint8_t)r_a0;
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1141));
-	*(uint8_t *)(uintptr_t)(sp_base + 1092) = (uint8_t)r_v1;
-	*(uint8_t *)(uintptr_t)(sp_base + 1081) = (uint8_t)r_a0;
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1142));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1076));
-	*(uint16_t *)(uintptr_t)(sp_base + 1082) = (uint16_t)r_a0;
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1144));
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1080));
-	*(uint16_t *)(uintptr_t)(sp_base + 1084) = (uint16_t)r_a0;
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1146));
-	*(uint16_t *)(uintptr_t)(sp_base + 1086) = (uint16_t)r_a0;
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 1148));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1084));
-	*(uint16_t *)(uintptr_t)(sp_base + 1088) = (uint16_t)r_a0;
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1150));
-	*(uint8_t *)(uintptr_t)(sp_base + 1090) = (uint8_t)r_a0;
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)(sp_base + 1151));
-	*(uint8_t *)(uintptr_t)(sp_base + 1091) = (uint8_t)r_a0;
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1088));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1072));
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_v0;
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1092));
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_v0;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_s_af_attr + 0))) + 0u)));
-	r_s0 = (uint32_t)(0u + 0u);
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(tisp_s_af_attr))(r_a0, r_a1, r_a2, r_a3);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_469c:
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)15160));
-L_46a4:
-	{ uint64_t q_ = L_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	goto L_4744;
-L_46b4:
-	r_v0 = (uint32_t)(r_a0 < (uint32_t)256);
-	{ int c_ = (r_v0 != 0u);
-	r_v0 = (uint32_t)(0x2030000u);
-	if (c_) goto L_46e4; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_a1 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)oem_str_9cc + 0))) + 0u)));
-L_46cc:
-	r_v0 = (uint32_t)(0x2000000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-	r_v0 = 0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_46e4:
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)2376));
-	r_v0 = (uint32_t)((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))LIFT_FNADDR(tisp_s_3dns_ratio))(r_a0, r_a1, r_a2, r_a3);
-	{ int c_ = ((int32_t)r_v0 >= 0);
-	r_s0 = (uint32_t)(r_v0 + 0u);
-	if (c_) goto L_4744; }
-	r_a1 = (uint32_t)(0xe000000u);
-	r_v0 = (uint32_t)(0x2000000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&isp_printf + 0))) + 0u)));
-	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)2536));
-	r_v0 = 0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_4718:
-	r_v0 = (uint32_t)(0x2030000u);
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)4));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_ev_start + 0))) + 0u)));
-L_4724:
-	{ uint64_t q_ = L_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-L_472c:
-	r_s0 = (uint32_t)(0u + 0u);
-L_4730:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_4738:
-	r_s0 = (uint32_t)(0u + (uint32_t)-1);
-L_473c:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-	goto L_4748;
-L_4744:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1180));
-L_4748:
-	r_v0 = (uint32_t)(r_s0 + 0u);
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1176));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 1172));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	return (uint32_t *)(uintptr_t)*(const uint32_t *)(uintptr_t)(tuning[0] + 0xd4);
+}
+
+/*
+ * apical_isp_core_ops_s_ctrl (vendor tx-isp-t21.ko 0x3c90; openimp #539, oracle-proven, not bit-exact): the
+ * setter half of the tuning ioctl.  a0 = tuning state, a1 = control (word 0 = id, word 1 = value or user pointer).
+ * Returns 0, -1 for an unknown id or a refused value, or the setter's error.
+ * Records the stock passes by value (exposure, AF window) are built in arg; the stock left the words it does not
+ * set as stack garbage, they are zero here.
+ */
+static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+{
+	uint32_t *tuning = (uint32_t *)(uintptr_t)r_a0;
+	const uint32_t *ctl = (const uint32_t *)(uintptr_t)r_a1;
+	const uint32_t id = ctl[0], val = ctl[1];
+	const void __user *user = (const void __user *)(uintptr_t)val;
+	union {
+		uint8_t b[60];
+		uint16_t h[30];
+		uint32_t w[15];
+	} in = { { 0 } }, arg __aligned(8) = { { 0 } };	/* arg doubles as the o32 frame of the lifted callees */
+	const uint32_t sp = (uint32_t)(uintptr_t)&arg;
+	uint32_t *core, *hist, dev, handler, sensor, line, fps, i;
+	int32_t ret;
+
+	(void)r_a2; (void)r_a3; (void)csp;
+	switch (id) {
+	case 0x980900: case 0x980901: case 0x980902: case 0x98091b:	/* brightness, contrast, saturation, sharpness */
+		if (t21_s_ctrl_core(tuning)[0xf4 / 4] == 0x2011)	/* YUV sensor: no ISP tone controls */
+			return 0;
+		if (id == 0x980900) {
+			tuning[0x1025] = val & 0xff;
+			L_tisp_set_brightness(val & 0xff, 0, 0, 0, sp);
+		} else if (id == 0x980901) {
+			tuning[0x1023] = val & 0xff;
+			tisp_set_contrast(val & 0xff);
+		} else if (id == 0x980902) {
+			tuning[0x1024] = val & 0xff;
+			tisp_set_saturation(val & 0xff);
+		} else {
+			tuning[0xfdb] = val & 0xff;
+			tisp_set_sharpness(val & 0xff);
+		}
+		return 0;
+	case 0x980914:		/* flips: value plus a changed flag in the core device */
+		core = t21_s_ctrl_core(tuning);
+		tuning[0x3ad] = val;
+		if (core[0x16c / 4] != val) {
+			core[0x16c / 4] = val;
+			core[0x170 / 4] = 1;
+		}
+		return 0;
+	case 0x980915:
+		core = t21_s_ctrl_core(tuning);
+		tuning[0x3ac] = val;
+		if (core[0x164 / 4] != val) {
+			core[0x164 / 4] = val;
+			core[0x168 / 4] = 1;
+		}
+		return 0;
+	case 0x980918:		/* power line frequency */
+		tuning[0x3bf] = val;
+		ret = (int32_t)L_tisp_s_antiflick(val < 3 ? (uint32_t)t21_s_ctrl_flicker_hz[val] : (uint32_t)-22, 0, 0, 0, sp);
+		if (ret)
+			isp_printf(1, oem_str_7f8, "apical_isp_flicker_s_control", 0x241);
+		return (uint32_t)ret;
+	case 0x8000004:		/* white balance: mode, 16-bit red and blue gain */
+		private_copy_from_user(&in, user, 8);
+		if (in.w[0] > 9) {
+			isp_printf(1, oem_str_968, "apical_isp_wb_s_ctrl", 0x7a4);
+			return (uint32_t)-1;
+		}
+		tisp_s_wb_attr(in.w[0], in.h[2], in.h[3], 0, 0, 0);
+		return 0;
+	case 0x8000024:
+		return (uint32_t)L_apical_isp_ae_s_roi_isra_45(r_a1, 0, 0, 0, sp);
+	case 0x8000025:		/* exposure: mode (0 auto, 1 manual), unit (0 lines, 1 microseconds), 16-bit value */
+		sensor = t21_s_ctrl_core(tuning)[0x120 / 4];
+		private_copy_from_user(&in, user, 12);
+		if (in.w[0] > 1) {
+			isp_printf(1, oem_str_940, "apical_isp_expr_s_ctrl", 0x700);
+			return (uint32_t)-1;
+		}
+		arg.w[12] = in.w[0];
+		if (in.w[0] == 1) {
+			if (in.w[1] == 1) {
+				line = *(const uint16_t *)(uintptr_t)(sensor + 0x80);	/* one line in microseconds */
+				if (line == 0) {
+					isp_printf(1, oem_str_8f0, "apical_isp_expr_s_ctrl", 0x6f5, 0);
+					return (uint32_t)-1;
+				}
+				arg.w[0] = in.h[4] / line;
+			} else if (in.w[1] == 0) {
+				arg.w[0] = in.h[4];
+			} else {
+				isp_printf(1, oem_str_918, "apical_isp_expr_s_ctrl", 0x6fb);
+				return (uint32_t)-1;
+			}
+		}
+		L_tisp_s_ae_attr(arg.w[0], arg.w[1], arg.w[2], arg.w[3], sp);
+		return 0;
+	case 0x8000028:
+		L_tisp_s_max_again(val, 0, 0, 0, sp);
+		return 0;
+	case 0x8000029:
+		L_tisp_s_max_isp_dgain(val, 0, 0, 0, sp);
+		return 0;
+	case 0x800002a:
+		ret = (int32_t)L_tisp_s_Hilightdepress(val, 0, 0, 0, sp);
+		if (ret)
+			isp_printf(1, oem_str_7f8, "apical_isp_hi_light_depress_s_ctrl", 0x859);
+		return (uint32_t)ret;
+	case 0x800002b:
+		return (uint32_t)apical_isp_gamma_s_attr_isra_44((uintptr_t)ctl);
+	case 0x800002d:
+		return (uint32_t)L_apical_isp_ae_zone_weight_s_attr_isra_50(r_a1, 0, 0, 0, sp);
+	case 0x800002e:		/* AE histogram setup: only the four bytes reach the block, the rest stays as allocated */
+		hist = private_kmalloc(0x42c, 0xd0);
+		if (!hist) {
+			isp_printf(1, oem_str_990);
+			return (uint32_t)-1;
+		}
+		private_copy_from_user(&in, user, 0x10);
+		for (i = 0; i < 4; i++)
+			hist[261 + i] = in.b[i];
+		/* the block goes by value: words 0-3 in registers, the rest where the callee reads it (frame + 16) */
+		L_tisp_s_ae_hist(hist[0], hist[1], hist[2], hist[3], (uint32_t)(uintptr_t)hist);
+		private_kfree(hist);
+		return 0;
+	case 0x800002f:
+		if (!val)
+			return (uint32_t)-1;
+		private_copy_from_user(&in, user, 8);
+		return (uint32_t)L_tisp_s_ae_min(in.w[0], in.w[1], 0, 0, sp);
+	case 0x8000042:		/* AF window: bytes 18 / 19 get a floor, the two node counts must be 5..15 */
+		private_copy_from_user(&in, user, 0x18);
+		if (in.b[18] == 0)
+			in.b[18] = 1;
+		if (in.b[19] < 3)
+			in.b[19] = 3;
+		if (in.b[20] < 5 || in.b[20] > 15 || in.b[21] < 5 || in.b[21] > 15) {
+			isp_printf(1, oem_str_9ac, "apical_isp_af_hist_s_attr", 0x659);
+			return (uint32_t)-1;
+		}
+		arg.w[2] = in.w[2];
+		arg.w[3] = in.w[3];
+		arg.w[4] = in.w[4];
+		arg.b[20] = in.b[20];
+		arg.b[21] = in.b[21];
+		tisp_s_af_attr((int32_t)(uintptr_t)&arg, 0, 0, 0);	/* ours takes the 24-byte record by address */
+		return 0;
+	case 0x8000044:
+		return (uint32_t)L_apical_isp_af_weight_s_attr_isra_54(r_a1, 0, 0, 0, sp);
+	case 0x8000080:
+		private_copy_from_user(&tuning[0xfe0], user, 0x106);
+		return 0;
+	case 0x8000085:		/* 3D noise reduction ratio */
+		if (val >= 0x100) {
+			isp_printf(1, oem_str_9cc);
+			return (uint32_t)-1;
+		}
+		ret = tisp_s_3dns_ratio(val);
+		if (ret < 0)
+			isp_printf(1, oem_str_9e8);
+		return (uint32_t)ret;
+	case 0x80000a2:
+		ret = (int32_t)L_tisp_s_drc_strength(val, 0, 0, 0, sp);
+		if (ret)
+			isp_printf(1, oem_str_7f8, "apical_isp_drc_strength_s_ctrl", 0x950);
+		return (uint32_t)ret;
+	case 0x80000e0:		/* sensor fps: the core device's event handler sets it and may adjust the value */
+		dev = tuning[0];
+		fps = val;
+		if (fps == t21_s_ctrl_core(tuning)[300 / 4])
+			return 0;
+		handler = dev ? *(const uint32_t *)(uintptr_t)(dev + 0x7c) : 0;
+		if (!dev) {
+			ret = -2;
+		} else if (!handler) {
+			ret = -515;
+		} else {
+			ret = ((int32_t (*)(uint32_t, uint32_t, uint32_t *))(uintptr_t)handler)(dev, 0x2000008, &fps);
+			if (ret == 0) {
+				tuning[0x1028] = fps;
+				L_tisp_set_fps(fps, 0, 0, 0, sp);
+				return 0;
+			}
+		}
+		isp_printf(1, oem_str_8c8, fps, ret);
+		return (uint32_t)ret;
+	case 0x80000e1:
+		core = t21_s_ctrl_core(tuning);
+		if (val != tuning[0x1029]) {
+			tuning[0x1029] = val;
+			core[0x174 / 4] = 1;
+		}
+		return 0;
+	case 0x80000e2:
+		private_copy_from_user(&in, user, 4);
+		tisp_s_module_control(in.w[0]);
+		return 0;
+	case 0x80000e3:
+		L_tisp_s_ev_start(val, 0, 0, 0, sp);
+		return 0;
+	}
+	return t21_s_ctrl_noop(id) ? 0 : (uint32_t)-1;
 }
 
 /* control ids answered from a word of the tuning state (word index) */
