@@ -144,7 +144,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `driver/t41/audit/removed_unreachable.tsv`. Layout-pinned compare: 1521 functions SAME, only these two gone; text
   -488 bytes. Baselines of `lifted_ptr_scale_check` and the T41 call-arg check lose their rows.
 
-## 2026-12-22: T30 de-lift: LDC core init and pad events readable (openimp #539)
+## 2026-12-22: T30 de-lift: LDC core init, LDC pad events, mscaler stream-off readable (openimp #539)
+- `mscaler_frame_channel_streamoff.isra.0` (OEM 0x1677c) is readable C on the typed mscaler output / device; no
+  behaviour change (the unused return value is now 0, #1682). Oracle-proven, not bit-exact:
+  `tests/bigI_t30_msc_off.spec` 1000 states, 0 mismatches, 20/20 branch directions, 9/9 mutants die.
 - `ldc_pad_event_handle` (OEM 0x14a08) is readable C: typed LDC device (`fmt` at 0x124, chosen parameter entry
   `param` at 0x174, `regs_shadow[10]` at 0x190), a typed 1104-byte `struct tx_isp_t30_ldc_param`, STREAM_ON in the
   static helper `ldc_pad_stream_on`, kernel list helpers for the fifos; no behaviour change (the no-conversion
