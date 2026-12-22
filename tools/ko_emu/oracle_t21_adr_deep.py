@@ -271,18 +271,33 @@ if os.environ.get("PROF"):
     from emu_prof import Prof, funcs
     PROF = {id(e): Prof(e, funcs(p, e)) for e, p in ((V, a.vendor), (O, a.ours))}; PSUM = {id(V): collections.Counter(), id(O): collections.Counter()}
 TPW = TPO[3] // 4; TPB = TP_BIN // 4
+# #1491: tisp_init runs tiziano_gamma_init (tx-isp-t21.ko 0xeb8c) before tiziano_adr_init (0xec58); its
+# tiziano_gamma_params_refresh (0x16630..0x16650) copies tparams+0x8c18 (516 bytes) into tiziano_gamma_lut, which the
+# ADR prep reads back through tisp_gamma_param_array_get(0x2f) into adr_gam_y (tiziano_adr_gamma_refresh).  The
+# object is outside OBJ (gamma block, not compared), so the harness does that copy on both sides before the prep;
+# left at its .bss zero, adr_gam_y stays 0, no subsection knot matches and the vendor indexes past the 512 bins with
+# the caller's t0 (0x12dac) -> 15 of 16 states "oob", 1 compared
+GLUT = (0x8c18 // 4, 516 // 4)
+# the gamma curves are monotone sensor tables, not per-frame state: --perturb leaves their bin words (gamma lut
+# tparams+0x8c18, adr_gam_x +0x14774 / adr_gam_y +0x14978 = tiziano_adr_params_refresh sources), --redraw their
+# copies adr_gam_x / adr_gam_y (a random knot breaks the order the vendor subsection relies on -> "oob")
+CURVET = [(o // 4, o // 4 + 129) for o in (0x8c18, 0x14774, 0x14978)]
+KEEPT = lambda i: any(lo <= i < hi for lo, hi in CURVET) and not os.environ.get("CURVE_RND")
+CURVES = () if os.environ.get("CURVE_RND") else ("adr_gam_x", "adr_gam_y")
 for n in range(a.n):
     DIV0[0] = False; OOB[0] = False; KNOT[0] = False; UNIF[0] = False; RD[0] = nx()
     img = {o[0]: [word() for _ in range(o[3] // 4)] for o in OBJ}
     tp = img["tparams"]
     if BINW:
         for i, w in enumerate(BINW):
-            if TPB + i < TPW: tp[TPB + i] = w if nx() % a.perturb else tp[TPB + i]
+            if TPB + i < TPW: tp[TPB + i] = w if nx() % a.perturb or KEEPT(TPB + i) else tp[TPB + i]
     w_, h_ = MODES[n % len(MODES)] if n % 4 or os.environ.get("MODES_ONLY") else (64 + nx() % 4032, 64 + nx() % 4032)
     pim = {}; PSTOP = [False]; pres = {}
     for e in (V, O):
         e.heap_ptr = MARK[id(e)]
         for o in OBJ: wr(e, o, img[o[0]])
+        if not os.environ.get("NO_GLUT"):      # NO_GLUT=1: the old harness (LUT left at zero)
+            e.write(e.symaddr["tiziano_gamma_lut"], struct.pack("<%dI" % GLUT[1], *tp[GLUT[0]:GLUT[0] + GLUT[1]]))
         LOG[id(e)] = []
         r_ = e.call(PREPF, w_, h_)
         if r_.stop or r_.insns >= e.max_insns: PSTOP[0] = True      # emu_start(count=) ends silently at the cap (#1429)
@@ -307,7 +322,7 @@ for n in range(a.n):
         ws = []
         for i, (wv, wo) in enumerate(zip(pim[id(V)][o[0]], pim[id(O)][o[0]])):
             if isptr(V, wv) or isptr(O, wo) or wv != wo or (o[0] == "tparams" and i < TPB): ws.append(None)
-            elif o in STATS or nx() % a.redraw == 0: ws.append(word())
+            elif o in STATS or (o[0] not in CURVES and nx() % a.redraw == 0): ws.append(word())
             else: ws.append(wv)
         st[o[0]] = ws
     for nm, nv in (("adr_ev_list", "tisp_adr_ev_now"), ("defog_ev_list", "tisp_defog_ev_now")):
@@ -354,6 +369,7 @@ for n in range(a.n):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue
     if res[0][0] is not None and res[1][0] is not None:
         cv["both-stop"] = cv.get("both-stop", 0) + 1; continue
+    cv["compared"] = cv.get("compared", 0) + 1     # #1491: states that reached the comparison (MIN_COMPARED guard)
     d = ["%s+%#x v=%s o=%s" % (o[0], 4 * i, norm(V, x), norm(O, y)) for o in OBJ for i, (x, y) in
          enumerate(zip(res[0][1][o[0]], res[1][1][o[0]])) if x != y and norm(V, x) != norm(O, y)
          and not (o[0] == "tparams" and i < TPB)]
@@ -387,4 +403,10 @@ print("oracle_t21_adr_deep %s: %d cases, %d mismatches; vendor insns run %s; cov
       a.func, a.n, bad, ", ".join(cov), " ".join("%s:%d" % kv for kv in sorted(cv.items())), stops or "-"))
 if os.environ.get("COVOUT"):      # executed vendor instruction addresses (module .text offsets), for merging shards
     open(os.environ["COVOUT"], "w").write("".join("%x\n" % (x - V.secbase[secidx[".text"]]) for x in sorted(SEEN)))
+# #1491: an oracle whose states all land in not-compared domains passes with 0 mismatches and proves nothing; the
+# default is half of --n (MIN_COMPARED overrides it), so a blind entry fails (same rule as oracle_t23_adr_deep.py)
+MINC = int(os.environ.get("MIN_COMPARED", (a.n + 1) // 2))
+if ONLY is None and cv.get("compared", 0) < MINC:
+    print("oracle_t21_adr_deep %s: only %d of %d states compared (MIN_COMPARED=%d): harness blind" % (a.func, cv.get("compared", 0),
+          a.n, MINC)); sys.exit(1)
 sys.exit(1 if bad else 0)

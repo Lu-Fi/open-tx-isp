@@ -522,6 +522,25 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
+
+## 2026-12-22: T21 / T23 ADR deep oracles compare tiziano_adr_algorithm for real (openimp #1491)
+
+- `tools/ko_emu/oracle_t21_adr_deep.py` (1 of 16 states compared) and `oracle_t23_adr_deep.py` (0 of 16) passed
+  `tiziano_adr_algorithm` with 0 mismatches. Cause: the harness never ran tisp_init's `tiziano_gamma_init`, which
+  copies tparams+0x8c18 (T21, tx-isp-t21.ko 0x16630) / +0x15998 and +0x15a9a (T23, 0x1ba8c) into
+  `tiziano_gamma_lut`; left at .bss zero, the ADR prep built a flat gamma curve (adr_gam_y = 0) and the stock
+  `subsection` indexed past the 512 histogram bins ("oob" / "clamp", not compared). Random knots in the curve
+  tables (--perturb / --redraw) did the same.
+- Both oracles now copy the gamma LUT(s) like the vendor before the prep, keep the curve tables (T21 tparams
+  0x8c18 / 0x14774 / 0x14978 and adr_gam_x / adr_gam_y; T23 tparams 0x275d8 / 0x276da, param_adr_gam_* and the
+  histSub_4096 tables from the vendor .data), and the T23 `tiziano_adr_algorithm` entry defaults to `--redraw 64`
+  `--perturb 32` (the zero divisors of the stock Tiziano_adr_fpga come from re-drawn words). The T21 oracle exits 1
+  below `MIN_COMPARED` (default half of `--n`) like the T23 one; the T23 `tisp_defog_soft_process` entry (stack
+  arguments, never comparable) is gone, `tiziano_defog_algorithm` drives it. Verdict rules unchanged; test tooling only.
+- Proof (stock ko vs this tree's object, real jxf23 / gc2053 bins, 24 states): T21 17 compared / 0 mismatches, T23 16
+  compared / 0 mismatches. Guard `adr_deep_compare_1491_check`: 12/12 source mutants killed, the old harness
+  (`NO_GLUT=1`) exits 1 as blind on both SoCs. T21 runs need T21_RECOVERED_O (#1654 builder), else SKIP.
+
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
 
 - The `tiziano_adr_5x5_param` entry of `tools/ko_emu/oracle_t23_adr_deep.py` compared 1 of 40 states and exited 0:

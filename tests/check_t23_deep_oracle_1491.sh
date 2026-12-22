@@ -14,8 +14,7 @@ src() {
 import sys
 s = open(sys.argv[1]).read(); bad = 0
 for k, m in (('("bss", 0x13e90, 2)', "adr_wdr_en drawn as a 0/1 flag"),
-             ('REDRAW = [int(x) for x in str(a.redraw).split(",")]', "per-state redraw list"),
-             ('default="2,64"', "default redraw mix 2,64"),
+             ('REDRAW = [int(x) for x in str(a.redraw or REDRAWDEF.get(a.func, "2,64")).split(",")]', "per-state redraw list, default mix 2,64"),
              ('e.hle["kmem_cache_alloc"]', "kmem_cache_alloc HLE (stock defog scratch)"),
              ('"tiziano_defog_algorithm": ([]', "FUNCS entry for the defog caller"),
              ('MIN_COMPARED', "MIN_COMPARED blind-harness exit")):
@@ -26,7 +25,7 @@ EOF
 src $O || exit 1
 if [ $mut = 1 ]; then
 	t=$(mktemp --suffix=.py ../tools/ko_emu/.m1491.XXXXXX); n=0
-	for s in 's/("bss", 0x13e90, 2)/("bss", 0x13e90)/' 's/default="2,64"/default="2"/' \
+	for s in 's/("bss", 0x13e90, 2)/("bss", 0x13e90)/' 's/REDRAWDEF.get(a.func, "2,64")/REDRAWDEF.get(a.func, "2")/' \
 		's/e.hle\["kmem_cache_alloc"\]/e.hle["kmem_cache_alloc_x"]/' 's/MIN_COMPARED/MIN_CMP_X/g'; do
 		n=$((n + 1)); sed "$s" $O > $t
 		cmp -s $O $t && { echo "mutant $n did not apply"; rm -f $t; exit 1; }

@@ -45,7 +45,6 @@ FUNCS = {
     "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc), ("tp", 0x27908), ("tp", 0x2792c, 2),
                                                           ("tp", 0x27930, 5, (0, 1, 0x40, 0x200, None)), ("tp", 0x27928, 3, (9, None, 5)),
                                                           ("bss", 0x13e88, 2)]),
-    "tisp_defog_soft_process": ([], (0x26800, 0x1600), [], []),
     "tiziano_adr_5x5_param": ([], (0x26800, 0x1600), [], []),
     # #1491: tisp_defog_soft_process reads its 5th+ arguments from the caller frame (stock 0x35a80 lw v0,292(sp)), so it
     # is driven through its real caller (prep tiziano_defog_init, then the per-frame algorithm with the stock arguments)
@@ -78,7 +77,7 @@ ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours
 ap.add_argument("--n", type=int, default=1000); ap.add_argument("--seed", type=int, default=539)
 ap.add_argument("--show", type=int, default=3)
 ap.add_argument("--bin", default=None, help="T23 sensor tuning bin: tparams slice from its day bank instead of random words")
-ap.add_argument("--redraw", default="2,64", help="prep image: re-draw a non-pointer word with probability 1/REDRAW; a list "
+ap.add_argument("--redraw", default=None, help="prep image: re-draw a non-pointer word with probability 1/REDRAW; a list "
                 "R1,R2,.. is used per state in turn (#1491: 2 alone puts every state into div0/clamp)")
 ap.add_argument("--image", type=int, default=0, help="functions without a prep init: every 2nd state starts from the module's initial "
                 "blob image (real defaults), each word re-drawn with probability 1/IMAGE")
@@ -87,9 +86,18 @@ ap.add_argument("--stub-fpga", action="store_true", help="tiziano_adr_algorithm:
                 "arguments logged): the caller alone, on any random state")
 ap.add_argument("--stats", action="store_true", help="tiziano_adr_algorithm: plausible ADR statistics (histogram, block sums, "
                 "block histograms scaled to the frame size) in 7 of 8 states instead of the redraw mix")
-ap.add_argument("--perturb", type=int, default=8, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
+ap.add_argument("--perturb", type=int, default=None, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
 a = ap.parse_args()
-REDRAW = [int(x) for x in str(a.redraw).split(",")]
+# #1491: default per FUNC.  tiziano_adr_algorithm on redraw 2 (half of the prep words random): 9 of 16 states divide
+# by zero in the stock Tiziano_adr_fpga (0x2b25c, fix_point_div_32 from 0x2b744 / 0x2b84c), 5 compared; on 64: 10
+# compared; on the pure prep state 14 (the zero divisors come from re-drawn / perturbed words, vendor-undefined).
+# --perturb (--bin) likewise: 8 -> 10 of 24 compared (7 div0 from 0x2b84c), 32 -> 16 of 24
+REDRAWDEF = {"tiziano_adr_algorithm": "64"}
+PERTURBDEF = {"tiziano_adr_algorithm": 32}
+if a.perturb is None: a.perturb = PERTURBDEF.get(a.func, 8)
+REDRAW = [int(x) for x in str(a.redraw or REDRAWDEF.get(a.func, "2,64")).split(",")]
+if a.func == "tisp_defog_soft_process":     # #1491: reads its 5th+ arguments from the caller frame (stock 0x35a80)
+    sys.exit("oracle: tisp_defog_soft_process has no standalone state (stack arguments): use tiziano_defog_algorithm")
 ARGS, TPS, PTRS, CTRL = FUNCS[a.func]
 ROFF = {r: o for r, o, _, _ in RANGES}; size = {r: n for r, _, n, _ in RANGES}
 V = KoEmu(a.vendor, max_insns=int(os.environ.get("VMAX", 4_000_000))); O = KoEmu(a.ours, max_insns=int(os.environ.get("OMAX", 8_000_000)))
@@ -210,7 +218,9 @@ for _i in range(0, len(_tx), 4):
     _w = struct.unpack_from("<I", _tx, _i)[0]
     if _w >> 26 == 0 and (_w & 0x3f) in (0x1a, 0x1b) and (_w >> 6) & 0x3ff == 0:      # div / divu rs, rt
         def _d0(uc, ad, sz, ud, _rt=(_w >> 16) & 31):
-            if _rt == 0 or V.uc.reg_read(UC_MIPS_REG_0 + _rt) == 0: DIV0[0] = True
+            if _rt == 0 or V.uc.reg_read(UC_MIPS_REG_0 + _rt) == 0:
+                if os.environ.get("DIV0_SHOW") and not DIV0[0]: print("div0 at %#x ra %#x" % (ad - _vt, V.get_reg(UC_MIPS_REG_RA) - _vt), flush=True)
+                DIV0[0] = True
         V.uc.hook_add(UC_HOOK_CODE, _d0, None, _vt + _i, _vt + _i)
 if os.environ.get("TRACE_FN"):     # log the entry of these callees (a0..a3, o32 stack words 4..8, normalised) on both sides
     for _fn in os.environ["TRACE_FN"].split(","):
@@ -264,6 +274,34 @@ if a.bin:
     _b = open(a.bin, "rb").read()[0x18 + TPS[0] - 0x13100:][:TPS[1]]
     if len(_b) != TPS[1]: sys.exit("oracle: %s too short for the tparams slice" % a.bin)
     BINW = list(struct.unpack("<%dI" % (TPS[1] // 4), _b))
+# #1491: tisp_init runs tiziano_gamma_init (tx-isp-t23.ko 0x17520) before tiziano_adr_init (0x17588); its
+# tiziano_gamma_params_refresh (0x1ba8c..0x1bacc) copies tparams+0x15998 / +0x15a9a (258 bytes each) into
+# tiziano_gamma_lut / tiziano_gamma_lut_wdr, which tiziano_adr_gamma_refresh reads back through
+# tisp_gamma_param_array_get (0x32f5c).  Both LUTs lie outside the blobs (not compared), so the harness does that copy
+# on both sides (from --bin, else from the vendor tparams .data); left at their .bss zero the ADR curve is flat and
+# the stock subsection bin index leaves the 512 bins ("clamp", openimp #1391)
+GLUTS = (("tiziano_gamma_lut", 0x15998), ("tiziano_gamma_lut_wdr", 0x15a9a))
+GLUT = {}
+for _nm, _o in GLUTS:
+    GLUT[_nm] = (open(a.bin, "rb").read()[0x18 + _o - 0x13100:][:258] if a.bin else V.read(V.symaddr["tparams"] + _o, 258))
+    if len(GLUT[_nm]) != 258: sys.exit("oracle: no gamma LUT at tparams+%#x" % _o)
+# #1491: the ADR curves are monotone sensor tables, not per-frame state.  tiziano_adr_params_refresh copies
+# tparams+0x275d8 / +0x276da (258 bytes, tx-isp-t23.ko 0x33ee0..0x33f08) into param_adr_gam_x_array (.data 0x2f1cc) /
+# param_adr_gam_y_array (0x2efc4); tiziano_adr_gamma_refresh maps the gamma LUT through them with the .data tables
+# histSub_4096 (0x2e5b8) / histSub_4096_diff (0x2e598) into param_adr_gam_y_array_def (0x2f0c8).  --perturb leaves
+# the tparams curve words (no --bin: the vendor tparams .data words), --redraw keeps the curve words the prep wrote,
+# and the two histSub tables keep their vendor .data values (random knots break the order the stock subsection
+# relies on -> its bin index leaves the 512 bins = "clamp").  CURVE_RND=1: the old fully random curves.
+def _wi(lo, n, base): return set(range((lo - base) // 4, (lo + n + 3 - base) // 4))
+KTP = set().union(*(_wi(o, 258, TPS[0]) for o in (0x275d8, 0x276da) if TPS[0] <= o and o + 258 <= TPS[0] + TPS[1]))
+KD = set().union(*(_wi(o, 258, ROFF["data"]) for o in (0x2f1cc, 0x2efc4, 0x2f0c8)))
+CD = {i: struct.unpack("<I", V.read(base[id(V)]["data"] + 4 * i, 4))[0]
+      for i in set().union(*(_wi(o, n_, ROFF["data"]) for o, n_ in ((0x2e5b8, 0x24), (0x2e598, 0x20))))}
+TPDEF = {i: struct.unpack("<I", V.read(TP[id(V)] + 4 * i, 4))[0] for i in KTP}
+if os.environ.get("CURVE_RND"): KTP, KD, CD = set(), set(), {}
+def glut(e):
+    if os.environ.get("NO_GLUT"): return       # debug: the old harness (LUTs left at zero)
+    for _nm, _ in GLUTS: e.write(e.symaddr[_nm], GLUT[_nm])
 bad = 0; cv = {}; stops = {}
 for n in range(a.n):
     img = {r: [word() for _ in range(size[r] // 4)] for r in size}; tpi = [word() for _ in range(TPS[1] // 4)]
@@ -272,7 +310,10 @@ for n in range(a.n):
             for i in range(size[r] // 4):
                 if INIT[id(V)][r][i] == INIT[id(O)][r][i] and nx() % a.image: img[r][i] = INIT[id(V)][r][i]
     if BINW:      # day bank of a real tuning bin, a few words replaced (file offset = 0x18 header + tparams offset - 0x13100)
-        tpi = [w if nx() % a.perturb else t for w, t in zip(BINW, tpi)]
+        tpi = [w if nx() % a.perturb or i in KTP else t for i, (w, t) in enumerate(zip(BINW, tpi))]
+    else:
+        for i in KTP: tpi[i] = TPDEF[i]
+    for i, w in CD.items(): img["data"][i] = w
     args = []
     for k in ARGS:
         if k == "mode":
@@ -291,7 +332,7 @@ for n in range(a.n):
         pa = [nx()] + [x // PREPDIV.get(a.func, 1) for x in MODES[n % (6 if os.environ.get("PREP_FAST") else len(MODES))]]; pim = {}; PSTOP = [False]   # PREP_FAST: sizes with fixed tables
         for e in (V, O):
             for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % (size[r] // 4), *INIT[id(e)][r]))
-            e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
+            e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]; glut(e)
             pr = e.call(PREP[a.func], *pa) if e is V else e.call("LD_" + PREP[a.func], *(pa + [0]), stack_args=(stk,))
             if pr.stop or pr.insns >= e.max_insns: PSTOP[0] = True      # emu_start(count=) ends silently at the cap (#1429)
             if os.environ.get("ORACLE_TRACE") and (pr.stop or pr.insns >= e.max_insns):
@@ -303,7 +344,7 @@ for n in range(a.n):
             for i in range(size[r] // 4):
                 wv, wo = pim[id(V)][r][i], pim[id(O)][r][i]
                 if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
-                elif nx() % REDRAW[n % len(REDRAW)]: img[r][i] = wv       # else: keep the random word of this state
+                elif nx() % REDRAW[n % len(REDRAW)] or (r == "data" and i in KD): img[r][i] = wv       # else: keep the random word of this state
         HP = {id(e): e.heap_ptr for e in (V, O)}
         if a.stats and a.func in STATS and n % 8 != 7:     # plausible statistics for the frame size of the prep init
             _ar = pa[1] * pa[2]; _lim = (2 * (_ar // (4, 4, 8, 64)[nx() % 4]) // 512 + 2, (_ar // 4) * (1, 8, 60, 250)[nx() % 4] // 16 + 2,
@@ -334,7 +375,7 @@ for n in range(a.n):
                     im["data"][(0x2ea28 - ROFF["data"]) // 4 + _j] = im["data"][(0x2e608 - ROFF["data"]) // 4 + _j] = 0xff5 + _j + _rn.randrange(-1, 2)
         for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % len(im[r]), *im[r]))
         e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi))
-        LOG[id(e)] = []; e.heap_ptr = HP[id(e)] if a.func in PREP else MARK[id(e)]
+        LOG[id(e)] = []; e.heap_ptr = HP[id(e)] if a.func in PREP else MARK[id(e)]; glut(e)
         r_ = e.call(FN[id(e)], *args) if e is V else e.call(FN[id(e)], *(args + [0] * (4 - len(args))), stack_args=(stk,))
         out = {r: [(w, norm(e, w)) if w != w0 or (r, i) in psl else (w, w)
                    for i, (w, w0) in enumerate(zip(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r])), im[r]))] for r in size}
