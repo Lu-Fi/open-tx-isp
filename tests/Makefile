@@ -4584,3 +4584,17 @@ t40_vin_probe_1752_check:
 CHECK_TARGETS += t40_set_input_1760_check
 t40_set_input_1760_check:
 	sh ./check_t40_set_input_1760.sh --mutate
+
+# openimp #539: T40 Tzn_Msca_addr_fifo_write / _read and tisp_g_draw_attr on typed scaler state, stock-equal (source
+# guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_msca_fifo_539_check
+CHECK_TARGETS += t40_msca_fifo_539_check
+t40_msca_fifo_539_check:
+	sh ./check_t40_msca_fifo_539.sh --mutate
+
+# openimp #539: T40 tx_isp_set_ae_algo_open typed and stock-equal apart from the documented H1 differences (source
+# guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_ae_algo_open_539_check
+CHECK_TARGETS += t40_ae_algo_open_539_check
+t40_ae_algo_open_539_check:
+	sh ./check_t40_ae_algo_open_539.sh --mutate
