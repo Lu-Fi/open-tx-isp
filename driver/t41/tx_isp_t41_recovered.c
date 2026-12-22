@@ -4866,7 +4866,7 @@ int32_t ivdc_misc_release(void);
 int32_t ivdc_slake_module(uintptr_t arg1);
 int32_t ivdc_enable_irq(void *subdev);
 int32_t ivdc_disable_irq(void *subdev);
-int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3);
+int ivdc_pad_event_handle(int32_t *pad_word, int event, void *data);
 int32_t fs_activate_module(uintptr_t fs_arg);
 int32_t __enqueue_in_driver(uintptr_t a0);
 int32_t fs_resume_module(uintptr_t a0);
@@ -5402,7 +5402,7 @@ int32_t tisp_msca_scaling_algorithm(uint32_t a0);
 int32_t tisp_msca_deinit(int32_t arg1);
 int32_t tisp_msca_set_osd(uintptr_t a0, uintptr_t a1);
 int32_t tisp_msca_set_mask(uintptr_t a0, uintptr_t a1);
-int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2);
+int32_t tisp_msca_chx_cfg_load(uint32_t ctx, uint32_t channel, uintptr_t desc_addr);
 int32_t tisp_msca_addr_fifo_write(uint32_t chn, uint32_t y_addr, uint32_t uv_addr);
 int32_t tisp_msca_addr_fifo_read(uint32_t a0, uintptr_t a1, uintptr_t a2);
 int32_t tisp_msca_ir_init(uint32_t fmt, uint32_t dtype, uint32_t stride);
@@ -10077,66 +10077,33 @@ struct t41_vin_runtime {
     uint8_t reserved_13c[0x14];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005c14 origin=fragment_seed original=tx_isp_vin_probe */
+/* Stock 0x5c54 tx_isp_vin_probe(pdev): allocates the 336-byte VIN device (sensor list, mutex), registers it as
+ * subdev with vin_subdev_ops, makes it the platform drvdata, installs the /proc command fops and enters state 1.
+ * A failed allocation or subdev init: message, -ENOMEM.  Oracle-proven: tools/ko_emu/oracle_t41_vin_probe.py. */
 int tx_isp_vin_probe(struct platform_device *pdev)
 {
-    uintptr_t *pdev_saved = NULL;
-    struct t41_vin_runtime *vin = NULL;
-    uint32_t *lut_sink = NULL;
-    uint32_t *subdev_ret = NULL;
-    uint32_t a2 = 0;
-    uintptr_t *v0 = NULL;
-    uint32_t *v1 = NULL;
+    const uint8_t *board = *(const uint8_t **)((char *)pdev + 92);	/* dev.platform_data: module descriptor */
+    struct t41_vin_runtime *vin = private_kmalloc(sizeof(*vin), GFP_KERNEL);
 
-    pdev_saved = (uintptr_t *)pdev;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(sizeof(*vin), GFP_KERNEL);
-
-    a2 = (uintptr_t)&__pow2_lut;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        lut_sink = (uint32_t *)&__pow2_lut;
-        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_18, t41_1139_17, 888, t41_1139_17, 888); });
-
-        v0 = (uintptr_t *)-12;
-        goto done;
-
+    if (!vin) {
+        isp_printf(2, t41_1139_18, t41_1139_17, 888, t41_1139_17, 888);
+        return -ENOMEM;
     }
-    vin = (struct t41_vin_runtime *)v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, sizeof(*vin));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)&vin->mlock, (uintptr_t)t41_1144_24, 0);
-
-    vin->sensors.next = &vin->sensors;
-    vin->sensors.prev = &vin->sensors;
+    memset(vin, 0, sizeof(*vin));
+    private_raw_mutex_init(&vin->mlock, t41_1144_24, NULL);
+    INIT_LIST_HEAD(&vin->sensors);
     vin->refcnt = 0;
     vin->active = NULL;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)((uintptr_t)pdev_saved, (uintptr_t)vin, (uintptr_t)&vin_subdev_ops);
-
-    a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto initialised; }
-
-    lut_sink = (uint32_t *)&__pow2_lut;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC8)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_278, t41_1139_17, 910, t41_1139_17, 910, *(uint8_t *)(*(uintptr_t *)((char *)pdev_saved + 92) + 2), *(uint8_t *)(*(uintptr_t *)((char *)pdev_saved + 92) + 3)); });
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)((uintptr_t)vin);
-
-    v0 = (uintptr_t *)-12;
-    goto done;
-
-initialised:
+    if (tx_isp_subdev_init(pdev, vin, &vin_subdev_ops)) {
+        isp_printf(2, t41_1139_278, t41_1139_17, 910, t41_1139_17, 910, board[2], board[3]);
+        private_kfree(vin);
+        return -ENOMEM;
+    }
     vin->sd.host = vin;
-    subdev_ret = (uint32_t *)v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)((uintptr_t)pdev_saved, (uintptr_t)vin);
-
-    v1 = (uint32_t *)&video_input_cmd_fops;
-    vin->sd.fops = (const struct file_operations *)v1;
-    v1 = 1;
-    vin->state = (int)v1;
-
-    v0 = (uintptr_t *)subdev_ret;
-
-done:
-    return (int)v0;
+    private_platform_set_drvdata((uintptr_t)pdev, (uint32_t)(uintptr_t)vin);
+    vin->sd.fops = (const struct file_operations *)&video_input_cmd_fops;
+    vin->state = 1;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005d98 origin=fragment_seed original=video_input_cmd_open */
@@ -16694,119 +16661,58 @@ struct t41_ivdc_init_regs {
 #define T41_IVDC_ENABLE_WORD  0xb33f0030U
 #define T41_IVDC_DIRECT_WORD  0xb3300100U
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000ed58 origin=fragment_seed original=ivdc_core_ops_init */
-int64_t ivdc_core_ops_init(uintptr_t a0, uintptr_t a1)
+/* Stock 0xed98 ivdc_core_ops_init(sd, arg): *arg != 0 starts the IVDC, 0 stops it.  Start in memory mode
+ * (direct_mode 0) only writes mode = 1; direct mode selects the direct path, resets the block (reset_lo /
+ * reset_hi = 0x30 until the reset bit clears), sets mode 0x41100 and state 3.  Stop moves the state to 2.
+ * Ours beyond stock: #1262 (clear a left-over memory mode before the reset), the bounded reset wait and
+ * #1261 B / #1318 R2 (t41_ivdc_started). */
+int64_t ivdc_core_ops_init(uintptr_t sd, uintptr_t arg)
 {
-    uint32_t a2 = 0;
-    struct t41_ivdc_irq_priv *s0 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_ivdc_irq_priv *ivdc;
+    volatile struct t41_ivdc_init_regs *regs;
 
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = a0 < -4095;
-
-        a2 = (uintptr_t)&__pow2_lut;
-        if (v0 == 0) { goto init_invalid; }
-
-        s0 = ((struct t41_ivdc_irq_sd *)a0)->priv;
-
-        v0 = (uintptr_t)s0 < 0xfffff001UL;
-        if (s0 == 0) { goto init_invalid; }
-
-        int _bc_v0_6 = v0 != 0;
-        if (_bc_v0_6) { goto init_start; }
-
+    if (sd == 0 || sd >= (uintptr_t)-4095 || (ivdc = ((struct t41_ivdc_irq_sd *)sd)->priv) == NULL ||
+        (uintptr_t)ivdc >= (uintptr_t)-4095) {
+        isp_printf(2, t41_1139_7, t41_1139_58, 290);
+        return -22;
     }
-    a2 = (uintptr_t)&__pow2_lut;
 
-init_invalid:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC64)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_7, t41_1139_58, 290); });
-
-    v0 = -22;
-
-init_done:
-    return (int64_t)v0;
-
-init_zero:
-    return (int64_t)v0;
-
-init_start:
-    a0 = 1;
-
-    *(uint32_t *)(uintptr_t)T41_IVDC_ENABLE_WORD = a0;
-    v0 = *(uint32_t *)(uintptr_t)a1;
-
-    a1 = s0->state;
-    if (v0 == 0) { goto stop_requested; }
-
-    v1 = 3;
-
-    v0 = 0;
-    if (a1 == v1) { goto init_done; }
-
-    v0 = (uint32_t)direct_mode;
-
-    a1 = 5;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v1 = (uintptr_t *)(uintptr_t)s0->regs;
-        ((struct t41_ivdc_init_regs *)v1)->mode = (uint32_t)a0;
-
-        goto init_zero;
-
+    *(volatile uint32_t *)(uintptr_t)T41_IVDC_ENABLE_WORD = 1;
+    if (*(uint32_t *)arg == 0) {
+        if (ivdc->state != 2)
+            ivdc->state = 2;
+        return 0;
     }
-    *(uint32_t *)(uintptr_t)T41_IVDC_DIRECT_WORD = a1;
-    v0 = (uintptr_t)s0->regs;
-    a1 = 48;
+    if (ivdc->state == 3)
+        return 0;
+    if (direct_mode == 0) {
+        ((volatile struct t41_ivdc_init_regs *)ivdc->regs)->mode = 1;
+        return 0;
+    }
+
+    *(volatile uint32_t *)(uintptr_t)T41_IVDC_DIRECT_WORD = 5;
+    regs = (volatile struct t41_ivdc_init_regs *)ivdc->regs;
     /* #1262: 0x5c = 1 left by a memory-mode init blocks the reset */
-    if (*(volatile uint32_t *)((char *)v0 + 92) & 1U)
-        *(volatile uint32_t *)((char *)v0 + 92) = 0;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-    a0 = *(uint32_t *)((char *)s0 + offsetof(struct t41_ivdc_irq_priv, regs));
-    if (t41_ivdc_reset_wait((volatile uint32_t *)a0)) {
+    if (regs->mode & 1U)
+        regs->mode = 0;
+    regs->reset = 1;
+    regs = (volatile struct t41_ivdc_init_regs *)ivdc->regs;
+    if (t41_ivdc_reset_wait((volatile uint32_t *)regs)) {
         printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms (0x00=%#x 0x5c=%#x), direct mode not started\n",
-               ((volatile struct t41_ivdc_init_regs *)a0)->reset,
-               ((volatile struct t41_ivdc_init_regs *)a0)->mode);
+               regs->reset, regs->mode);
         t41_ivdc_started = true;	/* #1318 R2: reset left asserted, slake/remove must quiesce */
         return -EIO;
     }
-
-reset_loop:
-    v0 = ((struct t41_ivdc_init_regs *)a0)->reset;
-    v0 = (uintptr_t)v0 & 1;
-
-    a2 = (uint32_t)direct_mode;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC65))); isp_printf(1, t41_1139_210, a2); });
-
-        v1 = (uintptr_t *)(uintptr_t)s0->regs;
-        v0 = 262144;
-        v0 = v0 + 4352;
-        ((struct t41_ivdc_init_regs *)v1)->mode = (uint32_t)v0;
-        v0 = 3;
-        s0->state = (uint32_t)v0;
-        t41_ivdc_started = true;	/* #1261 B */
-
-        v0 = 0;
-        goto init_done;
-
+    while (regs->reset & 1U) {
+        regs->reset_lo = 0x30;
+        ((volatile struct t41_ivdc_init_regs *)ivdc->regs)->reset_hi = 0x30;
+        regs = (volatile struct t41_ivdc_init_regs *)ivdc->regs;
     }
-    ((struct t41_ivdc_init_regs *)a0)->reset_lo = (uint32_t)a1;
-    v0 = (uintptr_t)s0->regs;
-    *(uint32_t *)((char *)v0 + offsetof(struct t41_ivdc_init_regs, reset_hi)) = a1;
-
-    a0 = (uintptr_t)s0->regs;
-    goto reset_loop;
-
-stop_requested:
-    v1 = 2;
-
-    if (a1 == v1) { goto init_zero; }
-
-    s0->state = (uint32_t)(uintptr_t)v1;
-    goto init_done;
+    isp_printf(1, t41_1139_210, direct_mode);
+    ((volatile struct t41_ivdc_init_regs *)ivdc->regs)->mode = 0x41100;
+    ivdc->state = 3;
+    t41_ivdc_started = true;	/* #1261 B */
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ee88 origin=fragment_seed original=ivdc_core_ops_ioctl */
@@ -17043,11 +16949,11 @@ int32_t ivdc_disable_irq(void *subdev)
  * IVDC (direct ISP->encoder line buffer) pad, subdev and register window as seen by ivdc_pad_event_handle
  * (stock tx-isp-t41.ko symbol at 0xf25c). Field names follow their use here; offsets are the OEM layout.
  */
-struct t41_ivdc_pad_view {
-	int32_t owner;				/* +0x00 owning subdev, a struct t41_ivdc_view * kept as a word */
-	uint8_t pad_04[0x10];
-	int32_t enabled;			/* +0x14 pad linked/enabled */
-	uint8_t pad_18[0x08];
+struct t41_ivdc_pad_view {			/* struct tx_isp_subdev_pad */
+	struct t41_ivdc_view *owner;		/* +0x00 owning subdev */
+	uint8_t index;				/* +0x04 */
+	uint8_t type;				/* +0x05 pad type, 0 = undefined */
+	uint8_t pad_06[0x1a];
 	struct t41_ivdc_view *ivdc;		/* +0x20 ivdc private (same layout as sd->priv) */
 };
 
@@ -17081,17 +16987,6 @@ struct t41_ivdc_view {
 	int32_t buf_size;			/* +0x1f8 */
 };
 
-/* the owner word as a subdev pointer (the OEM compares the raw word, so it stays an integer until used) */
-#define T41_IVDC_OWNER(pad) ((struct t41_ivdc_view *)(uintptr_t)(pad)->owner)
-
-/*
- * The lift keeps the owner subdev of the stream/buffer events in a function-pointer typed local (a decompiler
- * guess). GCC predicts NULL checks of function pointers differently from data pointers, so that type is kept for
- * the bit-exact build; T41_IVDC_SD() turns it into the subdev view where it is used.
- */
-typedef uint32_t (*t41_ivdc_owner_t)(int32_t, int32_t, int32_t);
-#define T41_IVDC_SD(o) ((struct t41_ivdc_view *)(o))
-
 /* OEM pointer check `p != 0 && p < 0xfffff001` (not NULL, not an ERR_PTR) */
 #define T41_IVDC_PTR_OK(p) ((p) != 0 && (unsigned int)(p) < 0xfffff001)
 
@@ -17113,133 +17008,89 @@ typedef uint32_t (*t41_ivdc_owner_t)(int32_t, int32_t, int32_t);
 		}										\
 	} while (0)
 
-/* regs pointer loaded through an integer address (the OEM-faithful lifted form; keeps the code generation) */
-#define T41_IVDC_REGS_INT(p) (*(int32_t **)((uintptr_t)(p) + offsetof(struct t41_ivdc_view, regs)))
+/* Remote answer of the format-query and stream events: "not handled" (-ENOIOCTLCMD) counts as success. */
+static int t41_ivdc_remote_ret(int ret)
+{
+    return ret == -ENOIOCTLCMD ? 0 : ret;
+}
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000f21c origin=model_output original=ivdc_pad_event_handle */
-/* OEM 0xf25c: pad event handler of the ivdc subdev (format, stream on/off, qbuf/done, reqbufs). */
-int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
-    struct t41_ivdc_pad_view *pad = (struct t41_ivdc_pad_view *)arg1;
-    if (arg2 == TX_ISP_FRAME_EVENT_GET_FORMAT || arg2 == TX_ISP_FRAME_EVENT_SET_FORMAT ||
-        arg2 == TX_ISP_FRAME_EVENT_STREAM_ON || arg2 == TX_ISP_FRAME_EVENT_QUEUE_BUFFER)
-        t41_note(
-               "t41: ivdc pad event=%08x pad=%p "
-               "enabled=%d owner=%p data=%p\n",
-               arg2, arg1, arg1 ? pad->enabled : -1,
-               arg1 ? (void *)T41_IVDC_OWNER(pad) : NULL, arg3);
-    if (pad->enabled == 0 || (unsigned int)(arg2 - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 8)
+/* Stock 0xf25c ivdc_pad_event_handle(pad, event, data): pad events of the IVDC subdev.  An undefined pad
+ * (type 0) and events outside 0x3000001..0x3000008 are ignored.  GET_FORMAT, STREAM_ON/OFF go on to the
+ * remote (errors returned, openimp #1686; type test #1691), SET_FORMAT also programs the IVDC geometry, QUEUE_BUFFER and
+ * BUFFER_DONE are passed through, 0x3000007 / 0x3000008 allocate / free the line buffer around the remote
+ * REQBUFS.  Oracle-proven, not bit-exact: tools/ko_emu/oracle_t41_ivdc_pad_event.py. */
+int ivdc_pad_event_handle(int32_t *pad_word, int event, void *data)
+{
+    struct t41_ivdc_pad_view *pad = (struct t41_ivdc_pad_view *)pad_word;
+    struct t41_ivdc_view *sd, *ivdc;
+    volatile uint32_t *regs;
+
+    if (event == TX_ISP_FRAME_EVENT_GET_FORMAT || event == TX_ISP_FRAME_EVENT_SET_FORMAT ||
+        event == TX_ISP_FRAME_EVENT_STREAM_ON || event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER)
+        t41_note("t41: ivdc pad event=%08x pad=%p type=%d owner=%p data=%p\n",
+                 event, pad, pad ? pad->type : -1, pad ? (void *)pad->owner : NULL, data);
+    if (pad->type == 0 || (unsigned int)(event - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 8)
         return 0;
+    sd = T41_IVDC_PTR_OK(pad) ? pad->owner : NULL;
 
-    int32_t *result;
-    void *remote;
-    int32_t event;
-    t41_ivdc_owner_t sd;
-
-    switch (arg2) {
+    switch (event) {
     case TX_ISP_FRAME_EVENT_GET_FORMAT:
-        result = 0xffffffff;
-        if (T41_IVDC_PTR_OK(arg1)) {
-            event = TX_ISP_FRAME_EVENT_GET_FORMAT;
-            remote = T41_IVDC_OWNER(pad)->remote;
-        }
-        goto send_event;
-    send_event:
-        result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((int32_t *)(remote), (uintptr_t)(event), (uintptr_t)(arg3));
-        if (result == 0 || result == 0xfffffdfd)
-            return 0;
-        break;
-    case TX_ISP_FRAME_EVENT_SET_FORMAT:
-        result = 0xffffffff;
-        if (T41_IVDC_PTR_OK(arg1)) {
-            struct t41_ivdc_view *owner = T41_IVDC_OWNER(pad);
-            struct t41_ivdc_view *priv = NULL;
-            if (T41_IVDC_PTR_OK(owner))
-                priv = owner->priv;
-            memcpy(&priv->fmt, arg3, 0x74);
-            int32_t width = ((int32_t *)arg3)[1];
-            int32_t height = ((int32_t *)arg3)[2];
-            ({ __asm__ volatile("" : : "r"("width = %d, height = %d\n")); isp_printf(0, t41_pf_wh, width, height); });	/* #1129: stock 0xf384..0xf3a4 */
-            uint32_t height_hi = height << 0x10;
-            int32_t height_field = height_hi & 0xfff0000;
-            int32_t size_reg = (width & 0xfff) | height_field;
-            uint32_t half_height = height >> 1;
-            priv->regs[0x10 / 4] = size_reg;
-            T41_IVDC_REGS_INT(priv)[0x14 / 4] = (half_height << 0x10 & 0xfff0000) | ((width + 7) & 0xff8);
-            priv->regs[0x18 / 4] = size_reg;
-            T41_IVDC_REGS_INT(priv)[0x1c / 4] = ((width + 0x1f) & 0xfe0) | height_field;
-            T41_IVDC_REGS_INT(priv)[0x20 / 4] = (width + 0xff) >> 8 << 0x10 | ((width + 0xff) & 0xffffff00);
-            int32_t *regs = priv->regs;
-            if ((regs[0x24 / 4] & 0x700) == 0) {
-                regs[0x24 / 4] = (int32_t)0x3288;
-                regs = priv->regs;
-            }
-            regs[0x60 / 4] = 0x100702;
-            priv->regs[0x64 / 4] = 7;
-            priv->regs[0x84 / 4] = 1;
-            priv->regs[0x68 / 4] = (int32_t)0x10000;
-            priv->regs[0x6c / 4] = TX_ISP_FRAME_EVENT_GET_FORMAT;
-            if (ivdc_threshold_line == 0)
-                ivdc_threshold_line = half_height;
-            uint32_t threshold = ivdc_threshold_line;
-            priv->regs[0xa4 / 4] = threshold;
-            priv->regs[0xa8 / 4] = height - threshold;
-            priv->regs[0x3c / 4] = 0x10000000;
-            priv->regs[0x48 / 4] = 0x20;
-            priv->regs[0x4c / 4] = 0x20;
-            priv->regs[0x50 / 4] = 0x20;
-            T41_IVDC_REGS_INT(priv)[0x1c0 / 4] = width | height_hi;
-            priv->regs[0xd0 / 4] = 0x400;
-            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(owner->remote), (uintptr_t)(TX_ISP_FRAME_EVENT_SET_FORMAT), (uintptr_t)(arg3));
+        if (!T41_IVDC_PTR_OK(pad))
+            return -1;
+        return t41_ivdc_remote_ret(tx_isp_send_event_to_remote(sd->remote, event, data));
+    case TX_ISP_FRAME_EVENT_SET_FORMAT: {
+        uint32_t width, height, half_height, size;
+
+        if (!T41_IVDC_PTR_OK(pad))
+            return -1;
+        ivdc = T41_IVDC_PTR_OK(sd) ? sd->priv : NULL;
+        memcpy(&ivdc->fmt, data, sizeof(ivdc->fmt));
+        width = ((const struct t41_ivdc_fmt_view *)data)->width;
+        height = ((const struct t41_ivdc_fmt_view *)data)->height;
+        isp_printf(0, t41_pf_wh, width, height);	/* #1129: stock 0xf384..0xf3a4 */
+        half_height = height >> 1;
+        size = ((height << 16) & 0x0fff0000) | (width & 0xfff);
+        regs = (volatile uint32_t *)ivdc->regs;
+        regs[0x10 / 4] = size;
+        regs[0x14 / 4] = ((half_height << 16) & 0x0fff0000) | ((width + 7) & 0xff8);
+        regs[0x18 / 4] = size;
+        regs[0x1c / 4] = ((height << 16) & 0x0fff0000) | ((width + 0x1f) & 0xfe0);
+        regs[0x20 / 4] = (((width + 0xff) >> 8) << 16) | ((width + 0xff) & 0xffffff00);
+        if ((regs[0x24 / 4] & 0x700) == 0)
+            regs[0x24 / 4] = 0x3288;
+        regs[0x60 / 4] = 0x100702;
+        regs[0x64 / 4] = 7;
+        regs[0x84 / 4] = 1;
+        regs[0x68 / 4] = 0x10000;
+        regs[0x6c / 4] = 0x3000001;
+        if (ivdc_threshold_line == 0)
+            ivdc_threshold_line = half_height;
+        regs[0xa4 / 4] = ivdc_threshold_line;
+        regs[0xa8 / 4] = height - ivdc_threshold_line;
+        regs[0x3c / 4] = 0x10000000;
+        regs[0x48 / 4] = 0x20;
+        regs[0x4c / 4] = 0x20;
+        regs[0x50 / 4] = 0x20;
+        regs[0x1c0 / 4] = width | (height << 16);
+        regs[0xd0 / 4] = 0x400;
+        return tx_isp_send_event_to_remote(sd->remote, event, data);
+    }
     case TX_ISP_FRAME_EVENT_STREAM_ON:
-        {
-            struct t41_ivdc_view *on_priv;
-            if (arg1 == 0) {
-                sd = NULL;
-                on_priv = NULL;
-            } else {
-                sd = NULL;
-                if ((unsigned int)arg1 >= 0xfffff001)
-                    on_priv = NULL;
-                else {
-                    sd = pad->owner;
-                    on_priv = NULL;
-                    if (T41_IVDC_PTR_OK(sd))
-                        on_priv = T41_IVDC_SD(sd)->priv;
-                }
-            }
-            ivdc_enable_irq(sd);
-            /* OEM 0xf52c..0xf55c: IVDC registers 0x04 = 2, 0x08 = 0xc (openimp #1108: the lift wrote two subdev words) */
-            on_priv->regs[0x04 / 4] = 2;
-            arg3 = NULL;
-            on_priv->regs[0x08 / 4] = 0xc;
-        }
-        event = TX_ISP_FRAME_EVENT_STREAM_ON;
-        goto send_to_sd;
+        ivdc = T41_IVDC_PTR_OK(sd) ? sd->priv : NULL;
+        ivdc_enable_irq(sd);
+        /* OEM 0xf52c..0xf55c: IVDC registers 0x04 = 2, 0x08 = 0xc (openimp #1108) */
+        regs = (volatile uint32_t *)ivdc->regs;
+        regs[0x04 / 4] = 2;
+        regs[0x08 / 4] = 0xc;
+        return t41_ivdc_remote_ret(tx_isp_send_event_to_remote(sd->remote, event, NULL));
     case TX_ISP_FRAME_EVENT_STREAM_OFF:
-        sd = NULL;
-        if (T41_IVDC_PTR_OK(arg1))
-            sd = pad->owner;
         ivdc_disable_irq(sd);
-        arg3 = NULL;
-        event = TX_ISP_FRAME_EVENT_STREAM_OFF;
-    send_to_sd:
-        remote = T41_IVDC_SD(sd)->remote;
-        goto send_event;
+        return t41_ivdc_remote_ret(tx_isp_send_event_to_remote(sd->remote, event, NULL));
     case TX_ISP_FRAME_EVENT_QUEUE_BUFFER:
-        {
-            t41_ivdc_owner_t qsd = NULL;
-            if (T41_IVDC_PTR_OK(arg1))
-                qsd = pad->owner;
-            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(T41_IVDC_SD(qsd)->remote), (uintptr_t)(TX_ISP_FRAME_EVENT_QUEUE_BUFFER), (uintptr_t)(arg3));
-        }
+        return tx_isp_send_event_to_remote(sd->remote, event, data);
     case TX_ISP_FRAME_EVENT_BUFFER_DONE:
-        {
-            t41_ivdc_owner_t dsd = NULL;
-            if (T41_IVDC_PTR_OK(arg1))
-                dsd = pad->owner;
-            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(T41_IVDC_SD(dsd)->remote_done), (uintptr_t)(TX_ISP_FRAME_EVENT_BUFFER_DONE), (uintptr_t)(arg3));
-        }
-    case 0x3000007:
+        return tx_isp_send_event_to_remote(sd->remote_done, event, data);
+    case 0x3000007: {
         /*
          * REQBUFS (stock tx-isp-t41.ko 0xf61c..0xf8a4, openimp #1108): line buffer
          * (reserved ivdc_mem_paddr or DMA), then only the window registers:
@@ -17247,109 +17098,86 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
          * other than 1..4 are refused), 0x30 = min(lines / 2, 3840) << 16 |
          * min(lines, 3840), 0x34 = buffer paddr, 0x38 = paddr + stride * lines.
          */
-        {
-            struct t41_ivdc_view *rsd = NULL;
-            if (T41_IVDC_PTR_OK(arg1))
-                rsd = pad->owner;
-            struct t41_ivdc_view *ivdc = pad->ivdc;
-            int32_t width, stride;
-            T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
-            uint32_t reserved_paddr = ivdc_mem_paddr;
-            if (reserved_paddr == 0) {
-                /*
-                 * openimp #1124: stock 0xf6dc..0xf764 is the inlined
-                 * dma_alloc_coherent(dev, buf_size, &buf_paddr, GFP_KERNEL):
-                 * get_dma_ops() takes dev->archdata.dma_ops (+0x124) and falls
-                 * back to mips_dma_map_ops when the device has none (0xf6f8),
-                 * then dma_alloc_from_coherent() / ops->alloc (gfp 0x24000c0).
-                 * The lifted form set ops = NULL, its trap(0) is a no-op here
-                 * and it then dereferenced *ops: oops on the first REQBUFS.
-                 */
-                struct device *dev = (struct device *)rsd->dev;
-                dma_addr_t pa = 0;
+        uint32_t width, stride, mode, lines, half;
 
-                ivdc->buf_vaddr = (int32_t)(uintptr_t)dma_alloc_coherent(dev, ivdc->buf_size, &pa, GFP_KERNEL);
-                ivdc->buf_paddr = (int32_t)pa;
-            } else {
-                ivdc->buf_paddr = reserved_paddr;
-                ivdc->buf_vaddr = reserved_paddr - 0x80000000;
-            }
-           if (ivdc->buf_vaddr == 0) {
-                isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs", 656);
-                return 0xfffffff4;
-            }
-            isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
-            {
-                uint32_t mode, lines, half;
+        ivdc = pad->ivdc;
+        T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
+        if (ivdc_mem_paddr != 0) {
+            ivdc->buf_paddr = ivdc_mem_paddr;
+            ivdc->buf_vaddr = ivdc_mem_paddr - 0x80000000;
+        } else {
+            /* openimp #1124: stock 0xf6dc..0xf764 is the inlined dma_alloc_coherent()
+             * (device dma_ops or mips_dma_map_ops, gfp 0x24000c0). */
+            struct device *dev = (struct device *)sd->dev;
+            dma_addr_t pa = ivdc->buf_paddr;
 
-                if ((uint32_t)width > 3072)
-                    direct_mode = 2;
-                mode = direct_mode;
-                if (mode == 1) {
-                    uint32_t n = 0x30000U / (uint32_t)stride;
-
-                    ivdc->regs[0x28 / 4] = (int32_t)(((0x18000U / (uint32_t)stride) << 16) | n);
-                    ivdc->regs[0x2c / 4] = (int32_t)(((uint32_t)stride * n) << 13);
-                } else if (mode == 2) {
-                    ivdc->regs[0x28 / 4] = (int32_t)(0x48000U / (uint32_t)stride);
-                    ivdc->regs[0x2c / 4] = 0;
-                } else if (mode == 3) {
-                    ivdc->regs[0x28 / 4] = (int32_t)((0x48000U / (uint32_t)stride) << 16);
-                    ivdc->regs[0x2c / 4] = 0;
-                } else if (mode == 4) {
-                    ivdc->regs[0x28 / 4] = 0;
-                    ivdc->regs[0x2c / 4] = 0;
-                } else {
-                    /* stock: error print, -EINVAL, the buffer stays allocated */
-                    isp_printf(2, "[%s %d] [%s %d] Error!!! direct_mode = %d is invalid\n",
-                               "ivdc_frame_channel_reqbufs", 689,
-                               "ivdc_frame_channel_reqbufs", 689, mode);
-                    return -EINVAL;
-                }
-                lines = ivdc_mem_line;
-                half = (uint32_t)((int32_t)lines / 2);
-                if (lines > 3840)
-                    lines = 3840;
-                if (half > 3840)
-                    half = 3840;
-                ivdc->regs[0x30 / 4] = (int32_t)((half << 16) | lines);
-                ivdc->regs[0x34 / 4] = ivdc->buf_paddr;
-                ivdc->regs[0x38 / 4] = (int32_t)((uint32_t)stride * lines + (uint32_t)ivdc->buf_paddr);
-            }
-            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000007), (uintptr_t)(arg3));
+            ivdc->buf_vaddr = (int32_t)(uintptr_t)dma_alloc_coherent(dev, ivdc->buf_size, &pa, GFP_KERNEL);
+            ivdc->buf_paddr = (int32_t)pa;
         }
-    case 0x3000008:
+        if (ivdc->buf_vaddr == 0) {
+            isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs", 656);
+            return -ENOMEM;
+        }
+        isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
+        if (width > 3072)
+            direct_mode = 2;
+        mode = direct_mode;
+        regs = (volatile uint32_t *)ivdc->regs;
+        if (mode == 1) {
+            uint32_t n = 0x30000U / stride;
+
+            regs[0x28 / 4] = ((0x18000U / stride) << 16) | n;
+            regs[0x2c / 4] = (stride * n) << 13;
+        } else if (mode == 2) {
+            regs[0x28 / 4] = 0x48000U / stride;
+            regs[0x2c / 4] = 0;
+        } else if (mode == 3) {
+            regs[0x28 / 4] = (0x48000U / stride) << 16;
+            regs[0x2c / 4] = 0;
+        } else if (mode == 4) {
+            regs[0x28 / 4] = 0;
+            regs[0x2c / 4] = 0;
+        } else {
+            /* stock: error print, -EINVAL, the buffer stays allocated */
+            isp_printf(2, "[%s %d] [%s %d] Error!!! direct_mode = %d is invalid\n",
+                       "ivdc_frame_channel_reqbufs", 689,
+                       "ivdc_frame_channel_reqbufs", 689, mode);
+            return -EINVAL;
+        }
+        lines = ivdc_mem_line;
+        half = (uint32_t)((int32_t)lines / 2);
+        if (lines > 3840)
+            lines = 3840;
+        if (half > 3840)
+            half = 3840;
+        regs[0x30 / 4] = (half << 16) | lines;
+        regs[0x34 / 4] = ivdc->buf_paddr;
+        regs[0x38 / 4] = stride * lines + (uint32_t)ivdc->buf_paddr;
+        return tx_isp_send_event_to_remote(sd->remote, event, data);
+    }
+    case 0x3000008: {
         /*
          * Buffer release (stock 0xf8e8..0xf978, openimp #1108): tell the remote
          * first; on 0 or -515 free the line buffer (a reserved buffer only drops
-         * ivdc_mem_paddr, like stock) and clear vaddr/paddr.  The lift allocated
-         * and programmed a second buffer here instead.
+         * ivdc_mem_paddr, like stock) and clear vaddr/paddr.
          */
-        {
-            struct t41_ivdc_view *rsd = NULL;
-            struct t41_ivdc_view *ivdc = pad->ivdc;
-            int32_t ret;
+        int ret;
 
-            if (T41_IVDC_PTR_OK(arg1))
-                rsd = pad->owner;
-            ret = (int32_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000008), 0);
-            if (ret != 0 && ret != -515)
-                return ret;
-            if (ivdc->buf_vaddr == 0)
-                return ret;
-            if (ivdc_mem_paddr != 0)
-                ivdc_mem_paddr = 0;
-            else
-                private_dma_free_coherent(rsd->dev, ivdc->buf_size, ivdc->buf_vaddr, ivdc->buf_paddr);
-            ivdc->buf_vaddr = 0;
-            ivdc->buf_paddr = 0;
+        ivdc = pad->ivdc;
+        ret = tx_isp_send_event_to_remote(sd->remote, event, NULL);
+        if ((ret != 0 && ret != -ENOIOCTLCMD) || ivdc->buf_vaddr == 0)
             return ret;
-        }
+        if (ivdc_mem_paddr != 0)
+            ivdc_mem_paddr = 0;
+        else
+            private_dma_free_coherent(sd->dev, ivdc->buf_size, ivdc->buf_vaddr, ivdc->buf_paddr);
+        ivdc->buf_vaddr = 0;
+        ivdc->buf_paddr = 0;
+        return ret;
+    }
     default:
         return 0;
     }
-   return result;
-}
 }
 
 struct t41_frame_buffer {
@@ -41837,11 +41665,14 @@ out:
 	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000062ec8 origin=fragment_seed original=tisp_msca_chx_cfg_load */
-int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
+/* Stock 0x62ec8 tisp_msca_chx_cfg_load(ctx, channel, desc): programs one scaler output from its channel
+ * descriptor (size +4/+6, crop position +0xa/+0xc, source size +0xe/+0x10, crop +0x12..+0x18, enable bit +0).
+ * Our own code around the stock register tail (ratios, curve, geometry, strides, enable mask); the #-marked
+ * blocks are documented extras. */
+int32_t tisp_msca_chx_cfg_load(uint32_t ctx, uint32_t channel, uintptr_t desc_addr)
 {
     t41_heapwatch_mark("tisp_msca_chx_cfg_load");
-    uint8_t *desc = (uint8_t *)a2;
+    uint8_t *desc = (uint8_t *)desc_addr;
     uint8_t *params;
     uint8_t *channel_params;
     void *workspace;
@@ -41867,10 +41698,10 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     unsigned long enable_flags = 0;
     unsigned int i;
 
-    if (a0 != 0 || a1 >= 3 || !t41_kernel_data_ptr(desc))
+    if (ctx != 0 || channel >= 3 || !t41_kernel_data_ptr(desc))
         return -EINVAL;
 
-    ((void **)(void *)mscaHardPar_storage)[a1] = desc;
+    ((void **)(void *)mscaHardPar_storage)[channel] = desc;
     channel_width = *(uint16_t *)(desc + 4);
     channel_height = *(uint16_t *)(desc + 6);
     source_width = *(uint16_t *)(desc + 0x0e);
@@ -41896,7 +41727,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     params = *(uint8_t **)workspace;
     if (!t41_kernel_data_ptr(params))
         return -EINVAL;
-    channel_params = params + a1 * 0x20U;
+    channel_params = params + channel * 0x20U;
 
     {
         struct t41_msca_live_cfg cfg = {
@@ -41912,16 +41743,16 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
         if (desc[0] & 1U) {
             /* t41_msca_stop_disable=0 left the output enabled across
              * STREAMOFF: same geometry means nothing to reprogram. */
-            if (t41_msca_stop_disable <= 0 && t41_msca_live_valid[a1] &&
-                (system_reg_read(0x0f0008U) & (1U << a1)) &&
-                !memcmp(&cfg, &t41_msca_live[a1], sizeof(cfg))) {
+            if (t41_msca_stop_disable <= 0 && t41_msca_live_valid[channel] &&
+                (system_reg_read(0x0f0008U) & (1U << channel)) &&
+                !memcmp(&cfg, &t41_msca_live[channel], sizeof(cfg))) {
                 t41_note(
                        "t41: MSCA channel %u still enabled with unchanged geometry; not reprogrammed\n",
-                       a1);
+                       channel);
                 return 0;
             }
-            t41_msca_live[a1] = cfg;
-            t41_msca_live_valid[a1] = true;
+            t41_msca_live[channel] = cfg;
+            t41_msca_live_valid[channel] = true;
         }
     }
 
@@ -41932,11 +41763,11 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     if (t41_msca_cfg_update >= 2) {
         __private_spin_lock_irqsave((uint32_t)(uintptr_t)&msca_slock,
                                     (uintptr_t)&enable_flags);
-        t41_msca_enable_pending &= ~(1U << a1);
-        t41_msca_enable_armed &= ~(1U << a1);
-        if (system_reg_read(0x0f0008U) & (1U << a1)) {
+        t41_msca_enable_pending &= ~(1U << channel);
+        t41_msca_enable_armed &= ~(1U << channel);
+        if (system_reg_read(0x0f0008U) & (1U << channel)) {
             system_reg_write(0x0f0008U,
-                             system_reg_read(0x0f0008U) & ~(1U << a1));
+                             system_reg_read(0x0f0008U) & ~(1U << channel));
             t41_msca_live_disables++;
         }
         private_spin_unlock_irqrestore((void *)(uintptr_t)&msca_slock,
@@ -41959,7 +41790,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
 
 	{
 		int curve_ret = t41_msca_commit_stock_curve(
-			workspace, a1, channel_width, source_width,
+			workspace, channel, channel_width, source_width,
 			channel_height, source_height);
 
 		if (curve_ret)
@@ -41978,12 +41809,12 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     /* A stored ScalerLv FITTING_CURVE level (stock writes it only into
      * this register, so a reload would drop it). */
     curve_control = t41_msca_scaler_lv_curve(curve_control,
-                                             &t41_msca_lv[a1]);
-    system_reg_write(0x0f0704U + a1 * 8U, curve_bounds);
-    system_reg_write(0x0f0708U + a1 * 8U, curve_control);
-    system_reg_write(0x0f0728U + a1 * 4U,
+                                             &t41_msca_lv[channel]);
+    system_reg_write(0x0f0704U + channel * 8U, curve_bounds);
+    system_reg_write(0x0f0708U + channel * 8U, curve_control);
+    system_reg_write(0x0f0728U + channel * 4U,
                      horizontal_ratio & 0x7ffffU);
-    system_reg_write(0x0f071cU + a1 * 4U,
+    system_reg_write(0x0f071cU + channel * 4U,
                      vertical_ratio & 0x7ffffU);
 
     algorithm = t41_msca_staged_base(&t41_msca_algo_staged,
@@ -42014,11 +41845,11 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
      * global register with channel 0's 1920x1080 output made MSCA consume a
      * 2560x1440 source as if it were already scaled.
      */
-    base = 0x0f0100U + a1 * 0x100U;
+    base = 0x0f0100U + channel * 0x100U;
     packed_size = (channel_width << 16) | channel_height;
     /* Input crop position (AutoZoom / front crop), masked as stock
      * tisp_msca_init_chx_cfg() does. */
-    system_reg_write(0x0f00a0U + a1 * 8U,
+    system_reg_write(0x0f00a0U + channel * 8U,
                      (((uint32_t)*(uint16_t *)(desc + 0x0a) << 16) |
                       *(uint16_t *)(desc + 0x0c)) & T41_MSCA_CROP_POS_MASK);
     system_reg_write(base, packed_size);
@@ -42039,7 +41870,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
      * 4096-byte stride (0xf0180 = 0xf0198 = 0x1000), the line pitch the
      * encoder reads.  With the memory stride the IVDC held garbage.
      */
-    if (a1 == 0 && system_reg_read(0x100U) == 5U) {
+    if (channel == 0 && system_reg_read(0x100U) == 5U) {
         system_reg_write(0x0f0180U, 0x1000U);
         system_reg_write(0x0f0198U, 0x1000U);
     }
@@ -42057,7 +41888,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     }
     t41_note(
            "t41: MSCA pre-enable readback channel=%u enable=%#x ctrl=%#x/%#x stride=%#x/%#x globals=%#x/%#x/%#x\n",
-           a1, system_reg_read(0x0f0008),
+           channel, system_reg_read(0x0f0008),
            system_reg_read(base + 0x70), system_reg_read(base + 0x88),
            system_reg_read(base + 0x80), system_reg_read(base + 0x98),
            system_reg_read(0x0f0030), system_reg_read(0x0f0084),
@@ -42067,18 +41898,18 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
      * tisp_msca_scaling_algorithm() does. */
     if (t41_msca_stop_disable <= 0)
         active_mask = system_reg_read(0x0f0008) |
-                      ((uint32_t)(desc[0] & 1U) << a1);
+                      ((uint32_t)(desc[0] & 1U) << channel);
     if (t41_msca_cfg_update >= 2)
         /* Another output still waiting for its latch stays off. */
-        active_mask &= ~(t41_msca_enable_pending & ~(1U << a1));
+        active_mask &= ~(t41_msca_enable_pending & ~(1U << channel));
     if (t41_msca_cfg_update >= 2 && (desc[0] & 1U)) {
         /* Enable only once the staged words are active; otherwise
          * request the update with the output off and let
          * t41_msca_finish_enable() switch it on after the latch. */
-        const struct t41_msca_word *words = t41_msca_start_set[a1];
+        const struct t41_msca_word *words = t41_msca_start_set[channel];
         unsigned int readback[T41_MSCA_START_WORDS];
 
-        t41_msca_start_words(a1, t41_msca_start_set[a1], packed_size,
+        t41_msca_start_words(channel, t41_msca_start_set[channel], packed_size,
                              (crop_x << 16) | crop_y,
                              (crop_width << 16) | crop_height,
                              horizontal_ratio, vertical_ratio, algorithm,
@@ -42089,10 +41920,10 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
             readback[i] = system_reg_read(words[i].reg);
         if (t41_msca_start_plan(words, T41_MSCA_START_WORDS, readback) ==
             T41_MSCA_START_LATCH) {
-            active_mask &= ~(1U << a1);
+            active_mask &= ~(1U << channel);
             system_reg_write(0x0f0008, active_mask);
             system_reg_write(0x0f0010, 1);
-            t41_msca_enable_pending |= 1U << a1;
+            t41_msca_enable_pending |= 1U << channel;
             t41_msca_start_latches++;
         } else {
             system_reg_write(0x0f0008, active_mask);
@@ -42108,13 +41939,13 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
                                    enable_flags);
     t41_note(
            "t41: MSCA post-enable readback channel=%u enable=%#x ctrl=%#x/%#x stride=%#x/%#x\n",
-           a1, system_reg_read(0x0f0008),
+           channel, system_reg_read(0x0f0008),
            system_reg_read(base + 0x70), system_reg_read(base + 0x88),
            system_reg_read(base + 0x80), system_reg_read(base + 0x98));
 
     t41_note(
            "t41: MSCA stock cfg channel=%u active=%#x source=%ux%u output=%ux%u crop=%u,%u %ux%u ratio=%#x/%#x curve=%#x/%#x mode=%#x algorithm=%#x stride=%u\n",
-           a1, active_mask, source_width, source_height,
+           channel, active_mask, source_width, source_height,
            channel_width, channel_height, crop_x, crop_y,
            crop_width, crop_height,
            horizontal_ratio, vertical_ratio,
@@ -48045,59 +47876,29 @@ struct t41_release_core {
     struct t41_release_remote *remote[16];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006f020 origin=fragment_seed original=ispcore_sensor_ops_release_all_sensor */
-int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t a0)
+/* Stock 0x6f060 ispcore_sensor_ops_release_all_sensor(core): sensor_ops->release_all_sensor of the sixteen
+ * remote subdevs (+60).  The first real error ends the walk and is returned (openimp #1695: the lift returned
+ * 0); a missing op and -ENOIOCTLCMD count as success. */
+int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t core_addr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_release_core *core = (struct t41_release_core *)core_addr;
+    unsigned int i;
 
-    v0 = 0;
+    for (i = 0; i < ARRAY_SIZE(core->remote); i++) {
+        struct t41_release_remote *sd = core->remote[i];
+        struct t41_release_sensor_ops *ops;
+        int32_t ret;
 
-    s1 = (uintptr_t *)((uintptr_t)a0 + offsetof(struct t41_release_core, remote));
-    s0 = (uint32_t *)((uintptr_t)s1 + sizeof(((struct t41_release_core *)0)->remote));
-    s2 = (uint32_t *)-ENOIOCTLCMD;
-
-release_all_sensor_loop:
-    a0 = *s1;
-
-    if (a0 == 0) { goto release_all_sensor_next; }
-
-    v0 = (uintptr_t *)((struct t41_release_remote *)a0)->ops;
-    v0 = (uintptr_t *)((struct t41_release_sensor_chain *)v0)->sensor_ops;
-
-    if (v0 != 0) { goto release_all_sensor_call; }
-
-release_all_sensor_error:
-    v0 = (uintptr_t *)-ENOIOCTLCMD;
-
-release_all_sensor_next:
-    s1 = (uintptr_t *)((uintptr_t)s1 + 4);
-
-    v1 = (uint32_t *)-ENOIOCTLCMD;
-    if (s1 != s0) { goto release_all_sensor_loop; }
-
-    if (v0 != v1) { goto release_all_sensor_done; }
-
-    v0 = 0;
-    goto release_all_sensor_done;
-
-release_all_sensor_call:
-    v0 = (uintptr_t *)((struct t41_release_sensor_ops *)v0)->release_all_sensor;
-
-    if (v0 == 0) { goto release_all_sensor_error; }
-
-    /* openimp #1114: stock 0x6c2cc sensor_ops->release_all_sensor(sd) */
-    v0 = (uintptr_t *)((uintptr_t (*)(struct t41_release_remote *))(uintptr_t)v0)((struct t41_release_remote *)a0);
-
-    if (v0 == 0) { goto release_all_sensor_next; }
-
-    if (v0 == s2) { goto release_all_sensor_error; }
-
-release_all_sensor_done:
-
+        if (!sd)
+            continue;
+        ops = sd->ops->sensor_ops;
+        if (!ops || !ops->release_all_sensor)
+            continue;
+        /* openimp #1114: stock 0x6f0cc sensor_ops->release_all_sensor(sd) */
+        ret = ops->release_all_sensor(sd);
+        if (ret != 0 && ret != -ENOIOCTLCMD)
+            return ret;
+    }
     return 0;
 }
 

@@ -808,6 +808,24 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - `driver/t41`: `tisp_dpc_gain_interp` drops its 241-line machine-lifted tail behind the always-defined
   `REGTRACE_KERNEL_TREE_BUILD` block (unreachable; the native DPC bank interpolation returns on every path); a `#line`
   keeps the later line numbers. Pinned compare: two `addu` operands swapped (commutative), no other change.
+## 2026-12-22: T41 IVDC pad events, IVDC init, sensor release walk and VIN probe readable; three lift errors fixed (openimp #1686, #1691, #1695, #539)
+
+- `ivdc_pad_event_handle` (stock 0xf25c) is plain C. Two lift errors are gone: the entry test read the pad link
+  flag word +0x14 instead of the pad type byte +5 (`lbu v0,5(a0)` lifted as index of an int pointer, #1691), and
+  GET_FORMAT / STREAM_ON / STREAM_OFF returned a pad word instead of the error of the remote (the lift fell off
+  the function end, #1686). A failed line-buffer allocation no longer zeroes the stored DMA handle (stock keeps it).
+- `ivdc_core_ops_init` (stock 0xed98) is plain C with the same behaviour (the lift was correct); our extras stay
+  (#1262 bounded reset wait and mode clear, #1261 B / #1318 R2 started flag).
+- `tisp_msca_chx_cfg_load`: register-named parameters renamed (same object code).
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_ivdc_pad_event.py` (3000 cases, 0 mismatches, the old code
+  differed in 414 of 1500) and `oracle_t41_ivdc_init.py` (2000 cases, 0 mismatches, 76/76 stock instructions; old
+  code also 0), single-instruction mutants die. Layout-pinned compare vs the parent: only the two functions differ.
+  Guard `t41_ivdc_pad_1686_check`. Not device-tested (IVDC direct mode needs a T41 run with direct_mode != 0).
+- `ispcore_sensor_ops_release_all_sensor` (stock 0x6f060) returned 0 on every path and kept walking the remote
+  subdevs after a failed `release_all_sensor` hook; like stock it now returns the first result that is neither 0 nor
+  -515 (#1695). `tx_isp_vin_probe` (stock 0x5c54) is plain C with the same behaviour. `oracle_t41_vin_probe.py`:
+  3000 cases, 0 mismatches, 135/135 stock instructions (old code: 136 of 600 differ, all in the release walk); guard
+  `t41_release_all_1695_check`.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
