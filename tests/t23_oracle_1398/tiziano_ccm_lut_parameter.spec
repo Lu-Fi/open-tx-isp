@@ -1,0 +1,5 @@
+tiziano_ccm_lut_parameter tiziano_ccm_lut_parameter v0 pbuf:512
+CALLS system_reg_write:2
+KEEPV1
+GLOBAL ccm_real ccm_real 24
+GLOBAL tiziano_ccm_dp_cfg tiziano_ccm_dp_cfg 20

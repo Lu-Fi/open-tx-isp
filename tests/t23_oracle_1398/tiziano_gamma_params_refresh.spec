@@ -1,0 +1,4 @@
+tiziano_gamma_params_refresh tiziano_gamma_params_refresh v0 
+GLOBAL tiziano_gamma_lut tiziano_gamma_lut 258
+GLOBAL tiziano_gamma_lut_wdr tiziano_gamma_lut_wdr 258
+GLOBAL tparams+0x15998 tparams+0x15998 516

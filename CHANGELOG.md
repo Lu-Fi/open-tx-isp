@@ -115,6 +115,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   non-zero in ~255/256 cases and the auto branch (`sb v1,40(s0)` at 0x21100) almost never ran. gen10 and gen20 now pin
   the u32 at stab+8 (`w:8:`) so the flag is 0 in 3/5 cases. Test fault, no driver change: both blocks PASS, 5/5 mutants
   die (was 4/5 on gen10).
+## 2026-12-22: T23 tuning refreshes from the active bank, GIB / CCM day-night lift bugs (openimp #1397, #1398)
+
+- `tiziano_gib_params_refresh` read the GIB block from active bank + 0x5b9c instead of + 0x2a9c (stock
+  tparams + 0x15b9c, 0x1d438): every day/night refresh loaded the GIB tables from the wrong place.
+- `tiziano_ccm_dn_params_refresh` wrote its "force CCM update" flag as a byte into `tisp_BCSH_as32CCMMatrix_t`
+  (lift symbol error); stock 0x2356c sets `ccm_real` (.bss 0x10154) to 1.
+- `tiziano_gamma/sharpen/dmsc_params_refresh` and the CLM loader copy from tparams' active bank like the vendor
+  (0x1ba8c, 0x42514, 0x54d94, 0x3b1dc) instead of a vmalloc copy through `regtrace_t23_read_tuning_data`; the WDR
+  gamma curve is now the bank's own (bank + 0x2a9a) instead of a copy of the linear curve.
+- `tiziano_bcsh_init` ends like the vendor (CCM from the D matrix, update, status 0), `tiziano_bcsh_Tccm_Comp2Orig`
+  without pointer fallbacks, `tiziano_ccm_lut_parameter` without the low-half mask / NULL check,
+  `tisp_lsc_lut_mirror_exchange` without argument checks, `tisp_set_sharpness` passes a1 on.
+- Proof: binary oracle vs tx-isp-t23.ko, 11 specs in `tests/t23_oracle_1398/` (300 states each, mirror exchange
+  1000): 0 mismatches, origin/next 283-300 mismatches per function; pinned normcmp: only the changed functions and
+  their inlining callers DIFF. Guard `tests/check_t23_oracle_1398.sh --mutate` (10/10). Oracle-proven, not
+  bit-exact; not device-tested.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
