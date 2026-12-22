@@ -326,6 +326,19 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t21_kmalloc_1694_check` (3 source mutants) with Unicorn oracle `oracle_t21_kmalloc_1694.py` (0 / 400 mismatches; old code 155 / 400). Source/oracle
   proof only, no device test.
 
+## 2026-12-22: T21 proof pass: 11 readable functions oracle-proven, 2 lift bugs fixed (openimp #539, #1766, #1767)
+
+- Binary oracle (`oracle_auto.py`, 300 states, 6 mutants) vs the stock `tx-isp-t21.ko` for the T21 functions that were
+  readable but had no proof. PROVEN: `tisp_dpc_d_par_cfg`, `tisp_sharpen_intp`, `clm_lut2reg`, `tisp_ae_get_statistics`,
+  `sensor_alloc_integration_time`, `sensor_fps_control`, `tiziano_awb_init`, `tiziano_awb_set_hardware_param`,
+  `tiziano_sdns_params_refresh`, `tisp_g_ae_min`, `tisp_gib_deir_ir_update`. The state specs that specgen cannot derive
+  (real buffer sizes, the only caller's zone word, g_ispcore -> sensor chain, compared destination arrays, flag values)
+  are committed in `tools/ko_emu/hand_t21/` so the nightly and merge-time oracle prove the same state.
+- `tiziano_awb_init` tested `awb_first` (just zeroed) before `tiziano_awb_set_hardware_param`; stock tests `awb_frz`
+  (.bss 0x4b10, @0x10af4) (#1766). `tisp_sharpen_intp` gave the first curve a logical shift of the gain; stock uses one
+  `sra` for all seven curves (#1767). Both vendor-equal now (oracle-proven, not bit-exact); no visible change expected
+  (init path with awb_frz 0, gain words with bit 31 set only). Host oracle only, no device test.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

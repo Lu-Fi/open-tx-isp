@@ -18296,9 +18296,9 @@ int32_t tiziano_awb_init(uint32_t param72, uint32_t param73)
 		awb_param[19 + i] = val2 / count2;
 	}
 
-	if (awb_first == 0) {
+	/* stock @0x10af4 tests awb_frz (.bss 0x4b10), not awb_first */
+	if (!awb_frz)
 		tiziano_awb_set_hardware_param();
-	}
 
 	tisp_event_set_cb(9, (int32_t)JZ_Isp_Awb);
 	system_irq_func_set(0x12, awb_interrupt_static);
@@ -20914,43 +20914,21 @@ int32_t tisp_sharpen_con_par_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ba10 origin=fragment_seed original=tisp_sharpen_intp */
-int32_t tisp_sharpen_intp(uint32_t param85)
+int32_t tisp_sharpen_intp(uint32_t gain)
 {
-    uint32_t val18 = 0;
-    uint32_t val19 = 0;
-    uint32_t val20 = 0;
-    uint32_t val21 = 0;
-    uint32_t *ptr19 = 0;
-    uintptr_t ptr20 = 0;
+	/* gain: integer part in the high half (sra, as stock), fraction in
+	 * the low half; one interpolated value per sharpen tuning curve */
+	uint32_t gain_int = (int32_t)gain >> 16;
+	uint32_t gain_frac = gain & 0xffff;
 
-    val21 = (int32_t)param85 >> 16;
-    val20 = param85 & 65535;
-    ptr19 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp)((uintptr_t)param85 >> 16, param85 & 65535, &sharpen_uu_thres_array);
-
-    *(uint32_t *)((char *)((char *)&sharpen_uu_thres_intp)) = ptr19;
-    ptr19 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(val21, val20, &sharpen_uu_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sharpen_uu_stren_intp)) = ptr19;
-    ptr19 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(val21, val20, &sharpen_pixel_thres_array);
-
-    *(uint32_t *)((char *)((char *)&sharpen_pixel_thres_intp)) = ptr19;
-    ptr19 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(val21, val20, &sharpen_w_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sharpen_w_stren_intp)) = ptr19;
-    ptr19 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(val21, val20, &sharpen_b_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sharpen_b_stren_intp)) = ptr19;
-    ptr19 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(val21, val20, &sharpen_brig_thres_array);
-
-    *(uint32_t *)((char *)((char *)&sharpen_birg_thres_intp)) = ptr19;
-    ptr19 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(val21, val20, &sharpen_dark_thres_array);
-
-    ptr20 = (uintptr_t)&sharpen_dark_thres_intp;
-
-    *(uint32_t *)((char *)((char *)&sharpen_dark_thres_intp)) = ptr19;
-    ptr19 = 0;
-
-    return 0;
+	sharpen_uu_thres_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_uu_thres_array);
+	sharpen_uu_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_uu_stren_array);
+	sharpen_pixel_thres_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_pixel_thres_array);
+	sharpen_w_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_w_stren_array);
+	sharpen_b_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_b_stren_array);
+	sharpen_birg_thres_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_brig_thres_array);
+	sharpen_dark_thres_intp = tisp_simple_intp(gain_int, gain_frac, &sharpen_dark_thres_array);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bb14 origin=model_output original=tisp_sharpen_all_reg_refresh */
