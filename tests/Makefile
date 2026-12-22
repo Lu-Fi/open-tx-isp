@@ -4031,3 +4031,10 @@ t41_ivdc_pad_1686_check:
 CHECK_TARGETS += t41_release_all_1695_check
 t41_release_all_1695_check:
 	sh ./check_t41_release_all_1695.sh --mutate
+
+# openimp #539: nine readable T21 OEM-layer functions (source guard; oracle needs T21_OEM_KO, T21_RECOVERED_O)
+.PHONY: t21_oem_small_539_check
+CHECK_TARGETS += t21_oem_small_539_check
+t21_oem_small_539_check:
+	sh ./t21_oem_small_539_check.sh
+	sh ./t21_oem_small_539_check.sh --mutate
