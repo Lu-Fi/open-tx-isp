@@ -41,8 +41,13 @@ dafb=$(sed -n '/^int32_t disable_all_frame_buffers(void)$/,/^}/p' "$f")
 la=$(printf '%s\n' "$dafb" | grep -E 'APICAL_(READ|WRITE)_32' | tail -2 | tr -d '\t' | tr '\n' '|')
 [ "$la" = 'v = APICAL_READ_32(0xa00);|return APICAL_WRITE_32(0xa00, v & 0xfffeffff);|' ] \
 	|| { echo "check_t30_temper: disable_all_frame_buffers 0xa00 RMW wrong: '$la'"; fail=1; }
-tb=$(sed -n '/tx_isp_t30_trace_seq_regs("temper_buf");/,/APICAL_WRITE_32(0x0a00, temper_ctrl);/p' "$f")
+tb=$(sed -n '/} else if (c->id == 0x08000084) {/,/ret = 0;/p' "$f")
 [ -n "$tb" ] || { echo "check_t30_temper: TEMPER_BUF 0xa00 arm not found"; fail=1; }
 printf '%s\n' "$tb" | grep -qE '0x0*cf|\| *0x0*5;' && { echo "check_t30_temper: TEMPER_BUF forces 0xa00 packing bits (not vendor)"; fail=1; }
+# openimp #1446: OEM s_ctrl 0x6d38 = four 0xa00 read-modify-writes, the address is not kept for the release
+printf '%s\n' "$tb" | grep -q 'temper_paddr' && { echo "check_t30_temper: TEMPER_BUF keeps the user address (OEM does not)"; fail=1; }
+for w in 'cb_field(0x0a00, 0xfeffffff, 0);' 'cb_field(0x0a00, 0xfdffffff, 0);' 'cb_field(0x0a00, 0xffffffff, 0x00010000);' 'cb_field(0x0a00, 0xffffffff, 0x00020000);'; do
+	printf '%s\n' "$tb" | grep -qF -- "$w" || { echo "check_t30_temper: TEMPER_BUF 0xa00 step missing: $w"; fail=1; }
+done
 [ $fail = 0 ] && echo "check_t30_temper: ok ($n/$n mutations detected, driver arms present, 0xa00 RMW as vendor)"
 exit $fail

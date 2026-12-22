@@ -854,6 +854,21 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   vendor failure unwind (stops above channel 0, mode 3 walks below the array) is kept and documented. Oracle-proven,
   not bit-exact: `t40_fs_ioctl_539_oracle` 0 mismatches vs the vendor ko on the noinline object, source mutants die.
 
+## 2026-12-22: T30 tuning controls: 14 more s_ctrl / g_ctrl ids vendor-equal (openimp #1446)
+
+- Missing OEM `apical_isp_core_ops_s_ctrl` arms added (`tx_isp_t30_ctrl_set_arms`): WB preset 0x9a0914 and
+  manual WB gains 0x8000002 (`apical_isp_wb_s_control` 0x3620, preset table CSWTCH.192), 2DNS 0x8000081,
+  WDR enable 0x8000166, WDR mode 0x8000169, temper mode 0x8000167, flip pair 0x80000e2.
+- Made vendor-equal: anti-flicker (0x980918) through `antiflicker_mode` + item 13 (value >= 3 stays -EINVAL,
+  approved), ISP process 0x8000164 (value 1 only, OEM register order, value kept at tuning + 0xefc), temper
+  attr set / get on the tuning block + 0xecc (bad mode -1 like the OEM), temper buffer 0x8000084 (four 0xa00
+  steps; the user address is no longer stored and freed at release - the OEM never stores it), DRC get
+  (0x80000a0) register read order, flip sensor events through the core subdev's sensor ops (-ENODEV /
+  -ENOIOCTLCMD like the OEM), CONTROL_FPS (0x80000e0) through the core module's notify (-2 / -ENOIOCTLCMD).
+- Oracle (Unicorn, `tx-isp-t30.ko`): `tests/t30_ctrl_s.spec` + new `tests/t30_ctrl_g.spec`, 0 mismatches;
+  the same specs on the previous code fail. Gate `check_t30_ctrl_1214` has 7 more text mutants (15). Host
+  proof only (no camera run).
+
 ## 2026-12-22: T30 de-lift: the last 17 machine-lifted functions are readable C (openimp #539, #1665)
 
 - Rewritten and proven against `tx-isp-t30.ko` in Unicorn (0 mismatches, a mutant of each dies; not bit-exact):

@@ -190,6 +190,16 @@ Deliberate differences from the vendor `s_ctrl` / `g_ctrl` (openimp #1446, user 
 - `V4L2_CID_POWER_LINE_FREQUENCY` (anti-flicker) with a value >= 3 returns `-EINVAL`; the vendor returns 0;
 - `EXPR_ATTR` set with `unit != 1` in auto mode sends `e.time` as the integration time; the vendor sends 0.
 
+Vendor arms added or made vendor-equal 2026-12-22 (openimp #1446, oracle `tests/t30_ctrl_s.spec` /
+`t30_ctrl_g.spec`, `tx_isp_t30_ctrl_set_arms` in `tx_isp_t30_ctrl_blocks.h`): WB preset 0x9a0914 and manual
+WB gains 0x8000002 (OEM `apical_isp_wb_s_control`), 2DNS 0x8000081, WDR 0x8000166 / 0x8000169, temper mode
+0x8000167, the 0x80000e2 flip pair, anti-flicker through `antiflicker_mode` (values 0..2), ISP process
+0x8000164 (only value 1 runs the ISP, OEM register order and messages), temper attr set / get on the tuning
+block at + 0xecc, temper buffer 0x8000084 (four 0xa00 steps, the user address is no longer kept and freed at
+release: the OEM never stores it), DRC get register order. Sensor events of the flip controls go through the
+core subdev's sensor ops like the OEM (-ENODEV / -ENOIOCTLCMD), CONTROL_FPS 0x80000e0 through the core module's
+notify.
+
 ## Validation boundary
 
 This remains recovery-grade code, but it is no longer static-only. The August
