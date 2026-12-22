@@ -49653,73 +49653,40 @@ int32_t ispcore_slake_module(uintptr_t a0)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073990 origin=fragment_seed original=tx_isp_core_probe */
+/* tx_isp_core_probe (stock tx-isp-t41.ko 0x739d0): allocate the 880-byte core device, register it as a subdev,
+ * build the output channel table and the tuning node, then run the early sensor setup. */
 int tx_isp_core_probe(struct platform_device *pdev)
 {
-    uintptr_t a0 = (uintptr_t)pdev;
+    const uint8_t *board = pdev->dev.platform_data;
+    char *core = private_kmalloc(880, 0x24000c0);
 
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t s3 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t *v0 = 0;
+    if (!core) {
+        isp_printf(2, t41_pf_202, t41_pf_201, 3513, t41_pf_201, 3513);
+        return -ENOMEM;     /* openimp #1674: the lift returned the isp_printf result */
+    }
+    memset(core, 0, 880);
 
-    s5 = a0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(880, 37748736 + 192);
+    if (tx_isp_subdev_init(pdev, core, &core_subdev_ops)) {
+        isp_printf(2, t41_pf_203, t41_pf_201, 3523, t41_pf_201, 3523, board[2], board[3]);
+        private_kfree(core);
+        return -ENOMEM;
+    }
 
-    s1 = (uint32_t *)&memset;
-    if (v0 != 0) { goto tx_isp_core_probe0xb8; }
-
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC187)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_202, t41_pf_201, 3513, t41_pf_201, 3513); });
-
-    s3 = -12;
-
-    return (int)v0;
-
-tx_isp_core_probe0x88:
-    v0 = s3;
-
-    return (int)v0;
-
-tx_isp_core_probe0xb8:
-    s0 = v0;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)v0, 0, 880);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)(s5, s0, &core_subdev_ops);
-
-    s3 = v0;
-    if (v0 == 0) { goto tx_isp_core_probe0x154; }
-
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC188)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_203, t41_pf_201, 3523, t41_pf_201, 3523, *(uint8_t *)((char *)(uintptr_t)*(uint32_t *)((char *)(s5) + 92) + 2), *(uint8_t *)((char *)(uintptr_t)*(uint32_t *)((char *)(s5) + 92) + 3)); });
-
-    s3 = -12;
-
-tx_isp_core_probe0x13c:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
-
-    goto tx_isp_core_probe0x88;
-
-tx_isp_core_probe0x154:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)((uintptr_t)s0 + 276);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)s0 + 280, &LC189, 0);
+    private_spin_lock_init((int32_t *)(core + 276));
+    private_raw_mutex_init((struct mutex *)(core + 280), LC189, NULL);
 
     /*
      * Bring-up guard: keep the core subdev registered, but defer the recovered
      * channel/tuning/sensor-early path until the load path is stable.
      */
     if (tx_isp_bringup_level < 3) {
-        private_platform_set_drvdata(s5, (uint32_t)(uintptr_t)s0);
-        *(uint32_t *)((char *)s0 + 268) = (uint32_t)(uintptr_t)s0;
-        *(uint32_t *)((char *)((char *)&ispcore_sd)) = (uint32_t)(uintptr_t)s0;
+        private_platform_set_drvdata((uintptr_t)pdev, (uint32_t)(uintptr_t)core);
+        *(uint32_t *)(core + 268) = (uint32_t)(uintptr_t)core;
+        ispcore_sd = (uint32_t)(uintptr_t)core;
         return 0;
     }
 
     {
-        char *core = (char *)s0;
         char *outpads = *(char **)(core + 260);
         char *channels;
         unsigned int channel_count = *(uint16_t *)(core + 256);
@@ -49807,6 +49774,8 @@ tx_isp_core_probe0x154:
         *(void **)(core + 560) = isp_core_tuning_init((uint32_t)(uintptr_t)core);
         if (!*(void **)(core + 560)) {
             isp_printf(2, "Failed to initialize ISP tuning\n");
+            if (*(int32_t *)(core + 296) >= 2)      /* stock 0x73e90..0x73ea8 */
+                ispcore_slake_module((uintptr_t)core);
             private_kfree(channels);
             *(uint32_t *)(core + 436) = 1;
             *(void **)(core + 428) = NULL;
