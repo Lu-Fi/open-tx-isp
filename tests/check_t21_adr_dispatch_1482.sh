@@ -5,7 +5,8 @@
 #    hash-cache load, second indirect call); tisp_adr_process's system_reg_write call is no lifted function and
 #    walked the whole L_dispatch compare chain (~480 insns, 20 calls per frame);
 #  - L_subsection_map filled and re-read a 2 KiB distance table (plus a memset) ~17 times per frame.
-# Source guard (always): those calls use L_dispatch_adr (compile-time direct calls), L_dispatch_adr knows
+# Source guard (always): those calls use L_dispatch_adr (compile-time direct calls) or, in the readable
+# L_Tiziano_adr_fpga (#539), plain C calls, L_dispatch_adr knows
 # system_reg_write, L_subsection_map has no distance table / memset.  Objects (optional, T21_RECOVERED_O =
 # tx_isp_t21_recovered.o of this tree, Kbuild flags): L_Tiziano_adr_fpga / L_Tiziano_defog_fpga have no relocation to
 # L_dispatch.  Cost (optional, T21_OEM_KO + T21_RECOVERED_O + T21_IQ_BIN + unicorn, ~5 min): the deep oracle
@@ -25,8 +26,10 @@ def body(name):
     a = m.start(1); return s[a:s.index("\n}\n", a)]
 for f in ("L_Tiziano_adr_fpga", "L_Tiziano_defog_fpga", "L_tisp_adr_process"):
     b = body(f)
-    if re.search(r"[^_A-Za-z]L_dispatch\(r_", b): bad.append("%s calls L_dispatch() (hash cache / compare chain per call)" % f)
-    if b and "L_dispatch_adr(r_" not in b: bad.append("%s lost its L_dispatch_adr calls" % f)
+    if re.search(r"[^_A-Za-z]L_dispatch\(", b): bad.append("%s calls L_dispatch() (hash cache / compare chain per call)" % f)
+    # L_Tiziano_adr_fpga is readable C since #539 (direct calls of its helpers); the lifted ones go through L_dispatch_adr
+    if b and f != "L_Tiziano_adr_fpga" and "L_dispatch_adr(r_" not in b: bad.append("%s lost its L_dispatch_adr calls" % f)
+    if b and f == "L_Tiziano_adr_fpga" and "L_subsection(" not in b: bad.append("%s lost its direct L_subsection call" % f)
 d = body("L_dispatch_adr")
 for t in ("&system_reg_write", "&L_tisp_math_exp2", "&L_subsection", "L_dispatch_fx("):
     if t not in d: bad.append("L_dispatch_adr without %s" % t)
@@ -37,7 +40,7 @@ PY
 }
 if [ "${1:-}" = "--mutate" ]; then
 	T=$(mktemp -d); trap 'rm -rf $T' EXIT; k=0
-	for e in 's/q_ = L_dispatch_adr(r_s7,/q_ = L_dispatch(r_s7,/' 's/q_ = L_dispatch_adr(r_s3,/q_ = L_dispatch(r_s3,/' \
+	for e in 's/^\t\tL_subsection((uint32_t)(uintptr_t)knee_tab\[i\],/\t\tL_dispatch((uint32_t)(uintptr_t)\&L_subsection, (uint32_t)(uintptr_t)knee_tab[i],/' 's/q_ = L_dispatch_adr(r_s3,/q_ = L_dispatch(r_s3,/' \
 		's/q_ = L_dispatch_adr(r_v1,/q_ = L_dispatch(r_v1,/' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
 		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)caller_sp;$/\tstatic int32_t dist[512];\n&/'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
