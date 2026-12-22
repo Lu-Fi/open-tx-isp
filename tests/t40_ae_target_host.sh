@@ -76,9 +76,9 @@ if (!tgl[i])@if (!evl[i])
 } else if (p->hl[0] != 1U && scene > 2U) {@} else if (p->hl[0] != 1U && scene > 3U) {
 a = scene == 2U ? p->hl[5]@a = scene == 2U ? p->hl[7]
 *p10 = p->mp[6] ? p->mp[6] : 1U;@*p10 = p->mp[6] ? p->mp[6] : 2U;
-uint32_t hi = (p4 - 1U) * c2[z] / p10 + wt * c2[z];@uint32_t hi = p4 * c2[z] / p10 + wt * c2[z];
-den += (uint32_t)(wt * (area - (c0[z] + c2[z])) + hi + lo);@den += (uint64_t)wt * (area - (c0[z] + c2[z])) + hi + lo;
-(p4 - 1U) * s2[z] / p10);@(p4 - 1U) * s1[z] / p10);
+uint32_t hi = (p4 - 1U) * cnt_bright[z] / p10 + wt * cnt_bright[z];@uint32_t hi = p4 * cnt_bright[z] / p10 + wt * cnt_bright[z];
+den += (uint32_t)(wt * (area - (cnt_dark[z] + cnt_bright[z])) + hi + lo);@den += (uint64_t)wt * (area - (cnt_dark[z] + cnt_bright[z])) + hi + lo;
+(p4 - 1U) * sum_bright[z] / p10);@(p4 - 1U) * sum_mid[z] / p10);
 b0 = ((thr_hi << 1) / 3U) & 0xffffU;@b0 = ((thr_hi << 1) / 3U + 1U) & 0xffffU;
 k = t40_aet_div32(16, (p4 - 1U) << 16, p10 << 16) & 0xffffU;@k = t40_aet_div32(16, (p4 - 1U) << 16, p10 << 16);
 sum += t40_aet_mul32(5, hist[b0 + i] << 5, x >> 11) >> 5;@sum += t40_aet_mul32(5, hist[b0 + i] << 5, x >> 10) >> 5;
@@ -98,9 +98,9 @@ if (one < a + w0)@if (one <= a + w0)@S
 s = p->af[0] == 0 ? p->mp48[7]@s = p->af[0] == 0 ? p->mp48[8]@S
 luma += i * v;@luma += (i + 1U) * v;@S
 if (ratio < p->stab[0] && p->stab[1] < ratio)@if (ratio <= p->stab[0] && p->stab[1] < ratio)@S
-if (t0 - p->stab[2] <= luma@if (t0 - p->stab[2] < luma@S
+if (tgt_now - p->stab[2] <= luma@if (tgt_now - p->stab[2] < luma@S
 if (st->refresh_t != 1U)@if (st->refresh_t == 1U)@S
-t0 = st->refresh == 1U ?@t0 = st->refresh != 1U ?@S
+tgt_now = st->refresh == 1U ?@tgt_now = st->refresh != 1U ?@S
 r = (uint32_t)(t40_aet_mul64(q2, f, (uint64_t)ev << q) >> q);@r = (uint32_t)(t40_aet_mul64(q2, f, (uint64_t)ev << q) >> q) + 1U;@S
 return ((ah * bh) << (n & 63U)) + al * bh + ah * bl + ((al * bl) >> (n & 63U));@return ((ah * bh) << (n & 63U)) + al * bh + ah * bl;@S
 MUT

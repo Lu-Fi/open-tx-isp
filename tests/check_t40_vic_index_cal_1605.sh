@@ -78,11 +78,11 @@ EOF
 run "$f" || { echo "FAIL: tx_isp_vic_index_cal does not follow the stock branch table"; exit 1; }
 if [ $mut = 1 ]; then
 	t=$w/m.c; n=0; k=0
-	for s in 's/slot = s0 != 0;/slot = idx;/' \
+	for s in 's/slot = n_type1 != 0;/slot = idx;/' \
 		's/mux\[slot\] = idx == slot ? 0 : 2;/mux[slot] = idx == slot ? 0 : 1;/' \
 		's/slot = !(attr \&\& \*(uint32_t \*)(attr + 20) == 1);/slot = attr \&\& *(uint32_t *)(attr + 20) == 1;/' \
 		's/if (t40_vic_attr_is(vic_addr, idx, 0)) {/if (t40_vic_attr_is(vic_addr, idx, 1)) {/' \
-		's/if (s0 >= 2 \&\& report)/if (s0 >= 1 \&\& report)/' \
+		's/if (n_type1 >= 2 \&\& report)/if (n_type1 >= 1 \&\& report)/' \
 		's/== 1 \&\& t40_vic_attr_is(vic_addr, ch, 1))/== 1)/' \
 		's/= slot < 3 ? mux\[slot\] : 0;/= idx;/'; do
 		n=$((n + 1)); sed "$s" "$f" > "$t"

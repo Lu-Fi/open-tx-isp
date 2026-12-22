@@ -23,7 +23,7 @@ grep -q 'tx_isp_t32_dn_vis.o' t32/Kbuild || die "T32 Kbuild"
 grep -q 'tx_isp_t33_dn_vis.o' t33/Kbuild || die "T33 Kbuild"
 # T40: hook in the long algorithm after the group sums, parameter unit in Kbuild
 grep -q 'if (unlikely(\*(volatile unsigned int \*)&dn_vis))' t40/tx_isp_t40_awb_long.inc || die "T40 hook"
-grep -q 'tx_isp_dn_vis_mod_frame(t39, t40, t41, t42, thr, rows \* 15)' t40/tx_isp_t40_awb_long.inc || die "T40 frame call"
+grep -q 'tx_isp_dn_vis_mod_frame(sum_r, sum_g, sum_b, sum_n, thr, rows \* 15)' t40/tx_isp_t40_awb_long.inc || die "T40 frame call"
 grep -q '^TX_ISP_DN_VIS_MODULE("T40")$' t40/tx_isp_t40_dn_vis.c || die "T40 parameter block"
 grep -q 'tx_isp_t40_dn_vis.o' t40/Kbuild || die "T40 Kbuild"
 # one parameter block per ko
