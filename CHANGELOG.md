@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T23 de-lift, the two ADR / defog weight-LUT builders readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tiziano_adr_5x5_param` and `LD_defog_3x3_5x5_params_init` are rewritten
+  from the machine lift (914 lines) into readable C (212 lines): block geometry, distance bins and the rounded bin
+  means with names. No behaviour change intended. Not device-tested (host / emulator proof only).
+- Proof, oracle-proven, not bit-exact (`tools/ko_emu/oracle_t23_ld_fn.py`, small frame sizes so the loops end; the
+  existing deep oracle compares 1 of 40 states for `tiziano_adr_5x5_param`, openimp #1681): old lift vs stock
+  `tx-isp-t23.ko` (150 / 70 states), 0 mismatches, every vendor instruction run. Object of this tree: 100 / 70 states,
+  0 mismatches. Host guard `tests/t23_ld_fn_check.sh` now covers six functions: 150 / 70 states for the two new ones against frozen vendor results, 58/58 mutants killed in total.
+  Pinned layout + normalised relocations vs next: only the six rewritten functions differ.
+- `defog_3x3_5x5_params_init`: the work tables are one static buffer of the lift's frame size (the lift kept its
+  712-byte frame static, the function runs from the init path only); `.data` / `.bss` sizes are unchanged. Like the
+  stock code it does not check its 13 `vmalloc` results.
+- In the normal build 349 untouched functions differ from next in operands only (347 identical opcode sequences, two
+  with one `move` -> `addiu ..,8`): GCC placed the static buffer elsewhere in `.bss`. `LD_dispatch` as before.
+
 ## 2026-12-22: T23 de-lift, four ADR / defog OEM-layer functions readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tiziano_adr_params_refresh`, `LD_tisp_s_adr_str_internal`,
