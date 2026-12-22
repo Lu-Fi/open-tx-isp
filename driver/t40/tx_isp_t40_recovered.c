@@ -70790,241 +70790,56 @@ int32_t ispcore_s_wdr_en(uintptr_t subdev, uintptr_t wdr_arg)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007c4a0 origin=fragment_seed original=ispcore_core_ops_ioctl */
+/* OEM ispcore_core_ops_ioctl (b311092b 0x7c530, openimp #539): core ioctl slot of the ISP core subdev.
+ *   0x1000000  own ops->core->init(sd, arg) (ops table at +252: core ops at +0, function at +4)
+ *   0x1000001  own ops[+12]->[+4](sd, arg)
+ *   0x1000003  ispcore_s_wdr_en(sd, arg)
+ *   0x1000004  tuning->event(tuning, 0x4000004, arg) (frame done; tuning object at core + 992)
+ * A missing table or function counts as -ENOIOCTLCMD (-515), a missing subdev as -ENODEV; any other error of the
+ * own stage is reported and returned.  Then 0x1000000 / 0x1000001 go the same way to each of the 16 linked subdevs
+ * (+60..+120); the first real error ends the walk and is returned, -ENOIOCTLCMD and 0 both end as 0.
+ * Ours runs the tuning event through regtrace_t40_tuning_event_call_arg (checks the handler, #jalr-batch2). */
 int64_t ispcore_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    const uintptr_t sd = a0, arg = a2;
+    const uint32_t cmd = a1;
+    uintptr_t core = 0, table, fn, sub;
+    int32_t ret = 0;
+    uint32_t i;
 
-    s1 = a0;
-    s2 = a1;
-
-    s3 = a2;
-    if (a0 == 0) { goto ispcore_core_ops_ioctl0x1e4; }
-
-    v0 = a0 < -4095;
-
-    v1 = 0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v1 = *(uint32_t *)((char *)a0 + 268);
-
+    if (sd != 0 && sd < (uintptr_t)-4095)
+        core = *(uint32_t *)(sd + 268);
+    if (cmd == 0x1000000 || cmd == 0x1000001) {
+        if (sd == 0) {
+            ret = -ENODEV;
+        } else {
+            table = *(uint32_t *)(*(uint32_t *)(sd + 252) + (cmd == 0x1000000 ? 0 : 12));
+            fn = table ? *(uint32_t *)(table + 4) : 0;
+            ret = fn ? ((int32_t (*)(uintptr_t, uintptr_t))fn)(sd, arg) : -ENOIOCTLCMD;
+        }
+    } else if (cmd == 0x1000003) {
+        ret = ispcore_s_wdr_en(sd, arg);
+    } else if (cmd == 0x1000004) {
+        if (*(uint32_t *)(core + 992) != 0)
+            regtrace_t40_tuning_event_call_arg(*(uint32_t *)(core + 992), 0x4000004, arg);
     }
-    v0 = 0x1000001;
-
-    int _bc_s2_7 = s2 == a0;
-    a0 = v0 + 2;
-    if (_bc_s2_7) { goto ispcore_core_ops_ioctl0x78; }
-
-    a0 = s2 < a0;
-
-    if (a0 == 0) { goto ispcore_core_ops_ioctl0x234; }
-
-    s0 = 0;
-    if (s2 != v0) { goto ispcore_core_ops_ioctl0x148; }
-
-    v0 = *(uint32_t *)((char *)s1 + 252);
-
-    v0 = *(uint32_t *)((char *)(v0) + 0);
-    goto ispcore_core_ops_ioctl0x80;
-
-ispcore_core_ops_ioctl0x78:
-    v0 = *(uint32_t *)((char *)s1 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-ispcore_core_ops_ioctl0x80:
-    s0 = -515;
-    if (v0 == 0) { goto ispcore_core_ops_ioctl0x148; }
-
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    a1 = s3;
-    if (v0 == 0) { goto ispcore_core_ops_ioctl0x148; }
-
-    /*
-     * T40-JALR-COREOPS(1/2): the real target is the subdev core-init vtable
-     * slot *(subdev->ops->core_ops + 0x4) - a PER-SUBDEV function pointer, so
-     * it cannot be resolved to one symbol by relocation
-     * (ispcore_subdev_core_ops + 0x4 = &ispcore_core_ops_init, but
-     * csi_core_ops + 0x4 = &csi_core_ops_init, vic/fs/ivdc likewise each
-     * install their own core_ops_init at +0x4).  OEM 0x6cd78 is
-     * `lw v0,4(v0)` / `lw v0,12(v0)` / `lw v0,4(v0)` then `jalr v0` with
-     * `move a1,s2` and `move a0,s0` in the delay slots - i.e. cb(subdev, arg2),
-     * matching int64_t ispcore_core_ops_init(uintptr_t a0, uintptr_t a1).
-     * Fragment 15 has already loaded the callback into v0.
-     */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)((uintptr_t)s1, (uintptr_t)s3);
-
-ispcore_core_ops_ioctl0x9c:
-    s0 = v0;
-    if (v0 == 0) { goto ispcore_core_ops_ioctl0x22c; }
-
-    v0 = -515;
-
-    if (s0 == v0) { goto ispcore_core_ops_ioctl0x144; }
-
-ispcore_core_ops_ioctl0xb0:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC184), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_113, t40_pf_114, 2243, t40_pf_114, 2243); }
-
-    return (int64_t)v0;
-
-ispcore_core_ops_ioctl0xe4:
-    v0 = s0;
-
-ispcore_core_ops_ioctl0xe8:
-    return (int64_t)v0;
-
-ispcore_core_ops_ioctl0x110:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_s_wdr_en)(s1, s3);
-
-    goto ispcore_core_ops_ioctl0x9c;
-
-ispcore_core_ops_ioctl0x12c:
-    /*
-     * T40-JALR-COREOPS-UNRESOLVED: NOT resolvable from this reconstruction.
-     * Unlike fragments 17/47, the .c text does not retain the register that
-     * carried the callee on this path: fragment 60 loads `a0 = *(v1 + 992)`
-     * and only `a0` survives to this jalr, so the OEM counterpart (a
-     * *(ops->core_ops + 0x20) nested-ioctl call, OEM 0x6cf20 region) cannot be
-     * reconstructed with confidence.  Left routed to the counting no-op so the
-     * residual is still observable via /sys/module/.../unresolved_jalr_count.
-     */
-    (void)0; regtrace_t40_tuning_event_call_arg((uintptr_t)a0, 0x4000004, (uintptr_t)s3); v0 = 0; /* #jalr-batch2: OEM 0x7bb3c..0x7bb44 lw v0,128(tuning); lui a1,0x400; addiu a1,a1,4; a2 = s3 */
-
-    s0 = 0;
-    goto ispcore_core_ops_ioctl0x148;
-
-ispcore_core_ops_ioctl0x144:
-    s0 = -515;
-
-ispcore_core_ops_ioctl0x148:
-    s5 = 16777216;
-
-ispcore_core_ops_ioctl0x14c:
-    s4 = s1 + 60;
-    s6 = -515;
-    s1 = s1 + 124;
-    s7 = s5 + 1;
-
-ispcore_core_ops_ioctl0x15c:
-    a0 = *(uint32_t *)((char *)s4 + 0);
-
-    if (a0 == 0) { goto ispcore_core_ops_ioctl0x18c; }
-
-    if (s2 == s5) { goto ispcore_core_ops_ioctl0x1a8; }
-
-    if (s2 != s7) { goto ispcore_core_ops_ioctl0x1cc; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-ispcore_core_ops_ioctl0x180:
-    if (v0 != 0) { goto ispcore_core_ops_ioctl0x1b4; }
-
-ispcore_core_ops_ioctl0x188:
-    s0 = -515;
-
-ispcore_core_ops_ioctl0x18c:
-    s4 = s4 + 4;
-
-    v0 = -515;
-    if (s4 != s1) { goto ispcore_core_ops_ioctl0x15c; }
-
-    if (s0 != v0) { goto ispcore_core_ops_ioctl0xe4; }
-
-    s0 = 0;
-    goto ispcore_core_ops_ioctl0xe4;
-
-ispcore_core_ops_ioctl0x1a8:
-    v0 = *(uint32_t *)((char *)a0 + 252);
-
-    v0 = *(uint32_t *)((char *)(v0) + 0);
-    goto ispcore_core_ops_ioctl0x180;
-
-ispcore_core_ops_ioctl0x1b4:
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    s0 = -515;
-    if (v0 == 0) { goto ispcore_core_ops_ioctl0x18c; }
-
-    /*
-     * T40-JALR-COREOPS(2/2): same vtable slot as fragment 17, reached from the
-     * component-subdev walk (`a0` = the linked subdev from the s1+60 slot
-     * array), so the callee depends on that subdev's ops table and cannot be
-     * resolved to a symbol either.  OEM 0x6cfd4 is `jalr v0` with the delay
-     * slot `move a1,s2`, and `a0` still holds the subdev -
-     * cb(subdev, arg2).  Fragment 45 has already loaded the callback into v0.
-     */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)((uintptr_t)a0, (uintptr_t)s3);
-
-    s0 = v0;
-
-ispcore_core_ops_ioctl0x1cc:
-    if (s0 == 0) { goto ispcore_core_ops_ioctl0x18c; }
-
-    if (s0 == s6) { goto ispcore_core_ops_ioctl0x188; }
-
-    v0 = s0;
-    goto ispcore_core_ops_ioctl0xe8;
-
-ispcore_core_ops_ioctl0x1e4:
-    v0 = 0x1000003;
-
-    if (a1 == v1) { goto ispcore_core_ops_ioctl0x110; }
-
-    a0 = v0 + 4;
-    v1 = a1 < a0;
-
-    v0 = a1 - (uintptr_t)v0;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        v0 = v0 < 2;
-
-        s0 = -19;
-        if (v0 != 0) { goto ispcore_core_ops_ioctl0xb0; }
-
-        s0 = 0;
-        goto ispcore_core_ops_ioctl0x148;
-
+    if (ret != 0 && ret != -ENOIOCTLCMD) {
+        { __asm__ volatile("" : : "r"(&LC184), "r"(&__param_str_isp_dual_buf)); isp_printf(2, t40_pf_113, t40_pf_114, 2243, t40_pf_114, 2243); }
+        return (int64_t)(uint32_t)ret;
     }
-    v1 = 0;
-    if (a1 != a0) { goto ispcore_core_ops_ioctl0x22c; }
-
-ispcore_core_ops_ioctl0x220:
-    a0 = *(uint32_t *)((char *)v1 + 992);
-
-    a1 = 67108864;
-    if (a0 != 0) { goto ispcore_core_ops_ioctl0x12c; }
-
-ispcore_core_ops_ioctl0x22c:
-    s0 = 0;
-    goto ispcore_core_ops_ioctl0x148;
-
-ispcore_core_ops_ioctl0x234:
-    a0 = v0 + 3;
-
-    if (s2 == a0) { goto ispcore_core_ops_ioctl0x110; }
-
-    v0 = v0 + 4;
-
-    s0 = 0;
-    if (s2 == v0) { goto ispcore_core_ops_ioctl0x220; }
-
-    s5 = 16777216;
-    goto ispcore_core_ops_ioctl0x14c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    for (i = 0; i != 16; i++) {
+        sub = *(uint32_t *)(sd + 60 + 4 * i);
+        if (sub == 0)
+            continue;
+        if (cmd == 0x1000000 || cmd == 0x1000001) {
+            table = *(uint32_t *)(*(uint32_t *)(sub + 252) + (cmd == 0x1000000 ? 0 : 12));
+            fn = table ? *(uint32_t *)(table + 4) : 0;
+            ret = fn ? ((int32_t (*)(uintptr_t, uintptr_t))fn)(sub, arg) : -ENOIOCTLCMD;
+        }
+        if (ret != 0 && ret != -ENOIOCTLCMD)
+            return (int64_t)(uint32_t)ret;
+    }
+    return 0;
 }
 
 static void regtrace_apply_t40_bringup_profile(void)
