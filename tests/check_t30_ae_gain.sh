@@ -18,7 +18,8 @@ s=$(grep -n '^int32_t apical_fw_init(int32_t \*[A-Za-z0-9_]*)$' "$f" | cut -d: -
 e=$(awk -v s="$s" 'NR>s && /^}/ {print NR; exit}' "$f")
 r=$(grep -n 'memset(&tx_isp_t30_simple_3a, 0, sizeof(tx_isp_t30_simple_3a));' "$f" | awk -F: -v s="$s" -v e="$e" '$1>s && $1<e {print $1; exit}')
 [ -n "$r" ] || { echo "check_t30_ae_gain: compact 3A not cleared in apical_fw_init"; fail=1; }
-chk 'stab\[13\] = frequency_hz\[mode\] ? 1 : 0;' 'item 13 set by the anti-flicker control'
+# the anti-flicker control lives in tx_isp_t30_tuning_ctl.h since openimp #1446 (OEM s_ctrl 0x7100)
+grep -q -- 'stab\[13\] = hz\[v\] != 0;' "$d/tx_isp_t30_tuning_ctl.h" || { echo "check_t30_ae_gain: missing: item 13 set by the anti-flicker control"; fail=1; }
 chk 'u32 frequency = t30_ae_antiflicker_hz(stab);' 'item 13 gate in the compact anti-flicker'
 chk 't30_ae_auto_again_cap(stab, attr->max_again)' 'item 29 analog gain cap'
 chk 'max_integration = t30_ae_max_integration(stab, max_integration);' 'item 26 integration cap'

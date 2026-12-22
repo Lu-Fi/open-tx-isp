@@ -156,4 +156,140 @@ static int tx_isp_t30_ctrl_set_blocks(void *t, const struct v4l2_control *c)
 	return TCTL_UNHANDLED;
 }
 
+/*
+ * Private arms of OEM apical_isp_core_ops_s_ctrl that do not load a block
+ * through cb_set_*: WB (apical_isp_wb_s_control 0x3620, tail call of s_ctrl
+ * 0x686c), 2DNS (0x693c), temper mode (0x69f0), WDR (0x715c, 0x6e48).
+ */
+#define CB_CORE(t)	((*(struct tx_isp_t30_subdev **)(t))->dev_priv)
+
+/* OEM CSWTCH.192: V4L2 WB preset 0..9 -> APICAL awb_mode (7 = -22, no mode) */
+static const s8 cb_wb_preset[10] = {
+	0x33, 0x32, 0x36, 0x37, 0x3a, 0x38, 0x34, -22, 0x35, 0x39,
+};
+
+/* temper frame size: 0x2c0 bit 7, 0xa10 / 0xa14 low halves, line stride 0xa24 */
+static void cb_temper_regs(void *core)
+{
+	cb_field(0x2c0, 0xffffffff, 0x80);
+	cb_field(0xa10, 0xffff0000, CB_U16(core, 0x144));
+	cb_field(0xa14, 0xffff0000, CB_U16(core, 0x146));
+	APICAL_WRITE_32(0xa24, (u32)CB_U16(core, 0x144) << 2);
+}
+
+/* temper enable: 0xa28 bit 0, bypass 0x40 bit 10 = (mode == 0), 0x2c0 bit 0 = (mode != 0) */
+static void cb_temper_tail(u32 mode)
+{
+	cb_field(0xa28, 0xffffffff, 1);
+	cb_field(0x40, 0xfffffbff, (mode == 0) << 10);
+	cb_field(0x2c0, 0xfffffffe, mode != 0);
+}
+
+/*
+ * IMAGE_TUNING_CID_TEMPER_ATTR set (OEM s_ctrl 0x6b58, inlined
+ * apical_isp_temper_dns_s_attr): the 8-byte block goes to tuning + 0xecc, its
+ * mode also to + 0xec0; temper limits at + 0xec4 / + 0xec8.  A failed copy
+ * returns -EFAULT (the OEM goes on with the old block, user decision
+ * 2026-12-14, BEYOND_VENDOR.md).
+ */
+static long cb_temper_attr_set(void *t, int32_t value)
+{
+	struct tx_isp_t30_temper_attr temper_attr;
+
+	BUILD_BUG_ON(sizeof(temper_attr) != 8);
+	if (copy_from_user(&temper_attr, (void __user *)(uintptr_t)(u32)value,
+			   sizeof(temper_attr)))
+		return -EFAULT;
+	memcpy((u8 *)t + 0xecc, &temper_attr, sizeof(temper_attr));
+	CB_U32(t, 0xec0) = temper_attr.mode;
+	if (temper_attr.mode < 0 || temper_attr.mode > 2) {
+		printk("%s:%d: Cant not support this mode!!!\n",
+		       "apical_isp_temper_dns_s_attr", 406);
+		return -1;
+	}
+	if (temper_attr.mode)
+		cb_temper_regs(CB_CORE(t));
+	/* SDK apical_isp_temper_dns_s_attr: system-table items */
+	t30_temper_s_attr_stab(stab, temper_attr.mode,
+			       temper_attr.manual_strength,
+			       CB_U32(t, 0xec4), CB_U32(t, 0xec8));
+	cb_temper_tail(temper_attr.mode);
+	return 0;
+}
+
+/* get (OEM g_ctrl 0x8cb0): mode and strength land in the tuning block at + 0xecc, which is copied out */
+static long cb_temper_attr_get(void *t, int32_t value)
+{
+	int tmode;
+	uint8_t tstr;
+
+	t30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);
+	CB_U32(t, 0xecc) = tmode;
+	CB_U8(t, 0xed0) = tstr;
+	return copy_to_user((void __user *)(uintptr_t)(u32)value,
+			    (u8 *)t + 0xecc, 8) ? -EFAULT : 0;
+}
+
+static int tx_isp_t30_ctrl_set_arms(void *t, const struct v4l2_control *c)
+{
+	void *core = CB_CORE(t);
+	u32 v = c->value;
+	u32 r = 0;
+	int ret;
+
+	switch (c->id) {
+	case 0x009a0914:	/* AUTO_N_PRESET_WHITE_BALANCE */
+		apical_command(3, 0x60, v < 10 ? cb_wb_preset[v] : -22, 0, &r);
+		CB_U32(t, 4) = v;
+		return 0;
+	case 0x08000002:	/* WB manual gains: u16 red, u16 blue at + 0xf4, used while + 4 == 0 */
+		cb_copy_in(t, 0xf4, c->value, 4);
+		if (!CB_U32(t, 4)) {
+			apical_command(3, 0x63, CB_U16(t, 0xf4), 0, &r);
+			apical_command(3, 0x64, CB_U16(t, 0xf6), 0, &r);
+		}
+		return 0;
+	case 0x08000081:	/* 2DNS attr: 12 bytes at + 0xeb4 */
+		cb_copy_in(t, 0xeb4, c->value, 12);
+		ret = apical_command(3, 0x6c, CB_U32(t, 0xeb8) ? 59 : 64, 0, &r);
+		if (CB_U32(t, 0xeb8) == 1)
+			ret = apical_command(3, 0x6d, CB_U8(t, 0xebc), 0, &r);
+		return ret ? -2 : 0;
+	case 0x08000166:	/* WDR enable: 0x380 bit 0, 0x40 bit 14 = disabled */
+		CB_U32(t, 0xf08) = v;
+		cb_field(0x380, 0xfffffffe, v & 1);
+		cb_field(0x40, 0xffffbfff, (v == 0) << 14);
+		return 0;
+	case 0x08000167:	/* temper mode 0 off, 1 auto, 2 manual */
+		CB_U32(t, 0xec0) = v;
+		if (v == 0) {
+			ret = apical_command(1, 0x19, 3, 0, &r);
+		} else if (v - 1 >= 2) {
+			return -2;
+		} else {
+			cb_temper_regs(core);
+			ret = apical_command(1, 0x19, v != 1, 0, &r);
+		}
+		if (ret)
+			printk("##[%s %d] failed to temper set command(status = %d)\n",
+			       "apical_isp_temper_dns_s_control", 324, ret);
+		cb_temper_tail(v);
+		return 0;
+	case 0x08000169:	/* WDR mode: only after the WDR setup (+ 0x40bc) */
+		if (!CB_U32(t, 0x40bc))
+			return -1;
+		CB_U32(t, 0xee4) = v;
+		if (v)
+			APICAL_WRITE_32(0xa64, (u32)CB_U16(core, 0x144) << 2);
+		ret = apical_command(2, 0x45, v ? 15 : 14, 0, &r);
+		cb_field(0x40, 0xffffffef, (v == 0) << 4);
+		cb_field(0xa68, 0xfffffffe, v != 0);
+		cb_field(0x40, 0xffffff7f, (v == 0) << 7);
+		cb_field(0x40, 0xfffffeff, (v != 0) << 8);
+		cb_field(0x104, 0xf7ffffff, (v != 0) << 27);
+		return ret ? -2 : 0;
+	}
+	return TCTL_UNHANDLED;
+}
+
 #endif
