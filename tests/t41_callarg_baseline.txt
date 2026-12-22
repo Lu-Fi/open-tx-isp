@@ -73,7 +73,6 @@ argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult3_64 1/8
 argc tisp_ae_face_get tisp_ae_api_get_faceae 1/2
-argc tisp_ae_sepc_area tisp_ae_roi_point 1/5
 argc tisp_af_alogrithm fix_point_mult2_32 1/3
 argc tisp_af_set_hardware_param system_reg_write 1/2
 argc tisp_af_set_hardware_param system_reg_write 1/2
@@ -174,7 +173,6 @@ argc tisp_defog_init system_reg_write 1/2
 argc tisp_defog_init tisp_defog_interp_trans_k 4/8
 argc tisp_defog_param_array_set defog_count_weight35abc 4/10
 argc tisp_defog_param_array_set tisp_defog_interp_trans_k 4/8
-argc tisp_defog_update_trans_k tisp_defog_interp_trans_k 2/8
 argc tisp_defog_write_reg_para2 system_reg_write 1/2
 argc tisp_dmsc_dn_params_refresh tisp_dmsc_all_reg_refresh 1/2
 argc tisp_event_exit tisp_event_push 1/2
@@ -248,7 +246,6 @@ argc tisp_msca_params_update tisp_msca_para_calc 2/3
 argc tisp_msca_scaling_algorithm system_reg_write 1/2
 argc tisp_msca_set_line system_reg_write 1/2
 argc tisp_msca_set_line system_reg_write 1/2
-argc tisp_msca_set_mask system_reg_write 1/2
 argc tisp_reg_map_set system_reg_write 1/2
 argc tisp_reg_map_set system_reg_write 1/2
 argc tisp_reg_map_set tisp_bypass_update 1/2
@@ -408,8 +405,6 @@ scaled func_adr_reg_write_sometimes system_reg_write s1 + 28
 scaled isp_info_show_isra_6 private_seq_printf s4 + 2476
 scaled isp_info_show_isra_6 private_seq_printf s4 + 2484
 scaled isp_info_show_isra_6 private_seq_printf s4 + 2556
-scaled isp_save_cmd_set isp_printf s0 - 1
-scaled isp_save_cmd_set private_vfs_write s6 + 56
 scaled isp_vic_cmd_set tisp_mdns_addr_alloc s0 + 424
 scaled isp_vic_cmd_set tisp_mdns_addr_alloc s0 + 428
 scaled tisp_ae_api_get_scene_par tisp_ae_api_get_scene_luma t5 + 36
@@ -460,7 +455,6 @@ scaled tisp_defog_param_array_set defog_count_weight35abc s0 + 4
 scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 644
 scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 680
 scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 689
-scaled tisp_defog_update_trans_k tisp_defog_interp_trans_k s0 + 644
 scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1018
 scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1040
 scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1062
@@ -750,8 +744,6 @@ scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1828
 scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1832
 scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1836
 scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1840
-scaled tisp_msca_set_mask system_reg_write s2 + 4
-scaled tisp_msca_set_mask system_reg_write s2 - 4
 scaled tisp_msca_set_osd system_reg_write s6 + 12
 scaled tisp_msca_set_osd system_reg_write s6 + 4
 scaled tisp_msca_set_osd system_reg_write s6 + 8
