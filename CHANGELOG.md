@@ -348,6 +348,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: T31: core subdev ioctl wired like the vendor (openimp #1763)
+- `core_subdev_core_ops.ioctl` was NULL and the lifted `ispcore_core_ops_ioctl` in tx_isp_tuning.c an unwired stub returning 0. Now the stock 0x6690c logic in tx_isp_core.c: 0x1000000 calls core->init(sd, *arg), 0x1000001 sensor->sync_sensor_attr(sd, arg), then the same on every child in module.submods; -ENOIOCTLCMD becomes 0, other commands 0. Runtime-inert today (stock reaches it via tx_isp_notify from subdev_sensor_ops_set_input; our set_input does not send these events and SYNC_SENSOR_ATTR is handled in tx_isp_notify; the frame-channel subdevs never fall through to it). Block `tests/t31_binoracle/coreio`: oracle-proven, not bit-exact, 100 % vendor branch directions, 10/10 mutants dead.
+
 ## 2026-12-22: docs: T31 tisp_s_ae_it_max zero guard listed as beyond vendor (openimp #1203)
 - Stock 0x65b94 stores any IT cap, ours refuses 0 with -EINVAL (since 72d0ab654). Kept and documented in docs/BEYOND_VENDOR.md (user rule 2026-12-22 for undocumented beyond-vendor spots). No code change.
 
