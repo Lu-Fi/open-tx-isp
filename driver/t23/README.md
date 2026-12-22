@@ -1122,3 +1122,8 @@ Kept although dead: the AWB HLIL chain (`JZ_Isp_Awb` ..., run by `audit/awb_emu.
 (emulator audits), the `t23_*lift_emu_*` hooks, `tisp_af_param_array_get` / `_set` (#1079 guard; the stock param-array path has no caller here) and the functions other de-lift workers hold. Layout-pinned compare
 (`-fno-toplevel-reorder -fno-section-anchors`, strings and data by name): every kept live function SAME.
 List: `audit/removed_dead_1222.tsv`.
+Batch 2: `tisp_adr_process` / `tiziano_adr_algorithm` (stock 0x314a4 / 0x2e17c) were only named by a
+`tisp_event_set_cb(0, 2, ...)` in `tiziano_adr_init`; nothing reads that callback table (`tisp_event_push` drops every
+event), so the store is gone too. The HLIL `tisp_mdns_{y,c}_{2d,3d}_param_cfg` copies had no caller (the generated
+`tx_isp_t23_mdns_writers.inc` runs instead). Also removed: 39 empty `#ifndef REGTRACE_KERNEL_TREE_BUILD` / `#endif` pairs
+left by the prototype removal (none between a `#line` and a `__LINE__` user).
