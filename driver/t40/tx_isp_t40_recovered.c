@@ -8992,6 +8992,26 @@ static void t40_ae_rep_get(uint32_t *it, uint32_t *again, uint32_t *dg)
     *again = t40_ae_rep[k].again;
     *dg = t40_ae_rep[k].dg;
 }
+/* T40-CUSTOM-AE-REP (#1741): with a custom AE library armed (ta_custom_en[0] == 1, tisp_ae_algo_init) the OEM reports
+ * what tisp_ae_algo_handle stored in tisp_ae_main_ctrls (1.3.1 0x2c784 +12 IT, 0x2c834 +8 dgain, 0x2c8f0 +16 ISP dgain,
+ * 0x2cc24 +4 again; +36 EV, +40 total gain log2): isp_info_show (0x7775c) and GetAeExprInfo read them through
+ * tisp_g_ae_exprinfo_attr (0x748bc: o[6] = c[3], o[7] = c[1], o[8] = c[2], o[9] = c[4], o[51] = c[10], o[53] = c[9] >> 10).
+ * The open AE ring (t40_ae_rep) gets no steps while the library drives the exposure. */
+struct t40_ae_custom_rep { uint32_t it, again, dgain, ispdgain, total_gain_db, exposure; };
+static bool t40_ae_custom_rep_get(struct t40_ae_custom_rep *r)
+{
+    const uint32_t *c = tisp_ae_main_ctrls_storage;
+
+    if (READ_ONCE(ta_custom_en[0]) != 1)
+        return false;
+    r->it = READ_ONCE(c[3]);
+    r->again = READ_ONCE(c[1]);
+    r->dgain = READ_ONCE(c[2]);
+    r->ispdgain = READ_ONCE(c[4]);
+    r->total_gain_db = READ_ONCE(c[10]);
+    r->exposure = READ_ONCE(c[9]) >> 10;
+    return true;
+}
 static uint32_t t40_ae_dg_written T40C2;
 /*
  * #412b per-frame trace (diagnostic, off by default): t40_ae_ftrace=1 clears and starts a 1024-entry ring against the
@@ -21040,6 +21060,18 @@ static int regtrace_t40_tuning_copy_ae_expr(uintptr_t user_ptr)
     l.max_dgain = e.max_dgain_mode ? e.max_dgain : 1024U;
     l.max_ispdgain = regtrace_t40_ae_isp_dgain_max_eff();
     l.total_gain_db = again_log2 + regtrace_t40_ae_isp_dgain_log2();
+    {
+        struct t40_ae_custom_rep cr;
+
+        if (t40_ae_custom_rep_get(&cr)) {   /* #1741: OEM tisp_g_ae_exprinfo_attr of the custom AE */
+            l.it = cr.it;
+            l.again = cr.again;
+            l.dgain = cr.dgain;
+            l.ispdgain = cr.ispdgain;
+            l.total_gain_db = cr.total_gain_db;
+            exposure = cr.exposure;
+        }
+    }
     l.exposure_value = (uint32_t)min_t(uint64_t, exposure, 0xffffffffULL);
     l.ev_log2 = exposure ? tx_isp_log2_int_u64(exposure, 16, 0) : 0;
     if (e.unit) {
@@ -74432,7 +74464,9 @@ static void t40_isp_info_antiflicker_show(struct seq_file *m, uint32_t ch)
 static int t40_isp_status_show(struct seq_file *m, void *unused)
 {
     uint32_t w = 0, h = 0, it, again_log2, again_x1024, min_it, max_it, rep_ag, isp_dgain;
+    uint32_t total_db, dgain;
     uint64_t exposure;
+    struct t40_ae_custom_rep cr;
 
     (void)unused;
     t40_ae_rep_get(&it, &rep_ag, &isp_dgain);   /* #474 d: OEM reporting lag (bank depth + 1 AE frames) */
@@ -74449,6 +74483,16 @@ static int t40_isp_status_show(struct seq_file *m, void *unused)
     min_it = READ_ONCE(regtrace_ae_soft_min_it);
     max_it = READ_ONCE(regtrace_ae_soft_max_it);
     exposure = div64_u64((uint64_t)it * again_x1024 * isp_dgain, 1024U * 1024U);
+    total_db = again_log2 + regtrace_t40_ae_isp_dgain_log2();
+    dgain = 1024U;
+    if (t40_ae_custom_rep_get(&cr)) {   /* #1741: OEM isp_info_show rows of the custom AE (tisp_ae_main_ctrls) */
+        it = cr.it;
+        again_x1024 = cr.again;
+        dgain = cr.dgain;
+        isp_dgain = cr.ispdgain;
+        total_db = cr.total_gain_db;
+        exposure = cr.exposure;
+    }
     regtrace_sensor_dimensions(0, &w, &h);
     seq_printf(m, "****************** ISP INFO ********************\n");
     seq_printf(m, "Software Version : %s\n", "open-tx-isp t40");
@@ -74460,11 +74504,11 @@ static int t40_isp_status_show(struct seq_file *m, void *unused)
     seq_printf(m, "********* Ae Expr Info *********\n");
     seq_printf(m, "AeIntegrationTime : %u\n", it);
     seq_printf(m, "AeAGain : %u\n", again_x1024);
-    seq_printf(m, "AeDGain : %u\n", 1024U);
+    seq_printf(m, "AeDGain : %u\n", dgain);
     seq_printf(m, "AeIspDGain : %u\n", isp_dgain);
     seq_printf(m, "AeMinIntegrationTime : %u\n", min_it);
     seq_printf(m, "AeMaxIntegrationTime : %u\n", max_it);
-    seq_printf(m, "TotalGainDb : %u\n", again_log2 + regtrace_t40_ae_isp_dgain_log2());
+    seq_printf(m, "TotalGainDb : %u\n", total_db);
     seq_printf(m, "ExposureValue : %llu\n", exposure);
     seq_printf(m, "open-tx-isp t40 vendor_ae=%u expo_writes=%u last_ret=%ld\n",
                READ_ONCE(t40_vendor_expo_count) ? 1U : 0U, READ_ONCE(t40_vendor_expo_count),
