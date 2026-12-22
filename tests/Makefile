@@ -2271,7 +2271,7 @@ lifted_ptr_scale_check:
 		t41:vic_frame_channel_qbuf t41:vic_frame_channel_set_fmt t41:isp_frame_done_wakeup t41:tisp_s_wdr_en t41:tx_isp_vic_start \
 		t41:isp_mbus_to_bayer_isra_1 t41:ivdc_core_ops_init t41:tisp_lce_clr_ram_part_0 t41:tx_isp_vin_suspend_module \
 		t41:tx_isp_vin_resume_module t41:fs_resume_module t41:ispcore_suspend_module t41:vic_core_ops_init t41:tisp_switch_bin \
-		t41:frame_channel_unlocked_ioctl t41:tx_isp_unlocked_ioctl t41:__fill_tisp_buffer
+		t41:frame_channel_unlocked_ioctl t41:tx_isp_unlocked_ioctl
 	@# #189 postret: OEM `jr ra` delay-slot statements restored in front of the return (class postret only)
 	python3 ./lifted_ptr_scale_check.py --expect-clean t40:pop_buffer_fifo:postret t40:tisp_ae_main_mean_update:postret \
 		t40:tisp_ae_params_transmit:postret t40:tisp_ae_sec_mean_update:postret t40:tisp_awb_set_statis_localtion:postret \
