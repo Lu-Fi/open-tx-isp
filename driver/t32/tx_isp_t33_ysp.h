@@ -117,6 +117,7 @@ static inline u32 t33_ysp_recip(int x)
 	return x ? (u32)((x / 2 + 0x2000) / x) : 0x2000U;
 }
 
+/* tisp_ysp_reg_data_refresh: the register image (layout above) */
 static inline void t33_ysp_reg_data(u32 *v)
 {
 	int sum = (int)(v[0x36] + v[0x37]);
