@@ -315,6 +315,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `sra` for all seven curves (#1767). Both vendor-equal now (oracle-proven, not bit-exact); no visible change expected
   (init path with awb_frz 0, gain words with bit 31 set only). Host oracle only, no device test.
 
+## 2026-12-22: T41 de-lift: CSI init view, link graph trace names, AWB interrupt exit label (openimp #539)
+- `csi_core_ops_init` uses a typed view of the CSI device (registers, per-VIN state, lock, user count; the comment said +0x178 for the state array, it is +0x174), `t41_setup_video_link_graph` reads the pad words of its trace lines through the `TX_ISP_ABI_PAD_*` / `TX_ISP_ABI_LINK_*` names, the common exit label of `t41_safe_awb_interrupt` is `out_trace`. Names only: every section of `tx_isp_t41_recovered.o` is identical to the build before. Not device-tested (no code change).
+
 ## 2026-12-22: T41 de-lift: remove functions, clock ops and two proc handlers typed (openimp #539)
 - `tx_isp_vic_remove`, `tx_isp_csi_remove`, `tx_isp_ivdc_remove`, `tx_isp_remove`, `tx_isp_core_remove`, `ispcore_clks_ops`, `isp_framesource_show` and `t41_isp_save_cmd_set` read their objects through small typed views instead of raw offsets (`isp_framesource_show` with build-time layout checks); `t41dfg_count_weight35abc` writes its rounding terms as such. Names only: every section of `tx_isp_t41_recovered.o` is identical to the build before. `check_t41_procfs_1103` accepts the layout check as proof of the 820-byte channel stride. Not device-tested (no code change).
 
