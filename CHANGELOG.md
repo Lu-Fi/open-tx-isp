@@ -1512,6 +1512,20 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t40_mdma_irq_1657_check` (source facts + 8 source mutants; oracle and one behaviour mutant on the build host).
   `tests/t40_recovered_o.sh` builds a given source copy with `SRC=`. Not device-tested (needs frame-channel MDMA, #1431).
 
+## 2026-12-22: T40 channel stream-off, video-in slake and VIC raw capture from the stock functions (openimp #1707, #1708, #539)
+
+- `ispvic_frame_get_raw` (stock tx-isp-t40.ko b311092b 0x5e98; VIC event 0x2000019) is rewritten from the stock
+  instructions: the machine lift wrote all six MDMA registers at 4 x their offset (pointer arithmetic) and had lost the
+  `dma_sync_single_for_device(NULL, buffer, bytes, DMA_FROM_DEVICE)` call, so a raw capture never started and timed
+  out (#1707). Host proof only; no user path of the open stack sends the event today.
+- `ispcore_frame_channel_streamoff` (0x76200): channels 3..5 (second sensor) are stopped with
+  `tisp_channel_sec_stop` as in the stock code; the lift called `tisp_channel_main_stop` for every channel (#1708).
+  Single-sensor cameras (channels 0..2) are unchanged.
+- `tx_isp_vin_slake_subdev` (0x74b8) is readable C; its lift was vendor-equal.
+- Proof: `t40_core_misc_539_oracle` (Unicorn, stock vs ours, callees and function pointers trapped: 300 cases, 0
+  mismatches, every stock instruction of the three functions executed; source mutants die). Oracle-proven, not
+  bit-exact.
+
 ## 2026-12-22: T40 LSC and gamma LUT streamers: stock bodies readable, LSC body restored with the right lock (openimp #1703, #539)
 
 - `tisp_lsc_real_write_lut` (stock tx-isp-t40.ko b311092b 0x37288) has its stock body again, as readable C. The entry
