@@ -649,7 +649,7 @@ static struct t21_ispcore_channel_abi *t21_fcrop_channel(unsigned int i)
 	rt = core->runtime;
 	if (!t21_isp_valid_ptr(rt) || !t21_isp_valid_ptr(rt->channels))
 		return NULL;
-	return (struct t21_ispcore_channel_abi *)(rt->channels + i * 0xa0);
+	return &rt->channels[i];
 }
 
 /* Scaler output of a configured channel, as s_fmt programs it. */

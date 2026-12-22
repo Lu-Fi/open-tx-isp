@@ -835,7 +835,9 @@ struct t21_sensor_subdev_view {
 struct t21_vin_view {
     uint8_t pad_subdev[0x34];
     const struct file_operations *debug_ops; /* 0x34 */
-    uint8_t pad_host[0xa0];
+    uint8_t pad_38[0x78 - 0x38];
+    void *parent;                           /* 0x78 */
+    uint8_t pad_7c[0xd8 - 0x7c];
     void *host_data;                        /* 0xd8: back-pointer stored in sensors */
     struct list_head sensors;               /* 0xdc */
     struct t21_sensor_subdev_view *active;  /* 0xe4 */
@@ -1060,6 +1062,64 @@ struct t21_ispcore_channel_abi {
 	u8 state_lock[0x0c];
 	u8 pad_84[0x14];
 	u32 line_width;
+	u32 reserved_9c;
+};
+
+struct t21_ispcore_state_view;
+/* Sensor attribute record as ispcore_core_ops_init reads it: the name
+ * pointer and the words/halves at 0x58..0x80 that tisp_init() takes. */
+struct t21_sensor_attr_view {
+	const char *name;
+	u8 pad_04[0x58 - 0x04];
+	u32 attr_58;
+	u32 attr_5c;
+	u32 attr_60;
+	u32 attr_64;
+	u16 attr_68;
+	u16 attr_6a;
+	u16 attr_6c;
+	u16 attr_6e;
+	u32 attr_70;
+	u16 attr_74;
+	u16 attr_76;
+	u16 attr_78;
+	u16 attr_7a;
+	u16 attr_7c;
+	u16 attr_7e;
+	u16 attr_80;
+};
+
+/* ISP subdevice (first argument of the core ops). */
+struct t21_ispcore_subdev_view {
+	u8 pad_00[0x08];
+	char *name;			/* 0x08 */
+	u8 pad_0c[0xd4 - 0x0c];
+	struct t21_ispcore_state_view *core;	/* 0xd4 */
+};
+
+/* ISP core state (isp + 0xd4) as the init path uses it. */
+struct t21_ispcore_state_view {
+	u8 pad_00[0xdc];
+	u8 lock[0xe8 - 0xdc];		/* 0xdc: spinlock_t storage */
+	u32 state;			/* 0xe8: 1 off, 2 ready, 3 inited, 4 streaming */
+	u32 width;			/* 0xec */
+	u32 height;			/* 0xf0 */
+	u32 mbus_code;			/* 0xf4 */
+	u8 pad_f8[0x120 - 0xf8];
+	struct t21_sensor_attr_view *sensor_attr;	/* 0x120 */
+	u32 sensor_width;		/* 0x124 */
+	u32 sensor_height;		/* 0x128 */
+	u32 sensor_mode;		/* 0x12c */
+	u8 pad_130[0x13c - 0x130];
+	u16 out_width;			/* 0x13c */
+	u16 out_height;			/* 0x13e */
+	u8 pad_140[0x148 - 0x140];
+	u32 format_index;		/* 0x148 */
+	struct t21_ispcore_channel_abi *channels;	/* 0x14c */
+	u32 channel_count;		/* 0x150 */
+	u8 pad_154[0x198 - 0x154];
+	struct task_struct *fw_thread;	/* 0x198 */
+	void *tuning;			/* 0x19c */
 };
 
 struct t21_frame_buffer_view {
@@ -1111,7 +1171,7 @@ struct t21_ispcore_irq_view {
 	u8 pad_runtime[0x18];
 	struct t21_ispcore_irq_view *runtime;
 	u8 pad_channels[0x74];
-	u8 *channels;
+	struct t21_ispcore_channel_abi *channels;
 	u8 pad_flip[0x164 - 0x150];
 	u32 vflip;		/* 0x164 */
 	u32 vflip_pending;	/* 0x168 */
@@ -5817,7 +5877,7 @@ int32_t sinfo_slot_publish(uintptr_t a0, uint32_t a1);
 int sinfo_show(void *arg1);
 int32_t tx_isp_release_device(void);
 int vic_core_ops_ioctl(void *file, unsigned int cmd, void *arg);
-int32_t tx_isp_vic_start(void *arg1);
+int32_t tx_isp_vic_start(void *vic_dev);
 int vic_sensor_ops_ioctl(void *file, unsigned int cmd);
 struct t21_vic_subdev_view;
 int32_t vic_core_s_stream(struct t21_vic_subdev_view *sd, int32_t enable);
@@ -8748,21 +8808,60 @@ cleanup:
 #endif
 
 /* Rebuilt from the stock T21 DVP control flow at 0x1034. */
-int32_t tx_isp_vic_start(void *arg1)
+/* DVP part of the sensor attribute record (field names after the T31
+ * twin struct tx_isp_sensor_attribute / tx_isp_dvp_bus). */
+struct t21_sensor_dvp_view {
+	u8 pad_00[0x14];
+	u32 dbus_type;		/* 0x14: 1 = MIPI, 2 = DVP */
+	u32 gpio_mode;		/* 0x18: 0/1 = low/high 10 bit, 3/4 = low/high 8 bit */
+	u32 timing_mode;	/* 0x1c: 2 = Sony */
+	u16 vblanking;		/* 0x20 */
+	u16 hblanking;		/* 0x22 */
+	u8 hsync_polar;		/* 0x24 */
+	u8 vsync_polar;		/* 0x25 */
+	u8 pad_26[2];
+	u32 hcomp_en;		/* 0x28 */
+};
+
+/* VIC device as tx_isp_vic_start reads it; 0xdc.. is the synced sensor
+ * record (struct t21_vic_attr_view). */
+struct t21_vic_start_view {
+	u8 pad_00[0xb8];
+	volatile u32 *regs;	/* 0xb8 */
+	u8 pad_bc[0xdc - 0xbc];
+	u32 width;		/* 0xdc */
+	u32 height;		/* 0xe0 */
+	u32 mbus_code;		/* 0xe4 */
+	u8 pad_e8[0x110 - 0xe8];
+	struct t21_sensor_dvp_view *sensor;	/* 0x110 */
+};
+
+#define T21_VIC_REG_RESOLUTION	0x04	/* width << 16 | height */
+#define T21_VIC_REG_HCOMP	0x08	/* 0 with hcomp_en == 1, else 3 */
+#define T21_VIC_REG_INTERFACE	0x0c	/* 3 = DVP */
+#define T21_VIC_REG_INPUT_CFG	0x10	/* bus width/mode, sync polarity */
+#define T21_VIC_REG_HBLANK_W	0x20	/* hblanking << 16 | width */
+#define T21_VIC_REG_VBLANK	0x3c
+#define T21_VIC_REG_CTRL_50	0x50
+#define T21_VIC_REG_CTRL_54	0x54
+
+int32_t tx_isp_vic_start(void *vic_dev)
 {
-	u8 *vic = (u8 *)arg1;
-	u8 *sensor = *(u8 **)(vic + 0x110);
-	u8 *regs = *(u8 **)(vic + 0xb8);
-	volatile u32 *reg32 = (volatile u32 *)regs;
-	u32 interface = *(u32 *)(sensor + 0x14);
-	u32 format = *(u32 *)(vic + 0xe4);
-	u32 dvp_mode = *(u32 *)(sensor + 0x18);
-	u32 sensor_type = *(u32 *)(sensor + 0x1c);
+	struct t21_vic_start_view *vic = vic_dev;
+	struct t21_sensor_dvp_view *sensor = vic->sensor;
+	volatile u32 *reg32 = vic->regs;
+	u32 interface = sensor->dbus_type;
+	u32 format = vic->mbus_code;
+	u32 gpio_mode = sensor->gpio_mode;
+	u32 timing_mode = sensor->timing_mode;
 	u32 config = 0;
-	u32 width = *(u32 *)(vic + 0xdc);
-	u32 height = *(u32 *)(vic + 0xe0);
+	u32 width = vic->width;
+	u32 height = vic->height;
 	u32 value;
 	int ret = 0;
+
+	BUILD_BUG_ON(offsetof(struct t21_vic_start_view, sensor) != 0x110);
+	BUILD_BUG_ON(offsetof(struct t21_sensor_dvp_view, hcomp_en) != 0x28);
 
 	if (interface == 1) {
 		isp_printf(1, "%s[%d] do not support mipi interface\n",
@@ -8775,7 +8874,7 @@ int32_t tx_isp_vic_start(void *arg1)
 		return -1;
 	}
 
-	reg32[0xc / 4] = 3;
+	reg32[T21_VIC_REG_INTERFACE / 4] = 3;
 
 	if (format == 0x1006) {
 		config = 0xa0000;
@@ -8787,13 +8886,13 @@ int32_t tx_isp_vic_start(void *arg1)
 	} else if (format == 0x3008 ||
 		   (format >= 0x3010 && format < 0x3013) ||
 		   (format >= 0x3300 && format < 0x3310)) {
-		config = sensor_type == 2 ? 0x50000 : 0x40000;
+		config = timing_mode == 2 ? 0x50000 : 0x40000;
 	} else if ((format >= 0x3001 && format < 0x3003) ||
 		   (format >= 0x3013 && format < 0x3015) ||
 		   (format >= 0x3100 && format < 0x3110)) {
-		if (dvp_mode == 3) {
+		if (gpio_mode == 3) {
 			config = 0;
-		} else if (dvp_mode == 4) {
+		} else if (gpio_mode == 4) {
 			config = 0x100000;
 		} else {
 			isp_printf(1,
@@ -8804,10 +8903,10 @@ int32_t tx_isp_vic_start(void *arg1)
 	} else if (format == 0x3007 || format == 0x300a ||
 		   (format >= 0x300e && format < 0x3010) ||
 		   (format >= 0x3200 && format < 0x3210)) {
-		if (sensor_type == 2) {
-			if (dvp_mode == 0)
+		if (timing_mode == 2) {
+			if (gpio_mode == 0)
 				config = 0x30000;
-			else if (dvp_mode == 1)
+			else if (gpio_mode == 1)
 				config = 0x130000;
 			else {
 				isp_printf(1,
@@ -8816,9 +8915,9 @@ int32_t tx_isp_vic_start(void *arg1)
 				ret = -1;
 			}
 		} else {
-			if (dvp_mode == 0)
+			if (gpio_mode == 0)
 				config = 0x20000;
-			else if (dvp_mode == 1)
+			else if (gpio_mode == 1)
 				config = 0x120000;
 			else {
 				isp_printf(1,
@@ -8833,27 +8932,27 @@ int32_t tx_isp_vic_start(void *arg1)
 		ret = -1;
 	}
 
-	if (*(u8 *)(sensor + 0x24) == 2)
+	if (sensor->hsync_polar == 2)
 		config |= 2;
-	if (*(u8 *)(sensor + 0x25) == 2)
+	if (sensor->vsync_polar == 2)
 		config |= 1;
-	reg32[0x10 / 4] = config;
+	reg32[T21_VIC_REG_INPUT_CFG / 4] = config;
 
-	value = *(u16 *)(sensor + 0x22);
+	value = sensor->hblanking;
 	if (value)
-		reg32[0x20 / 4] = (value << 16) + width;
-	value = *(u16 *)(sensor + 0x20);
+		reg32[T21_VIC_REG_HBLANK_W / 4] = (value << 16) + width;
+	value = sensor->vblanking;
 	if (value)
-		reg32[0x3c / 4] = value;
+		reg32[T21_VIC_REG_VBLANK / 4] = value;
 
-	reg32[0x20 / 4] =
-		((u32)*(u16 *)(sensor + 0x22) << 16) + width;
-	reg32[0x4 / 4] = (width << 16) | height;
-	reg32[0x50 / 4] = 0x21;
-	reg32[0x8 / 4] = *(u32 *)(sensor + 0x28) == 1 ? 0 : 3;
-	reg32[0x0 / 4] = 2;
-	reg32[0x0 / 4] = 1;
-	reg32[0x54 / 4] = 0x10000;
+	reg32[T21_VIC_REG_HBLANK_W / 4] =
+		((u32)sensor->hblanking << 16) + width;
+	reg32[T21_VIC_REG_RESOLUTION / 4] = (width << 16) | height;
+	reg32[T21_VIC_REG_CTRL_50 / 4] = 0x21;
+	reg32[T21_VIC_REG_HCOMP / 4] = sensor->hcomp_en == 1 ? 0 : 3;
+	reg32[T21_VIC_REG_CMD / 4] = 2;
+	reg32[T21_VIC_REG_CMD / 4] = 1;
+	reg32[T21_VIC_REG_CTRL_54 / 4] = 0x10000;
 
 	return ret;
 }
@@ -10091,72 +10190,109 @@ int subdev_sensor_ops_enum_input(void *param15, int *param16)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000039b0 origin=model_output original=subdev_sensor_ops_ioctl */
+/* Sensor events handled by the VIN subdevice (T31 names: TX_ISP_EVENT_SENSOR_*). */
+enum t21_sensor_event {
+	T21_SENSOR_EVENT_REGISTER = 0x2000000,
+	T21_SENSOR_EVENT_RELEASE = 0x2000001,
+	T21_SENSOR_EVENT_ENUM_INPUT = 0x2000002,
+	T21_SENSOR_EVENT_GET_INPUT = 0x2000003,
+	T21_SENSOR_EVENT_SET_INPUT = 0x2000004,
+	T21_SENSOR_EVENT_INT_TIME = 0x2000005,
+	T21_SENSOR_EVENT_AGAIN = 0x2000006,
+	T21_SENSOR_EVENT_DGAIN = 0x2000007,
+	T21_SENSOR_EVENT_S_REGISTER = 0x200000f,
+	T21_SENSOR_EVENT_G_REGISTER = 0x2000010,
+};
+
+/* Register/release record from user space (0x50 bytes); the driver keeps
+ * a copy in the sensor entry at 0xec (name, bus_type ...). */
+struct t21_sensor_register_view {
+	char name[32];			/* 0x00 */
+	int32_t bus_type;		/* 0x20: 1 = i2c, 2 = spi */
+	char i2c_type[0x14];		/* 0x24: i2c_board_info.type */
+	int16_t i2c_addr;		/* 0x38 */
+	int16_t pad_3a;
+	int32_t i2c_adapter;		/* 0x3c */
+	u8 pad_40[0x10];
+};
+
+/* The 0x28 bytes of struct i2c_board_info the stock code fills. */
+struct t21_i2c_board_info_view {
+	char type[0x14];
+	int16_t flags;
+	int16_t addr;			/* 0x16 */
+	u8 pad_18[0x10];
+};
+
 int32_t subdev_sensor_ops_ioctl(void *file, int32_t cmd, void *arg)
 {
+	struct t21_vin_view *vin = file;
+	struct t21_sensor_register_view *reg = arg;
 	int32_t ret = 0;
-	void *active = *(void **)((char *)file + 0xe4);
-	int32_t cmd_idx = cmd - 0x2000000;
+	void *active = vin->active;
+	int32_t cmd_idx = cmd - T21_SENSOR_EVENT_REGISTER;
 
 	if (cmd_idx < 0 || cmd_idx >= 0x11)
 		goto sensor_ioctl;
 
 	switch (cmd) {
-	case 0x2000002:
+	case T21_SENSOR_EVENT_ENUM_INPUT:
 		ret = subdev_sensor_ops_enum_input(file, (int *)arg);
 		goto check_ret;
-	case 0x2000004:
+	case T21_SENSOR_EVENT_SET_INPUT:
 		ret = subdev_sensor_ops_set_input(file, (int *)arg, (int *)arg);
 		/* the sensor reloaded its init table: write the next AE values */
 		if (ret == 0)
 			t21_sensor_exposure_invalidate();
 		goto check_ret;
-	case 0x2000003:
+	case T21_SENSOR_EVENT_GET_INPUT:
 		if (!file || !arg)
 			return -22;
 		ret = -1;
 		if (active) {
 			if ((unsigned int)active < 0xfffff001u)
-				ret = *(int32_t *)((char *)active + 0xdc);
+				ret = ((struct t21_vin_sensor_entry_view *)active)->index;
 		}
 		*(int32_t *)arg = ret;
 		return 0;
-	case 0x2000000:
+	case T21_SENSOR_EVENT_REGISTER:
 		if (!file || !arg)
 			return -22;
-		if (*(int32_t *)((char *)file + 0xf4) == 1) {
+		if (vin->state == 1) {
 			isp_printf(2, "the devnode does't have been opened.\n", arg);
 			return -1;
 		}
 		{
-			int32_t type = *(int32_t *)((char *)arg + 0x20);
-			void *subdev = NULL;
-			void *board_info;
+			int32_t type = reg->bus_type;
+			struct t21_vin_sensor_entry_view *subdev = NULL;
+			struct t21_vin_sensor_entry_view *sensor;
 
 			t21_vin_reap_stale_sensors();
 			if (type == 1) {
-				int32_t adapter_nr = *(int32_t *)((char *)arg + 0x3c);
+				int32_t adapter_nr = reg->i2c_adapter;
 				struct i2c_adapter *adap = private_i2c_get_adapter(adapter_nr);
 				if (!adap) {
 					isp_printf(2, "Failed to get I2C adapter %d, deferring probe\n", adapter_nr);
 					return -22;
 				}
 				{
-					char buf[0x28];
-					memset(buf, 0, 0x28);
-					memcpy(buf, (char *)arg + 0x24, 0x14);
-					*(int16_t *)((char *)buf + 0x16) = *(int16_t *)((char *)arg + 0x38);
-					subdev = (void *)(uintptr_t)isp_i2c_new_subdev_board((int32_t)(uintptr_t)adap, buf, 0);
+					struct t21_i2c_board_info_view board;
+
+					memset(&board, 0, sizeof(board));
+					memcpy(board.type, reg->i2c_type, sizeof(board.type));
+					board.addr = reg->i2c_addr;
+					subdev = (void *)(uintptr_t)isp_i2c_new_subdev_board((int32_t)(uintptr_t)adap, &board, 0);
 					if (subdev && (unsigned int)subdev < 0xfffff001u) {
-						board_info = *(void **)((char *)subdev + 0xd8);
+						sensor = subdev->host_data;
 						goto register_sensor;
 					}
 					private_i2c_put_adapter(adap);
-					isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", (char *)arg + 0x24);
+					isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", reg->i2c_type);
 					return -22;
 				}
 			}
 			if (type != 2) {
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_register_sensor"), (uintptr_t)(101));
+				isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_register_sensor", 101);
 				return -22;
 			}
 			/* SBUS type 2 has no subdevice behind it here; the recovered
@@ -10165,67 +10301,66 @@ int32_t subdev_sensor_ops_ioctl(void *file, int32_t cmd, void *arg)
 				   "subdev_sensor_ops_register_sensor", 101);
 			return -EINVAL;
 register_sensor:
-			memcpy((char *)board_info + 0xec, arg, 0x50);
+			memcpy(sensor->name, arg, sizeof(*reg));
 			if (subdev) {
-				void **ops_ptr = *(void ***)((char *)subdev + 0xc4);
-				void *core_ops;
-				if (!ops_ptr) {
-					type = *(int32_t *)((char *)arg + 0x20);
+				const struct t21_subdev_ops_view *ops = subdev->ops;
+				const struct t21_subdev_core_ops_view *core_ops;
+				if (!ops) {
+					type = reg->bus_type;
 				} else {
-					int32_t (*probe_fn)(void *, void *);
+					int32_t (*chip_ident)(void *, void *);
 
-					/* subdev->ops->core->init; the recovered body had
-					 * treated the core-ops table itself as executable. */
-					core_ops = *ops_ptr;
-					probe_fn = core_ops ?
-						*(int32_t (**)(void *, void *))core_ops : NULL;
-					if (!probe_fn) {
-						type = *(int32_t *)((char *)arg + 0x20);
-					} else if (probe_fn(subdev, (char *)subdev + 0x8c) == 0) {
-						private_mutex_lock((struct mutex *)((char *)file + 0xe8));
-						{
-							void **list_head = *(void ***)((char *)file + 0xe0);
-							*(void **)((char *)file + 0xe0) = (char *)board_info + 0xe4;
-							*(void **)((char *)board_info + 0xe4) = (char *)file + 0xdc;
-							*(void **)((char *)board_info + 0xe8) = list_head;
-							*(void **)list_head = (char *)board_info + 0xe4;
-						}
-						private_mutex_unlock((struct mutex *)((char *)file + 0xe8));
-						*(int32_t *)((char *)subdev + 0x78) = *(int32_t *)((char *)file + 0x78);
-						isp_printf(0, "Registered sensor subdevice %s\n", *(char **)((char *)subdev + 8));
+					/* subdev->ops->core->g_chip_ident (first slot);
+					 * the recovered body had treated the core-ops
+					 * table itself as executable. */
+					core_ops = ops->core;
+					chip_ident = core_ops ?
+						(int32_t (*)(void *, void *))core_ops->g_chip_ident : NULL;
+					if (!chip_ident) {
+						type = reg->bus_type;
+					} else if (chip_ident(subdev, subdev->chip) == 0) {
+						private_mutex_lock((struct mutex *)vin->mlock);
+						list_add_tail(&sensor->link, &vin->sensors);
+						private_mutex_unlock((struct mutex *)vin->mlock);
+						subdev->parent = vin->parent;
+						isp_printf(0, "Registered sensor subdevice %s\n", subdev->subdev_name);
 						return 0;
 					}
-					type = *(int32_t *)((char *)arg + 0x20);
+					type = reg->bus_type;
 				}
 			} else {
-				type = *(int32_t *)((char *)arg + 0x20);
+				type = reg->bus_type;
 			}
 			if (type == 1) {
-				void *i2c_client = *(void **)((char *)subdev + 0xd4);
-				struct i2c_adapter *adap2 = *(struct i2c_adapter **)((char *)i2c_client + 0x18);
+				struct i2c_client *i2c_client = subdev->client;
+				struct i2c_adapter *adap2 = i2c_client->adapter;
 				if (adap2)
 					private_i2c_put_adapter(adap2);
 				/* The sensor's i2c remove() deinits and frees the
 				 * subdevice; touching it afterwards is a use-after-free. */
-				private_i2c_unregister_device((struct i2c_client *)i2c_client);
+				private_i2c_unregister_device(i2c_client);
 				return -22;
 			}
 			tx_isp_subdev_deinit((uintptr_t)subdev);
 			return -22;
 		}
-	case 0x2000001:
+	case T21_SENSOR_EVENT_RELEASE:
 		if (!file || !arg)
 			return -22;
-		if (*(int32_t *)((char *)file + 0xf4) == 1) {
+		if (vin->state == 1) {
 			isp_printf(2, "the devnode does't have been opened.\n", arg);
 			return -1;
 		}
 		{
-			private_mutex_lock((struct mutex *)((char *)file + 0xe8));
-			void *node = *(void **)((char *)file + 0xdc) - 0xe4;
-			void *end = (char *)file + 0xdc;
-			while ((char *)node + 0xe4 != end) {
-				char *src = (char *)node + 0xec;
+			struct t21_vin_sensor_entry_view *node;
+			struct list_head *end;
+
+			private_mutex_lock((struct mutex *)vin->mlock);
+			node = container_of(vin->sensors.next, struct t21_vin_sensor_entry_view, link);
+			end = &vin->sensors;
+			while (&node->link != end) {
+				/* open-coded strcmp(node->name, arg) as in the stock code */
+				char *src = node->name;
 				char *dst = (char *)arg;
 				uint8_t sc = *src;
 				uint8_t dc = *dst;
@@ -10241,49 +10376,42 @@ register_sensor:
 				}
 				if (sc == dc)
 					break;
-				node = *(void **)((char *)node + 0xe4) - 0xe4;
+				node = container_of(node->link.next, struct t21_vin_sensor_entry_view, link);
 			}
-			if (!node || (char *)node + 0xe4 == end) {
+			if (!node || &node->link == end) {
 				/* No sensor of that name: the walk ended on the list
 				 * head, which must not be unlinked as a sensor. */
-				private_mutex_unlock((struct mutex *)((char *)file + 0xe8));
+				private_mutex_unlock((struct mutex *)vin->mlock);
 				return 0;
 			}
-			if (node == active) {
-				private_mutex_unlock((struct mutex *)((char *)file + 0xe8));
+			if ((void *)node == active) {
+				private_mutex_unlock((struct mutex *)vin->mlock);
 				isp_printf(1, "the sensor is active, please stop it firstly.\n", 0);
 				return -22;
 			}
+			list_del(&node->link);
+			private_mutex_unlock((struct mutex *)vin->mlock);
 			{
-				void **prev = *(void ***)((char *)node + 0xe8);
-				void *next = *(void **)((char *)node + 0xe4);
-				*(void **)((char *)next + 4) = prev;
-				*(void **)prev = next;
-				*(void **)((char *)node + 0xe4) = (void *)0x100100;
-				*(void **)((char *)node + 0xe8) = (void *)0x200200;
-			}
-			private_mutex_unlock((struct mutex *)((char *)file + 0xe8));
-			{
-				int32_t node_type = *(int32_t *)((char *)node + 0x10c);
+				int32_t node_type = node->bus_type;
 				if (node_type != 1) {
 					if (node_type == 2)
 						return 0;
-					((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_release_sensor"), (uintptr_t)(178));
+					isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_sensor", 178);
 					return -22;
 				}
 				{
-					void *i2c_client = *(void **)((char *)node + 0xd4);
-					struct i2c_adapter *adap = *(struct i2c_adapter **)((char *)i2c_client + 0x18);
+					struct i2c_client *i2c_client = node->client;
+					struct i2c_adapter *adap = i2c_client->adapter;
 					if (adap)
 						private_i2c_put_adapter(adap);
-					private_i2c_unregister_device((struct i2c_client *)i2c_client);
+					private_i2c_unregister_device(i2c_client);
 				}
 			}
 			return 0;
 		}
-	case 0x2000005:
-	case 0x2000006:
-	case 0x2000007:
+	case T21_SENSOR_EVENT_INT_TIME:
+	case T21_SENSOR_EVENT_AGAIN:
+	case T21_SENSOR_EVENT_DGAIN:
 	case 0x2000008:
 	case 0x2000009:
 	case 0x200000a:
@@ -10292,8 +10420,8 @@ register_sensor:
 	case 0x200000d:
 	case 0x200000e:
 		goto sensor_ioctl;
-	case 0x200000f:
-	case 0x2000010:
+	case T21_SENSOR_EVENT_S_REGISTER:
+	case T21_SENSOR_EVENT_G_REGISTER:
 		/* Stock: sensor register access goes to the sensor's core g/s_register with a
 		 * struct tx_isp_dbg_register (the sensor's own ioctl does not know these events,
 		 * forwarding there made IMP_ISP_Set/GetSensorRegister a silent no-op). */
@@ -10308,7 +10436,7 @@ register_sensor:
 
 			if (!core)
 				return -ENODEV;
-			if (cmd == 0x200000f)
+			if (cmd == T21_SENSOR_EVENT_S_REGISTER)
 				return core->s_register ? core->s_register(active, arg) : -ENOIOCTLCMD;
 			return core->g_register ? core->g_register(active, arg) : -ENOIOCTLCMD;
 		}
@@ -12658,17 +12786,18 @@ static bool t21_qbuf_guard = true;
 module_param_named(qbuf_guard, t21_qbuf_guard, bool, 0644);
 MODULE_PARM_DESC(qbuf_guard, "Reject framechan QBUF buffers outside rmem (default 1)");
 
-/* tx-isp GET_BUF/SET_BUF: the VIC subdev behind the file, or NULL. */
-static void *t21_setbuf_vic(void *priv)
+/* tx-isp GET_BUF/SET_BUF: the ISP core state behind the file, or NULL. */
+static struct t21_ispcore_state_view *t21_setbuf_core(void *priv)
 {
-	char *core;
+	struct t21_isp_dev_view *isp = priv;
+	struct t21_subdev_host_view *core_sd;
 
 	if (!priv)
 		return NULL;
-	core = *(char **)((char *)priv + 0x2c);
-	if (!core)
+	core_sd = (void *)isp->submods[0];
+	if (!core_sd)
 		return NULL;
-	return *(void **)(core + 0xd4);
+	return core_sd->host;
 }
 
 static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
@@ -14226,11 +14355,14 @@ static int32_t tx_isp_dispatch_sensor_ioctl(void *base, uint32_t event,
 static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 				  unsigned long arg)
 {
+	/* file->private_data (0x70 in the 3.10 struct file).  Kept as a raw
+	 * read: with the field access GCC splits the function (.isra clone),
+	 * which the bit-exact compare cannot follow. */
 	void *priv = *(void **)((char *)file + 0x70);
 	void *base = (char *)priv - 0xc;
 	int32_t ret;
 	/* Largest ioctl payload is 0x50 bytes, not 0x50 words. */
-	int32_t buf[0x14];
+	int32_t buf[0x50 / 4];
 	int32_t val;
 	int32_t *reg_ptr;
 	int32_t i;
@@ -14251,7 +14383,7 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 	uint32_t size4;
 	uint32_t total;
 	uint32_t buf_size;
-	void *vic;
+	struct t21_ispcore_state_view *isp_core;
 	void *vic_cfg;
 	uint32_t pad1;
 	uint32_t pad2;
@@ -15283,29 +15415,29 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 		return 0;
 	}
 	case 0x800856d5:
-		vic = t21_setbuf_vic(priv);
-		if (!vic)
+		isp_core = t21_setbuf_core(priv);
+		if (!isp_core)
 			return -ENODEV;
-		width = *(uint32_t *)((char *)vic + 0xec);
-		height = *(uint32_t *)((char *)vic + 0xf0);
+		width = isp_core->width;
+		height = isp_core->height;
 		w8 = (width + 7) & ~7U;
 		size1 = w8 * height;
 		w16 = (((width + 15) >> 4) + 7) >> 3 << 4;
 		h16 = ((height + 15) >> 4) + 1;
 		buf[0] = 0;
 		buf[1] = size1 + (size1 >> 1) + w16 * h16 * 0x28;
-		pr_debug("tx-isp-t21: GET_BUF vic=%p width=%u height=%u size=%u (0x%x)\n",
-			vic, width, height, buf[1], buf[1]);
+		pr_debug("tx-isp-t21: GET_BUF isp_core=%p width=%u height=%u size=%u (0x%x)\n",
+			isp_core, width, height, buf[1], buf[1]);
 		return private_copy_to_user((void __user *)arg, buf, 8) ?
 			-EFAULT : 0;
 	case 0x800856d4:
 		if (private_copy_from_user(buf, (void __user *)arg, 8))
 			return -EFAULT;
-		vic = t21_setbuf_vic(priv);
-		if (!vic)
+		isp_core = t21_setbuf_core(priv);
+		if (!isp_core)
 			return -ENODEV;
-		width = *(uint32_t *)((char *)vic + 0xec);
-		height = *(uint32_t *)((char *)vic + 0xf0);
+		width = isp_core->width;
+		height = isp_core->height;
 		w8 = (width + 7) & ~7U;
 		size1 = w8 * height;
 		size2 = size1 >> 1;
@@ -16443,10 +16575,36 @@ void tisp_netlink_exit(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d580 origin=model_output original=tisp_param_operate_process */
+/* Tuning-tool netlink message: 0x18-byte header, then the data. */
+struct t21_opmsg {
+	int32_t type;		/* enum t21_opmsg_type */
+	int32_t id;		/* parameter array id, or enum t21_opmsg_ctrl */
+	int32_t arg[3];		/* arg[0]: data length (arrays) or value */
+	int32_t status;		/* reply: 1 = unknown control id */
+	int32_t data[];
+};
+
+enum t21_opmsg_type {
+	T21_OPMSG_ARRAY_GET = 0,
+	T21_OPMSG_ARRAY_SET = 1,
+	T21_OPMSG_CTRL_SET = 2,
+	T21_OPMSG_CTRL_GET = 3,
+};
+
+enum t21_opmsg_ctrl {
+	T21_OPMSG_CTRL_AE = 0,		/* tisp_ae_ctrls record */
+	T21_OPMSG_CTRL_TOP_BYPASS = 1,	/* ISP register 0xc */
+	T21_OPMSG_CTRL_REGISTER = 2,	/* any ISP register */
+	T21_OPMSG_CTRL_DAY_NIGHT = 3,
+	T21_OPMSG_CTRL_SENSOR_INFO = 4,	/* get only */
+	T21_OPMSG_CTRL_WB = 5,
+};
+
 int32_t tisp_param_operate_process(void *payload, int payload_len)
 {
-	int32_t *arg = payload;
-	int32_t *reply = (int32_t *)(uintptr_t)opmsg;
+	struct t21_opmsg *msg = payload;
+	struct t21_opmsg *reply = (struct t21_opmsg *)opmsg;
+	int32_t *ae_ctrls = (int32_t *)tisp_ae_ctrls;
 	int32_t val4 = 0;
 	int32_t msg_type;
 	int32_t msg_id;
@@ -16458,12 +16616,14 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 	int32_t wb_buf[0x1c];
 	int32_t ae_buf[0x40];
 
-	if (!arg || payload_len < 0x18 || !reply)
-		return -1;
-	msg_type = arg[0];
-	msg_id = arg[1];
+	BUILD_BUG_ON(sizeof(struct t21_opmsg) != 0x18);
 
-	if (msg_type == 0) {
+	if (!msg || payload_len < (int)sizeof(*msg) || !reply)
+		return -1;
+	msg_type = msg->type;
+	msg_id = msg->id;
+
+	if (msg_type == T21_OPMSG_ARRAY_GET) {
 		if (msg_id == 0 || (unsigned)(msg_id - 1) < 0x15)
 			param_get = tisp_ae_param_array_get;
 		else if ((unsigned)(msg_id - 0x16) < 0x19)
@@ -16497,21 +16657,21 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		else if ((unsigned)(msg_id - 0x186) < 0x13)
 			param_get = tisp_af_param_array_get;
 		else {
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(87));
+			isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 87);
 			return -1;
 		}
-		param_get(msg_id, (int32_t *)((char *)reply + 0x18), &val4);
-		reply[0] = arg[0];
-		reply[1] = arg[1];
-		reply[2] = arg[2];
-		reply[3] = arg[3];
-		reply[4] = arg[4];
-		netlink_send_msg(reply, (uint16_t)val4 + 0x18);
+		param_get(msg_id, reply->data, &val4);
+		reply->type = msg->type;
+		reply->id = msg->id;
+		reply->arg[0] = msg->arg[0];
+		reply->arg[1] = msg->arg[1];
+		reply->arg[2] = msg->arg[2];
+		netlink_send_msg(reply, (uint16_t)val4 + sizeof(*reply));
 		return 0;
 	}
 
-	if (msg_type == 1) {
-		if (arg[2] < 0 || arg[2] > payload_len - 0x18)
+	if (msg_type == T21_OPMSG_ARRAY_SET) {
+		if (msg->arg[0] < 0 || msg->arg[0] > payload_len - (int)sizeof(*msg))
 			return -1;
 		if (msg_id == 0 || (unsigned)(msg_id - 1) < 0x15)
 			param_set = tisp_ae_param_array_set;
@@ -16546,94 +16706,94 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		else if ((unsigned)(msg_id - 0x186) < 0x13)
 			param_set = tisp_af_param_array_set;
 		else {
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(135));
+			isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 135);
 			return -1;
 		}
-		val4 = arg[2];
-		param_set(msg_id, (int32_t *)((char *)arg + 0x18), &val4);
-		netlink_send_msg(reply, 0x18);
+		val4 = msg->arg[0];
+		param_set(msg_id, msg->data, &val4);
+		netlink_send_msg(reply, sizeof(*reply));
 		return 0;
 	}
 
-	if (msg_type == 2) {
-		reply[0] = msg_type;
-		reply[1] = arg[1];
-		reply[2] = arg[2];
-		reply[3] = arg[3];
-		reply[4] = arg[4];
-		reply[5] = 0;
+	if (msg_type == T21_OPMSG_CTRL_SET) {
+		reply->type = msg_type;
+		reply->id = msg->id;
+		reply->arg[0] = msg->arg[0];
+		reply->arg[1] = msg->arg[1];
+		reply->arg[2] = msg->arg[2];
+		reply->status = 0;
 
-		if (msg_id == 0) {
-			memcpy(ae_buf, (char *)arg + 0x18, 0x40);
+		if (msg_id == T21_OPMSG_CTRL_AE) {
+			memcpy(ae_buf, msg->data, 0x40);
 			/* OEM stores to tisp_ae_ctrls; the recovery wrote tisp_ae_tune()'s text */
-			*(int32_t *)tisp_ae_ctrls = ae_buf[0];
-			*(int32_t *)((char *)tisp_ae_ctrls + 4) = ae_buf[1];
-			*(int32_t *)((char *)tisp_ae_ctrls + 8) = ae_buf[2];
-			*(int32_t *)((char *)tisp_ae_ctrls + 12) = ae_buf[3];
-			*(int32_t *)((char *)tisp_ae_ctrls + 16) = ae_buf[4];
-			*(int32_t *)((char *)tisp_ae_ctrls + 20) = ae_buf[5];
-			*(int32_t *)((char *)tisp_ae_ctrls + 24) = ae_buf[6];
-			*(int32_t *)((char *)tisp_ae_ctrls + 28) = ae_buf[7];
-			*(int32_t *)((char *)tisp_ae_ctrls + 32) = ae_buf[8];
-			*(int32_t *)((char *)tisp_ae_ctrls + 48) = ae_buf[12];
-			*(int32_t *)((char *)tisp_ae_ctrls + 52) = ae_buf[13];
-			*(int32_t *)((char *)tisp_ae_ctrls + 56) = ae_buf[14];
-			*(int32_t *)((char *)tisp_ae_ctrls + 60) = ae_buf[15];
-		} else if (msg_id == 1) {
-			system_reg_write(0xc, t21_top_bypass_fix(arg[2]));
-		} else if (msg_id == 2) {
-			system_reg_write(arg[2] & 0x1ffff, arg[3]);
-		} else if (msg_id == 3) {
-			dn_val = arg[2];
+			ae_ctrls[0] = ae_buf[0];
+			ae_ctrls[1] = ae_buf[1];
+			ae_ctrls[2] = ae_buf[2];
+			ae_ctrls[3] = ae_buf[3];
+			ae_ctrls[4] = ae_buf[4];
+			ae_ctrls[5] = ae_buf[5];
+			ae_ctrls[6] = ae_buf[6];
+			ae_ctrls[7] = ae_buf[7];
+			ae_ctrls[8] = ae_buf[8];
+			ae_ctrls[12] = ae_buf[12];
+			ae_ctrls[13] = ae_buf[13];
+			ae_ctrls[14] = ae_buf[14];
+			ae_ctrls[15] = ae_buf[15];
+		} else if (msg_id == T21_OPMSG_CTRL_TOP_BYPASS) {
+			system_reg_write(0xc, t21_top_bypass_fix(msg->arg[0]));
+		} else if (msg_id == T21_OPMSG_CTRL_REGISTER) {
+			system_reg_write(msg->arg[0] & 0x1ffff, msg->arg[1]);
+		} else if (msg_id == T21_OPMSG_CTRL_DAY_NIGHT) {
+			dn_val = msg->arg[0];
 			dn_flag = 0;
 			if (dn_val != 0) {
 				dn_flag = 1;
 				if (dn_val != 1) {
-					((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s:%d::Cant support this mode!!!\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(189));
+					isp_printf(2, "%s:%d::Cant support this mode!!!\n", "tisp_param_operate_process", 189);
 					dn_flag = 0;
 				}
 			}
 			tisp_day_or_night_s_ctrl(dn_flag);
-		} else if (msg_id == 5) {
-			memcpy(wb_buf, (char *)arg + 0x18, 0x1c);
+		} else if (msg_id == T21_OPMSG_CTRL_WB) {
+			memcpy(wb_buf, msg->data, 0x1c);
 			tisp_s_wb_attr(wb_buf[0], wb_buf[1], wb_buf[2], wb_buf[4], wb_buf[5], wb_buf[6]);
 		} else {
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(197));
-			reply[5] = 1;
+			isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 197);
+			reply->status = 1;
 		}
-		netlink_send_msg(reply, 0x18);
+		netlink_send_msg(reply, sizeof(*reply));
 		return 0;
 	}
 
-	if (msg_type == 3) {
-		reply[0] = msg_type;
-		reply[1] = arg[1];
-		reply[2] = arg[2];
-		reply[3] = arg[3];
-		reply[4] = arg[4];
-		reply[5] = 0;
+	if (msg_type == T21_OPMSG_CTRL_GET) {
+		reply->type = msg_type;
+		reply->id = msg->id;
+		reply->arg[0] = msg->arg[0];
+		reply->arg[1] = msg->arg[1];
+		reply->arg[2] = msg->arg[2];
+		reply->status = 0;
 
-		if (msg_id == 0) {
-			memcpy((char *)reply + 0x18, tisp_ae_ctrls, 0x40);
-			netlink_send_msg(reply, 0x58);
+		if (msg_id == T21_OPMSG_CTRL_AE) {
+			memcpy(reply->data, tisp_ae_ctrls, 0x40);
+			netlink_send_msg(reply, sizeof(*reply) + 0x40);
 			return 0;
 		}
 
-		if (msg_id == 1) {
+		if (msg_id == T21_OPMSG_CTRL_TOP_BYPASS) {
 			reg_val = system_reg_read(0xc);
-			reply[2] = reg_val;
-			netlink_send_msg(reply, 0x18);
+			reply->arg[0] = reg_val;
+			netlink_send_msg(reply, sizeof(*reply));
 			return 0;
 		}
 
-		if (msg_id == 2) {
-			reg_val = system_reg_read(arg[2] & 0x1ffff);
-			reply[3] = reg_val;
-			netlink_send_msg(reply, 0x18);
+		if (msg_id == T21_OPMSG_CTRL_REGISTER) {
+			reg_val = system_reg_read(msg->arg[0] & 0x1ffff);
+			reply->arg[1] = reg_val;
+			netlink_send_msg(reply, sizeof(*reply));
 			return 0;
 		}
 
-		if (msg_id == 3) {
+		if (msg_id == T21_OPMSG_CTRL_DAY_NIGHT) {
 			dn_val = tisp_day_or_night_g_ctrl();
 			dn_flag = 0;
 			if (dn_val != 0) {
@@ -16643,30 +16803,30 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 					dn_flag = 0;
 				}
 			}
-			reply[3] = dn_flag;
-			netlink_send_msg(reply, 0x18);
+			reply->arg[1] = dn_flag;
+			netlink_send_msg(reply, sizeof(*reply));
 			return 0;
 		}
 
-		if (msg_id == 4) {
-			memcpy((char *)reply + 0x18, sensor_info, 0x4c);
-			netlink_send_msg(reply, 0x64);
+		if (msg_id == T21_OPMSG_CTRL_SENSOR_INFO) {
+			memcpy(reply->data, sensor_info, 0x4c);
+			netlink_send_msg(reply, sizeof(*reply) + 0x4c);
 			return 0;
 		}
 
-		if (msg_id == 5) {
+		if (msg_id == T21_OPMSG_CTRL_WB) {
 			tisp_g_wb_attr((struct t21_wb_internal_view *)wb_buf);
-			memcpy((char *)reply + 0x18, wb_buf, 0x1c);
-			netlink_send_msg(reply, 0x34);
+			memcpy(reply->data, wb_buf, 0x1c);
+			netlink_send_msg(reply, sizeof(*reply) + 0x1c);
 			return 0;
 		}
 
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(253));
-		reply[5] = 1;
+		isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 253);
+		reply->status = 1;
 		return 0;
 	}
 
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg type\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(258));
+	isp_printf(2, "%s,%d: unsupport msg type\n", "tisp_param_operate_process", 258);
 	return -1;
 }
 
@@ -27605,6 +27765,24 @@ noinline int32_t system_reg_write(uint32_t offset,
 static int csc_day_pending;
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000330fc origin=fragment_seed original=ispcore_interrupt_service_routine */
+/* ISP core registers used by the interrupt path. */
+#define T21_ISP_CTRL		0x10	/* bit 1: retry request, bit 4: restart */
+#define T21_ISP_CTRL_ACK	0x14
+#define T21_ISP_IRQ_MASK	0x80
+#define T21_ISP_IRQ_STATUS	0x84
+#define T21_ISP_IRQ_CLEAR	0x88
+#define T21_ISP_RETRY_GO	0x100
+/* Per-channel output FIFO block: 0x2400 + channel * 0x100. */
+#define T21_ISP_FIFO_BASE(ch)	(0x2400 + (ch) * 0x100)
+#define T21_ISP_FIFO_DMA	0x74
+#define T21_ISP_FIFO_SEQUENCE	0x78
+#define T21_ISP_FIFO_STATUS	0x7c	/* bit 0: empty */
+#define T21_ISP_FIFO_AUX0	0x8c
+#define T21_ISP_FIFO_AUX1	0x90
+#define T21_ISP_IRQ_RETRY	0x300	/* status bits 8/9 */
+#define T21_ISP_IRQ_ERRORS	0x3f8
+#define T21_FS_EVENT_FRAME_DONE	0x3000006
+
 int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 {
 	struct t21_ispcore_irq_view *core = (void *)param146;
@@ -27632,32 +27810,32 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 
 	registers = core->registers;
 	runtime = core->runtime;
-	status = readl(registers + 0x84);
+	status = readl(registers + T21_ISP_IRQ_STATUS);
 	tx_ls_isr(&status, 1);
-	writel(status, registers + 0x88);
-	mask = readl(registers + 0x80);
-	writel(mask & ~status, registers + 0x80);
+	writel(status, registers + T21_ISP_IRQ_CLEAR);
+	mask = readl(registers + T21_ISP_IRQ_MASK);
+	writel(mask & ~status, registers + T21_ISP_IRQ_MASK);
 	pr_debug_ratelimited("tx-isp-t21: isp irq status=%08x mask=%08x runtime=%p channels=%p\n",
 			    status, mask, runtime, runtime->channels);
 
-	if (status & 0x3f8)
+	if (status & T21_ISP_IRQ_ERRORS)
 		pr_debug_ratelimited("tx-isp-t21: isp irq status=%08x\n", status);
 
-	if (status & 0x300) {
-		u32 control = readl(registers + 0x10);
+	if (status & T21_ISP_IRQ_RETRY) {
+		u32 control = readl(registers + T21_ISP_CTRL);
 		int retries = 60;
 
-		writel(control | 2, registers + 0x10);
-		while (readl(registers + 0x14) != 1 && --retries)
+		writel(control | 2, registers + T21_ISP_CTRL);
+		while (readl(registers + T21_ISP_CTRL_ACK) != 1 && --retries)
 			cpu_relax();
 		if (!retries) {
 			pr_warn_ratelimited("tx-isp-t21: ISP retry handshake timed out\n");
 		} else {
 			control &= ~0x12U;
-			writel(control | 0x10, registers + 0x10);
-			writel(control, registers + 0x10);
-			writel(0x300, registers + 0x88);
-			writel(1, registers + 0x100);
+			writel(control | 0x10, registers + T21_ISP_CTRL);
+			writel(control, registers + T21_ISP_CTRL);
+			writel(T21_ISP_IRQ_RETRY, registers + T21_ISP_IRQ_CLEAR);
+			writel(1, registers + T21_ISP_RETRY_GO);
 		}
 	}
 
@@ -27677,24 +27855,24 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 
 		if (!(status & bit))
 			continue;
-		fifo_base = 0x2400 + channel * 0x100;
-		fifo = readl(registers + fifo_base + 0x7c);
+		fifo_base = T21_ISP_FIFO_BASE(channel);
+		fifo = readl(registers + fifo_base + T21_ISP_FIFO_STATUS);
 		((u32 *)fifostatus)[channel] = fifo;
 		if (fifo & 1)
 			continue;
 		if (!t21_isp_valid_ptr(runtime->channels))
 			continue;
-		pad = *(void **)(runtime->channels + channel * 0xa0 + 0x54);
+		pad = runtime->channels[channel].remote_pad;
 		if (!t21_isp_valid_ptr(pad))
 			continue;
 
-		event.dma_addr = readl(registers + fifo_base + 0x74);
-		event.reserved_0c = readl(registers + fifo_base + 0x8c);
-		event.reserved_10 = readl(registers + fifo_base + 0x90);
-		event.sequence = readl(registers + fifo_base + 0x78);
+		event.dma_addr = readl(registers + fifo_base + T21_ISP_FIFO_DMA);
+		event.reserved_0c = readl(registers + fifo_base + T21_ISP_FIFO_AUX0);
+		event.reserved_10 = readl(registers + fifo_base + T21_ISP_FIFO_AUX1);
+		event.sequence = readl(registers + fifo_base + T21_ISP_FIFO_SEQUENCE);
 		{
 			int event_ret = tx_isp_send_event_to_remote(
-				pad, 0x3000006, &event);
+				pad, T21_FS_EVENT_FRAME_DONE, &event);
 
 			pr_debug_ratelimited("tx-isp-t21: irq frame ch=%u fifo=%08x dma=%08x seq=%u pad=%p ret=%d\n",
 					    channel, fifo, event.dma_addr,
@@ -27728,7 +27906,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 			if (tuning->running_mode == 1)
 				t21_csc_isr_mode(1);
 			if (tuning->event)
-				tuning->event(tuning, 0x4000003, 0);
+				tuning->event(tuning, T21_TUNING_EVENT_DAY_NIGHT, 0);
 		}
 		runtime->running_mode_pending = 0;
 		csc_day_pending = 1;
@@ -27761,7 +27939,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 	if ((status & BIT(16)) && irq_result == IRQ_HANDLED)
 		irq_result = IRQ_WAKE_THREAD;
 
-	writel(mask, registers + 0x80);
+	writel(mask, registers + T21_ISP_IRQ_MASK);
 	return irq_result;
 }
 
@@ -28097,9 +28275,10 @@ static int t21_isp_mbus_code_to_bayer(u32 code)
  */
 int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 {
-	u8 *isp = (u8 *)param151;
-	u8 *core;
-	u8 *attr;
+	struct t21_ispcore_subdev_view *isp = (void *)param151;
+	struct t21_ispcore_state_view *core;
+	struct t21_sensor_attr_view *attr;
+	spinlock_t *lock;
 	const char *sensor_name;
 	struct t21_tisp_sensor_info info;
 	struct task_struct *thread;
@@ -28114,17 +28293,26 @@ int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 	int ret;
 
 	BUILD_BUG_ON(sizeof(info) != 0x4c);
+	BUILD_BUG_ON(offsetof(struct t21_ispcore_subdev_view, core) != 0xd4);
+	BUILD_BUG_ON(offsetof(struct t21_ispcore_state_view, state) != 0xe8);
+	BUILD_BUG_ON(offsetof(struct t21_ispcore_state_view, sensor_attr) != 0x120);
+	BUILD_BUG_ON(offsetof(struct t21_ispcore_state_view, out_width) != 0x13c);
+	BUILD_BUG_ON(offsetof(struct t21_ispcore_state_view, format_index) != 0x148);
+	BUILD_BUG_ON(offsetof(struct t21_ispcore_state_view, fw_thread) != 0x198);
+	BUILD_BUG_ON(offsetof(struct t21_sensor_attr_view, attr_58) != 0x58);
+	BUILD_BUG_ON(offsetof(struct t21_sensor_attr_view, attr_80) != 0x80);
+	BUILD_BUG_ON(sizeof(struct t21_ispcore_channel_abi) != 0xa0);
 
 	if (!t21_isp_valid_ptr(isp))
 		return -EINVAL;
 
-	core = *(u8 **)(isp + 0xd4);
+	core = isp->core;
 	if (!t21_isp_valid_ptr(core))
 		return -EINVAL;
 	pr_debug("tx-isp-t21: core init entry enable=%u irq_disabled=%d pid=%d\n",
 		enable, irqs_disabled(), current->pid);
 
-	state = *(u32 *)(core + 0xe8);
+	state = core->state;
 	if (state == 1)
 		return 0;
 
@@ -28132,11 +28320,11 @@ int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 		if (state == 4)
 			ispcore_video_s_stream(isp, 0);
 
-		if (*(u32 *)(core + 0xe8) == 3) {
-			thread = *(struct task_struct **)(core + 0x198);
+		if (core->state == 3) {
+			thread = core->fw_thread;
 			if (t21_isp_valid_ptr(thread))
 				private_kthread_stop(thread);
-			*(u32 *)(core + 0xe8) = 2;
+			core->state = 2;
 		}
 
 		tisp_deinit();
@@ -28149,35 +28337,35 @@ int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 		ret, irqs_disabled(), current->pid);
 	if (ret) {
 		isp_printf(2, "Failed to reset %s\n",
-			   *(char **)(isp + 8) ?: "ispcore");
+			   isp->name ?: "ispcore");
 		return -EINVAL;
 	}
 
-	__private_spin_lock_irqsave((spinlock_t *)(core + 0xdc), &flags);
+	lock = (spinlock_t *)core->lock;
+	__private_spin_lock_irqsave(lock, &flags);
 	pr_debug("tx-isp-t21: core init locked flags=%lx irq_disabled=%d pid=%d\n",
 		flags, irqs_disabled(), current->pid);
-	state = *(u32 *)(core + 0xe8);
+	state = core->state;
 	if (state != 2) {
-		private_spin_unlock_irqrestore((spinlock_t *)(core + 0xdc),
-					       flags);
+		private_spin_unlock_irqrestore(lock, flags);
 		isp_printf(2, "Can't init ispcore when its state is %d \n!",
 			   state);
 		return -1;
 	}
-	private_spin_unlock_irqrestore((spinlock_t *)(core + 0xdc), flags);
+	private_spin_unlock_irqrestore(lock, flags);
 	pr_debug("tx-isp-t21: core init unlocked flags=%lx irq_disabled=%d pid=%d\n",
 		flags, irqs_disabled(), current->pid);
 
-	width = *(u32 *)(core + 0xec);
-	height = *(u32 *)(core + 0xf0);
+	width = core->width;
+	height = core->height;
 	if (width < 2689 && height < 2049) {
-		*(u16 *)(core + 0x13c) = (u16)width;
-		*(u16 *)(core + 0x13e) = (u16)height;
+		core->out_width = (u16)width;
+		core->out_height = (u16)height;
 
-		if (*(u32 *)(core + 0xe8) != 4) {
-			u8 *channels = *(u8 **)(core + 0x14c);
+		if (core->state != 4) {
+			struct t21_ispcore_channel_abi *channels = core->channels;
 
-			format_index = *(u32 *)(core + 0x148);
+			format_index = core->format_index;
 			if (format_index >= ARRAY_SIZE(t21_isp_output_formats)) {
 				isp_printf(2, "%s[%d] invalid output format index %u\n",
 					   "ispcore_core_ops_init", 1102,
@@ -28185,23 +28373,23 @@ int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 				format_index = ARRAY_SIZE(t21_isp_output_formats) - 1;
 			}
 
-			channel_count = *(u32 *)(core + 0x150);
+			channel_count = core->channel_count;
 			if (t21_isp_valid_ptr(channels)) {
 				for (i = 0; i < channel_count; i++) {
-					u8 *channel = channels + i * 0xa0;
+					struct t21_ispcore_channel_abi *channel = &channels[i];
 					u32 stride;
 
-					if (!*(u32 *)(channel + 0x50))
+					if (!channel->state)
 						continue;
 
-					*(u32 *)(channel + 4) = width;
-					*(u32 *)(channel + 8) = height;
-					*(u32 *)(channel + 0xc) =
+					channel->format.width = width;
+					channel->format.height = height;
+					channel->format.pixelformat =
 						t21_isp_output_formats[format_index].fourcc;
 					stride = (width *
 						t21_isp_output_formats[format_index].depth) >> 3;
-					*(u32 *)(channel + 0x14) = stride;
-					*(u32 *)(channel + 0x18) = stride * height;
+					channel->format.bytesperline = stride;
+					channel->format.sizeimage = stride * height;
 				}
 			}
 		}
@@ -28209,44 +28397,44 @@ int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 		isp_printf(1, "Sensor outputs bigger resolution than that ISP device can't deal with!\n");
 	}
 
-	bayer = t21_isp_mbus_code_to_bayer(*(u32 *)(core + 0xf4));
+	bayer = t21_isp_mbus_code_to_bayer(core->mbus_code);
 	if (bayer < 0) {
 		isp_printf(2,
 			   "%s[%d] the format(0x%08x) of input couldn't be handled!\n",
 			   "ispcore_core_ops_init", 1135,
-			   *(u32 *)(core + 0xf4));
+			   core->mbus_code);
 		/* The OEM zero-filled record falls back to Bayer mode zero. */
 		bayer = 0;
 	}
 
-	attr = *(u8 **)(core + 0x120);
+	attr = core->sensor_attr;
 	if (!t21_isp_valid_ptr(attr))
 		return -EINVAL;
-	sensor_name = *(const char **)attr;
+	sensor_name = attr->name;
 	if (!t21_isp_valid_ptr(sensor_name))
 		return -EINVAL;
 
-	info.width = *(u32 *)(core + 0x124);
-	info.height = *(u32 *)(core + 0x128);
+	info.width = core->sensor_width;
+	info.height = core->sensor_height;
 	info.bayer = bayer;
 	strlcpy(info.name, sensor_name, sizeof(info.name));
-	info.attr_58 = *(u32 *)(attr + 0x58);
-	info.attr_5c = *(u32 *)(attr + 0x5c);
-	info.attr_60 = *(u32 *)(attr + 0x60);
-	info.attr_64 = *(u32 *)(attr + 0x64);
-	info.sensor_mode = *(u32 *)(core + 0x12c);
-	info.attr_68 = *(u16 *)(attr + 0x68);
-	info.attr_6a = *(u16 *)(attr + 0x6a);
-	info.attr_6c = *(u16 *)(attr + 0x6c);
-	info.attr_6e = *(u16 *)(attr + 0x6e);
-	info.attr_70 = *(u32 *)(attr + 0x70);
-	info.attr_74 = *(u16 *)(attr + 0x74);
-	info.attr_76 = *(u16 *)(attr + 0x76);
-	info.attr_78 = *(u16 *)(attr + 0x78);
-	info.attr_7a = *(u16 *)(attr + 0x7a);
-	info.attr_7c = *(u16 *)(attr + 0x7c);
-	info.attr_7e = *(u16 *)(attr + 0x7e);
-	info.attr_80 = *(u16 *)(attr + 0x80);
+	info.attr_58 = attr->attr_58;
+	info.attr_5c = attr->attr_5c;
+	info.attr_60 = attr->attr_60;
+	info.attr_64 = attr->attr_64;
+	info.sensor_mode = core->sensor_mode;
+	info.attr_68 = attr->attr_68;
+	info.attr_6a = attr->attr_6a;
+	info.attr_6c = attr->attr_6c;
+	info.attr_6e = attr->attr_6e;
+	info.attr_70 = attr->attr_70;
+	info.attr_74 = attr->attr_74;
+	info.attr_76 = attr->attr_76;
+	info.attr_78 = attr->attr_78;
+	info.attr_7a = attr->attr_7a;
+	info.attr_7c = attr->attr_7c;
+	info.attr_7e = attr->attr_7e;
+	info.attr_80 = attr->attr_80;
 
 	pr_debug("tx-isp-t21: core init tisp name=%s %ux%u bayer=%d irq_disabled=%d pid=%d\n",
 		info.name, info.width, info.height, info.bayer,
@@ -28260,18 +28448,18 @@ int32_t ispcore_core_ops_init(uintptr_t param151, uint32_t enable)
 
 	thread = private_kthread_run((int (*)(void *))isp_fw_process, NULL,
 				     "isp_fw_process");
-	*(struct task_struct **)(core + 0x198) = thread;
+	core->fw_thread = thread;
 	if (!t21_isp_valid_ptr(thread)) {
 		isp_printf(2, "%s[%d] kthread_run was failed!\n",
 			   "ispcore_core_ops_init", 1169);
 		/* Undo tisp_init(): event/param state, and quiesce the
 		 * statistics DMA so the buffers can be freed at exit. */
-		*(struct task_struct **)(core + 0x198) = NULL;
+		core->fw_thread = NULL;
 		tisp_deinit();
 		return -EINVAL;
 	}
 
-	*(u32 *)(core + 0xe8) = 3;
+	core->state = 3;
 	return 0;
 }
 

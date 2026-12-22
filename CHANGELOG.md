@@ -140,6 +140,92 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   no behaviour change. Oracle-proven, not bit-exact: `t40_irqstatus_539_oracle` 0/3000 vs the vendor ko on the
   noinline object, source mutants die.
 
+## 2026-12-22: T21 core init, core ISR, VIC start, sensor ioctl and tuning netlink handler use named views (openimp #539)
+
+- The last offset-style functions of `driver/t21/tx_isp_t21_recovered.c` read their objects through named views
+  instead of `*(u32 *)(ptr + 0x..)`: `ispcore_core_ops_init` (new `struct t21_ispcore_state_view`,
+  `t21_ispcore_subdev_view`, `t21_sensor_attr_view`; the channel array is a typed `struct t21_ispcore_channel_abi`
+  array, 0xa0 bytes each), `ispcore_interrupt_service_routine` (`T21_ISP_IRQ_*`, `T21_ISP_FIFO_*` register names),
+  the live `tx_isp_vic_start` (`struct t21_vic_start_view`, `t21_sensor_dvp_view` with the T31 twin's field names,
+  `T21_VIC_REG_*`), `subdev_sensor_ops_ioctl` (`enum t21_sensor_event`, `struct t21_sensor_register_view`,
+  `list_add_tail` / `list_del` for the open-coded list updates), `tisp_param_operate_process`
+  (`struct t21_opmsg` header, `enum t21_opmsg_type` / `t21_opmsg_ctrl`) and the GET_BUF / SET_BUF size reads of
+  `tx_isp_unlocked_ioctl` (`t21_setbuf_core`).
+- No behaviour change. Proof: bit-exact per-function compare of the compiled unit against the unchanged tree
+  (`check-soc-wt.sh t21`): every function SAME, including the six edited ones. `subdev_sensor_ops_ioctl` keeps its
+  five gotos: two goto-free forms were tried and compiled to different code (433 / 429 instead of 438 instructions),
+  so they were not taken without an oracle.
+
+## 2026-12-22: T21 fixed-point multiply, exp2, sensor gain setters and AE leaf helpers readable; dead lift copies removed (openimp #539, #1677)
+
+- The OEM-layer `L_fix_point_mult2_64` / `L_fix_point_mult3_64` (vendor `tx-isp-t21.ko` 0xbf14 / 0xc0b0, 147
+  machine-lifted lines) share one readable `t21_fix_point_mult2_64` (Q-format 64-bit product split at bit q, all mod
+  2^64, shifts & 63 like stock); `L_tisp_math_exp2` (0xb940, 66 lines: 2^x from the Q30 table in the OEM rodata,
+  linear interpolation for q >= 6) and `L_JZ_Isp_Ae_Dg2reg` (0x29760, 46 lines: two Q gains packed with dg into the
+  register words) are readable too. New `tools/ko_emu/oracle_t21_fxmult.py` + guard `tests/t21_fxmult_539_check.sh`:
+  20000 cases, 0 mismatches, every vendor instruction of the four functions run; object mutants killed. Oracle-proven,
+  not bit-exact. Layout-pinned compare: only these four functions change (plus IPA register allocation in two callers).
+- `L_tisp_set_sensor_analog_gain` / `L_tisp_set_sensor_digital_gain` (0x29520 / 0x295a4, 78 lifted lines) share one
+  readable `t21_set_sensor_gain` (log2 of the gain, the sensor's alloc callback, exp2 back; the digital setter takes
+  the high half of the register word, as stock); `L_tiziano_ae_s_max_again` (0x2c610), `L_tisp_s_Hilightdepress`
+  (0x30208), `L_AePweightCalculate` (0x2a0bc), `L_awb_interrupt_static` (0xf454, the AWB statistics IRQ: DMA slot,
+  parser, event 9), `L_tisp_ae_tune` (0x2a640, one AE step on integration time and gain) and the 900-byte weight
+  table getters / setters `L_tisp_g_aeroi/aezone/af_weight`, `L_tisp_s_aezone/af_weight` (shared `t21_g_weight` /
+  `t21_s_weight`) are readable too. The lift had dropped the stock warning of
+  `tiziano_ae_s_max_again` ('%d not in range, max_again must between 0~%d') and of the three weight getters; they
+  are back (openimp #1677; 12 more dropped prints sit in functions other workers own). The beyond-vendor clamp of a lowered cap (#775) is unchanged.
+  New `tools/ko_emu/oracle_t21_aeleaf.py` (sensor callbacks, isp_printf and tisp_ae_param_array_set trapped) + guard
+  `tests/t21_aeleaf_539_check.sh`: 0 mismatches, every vendor instruction of the seven functions run; object mutants
+  killed.
+- The AE record copies `L_tisp_ae_set/get_hist_custome`, `L_tisp_ae_get_y_zone`, `L_tisp_ae_g_min`, `L_tisp_g_ae_min`
+  (0x2a044 / 0x29fd0 / 0x2d658 / 0x2ba6c / 0x30dec), `L_JZ_Isp_Awb_Awbg2reg` (0xf2f8, AWB gains to the WB register
+  words), `L_tisp_ccm_ct_update` (0x1a5cc), `L_tisp_log2_fixed_to_fixed` (0xc7d8) and `L_jz_isp_ccm_reg2par` (0x19fec)
+  are readable C, proven by the same oracle (21 functions, every vendor instruction run).
+- Dead code removed from `tx_isp_t21_recovered.c`: the uncompiled static `subdev_sensor_ops_set_input_collapsed`
+  (181 broken lifted lines, no caller, no symbol in the object; the live `subdev_sensor_ops_set_input` stays) and the
+  `#if 0` model copy of `tx_isp_vic_start` (282 lines). Restore from git history if ever needed.
+
+## 2026-12-22: T21 defog curve code, ADR register upload and fixed-point division readable (openimp #539)
+
+- The OEM-layer `L_Tiziano_defog_fpga` (vendor `tx-isp-t21.ko` 0x15bb0, 739 machine-lifted lines) and
+  `L_tiziano_defog_algorithm` (0x24d2c, 508 lines) are rewritten as readable C from the vendor code: knot-table
+  helpers (`t21_defog_rise` / `t21_defog_fall`), the EV interpolation shared with ADR, a loop for the 200 block
+  registers. Stock quirks kept: the slope sign and the base strength carry over when a knot segment is empty; the
+  stack word the stock reads before writing it (#1440) starts at 0 (was the lift's static frame). Oracle-proven, not
+  bit-exact: `oracle_t21_adr_deep.py` tiziano_defog_algorithm + tisp_defog_process, 6 T21 bins, 0 mismatches, source
+  mutants killed. Guards `check_t21_adr_dispatch_1482.sh` / `t21_defog_uninit_1440_check.sh` follow the rewrite.
+- `L_tisp_adr_process` (0x275e8, 139 lines) is readable C too: the ADR algorithm, then the curve registers in the
+  stock order (20 map curves, min curve, CTC knees and mux, 32 contrast weights, CT word) with direct
+  `system_reg_write` calls. Oracle: 480 states, 0 mismatches, all 124 vendor instructions run, ours/vendor 0.92.
+- `L_fix_point_div` / `L_fix_point_div_64` (0xbcf0 / 0xc124, the same vendor code, 113 lifted lines each) share one
+  readable `t21_fix_point_div` (64-bit Q-format quotient by shift-and-subtract). New `tools/ko_emu/oracle_t21_fxdiv.py`
+  + guard `tests/t21_fxdiv_539_check.sh`: 20000 cases, 0 mismatches, all 96 vendor instructions of both run.
+
+## 2026-12-22: T21 Tiziano_adr_fpga in readable C (openimp #539)
+
+- `L_Tiziano_adr_fpga` (the ADR tone-curve computation, vendor `tx-isp-t21.ko` 0x132e0, 2379 instructions) was a
+  2615-line instruction-level lift with a register file; it is now ~230 lines of C with five small helpers
+  (statistics normalisation, knee rows per EV knot, min curve, colour-tone knees, contrast weights, per-block
+  map curves with the three map modes and the slope limit). No behaviour change: oracle-proven, not bit-exact.
+  Proof: `tools/ko_emu/oracle_t21_adr_deep.py tiziano_adr_algorithm --modes` (new option: mode words from their
+  small value sets) 1400 states / 884 compared / 0 mismatches, and the new direct oracle
+  `tools/ko_emu/oracle_t21_adr_fpga.py` 480 states / 351 compared / 0 mismatches; all vendor instructions run
+  except 19 (row-0 copy for a negative per-block strength, same helper as the two covered lookups). Layout-pinned
+  normalised compare: only this function differs.
+- New host guard `t21_adr_fpga_check` (frozen vendor results, 28 source mutants killed);
+  `check_t21_adr_dispatch_1482.sh` accepts the direct C calls of the readable function.
+
+## 2026-12-22: T21 Tiziano_Awb_Ct_Detect in readable C (openimp #539)
+
+- `L_Tiziano_Awb_Ct_Detect` (AWB white point and colour temperature from the zone statistics, vendor
+  `tx-isp-t21.ko` 0x11474, 1439 instructions) was a 1627-line instruction-level lift; it is now ~200 lines of C with
+  four helpers (knot interval, mesh interpolation). No behaviour change: oracle-proven, not bit-exact. Proof: new
+  direct oracle `tools/ko_emu/oracle_t21_awb_ctdet.py`, 480 states / 478 compared / 0 mismatches, 1436 of 1439
+  vendor instructions run (the 3 others belong to knot-search fall-throughs no input can reach in the zone loop).
+  Layout-pinned normalised compare: only this function differs.
+- New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
+  `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool

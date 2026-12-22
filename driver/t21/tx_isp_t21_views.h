@@ -292,7 +292,14 @@ _Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t
 #define T21_TP_BYTES(off) ((char *)tparams + (off))
 /* one registered sensor on the VIN sensor list (list node at +0xe4, see struct t21_vin_view.sensors) */
 struct t21_vin_sensor_entry_view {
-	uint8_t pad_a[0xd4];
+	uint8_t pad_00[0x08];
+	const char *subdev_name;		/* 0x08 */
+	uint8_t pad_0c[0x78 - 0x0c];
+	void *parent;				/* 0x78 */
+	uint8_t pad_7c[0x8c - 0x7c];
+	uint8_t chip[0xc4 - 0x8c];		/* 0x8c: chip ident */
+	const struct t21_subdev_ops_view *ops;	/* 0xc4 */
+	uint8_t pad_c8[0xd4 - 0xc8];
 	struct i2c_client *client;		/* 0xd4: i2c sensors */
 	void *host_data;			/* 0xd8 */
 	int32_t index;				/* 0xdc: position in the list, set by enum_input */
