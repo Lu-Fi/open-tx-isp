@@ -483,6 +483,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   3 / 4 for 0x520c..0x5213; stock knows 8 / 10 / 12 bit only (0x5200..0x520b) and returns -1 with its two messages
   (lines 819 / 937) for those codes. No T41 sensor driver uses them (sdk-sensors: 8 / 10 / 12 bit only).
   `t4x_delift_539d_oracle` now compares 0x4f00..0x54ff without the skip range (old code: 8 mismatches).
+## 2026-12-22: T40 ispcore_video_s_stream readable (openimp #539, #1716)
+
+- T40 `ispcore_video_s_stream` rewritten as readable C (96 instead of 374 lifted lines): not-initialised exit (#1661),
+  stream on/off channel state, the 6 x 216-byte frame-channel stream-off walk (#1128), the submodule s_stream walk,
+  the VIC frame registers of vin 0/1 and the irq / `tisp_ipc_triger` decisions. Oracle-proven against `tx-isp-t40.ko`
+  0x79d2c, not bit-exact: `oracle_t40_s_stream_539.py` 0 of 800 cases differ, 263 of 263 vendor instructions run,
+  9 source mutants die (guard `t40_s_stream_539_oracle`).
+- Lift bug #1716: the stream-off irq test compared the dual-vin state words unsigned (vendor 0x7a124 `slti`), 14 of 800
+  oracle cases differed before; only reachable with state words >= 0x80000000 (real states are 0..4).
 
 ## 2026-12-22: T41 VIC MDMA capture gets its buffer arguments; T40/T41 de-lift (openimp #1658, #1661, #539)
 

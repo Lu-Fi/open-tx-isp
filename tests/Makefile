@@ -4097,3 +4097,10 @@ t23_delift_g_539_check:
 # T21_RECOVERED_NOINL_O)
 t21_g_ctrl_oracle:
 	sh ./t21_g_ctrl_oracle.sh
+
+# openimp #539 / #1716: T40 ispcore_video_s_stream readable, vendor oracle over all paths (Unicorn)
+CHECK_TARGETS += t40_s_stream_539_oracle
+ORACLES += t40_s_stream_539_oracle
+.PHONY: t40_s_stream_539_oracle
+t40_s_stream_539_oracle:
+	sh ./t40_s_stream_539_oracle.sh

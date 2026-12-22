@@ -72672,379 +72672,115 @@ module_param_cb(t40_ls_bench, &t40_ls_bench_ops, NULL, 0444);
 #endif
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000079c9c origin=fragment_seed original=ispcore_video_s_stream */
+/* OEM ispcore_video_s_stream (tx-isp-t40.ko 0x79d2c), readable (openimp #539, oracle-proven, not bit-exact).
+ * req = {enable, vinum}.  The core channel state word core[74 + vinum] (core + 296 + 4 * vinum) is the
+ * init state: < 3 (signed) = not initialised (#1661: -1), 3 = ready, 4 = streaming.  Stream off with state 4
+ * stops the six frame channels (core + 628, 216 bytes each) whose state +124 is 4 (#1128) and goes back to 3.
+ * Then every submodule slot sd + 60 .. sd + 120 gets its video s_stream (ops +252 -> video +4 -> [0]); a
+ * result other than 0 / -ENOIOCTLCMD stops the walk.  Last the VIC part: under the subdev lock sd + 132 the
+ * frame registers of vin 0 (0x40020/0x40060/0x400a0) or 1 (0x40030/0x40070/0x400b0) are opened (-1, -1,
+ * 0x2a000000) or closed (first word 0), and the core interrupt is enabled / disabled unless dual-vin mode
+ * (+748) waits for the other channel; stream on also kicks tisp_ipc_triger.  -ENOIOCTLCMD is returned as 0. */
 int64_t ispcore_video_s_stream(uintptr_t a0, uintptr_t a1)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x53, (uint32_t)a1);
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    /*
-     * #1128: s0 (the subdev) and s4 (walk cursor) are byte addresses like the OEM registers.  As uintptr_t * the lifted
-     * "s0 + 60" / "s4 + 4" / "s4 + 216" / "s0 + 132" scaled by 4: the deinit walk over the six core channels
-     * (vendor-tx-isp-t40.ko md5 e64d88e9 0x7a860 "li s6,1296", 0x7a880 "addiu s4,s4,216": chans + i * 0xd8, i < 6, streamoff
-     * when +0x7c == 4; 0x7a7e4 "addiu s4,s0,60", 0x7a7f4 "addiu s6,s0,124", 0x7a820 "addiu s4,s4,4")
-     * stepped 864 bytes and never met its end (gcc dropped the compare), so rmmod with t40_rmmod_skip_slake=0 called
-     * ispcore_frame_channel_streamoff on heap garbage; the sensor walk read +0xf0..+0x1f0 instead of +0x3c..+0x7c and
-     * the stop lock was +0x210 instead of +0x84.
-     */
-    uintptr_t s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    char *sd = (char *)a0;
+    uint32_t *req = (uint32_t *)a1;
+    char *core = (char *)(uintptr_t)*(uint32_t *)(sd + 268);
+    uintptr_t core_lock = (uintptr_t)core + 276;
+    uintptr_t sd_lock = (uintptr_t)sd + 132;
+    uint32_t core_flags = 0;
+    uint32_t sd_flags;
+    uint32_t *slot;
+    uint32_t vinum;
+    char *isp;
+    char *vic;
+    int32_t ret;
+    int i;
 
-    s1 = *(uint32_t *)((char *)(a0) + 268);
-    s7 = a1;
-    s4 = (uintptr_t)s1 + 276;  /* #agg51: byte (OEM addiu) */
-    s0 = a0;
-    local_1c = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)((uintptr_t)s1 + 276, &local_1c); /* #agg51: byte offset, the core lock of tx_isp_core_probe */
+    __private_spin_lock_irqsave(core_lock, (uintptr_t)&core_flags);
+    if (*(int32_t *)(core + (req[1] + 74) * 4) < 3) {
+        isp_printf(2, t40_pf_99, t40_pf_100, 2353, t40_pf_100, 2353);
+        private_spin_unlock_irqrestore(core_lock, core_flags);
+        return -1;
+    }
+    private_spin_unlock_irqrestore(core_lock, core_flags);
 
-    v0 = *(uint32_t *)((char *)s7 + 4);
-    s2 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    v0 = (uintptr_t *)((char *)v0 + 74);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s1 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (int32_t)v0 < 3;   /* #1661: vendor 0x79d98 slti (signed) */
+    *(uint32_t *)(core + 700) = 0;
+    *(uint32_t *)(core + 704) = 0;
+    *(uint32_t *)(core + 712) = 0;
+    *(uint32_t *)(core + 640) = 0;
+    if (req[0] != 0) {
+        uint32_t *state = (uint32_t *)(core + 296 + req[1] * 4);
 
-    s2 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    if (v0 == 0) { goto ispcore_video_s_stream0xec; }
+        if (*state == 3)
+            *state = 4;
+    } else if (*(uint32_t *)(core + (req[1] + 74) * 4) == 4) {
+        for (i = 0; i < 6; i++) {
+            char *chan = (char *)(uintptr_t)*(uint32_t *)(core + 628) + i * 216;
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC162), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_99, t40_pf_100, 2353, t40_pf_100, 2353); }
-
-    s5 = -1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s4, local_1c);
-    /* #1661: vendor 0x79de0 li s5,-1; 0x79de8 move v0,s5: the common exit returns -1 (the lift returned the unlock result) */
-
-ispcore_video_s_stream0xbc:
-    v0 = s5;
-
-    return (int64_t)v0;
-
-ispcore_video_s_stream0xec:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s4, local_1c);
-
-    *(uint32_t *)((char *)s1 + 700) = 0;
-    *(uint32_t *)((char *)s1 + 704) = 0;
-    *(uint32_t *)((char *)s1 + 712) = 0;
-    *(uint32_t *)((char *)s1 + 640) = 0;
-    v1 = *(uint32_t *)((char *)s7 + 0);
-
-    v0 = *(uint32_t *)((char *)(s7) + 4);
-    if (v1 == 0) { goto ispcore_video_s_stream0x178; }
-
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s1 + (uintptr_t)v0;
-
-    a0 = *(uint32_t *)((char *)v0 + 296);
-    v1 = 3;
-
-    s4 = s0 + 60;
-    if (a0 != v1) { goto ispcore_video_s_stream0x138; }
-
-    v1 = 4;
-
-    *(uint32_t *)((char *)v0 + 296) = v1;
-
-ispcore_video_s_stream0x134:
-    s4 = s0 + 60;
-
-ispcore_video_s_stream0x138:
-    s6 = s0 + 124;
-    s5 = 0;
-    s8 = -515;
-
-ispcore_video_s_stream0x144:
-    a0 = *(uint32_t *)((char *)s4 + 0);
-
-    if (a0 == 0) { goto ispcore_video_s_stream0x164; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    if (v0 != 0) { goto ispcore_video_s_stream0x1e8; }
-
-ispcore_video_s_stream0x160:
-    s5 = -515;
-
-ispcore_video_s_stream0x164:
-    s4 = s4 + 4;
-
-    v0 = (uintptr_t *)&ispcore_sd;
-    if (s6 != s4) { goto ispcore_video_s_stream0x144; }
-
-    v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
-    goto ispcore_video_s_stream0x214;
-
-ispcore_video_s_stream0x178:
-    v0 = (uintptr_t *)((char *)v0 + 74);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s1 + (uintptr_t)v0;
-
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 4;
-
-    s4 = s0 + 60;
-    if (v1 != v0) { goto ispcore_video_s_stream0x138; }
-
-    s5 = 458752;
-    s4 = 0;
-    s8 = 4;
-    s5 = s5 + 24944;
-    s6 = 1296;
-
-    do {
-        v0 = *(uint32_t *)((char *)s1 + 628);
-        v0 = (uintptr_t)v0 + (uintptr_t)s4;
-        v1 = *(uint32_t *)((char *)v0 + 124);
-
-        if (LIFT_LIKELY(v1 == s8)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_frame_channel_streamoff)(*(uint32_t *)((char *)(v0) + 128));
-
+            if (*(uint32_t *)(chan + 124) == 4)
+                ispcore_frame_channel_streamoff(*(uint32_t *)(chan + 128));
         }
-        s4 = s4 + 216;
-
-        v1 = 3;
-    } while (LIFT_UNLIKELY(s4 != s6));
-
-    v0 = *(uint32_t *)((char *)s7 + 4);
-    v0 = (uintptr_t *)((char *)v0 + 74);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s1 + (uintptr_t)v0;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    goto ispcore_video_s_stream0x134;
-
-ispcore_video_s_stream0x1e8:
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 == 0) { goto ispcore_video_s_stream0x160; }
-
-    /* #199: OEM jalr v0 = ops->video[0] (s_stream), arguments (slot subdev, initarg {enable, vinum}) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)s7);
-
-    s5 = v0;
-    if (v0 == 0) { goto ispcore_video_s_stream0x164; }
-
-    if (v0 == s8) { goto ispcore_video_s_stream0x160; }
-
-    v0 = (uintptr_t *)&ispcore_sd;
-
-    v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
-
-ispcore_video_s_stream0x214:
-    s6 = *(uint32_t *)((char *)s7 + 4);
-    s4 = *(uint32_t *)((char *)v0 + 268);
-    v0 = *(uint32_t *)((char *)s7 + 0);
-
-    local_18 = 0;
-    if (v0 == 0) { goto ispcore_video_s_stream0x36c; }
-
-    s7 = s0 + 132;
-    if (s4 == 0) { goto ispcore_video_s_stream0x30c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s7, &local_18);
-
-    v0 = 1;
-    if (s6 != 0) { goto ispcore_video_s_stream0x2b4; }
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 262144;
-    a0 = -1;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 32) = a0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 96) = a0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 704643072;
-    *(uint32_t *)((char *)v0 + 160) = v1;
-
-ispcore_video_s_stream0x274:
-    a1 = local_18;
-
-ispcore_video_s_stream0x278:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s7, local_18);
-
-    v1 = *(uint32_t *)((char *)s4 + 744);
-    v0 = 1;
-
-    int _bc_v1_54 = v1 == v0;
-    v0 = (uintptr_t *)&tx_isp_enable_irq;
-    if (LIFT_LIKELY(!_bc_v1_54)) {
-
-        v0 = *(uint32_t *)((char *)s4 + 748);
-
-        int _bc_v0_56 = v0 != 0;
-        v0 = (uintptr_t *)&tx_isp_enable_irq;
-        if (_bc_v0_56) { goto ispcore_video_s_stream0x2f0; }
-
+        *(uint32_t *)(core + (req[1] + 74) * 4) = 3;
     }
-ispcore_video_s_stream0x29c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_enable_irq)(s0, s6);
 
-    v1 = *(uint32_t *)((char *)(s1) + 744);
-    goto ispcore_video_s_stream0x310;
+    ret = 0;
+    for (slot = (uint32_t *)(sd + 60); slot != (uint32_t *)(sd + 124); slot++) {
+        char *sub = (char *)(uintptr_t)*slot;
+        uint32_t video;
+        int32_t (*s_stream)(char *, uint32_t *);
 
-ispcore_video_s_stream0x2b4:
-    v1 = 262144;
-    if (s6 != v0) { goto ispcore_video_s_stream0x274; }
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = -1;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 48) = a0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 112) = a0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 704643072;
-    *(uint32_t *)((char *)v0 + 176) = v1;
-
-    a1 = local_18;
-    goto ispcore_video_s_stream0x278;
-
-ispcore_video_s_stream0x2f0:
-    v0 = *(uint32_t *)((char *)s4 + 296);
-    v1 = 4;
-
-    if (LIFT_LIKELY(v0 == v1)) {
-
-        v1 = *(uint32_t *)((char *)s4 + 300);
-
-        int _bc_v1_65 = v1 == v0;
-        v0 = (uintptr_t *)&tx_isp_enable_irq;
-        if (_bc_v1_65) { goto ispcore_video_s_stream0x29c; }
-
+        if (sub == NULL)
+            continue;
+        video = *(uint32_t *)((char *)(uintptr_t)*(uint32_t *)(sub + 252) + 4);
+        s_stream = video ? (int32_t (*)(char *, uint32_t *))(uintptr_t)*(uint32_t *)(uintptr_t)video : NULL;
+        if (s_stream == NULL) {
+            ret = -515;
+            continue;
+        }
+        ret = s_stream(sub, req);
+        if (ret != 0 && ret != -515)
+            break;
     }
-ispcore_video_s_stream0x30c:
-    v1 = *(uint32_t *)((char *)s1 + 744);
 
-ispcore_video_s_stream0x310:
-    v0 = 1;
-
-    int _bc_v1_68 = v1 == v0;
-    v0 = (uintptr_t *)&tisp_ipc_triger;
-    if (LIFT_LIKELY(!_bc_v1_68)) {
-
-        v0 = *(uint32_t *)((char *)s1 + 748);
-
-        v1 = 4;
-        if (v0 != 0) { goto ispcore_video_s_stream0x34c; }
-
-        v0 = (uintptr_t *)&tisp_ipc_triger;
-
+    vinum = req[1];
+    isp = (char *)(uintptr_t)*(uint32_t *)((char *)(uintptr_t)ispcore_sd + 268);
+    sd_flags = 0;
+    if (req[0] != 0) {
+        if (isp != NULL) {
+            __private_spin_lock_irqsave(sd_lock, (uintptr_t)&sd_flags);
+            vic = (char *)(uintptr_t)*(uint32_t *)(sd + 232) + 0x40000;
+            if (vinum == 0) {
+                *(uint32_t *)(vic + 32) = 0xffffffffU;
+                *(uint32_t *)(vic + 96) = 0xffffffffU;
+                *(uint32_t *)(vic + 160) = 0x2a000000U;
+            } else if (vinum == 1) {
+                *(uint32_t *)(vic + 48) = 0xffffffffU;
+                *(uint32_t *)(vic + 112) = 0xffffffffU;
+                *(uint32_t *)(vic + 176) = 0x2a000000U;
+            }
+            private_spin_unlock_irqrestore(sd_lock, sd_flags);
+            if (*(uint32_t *)(isp + 744) == 1 || *(uint32_t *)(isp + 748) == 0 ||
+                (*(uint32_t *)(isp + 296) == 4 && *(uint32_t *)(isp + 300) == 4))
+                tx_isp_enable_irq(sd, vinum);
+        }
+        if (*(uint32_t *)(core + 744) == 1 || *(uint32_t *)(core + 748) == 0 ||
+            (*(uint32_t *)(core + 296) == 4 && *(uint32_t *)(core + 300) == 4))
+            tisp_ipc_triger();
+    } else if (isp != NULL) {
+        __private_spin_lock_irqsave(sd_lock, (uintptr_t)&sd_flags);
+        vic = (char *)(uintptr_t)*(uint32_t *)(sd + 232) + 0x40000;
+        if (vinum == 0)
+            *(uint32_t *)(vic + 32) = 0;
+        else if (vinum == 1)
+            *(uint32_t *)(vic + 48) = 0;
+        private_spin_unlock_irqrestore(sd_lock, sd_flags);
+        if (*(uint32_t *)(isp + 744) == 1 || *(uint32_t *)(isp + 748) == 0 ||
+            (*(int32_t *)(isp + 296) < 4 && *(int32_t *)(isp + 300) < 4))
+            tx_isp_disable_irq((uintptr_t)sd, vinum);
     }
-    ;
-
-ispcore_video_s_stream0x330:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ipc_triger)(a0);
-
-ispcore_video_s_stream0x338:
-    v0 = -515;
-
-ispcore_video_s_stream0x33c:
-    if (s5 != v0) { goto ispcore_video_s_stream0xbc; }
-
-    s5 = 0;
-    goto ispcore_video_s_stream0xbc;
-
-ispcore_video_s_stream0x34c:
-    v0 = *(uint32_t *)((char *)s1 + 296);
-
-    if (v0 != v1) { goto ispcore_video_s_stream0x338; }
-
-    v1 = *(uint32_t *)((char *)s1 + 300);
-
-    int _bc_v1_80 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_ipc_triger;
-    if (_bc_v1_80) { goto ispcore_video_s_stream0x338; }
-
-    v0 = (uintptr_t *)&tisp_ipc_triger;
-    goto ispcore_video_s_stream0x330;
-
-ispcore_video_s_stream0x36c:
-    s1 = s0 + 132;
-    if (s4 == 0) { goto ispcore_video_s_stream0x338; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s1, &local_18);
-
-    v0 = 1;
-    if (s6 != 0) { goto ispcore_video_s_stream0x3d8; }
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 262144;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 32) = 0;
-
-ispcore_video_s_stream0x398:
-    a1 = local_18;
-
-ispcore_video_s_stream0x39c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1, local_18);
-
-    v1 = *(uint32_t *)((char *)s4 + 744);
-    v0 = 1;
-
-    int _bc_v1_89 = v1 == v0;
-    v0 = (uintptr_t *)&tx_isp_disable_irq;
-    if (LIFT_LIKELY(!_bc_v1_89)) {
-
-        v0 = *(uint32_t *)((char *)s4 + 748);
-
-        int _bc_v0_91 = v0 != 0;
-        v0 = (uintptr_t *)&tx_isp_disable_irq;
-        if (_bc_v0_91) { goto ispcore_video_s_stream0x3f4; }
-
-    }
-    a1 = s6;
-
-ispcore_video_s_stream0x3c4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_disable_irq)(s0, s6);
-
-    v0 = -515;
-    goto ispcore_video_s_stream0x33c;
-
-ispcore_video_s_stream0x3d8:
-    v1 = 262144;
-    if (s6 != v0) { goto ispcore_video_s_stream0x398; }
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 48) = 0;
-
-    a1 = local_18;
-    goto ispcore_video_s_stream0x39c;
-
-ispcore_video_s_stream0x3f4:
-    v0 = *(uint32_t *)((char *)s4 + 296);
-    v0 = v0 < 4;
-
-    int _bc_v0_99 = v0 == 0;
-    v0 = -515;
-    if (_bc_v0_99) { goto ispcore_video_s_stream0x33c; }
-
-    v0 = *(uint32_t *)((char *)s4 + 300);
-    v0 = v0 < 4;
-
-    int _bc_v0_101 = v0 == 0;
-    v0 = (uintptr_t *)&tx_isp_disable_irq;
-    if (_bc_v0_101) { goto ispcore_video_s_stream0x338; }
-
-    a1 = s6;
-    goto ispcore_video_s_stream0x3c4;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ret == -515 ? 0 : ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007a0b8 origin=fragment_seed original=ispcore_core_ops_init */
