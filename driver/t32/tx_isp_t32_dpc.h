@@ -9,13 +9,15 @@
  * IQ bin section 5 (2304 bytes).  The interpolation reads point tables (u8 or
  * u16, 11 entries) of the section at the first gain index (the vendor's
  * state is all zero at init) into a 0xb4 byte value block; the register
- * functions combine section bytes and values.  A mechanical transcription of
- * the vendor's flow; the tables come from the bin.  "wide" selects the extra
- * 0x29144.. words of the short exposure (the vendor tests the ISP top
+ * functions combine section bytes and values (limit and mode words, field
+ * tables); the tables come from the bin.  "wide" selects the extra
+ * 0x2144.. / 0x29144.. words (the vendor tests the ISP top
  * format register, bit field above 4).
  *
  * Checked bit-exact against the vendor flow (Matt Davis' recovered C, PR #15)
- * by tests/t32_oracle (t32_dpc_oracle, t32_dpcf_oracle).
+ * by tests/t32_oracle (t32_dpc_oracle, t32_dpcf_oracle); the three register
+ * functions also against the instructions of the vendor module
+ * (tests/t33_binoracle block t32-dpcreg).
  */
 #ifndef TX_ISP_T32_DPC_H
 #define TX_ISP_T32_DPC_H
@@ -53,434 +55,255 @@ static const u16 t32_dpc_map[106][3] = {
 	{8, 0x8d4, 0xb0}, {8, 0x8df, 0xb1}, {8, 0x8ea, 0xb2}, {8, 0x8f5, 0xb3}
 };
 
-/* The expressions below keep the operator precedence of the transcribed code. */
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wparentheses"
-#endif
+/*
+ * tisp_dpc_write_reg_long / _short / _other: the register words of the two exposures (block 0x2000 long,
+ * 0x29000 short) and the words that come from the section alone.
+ *
+ * One exposure has 0x38 value bytes (the short ones follow the long ones): u16 limits with shared margins
+ * (seven limit words), a mode byte, and the words listed in t32_dpc_long_fields / t32_dpc_short_fields
+ * (struct t32_tp_field, tx_isp_t32_tp.h; each table ends with the block trigger).
+ */
+#define R	T32_TP_R
+#define V	T32_TP_V
+#define S	T32_TP_S
+#define K	T32_TP_K
+#define END	T32_TP_END
 
-/* tisp_dpc_write_reg_long: register writes */
+static const struct t32_tp_field t32_dpc_long_fields[] = {
+	R(0x2094), V(0x1e, 16, 16), S(0x395, 8, 0),
+	R(0x2098), V(0x20, 16, 16), S(0x397, 8, 8), S(0x396, 8, 0),
+	R(0x20a0), V(0x22, 32, 0),
+	R(0x216c), V(0x2a, 8, 16), V(0x26, 16, 0),
+	R(0x2170), V(0x28, 16, 16), V(0x2b, 8, 0),
+	R(0x20c8), V(0x71, 32, 0),
+	R(0x2160), V(0x86, 32, 0),
+	R(0x2164), V(0x8a, 32, 0),
+	R(0x2168), V(0x8e, 32, 0),
+	R(0x20dc), V(0x78, 12, 16), V(0x76, 12, 0),
+	R(0x20e0), V(0x7c, 12, 16), V(0x7a, 12, 0),
+	R(0x20e4), V(0x80, 10, 16), V(0x7e, 10, 0),
+	R(0x20e8), V(0x84, 10, 16), V(0x82, 10, 0),
+	R(0x2010), K(0x1, 0),
+	END,
+};
+
+static const struct t32_tp_field t32_dpc_short_fields[] = {
+	R(0x29094), V(0x56, 16, 16), S(0x813, 8, 0),
+	R(0x29098), V(0x58, 16, 16), S(0x815, 8, 8), S(0x814, 8, 0),
+	R(0x290a0), V(0x5a, 32, 0),
+	R(0x2916c), V(0x62, 8, 16), V(0x5e, 16, 0),
+	R(0x29170), V(0x60, 16, 16), V(0x63, 8, 0),
+	R(0x290c8), V(0x93, 32, 0),
+	R(0x29160), V(0xa8, 32, 0),
+	R(0x29164), V(0xac, 32, 0),
+	R(0x29168), V(0xb0, 32, 0),
+	R(0x290dc), V(0x9a, 12, 16), V(0x98, 12, 0),
+	R(0x290e0), V(0x9e, 12, 16), V(0x9c, 12, 0),
+	R(0x290e4), V(0xa2, 10, 16), V(0xa0, 10, 0),
+	R(0x290e8), V(0xa6, 10, 16), V(0xa4, 10, 0),
+	R(0x29010), K(0x1, 0),
+	END,
+};
+
+/* tisp_dpc_write_reg_other: the main words of both blocks (three runs) ... */
+static const struct t32_tp_field t32_dpc_other_fields[] = {
+	R(0x2040), S(4, 16, 16), S(0x389, 8, 12), S(0x388, 8, 8), S(0x386, 8, 0),
+	R(0x2044), S(0x385, 8, 24), S(0x384, 8, 16), S(0x383, 8, 8), S(0x387, 8, 0),
+	R(0x2048), S(0x37a, 8, 24), S(0x376, 8, 16), S(0x375, 8, 8), S(0x374, 8, 0),
+	R(0x2050), S(0x382, 8, 24), S(0x381, 8, 20), S(0x380, 8, 16), S(0x37f, 8, 8), S(0x37e, 8, 0),
+	R(0x2054), S(0x37d, 8, 24), S(0x37c, 8, 16), S(0x378, 8, 0),
+	R(0x2058), S(0x37b, 8, 16), S(0x379, 8, 0),
+	R(0x209c), S(0x39a, 8, 16), S(0x399, 8, 8), S(0x398, 8, 0),
+	R(0x20a4), S(0x39c, 32, 0),
+	R(0x20a8), S(0x3a0, 32, 0),
+	R(0x20ac), S(0x3a4, 32, 0),
+	R(0x20b0), S(0x3a8, 32, 0),
+	R(0x20b4), S(0x3ac, 32, 0),
+	R(0x20b8), S(0x3b0, 32, 0),
+	R(0x20bc), S(0x3b4, 32, 0),
+	R(0x20c0), S(0x3b8, 32, 0),
+	R(0x2010), K(0x1, 0),
+	R(0x29040), S(0x482, 16, 16), S(0x807, 8, 12), S(0x806, 8, 8), S(0x804, 8, 0),
+	R(0x29044), S(0x803, 8, 24), S(0x802, 8, 16), S(0x801, 8, 8), S(0x805, 8, 0),
+	R(0x29048), S(0x7f8, 8, 24), S(0x7f4, 8, 16), S(0x7f3, 8, 8), S(0x7f2, 8, 0),
+	R(0x29050), S(0x800, 8, 24), S(0x7ff, 8, 20), S(0x7fe, 8, 16), S(0x7fd, 8, 8), S(0x7fc, 8, 0),
+	R(0x29054), S(0x7fb, 8, 24), S(0x7fa, 8, 16), S(0x7f6, 8, 0),
+	R(0x29058), S(0x7f9, 8, 16), S(0x7f7, 8, 0),
+	R(0x2909c), S(0x818, 8, 16), S(0x817, 8, 8), S(0x816, 8, 0),
+	R(0x290a4), S(0x81a, 32, 0),
+	R(0x290a8), S(0x81e, 32, 0),
+	R(0x290ac), S(0x822, 32, 0),
+	R(0x290b0), S(0x826, 32, 0),
+	R(0x290b4), S(0x82a, 32, 0),
+	R(0x290b8), S(0x82e, 32, 0),
+	R(0x290bc), S(0x832, 32, 0),
+	R(0x290c0), S(0x836, 32, 0),
+	R(0x29010), K(0x1, 0),
+	R(0x20c4), S(0x36b, 3, 0),
+	R(0x20cc), S(0x36f, 2, 24), S(0x36e, 2, 16), S(0x36d, 2, 8), S(0x36c, 2, 0),
+	R(0x20d0), S(0x373, 1, 16), S(0x372, 1, 12), S(0x371, 1, 8), S(0x370, 1, 4), S(0x36a, 1, 0),
+	R(0x20d4), S(0x244, 12, 16), S(0x242, 12, 0),
+	R(0x20d8), S(0x242, 12, 16), S(0x242, 12, 0),
+	R(0x20ec), S(0x2fc, 11, 16), S(0x2fa, 11, 0),
+	R(0x20f0), S(0x300, 11, 16), S(0x2fe, 11, 0),
+	R(0x20f4), S(0x304, 11, 16), S(0x302, 11, 0),
+	R(0x20f8), S(0x308, 11, 16), S(0x306, 11, 0),
+	R(0x20fc), S(0x30c, 11, 16), S(0x30a, 11, 0),
+	R(0x2100), S(0x310, 11, 16), S(0x30e, 11, 0),
+	R(0x2104), S(0x314, 11, 16), S(0x312, 11, 0),
+	R(0x2108), S(0x318, 11, 16), S(0x316, 11, 0),
+	R(0x210c), S(0x31c, 11, 16), S(0x31a, 11, 0),
+	R(0x2110), S(0x320, 11, 16), S(0x31e, 11, 0),
+	R(0x2114), S(0x324, 11, 16), S(0x322, 11, 0),
+	R(0x211c), S(0x328, 11, 16), S(0x326, 11, 0),
+	R(0x2120), S(0x32c, 11, 16), S(0x32a, 11, 0),
+	R(0x2124), S(0x330, 11, 16), S(0x32e, 11, 0),
+	R(0x2128), S(0x334, 11, 16), S(0x332, 11, 0),
+	R(0x212c), S(0x338, 11, 16), S(0x336, 11, 0),
+	R(0x2130), S(0x33c, 11, 16), S(0x33a, 11, 0),
+	R(0x2134), S(0x340, 11, 16), S(0x33e, 11, 0),
+	R(0x2138), S(0x344, 11, 16), S(0x342, 11, 0),
+	R(0x213c), S(0x348, 11, 16), S(0x346, 11, 0),
+	R(0x2140), S(0x34c, 11, 16), S(0x34a, 11, 0),
+	END,
+	R(0x2010), K(0x1, 0),
+	R(0x290c4), S(0x7e9, 3, 0),
+	R(0x290cc), S(0x7ed, 2, 24), S(0x7ec, 2, 16), S(0x7eb, 2, 8), S(0x7ea, 2, 0),
+	R(0x290d0), S(0x7f1, 1, 16), S(0x7f0, 1, 12), S(0x7ef, 1, 8), S(0x7ee, 1, 4), S(0x7e8, 1, 0),
+	R(0x290d4), S(0x6c2, 12, 16), S(0x6c0, 12, 0),
+	R(0x290d8), S(0x6c0, 12, 16), S(0x6c0, 12, 0),
+	R(0x290ec), S(0x77a, 11, 16), S(0x778, 11, 0),
+	R(0x290f0), S(0x77e, 11, 16), S(0x77c, 11, 0),
+	R(0x290f4), S(0x782, 11, 16), S(0x780, 11, 0),
+	R(0x290f8), S(0x786, 11, 16), S(0x784, 11, 0),
+	R(0x290fc), S(0x78a, 11, 16), S(0x788, 11, 0),
+	R(0x29100), S(0x78e, 11, 16), S(0x78c, 11, 0),
+	R(0x29104), S(0x792, 11, 16), S(0x790, 11, 0),
+	R(0x29108), S(0x796, 11, 16), S(0x794, 11, 0),
+	R(0x2910c), S(0x79a, 11, 16), S(0x798, 11, 0),
+	R(0x29110), S(0x79e, 11, 16), S(0x79c, 11, 0),
+	R(0x29114), S(0x7a2, 11, 16), S(0x7a0, 11, 0),
+	R(0x2911c), S(0x7a6, 11, 16), S(0x7a4, 11, 0),
+	R(0x29120), S(0x7aa, 11, 16), S(0x7a8, 11, 0),
+	R(0x29124), S(0x7ae, 11, 16), S(0x7ac, 11, 0),
+	R(0x29128), S(0x7b2, 11, 16), S(0x7b0, 11, 0),
+	R(0x2912c), S(0x7b6, 11, 16), S(0x7b4, 11, 0),
+	R(0x29130), S(0x7ba, 11, 16), S(0x7b8, 11, 0),
+	R(0x29134), S(0x7be, 11, 16), S(0x7bc, 11, 0),
+	R(0x29138), S(0x7c2, 11, 16), S(0x7c0, 11, 0),
+	R(0x2913c), S(0x7c6, 11, 16), S(0x7c4, 11, 0),
+	R(0x29140), S(0x7ca, 11, 16), S(0x7c8, 11, 0),
+	END,
+	R(0x29010), K(0x1, 0),
+	END,
+};
+
+/* ... and the seven extra words per block of the wide mode (one run per block) */
+static const struct t32_tp_field t32_dpc_wide_fields[] = {
+	R(0x2144), S(0x350, 11, 16), S(0x34e, 11, 0),
+	R(0x2148), S(0x354, 11, 16), S(0x352, 11, 0),
+	R(0x214c), S(0x358, 11, 16), S(0x356, 11, 0),
+	R(0x2150), S(0x35c, 11, 16), S(0x35a, 11, 0),
+	R(0x2154), S(0x360, 11, 16), S(0x35e, 11, 0),
+	R(0x2158), S(0x364, 11, 16), S(0x362, 11, 0),
+	R(0x215c), S(0x368, 11, 16), S(0x366, 11, 0),
+	END,
+	R(0x29144), S(0x7ce, 11, 16), S(0x7cc, 11, 0),
+	R(0x29148), S(0x7d2, 11, 16), S(0x7d0, 11, 0),
+	R(0x2914c), S(0x7d6, 11, 16), S(0x7d4, 11, 0),
+	R(0x29150), S(0x7da, 11, 16), S(0x7d8, 11, 0),
+	R(0x29154), S(0x7de, 11, 16), S(0x7dc, 11, 0),
+	R(0x29158), S(0x7e2, 11, 16), S(0x7e0, 11, 0),
+	R(0x2915c), S(0x7e6, 11, 16), S(0x7e4, 11, 0),
+	END,
+};
+
+#undef R
+#undef V
+#undef S
+#undef K
+#undef END
+
+/*
+ * A threshold word: the upper limit (value + margin, capped at 0xfff) in the high half, the lower limit
+ * (value - margin) below it.  A lower limit under 0 fills the high half with ones, as in the vendor's word.
+ */
+static inline u32 t32_dpc_limits(const u8 *upper, const u8 *upper_margin, const u8 *lower, const u8 *lower_margin)
+{
+	u32 top = t32_tp_le16(upper) + t32_tp_le16(upper_margin);
+
+	if (top > 0xfff)
+		top = 0xfff;
+	return top << 16 | (t32_tp_le16(lower) - t32_tp_le16(lower_margin));
+}
+
+/*
+ * The detection mode word: modes 1, 2, 3 and above each switch one more group of enable bits on; the same
+ * pattern in both halves of the word.
+ */
+static inline u32 t32_dpc_mode_word(u8 mode)
+{
+	u32 half = 0;
+
+	if (mode >= 1)
+		half |= 0x0001;
+	if (mode >= 2)
+		half |= 0x0012;
+	if (mode >= 3)
+		half |= 0x0124;
+	if (mode >= 4)
+		half |= 0x1248;
+	return half | half << 16;
+}
+
+/* the words of one exposure: v = its part of the value block, base = its register block, tail = its table */
+static inline void t32_dpc_exposure(const u8 *sec, const u8 *o, const u8 *v, u32 base,
+				    const struct t32_tp_field *tail, struct t32_front_write *w, unsigned int *np)
+{
+	unsigned int n = *np, k;
+
+	T32_FWR(w, n, base + 0x78, t32_front_le32(v));
+	T32_FWR(w, n, base + 0x5c, t32_dpc_limits(v + 2, v + 46, v, v + 44));
+	T32_FWR(w, n, base + 0x4c, t32_dpc_mode_word(v[4]));
+	T32_FWR(w, n, base + 0x7c, t32_tp_le16(v + 6) << 16 | t32_tp_le16(v + 8));
+	T32_FWR(w, n, base + 0x60, t32_dpc_limits(v + 6, v + 50, v + 8, v + 48));
+	for (k = 0; k < 4; k++) {
+		const u8 *pair = v + 10 + 4 * k;	/* lower, upper */
+
+		T32_FWR(w, n, base + 0x80 + 4 * k, t32_front_le32(pair));
+		T32_FWR(w, n, base + 0x64 + 4 * k, t32_dpc_limits(pair + 2, v + 50, pair, v + 48));
+	}
+	T32_FWR(w, n, base + 0x90, t32_front_le32(v + 26));
+	T32_FWR(w, n, base + 0x74, t32_dpc_limits(v + 28, v + 54, v + 26, v + 52));
+	t32_tp_put_fields(tail, sec, o, w, &n);
+	*np = n;
+}
+
+/* tisp_dpc_write_reg_long */
 static inline void t32_dpc_long(const u8 *sec, const u8 *o, struct t32_front_write *w, unsigned int *np)
 {
-	unsigned int n = *np;
-	s8 cVar1;
-	u32 uVar3;
-	u32 uVar4;
-	int iVar5;
-	u32 uVar6;
-
-		T32_FWR(w, n, 0x2078, t32_front_le32(o + 0));
-		uVar3 = (u32)t32_tp_le16(o + 2) + (u32)t32_tp_le16(o + 46);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x205c, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0) - (u32)t32_tp_le16(o + 44));
-		cVar1 = (char)t32_tp_le16(o + 4);
-		if (cVar1 == '\0') {
-			uVar3 = 0;
-			uVar6 = 0;
-			iVar5 = 0;
-			uVar4 = 0;
-		}
-		else {
-			if (cVar1 == '\x01') {
-				uVar3 = 0;
-				uVar6 = 0;
-				iVar5 = 0;
-			}
-			else {
-				if (cVar1 == '\x02') {
-					uVar3 = 0;
-				}
-				else {
-					uVar3 = (u32)(cVar1 != '\x03');
-				}
-				uVar6 = (u32)(cVar1 != '\x02');
-				iVar5 = 1;
-			}
-			uVar4 = 1;
-		}
-		T32_FWR(w, n, 0x204c, iVar5 << 1 | uVar6 << 2 | uVar4 | uVar3 << 3 | iVar5 << 4 |
-				uVar6 << 5 | uVar3 << 6 | uVar6 << 8 | uVar3 << 9 | uVar3 << 0xc |
-				uVar4 << 0x10 | iVar5 << 0x11 | uVar6 << 0x12 | uVar3 << 0x13 |
-				iVar5 << 0x14 | uVar6 << 0x15 | uVar3 << 0x16 | uVar6 << 0x18 |
-				uVar3 << 0x19 | uVar3 << 0x1c);
-		T32_FWR(w, n, 0x207c, ((u32)(u16)(t32_tp_le16(o + 6)) << 16 |
-				(u16)(t32_tp_le16(o + 8))));
-		uVar3 = (u32)t32_tp_le16(o + 6) + (u32)t32_tp_le16(o + 50);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x2060, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 8) - (u32)t32_tp_le16(o + 48));
-		T32_FWR(w, n, 0x2080, t32_front_le32(o + 10));
-		uVar3 = (u32)t32_tp_le16(o + 12) + (u32)t32_tp_le16(o + 50);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x2064, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 10) - (u32)t32_tp_le16(o + 48));
-		T32_FWR(w, n, 0x2084, t32_front_le32(o + 14));
-		uVar3 = (u32)t32_tp_le16(o + 16) + (u32)t32_tp_le16(o + 50);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x2068, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 14) - (u32)t32_tp_le16(o + 48));
-		T32_FWR(w, n, 0x2088, t32_front_le32(o + 18));
-		uVar3 = (u32)t32_tp_le16(o + 20) + (u32)t32_tp_le16(o + 50);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x206c, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 18) - (u32)t32_tp_le16(o + 48));
-		T32_FWR(w, n, 0x208c, t32_front_le32(o + 22));
-		uVar3 = (u32)t32_tp_le16(o + 24) + (u32)t32_tp_le16(o + 50);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x2070, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 22) - (u32)t32_tp_le16(o + 48));
-		T32_FWR(w, n, 0x2090, t32_front_le32(o + 26));
-		uVar3 = 0xfff;
-		if ((u32)t32_tp_le16(o + 28) + (u32)t32_tp_le16(o + 54) < 0x1000) {
-			uVar3 = (u32)t32_tp_le16(o + 28) + (u32)t32_tp_le16(o + 54);
-		}
-		T32_FWR(w, n, 0x2074, uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 26) - (u32)t32_tp_le16(o + 52));
-		T32_FWR(w, n, 0x2094, (u32)t32_tp_le16(o + 30) << 0x10 | (u32)sec[0x395]);
-		T32_FWR(w, n, 0x2098, (u32)sec[0x397] << 8 | (u32)t32_tp_le16(o + 32) << 0x10 |
-				(u32)sec[0x396]);
-		T32_FWR(w, n, 0x20a0, t32_front_le32(o + 34));
-		T32_FWR(w, n, 0x216c, ((u32)(u8)t32_tp_le16(o + 42) << 16 | (u16)t32_tp_le16(o + 38)));
-		T32_FWR(w, n, 0x2170, (u32)t32_tp_le16(o + 40) << 0x10 | (u32)o[0x2b]);
-		T32_FWR(w, n, 0x20c8, t32_front_le32(o + 0x71));
-		T32_FWR(w, n, 0x2160, t32_front_le32(o + 134));
-		T32_FWR(w, n, 0x2164, t32_front_le32(o + 138));
-		T32_FWR(w, n, 0x2168, t32_front_le32(o + 142));
-		T32_FWR(w, n, 0x20dc, (t32_tp_le16(o + 120) & 0xfff) << 0x10 |
-				t32_tp_le16(o + 118) & 0xfff);
-		T32_FWR(w, n, 0x20e0, (t32_tp_le16(o + 124) & 0xfff) << 0x10 |
-				t32_tp_le16(o + 122) & 0xfff);
-		T32_FWR(w, n, 0x20e4, (t32_tp_le16(o + 128) & 0x3ff) << 0x10 |
-				t32_tp_le16(o + 126) & 0x3ff);
-		T32_FWR(w, n, 0x20e8, (t32_tp_le16(o + 132) & 0x3ff) << 0x10 |
-				t32_tp_le16(o + 130) & 0x3ff);
-		T32_FWR(w, n, 0x2010, 1);
-	*np = n;
+	t32_dpc_exposure(sec, o, o, 0x2000, t32_dpc_long_fields, w, np);
 }
 
-/* tisp_dpc_write_reg_short: register writes */
+/* tisp_dpc_write_reg_short */
 static inline void t32_dpc_short(const u8 *sec, const u8 *o, struct t32_front_write *w, unsigned int *np)
 {
-	unsigned int n = *np;
-	s8 cVar1;
-	u32 uVar3;
-	u32 uVar4;
-	int iVar5;
-	u32 uVar6;
-
-		T32_FWR(w, n, 0x29078,t32_front_le32(o + 0x38));
-		uVar3 = (u32)t32_tp_le16(o + 0x3a) + (u32)t32_tp_le16(o + 0x66);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x2905c,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x38) - (u32)t32_tp_le16(o + 100));
-		cVar1 = ((s8)o[0x3c]);
-		if (cVar1 == '\0') {
-			uVar3 = 0;
-			uVar6 = 0;
-			iVar5 = 0;
-			uVar4 = 0;
-		}
-		else {
-			if (cVar1 == '\x01') {
-				uVar3 = 0;
-				uVar6 = 0;
-				iVar5 = 0;
-			}
-			else {
-				if (cVar1 == '\x02') {
-					uVar3 = 0;
-				}
-				else {
-					uVar3 = (u32)(cVar1 != '\x03');
-				}
-				uVar6 = (u32)(cVar1 != '\x02');
-				iVar5 = 1;
-			}
-			uVar4 = 1;
-		}
-		T32_FWR(w, n, 0x2904c,iVar5 << 1 | uVar6 << 2 | uVar4 | uVar3 << 3 | iVar5 << 4 |
-				uVar6 << 5 | uVar3 << 6 | uVar6 << 8 | uVar3 << 9 | uVar3 << 0xc |
-				uVar4 << 0x10 | iVar5 << 0x11 | uVar6 << 0x12 | uVar3 << 0x13 |
-				iVar5 << 0x14 | uVar6 << 0x15 | uVar3 << 0x16 | uVar6 << 0x18 |
-				uVar3 << 0x19 | uVar3 << 0x1c);
-		T32_FWR(w, n, 0x2907c,((u32)(u16)(t32_tp_le16(o + 0x3e)) << 16 |
-				(u16)(t32_tp_le16(o + 0x40))));
-		uVar3 = (u32)t32_tp_le16(o + 0x3e) + (u32)t32_tp_le16(o + 0x6a);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x29060,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x40) - (u32)t32_tp_le16(o + 0x68));
-		T32_FWR(w, n, 0x29080,t32_front_le32(o + 0x42));
-		uVar3 = (u32)t32_tp_le16(o + 0x44) + (u32)t32_tp_le16(o + 0x6a);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x29064,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x42) - (u32)t32_tp_le16(o + 0x68));
-		T32_FWR(w, n, 0x29084,t32_front_le32(o + 0x46));
-		uVar3 = (u32)t32_tp_le16(o + 0x48) + (u32)t32_tp_le16(o + 0x6a);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x29068,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x46) - (u32)t32_tp_le16(o + 0x68));
-		T32_FWR(w, n, 0x29088,t32_front_le32(o + 0x4a));
-		uVar3 = (u32)t32_tp_le16(o + 0x4c) + (u32)t32_tp_le16(o + 0x6a);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x2906c,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x4a) - (u32)t32_tp_le16(o + 0x68));
-		T32_FWR(w, n, 0x2908c,t32_front_le32(o + 0x4e));
-		uVar3 = (u32)t32_tp_le16(o + 0x50) + (u32)t32_tp_le16(o + 0x6a);
-		if (0xfff < uVar3) {
-			uVar3 = 0xfff;
-		}
-		T32_FWR(w, n, 0x29070,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x4e) - (u32)t32_tp_le16(o + 0x68));
-		T32_FWR(w, n, 0x29090,t32_front_le32(o + 0x52));
-		uVar6 = (u32)t32_tp_le16(o + 0x54) + (u32)t32_tp_le16(o + 0x6e);
-		uVar3 = 0xfff;
-		if (uVar6 < 0x1000) {
-			uVar3 = uVar6;
-		}
-		T32_FWR(w, n, 0x29074,uVar3 << 0x10 |
-				(u32)t32_tp_le16(o + 0x52) - (u32)t32_tp_le16(o + 0x6c));
-		T32_FWR(w, n, 0x29094,(u32)t32_tp_le16(o + 0x56) << 0x10 | (u32)sec[0x813]);
-		T32_FWR(w, n, 0x29098,(u32)sec[0x815] << 8 | (u32)t32_tp_le16(o + 0x58) << 0x10 |
-				(u32)sec[0x814]);
-		T32_FWR(w, n, 0x290a0,t32_front_le32(o + 0x5a));
-		T32_FWR(w, n, 0x2916c,(u32)((u32)(u8)(o[0x62]) << 16 |
-				(u16)(t32_tp_le16(o + 0x5e))));
-		T32_FWR(w, n, 0x29170,(u32)t32_tp_le16(o + 0x60) << 0x10 | (u32)o[99]);
-		T32_FWR(w, n, 0x290c8,t32_front_le32(o + 0x93));
-		T32_FWR(w, n, 0x29160,t32_front_le32(o + 0xa8));
-		T32_FWR(w, n, 0x29164,t32_front_le32(o + 0xac));
-		T32_FWR(w, n, 0x29168,t32_front_le32(o + 0xb0));
-		T32_FWR(w, n, 0x290dc,(t32_tp_le16(o + 0x9a) & 0xfff) << 0x10 |
-				t32_tp_le16(o + 0x98) & 0xfff);
-		T32_FWR(w, n, 0x290e0,(t32_tp_le16(o + 0x9e) & 0xfff) << 0x10 |
-				t32_tp_le16(o + 0x9c) & 0xfff);
-		T32_FWR(w, n, 0x290e4,(t32_tp_le16(o + 0xa2) & 0x3ff) << 0x10 |
-				t32_tp_le16(o + 0xa0) & 0x3ff);
-		T32_FWR(w, n, 0x290e8,(t32_tp_le16(o + 0xa6) & 0x3ff) << 0x10 |
-				t32_tp_le16(o + 0xa4) & 0x3ff);
-		T32_FWR(w, n, 0x29010,1);
-	*np = n;
+	t32_dpc_exposure(sec, o, o + 0x38, 0x29000, t32_dpc_short_fields, w, np);
 }
 
-/* tisp_dpc_write_reg_other: register writes */
+/* tisp_dpc_write_reg_other: per block the main words, the wide-mode words when set, and the trigger */
 static inline void t32_dpc_other(const u8 *sec, int wide, struct t32_front_write *w, unsigned int *np)
 {
-	unsigned int n = *np;
-	u32 uVar3;
+	const struct t32_tp_field *f = t32_dpc_other_fields, *x = t32_dpc_wide_fields;
 
-		T32_FWR(w, n, 0x2040, (u32)sec[0x388] << 8 | (u32)sec[0x389] << 0xc |
-				(u32)sec[0x386] | (u32)t32_tp_le16(sec + 4) << 0x10);
-		T32_FWR(w, n, 0x2044, (u32)sec[899] << 8 | (u32)sec[900] << 0x10 |
-				(u32)sec[0x387] | (u32)sec[0x385] << 0x18);
-		T32_FWR(w, n, 0x2048, (u32)sec[0x375] << 8 | (u32)sec[0x376] << 0x10 |
-				(u32)sec[0x374] | (u32)sec[0x37a] << 0x18);
-		T32_FWR(w, n, 0x2050, (u32)sec[0x37f] << 8 | (u32)sec[0x380] << 0x10 |
-				(u32)sec[0x37e] | (u32)sec[0x381] << 0x14 |
-				(u32)sec[0x382] << 0x18);
-		T32_FWR(w, n, 0x2054, (u32)sec[0x37c] << 0x10 | (u32)sec[0x37d] << 0x18 |
-				(u32)sec[0x378]);
-		T32_FWR(w, n, 0x2058, (u32)sec[0x37b] << 0x10 | (u32)sec[0x379]);
-		T32_FWR(w, n, 0x209c, (u32)sec[0x399] << 8 | (u32)sec[0x39a] << 0x10 |
-				(u32)sec[0x398]);
-		T32_FWR(w, n, 0x20a4, t32_front_le32(sec + 0x39c));
-		T32_FWR(w, n, 0x20a8, t32_front_le32(sec + 0x3a0));
-		T32_FWR(w, n, 0x20ac, t32_front_le32(sec + 0x3a4));
-		T32_FWR(w, n, 0x20b0, t32_front_le32(sec + 0x3a8));
-		T32_FWR(w, n, 0x20b4, t32_front_le32(sec + 0x3ac));
-		T32_FWR(w, n, 0x20b8, t32_front_le32(sec + 0x3b0));
-		T32_FWR(w, n, 0x20bc, t32_front_le32(sec + 0x3b4));
-		T32_FWR(w, n, 0x20c0, t32_front_le32(sec + 0x3b8));
-		T32_FWR(w, n, 0x2010, 1);
-		T32_FWR(w, n, 0x29040,(u32)sec[0x806] << 8 | (u32)sec[0x807] << 0xc |
-				(u32)sec[0x804] | (u32)t32_tp_le16(sec + 0x482) << 0x10);
-		T32_FWR(w, n, 0x29044,(u32)sec[0x801] << 8 | (u32)sec[0x802] << 0x10 |
-				(u32)sec[0x805] | (u32)sec[0x803] << 0x18);
-		T32_FWR(w, n, 0x29048,(u32)sec[0x7f3] << 8 | (u32)sec[0x7f4] << 0x10 |
-				(u32)sec[0x7f2] | (u32)sec[0x7f8] << 0x18);
-		T32_FWR(w, n, 0x29050,(u32)sec[0x7fd] << 8 | (u32)sec[0x7fe] << 0x10 |
-				(u32)sec[0x7fc] | (u32)sec[0x7ff] << 0x14 |
-				(u32)sec[0x800] << 0x18);
-		T32_FWR(w, n, 0x29054,(u32)sec[0x7fa] << 0x10 | (u32)sec[0x7fb] << 0x18 |
-				(u32)sec[0x7f6]);
-		T32_FWR(w, n, 0x29058,(u32)sec[0x7f9] << 0x10 | (u32)sec[0x7f7]);
-		T32_FWR(w, n, 0x2909c,(u32)sec[0x817] << 8 | (u32)sec[0x818] << 0x10 |
-				(u32)sec[0x816]);
-		T32_FWR(w, n, 0x290a4,t32_front_le32(sec + 0x81a));
-		T32_FWR(w, n, 0x290a8,t32_front_le32(sec + 0x81e));
-		T32_FWR(w, n, 0x290ac,t32_front_le32(sec + 0x822));
-		T32_FWR(w, n, 0x290b0,t32_front_le32(sec + 0x826));
-		T32_FWR(w, n, 0x290b4,t32_front_le32(sec + 0x82a));
-		T32_FWR(w, n, 0x290b8,t32_front_le32(sec + 0x82e));
-		T32_FWR(w, n, 0x290bc,t32_front_le32(sec + 0x832));
-		T32_FWR(w, n, 0x290c0,t32_front_le32(sec + 0x836));
-		T32_FWR(w, n, 0x29010,1);
-		T32_FWR(w, n, 0x20c4, sec[0x36b] & 7);
-		T32_FWR(w, n, 0x20cc, (sec[0x36d] & 3) << 8 | (sec[0x36e] & 3) << 0x10 |
-				sec[0x36c] & 3 | (sec[0x36f] & 3) << 0x18);
-		T32_FWR(w, n, 0x20d0, (sec[0x370] & 1) << 4 | (sec[0x371] & 1) << 8 |
-				sec[0x36a] & 1 | (sec[0x372] & 1) << 0xc |
-				(sec[0x373] & 1) << 0x10);
-		T32_FWR(w, n, 0x20d4, (t32_tp_le16(sec + 0x244) & 0xfff) << 0x10 |
-				t32_tp_le16(sec + 0x242) & 0xfff);
-		uVar3 = t32_tp_le16(sec + 0x242) & 0xfff;
-		T32_FWR(w, n, 0x20d8, uVar3 << 0x10 | uVar3);
-		T32_FWR(w, n, 0x20ec, (t32_tp_le16(sec + 0x2fc) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x2fa) & 0x7ff);
-		T32_FWR(w, n, 0x20f0, (t32_tp_le16(sec + 0x300) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x2fe) & 0x7ff);
-		T32_FWR(w, n, 0x20f4, (t32_tp_le16(sec + 0x304) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x302) & 0x7ff);
-		T32_FWR(w, n, 0x20f8, (t32_tp_le16(sec + 0x308) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x306) & 0x7ff);
-		T32_FWR(w, n, 0x20fc, (t32_tp_le16(sec + 0x30c) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x30a) & 0x7ff);
-		T32_FWR(w, n, 0x2100, (t32_tp_le16(sec + 0x310) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x30e) & 0x7ff);
-		T32_FWR(w, n, 0x2104, (t32_tp_le16(sec + 0x314) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x312) & 0x7ff);
-		T32_FWR(w, n, 0x2108, (t32_tp_le16(sec + 0x318) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x316) & 0x7ff);
-		T32_FWR(w, n, 0x210c, (t32_tp_le16(sec + 0x31c) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x31a) & 0x7ff);
-		T32_FWR(w, n, 0x2110, (t32_tp_le16(sec + 800) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x31e) & 0x7ff);
-		T32_FWR(w, n, 0x2114, (t32_tp_le16(sec + 0x324) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x322) & 0x7ff);
-		T32_FWR(w, n, 0x211c, (t32_tp_le16(sec + 0x328) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x326) & 0x7ff);
-		T32_FWR(w, n, 0x2120, (t32_tp_le16(sec + 0x32c) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x32a) & 0x7ff);
-		T32_FWR(w, n, 0x2124, (t32_tp_le16(sec + 0x330) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x32e) & 0x7ff);
-		T32_FWR(w, n, 0x2128, (t32_tp_le16(sec + 0x334) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x332) & 0x7ff);
-		T32_FWR(w, n, 0x212c, (t32_tp_le16(sec + 0x338) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x336) & 0x7ff);
-		T32_FWR(w, n, 0x2130, (t32_tp_le16(sec + 0x33c) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x33a) & 0x7ff);
-		T32_FWR(w, n, 0x2134, (t32_tp_le16(sec + 0x340) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x33e) & 0x7ff);
-		T32_FWR(w, n, 0x2138, (t32_tp_le16(sec + 0x344) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x342) & 0x7ff);
-		T32_FWR(w, n, 0x213c, (t32_tp_le16(sec + 0x348) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x346) & 0x7ff);
-		T32_FWR(w, n, 0x2140, (t32_tp_le16(sec + 0x34c) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x34a) & 0x7ff);
-		if (wide) {
-			T32_FWR(w, n, 0x2144, (t32_tp_le16(sec + 0x350) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x34e) & 0x7ff);
-			T32_FWR(w, n, 0x2148, (t32_tp_le16(sec + 0x354) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x352) & 0x7ff);
-			T32_FWR(w, n, 0x214c, (t32_tp_le16(sec + 0x358) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x356) & 0x7ff);
-			T32_FWR(w, n, 0x2150, (t32_tp_le16(sec + 0x35c) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x35a) & 0x7ff);
-			T32_FWR(w, n, 0x2154, (t32_tp_le16(sec + 0x360) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x35e) & 0x7ff);
-			T32_FWR(w, n, 0x2158, (t32_tp_le16(sec + 0x364) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x362) & 0x7ff);
-			T32_FWR(w, n, 0x215c, (t32_tp_le16(sec + 0x368) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x366) & 0x7ff);
-		}
-		T32_FWR(w, n, 0x2010, 1);
-		T32_FWR(w, n, 0x290c4,sec[0x7e9] & 7);
-		T32_FWR(w, n, 0x290cc,(sec[0x7eb] & 3) << 8 | (sec[0x7ec] & 3) << 0x10 |
-				sec[0x7ea] & 3 | (sec[0x7ed] & 3) << 0x18);
-		T32_FWR(w, n, 0x290d0,(sec[0x7ee] & 1) << 4 | (sec[0x7ef] & 1) << 8 |
-				sec[0x7e8] & 1 | (sec[0x7f0] & 1) << 0xc |
-				(sec[0x7f1] & 1) << 0x10);
-		T32_FWR(w, n, 0x290d4,(t32_tp_le16(sec + 0x6c2) & 0xfff) << 0x10 |
-				t32_tp_le16(sec + 0x6c0) & 0xfff);
-		uVar3 = t32_tp_le16(sec + 0x6c0) & 0xfff;
-		T32_FWR(w, n, 0x290d8,uVar3 << 0x10 | uVar3);
-		T32_FWR(w, n, 0x290ec,(t32_tp_le16(sec + 0x77a) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x778) & 0x7ff);
-		T32_FWR(w, n, 0x290f0,(t32_tp_le16(sec + 0x77e) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x77c) & 0x7ff);
-		T32_FWR(w, n, 0x290f4,(t32_tp_le16(sec + 0x782) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x780) & 0x7ff);
-		T32_FWR(w, n, 0x290f8,(t32_tp_le16(sec + 0x786) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x784) & 0x7ff);
-		T32_FWR(w, n, 0x290fc,(t32_tp_le16(sec + 0x78a) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x788) & 0x7ff);
-		T32_FWR(w, n, 0x29100,(t32_tp_le16(sec + 0x78e) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x78c) & 0x7ff);
-		T32_FWR(w, n, 0x29104,(t32_tp_le16(sec + 0x792) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x790) & 0x7ff);
-		T32_FWR(w, n, 0x29108,(t32_tp_le16(sec + 0x796) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x794) & 0x7ff);
-		T32_FWR(w, n, 0x2910c,(t32_tp_le16(sec + 0x79a) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x798) & 0x7ff);
-		T32_FWR(w, n, 0x29110,(t32_tp_le16(sec + 0x79e) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x79c) & 0x7ff);
-		T32_FWR(w, n, 0x29114,(t32_tp_le16(sec + 0x7a2) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7a0) & 0x7ff);
-		T32_FWR(w, n, 0x2911c,(t32_tp_le16(sec + 0x7a6) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7a4) & 0x7ff);
-		T32_FWR(w, n, 0x29120,(t32_tp_le16(sec + 0x7aa) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7a8) & 0x7ff);
-		T32_FWR(w, n, 0x29124,(t32_tp_le16(sec + 0x7ae) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7ac) & 0x7ff);
-		T32_FWR(w, n, 0x29128,(t32_tp_le16(sec + 0x7b2) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7b0) & 0x7ff);
-		T32_FWR(w, n, 0x2912c,(t32_tp_le16(sec + 0x7b6) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7b4) & 0x7ff);
-		T32_FWR(w, n, 0x29130,(t32_tp_le16(sec + 0x7ba) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7b8) & 0x7ff);
-		T32_FWR(w, n, 0x29134,(t32_tp_le16(sec + 0x7be) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7bc) & 0x7ff);
-		T32_FWR(w, n, 0x29138,(t32_tp_le16(sec + 0x7c2) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7c0) & 0x7ff);
-		T32_FWR(w, n, 0x2913c,(t32_tp_le16(sec + 0x7c6) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7c4) & 0x7ff);
-		T32_FWR(w, n, 0x29140,(t32_tp_le16(sec + 0x7ca) & 0x7ff) << 0x10 |
-				t32_tp_le16(sec + 0x7c8) & 0x7ff);
-		if (wide) {
-			T32_FWR(w, n, 0x29144,(t32_tp_le16(sec + 0x7ce) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x7cc) & 0x7ff);
-			T32_FWR(w, n, 0x29148,(t32_tp_le16(sec + 0x7d2) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 2000) & 0x7ff);
-			T32_FWR(w, n, 0x2914c,(t32_tp_le16(sec + 0x7d6) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x7d4) & 0x7ff);
-			T32_FWR(w, n, 0x29150,(t32_tp_le16(sec + 0x7da) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x7d8) & 0x7ff);
-			T32_FWR(w, n, 0x29154,(t32_tp_le16(sec + 0x7de) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x7dc) & 0x7ff);
-			T32_FWR(w, n, 0x29158,(t32_tp_le16(sec + 0x7e2) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x7e0) & 0x7ff);
-			T32_FWR(w, n, 0x2915c,(t32_tp_le16(sec + 0x7e6) & 0x7ff) << 0x10 |
-					t32_tp_le16(sec + 0x7e4) & 0x7ff);
-		}
-		T32_FWR(w, n, 0x29010,1);
-	*np = n;
+	f = t32_tp_put_fields(f, sec, sec, w, np);
+	if (wide)
+		x = t32_tp_put_fields(x, sec, sec, w, np);
+	f = t32_tp_put_fields(f, sec, sec, w, np);
+	if (wide)
+		t32_tp_put_fields(x, sec, sec, w, np);
+	t32_tp_put_fields(f, sec, sec, w, np);
 }
-
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
 
 /*
  * sec: section 5 (T32_DPC_SEC_BYTES, read only); wide: see above; the writes
