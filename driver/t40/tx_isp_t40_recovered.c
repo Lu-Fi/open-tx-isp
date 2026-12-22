@@ -29552,14 +29552,14 @@ int private_vfree(void)
     return 0;
 }
 
-/* OEM private_kmalloc (ko 0x73c) */
+/* OEM private_kmalloc (tx-isp-t40.ko 0x784): __kmalloc with the caller's flags, KERN_ERR line on failure (openimp #1676) */
 void *private_kmalloc(size_t size, gfp_t flags)
 {
-    if (!size)
-        return NULL;
+    void *p = __kmalloc(size, flags);
 
-    (void)flags;
-    return kmalloc(size, GFP_KERNEL);
+    if (!p)
+        printk(KERN_ERR "%s: kmalloc(%zu) failed\n", __func__, size);
+    return p;
 }
 
 /* OEM private_kfree (ko 0x74c) */

@@ -6799,10 +6799,14 @@ void private_vfree(const void *addr)
     vfree(addr);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000c24 origin=fragment_seed original=private_kmalloc */
+/* OEM private_kmalloc (ko 0xc24): __kmalloc, KERN_ERR line on failure like stock (openimp #1676) */
 void *private_kmalloc(size_t size, gfp_t flags)
 {
-    return __kmalloc(size, flags);
+    void *p = __kmalloc(size, flags);
+
+    if (!p)
+        printk(KERN_ERR "%s: kmalloc(%zu) failed\n", __func__, size);
+    return p;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000c34 origin=model_output original=private_kfree */
