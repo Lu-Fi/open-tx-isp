@@ -1916,7 +1916,6 @@ static uint32_t data_b15a8 = 0;
 static uint32_t data_b1598 = 0;
 static uint32_t data_b159c = 0;
 static uint32_t data_b15ac = 1;
-uint32_t data_b2e74 = 0;  /* WDR mode flag - exported symbol */
 static uint32_t data_b1ee8 = 0x1000;
 static uint32_t data_b1ff8 = 0;
 static uint32_t data_b15a0 = 0;
@@ -7394,14 +7393,14 @@ static int tisp_day_or_night_s_ctrl_locked(uint32_t mode)
 	}
 
 	pr_info("%s: applying %s mode wdr=%u\n",
-		__func__, active_mode ? "night" : "day", !!data_b2e74);
+		__func__, active_mode ? "night" : "day", tisp_si_wdr_cache(&sensor_info));
 
 	/* OEM EXACT: recompute bypass register from tparams and write to HW.
 	 * The OEM writes bypass BEFORE calling any _dn_params_refresh functions.
 	 * tiziano_ae_dn_params_refresh is now fully implemented (resets all AE
 	 * state flags, reprograms both HW channels, reapplies compensation). */
 	{
-		u32 new_bypass = tisp_compute_top_bypass_from_params(!!data_b2e74);
+		u32 new_bypass = tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1);
 		new_bypass = tisp_apply_debug_top_bypass_overrides(new_bypass, "dn_switch");
 		pr_info("%s: bypass 0x%08x -> 0x%08x\n",
 			__func__, system_reg_read(0xc), new_bypass);
@@ -10293,16 +10292,8 @@ int apical_isp_af_zone_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl
 /* tisp_g_wdr_en - Binary Ninja EXACT implementation */
 int tisp_g_wdr_en(void *out_buf)
 {
-    extern uint32_t data_b2e74;  /* WDR mode flag from tx_isp_core.c */
-
-    if (!out_buf) {
-        pr_err("tisp_g_wdr_en: NULL output buffer\n");
-        return -EINVAL;
-    }
-
-    /* Binary Ninja: *arg1 = data_b2e74; return 0 */
-    *(uint32_t *)out_buf = data_b2e74;
-    pr_debug("tisp_g_wdr_en: WDR enable = %d\n", data_b2e74);
+    /* Stock (0x64c90): *out = sensor_info word 0x17 (+0x5c); no NULL check. */
+    *(uint32_t *)out_buf = tisp_si_wdr_cache(&sensor_info);
     return 0;
 }
 
@@ -14253,14 +14244,13 @@ int tisp_defog_get_par_cfg(void *out_buf, void *size_buf)
 /* tisp_top_param_array_get - Binary Ninja EXACT implementation */
 int tisp_top_param_array_get(void *out_buf, void *size_buf)
 {
-    extern uint32_t data_b2e74;
     if (!out_buf || !size_buf) {
         pr_err("tisp_top_param_array_get: NULL buffer pointers\n");
         return -EINVAL;
     }
 
-    /* Binary Ninja: tisp_g_wdr_en(&data_b2e74) */
-    tisp_g_wdr_en(&data_b2e74);
+    /* Stock (0x12858): tisp_g_wdr_en(&sensor_info + 0x5c), a self-copy. */
+    tisp_g_wdr_en(&sensor_info.words[TISP_SI_WORD_WDR_CACHE]);
 
     /* Binary Ninja: memcpy(arg1, &sensor_info, 0x60); *arg2 = 0x60 */
     memcpy(out_buf, &sensor_info, 0x60);
@@ -14780,7 +14770,6 @@ int tisp_wdr_param_array_set(int param_id, void *in_buf, int *size_buf)
     return t31_wdr_param_set(param_id, in_buf, size_buf);
 }
 
-EXPORT_SYMBOL(data_b2e74);
 EXPORT_SYMBOL(tisp_g_af_zone);
 
 
@@ -15552,7 +15541,7 @@ static int tisp_cust_mode_s_ctrl_locked(uint32_t mode)
 
     /* OEM: recompute and write bypass register */
     {
-        u32 new_bypass = tisp_compute_top_bypass_from_params(!!data_b2e74);
+        u32 new_bypass = tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1);
         new_bypass = tisp_apply_debug_top_bypass_overrides(new_bypass, "cust_mode");
         system_reg_write(0xc, new_bypass);
     }
@@ -28090,17 +28079,23 @@ int tisp_s_wdr_en(int enable)
 
     reg_0c = system_reg_read(0xc);
     if (enable == 1) {
-        data_b2e74 = 1;
+        tisp_si_set_word(&sensor_info, TISP_SI_WORD_WDR_CACHE, 1);
         reg_0c = (reg_0c & 0xa1ffdf76) | 0x880002;
     } else {
-        data_b2e74 = 0;
-        reg_0c = (reg_0c & 0xb577ff7d) | 0x34000009;
+        const u32 *flags = tparams_active ? (const u32 *)tparams_active :
+                                            (const u32 *)tparams_day;
+
+        tisp_si_set_word(&sensor_info, TISP_SI_WORD_WDR_CACHE, 0);
+        /* Stock 0x64968: bit 7 comes back from the bank's bypass flag 7
+         * (tparams+0x111dc = active bank word 7), raw add like tisp_init. */
+        reg_0c = ((reg_0c & 0xb577ff7d) | 0x34000009) +
+                 ((flags ? flags[7] : 0) << 7);
     }
 
 	/* OEM: no whitelist */
 	reg_0c = tisp_apply_debug_top_bypass_overrides(reg_0c, __func__);
 
-	system_reg_write(0x804, enable ? 0x10 : 0x1c);
+	system_reg_write(0x804, enable == 1 ? 0x10 : 0x1c);
     system_reg_write(0xc, reg_0c);
 
     tisp_dpc_wdr_en(enable);
@@ -33920,7 +33915,7 @@ int tisp_isp_info_show(struct seq_file *m)
 		   tisp_day_or_night_g_ctrl() == 1 ? "Night" : "Day");
 	seq_printf(m, "ISP Custom Mode : %s\n",
 		   tisp_cust_mode_g_ctrl() == 1 ? "Enable" : "Disable");
-	seq_printf(m, "ISP WDR Mode : %s\n", data_b2e74 == 1 ? "Enable" : "Disable");
+	seq_printf(m, "ISP WDR Mode : %s\n", tisp_si_wdr_cache(&sensor_info) == 1 ? "Enable" : "Disable");
 	seq_printf(m, "SENSOR Integration Time : %d lines\n", ev[0]);
 	seq_printf(m, "SENSOR Max Integration Time : %d lines\n",
 		   *(uint16_t *)((uint8_t *)ev + 0x6e));
