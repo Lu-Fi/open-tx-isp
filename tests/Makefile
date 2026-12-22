@@ -4859,3 +4859,11 @@ t40_unlocked_ioctl_539_oracle:
 CHECK_TARGETS += t40_core_init_1222_check
 t40_core_init_1222_check:
 	sh ./check_t40_core_init_1222.sh --mutate
+
+
+# openimp #539 / #1747: T40 tisp_ae_main_init readable and stock-equal (source guard + mutations; Unicorn oracle when
+# T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_ae_main_init_539_check
+CHECK_TARGETS += t40_ae_main_init_539_check
+t40_ae_main_init_539_check:
+	sh ./check_t40_ae_main_init_539.sh --mutate

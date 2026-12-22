@@ -7402,7 +7402,7 @@ int64_t tisp_ae_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2);
 int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1);
 int32_t system_reg_set_ae_trig(int32_t bank, int32_t channel);
 int64_t tisp_ae_set_hardware_param(uintptr_t ae_ctx, uint32_t channel);
-int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1);
+int64_t tisp_ae_main_init(uint32_t width, uint32_t height);
 int64_t tisp_ae_sec_init(uint32_t a0, uint32_t a1);
 int64_t tisp_ae_get_statistics(uintptr_t a0, uintptr_t a1);
 int32_t tisp_ae_main_interrupt_static(void);
@@ -48111,7 +48111,8 @@ struct t40_ae_ori_words {
     uint32_t inter;    /* +44: intermediate AE state block (stMainAeInter/stSecAeInter) */
     uint32_t afl_tab;    /* +48 */
     uint32_t afl_cnt;    /* +52 */
-    uint32_t res_56[2];
+    uint32_t res_56[1];
+    uint32_t frame_size;    /* +60: u16 sensor width, height */
     uint32_t stat_mode;    /* +64 */
     uint32_t roi_dst;    /* +68 */
     uint32_t param_dst;    /* +72 */
@@ -49419,7 +49420,6 @@ static unsigned char __attribute__((aligned(4))) stMainAeInterOri[17772] = {
     0x00, 0x00, 0x00, 0x00, 0x32, 0x00, 0x00, 0x00, 0x32, 0x00, 0x00, 0x00,
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000023b34 origin=fragment_seed original=tisp_ae_main_init */
 
 /* #749 (beyond vendor, user decision 2026-11-21): a fresh ISP start runs the AE in auto.  The vendor
  * (tisp_ae_set_exprinfo_attr 0x3c774 / tisp_ae_main_manual_set 0x3a3a0) keeps the manual flags of
@@ -49437,8 +49437,52 @@ static void t40_ae_ctrls_auto(uint32_t *c)
         c[flag[i]] = 0;
 }
 
-int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1)
+/* private_vmalloc keeps the lifted callers' loose prototype (it takes the size from a0). */
+static uint32_t t40_vmalloc(uint32_t size)
 {
+    return ((uint32_t (*)(uint32_t))(uintptr_t)private_vmalloc)(size);
+}
+
+/* T40-AE-EVLIST-DIAG (t40_ae_diag != 0): the first words of the five EV list tables behind ctx +208 .. +224. */
+static void t40_ae_evlist_diag(const uint8_t *ctx)
+{
+    unsigned int off;
+
+    if (!regtrace_t40_ae_diag)
+        return;
+    for (off = 208; off <= 224; off += 4) {
+        const uint32_t *t = (const uint32_t *)(uintptr_t)*(const uint32_t *)(ctx + off);
+
+        if (regtrace_is_kernel_ptr((void *)t))
+            printk(KERN_INFO "tx_isp_t40_recovered: AEEVLIST ctx+%u=%p: %x %x %x %x %x %x %x %x\n", off, (void *)t,
+                   t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);
+        else
+            printk(KERN_INFO "tx_isp_t40_recovered: AEEVLIST ctx+%u=%p (not a kernel ptr)\n", off, (void *)t);
+    }
+}
+
+#define T40_AE_INTER_BYTES   17772U   /* stMainAeInter: AE working state, seeded from stMainAeInterOri */
+#define T40_AE_OUTER_BYTES   4160U    /* stMainAeOuter: copy of the tuning bank's AE blocks */
+#define T40_AE_SHOWPAR_BYTES 612U     /* aeShowPar */
+#define T40_FLIKER_INFO_BYTES 10864U
+
+/* OEM tisp_ae_main_init (factory module 0x22f3c, vendor image 0x23bc4), a0 / a1 = sensor width / height: allocate the
+ * main AE buffers, wire and fill the AE context (pstMainAeOri) from tuning bank 0, set up the sensor limits, the
+ * deflicker table, the AE parameters and the statistics hardware, then hook the two AE interrupts and AE event 1.
+ * Differences to the OEM, all on purpose:
+ *  - #749: the manual flags of both ctrl blocks and of the open AE loop are cleared first;
+ *  - event 1 runs the open AE pass (t40_ae_main_process_open) instead of the OEM tisp_ae_main_process (#82);
+ *  - the OEM hands sensor_ctrl_main and the sensor's tisp_par_info part to tisp_ae_sensor_inform BY VALUE (424 + 152
+ *    stack bytes); ours reads the two objects in place;
+ *  - the vendor image (not the factory module, whose ae_cache layout this driver uses) also seeds the two start-frame
+ *    counters ae_cache[0] + 1297 / + 1298 with *(u8 *)(ctx word +288 + 20) + 1; nothing here reads them. */
+int64_t tisp_ae_main_init(uint32_t width, uint32_t height)
+{
+    struct t40_ae_ori_words *ctx = (struct t40_ae_ori_words *)&pstMainAeOri;
+    uint16_t *frame_size;
+    uint32_t *para;
+    void *info;
+
     t40_ae_ctrls_auto(tisp_ae_main_ctrls_storage);   /* #749 */
     t40_ae_ctrls_auto(tisp_ae_sec_ctrls_storage);
     /* the open AE loop's copy of the last SetAeExprInfo (freeze / manual it, ag, dg, isp dg) */
@@ -49446,99 +49490,45 @@ int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1)
     t40_ae_ex.it_manual = t40_ae_ex.again_manual = t40_ae_ex.dgain_manual = t40_ae_ex.ispdgain_manual = 0;
     t40_ae_ex_manual_it_lines = 0;
     WRITE_ONCE(t40_ae_ex_manual_again_idx, 0);
-    /*
-     * OEM stack scratch buffers. The loop at label 0x17c byte-copies 420 bytes
-     * (sensor_ctrl_main+4) into &local_10, and the loop at 0x160 copies 152
-     * bytes (tisp_par_info) into &local_1b4. The reconstruction declared both
-     * as 4-byte scalars, so those copies overran the stack frame and smashed
-     * the saved return address: tisp_ae_main_init then returned to garbage
-     * (observed ra=0x33700, landing back on the block-init AE gate lbu with a
-     * null base) and oopsed -- truncating block-init right after AE
-     * registration so AWB/ADR/LSC/color never ran. The OEM frame offsets
-     * (local_10@0x10 -> local_1b4@0x1b4 -> local_250@0x250) confirm the 420 and
-     * 152 byte extents. They are write-only scratch here, so sizing them
-     * correctly just makes the copies land in valid storage.
-     */
-    uint8_t local_10[420] = {0};
-    uint8_t local_1b4[152] = {0};
-    uint32_t local_250 = 0;
-    uint32_t width = 0;
-    uint32_t height = 0;
-    void *mem = 0;
-    uintptr_t v1 = 0;
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK entry a0=%u a1=%u\n", a0, a1);
-    width = a0;
-    height = a1;
-    mem = (void *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(17772);   /* private_vmalloc(size) */
-    *(uint32_t *)&stMainAeInter = (uint32_t)(uintptr_t)mem;
-    mem = (void *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(4160);   /* private_vmalloc(size) */
-    *(uint32_t *)&stMainAeOuter = (uint32_t)(uintptr_t)mem;
-    mem = (void *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(612);   /* private_vmalloc(size) */
-    *(uint32_t *)&aeShowPar = (uint32_t)(uintptr_t)mem;
-    memset((void *)(uintptr_t)*(uint32_t *)&stMainAeOuter, 0, 4);
-    memcpy((void *)(uintptr_t)*(uint32_t *)&stMainAeInter, stMainAeInterOri, 17772); /* OEM seeds from .data+0x5d3c, not .data base */
-    memset((void *)(uintptr_t)*(uint32_t *)&aeShowPar, 0, 612);
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_params_transmit)((uintptr_t)&pstMainAeOri, 0);
-    /* sensor size into the AE context (word at offset 60 -> u16 width, height) */
-    *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)&pstMainAeOri + 60) + 0) = width;
-    *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)&pstMainAeOri + 60) + 2) = height;
-    /* 0x24000c0 = GFP flags of the OEM kmalloc calls */
-    mem = (void *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(10864, 0x2400000 + 192);
-    *(uint32_t *)&fliker_info = (uint32_t)(uintptr_t)mem;
-    memset(mem, 0, 10864);
-    mem = (void *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(16, 0x2400000 | 192);
-    *(uint32_t *)&fliker_para = (uint32_t)(uintptr_t)mem;
-    ((uint32_t *)mem)[3] = 5;
-    ((uint32_t *)mem)[2] = 14;
-    ((uint32_t *)mem)[0] = 30;
-    ((uint32_t *)mem)[1] = 30;
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_params_refresh)(&pstMainAeOri, 0, (*(uint32_t *)((char *)((char *)&tparamsN))) + 128);
-    /* #agg54: OEM tisp_ae_main_init copies tisp_par_info+0 (152 bytes) to sp+436 and sensor_ctrl_main+4 (420 bytes)
-     * to sp+16 byte by byte (lbu/sb loop, addiu v0,v0,1; SDK 1.3.1). Both copies are write-only stack scratch.
-     * The lift kept v0 as uintptr_t *, so the counter stepped by 4 and only every 4th byte was copied. */
-    memcpy(local_1b4, (const uint8_t *)&tisp_par_info + 0, sizeof(local_1b4));
-    memcpy(local_10, (const uint8_t *)&sensor_ctrl_main + 4, sizeof(local_10));
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK c1 sensor_inform\n");
-    tisp_ae_sensor_inform(0, (uintptr_t)&pstMainAeOri, (uintptr_t)&tisp_ae_main_ctrls);
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK c2 deflicker_expt\n");
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_deflicker_expt)(0, &pstMainAeOri);
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK c3 init_par_calc\n");
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_init_par_calc)(0, &pstMainAeOri);
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK c4 par_calc\n");
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_par_calc)(0, &pstMainAeOri);
-    {   /* T40-AE-EVLIST-DIAG */
-        const unsigned char *c = (const unsigned char *)&pstMainAeOri;
-        unsigned int k;
-        for (k = 208; k <= 224; k += 4) {
-            const uint32_t *t = (const uint32_t *)(uintptr_t)*(const uint32_t *)(c + k);
-            if (regtrace_is_kernel_ptr((void *)t))
-                if (regtrace_t40_ae_diag) printk(KERN_INFO "tx_isp_t40_recovered: AEEVLIST ctx+%u=%p: %x %x %x %x %x %x %x %x\n", k, (void *)t, t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);
-            else
-                printk(KERN_INFO "tx_isp_t40_recovered: AEEVLIST ctx+%u=%p (not a kernel ptr)\n", k, (void *)t);
-        }
-    }
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK c5 set_hardware_param\n");
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_set_hardware_param)(&pstMainAeOri, 0);
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK c5done\n");
-    v1 = *(uint32_t *)((char *)&pstMainAeOri + 288);
-    v1 = v1 ? ((*(uint8_t *)((char *)v1 + 20)) + 1) : 1;
-    /* T40-LAYOUT: removed byte writes to tx_isp_core_platform_device + 0x189/0x18a (inside the registered
-     * struct device; the OEM tisp_ae_*_init stores nothing here).  They corrupted the device and made the
-     * next unregister/register oops (QEMU: BUG in kfree from dev_set_name on the 2nd insmod). */
-    (void)v1;
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK pre-register (about to system_irq_func_set 4)\n");
+
+    stMainAeInter = t40_vmalloc(T40_AE_INTER_BYTES);
+    stMainAeOuter = t40_vmalloc(T40_AE_OUTER_BYTES);
+    aeShowPar = t40_vmalloc(T40_AE_SHOWPAR_BYTES);
+    memset((void *)(uintptr_t)stMainAeOuter, 0, 4);
+    memcpy((void *)(uintptr_t)stMainAeInter, stMainAeInterOri, T40_AE_INTER_BYTES);
+    memset((void *)(uintptr_t)aeShowPar, 0, T40_AE_SHOWPAR_BYTES);
+    tisp_ae_params_transmit((uintptr_t)ctx, 0);
+    frame_size = (uint16_t *)(uintptr_t)ctx->frame_size;
+    frame_size[0] = width;
+    frame_size = (uint16_t *)(uintptr_t)ctx->frame_size;   /* OEM reads the word again */
+    frame_size[1] = height;
+
+    info = private_kmalloc(T40_FLIKER_INFO_BYTES, GFP_KERNEL);
+    fliker_info = (uintptr_t)info;
+    memset(info, 0, T40_FLIKER_INFO_BYTES);
+    para = private_kmalloc(16, GFP_KERNEL);
+    fliker_para = (uintptr_t)para;
+    para[3] = 5;
+    para[2] = 14;
+    para[0] = 30;
+    para[1] = 30;
+
+    tisp_ae_params_refresh((uintptr_t)ctx, 0, (uint32_t)tparamsN[0] + 128);
+    tisp_ae_sensor_inform(0, (uintptr_t)ctx, (uintptr_t)&tisp_ae_main_ctrls);
+    tisp_deflicker_expt(0, (uintptr_t)ctx);
+    tisp_ae_init_par_calc(0, (uintptr_t)ctx);
+    tisp_ae_par_calc(0, (uintptr_t)ctx);
+    t40_ae_evlist_diag((const uint8_t *)ctx);
+    tisp_ae_set_hardware_param((uintptr_t)ctx, 0);
+
     system_irq_func_set(5, (int32_t)(uintptr_t)&tisp_ae_main_interrupt_hist);
     system_irq_func_set(4, (int32_t)(uintptr_t)&tisp_ae_main_interrupt_static);
-    /* T40-DROP-OEM-AE: the OEM registers tisp_ae_main_process as event 1 here.  The lifted OEM AE was
-     * never usable (oops in tisp_ae_long_tune2) and is removed; exposure is the frame-3A AE (ae_soft_*).
-     * #82: event 1 = the open AE pass on the hardware statistics (OEM tune2 / alloc translations). */
     mutex_lock(&t40_ae_pass_mutex);
     t40_ae_ev_live = true;
     mutex_unlock(&t40_ae_pass_mutex);
     tisp_event_set_cb(0, 1, (int32_t)(uintptr_t)&t40_ae_main_process_open);
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK registered irq_func_cb[4] OK\n");
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(&main_slock);
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(&main_slock_hist);
+    private_spin_lock_init(&main_slock);
+    private_spin_lock_init(&main_slock_hist);
     return 0;
 }
 
