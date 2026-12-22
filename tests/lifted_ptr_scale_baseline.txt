@@ -662,10 +662,6 @@ t41 tisp_lsc_itp var 1 unreach
 t41 tisp_mdns_api_ai_par_push off 2 unreach
 t41 tisp_mdns_api_ai_par_push step 1 unreach
 t41 tisp_msca_Shd_ctrl tailcall 1 dead #189 T41: only called with t41_safe_tuning_events=0 (constant 1 in the shipped build); lost tail call to tisp_msca_cfg_shd_ram
-t41 tisp_msca_ch_curve_write ctr 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_msca_ch_curve_write loop 4 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_msca_ch_curve_write off 6 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_msca_ch_curve_write step 11 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_crop_api ctr 1 unreach
 t41 tisp_msca_crop_api loop 1 unreach
 t41 tisp_msca_crop_api step 1 unreach
