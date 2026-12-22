@@ -1316,7 +1316,8 @@ static uint64_t L_tiziano_ae_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t 
 /*
  * tisp_ae_manual_set (vendor tx-isp-t21.ko 0x2d624; openimp #539, oracle-proven): the manual-exposure record comes
  * by value (words 0-3 in registers, the rest on the caller's frame); words 3 and 13 go to tisp_ae_ctrls and the AE
- * recalculation trigger is cleared.  The register words are stored in the caller's argument slots, as stock.
+ * recalculation trigger is cleared.  The register words are stored in the caller's argument slots, as stock;
+ * v1 still holds word 13 on return (tisp_s_ae_attr hands it on).
  */
 static uint64_t L_tisp_ae_manual_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
@@ -1330,7 +1331,7 @@ static uint64_t L_tisp_ae_manual_set(uint32_t p0, uint32_t p1, uint32_t p2, uint
 	rec[1] = p1;
 	rec[2] = p2;
 	rec[3] = p3;
-	return 0;
+	return (uint64_t)rec[13] << 32;	/* v0 = 0; v1 keeps record word 13 (stock lw v1, 52(sp)) */
 }
 
 /*

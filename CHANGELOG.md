@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T21 tisp_ae_manual_set keeps the stock v1 (openimp #539)
+
+- The readable `tisp_ae_manual_set` returned v1 = 0; stock (tx-isp-t21.ko 0x2d624 `lw v1, 52(sp)`) leaves record
+  word 13 in v1, which `tisp_s_ae_attr` hands on.  Restored, `t21_trc_539_check` is vendor-equal again
+  (5500 cases, 0 mismatches, 11 mutants killed; it had 100 `aeattr` mismatches with the two de-lift ranges combined).
+
 ## 2026-12-22: T21 de-lift oracle tests cut the readable helper signatures (openimp #539)
 
 - `t21_submap_check`, `t21_subsec_check`, `t21_adr_fpga_check` and `t21_awb_ctdet_check` cut
