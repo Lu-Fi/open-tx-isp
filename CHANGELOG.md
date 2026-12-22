@@ -45,6 +45,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   faults, the instruction cap, NOP stubs on module functions) on both paths: same v0 / v1 / writes / insns / stop,
   module data and relocated image (on a CPU exception Unicorn loses the PC, there insns may also count the rest of
   that block); 6/6 fast-path mutants fail it.
+## 2026-12-22: T40 LSC and gamma LUT streamers: stock bodies readable, LSC body restored with the right lock (openimp #1703, #539)
+
+- `tisp_lsc_real_write_lut` (stock tx-isp-t40.ko b311092b 0x37288) has its stock body again, as readable C. The entry
+  below removed the lifted body as unreachable, but it does run: `tisp_hardware_reg_refresh` calls the function only
+  with `isr_oem_hw_refresh=1`, the function tests the parameter again, and when the parameter is cleared between the
+  two tests the stock body streams the table (without the body that window ran the C writer: a behaviour change).
+  Fixed on the way: the lifted body took its spin lock at `&isp_memopt + 4 * bank` (lock words written into the
+  module parameter); the stock code takes `lsc_ram_lock[bank]` (0x372e0), ours `t40_writer_lsc_lock0/1`.
+- `tisp_gamma_real_write_lut` (0x484f0) is readable C; its lifted body was vendor-equal already.
+- Proof: `t40_wlut_539_oracle` (Unicorn; stock vs new and lifted vs new code, register writes, locks and counters:
+  300 cases, 0 mismatches, all 207 stock instructions executed; 14 source mutants die). Oracle-proven, not
+  bit-exact. Host proof only: the path needs the bring-up parameter and a write to it inside one interrupt.
+
 ## 2026-12-22: T40 tisp_hardware_reg_refresh and csi_core_ops_init readable, unreachable LSC writer copy removed (openimp #539)
 
 - `tisp_hardware_reg_refresh` (stock tx-isp-t40.ko b311092b 0x202fc; LUT handshake at frame done, runs only with

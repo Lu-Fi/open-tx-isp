@@ -250,4 +250,3 @@ lce_compress_data	0x4d030	14	dead-1221	dead in every variant, no class-b vendor 
 tiziano_adr_hardpars_ctl	0x53d68	98	dead-1221	dead in every variant, no class-b vendor caller
 isp_info_show_isra_4	0x76df4	937	dead-1222	dead in every variant; only caller isp_core_debug_show; /proc/jz/isp/isp-m0 is t40_isp_status_show (#1218)
 isp_core_debug_show	0x77ce4	65	dead-1222	class b decided "replaced" (#1384: dump_isp_info_open uses t40_isp_status_show), dead in every variant
-tisp_lsc_real_write_lut (lifted body)	0x372a4	122	dead-1222	no caller with isr_oem_hw_refresh=0; with 1 the function returns through t40_writer_lsc_write (function kept as that call)

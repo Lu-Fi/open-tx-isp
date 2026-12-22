@@ -1104,3 +1104,8 @@ stream runs.
   new code: 0 mismatches). The lifted body of `tisp_lsc_real_write_lut` is removed (122 lines): its only caller
   `tisp_hardware_reg_refresh` runs only with `isr_oem_hw_refresh=1`, and then the function always returned through
   `t40_writer_lsc_write`; the helper `t40_lsc_real_base` went with it.
+- 2026-12-22, openimp #1703: that removal is taken back. `tisp_lsc_real_write_lut` (stock b311092b 0x37288) keeps the
+  stock body for `isr_oem_hw_refresh=0` (it runs when the parameter is cleared between the ISR test and the function's
+  own test), now readable and with the stock lock `lsc_ram_lock[bank]` (ours `t40_writer_lsc_lock0/1`; the lift locked
+  `&isp_memopt + 4 * bank`). `tisp_gamma_real_write_lut` (0x484f0) is readable C, vendor-equal before and after.
+  Oracle `t40_wlut_539_oracle` (stock vs new, lifted vs new: 0 mismatches).
