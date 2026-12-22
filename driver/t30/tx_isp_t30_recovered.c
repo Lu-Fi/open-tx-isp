@@ -848,10 +848,18 @@ static int32_t *num_all_ptr = &num_all;
  * preempt count went to a static, wait entries got a NULL task and every
  * access_ok() passed for kernel pointers.
  */
+/* An if chain over one value stays a compare chain like the OEM code (GCC >= 11 would build a jump table in .rodata). */
+#define T30_COMPARE_CHAIN	__attribute__((optimize("no-jump-tables")))
 #define T30_GP_TASK()		((uintptr_t)current_thread_info()->task)
 #define T30_GP_FLAGS()		(current_thread_info()->flags)
 #define T30_GP_PREEMPT()	(current_thread_info()->preempt_count)
 #define T30_GP_ADDR_LIMIT()	((uintptr_t)current_thread_info()->addr_limit.seg)
+/* OEM spin_lock_irqsave / spin_unlock_irqrestore as this UP preempt kernel inlines them */
+#define T30_GP_LOCK_IRQSAVE(flags) \
+	do { (flags) = arch_local_irq_save(); T30_GP_PREEMPT() += 1; } while (0)
+#define T30_GP_UNLOCK_IRQRESTORE(flags) \
+	do { arch_local_irq_restore(flags); T30_GP_PREEMPT() -= 1; } while (0)
+#define T30_GP_NEED_RESCHED()	(T30_GP_FLAGS() & 4)
 typedef char t30_gp_layout_check[(offsetof(struct thread_info, task) == 0 &&
 	offsetof(struct thread_info, flags) == 8 &&
 	offsetof(struct thread_info, preempt_count) == 20 &&
@@ -7307,39 +7315,45 @@ int32_t isp_core_tunning_release(uint32_t a0, uintptr_t a1);
 int32_t init_module(void);
 
 /* WHOLE_DRIVER_RELOCATED_DATA_PATCHES */
+/*
+ * One relocation of the OEM .data image: the pointer word at byte OFF of OBJ points to TARGET (strings, drivers,
+ * platform devices, ops tables).  The recovered data objects are plain byte images, so the module fills the
+ * words at load time.
+ */
+#define T30_RELOC(obj, off, target)	(*(const void **)((char *)(obj) + (off)) = (const void *)(target))
 static void regtrace_patch_relocated_data(void)
 {
-    *(const void **)((char *)CSWTCH_237 + 0x0) = (const void *)"RGGB";
-    *(const void **)((char *)CSWTCH_237 + 0x4) = (const void *)"GRBG";
-    *(const void **)((char *)CSWTCH_237 + 0x8) = (const void *)"GBRB";
-    *(const void **)((char *)CSWTCH_237 + 0xc) = (const void *)"BGGR";
-    *(const void **)((char *)log_level + 0x4) = (const void *)"EMERG";
-    *(const void **)((char *)log_level + 0x8) = (const void *)"ALERT";
-    *(const void **)((char *)log_level + 0xc) = (const void *)"CRIT";
-    *(const void **)((char *)log_level + 0x10) = (const void *)"ERR";
-    *(const void **)((char *)log_level + 0x14) = (const void *)"WARNING";
-    *(const void **)((char *)log_level + 0x18) = (const void *)"NOTICE";
-    *(const void **)((char *)log_level + 0x1c) = (const void *)"INFO";
-    *(const void **)((char *)log_level + 0x20) = (const void *)"DEBUG";
-    *(const void **)((char *)isp_drivers + 0x0) = (const void *)&tx_isp_vin_driver;
-    *(const void **)((char *)isp_drivers + 0x4) = (const void *)&tx_isp_csi_driver;
-    *(const void **)((char *)isp_drivers + 0x8) = (const void *)&tx_isp_vic_driver;
-    *(const void **)((char *)isp_drivers + 0xc) = (const void *)&tx_isp_core_driver;
-    *(const void **)((char *)isp_drivers + 0x10) = (const void *)&tx_isp_ldc_driver;
-    *(const void **)((char *)isp_drivers + 0x14) = (const void *)&tx_isp_ncu_driver;
-    *(const void **)((char *)isp_drivers + 0x18) = (const void *)&tx_isp_mscaler_driver;
-    *(const void **)((char *)isp_drivers + 0x1c) = (const void *)&tx_isp_fs_driver;
-    *(const void **)((char *)configs + 0x0) = (const void *)&link1;
-    *(const void **)((char *)configs + 0x8) = (const void *)&link2;
-    *(const void **)((char *)configs + 0x10) = (const void *)&link3;
-    *(const void **)((char *)tx_isp_devices + 0x0) = (const void *)&tx_isp_core_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x4) = (const void *)&tx_isp_vic_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x8) = (const void *)&tx_isp_csi_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0xc) = (const void *)&tx_isp_vin_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x10) = (const void *)&tx_isp_ldc_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x14) = (const void *)&tx_isp_ncu_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x18) = (const void *)&tx_isp_ms_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x1c) = (const void *)&tx_isp_fs_platform_device;
+	T30_RELOC(CSWTCH_237, 0x0, "RGGB");
+	T30_RELOC(CSWTCH_237, 0x4, "GRBG");
+	T30_RELOC(CSWTCH_237, 0x8, "GBRB");
+	T30_RELOC(CSWTCH_237, 0xc, "BGGR");
+	T30_RELOC(log_level, 0x4, "EMERG");
+	T30_RELOC(log_level, 0x8, "ALERT");
+	T30_RELOC(log_level, 0xc, "CRIT");
+	T30_RELOC(log_level, 0x10, "ERR");
+	T30_RELOC(log_level, 0x14, "WARNING");
+	T30_RELOC(log_level, 0x18, "NOTICE");
+	T30_RELOC(log_level, 0x1c, "INFO");
+	T30_RELOC(log_level, 0x20, "DEBUG");
+	T30_RELOC(isp_drivers, 0x0, &tx_isp_vin_driver);
+	T30_RELOC(isp_drivers, 0x4, &tx_isp_csi_driver);
+	T30_RELOC(isp_drivers, 0x8, &tx_isp_vic_driver);
+	T30_RELOC(isp_drivers, 0xc, &tx_isp_core_driver);
+	T30_RELOC(isp_drivers, 0x10, &tx_isp_ldc_driver);
+	T30_RELOC(isp_drivers, 0x14, &tx_isp_ncu_driver);
+	T30_RELOC(isp_drivers, 0x18, &tx_isp_mscaler_driver);
+	T30_RELOC(isp_drivers, 0x1c, &tx_isp_fs_driver);
+	T30_RELOC(configs, 0x0, &link1);
+	T30_RELOC(configs, 0x8, &link2);
+	T30_RELOC(configs, 0x10, &link3);
+	T30_RELOC(tx_isp_devices, 0x0, &tx_isp_core_platform_device);
+	T30_RELOC(tx_isp_devices, 0x4, &tx_isp_vic_platform_device);
+	T30_RELOC(tx_isp_devices, 0x8, &tx_isp_csi_platform_device);
+	T30_RELOC(tx_isp_devices, 0xc, &tx_isp_vin_platform_device);
+	T30_RELOC(tx_isp_devices, 0x10, &tx_isp_ldc_platform_device);
+	T30_RELOC(tx_isp_devices, 0x14, &tx_isp_ncu_platform_device);
+	T30_RELOC(tx_isp_devices, 0x18, &tx_isp_ms_platform_device);
+	T30_RELOC(tx_isp_devices, 0x1c, &tx_isp_fs_platform_device);
 
     /* Restore the exact T30 platform.c bus topology omitted by the export. */
     tx_isp_platform_device.name = "tx-isp";
@@ -7431,296 +7445,296 @@ static void regtrace_patch_relocated_data(void)
     tx_isp_fs_driver.driver.name = "isp-fs";
     tx_isp_fs_driver.driver.owner = THIS_MODULE;
 
-    *(const void **)((char *)tx_isp_subdev_framesource + 0x10) = (const void *)&tx_isp_fs_pads;
-    *(const void **)((char *)tx_isp_subdev_ms + 0x8) = (const void *)&isp_ms_clk_info;
-    *(const void **)((char *)tx_isp_subdev_ms + 0x10) = (const void *)&tx_isp_ms_pads;
-    *(const void **)((char *)isp_ms_clk_info + 0x0) = (const void *)"mscaler";
-    *(const void **)((char *)tx_isp_ms_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_ms_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)tx_isp_subdev_ncu + 0x8) = (const void *)&isp_ncu_clk_info;
-    *(const void **)((char *)tx_isp_subdev_ncu + 0x10) = (const void *)&tx_isp_ncu_pads;
-    *(const void **)((char *)isp_ncu_clk_info + 0x0) = (const void *)"ncu";
-    *(const void **)((char *)tx_isp_ncu_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_ncu_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)tx_isp_subdev_ldc + 0x8) = (const void *)&isp_ldc_clk_info;
-    *(const void **)((char *)tx_isp_subdev_ldc + 0x10) = (const void *)&tx_isp_ldc_pads;
-    *(const void **)((char *)isp_ldc_clk_info + 0x0) = (const void *)"ldc";
-    *(const void **)((char *)isp_ldc_clk_info + 0x8) = (const void *)"ahb1";
-    *(const void **)((char *)tx_isp_ldc_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_ldc_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)tx_isp_subdev_ispcore + 0x8) = (const void *)&isp_core_clk_info;
-    *(const void **)((char *)tx_isp_subdev_ispcore + 0x10) = (const void *)&tx_isp_core_pads;
-    *(const void **)((char *)isp_core_clk_info + 0x0) = (const void *)"cgu_isp";
-    *(const void **)((char *)isp_core_clk_info + 0x8) = (const void *)"isp";
-    *(const void **)((char *)tx_isp_core_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_core_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)tx_isp_vic_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_widget_csi + 0x8) = (const void *)&isp_csi_clk_info;
-    *(const void **)((char *)isp_csi_clk_info + 0x0) = (const void *)"csi";
-    *(const void **)((char *)tx_isp_csi_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)vic_subdev_ops + 0x0) = (const void *)&vic_core_ops;
-    *(const void **)((char *)vic_subdev_ops + 0x4) = (const void *)&vic_video_ops;
-    *(const void **)((char *)vic_subdev_ops + 0xc) = (const void *)&vic_sensor_ops;
-    *(const void **)((char *)vic_subdev_ops + 0x10) = (const void *)&vic_subdev_internal_ops;
-    *(const void **)((char *)vic_subdev_internal_ops + 0x0) = (const void *)&tx_isp_vic_activate_subdev;
-    *(const void **)((char *)vic_subdev_internal_ops + 0x4) = (const void *)&tx_isp_vic_slake_subdev;
-    *(const void **)((char *)vic_sensor_ops + 0x4) = (const void *)&vic_sensor_ops_sync_sensor_attr;
-    *(const void **)((char *)vic_sensor_ops + 0x8) = (const void *)&vic_sensor_ops_ioctl;
-    *(const void **)((char *)vic_video_ops + 0x0) = (const void *)&vic_core_s_stream;
-    *(const void **)((char *)vic_core_ops + 0x4) = (const void *)&vic_core_ops_init;
-    *(const void **)((char *)vic_core_ops + 0x14) = (const void *)&vic_core_ops_ioctl;
-    *(const void **)((char *)vic_core_ops + 0x18) = (const void *)&isp_vic_interrupt_service_routine;
-    *(const void **)((char *)vin_subdev_ops + 0x0) = (const void *)&vin_subdev_core_ops;
-    *(const void **)((char *)vin_subdev_ops + 0x4) = (const void *)&vin_subdev_video_ops;
-    *(const void **)((char *)vin_subdev_ops + 0xc) = (const void *)&vin_subdev_sensor_ops;
-    *(const void **)((char *)vin_subdev_ops + 0x10) = (const void *)&vin_subdev_internal_ops;
-    *(const void **)((char *)vin_subdev_sensor_ops + 0x0) = (const void *)&subdev_sensor_ops_release_all_sensor;
-    *(const void **)((char *)vin_subdev_sensor_ops + 0x8) = (const void *)&subdev_sensor_ops_ioctl;
-    *(const void **)((char *)vin_subdev_video_ops + 0x0) = (const void *)&vin_s_stream;
-    *(const void **)((char *)vin_subdev_core_ops + 0x4) = (const void *)&tx_isp_vin_init;
-    *(const void **)((char *)vin_subdev_core_ops + 0x8) = (const void *)&tx_isp_vin_reset;
-    *(const void **)((char *)vin_subdev_core_ops + 0x14) = (const void *)&vin_vic_core_ops_ioctl;
-    *(const void **)((char *)vin_subdev_internal_ops + 0x0) = (const void *)&tx_isp_vin_activate_subdev;
-    *(const void **)((char *)vin_subdev_internal_ops + 0x4) = (const void *)&tx_isp_vin_slake_subdev;
-    *(const void **)((char *)csi_subdev_ops + 0x0) = (const void *)&csi_core_ops;
-    *(const void **)((char *)csi_subdev_ops + 0x4) = (const void *)&csi_video_ops;
-    *(const void **)((char *)csi_subdev_ops + 0xc) = (const void *)&csi_sensor_ops;
-    *(const void **)((char *)csi_subdev_ops + 0x10) = (const void *)&csi_subdev_internal_ops;
-    *(const void **)((char *)csi_sensor_ops + 0x4) = (const void *)&csi_sensor_ops_sync_sensor_attr;
-    *(const void **)((char *)csi_sensor_ops + 0x8) = (const void *)&csi_sensor_ops_ioctl;
-    *(const void **)((char *)csi_video_ops + 0x0) = (const void *)&csi_video_s_stream;
-    *(const void **)((char *)csi_core_ops + 0x4) = (const void *)&csi_core_ops_init;
-    *(const void **)((char *)csi_subdev_internal_ops + 0x0) = (const void *)&tx_isp_csi_activate_subdev;
-    *(const void **)((char *)csi_subdev_internal_ops + 0x4) = (const void *)&tx_isp_csi_slake_subdev;
-    *(const void **)((char *)frame_done_wq + 0x0) = (const void *)&frame_done_wq;
-    *(const void **)((char *)frame_done_wq + 0x4) = (const void *)&frame_done_wq;
-    *(const void **)((char *)core_subdev_ops + 0x0) = (const void *)&ispcore_subdev_core_ops;
-    *(const void **)((char *)core_subdev_ops + 0x4) = (const void *)&ispcore_subdev_video_ops;
-    *(const void **)((char *)core_subdev_ops + 0xc) = (const void *)&ispcore_sensor_ops;
-    *(const void **)((char *)core_subdev_ops + 0x10) = (const void *)&ispcore_internal_ops;
-    *(const void **)((char *)ispcore_internal_ops + 0x0) = (const void *)&ispcore_activate_module;
-    *(const void **)((char *)ispcore_internal_ops + 0x4) = (const void *)&ispcore_slake_module;
-    *(const void **)((char *)ispcore_subdev_video_ops + 0x0) = (const void *)&ispcore_video_s_stream;
-    *(const void **)((char *)ispcore_subdev_video_ops + 0x8) = (const void *)&ispcore_link_setup;
-    *(const void **)((char *)ispcore_sensor_ops + 0x0) = (const void *)&ispcore_sensor_ops_release_all_sensor;
-    *(const void **)((char *)ispcore_sensor_ops + 0x4) = (const void *)&ispcore_sync_sensor_attr;
-    *(const void **)((char *)ispcore_sensor_ops + 0x8) = (const void *)&ispcore_sensor_ops_ioctl;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x4) = (const void *)&ispcore_core_ops_init;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x14) = (const void *)&ispcore_core_ops_ioctl;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x18) = (const void *)&ispcore_interrupt_service_routine;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x1c) = (const void *)&ispcore_irq_thread_handle;
-    *(const void **)((char *)calibration_rgb2yuv_conversion + 0x0) = (const void *)&_calibration_rgb2yuv_conversion;
-    *(const void **)((char *)calibration_iridix_strength_table + 0x0) = (const void *)&_calibration_iridix_strength_table;
-    *(const void **)((char *)calibration_ae_balanced_wdr + 0x0) = (const void *)&_calibration_ae_balanced_wdr;
-    *(const void **)((char *)calibration_ae_balanced_linear + 0x0) = (const void *)&_calibration_ae_balanced_linear;
-    *(const void **)((char *)calibration_flash_bg + 0x0) = (const void *)&_calibration_flash_bg;
-    *(const void **)((char *)calibration_flash_rg + 0x0) = (const void *)&_calibration_flash_rg;
-    *(const void **)((char *)calibration_ccm_one_gain_threshold + 0x0) = (const void *)&_calibration_ccm_one_gain_threshold;
-    *(const void **)((char *)calibration_temper_strength + 0x0) = (const void *)&_calibration_temper_strength;
-    *(const void **)((char *)calibration_saturation_strength_fs_hdr + 0x0) = (const void *)&_calibration_saturation_strength_fs_hdr;
-    *(const void **)((char *)calibration_saturation_strength_linear + 0x0) = (const void *)&_calibration_saturation_strength_linear;
-    *(const void **)((char *)calibration_mesh_shading_strength + 0x0) = (const void *)&_calibration_mesh_shading_strength;
-    *(const void **)((char *)calibration_demosaic_np_offset_fs_hdr + 0x0) = (const void *)&_calibration_demosaic_np_offset_fs_hdr;
-    *(const void **)((char *)calibration_demosaic_np_offset_linear + 0x0) = (const void *)&_calibration_demosaic_np_offset_linear;
-    *(const void **)((char *)calibration_sharpen_ds2_hdr + 0x0) = (const void *)&_calibration_sharpen_ds2_hdr;
-    *(const void **)((char *)calibration_sharpen_ds2_linear + 0x0) = (const void *)&_calibration_sharpen_ds2_linear;
-    *(const void **)((char *)calibration_sharpen_ds1_hdr + 0x0) = (const void *)&_calibration_sharpen_ds1_hdr;
-    *(const void **)((char *)calibration_sharpen_ds1_linear + 0x0) = (const void *)&_calibration_sharpen_ds1_linear;
-    *(const void **)((char *)calibration_sharpen_fr_hdr + 0x0) = (const void *)&_calibration_sharpen_fr_hdr;
-    *(const void **)((char *)calibration_sharpen_fr_linear + 0x0) = (const void *)&_calibration_sharpen_fr_linear;
-    *(const void **)((char *)calibration_sharp_alt_ud_fs_hdr + 0x0) = (const void *)&_calibration_sharp_alt_ud_fs_hdr;
-    *(const void **)((char *)calibration_sharp_alt_ud_linear + 0x0) = (const void *)&_calibration_sharp_alt_ud_linear;
-    *(const void **)((char *)calibration_sharp_alt_d_fs_hdr + 0x0) = (const void *)&_calibration_sharp_alt_d_fs_hdr;
-    *(const void **)((char *)calibration_sharp_alt_d_linear + 0x0) = (const void *)&_calibration_sharp_alt_d_linear;
-    *(const void **)((char *)calibration_sinter_thresh4_fs_hdr + 0x0) = (const void *)&_calibration_sinter_thresh4_fs_hdr;
-    *(const void **)((char *)calibration_sinter_thresh4_linear + 0x0) = (const void *)&_calibration_sinter_thresh4_linear;
-    *(const void **)((char *)calibration_sinter_thresh1_fs_hdr + 0x0) = (const void *)&_calibration_sinter_thresh1_fs_hdr;
-    *(const void **)((char *)calibration_sinter_thresh1_linear + 0x0) = (const void *)&_calibration_sinter_thresh1_linear;
-    *(const void **)((char *)calibration_sinter_strength1_fs_hdr + 0x0) = (const void *)&_calibration_sinter_strength1_fs_hdr;
-    *(const void **)((char *)calibration_sinter_strength1_linear + 0x0) = (const void *)&_calibration_sinter_strength1_linear;
-    *(const void **)((char *)calibration_sinter_strength_fs_hdr + 0x0) = (const void *)&_calibration_sinter_strength_fs_hdr;
-    *(const void **)((char *)calibration_sinter_strength_linear + 0x0) = (const void *)&_calibration_sinter_strength_linear;
-    *(const void **)((char *)calibration_ae_exposure_correction + 0x0) = (const void *)&_calibration_ae_exposure_correction;
-    *(const void **)((char *)calibration_ae_correction_fs_hdr + 0x0) = (const void *)&_calibration_ae_correction_fs_hdr;
-    *(const void **)((char *)calibration_ae_correction_linear + 0x0) = (const void *)&_calibration_ae_correction_linear;
-    *(const void **)((char *)calibration_iridix_ev_lim_no_str_fs_hdr + 0x0) = (const void *)&_calibration_iridix_ev_lim_no_str_fs_hdr;
-    *(const void **)((char *)calibration_iridix_ev_lim_no_str_linear + 0x0) = (const void *)&_calibration_iridix_ev_lim_no_str_linear;
-    *(const void **)((char *)calibration_iridix_ev_lim_full_str + 0x0) = (const void *)&_calibration_iridix_ev_lim_full_str;
-    *(const void **)((char *)calibration_iridix_min_max_str + 0x0) = (const void *)&_calibration_iridix_min_max_str;
-    *(const void **)((char *)calibration_iridix_gain_max + 0x0) = (const void *)&_calibration_iridix_gain_max;
-    *(const void **)((char *)calibration_iridix_black_prc + 0x0) = (const void *)&_calibration_iridix_black_prc;
-    *(const void **)((char *)calibration_iridix_strength_maximum_wdr + 0x0) = (const void *)&_calibration_iridix_strength_maximum_wdr;
-    *(const void **)((char *)calibration_iridix_strength_maximum_linear + 0x0) = (const void *)&_calibration_iridix_strength_maximum_linear;
-    *(const void **)((char *)calibration_exposure_avg_coef + 0x0) = (const void *)&_calibration_ae_exposure_avg_coef;
-    *(const void **)((char *)calibration_iridix_avg_coef + 0x0) = (const void *)&_calibration_iridix_avg_coef;
-    *(const void **)((char *)calibration_awb_avg_coef + 0x0) = (const void *)&_calibration_awb_avg_coef;
-    *(const void **)((char *)calibration_exp_ratio_table + 0x0) = (const void *)&_calibration_exp_ratio_table;
-    *(const void **)((char *)calibration_af_window_resize_table + 0x0) = (const void *)&_calibration_af_window_resize_table;
-    *(const void **)((char *)calibration_af_max_table + 0x0) = (const void *)&_calibration_af_max_table;
-    *(const void **)((char *)calibration_af_min_table + 0x0) = (const void *)&_calibration_af_min_table;
-    *(const void **)((char *)calibration_cnr_uv_delta12_slope + 0x0) = (const void *)&_calibration_cnr_uv_delta12_slope;
-    *(const void **)((char *)calibration_evtolux_probability_enable + 0x0) = (const void *)&_calibration_evtolux_probability_enable;
-    *(const void **)((char *)calibration_np_lut_mean + 0x0) = (const void *)&_calibration_np_lut_mean;
-    *(const void **)((char *)calibration_stitching_error_thresh + 0x0) = (const void *)&_calibration_stitching_error_thresh;
-    *(const void **)((char *)calibration_dp_threshold_fs_hdr + 0x0) = (const void *)&_calibration_dp_threshold_fs_hdr;
-    *(const void **)((char *)calibration_dp_threshold_linear + 0x0) = (const void *)&_calibration_dp_threshold_linear;
-    *(const void **)((char *)calibration_dp_slope_fs_hdr + 0x0) = (const void *)&_calibration_dp_slope_fs_hdr;
-    *(const void **)((char *)calibration_dp_slope_linear + 0x0) = (const void *)&_calibration_dp_slope_linear;
-    *(const void **)((char *)calibration_iridix_asymmetry + 0x0) = (const void *)&_calibration_iridix_asymmetry;
-    *(const void **)((char *)calibration_iridix_rec709torgb + 0x0) = (const void *)&_calibration_iridix_rec709torgb;
-    *(const void **)((char *)calibration_iridix_rgb2rec709 + 0x0) = (const void *)&_calibration_iridix_rgb2rec709;
-    *(const void **)((char *)calibration_gamma_fs_hdr + 0x0) = (const void *)&_calibration_gamma_fs_hdr;
-    *(const void **)((char *)calibration_gamma_linear + 0x0) = (const void *)&_calibration_gamma_linear;
-    *(const void **)((char *)calibration_black_level_b_fs_hdr + 0x0) = (const void *)&_calibration_black_level_b_fs_hdr;
-    *(const void **)((char *)calibration_black_level_gb_fs_hdr + 0x0) = (const void *)&_calibration_black_level_gb_fs_hdr;
-    *(const void **)((char *)calibration_black_level_gr_fs_hdr + 0x0) = (const void *)&_calibration_black_level_gr_fs_hdr;
-    *(const void **)((char *)calibration_black_level_r_fs_hdr + 0x0) = (const void *)&_calibration_black_level_r_fs_hdr;
-    *(const void **)((char *)calibration_gamma_fe_1_fs_hdr + 0x0) = (const void *)&_calibration_gamma_fe_1_fs_hdr;
-    *(const void **)((char *)calibration_gamma_fe_0_fs_hdr + 0x0) = (const void *)&_calibration_gamma_fe_0_fs_hdr;
-    *(const void **)((char *)calibration_demosaic_fs_hdr + 0x0) = (const void *)&_calibration_demosaic_fs_hdr;
-    *(const void **)((char *)calibration_noise_profile_fs_hdr + 0x0) = (const void *)&_calibration_noise_profile_fs_hdr;
-    *(const void **)((char *)calibration_demosaic_linear + 0x0) = (const void *)&_calibration_demosaic_linear;
-    *(const void **)((char *)calibration_noise_profile_linear + 0x0) = (const void *)&_calibration_noise_profile_linear;
-    *(const void **)((char *)calibration_awb_warming_ls_d50 + 0x0) = (const void *)&_calibration_awb_warming_ls_d50;
-    *(const void **)((char *)calibration_awb_warming_ls_d40 + 0x0) = (const void *)&_calibration_awb_warming_ls_d40;
-    *(const void **)((char *)calibration_awb_warming_ls_a + 0x0) = (const void *)&_calibration_awb_warming_ls_a;
-    *(const void **)((char *)calibration_shading_ls_d65_b_wdr + 0x0) = (const void *)&_calibration_shading_ls_d65_b_wdr;
-    *(const void **)((char *)calibration_shading_ls_d65_g_wdr + 0x0) = (const void *)&_calibration_shading_ls_d65_g_wdr;
-    *(const void **)((char *)calibration_shading_ls_d65_r_wdr + 0x0) = (const void *)&_calibration_shading_ls_d65_r_wdr;
-    *(const void **)((char *)calibration_shading_ls_tl84_b_wdr + 0x0) = (const void *)&_calibration_shading_ls_tl84_b_wdr;
-    *(const void **)((char *)calibration_shading_ls_tl84_g_wdr + 0x0) = (const void *)&_calibration_shading_ls_tl84_g_wdr;
-    *(const void **)((char *)calibration_shading_ls_tl84_r_wdr + 0x0) = (const void *)&_calibration_shading_ls_tl84_r_wdr;
-    *(const void **)((char *)calibration_shading_ls_a_b_wdr + 0x0) = (const void *)&_calibration_shading_ls_a_b_wdr;
-    *(const void **)((char *)calibration_shading_ls_a_g_wdr + 0x0) = (const void *)&_calibration_shading_ls_a_g_wdr;
-    *(const void **)((char *)calibration_shading_ls_a_r_wdr + 0x0) = (const void *)&_calibration_shading_ls_a_r_wdr;
-    *(const void **)((char *)calibration_shading_ls_d65_b + 0x0) = (const void *)&_calibration_shading_ls_d65_b;
-    *(const void **)((char *)calibration_shading_ls_d65_g + 0x0) = (const void *)&_calibration_shading_ls_d65_g;
-    *(const void **)((char *)calibration_shading_ls_d65_r + 0x0) = (const void *)&_calibration_shading_ls_d65_r;
-    *(const void **)((char *)calibration_shading_ls_tl84_b + 0x0) = (const void *)&_calibration_shading_ls_tl84_b;
-    *(const void **)((char *)calibration_shading_ls_tl84_g + 0x0) = (const void *)&_calibration_shading_ls_tl84_g;
-    *(const void **)((char *)calibration_shading_ls_tl84_r + 0x0) = (const void *)&_calibration_shading_ls_tl84_r;
-    *(const void **)((char *)calibration_shading_ls_a_b + 0x0) = (const void *)&_calibration_shading_ls_a_b;
-    *(const void **)((char *)calibration_shading_ls_a_g + 0x0) = (const void *)&_calibration_shading_ls_a_g;
-    *(const void **)((char *)calibration_shading_ls_a_r + 0x0) = (const void *)&_calibration_shading_ls_a_r;
-    *(const void **)((char *)calibration_mt_absolute_ls_d50_ccm_hdr + 0x0) = (const void *)&_calibration_mt_absolute_ls_d50_ccm_hdr;
-    *(const void **)((char *)calibration_mt_absolute_ls_d40_ccm_hdr + 0x0) = (const void *)&_calibration_mt_absolute_ls_d40_ccm_hdr;
-    *(const void **)((char *)calibration_mt_absolute_ls_a_ccm_hdr + 0x0) = (const void *)&_calibration_mt_absolute_ls_a_ccm_hdr;
-    *(const void **)((char *)calibration_mt_absolute_ls_d50_ccm_linear + 0x0) = (const void *)&_calibration_mt_absolute_ls_d50_ccm_linear;
-    *(const void **)((char *)calibration_mt_absolute_ls_d40_ccm_linear + 0x0) = (const void *)&_calibration_mt_absolute_ls_d40_ccm_linear;
-    *(const void **)((char *)calibration_mt_absolute_ls_a_ccm_linear + 0x0) = (const void *)&_calibration_mt_absolute_ls_a_ccm_linear;
-    *(const void **)((char *)calibration_skin_tone_ccm + 0x0) = (const void *)&_calibration_skin_tone_ccm;
-    *(const void **)((char *)calibration_auto_wb + 0x0) = (const void *)&_calibration_auto_wb;
-    *(const void **)((char *)calibration_static_wb + 0x0) = (const void *)&_calibration_static_wb;
-    *(const void **)((char *)calibration_black_level_b_linear + 0x0) = (const void *)&_calibration_black_level_b_linear;
-    *(const void **)((char *)calibration_black_level_gb_linear + 0x0) = (const void *)&_calibration_black_level_gb_linear;
-    *(const void **)((char *)calibration_black_level_gr_linear + 0x0) = (const void *)&_calibration_black_level_gr_linear;
-    *(const void **)((char *)calibration_black_level_r_linear + 0x0) = (const void *)&_calibration_black_level_r_linear;
-    *(const void **)((char *)calibration_evtolux_lux_lut + 0x0) = (const void *)&_calibration_evtolux_lux_lut;
-    *(const void **)((char *)calibration_evtolux_ev_lut_fs_hdr + 0x0) = (const void *)&_calibration_evtolux_ev_lut_fs_hdr;
-    *(const void **)((char *)calibration_evtolux_ev_lut_linear + 0x0) = (const void *)&_calibration_evtolux_ev_lut_linear;
-    *(const void **)((char *)calibration_ct30pos + 0x0) = (const void *)&_calibration_ct30pos;
-    *(const void **)((char *)calibration_ct40pos + 0x0) = (const void *)&_calibration_ct40pos;
-    *(const void **)((char *)calibration_ct65pos + 0x0) = (const void *)&_calibration_ct65pos;
-    *(const void **)((char *)calibration_color_temp + 0x0) = (const void *)&_calibration_color_temp;
-    *(const void **)((char *)calibration_ct_bg_pos_calc + 0x0) = (const void *)&_calibration_ct_bg_pos_calc;
-    *(const void **)((char *)calibration_ct_rg_pos_calc + 0x0) = (const void *)&_calibration_ct_rg_pos_calc;
-    *(const void **)((char *)calibration_sky_lux_th + 0x0) = (const void *)&_calibration_sky_lux_th;
-    *(const void **)((char *)calibration_wb_strength + 0x0) = (const void *)&_calibration_wb_strength;
-    *(const void **)((char *)calibration_rghigh_lut + 0x0) = (const void *)&_calibration_rghigh_lut;
-    *(const void **)((char *)calibration_rghigh_lut_step + 0x0) = (const void *)&_calibration_rghigh_lut_step;
-    *(const void **)((char *)calibration_rghigh_lut_max + 0x0) = (const void *)&_calibration_rghigh_lut_max;
-    *(const void **)((char *)calibration_rghigh_lut_min + 0x0) = (const void *)&_calibration_rghigh_lut_min;
-    *(const void **)((char *)calibration_rglow_lut + 0x0) = (const void *)&_calibration_rglow_lut;
-    *(const void **)((char *)calibration_rglow_lut_step + 0x0) = (const void *)&_calibration_rglow_lut_step;
-    *(const void **)((char *)calibration_rglow_lut_max + 0x0) = (const void *)&_calibration_rglow_lut_max;
-    *(const void **)((char *)calibration_rglow_lut_min + 0x0) = (const void *)&_calibration_rglow_lut_min;
-    *(const void **)((char *)calibration_luxhigh_lut + 0x0) = (const void *)&_calibration_luxhigh_lut;
-    *(const void **)((char *)calibration_luxhigh_lut_step + 0x0) = (const void *)&_calibration_luxhigh_lut_step;
-    *(const void **)((char *)calibration_luxhigh_lut_max + 0x0) = (const void *)&_calibration_luxhigh_lut_max;
-    *(const void **)((char *)calibration_luxhigh_lut_min + 0x0) = (const void *)&_calibration_luxhigh_lut_min;
-    *(const void **)((char *)calibration_luxlow_lut + 0x0) = (const void *)&_calibration_luxlow_lut;
-    *(const void **)((char *)calibration_luxlow_lut_step + 0x0) = (const void *)&_calibration_luxlow_lut_step;
-    *(const void **)((char *)calibration_luxlow_lut_max + 0x0) = (const void *)&_calibration_luxlow_lut_max;
-    *(const void **)((char *)calibration_luxlow_lut_min + 0x0) = (const void *)&_calibration_luxlow_lut_min;
-    *(const void **)((char *)calibration_mesh_color_temperature + 0x0) = (const void *)&_calibration_mesh_color_temperature;
-    *(const void **)((char *)calibration_mesh_ls_weight + 0x0) = (const void *)&_calibration_mesh_ls_weight;
-    *(const void **)((char *)calibration_mesh_rgbg_weight + 0x0) = (const void *)&_calibration_mesh_rgbg_weight;
-    *(const void **)((char *)calibration_bg_pos + 0x0) = (const void *)&_calibration_bg_pos;
-    *(const void **)((char *)calibration_rg_pos + 0x0) = (const void *)&_calibration_rg_pos;
-    *(const void **)((char *)calibration_light_src + 0x0) = (const void *)&_calibration_light_src;
-    *(const void **)((char *)calibration_defect_pixels + 0x0) = (const void *)&_calibration_defect_pixels;
-    *(const void **)((char *)calibration_black_level_fs + 0x0) = (const void *)&_calibration_black_level_fs;
-    *(const void **)((char *)calibration_awb_scene_presets + 0x0) = (const void *)&_calibration_awb_scene_presets;
+	T30_RELOC(tx_isp_subdev_framesource, 0x10, &tx_isp_fs_pads);
+	T30_RELOC(tx_isp_subdev_ms, 0x8, &isp_ms_clk_info);
+	T30_RELOC(tx_isp_subdev_ms, 0x10, &tx_isp_ms_pads);
+	T30_RELOC(isp_ms_clk_info, 0x0, "mscaler");
+	T30_RELOC(tx_isp_ms_resource, 0x8, "isp-device");
+	T30_RELOC(tx_isp_ms_resource, 0x24, "isp-irq-id");
+	T30_RELOC(tx_isp_subdev_ncu, 0x8, &isp_ncu_clk_info);
+	T30_RELOC(tx_isp_subdev_ncu, 0x10, &tx_isp_ncu_pads);
+	T30_RELOC(isp_ncu_clk_info, 0x0, "ncu");
+	T30_RELOC(tx_isp_ncu_resource, 0x8, "isp-device");
+	T30_RELOC(tx_isp_ncu_resource, 0x24, "isp-irq-id");
+	T30_RELOC(tx_isp_subdev_ldc, 0x8, &isp_ldc_clk_info);
+	T30_RELOC(tx_isp_subdev_ldc, 0x10, &tx_isp_ldc_pads);
+	T30_RELOC(isp_ldc_clk_info, 0x0, "ldc");
+	T30_RELOC(isp_ldc_clk_info, 0x8, "ahb1");
+	T30_RELOC(tx_isp_ldc_resource, 0x8, "isp-device");
+	T30_RELOC(tx_isp_ldc_resource, 0x24, "isp-irq-id");
+	T30_RELOC(tx_isp_subdev_ispcore, 0x8, &isp_core_clk_info);
+	T30_RELOC(tx_isp_subdev_ispcore, 0x10, &tx_isp_core_pads);
+	T30_RELOC(isp_core_clk_info, 0x0, "cgu_isp");
+	T30_RELOC(isp_core_clk_info, 0x8, "isp");
+	T30_RELOC(tx_isp_core_resource, 0x8, "isp-device");
+	T30_RELOC(tx_isp_core_resource, 0x24, "isp-irq-id");
+	T30_RELOC(tx_isp_vic_resource, 0x8, "isp-device");
+	T30_RELOC(tx_isp_widget_csi, 0x8, &isp_csi_clk_info);
+	T30_RELOC(isp_csi_clk_info, 0x0, "csi");
+	T30_RELOC(tx_isp_csi_resource, 0x8, "isp-device");
+	T30_RELOC(vic_subdev_ops, 0x0, &vic_core_ops);
+	T30_RELOC(vic_subdev_ops, 0x4, &vic_video_ops);
+	T30_RELOC(vic_subdev_ops, 0xc, &vic_sensor_ops);
+	T30_RELOC(vic_subdev_ops, 0x10, &vic_subdev_internal_ops);
+	T30_RELOC(vic_subdev_internal_ops, 0x0, &tx_isp_vic_activate_subdev);
+	T30_RELOC(vic_subdev_internal_ops, 0x4, &tx_isp_vic_slake_subdev);
+	T30_RELOC(vic_sensor_ops, 0x4, &vic_sensor_ops_sync_sensor_attr);
+	T30_RELOC(vic_sensor_ops, 0x8, &vic_sensor_ops_ioctl);
+	T30_RELOC(vic_video_ops, 0x0, &vic_core_s_stream);
+	T30_RELOC(vic_core_ops, 0x4, &vic_core_ops_init);
+	T30_RELOC(vic_core_ops, 0x14, &vic_core_ops_ioctl);
+	T30_RELOC(vic_core_ops, 0x18, &isp_vic_interrupt_service_routine);
+	T30_RELOC(vin_subdev_ops, 0x0, &vin_subdev_core_ops);
+	T30_RELOC(vin_subdev_ops, 0x4, &vin_subdev_video_ops);
+	T30_RELOC(vin_subdev_ops, 0xc, &vin_subdev_sensor_ops);
+	T30_RELOC(vin_subdev_ops, 0x10, &vin_subdev_internal_ops);
+	T30_RELOC(vin_subdev_sensor_ops, 0x0, &subdev_sensor_ops_release_all_sensor);
+	T30_RELOC(vin_subdev_sensor_ops, 0x8, &subdev_sensor_ops_ioctl);
+	T30_RELOC(vin_subdev_video_ops, 0x0, &vin_s_stream);
+	T30_RELOC(vin_subdev_core_ops, 0x4, &tx_isp_vin_init);
+	T30_RELOC(vin_subdev_core_ops, 0x8, &tx_isp_vin_reset);
+	T30_RELOC(vin_subdev_core_ops, 0x14, &vin_vic_core_ops_ioctl);
+	T30_RELOC(vin_subdev_internal_ops, 0x0, &tx_isp_vin_activate_subdev);
+	T30_RELOC(vin_subdev_internal_ops, 0x4, &tx_isp_vin_slake_subdev);
+	T30_RELOC(csi_subdev_ops, 0x0, &csi_core_ops);
+	T30_RELOC(csi_subdev_ops, 0x4, &csi_video_ops);
+	T30_RELOC(csi_subdev_ops, 0xc, &csi_sensor_ops);
+	T30_RELOC(csi_subdev_ops, 0x10, &csi_subdev_internal_ops);
+	T30_RELOC(csi_sensor_ops, 0x4, &csi_sensor_ops_sync_sensor_attr);
+	T30_RELOC(csi_sensor_ops, 0x8, &csi_sensor_ops_ioctl);
+	T30_RELOC(csi_video_ops, 0x0, &csi_video_s_stream);
+	T30_RELOC(csi_core_ops, 0x4, &csi_core_ops_init);
+	T30_RELOC(csi_subdev_internal_ops, 0x0, &tx_isp_csi_activate_subdev);
+	T30_RELOC(csi_subdev_internal_ops, 0x4, &tx_isp_csi_slake_subdev);
+	T30_RELOC(frame_done_wq, 0x0, &frame_done_wq);
+	T30_RELOC(frame_done_wq, 0x4, &frame_done_wq);
+	T30_RELOC(core_subdev_ops, 0x0, &ispcore_subdev_core_ops);
+	T30_RELOC(core_subdev_ops, 0x4, &ispcore_subdev_video_ops);
+	T30_RELOC(core_subdev_ops, 0xc, &ispcore_sensor_ops);
+	T30_RELOC(core_subdev_ops, 0x10, &ispcore_internal_ops);
+	T30_RELOC(ispcore_internal_ops, 0x0, &ispcore_activate_module);
+	T30_RELOC(ispcore_internal_ops, 0x4, &ispcore_slake_module);
+	T30_RELOC(ispcore_subdev_video_ops, 0x0, &ispcore_video_s_stream);
+	T30_RELOC(ispcore_subdev_video_ops, 0x8, &ispcore_link_setup);
+	T30_RELOC(ispcore_sensor_ops, 0x0, &ispcore_sensor_ops_release_all_sensor);
+	T30_RELOC(ispcore_sensor_ops, 0x4, &ispcore_sync_sensor_attr);
+	T30_RELOC(ispcore_sensor_ops, 0x8, &ispcore_sensor_ops_ioctl);
+	T30_RELOC(ispcore_subdev_core_ops, 0x4, &ispcore_core_ops_init);
+	T30_RELOC(ispcore_subdev_core_ops, 0x14, &ispcore_core_ops_ioctl);
+	T30_RELOC(ispcore_subdev_core_ops, 0x18, &ispcore_interrupt_service_routine);
+	T30_RELOC(ispcore_subdev_core_ops, 0x1c, &ispcore_irq_thread_handle);
+	T30_RELOC(calibration_rgb2yuv_conversion, 0x0, &_calibration_rgb2yuv_conversion);
+	T30_RELOC(calibration_iridix_strength_table, 0x0, &_calibration_iridix_strength_table);
+	T30_RELOC(calibration_ae_balanced_wdr, 0x0, &_calibration_ae_balanced_wdr);
+	T30_RELOC(calibration_ae_balanced_linear, 0x0, &_calibration_ae_balanced_linear);
+	T30_RELOC(calibration_flash_bg, 0x0, &_calibration_flash_bg);
+	T30_RELOC(calibration_flash_rg, 0x0, &_calibration_flash_rg);
+	T30_RELOC(calibration_ccm_one_gain_threshold, 0x0, &_calibration_ccm_one_gain_threshold);
+	T30_RELOC(calibration_temper_strength, 0x0, &_calibration_temper_strength);
+	T30_RELOC(calibration_saturation_strength_fs_hdr, 0x0, &_calibration_saturation_strength_fs_hdr);
+	T30_RELOC(calibration_saturation_strength_linear, 0x0, &_calibration_saturation_strength_linear);
+	T30_RELOC(calibration_mesh_shading_strength, 0x0, &_calibration_mesh_shading_strength);
+	T30_RELOC(calibration_demosaic_np_offset_fs_hdr, 0x0, &_calibration_demosaic_np_offset_fs_hdr);
+	T30_RELOC(calibration_demosaic_np_offset_linear, 0x0, &_calibration_demosaic_np_offset_linear);
+	T30_RELOC(calibration_sharpen_ds2_hdr, 0x0, &_calibration_sharpen_ds2_hdr);
+	T30_RELOC(calibration_sharpen_ds2_linear, 0x0, &_calibration_sharpen_ds2_linear);
+	T30_RELOC(calibration_sharpen_ds1_hdr, 0x0, &_calibration_sharpen_ds1_hdr);
+	T30_RELOC(calibration_sharpen_ds1_linear, 0x0, &_calibration_sharpen_ds1_linear);
+	T30_RELOC(calibration_sharpen_fr_hdr, 0x0, &_calibration_sharpen_fr_hdr);
+	T30_RELOC(calibration_sharpen_fr_linear, 0x0, &_calibration_sharpen_fr_linear);
+	T30_RELOC(calibration_sharp_alt_ud_fs_hdr, 0x0, &_calibration_sharp_alt_ud_fs_hdr);
+	T30_RELOC(calibration_sharp_alt_ud_linear, 0x0, &_calibration_sharp_alt_ud_linear);
+	T30_RELOC(calibration_sharp_alt_d_fs_hdr, 0x0, &_calibration_sharp_alt_d_fs_hdr);
+	T30_RELOC(calibration_sharp_alt_d_linear, 0x0, &_calibration_sharp_alt_d_linear);
+	T30_RELOC(calibration_sinter_thresh4_fs_hdr, 0x0, &_calibration_sinter_thresh4_fs_hdr);
+	T30_RELOC(calibration_sinter_thresh4_linear, 0x0, &_calibration_sinter_thresh4_linear);
+	T30_RELOC(calibration_sinter_thresh1_fs_hdr, 0x0, &_calibration_sinter_thresh1_fs_hdr);
+	T30_RELOC(calibration_sinter_thresh1_linear, 0x0, &_calibration_sinter_thresh1_linear);
+	T30_RELOC(calibration_sinter_strength1_fs_hdr, 0x0, &_calibration_sinter_strength1_fs_hdr);
+	T30_RELOC(calibration_sinter_strength1_linear, 0x0, &_calibration_sinter_strength1_linear);
+	T30_RELOC(calibration_sinter_strength_fs_hdr, 0x0, &_calibration_sinter_strength_fs_hdr);
+	T30_RELOC(calibration_sinter_strength_linear, 0x0, &_calibration_sinter_strength_linear);
+	T30_RELOC(calibration_ae_exposure_correction, 0x0, &_calibration_ae_exposure_correction);
+	T30_RELOC(calibration_ae_correction_fs_hdr, 0x0, &_calibration_ae_correction_fs_hdr);
+	T30_RELOC(calibration_ae_correction_linear, 0x0, &_calibration_ae_correction_linear);
+	T30_RELOC(calibration_iridix_ev_lim_no_str_fs_hdr, 0x0, &_calibration_iridix_ev_lim_no_str_fs_hdr);
+	T30_RELOC(calibration_iridix_ev_lim_no_str_linear, 0x0, &_calibration_iridix_ev_lim_no_str_linear);
+	T30_RELOC(calibration_iridix_ev_lim_full_str, 0x0, &_calibration_iridix_ev_lim_full_str);
+	T30_RELOC(calibration_iridix_min_max_str, 0x0, &_calibration_iridix_min_max_str);
+	T30_RELOC(calibration_iridix_gain_max, 0x0, &_calibration_iridix_gain_max);
+	T30_RELOC(calibration_iridix_black_prc, 0x0, &_calibration_iridix_black_prc);
+	T30_RELOC(calibration_iridix_strength_maximum_wdr, 0x0, &_calibration_iridix_strength_maximum_wdr);
+	T30_RELOC(calibration_iridix_strength_maximum_linear, 0x0, &_calibration_iridix_strength_maximum_linear);
+	T30_RELOC(calibration_exposure_avg_coef, 0x0, &_calibration_ae_exposure_avg_coef);
+	T30_RELOC(calibration_iridix_avg_coef, 0x0, &_calibration_iridix_avg_coef);
+	T30_RELOC(calibration_awb_avg_coef, 0x0, &_calibration_awb_avg_coef);
+	T30_RELOC(calibration_exp_ratio_table, 0x0, &_calibration_exp_ratio_table);
+	T30_RELOC(calibration_af_window_resize_table, 0x0, &_calibration_af_window_resize_table);
+	T30_RELOC(calibration_af_max_table, 0x0, &_calibration_af_max_table);
+	T30_RELOC(calibration_af_min_table, 0x0, &_calibration_af_min_table);
+	T30_RELOC(calibration_cnr_uv_delta12_slope, 0x0, &_calibration_cnr_uv_delta12_slope);
+	T30_RELOC(calibration_evtolux_probability_enable, 0x0, &_calibration_evtolux_probability_enable);
+	T30_RELOC(calibration_np_lut_mean, 0x0, &_calibration_np_lut_mean);
+	T30_RELOC(calibration_stitching_error_thresh, 0x0, &_calibration_stitching_error_thresh);
+	T30_RELOC(calibration_dp_threshold_fs_hdr, 0x0, &_calibration_dp_threshold_fs_hdr);
+	T30_RELOC(calibration_dp_threshold_linear, 0x0, &_calibration_dp_threshold_linear);
+	T30_RELOC(calibration_dp_slope_fs_hdr, 0x0, &_calibration_dp_slope_fs_hdr);
+	T30_RELOC(calibration_dp_slope_linear, 0x0, &_calibration_dp_slope_linear);
+	T30_RELOC(calibration_iridix_asymmetry, 0x0, &_calibration_iridix_asymmetry);
+	T30_RELOC(calibration_iridix_rec709torgb, 0x0, &_calibration_iridix_rec709torgb);
+	T30_RELOC(calibration_iridix_rgb2rec709, 0x0, &_calibration_iridix_rgb2rec709);
+	T30_RELOC(calibration_gamma_fs_hdr, 0x0, &_calibration_gamma_fs_hdr);
+	T30_RELOC(calibration_gamma_linear, 0x0, &_calibration_gamma_linear);
+	T30_RELOC(calibration_black_level_b_fs_hdr, 0x0, &_calibration_black_level_b_fs_hdr);
+	T30_RELOC(calibration_black_level_gb_fs_hdr, 0x0, &_calibration_black_level_gb_fs_hdr);
+	T30_RELOC(calibration_black_level_gr_fs_hdr, 0x0, &_calibration_black_level_gr_fs_hdr);
+	T30_RELOC(calibration_black_level_r_fs_hdr, 0x0, &_calibration_black_level_r_fs_hdr);
+	T30_RELOC(calibration_gamma_fe_1_fs_hdr, 0x0, &_calibration_gamma_fe_1_fs_hdr);
+	T30_RELOC(calibration_gamma_fe_0_fs_hdr, 0x0, &_calibration_gamma_fe_0_fs_hdr);
+	T30_RELOC(calibration_demosaic_fs_hdr, 0x0, &_calibration_demosaic_fs_hdr);
+	T30_RELOC(calibration_noise_profile_fs_hdr, 0x0, &_calibration_noise_profile_fs_hdr);
+	T30_RELOC(calibration_demosaic_linear, 0x0, &_calibration_demosaic_linear);
+	T30_RELOC(calibration_noise_profile_linear, 0x0, &_calibration_noise_profile_linear);
+	T30_RELOC(calibration_awb_warming_ls_d50, 0x0, &_calibration_awb_warming_ls_d50);
+	T30_RELOC(calibration_awb_warming_ls_d40, 0x0, &_calibration_awb_warming_ls_d40);
+	T30_RELOC(calibration_awb_warming_ls_a, 0x0, &_calibration_awb_warming_ls_a);
+	T30_RELOC(calibration_shading_ls_d65_b_wdr, 0x0, &_calibration_shading_ls_d65_b_wdr);
+	T30_RELOC(calibration_shading_ls_d65_g_wdr, 0x0, &_calibration_shading_ls_d65_g_wdr);
+	T30_RELOC(calibration_shading_ls_d65_r_wdr, 0x0, &_calibration_shading_ls_d65_r_wdr);
+	T30_RELOC(calibration_shading_ls_tl84_b_wdr, 0x0, &_calibration_shading_ls_tl84_b_wdr);
+	T30_RELOC(calibration_shading_ls_tl84_g_wdr, 0x0, &_calibration_shading_ls_tl84_g_wdr);
+	T30_RELOC(calibration_shading_ls_tl84_r_wdr, 0x0, &_calibration_shading_ls_tl84_r_wdr);
+	T30_RELOC(calibration_shading_ls_a_b_wdr, 0x0, &_calibration_shading_ls_a_b_wdr);
+	T30_RELOC(calibration_shading_ls_a_g_wdr, 0x0, &_calibration_shading_ls_a_g_wdr);
+	T30_RELOC(calibration_shading_ls_a_r_wdr, 0x0, &_calibration_shading_ls_a_r_wdr);
+	T30_RELOC(calibration_shading_ls_d65_b, 0x0, &_calibration_shading_ls_d65_b);
+	T30_RELOC(calibration_shading_ls_d65_g, 0x0, &_calibration_shading_ls_d65_g);
+	T30_RELOC(calibration_shading_ls_d65_r, 0x0, &_calibration_shading_ls_d65_r);
+	T30_RELOC(calibration_shading_ls_tl84_b, 0x0, &_calibration_shading_ls_tl84_b);
+	T30_RELOC(calibration_shading_ls_tl84_g, 0x0, &_calibration_shading_ls_tl84_g);
+	T30_RELOC(calibration_shading_ls_tl84_r, 0x0, &_calibration_shading_ls_tl84_r);
+	T30_RELOC(calibration_shading_ls_a_b, 0x0, &_calibration_shading_ls_a_b);
+	T30_RELOC(calibration_shading_ls_a_g, 0x0, &_calibration_shading_ls_a_g);
+	T30_RELOC(calibration_shading_ls_a_r, 0x0, &_calibration_shading_ls_a_r);
+	T30_RELOC(calibration_mt_absolute_ls_d50_ccm_hdr, 0x0, &_calibration_mt_absolute_ls_d50_ccm_hdr);
+	T30_RELOC(calibration_mt_absolute_ls_d40_ccm_hdr, 0x0, &_calibration_mt_absolute_ls_d40_ccm_hdr);
+	T30_RELOC(calibration_mt_absolute_ls_a_ccm_hdr, 0x0, &_calibration_mt_absolute_ls_a_ccm_hdr);
+	T30_RELOC(calibration_mt_absolute_ls_d50_ccm_linear, 0x0, &_calibration_mt_absolute_ls_d50_ccm_linear);
+	T30_RELOC(calibration_mt_absolute_ls_d40_ccm_linear, 0x0, &_calibration_mt_absolute_ls_d40_ccm_linear);
+	T30_RELOC(calibration_mt_absolute_ls_a_ccm_linear, 0x0, &_calibration_mt_absolute_ls_a_ccm_linear);
+	T30_RELOC(calibration_skin_tone_ccm, 0x0, &_calibration_skin_tone_ccm);
+	T30_RELOC(calibration_auto_wb, 0x0, &_calibration_auto_wb);
+	T30_RELOC(calibration_static_wb, 0x0, &_calibration_static_wb);
+	T30_RELOC(calibration_black_level_b_linear, 0x0, &_calibration_black_level_b_linear);
+	T30_RELOC(calibration_black_level_gb_linear, 0x0, &_calibration_black_level_gb_linear);
+	T30_RELOC(calibration_black_level_gr_linear, 0x0, &_calibration_black_level_gr_linear);
+	T30_RELOC(calibration_black_level_r_linear, 0x0, &_calibration_black_level_r_linear);
+	T30_RELOC(calibration_evtolux_lux_lut, 0x0, &_calibration_evtolux_lux_lut);
+	T30_RELOC(calibration_evtolux_ev_lut_fs_hdr, 0x0, &_calibration_evtolux_ev_lut_fs_hdr);
+	T30_RELOC(calibration_evtolux_ev_lut_linear, 0x0, &_calibration_evtolux_ev_lut_linear);
+	T30_RELOC(calibration_ct30pos, 0x0, &_calibration_ct30pos);
+	T30_RELOC(calibration_ct40pos, 0x0, &_calibration_ct40pos);
+	T30_RELOC(calibration_ct65pos, 0x0, &_calibration_ct65pos);
+	T30_RELOC(calibration_color_temp, 0x0, &_calibration_color_temp);
+	T30_RELOC(calibration_ct_bg_pos_calc, 0x0, &_calibration_ct_bg_pos_calc);
+	T30_RELOC(calibration_ct_rg_pos_calc, 0x0, &_calibration_ct_rg_pos_calc);
+	T30_RELOC(calibration_sky_lux_th, 0x0, &_calibration_sky_lux_th);
+	T30_RELOC(calibration_wb_strength, 0x0, &_calibration_wb_strength);
+	T30_RELOC(calibration_rghigh_lut, 0x0, &_calibration_rghigh_lut);
+	T30_RELOC(calibration_rghigh_lut_step, 0x0, &_calibration_rghigh_lut_step);
+	T30_RELOC(calibration_rghigh_lut_max, 0x0, &_calibration_rghigh_lut_max);
+	T30_RELOC(calibration_rghigh_lut_min, 0x0, &_calibration_rghigh_lut_min);
+	T30_RELOC(calibration_rglow_lut, 0x0, &_calibration_rglow_lut);
+	T30_RELOC(calibration_rglow_lut_step, 0x0, &_calibration_rglow_lut_step);
+	T30_RELOC(calibration_rglow_lut_max, 0x0, &_calibration_rglow_lut_max);
+	T30_RELOC(calibration_rglow_lut_min, 0x0, &_calibration_rglow_lut_min);
+	T30_RELOC(calibration_luxhigh_lut, 0x0, &_calibration_luxhigh_lut);
+	T30_RELOC(calibration_luxhigh_lut_step, 0x0, &_calibration_luxhigh_lut_step);
+	T30_RELOC(calibration_luxhigh_lut_max, 0x0, &_calibration_luxhigh_lut_max);
+	T30_RELOC(calibration_luxhigh_lut_min, 0x0, &_calibration_luxhigh_lut_min);
+	T30_RELOC(calibration_luxlow_lut, 0x0, &_calibration_luxlow_lut);
+	T30_RELOC(calibration_luxlow_lut_step, 0x0, &_calibration_luxlow_lut_step);
+	T30_RELOC(calibration_luxlow_lut_max, 0x0, &_calibration_luxlow_lut_max);
+	T30_RELOC(calibration_luxlow_lut_min, 0x0, &_calibration_luxlow_lut_min);
+	T30_RELOC(calibration_mesh_color_temperature, 0x0, &_calibration_mesh_color_temperature);
+	T30_RELOC(calibration_mesh_ls_weight, 0x0, &_calibration_mesh_ls_weight);
+	T30_RELOC(calibration_mesh_rgbg_weight, 0x0, &_calibration_mesh_rgbg_weight);
+	T30_RELOC(calibration_bg_pos, 0x0, &_calibration_bg_pos);
+	T30_RELOC(calibration_rg_pos, 0x0, &_calibration_rg_pos);
+	T30_RELOC(calibration_light_src, 0x0, &_calibration_light_src);
+	T30_RELOC(calibration_defect_pixels, 0x0, &_calibration_defect_pixels);
+	T30_RELOC(calibration_black_level_fs, 0x0, &_calibration_black_level_fs);
+	T30_RELOC(calibration_awb_scene_presets, 0x0, &_calibration_awb_scene_presets);
     dynamic_calibrations_func = get_dynamic_calibrations;
     static_calibrations_func = get_static_calibrations;
-    *(const void **)((char *)isp_lock + 0x4) = (const void *)((char *)((char *)&isp_lock + 0x4));
-    *(const void **)((char *)isp_lock + 0x8) = (const void *)((char *)((char *)&isp_lock + 0x4));
-    *(const void **)((char *)ncu_subdev_ops + 0x0) = (const void *)&ncu_subdev_core_ops;
-    *(const void **)((char *)ncu_subdev_ops + 0x4) = (const void *)&ncu_subdev_video_ops;
-    *(const void **)((char *)ncu_subdev_ops + 0xc) = (const void *)&ncu_sensor_ops;
-    *(const void **)((char *)ncu_subdev_ops + 0x10) = (const void *)&ncu_internal_ops;
-    *(const void **)((char *)ncu_internal_ops + 0x0) = (const void *)&ncu_activate_module;
-    *(const void **)((char *)ncu_internal_ops + 0x4) = (const void *)&ncu_slake_module;
-    *(const void **)((char *)ncu_subdev_video_ops + 0x8) = (const void *)&ncu_link_setup;
-    *(const void **)((char *)ncu_sensor_ops + 0x4) = (const void *)&ncu_sync_sensor_attr;
-    *(const void **)((char *)ncu_subdev_core_ops + 0x4) = (const void *)&ncu_core_ops_init;
-    *(const void **)((char *)ncu_subdev_core_ops + 0x14) = (const void *)&ncu_core_ops_ioctl;
-    *(const void **)((char *)ncu_subdev_core_ops + 0x18) = (const void *)&ncu_core_interrupt_service_routine;
-    *(const void **)((char *)ldc_subdev_ops + 0x0) = (const void *)&ldc_subdev_core_ops;
-    *(const void **)((char *)ldc_subdev_ops + 0x4) = (const void *)&ldc_subdev_video_ops;
-    *(const void **)((char *)ldc_subdev_ops + 0xc) = (const void *)&ldc_sensor_ops;
-    *(const void **)((char *)ldc_subdev_ops + 0x10) = (const void *)&ldc_internal_ops;
-    *(const void **)((char *)ldc_internal_ops + 0x0) = (const void *)&ldc_activate_module;
-    *(const void **)((char *)ldc_internal_ops + 0x4) = (const void *)&ldc_slake_module;
-    *(const void **)((char *)ldc_subdev_video_ops + 0x8) = (const void *)&ldc_link_setup;
-    *(const void **)((char *)ldc_sensor_ops + 0x4) = (const void *)&ldc_sync_sensor_attr;
-    *(const void **)((char *)ldc_subdev_core_ops + 0x4) = (const void *)&ldc_core_ops_init;
-    *(const void **)((char *)ldc_subdev_core_ops + 0x14) = (const void *)&ldc_core_ops_ioctl;
-    *(const void **)((char *)ldc_subdev_core_ops + 0x18) = (const void *)&ldc_core_interrupt_service_routine;
-    *(const void **)((char *)mscaler_subdev_ops + 0x0) = (const void *)&mscaler_subdev_core_ops;
-    *(const void **)((char *)mscaler_subdev_ops + 0x4) = (const void *)&mscaler_subdev_video_ops;
-    *(const void **)((char *)mscaler_subdev_ops + 0xc) = (const void *)&mscaler_sensor_ops;
-    *(const void **)((char *)mscaler_subdev_ops + 0x10) = (const void *)&mscaler_internal_ops;
-    *(const void **)((char *)mscaler_internal_ops + 0x0) = (const void *)&mscaler_activate_module;
-    *(const void **)((char *)mscaler_internal_ops + 0x4) = (const void *)&mscaler_slake_module;
-    *(const void **)((char *)mscaler_subdev_video_ops + 0x4) = (const void *)&mscaler_video_s_stream;
-    *(const void **)((char *)mscaler_subdev_video_ops + 0x8) = (const void *)&mscaler_link_setup;
-    *(const void **)((char *)mscaler_sensor_ops + 0x4) = (const void *)&mscaler_sync_sensor_attr;
-    *(const void **)((char *)mscaler_subdev_core_ops + 0x4) = (const void *)&mscaler_core_ops_init;
-    *(const void **)((char *)mscaler_subdev_core_ops + 0x14) = (const void *)&mscaler_core_ops_ioctl;
-    *(const void **)((char *)mscaler_subdev_core_ops + 0x18) = (const void *)&mscaler_core_interrupt_service_routine;
-    *(const void **)((char *)fs_subdev_ops + 0x10) = (const void *)&fs_internal_ops;
-    *(const void **)((char *)fs_internal_ops + 0x0) = (const void *)&fs_activate_module;
-    *(const void **)((char *)fs_internal_ops + 0x4) = (const void *)&fs_slake_module;
-    *(const void **)((char *)fs_channel_ops + 0x20) = (const void *)&frame_channel_unlocked_ioctl;
-    *(const void **)((char *)fs_channel_ops + 0x2c) = (const void *)&frame_channel_open;
-    *(const void **)((char *)fs_channel_ops + 0x34) = (const void *)&frame_channel_release;
-    *(const void **)((char *)link3 + 0x0) = (const void *)"isp-m0";
-    *(const void **)((char *)link3 + 0x8) = (const void *)"isp-m1";
-    *(const void **)((char *)link3 + 0x14) = (const void *)"isp-m1";
-    *(const void **)((char *)link3 + 0x1c) = (const void *)"isp-m2";
-    *(const void **)((char *)link3 + 0x28) = (const void *)"isp-m2";
-    *(const void **)((char *)link3 + 0x30) = (const void *)"isp-m3";
-    *(const void **)((char *)link3 + 0x3c) = (const void *)"isp-m3";
-    *(const void **)((char *)link3 + 0x44) = (const void *)"isp-fs";
-    *(const void **)((char *)link3 + 0x50) = (const void *)"isp-m3";
-    *(const void **)((char *)link3 + 0x58) = (const void *)"isp-fs";
-    *(const void **)((char *)link3 + 0x64) = (const void *)"isp-m3";
-    *(const void **)((char *)link3 + 0x6c) = (const void *)"isp-fs";
-    *(const void **)((char *)link2 + 0x0) = (const void *)"isp-m0";
-    *(const void **)((char *)link2 + 0x8) = (const void *)"isp-fs";
-    *(const void **)((char *)link2 + 0x14) = (const void *)"isp-m0";
-    *(const void **)((char *)link2 + 0x1c) = (const void *)"isp-fs";
-    *(const void **)((char *)link1 + 0x0) = (const void *)"isp-m0";
-    *(const void **)((char *)link1 + 0x8) = (const void *)"isp-m2";
-    *(const void **)((char *)link1 + 0x14) = (const void *)"isp-m2";
-    *(const void **)((char *)link1 + 0x1c) = (const void *)"isp-m3";
-    *(const void **)((char *)link1 + 0x28) = (const void *)"isp-m3";
-    *(const void **)((char *)link1 + 0x30) = (const void *)"isp-fs";
-    *(const void **)((char *)link1 + 0x3c) = (const void *)"isp-m3";
-    *(const void **)((char *)link1 + 0x44) = (const void *)"isp-fs";
-    *(const void **)((char *)link1 + 0x50) = (const void *)"isp-m3";
-    *(const void **)((char *)link1 + 0x58) = (const void *)"isp-fs";
+	T30_RELOC(isp_lock, 0x4, ((char *)((char *)&isp_lock + 0x4)));
+	T30_RELOC(isp_lock, 0x8, ((char *)((char *)&isp_lock + 0x4)));
+	T30_RELOC(ncu_subdev_ops, 0x0, &ncu_subdev_core_ops);
+	T30_RELOC(ncu_subdev_ops, 0x4, &ncu_subdev_video_ops);
+	T30_RELOC(ncu_subdev_ops, 0xc, &ncu_sensor_ops);
+	T30_RELOC(ncu_subdev_ops, 0x10, &ncu_internal_ops);
+	T30_RELOC(ncu_internal_ops, 0x0, &ncu_activate_module);
+	T30_RELOC(ncu_internal_ops, 0x4, &ncu_slake_module);
+	T30_RELOC(ncu_subdev_video_ops, 0x8, &ncu_link_setup);
+	T30_RELOC(ncu_sensor_ops, 0x4, &ncu_sync_sensor_attr);
+	T30_RELOC(ncu_subdev_core_ops, 0x4, &ncu_core_ops_init);
+	T30_RELOC(ncu_subdev_core_ops, 0x14, &ncu_core_ops_ioctl);
+	T30_RELOC(ncu_subdev_core_ops, 0x18, &ncu_core_interrupt_service_routine);
+	T30_RELOC(ldc_subdev_ops, 0x0, &ldc_subdev_core_ops);
+	T30_RELOC(ldc_subdev_ops, 0x4, &ldc_subdev_video_ops);
+	T30_RELOC(ldc_subdev_ops, 0xc, &ldc_sensor_ops);
+	T30_RELOC(ldc_subdev_ops, 0x10, &ldc_internal_ops);
+	T30_RELOC(ldc_internal_ops, 0x0, &ldc_activate_module);
+	T30_RELOC(ldc_internal_ops, 0x4, &ldc_slake_module);
+	T30_RELOC(ldc_subdev_video_ops, 0x8, &ldc_link_setup);
+	T30_RELOC(ldc_sensor_ops, 0x4, &ldc_sync_sensor_attr);
+	T30_RELOC(ldc_subdev_core_ops, 0x4, &ldc_core_ops_init);
+	T30_RELOC(ldc_subdev_core_ops, 0x14, &ldc_core_ops_ioctl);
+	T30_RELOC(ldc_subdev_core_ops, 0x18, &ldc_core_interrupt_service_routine);
+	T30_RELOC(mscaler_subdev_ops, 0x0, &mscaler_subdev_core_ops);
+	T30_RELOC(mscaler_subdev_ops, 0x4, &mscaler_subdev_video_ops);
+	T30_RELOC(mscaler_subdev_ops, 0xc, &mscaler_sensor_ops);
+	T30_RELOC(mscaler_subdev_ops, 0x10, &mscaler_internal_ops);
+	T30_RELOC(mscaler_internal_ops, 0x0, &mscaler_activate_module);
+	T30_RELOC(mscaler_internal_ops, 0x4, &mscaler_slake_module);
+	T30_RELOC(mscaler_subdev_video_ops, 0x4, &mscaler_video_s_stream);
+	T30_RELOC(mscaler_subdev_video_ops, 0x8, &mscaler_link_setup);
+	T30_RELOC(mscaler_sensor_ops, 0x4, &mscaler_sync_sensor_attr);
+	T30_RELOC(mscaler_subdev_core_ops, 0x4, &mscaler_core_ops_init);
+	T30_RELOC(mscaler_subdev_core_ops, 0x14, &mscaler_core_ops_ioctl);
+	T30_RELOC(mscaler_subdev_core_ops, 0x18, &mscaler_core_interrupt_service_routine);
+	T30_RELOC(fs_subdev_ops, 0x10, &fs_internal_ops);
+	T30_RELOC(fs_internal_ops, 0x0, &fs_activate_module);
+	T30_RELOC(fs_internal_ops, 0x4, &fs_slake_module);
+	T30_RELOC(fs_channel_ops, 0x20, &frame_channel_unlocked_ioctl);
+	T30_RELOC(fs_channel_ops, 0x2c, &frame_channel_open);
+	T30_RELOC(fs_channel_ops, 0x34, &frame_channel_release);
+	T30_RELOC(link3, 0x0, "isp-m0");
+	T30_RELOC(link3, 0x8, "isp-m1");
+	T30_RELOC(link3, 0x14, "isp-m1");
+	T30_RELOC(link3, 0x1c, "isp-m2");
+	T30_RELOC(link3, 0x28, "isp-m2");
+	T30_RELOC(link3, 0x30, "isp-m3");
+	T30_RELOC(link3, 0x3c, "isp-m3");
+	T30_RELOC(link3, 0x44, "isp-fs");
+	T30_RELOC(link3, 0x50, "isp-m3");
+	T30_RELOC(link3, 0x58, "isp-fs");
+	T30_RELOC(link3, 0x64, "isp-m3");
+	T30_RELOC(link3, 0x6c, "isp-fs");
+	T30_RELOC(link2, 0x0, "isp-m0");
+	T30_RELOC(link2, 0x8, "isp-fs");
+	T30_RELOC(link2, 0x14, "isp-m0");
+	T30_RELOC(link2, 0x1c, "isp-fs");
+	T30_RELOC(link1, 0x0, "isp-m0");
+	T30_RELOC(link1, 0x8, "isp-m2");
+	T30_RELOC(link1, 0x14, "isp-m2");
+	T30_RELOC(link1, 0x1c, "isp-m3");
+	T30_RELOC(link1, 0x28, "isp-m3");
+	T30_RELOC(link1, 0x30, "isp-fs");
+	T30_RELOC(link1, 0x3c, "isp-m3");
+	T30_RELOC(link1, 0x44, "isp-fs");
+	T30_RELOC(link1, 0x50, "isp-m3");
+	T30_RELOC(link1, 0x58, "isp-fs");
 }
 
 static struct file_operations isp_core_tunning_fops = {
@@ -10155,14 +10169,13 @@ int32_t isp_core_tuning_event(struct tx_isp_t30_tuning_event_view *tuning,
 	return ret;
 }
 #include "tx_isp_t30_s_ctrl_expr.h"
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006128 origin=model_output original=apical_isp_core_ops_s_ctrl */
-int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
+/* OEM apical_isp_core_ops_s_ctrl (ko 0x6128) */
+int32_t apical_isp_core_ops_s_ctrl(void **tuning, int32_t *ctl, int32_t unused)
 {
-	int32_t cmd = *arg2;
-	int32_t val = arg2[1];
+	int32_t cmd = ctl[0];
+	int32_t val = ctl[1];
 	int32_t ret;
-	uint32_t var_50 = 0;
-	uint32_t var_2c = 0;
+	uint32_t reason = 0;
 
 	if (cmd < 0x8000043) {
 		if (cmd >= 0x8000022) {
@@ -10170,26 +10183,27 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 				return 0xffffffff;
 			switch (cmd) {
 			case 0x8000022: {
-				int32_t a2 = (uint32_t)val < 1 ? 1 : 0;
-				var_50 = 0;
-				ret = apical_command(3, 0x57, a2 + 0x29, 0, &var_50);
+				int32_t strategy = val == 0 ? 0x2a : 0x29;
+
+				reason = 0;
+				ret = apical_command(3, 0x57, strategy, 0, &reason);
 				if (ret == 0)
 					return 0;
-				isp_printf(1, "Custom Set AE strategy failure!reture value is %d,reason is %d\n", ret, var_50);	/* #1129: stock 0x7e80 */
+				isp_printf(1, "Custom Set AE strategy failure!reture value is %d,reason is %d\n", ret, reason);	/* #1129: stock 0x7e80 */
 				return 0;
 			}
 			case 0x8000023: {
-				var_50 = 0;
-				if (apical_command(3, 0x5b, val, 0, &var_50) == 0)
+				reason = 0;
+				if (apical_command(3, 0x5b, val, 0, &reason) == 0)
 					return 0;
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_ae_comp_s_ctrl"), (uintptr_t)(0x8b8));
+				printk("err: %s,%d apical_command err \n", "apical_isp_ae_comp_s_ctrl", 0x8b8);
 				return 0xffffffff;
 			}
 			case 0x8000024: {
-				var_50 = 0;
-				if (apical_command(3, 0x5a, val, 0, &var_50) == 0)
+				reason = 0;
+				if (apical_command(3, 0x5a, val, 0, &reason) == 0)
 					return 0;
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_ae_s_roi"), (uintptr_t)(0x95f));
+				printk("err: %s,%d apical_command err \n", "apical_isp_ae_s_roi", 0x95f);
 				return 0xffffffff;
 			}
 			case 0x8000025:
@@ -10225,7 +10239,7 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 				 * id first; this arm is the vendor fallback.
 				 */
 				return t30_s_ctrl_expr(
-					*(void **)(*(void **)(arg1[0] + 0xd4) + 0x120),
+					*(void **)(*(void **)(tuning[0] + 0xd4) + 0x120),
 					(uintptr_t)val);
 			case 0x8000026:
 			case 0x8000027:
@@ -10250,17 +10264,17 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 			case 0x8000041:
 				return 0xffffffff;
 			case 0x8000028: {
-				var_50 = 0;
-				if (apical_command(1, 0x25, val, 0, &var_50) == 0)
+				reason = 0;
+				if (apical_command(1, 0x25, val, 0, &reason) == 0)
 					return 0;
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_max_again_s_ctrl"), (uintptr_t)(0xa53));
+				printk("err: %s,%d apical_command err \n", "apical_isp_max_again_s_ctrl", 0xa53);
 				return 0;
 			}
 			case 0x8000029: {
-				var_50 = 0;
-				if (apical_command(1, 0x29, val, 0, &var_50) == 0)
+				reason = 0;
+				if (apical_command(1, 0x29, val, 0, &reason) == 0)
 					return 0;
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("err: %s,%d apical_command err \n"), (uintptr_t)("apical_isp_max_dgain_s_ctrl"), (uintptr_t)(0xa7f));
+				printk("err: %s,%d apical_command err \n", "apical_isp_max_dgain_s_ctrl", 0xa7f);
 				return 0;
 			}
 			/* 0x800002a HILIGHT_DEPRESS: served by tx_isp_t30_tuning_ctl_set (tctl_hilight), openimp #1544 */
@@ -10307,1030 +10321,118 @@ static int t30_g_ctrl_ae_attr(void *tuning, uint32_t *ctl)
 		return 0;
 	return 0;
 }
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000008a14 origin=fragment_seed original=apical_isp_core_ops_g_ctrl */
-#line 10404
-int64_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1)
+/* OEM apical_isp_core_ops_g_ctrl (ko 0x8a14) */
+/*
+ * What tx_isp_t30_tuning_ctl_get() and the VIDIOC_G_CTRL wrapper leave to the OEM body (see #375 above).  The
+ * arms of the three OEM jump tables that those two serve first are not repeated here: t30_g_ctrl_jt() answers
+ * them with T30_GCTRL_JT_ERR like the first lift did.  A copy to user that fails still returns 0 (OEM).
+ */
+#define T30_GCTRL_U32(t, off)	(*(uint32_t *)((uint8_t *)(t) + (off)))
+#define T30_GCTRL_OFF_VFLIP		0x0eac
+#define T30_GCTRL_OFF_HFLIP		0x0eb0
+#define T30_GCTRL_OFF_0EC0		0x0ec0	/* id 0x8000167 */
+#define T30_GCTRL_OFF_TEMPER_ATTR	0x0ecc	/* 8 bytes: u32 mode (0 off, 1 auto, 2 manual), u8 strength */
+#define T30_GCTRL_OFF_DRC_ATTR		0x0ed8	/* 12 bytes: u32 mode, u8 strength, slope max, slope min, u16 black, white */
+#define T30_GCTRL_OFF_CONTRAST		0x4094
+#define T30_GCTRL_OFF_SATURATION	0x4098
+#define T30_GCTRL_OFF_BRIGHTNESS	0x409c
+#define T30_GCTRL_OFF_SCENE		0x40a0
+#define T30_GCTRL_OFF_DAYNIGHT		0x40ac
+
+/* OEM 0x8c84..0x8ca8: inlined access_ok + __copy_user of a tuning block to the user pointer in ctl[1] */
+static void t30_g_ctrl_copy_out(uint32_t *ctl, const uint8_t *block, uint32_t len)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_19 = 0;
-    uint32_t local_1a = 0;
-    uint32_t local_1b = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_1e = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_22 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_26 = 0;
-    uint32_t local_27 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2a = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_2e = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_31 = 0;
-    uint32_t local_32 = 0;
-    uint32_t local_33 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_35 = 0;
-    uint32_t local_36 = 0;
-    uint32_t local_37 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_39 = 0;
-    uint32_t local_3a = 0;
-    uint32_t local_3b = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t at = 0;
-    uintptr_t gp = 0;
-    uint32_t ra = 0;
-    uintptr_t s0 = 0;	/* #375: untyped MIPS register (OEM byte arithmetic) */
-    uintptr_t s1 = 0;	/* #375: untyped MIPS register (OEM byte arithmetic) */
-    uintptr_t s2 = 0;	/* #375: untyped MIPS register (OEM byte arithmetic) */
-    uint32_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uintptr_t v0 = 0;	/* #375: untyped MIPS register (OEM byte arithmetic) */
-    uintptr_t v1 = 0;
-
-
-    v1 = 134217728;
-
-    local_58 = s2;
-    local_54 = s1;
-    local_6c = ra;
-    local_68 = s6;
-    local_64 = s5;
-    local_60 = s4;
-    local_5c = s3;
-    local_50 = s0;
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    s2 = a0;
-    a0 = v1 + 67;
-    a0 = v0 < a0;
-
-    s1 = a1;
-    if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0xf8; }
-
-    a0 = v0 < v1;
-
-    a2 = 9961472;
-    if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0x90; }
-
-    v1 = a2 + 2336;
-    v1 = v0 < v1;
-
-    int _bc_v1_7 = v1 == 0;
-    v1 = a2 + 2324;
-    if (_bc_v1_7) { goto apical_isp_core_ops_g_ctrl0xe0; }
-
-    a0 = v0 < v1;
-
-    if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0xb8; }
-
-    v1 = a2 + 2305;
-
-    int _bc_v0_11 = v0 == v1;
-    v1 = a2 + 2306;
-    if (_bc_v0_11) { goto apical_isp_core_ops_g_ctrl0x13b0; }
-
-    a2 = a2 + 2304;
-    if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x13a0; }
-
-    if (v0 == a2) { goto apical_isp_core_ops_g_ctrl0x13a8; }
-
-apical_isp_core_ops_g_ctrl0x84:
-    s0 = -1;
-
-apical_isp_core_ops_g_ctrl0x88:
-    goto apical_isp_core_ops_g_ctrl0x150;
-
-apical_isp_core_ops_g_ctrl0x90:
-    v1 = v0 - v1;
-    v0 = v1 < 67;
-
-    int _bc_v0_17 = v0 == 0;
-    v0 = 0;
-    if (_bc_v0_17) { goto apical_isp_core_ops_g_ctrl0x84; }
-
-    /* #375: vendor 4ea12e1f 0x8ab0..0x8ac4 (.rodata+556, id - 0x8000000 < 67): jr through the g_ctrl jump table 1.  The lift read the table at
-     * NULL + offset (typed v0) and then switched on the control pointer; dispatch on the index instead. */
-    switch (t30_g_ctrl_jt(1, (uint32_t)v1)) {
-    case T30_GCTRL_JT_AE_ATTR: s0 = t30_g_ctrl_ae_attr((void *)s2, (uint32_t *)s1); goto apical_isp_core_ops_g_ctrl0x14c;
-    case T30_GCTRL_JT_STAB: apical_isp_stab_g_attr((void *)s1); s0 = 0; goto apical_isp_core_ops_g_ctrl0x14c;
-    case T30_GCTRL_JT_ZERO: goto apical_isp_core_ops_g_ctrl0x38c;
-    case T30_GCTRL_JT_TUNING_3776: v0 = *(uint32_t *)((char *)s2 + 3776); goto apical_isp_core_ops_g_ctrl0x3cc;
-    default: goto apical_isp_core_ops_g_ctrl0x84;
-    }
-
-apical_isp_core_ops_g_ctrl0xb8:
-    v0 = v0 - v1;
-    v1 = v0 < 12;
-
-    int _bc_v1_22 = v1 == 0;
-    v1 = 0;
-    if (_bc_v1_22) { goto apical_isp_core_ops_g_ctrl0x84; }
-
-    /* #375: vendor 4ea12e1f 0x8ad8..0x8aec (.rodata+824, id - 0x980914 < 12): jr through the g_ctrl jump table 2.  The lift read the table at
-     * NULL + offset (typed v0) and then switched on the control pointer; dispatch on the index instead. */
-    switch (t30_g_ctrl_jt(2, (uint32_t)v0)) {
-    case T30_GCTRL_JT_ZERO: goto apical_isp_core_ops_g_ctrl0x38c;
-    case T30_GCTRL_JT_TUNING_3776: v0 = *(uint32_t *)((char *)s2 + 3776); goto apical_isp_core_ops_g_ctrl0x3cc;
-    default: goto apical_isp_core_ops_g_ctrl0x84;
-    }
-
-apical_isp_core_ops_g_ctrl0xe0:
-    v1 = 0x9a091a;
-
-    s0 = -1;
-    if (v0 != v1) { goto apical_isp_core_ops_g_ctrl0x88; }
-
-    v0 = *(uint32_t *)((char *)(s2) + 16544);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-apical_isp_core_ops_g_ctrl0xf8:
-    a0 = v1 + 226;
-
-    int _bc_v0_30 = v0 == a0;
-    a0 = v1 + 227;
-    if (_bc_v0_30) { goto apical_isp_core_ops_g_ctrl0x414; }
-
-    a0 = v0 < a0;
-
-    int _bc_a0_32 = a0 == 0;
-    a0 = v1 + 161;
-    if (_bc_a0_32) { goto apical_isp_core_ops_g_ctrl0x1a0; }
-
-    s0 = 0;
-    if (v0 == a0) { goto apical_isp_core_ops_g_ctrl0x390; }
-
-    a0 = v1 + 162;
-    a0 = v0 < a0;
-
-    int _bc_a0_35 = a0 == 0;
-    a0 = v1 + 131;
-    if (_bc_a0_35) { goto apical_isp_core_ops_g_ctrl0x178; }
-
-    v1 = v1 + 160;
-    if (v0 == a0) { goto apical_isp_core_ops_g_ctrl0x29c; }
-
-    s0 = (uintptr_t *)&APICAL_READ_32;
-    if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x320; }
-
-    /* OEM 0x8b4c..0x8b5c (#1110): addu s0,v0,0xf7ffff7e; sltu s0,zero,s0; negu s0:
-     * 0 for 0x8000082 (TEMPER_STRENGTH), -1 for the other ids of this range;
-     * the lift kept only the constant and returned 0xf7ffff7e. */
-    s0 = -(uintptr_t)(v0 != 0x8000082);
-
-apical_isp_core_ops_g_ctrl0x14c:
-    /* function epilogue: restore registers and return */
-    return (int64_t)s0;	/* OEM g_ctrl+0x14c: lw ra..; move v0,s0, the lift returned the stale v0 (#371) */
-
-apical_isp_core_ops_g_ctrl0x150:
-    /* function epilogue: restore registers and return */
-
-    v0 = s0;
-
-    /* function epilogue: restore registers and return */
-    return (int64_t)v0;
-
-apical_isp_core_ops_g_ctrl0x178:
-    a0 = v1 + 224;
-
-    v1 = v1 + 225;
-    if (v0 == a0) { goto apical_isp_core_ops_g_ctrl0x3c0; }
-
-    s0 = 4160684032;
-    if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x40c; }
-
-    s0 = (uintptr_t)s0 | 65344;
-    s0 = (uintptr_t)v0 + (uintptr_t)s0;
-    s0 = s0 < 3;
-
-    s0 = s0 - 1;
-    goto apical_isp_core_ops_g_ctrl0x14c;
-
-apical_isp_core_ops_g_ctrl0x1a0:
-    v1 = v1 + 288;
-
-    int _bc_v0_50 = v0 == v1;
-    v1 = 4160684032;
-    if (_bc_v0_50) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    v1 = v1 | 65184;
-    v0 = v0 + v1;
-    v1 = v0 < 10;
-
-    int _bc_v1_52 = v1 == 0;
-    v1 = 0;
-    if (_bc_v1_52) { goto apical_isp_core_ops_g_ctrl0x84; }
-
-    /* #375: vendor 4ea12e1f 0x8bcc..0x8be4 (.rodata+872, id - 0x8000160 < 10): jr through the g_ctrl jump table 3.  The lift read the table at
-     * NULL + offset (typed v0) and then switched on the control pointer; dispatch on the index instead. */
-    switch (t30_g_ctrl_jt(3, (uint32_t)v0)) {
-    case T30_GCTRL_JT_ZERO: goto apical_isp_core_ops_g_ctrl0x38c;
-    case T30_GCTRL_JT_TUNING_3776: v0 = *(uint32_t *)((char *)s2 + 3776); goto apical_isp_core_ops_g_ctrl0x3cc;
-    default: goto apical_isp_core_ops_g_ctrl0x84;
-    }
-
-    s3 = (int32_t *)&local_18;
-    s4 = -1;
-    local_18 = 0;
-    local_10 = s3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 88, -1, 1); /* jalr target resolved by relocation */
-
-    *(uint16_t *)((char *)s2 + 2088) = s4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 91, -1, 1); /* jalr target resolved by relocation */
-
-    *(uint16_t *)((char *)s2 + 2090) = s4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 90, -1, 1); /* jalr target resolved by relocation */
-
-    v0 = -1;
-
-    *(uint32_t *)((char *)s2 + 2096) = v0;
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 240;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_61 = v0 != 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_61) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = s2 + 2088;
-    a2 = 240;
-
-apical_isp_core_ops_g_ctrl0x284:
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)a0, (void *)(uintptr_t)a1, a2); /* jalr target resolved by relocation */
-
-    s0 = 0;
-    goto apical_isp_core_ops_g_ctrl0x14c;
-
-apical_isp_core_ops_g_ctrl0x29c:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(64); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t)v0 >> 10;
-    a0 = (uintptr_t)&stab;
-    v0 = (uintptr_t)v0 & 1;
-    a0 = a0;
-
-    v1 = 0;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v1 = *(uint8_t *)((char *)a0 + 11);
-        v1 = 0 < v1;
-        v1 = v1 + 1;
-
-    }
-    v0 = *(uint8_t *)((char *)a0 + 46);
-    *(uint32_t *)((char *)s2 + 3788) = v1;
-    *(uint8_t *)((char *)s2 + 3792) = v0;
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 8;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_71 = v0 != 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_71) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = s2 + 3788;
-
-apical_isp_core_ops_g_ctrl0x318:
-    a2 = 8;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-apical_isp_core_ops_g_ctrl0x320:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(964); /* jalr target resolved by relocation */
-
-    *(uint8_t *)((char *)s2 + 3804) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(968); /* jalr target resolved by relocation */
-
-    *(uint8_t *)((uintptr_t)s2 + 3805) = ((uintptr_t)v0 >> 8);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(968); /* jalr target resolved by relocation */
-
-    *(uint8_t *)((uintptr_t)s2 + 3806) = ((uintptr_t)v0 >> 16);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(976); /* jalr target resolved by relocation */
-
-    *(uint16_t *)((uintptr_t)s2 + 3808) = ((uintptr_t)v0 & 4095);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(980); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t)v0 & 4095;
-
-    *(uint16_t *)((char *)s2 + 3810) = v0;
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 12;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_82 = v0 == 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_82) { goto apical_isp_core_ops_g_ctrl0x398; }
-
-apical_isp_core_ops_g_ctrl0x38c:
-    s0 = 0;
-
-apical_isp_core_ops_g_ctrl0x390:
-    goto apical_isp_core_ops_g_ctrl0x150;
-
-apical_isp_core_ops_g_ctrl0x398:
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = s2 + 3800;
-
-apical_isp_core_ops_g_ctrl0x3b8:
-    a2 = 12;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-apical_isp_core_ops_g_ctrl0x3c0:
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 212);
-    v0 = *(uint32_t *)((char *)v0 + 300);
-
-apical_isp_core_ops_g_ctrl0x3cc:
-    *(uint32_t *)((char *)s1 + 4) = v0;
-    goto apical_isp_core_ops_g_ctrl0x38c;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)math_exp2)((*(uint8_t *)((char *)((char *)&stab + 0x1c))) + (*(uint8_t *)((char *)((char *)&stab + 0x1e))) + (*(uint8_t *)((char *)((char *)&stab + 0x20))), 5, 8); /* jalr target resolved by relocation */
-
-    *(uint32_t *)((char *)s1 + 4) = v0;
-    goto apical_isp_core_ops_g_ctrl0x38c;
-
-apical_isp_core_ops_g_ctrl0x40c:
-    v0 = *(uint32_t *)((char *)(s2) + 16556);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-apical_isp_core_ops_g_ctrl0x414:
-    v0 = *(uint32_t *)((char *)s2 + 3760);
-    v1 = *(uint32_t *)((char *)s2 + 3756);
-    v0 = (uintptr_t)v0 << 16;
-
-    v0 = (uintptr_t)v0 | v1;
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    local_10 = (uint32_t *)&local_18;
-    local_18 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 87, -1, 1); /* jalr target resolved by relocation */
-
-    a3 = local_18;
-    a0 = 41;
-
-    v1 = 0;
-    if (LIFT_LIKELY(a3 != a0)) {
-
-        v1 = (uintptr_t)a3 ^ 42;
-        v1 = 0 < v1;
-        v1 = v1 + 1;
-
-    }
-    *(uint32_t *)((char *)s1 + 4) = v1;
-    if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, (uintptr_t)"Custom Get AE strategy failure!reture value is %d,reason is %d\n", (uintptr_t)v0, (uintptr_t)a3);	/* #1129: stock 0x8e64 a3 = the reason word (sp + 24) */ /* jalr target resolved by relocation */
-
-    s0 = 0;
-    goto apical_isp_core_ops_g_ctrl0x390;
-
-    v0 = 0;
-    a0 = a1;
-    v0 = v0 + 17448;
-
-apical_isp_core_ops_g_ctrl0x4a4:
-apical_isp_core_ops_g_ctrl0x524:
-apical_isp_core_ops_g_ctrl0x52c:
-apical_isp_core_ops_g_ctrl0x548:
-apical_isp_core_ops_g_ctrl0x5f4:
-apical_isp_core_ops_g_ctrl0x680:
-apical_isp_core_ops_g_ctrl0x6c8:
-apical_isp_core_ops_g_ctrl0x6d4:
-apical_isp_core_ops_g_ctrl0x858:
-apical_isp_core_ops_g_ctrl0x870:
-apical_isp_core_ops_g_ctrl0x884:
-apical_isp_core_ops_g_ctrl0x8d0:
-apical_isp_core_ops_g_ctrl0x924:
-apical_isp_core_ops_g_ctrl0x938:
-apical_isp_core_ops_g_ctrl0x94c:
-apical_isp_core_ops_g_ctrl0x960:
-apical_isp_core_ops_g_ctrl0x974:
-apical_isp_core_ops_g_ctrl0x9dc:
-    v0 = local_18;
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 212);
-    v1 = *(uint32_t *)((char *)v0 + 412);
-
-    local_3c = 0;
-    if (v1 == 0) { goto apical_isp_core_ops_g_ctrl0x84; }
-
-    a0 = *(uint32_t *)((char *)s2 + 16556);
-    v0 = 1108;
-    a1 = (uintptr_t)v0 * a0;
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    v0 = a1 + v1;
-    s2 = v0 + 52;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 24;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = (uintptr_t)"include/linux/kernel.h";
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-        v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
-
-    }
-    /* function epilogue: restore registers and return */
-
-    v0 = 109;
-
-    int _bc_s4_205 = s4 == v0;
-    v0 = 132;
-    if (_bc_s4_205) { goto apical_isp_core_ops_g_ctrl0xb6c; }
-
-    s3 = 205;
-    if (LIFT_LIKELY(s4 != v0)) {
-
-        v0 = 83;
-
-        s3 = 136;
-        if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xb84; }
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("%s,%d, err id: %d\n"), (uintptr_t)"apical_isp_table_g_attr", (uintptr_t)(2910), (uintptr_t)(s4)); /* jalr target resolved by relocation */
-
-        v0 = -1;
-
-        local_3c = v0;
-        s3 = 0;
-        s5 = 0;
-        s6 = 0;
-
-        s0 = 0;
-        goto apical_isp_core_ops_g_ctrl0xad0;
-
-    }
-    v0 = *(uint32_t *)((char *)s2 + 820);
-    s0 = *(uint16_t *)((char *)v0 + 4);
-    s6 = *(uint16_t *)((char *)v0 + 6);
-    s5 = *(uint16_t *)((char *)v0 + 8);
-
-apical_isp_core_ops_g_ctrl0xad0:
-    s1 = *(uint32_t *)((char *)s1 + 4);
-    local_1c = s0;
-    local_20 = s6;
-    local_24 = s5;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s1 + 24;
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = (uintptr_t)"include/linux/kernel.h";
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-        v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
-
-    }
-    /* function epilogue: restore registers and return */
-
-    v0 = local_28;
-    if (s1 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    s0 = (uintptr_t)s0 * s6;
-
-    s0 = (uintptr_t)s0 * s5;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xc5c; }
-
-    v0 = (uintptr_t *)__kmalloc(s0, 32976); /* jalr target resolved by relocation */
-
-    s1 = v0;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xb98; }
-
-    a0 = (uintptr_t)"Failed to allocate isp table mem\n";
-
-    printk("Failed to allocate isp table mem\n");	/* OEM g_ctrl+0xb60 -> 0x858: printk, li s0,-1, b 0x150 (#1107) */
-    s0 = -1;
-    goto apical_isp_core_ops_g_ctrl0x14c;
-
-apical_isp_core_ops_g_ctrl0xb6c:
-    v0 = *(uint32_t *)((char *)s2 + 184);
-    s3 = 46;
-    s0 = readw((void __iomem *)((char *)v0 + 4));
-    s6 = readw((void __iomem *)((char *)v0 + 6));
-
-    s5 = readw((void __iomem *)((char *)(v0) + 8));
-    goto apical_isp_core_ops_g_ctrl0xad0;
-
-apical_isp_core_ops_g_ctrl0xb84:
-    v0 = *(uint32_t *)((char *)s2 + 544);
-    s0 = *(uint16_t *)((char *)v0 + 4);
-    s6 = *(uint16_t *)((char *)v0 + 6);
-
-    s5 = *(uint16_t *)((char *)(v0) + 8);
-    goto apical_isp_core_ops_g_ctrl0xad0;
-
-apical_isp_core_ops_g_ctrl0xb98:
-    local_10 = (uint32_t *)&local_3c;
-    v0 = (uintptr_t *)(uintptr_t)apical_api_calibration(s4 & 255, 1, (uintptr_t)local_2c, (uint32_t)(uintptr_t)s0, (uintptr_t)local_10); /* 5th arg = the stack slot local_10 (status), dropped by the lift */
-
-    v1 = local_3c;
-
-    s2 = local_2c;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        local_10 = v1;
-        v0 = (uintptr_t *)printk("%s,%d, status = %d, ret = %d\n", "apical_isp_table_g_attr", 2929, (int)(uintptr_t)v0, (int)v1);	/* OEM g_ctrl+0xbd8..0xbfc, 5th arg sw v1,16(sp) (#1107) */
-
-        /* function epilogue: restore registers and return */
-        return (int64_t)v0;
-
-    }
-    v1 = (uintptr_t)s0 + (uintptr_t)s2;
-    v0 = (uintptr_t)s0 | (uintptr_t)s2;
-    v0 = (uintptr_t)v0 | v1;
-
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = (uintptr_t)"include/linux/kernel.h";
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xc44; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s2, (void *)(uintptr_t)s1, s0); /* jalr target resolved by relocation */
-
-apical_isp_core_ops_g_ctrl0xc44:
-    kfree((void *)(uintptr_t)s1); /* jalr target resolved by relocation */
-
-    s0 = 0;
-    goto apical_isp_core_ops_g_ctrl0x390;
-
-apical_isp_core_ops_g_ctrl0xc5c:
-    v1 = (uintptr_t)s0 | (uintptr_t)s1;
-    v0 = (uintptr_t)(uintptr_t)s0 + (uintptr_t)s1;
-    v0 = (uintptr_t)v0 | v1;
-
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_244 = v0 != 0;
-    v0 = (uintptr_t)s3 << 2;
-    if (_bc_v0_244) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2 + (uintptr_t)v0) + 0)) + 0);
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s1;
-    a1 = s2;
-
-    a2 = s0;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 24;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = (uintptr_t)"include/linux/kernel.h";
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xd00; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
-
-apical_isp_core_ops_g_ctrl0xd00:
-    s2 = (uint32_t *)&frame_done_cond;
-    v0 = 0;
-    v1 = 0;
-
-    *(uint32_t *)((char *)((char *)&frame_done_cond)) = v0;
-    *(uint32_t *)((char *)((char *)&frame_done_cond + 0x4)) = v1;
-    local_3c = 0;
-    v0 = T30_GP_TASK();
-    s5 = (uintptr_t)&frame_done_wq;
-    local_40 = v0;
-    v0 = (uintptr_t *)&autoremove_wake_function;
-    v0 = v0;
-    local_44 = v0;
-    s3 = (int32_t *)&prepare_to_wait;
-    v0 = (uintptr_t *)&local_48;
-    s4 = (uintptr_t)&schedule_timeout;
-    s0 = local_18;
-    local_48 = v0;
-    local_4c = v0;
-    s6 = s5;
-    s3 = s3;
-    s4 = s4;
-
-apical_isp_core_ops_g_ctrl0xd54:
-    prepare_to_wait((void *)(uintptr_t)s6, (void *)(uintptr_t)&local_3c, 1); /* jalr target resolved by relocation */
-
-    v1 = *(uint32_t *)((char *)((char *)&frame_done_cond));
-    v0 = 1;
-
-    int _bc_v1_256 = v1 != v0;
-    v0 = *(uint32_t *)((char *)((char *)&frame_done_cond + 0x4));
-    if (_bc_v1_256) { goto apical_isp_core_ops_g_ctrl0xd7c; }
-
-    if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0xdbc; }
-
-apical_isp_core_ops_g_ctrl0xd7c:
-    v0 = T30_GP_TASK();
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    v0 = (uintptr_t)v0 & 2;
-
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xe58; }
-
-    v0 = (uintptr_t *)schedule_timeout(s0); /* jalr target resolved by relocation */
-
-    s0 = v0;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xd54; }
-
-apical_isp_core_ops_g_ctrl0xda4:
-    s0 = *(uint32_t *)((char *)((char *)&frame_done_cond));
-    v0 = *(uint32_t *)((char *)((char *)&frame_done_cond + 0x4));
-    s0 = (uintptr_t)s0 ^ 1;
-    s0 = (uintptr_t)s0 | (uintptr_t)v0;
-
-    s0 = s0 < 1;
-    goto apical_isp_core_ops_g_ctrl0xdc4;
-
-apical_isp_core_ops_g_ctrl0xdbc:
-apical_isp_core_ops_g_ctrl0xdc4:
-    finish_wait((void *)(uintptr_t)&frame_done_wq, (void *)(uintptr_t)&local_3c); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)&frame_done_cnt;
-
-    s1 = *(uint32_t *)((char *)s1 + 4);
-    a0 = *(uint32_t *)((char *)((char *)&frame_done_cnt));
-    a1 = *(uint32_t *)((char *)((char *)&frame_done_cnt + 0x4));
-    v0 = -145;
-    if (s0 != 0) v0 = 0;	/* OEM 9800 movn v0,zero,s0 (dropped by the lift, #371) */
-    v1 = -512;
-    v1 = (uintptr_t)s0 ^ v1;
-    if (v1 != 0) s0 = v0;	/* OEM 9814 movn s0,v0,v1: the 0x14c epilogue returns s0 */
-    local_20 = a0;
-    local_24 = a1;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s1 + 24;
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = (uintptr_t)"include/linux/kernel.h";
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x14c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
-
-    goto apical_isp_core_ops_g_ctrl0x150;
-
-apical_isp_core_ops_g_ctrl0xe58:
-    s0 = -512;
-    goto apical_isp_core_ops_g_ctrl0xdc4;
-
-    s2 = (uint32_t *)&local_3c;
-    local_3c = 0;
-    local_10 = s2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(1, 29, -1, 1); /* jalr target resolved by relocation */
-
-    a2 = 3057;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
-
-    local_18 = local_3c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(1, 36, -1, 1); /* jalr target resolved by relocation */
-
-    a2 = 3066;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
-
-    local_24 = local_3c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(1, 40, -1, 1); /* jalr target resolved by relocation */
-
-    a2 = 3075;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
-
-    local_28 = local_3c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 89, -1, 1); /* jalr target resolved by relocation */
-
-    a2 = 3086;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
-
-    local_1c = local_3c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(6, 128, -1, 1); /* jalr target resolved by relocation */
-
-    a2 = 3095;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
-
-    local_20 = local_3c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(6, 129, -1, 1); /* jalr target resolved by relocation */
-
-    a2 = 3103;
-    if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0xf64; }
-
-apical_isp_core_ops_g_ctrl0xf58:
-apical_isp_core_ops_g_ctrl0xf64:
-    v0 = local_3c;
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    local_2c = v0;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 24;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_288 = v0 != 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_288) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = (uint32_t *)&local_18;
-
-    a2 = 24;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 212);
-    v1 = *(uint32_t *)((char *)v0 + 412);
-
-    s0 = 0;
-    if (v1 == 0) { goto apical_isp_core_ops_g_ctrl0x390; }
-
-    v0 = *(uint32_t *)((char *)s2 + 16556);
-    a0 = 1108;
-    a1 = (uintptr_t)v0 * a0;
-    v0 = a1 + v1;
-    v0 = *(uint32_t *)((char *)v0 + 1008);
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint16_t *)((char *)v1 + 0);
-    v1 = *(uint16_t *)((char *)v1 + 2);
-    v0 = (uintptr_t)v0 << 16;
-
-    v0 = v0 + v1;
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = 0;
-    a0 = a1;
-
-    v0 = v0 + 15376;
-    goto apical_isp_core_ops_g_ctrl0x4a4;
-
-    v0 = 0;
-    a0 = a1;
-
-    v0 = v0 + 14832;
-    goto apical_isp_core_ops_g_ctrl0x4a4;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2048); /* jalr target resolved by relocation */
-
-    local_18 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2052); /* jalr target resolved by relocation */
-
-    local_19 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2056); /* jalr target resolved by relocation */
-
-    local_1a = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2060); /* jalr target resolved by relocation */
-
-    local_1b = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2080); /* jalr target resolved by relocation */
-
-    local_1c = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2084); /* jalr target resolved by relocation */
-
-    local_1e = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2088); /* jalr target resolved by relocation */
-
-    local_22 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2092); /* jalr target resolved by relocation */
-
-    local_24 = v0;
-    local_20 = ~(0 | (((local_1c + local_1e) + local_22) + (uintptr_t)v0));
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2096); /* jalr target resolved by relocation */
-
-    local_26 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2096); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t)v0 >> 8;
-
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    local_27 = v0;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_312 = v0 != 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_312) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = (uint32_t *)&local_18;
-
-    a2 = 16;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2136); /* jalr target resolved by relocation */
-
-    local_18 = (uintptr_t)v0 & 4095;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2140); /* jalr target resolved by relocation */
-
-    local_1a = (uintptr_t)v0 & 4095;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2144); /* jalr target resolved by relocation */
-
-    local_1c = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2152); /* jalr target resolved by relocation */
-
-    local_20 = (uintptr_t)v0 & 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2112); /* jalr target resolved by relocation */
-
-    local_24 = (uintptr_t)v0 & 1023;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2116); /* jalr target resolved by relocation */
-
-    local_26 = (uintptr_t)v0 & 1023;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2120); /* jalr target resolved by relocation */
-
-    local_28 = (uintptr_t)v0 & 4095;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2124); /* jalr target resolved by relocation */
-
-    local_2a = (uintptr_t)v0 & 4095;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2128); /* jalr target resolved by relocation */
-
-    local_2c = (uintptr_t)v0 & 4095;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2132); /* jalr target resolved by relocation */
-
-    local_2e = (uintptr_t)v0 & 4095;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2160); /* jalr target resolved by relocation */
-
-    local_30 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2160); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t)v0 >> 8;
-
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    local_31 = v0;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 28;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_330 = v0 != 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_330) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = (uint32_t *)&local_18;
-
-    a2 = 28;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2176); /* jalr target resolved by relocation */
-
-    local_18 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2176); /* jalr target resolved by relocation */
-
-    local_1a = (uintptr_t)v0 >> 16;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2184); /* jalr target resolved by relocation */
-
-    local_1c = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2184); /* jalr target resolved by relocation */
-
-    local_1e = (uintptr_t)v0 >> 16;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2204); /* jalr target resolved by relocation */
-
-    local_20 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2248); /* jalr target resolved by relocation */
-
-    local_24 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2252); /* jalr target resolved by relocation */
-
-    local_28 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2188); /* jalr target resolved by relocation */
-
-    local_2c = (uintptr_t)v0 & 15;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2180); /* jalr target resolved by relocation */
-
-    local_2e = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2180); /* jalr target resolved by relocation */
-
-    local_30 = (uintptr_t)v0 >> 16;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2192); /* jalr target resolved by relocation */
-
-    local_32 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2192); /* jalr target resolved by relocation */
-
-    local_33 = (uintptr_t)v0 >> 8;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2196); /* jalr target resolved by relocation */
-
-    local_34 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2200); /* jalr target resolved by relocation */
-
-    local_35 = (uintptr_t)v0 & 7;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
-
-    local_36 = (uintptr_t)v0 & 7;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
-
-    local_37 = (uintptr_t)v0 >> 3 & 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
-
-    local_38 = (uintptr_t)v0 >> 4 & 7;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
-
-    local_39 = (uintptr_t)v0 >> 7 & 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2244); /* jalr target resolved by relocation */
-
-    local_3a = (uintptr_t)v0 >> 4 & 15;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2244); /* jalr target resolved by relocation */
-
-    v0 = (uintptr_t)v0 & 15;
-
-    s0 = *(uint32_t *)((char *)s1 + 4);
-    local_3b = v0;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s0 + 36;
-    v0 = (uintptr_t)v0 | (uintptr_t)s0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_356 = v0 != 0;
-    v0 = (uintptr_t *)&__might_sleep;
-    if (_bc_v0_356) { goto apical_isp_core_ops_g_ctrl0x38c; }
-
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
-
-    a0 = s0;
-    a1 = (uint32_t *)&local_18;
-
-    a2 = 36;
-    goto apical_isp_core_ops_g_ctrl0x284;
-
-    v0 = *(uint32_t *)((char *)(s2) + 3760);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)(s2) + 3756);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)(s2) + 3844);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)(s2) + 3776);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)(s2) + 16548);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-apical_isp_core_ops_g_ctrl0x13a0:
-    v0 = *(uint32_t *)((char *)(s2) + 16536);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-apical_isp_core_ops_g_ctrl0x13a8:
-    v0 = *(uint32_t *)((char *)(s2) + 16540);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-apical_isp_core_ops_g_ctrl0x13b0:
-    v0 = *(uint32_t *)((char *)(s2) + 16532);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)(s2) + 16244);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    v0 = *(uint32_t *)((char *)(s2) + 3812);
-    goto apical_isp_core_ops_g_ctrl0x3cc;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	uintptr_t user = ctl[1];
+
+	if (((user + len) | user) & T30_GP_ADDR_LIMIT())
+		return;
+	__might_sleep("include/linux/kernel.h", 201, 0);
+	__copy_user((void *)user, block, len);
+}
+
+int64_t apical_isp_core_ops_g_ctrl(uintptr_t tuning_addr, uintptr_t ctl_addr)
+{
+	uint8_t *tuning = (uint8_t *)tuning_addr;
+	uint32_t *ctl = (uint32_t *)ctl_addr;	/* { id, value or user pointer } */
+	uint32_t id = ctl[0];
+	uint8_t *attr;
+	int arm;
+
+	if (id - 0x8000000U < 67 || id - 0x980914U < 12 || id - 0x8000160U < 10) {
+		if (id - 0x8000000U < 67)
+			arm = t30_g_ctrl_jt(1, id - 0x8000000U);
+		else if (id - 0x980914U < 12)
+			arm = t30_g_ctrl_jt(2, id - 0x980914U);
+		else
+			arm = t30_g_ctrl_jt(3, id - 0x8000160U);
+
+		switch (arm) {
+		case T30_GCTRL_JT_AE_ATTR:
+			return (uint32_t)t30_g_ctrl_ae_attr(tuning, ctl);
+		case T30_GCTRL_JT_STAB:
+			apical_isp_stab_g_attr(ctl);
+			return 0;
+		case T30_GCTRL_JT_ZERO:
+			return 0;
+		case T30_GCTRL_JT_TUNING_3776:
+			ctl[1] = T30_GCTRL_U32(tuning, T30_GCTRL_OFF_0EC0);
+			return 0;
+		default:
+			return 0xffffffffU;
+		}
+	}
+
+	switch (id) {
+	case 0x980900:	/* V4L2_CID_BRIGHTNESS */
+		ctl[1] = T30_GCTRL_U32(tuning, T30_GCTRL_OFF_BRIGHTNESS);
+		return 0;
+	case 0x980901:	/* V4L2_CID_CONTRAST */
+		ctl[1] = T30_GCTRL_U32(tuning, T30_GCTRL_OFF_CONTRAST);
+		return 0;
+	case 0x980902:	/* V4L2_CID_SATURATION */
+		ctl[1] = T30_GCTRL_U32(tuning, T30_GCTRL_OFF_SATURATION);
+		return 0;
+	case 0x9a091a:	/* V4L2_CID_SCENE_MODE */
+		ctl[1] = T30_GCTRL_U32(tuning, T30_GCTRL_OFF_SCENE);
+		return 0;
+	case 0x80000e0:	/* OEM 0x8dd4: word +300 of the object at +212 of the tuning owner */
+		ctl[1] = T30_GCTRL_U32(T30_GCTRL_U32(T30_GCTRL_U32(tuning, 0), 212), 300);
+		return 0;
+	case 0x80000e1:
+		ctl[1] = T30_GCTRL_U32(tuning, T30_GCTRL_OFF_DAYNIGHT);
+		return 0;
+	case 0x80000e2:
+		ctl[1] = (T30_GCTRL_U32(tuning, T30_GCTRL_OFF_HFLIP) << 16) |
+			 T30_GCTRL_U32(tuning, T30_GCTRL_OFF_VFLIP);
+		return 0;
+	case 0x8000083:	/* IMAGE_TUNING_CID_TEMPER_ATTR */
+		attr = tuning + T30_GCTRL_OFF_TEMPER_ATTR;
+		if ((APICAL_READ_32(0x40) >> 10) & 1)
+			T30_GCTRL_U32(attr, 0) = 0;
+		else
+			T30_GCTRL_U32(attr, 0) = ((uint8_t *)&stab)[11] ? 2 : 1;
+		attr[4] = ((uint8_t *)&stab)[46];
+		t30_g_ctrl_copy_out(ctl, attr, 8);
+		return 0;
+	case 0x80000a0:	/* DRC attribute: the mode word is copied as it is, the rest comes from the registers */
+		attr = tuning + T30_GCTRL_OFF_DRC_ATTR;
+		attr[4] = APICAL_READ_32(0x3c4);
+		attr[5] = APICAL_READ_32(0x3c8) >> 8;
+		attr[6] = APICAL_READ_32(0x3c8) >> 16;
+		*(uint16_t *)(attr + 8) = APICAL_READ_32(0x3d0) & 0xfff;
+		*(uint16_t *)(attr + 10) = APICAL_READ_32(0x3d4) & 0xfff;
+		t30_g_ctrl_copy_out(ctl, attr, 12);
+		return 0;
+	case 0x8000082:
+	case 0x80000a1:
+	case 0x80000c0:
+	case 0x80000c1:
+	case 0x80000c2:
+	case 0x8000120:
+		return 0;	/* known to the OEM, nothing to read */
+	default:
+		return 0xffffffffU;
+	}
 }
 #include "tx_isp_t30_gamma_plus.h"
 #include "tx_isp_t30_awb_x.h"	/* AWB study #1133 A' (line-neutral, default off) */
@@ -14415,14 +13517,14 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 			continue;
 		if (!tx_isp_t30_param_range_valid(cursor,
 						 sizeof(*disk_table), base_end))
-			goto invalid_tables;
+			goto err_tables;
 		disk_table = (struct tx_isp_t30_lookup_table *)cursor;
 		table_bytes = (size_t)disk_table->rows * disk_table->cols *
 			disk_table->width;
 		if (!tx_isp_t30_param_range_valid(cursor + sizeof(*disk_table),
 						 table_bytes, base_end) ||
 		    table_bytes > fw_size - fw_used)
-			goto invalid_tables;
+			goto err_tables;
 		day = param->isp_param[0].table[index];
 		day->ptr = cursor + sizeof(*disk_table);
 		day->rows = disk_table->rows;
@@ -14438,13 +13540,13 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 
 		if (!tx_isp_t30_param_range_valid(cursor,
 						 sizeof(*disk_table), base_end))
-			goto invalid_tables;
+			goto err_tables;
 		disk_table = (struct tx_isp_t30_lookup_table *)cursor;
 		if ((size_t)disk_table->rows * disk_table->cols *
 		    disk_table->width != table_bytes ||
 		    !tx_isp_t30_param_range_valid(cursor + sizeof(*disk_table),
 						 table_bytes, base_end))
-			goto invalid_tables;
+			goto err_tables;
 		night = param->isp_param[1].table[index];
 		night->ptr = cursor + sizeof(*disk_table);
 		night->rows = disk_table->rows;
@@ -14457,21 +13559,21 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 			(u32)(base_end - cursor));
 	cursor = base_end;
 	if (!tx_isp_t30_param_range_valid(cursor, sizeof(*disk_header), end))
-		goto invalid_tables;
+		goto err_tables;
 	disk_header = (struct tx_isp_t30_param_header *)cursor;
 	if (memcmp(disk_header->flag, param->headers[1].flag,
 		   sizeof(disk_header->flag)) ||
 	    disk_header->size & 3 ||
 	    !tx_isp_t30_param_range_valid(cursor + sizeof(*disk_header),
 					 disk_header->size, end))
-		goto invalid_tables;
+		goto err_tables;
 	param->headers[1] = *disk_header;
 	cursor += sizeof(*disk_header);
 	if (disk_header->size) {
 		if (tx_isp_t30_param_crc32((u32 *)cursor,
 					     disk_header->size / sizeof(u32)) !=
 		    disk_header->crc)
-			goto invalid_tables;
+			goto err_tables;
 		param->customer_buf = cursor;
 		param->customer = cursor;
 	}
@@ -14481,7 +13583,7 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 	       file_name, (u32)file_size, (u32)fw_used);
 	return param;
 
-invalid_tables:
+err_tables:
 	pr_err("tx-isp-t30: calibration %s table layout is invalid\n",
 	       file_name);
 failed_param:
@@ -15184,416 +14286,121 @@ uint32_t free_tx_isp_priv_param_manage(void)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000fd70 origin=fragment_seed original=apical_custom_initialization */
+/* OEM apical_custom_initialization (ko 0xfd70) */
+/*
+ * The customer block of the tuning bin (TXispPrivCustomerParamer, 46 words): word 0 holds the module switches,
+ * words 1..43 are register fields, words 44 / 45 the gain ceilings.  A table row { word, register, mask } puts
+ * the low bits of one customer word into its register field and keeps the other bits of the register.
+ */
+struct t30_customer_field {
+	uint8_t word;
+	uint16_t reg;
+	uint32_t mask;
+};
+
+static const struct t30_customer_field t30_customer_fields_a[] = {
+	{  1, 0x1c4, 0xff }, {  2, 0x1d0, 0xfff }, {  3, 0x1d8, 0xfff }, {  4, 0x1dc, 0xff },
+};
+static const struct t30_customer_field t30_customer_fields_b[] = {
+	{  6, 0x1e0, 0xfff }, {  7, 0x1e4, 0xfff }, {  8, 0x1e8, 0xff }, {  9, 0x400, 0xff },
+	{ 10, 0x404, 0xff }, { 11, 0x408, 0xff }, { 12, 0x40c, 0xff }, { 13, 0x410, 0xff },
+	{ 14, 0x414, 0xfff }, { 15, 0x418, 0xfff }, { 16, 0x41c, 0xfff }, { 17, 0x420, 0xfff },
+	{ 18, 0x424, 0xfff }, { 19, 0x428, 0xfff }, { 20, 0x42c, 0xfff }, { 21, 0x430, 0xfff },
+	{ 22, 0x434, 0xfff }, { 23, 0x438, 0xfff }, { 24, 0x444, 0xfff }, { 25, 0x448, 0xff },
+	{ 26, 0x44c, 0xff }, { 27, 0x450, 0xfff }, { 28, 0x454, 0xff }, { 29, 0x458, 0xfff },
+	{ 30, 0x45c, 0xff }, { 31, 0x460, 0xff }, { 32, 0x464, 0xff },
+};
+static const struct t30_customer_field t30_customer_fields_c[] = {
+	{ 34, 0x2cc, 0xf }, { 35, 0x244, 0xfff }, { 36, 0x248, 0xfff }, { 37, 0x24c, 0xfff },
+	{ 38, 0x250, 0xff }, { 39, 0x254, 0xffff }, { 40, 0x258, 0xffff }, { 43, 0x268, 0xffff },
+	{ 42, 0x264, 0xfff }, { 41, 0x260, 0xfff },
+};
+
+static void t30_customer_write_fields(const uint32_t *customer, const struct t30_customer_field *field,
+				      unsigned int count)
+{
+	uint32_t value, old;
+
+	for (; count; count--, field++) {
+		value = customer[field->word];
+		old = APICAL_READ_32(field->reg);
+		APICAL_WRITE_32(field->reg, (value & field->mask) | (old & ~field->mask));
+	}
+}
+
 uint32_t apical_custom_initialization(void)
 {
-    /* #202: the customer table pointer set by init_tx_isp_customer_parameter (OEM lw 6784(s2) of .bss);
-     * the lift read the unrelated static array "customer" (always 0), so the whole customer initialisation was skipped */
-    uint32_t customer_ptr = tx_isp_t30_customer;
-    uint32_t *local_18 = 0;
-    uint32_t a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    local_18 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, 1065287680 | 65535);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)APICAL_WRITE_32)(68, 3198);
-
-    v0 = customer_ptr;
-
-    if (v0 == 0) { goto apical_custom_initialization0x868; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(64);
-
-    s3 = 524288;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (~(0 | (*(uint32_t *)((char *)(customer_ptr) + 0)))) & ((uintptr_t)v0 | (201457664 | 55916)));
-
-    v0 = customer_ptr;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t)s3 & (uintptr_t)v0;
-
-    a0 = 64;
-    if (v0 == 0) { goto apical_custom_initialization0x888; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4294377472 | 65535));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 | 1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 & (-9));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256);
-
-    a1 = (uintptr_t)v0 | 1;
-
-apical_custom_initialization0xf8:
-    /* OEM 0xf4..0xf8: a1 = READ(0x4e8) | 1 (or & ~1 from 0x888) is the value; the lift dropped it */
-    APICAL_WRITE_32(1256, (uint32_t)(uintptr_t)a1);
-
-    v0 = customer_ptr;
-    s3 = 1048576;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t)s3 & (uintptr_t)v0;
-
-    a0 = 64;
-    if (v0 == 0) { goto apical_custom_initialization0x8d8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4293853184 | 65535));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280);
-
-    a1 = (uintptr_t)v0 | 1;
-    a0 = 1280;
-
-apical_custom_initialization0x144:
-    /*
-     * OEM 0x13c..0x144 (apical_isp_fr_sharpen_enable_write(1)): a1 = READ(0x500) | 1, or from 0x8d8
-     * READ(0x720) & ~1 with a0 = 0x720.  The lift dropped a1, so 0x500 got a stale register value
-     * and lost bits 2-3 (fr sharpen "coring" = LUT bank 1 from the ISP sequence, record 0x500 04/0d):
-     * device b22 0x500 = 1 (vendor 5).
-     */
-    APICAL_WRITE_32(a0, (uint32_t)(uintptr_t)a1);
-
-    v0 = customer_ptr;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 134217728;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = 1568;
-    if (v0 == 0) { goto apical_custom_initialization0x92c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    a1 = (uintptr_t)v0 | 1;
-
-apical_custom_initialization0x170:
-    /* OEM 0x16c..0x170 (apical_isp_ds1_sharpen_enable_write): a1 = READ(0x620) | 1 or & ~1 (0x92c); the
-     * lift dropped it, 0x620 lost the coring bits like 0x500 (b22 open 1, vendor 5) */
-    APICAL_WRITE_32(1568, (uint32_t)(uintptr_t)a1);
-
-    s4 = -256;
-    s3 = *(uint32_t *)((char *)(customer_ptr) + 4);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(452);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(452, ((uintptr_t)s3 & 255) | ((uintptr_t)v0 & s4));
-
-    s3 = *(uint32_t *)((char *)(customer_ptr) + 8);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(464);
-
-    /* OEM: ge_threshold (customer word 2) into 0x1d0[11:0]; the lift reused s3 after loading -4096,
-     * so the field was always written 0 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(464, ((uintptr_t)s3 & 4095) | ((uintptr_t)v0 & (-4096)));
-    s3 = -4096;
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 12);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(472);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(472, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 16);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(476);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(476, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 20);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448);
-
-    /* OEM: dp_module (customer word 5) -> 0x1c0 bit 2 (raw frontend defect pixel enable); the lift
-     * shifted twice, so DPC was always written off */
-    s5 = s5 << 2;
-    s5 = s5 & 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, s5 | ((uintptr_t)v0 & (-5)));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 24);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(480);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(480, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 28);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(484);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(484, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 32);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(488);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(488, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 36);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1024);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1024, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 40);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1028);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1028, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 44);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1032);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1032, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 48);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1036);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1036, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 52);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1040);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1040, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 56);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1044);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1044, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 60);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1048);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1048, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 64);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1052);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1052, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 68);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1056);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1056, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 72);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1060);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1060, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 76);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1064);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1064, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 80);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1068);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1068, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 84);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1072);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1072, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 88);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1076);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1076, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 92);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1080);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1080, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 96);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1092);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1092, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 100);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1096);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1096, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 104);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1100);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1100, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 108);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1104);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1104, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 112);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1108);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1108, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 116);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1112);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1112, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 120);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1116);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1116, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 124);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1120);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1120, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 128);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1124);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1124, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 132);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132);
-
-    s5 = s5 & 63;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, ((uintptr_t)v0 & (-128)) | (s5 & 63));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 132);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132);
-
-    s5 = s5 >> 6;
-    s5 = s5 & 1;
-    s5 = s5 << 7;
-    /* OEM 0x640..0x654: bit 6 of customer word 33 -> 0x46c bit 7; the lift applied the shift twice (always 0) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, s5 | ((uintptr_t)v0 & (-129)));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 136);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(716);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(716, (s5 & 15) | ((uintptr_t)v0 & (-16)));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 140);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(580);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(580, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 144);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(584);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(584, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 148);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(588);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(588, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 152);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(592);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(592, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = 4294901760;
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 156);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(596);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(596, (s4 & 65535) | ((uintptr_t)v0 & s5));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 160);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(600);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(600, (s4 & 65535) | ((uintptr_t)v0 & s5));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 172);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(616);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(616, (s4 & 65535) | ((uintptr_t)v0 & s5));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 168);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(612);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(612, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 164);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(608);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(608, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s1 = (uintptr_t *)&local_18;
-    /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
-     * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
-    v0 = (uintptr_t *)(uintptr_t)apical_command(1, 41, *(uint32_t *)((char *)(customer_ptr) + 176), 0, (uint32_t *)&local_18);
-    pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 176), (int)(uintptr_t)v0);
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
-
-    }
-    /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
-     * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
-    v0 = (uintptr_t *)(uintptr_t)apical_command(1, 37, *(uint32_t *)((char *)(customer_ptr) + 180), 0, (uint32_t *)&local_18);
-    pr_info("tx-isp-t30: customer ceiling id 37 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 180), (int)(uintptr_t)v0);
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
-
-    }
-    return (uint32_t)v0;
-
-apical_custom_initialization0x868:
-    return (uint32_t)v0;
-
-apical_custom_initialization0x888:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248);
-
-    s3 = -2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 & (-2));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 8);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256);
-
-    a1 = (uintptr_t)v0 & (uintptr_t)s3;
-    goto apical_custom_initialization0xf8;
-
-apical_custom_initialization0x8d8:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280);
-
-    s3 = -2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1280, (uintptr_t)v0 & (-2));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 16);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1824);
-
-    a1 = (uintptr_t)v0 & (uintptr_t)s3;
-
-    a0 = 1824;
-    goto apical_custom_initialization0x144;
-
-apical_custom_initialization0x92c:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    a1 = -2;
-
-    a1 = (uintptr_t)v0 & (uintptr_t)a1;
-    goto apical_custom_initialization0x170;
-
-    return (uint32_t)v0;
+	/* #202: the customer table pointer set by init_tx_isp_customer_parameter (OEM lw 6784(s2) of .bss) */
+	const uint32_t *customer = (const uint32_t *)(uintptr_t)tx_isp_t30_customer;
+	uint32_t reason = 0;
+	uint32_t value;
+	uint32_t ret;
+
+	APICAL_WRITE_32(0x40, 0x3f7fffff);
+	APICAL_WRITE_32(0x44, 0xc7e);
+	if (!customer)
+		return 0;
+
+	/* word 0: a set bit switches a module on = clears its bypass bit in 0x40 */
+	APICAL_WRITE_32(0x40, ~customer[0] & (APICAL_READ_32(0x40) | 0x0c02da6c));
+
+	if (customer[0] & 0x80000) {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) & ~0x80000);
+		APICAL_WRITE_32(0x4e0, APICAL_READ_32(0x4e0) | 1);
+		APICAL_WRITE_32(0x44, APICAL_READ_32(0x44) & ~8);
+		value = APICAL_READ_32(0x4e8) | 1;
+	} else {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) | 0x80000);
+		APICAL_WRITE_32(0x4e0, APICAL_READ_32(0x4e0) & ~1);
+		APICAL_WRITE_32(0x44, APICAL_READ_32(0x44) | 8);
+		value = APICAL_READ_32(0x4e8) & ~1;
+	}
+	APICAL_WRITE_32(0x4e8, value);
+
+	/* fr sharpen: 0x500 keeps its coring bits 2-3 (LUT bank from the ISP sequence), only bit 0 changes */
+	if (customer[0] & 0x100000) {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) & ~0x100000);
+		APICAL_WRITE_32(0x500, APICAL_READ_32(0x500) | 1);
+	} else {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) | 0x100000);
+		APICAL_WRITE_32(0x500, APICAL_READ_32(0x500) & ~1);
+		APICAL_WRITE_32(0x44, APICAL_READ_32(0x44) | 16);
+		APICAL_WRITE_32(0x720, APICAL_READ_32(0x720) & ~1);
+	}
+
+	/* ds1 sharpen */
+	if (customer[0] & 0x8000000)
+		value = APICAL_READ_32(0x620) | 1;
+	else
+		value = APICAL_READ_32(0x620) & ~1;
+	APICAL_WRITE_32(0x620, value);
+
+	t30_customer_write_fields(customer, t30_customer_fields_a, ARRAY_SIZE(t30_customer_fields_a));
+
+	/* dp_module (word 5) -> 0x1c0 bit 2: raw frontend defect pixel enable */
+	value = APICAL_READ_32(0x1c0);
+	APICAL_WRITE_32(0x1c0, ((customer[5] << 2) & 4) | (value & ~4));
+
+	t30_customer_write_fields(customer, t30_customer_fields_b, ARRAY_SIZE(t30_customer_fields_b));
+
+	/* word 33: bits 5..0 -> 0x46c bits 5..0 (bit 6 cleared), then bit 6 -> 0x46c bit 7 */
+	value = APICAL_READ_32(0x46c);
+	APICAL_WRITE_32(0x46c, (value & ~0x7f) | (customer[33] & 0x3f));
+	value = APICAL_READ_32(0x46c);
+	APICAL_WRITE_32(0x46c, (((customer[33] >> 6) & 1) << 7) | (value & ~0x80));
+
+	t30_customer_write_fields(customer, t30_customer_fields_c, ARRAY_SIZE(t30_customer_fields_c));
+
+	/* gain ceilings of the tuning bin: MAX_ISP_DGAIN (41), MAX_SENSOR_AGAIN (37) */
+	ret = apical_command(1, 41, customer[44], 0, &reason);
+	pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", customer[44], (int)ret);
+	if (ret != 0)
+		isp_printf(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", ret, reason);
+	ret = apical_command(1, 37, customer[45], 0, &reason);
+	pr_info("tx-isp-t30: customer ceiling id 37 value %u ret %d\n", customer[45], (int)ret);
+	if (ret != 0)
+		ret = isp_printf(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", ret, reason);
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000106b0 origin=model_output original=init_tx_isp_customer_parameter */
@@ -19821,1111 +18628,50 @@ int32_t __enqueue_in_driver_isra_0(struct tx_isp_t30_fs_buffer *vb)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000184f4 origin=fragment_seed original=frame_channel_unlocked_ioctl */
+/* OEM frame_channel_unlocked_ioctl (ko 0x184f4) */
 /*
- * Lu-Fi/openimp#274 lift check: nine loads of this function had lost their
- * base register ("(char *)(uintptr_t *) + off" = absolute address off); the
- * OEM (SDK ko 0x184f4 +0x104/0x1cc/0x37c/0x464/0x714/0x91c/0x9d0/0xaa4/
- * 0xb48) reads all of them from s8 (the frame channel): +52 buffer size,
- * +532 irq flags, +560 state byte, +656 subdev, +660 channel index.
+ * What is left of the OEM ioctl body: frame_channel_unlocked_ioctl() takes every other OEM command in its own
+ * switch (#418), so only two OEM paths can still be reached from there:
+ *   - VIDIOC_DEFAULT_CMD_SET_BANKS 0x800456c5 (OEM 0x1903c; no channel: 0x18b44 = -EINVAL without a message),
+ *   - a command the OEM does not know: -ENOIOCTLCMD (OEM 0x18588).
+ * The removed arms (REQBUFS, QUERYBUF, QBUF, DQBUF, STREAMON/OFF, SET/GET_FORMAT, LISTEN) were unreachable.
  */
-/* Dead path (review L1, #418): tx_isp_t30_frame_ioctl handles VIDIOC_REQBUFS/QBUF/DQBUF/... itself and only
- * unknown commands reach this lifted body.  The REQBUFS arm keeps the vendor count = min(req, 64) (#369). */
-static long frame_channel_unlocked_ioctl_raw(struct file *a0_file,
-					     unsigned int a1,
-					     unsigned long a2)
+#define TX_ISP_T30_FRAME_IOCTL_SET_BANKS_OEM 0x800456c5U
+static long frame_channel_unlocked_ioctl_raw(struct file *filp,
+					     unsigned int cmd,
+					     unsigned long arg)
 {
-	uintptr_t a0 = (uintptr_t)a0_file;
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_70 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t gp = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
-
-    v0 = 2147745792;
-
-    s8 = *(uint32_t *)((char *)a0 + 112);
-    s1 = a2;
-
-    a0 = (uintptr_t)v0 + 22213;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (s8 == 0) { goto frame_channel_unlocked_ioctl0x4c; }
-
-    a2 = s8 < -4095;
-
-    if (a2 != 0) { goto frame_channel_unlocked_ioctl0xcd0; }
-
-frame_channel_unlocked_ioctl0x4c:
-    v0 = 2147745792;
-    if (a1 == a0) { goto frame_channel_unlocked_ioctl0x650; }
-
-    v1 = (uintptr_t)v0 + 22214;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    v1 = a1 < v1;
-
-    int _bc_v1_8 = v1 == 0;
-    v1 = (uintptr_t)v0 + 22034;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (_bc_v1_8) { goto frame_channel_unlocked_ioctl0xc84; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22035);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (a1 == v1) { goto frame_channel_unlocked_ioctl0x650; }
-
-    v1 = a1 < v0;
-
-    if (v1 == 0) { goto frame_channel_unlocked_ioctl0xcac; }
-
-    v0 = 0x400456bf;
-
-    int _bc_a1_13 = a1 == v0;
-    v0 = 1078722560;
-    if (_bc_a1_13) { goto frame_channel_unlocked_ioctl0xbfc; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22212);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-
-    s0 = -22;
-    if (a1 == v0) { goto frame_channel_unlocked_ioctl0x14c; }
-
-frame_channel_unlocked_ioctl0x94:
-    s0 = -515;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0x9c:
-    v0 = 1;
-
-    a1 = (uint32_t *)&LC38;
-    if (a0 == v0) { goto frame_channel_unlocked_ioctl0xc4; }
-
-frame_channel_unlocked_ioctl0xac:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
-
-    s0 = -22;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0xc4:
-    v0 = local_20;
-
-    a0 = 4;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xf4; }
-
-    v0 = 4;
-
-    local_20 = v0;
-
-frame_channel_unlocked_ioctl0xd8:
-    a0 = local_2c;
-    v0 = 8;
-
-    a1 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
-    if (a0 == v0) { goto frame_channel_unlocked_ioctl0x104; }
-
-    a1 = (uint32_t *)&LC40;
-
-    a1 = (uint32_t *)&LC40;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0xf4:
-    a1 = (uint32_t *)&LC39;
-    if (v0 == a0) { goto frame_channel_unlocked_ioctl0xd8; }
-
-    a1 = (uint32_t *)&LC39;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x104:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), a1 + 2, &local_10);
-
-    s0 = v0;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x180; }
-
-    v0 = -515;
-
-    a1 = (uint32_t *)&LC41;
-    if (s0 == v0) { goto frame_channel_unlocked_ioctl0x180; }
-
-    a2 = *(uint32_t *)((char *)s8 + 660);
-
-frame_channel_unlocked_ioctl0x138:
-    v0 = (uintptr_t *)&isp_printf;
-    a0 = 2;
-
-frame_channel_unlocked_ioctl0x144:
-    /* #1131: OEM print tail (0x138 path: v0 = isp_printf, a0 = 2); the memcpy path calls memcpy itself */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(a0, (uintptr_t)a1, (uintptr_t)a2);	/* #369 fmt a1, arg a2 */
-
-frame_channel_unlocked_ioctl0x14c:
-    return (int64_t)s0;	/* OEM 18640: move v0,s0, the lift returned the stale v0 (#371) */
-
-frame_channel_unlocked_ioctl0x150:
-
-    v0 = s0;
-
-    return (int64_t)v0;
-
-frame_channel_unlocked_ioctl0x180:
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s2 = (uintptr_t)s2 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (s2 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
-
-    a0 = s1;
-
-frame_channel_unlocked_ioctl0x1a0:
-    a2 = __copy_to_user((void __user *)(uintptr_t)a0, &local_10, 76);	/* OEM inlined access_ok + __copy_user: a2 = bytes not copied (#381) */
-
-    s0 = (uintptr_t *)(uintptr_t)a2;	/* OEM 186b0 move s0,a2 */
-    if (a2 == 0) { goto frame_channel_unlocked_ioctl0x258; }
-
-frame_channel_unlocked_ioctl0x1c0:
-    a1 = (uint32_t *)&LC42;
-
-frame_channel_unlocked_ioctl0x1c4:
-    a1 = (uint32_t *)&LC42;
-    goto frame_channel_unlocked_ioctl0xeb0;
-
-frame_channel_unlocked_ioctl0x1cc:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_FRAME_EVENT_GET_FORMAT, &local_10);
-
-    s0 = v0;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x208; }
-
-    v0 = -515;
-
-    a1 = (uint32_t *)&LC43;
-    if (s0 == v0) { goto frame_channel_unlocked_ioctl0x208; }
-
-    a2 = *(uint32_t *)((char *)s8 + 660);
-
-    a1 = (uint32_t *)&LC43;
-    goto frame_channel_unlocked_ioctl0x138;
-
-frame_channel_unlocked_ioctl0x208:
-    v0 = 8;
-
-    local_2c = v0;
-    v0 = 4;
-    local_20 = v0;
-    v0 = 1;
-    local_10 = v0;
-    a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
-    v0 = s1 + 76;
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & a0;
-
-    a0 = (uintptr_t)&LC36;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    a0 = s1;
-    goto frame_channel_unlocked_ioctl0x1a0;
-
-frame_channel_unlocked_ioctl0x258:
-    v0 = (uintptr_t *)memcpy((void *)(int32_t *)(s8 + 564), (void *)(uintptr_t)&local_10, 76);
-
-    goto frame_channel_unlocked_ioctl0x150;
-
-frame_channel_unlocked_ioctl0x278:
-    v0 = s1 - 1;
-    v0 = v0 < -4096;
-
-    s4 = s1 + 20;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x294; }
-
-frame_channel_unlocked_ioctl0x288:
-    a1 = (uint32_t *)&LC44;
-
-    a1 = (uint32_t *)&LC44;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x294:
-    s2 = T30_GP_ADDR_LIMIT();	/* OEM lw s2,24(gp): addr_limit (#371) */
-    s4 = s4 | (uintptr_t)s1;
-    s2 = s4 & (uintptr_t)s2;
-
-    s7 = (uintptr_t)&LC36;
-    if (s2 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 20);
-
-    s0 = v0;	/* OEM 187d4 move s0,a2 = bytes not copied; the lift took the ioctl arg a2, so REQBUFS(0) etc. returned the user pointer (#381) */
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    v0 = *(uint8_t *)((char *)s8 + 560);
-    v0 = (uintptr_t)v0 & 1;
-
-    a1 = (uint32_t *)&LC45;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x310; }
-
-frame_channel_unlocked_ioctl0x2f8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
-
-    s0 = -16;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0x310:
-    v0 = local_10;
-    a1 = *(uint32_t *)((char *)s8 + 524);
-
-    s6 = s8 + 36;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x334; }
-
-    a0 = local_18;
-    if (a1 != 0) { goto frame_channel_unlocked_ioctl0x334; }
-
-    a2 = *(uint32_t *)((char *)s8 + 60);
-
-    if (a2 == a0) { goto frame_channel_unlocked_ioctl0x364; }
-
-frame_channel_unlocked_ioctl0x334:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s6, a1);	/* #369 OEM 0x18814 lw a1,524(s8) is the count */
-
-    v0 = local_10;
-
-    a0 = local_18;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x14c; }
-
-    a1 = *(uint32_t *)((char *)s8 + 60);
-
-    int _bc_a1_87 = a1 == a0;
-    a1 = (uint32_t *)&LC46;
-    if (_bc_a1_87) { goto frame_channel_unlocked_ioctl0x364; }
-
-    a1 = (uint32_t *)&LC46;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x364:
-    a1 = (uintptr_t)v0 < 65;
-    a0 = 64;
-    if (a1 != 0) { a0 = (uintptr_t)v0; }	/* #369 OEM 0x18860 movn a0,v0,a1: count = min(req, 64) */
-    s3 = (int32_t *)&__kmalloc;
-    s0 = a0;
-
-frame_channel_unlocked_ioctl0x37c:
-    v0 = (uintptr_t)__kmalloc(*(uint32_t *)((char *)s8 + 52), 32976);
-
-    a1 = (uint32_t *)&LC47;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x3e0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC47);
-
-    a1 = (uint32_t *)&LC48;
-
-frame_channel_unlocked_ioctl0x3a8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(0, &LC48, s2);
-
-    v0 = s2 < s0;
-    if (s2 != 0) { goto frame_channel_unlocked_ioctl0x42c; }
-
-    a1 = (uint32_t *)&LC49;
-
-frame_channel_unlocked_ioctl0x3d0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
-
-    s0 = -12;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0x3e0:
-    *(uint32_t *)((char *)v0 + 72) = 0;
-    *(uint32_t *)((char *)v0 + 68) = s6;
-    a0 = *(uint32_t *)((char *)s8 + 524);
-    a0 = a0 + (uintptr_t)s2;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-    a0 = *(uint32_t *)((char *)s8 + 36);
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    a0 = *(uint32_t *)((char *)s8 + 60);
-    *(uint32_t *)((char *)v0 + 48) = a0;
-    a0 = *(uint32_t *)((char *)s8 + 524);
-    a0 = s2 + a0;
-    a0 = a0 + 58;
-    a0 = a0 << 2;
-    a0 = s8 + a0;
-    s2 = s2 + 1;
-
-    *(uint32_t *)((char *)a0 + 36) = v0;
-    if (s0 != s2) { goto frame_channel_unlocked_ioctl0x37c; }
-
-    a1 = (uint32_t *)&LC48;
-    goto frame_channel_unlocked_ioctl0x3a8;
-
-frame_channel_unlocked_ioctl0x42c:
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x464; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)__vb2_queue_free)(s6, s2);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC50, s0);
-
-    s0 = -12;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0x464:
-    *(uint32_t *)((char *)s8 + 524) = s2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_T30_FRAME_EVENT_SET_BANKS, &local_5c);
-
-    s0 = v0;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x4b0; }
-
-    v0 = -515;
-
-    a1 = (uint32_t *)&LC51;
-    if (s0 == v0) { goto frame_channel_unlocked_ioctl0x4b0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51);
-
-    goto frame_channel_unlocked_ioctl0x150;
-
-frame_channel_unlocked_ioctl0x4b0:
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s4 = s4 & (uintptr_t)v0;
-
-    a0 = (uintptr_t)&LC36;
-    if (s4 != 0) { goto frame_channel_unlocked_ioctl0x4f0; }
-
-    __might_sleep((const char *)(uintptr_t)a0, 201, 0);
-
-    a2 = __copy_to_user((void __user *)(uintptr_t)s1, &local_10, 20);	/* OEM inlined access_ok + __copy_user: a2 = bytes not copied (#381) */
-
-    s0 = (uintptr_t *)(uintptr_t)a2;	/* OEM 189e0 move s0,a2 */
-    if (a2 == 0) { goto frame_channel_unlocked_ioctl0x4fc; }
-
-frame_channel_unlocked_ioctl0x4f0:
-    a1 = (uint32_t *)&LC42;
-
-    a1 = (uint32_t *)&LC42;
-    goto frame_channel_unlocked_ioctl0x3d0;
-
-frame_channel_unlocked_ioctl0x4fc:
-    v0 = s8 + 564;
-
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
-
-    v0 = v0 < -4095;
-
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
-
-    v0 = s8 + 64;
-
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
-
-    v0 = v0 < -4095;
-
-    a2 = 32;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
-
-    v0 = *(uint32_t *)((char *)s8 + 564);
-    *(uint32_t *)((char *)s8 + 64) = v0;
-    v0 = (uintptr_t *)&memcpy;
-    a1 = s8 + 568;
-    a0 = s8 + 68;
-
-    /* #1131 (T30): OEM 0x144 is `jalr v0`; on this path v0 = memcpy (a0 = chan + 68, a1 = chan + 568,
-     * a2 = 32), on the 0x138 path v0 = isp_printf.  The lift sent both through isp_printf, so this path
-     * printed with the channel pointer as level and the format copy never happened. */
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (const void *)(uintptr_t)a1, (size_t)a2);
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0x548:
-    a0 = *(uint32_t *)((char *)s8 + 524);
-    a0 = v0 < a0;
-
-    v0 = v0 + 58;
-    if (a0 != 0) { goto frame_channel_unlocked_ioctl0x568; }
-
-    v0 = v0 - 58;
-    a1 = (uint32_t *)&LC53;
-
-    a1 = (uint32_t *)&LC53;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x568:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__fill_v4l2_buffer)(*(uint32_t *)((char *)(s8 + ((uintptr_t)v0 << 2)) + 36), &local_10);
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s0 = (uintptr_t)s0 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (s0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
-
-    a1 = 201;
-    a0 = s3;
-
-frame_channel_unlocked_ioctl0x59c:
-    __might_sleep((const char *)(uintptr_t)a0, a1, a2);
-
-    a0 = s1;
-    goto frame_channel_unlocked_ioctl0x7d8;
-
-frame_channel_unlocked_ioctl0x5ac:
-    v0 = s1 - 1;
-    v0 = v0 < -4096;
-
-    s2 = s1 + 68;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s2 = (uintptr_t)s2 | (uintptr_t)s1;
-    v0 = (uintptr_t)s2 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68);
-
-    a0 = local_14;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    v0 = *(uint32_t *)((char *)s8 + 36);
-
-    a1 = (uint32_t *)&LC54;
-    if (a0 == v0) { goto frame_channel_unlocked_ioctl0x620; }
-
-    a1 = (uint32_t *)&LC54;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x620:
-    a2 = local_10;
-    a3 = *(uint32_t *)((char *)s8 + 524);
-    v0 = a2 < a3;
-
-    a2 = a2 + 58;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x658; }
-
-    a2 = a2 - 58;
-    a1 = (uint32_t *)&LC55;
-
-frame_channel_unlocked_ioctl0x640:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3);	/* #369 fmt a1, args a2/a3 */
-
-frame_channel_unlocked_ioctl0x650:
-    s0 = -22;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0x658:
-    a2 = a2 << 2;
-    a2 = s8 + a2;
-
-    s0 = *(uint32_t *)((char *)a2 + 36);
-
-    a0 = local_40;
-    if (s0 != 0) { goto frame_channel_unlocked_ioctl0x678; }
-
-    a1 = (uint32_t *)&LC56;
-
-    a1 = (uint32_t *)&LC56;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x678:
-    v0 = *(uint32_t *)((char *)s8 + 60);
-
-    a2 = local_48;
-    if (a0 == v0) { goto frame_channel_unlocked_ioctl0x690; }
-
-    a1 = (uint32_t *)&LC57;
-
-    a1 = (uint32_t *)&LC57;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x690:
-    a3 = *(uint32_t *)((char *)s8 + 88);
-
-    a1 = (uint32_t *)&LC58;
-    if (a2 == a3) { goto frame_channel_unlocked_ioctl0x6a4; }
-
-    a1 = (uint32_t *)&LC58;
-    goto frame_channel_unlocked_ioctl0x640;
-
-frame_channel_unlocked_ioctl0x6a4:
-    v0 = *(uint32_t *)((char *)s0 + 72);
-
-    s5 = local_44;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x6bc; }
-
-    a1 = (uint32_t *)&LC59;
-
-    a1 = (uint32_t *)&LC59;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x6bc:
-    a0 = 4294901760;
-
-    *(uint32_t *)((char *)s0 + 52) = s5;
-    a2 = local_48;
-    a0 = a0 + 7096;
-    *(uint32_t *)((char *)s0 + 56) = a2;
-    v0 = local_20;
-    *(uint32_t *)((char *)s0 + 16) = v0;
-    v0 = local_24;
-    *(uint32_t *)((char *)s0 + 20) = v0;
-    v0 = local_28;
-    *(uint32_t *)((char *)s0 + 24) = v0;
-    v0 = local_1c;
-    v0 = (uintptr_t)v0 & a0;
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    v0 = (uintptr_t *)&mips_dma_map_ops;
-    v0 = *(uint32_t *)((char *)&mips_dma_map_ops + 0);
-    v0 = *(uint32_t *)((char *)v0 + 36);
-
-    a3 = 2;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x714; }
-
-    /* asm: 18bfc:	02a02825 	move	a1,s5 */
-    /* asm: 18c00:	0040f809 	jalr	v0 */
-    /* asm: 18c04:	00002025 	move	a0,zero */
-
-frame_channel_unlocked_ioctl0x714:
-    *(uint32_t *)((char *)s0 + 92) = (s0 + 92);
-    *(uint32_t *)((char *)s0 + 96) = (s0 + 92);
-    *(uint32_t *)((char *)s0 + 72) = 2;
-    *(uint32_t *)((char *)s0 + 100) = s5;
-    v0 = (uintptr_t *)arch_local_irq_save();
-
-    T30_GP_PREEMPT() += 1;	/* OEM gp+20 (#371) */
-    *(uint32_t *)((char *)s8 + 532) = (s0 + 76);
-    *(uint32_t *)((char *)s0 + 76) = (s8 + 528);
-    *(uint32_t *)((char *)s0 + 80) = (*(uint32_t *)((char *)(s8) + 532));
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s8) + 532)) + 0) = (s0 + 76);
-    *(uint32_t *)((char *)s0 + 72) = 1;
-    *(uint32_t *)((char *)s8 + 536) = ((*(uint32_t *)((char *)(s8) + 536)) + 1);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s8 + 664, v0, *(uint32_t *)((char *)s8 + 532));
-
-    v0 = *(uint8_t *)((char *)s8 + 560);
-    v0 = (uintptr_t)v0 & 1;
-
-    int _bc_v0_177 = v0 == 0;
-    v0 = 131072;
-    if (_bc_v0_177) { goto frame_channel_unlocked_ioctl0x7a4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)__enqueue_in_driver_isra_0)(s0);
-
-frame_channel_unlocked_ioctl0x7a4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)__fill_v4l2_buffer)(s0, &local_10);
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s2 = (uintptr_t)s2 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (s2 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
-
-    a0 = s1;
-
-frame_channel_unlocked_ioctl0x7d8:
-    a2 = __copy_to_user((void __user *)(uintptr_t)a0, &local_10, 68);	/* OEM inlined access_ok + __copy_user: a2 = bytes not copied (#381) */
-
-    s0 = (uintptr_t *)(uintptr_t)a2;	/* OEM 18ce8 move s0,a2 */
-    if (a2 == 0) { goto frame_channel_unlocked_ioctl0x14c; }
-
-    a1 = (uint32_t *)&LC42;
-    goto frame_channel_unlocked_ioctl0x1c4;
-
-frame_channel_unlocked_ioctl0x800:
-    v0 = s1 - 1;
-    v0 = v0 < -4096;
-
-    s0 = s1 + 68;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s0 = (uintptr_t)s0 | (uintptr_t)s1;
-    v0 = (uintptr_t)s0 & (uintptr_t)v0;
-
-    s6 = (uintptr_t)&LC36;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68);
-
-    a0 = local_14;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    v0 = *(uint32_t *)((char *)s8 + 36);
-
-    s4 = (uintptr_t)&schedule;
-    if (a0 != v0) { goto frame_channel_unlocked_ioctl0xe34; }
-
-    s3 = 0x0;
-
-    v0 = *(uint8_t *)((char *)s8 + 560);
-
-frame_channel_unlocked_ioctl0x87c:
-    v0 = (uintptr_t)v0 & 1;
-
-    s7 = s8 + 540;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x894; }
-
-    a1 = (uint32_t *)&LC60;
-
-    a1 = (uint32_t *)&LC60;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0x894:
-    v0 = *(uint32_t *)((char *)s8 + 540);
-
-    s5 = (uintptr_t)&prepare_to_wait;
-    if (s7 != v0) { goto frame_channel_unlocked_ioctl0x934; }
-
-    local_5c = 0;
-    v0 = T30_GP_TASK();
-    v0 = (uintptr_t *)&local_68;
-    local_68 = v0;
-    v0 = s8 + 552;
-    local_70 = v0;
-    a0 = local_70;
-
-frame_channel_unlocked_ioctl0x8cc:
-    prepare_to_wait((void *)(uintptr_t)a0, (void *)(uintptr_t)&local_5c, 1);
-
-    v0 = *(uint32_t *)((char *)s8 + 540);
-
-    a0 = local_70;
-    if (s7 != v0) { goto frame_channel_unlocked_ioctl0x91c; }
-
-    v0 = *(uint8_t *)((char *)s8 + 560);
-    v0 = (uintptr_t)v0 & 1;
-
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x91c; }
-
-    v0 = T30_GP_TASK();
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    v0 = (uintptr_t)v0 & 2;
-
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x91c; }
-
-    v0 = (uintptr_t *)(schedule(), 0);
-
-    a0 = local_70;
-    goto frame_channel_unlocked_ioctl0x8cc;
-
-frame_channel_unlocked_ioctl0x91c:
-    finish_wait((void *)(uintptr_t)a0, (void *)(uintptr_t)&local_5c);
-
-    v0 = *(uint8_t *)((char *)s8 + 560);
-    goto frame_channel_unlocked_ioctl0x87c;
-
-frame_channel_unlocked_ioctl0x934:
-    v0 = (uintptr_t *)arch_local_irq_save();
-
-    T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    s3 = *(uint32_t *)((char *)s8 + 540);
-    a1 = v0;
-    v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    a0 = *(uint32_t *)((char *)s3 + 4);
-    a2 = *(uint32_t *)((char *)s3 + 0);
-    *(uint32_t *)((char *)a2 + 4) = a0;
-    *(uint32_t *)((char *)a0 + 0) = a2;
-    a0 = 1048576;
-    a0 = a0 + 256;
-    *(uint32_t *)((char *)s3 + 0) = a0;
-    a0 = 2097152;
-    a0 = a0 + 512;
-    *(uint32_t *)((char *)s3 + 4) = a0;
-    a0 = *(uint32_t *)((char *)s8 + 548);
-    a0 = a0 - 1;
-    *(uint32_t *)((char *)s8 + 548) = a0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s8 + 548, a1);	/* OEM 18e48 move a1,v0 = flags (#371) */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__fill_v4l2_buffer)(s3 - 84, &local_10);
-
-    *(uint32_t *)((char *)s3 + -12) = 0;
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s0 = (uintptr_t)s0 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (s0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
-
-    a1 = 201;
-
-    a0 = (uintptr_t)&LC36;
-    goto frame_channel_unlocked_ioctl0x59c;
-
-frame_channel_unlocked_ioctl0x9d0:
-    a3 = *(uint32_t *)((char *)s8 + 676);
-    v0 = 3;
-
-    a1 = (uint32_t *)&LC61;
-    if (a3 == v0) { goto frame_channel_unlocked_ioctl0xa00; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)&LC61, *(uint32_t *)((char *)s8 + 660), (uintptr_t)a3);	/* #1129: stock 0x18ec4 a3 = state (s8 + 676) */
-
-    s0 = -1;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0xa00:
-    v0 = s1 - 1;
-    v0 = v0 < -4096;
-
-    int _bc_v0_229 = v0 == 0;
-    v0 = s1 + 4;
-    if (_bc_v0_229) { goto frame_channel_unlocked_ioctl0x288; }
-
-    a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & a0;
-
-    a0 = (uintptr_t)&LC36;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
-
-    s0 = v0;	/* OEM 18f50 move s0,a2 = bytes not copied; the lift took the ioctl arg a2, so REQBUFS(0) etc. returned the user pointer (#381) */
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    a0 = *(uint32_t *)((char *)s8 + 36);
-    v0 = local_10;
-
-    a1 = (uint32_t *)&LC26;
-    if (a0 == v0) { goto frame_channel_unlocked_ioctl0xa78; }
-
-    a1 = (uint32_t *)&LC26;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0xa78:
-    v0 = *(uint8_t *)((char *)s8 + 560);
-    v0 = (uintptr_t)v0 & 1;
-
-    s2 = 131072;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0xa94; }
-
-    a1 = (uint32_t *)&LC62;
-
-    a1 = (uint32_t *)&LC62;
-    goto frame_channel_unlocked_ioctl0x2f8;
-
-frame_channel_unlocked_ioctl0xa94:
-    s1 = *(uint32_t *)((char *)s8 + 528);
-    s1 = s1 - 76;
-    s3 = s8 + 528;
-    s2 = s2 - 31672;
-
-frame_channel_unlocked_ioctl0xaa4:
-    v0 = s1 + 76;
-
-    a1 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
-    if (s3 != v0) { goto frame_channel_unlocked_ioctl0xb08; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), a1 + 3, 0);
-
-    s1 = v0;
-    v0 = (uintptr_t *)&isp_printf;
-
-    v0 = (uintptr_t *)&isp_printf;
-    if (s1 == 0) { goto frame_channel_unlocked_ioctl0xb1c; }
-
-    a0 = -515;
-
-    a1 = (uint32_t *)&LC51;
-    if (s1 == a0) { goto frame_channel_unlocked_ioctl0xb1c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(s8 + 36);
-
-frame_channel_unlocked_ioctl0xb00:
-    s0 = s1;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0xb08:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)__enqueue_in_driver_isra_0)(s1);
-
-    s1 = *(uint32_t *)((char *)s1 + 76);
-
-    s1 = s1 - 76;
-    goto frame_channel_unlocked_ioctl0xaa4;
-
-frame_channel_unlocked_ioctl0xb1c:
-    *(uint8_t *)((char *)s8 + 560) = (*(uint8_t *)((char *)(s8) + 560) | 1);
-    *(uint32_t *)((char *)s8 + 676) = 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(0, &LC63);
-
-    goto frame_channel_unlocked_ioctl0x150;
-
-frame_channel_unlocked_ioctl0xb48:
-    v0 = s1 - 1;
-    v0 = v0 < -4096;
-
-    local_10 = 0;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
-
-    a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
-    v0 = s1 + 4;
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & a0;
-
-    a0 = (uintptr_t)&LC36;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
-
-    s0 = v0;	/* OEM 1909c move s0,a2 = bytes not copied; the lift took the ioctl arg a2, so REQBUFS(0) etc. returned the user pointer (#381) */
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_T30_FRAME_EVENT_SET_BANKS, &local_10);
-
-    s1 = v0;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0xb00; }
-
-    v0 = -515;
-
-    if (s1 == v0) { goto frame_channel_unlocked_ioctl0x150; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51);
-
-    s0 = s1;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0xbfc:
-    s8 = 0;
-
-frame_channel_unlocked_ioctl0xc00:
-    local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)(s8 + 680);
-
-    s0 = v0;
-    if (v0 < 0) { goto frame_channel_unlocked_ioctl0xc24; }
-
-    v0 = *(uint32_t *)((char *)s8 + 680);
-    v0 = v0 + 1;
-
-frame_channel_unlocked_ioctl0xc24:
-    local_10 = v0;
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = s1 + 4;
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = (uintptr_t)&LC36;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4);
-
-    if (a2 == 0) { goto frame_channel_unlocked_ioctl0x150; }
-
-    a1 = (uint32_t *)&LC42;
-    goto frame_channel_unlocked_ioctl0x1c4;
-
-frame_channel_unlocked_ioctl0xc84:
-    v0 = (uintptr_t *)(uintptr_t)0xc0440000;	/* OEM 19178 lui v0,0xc044; the lift folded addiu v1,v0,22031 into v0 (#381) */
-    v1 = 0xc044560f;
-
-    int _bc_a1_282 = a1 == v1;
-    v1 = 0xc0445610;	/* OEM addiu v1,v0,22032 (#381) */
-    if (_bc_a1_282) { goto frame_channel_unlocked_ioctl0x650; }
-
-    v1 = a1 < v1;
-
-    int _bc_v1_284 = v1 == 0;
-    v1 = 3222536192;
-    if (_bc_v1_284) { goto frame_channel_unlocked_ioctl0xcbc; }
-
-    v1 = v1 + 22024;
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22025);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (a1 == v1) { goto frame_channel_unlocked_ioctl0x650; }
-
-frame_channel_unlocked_ioctl0xcac:
-    s0 = -22;
-    if (a1 == v0) { goto frame_channel_unlocked_ioctl0x14c; }
-
-    s0 = -515;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0xcbc:
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22033);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-
-    int _bc_a1_290 = a1 == v0;
-    v0 = 3226206208;
-    if (_bc_a1_290) { goto frame_channel_unlocked_ioctl0x650; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22211);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    goto frame_channel_unlocked_ioctl0xcac;
-
-frame_channel_unlocked_ioctl0xcd0:
-    int _bc_a1_292 = a1 == a0;
-    a0 = (uintptr_t)v0 + 22214;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (_bc_a1_292) { goto frame_channel_unlocked_ioctl0xb48; }
-
-    a0 = a1 < a0;
-
-    int _bc_a0_294 = a0 == 0;
-    a0 = 1078722560;
-    if (_bc_a0_294) { goto frame_channel_unlocked_ioctl0xd9c; }
-
-    a2 = a0 + 22212;
-
-    a0 = a0 + 22213;
-    if (a1 == a2) { goto frame_channel_unlocked_ioctl0x1cc; }
-
-    a0 = a1 < a0;
-
-    if (a0 == 0) { goto frame_channel_unlocked_ioctl0xd14; }
-
-    v0 = 0x400456bf;
-
-    s0 = -515;
-    if (a1 == v0) { goto frame_channel_unlocked_ioctl0xc00; }
-
-    goto frame_channel_unlocked_ioctl0x150;
-
-frame_channel_unlocked_ioctl0xd14:
-    a0 = (uintptr_t)v0 + 22034;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22035);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (a1 == a0) { goto frame_channel_unlocked_ioctl0x9d0; }
-
-    int _bc_a1_304 = a1 != v0;
-    v0 = s1 - 1;
-    if (_bc_a1_304) { goto frame_channel_unlocked_ioctl0x94; }
-
-    v0 = v0 < -4096;
-
-    int _bc_v0_306 = v0 == 0;
-    v0 = s1 + 4;
-    if (_bc_v0_306) { goto frame_channel_unlocked_ioctl0x288; }
-
-    a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
-    v0 = (uintptr_t)v0 | (uintptr_t)s1;
-    v0 = (uintptr_t)v0 & a0;
-
-    a0 = (uintptr_t)&LC36;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
-
-    a1 = local_10;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    v0 = (int32_t *)__frame_channel_vb2_streamoff((void *)s0, local_10, 0);
-
-    s0 = v0;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-frame_channel_unlocked_ioctl0xd9c:
-    v0 = (uintptr_t *)(uintptr_t)0xc0440000;	/* OEM 19290 lui v0,0xc044; the lift folded addiu a0,v0,22031 into v0 (#381) */
-    a0 = 0xc044560f;
-
-    int _bc_a1_315 = a1 == a0;
-    a0 = 0xc0445610;	/* OEM addiu a0,v0,22032 (#381) */
-    if (_bc_a1_315) { goto frame_channel_unlocked_ioctl0x5ac; }
-
-    a0 = a1 < a0;
-
-    int _bc_a0_317 = a0 == 0;
-    a0 = 3222536192;
-    if (_bc_a0_317) { goto frame_channel_unlocked_ioctl0xe40; }
-
-    a0 = a0 + 22024;
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22025);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-    if (a1 == a0) { goto frame_channel_unlocked_ioctl0x278; }
-
-    int _bc_a1_320 = a1 != v0;
-    v0 = s1 - 1;
-    if (_bc_a1_320) { goto frame_channel_unlocked_ioctl0x94; }
-
-    v0 = v0 < -4096;
-
-    s0 = s1 + 68;
-    if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s0 = (uintptr_t)s0 | (uintptr_t)s1;
-    v0 = (uintptr_t)s0 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68);
-
-    a0 = local_14;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    v0 = *(uint32_t *)((char *)s8 + 36);
-
-    int _bc_a0_329 = a0 == v0;
-    v0 = local_10;
-    if (_bc_a0_329) { goto frame_channel_unlocked_ioctl0x548; }
-
-frame_channel_unlocked_ioctl0xe34:
-    a1 = (uint32_t *)&LC52;
-
-    a1 = (uint32_t *)&LC52;
-    goto frame_channel_unlocked_ioctl0xac;
-
-frame_channel_unlocked_ioctl0xe40:
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22033);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-
-    int _bc_a1_333 = a1 == v0;
-    v0 = 3226206208;
-    if (_bc_a1_333) { goto frame_channel_unlocked_ioctl0x800; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 22211);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
-
-    s2 = s1 + 76;
-    if (a1 != v0) { goto frame_channel_unlocked_ioctl0x94; }
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s2 = (uintptr_t)s2 | (uintptr_t)s1;
-    v0 = (uintptr_t)s2 & (uintptr_t)v0;
-
-    a2 = 0;
-    if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
-
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 76);
-
-    a0 = local_10;
-    if (a2 == 0) { goto frame_channel_unlocked_ioctl0x9c; }
-
-frame_channel_unlocked_ioctl0xea8:
-    a1 = (uint32_t *)&LC37;
-
-frame_channel_unlocked_ioctl0xeb0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
-
-    s0 = -12;
-    goto frame_channel_unlocked_ioctl0x14c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	struct miscdevice *misc = filp->private_data;
+	struct tx_isp_t30_frame_channel *chan;
+	uint32_t count = 0;
+	int32_t ret;
+
+	if (cmd != TX_ISP_T30_FRAME_IOCTL_SET_BANKS_OEM)
+		return -ENOIOCTLCMD;
+	if (IS_ERR_OR_NULL(misc))
+		return -EINVAL;
+	chan = container_of(misc, struct tx_isp_t30_frame_channel, misc);
+
+	if (!arg || IS_ERR_VALUE(arg)) {
+		isp_printf(2, LC44);
+		return -EINVAL;
+	}
+	/* OEM inlined access_ok of the 4-byte count */
+	if (((arg + 4) | arg) & T30_GP_ADDR_LIMIT())
+		goto err_copy;
+	__might_sleep(LC36, 201, 0);
+	if (copy_from_user(&count, (const void __user *)arg, sizeof(count)))
+		goto err_copy;
+
+	ret = tx_isp_send_event_to_remote(chan->pad, TX_ISP_T30_FRAME_EVENT_SET_BANKS, &count);
+	if (ret == 0 || ret == -ENOIOCTLCMD)
+		return 0;
+	isp_printf(2, LC51);
+	return ret;
+
+err_copy:
+	isp_printf(2, LC37);
+	return -ENOMEM;
 }
 
 static inline void tx_isp_t30_check_frame_channel_layout(void)
@@ -24282,121 +22028,62 @@ typedef uintptr_t (*tx_isp_sbus_rw_fn)(uintptr_t sel_mask, uintptr_t control,
                                        uintptr_t data, uintptr_t size);
 typedef uintptr_t (*tx_isp_irq_disable_fn)(int32_t *ctx);
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001e650 origin=fragment_seed original=spi_io_write_sample */
-int32_t spi_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t sample,
-                            uint32_t sample_size)
+/* OEM spi_io_write_sample (ko 0x1dd70) */
+typedef uintptr_t (*tx_isp_spi_rw48_fn)(uintptr_t sel_mask, uintptr_t control, uintptr_t addr, uintptr_t addr_size,
+					uintptr_t sample, uintptr_t sample_size);
+int32_t spi_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t sample, uint32_t sample_size)
 {
-    struct t20_sbus_lock *lock = 0;
-    void *addr_copy = 0;
-    struct t20_sbus *bus_copy = 0;
-    uint32_t sample_copy = 0;
-    uint32_t sample_len = 0;
-    uint32_t addr_size = 0;
-    uint32_t sel_mask = 0;
-    uintptr_t result = 0;
-    uint32_t temp = 0;
-    uintptr_t irq_flag = 0;
+	struct t20_sbus_lock *lock = bus->p_control;
+	uint32_t sel_mask = 1 << bus->device;
+	uint32_t sample_len = sample_size & 0xff;
+	uint32_t mask = bus->mask;
+	uint32_t addr_size;
+	int32_t result;
 
-    temp = bus->device;
-    sel_mask = 1;
-    sel_mask = sel_mask << temp;
-    sample_len = sample_size & 0xff;
-    temp = 4;
-    bus_copy = bus;
-    addr_copy = addr;
-    sample_copy = sample;
-    result = bus->mask;
+	if (sample_len == 4) {
+		/* address and a 32-bit sample as one 48-bit transfer */
+		if (mask & 8)
+			addr_size = 1;
+		else if (mask & 16)
+			addr_size = 2;
+		else if (mask & 32)
+			addr_size = 4;
+		else
+			addr_size = 0;
+		if (lock && !lock->irq_masked)
+			system_hw_interrupts_disable();
+		result = ((tx_isp_spi_rw48_fn)(uintptr_t)spi_rw48)(sel_mask, bus->control, addr, addr_size, sample, 4);
+	} else {
+		/* address and sample packed into one 32-bit word */
+		if ((mask & 0x8400) == 0x8000)
+			addr >>= 1;
+		if (mask & 0x10000) {
+			if (mask & 16)
+				sample <<= 16;
+			else if (mask & 8)
+				sample <<= 8;
+			else
+				return mask;
+		} else if (mask & 2) {
+			addr <<= 16;
+		} else {
+			addr <<= 8;
+			if (!(mask & 1))
+				return mask;
+		}
+		addr |= sample;
+		if (mask & 0x4000)	/* OEM 0x1dec8..0x1ded8 (lost by the first lift) */
+			addr = ~addr;
+		if (lock && !lock->irq_masked)	/* OEM 0x1dedc: only when not masked yet (the first lift always disabled) */
+			system_hw_interrupts_disable();
+		result = ((tx_isp_sbus_rw_fn)(uintptr_t)spi_rw32)(sel_mask, bus->control, addr, sample_len);
+	}
 
-    lock = bus->p_control;
-    if (sample_len != temp) { goto non_4byte_sample; }
-
-    temp = (uintptr_t)result & 8;
-    if (temp != 0) {
-        addr_size = 1;
-    } else {
-        temp = (uintptr_t)result & 16;
-        if (temp != 0) {
-            addr_size = 2;
-        } else {
-            result = (uintptr_t)result & 32;
-            addr_size = sample_len;
-            if (result == 0)
-                addr_size = 0;
-        }
-    }
-    if (lock != 0) {
-        result = lock->irq_masked;
-        if (result == 0)
-            result = ((tx_isp_irq_disable_fn)(uintptr_t)system_hw_interrupts_disable)((uintptr_t)bus);
-    }
-
-    result = ((tx_isp_sbus_rw_fn)(uintptr_t)spi_rw48)(sel_mask, bus_copy->control, addr_copy, addr_size);
-
-finish:
-    if (lock == 0) { goto return_value_2; }
-
-    result = lock->irq_masked;
-
-    if (result != 0) { goto return_zero; }
-
-    return system_hw_interrupts_enable();
-
-non_4byte_sample:
-    irq_flag = (uintptr_t)result & 0x8400;
-    temp = addr >> 1;
-    irq_flag = irq_flag ^ 0x8000;
-    if (irq_flag == 0) { addr_copy = temp; }
-    temp = 0x10000;
-    temp = (uintptr_t)result & temp;
-
-    int no_high_word = temp == 0;
-    temp = (uintptr_t)result & 2;
-    if (no_high_word) { goto shift_address_16_or_8; }
-
-    temp = (uintptr_t)result & 16;
-
-    sample_copy = sample << 16;
-    if (temp != 0) { goto combine_address; }
-
-    temp = (uintptr_t)result & 8;
-
-    sample_copy = sample << 8;
-    if (temp != 0) { goto combine_address; }
-
-    goto return_value_2;
-
-shift_address_16_or_8:
-    int no_bit1 = temp == 0;
-    temp = (uintptr_t)result & 1;
-    if (no_bit1) { goto shift_address_8; }
-
-    addr_copy = (uintptr_t)addr_copy << 16;
-    goto combine_address;
-
-shift_address_8:
-    addr_copy = (uintptr_t)addr_copy << 8;
-    if (temp == 0) { goto return_value; }
-
-combine_address:
-    addr_copy = (uintptr_t)addr_copy | (uintptr_t)sample_copy;
-    if (lock == 0) { goto write_spi32; }
-
-    result = ((tx_isp_irq_disable_fn)(uintptr_t)system_hw_interrupts_disable)(irq_flag);
-
-write_spi32:
-    result = ((tx_isp_sbus_rw_fn)(uintptr_t)spi_rw32)(sel_mask, bus_copy->control, addr_copy, sample_len);
-
-    goto finish;
-
-return_value:
-    return (int32_t)result;
-
-return_value_2:
-    return (int32_t)result;
-
-return_zero:
-
-    return 0;
+	if (!lock)
+		return result;
+	if (lock->irq_masked)
+		return lock->irq_masked;	/* OEM 0x1de38: v0 is the flag just read (the first lift returned 0) */
+	return system_hw_interrupts_enable();
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e824 origin=model_output original=spi_io_read_sample */
@@ -24673,19 +22360,19 @@ int32_t apical_cmd_process(void)
 	case 5:
 		result = apical_command(api.type, api.id, api.value,
 					api.dir, &status);
-		goto report_result;
+		goto out_report;
 	case 7:
 		data_size = read_data();
 		api.data_size = data_size <= 4096 ? data_size : 0;
 		if (data_size > 4096)
-			goto reject_command;
+			goto out_reject;
 		break;
 	case 9:
 		reg = APICAL_READ_32(0x204c);
 		index = (reg & 0xff00) |
 			((APICAL_READ_32(0x204c) >> 16) & 0xff);
 		if (index >= (api.data_size + 3) / 4)
-			goto reject_command;
+			goto out_reject;
 		payload[index] = read_data();
 		break;
 	case 10:
@@ -24693,13 +22380,13 @@ int32_t apical_cmd_process(void)
 		index = (reg & 0xff00) |
 			((APICAL_READ_32(0x204c) >> 16) & 0xff);
 		if (index >= (api.data_size + 3) / 4)
-			goto reject_command;
+			goto out_reject;
 		write_data(payload[index]);
 		break;
 	case 11:
 		result = apical_api_calibration(api.type, api.dir, api_cmd_buffer,
 						api.data_size, &status);
-		goto report_result;
+		goto out_report;
 	case 12:
 	case 13:
 		/* direct GET (12) / SET (13): type, id and value arrive inline */
@@ -24710,9 +22397,9 @@ int32_t apical_cmd_process(void)
 		api.dir = cmd == 12;
 		result = apical_command(api.type, api.id, api.value,
 					api.dir, &status);
-		goto report_result;
+		goto out_report;
 	default:
-		goto finish;
+		goto out;
 	}
 
 	/*
@@ -24724,22 +22411,22 @@ int32_t apical_cmd_process(void)
 	 */
 	reg = APICAL_READ_32(0x2048);
 	APICAL_WRITE_32(0x2048, (reg & ~0xffU) | 6);
-	goto finish;
+	goto out;
 
-report_result:
+out_report:
 	write_data(status);
 	reg = APICAL_READ_32(0x204c);
 	APICAL_WRITE_32(0x204c,
 			(reg & 0xffff00ffU) | ((result & 0xff) << 8));
 	reg = APICAL_READ_32(0x2048);
 	APICAL_WRITE_32(0x2048, (reg & ~0xffU) | 6);
-	goto finish;
+	goto out;
 
-reject_command:
+out_reject:
 	reg = APICAL_READ_32(0x2048);
 	APICAL_WRITE_32(0x2048, (reg & ~0xffU) | 8);
 
-finish:
+out:
 	if (apical_api_read_buffer((uintptr_t)api_cmd_buffer) == 0)
 		apical_api_buffer_data_size = 0;
 	return 0;
@@ -27530,162 +25217,109 @@ int32_t register_value(void *api, char value, char direction, uint32_t *result_o
 /* OEM scene_mode: install one of the vendor scene presets (0x40..0x4e). */
 int32_t scene_mode(void *isp_ptr, int32_t mode, char direction, int32_t *result_ptr)
 {
-    struct tx_isp_t30_scene_view *view = isp_ptr;
-    struct stab_t *state = (struct stab_t *)stab;
-    int32_t *ret;
-    int32_t reset_ok;
-    int32_t *setup_ok;
-    int32_t *step_ok;
-    int32_t shade_ok;
-    uint16_t integration_time;
-    int32_t cmd_ret;
-    uint8_t *preset_bytes;
-    uint32_t i;	/* #463: entry counter (vendor 236b0..23730: 9 consecutive bytes); was int32_t *, i++ = +4 */
+	struct tx_isp_t30_scene_view *view = isp_ptr;
+	struct stab_t *state = (struct stab_t *)stab;
+	bool ok;	/* every checked command so far succeeded */
+	bool load_preset = false;
+	uint8_t *preset_bytes;
+	uint32_t i;
 
-    *result_ptr = 0;
+	*result_ptr = 0;
+	if (direction == 1) {
+		*result_ptr = view->scene;
+		return 0;
+	}
+	if (direction != 0)
+		return 2;
 
-    if (direction != 0) {
-        ret = 2;
-        if (direction == 1) {
-            *result_ptr = view->scene;
-            return 0;
-        }
-        return ret;
-    }
+	/* back to the neutral scene first */
+	view->scene = (uint16_t)mode;
+	ok = apical_command(3, 0x56, 0x25, 0, result_ptr) == 0;
+	state->global_manual_sensor_analog_gain = 0;
+	state->global_manual_sensor_digital_gain = 0;
+	state->global_manual_isp_digital_gain = 0;
+	state->global_max_integration_time = 0xffff;
+	if (apical_command(3, 0x60, 0x32, 0, result_ptr) != 0)
+		ok = false;
+	apical_command(3, 0x61, 0x15, 0, result_ptr);
+	apical_command(3, 0x62, 0x64, 0, result_ptr);
+	view->preset_valid = 0;
+	if (apical_command(4, 0x79, 0x80, 0, result_ptr) != 0)
+		ok = false;
+	view->scene_gain = 0x80;
 
-    view->scene = (uint16_t)mode;
+	switch (mode) {
+	case 0x40:
+		break;
+	case 0x43:
+		load_preset = true;
+		break;
+	case 0x45:
+		state->global_max_integration_time = view->base_value << 1;
+		break;
+	case 0x46:
+		state->global_max_integration_time = view->base_value / 100;
+		break;
+	case 0x47:
+		if (apical_command(3, 0x61, 0x15, 0, result_ptr) != 0)
+			ok = false;
+		if (apical_command(3, 0x62, 0x2d, 0, result_ptr) != 0)
+			return 5;
+		break;
+	case 0x48:
+		state->global_manual_sensor_analog_gain = 1;
+		state->global_sensor_analog_gain = 1;
+		state->global_manual_sensor_digital_gain = 1;
+		state->global_sensor_digital_gain = 1;
+		state->global_manual_isp_digital_gain = 1;
+		state->global_isp_digital_gain = 1;
+		if (apical_command(3, 0x5b, 0x8c, 0, result_ptr) != 0)
+			return 5;
+		break;
+	case 0x49:
+	case 0x4a:
+		if (apical_command(3, 0x61, 0x23, 0, result_ptr) != 0)
+			ok = false;
+		if (apical_command(3, 0x62, 0x23, 0, result_ptr) != 0)
+			ok = false;
+		if (apical_command(4, 0x79, 0x9a, 0, result_ptr) != 0)
+			return 5;
+		break;
+	case 0x4b:
+		state->global_manual_sensor_analog_gain = 1;
+		state->global_sensor_analog_gain = 1;
+		state->global_manual_sensor_digital_gain = 1;
+		state->global_sensor_digital_gain = 1;
+		state->global_manual_isp_digital_gain = 1;
+		state->global_isp_digital_gain = 1;
+		state->global_max_integration_time = view->base_value << 1;
+		break;
+	case 0x4c:
+		view->scene_gain = 0x9a;
+		break;
+	case 0x4d:
+		state->global_max_integration_time = view->base_value;
+		if (apical_command(3, 0x61, 0x14, 0, result_ptr) != 0)
+			ok = false;
+		if (apical_command(3, 0x62, 0x14, 0, result_ptr) != 0)
+			return 5;
+		break;
+	case 0x4e:
+		state->global_max_integration_time = view->base_value;
+		load_preset = true;
+		break;
+	default:	/* 0x41, 0x42, 0x44 and every mode outside the OEM table */
+		return 2;
+	}
 
-    cmd_ret = apical_command(3, 0x56, 0x25, 0, result_ptr);
-    reset_ok = cmd_ret;
-
-    state->global_manual_sensor_analog_gain = 0;
-    state->global_manual_sensor_digital_gain = 0;
-    state->global_manual_isp_digital_gain = 0;
-    state->global_max_integration_time = 0xffff;
-
-    reset_ok = (cmd_ret == 0) ? 1 : 0;	/* the OEM compares the reset status unsigned */
-
-    if (apical_command(3, 0x60, 0x32, 0, result_ptr) != 0)
-        reset_ok = 0;
-
-    apical_command(3, 0x61, 0x15, 0, result_ptr);
-    apical_command(3, 0x62, 0x64, 0, result_ptr);
-
-    view->preset_valid = 0;
-
-    setup_ok = 0;
-    if (apical_command(4, 0x79, 0x80, 0, result_ptr) == 0)
-        setup_ok = reset_ok;
-
-    view->scene_gain = 0x80;
-    ret = 2;
-
-    if ((unsigned int)(mode - 0x40) >= 0xf)
-        return 2;	/* outside the vendor jump table */
-    switch (mode) {
-    case 0x40:
-        goto finish;
-    case 0x41:
-    case 0x42:
-    case 0x44:
-        return 2;
-    case 0x43:
-        goto install_preset;
-    case 0x45:
-        integration_time = view->base_value << 1;
-        goto apply_integration_time;
-    case 0x46:
-        integration_time = view->base_value / 0x64;
-        goto apply_integration_time;
-    case 0x47:
-        step_ok = 0;
-        if (apical_command(3, 0x61, 0x15, 0, result_ptr) == 0)
-            step_ok = setup_ok;
-        if (apical_command(3, 0x62, 0x2d, 0, result_ptr) != 0)
-            return 5;
-        ret = 0;
-        goto require_step_ok;
-    case 0x48:
-        state->global_manual_sensor_analog_gain = 1;
-        state->global_sensor_analog_gain = 1;
-        state->global_manual_sensor_digital_gain = 1;
-        state->global_sensor_digital_gain = 1;
-        state->global_manual_isp_digital_gain = 1;
-        state->global_isp_digital_gain = 1;
-        ret = apical_command(3, 0x5b, 0x8c, 0, result_ptr);
-        if (ret != 0)
-            return 5;
-        if (setup_ok == 0)
-            return 5;
-        break;
-    case 0x49:
-    case 0x4a:
-        shade_ok = 0;
-        if (apical_command(3, 0x61, 0x23, 0, result_ptr) == 0)
-            shade_ok = setup_ok;
-        step_ok = 0;
-        if (apical_command(3, 0x62, 0x23, 0, result_ptr) == 0)
-            step_ok = shade_ok;
-        ret = apical_command(4, 0x79, 0x9a, 0, result_ptr);
-        if (ret != 0)
-            return 5;
-        goto require_step_ok;
-    case 0x4b:
-        state->global_manual_sensor_analog_gain = 1;
-        state->global_sensor_analog_gain = 1;
-        state->global_manual_sensor_digital_gain = 1;
-        state->global_sensor_digital_gain = 1;
-        state->global_manual_isp_digital_gain = 1;
-        state->global_isp_digital_gain = 1;
-        state->global_max_integration_time = view->base_value << 1;
-        goto finish;
-    case 0x4c:
-        view->scene_gain = 0x9a;
-        goto finish;
-    case 0x4d:
-        state->global_max_integration_time = view->base_value;
-        step_ok = 0;
-        if (apical_command(3, 0x61, 0x14, 0, result_ptr) == 0)
-            step_ok = setup_ok;
-        ret = apical_command(3, 0x62, 0x14, 0, result_ptr);
-        if (ret != 0)
-            return 5;
-        goto require_step_ok;
-    case 0x4e:
-        state->global_max_integration_time = view->base_value;
-        goto install_preset;
-    default:
-        return ret;
-    }
-
-    goto finish;
-
-require_step_ok:
-    {
-        if (step_ok == 0)
-            return 5;
-    }
-    goto finish;
-
-apply_integration_time:
-    state->global_max_integration_time = integration_time;
-    goto finish;
-
-install_preset:
-    view->preset_valid = 1;
-    preset_bytes = (uint8_t *)(int32_t *)_GET_UCHAR_PTR(0xe8);
-    for (i = 0; i < 9; i++) {
-        view->preset[i] = (uint16_t)preset_bytes[i];
-    }
-    goto finish;
-
-finish:
-    {
-        ret = 0;
-        if (setup_ok == 0)
-            return 5;
-        return ret;
-    }
+	if (load_preset) {
+		view->preset_valid = 1;
+		for (i = 0; i < 9; i++) {	/* the OEM looks the table up for every entry */
+			preset_bytes = (uint8_t *)(int32_t *)_GET_UCHAR_PTR(0xe8);
+			view->preset[i] = (uint16_t)preset_bytes[i];
+		}
+	}
+	return ok ? 0 : 5;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024074 origin=model_output original=sharpening_strength */
@@ -30349,33 +27983,26 @@ int32_t iridix_initialize(int32_t *fsm_ptr)
 	isp = *(struct t20_isp_ctx **)fsm_ptr;
 	wdr_mode = isp->general.wdr_mode;
 
-	if (wdr_mode != 0) {
-		if (wdr_mode == 3) {
-			table_id = 0x5c;
-			goto program_strength_table;
-		}
-		if (wdr_mode != 1 && wdr_mode != 2) {
-			table_id = 0x5b;
-			goto program_strength_table;
-		}
+	/* WDR modes 1 and 2 take the strength of table 0x5c and switch the two control bits off; the tests for
+	 * 0 and 3 come first like the OEM compare order (they keep the object code of the first port) */
+	if (wdr_mode != 0 && wdr_mode != 3 && (wdr_mode == 1 || wdr_mode == 2)) {
 		uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(0x5c);
 		strength_max = *uchar_ptr;
 		APICAL_WRITE_32(0x3e0, APICAL_READ_32(0x3e0) & 0xfffffffe);
 		control = APICAL_READ_32(0x3e0);
 		ctrl_value = control & 0xfffffffd;
-		goto commit_control;
+	} else {
+		if (wdr_mode == 3)
+			table_id = 0x5c;
+		else
+			table_id = 0x5b;
+		uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(table_id);
+		strength_max = *uchar_ptr;
+		APICAL_WRITE_32(0x3e0, APICAL_READ_32(0x3e0) | 1);
+		control = APICAL_READ_32(0x3e0);
+		ctrl_value = control | 2;
 	}
 
-	table_id = 0x5b;
-
-program_strength_table:
-	uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(table_id);
-	strength_max = *uchar_ptr;
-	APICAL_WRITE_32(0x3e0, APICAL_READ_32(0x3e0) | 1);
-	control = APICAL_READ_32(0x3e0);
-	ctrl_value = control | 2;
-
-commit_control:
 	((struct stab_t *)stab)->global_maximum_iridix_strength = strength_max;
 	APICAL_WRITE_32(0x3e0, ctrl_value);
 	return iridix_request_interrupt(fsm_ptr, fsm->irq_mask);
@@ -33043,6 +30670,7 @@ int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ebb8 origin=model_output original=AWB_fsm_switch_state */
+int32_t AWB_fsm_switch_state(int32_t *ctx, int32_t value) T30_COMPARE_CHAIN;
 int32_t AWB_fsm_switch_state(int32_t *ctx, int32_t value)
 {
 	int32_t result = ctx[1];
@@ -33057,39 +30685,28 @@ int32_t AWB_fsm_switch_state(int32_t *ctx, int32_t value)
 		return awb_coeffs_write();
 	}
 	if (value != 3)
-		goto check4;
+		goto later_states;	/* the label keeps the object layout of the first lift */
 	return awb_calc_avg_weighted_gr_gb(ctx);
-check4:
-	if (value != 4)
-		goto check5;
-	return awb_zones_calculate();
-check5:
-	if (value != 5)
-		goto check6;
-	return awb_process_temp_and_shift();
-check6:
-	if (value != 6)
-		goto check7;
-	return awb_update();
-check7:
-	if (value != 7)
-		goto check8;
-	awb_normalise(ctx);
-	return 0;
-check8:
-	if (value != 8)
-		goto check9;
-	AWB_request_interrupt(ctx, 1);
-	return apical_isp_raise_event(*ctx, 0);
-check9:
-	if (value != 9)
-		goto check10;
-	return awb_detect_light_source((uintptr_t)ctx);
-check10:
-	if (value != 10)
-		goto check11;
-	return awb_process_light_source(ctx);
-check11:
+
+later_states:
+	if (value == 4)
+		return awb_zones_calculate();
+	if (value == 5)
+		return awb_process_temp_and_shift();
+	if (value == 6)
+		return awb_update();
+	if (value == 7) {
+		awb_normalise(ctx);
+		return 0;
+	}
+	if (value == 8) {
+		AWB_request_interrupt(ctx, 1);
+		return apical_isp_raise_event(*ctx, 0);
+	}
+	if (value == 9)
+		return awb_detect_light_source((uintptr_t)ctx);
+	if (value == 10)
+		return awb_process_light_source(ctx);
 	if (value != 11)
 		return result;
 	return AWB_request_interrupt(ctx, 16);
@@ -36427,6 +34044,10 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *obj)
 	 * temperature tail, storing an uninitialised value to +0x778.
 	 */
 	uint8_t *fsm = (uint8_t *)obj;
+	struct t20_fsm_awb *awb = (struct t20_fsm_awb *)obj;
+	/* the { u16 rg; u16 bg } pairs at 0x78c (first point) and 0x790 (position), rg read through the word */
+	enum { AWB_WORD_INV_FIRST = offsetof(struct t20_fsm_awb, inv_rg_first) / 4,
+	       AWB_WORD_POS_INV = offsetof(struct t20_fsm_awb, rg_pos_inv) / 4 };
 	uint8_t *ctx = *(uint8_t **)obj;
 	int32_t w[225];
 	uint16_t wb_bg[226], wb_rg[226];
@@ -36440,8 +34061,10 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *obj)
 	int32_t hdr;
 	bool hot = false;
 
-#define ZX(k) (*(uint16_t *)(fsm + 0x58 + 8 * (k)))
-#define ZY(k) (*(uint16_t *)(fsm + 0x5a + 8 * (k)))
+/* chosen gains, stored through the byte pointer (two plain u16 stores like the first port) */
+#define AWB_GAIN16(member) (*(uint16_t *)(fsm + offsetof(struct t20_fsm_awb, member)))
+#define ZX(k) (*(uint16_t *)(fsm + 0x58 + 8 * (k)))	/* zone k: 0xffff / rg */
+#define ZY(k) (*(uint16_t *)(fsm + 0x5a + 8 * (k)))	/* zone k: 0xffff / bg */
 	{
 		uint32_t v870 = APICAL_READ_32(0x870);
 
@@ -36580,8 +34203,8 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *obj)
 		b = 0x32;
 		ct = 500;
 	}
-	fsm[0x1c] = r;
-	fsm[0x1d] = b;
+	awb->light_source = r;	/* 0x1c / 0x1d: the two light source shares */
+	awb->pad_1d[0] = b;
 
 	/* light-source weighting (r = share a, b = share b) */
 	if (r < b && (int32_t)(b - r) >= 0xf) {
@@ -36631,7 +34254,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *obj)
 					lim_y = (k * (int32_t)t30_lut16(0xe4, t30_lut16(0xdd, 0))) / 1000 & 0xffff;
 				else
 					lim_y = t30_lut16(0xe4, t30_lut16(0xdd, 0));
-				lim_x = (k * (int32_t)((hx + 0x100) >> 1)) / 1000 & 0xffff;
+				lim_x = (k * (int32_t)((hx + 256) >> 1)) / 1000 & 0xffff;
 				cntz = ((struct t20_awb_stats_view *)fsm)->zone_count;
 				acc = 0;
 				for (i = 0; (i & 0xffff) < cntz; i++) {
@@ -36750,33 +34373,33 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *obj)
 						    (int16_t *)(uintptr_t)_GET_USHORT_PTR(0xe2),
 						    (int16_t *)(uintptr_t)_GET_USHORT_PTR(0xfb),
 						    (void *)(uintptr_t)_GET_USHORT_PTR(0xd6));
-			int32_t lo_t = obj[0x1e2];
+			int32_t lo_t = (int32_t)awb->color_temp_kelvin;
 
 			if (m != 0)
 				temp = 1000000 / m;
 			if (hot && (m == 0 || temp < 5000))
 				temp = 10000 - temp;
 			if (temp < lo_t) {
-				*(uint16_t *)(fsm + 0x18) = (uint16_t)obj[0x1e4];
-				*(uint16_t *)(fsm + 0x1a) = *(uint16_t *)(fsm + 0x792);
+				AWB_GAIN16(red_gain) = (uint16_t)obj[AWB_WORD_POS_INV];
+				AWB_GAIN16(blue_gain) = awb->bg_pos_inv;
 				temp = lo_t;
-			} else if (temp <= obj[0x1e1]) {
-				*(uint16_t *)(fsm + 0x18) = (uint16_t)obj[0xc];
-				*(uint16_t *)(fsm + 0x1a) = (uint16_t)obj[0xd];
+			} else if (temp <= (int32_t)awb->inv_cct_first) {
+				AWB_GAIN16(red_gain) = (uint16_t)awb->rg_avg;
+				AWB_GAIN16(blue_gain) = (uint16_t)awb->bg_avg;
 			} else {
-				*(uint16_t *)(fsm + 0x18) = (uint16_t)obj[0x1e3];
-				*(uint16_t *)(fsm + 0x1a) = *(uint16_t *)(fsm + 0x78e);
-				temp = obj[0x1e1];
+				AWB_GAIN16(red_gain) = (uint16_t)obj[AWB_WORD_INV_FIRST];
+				AWB_GAIN16(blue_gain) = awb->inv_bg_first;
+				temp = (int32_t)awb->inv_cct_first;
 			}
 		}
 	} else {
 		uint32_t qr = 0xffff, qb = 0xffff;
 		int32_t m;
 
-		if (*(uint16_t *)(fsm + 0x18))
-			qr = 0xffff / *(uint16_t *)(fsm + 0x18);
-		if (*(uint16_t *)(fsm + 0x1a))
-			qb = 0xffff / *(uint16_t *)(fsm + 0x1a);
+		if (awb->red_gain)
+			qr = 0xffff / awb->red_gain;
+		if (awb->blue_gain)
+			qb = 0xffff / awb->blue_gain;
 		m = AWB_mesh_isra_1(qr, qb, (int16_t *)(uintptr_t)_GET_USHORT_PTR(0xe2),
 				    (int16_t *)(uintptr_t)_GET_USHORT_PTR(0xfb),
 				    (void *)(uintptr_t)_GET_USHORT_PTR(0xd6));
@@ -36784,6 +34407,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *obj)
 			temp = 1000000 / m;
 	}
 	((struct t20_fsm_awb *)fsm)->color_temp = temp;
+#undef AWB_GAIN16
 #undef ZX
 #undef ZY
 	return 0;

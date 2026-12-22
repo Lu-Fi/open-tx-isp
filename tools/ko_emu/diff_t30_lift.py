@@ -1038,32 +1038,8 @@ def diffdesc(a, b):
         return "bytes differ at " + " ".join("+%#x(%02x/%02x)" % (i, a[i], b[i]) for i in d[:12]) + (" ..%d" % len(d) if len(d) > 12 else "")
     return "vendor %s open %s" % (str(a)[:300], str(b)[:300])
 
-# frame_channel_unlocked_ioctl(_raw): __vb2_queue_free(queue, count) (#369: the lift passed the queue only, count = stale a1)
-FCI_CMDS = (0xc0145608, 0x40045613, 0x40045612, 0x80045613, 0xc0505609, 0x40445611)
-def t_fci_args(V, O, rnd, n):
-    V, O = Mod(V.path, {}), Mod(O.path, {})
-    bad = 0; hits = 0
-    for k in range(n):
-        cmd = FCI_CMDS[k % len(FCI_CMDS)]; seed = rnd.getrandbits(32); res = []
-        for m in (V, O):
-            r0 = random.Random(seed); ti, b = gp_world(m, r0); gp_hooks(m); lg = m.log
-            m.hook("__vb2_queue_free", lambda e: (lg.append(("vb2_free", e.get_reg(UC_MIPS_REG_A0), e.get_reg(UC_MIPS_REG_A1))), 0)[1])
-            m.hook("__copy_user", lambda e: (e.write(e.get_reg(UC_MIPS_REG_A0), e.read(e.get_reg(UC_MIPS_REG_A1), e.get_reg(UC_MIPS_REG_A2))), e.set_reg(UC_MIPS_REG_A2, 0), 0)[2])
-            ub = m.e.alloc(0x100, bytes((r0.getrandbits(8) & (7 if i % 4 == 0 else 0xff)) | (1 if i == 0 else 0) for i in range(0x100)))   # req.count != 0 (the lifted stack aliasing of 16(sp) is not modelled)
-            filp = m.e.alloc(0x100); m.e.write(filp + 112, struct.pack("<I", b[0]))
-            for off in (524, 60, 36, 660, 664, 548, 532, 676):
-                m.e.write(b[0] + off, struct.pack("<I", r0.choice([0, 1, 2, 3, 4, 8, 16])))
-            del m.log[:]
-            r = m.e.call("frame_channel_unlocked_ioctl_raw" if "frame_channel_unlocked_ioctl_raw" in m.e.symaddr else "frame_channel_unlocked_ioctl", filp, cmd, ub)
-            res.append(([x for x in m.log if x[0] == "vb2_free"], r.stop if r.stop else s32(r.v0)))
-            hits += len(res[-1][0])
-        if res[1][1] == '__kmalloc': continue          # lifted stack aliasing of the 20-byte request (16(sp) vs local_10): other path, not an argument
-        if res[0][0] != res[1][0]:
-            bad += 1
-            if bad < 5: print("DIFF fci cmd=%#x: vendor %s open %s" % (cmd, res[0], res[1]))
-    if "-v" in sys.argv: print("  fci hits", hits)
-    return bad
-
+# (fci_args, #369, is gone with the lifted REQBUFS arm of frame_channel_unlocked_ioctl_raw: frame_channel_unlocked_ioctl serves
+# REQBUFS itself, so that arm could not run; what is left of the lifted body is proven by tests/tr1222_t30_fci.spec, #539.)
 # VIDIOC_DQBUF with a signal pending and an empty done list: EXPECTED DIFFERENCE (user-approved beyond vendor
 # 2026-11-12, #365, docs/BEYOND_VENDOR.md).  The vendor loop (frame_channel_unlocked_ioctl 0x894..0x91c) leaves the
 # wait with the signal pending, finish_wait()s and starts the wait again: it spins (the emulator stops at the
@@ -1441,7 +1417,7 @@ TESTS = [("nr_selectors", t_nr), ("general_frame_start", t_general), ("fsm_switc
          ("sbus_write_u8", t_sbus), ("sbus_write_u16", t_sbus16), ("sharpening_update", t_sharp), ("awb_normalise", t_normalise), ("awb_detect_light_source", t_detect_ls), ("awb_read_statistics", t_read_stats), ("awb_irq_oem", t_awb_irq), ("cmos_inttime_update", t_inttime), ("cmos_irq7", t_cmos7), ("event_queue_push", t_queue),
          ("awb_mesh_chain", t_mesh), ("compute_weight", t_weight), ("awb_calc_mesh", t_calc),
          ("gp_lock_paths", t_gp_lock), ("ioctl_uaccess", t_uaccess),
-         ("ptr_scale", t_ptr_scale), ("fsm_buffers", t_fsm_buffers), ("cm_initialize", t_cm_init), ("ptr_class_463", t_class463), ("fci_args", t_fci_args), ("sync_watchdog", t_sync), ("ldc_ncu_counts", t_counts), ("ldc_core_ops_init", t_ldc_init),
+         ("ptr_scale", t_ptr_scale), ("fsm_buffers", t_fsm_buffers), ("cm_initialize", t_cm_init), ("ptr_class_463", t_class463), ("sync_watchdog", t_sync), ("ldc_ncu_counts", t_counts), ("ldc_core_ops_init", t_ldc_init),
          ("set_exposure_target", t_set_target), ("awb_gain_registers", t_wb_regs), ("matrix_yuv", t_matrix_yuv),
          ("dqbuf_signal(expected diff)", t_dqbuf_signal)]
 

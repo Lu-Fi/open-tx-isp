@@ -6,7 +6,7 @@
 #   cmos_fsm_process_interrupt 0x2523c     register 0x7c is read before 0x400a4 (OEM order; the lift read 0x400a4 first)
 #   ldc_core_ops_init 0x13f0c (readable, tr-t30c; bigI_t30_ldc_load.spec runs the parameter-file accept/reject paths), ldc_pad_event_handle 0x14a08, mscaler_frame_channel_streamoff.isra.0 0x1677c,
 #   ncu_pad_event_handle 0x12f1c: GET/SET_FORMAT and STREAM_ON ported from the OEM (#1444, bigI_t30_ncu_fmt.spec),
-#   the other events lifted and equal; apical_custom_initialization 0xfd70: lifted code, equal
+#   the other events and apical_custom_initialization 0xfd70: readable C since 2026-12-22 (t30_tr1222_check), equal
 #     (ldc_core_ops_init: the two parameter-file messages are the printk format, like the OEM)
 # Source guard: the vendor-equal forms are present.  --mutate: a wrong state, a lost dump_vsd store, a wrong error
 # code, swapped log arguments, the old register order or the "%s" LDC message must fail.  Oracle part with T30_OEM_KO + T30_CORE_O, else SKIP.
