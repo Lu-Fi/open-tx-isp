@@ -1,0 +1,28 @@
+tiziano_ae_init_exp_th	s/for (i = 0; i < T23_AE_TH_WORDS; i++)$/for (i = 0; i < T23_AE_TH_WORDS - 1; i++)/
+tiziano_ae_init_exp_th	s/if (sensor\[T23_AE_SENSOR_IT_MAX\] < th\[T23_AE_TH_IT_MAX\])/if (sensor[T23_AE_SENSOR_IT_MAX] > th[T23_AE_TH_IT_MAX])/
+tiziano_ae_init_exp_th	s/if (th\[T23_AE_TH_IT_MIN\] < sensor\[T23_AE_SENSOR_IT_MIN\])/if (th[T23_AE_TH_IT_MIN] > sensor[T23_AE_SENSOR_IT_MIN])/
+tiziano_ae_init_exp_th	s/th\[T23_AE_TH_DG_MIN\] = T23_AE_GAIN_UNITY;/th[T23_AE_TH_DG_MIN] = 0x200;/
+tiziano_ae_init_exp_th	s/7, 5, 6, 8, 32, 30, 31, 33,/7, 5, 6, 8, 32, 31, 30, 33,/
+tiziano_ae_init_exp_th	s/23, 22, 24, 25, 35, 34, 36, 37,/22, 23, 24, 25, 35, 34, 36, 37,/
+tisp_ae0_ctrls_update	s/return on == 1 \&\& user <= sensor_limit ? user : sensor_limit;/return on == 1 \&\& user >= sensor_limit ? user : sensor_limit;/
+tisp_ae0_ctrls_update	s/return on == 1 \&\& user >= sensor_limit ? user : sensor_limit;/return on != 0 \&\& user >= sensor_limit ? user : sensor_limit;/
+tisp_ae0_ctrls_update	s/t23_ae_user_max(user_on\[5\], th\[T23_AE_TH_AG_MAX\], ag_max)/t23_ae_user_max(user_on[4], th[T23_AE_TH_AG_MAX], ag_max)/
+tisp_ae0_ctrls_update	s/t23_ae_user_max(user_on\[7\], th\[T23_AE_TH_ISPDG_MAX\], T23_AE_ISPDG_MAX)/t23_ae_user_max(user_on[7], th[T23_AE_TH_DG_MAX], T23_AE_ISPDG_MAX)/
+tisp_ae0_ctrls_update	s/t23_ae_user_min(user_on\[3\], th\[T23_AE_TH_ISPDG_MIN\], T23_AE_GAIN_UNITY)/t23_ae_user_min(user_on[2], th[T23_AE_TH_ISPDG_MIN], T23_AE_GAIN_UNITY)/
+tisp_ae0_ctrls_update	s/show\[T23_AE_SHOW_ISPDG_MAX\] = T23_AE_ISPDG_MAX;/show[T23_AE_SHOW_ISPDG_MAX] = T23_AE_GAIN_UNITY;/
+tisp_ae0_ctrls_update	s/#define T23_AE_SHOW_IT_MAX\t(0x1d80 \/ 4)/#define T23_AE_SHOW_IT_MAX\t(0x1d78 \/ 4)/
+tisp_ae0_ctrls_update	s/\*(uint32_t \*)(uintptr_t)slot\[T23_AE_TH_IT_MIN\] = ctrls\[t23_ae_th_ctrl_word\[T23_AE_TH_IT_MIN\]\];/*(uint32_t *)(uintptr_t)slot[T23_AE_TH_IT_MIN] = it_min;/
+tisp_ae0_ctrls_update	s/const uint32_t it_max = sensor\[T23_AE_SENSOR_IT_MAX\];/const uint32_t it_max = sensor[T23_AE_SENSOR_IT_MIN];/
+tisp_ae0_get_hist	s/#define T23_AE_HIST_COUNT_MASK\t0x1fffffu/#define T23_AE_HIST_COUNT_MASK\t0x0fffffu/
+tisp_ae0_get_hist	s/hw\[T23_AE_HIST_BINS + i\] \& T23_AE_HIST_COUNT_MASK;/hw[i] \& T23_AE_HIST_COUNT_MASK;/
+tisp_ae0_get_hist	s/} else if (unit1 == 1) {/} else if (unit1 != 0) {/
+tisp_ae0_get_hist	s/zone\[2\] = t23_ae_hist_sum(bins, node\[1\], node\[2\]);/zone[2] = t23_ae_hist_sum(bins, node[0], node[2]);/
+tisp_ae0_get_hist	s/zone\[4\] = bins\[node\[3\]\] + t23_ae_hist_sum(bins, node\[3\] + 1u, T23_AE_HIST_BINS);/zone[4] = t23_ae_hist_sum(bins, node[3] + 1u, T23_AE_HIST_BINS);/
+tisp_ae0_get_hist	s/if (total == 0) {/if (total == 1) {/
+tisp_ae0_get_hist	s/for (i = 1; i < 5; i++) {/for (i = 1; i < 4; i++) {/
+tisp_ae0_get_hist	s/zone\[0\] = T23_AE_HIST_FULL - zone\[4\] - (zone\[1\] + zone\[2\] + zone\[3\]);/zone[0] = T23_AE_HIST_FULL - (zone[1] + zone[2] + zone[3]);/
+tisp_ae0_get_hist	s/memcpy(last_bytes + T23_AE_HIST_BINS \* 4, zone, 20);/memcpy(last_bytes + T23_AE_HIST_BINS * 4, zone, 16);/
+tisp_ae0_get_hist	s/frame\[4\] = total;/frame[4] = T23_AE_HIST_FULL + total;/
+tiziano_ae_init_exp_th	s/t23_ae_clip_gain_max(\&th\[T23_AE_TH_DG_MAX\], sensor\[T23_AE_SENSOR_DG_MAX\], caller_sp);/t23_ae_clip_gain_max(\&th[T23_AE_TH_DG_MAX], sensor[T23_AE_SENSOR_AG_MAX], caller_sp);/
+tiziano_ae_init_exp_th	s/16, 10, 0, caller_sp) < \*limit)/16, 10, 0, caller_sp) > *limit)/
+tiziano_ae_init_exp_th	s/\*limit = (uint32_t)LA_tisp_math_exp2(log2_max, 16, 10, 0, caller_sp);/*limit = (uint32_t)LA_tisp_math_exp2(log2_max, 16, 11, 0, caller_sp);/
