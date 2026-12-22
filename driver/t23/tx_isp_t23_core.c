@@ -35858,9 +35858,14 @@ struct t23_video_internal_ops_view {
     isp_callback_t activate_module;      /* internal_ops[0] */
 };
 
+/* Video ops table as the stream switch uses it: s_stream at +0. */
+struct t23_video_stream_ops_view {
+    int32_t (*s_stream)(void *sd, int32_t enable);   /* 0x00 */
+};
+
 struct t23_video_subdev_ops_view {
     void *core;                                      /* 0x00 */
-    void *video;                                     /* 0x04 */
+    const struct t23_video_stream_ops_view *video;   /* 0x04 */
     void *pad;                                       /* 0x08 */
     void *sensor;                                    /* 0x0c */
     struct t23_video_internal_ops_view *internal;    /* 0x10 */
@@ -35877,109 +35882,49 @@ struct t23_video_graph_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000103c0 origin=model_output original=tx_isp_video_s_stream */
+/*
+ * Stream switch of the device graph (stock tx-isp-t23.ko 0x103c0): every
+ * registered subdev with a video s_stream callback gets the call; a
+ * callback error other than -ENOIOCTLCMD ends the walk.  Stock then calls
+ * the slots from the failed one down to slot 1 with the inverted switch
+ * (slot 0 is not visited) and returns the error.
+ */
 int32_t tx_isp_video_s_stream(struct t23_video_graph_view *graph,
                               int32_t enable)
 {
-    int32_t *slot_offset;
-    struct t23_video_subdev_view **slot;
-    struct t23_video_subdev_view *subdev;
-    struct t23_video_internal_ops_view *internal;
-    isp_callback_t stream_cb;
-    int32_t result;
-    void *rollback;
-    struct t23_video_subdev_view *rollback_subdev;
-    struct t23_video_internal_ops_view *rollback_internal;
-    isp_callback_t rollback_cb;
+    uint32_t i;
 
     BUILD_BUG_ON(offsetof(struct t23_video_graph_view, subdevs) != 0x38);
     BUILD_BUG_ON(offsetof(struct t23_video_subdev_view, ops) !=
                  TX_ISP_ABI_LEGACY_SUBDEV_OPS_OFFSET);
-    BUILD_BUG_ON(offsetof(struct t23_video_subdev_ops_view, internal) != 0x10);
-    BUILD_BUG_ON(offsetof(struct t23_video_internal_ops_view,
-                          activate_module) != 0x00);
+    BUILD_BUG_ON(offsetof(struct t23_video_subdev_ops_view, video) != 0x04);
 
-    slot = graph->subdevs;
+    for (i = 0; i != 16; i++) {
+        struct t23_video_subdev_view *subdev = graph->subdevs[i];
+        const struct t23_video_stream_ops_view *video;
+        int32_t result;
 
-    for (slot_offset = 0; slot_offset != 16; ) {
-        subdev = *slot;
+        if (subdev == NULL)
+            continue;
+        video = subdev->ops->video;
+        if (video == NULL || video->s_stream == NULL)
+            continue;
 
-        if (subdev != NULL) {
-            internal = subdev->ops->internal;
+        result = video->s_stream(subdev, enable);
+        if (result == 0 || result == -515)
+            continue;
 
-            if (internal == NULL) {
-                slot_offset++;
-            } else {
-                stream_cb = internal->activate_module;
-
-                if (stream_cb == NULL) {
-                    slot_offset++;
-                } else {
-                    result = stream_cb(subdev, enable);
-
-                    if (result == 0) {
-                        slot_offset++;
-                    } else {
-                        if (result != -0x2003) {
-                            /*
-                             * Keep the recovered unwind arithmetic: the
-                             * pointer-offset unit leaves the rollback walk
-                             * starting at four times the current slot.
-                             */
-                            rollback = (void *)((uintptr_t)graph +
-                                      ((uintptr_t)slot_offset << 2));
-
-                            while ((void *)graph != rollback) {
-                                rollback_subdev =
-                                    *(struct t23_video_subdev_view **)
-                                    ((uintptr_t)rollback +
-                                     offsetof(struct t23_video_graph_view,
-                                              subdevs));
-
-                                if (rollback_subdev == NULL) {
-                                    rollback = (void *)((uintptr_t)rollback -
-                                               sizeof(*slot));
-                                } else {
-                                    rollback_internal =
-                                        rollback_subdev->ops->internal;
-
-                                    if (rollback_internal == NULL) {
-                                        rollback = (void *)
-                                            ((uintptr_t)rollback -
-                                             sizeof(*slot));
-                                    } else {
-                                        rollback_cb =
-                                            rollback_internal->activate_module;
-
-                                        if (rollback_cb == NULL) {
-                                            rollback = (void *)
-                                                ((uintptr_t)rollback -
-                                                 sizeof(*slot));
-                                        } else {
-                                            int32_t stop_enable =
-                                                (enable < 1) ? 1 : 0;
-
-                                            rollback_cb(rollback_subdev,
-                                                        stop_enable);
-                                            rollback = (void *)
-                                                ((uintptr_t)rollback -
-                                                 sizeof(*slot));
-                                        }
-                                    }
-                                }
-                            }
-
-                            return result;
-                        }
-
-                        slot_offset++;
-                    }
-                }
-            }
-        } else {
-            slot_offset++;
+        for (; i != 0; i--) {
+            subdev = graph->subdevs[i];
+            if (subdev == NULL)
+                continue;
+            video = subdev->ops->video;
+            if (video == NULL || video->s_stream == NULL)
+                continue;
+            video->s_stream(subdev, enable == 0);
         }
 
-        slot++;
+        return result;
     }
 
     return 0;
@@ -64841,7 +64786,9 @@ struct t23_isp_core_device {
     union t23_isp_stream_lock state_lock;   /* 0xdc */
     uint8_t pad_e0[0xe8 - 0xe0];
     int32_t state;                      /* 0xe8: 3 ready, 4 streaming */
-    uint8_t pad_ec[0x160 - 0xec];
+    uint8_t pad_ec[0x154 - 0xec];
+    uint8_t *chans;                     /* 0x154: three output channels, 0xc4 bytes each */
+    uint8_t pad_158[0x160 - 0x158];
     int32_t stop_mode;                  /* 0x160: 1 = stop path */
     int32_t vflip_state;                /* 0x164 */
     int32_t vflip_change;               /* 0x168 */
@@ -64868,13 +64815,22 @@ struct t23_isp_video_ops {
     void *link_setup;                               /* 0x08 */
 };
 
+/* One output channel of the core's channel table (stride 0xc4). */
+#define T23_ISP_CORE_CHANNEL_STRIDE 0xc4
+#define T23_ISP_CORE_CHANNELS 3
+struct t23_isp_core_channel_view {
+    uint8_t pad_000[0x74];
+    int32_t state;                      /* 0x74: 4 = streaming */
+    int32_t *pad;                       /* 0x78: its frame-channel pad */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a818 origin=model_output original=ispcore_video_s_stream */
 /*
- * Stream switch for the CSI -> VIN -> VIC children.  The recovered source
- * also carried a three-channel stream-off walk over the core's channel
- * table; GCC removes it completely (the walk's table test comes from an
- * out-of-bounds view of a local BSS buffer, so the loop is dead here), and
- * the object is unchanged without it.
+ * Stream switch of the ISP core (stock tx-isp-t23.ko 0x6a818): the module
+ * state goes 3 -> 4 on stream on and 4 -> 3 on stream off (after stopping
+ * the output channels that still stream), the children get the stream
+ * call, then the core interrupt is switched.  A child's error ends the
+ * walk and is returned after the interrupt switch.
  */
 int32_t ispcore_video_s_stream(void *subdev, int32_t enable)
 {
@@ -64882,27 +64838,26 @@ int32_t ispcore_video_s_stream(void *subdev, int32_t enable)
     struct t23_isp_core_device *core;
     struct t23_isp_core_regs *regs;
     struct t23_video_subdev_view **slot;
-    struct t23_video_subdev_view *child;
-    struct t23_isp_video_ops *video_ops;
     unsigned long flags;
-    int32_t status;
-    int32_t *result;
+    int32_t result;
+    uint32_t off;
 
     BUILD_BUG_ON(offsetof(struct t23_isp_stream_subdev, children) != 0x38);
     BUILD_BUG_ON(offsetof(struct t23_isp_stream_subdev, regs) != 0xb8);
     BUILD_BUG_ON(offsetof(struct t23_isp_stream_subdev, core) != 0xd4);
     BUILD_BUG_ON(offsetof(struct t23_isp_core_device, state_lock) != 0xdc);
     BUILD_BUG_ON(offsetof(struct t23_isp_core_device, state) != 0xe8);
+    BUILD_BUG_ON(offsetof(struct t23_isp_core_device, chans) != 0x154);
     BUILD_BUG_ON(offsetof(struct t23_isp_core_device, stop_mode) != 0x160);
     BUILD_BUG_ON(offsetof(struct t23_isp_core_device, mirror_state) != 0x174);
-    BUILD_BUG_ON(offsetof(struct t23_isp_video_ops, link_stream) != 0x04);
+    BUILD_BUG_ON(offsetof(struct t23_isp_core_channel_view, state) != 0x74);
+    BUILD_BUG_ON(offsetof(struct t23_isp_core_channel_view, pad) != 0x78);
 
     core = sd->core;
 
     __private_spin_lock_irqsave(&core->state_lock.lock, &flags);
 
-    status = core->state;
-    if (status < 3) {
+    if (core->state < 3) {
         isp_printf(2, "%s[%d] the device hasn't been inited!\n",
                    "ispcore_video_s_stream", 1320);
         private_spin_unlock_irqrestore(&core->state_lock.lock, flags);
@@ -64916,42 +64871,39 @@ int32_t ispcore_video_s_stream(void *subdev, int32_t enable)
     core->mirror_state = 0;
     core->vflip_state = 0;
 
-    status = core->state;
-    core->state = (status == 4) ? 4 : 3;
+    if (enable) {
+        if (core->state == 3)
+            core->state = 4;
+    } else if (core->state == 4) {
+        for (off = 0;
+             off != T23_ISP_CORE_CHANNEL_STRIDE * T23_ISP_CORE_CHANNELS;
+             off += T23_ISP_CORE_CHANNEL_STRIDE) {
+            struct t23_isp_core_channel_view *chan =
+                (void *)(core->chans + off);
 
-    result = -515;
-    slot = sd->children;
-    while ((void *)slot < (void *)(sd->children + 16)) {
-        child = *slot;
+            if (chan->state == 4)
+                ispcore_frame_channel_streamoff(chan->pad);
+        }
+        core->state = 3;
+    }
 
-        if (child != NULL) {
-            video_ops = child->ops->video;
+    result = 0;
+    for (slot = sd->children; slot != sd->children + 16; slot++) {
+        struct t23_video_subdev_view *child = *slot;
+        const struct t23_isp_video_ops *video_ops;
 
-            if (video_ops != NULL) {
-                if (video_ops->link_stream != NULL) {
-                    /*
-                     * The lift calls the video-ops block address after
-                     * checking its link_stream slot; stock intends
-                     * video_ops->s_stream here.
-                     */
-                    int32_t call_result =
-                        ((int32_t (*)(void *, int32_t))(void *)video_ops)
-                            (child, enable);
+        if (child == NULL)
+            continue;
 
-                    result = call_result;
-                    if (call_result != 0 && call_result != -515)
-                        break;
-                    if (call_result == -515)
-                        result = -515;
-                } else {
-                    result = -515;
-                }
-            } else {
-                result = -515;
-            }
+        video_ops = (const void *)child->ops->video;
+        if (video_ops == NULL || video_ops->s_stream == NULL) {
+            result = -515;
+            continue;
         }
 
-        slot++;
+        result = video_ops->s_stream(child, enable);
+        if (result != 0 && result != -515)
+            break;
     }
 
     regs = sd->regs;
