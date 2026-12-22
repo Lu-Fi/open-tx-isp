@@ -277,10 +277,17 @@ static int t23_fs_thread(void *unused)
 	long ret = 0;
 
 	(void)unused;
-	/* the sensor module registers after us: wait for its subdev (vendor: built-in, already there) */
-	while (regtrace_t23_sensor_mbus(&w, &h, &code) || !w || !h) {
+	/*
+	 * the sensor module registers after us: wait for its subdev AND its chip ident (vendor: built-in sensor,
+	 * registered and identified before the fast-start sequence).  #1720: the subdev appears in the sensor
+	 * probe, before modprobe's g_chip_ident (pwdn/reset sequence, ~100 ms); priming then ran a second
+	 * g_chip_ident from s_stream concurrently, its pwdn/0x3004 writes hit the first one mid-reset and the
+	 * sensor stopped answering (-EIO) until the sensor module was reloaded.
+	 */
+	while (regtrace_t23_sensor_mbus(&w, &h, &code) || !w || !h ||
+	       !TX_ISP_READ_ONCE(regtrace_t23_sensor_identified)) {
 		if (kthread_should_stop() || time_after(jiffies, t0 + 10 * HZ)) {
-			printk(KERN_ERR "t23: fast_start: no sensor after 10 s, not primed\n");
+			printk(KERN_ERR "t23: fast_start: no identified sensor after 10 s, not primed\n");
 			goto done;
 		}
 		msleep(5);
