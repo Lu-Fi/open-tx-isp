@@ -18,7 +18,7 @@ run() {
 	echo "$body" | grep -q 'free_fn\|(char \*)ops + 4' && { echo "check_t41_dma_free_1151: hand-made ops->free call (stock passes handle + attrs NULL)"; return 1; }
 	echo "$body" | tr -d '\n\t' | grep -q 'dma_free_coherent((struct device \*)dev, (size_t)size, *(void \*)(uintptr_t)vaddr, (dma_addr_t)(uint32_t)handle);' ||
 		{ echo "check_t41_dma_free_1151: body is not dma_free_coherent(dev, size, vaddr, handle)"; return 1; }
-	grep -q 'private_dma_free_coherent(rsd->dev, ivdc->buf_size, ivdc->buf_vaddr, ivdc->buf_paddr);' "$1" ||
+	grep -q 'private_dma_free_coherent(sd->dev, ivdc->buf_size, ivdc->buf_vaddr, ivdc->buf_paddr);' "$1" ||
 		{ echo "check_t41_dma_free_1151: IVDC release does not free (buf_size, buf_vaddr, buf_paddr)"; return 1; }
 	grep -q 'dma_alloc_coherent(dev, ivdc->buf_size, &pa, GFP_KERNEL);' "$1" && grep -q 'ivdc->buf_paddr = (int32_t)pa;' "$1" ||
 		{ echo "check_t41_dma_free_1151: REQBUFS alloc pair (buf_size, &buf_paddr) changed"; return 1; }

@@ -17,8 +17,8 @@ def body(name):
 init = body('ivdc_core_ops_init'); slake = body('ivdc_slake_module'); rm = body('tx_isp_ivdc_remove')
 c = [
  ('bounded reset wait', re.search(r'n >= T41_IVDC_RESET_SPINS\)\s*return -ETIMEDOUT;', body('t41_ivdc_reset_wait'))),
- ('init uses bounded wait + -EIO', re.search(r'if \(t41_ivdc_reset_wait\(\(volatile uint32_t \*\)a0\)\) \{.*?return -EIO;', init, re.S)),
- ('init clears 0x5c bit 0 before the reset', re.search(r'\+ 92\) & 1U\)\s*\*\(volatile uint32_t \*\)\(\(char \*\)v0 \+ 92\) = 0;\s*\*\(uint32_t \*\)\(\(char \*\)v0 \+ 0\) = a0;', init)),
+ ('init uses bounded wait + -EIO', re.search(r'if \(t41_ivdc_reset_wait\(\(volatile uint32_t \*\)regs\)\) \{.*?return -EIO;', init, re.S)),
+ ('init clears 0x5c bit 0 before the reset', re.search(r'if \(regs->mode & 1U\)\s*regs->mode = 0;\s*regs->reset = 1;', init)),
  ('quiesce masks IRQs, resets, acks', re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0\] = 3;\s*ret = t41_ivdc_reset_wait\(regs\);\s*regs\[0x40 / 4\] = 0;[^\n]*\n\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_quiesce'))),
  ('init marks the IVDC started', 't41_ivdc_started = true;' in init),
  ('slake quiesces before clock-off', re.search(r't41_ivdc_quiesce\(ivdc, \"slake\"\);.*private_clk_disable_unprepare', slake, re.S)),
