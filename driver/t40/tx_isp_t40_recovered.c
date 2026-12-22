@@ -7784,8 +7784,8 @@ int32_t Tzn_Msca_Work_en(uint32_t a0, uintptr_t a1);
 int32_t Tzn_Msca_Shd_mask(uint32_t arg1, void *arg2);
 int32_t Tzn_Msca_Shd_osd(int32_t arg1, void* arg2);
 int32_t Tzn_Msca_Shd_line_chx(int32_t arg1, int32_t arg2, int32_t arg3);
-int64_t Tzn_Msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
-uint32_t Tzn_Msca_addr_fifo_read(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3);
+int64_t Tzn_Msca_addr_fifo_write(uint32_t group, uint32_t channel, uint32_t y_phys, uint32_t uv_phys);
+uint32_t Tzn_Msca_addr_fifo_read(uint32_t group, uint32_t channel, uintptr_t y_out, uintptr_t uv_out);
 int32_t Tzn_Msca_addr_fifo_have_read(int32_t group, int32_t channel);
 int32_t tisp_tstp_reg_cfg(uint32_t a0);
 int32_t tisp_tstp_main_init(void);
@@ -7862,7 +7862,7 @@ int32_t tisp_s_osd_single_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_osd_single_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_draw_attr(int32_t arg1, int32_t* arg2);
 int32_t tisp_msca_state(void);
-int64_t tisp_g_draw_attr(uint32_t a0, uintptr_t a1);
+int64_t tisp_g_draw_attr(uint32_t group, uintptr_t user_addr);
 int32_t tisp_msca_Shd_ctrl(uint32_t a0, uint32_t a1);
 int32_t tisp_s_af_weight_attr(uint32_t vinum, uint32_t weight_buf);
 int32_t tisp_g_af_weight_attr(uint32_t a0, void *a1);
@@ -47130,16 +47130,31 @@ int32_t tx_isp_get_ae_algo_handle_sec_isra_26(uintptr_t core_addr, uint32_t hand
     return t40_get_ae_algo_handle(core_addr, handle_arg, 1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000012088 origin=model_output original=tx_isp_set_ae_algo_open.isra.28 */
+/* Sensor attribute words that the AE library open reports back to user space. */
+struct t40_ae_algo_open_attr {
+    uint8_t reserved_000[0xa0];
+    uint32_t again;                             /* +0xa0 */
+    uint32_t dgain;                             /* +0xa4 */
+    uint8_t reserved_0a8[0xb0 - 0xa8];
+    uint32_t integration_time;                  /* +0xb0 */
+    uint8_t reserved_0b4[0x110 - 0xb4];
+    uint32_t integration_time_short;            /* +0x110 */
+    uint8_t reserved_114[0x118 - 0x114];
+    uint32_t again_short;                       /* +0x118 */
+    uint8_t reserved_11c[0x130 - 0x11c];
+    uint32_t dgain_short;                       /* +0x130 */
+};
+
+/* The custom AE library registers itself (stock tx_isp_set_ae_algo_open.isra.28, tx-isp-t40.ko 0x12118). */
 int32_t tx_isp_set_ae_algo_open_isra_28(void* core_arg, int32_t user_addr)
 {
     /* #agg54: hand translation of OEM tx_isp_set_ae_algo_open.isra.28 (SDK 1.3.1 0x115f8..0x11874).
      * u[] = the 136-byte user struct at sp+24.  The lift compared u[0] with the address of a data blob
      * (always "version error"), took the channel from core+268 instead of u[1] and dropped every value
      * OEM writes back into u[] before copy_to_user. */
-    uintptr_t core = (uintptr_t)*(void **)((char *)core_arg + 0x10c);
+    uintptr_t core = regtrace_get_u32((uintptr_t)core_arg, 0x10c);
     uint32_t u[34];
-    uintptr_t slot, attr;
+    const struct t40_ae_algo_open_attr *attr;
     uint32_t ch;
 
     if (private_copy_from_user((int32_t)(uintptr_t)u, user_addr, sizeof(u)) != 0) {
@@ -47159,8 +47174,7 @@ int32_t tx_isp_set_ae_algo_open_isra_28(void* core_arg, int32_t user_addr)
         core = regtrace_get_u32((uintptr_t)g_ispcore, 0);
     if (!regtrace_is_kernel_ptr((void *)core))
         return -1;
-    slot = core + ch * 96;
-    attr = t40_ae_algo_attr(core, ch);
+    attr = (const struct t40_ae_algo_open_attr *)t40_ae_algo_attr(core, ch);
     if (!attr)
         return -1;
     /* H1: info block and armed completion exist before tisp_ae_algo_init enables the wake-up from the AE interrupt; a second
@@ -47175,14 +47189,14 @@ int32_t tx_isp_set_ae_algo_open_isra_28(void* core_arg, int32_t user_addr)
     }
     tisp_ae_algo_init(ch, 1, u);
     mutex_unlock(&t40_algo_mutex);
-    u[27] = *(uint32_t *)(slot + 384);                  /* sp+132 */
-    u[3] = *(uint32_t *)(attr + 176);                   /* sp+36: integration time */
-    u[4] = tisp_math_exp2(*(uint32_t *)(attr + 160), 16, 10);   /* sp+40: again */
-    u[5] = tisp_math_exp2(*(uint32_t *)(attr + 164), 16, 10);   /* sp+44: dgain */
-    u[15] = *(uint32_t *)(attr + 272);                  /* sp+84: short it */
-    u[16] = tisp_math_exp2(*(uint32_t *)(attr + 280), 16, 10);  /* sp+88 */
-    u[17] = tisp_math_exp2(*(uint32_t *)(attr + 304), 16, 10);  /* sp+92 */
-    if (*(uint32_t *)(core + (ch + 182) * 4 + 4) != 0) {        /* WDR */
+    u[27] = regtrace_get_u32(core, 384 + ch * 96);      /* sp+132 */
+    u[3] = attr->integration_time;                      /* sp+36 */
+    u[4] = tisp_math_exp2(attr->again, 16, 10);         /* sp+40 */
+    u[5] = tisp_math_exp2(attr->dgain, 16, 10);         /* sp+44 */
+    u[15] = attr->integration_time_short;               /* sp+84 */
+    u[16] = tisp_math_exp2(attr->again_short, 16, 10);  /* sp+88 */
+    u[17] = tisp_math_exp2(attr->dgain_short, 16, 10);  /* sp+92 */
+    if (regtrace_get_u32(core, (ch + 182) * 4 + 4) != 0) {      /* WDR */
         uint32_t base = (ch + 64) << 7;
 
         u[6] = system_reg_read(base + 36) & 0xffff;     /* sp+48 */
@@ -70579,67 +70593,108 @@ int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
     return private_spin_unlock_irqrestore((uintptr_t)((uintptr_t)msca_state + 0x740), (uintptr_t)(irq_flags));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006d50c origin=fragment_seed original=Tzn_Msca_addr_fifo_write */
-int64_t Tzn_Msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/* One draw unit (OSD line / window / range) of an output channel as the scaler state keeps it. */
+struct t40_msca_draw_unit {
+    uint8_t type;                               /* +0x00: 0..2 are in use */
+    uint8_t reserved_01[3];
+    uint8_t enable;                             /* +0x04 */
+    uint8_t reserved_05;
+    uint16_t geom[4];                           /* +0x06 */
+    uint8_t reserved_0e[2];
+    uint32_t color;                             /* +0x10 */
+    uint8_t param[2];                           /* +0x14 */
+    uint16_t extra;                             /* +0x16: type 1 only */
+};
+
+/* Per-channel scaler state: mscaler_s0 / mscaler_s1 hold an 8-byte head and three of these (616 bytes each). */
+struct t40_msca_chan {
+    uint8_t reserved_000[0x14];
+    uint16_t adj_add;                           /* +0x14 */
+    uint8_t reserved_016[2];
+    uint16_t adj_sub;                           /* +0x18 */
+    uint8_t reserved_01a[0x5c - 0x1a];
+    struct t40_msca_draw_unit unit[16];         /* +0x5c */
+    uint8_t reserved_1dc[0x260 - 0x1dc];
+    uint16_t adj_on;                            /* +0x260: buffer addresses are shifted by t40_msca_fifo_adjust() */
+    uint16_t adj_add2;                          /* +0x262 */
+    uint8_t reserved_264[4];
+};
+
+/* One draw unit in the 2 x 16 x 28-byte block of IMP_ISP_GetDrawAttr. */
+struct t40_draw_unit_user {
+    uint32_t type;                              /* +0x00 */
+    uint8_t reserved_04[4];
+    uint8_t enable;                             /* +0x08 */
+    uint8_t reserved_09;
+    uint16_t geom[4];                           /* +0x0a */
+    uint8_t reserved_12[3];
+    uint8_t color[3];                           /* +0x15: bits 16..23, 8..15, 0..7 of the state word */
+    uint8_t param[2];                           /* +0x18 */
+    uint16_t extra;                             /* +0x1a: type 1 only */
+};
+
+static struct t40_msca_chan *t40_msca_chans(uint32_t group)
+{
+    return (struct t40_msca_chan *)((unsigned char *)(group ? mscaler_s1 : mscaler_s0) + 8);
+}
+
+/* Stock Tzn_Msca_addr_fifo_write / _read: (adj_add + adj_add2 - adj_sub) / 2 is added to both plane addresses on the
+ * way into the FIFO and taken off again on the way out. */
+static uint32_t t40_msca_fifo_adjust(const struct t40_msca_chan *chan)
+{
+    if (!chan->adj_on)
+        return 0;
+    return ((uint32_t)chan->adj_add + (uint32_t)chan->adj_add2 - (uint32_t)chan->adj_sub) >> 1;
+}
+
+/* Queue one frame buffer (Y and UV plane address) into the address FIFO of a scaler output channel; stock
+ * tx-isp-t40.ko 0x6d59c writes the two registers and nothing else.  Ours adds the range checks, the DRAM check and
+ * the bring-up switches (all off by default). */
+int64_t Tzn_Msca_addr_fifo_write(uint32_t group, uint32_t channel, uint32_t y_phys, uint32_t uv_phys)
 {
     regtrace_core_msca_fifo_write_count++;
-    if (regtrace_t40_vic_frame_output && a1 == 0) {
+    if (regtrace_t40_vic_frame_output && channel == 0) {
         static unsigned int skip_log;
         if (skip_log++ < 2)
-            printk(KERN_INFO "tx_isp_t40_recovered: MSCA addr FIFO write skipped (VIC frame output owns ch0 addresses) y=0x%x uv=0x%x\n", a2, a3);
+            printk(KERN_INFO "tx_isp_t40_recovered: MSCA addr FIFO write skipped (VIC frame output owns ch0 addresses) y=0x%x uv=0x%x\n", y_phys, uv_phys);
         return 0;
     }
-    unsigned char *state;
-    uint32_t group;
-    uint32_t channel;
     uint32_t bank;
     uint32_t index;
-    uint32_t adjust = 0;
+    uint32_t adjust;
     uint32_t y;
     uint32_t uv;
     int ret;
     static unsigned int log_count;
 
-    group = a0;
-    channel = a1;
     if (group > 1 || channel >= 3)
         return -EINVAL;
 
     /*
-     * Never hand the scaler a DMA target outside DRAM. a2/a3 are the buffer
-     * Y/UV phys; a FIFO underrun or a corrupt qbuf can produce an MMIO-range
+     * Never hand the scaler a DMA target outside DRAM. y_phys/uv_phys are the
+     * buffer Y/UV phys; a FIFO underrun or a corrupt qbuf can produce an MMIO-range
      * address, and the engine DMA-writing a frame there freezes the AHB bus
-     * with no oops (the silent hard-lockup). a2==0 is the legitimate
+     * with no oops (the silent hard-lockup). y_phys==0 is the legitimate
      * disable/priming case and is left alone; only a nonzero out-of-DRAM
      * target is dropped. Legit rmem buffers (< 0x10000000) always pass.
      */
-    if ((a2 && !regtrace_phys_is_dram(a2)) ||
-        (a3 && !regtrace_phys_is_dram(a3))) {
+    if ((y_phys && !regtrace_phys_is_dram(y_phys)) ||
+        (uv_phys && !regtrace_phys_is_dram(uv_phys))) {
         static unsigned int oob_log;
 
         if (channel < 4)
             regtrace_msca_fifo_oob_drop_count[channel]++;
         if (oob_log < 8) {
             printk(KERN_WARNING "tx_isp_t40_recovered: MSCA fifo-write dropped out-of-DRAM target group=%u ch=%u y=0x%x uv=0x%x\n",
-                   group, channel, a2, a3);
+                   group, channel, y_phys, uv_phys);
             oob_log++;
         }
         return -EINVAL;
     }
 
-    state = (group ? (unsigned char *)mscaler_s1 :
-                     (unsigned char *)mscaler_s0) +
-            channel * REGTRACE_MSCA_CHANNEL_BYTES + 8;
-    y = a2;
-    uv = a3;
-
-    if (*(uint16_t *)(state + 608)) {
-        adjust = ((uint32_t)*(uint16_t *)(state + 20) +
-                  (uint32_t)*(uint16_t *)(state + 610) -
-                  (uint32_t)*(uint16_t *)(state + 24)) >> 1;
-        y += adjust;
-        uv += adjust;
-    }
+    adjust = t40_msca_fifo_adjust(&t40_msca_chans(group)[channel]);
+    y = y_phys + adjust;
+    uv = uv_phys + adjust;
 
     regtrace_tzn_fifo_last_write_raw_y = y;
     regtrace_tzn_fifo_last_write_raw_uv = uv;
@@ -70649,21 +70704,21 @@ int64_t Tzn_Msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
 
     bank = (group << 12) + channel * REGTRACE_T40_MSCA_CH_BANK_STRIDE;
 
-    if (regtrace_enable_msca_rearm_guard && a2 && channel < 4) {
-        if (a2 == regtrace_msca_rearm_guard_last_phys[channel] &&
+    if (regtrace_enable_msca_rearm_guard && y_phys && channel < 4) {
+        if (y_phys == regtrace_msca_rearm_guard_last_phys[channel] &&
             regtrace_msca_rearm_guard_consec_skip[channel] <
                 regtrace_msca_rearm_guard_max_skips) {
             regtrace_msca_rearm_guard_skip_count[channel]++;
             regtrace_msca_rearm_guard_consec_skip[channel]++;
             if (log_count < 8)
                 printk(KERN_INFO "tx_isp_t40_recovered: MSCA rearm-guard skip ch=%u phys=0x%x consec=%u total=%u\n",
-                       channel, a2,
+                       channel, y_phys,
                        regtrace_msca_rearm_guard_consec_skip[channel],
                        regtrace_msca_rearm_guard_skip_count[channel]);
             ret = 0;
             goto record;
         }
-        regtrace_msca_rearm_guard_last_phys[channel] = a2;
+        regtrace_msca_rearm_guard_last_phys[channel] = y_phys;
         regtrace_msca_rearm_guard_consec_skip[channel] = 0;
     }
 
@@ -70688,7 +70743,7 @@ record:
     regtrace_tzn_fifo_last_y = y;
     regtrace_tzn_fifo_last_uv = uv;
     regtrace_tzn_fifo_last_adjust = adjust;
-    index = regtrace_framechan_index_for_phys((int)channel, a2);
+    index = regtrace_framechan_index_for_phys((int)channel, y_phys);
     regtrace_tzn_fifo_last_write_index = index;
     if (channel < 4 && index < REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX)
         regtrace_tzn_fifo_write_index_count[channel][index]++;
@@ -70730,30 +70785,23 @@ static void regtrace_msca_push_spare(uint32_t group, uint32_t channel)
 }
 #endif
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006d5dc origin=fragment_seed original=Tzn_Msca_addr_fifo_read */
-uint32_t Tzn_Msca_addr_fifo_read(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3)
+/* Take the oldest finished frame buffer (Y and UV plane address) out of the address FIFO of a scaler output channel;
+ * stock tx-isp-t40.ko 0x6d66c reads the two registers, clears the low 3 bits and removes the address shift.  Ours
+ * adds the argument checks and the spare-frame handling (off by default). */
+uint32_t Tzn_Msca_addr_fifo_read(uint32_t group, uint32_t channel, uintptr_t y_out, uintptr_t uv_out)
 {
-    unsigned char *state;
-    uint32_t group;
-    uint32_t channel;
     uint32_t bank;
     uint32_t index;
-    uint32_t adjust = 0;
+    uint32_t adjust;
     uint32_t y = 0;
     uint32_t uv = 0;
     int ret;
     static unsigned int log_count;
 
-    group = a0;
-    channel = a1;
     if (group > 1 || channel >= 3 ||
-        !regtrace_is_kernel_ptr((void *)a2) ||
-        !regtrace_is_kernel_ptr((void *)a3))
+        !regtrace_is_kernel_ptr((void *)y_out) ||
+        !regtrace_is_kernel_ptr((void *)uv_out))
         return (uint32_t)-EINVAL;
-
-    state = (group ? (unsigned char *)mscaler_s1 :
-                     (unsigned char *)mscaler_s0) +
-            channel * REGTRACE_MSCA_CHANNEL_BYTES + 8;
 
     bank = (group << 12) + channel * REGTRACE_T40_MSCA_CH_BANK_STRIDE;
     ret = regtrace_core_read(REGTRACE_T40_MSCA_Y_FIFO_READ_REG + bank, &y);
@@ -70765,16 +70813,12 @@ uint32_t Tzn_Msca_addr_fifo_read(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr
     y &= ~7U;
     uv &= ~7U;
     if (regtrace_fr_big) regtrace_fr_mark(0xa4U + channel + (group << 3), y);
-    if (*(uint16_t *)(state + 608)) {
-        adjust = ((uint32_t)*(uint16_t *)(state + 20) +
-                  (uint32_t)*(uint16_t *)(state + 610) -
-                  (uint32_t)*(uint16_t *)(state + 24)) >> 1;
-        y -= adjust;
-        uv -= adjust;
-    }
+    adjust = t40_msca_fifo_adjust(&t40_msca_chans(group)[channel]);
+    y -= adjust;
+    uv -= adjust;
 
-    *(uint32_t *)a2 = y;
-    *(uint32_t *)a3 = uv;
+    *(uint32_t *)y_out = y;
+    *(uint32_t *)uv_out = uv;
 
     if (channel < 4) {
         if (regtrace_msca_fifo_depth[channel])
@@ -70784,8 +70828,8 @@ uint32_t Tzn_Msca_addr_fifo_read(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr
                 /* bit-bucket frame came back: drop, never deliver */
                 regtrace_msca_spare_drop_count[channel]++;
                 regtrace_msca_spare_in_flight[channel] = false;
-                *(uint32_t *)a2 = 0;
-                *(uint32_t *)a3 = 0;
+                *(uint32_t *)y_out = 0;
+                *(uint32_t *)uv_out = 0;
                 regtrace_tzn_fifo_read_count++;
                 return 0;
             }
@@ -70809,8 +70853,8 @@ uint32_t Tzn_Msca_addr_fifo_read(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr
                     regtrace_msca_push_spare(group, channel);
                     regtrace_msca_spare_in_flight[channel] = true;
                 }
-                *(uint32_t *)a2 = 0;
-                *(uint32_t *)a3 = 0;
+                *(uint32_t *)y_out = 0;
+                *(uint32_t *)uv_out = 0;
                 regtrace_tzn_fifo_read_count++;
                 return 0;
             }
@@ -72963,39 +73007,32 @@ int32_t tisp_msca_state(void)
     return Tzn_Msca_Shd_Sta();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073fe0 origin=fragment_seed original=tisp_g_draw_attr */
-int64_t tisp_g_draw_attr(uint32_t a0, uintptr_t a1)
+/* IMP_ISP_GetDrawAttr: copy the draw units of the two ISP output channels of one scaler group into the user block
+ * (stock tx-isp-t40.ko 0x74070).  Units of an unknown type only report the type. */
+int64_t tisp_g_draw_attr(uint32_t group, uintptr_t user_addr)
 {
-    /* Rewritten from the OEM (Eufy tx-isp-t40.ko tisp_g_draw_attr @0x84a00).  The lift loaded NULL for the a0 == 0 state
-     * (the &mscaler_s0 relocation was lost: IMP_ISP_GetDrawAttr oopsed on every call, BadVA 0x64, leaving the opener
-     * thread dead and the module reference held) and fell from the end of the loop back into the type dispatch.  Two ISP
-     * output channels x 16 units: state 616 bytes per channel, 24 bytes per unit (type at +100, fields +104..+122),
-     * user block 448 bytes per channel, 28 bytes per unit; type 1 also copies the half word at +122. */
-    const char *st = a0 ? (const char *)mscaler_s1 : (const char *)mscaler_s0;
-    uint8_t *out = (uint8_t *)a1;
-    unsigned int ch, unit;
+    const struct t40_msca_chan *chan = t40_msca_chans(group);
+    struct t40_draw_unit_user *out = (struct t40_draw_unit_user *)user_addr;
+    unsigned int ch, unit, k;
 
-    for (ch = 0; ch < 2; ch++, st += 616, out += 448) {
+    for (ch = 0; ch < 2; ch++) {
         for (unit = 0; unit < 16; unit++) {
-            const char *s = st + unit * 24;
-            uint8_t *d = out + unit * 28;
-            uint32_t type = *(const uint8_t *)(s + 100);
+            const struct t40_msca_draw_unit *s = &chan[ch].unit[unit];
+            struct t40_draw_unit_user *d = &out[ch * 16 + unit];
 
-            *(uint32_t *)d = type;
-            if (type > 2)
+            d->type = s->type;
+            if (s->type > 2)
                 continue;
-            d[8] = *(const uint8_t *)(s + 104);
-            *(uint16_t *)(d + 10) = *(const uint16_t *)(s + 106);
-            *(uint16_t *)(d + 12) = *(const uint16_t *)(s + 108);
-            *(uint16_t *)(d + 14) = *(const uint16_t *)(s + 110);
-            *(uint16_t *)(d + 16) = *(const uint16_t *)(s + 112);
-            d[21] = (uint8_t)*(const uint16_t *)(s + 118);
-            d[22] = (uint8_t)(*(const uint32_t *)(s + 116) >> 8);
-            d[23] = (uint8_t)*(const uint32_t *)(s + 116);
-            d[24] = *(const uint8_t *)(s + 120);
-            d[25] = *(const uint8_t *)(s + 121);
-            if (type == 1)
-                *(uint16_t *)(d + 26) = *(const uint16_t *)(s + 122);
+            d->enable = s->enable;
+            for (k = 0; k < 4; k++)
+                d->geom[k] = s->geom[k];
+            d->color[0] = (uint8_t)(s->color >> 16);
+            d->color[1] = (uint8_t)(s->color >> 8);
+            d->color[2] = (uint8_t)s->color;
+            d->param[0] = s->param[0];
+            d->param[1] = s->param[1];
+            if (s->type == 1)
+                d->extra = s->extra;
         }
     }
     return 0;
