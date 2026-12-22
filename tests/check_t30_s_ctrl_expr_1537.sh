@@ -48,10 +48,10 @@ int main(void) {
 EOT
   gcc -w -I$T -o $T/t $T/t.c 2>$T/err || { head -5 $T/err; return 1; }
   $T/t; }
-b=$(awk '/^int32_t apical_isp_core_ops_s_ctrl\(void \*\*arg1[^;]*$/{p=1} p{print} p&&/^}/{exit}' "$F")
+b=$(awk '/^int32_t apical_isp_core_ops_s_ctrl\(void \*\*(arg1|tuning)[^;]*$/{p=1} p{print} p&&/^}/{exit}' "$F")
 [ -n "$b" ] || { echo "apical_isp_core_ops_s_ctrl not found"; exit 1; }
 echo "$b" | grep -q "return t30_s_ctrl_expr(" || { echo "EXPR arm does not call t30_s_ctrl_expr"; exit 1; }
-echo "$b" | grep -q "copy_from_user(&var_50" && { echo "12-byte copy into a scalar local still present (old lift)"; exit 1; }
+echo "$b" | grep -qE "copy_from_user\(&(var_50|reason)" && { echo "12-byte copy into a scalar local still present (old lift)"; exit 1; }
 run "$H" || exit 1
 if [ $mut = 1 ]; then
   stale() { cmp -s "$H" "$1" && { echo "mutant pattern stale: $1"; exit 1; }; return 0; }
