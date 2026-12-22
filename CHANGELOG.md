@@ -143,6 +143,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 21 short `driver/t32` functions that still counted as machine-lifted because of raw offsets, register-style local names or pointer casts now use named fields: `t32_ccm_start` / `_ct_interp` / `_ev_interp`, `t32_bcsh_start` / `_new_para` / `_param_array_set`, `t32_clm_regs` / `_dn_params_refresh` / `_param_array_set`, `t32_csc_init`, `t32_gib_init` / `_interp_set`, `t32_gamma_interp_ev`, `t32_lcetcs_write_ctrl_reg`, `t32_iq_payload`, `t32_tmo_detail_ev_interp`, `t32_awb_ct_detect_blend` / `_rects`, `t32_offline_ldc_set_attr`, `t32_enable_tuning`, `t32_ctup_dn_refresh`. New enums for the IQ sections 8, 9, 12, 13, 19, 20 and the block states, five named members in `struct t32_awb_par`, structs for the offline LDC attribute and the per-channel tuning block.
 - No behaviour change, bit-exact: every T32 and T33 compile unit gives the same object code as before (check-soc, all functions SAME). The four functions no driver unit calls yet (`t32_clm_dn_params_refresh`, `t32_clm_param_array_set`, `t32_bcsh_param_array_set`, `t32_offline_ldc_set_attr`) are covered by their host oracles; 63 sed mutations of 16 `tests/t32_oracle/*.conf` files moved to the new text. Host-tested only (no device run needed).
 
+## 2026-12-22: T33 de-lift: YSP and DMSC register programs as tables (openimp #539)
+
+- The 91 YSP stores (list 14) were written out five times (`t33_ysp_store`, `tisp_ysp_par_refresh`,
+  `tisp_ysp_switch_para`, `tisp_set_sharpness`, `tisp_ysp_t33_frame_done_interrupt`) and the 120 DMSC stores
+  (list 9) four times (`t33_dmsc_store`, `tisp_dmsc_par_refresh`, `tisp_dmsc_switch_para`,
+  `tisp_dmsc_t33_frame_done_interrupt`) as lifted shift/mask expressions. Now one table each
+  (`tx_isp_t33_yspprog.h`, `tx_isp_t33_dmscprog.h`: list slot, register, fields as block word / width / bit)
+  packed by `t33_rpack()` (`tx_isp_t33_regprog.h`); the callers loop over the table. `tisp_dmsc_par_refresh`
+  no longer needs its 584-byte list buffer on the stack.
+- Proof: t33_binoracle blocks i9M, fd-ysp, sw-ysp, sharp, i9N, fd-dmsc, sw-dmsc, dsharp vs the stock
+  tx-isp-t33.ko (2000 cases each, 0 mismatches, mutants re-pointed at the tables, all detected); the host-model
+  stores `t33_ysp_store` / `t33_dmsc_store` equal their old code on 20000 random states. Oracle-proven, not
+  bit-exact; no behaviour change.
+
 ## 2026-12-22: T33 de-lift: YSP register image and the MDNS parameter update readable (openimp #539)
 
 - `t33_ysp_reg_data` (`tisp_ysp_reg_data_refresh`, 340 lines of Ghidra transcription) is now three copy loops,
