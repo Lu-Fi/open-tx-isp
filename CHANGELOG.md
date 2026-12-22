@@ -4933,6 +4933,17 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - New `t32_binoracle_awbs`: the T32 driver's `t32_awb_sat_weight` against `tisp_awb_sat_weight` (0x3d6f4) of the
   vendor `tx-isp-t32.ko` in Unicorn (modes 0..3, grids up to 32 x 32, zero limits / sums, shifts >= 32).
 
+## 2026-12-22: T23 de-lift, ADR statistics unpack and kneepoint register writer readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tiziano_adr_get_data` (unpacks one ADR statistics page: 6 x 8 block
+  counts and luma sums, the 512-bin histogram packed three 21-bit counts per 64 bits) and `LD_tisp_adr_set_params`
+  (min / colour-tone / map kneepoint curves into the ADR registers 0x4390.., 0x4354.., 0x4084..) are rewritten from
+  the machine lift (386 lines) into readable C (about 75 lines). No behaviour change. Oracle-proven, not bit-exact:
+  `tools/ko_emu/oracle_t23_ld_fn.py` (new entries, `tiziano_adr_get_data` with a random statistics page on the
+  heap): the old lift and the new object each 0 mismatches against the vendor tx-isp-t23.ko (300 / 500 states),
+  all vendor instructions run (67/67 and 73/73). Host guard `t23_ld_fn_check` has both functions (500 frozen vendor
+  states each) and 10 new mutants, all killed. Not device-tested.
+
 ## 2026-12-22: T23 de-lift, Tiziano_adr_fpga readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_Tiziano_adr_fpga` (the ADR tone-curve computation, the largest T23 lift)

@@ -9,7 +9,7 @@ set -e
 cd "$(dirname "$0")"
 SRC=../driver/t23/tx_isp_t23_adr_oem.inc
 ROD=../driver/t23/tx_isp_t23_ae_oem.inc
-FNS="tiziano_adr_5x5_param tiziano_adr_params_refresh tisp_s_adr_str_internal tiziano_defog_params_refresh tiziano_defog_algorithm defog_3x3_5x5_params_init"
+FNS="tiziano_adr_5x5_param tiziano_adr_params_refresh tisp_s_adr_str_internal tiziano_defog_params_refresh tiziano_defog_algorithm defog_3x3_5x5_params_init tisp_adr_set_params tiziano_adr_get_data"
 T=$(mktemp -d); trap 'rm -rf $T' EXIT
 grep -m1 '^static const uint8_t oem_rodata\[' $ROD > $T/t23_ld_fn_rodata.inc
 grep -m1 '^static const char oemd_str_4680\[' $SRC >> $T/t23_ld_fn_rodata.inc
@@ -25,10 +25,12 @@ START = {'tiziano_adr_5x5_param': '/* tiziano_adr_5x5_param: vendor addresses of
 d = s.index('/*\n * Words of the OEM ADR / defog data by vendor')
 o = s[d:s.index('static noinline uint64_t LD_tiziano_adr_init(', d)]	# accessors + block loader
 if fn == 'tiziano_adr_5x5_param': o += cut('#define T23_ADR_5X5_DIST_STEP', 'tiziano_adr_5x5_param_distance')
+if fn == 'tisp_adr_set_params':		# its register writer lives with tiziano_adr_params_init
+    d = s.index('/* registers reg, reg + 4, ... = p[i] | p[i + 1] << 16'); o += s[d:s.index('\n}\n', d) + 3]
 o += cut(START.get(fn, '/*\n * OEM %s (vendor tx-isp-t23.ko' % fn), fn)
 open(sys.argv[2], 'w').write(o)
 PY
-	v=; [ "$2" = tisp_s_adr_str_internal ] && v=-DFN_VOID
+	v=; case $2 in tisp_s_adr_str_internal|tisp_adr_set_params) v=-DFN_VOID;; esac
 	gcc -O1 -w -I$T -DFN=$2 -DFN_$2 $v -o $T/h t23_ld_fn_host.c -lz
 	$T/h "$(wc -l < t23_ld_$2_vendor.crc)" > $T/got.txt
 	cmp -s $T/got.txt t23_ld_$2_vendor.crc || { echo "FAIL: T23 $2 differs from the vendor ($(diff $T/got.txt t23_ld_$2_vendor.crc | grep -c '^<') states)"; return 1; }
