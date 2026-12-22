@@ -11,6 +11,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   shares the register writer `t40_csc_write_user` with the default `t40_csc_attr_set` (unchanged) and stores into
   `t40_csc_state`. Oracle-proven, not bit-exact: `t40_csc_set_1656_oracle` 0/2000 vs the vendor ko (old lift 150/200
   wrong), 6/6 source mutants die; pinned compare only `tisp_csc_set_attr` DIFF. Host/oracle only, no device test.
+- `tisp_gamma_interp_by_ev` (gamma strength weight per EV) readable: knot search loop instead of gotos, no behaviour
+  change. Oracle-proven, not bit-exact (register allocation): `t40_gamma_interp_539_oracle` 0/3000 vs the vendor ko
+  (old lift also 0/3000), source mutants die; pinned compare only this function DIFF.
+- `fs_core_ops_ioctl` (frame-channel misc device registration, cmd 0x1000002) readable, no behaviour change; the
+  vendor failure unwind (stops above channel 0, mode 3 walks below the array) is kept and documented. Oracle-proven,
+  not bit-exact: `t40_fs_ioctl_539_oracle` 0 mismatches vs the vendor ko on the noinline object, source mutants die.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
