@@ -56,7 +56,10 @@ static void h_nop(void *p, u32 ch) { (void)p; (void)ch; }
 static void h_nop2(void *p, u32 ch, u32 v) { (void)p; (void)ch; (void)v; }
 static void h_print(void *p, int ok) { (void)p; (void)ok; }
 static const struct t32_awb_init_ops ops = { NULL, h_alloc, h_nop, h_nop, h_nop2, h_nop2, h_print };
-static u32 h_rd(void *p, u32 reg) { (void)p; (void)reg; return 0; }
+/* openimp #1592: the AWB bank register (0x1608c bits 0..1) names the buffer of the frame being processed, as in the
+ * driver: the vendor-layout sat_weight reads its zones through it, the reference from the loaded state */
+static u32 h_bank;
+static u32 h_rd(void *p, u32 reg) { (void)p; return reg == 0x1608c ? h_bank : 0; }
 
 static void put32(uint8_t *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
 static void put16(uint8_t *p, u32 v) { p[0] = v; p[1] = v >> 8; }
@@ -96,7 +99,8 @@ static void unit(void)
 
 
 /* the two paths from the same init on frames whose zone sums move (frame f, buffer f & 3) */
-static void cmp_paths(const u8 *sec, u32 frames, int strong)
+/* satm: the bin's sat_mode (-1) or 1 / 2, so that both sat_weight variants run on the strong stimulus (#1592) */
+static void cmp_paths(const u8 *sec, u32 frames, int strong, int satm)
 {
 	struct t32_stats_write w[T32_AWB_MAX_WRITES];
 	struct t32_awb_init ai[2];
@@ -114,6 +118,8 @@ static void cmp_paths(const u8 *sec, u32 frames, int strong)
 	for (k = 0; k < 2; k++) {
 		par[k] = h_alloc(NULL, sizeof(struct t32_awb_par));
 		memcpy(par[k], sec, sizeof(struct t32_awb_par));
+		if (satm >= 0)
+			t33_aL_w16(par[k], 3438, satm);
 		CHECK(t32_awb_init(&ai[k], 0, par[k], 1920, 1080, 0, &ops, w) == 6);
 		ai[k].a.st->hist[0] = ai[k].a.hw->inv_r;
 		ai[k].a.st->hist[1] = ai[k].a.hw->inv_b;
@@ -130,6 +136,7 @@ static void cmp_paths(const u8 *sec, u32 frames, int strong)
 		u8 *b = bufs + (f & 3) * T33_AWB_STAT_ONE;
 		u32 r, c;
 
+		h_bank = f & 3;
 		/* a light change every 10 frames, a dropped (bad tag) buffer every 37 */
 		synth(rows, cols, f + 1);
 		for (r = 0; r < rows; r++)
@@ -157,7 +164,7 @@ static void cmp_paths(const u8 *sec, u32 frames, int strong)
 		if (strong)	/* #1581: a still threshold in every second block, so that the still gate runs too */
 			for (k = 0; k < 2; k++)
 				t33_aL_w16(par[k], 3316, (f / 23) & 1 ? 2 : 0);
-		/* both paths in the same state before the frame (the reference may drift by a rounding step, see below) */
+		/* both paths in the same state before the frame */
 		insync = !memcmp(par[0], par[1], 64);
 		for (k = 0; k < sizeof(st_words) / sizeof(st_words[0]); k++)
 			insync &= !memcmp(ai[0].a.st->raw + T32_AWB_SO(st_words[k][0]), ai[1].a.st->raw + T32_AWB_SO(st_words[k][0]),
@@ -220,10 +227,11 @@ static void cmp_paths(const u8 *sec, u32 frames, int strong)
 		lr = o[1].gain_r;
 		lb = o[1].gain_b;
 	}
-	printf("vendor-layout path vs reference: %u frames, %u gain changes, %u drops, %u differences, ctd_bad %u\n",
-	       frames, changes, drops1, diff, v.ctd_bad);
+	printf("vendor-layout path vs reference: %u frames, sat_mode %u, %u gain changes, %u drops, %u differences, ctd_bad %u\n",
+	       frames, ai[0].a.par->sat_mode, changes, drops1, diff, v.ctd_bad);
+	CHECK(!diff);	/* #1592: also on the strong stimulus and with sat_weight running */
 	if (!strong)
-		CHECK(!diff && drops1 == frames / 37);
+		CHECK(drops1 == frames / 37);
 	printf("awb_recover outcome (#1581): %u of %u in-sync frames mismatch; still gate %u, paths 1..6: %u %u %u %u %u %u\n",
 	       outbad, outn, paths[0], paths[1], paths[2], paths[3], paths[4], paths[5], paths[6]);
 	CHECK(!outbad);
@@ -315,8 +323,10 @@ int main(void)
 			seq[1][ns++] = o.gain_b;
 		}
 	}
-	cmp_paths(bin + off, 400, 0);
-	cmp_paths(bin + off, 3000, 1);	/* openimp #1581: the awb_recover outcome on CT steps and still stretches */
+	cmp_paths(bin + off, 400, 0, -1);
+	cmp_paths(bin + off, 3000, 1, -1);	/* openimp #1581: the awb_recover outcome on CT steps and still stretches */
+	cmp_paths(bin + off, 3000, 1, 1);	/* openimp #1592: sat_weight (max rule, mean rule) on the same stimulus */
+	cmp_paths(bin + off, 3000, 1, 2);
 	printf("awbg sequence: %u distinct steps, last r 0x%x b 0x%x, drops %u\n", ns, seq[0][ns - 1], seq[1][ns - 1], drops);
 	if (rp) {
 		u32 r, b, k = 0, miss = 0;
