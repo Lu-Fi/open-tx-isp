@@ -219,6 +219,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T40 reload no longer oopses in IRQ context (openimp #1800)
 - Reloading `tx_isp_t40` oopsed in `ispcore_interrupt_service_routine` (BadVA 0x40028, `lw s2,40(v0)` with the core register base 0; QEMU 3/3 runs): `tx_isp_request_irq` enabled the line before the subdev registers were mapped, so a status latched by the previous load fired at once. The line is now requested with `IRQ_NOAUTOEN` (same depth 1 as before, the first `tx_isp_enable_irq` turns it on) and `isp_irq_handle` skips a subdev without mapped registers. Beyond vendor (the stock ko has the same window), row in `docs/BEYOND_VENDOR.md`. Guard `t40_irq_reload_1800_check` (fails on the old code). QEMU reload loop before/after in #1800; device row for the Eufy T40 owed.
 
+## 2026-12-22: T40 isp_core_tunning_open readable (openimp #539, #1787)
+
+- The tuning-node open (stock 0x9788) is readable C (three channel entries, start requests). Stores and the
+  tisp_enable_tuning call are stock-equal. The stock returns -1 when the tuning state is not 2 (second opener /
+  not initialised); ours keeps returning 0 like the lift so OpenIMP tools can open the node next to the streamer
+  (beyond vendor, docs/BEYOND_VENDOR.md, #1787). Proof: `tests/t40_tunning_open_539_oracle.sh` 600 cases
+  0 mismatches (stock -1 mapped to 0), 51/51 vendor instructions, 10/10 mutants die.
+
 ## 2026-12-22: T40 tisp_s_statis_config_attr: AF block at the stock offsets, readable (openimp #539, #1785)
 
 - The lifted SetStatisConfig handler built the 76-byte AF block for `tisp_af_set_attr` at 4x the stock offsets:

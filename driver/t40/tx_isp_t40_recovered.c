@@ -38446,78 +38446,38 @@ int32_t isp_core_tunning_release(struct inode *inode, struct file *file)
     return 0;
 }
 
-/* OEM: isp_core_tunning_open */
+/*
+ * OEM isp_core_tunning_open (1.3.1): open of the ISP tuning node.  file+0x88 -> +0x100 = core device, core+0x3e0
+ * = tuning context.  Only in state 2 (initialised, closed): the three 32-byte channel entries at ctx+0x10 get the
+ * neutral gains 0x80 x 4 in bytes 0..3, word +8 = 0x190001, word +0xc = 0; tuning on, state 3; a start request 10
+ * in core word +0x2d0 + 4 * i sets the entry's pending word (+0x10) and is consumed.  Other states: nothing and
+ * return 0; the OEM returns -1 there (second opener / not initialised), kept open for OpenIMP tools (#1787).
+ */
 int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file)
 {
-	/* Offsets proven by the OEM code; meanings beyond the accesses are unknown. */
-	enum {
-		FILE_WORD_88    = 0x88,		/* unknown pointer word in the file argument */
-		BASE_DEV        = 0x100,	/* device pointer */
-		DEV_START_WORDS = 0x2d0,	/* three words; 10 is consumed and cleared */
-		DEV_TUNING      = 0x3e0,	/* tuning context pointer */
-		CTX_ENTRIES     = 0x10,		/* three 32-byte entries */
-		CTX_ENTRIES_END = 0x70,
-		CTX_STATE       = 0x78,		/* 2 -> 3 on open */
-		ENTRY_SHIFT     = 5,		/* entry size 0x20 */
-		ENTRY_SIZE      = 0x20,
-		ENTRY_WORD_08   = 0x08,		/* set to 0x190001 */
-		ENTRY_WORD_0C   = 0x0c,		/* cleared */
-		ENTRY_WORD_10   = 0x10,		/* set to 1 when the start word is 10 */
-	};
-	uintptr_t file_ctx;
-	uintptr_t dev;
-	uintptr_t ctx;
-	uintptr_t entry;
-	uintptr_t entry_end;
-	uintptr_t night;
-	uintptr_t entry_off;
-	uintptr_t i;
-	uint32_t state;
-	uint32_t enable_arg;
+    char *const dev = *(char **)(*(char **)((char *)file + 0x88) + 0x100);
+    char *const ctx = *(char **)(dev + 0x3e0);
+    uint32_t *const start = (uint32_t *)(dev + 0x2d0);
+    int i;
 
-	file_ctx = *(uint32_t *)((char *)file + FILE_WORD_88);
-	dev = *(uint32_t *)((char *)file_ctx + BASE_DEV);
-	ctx = *(uint32_t *)((char *)dev + DEV_TUNING);
-	state = *(uint32_t *)((char *)ctx + CTX_STATE);
+    if (*(uint32_t *)(ctx + 0x78) != 2)
+        return 0;
+    for (i = 0; i < 3; i++) {
+        char *entry = ctx + 0x10 + 0x20 * i;
 
-	if (state == 2) {
-		enable_arg = 0x190001;
-		entry = ctx + CTX_ENTRIES;
-		entry_end = ctx + CTX_ENTRIES_END;
-		do {
-			*(uint8_t *)((char *)entry + 0) = 0x80;
-			*(uint8_t *)((char *)entry + 1) = 0x80;
-			*(uint8_t *)((char *)entry + 2) = 0x80;
-			*(uint8_t *)((char *)entry + 3) = 0x80;
-			*(uint32_t *)((char *)entry + ENTRY_WORD_08) = enable_arg;
-			*(uint32_t *)((char *)entry + ENTRY_WORD_0C) = 0;
-			entry = entry + ENTRY_SIZE;
-		} while (entry != entry_end);
-
-		/*
-		 * Cast kept for SAME: the OEM code enters tisp_enable_tuning with
-		 * a0 still holding 0x190001 (the register shared with the stores above).
-		 */
-		((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_enable_tuning)(enable_arg);
-
-		*(uint32_t *)((char *)ctx + CTX_STATE) = 3;
-
-		i = 0;
-		night = dev + DEV_START_WORDS;
-		do {
-			state = *(uint32_t *)((char *)night + 0);
-			entry_off = i << ENTRY_SHIFT;
-			if (state == 10) {
-				entry = ctx + entry_off;
-				*(uint32_t *)((char *)entry + (CTX_ENTRIES + ENTRY_WORD_10)) = 1;
-				*(uint32_t *)((char *)night + 0) = 0;
-			}
-			i = i + 1;
-			night = night + 4;
-		} while (i != 3);
-	}
-
-	return 0;
+        memset(entry, 0x80, 4);
+        *(uint32_t *)(entry + 0x08) = 0x190001;
+        *(uint32_t *)(entry + 0x0c) = 0;
+    }
+    tisp_enable_tuning();
+    *(uint32_t *)(ctx + 0x78) = 3;
+    for (i = 0; i < 3; i++) {
+        if (start[i] == 10) {
+            *(uint32_t *)(ctx + 0x10 + 0x20 * i + 0x10) = 1;
+            start[i] = 0;
+        }
+    }
+    return 0;
 }
 
 /* T40-S-ATTR-COPY: common body of the OEM tx_isp_*_s_attr.isra helpers (see each caller). */
