@@ -44460,270 +44460,105 @@ int32_t lib_tisp_debug_info(struct seq_file *m)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006b9d0 origin=fragment_seed original=tisp_day_or_night_event */
-int32_t tisp_day_or_night_event(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/* Stock 0x6ba10 tisp_day_or_night_event(ch, -, mode_lo, mode_hi): 64-bit mode 0 = day, 1 = night, else a message.
+ * Copy the day / night bank into the live tparamsP image (its three bytes 0x17fb2..4 survive the copy), rebuild the
+ * TOP bypass word from bytes 4..35 and the POS word from bytes 36..67, select the CSC-CR range (bytes 34 / 35) and
+ * refresh every block for the new mode.  Oracle-proven: tools/ko_emu/oracle_t41_dn_539.py (#1675: the lift wrote
+ * the fixed CSC-CR branch to 0xf23b0 / 0xf0040, stock 0xf08ec / 0xf0010). */
+/* word at byte off of this channel's 160-byte tisp_par_info slot (+120 BLC mode, +124 day/night) */
+#define T41_PAR(ch, off) (*(uint32_t *)((char *)&tisp_par_info + (ch) * 160 + (off)))
+/* the lift's call forms: system_reg_write with uintptr_t args, every block refresh as fn(ch, night) like stock
+ * (the one-argument C functions ignore a1) */
+#define T41_REGW(r, v) ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((r), (v))
+#define T41_DN2(fn) ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)(fn))(ch, night)
+int32_t tisp_day_or_night_event(uint32_t ch, uint32_t unused, uint32_t night, uint32_t mode_hi)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint8_t *bank = (uint8_t *)(uintptr_t)(&tparamsP)[ch];
+    uint8_t keep0 = bank[0x17fb2], keep1 = bank[0x17fb3], keep2 = bank[0x17fb4];
+    uint32_t bypass, pos, bit, i;
 
-    s4 = (unsigned int *)&tparamsP;
-
-    s2 = a0 << 2;
-    v0 = (uintptr_t)s2 + (uintptr_t)s4;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    a1 = 65536;
-    s0 = a0;
-    v0 = (uintptr_t)v0 + a1;
-    s6 = *(uint8_t *)((char *)v0 + 32690);
-    s5 = *(uint8_t *)((char *)v0 + 32691);
-    s3 = *(uint8_t *)((char *)v0 + 32692);
-    v0 = a2 | a3;
-
-    s1 = a2;
-    if (v0 != 0) { goto tisp_day_or_night_event0x3a4; }
-
-    /* openimp #1113: stock stores into day_night[ch] (the lift lost the %lo relocation and wrote to 0x0) */
-
-    (&day_night)[a0] = 0;
-    v0 = (unsigned int *)&tisp_par_info;
-    v1 = v0;
-    v0 = 160;
-    a1 = a0 * (uintptr_t)v0;
-    a3 = 0;
-    v0 = a1 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 124) = 0;
-    v0 = (unsigned int *)&global_wdr_en;
-    v0 = (uintptr_t)s2 + (uintptr_t)v0;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&tparams_day;
-    v0 = (uintptr_t)s2 + (uintptr_t)v0;
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&dnw;
-    v0 = *(int8_t *)((char *)((char *)&dnw + 0x1));
-    local_10 = v0;
-
-tisp_day_or_night_event0xb4:
-    /* #1113: stock passes (ch, bank, global_wdr_en[ch], 0, signed dnw byte) */
-    v0 = (unsigned int *)tisp_params_copy(a0, a1, a2, a3, (uint32_t)(uintptr_t)local_10);
-
-    v0 = (uintptr_t)s4 + (uintptr_t)s2;
-
-tisp_day_or_night_event0xc8:
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 65536;
-    v1 = 0;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint8_t *)((char *)v0 + 32691) = s5;
-    s5 = (uintptr_t)&top_bypass_global;
-    *(uint8_t *)((char *)v0 + 32690) = s6;
-    *(uint8_t *)((char *)v0 + 32692) = s3;
-    v0 = s5 + (uintptr_t)s2;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    a0 = 0;
-    t0 = 1;
-    t2 = 32;
-    a2 = a1 + 4;
-
-    do {
-        a3 = t0 << (uintptr_t)v1;
-        a3 = ~(0 | a3);
-        v0 = a3 & (uintptr_t)v0;
-
-        t1 = *(uint8_t *)((char *)a2 + 0);
-        a0 = a3 & a0;
-        a3 = *(uint8_t *)((char *)a2 + 32);
-        t1 = (uintptr_t)t1 << (uintptr_t)v1;
-        v0 = (uintptr_t)t1 + (uintptr_t)v0;
-        a3 = a3 << (uintptr_t)v1;
-        v1 = (uintptr_t)v1 + 1;
-        a0 = a3 + a0;
-
-        a2 = a2 + 1;
-    } while (LIFT_UNLIKELY(v1 != t2));
-
-    v1 = 65536;
-    a1 = a1 + (uintptr_t)v1;
-
-    v1 = *(uint32_t *)((char *)a1 + 32744);
-
-    s3 = 4227858432;
-    if (LIFT_LIKELY(v1 == t0)) {
-
-        v1 = (unsigned int *)&pos_value;
-        *(uint32_t *)((char *)((char *)&pos_value)) = a0;
-        v1 = (unsigned int *)&pos_en;
-        *(uint8_t *)((char *)((char *)&pos_en)) = t0;
-
+    (void)unused;
+    if (night == 0 && mode_hi == 0) {
+        /* openimp #1113: stock stores into day_night[ch] */
+        (&day_night)[ch] = 0;
+        T41_PAR(ch, 124) = 0;
+        /* #1113: stock passes (ch, bank, global_wdr_en[ch], 0, signed dnw byte) */
+        tisp_params_copy(ch, (&tparams_day)[ch], (&global_wdr_en)[ch], 0, ((int8_t *)&dnw)[1]);
+    } else if (night == 1 && mode_hi == 0) {
+        (&day_night)[ch] = 1;
+        T41_PAR(ch, 124) = 1;
+        tisp_params_copy(ch, (&tparams_night)[ch], (&global_wdr_en)[ch], 0, ((int8_t *)&dnw)[3]);
+    } else {
+        isp_printf(2, t41_pf_170, t41_pf_169, 74, t41_pf_169, 74);
     }
-    s3 = (uintptr_t)v0 | s3;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((uintptr_t)s0 + 16) << 2, (uintptr_t)v0 | s3);
 
-    v0 = 160;
-    v1 = (uintptr_t)s0 * (uintptr_t)v0;
-    s5 = s5 + (uintptr_t)s2;
+    bank = (uint8_t *)(uintptr_t)(&tparamsP)[ch];
+    bank[0x17fb3] = keep1;
+    bank[0x17fb2] = keep0;
+    bank[0x17fb4] = keep2;
 
-    *(uint32_t *)((char *)s5 + 0) = s3;
-    s3 = (uintptr_t)&tisp_par_info;
-    s5 = s3;
-    a1 = s1;
-    v0 = (uintptr_t)v1 + s5;
-    v1 = *(uint32_t *)((char *)v0 + 120);
-    v0 = 1;
-
-    a0 = s0;
-    if (v1 != v0) { goto tisp_day_or_night_event0x444; }
-
-    s2 = (uintptr_t)s4 + (uintptr_t)s2;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_dn_params_refresh)(a0);
-
-    v1 = *(uint32_t *)((char *)s2 + 0);
-
-tisp_day_or_night_event0x1bc:
-    v0 = *(uint8_t *)((char *)v1 + 34);
-    v1 = *(uint8_t *)((char *)v1 + 35);
-
-    if (v1 != 0) { goto tisp_day_or_night_event0x464; }
-
-    int _bc_v0_24 = v0 != 0;
-    v0 = (unsigned int *)&tisp_csccr_range_stretch_mode;
-    if (_bc_v0_24) { goto tisp_day_or_night_event0x45c; }
-
-    v0 = (unsigned int *)&tisp_csccr_range_compress_mode;
-
-tisp_day_or_night_event0x1dc:
-    /* #1113: stock calls the selected CSC-CR range function (jalr v0 @0x6bbec) */
-    ((void (*)(void))(uintptr_t)v0)();
-
-    v0 = (unsigned int *)&tisp_top_dn_params_refresh;
-
-tisp_day_or_night_event0x1e8:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_top_dn_params_refresh)((uintptr_t)s0 & 255);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_dn_par_refresh)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_adr_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dmsc_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_clm_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ysp_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ydns_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_cdns_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_hldc_dn_params_refresh)(s0, s1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)t41_dfg_dn_params_refresh)(s0, s1, *(uint32_t *)((char *)((char *)&tisp_par_info)), *(uint32_t *)((char *)(s5) + 4));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lce_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_dn_params_refresh)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_tmo_dn_params_refresh)(s0, s1);
-
-    v0 = (unsigned int *)&cust_mode;
-
-    *(uint32_t *)((char *)((char *)&cust_mode)) = 0;
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_day_or_night_event0x3a4:
-    v0 = 1;
-
-    int _bc_a2_54 = a2 != v0;
-    v0 = 74;
-    if (LIFT_LIKELY(!_bc_a2_54)) {
-
-        if (a3 != 0) { goto tisp_day_or_night_event0x410; }
-
-        /* #1113: day_night[ch] = night */
-
-        (&day_night)[a0] = a2;
-        v0 = (unsigned int *)&tisp_par_info;
-        v1 = v0;
-        v0 = 160;
-        a1 = a0 * (uintptr_t)v0;
-        v0 = a1 + (uintptr_t)v1;
-        *(uint32_t *)((char *)v0 + 124) = a2;
-        v0 = (unsigned int *)&global_wdr_en;
-        v0 = (uintptr_t)s2 + (uintptr_t)v0;
-        a2 = *(uint32_t *)((char *)v0 + 0);
-        v0 = (unsigned int *)&tparams_night;
-        v0 = (uintptr_t)s2 + (uintptr_t)v0;
-        a1 = *(uint32_t *)((char *)v0 + 0);
-        v0 = (unsigned int *)&dnw;
-        v0 = *(int8_t *)((char *)((char *)&dnw + 0x3));
-
-        local_10 = v0;
-        goto tisp_day_or_night_event0xb4;
-
+    /* bit i of TOP bypass = byte 4 + i, bit i of POS = byte 36 + i (added like stock, not or-ed) */
+    bypass = *(uint32_t *)(top_bypass_global + ch * 4);
+    pos = 0;
+    for (i = 0; i < 32; i++) {
+        bit = ~(1U << i);
+        bypass = (bypass & bit) + ((uint32_t)bank[4 + i] << i);
+        pos = (pos & bit) + ((uint32_t)bank[36 + i] << i);
     }
-tisp_day_or_night_event0x410:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_170, t41_pf_169, 74, t41_pf_169, 74); });
-
-    v0 = (uintptr_t)s4 + (uintptr_t)s2;
-    goto tisp_day_or_night_event0xc8;
-
-tisp_day_or_night_event0x444:
-    s2 = (uintptr_t)s4 + (uintptr_t)s2;
-    /* #1113: stock passes a1 = s1 (night flag, move a1,s1 @0x6bba0) to the two-argument tisp_gib_dn_params_refresh */
-    v0 = (unsigned int *)(uintptr_t)tisp_gib_dn_params_refresh(a0, a1);
-
-    v1 = *(uint32_t *)((char *)(s2) + 0);
-    goto tisp_day_or_night_event0x1bc;
-
-tisp_day_or_night_event0x45c:
-    v0 = (unsigned int *)&tisp_csccr_range_stretch_mode;
-    goto tisp_day_or_night_event0x1dc;
-
-tisp_day_or_night_event0x464:
-    s2 = 983040;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = (unsigned int *)&tisp_csccr_default_mode;
-
-        v0 = (unsigned int *)&tisp_csccr_default_mode;
-        goto tisp_day_or_night_event0x1dc;
-
+    if (*(uint32_t *)(bank + 0x17fe8) == 1) {
+        pos_value = pos;
+        *(uint8_t *)&pos_en = 1;
     }
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 2284, 0);
+    bypass |= 0xfc000000;
+    T41_REGW((ch + 16) << 2, bypass);
+    *(uint32_t *)(top_bypass_global + ch * 4) = bypass;
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 16, 1);
+    if (T41_PAR(ch, 120) == 1)
+        tisp_blc_dn_params_refresh(ch);
+    else
+        tisp_gib_dn_params_refresh(ch, night);      /* #1113: stock passes the night flag */
 
-    v0 = (unsigned int *)&tisp_top_dn_params_refresh;
-    goto tisp_day_or_night_event0x1e8;
+    /* CSC-CR range by bank bytes 34 / 35 */
+    bank = (uint8_t *)(uintptr_t)(&tparamsP)[ch];
+    if (bank[35] == 0) {
+        if (bank[34] == 0)
+            tisp_csccr_range_compress_mode();
+        else
+            tisp_csccr_range_stretch_mode();
+    } else if (bank[34] == 0) {
+        tisp_csccr_default_mode();
+    } else {
+        T41_REGW(0xf0000 + 2284, 0);
+        T41_REGW(0xf0000 + 16, 1);
+    }
 
+    tisp_top_dn_params_refresh(ch & 255);
+    api_ae_dn_par_refresh(ch);
+    T41_DN2(tisp_awb_dn_params_refresh);
+    T41_DN2(tisp_lsc_dn_params_refresh);
+    T41_DN2(tisp_dpc_dn_params_refresh);
+    T41_DN2(tisp_adr_dn_params_refresh);
+    T41_DN2(tisp_dmsc_dn_params_refresh);
+    T41_DN2(tisp_gamma_dn_params_refresh);
+    T41_DN2(tisp_ccm_dn_params_refresh);
+    T41_DN2(tisp_clm_dn_params_refresh);
+    T41_DN2(tisp_bcsh_dn_params_refresh);
+    T41_DN2(tisp_ysp_dn_params_refresh);
+    T41_DN2(tisp_mdns_dn_params_refresh);
+    T41_DN2(tisp_ydns_dn_params_refresh);
+    T41_DN2(tisp_cdns_dn_params_refresh);
+    T41_DN2(tisp_hldc_dn_params_refresh);
+    /* stock: tisp_par_info words 0 and 1 (channel 0), not this channel's slot */
+    t41_dfg_dn_params_refresh(ch, night, (&tisp_par_info)[0], (&tisp_par_info)[1]);
+    T41_DN2(tisp_lce_dn_params_refresh);
+    tisp_sdns_dn_params_refresh(ch);
+    T41_DN2(tisp_tmo_dn_params_refresh);
+    cust_mode = 0;
     return 0;
 }
+#undef T41_DN2
+#undef T41_REGW
+#undef T41_PAR
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006be68 origin=fragment_seed original=tisp_enable_tuning */
 int32_t tisp_enable_tuning(void)

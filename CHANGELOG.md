@@ -340,6 +340,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `t40_csc_state`. Oracle-proven, not bit-exact: `t40_csc_set_1656_oracle` 0/2000 vs the vendor ko (old lift 150/200
   wrong), 6/6 source mutants die; pinned compare only `tisp_csc_set_attr` DIFF. Host/oracle only, no device test.
 ## 2026-12-22: T41 ispcore_resume/suspend_module readable and vendor-equal (openimp #1671, #539)
+## 2026-12-22: T41 PM and day/night functions readable and vendor-equal (openimp #1671, #1675, #539)
+
+- `tisp_day_or_night_event` (driver/t41) is readable C now and fixes #1675: the lift declared the register base
+  `uintptr_t *s2 = 983040`, so the fixed CSC-CR branch (tuning bank bytes 34 and 35 both set) wrote 0 to 0xf23b0 and 1
+  to 0xf0040 instead of stock 0xf08ec / 0xf0010 (a7149dfe 0x6be78). All other paths were already equal. Proof:
+  `tools/ko_emu/oracle_t41_dn_539.py` (2000 cases, 294/294 stock instructions, 0 mismatches; old lift 66/300; 4/4
+  object mutants killed: dnw byte, kept bank byte, POS byte, BLC word), oracle-proven, not bit-exact. Guard
+  `tests/check_t41_dn_1675.sh --mutate` (`t41_dn_1675_check`). Host-only proof, no device test.
 
 - The machine-lifted `ispcore_resume_module` / `ispcore_suspend_module` (driver/t41) are rewritten as readable C. Two
   deviations from stock tx-isp-t41.ko (a7149dfe 0x72860 / 0x72b24) found by the new Unicorn oracle are fixed: the state
