@@ -15,6 +15,29 @@
 #define T41_TMO_TILES (T41_TMO_COLS * T41_TMO_ROWS)
 #define T41_TMO_BINS 10U
 #define T41_TMO_SAMPLES (T41_TMO_TILES * T41_TMO_BINS)
+#define T41_TMO_LAST_ROW ((T41_TMO_ROWS - 1) * T41_TMO_COLS)
+
+/* byte offsets in the TMO tuning block p (T41_TMO_PARAM_BYTES) */
+#define T41_TMO_P_SPATIAL	0x230	/* 375 bytes: spatial kernel index per tile (0..10) */
+#define T41_TMO_P_RANGE	0x3a7	/* 375 bytes: range kernel index per tile (0..14), directly behind */
+#define T41_TMO_P_DIFF_X	0x1508	/* 8 u16: neighbourhood difference knots */
+#define T41_TMO_P_DIFF_Y	0x1518	/* 8 u16: spatial kernel at the knots (Q6) */
+#define T41_TMO_P_W_SHARE	0x1714	/* range kernel weights (Q4): dark / bright share, */
+#define T41_TMO_P_W_COUNT	0x1715	/* ... bright-bin count, */
+#define T41_TMO_P_W_LUMA	0x1716	/* ... mean luma */
+#define T41_TMO_P_DARK_X	0x1717	/* 3 bytes: share of bins 0..6 in percent */
+#define T41_TMO_P_BRIGHT_X	0x171a	/* 3 bytes: share of bins 8..9 in percent */
+#define T41_TMO_P_DARK_Y	0x171d	/* 3 bytes */
+#define T41_TMO_P_BRIGHT_Y	0x1720	/* 3 bytes */
+#define T41_TMO_P_COUNT_X	0x1723	/* 3 bytes: number of bins above 150 pixels */
+#define T41_TMO_P_COUNT_Y	0x172b	/* 3 bytes */
+#define T41_TMO_P_LUMA_X	0x1733	/* 3 bytes: mean luma */
+#define T41_TMO_P_LUMA_Y	0x1736	/* 3 bytes */
+#define T41_TMO_P_MODE	0x1739	/* 0: tables from the bin, 1: constant kernels, 2: per-tile selection */
+#define T41_TMO_P_RANGE_CONST	0x173a	/* mode 1 range kernel */
+#define T41_TMO_P_SPATIAL_CONST	0x173b	/* mode 1 spatial kernel */
+#define T41_TMO_P_FLOOR	0x173c	/* 1: no bin output below its identity value */
+#define T41_TMO_P_RADIUS	0x1742	/* filter radius in tiles (0..4) */
 
 /*
  * Kernel selection of stock tisp_tmo_fpga (tx-isp-t41.ko 4bf4e6fb 0x68990..
@@ -62,14 +85,14 @@ static inline void t41_tmo_select_kernels(unsigned char *p, unsigned int shift,
 {
 	unsigned int row, col, i, nb = 0, k5 = 0;
 
-	if (p[0x1739] == 1) {
+	if (p[T41_TMO_P_MODE] == 1) {
 		for (i = 0; i < T41_TMO_TILES; ++i) {
-			p[0x230 + i] = p[0x173b];
-			p[0x3a7 + i] = p[0x173a];
+			p[T41_TMO_P_SPATIAL + i] = p[T41_TMO_P_SPATIAL_CONST];
+			p[T41_TMO_P_RANGE + i] = p[T41_TMO_P_RANGE_CONST];
 		}
 		return;
 	}
-	if (p[0x1739] != 2)
+	if (p[T41_TMO_P_MODE] != 2)
 		return;
 	for (row = 1; row < T41_TMO_ROWS - 1; ++row) {
 		for (col = 1; col < T41_TMO_COLS - 1; ++col) {
@@ -108,31 +131,31 @@ static inline void t41_tmo_select_kernels(unsigned char *p, unsigned int shift,
 				pct_lo = lo * 100 / total;
 				pct_hi = hi * 100 / total;
 			}
-			k1 = t41_tmo_sel3(p + 0x1717, p + 0x171d, pct_lo & 0xff);
-			k2 = t41_tmo_sel3(p + 0x171a, p + 0x1720, pct_hi & 0xff);
+			k1 = t41_tmo_sel3(p + T41_TMO_P_DARK_X, p + T41_TMO_P_DARK_Y, pct_lo & 0xff);
+			k2 = t41_tmo_sel3(p + T41_TMO_P_BRIGHT_X, p + T41_TMO_P_BRIGHT_Y, pct_hi & 0xff);
 			/* bright-bin count: two segments, every matching segment interpolates */
-			if (n < p[0x1723]) {
-				nb = p[0x172b];
-			} else if (n >= p[0x1725]) {
-				nb = p[0x172d];
+			if (n < p[T41_TMO_P_COUNT_X]) {
+				nb = p[T41_TMO_P_COUNT_Y];
+			} else if (n >= p[T41_TMO_P_COUNT_X + 2]) {
+				nb = p[T41_TMO_P_COUNT_Y + 2];
 			} else {
 				for (i = 0; i < 2; ++i)
-					if (p[0x1723 + i] <= n && n < p[0x1724 + i])
-						nb = (unsigned int)t41_tmo_lerp(p[0x1723 + i], p[0x1724 + i],
-								p[0x172b + i], p[0x172c + i], (int)n) & 0xff;
+					if (p[T41_TMO_P_COUNT_X + i] <= n && n < p[T41_TMO_P_COUNT_X + 1 + i])
+						nb = (unsigned int)t41_tmo_lerp(p[T41_TMO_P_COUNT_X + i], p[T41_TMO_P_COUNT_X + 1 + i],
+								p[T41_TMO_P_COUNT_Y + i], p[T41_TMO_P_COUNT_Y + 1 + i], (int)n) & 0xff;
 			}
 			/* luma: x <= t0 -> v0, t0 < x <= t1 / t1 < x <= t2 interpolate, else v2 */
-			if (lum <= p[0x1733])
-				k4 = p[0x1736];
-			else if (lum <= p[0x1734])
-				k4 = (unsigned int)t41_tmo_lerp(p[0x1733], p[0x1734], p[0x1736], p[0x1737], (int)lum) & 0xff;
-			else if (lum <= p[0x1735])
-				k4 = (unsigned int)t41_tmo_lerp(p[0x1734], p[0x1735], p[0x1737], p[0x1738], (int)lum) & 0xff;
+			if (lum <= p[T41_TMO_P_LUMA_X])
+				k4 = p[T41_TMO_P_LUMA_Y];
+			else if (lum <= p[T41_TMO_P_LUMA_X + 1])
+				k4 = (unsigned int)t41_tmo_lerp(p[T41_TMO_P_LUMA_X], p[T41_TMO_P_LUMA_X + 1], p[T41_TMO_P_LUMA_Y], p[T41_TMO_P_LUMA_Y + 1], (int)lum) & 0xff;
+			else if (lum <= p[T41_TMO_P_LUMA_X + 2])
+				k4 = (unsigned int)t41_tmo_lerp(p[T41_TMO_P_LUMA_X + 1], p[T41_TMO_P_LUMA_X + 2], p[T41_TMO_P_LUMA_Y + 1], p[T41_TMO_P_LUMA_Y + 2], (int)lum) & 0xff;
 			else
-				k4 = p[0x1738];
+				k4 = p[T41_TMO_P_LUMA_Y + 2];
 			/* neighbourhood difference: 8-point u16 table, values Q6 (x & 0x3fff) */
 			{
-				const unsigned char *tx = p + 0x1508, *ty = p + 0x1518;
+				const unsigned char *tx = p + T41_TMO_P_DIFF_X, *ty = p + T41_TMO_P_DIFF_Y;
 #define T41_TMO_U16(b, k) ((unsigned int)(b)[2 * (k)] | (unsigned int)(b)[2 * (k) + 1] << 8)
 				if (diff < T41_TMO_U16(tx, 0)) {
 					k5 = (T41_TMO_U16(ty, 0) & 0x3fff) >> 6;
@@ -147,26 +170,26 @@ static inline void t41_tmo_select_kernels(unsigned char *p, unsigned int shift,
 				}
 #undef T41_TMO_U16
 			}
-			p[0x230 + tile] = (unsigned char)k5;
-			p[0x3a7 + tile] = (unsigned char)((p[0x1715] * nb + p[0x1714] * ((k1 + k2 + 8) >> 4) +
-							   p[0x1716] * k4 + 8) >> 4);
+			p[T41_TMO_P_SPATIAL + tile] = (unsigned char)k5;
+			p[T41_TMO_P_RANGE + tile] = (unsigned char)((p[T41_TMO_P_W_COUNT] * nb + p[T41_TMO_P_W_SHARE] * ((k1 + k2 + 8) >> 4) +
+							   p[T41_TMO_P_W_LUMA] * k4 + 8) >> 4);
 		}
 	}
 	for (i = 0; i < T41_TMO_COLS; ++i) {
-		unsigned char *q = p + 0x230 + i;
+		unsigned char *q = p + T41_TMO_P_SPATIAL + i;
 
-		q[0] = q[0x19];
-		q[0x177] = q[0x190];
-		q[0x15e] = q[0x145];
-		q[0x2d5] = q[0x2bc];
+		q[0] = q[T41_TMO_COLS];
+		q[T41_TMO_TILES] = q[T41_TMO_TILES + T41_TMO_COLS];
+		q[T41_TMO_LAST_ROW] = q[T41_TMO_LAST_ROW - T41_TMO_COLS];
+		q[T41_TMO_TILES + T41_TMO_LAST_ROW] = q[T41_TMO_TILES + T41_TMO_LAST_ROW - T41_TMO_COLS];
 	}
 	for (i = 0; i < T41_TMO_ROWS; ++i) {
-		unsigned char *q = p + 0x230 + i * T41_TMO_COLS;
+		unsigned char *q = p + T41_TMO_P_SPATIAL + i * T41_TMO_COLS;
 
 		q[0] = q[1];
-		q[0x177] = q[0x178];
-		q[0x18] = q[0x17];
-		q[0x18f] = q[0x18e];
+		q[T41_TMO_TILES] = q[T41_TMO_TILES + 1];
+		q[T41_TMO_COLS - 1] = q[T41_TMO_COLS - 2];
+		q[T41_TMO_TILES + T41_TMO_COLS - 1] = q[T41_TMO_TILES + T41_TMO_COLS - 2];
 	}
 }
 
@@ -185,14 +208,14 @@ static inline int t41_tmo_map(const unsigned char *p, unsigned int bytes,
 	unsigned int tile, bin, radius, mode;
 	if (!p || bytes != T41_TMO_PARAM_BYTES || !sums || !counts ||
 	    !previous || !out || out == sums || out == counts ||
-	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 2 || p[0x173c] > 1)
+	    shift > 9 || p[T41_TMO_P_RADIUS] > 4 || p[T41_TMO_P_MODE] > 2 || p[T41_TMO_P_FLOOR] > 1)
 		return -1;
-	radius = p[0x1742];
-	mode = p[0x1739] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
-	if (mode == 1 && (p[0x173b] > 10 || p[0x173a] > 14))
+	radius = p[T41_TMO_P_RADIUS];
+	mode = p[T41_TMO_P_MODE] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
+	if (mode == 1 && (p[T41_TMO_P_SPATIAL_CONST] > 10 || p[T41_TMO_P_RANGE_CONST] > 14))
 		return -1;
 	for (tile = 0; tile < T41_TMO_TILES; ++tile) {
-		if (!mode && (p[0x230 + tile] > 10 || p[0x3a7 + tile] > 14))
+		if (!mode && (p[T41_TMO_P_SPATIAL + tile] > 10 || p[T41_TMO_P_RANGE + tile] > 14))
 			return -1;
 	}
 	for (tile = 0; tile < T41_TMO_SAMPLES; ++tile) {
@@ -203,8 +226,8 @@ static inline int t41_tmo_map(const unsigned char *p, unsigned int bytes,
 	for (tile = 0; tile < T41_TMO_TILES; ++tile) {
 		unsigned int n[T41_TMO_BINS] = { 0 };
 		unsigned int s[T41_TMO_BINS] = { 0 };
-		unsigned int sk = mode ? p[0x173b] : p[0x230 + tile];
-		unsigned int rk = mode ? p[0x173a] : p[0x3a7 + tile];
+		unsigned int sk = mode ? p[T41_TMO_P_SPATIAL_CONST] : p[T41_TMO_P_SPATIAL + tile];
+		unsigned int rk = mode ? p[T41_TMO_P_RANGE_CONST] : p[T41_TMO_P_RANGE + tile];
 		unsigned int extra = radius == 4 ? 2 : 0;
 		int row = tile / T41_TMO_COLS, col = tile % T41_TMO_COLS;
 		int dy, dx;
@@ -253,7 +276,7 @@ static inline int t41_tmo_map(const unsigned char *p, unsigned int bytes,
 			if (!divisor)
 				divisor = 1;
 			value = (((unsigned int)(numerator >> 2) / divisor) >> 1) & 32767;
-			if (p[0x173c]) {
+			if (p[T41_TMO_P_FLOOR]) {
 				unsigned int floor = (bin * 4095 + 5) / 10;
 				if (value < floor)
 					value = floor;
@@ -318,15 +341,15 @@ static inline int t41_tmo_map_fast(const unsigned char *p, unsigned int bytes,
 	unsigned int tile, bin, radius, mode, extra, a, ay, x, y, k;
 	if (!p || bytes != T41_TMO_PARAM_BYTES || !sums || !counts ||
 	    !previous || !out || out == sums || out == counts || !ws ||
-	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 2 || p[0x173c] > 1)
+	    shift > 9 || p[T41_TMO_P_RADIUS] > 4 || p[T41_TMO_P_MODE] > 2 || p[T41_TMO_P_FLOOR] > 1)
 		return -1;
-	radius = p[0x1742];
-	mode = p[0x1739] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
+	radius = p[T41_TMO_P_RADIUS];
+	mode = p[T41_TMO_P_MODE] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
 	extra = radius == 4 ? 2 : 0;
-	if (mode == 1 && (p[0x173b] > 10 || p[0x173a] > 14))
+	if (mode == 1 && (p[T41_TMO_P_SPATIAL_CONST] > 10 || p[T41_TMO_P_RANGE_CONST] > 14))
 		return -1;
 	for (tile = 0; tile < T41_TMO_TILES; ++tile) {
-		if (!mode && (p[0x230 + tile] > 10 || p[0x3a7 + tile] > 14))
+		if (!mode && (p[T41_TMO_P_SPATIAL + tile] > 10 || p[T41_TMO_P_RANGE + tile] > 14))
 			return -1;
 	}
 	for (tile = 0; tile < T41_TMO_SAMPLES; ++tile) {
@@ -381,8 +404,8 @@ static inline int t41_tmo_map_fast(const unsigned char *p, unsigned int bytes,
 		}
 	}
 	for (tile = 0; tile < T41_TMO_TILES; ++tile) {
-		unsigned int rk = mode ? p[0x173a] : p[0x3a7 + tile];
-		unsigned int sk = mode ? p[0x173b] : p[0x230 + tile];
+		unsigned int rk = mode ? p[T41_TMO_P_RANGE_CONST] : p[T41_TMO_P_RANGE + tile];
+		unsigned int sk = mode ? p[T41_TMO_P_SPATIAL_CONST] : p[T41_TMO_P_SPATIAL + tile];
 		unsigned int row = tile / T41_TMO_COLS, col = tile % T41_TMO_COLS;
 		unsigned int n[T41_TMO_BINS] = { 0 }, sm[T41_TMO_BINS] = { 0 };
 		int dy;
@@ -443,7 +466,7 @@ static inline int t41_tmo_map_fast(const unsigned char *p, unsigned int bytes,
 			if (!divisor)
 				divisor = 1;
 			value = (((unsigned int)(numerator >> 2) / divisor) >> 1) & 32767;
-			if (p[0x173c]) {
+			if (p[T41_TMO_P_FLOOR]) {
 				unsigned int floor = (bin * 4095 + 5) / 10;
 				if (value < floor)
 					value = floor;

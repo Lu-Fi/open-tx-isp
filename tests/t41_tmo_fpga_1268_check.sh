@@ -22,8 +22,8 @@ src() {
 	fb=$(fn "$1/tx_isp_t41_recovered.c" 'static int t41_tmo_frame(uint32_t ev, uint32_t gain, uint32_t sequence)')
 	echo "$fb" | grep -qF 't41_tmo_select_kernels(params, shift, sums, counts);' || { echo "t41_tmo_fpga_1268: t41_tmo_frame does not select the kernels"; return 1; }
 	for h in tx_isp_t41_tmo_map.h tx_isp_t41_tmo_mxu3.h; do
-		grep -q 'p\[0x1739\] > 1' "$1/$h" && { echo "t41_tmo_fpga_1268: $h still rejects mode 2"; return 1; }
-		grep -q 'mode = p\[0x1739\];' "$1/$h" && { echo "t41_tmo_fpga_1268: $h uses mode 2 as the constant mode"; return 1; }
+		grep -q 'p\[\(0x1739\|T41_TMO_P_MODE\)\] > 1' "$1/$h" && { echo "t41_tmo_fpga_1268: $h still rejects mode 2"; return 1; }
+		grep -q 'mode = p\[\(0x1739\|T41_TMO_P_MODE\)\];' "$1/$h" && { echo "t41_tmo_fpga_1268: $h uses mode 2 as the constant mode"; return 1; }
 	done
 	return 0
 }
@@ -34,7 +34,7 @@ $CC -std=gnu99 -O2 -Wall -Wextra -Werror -I"$D" -o "$T/h" "$H/t41_tmo_select_126
 if [ "$1" = "--mutate" ]; then
 	mkdir -p "$T/d"; cp "$D"/*.h "$D/tx_isp_t41_recovered.c" "$T/d/"
 	for m in 'tx_isp_t41_recovered.c@t41_tmo_select_kernels(params, shift, sums, counts);@(void)shift;' \
-		 'tx_isp_t41_tmo_map.h@p[0x1742] > 4 || p[0x1739] > 2@p[0x1742] > 4 || p[0x1739] > 1' \
+		 'tx_isp_t41_tmo_map.h@p[T41_TMO_P_RADIUS] > 4 || p[T41_TMO_P_MODE] > 2@p[T41_TMO_P_RADIUS] > 4 || p[T41_TMO_P_MODE] > 1' \
 		 'tx_isp_t41_recovered.c@memcpy(previous, out, T41_TMO_SAMPLES * sizeof(*out));@(void)previous;'; do
 		f=${m%%@*}; r=${m#*@}; from=${r%%@*}; to=${r#*@}
 		python3 -c 'import sys; p, a, b = sys.argv[1:4]; s = open(p).read(); open(p, "w").write(s.replace(a, b, 1))' "$T/d/$f" "$from" "$to"

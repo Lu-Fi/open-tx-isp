@@ -457,6 +457,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   Guard `t41_probe_1740_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (misc_register
   does not fail on a healthy camera); the normal probe path is unchanged.
 
+## 2026-12-22: T41 de-lift: TMO tuning block offsets named (openimp #539)
+- `t41_tmo_select_kernels`, `t41_tmo_map`, `t41_tmo_map_fast`, `t41_tmo_map_mxu3`: the tuning block offsets (kernel tables, selection knots, mode / radius / floor bytes) are `T41_TMO_P_*` now, the border copies use the grid constants. Names only: `tx_isp_t41_recovered.o` is byte-identical to the build before. `t41_tmo_fpga_1268_check` reads the new names. Not device-tested (no code change).
+
 ## 2026-12-22: T41 de-lift: WDR fusion and ADR frame offsets named (openimp #539)
 - `Tiziano_wdr_fusion_fpga` (`ch`, `peak` instead of register style names; hardware image / tuning block offsets as `T41_WDRF_*`) and `t41_adr_frame` / `t41_adr_refresh` (statistics, state, work and parameter offsets as `T41_ADR_*`). Names only: `tx_isp_t41_recovered.o` is byte-identical to the build before. Not device-tested (no code change).
 
