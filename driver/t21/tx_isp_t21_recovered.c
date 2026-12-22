@@ -6200,7 +6200,7 @@ uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value);
 int32_t tisp_gib_deir_ir_update(uint32_t arg1);
 int32_t tiziano_gib_init(void);
 int32_t tisp_gib_param_array_get(int32_t param_id, void *dst, int32_t *size_out);
-int32_t tisp_gib_param_array_set(int32_t param_id);
+int32_t tisp_gib_param_array_set(int32_t param_id, int32_t src);
 int32_t tiziano_lsc_lut_parameter(void);
 int32_t jz_isp_lsc_ct(void);
 int32_t tisp_lsc_ct_update(uint32_t ct_value, uint32_t reserved);
@@ -18947,7 +18947,7 @@ int32_t tisp_gib_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017c90 origin=model_output original=tisp_gib_param_array_set */
-int32_t tisp_gib_param_array_set(int32_t param_id)
+int32_t tisp_gib_param_array_set(int32_t param_id, int32_t src)
 {
 	int32_t *dst;
 	uint32_t size;
@@ -18964,93 +18964,93 @@ int32_t tisp_gib_param_array_set(int32_t param_id)
 		break;
 	case 0x31:
 		dst = &tiziano_gib_r_g_linear;
-		size = 24;
+		size = 8;
 		break;
 	case 0x32:
 		dst = &tiziano_gib_b_ir_linear;
-		size = 24;
+		size = 8;
 		break;
 	case 0x33:
 		dst = &tiziano_gib_deirm_blc_r_linear;
-		size = 8;
+		size = 36;
 		break;
 	case 0x34:
 		dst = &tiziano_gib_deirm_blc_gr_linear;
-		size = 8;
+		size = 36;
 		break;
 	case 0x35:
 		dst = &tiziano_gib_deirm_blc_gb_linear;
-		size = 8;
+		size = 36;
 		break;
 	case 0x36:
 		dst = &tiziano_gib_deirm_blc_b_linear;
-		size = 8;
+		size = 36;
 		break;
 	case 0x37:
 		dst = &tiziano_gib_deirm_blc_ir_linear;
-		size = 8;
+		size = 36;
 		break;
 	case 0x38:
 		dst = &gib_ir_point;
-		size = 36;
+		size = 16;
 		break;
 	case 0x39:
 		dst = &gib_ir_reser;
-		size = 16;
+		size = 60;
 		break;
 	case 0x3a:
 		dst = &tiziano_gib_deir_r_h;
-		size = 12;
+		size = 132;
 		break;
 	case 0x3b:
 		dst = &tiziano_gib_deir_g_h;
-		size = 12;
+		size = 132;
 		break;
 	case 0x3c:
 		dst = &tiziano_gib_deir_b_h;
-		size = 12;
+		size = 132;
 		break;
 	case 0x3d:
 		dst = &tiziano_gib_deir_r_m;
-		size = 12;
+		size = 132;
 		break;
 	case 0x3e:
 		dst = &tiziano_gib_deir_g_m;
-		size = 12;
+		size = 132;
 		break;
 	case 0x3f:
 		dst = &tiziano_gib_deir_b_m;
-		size = 12;
+		size = 132;
 		break;
 	case 0x40:
 		dst = &tiziano_gib_deir_r_l;
-		size = 12;
+		size = 132;
 		break;
 	case 0x41:
 		dst = &tiziano_gib_deir_g_l;
-		size = 12;
+		size = 132;
 		break;
 	case 0x42:
 		dst = &tiziano_gib_deir_b_l;
-		size = 12;
+		size = 132;
 		break;
 	case 0x43:
 		dst = &tiziano_gib_deir_matrix_h;
-		size = 132;
+		size = 60;
 		break;
 	case 0x44:
 		dst = &tiziano_gib_deir_matrix_m;
-		size = 132;
+		size = 60;
 		break;
 	case 0x45:
 		dst = &tiziano_gib_deir_matrix_l;
-		size = 132;
+		size = 60;
 		break;
 	default:
 		return -1;
 	}
 
-	memcpy(dst, (void *)param_id, size);
+	memcpy(dst, (void *)src, size);
 	tiziano_gib_lut_parameter();
 	trig_set_deir = 1;
 	return 0;
@@ -23712,7 +23712,7 @@ int32_t tisp_dpc_param_array_set(int32_t param_id, int32_t src)
 		memcpy(&dpc_d_m1_l1_d2_thres_array, (void *)src, 36);
 		return 0;
 	case 0x9f:
-		memcpy(&dpc_d_m1_con_par_array, (void *)src, 64);
+		memcpy(&dpc_d_m1_con_par_array, (void *)src, 56);
 		return 0;
 	case 0xa0:
 		memcpy(&dpc_d_m2_level_array, (void *)src, 36);
@@ -23727,7 +23727,7 @@ int32_t tisp_dpc_param_array_set(int32_t param_id, int32_t src)
 		memcpy(&dpc_d_m2_l1_pdthres_array, (void *)src, 36);
 		return 0;
 	case 0xa4:
-		memcpy(&dpc_d_m2_con_par_array, (void *)src, 64);
+		memcpy(&dpc_d_m2_con_par_array, (void *)src, 24);
 		return 0;
 	case 0xa5:
 		memcpy(&ctr_stren_array, (void *)src, 36);
@@ -24259,7 +24259,7 @@ int32_t tisp_defog_param_array_set(int32_t param_id, int32_t src)
 		memcpy(&param_defog_ct_par_array, (void *)src, 16);
 		return 0;
 	case 0x15a:
-		memcpy(&param_defog_dark_ct_array, (void *)src, 44);
+		memcpy(&param_defog_dark_ct_array, (void *)src, 56);
 		return 0;
 	case 0x15b:
 		memcpy(&param_defog_over_expo_w_array, (void *)src, 44);
@@ -24271,40 +24271,40 @@ int32_t tisp_defog_param_array_set(int32_t param_id, int32_t src)
 		memcpy(&param_defog_col_ct_array, (void *)src, 56);
 		return 0;
 	case 0x15e:
-		memcpy(&param_defog_cent3_w_dis_array, (void *)src, 56);
+		memcpy(&param_defog_cent3_w_dis_array, (void *)src, 96);
 		return 0;
 	case 0x15f:
-		memcpy(&param_defog_cent5_w_dis_array, (void *)src, 96);
+		memcpy(&param_defog_cent5_w_dis_array, (void *)src, 124);
 		return 0;
 	case 0x160:
-		memcpy(&param_defog_blk_trans_array, (void *)src, 124);
+		memcpy(&param_defog_blk_trans_array, (void *)src, 40);
 		return 0;
 	case 0x161:
-		memcpy(&param_defog_detail_ct_array, (void *)src, 124);
+		memcpy(&param_defog_detail_ct_array, (void *)src, 40);
 		return 0;
 	case 0x162:
 		memcpy(&param_defog_col_var_array, (void *)src, 40);
 		return 0;
 	case 0x163:
-		memcpy(&param_defog_soft_ct_par_array, (void *)src, 124);
+		memcpy(&param_defog_soft_ct_par_array, (void *)src, 24);
 		return 0;
 	case 0x164:
-		memcpy(&defog_ev_list, (void *)src, 24);
+		memcpy(&defog_ev_list, (void *)src, 36);
 		return 0;
 	case 0x165:
-		memcpy(&defog_trsy0_list, (void *)src, 24);
+		memcpy(&defog_trsy0_list, (void *)src, 36);
 		return 0;
 	case 0x166:
-		memcpy(&defog_trsy1_list, (void *)src, 24);
+		memcpy(&defog_trsy1_list, (void *)src, 36);
 		return 0;
 	case 0x167:
-		memcpy(&defog_trsy2_list, (void *)src, 24);
+		memcpy(&defog_trsy2_list, (void *)src, 36);
 		return 0;
 	case 0x168:
-		memcpy(&defog_trsy3_list, (void *)src, 24);
+		memcpy(&defog_trsy3_list, (void *)src, 36);
 		return 0;
 	case 0x169:
-		memcpy(&defog_trsy4_list, (void *)src, 24);
+		memcpy(&defog_trsy4_list, (void *)src, 36);
 		return 0;
 	case 0x16a:
 		memcpy(&defog_rgbra_list, (void *)src, 36);

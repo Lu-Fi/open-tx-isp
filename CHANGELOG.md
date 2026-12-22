@@ -139,6 +139,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t4x_kmalloc_1676_check` (4 source mutants) with the Unicorn oracle `oracle_t4x_kmalloc_1676.py` (stock vs
   our object, T41 and T40: 0 / 400 mismatches; old code 151 and 338 / 400). Source/oracle proof only, no device test.
 
+## 2026-12-22: T21 gib / defog / dpc param_array_set sizes and source like the vendor (openimp #1792)
+- The lifted `tisp_gib_param_array_set` copied from the id as an address (`memcpy(dst, (void *)param_id, size)`, a
+  netlink GIB set read from address 0x30..0x45) and, like `tisp_defog_param_array_set` (12 ids) and
+  `tisp_dpc_param_array_set` (0x9f, 0xa4), used sizes shifted by one id: 24 bytes into the 8-byte
+  `tiziano_gib_r_g_linear`, 132 into the 60-byte deir matrices, 64 into the 24-byte `dpc_d_m2_con_par_array`, ...
+- Now the caller's buffer and the stock size per id (tx-isp-t21.ko 0x173b0 and the dpc / defog jump tables, sizes =
+  the vendor symbol sizes).
+- New guard `tests/check_t21_param_array_1792.sh` (source sizes, 4/4 mutants; oracle `tests/t21pa_*.spec` over every
+  id: 1284 cases, 0 mismatches; the old code: 177 of 384 cases differ). Device proof owed (T21 .24).
+
 ## 2026-12-22: T31 MDNS parameter ids 0x180..0x356 like the vendor (openimp #1789)
 - `tisp_mdns_param_array_get` mapped 22 of the 471 stock ids (the rest returned size 0) and returned the
   interpolated `*_now` lists; `tisp_mdns_param_array_set` wrote ids 0x252..0x25b into ten dead lists instead of

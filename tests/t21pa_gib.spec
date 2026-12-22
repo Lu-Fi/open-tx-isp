@@ -1,0 +1,51 @@
+tisp_gib_param_array_set tisp_gib_param_array_set v0 r:0x2e:0x47 buf:132 out:4
+CALLS tiziano_gib_lut_parameter:0
+GLOBAL trig_set_deir trig_set_deir 4
+NOP isp_printf
+KEEPV1
+VEC tisp_gib_param_array_set 0x2f
+VEC tisp_gib_param_array_set 0x30
+VEC tisp_gib_param_array_set 0x31
+VEC tisp_gib_param_array_set 0x32
+VEC tisp_gib_param_array_set 0x33
+VEC tisp_gib_param_array_set 0x34
+VEC tisp_gib_param_array_set 0x35
+VEC tisp_gib_param_array_set 0x36
+VEC tisp_gib_param_array_set 0x37
+VEC tisp_gib_param_array_set 0x38
+VEC tisp_gib_param_array_set 0x39
+VEC tisp_gib_param_array_set 0x3a
+VEC tisp_gib_param_array_set 0x3b
+VEC tisp_gib_param_array_set 0x3c
+VEC tisp_gib_param_array_set 0x3d
+VEC tisp_gib_param_array_set 0x3e
+VEC tisp_gib_param_array_set 0x3f
+VEC tisp_gib_param_array_set 0x40
+VEC tisp_gib_param_array_set 0x41
+VEC tisp_gib_param_array_set 0x42
+VEC tisp_gib_param_array_set 0x43
+VEC tisp_gib_param_array_set 0x44
+VEC tisp_gib_param_array_set 0x45
+VEC tisp_gib_param_array_set 0x46
+GLOBAL tiziano_gib_config_line tiziano_gib_config_line 24
+GLOBAL tiziano_gib_r_g_linear tiziano_gib_r_g_linear 8
+GLOBAL tiziano_gib_b_ir_linear tiziano_gib_b_ir_linear 8
+GLOBAL tiziano_gib_deirm_blc_r_linear tiziano_gib_deirm_blc_r_linear 36
+GLOBAL tiziano_gib_deirm_blc_gr_linear tiziano_gib_deirm_blc_gr_linear 36
+GLOBAL tiziano_gib_deirm_blc_gb_linear tiziano_gib_deirm_blc_gb_linear 36
+GLOBAL tiziano_gib_deirm_blc_b_linear tiziano_gib_deirm_blc_b_linear 36
+GLOBAL tiziano_gib_deirm_blc_ir_linear tiziano_gib_deirm_blc_ir_linear 36
+GLOBAL gib_ir_point gib_ir_point 16
+GLOBAL gib_ir_reser gib_ir_reser 60
+GLOBAL tiziano_gib_deir_r_h tiziano_gib_deir_r_h 132
+GLOBAL tiziano_gib_deir_g_h tiziano_gib_deir_g_h 132
+GLOBAL tiziano_gib_deir_b_h tiziano_gib_deir_b_h 132
+GLOBAL tiziano_gib_deir_r_m tiziano_gib_deir_r_m 132
+GLOBAL tiziano_gib_deir_g_m tiziano_gib_deir_g_m 132
+GLOBAL tiziano_gib_deir_b_m tiziano_gib_deir_b_m 132
+GLOBAL tiziano_gib_deir_r_l tiziano_gib_deir_r_l 132
+GLOBAL tiziano_gib_deir_g_l tiziano_gib_deir_g_l 132
+GLOBAL tiziano_gib_deir_b_l tiziano_gib_deir_b_l 132
+GLOBAL tiziano_gib_deir_matrix_h tiziano_gib_deir_matrix_h 60
+GLOBAL tiziano_gib_deir_matrix_m tiziano_gib_deir_matrix_m 60
+GLOBAL tiziano_gib_deir_matrix_l tiziano_gib_deir_matrix_l 60

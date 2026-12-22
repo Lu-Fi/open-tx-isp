@@ -1,0 +1,74 @@
+tisp_dpc_param_array_set tisp_dpc_param_array_set v0 r:0x8e:0xb2 buf:132 out:4
+CALLS tisp_dpc_all_reg_refresh:1
+# dpc_gain_old = vendor .data+0x42010, one of five locals named gain_old
+GLOBAL vin_height+12 dpc_gain_old 4
+NOP isp_printf
+KEEPV1
+VEC tisp_dpc_param_array_set 0x8f
+VEC tisp_dpc_param_array_set 0x90
+VEC tisp_dpc_param_array_set 0x91
+VEC tisp_dpc_param_array_set 0x92
+VEC tisp_dpc_param_array_set 0x93
+VEC tisp_dpc_param_array_set 0x94
+VEC tisp_dpc_param_array_set 0x95
+VEC tisp_dpc_param_array_set 0x96
+VEC tisp_dpc_param_array_set 0x97
+VEC tisp_dpc_param_array_set 0x98
+VEC tisp_dpc_param_array_set 0x99
+VEC tisp_dpc_param_array_set 0x9a
+VEC tisp_dpc_param_array_set 0x9b
+VEC tisp_dpc_param_array_set 0x9c
+VEC tisp_dpc_param_array_set 0x9d
+VEC tisp_dpc_param_array_set 0x9e
+VEC tisp_dpc_param_array_set 0x9f
+VEC tisp_dpc_param_array_set 0xa0
+VEC tisp_dpc_param_array_set 0xa1
+VEC tisp_dpc_param_array_set 0xa2
+VEC tisp_dpc_param_array_set 0xa3
+VEC tisp_dpc_param_array_set 0xa4
+VEC tisp_dpc_param_array_set 0xa5
+VEC tisp_dpc_param_array_set 0xa6
+VEC tisp_dpc_param_array_set 0xa7
+VEC tisp_dpc_param_array_set 0xa8
+VEC tisp_dpc_param_array_set 0xa9
+VEC tisp_dpc_param_array_set 0xaa
+VEC tisp_dpc_param_array_set 0xab
+VEC tisp_dpc_param_array_set 0xac
+VEC tisp_dpc_param_array_set 0xad
+VEC tisp_dpc_param_array_set 0xae
+VEC tisp_dpc_param_array_set 0xaf
+VEC tisp_dpc_param_array_set 0xb0
+VEC tisp_dpc_param_array_set 0xb1
+GLOBAL ctr_md_np_array ctr_md_np_array 64
+GLOBAL rdns_uu_np_array rdns_uu_np_array 64
+GLOBAL rdns_g_lum_np_array rdns_g_lum_np_array 64
+GLOBAL rdns_g_std_np_array rdns_g_std_np_array 64
+GLOBAL rdns_rb_lum_np_array rdns_rb_lum_np_array 64
+GLOBAL rdns_rb_std_np_array rdns_rb_std_np_array 64
+GLOBAL dpc_s_text_thres_array dpc_s_text_thres_array 36
+GLOBAL dpc_s_con_par_array dpc_s_con_par_array 20
+GLOBAL dpc_d_m1_level_array dpc_d_m1_level_array 36
+GLOBAL dpc_d_m1_l0_fthres_array dpc_d_m1_l0_fthres_array 36
+GLOBAL dpc_d_m1_l0_dthres_array dpc_d_m1_l0_dthres_array 36
+GLOBAL dpc_d_m1_l1_hthres_array dpc_d_m1_l1_hthres_array 36
+GLOBAL dpc_d_m1_l1_lthres_array dpc_d_m1_l1_lthres_array 36
+GLOBAL dpc_d_m1_l1_d1_thres_array dpc_d_m1_l1_d1_thres_array 36
+GLOBAL dpc_d_m1_l1_d2_thres_array dpc_d_m1_l1_d2_thres_array 36
+GLOBAL dpc_d_m1_con_par_array dpc_d_m1_con_par_array 56
+GLOBAL dpc_d_m2_level_array dpc_d_m2_level_array 36
+GLOBAL dpc_d_m2_l0_thres_array dpc_d_m2_l0_thres_array 36
+GLOBAL dpc_d_m2_l1_ldthres_array dpc_d_m2_l1_ldthres_array 36
+GLOBAL dpc_d_m2_l1_pdthres_array dpc_d_m2_l1_pdthres_array 36
+GLOBAL dpc_d_m2_con_par_array dpc_d_m2_con_par_array 24
+GLOBAL ctr_stren_array ctr_stren_array 36
+GLOBAL ctr_md_thres_array ctr_md_thres_array 36
+GLOBAL ctr_el_thres_array ctr_el_thres_array 36
+GLOBAL ctr_eh_thres_array ctr_eh_thres_array 36
+GLOBAL ctr_con_par_array ctr_con_par_array 20
+GLOBAL rdns_stren_array rdns_stren_array 36
+GLOBAL rdns_std_thres_array rdns_std_thres_array 36
+GLOBAL rdns_y_fthres_array rdns_y_fthres_array 36
+GLOBAL rdns_y_tthres_array rdns_y_tthres_array 36
+GLOBAL rdns_uv_fthres_array rdns_uv_fthres_array 36
+GLOBAL rdns_uv_tthres_array rdns_uv_tthres_array 36
+GLOBAL rdns_con_par_array rdns_con_par_array 40

@@ -1,0 +1,52 @@
+tisp_defog_param_array_set tisp_defog_param_array_set v0 r:0x152:0x16c buf:132 out:4
+CALLS tiziano_defog_params_init:0
+NOP isp_printf
+KEEPV1
+VEC tisp_defog_param_array_set 0x153
+VEC tisp_defog_param_array_set 0x154
+VEC tisp_defog_param_array_set 0x155
+VEC tisp_defog_param_array_set 0x156
+VEC tisp_defog_param_array_set 0x157
+VEC tisp_defog_param_array_set 0x158
+VEC tisp_defog_param_array_set 0x159
+VEC tisp_defog_param_array_set 0x15a
+VEC tisp_defog_param_array_set 0x15b
+VEC tisp_defog_param_array_set 0x15c
+VEC tisp_defog_param_array_set 0x15d
+VEC tisp_defog_param_array_set 0x15e
+VEC tisp_defog_param_array_set 0x15f
+VEC tisp_defog_param_array_set 0x160
+VEC tisp_defog_param_array_set 0x161
+VEC tisp_defog_param_array_set 0x162
+VEC tisp_defog_param_array_set 0x163
+VEC tisp_defog_param_array_set 0x164
+VEC tisp_defog_param_array_set 0x165
+VEC tisp_defog_param_array_set 0x166
+VEC tisp_defog_param_array_set 0x167
+VEC tisp_defog_param_array_set 0x168
+VEC tisp_defog_param_array_set 0x169
+VEC tisp_defog_param_array_set 0x16a
+VEC tisp_defog_param_array_set 0x16b
+GLOBAL param_defog_weightlut20 param_defog_weightlut20 128
+GLOBAL param_defog_weightlut02 param_defog_weightlut02 128
+GLOBAL param_defog_weightlut12 param_defog_weightlut12 128
+GLOBAL param_defog_weightlut22 param_defog_weightlut22 128
+GLOBAL param_defog_weightlut21 param_defog_weightlut21 128
+GLOBAL param_defog_ct_par_array param_defog_ct_par_array 16
+GLOBAL param_defog_dark_ct_array param_defog_dark_ct_array 56
+GLOBAL param_defog_over_expo_w_array param_defog_over_expo_w_array 44
+GLOBAL param_defog_dark_spe_w_array param_defog_dark_spe_w_array 44
+GLOBAL param_defog_col_ct_array param_defog_col_ct_array 56
+GLOBAL param_defog_cent3_w_dis_array param_defog_cent3_w_dis_array 96
+GLOBAL param_defog_cent5_w_dis_array param_defog_cent5_w_dis_array 124
+GLOBAL param_defog_blk_trans_array param_defog_blk_trans_array 40
+GLOBAL param_defog_detail_ct_array param_defog_detail_ct_array 40
+GLOBAL param_defog_col_var_array param_defog_col_var_array 40
+GLOBAL param_defog_soft_ct_par_array param_defog_soft_ct_par_array 24
+GLOBAL defog_ev_list defog_ev_list 36
+GLOBAL defog_trsy0_list defog_trsy0_list 36
+GLOBAL defog_trsy1_list defog_trsy1_list 36
+GLOBAL defog_trsy2_list defog_trsy2_list 36
+GLOBAL defog_trsy3_list defog_trsy3_list 36
+GLOBAL defog_trsy4_list defog_trsy4_list 36
+GLOBAL defog_rgbra_list defog_rgbra_list 36
