@@ -1049,7 +1049,8 @@ stamped. Before, words 5/6 stayed 0. OpenIMP stamps frames in user space and doe
   `frame_path=0` keeps the regtrace frame channels.  Not with `direct_mode=1`.
 - `fast_start=1` (read-only, default 0, implies `frame_path=1`): the vendor Zeratul SDK kernel prime of frame
   channel 0 (`tx-isp-fast.c`, `Zeratul_Platform 1`, `K_MODE 1`, `TX_ISP_NRVBS 2`).  A kthread started at module
-  init waits for the sensor subdev (<= 10 s), then runs the vendor order through the driver's own handlers with
+  init waits for the sensor subdev and its successful chip ident (<= 10 s; #1720, the vendor sensor is built in
+  and identified before the sequence), then runs the vendor order through the driver's own handlers with
   `KERNEL_DS` (= K_MODE): register sensor, NCU get/set_buf at `ALIGN(rmem base)`, tx-isp s_stream, link setup
   and stream, then channel 0 open / set_fmt (NV12) / reqbufs / set_channel_banks / `nrvbs` x QBUF at
   `NCU + ALIGN(NCU size) + i * w * align16(h) * 3/2` / streamon.  The kernel keeps its tx-isp session open, so a
