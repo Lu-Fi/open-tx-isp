@@ -597,6 +597,19 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 
 ## 2026-12-22: T21 defog curve code readable (openimp #539)
 ## 2026-12-22: T21 defog curve code and ADR register upload readable (openimp #539)
+## 2026-12-22: T21 64-bit fixed-point multiply, exp2 and AE digital-gain packing readable; dead lift copies removed (openimp #539)
+
+- The OEM-layer `L_fix_point_mult2_64` / `L_fix_point_mult3_64` (vendor `tx-isp-t21.ko` 0xbf14 / 0xc0b0, 147
+  machine-lifted lines) share one readable `t21_fix_point_mult2_64` (Q-format 64-bit product split at bit q, all mod
+  2^64, shifts & 63 like stock); `L_tisp_math_exp2` (0xb940, 66 lines: 2^x from the Q30 table in the OEM rodata,
+  linear interpolation for q >= 6) and `L_JZ_Isp_Ae_Dg2reg` (0x29760, 46 lines: two Q gains packed with dg into the
+  register words) are readable too. New `tools/ko_emu/oracle_t21_fxmult.py` + guard `tests/t21_fxmult_539_check.sh`:
+  20000 cases, 0 mismatches, every vendor instruction of the four functions run; object mutants killed. Oracle-proven,
+  not bit-exact. Layout-pinned compare: only these four functions change (plus IPA register allocation in two callers).
+- Dead code removed from `tx_isp_t21_recovered.c`: the uncompiled static `subdev_sensor_ops_set_input_collapsed`
+  (181 broken lifted lines, no caller, no symbol in the object; the live `subdev_sensor_ops_set_input` stays) and the
+  `#if 0` model copy of `tx_isp_vic_start` (282 lines). Restore from git history if ever needed.
+
 ## 2026-12-22: T21 defog curve code, ADR register upload and fixed-point division readable (openimp #539)
 
 - The OEM-layer `L_Tiziano_defog_fpga` (vendor `tx-isp-t21.ko` 0x15bb0, 739 machine-lifted lines) and
