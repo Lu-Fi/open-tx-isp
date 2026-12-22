@@ -581,6 +581,14 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   callers (`L_jz_isp_ccm`, `jz_isp_ccm_parameter_convert`) differ. Guard `tests/t21_trc_539_check.sh` (+ `--mutate`).
   Host-tested only.
 
+- T21: `sensor_get_normal_fps` (sensor ctrl callback `get_normal_fps`) returns the vendor value again
+  (openimp #1696): ((num / den) << 8) + ((num % den) << 8) / den, masked to 16 bits, from the packed frame rate at
+  `g_ispcore + 0x12c` (vendor tx-isp-t21.ko 0x9008). The model output added the remainder instead of the quotient
+  (25/1 fps gave 0 instead of 6400); den == 0 returns 0. No caller in our tree reads the callback today (latent).
+  Oracle-proven (`oracle_t21_trc.py`; the old code fails it). The T23 copy (a stub returning 0) sits in the dead
+  `sensor_init` of `tx_isp_t23_core.c` (not in the object) and is left to the dead-code removal.
+  `L_jz_isp_ccm_para2reg` (0x1a020) is readable C as well (oracle-proven, object mutant dies).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
