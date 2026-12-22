@@ -1,0 +1,10 @@
+s/hist_div = area >> 8;/hist_div = area >> 7;/
+s/t23_fpga_row_rising(row_ctc, 1, 1);/t23_fpga_row_rising(row_ctc, 0, 1);/
+s/ctc_y\[j\] = i == 0 ? cut_y\[0\] : i == 9 ? cut_y\[8\] :/ctc_y[j] = i == 0 ? cut_y[0] : i == 9 ? cut_y[7] :/
+s/return cut_y\[k\] + t23_fpga_round10(/return cut_y[k] - t23_fpga_round10(/
+s/v = ratio + (((ratio << 16) - /v = (((ratio << 16) - /
+s/blk_light\[9 + j\] < d ? d : blk_light\[9 + j\]/blk_light[9 + j] < d ? blk_light[9 + j] : d/
+s/(v - map_mode\[8\]) \* (map_y\[j\] - map_x\[j\])/(v - map_mode[9]) * (map_y[j] - map_x[j])/
+s/^\t\t\t\tsum += i;$/\t\t\t\tsum += i + 1;/
+s/out\[i\] = (a\[i\] \* 1000 - (a\[i\] - b\[i\]) \* weight) \/ 1000;/out[i] = (a[i] * 1000 - (a[i] + b[i]) * weight) \/ 1000;/
+s/by\[4 \* r + 3\] += blk_y\[6 \* (r + 1) + 5\];/by[4 * r + 3] += blk_y[6 * (r + 1) + 4];/

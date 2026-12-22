@@ -4,6 +4,29 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T23 de-lift, Tiziano_adr_fpga readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_Tiziano_adr_fpga` (the ADR tone-curve computation, the largest T23 lift)
+  and its two own callees `LD_subsection_up` / `LD_subsection_light` are rewritten from the machine lift (3703 lines)
+  into readable C (474 lines with comments): the block statistics with names, one knee-curve helper for the min curve
+  and the 24 block curves, one helper for the colour-tone curve, the target luma / bell widths as one selector, the
+  slope limit and the final fade to the identity curve as short loops. The compiled function shrinks from the size
+  of the stock one (3210 instructions) to 944. No behaviour change intended. Not device-tested (host / emulator
+  proof only).
+- Proof, oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t23_adr_fpga.py` (Unicorn: the stock function called
+  directly with its 16 arguments against our MIPS object; subsection, the fixed-point helpers and tisp_math_exp2 run
+  for real on both sides; compared: all argument arrays and the six module arrays the function fills). Old lift vs
+  stock `tx-isp-t23.ko`: 300 states, 0 mismatches (no defect found). Object of this tree: 400 states (315 compared,
+  85 skipped as undefined in the stock: division by zero, subsection bin index outside the bins), 0 mismatches,
+  3275 of 3318 stock instructions of the three functions run. The 43 others cannot run in a defined state: the
+  picture below 20480 pixels (always divides the block histograms by zero), the min curve left of knee 0 in the
+  percentile path (knee 0 is 0 there: division by zero), and the block knee row for a negative EV (the EV is a
+  rounded unsigned quotient, never negative). Host guard `tests/t23_adr_fpga_check.sh`
+  (`make -C tests t23_adr_fpga_check`): the same 400 states against frozen stock results, 10/10 mutants killed.
+- Stock quirks kept as they are (now visible in the source): with `block_light[6]` above 100 the stock reads its
+  knee row for the min curve past the knee table, which is its copy of the slope limits `light_end[0..8]`; pictures
+  below 24576 pixels divide by zero; `map_mode[10]` indexes the 512 cumulative-histogram words unchecked.
+
 ## 2026-12-22: T23 de-lift, three AE OEM-layer functions readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_tiziano_ae_init_exp_th`, `LA_tisp_ae0_ctrls_update` and
