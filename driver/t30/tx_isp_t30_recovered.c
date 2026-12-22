@@ -27238,165 +27238,110 @@ int32_t register_value(void *api, char value, char direction, uint32_t *result_o
 	return 5;
 }
 
-/* OEM scene_mode: install one of the vendor scene presets (0x40..0x4e). */
+/* OEM scene_mode 0x43 / 0x4e: copy the 9 preset bytes of calibration table 0xe8 (#463; the OEM fetches the table
+ * pointer per entry) */
+static void scene_mode_install_preset(struct tx_isp_t30_scene_view *view)
+{
+	uint32_t i;
+
+	view->preset_valid = 1;
+	for (i = 0; i < 9; i++)
+		view->preset[i] = ((const uint8_t *)(uintptr_t)_GET_UCHAR_PTR(0xe8))[i];
+}
+
+static void scene_mode_manual_gains(struct stab_t *state)
+{
+	state->global_manual_sensor_analog_gain = 1;
+	state->global_sensor_analog_gain = 1;
+	state->global_manual_sensor_digital_gain = 1;
+	state->global_sensor_digital_gain = 1;
+	state->global_manual_isp_digital_gain = 1;
+	state->global_isp_digital_gain = 1;
+}
+
+/*
+ * OEM scene_mode (ko 0x23384): direction 1 reads the scene, 0 sets it: reset the AE limits and the scene
+ * gain, then apply the per-scene AE commands / limits (0x40..0x4e; 0x41, 0x42, 0x44 and others: 2).
+ * Returns 0, or 5 when one of the AE commands failed (the reset results count too).
+ */
 int32_t scene_mode(void *isp_ptr, int32_t mode, char direction, int32_t *result_ptr)
 {
-    struct tx_isp_t30_scene_view *view = isp_ptr;
-    struct stab_t *state = (struct stab_t *)stab;
-    int32_t *ret;
-    int32_t reset_ok;
-    int32_t *setup_ok;
-    int32_t *step_ok;
-    int32_t shade_ok;
-    uint16_t integration_time;
-    int32_t cmd_ret;
-    uint8_t *preset_bytes;
-    uint32_t i;	/* #463: entry counter (vendor 236b0..23730: 9 consecutive bytes); was int32_t *, i++ = +4 */
+	struct tx_isp_t30_scene_view *view = isp_ptr;
+	struct stab_t *state = (struct stab_t *)stab;
+	int setup_ok, ok;
 
-    *result_ptr = 0;
+	*result_ptr = 0;
+	if (direction != 0) {
+		if (direction != 1)
+			return 2;
+		*result_ptr = view->scene;
+		return 0;
+	}
 
-    if (direction != 0) {
-        ret = 2;
-        if (direction == 1) {
-            *result_ptr = view->scene;
-            return 0;
-        }
-        return ret;
-    }
+	view->scene = (uint16_t)mode;
+	ok = apical_command(3, 0x56, 0x25, 0, result_ptr) == 0;	/* the OEM compares the reset status unsigned */
+	state->global_manual_sensor_analog_gain = 0;
+	state->global_manual_sensor_digital_gain = 0;
+	state->global_manual_isp_digital_gain = 0;
+	state->global_max_integration_time = 0xffff;
+	if (apical_command(3, 0x60, 0x32, 0, result_ptr) != 0)
+		ok = 0;
+	apical_command(3, 0x61, 0x15, 0, result_ptr);
+	apical_command(3, 0x62, 0x64, 0, result_ptr);
+	view->preset_valid = 0;
+	setup_ok = apical_command(4, 0x79, 0x80, 0, result_ptr) == 0 && ok;
+	view->scene_gain = 0x80;
 
-    view->scene = (uint16_t)mode;
-
-    cmd_ret = apical_command(3, 0x56, 0x25, 0, result_ptr);
-    reset_ok = cmd_ret;
-
-    state->global_manual_sensor_analog_gain = 0;
-    state->global_manual_sensor_digital_gain = 0;
-    state->global_manual_isp_digital_gain = 0;
-    state->global_max_integration_time = 0xffff;
-
-    reset_ok = (cmd_ret == 0) ? 1 : 0;	/* the OEM compares the reset status unsigned */
-
-    if (apical_command(3, 0x60, 0x32, 0, result_ptr) != 0)
-        reset_ok = 0;
-
-    apical_command(3, 0x61, 0x15, 0, result_ptr);
-    apical_command(3, 0x62, 0x64, 0, result_ptr);
-
-    view->preset_valid = 0;
-
-    setup_ok = 0;
-    if (apical_command(4, 0x79, 0x80, 0, result_ptr) == 0)
-        setup_ok = reset_ok;
-
-    view->scene_gain = 0x80;
-    ret = 2;
-
-    if ((unsigned int)(mode - 0x40) >= 0xf)
-        return 2;	/* outside the vendor jump table */
-    switch (mode) {
-    case 0x40:
-        goto finish;
-    case 0x41:
-    case 0x42:
-    case 0x44:
-        return 2;
-    case 0x43:
-        goto install_preset;
-    case 0x45:
-        integration_time = view->base_value << 1;
-        goto apply_integration_time;
-    case 0x46:
-        integration_time = view->base_value / 0x64;
-        goto apply_integration_time;
-    case 0x47:
-        step_ok = 0;
-        if (apical_command(3, 0x61, 0x15, 0, result_ptr) == 0)
-            step_ok = setup_ok;
-        if (apical_command(3, 0x62, 0x2d, 0, result_ptr) != 0)
-            return 5;
-        ret = 0;
-        goto require_step_ok;
-    case 0x48:
-        state->global_manual_sensor_analog_gain = 1;
-        state->global_sensor_analog_gain = 1;
-        state->global_manual_sensor_digital_gain = 1;
-        state->global_sensor_digital_gain = 1;
-        state->global_manual_isp_digital_gain = 1;
-        state->global_isp_digital_gain = 1;
-        ret = apical_command(3, 0x5b, 0x8c, 0, result_ptr);
-        if (ret != 0)
-            return 5;
-        if (setup_ok == 0)
-            return 5;
-        break;
-    case 0x49:
-    case 0x4a:
-        shade_ok = 0;
-        if (apical_command(3, 0x61, 0x23, 0, result_ptr) == 0)
-            shade_ok = setup_ok;
-        step_ok = 0;
-        if (apical_command(3, 0x62, 0x23, 0, result_ptr) == 0)
-            step_ok = shade_ok;
-        ret = apical_command(4, 0x79, 0x9a, 0, result_ptr);
-        if (ret != 0)
-            return 5;
-        goto require_step_ok;
-    case 0x4b:
-        state->global_manual_sensor_analog_gain = 1;
-        state->global_sensor_analog_gain = 1;
-        state->global_manual_sensor_digital_gain = 1;
-        state->global_sensor_digital_gain = 1;
-        state->global_manual_isp_digital_gain = 1;
-        state->global_isp_digital_gain = 1;
-        state->global_max_integration_time = view->base_value << 1;
-        goto finish;
-    case 0x4c:
-        view->scene_gain = 0x9a;
-        goto finish;
-    case 0x4d:
-        state->global_max_integration_time = view->base_value;
-        step_ok = 0;
-        if (apical_command(3, 0x61, 0x14, 0, result_ptr) == 0)
-            step_ok = setup_ok;
-        ret = apical_command(3, 0x62, 0x14, 0, result_ptr);
-        if (ret != 0)
-            return 5;
-        goto require_step_ok;
-    case 0x4e:
-        state->global_max_integration_time = view->base_value;
-        goto install_preset;
-    default:
-        return ret;
-    }
-
-    goto finish;
-
-require_step_ok:
-    {
-        if (step_ok == 0)
-            return 5;
-    }
-    goto finish;
-
-apply_integration_time:
-    state->global_max_integration_time = integration_time;
-    goto finish;
-
-install_preset:
-    view->preset_valid = 1;
-    preset_bytes = (uint8_t *)(int32_t *)_GET_UCHAR_PTR(0xe8);
-    for (i = 0; i < 9; i++) {
-        view->preset[i] = (uint16_t)preset_bytes[i];
-    }
-    goto finish;
-
-finish:
-    {
-        ret = 0;
-        if (setup_ok == 0)
-            return 5;
-        return ret;
-    }
+	switch (mode) {
+	case 0x40:
+		break;
+	case 0x43:
+		scene_mode_install_preset(view);
+		break;
+	case 0x45:
+		state->global_max_integration_time = (uint16_t)(view->base_value << 1);
+		break;
+	case 0x46:
+		state->global_max_integration_time = (uint16_t)(view->base_value / 100);
+		break;
+	case 0x47:
+		ok = apical_command(3, 0x61, 0x15, 0, result_ptr) == 0 && setup_ok;
+		if (apical_command(3, 0x62, 0x2d, 0, result_ptr) != 0 || !ok)
+			return 5;
+		break;
+	case 0x48:
+		scene_mode_manual_gains(state);
+		if (apical_command(3, 0x5b, 0x8c, 0, result_ptr) != 0)
+			return 5;
+		break;
+	case 0x49:
+	case 0x4a:
+		ok = apical_command(3, 0x61, 0x23, 0, result_ptr) == 0 && setup_ok;
+		ok = apical_command(3, 0x62, 0x23, 0, result_ptr) == 0 && ok;
+		if (apical_command(4, 0x79, 0x9a, 0, result_ptr) != 0 || !ok)
+			return 5;
+		break;
+	case 0x4b:
+		scene_mode_manual_gains(state);
+		state->global_max_integration_time = view->base_value << 1;
+		break;
+	case 0x4c:
+		view->scene_gain = 0x9a;
+		break;
+	case 0x4d:
+		state->global_max_integration_time = view->base_value;
+		ok = apical_command(3, 0x61, 0x14, 0, result_ptr) == 0 && setup_ok;
+		if (apical_command(3, 0x62, 0x14, 0, result_ptr) != 0 || !ok)
+			return 5;
+		break;
+	case 0x4e:
+		state->global_max_integration_time = view->base_value;
+		scene_mode_install_preset(view);
+		break;
+	default:	/* 0x41, 0x42, 0x44 and outside the OEM jump table */
+		return 2;
+	}
+	return setup_ok ? 0 : 5;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024074 origin=model_output original=sharpening_strength */

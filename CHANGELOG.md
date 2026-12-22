@@ -16,6 +16,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `iridix_initialize`: the WDR-mode goto chain is one if/else (modes 1/2: table 0x5c, iridix off; else 0x5b / 0x5c
   for mode 3, iridix on). Proven against the previous lift (differential Unicorn run, 1000 states, 0 mismatches, 4/4
   mutants die; the OEM differs on purpose in the 0x3c0 statistics defaults, so the vendor ko is not the reference).
+- `scene_mode` (OEM 0x23384) without gotos: one switch, helpers for the preset copy and the manual gains; the
+  preset copy now fetches table 0xe8 per entry like the OEM (pure getter, no behaviour change). Oracle-proven: new
+  `tests/bigI_t30_scene_mode.spec` 2000 states, 18/18 branch directions, 9/9 mutants die (the previous lift
+  differed only in the getter call count).
 - `ncu_pad_event_handle` (OEM 0x12f1c) is readable C: one switch, QUEUE_BUFFER / BUFFER_DONE (SDK qbuf / dqbuf,
   inlined) on the typed NCU device with the shared job start as `ncu_start_next_inbuf`; no behaviour change.
   Oracle-proven, not bit-exact: `tests/bigI_t30_ncu_pad.spec` + `bigI_t30_ncu_fmt.spec` 4000 states, 0 mismatches,
