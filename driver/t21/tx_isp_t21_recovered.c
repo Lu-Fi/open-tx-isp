@@ -9212,7 +9212,7 @@ int tx_isp_vin_probe(struct platform_device *pdev)
 {
 	struct t21_vin_view *vin;
 	int ret;
-	void *clk;
+	u8 *pdata;
 
 	BUILD_BUG_ON(offsetof(struct t21_vin_view, debug_ops) != 0x34);
 	BUILD_BUG_ON(offsetof(struct t21_vin_view, host_data) != 0xd8);
@@ -9235,12 +9235,11 @@ int tx_isp_vin_probe(struct platform_device *pdev)
 	vin->refcnt = 0;
 	vin->active = NULL;
 
-	clk = *(void **)((char *)pdev + 0x58);
+	pdata = pdev->dev.platform_data;
 	ret = tx_isp_subdev_init(pdev, vin, &vin_subdev_ops);
 	if (ret != 0) {
 		isp_printf(2, "Failed to init isp module(%d.%d)\n",
-			   *(uint8_t *)((char *)clk + 2),
-			   *(uint8_t *)((char *)clk + 3));
+			   pdata[2], pdata[3]);
 		private_kfree(vin);
 		return -ENOMEM;
 	}
@@ -11615,7 +11614,7 @@ int isp_vic_frd_show(struct seq_file *m, void *v)
 {
 	void *sd = m->private;
 	char *vic;
-	uint32_t i, n;
+	uint32_t i;
 	int ret;
 
 	(void)v;
@@ -11628,8 +11627,8 @@ int isp_vic_frd_show(struct seq_file *m, void *v)
 	ret += private_seq_printf(m, " %d\n", ((struct t21_vic_frd_view *)vic)->cnt1);
 	ret += private_seq_printf(m, " %d\n", (uint32_t)err_all);
 	ret += private_seq_printf(m, " %d\n", (uint32_t)async_vf);
-	n = err_all < T21_VIC_ERR_LOG ? (uint32_t)err_all : T21_VIC_ERR_LOG;
-	for (i = 0; i < n; i++)
+	/* stock 0x10ec..0x1104: signed i < err_all, at most T21_VIC_ERR_LOG entries (openimp #1778) */
+	for (i = 0; i < T21_VIC_ERR_LOG && (int32_t)i < (int32_t)err_all; i++)
 		ret += private_seq_printf(m, "frame id: %d, status is 0x%x \n",
 					  t21_vic_err_frame[i], t21_vic_err_status[i]);
 	return ret;
@@ -11896,33 +11895,20 @@ int32_t __fill_v4l2_buffer(struct t21_frame_buffer_abi *vb,
 	flags = b->flags;
 	state = vb->state;
 
-	uint32_t is_active = (state == 3);
-	uint32_t below_done = (state < 4);
-
-	if (is_active)			/* FS_VB2_BUF_STATE_ACTIVE */
-		goto queued;
-	if (below_done == 0)		/* state >= FS_VB2_BUF_STATE_DONE */
-		goto at_least_done;
-	if (state != 1)			/* FS_VB2_BUF_STATE_QUEUED */
-		return 0;
-
-queued:
-	flags |= 0x2;			/* V4L2_BUF_FLAG_QUEUED */
-	goto store;
-
-at_least_done:
-	if (state == 4)			/* FS_VB2_BUF_STATE_DONE */
-		goto done;
-	if (state != 5)			/* FS_VB2_BUF_STATE_ERROR */
-		return 0;
-	flags |= 0x40;			/* V4L2_BUF_FLAG_ERROR */
-
-done:
-	flags |= 0x4;			/* V4L2_BUF_FLAG_DONE */
-	state = flags;
-
-store:
-	b->flags = flags;
+	/* OEM (0x73ec) return value: the new flags for DONE/ERROR, else the state (callers ignore it; openimp #1773) */
+	switch (state) {
+	case 1:				/* FS_VB2_BUF_STATE_QUEUED */
+	case 3:				/* FS_VB2_BUF_STATE_ACTIVE */
+		b->flags = flags | 0x2;	/* V4L2_BUF_FLAG_QUEUED */
+		break;
+	case 5:				/* FS_VB2_BUF_STATE_ERROR */
+		flags |= 0x40;		/* V4L2_BUF_FLAG_ERROR */
+		/* fall through */
+	case 4:				/* FS_VB2_BUF_STATE_DONE */
+		flags |= 0x4;		/* V4L2_BUF_FLAG_DONE */
+		b->flags = flags;
+		return (int32_t)flags;
+	}
 	return (int32_t)state;
 }
 
@@ -13606,46 +13592,33 @@ fail:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a3f0 origin=fragment_seed original=subdev_video_destroy_link */
-int32_t subdev_video_destroy_link(uintptr_t param57)
+int32_t subdev_video_destroy_link(uintptr_t link_addr)
 {
-    uintptr_t ptr8 = 0;
-    uintptr_t *ptr9 = 0;
-    uintptr_t ptr10 = 0;
+	struct t21_frame_pad_link *link = (void *)link_addr;
+	struct t21_frame_pad_view *source, *sink;
+	struct t21_frame_pad_link *reverse;
 
-    ptr9 = *(uint32_t *)((char *)param57 + 12);
+	if (!link->flags)
+		return 0;
 
-    if (LIFT_LIKELY(ptr9 != 0)) {
+	source = link->source;
+	reverse = link->reverse;
+	sink = link->sink;
+	link->source = NULL;
+	link->sink = NULL;
+	link->reverse = NULL;
+	link->flags = 0;
 
-        ptr8 = *(uint32_t *)((char *)param57 + 0);
-        ptr9 = *(uint32_t *)((char *)param57 + 8);
-        ptr10 = *(uint32_t *)((char *)param57 + 4);
-        *(uint32_t *)((char *)param57 + 0) = 0;
-        *(uint32_t *)((char *)param57 + 4) = 0;
-        *(uint32_t *)((char *)param57 + 8) = 0;
-        *(uint32_t *)((char *)param57 + 12) = 0;
-        param57 = 2;
-
-        *(uint8_t *)((char *)ptr8 + 7) = param57;
-        if (LIFT_LIKELY(ptr9 != 0)) {
-
-            *(uint32_t *)((char *)ptr9 + 0) = 0;
-            *(uint32_t *)((char *)ptr9 + 4) = 0;
-            *(uint32_t *)((char *)ptr9 + 8) = 0;
-            *(uint32_t *)((char *)ptr9 + 12) = 0;
-
-        }
-        if (ptr10 == 0) { goto subdev_video_destroy_link0x54; }
-
-        ptr9 = 2;
-
-        *(uint8_t *)((char *)ptr10 + 7) = ptr9;
-
-    }
-subdev_video_destroy_link0x54:
-
-    ptr9 = 0;
-
-    return 0;
+	source->state = 2;		/* pad free */
+	if (reverse) {
+		reverse->source = NULL;
+		reverse->sink = NULL;
+		reverse->reverse = NULL;
+		reverse->flags = 0;
+	}
+	if (sink)
+		sink->state = 2;
+	return 0;
 }
 
 struct t21_video_link_desc {
@@ -18596,42 +18569,21 @@ int32_t tisp_gib_deir_ir_update(uint32_t ir_val)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017a48 origin=fragment_seed original=tiziano_gib_init */
 int32_t tiziano_gib_init(void)
 {
-    uint32_t *ptr13 = 0;
-    uint32_t val13 = 0;
-    uint32_t val14 = 0;
-    uintptr_t *ptr14 = 0;
-    uintptr_t ptr15 = 0;
+	uint32_t *const config = (uint32_t *)tiziano_gib_config_line;
 
-    ptr14 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tiziano_gib_params_refresh)(ptr13);
+	((int32_t (*)(uint32_t))(uintptr_t)tiziano_gib_params_refresh)(0);
 
-    ptr14 = (uintptr_t *)&deir_en;
+	/* config[3]: DEIR on only with deir_en == 1 and day mode */
+	if (deir_en != 1)
+		config[3] = 0;
+	else
+		config[3] = day_night == 0;
 
-    ptr13 = *(uint32_t *)((char *)((char *)&deir_en));
-    ptr15 = 1;
-
-    ptr14 = (uintptr_t *)&tiziano_gib_config_line;
-    if (LIFT_LIKELY(ptr13 == ptr15)) {
-
-        ptr15 = (uintptr_t)&day_night;
-
-        ptr15 = *(uint32_t *)((char *)((char *)&day_night));
-        ptr15 = ptr15 < 1;
-
-        *(uint32_t *)((char *)ptr14 + 12) = ptr15;
-        goto tiziano_gib_init0x4c;
-
-    }
-    ;
-    *(uint32_t *)((char *)ptr14 + 12) = 0;
-
-tiziano_gib_init0x4c:
-    ptr14 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tiziano_gib_lut_parameter)(ptr13);
-
-    ptr14 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tiziano_gib_deir_reg)(&tiziano_gib_deir_r_m, &tiziano_gib_deir_g_m, &tiziano_gib_deir_b_m);
-
-    ptr14 = 0;
-
-    return 0;
+	((void (*)(uint32_t))(uintptr_t)tiziano_gib_lut_parameter)((uint32_t)deir_en);
+	/* called through a data pointer as in the OEM (jalr, no tail call) */
+	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tiziano_gib_deir_reg)(
+		(uintptr_t)tiziano_gib_deir_r_m, (uintptr_t)tiziano_gib_deir_g_m, (uintptr_t)tiziano_gib_deir_b_m);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017ad8 origin=model_output original=tisp_gib_param_array_get */
@@ -19037,45 +18989,14 @@ int32_t tisp_dmsc_uu_np_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018b78 origin=fragment_seed original=tisp_dmsc_sp_d_sigma_3_np_cfg */
 int32_t tisp_dmsc_sp_d_sigma_3_np_cfg(void)
 {
-    uint32_t *ptr16 = 0;
-    uint32_t val15 = 0;
-    uintptr_t ptr17 = 0;
-    uint32_t val16 = 0;
-    uintptr_t *ptr18 = 0;
-    uint32_t val17 = 0;
+	const uint32_t *a = dmsc_sp_d_sigma_3_np_array;
+	uint32_t v = a[5] << 25 | a[4] << 20 | a[0] | a[3] << 15 | a[2] << 10;
 
-    ptr18 = (uintptr_t *)&dmsc_sp_d_sigma_3_np_array;
-
-    ptr17 = ptr18;
-    val15 = *(uint32_t *)((char *)ptr17 + 20);
-    val17 = *(uint32_t *)((char *)ptr17 + 16);
-    ptr18 = *(uint32_t *)((char *)((char *)&dmsc_sp_d_sigma_3_np_array));
-    val17 = val17 << 20;
-    val15 = val15 << 25;
-    val15 = val15 | val17;
-    val15 = val15 | (uintptr_t)ptr18;
-    ptr18 = *(uint32_t *)((char *)ptr17 + 12);
-    ptr18 = (uintptr_t)ptr18 << 15;
-    val15 = val15 | (uintptr_t)ptr18;
-    ptr18 = *(uint32_t *)((char *)ptr17 + 8);
-    val16 = (uintptr_t)&system_reg_write;
-    ptr18 = (uintptr_t)ptr18 << 10;
-    val15 = val15 | (uintptr_t)ptr18;
-    ptr18 = *(uint32_t *)((char *)ptr17 + 4);
-    ptr18 = (uintptr_t)ptr18 << 5;
-    ptr16 = 4276;
-
-    /* OEM (@0x182f8 dmsc / @0x1ace8 sharpen): value = val15 | arr[1] << 5,
-     * the or sits in the jalr delay slot; the decompile dropped it. */
-    system_reg_write((uint32_t)(uintptr_t)ptr16, (uint32_t)(uintptr_t)val15 | (uint32_t)(uintptr_t)ptr18);
-
-    ptr18 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4280, ((*(uint32_t *)((char *)(ptr17) + 44)) << 25) | ((*(uint32_t *)((char *)(ptr17) + 40)) << 20) | (*(uint32_t *)((char *)(ptr17) + 24)) | ((*(uint32_t *)((char *)(ptr17) + 36)) << 15) | ((*(uint32_t *)((char *)(ptr17) + 32)) << 10) | ((*(uint32_t *)((char *)(ptr17) + 28)) << 5));
-
-    ptr18 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4284, ((*(uint32_t *)((char *)(ptr17) + 60)) << 15) | ((*(uint32_t *)((char *)(ptr17) + 56)) << 10) | (*(uint32_t *)((char *)(ptr17) + 48)) | ((*(uint32_t *)((char *)(ptr17) + 52)) << 5));
-
-    ptr18 = 0;
-
-    return 0;
+	/* 16 sigma words packed 5 bits apart; the OEM ors a[1] << 5 in the jalr delay slot */
+	system_reg_write(0x10b4, v | a[1] << 5);
+	system_reg_write(0x10b8, a[11] << 25 | a[10] << 20 | a[6] | a[9] << 15 | a[8] << 10 | a[7] << 5);
+	system_reg_write(0x10bc, a[15] << 15 | a[14] << 10 | a[12] | a[13] << 5);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018c70 origin=fragment_seed original=tisp_dmsc_sp_d_w_wei_np_cfg */
@@ -24542,8 +24463,8 @@ int32_t tisp_s_adr_str_internal(uint32_t param109)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000293d8 origin=model_output original=tiziano_adr_params_refresh */
 int32_t tiziano_adr_params_refresh(void)
 {
-	uint32_t *gamma_w;
-	uint32_t *gamma_h;
+	const uint32_t *light_end = (const uint32_t *)adr_light_end;
+	uint32_t *block_light = (uint32_t *)adr_block_light;
 	int ret = 0;
 
 	ret |= t21_tparams_copy(&param_adr_ct_par_array, 0x14278, 0x20);
@@ -24575,16 +24496,14 @@ int32_t tiziano_adr_params_refresh(void)
 	if (ret)
 		return ret;
 
-	gamma_w = (uint32_t *)((char *)((char *)&adr_light_end + 0x5c));
-	gamma_h = (uint32_t *)((char *)((char *)&adr_light_end + 0x60));
-
-	*(u32 *)(adr_block_light + 0x20) = width_def;
-	*(u32 *)(adr_block_light + 0x24) = height_def;
+	block_light[8] = width_def;	/* frame size for the block statistics */
+	block_light[9] = height_def;
 
 	if (adr_ratio != 0x80)
 		tisp_s_adr_str_internal(adr_ratio);
 
-	if (*gamma_w != 0x7e4 || *gamma_h != 0x1ab)
+	/* light_end[23..24] = 0x7e4/0x1ab: gamma curve already matches the default */
+	if (light_end[23] != 0x7e4 || light_end[24] != 0x1ab)
 		tiziano_adr_gamma_refresh();
 
 	return 0;
