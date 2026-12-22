@@ -58,7 +58,7 @@ need = {'t40': ['LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824',   # 0x1fcc (tx
                 'private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x48e8',
                 'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
         't23': [],  # the g_ctrl tail with the fixed site was removed (#539)
-        't41': ['int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force)',
+        't41': ['int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t unused1, uint32_t ct_arg, uint32_t unused3, uint32_t force)',
                 'tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);', 'return tisp_awb_set_lum_th_freq(channel); /* #1418'],}  # tisp_wdr_get_lum_s: readable C since #1407 (tx_isp_t41_wdr_fusion.h)
 for soc, keys in need.items():
     for k in keys:

@@ -5367,7 +5367,7 @@ int tisp_bcsh_matrix_multi(void * arg1, int32_t * arg2, void * arg3, int arg4);
 int32_t tisp_bcsh_write_reg(uint32_t a0);
 int32_t tisp_bcsh_fra_down_interrupt(uint32_t a0);
 int64_t tisp_bcsh_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
-int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force);
+int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t unused1, uint32_t ct_arg, uint32_t unused3, uint32_t force);
 int64_t tisp_bcsh_BCS_adjust(uint32_t a0);
 int64_t tisp_bcsh_aitp_to_hard(uint32_t a0);
 int32_t tisp_bcsh_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
@@ -14369,7 +14369,7 @@ struct t41_tuning_mode_view { uint8_t pad_00[24]; u32 running_mode; };
 #define T41_CORE_TUNING(core) (((struct t41_core_tuning_ref *)(void *)(core))->tuning)
 #define T41_TUNING_RUNNING_MODE(tuning) (((struct t41_tuning_mode_view *)(void *)(tuning))->running_mode)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c784 origin=fragment_seed original=isp_core_tunning_unlocked_ioctl */
-static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t cmd_code, uint32_t arg_addr)
+static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t filp_addr, uint32_t cmd_code, uint32_t arg_addr)
 {
 #line 22546
     if (t41_runtime_trace)
@@ -15744,119 +15744,124 @@ struct d4f0_descriptor {
     uint32_t size;
 };
 
+/*
+ * What the interrupt fan-out uses of a subdev: its 16 child widgets, the
+ * interrupt info that request_irq got as dev_id, and the ops tables.
+ */
+struct t41_irq_core_ops {
+    uint8_t pad_00[0x24];
+    int32_t (*interrupt)(void *sd, int32_t irq, void *data);    /* +0x24 */
+    int32_t (*interrupt_thread)(void *sd, int32_t arg);         /* +0x28 */
+};
+struct t41_irq_ops {
+    struct t41_irq_core_ops *core;                              /* +0x00 */
+};
+struct t41_irq_subdev {
+    uint8_t pad_00[0x3c];
+    struct t41_irq_subdev *children[16];                        /* +0x3c */
+    uint8_t pad_7c[0x84 - 0x7c];
+    uint8_t irq_info[0xfc - 0x84];                              /* +0x84 */
+    struct t41_irq_ops *ops;                                    /* +0xfc */
+};
+#define T41_IRQ_SLOTS 17    /* slot 0: the owner itself, 1..16: its children */
+
+/* The subdev of a slot and its core ops; NULL when a level is missing. */
+static struct t41_irq_core_ops *
+t41_irq_slot_core_ops(struct t41_irq_subdev *owner, unsigned int slot,
+                      struct t41_irq_subdev **subdev_out)
+{
+    struct t41_irq_subdev *subdev = slot ? owner->children[slot - 1] : owner;
+
+    *subdev_out = subdev;
+    if (!t41_kernel_data_ptr(subdev) || !t41_kernel_data_ptr(subdev->ops) ||
+        !t41_kernel_data_ptr(subdev->ops->core))
+        return NULL;
+    return subdev->ops->core;
+}
+
+/*
+ * Stock 0xd600 (tools/ko_emu/oracle_t41_irq_handle_539x.py): every subdev's
+ * interrupt handler runs; one that asks for the thread wakes it.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d5c0 origin=model_output original=isp_irq_handle */
 int32_t isp_irq_handle(int32_t irq_no, void *irq_info_arg)
 {
     static unsigned int trace_count;
-    char *irq_info = irq_info_arg;
-    char *owner;
-    char *slot;
+    struct t41_irq_subdev *owner;
+    unsigned int slot;
     int32_t result = IRQ_HANDLED;
 
-    if (!t41_kernel_data_ptr(irq_info))
+    if (!t41_kernel_data_ptr(irq_info_arg))
         return IRQ_NONE;
-    owner = irq_info - 0x84;
+    owner = container_of(irq_info_arg, struct t41_irq_subdev, irq_info);
     if (!t41_kernel_data_ptr(owner))
         return IRQ_NONE;
 
     if (trace_count < 16)
         t41_note(
                "t41: irq enter irq=%d info=%p owner=%p\n",
-               irq_no, irq_info, owner);
+               irq_no, irq_info_arg, owner);
 
-    for (slot = owner; slot < owner + 0x7c; slot += 4) {
-        char *subdev;
-        void *ops;
-        void *core_ops;
-        int32_t (*handler)(void *, int32_t, void *);
+    for (slot = 0; slot < T41_IRQ_SLOTS; slot++) {
+        struct t41_irq_subdev *subdev;
+        struct t41_irq_core_ops *core_ops =
+            t41_irq_slot_core_ops(owner, slot, &subdev);
 
-        if (slot == owner)
-            subdev = owner;
-        else if (slot >= owner + 0x3c)
-            subdev = *(char **)slot;
-        else
-            continue;
-        if (!t41_kernel_data_ptr(subdev))
-            continue;
-        ops = *(void **)(subdev + 0xfc);
-        if (!t41_kernel_data_ptr(ops))
-            continue;
-        core_ops = *(void **)ops;
-        if (!t41_kernel_data_ptr(core_ops))
-            continue;
-        handler = *(void **)((char *)core_ops + 0x24);
-        if (!t41_kernel_data_ptr((void *)handler))
+        if (!core_ops || !t41_kernel_data_ptr((void *)core_ops->interrupt))
             continue;
         if (trace_count < 16)
             t41_note(
-                   "t41: irq call slot=0x%x subdev=%p "
-                   "ops=%p core_ops=%p handler=%p\n",
-                   (unsigned int)(slot - owner), subdev, ops, core_ops,
-                   handler);
-        if (handler(subdev, irq_no, NULL) == IRQ_WAKE_THREAD)
+                   "t41: irq call slot=%u subdev=%p "
+                   "core_ops=%p handler=%p\n",
+                   slot, subdev, core_ops, core_ops->interrupt);
+        if (core_ops->interrupt(subdev, irq_no, NULL) == IRQ_WAKE_THREAD)
             result = IRQ_WAKE_THREAD;
         if (trace_count < 16)
             t41_note(
-                   "t41: irq return slot=0x%x result=%d\n",
-                   (unsigned int)(slot - owner), result);
+                   "t41: irq return slot=%u result=%d\n",
+                   slot, result);
     }
     trace_count++;
     return result;
 }
 
+/* Stock 0xd6dc: every subdev's threaded handler runs (second argument 0). */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d69c origin=model_output original=isp_irq_thread_handle */
 int32_t isp_irq_thread_handle(int32_t irq_no, void *irq_info_arg)
 {
     static unsigned int trace_count;
-    char *irq_info = irq_info_arg;
-    char *owner;
-    char *slot;
+    struct t41_irq_subdev *owner;
+    unsigned int slot;
 
     (void)irq_no;
-    if (!t41_kernel_data_ptr(irq_info))
+    if (!t41_kernel_data_ptr(irq_info_arg))
         return IRQ_NONE;
-    owner = irq_info - 0x84;
+    owner = container_of(irq_info_arg, struct t41_irq_subdev, irq_info);
     if (!t41_kernel_data_ptr(owner))
         return IRQ_NONE;
 
     if (trace_count < 16)
         t41_note(
                "t41: irq thread enter info=%p owner=%p\n",
-               irq_info, owner);
+               irq_info_arg, owner);
 
-    for (slot = owner; slot < owner + 0x7c; slot += 4) {
-        char *subdev;
-        void *ops;
-        void *core_ops;
-        int32_t (*handler)(void *, int32_t);
+    for (slot = 0; slot < T41_IRQ_SLOTS; slot++) {
+        struct t41_irq_subdev *subdev;
+        struct t41_irq_core_ops *core_ops =
+            t41_irq_slot_core_ops(owner, slot, &subdev);
 
-        if (slot == owner)
-            subdev = owner;
-        else if (slot >= owner + 0x3c)
-            subdev = *(char **)slot;
-        else
+        if (!core_ops ||
+            !t41_kernel_data_ptr((void *)core_ops->interrupt_thread))
             continue;
-        if (!t41_kernel_data_ptr(subdev))
-            continue;
-        ops = *(void **)(subdev + 0xfc);
-        if (!t41_kernel_data_ptr(ops))
-            continue;
-        core_ops = *(void **)ops;
-        if (!t41_kernel_data_ptr(core_ops))
-            continue;
-        handler = *(void **)((char *)core_ops + 0x28);
-        if (t41_kernel_data_ptr((void *)handler)) {
-            if (trace_count < 16)
-                t41_note(
-                       "t41: irq thread call slot=0x%x "
-                       "subdev=%p handler=%p\n",
-                       (unsigned int)(slot - owner), subdev, handler);
-            handler(subdev, 0);
-            if (trace_count < 16)
-                t41_note(
-                       "t41: irq thread return slot=0x%x\n",
-                       (unsigned int)(slot - owner));
-        }
+        if (trace_count < 16)
+            t41_note(
+                   "t41: irq thread call slot=%u "
+                   "subdev=%p handler=%p\n",
+                   slot, subdev, core_ops->interrupt_thread);
+        core_ops->interrupt_thread(subdev, 0);
+        if (trace_count < 16)
+            t41_note(
+                   "t41: irq thread return slot=%u\n", slot);
     }
     trace_count++;
     return IRQ_HANDLED;
@@ -29802,61 +29807,79 @@ int64_t tisp_ae_api_set_scene_par(uint32_t chan_id, uintptr_t attr_addr)
 {
     /*
      * #1172: rewritten from stock tx-isp-t41.ko (thingino vendor build, md5
-     * 10534b89) 0x2b87c..0x2ba84.  The lift lost the event-record stores
-     * (sp+24/32/36), the fix_point_div_32 arguments and the .rodata+7236
-     * base of the tail (= ae_cache[ch]; the lift used __pow2_lut / 0 and
-     * oopsed at 0x501 = NULL + 1281).
-     * attr words (IMPISPAEScenceAttr as passed by libimp): [0] HLC mode,
-     * [1].b0 HLC strength, [2] BLC mode, [3].b0 BLC strength, [4] target
-     * comp mode, [5] target comp, [6] AE start mode, [7] AE start EV.
+     * 10534b89) 0x2b87c..0x2ba84; tools/ko_emu/oracle_t41_ae_scene_539x.py
+     * runs stock and ours.  The stock function has no result (its v0 is
+     * the cache pointer; tisp_s_ae_scence_attr drops it).
      */
-    const uint32_t *attr = (const uint32_t *)attr_addr;
+    struct scene_attr {                 /* IMPISPAEScenceAttr as passed by libimp */
+        uint32_t hlc_mode;              /* 1 off, 2 scene mode 2, 3 strength */
+        uint8_t hlc_strength, pad_05[3];
+        uint32_t blc_mode;              /* 1 off, 3 strength */
+        uint8_t blc_strength, pad_0d[3];
+        uint32_t comp_mode;             /* 1 off, 2 / 3 on */
+        uint32_t comp;
+        uint32_t start_mode;            /* 1 = leave the AE start alone */
+        uint32_t start_ev;
+    };
+    struct scene_bank {                 /* the AE parameter bank, ae_info[ch][0] */
+        uint8_t pad_000[360];
+        uint32_t start_ev;              /* +360 */
+        uint32_t start_ev_hi;           /* +364 */
+        uint8_t pad_170[1222 - 368];
+        uint16_t start_ev_div;          /* +1222 divisor of the WDR start ratio */
+        uint8_t pad_4c8[1676 - 1224];
+        uint32_t scene_mode;            /* +1676 */
+        uint8_t pad_690[1972 - 1680];
+        uint16_t blc_strength;          /* +1972 1 = off, else strength + 1 */
+        uint16_t hlc_strength;          /* +1974 same */
+        uint8_t pad_7b8[1988 - 1976];
+        uint16_t comp_en;               /* +1988 */
+        uint16_t pad_7c6;
+        uint16_t comp;                  /* +1992 */
+    };
+    struct scene_state { uint8_t pad_0000[8566]; uint16_t start_done; };    /* ae_info[ch][1] */
+    struct scene_cache { uint8_t pad_000[1281]; uint8_t scene_changed; };   /* ae_cache[ch] */
+    const struct scene_attr *attr = (const struct scene_attr *)attr_addr;
     uint32_t *info = (uint32_t *)(uintptr_t)ae_info[chan_id];
-    unsigned char *bank = (unsigned char *)(uintptr_t)info[0];
+    struct scene_bank *bank = (struct scene_bank *)(uintptr_t)info[0];
     uint32_t ev[12];
-    uint32_t mode, ratio;
+    uint32_t ratio;
 
-    *(uint32_t *)(bank + 1676) = 1;                      /* 0x2b8b4 */
-    mode = attr[0];                                      /* HLC */
-    if (mode == 1) {
-        *(uint16_t *)(bank + 1974) = 1;
-    } else if (mode == 3) {
-        *(uint16_t *)(bank + 1972) = 1;                  /* 0x2ba14, a2 = 1 */
-        *(uint16_t *)(bank + 1974) =
-            (uint16_t)(*(const uint8_t *)(attr + 1) + 1);
-    } else if (mode == 2) {
-        *(uint32_t *)(bank + 1676) = 2;                  /* 0x2ba3c */
+    bank->scene_mode = 1;                                /* 0x2b8b4 */
+    if (attr->hlc_mode == 1) {
+        bank->hlc_strength = 1;
+    } else if (attr->hlc_mode == 3) {
+        bank->blc_strength = 1;                          /* 0x2ba14 */
+        bank->hlc_strength = (uint16_t)(attr->hlc_strength + 1);
+    } else if (attr->hlc_mode == 2) {
+        bank->scene_mode = 2;                            /* 0x2ba3c */
     }
-    mode = attr[2];                                      /* BLC */
-    if (mode == 1) {
-        *(uint16_t *)(bank + 1972) = 1;
-    } else if (mode == 3) {
-        *(uint16_t *)(bank + 1972) =
-            (uint16_t)(*(const uint8_t *)(attr + 3) + 1);
-        *(uint16_t *)(bank + 1974) = 1;                  /* 0x2ba60, a2 = 1 */
+    if (attr->blc_mode == 1) {
+        bank->blc_strength = 1;
+    } else if (attr->blc_mode == 3) {
+        bank->blc_strength = (uint16_t)(attr->blc_strength + 1);
+        bank->hlc_strength = 1;                          /* 0x2ba60 */
     }
-    mode = attr[4];                                      /* target comp */
-    if (mode == 1) {
-        *(uint16_t *)(bank + 1988) = 0;
-    } else if (mode - 2 < 2) {
-        *(uint16_t *)(bank + 1988) = 1;
-        *(uint16_t *)(bank + 1992) = (uint16_t)attr[5];
+    if (attr->comp_mode == 1) {
+        bank->comp_en = 0;
+    } else if (attr->comp_mode - 2 < 2) {
+        bank->comp_en = 1;
+        bank->comp = (uint16_t)attr->comp;
     }
-    if (attr[6] != 1) {                                  /* AE start */
-        ratio = (uint32_t)fix_point_div_32(10,
-                    *(uint32_t *)(bank + 360) << 10,
-                    (uint32_t)*(uint16_t *)(bank + 1222) << 10);
+    if (attr->start_mode != 1) {
+        /* Restart the AE from the given EV: event 6, and event 10 with the old EV ratio in WDR. */
+        ratio = (uint32_t)fix_point_div_32(10, bank->start_ev << 10,
+                                           (uint32_t)bank->start_ev_div << 10);
         if (!ratio)
             ratio = 1;
-        bank = (unsigned char *)(uintptr_t)info[0];
-        *(uint32_t *)(bank + 360) = attr[7];
-        *(uint32_t *)(bank + 364) = 0;
-        *(uint16_t *)((unsigned char *)(uintptr_t)info[1] + 8566) = 0;
+        bank = (struct scene_bank *)(uintptr_t)info[0];
+        bank->start_ev = attr->start_ev;
+        bank->start_ev_hi = 0;
+        ((struct scene_state *)(uintptr_t)info[1])->start_done = 0;
         memset(ev, 0, sizeof(ev));
         ev[2] = 6;
-        ev[4] = *(uint32_t *)(bank + 360) << 10;
-        ev[5] = (*(uint32_t *)(bank + 364) << 10) |
-                (*(uint32_t *)(bank + 360) >> 22);
+        ev[4] = bank->start_ev << 10;
+        ev[5] = (bank->start_ev_hi << 10) | (bank->start_ev >> 22);
         tisp_event_push(chan_id, (uintptr_t)ev);
         if (info[3] == 1) {
             memset(ev, 0, sizeof(ev));
@@ -29866,7 +29889,7 @@ int64_t tisp_ae_api_set_scene_par(uint32_t chan_id, uintptr_t attr_addr)
             tisp_event_push(chan_id, (uintptr_t)ev);
         }
     }
-    *(uint8_t *)(*(unsigned char **)(void *)(ae_cache + chan_id * 4) + 1281) = 1;
+    (*(struct scene_cache **)(void *)(ae_cache + chan_id * 4))->scene_changed = 1;
     return 0;
 }
 
@@ -38975,77 +38998,80 @@ int64_t tisp_bcsh_interp_by_ev(uint32_t chan_id, uint32_t unused, uint32_t ev, u
  * knots par+36..46, four 9-entry s16 rows par+286/304/322/340.  Returns 1 when the CT moved less than
  * the threshold ctx+316 (or stayed in a knot segment) and force is 0, -1 on a bad state or span, else 0
  * with the 9 values in ctx+4.  force is the 5th (stack) argument; tisp_bcsh_ct_update passes 0. */
-int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force)
+int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t unused1, uint32_t ct_arg, uint32_t unused3, uint32_t force)
 {
-    uint8_t *ctx = (uint8_t *)(uintptr_t)(&bcsh_info)[vinum];
-    uint8_t *par = (uint8_t *)(uintptr_t)*(uint32_t *)ctx;
-    int32_t ct = (int16_t)a2, span, off, half, lo, i;
-    uint32_t old = *(uint32_t *)(ctx + 312);
-    int32_t k0 = *(uint16_t *)(par + 36), k1 = *(uint16_t *)(par + 38), k2 = *(uint16_t *)(par + 40);
-    int32_t k3 = *(uint16_t *)(par + 42), k4 = *(uint16_t *)(par + 44), k5 = *(uint16_t *)(par + 46);
+    /* What the function uses of the BCSH parameter block and of bcsh_info[vinum]. */
+    struct bcsh_ct_par {
+        uint8_t pad_000[36];
+        uint16_t ct_limit[6];           /* +36 upper colour temperature of bands 0..5 */
+        uint8_t pad_030[286 - 48];
+        int16_t row[4][9];              /* +286 the 9 values of the four plateaus (bands 0, 2, 4, 6) */
+    };
+    struct bcsh_ct_ctx {
+        struct bcsh_ct_par *par;        /* +0 */
+        int16_t out[9];                 /* +4 */
+        uint8_t pad_016[172 - 22];
+        int8_t manual;                  /* +172 */
+        uint8_t pad_0ad[3];
+        int32_t manual_val[9];          /* +176 */
+        uint8_t pad_0d4[312 - 212];
+        int32_t last_ct;                /* +312 */
+        uint32_t threshold;             /* +316 */
+        uint8_t pad_140[8];
+        int8_t band;                    /* +328 */
+    };
+    struct bcsh_ct_ctx *ctx = (struct bcsh_ct_ctx *)(uintptr_t)(&bcsh_info)[vinum];
+    struct bcsh_ct_par *par = ctx->par;
+    int32_t ct = (int16_t)ct_arg, span, off, half, lo, i;
+    uint32_t old = ctx->last_ct;
     uint32_t diff;
     const int16_t *r0, *r1;
-    int16_t *out = (int16_t *)(ctx + 4);
-    int8_t state;
+    int8_t band;
 
+    (void)unused1;
+    (void)unused3;
     force &= 0xff;                                              /* lbu 64(sp) */
     if ((int16_t)old < ct)
-        diff = ((uint32_t)a2 & 0xffff) - (old & 0xffff);
+        diff = (ct_arg & 0xffff) - (old & 0xffff);
     else
-        diff = (old & 0xffff) - ((uint32_t)a2 & 0xffff);
-    if (!(*(uint32_t *)(ctx + 316) < (uint32_t)(int32_t)(int16_t)diff) && !force)   /* seh + sltu */
+        diff = (old & 0xffff) - (ct_arg & 0xffff);
+    if (!(ctx->threshold < (uint32_t)(int32_t)(int16_t)diff) && !force)   /* seh + sltu */
         return 1;
-    *(int32_t *)(ctx + 312) = ct;
-    if (ct <= k0) {
-        if (*(int8_t *)(ctx + 328) == 0 && !force)
+    ctx->last_ct = ct;
+
+    /*
+     * Seven bands: 0, 2, 4, 6 are plateaus (ct up to limit 0, between limits
+     * 1..2 and 3..4, above limit 5), 1, 3, 5 the ramps between them.  A
+     * plateau that is already active has nothing to do.
+     */
+    for (band = 0; band < 6 && ct > par->ct_limit[band]; band++)
+        ;
+    if (!(band & 1)) {
+        if (ctx->band == band && !force)
             return 1;
-        state = 0;
-    } else if (ct <= k1) {
-        state = 1;
-    } else if (ct <= k2) {
-        if (*(int8_t *)(ctx + 328) == 2 && !force)
-            return 1;
-        state = 2;
-    } else if (ct <= k3) {
-        state = 3;
-    } else if (ct <= k4) {
-        if (*(int8_t *)(ctx + 328) == 4 && !force)
-            return 1;
-        state = 4;
-    } else if (ct <= k5) {
-        state = 5;
-    } else {
-        if (*(int8_t *)(ctx + 328) == 6 && !force)
-            return 1;
-        state = 6;
-    }
-    *(int8_t *)(ctx + 328) = state;
-    state = *(int8_t *)(ctx + 328);                             /* lb 328 */
-    switch (state) {
-    case 0: case 2: case 4: case 6:
-        memcpy(ctx + 4, par + 286 + 9 * state, 18);
+        ctx->band = band;
+        memcpy(ctx->out, par->row[band >> 1], sizeof(ctx->out));
         return 0;
-    case 1: span = k1 - k0; off = ct - k0; break;
-    case 3: span = k3 - k2; off = ct - k2; break;
-    case 5: span = k5 - k4; off = ct - k4; break;
-    default:
+    }
+    ctx->band = band;
+    span = par->ct_limit[band] - par->ct_limit[band - 1];
+    off = ct - par->ct_limit[band - 1];
+    r0 = par->row[band >> 1];           /* the plateau below the ramp */
+    r1 = par->row[(band >> 1) + 1];     /* and the one above */
+    if (span <= 0) {                    /* not reachable: a ramp has limit[band - 1] < ct <= limit[band] */
         isp_printf(1, t41_1139_109);
         return -1;
     }
-    r0 = (const int16_t *)(par + 286 + 9 * (state - 1));
-    r1 = (const int16_t *)(par + 286 + 9 * (state + 1));
-    if (span <= 0)
-        return -1;
-    if (*(int8_t *)(ctx + 172) != 0) {
-        /* manual set: round the 9 s32 values at ctx+176 by 6 bits, clamp to [-8192, 8191] */
+    if (ctx->manual != 0) {
+        /* manual set: round the 9 s32 values by 6 bits, clamp to [-8192, 8191] */
         for (i = 0; i < 9; i++) {
-            int32_t x = *(int32_t *)((uint8_t *)(uintptr_t)(&bcsh_info)[vinum] + 176 + 4 * i);
+            int32_t x = ((struct bcsh_ct_ctx *)(uintptr_t)(&bcsh_info)[vinum])->manual_val[i];
             int32_t v = (int16_t)(uint32_t)tisp_round_int64(x, x >> 31, 6);
 
-            out[i] = (int16_t)v;
+            ctx->out[i] = (int16_t)v;
             v = (int16_t)(uint32_t)tisp_max((uint32_t)v, (uint32_t)(v >> 31), (uint32_t)-8192, (uint32_t)-1);
-            out[i] = (int16_t)v;
-            out[i] = (int16_t)(uint32_t)tisp_min((uint32_t)v, (uint32_t)(v >> 31), 8191, 0);
+            ctx->out[i] = (int16_t)v;
+            ctx->out[i] = (int16_t)(uint32_t)tisp_min((uint32_t)v, (uint32_t)(v >> 31), 8191, 0);
         }
         return 0;
     }
@@ -39053,7 +39079,7 @@ int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_
     for (i = 0; i < 9; i++) {
         lo = (int32_t)((uint32_t)r0[i] * (uint32_t)(span - off) + (uint32_t)r1[i] * (uint32_t)off);
         lo = lo > 0 ? lo + half : lo - half;
-        out[i] = (int16_t)(lo / span);
+        ctx->out[i] = (int16_t)(lo / span);
     }
     return 0;
 }

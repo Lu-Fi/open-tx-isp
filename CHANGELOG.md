@@ -217,6 +217,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `t41_video_s_stream_1725_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (error
   paths; the normal start / stop sequence is unchanged). T40's lifted function has the stock flow for the child error.
 
+## 2026-12-22: T41 de-lift: irq fan-out, BCSH colour-temperature bands, AE scene attribute in typed C (openimp #539)
+
+- `isp_irq_handle` / `isp_irq_thread_handle` (stock tx-isp-t41.ko 0xd600 / 0xd6dc) walk the owner and its 16 child
+  widgets through `struct t41_irq_subdev`; `tisp_bcsh_interp_by_ct` (0x5cfa4) picks its band in a loop over the six
+  limits and reads context and parameter block through typed views; `tisp_ae_api_set_scene_par` (0x2b87c) names the
+  attribute, bank, state and cache fields. No behaviour change: all three were equal to stock before and are after.
+- Proof (oracle-proven, not bit-exact): new `tools/ko_emu/oracle_t41_irq_handle_539x.py` (600 states, 0 mismatches,
+  93/93 stock instructions, 4 mutants die) and `oracle_t41_ae_scene_539x.py` (800 states, 0 mismatches, 131/131, 5
+  mutants die; a zero start-EV divisor is not generated: stock divides by it), `t41_bcsh_ct_1407_oracle` (2000
+  cases, 0 mismatches). Guard `t41_delift_539x_check`. The oracle mutants are now judged by the bytes the function
+  changed, not by the changed input itself (`oracle_t41_video_s_stream_539x.py` too).
+
 ## 2026-12-22: T41 de-lift: tisp_init and the tuning ioctl body without raw offsets (openimp #539)
 
 - `tisp_init` reads the sensor block through `struct t41_isp_init_config` (new fields `input_fmt` +0x0a, `tail_9c`
