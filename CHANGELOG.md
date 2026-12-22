@@ -372,6 +372,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   disabled stages as a list (`t32_dmsc_ref_off`), `t32_dmsc_ref_fields` (133 words, 356 fields incl. constants) and
   four computed words. Oracle `t32_binoracle_dmscref` (block `t32-dmscref`): 600 states, 0 mismatches in 137 calls and
   both blocks, 22 of 22 vendor branch directions, 10 of 10 mutants.
+- `t32_dmsc_noref` (vendor `tisp_dmsc_noref_reg_cfg` 0x46160, 69 lines): the cleared u16 pairs of disabled stages as a
+  list and `t32_dmsc_noref_fields` (36 words). Oracle `t32_binoracle_dmscnoref`: 600 states, 0 mismatches, 6 of 6
+  vendor branch directions, 6 of 6 mutants.
 - `t32_dpc_long` / `t32_dpc_short` / `t32_dpc_other` (`tx_isp_t32_dpc.h`, vendor `tisp_dpc_write_reg_long` 0x9eee0 /
   `_short` 0x9f5bc / `_other` 0x9fa44, 413 lines): one `t32_dpc_exposure` for both exposures (`t32_dpc_limits`,
   `t32_dpc_mode_word`) and four field tables. Oracle `t32_binoracle_dpcreg` (block `t32-dpcreg`): 600 states per
