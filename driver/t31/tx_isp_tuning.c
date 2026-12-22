@@ -22550,7 +22550,7 @@ void tiziano_sharpen_params_refresh(void)
  * packed_gain encodes gain_hi in upper 16 bits, gain_lo in lower 16 bits. */
 static int tisp_sharpen_intp(uint32_t packed_gain)
 {
-    int gain_hi = packed_gain >> 16;
+    int gain_hi = (int32_t)packed_gain >> 16;
     int gain_lo = packed_gain & 0xffff;
     y_sp_sl_exp_thres_intp    = tisp_simple_intp(gain_hi, gain_lo, y_sp_sl_exp_thres_array);
     y_sp_sl_exp_num_intp      = tisp_simple_intp(gain_hi, gain_lo, y_sp_sl_exp_num_array);
@@ -22853,7 +22853,7 @@ void tiziano_sdns_params_refresh(void)
 /* OEM EXACT: tisp_sdns_intp — interpolate all SDNS gain-indexed arrays */
 static void tisp_sdns_intp(uint32_t gain)
 {
-    int gain_hi = gain >> 16;
+    int gain_hi = (int32_t)gain >> 16;
     int gain_lo = gain & 0xffff;
 
     sdns_grad_zx_thres_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_grad_zx_thres_array_now);
@@ -24593,7 +24593,7 @@ int tisp_s_dpc_strength(uint32_t strength)
 /* OEM EXACT: tisp_dpc_intp — interpolate all DPC/CTR arrays based on gain */
 static void tisp_dpc_intp(uint32_t gain)
 {
-    int hi = gain >> 16;
+    int hi = (int32_t)gain >> 16;
     int lo = gain & 0xffff;
     dpc_d_m1_fthres_intp       = tisp_simple_intp(hi, lo, dpc_d_m1_fthres_array_now);
     dpc_d_m1_dthres_intp       = tisp_simple_intp(hi, lo, dpc_d_m1_dthres_array_now);
@@ -27655,7 +27655,7 @@ EXPORT_SYMBOL(printf_func1);
 /* OEM EXACT: tisp_ydns_intp — interpolate all YDNS arrays based on gain */
 static void tisp_ydns_intp(uint32_t gain)
 {
-    int gain_hi = gain >> 16;
+    int gain_hi = (int32_t)gain >> 16;
     int gain_lo = gain & 0xffff;
     ydns_mv_thres0_intp = tisp_simple_intp(gain_hi, gain_lo, ydns_mv_thres0_array);
     ydns_mv_thres1_intp = tisp_simple_intp(gain_hi, gain_lo, ydns_mv_thres1_array);
@@ -27777,7 +27777,7 @@ static void tiziano_rdns_params_refresh(void)
 /* OEM: interpolate RDNS arrays based on gain */
 static void tisp_rdns_intp(uint32_t gain)
 {
-    int hi = gain >> 16;
+    int hi = (int32_t)gain >> 16;
     int lo = gain & 0xffff;
     rdns_oe_num_intp = tisp_simple_intp(hi, lo, (const u32 *)rdns_oe_num_array);
     rdns_gray_stren_intp = tisp_simple_intp(hi, lo, (const u32 *)rdns_gray_stren_array);
@@ -30868,7 +30868,7 @@ static int tisp_mdns_c_2d_param_cfg(void)
 
 static void tisp_mdns_intp(uint32_t interp_key)
 {
-    int hi = interp_key >> 16;
+    int hi = (int32_t)interp_key >> 16;
     int lo = interp_key & 0xffff;
 
     data_9a9d0 = interp_key;

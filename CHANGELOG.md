@@ -348,6 +348,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: T31: six gain interpolators split the gain with an arithmetic shift like the vendor (openimp #1770)
+- `tisp_sharpen_intp`, `tisp_sdns_intp`, `tisp_dpc_intp`, `tisp_ydns_intp`, `tisp_rdns_intp`, `tisp_mdns_intp` took the integer part as `uint32 >> 16`; stock uses `sra` (e.g. tx-isp-t31.ko 0x2bb90), so a gain word >= 0x80000000 (the sharpen cache starts as 0xFFFFFFFF) picked the wrong curve point. Now `(int32_t)gain >> 16`, like tisp_dmsc_intp. Twin of T21 #1767. Block `tests/t31_binoracle/intpsra`: oracle-proven, not bit-exact, 2402 cases, 7/7 mutants dead. Host only, no visible change expected.
+
 ## 2026-12-22: tools: specgen names static callees reached through a section symbol (openimp #539)
 - gas writes a call to a static function in its own section (-ffunction-sections, the -fkeep-static-functions unit objects) as a relocation against `.text.NAME`; specgen dropped it, so the callee chain, its statics and the vendor pairing were missing (T31 b2 triage: 6 "unmapped 0xb8" and several global-mapping gaps). `relocs()` now maps the section symbol to the function. Guard `tests/specgen_secfn_check.py` (identity mutant dies). T31 rerun of the 20 gap functions: tisp_get_awb_info PROVEN, 3 equal (no mutant site), the rest show the next harness layer (pointer arguments of trapped calls) and one real deviation (#1770).
 
