@@ -1137,6 +1137,20 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-22: T41 tx_isp_vic_start: DVP / BT601 / BT656 / BT1120 start like stock (openimp #1659, #539)
+
+- The machine-lifted non-MIPI part of `tx_isp_vic_start` (stock `tx-isp-t41.ko` 0x151c) returned the sensor attribute
+  word +148 (expo_fs) instead of 0 on success and 0 instead of -1 on its error tails, so the stream start (`if (!ret)
+  state = 4`) took a working DVP / BT start for a failure and a failed bus configuration for success; the "gpio mode"
+  error always printed line 609 (stock 609 / 632 / 650). The DVP, BT601, BT656 and BT1120 branches are now readable C
+  with a named DVP / BT view of the sensor attribute block; MIPI stays in `regtrace_t41_vic_start_mipi` (unchanged).
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_vic_start.py` (Unicorn, stock instructions vs our object;
+  ordered register writes, prints, return value): 1500 cases over bus types 0, 2..7, 0 mismatches; the only stock
+  instructions not executed are the MIPI branch (+0x4c..+0x2b0, +0x2c4..+0x358). The old lift differed in 304 of 353
+  non-MIPI cases. Layout-pinned, normalised compare vs origin/next 42e564ca5: 1521 SAME, 2 differ (this function and its caller `vic_core_s_stream`: two instructions fewer after the call because the compiler now knows the result is a sign-extended int, same behaviour), no new symbol, undefined symbols equal. Two behaviour mutants die in the oracle (old return-value bug: 101 of 300 cases, DVP bus register shift: 27 of 300).
+- Guard `t41_vic_start_1659_check` (15 source facts + 9 source mutants, no temporary files; oracle when `T41_OEM_KO`
+  and `T41_RECOVERED_O` are set). Not device-tested: needs a T41 board with a DVP or BT sensor.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
