@@ -1465,6 +1465,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   copies of the AE0 / ADR / defog chains that run from the OEM lifts instead. Removed; list with stock addresses in
   `driver/t23/audit/removed_dead_1222.tsv`, method in `driver/t23/README.md`. No code change in any kept function
   (layout-pinned compare SAME); no device test needed.
+- Batch 2: the recovered per-frame ADR (`tisp_adr_process`, `tiziano_adr_algorithm`), only registered in the tisp event
+  callback table that nothing reads, and the HLIL MDNS `param_cfg` copies (6 functions, 1658 lines). Pinned compare:
+  only `tiziano_adr_init` loses the dead callback store; the default build drops that store already.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
