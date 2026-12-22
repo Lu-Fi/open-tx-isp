@@ -13,6 +13,7 @@ extern int tisp_bcsh_g_rgb_coefft(int16_t *out);
 extern int tisp_bcsh_s_rgb_coefft(const int16_t *coeff);
 extern int tiziano_g_awb_start(uint32_t *gains);
 extern int tisp_awb_deinit(void);
+extern int tisp_g_dpc_str_internal(uint32_t *value);
 #include "t31_extract.h"
 int bo_g_wb_ct(void *p) { return tisp_g_wb_ct(p); }
 int bo_s_wb_ct(void *p) { return tisp_s_wb_ct(p); }
@@ -26,3 +27,4 @@ int bo_g_contrast(void) { return tisp_bcsh_g_contrast(); }
 int bo_g_saturation(void) { return tisp_bcsh_g_saturation(); }
 int bo_g_hue(uint8_t *p) { return tisp_bcsh_g_hue(p); }
 int bo_get_attr(void *p) { return tisp_bcsh_get_attr(p); }
+int bo_g_dpc_strength(uint32_t *p) { return tisp_g_dpc_strength(p); }
