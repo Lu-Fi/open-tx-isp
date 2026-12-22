@@ -25,7 +25,7 @@ static inline int t41_ysp_interpolate(const unsigned char *p, unsigned int bytes
 	};
 	unsigned int i,j;
 	if (!p || !s || bytes < T41_YSP_PARAM_BYTES ||
-	    state_bytes < T41_YSP_STATE_BYTES || gain > (16U<<16)) return -1;
+	    state_bytes < T41_YSP_STATE_BYTES) return -1;
 	for (i=0;i<sizeof(runs)/sizeof(runs[0]);++i)
 		for (j=0;j<runs[i].count;++j) {
 			unsigned int value = t41_dpc_interpolate(p+runs[i].source+j*runs[i].source_width*11,

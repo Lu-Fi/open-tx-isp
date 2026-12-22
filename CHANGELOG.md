@@ -410,6 +410,11 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `driver/t41/audit/removed_unreachable.tsv`. Layout-pinned compare: 1521 functions SAME, only these two gone; text
   -488 bytes. Baselines of `lifted_ptr_scale_check` and the T41 call-arg check lose their rows.
 
+## 2026-12-22: T41 intp: signed simple_intp, no gain upper limit (openimp #1770 class, xsoc sweep)
+- `tisp_simple_intp` (T41) compared and shifted unsigned (`tx_isp_lerp_u32`); the vendor (tx-isp-t41.ko 0x18048) uses a signed `slt` and `sra 16` on the product: now `tx_isp_lerp_s32`. Differs only for table words or products >= 2^31.
+- `t41_{sdns,cdns,ydns,ysp,dmsc,mdns}_interpolate` refused every gain > 16.0 (and every gain with bit 31, e.g. the 0xFFFFFFFF initial cache) with -EINVAL; the vendor intp functions have no such limit (sra 16 of the gain, index >= 10 takes the last knot). Guard removed.
+- Guard `tests/check_t41_intp_sra_1222.sh` (7 mutants). T10/T20/T30 (Apical firmware, no tisp gain intp), T23 (already sra, #1397), T40 (unsigned `sltiu` index like the vendor): no deviation.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

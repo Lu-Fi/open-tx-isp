@@ -79,7 +79,7 @@ static inline int t41_dmsc_interpolate(const unsigned char *p, unsigned int byte
 	static const unsigned short sharp_fields[] = {0x30, 0x32, 0x40, 0x42, 0x0e};
 	unsigned int i, j;
 	if (!p || !state || bytes < T41_DMSC_PARAM_BYTES ||
-	    state_bytes < T41_DMSC_STATE_BYTES || gain > (16U << 16) || sharpness > 255)
+	    state_bytes < T41_DMSC_STATE_BYTES || sharpness > 255)
 		return -1;
 	for (i = 0; i < sizeof(bindings)/sizeof(bindings[0]); ++i)
 		for (j = 0; j < bindings[i].count; ++j) {

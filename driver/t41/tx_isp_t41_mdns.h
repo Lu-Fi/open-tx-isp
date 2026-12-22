@@ -94,8 +94,7 @@ static inline int t41_mdns_interpolate(const unsigned char *p, unsigned int byte
 		{0x79,0x549,19},
 	};
 	unsigned int i,j;
-	if(!p || !s || bytes<T41_MDNS_PARAM_BYTES || state_bytes<T41_MDNS_STATE_BYTES ||
-	   gain>(16U<<16)) return -1;
+	if(!p || !s || bytes<T41_MDNS_PARAM_BYTES || state_bytes<T41_MDNS_STATE_BYTES) return -1;
 	for(i=0;i<sizeof(runs)/sizeof(runs[0]);++i)
 		for(j=0;j<runs[i].count;++j)
 			s[runs[i].target+j]=t41_dpc_interpolate(p+runs[i].source+j*11,gain,1);

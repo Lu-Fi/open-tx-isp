@@ -13,7 +13,7 @@ static inline int t41_sdns_interpolate(const unsigned char *p, unsigned int byte
 {
 	unsigned int i;
 	if (!p || !s || bytes<T41_SDNS_PARAM_BYTES || state_bytes<T41_SDNS_STATE_BYTES ||
-	    gain>(16U<<16) || strength>255) return -1;
+	    strength>255) return -1;
 	s[0]=t41_dpc_interpolate(p+0x6e,gain,1); s[1]=t41_dpc_interpolate(p+0x79,gain,1);
 	s[2]=t41_dpc_interpolate(p+0xb,gain,1); s[3]=t41_dpc_interpolate(p+0x16,gain,1);
 	t41_dpc_put16(s+4,t41_dpc_interpolate(p+0x58,gain,2));
