@@ -17,6 +17,7 @@
 #define BSZ 19216
 /* the OEM layer keeps pointers in 32-bit words (MIPS32): the blobs live below 2 GB (MAP_32BIT) */
 static uint8_t *oemd_blob_data_2c120, *oemd_blob_bss_10a30;
+#include "../driver/t23/tx_isp_t23_adr_syms.inc"	/* oemd_<vendor symbol> accessors into the two blobs */
 static uint32_t regw[4096][2], nregw;
 static int32_t system_reg_write(uint32_t a, uint32_t v)
 {
