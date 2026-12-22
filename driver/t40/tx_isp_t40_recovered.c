@@ -22823,6 +22823,7 @@ static void regtrace_t40_apply_stock_vic_overrides_for_channel(
 
 static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
 {
+    static const char func[] = "tx_isp_vic_start";     /* the stock prints carry the stock name and line */
     int __maybe_unused __fr = regtrace_fr_mark(0x75, channel);
     uintptr_t ch;
     uintptr_t attr;
@@ -22925,8 +22926,8 @@ static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
     case 7:
         bits_per_pixel = 16;
         break;
-    default:
-        bits_per_pixel = 10;
+    default:    /* stock: no width for other formats */
+        bits_per_pixel = 0;
         break;
     }
 
@@ -22942,14 +22943,20 @@ static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
     regtrace_vic_start_diag.sensor_mode = sensor_mode;
     regtrace_vic_start_diag.sensor_fid = sensor_fid;
 
+    isp_printf(0, "%s:%d###vic index %d, vinum is %d, dbus type %d\n", func, 213, mapped_index, channel,
+               REGTRACE_TX_SENSOR_DATA_INTERFACE_MIPI);
+    isp_printf(0, "[ %s:%d ] Now enter into mipi!\n", func, 215);
     if (regtrace_get_u32(attr, 0x18) == 1) {
+        isp_printf(1, "[ %s:%d ] sensor type is SONY_MIPI!\n", func, 218);
         writel(0x20000, base + 0x10);
         writel(0x100010, base + 0x1a0);
     } else {
+        isp_printf(0, "[ %s:%d ] sensor type is OTHER_MIPI!\n", func, 223);
         writel(0x000a000a, base + 0x1a4);
     }
 
-    writel(((bits_per_pixel * image_twidth) + 31) >> 5, base + 0x100);
+    /* line length in 32-bit words, rounded up */
+    writel(((bits_per_pixel * image_twidth) >> 5) + (((bits_per_pixel * image_twidth) & 31) != 0), base + 0x100);
     vic_ctrl = regtrace_get_u32(vic_dev,
                                 REGTRACE_VIC_CTRL_WORD_OFFSET +
                                 (mapped_index * sizeof(uint32_t))) | 1U;
@@ -22981,6 +22988,10 @@ static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
     writel(regtrace_get_u16(attr, 0x5c), base + 0x11c);
 
     switch (frame_mode) {
+    case 0:
+        frame_mode_reg_1ac = 0x4440;
+        frame_mode_reg_1a8 = 0x4404;
+        break;
     case 1:
         frame_mode_reg_1ac = 0x4410;
         frame_mode_reg_1a8 = 0x4410;
@@ -22989,14 +23000,17 @@ static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
         frame_mode_reg_1ac = 0x4420;
         frame_mode_reg_1a8 = 0x4420;
         break;
-    default:
-        frame_mode_reg_1ac = 0x4440;
-        frame_mode_reg_1a8 = 0x4404;
+    default:    /* stock: both words stay as they are */
+        frame_mode_reg_1ac = 0;
+        frame_mode_reg_1a8 = 0;
+        isp_printf(2, "[%s %d] [ %s:%d ] Can not support this frame mode!!!\n", func, 269, func, 269);
         break;
     }
 
-    writel(frame_mode_reg_1ac, base + 0x1ac);
-    writel(frame_mode_reg_1a8, base + 0x1a8);
+    if (frame_mode <= 2) {
+        writel(frame_mode_reg_1ac, base + 0x1ac);
+        writel(frame_mode_reg_1a8, base + 0x1a8);
+    }
     writel(0x10, base + 0x1b0);
     wmb();
     regtrace_vic_start_diag_preunlock(base);
@@ -23031,12 +23045,30 @@ static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
         return -ETIMEDOUT;
     }
 
+    /* stock 0x1f8c: frame-sync words of a sensor with attribute +0x13c == 1, from the div_isp clock (#1701) */
+    if (regtrace_get_u32(attr, 0x13c) == 1) {
+        int32_t rate = (int32_t)private_clk_get_rate(
+            private_devm_clk_get((struct device *)(uintptr_t)regtrace_get_u32(vic_dev, 4), "div_isp"));
+
+        writel(rate / 8000, base + 0x394);
+        writel(rate / 16000, base + 0x398);
+        writel(1, base + 0x390);
+    }
     writel((regtrace_get_u16(attr, 0x56) << 16) | regtrace_get_u16(attr, 0x52),
            base + 0x104);
     writel((regtrace_get_u16(attr, 0x5e) << 16) | regtrace_get_u16(attr, 0x5a),
            base + 0x108);
     regtrace_fr_mark(0x78, 1);
     writel(1, base + 0x00);
+    /* stock common tail of every bus type (#1701) */
+    if (regtrace_get_u32(attr, 0x94) == 0)
+        isp_printf(0, "[ %s:%d ] linear mode\n", func, 540);
+    else
+        isp_printf(0, "[ %s:%d ] wdr mode\n", func, 542);
+    if ((regtrace_get_u32(vic_dev, 0x240) != 0 || regtrace_get_u32(vic_dev, 0x244) != 0) &&
+        (regtrace_get_u32(vic_dev, REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET) == 1 ||
+         regtrace_get_u32(vic_dev, 0x240) == regtrace_get_u32(vic_dev, 0x244)))
+        writel(0x4444, base + 0x1a8);
     wmb();
     regtrace_vic_start_diag.wait_loops = i;
     regtrace_vic_start_diag.ret = 0;
@@ -23051,6 +23083,7 @@ static int regtrace_t40_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
            image_twidth, csi_fmt, vic_ctrl, reg_10c, i);
     return 0;
 }
+#line 23300
 
 static int regtrace_framechan_noisy_cmd(unsigned int cmd)
 {
