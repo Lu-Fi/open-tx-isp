@@ -5035,14 +5035,10 @@ u64 vae_tisp_clm_ct_interp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
 u64 vae_tisp_clm_write_lut(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
 int64_t tisp_ae_get_statistics(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_interrupt_static(uint32_t a0);
-int64_t tisp_ae_sensor_par_ctrls_update(uint32_t a0);
-int64_t tisp_ae_short_sensor_par_ctrls_update(uint32_t a0);
 int32_t tisp_ae_get_bv(uint32_t a0);
 int64_t tisp_ae_ev_alloc_calc(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7);
-int32_t tisp_ae_fps_calc_max_exp(uint32_t a0, uint32_t a1);
 int64_t tisp_ae_clac_deflicker_cfg(uint32_t a0);
 int64_t tisp_ae_par_sensor_trig(uint32_t a0);
-int64_t tisp_ae_par_calc(uint32_t a0, uint32_t a1);
 int64_t tisp_ae_roi_point(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int32_t tisp_ae_init_par_calc(uint32_t a0);
 int64_t tisp_ae_init(uint32_t a0, uintptr_t a1);
@@ -5265,7 +5261,6 @@ uint32_t tisp_defog_update_trans_k(uint32_t a0);
 int32_t tisp_defog_write_reg_para1(uint32_t a0);
 int32_t tisp_defog_write_reg_para3(uint32_t a0);
 int32_t tisp_defog_pm_resume(void);
-void * tisp_defog_update_reg_para2(int arg1);
 int32_t* tisp_defog_get_data(uint32_t a0, uintptr_t a1);
 int32_t tisp_defog_interrupt_static(uint32_t a0);
 int64_t tisp_defog_init(uint32_t channel, uintptr_t config_addr);
@@ -28683,195 +28678,6 @@ int32_t tisp_ae_interrupt_static(uint32_t channel)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000228f4 origin=fragment_seed original=tisp_ae_sensor_par_ctrls_update */
-
-int64_t tisp_ae_sensor_par_ctrls_update(uint32_t channel)
-{
-    uint32_t *info;
-    unsigned char *params;
-    unsigned char *state;
-    unsigned char *cache;
-    unsigned char *par;
-    uint32_t lower;
-    uint32_t upper;
-    uint32_t precision;
-
-    if (channel >= ARRAY_SIZE(ae_info) || !ae_info[channel])
-        return -EINVAL;
-    info = (uint32_t *)(uintptr_t)ae_info[channel];
-    params = (unsigned char *)(uintptr_t)info[0];
-    state = (unsigned char *)(uintptr_t)info[1];
-    cache = *(unsigned char **)(void *)(ae_cache +
-                                        channel * sizeof(uint32_t));
-    if (!cache)
-        cache = ae_cache_init + channel * 0x688;
-    par = (unsigned char *)&tisp_par_info + channel * 160;
-
-    *(uint32_t *)(state + 7536) =
-        *(uint32_t *)(sensor_ctrl_main_storage + 48);
-    *(uint32_t *)(state + 7540) = 1024;
-    *(uint32_t *)(state + 7544) = 1024;
-    *(uint32_t *)(state + 7548) = 1024;
-    *(uint32_t *)(state + 7552) =
-        *(uint32_t *)(sensor_ctrl_main_storage + 52);
-    *(uint32_t *)(state + 7556) = tisp_math_exp2(
-        *(uint32_t *)(sensor_ctrl_main_storage + 40), 16, 10);
-    *(uint32_t *)(state + 7560) = tisp_math_exp2(
-        *(uint32_t *)(sensor_ctrl_main_storage + 44), 16, 10);
-    *(uint32_t *)(state + 7564) = 32767;
-
-    lower = *(uint32_t *)(state + 7536);
-    if (params[1242] == 1 && lower < *(uint32_t *)(params + 440))
-        lower = *(uint32_t *)(params + 440);
-    upper = *(uint32_t *)(state + 7552);
-    if (params[1246] == 1 && upper > *(uint32_t *)(params + 456))
-        upper = *(uint32_t *)(params + 456);
-    if (lower > upper)
-        lower = upper;
-    *(uint32_t *)(cache + 608) = lower;
-    *(uint32_t *)(cache + 624) = upper;
-    *(uint32_t *)(params + 440) = lower;
-    *(uint32_t *)(params + 456) = upper;
-
-    lower = *(uint32_t *)(state + 7540);
-    if (params[1243] == 1 && lower < *(uint32_t *)(params + 444))
-        lower = *(uint32_t *)(params + 444);
-    upper = *(uint32_t *)(state + 7556);
-    if (params[1247] == 1 && upper > *(uint32_t *)(params + 460))
-        upper = *(uint32_t *)(params + 460);
-    if (lower > upper)
-        lower = upper;
-    *(uint32_t *)(cache + 612) = lower;
-    *(uint32_t *)(cache + 628) = upper;
-    *(uint32_t *)(params + 444) = lower;
-    *(uint32_t *)(params + 460) = upper;
-
-    lower = *(uint32_t *)(state + 7548);
-    if (params[1245] == 1 && lower < *(uint32_t *)(params + 452))
-        lower = *(uint32_t *)(params + 452);
-    upper = *(uint32_t *)(state + 7564);
-    if (params[1249] == 1 && upper > *(uint32_t *)(params + 468))
-        upper = *(uint32_t *)(params + 468);
-    if (lower > upper)
-        lower = upper;
-    *(uint32_t *)(cache + 620) = lower;
-    *(uint32_t *)(cache + 636) = upper;
-    *(uint32_t *)(params + 452) = lower;
-    *(uint32_t *)(params + 468) = upper;
-    *(uint32_t *)(cache + 616) = *(uint32_t *)(state + 7544);
-    *(uint32_t *)(cache + 632) = *(uint32_t *)(state + 7560);
-
-    *(uint16_t *)(state + 8554) = *(uint16_t *)(par + 74);
-    *(uint16_t *)(state + 8556) = *(uint16_t *)(par + 72);
-    if (!*(uint16_t *)(par + 58))
-        *(uint32_t *)(params + 1660) = 0x190001;
-    if (!*(uint16_t *)(par + 54))
-        *(uint32_t *)(params + 1664) = 0x50001;
-
-    precision = *(uint16_t *)(params + 1728);
-    *(uint32_t *)(cache + 1260) = fix_point_div_32(
-        precision,
-        (*(uint32_t *)(par + 48) >> 16) << precision,
-        (*(uint32_t *)(par + 48) & 0xffff) << precision);
-    *(uint32_t *)(cache + 1264) = fix_point_div_32(
-        precision,
-        (*(uint32_t *)(par + 52) >> 16) << precision,
-        (*(uint32_t *)(par + 52) & 0xffff) << precision);
-    *(uint32_t *)(cache + 1268) = fix_point_div_32(
-        precision,
-        (*(uint32_t *)(par + 56) >> 16) << precision,
-        (*(uint32_t *)(par + 56) & 0xffff) << precision);
-    *(uint32_t *)(params + 1660) =
-        ((*(uint32_t *)(par + 56) << 1) & 0xffff0000) + 2;
-    *(uint32_t *)(params + 1664) =
-        ((*(uint32_t *)(par + 52) << 1) & 0xffff0000) + 2;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000022e08 origin=fragment_seed original=tisp_ae_short_sensor_par_ctrls_update */
-
-int64_t tisp_ae_short_sensor_par_ctrls_update(uint32_t channel)
-{
-    uint32_t *info;
-    unsigned char *params;
-    unsigned char *state;
-    unsigned char *cache;
-    uint32_t lower;
-    uint32_t upper;
-
-    if (channel >= ARRAY_SIZE(ae_info) || !ae_info[channel])
-        return -EINVAL;
-    info = (uint32_t *)(uintptr_t)ae_info[channel];
-    params = (unsigned char *)(uintptr_t)info[0];
-    state = (unsigned char *)(uintptr_t)info[1];
-    cache = *(unsigned char **)(void *)(ae_cache +
-                                        channel * sizeof(uint32_t));
-    if (!cache)
-        cache = ae_cache_init + channel * 0x688;
-
-    *(uint32_t *)(state + 7568) =
-        *(uint32_t *)(sensor_ctrl_main_storage + 88);
-    *(uint32_t *)(state + 7572) = 1024;
-    *(uint32_t *)(state + 7576) = 1024;
-    *(uint32_t *)(state + 7580) = 1024;
-    *(uint32_t *)(state + 7584) =
-        *(uint32_t *)(sensor_ctrl_main_storage + 92);
-    *(uint32_t *)(state + 7588) = tisp_math_exp2(
-        *(uint32_t *)(sensor_ctrl_main_storage + 96), 16, 10);
-    *(uint32_t *)(state + 7592) = tisp_math_exp2(
-        *(uint32_t *)(sensor_ctrl_main_storage + 100), 16, 10);
-    *(uint32_t *)(state + 7596) = 32767;
-
-    lower = *(uint32_t *)(state + 7568);
-    if (params[1250] == 1 && lower < *(uint32_t *)(params + 472))
-        lower = *(uint32_t *)(params + 472);
-    upper = *(uint32_t *)(state + 7584);
-    if (params[1254] == 1 && upper > *(uint32_t *)(params + 488))
-        upper = *(uint32_t *)(params + 488);
-    if (lower > upper)
-        lower = upper;
-    *(uint32_t *)(cache + 640) = lower;
-    *(uint32_t *)(cache + 656) = upper;
-    *(uint32_t *)(params + 472) = lower;
-    *(uint32_t *)(params + 488) = upper;
-
-    if (*(uint16_t *)(params + 1224) == 1) {
-        lower = *(uint32_t *)(cache + 612);
-        upper = *(uint32_t *)(cache + 628);
-    } else {
-        lower = *(uint32_t *)(state + 7572);
-        if (params[1251] == 1 &&
-            lower < *(uint32_t *)(params + 476))
-            lower = *(uint32_t *)(params + 476);
-        upper = *(uint32_t *)(state + 7588);
-        if (params[1255] == 1 &&
-            upper > *(uint32_t *)(params + 492))
-            upper = *(uint32_t *)(params + 492);
-    }
-    if (lower > upper)
-        lower = upper;
-    *(uint32_t *)(cache + 644) = lower;
-    *(uint32_t *)(cache + 660) = upper;
-    *(uint32_t *)(params + 476) = lower;
-    *(uint32_t *)(params + 492) = upper;
-
-    lower = *(uint32_t *)(state + 7580);
-    if (params[1253] == 1 && lower < *(uint32_t *)(params + 484))
-        lower = *(uint32_t *)(params + 484);
-    upper = *(uint32_t *)(state + 7596);
-    if (params[1257] == 1 && upper > *(uint32_t *)(params + 500))
-        upper = *(uint32_t *)(params + 500);
-    if (lower > upper)
-        lower = upper;
-    *(uint32_t *)(cache + 652) = lower;
-    *(uint32_t *)(cache + 668) = upper;
-    *(uint32_t *)(params + 484) = lower;
-    *(uint32_t *)(params + 500) = upper;
-    *(uint32_t *)(cache + 648) = *(uint32_t *)(state + 7576);
-    *(uint32_t *)(cache + 664) = *(uint32_t *)(state + 7592);
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023188 origin=fragment_seed original=tisp_ae_get_bv */
 int32_t tisp_ae_get_bv(uint32_t a0)
 {
@@ -29087,45 +28893,6 @@ tisp_ae_get_bv0x2ec:
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000024684 origin=fragment_seed original=tisp_ae_fps_calc_max_exp */
-
-int32_t tisp_ae_fps_calc_max_exp(uint32_t channel, uint32_t period)
-{
-    uint32_t *info;
-    unsigned char *params;
-    unsigned char *state;
-    unsigned char *cache;
-    uint32_t precision;
-    uint32_t frame_lines;
-    uint32_t sensor_margin;
-    uint32_t result;
-
-    if (channel >= ARRAY_SIZE(ae_info) || !ae_info[channel])
-        return 0;
-    info = (uint32_t *)(uintptr_t)ae_info[channel];
-    params = (unsigned char *)(uintptr_t)info[0];
-    state = (unsigned char *)(uintptr_t)info[1];
-    cache = *(unsigned char **)(void *)(ae_cache +
-                                        channel * sizeof(uint32_t));
-    if (!cache)
-        cache = ae_cache_init + channel * 0x688;
-
-    precision = *(uint16_t *)(params + 1728);
-    if (precision > 31U)
-        return 0;
-    frame_lines = *(uint16_t *)(state + 8554);
-    sensor_margin = *(uint32_t *)(sensor_ctrl_main_storage +
-                                  channel * 108 + 52);
-    result = fix_point_mult2_32(precision,
-                                frame_lines << precision,
-                                *(uint32_t *)(cache + 1260));
-    result = (uint32_t)fix_point_div_32(precision, result, period) >>
-             precision;
-    if (result >= frame_lines - sensor_margin)
-        return result - (frame_lines - sensor_margin);
-    return 0;
-}
-
 #line 63354
 #line 65620
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000282fc origin=fragment_seed original=tisp_ae_clac_deflicker_cfg */
@@ -29167,144 +28934,6 @@ int64_t tisp_ae_par_sensor_trig(uint32_t channel)
         cache = (uintptr_t)&ae_cache_init + channel * 0x688U;
     *(uint8_t *)(cache + 1281) = 1;
     return cache;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000284e4 origin=fragment_seed original=tisp_ae_par_calc */
-
-static uint64_t t41_ae_mul_u64_u32_shr(uint64_t value, uint32_t factor,
-                                       uint32_t shift)
-{
-    uint64_t low_product = (uint64_t)(uint32_t)value * factor;
-    uint64_t high_product = (uint64_t)(uint32_t)(value >> 32) * factor;
-
-    if (!shift)
-        return low_product + (high_product << 32);
-    if (shift < 32U)
-        return (low_product >> shift) +
-               (high_product << (32U - shift));
-    if (shift < 64U)
-        return (low_product >> shift) +
-               (high_product >> (shift - 32U));
-    return 0;
-}
-
-int64_t tisp_ae_par_calc(uint32_t channel, uint32_t unused)
-{
-    uint32_t *info;
-    unsigned char *params;
-    unsigned char *state;
-    unsigned char *cache;
-    uint32_t precision;
-    uint32_t million_fixed;
-    uint32_t product;
-    uint32_t packed_period;
-    uint32_t base_max;
-    unsigned int i;
-    unsigned int equal_index = 15;
-
-    (void)unused;
-    if (channel >= ARRAY_SIZE(ae_info) || !ae_info[channel])
-        return -EINVAL;
-    info = (uint32_t *)(uintptr_t)ae_info[channel];
-    params = (unsigned char *)(uintptr_t)info[0];
-    state = (unsigned char *)(uintptr_t)info[1];
-    cache = *(unsigned char **)(void *)(ae_cache +
-                                        channel * sizeof(uint32_t));
-    if (!cache)
-        cache = ae_cache_init + channel * 0x688;
-
-    precision = *(uint16_t *)(params + 1728);
-    if (precision > 31U)
-        return -EINVAL;
-    million_fixed = 1000000U << precision;
-    product = (uint32_t)(((uint64_t)*(uint32_t *)(cache + 1260) *
-                          ((uint64_t)*(uint16_t *)(state + 8554) <<
-                           precision)) >> precision);
-    *(uint32_t *)(state + 8680) =
-        fix_point_div_32(precision, million_fixed, product);
-
-    *(uint32_t *)(cache + 676) = *(uint32_t *)(cache + 608);
-    *(uint32_t *)(cache + 680) = *(uint32_t *)(cache + 612);
-    *(uint32_t *)(cache + 684) = *(uint32_t *)(cache + 620);
-    packed_period = *(uint32_t *)(params + 1664);
-    base_max = tisp_ae_fps_calc_max_exp(
-        channel,
-        fix_point_div_32(precision,
-                         (packed_period >> 16) << precision,
-                         (packed_period & 0xffff) << precision));
-
-    for (i = 0; i < 15; ++i) {
-        unsigned char *slot = cache + 692 + i * 16;
-        uint32_t period_value =
-            *(uint32_t *)(params + 600 + i * 16);
-        uint32_t candidate = tisp_ae_fps_calc_max_exp(
-            channel,
-            fix_point_div_32(precision, million_fixed,
-                             period_value << precision));
-
-        if (candidate < *(uint32_t *)(cache + 608))
-            candidate = *(uint32_t *)(cache + 608);
-        else if (candidate > base_max)
-            candidate = base_max;
-        *(uint32_t *)(slot + 0) = candidate;
-        *(uint32_t *)(slot + 4) =
-            *(uint32_t *)(params + 604 + i * 16);
-        *(uint32_t *)(slot + 8) =
-            *(uint32_t *)(params + 608 + i * 16);
-    }
-
-    for (i = 0; i < 16; ++i) {
-        unsigned char *input = cache + 676 + i * 16;
-        uint64_t scaled = (uint64_t)*(uint32_t *)(input + 0) <<
-                          precision;
-
-        scaled = t41_ae_mul_u64_u32_shr(
-            scaled, *(uint32_t *)(input + 4), precision);
-        scaled = t41_ae_mul_u64_u32_shr(
-            scaled, *(uint32_t *)(input + 8), precision);
-        *(uint32_t *)(cache + 80 + i * 8) = (uint32_t)scaled;
-        *(uint32_t *)(cache + 84 + i * 8) = (uint32_t)(scaled >> 32);
-    }
-    for (i = 0; i < 15; ++i) {
-        if (*(uint32_t *)(cache + 80 + i * 8) ==
-                *(uint32_t *)(cache + 88 + i * 8) &&
-            *(uint32_t *)(cache + 84 + i * 8) ==
-                *(uint32_t *)(cache + 92 + i * 8)) {
-            equal_index = i;
-            break;
-        }
-    }
-    *(uint16_t *)(state + 8576) = equal_index;
-
-    if (*(uint32_t *)(params + 1736) == 0) {
-        for (i = 0; i < 16; ++i) {
-            unsigned char *slot = cache + 676 + i * 16;
-            uint32_t value;
-
-            if (*(uint32_t *)(params + 1732) == 0) {
-                value = *(uint32_t *)(slot + 0);
-                if (value < *(uint32_t *)(cache + 608))
-                    value = *(uint32_t *)(cache + 608);
-                else if (value > *(uint32_t *)(cache + 624))
-                    value = *(uint32_t *)(cache + 624);
-                *(uint32_t *)(slot + 0) = value;
-            }
-            value = *(uint32_t *)(slot + 4);
-            if (value < *(uint32_t *)(cache + 612))
-                value = *(uint32_t *)(cache + 612);
-            else if (value > *(uint32_t *)(cache + 628))
-                value = *(uint32_t *)(cache + 628);
-            *(uint32_t *)(slot + 4) = value;
-
-            value = *(uint32_t *)(slot + 8);
-            if (value < *(uint32_t *)(cache + 620))
-                value = *(uint32_t *)(cache + 620);
-            else if (value > *(uint32_t *)(cache + 636))
-                value = *(uint32_t *)(cache + 636);
-            *(uint32_t *)(slot + 8) = value;
-        }
-    }
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000028a4c origin=fragment_seed original=tisp_ae_roi_point */
@@ -29397,6 +29026,12 @@ int64_t tisp_ae_roi_point(uint32_t channel, uint32_t x0, uint32_t y0, uint32_t x
 
 
 
+/* The stock limit and exposure-list functions, readable C in tx_isp_t41_ae_c.inc (included further down). */
+static u32 t41ae_fps_calc_max_exp(u32 ch, u32 fps);
+static void t41ae_sensor_par_ctrls_update(u32 ch, const u8 *sensor_ctrl);
+static void t41ae_short_sensor_par_ctrls_update(u32 ch, const u8 *sensor_ctrl);
+static void t41ae_par_calc(u32 ch);
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000028ba0 origin=fragment_seed original=tisp_ae_init_par_calc */
 
 int32_t tisp_ae_init_par_calc(uint32_t channel)
@@ -29428,7 +29063,7 @@ int32_t tisp_ae_init_par_calc(uint32_t channel)
         (packed_period >> 16) << precision,
         (packed_period & 0xffff) << precision);
     *(uint32_t *)(state + 8684) =
-        tisp_ae_fps_calc_max_exp(channel, period);
+        t41ae_fps_calc_max_exp(channel, period);
     *(uint32_t *)(state + 8692) = *(uint32_t *)(cache + 1260);
     *(uint32_t *)(state + 8696) =
         *(uint16_t *)(state + 8554) - *(uint32_t *)(state + 8688);
@@ -29542,20 +29177,22 @@ int64_t tisp_ae_init(uint32_t channel, uintptr_t par)
            t41_safe_ae[channel].min_integration,
            t41_safe_ae[channel].max_integration, t41_ae_target_q8);
 
-    tisp_ae_sensor_par_ctrls_update(channel);
+    /* stock 0x28ed8..0x28fa0: sensor_ctrl_main goes to the two limit functions by value; they only read it */
+    t41ae_sensor_par_ctrls_update(channel, sensor_ctrl_main_storage);
 
     cache = *(uint32_t *)(void *)(ae_cache +
                                   channel * sizeof(uint32_t));
     if (!cache)
         cache = (uintptr_t)ae_cache_init + channel * 0x688;
-    if (info[3] == 1)
+    if (info[3] == 1) {    /* short exposure (WDR) only: list and limits */
         memcpy((void *)(cache + 928), (void *)(info[0] + 900), 256);
-    tisp_ae_short_sensor_par_ctrls_update(channel);
+        t41ae_short_sensor_par_ctrls_update(channel, sensor_ctrl_main_storage);
+    }
     memcpy((void *)(cache + 1540), (void *)(info[0] + 1488), 60);
     memcpy((void *)(cache + 1600), (void *)(info[0] + 1902), 60);
 
     tisp_ae_init_par_calc(channel);
-    tisp_ae_par_calc(channel, 0);
+    t41ae_par_calc(channel);
     tisp_ae_set_hardware_param(channel);
 
     width = *(uint32_t *)(par + 0);
@@ -36902,160 +36539,6 @@ int32_t tisp_defog_pm_resume(void)
     system_reg_write(T41_DEFOG_OPS_REG, 1);
 
     return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004a36c origin=model_output original=tisp_defog_update_reg_para2 */
-void * tisp_defog_update_reg_para2(int arg1) {
-    void *base = (void *)0x4000;
-    void *ptr = (void *)(*(void **)((uintptr_t)base + (arg1 << 2)));
-    void *s0 = *(void **)((char *)ptr + 0xc);
-    int *v1 = *(int **)((char *)ptr + 0x14);
-    void *s1 = *(void **)((char *)ptr + 0x10);
-
-    unsigned char t2 = *(unsigned char *)((char *)s0 + 0x13d);
-    unsigned char t3 = *(unsigned char *)((char *)s0 + 0x14f);
-    unsigned char t4 = *(unsigned char *)((char *)s0 + 0x11c);
-
-    int *t1 = v1;
-    unsigned char *i_ptr = (unsigned char *)((char *)s0 + 0x11d);
-    unsigned char *t0 = (unsigned char *)((char *)s0 + 0x150);
-    unsigned char *s2 = (unsigned char *)((char *)s0 + 0x14f);
-
-    do {
-        unsigned char s6_val = *i_ptr;
-        unsigned char s6_res;
-
-        if (t2 >= 0x41) {
-            s6_res = 0x7f - (((0x7f - s6_val) * (0x80 - t2)) >> 6);
-        } else {
-            s6_res = (t2 * s6_val) >> 6;
-        }
-
-        unsigned char v0_val = *t0;
-        unsigned char v0_res;
-
-        if (t3 >= 0x41) {
-            v0_res = 0x7f - (((0x7f - v0_val) * (0x80 - t3)) >> 6);
-        } else {
-            v0_res = (t3 * v0_val) >> 6;
-        }
-
-        i_ptr++;
-        *t1 = ((v0_res << 7) & (uintptr_t)&dpc_info) | (s6_res & 0x7f);
-        t0++;
-        t1++;
-    } while (i_ptr != s2);
-
-    int *i_1 = 0;
-    unsigned char *a3_1 = (unsigned char *)&v1[0x1d];
-
-    do {
-        unsigned char t2_1 = *(unsigned char *)((char *)s0 + 0x161);
-        unsigned char v0_8 = *(unsigned char *)((uintptr_t)s0 + 0x167 + (uintptr_t)i_1);
-        unsigned char *v0_10;
-
-        if (t2_1 >= 0x41) {
-            v0_10 = 0x3f - (((0x3f - v0_8) * (0x80 - t2_1)) >> 6);
-        } else {
-            v0_10 = (v0_8 * t2_1) >> 6;
-        }
-        *a3_1 = (uintptr_t)v0_10 & 0x3f;
-
-        unsigned char t2_2 = *(unsigned char *)((char *)s0 + 0x162);
-        unsigned char v0_13 = *(unsigned char *)((uintptr_t)s0 + 0x178 + (uintptr_t)i_1);
-        unsigned char *v0_15;
-
-        if (t2_2 >= 0x41) {
-            v0_15 = 0x3f - (((0x3f - v0_13) * (0x80 - t2_2)) >> 6);
-        } else {
-            v0_15 = (v0_13 * t2_2) >> 6;
-        }
-        ((void **)a3_1)[0x11] = (uintptr_t)v0_15 & 0x3f;
-
-        unsigned char t2_3 = *(unsigned char *)((char *)s0 + 0x163);
-        unsigned char v0_18 = *(unsigned char *)((uintptr_t)s0 + 0x189 + (uintptr_t)i_1);
-        unsigned char *v0_20;
-
-        if (t2_3 >= 0x41) {
-            v0_20 = 0x3f - (((0x3f - v0_18) * (0x80 - t2_3)) >> 6);
-        } else {
-            v0_20 = (v0_18 * t2_3) >> 6;
-        }
-        ((void **)a3_1)[0x22] = (uintptr_t)v0_20 & 0x3f;
-
-        unsigned char t2_4 = *(unsigned char *)((char *)s0 + 0x164);
-        unsigned char v0_23 = *(unsigned char *)((uintptr_t)s0 + 0x19a + (uintptr_t)i_1);
-        unsigned char v0_25;
-
-        if (t2_4 >= 0x41) {
-            v0_25 = 0x3f - (((0x3f - v0_23) * (0x80 - t2_4)) >> 6);
-        } else {
-            v0_25 = (v0_23 * t2_4) >> 6;
-        }
-        ((void **)a3_1)[0x33] = v0_25 & 0x3f;
-
-        unsigned char t2_5 = *(unsigned char *)((char *)s0 + 0x165);
-        unsigned char v0_28 = *(unsigned char *)((uintptr_t)s0 + 0x1ab + (uintptr_t)i_1);
-        unsigned char v0_30;
-
-        if (t2_5 >= 0x41) {
-            v0_30 = 0x3f - (((0x3f - v0_28) * (0x80 - t2_5)) >> 6);
-        } else {
-            v0_30 = (v0_28 * t2_5) >> 6;
-        }
-        ((void **)a3_1)[0x44] = v0_30 & 0x3f;
-
-        unsigned char t2_6 = *(unsigned char *)((char *)s0 + 0x166);
-        unsigned char v0_33 = *(unsigned char *)((uintptr_t)s0 + 0x1bc + (uintptr_t)i_1);
-        unsigned char v0_35;
-
-        if (t2_6 >= 0x41) {
-            v0_35 = 0x3f - (((0x3f - v0_33) * (0x80 - t2_6)) >> 6);
-        } else {
-            v0_35 = (v0_33 * t2_6) >> 6;
-        }
-        i_1++;
-        ((void **)a3_1)[0x55] = v0_35 & 0x3f;
-        a3_1++;
-    } while (i_1 != 0x11);
-
-    void *a1 = &v1[0x15];
-    unsigned char *i_2_ptr = (unsigned char *)((char *)s0 + 0x11d);
-
-    do {
-        unsigned char v0_37 = *i_2_ptr;
-        i_2_ptr++;
-        a1++;
-        *((unsigned char *)a1 - 1) = ((v0_37 * t4) >> 7) & 0x7f;
-    } while ((unsigned char *)i_2_ptr != (unsigned char *)((char *)s0 + 0x13d));
-
-    *(unsigned char *)((char *)v1 + 0x53) = *(unsigned char *)((char *)s0 + 0xfb);
-    *(unsigned char *)((char *)v1 + 0x52) = *(unsigned char *)((char *)s0 + 0xba);
-    *(unsigned char *)((char *)v1 + 0x51) = *(unsigned char *)((char *)s0 + 0xb9);
-    ((void **)v1)[0x14] = *(unsigned char *)((char *)s0 + 0x72);
-    ((void **)v1)[0x11] = (int)((char *)s0 + 0xbb);
-    ((void **)v1)[0x12] = (int)((char *)s0 + 0xdb);
-    ((void **)v1)[0x13] = (int)((char *)s0 + 0xfc);
-
-    *(unsigned char *)((char *)s1 + 0x96f) = *(unsigned char *)((char *)s0 + 0x72);
-    *(unsigned char *)((char *)s1 + 0x970) = *(unsigned char *)((char *)s0 + 0x73);
-    *(unsigned char *)((char *)s1 + 0x971) = *(unsigned char *)((char *)s0 + 0x74);
-    *(unsigned char *)((char *)s1 + 0x972) = *(unsigned char *)((char *)s0 + 0x75);
-    *(unsigned char *)((char *)s1 + 0x973) = *(unsigned char *)((char *)s0 + 0x76);
-    *(unsigned char *)((char *)s1 + 0x974) = *(unsigned char *)((char *)s0 + 0x77);
-    *(unsigned char *)((char *)s1 + 0x975) = *(unsigned char *)((char *)s0 + 0x78);
-    *(unsigned char *)((char *)s1 + 0x976) = *(unsigned char *)((char *)s0 + 0x79);
-    *(unsigned char *)((char *)s1 + 0x977) = *(unsigned char *)((char *)s0 + 0x7a);
-    *(unsigned char *)((char *)s1 + 0x978) = *(unsigned char *)((char *)s0 + 0x7b);
-
-    memcpy(s1 + 0x94d, s0 + 0x8d, 9);
-    memcpy(s1 + 0x956, s0 + 0x96, 0x19);
-    memcpy(s1 + 0x93c, s0 + 0x7c, 0x11);
-
-    *(void **)((char *)s1 + 0x880) = s0 + 0xaf;
-    *(void **)((char *)s1 + 0x884) = s0 + 0xb4;
-
-    return s0 + 0xaf;
 }
 
 /*
