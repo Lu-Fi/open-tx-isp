@@ -10493,91 +10493,45 @@ int32_t video_input_cmd_show(uintptr_t seq_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000063ac origin=fragment_seed original=subdev_sensor_ops_release_all_sensor */
-int32_t subdev_sensor_ops_release_all_sensor(uintptr_t a0)
+/* keeps the stock string / LUT references of the lifted functions below (no code) */
+#define T41_STR_KEEP(s) __asm__ volatile("" : : "r"((uintptr_t)(&(s))), "r"((uintptr_t)(&__pow2_lut)))
+/* Stock 0x63ec: unlink every sensor on the subdev's list at sd+276 (list_del with LIST_POISON1/2); an I2C sensor
+ * (node+40 == 1) puts its adapter and unregisters its client (node-20), an SPI one (2) is only unlinked, any other
+ * type ends the walk with a message and -EINVAL.  The devnode still open (sd+304 == 1): -1.  NULL sd: -EINVAL
+ * (#1682: the lift returned 0).  Oracle-proven: tools/ko_emu/oracle_t41_misc_1682.py. */
+int32_t subdev_sensor_ops_release_all_sensor(uintptr_t sd)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t head, node, next, prev, client, adapter;
+    uint32_t type;
 
-    v0 = -22;
-    if (a0 == 0) { goto subdev_sensor_ops_release_all_sensor0x148; }
-
-    v1 = *(uint32_t *)((char *)a0 + 304);
-    v0 = 1;
-
-    s0 = a0;
-    if (v1 == v0) { goto subdev_sensor_ops_release_all_sensor0x5c; }
-
-    s2 = (unsigned int *)&private_i2c_put_adapter;
-    s4 = a0 + 276;
-
-subdev_sensor_ops_release_all_sensor0x48:
-    v0 = *(uint32_t *)((char *)s0 + 276);
-
-subdev_sensor_ops_release_all_sensor0x4c:
-    if (v0 != s4) { goto subdev_sensor_ops_release_all_sensor0xb0; }
-
-    v0 = 0;
-    goto subdev_sensor_ops_release_all_sensor0x90;
-
-subdev_sensor_ops_release_all_sensor0x5c:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC26)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_40, t41_pf_39, 135, t41_pf_39, 135); });
-
-    v0 = -1;
-
-subdev_sensor_ops_release_all_sensor0x90:
-    return (int32_t)v0;
-
-subdev_sensor_ops_release_all_sensor0xb0:
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)a0 + 4) = v1;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = 256;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v1 = 512;
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 40);
-    a0 = 1;
-
-    if (LIFT_LIKELY(v1 == a0)) {
-
-        s3 = *(uint32_t *)((char *)v0 + -20);
-        a0 = *(uint32_t *)((char *)s3 + 24);
-
-        if (LIFT_LIKELY(a0 != 0)) {
-
-            v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
-
-        }
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(s3);
-
-        v0 = *(uint32_t *)((char *)(s0) + 276);
-        goto subdev_sensor_ops_release_all_sensor0x4c;
-
+    if (sd == 0)
+        return -22;
+    if (*(uint32_t *)(sd + 304) == 1) {
+        T41_STR_KEEP(LC26);
+        isp_printf(2, t41_pf_40, t41_pf_39, 135, t41_pf_39, 135);
+        return -1;
     }
-    v0 = 2;
-
-    int _bc_v1_19 = v1 == v0;
-    v0 = 150;
-    if (_bc_v1_19) { goto subdev_sensor_ops_release_all_sensor0x48; }
-
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC27)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_22, t41_1139_21, 150, t41_1139_21, 150); });
-
-    v0 = -22;
-    goto subdev_sensor_ops_release_all_sensor0x90;
-
-subdev_sensor_ops_release_all_sensor0x148:
-
-    /* asm: 64f8:	00000000 	nop */
-
+    head = sd + 276;
+    while ((node = *(uintptr_t *)head) != head) {
+        next = *(uintptr_t *)node;
+        prev = *(uintptr_t *)(node + 4);
+        *(uintptr_t *)(next + 4) = prev;
+        *(uintptr_t *)prev = next;
+        *(uint32_t *)node = 0x100;
+        *(uint32_t *)(node + 4) = 0x200;
+        type = *(uint32_t *)(node + 40);
+        if (type == 1) {
+            client = *(uintptr_t *)(node - 20);
+            adapter = *(uintptr_t *)(client + 24);
+            if (adapter != 0)
+                ((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(adapter);
+            ((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(client);
+        } else if (type != 2) {
+            T41_STR_KEEP(LC27);
+            isp_printf(2, t41_1139_22, t41_1139_21, 150, t41_1139_21, 150);
+            return -22;
+        }
+    }
     return 0;
 }
 
@@ -47059,148 +47013,56 @@ int32_t ispcore_frame_channel_reqbufs(void* chan, int32_t* req)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006f5d8 origin=fragment_seed original=ispcore_frame_channel1_debug_qbuf */
-int32_t ispcore_frame_channel1_debug_qbuf(uintptr_t a0, uintptr_t a1)
+/* Stock 0x6f618: queue a buffer on the channel-1 debug path.  Pad -> subdev -> core (+268), channel = pad+32.
+ * Marks the buffer queued (state byte buf-28 = 4, then 5, count buf-24 + 1), sets the UV plane address buf+12 =
+ * Y + aligned width * aligned height (isp_nv12_wbit / hbit) and hands {Y, UV, channel+24} to the core's debug
+ * device (core+560, op +156, cmd 0x4000004).  A channel in a format >= 2: message, -1 with the channel lock still
+ * held (stock).  #1683: the device gets the 3-word record like stock (the lift passed one word).  Our extra:
+ * a NULL op is skipped.  Oracle-proven: tools/ko_emu/oracle_t41_misc_1682.py. */
+int32_t ispcore_frame_channel1_debug_qbuf(uintptr_t pad, uintptr_t vbuf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_2c = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t sd, core = 0, chan, dev, op;
+    uint32_t flags = 0, wa, ha, size, rec[3];
 
-    s2 = 0;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = a0 < -4095;
-
-        if (v0 == 0) { goto ispcore_frame_channel1_debug_qbuf0x44; }
-
-        v0 = *(uint32_t *)((char *)a0 + 0);
-
-        v1 = v0 < -4095;
-        if (v0 == 0) { goto ispcore_frame_channel1_debug_qbuf0x44; }
-
-        if (v1 == 0) { goto ispcore_frame_channel1_debug_qbuf0x44; }
-
-        s2 = *(uint32_t *)((char *)v0 + 268);
-
+    if (pad != 0 && pad < (uintptr_t)-4095) {
+        sd = *(uintptr_t *)pad;
+        if (sd != 0 && sd < (uintptr_t)-4095)
+            core = *(uintptr_t *)(sd + 268);
     }
-ispcore_frame_channel1_debug_qbuf0x44:
-    s3 = *(uint32_t *)((char *)a0 + 32);
-
-    local_2c = 0;
-    if (LIFT_LIKELY(s2 != 0)) {
-
-        v0 = s2 < -4095;
-
-        if (v0 != 0) { goto ispcore_frame_channel1_debug_qbuf0x70; }
-
-    }
-    v0 = -22;
-    if (s3 == 0) { goto ispcore_frame_channel1_debug_qbuf0x17c; }
-
-    v1 = s3 < -4095;
-
-    if (v1 == 0) { goto ispcore_frame_channel1_debug_qbuf0x180; }
-
-ispcore_frame_channel1_debug_qbuf0x70:
-    v0 = -22;
-    if (a1 == 0) { goto ispcore_frame_channel1_debug_qbuf0x17c; }
-
-    v1 = a1 < -4095;
-
-    if (v1 == 0) { goto ispcore_frame_channel1_debug_qbuf0x180; }
-
-    s0 = a1;
-    if (s3 == 0) { goto ispcore_frame_channel1_debug_qbuf0x1b4; }
-
-    *(uint8_t *)((char *)a1 + -28) = 4;
-    s1 = s3 + 168;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s3 + 168, &local_2c);
-
-    v0 = *(uint32_t *)((char *)s3 + 12);
-    v0 = v0 < 2;
-
-    int _bc_v0_21 = v0 == 0;
-    v0 = (unsigned int *)&isp_nv12_wbit;
-    if (_bc_v0_21) { goto ispcore_frame_channel1_debug_qbuf0x148; }
-
-    v1 = *(uint32_t *)((char *)((char *)&isp_nv12_wbit));
-    a1 = *(uint32_t *)((char *)s3 + 4);
-    v0 = (unsigned int *)&isp_nv12_hbit;
-    a0 = *(uint32_t *)((char *)((char *)&isp_nv12_hbit));
-    v0 = (uintptr_t)v1 - 1;
-    v0 = (uintptr_t)v0 + a1;
-    a1 = *(uint32_t *)((char *)s3 + 8);
-
-    LIFT_SET(v1, -(uint32_t)(uintptr_t)v1); /* #1407: lift addr 0x6f6b0 negu v1,v1 */
-
-    v0 = (uintptr_t)v0 & (uintptr_t)v1;
-    v1 = a0 - 1;
-    v1 = (uintptr_t)v1 + a1;
-
-    LIFT_SET(a0, -(uint32_t)(uintptr_t)a0); /* #1407: lift addr 0x6f6c0 negu a0,a0 */
-
-    v1 = (uintptr_t)v1 & a0;
-    a1 = (uintptr_t)v0 * (uintptr_t)v1;
-    a0 = 5;
-
-    *(uint8_t *)((char *)s0 + -28) = a0;
-    a0 = *(uint32_t *)((char *)s0 + -24);
-    a0 = a0 + 1;
-    *(uint32_t *)((char *)s0 + -24) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 8);
-    v0 = a1 + a0;
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    a0 = *(uint32_t *)((char *)s2 + 560);
-    v0 = *(uint32_t *)((char *)s3 + 24);
-
-    if (a0 != 0) { goto ispcore_frame_channel1_debug_qbuf0x198; }
-
-    a1 = local_2c;
-
-ispcore_frame_channel1_debug_qbuf0x130:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)((uintptr_t)s1, (uintptr_t)local_2c);
-
-    v0 = 0;
-    goto ispcore_frame_channel1_debug_qbuf0x17c;
-
-ispcore_frame_channel1_debug_qbuf0x148:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_175, t41_pf_174, 1290, t41_pf_174, 1290); });
-
-    v0 = -1;
-
-ispcore_frame_channel1_debug_qbuf0x17c:
-    return (int32_t)v0;
-
-ispcore_frame_channel1_debug_qbuf0x180:
-    return (int32_t)v0;
-
-ispcore_frame_channel1_debug_qbuf0x198:
-    {
-        /* openimp #1114: stock 0x6c9b0: a0 = *(core + 560); (*(a0 + 156))(a0, 0x4000004, &buf), buf = the queued
-         * buffer address *(s0 + 8) (sw a0,32(sp) @0x6c950) */
-        uint32_t buf = *(uint32_t *)((char *)s0 + 8);
-        uintptr_t fn = *(uint32_t *)((char *)a0 + 156);
-
-        v0 = fn ? (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))fn)(a0, 0x4000004, (uintptr_t)&buf) : 0;
+    chan = *(uintptr_t *)(pad + 32);
+    if ((core == 0 || core >= (uintptr_t)-4095) && (chan == 0 || chan >= (uintptr_t)-4095))
+        return -22;
+    if (vbuf == 0 || vbuf >= (uintptr_t)-4095)
+        return -22;
+    if (chan == 0) {
+        T41_STR_KEEP(LC1);
+        isp_printf(2, t41_pf_176, t41_pf_174, 1308, t41_pf_174, 1308, vbuf, 0);
+        return 0;
     }
 
-    a1 = local_2c;
-    goto ispcore_frame_channel1_debug_qbuf0x130;
-
-ispcore_frame_channel1_debug_qbuf0x1b4:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC1)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_176, t41_pf_174, 1308, t41_pf_174, 1308, local_2c, 0); });
-
-    v0 = 0;
-    goto ispcore_frame_channel1_debug_qbuf0x17c;
-
+    *(uint8_t *)(vbuf - 28) = 4;
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(chan + 168, (uintptr_t)&flags);
+    if (*(uint32_t *)(chan + 12) >= 2) {
+        T41_STR_KEEP(LC0);
+        isp_printf(2, t41_pf_175, t41_pf_174, 1290, t41_pf_174, 1290);
+        return -1;
+    }
+    wa = *(uint32_t *)(void *)isp_nv12_wbit;
+    ha = *(uint32_t *)(void *)isp_nv12_hbit;
+    size = ((wa - 1 + *(uint32_t *)(chan + 4)) & -wa) * ((ha - 1 + *(uint32_t *)(chan + 8)) & -ha);
+    *(uint8_t *)(vbuf - 28) = 5;
+    *(uint32_t *)(vbuf - 24) += 1;
+    rec[0] = *(uint32_t *)(vbuf + 8);
+    rec[1] = rec[0] + size;
+    *(uint32_t *)(vbuf + 12) = rec[1];
+    dev = *(uintptr_t *)(core + 560);
+    rec[2] = *(uint32_t *)(chan + 24);
+    if (dev != 0) {
+        op = *(uintptr_t *)(dev + 156);
+        if (op != 0)
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))op)(dev, 0x4000004, (uintptr_t)rec);
+    }
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(chan + 168, flags);
     return 0;
 }
 
@@ -50238,8 +50100,6 @@ int32_t isp_interrupts_enable(uintptr_t subdev_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072820 origin=fragment_seed original=ispcore_resume_module */
-/* keeps the stock string / LUT references of the lifted PM functions (no code) */
-#define T41_PM_KEEP(s) __asm__ volatile("" : : "r"((uintptr_t)(&(s))), "r"((uintptr_t)(&__pow2_lut)))
 /* Stock 0x72860: clocks on, tuning resume, IRQs, IPC kick, then internal->resume_module of every child subdev in
  * the 16 slots at isp+60 (an error other than -ENOIOCTLCMD ends the walk with a message); the MSCA PM word goes
  * back to 0xf0008 and 5 to 0xb3380000.  NULL / ERR_PTR core or isp: -EINVAL; state isp+296 < 2 (signed, stock
@@ -50257,14 +50117,14 @@ int32_t ispcore_resume_module(uintptr_t core)
     if (*(int32_t *)(isp + 296) < 2)
         return 0;
 
-    T41_PM_KEEP(LC171);
+    T41_STR_KEEP(LC171);
     isp_printf(0, t41_1139_10, t41_1139_88, 2196);
     ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_clks_ops)(core, 1);
     ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_resume_all)(0);
     /* stock passes (core, 0) to the one-argument isp_interrupts_enable */
     ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_interrupts_enable)(core, 0);
     ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ipc_triger)(core);
-    T41_PM_KEEP(LC171);
+    T41_STR_KEEP(LC171);
     isp_printf(0, t41_1139_10, t41_1139_88, 2219);
 
     for (slot = (uintptr_t *)(isp + 60); slot != (uintptr_t *)(isp + 124); slot++) {
@@ -50278,7 +50138,7 @@ int32_t ispcore_resume_module(uintptr_t core)
         ret = t41_call_subdev_pm(*(uintptr_t *)(internal + 12), sd);
         if (ret == 0 || ret == -515)
             continue;
-        T41_PM_KEEP(LC172);
+        T41_STR_KEEP(LC172);
         isp_printf(2, t41_pf_191, t41_pf_190, 2230, t41_pf_190, 2230, *(uint32_t *)(sd + 8));
         break;
     }
@@ -50347,7 +50207,7 @@ int32_t ispcore_suspend_module(uintptr_t core)
     if (*(int32_t *)(isp + 296) < 2)
         return 0;
 
-    T41_PM_KEEP(LC173);
+    T41_STR_KEEP(LC173);
     isp_printf(0, t41_1139_12, t41_1139_89, 2134);
     for (slot = (uintptr_t *)(isp + 60); slot != (uintptr_t *)(isp + 124); slot++) {
         sd = *slot;
@@ -50361,7 +50221,7 @@ int32_t ispcore_suspend_module(uintptr_t core)
         if (ret == 0 || ret == -515)
             continue;
         /* #1169: stock .rodata+15668 = __func__ (keep-alive only, #1139) */
-        T41_PM_KEEP(LC174);
+        T41_STR_KEEP(LC174);
         isp_printf(2, t41_pf_193, t41_pf_192, 2145, t41_pf_192, 2145, *(uint32_t *)(sd + 8));
         break;
     }
