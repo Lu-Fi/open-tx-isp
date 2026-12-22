@@ -3970,3 +3970,10 @@ oracle_objdump_path_1679_check:
 	@if grep -n 'thingino-out/[^ ]*objdump' ../tools/ko_emu/*.py; then echo "oracle_objdump_path_1679_check: FAIL (fixed objdump path, use MIPS_OBJDUMP / T40_CC)"; exit 1; fi
 	@n=$$(grep -l 'os.environ.get("MIPS_OBJDUMP")' ../tools/ko_emu/oracle_t41_wdr_fusion_1407.py ../tools/ko_emu/oracle_t40_wdr_deghost_1554.py | wc -l); [ "$$n" = 2 ] || { echo "oracle_objdump_path_1679_check: FAIL (MIPS_OBJDUMP lookup missing)"; exit 1; }
 	@echo "oracle_objdump_path_1679_check: ok"
+
+# openimp #539: nine readable T21 OEM-layer functions (source guard; oracle needs T21_OEM_KO, T21_RECOVERED_O)
+.PHONY: t21_oem_small_539_check
+CHECK_TARGETS += t21_oem_small_539_check
+t21_oem_small_539_check:
+	sh ./t21_oem_small_539_check.sh
+	sh ./t21_oem_small_539_check.sh --mutate
