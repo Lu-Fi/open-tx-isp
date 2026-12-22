@@ -8379,6 +8379,8 @@ void *private_kmalloc(size_t size, gfp_t flags)
      * it field by field and copy it to user space whole; any field a getter
      * skips would otherwise leak stale kernel heap. */
     p = kmalloc(size, flags | __GFP_ZERO);
+    if (!p)
+        printk(KERN_ERR "%s: kmalloc(%zu) failed\n", __func__, size);
     t21_free_watch_note_alloc(p, __builtin_return_address(0));
     return p;
 }

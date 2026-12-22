@@ -319,6 +319,13 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Intermittent "gpio request failed 18/16", "not an sc1a4t chip", `g_chip_ident ret=-5 reason=tx-isp-streamon` and no picture after a runtime ko reload with `fast_start=1` (Jooan A6M, sc1a4t). Cause: the fast-start kthread waited only for the sensor subdev, which appears in the sensor probe before modprobe's `g_chip_ident` (pwdn/reset sequence, ~100 ms). The prime's s_stream then ran a second `g_chip_ident` concurrently (19 ms margin in a traced good run); its pwdn/0x3004 writes hit the first one mid-reset and the sensor answered -EIO until the sensor module was reloaded.
 - Fix (vendor order: the built-in vendor sensor is registered and identified before the fast-start sequence): `t23_fs_thread` also waits for `regtrace_t23_sensor_identified`. Guard `tests/check_t23_fs_ident_1720.sh` (fails on the old code, 3 mutants). Device: a debug build that delays the modprobe ident by 40 ms reproduced the failure 3/3 on the old code and 3/3 clean with the fix; 10/10 back-to-back runtime reloads of the fixed ko with chip ident OK.
 
+## 2026-12-22: T21 private_kmalloc prints the stock failure line (openimp #1694)
+
+- T21 `private_kmalloc` (stock tx-isp-t21.ko 0x3c0) prints `KERN_ERR "%s: kmalloc(%zu) failed"` when the allocation
+  fails (log-only difference before). The always-zeroed allocation stays (extra, leak guard for the tuning getters).
+- Guard `t21_kmalloc_1694_check` (3 source mutants) with Unicorn oracle `oracle_t21_kmalloc_1694.py` (0 / 400 mismatches; old code 155 / 400). Source/oracle
+  proof only, no device test.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

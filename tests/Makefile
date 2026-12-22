@@ -4073,3 +4073,9 @@ CHECK_TARGETS += t21_trc_539_check
 t21_trc_539_check:
 	sh ./t21_trc_539_check.sh
 	sh ./t21_trc_539_check.sh --mutate
+
+# openimp #1694: T21 private_kmalloc prints the stock KERN_ERR line on failure; oracle with T21_OEM_KO + T21_RECOVERED_O
+.PHONY: t21_kmalloc_1694_check
+CHECK_TARGETS += t21_kmalloc_1694_check
+t21_kmalloc_1694_check:
+	sh ./check_t21_kmalloc_1694.sh --mutate
