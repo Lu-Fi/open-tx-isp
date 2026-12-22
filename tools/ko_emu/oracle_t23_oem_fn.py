@@ -34,6 +34,7 @@ FUNCS = {
     "fix_point_mult2": (0x133a8, 0x1b0, "mult2", 2),
     "tiziano_ae_para_addr": (0x496f0, 0x2cc, "para", 0),
     "fix_point_div_64": (0x13884, 0x178, "div64", 2),
+    "fix_point_mult2_64": (0x13670, 0x1a0, "mult2_64", 2),
 }
 LD_FUNCS = {
     "tisp_adr_param_array_get": (0x330fc, 0x5c4, "adr_get", 1),
@@ -65,7 +66,7 @@ PFX, OPFX = ("LD_", "oemd_") if LD else ("LA_", "oem_")
 # objects: (name without the oem prefix, vendor section, offset, size), in vendor address order
 OBJ = list(LD_OBJ) if LD else []
 if LD: STUBS = LD_STUBS
-PURE = RULE in ("mult2", "div64")       # no object is read or written: none is filled (the same states for both layers)
+PURE = RULE in ("mult2", "mult2_64", "div64")       # no object is read or written: none is filled (the same states for both layers)
 if PURE: OBJ = []
 for m in re.finditer(r'\{ 0x(1[49][0-9a-f]{6})u, (\d+)u, [^\n]*?&oem_(\w+) \+ 0', "" if LD or PURE else open(a.src).read()):
     va = int(m.group(1), 16); OBJ.append((m.group(3), ".data" if va < 0x19000000 else ".bss", va & 0xffffff, int(m.group(2))))
@@ -180,8 +181,8 @@ def state(n, img):
         bufs = [[word() for _ in range(124)], [word()]]
         reg = [hz, fps, 1 + nx() % 4000, rnd()]
         stack = {4: B(0), 5: B(1)}
-    elif RULE == "mult2":           # q, -, x (a2:a3), y (stack words 4, 5)
-        q = nx() % 64
+    elif RULE in ("mult2", "mult2_64"):     # q (mult2_64: never 0, the vendor code would shift by 64), -, x (a2:a3), y (stack words 4, 5)
+        q = nx() % 64 if RULE == "mult2" else 1 + nx() % 63
         v = [rnd(), rnd(), rnd(), rnd()]
         for i in range(4):
             k = nx() % 4

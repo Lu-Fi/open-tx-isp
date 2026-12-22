@@ -92,3 +92,6 @@ defog_wei_interpcot	s/if (c != 0 \&\& out\[c\] < out\[c - 1\])/if (c != 0 \&\& o
 defog_wei_interpcot	s/(void)LD_tiziano_defog_set_reg_params(0, 0, 0, 0, 0);//
 defog_wei_interpcot	s/const uint32_t cls = class_map\[r \* cols + c\];/const uint32_t cls = class_map[r * rows + c];/
 defog_wei_interpcot	s/out\[c\] = 0;/out[c] = 1;/
+fix_point_mult2_64	s/const uint64_t frac_mask = ~0ULL >> (64 - q);/const uint64_t frac_mask = ~0ULL >> (63 - q);/
+fix_point_mult2_64	s/const uint64_t x_int = x >> q, x_frac = x \& frac_mask;/const uint64_t x_int = x >> q, x_frac = x_int \& frac_mask;/
+fix_point_mult2_64	s/const uint64_t y_int = y >> q, y_frac = y \& frac_mask;/const uint64_t y_int = y >> q, y_frac = y;/
