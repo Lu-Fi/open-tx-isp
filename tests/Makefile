@@ -4509,3 +4509,11 @@ t4x_delift_539d_oracle:
 CHECK_TARGETS += t40_mdma_irq_1657_check
 t40_mdma_irq_1657_check:
 	@. ./oracle_local_defaults.sh; sh ./check_t40_mdma_irq_1657.sh && sh ./check_t40_mdma_irq_1657.sh --mutate
+
+
+# openimp #539 / #1716: T40 ispcore_video_s_stream readable, vendor oracle over all paths (Unicorn)
+CHECK_TARGETS += t40_s_stream_539_oracle
+ORACLES += t40_s_stream_539_oracle
+.PHONY: t40_s_stream_539_oracle
+t40_s_stream_539_oracle:
+	sh ./t40_s_stream_539_oracle.sh
