@@ -2262,7 +2262,7 @@ lifted_ptr_scale_check:
 	@# #189 postret: OEM `jr ra` delay-slot statements restored in front of the return (class postret only)
 	python3 ./lifted_ptr_scale_check.py --expect-clean t40:pop_buffer_fifo:postret t40:tisp_ae_main_mean_update:postret \
 		t40:tisp_ae_params_transmit:postret t40:tisp_ae_sec_mean_update:postret t40:tisp_awb_set_statis_localtion:postret \
-		t41:api_ae_set_exprinfo_attr:postret t41:tisp_msca_ch_curve_write:postret t41:vic_core_ops_init:postret \
+		t41:api_ae_set_exprinfo_attr:postret t41:vic_core_ops_init:postret \
 		t40:tisp_defog_wdr_choose_para:postret \
 		t40:tisp_sdns_wdr_en:postret t40:tisp_wdr_get_lum_s:postret t41:tisp_ae_api_get_antiflick:postret:postret
 	@# #189 tailcall / argc: lost `jr t9` tail calls and one-argument system_reg_write calls restored (vendor41 compared)
@@ -4725,3 +4725,10 @@ t41_v4l2_k7_1820_check:
 CHECK_TARGETS += t41_params_copy_1673_check
 t41_params_copy_1673_check:
 	sh ./check_t41_params_copy_1673.sh --mutate
+
+# openimp #539 (fableH 2026-12-22): T41 dead lifted tails of tisp_s_mdns_ratio / ivdc_misc_unlocked_ioctl and the
+# caller-less tisp_msca_ch_curve_write stay out (source guard + mutations)
+.PHONY: t41_dead_tails_539h_check
+CHECK_TARGETS += t41_dead_tails_539h_check
+t41_dead_tails_539h_check:
+	sh ./check_t41_dead_tails_539h.sh --mutate
