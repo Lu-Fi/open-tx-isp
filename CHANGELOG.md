@@ -61,6 +61,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `isp_vic_interrupt_service_routine` (T40): readable C, no behaviour change (the lift was stock-equal). Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_vic_isr.py` (every stock instruction executed, 0 mismatches; mutants die).
 - Guards: `t40_vic_start_1699_check`, `t40_vic_isr_539_check` (source facts + mutations, Unicorn oracle with `T40_OEM_KO` + `T40_RECOVERED_NOINL_O`); `t40_vic_layout_check`, `t40_lift_fixes_check`, `lifted_hilo_1407_check`, `t40_t30_jalr` adapted to the readable code.
 
+## 2026-12-22: T41 tisp_ae_init runs the proven limit and exposure-list functions (openimp #1709, #539)
+- `tisp_ae_init` set up the exposure limits and the exposure list with older copies of four vendor functions
+  (`tisp_ae_sensor_par_ctrls_update`, `tisp_ae_short_sensor_par_ctrls_update`, `tisp_ae_par_calc`,
+  `tisp_ae_fps_calc_max_exp` in tx_isp_t41_recovered.c). They differed from the stock module (357 / 349 / 13 / 16 of
+  400 random states per function): no per-channel step in sensor_ctrl_main (second sensor got the limits of the
+  first), exposure-list mode and stock clamp order missing, 64-bit instead of 32-bit shift in the line time. The
+  copies are gone (373 lines); `tisp_ae_init` and `tisp_ae_init_par_calc` call the readable functions of
+  tx_isp_t41_ae_c.inc that the retune path already used.
+- The short-exposure limits ran on every AE init; stock runs them only with the short exposure on (0x28f04). Fixed.
+- Dead `tisp_defog_update_reg_para2` copy removed from tx_isp_t41_recovered.c (154 lines; the live one is in
+  tx_isp_t41_dfg_c.inc).
+- Proof: `tools/ko_emu/oracle_t41_ae_limits_539r.py` (stock tx-isp-t41.ko against our object: the four functions,
+  `tisp_ae_init_par_calc` and `tisp_ae_set_hardware_param` (unchanged, equal); 400 states per function, 0
+  mismatches, 1038/1038 stock instructions, 12 input mutants die; oracle-proven, not bit-exact); guard
+  `t41_ae_init_1709_check`. Not device-tested (first AE setup only; every retune rewrote the same fields).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 
