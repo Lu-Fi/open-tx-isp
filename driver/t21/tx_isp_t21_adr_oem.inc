@@ -957,20 +957,14 @@ static uint64_t L_tisp_s_adr_str_internal(uint32_t strength, uint32_t call_arg1,
 	return ((uint64_t)1 << 32) | 0x19010000u;
 }
 
+/* tisp_defog_process (vendor tx-isp-t21.ko 0x25470; openimp #539, oracle-proven): one defog step; always 0 */
 static uint64_t L_tisp_defog_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
+	uint32_t frame[6] __aligned(8) = { 0 };	/* o32 frame of the lifted callee */
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2020000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_defog_algorithm + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	{ uint64_t q_ = L_tiziano_defog_algorithm(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	L_tiziano_defog_algorithm(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
 /*
@@ -1238,38 +1232,24 @@ static uint64_t L_tisp_ae_g_min(uint32_t dst_va, uint32_t unused_a1, uint32_t un
 	return 0;
 }
 
+/* tiziano_ae_compensation_set (vendor tx-isp-t21.ko 0x2c5d4; openimp #539, oracle-proven): new AE compensation, both AE triggers set */
 static uint64_t L_tiziano_ae_compensation_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)caller_sp;
-	ret_lo = (uint32_t)(0x14040000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&ae_compensation + 0))) + 0u)) = p0;
-	ret_hi = (uint32_t)(0x19010000u);
-	ret_lo = (uint32_t)(0u + (uint32_t)1);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&trig + 0))) + 0u)) = ret_lo;
-	ret_hi = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&force_trig + 0))) + 0u)) = ret_lo;
+	(void)p1; (void)p2; (void)p3; (void)caller_sp;
+	ae_compensation = p0;
+	trig = 1;
+	force_trig = 1;
 	t21_ae_comp_refresh();
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	return 0;
 }
 
+/* tiziano_ae_s_ev_start (vendor tx-isp-t21.ko 0x2c5f8; openimp #539, oracle-proven): start EV for the next AE init (the stock returns nothing) */
 static uint64_t L_tiziano_ae_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)caller_sp;
-	ret_lo = (uint32_t)(0x14040000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem_ae_ev_init_strict + 0))) + 0u)) = p0;
-	ret_hi = (uint32_t)(0u + (uint32_t)1);
-	ret_lo = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(ret_lo + (uint32_t)17560) = ret_hi;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	(void)p1; (void)p2; (void)p3; (void)caller_sp;
+	*(uint32_t *)(void *)oem_ae_ev_init_strict = p0;
+	ae_ev_init_en = 1;
+	return 0;
 }
 
 /*
@@ -1323,67 +1303,48 @@ static uint64_t L_tiziano_ae_s_max_again(uint32_t cap_log2, uint32_t unused_a1, 
 	return 0;
 }
 
+/* tiziano_ae_s_max_isp_dgain (vendor tx-isp-t21.ko 0x2c67c; openimp #539, oracle-proven): word 8 of tisp_ae_ctrls = exp2 of the gain (5 fraction bits in, 10 out) */
 static uint64_t L_tiziano_ae_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2010000u);
-	p1 = (uint32_t)(0u + (uint32_t)5);
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_math_exp2 + 0))) + 0u)));
-	p2 = (uint32_t)(0u + (uint32_t)10);
-	{ uint64_t q_ = L_tisp_math_exp2(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_hi = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 32u)) = ret_lo;
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	uint32_t frame[6] __aligned(8) = { 0 };
+
+	(void)p1; (void)p2; (void)caller_sp;
+	((uint32_t *)(void *)tisp_ae_ctrls)[8] = (uint32_t)L_tisp_math_exp2(p0, 5, 10, p3, (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
+/*
+ * tisp_ae_manual_set (vendor tx-isp-t21.ko 0x2d624; openimp #539, oracle-proven): the manual-exposure record comes
+ * by value (words 0-3 in registers, the rest on the caller's frame); words 3 and 13 go to tisp_ae_ctrls and the AE
+ * recalculation trigger is cleared.  The register words are stored in the caller's argument slots, as stock.
+ */
 static uint64_t L_tisp_ae_manual_set(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)caller_sp;
-	ret_hi = (uint32_t)(*(uint32_t *)(uintptr_t)(caller_sp + 52));
-	ret_lo = (uint32_t)(0x19010000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_ae_ctrls + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(ret_lo + (uint32_t)52) = ret_hi;
-	*(uint32_t *)(uintptr_t)(ret_lo + (uint32_t)12) = p3;
-	ret_lo = (uint32_t)(0x14040000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&trig_cal + 0))) + 0u)) = 0u;
-	*(uint32_t *)(uintptr_t)(caller_sp + 0) = p0;
-	*(uint32_t *)(uintptr_t)(caller_sp + 4) = p1;
-	*(uint32_t *)(uintptr_t)(caller_sp + 8) = p2;
-	*(uint32_t *)(uintptr_t)(caller_sp + 12) = p3;
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	uint32_t *rec = (uint32_t *)(uintptr_t)caller_sp;
+	uint32_t *ctrls = (uint32_t *)(void *)tisp_ae_ctrls;
+
+	ctrls[13] = rec[13];
+	ctrls[3] = p3;
+	*(uint32_t *)(void *)&trig_cal = 0;
+	rec[0] = p0;
+	rec[1] = p1;
+	rec[2] = p2;
+	rec[3] = p3;
+	return 0;
 }
 
+/*
+ * tiziano_deflicker_expt_tune (vendor tx-isp-t21.ko 0x2c838; openimp #539, oracle-proven): tiziano_deflicker_expt
+ * with the anti-flicker table and its node count as the fifth and sixth (stack) arguments.
+ */
 static uint64_t L_tiziano_deflicker_expt_tune(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[8] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
+	uint32_t frame[8] __aligned(8) = { 0 };
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x14040000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&_deflick_lut + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 16) = ret_lo;
-	ret_lo = (uint32_t)(0x14040000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&_nodes_num + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = ret_lo;
-	ret_lo = (uint32_t)(0x2030000u);
-	*(uint32_t *)(uintptr_t)(frame_base + 28) = saved_ra;
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_deflicker_expt + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_deflicker_expt(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 28));
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	frame[4] = (uint32_t)(uintptr_t)&_deflick_lut;
+	frame[5] = (uint32_t)(uintptr_t)&_nodes_num;
+	return L_tiziano_deflicker_expt(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame);
 }
 
 /* V4L2 power line frequency (0 off, 1 50 Hz, 2 60 Hz) -> anti-flicker rate (stock CSWTCH.47) */
@@ -2617,17 +2578,10 @@ static uint64_t L_tiziano_deflicker_expt(uint32_t hz, uint32_t fps, uint32_t vts
 	return 0;
 }
 
+/* tisp_s_max_again (vendor tx-isp-t21.ko 0x30fa8; openimp #539, oracle-proven): sets the maximum sensor analog gain (a jump in the stock, the caller's frame goes on) */
 static uint64_t L_tisp_s_max_again(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, tmp9 = 0;
-	(void)caller_sp;
-	tmp9 = (uint32_t)(0x2030000u);
-	tmp9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_s_max_again + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_ae_s_max_again(p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	return L_tiziano_ae_s_max_again(p0, p1, p2, p3, caller_sp);
 }
 
 /*
@@ -2654,20 +2608,14 @@ static uint64_t L_tisp_s_Hilightdepress(uint32_t strength, uint32_t unused_a1, u
 	return 0;
 }
 
+/* tisp_s_drc_strength (vendor tx-isp-t21.ko 0x30fc8; openimp #539, oracle-proven): sets the ADR strength; always 0 */
 static uint64_t L_tisp_s_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
+	uint32_t frame[6] __aligned(8) = { 0 };	/* o32 frame of the lifted callee */
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2030000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_s_adr_str_internal + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	{ uint64_t q_ = L_tisp_s_adr_str_internal(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	L_tisp_s_adr_str_internal(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
 /*
@@ -2715,25 +2663,16 @@ static uint64_t L_tisp_s_antiflick(uint32_t hz, uint32_t unused_a1, uint32_t unu
 	return 0;
 }
 
+/* tisp_set_brightness (vendor tx-isp-t21.ko 0x2f9c8; openimp #539, oracle-proven): AE compensation = the low byte, kept in custom_eff[0] */
 static uint64_t L_tisp_set_brightness(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, save0 = 0, saved_ra = 0;
+	uint32_t frame[6] __aligned(8) = { 0 };
+	uint64_t ret;
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2030000u);
-	*(uint32_t *)(uintptr_t)(frame_base + 16) = save0;
-	save0 = (uint32_t)(p0 & 0xff);
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_compensation_set + 0))) + 0u)));
-	p0 = (uint32_t)(save0 + 0u);
-	{ uint64_t q_ = L_tiziano_ae_compensation_set(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_lo = (uint32_t)(0x19000000u);
-	*(uint8_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&custom_eff + 0))) + 0u)) = (uint8_t)save0;
-	save0 = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 16));
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	ret = L_tiziano_ae_compensation_set(p0 & 0xff, p1, p2, p3, (uint32_t)(uintptr_t)frame);
+	custom_eff[0] = p0;
+	return ret;
 }
 
 /*
@@ -2898,17 +2837,10 @@ static uint64_t L_apical_isp_ae_s_roi_isra_45__body(uint32_t ctx, uint32_t unuse
 				  oem_str_818, oem_str_840, "apical_isp_ae_s_roi", 1257, 1267);
 }
 
+/* tisp_s_max_isp_dgain (vendor tx-isp-t21.ko 0x30fb8; openimp #539, oracle-proven): sets the maximum ISP digital gain (a jump in the stock, the caller's frame goes on) */
 static uint64_t L_tisp_s_max_isp_dgain(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, tmp9 = 0;
-	(void)caller_sp;
-	tmp9 = (uint32_t)(0x2030000u);
-	tmp9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_s_max_isp_dgain + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_ae_s_max_isp_dgain(p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	return L_tiziano_ae_s_max_isp_dgain(p0, p1, p2, p3, caller_sp);
 }
 
 static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
@@ -2940,25 +2872,15 @@ static uint64_t L_apical_isp_ae_zone_weight_s_attr_isra_50__body(uint32_t ctx, u
 				  oem_str_860, oem_str_884, "apical_isp_ae_zone_weight_s_attr", 1328, 1338);
 }
 
+/* tisp_s_ae_min (vendor tx-isp-t21.ko 0x30e30; openimp #539, oracle-proven): tisp_ae_s_min with the two words also in the caller's argument slots; 0 or -1 */
 static uint64_t L_tisp_s_ae_min(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
-	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2030000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_s_min + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	*(uint32_t *)(uintptr_t)(caller_sp + 0) = p0;
-	*(uint32_t *)(uintptr_t)(caller_sp + 4) = p1;
-	{ uint64_t q_ = L_tisp_ae_s_min(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	ret_lo = (uint32_t)((int32_t)ret_lo < 0);
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_hi = (uint32_t)(0u + (uint32_t)-1);
-	if (ret_lo == 0) ret_hi = 0u;
-	ret_lo = (uint32_t)(ret_hi + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	uint32_t frame[6] __aligned(8) = { 0 };
+	uint32_t *home = (uint32_t *)(uintptr_t)caller_sp;
+
+	home[0] = p0;
+	home[1] = p1;
+	return (int32_t)L_tisp_ae_s_min(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame) < 0 ? (uint32_t)-1 : 0;
 }
 
 /*
@@ -3054,17 +2976,10 @@ static uint64_t L_apical_isp_af_weight_s_attr_isra_54__body(uint32_t ctx, uint32
 				  oem_str_8a8, oem_str_840, "apical_isp_af_weight_s_attr", 1403, 1413);
 }
 
+/* tisp_s_ev_start (vendor tx-isp-t21.ko 0x30f98; openimp #539, oracle-proven): sets the start EV (a jump in the stock, the caller's frame goes on) */
 static uint64_t L_tisp_s_ev_start(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, tmp9 = 0;
-	(void)caller_sp;
-	tmp9 = (uint32_t)(0x2030000u);
-	tmp9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tiziano_ae_s_ev_start + 0))) + 0u)));
-	{ uint64_t q_ = L_tiziano_ae_s_ev_start(p0, p1, p2, p3, caller_sp); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	return L_tiziano_ae_s_ev_start(p0, p1, p2, p3, caller_sp);
 }
 
 /*
@@ -3100,20 +3015,14 @@ static uint64_t L_tisp_g_ae_min(uint32_t dst_va, uint32_t unused_a1, uint32_t un
 	return 0;
 }
 
+/* tisp_g_drc_strength (vendor tx-isp-t21.ko 0x30ff0; openimp #539, oracle-proven): reads the ADR strength; always 0 */
 static uint64_t L_tisp_g_drc_strength(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
+	uint32_t frame[6] __aligned(8) = { 0 };	/* o32 frame of the lifted callee */
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2030000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_g_adr_str_internal + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	{ uint64_t q_ = L_tisp_g_adr_str_internal(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	L_tisp_g_adr_str_internal(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
 static uint64_t L_apical_isp_ae_g_roi_isra_64__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
@@ -3230,20 +3139,14 @@ static uint64_t L_apical_isp_ae_zone_weight_g_attr_isra_70__body(uint32_t ctx, u
 				  oem_str_860, "apical_isp_ae_zone_weight_g_attr", 1362);
 }
 
+/* tisp_g_ae_hist (vendor tx-isp-t21.ko 0x308b0; openimp #539, oracle-proven): reads the AE histogram setup; always 0 */
 static uint64_t L_tisp_g_ae_hist(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
+	uint32_t frame[6] __aligned(8) = { 0 };	/* o32 frame of the lifted callee */
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2030000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_get_hist_custome + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	{ uint64_t q_ = L_tisp_ae_get_hist_custome(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	L_tisp_ae_get_hist_custome(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
 static uint64_t L_apical_isp_af_weight_g_attr_isra_74__body(uint32_t ctx, uint32_t call_arg1, uint32_t call_arg2, uint32_t call_arg3, uint32_t csp, uint32_t *frame);
@@ -4736,20 +4639,14 @@ static uint64_t L_tisp_g_aeroi_weight(uint32_t dst, uint32_t unused_a1, uint32_t
 	return t21_g_weight(0, 18, dst, a3, oem_str_2238, 6716, 514);
 }
 
+/* tisp_g_ae_zone (vendor tx-isp-t21.ko 0x30e68; openimp #539, oracle-proven): reads the AE zone luma; always 0 */
 static uint64_t L_tisp_g_ae_zone(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0, saved_ra = 0;
+	uint32_t frame[6] __aligned(8) = { 0 };	/* o32 frame of the lifted callee */
+
 	(void)caller_sp;
-	ret_lo = (uint32_t)(0x2030000u);
-	ret_lo = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_get_y_zone + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(frame_base + 20) = saved_ra;
-	{ uint64_t q_ = L_tisp_ae_get_y_zone(p0, p1, p2, p3, frame_base); ret_lo = (uint32_t)q_; ret_hi = (uint32_t)(q_ >> 32); }
-	saved_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(frame_base + 20));
-	ret_lo = (uint32_t)(0u + 0u);
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	L_tisp_ae_get_y_zone(p0, p1, p2, p3, (uint32_t)(uintptr_t)frame);
+	return 0;
 }
 
 static uint64_t L_tisp_g_aezone_weight(uint32_t dst, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)
@@ -5388,22 +5285,13 @@ static uint64_t L_jz_isp_lsc_interpolate(uint32_t x, uint32_t x1, uint32_t x0, u
 	return ((uint64_t)q_lo << 32) | (q_hi << 8 | q_lo);
 }
 
+/* jz_isp_lsc_inter_str (vendor tx-isp-t21.ko 0x176e4; openimp #539, oracle-proven): from + (to - from) * weight / 4096, at most 255 */
 static uint64_t L_jz_isp_lsc_inter_str(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t frame_base = (uint32_t)(uintptr_t)frame;
-	uint32_t ret_lo = 0, ret_hi = 0;
-	(void)caller_sp;
-	p2 = (uint32_t)(p2 - p1);
-	ret_lo = (uint32_t)(p2 * p0);
-	p1 = (uint32_t)(p1 << 12);
-	p0 = (uint32_t)(ret_lo + p1);
-	p1 = (uint32_t)(p0 >> 12);
-	ret_hi = (uint32_t)((int32_t)p1 < 256);
-	ret_lo = (uint32_t)(0u + (uint32_t)255);
-	if (ret_hi != 0) ret_lo = p1;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
-	return ((uint64_t)ret_hi << 32) | ret_lo;
+	const uint32_t str = ((p2 - p1) * p0 + (p1 << 12)) >> 12;
+
+	(void)p3; (void)caller_sp;
+	return str < 256 ? str : 255;
 }
 
 static uint64_t L_fix_point_add_32(uint32_t point_pos, uint32_t left, uint32_t right,
