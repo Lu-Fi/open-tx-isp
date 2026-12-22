@@ -423,15 +423,15 @@ static void t41dfg_count_weight35abc(u32 height, u32 width, u32 zoomk, u16 *wei2
 {
 	const u8 *base24 = dfg_rodata + 8144, *base63 = dfg_rodata + 8192;
 	u32 zh = (height + 5) / 10, zw = (width + 9) / 18, n = zh * zw;
-	u32 scale = (((height * width + 0x3f4) / 0x7e9) * zoomk + 0x40) >> 7, i, r, c;
+	u32 scale = (((height * width + 2025 / 2) / 2025) * zoomk + (1 << 6)) >> 7, i, r, c;	/* area in 45 x 45 units, Q7 zoom */
 	u16 dist[63];
 	u8 *map[8], *idx[5];
 	bool failed = false;
 
 	for (i = 0; i < 24; i++)
-		wei24[i] = (u16)((t41dfg_rd16(base24 + 2 * i) * scale + 0x2000) >> 14);
+		wei24[i] = (u16)((t41dfg_rd16(base24 + 2 * i) * scale + (1 << 13)) >> 14);
 	for (i = 0; i < 63; i++)
-		dist[i] = (u16)((t41dfg_rd16(base63 + 2 * i) * scale + 0x1000) >> 13);
+		dist[i] = (u16)((t41dfg_rd16(base63 + 2 * i) * scale + (1 << 12)) >> 13);
 	for (i = 0; i < 31; i++)
 		wei31[i] = dist[2 * i + 1];
 	if (wei24[23] >> 13)

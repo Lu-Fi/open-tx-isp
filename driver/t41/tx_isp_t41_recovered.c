@@ -5559,7 +5559,7 @@ int32_t ispcore_frame_channel_s_fmt_isra_2(uintptr_t channel_addr,
                                            uintptr_t format_addr);
 int64_t ispcore_frame_channel_set_fmt(uintptr_t a0, uintptr_t a1);
 int32_t ispcore_set_clk_parent_isra_4(uintptr_t a0, uintptr_t a1, uintptr_t a2);
-int32_t ispcore_clks_ops(uintptr_t a0, uint32_t a1);
+int32_t ispcore_clks_ops(uintptr_t sd, uint32_t enable);
 int32_t ispcore_activate_module(uintptr_t a0);
 int32_t ispcore_frame_channel_ir_freebufs(void);
 int32_t ispcore_frame_channel_ir_set_fmt(void);
@@ -17418,61 +17418,118 @@ int64_t isp_framesource_show(uint32_t seq_addr)
      * device: +276 channel array (stride 820), +280 channel count.  Per channel: state +756 (4 = running), format
      * +600/+604/+608..611, crop +648.., scaler +668.., queue list +540 (node at buffer+88, count +548), done list
      * +552 (node at buffer+96, count +564) under the +736 lock, counters +776/+780, buffers +280 (64 slots). */
+    struct t41_fs_show_buffer {
+        uint8_t reserved_000[52];
+        unsigned long addr;             /* +52 */
+        uint8_t reserved_038[72 - 56];
+        uint32_t state;                 /* +72 */
+        uint8_t buf_state;              /* +76 */
+        uint8_t reserved_04d[3];
+        uint32_t qcnt;                  /* +80 */
+        uint32_t dqcnt;                 /* +84 */
+        struct list_head queue_node;    /* +88 */
+        struct list_head done_node;     /* +96 */
+    };
+    struct t41_fs_show_channel {
+        uint8_t reserved_000[280];
+        struct t41_fs_show_buffer *buffers[64];     /* +280 */
+        uint8_t reserved_218[540 - 536];
+        struct list_head queued;        /* +540 */
+        uint32_t queued_count;          /* +548 */
+        struct list_head done;          /* +552 */
+        uint8_t reserved_230[564 - 560];
+        uint32_t done_count;            /* +564 */
+        uint8_t reserved_238[600 - 568];
+        uint32_t width;                 /* +600 */
+        uint32_t height;                /* +604 */
+        int8_t fourcc[4];               /* +608 */
+        uint8_t reserved_264[648 - 612];
+        uint8_t crop_enable;            /* +648 */
+        uint8_t reserved_289[3];
+        uint32_t crop_top;              /* +652 */
+        uint32_t crop_left;             /* +656 */
+        uint32_t crop_width;            /* +660 */
+        uint32_t crop_height;           /* +664 */
+        uint8_t scaler_enable;          /* +668 */
+        uint8_t reserved_29d[3];
+        uint32_t scaler_width;          /* +672 */
+        uint32_t scaler_height;         /* +676 */
+        uint8_t reserved_2a8[736 - 680];
+        uint8_t lock[756 - 736];        /* +736: spinlock_t of the two lists */
+        uint32_t state;                 /* +756: 4 = running */
+        uint8_t reserved_2f8[776 - 760];
+        uint32_t frames_out;            /* +776 */
+        uint32_t frames_lost;           /* +780 */
+        uint8_t reserved_310[820 - 784];
+    };
+    struct t41_fs_show_device {
+        uint8_t reserved_000[276];
+        uintptr_t channels;             /* +276: array of struct t41_fs_show_channel (820 bytes each) */
+        int32_t channel_count;          /* +280 */
+    };
+    struct t41_fs_show_subdev {
+        uint8_t reserved_000[268];
+        uintptr_t fs;                   /* +268: struct t41_fs_show_device */
+    };
     struct seq_file *m = (struct seq_file *)(uintptr_t)seq_addr;
     uintptr_t sd = (uintptr_t)m->private, fs = 0;
     unsigned long flags = 0;
     int32_t n;
 
+    BUILD_BUG_ON(sizeof(struct t41_fs_show_channel) != 820);
+    BUILD_BUG_ON(offsetof(struct t41_fs_show_channel, queued) != 540 || offsetof(struct t41_fs_show_channel, state) != 756);
+    BUILD_BUG_ON(offsetof(struct t41_fs_show_buffer, queue_node) != 88 || offsetof(struct t41_fs_show_buffer, done_node) != 96);
+
     if (sd && sd < 0xfffff001U)
-        fs = *(uintptr_t *)(sd + 268);
+        fs = ((struct t41_fs_show_subdev *)sd)->fs;
     if (!fs || fs >= 0xfffff001U) {
         isp_printf(2, t41_pf_92, t41_pf_91, 1633);     /* stock 0xff14: $LC7, .rodata+4660, 1633 */
         return 0;
     }
-    for (n = 0; n < *(int32_t *)(fs + 280); n++) {
-        char *ch = (char *)(*(uintptr_t *)(fs + 276) + n * 820);
+    for (n = 0; n < ((struct t41_fs_show_device *)fs)->channel_count; n++) {
+        struct t41_fs_show_channel *ch = (void *)(((struct t41_fs_show_device *)fs)->channels + n * 820);
         struct list_head *head, *pos;
         int32_t k;
 
         seq_printf(m, t41_fs_fmt_hdr, n);
-        seq_printf(m, t41_fs_fmt_status, *(uint32_t *)(ch + 756) == 4 ? t41_fs_s_run : t41_fs_s_stop);
-        if (*(uint32_t *)(ch + 756) != 4)
+        seq_printf(m, t41_fs_fmt_status, ch->state == 4 ? t41_fs_s_run : t41_fs_s_stop);
+        if (ch->state != 4)
             continue;
-        seq_printf(m, t41_fs_fmt_pix, *(int8_t *)(ch + 608), *(int8_t *)(ch + 609), *(int8_t *)(ch + 610),
-                   *(int8_t *)(ch + 611));
-        seq_printf(m, t41_fs_fmt_res, *(uint32_t *)(ch + 600), *(uint32_t *)(ch + 604));
-        seq_printf(m, t41_fs_fmt_scaler, *(uint8_t *)(ch + 668) ? t41_fs_s_en : t41_fs_s_dis);
-        if (*(uint8_t *)(ch + 668)) {
-            seq_printf(m, t41_fs_fmt_sw, *(uint32_t *)(ch + 672));
-            seq_printf(m, t41_fs_fmt_sh, *(uint32_t *)(ch + 676));
+        seq_printf(m, t41_fs_fmt_pix, ch->fourcc[0], ch->fourcc[1], ch->fourcc[2],
+                   ch->fourcc[3]);
+        seq_printf(m, t41_fs_fmt_res, ch->width, ch->height);
+        seq_printf(m, t41_fs_fmt_scaler, ch->scaler_enable ? t41_fs_s_en : t41_fs_s_dis);
+        if (ch->scaler_enable) {
+            seq_printf(m, t41_fs_fmt_sw, ch->scaler_width);
+            seq_printf(m, t41_fs_fmt_sh, ch->scaler_height);
         }
-        seq_printf(m, t41_fs_fmt_crop, *(uint8_t *)(ch + 648) ? t41_fs_s_en : t41_fs_s_dis);
-        if (*(uint8_t *)(ch + 648)) {
-            seq_printf(m, t41_fs_fmt_ct, *(uint32_t *)(ch + 652));
-            seq_printf(m, t41_fs_fmt_cl, *(uint32_t *)(ch + 656));
-            seq_printf(m, t41_fs_fmt_cw, *(uint32_t *)(ch + 660));
-            seq_printf(m, t41_fs_fmt_ch, *(uint32_t *)(ch + 664));
+        seq_printf(m, t41_fs_fmt_crop, ch->crop_enable ? t41_fs_s_en : t41_fs_s_dis);
+        if (ch->crop_enable) {
+            seq_printf(m, t41_fs_fmt_ct, ch->crop_top);
+            seq_printf(m, t41_fs_fmt_cl, ch->crop_left);
+            seq_printf(m, t41_fs_fmt_cw, ch->crop_width);
+            seq_printf(m, t41_fs_fmt_ch, ch->crop_height);
         }
         seq_printf(m, t41_fs_fmt_bufs);
-        spin_lock_irqsave((spinlock_t *)(ch + 736), flags);
-        seq_printf(m, t41_fs_fmt_qcnt, *(uint32_t *)(ch + 548));
-        head = (struct list_head *)(ch + 540);
+        spin_lock_irqsave((spinlock_t *)ch->lock, flags);
+        seq_printf(m, t41_fs_fmt_qcnt, ch->queued_count);
+        head = &ch->queued;
         for (pos = head->next; pos != head; pos = pos->next)
-            seq_printf(m, t41_fs_fmt_qaddr, *(unsigned long *)((char *)pos - 88 + 52));
-        seq_printf(m, t41_fs_fmt_dcnt, *(uint32_t *)(ch + 564));
-        head = (struct list_head *)(ch + 552);
+            seq_printf(m, t41_fs_fmt_qaddr, container_of(pos, struct t41_fs_show_buffer, queue_node)->addr);
+        seq_printf(m, t41_fs_fmt_dcnt, ch->done_count);
+        head = &ch->done;
         for (pos = head->next; pos != head; pos = pos->next)
-            seq_printf(m, t41_fs_fmt_daddr, *(unsigned long *)((char *)pos - 96 + 52));
-        spin_unlock_irqrestore((spinlock_t *)(ch + 736), flags);
-        seq_printf(m, t41_fs_fmt_out, *(uint32_t *)(ch + 776));
-        seq_printf(m, t41_fs_fmt_lost, *(uint32_t *)(ch + 780));
+            seq_printf(m, t41_fs_fmt_daddr, container_of(pos, struct t41_fs_show_buffer, done_node)->addr);
+        spin_unlock_irqrestore((spinlock_t *)ch->lock, flags);
+        seq_printf(m, t41_fs_fmt_out, ch->frames_out);
+        seq_printf(m, t41_fs_fmt_lost, ch->frames_lost);
         seq_printf(m, t41_fs_fmt_sep);
         for (k = 0; k < 64; k++) {
-            char *buf = *(char **)(ch + 280 + k * 4);
+            struct t41_fs_show_buffer *buf = ch->buffers[k];
 
             if (buf)
-                seq_printf(m, t41_fs_fmt_buf, k, *(uint32_t *)(buf + 72), *(uint8_t *)(buf + 76),
-                           *(uint32_t *)(buf + 80), *(uint32_t *)(buf + 84));
+                seq_printf(m, t41_fs_fmt_buf, k, buf->state, buf->buf_state,
+                           buf->qcnt, buf->dqcnt);
         }
     }
     return 0;
@@ -50880,21 +50937,26 @@ int32_t ispcore_set_clk_parent_isra_4(uintptr_t core_dev, uintptr_t parent_arg, 
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000710ac origin=fragment_seed original=ispcore_clks_ops */
-int32_t ispcore_clks_ops(uintptr_t a0, uint32_t a1)
+int32_t ispcore_clks_ops(uintptr_t sd, uint32_t enable)
 {
-	char *subdev = (char *)a0;
+	struct t41_clks_subdev {
+		uint8_t reserved_000[0xf4];
+		struct clk **clks;	/* +0xf4 */
+		uint32_t clk_num;	/* +0xf8 */
+	} *view = (void *)sd;
+	char *subdev = (char *)sd;
 	struct clk **clks;
 	unsigned int count;
 	unsigned int i;
 
 	if (!subdev || IS_ERR(subdev))
 		return -EINVAL;
-	clks = *(struct clk ***)(subdev + 0xf4);
-	count = *(uint32_t *)(subdev + 0xf8);
+	clks = view->clks;
+	count = view->clk_num;
 	if (!clks || !count)
 		return 0;
 
-	if (!a1) {
+	if (!enable) {
 		for (i = count; i > 0; --i)
 			private_clk_disable_unprepare(
 				(uint32_t)(uintptr_t)clks[i - 1]);
@@ -53042,6 +53104,41 @@ void cleanup_module(void)
 	t41_heapwatch_stop();
 }
 
+/* A block's platform driver data is its subdev; the device object of the probe hangs at +0x10c. */
+struct t41_sd_priv_view {
+	uint8_t reserved_000[0x10c];
+	void *dev_priv;			/* +0x10c */
+};
+
+/* What tx_isp_csi_remove needs of the CSI device (the subdev is its head). */
+struct t41_remove_csi {
+	uint8_t reserved_000[0xe8];
+	uint32_t *csi_regs;		/* +0xe8: CSI host registers, [4] (+0x10) = reset */
+	uint8_t reserved_0ec[0x18c - 0xec];
+	uint32_t *phy_mem;		/* +0x18c: requested PHY region {start, end} */
+	void *phy_regs;			/* +0x190: mapped PHY registers */
+};
+
+/* What tx_isp_core_remove needs of the core device. */
+struct t41_remove_core {
+	uint8_t reserved_000[0x128];
+	int32_t state;			/* +0x128: 1 slake, 2 activated, 3 initialised, 4 streaming */
+	uint8_t reserved_12c[0x1ac - 0x12c];
+	void *channels;			/* +0x1ac: frame channel array */
+	uint8_t reserved_1b0[0x1b4 - 0x1b0];
+	int32_t word_1b4;		/* +0x1b4: stock writes 1 before it clears the channel pointer; no reader known */
+	uint8_t reserved_1b8[0x230 - 0x1b8];
+	void *tuning;			/* +0x230: tuning device */
+};
+
+/* What tx_isp_remove needs of the ISP device. */
+struct t41_remove_ispdev {
+	uint8_t reserved_000[0x0c];
+	uint8_t misc[0x88 - 0x0c];	/* +0x0c: struct miscdevice /dev/tx-isp */
+	int32_t platforms[(0x138 - 0x88) / 4];	/* +0x88: {platform device, word} table */
+	void *proc_dir;			/* +0x138: /proc/jz/isp */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074ce0 origin=fragment_seed original=tx_isp_vic_remove */
 int tx_isp_vic_remove(struct platform_device *pdev)
 {
@@ -53049,7 +53146,7 @@ int tx_isp_vic_remove(struct platform_device *pdev)
 	void *vic = NULL;
 
 	if (module && (uint32_t)(uintptr_t)module < 0xfffff001)
-		vic = *(void **)((char *)module + 0x10c);
+		vic = ((struct t41_sd_priv_view *)module)->dev_priv;
 	else
 		module = NULL;
 
@@ -53078,8 +53175,8 @@ int tx_isp_vin_remove(struct platform_device *pdev)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074df8 origin=model_output original=tx_isp_csi_remove */
 int tx_isp_csi_remove(struct platform_device *pdev)
 {
-	void *csi = (void *)(uintptr_t)private_platform_get_drvdata(pdev);
-	uint32_t *phy;
+	struct t41_remove_csi *csi = (void *)(uintptr_t)private_platform_get_drvdata(pdev);
+	uint32_t *regs;
 	uint32_t *resource;
 
 	if (!csi || (uint32_t)(uintptr_t)csi >= 0xfffff001) {
@@ -53087,15 +53184,15 @@ int tx_isp_csi_remove(struct platform_device *pdev)
 		return 0;
 	}
 
-	phy = *(uint32_t **)((char *)csi + 0xe8);
-	resource = *(uint32_t **)((char *)csi + 0x18c);
-	if (phy) {
-		*(uint32_t *)((char *)phy + 0x10) = 0;
-		*(uint32_t *)((char *)phy + 0x10) = 1;
+	regs = csi->csi_regs;
+	resource = csi->phy_mem;
+	if (regs) {
+		regs[4] = 0;
+		regs[4] = 1;
 	}
 
 	private_platform_set_drvdata(pdev, NULL);
-	private_iounmap(*(void **)((char *)csi + 0x190));
+	private_iounmap(csi->phy_regs);
 	if (resource)
 		private_release_mem_region(resource[0],
 			resource[1] + 1 - resource[0]);
@@ -53113,7 +53210,7 @@ int tx_isp_ivdc_remove(struct platform_device *pdev)
 	if (!module)
 		return 0;
 
-	ivdc = *(void **)((char *)module + 0x10c);
+	ivdc = ((struct t41_sd_priv_view *)module)->dev_priv;
 	t41_ivdc_quiesce(ivdc, "remove");	/* #1261 B: rmmod without a slake */
 	g_ivdc = 0;
 	private_misc_deregister(ivdc);
@@ -53168,18 +53265,18 @@ int tx_isp_fs_remove(struct platform_device *pdev)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074ff0 origin=fragment_seed original=tx_isp_remove */
 int tx_isp_remove(struct platform_device *pdev)
 {
-	void *ispdev = (void *)(uintptr_t)private_platform_get_drvdata(pdev);
+	struct t41_remove_ispdev *ispdev = (void *)(uintptr_t)private_platform_get_drvdata(pdev);
 
 	if (!ispdev)
 		return 0;
 
-	private_misc_deregister((char *)ispdev + 0x0c);
+	private_misc_deregister(ispdev->misc);
 	t41_procwatch_stop();
-	private_proc_remove(*(void **)((char *)ispdev + 0x138));
+	private_proc_remove(ispdev->proc_dir);
 	/* Like TX_ISP_SENSOR_RELEASE for every sensor the application did
 	 * not release: VIN list, core/VIC copies, i2c client, adapter ref. */
 	tx_isp_t41_sensor_clients_release_all();
-	tx_isp_unregister_platforms((int32_t *)((char *)ispdev + 0x88));
+	tx_isp_unregister_platforms(ispdev->platforms);
 	private_platform_set_drvdata(pdev, NULL);
 	private_kfree(ispdev);
 	return 0;
@@ -53189,29 +53286,29 @@ int tx_isp_remove(struct platform_device *pdev)
 int tx_isp_core_remove(struct platform_device *pdev)
 {
 	void *module = (void *)(uintptr_t)private_platform_get_drvdata(pdev);
-	void *core;
+	struct t41_remove_core *core;
 
 	if (!module)
 		return 0;
 
-	core = *(void **)((char *)module + 0x10c);
+	core = ((struct t41_sd_priv_view *)module)->dev_priv;
 	if (!core)
 		return 0;
 
 	if (t41_bringup() >= 3) {
-		void *tuning = *(void **)((char *)core + 0x230);
+		void *tuning = core->tuning;
 
 		if (tuning) {
 			isp_core_tuning_deinit(tuning);
-			*(void **)((char *)core + 0x230) = NULL;
+			core->tuning = NULL;
 		}
 
-		if (*(int32_t *)((char *)core + 0x128) >= 2)
-			ispcore_slake_module(core);
+		if (core->state >= 2)
+			ispcore_slake_module((uintptr_t)core);
 
-		private_kfree(*(void **)((char *)core + 0x1ac));
-		*(int32_t *)((char *)core + 0x1b4) = 1;
-		*(void **)((char *)core + 0x1ac) = NULL;
+		private_kfree(core->channels);
+		core->word_1b4 = 1;
+		core->channels = NULL;
 	}
 
 	tx_isp_subdev_deinit(module);
@@ -53953,6 +54050,11 @@ unsigned short t41_core_ioctl_mask[12] __attribute__((section(".bss.t41_1103w"))
 noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	struct seq_file *m = file->private_data;
+	struct t41_save_core {
+		uint8_t reserved_000[0x134];
+		uint32_t width;		/* +0x134 */
+		uint32_t height;	/* +0x138 */
+	};
 	uintptr_t sd = (uintptr_t)m->private, dev = 0;
 	char *buf = t41_save_cmd_buf, *p, name[64];
 	size_t n = count < 256 ? count : 256;
@@ -53961,7 +54063,7 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 	int k;
 
 	if (sd && sd < 0xfffff001U)
-		dev = *(uintptr_t *)(sd + 0x10c);					/* 0x6fc0c..0x6fc28 */
+		dev = (uintptr_t)((struct t41_sd_priv_view *)sd)->dev_priv;		/* 0x6fc0c..0x6fc28 */
 	memset(buf, 0, sizeof(t41_save_cmd_buf));
 	if (private_copy_from_user(buf, ubuf, n))				/* stock ignores the result */
 		return count;
@@ -53970,7 +54072,7 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 			return count;
 		savenum = private_simple_strtoull(buf + 9, NULL, 0);
 		isp_printf(0, t41w_snum, t41w_save_fn, 3389, savenum);
-		size = *(uint32_t *)(dev + 0x134) * *(uint32_t *)(dev + 0x138) * 3 >> 1;
+		size = ((struct t41_save_core *)dev)->width * ((struct t41_save_core *)dev)->height * 3 >> 1;
 		if (size * savenum > 940000000U) {				/* 0x6fcf0 */
 			isp_printf(0, t41w_hash);
 			isp_printf(0, t41w_smax, 940000000U / size - 1);

@@ -36,7 +36,7 @@ need=[(body('dump_aisp_info_open'), r'single_open_size\([^;]*aisp_core_debug_sho
       (body('tx_isp_ivdc_show'), r't41_ivdc_fmt_rows\[17\]', 'tx_isp_ivdc_show prints the 18 stock rows'),
       (body('dump_isp_framesource_open'), r'single_open_size\([^;]*isp_framesource_show[^;]*2048\)', 'dump_isp_framesource_open: single_open_size(isp_framesource_show, 2048)'),
       (src, r'isp_framesource_fops\.open = dump_isp_framesource_open;', 'FS probe fills isp_framesource_fops'),
-      (body('isp_framesource_show'), r'n \* 820', 'isp_framesource_show walks the 820-byte channels'),
+      (body('isp_framesource_show'), r'n \* 820|BUILD_BUG_ON\(sizeof\(struct t41_fs_show_channel\) != 820\);', 'isp_framesource_show walks the 820-byte channels'),
       (fops('video_input_cmd_fops'), r'\.write = t41_video_input_cmd_set,', 'video_input_cmd_fops.write (isp-w00, stock video_input_cmd_set 0x5e20)'),
       (src, r'isp_csi_fops\.write = t41_isp_csi_cmd_set;', 'isp_csi_fops.write (isp-w01, stock isp_csi_cmd_set 0x7bb0)'),
       (body('t41_video_input_cmd_set'), r'op = \*\(void \*\*\)\(\*\(uintptr_t \*\)core \+ 0x10\);[\s\S]*op = \*\(void \*\*\)\(\*\(uintptr_t \*\)core \+ 0x1c\);', 'w00: g_register +0x10 / s_register +0x1c'),
