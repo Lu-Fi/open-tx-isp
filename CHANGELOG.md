@@ -181,6 +181,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   under `skipped:` and as `ORACLE-RES <name> skip`, so the mergeq oracle gate sees them unchanged). Which tests run is unchanged.
   Guard `skip_count_1635_check` (with mutant).
 
+## 2026-12-22: ko_emu without a Python hook per instruction (openimp #1670)
+
+- `tools/ko_emu/ko_emu.py` ran a Python `UC_HOOK_CODE` on every emulated instruction, only to count instructions and
+  to catch stub addresses; one T31 `Tiziano_adr_fpga` oracle case cost seconds and `t31_binoracle_adrfpga` ran > 2 h.
+  The default now counts with one `UC_HOOK_BLOCK` per translated block (exact at stub hits, faults and the cap via the
+  stop PC) and hooks only the stub page and the `stubname` addresses; `t33_binoracle.py` skips counting altogether
+  (`count_insns=False`, it only reads the cap). SHT_REL relocations are applied on a bytearray instead of two Unicorn
+  calls per pyelftools relocation (KoEmu start-up of the T31 ko 1.6 s -> 0.5 s CPU). `KO_EMU_EXACT=1` (or
+  `exact_insns=True`) keeps the old path. Test tooling only, no driver change.
+- Proof: `ko_emu_fast_1670_check` calls random functions of the stock T31 / T23 / T30 modules (returns, stub stops,
+  faults, the instruction cap, NOP stubs on module functions) on both paths: same v0 / v1 / writes / insns / stop,
+  module data and relocated image (on a CPU exception Unicorn loses the PC, there insns may also count the rest of
+  that block); 6/6 fast-path mutants fail it.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool

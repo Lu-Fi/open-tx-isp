@@ -729,7 +729,8 @@ def main():
     rep = {}
     fns, gl, vec = parse(a.spec)
     try:
-        oem = KoEmu(a.oem, hle=KERNEL_HLE, max_insns=a.max_insns); our = KoEmu(a.our, hle=KERNEL_HLE, max_insns=a.max_insns)
+        kw = dict(hle=KERNEL_HLE, max_insns=a.max_insns, count_insns=False)   # only the cap is read from insns (#1670)
+        oem = KoEmu(a.oem, **kw); our = KoEmu(a.our, **kw)
         rng_v, rng_u = data_ranges(oem), data_ranges(our, _sym_alias())
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
