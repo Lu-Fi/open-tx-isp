@@ -15184,416 +15184,127 @@ uint32_t free_tx_isp_priv_param_manage(void)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000fd70 origin=fragment_seed original=apical_custom_initialization */
+/*
+ * Customer parameter words -> ISP register fields of apical_custom_initialization (OEM 0xfd70..0x7f0), in the
+ * OEM write order: reg = (reg & keep) | (((word >> shr) & mask) << shl).
+ */
+struct tx_isp_t30_customer_field {
+	u16 reg;
+	u8 word;
+	u8 shr;
+	u16 mask;
+	u8 shl;
+	u32 keep;
+};
+#define CF(reg, word, mask) { reg, word, 0, mask, 0, ~(u32)(mask) }
+static const struct tx_isp_t30_customer_field tx_isp_t30_customer_fields[] = {
+	CF(0x1c4,  1, 0x00ff),
+	CF(0x1d0,  2, 0x0fff), /* ge_threshold */
+	CF(0x1d8,  3, 0x0fff),
+	CF(0x1dc,  4, 0x00ff),
+	{ 0x1c0,  5, 0, 0x0001, 2, ~0x04u },	/* dp_module -> raw frontend DPC enable, bit 2 */
+	CF(0x1e0,  6, 0x0fff),
+	CF(0x1e4,  7, 0x0fff),
+	CF(0x1e8,  8, 0x00ff),
+	CF(0x400,  9, 0x00ff),
+	CF(0x404, 10, 0x00ff),
+	CF(0x408, 11, 0x00ff),
+	CF(0x40c, 12, 0x00ff),
+	CF(0x410, 13, 0x00ff),
+	CF(0x414, 14, 0x0fff),
+	CF(0x418, 15, 0x0fff),
+	CF(0x41c, 16, 0x0fff),
+	CF(0x420, 17, 0x0fff),
+	CF(0x424, 18, 0x0fff),
+	CF(0x428, 19, 0x0fff),
+	CF(0x42c, 20, 0x0fff),
+	CF(0x430, 21, 0x0fff),
+	CF(0x434, 22, 0x0fff),
+	CF(0x438, 23, 0x0fff),
+	CF(0x444, 24, 0x0fff),
+	CF(0x448, 25, 0x00ff),
+	CF(0x44c, 26, 0x00ff),
+	CF(0x450, 27, 0x0fff),
+	CF(0x454, 28, 0x00ff),
+	CF(0x458, 29, 0x0fff),
+	CF(0x45c, 30, 0x00ff),
+	CF(0x460, 31, 0x00ff),
+	CF(0x464, 32, 0x00ff),
+	{ 0x46c, 33, 0, 0x003f, 0, ~0x7fu },	/* bits 5..0, bit 6 cleared too */
+	{ 0x46c, 33, 6, 0x0001, 7, ~0x80u },	/* bit 6 -> bit 7 (#202: the lift shifted twice) */
+	CF(0x2cc, 34, 0x000f),
+	CF(0x244, 35, 0x0fff),
+	CF(0x248, 36, 0x0fff),
+	CF(0x24c, 37, 0x0fff),
+	CF(0x250, 38, 0x00ff),
+	CF(0x254, 39, 0xffff),
+	CF(0x258, 40, 0xffff),
+	CF(0x268, 43, 0xffff),
+	CF(0x264, 42, 0x0fff),
+	CF(0x260, 41, 0x0fff),
+};
+#undef CF
+
+/*
+ * OEM apical_custom_initialization (ko 0xfd70): default top-level bypass words, then, with a customer table
+ * (init_tx_isp_customer_parameter, #202): the bypass mask of word 0, three enable pairs (bit 19 sinter /
+ * temper, bit 20 fr sharpen, bit 27 ds1 sharpen), the register fields of words 1..43 and the two gain
+ * ceilings through apical_command (MAX_ISP_DGAIN 41, MAX_SENSOR_AGAIN 37).  Returns the last
+ * apical_command / isp_printf result, 0 without a table.
+ */
 uint32_t apical_custom_initialization(void)
 {
-    /* #202: the customer table pointer set by init_tx_isp_customer_parameter (OEM lw 6784(s2) of .bss);
-     * the lift read the unrelated static array "customer" (always 0), so the whole customer initialisation was skipped */
-    uint32_t customer_ptr = tx_isp_t30_customer;
-    uint32_t *local_18 = 0;
-    uint32_t a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    local_18 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, 1065287680 | 65535);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)APICAL_WRITE_32)(68, 3198);
-
-    v0 = customer_ptr;
-
-    if (v0 == 0) { goto apical_custom_initialization0x868; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(64);
-
-    s3 = 524288;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (~(0 | (*(uint32_t *)((char *)(customer_ptr) + 0)))) & ((uintptr_t)v0 | (201457664 | 55916)));
-
-    v0 = customer_ptr;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t)s3 & (uintptr_t)v0;
-
-    a0 = 64;
-    if (v0 == 0) { goto apical_custom_initialization0x888; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4294377472 | 65535));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 | 1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 & (-9));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256);
-
-    a1 = (uintptr_t)v0 | 1;
-
-apical_custom_initialization0xf8:
-    /* OEM 0xf4..0xf8: a1 = READ(0x4e8) | 1 (or & ~1 from 0x888) is the value; the lift dropped it */
-    APICAL_WRITE_32(1256, (uint32_t)(uintptr_t)a1);
-
-    v0 = customer_ptr;
-    s3 = 1048576;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t)s3 & (uintptr_t)v0;
-
-    a0 = 64;
-    if (v0 == 0) { goto apical_custom_initialization0x8d8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4293853184 | 65535));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280);
-
-    a1 = (uintptr_t)v0 | 1;
-    a0 = 1280;
-
-apical_custom_initialization0x144:
-    /*
-     * OEM 0x13c..0x144 (apical_isp_fr_sharpen_enable_write(1)): a1 = READ(0x500) | 1, or from 0x8d8
-     * READ(0x720) & ~1 with a0 = 0x720.  The lift dropped a1, so 0x500 got a stale register value
-     * and lost bits 2-3 (fr sharpen "coring" = LUT bank 1 from the ISP sequence, record 0x500 04/0d):
-     * device b22 0x500 = 1 (vendor 5).
-     */
-    APICAL_WRITE_32(a0, (uint32_t)(uintptr_t)a1);
-
-    v0 = customer_ptr;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 134217728;
-    v0 = (uintptr_t)v0 & v1;
-
-    a0 = 1568;
-    if (v0 == 0) { goto apical_custom_initialization0x92c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    a1 = (uintptr_t)v0 | 1;
-
-apical_custom_initialization0x170:
-    /* OEM 0x16c..0x170 (apical_isp_ds1_sharpen_enable_write): a1 = READ(0x620) | 1 or & ~1 (0x92c); the
-     * lift dropped it, 0x620 lost the coring bits like 0x500 (b22 open 1, vendor 5) */
-    APICAL_WRITE_32(1568, (uint32_t)(uintptr_t)a1);
-
-    s4 = -256;
-    s3 = *(uint32_t *)((char *)(customer_ptr) + 4);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(452);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(452, ((uintptr_t)s3 & 255) | ((uintptr_t)v0 & s4));
-
-    s3 = *(uint32_t *)((char *)(customer_ptr) + 8);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(464);
-
-    /* OEM: ge_threshold (customer word 2) into 0x1d0[11:0]; the lift reused s3 after loading -4096,
-     * so the field was always written 0 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(464, ((uintptr_t)s3 & 4095) | ((uintptr_t)v0 & (-4096)));
-    s3 = -4096;
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 12);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(472);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(472, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 16);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(476);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(476, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 20);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448);
-
-    /* OEM: dp_module (customer word 5) -> 0x1c0 bit 2 (raw frontend defect pixel enable); the lift
-     * shifted twice, so DPC was always written off */
-    s5 = s5 << 2;
-    s5 = s5 & 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, s5 | ((uintptr_t)v0 & (-5)));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 24);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(480);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(480, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 28);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(484);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(484, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 32);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(488);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(488, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 36);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1024);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1024, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 40);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1028);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1028, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 44);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1032);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1032, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 48);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1036);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1036, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 52);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1040);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1040, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 56);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1044);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1044, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 60);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1048);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1048, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 64);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1052);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1052, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 68);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1056);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1056, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 72);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1060);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1060, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 76);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1064);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1064, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 80);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1068);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1068, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 84);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1072);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1072, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 88);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1076);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1076, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 92);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1080);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1080, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 96);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1092);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1092, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 100);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1096);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1096, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 104);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1100);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1100, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 108);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1104);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1104, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 112);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1108);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1108, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 116);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1112);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1112, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 120);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1116);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1116, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 124);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1120);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1120, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 128);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1124);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1124, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 132);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132);
-
-    s5 = s5 & 63;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, ((uintptr_t)v0 & (-128)) | (s5 & 63));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 132);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132);
-
-    s5 = s5 >> 6;
-    s5 = s5 & 1;
-    s5 = s5 << 7;
-    /* OEM 0x640..0x654: bit 6 of customer word 33 -> 0x46c bit 7; the lift applied the shift twice (always 0) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, s5 | ((uintptr_t)v0 & (-129)));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 136);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(716);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(716, (s5 & 15) | ((uintptr_t)v0 & (-16)));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 140);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(580);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(580, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 144);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(584);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(584, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 148);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(588);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(588, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s5 = *(uint32_t *)((char *)(customer_ptr) + 152);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(592);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(592, (s5 & 255) | ((uintptr_t)v0 & s4));
-
-    s5 = 4294901760;
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 156);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(596);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(596, (s4 & 65535) | ((uintptr_t)v0 & s5));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 160);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(600);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(600, (s4 & 65535) | ((uintptr_t)v0 & s5));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 172);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(616);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(616, (s4 & 65535) | ((uintptr_t)v0 & s5));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 168);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(612);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(612, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s4 = *(uint32_t *)((char *)(customer_ptr) + 164);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(608);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(608, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
-
-    s1 = (uintptr_t *)&local_18;
-    /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
-     * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
-    v0 = (uintptr_t *)(uintptr_t)apical_command(1, 41, *(uint32_t *)((char *)(customer_ptr) + 176), 0, (uint32_t *)&local_18);
-    pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 176), (int)(uintptr_t)v0);
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
-
-    }
-    /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
-     * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
-    v0 = (uintptr_t *)(uintptr_t)apical_command(1, 37, *(uint32_t *)((char *)(customer_ptr) + 180), 0, (uint32_t *)&local_18);
-    pr_info("tx-isp-t30: customer ceiling id 37 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 180), (int)(uintptr_t)v0);
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
-
-    }
-    return (uint32_t)v0;
-
-apical_custom_initialization0x868:
-    return (uint32_t)v0;
-
-apical_custom_initialization0x888:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248);
-
-    s3 = -2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 & (-2));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 8);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256);
-
-    a1 = (uintptr_t)v0 & (uintptr_t)s3;
-    goto apical_custom_initialization0xf8;
-
-apical_custom_initialization0x8d8:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280);
-
-    s3 = -2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1280, (uintptr_t)v0 & (-2));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 16);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1824);
-
-    a1 = (uintptr_t)v0 & (uintptr_t)s3;
-
-    a0 = 1824;
-    goto apical_custom_initialization0x144;
-
-apical_custom_initialization0x92c:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
-
-    a1 = -2;
-
-    a1 = (uintptr_t)v0 & (uintptr_t)a1;
-    goto apical_custom_initialization0x170;
-
-    return (uint32_t)v0;
+	const u32 *cust = (const u32 *)tx_isp_t30_customer;
+	const struct tx_isp_t30_customer_field *f;
+	uint32_t reason = 0;
+	int ret;
+
+	APICAL_WRITE_32(0x40, 0x3f7fffff);
+	APICAL_WRITE_32(0x44, 0xc7e);
+	if (!cust)
+		return 0;
+	APICAL_WRITE_32(0x40, ~cust[0] & (APICAL_READ_32(0x40) | 0x0c02da6c));
+
+	if (cust[0] & 0x80000) {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) & ~0x80000u);
+		APICAL_WRITE_32(0x4e0, APICAL_READ_32(0x4e0) | 1);
+		APICAL_WRITE_32(0x44, APICAL_READ_32(0x44) & ~8u);
+		APICAL_WRITE_32(0x4e8, APICAL_READ_32(0x4e8) | 1);
+	} else {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) | 0x80000);
+		APICAL_WRITE_32(0x4e0, APICAL_READ_32(0x4e0) & ~1u);
+		APICAL_WRITE_32(0x44, APICAL_READ_32(0x44) | 8);
+		APICAL_WRITE_32(0x4e8, APICAL_READ_32(0x4e8) & ~1u);
+	}
+	/* #202 / b22: the enable writes keep the read value (0x500 / 0x620 coring bits 2-3) */
+	if (cust[0] & 0x100000) {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) & ~0x100000u);
+		APICAL_WRITE_32(0x500, APICAL_READ_32(0x500) | 1);	/* fr sharpen on */
+	} else {
+		APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) | 0x100000);
+		APICAL_WRITE_32(0x500, APICAL_READ_32(0x500) & ~1u);
+		APICAL_WRITE_32(0x44, APICAL_READ_32(0x44) | 16);
+		APICAL_WRITE_32(0x720, APICAL_READ_32(0x720) & ~1u);	/* OEM 0x8d8: 0x720, not 0x500 */
+	}
+	if (cust[0] & 0x8000000)	/* ds1 sharpen */
+		APICAL_WRITE_32(0x620, APICAL_READ_32(0x620) | 1);
+	else
+		APICAL_WRITE_32(0x620, APICAL_READ_32(0x620) & ~1u);
+
+	for (f = tx_isp_t30_customer_fields; f < tx_isp_t30_customer_fields + ARRAY_SIZE(tx_isp_t30_customer_fields); f++)
+		APICAL_WRITE_32(f->reg, (APICAL_READ_32(f->reg) & f->keep) |
+				(((cust[f->word] >> f->shr) & f->mask) << f->shl));
+
+	/* #202: the OEM passes &reason as the fifth argument (sw s1,16(sp)) */
+	ret = apical_command(1, 41, cust[44], 0, &reason);
+	pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", cust[44], ret);
+	if (ret)
+		ret = isp_printf(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", ret, reason);
+	ret = apical_command(1, 37, cust[45], 0, &reason);
+	pr_info("tx-isp-t30: customer ceiling id 37 value %u ret %d\n", cust[45], ret);
+	if (ret)
+		ret = isp_printf(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", ret, reason);
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000106b0 origin=model_output original=init_tx_isp_customer_parameter */
