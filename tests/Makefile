@@ -3961,3 +3961,12 @@ t41_dead_tails_539h_check:
 CHECK_TARGETS += t41_core_probe_1674_check
 t41_core_probe_1674_check:
 	sh ./check_t41_core_probe_1674.sh --mutate
+
+# openimp #1679 (rest of #1636): no oracle tool may carry a fixed thingino-out objdump path (the build dir it named
+# was removed and two oracles failed with FileNotFoundError); objdump comes from MIPS_OBJDUMP / T40_CC
+.PHONY: oracle_objdump_path_1679_check
+CHECK_TARGETS += oracle_objdump_path_1679_check
+oracle_objdump_path_1679_check:
+	@if grep -n 'thingino-out/[^ ]*objdump' ../tools/ko_emu/*.py; then echo "oracle_objdump_path_1679_check: FAIL (fixed objdump path, use MIPS_OBJDUMP / T40_CC)"; exit 1; fi
+	@n=$$(grep -l 'os.environ.get("MIPS_OBJDUMP")' ../tools/ko_emu/oracle_t41_wdr_fusion_1407.py ../tools/ko_emu/oracle_t40_wdr_deghost_1554.py | wc -l); [ "$$n" = 2 ] || { echo "oracle_objdump_path_1679_check: FAIL (MIPS_OBJDUMP lookup missing)"; exit 1; }
+	@echo "oracle_objdump_path_1679_check: ok"

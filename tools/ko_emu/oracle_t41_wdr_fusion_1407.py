@@ -127,7 +127,10 @@ def setup(path, ours):
 st, ou = setup(a.stock, False), setup(a.ours, True)
 
 # stock function range, its div/divu sites (divisor register) for the undefined-result flag, coverage hook
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or os.path.join(os.path.dirname(os.environ.get("T40_CC", "")), "mipsel-linux-objdump")
+if not os.access(OD, os.X_OK):      # openimp #1679 (rest of #1636): no fixed host path
+    print("t41_wdr_fusion_1407_oracle: SKIP (mipsel-linux-objdump not found: set MIPS_OBJDUMP or T40_CC)")
+    sys.exit(1 if os.environ.get("T40_ORACLE_STRICT") else 0)
 fa = st.addr(FN); fsz = 0x2254
 dis = subprocess.run([OD, "-d", "--no-show-raw-insn", "--start-address=0x37c20", "--stop-address=%#x" % (0x37c20 + fsz), a.stock],
                      capture_output=True, text=True).stdout

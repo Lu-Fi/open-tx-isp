@@ -26,7 +26,10 @@ REC = 13980
 FN = "Tiziano_wdr_deghost_fpga"
 # stock ranges (b311092b): the deghost and the two helpers it alone calls
 RANGES = ((0x3d64c, 0xb78), (0x39e7c, 0x130), (0x3a5c8, 0xd4))
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or os.path.join(os.path.dirname(os.environ.get("T40_CC", "")), "mipsel-linux-objdump")
+if not os.access(OD, os.X_OK):      # openimp #1679 (rest of #1636): no fixed host path
+    print("t40_wdr_deghost_1554_oracle: SKIP (mipsel-linux-objdump not found: set MIPS_OBJDUMP or T40_CC)")
+    sys.exit(1 if os.environ.get("T40_ORACLE_STRICT") else 0)
 
 
 def setup(path, ours):

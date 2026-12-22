@@ -151,6 +151,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   ingenic-sdk fork (Lu-Fi/thingino-ingenic-sdk `claude/t20-glue-pdevs` 8976d440); the guard fails on
   thingino/ingenic-sdk main 23c4cb85 (7 findings), passes on the fix and kills 6 mutants. It SKIPs
   while the pinned `external/ingenic-sdk` has no 7.x tree (`SDK_7X=<checkout>` to run it). Host-only.
+## 2026-12-22: tests: last two oracles with a fixed objdump path (openimp #1679)
+
+- `oracle_t41_wdr_fusion_1407.py` and `oracle_t40_wdr_deghost_1554.py` still named one thingino-out build dir for
+  `mipsel-linux-objdump` (#1636 fixed the other three); the dir is gone and both failed with FileNotFoundError. They
+  now use `MIPS_OBJDUMP` / `T40_CC` and SKIP without it (FAIL with `T40_ORACLE_STRICT`). Guard
+  `oracle_objdump_path_1679_check`. Test fault, no driver change.
+
 ## 2026-12-22: T41 tx_isp_core_probe: readable head, -ENOMEM on a failed core allocation (openimp #1674, #539)
 
 - The machine-lifted head of `tx_isp_core_probe` (stock `tx-isp-t41.ko` 0x739d0) returned the `isp_printf` result
