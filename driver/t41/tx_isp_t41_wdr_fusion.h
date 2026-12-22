@@ -71,6 +71,15 @@ int64_t tisp_wdr_get_lum_s(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a
 
 #define T41_WDRF_BUF_SZ		510	/* statistics buffers: 255 u16 (sort length up to 255) */
 #define T41_WDRF_CURVE_SZ	50	/* 25 u16 fusion curve */
+/* hardware image (wdr_info[ch] + 0x14) */
+#define T41_WDRF_HW_FUSION	0x370	/* 25 u16 fusion curve */
+#define T41_WDRF_HW_TONE	0x3a2	/* 33 u16 tone curve */
+/* tuning block (wdr_info[ch] + 0x0c), byte members read as flags */
+#define T41_WDRF_P_MODE_SW	0x64	/* 1: output mode switch on exposure change */
+#define T41_WDRF_P_OUT_MODE	0x112	/* output mode, first TMO hook argument */
+#define T41_WDRF_P_TMO_ARG	0x644	/* four u16 TMO hook arguments (low bytes used) */
+#define T41_WDRF_P_THR_EN	0x725	/* 1: exposure dependent threshold pair */
+#define T41_WDRF_Q7_HALF	0x40	/* rounding of the x knots (1/128 units) */
 
 /* fusion state kept across frames (vendor .bss a7149dfe: thr_maxvalue_tmp 0x3f64, fix_y_tmp 0x3f58,
  * ev_last_switch 0x3f72, frameSum 0x3f74).  The vendor's diff_thr_maxvalue (0x3f62) and diff_fix_y
@@ -239,14 +248,14 @@ static inline void t41_wdrf_lum(const u8 *par, const u8 *work, u16 *lum, const u
 #define t41_wdrf_rec(ch, off) (*(u8 *const *)((const u8 *)(uintptr_t)wdr_info[ch] + (off)))
 #endif
 
-int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
+int64_t Tiziano_wdr_fusion_fpga(uint32_t ch)
 {
-	u8 *par = t41_wdrf_rec(a0, 0x0c), *ext8 = t41_wdrf_rec(a0, 0x10);
-	u8 *hw = t41_wdrf_rec(a0, 0x14), *work = t41_wdrf_rec(a0, 0x18);
+	u8 *par = t41_wdrf_rec(ch, 0x0c), *ext8 = t41_wdrf_rec(ch, 0x10);
+	u8 *hw = t41_wdrf_rec(ch, 0x14), *work = t41_wdrf_rec(ch, 0x18);
 	u32 *ext = (u32 *)ext8;
-	u16 *cur = (u16 *)(hw + 0x370), *tone = (u16 *)(hw + 0x3a2);
+	u16 *cur = (u16 *)(hw + T41_WDRF_HW_FUSION), *tone = (u16 *)(hw + T41_WDRF_HW_TONE);
 	u32 exp = ext[1], lexp = ext[0], g4 = FrameSize[4], maxv = t41_wdrf_r32(work, 0x184c);
-	u32 nsort = t41_wdrf_r16(par, 0x2f0) & 0xff, ratio, t, top, avg, t2, t2c, maxc, thr, lim, gain, sc, u, i;
+	u32 nsort = t41_wdrf_r16(par, 0x2f0) & 0xff, ratio, t, top, avg, peak, peakc, maxc, thr, lim, gain, sc, u, i;
 	int off_a = 0, off_b, ws[5];
 	u16 lum[4] = { 0, 0, 0, 0 }, lut[160], dc[5], e8[5], f4[5], q[5] = { 0, 0, 0, 0, 0 };
 	s16 sl[4];
@@ -270,7 +279,7 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 	memset(s00, 0, T41_WDRF_CURVE_SZ);
 
 	/* exposure dependent threshold pair */
-	if (par[0x725] == 1) {
+	if (par[T41_WDRF_P_THR_EN] == 1) {
 		u32 e0 = t41_wdrf_r32(par, 0x8c), e1 = t41_wdrf_r32(par, 0x90), te[3];
 		s16 b0[3], b8[3], c0[3];
 		int v;
@@ -305,8 +314,8 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 
 	/* exposure ratio (8.8) and the two knot offsets */
 	ratio = (exp * 256 + (lexp >> 1)) / lexp;
-	tisp_tmo_timeratio_curve_adjust(a0, ratio & 0xffff, par[0x112], par[0x644], par[0x646], par[0x648],
-					par[0x64a], t41_wdrf_r16(par, 0x64c));
+	tisp_tmo_timeratio_curve_adjust(ch, ratio & 0xffff, par[T41_WDRF_P_OUT_MODE], par[T41_WDRF_P_TMO_ARG], par[T41_WDRF_P_TMO_ARG + 2], par[T41_WDRF_P_TMO_ARG + 4],
+					par[T41_WDRF_P_TMO_ARG + 6], t41_wdrf_r16(par, 0x64c));
 	t = t41_wdrf_r16(par, 0x2ea) << 8;
 	t = (t < (ratio & 0xffff) ? t : ratio) & 0xffff;
 	if (t41_wdrf_r16(par, 0x2fc) == 1) {
@@ -357,21 +366,21 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 	}
 	avg = (((nsort >> 1) + avg) / nsort + 1) & 0xffff;
 	top = ((top + 5) / 10) & 0xffff;
-	t2 = (u32)(((int)(t * top) / (int)avg) >> 8);
+	peak = (u32)(((int)(t * top) / (int)avg) >> 8);
 	if (t41_wdrf_r16(par, 0x694) == 1)
-		t41_wdrf_w16(par, 0x69e, t41_wdrf_iknots(par, 0x696, 0x6a0, 4, t2));
+		t41_wdrf_w16(par, 0x69e, t41_wdrf_iknots(par, 0x696, 0x6a0, 4, peak));
 	maxc = maxv > 0xffff ? 0xffff : maxv;
-	t2c = t2 < 0x10000 ? t2 : 0xffff;
+	peakc = peak < 0x10000 ? peak : 0xffff;
 	t41_wdrf_w16(ext8, 0x66, top);
 	t41_wdrf_w16(ext8, 0x68, avg);
-	t41_wdrf_w16(ext8, 0x6c, t2c);
+	t41_wdrf_w16(ext8, 0x6c, peakc);
 	t41_wdrf_w16(ext8, 0x6a, maxc / g4);
 
 	/* five weighted terms of the maximum value */
 	{
 		u32 w1, w2, w3, w4, w5, e0, e1;
 
-		w1 = t41_wdrf_r16(par, 0x6a8) == 1 ? t41_wdrf_iknots(par, 0x6aa, 0x6be, 9, t2c) : t41_wdrf_r16(par, 0x6bc);
+		w1 = t41_wdrf_r16(par, 0x6a8) == 1 ? t41_wdrf_iknots(par, 0x6aa, 0x6be, 9, peakc) : t41_wdrf_r16(par, 0x6bc);
 		if (t41_wdrf_r16(par, 0x324) == 1) {
 			if (t41_wdrf_r16(par, 0x680) == 0)
 				t41_wdrf_lum(par, work, lum, lut);
@@ -440,7 +449,7 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 			fix_y_tmp[i] = (u16)t41_wdrf_r16(par, 0x5e8 + 2 * i);
 	if (t41_wdrf_r16(par, 0x5e6) == 1) {
 		t41_wdrf_set5(par, 0x5fc, 0x608, dc, top);
-		t41_wdrf_set5(par, 0x600, 0x630, e8, t2c);
+		t41_wdrf_set5(par, 0x600, 0x630, e8, peakc);
 		t41_wdrf_set5(par, 0x604, 0x658, f4, t41_wdrf_r16(ext8, 0x6a));
 		for (i = 0; i < 5; i++)
 			t41_wdrf_w16(par, 0x5e8 + 2 * i, (e8[i] * t41_wdrf_r16(par, 0x624) + dc[i] * t41_wdrf_r16(par, 0x622) +
@@ -456,14 +465,14 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 	}
 
 	/* output mode switch on exposure change */
-	if (par[0x64] == 1) {
+	if (par[T41_WDRF_P_MODE_SW] == 1) {
 		u32 e = ext[1], d;
 
 		if (!*(u8 *)&wdr_frm_num)
 			ev_last_switch = (u16)e;
 		d = ev_last_switch <= e ? e - ev_last_switch : ev_last_switch - e;
 		if (t41_wdrf_r32(par, 0x6c) < (d & 0xffff) || frameSum == 0) {
-			t41_wdrf_w16(par, 0x112, exp < t41_wdrf_r32(par, 0x70) ? *(u8 *)&WDRMODE : 1);
+			t41_wdrf_w16(par, T41_WDRF_P_OUT_MODE, exp < t41_wdrf_r32(par, 0x70) ? *(u8 *)&WDRMODE : 1);
 			ev_last_switch = (u16)ext[1];
 		}
 		frameSum++;
@@ -550,7 +559,7 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 	for (i = 0; i < 4; i++) {
 		u32 a = t41_wdrf_r16(par, 0x5de + 2 * i);
 
-		q[i + 1] = (u16)((int)(a + 0x40) >> 7);
+		q[i + 1] = (u16)((int)(a + T41_WDRF_Q7_HALF) >> 7);
 		if (a == t41_wdrf_r16(par, 0x5dc + 2 * i)) {
 			sl[i] = 0;
 		} else {

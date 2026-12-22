@@ -5167,7 +5167,7 @@ u32 tisp_wdr_degweight_ev(const u16 *cfg, const u32 *xs, const u16 *ys, u32 d, c
 u32 tisp_wdr_getVar(const u16 *idx);
 int64_t tisp_wdr_get_lum_s(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4);
 int64_t tisp_wdr_paixu(uintptr_t table_addr, uint32_t count, uint32_t mode);
-int64_t Tiziano_wdr_fusion_fpga(uint32_t a0);
+int64_t Tiziano_wdr_fusion_fpga(uint32_t ch);
 int Tiziano_wdr_deghost_fpga(uint32_t ch);
 int32_t tisp_wdr_default_reg_refresh(uint32_t a0);
 int32_t tisp_wdr_direct_reg_refresh(uint32_t a0);

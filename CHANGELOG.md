@@ -457,6 +457,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   Guard `t41_probe_1740_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (misc_register
   does not fail on a healthy camera); the normal probe path is unchanged.
 
+## 2026-12-22: T41 de-lift: WDR fusion and ADR frame offsets named (openimp #539)
+- `Tiziano_wdr_fusion_fpga` (`ch`, `peak` instead of register style names; hardware image / tuning block offsets as `T41_WDRF_*`) and `t41_adr_frame` / `t41_adr_refresh` (statistics, state, work and parameter offsets as `T41_ADR_*`). Names only: `tx_isp_t41_recovered.o` is byte-identical to the build before. Not device-tested (no code change).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
