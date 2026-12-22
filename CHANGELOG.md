@@ -588,6 +588,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   exit of `tiziano_ae_init` (`tisp_set_sensor_integration_time` always returns 0). Oracle-proven, not bit-exact.
 - Host guard `t21_oem_small_539_check` (source guard with mutants; runs the oracle when `T21_OEM_KO` and
   `T21_RECOVERED_O` are set).
+- Second batch, same file and proof: `tisp_ae_s_min` (0x2ba8c), `tisp_set_sensor_integration_time` (0x294c0),
+  `system_reg_write_ae` (0x2c874), `tisp_lsc_gain_update` (0x17ce0), `tiziano_ccm_lut_parameter` (0x19f40),
+  `tisp_ae_ctrls_update` (0x2c020), `tisp_set_fps` (0x2f8f4), `tisp_g_Hilightdepress` (0x30298),
+  `func_zone_ct_weight` (0x1136c), `JZ_Isp_Get_Awb_Statistics` (0xf334), `tisp_simple_intp` (0xc65c) and the six
+  15x15 weight map controls `apical_isp_{ae_s_roi,ae_zone_weight_s_attr,af_weight_s_attr,ae_g_roi,
+  ae_zone_weight_g_attr,af_weight_g_attr}.isra.N` (0x3888 .. 0x4e68; one shared set and one shared get helper) are
+  readable C (about 1100 register-machine lines become 350). The stock `isp_printf` error messages of these
+  functions are printed again (the lift had dropped the calls, #1129 class); nothing else changes. The two sensor
+  callbacks (`sensor_ctrl` words 23 and 32) still go through the checked `L_dispatch`.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
