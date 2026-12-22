@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T21 apical_isp_core_ops_g_ctrl in readable C (openimp #539)
+
+- `L_apical_isp_core_ops_g_ctrl` (the getter half of the tuning ioctl, vendor `tx-isp-t21.ko` 0x4f8c) was a 567-line
+  instruction-level lift; it is now a table of the eleven tuning-state words, a list of the accepted no-op ids and
+  one `switch` (about 150 lines). Oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t21_g_ctrl.py` (every id of
+  the stock decision tree, its neighbours and unknown ids; all callees trapped; return value, call log and heap
+  compared) 10500 cases / 0 mismatches, 24 of 24 callees reached, 33 source mutants killed (a 34th is equivalent: the mask of the zero-initialised AE luma word). Layout-pinned normalised compare: only this function differs.
+- Vendor-equal again (part of openimp #1677): the five failure messages of the stock getter (`Get Control failed`, three `set control failed`,
+  `Failed to kmalloc ae_hist`) are printed; the lift had dropped every `isp_printf` call of this function.
+- New oracle target `t21_g_ctrl_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
