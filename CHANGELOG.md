@@ -276,6 +276,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Register-named locals replaced by names, bit-exact (check-soc: only the two functions above differ): `t40_awb_long_alg`, `t40_adr_fpga`, `t40_aet_tune2`, `t40_aet_wmean_b`, `t40_ccm_ct_interpolation`, `t40_writer_lsc_judge`, `t40_vic_index_slot`, `tisp_lce_get_show_data`.
 - `tisp_ae_params_transmit`: the two forward gotos became an if / else and the unreachable copy after the return is gone; bit-exact (check-soc SAME).
 
+## 2026-12-22: T40 DelSensor/ISP_Close no longer fail after the last channel stops (openimp #1756)
+
+The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
