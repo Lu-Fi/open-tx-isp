@@ -9,6 +9,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The function is readable C on `struct t40_vin_stream_dev` / `struct t40_vin_stream_sensor` (new fields: event callbacks at + 0x80, sensor index, list entry, slot, name, select block, size words), 111 -> 60 lines.
 - Proof: `tools/ko_emu/oracle_t40_set_input_539.py` (Unicorn, stock `tx-isp-t40.ko` 0x67d4 against our object; VIN device inside a 1024-byte block, listed and unlisted sensors, callbacks with planned results): 1000 cases, 0 mismatches, 167/167 stock instructions; old lift 285 of 600 differ; 10 behaviour mutants die. Guard `tests/check_t40_set_input_1760.sh`; `check_t40_mutex_1529.sh` and `check_t40_vin_probe_1752.sh` rows follow the typed fields.
 
+## 2026-12-22: T40 ispcore_video_s_stream readable (openimp #539, #1716)
+
+- T40 `ispcore_video_s_stream` rewritten as readable C (96 instead of 374 lifted lines): not-initialised exit (#1661),
+  stream on/off channel state, the 6 x 216-byte frame-channel stream-off walk (#1128), the submodule s_stream walk,
+  the VIC frame registers of vin 0/1 and the irq / `tisp_ipc_triger` decisions. Oracle-proven against `tx-isp-t40.ko`
+  0x79d2c, not bit-exact: `oracle_t40_s_stream_539.py` 0 of 800 cases differ, 263 of 263 vendor instructions run,
+  9 source mutants die (guard `t40_s_stream_539_oracle`).
+- Lift bug #1716: the stream-off irq test compared the dual-vin state words unsigned (vendor 0x7a124 `slti`), 14 of 800
+  oracle cases differed before; only reachable with state words >= 0x80000000 (real states are 0..4).
+
+
 ## 2026-12-22: T40 tx_isp_vin_probe no longer writes outside the VIN device (openimp #1752, #539)
 - Fix (#1752): the lifted `tx_isp_vin_probe` scaled two offsets by 4 (pointer-typed register): the VIN mutex was initialised at VIN + 1184 and the sensor list head pointed to VIN + 1104, both outside the 352-byte allocation (stray writes into other kmalloc objects on every module load); the real mutex at + 296 stayed zeroed. Mutex and list head are initialised at the stock offsets (+ 296, + 276) now, the mutex carries the stock name `&vin->mlock`.
 - The function is readable C on `struct t40_vin_stream_dev` (fields for + 0x38, + 0x110, + 0x114, + 0x128; 352 bytes), 71 -> 36 lines.

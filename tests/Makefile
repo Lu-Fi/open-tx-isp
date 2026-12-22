@@ -3900,3 +3900,9 @@ t40_vin_probe_1752_check:
 CHECK_TARGETS += t40_set_input_1760_check
 t40_set_input_1760_check:
 	sh ./check_t40_set_input_1760.sh --mutate
+# openimp #539 / #1716: T40 ispcore_video_s_stream readable, vendor oracle over all paths (Unicorn)
+CHECK_TARGETS += t40_s_stream_539_oracle
+ORACLES += t40_s_stream_539_oracle
+.PHONY: t40_s_stream_539_oracle
+t40_s_stream_539_oracle:
+	sh ./t40_s_stream_539_oracle.sh
