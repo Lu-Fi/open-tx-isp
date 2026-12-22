@@ -2418,7 +2418,6 @@ static uint8_t ds2_attr[0x34];
 static void *tparams_day = NULL;
 static void *tparams_night = NULL;
 static void *tparams_cust = NULL;
-static uint32_t data_b2e74 = 0;  /* WDR mode flag */
 static uint32_t data_b2f34 = 0;  /* Frame height */
 uint32_t deir_en = 0;     /* DEIR enable flag */
 EXPORT_SYMBOL(deir_en);

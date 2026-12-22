@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T31: WDR state in sensor_info like the vendor (openimp #1762)
+- `tisp_s_wdr_en` / `tisp_g_wdr_en` / day-night and cust-mode s_ctrl / `tisp_top_param_array_get` use `sensor_info` word 0x17 (stock +0x5c) instead of the lifted shadow `data_b2e74` (never refreshed by the sensor sync or the param-array set); removed the shadow and its export.
+- `tisp_s_wdr_en` disable path adds the bank's bypass flag 7 back into bit 7 of the top bypass (stock 0x64968) and writes 0x804 = 0x10 only for enable == 1; day/night and cust mode test `== 1` like stock.
+- New block `tests/t31_binoracle/wdren`: oracle-proven, not bit-exact: 3 functions, 900 cases, 0 mismatches, 8/8 mutants dead. Device proof owed (WDR switch on a T31 cam).
+
 ## 2026-12-22: docs: T31 AWB start gains in all parameter banks (openimp #1761)
 - `docs/BEYOND_VENDOR.md`: `tiziano_s_awb_start` also writes the night and active banks (stock 0x19544: day bank only); kept by user decision.
 
