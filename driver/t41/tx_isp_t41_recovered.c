@@ -23939,7 +23939,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 
 	if (!pdev || !sd) {
 		isp_printf(2, "[%s %d] The parameter is invalid!\n",
-			   "tx_isp_subdev_init", 2721);
+			   "tx_isp_subdev_init", 2765);
 		return -EINVAL;
 	}
 
@@ -23947,7 +23947,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 	ret = tx_isp_module_init((uintptr_t)pdev, (uintptr_t)sd);
 	if (ret) {
 		isp_printf(2, "[%s %d] Failed to init isp module(%s)\n",
-			   "tx_isp_subdev_init", 2728, pdev->name);
+			   "tx_isp_subdev_init", 2772, pdev->name);
 		return -ENOMEM;
 	}
 
@@ -23958,7 +23958,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 	ret = tx_isp_request_irq((uintptr_t)pdev, (uintptr_t)dev->irq);
 	if (ret) {
 		isp_printf(2, "[%s %d] Failed to request irq!\n",
-			   "tx_isp_subdev_init", 2740);
+			   "tx_isp_subdev_init", 2784);
 		goto failed;
 	}
 
@@ -23980,7 +23980,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 						     dev_name(&pdev->dev));
 		if (!claimed) {
 			isp_printf(2, "[%s %d] Not enough memory for resources\n",
-				   "tx_isp_subdev_init", 2751);
+				   "tx_isp_subdev_init", 2795);
 			ret = -EBUSY;
 			goto failed;
 		}
@@ -23989,7 +23989,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 		base = private_ioremap(claimed->start, resource_size(claimed));
 		if (!base) {
 			isp_printf(2, "[%s %d] Unable to ioremap registers\n",
-				   "tx_isp_subdev_init", 2758);
+				   "tx_isp_subdev_init", 2802);
 			ret = -ENXIO;
 			goto failed;
 		}
@@ -24003,7 +24003,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops)
 	ret = isp_subdev_init_clks(sd, desc->clks);
 	if (ret) {
 		isp_printf(2, "[%s %d] Failed to init %s's clks!\n",
-			   "tx_isp_subdev_init", 2639, dev->name);
+			   "tx_isp_subdev_init", 2683, dev->name);
 		goto failed;
 	}
 
