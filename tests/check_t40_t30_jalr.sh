@@ -6,7 +6,8 @@
 #    tails marked "#1131: OEM ... print tail" and the uncompiled lifted copy t40_ae_sensor_inform_unlocked;
 # 2. T40 ispcore_core_ops_init 0x190 (OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore(s7, flags), #1529) has no print;
 # 3. T40 tx_isp_vic_start ends with the stock status (OEM 0x3068 move v0,s1; readable C since #1699), not the print result;
-# 4. T30 frame_channel_unlocked_ioctl 0x4fc path calls memcpy (OEM 0x144 jalr v0 = memcpy), not isp_printf.
+# 4. T30 frame_channel_unlocked_ioctl 0x4fc path calls memcpy (OEM 0x144 jalr v0 = memcpy), not isp_printf; since #1665
+#    the dispatcher's tx_isp_t30_frame_reqbufs holds that tail (format type + 32-byte pix copy, no print).
 # Since #1138 the KNOWN list is empty: no level-only isp_printf(N) is left in compiled T40 code.  The mutations run on
 # a temp copy whose name does not end in t40_recovered.c (KNOWN is skipped there), so each mutation must break a
 # check by itself (#1138: the old 3rd mutation only passed because of the 19 KNOWN tails).
@@ -60,9 +61,11 @@ if not m or 'private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(*__p_c0
     print('t40 ispcore_core_ops_init 0x190: expected the unlock jalr (OEM 0x7ac68) and no isp_printf'); bad=1
 if not re.search(r'\nint64_t tx_isp_vic_start\(uintptr_t a0, uint32_t a1\)\n\{\n(?:(?!\n\}\n).)*\n    return ret;\n\}\n',s40,re.S):
     print('t40 tx_isp_vic_start: must end with the stock status (OEM move v0,s1; readable C since #1699)'); bad=1
-m=re.search(r'\n    a0 = s8 \+ 68;\n(.*?)\n\n',s30,re.S)
-if not m or 'memcpy((void *)' not in m.group(1) or 'ioctl0x144' in m.group(1):
-    print('t30 frame_channel_unlocked_ioctl 0x4fc: expected memcpy(chan+68, chan+568, 32) (OEM 0x144 jalr v0)'); bad=1
+# 4 (readable since #1665): the OEM 0x4fc REQBUFS tail lives in tx_isp_t30_frame_reqbufs (the dispatcher takes REQBUFS)
+m=re.search(r'\nstatic int tx_isp_t30_frame_reqbufs\([^)]*\)\n\{\n(.*?)\n\}\n',s30,re.S)
+d=re.search(r'case VIDIOC_REQBUFS:\n\s*ret = tx_isp_t30_frame_reqbufs\(chan, arg\);',s30)
+if not m or not d or 'isp_printf' in m.group(1) or not re.search(r'queue->format\.type = chan->fmt\.type;\n\s*memcpy\(&queue->format\.fmt, &chan->fmt\.pix, sizeof\(chan->fmt\.pix\)\);\n\s*return 0;$',m.group(1)):
+    print('t30 frame_channel_unlocked_ioctl 0x4fc: expected memcpy(chan+68, chan+568, 32) (OEM 0x144 jalr v0) in tx_isp_t30_frame_reqbufs'); bad=1
 sys.exit(bad)
 PYEOF
 }
@@ -74,7 +77,9 @@ for fm in "$f40|/^ispcore_core_ops_init0x190:/,/private_spin_unlock_irqrestore((
 	  "$f40|/^int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)$/,/^}/s/^    return ret;$/    return isp_printf(0, func);/" \
 	  "$f40|s/isp_printf(0, \"%s:%d###vic index %d, vinum is %d, dbus type %d\\\\n\", func, 213, index, a1, bus->dbus_type);/isp_printf(0);/" \
 	  "$f40|s/v0 = (uintptr_t \*)(uintptr_t)isp_printf(1, (const char \*)(uintptr_t)a1);/v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);/" \
-	  "$f30|s/v0 = (uintptr_t \*)memcpy((void \*)(uintptr_t)a0, (const void \*)(uintptr_t)a1, (size_t)a2);/v0 = (uintptr_t *)\&memcpy;/;s/goto frame_channel_unlocked_ioctl0x14c;\$/goto frame_channel_unlocked_ioctl0x144;/"; do
+	  "$f30|s/memcpy(\&queue->format.fmt, \&chan->fmt.pix, sizeof(chan->fmt.pix));/isp_printf((uintptr_t)\&queue->format.fmt);/" \
+	  "$f30|/^static int tx_isp_t30_frame_reqbufs(/,/^}/s/memcpy(\&queue->format.fmt, \&chan->fmt.pix, sizeof(chan->fmt.pix));//" \
+	  "$f30|s/ret = tx_isp_t30_frame_reqbufs(chan, arg);/ret = frame_channel_unlocked_ioctl_raw(filp, cmd, arg);/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}; cp "$f40" "$tmp/t40.c"; cp "$f30" "$tmp/t30.c"
 	case $src in *t40*) sed "$m" "$f40" > "$tmp/t40.c";; *) sed "$m" "$f30" > "$tmp/t30.c";; esac
 	cmp -s "$f40" "$tmp/t40.c" && cmp -s "$f30" "$tmp/t30.c" && { echo "check_t40_t30_jalr: mutation $n did not apply"; exit 1; }

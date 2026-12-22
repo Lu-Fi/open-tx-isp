@@ -84,7 +84,7 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/t41" "$tmp/t30" "$tmp/t31"; n=0
 for m in 't41:s/isp_printf(2, t41_pf_pi_err, t41_pf_pi_fn, 604, t41_pf_pi_fn, 604, ret);/isp_printf(2, t41_pf_pi_err, t41_pf_pi_fn, 604, t41_pf_pi_fn, 604);/' \
 	 't30:s/isp_printf(1, t30_pf_sbus, t30_pf_release, 176);/isp_printf(1, t30_pf_sbus, t30_pf_release);/' \
-	 't30:s/, \*(uint32_t \*)((char \*)s8 + 660), (uintptr_t)a3);/, *(uint32_t *)((char *)s8 + 660));/' \
+	 't30:s/reason is %d\\n", ret, reason);/reason is %d\\n", ret);/' \
 	 't31:s/"tisp_channel_stop", 697, channel_id);/"tisp_channel_stop", 697);/' \
 	 't31:s/"tisp_channel_attr_set", 740);/"tisp_channel_attr_set", __LINE__);/'; do
 	soc=${m%%:*}; expr=${m#*:}
