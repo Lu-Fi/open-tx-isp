@@ -180,6 +180,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Fix (#1735): `tx_isp_vin_init` passes the init argument `{ enable, input }` to the sensor core init in the source, as stock does (the object only worked because the compiler left the register untouched).
 - Proof: `tools/ko_emu/oracle_t40_small2_1222.py` (Unicorn, stock instructions against our object: return value, ordered callee log with rendered log lines, object bytes): 1000 cases each, 0 mismatches, every stock instruction runs (25 / 53 / 61 / 75 / 82); 10 behaviour mutants die. The old lift: 0 mismatches for four functions, 163 of 300 for stream-off (#1734). Guard: `tests/check_t40_small2_1222.sh` (16 source facts, 8 mutations, the oracle). Not device-tested; the only live change is the log text.
 
+## 2026-12-22: docs: beyond-vendor rows for the 2026-12-22 de-lift findings; T40 isp-w02 5-byte dir write like stock
+
+- `docs/BEYOND_VENDOR.md`: rows for SwitchBin in two steps on T23 / T41 (#1467), the T41 own MSCA frame shadow commit in
+  `ispcore_irq_main_fd_work` and the unsigned channel index of `ispcore_frame_channel_streamon` (#539 Fable Y), T41
+  `isp_subdev_init_clks` error path (#1731), T41 `tx_isp_subdev_init` failure cleanup (#1744 part B), the graph stream
+  unwind of the started subdevs on T21 / T23 / T30 / T40 / T41 (#1743 point 3), and the four T23 own designs
+  (`tisp_msca_ch_curve_write_ctrl`, `tiziano_ae_init_exp_th`, `tiziano_lsc_dn_params_refresh` /
+  `tisp_lsc_write_lut_datas`; #1397, #1398). New section "Vendor weaknesses kept vendor-equal": T23 AE delay-line
+  depth (#1704), T23 `Tiziano_adr_fpga` quirks (#1713). User decision 2026-12-22: keep + document.
+- T40 `t40_isp_vic_cmd_set`: a 5-byte `dir` write ("dir " + newline) clears the snapraw directory like stock
+  (tx-isp-t40.ko e48557c2 0x3a7c..0x3aa4: memset + memcpy of count - 5, no length test), as T41 #1732; before, our
+  `count > 5` test left it unchanged. Shorter writes keep our guard (stock would copy ~4 GB). Guard
+  `t40_procfs_1103_check`: new pattern + mutant (17 mutants). Host only (module object build), not device-tested.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
