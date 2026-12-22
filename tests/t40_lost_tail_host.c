@@ -17,9 +17,12 @@ static int32_t system_reg_read(uint32_t a) { return regs[(a / 4) & 0xffff]; }
 static int32_t system_reg_write(uint32_t a, uint32_t v) { wr[nwr].reg = a; wr[nwr++].val = v; regs[(a / 4) & 0xffff] = v; return 0; }
 static int32_t isp_printf(int l, ...) { (void)l; return 0; }
 static int32_t tisp_mdns_start(uint32_t a0) { (void)a0; mdns_calls++; return 0; }
+static int32_t tisp_mdns_reg_trig(uint32_t v) { return system_reg_write((31u << 11) + 4, v); }	/* #1728: stock callee, writes 0xf804 */
 static int32_t tisp_lce_top_change_state(uint32_t a0) { (void)a0; lce_calls++; return 0; }
 static const char LC2[] = "x", __param_str_isp_dual_buf[] = "isp_dual_buf";
 static uint32_t tparams_status[2], day_night[2];
+#define tparams_status_storage tparams_status	/* #1728: the readable body names the vendor storage objects */
+#define day_night_storage day_night
 
 #include "t40_lost_tail_fn.inc"
 
