@@ -253,10 +253,6 @@ t40 isp_vic_cmd_set off 3 unreach #189: no caller; vic cmd path is hand-written
 t40 isp_vic_cmd_set step 9 unreach #189: no caller; vic cmd path is hand-written
 t40 isp_vic_cmd_set var 2 unreach
 t40 ispcore_s_wdr_en tailcall 1 shim #189 T40: confirmed lost tail call to tisp_s_wdr_en(vinum, enable, bayer) (libt40-firmware). Reached only by the WDR-enable ioctl (linear sensor on the test board); restoring it runs the lifted WDR switch (tisp_s_wdr_en -> tisp_ae_wdr_en, never run on T40): needs a QEMU case first
-t40 ispcore_video_s_stream ctr 1 shim OEM 0xd8 channel stride vs lifted x4 stride never meets 1296 (stream-off loop); core skipped by regtrace_slot_is_core
-t40 ispcore_video_s_stream loop 3 shim OEM 0xd8 channel stride vs lifted x4 stride never meets 1296 (stream-off loop); core skipped by regtrace_slot_is_core
-t40 ispcore_video_s_stream off 6 shim OEM 0xd8 channel stride vs lifted x4 stride never meets 1296 (stream-off loop); core skipped by regtrace_slot_is_core
-t40 ispcore_video_s_stream step 2 shim OEM 0xd8 channel stride vs lifted x4 stride never meets 1296 (stream-off loop); core skipped by regtrace_slot_is_core
 t40 ispvic_frame_get_raw loop 1 layout #189 T40 triage 2: the vic device pointer is read from &mips_dma_map_ops (stray anchor) and the function is only reached through vic_sensor_ops_ioctl cases the live build does not send
 t40 ispvic_frame_get_raw off 5 layout #189 T40 triage 2: the vic device pointer is read from &mips_dma_map_ops (stray anchor) and the function is only reached through vic_sensor_ops_ioctl cases the live build does not send
 t40 ispvic_frame_get_raw step 1 layout #189 T40 triage 2: the vic device pointer is read from &mips_dma_map_ops (stray anchor) and the function is only reached through vic_sensor_ops_ioctl cases the live build does not send

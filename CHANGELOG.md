@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T40 ispcore_video_s_stream readable (openimp #539, #1716)
+
+- T40 `ispcore_video_s_stream` rewritten as readable C (96 instead of 374 lifted lines): not-initialised exit (#1661),
+  stream on/off channel state, the 6 x 216-byte frame-channel stream-off walk (#1128), the submodule s_stream walk,
+  the VIC frame registers of vin 0/1 and the irq / `tisp_ipc_triger` decisions. Oracle-proven against `tx-isp-t40.ko`
+  0x79d2c, not bit-exact: `oracle_t40_s_stream_539.py` 0 of 800 cases differ, 263 of 263 vendor instructions run,
+  9 source mutants die (guard `t40_s_stream_539_oracle`).
+- Lift bug #1716: the stream-off irq test compared the dual-vin state words unsigned (vendor 0x7a124 `slti`), 14 of 800
+  oracle cases differed before; only reachable with state words >= 0x80000000 (real states are 0..4).
+
 ## 2026-12-23: T40: eight lift bugs of the proof-gap review fixed against the vendor binary (openimp #1848 - #1855, #1867)
 
 All in `driver/t40/tx_isp_t40_recovered.c`, vendor = tx-isp-t40.ko md5 b311092b. Not device-tested (host oracle only).
