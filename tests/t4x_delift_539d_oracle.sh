@@ -7,7 +7,8 @@
 # Needs T40_OEM_KO + T40_RECOVERED_O and/or T41_OEM_KO + T41_RECOVERED_O (objects of this tree, Kbuild flags) and
 # python3 unicorn + pyelftools, else SKIP per SoC.
 H=$(cd "$(dirname "$0")" && pwd); K=$H/../tools/ko_emu; rc=0
-grep -q '(int32_t)v0 < 3;   /\* #1661' "$H/../driver/t40/tx_isp_t40_recovered.c" && ! grep -A3 's5 = -1;' "$H/../driver/t40/tx_isp_t40_recovered.c" | grep -q 'return (int64_t)v0;' ||
+# readable since #539 (2026-12-22): signed state test and a literal -1 after the unlock
+grep -A3 'if (\*(int32_t \*)(core + (req\[1\] + 74) \* 4) < 3) {' "$H/../driver/t40/tx_isp_t40_recovered.c" | grep -q '^        return -1;' ||
 	{ echo "t4x_delift_539d_oracle: FAIL (T40 ispcore_video_s_stream early exit must compare signed and return -1, #1661)"; exit 1; }
 if ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "t4x_delift_539d_oracle: source ok, oracle SKIP (python3 unicorn+pyelftools missing)"; exit 0
