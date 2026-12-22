@@ -49,6 +49,14 @@ FUNCS = {
     "tiziano_defog_init": (["rnd", "mode"], (0x26800, 0x1600), [("data", 0x2f8b0, [("data", 0x32cbc), ("bss", 0x154d0)]),
                                                                 ("data", 0x2f8b4, [("data", 0x32d60), ("bss", 0x13f00)])], []),
 }
+# FUNC -> frame-size words set after the prep (region, vendor addr, bound, bound of every 8th state), the same on both
+# sides: tiziano_adr_5x5_param walks the height_def x width_def centre block, a real sensor mode runs far past VMAX /
+# OMAX (#1681: 31 of 40 states hit the cap, 1 compared); small sizes as in oracle_t23_ld_fn.py (#539)
+SIZEW = {"tiziano_adr_5x5_param": (("data", 0x2f8a4, 65, 200), ("data", 0x2f8a8, 97, 300))}    # height_def, width_def
+# the prep init of these FUNCs runs on the sensor mode / PREPDIV: tiziano_adr_init itself walks the frame and a full
+# mode ends in the prep cap on random tparams (#1681: 8 of 40 states prep-stop, /8 still 6); the sizes are re-drawn
+# anyway (SIZEW), with /32 all 40 states compare
+PREPDIV = {"tiziano_adr_5x5_param": 32}
 # ours: the OEM glue does not register callbacks (t23_adrlift_irq_set / _event_set_cb return 0; the glue ISR dispatches by
 # status bit), so the vendor's registrations are logged apart (cb count) and not compared call by call
 ALIAS = {"system_irq_func_set": "t23_adrlift_irq_set", "tisp_event_set_cb": "t23_adrlift_event_set_cb"}
@@ -258,7 +266,7 @@ for n in range(a.n):
         else: img[r][(off - ROFF[r]) // 4] = v
     DIV0[0] = False
     if a.func in PREP:
-        pa = [nx()] + list(MODES[n % len(MODES)]); pim = {}; PSTOP = [False]
+        pa = [nx()] + [x // PREPDIV.get(a.func, 1) for x in MODES[n % len(MODES)]]; pim = {}; PSTOP = [False]
         for e in (V, O):
             for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % (size[r] // 4), *INIT[id(e)][r]))
             e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
@@ -275,6 +283,8 @@ for n in range(a.n):
                 if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
                 elif nx() % REDRAW[n % len(REDRAW)]: img[r][i] = wv       # else: keep the random word of this state
         HP = {id(e): e.heap_ptr for e in (V, O)}
+    for r, va, m, m8 in SIZEW.get(a.func, ()):
+        img[r][(va - ROFF[r]) // 4] = nx() % (m if n % 8 else m8)
     res = []; OOB[0] = False; KNOT[0] = False; IM = {}
     for e in (V, O):
         im = {r: list(img[r]) for r in size}; psl = set()
@@ -342,8 +352,10 @@ print("oracle_t23_adr_deep %s: %d cases, %d mismatches; vendor insns run %d/%d; 
       " ".join("%s:%d" % kv for kv in sorted(cv.items())), stops or "-"))
 if os.environ.get("COVOUT"):      # executed vendor instruction addresses (module .text offsets), for merging shards
     open(os.environ["COVOUT"], "w").write("".join("%x\n" % (x - V.secbase[secidx[".text"]]) for x in sorted(SEEN)))
-# #1491: an oracle whose states all land in not-compared domains passes with 0 mismatches and proves nothing
-if cv.get("compared", 0) < int(os.environ.get("MIN_COMPARED", 0)):
-    print("oracle_t23_adr_deep %s: only %d states compared (MIN_COMPARED=%s): harness blind" % (a.func, cv.get("compared", 0),
-          os.environ["MIN_COMPARED"])); sys.exit(1)
+# #1491: an oracle whose states all land in not-compared domains passes with 0 mismatches and proves nothing.
+# #1681: the default is half of --n (MIN_COMPARED overrides it), so a blind entry fails without an extra setting
+MINC = int(os.environ.get("MIN_COMPARED", (a.n + 1) // 2))
+if cv.get("compared", 0) < MINC:
+    print("oracle_t23_adr_deep %s: only %d of %d states compared (MIN_COMPARED=%d): harness blind" % (a.func, cv.get("compared", 0),
+          a.n, MINC)); sys.exit(1)
 sys.exit(1 if bad else 0)
