@@ -6383,6 +6383,17 @@ int tx_isp_core_remove(struct platform_device *pdev);
  * names and word layout as the vendor objects; proven word by word by
  * tools/ko_emu/oracle_t21_relocdata.py --all.
  */
+/*
+ * Pad direction.  The vendor's own messages in tx_isp_subdev_init name the
+ * type-2 pads "outpads" (counted at subdev +0xc8, array at +0xcc) and the
+ * type-1 pads "inpads" (+0xca, +0xd0).
+ */
+enum t21_link_pad_type {
+	T21_LINK_PAD_INPUT = 1,
+	T21_LINK_PAD_OUTPUT = 2,
+};
+
+/* Link endpoint description (OEM layout: name pointer, type, index). */
 struct t21_link_pad_desc {
     const char *name;
     u8 type;
@@ -6427,10 +6438,10 @@ struct t21_subdev_descriptor {
 	u8 subtype;
 	u8 parentid;
 	u8 unitid;
-	u32 clks_num;
+	u8 clks_num;
 	const struct t21_device_clk *clks;
-	u32 pads_num;
-	const void *pads;
+	u8 pads_num;
+	const void *pads;	/* struct t21_pad_desc[pads_num] */
 };
 
 /* VIC (isp-w02) */
@@ -6573,11 +6584,11 @@ static struct platform_driver *const isp_drivers[] = {
 	&tx_isp_fs_driver,
 };
 
-/* the one link set: isp-m0 pads 0..2 -> isp-fs pads 0..2 (pad type 2 on both ends, flags 0x50, as in the vendor data) */
+/* the one link set: isp-m0 output pads 0..2 -> isp-fs pads 0..2 (output type on both ends, flags 0x50, as in the vendor data) */
 static const struct t21_video_link_desc link1[3] = {
-	{ { "isp-m0", 2, 0 }, { "isp-fs", 2, 0 }, 0x50 },
-	{ { "isp-m0", 2, 1 }, { "isp-fs", 2, 1 }, 0x50 },
-	{ { "isp-m0", 2, 2 }, { "isp-fs", 2, 2 }, 0x50 },
+	{ { "isp-m0", T21_LINK_PAD_OUTPUT, 0 }, { "isp-fs", T21_LINK_PAD_OUTPUT, 0 }, 0x50 },
+	{ { "isp-m0", T21_LINK_PAD_OUTPUT, 1 }, { "isp-fs", T21_LINK_PAD_OUTPUT, 1 }, 0x50 },
+	{ { "isp-m0", T21_LINK_PAD_OUTPUT, 2 }, { "isp-fs", T21_LINK_PAD_OUTPUT, 2 }, 0x50 },
 };
 static const struct t21_video_link_set configs[1] = {
 	{ link1, ARRAY_SIZE(link1) },
@@ -12525,12 +12536,6 @@ int32_t tx_isp_unregister_platforms(void *param51)
 	return 0;
 }
 
-/* Link endpoint description (OEM layout: name pointer, type, index). */
-
-enum t21_link_pad_type {
-    T21_LINK_PAD_OUTPUT = 1,
-    T21_LINK_PAD_INPUT = 2,
-};
 
 /* tx_isp_subdev layout shared by all T21 module objects (0xdc bytes). */
 struct t21_subdev_view {
@@ -12552,10 +12557,10 @@ struct t21_subdev_view {
     struct clk **clks;             /* 0xbc */
     u32 clk_num;                   /* 0xc0 */
     const void *ops;               /* 0xc4 */
-    u16 num_inpads;                /* 0xc8 */
-    u16 num_outpads;               /* 0xca */
-    u8 *inpads;                    /* 0xcc */
-    u8 *outpads;                   /* 0xd0 */
+    u16 num_outpads;               /* 0xc8 */
+    u16 num_inpads;                /* 0xca */
+    u8 *outpads;                   /* 0xcc */
+    u8 *inpads;                    /* 0xd0 */
     void *dev_priv;                /* 0xd4 */
     void *host_priv;               /* 0xd8 */
 };
@@ -12609,18 +12614,18 @@ int32_t find_subdev_link_pad(void *param52, int32_t *param53)
 
         if (have_ch - want_ch == 0) {
             pad_type = desc->type;
-            if (pad_type == T21_LINK_PAD_OUTPUT) {
-                pad_index = desc->index;
-                num_pads = subdev->num_outpads;
-                if ((uint32_t)pad_index < (uint32_t)num_pads) {
-                    pads = subdev->outpads;
-                    return pad_index * 0x24 + (uintptr_t)pads;
-                }
-            } else if (pad_type == T21_LINK_PAD_INPUT) {
+            if (pad_type == T21_LINK_PAD_INPUT) {
                 pad_index = desc->index;
                 num_pads = subdev->num_inpads;
                 if ((uint32_t)pad_index < (uint32_t)num_pads) {
                     pads = subdev->inpads;
+                    return pad_index * 0x24 + (uintptr_t)pads;
+                }
+            } else if (pad_type == T21_LINK_PAD_OUTPUT) {
+                pad_index = desc->index;
+                num_pads = subdev->num_outpads;
+                if ((uint32_t)pad_index < (uint32_t)num_pads) {
+                    pads = subdev->outpads;
                     return pad_index * 0x24 + (uintptr_t)pads;
                 }
             }
@@ -14394,10 +14399,10 @@ int32_t tx_isp_subdev_deinit(uintptr_t param64)
 		private_misc_deregister((struct miscdevice *)subdev->miscdev);
 
 	isp_subdev_release_clks((uintptr_t)subdev);
-	if (subdev->inpads)
-		private_kfree(subdev->inpads);
 	if (subdev->outpads)
 		private_kfree(subdev->outpads);
+	if (subdev->inpads)
+		private_kfree(subdev->inpads);
 
 	if (subdev->base)
 		private_iounmap(subdev->base);
@@ -14417,6 +14422,12 @@ int32_t tx_isp_subdev_deinit(uintptr_t param64)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b640 origin=model_output original=tx_isp_subdev_init */
+/* one pad of a subdevice descriptor (t21_subdev_descriptor.pads) */
+struct t21_pad_desc {
+	u8 type;	/* enum t21_link_pad_type */
+	u8 links_type;
+};
+
 int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops)
 {
 	int32_t ret;
@@ -14430,15 +14441,16 @@ int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops)
 	struct resource *res;
 	struct resource *mem_res;
 	void __iomem *mapped;
-	uint8_t *clk_cfg;
-	uint8_t *pad_types;
-	uint8_t pad_type;
-	uint8_t *outpad_buf;
-	uint8_t *inpad_buf;
-	uint8_t *pad_entry;
-	uint8_t *pad_entry2;
+	struct t21_subdev_view *sd = isp;
+	const struct t21_subdev_descriptor *desc;
+	const struct t21_pad_desc *pads;
+	uint8_t desc_type;
+	struct t21_frame_pad_view *outpad_buf;
+	struct t21_frame_pad_view *inpad_buf;
+	struct t21_frame_pad_view *pad_entry;
+	struct t21_frame_pad_view *pad_entry2;
 	const char *res_name;
-	const char *dev_name;
+	const char *name;
 	uint32_t res_start;
 	uint32_t res_end;
 	uint32_t res_size;
@@ -14450,34 +14462,34 @@ int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops)
 
 	if (pdev == NULL || isp == NULL) {
 		isp_printf(2, "%s the parameters are invalid!\n", "tx_isp_subdev_init");
-		return -22;
+		return -EINVAL;
 	}
 
-	*(void **)((char *)isp + 0xc4) = ops;
+	sd->ops = ops;
 	ret = tx_isp_module_init(pdev, isp);
 	if (ret != 0) {
-		isp_printf(2, "Failed to init isp module(%s)\n", *(char **)(pdev));
-		return -12;
+		isp_printf(2, "Failed to init isp module(%s)\n", pdev->name);
+		return -ENOMEM;
 	}
 
-	clk_cfg = *(uint8_t **)((char *)pdev + 0x58);
-	if (clk_cfg == NULL) {
+	desc = pdev->dev.platform_data;
+	if (desc == NULL) {
 		return 0;
 	}
 
-	irq_ret = tx_isp_request_irq(pdev, (char *)isp + 0x80);
+	irq_ret = tx_isp_request_irq(pdev, &sd->irq);
 	if (irq_ret != 0) {
 		isp_printf(2, "Failed to request irq!\n", 0);
 		tx_isp_module_deinit(isp);
 		return irq_ret;
 	}
 
-	res_count = *(int32_t *)((char *)pdev + 0xc8);
+	res_count = pdev->num_resources;
 	res = NULL;
 	for (i = 0; i < res_count; i++) {
-		res = private_platform_get_resource(pdev, 0x200, i);
+		res = private_platform_get_resource(pdev, IORESOURCE_MEM, i);
 		if (res != NULL) {
-			res_name = *(char **)((char *)res + 8);
+			res_name = res->name;
 			if (strcmp(res_name, "isp-device") == 0) {
 				break;
 			}
@@ -14485,110 +14497,105 @@ int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops)
 	}
 
 	if (res != NULL) {
-		res_start = *(uint32_t *)res;
-		res_end = *(uint32_t *)((char *)res + 4);
+		res_start = res->start;
+		res_end = res->end;
 		res_size = res_end + 1 - res_start;
-		dev_name = *(char **)((char *)pdev + 0x3c);
-		if (dev_name == NULL) {
-			dev_name = *(char **)((char *)pdev + 0x18);
-		}
-		mem_res = private_request_mem_region(res_start, res_size, dev_name);
+		name = dev_name(&pdev->dev);
+		mem_res = private_request_mem_region(res_start, res_size, name);
 		if (mem_res == NULL) {
 			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] Not enough memory for resources\n"), (uintptr_t)("tx_isp_subdev_init"), (uintptr_t)(1146));
-			ret = -16;
+			ret = -EBUSY;
 			goto cleanup_free_irq;
 		}
-		mapped_addr = *(uint32_t *)mem_res;
-		mapped_size = *(uint32_t *)((char *)mem_res + 4) + 1 - mapped_addr;
+		mapped_addr = mem_res->start;
+		mapped_size = mem_res->end + 1 - mapped_addr;
 		mapped = private_ioremap(mapped_addr, mapped_size);
-		*(void **)((char *)isp + 0xb8) = mapped;
+		sd->base = mapped;
 		if (mapped == NULL) {
 			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] Unable to ioremap registers\n"), (uintptr_t)("tx_isp_subdev_init"), (uintptr_t)(1153));
-			ret = -6;
+			ret = -ENXIO;
 			goto cleanup_release_mem;
 		}
 	} else {
 		mem_res = NULL;
 	}
 
-	*(void **)((char *)isp + 0xb4) = mem_res;
-	pad_types = *(uint8_t **)((char *)clk_cfg + 0x10);
-	pad_type = *(uint8_t *)clk_cfg;
-	if (pad_type == 1 || pad_type == 2) {
-		*(uint8_t *)((char *)isp + 0xc0) = *(uint8_t *)((char *)clk_cfg + 4);
-		ret = isp_subdev_init_clks(
-			isp, (const void *)(uintptr_t)
-				*(uint32_t *)((char *)clk_cfg + 8));
+	sd->res = mem_res;
+	pads = desc->pads;
+	desc_type = desc->type;
+	if (desc_type == 1 || desc_type == 2) {
+		*(uint8_t *)&sd->clk_num = desc->clks_num;
+		ret = isp_subdev_init_clks(isp, desc->clks);
 		if (ret == 0) {
 			outpad_count = 0;
 			inpad_count = 0;
-			for (i = 0; i < *(uint8_t *)((char *)clk_cfg + 0xc); i++) {
-				pad_type_val = *(uint8_t *)((uintptr_t)pad_types + (i << 1));
-				if (pad_type_val == 2) {
+			for (i = 0; i < desc->pads_num; i++) {
+				pad_type_val = pads[i].type;
+				if (pad_type_val == T21_LINK_PAD_OUTPUT) {
 					outpad_count++;
 				} else {
 					inpad_count++;
 				}
 			}
-			*(uint16_t *)((char *)isp + 0xc8) = outpad_count;
-			*(uint16_t *)((char *)isp + 0xca) = inpad_count;
+			sd->num_outpads = outpad_count;
+			sd->num_inpads = inpad_count;
 			outpad_buf = NULL;
 			inpad_buf = NULL;
 			if (outpad_count != 0) {
-				outpad_size = outpad_count * 0x24;
-				outpad_buf = private_kmalloc(outpad_size, 0xd0);
+				outpad_size = outpad_count * sizeof(*outpad_buf);
+				outpad_buf = private_kmalloc(outpad_size, GFP_KERNEL);
 				if (outpad_buf == NULL) {
-					isp_printf(2, "Failed to malloc %s's outpads\n", *(char **)((char *)isp + 8));
+					isp_printf(2, "Failed to malloc %s's outpads\n", sd->name);
 					isp_subdev_release_clks(isp);
-					ret = -12;
+					ret = -ENOMEM;
 					goto cleanup_subdev_fail;
 				}
 				memset(outpad_buf, 0, outpad_size);
 				outpad_idx = 0;
-				for (i = 0; i < *(uint8_t *)((char *)clk_cfg + 0xc); i++) {
-					pad_type_val = *(uint8_t *)((uintptr_t)pad_types + (i << 1));
-					if (pad_type_val == 2) {
-						pad_entry = (uintptr_t)outpad_buf + (outpad_idx * 0x24);
-						*(uint8_t *)(pad_entry + 4) = outpad_idx;
-						*(void **)pad_entry = isp;
+				for (i = 0; i < desc->pads_num; i++) {
+					pad_type_val = pads[i].type;
+					if (pad_type_val == T21_LINK_PAD_OUTPUT) {
+						pad_entry = &outpad_buf[outpad_idx];
+						pad_entry->index = outpad_idx;
+						pad_entry->owner = isp;
 						outpad_idx++;
-						*(uint8_t *)((uintptr_t)pad_entry + 5) = *(uint8_t *)((uintptr_t)pad_types + (i << 1));
-						*(uint8_t *)((uintptr_t)pad_entry + 6) = *(uint8_t *)((uintptr_t)pad_types + (i << 1) + 1);
-						*(uint8_t *)(pad_entry + 7) = 2;
-						*(uint32_t *)(pad_entry + 0x14) = 0;
+						pad_entry->enabled = pads[i].type;
+						pad_entry->reserved_06 = pads[i].links_type;
+						pad_entry->state = 2;
+						pad_entry->link.flags = 0;
 					}
 				}
 			}
 			if (inpad_count != 0) {
-				inpad_size = inpad_count * 0x24;
-				inpad_buf = private_kmalloc(inpad_size, 0xd0);
+				inpad_size = inpad_count * sizeof(*inpad_buf);
+				inpad_buf = private_kmalloc(inpad_size, GFP_KERNEL);
 				if (inpad_buf == NULL) {
-					isp_printf(2, "Failed to malloc %s's inpads\n", *(char **)((char *)isp + 8));
+					isp_printf(2, "Failed to malloc %s's inpads\n", sd->name);
 					private_kfree(outpad_buf);
 					isp_subdev_release_clks(isp);
-					ret = -12;
+					ret = -ENOMEM;
 					goto cleanup_subdev_fail;
 				}
 				memset(inpad_buf, 0, inpad_size);
 				inpad_idx = 0;
-				for (i = 0; i < *(uint8_t *)((char *)clk_cfg + 0xc); i++) {
-					pad_type_val = *(uint8_t *)((uintptr_t)pad_types + (i << 1));
-					if (pad_type_val == 1) {
-						pad_entry2 = (uintptr_t)inpad_buf + (inpad_idx * 0x24);
-						*(uint8_t *)(pad_entry2 + 4) = inpad_idx;
-						*(void **)pad_entry2 = isp;
+				for (i = 0; i < desc->pads_num; i++) {
+					pad_type_val = pads[i].type;
+					if (pad_type_val == T21_LINK_PAD_INPUT) {
+						pad_entry2 = &inpad_buf[inpad_idx];
+						pad_entry2->index = inpad_idx;
+						pad_entry2->owner = isp;
 						inpad_idx++;
-						*(uint8_t *)((uintptr_t)pad_entry2 + 5) = *(uint8_t *)((uintptr_t)pad_types + (i << 1));
-						*(uint8_t *)((uintptr_t)pad_entry2 + 6) = *(uint8_t *)((uintptr_t)pad_types + (i << 1) + 1);
-						*(uint8_t *)(pad_entry2 + 7) = 2;
-						*(uint32_t *)(pad_entry2 + 0x14) = 0;
+						pad_entry2->enabled = pads[i].type;
+						pad_entry2->reserved_06 = pads[i].links_type;
+						pad_entry2->state = 2;
+						pad_entry2->link.flags = 0;
 					}
 				}
 			}
-			*(void **)((char *)isp + 0xcc) = outpad_buf;
-			*(void **)((char *)isp + 0xd0) = inpad_buf;
+			sd->outpads = (u8 *)outpad_buf;
+			sd->inpads = (u8 *)inpad_buf;
 		} else {
-			isp_printf(2, "Failed to init %s's clks!\n", *(char **)((char *)isp + 8));
+			isp_printf(2, "Failed to init %s's clks!\n", sd->name);
 		}
 	} else {
 		isp_printf(0, "It's header!\n", 0);
@@ -14597,13 +14604,13 @@ int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops)
 
 	if (ret != 0) {
 		isp_printf(2, "[%d] Failed to init subdev!\n", 1169);
-		private_iounmap(*(void **)((char *)isp + 0xb8));
+		private_iounmap(sd->base);
 		if (mem_res != NULL) {
-			mapped_addr = *(uint32_t *)mem_res;
-			mapped_size = *(uint32_t *)((char *)mem_res + 4) + 1 - mapped_addr;
+			mapped_addr = mem_res->start;
+			mapped_size = mem_res->end + 1 - mapped_addr;
 			private_release_mem_region(mapped_addr, mapped_size);
 		}
-		tx_isp_free_irq((char *)isp + 0x80);
+		tx_isp_free_irq(&sd->irq);
 		tx_isp_module_deinit(isp);
 		return ret;
 	}
@@ -14612,15 +14619,15 @@ int32_t tx_isp_subdev_init(struct platform_device *pdev, void *isp, void *ops)
 
 cleanup_subdev_fail:
 	isp_printf(2, "[%d] Failed to init subdev!\n", 1169);
-	private_iounmap(*(void **)((char *)isp + 0xb8));
+	private_iounmap(sd->base);
 cleanup_release_mem:
 	if (mem_res != NULL) {
-		mapped_addr = *(uint32_t *)mem_res;
-		mapped_size = *(uint32_t *)((char *)mem_res + 4) + 1 - mapped_addr;
+		mapped_addr = mem_res->start;
+		mapped_size = mem_res->end + 1 - mapped_addr;
 		private_release_mem_region(mapped_addr, mapped_size);
 	}
 cleanup_free_irq:
-	tx_isp_free_irq((char *)isp + 0x80);
+	tx_isp_free_irq(&sd->irq);
 	tx_isp_module_deinit(isp);
 	return ret;
 }

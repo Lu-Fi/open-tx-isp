@@ -22,7 +22,7 @@ guard() {
 	python3 - "$1" <<'PY'
 import sys, re, hashlib
 VENDOR_SHA = '25e3741b0cfc0d49642d40d99434a1d1c4258c459759171f6de1ecff9e5cfa15'
-DATA_SHA = 'b6c7bc00291a2ce88dff242f0aab3f62b1eb756da75a3600f94cc6c2cbc10344'
+DATA_SHA = '028b788c9e81cefaefc13cc08bac7c43f83f84b14a80598027738a68756b4a41'
 s = open(sys.argv[1]).read(); bad = []
 need = (
  'struct t21_tp_dir_entry {\n\tchar name[0x30];\n\tu32 word30;',
@@ -80,7 +80,7 @@ s/^    t21_tparams_link_directory(tparams_night);$/&\n    *(const void **)((char
 s/^\tu32 word34;/\tu16 word34;/
 0,/^    0x54, 0x49, 0x53, 0x50, 0x5f, 0x50, 0x41, 0x52, 0x41, 0x4d, 0x5f, 0x41, 0x45, 0x5f, 0x50, 0x41,$/{/^    0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,$/s/0x14/0x15/}
 s/^\t\.init = tx_isp_vin_init,$/\t.reset = tx_isp_vin_init,/
-s/{ "isp-m0", 2, 1 }, { "isp-fs", 2, 1 }, 0x50 }/{ "isp-m0", 2, 1 }, { "isp-fs", 2, 2 }, 0x50 }/
+s/{ "isp-m0", T21_LINK_PAD_OUTPUT, 1 }, { "isp-fs", T21_LINK_PAD_OUTPUT, 1 }, 0x50 }/{ "isp-m0", T21_LINK_PAD_OUTPUT, 1 }, { "isp-fs", T21_LINK_PAD_OUTPUT, 2 }, 0x50 }/
 s/^    isp_framesource_fops\.owner = THIS_MODULE;$/&\n    *(const void **)((char *)\&vic_core_ops + 0x4) = (const void *)\&vic_core_ops_init;/
 MUT
 	echo "t21_relocdata_539: $n/$n mutations killed"
