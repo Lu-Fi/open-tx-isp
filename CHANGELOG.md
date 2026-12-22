@@ -942,6 +942,15 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   knee row for the min curve past the knee table, which is its copy of the slope limits `light_end[0..8]`; pictures
   below 24576 pixels divide by zero; `map_mode[10]` indexes the 512 cumulative-histogram words unchecked.
 
+## 2026-12-22: T23 de-lift, `LA_fix_point_mult2_64` readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_fix_point_mult2_64` (64-bit fixed-point product, 110 lifted lines) is plain
+  `uint64_t` arithmetic now (22 lines). No behaviour change intended. Not device-tested (host / emulator proof only).
+- Proof, oracle-proven, not bit-exact (`tools/ko_emu/oracle_t23_oem_fn.py`): old lift vs stock `tx-isp-t23.ko` 300
+  states, 0 mismatches; object of this tree 1000 states, 0 mismatches, all 104 vendor instructions run; host guard
+  `tests/t23_oem_fn_check.sh` 300 states against frozen vendor results, 3/3 mutants killed (97 in all).
+- q = 0 is left out of the states: the vendor code shifts by 64 there (no defined result); no caller passes it.
+
 ## 2026-12-22: T23 de-lift, fifteen AE / ADR / defog OEM-layer functions readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_tisp_ae_target`, `LA_tisp_set_ae0_ag`, `LA_tisp_ae_g_scene_luma`,
