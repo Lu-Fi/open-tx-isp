@@ -495,6 +495,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Layout-pinned normalised compare: only this function differs.
 - New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
   `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
+## 2026-12-22: T41 VIN resume / suspend readable, suspend returns -EINVAL for an invalid subdev (openimp #1695, #539)
+
+- `tx_isp_vin_resume_module` (stock 0x59b4) and `tx_isp_vin_suspend_module` (stock 0x5b20) are plain C (sensor list
+  walk, chip ident hook, stream hook with enable word 1 / 0). The lifted suspend returned 0 instead of -22 for a NULL
+  or error-pointer subdev; the #1660 names stay. Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_vin_pm.py`,
+  3000 cases, 0 mismatches, 168/168 stock instructions (old code: 47 of 600 differ, all suspend); all 72 instruction
+  mutants die. Guard `t41_release_all_1695_check` covers both. Not device-tested (PM hooks).
+
 ## 2026-12-22: T41 vin PM log names and a dead DPC tail (openimp #1660, #539)
 
 - `driver/t41`: `tx_isp_vin_suspend_module` and `tx_isp_vin_resume_module` printed a wrong `__func__` in their

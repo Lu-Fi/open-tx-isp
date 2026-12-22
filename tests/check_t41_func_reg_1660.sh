@@ -49,7 +49,7 @@ sys.exit(1 if bad else 0)
 PY
 }
 run "$f" || exit 1
-grep -q 's7 = (uintptr_t)t41_1139_15;' "$f" && grep -q 's6 = (uintptr_t)t41_1139_16;' "$f" || { echo "FAIL: vin PM __func__ sites (#1660) not fixed"; exit 1; }
+grep -q 'isp_printf(0, t41_1139_10, t41_1139_15, 712);' "$f" && grep -q 'isp_printf(0, t41_1139_10, t41_1139_16, 682);' "$f" || { echo "FAIL: vin PM __func__ sites (#1660) not fixed"; exit 1; }
 ko=${T41_VENDOR_KO:-/mnt/NVMe/git/scratch-clones/session-110bf918/audit/delift/vendor-ko/tx-isp-t41.ko}
 if [ -r "$ko" ] && command -v python3 >/dev/null; then
 	python3 - "$ko" <<'PY' || exit 1
@@ -63,7 +63,7 @@ PY
 fi
 if [ $mut = 1 ]; then
 	t=$(mktemp -d); n=0
-	for m in 's|s7 = (uintptr_t)t41_1139_15;|s7 = s5 + 1220;|' 's|s6 = (uintptr_t)t41_1139_16;|s6 = (uintptr_t)s4 + 1192;|'; do
+	for m in 's|isp_printf(0, t41_1139_10, t41_1139_15, 712);|s7 = s5 + 1220; isp_printf(0, t41_1139_10, s7, 712);|' 's|isp_printf(0, t41_1139_10, t41_1139_16, 682);|s6 = (uintptr_t)s4 + 1192; isp_printf(0, t41_1139_10, s6, 682);|'; do
 		sed "$m" "$f" > $t/tx_isp_t41_recovered.c
 		if run $t/tx_isp_t41_recovered.c >/dev/null; then echo "MUTANT SURVIVED: $m"; rm -rf $t; exit 1; fi; n=$((n+1))
 	done; rm -rf $t; echo "mutants killed: $n"

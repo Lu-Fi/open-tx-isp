@@ -4783,8 +4783,8 @@ static void t41_hvflip_reapply(void);
 int32_t tx_isp_vin_activate_subdev(uintptr_t a0);
 int64_t tx_isp_vin_init(uintptr_t a0, uintptr_t a1);
 int32_t subdev_sensor_ops_set_input(void* arg1, int32_t* arg2, int32_t arg3);
-int32_t tx_isp_vin_resume_module(uintptr_t a0);
-int32_t tx_isp_vin_suspend_module(uintptr_t a0);
+int32_t tx_isp_vin_resume_module(uintptr_t vin_addr);
+int32_t tx_isp_vin_suspend_module(uintptr_t vin_addr);
 int tx_isp_vin_probe(struct platform_device *pdev);
 int32_t video_input_cmd_open(uint32_t a0, uint32_t a1);
 int64_t video_input_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2);
@@ -9183,180 +9183,6 @@ int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t u
 }
 #line 10904
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005974 origin=fragment_seed original=tx_isp_vin_resume_module */
-int32_t tx_isp_vin_resume_module(uintptr_t a0)
-{
-    uint32_t *local_18 = 0;
-    uint32_t a1 = 0;
-    uintptr_t s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = -22;
-    if (a0 == 0) { goto tx_isp_vin_resume_module0x9c; }
-
-    v0 = a0 < -4095;
-
-    s5 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_vin_resume_module0x9c; }
-
-    s2 = a0;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC4)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_15, 710); });
-
-    s0 = *(uint32_t *)((char *)s2 + 276);
-    __asm__ volatile("" : : "r"(&LC5));  /* #1144: keeps the lifted .rodata layout */
-    s6 = (uintptr_t *)t41_1144_25;
-    s1 = 0;
-    s0 = (uintptr_t)s0 - 288;
-    s2 = (uintptr_t)s2 + 276;
-    s7 = (uintptr_t)t41_1139_15;	/* openimp #1660: stock .rodata+1220 = __func__ (the lift added 1220 to &__pow2_lut) */
-
-tx_isp_vin_resume_module0x7c:
-    v0 = (uintptr_t)s0 + 288;
-
-    if (v0 != s2) { goto tx_isp_vin_resume_module0xcc; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC4)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_15, 724); });
-
-tx_isp_vin_resume_module0x9c:
-
-    v0 = s1;
-
-    return (int32_t)v0;
-
-tx_isp_vin_resume_module0xcc:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC4))); isp_printf(0, t41_1139_10, s7, 712); });
-
-    v0 = (unsigned int *)isp_printf(1, (const char *)s6, (const char *)s7, 713, *(uint32_t *)(uintptr_t)(*(uint32_t *)((char *)(uintptr_t)s0 + 776)));
-
-    v0 = 1;
-    if (s0 == 0) { goto tx_isp_vin_resume_module0x12c; }
-
-    v0 = *(uint32_t *)((char *)s0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)v0 + 0);
-
-        a1 = s0 + 180;
-        if (v0 == 0) { goto tx_isp_vin_resume_module0x128; }
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, a1) @0x4580/0x45b8 */
-
-    }
-tx_isp_vin_resume_module0x128:
-    v0 = 1;
-
-tx_isp_vin_resume_module0x12c:
-    local_18 = v0;
-
-    s1 = -19;
-    if (LIFT_LIKELY(s0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)s0 + 252);
-        v0 = *(uint32_t *)((char *)v0 + 4);
-
-        s1 = -515;
-        if (v0 == 0) { goto tx_isp_vin_resume_module0x160; }
-
-        v0 = *(uint32_t *)((char *)v0 + 0);
-
-        a1 = (uintptr_t)&local_18;
-        if (v0 == 0) { goto tx_isp_vin_resume_module0x160; }
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, a1) @0x4580/0x45b8 */
-
-        s1 = v0;
-
-    }
-tx_isp_vin_resume_module0x160:
-    s0 = *(uint32_t *)((char *)s0 + 288);
-
-    s0 = s0 - 288;
-    goto tx_isp_vin_resume_module0x7c;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005ae0 origin=fragment_seed original=tx_isp_vin_suspend_module */
-int32_t tx_isp_vin_suspend_module(uintptr_t a0)
-{
-    uint32_t *local_18 = 0;
-    uint32_t a1 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = -22;
-    if (a0 == 0) { goto tx_isp_vin_suspend_module0x12c; }
-
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto tx_isp_vin_suspend_module0x12c; }
-
-    s1 = a0;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC4)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_16, 680); });
-
-    s0 = *(uint32_t *)((char *)s1 + 276);
-    s5 = (uintptr_t)t41_1144_25;
-    s1 = (uintptr_t)s1 + 276;
-    s0 = (uintptr_t)s0 - 288;
-    s6 = (uintptr_t)t41_1139_16;	/* openimp #1660: stock .rodata+1192 = __func__ (the lift lost the %hi base: 0x4a8) */
-
-tx_isp_vin_suspend_module0x78:
-    v0 = (uintptr_t)s0 + 288;
-
-    if (v0 != s1) { goto tx_isp_vin_suspend_module0xc4; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC4)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_16, 693); });
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tx_isp_vin_suspend_module0xc4:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC4))); isp_printf(0, t41_1139_10, s6, 682); });
-
-    v0 = (unsigned int *)isp_printf(1, (const char *)s5, (const char *)s6, 683, *(uint32_t *)(uintptr_t)(*(uint32_t *)((char *)(uintptr_t)s0 + 776)));
-
-    local_18 = 0;
-    if (LIFT_LIKELY(s0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)s0 + 252);
-        v0 = *(uint32_t *)((char *)v0 + 4);
-
-        if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
-
-        v0 = *(uint32_t *)((char *)v0 + 0);
-
-        a1 = (uintptr_t)&local_18;
-        if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, sp+24) */
-
-    }
-tx_isp_vin_suspend_module0x120:
-    s0 = *(uint32_t *)((char *)s0 + 288);
-
-    s0 = s0 - 288;
-    goto tx_isp_vin_suspend_module0x78;
-
-tx_isp_vin_suspend_module0x12c:
-
-    /* asm: 5c10:	00000000 	nop */
-
-    return 0;
-}
-
 /*
  * Partial view of the T41 VIN object.  The embedded subdevice prefix keeps
  * the char-device fops at +0x38 and the VIN back-pointer (hostdata) at
@@ -9381,6 +9207,84 @@ struct t41_vin_runtime {
     unsigned int input_mode;                /* +0x138 */
     uint8_t reserved_13c[0x14];
 };
+
+/* One registered sensor subdev as the VIN power hooks use it (stock offsets). */
+struct t41_vin_pm_sensor;
+
+struct t41_vin_pm_core_ops {
+    int32_t (*g_chip_ident)(struct t41_vin_pm_sensor *sd, void *chip);  /* +0x00 */
+};
+
+struct t41_vin_pm_video_ops {
+    int32_t (*s_stream)(struct t41_vin_pm_sensor *sd, uint32_t *enable); /* +0x00 */
+};
+
+struct t41_vin_pm_ops {
+    struct t41_vin_pm_core_ops *core;       /* +0x00 */
+    struct t41_vin_pm_video_ops *video;     /* +0x04 */
+};
+
+struct t41_vin_pm_sensor {
+    uint8_t reserved_000[0xb4];
+    uint8_t chip[0x48];                     /* +0xb4: chip ident block */
+    struct t41_vin_pm_ops *ops;             /* +0xfc */
+    uint8_t reserved_100[0x20];
+    struct list_head list;                  /* +0x120: link in vin->sensors */
+    uint8_t reserved_128[0x1e0];
+    const char **attr;                      /* +0x308: sensor attributes, first word = name */
+};
+
+/* Stock 0x59b4 tx_isp_vin_resume_module(vin): for every sensor on the VIN list log its name, read the chip
+ * ident again (core hook) and switch the stream on (video hook, enable word 1).  Returns the last stream result
+ * (-ENOIOCTLCMD without the hook, 0 for an empty list).  Stock also tests the list entry for NULL after it has
+ * read from it; that branch cannot run and is left out.  Oracle-proven: tools/ko_emu/oracle_t41_vin_pm.py. */
+int32_t tx_isp_vin_resume_module(uintptr_t vin_addr)
+{
+    struct t41_vin_runtime *vin = (struct t41_vin_runtime *)vin_addr;
+    struct t41_vin_pm_sensor *sd;
+    int32_t ret = 0;
+
+    if (vin_addr == 0 || vin_addr >= (uintptr_t)-4095)
+        return -EINVAL;
+    isp_printf(0, t41_1139_10, t41_1139_15, 710);
+    list_for_each_entry(sd, &vin->sensors, list) {
+        uint32_t enable = 1;
+
+        isp_printf(0, t41_1139_10, t41_1139_15, 712);	/* openimp #1660: stock .rodata+1220 = __func__ */
+        isp_printf(1, t41_1144_25, t41_1139_15, 713, *sd->attr);
+        if (sd->ops->core && sd->ops->core->g_chip_ident)
+            sd->ops->core->g_chip_ident(sd, sd->chip);
+        if (sd->ops->video && sd->ops->video->s_stream)
+            ret = sd->ops->video->s_stream(sd, &enable);
+        else
+            ret = -ENOIOCTLCMD;
+    }
+    isp_printf(0, t41_1139_10, t41_1139_15, 724);
+    return ret;
+}
+
+/* Stock 0x5b20 tx_isp_vin_suspend_module(vin): for every sensor on the VIN list log its name and switch the
+ * stream off (video hook, enable word 0).  Returns 0; -EINVAL for an invalid subdev (openimp #1695: the lift
+ * returned 0).  Oracle-proven: tools/ko_emu/oracle_t41_vin_pm.py. */
+int32_t tx_isp_vin_suspend_module(uintptr_t vin_addr)
+{
+    struct t41_vin_runtime *vin = (struct t41_vin_runtime *)vin_addr;
+    struct t41_vin_pm_sensor *sd;
+
+    if (vin_addr == 0 || vin_addr >= (uintptr_t)-4095)
+        return -EINVAL;
+    isp_printf(0, t41_1139_10, t41_1139_16, 680);
+    list_for_each_entry(sd, &vin->sensors, list) {
+        uint32_t enable = 0;
+
+        isp_printf(0, t41_1139_10, t41_1139_16, 682);	/* openimp #1660: stock .rodata+1192 = __func__ */
+        isp_printf(1, t41_1144_25, t41_1139_16, 683, *sd->attr);
+        if (sd->ops->video && sd->ops->video->s_stream)
+            sd->ops->video->s_stream(sd, &enable);
+    }
+    isp_printf(0, t41_1139_10, t41_1139_16, 693);
+    return 0;
+}
 
 /* Stock 0x5c54 tx_isp_vin_probe(pdev): allocates the 336-byte VIN device (sensor list, mutex), registers it as
  * subdev with vin_subdev_ops, makes it the platform drvdata, installs the /proc command fops and enters state 1.
