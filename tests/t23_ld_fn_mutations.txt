@@ -56,3 +56,13 @@ defog_3x3_5x5_params_init	s/(uint32_t)(uintptr_t)near\[0\]\[2\], sp)/(uint32_t)(
 defog_3x3_5x5_params_init	s/const uint32_t x1 = x0 - 2u \* block_w/const uint32_t x1 = x0 - block_w/
 defog_3x3_5x5_params_init	s/vfree(mix\[i\])/vfree(mix[0])/
 defog_3x3_5x5_params_init	s/const uint32_t y0 = block_h \* 5u - 1u - 2u \* row/const uint32_t y0 = block_h * 5u - 2u * row/
+tisp_adr_set_params	s/t23_adr_wr_pairs(0x4390, oemd_min_kneepoint_y, 5, true)/t23_adr_wr_pairs(0x4390, oemd_min_kneepoint_y, 5, false)/
+tisp_adr_set_params	s/t23_adr_wr_pairs(0x4354, oemd_ctc_kneepoint_y, 4, true)/t23_adr_wr_pairs(0x4358, oemd_ctc_kneepoint_y, 4, true)/
+tisp_adr_set_params	s/oemd_map_kneepoint_y, 132, false)/oemd_map_kneepoint_y, 131, false)/
+tisp_adr_set_params	s/t23_adr_wr_pairs(0x4390, oemd_min_kneepoint_y, 5, true)/t23_adr_wr_pairs(0x4390, oemd_ctc_kneepoint_y, 5, true)/
+tiziano_adr_get_data	s/out\[4\] = blk\[6\];/out[4] = blk[5];/
+tiziano_adr_get_data	s/(blk + 4) & 0x0fffffffu/(blk + 4) \& 0x1fffffffu/
+tiziano_adr_get_data	s/(col \* T23_ADR_STAT_ROWS + row) \* 5/(row * T23_ADR_STAT_COLS + col) * 5/
+tiziano_adr_get_data	s/(hi & 0x3ffu) << 11 | lo >> 21;/(hi \& 0x3ffu) << 11 | lo >> 22;/
+tiziano_adr_get_data	s/hi >> 10 & 0x1fffffu/hi >> 10 \& 0x3fffffu/
+tiziano_adr_get_data	s/define T23_ADR_STAT_HIST_OFF	776u/define T23_ADR_STAT_HIST_OFF	768u/
