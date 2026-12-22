@@ -4,7 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-22: T30 de-lift: LDC core init, LDC pad events, mscaler stream-off readable (openimp #539)
+## 2026-12-22: T30 de-lift: LDC core init / pad events, mscaler stream-off, NCU pad events readable (openimp #539)
+- `ncu_pad_event_handle` (OEM 0x12f1c) is readable C: one switch, QUEUE_BUFFER / BUFFER_DONE (SDK qbuf / dqbuf,
+  inlined) on the typed NCU device with the shared job start as `ncu_start_next_inbuf`; no behaviour change.
+  Oracle-proven, not bit-exact: `tests/bigI_t30_ncu_pad.spec` + `bigI_t30_ncu_fmt.spec` 4000 states, 0 mismatches,
+  9/9 mutants die.
 - `mscaler_frame_channel_streamoff.isra.0` (OEM 0x1677c) is readable C on the typed mscaler output / device; no
   behaviour change (the unused return value is now 0, #1682). Oracle-proven, not bit-exact:
   `tests/bigI_t30_msc_off.spec` 1000 states, 0 mismatches, 20/20 branch directions, 9/9 mutants die.
