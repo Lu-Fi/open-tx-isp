@@ -735,10 +735,6 @@ static uintptr_t sinfo_root;
 static const char __param_str_isp_clk[] = "isp_clk";
 #endif
 static struct file_operations isp_vic_frd_fops;
-static unsigned char __attribute__((aligned(4))) vic_subdev_ops[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
 static uintptr_t dump_vsd;
 static uintptr_t test_addr;
 static uintptr_t err_all;
@@ -809,6 +805,7 @@ struct t21_subdev_core_ops_view {
 struct t21_subdev_video_ops_view {
     int32_t (*s_stream)(void *subdev, int32_t enable);
     int32_t (*link_stream)(void *subdev, int32_t enable);
+    int32_t (*link_setup)(void);
 };
 
 struct t21_subdev_sensor_ops_view {
@@ -1264,10 +1261,6 @@ t21_tuning_state_from_file(struct file *file)
     return core->tuning;
 }
 static struct file_operations video_input_cmd_fops;
-static unsigned char __attribute__((aligned(4))) vin_subdev_ops[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
 static const char LC4[] = "RGGB";
 static const char LC5[] = "BIGR";
 static const char LC6[] = "GRBI";
@@ -1310,20 +1303,6 @@ static u8 *t21_vin_subdev;
 static struct i2c_client *t21_stale_sensor_client[T21_STALE_SENSOR_CLIENTS];
 static void t21_vin_reap_stale_sensors(void);
 static struct file_operations isp_framesource_fops;
-static unsigned char __attribute__((aligned(4))) fs_subdev_ops[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) fs_channel_ops[116] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
 struct sensor_alloc_analog_gain_ctx {
     uint32_t pad0[0x120 / 4];
     uint32_t *fn_ptr;
@@ -1368,15 +1347,8 @@ static struct platform_device tx_isp_platform_device = {
 #else
 static struct platform_device tx_isp_platform_device;
 #endif
-static unsigned char __attribute__((aligned(4))) configs[8] = {
-    0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
-};
 static struct miscdevice misc_ret;
 static struct file_operations tx_isp_fops;
-static unsigned char __attribute__((aligned(4))) isp_drivers[28] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
 static inline uint32_t fix_mul32(uint32_t a, uint32_t b)
 {
 	uint32_t *lo;
@@ -5420,33 +5392,7 @@ static const char LC73[] = "Failed to init isp module(%d.%d)\n";
 static const char LC74[] = "&core_dev->mlock";
 static const char LC75[] = "Failed to init output channels!\n";
 static const char LC76[] = "Failed to init tuning module!\n";
-static unsigned char __attribute__((aligned(4))) sinfo_key_name[72] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) sinfo_lock[16] = {
-    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) tx_isp_devices[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
 /* Stock .data symbol tx_video_device: root module id plus four children. */
-static unsigned char __attribute__((aligned(4))) tx_video_device[12] = {
-    0x00, 0x04, 0xff, 0x00, 0x04, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) tx_isp_subdev_framesource[20] = {
-    0x01, 0x02, 0x00, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) tx_isp_subdev_ispcore[20] = {
-    0x01, 0x03, 0x00, 0x10, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
 /* Stock VIC/VIN platform descriptors (module type, parent and instance id). */
 static unsigned char __attribute__((aligned(4))) tx_isp_widget_vic[16] = {
     0x02, 0x04, 0x10, 0x21, 0x00, 0x00, 0x00, 0x00,
@@ -5454,76 +5400,6 @@ static unsigned char __attribute__((aligned(4))) tx_isp_widget_vic[16] = {
 };
 static unsigned char __attribute__((aligned(4))) tx_isp_widget_vin[16] = {
     0x02, 0x01, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) tx_isp_core_resource[56] = {
-    0x00, 0x00, 0x30, 0x13, 0xff, 0xff, 0x30, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x25, 0x00, 0x00, 0x00,
-    0x25, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) isp_core_clk_info[16] = {
-    0x00, 0x00, 0x00, 0x00, 0x40, 0xff, 0x10, 0x05, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) tx_isp_vic_resource[56] = {
-    0x00, 0x00, 0x31, 0x13, 0xff, 0xff, 0x31, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x26, 0x00, 0x00, 0x00,
-    0x26, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vic_core_ops[32] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vic_video_ops[12] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vic_sensor_ops[12] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vic_subdev_internal_ops[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vin_subdev_core_ops[32] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vin_subdev_video_ops[12] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vin_subdev_sensor_ops[12] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) vin_subdev_internal_ops[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) fs_internal_ops[8] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) link1[64] = {
-    0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00,
-    0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x02, 0x01, 0x00, 0x00, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x02, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x02, 0x02, 0x00, 0x00, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) ispcore_internal_ops[8] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) core_subdev_ops[20] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) ispcore_subdev_core_ops[32] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) ispcore_subdev_video_ops[12] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static unsigned char __attribute__((aligned(4))) ispcore_sensor_ops[24] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
@@ -6565,6 +6441,212 @@ int tx_isp_core_remove(struct platform_device *pdev);
 #include "tx_isp_t21_open.h"
 
 /*
+ * Module data the vendor links through .rel.data (tx-isp-t21.ko): ops
+ * tables, device descriptors, resources and the link set.  Same symbol
+ * names and word layout as the vendor objects; proven word by word by
+ * tools/ko_emu/oracle_t21_relocdata.py --all.
+ */
+struct t21_link_pad_desc {
+    const char *name;
+    u8 type;
+    u8 index;
+    u16 reserved;
+};
+
+struct t21_video_link_desc {
+	struct t21_link_pad_desc source;
+	struct t21_link_pad_desc sink;
+	u32 flags;
+};
+
+struct t21_video_link_set {
+	const struct t21_video_link_desc *links;
+	u32 count;
+};
+
+struct t21_device_clk {
+	const char *name;
+	unsigned long rate;
+};
+
+struct t21_subdev_internal_ops_view {
+	int32_t (*activate_module)(void *);
+	int32_t (*slake_module)(void *);
+};
+
+/* OEM T21 root platform descriptor (the root pdev's platform_data). */
+struct t21_device_descriptor {
+	u8 type;
+	u8 subtype;
+	u8 parentid;
+	u8 unitid;
+	u8 entity_num;
+	struct platform_device **entities;
+};
+
+/* platform_data of a subdevice (vendor struct tx_isp_subdev_descriptor) */
+struct t21_subdev_descriptor {
+	u8 type;
+	u8 subtype;
+	u8 parentid;
+	u8 unitid;
+	u32 clks_num;
+	const struct t21_device_clk *clks;
+	u32 pads_num;
+	const void *pads;
+};
+
+/* VIC (isp-w02) */
+static const struct t21_subdev_core_ops_view vic_core_ops = {
+	.init = vic_core_ops_init,
+	.ioctl = vic_core_ops_ioctl,
+	.interrupt_service_routine = isp_vic_interrupt_service_routine,
+};
+static const struct t21_subdev_video_ops_view vic_video_ops = {
+	.s_stream = vic_core_s_stream,
+};
+static const struct t21_subdev_sensor_ops_view vic_sensor_ops = {
+	.sync_sensor_attr = vic_sensor_ops_sync_sensor_attr,
+	.ioctl = vic_sensor_ops_ioctl,
+};
+static const struct t21_subdev_internal_ops_view vic_subdev_internal_ops = {
+	.activate_module = tx_isp_vic_activate_subdev,
+	.slake_module = tx_isp_vic_slake_subdev,
+};
+static struct t21_subdev_ops_view vic_subdev_ops = {
+	.core = &vic_core_ops,
+	.video = &vic_video_ops,
+	.sensor = &vic_sensor_ops,
+	.internal = &vic_subdev_internal_ops,
+};
+
+/* VIN (isp-w00) */
+static const struct t21_subdev_core_ops_view vin_subdev_core_ops = {
+	.init = tx_isp_vin_init,
+	.reset = tx_isp_vin_reset,
+	.ioctl = vic_core_ops_ioctl_1,
+};
+static const struct t21_subdev_video_ops_view vin_subdev_video_ops = {
+	.s_stream = vin_s_stream,
+};
+static const struct t21_subdev_sensor_ops_view vin_subdev_sensor_ops = {
+	.release_all_sensor = subdev_sensor_ops_release_all_sensor,
+	.ioctl = subdev_sensor_ops_ioctl,
+};
+static const struct t21_subdev_internal_ops_view vin_subdev_internal_ops = {
+	.activate_module = tx_isp_vin_activate_subdev,
+	.slake_module = tx_isp_vin_slake_subdev,
+};
+static struct t21_subdev_ops_view vin_subdev_ops = {
+	.core = &vin_subdev_core_ops,
+	.video = &vin_subdev_video_ops,
+	.sensor = &vin_subdev_sensor_ops,
+	.internal = &vin_subdev_internal_ops,
+};
+
+/* frame source (isp-fs) */
+static const struct t21_subdev_internal_ops_view fs_internal_ops = {
+	.activate_module = fs_activate_module,
+	.slake_module = fs_slake_module,
+};
+static struct t21_subdev_ops_view fs_subdev_ops = {
+	.internal = &fs_internal_ops,
+};
+/*
+ * /dev/framechanN.  Beyond the vendor: .owner pins the module while a
+ * framechan fd is open (stock leaves it NULL: rmmod succeeds and the later
+ * close runs freed module text), and .poll (stock has none).
+ */
+static const struct file_operations fs_channel_ops = {
+	.owner = THIS_MODULE,
+	.poll = frame_channel_poll,
+	.unlocked_ioctl = frame_channel_unlocked_ioctl,
+	.open = frame_channel_open,
+	.release = frame_channel_release,
+};
+
+/* ISP core (isp-m0) */
+static const struct t21_subdev_core_ops_view ispcore_subdev_core_ops = {
+	.init = ispcore_core_ops_init,
+	.ioctl = ispcore_core_ops_ioctl,
+	.interrupt_service_routine = ispcore_interrupt_service_routine,
+	.interrupt_service_thread = ispcore_irq_thread_handle,
+};
+static const struct t21_subdev_video_ops_view ispcore_subdev_video_ops = {
+	.s_stream = ispcore_video_s_stream,
+	.link_setup = ispcore_link_setup,
+};
+static const struct t21_subdev_sensor_ops_view ispcore_sensor_ops = {
+	.release_all_sensor = ispcore_sensor_ops_release_all_sensor,
+	.sync_sensor_attr = ispcore_sync_sensor_attr,
+	.ioctl = ispcore_sensor_ops_ioctl,
+};
+static const struct t21_subdev_internal_ops_view ispcore_internal_ops = {
+	.activate_module = ispcore_activate_module,
+	.slake_module = ispcore_slake_module,
+};
+static struct t21_subdev_ops_view core_subdev_ops = {
+	.core = &ispcore_subdev_core_ops,
+	.video = &ispcore_subdev_video_ops,
+	.sensor = &ispcore_sensor_ops,
+	.internal = &ispcore_internal_ops,
+};
+
+/* register window and interrupt of the ISP core and the VIC */
+static struct resource tx_isp_core_resource[2] = {
+	{ .start = 0x13300000, .end = 0x1330ffff, .name = "isp-device", .flags = IORESOURCE_MEM },
+	{ .start = 37, .end = 37, .name = "isp-irq-id", .flags = IORESOURCE_IRQ },
+};
+static struct resource tx_isp_vic_resource[2] = {
+	{ .start = 0x13310000, .end = 0x1331ffff, .name = "isp-device", .flags = IORESOURCE_MEM },
+	{ .start = 38, .end = 38, .name = "isp-irq-id", .flags = IORESOURCE_IRQ },
+};
+
+static const struct t21_device_clk isp_core_clk_info[2] = {
+	{ "cgu_isp", 85000000 },
+	{ "isp", 0xffff },	/* 0xffff: rate is not set */
+};
+static struct t21_subdev_descriptor tx_isp_subdev_ispcore = {
+	.type = 1, .subtype = 3, .unitid = 0x10,
+	.clks_num = ARRAY_SIZE(isp_core_clk_info), .clks = isp_core_clk_info,
+	.pads_num = 4, .pads = tx_isp_core_pads,
+};
+static struct t21_subdev_descriptor tx_isp_subdev_framesource = {
+	.type = 1, .subtype = 2, .unitid = 0x14,
+	.pads_num = 3, .pads = tx_isp_fs_pads,
+};
+
+/* children of the root device */
+static struct platform_device *tx_isp_devices[] = {
+	&tx_isp_core_platform_device,
+	&tx_isp_vic_platform_device,
+	&tx_isp_vin_platform_device,
+	&tx_isp_fs_platform_device,
+};
+/* Stock .data symbol tx_video_device: root module id plus four children. */
+static struct t21_device_descriptor tx_video_device = {
+	.subtype = 4, .parentid = 0xff,
+	.entity_num = ARRAY_SIZE(tx_isp_devices), .entities = tx_isp_devices,
+};
+/* drivers matched by name against the children */
+static struct platform_driver *const isp_drivers[] = {
+	&tx_isp_vin_driver,
+	&tx_isp_vic_driver,
+	&tx_isp_core_driver,
+	&tx_isp_fs_driver,
+};
+
+/* the one link set: isp-m0 pads 0..2 -> isp-fs pads 0..2 (pad type 2 on both ends, flags 0x50, as in the vendor data) */
+static const struct t21_video_link_desc link1[3] = {
+	{ { "isp-m0", 2, 0 }, { "isp-fs", 2, 0 }, 0x50 },
+	{ { "isp-m0", 2, 1 }, { "isp-fs", 2, 1 }, 0x50 },
+	{ { "isp-m0", 2, 2 }, { "isp-fs", 2, 2 }, 0x50 },
+};
+static const struct t21_video_link_set configs[1] = {
+	{ link1, ARRAY_SIZE(link1) },
+};
+
+/*
  * Parameter directory at the start of each tparams object: one 0x40-byte
  * entry per tuning table, 409 entries = 0x6640 bytes.  The tables follow the
  * directory back to back in directory order, so entry i points at
@@ -6618,115 +6700,21 @@ static void __init regtrace_patch_relocated_data(void)
     tx_isp_fs_driver.probe = tx_isp_fs_probe;
     tx_isp_fs_driver.remove = tx_isp_fs_remove;
 
-    tx_isp_platform_device.dev.platform_data = tx_video_device;
-    tx_isp_core_platform_device.dev.platform_data = tx_isp_subdev_ispcore;
+    tx_isp_platform_device.dev.platform_data = &tx_video_device;
+    tx_isp_core_platform_device.dev.platform_data = &tx_isp_subdev_ispcore;
     tx_isp_core_platform_device.num_resources = 2;
-    tx_isp_core_platform_device.resource =
-        (struct resource *)(void *)tx_isp_core_resource;
+    tx_isp_core_platform_device.resource = tx_isp_core_resource;
     tx_isp_vic_platform_device.dev.platform_data = tx_isp_widget_vic;
     tx_isp_vic_platform_device.num_resources = 2;
-    tx_isp_vic_platform_device.resource =
-        (struct resource *)(void *)tx_isp_vic_resource;
+    tx_isp_vic_platform_device.resource = tx_isp_vic_resource;
     tx_isp_vin_platform_device.dev.platform_data = tx_isp_widget_vin;
-    tx_isp_fs_platform_device.dev.platform_data = tx_isp_subdev_framesource;
+    tx_isp_fs_platform_device.dev.platform_data = &tx_isp_subdev_framesource;
 
-    *(const void **)((char *)sinfo_key_name + 0x0) = (const void *)"name";
-    *(const void **)((char *)sinfo_key_name + 0x4) = (const void *)"chip_id";
-    *(const void **)((char *)sinfo_key_name + 0x8) = (const void *)"i2c_addr";
-    *(const void **)((char *)sinfo_key_name + 0xc) = (const void *)"i2c_adapter";
-    *(const void **)((char *)sinfo_key_name + 0x10) = (const void *)"width";
-    *(const void **)((char *)sinfo_key_name + 0x14) = (const void *)"height";
-    *(const void **)((char *)sinfo_key_name + 0x18) = (const void *)"fps";
-    *(const void **)((char *)sinfo_key_name + 0x1c) = (const void *)"status";
-    *(const void **)((char *)sinfo_key_name + 0x20) = (const void *)"min_fps";
-    *(const void **)((char *)sinfo_key_name + 0x24) = (const void *)"max_fps";
-    *(const void **)((char *)sinfo_key_name + 0x28) = (const void *)"mclk";
-    *(const void **)((char *)sinfo_key_name + 0x2c) = (const void *)"boot";
-    *(const void **)((char *)sinfo_key_name + 0x30) = (const void *)"video_interface";
-    *(const void **)((char *)sinfo_key_name + 0x34) = (const void *)"rst_gpio";
-    *(const void **)((char *)sinfo_key_name + 0x38) = (const void *)"pwdn_gpio";
-    *(const void **)((char *)configs + 0x0) = (const void *)&link1;
-    *(const void **)((char *)isp_drivers + 0x0) = (const void *)&tx_isp_vin_driver;
-    *(const void **)((char *)isp_drivers + 0x4) = (const void *)&tx_isp_vic_driver;
-    *(const void **)((char *)isp_drivers + 0x8) = (const void *)&tx_isp_core_driver;
-    *(const void **)((char *)isp_drivers + 0xc) = (const void *)&tx_isp_fs_driver;
-    *(const void **)((char *)sinfo_lock + 0x4) = (const void *)((char *)((char *)&sinfo_lock + 0x4));
-    *(const void **)((char *)sinfo_lock + 0x8) = (const void *)((char *)((char *)&sinfo_lock + 0x4));
-    *(const void **)((char *)tx_isp_devices + 0x0) = (const void *)&tx_isp_core_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x4) = (const void *)&tx_isp_vic_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0x8) = (const void *)&tx_isp_vin_platform_device;
-    *(const void **)((char *)tx_isp_devices + 0xc) = (const void *)&tx_isp_fs_platform_device;
-    *(const void **)((char *)tx_video_device + 0x8) = (const void *)&tx_isp_devices;
-    *(const void **)((char *)tx_isp_subdev_framesource + 0x10) = (const void *)&tx_isp_fs_pads;
-    *(const void **)((char *)tx_isp_subdev_ispcore + 0x8) = (const void *)&isp_core_clk_info;
-    *(const void **)((char *)tx_isp_subdev_ispcore + 0x10) = (const void *)&tx_isp_core_pads;
-    *(const void **)((char *)tx_isp_core_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_core_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)isp_core_clk_info + 0x0) = (const void *)"cgu_isp";
-    *(const void **)((char *)isp_core_clk_info + 0x8) = (const void *)"isp";
-    *(const void **)((char *)tx_isp_vic_resource + 0x8) = (const void *)"isp-device";
-    *(const void **)((char *)tx_isp_vic_resource + 0x24) = (const void *)"isp-irq-id";
-    *(const void **)((char *)vic_subdev_ops + 0x0) = (const void *)&vic_core_ops;
-    *(const void **)((char *)vic_subdev_ops + 0x4) = (const void *)&vic_video_ops;
-    *(const void **)((char *)vic_subdev_ops + 0xc) = (const void *)&vic_sensor_ops;
-    *(const void **)((char *)vic_subdev_ops + 0x10) = (const void *)&vic_subdev_internal_ops;
-    *(const void **)((char *)vic_core_ops + 0x4) = (const void *)&vic_core_ops_init;
-    *(const void **)((char *)vic_core_ops + 0x14) = (const void *)&vic_core_ops_ioctl;
-    *(const void **)((char *)vic_core_ops + 0x18) = (const void *)&isp_vic_interrupt_service_routine;
-    *(const void **)((char *)vic_video_ops + 0x0) = (const void *)&vic_core_s_stream;
-    *(const void **)((char *)vic_sensor_ops + 0x4) = (const void *)&vic_sensor_ops_sync_sensor_attr;
-    *(const void **)((char *)vic_sensor_ops + 0x8) = (const void *)&vic_sensor_ops_ioctl;
-    *(const void **)((char *)vic_subdev_internal_ops + 0x0) = (const void *)&tx_isp_vic_activate_subdev;
-    *(const void **)((char *)vic_subdev_internal_ops + 0x4) = (const void *)&tx_isp_vic_slake_subdev;
-    *(const void **)((char *)vin_subdev_ops + 0x0) = (const void *)&vin_subdev_core_ops;
-    *(const void **)((char *)vin_subdev_ops + 0x4) = (const void *)&vin_subdev_video_ops;
-    *(const void **)((char *)vin_subdev_ops + 0xc) = (const void *)&vin_subdev_sensor_ops;
-    *(const void **)((char *)vin_subdev_ops + 0x10) = (const void *)&vin_subdev_internal_ops;
-    *(const void **)((char *)vin_subdev_core_ops + 0x4) = (const void *)&tx_isp_vin_init;
-    *(const void **)((char *)vin_subdev_core_ops + 0x8) = (const void *)&tx_isp_vin_reset;
-    *(const void **)((char *)vin_subdev_core_ops + 0x14) = (const void *)&vic_core_ops_ioctl_1;
-    *(const void **)((char *)vin_subdev_video_ops + 0x0) = (const void *)&vin_s_stream;
-    *(const void **)((char *)vin_subdev_sensor_ops + 0x0) = (const void *)&subdev_sensor_ops_release_all_sensor;
-    *(const void **)((char *)vin_subdev_sensor_ops + 0x8) = (const void *)&subdev_sensor_ops_ioctl;
-    *(const void **)((char *)vin_subdev_internal_ops + 0x0) = (const void *)&tx_isp_vin_activate_subdev;
-    *(const void **)((char *)vin_subdev_internal_ops + 0x4) = (const void *)&tx_isp_vin_slake_subdev;
-    *(const void **)((char *)fs_internal_ops + 0x0) = (const void *)&fs_activate_module;
-    *(const void **)((char *)fs_internal_ops + 0x4) = (const void *)&fs_slake_module;
-    *(const void **)((char *)fs_subdev_ops + 0x10) = (const void *)&fs_internal_ops;
-    BUILD_BUG_ON(offsetof(struct file_operations, poll) != 0x1c);
-    /* Pin the module while a /dev/framechanN or an isp-w0x proc node is
-     * open (stock leaves .owner NULL: rmmod succeeds with a framechan fd
-     * still open and the later close runs freed module text). */
-    BUILD_BUG_ON(offsetof(struct file_operations, owner) != 0);
-    *(struct module **)fs_channel_ops = THIS_MODULE;
+    /* Pin the module while an isp-w0x proc node is open, like
+     * fs_channel_ops.owner above. */
     isp_vic_frd_fops.owner = THIS_MODULE;
     isp_framesource_fops.owner = THIS_MODULE;
-    *(const void **)((char *)fs_channel_ops + 0x1c) = (const void *)&frame_channel_poll;
-    *(const void **)((char *)fs_channel_ops + 0x20) = (const void *)&frame_channel_unlocked_ioctl;
-    *(const void **)((char *)fs_channel_ops + 0x2c) = (const void *)&frame_channel_open;
-    *(const void **)((char *)fs_channel_ops + 0x34) = (const void *)&frame_channel_release;
-    *(const void **)((char *)link1 + 0x0) = (const void *)"isp-m0";
-    *(const void **)((char *)link1 + 0x8) = (const void *)"isp-fs";
-    *(const void **)((char *)link1 + 0x14) = (const void *)"isp-m0";
-    *(const void **)((char *)link1 + 0x1c) = (const void *)"isp-fs";
-    *(const void **)((char *)link1 + 0x28) = (const void *)"isp-m0";
-    *(const void **)((char *)link1 + 0x30) = (const void *)"isp-fs";
 	nlcfg.input = (void (*)(struct sk_buff *))netlink_rcv_msg;
-    *(const void **)((char *)ispcore_internal_ops + 0x0) = (const void *)&ispcore_activate_module;
-    *(const void **)((char *)ispcore_internal_ops + 0x4) = (const void *)&ispcore_slake_module;
-    *(const void **)((char *)core_subdev_ops + 0x0) = (const void *)&ispcore_subdev_core_ops;
-    *(const void **)((char *)core_subdev_ops + 0x4) = (const void *)&ispcore_subdev_video_ops;
-    *(const void **)((char *)core_subdev_ops + 0xc) = (const void *)&ispcore_sensor_ops;
-    *(const void **)((char *)core_subdev_ops + 0x10) = (const void *)&ispcore_internal_ops;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x4) = (const void *)&ispcore_core_ops_init;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x14) = (const void *)&ispcore_core_ops_ioctl;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x18) = (const void *)&ispcore_interrupt_service_routine;
-    *(const void **)((char *)ispcore_subdev_core_ops + 0x1c) = (const void *)&ispcore_irq_thread_handle;
-    *(const void **)((char *)ispcore_subdev_video_ops + 0x0) = (const void *)&ispcore_video_s_stream;
-    *(const void **)((char *)ispcore_subdev_video_ops + 0x8) = (const void *)&ispcore_link_setup;
-    *(const void **)((char *)ispcore_sensor_ops + 0x0) = (const void *)&ispcore_sensor_ops_release_all_sensor;
-    *(const void **)((char *)ispcore_sensor_ops + 0x4) = (const void *)&ispcore_sync_sensor_attr;
-    *(const void **)((char *)ispcore_sensor_ops + 0x8) = (const void *)&ispcore_sensor_ops_ioctl;
 }
 
 
@@ -10972,7 +10960,7 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 		((struct miscdevice *)channel)->name =
 			(const char *)channel->name;
 		((struct miscdevice *)channel)->fops =
-			(const struct file_operations *)(const void *)fs_channel_ops;
+			&fs_channel_ops;
 		ret = private_misc_register((struct miscdevice *)channel);
 		if (ret < 0) {
 			isp_printf(2, "Failed to register framechan%d!\n",
@@ -12196,12 +12184,6 @@ int32_t tx_isp_unregister_platforms(void *param51)
 }
 
 /* Link endpoint description (OEM layout: name pointer, type, index). */
-struct t21_link_pad_desc {
-    const char *name;
-    u8 type;
-    u8 index;
-    u16 reserved;
-};
 
 enum t21_link_pad_type {
     /* as in the vendor ko: tx_isp_subdev_init 0xb01c prints "outpads" for
@@ -12330,10 +12312,6 @@ int32_t isp_subdev_release_clks(uintptr_t param54)
     return 0;
 }
 
-struct t21_device_clk {
-	const char *name;
-	unsigned long rate;
-};
 
 /* Rebuilt from the stock T21 clock acquisition loop at 0xa218. */
 int32_t isp_subdev_init_clks(void *param55, const void *param56)
@@ -12425,16 +12403,7 @@ int32_t subdev_video_destroy_link(uintptr_t link_addr)
 	return 0;
 }
 
-struct t21_video_link_desc {
-	struct t21_link_pad_desc source;
-	struct t21_link_pad_desc sink;
-	u32 flags;
-};
 
-struct t21_video_link_set {
-	const struct t21_video_link_desc *links;
-	u32 count;
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a44c origin=model_output original=tx_isp_video_link_destroy.isra.1 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
@@ -12443,8 +12412,7 @@ int32_t tx_isp_video_link_destroy_isra_1(void *arg1) __asm__("tx_isp_video_link_
 int32_t tx_isp_video_link_destroy_isra_1(void *param58)
 {
 	struct t21_link_graph_view *graph = param58;
-	const struct t21_video_link_set *sets =
-		(const struct t21_video_link_set *)configs;
+	const struct t21_video_link_set *sets = configs;
 	const struct t21_video_link_set *set;
 	int32_t idx;
 	u32 i;
@@ -12463,7 +12431,7 @@ int32_t tx_isp_video_link_destroy_isra_1(void *param58)
 	idx = graph->active_link;
 	if (idx < 0)
 		return 0;
-	if (idx >= ARRAY_SIZE(configs) / sizeof(*sets))
+	if (idx >= ARRAY_SIZE(configs))
 		return -EINVAL;
 
 	set = &sets[idx];
@@ -12497,8 +12465,7 @@ int32_t tx_isp_video_link_destroy_isra_1(void *param58)
 static int t21_tx_isp_video_link_setup(void *graph_obj, int32_t index)
 {
 	struct t21_link_graph_view *graph = graph_obj;
-	const struct t21_video_link_set *sets =
-		(const struct t21_video_link_set *)configs;
+	const struct t21_video_link_set *sets = configs;
 	const struct t21_video_link_set *set;
 	u32 i;
 
@@ -12511,7 +12478,7 @@ static int t21_tx_isp_video_link_setup(void *graph_obj, int32_t index)
 
 	if (!graph || (uintptr_t)graph >= (uintptr_t)-4095)
 		return -EINVAL;
-	if (index < 0 || index >= ARRAY_SIZE(configs) / sizeof(*sets)) {
+	if (index < 0 || index >= ARRAY_SIZE(configs)) {
 		isp_printf(2, "link(%d) is invalid!\n", index);
 		return -EINVAL;
 	}
@@ -12598,10 +12565,6 @@ int32_t tx_isp_release(int32_t param59, void *param60)
 }
 
 /* Slake half of the module-internal ops table (activate at +0, slake at +4). */
-struct t21_subdev_internal_ops_view {
-	int32_t (*activate_module)(void *);
-	int32_t (*slake_module)(void *);
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a56c origin=model_output original=tx_isp_release */
 static int32_t tx_isp_release_unlocked(int32_t unused, void *file)
@@ -14447,15 +14410,6 @@ int32_t tx_isp_create_graph_and_nodes(void *param65)
 	return 0;
 }
 
-/* OEM T21 root platform descriptor (the root pdev's platform_data). */
-struct t21_device_descriptor {
-	u8 type;
-	u8 subtype;
-	u8 parentid;
-	u8 unitid;
-	u8 entity_num;
-	struct platform_device **entities;
-};
 
 /* Module header shared by the root camera device and its subdevices. */
 struct t21_root_module_view {
@@ -14535,9 +14489,8 @@ int tx_isp_probe(struct platform_device *pdev)
 		int32_t j;
 
 		dev_list->pdev = platform;
-		for (j = 0; j < 4; j++) {
-			struct platform_driver *candidate =
-				((struct platform_driver **)isp_drivers)[j];
+		for (j = 0; j < ARRAY_SIZE(isp_drivers); j++) {
+			struct platform_driver *candidate = isp_drivers[j];
 
 			if (candidate &&
 			    strcmp(platform->name,
