@@ -85,8 +85,9 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 words point into ae_exp_th): before every vendor call the LE u32 at byte OFF of VSYM holds the
                                 vendor address of TSYM + ADD; *N fills N words from OFF on, each STEP (default 4) bytes further
                                 into TSYM.  Not compared (the vendor code reads through it into globals that are compared)
-  GBANK VSYM[+OFF] OSYM SIZE    as GBANK above; +OFF: the bank sits OFF bytes into the vendor array (T31 tparams + 0x111c0
-                                holds the active bank that our tparams_active points to)
+  GBANK VSYM[+OFF] OSYM SIZE [BOFF=V1,V2..]..  as GBANK above; +OFF: the bank sits OFF bytes into the vendor array (T31
+                                tparams + 0x111c0 holds the active bank that our tparams_active points to); BOFF=V..: the LE
+                                u32 at byte BOFF of the bank is one of the values per case (counts the stock loops over)
   VEC VENDOR V1 V2 ...          (line) fixed values for the scalar arguments of VENDOR (pointer arguments
                                 generated as usual), run before the random cases
   More than four argument words go to the stack (o32).
@@ -198,6 +199,7 @@ EDGE32 = [0, 1, 2, 3, 0x7fffffff, 0x80000000, 0xffffffff, 0xfffffffe, 0x100, 0x1
 
 
 calls = {}   # CALLS: name -> (return values, nargs, derefs)
+gbvals = {}  # GBANK index -> [(byte offset, [values])]
 gbank = []  # GBANK: (vendor array symbol, our pointer symbol, size): the vendor's table == what our pointer points to
 seto = {}   # SETO: ours-only state words set before every call of ours (name -> u32)
 onops = set()  # ONOP: ours-only diagnostic hooks (specgen_ours_nop.txt) that return 0 unrecorded on our side
@@ -252,7 +254,7 @@ def _derefrec(e, p, x):
 
 def parse(path):
     fns, gl, vec = [], [], {}
-    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]; del vptrs[:]; del ptrsyms[:]
+    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]; gbvals.clear(); del vptrs[:]; del ptrsyms[:]
     for ln in open(path):
         t = ln.split('#', 1)[0].split()
         if not t:
@@ -298,6 +300,9 @@ def parse(path):
             onops.update(t[1:])
         elif t[0] == 'GBANK':       # GBANK VSYM OSYM SIZE: vendor array VSYM (SIZE bytes) holds what our pointer OSYM points to
             gbank.append((t[1], t[2], int(t[3], 0)))
+            # OFF=V1,V2.. (openimp #1788): the LE u32 at byte OFF of the bank is one of the values per case (loop counts
+            # the stock trusts, e.g. the T31 AE zone counts: random words ran its zone loops off the module image)
+            gbvals[len(gbank) - 1] = [(int(x.split('=')[0], 0), [int(v, 0) for v in x.split('=')[1].split(',')]) for x in t[4:]]
         elif t[0] == 'SETO':        # SETO OSYM VALUE: an ours-only global (e.g. tuning_bin_loaded) holds VALUE before every call
             seto[t[1]] = int(t[2], 0)
         elif t[0] == 'VEC':
@@ -1001,6 +1006,12 @@ def main():
                 gi.append(bytes(gb))
             if bcov: bcov.arm()
             gbd = [bytes(rnd.getrandbits(8) for _ in range(bn)) for _bv, _bo, bn in gbank]
+            for bi, ov in gbvals.items():
+                if ov:
+                    b_ = bytearray(gbd[bi])
+                    for off, vals in ov:
+                        b_[off:off + 4] = struct.pack('<I', rnd.choice(vals) & 0xffffffff)
+                    gbd[bi] = bytes(b_)
             for (bv, _bo, _bn), bd in zip(gbank, gbd): oem.uc.mem_write(gbank_addr(oem, bv), bd)
             ro = run_one(oem, vfn, args, gi, [(v, sz) for v, _, sz, _w in gl], gpv, vendor=True)
             if bcov: bcov.disarm()

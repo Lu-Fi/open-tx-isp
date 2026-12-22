@@ -688,6 +688,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: T31: six gain interpolators split the gain with an arithmetic shift like the vendor (openimp #1770)
 - `tisp_sharpen_intp`, `tisp_sdns_intp`, `tisp_dpc_intp`, `tisp_ydns_intp`, `tisp_rdns_intp`, `tisp_mdns_intp` took the integer part as `uint32 >> 16`; stock uses `sra` (e.g. tx-isp-t31.ko 0x2bb90), so a gain word >= 0x80000000 (the sharpen cache starts as 0xFFFFFFFF) picked the wrong curve point. Now `(int32_t)gain >> 16`, like tisp_dmsc_intp. Twin of T21 #1767. Block `tests/t31_binoracle/intpsra`: oracle-proven, not bit-exact, 2402 cases, 7/7 mutants dead. Host only, no visible change expected.
 
+## 2026-12-22: binary oracle: GBANK word values, T31 tiziano_ae_params_refresh hand spec (openimp #1788)
+- `t33_binoracle.py` `GBANK VSYM[+OFF] OSYM SIZE BOFF=V1,V2..`: the LE u32 at byte BOFF of the bank is one of the values per case. The stock T31 zone loops (0x52e6c / 0x52ea8) run `_ae_parameter[3]` / `[1]` times unchecked, so random bank words ran them off the module image (false DEVIATION of the proof-4 merge oracle). `tools/ko_emu/hand_t31/tiziano_ae_params_refresh.spec` holds real zone counts (0, 1, 8, 15): PROVEN, 300 cases, together with the signed zone spacing of claude/1788-oracle-devs. Specs without BOFF draw the same random stream as before.
+
 ## 2026-12-22: T31: Gamma / AE zone / AE ROI setters update the active tuning bank like the vendor (openimp #1781)
 - `tisp_s_Gamma`, `tisp_s_aezone_weight` and `tisp_s_aeroi_weight` now also copy the new table into `tparams_active` (stock writes `tparams + 0x111c0 + off` first: 0x6334c, 0x635e4, 0x6348c/0x634a4). Latent: every refresh path reloads the active bank before it reads it, so no picture change is expected. Host only (binary oracle).
 - `tisp_ae_g_comp` stores one byte and returns the whole word like stock (0x54cc8 `sb`; the only caller masks to 8 bits, no change; openimp #1051 row).
