@@ -9,6 +9,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
 - New hand specs with a MAP window on the CPM reset words: `hand_t30/private_reset_tx_isp_module.spec` (vendor table CSWTCH.171: `0xb00000c4` / `0xb00000ac`), `hand_t31/...`, `hand_t41/...`. Guards: `tests/check_binoracle_alias_1801.sh` (harness, with mutants) and `tests/check_mmio_alias_specs_1801.sh` (every KSEG1 CPM literal of the T21/T23/T30/T31/T41 units needs a MAP spec or a listed reason).
 
+## 2026-12-22: tests: oracles find mipsel-linux-objdump without a fixed build dir (openimp #1764)
+- `t41_wdr_fusion_1407_oracle` died with FileNotFoundError in the integ-1222p batch: six tools (oracle_t41_wdr_fusion_1407,
+  oracle_t40_wdr_deghost_1554, gen_t41_wdr_fusion_1407, gen_t41_wdr_deghost_1427, gen_t41_ev13_1432, gen_t40_wdr_fusion_1550)
+  named the objdump of one thingino-out build dir that has since been cleaned up. They now take `MIPS_OBJDUMP`, else the
+  first `thingino-out/*/host/bin/mipsel-linux-objdump`. Harness fault only, no driver change.
+- Guard `check_fixed_toolchain_1764.sh --mutate` (in `make check`): no tools/tests file may name a fixed thingino-out
+  build dir; the old line as mutant is caught.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

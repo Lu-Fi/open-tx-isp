@@ -25,7 +25,7 @@ GL = (("fix_y_tmp", 13980, 10), ("thr_maxvalue_tmp", 13990, 2), ("ev_change_swit
       ("maxvalue_16bit_tmp", 13996, 2), ("frameSum_fix_y", 13998, 1), ("frameSum", 13999, 1), ("wdr_fus_par01_tmp", 14000, 8))
 OUTG = (("fix_y_tmp", 10), ("frameSum_fix_y", 1), ("thr_maxvalue_tmp", 2), ("ev_change_switch", 2), ("ev_last_switch", 2),
         ("frameSum", 1), ("wdr_fus_par01_tmp", 8), ("maxvalue_16bit_tmp", 2))
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or (sorted(__import__("glob").glob("/mnt/NVMe/git/thingino-out/*/host/bin/mipsel-linux-objdump")) or ["mipsel-linux-objdump"])[0]  # no fixed build dir (#1764)
 recs = subprocess.run([a.host_bin, "--emit", str(a.cases)], capture_output=True, check=True).stdout
 assert len(recs) == RSZ * a.cases
 

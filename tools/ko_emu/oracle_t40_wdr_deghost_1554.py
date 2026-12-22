@@ -26,7 +26,7 @@ REC = 13980
 FN = "Tiziano_wdr_deghost_fpga"
 # stock ranges (b311092b): the deghost and the two helpers it alone calls
 RANGES = ((0x3d64c, 0xb78), (0x39e7c, 0x130), (0x3a5c8, 0xd4))
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or (sorted(__import__("glob").glob("/mnt/NVMe/git/thingino-out/*/host/bin/mipsel-linux-objdump")) or ["mipsel-linux-objdump"])[0]  # no fixed build dir (#1764)
 
 
 def setup(path, ours):

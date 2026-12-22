@@ -24,7 +24,7 @@ a = ap.parse_args()
 TPAR, TOUT, TRT = 6044, 402, 790
 RSZ = TPAR + TOUT + TRT + 28
 FNS = ("tisp_tmo_timeratio_curve_adjust", "tisp_tmo_ev_interp", "tisp_tmo_detailen_ev_interp")
-OD = "/mnt/NVMe/git/thingino-out/abus-aperto-imp/host/bin/mipsel-linux-objdump"
+OD = os.environ.get("MIPS_OBJDUMP") or (sorted(__import__("glob").glob("/mnt/NVMe/git/thingino-out/*/host/bin/mipsel-linux-objdump")) or ["mipsel-linux-objdump"])[0]  # no fixed build dir (#1764)
 recs = subprocess.run([a.host_bin, "--emit", str(a.cases)], capture_output=True, check=True).stdout
 assert len(recs) == RSZ * a.cases
 

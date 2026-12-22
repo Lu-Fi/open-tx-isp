@@ -243,6 +243,7 @@ t23_param_own_check:
 	sh ./check_t31_ae_it_pin.sh ../driver/t31
 	sh ./check_t31_raw_stamp_888.sh ../driver/t31
 	sh ./check_t31_raw_stamp_888.sh ../driver/t31 --mutate
+	sh ./check_fixed_toolchain_1764.sh --mutate
 	sh ./check_v4l2_exp_limit_1099.sh ../driver
 	sh ./check_v4l2_exp_limit_1099.sh ../driver --mutate
 	sh ./check_t31_ae_comp_hold.sh ../driver/t31
