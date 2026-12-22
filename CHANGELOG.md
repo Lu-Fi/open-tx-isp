@@ -61,6 +61,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `isp_vic_interrupt_service_routine` (T40): readable C, no behaviour change (the lift was stock-equal). Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_vic_isr.py` (every stock instruction executed, 0 mismatches; mutants die).
 - Guards: `t40_vic_start_1699_check`, `t40_vic_isr_539_check` (source facts + mutations, Unicorn oracle with `T40_OEM_KO` + `T40_RECOVERED_NOINL_O`); `t40_vic_layout_check`, `t40_lift_fixes_check`, `lifted_hilo_1407_check`, `t40_t30_jalr` adapted to the readable code.
 
+## 2026-12-22: T41 ispcore_core_ops_ioctl drops the frame-done event result like stock (openimp #1719, #539)
+- Event 0x0100000b kept the result of `tx_isp_send_event_to_remote`: when the frame channel answered an error, the
+  function printed "core event 0x100000b failed", returned the error and skipped the child widgets. Stock drops the
+  result (0x740cc) and always goes on to the children. Fixed. The rest of the function equals the stock decode (the
+  T40 off-by-one of #1706 is not present on T41).
+- Proof: `tools/ko_emu/oracle_t41_core_ioctl_539r.py` (stock tx-isp-t41.ko against our object: all events, 16 child
+  slots with missing ops / callbacks, callee answers 0 / -515 / errors; 600 states, 0 mismatches, every stock
+  instruction a non-NULL subdev reaches, 6 mutants die; before the fix 6 mismatches; oracle-proven, not bit-exact);
+  guard `t41_core_ioctl_1719_check`. Not device-tested.
+
 ## 2026-12-22: T41 tisp_ae_init runs the proven limit and exposure-list functions (openimp #1709, #539)
 - `tisp_ae_init` set up the exposure limits and the exposure list with older copies of four vendor functions
   (`tisp_ae_sensor_par_ctrls_update`, `tisp_ae_short_sensor_par_ctrls_update`, `tisp_ae_par_calc`,

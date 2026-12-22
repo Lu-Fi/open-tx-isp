@@ -53213,7 +53213,9 @@ int32_t ispcore_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd_code, uintptr_t a
 			event_data[3] = *(uint32_t *)((char *)arg + 4);
 			++isp_ch0_frm_done;
 			get_fps(0, (uintptr_t)&event_data[6]);
-			ret = tx_isp_send_event_to_remote(
+			/* stock 0x740cc: the result is dropped (jalr with
+			 * move s0,zero), the event still goes to the children */
+			tx_isp_send_event_to_remote(
 				*(void **)(channels + 0x16c),
 				TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
 			/* Steady-state channel-0 frames arrive here, not through
