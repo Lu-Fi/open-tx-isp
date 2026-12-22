@@ -872,6 +872,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 
 ## 2026-12-22: T30 de-lift: the last 17 machine-lifted functions are readable C (openimp #539, #1665)
 
+- Rebased on next (openimp #1764): `ldc_core_ops_init`, `ldc_pad_event_handle`, `mscaler_frame_channel_streamoff.isra.0` and `ncu_pad_event_handle` were translated twice; next's oracle-proven versions (tr-t30c) are kept, the other functions of this set land as written. `check_bigI_t30_1213` (8/8 mutants, oracle vendor == ours) and `t30_lift_oracle` pass on the rebased tree.
 - Rewritten and proven against `tx-isp-t30.ko` in Unicorn (0 mismatches, a mutant of each dies; not bit-exact):
   `apical_custom_initialization` (customer block as three { word, register, mask } tables), `ldc_core_ops_init`
   (with the parameter file loader as its own typed helper), `mscaler_frame_channel_streamoff.isra.0`,
