@@ -13,6 +13,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   and prints the same KERN_ERR line.
 - Guard `t4x_kmalloc_1676_check` (4 source mutants) with the Unicorn oracle `oracle_t4x_kmalloc_1676.py` (stock vs
   our object, T41 and T40: 0 / 400 mismatches; old code 151 and 338 / 400). Source/oracle proof only, no device test.
+## 2026-12-22: T21 private_kmalloc prints the stock failure line (openimp #1694)
+
+- T21 `private_kmalloc` (stock tx-isp-t21.ko 0x3c0) prints `KERN_ERR "%s: kmalloc(%zu) failed"` when the allocation
+  fails (log-only difference before). The always-zeroed allocation stays (extra, leak guard for the tuning getters).
+- Guard `t21_kmalloc_1694_check` (3 source mutants) with Unicorn oracle `oracle_t21_kmalloc_1694.py` (0 / 400 mismatches; old code 155 / 400). Source/oracle
+  proof only, no device test.
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
