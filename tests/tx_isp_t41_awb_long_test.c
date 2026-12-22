@@ -37,7 +37,7 @@ static void history(void)
 	for(i=0;i<4;++i) t41_ae_put32(p+0xc+i*4,256);
 	t41_ae_put32(p+0x28,5000);
 	ratios[0]=32768; ratios[1]=65536;
-	assert(!t41_awb_long_history(p,state.v,ratios,0,16,8));
+	assert(!t41_awb_long_history(p,state.v,ratios,0,16,8,0));
 	assert(t41_tmo_le32(p+0xc)==512 && t41_tmo_le32(p+0x14)==512);
 	assert(t41_tmo_le32(p+0x10)==256 && t41_tmo_le32(p+0x18)==256);
 	for(i=0;i<15;++i) {
@@ -46,7 +46,7 @@ static void history(void)
 		assert(t41_tmo_le32(state.v+0xc67c+i*4)==5000);
 	}
 	ratios[0]=65536; ratios[1]=65536; t41_ae_put32(p+0x28,6000);
-	assert(!t41_awb_long_history(p,state.v,ratios,0,16,8));
+	assert(!t41_awb_long_history(p,state.v,ratios,0,16,8,0));
 	mean=(50U*32768+15U*65536+32)/65;
 	inverse=(unsigned int)(4294967296ULL/mean);
 	assert(ratios[0]==mean);
@@ -56,18 +56,50 @@ static void history(void)
 	/* Complete a transition without restarting; malformed counter must not divide by zero. */
 	t41_awb_gain_put16(p+0xcd8,65535); t41_ae_put32(p+4,1); t41_ae_put32(p+8,5);
 	t41_ae_put32(state.v+0xeaa0,1);
-	assert(t41_awb_long_history(p,state.v,ratios,1,16,8)==-1);
+	assert(t41_awb_long_history(p,state.v,ratios,1,16,8,0)==-1);
 	t41_ae_put32(p+8,4);
-	assert(!t41_awb_long_history(p,state.v,ratios,1,16,8));
+	assert(!t41_awb_long_history(p,state.v,ratios,1,16,8,0));
 	assert(!t41_tmo_le32(p+4) && t41_tmo_le32(p+8)==5);
 	assert(t41_tmo_le32(p+0xc)==t41_tmo_le32(p+0x14));
 	assert(t41_awb_slew_step(0,0x80000000U,1)==0x80000000U);
 	assert(t41_awb_slew_step(0,7,3)==0U-2);
 	initialize(); ratios[0]=0; ratios[1]=65536;
-	assert(t41_awb_long_history(p,state.v,ratios,0,16,8)==-1);
+	assert(t41_awb_long_history(p,state.v,ratios,0,16,8,0)==-1);
+}
+/* #1273 awb_band_freeze: a small step (first averaged frame inside the dead band) freezes short with the vendor
+ * rule; band_freeze re-targets instead, and still freezes on a settled scene. */
+static unsigned int band_step(unsigned int band, unsigned int *frozen)
+{
+	unsigned int ratios[2],i;
+	initialize();
+	t41_awb_gain_put16(p+0xcd8,4); t41_awb_gain_put16(p+0xcda,4);
+	for(i=0;i<4;++i) t41_ae_put32(p+0xc+i*4,256);
+	ratios[0]=65536; ratios[1]=65536;
+	assert(!t41_awb_long_history(p,state.v,ratios,0,16,8,band));	/* fills the history */
+	ratios[0]=65536; ratios[1]=65536;
+	assert(!t41_awb_long_history(p,state.v,ratios,0,16,8,band));	/* settled: both freeze */
+	assert(state.v[0xc600]==1 && t41_tmo_le32(p+0xc)==256);
+	state.v[0xc600]=0;
+	for(i=0;i<2;++i) {
+		ratios[0]=68813; ratios[1]=65536;	/* target 244: 20 % of the step on frame 1 = 3 units */
+		assert(!t41_awb_long_history(p,state.v,ratios,0,16,8,band));
+		if(!i) assert(state.v[0xc600]==0 && t41_tmo_le32(p+0xc)==256);
+	}
+	*frozen=state.v[0xc600];
+	return t41_tmo_le32(p+0xc);
+}
+static void band_freeze(void)
+{
+	unsigned int frozen, target;
+	target=band_step(0,&frozen);
+	assert(frozen==1 && target==256);	/* vendor: stuck at the old target */
+	target=band_step(1,&frozen);
+	assert(frozen==0 && target==250);	/* re-targets to the 2-frame average */
+	printf("tx_isp_t41_awb_long_test: band_freeze OK\n");
 }
 int main(void)
 {
+	band_freeze();
 	void *view[45]; unsigned int i,selection,bin,field,r,c;
 	history(); initialize();
 	for(frames=0;frames<2000;++frames) {

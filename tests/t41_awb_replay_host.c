@@ -113,6 +113,7 @@ static int frame_legacy(struct t41_awb_owned *o, const unsigned char *dma, unsig
 
 /* Run `frames` frames of scene `x` starting from the state of scene `from` (s and p), with the switches. */
 static unsigned int g_dim;	/* awb_dim for replay() */
+static unsigned int g_band;	/* awb_band_freeze for replay() (#1273) */
 static struct result replay(unsigned int from, unsigned int x, unsigned int mix, unsigned int sat,
 		unsigned int frames, int legacy)
 {
@@ -127,7 +128,7 @@ static struct result replay(unsigned int from, unsigned int x, unsigned int mix,
 		struct t41_awb_register w[T41_AWB_FRAME_WORDS];
 		unsigned int n, rgb[3] = { 0, 0, 0 };
 		r.ret = legacy ? frame_legacy(&O, sc[x].dma, mix) :
-			t41_awb_frame_plus(&b, O.red, O.blue, sc[x].dma, DMA_BYTES, rgb, w, &n, mix, sat, g_dim);
+			t41_awb_frame_plus(&b, O.red, O.blue, sc[x].dma, DMA_BYTES, rgb, w, &n, mix, sat, g_dim, g_band);
 		if (r.ret) return r;
 		rg[f] = t41_tmo_le32(O.p + 0x14); bg[f] = t41_tmo_le32(O.p + 0x18);
 	}
@@ -261,18 +262,28 @@ static void part_b(void)
  * history repeats, so a slow approach can stop short of the answer (vendor-equal, t41_awb_long_history) */
 static void part_e(void)
 {
-	unsigned int x, y, worst = 0, n = 0, wx = 0, wy = 0;
-	for (x = 0; x < nsc; ++x) for (y = 0; y < nsc; ++y) {
-		struct result r;
-		unsigned int gap;
-		if (!sc[x].synthetic || !sc[y].synthetic) continue;
-		r = replay(y, x, 0, 0, RUN, 0);
-		gap = (r.rg > r.er ? r.rg - r.er : r.er - r.rg) + (r.bg > r.eb ? r.bg - r.eb : r.eb - r.bg);
-		if (gap > 2) ++n;
-		if (gap > worst) { worst = gap; wx = x; wy = y; }
+	unsigned int band;
+	for (band = 0; band <= 1; ++band) {
+		unsigned int x, y, worst = 0, n = 0, wx = 0, wy = 0;
+		g_band = band;
+		for (x = 0; x < nsc; ++x) for (y = 0; y < nsc; ++y) {
+			struct result r;
+			unsigned int gap;
+			if (!sc[x].synthetic || !sc[y].synthetic) continue;
+			r = replay(y, x, 0, 0, RUN, 0);
+			gap = (r.rg > r.er ? r.rg - r.er : r.er - r.rg) + (r.bg > r.eb ? r.bg - r.eb : r.eb - r.bg);
+			if (gap > 2) ++n;
+			if (gap > worst) { worst = gap; wx = x; wy = y; }
+		}
+		printf("E: %s: applied gains short of the estimator answer by > 2 (Q8, R+B) in %u scene pairs, worst %u (%s after %s)\n",
+		       band ? "awb_band_freeze=1" : "OFF", n, worst, sc[wx].name, sc[wy].name);
+		g_band = 0;
+		if (band) {
+			unsigned int dead = t41_tmo_le16(sc[0].p + 0xcd8);
+			if (t41_tmo_le16(sc[0].p + 0xcda) > dead) dead = t41_tmo_le16(sc[0].p + 0xcda);
+			CHECK(worst <= dead, "awb_band_freeze=1 leaves gains %u short (> dead band %u, #1273)", worst, dead);
+		}
 	}
-	printf("E: OFF: applied gains short of the estimator answer by > 2 (Q8, R+B) in %u scene pairs, worst %u (%s after %s)\n",
-	       n, worst, sc[wx].name, sc[wy].name);
 }
 
 /* C: saturation weight */
