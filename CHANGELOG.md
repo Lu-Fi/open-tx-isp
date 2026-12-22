@@ -1977,6 +1977,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Fix (#1747): the `AEEVLIST` diagnostic printed `(not a kernel ptr)` for VALID list pointers on every ISP start (dangling else); it is gated by `t40_ae_diag` now and prints the right branch. The nine `AECHK` bring-up checkpoints of this function are removed (the stock module prints nothing here).
 - Kept differences to stock (checked by the oracle, not ignored): #749 manual-flag reset, open AE pass on event 1, sensor blocks read in place instead of by value, no start-frame bytes in `ae_cache` (factory-module layout; only the vendor image stores them).
 - Proof: `tools/ko_emu/oracle_t40_ae_main_init_539.py` (Unicorn, stock `tx-isp-t40.ko` 0x23bc4 against our object: return value, ordered callee log, buffer words and contents, context): 1000 cases, 0 mismatches, 179/179 stock instructions; the old lift 300 / 0; 10 behaviour mutants die. Guard: `tests/check_t40_ae_main_init_539.sh` (16 source facts, call order, 8 mutations, the oracle). Log-only change, not device-tested.
+## 2026-12-24: T40 PIPO setup writes the stock VIC offsets, proc label, BCSH param note (openimp #1631)
+
+- `tx_isp_subdev_pipo` (VIC ioctl 0x3000009) added three offsets to the `uintptr_t *` VIC pointer, so they were
+  scaled by 4: the channel list heads (+1964/+1980 + ch*36) and the five buffer entries (+840 + n*32) pointed and
+  wrote up to +0x2130 from its start, far past the 0x8a4-byte VIC object. Now byte offsets like stock
+  `tx-isp-t40.ko` 0x61dc..0x63c4. The request's +0x00 word stays 0 (stock: `ispvic_frame_channel_qbuf`, not ported,
+  #1883 / #1431). Latent: our ISP core sends no 0x3000009 today. The PIPO layout view
+  (`struct t40_vic_pipo_dev`) now matches stock (entries at +0x348, static assert inside 0x8a4).
+- VIC debug proc output: `vic states pre=` is now `sync=` (+0x234 holds the sync_sensor_attr flags since #1535).
+- Docs: `bcsh_ev` / `bcsh_ct` module parameters follow the stream's EV / CT since #1462 (driver/t40/README.md).
+- Guard `tests/check_t40_vic_pipo_1631.sh` (host model from the stock disassembly, fails on the old code, 5/5 mutants).
+  No device test (no live caller).
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
