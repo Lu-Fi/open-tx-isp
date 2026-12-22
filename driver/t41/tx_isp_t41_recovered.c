@@ -52944,11 +52944,12 @@ int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
         return -ENODEV;
     state = (uint32_t *)(core + ((stream_arg[1] + 0x4a) << 2));
 
-    if (*state < 3) {
+    /* Stock 0x72d3c compares the state signed (slti) and returns -1. */
+    if ((int32_t)*state < 3) {
         printk(KERN_ERR
                "t41: ispcore stream before init vinum=%d state=%u\n",
                stream_arg[1], *state);
-        return -EINVAL;
+        return -1;
     }
 
     *(uint32_t *)(core + 0x1c0) = 0;
@@ -53049,7 +53050,11 @@ int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
             break;
     }
 
-    if (!ret || ret == -ENOIOCTLCMD) {
+    /*
+     * Stock 0x72ed4: the ISP is started / stopped also when a child failed;
+     * only the return value keeps the child's error.
+     */
+    {
         if (stream_arg[0]) {
             if (t41_isp_stream_started > 0) {
                 t41_note(
@@ -53120,10 +53125,9 @@ int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
              * input-level stop releases deferred-start ownership. */
             tx_isp_t41_capture_stopped(stream_arg[1]);
         }
-        ret = 0;
     }
 
-    return ret;
+    return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072f28 origin=fragment_seed original=ispcore_core_ops_init */
