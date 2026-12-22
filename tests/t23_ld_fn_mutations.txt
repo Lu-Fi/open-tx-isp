@@ -1,0 +1,36 @@
+tiziano_adr_params_refresh	s/if (i != 1)/if (i != 2)/
+tiziano_adr_params_refresh	s/{ 0x2f880u, 0x27064u, 32 }/{ 0x2f880u, 0x27064u, 28 }/
+tiziano_adr_params_refresh	s/{ 0x13d4cu, 0x27c08u, 36 }/{ 0x13d4cu, 0x27be4u, 36 }/
+tiziano_adr_params_refresh	s/memcpy(centre_dis, tparams + 0x27528u, 124)/memcpy(centre_dis, tparams + 0x27528u, 120)/
+tiziano_adr_params_refresh	s/if (ratio != 0x80)/if (ratio == 0x80)/
+tiziano_adr_params_refresh	s/\*T23_LD_BSS(0x13e88u) = 1;/*T23_LD_BSS(0x13e88u) = 0;/
+tiziano_adr_params_refresh	s/{ 0x2f780u, 0x2e41cu }/{ 0x2f780u, 0x2e39cu }/
+tiziano_adr_params_refresh	s/isp_printf(2, oemd_str_4680)/isp_printf(1, oemd_str_4680)/
+tiziano_adr_params_refresh	s/} else if (tool_ctl\[0\] == 0) {/} else if (tool_ctl[0] != 1) {/
+tiziano_adr_params_refresh	s/LD_tisp_s_adr_str_internal(ratio, 0, 0, 0, caller_sp)/LD_tisp_s_adr_str_internal(0x80, 0, 0, 0, caller_sp)/
+tisp_s_adr_str_internal	s/room \* (ratio - 0x80u)) >> 7/room * (ratio - 0x80u)) >> 6/
+tisp_s_adr_str_internal	s/base < ceiling ? ceiling - base : 0/ceiling - base/
+tisp_s_adr_str_internal	s/{ 400, 500, 600, 600 }/{ 400, 500, 600, 500 }/
+tisp_s_adr_str_internal	s/if (ratio > 0x80)/if (ratio >= 0x80)/
+tisp_s_adr_str_internal	s/base > floor\[list\] ? base : floor\[list\]/base/
+tisp_s_adr_str_internal	s/{ 0x27b54u, 0x27b78u, 0x27b9cu, 0x27bc0u }/{ 0x27b54u, 0x27b78u, 0x27b9cu, 0x279e8u }/
+tisp_s_adr_str_internal	s/now_slot\[4\] = { 0x2eea8u, 0x2eea4u/now_slot[4] = { 0x2eea4u, 0x2eea8u/
+tisp_s_adr_str_internal	s/for (i = 0; i < 9; i++) {/for (i = 0; i < 8; i++) {/
+tisp_s_adr_str_internal	s/!= 0;\t\/\* adr_wdr_en \*\//== 1;\t\/* adr_wdr_en *\//
+tisp_s_adr_str_internal	s/\*T23_LD_BSS(0x13e88u) = 1;/*T23_LD_BSS(0x13e88u) = 0;/
+tisp_s_adr_str_internal	s/\*T23_LD_DATA(0x2f8a0u) = ratio;/*T23_LD_DATA(0x2f8a0u) = 0x80;/
+tiziano_defog_params_refresh	s/{ 0x32844u, 0x26b28u, 124 }/{ 0x32844u, 0x26b28u, 120 }/
+tiziano_defog_params_refresh	s/{ 0x328c0u, 0x32564u, 96 }/{ 0x328c0u, 0x32564u, 92 }/
+tiziano_defog_params_refresh	s/} else if (rgbra\[0\] == 0) {/} else {/
+tiziano_defog_params_refresh	s/{ 0x13f00u, 0x26fe4u, 64 }/{ 0x13f00u, 0x27024u, 64 }/
+tiziano_defog_params_refresh	s/memcpy(T23_LD_DATA(0x32dc8u), tparams + 0x26c7cu, 36)/memcpy(T23_LD_DATA(0x32dc8u), tparams + 0x26c7cu, 32)/
+tiziano_defog_params_refresh	s/if (rgbra\[0\] == 1) {/if (rgbra[0] != 0) {/
+tiziano_defog_algorithm	s/\*frm_num >= 2 \&\& rgbra\[8\] != 0/*frm_num >= 1 \&\& rgbra[8] != 0/
+tiziano_defog_algorithm	s/update\[1\] = 1320/update[1] = 1321/
+tiziano_defog_algorithm	s/update\[4\] = rgbra\[6\] != 0/update[4] = rgbra[6]/
+tiziano_defog_algorithm	s/if (rgbra\[2\] == 1) {/if (rgbra[2] != 0) {/
+tiziano_defog_algorithm	s/me\[14\] = \*T23_LD_DATA(0x2f8d0u)/me[14] = *T23_LD_DATA(0x2f8ccu)/
+tiziano_defog_algorithm	s/for (i = 4; i < 24; i++)/for (i = 4; i < 23; i++)/
+tiziano_defog_algorithm	s/== 0x10000 ? 0x80/== 0x10000 ? 0x81/
+tiziano_defog_algorithm	s/me\[22\] = (uint32_t)(uintptr_t)manual/me[22] = (uint32_t)(uintptr_t)update/
+tiziano_defog_algorithm	s/manual\[1\] = \*T23_LD_BSS(0x1553cu)/manual[1] = *T23_LD_BSS(0x15534u)/

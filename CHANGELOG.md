@@ -264,6 +264,30 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   became ambiguous (NOVENDOR) against a stronger norm claim. Table regenerated.
 - Guard: `tests/t3x_alias_1453_check.py` part 1b (rule samples incl. near misses, own-SoC claim) and new frozen rows;
   five rule mutants fail it. Tooling only, no driver change.
+## 2026-12-22: T23 de-lift, four ADR / defog OEM-layer functions readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tiziano_adr_params_refresh`, `LD_tisp_s_adr_str_internal`,
+  `LD_tiziano_defog_params_refresh` and `LD_tiziano_defog_algorithm` are rewritten from the machine lift (982 lines of
+  register code) into readable C (264 lines): parameter blocks as tables (vendor address, tparams offset, length),
+  the DRC strength as "scale below 0x80, move towards the ceiling above", the defog frame step as the 24-word
+  `TizianoDefogStructMe`. No behaviour change intended. Not device-tested (host / emulator proof only).
+- Proof, oracle-proven, not bit-exact: the old lift was first run against the stock `tx-isp-t23.ko` (400 states per
+  function, every vendor instruction of each function run, 0 mismatches: no defect found in the lift). New tool `tools/ko_emu/oracle_t23_ld_fn.py` (Unicorn:
+  vendor instructions vs our MIPS object; both OEM blobs and the ADR / defog slice of tparams random, per-function
+  state rules) and host guard `tests/t23_ld_fn_check.sh` (`make -C tests t23_ld_fn_check`): our host build against
+  the frozen vendor results, 4 x 400 states, 36/36 mutants killed. The compiled object of this tree in Unicorn:
+  120 states per function, 0 mismatches, vendor instructions run 349/349, 146/146, 279/279, 143/143. Fewer Unicorn
+  states than the usual 1000 per function (busy host); the state rules repeat every 12 / 24 / 3 / 81 states, so
+  `tiziano_defog_algorithm` saw its full flag cycle only about 1.5 times in the object run (about 5 times on the host).
+- Known difference to the lift (return values only): the lift returned the stock `v1` in the high half of its 64-bit
+  result and, for the `void` `tisp_s_adr_str_internal`, a stock address half (0x19010000) in the low half; the
+  rewrites return 0 there. Real results (0 / -1) are unchanged and compared by the oracle; the oracle does not
+  compare `v1` or the `void` `v0`. Checked on our source instead: every address-taken use and call site of the four
+  functions was followed. The two lifted callers (`LD_tiziano_adr_init`, `LD_tiziano_defog_init`) assign `r_v1` on
+  every control-flow path before reading it (statement-level flow analysis, positive control passes); all other
+  callers discard the value, including `t23_adrlift_s_adr_str()`, whose result (now 0 instead of 0x19010000) is
+  dropped by its only caller. Limit: 93 of 429 stock-address translations in the file could not be resolved by the
+  scan; none of the 336 resolved ones is one of the four functions.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
