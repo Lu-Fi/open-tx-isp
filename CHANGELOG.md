@@ -62,6 +62,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   faults, the instruction cap, NOP stubs on module functions) on both paths: same v0 / v1 / writes / insns / stop,
   module data and relocated image (on a CPU exception Unicorn loses the PC, there insns may also count the rest of
   that block); 6/6 fast-path mutants fail it.
+## 2026-12-22: T40 core ioctl decodes its commands like the stock driver (openimp #1706, #539; host proof, device proof owed)
+
+- `ispcore_core_ops_ioctl` (stock tx-isp-t40.ko b311092b 0x7c530) is rewritten from the stock instructions. The
+  machine lift decoded the subdev's own stage one command off: 0x1000000 did not run the own `ops->core->init`,
+  0x1000001 ran it instead of `ops[+12]->[+4]`, 0x1000003 (WDR enable / disable ioctls, buffer-size error path) did
+  nothing, 0x1000004 called `ispcore_s_wdr_en`, 0x1000005 sent the frame-done tuning event, and a NULL subdev got 0
+  instead of -ENODEV. The walk over the linked subdevs was right. This changes what runs on a live T40 camera
+  (sensor init chain, WDR ioctls): device A/B on the Eufy T40 is owed before release.
+- Proof: `t40_core_misc_539_oracle` (Unicorn, stock vs ours, every callee and function pointer trapped: 600 cases, 0
+  mismatches, all 149 stock instructions executed; 3 source mutants die, 1 equivalent). Oracle-proven, not bit-exact.
+
 ## 2026-12-22: T40 channel stream-off, video-in slake and VIC raw capture from the stock functions (openimp #1707, #1708, #539)
 
 - `ispvic_frame_get_raw` (stock tx-isp-t40.ko b311092b 0x5e98; VIC event 0x2000019) is rewritten from the stock

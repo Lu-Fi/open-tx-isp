@@ -1113,3 +1113,5 @@ stream runs.
   `ispcore_frame_channel_streamoff` (0x76200) and `tx_isp_vin_slake_subdev` (0x74b8) are readable C from the stock
   functions. Fixed lift bugs: raw capture wrote the MDMA registers at 4 x their offset and skipped the dma sync;
   stream-off stopped second-sensor channels with the main-sensor stop. Oracle `t40_core_misc_539_oracle`.
+- 2026-12-22, openimp #1706: `ispcore_core_ops_ioctl` (stock 0x7c530) is readable C from the stock function; the lift
+  decoded the own-stage commands 0x1000000..0x1000005 one off (see CHANGELOG). Same oracle. Device proof owed.
