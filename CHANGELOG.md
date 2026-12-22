@@ -1672,6 +1672,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `T30_COMPARE_CHAIN` keeps an if chain a compare chain (GCC would build a jump table).
 - New gate `t30_tr1222_check` (source guard, 13 text mutants, 4 vendor oracle specs). T30 inventory: no
   machine-lifted function left (15.1 % of the lines before).
+- Three guards followed the old lifted text and now check the same property on the readable code
+  (mergeq red on the range alone): `check_ae_presets_xsoc_1360` finds the T30 core-ops slot store as
+  `T30_RELOC(ispcore_subdev_core_ops, 0x4, &ispcore_core_ops_init)` and pins the macro to the plain store
+  (2 new mutants, 15/15); `check_printf_args_1129` mutates the live T30 print at stock 0x7e80 instead of the
+  removed STREAMON state print; `check_t40_t30_jalr` (#1131 part 4) finds the OEM 0x4fc REQBUFS tail (format
+  type + 32-byte pix copy, no print) in `tx_isp_t30_frame_reqbufs`, which the dispatcher calls (3 mutants).
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 

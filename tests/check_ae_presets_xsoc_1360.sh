@@ -43,10 +43,14 @@ run() {
 	# the other SoCs: context built at core init, as the vendor
 	grep -q 'if (!tisp_initialized) {' "$1/t31/tx_isp_core.c" && grep -q 'ret = tisp_init(&sensor_info, isp_dev->sensor_name);' "$1/t31/tx_isp_core.c" \
 		|| { echo "$F: T31 tisp_init no longer once per core init"; return 1; }
-	for s in t21 t30 t41; do
+	for s in t21 t41; do
 		grep -q 'ispcore_subdev_core_ops + 0x4) = (const void \*)&ispcore_core_ops_init;' "$1/$s/tx_isp_${s}_recovered.c" \
 			|| { echo "$F: $s ispcore_core_ops_init not in the vendor core ops slot"; return 1; }
 	done
+	# T30 (readable since #1665): same slot store through T30_RELOC; the macro must stay the plain store
+	grep -qF '#define T30_RELOC(obj, off, target)	(*(const void **)((char *)(obj) + (off)) = (const void *)(target))' "$1/t30/tx_isp_t30_recovered.c" \
+		&& grep -qF 'T30_RELOC(ispcore_subdev_core_ops, 0x4, &ispcore_core_ops_init);' "$1/t30/tx_isp_t30_recovered.c" \
+		|| { echo "$F: t30 ispcore_core_ops_init not in the vendor core ops slot"; return 1; }
 	return 0
 }
 run "$d" || exit 1
@@ -71,7 +75,9 @@ for m in 't40/tx_isp_t40_recovered.c@    if (pset)
 	 't40/tx_isp_t40_recovered.c@            t40_pset_log[i].d && t40_pset_log[i].len >= sz) {@            t40_pset_log[i].d) {' \
 	 't40/tx_isp_t40_recovered.c@    case 0x08000024U: return 0x34;@    case 0x08000024U: return 0x38;' \
 	 't31/tx_isp_core.c@            if (!tisp_initialized) {@            if (1) {' \
-	 't41/tx_isp_t41_recovered.c@ispcore_subdev_core_ops + 0x4) = (const void *)&ispcore_core_ops_init;@ispcore_subdev_core_ops + 0x4) = (const void *)0;'; do
+	 't41/tx_isp_t41_recovered.c@ispcore_subdev_core_ops + 0x4) = (const void *)&ispcore_core_ops_init;@ispcore_subdev_core_ops + 0x4) = (const void *)0;' \
+	 't30/tx_isp_t30_recovered.c@T30_RELOC(ispcore_subdev_core_ops, 0x4, &ispcore_core_ops_init);@T30_RELOC(ispcore_subdev_core_ops, 0x8, &ispcore_core_ops_init);' \
+	 't30/tx_isp_t30_recovered.c@((char *)(obj) + (off)) = (const void *)(target))@((char *)(obj) + (off) + 4) = (const void *)(target))'; do
 	for s in t40 t31 t21 t30 t41; do mkdir -p "$T/$s"; done
 	cp "$d"/t40/tx_isp_t40_recovered.c "$T/t40/"; cp "$d"/t31/tx_isp_core.c "$T/t31/"
 	for s in t21 t30 t41; do cp "$d/$s/tx_isp_${s}_recovered.c" "$T/$s/"; done
@@ -81,4 +87,4 @@ for m in 't40/tx_isp_t40_recovered.c@    if (pset)
 	run "$T" >/dev/null && { echo "$F: mutation survived: $from"; exit 1; }
 	n=$((n + 1))
 done
-echo "$F: --mutate ok ($n/13)"
+echo "$F: --mutate ok ($n/15)"
