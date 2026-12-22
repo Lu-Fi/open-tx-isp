@@ -19,6 +19,9 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
         st:N:OFF=V1,V2:OFF=V..  like buf:N, but the LE u32 at each byte OFF is one of the listed values (struct flags,
                                 sizes, modes; V may be hex), so the interesting branches are taken
         out:N                   pointer to N zero bytes, compared after the call
+        bv:N                    a struct of N random bytes passed BY VALUE on the vendor side (o32: its words fill the next
+                                argument registers, then the stack slots) and by pointer on ours (our C takes `T *`; the
+                                vendor's `T v` callee spills $a0..$a3 and reads the copy, e.g. tisp_ae_s_at_list; #539)
         fn:NAME                 a code address (the same on both sides) that runs the CALLS entry NAME: callbacks the
                                 function under test stores or calls through a pointer (e.g. a reg_init)
         kn:N:MAX                pointer to N ascending LE u32 in [0, MAX] (repeats allowed), compared
@@ -74,8 +77,16 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   POLL ADDR N1,N2..              (line) a status word inside a MAP window: the first N reads of a case (N one of the values)
                                 see 0, later ones 1 (FIFO-empty / done polls that a callee would change on hardware)
   PTRSYM VSYM[|OSYM][:SIZE] ... (line) module symbols whose ADDRESS the code stores (fops, callbacks): in the compared
-                                buffers, globals and call arguments the address (with SIZE: any address inside the
-                                object, e.g. a table entry) becomes a token (+ offset), the same on both sides
+                                buffers, globals, call arguments and the return value ($v0/$v1) the address (with SIZE: any
+                                address inside the object, e.g. a table entry) becomes a token (+ offset), the same on both
+                                sides; an undefined symbol (a kernel data import such as init_net) uses its stub slot
+                                address; .SECTION+OFF names an unnamed static (also in GLOBAL) (openimp #539)
+  VPTR VSYM OFF=TSYM[+ADD][*N[/STEP]] ..  (line) a vendor-only pointer table (no counterpart on ours, e.g. IspAeExp, whose
+                                words point into ae_exp_th): before every vendor call the LE u32 at byte OFF of VSYM holds the
+                                vendor address of TSYM + ADD; *N fills N words from OFF on, each STEP (default 4) bytes further
+                                into TSYM.  Not compared (the vendor code reads through it into globals that are compared)
+  GBANK VSYM[+OFF] OSYM SIZE    as GBANK above; +OFF: the bank sits OFF bytes into the vendor array (T31 tparams + 0x111c0
+                                holds the active bank that our tparams_active points to)
   VEC VENDOR V1 V2 ...          (line) fixed values for the scalar arguments of VENDOR (pointer arguments
                                 generated as usual), run before the random cases
   More than four argument words go to the stack (o32).
@@ -174,6 +185,9 @@ KERNEL_HLE = {
     '_raw_spin_lock': lambda e: (0, 0), '_raw_spin_unlock': lambda e: (0, 0),
     '_raw_spin_lock_irq': lambda e: (0, 0), '_raw_spin_unlock_irq': lambda e: (0, 0),
     'kfree': lambda e: (0, 0),
+    # printk_ratelimit() / pr_*_ratelimited back end: "suppress" (0), so no message is printed and no state the oracle
+    # compares changes (ours-only rate-limited warnings, specgen QUIET; openimp #539)
+    '___ratelimit': lambda e: (0, 0),
     # sleeping locks of a UP test run (specgen SILENT on ours; the vendor's private_mutex_* wrappers are NOPs): silent,
     # mutex_lock_interruptible / _killable succeed (openimp #1291)
     'mutex_lock': lambda e: (0, 0), 'mutex_unlock': lambda e: (0, 0), 'mutex_lock_nested': lambda e: (0, 0),
@@ -192,6 +206,7 @@ caseno = [0]
 calllog = []
 allocd = []   # =alloc blocks of the current call, compared after it (#1173)
 ptrsyms = []  # PTRSYM: (vendor symbol, our symbol) whose addresses the code stores (fops, callbacks)
+vptrs = []    # VPTR: (vendor table symbol, byte offset, target symbol, addend) set before every vendor call
 keepv1 = {'on': False}
 polls = {'l': [], 'cur': [], 'cnt': {}}   # POLL: status words that read 0 for the first N reads of a case, then 1
 kmaps = {'l': [], 'cur': [], 's': []}   # MAP: fixed address windows (KSEG1 views of buffer addresses), words chosen per case
@@ -237,7 +252,7 @@ def _derefrec(e, p, x):
 
 def parse(path):
     fns, gl, vec = [], [], {}
-    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]
+    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]; del vptrs[:]; del ptrsyms[:]
     for ln in open(path):
         t = ln.split('#', 1)[0].split()
         if not t:
@@ -263,6 +278,8 @@ def parse(path):
             for x in t[1:]:     # VSYM[|OSYM][:SIZE]: SIZE > 1: every address inside the object becomes token + offset
                 x, _, sz = x.partition(':'); v, _, o = x.partition('|')
                 ptrsyms.append((v, o or v, int(sz, 0) if sz else 1))
+        elif t[0] == 'VPTR':
+            vptrs.extend(parse_vptr(t[1:]))
         elif t[0] == 'KEEPV1':
             keepv1['on'] = True
         elif t[0] == 'GP':
@@ -288,6 +305,55 @@ def parse(path):
         else:
             fns.append((t[0], t[1], t[2], t[3:]))
     return fns, gl, vec
+
+
+def byval_words(b):
+    """o32 struct by value: the LE words of the struct, padded to a whole word"""
+    b = bytes(b) + bytes(-len(b) % 4)
+    return [struct.unpack_from('<I', b, o)[0] for o in range(0, len(b), 4)]
+
+
+def gbank_addr(e, vs):
+    """GBANK VSYM[+OFF]: the vendor address of the bank"""
+    b, _, o = vs.partition('+')
+    return e.symaddr[b] + (int(o, 0) if o else 0)
+
+
+def parse_vptr(toks):
+    """VPTR VSYM OFF=TSYM[+ADD][*N[/STEP]] ..: [(VSYM, OFF, TSYM, ADD)], one row per pointer word"""
+    out = []
+    for x in toks[1:]:
+        off, _, tgt = x.partition('=')
+        tgt, _, rep_ = tgt.partition('*'); n, _, step = rep_.partition('/')
+        ts, _, add = tgt.partition('+')
+        for k in range(int(n, 0) if n else 1):
+            out.append((toks[0], int(off, 0) + 4 * k, ts, (int(add, 0) if add else 0) + k * (int(step, 0) if step else 4)))
+    return out
+
+
+def sym_or_stub(e, name):
+    """the address of a module symbol, of the stub slot of an undefined import (kernel data such as init_net), or of a
+    section-relative object .SECTION+OFF (an unnamed vendor static, e.g. T21 ispmem = .bss+0x2010; openimp #539)"""
+    if name in e.symaddr:
+        return e.symaddr[name]
+    if name in e.stubs:
+        return e.stubs[name]
+    sec, _, off = name.partition('+')
+    for i, n in e.secname.items():
+        if n == sec and i in e.secbase:
+            return e.secbase[i] + (int(off, 0) if off else 0)
+    raise KeyError(name)
+
+
+def ptr_tokens(e, vendor):
+    """PTRSYM: [(lo, size, token)] of one side"""
+    return [(sym_or_stub(e, p[0 if vendor else 1]) & M32, p[2], 0xc0de0000 + (i << 12)) for i, p in enumerate(ptrsyms)]
+
+
+def tok_of(rng, w):
+    for lo, n, tk in rng:
+        if lo <= w < lo + n: return tk + (w - lo)
+    return w
 
 
 def mapped_ranges(emu):
@@ -541,6 +607,11 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
             pl = place(v); put(v, pl, 0); words.append(pl[0])
         elif k == 'p':
             ad = e.alloc(max(len(v), 4) + 16, v + bytes(16)); ptrs.append((ad, len(v))); words.append(ad)
+        elif k == 'b':          # bv:N: by value on the vendor side, a pointer to the same bytes on ours (not compared)
+            if vendor:
+                words += byval_words(v)
+            else:
+                words.append(e.alloc(max(len(v), 4) + 16, v + bytes(16)))
         elif k == 'v64':
             if len(words) & 1:
                 words.append(0)
@@ -560,16 +631,17 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
         ad = e.alloc(len(data) + 16, data + bytes(16)); ptrs.append((ad, len(data)))
         e.write(e.addr(sym) + off, struct.pack('<I', ad))
     if kmaps.get('gp'): e.gp = kmaps['gp']
+    if vendor:
+        for vs, off, ts, add in vptrs:      # VPTR: vendor-only pointer table words -> vendor address of TSYM + ADD
+            e.write(e.addr(vs) + off, struct.pack('<I', (e.addr(ts) + add) & M32))
     r = e.call(fn, *words[:4], stack_args=words[4:])
     bufs = [e.read(a, n + 16) for a, n in ptrs] + [e.read(ka, kn) for ka, kn, _ in kmaps['l']] + [e.read(ad, n) for ad, n in allocd]
     gls = [e.read(e.addr(sym), size) for sym, size in gl_syms]
+    v0, v1 = r.v0, r.v1
     if ptrsyms:     # PTRSYM: a stored symbol address becomes a token, the same on both sides
-        rng = [(e.addr(p[0 if vendor else 1]) & M32, p[2], 0xc0de0000 + (i << 12)) for i, p in enumerate(ptrsyms)]
-        def tokof(w):
-            for lo, n, tk in rng:
-                if lo <= w < lo + n: return tk + (w - lo)
-            return w
-        tok = {}
+        rng = ptr_tokens(e, vendor)
+        def tokof(w): return tok_of(rng, w)
+        v0, v1 = tokof(v0 & M32), tokof(v1 & M32)     # a returned symbol address (isp_mem_init returns &its block, #539)
         def canon(b):
             b = bytearray(b)
             for o in range(0, len(b) - 3, 4):
@@ -579,18 +651,43 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
         bufs = [canon(x) for x in bufs]; gls = [canon(x) for x in gls]
         calllog[:] = [tuple(tokof(v) if isinstance(v, int) else v for v in c) for c in calllog]
     stop = r.stop or ('max_insns' if r.insns >= e.max_insns else None)     # emu_start(count=) ends silently: a truncated run is a stop, not a result
-    return r.v0, r.v1, bufs, gls, stop, list(calllog)
+    return v0, v1, bufs, gls, stop, list(calllog)
+
+
+ORACLE_SOC = [None]   # the SoC of the vendor module (tx-isp-<soc>.ko): soc= rows of specgen_alias.tsv apply to it only
 
 
 def _sym_alias():
-    """specgen_alias.tsv (<our name> TAB <vendor symbol[+off]>): the same object under another name, for symtok."""
+    """specgen_alias.tsv (<our name>[+OFF] TAB <vendor symbol[+off]> [soc=..]): the same object under another name, for
+    symtok.  OURS+OFF rows (openimp #539): bytes OFF.. of our table are the vendor object (one of our tables holds several
+    vendor arrays): key (our name, OFF)."""
     out = {}
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_alias.tsv')
     if os.path.exists(p):
         for ln in open(p):
             c = ln.split('#')[0].split()
+            if len(c) == 3 and c[2].startswith('soc='):
+                if ORACLE_SOC[0] not in c[2][4:].split(','):
+                    continue
+                c = c[:2]
             if len(c) == 2:
-                b, _, o = c[1].partition('+'); out[c[0]] = (b, int(o, 0) if o else 0)
+                b, _, o = c[1].partition('+'); k, _, ko = c[0].partition('+')
+                out[(k, int(ko, 0)) if ko else c[0]] = (b, int(o, 0) if o else 0)
+    return out
+
+
+def cut_object(base, size, name, alias):
+    """symtok ranges [(addr, size, name, extra offset)] of one data object; OURS+OFF alias rows (key (name, OFF)) cut our
+    table into the vendor objects it holds (openimp #539), a plain row renames the whole object"""
+    cuts = sorted(k[1] for k in alias if isinstance(k, tuple) and k[0] == name and k[1] < size)
+    if not cuts:
+        nm, xo = alias.get(name, (name, 0))
+        return [(base, size, nm, xo)]
+    edges = ([0] if cuts[0] else []) + cuts + [size]; out = []
+    for lo, hi in zip(edges, edges[1:]):
+        nm, xo = alias.get((name, lo), ('%s+%#x' % (name, lo), 0))
+        if hi > lo:
+            out.append((base + lo, hi - lo, nm, xo))
     return out
 
 
@@ -601,8 +698,7 @@ def data_ranges(emu, alias=None):
     for sym in st.iter_symbols():
         sh = sym['st_shndx']
         if sym.name and sym['st_info']['type'] == 'STT_OBJECT' and sym['st_size'] and isinstance(sh, int) and sh in emu.secbase:
-            nm, xo = (alias or {}).get(sym.name, (sym.name, 0))
-            out.append((emu.secbase[sh] + sym['st_value'], sym['st_size'], nm, xo))
+            out += cut_object(emu.secbase[sh] + sym['st_value'], sym['st_size'], sym.name, alias or {})
     for i, s in enumerate(emu.elf.iter_sections()):
         if i in emu.secbase and s.name.startswith('.rodata.str'):
             strs.append((emu.secbase[i], s['sh_size']))
@@ -738,6 +834,8 @@ def main():
     ap.add_argument('--report', default=None, help='write per-function JSON (mismatch kinds, observability, branch coverage of the vendor function)')
     a = ap.parse_args()
     rep = {}
+    import re as _re
+    _m = _re.search(r'(t\d+)', os.path.basename(a.oem)); ORACLE_SOC[0] = _m.group(1) if _m else None
     fns, gl, vec = parse(a.spec)
     try:
         kw = dict(hle=KERNEL_HLE, max_insns=a.max_insns, count_insns=False)   # only the cap is read from insns (#1670)
@@ -809,6 +907,11 @@ def main():
             nm = g[ix]
             if '+' in nm and nm not in emu.symaddr and nm.split('+')[0] in emu.symaddr:
                 emu.symaddr[nm] = emu.symaddr[nm.split('+')[0]] + int(nm.split('+')[1], 0)
+            elif nm.startswith('.') and nm not in emu.symaddr:     # .SECTION+OFF: an unnamed static (#539)
+                try:
+                    emu.symaddr[nm] = sym_or_stub(emu, nm)
+                except KeyError:
+                    pass
     for v, o, sz, _w in gl:
         # an undefined vendor data import (a kernel global of the vendor's built-in driver, e.g. the T23 Zeratul
         # lib's frame_channel1_nrvbs): its 16-byte stub slot serves as the variable (#1173)
@@ -816,6 +919,18 @@ def main():
             oem.symaddr[v] = oem.stubs[v]
         if v not in oem.symaddr or o not in our.symaddr:
             print('t33_binoracle: global %s / %s missing' % (v, o)); return 2
+    for vs, _off, ts, _add in vptrs:
+        if vs not in oem.symaddr or ts not in oem.symaddr:
+            print('t33_binoracle: VPTR %s / %s missing on the vendor side' % (vs, ts)); return 2
+    for bv, bo, _bn in gbank:
+        if bv.partition('+')[0] not in oem.symaddr or bo not in our.symaddr:
+            print('t33_binoracle: GBANK %s / %s missing' % (bv, bo)); return 2
+    for pv, po, _sz in ptrsyms:
+        for emu, n, side in ((oem, pv, 'vendor'), (our, po, 'ours')):
+            try:
+                sym_or_stub(emu, n)
+            except KeyError:
+                print('t33_binoracle: PTRSYM %s missing on the %s side' % (n, side)); return 2
     cov = cover_setup(oem, a.cover.split(',') if a.cover else [f[0] for f in fns]) if (a.cover or a.cov) else None
     bad = 0; total = 0
     for vfn, ofn, ret, argt in fns:
@@ -842,6 +957,8 @@ def main():
                     args.append(('n', ptr_tree(g, int(t[5:], 0))))
                 elif t.startswith('nest:'):
                     args.append(('n', nest_tree(g, t, case)))
+                elif t.startswith('bv:'):
+                    args.append(('b', g.buf('buf:' + t[3:], case)))
                 elif is_ptr(t):
                     args.append(('p', g.buf(t, case)))
                 else:
@@ -884,7 +1001,7 @@ def main():
                 gi.append(bytes(gb))
             if bcov: bcov.arm()
             gbd = [bytes(rnd.getrandbits(8) for _ in range(bn)) for _bv, _bo, bn in gbank]
-            for (bv, _bo, _bn), bd in zip(gbank, gbd): oem.uc.mem_write(oem.symaddr[bv], bd)
+            for (bv, _bo, _bn), bd in zip(gbank, gbd): oem.uc.mem_write(gbank_addr(oem, bv), bd)
             ro = run_one(oem, vfn, args, gi, [(v, sz) for v, _, sz, _w in gl], gpv, vendor=True)
             if bcov: bcov.disarm()
             gbv = []
@@ -901,7 +1018,7 @@ def main():
             pin = [v + bytes(16) for k, v in args if k == 'p']
             st['modified'] += any(ro[3][k] != gi[k] for k in range(len(gi))) or any(b != x for b, x in zip(ro[2], pin))
             if gbank and not (ro[4] or ru[4]):
-                gb_after = [(oem.read(oem.symaddr[bv], bn), our.read(oa, bn)) for bv, oa, bn, _bd in gbv]
+                gb_after = [(oem.read(gbank_addr(oem, bv), bn), our.read(oa, bn)) for bv, oa, bn, _bd in gbv]
                 ro = ro[:3] + (list(ro[3]) + [x for x, _ in gb_after],) + ro[4:]; ru = ru[:3] + (list(ru[3]) + [y for _, y in gb_after],) + ru[4:]
             if a.faultequal and ro[4] and ro[4] == ru[4]:
                 faults[0] += 1
@@ -938,7 +1055,7 @@ def main():
             if a.stop_first:
                 print('MISMATCH %s: %s' % (vfn, diff)); print('t33_binoracle: stopped at first mismatch'); return 1
             if nf <= 5:
-                shown = ['%#x' % v if k in ('v', 'v64') else '<%d B>' % len(v if k == 'p' else (v[0] if k == 'n' else v[1][0])) for k, v in args]
+                shown = ['%#x' % v if k in ('v', 'v64') else '<%d B>' % len(v if k in ('p', 'b') else (v[0] if k == 'n' else v[1][0])) for k, v in args]
                 print('MISMATCH %s(%s): %s' % (vfn, ', '.join(shown), diff))
         print('%s: %d cases, %d mismatches' % (vfn, a.n + len(fixed), nf))
         if a.faultequal:

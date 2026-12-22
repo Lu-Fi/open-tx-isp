@@ -26,7 +26,8 @@ HLE_RUN = {'memcpy', 'memset', 'memmove', 'strlen', 'strcmp', 'strncmp', 'strcpy
            '__umoddi3', '__divdi3', '__moddi3', '__ashldi3', '__lshrdi3', '__ashrdi3', '_mcount',
            'div64_u64', 'div_u64', '__div64_32'}     # kernel math64 imports: exact t33_binoracle KERNEL_HLE models (#1291)
 SILENT = re.compile(r'^(arch_local_irq_(save|restore|disable|enable)|_raw_spin_\w+|mutex_(un)?lock\w*|_cond_resched|__might_sleep)$')   # kernel locking/irq helpers: no state the oracle compares
-QUIET = re.compile(r'^(printk|_printk|isp_printf|pr_\w+|dev_\w+|__dynamic_\w+|__stack_chk_fail|dump_stack|__warn_printk|warn_slowpath\w*)$')
+QUIET = re.compile(r'^(printk|_printk|isp_printf|pr_\w+|dev_\w+|__dynamic_\w+|__stack_chk_fail|dump_stack|__warn_printk|warn_slowpath\w*|___ratelimit)$')   # ___ratelimit: pr_*_ratelimited back end (t33_binoracle HLE: suppress), openimp #539
+KERNEL_DATA = {'init_net', 'jiffies', 'jiffies_64', 'nr_cpu_ids', 'cpu_online_mask', 'kmalloc_caches'}   # kernel data imports: their address is passed, not called (PTRSYM, openimp #539)
 
 
 def elf_syms(path):
@@ -139,18 +140,35 @@ def _sec_func(e, s):
     return f if f is not None and sec.name == '.text.' + f.name else s
 
 
+def _soc_col(c):
+    """an optional trailing soc=<s1,s2> column (openimp #539): (columns without it, set of SoCs or None)"""
+    if c and c[-1].startswith('soc='):
+        return c[:-1], set(c[-1][4:].split(','))
+    return c, None
+
+
 def _alias():
-    """tools/ko_emu/specgen_alias.tsv: <our static/global name> TAB <vendor symbol>: the same state under another name"""
+    """tools/ko_emu/specgen_alias.tsv: <our static/global name> TAB <vendor symbol> [soc=<s,..>]: the same state under
+    another name; a soc= row applies to those SoCs only and wins over a plain row (SOC_ALIAS_DATA)"""
     out = {}
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_alias.tsv')
     if os.path.exists(p):
         for ln in open(p):
-            c = ln.split('#')[0].split()
-            if len(c) == 2:
+            c, socs = _soc_col(ln.split('#')[0].split())
+            if len(c) == 2 and '+' in c[0]:      # OURS+OFF VENDOR: one of our tables holds several vendor objects (#539)
+                b, _, o = c[0].partition('+')
+                for sc in (socs or {None}):
+                    SPLIT_AL.setdefault(sc, {}).setdefault(b, []).append((int(o, 0), c[1]))
+            elif len(c) == 2 and socs is None:
                 out[c[0]] = c[1]
+            elif len(c) == 2:
+                for sc in socs:
+                    SOC_ALIAS_DATA.setdefault(sc, {})[c[0]] = c[1]
     return out
 
 
+SOC_ALIAS_DATA = {}   # soc -> {our name: vendor name} from soc= rows of specgen_alias.tsv
+SPLIT_AL = {}         # soc (None = all) -> {our table: [(byte offset, vendor object)]} from OURS+OFF rows
 ALIAS = _alias()
 import t3x_alias                     # T32/T33 renames -> vendor symbols, per SoC (openimp #1453)
 SOC_ALIAS = t3x_alias.load()
@@ -165,20 +183,25 @@ def _globals_tsv():
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_globals.tsv')
     if os.path.exists(p):
         for ln in open(p):
-            c = ln.split('#')[0].split()
+            c, socs = _soc_col(ln.split('#')[0].split())
             # optional 4th column fn=<f,g> (openimp #1591, user OK 2026-12-20): the entry applies to those functions only
             fns = None
             if len(c) == 4 and c[3].startswith('fn='):
                 fns = set(c[3][3:].split(',')); c = c[:3]
-            if len(c) == 3 and c[1] in ('ptr', 'size', 'set'):
-                if fns is not None:
-                    FNSCOPE[c[0]] = fns
-                out[c[0]] = (c[1], int(c[2], 0))
-            elif len(c) == 3 and c[1] == 'bank':      # bank: our pointer == the vendor array VSYM:SIZE (GBANK)
-                v, _, n = c[2].partition(':'); out[c[0]] = ('bank', (v, int(n, 0)))
+            dst = out if socs is None else None
+            for d in ([dst] if dst is not None else [SOC_GLOBALS.setdefault(sc, {}) for sc in socs]):
+                if len(c) == 3 and c[1] in ('ptr', 'size', 'set'):
+                    if fns is not None:
+                        FNSCOPE[c[0]] = fns
+                    d[c[0]] = (c[1], int(c[2], 0))
+                elif len(c) == 3 and c[1] == 'bank':      # bank: our pointer == the vendor array VSYM[+OFF]:SIZE (GBANK)
+                    v, _, n = c[2].partition(':'); d[c[0]] = ('bank', (v, int(n, 0)))
+                elif len(c) == 3 and c[1] == 'vptr':      # vptr (keyed by the VENDOR table): VPTR VSYM 0=TSYM[+ADD][*N[/STEP]],..
+                    d[c[0]] = ('vptr', c[2])
     return out
 
 
+SOC_GLOBALS = {}   # soc -> entries of soc= rows (openimp #539): win over the plain rows for that SoC
 FNSCOPE = {}   # global name -> functions its specgen_globals.tsv entry is limited to (fn= column)
 GLOBALS = _globals_tsv()
 
@@ -309,6 +332,8 @@ def local_statics(oe, func):
 def gen(a):
     ke, ksym = elf_syms(a.ko); oe, osym = elf_syms(a.obj)
     m = re.search(r'(?:^|/)driver/(t\d+)/', os.path.abspath(a.src)); CUR_SOC[0] = getattr(a, 'soc', '') or (m.group(1) if m else None)
+    G = dict(GLOBALS); G.update(SOC_GLOBALS.get(CUR_SOC[0], {}))      # soc= rows win for this SoC (openimp #539)
+    AL = dict(ALIAS); AL.update(SOC_ALIAS_DATA.get(CUR_SOC[0], {}))
     vf = vname(a.func, ksym, osym)
     if vf not in ksym or ksym[vf]['st_info']['type'] != 'STT_FUNC':
         print('NOVENDOR %s' % a.func); return 3
@@ -404,6 +429,8 @@ def gen(a):
             continue
         if n.startswith('system_isp_'):
             regwin = True; continue
+        if n in KERNEL_DATA and s['st_shndx'] == 'SHN_UNDEF':
+            continue                                  # an address, not a callee (PTRSYM below)
         if t == 'STT_FUNC' or (t == 'STT_NOTYPE' and s['st_shndx'] == 'SHN_UNDEF'):
             v = vname(n, ksym, osym); item = n if v == n else '%s|%s' % (v, n)
             if item in calls:
@@ -413,29 +440,42 @@ def gen(a):
             calls.append(item)
         elif t == 'STT_OBJECT':
             sec = oe.get_section(s['st_shndx']) if isinstance(s['st_shndx'], int) else None
-            vn = ALIAS.get(n, n)
+            vn = AL.get(n, n)
             if '+' in vn and vn.split('+')[0] in ksym:
                 glob.append((vn, n, min(s['st_size'], 4096))); continue
             if sec is not None and (sec['sh_flags'] & 1) and vn in ksym and s['st_size'] and ksym[vn]['st_size'] and (vn == n) == (ksym[vn]['st_size'] == s['st_size'] or vn != n) and not any(g_[1] == n for g_ in glob):
                 glob.append((vn, n, min(s['st_size'], ksym[vn]['st_size'], 4096)))
     for n, sz, sec in ostat:
         sc = oe.get_section(sec)
-        vn = ALIAS.get(n, n)
+        vn = AL.get(n, n)
         if '+' in vn and vn.split('+')[0] in ksym and sz and not any(g_[1] == n for g_ in glob):
             glob.append((vn, n, min(sz, 4096))); continue
         if (sc['sh_flags'] & 1) and vn in ksym and sz and ksym[vn]['st_size'] and not any(g_[1] == n for g_ in glob):
             glob.append((vn, n, min(sz, ksym[vn]['st_size'], 4096)))
+    split = dict(SPLIT_AL.get(None, {})); split.update(SPLIT_AL.get(CUR_SOC[0], {}))
+    for n in sorted({s_.name for s_ in rl_all} | {n for n, _sz, _sec in ostat}):
+        for off, vn in split.get(n, ()):       # one of our tables = several vendor objects: one GLOBAL per piece
+            if vn in ksym and ksym[vn]['st_size'] and not any(g_[0] == vn for g_ in glob):
+                glob.append((vn, '%s+%#x' % (n, off), min(ksym[vn]['st_size'], 4096)))
+        glob = [g_ for g_ in glob if not (g_[1] == n and split.get(n))]
     vrefs = set().union(vendor_objrefs(ke, ksym[vf]), *[vendor_objrefs(ke, ksym[c]) for c in run_v]); ourrefs = {s.name for s in rl_all} | {n for n, _sz, _sec in ostat}
-    banks = sorted((n, GLOBALS[n][1][0], GLOBALS[n][1][1]) for n in ourrefs if n in GLOBALS and GLOBALS[n][0] == 'bank'
-                   and GLOBALS[n][1][0] in vrefs and GLOBALS[n][1][0] in ksym)
+    banks = sorted((n, G[n][1][0], G[n][1][1]) for n in ourrefs if n in G and G[n][0] == 'bank'
+                   and G[n][1][0].partition('+')[0] in vrefs and G[n][1][0].partition('+')[0] in ksym)
+    vptr = sorted((n, G[n][1]) for n in vrefs if n in G and G[n][0] == 'vptr' and n in ksym)
     glob = [g_ for g_ in glob if not any(g_[1] == b[0] or g_[0] == b[1] for b in banks)]
-    seto = sorted({s.name for s in rl_all if s.name in GLOBALS and GLOBALS[s.name][0] == 'set'} |
-                  {n for n, _sz, _sec in ostat if n in GLOBALS and GLOBALS[n][0] == 'set'})
+    seto = sorted({s.name for s in rl_all if s.name in G and G[s.name][0] == 'set'} |
+                  {n for n, _sz, _sec in ostat if n in G and G[n][0] == 'set'})
     out = ['%s %s %s %s' % (vf, a.func, rk, ' '.join(ak))]
     for n in seto:
-        out.append('SETO %s %d' % (n, GLOBALS[n][1]))
+        out.append('SETO %s %d' % (n, G[n][1]))
     for n, v, sz in banks:
-        out.append('GBANK %s %s %d' % (v, n, min(sz, ksym[v]['st_size'])))
+        vb, _, vo = v.partition('+')
+        out.append('GBANK %s %s %d' % (v, n, min(sz, ksym[vb]['st_size'] - (int(vo, 0) if vo else 0))))
+    for n, w in vptr:
+        out.append('VPTR %s %s' % (n, ' '.join(w.split(','))))
+    pdata = sorted({s_.name for s_ in rl_all if s_.name in KERNEL_DATA and s_['st_shndx'] == 'SHN_UNDEF'} & imports)
+    if pdata:
+        out.append('PTRSYM ' + ' '.join(pdata))      # kernel data imports whose address the code passes (init_net)
     if run_o:
         out.append('# RUN-OURS %s' % ' '.join(run_o))       # ours-only helpers that run inside the call (no vendor counterpart)
     if run_v:
@@ -453,7 +493,7 @@ def gen(a):
         if any(c.split('|')[-1] in osym and osym[c.split('|')[-1]]['st_shndx'] != 'SHN_UNDEF' for c in calls):
             out.append('KEEPV1')
     for vn, n, sz in glob:
-        g = GLOBALS.get(n)
+        g = G.get(n)
         if g and n in FNSCOPE and a.func not in FNSCOPE[n]:
             g = None
         if g and g[0] in ('ptr', 'bank') and sz == 4:    # a bank pointer whose vendor side reads the pointer too

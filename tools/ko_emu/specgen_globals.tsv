@@ -1,6 +1,9 @@
 # specgen_globals.tsv: <our name> TAB ptr|size TAB <bytes>   (tools/ko_emu/specgen.py; oracle triage 2026-12-05)
 # ptr:  a 4-byte pointer global whose pointee the function reads: it points to <bytes> random bytes (same on both sides)
 # fn=<f,g> (optional 4th column, openimp #1591): the entry applies to these functions only
+# soc=<s,..> (optional last column, openimp #539): the row applies to these SoCs only and wins over a plain row
+# vptr (keyed by a VENDOR-only table): VPTR words OFF=TSYM[+ADD][*N[/STEP]],.. (pointers into a compared global)
+# bank VSYM[+OFF]:SIZE: our pointer == SIZE bytes at OFF of the vendor array VSYM (GBANK)
 # size: a table bigger than the 4096-byte cap that the function reads/writes past the cap: seed/compare up to <bytes>
 #       (min with both symbol sizes)
 tparams	size	0x28944	# T21/T23 tuning bank array, whole T23 object (tiziano_bcsh_params_refresh reads +0x28258, openimp #1417; min() with both object sizes)
@@ -28,3 +31,6 @@ gib_main_tool_para	ptr	872	fn=tisp_gib_tool_2_real	# T40 GIB tool/real buffers (
 gib_seco_tool_para	ptr	872	fn=tisp_gib_tool_2_real	# openimp #1591
 gib_main_real_para	ptr	284	fn=tisp_gib_tool_2_real	# openimp #1591
 gib_seco_real_para	ptr	284	fn=tisp_gib_tool_2_real	# openimp #1591
+tparams_active	bank	tparams+0x111c0:0x137f0	soc=t31	# T31 (openimp #539): the vendor's active bank is tparams + 0x111c0 (day/night copy 0x137f0 bytes there, tisp_day_or_night_s_ctrl @0x62374; refresh reads e.g. tparams+0x13a04 = gamma +0x2844 @0x213d8); ours: tparams_active
+tparams_day	ptr	0x137f0	soc=t31	# T31: the vendor's tparams_day is a pointer too (tisp_s_Gamma @0x63374 copies through it)
+IspAeExp	vptr	0=ae_exp_th*16	soc=t31	# T31 vendor-only table: IspAeExp[i] = &ae_exp_th + 4 i (tiziano_ae_init_exp_th @0x53dac..0x53e2c); ours reads ae_exp_th directly
