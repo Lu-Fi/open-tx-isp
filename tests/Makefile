@@ -4240,3 +4240,11 @@ CHECK_TARGETS += t23_adr_fpga_check
 t23_adr_fpga_check:
 	sh ./t23_adr_fpga_check.sh
 	sh ./t23_adr_fpga_check.sh --mutate
+
+# openimp #539: fifteen readable T23 AE / ADR / defog OEM-layer functions against frozen vendor results (host),
+# source mutants
+.PHONY: t23_oem_fn_check
+CHECK_TARGETS += t23_oem_fn_check
+t23_oem_fn_check:
+	sh ./t23_oem_fn_check.sh
+	sh ./t23_oem_fn_check.sh --mutate
