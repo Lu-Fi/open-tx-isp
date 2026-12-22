@@ -680,6 +680,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
   mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
 
+## 2026-12-22: T10/T20 7.x SDK glue guard (openimp #1598)
+
+- `tests/check_t20_7x_glue_1598.sh` (`t20_7x_glue_1598_check`): the 7.x glue
+  `7.x/isp/t20/platform.c` (included by `driver/t20/sdk/platform.c`) must create its child
+  platform devices per probe with `platform_device_register_full()`, unregister them in remove and
+  on the probe error path, and end its MEM resources at `base + size - 1`. The fix lives in the
+  ingenic-sdk fork (Lu-Fi/thingino-ingenic-sdk `claude/t20-glue-pdevs` 8976d440); the guard fails on
+  thingino/ingenic-sdk main 23c4cb85 (7 findings), passes on the fix and kills 6 mutants. It SKIPs
+  while the pinned `external/ingenic-sdk` has no 7.x tree (`SDK_7X=<checkout>` to run it). Host-only.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
