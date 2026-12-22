@@ -344,6 +344,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-22: tests: T23 binary oracle of 8 readable functions (openimp #539, pf-t23)
 - `t23_oracle_pf_check` (`tests/check_t23_oracle_pf.sh`, specs `tests/t23_oracle_pf/`): `tiziano_{dmsc,dpc,ydns,sdns,clm}_dn_params_refresh`, `private_i2c_transfer`, `private_capable` and `video_input_cmd_open` run against the stock `tx-isp-t23.ko` in Unicorn (300 cases each, all vendor instructions; 0 mismatches) and 8 object mutants (source edit -> `tx_isp_t23_core.o`) must mismatch. Oracle-proven, not bit-exact; no driver change.
 
+## 2026-12-22: T40 DelSensor/ISP_Close no longer fail after the last channel stops (openimp #1756)
+
+The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
