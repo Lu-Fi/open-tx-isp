@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T40 MDNS start / trigger write like the vendor; guards follow the readable T40 functions (openimp #1768)
+- Fix (#1768): `tisp_mdns_start` and `tisp_mdns_reg_trig` (T40) were empty stubs kept from a lift that had lost the tail
+  jump. Vendor tx-isp-t40.ko e48557c2 0x5e874 / 0x5e890: `system_reg_write(((ch + 30) << 11) + 8 / + 4, 1)`. Since the
+  readable `tisp_s_module_control` (#1728) calls `tisp_mdns_reg_trig` instead of writing the trigger inline, an MDNS
+  enable change lost the trigger write; `tisp_reg_map_set` never wrote either word. Both now write like the vendor.
+- Guards follow the readable T40 functions: `t40_lost_tail_host` (storage arrays, trigger stub = driver),
+  `t40_custom_algo_wake_check` (readable ioctl passes `arg`), `lifted_hilo_1407_check` (dual-buffer mode table anchor
+  in `tx_isp_ioctl_dualsensor_set_buf`).
+
 ## 2026-12-22: T40 subdev_sensor_ops_set_input like stock (openimp #1760, #539)
 - Fix (#1760): the lifted `subdev_sensor_ops_set_input` went straight to the select path when a sensor was already active on the input; stock returns 0 for the same sensor and releases another one first (stream check, VIN event 0x1000000, slot cleared, sensor event 0x1000001). NULL arguments returned 0 instead of -EINVAL. Not reached on a camera so far: the only caller on next is the release in `tx_isp_vin_slake_subdev` (stock-equal before); the select path becomes live with the stock ioctl dispatch of #1712.
 - The function is readable C on `struct t40_vin_stream_dev` / `struct t40_vin_stream_sensor` (new fields: event callbacks at + 0x80, sensor index, list entry, slot, name, select block, size words), 111 -> 60 lines.

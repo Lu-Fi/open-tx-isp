@@ -54,7 +54,7 @@ for soc in ('t40', 't41', 't23'):
     ok &= check(soc, texts[soc])
 # the fixed sites keep their macros
 need = {'t40': ['LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824',   # 0x1fcc (tx_isp_vic_start MIPI branch) left with the lift (#1699)
-                'case 2: break; case 3: goto t40_ioctl_dualbuf_mode3; case 4: goto t40_ioctl_dualbuf_mode4; default: s0 = 0; goto out; }',
+                'switch (*(uint32_t *)(core + 0x2ec)) {',   # #1418 dual-buffer mode table: readable tx_isp_ioctl_dualsensor_set_buf (#539)
                 'private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x48e8',
                 'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
         't23': [],  # the g_ctrl tail with the fixed site was removed (#539)
