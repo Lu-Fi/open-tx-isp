@@ -9,6 +9,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The function is readable C on `struct t40_vin_stream_dev` / `struct t40_vin_stream_sensor` (new fields: event callbacks at + 0x80, sensor index, list entry, slot, name, select block, size words), 111 -> 60 lines.
 - Proof: `tools/ko_emu/oracle_t40_set_input_539.py` (Unicorn, stock `tx-isp-t40.ko` 0x67d4 against our object; VIN device inside a 1024-byte block, listed and unlisted sensors, callbacks with planned results): 1000 cases, 0 mismatches, 167/167 stock instructions; old lift 285 of 600 differ; 10 behaviour mutants die. Guard `tests/check_t40_set_input_1760.sh`; `check_t40_mutex_1529.sh` and `check_t40_vin_probe_1752.sh` rows follow the typed fields.
 
+## 2026-12-22: T40 core ioctl decodes its commands like the stock driver (openimp #1706, #539; host proof, device proof owed)
+
+- `ispcore_core_ops_ioctl` (stock tx-isp-t40.ko b311092b 0x7c530) is rewritten from the stock instructions. The
+  machine lift decoded the subdev's own stage one command off: 0x1000000 did not run the own `ops->core->init`,
+  0x1000001 ran it instead of `ops[+12]->[+4]`, 0x1000003 (WDR enable / disable ioctls, buffer-size error path) did
+  nothing, 0x1000004 called `ispcore_s_wdr_en`, 0x1000005 sent the frame-done tuning event, and a NULL subdev got 0
+  instead of -ENODEV. The walk over the linked subdevs was right. This changes what runs on a live T40 camera
+  (sensor init chain, WDR ioctls): device A/B on the Eufy T40 is owed before release.
+- Proof: `t40_core_misc_539_oracle` (Unicorn, stock vs ours, every callee and function pointer trapped: 600 cases, 0
+  mismatches, all 149 stock instructions executed; 3 source mutants die, 1 equivalent). Oracle-proven, not bit-exact.
+
+
 ## 2026-12-22: T40 bypass bind tests the channel byte, OpenIMP AWB algo commands reach the driver (openimp #1722, #1723)
 
 - 0xc0045431 (bypass bind): the channel test uses the channel byte like the stock code (0x12a58 `lbu v0,32(sp)`); the

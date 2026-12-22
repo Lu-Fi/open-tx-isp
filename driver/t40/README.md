@@ -1097,3 +1097,5 @@ stream runs.
   commands 0xc00456e3 / 0xc00456e4 reach the AWB open / close code). Oracle `t40_unlocked_ioctl_539_oracle`.
 - 2026-12-22, openimp #539 / #1715: `tx_isp_core_probe` (stock b311092b 0x7ae18) is readable C; the lift compared
   the core state unsigned in the failed-tuning path (stock: signed). Oracle `t40_core_probe_539_oracle`.
+- 2026-12-22, openimp #1706: `ispcore_core_ops_ioctl` (stock 0x7c530) is readable C from the stock function; the lift
+  decoded the own-stage commands 0x1000000..0x1000005 one off (see CHANGELOG). Same oracle. Device proof owed.
