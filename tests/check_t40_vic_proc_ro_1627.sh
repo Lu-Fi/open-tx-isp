@@ -70,7 +70,7 @@ if [ $mut = 1 ]; then
 	t=$w/m.c; n=0; k=0
 	for s in 's/uint32_t idx = t40_vic_index_slot(vic_dev, ch, \&mux, 0);/uint32_t idx = (uint32_t)tx_isp_vic_index_cal(vic_dev, ch);/' \
 		's/    \*mux_out = slot < 3 ? mux\[slot\] : 0;/    *mux_out = slot < 3 ? mux[slot] : 0; *(uint32_t *)(vic_addr + REGTRACE_VIC_INDEX_OFFSET + slot * 4) = idx;/' \
-		's/if (s0 >= 2 \&\& report)/if (s0 >= 2)/' \
+		's/if (n_type1 >= 2 \&\& report)/if (n_type1 >= 2)/' \
 		's/        if (report)$/        if (1)/'; do
 		n=$((n + 1)); sed "$s" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "mutant $n did not apply: $s"; exit 1; fi
