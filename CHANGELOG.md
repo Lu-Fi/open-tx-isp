@@ -922,6 +922,25 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   register set (found with nm: both symbols at one address). With the table gone it has its old instruction count.
   `LD_dispatch` (+4 instructions) is block placement only: 55 compare-and-call cases in the same order, 52 run the
   identical instructions after a match, 3 differ in the delay-slot filler (`nop` / dead `lui v1` / `lw ra` reload).
+## 2026-12-22: T21 apical_isp_core_ops_s_ctrl in readable C (openimp #539, #1677, #1692)
+
+- `L_apical_isp_core_ops_s_ctrl` (the setter half of the tuning ioctl, vendor `tx-isp-t21.ko` 0x3c90) was an 870-line
+  instruction-level lift with a 1184-byte heap frame per call; it is now a list of the accepted no-op ids and one
+  `switch` (about 220 lines, no heap frame; the AE histogram block itself serves as the by-value argument of the
+  lifted `tisp_s_ae_hist`). Oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t21_s_ctrl.py` (every id of the
+  stock decision tree, its neighbours and unknown ids; all callees trapped; return value, call log with the records
+  the stock passes by value, and heap compared) 6840 cases / 0 mismatches, 27 of 27 callees reached, 110 source
+  mutants killed. Layout-pinned normalised compare: only this function differs.
+- Fixed towards the vendor (openimp #1692): control `0x8000042` (set AF window) was a no-op. The lift handed the
+  stock by-value register words to our `tisp_s_af_attr()`, which takes the 24-byte record by address, so it got NULL
+  and `tisp_af_set_attr()` returned `-EINVAL` unseen. The record is now passed by address; `af_attr`, the AF tables
+  and the AF registers follow the control again. Not device-tested (emulator only).
+- Vendor-equal again (part of openimp #1677): the twelve failure messages of the stock setter are printed; the lift
+  had dropped every `isp_printf` call of this function.
+- Words of by-value records the stock never writes (stack garbage there: exposure record words 1-11 / 13 / 14, AF
+  record words 0 / 1 and two pad bytes, white-balance tail) are zero, as in the lift's zeroed frame.
+- New oracle target `t21_s_ctrl_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
 ## 2026-12-22: T21 apical_isp_core_ops_g_ctrl in readable C (openimp #539)
 
 - `L_apical_isp_core_ops_g_ctrl` (the getter half of the tuning ioctl, vendor `tx-isp-t21.ko` 0x4f8c) was a 567-line
