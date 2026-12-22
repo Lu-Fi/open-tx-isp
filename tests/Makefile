@@ -5146,3 +5146,9 @@ CHECK_TARGETS += t40_ae_par_calc_1698_check
 ORACLES += t40_ae_par_calc_1698_check
 t40_ae_par_calc_1698_check:
 	sh ./check_t40_ae_par_calc_1698.sh --mutate
+
+# openimp #1631: tx_isp_subdev_pipo writes the VIC object at the stock byte offsets (host model from the stock disassembly + mutants)
+.PHONY: t40_vic_pipo_1631_check
+CHECK_TARGETS += t40_vic_pipo_1631_check
+t40_vic_pipo_1631_check:
+	sh ./check_t40_vic_pipo_1631.sh --mutate ../driver/t40
