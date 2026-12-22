@@ -295,6 +295,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   for every status bit (186 cases, 0 diff); fails on the old code; 9/9 mutants killed.
   Device re-proof on T23 owed.
 
+## 2026-12-22: tests: T23 binary oracle of 8 readable functions (openimp #539, pf-t23)
+- `t23_oracle_pf_check` (`tests/check_t23_oracle_pf.sh`, specs `tests/t23_oracle_pf/`): `tiziano_{dmsc,dpc,ydns,sdns,clm}_dn_params_refresh`, `private_i2c_transfer`, `private_capable` and `video_input_cmd_open` run against the stock `tx-isp-t23.ko` in Unicorn (300 cases each, all vendor instructions; 0 mismatches) and 8 object mutants (source edit -> `tx_isp_t23_core.o`) must mismatch. Oracle-proven, not bit-exact; no driver change.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

@@ -1,0 +1,3 @@
+tiziano_sdns_dn_params_refresh tiziano_sdns_dn_params_refresh v0
+GLOBAL ydns_gain_old+0x6e44 regtrace_t23_source_sdns_gain_old 4
+CALLS tiziano_sdns_params_refresh:0=0 tisp_sdns_all_reg_refresh:1=0

@@ -1,0 +1,3 @@
+tiziano_dmsc_dn_params_refresh tiziano_dmsc_dn_params_refresh v0
+GLOBAL ydns_gain_old+0x8820 regtrace_t23_dmsc_gain_old 4
+CALLS tiziano_dmsc_params_refresh:0=0 tisp_dmsc_all_reg_refresh:1=0
