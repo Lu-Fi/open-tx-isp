@@ -753,6 +753,20 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   gives 86/300 mismatches; 4/4 object mutants killed: unsigned state, -515 not skipped, NULL core 0, no ack poll), oracle-proven, not bit-exact. Guard `tests/check_t41_pm_1671.sh --mutate`
   (`t41_pm_1671_check`). Host-only proof, no device test.
 
+## 2026-12-22: T41 vin PM log names and a dead DPC tail (openimp #1660, #539)
+
+- `driver/t41`: `tx_isp_vin_suspend_module` and `tx_isp_vin_resume_module` printed a wrong `__func__` in their
+  per-sensor log lines (`[%s %d] %s`, print level 1, so on every PM suspend/resume): the lift lost the `.rodata` base
+  of the stock string and built it in a register variable (`0 + 1192` = pointer 0x4a8, printed "(null)"; resume
+  `&__pow2_lut + 1220`, bytes past the LUT). Both now pass the function name like stock `tx-isp-t41.ko`
+  (`.rodata+1192` / `+1220`). Pinned-layout compare: only these two functions differ (the string address plus one
+  register spill); new guard `tests/check_t41_func_reg_1660.sh` (`t41_func_reg_1660_check`, `--mutate` 2 killed) flags
+  such register-built `__func__` arguments; the same site in `tx_isp_vic_start` is listed as known (#1660, owned by
+  another de-lift).
+- `driver/t41`: `tisp_dpc_gain_interp` drops its 241-line machine-lifted tail behind the always-defined
+  `REGTRACE_KERNEL_TREE_BUILD` block (unreachable; the native DPC bank interpolation returns on every path); a `#line`
+  keeps the later line numbers. Pinned compare: two `addu` operands swapped (commutative), no other change.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
