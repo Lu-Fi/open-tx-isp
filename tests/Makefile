@@ -787,16 +787,17 @@ check:
 		*) echo "=== $$b: NOT REGISTERED (add TESTS += $$b)"; \
 		   fail="$$fail $$b(unregistered)";; esac; \
 	done; \
-	np=$$(echo $$pass | wc -w); nf=$$(echo $$fail | wc -w); \
-	echo; echo "==== check summary: $$np passed, $$nf failed"; \
+	ns=$$(echo $$skip | wc -w); nf=$$(echo $$fail | wc -w); \
+	allpass=$$pass; ran=; for p in $$pass; do case " $$skip " in *" $$p "*) ;; *) ran="$$ran $$p";; esac; done; pass=$$ran; \
+	np=$$(echo $$pass | wc -w); \
+	echo; echo "==== check summary: $$np passed, $$nf failed, $$ns skipped (a skip is NOT a pass: it did not run)"; \
 	echo "passed:$$pass" | fold -s -w 100; \
-	ns=$$(echo $$skip | wc -w); \
 	if [ $$ns -ne 0 ]; then \
-		echo; echo "!!!! $$ns oracles SKIPPED (set T40_OEM_KO/T40_CC, T40_TUNING_BIN; they count as passed above but did NOT run):"; \
+		echo; echo "!!!! $$ns oracles SKIPPED (set T40_OEM_KO/T40_CC, T40_TUNING_BIN, T32 reference C of PR #15; they are NOT counted as passed, they did NOT run):"; \
 		echo "skipped:$$skip" | fold -s -w 100; \
 		echo "!!!! run them with: make -C tests check-oracles (see tests/README.oracles.md)"; \
 	fi; \
-	for p in $$pass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
+	for p in $$allpass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
 	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
 	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
 
@@ -827,16 +828,17 @@ check-par:
 		*) echo "=== $$b: NOT REGISTERED (add TESTS += $$b)"; \
 		   fail="$$fail $$b(unregistered)";; esac; \
 	done; \
-	np=$$(echo $$pass | wc -w); nf=$$(echo $$fail | wc -w); \
-	echo; echo "==== check summary: $$np passed, $$nf failed"; \
+	ns=$$(echo $$skip | wc -w); nf=$$(echo $$fail | wc -w); \
+	allpass=$$pass; ran=; for p in $$pass; do case " $$skip " in *" $$p "*) ;; *) ran="$$ran $$p";; esac; done; pass=$$ran; \
+	np=$$(echo $$pass | wc -w); \
+	echo; echo "==== check summary: $$np passed, $$nf failed, $$ns skipped (a skip is NOT a pass: it did not run)"; \
 	echo "passed:$$pass" | fold -s -w 100; \
-	ns=$$(echo $$skip | wc -w); \
 	if [ $$ns -ne 0 ]; then \
-		echo; echo "!!!! $$ns oracles SKIPPED (set T40_OEM_KO/T40_CC, T40_TUNING_BIN; they count as passed above but did NOT run):"; \
+		echo; echo "!!!! $$ns oracles SKIPPED (set T40_OEM_KO/T40_CC, T40_TUNING_BIN, T32 reference C of PR #15; they are NOT counted as passed, they did NOT run):"; \
 		echo "skipped:$$skip" | fold -s -w 100; \
 		echo "!!!! run them with: make -C tests check-oracles (see tests/README.oracles.md)"; \
 	fi; \
-	for p in $$pass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
+	for p in $$allpass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
 	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
 	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
 
@@ -4044,3 +4046,8 @@ CHECK_TARGETS += t21_oem_small_539_check
 t21_oem_small_539_check:
 	sh ./t21_oem_small_539_check.sh
 	sh ./t21_oem_small_539_check.sh --mutate
+# A SKIPped oracle target is not a pass: summary "N passed, F failed, S skipped" (Lu-Fi/openimp #1635)
+CHECK_TARGETS += skip_count_1635_check
+skip_count_1635_check:
+	sh ./check_skip_count_1635.sh --mutate
+	sh ./check_skip_count_1635.sh

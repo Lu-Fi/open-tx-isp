@@ -620,6 +620,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `fix_point_div_32` (0xc390) is readable too (the Q-format divide used by AE, AWB and anti-flicker; 52 lines become
   20, still out of line and O2). Oracle: quotient and the shifted-out high word against the vendor code.
 
+## 2026-12-22: make check no longer counts skipped oracles as passed (openimp #1635)
+
+- 419 `t32_*_oracle` targets print `SKIP (reference C not in next ...)` and exit 0; `make check` / `check-par` counted them in
+  "N passed". The summary is now `N passed, F failed, S skipped` (skips are not in N, not in the `passed:` list; still listed
+  under `skipped:` and as `ORACLE-RES <name> skip`, so the mergeq oracle gate sees them unchanged). Which tests run is unchanged.
+  Guard `skip_count_1635_check` (with mutant).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
