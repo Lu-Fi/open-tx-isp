@@ -1620,6 +1620,13 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   lock call, so the write order is compared): old code 122/800 mismatches, new code 0/800, 8 mutants die. Guard
   `t41_mipi_on_1745_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested.
 
+## 2026-12-22: T41 dead lifted __fill_tisp_buffer removed (openimp #539)
+- The machine-lifted `__fill_tisp_buffer` (stock tx-isp-t41.ko 0x1089c, 102 lines, 11 gotos) had no caller: the frame
+  channel ioctls fill the user buffer in their own code and share the stock flag policy through
+  `TX_ISP_FRAME_FLAGS_T41_UPDATE` (driver/include/tx_isp/tx_isp_frame_abi.h). Removed with its two message strings;
+  row in `driver/t41/audit/removed_unreachable.tsv` (class a). Layout-pinned compare: 1523 functions SAME, only
+  `__fill_tisp_buffer` gone; text -396 bytes. `lifted_ptr_scale_check` no longer lists it.
+
 ## 2026-12-22: T41 tiziano_load_parameters with typed views (openimp #539)
 - The tuning bin loader reaches the bin manager behind `m_bin`, the 64-byte file header and the per-channel bin info
   through `struct t41_bin_manager`, `t41_bin_header` and `t41_sensor_bin_info`; the reserve-register block and the
