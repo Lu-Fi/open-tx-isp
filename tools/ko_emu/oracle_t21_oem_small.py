@@ -25,6 +25,8 @@ vendor code and not   aeinit   tiziano_ae_init (0x2d2a8)                L_...: v
                                                     _analog_gain, system_reg_write_ae, system_irq_func_set,
                                                     tisp_event_set_cb, isp_printf; tisp_math_exp2, fix_point_mult3_32
                                                     and tiziano_deflicker_expt run for real)
+  div32    fix_point_div_32 (0xc390)                L_fix_point_div_32: v0 and v1 (the 64-bit shifted quotient) for (q, a, b),
+                                                    b != 0
   aesmin   tisp_ae_s_min (0x2ba8c), setit tisp_set_sensor_integration_time (0x294c0), regwae system_reg_write_ae
            (0x2c874), lscgain tisp_lsc_gain_update (0x17ce0), ccmlut tiziano_ccm_lut_parameter (0x19f40), ctrlsupd
            tisp_ae_ctrls_update (0x2c020), setfps tisp_set_fps (0x2f8f4), hilight tisp_g_Hilightdepress (0x30298),
@@ -138,7 +140,7 @@ FN = dict(log2=("tisp_log2_int_to_fixed", 0x104), target=("tisp_ae_target", 0x13
           awbstat=("JZ_Isp_Get_Awb_Statistics", 0x120), intp=("tisp_simple_intp", 0x78),
           sroi=("apical_isp_ae_s_roi.isra.45", 0x158), szone=("apical_isp_ae_zone_weight_s_attr.isra.50", 0x158), saf=("apical_isp_af_weight_s_attr.isra.54", 0x158),
           groi=("apical_isp_ae_g_roi.isra.64", 0x134), gzone=("apical_isp_ae_zone_weight_g_attr.isra.70", 0x134), gaf=("apical_isp_af_weight_g_attr.isra.74", 0x134),
-          deflick=("tiziano_deflicker_expt", 0x188), aeinit=("tiziano_ae_init", 0x37c), setag=("tisp_set_ag_func", 0x198), antiflick=("tisp_s_antiflick", 0x1d4))
+          div32=("fix_point_div_32", 0x98), deflick=("tiziano_deflicker_expt", 0x188), aeinit=("tiziano_ae_init", 0x37c), setag=("tisp_set_ag_func", 0x198), antiflick=("tisp_s_antiflick", 0x1d4))
 only = [x for x in a.only.split(",") if x] or list(FN)
 cov = {}
 DEADINSN = dict(target=1, aeinit=8)     # see the docstring
@@ -399,7 +401,19 @@ def wmap(key, kind):
         return simple(vfn, (lambda e: LUT[id(e)],), ofn=ofn, pre=pre) + ("%s k=%d ret=%#x" % (key, k, RET["wret"]),)
     return c
 
-CASE = dict(aesmin=c_aesmin, setit=c_setit, regwae=c_regwae, lscgain=c_lscgain, ccmlut=c_ccmlut, ctrlsupd=c_ctrlsupd, setfps=c_setfps,
+def c_div32(rnd, n):
+    mag = lambda: rnd.getrandbits(rnd.choice((1, 4, 8, 12, 16, 20, 24, 31, 32)))
+    q = rnd.choice(list(range(8, 21)) * 3 + list(range(0, 40)) + [rnd.getrandbits(8)]); x, y = mag(), mag(); k = rnd.randrange(8)
+    if k == 0: x = y * rnd.getrandbits(8) & M32
+    elif k == 1: x = y
+    elif k == 2: y |= 1 << 31
+    elif k == 3: y = 1 << rnd.randrange(32)
+    elif k == 4: y = 1 << 31 | rnd.getrandbits(31); x = (y - 1 - rnd.getrandbits(rnd.choice((4, 30)))) & M32      # remainder >= 2^31
+    if y == 0: return None
+    rv = V.call("fix_point_div_32", q, x, y, rnd.getrandbits(32)); ro = O.call("L_fix_point_div_32", q, x, y, 0, stack_args=(ARG[id(O)],))
+    return (rv.stop, rv.v0, rv.v1), (ro.stop, ro.v0, ro.v1), "q=%d a=%#x b=%#x" % (q, x, y)
+
+CASE = dict(div32=c_div32, aesmin=c_aesmin, setit=c_setit, regwae=c_regwae, lscgain=c_lscgain, ccmlut=c_ccmlut, ctrlsupd=c_ctrlsupd, setfps=c_setfps,
             hilight=c_hilight, zonect=c_zonect, awbstat=c_awbstat, intp=c_intp, sroi=wmap("sroi", "s"), szone=wmap("szone", "s"), saf=wmap("saf", "s"),
             groi=wmap("groi", "g"), gzone=wmap("gzone", "g"), gaf=wmap("gaf", "g"), aeinit=c_aeinit, deflick=c_deflick, setag=c_setag, antiflick=c_antiflick, log2=c_log2, target=c_target, adrget=c_adrget, adrirq=c_adrirq, defogirq=c_defogirq)
 bad = div0 = stops = 0; out = []
