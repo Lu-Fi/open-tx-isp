@@ -4016,3 +4016,18 @@ t41_subdev_init_1744_check:
 # openimp #539: T41 tiziano_load_parameters with typed bin manager / header / sensor info (identical object)
 t41_bin_load_539ab_check:
 	sh ./check_t41_bin_load_539ab.sh --mutate
+
+# openimp #1686 / #1691: T41 ivdc_pad_event_handle + ivdc_core_ops_init readable and stock-equal (pad type byte +5,
+# remote error returned; source guard + mutations; Unicorn oracles when T41_OEM_KO and T41_RECOVERED_O are set,
+# else SKIP of the oracle part)
+.PHONY: t41_ivdc_pad_1686_check
+CHECK_TARGETS += t41_ivdc_pad_1686_check
+t41_ivdc_pad_1686_check:
+	sh ./check_t41_ivdc_pad_1686.sh --mutate
+
+# openimp #1695: T41 ispcore_sensor_ops_release_all_sensor returns the first real error like stock; tx_isp_vin_probe
+# readable (source guard + mutations; Unicorn oracle when T41_OEM_KO and T41_RECOVERED_O are set, else SKIP)
+.PHONY: t41_release_all_1695_check
+CHECK_TARGETS += t41_release_all_1695_check
+t41_release_all_1695_check:
+	sh ./check_t41_release_all_1695.sh --mutate
