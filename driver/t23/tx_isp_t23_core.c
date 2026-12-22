@@ -30295,285 +30295,212 @@ static const char t23_sbus2_fmt[] __attribute__((section(".rodata.t23_pf"))) = "
 static const char t23_jr_lsc_lut[] __attribute__((section(".rodata.t23_pf"))) = " [ LSC ] LUT is invalid\n";
 static const char t23_jr_wait_stop[] __attribute__((section(".rodata.t23_pf"))) = "wait stop  q->num_buffers=%d q->done_count=%d\n";
 static const char t23_jr_streamoff_stop[] __attribute__((section(".rodata.t23_pf"))) = "streamoff stop\xef\xbc\x81\xef\xbc\x81\n";
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000004a78 origin=model_output original=subdev_sensor_ops_ioctl */
+/*
+ * subdev_sensor_ops_ioctl - VIN sensor-ops ->ioctl (stock tx-isp-t23.ko 1.3.0 0x4a78-0x4fd4, jump table of 19
+ * cases 0x2000000..0x2000012).  Register / release a sensor, enum / get / set the input, the two core-ops
+ * pass-throughs and the sensor ->ioctl for every other command; -ENOIOCTLCMD (-515) from a handler becomes 0.
+ * Beyond the stock: SBUS type 2 is refused (stock 0x4ce4/0x4cf8 loads 216(NULL), #1118).
+ */
+struct t23_sensor_reg_info {                /* TX_ISP_SENSOR_REGISTER record, 0x54 bytes */
+    char name[0x24];
+    int32_t sbus_type;                      /* +0x24: 1 = I2C, 2 = SPI */
+    char i2c_type[0x14];                    /* +0x28: i2c_board_info.type */
+    uint16_t i2c_addr;                      /* +0x3c */
+    uint16_t reserved_03e;
+    int32_t i2c_adapter;                    /* +0x40 */
+    uint8_t reserved_044[0x10];
+};
+
+#define T23_VIN_OPENED_STATE    0xf4        /* 1: the devnode is not open */
+#define T23_VIN_SENSORS         0xdc        /* struct list_head of the registered sensors */
+#define T23_VIN_ACTIVE          0xe4        /* active sensor subdev */
+#define T23_VIN_LOCK            0xe8        /* struct mutex of the sensor list */
+#define T23_SD_NAME             0x08
+#define T23_SD_ISP              0x78        /* copied from the VIN on register */
+#define T23_SD_INIT_ARG         0x8c
+#define T23_SD_OPS              0xc4        /* ops: +0 core, +0xc sensor */
+#define T23_SD_I2C_CLIENT       0xd4
+#define T23_SD_SENSOR           0xd8        /* the sensor that goes into the list */
+#define T23_SENSOR_INDEX        0xdc
+#define T23_SENSOR_LIST         0xe4
+#define T23_SENSOR_INFO         0xec        /* copy of struct t23_sensor_reg_info */
+
+#define T23_FLD(p, off, type)   (*(type *)((char *)(p) + (off)))
+
+static void t23_sensor_i2c_release(void *sd)
+{
+    struct i2c_client *client = T23_FLD(sd, T23_SD_I2C_CLIENT, struct i2c_client *);
+
+    if (client->adapter)
+        private_i2c_put_adapter(client->adapter);
+    private_i2c_unregister_device(client);
+}
+
+static int32_t t23_sensor_register(void *vin, struct t23_sensor_reg_info *info)
+{
+    struct i2c_board_info board;
+    struct i2c_adapter *adap;
+    char *sd = NULL, *sensor;
+    int32_t (*init)(void *, void *);
+    void **core;
+
+    if (T23_FLD(vin, T23_VIN_OPENED_STATE, uint32_t) == 1) {
+        isp_printf(2, "the devnode does't have been opened.\n", info);
+        return -1;
+    }
+    if (info->sbus_type == 1) {
+        adap = private_i2c_get_adapter(info->i2c_adapter);
+        if (adap == NULL) {
+            isp_printf(2, "Failed to get I2C adapter %d, deferring probe\n", info->i2c_adapter);
+            return -EINVAL;
+        }
+        memset(&board, 0, sizeof(board));
+        memcpy(board.type, info->i2c_type, sizeof(info->i2c_type));
+        board.addr = info->i2c_addr;
+        sd = (char *)isp_i2c_new_subdev_board((uint32_t)(uintptr_t)adap, (uintptr_t)&board, 0);
+        if (sd == NULL || IS_ERR(sd)) {
+            private_i2c_put_adapter(adap);
+            isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", info->i2c_type);
+            return -EINVAL;
+        }
+    } else if (info->sbus_type == 2) {
+        isp_printf(1, t23_sbus2_fmt, "subdev_sensor_ops_register_sensor", 119);
+        return -EINVAL;
+    } else {
+        isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n",
+                   "subdev_sensor_ops_register_sensor", 119);
+        return -EINVAL;
+    }
+
+    sensor = T23_FLD(sd, T23_SD_SENSOR, char *);
+    memcpy(sensor + T23_SENSOR_INFO, info, sizeof(*info));
+    core = T23_FLD(sd, T23_SD_OPS, void **);
+    if (core != NULL && *core != NULL) {
+        init = *(int32_t (**)(void *, void *))*core;
+        if (init != NULL && init(sd, sd + T23_SD_INIT_ARG) == 0) {
+            private_mutex_lock((struct mutex *)((char *)vin + T23_VIN_LOCK));
+            list_add_tail((struct list_head *)(sensor + T23_SENSOR_LIST),
+                          (struct list_head *)((char *)vin + T23_VIN_SENSORS));
+            private_mutex_unlock((struct mutex *)((char *)vin + T23_VIN_LOCK));
+            T23_FLD(sd, T23_SD_ISP, uint32_t) = T23_FLD(vin, T23_SD_ISP, uint32_t);
+            isp_printf(0, "Registered sensor subdevice %s\n", T23_FLD(sd, T23_SD_NAME, char *));
+            return 0;
+        }
+    }
+    if (info->sbus_type == 1)
+        t23_sensor_i2c_release(sd);
+    tx_isp_subdev_deinit((struct tx_isp_subdev *)sd);
+    return -EINVAL;
+}
+
+static int32_t t23_sensor_release(void *vin, const char *name)
+{
+    struct mutex *lock = (struct mutex *)((char *)vin + T23_VIN_LOCK);
+    struct list_head *head = (struct list_head *)((char *)vin + T23_VIN_SENSORS);
+    struct list_head *pos;
+    char *sensor = NULL;
+    int32_t type;
+
+    if (T23_FLD(vin, T23_VIN_OPENED_STATE, uint32_t) == 1) {
+        isp_printf(2, "the devnode does't have been opened.\n", name);
+        return -1;
+    }
+    private_mutex_lock(lock);
+    for (pos = head->next; pos != head; pos = pos->next) {
+        if (strcmp((char *)pos - T23_SENSOR_LIST + T23_SENSOR_INFO, name) == 0) {
+            sensor = (char *)pos - T23_SENSOR_LIST;
+            break;
+        }
+    }
+    if (sensor == NULL) {
+        private_mutex_unlock(lock);
+        return 0;
+    }
+    if (sensor == T23_FLD(vin, T23_VIN_ACTIVE, char *)) {
+        private_mutex_unlock(lock);
+        isp_printf(1, "the sensor is active, please stop it firstly.\n");
+        return -EINVAL;
+    }
+    list_del((struct list_head *)(sensor + T23_SENSOR_LIST));
+    private_mutex_unlock(lock);
+    type = ((struct t23_sensor_reg_info *)(sensor + T23_SENSOR_INFO))->sbus_type;
+    if (type == 1) {
+        t23_sensor_i2c_release(sensor);
+        return 0;
+    }
+    if (type == 2)
+        return 0;
+    isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_sensor", 196);
+    return -EINVAL;
+}
+
+/* core-ops handler at OPS_OFF of the active sensor; LINE is the stock print line (also passed as a2) */
+static int32_t t23_sensor_core_call(char *sensor, int32_t *arg, unsigned int ops_off, int32_t line)
+{
+    int32_t (*fn)(void *, int32_t *, int32_t);
+    void **core;
+
+    if (sensor == NULL) {
+        isp_printf(1, "[%d] Don't have active sensor!\n", line);
+        return -1;
+    }
+    core = *T23_FLD(sensor, T23_SD_OPS, void ***);
+    if (core == NULL)
+        return 0;
+    fn = *(int32_t (**)(void *, int32_t *, int32_t))((char *)core + ops_off);
+    if (fn == NULL)
+        return 0;
+    return fn(sensor, arg, line);
+}
+
 int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 {
-    void *active_sensor;
-    int32_t *result;
-    uintptr_t s0_val;
-    uintptr_t s1_val;
-    uintptr_t s2_val;
-    uintptr_t s4_val;
-    char var_40[40];
-    int32_t type_field;
-    void *i2c_adapter;
-    void *subdev_board;
-    void *sensor_list;
-    uint32_t v0_tmp;
-    uint32_t cmp_val;
-
-    s1_val = (uintptr_t)arg1;
-    s0_val = (uintptr_t)arg3;
-    /* #1118: OEM 0x4aac lw a0,228(a0): the VIN active-sensor POINTER (the lift took its address) */
-    active_sensor = *(void **)((char *)arg1 + 0xe4);
-
-    v0_tmp = arg2 - 0x2000000;
-    if ((int32_t)(v0_tmp < 0x13 ? 1 : 0) == 0) {
-        goto label_4ba4;
-    }
+    char *vin = arg1, *sensor = T23_FLD(arg1, T23_VIN_ACTIVE, char *);
+    int32_t (*sensor_ioctl)(void *, int32_t, int32_t *);
+    void **sops;
+    int32_t ret;
 
     switch (arg2) {
-    case 0x2000000:
-        if (s1_val == 0 || s0_val == 0)
-            return -22;
-
-        cmp_val = *(uint32_t *)((char *)s1_val + 0xf4);
-        if (cmp_val == 1) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("the devnode does't have been opened.\n"), (uintptr_t)(arg3));
-            return -1;
-        }
-
-        type_field = *(int32_t *)((char *)s0_val + 0x24);
-
-        if (type_field == 1) {
-            i2c_adapter = private_i2c_get_adapter(*(uint32_t *)((char *)s0_val + 0x40));
-
-            if (i2c_adapter == 0) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to get I2C adapter %d, deferring probe\n"), (uintptr_t)(*(uint32_t *)((char *)s0_val + 0x40)));
-                return -22;
-            }
-
-            memset(var_40, 0, 0x28);
-            memcpy(var_40, (void *)(s0_val + 0x28), 0x14);
-            /* #1118: OEM 0x4ca4-0x4cac lw v0,60(s0); sh v0,38(sp): i2c_board_info.addr = record i2c addr */
-            *(uint16_t *)(var_40 + 0x16) = *(uint16_t *)((char *)s0_val + 0x3c);
-
-            subdev_board = isp_i2c_new_subdev_board(i2c_adapter, var_40, 0);
-            s2_val = (uintptr_t)subdev_board;
-
-            if (subdev_board != 0 && (uint32_t)((int32_t)subdev_board < -4095 ? 1 : 0) == 0) {
-                sensor_list = (void *)*(uint32_t *)((char *)s2_val + 0xd8);
-                goto label_4d0c;
-            }
-
-            private_i2c_put_adapter(i2c_adapter);
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to acquire subdev %s, deferring probe\n"), (uintptr_t)((void *)(s0_val + 0x28)));
-            return -22;
-
-        } else {
-            s2_val = 0;
-            if (type_field != 2) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_register_sensor"), (uintptr_t)(119)); /* OEM 0x4cec: a3 = 119 (#1129) */
-                return -22;
-            }
-            /* #1118: OEM 0x4ce4/0x4cf8 sets s2 = 0 and loads 216(s2) (NULL oops); the lift copied the record to
-             * a fixed bogus address.  SBUS type 2 has no subdevice here: refuse it like T21 9b8dde277 / T32 #281. */
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)(t23_sbus2_fmt), (uintptr_t)("subdev_sensor_ops_register_sensor"), (uintptr_t)(119));
-            return -22;
-        }
-
-    label_4d0c:
-        memcpy((void *)(sensor_list + 0xec), (void *)s0_val, 0x54);
-
-        if (s2_val != 0) {
-            v0_tmp = *(uint32_t *)((char *)s2_val + 0xc4);
-            if (v0_tmp == 0) {
-                cmp_val = *(int32_t *)((char *)s0_val + 0x24);
-            } else {
-                /* #1118: OEM 0x4d34-0x4d4c ops->core, then core->init (the lift called the core-ops table) */
-                v0_tmp = *(uint32_t *)v0_tmp;
-                if (v0_tmp != 0)
-                    v0_tmp = *(uint32_t *)v0_tmp;
-                if (v0_tmp != 0 && ((int32_t (*)(void *, void *))v0_tmp)(s2_val, s2_val + 0x8c) == 0) {
-                    private_mutex_lock(s1_val + 0xe8);
-                    *(uint32_t *)((char *)s1_val + 0xe0) = sensor_list + 0xe4;
-                    *(uint32_t *)((char *)sensor_list + 0xe4) = s1_val + 0xdc;
-                    *(uint32_t *)((char *)sensor_list + 0xe8) = *(uint32_t *)((char *)s1_val + 0xe0);
-                    *(uint32_t *)*(uint32_t *)((char *)s1_val + 0xe0) = sensor_list + 0xe4;
-                    private_mutex_unlock(s1_val + 0xe8);
-
-                    /* #1118: OEM 0x4d98-0x4da0 prints the subdev name *(s2 + 8) (the lift printed old +0x78 as %s) */
-                    s4_val = *(uintptr_t *)((char *)s2_val + 0x8);
-                    *(uint32_t *)((char *)s2_val + 0x78) = *(uint32_t *)((char *)s1_val + 0x78);
-                    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("Registered sensor subdevice %s\n"), (uintptr_t)(s4_val));
-                    return 0;
-                }
-                cmp_val = *(int32_t *)((char *)s0_val + 0x24);
-            }
-        } else {
-            cmp_val = *(int32_t *)((char *)s0_val + 0x24);
-        }
-
-        if (cmp_val == 1) {
-            s4_val = *(uintptr_t *)((char *)s2_val + 0xd4);
-            v0_tmp = *(uint32_t *)((char *)s4_val + 0x18);
-            if (v0_tmp != 0)
-                private_i2c_put_adapter(v0_tmp);
-
-            private_i2c_unregister_device(s4_val);
-        }
-
-        tx_isp_subdev_deinit(s2_val);
-        return -22;
-
-    case 0x2000001:
-        if (s1_val == 0 || s0_val == 0)
-            return -22;
-
-        cmp_val = *(uint32_t *)((char *)s1_val + 0xf4);
-        if (cmp_val == 1) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("the devnode does't have been opened.\n"), (uintptr_t)(arg3));
-            return -1;
-        }
-
-        /*
-         * Stock subdev_sensor_ops_release_sensor (inlined, tx-isp-t23.ko
-         * 0x4ec4-0x4fb4): find the sensor by name in the VIN list (head at
-         * +0xdc, entries linked at +0xe4, name at +0xec), unlink it under the
-         * VIN mutex (+0xe8) and drop its I2C client.  openimp #539: the lift
-         * had no end-of-list test, kept the mutex on the "active" error,
-         * returned -22 after an I2C release and fell into 0x2000002 for SBUS
-         * type 2.
-         */
-        private_mutex_lock(s1_val + 0xe8);
-        {
-            uintptr_t head = s1_val + 0xdc;
-            uintptr_t node;
-
-            for (node = *(uintptr_t *)head; node != head; node = *(uintptr_t *)node)
-                if (strcmp((const char *)(node + 0x8), (const char *)s0_val) == 0)
-                    break;
-            if (node == head) {	/* OEM 0x4ee4: no sensor of that name */
-                private_mutex_unlock(s1_val + 0xe8);
-                return 0;
-            }
-            s2_val = node - 0xe4;
-            if (s2_val == 0) {	/* OEM 0x4f1c */
-                private_mutex_unlock(s1_val + 0xe8);
-                return 0;
-            }
-            if (s2_val == *(uintptr_t *)((char *)s1_val + 0xe4)) {	/* OEM 0x4f48: the active sensor */
-                private_mutex_unlock(s1_val + 0xe8);
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("the sensor is active, please stop it firstly.\n"), (uintptr_t)0);
-                return -22;
-            }
-            /* list_del: LIST_POISON1 / LIST_POISON2 */
-            *(uintptr_t *)(*(uintptr_t *)(node + 0) + 4) = *(uintptr_t *)(node + 4);
-            **(uintptr_t **)(node + 4) = *(uintptr_t *)(node + 0);
-            *(uintptr_t *)(node + 0) = 0x100100;
-            *(uintptr_t *)(node + 4) = 0x200200;
-            private_mutex_unlock(s1_val + 0xe8);
-
-            v0_tmp = *(uint32_t *)((char *)s2_val + 0x110);	/* sensor SBUS type */
-            if (v0_tmp == 1) {	/* OEM 0x4f78: I2C */
-                s4_val = *(uintptr_t *)((char *)s2_val + 0xd4);
-                cmp_val = *(uint32_t *)((char *)s4_val + 0x18);
-                if (cmp_val != 0)
-                    private_i2c_put_adapter(cmp_val);
-                private_i2c_unregister_device(s4_val);
-                return 0;
-            }
-            if (v0_tmp == 2)
-                return 0;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_release_sensor"), (uintptr_t)(196)); /* OEM a3 = 196 (#1129) */
-            return -22;
-        }
-
+    case 0x2000000:                         /* register a sensor */
+        if (vin == NULL || arg3 == NULL)
+            return -EINVAL;
+        return t23_sensor_register(vin, (struct t23_sensor_reg_info *)arg3);
+    case 0x2000001:                         /* release a sensor by name */
+        if (vin == NULL || arg3 == NULL)
+            return -EINVAL;
+        return t23_sensor_release(vin, (const char *)arg3);
     case 0x2000002:
-        result = subdev_sensor_ops_enum_input(arg1, arg3);
-        goto label_4b8c;	/* openimp #1547: stock maps only -515 to 0 */
-
-    case 0x2000003:
-        if (arg1 == 0 || arg3 == 0)
-            return -22;
-
-        /* openimp #1547: stock 0x4994 reads the index only for a valid pointer (the lift had the test inverted) */
-        v0_tmp = -1;
-        if (active_sensor != 0 && (uintptr_t)active_sensor < 0xfffff001)
-            v0_tmp = *(int32_t *)((char *)active_sensor + 0xdc);
-        *arg3 = v0_tmp;
+        ret = subdev_sensor_ops_enum_input(vin, arg3);
+        break;
+    case 0x2000003:                         /* get input: index of the active sensor or -1 */
+        if (vin == NULL || arg3 == NULL)
+            return -EINVAL;
+        *arg3 = (sensor != NULL && !IS_ERR(sensor)) ? T23_FLD(sensor, T23_SENSOR_INDEX, int32_t) : -1;
         return 0;
-
     case 0x2000004:
-        result = subdev_sensor_ops_set_input(arg1, arg3);
-        goto label_4b8c;	/* openimp #1532: stock maps only -515 to 0 */
-
-    case 0x2000005:
-    case 0x2000006:
-    case 0x2000007:
-    case 0x2000008:
-    case 0x2000009:
-    case 0x200000a:
-    case 0x200000b:
-    case 0x200000c:
-    case 0x200000d:
-    case 0x200000e:
-    case 0x200000f:
-    case 0x2000010:
-        goto label_4ba4;
-
+        ret = subdev_sensor_ops_set_input(vin, arg3);
+        break;
     case 0x2000011:
-        cmp_val = 0x1b3;
-        if (active_sensor == 0) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("[%d] Don't have active sensor!\n"), (uintptr_t)(cmp_val));
-            return -1;
-        }
-
-        v0_tmp = *(uintptr_t *)((char *)active_sensor + 0xc4);
-        v0_tmp = *(uint32_t *)v0_tmp;
-
-        if (v0_tmp == 0)
-            return 0;
-        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0x18);
-        if (v0_tmp == 0) /* OEM 0x4b8c beqzl v0 */
-            return 0;
-
-        result = ((int32_t (*)(void *, int32_t *, int32_t))v0_tmp)(active_sensor, arg3, cmp_val);
-        goto label_4b8c;
-
+        ret = t23_sensor_core_call(sensor, arg3, 0x18, 435);
+        break;
     case 0x2000012:
-        cmp_val = 0x1a4;
-        if (active_sensor == 0) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("[%d] Don't have active sensor!\n"), (uintptr_t)(cmp_val));
+        ret = t23_sensor_core_call(sensor, arg3, 0xc, 420);
+        break;
+    default:                                /* sensor ->ioctl(sd, cmd, arg) */
+        if (sensor == NULL) {
+            isp_printf(1, "[%d] Don't have active sensor!\n", 563);
             return -1;
         }
-
-        v0_tmp = *(uintptr_t *)((char *)active_sensor + 0xc4);
-        v0_tmp = *(uint32_t *)v0_tmp;
-
-        if (v0_tmp == 0)
+        sops = T23_FLD(sensor, T23_SD_OPS, void ***)[3];
+        if (sops == NULL)
             return 0;
-        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0xc);
-        if (v0_tmp == 0) /* OEM 0x4b8c beqzl v0 */
+        sensor_ioctl = (int32_t (*)(void *, int32_t, int32_t *))sops[2];
+        if (sensor_ioctl == NULL)
             return 0;
-
-        result = ((int32_t (*)(void *, int32_t *, int32_t))v0_tmp)(active_sensor, arg3, cmp_val);
-        goto label_4b8c;
-
-    default:
-    label_4ba4:
-        if (active_sensor == 0) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("[%d] Don't have active sensor!\n"), (uintptr_t)(0x233));
-            return -1;
-        }
-
-        /* #1118: OEM 0x4bac-0x4bcc ops->sensor (+0xc), sensor->ioctl (+8), called (sd, cmd, arg); -ENOIOCTLCMD -> 0 */
-        v0_tmp = *(uintptr_t *)((char *)active_sensor + 0xc4);
-        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0xc);
-        if (v0_tmp == 0)
-            return 0;
-        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0x8);
-        if (v0_tmp == 0)
-            return 0;
-        result = ((int32_t (*)(void *, int32_t, int32_t *))v0_tmp)(active_sensor, arg2, arg3);
-
-    label_4b8c:
-        if (result != -515) /* OEM 0x4bd0 li v1,-515 (-ENOIOCTLCMD) */
-            return result;
+        ret = sensor_ioctl(sensor, arg2, arg3);
         break;
     }
-
-    return 0;
+    return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
 /*
@@ -60092,160 +60019,36 @@ static int32_t tisp_mdns_refresh(uint32_t gain)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000061644 origin=fragment_seed original=tisp_s_mdns_ratio */
-int32_t tisp_s_mdns_ratio(uint32_t ctx)
+/*
+ * tisp_s_mdns_ratio - MDNS (temper) strength (stock tx-isp-t23.ko 0x61644).  Five MDNS Y threshold lists of the
+ * tuning block (tparams + 0x202b8) are scaled into the working arrays the *_now pointers name: up to 128 linear
+ * (v * r >> 7), above it towards 200 (v + ((200 - v) * (r - 128) >> 7), no change for v >= 200); then the MDNS
+ * registers are refreshed with the last gain and triggered.
+ */
+int32_t tisp_s_mdns_ratio(uint32_t ratio)
 {
-    uintptr_t *value = 0;
-    uint32_t *direction = 0;
-    uint32_t *result = 0;
-    uint32_t *tmp0 = 0;
-    uint32_t tmp1 = 0;
-    uint32_t tmp2 = 0;
-    uintptr_t *tmp3 = 0;
-    uintptr_t *tmp4 = 0;
-    uintptr_t tmp5 = 0;
-    uintptr_t *tmp6 = 0;
-    uintptr_t tmp7 = 0;
-    uintptr_t tmp8 = 0;
-    uint32_t tmp9 = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+    static unsigned char *const now[5] = {
+        mdns_y_sad_ave_thres_array_now, mdns_y_sta_ave_thres_array_now, mdns_y_sad_ass_thres_array_now,
+        mdns_y_sta_ass_thres_array_now, mdns_y_ref_wei_b_min_array_now,
+    };
+    static const uint16_t src_off[5] = { 0x070, 0x148, 0x0dc, 0x190, 0x354 };   /* in the MDNS tuning block */
+    const unsigned char *blk = tparams + 0x202b8;
+    unsigned int i, l;
 
-    val0 = (uintptr_t *)&sclk_name;
-    value = (uint32_t *)&tparams;
+    regtrace_t23_mdns_ratio = ratio;
+    for (i = 0; i < 9; i++) {
+        for (l = 0; l < 5; l++) {
+            uint32_t v = ((const uint32_t *)(blk + src_off[l]))[i];
 
-    *(uint32_t *)((char *)((char *)&regtrace_t23_mdns_ratio)) = ctx;
-    value = value + 1548;
-    direction = 0;
-    tmp3 = (uint32_t *)&mdns_y_sad_ave_thres_array_now;
-    result = ctx < 129;
-    tmp0 = ctx - 128;
-    tmp1 = 200;
-    tmp4 = (uint32_t *)&mdns_y_sta_ave_thres_array_now;
-    tmp5 = (uintptr_t)&mdns_y_sad_ass_thres_array_now;
-    tmp6 = (uintptr_t *)&mdns_y_sta_ass_thres_array_now;
-    tmp7 = (uintptr_t)&mdns_y_ref_wei_b_min_array_now;
-    tmp2 = 36;
-
-tisp_s_mdns_ratio0x38:
-    tmp8 = *(uint32_t *)((char *)((char *)&mdns_y_sad_ave_thres_array_now));
-    val0 = *(uint32_t *)((char *)value + -740);
-
-    tmp8 = tmp8 + (uintptr_t)direction;
-    if (LIFT_LIKELY(result == 0)) {
-
-        tmp9 = val0 < 200;
-        val1 = tmp1 - (uintptr_t)val0;
-        if (tmp9 == 0) { val1 = 0; }
-        val1 = val1 * (uintptr_t)tmp0;
-        val1 = val1 >> 7;
-
-        val0 = val1 + (uintptr_t)val0;
-        goto tisp_s_mdns_ratio0x6c;
-
+            if (ratio <= 128)
+                v = v * ratio >> 7;
+            else
+                v += (v < 200 ? 200 - v : 0) * (ratio - 128) >> 7;
+            (*(uint32_t **)now[l])[i] = v;
+        }
     }
-    val0 = ctx * (uintptr_t)val0;
-    val0 = (uintptr_t)val0 >> 7;
-
-tisp_s_mdns_ratio0x6c:
-    *(uint32_t *)((char *)tmp8 + 0) = val0;
-    tmp8 = *(uint32_t *)((char *)((char *)&mdns_y_sta_ave_thres_array_now));
-    val0 = *(uint32_t *)((char *)value + -524);
-
-    tmp8 = tmp8 + (uintptr_t)direction;
-    if (LIFT_LIKELY(result == 0)) {
-
-        tmp9 = val0 < 200;
-        val1 = tmp1 - (uintptr_t)val0;
-        if (tmp9 == 0) { val1 = 0; }
-        val1 = val1 * (uintptr_t)tmp0;
-        val1 = val1 >> 7;
-
-        val0 = val1 + (uintptr_t)val0;
-        goto tisp_s_mdns_ratio0xa4;
-
-    }
-    val0 = ctx * (uintptr_t)val0;
-    val0 = (uintptr_t)val0 >> 7;
-
-tisp_s_mdns_ratio0xa4:
-    *(uint32_t *)((char *)tmp8 + 0) = val0;
-    tmp8 = *(uint32_t *)((char *)((char *)&mdns_y_sad_ass_thres_array_now));
-    val0 = *(uint32_t *)((char *)value + -632);
-
-    tmp8 = tmp8 + (uintptr_t)direction;
-    if (LIFT_LIKELY(result == 0)) {
-
-        tmp9 = val0 < 200;
-        val1 = tmp1 - (uintptr_t)val0;
-        if (tmp9 == 0) { val1 = 0; }
-        val1 = val1 * (uintptr_t)tmp0;
-        val1 = val1 >> 7;
-
-        val0 = val1 + (uintptr_t)val0;
-        goto tisp_s_mdns_ratio0xdc;
-
-    }
-    val0 = ctx * (uintptr_t)val0;
-    val0 = (uintptr_t)val0 >> 7;
-
-tisp_s_mdns_ratio0xdc:
-    *(uint32_t *)((char *)tmp8 + 0) = val0;
-    tmp8 = *(uint32_t *)((char *)((char *)&mdns_y_sta_ass_thres_array_now));
-    val0 = *(uint32_t *)((char *)value + -452);
-
-    tmp8 = tmp8 + (uintptr_t)direction;
-    if (LIFT_LIKELY(result == 0)) {
-
-        tmp9 = val0 < 200;
-        val1 = tmp1 - (uintptr_t)val0;
-        if (tmp9 == 0) { val1 = 0; }
-        val1 = val1 * (uintptr_t)tmp0;
-        val1 = val1 >> 7;
-
-        val0 = val1 + (uintptr_t)val0;
-        goto tisp_s_mdns_ratio0x114;
-
-    }
-    val0 = ctx * (uintptr_t)val0;
-    val0 = (uintptr_t)val0 >> 7;
-
-tisp_s_mdns_ratio0x114:
-    *(uint32_t *)((char *)tmp8 + 0) = val0;
-    tmp8 = *(uint32_t *)((char *)((char *)&mdns_y_ref_wei_b_min_array_now));
-    val0 = *(uint32_t *)((char *)value + 0);
-
-    tmp8 = tmp8 + (uintptr_t)direction;
-    if (LIFT_LIKELY(result == 0)) {
-
-        tmp9 = val0 < 200;
-        val1 = tmp1 - (uintptr_t)val0;
-        if (tmp9 == 0) { val1 = 0; }
-        val1 = val1 * (uintptr_t)tmp0;
-        val1 = val1 >> 7;
-
-        val0 = val1 + (uintptr_t)val0;
-        goto tisp_s_mdns_ratio0x14c;
-
-    }
-    val0 = ctx * (uintptr_t)val0;
-    val0 = (uintptr_t)val0 >> 7;
-
-tisp_s_mdns_ratio0x14c:
-    direction = direction + 4;
-
-    *(uint32_t *)((char *)tmp8 + 0) = val0;
-
-    value = value + 4;
-    if (direction != tmp2) { goto tisp_s_mdns_ratio0x38; }
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_all_reg_refresh)(*(uint32_t *)((char *)((char *)&regtrace_t23_source_mdns_gain_old)));
-
-    tmp9 = 0x0;
-
+    tisp_mdns_all_reg_refresh(regtrace_t23_source_mdns_gain_old);
     return tisp_mdns_reg_trigger();
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000617d4 origin=fragment_seed original=tiziano_mdns_params_refresh */
