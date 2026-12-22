@@ -3,7 +3,8 @@
 #
 # T30 functions rewritten from the machine lift into readable C and proven against tx-isp-t30.ko in Unicorn
 # (tools/ko_emu/t33_binoracle.py, tests/tr1222_t30_*.spec; the bigI_t30_* specs of check_bigI_t30_1213 cover
-# apical_custom_initialization, ldc_core_ops_init, mscaler_frame_channel_streamoff.isra.0 and ncu_pad_event_handle):
+# apical_custom_initialization, ldc_core_ops_init, ldc_pad_event_handle, mscaler_frame_channel_streamoff.isra.0
+# and ncu_pad_event_handle):
 #   frame_channel_unlocked_ioctl_raw   what is left of OEM 0x184f4: SET_BANKS 0x800456c5 and -ENOIOCTLCMD
 #   spi_io_write_sample 0x1dd70        with the 0x4000 invert, the irq_masked check and the OEM return value
 #   scene_mode                         one switch, the preset table looked up per entry like the OEM
@@ -30,7 +31,11 @@ run30() {
 	need "$1" '{ 40, 0x258, 0xffff }, { 43, 0x268, 0xffff },' &&
 	need "$1" '	if (size - sizeof(*bin) != bin->body_size) {' &&
 	need "$1" '	if (!(readl(ncu->sd.base + 4) & 0x10000) || ncu->ms_flag || list_empty(&ncu->infifo))' &&
-	need "$1" '	return (int32_t)(uintptr_t)memset(chan, 0, 76);'
+	need "$1" '	return (int32_t)(uintptr_t)memset(chan, 0, 76);' &&
+	need "$1" '	reg[0x18 / 4] = (w[8] << 8) | (w[9] << 16) | w[7] | (w[10] << 24);' &&
+	need "$1" '	if (ldc && ldc->state == 4 && (readl(ldc->sd.base + 4) & 6) != 2 && ldc->frame_state == 0)' &&
+	need "$1" '	ldc->uv_offset = fmt->pix.width * fmt->pix.height;' &&
+	need "$1" '			if (&vin->sensors == &node->list)'
 }
 run30 "$F30" || exit 1
 echo "t30_tr1222_check: source ok"
@@ -50,6 +55,9 @@ if [ $mut = 1 ]; then
 	mutant custrow 's/{ 40, 0x258, 0xffff }, { 43, 0x268, 0xffff },/{ 40, 0x258, 0xffff },/'
 	mutant ldcsize 's/if (size - sizeof(\*bin) != bin->body_size) {/if (size != bin->body_size) {/'
 	mutant ncubusy 's/ || ncu->ms_flag || list_empty/ || list_empty/'
+	mutant ldcreg 's/| w\[7\] | (w\[10\] << 24);/| w[7];/'
+	mutant ldcidle 's/ \& 6) != 2 \&\& ldc->frame_state == 0)/ \& 6) != 2)/'
+	mutant ldcuv 's/ldc->uv_offset = fmt->pix.width \* fmt->pix.height;/ldc->uv_offset = fmt->pix.width;/'
 	[ $m = 0 ] || exit 1
 	echo "t30_tr1222_check: ok ($n/$n mutants killed)"
 fi
