@@ -26,3 +26,13 @@ tisp_ae0_get_hist	s/frame\[4\] = total;/frame[4] = T23_AE_HIST_FULL + total;/
 tiziano_ae_init_exp_th	s/t23_ae_clip_gain_max(\&th\[T23_AE_TH_DG_MAX\], sensor\[T23_AE_SENSOR_DG_MAX\], caller_sp);/t23_ae_clip_gain_max(\&th[T23_AE_TH_DG_MAX], sensor[T23_AE_SENSOR_AG_MAX], caller_sp);/
 tiziano_ae_init_exp_th	s/16, 10, 0, caller_sp) < \*limit)/16, 10, 0, caller_sp) > *limit)/
 tiziano_ae_init_exp_th	s/\*limit = (uint32_t)LA_tisp_math_exp2(log2_max, 16, 10, 0, caller_sp);/*limit = (uint32_t)LA_tisp_math_exp2(log2_max, 16, 11, 0, caller_sp);/
+tisp_ae0_get_statistics	s/const uint32_t cols = geometry >> 28;/const uint32_t cols = geometry >> 27;/
+tisp_ae0_get_statistics	s/(geometry & 0xf000u) >> 12/(geometry \& 0xf00u) >> 8/
+tisp_ae0_get_statistics	s/col++, zone += 4)/col++, zone += 3)/
+tisp_ae0_get_statistics	s/define T23_AE_ZONE_PLANE_ROW	15u/define T23_AE_ZONE_PLANE_ROW	16u/
+tisp_ae0_get_statistics	s/t23_ae_zone_field(zone, 21, 21)/t23_ae_zone_field(zone, 21, 20)/
+tisp_ae0_get_statistics	s/t23_ae_zone_field(zone, 42, 21)/t23_ae_zone_field(zone, 42, 22)/
+tisp_ae0_get_statistics	s/t23_ae_zone_field(zone, 63, 13)/t23_ae_zone_field(zone, 64, 13)/
+tisp_ae0_get_statistics	s/out\[5 \* T23_AE_ZONE_PLANE\] = t23_ae_zone_field(zone, 76, 13)/out[3 * T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 76, 13)/
+tisp_ae0_get_statistics	s/t23_ae_zone_field(zone, 89, 21)/t23_ae_zone_field(zone, 88, 21)/
+tisp_ae0_get_statistics	s/out\[0\] = t23_ae_zone_field(zone, 0, 21)/out[0] = t23_ae_zone_field(zone, 0, 20)/

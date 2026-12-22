@@ -110,6 +110,13 @@ static void state(int n)	/* = oracle state(); works on the live objects, the inp
 		memset(heap0, 0, 0x800);
 		memset(W(oem_IspAeStatic) + 0x546, 0, 0x800);
 	}
+#elif defined(FN_tisp_ae0_get_statistics)
+	heap_len[0] = 0x1000; nheap = 1;
+	for (i = 0; i < 0x400; i++) heap0[i] = word();
+	arg[0] = (uint32_t)HEAP; arg[1] = 0xf001f001u;
+	if (n % 4 == 0) {
+		arg[1] = (nx() % 16) << 28; arg[1] |= (nx() % 16) << 12; arg[1] |= rnd() & 0x0fff0fffu;
+	}
 #endif
 }
 #define CAT_(a, b) a##b

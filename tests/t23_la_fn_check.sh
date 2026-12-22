@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")"
 SRC=../driver/t23/tx_isp_t23_ae_oem.inc
-FNS="tiziano_ae_init_exp_th tisp_ae0_ctrls_update tisp_ae0_get_hist"
+FNS="tiziano_ae_init_exp_th tisp_ae0_ctrls_update tisp_ae0_get_hist tisp_ae0_get_statistics"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 check() {	# check SRC FN
 	python3 - "$1" "$T" "$2" <<'PY'
@@ -26,7 +26,8 @@ def cut(start, name):		# from the start text to the end of the function LA_<name
     d = s.index(start); e = s.index('\nLA_%s(uint32_t ' % name, d)
     return s[d:s.index('\n}\n', e) + 3]
 START = {'tiziano_ae_init_exp_th': '/*\n * Exposure limit words:', 'tisp_ae0_ctrls_update': '/* ae_show_info words',
-         'tisp_ae0_get_hist': '/* IspAeStatic words: the two 256-bin'}
+         'tisp_ae0_get_hist': '/* IspAeStatic words: the two 256-bin',
+         'tisp_ae0_get_statistics': '/*\n * OEM tisp_ae0_get_statistics (vendor'}
 c = "".join(l + "\n" for l in s.split("\n") if l.startswith("#define T23_AE_WORDS(") or l.startswith("#define T23_AE_VA("))
 if fn == 'tisp_ae0_ctrls_update': c += cut(START['tiziano_ae_init_exp_th'], 'tiziano_ae_init_exp_th').split('/*\n * OEM tiziano_ae_init_exp_th')[0]
 c += cut(START[fn], fn)

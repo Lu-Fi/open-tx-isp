@@ -2682,79 +2682,50 @@ L_4afd4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LA_tisp_ae0_get_statistics(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_ae0_get_statistics (vendor tx-isp-t23.ko 0x44828, 244 bytes), rewritten from the vendor code
+ * (openimp #539, oracle-proven, not bit-exact).  Unpacks the AE zone statistics page of the hardware into the
+ * six zone planes at the start of IspAeStatic.  geometry: zone columns in bits 28..31, zone rows in bits 12..15
+ * (the caller passes 15 x 15).  The hardware gives 128 bits per zone; the planes are 15 x 15 words, one after
+ * the other, whatever the geometry.  Field (first bit, bits) -> plane: (0, 21) -> 0, (21, 21) -> 1,
+ * (42, 21) -> 2, (89, 21) -> 3, (63, 13) -> 4, (76, 13) -> 5.
+ */
+#define T23_AE_ZONE_PLANE_ROW	15u	/* plane words per zone row */
+#define T23_AE_ZONE_PLANE	225u	/* words per plane */
+
+/* bits [pos, pos + len) of the 128-bit zone record w[0..3] (len <= 21, pos + len <= 128, pos % 32 != 0 or len < 32) */
+static inline uint32_t t23_ae_zone_field(const uint32_t *w, unsigned int pos, unsigned int len)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_t6 = (uint32_t)(r_a1 >> 28);
-	r_t2 = (uint32_t)(0x19020000u);
-	r_a1 = (uint32_t)(r_a1 & 0xf000);
-	r_t3 = (uint32_t)(0x1f0000u);
-	r_t4 = (uint32_t)(0x7fff0000u);
-	r_t5 = (uint32_t)(0x1ff0000u);
-	r_a1 = (uint32_t)(r_a1 >> 12);
-	r_t7 = (uint32_t)(r_t6 << 4);
-	r_t0 = (uint32_t)(0u | 0u);
-	r_t8 = (uint32_t)(0u + (uint32_t)60);
-	r_t2 = (uint32_t)(LIFT_XLATE(r_t2 + (uint32_t)-20536));
-	r_t3 = (uint32_t)(r_t3 | 0xffff);
-	r_t4 = (uint32_t)(r_t4 | 0xfc00);
-	r_t5 = (uint32_t)(r_t5 | 0xf000);
-L_44860:
-	{ int c_ = (r_t0 == r_a1);
-	r_v0 = (uint32_t)(r_t0 * r_t8);
-	if (c_) goto L_44914; }
-	r_t1 = (uint32_t)(0u | 0u);
-	r_v1 = (uint32_t)(r_v0 + r_t2);
-	r_v0 = (uint32_t)(r_a0 | 0u);
-L_44874:
-	{ int c_ = (r_t1 == r_t6);
-	r_t1 = (uint32_t)(r_t1 + (uint32_t)1);
-	if (c_) goto L_44908; }
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_a2 = (uint32_t)(r_a2 & r_t3);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)0) = r_a2;
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4));
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)4);
-	r_a2 = (uint32_t)(r_a2 & 0x3ff);
-	r_a3 = (uint32_t)(r_a2 << 11);
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)16);
-	r_a2 = (uint32_t)(r_a2 >> 21);
-	r_a2 = (uint32_t)(r_a3 | r_a2);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)896) = r_a2;
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)-12));
-	r_a2 = (uint32_t)(r_a2 & r_t4);
-	r_a2 = (uint32_t)(r_a2 >> 10);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)1796) = r_a2;
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)-8));
-	r_a2 = (uint32_t)(r_a2 & 0xfff);
-	r_a3 = (uint32_t)(r_a2 << 1);
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)-12));
-	r_a2 = (uint32_t)(r_a2 >> 31);
-	r_a2 = (uint32_t)(r_a3 | r_a2);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)3596) = r_a2;
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)-8));
-	r_a2 = (uint32_t)(r_a2 & r_t5);
-	r_a2 = (uint32_t)(r_a2 >> 12);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)4496) = r_a2;
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)-4));
-	r_a2 = (uint32_t)(r_a2 & 0x3fff);
-	r_a3 = (uint32_t)(r_a2 << 7);
-	r_a2 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)-8));
-	r_a2 = (uint32_t)(r_a2 >> 25);
-	r_a2 = (uint32_t)(r_a3 | r_a2);
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)2696) = r_a2;
-	goto L_44874;
-L_44908:
-	r_t0 = (uint32_t)(r_t0 + (uint32_t)1);
-	r_a0 = (uint32_t)(r_a0 + r_t7);
-	goto L_44860;
-L_44914:
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint64_t two = w[pos / 32] | (uint64_t)w[pos / 32 + 1] << 32;
+
+	return (uint32_t)(two >> (pos % 32)) & ((1u << len) - 1u);
+}
+
+static noinline uint64_t
+LA_tisp_ae0_get_statistics(uint32_t page_va, uint32_t geometry, uint32_t unused2, uint32_t unused3, uint32_t unused_csp)
+{
+	const uint32_t *zone = (const uint32_t *)(uintptr_t)page_va;
+	uint32_t *const plane = T23_AE_WORDS(oem_IspAeStatic);
+	const uint32_t cols = geometry >> 28;
+	const uint32_t rows = (geometry & 0xf000u) >> 12;
+	uint32_t row, col;
+
+	(void)unused2; (void)unused3; (void)unused_csp;
+
+	for (row = 0; row < rows; row++) {
+		for (col = 0; col < cols; col++, zone += 4) {
+			uint32_t *out = plane + row * T23_AE_ZONE_PLANE_ROW + col;
+
+			out[0] = t23_ae_zone_field(zone, 0, 21);
+			out[T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 21, 21);
+			out[2 * T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 42, 21);
+			out[4 * T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 63, 13);
+			out[5 * T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 76, 13);
+			out[3 * T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 89, 21);
+		}
+	}
+	/* void in the stock code: the lift returned leftover registers, no caller reads them */
+	return 0;
 }
 
 /* IspAeStatic words: the two 256-bin luma histograms (AE0 / AE1), 21-bit counts */

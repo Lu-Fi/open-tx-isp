@@ -27,6 +27,7 @@ FUNCS = {
     "tisp_ae0_ctrls_update": (0x47f50, 0x1ec, (), "ctrls", 0),
     "tiziano_ae_init_exp_th": (0x499bc, 0x298, (), "exp_th", 1),
     "tisp_ae0_get_hist": (0x44af0, 0x338, ("buf", "f1", "f2"), "hist", 1),
+    "tisp_ae0_get_statistics": (0x44828, 244, ("buf", "geom"), "stats", 1),
 }
 # module callees replaced on both sides unless --native (the host guard has the same stand-ins): logged with their
 # real arguments, result = a fixed function of them.  ours: LA_<name>, 64-bit stack argument behind the 5th argument.
@@ -134,6 +135,9 @@ def state(n, img):
         if n % 8 == 5:                                             # empty histogram: all five zone sums are 0
             bufs[0] = [0] * 0x200
             for i in range(0x200): img["IspAeStatic"][0x546 + i] = 0
+    elif RULE == "stats":                                          # one statistics page; geom: columns << 28 | rows << 12
+        bufs.append([word() for _ in range(0x400)]); arg["buf"] = 0
+        arg["geom"] = 0xf001f001 if n % 4 else (nx() % 16) << 28 | (nx() % 16) << 12 | rnd() & 0x0fff0fff
     return ptr, bufs, arg
 def txt(st):        # canonical result text (= host harness): call log, written object words, heap words, v0
     out, hp, log, v0 = st
