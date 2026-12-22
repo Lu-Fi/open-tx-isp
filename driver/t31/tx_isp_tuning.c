@@ -31538,6 +31538,10 @@ int tisp_s_Gamma(void *gamma_data)
     }
 
     tx_isp_gamma_plus_fix(&gamma_plus_st);	/* #1163: a user curve stops the EV law (T41 fixed curve) */
+    /* Stock copies the curve into the active bank first (tparams + 0x13a04
+     * = active + 0x2844, 0x6334c), so a later refresh keeps it (#539). */
+    if (tparams_active)
+        memcpy((uint8_t *)tparams_active + 0x2844, gamma_data, gamma_size);
     tisp_gamma_param_array_set(0x3c, gamma_data, &gamma_size);
 
     if (tparams_day)
@@ -32580,8 +32584,9 @@ int tisp_ae_algo_deinit(void)
 /* OEM EXACT: tisp_ae_g_comp (0x54c78) */
 int tisp_ae_g_comp(uint32_t *out)
 {
-    *out = ae_comp_x & 0xff;
-    return *out;
+    /* Stock (0x54cc8) stores one byte and returns the whole word. */
+    *(uint8_t *)out = (uint8_t)ae_comp_x;
+    return ae_comp_x;
 }
 /* OEM EXACT: tisp_ae_g_min (0x512a8) */
 int tisp_ae_g_min(uint32_t *out)
@@ -32655,7 +32660,12 @@ static void tisp_ae_trig(void)
 int tisp_s_aezone_weight(uint32_t *weights)
 {
     int sz = 0x384;
-    memcpy(_ae_zone_weight.data, weights, 0x384);
+
+    /* Like stock (0x635bc): active bank (tparams + 0x11508 = active +
+     * 0x348), day and night banks, then tisp_ae_param_array_set(0x10)
+     * fills _ae_zone_weight itself (#1781). */
+    if (tparams_active)
+        memcpy((uint8_t *)tparams_active + 0x348, weights, sz);
     if (tparams_day)
         memcpy((uint8_t *)tparams_day + 0x348, weights, sz);
     if (tparams_night)
@@ -32675,6 +32685,12 @@ int tisp_s_aeroi_weight(uint32_t *roi)
     for (i = 0; i < 225; i++)
         inv[i] = 8 - roi[i];
 
+    /* Stock writes the active bank first (tparams + 0x11c10 / 0x1188c =
+     * active + 0xa50 / 0x6cc, 0x6348c / 0x634a4), then day and night (#539). */
+    if (tparams_active) {
+        memcpy((uint8_t *)tparams_active + 0xa50, roi, sz);
+        memcpy((uint8_t *)tparams_active + 0x6cc, inv, sz);
+    }
     if (tparams_day) {
         memcpy((uint8_t *)tparams_day + 0xa50, roi, sz);
         memcpy((uint8_t *)tparams_day + 0x6cc, inv, sz);
