@@ -7,7 +7,9 @@ addiu v1,a0,-1074; sltiu a1,v1,21): `(param_id - BASE) >= N` on a signed
 int lets ids below BASE index the tables with a negative offset.
 #1204: T21 tparams built-in defaults 0x4000..0x663f + the 153 relocated
 directory pointers per object, as in the vendor .data (tx-isp-t21.ko md5
-61a560d5...); digests recorded from the vendor by gen1204.py.
+61a560d5...); digests recorded from the vendor by gen1204.py.  Since
+#1769 the pointers come from t21_tparams_link_directory() (modelled here;
+all 3 x 409 pointers: t21_relocdata_539_check).
 --mutate: re-run each check on a mutated copy and require a failure.
 """
 import hashlib, re, sys, os
@@ -17,6 +19,11 @@ T31 = os.path.join(D, 't31', 'tx_isp_tuning.c')
 T21 = os.path.join(D, 't21', 'tx_isp_t21_recovered.c')
 MID_SHA = '02d8175aa904db877c6e5eee66cb47a7a0e5bde470e7ee70c954363d5591586a'
 PATCH_SHA = 'aadeb718ff70244b2427abfea0bc419c697f0b02939aabc7605f8eb2c5ce991c'
+
+LINK_LINES = ('#define T21_TP_DIR_ENTRIES\t409\n', '\tsize_t table = T21_TP_DIR_ENTRIES * sizeof(*dir);\n',
+              '\tfor (i = 0; i < T21_TP_DIR_ENTRIES; i++) {\n\t\tdir[i].data = obj + table;\n\t\ttable += dir[i].words * sizeof(u32);\n\t}\n',
+              '\tu32 words;\t\t/* table length in 32-bit words */\n\tconst void *data;',
+              '    t21_tparams_link_directory(tparams);\n    t21_tparams_link_directory(tparams_day);\n    t21_tparams_link_directory(tparams_night);\n')
 
 SIGNED = re.compile(r'\bif \(\(?param_id - (?:0x[0-9a-fA-F]+|\d+)\)? *(?:>=|<) ')
 
@@ -35,11 +42,16 @@ def mid_digest(t21):
     b = bytes(int(x, 16) for x in re.findall(r'0x([0-9a-fA-F]{2})\b', m.group(1)))
     if len(b) != 0x6640:
         return None, None
+    # the directory pointers are set by t21_tparams_link_directory(): entry i -> 0x6640 + 4 * words before it
+    if any(l not in t21 for l in LINK_LINES):
+        return hashlib.sha256(b[0x4000:]).hexdigest(), None
     pat = []
     for n in ('tparams', 'tparams_day', 'tparams_night'):
-        for o, a in re.findall(r'T21_TP_FIXUP\(%s, (0x[0-9a-f]+), (0x[0-9a-f]+)\);' % n, t21):
-            if int(o, 16) >= 0x4000:
-                pat.append('%s+%s=%s' % (n, o, a))
+        table = 0x6640
+        for i in range(409):
+            if i * 0x40 + 0x3c >= 0x4000:
+                pat.append('%s+%s=%s' % (n, hex(i * 0x40 + 0x3c), hex(table)))
+            table += 4 * int.from_bytes(b[i * 0x40 + 0x38:i * 0x40 + 0x3c], 'little')
     return hashlib.sha256(b[0x4000:]).hexdigest(), hashlib.sha256('\n'.join(pat).encode()).hexdigest()
 
 
@@ -69,7 +81,8 @@ def main():
             ('1201', lambda: check_1201(t31.replace('(u32)(param_id - 0x432) >= 0x15', '(param_id - 0x432) >= 0x15', 1), t21)[0]),
             ('1201-dispatch', lambda: check_1201(t31.replace('if ((u32)(param_id - 0x3ff) < 0x33)', 'if (param_id - 0x3ff < 0x33)', 1), t21)[0]),
             ('1204-byte', lambda: check_1204(flip_mid_byte(t21))[0]),
-            ('1204-patch', lambda: check_1204(t21.replace('T21_TP_FIXUP(tparams_day, 0x403c,', 'T21_TP_FIXUP(tparams_day, 0x4040,', 1))[0]),
+            ('1204-patch', lambda: check_1204(t21.replace('table += dir[i].words * sizeof(u32);', 'table += dir[i].words * sizeof(u16);', 1))[0]),
+            ('1204-link', lambda: check_1204(t21.replace('    t21_tparams_link_directory(tparams_day);\n', '', 1))[0]),
         ]
         for n, f in muts:
             if f():
