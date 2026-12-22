@@ -11306,10 +11306,22 @@ int32_t isp_csi_show(uintptr_t seq_addr)
     return n + m->count;
 }
 
+/* What csi_core_ops_init needs of the CSI device (424 bytes). */
+struct t41_csi_init_view {
+    uint8_t reserved_000[0xe8];
+    uint32_t *regs;                 /* +0xe8: CSI host registers */
+    uint8_t reserved_0ec[0x174 - 0xec];
+    uint32_t vc_state[3];           /* +0x174: per VIN, 2 = initialised, 3 = ready to stream */
+    uint8_t reserved_180[0x188 - 0x180];
+    uint8_t lock[0x19c - 0x188];    /* +0x188: spinlock */
+    uint32_t users;                 /* +0x19c */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000073f4 origin=fragment_seed original=csi_core_ops_init */
 int32_t csi_core_ops_init(uintptr_t csi_addr, uintptr_t init_addr)
 {
     char *csi = (char *)csi_addr;
+    struct t41_csi_init_view *view = (void *)csi_addr;
     const uint32_t *init = (const uint32_t *)init_addr;
     unsigned long flags = 0;
     uint32_t vinum;
@@ -11325,7 +11337,7 @@ int32_t csi_core_ops_init(uintptr_t csi_addr, uintptr_t init_addr)
 
     /*
      * Reload heap overwrite (decoy run 2026-10-12): the per-VIN state is
-     * csi + 0x178 + vinum * 4 in a 424-byte kmalloc-512 object, and the
+     * csi + 0x174 + vinum * 4 in a 424-byte kmalloc-512 object, and the
      * recovered body indexed it with init[1] unchecked.  One caller passes
      * an argument whose word 1 is 276, so "state = 3" at stream start and
      * "state = 2" at release landed at csi + 0x5c4, inside the kmalloc-512
@@ -11348,20 +11360,20 @@ int32_t csi_core_ops_init(uintptr_t csi_addr, uintptr_t init_addr)
         return 0;
     }
 
-    __private_spin_lock_irqsave((uint32_t)(uintptr_t)(csi + 392),
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)view->lock,
                                 (uintptr_t)&flags);
     if (init[0]) {
-        *(uint32_t *)(csi + ((vinum + 92) << 2) + 4) = 3;
-    } else if (*(uint32_t *)(csi + 412)) {
-        char *regs = *(char **)(csi + 232);
+        view->vc_state[vinum] = 3;
+    } else if (view->users) {
+        uint32_t *regs = view->regs;
 
-        *(uint32_t *)(regs + 8) = 0;
-        *(uint32_t *)(regs + 12) = 0;
-        *(uint32_t *)(regs + 16) = 0;
-        *(uint32_t *)(csi + ((vinum + 92) << 2) + 4) = 2;
-        *(uint32_t *)(csi + 412) -= 1;
+        regs[2] = 0;    /* +0x08, +0x0c, +0x10: PHY shutdown, D-PHY reset, CSI-2 reset asserted */
+        regs[3] = 0;
+        regs[4] = 0;
+        view->vc_state[vinum] = 2;
+        view->users -= 1;
     }
-    private_spin_unlock_irqrestore(csi + 392, flags);
+    private_spin_unlock_irqrestore(view->lock, flags);
     return 0;
 }
 
@@ -20983,12 +20995,12 @@ static int32_t t41_safe_awb_interrupt(uint32_t channel)
     t41_awb_irq_count = (t41_awb_irq_count & 0x7fffffffU) + 1U;
     if (!zones || !red || !green || !blue ||
         zones < t41_awb_min_zones || pixels < t41_awb_min_pixels)
-        goto trace;
+        goto out_trace;
     if (t41_awb_irq_count <= t41_awb_warmup_irqs)
-        goto trace;
+        goto out_trace;
     if (t41_awb_update_irqs > 1U &&
         t41_awb_irq_count % t41_awb_update_irqs)
-        goto trace;
+        goto out_trace;
 
     /*
      * The packed AWB statistic is taken before WB multiplication.  Its
@@ -21020,7 +21032,7 @@ static int32_t t41_safe_awb_interrupt(uint32_t channel)
         if (t41_awb_outlier_count < 32U) {
             t41_awb_reject_count =
                 (t41_awb_reject_count & 0x7fffffffU) + 1U;
-            goto trace;
+            goto out_trace;
         }
     }
     t41_awb_last_raw_r_q10 = raw_r;
@@ -21043,7 +21055,7 @@ static int32_t t41_safe_awb_interrupt(uint32_t channel)
     t41_awb_update_count =
         (t41_awb_update_count & 0x7fffffffU) + 1U;
 
-trace:
+out_trace:
     if (t41_awb_irq_count <= 12U ||
         !(t41_awb_irq_count & (t41_awb_irq_count - 1U)))
         t41_note(
@@ -22657,6 +22669,7 @@ static int t41_ioctl_video_link_destroy(uintptr_t file, uint32_t user_arg)
     return tx_isp_video_link_destroy_isra_3(miscdev - 12, link);
 }
 
+#define T41_GRAPH_LINK_DONE_OFFSET 0x124	/* five words: link set n is configured */
 static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
 {
     uintptr_t records;
@@ -22667,7 +22680,7 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
     if (!t41_kernel_data_ptr((void *)graph) || link >= 5)
         return -EINVAL;
 
-    configured = (uint32_t *)(graph + 0x124 + link * sizeof(uint32_t));
+    configured = (uint32_t *)(graph + T41_GRAPH_LINK_DONE_OFFSET + link * sizeof(uint32_t));
     if (*configured)
         return 0;
 
@@ -22707,16 +22720,16 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
         }
         t41_note(
                "t41: video-link pads link=%u item=%u source=%p state=%u self=%p remote=%p rlink=%p oldflags=%#x sink=%p state=%u self=%p remote=%p rlink=%p oldflags=%#x\n",
-               link, i, (void *)source, *(uint8_t *)(source + 7),
-               (void *)(uintptr_t)*(uint32_t *)(source + 8),
-               (void *)(uintptr_t)*(uint32_t *)(source + 12),
-               (void *)(uintptr_t)*(uint32_t *)(source + 16),
-               *(uint32_t *)(source + 20), (void *)sink,
-               *(uint8_t *)(sink + 7),
-               (void *)(uintptr_t)*(uint32_t *)(sink + 8),
-               (void *)(uintptr_t)*(uint32_t *)(sink + 12),
-               (void *)(uintptr_t)*(uint32_t *)(sink + 16),
-               *(uint32_t *)(sink + 20));
+               link, i, (void *)source, *(uint8_t *)(source + TX_ISP_ABI_PAD_STATE_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(source + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_SOURCE_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(source + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_SINK_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(source + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_REVERSE_OFFSET),
+               *(uint32_t *)(source + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_FLAG_OFFSET), (void *)sink,
+               *(uint8_t *)(sink + TX_ISP_ABI_PAD_STATE_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(sink + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_SOURCE_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(sink + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_SINK_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(sink + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_REVERSE_OFFSET),
+               *(uint32_t *)(sink + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_FLAG_OFFSET));
         if (t41_video_link_dry_run > 0)
             continue;
         link_status = tx_isp_subdev_validate_link(
@@ -22756,10 +22769,10 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
         t41_note(
                "t41: video-link connected link=%u item=%u source=%p sink=%p flags=%#x source-remote=%p source-event=%p sink-remote=%p sink-event=%p\n",
                link, i, (void *)source, (void *)sink, flags,
-               (void *)(uintptr_t)*(uint32_t *)(source + 12),
-               (void *)(uintptr_t)*(uint32_t *)(source + 28),
-               (void *)(uintptr_t)*(uint32_t *)(sink + 12),
-               (void *)(uintptr_t)*(uint32_t *)(sink + 28));
+               (void *)(uintptr_t)*(uint32_t *)(source + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_SINK_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(source + TX_ISP_ABI_PAD_EVENT_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(sink + TX_ISP_ABI_PAD_LINK_OFFSET + TX_ISP_ABI_LINK_SINK_OFFSET),
+               (void *)(uintptr_t)*(uint32_t *)(sink + TX_ISP_ABI_PAD_EVENT_OFFSET));
     }
 
     if (t41_video_link_dry_run <= 0)

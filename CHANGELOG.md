@@ -457,6 +457,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   Guard `t41_probe_1740_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (misc_register
   does not fail on a healthy camera); the normal probe path is unchanged.
 
+## 2026-12-22: T41 de-lift: CSI init view, link graph trace names, AWB interrupt exit label (openimp #539)
+- `csi_core_ops_init` uses a typed view of the CSI device (registers, per-VIN state, lock, user count; the comment said +0x178 for the state array, it is +0x174), `t41_setup_video_link_graph` reads the pad words of its trace lines through the `TX_ISP_ABI_PAD_*` / `TX_ISP_ABI_LINK_*` names, the common exit label of `t41_safe_awb_interrupt` is `out_trace`. Names only: every section of `tx_isp_t41_recovered.o` is identical to the build before. Not device-tested (no code change).
+
 ## 2026-12-22: T41 de-lift: remove functions, clock ops and two proc handlers typed (openimp #539)
 - `tx_isp_vic_remove`, `tx_isp_csi_remove`, `tx_isp_ivdc_remove`, `tx_isp_remove`, `tx_isp_core_remove`, `ispcore_clks_ops`, `isp_framesource_show` and `t41_isp_save_cmd_set` read their objects through small typed views instead of raw offsets (`isp_framesource_show` with build-time layout checks); `t41dfg_count_weight35abc` writes its rounding terms as such. Names only: every section of `tx_isp_t41_recovered.o` is identical to the build before. `check_t41_procfs_1103` accepts the layout check as proof of the 820-byte channel stride. Not device-tested (no code change).
 
