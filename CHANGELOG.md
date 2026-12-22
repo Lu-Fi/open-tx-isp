@@ -438,6 +438,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `v[6]..v[10]`; the register-like local `t7` is `half`. No behaviour change: layout-pinned compare of the T41 unit all
   SAME, `tx_isp_t41_bcsh_test` green.
 
+## 2026-12-22: T41 AF/BCSH/CCM/CDNS/MDNS/SDNS/YDNS/YSP register their PM hooks like stock (openimp #1568)
+- Stock tisp_<b>_init tails store get_regsize / suspend / resume in tpm_cb (bytes: mdns 144, af 156, ydns 168,
+  cdns 180, sdns 192, ysp 204, bcsh 216, ccm 240); ours stored none, so suspend/resume skipped these blocks.
+  New readable get_regsize for all eight (stock counts 72/29/8/20/173/102/19/100) and suspend for ccm, cdns,
+  mdns, sdns, ysp (stock register ranges); resumes rewritten readable: af 0x1a000, ccm 0xb000, cdns 0x1c004,
+  sdns 0x14054, ysp 0x13080 = 1; ydns now writes its trigger ((ch + 256) << 8) + 4 like stock (the lifted hook
+  was empty); mdns writes ((ch + 30) << 11) + 8 directly (stock unguarded tisp_mdns_start). AF registers only
+  when the block runs (t41_af start path: its resume re-enables AF). Stock quirk kept: ysp counts 100 registers
+  but saves 99, so the list ends with one zero pair (stock prints the size mismatch too).
+  Proof: `t41_pm_hooks_1568_check` (27 hook oracles vs stock, 0 mismatches; 4 binary + 8 source mutants killed);
+  `t41_deinit_1456_check` still vendor-equal.
+
 ## 2026-12-22: T41 CLM registers its PM hooks like stock (openimp #1568)
 - Stock `tisp_clm_init` (tx-isp-t41.ko 0x65134..0x6515c) stores get_regsize / suspend / resume in tpm_cb entry 19
   (bytes 228..236); ours registered none, so `tisp_suspend_all` / `tisp_resume_all` skipped the CLM block (10
