@@ -22,7 +22,7 @@ def line(start):
 open(sys.argv[2], 'w').write('\n'.join([
     line('static const uint8_t oem_rodata['),
     cut('static __always_inline uint32_t t21_lift_call5('),
-    cut('static uint64_t L_tisp_math_exp2(uint32_t r_a0'),
+    cut('static uint64_t L_tisp_math_exp2(uint32_t x, uint32_t q_in'),
     cut('static uint64_t L_fix_point_div_32(uint32_t q, uint32_t a'),
     cut('static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult2_32('),
     cut('/* Q-format helpers of the stock math library (lifted), q = fraction bits. */', 'static noinline uint64_t L_subsection_map('),
