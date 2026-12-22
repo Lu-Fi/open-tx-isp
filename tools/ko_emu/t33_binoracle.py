@@ -35,7 +35,7 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   CALLS NAME[|ALT][:NARGS][@ARG:LEN]..[=RET] ...  (line; NAME|ALT: the vendor traps NAME, ours ALT, recorded as NAME:
                                 a wrapper one side inlines; LEN may be aN = argument register N; =alloc: a fresh zeroed heap block of $a0 bytes, compared after the call) functions the code under test calls (vendor: a function of the module or a kernel
                                 import; ours: an `extern` declaration in the wrapper with the SAME name): neither side runs
-                                them, every call is recorded as (name, first NARGS of $a0..$a3; default 4) and returns RET (default 0; R1,R2,.. cycles through the values, by case number and call index, identical on both sides; =~R1,R2,.. holds one value per case, =^R1,R2,.. one per case and first argument (a register): polls that time out; =+R1,R2,.. R1 for the first call of NAME in a case, then R2,.. cycling: failures only after a first success); @ARG:LEN (repeatable) records the LEN bytes argument ARG points to instead of the pointer value (@ARG:LEN:sOFF,..: the LE u32 at each byte OFF is a string pointer, recorded as the string: descriptors that name a subdevice; @ARG:LEN:wOFF,..: only the LE u32 at these byte offsets: blocks partly uninitialised in the vendor code); the call
+                                them, every call is recorded as (name, first NARGS of $a0..$a3; default 4) and returns RET (default 0; R1,R2,.. cycles through the values, by case number and call index, identical on both sides; =~R1,R2,.. holds one value per case, =^R1,R2,.. one per case and first argument (a register): polls that time out; =+R1,R2,.. R1 for the first call of NAME in a case, then R2,.. cycling: failures only after a first success); @ARG:LEN (repeatable) records the LEN bytes argument ARG points to instead of the pointer value (@ARG:LEN:sOFF,..: the LE u32 at each byte OFF is a string pointer, recorded as the string: descriptors that name a subdevice; @ARG:LEN:wOFF,..: only the LE u32 at these byte offsets: blocks partly uninitialised in the vendor code; @ARG:LEN:z: a C string up to its NUL); the call
                                 sequences are compared like the buffers.  Use it for callees that are ported elsewhere
                                 or need hardware (register access, rcfg trigger, printk).
         nest:N:OFF=[SPEC]:OFF=V1,V2..   pointer chains (OFF=V..: word values as in st): N random bytes whose LE u32 at each OFF points at the block SPEC
@@ -208,6 +208,8 @@ def _lenof(e, ln):
 def _deref(d):
     """CALLS @ARG:LEN[:sOFF,..]: (arg, len, string-pointer offsets)"""
     q = d.split(':')
+    if len(q) > 2 and q[2] == 'z':     # @ARG:LEN:z: a C string, compared up to its NUL (rodata after it differs)
+        return (int(q[0], 0), _len(q[1]), [], 'z')
     if len(q) > 2 and q[2][:1] == 'w':
         return (int(q[0], 0), _len(q[1]), [], [int(o, 0) for o in q[2][1:].split(',')])
     return (int(q[0], 0), _len(q[1]), [int(o, 0) for o in q[2][1:].split(',')] if len(q) > 2 and q[2][:1] == 's' else [])
@@ -217,6 +219,8 @@ def _derefrec(e, p, x):
     """the LEN bytes at p; with sOFF the LE u32 at each OFF is a string pointer, recorded as its string"""
     _, ln, so = x[:3]; ln = _lenof(e, ln)
     b = bytes(e.read(p, ln))
+    if len(x) > 3 and x[3] == 'z':
+        return b.split(b'\0', 1)[0].hex()
     if len(x) > 3:                  # wOFF,..: only these LE u32 (the rest is uninitialised in the vendor code)
         return ' '.join(b[o:o + 4].hex() for o in x[3])
     if not so:
