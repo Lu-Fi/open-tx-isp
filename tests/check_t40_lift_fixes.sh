@@ -142,7 +142,7 @@ echo "check_t40_lift_fixes: ok (#1116 printf args, ISR dl print, #1122 slake 0x2
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
-for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, v1); }/, 2689, \1, 2689); }/' \
+for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, \*mbus_code);/, 2689, \1, 2689);/' \
 	 's/a3 = (uint32_t \*)((isr_r1 >> 8) \& 0xf);/a3 = a3;/' \
 	 's/(36, r24 \& (-2));/(36, (uintptr_t)a2 \& (-2));/' \
 	 's/        second = 2;/        second = 1;/' \
