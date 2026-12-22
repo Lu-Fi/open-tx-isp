@@ -32597,6 +32597,48 @@ struct t23_irq_regs_owner {
     u32 regs;                                 /* 0xb8: ioremap address */
 };
 
+/*
+ * openimp #1705: frame/error counters of stock isp_vic_interrupt_service_routine
+ * (tx-isp-t23.ko 0x3124) for the live VIC path; read by isp-w02 (isp_vic_frd_show
+ * 0x1074).  Same bit -> counter map and vic_start_ok gate as the stock ISR above.
+ */
+static void t23_vic_irq_count(unsigned char *sd, u32 pending, u32 pending2)
+{
+    struct t23_vic_irq_device *vic =
+        ((struct t23_vic_irq_subdev *)sd)->vic;
+
+    if ((uintptr_t)vic - 1 >= 0xfffff000UL || vic_start_ok == 0)
+        return;
+    if (pending & 0x1U)
+        vic->frame_count += 1;
+    if (pending & 0x200U)
+        data_a8f6c += 1;
+    if (pending & 0x400U)
+        vic_err += 1;
+    if (pending & 0x4000U)
+        data_a8f44 += 1;
+    if (pending & 0x40000U)
+        data_a8f48 += 1;
+    if (pending & 0x80000U)
+        data_a8f4c += 1;
+    if (pending & 0x100000U)
+        data_a8f50 += 1;
+    if (pending & 0x200000U)
+        data_a8f54 += 1;
+    if (pending & 0x400000U)
+        data_a8f58 += 1;
+    if (pending & 0x800000U)
+        data_a8f5c += 1;
+    if (pending & 0x1000000U)
+        data_a8f60 += 1;
+    if (pending & 0x10000000U)
+        data_a8f64 += 1;
+    /* hor ch1-3, ver ch1-3, mipi hcomp ch1-3, mipi vcomp ch1-3 */
+    data_a8f70 += hweight32(pending & 0xee03b800U);
+    if (pending2 & 0x8U)
+        data_a8f68 += 1;
+}
+
 static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
 {
     unsigned char *sd;
@@ -32637,6 +32679,7 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
             return regtrace_t23_irq_none("VIC", irq);
 
         regtrace_t23_vic_irq_count++;
+        t23_vic_irq_count(sd, pending0, pending1);
         if (regtrace_t23_log_irq_count(regtrace_t23_vic_irq_count))
             printk(KERN_INFO
                    "t23: VIC irq=%d count=%u status=0x%x/0x%x pending=0x%x/0x%x mask=0x%x/0x%x\n",

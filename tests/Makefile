@@ -238,6 +238,7 @@ t23_param_own_check:
 	sh ./check_t23_ivdc_ring.sh ../driver/t23
 	sh ./check_t23_ivdc_proc.sh ../driver/t23
 	sh ./check_t23_vic_frd_1553.sh ../driver/t23
+	sh ./check_t23_vic_irq_count_1705.sh ../driver/t23
 	sh ./check_t23_ae_fs_expo.sh ../driver/t23
 	sh ./check_t31_ae_fs_expo.sh ../driver/t31
 	sh ./check_t31_ae_it_pin.sh ../driver/t31
