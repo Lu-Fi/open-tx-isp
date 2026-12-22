@@ -26646,14 +26646,48 @@ void* tiziano_reserve_reg_write(uint32_t write_enabled, uintptr_t block_addr,
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fe90 origin=fragment_seed original=tiziano_load_parameters */
 
+/* the tuning bin manager behind m_bin, 76 bytes (stock TISPParamManage) */
+struct t41_bin_manager {
+    char version[8];	/* "1.00": bin format the driver accepts */
+    char soc[8];	/* "t41" */
+    uint8_t pad_10[48];
+    unsigned char *payload;	/* +64: the whole file */
+    uint32_t size;	/* +68: file size */
+    unsigned char *day_params;	/* +72: payload + header */
+};
+
+/* header of a tuning bin file, 64 bytes; the day block follows */
+struct t41_bin_header {
+    char version[8];
+    char soc[8];
+    uint8_t dnw[4];	/* +16: reserve-register switches (byte 0 day, byte 2 night) */
+    uint8_t pad_14[28];
+    uint32_t declared_size;	/* +48: bytes after the header that the CRC covers */
+    uint32_t night_offset;	/* +52: night block, from the day block */
+    uint32_t pad_38;
+    uint32_t crc;	/* +60 */
+};
+
+/* per-channel bin info behind tsbin[channel] */
+struct t41_sensor_bin_info {
+    char version[8];
+    char path[72];	/* +8 */
+    char cversion[68];	/* +80: "[CVersion]" text of the night block */
+};
+
+#define T41_BIN_RESERVE_REGS      0x1ee40	/* in a day / night block: 8 {address, value} pairs at +0x180, count at +0x1c0 */
+#define T41_BIN_RESERVE_REGS_SIZE 452
+#define T41_BIN_CVERSION          0x1efc0	/* in the night block: version text */
+
 int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
 {
-    unsigned char *manager;
+    struct t41_bin_manager *manager;
+    const struct t41_bin_header *header;
+    struct t41_sensor_bin_info *sensor_info;
     unsigned char *payload;
     unsigned char *day_params;
     unsigned char *night_params;
     unsigned char *payload_end;
-    unsigned char *sensor_info;
     const char *requested_path;
     struct file *filp;
     loff_t file_size;
@@ -26678,20 +26712,20 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
     if (!requested_path[0] || strnlen(requested_path, sizeof(path)) >= sizeof(path))
         return -ENAMETOOLONG;
 
-    manager = (unsigned char *)(uintptr_t)m_bin;
+    manager = (struct t41_bin_manager *)(uintptr_t)m_bin;
     if (!manager) {
-        manager = private_kmalloc(76, GFP_KERNEL);
+        manager = private_kmalloc(sizeof(*manager), GFP_KERNEL);
         if (!manager)
             return -ENOMEM;
-        memset(manager, 0, 76);
+        memset(manager, 0, sizeof(*manager));
         m_bin = (uint32_t)(uintptr_t)manager;
     }
     t41_note(
            "t41: tisp-load manager ready=%p\n", manager);
 
-    snprintf(manager, 8, "%s", "1.00");
+    snprintf(manager->version, sizeof(manager->version), "%s", "1.00");
     snprintf(bin_version, sizeof(bin_version), "%s", "2.00");
-    snprintf(manager + 8, 8, "%s", "t41");
+    snprintf(manager->soc, sizeof(manager->soc), "%s", "t41");
     snprintf(path, sizeof(path), "%s", requested_path);
     memcpy((void *)&st_tisp_com_par, path, sizeof(path));
 
@@ -26706,24 +26740,24 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
     t41_note(
            "t41: tisp-load opened size=%lld\n",
            (long long)file_size);
-    if (file_size < 64 || file_size > INT_MAX) {
+    if (file_size < sizeof(*header) || file_size > INT_MAX) {
         ret = -EINVAL;
         goto close_file;
     }
 
-    payload = *(unsigned char **)(manager + 64);
+    payload = manager->payload;
     if (!payload) {
         payload = private_vmalloc((size_t)file_size);
         if (!payload) {
             ret = -ENOMEM;
             goto close_file;
         }
-        *(uint32_t *)(manager + 64) = (uint32_t)(uintptr_t)payload;
+        manager->payload = payload;
     }
     t41_note(
            "t41: tisp-load payload ready=%p\n", payload);
 
-    *(uint32_t *)(manager + 68) = (uint32_t)file_size;
+    manager->size = (uint32_t)file_size;
     while (bytes_read < file_size) {
         /* A single full-file SFC read can hold this 4.4 kernel in an
          * uninterruptible flash transaction long enough to starve the
@@ -26760,22 +26794,23 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
            "t41: tisp-load read complete bytes=%lld\n",
            (long long)bytes_read);
 
-    if (memcmp(manager, payload, 8) != 0 &&
-        (!init_load_bin || memcmp(bin_version, payload, 8) != 0)) {
+    header = (const struct t41_bin_header *)payload;
+    if (memcmp(manager->version, header->version, sizeof(header->version)) != 0 &&
+        (!init_load_bin || memcmp(bin_version, header->version, sizeof(header->version)) != 0)) {
         isp_printf(2, "tiziano_load_parameters: bin version mismatch\n");
         goto free_binary;
     }
 
-    memcpy(bin_version, payload, sizeof(bin_version));
-    if (memcmp(manager + 8, payload + 8, 8) != 0) {
+    memcpy(bin_version, header->version, sizeof(bin_version));
+    if (memcmp(manager->soc, header->soc, sizeof(header->soc)) != 0) {
         isp_printf(2, "tiziano_load_parameters: SoC type mismatch\n");
         goto free_binary;
     }
 
-    declared_size = *(uint32_t *)(payload + 48);
-    night_offset = *(uint32_t *)(payload + 52);
-    expected_crc = *(uint32_t *)(payload + 60);
-    if (declared_size > (uint32_t)file_size - 64 ||
+    declared_size = header->declared_size;
+    night_offset = header->night_offset;
+    expected_crc = header->crc;
+    if (declared_size > (uint32_t)file_size - sizeof(*header) ||
         night_offset > declared_size) {
         isp_printf(2, "tiziano_load_parameters: invalid parameter extents\n");
         goto free_binary;
@@ -26784,7 +26819,7 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
     /* Stock T41 hashes declared_size bytes beginning immediately after the
      * 64-byte file header.  Keep this exact range: declared_size is a payload
      * length, not an absolute file offset. */
-    for (offset = 64; offset < 64 + (declared_size & ~3U); offset += 4) {
+    for (offset = sizeof(*header); offset < sizeof(*header) + (declared_size & ~3U); offset += 4) {
         uint32_t word = *(uint32_t *)(payload + offset);
 
         crc ^= word;
@@ -26800,49 +26835,49 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
            "t41: tisp-load header valid declared=%u night=%u\n",
            declared_size, night_offset);
 
-    sensor_info = *(unsigned char **)((char *)&tsbin + channel * sizeof(uint32_t));
+    sensor_info = *(struct t41_sensor_bin_info **)((char *)&tsbin + channel * sizeof(uint32_t));
     if (!sensor_info) {
         ret = -ENOMEM;
         goto free_binary;
     }
 
-    snprintf(sensor_info, 8, "%s", manager);
-    snprintf(sensor_info + 8, 72, "%s", path);
-    day_params = payload + 64;
+    snprintf(sensor_info->version, sizeof(sensor_info->version), "%s", manager->version);
+    snprintf(sensor_info->path, sizeof(sensor_info->path), "%s", path);
+    day_params = payload + sizeof(*header);
     night_params = day_params + night_offset;
     payload_end = payload + file_size;
-    *(uint32_t *)(manager + 72) = (uint32_t)(uintptr_t)day_params;
+    manager->day_params = day_params;
     *(uint32_t *)((char *)&tparams_day + channel * sizeof(uint32_t)) =
         (uint32_t)(uintptr_t)day_params;
     *(uint32_t *)((char *)&tparams_night + channel * sizeof(uint32_t)) =
         (uint32_t)(uintptr_t)night_params;
-    memcpy((void *)&dnw, payload + 16, sizeof(dnw));
+    memcpy((void *)&dnw, header->dnw, sizeof(dnw));
 
     /* Stock (ELF 0x204fc) passes day_params + 0x1ee40 for the day block,
      * mirroring the night block.  The former payload + 0xf94 pointed into
      * ordinary tuning data: harmless for os04d10, but gc5603 has a non-zero
      * "count" there followed by a NULL address -> oops at boot. */
-    if (day_params + 0x1ee40 + 452 <= payload_end)
+    if (day_params + T41_BIN_RESERVE_REGS + T41_BIN_RESERVE_REGS_SIZE <= payload_end)
         tiziano_reserve_reg_write((int8_t)((unsigned char *)&dnw)[0],
-                                  (uintptr_t)(day_params + 0x1ee40),
+                                  (uintptr_t)(day_params + T41_BIN_RESERVE_REGS),
                                   (uintptr_t)night_params);
     t41_note(
            "t41: tisp-load day reserve complete\n");
-    if (night_params + 0x1ee40 + 452 <= payload_end)
+    if (night_params + T41_BIN_RESERVE_REGS + T41_BIN_RESERVE_REGS_SIZE <= payload_end)
         tiziano_reserve_reg_write((int8_t)((unsigned char *)&dnw)[2],
-                                  (uintptr_t)(night_params + 0x1ee40),
+                                  (uintptr_t)(night_params + T41_BIN_RESERVE_REGS),
                                   (uintptr_t)night_params);
     t41_note(
            "t41: tisp-load night reserve complete\n");
 
-    if (night_params + 0x1efc0 < payload_end && night_params[0x1efc0]) {
-        size_t available = payload_end - (night_params + 0x1efc0);
-        size_t version_len = strnlen(night_params + 0x1efc0, available);
+    if (night_params + T41_BIN_CVERSION < payload_end && night_params[T41_BIN_CVERSION]) {
+        size_t available = payload_end - (night_params + T41_BIN_CVERSION);
+        size_t version_len = strnlen(night_params + T41_BIN_CVERSION, available);
 
-        version_len = min_t(size_t, version_len, 67);
-        memcpy(sensor_info + 80, night_params + 0x1efc0, version_len);
-        sensor_info[80 + version_len] = '\0';
-        printk(KERN_WARNING "[CVersion] %s\n", sensor_info + 80);
+        version_len = min_t(size_t, version_len, sizeof(sensor_info->cversion) - 1);
+        memcpy(sensor_info->cversion, night_params + T41_BIN_CVERSION, version_len);
+        sensor_info->cversion[version_len] = '\0';
+        printk(KERN_WARNING "[CVersion] %s\n", sensor_info->cversion);
     }
 
     init_load_bin = 1;
@@ -26854,7 +26889,7 @@ close_file:
     if (filp && !IS_ERR(filp))
         private_filp_close(filp, NULL);
 free_binary:
-    payload = *(unsigned char **)(manager + 64);
+    payload = manager->payload;
     if (payload)
         private_vfree(payload);
     private_kfree(manager);

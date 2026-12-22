@@ -244,6 +244,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Two more T41 functions shown equal to stock as they are (no driver change): `ispcore_irq_main_fd_work` (0x6f3c0; `oracle_t41_fd_work_539y.py`, 600 states, 118/118, 6 mutants; ours runs its own MSCA shadow commit where stock calls `tisp_msca_Shd_ctrl(0)`) and `tx_isp_open` (0x12e70; `oracle_t41_isp_open_539y.py`, 600 states, 52/52, 5 mutants; ours keeps its open count rule and the VIN fallback, both checked).
 - `ispcore_frame_channel_streamon` (0x70604): the stock part (state check, `tisp_channel_main_start`, direct-mode FIFO priming) equals stock (`oracle_t41_streamon_539y.py`, 500 states, 64/64, 5 mutants) after one fix: the FIFO priming passes the low byte of the MSCA channel like stock 0x706f0 (`lbu`; same value for channels 0..2). The late capture start behind it is our own code and stays as it is. Guard for all four: `t41_frame_paths_1726_check`.
 
+## 2026-12-22: T41 tiziano_load_parameters with typed views (openimp #539)
+- The tuning bin loader reaches the bin manager behind `m_bin`, the 64-byte file header and the per-channel bin info
+  through `struct t41_bin_manager`, `t41_bin_header` and `t41_sensor_bin_info`; the reserve-register block and the
+  CVersion text have names (`T41_BIN_RESERVE_REGS`, `T41_BIN_CVERSION`). No code change: the object is identical
+  (disassembly, relocations and all section contents; only the compiler's `CSWTCH.N` numbering moved). Guard
+  `t41_bin_load_539ab_check`.
+
 ## 2026-12-22: T41 tx_isp_subdev_init counts and fills the pads like stock (openimp #1744, #539)
 - `tx_isp_subdev_init` (stock tx-isp-t41.ko 0x163c8) was a bring-up hand rewrite that was never compared with stock.
   Two deviations on the way to a 0 return are fixed: the pads are counted on top of the counters already in the sub
