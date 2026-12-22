@@ -503,6 +503,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - New guard `t4x_delift_539d_oracle`; `t41_vicmdma_1264_check` follows the readable slot line.
 ## 2026-12-22: T21 defog curve code readable (openimp #539)
 ## 2026-12-22: T21 defog curve code and ADR register upload readable (openimp #539)
+## 2026-12-22: T21 defog curve code, ADR register upload and fixed-point division readable (openimp #539)
 
 - The OEM-layer `L_Tiziano_defog_fpga` (vendor `tx-isp-t21.ko` 0x15bb0, 739 machine-lifted lines) and
   `L_tiziano_defog_algorithm` (0x24d2c, 508 lines) are rewritten as readable C from the vendor code: knot-table
@@ -514,6 +515,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `L_tisp_adr_process` (0x275e8, 139 lines) is readable C too: the ADR algorithm, then the curve registers in the
   stock order (20 map curves, min curve, CTC knees and mux, 32 contrast weights, CT word) with direct
   `system_reg_write` calls. Oracle: 480 states, 0 mismatches, all 124 vendor instructions run, ours/vendor 0.92.
+- `L_fix_point_div` / `L_fix_point_div_64` (0xbcf0 / 0xc124, the same vendor code, 113 lifted lines each) share one
+  readable `t21_fix_point_div` (64-bit Q-format quotient by shift-and-subtract). New `tools/ko_emu/oracle_t21_fxdiv.py`
+  + guard `tests/t21_fxdiv_539_check.sh`: 20000 cases, 0 mismatches, all 96 vendor instructions of both run.
 
 ## 2026-12-22: T21 Tiziano_adr_fpga in readable C (openimp #539)
 
