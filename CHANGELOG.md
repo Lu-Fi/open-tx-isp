@@ -1108,6 +1108,14 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
   `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
 
+## 2026-12-22: T23 RELEASE_SENSOR like the vendor (openimp #1678)
+
+- The lifted `subdev_sensor_ops_ioctl` command 0x2000001 (stock `subdev_sensor_ops_release_sensor`, tx-isp-t23.ko
+  0x4ea8-0x4fb4) walked the sensor list without the end-of-list test, kept the VIN mutex on the "sensor is active"
+  error, returned -22 after releasing an I2C sensor and fell into 0x2000002 for SBUS type 2. Now like stock (T21 has
+  had the same flow). Unicorn oracle `tools/ko_emu/oracle_t23_release_sensor.py`: 2000 cases, 0 mismatches (the lift:
+  28 of 40); guard `t23_release_sensor_1678_check` (4 source mutants). Device proof owed: IMP_ISP_DelSensor rc on T23.
+
 ## 2026-12-22: T23 dead lifted code removed, round 4 (openimp #539)
 
 - 372 functions of `driver/t23/tx_isp_t23_core.c` (13372 lines) had no caller in any build variant, mostly the HLIL

@@ -29663,10 +29663,6 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
     void *sensor_list;
     uint32_t v0_tmp;
     uint32_t cmp_val;
-    char *str_ptr1;
-    char *str_ptr2;
-    uint8_t c1;
-    uint8_t c2;
 
     s1_val = (uintptr_t)arg1;
     s0_val = (uintptr_t)arg3;
@@ -29782,69 +29778,55 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
             return -1;
         }
 
+        /*
+         * Stock subdev_sensor_ops_release_sensor (inlined, tx-isp-t23.ko
+         * 0x4ec4-0x4fb4): find the sensor by name in the VIN list (head at
+         * +0xdc, entries linked at +0xe4, name at +0xec), unlink it under the
+         * VIN mutex (+0xe8) and drop its I2C client.  openimp #539: the lift
+         * had no end-of-list test, kept the mutex on the "active" error,
+         * returned -22 after an I2C release and fell into 0x2000002 for SBUS
+         * type 2.
+         */
         private_mutex_lock(s1_val + 0xe8);
+        {
+            uintptr_t head = s1_val + 0xdc;
+            uintptr_t node;
 
-        s2_val = *(uintptr_t *)((char *)s1_val + 0xdc) - 0xe4;
-
-        while (1) {
-            str_ptr1 = (char *)s0_val;
-            str_ptr2 = (char *)(s2_val + 0xec);
-            cmp_val = *(uint8_t *)str_ptr2;
-
-            while (1) {
-                c2 = *(uint8_t *)str_ptr1;
-                str_ptr2 = (char *)((uintptr_t)str_ptr2 + 1);
-                str_ptr1 = (char *)((uintptr_t)str_ptr1 + 1);
-
-                if (c2 != cmp_val)
+            for (node = *(uintptr_t *)head; node != head; node = *(uintptr_t *)node)
+                if (strcmp((const char *)(node + 0x8), (const char *)s0_val) == 0)
                     break;
-
-                c1 = *(uint8_t *)str_ptr2;
-                if (c1 == 0) {
-                    cmp_val = c2;
-                    break;
-                }
-            }
-
-            if ((int32_t)(cmp_val - c2) != 0) {
-                s2_val = *(uintptr_t *)((char *)s2_val + 0xe4) - 0xe4;
-                continue;
-            }
-
-            if (s2_val == 0) {
+            if (node == head) {	/* OEM 0x4ee4: no sensor of that name */
                 private_mutex_unlock(s1_val + 0xe8);
                 return 0;
             }
-
-            if (s2_val == *(uintptr_t *)((char *)s1_val + 0xe4)) {
+            s2_val = node - 0xe4;
+            if (s2_val == 0) {	/* OEM 0x4f1c */
+                private_mutex_unlock(s1_val + 0xe8);
+                return 0;
+            }
+            if (s2_val == *(uintptr_t *)((char *)s1_val + 0xe4)) {	/* OEM 0x4f48: the active sensor */
+                private_mutex_unlock(s1_val + 0xe8);
                 ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("the sensor is active, please stop it firstly.\n"), (uintptr_t)0);
                 return -22;
             }
-
-            v0_tmp = *(uint32_t *)((char *)s2_val + 0xe8);
-            s4_val = *(uintptr_t *)((char *)s2_val + 0xe4);
-            *(uint32_t *)((char *)s4_val + 4) = v0_tmp;
-            *(uint32_t *)v0_tmp = s4_val;
-            *(uint32_t *)((char *)s2_val + 0xe4) = 0x100100;
-            *(uint32_t *)((char *)s2_val + 0xe8) = 0x200200;
-
+            /* list_del: LIST_POISON1 / LIST_POISON2 */
+            *(uintptr_t *)(*(uintptr_t *)(node + 0) + 4) = *(uintptr_t *)(node + 4);
+            **(uintptr_t **)(node + 4) = *(uintptr_t *)(node + 0);
+            *(uintptr_t *)(node + 0) = 0x100100;
+            *(uintptr_t *)(node + 4) = 0x200200;
             private_mutex_unlock(s1_val + 0xe8);
-            v0_tmp = *(uint32_t *)((char *)s2_val + 0x110);
 
-            if (v0_tmp == 1) {
+            v0_tmp = *(uint32_t *)((char *)s2_val + 0x110);	/* sensor SBUS type */
+            if (v0_tmp == 1) {	/* OEM 0x4f78: I2C */
                 s4_val = *(uintptr_t *)((char *)s2_val + 0xd4);
                 cmp_val = *(uint32_t *)((char *)s4_val + 0x18);
                 if (cmp_val != 0)
                     private_i2c_put_adapter(cmp_val);
-
                 private_i2c_unregister_device(s4_val);
-            } else {
-                break;
+                return 0;
             }
-
             if (v0_tmp == 2)
                 return 0;
-
             ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_release_sensor"), (uintptr_t)(196)); /* OEM a3 = 196 (#1129) */
             return -22;
         }
