@@ -414,6 +414,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - New host guard `t21_adr_fpga_check` (frozen vendor results, 28 source mutants killed);
   `check_t21_adr_dispatch_1482.sh` accepts the direct C calls of the readable function.
 
+## 2026-12-22: T21 Tiziano_Awb_Ct_Detect in readable C (openimp #539)
+
+- `L_Tiziano_Awb_Ct_Detect` (AWB white point and colour temperature from the zone statistics, vendor
+  `tx-isp-t21.ko` 0x11474, 1439 instructions) was a 1627-line instruction-level lift; it is now ~200 lines of C with
+  four helpers (knot interval, mesh interpolation). No behaviour change: oracle-proven, not bit-exact. Proof: new
+  direct oracle `tools/ko_emu/oracle_t21_awb_ctdet.py`, 480 states / 478 compared / 0 mismatches, 1436 of 1439
+  vendor instructions run (the 3 others belong to knot-search fall-throughs no input can reach in the zone loop).
+  Layout-pinned normalised compare: only this function differs.
+- New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
+  `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool

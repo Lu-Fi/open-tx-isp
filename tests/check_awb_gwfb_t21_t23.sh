@@ -1,6 +1,6 @@
 #!/bin/sh
-# #1133 A on T21 / T23 (awb_gw_fallback): pin the hooks and the lifted Tiziano_Awb_Ct_Detect argument offsets the
-# T21 hook reads (tx_isp_t21_awb_x.c: arg n >= 5 at sp + 4 (n - 1)); a regenerated lift that moves them fails here.
+# #1133 A on T21 / T23 (awb_gw_fallback): pin the hooks and the Tiziano_Awb_Ct_Detect argument numbers the
+# T21 hook reads (tx_isp_t21_awb_x.c: arg n >= 5 at sp + 4 (n - 1)); a rewrite that moves them fails here.
 cd "$(dirname "$0")/../driver" || exit 2
 f=0; die() { echo "check_awb_gwfb_t21_t23: FAIL: $*"; f=1; }
 I=t21/tx_isp_t21_adr_oem.inc
@@ -9,12 +9,16 @@ grep -q 'q_ = t21_awb_ctdet_post(L_Tiziano_Awb_Ct_Detect(T21_VA(zone_rgbg), T21_
 grep -q 'T21_VA(zone_rgbg), T21_VA(zone_pix_cnt), T21_VA(ct_stk)); (void)q_; }' $I || die "T21 hook does not get the Ct_Detect frame"
 grep -q 'ct_stk\[17\] = T21_VA(ct_out);' $I && grep -q 'ct_stk\[18\] = T21_VA(&ct_flag);' $I || die "T21 Ct_Detect out / flag arguments (18 / 19) moved"
 [ "$(grep -c 'L_Tiziano_Awb_Ct_Detect(' $I)" = 4 ] || die "T21: unexpected number of Ct_Detect references"
-# the lifted Ct_Detect body: failure tail writes *(csp+72) = 1 (status, arg 19), *(csp+56 -> sp_base+172) = 5000 (ct, arg 15),
-# csp+68 (arg 18) [0], [1] = 256; it reads rg_pos / bg_pos / CT mesh / weights / LUT / point pos at csp+36/40/44/48/60/64
+# the readable Ct_Detect body (#539): arg[n - 1] = stock argument n; it reads rg_pos / bg_pos / CT mesh / weights / LUT /
+# point pos as arguments 10 / 11 / 12 / 13 / 16 / 17, writes ct (15), R/G + B/G (18), status (19); failure tail: status 1,
+# ct 5000, both ratios 256
 B=$(awk '/^static __attribute__.*L_Tiziano_Awb_Ct_Detect\(uint32_t r_a0/{p=1} p&&/^}/{exit} p' $I)
-for o in 36 40 44 48 56 60 64 68 72; do echo "$B" | grep -q "(csp + $o))" || die "T21 Ct_Detect does not read csp+$o"; done
-echo "$B" | grep -A2 'r_t0 = (uint32_t)(\*(uint32_t \*)(uintptr_t)(csp + 72));' | grep -q '0u + (uint32_t)1)' || die "T21 status (csp+72) failure write moved"
-echo "$B" | grep -q '\*(uint32_t \*)(uintptr_t)(sp_base + 172) = r_t0;' || die "T21 ct pointer (arg 15) save moved"
+for o in 'rg_pos = (const uint32_t \*)(uintptr_t)arg\[9\]' 'bg_pos = (const uint32_t \*)(uintptr_t)arg\[10\]' \
+	'ctmesh = (const uint32_t \*)(uintptr_t)arg\[11\]' 'zone_w = (const uint32_t \*)(uintptr_t)arg\[12\]' \
+	'ct_out = (uint32_t \*)(uintptr_t)arg\[14\]' 'light_lut = (const uint32_t \*)(uintptr_t)arg\[15\]' \
+	'q = \*(const uint32_t \*)(uintptr_t)arg\[16\]' 'out = (uint32_t \*)(uintptr_t)arg\[17\]' \
+	'status = (uint32_t \*)(uintptr_t)arg\[18\]'; do echo "$B" | grep -q "$o" || die "T21 Ct_Detect argument moved: $o"; done
+echo "$B" | grep -A4 '^no_zone:' | tr -d '\n\t' | grep -q 'no_zone:\*status = 1;\*ct_out = 5000;out\[0\] = 0x100;out\[1\] = 0x100;' || die "T21 Ct_Detect failure tail changed"
 grep -q 'T21_CTDET_PTR(stk, 19), \*rgbg = T21_CTDET_PTR(stk, 18), \*ct = T21_CTDET_PTR(stk, 15)' t21/tx_isp_t21_awb_x.c || die "T21 hook argument numbers changed"
 grep -q 't31_awb_gwfb_invalidate(&t21_awb_gwfb_ws)' t21/tx_isp_t21_recovered.c || die "T21 bank refresh does not drop the hold point"
 R=t23/tx_isp_t23_awb_runtime.inc
