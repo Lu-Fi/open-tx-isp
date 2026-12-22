@@ -493,8 +493,6 @@ static uint32_t sdns_std_thr1_array[16] = {0x4, 0x8, 0xc, 0x10, 0x14, 0x18, 0x1c
 static uint32_t sdns_std_thr1_wdr_array[16] = {0x8, 0xc, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c, 0x30, 0x34, 0x38, 0x3c, 0x40, 0x44};
 static uint32_t sdns_h_s_1_array[16] = {0x10, 0x15, 0x1a, 0x1f, 0x24, 0x29, 0x2e, 0x33, 0x38, 0x3d, 0x42, 0x47, 0x4c, 0x51, 0x56, 0x5b};
 static uint32_t sdns_h_s_1_wdr_array[16] = {0x15, 0x1a, 0x1f, 0x24, 0x29, 0x2e, 0x33, 0x38, 0x3d, 0x42, 0x47, 0x4c, 0x51, 0x56, 0x5b, 0x60};
-static uint32_t sdns_h_s_arrays[16][16]; /* 16 strength levels, each with 16 values */
-static uint32_t sdns_h_s_wdr_arrays[16][16]; /* WDR versions */
 static uint32_t sdns_sharpen_tt_opt_array[16] = {0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10};
 static uint32_t sdns_sharpen_tt_opt_wdr_array[16] = {0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10, 0x11};
 static uint32_t sdns_ave_fliter[16] = {0x1, 0x1, 0x2, 0x2, 0x3, 0x3, 0x4, 0x4, 0x5, 0x5, 0x6, 0x6, 0x7, 0x7, 0x8, 0x8};
@@ -3104,6 +3102,7 @@ static int tisp_mdns_param_size(int id)
 static void tisp_sdns_intp(uint32_t gain);
 static int tisp_sdns_all_reg_refresh(void);
 static int tisp_sdns_intp_reg_refresh(void);
+void tisp_sdns_refresh_gain(uint32_t gain);
 static void tisp_mdns_select_now_tables(int wdr_enable);
 static int tisp_mdns_y_3d_param_cfg(void);
 static int tisp_mdns_y_2d_param_cfg(void);
@@ -13276,104 +13275,165 @@ static int tisp_sharpen_param_array_set(int param_id, void *in_buf, int *size_bu
     return 0;
 }
 
+/* SDNS parameter ids 0x105..0x17f (tx-isp-t31.ko tisp_sdns_param_array_get 0x2fc10 / _set 0x30458: jump
+ * tables .rodata+0x1990 / +0x1b7c, the same object and size for every id in both).  Ids 0x105..0x162 are the
+ * linear lists, 0x163..0x17f the WDR lists; get reads the lists themselves, not the interpolated *_now values. */
+static const struct tisp_sdns_par {
+	void *p;
+	uint32_t len;
+} tisp_sdns_par_tbl[0x17f - 0x105 + 1] = {
+	{ sdns_aa_mv_det_opt, 28 },                    /* 0x105 */
+	{ sdns_grad_zx_thres_array, 36 },              /* 0x106 */
+	{ sdns_grad_zy_thres_array, 36 },              /* 0x107 */
+	{ sdns_std_thr1_array, 36 },                   /* 0x108 */
+	{ sdns_std_thr2_array, 36 },                   /* 0x109 */
+	{ sdns_h_mv_wei, 16 },                         /* 0x10a */
+	{ sdns_mv_num_thr_5x5_array, 36 },             /* 0x10b */
+	{ sdns_mv_num_thr_7x7_array, 36 },             /* 0x10c */
+	{ sdns_mv_num_thr_9x9_array, 36 },             /* 0x10d */
+	{ sdns_mv_num_thr_11x11_array, 36 },           /* 0x10e */
+	{ sdns_r_s, 60 },                              /* 0x10f */
+	{ sdns_r_mv, 60 },                             /* 0x110 */
+	{ sdns_h_s_1_array, 36 },                      /* 0x111 */
+	{ sdns_h_s_2_array, 36 },                      /* 0x112 */
+	{ sdns_h_s_3_array, 36 },                      /* 0x113 */
+	{ sdns_h_s_4_array, 36 },                      /* 0x114 */
+	{ sdns_h_s_5_array, 36 },                      /* 0x115 */
+	{ sdns_h_s_6_array, 36 },                      /* 0x116 */
+	{ sdns_h_s_7_array, 36 },                      /* 0x117 */
+	{ sdns_h_s_8_array, 36 },                      /* 0x118 */
+	{ sdns_h_s_9_array, 36 },                      /* 0x119 */
+	{ sdns_h_s_10_array, 36 },                     /* 0x11a */
+	{ sdns_h_s_11_array, 36 },                     /* 0x11b */
+	{ sdns_h_s_12_array, 36 },                     /* 0x11c */
+	{ sdns_h_s_13_array, 36 },                     /* 0x11d */
+	{ sdns_h_s_14_array, 36 },                     /* 0x11e */
+	{ sdns_h_s_15_array, 36 },                     /* 0x11f */
+	{ sdns_h_s_16_array, 36 },                     /* 0x120 */
+	{ sdns_h_mv_1_array, 36 },                     /* 0x121 */
+	{ sdns_h_mv_2_array, 36 },                     /* 0x122 */
+	{ sdns_h_mv_3_array, 36 },                     /* 0x123 */
+	{ sdns_h_mv_4_array, 36 },                     /* 0x124 */
+	{ sdns_h_mv_5_array, 36 },                     /* 0x125 */
+	{ sdns_h_mv_6_array, 36 },                     /* 0x126 */
+	{ sdns_h_mv_7_array, 36 },                     /* 0x127 */
+	{ sdns_h_mv_8_array, 36 },                     /* 0x128 */
+	{ sdns_h_mv_9_array, 36 },                     /* 0x129 */
+	{ sdns_h_mv_10_array, 36 },                    /* 0x12a */
+	{ sdns_h_mv_11_array, 36 },                    /* 0x12b */
+	{ sdns_h_mv_12_array, 36 },                    /* 0x12c */
+	{ sdns_h_mv_13_array, 36 },                    /* 0x12d */
+	{ sdns_h_mv_14_array, 36 },                    /* 0x12e */
+	{ sdns_h_mv_15_array, 36 },                    /* 0x12f */
+	{ sdns_h_mv_16_array, 36 },                    /* 0x130 */
+	{ sdns_dark_thres_array, 36 },                 /* 0x131 */
+	{ sdns_light_thres_array, 36 },                /* 0x132 */
+	{ &sdns_h_val_max, 4 },                        /* 0x133 */
+	{ sdns_sharpen_tt_opt_array, 36 },             /* 0x134 */
+	{ sdns_d_s1_thr, 60 },                         /* 0x135 */
+	{ sdns_w_thr, 64 },                            /* 0x136 */
+	{ sdns_ave_fliter, 12 },                       /* 0x137 */
+	{ sdns_y, 12 },                                /* 0x138 */
+	{ sdns_x_1xg_1x4, 256 },                       /* 0x139 */
+	{ sdns_k_1xg_1x4, 64 },                        /* 0x13a */
+	{ sdns_h_val, 64 },                            /* 0x13b */
+	{ sdns_sharpen_g_std, 8 },                     /* 0x13c */
+	{ sdns_sp_uu_par, 12 },                        /* 0x13d */
+	{ sdns_sp_uu_thres_array, 36 },                /* 0x13e */
+	{ sdns_sp_uu_stren_array, 36 },                /* 0x13f */
+	{ sdns_sp_mv_uu_thres_array, 36 },             /* 0x140 */
+	{ sdns_sp_mv_uu_stren_array, 36 },             /* 0x141 */
+	{ sdns_sp_mv_wei_uu_value, 16 },               /* 0x142 */
+	{ sdns_sp_d_v2_sigma_win5_slope, 8 },          /* 0x143 */
+	{ sdns_sp_d_v2_win5_thres_array, 36 },         /* 0x144 */
+	{ sdns_sp_d_wbhl_flat, 36 },                   /* 0x145 */
+	{ sdns_sp_d_w_sp_stren_0_array, 36 },          /* 0x146 */
+	{ sdns_sp_d_w_sp_stren_1_array, 36 },          /* 0x147 */
+	{ sdns_sp_d_w_sp_stren_2_array, 36 },          /* 0x148 */
+	{ sdns_sp_d_w_sp_stren_3_array, 36 },          /* 0x149 */
+	{ sdns_sp_d_b_sp_stren_0_array, 36 },          /* 0x14a */
+	{ sdns_sp_d_b_sp_stren_1_array, 36 },          /* 0x14b */
+	{ sdns_sp_d_b_sp_stren_2_array, 36 },          /* 0x14c */
+	{ sdns_sp_d_b_sp_stren_3_array, 36 },          /* 0x14d */
+	{ sdns_sp_d_flat_thres_array, 36 },            /* 0x14e */
+	{ sdns_sp_d_flat_stren_array, 36 },            /* 0x14f */
+	{ sdns_sp_ud_v2_1_coef, 32 },                  /* 0x150 */
+	{ sdns_sp_ud_w_sp_stren_0_array, 36 },         /* 0x151 */
+	{ sdns_sp_ud_w_sp_stren_1_array, 36 },         /* 0x152 */
+	{ sdns_sp_ud_w_sp_stren_2_array, 36 },         /* 0x153 */
+	{ sdns_sp_ud_w_sp_stren_3_array, 36 },         /* 0x154 */
+	{ sdns_sp_ud_b_sp_stren_0_array, 36 },         /* 0x155 */
+	{ sdns_sp_ud_b_sp_stren_1_array, 36 },         /* 0x156 */
+	{ sdns_sp_ud_b_sp_stren_2_array, 36 },         /* 0x157 */
+	{ sdns_sp_ud_b_sp_stren_3_array, 36 },         /* 0x158 */
+	{ sdns_sp_ud_std_thres_array, 36 },            /* 0x159 */
+	{ sdns_sp_ud_std_stren_array, 36 },            /* 0x15a */
+	{ sdns_sp_ud_flat_thres_array, 36 },           /* 0x15b */
+	{ sdns_sp_ud_flat_stren_array, 36 },           /* 0x15c */
+	{ sdns_sp_ud_wbhl_flat, 44 },                  /* 0x15d */
+	{ sdns_sp_uu_np_array, 64 },                   /* 0x15e */
+	{ sdns_sp_d_w_wei_np_array, 88 },              /* 0x15f */
+	{ sdns_sp_d_b_wei_np_array, 88 },              /* 0x160 */
+	{ sdns_sp_ud_w_wei_np_array, 88 },             /* 0x161 */
+	{ sdns_ave_thres_array, 36 },                  /* 0x162 */
+	{ sdns_grad_zx_thres_wdr_array, 36 },          /* 0x163 */
+	{ sdns_grad_zy_thres_wdr_array, 36 },          /* 0x164 */
+	{ sdns_std_thr1_wdr_array, 36 },               /* 0x165 */
+	{ sdns_std_thr2_wdr_array, 36 },               /* 0x166 */
+	{ sdns_h_mv_wei_wdr, 16 },                     /* 0x167 */
+	{ sdns_h_s_1_wdr_array, 36 },                  /* 0x168 */
+	{ sdns_h_s_2_wdr_array, 36 },                  /* 0x169 */
+	{ sdns_h_s_3_wdr_array, 36 },                  /* 0x16a */
+	{ sdns_h_s_4_wdr_array, 36 },                  /* 0x16b */
+	{ sdns_h_s_5_wdr_array, 36 },                  /* 0x16c */
+	{ sdns_h_s_6_wdr_array, 36 },                  /* 0x16d */
+	{ sdns_h_s_7_wdr_array, 36 },                  /* 0x16e */
+	{ sdns_h_s_8_wdr_array, 36 },                  /* 0x16f */
+	{ sdns_h_s_9_wdr_array, 36 },                  /* 0x170 */
+	{ sdns_h_s_10_wdr_array, 36 },                 /* 0x171 */
+	{ sdns_h_s_11_wdr_array, 36 },                 /* 0x172 */
+	{ sdns_h_s_12_wdr_array, 36 },                 /* 0x173 */
+	{ sdns_h_s_13_wdr_array, 36 },                 /* 0x174 */
+	{ sdns_h_s_14_wdr_array, 36 },                 /* 0x175 */
+	{ sdns_h_s_15_wdr_array, 36 },                 /* 0x176 */
+	{ sdns_h_s_16_wdr_array, 36 },                 /* 0x177 */
+	{ sdns_sharpen_tt_opt_wdr_array, 36 },         /* 0x178 */
+	{ sdns_ave_fliter_wdr, 12 },                   /* 0x179 */
+	{ sdns_ave_thres_wdr_array, 36 },              /* 0x17a */
+	{ sdns_sp_uu_thres_wdr_array, 36 },            /* 0x17b */
+	{ sdns_sp_uu_stren_wdr_array, 36 },            /* 0x17c */
+	{ sdns_sp_mv_uu_thres_wdr_array, 36 },         /* 0x17d */
+	{ sdns_sp_mv_uu_stren_wdr_array, 36 },         /* 0x17e */
+	{ sdns_sp_ud_b_wei_np_array, 88 },             /* 0x17f */
+};
+
 int tisp_sdns_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
-    const void *src;
-    int len;
+    const struct tisp_sdns_par *e;
+
     if ((u32)(param_id - 0x105) >= 123) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!out_buf || !size_buf) return -EINVAL;
-    src = NULL; len = 0;
-
-    /* Map subset of OEM IDs 0x105.. to our SDNS arrays */
-    switch (param_id) {
-        case 0x105: src = sdns_std_thr1_array_now;           len = 0x40; break;
-        case 0x106: src = sdns_std_thr2_array_now;           len = 0x40; break;
-        case 0x107: src = sdns_grad_zx_thres_array_now;      len = 0x40; break;
-        case 0x108: src = sdns_grad_zy_thres_array_now;      len = 0x40; break;
-        case 0x109: src = sdns_h_mv_wei_now;                 len = 0x40; break;
-        case 0x10A: src = sdns_sp_uu_thres_array_now;        len = 0x40; break;
-        case 0x10B: src = sdns_sp_uu_stren_array_now;        len = 0x40; break;
-        case 0x10C: src = sdns_sp_mv_uu_thres_array_now;     len = 0x40; break;
-        case 0x10D: src = sdns_sp_mv_uu_stren_array_now;     len = 0x40; break;
-        case 0x10E: src = sdns_ave_thres_array_now;          len = 0x40; break;
-        case 0x10F: src = sdns_ave_fliter_now;               len = 0x40; break;
-        case 0x110: src = sdns_sharpen_tt_opt_array_now;     len = 0x40; break;
-        /* Strength arrays 1..16 */
-        case 0x111: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[0]  : sdns_h_s_arrays[0];  len = 0x40; break;
-        case 0x112: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[1]  : sdns_h_s_arrays[1];  len = 0x40; break;
-        case 0x113: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[2]  : sdns_h_s_arrays[2];  len = 0x40; break;
-        case 0x114: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[3]  : sdns_h_s_arrays[3];  len = 0x40; break;
-        case 0x115: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[4]  : sdns_h_s_arrays[4];  len = 0x40; break;
-        case 0x116: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[5]  : sdns_h_s_arrays[5];  len = 0x40; break;
-        case 0x117: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[6]  : sdns_h_s_arrays[6];  len = 0x40; break;
-        case 0x118: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[7]  : sdns_h_s_arrays[7];  len = 0x40; break;
-        case 0x119: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[8]  : sdns_h_s_arrays[8];  len = 0x40; break;
-        case 0x11A: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[9]  : sdns_h_s_arrays[9];  len = 0x40; break;
-        case 0x11B: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[10] : sdns_h_s_arrays[10]; len = 0x40; break;
-        case 0x11C: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[11] : sdns_h_s_arrays[11]; len = 0x40; break;
-        case 0x11D: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[12] : sdns_h_s_arrays[12]; len = 0x40; break;
-        case 0x11E: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[13] : sdns_h_s_arrays[13]; len = 0x40; break;
-        case 0x11F: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[14] : sdns_h_s_arrays[14]; len = 0x40; break;
-        case 0x120: src = sdns_wdr_en ? sdns_h_s_wdr_arrays[15] : sdns_h_s_arrays[15]; len = 0x40; break;
-        default:
-            *size_buf = 0;
-            return 0;
-    }
-
-    memcpy(out_buf, src, len);
-    *size_buf = len;
+    e = &tisp_sdns_par_tbl[param_id - 0x105];
+    memcpy(out_buf, e->p, e->len);
+    *size_buf = e->len;
     return 0;
 }
 
 static void tisp_sdns_ratio_capture(const uint32_t *list);
 static int tisp_sdns_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
-    void *dst;
-    int len;
+    const struct tisp_sdns_par *e;
+
     if ((u32)(param_id - 0x105) >= 123) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!in_buf || !size_buf) return -EINVAL;
-    dst = NULL; len = 0;
-
-    switch (param_id) {
-        case 0x105: dst = sdns_wdr_en ? (void*)sdns_std_thr1_wdr_array : (void*)sdns_std_thr1_array; len = 0x40; break;
-        case 0x106: dst = sdns_wdr_en ? (void*)sdns_std_thr2_wdr_array : (void*)sdns_std_thr2_array; len = 0x40; break;
-        case 0x107: dst = sdns_wdr_en ? (void*)sdns_grad_zx_thres_wdr_array : (void*)sdns_grad_zx_thres_array; len = 0x40; break;
-        case 0x108: dst = sdns_wdr_en ? (void*)sdns_grad_zy_thres_wdr_array : (void*)sdns_grad_zy_thres_array; len = 0x40; break;
-        case 0x109: dst = sdns_wdr_en ? (void*)sdns_h_mv_wei_wdr : (void*)sdns_h_mv_wei; len = 0x40; break;
-        case 0x10A: dst = sdns_wdr_en ? (void*)sdns_sp_uu_thres_wdr_array : (void*)sdns_sp_uu_thres_array; len = 0x40; break;
-        case 0x10B: dst = sdns_wdr_en ? (void*)sdns_sp_uu_stren_wdr_array : (void*)sdns_sp_uu_stren_array; len = 0x40; break;
-        case 0x10C: dst = sdns_wdr_en ? (void*)sdns_sp_mv_uu_thres_wdr_array : (void*)sdns_sp_mv_uu_thres_array; len = 0x40; break;
-        case 0x10D: dst = sdns_wdr_en ? (void*)sdns_sp_mv_uu_stren_wdr_array : (void*)sdns_sp_mv_uu_stren_array; len = 0x40; break;
-        case 0x10E: dst = sdns_wdr_en ? (void*)sdns_ave_thres_wdr_array : (void*)sdns_ave_thres_array; len = 0x40; break;
-        case 0x10F: dst = sdns_wdr_en ? (void*)sdns_ave_fliter_wdr : (void*)sdns_ave_fliter; len = 0x40; break;
-        case 0x110: dst = sdns_wdr_en ? (void*)sdns_sharpen_tt_opt_wdr_array : (void*)sdns_sharpen_tt_opt_array; len = 0x40; break;
-        /* Strength arrays 1..16 */
-        case 0x111: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[0]  : (void*)sdns_h_s_arrays[0];  len = 0x40; break;
-        case 0x112: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[1]  : (void*)sdns_h_s_arrays[1];  len = 0x40; break;
-        case 0x113: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[2]  : (void*)sdns_h_s_arrays[2];  len = 0x40; break;
-        case 0x114: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[3]  : (void*)sdns_h_s_arrays[3];  len = 0x40; break;
-        case 0x115: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[4]  : (void*)sdns_h_s_arrays[4];  len = 0x40; break;
-        case 0x116: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[5]  : (void*)sdns_h_s_arrays[5];  len = 0x40; break;
-        case 0x117: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[6]  : (void*)sdns_h_s_arrays[6];  len = 0x40; break;
-        case 0x118: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[7]  : (void*)sdns_h_s_arrays[7];  len = 0x40; break;
-        case 0x119: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[8]  : (void*)sdns_h_s_arrays[8];  len = 0x40; break;
-        case 0x11A: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[9]  : (void*)sdns_h_s_arrays[9];  len = 0x40; break;
-        case 0x11B: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[10] : (void*)sdns_h_s_arrays[10]; len = 0x40; break;
-        case 0x11C: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[11] : (void*)sdns_h_s_arrays[11]; len = 0x40; break;
-        case 0x11D: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[12] : (void*)sdns_h_s_arrays[12]; len = 0x40; break;
-        case 0x11E: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[13] : (void*)sdns_h_s_arrays[13]; len = 0x40; break;
-        case 0x11F: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[14] : (void*)sdns_h_s_arrays[14]; len = 0x40; break;
-        case 0x120: dst = sdns_wdr_en ? (void*)sdns_h_s_wdr_arrays[15] : (void*)sdns_h_s_arrays[15]; len = 0x40; break;
-        default:
-            *size_buf = 0;
-            return 0;
-    }
-
-    memcpy(dst, in_buf, len);
-    *size_buf = len;
-    /* The average-threshold list is a SetSinterStrength source. */
-    if (param_id == 0x10E)
-        tisp_sdns_ratio_capture(dst);
+    e = &tisp_sdns_par_tbl[param_id - 0x105];
+    memcpy(e->p, in_buf, e->len);
+    *size_buf = e->len;
+    /* The strength / average-threshold lists are SetSinterStrength sources (ours). */
+    tisp_sdns_ratio_capture(e->p);
+    /* Stock: the last id of a block refreshes with tisp_sdns_all_reg_refresh(gain_old + 0x200). */
+    if (param_id == 0x17f)
+        tisp_sdns_refresh_gain(data_9a9c4 + 0x200);
     return 0;
 }
 
@@ -15086,23 +15146,17 @@ int tisp_ysp_set_par_cfg(void *in_buf)
 
 int tisp_sdns_set_par_cfg(void *in_buf)
 {
-    int total;
     int sz;
     char *p;
     if (!in_buf) return -EINVAL;
-    total = 0;
     sz = 0;
     p = (char *)in_buf;
 
-    /* Parse subset of OEM IDs 0x105..0x120; unknown IDs beyond are ignored for now */
-    for (int i = 0x105; i <= 0x120; ++i) {
+    /* Stock 0x13ce0: ids 0x105..0x17f; array_set(0x17f) refreshes the registers. */
+    for (int i = 0x105; i < 0x180; ++i) {
         tisp_sdns_param_array_set(i, p, &sz);
-        p += sz; total += sz;
+        p += sz;
     }
-
-    /* Apply to hardware */
-    tisp_sdns_all_reg_refresh();
-    pr_debug("tisp_sdns_set_par_cfg: total=%d\n", total);
     return 0;
 }
 
@@ -23230,6 +23284,13 @@ static int tisp_sdns_all_reg_refresh(void)
     tisp_sdns_sp_ud_b_wei_np_array_cfg();
     system_reg_write(0x8b4c, 1);
     return 0;
+}
+
+/* Stock tisp_sdns_all_reg_refresh(gain) interpolates at gain first; ours takes no argument. */
+void tisp_sdns_refresh_gain(uint32_t gain)
+{
+    tisp_sdns_intp(gain);
+    tisp_sdns_all_reg_refresh();
 }
 
 /* OEM EXACT: tisp_sdns_intp_reg_refresh — per-frame subset (11 of 30 cfg functions) */

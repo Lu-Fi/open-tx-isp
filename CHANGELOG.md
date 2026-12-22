@@ -139,6 +139,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t4x_kmalloc_1676_check` (4 source mutants) with the Unicorn oracle `oracle_t4x_kmalloc_1676.py` (stock vs
   our object, T41 and T40: 0 / 400 mismatches; old code 151 and 338 / 400). Source/oracle proof only, no device test.
 
+## 2026-12-22: T31 SDNS parameter ids 0x105..0x17f like the vendor (openimp #1784)
+- `tisp_sdns_param_array_get` / `_set` knew ids 0x105..0x120 only, with other lists than the vendor (e.g. 0x105 =
+  `sdns_std_thr1` instead of `sdns_aa_mv_det_opt`), 64-byte sizes, set picked the WDR list by `sdns_wdr_en` and get
+  returned the interpolated `*_now` values; `tisp_sdns_set_par_cfg` walked 0x105..0x120, so a tuning SDNS block
+  (ioctl case 0x11) landed in the wrong lists and its ids 0x121..0x17f were dropped.
+- Now one table of the stock jump tables (tx-isp-t31.ko 0x2fc10 / 0x30458, `.rodata+0x1990` / `+0x1b7c`): 123 ids,
+  same object and size per id in both directions (4792 bytes per block), set(0x17f) refreshes with
+  `gain_old + 0x200` like the vendor, `set_par_cfg` walks 0x105..0x17f without its own refresh. Dead
+  `sdns_h_s_arrays` / `sdns_h_s_wdr_arrays` removed.
+- New binary oracle `tests/t31_binoracle/sdnspa` (get / set over ids 0x100..0x184, get_par_cfg / set_par_cfg, all
+  123 lists as globals): 4000 cases, 0 mismatches, 10/10 mutants dead. Device proof owed (T31 .21).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 
