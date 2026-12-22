@@ -4,6 +4,7 @@
 2. frozen sample rows of the committed table, and specgen.vname uses a row only for the unit's own SoC
 3. with T33_OEM_KO / T32_OEM_KO: the committed rows of that SoC equal a fresh run of the rules on this tree
 4. oracle_auto --headers ownership: each included file has one owner unit (the defog headers on both SoCs)
+1b. round 3 rules norm / named on a synthetic set (other-SoC names, argument count, shared word, two named functions)
 5. --fncache keys header functions per function (a planted header change re-keys it and its callers only)
 --mutate: a planted wrong row must fail 2 and 3 (the check itself is alive)."""
 import os, shutil, sys, tempfile
@@ -32,12 +33,43 @@ RULES = [   # our name, comment above it, expected vendor name (None = NOVENDOR)
 ]
 
 
+# round 3: norm (name equal after normalising) and named (comment + argument count + shared word)
+V3 = ta.Vendor({'tisp_msca_t33_curve_calc': 0x100, 'Tiziano_defog_soft': 0x200, 'tisp_ysp_t33_frame_done_interrupt': 0x300,
+                'func_mdns_fixpoint_sqrt': 0x400, 'tisp_set_ae_long_ag': 0x500, 'tisp_set_ae_short_ag': 0x600,
+                'lib_tisp_init': 0x700},
+               args={'tisp_ysp_t33_frame_done_interrupt': (1, 1), 'func_mdns_fixpoint_sqrt': (2, 2),
+                     'tisp_set_ae_long_ag': (1, 2), 'tisp_set_ae_short_ag': (1, 2)})
+RULES3 = [   # our name, comment, our argument count, SoC, expected vendor name, rule / reason start
+    ('t32_msca_curve_calc', '', 2, 't33', 'tisp_msca_t33_curve_calc', 'norm'),
+    ('t32_defog_soft', '', 1, 't33', 'Tiziano_defog_soft', 'norm'),
+    ('t33_tisp_init', '', 0, 't32', None, 'no vendor'),                         # a T33 name in the T32 build
+    ('t33_tisp_init', '', 0, 't33', 'lib_tisp_init', 'norm'),
+    ('t33_ysp_frame_done', ' tisp_ysp_t33_frame_done_interrupt: info[] ', 1, 't33', 'tisp_ysp_t33_frame_done_interrupt', 'named'),
+    ('t33_ysp_frame_done', ' tisp_ysp_t33_frame_done_interrupt: info[] ', 3, 't33', None, 'no vendor'),   # argument count
+    ('t33_fix_sqrt', ' func_mdns_fixpoint_sqrt: Newton ', 2, 't33', 'func_mdns_fixpoint_sqrt', 'named'),
+    ('t33_newton', ' func_mdns_fixpoint_sqrt: Newton ', 2, 't33', None, 'no vendor'),                  # no shared word
+    ('t32_set_ae_ag', ' tisp_set_ae_long_ag (short = 0) / tisp_set_ae_short_ag (short = 1) ', 2, 't33', None,
+     'no vendor'),                                                                 # the comment names two vendor functions
+    ('t33_ysp_frame_done', ' tisp_ysp_t33_frame_done_interrupt: info[] ', None, 't33', None, 'no vendor'),  # varargs / unknown
+]
+
+
 def part1():
     bad = 0
     for n, c, want, why in RULES:
         got = ta.rule(n, c, V)
         if got[0] != want or not got[1].startswith(why):
             print('FAIL rule %s: got %s, want %s / %s' % (n, got, want, why)); bad += 1
+    for n, c, k, soc, want, why in RULES3:
+        got = ta.rule(n, c, V3, k, soc)
+        if got[0] != want or not got[1].startswith(why):
+            print('FAIL rule3 %s (%s, %s args): got %s, want %s / %s' % (n, soc, k, got, want, why)); bad += 1
+    # a norm claim of shared t32 code loses against the one t33_* claim in the T33 build (lower rule)
+    u3 = {'t32_ysp_frame_done_interrupt': ('u.h', '', 1),
+          't33_ysp_fd': ('v.h', ' tisp_ysp_t33_frame_done_interrupt: ysp ', 1)}
+    r3 = ta.build(u3, set(u3), V3, 't33')
+    if r3['t33_ysp_fd'][0] != 'tisp_ysp_t33_frame_done_interrupt' or r3['t32_ysp_frame_done_interrupt'][0]:
+        print('FAIL build3 own SoC claim: %s' % r3); bad += 1
     units = {n: ('u.c', '') for n in ('t32_tx_os_tisp_set_fps', 't32_aec_tisp_set_fps', 't32_tx_os_isp_printf')}
     units.update({'t32_blk_lce_top_change_state': ('u.c', ' tisp_lce_top_change_state: a '),
                   't32_pf_lce_top_change_state': ('u.c', ' tisp_lce_top_change_state: b ')})
@@ -58,7 +90,10 @@ FROZEN = [('t33', 'aw_flicker', 'tisp_flicker_init'), ('t33', 't32_tx_os_tisp_se
           ('t33', 't32_defog_img_filter25', 'tisp_defog_img_filter25'),
           ('t33', 't32_tx_os_tisp_s_osd_attr_nl', 'tisp_s_osd_attr'), ('t33', 'drv_rd', 'NOVENDOR'),
           ('t32', 't32_tx_os_tisp_set_fps', 'tisp_set_fps'), ('t32', 't32_aec_tisp_set_fps', 'NOVENDOR'),
-          ('t32', 't32_tx_os_tisp_s_hv_flip', 'tisp_s_hv_flip')]
+          ('t32', 't32_tx_os_tisp_s_hv_flip', 'tisp_s_hv_flip'),
+          ('t33', 't32_msca_curve_calc', 'tisp_msca_t33_curve_calc'), ('t33', 't33_ysp_frame_done', 'tisp_ysp_t33_frame_done_interrupt'),
+          ('t33', 't33_msca_get_autozoom', 'tisp_msca_t33_api_get_autozoom'), ('t33', 't32_msca_api_get_autozoom', 'NOVENDOR'),
+          ('t32', 't32_tmo_interplate1', 'tisp_tmo_tmo_interplate1'), ('t32', 't33_refresh_para', 'NOVENDOR')]
 
 
 def table(path):

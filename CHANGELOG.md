@@ -30,6 +30,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   thingino/ingenic-sdk main 23c4cb85 (7 findings), passes on the fix and kills 6 mutants. It SKIPs
   while the pinned `external/ingenic-sdk` has no 7.x tree (`SDK_7X=<checkout>` to run it). Host-only.
 
+## 2026-12-22: T32/T33 name map round 3: norm and named rules (openimp #1453)
+
+- `tools/ko_emu/t3x_alias.py` gets two rules after modprefix / suffix: `norm` (names equal after lower-casing and
+  dropping the tisp_ / tiziano_ / lib_tisp_ / t3x_ / tx_os_ lead words and a _t33 word inside:
+  `t32_msca_curve_calc` -> `tisp_msca_t33_curve_calc`) and `named` (the comment above names one vendor function, our
+  argument count fits the argument registers it reads, and both names share a word: `t33_ysp_frame_done` ->
+  `tisp_ysp_t33_frame_done_interrupt`). Neither maps a t33_* name in the T32 build, and a norm / named claim of shared
+  t32 code loses against the one t33_* claim in the T33 build. A lead-comment address alone stays no signal (a section
+  comment over `t32_awb_axis_index` names `Tiziano_Awb_Ct_Cal`).
+- Mapped: T33 629 -> 726 of 3283, T32 819 -> 884 of 3484; no earlier mapping changed on T32, two T33 suffix rows
+  became ambiguous (NOVENDOR) against a stronger norm claim. Table regenerated.
+- Guard: `tests/t3x_alias_1453_check.py` part 1b (rule samples incl. near misses, own-SoC claim) and new frozen rows;
+  five rule mutants fail it. Tooling only, no driver change.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
