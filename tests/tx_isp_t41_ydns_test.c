@@ -11,7 +11,7 @@ int main(void)
 	memcpy(before,s,sizeof(s)); memcpy(saved,words,sizeof(words));
 	assert(t41_ydns_interpolate(p+1,T41_YDNS_PARAM_BYTES-1,s+1,T41_YDNS_STATE_BYTES,0)<0);
 	assert(t41_ydns_interpolate(p+1,T41_YDNS_PARAM_BYTES,s+1,T41_YDNS_STATE_BYTES-1,0)<0);
-	assert(t41_ydns_interpolate(p+1,T41_YDNS_PARAM_BYTES,s+1,T41_YDNS_STATE_BYTES,~0U)<0);
+	/* no upper gain limit (stock sra + last knot, openimp #1777): ~0U is accepted */ assert(t41_ydns_interpolate(p+1,T41_YDNS_PARAM_BYTES,s+1,T41_YDNS_STATE_BYTES,~0U)>=0); memcpy(s,before,sizeof(s));
 	assert(!memcmp(s,before,sizeof(s)));
 	assert(t41_ydns_pack(p+1,T41_YDNS_PARAM_BYTES,s+1,T41_YDNS_STATE_BYTES,2,words+1,8)<0);
 	assert(t41_ydns_pack(p+1,T41_YDNS_PARAM_BYTES,s+1,T41_YDNS_STATE_BYTES,0,words+1,7)<0);
