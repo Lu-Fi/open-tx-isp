@@ -11,6 +11,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - #1778: `isp_vic_frd_show` bounded the error log with an unsigned compare; stock @0x10ec uses signed `i < err_all` (max 1000 lines). No runtime effect (err_all counts up from 0).
 - Oracle harness: `tools/ko_emu/hand_t21/` hand specs (`__fill_v4l2_buffer` state set, `tx_isp_module_init` / `tisp_netlink_init` / `isp_mem_init` symbol addresses as PTRSYM tokens); `add_preempt_count` / `sub_preempt_count` / `preempt_schedule` (inlined spin locks of the CONFIG_PREEMPT 3.10 kernel) are silent kernel helpers in specgen / t33_binoracle like the other lock helpers.
 
+## 2026-12-22: T41 isp-w02 write handler proven against stock, 5-byte `dir` write (openimp #1732, #539)
+- `t41_isp_vic_cmd_set` (snapraw / mode / dir / help of /proc/jz/isp/isp-w02) now has a binary oracle against stock `isp_vic_cmd_set` (tx-isp-t41.ko 0x3904): `tools/ko_emu/oracle_t41_vic_cmd_set_539aa.py`, 800 states, all 609 stock instructions run, 8 input mutants die. Oracle-proven, not bit-exact; host only, not device-tested.
+- One deviation found and fixed (#1732): a 5-byte `dir` write ("dir " + newline) left the snapraw directory unchanged; stock clears it (0x40f4 memset, memcpy of count - 5 = 0). Shorter `dir` writes keep our length test (stock would copy ~4 GB).
+- Readable: the VIC device and sensor attribute are read through `struct t41_vic_snap_dev` / `struct t41_vic_snap_attr` instead of raw offsets. No other behaviour change.
+- Ours and not in stock, unchanged (listed in the oracle header): kfree of the command buffer on error exits, the #1308 MDMA stop, the NULL sensor attribute test, the filp_open error test.
+- Guard `t41_vic_cmd_set_1732_check` (4 source mutants; oracle + 8 mutants with `T41_OEM_KO` + `T41_NOINL_O`).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

@@ -54899,9 +54899,33 @@ static void t41w_save_file(const char *name, const void *vaddr, size_t n)
 	set_fs(old);
 }
 
+/* what isp_vic_cmd_set uses of the sensor attribute and of the VIC device (stock offsets) */
+struct t41_vic_snap_attr {
+	uint8_t reserved_000[0x80];
+	uint32_t format;			/* 0x80: 7 = NV12, else RAW16 */
+	uint8_t reserved_084[0x94 - 0x84];
+	uint32_t wdr_mode;			/* 0x94: 0 = linear, 2 = long and short frame in two passes */
+};
+
+struct t41_vic_snap_dev {
+	uint8_t reserved_000[0xe8];
+	uintptr_t regs;				/* 0xe8: VIC register base */
+	uint8_t reserved_0ec[0x114 - 0xec];
+	uint32_t width;				/* 0x114 */
+	uint32_t height;			/* 0x118 */
+	uint8_t reserved_11c[0x148 - 0x11c];
+	struct t41_vic_snap_attr *attr;		/* 0x148: sensor attribute, NULL before a sensor is synced */
+	uint8_t reserved_14c[0x1a8 - 0x14c];
+	uint32_t snap_paddr;			/* 0x1a8: snap buffer, 0 = none */
+	uint32_t snap_vaddr;			/* 0x1ac */
+	struct completion snap_done;		/* 0x1b0: MDMA done */
+};
+
+#define T41_VIC_SNAP_WDR_REG	0x1ac		/* WDR snap pass: 0x4440 first, 0x4441 second, 0x4410 = normal again */
+
 /* stock isp_vic_cmd_set 0x3904..0x4288 (.write of isp_vic_frd_fops, /proc/jz/isp/isp-w02): seq->private = the VIC
- * subdev, +0x10c the VIC device (+0x114 width, +0x118 height, +0x148 sensor attr: +0x80 format (7 = NV12), +0x94 WDR /
- * frame mode, +0x1a8 snap paddr, +0x1ac snap vaddr, +0x1b0 MDMA completion, +0xe8 register base).
+ * subdev, +0x10c the VIC device (struct t41_vic_snap_dev).  Proven against the stock function by
+ * tools/ko_emu/oracle_t41_vic_cmd_set_539aa.py (all 609 stock instructions; its header lists what is ours).
  * "snapraw <vinum> [num]" grabs num RAW (or NV12) frames through VIC MDMA into <dir>/snapN.raw; "mode <0|1|2>" picks
  * the buffer (kmalloc / isp_malloc_buffer / the MDNS buffer), "dir <path>" the output directory, "help" prints. */
 /* openimp #1308 (beyond vendor, user OK 2026-12-09, as T40 #1254): a snapraw whose
@@ -54919,7 +54943,9 @@ static noinline void t41_snap_mdma_disarm(uintptr_t vic)
 noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	struct seq_file *m = file->private_data;
-	uintptr_t sd = (uintptr_t)m->private, vic = 0, attr;
+	uintptr_t sd = (uintptr_t)m->private, vic = 0;
+	struct t41_vic_snap_dev *dev;
+	struct t41_vic_snap_attr *attr;
 	int small = count < 33;
 	ssize_t ret = count;
 	char *buf, *end = NULL, name[64];
@@ -54940,7 +54966,8 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 		ret = -EFAULT;
 		goto out;
 	}
-	attr = *(uintptr_t *)(vic + 0x148);
+	dev = (struct t41_vic_snap_dev *)vic;
+	attr = dev->attr;
 	if (t41w_cmd(buf, t41w_c_snapraw, 7)) {					/* 0x3a30 */
 		vinum = private_simple_strtoull(buf + 8, &end, 0);		/* 0x3a5c.. */
 		num = private_simple_strtoull(end + 1, NULL, 0);
@@ -54956,21 +54983,21 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 			ret = -ENODEV;
 			goto out;
 		}
-		bpl = *(uint32_t *)(vic + 0x114) * 2;				/* RAW16; NV12: 1.5 bytes per pixel */
-		if (*(uint32_t *)(attr + 0x80) == 7)
-			bpl = *(uint32_t *)(vic + 0x114) * 3 >> 1;
-		isize = bpl * *(uint32_t *)(vic + 0x118);
-		if (*(uint32_t *)(attr + 0x94))					/* WDR: long + short frame */
+		bpl = dev->width * 2;				/* RAW16; NV12: 1.5 bytes per pixel */
+		if (attr->format == 7)
+			bpl = dev->width * 3 >> 1;
+		isize = bpl * dev->height;
+		if (attr->wdr_mode)					/* WDR: long + short frame */
 			num <<= 1;
 		bsize = num * isize;
-		private_dma_sync_single_for_device(NULL, *(uint32_t *)(vic + 0x1a8), bsize, 2);	/* 0x3b54, stock order */
-		isp_printf(0, t41w_vinfo, 0, *(uint32_t *)(vic + 0x114), *(uint32_t *)(vic + 0x118), isize, num, bsize);
-		if (*(uint32_t *)(vic + 0x114) > 0xf00) {				/* 0x3b84 */
-			private_seq_printf(m, t41w_width, *(uint32_t *)(vic + 0x114));
+		private_dma_sync_single_for_device(NULL, dev->snap_paddr, bsize, 2);	/* 0x3b54, stock order */
+		isp_printf(0, t41w_vinfo, 0, dev->width, dev->height, isize, num, bsize);
+		if (dev->width > 0xf00) {				/* 0x3b84 */
+			private_seq_printf(m, t41w_width, dev->width);
 			ret = 0;
 			goto out;
 		}
-		if (*(uint32_t *)(vic + 0x1a8)) {					/* 0x3bb4 */
+		if (dev->snap_paddr) {					/* 0x3bb4 */
 			private_seq_printf(m, t41w_busy);
 			ret = 0;
 			goto out;
@@ -54978,18 +55005,18 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 		if (t41_snapraw_mode == 0) {					/* 0x3be0 */
 			uintptr_t va = (uintptr_t)private_kmalloc(bsize, 0x24000c0);
 
-			*(uint32_t *)(vic + 0x1ac) = va;
-			*(uint32_t *)(vic + 0x1a8) = private_virt_to_phys(va);
+			dev->snap_vaddr = va;
+			dev->snap_paddr = private_virt_to_phys(va);
 			isp_printf(0, t41w_m0);
 		} else if (t41_snapraw_mode == 1) {				/* 0x3d00.. */
 			uint32_t pa = isp_malloc_buffer(bsize);
 
-			*(uint32_t *)(vic + 0x1a8) = pa;
-			*(uint32_t *)(vic + 0x1ac) = private_phys_to_virt(pa);
+			dev->snap_paddr = pa;
+			dev->snap_vaddr = private_phys_to_virt(pa);
 			isp_printf(0, t41w_m1);
 			num = 1;
 		} else if (t41_snapraw_mode == 2) {				/* 0x3d50.. */
-			int r = tisp_mdns_addr_alloc(0, vic + 0x1ac, vic + 0x1a8);
+			int r = tisp_mdns_addr_alloc(0, (uintptr_t)&dev->snap_vaddr, (uintptr_t)&dev->snap_paddr);
 
 			if (r) {
 				isp_printf(1, t41w_m2err);
@@ -55003,19 +55030,19 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 			ret = -1;
 			goto out;
 		}
-		isp_printf(0, t41w_paddr, t41w_vic_fn, 1974, *(uint32_t *)(vic + 0x1a8), isize,
-			   *(uint32_t *)(vic + 0x114), *(uint32_t *)(vic + 0x118));	/* 0x3c58 */
-		if (*(uint32_t *)(vic + 0x1a8)) {
-			wdr = *(uint32_t *)(attr + 0x94);
+		isp_printf(0, t41w_paddr, t41w_vic_fn, 1974, dev->snap_paddr, isize,
+			   dev->width, dev->height);	/* 0x3c58 */
+		if (dev->snap_paddr) {
+			wdr = attr->wdr_mode;
 			loops = wdr == 2 ? 2 : 1;
 			tmo = 600;
 			while (loops--) {						/* 0x3cd0.. */
 				if (wdr == 2)
-					*(volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + 0x1ac) = loops ? 0x4440 : 0x4441;
-				fmt = *(uint32_t *)(attr + 0x80) == 7 ? 7 : 0;
-				vic_mdma_enable(vic, 0, 0, fmt != 7 && *(uint32_t *)(attr + 0x94) != 0, num,
-						*(uint32_t *)(vic + 0x1a8), fmt);
-				while ((w = (long)private_wait_for_completion_timeout((struct completion *)(vic + 0x1b0), 20)) < 0) {
+					*(volatile uint32_t *)(dev->regs + T41_VIC_SNAP_WDR_REG) = loops ? 0x4440 : 0x4441;
+				fmt = attr->format == 7 ? 7 : 0;
+				vic_mdma_enable(vic, 0, 0, fmt != 7 && attr->wdr_mode != 0, num,
+						dev->snap_paddr, fmt);
+				while ((w = (long)private_wait_for_completion_timeout(&dev->snap_done, 20)) < 0) {
 					if (--tmo == 0) {				/* 0x3e70..0x3ea0 */
 						private_seq_printf(m, t41w_tmo);
 						vic_mdma_bypass_onoff = 0;	/* #1308 */
@@ -55029,8 +55056,8 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 				for (i = 0, off = 0; i != num; i++, off += isize) {	/* 0x3ec0.. */
 					snprintf(name, sizeof(name), t41w_fmt_snap, t41_vic_dir_buf,
 						 fmt == 7 ? i : loops + i, fmt == 7 ? t41w_nv12 : t41w_raw);
-					private_dma_cache_sync(NULL, (void *)(uintptr_t)*(uint32_t *)(vic + 0x1a8), 0x100000, 0);
-					t41w_save_file(name, (void *)(uintptr_t)(*(uint32_t *)(vic + 0x1ac) + off), isize);
+					private_dma_cache_sync(NULL, (void *)(uintptr_t)dev->snap_paddr, 0x100000, 0);
+					t41w_save_file(name, (void *)(uintptr_t)(dev->snap_vaddr + off), isize);
 				}
 			}
 		}
@@ -55039,8 +55066,8 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 			armed = 0;
 		}
 		if (t41_snapraw_mode == 2) {					/* stock .data+0xfa8 re-read */
-			if (*(uint32_t *)(attr + 0x94) == 2)
-				*(volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + 0x1ac) = 0x4410;
+			if (attr->wdr_mode == 2)
+				*(volatile uint32_t *)(dev->regs + T41_VIC_SNAP_WDR_REG) = 0x4410;
 			tisp_mdns_addr_free(0);
 		}
 	} else if (t41w_cmd(buf, t41w_c_mode, 4)) {					/* 0x3fec */
@@ -55059,7 +55086,7 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 			ret = -1;
 			goto out;
 		}
-		if (count > 5) {
+		if (count >= 5) {					/* stock: no test, memcpy of count - 5 (openimp #1732) */
 			memset(t41_vic_dir_buf, 0, sizeof(t41_vic_dir_buf));
 			memcpy(t41_vic_dir_buf, buf + 4, count - 5);		/* drops the trailing newline */
 		}
@@ -55082,13 +55109,13 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 release:									/* 0x3cb4..0x3cfc */
 	if (armed)
 		t41_snap_mdma_disarm(vic);				/* #1308, beyond vendor */
-	if (*(uint32_t *)(vic + 0x1a8)) {
+	if (dev->snap_paddr) {
 		if (t41_snapraw_mode == 0)
-			private_kfree((void *)(uintptr_t)*(uint32_t *)(vic + 0x1ac));
+			private_kfree((void *)(uintptr_t)dev->snap_vaddr);
 		else if (t41_snapraw_mode == 1)
-			isp_free_buffer(*(uint32_t *)(vic + 0x1a8));
-		*(uint32_t *)(vic + 0x1a8) = 0;
-		*(uint32_t *)(vic + 0x1ac) = 0;
+			isp_free_buffer(dev->snap_paddr);
+		dev->snap_paddr = 0;
+		dev->snap_vaddr = 0;
 	}
 out:
 	if (!small)

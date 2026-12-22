@@ -3222,6 +3222,13 @@ t4x_ae_speed_host:
 t41_printf_1139_check:
 	sh ./check_t41_printf_1139.sh --mutate ../driver/t41
 
+# openimp #1732 / #539: T41 isp-w02 write handler (t41_isp_vic_cmd_set) like stock isp_vic_cmd_set 0x3904, a 5-byte
+# "dir" write clears the directory; oracle with T41_OEM_KO + T41_NOINL_O
+.PHONY: t41_vic_cmd_set_1732_check
+CHECK_TARGETS += t41_vic_cmd_set_1732_check
+t41_vic_cmd_set_1732_check:
+	sh ./check_t41_vic_cmd_set_1732.sh --mutate
+
 t40_printf_1146_check:
 	sh ./check_t40_printf_1146.sh --mutate ../driver/t40
 
