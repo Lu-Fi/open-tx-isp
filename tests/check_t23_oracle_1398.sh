@@ -8,7 +8,8 @@
 # has no pointer fallbacks; tiziano_ccm_lut_parameter (0x22ae0) does not mask the low half;
 # tisp_lsc_lut_mirror_exchange (0x22204) has no argument checks; tiziano_ccm_dn_params_refresh (0x2356c) sets
 # ccm_real (the lift wrote a byte into tisp_BCSH_as32CCMMatrix_t); tisp_set_sharpness (0x657b0) passes a1 on.
-# Guard: those shapes in the source.  Oracle (T23_OEM_KO + T23_CORE_O): tests/t23_oracle_1398/*.spec.
+# Guard: those shapes in the source.  Oracle (T23_OEM_KO + T23_CORE_O): tests/t23_oracle_1398/*.spec (also
+# tiziano_gib_deir_ir_interpolation, tisp_channel_start, tisp_channel_main_stop: vendor-equal, #539 tr-t23c).
 # --mutate: each listed regression must fail.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 H=$(cd "$(dirname "$0")" && pwd)

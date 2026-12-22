@@ -12424,11 +12424,11 @@ static unsigned char major[12];
 static uintptr_t cls;
 static uintptr_t tisp_gib_blc_ag;
 static uintptr_t init_35718;
-static uintptr_t deir_flag_35749;
-static uintptr_t deir_flag_last_35750;
-static unsigned char gib_deir_r_35755[132];
-static unsigned char gib_deir_g_35756[132];
-static unsigned char gib_deir_b_35757[132];
+static uintptr_t deir_flag;
+static uintptr_t deir_flag_last;
+static unsigned char gib_deir_r[132];
+static unsigned char gib_deir_g[132];
+static unsigned char gib_deir_b[132];
 static unsigned char trig_set_deir[12];
 static int32_t awb_num;
 static uintptr_t awb_dn_refresh_flag;
@@ -17912,7 +17912,7 @@ static int regtrace_t23_source_gib_write_tuning_startup(void)
         printk(KERN_WARNING
                "t23: source GIB de-IR value=%u region=%u committed\n",
                regtrace_t23_source_gib_ir_value,
-               (unsigned int)deir_flag_35749);
+               (unsigned int)deir_flag);
     }
 
     if (tuning_ret)
@@ -39700,13 +39700,13 @@ uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value)
         flag = 3;
     else
         flag = 4;
-    deir_flag_35749 = flag;
+    deir_flag = flag;
 
     if (flag == 1 || flag == 3) {
-        deir_flag_last_35750 = flag;
+        deir_flag_last = flag;
         commit = true;
-    } else if (deir_flag_last_35750 != flag) {
-        deir_flag_last_35750 = flag;
+    } else if (deir_flag_last != flag) {
+        deir_flag_last = flag;
         commit = true;
     }
     if (!commit)
@@ -39719,21 +39719,21 @@ uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value)
         blue = (const uint32_t *)tiziano_gib_deir_b_h;
         break;
     case 1:
-        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_r_35755,
+        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_r,
                                      ir_value, points[3], points[2],
                                      (const uint32_t *)tiziano_gib_deir_r_h,
                                      (const uint32_t *)tiziano_gib_deir_r_m);
-        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_g_35756,
+        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_g,
                                      ir_value, points[3], points[2],
                                      (const uint32_t *)tiziano_gib_deir_g_h,
                                      (const uint32_t *)tiziano_gib_deir_g_m);
-        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_b_35757,
+        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_b,
                                      ir_value, points[3], points[2],
                                      (const uint32_t *)tiziano_gib_deir_b_h,
                                      tiziano_gib_deir_b_m);
-        red = (const uint32_t *)gib_deir_r_35755;
-        green = (const uint32_t *)gib_deir_g_35756;
-        blue = (const uint32_t *)gib_deir_b_35757;
+        red = (const uint32_t *)gib_deir_r;
+        green = (const uint32_t *)gib_deir_g;
+        blue = (const uint32_t *)gib_deir_b;
         break;
     case 2:
         red = (const uint32_t *)tiziano_gib_deir_r_m;
@@ -39741,21 +39741,21 @@ uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value)
         blue = tiziano_gib_deir_b_m;
         break;
     case 3:
-        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_r_35755,
+        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_r,
                                      ir_value, points[1], points[0],
                                      (const uint32_t *)tiziano_gib_deir_r_m,
                                      (const uint32_t *)tiziano_gib_deir_r_l);
-        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_g_35756,
+        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_g,
                                      ir_value, points[1], points[0],
                                      (const uint32_t *)tiziano_gib_deir_g_m,
                                      (const uint32_t *)tiziano_gib_deir_g_l);
-        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_b_35757,
+        tiziano_gib_deir_interpolate((uint32_t *)gib_deir_b,
                                      ir_value, points[1], points[0],
                                      tiziano_gib_deir_b_m,
                                      (const uint32_t *)tiziano_gib_deir_b_l);
-        red = (const uint32_t *)gib_deir_r_35755;
-        green = (const uint32_t *)gib_deir_g_35756;
-        blue = (const uint32_t *)gib_deir_b_35757;
+        red = (const uint32_t *)gib_deir_r;
+        green = (const uint32_t *)gib_deir_g;
+        blue = (const uint32_t *)gib_deir_b;
         break;
     default:
         red = (const uint32_t *)tiziano_gib_deir_r_l;

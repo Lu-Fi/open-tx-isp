@@ -443,6 +443,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   vendor failure unwind (stops above channel 0, mode 3 walks below the array) is kept and documented. Oracle-proven,
   not bit-exact: `t40_fs_ioctl_539_oracle` 0 mismatches vs the vendor ko on the noinline object, source mutants die.
 
+## 2026-12-22: T23 oracle closes four #1397/#1398 leftovers, oracle tool fixes (openimp #539, #1397, #1398)
+
+- `tiziano_gib_deir_ir_interpolation`, `tisp_bcsh_ev_update`, `tisp_channel_start`, `tisp_channel_main_stop`:
+  vendor-equal; the triage mismatches were harness artefacts (lifted statics named `name_NNNNN`, random BCSH gate
+  thresholds the stock init always sets to 40 / 32, channel words beyond the 3 channels). New specs in
+  `tests/t23_oracle_1398/` (0 mismatches, all reachable branch directions, mutants die); `tisp_bcsh_ev_update`
+  is covered by `t23_bcsh_restart_1620_check`. `tisp_channel_start` ch0 keeps the own OSD restart (not compared).
+- GIB de-IR statics renamed to the vendor names (`gib_deir_r/g/b`, `deir_flag`, `deir_flag_last`); no code change.
+- `t33_binoracle`: pointer compare also strips a lifter `_NNNN` suffix of file statics.
+- `oracle_auto`: unit build timeout scales with the host load (900 s fixed made every function UNGEN at load > 70),
+  `ORACLE_BUILD_TIMEOUT` overrides; guard `tests/oracle_auto_timeout_check.py` (`make oracle_auto_timeout_check`).
+
 ## 2026-12-22: T23 tuning refreshes from the active bank, GIB / CCM day-night lift bugs (openimp #1397, #1398)
 
 - `tiziano_gib_params_refresh` read the GIB block from active bank + 0x5b9c instead of + 0x2a9c (stock

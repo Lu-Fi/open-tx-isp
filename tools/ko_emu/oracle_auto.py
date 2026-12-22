@@ -17,11 +17,23 @@ import argparse, concurrent.futures as cf, csv, glob, os, re, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def build_timeout(base=900, cap=3600):
+    """Unit build timeout: 900 s on an idle host, scaled with the 1-min load per CPU (a T23 core build took > 900 s
+    at load > 70 on 2026-12-22 and every function became UNGEN); ORACLE_BUILD_TIMEOUT=N overrides."""
+    if os.environ.get('ORACLE_BUILD_TIMEOUT'):
+        return int(os.environ['ORACLE_BUILD_TIMEOUT'])
+    try:
+        f = os.getloadavg()[0] / max(1, os.cpu_count() or 1)
+    except OSError:
+        f = 1.0
+    return int(min(cap, base * max(1.0, f * 2)))
+
+
 def sh(cmd, env=None, timeout=900):
     try:
         p = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, env=env, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return 124, 'TIMEOUT after %d s' % timeout       # one runaway function must not end the unit run
+        return 124, 'TIMEOUT after %d s (load %.0f; raise ORACLE_BUILD_TIMEOUT)' % (timeout, os.getloadavg()[0])      # one runaway function must not end the unit run
     return p.returncode, p.stdout + p.stderr
 
 
@@ -38,7 +50,7 @@ def build_obj(a, tree, work, unit):
         # per-function keys do not cover (kernel/SDK headers, includes the splitter cannot follow)
         os.environ['ORACLE_CFLAGS'] = (fl + ' -MD -MF ' + dep).strip()
         env = dict(os.environ, FILE=unit, WT=tree, WORK=work, MKBASE='1', CPUS=a.cpus)
-        rc, out = sh(['bash', a.check_soc, a.soc], env)
+        rc, out = sh(['bash', a.check_soc, a.soc], env, timeout=build_timeout())
         if not rc and os.path.exists(o):
             print('unit object flags: %s' % (fl or 'plain')); a.obj_flags = fl or 'plain'
             os.environ['ORACLE_CFLAGS'] = fl          # mutant objects: same flags, no dependency file
@@ -66,7 +78,7 @@ def keep_tree(a, fns):
                % ''.join('\t(void *)%s,\n' % f for f in fns)) if fns else ''
         open(usrc, 'w').write(text + tab)
         env = dict(os.environ, FILE=a.unit, WT=kt, WORK=a.work + '/keepchk', MKBASE='1', CPUS=a.cpus, ORACLE_CFLAGS='')
-        rc, out = sh(['bash', a.check_soc, a.soc], env)
+        rc, out = sh(['bash', a.check_soc, a.soc], env, timeout=build_timeout())
         err = out + ''.join(open(e, errors='replace').read() for e in glob.glob(a.work + '/keepchk/*/*.err'))
         bad = set(re.findall(r"'(\w+)' undeclared", err)) & set(fns)
         if not bad:
@@ -335,7 +347,7 @@ def main():
                 env = dict(os.environ, FILE=a.unit, WT=mt, WORK=mt + '/w', MKBASE='1', CPUS=a.cpus)
                 if os.path.exists(mo):
                     os.remove(mo)
-                rc, out = sh(['bash', a.check_soc, a.soc], env)
+                rc, out = sh(['bash', a.check_soc, a.soc], env, timeout=build_timeout())
                 if os.path.exists(mo):
                     break
                 bad = {(fsrc, int(x)) for fsrc in files
