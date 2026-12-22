@@ -330,6 +330,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-22: T41 tisp_awb_tgain_update readable C (openimp #539)
 - The machine-lifted body (nested casts into awb_info, a dead `t9` local) is now plain C through `struct t41_awb_context` / `struct t41_awb_algo_state` (`->gain`, +0xea9c), vendor 0x3216c. Proof: pinned object compare 1523 SAME (identical code). No behaviour change.
 
+## 2026-12-22: T23 isp-w02 VIC frame/error counters fed on the live IRQ path (openimp #1705)
+- `/proc/jz/isp/isp-w02` printed all zeros while frames flowed: the only writer of the VIC frame
+  count (vic+0x164) and the 13 error words was the lifted `isp_vic_interrupt_service_routine`
+  (stock tx-isp-t23.ko 0x3124), which the hand-written live path `isp_irq_handle_body` never calls.
+- New `t23_vic_irq_count()` is called from the live VIC branch with the unmasked status0/status1
+  and counts exactly like the stock ISR (same bit map, same `vic_start_ok != 0` gate); restart,
+  bypass and snapraw handling are unchanged.
+- Guard `tests/check_t23_vic_irq_count_1705.sh`: host run of the helper against the lifted stock ISR
+  for every status bit (186 cases, 0 diff); fails on the old code; 9/9 mutants killed.
+  Device re-proof on T23 owed.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
