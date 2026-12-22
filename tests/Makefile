@@ -4742,3 +4742,7 @@ ORACLES += t40_hwrefresh_csi_539_oracle
 # T40 tisp_hardware_reg_refresh + csi_core_ops_init vs the stock functions (openimp #539)
 t40_hwrefresh_csi_539_oracle:
 	sh ./t40_hwrefresh_csi_539_oracle.sh
+
+ORACLES += t40_wlut_539_oracle
+t40_wlut_539_oracle:
+	sh ./t40_wlut_539_oracle.sh
