@@ -744,6 +744,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   keeps the #1791 by-value version; this adds the binary oracle `tests/t31_binoracle/awbclu` (set, get, s/g wrappers,
   stock by-value ABI) on it: 8000 cases, 8/8 mutants dead. Host only; device proof owed.
 
+## 2026-12-22: T31 AE and WDR tuning parameter ids like the vendor (openimp #1795, #1796)
+- `tisp_ae_param_array_get` / `_set`: id 0x9 returned size 0 (stock `_at_list`, our `ae_at_list`), id 0x18 returned
+  `ae_at_list` (stock `ae_comp_at_list`, now a 40-byte list loaded from the IQ bin at +0xe7c like
+  `tiziano_ae_params_refresh` 0x52d8c). Set ids 0x13..0x15 / 0x17 / 0x18 only report the size like stock (ours
+  overwrote the AE result / statistics); every set now marks the AE flags and reprograms both AE channels like the
+  stock tail 0x55b24 (`tisp_ae_s_comp` order).
+- `tisp_wdr_param_array_set`: id 0x431 keeps word 2 of the tool control block (the computed area, stock loop
+  0x62264) and re-inits WDR; the other ids only copy like stock (ours re-initialised WDR after every id). Invalid
+  ids log like stock. Ours still re-inits only once the WDR buffers exist (`wdr_ready`).
+- New binary oracles `tests/t31_binoracle/aepa` (2 x 2038 cases, every id -1..0x24, 9/9 mutants) and `wdrpa`
+  (2 x 2055 cases, every id 0x3fd..0x433, 7/7 mutants). Device proof owed (T31 .21).
+
 ## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
 - `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
 

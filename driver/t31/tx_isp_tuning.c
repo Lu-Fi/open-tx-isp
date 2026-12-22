@@ -3702,6 +3702,8 @@ static struct ae_ev_list ae_comp_ev_list = { .data = {
 	0x080, 0x080, 0x000, 0x03c, 0x03c, 0x222, 0x708, 0xbb8,
 	0x1770, 0x348a
 }};
+/* stock ae_comp_at_list: IQ bin list at tparams+0xe7c, only read/written by the tuning ids (0x18) */
+static struct ae_ev_list ae_comp_at_list;
 static struct ae_ev_list ae_extra_at_list = { .data = {
 	0x028, 0x023, 0x01e, 0x019, 0x080, 0x080, 0x080, 0x080,
 	0x080, 0x080
@@ -16038,6 +16040,8 @@ static int tisp_ae_param_array_info(int param_type, void **param_ptr, int *param
             *param_size = sizeof(_lum_list);
             break;
         case 9:
+            *param_ptr = &ae_at_list;   /* stock _at_list */
+            *param_size = sizeof(ae_at_list);
             break;
         case 0xa:
             *param_ptr = &_deflicker_para;
@@ -16096,8 +16100,8 @@ static int tisp_ae_param_array_info(int param_type, void **param_ptr, int *param
             *param_size = sizeof(ae_comp_ev_list);
             break;
         case 0x18:
-            *param_ptr = &ae_at_list;
-            *param_size = sizeof(ae_at_list);
+            *param_ptr = &ae_comp_at_list;
+            *param_size = sizeof(ae_comp_at_list);
             break;
         case 0x19:
             *param_ptr = &ae_extra_at_list;
@@ -16172,6 +16176,9 @@ int tisp_ae_param_array_get(int param_type, void *buffer, int *size)
     return 0;
 }
 
+/* stock 0x557dc: copy (ids 0x13..0x15, 0x17, 0x18 only report the size),
+ * then mark the AE state like tisp_ae_s_comp (IspAeFlag block
+ * +16 / +20 = 1, +28 = 0) and reprogram both AE channels (openimp #1795) */
 int tisp_ae_param_array_set(int param_type, void *buffer, int *size)
 {
     void *dest_ptr = NULL;
@@ -16187,14 +16194,19 @@ int tisp_ae_param_array_set(int param_type, void *buffer, int *size)
     if (ret)
         return ret;
 
-    if (data_size == 0) {
-        *size = 0;
-        return 0;
+    switch (param_type) {
+    case 0x13: case 0x14: case 0x15:    /* AE result / statistics */
+    case 0x17: case 0x18:               /* ae_comp_ev_list / ae_comp_at_list */
+        break;
+    default:
+        memcpy(dest_ptr, buffer, data_size);
     }
-
-    memcpy(dest_ptr, buffer, data_size);
     *size = data_size;
-    pr_debug("tisp_ae_param_array_set: type=%d, size=%d\n", param_type, data_size);
+    data_a0df0 = 1;
+    data_a0df4 = 1;
+    data_a0dfc = 0;
+    tiziano_ae_set_hardware_param(0, _ae_parameter.data, 1);
+    tiziano_ae_set_hardware_param(1, _ae_parameter.data, 1);
     return 0;
 }
 
@@ -32150,6 +32162,7 @@ int tiziano_ae_params_refresh(void)
         memcpy(&_scene_roi_weight,  p + TPARAMS_OFF_SCENE_ROI_WEIGHT, 0x384);
         memcpy(&ae_comp_param,      p + TPARAMS_OFF_AE_COMP_PARAM, 0x18);
         memcpy(&ae_comp_ev_list,    p + TPARAMS_OFF_AE_COMP_EV_LIST, 0x28);
+        memcpy(&ae_comp_at_list,    p + TPARAMS_OFF_AE_COMP_AT_LIST, 0x28);
         memcpy(&ae_extra_at_list,   p + TPARAMS_OFF_AE_EXTRA_AT_LIST, 0x28);
 
         /* OEM 0x52d74: seed the exposure state only during initial setup.

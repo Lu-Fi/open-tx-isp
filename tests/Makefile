@@ -1772,6 +1772,16 @@ t33_binoracle_clmct:
 t33_binoracle_ctup:
 	./t33_binoracle/run.sh ctup
 
+# T31 AE / WDR parameter ids (openimp #1795 / #1796): "aepa" tisp_ae_param_array_get / _set ids 0x1..0x22,
+# "wdrpa" tisp_wdr_param_array_get / _set ids 0x3ff..0x431, every id vs the vendor tx-isp-t31.ko
+ORACLES += t31_binoracle_aepa t31_binoracle_wdrpa
+.PHONY: t31_binoracle_aepa t31_binoracle_wdrpa
+t31_binoracle_aepa:
+	./t31_binoracle/run.sh aepa
+
+t31_binoracle_wdrpa:
+	./t31_binoracle/run.sh wdrpa
+
 # T31 binary oracles (openimp #533, harness of t33_binoracle, tests/t31_binoracle/run.sh): "ctev" tisp_ct_update /
 # tisp_ev_update (top bypass gates, unchanged-EV skip, order; #532), "bcshtr" tisp_bcsh_ev_update / _ct_update
 # triggers, both vs the vendor tx-isp-t31.ko instructions (SKIP without T31_OEM_KO / T31_CC or T33_CC / T40_CC)

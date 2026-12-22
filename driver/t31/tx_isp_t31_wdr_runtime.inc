@@ -78,8 +78,10 @@ static void wdr_write(void *context, u32 reg, u32 value)
 static int t31_wdr_param_get(int id, void *buf, int *size)
 {
 	const struct t31_wdr_param *p;
-	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters))
+	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters)) {
+		pr_err("%s: not support param id %d\n", __func__, id);
 		return -1;	/* vendor: invalid id -> -1 (openimp #1201) */
+	}
 	if (!buf || !size)
 		return -EINVAL;
 	p = &wdr_parameters[id - 0x3ff];
@@ -94,17 +96,29 @@ static int t31_wdr_param_set(int id, const void *buf, int *size)
 {
 	const struct t31_wdr_param *p;
 	int ret = 0;
-	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters))
+	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters)) {
+		pr_err("%s: not support param id %d\n", __func__, id);
 		return -1;	/* vendor: invalid id -> -1 (openimp #1201) */
+	}
 	if (!buf || !size)
 		return -EINVAL;
 	p = &wdr_parameters[id - 0x3ff];
 	mutex_lock(&wdr_control_lock);
-	memcpy(p->data, buf, p->bytes);
+	if (id == 0x431) {
+		/* stock 0x62264: all words but 2 (the computed area), then re-init */
+		const u32 *in = buf;
+		u32 i;
+
+		for (i = 0; i < 14; ++i)
+			if (i != 2)
+				p->data[i] = in[i];
+		if (wdr_ready)	/* ours: no re-init before the WDR buffers exist */
+			ret = tiziano_wdr_params_init();
+		wdr_ev.changed = 1;
+	} else {
+		memcpy(p->data, buf, p->bytes);	/* stock: copy only (openimp #1796) */
+	}
 	*size = p->bytes; /* OEM ABI: size is an output, not buffer capacity. */
-	wdr_ev.changed = 1;
-	if (wdr_ready)
-		ret = tiziano_wdr_params_init();
 	mutex_unlock(&wdr_control_lock);
 	return ret;
 }
