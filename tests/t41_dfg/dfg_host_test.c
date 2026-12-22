@@ -80,6 +80,7 @@ static long tisp_event_push(u32 ch, u32 ev) { return 0; }
 static u8 tuning[1024] __aligned(16);
 static u32 tisp_get_tuning(void) { return (u32)(uintptr_t)tuning; }
 static unsigned char tparamsP_storage[8] __aligned(4);
+static unsigned char tpm_cb_storage[336] __aligned(4);	/* PM callback table (dfg_tpm_cb, openimp #1568) */
 static unsigned char tparams_day_storage[8] __aligned(4);
 static unsigned char tparams_night_storage[8] __aligned(4);
 static void *vae_x_tisp_event_push_unused;

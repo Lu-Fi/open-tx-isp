@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T41 ADR / LCE / defog register their PM hooks in tpm_cb like stock (openimp #1568)
+- Stock tisp_adr_init / tisp_lce_init store get_regsize / suspend / resume at tpm_cb+84 / +132; ours had no
+  ADR/LCE hooks, and the defog chain (tx_isp_t41_dfg_c.inc) wrote its three hooks into a private dfg_tpm_cb
+  that tisp_suspend_all / tisp_resume_all never read.  New readable hooks: adr counts 361 and saves
+  0x9000..0x95a0, resume = func_adr_reg_write_every(ch); lce counts 35 and saves 0xe000..0xe088, resume =
+  tisp_lce_write_all_reg(ch) (both drop the callee result and return 0 like stock); dfg_tpm_cb is now tpm_cb.
+  Proof: `t41_pm_hooks_1568_check` (33 oracles vs stock incl. the resume callees func_adr_reg_write_every and
+  tisp_lce_write_all_reg, 0 mismatches; 9 new source mutants and 2 binary mutants of the callees killed);
+  oracle_t41_dfg_c.py (defog PM functions == stock == before).  t33_binoracle.py: new SCRATCH window
+  (mapped, not compared) for ours-only work areas inside a state struct.
+
 ## 2026-12-22: T41 AF/BCSH/CCM/CDNS/MDNS/SDNS/YDNS/YSP register their PM hooks like stock (openimp #1568)
 - Stock tisp_<b>_init tails store get_regsize / suspend / resume in tpm_cb (bytes: mdns 144, af 156, ydns 168,
   cdns 180, sdns 192, ysp 204, bcsh 216, ccm 240); ours stored none, so suspend/resume skipped these blocks.

@@ -60,6 +60,8 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   MAP ADDR SIZE [OFF=V1,V2..]..  (line) map SIZE zero bytes at the fixed address ADDR on both sides (KSEG1 reads of a buffer
                                 address: unicorn translates KSEG0/1, so 0x1000 serves 0xa0001000); the LE u32 at each OFF one of the values per case;
                                 compared after the call
+  SCRATCH ADDR SIZE             (line) map SIZE zero bytes at ADDR like MAP, but NOT compared: the ours-only work area
+                                inside a state struct that a MAP window describes (e.g. a register word list)
   FN NAME ...                   (line) extra fn: callback names (CALLS entries) without an fn: argument: their code addresses
                                 0x70000f00 + 0x10 * i (i = index in the sorted list of all fn names) may be used as
                                 word values in st / nest blocks (callbacks a function loads from a struct)
@@ -189,7 +191,7 @@ allocd = []   # =alloc blocks of the current call, compared after it (#1173)
 ptrsyms = []  # PTRSYM: (vendor symbol, our symbol) whose addresses the code stores (fops, callbacks)
 keepv1 = {'on': False}
 polls = {'l': [], 'cur': [], 'cnt': {}}   # POLL: status words that read 0 for the first N reads of a case, then 1
-kmaps = {'l': [], 'cur': []}   # MAP: fixed address windows (KSEG1 views of buffer addresses), words chosen per case
+kmaps = {'l': [], 'cur': [], 's': []}   # MAP: fixed address windows (KSEG1 views of buffer addresses), words chosen per case
 regwin = {'on': False, 'b': {}}   # REGWIN: byte-addressed ISP register bank shared by system_isp_read/write_8/16/32
 
 
@@ -268,6 +270,8 @@ def parse(path):
             polls['l'].append((int(t[1], 0), [int(v, 0) for v in t[2].split(',')]))
         elif t[0] == 'MAP':
             kmaps['l'].append((int(t[1], 0), int(t[2], 0), [(int(x.split('=')[0], 0), [int(v, 0) for v in x.split('=')[1].split(',')]) for x in t[3:]]))
+        elif t[0] == 'SCRATCH':     # SCRATCH ADDR SIZE: mapped zero bytes, NOT compared (ours-only work area of a state)
+            kmaps['s'].append((int(t[1], 0), int(t[2], 0), []))
         elif t[0] == 'NOP':
             nops.update(t[1:])
         elif t[0] == 'ONOP':
@@ -476,9 +480,16 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     """args: list of ('v', int) / ('v64', int) / ('p', bytes) / ('i', (vsym, bytes)); returns (v0, v1, [buffers],
     [globals], stop)"""
     e.heap_reset(); words = []; ptrs = []; del calllog[:]; regwin['b'].clear(); del allocd[:]
-    for ka, kn, _ in kmaps['l']:
+    for ka, kn, _ in kmaps['l'] + kmaps['s']:
         if ka not in getattr(e, 'kmapped', ()):
-            e.uc.mem_map(ka & ~0xfff, (ka + kn - (ka & ~0xfff) + 0xfff) & ~0xfff); e.kmapped = getattr(e, 'kmapped', set()) | {ka}
+            if not kmaps['s']:
+                e.uc.mem_map(ka & ~0xfff, (ka + kn - (ka & ~0xfff) + 0xfff) & ~0xfff)
+            else:   # SCRATCH windows may share a page with a MAP window: map page by page
+                have = mapped_ranges(e)
+                for pg in range(ka & ~0xfff, ka + kn, 0x1000):
+                    if not any(lo <= pg < hi for lo, hi in have):
+                        e.uc.mem_map(pg, 0x1000)
+            e.kmapped = getattr(e, 'kmapped', set()) | {ka}
         e.uc.mem_write(ka, bytes(kn))
     for ka, kv in kmaps['cur']:
         e.uc.mem_write(ka, struct.pack('<I', kv & M32))

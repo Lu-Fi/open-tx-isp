@@ -233,6 +233,7 @@ static int t41_native_adr_init(unsigned int channel, uintptr_t config)
     t41_adr_stage = 0; t41_adr_tile = 0; t41_adr_error = 0;
     system_irq_func_set(0, 9, (uintptr_t)tiziano_adr_interrupt_static);
     system_reg_write(0x320, 0x20220727);
+    T41_PM_HOOKS(84, adr);
     goto done;
 free_dma:
     kfree(s->dma);
