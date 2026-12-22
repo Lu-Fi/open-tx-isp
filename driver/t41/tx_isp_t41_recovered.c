@@ -9784,7 +9784,7 @@ int32_t tx_isp_vin_resume_module(uintptr_t a0)
     s1 = 0;
     s0 = (uintptr_t)s0 - 288;
     s2 = (uintptr_t)s2 + 276;
-    s7 = s5 + 1220;
+    s7 = (uintptr_t)t41_1139_15;	/* openimp #1660: stock .rodata+1220 = __func__ (the lift added 1220 to &__pow2_lut) */
 
 tx_isp_vin_resume_module0x7c:
     v0 = (uintptr_t)s0 + 288;
@@ -9881,7 +9881,7 @@ int32_t tx_isp_vin_suspend_module(uintptr_t a0)
     s5 = (uintptr_t)t41_1144_25;
     s1 = (uintptr_t)s1 + 276;
     s0 = (uintptr_t)s0 - 288;
-    s6 = (uintptr_t)s4 + 1192;
+    s6 = (uintptr_t)t41_1139_16;	/* openimp #1660: stock .rodata+1192 = __func__ (the lift lost the %hi base: 0x4a8) */
 
 tx_isp_vin_suspend_module0x78:
     v0 = (uintptr_t)s0 + 288;
@@ -33467,267 +33467,24 @@ struct tisp_dpc_wr_info_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003e240 origin=fragment_seed original=tisp_dpc_gain_interp */
-int32_t tisp_dpc_gain_interp(uint32_t a0, uint32_t a1)
+int32_t tisp_dpc_gain_interp(uint32_t channel, uint32_t mode)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        uint32_t *info;
-        uint8_t *params, *state;
-        if (a0 >= ARRAY_SIZE(dpc_info) || a1 > 1)
-            return -EINVAL;
-        info = (uint32_t *)(uintptr_t)dpc_info[a0];
-        if (!t41_kernel_data_ptr(info))
-            return -ENODEV;
-        params = (uint8_t *)(uintptr_t)info[0];
-        state = (uint8_t *)(uintptr_t)info[1];
-        if (!t41_kernel_data_ptr(params) || !t41_kernel_data_ptr(state))
-            return -ENODEV;
-        return t41_dpc_interpolate_bank(params, T41_DPC_PARAM_BYTES, state,
-            T41_DPC_STATE_BYTES, info[3 + a1], a1) ? -EINVAL : 0;
-    }
-#endif
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t s5 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t *info;
+    uint8_t *params, *state;
 
-    if (a0 >= ARRAY_SIZE(dpc_info) || !dpc_info[a0])
+    if (channel >= ARRAY_SIZE(dpc_info) || mode > 1)
         return -EINVAL;
-    a0 = (uintptr_t)&dpc_info[a0];
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v1 = a1 << 2;
-    s2 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    s0 = *(uint32_t *)((char *)v1 + 12);
-
-    s1 = *(uint32_t *)((char *)(v0) + 4);
-    if (LIFT_LIKELY(s2 != 0)) {
-
-        s3 = (uintptr_t)s0 >> 16;
-        if (s1 != 0) { goto tisp_dpc_gain_interp0xb0; }
-
-    }
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_145, t41_pf_144, 1161, t41_pf_144, 1161); });
-
-    s5 = -1;
-
-tisp_dpc_gain_interp0x88:
-
-    v0 = s5;
-
-    return (int32_t)v0;
-
-tisp_dpc_gain_interp0xb0:
-    s0 = (uintptr_t)s0 & 65535;
-    if (LIFT_LIKELY(a1 == 0)) {
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 798);
-
-        *(uint16_t *)((char *)s1 + 0) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 820);
-
-        *(uint16_t *)((char *)s1 + 2) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1216);
-
-        *(uint8_t *)((char *)s1 + 4) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 842);
-
-        *(uint16_t *)((char *)s1 + 6) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 864);
-
-        *(uint16_t *)((char *)s1 + 8) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 886);
-
-        *(uint16_t *)((char *)s1 + 10) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 908);
-
-        *(uint16_t *)((char *)s1 + 12) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 930);
-
-        *(uint16_t *)((char *)s1 + 14) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 952);
-
-        *(uint16_t *)((char *)s1 + 16) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 974);
-
-        *(uint16_t *)((char *)s1 + 18) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 996);
-
-        *(uint16_t *)((char *)s1 + 20) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1018);
-
-        *(uint16_t *)((char *)s1 + 22) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1040);
-
-        *(uint16_t *)((char *)s1 + 24) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1062);
-
-        *(uint16_t *)((char *)s1 + 26) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1084);
-
-        *(uint16_t *)((char *)s1 + 28) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1106);
-
-        *(uint16_t *)((char *)s1 + 30) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1128);
-
-        *(uint16_t *)((char *)s1 + 32) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1150);
-
-        *(uint16_t *)((char *)s1 + 34) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 1172);
-
-        *(uint16_t *)((char *)s1 + 36) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1266);
-
-        *(uint8_t *)((char *)s1 + 78) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1277);
-
-        *(uint8_t *)((char *)s1 + 79) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1288);
-
-        *(uint8_t *)((char *)s1 + 80) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1299);
-
-        *(uint8_t *)((char *)s1 + 81) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 412);
-
-        *(uint16_t *)((char *)s1 + 82) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 434);
-
-        *(uint16_t *)((char *)s1 + 84) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 456);
-
-        *(uint16_t *)((char *)s1 + 86) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 478);
-
-        *(uint16_t *)((char *)s1 + 88) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 500);
-
-        *(uint16_t *)((char *)s1 + 90) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 522);
-
-        *(uint16_t *)((char *)s1 + 92) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 544);
-
-        *(uint16_t *)((char *)s1 + 94) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 566);
-
-        *(uint16_t *)((char *)s1 + 96) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1310);
-
-        *(uint8_t *)((char *)s1 + 98) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1321);
-
-        *(uint8_t *)((char *)s1 + 99) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1332);
-
-        *(uint8_t *)((char *)s1 + 100) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1343);
-
-        *(uint8_t *)((char *)s1 + 101) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1354);
-
-        *(uint8_t *)((char *)s1 + 102) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1365);
-
-        *(uint8_t *)((char *)s1 + 103) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1376);
-
-        *(uint8_t *)((char *)s1 + 104) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1387);
-
-        *(uint8_t *)((char *)s1 + 105) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1398);
-
-        *(uint8_t *)((char *)s1 + 106) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1409);
-
-        *(uint8_t *)((char *)s1 + 107) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1420);
-
-        *(uint8_t *)((char *)s1 + 108) = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 1431);
-
-        *(uint8_t *)((char *)s1 + 109) = v0;
-
-        s5 = 0;
-        goto tisp_dpc_gain_interp0x88;
-
-    }
-    v0 = 1;
-
-    s5 = 0;
-    if (a1 != v0) { goto tisp_dpc_gain_interp0x88; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 8);
-
-    *(uint16_t *)((char *)s1 + 38) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 30);
-
-    *(uint16_t *)((char *)s1 + 40) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int8)(s3, s0, s2 + 741);
-
-    *(uint8_t *)((char *)s1 + 42) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 52);
-
-    *(uint16_t *)((char *)s1 + 44) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 74);
-
-    *(uint16_t *)((char *)s1 + 46) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 96);
-
-    *(uint16_t *)((char *)s1 + 48) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 118);
-
-    *(uint16_t *)((char *)s1 + 50) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 140);
-
-    *(uint16_t *)((char *)s1 + 52) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 162);
-
-    *(uint16_t *)((char *)s1 + 54) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 184);
-
-    *(uint16_t *)((char *)s1 + 56) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 206);
-
-    *(uint16_t *)((char *)s1 + 58) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 228);
-
-    *(uint16_t *)((char *)s1 + 60) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 250);
-
-    *(uint16_t *)((char *)s1 + 62) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 272);
-
-    *(uint16_t *)((char *)s1 + 64) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 294);
-
-    *(uint16_t *)((char *)s1 + 66) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 316);
-
-    *(uint16_t *)((char *)s1 + 68) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 338);
-
-    *(uint16_t *)((char *)s1 + 70) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 360);
-
-    *(uint16_t *)((char *)s1 + 72) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp_int16)(s3, s0, s2 + 382);
-
-    *(uint16_t *)((char *)s1 + 74) = v0;
-    goto tisp_dpc_gain_interp0x88;
-
-    return 0;
+    info = (uint32_t *)(uintptr_t)dpc_info[channel];
+    if (!t41_kernel_data_ptr(info))
+        return -ENODEV;
+    params = (uint8_t *)(uintptr_t)info[0];
+    state = (uint8_t *)(uintptr_t)info[1];
+    if (!t41_kernel_data_ptr(params) || !t41_kernel_data_ptr(state))
+        return -ENODEV;
+    return t41_dpc_interpolate_bank(params, T41_DPC_PARAM_BYTES, state,
+        T41_DPC_STATE_BYTES, info[3 + mode], mode) ? -EINVAL : 0;
 }
+#line 73871
 
 /*
  * dpc_info[] slot: the calibration block the OEM packs into the DPC banks
