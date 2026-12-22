@@ -13509,7 +13509,8 @@ for (i = 0; i < ARRAY_SIZE(dev->subdevs); i++) {
 	}
 }
 
-return result;
+/* stock 0x9368: a finished walk returns 0, also after a last -ENOIOCTLCMD */
+return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009cfc origin=model_output original=tx_isp_video_link_stream */
@@ -26787,8 +26788,11 @@ int32_t ispcore_core_ops_ioctl(void *param139, int32_t cmd, void *arg)
 
 	if (cmd != 0x1000000 && cmd != 0x1000001)
 		return 0;
-	if (!param139)
+	if (!param139) {
+		isp_printf(2, "%s %d Failed to ioctl!\n",
+			   "ispcore_core_ops_ioctl", 800);
 		return -ENODEV;
+	}
 
 	for (i = -1; i < 16; i++) {
 		const struct t21_sensor_subdev_view *entry = i < 0 ? param139 :
@@ -26826,8 +26830,11 @@ int32_t ispcore_core_ops_ioctl(void *param139, int32_t cmd, void *arg)
 			cmd, i, ret);
 
 		if (ret && ret != -ENOIOCTLCMD) {
-			isp_printf(2, "%s %d Failed to ioctl!\n",
-				   "ispcore_core_ops_ioctl", 800);
+			/* stock 0x3127c prints for the subdev's own stage only,
+			 * a child's error returns silently (0x31328) */
+			if (i < 0)
+				isp_printf(2, "%s %d Failed to ioctl!\n",
+					   "ispcore_core_ops_ioctl", 800);
 			return ret;
 		}
 	}
