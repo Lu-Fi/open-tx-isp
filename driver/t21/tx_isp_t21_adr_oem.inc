@@ -9010,57 +9010,35 @@ static uint64_t L_tisp_log2_fixed_to_fixed(uint32_t r_a0, uint32_t r_a1, uint32_
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static __attribute__((optimize("O2"))) uint64_t L_fix_point_div_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM fix_point_div_32 (vendor tx-isp-t21.ko 0xc390), rewritten from the
+ * vendor code (openimp #539, oracle-proven, not bit-exact): a / b as a Q<q>
+ * fixed-point number: the integer quotient shifted up by q, plus q
+ * fraction bits from a shift-and-subtract over the remainder (strict '>'
+ * compare; an exactly reached divisor ends the loop early).  The 64-bit
+ * return keeps the quotient bits shifted out of the low word, like the
+ * stock __ashldi3 result registers.  b = 0 gives quotient 0 like the lift
+ * (the stock divu result is undefined there).  Out of line and O2 like
+ * the lift: the binary oracles trap this entry.
+ */
+static __attribute__((optimize("O2"))) noinline uint64_t L_fix_point_div_32(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static uint64_t L_fix_point_div_32(uint32_t q, uint32_t a, uint32_t b, uint32_t unused_a3, uint32_t caller_sp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	if (r_a2) { r_lo = r_a1 / r_a2; r_hi = r_a1 % r_a2; }
-	r_a3 = (uint32_t)(r_a0 + 0u);
-	r_v0 = (uint32_t)(r_a2 + 0u);
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	r_s0 = (uint32_t)(0u + 0u);
-	r_a0 = (uint32_t)(r_lo);
-	r_v1 = (uint32_t)(r_a0 * r_a2);
-	r_a1 = (uint32_t)(r_a1 - r_v1);
-	r_v1 = (uint32_t)(0u + 0u);
-	goto L_c3f8;
-L_c3c0:
-	r_a2 = (uint32_t)(r_v0 < r_a1);
-	{ int c_ = (r_a2 == 0u);
-	r_s0 = (uint32_t)(r_s0 << 1);
-	if (c_) goto L_c3d8; }
-	r_s0 = (uint32_t)(r_s0 | 0x1);
-	r_a1 = (uint32_t)(r_a1 - r_v0);
-	goto L_c3f4;
-L_c3d8:
-	if (r_a1 != r_v0) {
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	goto L_c3f8; }
-	r_v0 = (uint32_t)(r_a3 + (uint32_t)-1);
-	r_s0 = (uint32_t)(r_s0 | 0x1);
-	r_v1 = (uint32_t)(r_v0 - r_v1);
-	r_s0 = (uint32_t)(r_s0 << (r_v1 & 31));
-	goto L_c400;
-L_c3f4:
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-L_c3f8:
-	{ int c_ = (r_v1 != r_a3);
-	r_a1 = (uint32_t)(r_a1 << 1);
-	if (c_) goto L_c3c0; }
-L_c400:
-	r_v0 = (uint32_t)(0xe0000000u);
-	r_a1 = (uint32_t)(0u + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)&__ashldi3) + 0u)));
-	r_a2 = (uint32_t)(r_a3 + 0u);
-	{ uint64_t v_ = (((uint64_t)r_a1 << 32) | r_a0) << (r_a2 & 63); r_v0 = (uint32_t)v_; r_v1 = (uint32_t)(v_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(r_s0 | r_v0);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t whole = b ? a / b : 0, rem = a - whole * b, frac = 0, i;
+
+	(void)unused_a3; (void)caller_sp;
+	for (i = 0; i != q; i++) {
+		rem <<= 1;
+		frac <<= 1;
+		if (rem > b) {
+			frac |= 1;
+			rem -= b;
+		} else if (rem == b) {
+			frac = (frac | 1) << ((q - 1 - i) & 31);
+			break;
+		}
+	}
+	return (uint64_t)whole << (q & 63) | frac;
 }
 
 /*
@@ -12616,7 +12594,7 @@ static uint64_t L_tisp_ae_target_stock(uint32_t cur_ev_q, uint32_t ev_list, uint
 {
 	const uint32_t *ev = (const uint32_t *)(uintptr_t)ev_list;
 	const uint32_t *at = (const uint32_t *)(uintptr_t)at_list;
-	uint32_t seg, cur_ev, ev_off, ev_span, t0, t1;
+	uint32_t seg, cur_ev, ev_off, ev_span, from, to;
 
 	(void)caller_sp;
 	q &= 31;
@@ -12629,15 +12607,15 @@ static uint64_t L_tisp_ae_target_stock(uint32_t cur_ev_q, uint32_t ev_list, uint
 			break;
 	if (seg == 9)
 		seg = 0;
-	t0 = at[seg];
-	t1 = at[seg + 1];
+	from = at[seg];
+	to = at[seg + 1];
 	cur_ev = cur_ev_q >> q;
 	ev_off = cur_ev > ev[seg] ? cur_ev - ev[seg] : ev[seg] - cur_ev;
 	ev_span = ev[seg] > ev[seg + 1] ? ev[seg] - ev[seg + 1] : ev[seg + 1] - ev[seg];
 	/* the stock divu traps on a zero span only where the kernel enables it; the lift skipped the division */
-	if (t1 < t0)
-		return t0 - (ev_span ? ev_off * (t0 - t1) / ev_span : 0);
-	return (ev_span ? ev_off * (t1 - t0) / ev_span : 0) + t0;
+	if (to < from)
+		return from - (ev_span ? ev_off * (from - to) / ev_span : 0);
+	return (ev_span ? ev_off * (to - from) / ev_span : 0) + from;
 }
 
 /* Beyond vendor: SetBrightness scales the AE target (tx_isp_t21_ae_comp.h);

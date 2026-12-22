@@ -1,11 +1,11 @@
 #!/bin/sh
 # t21_oem_small_539_check.sh   (Lu-Fi/openimp#539, T21 de-lift translator F 2026-12-22)
-# 26 OEM-layer functions of driver/t21/tx_isp_t21_adr_oem.inc are readable C, rewritten from the vendor
+# 27 OEM-layer functions of driver/t21/tx_isp_t21_adr_oem.inc are readable C, rewritten from the vendor
 # tx-isp-t21.ko: tisp_log2_int_to_fixed, tisp_ae_target, tiziano_adr_get_data, tiziano_adr_interrupt_static,
 # tiziano_defog_interrupt_static, tiziano_deflicker_expt, tisp_set_ag_func, tisp_s_antiflick, tiziano_ae_init,
 # tisp_ae_s_min, tisp_set_sensor_integration_time, system_reg_write_ae, tisp_lsc_gain_update,
 # tiziano_ccm_lut_parameter, tisp_ae_ctrls_update, tisp_set_fps, tisp_g_Hilightdepress, func_zone_ct_weight,
-# JZ_Isp_Get_Awb_Statistics, tisp_simple_intp and the six 15x15 weight map controls (apical_isp_*.isra.N bodies).
+# JZ_Isp_Get_Awb_Statistics, tisp_simple_intp, fix_point_div_32 and the six 15x15 weight map controls (apical_isp_*.isra.N bodies).
 # Source guard (always): each body keeps its load-bearing stock lines and has no register-machine code (r_v0, goto,
 # L_dispatch).  Oracle (T21_OEM_KO + T21_RECOVERED_O + unicorn/pyelftools, else SKIP):
 # tools/ko_emu/oracle_t21_oem_small.py, 400 states per function, 0 mismatches, every vendor instruction run.
@@ -22,8 +22,10 @@ WANT = {
  "L_tisp_log2_int_to_fixed": ("val = msb < 16 ? val << (15 - msb) : val >> (msb - 15);", "for (i = 0; i < (precision & 0xff); i++) {",
                               "if (val & 0x80000000u) {", "(frac + (msb << (precision & 31))) << (out_precision & 31);"),
  "L_tisp_ae_target_stock": ("if (cur_ev_q <= ev[0] << q)", "if (cur_ev_q >= ev[9] << q)",
-                            "if (cur_ev_q >= ev[seg] << q && cur_ev_q <= ev[seg + 1] << q)", "if (t1 < t0)",
-                            "return t0 - (ev_span ? ev_off * (t0 - t1) / ev_span : 0);"),
+                            "if (cur_ev_q >= ev[seg] << q && cur_ev_q <= ev[seg + 1] << q)", "if (to < from)",
+                            "return from - (ev_span ? ev_off * (from - to) / ev_span : 0);"),
+ "L_fix_point_div_32": ("uint32_t whole = b ? a / b : 0, rem = a - whole * b, frac = 0, i;", "if (rem > b) {", "} else if (rem == b) {",
+                        "frac = (frac | 1) << ((q - 1 - i) & 31);", "return (uint64_t)whole << (q & 63) | frac;"),
  "L_tiziano_adr_get_data": ("block_y[4 * col + row] = *(const uint32_t *)(const void *)rec & 0xffffff;",
                             "uint32_t *bins = block_hist + 20 * col + 5 * row;", "for (i = 0; i < 102; i++) {",
                             "hist[5 * i + 2] = (hi & 0xf) << 8 | lo >> 24;", "hist[511] = hi >> 4 & 0xfff;", "hist[510] = hi >> 16 & 0xfff;"),
@@ -94,7 +96,8 @@ if [ "${1:-}" = "--mutate" ]; then
 		's/	if (!exp\[3\] || max_again < exp\[3\])/	if (!exp[3])/' 's/	reg\[3\] = \*ag_new;/	goto out;/' \
 		's/	if (diff < 256)/	if (diff <= 256)/' 's/		for (i = 0; i < 225 \&\& map\[i\] <= 8; i++)/		for (i = 0; i < 225; i++)/' \
 		's/	if (idx >= 8)$/	if (idx > 8)/' 's/"apical_isp_af_weight_g_attr", 1435);/"apical_isp_af_weight_g_attr", 1436);/' \
-		's/		else if (x < th\[0\])/		else if (x <= th[0])/' 's/	if (sensor_fps < 0) {/	if (sensor_fps <= 0) {/'; do
+		's/		else if (x < th\[0\])/		else if (x <= th[0])/' 's/	if (sensor_fps < 0) {/	if (sensor_fps <= 0) {/' \
+		's/		if (rem > b) {/		if (rem >= b) {/' 's/	if (to < from)$/	if (to <= from)/'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
 		cmp -s "$SRC" $T/m.inc && { echo "t21_oem_small_539_check: mutation $k not applied"; exit 1; }
 		if guard $T/m.inc 2>/dev/null; then echo "t21_oem_small_539_check: FAIL (mutant $k survived)"; exit 1; fi

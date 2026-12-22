@@ -633,6 +633,8 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   readable C (about 1100 register-machine lines become 350). The stock `isp_printf` error messages of these
   functions are printed again (the lift had dropped the calls, #1129 class); nothing else changes. The two sensor
   callbacks (`sensor_ctrl` words 23 and 32) still go through the checked `L_dispatch`.
+- `fix_point_div_32` (0xc390) is readable too (the Q-format divide used by AE, AWB and anti-flicker; 52 lines become
+  20, still out of line and O2). Oracle: quotient and the shifted-out high word against the vendor code.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
