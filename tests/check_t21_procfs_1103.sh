@@ -32,7 +32,12 @@ b=re.search(r'\nssize_t t21_isp_vic_cmd_set\(struct file \*file[^)]*\)\n\{(.*?)\
 if not b: bad.append('t21_isp_vic_cmd_set body not found')
 else:
     t=b.group(1)
-    for need in ['(char *)sd + 0xd4', '"snapraw", 7', '"saveraw", 7', '"help", 4', 'vic + 0xdc', 'vic + 0xe0', 'vic + 0x13c', 'vic + 0x140',
+    # the VIC words are read through views (#539); the BUILD_BUG_ON lines pin the stock offsets
+    for need in ['vic = sd->host;', 'offsetof(struct t21_subdev_host_view, host) != 0xd4);', '"snapraw", 7', '"saveraw", 7', '"help", 4',
+                 'w = vic->width;', 'h = vic->height;', 'offsetof(struct t21_vic_start_view, width) != 0xdc);',
+                 'offsetof(struct t21_vic_start_view, height) != 0xe0);', 'if (vic->snap_paddr) {', 'vic->snap_paddr = paddr;',
+                 'vic->snap_vaddr = paddr + T21_KSEG0_BASE;', 'offsetof(struct t21_vic_start_view, snap_paddr) != 0x13c);',
+                 'offsetof(struct t21_vic_start_view, snap_vaddr) != 0x140);',
                  'w > 2688', 'msca_ch_nrvbs < 2', 'msca_ch_buf_addr', '0xb3302304', '"/tmp/snap.raw"', '"count is %d\\n"']:
         if need not in t: bad.append('isp-w02: missing %s' % need)
 for need in ['msca_ch_nrvbs = ch->num_buffers;', 'msca_ch_buf_addr = buffer->dma_addr;', 't21_main_channel_pad = ch->remote_pad;',
@@ -50,7 +55,8 @@ echo "check_t21_procfs_1103: ok (#1103 T21 isp-w00/isp-w02 writes = stock video_
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
 for sub in 's/    .write = t21_video_input_cmd_set,//' 's/fn, 629)/fn, 630)/' 's/(char \*)vin + 0xe4)/(char *)vin + 0xe8)/' \
-	   's/\t.write = t21_isp_vic_cmd_set,//' 's/msca_ch_nrvbs = ch->num_buffers;//' 's/(char \*)sd + 0xd4);\t\t\t\/\* 0xb64/(char *)sd + 0xd8);\t\t\t\/* 0xb64/' \
+	   's/\t.write = t21_isp_vic_cmd_set,//' 's/msca_ch_nrvbs = ch->num_buffers;//' 's/t21_subdev_host_view, host) != 0xd4);/t21_subdev_host_view, host) != 0xd8);/' \
+	   's/t21_vic_start_view, snap_paddr) != 0x13c);/t21_vic_start_view, snap_paddr) != 0x138);/' 's/\tw = vic->width;/\tw = vic->height;/' \
 	   's/ret = t21_vin_mscaler(count/ret = -EOPNOTSUPP; (void)(count/' 's/sz = ((u32)size + 4095) \& ~4095u;/sz = size;/'; do
 	n=$((n+1)); sed "$sub" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t21_procfs_1103: mutation $n did not apply"; exit 1; }
