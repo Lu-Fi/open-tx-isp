@@ -2388,6 +2388,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Proof: `t40_core_misc_539_oracle` (Unicorn, stock vs ours, every callee and function pointer trapped: 600 cases, 0
   mismatches, all 149 stock instructions executed; 3 source mutants die, 1 equivalent). Oracle-proven, not bit-exact.
 
+## 2026-12-22: T40 tx_isp_core_probe readable from the stock function (openimp #1715, #539)
+
+- `tx_isp_core_probe` (stock tx-isp-t40.ko b311092b 0x7ae18) is readable C now. The machine lift was vendor-equal
+  except for one compare: after a failed tuning init it tested the core state word unsigned, the stock code tests it
+  signed (`slti`) before it calls `ispcore_slake_module` (#1715; not reachable with the state values in use). Our
+  three deliberate differences stay and are named in the function comment: the ops table goes through
+  `regtrace_core_ops_arg`, the pad event handler is `regtrace_ispcore_pad_event_handle`, the mutex has no lock class key.
+- Proof: `tools/ko_emu/oracle_t40_core_probe_539.py` (`tests/t40_core_probe_539_oracle.sh`), stock vs ours with all
+  callees trapped: 600 cases, 0 mismatches, 283/283 stock instructions; the old lift: 21 of 300 cases differ; source
+  mutants die. Oracle-proven, not bit-exact. No device test (probe path unchanged for every state in use).
+- `tests/check_t40_return_paths_1559.sh` checks the new text of the failed-allocation path (returns -ENOMEM).
+
 ## 2026-12-22: T40 channel stream-off, video-in slake and VIC raw capture from the stock functions (openimp #1707, #1708, #539)
 
 - `ispvic_frame_get_raw` (stock tx-isp-t40.ko b311092b 0x5e98; VIC event 0x2000019) is rewritten from the stock
