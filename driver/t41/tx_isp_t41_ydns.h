@@ -9,7 +9,7 @@ static inline int t41_ydns_interpolate(const unsigned char *p, unsigned int byte
 		unsigned char *s, unsigned int state_bytes, unsigned int gain)
 {
 	unsigned int i;
-	if (!p || !s || bytes<T41_YDNS_PARAM_BYTES || state_bytes<T41_YDNS_STATE_BYTES || gain>(16U<<16)) return -1;
+	if (!p || !s || bytes<T41_YDNS_PARAM_BYTES || state_bytes<T41_YDNS_STATE_BYTES) return -1;
 	s[12]=t41_dpc_interpolate(p+3,gain,1); s[13]=t41_dpc_interpolate(p+14,gain,1);
 	for(i=0;i<12;++i) s[i]=t41_dpc_interpolate(p+0x19+i*11,gain,1);
 	for(i=14;i<22;++i) s[i]=t41_dpc_interpolate(p+0x9d+(i-14)*11,gain,1);

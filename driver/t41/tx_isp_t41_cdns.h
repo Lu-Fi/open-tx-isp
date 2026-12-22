@@ -10,7 +10,7 @@ static inline int t41_cdns_interpolate(const unsigned char *p, unsigned int byte
 {
 	unsigned int i;
 	if (!p || !s || bytes<T41_CDNS_PARAM_BYTES ||
-	    state_bytes<T41_CDNS_STATE_BYTES || gain>(16U<<16)) return -1;
+	    state_bytes<T41_CDNS_STATE_BYTES) return -1;
 	s[26]=t41_dpc_interpolate(p+1,gain,1); s[27]=t41_dpc_interpolate(p+12,gain,1);
 	for (i=0;i<26;++i) s[i]=t41_dpc_interpolate(p+0x17+i*11,gain,1);
 	for (i=28;i<32;++i) s[i]=t41_dpc_interpolate(p+0x135+(i-28)*11,gain,1);

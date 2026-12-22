@@ -159,7 +159,7 @@ s64 tisp_simple_intp(u32 index, u32 fraction, unsigned long table_address)
 	if (!table)
 		return 0;
 
-	return tx_isp_lerp_u32(index, fraction, table,
+	return (u32)tx_isp_lerp_s32(index, fraction, (const int *)table,
 			       TX_ISP_T41_INTERPOLATION_LAST_INDEX);
 }
 
