@@ -13,6 +13,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   compared as a string with its arguments; 8/8 mutants die.
 - `AWB_fsm_switch_state` (OEM 0x2ebb8) is a `void` switch like the SDK (the OEM returned a stale register no caller
   reads). Oracle-proven: new `tests/bigI_t30_awb_fsm.spec` 1000 states, 22/22 branch directions, 4/4 mutants die.
+- `iridix_initialize`: the WDR-mode goto chain is one if/else (modes 1/2: table 0x5c, iridix off; else 0x5b / 0x5c
+  for mode 3, iridix on). Proven against the previous lift (differential Unicorn run, 1000 states, 0 mismatches, 4/4
+  mutants die; the OEM differs on purpose in the 0x3c0 statistics defaults, so the vendor ko is not the reference).
 - `ncu_pad_event_handle` (OEM 0x12f1c) is readable C: one switch, QUEUE_BUFFER / BUFFER_DONE (SDK qbuf / dqbuf,
   inlined) on the typed NCU device with the shared job start as `ncu_start_next_inbuf`; no behaviour change.
   Oracle-proven, not bit-exact: `tests/bigI_t30_ncu_pad.spec` + `bigI_t30_ncu_fmt.spec` 4000 states, 0 mismatches,

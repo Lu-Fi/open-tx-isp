@@ -30013,7 +30013,6 @@ int32_t iridix_initialize(int32_t *fsm_ptr)
 	uint32_t width;
 	uint32_t len;
 	uint32_t lut_value;
-	uint32_t control;
 	uint32_t wdr_mode;
 	uint16_t *short_ptr;
 	uint32_t *uint_ptr;
@@ -30060,33 +30059,21 @@ int32_t iridix_initialize(int32_t *fsm_ptr)
 	isp = *(struct t20_isp_ctx **)fsm_ptr;
 	wdr_mode = isp->general.wdr_mode;
 
-	if (wdr_mode != 0) {
-		if (wdr_mode == 3) {
-			table_id = 0x5c;
-			goto program_strength_table;
-		}
-		if (wdr_mode != 1 && wdr_mode != 2) {
-			table_id = 0x5b;
-			goto program_strength_table;
-		}
+	if (wdr_mode == 1 || wdr_mode == 2) {
+		/* WDR modes 1/2: strength limit of table 0x5c, iridix off (0x3e0 bits 0 and 1 clear) */
 		uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(0x5c);
 		strength_max = *uchar_ptr;
 		APICAL_WRITE_32(0x3e0, APICAL_READ_32(0x3e0) & 0xfffffffe);
-		control = APICAL_READ_32(0x3e0);
-		ctrl_value = control & 0xfffffffd;
-		goto commit_control;
+		ctrl_value = APICAL_READ_32(0x3e0) & 0xfffffffd;
+	} else {
+		/* linear (table 0x5b), WDR mode 3 (table 0x5c), other modes (0x5b): iridix on */
+		table_id = wdr_mode == 3 ? 0x5c : 0x5b;
+		uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(table_id);
+		strength_max = *uchar_ptr;
+		APICAL_WRITE_32(0x3e0, APICAL_READ_32(0x3e0) | 1);
+		ctrl_value = APICAL_READ_32(0x3e0) | 2;
 	}
 
-	table_id = 0x5b;
-
-program_strength_table:
-	uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(table_id);
-	strength_max = *uchar_ptr;
-	APICAL_WRITE_32(0x3e0, APICAL_READ_32(0x3e0) | 1);
-	control = APICAL_READ_32(0x3e0);
-	ctrl_value = control | 2;
-
-commit_control:
 	((struct stab_t *)stab)->global_maximum_iridix_strength = strength_max;
 	APICAL_WRITE_32(0x3e0, ctrl_value);
 	return iridix_request_interrupt(fsm_ptr, fsm->irq_mask);
