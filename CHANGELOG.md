@@ -922,6 +922,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   register set (found with nm: both symbols at one address). With the table gone it has its old instruction count.
   `LD_dispatch` (+4 instructions) is block placement only: 55 compare-and-call cases in the same order, 52 run the
   identical instructions after a match, 3 differ in the delay-slot filler (`nop` / dead `lui v1` / `lw ra` reload).
+## 2026-12-22: T21 de-lift, sixteen small OEM-layer functions readable (openimp #539)
+
+- `L_tiziano_deflicker_expt_tune`, `L_tisp_set_brightness`, `L_tiziano_ae_s_max_isp_dgain`, `L_tisp_s_ae_min`,
+  `L_jz_isp_lsc_inter_str`, `L_tisp_ae_manual_set`, `L_tisp_s_drc_strength`, `L_tisp_g_drc_strength`,
+  `L_tisp_g_ae_zone`, `L_tisp_g_ae_hist`, `L_tisp_defog_process`, `L_tiziano_ae_compensation_set`,
+  `L_tiziano_ae_s_ev_start`, `L_tisp_s_max_isp_dgain`, `L_tisp_s_max_again`, `L_tisp_s_ev_start` (255 lifted lines)
+  are plain C now (143 lines with their comments). No behaviour change. Oracle-proven, not bit-exact: new
+  `tools/ko_emu/oracle_t21_small_j.py` (register and stack arguments, callee log, the globals each one writes, the
+  caller's argument slots) 6400 cases / 0 mismatches, 155 of 155 vendor instructions executed, 32 source
+  mutants killed (a 33rd is equivalent: clamp test 255 instead of 256).
+- New oracle target `t21_small_j_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
 ## 2026-12-22: T21 tisp_param_operate_process proven against the vendor (openimp #539, #1697)
 
 - The netlink tuning dispatcher `tisp_param_operate_process` (vendor `tx-isp-t21.ko` 0xd580) has its first binary
