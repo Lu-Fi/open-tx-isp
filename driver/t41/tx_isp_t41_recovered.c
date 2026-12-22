@@ -5424,8 +5424,6 @@ int32_t tisp_tstp_init(void);
 int32_t tisp_tstp_deinit(void);
 int32_t tisp_clm_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_clm_write_csc_para(uint32_t a0);
-int32_t tisp_clm_write_lut(uint32_t a0);
-int32_t tisp_clm_pm_resume(void);
 int32_t tisp_clm_itp(uint32_t from, uint32_t to, uint32_t weight);
 int64_t tisp_clm_ct_interp(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_clm_ct_update(uint32_t context, uint32_t ct, uint32_t force);
@@ -43352,165 +43350,6 @@ int32_t tisp_clm_write_csc_para(uint32_t index)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064984 origin=fragment_seed original=tisp_clm_write_lut */
-int32_t tisp_clm_write_lut(uint32_t a0)
-{
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uintptr_t s7 = 0;
-    uintptr_t s8 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-
-    s3 = (uintptr_t)&clm_info;
-
-    s6 = a0 << 2;
-    s4 = *(uint32_t *)((char *)(s6 + (uintptr_t)&clm_info) + 0);
-    s1 = 327680;
-    local_10 = s4 + 2202;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(327680 + 192, 257);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 224, 257);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 256, 257);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 288, 257);
-
-    s2 = 327680;
-    s5 = 196608;
-    t0 = 2031616;
-    s5 = s5 | 65024;
-    s4 = s4 + 100;
-    a2 = 0;
-    t0 = t0 | 49152;
-    t1 = 266338304;
-    t2 = s2 + 196;
-
-    v0 = local_10;
-
-tisp_clm_write_lut0xac:
-    s8 = a2 << 1;
-    s8 = s4 + s8;
-    s7 = v0 + a2;
-    a3 = 0;
-
-    do {
-        s1 = *(uint8_t *)((char *)s7 + 0);
-        v0 = *(uint8_t *)((char *)s7 + 4);
-        a0 = t2;
-        s1 = (uintptr_t)s1 & 127;
-        v0 = (uintptr_t)v0 << 28;
-        s1 = (uintptr_t)s1 | (uintptr_t)v0;
-        v0 = *(uint8_t *)((char *)s7 + 1);
-        local_24 = a2;
-        local_20 = a3;
-        v0 = (uintptr_t)v0 << 7;
-        v0 = (uintptr_t)v0 & 16256;
-        s1 = (uintptr_t)s1 | (uintptr_t)v0;
-        v0 = *(uint8_t *)((char *)s7 + 2);
-        local_1c = t0;
-        local_18 = t1;
-        v0 = (uintptr_t)v0 << 14;
-        v0 = (uintptr_t)v0 & t0;
-        s1 = (uintptr_t)s1 | (uintptr_t)v0;
-        v0 = *(uint8_t *)((char *)s7 + 3);
-        local_14 = t2;
-        s7 = s7 + 5;
-        v0 = (uintptr_t)v0 << 21;
-        v0 = (uintptr_t)v0 & (uintptr_t)t1;
-        s1 = (uintptr_t)s1 | (uintptr_t)v0;
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_write)(a0);
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 228, s1);
-
-        s1 = *(uint8_t *)((char *)(s7) + -1);
-        s8 = s8 + 10;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 196, *(uint8_t *)((char *)(s7) + -1));
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 228, (uintptr_t)s1);
-
-        s1 = *(uint16_t *)((char *)(uintptr_t) + -10);
-        s1 = (uintptr_t)s1 & 511;
-        s1 = (uintptr_t)s1 | ((*(uint16_t *)((char *)(uintptr_t) + -4)) << 27);
-        s1 = (uintptr_t)s1 | (((*(uint16_t *)((char *)(uintptr_t) + -8)) << 9) & s5);
-        s1 = (uintptr_t)s1 | (((*(uint16_t *)((char *)(uintptr_t) + -6)) << 18) & 133955584);
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 260, (*(uint16_t *)((char *)(uintptr_t) + -10) & 511) | ((*(uint16_t *)((char *)(s8) + -4)) << 27) | (((*(uint16_t *)((char *)(s8) + -8)) << 9) & s5) | (((*(uint16_t *)((char *)(s8) + -6)) << 18) & 133955584));
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 292, s1);
-
-        s1 = *(uint16_t *)((char *)(uintptr_t) + -4);
-        s1 = (uintptr_t)s1 | ((*(uint16_t *)((char *)(uintptr_t) + -2)) << 4 & 8176);
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 260, (*(uint16_t *)((char *)(uintptr_t) + -4)) | ((*(uint16_t *)((char *)(s8) + -2)) << 4 & 8176));
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 292, (uintptr_t)s1);
-
-        a3 = local_20;
-        v0 = 7;
-        t2 = local_14;
-        a3 = a3 + 1;
-        t1 = local_18;
-        t0 = local_1c;
-
-        a2 = local_24;
-    } while (LIFT_UNLIKELY(a3 != v0));
-
-    v0 = 1050;
-    a2 = a2 + 35;
-
-    int _bc_a2_21 = a2 != v0;
-    v0 = local_10;
-    if (_bc_a2_21) { goto tisp_clm_write_lut0xac; }
-
-    s2 = 13697024;
-    s1 = 327680;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(327680 + 192, 13697024 + 258);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 224, (uintptr_t)s2 | 258);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 256, (uintptr_t)s2 | 258);
-
-    s3 = s3 + (uintptr_t)s6;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 288, (uintptr_t)s2 | 258);
-
-    s1 = 65536;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 + 8196, *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s3) + 0)) + 0)) + 0) & 2047);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 8192, 1);
-
-    v0 = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064c20 origin=fragment_seed original=tisp_clm_pm_resume */
-int32_t tisp_clm_pm_resume(void)
-{
-    /*
-     * Reload CLM's LUT for channel 0.  The lifted tail also re-enables
-     * the CLM block, but tisp_clm_write_lut() never returns (it spins
-     * after its final register write), so that write is dead in the
-     * object and the caller has no epilogue.
-     */
-    tisp_clm_write_lut(0);
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064c60 origin=fragment_seed original=tisp_clm_itp */
 /*
  * Q12 blend step: stock computes from + tisp_round_int64((to - from) *
@@ -43847,6 +43686,8 @@ int32_t tisp_clm_init(uint32_t channel)
         t41_clm_vendor_load(5000, 1);
         system_reg_write(0x338, 0x20220721);
     }
+    /* stock also sets tpm_cb[228..236] = get_regsize / suspend / resume (0x64c60: LUT of channel 0 again,
+     * then reg 0x12000 = 1); none is registered here yet (openimp #1568) */
     t41_note("t41: clm-init %s channel=%u\n",
              t41_clm == 1 ? "OEM LUT" : t41_clm == 2 ? "bypass" : "safe neutral", channel);
     return 0;
