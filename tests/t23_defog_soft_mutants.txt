@@ -1,0 +1,55 @@
+s/for (k = 0; k < 5 \&\& v >= tab\[k\]; k++)/for (k = 0; k < 5 \&\& v > tab[k]; k++)/
+s/return tab\[5 + k\];/return tab[4 + k];/
+s/for (k = 0; k < 4 \&\& v <= lim\[3 - k\]; k++)/for (k = 0; k < 4 \&\& v < lim[3 - k]; k++)/
+s/return v < 0 ? 0 : v > 0xff ? 0xff : v;/return v < 0 ? 0 : v > 0xff ? 0xfe : v;/
+s/tex_lo < tex_hi ? tex_hi - tex_lo : 1;/tex_lo < tex_hi ? tex_hi - tex_lo + 1 : 1;/
+s/hi = para\[7\] < 0x100 ? para\[7\] : 0xff;/hi = para[7] < 0x100 ? para[7] : 0x100;/
+s/lo = hi < para\[6\] ? hi : para\[6\];/lo = para[6];/
+s/^\t\tlo = 0;$/\t\tlo = 1;/
+s/div0 = para\[1\] + 1 < 2 ? 2 : para\[1\] + 1;/div0 = para[1] + 1 < 2 ? 2 : para[1];/
+s/div2 = 0x100 - para\[2\] > 1 ? 0x100 - para\[2\] : 2;/div2 = 0x100 - para[2] > 1 ? 0x100 - para[2] : 1;/
+s/(r_ < area_index\[0\] ? 0 : 2) + (c_ < area_index\[1\] ? 0 : 1)/(r_ < area_index[0] ? 0 : 1) + (c_ < area_index[1] ? 0 : 2)/
+s/uint32_t g = (int32_t)(((uint64_t)ad \* sum_g\[i\]) >> 32) >> 4;/uint32_t g = (uint32_t)(((uint64_t)ad * sum_g[i]) >> 32) >> 4;/
+s/(int32_t)(g \* 38 + r \* 19 + b \* 7) >> 6/(int32_t)(g * 38 + r * 19 + b * 7) >> 7/
+s/g \* 38 + r \* 19/g * 19 + r * 38/
+s/air_b\[i\] = ((int32_t)(span \* y) >> 8) + lo;/air_b[i] = ((int32_t)(span * y) >> 8);/
+s/if (air_mode == 1) {/if (air_mode != 0) {/
+s/t23_defog_clamp8(para\[4\] + g - 0x40)/t23_defog_clamp8(para[4] + g - 0x41)/
+s/t23_defog_clamp8(para\[5\] + b - 0x40)/t23_defog_clamp8(para[3] + b - 0x40)/
+s/dy\[i\] = (int16_t)(y - y_last\[i\]);/dy[i] = (int16_t)(y - y_last[i] + 1);/
+s/^\t\ty_last\[i\] = y;$//
+s/cls_b += t23_defog_class(t_par1, b);/cls_b += t23_defog_class(t_par1, g);/
+s/(uint32_t)m0 >> 15 \& 1)) \/ div0/(uint32_t)m0 >> 16 \& 1)) \/ div0/
+s/(uint32_t)m2 >> 15 \& 1)) \/ div2/(uint32_t)m2 >> 15 \& 1)) \/ div0/
+s/m2 = (uint64_t)ad \* detail\[n + 2\]/m2 = (uint64_t)ad * detail[n + 1]/
+s/^\t\t\tn += 3;$/\t\t\tn += 2;/
+s/region_col\[5\] = { 0, 4, 7, 10, 14 };/region_col[5] = { 0, 4, 7, 11, 14 };/
+s/uint32_t base = (k \/ 5) \* 3 \* T23_DEFOG_COLS/uint32_t base = (k \/ 5) * 4 * T23_DEFOG_COLS/
+s/for (row = 0; row < 4; row++)$/for (row = 0; row < 3; row++)/
+s/((reg0\[k\] >> 6) + 1) \/ 3) +$/((reg0[k] >> 6) + 2) \/ 3) +/
+s/5 \* t23_defog_level(t_par2, ((reg0\[k\]/5 * t23_defog_level(t_par2, ((reg2[k]/
+s/fog = cls_r + cls_g + cls_b + cls_y + cls_d;/fog = cls_r + cls_g + cls_b + cls_y;/
+s/manual\[3\] = cls_g;/manual[3] = cls_b;/
+s/knot_y\[k\] = list\[i ? 8 : 0\];/knot_y[k] = list[i ? 7 : 0];/
+s/d1 \* list\[i - 1\] + ((int32_t)d >> 1)) \/ d;/d1 * list[i - 1]) \/ d;/
+s/d0 \* list\[i\] + d1 \* list\[i - 1\]/d1 * list[i] + d0 * list[i - 1]/
+s/(uintptr_t)arg\[15 + k\];/(uintptr_t)arg[15 + (k ^ 1)];/
+s/r1 = row < 7 ? row + 2 : 9;/r1 = row < 7 ? row + 1 : 9;/
+s/c0 = col < 3 ? 0 : col - 2/c0 = col < 3 ? 0 : col - 1/
+s/dev = dy\[r1 \* T23_DEFOG_COLS + c1\] - sum \/ cnt;/dev = dy[r0 * T23_DEFOG_COLS + c0] - sum \/ cnt;/
+s/((sum_abs << 6) \/ cnt)) \/ var_base;/((sum_abs << 5) \/ cnt)) \/ var_base;/
+s/v = ((dev \* dev \/ cnt + var_base)/v = ((dev * dev + var_base)/
+s/((v - tex_lo) \* 0x100) \/ tex_range;/((v - tex_lo) * 0xff) \/ tex_range;/
+s/^\t\tLD_tisp_defog_max_filter3(.*$//
+s/(uint32_t)(uintptr_t)smooth, 0, 0);/(uint32_t)(uintptr_t)(smooth + 1), 0, 0);/
+s/for (k = 0; k < 4 \&\& y >= knot_x\[k\]; k++)/for (k = 0; k < 4 \&\& y > knot_x[k]; k++)/
+s/} else if (k == 4 \&\& y >= knot_x\[4\]) {/} else if (k == 4) {/
+s/(knot_y\[k\] - knot_y\[k - 1\]) \* (y - knot_x\[k - 1\])/(knot_y[k] - knot_y[k - 1]) * (y - knot_x[k])/
+s/v = t23_defog_clamp8((int32_t)(t \* 655) >> 8);/v = t23_defog_clamp8((int32_t)(t * 654) >> 8);/
+s/(((0xff - v) \* tex\[i\]) >> 8) + v : v;/(((0x100 - v) * tex[i]) >> 8) + v : v;/
+s/for (r = max(row - 1, 0); r <= min(row + 1, 9); r++)/for (r = max(row - 1, 0); r <= min(row + 1, 8); r++)/
+s/m = max(m, src\[r \* 18 + c\]);/m = min(m, src[r * 18 + c]);/
+s/for (c = max(col - 1, 0); c <= min(col + 1, 17); c++)/for (c = col; c <= min(col + 1, 17); c++)/
+s/out\[row \* 18 + col\] = ((wsum >> 1) + sum) \/ wsum;/out[row * 18 + col] = sum \/ wsum;/
+s/for (r = row ? -1 : 0; r <= (row != 9); r++)/for (r = row ? -1 : 0; r <= 1; r++)/
+s/\* 18 + col + c\] \* weight\[4 + r \* 3 + c\];/* 18 + col + c] * weight[4 + r * 3];/

@@ -13,6 +13,7 @@ both blobs, the tparams slice, the call log, v0.  Coverage: share of the vendor 
 --bin FILE: the tparams slice from the day bank of a real T23 tuning bin (--perturb: share of random words), --redraw:
 re-draw probability of the prep image words.  States where a stock subsection bin index leaves the 512 bins are counted
 as "clamp" (our #1391 guard, beyond vendor) and not compared; states whose prep init stopped count as "prep-stop".
+PREP_FAST=1 (env): the prep init only with the first six frame sizes (fixed tables, no 5x5 computation).
 Debug (env): ORACLE_TRACE=1 (stop pc per side), TRACE_FN=f,g (log callee entries + returns; return hooks can break our side),
 DUMPW=data:0x2d54:9 (print blob words per state and side), PRINT_FN=f,g (callee entry arguments + blob words that
 differ at its entry).  WATCH is refused: memory-write hooks make Unicorn 2.1 re-execute delay-slot stores (#1429).
@@ -20,7 +21,7 @@ Domains (counted, not compared): div0 (a vendor div / divu by zero ran, undefine
 both-stop, max_insns, prep-stop (incl. a prep that reached the instruction cap: emu_start(count=) ends silently).
 Nothing of the vendor module is stored here.
 """
-import argparse, os, struct, sys
+import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu
 from unicorn import UC_HOOK_CODE
@@ -30,7 +31,7 @@ from unicorn.mips_const import (UC_MIPS_REG_0, UC_MIPS_REG_A0, UC_MIPS_REG_A1, U
 RANGES = (("data", 0x2c120, 28064, "oemd_blob_data_2c120"), ("bss", 0x10a30, 19216, "oemd_blob_bss_10a30"))
 MODES = [(1920, 1080), (1280, 720), (2048, 1536), (2304, 1296), (2560, 1440), (2592, 1944), (2880, 1620), (1440, 1080),
          (1008, 1008), (1072, 1440), (1080, 1440), (1264, 1264), (1296, 1296), (1536, 1536), (1728, 972), (1760, 990),
-         (640, 360), (3840, 2160)]
+         (640, 360), (3840, 2160), (2560, 1920), (480, 320), (320, 240)]     # 21 sizes: coprime with the every-4th random size
 # FUNC: (args, tparams slice (offset, bytes), pointer words (range, vendor addr, [targets (range, vendor addr)]),
 #        control words ("tp", tparams offset) / (range, vendor addr): state n -> 0 / 1 / random by (n // 4 + k) % 3)
 # args: "mode" = a1 width, a2 height of MODES (every 4th state a random size 64..4095); "rnd" = random word; "small" = 0..3
@@ -40,14 +41,18 @@ ADR_NOW = [("data", now, [(("data" if lin >= 0x2c120 else "bss"), lin), ("bss", 
     (0x2eea0, 0x13d94, 0x13b98), (0x2ee9c, 0x13d70, 0x13b74), (0x2ee98, 0x13d4c, 0x13b50))]    # ADR *_now: linear / WDR table
 FUNCS = {
     "tiziano_adr_init": (["rnd", "mode"], (0x26800, 0x1600), ADR_NOW, [("tp", 0x278fc), ("bss", 0x13e90, 2)]),   # tool ctl[0], adr_wdr_en (flag)
-    "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc), ("tp", 0x27908)]),   # tool ctl[0], ctl[3] (ctc kneepoints)
+    # tool ctl[0], ctl[3] (ctc kneepoints), ctl[12] (kneepoint smoothing), ctl[13] (its step), ctl[11], ev_changed (flag)
+    "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc), ("tp", 0x27908), ("tp", 0x2792c, 2),
+                                                          ("tp", 0x27930, 5, (0, 1, 0x40, 0x200, None)), ("tp", 0x27928, 3, (9, None, 5)),
+                                                          ("bss", 0x13e88, 2)]),
     "tisp_defog_soft_process": ([], (0x26800, 0x1600), [], []),
     "tiziano_adr_5x5_param": ([], (0x26800, 0x1600), [], []),
     # #1491: tisp_defog_soft_process reads its 5th+ arguments from the caller frame (stock 0x35a80 lw v0,292(sp)), so it
     # is driven through its real caller (prep tiziano_defog_init, then the per-frame algorithm with the stock arguments)
     "tiziano_defog_algorithm": ([], (0x26800, 0x1600), [], []),
     "tiziano_defog_init": (["rnd", "mode"], (0x26800, 0x1600), [("data", 0x2f8b0, [("data", 0x32cbc), ("bss", 0x154d0)]),
-                                                                ("data", 0x2f8b4, [("data", 0x32d60), ("bss", 0x13f00)])], []),
+                                                                ("data", 0x2f8b4, [("data", 0x32d60), ("bss", 0x13f00)])],
+                           [("tp", 0x26c7c), ("bss", 0x15538, 2)]),   # defog_rgbra_list[0] (tool owns the weights), defog_wdr_en (flag)
 }
 # FUNC -> frame-size words set after the prep (region, vendor addr, bound, bound of every 8th state), the same on both
 # sides: tiziano_adr_5x5_param walks the height_def x width_def centre block, a real sensor mode runs far past VMAX /
@@ -57,6 +62,7 @@ SIZEW = {"tiziano_adr_5x5_param": (("data", 0x2f8a4, 65, 200), ("data", 0x2f8a8,
 # mode ends in the prep cap on random tparams (#1681: 8 of 40 states prep-stop, /8 still 6); the sizes are re-drawn
 # anyway (SIZEW), with /32 all 40 states compare
 PREPDIV = {"tiziano_adr_5x5_param": 32}
+STATS = {"tiziano_adr_algorithm": ((0x13350, 512), (0x13290, 48), (0x12ed0, 240))}   # --stats: adr_hist, adr_block_y, adr_block_hist (.bss)
 # ours: the OEM glue does not register callbacks (t23_adrlift_irq_set / _event_set_cb return 0; the glue ISR dispatches by
 # status bit), so the vendor's registrations are logged apart (cb count) and not compared call by call
 ALIAS = {"system_irq_func_set": "t23_adrlift_irq_set", "tisp_event_set_cb": "t23_adrlift_event_set_cb"}
@@ -74,6 +80,13 @@ ap.add_argument("--show", type=int, default=3)
 ap.add_argument("--bin", default=None, help="T23 sensor tuning bin: tparams slice from its day bank instead of random words")
 ap.add_argument("--redraw", default="2,64", help="prep image: re-draw a non-pointer word with probability 1/REDRAW; a list "
                 "R1,R2,.. is used per state in turn (#1491: 2 alone puts every state into div0/clamp)")
+ap.add_argument("--image", type=int, default=0, help="functions without a prep init: every 2nd state starts from the module's initial "
+                "blob image (real defaults), each word re-drawn with probability 1/IMAGE")
+ap.add_argument("--cap-is-diff", action="store_true", help="a state where only our side reaches the instruction cap counts as a mismatch")
+ap.add_argument("--stub-fpga", action="store_true", help="tiziano_adr_algorithm: Tiziano_adr_fpga is trapped on both sides (its 16 "
+                "arguments logged): the caller alone, on any random state")
+ap.add_argument("--stats", action="store_true", help="tiziano_adr_algorithm: plausible ADR statistics (histogram, block sums, "
+                "block histograms scaled to the frame size) in 7 of 8 states instead of the redraw mix")
 ap.add_argument("--perturb", type=int, default=8, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
 a = ap.parse_args()
 REDRAW = [int(x) for x in str(a.redraw).split(",")]
@@ -137,11 +150,15 @@ def mk(e, name):
         g = [e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
         if name == "isp_printf": LOG[id(e)].append((name, cstr(e, g[1]))); return 0
         if name == "system_reg_write": LOG[id(e)].append((name, g[0], g[1])); return 0      # register values raw (no pointers)
+        if name == "Tiziano_adr_fpga":     # --stub-fpga: the 16 arguments (stock: stack words 4..15; ours: the frame passed as csp)
+            sp = e.get_reg(UC_MIPS_REG_SP); fr = sp if e is V else struct.unpack("<I", e.read(sp + 16, 4))[0]
+            LOG[id(e)].append((name,) + tuple(norm(e, x) for x in g + list(struct.unpack("<12I", e.read(fr + 16, 48))))); return 0
         LOG[id(e)].append((name,) + tuple(norm(e, x) for x in g[:2 if name == "system_reg_write" else 3 if name in ("tisp_event_set_cb", "system_irq_func_set") else 1 if name == "system_reg_read" else 4]))
         if name == "system_reg_read":
             k = len([x for x in LOG[id(e)] if x[0] == name]); return (g[0] * 2654435761 + k * 40503 + RD[0]) & 0xffffffff
         return 0
     return call
+if a.stub_fpga: TRAPS += ("Tiziano_adr_fpga",); ALIAS["Tiziano_adr_fpga"] = "LD_Tiziano_adr_fpga"
 for e in (V, O):
     for name in TRAPS:
         f = mk(e, name); sym = ALIAS.get(name, name) if e is O else name
@@ -250,6 +267,10 @@ if a.bin:
 bad = 0; cv = {}; stops = {}
 for n in range(a.n):
     img = {r: [word() for _ in range(size[r] // 4)] for r in size}; tpi = [word() for _ in range(TPS[1] // 4)]
+    if a.image and a.func not in PREP and n % 2:
+        for r in size:
+            for i in range(size[r] // 4):
+                if INIT[id(V)][r][i] == INIT[id(O)][r][i] and nx() % a.image: img[r][i] = INIT[id(V)][r][i]
     if BINW:      # day bank of a real tuning bin, a few words replaced (file offset = 0x18 header + tparams offset - 0x13100)
         tpi = [w if nx() % a.perturb else t for w, t in zip(BINW, tpi)]
     args = []
@@ -261,12 +282,13 @@ for n in range(a.n):
     RD[0] = nx()
     for k, c in enumerate(CTRL):     # (region, offset[, 2 = enable flag: 0/1 only, #1491: a random flag word runs
         r, off = c[0], c[1]           # tiziano_adr_5x5_param_distance into the instruction cap on both sides = prep-stop)
-        v = (0, 1, nx())[(n // 4 + k) % (c[2] if len(c) > 2 else 3)]
+        rv = nx(); v = (c[3] if len(c) > 3 else (0, 1, None))[(n // 4 + k) % (c[2] if len(c) > 2 else 3)]   # c[3]: own value cycle
+        if v is None: v = rv
         if r == "tp": tpi[(off - TPS[0]) // 4] = v
         else: img[r][(off - ROFF[r]) // 4] = v
     DIV0[0] = False
     if a.func in PREP:
-        pa = [nx()] + [x // PREPDIV.get(a.func, 1) for x in MODES[n % len(MODES)]]; pim = {}; PSTOP = [False]
+        pa = [nx()] + [x // PREPDIV.get(a.func, 1) for x in MODES[n % (6 if os.environ.get("PREP_FAST") else len(MODES))]]; pim = {}; PSTOP = [False]   # PREP_FAST: sizes with fixed tables
         for e in (V, O):
             for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % (size[r] // 4), *INIT[id(e)][r]))
             e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
@@ -283,6 +305,11 @@ for n in range(a.n):
                 if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
                 elif nx() % REDRAW[n % len(REDRAW)]: img[r][i] = wv       # else: keep the random word of this state
         HP = {id(e): e.heap_ptr for e in (V, O)}
+        if a.stats and a.func in STATS and n % 8 != 7:     # plausible statistics for the frame size of the prep init
+            _ar = pa[1] * pa[2]; _lim = (2 * (_ar // (4, 4, 8, 64)[nx() % 4]) // 512 + 2, (_ar // 4) * (1, 8, 60, 250)[nx() % 4] // 16 + 2,
+                                         (_ar >> 10) // (1, 2, 8)[nx() % 3] + 2)
+            for (_o, _n), _m in zip(STATS[a.func], _lim):
+                for i in range(_n): img["bss"][(_o - ROFF["bss"]) // 4 + i] = nx() % _m
     for r, va, m, m8 in SIZEW.get(a.func, ()):
         img[r][(va - ROFF[r]) // 4] = nx() % (m if n % 8 else m8)
     res = []; OOB[0] = False; KNOT[0] = False; IM = {}
@@ -294,6 +321,17 @@ for n in range(a.n):
                     if w is None: im[r][i] = pim[id(e)][r][i]; psl.add((r, i))
         for k, (r, off, ch) in enumerate(PTRS):
             tr, ta = ch[(n + k) % len(ch)]; im[r][(off - ROFF[r]) // 4] = base[id(e)][tr] + ta - ROFF[tr]; psl.add((r, (off - ROFF[r]) // 4))
+        if a.stub_fpga and n % 4 != 3:     # a rising EV list where adr_ev_list_now points, the EV on / between / outside its knots
+            _t = norm(e, im["data"][(0x2eeb0 - ROFF["data"]) // 4]); _rn = random.Random(a.seed * 7919 + n); _k = n % 20
+            _ev = sorted(_rn.sample(range(1, 1 << 20), 9))
+            if isinstance(_t, tuple) and _t[0] in size and _t[1] + 36 <= size[_t[0]]:
+                im[_t[0]][_t[1] // 4:_t[1] // 4 + 9] = _ev
+                im["bss"][(0x13e8c - ROFF["bss"]) // 4] = (_ev[0] - 1 if _k == 0 else _ev[_k - 1] if _k < 10 else _ev[8] + 5 if _k == 18 else
+                                                           _rn.randrange(_ev[_k - 10] + 1, _ev[_k - 9] + 1) if _k < 18 else _rn.getrandbits(32))
+                im["bss"][(0x13e88 - ROFF["bss"]) // 4] = 0 if n % 16 == 5 else 1      # ev_changed
+            if n % 5 == 2:     # first block: map_kneepoint_y (= _pre) on / next to its caps 0xff5 + knee (the copy arm of the step limit)
+                for _j in range(11):
+                    im["data"][(0x2ea28 - ROFF["data"]) // 4 + _j] = im["data"][(0x2e608 - ROFF["data"]) // 4 + _j] = 0xff5 + _j + _rn.randrange(-1, 2)
         for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % len(im[r]), *im[r]))
         e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi))
         LOG[id(e)] = []; e.heap_ptr = HP[id(e)] if a.func in PREP else MARK[id(e)]
@@ -324,6 +362,10 @@ for n in range(a.n):
         cv["knot-1"] = cv.get("knot-1", 0) + 1; continue    # #1435: vendor read knot[-1], ours clamps to knot 0
     if res[0][0] is not None and res[1][0] is not None and "max_insns" not in (res[0][0], res[1][0]):
         cv["both-stop"] = cv.get("both-stop", 0) + 1; continue     # both sides fault (random pointer word): counted, not compared
+    if a.cap_is_diff and res[0][0] is None and res[1][0] == "max_insns":
+        bad += 1; cv["o-cap"] = cv.get("o-cap", 0) + 1
+        if bad <= a.show: print("case %d: only our side reaches the instruction cap" % n)
+        continue
     if "max_insns" in (res[0][0], res[1][0]):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue     # runaway loop on random tables: not compared, counted
     cv["compared"] = cv.get("compared", 0) + 1     # #1491: states that reached the comparison (MIN_COMPARED guard)
