@@ -3991,6 +3991,16 @@ t40_gamma_interp_539_oracle:
 t40_fs_ioctl_539_oracle:
 	sh ./t40_fs_ioctl_539_oracle.sh
 
+# openimp #1689: T40 tx_isp_frame_chan_misc_register equals the vendor incl. the misc_register failure (Unicorn)
+ORACLES += t40_fchan_reg_1689_oracle
+t40_fchan_reg_1689_oracle:
+	sh ./t40_fchan_reg_1689_oracle.sh
+
+# openimp #1666 #1689: T40 frame-channel register error path and own-channel unwind (source guard + mutants)
+CHECK_TARGETS += t40_fchan_1666_check
+t40_fchan_1666_check:
+	sh ./check_t40_fchan_1666.sh --mutate
+
 # openimp #539: T40 ispcore_irqstatus_func readable rewrite equals the vendor (Unicorn, noinline object)
 t40_irqstatus_539_oracle:
 	sh ./t40_irqstatus_539_oracle.sh
