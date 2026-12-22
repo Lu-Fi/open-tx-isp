@@ -13,8 +13,12 @@ AePweightCalculate (0x2a0bc, pure: q, count, total, n) and awb_interrupt_static 
 dma_cache_sync, JZ_Isp_Get_Awb_Statistics and tisp_event_push trapped; slot address, sync args, parser args, event type)
 tisp_ae_tune (0x2a640: range, integration time, gain, factor, stack q / limit; both stores and v0) and the weight
 table getters / setters tisp_g_aeroi/aezone/af_weight, tisp_s_aezone/af_weight (0x304ec / 0x305b4 / 0x3067c / 0x30554 /
-0x3061c: the AE / AF param_array_get / _set trapped, ids, length words, the tparams block, the warning).
-All vendor instructions of the twelve functions must run.  Nothing of the vendor module is stored here.
+0x3061c: the AE / AF param_array_get / _set trapped, ids, length words, the tparams block, the warning), and
+tisp_ae_set/get_hist_custome, tisp_ae_get_y_zone, tisp_ae_g_min, tisp_g_ae_min, JZ_Isp_Awb_Awbg2reg, tisp_ccm_ct_update
+(0x2a044 / 0x29fd0 / 0x2d658 / 0x2ba6c / 0x30dec / 0xf2f8 / 0x1a5cc; jz_isp_ccm trapped): the copied records, _ct,
+ccm_real, the register words; tisp_log2_fixed_to_fixed (0xc7d8, log2_int_to_fixed runs as code) and jz_isp_ccm_reg2par
+(0x19fec).
+All vendor instructions of the 21 functions must run.  Nothing of the vendor module is stored here.
 """
 import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +48,12 @@ for e, tr in ((V, VT), (O, OT)):
 ostk = O.alloc(64, bytes(64))
 TB = (V.alloc(32, bytes(32)), O.alloc(32, bytes(32)))   # tisp_ae_tune range / it / gain words
 TW = (V.alloc(912, bytes(912)), O.alloc(912, bytes(912)))   # weight table buffers
+TH = (V.alloc(1088, bytes(1088)), O.alloc(1088, bytes(1088)))   # histogram record buffers
+OREC = O.alloc(1088, bytes(1088))                                # ours: the caller's by-value record (csp)
+TI = O.alloc(256, bytes(256))      # ours: spin_unlock_irqrestore's preempt check reads current_thread_info() ($gp)
+O.gp = TI
+ocall = O.call
+def rbytes(n): return bytes(rnd.getrandbits(8) for _ in range(n))
 from unicorn.mips_const import UC_MIPS_REG_A3, UC_MIPS_REG_V0, UC_MIPS_REG_V1, UC_MIPS_REG_PC, UC_MIPS_REG_RA
 def trap(e, name, fn):
     ad = e.addr(name)
@@ -74,11 +84,18 @@ for e, tr in ((V, VT), (O, OT)):
     trap(e, "tisp_af_param_array_set" if e is V else "L_tisp_af_param_array_set",
          lambda em, tr=tr: tr.append(("afset", em.get_reg(UC_MIPS_REG_A0), em.read(em.get_reg(UC_MIPS_REG_A1), 44),
                                       em.read(em.get_reg(UC_MIPS_REG_A2), 4))) or st["pset"])
+    trap(e, "jz_isp_ccm" if e is V else "L_jz_isp_ccm", lambda em, tr=tr: tr.append(("ccm", em.get_reg(UC_MIPS_REG_A0))) or 0)
+    if e is V:     # the vendor lock wrappers call the kernel; ours use arch_local_irq_save / _restore (both no-ops here)
+        for nm in ("__private_spin_lock_irqsave", "private_spin_unlock_irqrestore"): trap(e, nm, lambda em: 0)
+    for nm in ("arch_local_irq_save", "arch_local_irq_restore", "add_preempt_count", "sub_preempt_count", "preempt_schedule"):
+        e.hle[nm] = lambda em: 0
 st["rd"] = 0; st["glen"] = 900
 SZ = {"tisp_set_sensor_analog_gain": 0x84, "tisp_set_sensor_digital_gain": 0x84, "tiziano_ae_s_max_again": 0x6c,
       "tisp_s_Hilightdepress": 0x90, "AePweightCalculate": 0xa8, "awb_interrupt_static": 0x98, "tisp_ae_tune": 0x110,
       "tisp_g_aeroi_weight": 0x68, "tisp_g_aezone_weight": 0x68, "tisp_g_af_weight": 0x68, "tisp_s_aezone_weight": 0x60,
-      "tisp_s_af_weight": 0x60}
+      "tisp_s_af_weight": 0x60, "tisp_ae_set_hist_custome": 0x78, "tisp_ae_get_hist_custome": 0x74,
+      "tisp_ae_get_y_zone": 0x78, "tisp_ae_g_min": 0x20, "tisp_g_ae_min": 0x44, "JZ_Isp_Awb_Awbg2reg": 0x3c,
+      "tisp_ccm_ct_update": 0x70, "tisp_log2_fixed_to_fixed": 0x48, "jz_isp_ccm_reg2par": 0x34}
 cov = {}
 for nm, sz in SZ.items():
     ad = V.addr(nm); s = set(); cov[nm] = s
@@ -172,6 +189,65 @@ for n in range(a.n):
         if res[0] != res[1]:
             bad += 1
             if bad <= 6: print("%s glen=%d: vendor %s ours %s" % (nm, st["glen"], str(res[0])[:300], str(res[1])[:300]))
+    # AE histogram / zone / min getters and setters
+    rec = rbytes(1068); last = rbytes(1068); yz = rbytes(900); mi, ma = rbytes(4), rbytes(4)
+    res = {}
+    for e, side in ((V, 0), (O, 1)):
+        e.write(e.addr("tisp_ae_hist_last"), last); e.write(e.addr("y_zone_last"), yz)
+        e.write(e.addr("min_it"), mi); e.write(e.addr("min_ag"), ma)
+        w = struct.unpack("<267I", rec)
+        if side == 0: r = e.call("tisp_ae_set_hist_custome", *w[:4], stack_args=w[4:])
+        else: e.write(OREC, rec); r = ocall("L_tisp_ae_set_hist_custome", *w[:4], stack_args=(OREC,))
+        out = [(r.stop, r.v0, e.read(e.addr("tisp_ae_hist_last"), 1068))]
+        for nm, n in (("tisp_ae_get_hist_custome", 1068), ("tisp_ae_get_y_zone", 900), ("tisp_ae_g_min", 8), ("tisp_g_ae_min", 8)):
+            b = TH[side]; e.write(b, bytes(1088))
+            r = (e.call if side == 0 else ocall)(nm if side == 0 else "L_" + nm, b, 0, 0, 0, stack_args=() if side == 0 else (ostk,))
+            out.append((nm, r.stop, r.v0, e.read(b, n)))
+        res[side] = out
+    if res[0] != res[1]:
+        bad += 1
+        if bad <= 6: print("hist/zone/min: vendor %s ours %s" % ([x[:-1] for x in res[0]], [x[:-1] for x in res[1]]))
+    # JZ_Isp_Awb_Awbg2reg
+    def awbg(): return rnd.choice((1023, 1024, 1025, 0x40000400)) if rnd.random() < 0.3 else rnd.getrandbits(rnd.choice((8, 10, 11, 12, 31, 32)))
+    g = (awbg(), awbg())      # 1024 * 4 == 4096 is the clamp edge
+    res = []
+    for e, side in ((V, 0), (O, 1)):
+        b = TH[side]; e.write(b, struct.pack("<4I", g[0], g[1], 0xdeadbeef, 0xdeadbeef))
+        r = e.call("JZ_Isp_Awb_Awbg2reg" if side == 0 else "L_JZ_Isp_Awb_Awbg2reg", b, b + 8, 0, 0, stack_args=() if side == 0 else (ostk,))
+        res.append((r.stop, r.v0, r.v1, e.read(b + 8, 8)))
+    if res[0] != res[1]:
+        bad += 1
+        if bad <= 6: print("Awbg2reg %s: vendor %s ours %s" % (g, res[0], res[1]))
+    # tisp_ccm_ct_update
+    ct = rnd.choice((rnd.randrange(1500, 12000), rnd.getrandbits(32))); ref = rnd.choice((ct, rnd.randrange(1500, 12000)))
+    thr = rnd.choice((0, 50, 100, 500, abs(ct - ref)))
+    res = []; cr = rbytes(12) + struct.pack("<2I", ref & M32, thr) + rbytes(4)
+    for e, tr, side in ((V, VT, 0), (O, OT, 1)):
+        del tr[:]
+        e.write(e.addr("ccm_real"), cr)
+        r = e.call("tisp_ccm_ct_update" if side == 0 else "L_tisp_ccm_ct_update", ct & M32, 0, 0, 0, stack_args=() if side == 0 else (ostk,))
+        res.append((r.stop, r.v0, list(tr), e.read(e.addr("_ct"), 4), e.read(e.addr("ccm_real"), 24)))
+    if res[0] != res[1]:
+        bad += 1
+        if bad <= 6: print("ccm_ct_update ct=%d ref=%d thr=%d: vendor %s ours %s" % (ct, ref, thr, res[0][:3], res[1][:3]))
+    # tisp_log2_fixed_to_fixed
+    x = rnd.choice((0, 1, rnd.getrandbits(32), rnd.getrandbits(rnd.choice((8, 16, 24)))))
+    qi, qo = rnd.randrange(0, 32), rnd.choice((10, 16, 16, rnd.getrandbits(32)))
+    rv = V.call("tisp_log2_fixed_to_fixed", x, qi, qo, 0)
+    ro = O.call("L_tisp_log2_fixed_to_fixed", x, qi, qo, 0, stack_args=(ostk,))
+    if (rv.stop, rv.v0) != (ro.stop, ro.v0):
+        bad += 1
+        if bad <= 6: print("log2_fixed_to_fixed x=%#x qi=%d qo=%#x: vendor %s ours %s" % (x, qi, qo, (rv.stop, rv.v0), (ro.stop, ro.v0)))
+    # jz_isp_ccm_reg2par
+    regs = [rnd.choice((rnd.getrandbits(14), rnd.getrandbits(32), 8191, 8192)) for _ in range(9)]
+    res = []
+    for e, side in ((V, 0), (O, 1)):
+        b = TH[side]; e.write(b, struct.pack("<9I", *regs) + bytes(36))
+        r = e.call("jz_isp_ccm_reg2par" if side == 0 else "L_jz_isp_ccm_reg2par", b + 36, b, 0, 0, stack_args=() if side == 0 else (ostk,))
+        res.append((r.stop, r.v0, r.v1, e.read(b + 36, 36)))
+    if res[0] != res[1]:
+        bad += 1
+        if bad <= 6: print("ccm_reg2par: vendor %s ours %s" % (res[0], res[1]))
 ins = ", ".join("%s %d/%d" % (k, len(s), SZ[k] // 4) for k, s in cov.items())
-print("oracle_t21_aeleaf: %d cases, %d mismatches; vendor insns run %s" % (a.n * 12, bad, ins))
+print("oracle_t21_aeleaf: %d cases, %d mismatches; vendor insns run %s" % (a.n * 21, bad, ins))
 sys.exit(1 if bad else 0)
