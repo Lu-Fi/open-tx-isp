@@ -333,7 +333,12 @@ int tisp_g_BacklightComp(uint32_t *out);
 int tisp_g_ccm_attr(void *out);
 int tiziano_s_awb_start(uint32_t gain0, uint32_t gain1);
 int tisp_s_wb_ct(void *ct_in);
-int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2);
+/* IMP AWB cluster attribute as the stock passes it (by value, 10 words): 0 enable, 1 ToleranceEn, 2 its hold
+ * threshold, 3..9 = _awb_cluster words 1..7 (openimp #1791) */
+struct tisp_awb_cluster_attr {
+	uint32_t w[10];
+};
+int tisp_s_awb_cluster(struct tisp_awb_cluster_attr attr);
 int tisp_s_awb_ct_trend(void *ct_trend_in);
 int tisp_s_Hilightdepress(int depress_level);
 int apical_isp_gamma_s_attr(void __user *uptr);
@@ -9037,12 +9042,13 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         }
 
         case 0x800000e: { /* OEM: tisp_s_awb_cluster — set AWB cluster params (0x28 bytes) */
-            uint32_t cluster_buf[0x28 / 4];
-            if (copy_from_user(cluster_buf, (void __user *)(unsigned long)ctrl->value, 0x28)) {
+            struct tisp_awb_cluster_attr cluster;
+            BUILD_BUG_ON(sizeof(cluster) != 0x28);
+            if (copy_from_user(&cluster, (void __user *)(unsigned long)ctrl->value, 0x28)) {
                 ret = -EFAULT;
                 { LIFT_HINT(); return ret; }
             }
-            tisp_s_awb_cluster(cluster_buf, cluster_buf[1], cluster_buf[2]);
+            tisp_s_awb_cluster(cluster);
             break;
         }
 
@@ -13522,8 +13528,6 @@ static uint32_t awb_ct_trend[6] = {
  * head, 3..9 tail; word 8 = ToleranceEn, word 9 = its hold threshold (#1125) */
 static uint32_t _awb_cluster_head[3] = { 0, 0x12c, 0x12c };
 static uint32_t _awb_cluster_tail[7] = { 0x12c, 2, 0xa, 0, 0, 0, 0x20 };
-static uint32_t _awb_cluster_ext1;     /* data_a9e4c */
-static uint32_t _awb_cluster_ext2;     /* data_a9e50 */
 static uint8_t  tisp_wb_zone_attr[0x2a3]; /* AWB zone attribute blob */
 static unsigned long awb_zone_attr_stamp; /* jiffies of its statistics frame, 0 = none */
 static uint32_t awb_ev_data;           /* data_983b0 equivalent */
@@ -15201,29 +15205,32 @@ int tisp_awb_get_ct(void *out_buf)
     return _awb_ct;
 }
 
-int tisp_awb_set_cluster_awb_params(void *in_buf, uint32_t ext1, uint32_t ext2)
+/* OEM 0x19670: the attribute comes by value; _awb_cluster = { w0, w3..w9, w1, w2 } (word 8 = ToleranceEn, word 9 =
+ * its hold threshold). The lift kept w1/w2 in two extra words and stored w1..w9 in order, so the AWB read words
+ * 8/9 from the wrong attribute fields after a set (openimp #1791). */
+int tisp_awb_set_cluster_awb_params(struct tisp_awb_cluster_attr attr)
 {
-    uint32_t *p;
-    if (!in_buf) return -EINVAL;
-    p = (uint32_t *)in_buf;
-    _awb_cluster_head[0] = p[0];
-    _awb_cluster_head[1] = p[1];
-    _awb_cluster_head[2] = p[2];
-    memcpy(_awb_cluster_tail, p + 3, sizeof(_awb_cluster_tail));
-    _awb_cluster_ext1 = ext1;
-    _awb_cluster_ext2 = ext2;
+    _awb_cluster_head[0] = attr.w[0];
+    _awb_cluster_head[1] = attr.w[3];
+    _awb_cluster_head[2] = attr.w[4];
+    memcpy(_awb_cluster_tail, &attr.w[5], 5 * sizeof(uint32_t));
+    _awb_cluster_tail[5] = attr.w[1];
+    _awb_cluster_tail[6] = attr.w[2];
     return 0;
 }
 
+/* OEM 0x196c8: the inverse of the set (no NULL check in the stock; ours returns -EINVAL) */
 int tisp_awb_get_cluster_awb_params(void *out_buf)
 {
     uint32_t *p;
     if (!out_buf) return -EINVAL;
     p = (uint32_t *)out_buf;
     p[0] = _awb_cluster_head[0];
-    p[1] = _awb_cluster_ext1;
-    p[2] = _awb_cluster_ext2;
-    memcpy((uint8_t *)out_buf + 0xc, _awb_cluster_tail, sizeof(_awb_cluster_tail));
+    p[1] = _awb_cluster_tail[5];
+    p[2] = _awb_cluster_tail[6];
+    p[3] = _awb_cluster_head[1];
+    p[4] = _awb_cluster_head[2];
+    memcpy(&p[5], _awb_cluster_tail, 5 * sizeof(uint32_t));
     return 0;
 }
 
@@ -15451,10 +15458,10 @@ int tisp_g_awb_ct_trend(void *ct_trend_out)
     return 0;
 }
 /* OEM EXACT: tisp_s_awb_cluster — set AWB cluster params.
- * Decompiled from OEM at 0x63a30. Copies the 0x28-byte block plus two ext words. */
-int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2)
+ * OEM 0x63a80: the 0x28-byte attribute by value. */
+int tisp_s_awb_cluster(struct tisp_awb_cluster_attr attr)
 {
-    tisp_awb_set_cluster_awb_params(cluster_in, ext1, ext2);
+    tisp_awb_set_cluster_awb_params(attr);
     return 0;
 }
 /* OEM EXACT: tisp_g_awb_cluster — get AWB cluster params.
