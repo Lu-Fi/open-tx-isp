@@ -353,6 +353,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `t41_video_s_stream_1725_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested (error
   paths; the normal start / stop sequence is unchanged). T40's lifted function has the stock flow for the child error.
 
+## 2026-12-22: T41 ispcore_frame_channel_ir_qbuf takes the channel lock at +0xa8 (openimp #1736)
+
+- The lifted `ispcore_frame_channel_ir_qbuf` took the IR channel's lock through a `uint32_t *` (`chan + 0xa8`, i.e.
+  byte offset 0x2a0) and released it at byte offset 0xa8; stock (0x7043c) uses +0xa8 for both. On an SMP kernel the
+  word at +0x2a0 was written as a spinlock and never released. The function is now readable C with typed views
+  and locks / unlocks `chan->lock`. The IR frame channel is not driven by the open stack today (#1370), so no
+  camera effect was seen.
+- Proof (oracle-proven, not bit-exact): new `tools/ko_emu/oracle_t41_ir_qbuf_539x.py`: old code 308 of 600 states
+  differ (the lock address), new 0, 79/79 stock instructions, 3 mutants die. Not device-tested (path not reachable).
+- `isp_subdev_init_clks` (stock 0x132f8) checked with the new `oracle_t41_init_clks_539x.py`: equal to stock in 600
+  states (136/136 instructions, 4 mutants die) but for one extra `clk_put` of a clock whose rate was refused
+  (openimp #1731, no code change). Both oracles run in `t41_delift_539x_check`.
+
 ## 2026-12-22: T41 de-lift: irq fan-out, BCSH colour-temperature bands, AE scene attribute in typed C (openimp #539)
 
 - `isp_irq_handle` / `isp_irq_thread_handle` (stock tx-isp-t41.ko 0xd600 / 0xd6dc) walk the owner and its 16 child
