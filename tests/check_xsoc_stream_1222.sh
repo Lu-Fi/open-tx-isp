@@ -2,7 +2,8 @@
 # check_xsoc_stream_1222.sh [--mutate]   (openimp #1742, #1743, #539; cross-SoC check of #1706 / #1716 / #1725)
 # T21 / T23 / T30 stream switch and core ioctl against the stock modules:
 #  - T23 ispcore_video_s_stream (stock 0x6a818): state 3 -> 4 / 4 -> 3 with the channel stream-off walk, the children
-#    get video_ops->s_stream; T23 tx_isp_video_s_stream (stock 0x103c0) walks ops->video (+4), skips -ENOIOCTLCMD (-515);
+#    get video_ops->s_stream; T23 tx_isp_video_s_stream (stock 0x103c0) walks ops->video (+4), skips -ENOIOCTLCMD (-515),
+#    unwinds only the started subdevs (#1743 point 3, beyond vendor like T21 / T30: oracle --unwind started);
 #  - T21 tx_isp_video_s_stream returns 0 after a finished walk (stock 0x9368); T21 ispcore_core_ops_ioctl prints
 #    "Failed to ioctl" for the subdev's own stage only (stock 0x3127c / 0x31328).
 # Source guard always; oracles (python3 unicorn/pyelftools, <SOC>_OEM_KO and the unit object T21_RECOVERED_O /
@@ -23,6 +24,7 @@ src() {	# $1 = T21 source, $2 = T23 source
 	grep -q 'result = video_ops->s_stream(child, enable);' "$T/a.c" || { echo "$N: T23 core does not call the child's s_stream (stock 0x6a984)"; return 1; }
 	grep -q 'video = subdev->ops->video;' "$T/b.c" || { echo "$N: T23 graph stream switch does not use ops->video (stock 0x1041c)"; return 1; }
 	grep -q 'if (result == 0 || result == -515)' "$T/b.c" || { echo "$N: T23 graph stream switch does not skip -515 (stock 0x10444)"; return 1; }
+	grep -q '        while (i--) {' "$T/b.c" || { echo "$N: T23 graph stream unwind is not the started subdevs (#1743 point 3, beyond vendor)"; return 1; }
 	tail -3 "$T/c.c" | grep -q '^return 0;$' || { echo "$N: T21 graph stream switch does not return 0 after the walk (stock 0x9368)"; return 1; }
 	grep -B1 'isp_printf(2, "%s %d Failed to ioctl!' "$T/d.c" | grep -q 'if (i < 0)' || { echo "$N: T21 core ioctl prints for a child error (stock 0x31328 returns silently)"; return 1; }
 	return 0
@@ -41,10 +43,11 @@ t23 s/        if (core->state == 3)$/        if (core->state == 4)/
 t23 s/result = video_ops->s_stream(child, enable);/result = ((int32_t (*)(void *, int32_t))(void *)video_ops)(child, enable);/
 t23 s/        video = subdev->ops->video;$/        video = (void *)subdev->ops->internal;/
 t23 s/if (result == 0 || result == -515)/if (result == 0 || result == -0x2003)/
+t23 s/        while (i--) {/        for (; i != 0; i--) {/
 t21 s/^return 0;$/return result;/
 t21 s/^\t\t\tif (i < 0)$/\t\t\tif (i >= -1)/
 EOM
-	echo "$N: $n/7 source mutants killed"
+	echo "$N: $n/8 source mutants killed"
 fi
 python3 -c "import unicorn, elftools" 2>/dev/null || { echo "$N: source ok, oracles SKIP (python3 unicorn+pyelftools)"; exit 0; }
 ran=""
@@ -67,6 +70,6 @@ one() {	# $1 soc, $2 vendor ko, $3 our object, $4 unwind mode of the graph oracl
 	ran="$ran $1"
 }
 one t21 "${T21_OEM_KO:-}" "${T21_RECOVERED_O:-}" started 1 || exit 1
-one t23 "${T23_OEM_KO:-}" "${T23_CORE_O:-}" vendor 1 || exit 1
+one t23 "${T23_OEM_KO:-}" "${T23_CORE_O:-}" started 1 || exit 1
 one t30 "${T30_OEM_KO:-}" "${T30_OPEN_O:-}" started 0 || exit 1
 echo "$N: ok (source; oracles:${ran:- none})"

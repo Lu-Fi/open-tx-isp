@@ -110,6 +110,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (`t41_awb_long_history`, `t41_awb_long_band`, `t41_awb_frame_band`, `t41_awb_frame_plus` gets a `band` argument).
   sc5336 replay bench part E: worst gap 22 -> 4 (= dead band), pairs > 2 short 13 -> 6. Host only; box proof owed.
 
+## 2026-12-22: T23 graph stream unwind of the started subdevs (openimp #1743 point 3, beyond vendor)
+
+- T23 `tx_isp_video_s_stream`: after a failed subdev only the subdevs called before it get the inverted switch, once
+  each, down to slot 0 (as T21 / T30 / T40 / T41). Stock (tx-isp-t23.ko 8237acb1 0x1044c..0x10494) calls the failed
+  slot down to slot 1 (the failed subdev twice, slot 0 never). User decision 2026-12-22: keep + document
+  (docs/BEYOND_VENDOR.md row on claude/bvsweep-1222).
+- Proof: `oracle_video_s_stream_1725x.py --unwind started` 800 states 0 mismatches, 64/64 stock instructions, mutants 1-4
+  die; `--unwind vendor` now shows the intended 316 call-log differences. Guard `check_xsoc_stream_1222.sh`: T23 runs
+  in `started` mode, new source pattern + mutant (8 source mutants). Host only; the function has no live caller with
+  children on T23.
+
 ## 2026-12-22: T21 / T23 / T30 stream switch and core ioctl checked against stock (openimp #1742, #1743, #539)
 - Cross-SoC check of the T40 / T41 finds #1706 (core ioctl command decode), #1712 (sensor ioctl jump table), #1716 / #1725 (`ispcore_video_s_stream`) and #1736 (IR qbuf lock offset) on T21, T23, T30 and T31, each against its own vendor module. Host only (Unicorn oracles), no camera.
 - T23 `ispcore_video_s_stream` (stock 0x6a818) rewritten from the stock function: the first lift never set the module state to 4, had no channel stream-off walk on stream off and called the address of a child's video ops table as a function. T23 `tx_isp_video_s_stream` (stock 0x103c0) rewritten: it walked `ops->internal->activate_module` instead of `ops->video->s_stream` and compared the callback result with -0x2003 instead of -515. Neither is on the T23 stream path today (hand-written `regtrace_t23_txisp_stream`), so no camera effect is expected (#1742). Oracle-proven, not bit-exact: 0 of 800 mismatches each, all stock instructions run.
