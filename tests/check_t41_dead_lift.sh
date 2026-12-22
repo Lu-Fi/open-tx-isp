@@ -41,6 +41,9 @@ DEAD='tisp_awb_long_alogrithm tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld
 # #539 (2026-12-22): lifted leftovers of the translated AE / WDR enable (video_input_cmd_set also went,
 # its name stays in the driver as a log string and is not listed here)
 DEAD="$DEAD tisp_ae_get_bv tisp_g_ae_bv tisp_ae_algo_handle tisp_blc_ae_write_dgain tisp_s_wdr_en_lifted"
+# second group: lifts with a live native / translated replacement (isp_save_cmd_set also went, log string stays)
+DEAD="$DEAD isp_csi_cmd_set tisp_ae_algo_init tisp_ae_sepc_area tisp_ae_api_set_antiflick tisp_clm_ct_interp"
+DEAD="$DEAD tisp_defog_update_trans_k tisp_defog_get_data tisp_defog_interrupt_static tisp_msca_para_calc tisp_msca_set_mask"
 re=$(echo $DEAD | sed 's/ /|/g')
 run() {  # $1 = driver dir
 	if cat "$1"/*.c "$1"/*.h 2>/dev/null |
