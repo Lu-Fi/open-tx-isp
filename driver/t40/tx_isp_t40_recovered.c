@@ -52637,169 +52637,145 @@ static void regtrace_loopguard(const char *fn, const char *lbl)
 #ifndef REGTRACE_LOOPGUARD_BUDGET
 #define REGTRACE_LOOPGUARD_BUDGET (regtrace_t40_loopguard ? 2000000U : 0xffffffffU)
 #endif
-/* OEM: tisp_ae_params_transmit */
+/* AE context pointer table (words 0..87) set to the fields of the outer / inter AE blocks of the channel.
+ * Stock tisp_ae_params_transmit; returns the address stored in word 85. */
 int64_t tisp_ae_params_transmit(uintptr_t ctx, uint32_t ch)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
+    uint32_t *w = (uint32_t *)ctx;
     uintptr_t inter;	/* inter AE block, at the end the return value */
     uintptr_t outer;	/* outer AE block */
 
-    if (ch != 0)
-        goto sec_select;
-
-    outer = stMainAeOuter;
-    ((uint32_t *)ctx)[0] = outer + 168;
-    ((uint32_t *)ctx)[1] = outer + 248;
-    ((uint32_t *)ctx)[2] = outer + 272;
-    ((uint32_t *)ctx)[3] = outer + 296;
-    ((uint32_t *)ctx)[4] = outer + 308;
-    ((uint32_t *)ctx)[5] = outer + 368;
-    ((uint32_t *)ctx)[6] = outer + 448;
-    ((uint32_t *)ctx)[7] = outer + 488;
-    ((uint32_t *)ctx)[8] = outer + 528;
-    ((uint32_t *)ctx)[9] = outer + 568;
-    ((uint32_t *)ctx)[10] = outer + 608;
-    inter = stMainAeInter;
-inter_fill:
-    ((uint32_t *)ctx)[12] = inter + 24;
-    ((uint32_t *)ctx)[13] = inter + 264;
-    ((uint32_t *)ctx)[14] = inter + 268;
-    ((uint32_t *)ctx)[15] = inter + 328;
-    ((uint32_t *)ctx)[16] = inter + 344;
-    ((uint32_t *)ctx)[17] = inter + 345;
-    ((uint32_t *)ctx)[18] = inter + 572;
-    ((uint32_t *)ctx)[19] = inter + 652;
-    ((uint32_t *)ctx)[20] = inter + 656;
-    ((uint32_t *)ctx)[21] = inter + 1556;
-    ((uint32_t *)ctx)[22] = inter + 2456;
-    ((uint32_t *)ctx)[23] = inter + 3356;
-    ((uint32_t *)ctx)[24] = inter + 4256;
-    ((uint32_t *)ctx)[25] = inter + 5156;
-    ((uint32_t *)ctx)[26] = inter + 6056;
-    ((uint32_t *)ctx)[27] = inter + 7080;
-    ((uint32_t *)ctx)[28] = inter + 8104;
-    ((uint32_t *)ctx)[29] = inter + 9004;
-    ((uint32_t *)ctx)[30] = inter + 9904;
-    ((uint32_t *)ctx)[31] = inter + 10804;
-    ((uint32_t *)ctx)[32] = inter + 11704;
-    ((uint32_t *)ctx)[33] = inter + 12604;
-    ((uint32_t *)ctx)[34] = inter + 13628;
-    ((uint32_t *)ctx)[35] = inter + 14528;
-    ((uint32_t *)ctx)[36] = inter + 15428;
-    ((uint32_t *)ctx)[37] = inter + 16328;
-    ((uint32_t *)ctx)[38] = inter + 17228;
-    ((uint32_t *)ctx)[39] = inter + 17229;
-    ((uint32_t *)ctx)[40] = inter + 17230;
-    ((uint32_t *)ctx)[41] = inter + 17231;
-    ((uint32_t *)ctx)[42] = inter + 17232;
-    ((uint32_t *)ctx)[11] = inter;
-    ((uint32_t *)ctx)[43] = inter + 17233;
-    ((uint32_t *)ctx)[44] = inter + 17234;
-    ((uint32_t *)ctx)[45] = inter + 17235;
-    ((uint32_t *)ctx)[46] = inter + 17236;
-    ((uint32_t *)ctx)[47] = inter + 17237;
-    ((uint32_t *)ctx)[48] = inter + 17238;
-    ((uint32_t *)ctx)[49] = inter + 17240;
-    ((uint32_t *)ctx)[50] = inter + 17264;
-    ((uint32_t *)ctx)[51] = inter + 17288;
-    ((uint32_t *)ctx)[52] = inter + 17292;
-    ((uint32_t *)ctx)[53] = inter + 17332;
-    ((uint32_t *)ctx)[54] = inter + 17372;
-    ((uint32_t *)ctx)[55] = inter + 17412;
-    ((uint32_t *)ctx)[56] = inter + 17452;
-    ((uint32_t *)ctx)[57] = inter + 17492;
-    ((uint32_t *)ctx)[58] = inter + 17516;
-    ((uint32_t *)ctx)[59] = inter + 17540;
-    ((uint32_t *)ctx)[60] = inter + 17544;
-    ((uint32_t *)ctx)[61] = inter + 17584;
-    ((uint32_t *)ctx)[62] = inter + 17624;
-    ((uint32_t *)ctx)[63] = inter + 17664;
-    ((uint32_t *)ctx)[64] = inter + 17704;
-    ((uint32_t *)ctx)[65] = inter + 17744;
-    ((uint32_t *)ctx)[66] = inter + 17748;
-    ((uint32_t *)ctx)[68] = inter + 17752;
-    ((uint32_t *)ctx)[69] = inter + 17756;
-    ((uint32_t *)ctx)[70] = inter + 17760;
-    ((uint32_t *)ctx)[87] = outer + 1604;
+    if (ch != 0) {
+        outer = stSecAeOuter;
+        w[0] = outer + 168;
+        w[1] = outer + 248;
+        w[2] = outer + 272;
+        w[3] = outer + 296;
+        w[4] = outer + 308;
+        w[5] = outer + 368;
+        w[6] = outer + 448;
+        w[7] = outer + 488;
+        w[8] = outer + 528;
+        w[9] = outer + 568;
+        w[10] = outer + 608;
+        inter = stSecAeInter;
+    } else {
+        outer = stMainAeOuter;
+        w[0] = outer + 168;
+        w[1] = outer + 248;
+        w[2] = outer + 272;
+        w[3] = outer + 296;
+        w[4] = outer + 308;
+        w[5] = outer + 368;
+        w[6] = outer + 448;
+        w[7] = outer + 488;
+        w[8] = outer + 528;
+        w[9] = outer + 568;
+        w[10] = outer + 608;
+        inter = stMainAeInter;
+    }
+    w[12] = inter + 24;
+    w[13] = inter + 264;
+    w[14] = inter + 268;
+    w[15] = inter + 328;
+    w[16] = inter + 344;
+    w[17] = inter + 345;
+    w[18] = inter + 572;
+    w[19] = inter + 652;
+    w[20] = inter + 656;
+    w[21] = inter + 1556;
+    w[22] = inter + 2456;
+    w[23] = inter + 3356;
+    w[24] = inter + 4256;
+    w[25] = inter + 5156;
+    w[26] = inter + 6056;
+    w[27] = inter + 7080;
+    w[28] = inter + 8104;
+    w[29] = inter + 9004;
+    w[30] = inter + 9904;
+    w[31] = inter + 10804;
+    w[32] = inter + 11704;
+    w[33] = inter + 12604;
+    w[34] = inter + 13628;
+    w[35] = inter + 14528;
+    w[36] = inter + 15428;
+    w[37] = inter + 16328;
+    w[38] = inter + 17228;
+    w[39] = inter + 17229;
+    w[40] = inter + 17230;
+    w[41] = inter + 17231;
+    w[42] = inter + 17232;
+    w[11] = inter;
+    w[43] = inter + 17233;
+    w[44] = inter + 17234;
+    w[45] = inter + 17235;
+    w[46] = inter + 17236;
+    w[47] = inter + 17237;
+    w[48] = inter + 17238;
+    w[49] = inter + 17240;
+    w[50] = inter + 17264;
+    w[51] = inter + 17288;
+    w[52] = inter + 17292;
+    w[53] = inter + 17332;
+    w[54] = inter + 17372;
+    w[55] = inter + 17412;
+    w[56] = inter + 17452;
+    w[57] = inter + 17492;
+    w[58] = inter + 17516;
+    w[59] = inter + 17540;
+    w[60] = inter + 17544;
+    w[61] = inter + 17584;
+    w[62] = inter + 17624;
+    w[63] = inter + 17664;
+    w[64] = inter + 17704;
+    w[65] = inter + 17744;
+    w[66] = inter + 17748;
+    w[68] = inter + 17752;
+    w[69] = inter + 17756;
+    w[70] = inter + 17760;
+    w[87] = outer + 1604;
 
     /* from here on inter is the word stored at +340 (also the return value), outer the word stored at +344 */
     if (*(uint8_t *)(inter + 652) != 0) {
-        ((uint32_t *)ctx)[71] = outer + 84;
-        ((uint32_t *)ctx)[72] = outer + 2404;
-        ((uint32_t *)ctx)[73] = outer + 2426;
-        ((uint32_t *)ctx)[74] = outer + 2436;
-        ((uint32_t *)ctx)[75] = outer + 2444;
-        ((uint32_t *)ctx)[76] = outer + 2484;
-        ((uint32_t *)ctx)[77] = outer + 2524;
-        ((uint32_t *)ctx)[78] = outer + 2544;
-        ((uint32_t *)ctx)[79] = outer + 2556;
-        ((uint32_t *)ctx)[80] = outer + 2580;
-        ((uint32_t *)ctx)[81] = outer + 2624;
-        ((uint32_t *)ctx)[82] = outer + 2648;
-        ((uint32_t *)ctx)[83] = outer + 2664;
-        ((uint32_t *)ctx)[84] = outer + 2684;
+        w[71] = outer + 84;
+        w[72] = outer + 2404;
+        w[73] = outer + 2426;
+        w[74] = outer + 2436;
+        w[75] = outer + 2444;
+        w[76] = outer + 2484;
+        w[77] = outer + 2524;
+        w[78] = outer + 2544;
+        w[79] = outer + 2556;
+        w[80] = outer + 2580;
+        w[81] = outer + 2624;
+        w[82] = outer + 2648;
+        w[83] = outer + 2664;
+        w[84] = outer + 2684;
         inter = outer + 2909;
-        ((uint32_t *)ctx)[85] = inter;
+        w[85] = inter;
         outer = outer + 3134;
     } else {
-        ((uint32_t *)ctx)[72] = outer + 648;
-        ((uint32_t *)ctx)[73] = outer + 670;
-        ((uint32_t *)ctx)[74] = outer + 680;
-        ((uint32_t *)ctx)[75] = outer + 688;
-        ((uint32_t *)ctx)[76] = outer + 728;
-        ((uint32_t *)ctx)[77] = outer + 768;
-        ((uint32_t *)ctx)[78] = outer + 788;
-        ((uint32_t *)ctx)[79] = outer + 800;
-        ((uint32_t *)ctx)[80] = outer + 824;
-        ((uint32_t *)ctx)[81] = outer + 868;
-        ((uint32_t *)ctx)[82] = outer + 892;
-        ((uint32_t *)ctx)[83] = outer + 908;
-        ((uint32_t *)ctx)[84] = outer + 928;
+        w[72] = outer + 648;
+        w[73] = outer + 670;
+        w[74] = outer + 680;
+        w[75] = outer + 688;
+        w[76] = outer + 728;
+        w[77] = outer + 768;
+        w[78] = outer + 788;
+        w[79] = outer + 800;
+        w[80] = outer + 824;
+        w[81] = outer + 868;
+        w[82] = outer + 892;
+        w[83] = outer + 908;
+        w[84] = outer + 928;
         inter = outer + 1153;
-        ((uint32_t *)ctx)[71] = outer;
-        ((uint32_t *)ctx)[85] = inter;
+        w[71] = outer;
+        w[85] = inter;
         outer = outer + 1378;
     }
 
-out:
     /* #189: delay slot of the OEM `jr ra`; the lift put the return in front of it and lost this statement */
-    *(uint32_t *)((char *)ctx + 344) = outer;
-    return (int64_t)inter;
-
-sec_select:
-    outer = stSecAeOuter;
-    ((uint32_t *)ctx)[0] = outer + 168;
-    ((uint32_t *)ctx)[1] = outer + 248;
-    ((uint32_t *)ctx)[2] = outer + 272;
-    ((uint32_t *)ctx)[3] = outer + 296;
-    ((uint32_t *)ctx)[4] = outer + 308;
-    ((uint32_t *)ctx)[5] = outer + 368;
-    ((uint32_t *)ctx)[6] = outer + 448;
-    ((uint32_t *)ctx)[7] = outer + 488;
-    ((uint32_t *)ctx)[8] = outer + 528;
-    ((uint32_t *)ctx)[9] = outer + 568;
-    ((uint32_t *)ctx)[10] = outer + 608;
-    inter = stSecAeInter;
-    goto inter_fill;
-inter652_set:
-    ((uint32_t *)ctx)[71] = inter;
-    ((uint32_t *)ctx)[72] = outer + 2404;
-    ((uint32_t *)ctx)[73] = outer + 2426;
-    ((uint32_t *)ctx)[74] = outer + 2436;
-    ((uint32_t *)ctx)[75] = outer + 2444;
-    ((uint32_t *)ctx)[76] = outer + 2484;
-    ((uint32_t *)ctx)[77] = outer + 2524;
-    ((uint32_t *)ctx)[78] = outer + 2544;
-    ((uint32_t *)ctx)[79] = outer + 2556;
-    ((uint32_t *)ctx)[80] = outer + 2580;
-    ((uint32_t *)ctx)[81] = outer + 2624;
-    ((uint32_t *)ctx)[82] = outer + 2648;
-    ((uint32_t *)ctx)[83] = outer + 2664;
-    ((uint32_t *)ctx)[84] = outer + 2684;
-    inter = outer + 2909;
-    ((uint32_t *)ctx)[85] = inter;
-    outer = outer + 3134;
-    *(uint32_t *)((char *)ctx + 344) = outer;
+    w[86] = outer;
     return (int64_t)inter;
 }
 
