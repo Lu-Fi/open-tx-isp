@@ -254,3 +254,5 @@ private_platform_device_unregister	0x2cc	5	dead-1222	dead in default and all-opt
 isp_csi_show	0x8438	47	dead-1222	dead in default and all-options (live.py -fno-inline), no class-b vendor caller; vendor addr from b311092b
 tx_isp_init	0x11cac	35	dead-1222	dead in default and all-options (live.py -fno-inline), no class-b vendor caller; vendor addr from b311092b
 tx_isp_vic_start (MIPI branch only)	0x1b28+0xb4..+0x564	336	branch-1222	bus type 1 never reaches the lifted body: regtrace_t40_vic_start_mipi() returns first (Kbuild always sets REGTRACE_KERNEL_TREE_BUILD); the rest of the function is readable C (openimp #1699); the two stock MIPI steps ours does not have are openimp #1701
+isp_info_show_isra_4	0x76df4	937	dead-1222	dead in every variant; only caller isp_core_debug_show; /proc/jz/isp/isp-m0 is t40_isp_status_show (#1218)
+isp_core_debug_show	0x77ce4	65	dead-1222	class b decided "replaced" (#1384: dump_isp_info_open uses t40_isp_status_show), dead in every variant
