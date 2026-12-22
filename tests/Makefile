@@ -4458,3 +4458,12 @@ CHECK_TARGETS += t23_la_fn_check
 t23_la_fn_check:
 	sh ./t23_la_fn_check.sh
 	sh ./t23_la_fn_check.sh --mutate
+
+# openimp #539: readable T23 tisp_defog_soft_process against frozen vendor results (host, source mutants) and the
+# ADR / defog blob accessor names against the stock symbol table (T23_OEM_KO, else range check only)
+.PHONY: t23_delift_g_539_check
+CHECK_TARGETS += t23_delift_g_539_check
+t23_delift_g_539_check:
+	sh ./t23_defog_soft_check.sh
+	sh ./t23_defog_soft_check.sh --mutate
+	sh ./check_t23_oemd_syms.sh
