@@ -281,6 +281,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-24: T41 isp_mbus_to_bayer rejects 0x520c..0x5213 like stock (openimp #1668)
+
+- The quartet table of `isp_mbus_to_bayer` (stock tx-isp-t41.ko 0x70704) covered 0x5200..0x5213 and answered depth
+  3 / 4 for 0x520c..0x5213; stock knows 8 / 10 / 12 bit only (0x5200..0x520b) and returns -1 with its two messages
+  (lines 819 / 937) for those codes. No T41 sensor driver uses them (sdk-sensors: 8 / 10 / 12 bit only).
+  `t4x_delift_539d_oracle` now compares 0x4f00..0x54ff without the skip range (old code: 8 mismatches).
+
 ## 2026-12-23: T41 AE fixed-point divide with a zero divisor like the vendor on the XBurst2 (openimp #1860, #1501)
 
 - `t41ae_fix_div_32_at` (stock `fix_point_div_32`, 0x174e0) returned `1 << (pos - 1)` for a zero divisor. The stock
