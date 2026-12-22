@@ -63,6 +63,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   mode_only 1, linear 1`). `--mutate`: 162 of 162 table mutants die. Guard `t41_params_copy_1673_check` (table
   checksum, copy rules, 8 source mutants; oracle when `T41_OEM_KO` and `T41_RECOVERED_O` are set).
 - Not device-tested (needs a T41 WDR sensor: WDR on, then off).
+## 2026-12-22: T40 tisp_ae_par_calc readable, EV-list length like stock (openimp #1698, #539)
+
+- The lifted `tisp_ae_par_calc` (stock tx-isp-t40.ko 0x21a38, builds the exposure rows and the 16-entry EV list of
+  an AE channel) had lost a delay slot (`seb v1,v0`) and a `movn`: it stored the loop end pointer `cache + 964` in
+  `aeShowPar[ch] + 532` instead of the EV-list length (index of the first entry that equals its successor, 15 if
+  none). The word is only reported (AE show block of the tuning tool), no exposure value depends on it.
+- Rewritten as structured C (rows, EV list, limits); everything else is unchanged.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_ae_par_calc_1698.py` (Unicorn, stock instructions against
+  our object; helper calls with arguments and every byte of the AE cache / show block); numbers in the commit
+  message. Guard `t40_ae_par_calc_1698_check` (source facts, 5 mutants, oracle under `check-oracles`).
+
 ## 2026-12-22: T41: eleven more dead lifted functions removed (openimp #539)
 
 - Machine-lifted leftovers whose job is done by live native or translated code and that nothing reaches (reach scan,

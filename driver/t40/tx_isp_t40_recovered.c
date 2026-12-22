@@ -53284,261 +53284,102 @@ int32_t tisp_ae_fps_calc_max_exp(int32_t channel, int32_t *ae_ctx, int32_t fps)
 static uint32_t t40_ae_fps_req_count, t40_ae_fps_req_last;   /* T40-AE-MAXINT diag */
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000219a8 origin=fragment_seed original=tisp_ae_par_calc */
+/*
+ * Stock tisp_ae_par_calc (tx-isp-t40.ko 0x21a38): build the exposure rows and the EV list of one AE channel.
+ * ctx: +0 limits (maxima +0/+4/+12, minima +16/+20/+28 of integration time and the two gains), +4 control block
+ * (u16 +0 fixed-point shift, +6 "keep the integration time", +8 "no clamping"), +316 sensor block (+8 line
+ * factor, +20 fps as num << 16 | den), +348 the exposure table (15 rows of 16 bytes from +20: period, two gains).
+ * Cache: 16 rows {integration time, gain, gain, -} from +708 (row 0 = the minima), EV list (16 words) from +40.
+ * Readable from the stock instructions (openimp #539); the lift had lost a delay slot and stored a pointer as
+ * the EV-list length (openimp #1698).  The stock function is void; this one returns 0.
+ */
+#define T40_AE_PC_ROWS		16U
+#define T40_AE_PC_ROW(cache, n)	((uint32_t *)((char *)(cache) + 708 + (n) * 16))
 int64_t tisp_ae_par_calc(uint32_t a0, uintptr_t a1)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t ch = a0;
+    uint32_t *ctx = (uint32_t *)a1;
+    const uint32_t *lim = (const uint32_t *)(uintptr_t)ctx[0];
+    const uint8_t *ctl = (const uint8_t *)(uintptr_t)ctx[1];
+    const uint32_t *sensor = (const uint32_t *)(uintptr_t)ctx[79];	/* +316 */
+    uint32_t shift = *(const uint16_t *)ctl;
+    uint32_t one_s = 1000000U << (shift & 31);				/* one second in microseconds */
+    uint32_t it_min = lim[4];
+    uint32_t *cache, *show, *ev, *row;
+    uint32_t it_fps, it, n, i;
 
-    /* TEMPORARY unblock (validate registration): faults at vaddr 0x4 on a
-     * pstMainAeOri field deref (a field left null partly because deflicker is
-     * early-returned). Return early to reach tisp_ae_main_init's handler
-     * registration and confirm the OEM AE/AWB chain comes alive. TODO: fix
-     * properly once the chain is validated (and deflicker is restored). */
+    /* bring-up switch (default on): off leaves the EV lists unbuilt */
     if (!regtrace_t40_ae_par_calc)
         return 0;
-    regtrace_t40_ae_par_calc_count++;   /* T40-AE-PARCALC: the EV lists (ctx+212/216/220/224) are built here; stubbed = IT request 0 (FBL24 AECTRLS) */
+    regtrace_t40_ae_par_calc_count++;
 
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v1 = a0 << 2;
-    s3 = (uint32_t *)&aeShowPar;
-    s8 = *(uint32_t *)((char *)v0 + 16);
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    s1 = 983040;
-    s2 = *(uint16_t *)((char *)v0 + 0);
-    v0 = a0 << 2;
-    local_18 = v0;
-    s6 = regtrace_ae_cache_for_channel(a0);
-    if (!regtrace_is_kernel_ptr((void *)s6))
+    cache = (uint32_t *)regtrace_ae_cache_for_channel(ch);
+    if (!regtrace_is_kernel_ptr(cache))
         return -EINVAL;
-    v0 = (uintptr_t)v1 + (uintptr_t)s3;
-    s5 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint32_t *)((char *)a1 + 316);
-    a2 = *(uint32_t *)((char *)s6 + 1280);
-    a3 = 0;
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    s7 = a0;
-    s1 = (uintptr_t *)((uintptr_t)s1 + 16960);   /* T40-PTRSTEP: byte add (OEM addiu) */
-    v0 = (uintptr_t)v0 << (uintptr_t)s2;
-    local_10 = v0;
-    v0 = (uintptr_t *)&fix_point_mult2;
-    a0 = s2;
-    s0 = a1;
+    show = (uint32_t *)(uintptr_t)(&aeShowPar)[ch];
 
-    s1 = (uintptr_t)s1 << (uintptr_t)s2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2)((uintptr_t)s2, (uintptr_t)a1, (uintptr_t)a2, 0, (uintptr_t)local_10, 0); /* T40-1ARG: OEM 0x22438..0x2246c a0=s2, a1=ctx, a2=*(cache+1280), a3=0, 16(sp)=local_10, 20(sp)=0 */
+    /* frame rate the sensor timing gives: 1 s / (cache +1280 * line factor) */
+    show[128] = fix_point_div_32(shift, one_s,
+                                 (int32_t)fix_point_mult2(shift, 0, cache[320], 0, sensor[2] << (shift & 31), 0));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(s2, s1, v0);
+    row = T40_AE_PC_ROW(cache, 0);
+    row[0] = lim[4];
+    row[1] = lim[5];
+    row[2] = lim[7];
 
-    *(uint32_t *)((char *)s5 + 512) = v0;
-    s5 = (uintptr_t)&tisp_ae_fps_calc_max_exp;
-    s5 = (uintptr_t)&tisp_ae_fps_calc_max_exp;
-    *(uint32_t *)((char *)s6 + 708) = (*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 16));
-    *(uint32_t *)((char *)s6 + 712) = (*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 20));
-    *(uint32_t *)((char *)s6 + 716) = (*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 28));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s2, ((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 316)) + 20)) >> 16) << (uintptr_t)s2, /* T40-CALLEE: OEM 0x224d0 jalr s4 = fix_point_div_32 (the lift bound the next call, tisp_ae_fps_calc_max_exp -> *(a1+4) on a number: FBL25 BadVA 4) */ (*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 316)) + 20) & 65535) << (uintptr_t)s2);
+    /* longest integration time at the sensor frame rate, then one row per table period */
+    it_fps = tisp_ae_fps_calc_max_exp(ch, (int32_t *)ctx,
+                                      fix_point_div_32(shift, (sensor[5] >> 16) << (shift & 31),
+                                                       (sensor[5] & 0xffff) << (shift & 31)));
+    for (n = 1; n < T40_AE_PC_ROWS; n++) {
+        const uint32_t *tab = (const uint32_t *)((const char *)(uintptr_t)ctx[87] + 4 + n * 16);	/* +348 */
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_fps_calc_max_exp)(s7, s0, v0);
-
-    t1 = v0;
-    v1 = (uintptr_t *)((uintptr_t)s6 + 724);   /* T40-PTRSTEP: byte add (OEM addiu) */
-    a3 = 20;
-    t2 = 260;
-
-tisp_ae_par_calc0x130:
-    local_28 = t2;
-    local_24 = v1;
-    local_20 = t1;
-    local_1c = a3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s2, (uintptr_t)s1, (*(uint32_t *)((char *)((*(uint32_t *)((char *)((uintptr_t)s0) + 348)) + (uintptr_t)a3) + 0)) << (uintptr_t)s2, (uintptr_t)a3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_fps_calc_max_exp)(s7, s0, v0);
-
-    a0 = v0 < s8;
-
-    a3 = local_1c;
-    t1 = local_20;
-    v1 = local_24;
-
-    t2 = local_28;
-    if (a0 == 0) { goto tisp_ae_par_calc0x304; }
-
-    *(uint32_t *)((char *)v1 + 0) = s8;
-
-tisp_ae_par_calc0x188:
-    v0 = *(uint32_t *)((char *)s0 + 348);
-    v1 = (uintptr_t *)((char *)v1 + 16);
-    v0 = (uintptr_t)v0 + (uintptr_t)a3;
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)v1 + -12) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 348);
-    v0 = (uintptr_t)v0 + (uintptr_t)a3;
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    a3 = (uint32_t *)((uintptr_t)a3 + 16);   /* T40-PTRSTEP: byte add (OEM addiu) */
-
-    *(uint32_t *)((char *)v1 + -8) = v0;
-    if (a3 != t2) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x130"); else { __lg--; goto tisp_ae_par_calc0x130; } } }
-
-    s1 = (uintptr_t *)((uintptr_t)s6 + 708);   /* T40-PTRSTEP: byte add (OEM addiu) */
-    s5 = s6 + 40;
-    s8 = (uintptr_t)&fix_point_mult3_32;
-    v1 = (uintptr_t *)((uintptr_t)s6 + 964);   /* T40-PTRSTEP: byte add (OEM addiu) */
-    s7 = s5;
-    s4 = s1;
-
-tisp_ae_par_calc0x1d0:
-    local_1c = v1;
-    v0 = (uintptr_t *)(uintptr_t)(uint32_t)fix_point_mult3_32((uintptr_t)s2, (*(uint32_t *)((char *)((uintptr_t)s4) + 0)) << (uintptr_t)s2, *(uint32_t *)((char *)((uintptr_t)s4) + 4), *(uint32_t *)((char *)((uintptr_t)s4) + 8));
-
-    v1 = local_1c;
-    s4 = (uintptr_t *)((uintptr_t)s4 + 16);   /* T40-PTRSTEP: byte add (OEM addiu) */
-    *(uint32_t *)((char *)s7 + 0) = v0;
-
-    s7 = s7 + 4;
-    if (s4 != v1) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x1d0"); else { __lg--; goto tisp_ae_par_calc0x1d0; } } }
-
-    v0 = 0;
-    a0 = 15;
-
-tisp_ae_par_calc0x208:
-    a2 = *(uint32_t *)((char *)s5 + 0);
-    a1 = *(uint32_t *)((char *)s5 + 4);
-
-    if (LIFT_LIKELY(a2 != a1)) {
-
-        v0 = (uintptr_t *)((uintptr_t)v0 + 1);   /* T40-PTRSTEP: byte add (OEM addiu) */
-        v0 = (uintptr_t)v0 & 255;
-
-        s5 = s5 + 4;
-        if (v0 != a0) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x208"); else { __lg--; goto tisp_ae_par_calc0x208; } } }
-
+        it = tisp_ae_fps_calc_max_exp(ch, (int32_t *)ctx,
+                                      fix_point_div_32(shift, one_s, tab[0] << (shift & 31)));
+        row = T40_AE_PC_ROW(cache, n);
+        if (it < it_min)
+            row[0] = it_min;
+        else
+            row[0] = it_fps < it ? it_fps : it;
+        row[1] = tab[1];
+        row[2] = tab[2];
     }
-    v0 = 14;
 
-    int _bc_v1_25 = v1 != v0;
-    v0 = local_18;
-    if (LIFT_LIKELY(!_bc_v1_25)) {
-
-        a0 = *(uint32_t *)((char *)s6 + 100);
-        v0 = *(uint32_t *)((char *)s6 + 96);
-        v0 = (uintptr_t)v0 ^ a0;
-        a0 = 15;
-        v0 = local_18;
-
+    /* EV of every row; the list length is the first entry that repeats */
+    ev = &cache[10];							/* +40 */
+    for (n = 0; n < T40_AE_PC_ROWS; n++) {
+        row = T40_AE_PC_ROW(cache, n);
+        ev[n] = fix_point_mult3_32(shift, row[0] << (shift & 31), row[1], row[2]);
     }
-    s3 = (uintptr_t)s3 + (uintptr_t)v0;
-
-    v0 = *(uint32_t *)((char *)s3 + 0);
-    *(uint32_t *)((char *)v0 + 532) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 4);
-    v0 = *(uint16_t *)((char *)v0 + 8);
-
-    if (v0 != 0) { goto tisp_ae_par_calc0x2d8; }
-
-tisp_ae_par_calc0x268:
-    v0 = *(uint32_t *)((char *)s0 + 4);
-    v0 = *(uint16_t *)((char *)v0 + 6);
-
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v1 = *(uint32_t *)((char *)s0 + 0);
-        v0 = *(uint32_t *)((char *)s1 + 0);
-        a0 = *(uint32_t *)((char *)v1 + 16);
-        a1 = v0 < a0;
-
-        if (a1 == 0) { goto tisp_ae_par_calc0x320; }
-
-        *(uint32_t *)((char *)s1 + 0) = a0;
-
+    for (i = 0; i < T40_AE_PC_ROWS - 1; i++) {
+        if (ev[i] == ev[i + 1])
+            break;
     }
-tisp_ae_par_calc0x294:
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)s1 + 4);
-    a0 = *(uint32_t *)((char *)v1 + 20);
-    a1 = v0 < a0;
+    show[133] = i;							/* +532 */
 
-    if (a1 == 0) { goto tisp_ae_par_calc0x338; }
-
-    *(uint32_t *)((char *)s1 + 4) = a0;
-
-tisp_ae_par_calc0x2b0:
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)s1 + 8);
-    a0 = *(uint32_t *)((char *)v1 + 28);
-    a1 = v0 < a0;
-
-    if (a1 == 0) { goto tisp_ae_par_calc0x350; }
-
-    *(uint32_t *)((char *)s1 + 8) = a0;
-
-tisp_ae_par_calc0x2cc:
-    s1 = (uintptr_t *)((uintptr_t)s1 + 16);   /* T40-PTRSTEP: byte add (OEM addiu) */
-
-    if (s4 != s1) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x268"); else { __lg--; goto tisp_ae_par_calc0x268; } } }
-
-tisp_ae_par_calc0x2d8:
-    return (int64_t)v0;
-
-tisp_ae_par_calc0x304:
-    a0 = t1 < v0;
-
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        *(uint32_t *)((char *)v1 + 0) = t1;
-        { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x188"); else { __lg--; goto tisp_ae_par_calc0x188; } }
-
+    if (*(const uint16_t *)(ctl + 8) != 0)
+        return 0;
+    for (n = 0; n < T40_AE_PC_ROWS; n++) {
+        row = T40_AE_PC_ROW(cache, n);
+        if (*(const uint16_t *)(ctl + 6) == 0) {
+            if (row[0] < lim[4])
+                row[0] = lim[4];
+            else if (lim[0] < row[0])
+                row[0] = lim[0];
+        }
+        if (row[1] < lim[5])
+            row[1] = lim[5];
+        else if (lim[1] < row[1])
+            row[1] = lim[1];
+        if (row[2] < lim[7])
+            row[2] = lim[7];
+        else if (lim[3] < row[2])
+            row[2] = lim[3];
     }
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x188"); else { __lg--; goto tisp_ae_par_calc0x188; } }
-
-tisp_ae_par_calc0x320:
-    v1 = *(uint32_t *)((char *)v1 + 0);
-    v0 = v1 < v0;
-
-    if (v0 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x294"); else { __lg--; goto tisp_ae_par_calc0x294; } } }
-
-    *(uint32_t *)((char *)s1 + 0) = v1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x294"); else { __lg--; goto tisp_ae_par_calc0x294; } }
-
-tisp_ae_par_calc0x338:
-    v1 = *(uint32_t *)((char *)v1 + 4);
-    v0 = v1 < v0;
-
-    if (v0 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x2b0"); else { __lg--; goto tisp_ae_par_calc0x2b0; } } }
-
-    *(uint32_t *)((char *)s1 + 4) = v1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x2b0"); else { __lg--; goto tisp_ae_par_calc0x2b0; } }
-
-tisp_ae_par_calc0x350:
-    v1 = *(uint32_t *)((char *)v1 + 12);
-    v0 = v1 < v0;
-
-    if (v0 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x2cc"); else { __lg--; goto tisp_ae_par_calc0x2cc; } } }
-
-    *(uint32_t *)((char *)s1 + 8) = v1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x2cc"); else { __lg--; goto tisp_ae_par_calc0x2cc; } }
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return 0;
 }
+#undef T40_AE_PC_ROW
+#undef T40_AE_PC_ROWS
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d10 origin=fragment_seed original=tisp_ae_init_par_calc */
 int32_t tisp_ae_init_par_calc(uint32_t a0, uintptr_t a1)
