@@ -4065,3 +4065,11 @@ t40_ae_set_hw_539_check:
 CHECK_TARGETS += t40_data_info_1771_check
 t40_data_info_1771_check:
 	sh ./check_t40_data_info_1771.sh --mutate
+
+# openimp #539 (tr-t21c-1222): T21 AWB interpolation, LSC interpolate, defog statistics, CCM convert, AE day/night
+# refresh and tisp_s_ae_attr de-lifted; source guard + mutants, binary oracle when T21_OEM_KO / T21_RECOVERED_O are set
+.PHONY: t21_trc_539_check
+CHECK_TARGETS += t21_trc_539_check
+t21_trc_539_check:
+	sh ./t21_trc_539_check.sh
+	sh ./t21_trc_539_check.sh --mutate
