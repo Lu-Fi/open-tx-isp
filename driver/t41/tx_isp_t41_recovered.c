@@ -5557,7 +5557,7 @@ int32_t ispcore_frame_channel_qbuf(uintptr_t a0, uintptr_t a1);
 int dump_isp_info_open(struct inode *inode, struct file *file);
 int64_t ae_process_kthread(void);
 int64_t ispcore_sync_sensor_attr(uintptr_t a0, uint32_t a1);
-int32_t ispcore_frame_channel_ir_qbuf(uintptr_t arg1, uintptr_t arg2);
+int32_t ispcore_frame_channel_ir_qbuf(uintptr_t pad_addr, uintptr_t buf_addr);
 int ispcore_frame_channel_freebufs(struct t41_core_pad *pad);
 int32_t ispcore_frame_channel_streamon(void *arg1);
 int64_t isp_mbus_to_bayer_isra_1(uintptr_t a0, uint32_t a1, uint32_t a2);
@@ -43367,62 +43367,56 @@ int64_t ispcore_sync_sensor_attr(uintptr_t sd, uint32_t video_arg)
 #undef T41_SYNC_VIDEO_AT
 
 /* OEM: ispcore_frame_channel_ir_qbuf */
-int32_t ispcore_frame_channel_ir_qbuf(uintptr_t arg1, uintptr_t arg2)
+int32_t ispcore_frame_channel_ir_qbuf(uintptr_t pad_addr, uintptr_t buf_addr)
 {
-    uint32_t flags;
-    int32_t *val;
-    uintptr_t *inner;
-    uintptr_t *qbuf;
-    uint32_t *lock;
-    uint32_t *chan;
-    val = 0;
+    struct ir_qbuf_owner { uint8_t pad_000[268]; uintptr_t core; };          /* core at +0x10c */
+    struct ir_qbuf_chan { uint8_t pad_00[168]; uint8_t lock[4]; };          /* lock at +0xa8 */
+    struct ir_qbuf_pad {
+        struct ir_qbuf_owner *owner;    /* +0x00 */
+        uint8_t pad_04[28];
+        struct ir_qbuf_chan *chan;      /* +0x20 the IR frame channel */
+    };
+    struct ir_qbuf_buf {
+        uint8_t state;                  /* +0x00 4 = handed over, 5 = queued */
+        uint8_t pad_01[3];
+        uint32_t queued;                /* +0x04 */
+        uint8_t pad_08[20];
+        uint8_t node[8];                /* +0x1c what the caller passes */
+        uint32_t addr;                  /* +0x24 */
+    };
+    struct ir_qbuf_pad *pad = (struct ir_qbuf_pad *)pad_addr;
+    struct ir_qbuf_buf *buf;
+    uintptr_t core = 0;
+    struct ir_qbuf_chan *chan;
+    unsigned long flags = 0;
 
-    if (arg1 != 0 && (uint32_t)arg1 < 0xfffff001) {
-        inner = *(uintptr_t *)arg1;
-        if (inner != 0 && (uint32_t)inner < 0xfffff001)
-            val = *(uint32_t *)((char *)inner + 0x10c);
+    if (pad_addr != 0 && pad_addr < 0xfffff001 &&
+        pad->owner != NULL && (uintptr_t)pad->owner < 0xfffff001)
+        core = pad->owner->core;
+    chan = pad->chan;
+
+    /* Stock looks at the channel pointer here only when the core is missing. */
+    if ((core == 0 || core >= 0xfffff001) &&
+        (chan == NULL || (uintptr_t)chan >= 0xfffff001))
+        return -EINVAL;
+    if (buf_addr == 0 || buf_addr >= 0xfffff001)
+        return -EINVAL;
+
+    if (chan == NULL) {
+        /* #1129: stock 0x70568: func, 2697, func, 2697, buf, chan (NULL) */
+        isp_printf(2, t41_pf_irq, t41_pf_irq_fn, 2697, t41_pf_irq_fn, 2697, (void *)buf_addr, (void *)0);
+        return 0;
     }
 
-    chan = *(uint32_t *)((char *)arg1 + 0x20);
-
-    if (val == 0 || (uint32_t)val >= 0xfffff001) {
-        val = -22;
-        if (chan == 0)
-            goto out;
-        if ((uint32_t)chan >= 0xfffff001)
-            goto out_einval;
-    }
-
-    val = -22;
-    if (arg2 == 0)
-        goto out;
-    if ((uint32_t)arg2 >= 0xfffff001)
-        goto out_einval;
-
-    if (chan == 0) {
-        flags = 0xa89;
-        val = 0x68e30;
-        /* #1129: stock 0x70568: func, 2697, func, 2697, buf (arg2), chan (NULL) */
-        ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] error: buf = %p, chan = %p\n"), "r"(val)); isp_printf(2, t41_pf_irq, t41_pf_irq_fn, 2697, t41_pf_irq_fn, 2697, (void *)arg2, (void *)0); });
-    } else {
-        qbuf = arg2;
-        *(uint8_t *)((char *)arg2 - 0x1c) = 4;
-        lock = (uintptr_t)chan + 0xa8;
-        __private_spin_lock_irqsave(chan + 0xa8, &flags);
-        *(uint8_t *)((char *)qbuf - 0x1c) = 5;
-        chan = *(uint32_t *)((char *)qbuf + 8);
-        *(uint32_t *)((uintptr_t)qbuf - 0x18) += 1;
-        tisp_msca_addr_ir_fifo_write(chan);
-        /* Was argument-less: chan no longer held the lock here. */
-        private_spin_unlock_irqrestore(lock, (unsigned long)flags);
-    }
-    val = 0;
-
-out:
-    return val;
-
-out_einval:
-    return -22;
+    buf = container_of((void *)buf_addr, struct ir_qbuf_buf, node);
+    buf->state = 4;
+    /* openimp #1736: the lock is the channel's at byte +0xa8 (the lift scaled the offset by 4 for the lock call). */
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)chan->lock, (uintptr_t)&flags);
+    buf->state = 5;
+    buf->queued += 1;
+    tisp_msca_addr_ir_fifo_write(buf->addr);
+    private_spin_unlock_irqrestore(chan->lock, flags);
+    return 0;
 }
 
 /* REQBUFS 0 cleared the output's MSCA address FIFO (H20250310a model).  The
