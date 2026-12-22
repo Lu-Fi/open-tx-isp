@@ -27238,9 +27238,9 @@ int32_t register_value(void *api, char value, char direction, uint32_t *result_o
 	return 5;
 }
 
-/* OEM scene_mode 0x43 / 0x4e: copy the 9 preset bytes of calibration table 0xe8 (#463; the OEM fetches the table
+/* Inline like the OEM (diff_t30_lift class463 stubs every call). OEM scene_mode 0x43 / 0x4e: copy the 9 preset bytes of calibration table 0xe8 (#463; the OEM fetches the table
  * pointer per entry) */
-static void scene_mode_install_preset(struct tx_isp_t30_scene_view *view)
+static __always_inline void scene_mode_install_preset(struct tx_isp_t30_scene_view *view)
 {
 	uint32_t i;
 
@@ -27249,7 +27249,7 @@ static void scene_mode_install_preset(struct tx_isp_t30_scene_view *view)
 		view->preset[i] = ((const uint8_t *)(uintptr_t)_GET_UCHAR_PTR(0xe8))[i];
 }
 
-static void scene_mode_manual_gains(struct stab_t *state)
+static __always_inline void scene_mode_manual_gains(struct stab_t *state)
 {
 	state->global_manual_sensor_analog_gain = 1;
 	state->global_sensor_analog_gain = 1;
