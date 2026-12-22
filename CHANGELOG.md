@@ -1612,6 +1612,23 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t40_mdma_irq_1657_check` (source facts + 8 source mutants; oracle and one behaviour mutant on the build host).
   `tests/t40_recovered_o.sh` builds a given source copy with `SRC=`. Not device-tested (needs frame-channel MDMA, #1431).
 
+## 2026-12-22: T40 WDR register refresh and WDR tuning getter from the stock functions; dead vendor info page removed (openimp #1693, #539)
+
+- `tisp_wdr_softout_reg_refresh` (stock tx-isp-t40.ko b311092b 0x3e98c) is rewritten from the stock instructions: the
+  machine lift stored the LCE value through address `chan << 2`, lost both divisions and the multiply-add of the
+  `wdr_lce_para[chan]` blend, used register page 0 and read the deghost control word from a fixed address.
+  `tisp_wdr_default_reg_refresh` (0x3e228) read one register value from 0xf030c and used NULL blocks for channel 1;
+  `tisp_wdr_direct_reg_refresh` (0x3e618) wrote to page `(idx + 48) << 11` instead of `(idx + 12) << 11` and two
+  registers at 4x their offset; `tisp_wdr_param_array_get` (0x42340, tuning GET id 0x3) scaled all 69 copy offsets by 4.
+  All four stored the deghost flag 67728 bytes behind `deghost_en` (stock: `deghost_en[chan]`).
+  Not reachable today: WDR mode is not wired on T40 (openimp #1384) and the getter leaves at its -ENODEV check; no
+  behaviour change on any camera, no device proof possible. Proofs: `t40_wdr_regs_539_oracle` (Unicorn, stock vs
+  ours, all 3228 stock instructions executed, 0 mismatches) and `t40_wdr_regs_539_host` (600 frozen vendor cases, both
+  channels, 24 source mutants die). Oracle-proven, not bit-exact.
+- Removed dead code: the lifted vendor info page `isp_info_show_isra_4` and its only caller `isp_core_debug_show`
+  (1002 lines; no build variant reaches them, `/proc/jz/isp/isp-m0` is the hand-written page of openimp #1218).
+  Rows in `driver/t40/audit/removed_unreachable.tsv`.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
