@@ -3,6 +3,7 @@
 # T23 build.  Needs T23_KBUILD_CMD = driver/t23/.tx_isp_t23_core.o.cmd of that build (kernel tree + toolchain still
 # present); the kernel tree is taken from T23_KDIR, else from the */build/linux-* path in that file.  openimp #1564
 # (same scheme as t40_recovered_o.sh).  SRC.c = a mutated copy (its quote includes resolve in driver/t23).
+# T23_CORE_O_CFLAGS: extra compiler flags (e.g. -fno-inline for oracles that trap static helpers).
 set -e
 OUT=${1:?OUT.o}
 case "$OUT" in /*) ;; *) OUT=$(pwd)/$OUT ;; esac
@@ -19,4 +20,4 @@ L=$(echo "$FIRST" | sed -e 's/^cmd_[^:]*:= //' -e 's# -Wp,-MD,[^ ]*##' -e 's# -c
 KDIR=${T23_KDIR:-$(echo "$L" | grep -o '/[^ ]*/build/linux-[^/ ]*' | head -1)}
 [ -d "$KDIR" ] || { echo "t23_core_o: kernel tree $KDIR not found (set T23_KDIR)" >&2; exit 2; }
 cd "$KDIR"
-eval "$L -w -iquote '$REPO/driver/t23' -c -o '$OUT' '${SRC:-$REPO/driver/t23/tx_isp_t23_core.c}'"
+eval "$L -w ${T23_CORE_O_CFLAGS:-} -iquote '$REPO/driver/t23' -c -o '$OUT' '${SRC:-$REPO/driver/t23/tx_isp_t23_core.c}'"

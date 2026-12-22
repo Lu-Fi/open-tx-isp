@@ -4255,3 +4255,16 @@ t23_oem_fn_check:
 CHECK_TARGETS += t23_get_iface_539_check
 t23_get_iface_539_check:
 	sh ./check_t23_get_iface_539.sh ..
+
+# openimp #539: readable T23 subdev_sensor_ops_ioctl and tisp_s_mdns_ratio against the stock ko (Unicorn): the whole
+# ioctl (dispatch, register, release; 1452 cases) and the MDNS ratio scaling (600 cases), on a -fno-inline core object
+.PHONY: t23_sensor_ioctl_oracle
+CHECK_TARGETS += t23_sensor_ioctl_oracle
+t23_sensor_ioctl_oracle:
+	@. ./oracle_local_defaults.sh; \
+	if [ -z "$${T23_OEM_KO:-}" ] || [ ! -r "$${T23_KBUILD_CMD:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then \
+		echo "t23_sensor_ioctl_oracle: SKIP (T23_OEM_KO / T23_KBUILD_CMD / unicorn missing)"; [ -z "$${T23_ORACLE_STRICT:-}" ] || exit 1; exit 0; fi; \
+	d=$$(mktemp -d "$${TMPDIR:-/tmp}/t23io.XXXXXX"); \
+	T23_CORE_O_CFLAGS=-fno-inline sh ./t23_core_o.sh $$d/ni.o && \
+	python3 ../tools/ko_emu/oracle_t23_sensor_ioctl_full.py "$$T23_OEM_KO" $$d/ni.o && \
+	python3 ../tools/ko_emu/oracle_t23_mdns_ratio.py "$$T23_OEM_KO" $$d/ni.o; r=$$?; rm -f $$d/ni.o; rmdir $$d; exit $$r
