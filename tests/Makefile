@@ -4146,3 +4146,9 @@ t31_oracle_build_check:
 CHECK_TARGETS += t40_small2_1222_check
 t40_small2_1222_check:
 	sh ./check_t40_small2_1222.sh --mutate
+
+# openimp #1729 (beyond vendor): T40 irq-table disable callback is nosync under the slot lock, sync after the unlock; core IRQ off after sensor/VIC
+CHECK_TARGETS += t40_irq_disable_1729_check
+.PHONY: t40_irq_disable_1729_check
+t40_irq_disable_1729_check:
+	sh ./check_t40_irq_disable_1729.sh --mutate ../driver/t40
