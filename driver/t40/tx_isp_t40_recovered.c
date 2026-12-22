@@ -7340,7 +7340,7 @@ int32_t tisp_set_awb_info(uintptr_t a0);
 int32_t tisp_set_ae_minmax(void* arg1);
 int32_t tisp_reg_map_get(int32_t arg1, int32_t arg2, int32_t *arg3);
 int64_t tisp_reg_map_set(uint32_t a0, uint32_t a1);
-int32_t tisp_data_info_get(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
+int32_t tisp_data_info_get(uint32_t sensor, uint32_t type, uint32_t dst_addr, uintptr_t len_addr);
 int tisp_code_tuning_ioctl(int arg1, int arg2, int arg3);
 int32_t tisp_code_create_tuning_node(void);
 int32_t tisp_code_destroy_tuning_node(void);
@@ -7402,7 +7402,7 @@ int32_t tisp_ae_sec_deinit(void);
 int64_t tisp_ae_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2);
 int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1);
 int32_t system_reg_set_ae_trig(int32_t bank, int32_t channel);
-int64_t tisp_ae_set_hardware_param(uintptr_t a0, uint32_t a1);
+int64_t tisp_ae_set_hardware_param(uintptr_t ae_ctx, uint32_t channel);
 int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1);
 int64_t tisp_ae_sec_init(uint32_t a0, uint32_t a1);
 int64_t tisp_ae_get_statistics(uintptr_t a0, uintptr_t a1);
@@ -7609,7 +7609,7 @@ int64_t tisp_lce_tool_to_awdr(uint32_t a0);
 int32_t tisp_lce_wdr_en(uint32_t channel, uint32_t enable);
 int32_t tisp_lce_deinit(uint32_t a0);
 int tisp_lce_remove(struct platform_device *pdev);
-int64_t tisp_lce_get_show_data(uintptr_t a0, uintptr_t a1);
+int64_t tisp_lce_get_show_data(uintptr_t lce_ctx, uintptr_t unused);
 int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_lce_get_debug(void *dst);
@@ -29816,23 +29816,23 @@ static int t40_vic_attr_is(uintptr_t vic, uint32_t ch, uint32_t b40)
 static uint32_t t40_vic_index_slot(uintptr_t vic_addr, uint32_t idx, uint32_t *mux_out, int report)
 {
     uint32_t mux[3] = { 0, 0, 0 }, slot, ch;
-    int s0 = 0;
+    int n_type1 = 0;
     uintptr_t attr;
 
     for (ch = 0; ch < 3; ch++)
         if (*(uint32_t *)(vic_addr + 564 + ch * 4) == 1 && t40_vic_attr_is(vic_addr, ch, 1))
-            s0++;
-    if (s0 >= 2 && report)
+            n_type1++;
+    if (n_type1 >= 2 && report)
         isp_printf(2, "[%s %d] [ %s:%d ] Sensor data interface Error\n ",
                    "tx_isp_vic_index_cal", 147, "tx_isp_vic_index_cal", 147);
     switch (*(uint32_t *)(vic_addr + REGTRACE_VIC_DUAL_CTRL_MIRROR_OFFSET)) {
     case 1:
-        slot = s0 != 0;
+        slot = n_type1 != 0;
         mux[slot] = idx == slot ? 0 : 2;
         break;
     case 2:
         attr = *(uint32_t *)(vic_addr + 0x148 + idx * 0x60);
-        if (s0 == 0)
+        if (n_type1 == 0)
             slot = !(attr && *(uint32_t *)(attr + 20) == 1);
         else
             slot = t40_vic_attr_is(vic_addr, idx, 1);
@@ -47953,109 +47953,34 @@ tisp_reg_map_set0x12c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017d10 origin=fragment_seed original=tisp_data_info_get */
-int32_t tisp_data_info_get(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
+/* Statistics block of the tuning node (get id 0x19): type 0 = AE (1934 bytes), 1 = AWB (2700 bytes), 2 = AF
+ * (5400 bytes), copied to dst_addr with the length stored in *len_addr; other types do nothing.  Stock
+ * tisp_data_info_get 0x17da0 (oracle-proven, tools/ko_emu/oracle_t40_data_info_539.py).
+ * Beyond the vendor (openimp #1771, docs/BEYOND_VENDOR.md): the AF block is copied from the statistics buffer
+ * (stock 0x17ee0 copies 5400 bytes of its own stack instead), and a failed allocation returns without a copy. */
+int32_t tisp_data_info_get(uint32_t sensor, uint32_t type, uint32_t dst_addr, uintptr_t len_addr)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x1528 (5416 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   all slots are 4-byte.
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x54a] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_1c = (uint32_t *)(void *)((char *)__frame + 0x1c);
-    uint32_t **const __p_20 = (uint32_t **)(void *)((char *)__frame + 0x20);
-    uint32_t **const __p_24 = (uint32_t **)(void *)((char *)__frame + 0x24);
-    uint32_t *const __p_28 = (uint32_t *)(void *)((char *)__frame + 0x28);
-    uint32_t *const __p_2c = (uint32_t *)(void *)((char *)__frame + 0x2c);
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t len;
+    uintptr_t buf;
 
-    v0 = 1;
-
-    (*__p_24) = s2;
-    (*__p_20) = s1;
-    (*__p_1c) = s0;
-    (*__p_2c) = ra;
-    (*__p_28) = s3;
-    s2 = a0;
-    s1 = a2;
-    s0 = a3;
-
-    (*__p_10) = 0;
-    if (a1 == v0) { goto tisp_data_info_get0xc0; }
-
-    v0 = 2;
-
-    int _bc_a1_5 = a1 == v0;
-    v0 = (uintptr_t *)&private_vmalloc;
-    if (_bc_a1_5) { goto tisp_data_info_get0x108; }
-
-    if (a1 != 0) { goto tisp_data_info_get0xa4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(1934);
-
-    s3 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_ae_statis_attr)(s2, v0);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s1, (void *)(uintptr_t)s3, 1934);
-
-    v0 = 1934;
-
-tisp_data_info_get0x88:
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    a0 = s3;
-
-tisp_data_info_get0x90:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    return (int32_t)v0;
-
-tisp_data_info_get0xa4:
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_data_info_get0xc0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(2700);
-
-    s3 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_awb_statis_attr)(s2, v0);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s1, (void *)(uintptr_t)s3, 2700);
-
-    v0 = 2700;
-    goto tisp_data_info_get0x88;
-
-tisp_data_info_get0x108:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(5400);
-
-    (*__p_10) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_af_statis_attr)(s2, v0);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s1, (void *)(uintptr_t)__p_10, 5400);
-
-    v0 = 5400;
-
-    *(uint32_t *)((char *)s0 + 0) = v0;
-
-    a0 = (*__p_10);
-    goto tisp_data_info_get0x90;
-
+    switch (type) {
+    case 0: len = 1934; break;
+    case 1: len = 2700; break;
+    case 2: len = 5400; break;
+    default: return 0;
+    }
+    buf = ((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(len);
+    if (!buf)
+        return 0;
+    if (type == 0)
+        tisp_g_ae_statis_attr(sensor, buf);
+    else if (type == 1)
+        tisp_g_awb_statis_attr(sensor, buf);
+    else
+        tisp_g_af_statis_attr(sensor, buf);
+    memcpy((void *)(uintptr_t)dst_addr, (const void *)buf, len);
+    *(uint32_t *)len_addr = len;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(buf);
     return 0;
 }
 
@@ -51982,205 +51907,48 @@ int32_t system_reg_set_ae_trig(int32_t bank, int32_t channel)
     return system_reg_write(reg, 1);
 }
 
-/* OEM: tisp_ae_set_hardware_param */
-int64_t tisp_ae_set_hardware_param(uintptr_t a0, uint32_t a1)
+/* AE statistics hardware set-up: the u16 words of ctx->stat_tab packed into the ten registers 0x19004..0x19028
+ * (main) / 0x19204..0x19228 (second channel), then the AE trigger.  Stock tisp_ae_set_hardware_param 0x23838
+ * (oracle-proven, tools/ko_emu/oracle_t40_ae_set_hw_539.py).  The first nine words are written only after a
+ * parameter update (upd_152 with statistics mode 0, or upd_184 with mode 2); the last word always is. */
+int64_t tisp_ae_set_hardware_param(uintptr_t ae_ctx, uint32_t channel)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    const uint16_t *tbl = NULL;
-    uint32_t *word_20 = 0;
-    uint32_t word_24 = 0;
-    uint32_t *word_28_saved = 0;
-    uint32_t *tmp = 0;
-    uint32_t *a3 = 0;
-    uint32_t *unused_fn = 0;
-    uint32_t *word_1c = 0;
-    uint32_t *word_18 = 0;
-    uint32_t *word_10 = 0;
-    uint32_t *word_0c = 0;
-    uint32_t word_08 = 0;
-    uint32_t reg_hi = 0;
-    uint32_t word_14 = 0;
-    uint32_t channel = 0;
-    uintptr_t *tbl_raw = 0;
-    uint32_t *word_28 = 0;
-    tbl_raw = *(uint32_t *)((char *)a0 + 284);
-    tbl = (const uint16_t *)tbl_raw;
-    channel = a1;
-    word_28 = tbl[37];
-    tmp = tbl[36];
-    a1 = tbl[35];
-    word_28 = (uintptr_t)word_28 << 20;
-    tmp = (uintptr_t)tmp << 16;
-    a3 = a1 < 255;
-    tmp = (uintptr_t)word_28 | (uintptr_t)tmp;
-    word_28 = tbl[34];
-    if (a3 != 0)
-        goto scale_word35;
-    a1 = a1 << 8;
-    word_28 = a1 | (uintptr_t)word_28;
-    word_28 = (uintptr_t)word_28 | (uintptr_t)tmp;
-pack_ae_words:
-    if (**(uint8_t **)((char *)a0 + 152) != 1 || **(uint8_t **)((char *)a0 + 64) != 0) {
-        if (**(uint8_t **)((char *)a0 + 184) != 1)
-            goto no_ae_word_update;
-        if (**(uint8_t **)((char *)a0 + 64) != 2)
-            goto no_ae_word_update;
+    const struct t40_ae_ori_words *ctx = (const struct t40_ae_ori_words *)ae_ctx;
+    const uint16_t *tbl = (const uint16_t *)(uintptr_t)ctx->stat_tab;
+    const uint32_t base = channel != 0 ? 0x19200 : 0x19000;
+    uint32_t level = tbl[35];
+    uint32_t last;
+    uint8_t mode;
+
+    if (level < 255)
+        level = level * 2 / 3;    /* stock 0x23b18: below 255 the word is scaled by 2/3 */
+    last = ((uint32_t)tbl[37] << 20) | ((uint32_t)tbl[36] << 16) | (level << 8) | tbl[34];
+
+    mode = *(const uint8_t *)(uintptr_t)ctx->stat_mode;
+    if ((*(const uint8_t *)(uintptr_t)ctx->upd_152 == 1 && mode == 0) ||
+        (*(const uint8_t *)(uintptr_t)ctx->upd_184 == 1 && mode == 2)) {
+        uint32_t reg[9];
+        uint32_t i;
+
+        reg[0] = ((uint32_t)tbl[3] << 28) | ((uint32_t)tbl[2] << 16) | ((uint32_t)tbl[1] << 12) | tbl[0];
+        reg[1] = ((uint32_t)tbl[7] << 24) | ((uint32_t)tbl[6] << 16) | ((uint32_t)tbl[5] << 8) | tbl[4];
+        reg[2] = ((uint32_t)tbl[11] << 24) | ((uint32_t)tbl[10] << 16) | ((uint32_t)tbl[9] << 8) | tbl[8];
+        reg[3] = ((uint32_t)tbl[15] << 24) | ((uint32_t)tbl[14] << 16) | ((uint32_t)tbl[13] << 8) | tbl[12];
+        reg[4] = ((uint32_t)tbl[18] << 16) | ((uint32_t)tbl[17] << 8) | tbl[16];
+        reg[5] = ((uint32_t)tbl[22] << 24) | ((uint32_t)tbl[21] << 16) | ((uint32_t)tbl[20] << 8) | tbl[19];
+        reg[6] = ((uint32_t)tbl[26] << 24) | ((uint32_t)tbl[25] << 16) | ((uint32_t)tbl[24] << 8) | tbl[23];
+        reg[7] = ((uint32_t)tbl[30] << 24) | ((uint32_t)tbl[29] << 16) | ((uint32_t)tbl[28] << 8) | tbl[27];
+        reg[8] = ((uint32_t)tbl[33] << 16) | ((uint32_t)tbl[32] << 8) | tbl[31];
+        if (regtrace_t40_ae_diag)
+            printk(KERN_INFO "tx_isp_t40_recovered: AEHW sec=%u 19004=0x%x 19008=0x%x 1900c=0x%x 19010=0x%x 19014=0x%x 19018=0x%x 1901c=0x%x 19020=0x%x 19024=0x%x 19028=0x%x (u16 tbl %p: %u %u %u %u | %u %u %u %u | w70=%u h72=%u 74=%u)\n",
+                   channel, reg[0], reg[1], reg[2], reg[3], reg[4], reg[5], reg[6], reg[7], reg[8], last,
+                   (void *)tbl, tbl[0], tbl[1], tbl[2], tbl[3], tbl[4], tbl[5], tbl[6], tbl[7], tbl[35], tbl[36], tbl[37]);
+        for (i = 0; i < 9; i++)
+            system_reg_write(base + 4 + 4 * i, reg[i]);
     }
-    /* pack the u16 table words into the 0x19x04..0x19x24 values (OEM statement order) */
-    {
-        uint32_t w;
-
-        a1 = tbl[3];
-        w = tbl[2];
-        word_08 = tbl[7];
-        a1 = a1 << 28;
-        w = w << 16;
-        a1 = a1 | w;
-        w = tbl[0];
-        word_08 = word_08 << 24;
-        word_0c = tbl[11];
-        a1 = a1 | w;
-        w = tbl[1];
-        word_0c = (uintptr_t)word_0c << 24;
-        word_10 = tbl[15];
-        w = w << 12;
-        a1 = a1 | w;
-        w = tbl[6];
-        word_10 = (uintptr_t)word_10 << 24;
-        word_14 = tbl[18];
-        w = w << 16;
-        word_08 = word_08 | w;
-        w = tbl[4];
-        word_14 = word_14 << 16;
-        word_18 = tbl[22];
-        word_08 = word_08 | w;
-        w = tbl[5];
-        word_18 = (uintptr_t)word_18 << 24;
-        word_1c = tbl[26];
-        w = w << 8;
-        word_08 = word_08 | w;
-        w = tbl[10];
-        word_1c = (uintptr_t)word_1c << 24;
-        tmp = tbl[29];
-        w = w << 16;
-        word_0c = (uintptr_t)word_0c | w;
-        w = tbl[8];
-        tmp = (uintptr_t)tmp << 16;
-        reg_hi = 0x10000;   /* upper half of the register addresses */
-        word_0c = (uintptr_t)word_0c | w;
-        w = tbl[9];
-        w = w << 8;
-        word_0c = (uintptr_t)word_0c | w;
-    }
-    {
-        uint32_t w;
-
-        w = tbl[14];
-        w = w << 16;
-        word_10 = (uintptr_t)word_10 | w;
-        w = tbl[12];
-        word_10 = (uintptr_t)word_10 | w;
-        w = tbl[13];
-        w = w << 8;
-        word_10 = (uintptr_t)word_10 | w;
-        w = tbl[17];
-        w = w << 8;
-        word_14 = word_14 | w;
-        w = tbl[16];
-        word_14 = word_14 | w;
-        w = tbl[21];
-        w = w << 16;
-        word_18 = (uintptr_t)word_18 | w;
-        w = tbl[19];
-        word_18 = (uintptr_t)word_18 | w;
-        w = tbl[20];
-        w = w << 8;
-        word_18 = (uintptr_t)word_18 | w;
-        w = tbl[25];
-        w = w << 16;
-        word_1c = (uintptr_t)word_1c | w;
-        w = tbl[23];
-        word_1c = (uintptr_t)word_1c | w;
-        w = tbl[24];
-        w = w << 8;
-        word_1c = (uintptr_t)word_1c | w;
-        w = tbl[30];
-        w = w << 24;
-        w = w | (uintptr_t)tmp;
-        tmp = tbl[27];
-        w = w | (uintptr_t)tmp;
-        tmp = tbl[28];
-        tmp = (uintptr_t)tmp << 8;
-        w = w | (uintptr_t)tmp;
-        word_20 = w;
-    }
-    a0 = tbl[33];
-    tmp = tbl[32];
-    tbl_raw = tbl[31];
-    a0 = a0 << 16;
-    tmp = (uintptr_t)tmp << 8;
-    a0 = a0 | (uintptr_t)tmp;
-    tbl_raw = a0 | (uintptr_t)tbl_raw;
-    word_24 = tbl_raw;
-
-    word_28_saved = word_28;
-    if (regtrace_t40_ae_diag) printk(KERN_INFO "tx_isp_t40_recovered: AEHW sec=%u 19004=0x%x 19008=0x%x 1900c=0x%x 19010=0x%x 19014=0x%x 19018=0x%x 1901c=0x%x 19020=0x%x 19024=0x%x 19028=0x%x (u16 tbl %p: %u %u %u %u | %u %u %u %u | w70=%u h72=%u 74=%u)\n",
-           (unsigned)channel, (unsigned)(uintptr_t)a1, (unsigned)(uintptr_t)word_08, (unsigned)(uintptr_t)word_0c, (unsigned)(uintptr_t)word_10, (unsigned)(uintptr_t)word_14, (unsigned)(uintptr_t)word_18, (unsigned)(uintptr_t)word_1c, (unsigned)(uintptr_t)word_20, (unsigned)(uintptr_t)word_24, (unsigned)(uintptr_t)word_28_saved,
-           (void *)tbl, tbl[0], tbl[1], tbl[2], tbl[3], tbl[4], tbl[5], tbl[6], tbl[7], tbl[35], tbl[36], tbl[37]);
-    if (channel != 0)
-        goto write_bank1;
-
-    /* channel 0: registers 0x19004..0x19024 */
-    system_reg_write(reg_hi | 0x9004, a1);
-    system_reg_write(reg_hi | 0x9008, word_08);
-    system_reg_write(reg_hi | 0x900c, word_0c);
-    system_reg_write(reg_hi | 0x9010, word_10);
-    system_reg_write(reg_hi | 0x9014, word_14);
-    system_reg_write(reg_hi | 0x9018, word_18);
-    system_reg_write(reg_hi | 0x901c, word_1c);
-    system_reg_write(reg_hi | 0x9020, word_20);
-    system_reg_write(reg_hi | 0x9024, word_24);
-    word_28 = word_28_saved;
-    a0 = 0x10000;   /* a0 (ctx no longer needed) carries the register address from here on */
-
-write_bank0_last:
-    a1 = word_28;
-    a0 = a0 | 0x9028;
-
-write_last_word:
-    /* shared final write (OEM 0x294): register 0x19028 or 0x19228 in a0, value in a1 */
-    system_reg_write(a0, a1);
+    system_reg_write(base + 0x28, last);
     system_reg_set_ae_trig(1, channel);
     return 0;
-
-scale_word35:
-    /* table word 35 below 255: OEM scales it by 2/3 before packing */
-    a1 = a1 << 1;
-    a3 = 3;
-
-    /* vendor asm, translated (#1407 checked): 23a90:	00a7001a 	div	zero,a1,a3 */
-    LIFT_SET(a1, LIFT_DIV_LO(a1, a3)); /* #1407: vendor 0x23b20 div a1,a3 (signed); 0x23b28 mflo a1 */
-
-    word_28 = (a1 << 8) | ((uintptr_t)tmp | (uintptr_t)word_28);
-    goto pack_ae_words;
-write_bank1:
-    /* channel != 0: registers 0x19204..0x19224 */
-    system_reg_write(reg_hi | 0x9204, a1);
-    system_reg_write(reg_hi | 0x9208, word_08);
-    system_reg_write(reg_hi | 0x920c, word_0c);
-    system_reg_write(reg_hi | 0x9210, word_10);
-    system_reg_write(reg_hi | 0x9214, word_14);
-    system_reg_write(reg_hi | 0x9218, word_18);
-    system_reg_write(reg_hi | 0x921c, word_1c);
-    system_reg_write(reg_hi | 0x9220, word_20);
-    system_reg_write(reg_hi | 0x9224, word_24);
-    word_28 = word_28_saved;
-
-no_ae_word_update:
-    /* every path ends with the 0x19x28 write of the channel's bank */
-    a0 = channel != 0 ? 0x19228 : 0x19028;
-    a1 = word_28;
-    goto write_last_word;
 }
 
 /* Recovered initialized object stMainAeInterOri: full 17772 bytes from OEM .data+0x5d3c. */
@@ -61275,10 +61043,10 @@ static int t40_writer_lsc_bytes(unsigned int sensor, const uint8_t *table,
  * a 10-byte table {0x10,0x14,0x18,0x1c,0x20,0x24,0x28,0x30,0x40,0x50} on the
  * stack (lui 0x1c18/addiu 0x1410, lui 0x3028/addiu 0x2420, li 0x5040 -> sh)
  * and requires arg3/arg4 to be members of it.  It then computes
- *   v1 = height/arg3 + (remainder ? 2 : 1)          (0x370fc bumps by 2)
- *   v0 = width /arg4 + (remainder ? 2 : 1)          (0x37104 bumps by 2)
- *   if (v0 & 1) v0 += 1
- *   require v0 == 2*arg5 and v1 < 1153.
+ *   mesh_rows = height/arg3 + (remainder ? 2 : 1)   (0x370fc bumps by 2)
+ *   mesh_cols = width /arg4 + (remainder ? 2 : 1)   (0x37104 bumps by 2)
+ *   if (mesh_cols & 1) mesh_cols += 1
+ *   require mesh_cols == 2*arg5 and mesh_rows < 1153.
  * The export names for the OEM format strings ($LC1..$LC6) are not recovered,
  * so the port uses descriptive equivalents; the return codes match (0/1 for
  * "found something", -1 for a rejected geometry).
@@ -61293,7 +61061,7 @@ static int t40_writer_lsc_judge(unsigned int sensor, uint32_t width,
     uint32_t q = t40_writer_le16(tool + 6);
     uint32_t r = t40_writer_le16(tool + 4);
     uint32_t span = t40_writer_le16(tool + 2);
-    uint32_t found = 0, v1, v0;
+    uint32_t found = 0, mesh_rows, mesh_cols;
     unsigned int i;
 
     for (i = 0; i < 10U; ++i) {
@@ -61317,21 +61085,21 @@ static int t40_writer_lsc_judge(unsigned int sensor, uint32_t width,
      * 0x37064/0x370e0).  width/height are u16-derived mesh counts, so the
      * sign leg is unreachable; the unsigned leg below is the reached one.
      */
-    v1 = height / q;
-    v0 = width / r;
-    v1 += (height % q) ? 2U : 1U;
-    v0 += (width % r) ? 2U : 1U;
-    v1 &= 0xffffU;
-    v0 &= 0xffffU;
-    if (v0 & 1U) v0 = (v0 + 1U) & 0xffffU;
-    if (v0 != (span << 1)) {
+    mesh_rows = height / q;
+    mesh_cols = width / r;
+    mesh_rows += (height % q) ? 2U : 1U;
+    mesh_cols += (width % r) ? 2U : 1U;
+    mesh_rows &= 0xffffU;
+    mesh_cols &= 0xffffU;
+    if (mesh_cols & 1U) mesh_cols = (mesh_cols + 1U) & 0xffffU;
+    if (mesh_cols != (span << 1)) {
         isp_printf(1, "lsc: mesh width %u != 2*%u (sensor %u)\n",
-                   (unsigned int)v0, (unsigned int)span, (unsigned int)sensor);
+                   (unsigned int)mesh_cols, (unsigned int)span, (unsigned int)sensor);
         return -1;
     }
-    if (v1 >= 1153U) {
+    if (mesh_rows >= 1153U) {
         isp_printf(1, "lsc: mesh height %u exceeds 1152 (sensor %u)\n",
-                   (unsigned int)v1, (unsigned int)sensor);
+                   (unsigned int)mesh_rows, (unsigned int)sensor);
         return -1;
     }
     return (int)found;
@@ -63159,30 +62927,32 @@ static void t40_lce_show_sum4(const uint8_t *work, int32_t a, int32_t b, int32_t
         buf[i] = pa[i] + pb[i] + pc[i] + pd[i];
     t40_lce_show_words(buf, dst);
 }
-int64_t tisp_lce_get_show_data(uintptr_t a0, uintptr_t a1)
+int64_t tisp_lce_get_show_data(uintptr_t lce_ctx, uintptr_t unused)
 {
-    struct t40_lce_ctx *c = (struct t40_lce_ctx *)a0;
+    struct t40_lce_ctx *c = (struct t40_lce_ctx *)lce_ctx;
     uint8_t *tool, *sel;
     const uint8_t *w;
-    int32_t s2, s8, t3, a3, v1, t1, s4, s3, s7, s6, s5, t2;
+    /* selected tile (8 x 8 curve grid) and its neighbours; histogram cells are on a 9 x 9 grid.  The stock
+     * code reuses its registers for the neighbour cells, kept so (bit-exact with the old text). */
+    int32_t row, col, trow, tcol, row_up, col_min1, col_left, col_right, last_row, row8, tidx, row9;
 
-    (void)a1;
+    (void)unused;
     if (!c)
         return -1;
     tool = c->tool;
     sel = tool + 626;
     w = (const uint8_t *)&c->work;
-    s2 = (int8_t)sel[2];
-    s8 = sel[3];
-    t3 = sel[4];
-    a3 = sel[5];
-    v1 = (s2 - (s2 != 0)) & 0xff;                     /* 0x4c858..0x4c860 */
-    t1 = (s8 + ((int8_t)s8 == 0)) & 0xff;
-    s4 = (t1 - 1) & 0xff;
-    s5 = (a3 + t3 * 8) & 0xff;
-    s3 = (s8 - ((int8_t)s8 == 8)) & 0xff;
-    s7 = (s2 == 4);
-    s6 = ((s2 - s7) * 8) & 0xff;
+    row = (int8_t)sel[2];
+    col = sel[3];
+    trow = sel[4];
+    tcol = sel[5];
+    row_up = (row - (row != 0)) & 0xff;                     /* 0x4c858..0x4c860 */
+    col_min1 = (col + ((int8_t)col == 0)) & 0xff;
+    col_left = (col_min1 - 1) & 0xff;
+    tidx = (tcol + trow * 8) & 0xff;
+    col_right = (col - ((int8_t)col == 8)) & 0xff;
+    last_row = (row == 4);
+    row8 = ((row - last_row) * 8) & 0xff;
 
     {                                                  /* part.1(save+10740 global target curve, tool+632) */
         const uint16_t *g = (const uint16_t *)(w + 10740);
@@ -63191,11 +62961,11 @@ int64_t tisp_lce_get_show_data(uintptr_t a0, uintptr_t a1)
         for (i = 0; i < 16; i++)
             tool[632 + i] = (uint8_t)(g[2 * i] >> 2);
     }
-    t40_lce_show_curve(w, (int8_t)s5, tool + 648);
-    t40_lce_show_curve(w, (int8_t)(((v1 * 8) & 0xff) + s4), tool + 664);
-    t40_lce_show_curve(w, (int8_t)(((v1 * 8) & 0xff) + s3), tool + 680);
-    t40_lce_show_curve(w, (int8_t)(s6 + s4), tool + 696);
-    t40_lce_show_curve(w, (int8_t)(s3 + s6), tool + 712);
+    t40_lce_show_curve(w, (int8_t)tidx, tool + 648);
+    t40_lce_show_curve(w, (int8_t)(((row_up * 8) & 0xff) + col_left), tool + 664);
+    t40_lce_show_curve(w, (int8_t)(((row_up * 8) & 0xff) + col_right), tool + 680);
+    t40_lce_show_curve(w, (int8_t)(row8 + col_left), tool + 696);
+    t40_lce_show_curve(w, (int8_t)(col_right + row8), tool + 712);
 
     if (sel[0] == 0) {                                 /* 0x4c9b8: global debug curves */
         t40_lce_show_words((const uint32_t *)(w + 15000), tool + 728);
@@ -63205,44 +62975,44 @@ int64_t tisp_lce_get_show_data(uintptr_t a0, uintptr_t a1)
         return 0;
     }
     if (sel[0] == 1) {                                 /* 0x4ca08: histograms around the selected tile */
-        int32_t t4, t6, a0c, a1c, t5;
+        int32_t up9, cell_u, cell_ul, cell_c, right1;
 
-        t2 = ((uint8_t)s2 * 9) & 0xff;
-        a1c = (int8_t)(s8 + t2);
+        row9 = ((uint8_t)row * 9) & 0xff;
+        cell_c = (int8_t)(col + row9);
         if (sel[1]) {                                  /* 0x4cc84: one cell, copied to all four */
-            t40_lce_show_words(t40_lce_show_cell(w, a1c), tool + 728);
+            t40_lce_show_words(t40_lce_show_cell(w, cell_c), tool + 728);
             memcpy(tool + 792, tool + 728, 64);
             memcpy(tool + 856, tool + 728, 64);
             memcpy(tool + 920, tool + 728, 64);
             return 0;
         }
-        t4 = (v1 + v1 * 8) & 0xff;
-        t1 = (int8_t)(t1 + t2 - 1);
-        a0c = (int8_t)(t4 + s4);
-        t6 = (int8_t)(s8 + t4);
-        t40_lce_show_sum4(w, a0c, t6, t1, a1c, tool + 728);
-        t5 = (s3 + 1) & 0xff;
-        t2 = t2 + 1;
-        t4 = (int8_t)(t4 + t5);
-        s3 = (int8_t)(s3 + t2);
-        t40_lce_show_sum4(w, t4, t6, a1c, s3, tool + 792);
-        s2 = ((s2 + 1 - s7) * 9) & 0xff;
-        s4 = (int8_t)(s2 + s4);
-        t6 = (int8_t)(s8 + s2);                        /* t0 */
-        t40_lce_show_sum4(w, t1, a1c, s4, t6, tool + 856);
-        s2 = (int8_t)(s2 + t5);
-        t40_lce_show_sum4(w, s3, a1c, t6, s2, tool + 920);
+        up9 = (row_up + row_up * 8) & 0xff;
+        col_min1 = (int8_t)(col_min1 + row9 - 1);    /* now: cell left of the selected one */
+        cell_ul = (int8_t)(up9 + col_left);
+        cell_u = (int8_t)(col + up9);
+        t40_lce_show_sum4(w, cell_ul, cell_u, col_min1, cell_c, tool + 728);
+        right1 = (col_right + 1) & 0xff;
+        row9 = row9 + 1;
+        up9 = (int8_t)(up9 + right1);    /* now: cell up right */
+        col_right = (int8_t)(col_right + row9);    /* now: cell right */
+        t40_lce_show_sum4(w, up9, cell_u, cell_c, col_right, tool + 792);
+        row = ((row + 1 - last_row) * 9) & 0xff;    /* now: 9 x the row below */
+        col_left = (int8_t)(row + col_left);    /* now: cell down left */
+        cell_u = (int8_t)(col + row);    /* now: cell below */
+        t40_lce_show_sum4(w, col_min1, cell_c, col_left, cell_u, tool + 856);
+        row = (int8_t)(row + right1);    /* now: cell down right */
+        t40_lce_show_sum4(w, col_right, cell_c, cell_u, row, tool + 920);
         return 0;
     }
     {                                                  /* 0x4ccd8: other modes */
-        int32_t v = ((int8_t)t3 + 1) * 9, ca, cb, cc, cd;
+        int32_t v = ((int8_t)trow + 1) * 9, ca, cb, cc, cd;
 
-        s5 = (t3 + s5) & 0xff;
-        a3 = (a3 + v) & 0xff;
-        ca = (int8_t)s5;
-        cc = (int8_t)a3;
-        cb = (int8_t)(s5 + 1);
-        cd = (int8_t)(a3 + 1);
+        tidx = (trow + tidx) & 0xff;
+        tcol = (tcol + v) & 0xff;
+        ca = (int8_t)tidx;
+        cc = (int8_t)tcol;
+        cb = (int8_t)(tidx + 1);
+        cd = (int8_t)(tcol + 1);
         if (sel[1]) {                                  /* 0x4cdbc */
             t40_lce_show_words(t40_lce_show_cell(w, ca), tool + 728);
             t40_lce_show_words(t40_lce_show_cell(w, cb), tool + 792);

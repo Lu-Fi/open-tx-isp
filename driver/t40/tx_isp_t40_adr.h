@@ -1154,15 +1154,15 @@ static void t40_adr_fpga(struct t40_adr_ctx *c, const struct t40_adr_fpga_in *f)
 	}
 	/* luma-dependent gains */
 	if (f->f30[10] == 1) {
-		int16_t t9[9];
+		int16_t gain_q10[9];
 
 		for (i = 0; i < 9; i++) {
 			int32_t v = f->f30[i] < 0 ? 0 : f->f30[i] > 800 ? 800 : f->f30[i];
 
-			t9[i] = (v << 10) / 100;
+			gain_q10[i] = (v << 10) / 100;
 		}
 		for (i = 0; i < 16; i++)
-			f->hp2[i] = t40_adr_int16(knx[i], x9, t9, 9);
+			f->hp2[i] = t40_adr_int16(knx[i], x9, gain_q10, 9);
 	} else {
 		for (i = 0; i < 16; i++)
 			f->hp2[i] = 1024;

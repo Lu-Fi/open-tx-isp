@@ -3930,3 +3930,15 @@ t40_core_isr_1724_check:
 CHECK_TARGETS += t40_small_1222_check
 t40_small_1222_check:
 	sh ./check_t40_small_1222.sh --mutate
+
+# openimp #539: T40 tisp_ae_set_hardware_param readable, stock-equal (oracle with T40_OEM_KO + T40_RECOVERED_NOINL_O)
+.PHONY: t40_ae_set_hw_539_check
+CHECK_TARGETS += t40_ae_set_hw_539_check
+t40_ae_set_hw_539_check:
+	sh ./check_t40_ae_set_hw_539.sh --mutate
+
+# openimp #1771: T40 tisp_data_info_get readable, AF block from the statistics buffer, no 5.4 KB stack frame
+.PHONY: t40_data_info_1771_check
+CHECK_TARGETS += t40_data_info_1771_check
+t40_data_info_1771_check:
+	sh ./check_t40_data_info_1771.sh --mutate
