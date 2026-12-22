@@ -94,11 +94,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   only these functions differ.
   - `LD_tiziano_adr_init` (vendor 0x344c4) and `LD_tiziano_defog_init` (0x38fec): block grid registers, tuning
     refresh, per-frame-size weight tables from a table of the known sizes. `tools/ko_emu/oracle_t23_adr_deep.py`
-    (defog init now also cycles `defog_rgbra_list[0]` and `defog_wdr_en`): adr init 84 states / 45 compared / 0 mismatches, 980 of 981 vendor instructions (the call of the 5x5 weight computation for an unknown frame size passes the default instruction cap; compared with a 30M cap), defog init 84 / 63 / 0 on random blobs and 84 / 63 / 0 on the module image with a real tuning bin, 1181 of 1181 instructions; 18 + 24 source mutants killed, one more is equivalent (a store the params init overwrites).
+    (defog init now also cycles `defog_rgbra_list[0]` and `defog_wdr_en`): adr init 84 states / 45 compared / 0 mismatches, 980 of 981 vendor instructions (the call of the 5x5 weight computation for an unknown frame size passes the default instruction cap; compared with a 30M cap), defog init 84 / 63 / 0 (every second state from the module image) and 84 / 50 / 0 with a real tuning bin, 1181 of 1181 instructions; 18 + 24 source mutants killed, one more is equivalent (a store the params init overwrites).
   - `LD_tisp_defog_soft_process` (0x359f8, 24 arguments) with `LD_tisp_defog_max_filter3` (0x3576c) and
     `LD_tisp_defog_img_filter5` (0x358a4): block means, air light, fog estimate, transmission knots, texture
     blend. New direct oracle `tools/ko_emu/oracle_t23_defog_soft.py` on the states of
-    `tests/t23_defog_soft_cases.py`: 1500 states / 1467 compared / 0 mismatches, all 1121 vendor instructions run; the previous lift was equal too (150 states, no defect found).
+    `tests/t23_defog_soft_cases.py`: 480 states of the final case set (469 compared, the frozen guard set) and 1500 of an earlier set (1467 compared), 0 mismatches, all 1121 vendor instructions run; the previous lift was equal too (150 states, no defect found).
   - `LD_tiziano_adr_algorithm` (0x2e17c): EV interpolation of the eight EV-dependent tuning words and the nine
     colour-tone cut points, the `Tiziano_adr_fpga` call, the per-frame step limit of the map kneepoints.
     `oracle_t23_adr_deep.py tiziano_adr_algorithm --stub-fpga` (new option: `Tiziano_adr_fpga` trapped on both sides,
