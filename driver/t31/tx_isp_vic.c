@@ -802,8 +802,11 @@ int vic_framedone_irq_function(struct tx_isp_vic_device *vic_dev)
     if (LIFT_LIKELY(vic_dev->processing != 0)) {
 
 
-        /* OEM: if (*(arg1 + 0x210) != 0) — stream_state check */
-        if (vic_dev->stream_state != 0) {
+        /* OEM: if (*(arg1 + 0x210) != 0) — stream_state check; stock
+         * 0x23bc returns at once when it is 0 (no GPIO step, openimp #1717) */
+        if (vic_dev->stream_state == 0)
+            return 0;
+        {
             vic_base = vic_raw_regs_get(vic_dev);
             if (vic_base) {
                 /* OEM: read current DMA addr, iterate done_head,

@@ -245,6 +245,7 @@ t23_param_own_check:
 	sh ./check_t31_raw_stamp_888.sh ../driver/t31 --mutate
 	sh ./check_fixed_toolchain_1764.sh --mutate
 	sh ./check_t41_gpio_1717.sh
+	sh ./check_t31_framedone_1717.sh
 	sh ./check_v4l2_exp_limit_1099.sh ../driver
 	sh ./check_v4l2_exp_limit_1099.sh ../driver --mutate
 	sh ./check_t31_ae_comp_hold.sh ../driver/t31

@@ -16,6 +16,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   first `thingino-out/*/host/bin/mipsel-linux-objdump`. Harness fault only, no driver change.
 - Guard `check_fixed_toolchain_1764.sh --mutate` (in `make check`): no tools/tests file may name a fixed thingino-out
   build dir; the old line as mutant is caught.
+## 2026-12-22: T31 frame-done GPIO step returns with the stream off like the vendor (openimp #1717)
+
+- Cross-SoC check of #1710. T31 had the GPIO ioctls and the live frame-done call since #408, but
+  `vic_framedone_irq_function` ran the GPIO step also with the raw pipe on and the stream off; stock (tx-isp-t31.ko
+  86b9235f 0x23bc) returns at once there. Now the same. Not device-tested (proof owed).
+- Proof: `tools/ko_emu/oracle_t31_framedone_1717.py` (own VIC / GPIO layout per side) 2000 cases 0 mismatches, 92/92
+  vendor insns (origin/next code: 272 mismatches); `tests/check_t31_framedone_1717.sh` 3 source + 1 behaviour mutant
+  killed; `tests/t31_vic_o.sh` builds the oracle object. Kept: our error print is `pr_err` with the pin (stock
+  `isp_printf` with pin / level / ret).
+
 ## 2026-12-22: T41 frame-done GPIO switching like the vendor (openimp #1717)
 
 - Cross-SoC check of #1710 (T23). T41: the GPIO ioctls `0xc004548e` / `0xc004548f` (stock `tx_isp_set_gpio_init` /
