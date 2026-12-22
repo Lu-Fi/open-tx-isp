@@ -299,6 +299,34 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Module `.text` -7108 bytes, `.bss` -320 bytes, `.data` unchanged.
 - Shift counts of 64 and more in the two fixed-point helpers and `tisp_ae_target` (never used: the count is a
   fixed-point precision): the lift masked the count to 6 bits, the rewrites shift like the vendor code (libgcc).
+## 2026-12-22: T23 de-lift, AE init and the per-frame AE step readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_tiziano_ae_init` and `LA_tisp_ae0_process_impl` are rewritten from the
+  machine lift (748 lines) into readable C (355 lines with the frame structures and word names): the caller stack the
+  callees see is a structure now (the two by-value structure arguments of `Tiziano_ae0_fpga` / `tisp_set_ae0_ag`, the
+  event message, the digital gain register words), the four delay lines (`ev0/ad0/ag0/dg0_cache`) are plain loops.
+  No behaviour change intended. Not device-tested (host / emulator proof only).
+- Proof, oracle-proven, not bit-exact: `tools/ko_emu/oracle_t23_la_fn.py` got whole-function rules: every module
+  callee is a logged stand-in on both sides (register and stack arguments, by-value structures word by word); after
+  each stand-in that may write memory a set of input words changes, so a value read on the wrong side of a call is a
+  mismatch. Old lift vs stock `tx-isp-t23.ko`: 1000 states per function, 0 mismatches (no defect found). Object of
+  this tree: 1500 states per function, 0 mismatches, vendor instructions run 421/421 (`tisp_ae0_process_impl`) and
+  240/249 (`tiziano_ae_init`; the nine others are the `Kmalloc error` print, the allocation stand-in never fails).
+  Host guard `tests/t23_la_fn_check.sh`: 2 x 400 more states against frozen vendor results, 59 new mutants, 87/87
+  killed. Pinned layout + normalised relocations: only the two functions and `t23_aelift_emu_init` differ (its zeroed
+  caller frame for `LA_tiziano_ae_init` is dead now: the rewrite no longer stores two argument registers there).
+  Normal build: the same three functions change their instruction count, none else; `.data` / `.bss` unchanged.
+- `tisp_set_sensor_integration_time[_short]` return 0 on every path (vendor 0x43fb0, 0x440b8, ours too), so GCC drops
+  the three "set integration time 0 failed" branches from the object, as it did for the lift. The source keeps them;
+  only the host guard can run them (the oracle freezes those vendor results and skips our object there).
+- Return values: both return 0 / -1 in the low word as before; the high half is 0 where the lift returned a stock
+  `v1`. Consumers: the glue calls (`T23_AELIFT_CALL` statement and a `(uint32_t)` return), `LA_tisp_ae0_process`
+  (result overwritten), `LA_dispatch`, `lift_vamap`: none reads the high half.
+- Stock behaviour kept on purpose (would be beyond vendor to change): `tiziano_ae_init` clears the debug page even
+  when its allocation failed; `tisp_ae0_process_impl` uses `_exp_parameter[10]` as delay-line depth without a bound
+  (10 / 9 slots).
+- Guard: `t23_la_fn_check.sh` fails on a missing or empty frozen-result file (it passed with "0 states" while a file
+  was being rewritten).
 
 ## 2026-12-22: T23 de-lift, three AE OEM-layer functions readable (openimp #539)
 

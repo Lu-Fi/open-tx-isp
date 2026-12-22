@@ -26,3 +26,62 @@ tisp_ae0_get_hist	s/frame\[4\] = total;/frame[4] = T23_AE_HIST_FULL + total;/
 tiziano_ae_init_exp_th	s/t23_ae_clip_gain_max(\&th\[T23_AE_TH_DG_MAX\], sensor\[T23_AE_SENSOR_DG_MAX\], caller_sp);/t23_ae_clip_gain_max(\&th[T23_AE_TH_DG_MAX], sensor[T23_AE_SENSOR_AG_MAX], caller_sp);/
 tiziano_ae_init_exp_th	s/16, 10, 0, caller_sp) < \*limit)/16, 10, 0, caller_sp) > *limit)/
 tiziano_ae_init_exp_th	s/\*limit = (uint32_t)LA_tisp_math_exp2(log2_max, 16, 10, 0, caller_sp);/*limit = (uint32_t)LA_tisp_math_exp2(log2_max, 16, 11, 0, caller_sp);/
+tiziano_ae_init	s/setup\[4\] = 15;/setup[4] = 14;/
+tiziano_ae_init	s/setup\[2\] = 0x90;/setup[2] = 0x80;/
+tiziano_ae_init	s/memset(ctrls, 0, T23_AE_CTRLS_BYTES);/memset(ctrls, 0, T23_AE_CTRLS_BYTES - 4);/
+tiziano_ae_init	s/memcpy(oem_tisp_ae_hist_last, oem_tisp_ae_hist, T23_AE_HIST_BYTES);/memcpy(oem_tisp_ae_hist_last, oem_tisp_ae_hist, T23_AE_HIST_SETUP);/
+tiziano_ae_init	s/T23_AE_WORDS(oem_IspAeExp)\[4\] = fps;/T23_AE_WORDS(oem_IspAeExp)[4] = unused_height;/
+tiziano_ae_init	s/LA_tiziano_ae_set_hardware_param(1,$/LA_tiziano_ae_set_hardware_param(0,/
+tiziano_ae_init	s/\[T23_AE_EXP_PARAM_SKIP\] + 1;/[T23_AE_EXP_PARAM_SKIP];/
+tiziano_ae_init	s/if (\*T23_AE_WORDS(oem_ta_custom_en) == 1) {/if (*T23_AE_WORDS(oem_ta_custom_en) != 0) {/
+tiziano_ae_init	s/0x1034, t23_ae_dg_pair/0x1038, t23_ae_dg_pair/
+tiziano_ae_init	s/} else if (mode == 1) {/} else {/
+tiziano_ae_init	s/return dg << 16 | dg;/return dg << 16;/
+tiziano_ae_init	s/res\[T23_AE_RES_IT\] << (point & 31)/res[T23_AE_RES_IT]/
+tiziano_ae_init	s/ctrls\[T23_AE_CTRLS_TOTAL_EXP + 1\] = 0;//
+tiziano_ae_init	s/if (\*wdr == 1) {/if (mode == 1) {/
+tiziano_ae_init	s/T23_AE_SINFO_SIZE_A);/T23_AE_SINFO_SIZE_B);/
+tiziano_ae_init	s/frame.nodes_num_va = T23_AE_VA(oem__nodes_num);/frame.nodes_num_va = T23_AE_VA(oem__deflick_lut);/
+tiziano_ae_init	s/\[T23_AE_COMP_TARGET\];/[T23_AE_COMP_TARGET + 1];/
+tiziano_ae_init	s/goto it_refused;/return 0xffffffffu;/
+tiziano_ae_init	s/^	return 0xffffffffu;/	return 1;/
+tiziano_ae_init	s/#define T23_AE_RES_SHORT	3/#define T23_AE_RES_SHORT	2/
+tisp_ae0_process_impl	s/frame.dg_reg\[1\] = 0x04000400;/frame.dg_reg[1] = 0x04000000;/
+tisp_ae0_process_impl	s/frame.unit\[1\] = 1u << (point & 31);/frame.unit[1] = 1u;/
+tisp_ae0_process_impl	s/memcpy(frame.args.fpga.wmean_tail, wmean + 4,/memcpy(frame.args.fpga.wmean_tail, wmean + 5,/
+tisp_ae0_process_impl	s/memcpy(frame.args.fpga.tune, tune, sizeof(frame.args.fpga.tune));/memcpy(frame.args.fpga.tune, tune, sizeof(frame.args.fpga.tune) - 1);/
+tisp_ae0_process_impl	s/LA_Tiziano_ae0_fpga(wmean\[0\], wmean\[1\], wmean\[2\], wmean\[3\], sp);/LA_Tiziano_ae0_fpga(wmean[0], wmean[1], wmean[3], wmean[2], sp);/
+tisp_ae0_process_impl	s/if (\*T23_AE_WORDS(oem_ta_custom_en) != 0)/if (*T23_AE_WORDS(oem_ta_custom_en) == 1)/
+tisp_ae0_process_impl	s/isp_printf(1, oem_str_48ac);/isp_printf(2, oem_str_48ac);/
+tisp_ae0_process_impl	s/memcpy(frame.args.ag.tune_tail, tune + 4,/memcpy(frame.args.ag.tune_tail, tune + 3,/
+tisp_ae0_process_impl	s/memcpy(frame.args.ag.exp, oem_IspAeExp, sizeof(frame.args.ag.exp));//
+tisp_ae0_process_impl	s/^		ad\[i + 1\] = ad\[i\];/		ad[i + 1] = ad[i + 1];/
+tisp_ae0_process_impl	s/^		ev\[2 \* (i + 1) + 1\] = ev\[2 \* i + 1\];//
+tisp_ae0_process_impl	s/^	\*T23_AE_WORDS(oem_EffectCount0) = (uint32_t)i;/	*T23_AE_WORDS(oem_EffectCount0) = (uint32_t)n;/
+tisp_ae0_process_impl	s/<< (point & 63);/<< (point \& 31);/
+tisp_ae0_process_impl	s/frame.args.gains\[2\] = reg\[T23_AE_RES_DG\];/frame.args.gains[2] = reg[T23_AE_RES_AG];/
+tisp_ae0_process_impl	s/ev\[1\] = (uint32_t)(exposure >> 32);/ev[1] = 0;/
+tisp_ae0_process_impl	s/^	for (i = n; i > 0; i--) {/	for (i = n - 1; i > 0; i--) {/
+tisp_ae0_process_impl	s/^	dg\[0\] = reg\[T23_AE_RES_DG\];/	dg[0] = reg[T23_AE_RES_AG];/
+tisp_ae0_process_impl	s/if (flag\[T23_AE_FLAG_FILL\] == 1) {/if (flag[T23_AE_FLAG_FILL] != 0) {/
+tisp_ae0_process_impl	s/flag\[T23_AE_FLAG_FILL\] = 0;//
+tisp_ae0_process_impl	s/^			ad\[i + 1\] = ad\[0\];/			ad[i] = ad[0];/
+tisp_ae0_process_impl	s/^			dg\[i\] = dg\[0\];/			dg[i] = dg[1];/
+tisp_ae0_process_impl	s/memcpy(oem__ae_result, reg, 24);/memcpy(oem__ae_result, reg, 20);/
+tisp_ae0_process_impl	s/dg\[\*effect_frame\],/dg[0],/
+tisp_ae0_process_impl	s/0x1034, frame.dg_reg\[1\]/0x1034, frame.dg_reg[0]/
+tisp_ae0_process_impl	s/} else if (mode == 1) {/} else {/
+tisp_ae0_process_impl	s/T23_AE_PARAM_SCENE_LUMA	41/T23_AE_PARAM_SCENE_LUMA	40/
+tisp_ae0_process_impl	s/if (frames_left == 0) {/if (frames_left != 1) {/
+tisp_ae0_process_impl	s/frames_left - 1;/frames_left;/
+tisp_ae0_process_impl	s/<< 10, 0);/<< 9, 0);/
+tisp_ae0_process_impl	s/show\[T23_AE_SHOW_EV + 1\] = frame.event.value_hi;/show[T23_AE_SHOW_EV + 1] = 0;/
+tisp_ae0_process_impl	s/gain = ad\[\*effect_frame + 1\] << 6;/gain = ad[*effect_frame] << 6;/
+tisp_ae0_process_impl	s/if (gain != \*T23_AE_WORDS(oem_total_gain_old) || ctrls/if (gain != *T23_AE_WORDS(oem_total_gain_old) \&\& ctrls/
+tisp_ae0_process_impl	s/\*T23_AE_WORDS(oem_total_gain_old) = gain;//
+tisp_ae0_process_impl	s/T23_AE_EVENT_TOTAL_GAIN	4/T23_AE_EVENT_TOTAL_GAIN	5/
+tisp_ae0_process_impl	s/show\[T23_AE_SHOW_TOTAL_GAIN + 1\] = 0;//
+tisp_ae0_process_impl	s/gain = ag\[\*effect_frame\] << 6;/gain = ag[*effect_frame] << 5;/
+tisp_ae0_process_impl	s/if (gain != \*T23_AE_WORDS(oem_again_old) || ctrls\[T23_AE_CTRLS_REPORT\] != 0) {/if (gain != *T23_AE_WORDS(oem_again_old)) {/
+tisp_ae0_process_impl	s/ctrls\[T23_AE_CTRLS_AGAIN\] = log2_gain;/ctrls[T23_AE_CTRLS_TOTAL_GAIN] = log2_gain;/
+tisp_ae0_process_impl	s/LA_tisp_log2_fixed_to_fixed(gain, 16, 16, 0, sp);/LA_tisp_log2_fixed_to_fixed(gain, 16, 10, 0, sp);/
