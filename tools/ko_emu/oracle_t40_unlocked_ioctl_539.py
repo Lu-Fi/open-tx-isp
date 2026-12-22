@@ -283,6 +283,8 @@ def run(e, c):
         pd = bytearray(c["pad"][i]); struct.pack_into("<I", pd, 0xc, e.pad[c["padlink"][i]]); e.write(e.pad[i], bytes(pd))
     e.write(e.regs + 0x40060, P(0x12345678)); e.write(e.kbuf, c["kb"])
     e.write(e.addr("isp_dual_buf"), P(c["dual"]))
+    for g in ("awb_info_mine", "ae_info_mine"):          # no state from the case before
+        if g in e.symaddr: e.write(e.addr(g), b"\0" * 8)
     r = e.call(FN, e.file, c["cmd"], e.user)
     if r.stop or e.unmapped: return ("STOP", r.stop, e.unmapped, list(e.log)[-6:])
     return [r.v0, list(e.log), e.read(e.user, 0x1000), e.read(e.file, 256), e.read(e.dev, 512), e.read(e.core, 2048),
@@ -326,7 +328,8 @@ for k in range(a.n):
 if a.tally or bad or stops:
     for cmd in allc:
         if bad.get(cmd) or stops.get(cmd): print("  cmd %#x: %d mismatches, %d ref stops" % (cmd, bad.get(cmd, 0), stops.get(cmd, 0)))
-want = set(range(b, b + SIZE, 4)); miss = sorted(want - covered - front_cov) if not a.self else []
+# +0x2d00 / +0x2d04 (li v0,0; b +0x2cd4 after an unconditional branch) cannot be reached in the stock function
+want = set(range(b, b + SIZE, 4)) - {b + 0x2d00, b + 0x2d04}; miss = sorted(want - covered - front_cov) if not a.self else []
 runs = []
 for m in miss:
     if runs and m == runs[-1][1] + 4: runs[-1][1] = m
