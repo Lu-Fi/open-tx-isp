@@ -1977,6 +1977,12 @@ t33_binoracle_blocks:
 t32_binoracle_mscafifo:
 	T33_OEM_KO="$(T32_OEM_KO)" ./t33_binoracle/run.sh t32-mscafifo
 
+# T32 tisp_awb_sat_weight (openimp #1592): the vendor tx-isp-t32.ko function vs t32_awb_sat_weight
+# (driver/t32/tx_isp_t32_awb.h), all modes, grids up to 32 x 32 (SKIP without T32_OEM_KO / T33_CC)
+ORACLES += t32_binoracle_awbs
+t32_binoracle_awbs:
+	T33_OEM_KO="$(T32_OEM_KO)" ./t33_binoracle/run.sh t32-awbs
+
 # T32 tisp_set_sharpness (openimp #711): the vendor tx-isp-t32.ko function (DMSC sharpness + refresh, YSP
 # strength bytes + refresh, tisp_reg_write sequence) vs driver/t32/tx_isp_t32_sharp.h (SKIP without T32_OEM_KO / T33_CC)
 t32_binoracle_sharp:
