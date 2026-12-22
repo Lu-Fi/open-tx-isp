@@ -2325,6 +2325,14 @@ static uint32_t sev_last[2];	/* Review2 M4 */
 static uint32_t stgain_last[2];	/* Review2 M4 */
 static unsigned char tpm_cb_storage[336] __attribute__((aligned(4)));
 #define tpm_cb (*(uint32_t *)(void *)tpm_cb_storage)
+/* openimp #1568: a block init stores its PM hooks {get_regsize, suspend, resume} in the tpm_cb entry at
+ * byte OFF, like the stock tisp_<b>_init tails (tisp_suspend_all / tisp_resume_all walk all 28 entries). */
+#define T41_PM_HOOKS(off, b) do { \
+	uint32_t *e_ = (uint32_t *)(void *)(tpm_cb_storage + (off)); \
+	e_[0] = (uint32_t)(uintptr_t)tisp_##b##_pm_get_regsize; \
+	e_[1] = (uint32_t)(uintptr_t)tisp_##b##_pm_suspend; \
+	e_[2] = (uint32_t)(uintptr_t)tisp_##b##_pm_resume; \
+} while (0)
 static uint32_t m_bin;
 static unsigned char tparams_day_storage[8] __attribute__((aligned(4)));
 #define tparams_day (*(uint32_t *)(void *)tparams_day_storage)
@@ -5423,6 +5431,8 @@ int32_t tisp_tstp_reg_cfg(void);
 int32_t tisp_tstp_init(void);
 int32_t tisp_tstp_deinit(void);
 int32_t tisp_clm_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_clm_pm_get_regsize(uint32_t unused, uint32_t *regsize);
+int32_t tisp_clm_pm_resume(uint32_t unused, uint32_t **cursor);
 int32_t tisp_clm_write_csc_para(uint32_t a0);
 int32_t tisp_clm_itp(uint32_t from, uint32_t to, uint32_t weight);
 int64_t tisp_clm_ct_interp(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -43660,6 +43670,32 @@ int32_t tisp_clm_dn_params_refresh(uint32_t unused)
 	return 0;
 }
 
+/*
+ * CLM PM hooks (openimp #1568), vendor tx-isp-t41.ko tisp_clm_pm_get_regsize 0x64610 and
+ * tisp_clm_pm_resume 0x64c60: the suspend list gets the 10 registers 0x12004..0x12028
+ * (tisp_clm_pm_suspend); resume reloads the LUT of channel 0 (stock tisp_clm_write_lut(0),
+ * here the oracle-proven vae_tisp_clm_write_lut) and sets 0x12000 = 1.  Only in the OEM
+ * mode t41_clm=1: modes 0/2 never load a LUT (tisp_clm_init skips its tail there too).
+ */
+int32_t tisp_clm_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+	*regsize += 10;
+	return 0;
+}
+
+int32_t tisp_clm_pm_resume(uint32_t unused, uint32_t **cursor)
+{
+	u32 area[8] __aligned(8) = { 0 };
+
+	if (t41_clm != 1)
+		return 0;
+	mutex_lock(&t41_clm_lock);
+	vae_tisp_clm_write_lut(0, 0, 0, 0, (u32)(uintptr_t)area);
+	mutex_unlock(&t41_clm_lock);
+	system_reg_write(0x12000, 1);
+	return 0;
+}
+
 int32_t tisp_clm_init(uint32_t channel)
 {
     struct t41_clm_state *info;
@@ -43686,8 +43722,8 @@ int32_t tisp_clm_init(uint32_t channel)
         t41_clm_vendor_load(5000, 1);
         system_reg_write(0x338, 0x20220721);
     }
-    /* stock also sets tpm_cb[228..236] = get_regsize / suspend / resume (0x64c60: LUT of channel 0 again,
-     * then reg 0x12000 = 1); none is registered here yet (openimp #1568) */
+    /* stock 0x65134..0x6515c: PM hooks of tpm_cb entry 19 (bytes 228..236), openimp #1568 */
+    T41_PM_HOOKS(228, clm);
     t41_note("t41: clm-init %s channel=%u\n",
              t41_clm == 1 ? "OEM LUT" : t41_clm == 2 ? "bypass" : "safe neutral", channel);
     return 0;

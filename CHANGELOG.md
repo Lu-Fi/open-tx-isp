@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T41 CLM registers its PM hooks like stock (openimp #1568)
+- Stock `tisp_clm_init` (tx-isp-t41.ko 0x65134..0x6515c) stores get_regsize / suspend / resume in tpm_cb entry 19
+  (bytes 228..236); ours registered none, so `tisp_suspend_all` / `tisp_resume_all` skipped the CLM block (10
+  registers 0x12004..0x12028 not saved, LUT not reloaded after resume). New readable `tisp_clm_pm_get_regsize` (+10,
+  stock 0x64610) and `tisp_clm_pm_resume` (stock 0x64c60: LUT of channel 0 through the oracle-proven
+  `vae_tisp_clm_write_lut`, then reg 0x12000 = 1; only in the OEM mode t41_clm=1), registered through the new
+  `T41_PM_HOOKS(off, block)` helper. The two names listed in `driver/t41/audit/removed_unreachable.tsv` are back as
+  new code. Proof: `t41_pm_hooks_1568_check` (source + mutations; binary oracles of the three hooks vs stock, 500
+  cases each, 0 mismatches; 3 binary mutants killed). Device proof owed (.34 suspend/resume is not exercised by timps).
+
 ## 2026-12-22: T41 dead lifted tisp_clm_write_lut / tisp_clm_pm_resume removed (openimp #539, #1568)
 - The machine-lifted `tisp_clm_write_lut` (stock tx-isp-t41.ko 0x649c4, 143 lines, 200 raw register expressions) was a
   dead, defective duplicate: its only caller was the unregistered `tisp_clm_pm_resume`, and its 16-bit LUT half read
