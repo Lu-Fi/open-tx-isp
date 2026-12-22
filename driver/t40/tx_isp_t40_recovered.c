@@ -69134,162 +69134,88 @@ int32_t tisp_bcsh_Tccm_Comp2Orig(uintptr_t table)
     return 0;
 }
 
-/* OEM: tisp_bcsh_ct_interpolation */
+/*
+ * BCSH CT CCM between two CT points lo < ref <= hi (OEM 0x69cbc / 0x69d84): out = near + (ref - lo) * (far - near)
+ * / (hi - lo) per word, unsigned 32-bit product and quotient like the OEM.  The OEM also handles lo == hi and
+ * hi < lo, which the level choice never produces.
+ */
+static void t40_bcsh_ct_blend(int32_t *out, const int32_t *near, const int32_t *far, uint32_t lo, uint32_t hi,
+                              uint32_t ref)
+{
+    const uint32_t dref = ref - lo, span = hi - lo;
+    int i;
+
+    for (i = 0; i < 9; i++) {
+        int32_t val = near[i];
+
+        if (far[i] < val)
+            val -= (int32_t)(dref * (uint32_t)(val - far[i]) / span);
+        else
+            val += (int32_t)(dref * (uint32_t)(far[i] - val) / span);
+        out[i] = val;
+    }
+}
+
+static int32_t *t40_bcsh_ct_copy(int32_t *out, const int32_t *src)
+{
+    int i;
+
+    for (i = 0; i < 9; i++)
+        *out++ = src[i];
+    return out;
+}
+
+/*
+ * OEM tisp_bcsh_ct_interpolation (1.3.1 0x69b94): pick the CT CCM for the colour temperature *ctx[41] against the
+ * four descending CT points ctx[24][0..3]: level 0 above point 3 (CCM ctx[7]), 1 between points 3 / 2 (blend
+ * ctx[8] -> ctx[7]), 2 between 2 / 1 (ctx[8]), 3 between 1 / 0 (blend ctx[9] -> ctx[8]), 4 at or below point 0
+ * (ctx[9]); the OEM's level >= 5 case (copy ctx[7]) cannot happen.  The level goes to *ctx[44]; without the
+ * force byte *ctx[6] the copy levels 0 / 2 / 4 are skipped when *ctx[45] (last level) is unchanged.  Output: 9
+ * words at ctx[22].  Returns the end of a copied matrix, else ctx[22] (the caller ignores it).  The lift (#1780)
+ * looped forever on level 2, read the blend rows at 4x the word index, blended with signed arithmetic and
+ * tested the force byte as a word.
+ */
 void *tisp_bcsh_ct_interpolation(void *bcsh)
 {
-    int32_t *bound = *(int32_t **)((char *)bcsh + 0x60);
-    int16_t *level_b0 = *(int16_t **)((char *)bcsh + 0xb0);
-    uint32_t ref_val = **(uint16_t **)((char *)bcsh + 0xa4);
-    int16_t *level_b4 = *(int16_t **)((char *)bcsh + 0xb4);
-    void *dst = *(void **)((char *)bcsh + 0x58);
-    int32_t *tab_1c = *(int32_t **)((char *)bcsh + 0x1c);
-    int32_t *tab_20 = *(int32_t **)((char *)bcsh + 0x20);
-    int32_t *tab_24 = *(int32_t **)((char *)bcsh + 0x24);
-    int16_t new_level;
-    if ((uint32_t)bound[3] >= ref_val) {
-        new_level = 1;
-        if ((uint32_t)bound[2] >= ref_val) {
-            new_level = 2;
-            if ((uint32_t)bound[1] >= ref_val) {
-                if ((uint32_t)*bound >= ref_val) {
-                    new_level = 4;
-                } else {
-                    new_level = 3;
-                }
-            }
-        }
-        *level_b0 = new_level;
-    } else {
-        *level_b0 = 0;
+    uint32_t *const *ctx = (uint32_t *const *)bcsh;
+    const uint32_t *pt = ctx[24];
+    const uint32_t ref = *(const uint16_t *)ctx[41];
+    uint16_t *level = (uint16_t *)ctx[44];
+    uint16_t *last = (uint16_t *)ctx[45];
+    int32_t *out = (int32_t *)ctx[22];
+    const int32_t *ccm0 = (const int32_t *)ctx[7];
+    const int32_t *ccm1 = (const int32_t *)ctx[8];
+    const int32_t *ccm2 = (const int32_t *)ctx[9];
+
+    if (pt[3] < ref)
+        *level = 0;
+    else if (pt[2] < ref)
+        *level = 1;
+    else if (pt[1] < ref)
+        *level = 2;
+    else if (pt[0] < ref)
+        *level = 3;
+    else
+        *level = 4;
+
+    if (*(const uint8_t *)ctx[6] == 0 && (*level == 0 || *level == 2 || *level == 4) && *last == *level)
+        return out;
+    *last = *level;
+
+    switch (*level) {
+    case 1:
+        t40_bcsh_ct_blend(out, ccm1, ccm0, pt[2], pt[3], ref);
+        return out;
+    case 2:
+        return t40_bcsh_ct_copy(out, ccm1);
+    case 3:
+        t40_bcsh_ct_blend(out, ccm2, ccm1, pt[0], pt[1], ref);
+        return out;
+    case 4:
+        return t40_bcsh_ct_copy(out, ccm2);
+    default:
+        return t40_bcsh_ct_copy(out, ccm0);
     }
-    uint32_t cur_level = (uint32_t)*level_b0;
-
-    if (**(uint32_t **)((char *)bcsh + 0x18) != 0) {
-apply_level:
-        *level_b4 = (int16_t)cur_level;
-        uint32_t level_now = (uint32_t)*level_b0;
-        if (level_now >= 5) {
-            const int32_t *src = tab_1c;
-            do {
-                *(int32_t *)dst = *src++;
-                dst = (int32_t *)dst + 1;
-            } while (src != &tab_1c[9]);
-        } else {
-            switch (level_now) {
-            case 0: {
-                const int32_t *src = tab_1c;
-                do {
-                    *(int32_t *)dst = *src++;
-                    dst = (int32_t *)dst + 1;
-                } while (src != &tab_1c[9]);
-                break;
-            }
-            case 1: {
-                for (int32_t off = 0; off != 0x24; ) {
-                    int32_t b2 = bound[2];
-                    int32_t b3 = bound[3];
-                    int32_t val = tab_20[off];
-
-                    if (b2 != b3) {
-                        int32_t other = tab_1c[off];
-                        int32_t b2_lt_ref = (b2 < (int32_t)ref_val) ? 1 : 0;
-                        int32_t b3_lt_b2 = (b3 < b2) ? 1 : 0;
-
-                        if (other >= val) {
-                            int32_t ref_diff = b2 - (int32_t)ref_val;
-                            if (b2_lt_ref != 0)
-                                ref_diff = (int32_t)ref_val - b2;
-                            int32_t b_diff = b3 - b2;
-                            if (b3_lt_b2 != 0)
-                                b_diff = b2 - b3;
-                            val += (ref_diff * (other - val)) / b_diff;
-                        } else {
-                            int32_t ref_diff_lo = b2 - (int32_t)ref_val;
-                            if (b2_lt_ref != 0)
-                                ref_diff_lo = (int32_t)ref_val - b2;
-                            int32_t b_diff_lo = b3 - b2;
-                            if (b3_lt_b2 != 0)
-                                b_diff_lo = b2 - b3;
-                            val -= (ref_diff_lo * (val - other)) / b_diff_lo;
-                        }
-                    }
-
-                    int32_t *slot = (int32_t *)((char *)dst + off);
-                    off += 4;
-                    *slot = val;
-                }
-                break;
-            }
-
-            case 2:
-                /* OEM binary: unconditional back-edge, this loop never ends */
-                for (;;) {
-                    *(int32_t *)dst = *tab_20;
-                    tab_20++;
-                    dst = (int32_t *)dst + 1;
-                }
-            case 3: {
-                for (int32_t off = 0; off != 0x24; ) {
-                    int32_t *b0p = (int32_t *)*bound;
-                    int32_t b1 = bound[1];
-                    int32_t val3 = tab_24[off];
-
-                    if (b0p != b1) {
-                        int32_t other3 = tab_20[off];
-                        int32_t b0_lt_ref = (b0p < (int32_t)ref_val) ? 1 : 0;
-                        int32_t b1_lt_b0 = (b1 < b0p) ? 1 : 0;
-
-                        if (other3 >= val3) {
-                            int32_t ref_diff3 = b0p - (int32_t)ref_val;
-                            if (b0_lt_ref != 0)
-                                ref_diff3 = (int32_t)ref_val - (uintptr_t)b0p;
-                            int32_t b_diff3 = b1 - (uintptr_t)b0p;
-                            if (b1_lt_b0 != 0)
-                                b_diff3 = b0p - b1;
-                            val3 += (ref_diff3 * (other3 - val3)) / b_diff3;
-                        } else {
-                            int32_t ref_diff3_lo = b0p - (int32_t)ref_val;
-                            if (b0_lt_ref != 0)
-                                ref_diff3_lo = (int32_t)ref_val - (uintptr_t)b0p;
-                            int32_t b_diff3_lo = b1 - (uintptr_t)b0p;
-                            if (b1_lt_b0 != 0)
-                                b_diff3_lo = b0p - b1;
-                            val3 -= (ref_diff3_lo * (val3 - other3)) / b_diff3_lo;
-                        }
-                    }
-
-                    int32_t *slot3 = (int32_t *)((char *)dst + off);
-                    off += 4;
-                    *slot3 = val3;
-                }
-                break;
-            }
-            case 4: {
-                const int32_t *src = tab_24;
-                do {
-                    *(int32_t *)dst = *src++;
-                    dst = (int32_t *)dst + 1;
-                } while (src != &tab_24[9]);
-                break;
-            }
-            default:
-                break;
-            }
-        }
-    } else {
-        if (cur_level == 0) {
-            if ((uint32_t)*level_b4 == 0)
-                return dst;
-        } else if (cur_level == 2) {
-            if ((uint32_t)*level_b4 == cur_level)
-                return dst;
-        } else if (cur_level == 4 && (uint32_t)*level_b4 == cur_level) {
-            return dst;
-        }
-        goto apply_level;
-    }
-
-    return dst;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069de4 origin=fragment_seed original=tisp_bcsh_Tccm_RGBYUV */
@@ -70256,112 +70182,66 @@ struct t40_shd_osd_cursor {
     uint8_t  b1f2;
 };
 
-/* OEM: Tzn_Msca_Shd_osd */
-int32_t Tzn_Msca_Shd_osd(int32_t arg1, void* arg2)
+/*
+ * OEM Tzn_Msca_Shd_osd (1.3.1 0x6cc68): queue the OSD state of MSCA channel chn into the shadow-register DMA
+ * (0x50320 = 0x101 start, 0x50324 = value / register pairs, 0x50320 = 0x102 end, 0x50420 = kick), under the
+ * spinlock at msca+0x740.  Two OSD groups (msca + g * 0x268), 8 regions each (slot at +0x1e0 + 16 * i): per region
+ * the start / end points to 0x16600 / 0x16604, the picture address to 0x16608 and the next word (+0x1f0) to
+ * 0x1660c (+ 0x80 per group, + 16 per region, + chn << 12).  Then the group enables (bytes +0x264 / +0x266) to
+ * 0x16060 and the 16 region enables (+0x1f2 of each slot) to 0x16018.  When the shadow DMA is busy the OEM prints
+ * and returns with the lock held; here the lock is released first (beyond vendor, #1782).
+ */
+int32_t Tzn_Msca_Shd_osd(int32_t chn, void *msca)
 {
-    uint32_t var_48 = 0;
+    unsigned char *const st = msca;
+    const uint32_t chn_reg = (uint32_t)chn << 12;
+    uint32_t flags = 0;
     unsigned long t40_osd_fl;
-    int32_t *v0_1;
-    int32_t *a2;
-    uint32_t v0_3;	/* integer (register address / counter), not a pointer: host-diff fix */
-    int32_t var_38_1 = 0x16600;
-    const char* var_34_1 = "&vin->mlock";
-    int32_t var_40_1 = 0;
-    int32_t s7_1 = 0;
-    struct t40_shd_osd_cursor *s6_1;
-    uint32_t s4_1;	/* integer (register address / counter), not a pointer: host-diff fix */
-    uint32_t i;	/* integer (register address / counter), not a pointer: host-diff fix */
-    int32_t v0_6;
-    int32_t *i_1;
-    uint32_t a0_2;	/* integer (register address / counter), not a pointer: host-diff fix */
-    int32_t v1_2;
-    uint32_t v0_10;	/* integer (register address / counter), not a pointer: host-diff fix */
-    int32_t a1_8;
-    uint32_t v0_31;
-    uint32_t v0_35;
-    uint32_t v0_39;
-    const uint8_t *st = (const uint8_t *)arg2;
+    uint32_t en = 0;
+    int ret, g, i;
 
-    /* Prologue: lock */
-    __private_spin_lock_irqsave((uintptr_t)arg2 + 0x740, &var_48);
-
-    /* Call Tzn_Msca_Shd_Sta */
-    v0_1 = Tzn_Msca_Shd_Sta();
-
-    /* Check if busy - return error if v0_1 != 0 */
-    if (v0_1 != 0) {
-        return isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", a2);
+    __private_spin_lock_irqsave((uintptr_t)st + 0x740, (uintptr_t)&flags);
+    if (Tzn_Msca_Shd_Sta() != 0) {
+        ret = isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n");
+        private_spin_unlock_irqrestore((uintptr_t)st + 0x740, flags);   /* #1782: the OEM keeps the lock */
+        return ret;
     }
 
     spin_lock_irqsave(&t40_osd_slot_lock, t40_osd_fl);   /* #160: slot reads vs the setters' image swap */
-
-   /* system_reg_write(0x50320, 0x101) */
     system_reg_write(0x50320, 0x101);
-    v0_3 = arg1 << 0xc;
-   while (1) {
-        i = 0;
-        s6_1 = (struct t40_shd_osd_cursor *)((uintptr_t)arg2 + s7_1 * 0x268);
-        s4_1 = v0_3 + var_40_1;
+    for (g = 0; g < 2; g++) {
+        uint32_t reg = chn_reg + 0x80 * g;
 
-        do {
-            v0_6 = s6_1->addr1ec;
+        for (i = 0; i < 8; i++, reg += 0x10) {
+            const struct t40_shd_osd_cursor *slot =
+                (const struct t40_shd_osd_cursor *)(st + 0x268 * g + 0x10 * i);
 
-            if ((v0_6 & 7) != 0) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("[%s][%d]  fidx = %d ##################pData:%#x is not 8 align####################\n"), (uintptr_t)(var_34_1), (uintptr_t)(0x228), (uintptr_t)(i), (uintptr_t)(v0_6), (uintptr_t)(i_1));
-            }
-
-            a0_2 = s6_1->addr1ec;
-            v1_2 = var_40_1;
-
-            if (a0_2 >= 0x100000) {
-                v0_10 = var_38_1;
-            } else {
-                v0_10 = var_38_1;
-                if (s6_1->b1f2 == 1) {
-                    i_1 = i;
-                    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("[%s][%d]@@@@@@@@@@@@@@@@@@pData:%#x addr is < 1M chidx = %d fidx = %d@@@@@@@@@@@@@@@@@@@@@@@@@@\n"), (uintptr_t)(var_34_1), (uintptr_t)(0x22b), (uintptr_t)(a0_2), (uintptr_t)(s7_1), (uintptr_t)(i_1));
-                    v1_2 = var_40_1;
-                    v0_10 = var_38_1;
-                }
-            }
-
-            i += 1;
-            system_reg_write(0x50324, (s6_1->w1e4 << 16) | s6_1->w1e6);
-            system_reg_write(0x50324, (uintptr_t)v0_10 - v1_2 + (uintptr_t)s4_1);
-            system_reg_write(0x50324, (s6_1->w1e8 << 16) | s6_1->w1ea);
-            system_reg_write(0x50324, s4_1 + 0x16604);
-            a1_8 = s6_1->addr1ec;
-            s6_1 = (struct t40_shd_osd_cursor *)((char*)s6_1 + 0x10);
-            system_reg_write(0x50324, a1_8);
-            system_reg_write(0x50324, s4_1 + 0x16608);
-            system_reg_write(0x50324, s6_1->w1e0);
-            system_reg_write(0x50324, s4_1 + 0x1660c);
-            s4_1 += 0x10;
-        } while (i != 8);
-
-        var_38_1 += 0x80;
-        var_40_1 += 0x80;
-
-        if (s7_1 != 0) {
-            break;
+            if (slot->addr1ec & 7)
+                isp_printf(1, "[%s][%d]  fidx = %d ##################pData:%#x is not 8 align####################\n",
+                           "Tzn_Msca_Shd_osd", 552, i, slot->addr1ec);
+            if (slot->addr1ec < 0x100000 && slot->b1f2 == 1)
+                isp_printf(1, "[%s][%d]@@@@@@@@@@@@@@@@@@pData:%#x addr is < 1M chidx = %d fidx = %d@@@@@@@@@@@@@@@@@@@@@@@@@@\n",
+                           "Tzn_Msca_Shd_osd", 555, slot->addr1ec, g, i);
+            system_reg_write(0x50324, ((uint32_t)slot->w1e4 << 16) | slot->w1e6);
+            system_reg_write(0x50324, reg + 0x16600);
+            system_reg_write(0x50324, ((uint32_t)slot->w1e8 << 16) | slot->w1ea);
+            system_reg_write(0x50324, reg + 0x16604);
+            system_reg_write(0x50324, slot->addr1ec);
+            system_reg_write(0x50324, reg + 0x16608);
+            system_reg_write(0x50324, slot->w1f0);
+            system_reg_write(0x50324, reg + 0x1660c);
+            en |= (uint32_t)slot->b1f2 << (8 * g + i);
         }
-        s7_1 = 1;
     }
-
-    system_reg_write(0x50324, (st[0x4cc] << 1) | st[0x264] | 0x70 | (st[0x266] << 8) | (st[0x4ce] << 9));
-    system_reg_write(0x50324, v0_3 + 0x16060);
-
-    v0_31 = (st[0x202] << 1) | (st[0x212] << 2) | st[0x1f2] | (st[0x222] << 3) | (st[0x232] << 4);
-    v0_35 = v0_31 | (st[0x242] << 5) | (st[0x252] << 6) | (st[0x262] << 7) | (st[0x45a] << 8);
-    v0_39 = v0_35 | (st[0x46a] << 9) | (st[0x47a] << 10) | (st[0x48a] << 11) | (st[0x49a] << 12);
-    system_reg_write(0x50324, v0_39 | (st[0x4aa] << 13) | (st[0x4ba] << 14) | (st[0x4ca] << 15));
-    system_reg_write(0x50324, v0_3 + 0x16018);
+    system_reg_write(0x50324, st[0x264] | (uint32_t)st[0x4cc] << 1 | 0x70 | (uint32_t)st[0x266] << 8 |
+                              (uint32_t)st[0x4ce] << 9);
+    system_reg_write(0x50324, chn_reg + 0x16060);
+    system_reg_write(0x50324, en);
+    system_reg_write(0x50324, chn_reg + 0x16018);
     system_reg_write(0x50320, 0x102);
-    /* OEM Tzn_Msca_Shd_osd @0x6cf2c: a0 = 0x50000 + 0x420 (shadow kick), not 0x414834 */
-    system_reg_write(0x50420, 0x41000001);
+    system_reg_write(0x50420, 0x41000001);   /* shadow kick (OEM 0x6cf2c: 0x50000 + 0x420) */
     spin_unlock_irqrestore(&t40_osd_slot_lock, t40_osd_fl);
-
-    return private_spin_unlock_irqrestore((uintptr_t)((uintptr_t)arg2 + 0x740), (uintptr_t)(var_48));
+    return private_spin_unlock_irqrestore((uintptr_t)st + 0x740, flags);
 }
 
 static void t40_line_sink(void *ctx, u32 value, u32 addr)

@@ -219,6 +219,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T40 reload no longer oopses in IRQ context (openimp #1800)
 - Reloading `tx_isp_t40` oopsed in `ispcore_interrupt_service_routine` (BadVA 0x40028, `lw s2,40(v0)` with the core register base 0; QEMU 3/3 runs): `tx_isp_request_irq` enabled the line before the subdev registers were mapped, so a status latched by the previous load fired at once. The line is now requested with `IRQ_NOAUTOEN` (same depth 1 as before, the first `tx_isp_enable_irq` turns it on) and `isp_irq_handle` skips a subdev without mapped registers. Beyond vendor (the stock ko has the same window), row in `docs/BEYOND_VENDOR.md`. Guard `t40_irq_reload_1800_check` (fails on the old code). QEMU reload loop before/after in #1800; device row for the Eufy T40 owed.
 
+## 2026-12-22: T40 tisp_bcsh_ct_interpolation and Tzn_Msca_Shd_osd readable, two fixes (openimp #539, #1780, #1782)
+
+- `tisp_bcsh_ct_interpolation` (stock 0x69b94, reached with `t40_csc_unsafe=1` only): the lift looped forever on CT
+  level 2 (stock: 9-word copy), read the blend rows at 4x the word index, blended with signed compares / division
+  and read the force byte as a word (#1780). Readable rewrite with a blend and a copy helper. Proof:
+  `tests/t40_bcsh_ct_interp_539_oracle.sh` 1000 cases 0 mismatches (old lift 439), 173/184 vendor instructions (the
+  11 others are unreachable by any input and listed), 14/14 mutants die after one equivalent was replaced.
+- `Tzn_Msca_Shd_osd` (stock 0x6cc68, OSD shadow-register queue) readable: two groups x 8 regions in loops, the
+  printf tag is the stock "Tzn_Msca_Shd_osd" (the lift passed "&vin->mlock"). Beyond vendor (#1782,
+  docs/BEYOND_VENDOR.md): the busy-DMA return releases the msca+0x740 spinlock (stock returns with it held).
+  Proof: `tests/t40_shd_osd_539_oracle.sh` 600 cases 0 mismatches (vendor + one unlock on busy cases), 241/241
+  vendor instructions, 10/10 mutants die.
+
 ## 2026-12-22: T40 tx_isp_notify readable (openimp #539)
 
 - The subdev event walk (stock 0x10fc0) is a plain loop: core-ops ioctl for event group 0x01, sensor-ops ioctl for

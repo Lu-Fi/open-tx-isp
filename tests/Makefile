@@ -3561,6 +3561,18 @@ ORACLES += t40_notify_539_oracle
 t40_notify_539_oracle:
 	sh ./t40_notify_539_oracle.sh
 
+# openimp #539 / #1780: T40 tisp_bcsh_ct_interpolation readable rewrite equals the vendor (Unicorn)
+ORACLES += t40_bcsh_ct_interp_539_oracle
+.PHONY: t40_bcsh_ct_interp_539_oracle
+t40_bcsh_ct_interp_539_oracle:
+	sh ./t40_bcsh_ct_interp_539_oracle.sh
+
+# openimp #539 / #1782: T40 Tzn_Msca_Shd_osd readable rewrite equals the vendor, busy path unlocks (Unicorn)
+ORACLES += t40_shd_osd_539_oracle
+.PHONY: t40_shd_osd_539_oracle
+t40_shd_osd_539_oracle:
+	sh ./t40_shd_osd_539_oracle.sh
+
 t21_subsec_check:
 	sh ./t21_subsec_check.sh
 	sh ./t21_subsec_check.sh --mutate
