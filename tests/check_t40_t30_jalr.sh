@@ -3,7 +3,8 @@
 # The lifter turned some OEM `jalr` sites into a one-argument isp_printf(a0): print tails lost their format and
 # arguments, and two real indirect calls became prints (stock vendor-tx-isp-t40.ko md5 e64d88e9):
 # 1. T40 + T30 compiled code: every isp_printf call passes a level constant first, except the repaired OEM print
-#    tails marked "#1131: OEM ... print tail" and the uncompiled lifted copy t40_ae_sensor_inform_unlocked;
+#    tails marked "#1131: OEM ... print tail" (#1750: t40_ae_sensor_inform_unlocked was exempt as "uncompiled", but
+#    it is compiled and live; its one-argument isp_printf(a0) is repaired and the exemption is gone);
 # 2. T40 ispcore_core_ops_init 0x190 (OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore(s7, flags), #1529) has no print;
 # 3. T40 tx_isp_vic_start 0xb1c returns s1 (OEM 0x3068 move v0,s1), not the print result;
 # 4. T30 frame_channel_unlocked_ioctl 0x4fc path calls memcpy (OEM 0x144 jalr v0 = memcpy), not isp_printf.
@@ -17,7 +18,7 @@ f40=$root/driver/t40/tx_isp_t40_recovered.c; f30=$root/driver/t30/tx_isp_t30_rec
 run() { # $1 t40 file, $2 t30 file
 	python3 - "$1" "$2" <<'PYEOF'
 import re,sys,bisect
-UNCOMPILED={'t40_ae_sensor_inform_unlocked'}
+UNCOMPILED=set()  # #1750: no exemption left
 # Print tails with a level constant but no format (one-argument isp_printf(N)), stock args listed in
 # openimp #1138; the count per function may only shrink.
 KNOWN={}  # #1138: the 19 T40 print tails pass the stock format + arguments
