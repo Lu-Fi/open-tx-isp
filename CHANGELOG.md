@@ -685,6 +685,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   integration_time, integration_time_short and again_short; the ioctl returns 0. Offsets pinned with BUILD_BUG_ON.
   Proof: `check_t31_wdr_switch_1783` (host call-trace test vs the stock sequence, 5 mutants caught).
 
+## 2026-12-22: tests: T31 getter / wrapper binary oracle (openimp #539)
+- New block `tests/t31_binoracle/getw`: BCSH getters (`tisp_bcsh_g_brightness/contrast/saturation/hue`,
+  `tisp_bcsh_get_attr`) and seven thin AWB / BCSH wrappers vs the stock ko: 24000 cases, 0 mismatches, 10/10 mutants dead.
+- `tools/ko_emu/specgen_alias.tsv`: `bcsh_attr_blob` is the stock `.bss` `bcsh_ctrl` (the old `awb_array_r+292`
+  lost the 0x10000 part of the address and gave a false DEVIATION). No driver change.
+
 ## 2026-12-22: merge-oracle DEVIATIONs of proof 4 sorted out: one T31 lift bug, five harness gaps (openimp #1788, #1791)
 - T31 `tisp_awb_set_cluster_awb_params` (lift bug, #1791): the stock (0x19670) takes the 0x28-byte AWB cluster attribute by value and stores `_awb_cluster = { w0, w3..w9, w1, w2 }` (word 8 = ToleranceEn, word 9 = its hold threshold); the lift took a pointer plus two extra "ext" words and stored w0..w9 in order, so after `IMP_ISP_Tuning_SetAwbClust` the AWB frame code read the cluster words 1..9 from the wrong attribute fields. Now by value with the stock order (`tisp_s_awb_cluster` too, 0x63a80), get is the inverse (0x196c8). Guard `t31_awb_cluster_1791_check`; oracle hand specs `tools/ko_emu/hand_t31/` (set/get: 300 cases, 0 mismatches against `tx-isp-t31.ko` 86b9235f). Host-tested only.
 - Harness gaps (no driver change): the auto specs of T30 `ncu_pad_event_handle` (int64 prototype: compared the stale `$v1`; random unaligned pad pointer), T30 `mscaler_frame_channel_streamoff.isra.0` (stock leaves a stale `$v0` = 4, both callers drop it), T40 `tx_isp_vin_init` (stale `$v1`; random pointers into the module images) and T40 `ispvic_frame_get_raw` (random request pointer inside the module images, `mips_dma_map_ops` import) now use hand state specs under `tools/ko_emu/hand_t30/` and `hand_t40/` (T30 ones = the proven `tests/bigI_t30_*` shapes): all PROVEN / 0 mismatches. T31 `tiziano_ae_params_refresh`: the zone spacing now divides the sensor size by 2 signed like the stock (0x52e50 / 0x52e9c `div`, then `divu`); its oracle row also needs the GBANK `tparams+0x111c0` bank of the oracle-tools branch (#539) and the bank zone-count values of claude/1788-gbank-vals (PROVEN there, 300 cases).
