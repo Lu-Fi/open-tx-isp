@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 AE=../driver/t23/tx_isp_t23_ae_oem.inc
 LD=../driver/t23/tx_isp_t23_adr_oem.inc
 FNS="tisp_ae_target tisp_set_ae0_ag tisp_ae_g_scene_luma tiziano_deflicker_expt fix_point_mult2 tiziano_ae_para_addr
-     fix_point_div_64 fix_point_div_64:ld tisp_adr_param_array_get tisp_adr_param_array_set tisp_defog_param_array_get
+     fix_point_mult2_64 fix_point_div_64 fix_point_div_64:ld tisp_adr_param_array_get tisp_adr_param_array_set tisp_defog_param_array_get
      tisp_defog_param_array_set tiziano_adr_gamma_refresh tisp_s_defog_str_internal defog_wei_interpcot"
 layer_of() { case $1 in *:ld|*_param_array_[gs]et|tiziano_adr_gamma_refresh|tisp_s_defog_str_internal|defog_wei_interpcot) echo ld;; *) echo ae;; esac; }
 src_of() { [ "$(layer_of "$1")" = ld ] && echo $LD || echo $AE; }
@@ -21,7 +21,7 @@ check() {	# check SRC FN[:ld]
 	python3 - "$1" "$T" "$fn" "$layer" <<'PY'
 import re, sys
 s = open(sys.argv[1]).read(); T = sys.argv[2]; fn = sys.argv[3]; ld = sys.argv[4] == "ld"
-pure = fn in ("fix_point_mult2", "fix_point_div_64")		# no object is read or written
+pure = fn in ("fix_point_mult2", "fix_point_mult2_64", "fix_point_div_64")		# no object is read or written
 obj = [(0, 0x2c120, "blob_data_2c120", 28064), (1, 0x10a30, "blob_bss_10a30", 19216)] if ld else []
 for m in re.finditer(r'\{ 0x(1[49][0-9a-f]{6})u, (\d+)u, [^\n]*?&oem_(\w+) \+ 0', "" if ld else s):
     va = int(m.group(1), 16); obj.append((va >= 0x19000000, va & 0xffffff, m.group(3), int(m.group(2))))
@@ -42,7 +42,7 @@ def cut(start, name):		# from the start text to the end of the function
 START = {'tisp_ae_target': '/* EV nodes of the AE target curve', 'tisp_set_ae0_ag': '/*\n * tisp_set_ae0_ag gets the argument block',
          'tisp_ae_g_scene_luma': '/* scene luma history: 15 words', 'tiziano_deflicker_expt': '#define T23_AE_DFK_MAX_NODES',
          'fix_point_mult2': '/*\n * OEM fix_point_mult2 (vendor', 'tiziano_ae_para_addr': '/* IspAeStatic: byte offsets of the per-zone',
-         'fix_point_div_64': '/*\n * OEM fix_point_div_64 (vendor', 'tiziano_adr_gamma_refresh': '#define T23_ADR_GAMMA_NODES',
+         'fix_point_div_64': '/*\n * OEM fix_point_div_64 (vendor', 'fix_point_mult2_64': '/*\n * OEM fix_point_mult2_64 (vendor', 'tiziano_adr_gamma_refresh': '#define T23_ADR_GAMMA_NODES',
          'tisp_s_defog_str_internal': '#define T23_DEFOG_TRSY_WORDS', 'defog_wei_interpcot': '#define T23_DEFOG_WEI_LEVELS'}
 dep = ""
 if pure:
@@ -61,7 +61,7 @@ else:			# the driver's helpers the functions call (lifted, self-contained)
 open(T + "/t23_oem_fn_dep.inc", "w").write(dep)
 open(T + "/t23_oem_fn.inc", "w").write(text)
 PY
-	case $fn in tisp_ae_target|*_param_array_[gs]et|tiziano_adr_gamma_refresh|tisp_s_defog_str_internal) r=1;; fix_point_mult2|fix_point_div_64) r=2;; *) r=0;; esac
+	case $fn in tisp_ae_target|*_param_array_[gs]et|tiziano_adr_gamma_refresh|tisp_s_defog_str_internal) r=1;; fix_point_mult2|fix_point_mult2_64|fix_point_div_64) r=2;; *) r=0;; esac
 	[ $layer = ld ] && r="$r -DLAYER_LD"
 	gcc -O1 -w -I"$T" -DFN=$fn -DFN_$fn -DFN_RES=$r -o "$T/h" t23_oem_fn_host.c -lz
 	"$T/h" "$(wc -l < t23_oem_${fn}_vendor.crc)" > "$T/got.txt"

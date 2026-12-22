@@ -38,7 +38,7 @@ static void pn(uint32_t w)	/* a word: pointer into an object / heap buffer -> na
 		if (w - (uint32_t)HEAP(i) < heap_len[i]) { P("pheap%u+%x", i, w - (uint32_t)HEAP(i)); return; }
 	P("%x", w);
 }
-#if defined(FN_fix_point_mult2) || defined(FN_fix_point_div_64)
+#if defined(FN_fix_point_mult2) || defined(FN_fix_point_mult2_64) || defined(FN_fix_point_div_64)
 #define FN_PURE		/* no object is read or written: none exists */
 #endif
 static uint64_t div64_u64(uint64_t a, uint64_t b) { return b ? a / b : 0; }	/* the oracle's kernel stand-in */
@@ -189,9 +189,13 @@ static void state(int n)	/* = oracle state(); works on the live objects, the inp
 	heap_len[0] = 4 * 124; heap_len[1] = 4; nheap = 2;
 	arg[2] = 1 + nx() % 4000; arg[3] = rnd();
 	stk[4] = (uint32_t)HEAP(0); stk[5] = (uint32_t)HEAP(1);
-#elif defined(FN_fix_point_mult2)
+#elif defined(FN_fix_point_mult2) || defined(FN_fix_point_mult2_64)
 	{
+#ifdef FN_fix_point_mult2
 		uint32_t q = nx() % 64, v[4];
+#else
+		uint32_t q = 1 + nx() % 63, v[4];	/* never 0: the vendor code would shift by 64 */
+#endif
 
 		for (i = 0; i < 4; i++) v[i] = rnd();
 		for (i = 0; i < 4; i++) {
