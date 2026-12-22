@@ -72,6 +72,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   register set (found with nm: both symbols at one address). With the table gone it has its old instruction count.
   `LD_dispatch` (+4 instructions) is block placement only: 55 compare-and-call cases in the same order, 52 run the
   identical instructions after a match, 3 differ in the delay-slot filler (`nop` / dead `lui v1` / `lw ra` reload).
+## 2026-12-22: T21 apical_isp_core_ops_g_ctrl in readable C (openimp #539)
+
+- `L_apical_isp_core_ops_g_ctrl` (the getter half of the tuning ioctl, vendor `tx-isp-t21.ko` 0x4f8c) was a 567-line
+  instruction-level lift; it is now a table of the eleven tuning-state words, a list of the accepted no-op ids and
+  one `switch` (about 150 lines). Oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t21_g_ctrl.py` (every id of
+  the stock decision tree, its neighbours and unknown ids; all callees trapped; return value, call log and heap
+  compared) 10500 cases / 0 mismatches, 24 of 24 callees reached, 33 source mutants killed (a 34th is equivalent: the mask of the zero-initialised AE luma word). Layout-pinned normalised compare: only this function differs.
+- Vendor-equal again (part of openimp #1677): the five failure messages of the stock getter (`Get Control failed`, three `set control failed`,
+  `Failed to kmalloc ae_hist`) are printed; the lift had dropped every `isp_printf` call of this function.
+- New oracle target `t21_g_ctrl_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
