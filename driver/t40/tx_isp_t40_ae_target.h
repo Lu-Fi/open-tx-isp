@@ -271,14 +271,14 @@ static inline void t40_aet_band_params(const struct t40_aet_bank *p, unsigned in
 }
 
 /*
- * OEM tisp_ae_long_weight_mean2 (metered luma, *param_5): per zone the three band sums s0 (dark), s1, s2 (bright),
- * the dark / bright pixel counts c0 / c2 and the zone area (row height x column width), zone weight w.
- * luma = sum(w * (s0 + s1 + s2) + (p3 - 1) * s0 / p10 + (p4 - 1) * s2 / p10) /
- *        sum(w * area + (p3 - 1) * c0 / p10 + (p4 - 1) * c2 / p10), 32-bit terms, 64-bit sums, 0 -> 1.
+ * OEM tisp_ae_long_weight_mean2 (metered luma, *param_5): per zone the three band sums (dark, mid, bright),
+ * the dark / bright pixel counts and the zone area (row height x column width), zone weight w.
+ * luma = sum(w * (dark + mid + bright) + (p3 - 1) * dark / p10 + (p4 - 1) * bright / p10) /
+ *        sum(w * area + (p3 - 1) * cnt_dark / p10 + (p4 - 1) * cnt_bright / p10), 32-bit terms, 64-bit sums, 0 -> 1.
  * Arrays have the OEM 15-word row stride.
  */
-static inline uint32_t t40_aet_wmean_b(const uint32_t *s0, const uint32_t *s1, const uint32_t *s2,
-				       const uint32_t *c0, const uint32_t *c2, const uint16_t *rowh, const uint16_t *colw,
+static inline uint32_t t40_aet_wmean_b(const uint32_t *sum_dark, const uint32_t *sum_mid, const uint32_t *sum_bright,
+				       const uint32_t *cnt_dark, const uint32_t *cnt_bright, const uint16_t *rowh, const uint16_t *colw,
 				       uint32_t rows, uint32_t cols, const uint8_t *w, uint32_t p3, uint32_t p4, uint32_t p10,
 				       uint32_t *band)
 {
@@ -297,15 +297,15 @@ static inline uint32_t t40_aet_wmean_b(const uint32_t *s0, const uint32_t *s1, c
 			uint32_t z = r * T40_AET_ZN + c;
 			uint32_t area = (uint32_t)rowh[r] * colw[c];
 			uint32_t wt = w[z];
-			uint32_t hi = (p4 - 1U) * c2[z] / p10 + wt * c2[z];
-			uint32_t lo = (p3 - 1U) * c0[z] / p10 + wt * c0[z];
+			uint32_t hi = (p4 - 1U) * cnt_bright[z] / p10 + wt * cnt_bright[z];
+			uint32_t lo = (p3 - 1U) * cnt_dark[z] / p10 + wt * cnt_dark[z];
 
-			den += (uint32_t)(wt * (area - (c0[z] + c2[z])) + hi + lo);
-			d32 += wt * (area - (c0[z] + c2[z])) + hi + lo;
+			den += (uint32_t)(wt * (area - (cnt_dark[z] + cnt_bright[z])) + hi + lo);
+			d32 += wt * (area - (cnt_dark[z] + cnt_bright[z])) + hi + lo;
 			sh += hi;
 			sl += lo;
-			num += (uint32_t)(wt * s0[z] + (s1[z] + s2[z]) * wt + (p3 - 1U) * s0[z] / p10 +
-					  (p4 - 1U) * s2[z] / p10);
+			num += (uint32_t)(wt * sum_dark[z] + (sum_mid[z] + sum_bright[z]) * wt + (p3 - 1U) * sum_dark[z] / p10 +
+					  (p4 - 1U) * sum_bright[z] / p10);
 		}
 	/*
 	 * #412: the OEM also returns the weighted share of the bright / dark band pixels (*param_6 [0] / [1], Q10,
@@ -497,7 +497,7 @@ static inline uint32_t t40_aet_tune2(const struct t40_aet_bank *p, const uint32_
 {
 	const uint32_t q = T40_AET_Q, q2 = 2U * T40_AET_Q, one = 1U << T40_AET_Q;
 	const uint64_t one2 = (uint64_t)one << q, one3 = (uint64_t)one << q2;
-	uint32_t t0, ratio, aim, t2, e, d, w0 = p->spd[0], w1 = p->spd[1], s, r, k, f4;
+	uint32_t tgt_now, ratio, aim, tgt_aim, e, d, w0 = p->spd[0], w1 = p->spd[1], s, r, k, f4;
 	int smooth;
 	uint64_t f, m, R, eq;
 
@@ -538,8 +538,8 @@ static inline uint32_t t40_aet_tune2(const struct t40_aet_bank *p, const uint32_
 	}
 	if (!luma)
 		luma = 1;
-	t0 = st->refresh == 1U ? t40_ae_long_target(ev, evl, tgl, q) & 0xffffU : st->tgt;
-	ratio = t40_aet_div32(q, t0 << q, luma << q);
+	tgt_now = st->refresh == 1U ? t40_ae_long_target(ev, evl, tgl, q) & 0xffffU : st->tgt;
+	ratio = t40_aet_div32(q, tgt_now << q, luma << q);
 	aim = t40_aet_mul32(q, ev, ratio);
 	r = st->stable == 1U ? ev : 0U;	/* OEM: a stable word other than 0 / 1 allocates EV 0 (l.333-337) */
 	if (st->stable == 1U) {
@@ -553,18 +553,18 @@ static inline uint32_t t40_aet_tune2(const struct t40_aet_bank *p, const uint32_
 		f4 = st->stable;
 	}
 	if (f4 == 0) {
-		if (t0 - p->stab[2] <= luma && luma <= p->stab[3] + t0) {
+		if (tgt_now - p->stab[2] <= luma && luma <= p->stab[3] + tgt_now) {
 			st->stable = 1;
-			st->tgt = t0;
+			st->tgt = tgt_now;
 			f4 = 1;
 			r = ev;
 			if (st->refresh_t != 1U)
 				goto out;
 		}
 		st->refresh_t = 0;
-		t2 = t40_ae_long_target(aim, evl, tgl, q);
-		st->tgt = t2 & 0xffffU;
-		d = luma < t2 ? t2 - luma : luma - t2;
+		tgt_aim = t40_ae_long_target(aim, evl, tgl, q);
+		st->tgt = tgt_aim & 0xffffU;
+		d = luma < tgt_aim ? tgt_aim - luma : luma - tgt_aim;
 		e = t40_aet_div32(q, d << q, luma << q);
 		s = p->af[0] == 0 ? p->mp48[7] : p->af[0] == 1U ? p->mp48[8] : 0;
 		if (s && band) {	/* tisp_ae_long_tune: coefficients + s x share^2 / 128 */
@@ -580,7 +580,7 @@ static inline uint32_t t40_aet_tune2(const struct t40_aet_bank *p, const uint32_
 			w1 = (w1 + t40_aet_div32(q, t40_aet_mul32(q, t40_aet_mul32(q, su << q, b), b), 128U << q)) & 0xffffU;
 		}
 		eq = (uint64_t)e << q;
-		if (luma >= t2) {
+		if (luma >= tgt_aim) {
 			uint64_t fl = ((uint64_t)0x400U << q) - ((uint64_t)1U << (q + 9U)), w0q = (uint64_t)w0 << q;
 
 			if (0U - (uint32_t)p->spd[4] < 0U - e)

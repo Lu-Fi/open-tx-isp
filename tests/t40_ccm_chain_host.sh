@@ -21,9 +21,9 @@ PY
 	"$HERE/t40_ccm/build_emu.sh" "$CC" $W/m.o $W/d || { echo "t40_ccm_chain_host: FAIL mutation build"; exit 1; }
 	python3 "$HERE/../tools/ko_emu/diff_ccm_chain.py" "$KO" $W/m.o --n ${NMUT:-500} > /dev/null && { echo "t40_ccm_chain_host: FAIL mutation not detected: $1 => $2"; exit 1; }
 }
-mut 'a2m < c)' 'a2m <= c)'
-mut 'a1 < c)' 'a1 <= c)'
-mut 'a0 < c)' 'a0 <= c)'
+mut 'hi_dn < c)' 'hi_dn <= c)'
+mut 'mid_up < c)' 'mid_up <= c)'
+mut 'lo_up < c)' 'lo_up <= c)'
 mut 'lz == 0 : z == 2' 'lz == 1 : z == 2'
 mut '>> 8) + 19595U' '>> 9) + 19595U'
 mut '(int32_t)32 / (int32_t)d' '(int32_t)33 / (int32_t)d'

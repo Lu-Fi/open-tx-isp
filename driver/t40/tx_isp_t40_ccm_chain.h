@@ -113,16 +113,16 @@ static void t40_ccm_ct_interpolation(uintptr_t ctx)
 	uint16_t *zone = (uint16_t *)(uintptr_t)CCM_U32(ctx + 36), *last = (uint16_t *)(uintptr_t)CCM_U32(ctx + 40);
 	uint32_t d = CCM_U16(CCM_U32(ctx + 32));
 	uint32_t c = CCM_U16(CCM_U32(ctx + 24));
-	uint32_t a0 = CCM_U16(anchors) + d, a1 = CCM_U16(anchors + 2) + d, a1m = CCM_U16(anchors + 2) - d, a2m = CCM_U16(anchors + 4) - d;
+	uint32_t lo_up = CCM_U16(anchors) + d, mid_up = CCM_U16(anchors + 2) + d, mid_dn = CCM_U16(anchors + 2) - d, hi_dn = CCM_U16(anchors + 4) - d;
 	uint32_t z, lz;
 
-	if (a2m < c)
+	if (hi_dn < c)
 		z = 0;
-	else if (a1 < c)
+	else if (mid_up < c)
 		z = 1;
-	else if (a1m < c)
+	else if (mid_dn < c)
 		z = 2;
-	else if (a0 < c)
+	else if (lo_up < c)
 		z = 3;
 	else
 		z = 4;
@@ -135,10 +135,10 @@ static void t40_ccm_ct_interpolation(uintptr_t ctx)
 	*last = (uint16_t)z;
 	switch (z) {
 	case 1:
-		t40_ccm_blend(dst, m1, m2, t40_ccm_absdiff(c, a1), t40_ccm_absdiff(a1, a2m), a1 == a2m);
+		t40_ccm_blend(dst, m1, m2, t40_ccm_absdiff(c, mid_up), t40_ccm_absdiff(mid_up, hi_dn), mid_up == hi_dn);
 		break;
 	case 3:
-		t40_ccm_blend(dst, m0, m1, t40_ccm_absdiff(c, a0), t40_ccm_absdiff(a0, a1m), a0 == a1m);
+		t40_ccm_blend(dst, m0, m1, t40_ccm_absdiff(c, lo_up), t40_ccm_absdiff(lo_up, mid_dn), lo_up == mid_dn);
 		break;
 	case 2:
 		memcpy((void *)dst, (const void *)m1, 36);
