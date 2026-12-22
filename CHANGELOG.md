@@ -602,6 +602,13 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 isp_mbus_to_bayer rejects 0x520c..0x5213 like stock (openimp #1668)
+
+- The quartet table of `isp_mbus_to_bayer` (stock tx-isp-t41.ko 0x70704) covered 0x5200..0x5213 and answered depth
+  3 / 4 for 0x520c..0x5213; stock knows 8 / 10 / 12 bit only (0x5200..0x520b) and returns -1 with its two messages
+  (lines 819 / 937) for those codes. No T41 sensor driver uses them (sdk-sensors: 8 / 10 / 12 bit only).
+  `t4x_delift_539d_oracle` now compares 0x4f00..0x54ff without the skip range (old code: 8 mismatches).
+
 ## 2026-12-23: T41 AE fixed-point divide with a zero divisor like the vendor on the XBurst2 (openimp #1860, #1501)
 
 - `t41ae_fix_div_32_at` (stock `fix_point_div_32`, 0x174e0) returned `1 << (pos - 1)` for a zero divisor. The stock
