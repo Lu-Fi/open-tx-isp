@@ -55,6 +55,104 @@ static uint64_t LA_fix_point_div(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
 	P("cdiv(%x,%x:%x,%x:%x);", a0, a2, a3, f[4], f[5]);
 	return (uint32_t)(d ? n / d : 0);
 }
+#if defined(FN_tiziano_ae_init) || defined(FN_tisp_ae0_process_impl)
+/* whole-function rules "init" / "proc" of the oracle: every callee is a logged stand-in, the STIR words change after each */
+#include <stdarg.h>
+static const char oem_str_4894[] = "%s:%d Kmalloc error!!!\n";
+static const char oem_str_48ac[] = "sorry,set integration time 0 failed!\n";
+static uint32_t ncall;
+#define OW(o, i) ((uint32_t *)(void *)(o) + (i))
+struct stirf { uint32_t *w; int kind; uint32_t mod; };	/* kind 0 flip, 1 step3, 2 mod9 */
+static void stir(void)
+{
+#ifdef FN_tiziano_ae_init
+	uint32_t *const sw[] = { OW(oem__exp_parameter, 10), OW(oem__ae_result, 0), OW(oem__ae_result, 1), OW(oem__ae_result, 2),
+		OW(oem__ae_result, 3), OW(oem__ae_result, 4), OW(oem__ae_result, 5), OW(oem__AePointPos, 0), OW(oem_sensor_info, 12),
+		OW(oem_sensor_info, 18), OW(oem__flicker_t, 0), OW(oem_ae_comp_param, 2), OW(oem_IspAe0WmeanParam, 9),
+		OW(oem_IspAe1WmeanParam, 9), OW(oem_tisp_ae_ctrls, 11) };
+	const struct stirf sf[] = { { OW(oem_ta_custom_en, 0), 0, 5 }, { OW(oem_IspAeFlag, 8), 1, 7 } };
+#else
+	uint32_t *const sw[] = { OW(oem__ae_reg, 0), OW(oem__ae_reg, 1), OW(oem__ae_reg, 2), OW(oem__AePointPos, 0),
+		OW(oem_ae_ev_init_strict, 0), OW(oem_IspAeTuneParam, 0), OW(oem_IspAe0WmeanParam, 0), OW(oem_IspAeExp, 3) };
+	const struct stirf sf[] = { { OW(oem_ta_custom_en, 0), 0, 5 }, { OW(oem_IspAeFlag, 8), 1, 7 }, { OW(oem_IspAeFlag, 9), 0, 3 },
+		{ OW(oem_frame_cunt, 0), 0, 4 }, { OW(oem_tisp_ae_ctrls, 0), 0, 6 }, { OW(oem_EffectFrame, 0), 2, 3 } };
+#endif
+	uint32_t c = ++ncall, r0 = *sw[1], h = (r0 ^ r0 >> 9) + c, i, f;
+
+	for (i = 0; i < ARRAY_SIZE(sw); i++) *sw[i] ^= (0x10101 * c) & 0xfffffff;
+	for (i = 0; i < ARRAY_SIZE(sf); i++) {
+		f = *sf[i].w;
+		if (h % sf[i].mod) continue;
+		if (sf[i].kind == 0) *sf[i].w = f ^ 1;
+		else if (sf[i].kind == 1 && f < 3) *sf[i].w = (f + 1) % 3;
+		else if (sf[i].kind == 2 && f < 9) *sf[i].w = (f + c) % 9;
+	}
+}
+static int isp_printf(uint32_t level, const char *fmt, ...)
+{
+	size_t n = strlen(fmt);
+
+	while (n && (fmt[n - 1] == '\n' || fmt[n - 1] == ' ')) n--;
+	P("p%x:%.*s;", level, (int)n, fmt);
+	return 0;
+}
+static void *t23_aelift_kmalloc(uint32_t size) { return (void *)HEAP; }
+static uint32_t safe(uint32_t w) { return (0xd3 >> (w >> 28)) & 1 ? w ^ 0x80000000u : w; }	/* as rnd(): no address */
+static uint64_t safe64(uint64_t q) { return safe((uint32_t)q) | (uint64_t)safe((uint32_t)(q >> 32)) << 32; }
+static void pstk(const uint32_t *f, int n)	/* stack words behind the four home words, as pointers */
+{
+	int i;
+
+	for (i = 0; i < n; i++) { P(","); pn(f[4 + i]); }
+}
+#define STANDIN_(name, res, stir_, ...) \
+static noinline uint64_t LA_##name(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp) \
+{ \
+	const uint32_t *f = (const uint32_t *)(uintptr_t)csp; \
+	uint64_t r_ = (res); \
+	(void)f; __VA_ARGS__; stir_; return r_; \
+}
+#define STANDIN(name, res, ...) STANDIN_(name, res, stir(), __VA_ARGS__)
+/* the real callee only computes: no stir (the oracle explains why) */
+#define STANDIN_PURE(name, res, ...) STANDIN_(name, res, (void)0, __VA_ARGS__)
+STANDIN(tisp_set_sensor_integration_time, (a0 & 7) == 3, P("cit(%x);", a0))
+STANDIN(system_reg_write_ae, 0, P("crw(%x,%x,%x);", a0, a1, a2))
+#ifdef FN_tiziano_ae_init
+STANDIN(tiziano_ae_params_refresh, 0, P("cpr();"))
+STANDIN(tiziano_ae_init_exp_th, 0, P("cth();"))
+STANDIN(tiziano_ae_para_addr, 0, P("cpa();"))
+STANDIN(tiziano_ae_set_hardware_param, 0, P("chw(%x,%x,%x);", a0, a1, a2))
+STANDIN(tisp_set_sensor_analog_gain, 0, P("cag(%x);", a0))
+STANDIN_PURE(fix_point_mult3_32, (uint32_t)(a1 ^ (a2 * 3) ^ (a3 << 5)), P("cm3(%x,%x,%x,%x);", a0, a1, a2, a3))
+STANDIN(tisp_set_sensor_integration_time_short, (a0 & 7) == 5, P("cits(%x);", a0))
+STANDIN(tisp_set_sensor_analog_gain_short, 0, P("cags(%x);", a0))
+STANDIN(tiziano_deflicker_expt, 0, P("cdf(%x,%x,%x,%x", a0, a1, a2, a3), pstk(f, 2), P(");"))
+#else
+STANDIN(Tiziano_ae0_fpga, 0, P("cfp(%x,%x,%x,%x", a0, a1, a2, a3), pstk(f, 53), P(");"))
+STANDIN(tisp_set_ae0_ag, 0, P("csa(%x,%x,%x,%x", a0, a1, a2, a3), pstk(f, 35), P(");"))
+STANDIN_PURE(fix_point_mult3_64, safe64((a2 | (uint64_t)a3 << 32) * 3 + f[4] + ((uint64_t)f[6] << 7)), P("cm6(%x,%x,%x", a0, a2, a3), pstk(f, 4), P(");"))
+STANDIN_PURE(fix_point_mult2_32, safe((a1 * 5) ^ a2), P("cm2(%x,%x,%x);", a0, a1, a2))
+STANDIN_PURE(tisp_log2_fixed_to_fixed, safe((a0 >> 3) ^ 0x1234), P("clg(%x,%x,%x);", a0, a1, a2))
+STANDIN(tisp_ae_g_scene_luma, 0, P("csl("), pn(a0), P(");"))
+static noinline uint64_t LA_JZ_Isp_Ae_Dg2reg(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp)
+{
+	uint32_t *out = (uint32_t *)(uintptr_t)a1, *unit = (uint32_t *)(uintptr_t)a3;
+
+	P("cd2(%x,%x)[%x,%x,%x,%x];", a0, a2, out[0], out[1], unit[0], unit[1]);
+	out[0] = safe(a2 ^ 0x5a5a0000 ^ a0); out[1] = safe(a2 * 7 + 1);
+	stir();
+	return 0;
+}
+static noinline uint32_t t23_aelift_event_push(uint32_t channel, uint32_t event)
+{
+	const uint32_t *w = (const uint32_t *)(uintptr_t)event;
+
+	P("cep(%x)[%x,%x,%x];", channel, w[2], w[4], w[5]);
+	stir();
+	return 0;
+}
+#endif
+#endif
 #include "t23_la_fn.inc"
 
 static uint32_t X;
@@ -109,6 +207,31 @@ static void state(int n)	/* = oracle state(); works on the live objects, the inp
 	if (n % 8 == 5) {
 		memset(heap0, 0, 0x800);
 		memset(W(oem_IspAeStatic) + 0x546, 0, 0x800);
+	}
+#elif defined(FN_tiziano_ae_init)
+	ncall = 0;
+	W(oem_ta_custom_en)[0] = flag();
+	i = rnd(); W(oem_IspAeFlag)[8] = (i = (uint32_t[]){ 0, 1, 2, i }[nx() % 4]);
+	W(oem_IspAeExp)[4] = n % 2 ? (uint32_t)(uintptr_t)oem_dg0_cache + 8 : (uint32_t)(uintptr_t)oem_ae_exp_th + 16;
+	heap_len[0] = 0x3580; nheap = 1;
+	for (i = 0; i < 0x3580 / 4; i++) heap0[i] = word();
+	arg[0] = rnd(); arg[1] = rnd(); arg[2] = rnd();
+#elif defined(FN_tisp_ae0_process_impl)
+	{
+		uint32_t N = nx() % 9, r;
+
+		ncall = 0;
+		W(oem__exp_parameter)[10] = N;
+		W(oem_ta_custom_en)[0] = nx() % 8 == 0 ? flag() : 0;
+		r = rnd(); W(oem_IspAeFlag)[8] = (uint32_t[]){ 0, 1, 2, r }[nx() % 4];
+		W(oem_IspAeFlag)[9] = flag();
+		r = word(); W(oem_frame_cunt)[0] = (uint32_t[]){ 0, 0, 1, r }[nx() % 4];
+		W(oem_tisp_ae_ctrls)[0] = nx() % 4 == 0 ? flag() : 0;
+		if (n % 3 == 0) W(oem_total_gain_old)[0] = W(oem_ad0_cache)[N] << 6;
+		if (n % 3 == 1 && N) W(oem_again_old)[0] = W(oem_ag0_cache)[N - 1] << 6;
+		heap_len[0] = 0x3580; nheap = 1;
+		for (i = 0; i < 0x3580 / 4; i++) heap0[i] = word();
+		W(oem_ae_show_info)[0] = (uint32_t)HEAP;
 	}
 #endif
 }
