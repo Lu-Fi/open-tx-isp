@@ -107,6 +107,14 @@ STUB(defog_wei_interpcot, 2, 2)
 #endif
 #include "t23_ld_fn_rodata.inc"	/* oem_rodata[], oemd_str_4680[] of the driver */
 #define oemd_rodata oem_rodata
+#define T23_ADR_D(va) ((uint32_t *)(void *)(oemd_blob_data_2c120 + ((va) - 0x2c120u)))
+#define T23_ADR_B(va) ((uint32_t *)(void *)(oemd_blob_bss_10a30 + ((va) - 0x10a30u)))
+#define oemd_adr_block_hist T23_ADR_B(0x12ed0u)
+#define oemd_adr_block_y T23_ADR_B(0x13290u)
+#define oemd_adr_hist T23_ADR_B(0x13350u)
+#define oemd_map_kneepoint_y T23_ADR_D(0x2ea28u)
+#define oemd_min_kneepoint_y T23_ADR_D(0x2ee48u)
+#define oemd_ctc_kneepoint_y T23_ADR_D(0x2ee74u)
 #include "t23_ld_fn.inc"
 
 static uint32_t X;
@@ -182,6 +190,9 @@ static void state(int n)	/* = oracle state() */
 		arg[1] = nx() % 300;
 	}
 	if (n % 4 != 3) ind[D(0x32dcc)] = nx() % 200;
+#elif defined(FN_tiziano_adr_get_data)
+	for (i = 0; i < 1024; i++) { a = word(); memcpy(heap + 4 * i, &a, 4); }	/* one statistics page */
+	arg[0] = (uint32_t)(uintptr_t)heap;
 #endif
 }
 #define CAT_(a, b) a##b
