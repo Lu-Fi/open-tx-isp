@@ -4467,3 +4467,11 @@ t23_delift_g_539_check:
 	sh ./t23_defog_soft_check.sh
 	sh ./t23_defog_soft_check.sh --mutate
 	sh ./check_t23_oemd_syms.sh
+
+# openimp #539: readable T23 Tiziano_adr_fpga (with subsection_up / subsection_light) against frozen vendor results
+# (host), every source mutant reported
+.PHONY: t23_adr_fpga_check
+CHECK_TARGETS += t23_adr_fpga_check
+t23_adr_fpga_check:
+	sh ./t23_adr_fpga_check.sh
+	sh ./t23_adr_fpga_check.sh --mutate
