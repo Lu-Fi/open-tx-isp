@@ -9,7 +9,7 @@ set -e
 cd "$(dirname "$0")"
 SRC=../driver/t23/tx_isp_t23_adr_oem.inc
 ROD=../driver/t23/tx_isp_t23_ae_oem.inc
-FNS="tiziano_adr_params_refresh tisp_s_adr_str_internal tiziano_defog_params_refresh tiziano_defog_algorithm"
+FNS="tiziano_adr_5x5_param tiziano_adr_params_refresh tisp_s_adr_str_internal tiziano_defog_params_refresh tiziano_defog_algorithm defog_3x3_5x5_params_init"
 T=$(mktemp -d); trap 'rm -rf $T' EXIT
 grep -m1 '^static const uint8_t oem_rodata\[' $ROD > $T/t23_ld_fn_rodata.inc
 grep -m1 '^static const char oemd_str_4680\[' $SRC >> $T/t23_ld_fn_rodata.inc
