@@ -20,7 +20,10 @@ for f in LA_fix_point_mult2_32 LA_fix_point_mult3_32 LA_fix_point_div_32 LA_tisp
 	echo "static uint64_t $f(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);" >> "$T/lifted.inc"
 done
 for f in LA_fix_point_mult2_32 LA_fix_point_mult3_32 LA_fix_point_div_32 LA_tisp_ae_tune; do
-	awk -v n="$f" 'index($0, "static noinline uint64_t " n "(uint32_t r_a0") == 1 { p = 1 } p { print } p && /^}/ { exit }' \
+	awk -v n="$f" 'index($0, "static noinline uint64_t " n "(uint32_t r_a0") == 1 { p = 1 }
+		$0 == "static noinline uint64_t" { h = 1; next }	# readable form: the name starts the next line
+		h && index($0, n "(uint32_t ") == 1 { printf "static noinline uint64_t "; p = 1 } { h = 0 }
+		p { print } p && /^}/ { exit }' \
 		"$INC" >> "$T/lifted.inc"
 done
 [ "$(grep -c '^static noinline uint64_t LA_' "$T/lifted.inc")" = 4 ] || { echo "FAIL: lifted functions not found in $INC"; exit 1; }

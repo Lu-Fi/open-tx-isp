@@ -55,6 +55,24 @@ static uint64_t LA_fix_point_div(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
 	P("cdiv(%x,%x:%x,%x:%x);", a0, a2, a3, f[4], f[5]);
 	return (uint32_t)(d ? n / d : 0);
 }
+static void t23_aelift_reg_write(uint32_t reg, uint32_t value) { P("r%x=%x;", reg, value); }
+/* module callees of one function: logged stand-ins, the same as the oracle's XSTUB */
+#define M2_BODY { P("cm2(%x,%x,%x);", a0, a1, a2); return (uint32_t)(a1 * 31 + a2 * 7 + a0) | (uint64_t)((a1 ^ a2) & 0xffff) << 32; }
+#define D32_BODY { P("cd32(%x,%x,%x);", a0, a1, a2); return (uint32_t)((a1 ^ (a2 >> 3)) + a0) | (uint64_t)(a2 & 0xff) << 32; }
+#if defined(FN_tisp_ae0_process)
+static uint64_t LA_tisp_ae0_ctrls_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp) { P("cctrls;"); return 0; }
+static uint64_t LA_tisp_ae0_process_impl(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp) { P("cimpl;"); return 0; }
+#elif defined(FN_fix_point_mult3_32)
+static uint64_t LA_fix_point_mult2_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp) M2_BODY
+#elif defined(FN_AePweightCalculate)
+static uint64_t LA_fix_point_mult2_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp) M2_BODY
+static uint64_t LA_fix_point_div_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp) D32_BODY
+static uint64_t LA_tisp_log2_fixed_to_fixed(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp)
+{
+	P("cl2(%x,%x,%x);", a0, a1, a2);
+	return (a0 >> 1) ^ a1;
+}
+#endif
 #include "t23_la_fn.inc"
 
 static uint32_t X;
@@ -82,7 +100,7 @@ static uint32_t flag(void)
 	return x & 2 ? 0 : rnd();
 }
 static uint32_t pick3(int n) { uint32_t r = rnd(); return n % 3 == 0 ? 0 : n % 3 == 1 ? 1 : r; }
-static uint32_t *img, *heap0, arg[3], stk;	/* img: every object's words, in objs[] order, at the object's offset */
+static uint32_t *img, *heap0, arg[4], stk;	/* img: every object's words, in objs[] order, at the object's offset */
 static uint64_t v0;
 #define W(o) ((uint32_t *)(void *)(o))
 static void state(int n)	/* = oracle state(); works on the live objects, the input copy is taken afterwards */
@@ -117,11 +135,50 @@ static void state(int n)	/* = oracle state(); works on the live objects, the inp
 	if (n % 4 == 0) {
 		arg[1] = (nx() % 16) << 28; arg[1] |= (nx() % 16) << 12; arg[1] |= rnd() & 0x0fff0fffu;
 	}
+#elif defined(FN_tisp_ae0_process)
+	W(oem_ta_custom_en)[0] = pick3(n);
+#elif defined(FN_system_reg_write_ae)
+	{
+		uint32_t r = rnd();
+
+		arg[0] = n % 6 == 0 ? 1 : n % 6 == 1 ? 2 : n % 6 == 2 ? 3 : n % 6 == 3 ? 0 : n % 6 == 4 ? 4 : r;
+	}
+	arg[1] = rnd(); arg[2] = rnd();
+#elif defined(FN_fix_point_mult2_32) || defined(FN_fix_point_mult3_32) || defined(FN_fix_point_div_32) || defined(FN_AePweightCalculate)
+#if defined(FN_fix_point_mult2_32) || defined(FN_fix_point_mult3_32)
+	arg[0] = n % 8 ? nx() % 32 : nx() % 64;
+#else
+	arg[0] = n % 8 ? nx() % 32 : 32 + nx() % 8;
+#endif
+	for (i = 1; i < 4; i++) {
+		if (n % 5) {
+			uint32_t a = rnd(), b = nx() & 0xffff, c = nx() & 0xff, d = word();
+
+			arg[i] = (n >> 3) % 4 == 0 ? a : (n >> 3) % 4 == 1 ? b : (n >> 3) % 4 == 2 ? c : d;
+		} else {
+			arg[i] = rnd();
+		}
+	}
+#if defined(FN_fix_point_div_32)
+	if (arg[2] == 0) arg[2] = 1;
+	if (n % 16 == 3) arg[1] = arg[2] * (nx() % 5);
+	if (n % 16 == 5) arg[1] = arg[2] >> 1 | arg[2] * (nx() % 3);
+#elif defined(FN_AePweightCalculate)
+	if (n % 16 == 7) arg[1] = 0;
+#endif
+#elif defined(FN_tisp_ae_g_luma)
+	heap_len[0] = 16; nheap = 1;
+	for (i = 0; i < 4; i++) heap0[i] = word();
+	arg[0] = (uint32_t)HEAP;
+	if (n % 8) { W(oem_sensor_info)[0] = 16 + nx() % 4000; W(oem_sensor_info)[1] = 16 + nx() % 3000; }
+	if (W(oem_sensor_info)[0] * W(oem_sensor_info)[1] + 3 < 7) { W(oem_sensor_info)[0] = 3 + nx() % 100; W(oem_sensor_info)[1] = 2; }
+	if (n % 4 == 1)
+		for (i = 0; i < 256; i++) W(oem_tisp_ae_hist)[i] = nx() % 0x2000;
 #endif
 }
 #define CAT_(a, b) a##b
 #define CAT(a, b) CAT_(a, b)
-static void run(void) { v0 = CAT(LA_, FN)(arg[0], arg[1], arg[2], 0, stk); }
+static void run(void) { v0 = CAT(LA_, FN)(arg[0], arg[1], arg[2], arg[3], stk); }
 int main(int argc, char **argv)
 {
 	static uint32_t in[0x10000], hin[0x4000];
@@ -138,7 +195,7 @@ int main(int argc, char **argv)
 	for (n = 0; n < nst; n++) {
 		for (k = 0; k < ARRAY_SIZE(objs); k++)
 			for (i = 0; i < (objs[k].size + 3) / 4; i++) img[objs[k].off / 4 + i] = word();
-		arg[0] = arg[1] = arg[2] = 0; nheap = 0; heap_len[0] = 0;
+		arg[0] = arg[1] = arg[2] = arg[3] = 0; nheap = 0; heap_len[0] = 0;
 		state(n);
 		memcpy(in, img, sizeof(in)); memcpy(hin, heap0, heap_len[0]);
 		tl = 0;
@@ -160,6 +217,9 @@ int main(int argc, char **argv)
 		v0 = 0;
 #endif
 		P("v%x", (uint32_t)v0);
+#ifdef FN_V1
+		P(":%x", (uint32_t)(v0 >> 32));
+#endif
 		if (argc > 2) printf("%s\n", tb); else printf("%08lx\n", crc32(0, (const unsigned char *)tb, tl));
 	}
 	return 0;

@@ -36,3 +36,16 @@ tisp_ae0_get_statistics	s/t23_ae_zone_field(zone, 63, 13)/t23_ae_zone_field(zone
 tisp_ae0_get_statistics	s/out\[5 \* T23_AE_ZONE_PLANE\] = t23_ae_zone_field(zone, 76, 13)/out[3 * T23_AE_ZONE_PLANE] = t23_ae_zone_field(zone, 76, 13)/
 tisp_ae0_get_statistics	s/t23_ae_zone_field(zone, 89, 21)/t23_ae_zone_field(zone, 88, 21)/
 tisp_ae0_get_statistics	s/out\[0\] = t23_ae_zone_field(zone, 0, 21)/out[0] = t23_ae_zone_field(zone, 0, 20)/
+tisp_ae0_process	s/if (\*T23_AE_WORDS(oem_ta_custom_en) == 0)/if (*T23_AE_WORDS(oem_ta_custom_en) != 1)/
+tisp_ae0_process	s/^	LA_tisp_ae0_process_impl(0, 0, 0, 0, sp);/	;/
+system_reg_write_ae	s/t23_aelift_reg_write(0xa800, 1)/t23_aelift_reg_write(0xa000, 1)/
+system_reg_write_ae	s/else if (unit == 3)/else if (unit == 4)/
+fix_point_mult2_32	s/x_frac \* y_int + x_int \* y_frac/x_frac * y_int + x_int * y_int/
+fix_point_mult2_32	s/0xffffffffu >> ((0u - q) & 31)/0xffffffffu >> ((1u - q) \& 31)/
+fix_point_mult3_32	s/LA_fix_point_mult2_32(q, x, y, 0, sp), z, 0, sp)/LA_fix_point_mult2_32(q, x, z, 0, sp), y, 0, sp)/
+fix_point_div_32	s/if (den < rem) {/if (den <= rem) {/
+fix_point_div_32	s/((q - 1 - i) & 31)/((q - i) \& 31)/
+tisp_ae_g_luma	s/(int32_t)(si\[1\] \* si\[0\]) \/ 4)/(int32_t)(si[1] * si[0]) \/ 2)/
+tisp_ae_g_luma	s/sum += i \* hist\[i\]/sum += hist[i]/
+AePweightCalculate	s/(bins \* total) << (q & 31), count_q/(bins * total) << (q \& 31), total/
+AePweightCalculate	s/return LA_fix_point_div_32(q, v, total << (q & 31), 0, sp);/return LA_fix_point_div_32(q, v, total, 0, sp);/

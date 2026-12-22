@@ -774,42 +774,24 @@ LA_tiziano_ae_dn_params_refresh(uint32_t flicker_hz, uint32_t fps,
 	return ((uint64_t)result_high << 32);
 }
 
-static noinline uint64_t LA_tisp_ae0_process(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_ae0_process (vendor tx-isp-t23.ko 0x4b008, 116 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact).  One AE round: take over the AE controls unless a custom AE algorithm is on
+ * (ta_custom_en != 0), then run the AE.  The stock code ends with complete(&ae_algo_comp) while ta_custom_en == 1;
+ * here the caller does that (t23_aelift_work_fn).
+ */
+static noinline uint64_t
+LA_tisp_ae0_process(uint32_t unused0, uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t unused_csp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x19020000u);
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)-3472));
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	{ int c_ = (r_v1 != 0u);
-	r_s0 = (uint32_t)(r_v0 | 0u);
-	if (c_) goto L_4b034; }
-	r_v0 = (uint32_t)(0x2040000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)32592));
-	{ uint64_t q_ = LA_tisp_ae0_ctrls_update(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-L_4b034:
-	r_v0 = (uint32_t)(0x2050000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-22156));
-	{ uint64_t q_ = LA_tisp_ae0_process_impl(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s0 + (uint32_t)-3472));
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	{ int c_ = (r_v1 != r_v0);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	if (c_) goto L_4b06c; }
-	r_a0 = (uint32_t)(0x19000000u);
-	r_v0 = (uint32_t)(0x2010000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-22748));
-	r_a0 = (uint32_t)(LIFT_XLATE(r_a0 + (uint32_t)1184));
-	r_v0 = 0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-L_4b06c:
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t frame[6] __aligned(8);	/* o32 frame of this function: the callees' caller frame */
+	const uint32_t sp = (uint32_t)(uintptr_t)frame;
+
+	(void)unused0; (void)unused1; (void)unused2; (void)unused3; (void)unused_csp;
+
+	if (*T23_AE_WORDS(oem_ta_custom_en) == 0)
+		LA_tisp_ae0_ctrls_update(0, 0, 0, 0, sp);
+	LA_tisp_ae0_process_impl(0, 0, 0, 0, sp);
+	return 0;
 }
 
 /* Stock addresses resolved through lift_xlate() by the AE0 statistics interrupt. */
@@ -1591,72 +1573,39 @@ static noinline uint64_t LA_tisp_set_sensor_analog_gain(uint32_t p0, uint32_t p1
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static noinline uint64_t LA_system_reg_write_ae(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM system_reg_write_ae (vendor tx-isp-t23.ko 0x48ee8, 140 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact).  A register write of AE unit 1 / 2 / 3: first 1 goes to the unit's register
+ * 0xa000 / 0xa800 / 0x1070, then the value to the register.  Any other unit: the register write alone.
+ */
+static noinline uint64_t
+LA_system_reg_write_ae(uint32_t unit, uint32_t reg, uint32_t value, uint32_t unused3, uint32_t unused_csp)
 {
-	uint32_t frame[8] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	r_s0 = (uint32_t)(0x2070000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	r_s1 = (uint32_t)(r_a1 | 0u);
-	r_s2 = (uint32_t)(r_a2 | 0u);
-	{ int c_ = (r_a0 != r_v0);
-	r_s0 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)-22904));
-	if (c_) goto L_48f20; }
-	r_a1 = (uint32_t)(0u + (uint32_t)1);
-	r_a0 = (uint32_t)(0u | 0xa000);
-	goto L_48f48;
-L_48f20:
-	r_v0 = (uint32_t)(0u + (uint32_t)2);
-	{ int c_ = (r_a0 != r_v0);
-	r_v0 = (uint32_t)(0u + (uint32_t)3);
-	if (c_) goto L_48f38; }
-	r_a1 = (uint32_t)(0u + (uint32_t)1);
-	r_a0 = (uint32_t)(0u | 0xa800);
-	goto L_48f48;
-L_48f38:
-	{ int c_ = (r_a0 != r_v0);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	if (c_) goto L_48f54; }
-	r_a1 = (uint32_t)(0u + (uint32_t)1);
-	r_a0 = (uint32_t)(0u + (uint32_t)4208);
-L_48f48:
-	{ uint64_t q_ = LA_dispatch(r_s0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-L_48f54:
-	r_a1 = (uint32_t)(r_s2 | 0u);
-	r_a0 = (uint32_t)(r_s1 | 0u);
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_t9 = (uint32_t)(r_s0 | 0u);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	{ uint64_t q_ = LA_dispatch(r_t9, r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	(void)unused3; (void)unused_csp;
+
+	if (unit == 1)
+		t23_aelift_reg_write(0xa000, 1);
+	else if (unit == 2)
+		t23_aelift_reg_write(0xa800, 1);
+	else if (unit == 3)
+		t23_aelift_reg_write(0x1070, 1);
+	t23_aelift_reg_write(reg, value);
+	return 0;
 }
 
-static noinline uint64_t LA_fix_point_mult3_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM fix_point_mult3_32 (vendor tx-isp-t23.ko 0x13aa8, 44 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact): x * y * z in Q<q>, two fix_point_mult2_32 steps.
+ */
+static noinline uint64_t
+LA_fix_point_mult3_32(uint32_t q, uint32_t x, uint32_t y, uint32_t z, uint32_t unused_csp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_t9 = (uint32_t)(0x2010000u);
-	r_t9 = (uint32_t)(LIFT_XLATE(r_t9 + (uint32_t)14948));
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	r_t2 = (uint32_t)(r_a3 | 0u);
-	{ uint64_t q_ = LA_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_a2 = (uint32_t)(r_t2 | 0u);
-	r_a1 = (uint32_t)(r_v0 | 0u);
-	{ uint64_t q_ = LA_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t frame[6] __aligned(8);	/* o32 frame of this function: the callees' caller frame */
+	const uint32_t sp = (uint32_t)(uintptr_t)frame;
+
+	(void)unused_csp;
+
+	return LA_fix_point_mult2_32(q, (uint32_t)LA_fix_point_mult2_32(q, x, y, 0, sp), z, 0, sp);
 }
 
 /* Stock addresses resolved through lift_xlate() by the short IT setter. */
@@ -2930,83 +2879,56 @@ LA_tisp_math_exp2(uint32_t value, uint32_t input_precision,
 	return ((uint64_t)high << 32) | result;
 }
 
-static noinline uint64_t LA_fix_point_mult2_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM fix_point_mult2_32 (vendor tx-isp-t23.ko 0x13a64, 68 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact): x * y in Q<q>, 32-bit, from the integer and fraction parts of both factors
+ * (all sums wrap).  As stock: the shifts take q modulo 32, and with q % 32 == 0 the fraction mask is all ones
+ * (the result is then 4 * x * y).  High word: the fraction mask, as the vendor code leaves it in v1.
+ */
+static noinline uint64_t
+LA_fix_point_mult2_32(uint32_t q, uint32_t x, uint32_t y, uint32_t unused3, uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u - r_a0);
-	r_v1 = (uint32_t)(0u + (uint32_t)-1);
-	r_v1 = (uint32_t)(r_v1 >> (r_v0 & 31));
-	r_a3 = (uint32_t)(r_a1 >> (r_a0 & 31));
-	r_t0 = (uint32_t)(r_a2 >> (r_a0 & 31));
-	r_a1 = (uint32_t)(r_v1 & r_a1);
-	r_v0 = (uint32_t)(r_a3 * r_t0);
-	{ int64_t p = (int64_t)(int32_t)r_a1 * (int32_t)r_t0; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_a2 = (uint32_t)(r_v1 & r_a2);
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_a3 * (int32_t)r_a2; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_v0 = (uint32_t)(r_v0 << (r_a0 & 31));
-	r_a3 = (uint32_t)(r_lo);
-	r_a1 = (uint32_t)(r_a1 * r_a2);
-	r_v0 = (uint32_t)(r_a3 + r_v0);
-	r_a1 = (uint32_t)(r_a1 >> (r_a0 & 31));
-	r_v0 = (uint32_t)(r_v0 + r_a1);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const uint32_t frac_mask = 0xffffffffu >> ((0u - q) & 31);
+	const uint32_t x_int = x >> (q & 31), y_int = y >> (q & 31);
+	const uint32_t x_frac = x & frac_mask, y_frac = y & frac_mask;
+	const uint32_t prod = ((x_int * y_int) << (q & 31)) + x_frac * y_int + x_int * y_frac +
+			      ((x_frac * y_frac) >> (q & 31));
+
+	(void)unused3; (void)unused_csp;
+
+	return (uint64_t)frac_mask << 32 | prod;
 }
 
-static noinline uint64_t LA_fix_point_div_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM fix_point_div_32 (vendor tx-isp-t23.ko 0x13ad4, 152 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact): num / den in Q<q>.  The integer quotient, then q fraction bits by long division;
+ * a remainder that is exactly half the divisor ends the division early (that bit set, the rest 0).  Result: the
+ * quotient shifted up by q, ORed with the fraction bits; the high word is the high half of the shifted quotient.
+ * As stock, den == 0 is not checked (the vendor divu is undefined there; here the quotient is 0).
+ */
+static noinline uint64_t
+LA_fix_point_div_32(uint32_t q, uint32_t num, uint32_t den, uint32_t unused3, uint32_t unused_csp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	if (r_a2) { r_lo = r_a1 / r_a2; r_hi = r_a1 % r_a2; }
-	r_v1 = (uint32_t)(r_a0 | 0u);
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	r_s0 = (uint32_t)(0u | 0u);
-	r_a0 = (uint32_t)(r_lo);
-	r_v0 = (uint32_t)(r_a2 * r_a0);
-	r_a1 = (uint32_t)(r_a1 - r_v0);
-	r_v0 = (uint32_t)(0u | 0u);
-L_13afc:
-	if (r_v0 == r_v1) {
-	r_v0 = (uint32_t)(0xe0000000u);
-	goto L_13b48; }
-	r_a1 = (uint32_t)(r_a1 << 1);
-	r_a3 = (uint32_t)(r_a2 < r_a1);
-	{ int c_ = (r_a3 == 0u);
-	r_s0 = (uint32_t)(r_s0 << 1);
-	if (c_) goto L_13b20; }
-	r_s0 = (uint32_t)(r_s0 | 0x1);
-	r_a1 = (uint32_t)(r_a1 - r_a2);
-	goto L_13b3c;
-L_13b20:
-	if (r_a2 != r_a1) {
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-	goto L_13afc; }
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)-1);
-	r_s0 = (uint32_t)(r_s0 | 0x1);
-	r_v0 = (uint32_t)(r_a1 - r_v0);
-	r_s0 = (uint32_t)(r_s0 << (r_v0 & 31));
-	goto L_13b44;
-L_13b3c:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-	goto L_13afc;
-L_13b44:
-	r_v0 = (uint32_t)(0xe0000000u);
-L_13b48:
-	r_a2 = (uint32_t)(r_v1 | 0u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)32));
-	r_a1 = (uint32_t)(0u | 0u);
-	{ uint64_t v_ = (((uint64_t)r_a1 << 32) | r_a0) << (r_a2 & 63); r_v0 = (uint32_t)v_; r_v1 = (uint32_t)(v_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(r_s0 | r_v0);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const uint32_t quot = den ? num / den : 0;
+	const uint64_t whole = (uint64_t)quot << (q & 63);
+	uint32_t rem = num - den * quot;
+	uint32_t frac = 0;
+	uint32_t i;
+
+	(void)unused3; (void)unused_csp;
+
+	for (i = 0; i != q; i++) {
+		rem <<= 1;
+		frac <<= 1;
+		if (den < rem) {
+			frac |= 1;
+			rem -= den;
+		} else if (den == rem) {
+			frac = (frac | 1) << ((q - 1 - i) & 31);
+			break;
+		}
+	}
+	return (whole & ~0xffffffffull) | (frac | (uint32_t)whole);
 }
 
 static noinline uint64_t LA_tisp_log2_fixed_to_fixed(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
@@ -4392,38 +4314,29 @@ static noinline uint64_t LA_fix_point_mult2_64(uint32_t p0, uint32_t p1, uint32_
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static noinline uint64_t LA_tisp_ae_g_luma(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_ae_g_luma (vendor tx-isp-t23.ko 0x4a770, 92 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact): the mean luma of the published AE histogram as one byte - the sum of
+ * bin * count over the 256 bins, divided by a quarter of the sensor pixels (width * height / 4, signed like
+ * the stock code).  As stock, a zero divisor is not checked (the vendor divu is undefined there; here: 0).
+ */
+static noinline uint64_t
+LA_tisp_ae_g_luma(uint32_t luma_va, uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x19020000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-2412));
-	r_v1 = (uint32_t)(0u | 0u);
-	r_a1 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)256);
-L_4a784:
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4);
-	r_t0 = (uint32_t)(r_v1 * r_a3);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)1);
-	{ int c_ = (r_v1 != r_a2);
-	r_a1 = (uint32_t)(r_t0 + r_a1);
-	if (c_) goto L_4a784; }
-	r_v0 = (uint32_t)(0x19000000u);
-	r_v1 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)11404));
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)4));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)11404));
-	r_v0 = (uint32_t)(r_v1 * r_v0);
-	r_v1 = (uint32_t)(0u + (uint32_t)4);
-	if (r_v1) { r_lo = (uint32_t)((int32_t)r_v0 / (int32_t)r_v1); r_hi = (uint32_t)((int32_t)r_v0 % (int32_t)r_v1); }
-	r_v0 = (uint32_t)(r_lo);
-	if (r_v0) { r_lo = r_a1 / r_v0; r_hi = r_a1 % r_v0; }
-	r_v0 = (uint32_t)(r_lo);
-	*(uint8_t *)(uintptr_t)(r_a0 + (uint32_t)0) = (uint8_t)r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	const uint32_t *hist = T23_AE_WORDS(oem_tisp_ae_hist);
+	const uint32_t *si = T23_AE_WORDS(oem_sensor_info);	/* [0] / [1] = width / height */
+	const uint32_t quarter = (uint32_t)((int32_t)(si[1] * si[0]) / 4);
+	uint32_t sum = 0;
+	uint32_t luma;
+	uint32_t i;
+
+	(void)unused1; (void)unused2; (void)unused3; (void)unused_csp;
+
+	for (i = 0; i < 256; i++)
+		sum += i * hist[i];
+	luma = quarter ? sum / quarter : 0;
+	*(uint8_t *)(uintptr_t)luma_va = (uint8_t)luma;
+	return luma;
 }
 
 static noinline uint64_t LA_fix_point_div_64(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -4537,55 +4450,27 @@ L_139b4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LA_AePweightCalculate(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM AePweightCalculate (vendor tx-isp-t23.ko 0x44f38, 168 bytes), rewritten from the vendor code (openimp #539,
+ * oracle-proven, not bit-exact).  Weight of one luma zone in Q<q>: count * log2(bins * total / count) / total,
+ * with count = pixels of the zone, total = all pixels, bins = histogram bins of the zone; 0 for an empty zone.
+ */
+static noinline uint64_t
+LA_AePweightCalculate(uint32_t q, uint32_t count, uint32_t total, uint32_t bins, uint32_t unused_csp)
 {
-	uint32_t frame[10] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	{ int c_ = (r_a1 == 0u);
-	if (c_) goto L_44fd8; }
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s1;
-	r_s1 = (uint32_t)(r_a1 << (r_a0 & 31));
-	r_a1 = (uint32_t)(r_a3 * r_a2);
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_s2;
-	r_s2 = (uint32_t)(0x2010000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 32) = r_s3;
-	r_a1 = (uint32_t)(r_a1 << (r_a0 & 31));
-	r_s3 = (uint32_t)(r_a2 | 0u);
-	r_s2 = (uint32_t)(LIFT_XLATE(r_s2 + (uint32_t)15060));
-	r_a2 = (uint32_t)(r_s1 | 0u);
-	*(uint32_t *)(uintptr_t)(sp_base + 36) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s0;
-	r_s0 = (uint32_t)(r_a0 | 0u);
-	{ uint64_t q_ = LA_fix_point_div_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a0 = (uint32_t)(r_v0 | 0u);
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a2 = (uint32_t)(r_s0 & 0xff);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)16144));
-	r_a1 = (uint32_t)(r_s0 | 0u);
-	{ uint64_t q_ = LA_tisp_log2_fixed_to_fixed(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a2 = (uint32_t)(r_v0 | 0u);
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a1 = (uint32_t)(r_s1 | 0u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)14948));
-	r_a0 = (uint32_t)(r_s0 | 0u);
-	{ uint64_t q_ = LA_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a2 = (uint32_t)(r_s3 << (r_s0 & 31));
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 36));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 32));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_a0 = (uint32_t)(r_s0 | 0u);
-	r_t9 = (uint32_t)(r_s2 | 0u);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_a1 = (uint32_t)(r_v0 | 0u);
-	{ uint64_t q_ = LA_dispatch(r_t9, r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-L_44fd8:
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t frame[10] __aligned(8);	/* o32 frame of this function: the callees' caller frame */
+	const uint32_t sp = (uint32_t)(uintptr_t)frame;
+	const uint32_t count_q = count << (q & 31);
+	uint32_t v;
+
+	(void)unused_csp;
+
+	if (count == 0)
+		return 0;
+	v = (uint32_t)LA_fix_point_div_32(q, (bins * total) << (q & 31), count_q, 0, sp);
+	v = (uint32_t)LA_tisp_log2_fixed_to_fixed(v, q, q & 0xff, 0, sp);
+	v = (uint32_t)LA_fix_point_mult2_32(q, count_q, v, 0, sp);
+	return LA_fix_point_div_32(q, v, total << (q & 31), 0, sp);
 }
 
 static noinline uint64_t LA_tisp_ae_target(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)

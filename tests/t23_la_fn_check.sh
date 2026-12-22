@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")"
 SRC=../driver/t23/tx_isp_t23_ae_oem.inc
-FNS="tiziano_ae_init_exp_th tisp_ae0_ctrls_update tisp_ae0_get_hist tisp_ae0_get_statistics"
+FNS="tiziano_ae_init_exp_th tisp_ae0_ctrls_update tisp_ae0_get_hist tisp_ae0_get_statistics tisp_ae0_process system_reg_write_ae fix_point_mult2_32 fix_point_mult3_32 fix_point_div_32 tisp_ae_g_luma AePweightCalculate"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 check() {	# check SRC FN
 	python3 - "$1" "$T" "$2" <<'PY'
@@ -30,10 +30,14 @@ START = {'tiziano_ae_init_exp_th': '/*\n * Exposure limit words:', 'tisp_ae0_ctr
          'tisp_ae0_get_statistics': '/*\n * OEM tisp_ae0_get_statistics (vendor'}
 c = "".join(l + "\n" for l in s.split("\n") if l.startswith("#define T23_AE_WORDS(") or l.startswith("#define T23_AE_VA("))
 if fn == 'tisp_ae0_ctrls_update': c += cut(START['tiziano_ae_init_exp_th'], 'tiziano_ae_init_exp_th').split('/*\n * OEM tiziano_ae_init_exp_th')[0]
-c += cut(START[fn], fn)
+c += cut(START.get(fn, '/*\n * OEM %s (vendor' % fn), fn)
 open(T + "/t23_la_fn.inc", "w").write(c)
 PY
-	v=; [ "$2" = tisp_ae0_ctrls_update ] || v=-DFN_VOID
+	case $2 in
+	tisp_ae0_ctrls_update|tisp_ae0_process|system_reg_write_ae|tisp_ae_g_luma|AePweightCalculate) v=;;
+	fix_point_*) v=-DFN_V1;;
+	*) v=-DFN_VOID;;
+	esac
 	gcc -O1 -w -I"$T" -DFN=$2 -DFN_$2 $v -o "$T/h" t23_la_fn_host.c -lz
 	"$T/h" "$(wc -l < t23_la_$2_vendor.crc)" > "$T/got.txt"
 	cmp -s "$T/got.txt" t23_la_$2_vendor.crc || { echo "FAIL: T23 $2 differs from the vendor ($(diff "$T/got.txt" t23_la_$2_vendor.crc | grep -c '^<') states)"; return 1; }
