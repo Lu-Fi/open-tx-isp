@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T33 de-lift: YSP register image and the MDNS parameter update readable (openimp #539)
+
+- `t33_ysp_reg_data` (`tisp_ysp_reg_data_refresh`, 340 lines of Ghidra transcription) is now three copy loops,
+  the word 0x37 clamp and `t33_ysp_recip()`; new t33_binoracle block `yspreg` (2000 cases, 629/629 vendor
+  instructions, 10/10 mutants).
+- `func_mdns_para_update` and its parts in `tx_isp_t33_mdns.h` (`t33_mdns_y`, `_cur/_ref_2d_ef`, `_flat`, `_p1p2`,
+  `_cur_text`, `t33_mdns_para`, ~1050 lifted lines with the vendor stack frame `F[]`) are now small helpers
+  (`t33_mdns_put/cp/seg2/seg/arr/flat/p1p2/2d_ef`, `t33_mdns_cdiv/alup`); block `mdnspar` 20000 cases 0 mismatches,
+  every vendor instruction executed, mutants re-pointed at the new code. Oracle-proven, not bit-exact; no behaviour change.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

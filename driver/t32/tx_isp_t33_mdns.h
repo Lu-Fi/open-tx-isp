@@ -482,17 +482,12 @@ static inline void t33_mdns_eq_smp15(int x0, int x1, int y0, int y1, void *op)
 	o[15] = y1;
 }
 
-/*
- * func_mdns_para_update and its parts, on the block words v.  F is the
- * function's stack frame as the vendor lays it out (calls take runs of it
- * as arrays); FU(i): a frame word read / written unsigned.
- */
+/* func_mdns_para_update and its parts, on the block words v */
 #ifdef __KERNEL__
 #define T33_MDNS_FN	static noinline_for_stack __maybe_unused void
 #else
 #define T33_MDNS_FN	static void
 #endif
-#define FU(i)	(*(u32 *)&F[i])
 
 static const struct t33_vcopy t33_mdns_y_cp0[] = {
 	{ 0x3b2, 0x18d, 0, 0 }, { 0x3b3, 0x18e, 0, 0 }, { 0x3b4, 0x18f, 0, 0 }, { 0x3b5, 0x190, 0, 0 },
@@ -535,337 +530,112 @@ static const struct t33_vcopy t33_mdns_y_cp3[] = {
 	{ 0x4d3, 0x224, 0, 0 }, { 0x4d4, 0x225, 0, 0 },
 };
 
+/* v[d..d + n - 1] = s[0..n - 1]: the curve points the equation helpers return */
+static inline void t33_mdns_put(u32 *v, u32 d, const int *s, unsigned int n)
+{
+	unsigned int k;
+
+	for (k = 0; k < n; k++)
+		v[d + k] = (u32)s[k];
+}
+
+/* x / m rounded away from zero when x is not a multiple of m (m a power of two) */
+static inline int t33_mdns_cdiv(int x, int m)
+{
+	return (x & (m - 1)) ? x / m + 1 : x / m;
+}
+
+/* x up to a multiple of m the vendor way: (x / m + 1) * m (m a power of two) */
+static inline int t33_mdns_alup(int x, int m)
+{
+	return (x & (m - 1)) ? (x / m + 1) * m : x;
+}
+
+/*
+ * func_mdns_y_para_update: the Y denoise curves (equation_dif: 10 points,
+ * equation_smp_15: 16 points, several stored twice), the block split of the
+ * frame (width w = v[0x888], height h = v[0x889], block size g = v[0x3c2])
+ * and the line buffer sizes.
+ */
 T33_MDNS_FN t33_mdns_y(u32 *v)
 {
-  u32 uVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int F[34];
-  memset(F, 0, sizeof(F));
-  t33_vb_copy(v, t33_mdns_y_cp0, ARRAY_SIZE(t33_mdns_y_cp0));
-  t33_mdns_eq_dif
-            (v[0x1b5],v[0x1b6],
-             v[0x1b7],v[0x1b8],(u32 *)&F[16]);
-  v[0x3df] = FU(16);
-  v[0x3e0] = FU(17);
-  v[0x3e1] = FU(18);
-  v[0x3e2] = FU(19);
-  v[0x3e3] = FU(20);
-  v[0x3e4] = FU(21);
-  v[0x3e5] = FU(22);
-  v[0x3e6] = FU(23);
-  v[0x3e7] = FU(24);
-  v[0x3e8] = FU(25);
-  t33_mdns_eq_dif(v[0x1b9],v[0x1ba],
-            v[0x1bb],v[0x1bc],(u32 *)&F[16]);
-  v[0x3e9] = FU(16);
-  v[0x3ea] = FU(17);
-  v[0x3eb] = FU(18);
-  v[0x3ec] = FU(19);
-  v[0x3ed] = FU(20);
-  v[0x3ee] = FU(21);
-  v[0x3ef] = FU(22);
-  v[0x3f0] = FU(23);
-  v[0x3f1] = FU(24);
-  v[0x3f2] = FU(25);
-  t33_vb_copy(v, t33_mdns_y_cp1, ARRAY_SIZE(t33_mdns_y_cp1));
-  t33_mdns_eq_dif(v[0x1e9],v[0x1ea],
-            v[0x1eb],v[0x1ec],(u32 *)&F[16]);
-  v[0x421] = FU(16);
-  v[0x422] = FU(17);
-  v[0x423] = FU(18);
-  v[0x424] = FU(19);
-  v[0x425] = FU(20);
-  v[0x426] = FU(21);
-  v[0x427] = FU(22);
-  v[0x428] = FU(23);
-  v[0x429] = FU(24);
-  v[0x42a] = FU(25);
-  v[0x42b] = v[0x1ed];
-  v[0x42c] = v[0x1ee];
-  t33_mdns_eq_dif(v[0x1ef],v[0x1f0],
-            v[0x1f1],v[0x1f2],(u32 *)&F[16]);
-  v[0x42d] = FU(16);
-  v[0x42e] = FU(17);
-  v[0x42f] = FU(18);
-  v[0x430] = FU(19);
-  v[0x431] = FU(20);
-  v[0x432] = FU(21);
-  v[0x433] = FU(22);
-  v[0x434] = FU(23);
-  v[0x435] = FU(24);
-  v[0x436] = FU(25);
-  t33_mdns_eq_dif(v[0x1f3],v[0x1f4],
-            v[0x1f5],v[0x1f6],(u32 *)&F[16]);
-  v[0x437] = FU(16);
-  v[0x438] = FU(17);
-  v[0x439] = FU(18);
-  v[0x43a] = FU(19);
-  v[0x43b] = FU(20);
-  v[0x43c] = FU(21);
-  v[0x43d] = FU(22);
-  v[0x43e] = FU(23);
-  v[0x43f] = FU(24);
-  v[0x440] = FU(25);
-  t33_vb_copy(v, t33_mdns_y_cp2, ARRAY_SIZE(t33_mdns_y_cp2));
-  t33_mdns_eq_smp15
-            (v[0x20a],v[0x20b],
-             v[0x20c],v[0x20d],(u32 *)&F[0]);
-  v[0x465] = FU(2);
-  v[0x466] = FU(3);
-  v[0x467] = FU(4);
-  v[0x468] = FU(5);
-  v[0x464] = FU(1);
-  v[0x469] = FU(6);
-  v[0x46a] = FU(7);
-  v[0x46b] = FU(8);
-  v[0x46c] = FU(9);
-  v[0x46d] = FU(10);
-  v[0x46e] = FU(11);
-  v[0x46f] = FU(12);
-  v[0x470] = FU(13);
-  v[0x471] = FU(14);
-  v[0x472] = FU(15);
-  v[0x463] = FU(0);
-  v[0x473] = FU(0);
-  v[0x47d] = FU(10);
-  v[0x47e] = FU(11);
-  v[0x47f] = FU(12);
-  v[0x480] = FU(13);
-  v[0x482] = FU(15);
-  v[0x475] = FU(2);
-  v[0x476] = FU(3);
-  v[0x477] = FU(4);
-  v[0x478] = FU(5);
-  v[0x474] = FU(1);
-  v[0x479] = FU(6);
-  v[0x47a] = FU(7);
-  v[0x47b] = FU(8);
-  v[0x47c] = FU(9);
-  v[0x481] = FU(14);
-  t33_mdns_eq_dif(v[0x20e],v[0x20f],
-            v[0x210],v[0x211],(u32 *)&F[16]);
-  v[0x48b] = FU(24);
-  v[0x495] = FU(24);
-  v[0x483] = FU(16);
-  v[0x484] = FU(17);
-  v[0x485] = FU(18);
-  v[0x486] = FU(19);
-  v[0x487] = FU(20);
-  v[0x488] = FU(21);
-  v[0x489] = FU(22);
-  v[0x48a] = FU(23);
-  v[0x48d] = FU(16);
-  v[0x48e] = FU(17);
-  v[0x48f] = FU(18);
-  v[0x490] = FU(19);
-  v[0x491] = FU(20);
-  v[0x492] = FU(21);
-  v[0x493] = FU(22);
-  v[0x494] = FU(23);
-  v[0x497] = v[0x212];
-  v[0x48c] = FU(25);
-  v[0x496] = FU(25);
-  v[0x498] = v[0x213];
-  v[0x49a] = v[0x213];
-  v[0x499] = v[0x212];
-  t33_mdns_eq_smp15
-            (v[0x214],v[0x215],
-             v[0x216],v[0x217],(u32 *)&F[0]);
-  v[0x4a3] = FU(8);
-  v[0x4a4] = FU(9);
-  v[0x4a9] = FU(14);
-  v[0x49c] = FU(1);
-  v[0x49d] = FU(2);
-  v[0x49e] = FU(3);
-  v[0x49f] = FU(4);
-  v[0x4a0] = FU(5);
-  v[0x4a1] = FU(6);
-  v[0x4a2] = FU(7);
-  v[0x4a5] = FU(10);
-  v[0x4a6] = FU(11);
-  v[0x4a7] = FU(12);
-  v[0x4a8] = FU(13);
-  v[0x4aa] = FU(15);
-  v[0x49b] = FU(0);
-  v[0x4ab] = FU(0);
-  v[0x4ba] = FU(15);
-  v[0x4b5] = FU(10);
-  v[0x4b6] = FU(11);
-  v[0x4bb] = v[0x218];
-  v[0x4b7] = FU(12);
-  v[0x4b8] = FU(13);
-  v[0x4bc] = v[0x219];
-  v[0x4bd] = v[0x21a];
-  v[0x4be] = v[0x21b];
-  v[0x4b3] = FU(8);
-  v[0x4b4] = FU(9);
-  v[0x4b9] = FU(14);
-  v[0x4ac] = FU(1);
-  v[0x4ad] = FU(2);
-  v[0x4ae] = FU(3);
-  v[0x4af] = FU(4);
-  v[0x4b0] = FU(5);
-  v[0x4b1] = FU(6);
-  v[0x4b2] = FU(7);
-  t33_mdns_eq_smp15
-            (v[0x21c],v[0x21d],
-             v[0x21e],v[0x21f],(u32 *)&F[0]);
-  v[0x4bf] = FU(0);
-  v[0x4c0] = FU(1);
-  v[0x4c1] = FU(2);
-  v[0x4c2] = FU(3);
-  v[0x4c3] = FU(4);
-  v[0x4c4] = FU(5);
-  v[0x4c5] = FU(6);
-  v[0x4c6] = FU(7);
-  v[0x4c7] = FU(8);
-  v[0x4c8] = FU(9);
-  v[0x4c9] = FU(10);
-  v[0x4ca] = FU(11);
-  v[0x4cb] = FU(12);
-  v[0x4cc] = FU(13);
-  v[0x4cd] = FU(14);
-  v[0x4ce] = FU(15);
-  t33_vb_copy(v, t33_mdns_y_cp3, ARRAY_SIZE(t33_mdns_y_cp3));
-  t33_mdns_eq_smp15
-            (v[0x226],v[0x227],
-             v[0x228],v[0x229],(u32 *)&F[0]);
-  v[0x4d5] = FU(0);
-  v[0x4d6] = FU(1);
-  v[0x4d7] = FU(2);
-  v[0x4d8] = FU(3);
-  v[0x4d9] = FU(4);
-  v[0x4da] = FU(5);
-  v[0x4db] = FU(6);
-  v[0x4dc] = FU(7);
-  v[0x4dd] = FU(8);
-  v[0x4de] = FU(9);
-  v[0x4df] = FU(10);
-  v[0x4e0] = FU(11);
-  v[0x4e1] = FU(12);
-  v[0x4e2] = FU(13);
-  v[0x4e3] = FU(14);
-  v[0x4e4] = FU(15);
-  iVar3 = (int)v[0x3c2];
-  v[0x4e6] = v[0x22a];
-  v[0x4e7] = v[0x22b];
-  v[0x4e5] = v[0x22c];
-  iVar4 = iVar3 * (int)v[0x19d] + (int)v[0x888] % iVar3;
-  v[0x3c3] = iVar4 / 2;
-  iVar4 = (int)v[0x888] - iVar4;
-  v[0x3c4] = iVar4;
-  iVar5 = (int)v[0x19e] * iVar3 + (int)v[0x889] % iVar3;
-  v[0x3c5] = iVar5 / 2;
-  iVar5 = (int)v[0x889] - iVar5;
-  v[0x3c6] = iVar5;
-  v[0x3c7] = iVar5 / iVar3;
-  v[0x3c8] = iVar4 / iVar3;
-  v[0x3c9] = (iVar3 + 0x800) / (iVar3 << 1);
-  v[0x452] = ((int)v[0x40e] + (int)v[0x40d]) / 2;
-  v[0x453] = ((int)v[0x40e] + (int)v[0x40f]) / 2;
-  v[0x454] = ((int)v[0x40f] + (int)v[0x410]) / 2;
-  v[0x455] = ((int)v[0x410] + (int)v[0x411]) / 2;
-  v[0x456] = ((int)v[0x411] + (int)v[0x412]) / 2;
-  v[0x457] = ((int)v[0x412] + (int)v[0x413]) / 2;
-  v[0x458] = ((int)v[0x413] + (int)v[0x414]) / 2;
-  v[0x459] = ((int)v[0x414] + (int)v[0x415]) / 2;
-  v[0x45a] = ((int)v[0x415] + (int)v[0x416]) / 2;
-  v[0x45b] = ((int)v[0x416] + (int)v[0x417]) / 2;
-  v[0x45c] = ((int)v[0x417] + (int)v[0x418]) / 2;
-  v[0x45d] = ((int)v[0x418] + (int)v[0x419]) / 2;
-  v[0x45e] = ((int)v[0x419] + (int)v[0x41a]) / 2;
-  v[0x45f] = ((int)v[0x41a] + (int)v[0x41b]) / 2;
-  v[0x460] = ((int)v[0x41b] + (int)v[0x41c]) / 2;
-  uVar1 = v[0x888];
-  if ((uVar1 & 0xf) == 0) {
-    v[0x4e8] = uVar1;
-  }
-  else {
-    v[0x4e8] = ((int)uVar1 / 0x10 + 1) * 0x10;
-  }
-  uVar1 = v[0x888];
-  if ((uVar1 & 0x1f) == 0) {
-    v[0x4e9] = uVar1;
-  }
-  else {
-    v[0x4e9] = ((int)uVar1 / 0x20 + 1) * 0x20;
-  }
-  uVar1 = v[0x888];
-  if ((uVar1 & 7) == 0) {
-    uVar1 = (int)uVar1 / 8;
-  }
-  else {
-    uVar1 = (int)uVar1 / 8 + 1;
-  }
-  if ((uVar1 & 0xf) == 0) {
-    v[0x4ea] = uVar1;
-  }
-  else {
-    v[0x4ea] = ((int)uVar1 / 0x10 + 1) * 0x10;
-  }
-  uVar1 = v[0x888];
-  if ((uVar1 & 0x1f) == 0) {
-    v[0x4eb] = uVar1;
-  }
-  else {
-    v[0x4eb] = ((int)uVar1 / 0x20 + 1) * 0x20;
-  }
-  uVar1 = v[0x888];
-  if ((uVar1 & 0xf) == 0) {
-    iVar3 = (int)uVar1 / 0x10;
-  }
-  else {
-    iVar3 = (int)uVar1 / 0x10 + 1;
-  }
-  v[0x4f0] = (int)v[0x889] * iVar3;
-  uVar1 = v[0x888];
-  if ((uVar1 & 0x1f) == 0) {
-    iVar3 = (int)uVar1 / 0x20;
-  }
-  else {
-    iVar3 = (int)uVar1 / 0x20 + 1;
-  }
-  v[0x4f1] = (iVar3 * (int)v[0x889]) / 2;
-  iVar3 = (int)v[0x889] * (int)v[0x4e8];
-  uVar1 = iVar3 / 0x20 + iVar3;
-  if ((uVar1 & 0x3ff) == 0) {
-    v[0x4ec] = uVar1;
-  }
-  else {
-    v[0x4ec] = ((int)uVar1 / 0x400 + 1) * 0x400;
-  }
-  iVar3 = ((int)v[0x889] / 2) * (int)v[0x4e9];
-  uVar1 = iVar3 / 0x40 + iVar3;
-  if ((uVar1 & 0x3ff) == 0) {
-    iVar3 = (int)v[0x4ec];
-  }
-  else {
-    uVar1 = ((int)uVar1 / 0x400 + 1) * 0x400;
-    iVar3 = (int)v[0x4ec];
-  }
-  v[0x4ed] = uVar1;
-  v[0x4f2] = iVar3 / 0x100;
-  v[0x4f3] = (int)v[0x4ed] / 0x100;
-  iVar3 = (int)v[0x889] * (int)v[0x4ea];
-  uVar1 = iVar3 / 4;
-  if ((uVar1 & 0x3ff) == 0) {
-    v[0x4ee] = uVar1;
-  }
-  else {
-    v[0x4ee] = (iVar3 / 0x1000 + 1) * 0x400;
-  }
-  iVar2 = (int)v[0x889] * (int)v[0x4eb];
-  uVar1 = iVar2 / 2;
-  if ((uVar1 & 0x3ff) == 0) {
-    v[0x4ef] = uVar1;
-  }
-  else {
-    v[0x4ef] = (iVar2 / 0x800 + 1) * 0x400;
-  }
+	int dif[10], smp[16], w, h, g, a, b, t;
+	unsigned int k;
 
+	t33_vb_copy(v, t33_mdns_y_cp0, ARRAY_SIZE(t33_mdns_y_cp0));
+	t33_mdns_eq_dif(v[0x1b5], v[0x1b6], v[0x1b7], v[0x1b8], dif);
+	t33_mdns_put(v, 0x3df, dif, 10);
+	t33_mdns_eq_dif(v[0x1b9], v[0x1ba], v[0x1bb], v[0x1bc], dif);
+	t33_mdns_put(v, 0x3e9, dif, 10);
+	t33_vb_copy(v, t33_mdns_y_cp1, ARRAY_SIZE(t33_mdns_y_cp1));
+	t33_mdns_eq_dif(v[0x1e9], v[0x1ea], v[0x1eb], v[0x1ec], dif);
+	t33_mdns_put(v, 0x421, dif, 10);
+	v[0x42b] = v[0x1ed];
+	v[0x42c] = v[0x1ee];
+	t33_mdns_eq_dif(v[0x1ef], v[0x1f0], v[0x1f1], v[0x1f2], dif);
+	t33_mdns_put(v, 0x42d, dif, 10);
+	t33_mdns_eq_dif(v[0x1f3], v[0x1f4], v[0x1f5], v[0x1f6], dif);
+	t33_mdns_put(v, 0x437, dif, 10);
+	t33_vb_copy(v, t33_mdns_y_cp2, ARRAY_SIZE(t33_mdns_y_cp2));
+	t33_mdns_eq_smp15(v[0x20a], v[0x20b], v[0x20c], v[0x20d], smp);
+	t33_mdns_put(v, 0x463, smp, 16);
+	t33_mdns_put(v, 0x473, smp, 16);
+	t33_mdns_eq_dif(v[0x20e], v[0x20f], v[0x210], v[0x211], dif);
+	t33_mdns_put(v, 0x483, dif, 10);
+	t33_mdns_put(v, 0x48d, dif, 10);
+	v[0x497] = v[0x212];
+	v[0x498] = v[0x213];
+	v[0x499] = v[0x212];
+	v[0x49a] = v[0x213];
+	t33_mdns_eq_smp15(v[0x214], v[0x215], v[0x216], v[0x217], smp);
+	t33_mdns_put(v, 0x49b, smp, 16);
+	t33_mdns_put(v, 0x4ab, smp, 16);
+	for (k = 0; k < 4; k++)
+		v[0x4bb + k] = v[0x218 + k];
+	t33_mdns_eq_smp15(v[0x21c], v[0x21d], v[0x21e], v[0x21f], smp);
+	t33_mdns_put(v, 0x4bf, smp, 16);
+	t33_vb_copy(v, t33_mdns_y_cp3, ARRAY_SIZE(t33_mdns_y_cp3));
+	t33_mdns_eq_smp15(v[0x226], v[0x227], v[0x228], v[0x229], smp);
+	t33_mdns_put(v, 0x4d5, smp, 16);
+	v[0x4e5] = v[0x22c];
+	v[0x4e6] = v[0x22a];
+	v[0x4e7] = v[0x22b];
+
+	/* block split: start offsets (half the remainder) and block counts */
+	w = (int)v[0x888];
+	h = (int)v[0x889];
+	g = (int)v[0x3c2];
+	a = g * (int)v[0x19d] + w % g;
+	v[0x3c3] = a / 2;
+	a = w - a;
+	v[0x3c4] = a;
+	b = (int)v[0x19e] * g + h % g;
+	v[0x3c5] = b / 2;
+	b = h - b;
+	v[0x3c6] = b;
+	v[0x3c7] = b / g;
+	v[0x3c8] = a / g;
+	v[0x3c9] = (g + 0x800) / (g << 1);
+
+	/* midpoints of the 16-point curve at 0x40d */
+	for (k = 0; k < 15; k++)
+		v[0x452 + k] = ((int)v[0x40d + k] + (int)v[0x40e + k]) / 2;
+
+	/* line buffer sizes */
+	v[0x4e8] = t33_mdns_alup(w, 0x10);
+	v[0x4e9] = t33_mdns_alup(w, 0x20);
+	v[0x4ea] = t33_mdns_alup(t33_mdns_cdiv(w, 8), 0x10);
+	v[0x4eb] = t33_mdns_alup(w, 0x20);
+	v[0x4f0] = h * t33_mdns_cdiv(w, 0x10);
+	v[0x4f1] = (t33_mdns_cdiv(w, 0x20) * h) / 2;
+	t = h * (int)v[0x4e8];
+	v[0x4ec] = t33_mdns_alup(t / 0x20 + t, 0x400);
+	t = (h / 2) * (int)v[0x4e9];
+	v[0x4ed] = t33_mdns_alup(t / 0x40 + t, 0x400);
+	v[0x4f2] = (int)v[0x4ec] / 0x100;
+	v[0x4f3] = (int)v[0x4ed] / 0x100;
+	v[0x4ee] = t33_mdns_alup(h * (int)v[0x4ea] / 4, 0x400);
+	v[0x4ef] = t33_mdns_alup(h * (int)v[0x4eb] / 2, 0x400);
 }
 
 static const struct t33_vcopy t33_mdns_cdns_cp0[] = {
@@ -910,1069 +680,220 @@ T33_MDNS_FN t33_mdns_cdns(u32 *v)
 
 }
 
-static const struct t33_vcopy t33_mdns_cur_2d_ef_cp0[] = {
-	{ 0x571, 0x0, 0, 0 }, { 0x572, 0x1, 0, 0 }, { 0x573, 0x2, 0, 0 }, { 0x574, 0x3, 0, 0 },
-	{ 0x575, 0x4, 0, 0 }, { 0x576, 0x5, 0, 0 }, { 0x577, 0x6, 0, 0 }, { 0x578, 0x7, 0, 0 },
-	{ 0x579, 0x8, 0, 0 }, { 0x57a, 0x9, 0, 0 }, { 0x57b, 0xa, 0, 0 }, { 0x57c, 0xb, 0, 0 },
-	{ 0x57d, 0xc, 0, 0 }, { 0x57e, 0xd, 0, 0 }, { 0x57f, 0xe, 0, 0 }, { 0x580, 0xf, 0, 0 },
-	{ 0x581, 0x10, 0, 0 }, { 0x582, 0x11, 0, 0 }, { 0x583, 0x12, 0, 0 }, { 0x584, 0x13, 0, 0 },
-	{ 0x585, 0x14, 0, 0 }, { 0x586, 0x15, 0, 0 }, { 0x587, 0x16, 0, 0 }, { 0x588, 0x17, 0, 0 },
-	{ 0x589, 0x18, 0, 0 }, { 0x58a, 0x19, 0, 0 }, { 0x58b, 0x1a, 0, 0 }, { 0x58c, 0x1b, 0, 0 },
-	{ 0x58d, 0x1c, 0, 0 }, { 0x58e, 0x1d, 0, 0 }, { 0x58f, 0x1e, 0, 0 }, { 0x590, 0x1f, 0, 0 },
-	{ 0x591, 0x20, 0, 0 }, { 0x592, 0x21, 0, 0 }, { 0x593, 0x22, 0, 0 }, { 0x594, 0x23, 0, 0 },
-	{ 0x595, 0x24, 0, 0 }, { 0x596, 0x25, 0, 0 }, { 0x597, 0x26, 0, 0 }, { 0x598, 0x27, 0, 0 },
-	{ 0x599, 0x28, 0, 0 }, { 0x59a, 0x29, 0, 0 }, { 0x59b, 0x2a, 0, 0 },
-};
+/*
+ * One curve segment: x0 (word x0), x1 (word x1) sorted and made distinct
+ * (x1 > x0, at most 0xfe / 0xff), y0, y1 at words y0, y1; its slope value /
+ * shift (isp_mdns_update_value_ks, 8 bits) to words val, sh.
+ */
+static inline void t33_mdns_seg2(u32 *v, u32 x0, u32 x1, u32 y0, u32 y1, u32 val, u32 sh)
+{
+	int xs[2], ys[2], o6, o7, o8, o9;
+	u32 t, q, s;
 
-static const struct t33_vcopy t33_mdns_cur_2d_ef_cp1[] = {
-	{ 0x59d, 0x2c, 0, 0 }, { 0x59e, 0x2d, 0, 0 }, { 0x59f, 0x2e, 0, 0 }, { 0x5a0, 0x2f, 0, 0 },
-	{ 0x5a1, 0x30, 0, 0 }, { 0x5a2, 0x31, 0, 0 }, { 0x5a3, 0x32, 0, 0 }, { 0x5a4, 0x33, 0, 0 },
-	{ 0x5a5, 0x34, 0, 0 }, { 0x5a6, 0x35, 0, 0 }, { 0x5a7, 0x36, 0, 0 }, { 0x5a8, 0x37, 0, 0 },
-};
+	if ((int)v[x1] < (int)v[x0]) {
+		t = v[x0];
+		v[x0] = v[x1];
+		v[x1] = t;
+	}
+	if (v[x0] == v[x1]) {
+		if ((int)v[x0] > 0xfe) {
+			v[x0] = 0xfe;
+			v[x1] = 0xff;
+		} else {
+			v[x1] = v[x0] + 1;
+		}
+	}
+	xs[0] = (int)v[x0];
+	xs[1] = (int)v[x1];
+	ys[0] = (int)v[y0];
+	ys[1] = (int)v[y1];
+	t33_mdns_value_ks(8, 8, 1, xs, ys, &o6, &o7, &o8, &o9, &q, &s);
+	v[val] = q;
+	v[sh] = s;
+}
 
+/* a segment x0, x1, y0, y1 in words x.. with its slope to words out, out + 1 */
+static inline void t33_mdns_seg(u32 *v, u32 x, u32 out)
+{
+	t33_mdns_seg2(v, x, x + 1, x + 2, x + 3, out, out + 1);
+}
+
+/*
+ * The 2D edge filter parameter block (func_cur_2d_ef_para_update /
+ * func_ref_2d_ef_para_update): n words copied from s to d, then at s + n the
+ * segment x0, x1 (sorted, x1 > x0, at most 0xfe / 0xff), y0, y1 and the
+ * sigma words; d + n + 4 / + 5 get the segment slope (isp_mdns_update_value_ks),
+ * d + n + 0xf / + 0x1f the 16-entry NLM weight LUTs of the sigmas at
+ * d + n + 6 / + 8 (func_update_nlm_lut_by_sigma_int, entry 15 stays 0).
+ */
+static inline void t33_mdns_2d_ef(u32 *v, u32 s, u32 d, u32 n)
+{
+	int lut_a[16] = { 0 }, lut_b[16] = { 0 };
+	u32 k;
+
+	for (k = 0; k < n + 4; k++)
+		v[d + k] = v[s + k];
+	s += n;
+	d += n;
+	for (k = 0; k < 9; k++)
+		v[d + 6 + k] = v[s + 4 + k];
+	v[d + 0x2f] = v[s + 0xd];
+	v[d + 0x30] = v[s + 0xe];
+	t33_mdns_seg(v, d, d + 4);
+	t33_mdns_nlm_lut(v[d + 6], lut_a, t33_mdns_nlm_flags, 5, 2);
+	t33_mdns_nlm_lut(v[d + 8], lut_b, t33_mdns_nlm_flags, 5, 2);
+	for (k = 0; k < 16; k++) {
+		v[d + 0xf + k] = (u32)lut_a[k];
+		v[d + 0x1f + k] = (u32)lut_b[k];
+	}
+}
+
+/* func_cur_2d_ef_para_update: words 0x00.. to 0x571.. */
 T33_MDNS_FN t33_mdns_cur_2d_ef(u32 *v)
 {
-  int iVar1;
-  int iVar2;
-  u32 *puVar3;
-  u32 *puVar4 = v;
-  int F[66];
-  memset(F, 0, sizeof(F));
-  memset(((u32 *)&F[32]),0,0x40);
-  memset(((u32 *)&F[16]),0,0x40);
-  memcpy(((u8 *)&F[0]),t33_mdns_nlm_flags,0x40);
-  FU(49) = 0;
-  FU(48) = 0;
-  FU(57) = 0;
-  FU(56) = 0;
-  FU(55) = 0;
-  FU(54) = 0;
-  t33_vb_copy(v, t33_mdns_cur_2d_ef_cp0, ARRAY_SIZE(t33_mdns_cur_2d_ef_cp0));
-  iVar2 = v[0x39];
-  FU(50) = v[0x3a];
-  v[0x59c] = v[0x2b];
-  v[0x5aa] = iVar2;
-  v[0x5ab] = FU(50);
-  t33_vb_copy(v, t33_mdns_cur_2d_ef_cp1, ARRAY_SIZE(t33_mdns_cur_2d_ef_cp1));
-  iVar1 = v[0x38];
-  v[0x5a9] = iVar1;
-  FU(51) = v[0x3b];
-  v[0x5ad] = 0;
-  v[0x5ac] = FU(51);
-  v[0x5af] = v[0x3c];
-  v[0x5ae] = 0;
-  v[0x5b8] = 0;
-  v[0x5b0] = v[0x3d];
-  v[0x5b9] = 0;
-  v[0x5ba] = 0;
-  v[0x5b1] = v[0x3e];
-  v[0x5bb] = 0;
-  v[0x5bc] = 0;
-  v[0x5b2] = v[0x3f];
-  v[0x5bd] = 0;
-  v[0x5be] = 0;
-  v[0x5b3] = v[0x40];
-  v[0x5bf] = 0;
-  v[0x5c0] = 0;
-  v[0x5b4] = v[0x41];
-  v[0x5c1] = 0;
-  v[0x5b5] = v[0x42];
-  v[0x5b6] = v[0x43];
-  v[0x5b7] = v[0x44];
-  v[0x5c2] = 0;
-  v[0x5c3] = 0;
-  v[0x5c4] = 0;
-  v[0x5d8] = v[0x45];
-  v[0x5c5] = 0;
-  v[0x5c6] = 0;
-  v[0x5d9] = v[0x46];
-  v[0x5c7] = 0;
-  v[0x5c8] = 0;
-  v[0x5c9] = 0;
-  v[0x5ca] = 0;
-  v[0x5cb] = 0;
-  v[0x5cc] = 0;
-  v[0x5cd] = 0;
-  v[0x5ce] = 0;
-  v[0x5cf] = 0;
-  v[0x5d0] = 0;
-  v[0x5d1] = 0;
-  v[0x5d2] = 0;
-  v[0x5d3] = 0;
-  v[0x5d4] = 0;
-  v[0x5d5] = 0;
-  v[0x5d6] = 0;
-  v[0x5d7] = 0;
-  if (iVar2 < iVar1) {
-    v[0x5a9] = iVar2;
-    v[0x5aa] = iVar1;
-  }
-  F[52] = v[0x5a9];
-  if (F[52] == (int)v[0x5aa]) {
-    iVar1 = F[52] + 1;
-    if (0xfe < F[52]) {
-      v[0x5a9] = 0xfe;
-      iVar1 = 0xff;
-    }
-    v[0x5aa] = iVar1;
-    F[52] = v[0x5a9];
-  }
-  FU(53) = v[0x5aa];
-  t33_mdns_value_ks
-            (8,8,1,&F[52],(u32 *)&F[50],(u32 *)&F[55],(u32 *)&F[48],(u32 *)&F[49],(u32 *)&F[54],(u32 *)&F[57],(u32 *)&F[56]);
-  v[0x5ad] = FU(57);
-  v[0x5ae] = FU(56);
-  t33_mdns_nlm_lut(v[0x5af],((u32 *)&F[32]),((u8 *)&F[0]),5,2);
-  t33_mdns_nlm_lut(v[0x5b1],((u32 *)&F[16]),((u8 *)&F[0]),5,2);
-  iVar1 = 0;
-  puVar4 = puVar4 + 0x5b8;
-  do {
-    puVar4[0] = *(u32 *)((u8 *)((u32 *)&F[32]) + iVar1);
-    puVar3 = (u32 *)((u8 *)((u32 *)&F[16]) + iVar1);
-    iVar1 = iVar1 + 4;
-    puVar4[0x10] = *puVar3;
-    puVar4 = puVar4 + 1;
-  } while (iVar1 != 0x40);
-
+	t33_mdns_2d_ef(v, 0x0, 0x571, 0x38);
 }
 
-static const struct t33_vcopy t33_mdns_cur_flat_cp0[] = {
-	{ 0x5de, 0x4b, 0, 0 }, { 0x5df, 0x4c, 0, 0 }, { 0x5e0, 0x4d, 0, 0 }, { 0x5e1, 0x4e, 0, 0 },
-	{ 0x5e2, 0x4f, 0, 0 }, { 0x5e3, 0x50, 0, 0 }, { 0x5e4, 0x51, 0, 0 }, { 0x5e5, 0x52, 0, 0 },
-	{ 0x5e6, 0x53, 0, 0 }, { 0x5e7, 0x54, 0, 0 }, { 0x5e8, 0x55, 0, 0 }, { 0x5e9, 0x56, 0, 0 },
-	{ 0x5ea, 0x57, 0, 0 }, { 0x5eb, 0x58, 0, 0 }, { 0x5ec, 0x59, 0, 0 }, { 0x5ed, 0x5a, 0, 0 },
-	{ 0x5ee, 0x5b, 0, 0 }, { 0x5ef, 0x5c, 0, 0 }, { 0x5f0, 0x5d, 0, 0 }, { 0x5f1, 0x5e, 0, 0 },
-	{ 0x5f2, 0x5f, 0, 0 }, { 0x5f3, 0x60, 0, 0 }, { 0x5f4, 0x61, 0, 0 }, { 0x5f5, 0x62, 0, 0 },
-	{ 0x5f6, 0x63, 0, 0 }, { 0x5f7, 0x64, 0, 0 }, { 0x5f8, 0x65, 0, 0 }, { 0x5f9, 0x66, 0, 0 },
-	{ 0x5fa, 0x67, 0, 0 }, { 0x5fb, 0x68, 0, 0 }, { 0x5fc, 0x69, 0, 0 }, { 0x5fd, 0x6a, 0, 0 },
-	{ 0x5fe, 0x6b, 0, 0 }, { 0x5ff, 0x6c, 0, 0 }, { 0x600, 0x6d, 0, 0 }, { 0x601, 0x6e, 0, 0 },
-	{ 0x602, 0x6f, 0, 0 }, { 0x603, 0x70, 0, 0 }, { 0x604, 0x71, 0, 0 }, { 0x605, 0x72, 0, 0 },
-	{ 0x606, 0x73, 0, 0 }, { 0x607, 0x74, 0, 0 }, { 0x608, 0x75, 0, 0 }, { 0x609, 0x76, 0, 0 },
-	{ 0x60a, 0x77, 0, 0 }, { 0x60b, 0x78, 0, 0 }, { 0x60c, 0x79, 0, 0 }, { 0x60d, 0x7a, 0, 0 },
-	{ 0x60e, 0x7b, 0, 0 },
-};
+/* v[d..d + n - 1] = v[s..s + n - 1] */
+static inline void t33_mdns_cp(u32 *v, u32 d, u32 s, u32 n)
+{
+	u32 k;
 
+	for (k = 0; k < n; k++)
+		v[d + k] = v[s + k];
+}
+
+/*
+ * A 4-point curve at word x: x sorted, y at x + 4; for strictly ascending x
+ * the 3 segment slopes (isp_mdns_update_array_ks, 8 bits) go to x + 8
+ * (values) and x + 11 (shifts), else these 6 words are 0.
+ */
+static inline void t33_mdns_arr(u32 *v, u32 x)
+{
+	int xs[4], ys[4], val[3], sh[3], o6, o7, o8, o9;
+	u32 k;
+
+	for (k = 0; k < 6; k++)
+		v[x + 8 + k] = 0;
+	t33_mdns_sort(v + x, 4);
+	for (k = 0; k < 4; k++) {
+		xs[k] = (int)v[x + k];
+		ys[k] = (int)v[x + 4 + k];
+	}
+	if (xs[0] < xs[1] && xs[1] < xs[2] && xs[2] < xs[3]) {
+		t33_mdns_array_ks(8, 8, 1, xs, ys, &o6, &o7, &o8, &o9, val, sh);
+		for (k = 0; k < 3; k++) {
+			v[x + 8 + k] = (u32)val[k];
+			v[x + 11 + k] = (u32)sh[k];
+		}
+	}
+}
+
+/*
+ * The flat-area block (func_cur_flat_para_update / func_ref_flat_para_update):
+ * n words copied from s to d ending in a 4-point curve (t33_mdns_arr), its
+ * slopes after it, then word s + n.
+ */
+static inline void t33_mdns_flat(u32 *v, u32 s, u32 d, u32 n)
+{
+	t33_mdns_cp(v, d, s, n);
+	v[d + n + 6] = v[s + n];
+	t33_mdns_arr(v, d + n - 8);
+}
+
+/* func_cur_flat_para_update: words 0x47.. to 0x5da.. */
 T33_MDNS_FN t33_mdns_cur_flat(u32 *v)
 {
-  int F[24];
-  memset(F, 0, sizeof(F));
-  F[4] = 0;
-  F[5] = 0;
-  F[6] = 0;
-  F[7] = 0;
-  v[0x5da] = v[0x47];
-  FU(0) = 0;
-  FU(1) = 0;
-  v[0x5db] = v[0x48];
-  FU(2) = 0;
-  FU(3) = 0;
-  v[0x5dc] = v[0x49];
-  FU(11) = 0;
-  FU(12) = 0;
-  v[0x5dd] = v[0x4a];
-  FU(13) = 0;
-  FU(8) = 0;
-  FU(9) = 0;
-  FU(10) = 0;
-  FU(17) = 0;
-  FU(14) = 0;
-  FU(15) = 0;
-  FU(16) = 0;
-  t33_vb_copy(v, t33_mdns_cur_flat_cp0, ARRAY_SIZE(t33_mdns_cur_flat_cp0));
-  v[0x612] = 0;
-  v[0x613] = 0;
-  v[0x60f] = v[0x7c];
-  v[0x614] = 0;
-  v[0x615] = 0;
-  v[0x610] = v[0x7d];
-  v[0x616] = 0;
-  v[0x617] = 0;
-  v[0x611] = v[0x7e];
-  v[0x618] = v[0x7f];
-  t33_mdns_sort(v + 0x60a,4);
-  F[4] = (int)v[0x60a];
-  F[5] = (int)v[0x60b];
-  if (((F[4] < F[5]) && (F[6] = (int)v[0x60c], F[5] < F[6])) &&
-     (F[7] = (int)v[0x60d], F[6] < F[7])) {
-    FU(0) = v[0x60e];
-    FU(1) = v[0x60f];
-    FU(2) = v[0x610];
-    FU(3) = v[0x611];
-    t33_mdns_array_ks
-              (8,8,1,&F[4],(u32 *)&F[0],(u32 *)&F[17],(u32 *)&F[14],(u32 *)&F[15],(u32 *)&F[16],(u32 *)&F[11],(u32 *)&F[8])
-    ;
-    v[0x612] = FU(11);
-    v[0x613] = FU(12);
-    v[0x614] = FU(13);
-    v[0x615] = FU(8);
-    v[0x616] = FU(9);
-    v[0x617] = FU(10);
-  }
-
+	t33_mdns_flat(v, 0x47, 0x5da, 0x38);
 }
 
-static const struct t33_vcopy t33_mdns_cur_p1p2_cp0[] = {
-	{ 0x61c, 0x83, 0, 0 }, { 0x61d, 0x84, 0, 0 }, { 0x61e, 0x85, 0, 0 }, { 0x61f, 0x86, 0, 0 },
-	{ 0x620, 0x87, 0, 0 }, { 0x621, 0x88, 0, 0 }, { 0x622, 0x89, 0, 0 }, { 0x623, 0x8a, 0, 0 },
-	{ 0x624, 0x8b, 0, 0 }, { 0x625, 0x8c, 0, 0 }, { 0x626, 0x8d, 0, 0 }, { 0x627, 0x8e, 0, 0 },
-	{ 0x628, 0x8f, 0, 0 }, { 0x629, 0x90, 0, 0 }, { 0x62a, 0x91, 0, 0 }, { 0x62b, 0x92, 0, 0 },
-	{ 0x62c, 0x93, 0, 0 }, { 0x62d, 0x94, 0, 0 }, { 0x62e, 0x95, 0, 0 }, { 0x62f, 0x96, 0, 0 },
-	{ 0x630, 0x97, 0, 0 }, { 0x631, 0x98, 0, 0 }, { 0x632, 0x99, 0, 0 }, { 0x633, 0x9a, 0, 0 },
-	{ 0x634, 0x9b, 0, 0 }, { 0x635, 0x9c, 0, 0 }, { 0x636, 0x9d, 0, 0 }, { 0x637, 0x9e, 0, 0 },
-	{ 0x638, 0x9f, 0, 0 }, { 0x639, 0xa0, 0, 0 }, { 0x63a, 0xa1, 0, 0 }, { 0x63b, 0xa2, 0, 0 },
-	{ 0x63c, 0xa3, 0, 0 }, { 0x63d, 0xa4, 0, 0 }, { 0x63e, 0xa5, 0, 0 }, { 0x63f, 0xa6, 0, 0 },
-	{ 0x640, 0xa7, 0, 0 }, { 0x641, 0xa8, 0, 0 }, { 0x642, 0xa9, 0, 0 }, { 0x643, 0xaa, 0, 0 },
-	{ 0x644, 0xab, 0, 0 }, { 0x645, 0xac, 0, 0 }, { 0x646, 0xad, 0, 0 }, { 0x647, 0xae, 0, 0 },
-	{ 0x648, 0xaf, 0, 0 }, { 0x649, 0xb0, 0, 0 }, { 0x64a, 0xb1, 0, 0 }, { 0x64b, 0xb2, 0, 0 },
-	{ 0x64c, 0xb3, 0, 0 }, { 0x64d, 0xb4, 0, 0 }, { 0x64e, 0xb5, 0, 0 }, { 0x64f, 0xb6, 0, 0 },
-	{ 0x650, 0xb7, 0, 0 }, { 0x651, 0xb8, 0, 0 }, { 0x652, 0xb9, 0, 0 }, { 0x653, 0xba, 0, 0 },
-	{ 0x654, 0xbb, 0, 0 }, { 0x655, 0xbc, 0, 0 }, { 0x656, 0xbd, 0, 0 }, { 0x657, 0xbe, 0, 0 },
-	{ 0x658, 0xbf, 0, 0 }, { 0x659, 0xc0, 0, 0 }, { 0x65a, 0xc1, 0, 0 }, { 0x65b, 0xc2, 0, 0 },
-	{ 0x65c, 0xc3, 0, 0 }, { 0x65d, 0xc4, 0, 0 }, { 0x65e, 0xc5, 0, 0 }, { 0x65f, 0xc6, 0, 0 },
-	{ 0x660, 0xc7, 0, 0 }, { 0x661, 0xc8, 0, 0 }, { 0x662, 0xc9, 0, 0 }, { 0x663, 0xca, 0, 0 },
-	{ 0x664, 0xcb, 0, 0 }, { 0x665, 0xcc, 0, 0 }, { 0x666, 0xcd, 0, 0 }, { 0x667, 0xce, 0, 0 },
-	{ 0x668, 0xcf, 0, 0 }, { 0x669, 0xd0, 0, 0 }, { 0x66a, 0xd1, 0, 0 }, { 0x66b, 0xd2, 0, 0 },
-	{ 0x66c, 0xd3, 0, 0 }, { 0x66d, 0xd4, 0, 0 }, { 0x66e, 0xd5, 0, 0 }, { 0x66f, 0xd6, 0, 0 },
-	{ 0x670, 0xd7, 0, 0 }, { 0x671, 0xd8, 0, 0 },
-};
+/*
+ * The p1 / p2 block (func_cur_p1p2_para_update / func_ref_p1p2_para_update):
+ * 0x61 words copied from s to d, the tables at d + 0x1f (8), d + 0x15 (4) and
+ * d + 0x11 (4) sorted ascending, the segment at d + 0x51 with its slope to
+ * d + 0x61.
+ */
+static inline void t33_mdns_p1p2(u32 *v, u32 s, u32 d)
+{
+	u32 k;
 
-static const struct t33_vcopy t33_mdns_cur_p1p2_cp1[] = {
-	{ 0x672, 0xd9, 0, 0 }, { 0x673, 0xda, 0, 0 }, { 0x674, 0xdb, 0, 0 }, { 0x675, 0xdc, 0, 0 },
-	{ 0x676, 0xdd, 0, 0 }, { 0x677, 0xde, 0, 0 }, { 0x678, 0xdf, 0, 0 }, { 0x679, 0xe0, 0, 0 },
-};
+	for (k = 0; k < 0x61; k++)
+		v[d + k] = v[s + k];
+	t33_mdns_sort(v + d + 0x1f, 8);
+	t33_mdns_sort(v + d + 0x15, 4);
+	t33_mdns_sort(v + d + 0x11, 4);
+	t33_mdns_seg(v, d + 0x51, d + 0x61);
+}
 
+/* func_cur_p1p2_para_update: words 0x80.. to 0x619.. */
 T33_MDNS_FN t33_mdns_cur_p1p2(u32 *v)
 {
-  int iVar1;
-  int iVar2;
-  int F[16];
-  memset(F, 0, sizeof(F));
-  FU(4) = 0;
-  FU(5) = 0;
-  FU(2) = 0;
-  FU(3) = 0;
-  v[0x619] = v[0x80];
-  FU(9) = 0;
-  FU(8) = 0;
-  v[0x61a] = v[0x81];
-  FU(7) = 0;
-  FU(0) = 0;
-  v[0x61b] = v[0x82];
-  FU(1) = 0;
-  FU(6) = 0;
-  t33_vb_copy(v, t33_mdns_cur_p1p2_cp0, ARRAY_SIZE(t33_mdns_cur_p1p2_cp0));
-  v[0x67a] = 0;
-  v[0x67b] = 0;
-  t33_vb_copy(v, t33_mdns_cur_p1p2_cp1, ARRAY_SIZE(t33_mdns_cur_p1p2_cp1));
-  t33_mdns_sort(v + 0x638,8);
-  t33_mdns_sort(v + 0x62e,4);
-  t33_mdns_sort(v + 0x62a,4);
-  iVar1 = (int)v[0x66a];
-  iVar2 = (int)v[0x66b];
-  if (iVar2 < iVar1) {
-    v[0x66a] = iVar2;
-    v[0x66b] = iVar1;
-    iVar1 = (int)v[0x66a];
-    iVar2 = (int)v[0x66b];
-  }
-  if (iVar1 == iVar2) {
-    iVar2 = iVar1 + 1;
-    if (0xfe < iVar1) {
-      v[0x66a] = 0xfe;
-      iVar2 = 0xff;
-    }
-    v[0x66b] = iVar2;
-    FU(4) = v[0x66a];
-  }
-  else {
-    FU(4) = v[0x66a];
-  }
-  FU(2) = v[0x66c];
-  FU(5) = v[0x66b];
-  FU(3) = v[0x66d];
-  t33_mdns_value_ks
-            (8,8,1,(u32 *)&F[4],(u32 *)&F[2],(u32 *)&F[7],(u32 *)&F[0],(u32 *)&F[1],(u32 *)&F[6],(u32 *)&F[9],(u32 *)&F[8]);
-  v[0x67a] = FU(9);
-  v[0x67b] = FU(8);
-
+	t33_mdns_p1p2(v, 0x80, 0x619);
 }
 
-static const struct t33_vcopy t33_mdns_cur_text_cp0[] = {
-	{ 0x682, 0xe7, 0, 0 }, { 0x683, 0xe8, 0, 0 }, { 0x684, 0xe9, 0, 0 }, { 0x685, 0xea, 0, 0 },
-	{ 0x686, 0xeb, 0, 0 }, { 0x687, 0xec, 0, 0 }, { 0x688, 0xed, 0, 0 }, { 0x689, 0xee, 0, 0 },
-	{ 0x68a, 0xef, 0, 0 }, { 0x68b, 0xf0, 0, 0 }, { 0x68c, 0xf1, 0, 0 }, { 0x68d, 0xf2, 0, 0 },
-	{ 0x68e, 0xf3, 0, 0 }, { 0x68f, 0xf4, 0, 0 }, { 0x690, 0xf5, 0, 0 }, { 0x691, 0xf6, 0, 0 },
-	{ 0x692, 0xf7, 0, 0 }, { 0x693, 0xf8, 0, 0 }, { 0x694, 0xf9, 0, 0 },
-};
-
-static const struct t33_vcopy t33_mdns_cur_text_cp1[] = {
-	{ 0x697, 0xfc, 0, 0 }, { 0x698, 0xfd, 0, 0 }, { 0x699, 0xfe, 0, 0 }, { 0x69a, 0xff, 0, 0 },
-	{ 0x69b, 0x100, 0, 0 }, { 0x69c, 0x101, 0, 0 }, { 0x69d, 0x102, 0, 0 }, { 0x6a4, 0x103, 0, 0 },
-	{ 0x6a5, 0x104, 0, 0 }, { 0x6a6, 0x105, 0, 0 }, { 0x6a7, 0x106, 0, 0 },
-};
-
-static const struct t33_vcopy t33_mdns_cur_text_cp2[] = {
-	{ 0x6ab, 0x10a, 0, 0 }, { 0x6b2, 0x10b, 0, 0 }, { 0x6b3, 0x10c, 0, 0 }, { 0x6b4, 0x10d, 0, 0 },
-	{ 0x6b5, 0x10e, 0, 0 }, { 0x6b8, 0x10f, 0, 0 },
-};
-
+/*
+ * func_cur_text_para_update (texture block): words 0xe1.. to 0x67c.. with
+ * the slopes of the 4-point curves at 0x696 and 0x6a4 and of the segment at
+ * 0x6b2 inserted after them.
+ */
 T33_MDNS_FN t33_mdns_cur_text(u32 *v)
 {
-  int iVar1;
-  int iVar2;
-  int F[50];
-  memset(F, 0, sizeof(F));
-  FU(34) = 0;
-  FU(35) = 0;
-  FU(32) = 0;
-  FU(33) = 0;
-  ((u32 *)&F[41])[0] = 0;
-  FU(40) = 0;
-  FU(39) = 0;
-  FU(30) = 0;
-  FU(31) = 0;
-  FU(38) = 0;
-  F[12] = 0;
-  F[13] = 0;
-  F[14] = 0;
-  F[15] = 0;
-  FU(8) = 0;
-  FU(9) = 0;
-  FU(10) = 0;
-  FU(11) = 0;
-  FU(25) = 0;
-  FU(26) = 0;
-  FU(27) = 0;
-  FU(22) = 0;
-  FU(23) = 0;
-  FU(24) = 0;
-  F[4] = 0;
-  F[5] = 0;
-  F[6] = 0;
-  F[7] = 0;
-  FU(0) = 0;
-  FU(1) = 0;
-  v[0x67c] = v[0xe1];
-  FU(2) = 0;
-  FU(3) = 0;
-  v[0x67d] = v[0xe2];
-  FU(19) = 0;
-  FU(20) = 0;
-  v[0x67e] = v[0xe3];
-  FU(21) = 0;
-  FU(16) = 0;
-  v[0x67f] = v[0xe4];
-  FU(17) = 0;
-  FU(18) = 0;
-  v[0x680] = v[0xe5];
-  FU(37) = 0;
-  FU(28) = 0;
-  v[0x681] = v[0xe6];
-  FU(29) = 0;
-  FU(36) = 0;
-  t33_vb_copy(v, t33_mdns_cur_text_cp0, ARRAY_SIZE(t33_mdns_cur_text_cp0));
-  v[0x69e] = 0;
-  v[0x69f] = 0;
-  v[0x695] = v[0xfa];
-  v[0x6a0] = 0;
-  v[0x6a1] = 0;
-  v[0x696] = v[0xfb];
-  v[0x6a2] = 0;
-  v[0x6a3] = 0;
-  t33_vb_copy(v, t33_mdns_cur_text_cp1, ARRAY_SIZE(t33_mdns_cur_text_cp1));
-  v[0x6ac] = 0;
-  v[0x6ad] = 0;
-  v[0x6a8] = v[0x107];
-  v[0x6ae] = 0;
-  v[0x6af] = 0;
-  v[0x6a9] = v[0x108];
-  v[0x6b0] = 0;
-  v[0x6b1] = 0;
-  v[0x6aa] = v[0x109];
-  v[0x6b6] = 0;
-  v[0x6b7] = 0;
-  t33_vb_copy(v, t33_mdns_cur_text_cp2, ARRAY_SIZE(t33_mdns_cur_text_cp2));
-  t33_mdns_sort(v + 0x696,4);
-  iVar2 = (int)v[0x697];
-  if ((((int)v[0x696] < iVar2) && (iVar1 = (int)v[0x698], iVar2 < iVar1)) &&
-     (iVar1 < (int)v[0x699])) {
-    FU(0) = v[0x69a];
-    FU(1) = v[0x69b];
-    FU(2) = v[0x69c];
-    FU(3) = v[0x69d];
-    F[4] = (int)v[0x696];
-    F[5] = iVar2;
-    F[6] = iVar1;
-    F[7] = (int)v[0x699];
-    t33_mdns_array_ks
-              (8,8,1,&F[4],(u32 *)&F[0],(u32 *)&F[37],(u32 *)&F[28],(u32 *)&F[29],(u32 *)&F[36],(u32 *)&F[19],(u32 *)&F[16]
-              );
-    v[0x69e] = FU(19);
-    v[0x69f] = FU(20);
-    v[0x6a0] = FU(21);
-    v[0x6a1] = FU(16);
-    v[0x6a2] = FU(17);
-    v[0x6a3] = FU(18);
-  }
-  t33_mdns_sort(v + 0x6a4,4);
-  iVar2 = (int)v[0x6a5];
-  if ((int)v[0x6a4] < iVar2) {
-    iVar1 = (int)v[0x6a6];
-    if (iVar2 < iVar1) {
-      if (iVar1 < (int)v[0x6a7]) {
-        FU(8) = v[0x6a8];
-        FU(9) = v[0x6a9];
-        FU(10) = v[0x6aa];
-        FU(11) = v[0x6ab];
-        F[12] = (int)v[0x6a4];
-        F[13] = iVar2;
-        F[14] = iVar1;
-        F[15] = (int)v[0x6a7];
-        t33_mdns_array_ks
-                  (8,8,1,&F[12],(u32 *)&F[8],(u32 *)&F[37],(u32 *)&F[28],(u32 *)&F[29],(u32 *)&F[36],(u32 *)&F[25],
-                   (u32 *)&F[22]);
-        v[0x6ac] = FU(25);
-        v[0x6ad] = FU(26);
-        v[0x6ae] = FU(27);
-        v[0x6af] = FU(22);
-        v[0x6b0] = FU(23);
-        v[0x6b1] = FU(24);
-        iVar2 = (int)v[0x6b2];
-      }
-      else {
-        iVar2 = (int)v[0x6b2];
-      }
-    }
-    else {
-      iVar2 = (int)v[0x6b2];
-    }
-  }
-  else {
-    iVar2 = (int)v[0x6b2];
-  }
-  iVar1 = (int)v[0x6b3];
-  if (iVar1 < iVar2) {
-    v[0x6b2] = iVar1;
-    v[0x6b3] = iVar2;
-    iVar2 = (int)v[0x6b2];
-    iVar1 = (int)v[0x6b3];
-  }
-  else {
-    iVar2 = (int)v[0x6b2];
-  }
-  if (iVar2 == iVar1) {
-    iVar1 = iVar2 + 1;
-    if (0xfe < iVar2) {
-      v[0x6b2] = 0xfe;
-      iVar1 = 0xff;
-    }
-    v[0x6b3] = iVar1;
-    FU(34) = v[0x6b2];
-  }
-  else {
-    FU(34) = v[0x6b2];
-  }
-  FU(35) = v[0x6b3];
-  FU(32) = v[0x6b4];
-  FU(33) = v[0x6b5];
-  t33_mdns_value_ks
-            (8,8,1,(u32 *)&F[34],(u32 *)&F[32],(u32 *)&F[39],(u32 *)&F[30],(u32 *)&F[31],(u32 *)&F[38],((u32 *)&F[41]),(u32 *)&F[40]);
-  v[0x6b6] = ((u32 *)&F[41])[0];
-  v[0x6b7] = FU(40);
-
+	t33_mdns_cp(v, 0x67c, 0xe1, 0x22);
+	t33_mdns_cp(v, 0x6a4, 0x103, 8);
+	t33_mdns_cp(v, 0x6b2, 0x10b, 4);
+	v[0x6b8] = v[0x10f];
+	t33_mdns_arr(v, 0x696);
+	t33_mdns_arr(v, 0x6a4);
+	t33_mdns_seg(v, 0x6b2, 0x6b6);
 }
 
-static const struct t33_vcopy t33_mdns_ref_2d_ef_cp0[] = {
-	{ 0x6b9, 0x22d, 0, 0 }, { 0x6ba, 0x22e, 0, 0 }, { 0x6bb, 0x22f, 0, 0 }, { 0x6bc, 0x230, 0, 0 },
-	{ 0x6bd, 0x231, 0, 0 }, { 0x6be, 0x232, 0, 0 }, { 0x6bf, 0x233, 0, 0 }, { 0x6c0, 0x234, 0, 0 },
-	{ 0x6c1, 0x235, 0, 0 }, { 0x6c2, 0x236, 0, 0 }, { 0x6c3, 0x237, 0, 0 }, { 0x6c4, 0x238, 0, 0 },
-	{ 0x6c5, 0x239, 0, 0 }, { 0x6c6, 0x23a, 0, 0 }, { 0x6c7, 0x23b, 0, 0 }, { 0x6c8, 0x23c, 0, 0 },
-	{ 0x6c9, 0x23d, 0, 0 }, { 0x6ca, 0x23e, 0, 0 }, { 0x6cb, 0x23f, 0, 0 }, { 0x6cc, 0x240, 0, 0 },
-	{ 0x6cd, 0x241, 0, 0 }, { 0x6ce, 0x242, 0, 0 }, { 0x6cf, 0x243, 0, 0 }, { 0x6d0, 0x244, 0, 0 },
-	{ 0x6d1, 0x245, 0, 0 }, { 0x6d2, 0x246, 0, 0 }, { 0x6d3, 0x247, 0, 0 }, { 0x6d4, 0x248, 0, 0 },
-	{ 0x6d5, 0x249, 0, 0 }, { 0x6d6, 0x24a, 0, 0 }, { 0x6d7, 0x24b, 0, 0 }, { 0x6d8, 0x24c, 0, 0 },
-	{ 0x6d9, 0x24d, 0, 0 }, { 0x6da, 0x24e, 0, 0 }, { 0x6db, 0x24f, 0, 0 }, { 0x6dc, 0x250, 0, 0 },
-	{ 0x6dd, 0x251, 0, 0 }, { 0x6de, 0x252, 0, 0 }, { 0x6df, 0x253, 0, 0 }, { 0x6e0, 0x254, 0, 0 },
-	{ 0x6e1, 0x255, 0, 0 }, { 0x6e2, 0x256, 0, 0 }, { 0x6e3, 0x257, 0, 0 }, { 0x6e4, 0x258, 0, 0 },
-	{ 0x6e5, 0x259, 0, 0 }, { 0x6e6, 0x25a, 0, 0 }, { 0x6e7, 0x25b, 0, 0 }, { 0x6e8, 0x25c, 0, 0 },
-	{ 0x6e9, 0x25d, 0, 0 }, { 0x6ea, 0x25e, 0, 0 }, { 0x6eb, 0x25f, 0, 0 }, { 0x6ec, 0x260, 0, 0 },
-	{ 0x6ed, 0x261, 0, 0 }, { 0x6ee, 0x262, 0, 0 }, { 0x6ef, 0x263, 0, 0 }, { 0x6f0, 0x264, 0, 0 },
-	{ 0x6f1, 0x265, 0, 0 }, { 0x6f2, 0x266, 0, 0 }, { 0x6f3, 0x267, 0, 0 }, { 0x6f4, 0x268, 0, 0 },
-	{ 0x6f5, 0x269, 0, 0 }, { 0x6f6, 0x26a, 0, 0 }, { 0x6f7, 0x26b, 0, 0 }, { 0x6f8, 0x26c, 0, 0 },
-	{ 0x6f9, 0x26d, 0, 0 }, { 0x6fa, 0x26e, 0, 0 }, { 0x6fb, 0x26f, 0, 0 }, { 0x6fc, 0x270, 0, 0 },
-	{ 0x6fd, 0x271, 0, 0 }, { 0x6fe, 0x272, 0, 0 }, { 0x6ff, 0x273, 0, 0 }, { 0x700, 0x274, 0, 0 },
-	{ 0x701, 0x275, 0, 0 }, { 0x702, 0x276, 0, 0 }, { 0x703, 0x277, 0, 0 }, { 0x704, 0x278, 0, 0 },
-	{ 0x705, 0x279, 0, 0 }, { 0x706, 0x27a, 0, 0 }, { 0x707, 0x27b, 0, 0 }, { 0x708, 0x27c, 0, 0 },
-	{ 0x709, 0x27d, 0, 0 }, { 0x70a, 0x27e, 0, 0 }, { 0x70b, 0x27f, 0, 0 }, { 0x70c, 0x280, 0, 0 },
-	{ 0x70d, 0x281, 0, 0 }, { 0x70e, 0x282, 0, 0 }, { 0x70f, 0x283, 0, 0 }, { 0x710, 0x284, 0, 0 },
-	{ 0x711, 0x285, 0, 0 }, { 0x712, 0x286, 0, 0 }, { 0x713, 0x287, 0, 0 }, { 0x714, 0x288, 0, 0 },
-	{ 0x715, 0x289, 0, 0 }, { 0x716, 0x28a, 0, 0 }, { 0x717, 0x28b, 0, 0 }, { 0x718, 0x28c, 0, 0 },
-	{ 0x719, 0x28d, 0, 0 }, { 0x71a, 0x28e, 0, 0 }, { 0x71b, 0x28f, 0, 0 }, { 0x71c, 0x290, 0, 0 },
-	{ 0x71d, 0x291, 0, 0 }, { 0x71e, 0x292, 0, 0 }, { 0x71f, 0x293, 0, 0 }, { 0x720, 0x294, 0, 0 },
-	{ 0x721, 0x295, 0, 0 }, { 0x722, 0x296, 0, 0 }, { 0x723, 0x297, 0, 0 }, { 0x724, 0x298, 0, 0 },
-	{ 0x725, 0x299, 0, 0 }, { 0x726, 0x29a, 0, 0 }, { 0x727, 0x29b, 0, 0 }, { 0x728, 0x29c, 0, 0 },
-	{ 0x729, 0x29d, 0, 0 }, { 0x72a, 0x29e, 0, 0 }, { 0x72b, 0x29f, 0, 0 }, { 0x72c, 0x2a0, 0, 0 },
-	{ 0x72d, 0x2a1, 0, 0 }, { 0x72e, 0x2a2, 0, 0 }, { 0x72f, 0x2a3, 0, 0 }, { 0x730, 0x2a4, 0, 0 },
-	{ 0x731, 0x2a5, 0, 0 }, { 0x732, 0x2a6, 0, 0 }, { 0x733, 0x2a7, 0, 0 }, { 0x734, 0x2a8, 0, 0 },
-	{ 0x735, 0x2a9, 0, 0 }, { 0x736, 0x2aa, 0, 0 }, { 0x737, 0x2ab, 0, 0 }, { 0x738, 0x2ac, 0, 0 },
-};
-
+/* func_ref_2d_ef_para_update: words 0x22d.. to 0x6b9.. */
 T33_MDNS_FN t33_mdns_ref_2d_ef(u32 *v)
 {
-  int iVar1;
-  int iVar2;
-  u32 *puVar3;
-  u32 *puVar5;
-  int F[66];
-  memset(F, 0, sizeof(F));
-  FU(52) = 0;
-  FU(53) = 0;
-  FU(50) = 0;
-  FU(51) = 0;
-  FU(57) = 0;
-  FU(56) = 0;
-  FU(55) = 0;
-  FU(48) = 0;
-  FU(49) = 0;
-  FU(54) = 0;
-  memset(((u32 *)&F[32]),0,0x40);
-  memset(((u32 *)&F[16]),0,0x40);
-  memcpy(((u8 *)&F[0]),t33_mdns_nlm_flags,0x40);
-  t33_vb_copy(v, t33_mdns_ref_2d_ef_cp0, ARRAY_SIZE(t33_mdns_ref_2d_ef_cp0));
-  iVar2 = (int)v[0x2af];
-  v[0x739] = v[0x2ad];
-  v[0x740] = v[0x2b2];
-  iVar1 = (int)v[0x2ae];
-  FU(50) = v[0x2b0];
-  v[0x741] = v[0x2b3];
-  FU(51) = v[0x2b1];
-  v[0x73a] = iVar1;
-  v[0x742] = v[0x2b4];
-  v[0x73b] = iVar2;
-  v[0x73c] = FU(50);
-  v[0x743] = v[0x2b5];
-  v[0x73d] = FU(51);
-  v[0x73e] = 0;
-  v[0x744] = v[0x2b6];
-  v[0x73f] = 0;
-  v[0x749] = 0;
-  v[0x745] = v[0x2b7];
-  v[0x74a] = 0;
-  v[0x746] = v[0x2b8];
-  v[0x747] = v[0x2b9];
-  v[0x748] = v[0x2ba];
-  v[0x74b] = 0;
-  v[0x74c] = 0;
-  v[0x74d] = 0;
-  v[0x769] = v[0x2bb];
-  v[0x74e] = 0;
-  v[0x74f] = 0;
-  v[0x750] = 0;
-  v[0x751] = 0;
-  v[0x752] = 0;
-  v[0x753] = 0;
-  v[0x754] = 0;
-  v[0x755] = 0;
-  v[0x756] = 0;
-  v[0x757] = 0;
-  v[0x758] = 0;
-  v[0x759] = 0;
-  v[0x75a] = 0;
-  v[0x75b] = 0;
-  v[0x75c] = 0;
-  v[0x75d] = 0;
-  v[0x75e] = 0;
-  v[0x75f] = 0;
-  v[0x760] = 0;
-  v[0x761] = 0;
-  v[0x762] = 0;
-  v[0x763] = 0;
-  v[0x764] = 0;
-  v[0x765] = 0;
-  v[0x766] = 0;
-  v[0x767] = 0;
-  v[0x768] = 0;
-  v[0x76a] = v[0x2bc];
-  if (iVar2 < iVar1) {
-    v[0x73a] = iVar2;
-    v[0x73b] = iVar1;
-    iVar1 = (int)v[0x73a];
-  }
-  else {
-    iVar1 = (int)v[0x73a];
-  }
-  if (iVar1 == (int)v[0x73b]) {
-    iVar2 = iVar1 + 1;
-    if (0xfe < iVar1) {
-      v[0x73a] = 0xfe;
-      iVar2 = 0xff;
-    }
-    v[0x73b] = iVar2;
-    FU(52) = v[0x73a];
-  }
-  else {
-    FU(52) = v[0x73a];
-  }
-  FU(53) = v[0x73b];
-  t33_mdns_value_ks
-            (8,8,1,(u32 *)&F[52],(u32 *)&F[50],(u32 *)&F[55],(u32 *)&F[48],(u32 *)&F[49],(u32 *)&F[54],(u32 *)&F[57],(u32 *)&F[56]);
-  v[0x73e] = FU(57);
-  v[0x73f] = FU(56);
-  t33_mdns_nlm_lut(v[0x740],((u32 *)&F[32]),((u8 *)&F[0]),5,2);
-  t33_mdns_nlm_lut(v[0x742],((u32 *)&F[16]),((u8 *)&F[0]),5,2);
-  iVar1 = 0;
-  puVar5 = (u32 *)(v + 0x749);
-  do {
-    *puVar5 = *(u32 *)((u8 *)((u32 *)&F[32]) + iVar1);
-    puVar3 = (u32 *)((u8 *)((u32 *)&F[16]) + iVar1);
-    iVar1 = iVar1 + 4;
-    puVar5[0x10] = *puVar3;
-    puVar5 = puVar5 + 1;
-  } while (iVar1 != 0x40);
-
+	t33_mdns_2d_ef(v, 0x22d, 0x6b9, 0x81);
 }
 
-static const struct t33_vcopy t33_mdns_ref_flat_cp0[] = {
-	{ 0x76f, 0x2c1, 0, 0 }, { 0x770, 0x2c2, 0, 0 }, { 0x771, 0x2c3, 0, 0 }, { 0x772, 0x2c4, 0, 0 },
-	{ 0x773, 0x2c5, 0, 0 }, { 0x774, 0x2c6, 0, 0 }, { 0x775, 0x2c7, 0, 0 }, { 0x776, 0x2c8, 0, 0 },
-	{ 0x777, 0x2c9, 0, 0 }, { 0x778, 0x2ca, 0, 0 }, { 0x779, 0x2cb, 0, 0 }, { 0x77a, 0x2cc, 0, 0 },
-	{ 0x77b, 0x2cd, 0, 0 }, { 0x77c, 0x2ce, 0, 0 }, { 0x77d, 0x2cf, 0, 0 }, { 0x77e, 0x2d0, 0, 0 },
-	{ 0x77f, 0x2d1, 0, 0 }, { 0x780, 0x2d2, 0, 0 }, { 0x781, 0x2d3, 0, 0 }, { 0x782, 0x2d4, 0, 0 },
-	{ 0x783, 0x2d5, 0, 0 }, { 0x784, 0x2d6, 0, 0 }, { 0x785, 0x2d7, 0, 0 }, { 0x786, 0x2d8, 0, 0 },
-	{ 0x787, 0x2d9, 0, 0 }, { 0x788, 0x2da, 0, 0 }, { 0x789, 0x2db, 0, 0 }, { 0x78a, 0x2dc, 0, 0 },
-	{ 0x78b, 0x2dd, 0, 0 }, { 0x78c, 0x2de, 0, 0 }, { 0x78d, 0x2df, 0, 0 }, { 0x78e, 0x2e0, 0, 0 },
-	{ 0x78f, 0x2e1, 0, 0 }, { 0x790, 0x2e2, 0, 0 }, { 0x791, 0x2e3, 0, 0 }, { 0x792, 0x2e4, 0, 0 },
-	{ 0x793, 0x2e5, 0, 0 }, { 0x794, 0x2e6, 0, 0 }, { 0x795, 0x2e7, 0, 0 }, { 0x796, 0x2e8, 0, 0 },
-	{ 0x797, 0x2e9, 0, 0 }, { 0x798, 0x2ea, 0, 0 }, { 0x799, 0x2eb, 0, 0 }, { 0x79a, 0x2ec, 0, 0 },
-	{ 0x79b, 0x2ed, 0, 0 }, { 0x79c, 0x2ee, 0, 0 }, { 0x79d, 0x2ef, 0, 0 }, { 0x79e, 0x2f0, 0, 0 },
-	{ 0x79f, 0x2f1, 0, 0 }, { 0x7a0, 0x2f2, 0, 0 }, { 0x7a1, 0x2f3, 0, 0 }, { 0x7a2, 0x2f4, 0, 0 },
-	{ 0x7a3, 0x2f5, 0, 0 }, { 0x7a4, 0x2f6, 0, 0 }, { 0x7a5, 0x2f7, 0, 0 }, { 0x7a6, 0x2f8, 0, 0 },
-	{ 0x7a7, 0x2f9, 0, 0 }, { 0x7a8, 0x2fa, 0, 0 }, { 0x7a9, 0x2fb, 0, 0 }, { 0x7aa, 0x2fc, 0, 0 },
-	{ 0x7ab, 0x2fd, 0, 0 }, { 0x7ac, 0x2fe, 0, 0 }, { 0x7ad, 0x2ff, 0, 0 }, { 0x7ae, 0x300, 0, 0 },
-	{ 0x7af, 0x301, 0, 0 },
-};
-
+/* func_ref_flat_para_update: words 0x2bd.. to 0x76b.. */
 T33_MDNS_FN t33_mdns_ref_flat(u32 *v)
 {
-  int F[24];
-  memset(F, 0, sizeof(F));
-  F[4] = 0;
-  F[5] = 0;
-  F[6] = 0;
-  F[7] = 0;
-  v[0x76b] = v[0x2bd];
-  FU(0) = 0;
-  FU(1) = 0;
-  v[0x76c] = v[0x2be];
-  FU(2) = 0;
-  FU(3) = 0;
-  v[0x76d] = v[0x2bf];
-  FU(11) = 0;
-  FU(12) = 0;
-  v[0x76e] = v[0x2c0];
-  FU(13) = 0;
-  FU(8) = 0;
-  FU(9) = 0;
-  FU(10) = 0;
-  FU(17) = 0;
-  FU(14) = 0;
-  FU(15) = 0;
-  FU(16) = 0;
-  t33_vb_copy(v, t33_mdns_ref_flat_cp0, ARRAY_SIZE(t33_mdns_ref_flat_cp0));
-  v[0x7b3] = 0;
-  v[0x7b4] = 0;
-  v[0x7b0] = v[0x302];
-  v[0x7b5] = 0;
-  v[0x7b6] = 0;
-  v[0x7b1] = v[0x303];
-  v[0x7b7] = 0;
-  v[0x7b8] = 0;
-  v[0x7b2] = v[0x304];
-  v[0x7b9] = v[0x305];
-  t33_mdns_sort(v + 0x7ab,4);
-  F[4] = (int)v[0x7ab];
-  F[5] = (int)v[0x7ac];
-  if (((F[4] < F[5]) && (F[6] = (int)v[0x7ad], F[5] < F[6])) &&
-     (F[7] = (int)v[0x7ae], F[6] < F[7])) {
-    FU(0) = v[0x7af];
-    FU(1) = v[0x7b0];
-    FU(2) = v[0x7b1];
-    FU(3) = v[0x7b2];
-    t33_mdns_array_ks
-              (8,8,1,&F[4],(u32 *)&F[0],(u32 *)&F[17],(u32 *)&F[14],(u32 *)&F[15],(u32 *)&F[16],(u32 *)&F[11],(u32 *)&F[8])
-    ;
-    v[0x7b3] = FU(11);
-    v[0x7b4] = FU(12);
-    v[0x7b5] = FU(13);
-    v[0x7b6] = FU(8);
-    v[0x7b7] = FU(9);
-    v[0x7b8] = FU(10);
-  }
-
+	t33_mdns_flat(v, 0x2bd, 0x76b, 0x48);
 }
 
-static const struct t33_vcopy t33_mdns_ref_p1p2_cp0[] = {
-	{ 0x7bd, 0x309, 0, 0 }, { 0x7be, 0x30a, 0, 0 }, { 0x7bf, 0x30b, 0, 0 }, { 0x7c0, 0x30c, 0, 0 },
-	{ 0x7c1, 0x30d, 0, 0 }, { 0x7c2, 0x30e, 0, 0 }, { 0x7c3, 0x30f, 0, 0 }, { 0x7c4, 0x310, 0, 0 },
-	{ 0x7c5, 0x311, 0, 0 }, { 0x7c6, 0x312, 0, 0 }, { 0x7c7, 0x313, 0, 0 }, { 0x7c8, 0x314, 0, 0 },
-	{ 0x7c9, 0x315, 0, 0 }, { 0x7ca, 0x316, 0, 0 }, { 0x7cb, 0x317, 0, 0 }, { 0x7cc, 0x318, 0, 0 },
-	{ 0x7cd, 0x319, 0, 0 }, { 0x7ce, 0x31a, 0, 0 }, { 0x7cf, 0x31b, 0, 0 }, { 0x7d0, 0x31c, 0, 0 },
-	{ 0x7d1, 0x31d, 0, 0 }, { 0x7d2, 0x31e, 0, 0 }, { 0x7d3, 0x31f, 0, 0 }, { 0x7d4, 0x320, 0, 0 },
-	{ 0x7d5, 0x321, 0, 0 }, { 0x7d6, 0x322, 0, 0 }, { 0x7d7, 0x323, 0, 0 }, { 0x7d8, 0x324, 0, 0 },
-	{ 0x7d9, 0x325, 0, 0 }, { 0x7da, 0x326, 0, 0 }, { 0x7db, 0x327, 0, 0 }, { 0x7dc, 0x328, 0, 0 },
-	{ 0x7dd, 0x329, 0, 0 }, { 0x7de, 0x32a, 0, 0 }, { 0x7df, 0x32b, 0, 0 }, { 0x7e0, 0x32c, 0, 0 },
-	{ 0x7e1, 0x32d, 0, 0 }, { 0x7e2, 0x32e, 0, 0 }, { 0x7e3, 0x32f, 0, 0 }, { 0x7e4, 0x330, 0, 0 },
-	{ 0x7e5, 0x331, 0, 0 }, { 0x7e6, 0x332, 0, 0 }, { 0x7e7, 0x333, 0, 0 }, { 0x7e8, 0x334, 0, 0 },
-	{ 0x7e9, 0x335, 0, 0 }, { 0x7ea, 0x336, 0, 0 }, { 0x7eb, 0x337, 0, 0 }, { 0x7ec, 0x338, 0, 0 },
-	{ 0x7ed, 0x339, 0, 0 }, { 0x7ee, 0x33a, 0, 0 }, { 0x7ef, 0x33b, 0, 0 }, { 0x7f0, 0x33c, 0, 0 },
-	{ 0x7f1, 0x33d, 0, 0 }, { 0x7f2, 0x33e, 0, 0 }, { 0x7f3, 0x33f, 0, 0 }, { 0x7f4, 0x340, 0, 0 },
-	{ 0x7f5, 0x341, 0, 0 }, { 0x7f6, 0x342, 0, 0 }, { 0x7f7, 0x343, 0, 0 }, { 0x7f8, 0x344, 0, 0 },
-	{ 0x7f9, 0x345, 0, 0 }, { 0x7fa, 0x346, 0, 0 }, { 0x7fb, 0x347, 0, 0 }, { 0x7fc, 0x348, 0, 0 },
-	{ 0x7fd, 0x349, 0, 0 }, { 0x7fe, 0x34a, 0, 0 }, { 0x7ff, 0x34b, 0, 0 }, { 0x800, 0x34c, 0, 0 },
-	{ 0x801, 0x34d, 0, 0 }, { 0x802, 0x34e, 0, 0 }, { 0x803, 0x34f, 0, 0 }, { 0x804, 0x350, 0, 0 },
-	{ 0x805, 0x351, 0, 0 }, { 0x806, 0x352, 0, 0 }, { 0x807, 0x353, 0, 0 }, { 0x808, 0x354, 0, 0 },
-	{ 0x809, 0x355, 0, 0 }, { 0x80a, 0x356, 0, 0 }, { 0x80b, 0x357, 0, 0 }, { 0x80c, 0x358, 0, 0 },
-	{ 0x80d, 0x359, 0, 0 }, { 0x80e, 0x35a, 0, 0 }, { 0x80f, 0x35b, 0, 0 }, { 0x810, 0x35c, 0, 0 },
-	{ 0x811, 0x35d, 0, 0 }, { 0x812, 0x35e, 0, 0 },
-};
-
-static const struct t33_vcopy t33_mdns_ref_p1p2_cp1[] = {
-	{ 0x813, 0x35f, 0, 0 }, { 0x814, 0x360, 0, 0 }, { 0x815, 0x361, 0, 0 }, { 0x816, 0x362, 0, 0 },
-	{ 0x817, 0x363, 0, 0 }, { 0x818, 0x364, 0, 0 }, { 0x819, 0x365, 0, 0 }, { 0x81a, 0x366, 0, 0 },
-};
-
+/* func_ref_p1p2_para_update: words 0x306.. to 0x7ba.. */
 T33_MDNS_FN t33_mdns_ref_p1p2(u32 *v)
 {
-  int iVar1;
-  int iVar2;
-  int F[16];
-  memset(F, 0, sizeof(F));
-  FU(4) = 0;
-  FU(5) = 0;
-  FU(2) = 0;
-  FU(3) = 0;
-  v[0x7ba] = v[0x306];
-  FU(9) = 0;
-  FU(8) = 0;
-  v[0x7bb] = v[0x307];
-  FU(7) = 0;
-  FU(0) = 0;
-  v[0x7bc] = v[0x308];
-  FU(1) = 0;
-  FU(6) = 0;
-  t33_vb_copy(v, t33_mdns_ref_p1p2_cp0, ARRAY_SIZE(t33_mdns_ref_p1p2_cp0));
-  v[0x81b] = 0;
-  v[0x81c] = 0;
-  t33_vb_copy(v, t33_mdns_ref_p1p2_cp1, ARRAY_SIZE(t33_mdns_ref_p1p2_cp1));
-  t33_mdns_sort(v + 0x7d9,8);
-  t33_mdns_sort(v + 0x7cf,4);
-  t33_mdns_sort(v + 0x7cb,4);
-  iVar1 = (int)v[0x80b];
-  iVar2 = (int)v[0x80c];
-  if (iVar2 < iVar1) {
-    v[0x80b] = iVar2;
-    v[0x80c] = iVar1;
-    iVar1 = (int)v[0x80b];
-    iVar2 = (int)v[0x80c];
-  }
-  if (iVar1 == iVar2) {
-    iVar2 = iVar1 + 1;
-    if (0xfe < iVar1) {
-      v[0x80b] = 0xfe;
-      iVar2 = 0xff;
-    }
-    v[0x80c] = iVar2;
-    FU(4) = v[0x80b];
-  }
-  else {
-    FU(4) = v[0x80b];
-  }
-  FU(2) = v[0x80d];
-  FU(5) = v[0x80c];
-  FU(3) = v[0x80e];
-  t33_mdns_value_ks
-            (8,8,1,(u32 *)&F[4],(u32 *)&F[2],(u32 *)&F[7],(u32 *)&F[0],(u32 *)&F[1],(u32 *)&F[6],(u32 *)&F[9],(u32 *)&F[8]);
-  v[0x81b] = FU(9);
-  v[0x81c] = FU(8);
-
+	t33_mdns_p1p2(v, 0x306, 0x7ba);
 }
 
-static const struct t33_vcopy t33_mdns_para_cp0[] = {
-	{ 0x821, 0x36b, 0, 0 }, { 0x822, 0x36c, 0, 0 }, { 0x823, 0x36d, 0, 0 }, { 0x824, 0x36e, 0, 0 },
-	{ 0x825, 0x36f, 0, 0 }, { 0x826, 0x370, 0, 0 }, { 0x827, 0x371, 0, 0 }, { 0x828, 0x372, 0, 0 },
-	{ 0x829, 0x373, 0, 0 }, { 0x82a, 0x374, 0, 0 }, { 0x82b, 0x375, 0, 0 }, { 0x82c, 0x376, 0, 0 },
-	{ 0x82d, 0x377, 0, 0 }, { 0x82e, 0x378, 0, 0 }, { 0x82f, 0x379, 0, 0 }, { 0x830, 0x37a, 0, 0 },
-	{ 0x831, 0x37b, 0, 0 }, { 0x832, 0x37c, 0, 0 }, { 0x833, 0x37d, 0, 0 }, { 0x834, 0x37e, 0, 0 },
-	{ 0x835, 0x37f, 0, 0 }, { 0x836, 0x380, 0, 0 }, { 0x837, 0x381, 0, 0 },
-};
-
-static const struct t33_vcopy t33_mdns_para_cp1[] = {
-	{ 0x83a, 0x384, 0, 0 }, { 0x83b, 0x385, 0, 0 }, { 0x83c, 0x386, 0, 0 }, { 0x83d, 0x387, 0, 0 },
-	{ 0x83e, 0x388, 0, 0 }, { 0x845, 0x389, 0, 0 }, { 0x846, 0x38a, 0, 0 }, { 0x847, 0x38b, 0, 0 },
-	{ 0x848, 0x38c, 0, 0 }, { 0x849, 0x38d, 0, 0 }, { 0x84a, 0x38e, 0, 0 },
-};
-
-static const struct t33_vcopy t33_mdns_para_cp2[] = {
-	{ 0x853, 0x391, 0, 0 }, { 0x854, 0x392, 0, 0 }, { 0x855, 0x393, 0, 0 }, { 0x856, 0x394, 0, 0 },
-	{ 0x857, 0x395, 0, 0 }, { 0x858, 0x396, 0, 0 }, { 0x859, 0x397, 0, 0 }, { 0x85a, 0x398, 0, 0 },
-	{ 0x85b, 0x399, 0, 0 }, { 0x85c, 0x39a, 0, 0 }, { 0x85d, 0x39b, 0, 0 }, { 0x85e, 0x39c, 0, 0 },
-	{ 0x85f, 0x39d, 0, 0 }, { 0x860, 0x39e, 0, 0 }, { 0x861, 0x39f, 0, 0 }, { 0x862, 0x3a0, 0, 0 },
-	{ 0x863, 0x3a1, 0, 0 }, { 0x864, 0x3a2, 0, 0 }, { 0x865, 0x3a3, 0, 0 }, { 0x866, 0x3a4, 0, 0 },
-	{ 0x867, 0x3a5, 0, 0 }, { 0x868, 0x3a6, 0, 0 }, { 0x869, 0x3a7, 0, 0 }, { 0x86a, 0x3a8, 0, 0 },
-	{ 0x86b, 0x3a9, 0, 0 }, { 0x86c, 0x3aa, 0, 0 }, { 0x86d, 0x3ab, 0, 0 },
-};
-
+/*
+ * func_mdns_para_update: the parts above, then the common block (words
+ * 0x367.. to 0x81d..): the 4-point curves at 0x837 and 0x845 and the
+ * 8 segments with x0 at 0x853 + i, y0 at 0x85b + i, x1 at 0x863 + i and
+ * y1 at 0x86b + i (slopes to 0x873 + i / 0x87b + i).
+ */
 T33_MDNS_FN t33_mdns_para(u32 *v)
 {
-  int *piVar1;
-  int iVar2;
-  int iVar3;
-  u32 *puVar4;
-  u32 *puVar7;
-  int F[102];
-  memset(F, 0, sizeof(F));
-  
-  
-  t33_mdns_y(v);
-  t33_mdns_cdns(v);
-  t33_mdns_cur_2d_ef(v);
-  t33_mdns_cur_flat(v);
-  t33_mdns_cur_p1p2(v);
-  t33_mdns_cur_text(v);
-  t33_mdns_ref_2d_ef(v);
-  t33_mdns_ref_flat(v);
-  t33_mdns_ref_p1p2(v);
-  F[60] = 0;
-  F[61] = 0;
-  F[62] = 0;
-  F[63] = 0;
-  FU(56) = 0;
-  FU(57) = 0;
-  FU(58) = 0;
-  FU(59) = 0;
-  FU(73) = 0;
-  FU(74) = 0;
-  FU(75) = 0;
-  FU(70) = 0;
-  FU(71) = 0;
-  FU(72) = 0;
-  ((u32 *)&F[89])[0] = 0;
-  FU(82) = 0;
-  FU(83) = 0;
-  FU(88) = 0;
-  F[52] = 0;
-  F[53] = 0;
-  F[54] = 0;
-  F[55] = 0;
-  FU(48) = 0;
-  FU(49) = 0;
-  FU(50) = 0;
-  FU(51) = 0;
-  FU(67) = 0;
-  FU(68) = 0;
-  FU(69) = 0;
-  FU(64) = 0;
-  FU(65) = 0;
-  FU(66) = 0;
-  memset(((u32 *)&F[40]),0,0x20);
-  memset(((u32 *)&F[32]),0,0x20);
-  memset(((u32 *)&F[24]),0,0x20);
-  memset(((u32 *)&F[16]),0,0x20);
-  memset(((u32 *)&F[8]),0,0x20);
-  memset(((u32 *)&F[0]),0,0x20);
-  FU(87) = 0;
-  FU(86) = 0;
-  v[0x81d] = v[0x367];
-  FU(85) = 0;
-  FU(80) = 0;
-  v[0x81e] = v[0x368];
-  FU(81) = 0;
-  FU(84) = 0;
-  v[0x81f] = v[0x369];
-  FU(78) = 0;
-  FU(79) = 0;
-  v[0x820] = v[0x36a];
-  FU(76) = 0;
-  FU(77) = 0;
-  t33_vb_copy(v, t33_mdns_para_cp0, ARRAY_SIZE(t33_mdns_para_cp0));
-  v[0x83f] = 0;
-  v[0x840] = 0;
-  v[0x838] = v[0x382];
-  v[0x841] = 0;
-  v[0x842] = 0;
-  v[0x839] = v[0x383];
-  v[0x843] = 0;
-  v[0x844] = 0;
-  t33_vb_copy(v, t33_mdns_para_cp1, ARRAY_SIZE(t33_mdns_para_cp1));
-  v[0x84d] = 0;
-  v[0x84e] = 0;
-  v[0x84b] = v[0x38f];
-  v[0x84f] = 0;
-  v[0x850] = 0;
-  v[0x84c] = v[0x390];
-  v[0x851] = 0;
-  v[0x852] = 0;
-  t33_vb_copy(v, t33_mdns_para_cp2, ARRAY_SIZE(t33_mdns_para_cp2));
-  v[0x873] = 0;
-  v[0x874] = 0;
-  v[0x86e] = v[0x3ac];
-  v[0x875] = 0;
-  v[0x876] = 0;
-  v[0x86f] = v[0x3ad];
-  v[0x877] = 0;
-  v[0x878] = 0;
-  v[0x870] = v[0x3ae];
-  v[0x879] = 0;
-  v[0x87a] = 0;
-  v[0x871] = v[0x3af];
-  v[0x87b] = 0;
-  v[0x87c] = 0;
-  v[0x872] = v[0x3b0];
-  v[0x87d] = 0;
-  v[0x87e] = 0;
-  v[0x883] = v[0x3b1];
-  v[0x87f] = 0;
-  v[0x880] = 0;
-  v[0x881] = 0;
-  v[0x882] = 0;
-  iVar2 = (int)v[0x853];
-  piVar1 = (int *)(v + 0x863);
-  for (;;) {
-    iVar3 = *piVar1;
-    if (iVar3 < iVar2) {
-      piVar1[-0x10] = iVar3;
-      *piVar1 = iVar2;
-      iVar2 = piVar1[-0x10];
-      iVar3 = *piVar1;
-    }
-    if (iVar2 == iVar3) {
-      if (iVar2 < 0xff) {
-        *piVar1 = iVar2 + 1;
-      }
-      else {
-        piVar1[-0x10] = 0xfe;
-        *piVar1 = 0xff;
-      }
-    }
-    if (piVar1 + 1 == (int *)(v + 0x86b)) break;
-    iVar2 = piVar1[-0xf];
-    piVar1 = piVar1 + 1;
-  }
-  t33_mdns_sort(v + 0x837,4);
-  iVar2 = (int)v[0x838];
-  if ((((int)v[0x837] < iVar2) && (iVar3 = (int)v[0x839], iVar2 < iVar3)) &&
-     (iVar3 < (int)v[0x83a])) {
-    FU(56) = v[0x83b];
-    FU(57) = v[0x83c];
-    FU(58) = v[0x83d];
-    FU(59) = v[0x83e];
-    F[60] = (int)v[0x837];
-    F[61] = iVar2;
-    F[62] = iVar3;
-    F[63] = (int)v[0x83a];
-    t33_mdns_array_ks
-              (8,8,1,&F[60],(u32 *)&F[56],((u32 *)&F[89]),(u32 *)&F[82],(u32 *)&F[83],(u32 *)&F[88],(u32 *)&F[73],
-               (u32 *)&F[70]);
-    v[0x83f] = FU(73);
-    v[0x840] = FU(74);
-    v[0x841] = FU(75);
-    v[0x842] = FU(70);
-    v[0x843] = FU(71);
-    v[0x844] = FU(72);
-  }
-  t33_mdns_sort(v + 0x845,4);
-  iVar2 = (int)v[0x846];
-  if ((int)v[0x845] < iVar2) {
-    iVar3 = (int)v[0x847];
-    if (iVar2 < iVar3) {
-      if (iVar3 < (int)v[0x848]) {
-        FU(48) = v[0x849];
-        FU(49) = v[0x84a];
-        FU(50) = v[0x84b];
-        FU(51) = v[0x84c];
-        F[52] = (int)v[0x845];
-        F[53] = iVar2;
-        F[54] = iVar3;
-        F[55] = (int)v[0x848];
-        t33_mdns_array_ks
-                  (8,8,1,&F[52],(u32 *)&F[48],((u32 *)&F[89]),(u32 *)&F[82],(u32 *)&F[83],(u32 *)&F[88],
-                   (u32 *)&F[67],(u32 *)&F[64]);
-        v[0x84d] = FU(67);
-        v[0x84e] = FU(68);
-        v[0x84f] = FU(69);
-        v[0x850] = FU(64);
-        v[0x851] = FU(65);
-        v[0x852] = FU(66);
-        ((u32 *)&F[40])[0] = v[0x853];
-      }
-      else {
-        ((u32 *)&F[40])[0] = v[0x853];
-      }
-    }
-    else {
-      ((u32 *)&F[40])[0] = v[0x853];
-    }
-  }
-  else {
-    ((u32 *)&F[40])[0] = v[0x853];
-  }
-  iVar2 = 0;
-  ((u32 *)&F[32])[0] = v[0x85b];
-  ((u32 *)&F[24])[0] = v[0x863];
-  ((u32 *)&F[16])[0] = v[0x86b];
-  ((u32 *)&F[40])[1] = v[0x854];
-  ((u32 *)&F[32])[1] = v[0x85c];
-  ((u32 *)&F[24])[1] = v[0x864];
-  ((u32 *)&F[16])[1] = v[0x86c];
-  ((u32 *)&F[40])[2] = v[0x855];
-  ((u32 *)&F[32])[2] = v[0x85d];
-  ((u32 *)&F[24])[2] = v[0x865];
-  ((u32 *)&F[16])[2] = v[0x86d];
-  ((u32 *)&F[40])[3] = v[0x856];
-  ((u32 *)&F[32])[3] = v[0x85e];
-  ((u32 *)&F[24])[3] = v[0x866];
-  ((u32 *)&F[16])[3] = v[0x86e];
-  ((u32 *)&F[40])[4] = v[0x857];
-  ((u32 *)&F[32])[4] = v[0x85f];
-  ((u32 *)&F[24])[4] = v[0x867];
-  ((u32 *)&F[16])[4] = v[0x86f];
-  ((u32 *)&F[40])[5] = v[0x858];
-  ((u32 *)&F[32])[5] = v[0x860];
-  ((u32 *)&F[24])[5] = v[0x868];
-  ((u32 *)&F[16])[5] = v[0x870];
-  ((u32 *)&F[40])[6] = v[0x859];
-  ((u32 *)&F[32])[6] = v[0x861];
-  ((u32 *)&F[24])[6] = v[0x869];
-  ((u32 *)&F[16])[6] = v[0x871];
-  ((u32 *)&F[40])[7] = v[0x85a];
-  ((u32 *)&F[32])[7] = v[0x862];
-  ((u32 *)&F[24])[7] = v[0x86a];
-  ((u32 *)&F[16])[7] = v[0x872];
-  do {
-    FU(78) = *(u32 *)((u8 *)((u32 *)&F[40]) + iVar2);
-    FU(79) = *(u32 *)((u8 *)((u32 *)&F[24]) + iVar2);
-    FU(76) = *(u32 *)((u8 *)((u32 *)&F[32]) + iVar2);
-    FU(77) = *(u32 *)((u8 *)((u32 *)&F[16]) + iVar2);
-    t33_mdns_value_ks
-              (8,8,1,(u32 *)&F[78],(u32 *)&F[76],(u32 *)&F[85],(u32 *)&F[80],(u32 *)&F[81],(u32 *)&F[84],(u32 *)&F[87],
-               (u32 *)&F[86]);
-    *(u32 *)((u8 *)((u32 *)&F[8]) + iVar2) = FU(87);
-    *(u32 *)((u8 *)((u32 *)&F[0]) + iVar2) = FU(86);
-    iVar2 = iVar2 + 4;
-  } while (iVar2 != 0x20);
-  iVar2 = 0;
-  puVar7 = (u32 *)(v + 0x873);
-  do {
-    *puVar7 = *(u32 *)((u8 *)((u32 *)&F[8]) + iVar2);
-    puVar4 = (u32 *)((u8 *)((u32 *)&F[0]) + iVar2);
-    iVar2 = iVar2 + 4;
-    puVar7[8] = *puVar4;
-    puVar7 = puVar7 + 1;
-  } while (iVar2 != 0x20);
+	u32 i;
 
+	t33_mdns_y(v);
+	t33_mdns_cdns(v);
+	t33_mdns_cur_2d_ef(v);
+	t33_mdns_cur_flat(v);
+	t33_mdns_cur_p1p2(v);
+	t33_mdns_cur_text(v);
+	t33_mdns_ref_2d_ef(v);
+	t33_mdns_ref_flat(v);
+	t33_mdns_ref_p1p2(v);
+	t33_mdns_cp(v, 0x81d, 0x367, 0x22);
+	t33_mdns_cp(v, 0x845, 0x389, 8);
+	t33_mdns_cp(v, 0x853, 0x391, 0x20);
+	v[0x883] = v[0x3b1];
+	for (i = 0; i < 8; i++)
+		t33_mdns_seg2(v, 0x853 + i, 0x863 + i, 0x85b + i, 0x86b + i, 0x873 + i, 0x87b + i);
+	t33_mdns_arr(v, 0x837);
+	t33_mdns_arr(v, 0x845);
 }
 
-#undef FU
 
 /* the slot stores of tisp_mdns_par_refresh (init path); zip: compression on (vendor 0x2238) */
 T33_MDNS_FN t33_mdns_store(const u32 *v, int zip, u32 *l)
