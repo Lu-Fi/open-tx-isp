@@ -375,3 +375,11 @@ tx_isp_csi_remove	0x12c	65510	39
 tx_isp_ivdc_remove	0x220	65557	19
 tx_isp_remove	0x34c	65621	21
 tx_isp_core_remove	0x3e0	65662	33
+# Batch 2 (first line = line in the round-4 file after batch 1): the recovered per-frame ADR only reachable through the write-only
+# tisp event callback table (tisp_event_push drops every event), and the HLIL MDNS param_cfg copies (mdns_writers.inc runs instead).
+tiziano_adr_algorithm	0x2e17c	41405	974
+tisp_adr_process	0x314a4	42380	6
+tisp_mdns_y_3d_param_cfg	0x566a8	47250	228
+tisp_mdns_y_2d_param_cfg	0x57364	47479	66
+tisp_mdns_c_3d_param_cfg	0x57854	47546	185
+tisp_mdns_c_2d_param_cfg	0x57e10	47732	199
