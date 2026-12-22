@@ -346,12 +346,8 @@ static void tisp_dmsc_refresh(u32 ch, u32 gain)
 #define tisp_ysp_reg_data_refresh	t33_swg_ysp_reg
 #define tisp_mdns_decode_reg_write	t33_swg_mdns_dec
 #define t33_ysp_wr	t33_i9m_wr		/* the frame done port (tx_isp_t33_fd_ysp.h) has its own helpers */
-#define t33_ysp_q4	t33_i9m_q4
-#define t33_ysp_r3	t33_i9m_r3
 #include "tx_isp_t33_i9M.h"
 #undef t33_ysp_wr
-#undef t33_ysp_q4
-#undef t33_ysp_r3
 #undef yspCfgMode
 #undef tispYspRefresh
 #undef tisp_ysp_bin_data_refresh

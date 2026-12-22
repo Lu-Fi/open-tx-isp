@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T33 de-lift: YSP and DMSC register programs as tables (openimp #539)
+
+- The 91 YSP stores (list 14) were written out five times (`t33_ysp_store`, `tisp_ysp_par_refresh`,
+  `tisp_ysp_switch_para`, `tisp_set_sharpness`, `tisp_ysp_t33_frame_done_interrupt`) and the 120 DMSC stores
+  (list 9) four times (`t33_dmsc_store`, `tisp_dmsc_par_refresh`, `tisp_dmsc_switch_para`,
+  `tisp_dmsc_t33_frame_done_interrupt`) as lifted shift/mask expressions. Now one table each
+  (`tx_isp_t33_yspprog.h`, `tx_isp_t33_dmscprog.h`: list slot, register, fields as block word / width / bit)
+  packed by `t33_rpack()` (`tx_isp_t33_regprog.h`); the callers loop over the table. `tisp_dmsc_par_refresh`
+  no longer needs its 584-byte list buffer on the stack.
+- Proof: t33_binoracle blocks i9M, fd-ysp, sw-ysp, sharp, i9N, fd-dmsc, sw-dmsc, dsharp vs the stock
+  tx-isp-t33.ko (2000 cases each, 0 mismatches, mutants re-pointed at the tables, all detected); the host-model
+  stores `t33_ysp_store` / `t33_dmsc_store` equal their old code on 20000 random states. Oracle-proven, not
+  bit-exact; no behaviour change.
+
 ## 2026-12-22: T33 de-lift: YSP register image and the MDNS parameter update readable (openimp #539)
 
 - `t33_ysp_reg_data` (`tisp_ysp_reg_data_refresh`, 340 lines of Ghidra transcription) is now three copy loops,
