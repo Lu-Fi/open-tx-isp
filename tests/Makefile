@@ -5073,3 +5073,7 @@ t40_core_misc_539_oracle:
 ORACLES += t40_core_probe_539_oracle
 t40_core_probe_539_oracle:
 	sh ./t40_core_probe_539_oracle.sh
+
+ORACLES += t40_unlocked_ioctl_539_oracle
+t40_unlocked_ioctl_539_oracle:
+	sh ./t40_unlocked_ioctl_539_oracle.sh
