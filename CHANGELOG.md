@@ -100,6 +100,31 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T40: eight lift bugs of the proof-gap review fixed against the vendor binary (openimp #1848 - #1855, #1867)
 
 All in `driver/t40/tx_isp_t40_recovered.c`, vendor = tx-isp-t40.ko md5 b311092b. Not device-tested (host oracle only).
+- The machine-lifted `tisp_params_copy` (stock `tx-isp-t41.ko` 0x1df2c, 990 lines) read its fifth argument, the
+  linear flag (`dnw` byte 1 day / 3 night), from a zeroed local, so the linear variant of 19 tuning sections was never
+  copied. With the common part copied too that changes nothing, but `tisp_s_wdr_en` calls it with only the mode part:
+  after WDR was switched off the live block kept the WDR variant of those sections. It also returned whatever stock
+  leaves in v0 (often the last memcpy result, a kernel pointer), which our callers took for an error code.
+- Now one 27-row section table (live offset, bank offset, length; linear and WDR bank offsets of the mode part) and a
+  short loop. Returns 0 (the three stock callers ignore the result).
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_params_copy.py` (Unicorn, stock instructions vs our object;
+  live block after the call): 2076 cases (every section bit x wdr x mode_only x linear, then random masks),
+  0 mismatches, all 1116 stock instructions executed; the old lift differed in 61 of 876 cases (all `wdr 0,
+  mode_only 1, linear 1`). `--mutate`: 162 of 162 table mutants die. Guard `t41_params_copy_1673_check` (table
+  checksum, copy rules, 8 source mutants; oracle when `T41_OEM_KO` and `T41_RECOVERED_O` are set).
+- Not device-tested (needs a T41 WDR sensor: WDR on, then off).
+## 2026-12-22: T40 tisp_ae_par_calc readable, EV-list length like stock (openimp #1698, #539)
+
+- The lifted `tisp_ae_par_calc` (stock tx-isp-t40.ko 0x21a38, builds the exposure rows and the 16-entry EV list of
+  an AE channel) had lost a delay slot (`seb v1,v0`) and a `movn`: it stored the loop end pointer `cache + 964` in
+  `aeShowPar[ch] + 532` instead of the EV-list length (index of the first entry that equals its successor, 15 if
+  none). The word is only reported (AE show block of the tuning tool), no exposure value depends on it.
+- Rewritten as structured C (rows, EV list, limits); everything else is unchanged.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_ae_par_calc_1698.py` (Unicorn, stock instructions against
+  our object; helper calls with arguments and every byte of the AE cache / show block); numbers in the commit
+  message. Guard `t40_ae_par_calc_1698_check` (source facts, 5 mutants, oracle under `check-oracles`).
+
+## 2026-12-22: T41: eleven more dead lifted functions removed (openimp #539)
 
 - #1848 `tx_isp_fs_probe`: the queue flag word (queue +0x18) is the literal 0x2000 (vendor 0xf44c), not the address of a static; platform data read at pdev +0x5c (was +0x17). #1867: the channel index (+0x2cc) is the pad index byte (vendor 0xf404 `lbu`), not the whole pad word.
 - #1849 `tx_isp_csi_probe`: exactly the vendor stores (0x8354..0x83ec): states +0x234 / +0x238 = 1, +0x264 = 1, mapping from the resource; no stores at +0x21c / +0x220 / +0x23c, no 1 inside the mutex at +0x24c, the spinlock is not cleared after its init.
