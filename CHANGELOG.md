@@ -70,6 +70,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   slots with missing ops / callbacks, callee answers 0 / -515 / errors; 600 states, 0 mismatches, every stock
   instruction a non-NULL subdev reaches, 6 mutants die; before the fix 6 mismatches; oracle-proven, not bit-exact);
   guard `t41_core_ioctl_1719_check`. Not device-tested.
+- `vic_core_ops_ioctl` checked the same way (`tools/ko_emu/oracle_t41_vic_ioctl_539r.py`, 600 states, 0 mismatches,
+  192/192 stock instructions, 5 mutants die): equal to stock as it is, no code change.
 
 ## 2026-12-22: T41 tisp_ae_init runs the proven limit and exposure-list functions (openimp #1709, #539)
 - `tisp_ae_init` set up the exposure limits and the exposure list with older copies of four vendor functions
