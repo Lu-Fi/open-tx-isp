@@ -1649,6 +1649,27 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
   mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
 
+## 2026-12-22: T30 de-lift: 14 machine-lifted functions are readable C (openimp #539, #1665)
+
+- Rewritten and proven against `tx-isp-t30.ko` in Unicorn (0 mismatches, a mutant of each dies; not bit-exact):
+  `apical_custom_initialization` (customer block as three { word, register, mask } tables), `ldc_core_ops_init`
+  (with the parameter file loader as its own typed helper), `mscaler_frame_channel_streamoff.isra.0`,
+  `ncu_pad_event_handle` (queue / done paths as helpers), `scene_mode` (one switch), `spi_io_write_sample` and
+  `apical_isp_core_ops_g_ctrl` (the ids the OEM body still serves; rewrite equal to the first lift on 3000 states).
+- `frame_channel_unlocked_ioctl_raw` shrinks from 1096 lines to the two paths that can still run:
+  `frame_channel_unlocked_ioctl` takes every other OEM command itself, so only `VIDIOC_DEFAULT_CMD_SET_BANKS`
+  (0x800456c5) and "unknown command" (-ENOIOCTLCMD) reached the lifted body. 9600 oracle cases over the whole
+  command range, 0 mismatches. The Unicorn case `fci_args` of `diff_t30_lift.py` tested the removed REQBUFS arm
+  and is gone with it.
+- Lift bug found and fixed like the vendor (#1665): `spi_io_write_sample` had lost the 0x4000 word invert, called
+  `system_hw_interrupts_disable()` without the `irq_masked` check and returned 0 instead of the flag. No T30
+  sensor here uses the SPI control bus; host proof only.
+- Same object code as before (per-function compare, strings normalised): `AWB_fsm_switch_state`,
+  `apical_cmd_process`, `apical_isp_core_ops_s_ctrl`, `awb_calc_avg_weighted_gr_gb_mesh`,
+  `tx_isp_t30_load_parameters`, `regtrace_patch_relocated_data` (typed fields, named exits, `T30_RELOC` rows).
+  `T30_COMPARE_CHAIN` keeps an if chain a compare chain (GCC would build a jump table).
+- New gate `t30_tr1222_check` (source guard, 10 text mutants, 4 vendor oracle specs).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool

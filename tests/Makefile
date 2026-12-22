@@ -4132,6 +4132,12 @@ check_bigI_t23_1213:
 check_bigI_t30_1213:
 	sh ./check_bigI_t30_1213.sh --mutate
 
+# openimp #539 T30 readable rewrites 2026-12-22: raw frame ioctl rest, spi_io_write_sample, scene_mode, g_ctrl vs the vendor (source guard + Unicorn oracle)
+.PHONY: t30_tr1222_check
+CHECK_TARGETS += t30_tr1222_check
+t30_tr1222_check:
+	sh ./t30_tr1222_check.sh --mutate
+
 check_t30_ctrl_1214:
 	sh ./check_t30_ctrl_1214.sh --mutate
 
