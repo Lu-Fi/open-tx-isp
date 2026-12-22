@@ -4209,3 +4209,10 @@ t40_small_1222_check:
 CHECK_TARGETS += t23_release_sensor_1678_check
 t23_release_sensor_1678_check:
 	sh ./check_t23_release_sensor_1678.sh --mutate ..
+
+# openimp #539: readable T23 ADR / defog OEM-layer functions against frozen vendor results (host), source mutants
+.PHONY: t23_ld_fn_check
+CHECK_TARGETS += t23_ld_fn_check
+t23_ld_fn_check:
+	sh ./t23_ld_fn_check.sh
+	sh ./t23_ld_fn_check.sh --mutate
