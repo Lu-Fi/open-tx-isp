@@ -48,6 +48,9 @@ FUNCS = {
     "tiziano_defog_algorithm": ("tiziano_defog_init", DEFOG_STATS, DEFOG_CTL, ("tiziano_defog_algorithm", "Tiziano_defog_fpga")),
     "tisp_defog_process": ("tiziano_defog_init", DEFOG_STATS, DEFOG_CTL, ("tiziano_defog_algorithm", "Tiziano_defog_fpga")),
 }
+# --modes: Tiziano_adr_fpga mode words (object, word, values): map mode, target-luma mode, contrast-weight mode, slope limit
+MODEW = (("adr_map_mode", 0, (0, 1, 2, 3)), ("adr_block_light", 0, (0, 1, 2, 3, 4)), ("adr_block_light", 14, (0, 1, 2)),
+         ("adr_light_end", 25, (0, 1, 1, 2)))
 TRAPS = ("system_reg_write", "system_reg_read", "tisp_event_set_cb", "tisp_event_push", "system_irq_func_set",
          "private_dma_cache_sync", "isp_printf")
 NOCMP = ("system_irq_func_set", "tisp_event_set_cb")
@@ -57,6 +60,7 @@ TP_BIN = 0x6640           # tparams bytes from here come from the tuning bin (fi
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours"); ap.add_argument("func")
 ap.add_argument("--n", type=int, default=1000); ap.add_argument("--seed", type=int, default=539)
 ap.add_argument("--show", type=int, default=3)
+ap.add_argument("--modes", action="store_true", help="ADR: draw the Tiziano_adr_fpga mode words from their small value sets (MODEW)")
 ap.add_argument("--bin", default=None, help="T21 sensor tuning bin: tparams 0x6640.. from its day bank")
 ap.add_argument("--perturb", type=int, default=16, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
 ap.add_argument("--redraw", type=int, default=16, help="after the prep: re-draw a non-pointer word with probability 1/REDRAW")
@@ -312,6 +316,9 @@ for n in range(a.n):
             st[nm] = ev_; st[nv][0] = ev_[j_] + (nx() % 3) - 1 & 0xffffffff
     for k, (nm, i) in enumerate(CTRL):
         if nm in st: st[nm][i] = (0, 1, nx())[(n // 4 + k) % 3]
+    if a.modes:
+        for nm, i, vals in MODEW:
+            if nm in st and st[nm][i] is not None: st[nm][i] = vals[nx() % len(vals)]
     if ONLY is not None and n not in ONLY: continue
     res = []
     for e in (V, O):
