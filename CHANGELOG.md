@@ -11,6 +11,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/bigI_t30_custom_init(0).spec` 1000 states, 0 mismatches, 12/12 branch directions; the customer block is
   now 192 random bytes (words 44/45, the gain ceilings, were outside the 128-byte block) and the failure message is
   compared as a string with its arguments; 8/8 mutants die.
+- `AWB_fsm_switch_state` (OEM 0x2ebb8) is a `void` switch like the SDK (the OEM returned a stale register no caller
+  reads). Oracle-proven: new `tests/bigI_t30_awb_fsm.spec` 1000 states, 22/22 branch directions, 4/4 mutants die.
 - `ncu_pad_event_handle` (OEM 0x12f1c) is readable C: one switch, QUEUE_BUFFER / BUFFER_DONE (SDK qbuf / dqbuf,
   inlined) on the typed NCU device with the shared job start as `ncu_start_next_inbuf`; no behaviour change.
   Oracle-proven, not bit-exact: `tests/bigI_t30_ncu_pad.spec` + `bigI_t30_ncu_fmt.spec` 4000 states, 0 mismatches,

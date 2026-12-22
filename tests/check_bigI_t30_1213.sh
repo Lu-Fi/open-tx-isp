@@ -3,6 +3,7 @@
 #
 # T30 functions proven against tx-isp-t30.ko in Unicorn (tools/ko_emu/t33_binoracle.py, tests/bigI_t30_*.spec):
 #   tx_isp_vic_probe 0x7d4                 readable C (view with the OEM 0x144 / 0x150 offsets of the snap completion/mutex)
+#   AWB_fsm_switch_state 0x2ebb8         readable switch (tr-t30c), bigI_t30_awb_fsm.spec
 #   cmos_fsm_process_interrupt 0x2523c     register 0x7c is read before 0x400a4 (OEM order; the lift read 0x400a4 first)
 #   ldc_core_ops_init 0x13f0c (readable, tr-t30c; bigI_t30_ldc_load.spec runs the parameter-file accept/reject paths), ldc_pad_event_handle 0x14a08, mscaler_frame_channel_streamoff.isra.0 0x1677c,
 #   ncu_pad_event_handle 0x12f1c: GET/SET_FORMAT and STREAM_ON ported from the OEM (#1444, bigI_t30_ncu_fmt.spec),
@@ -52,7 +53,7 @@ if [ $mut = 1 ]; then
 fi
 if ! python3 -c "import unicorn, elftools" 2>/dev/null; then echo "check_bigI_t30_1213: oracle SKIP (python3 unicorn+pyelftools missing)"; exit 0; fi
 if [ -r "${T30_OEM_KO:-}" ] && [ -r "${T30_CORE_O:-}" ]; then
-	for s in t30_vic_probe t30_cmos_irq t30_ldc_init t30_ldc_load t30_ldc_pad t30_msc_off t30_ncu_pad t30_ncu_fmt t30_custom_init t30_custom_init0; do
+	for s in t30_vic_probe t30_cmos_irq t30_awb_fsm t30_ldc_init t30_ldc_load t30_ldc_pad t30_msc_off t30_ncu_pad t30_ncu_fmt t30_custom_init t30_custom_init0; do
 		out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal 2>&1 | tail -1)
 		echo "$out" | grep -q ' 0 mismatches$' || { echo "check_bigI_t30_1213: oracle $s FAIL: $out"; exit 1; }
 	done

@@ -7161,7 +7161,7 @@ int32_t AE_fsm_process_state(int32_t *arg1);
 int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t AWB_fsm_clear(struct t20_fsm_awb *awb);
 int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask);
-int32_t AWB_fsm_switch_state(int32_t *arg1, int32_t arg2);
+void AWB_fsm_switch_state(int32_t *ctx, int32_t value);
 int32_t AWB_fsm_process_state(int32_t *arg1);
 int32_t AWB_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t color_matrix_fsm_clear(void *arg1);
@@ -32753,57 +32753,52 @@ int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask)
 	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002ebb8 origin=model_output original=AWB_fsm_switch_state */
-int32_t AWB_fsm_switch_state(int32_t *ctx, int32_t value)
+/*
+ * OEM AWB_fsm_switch_state (ko 0x2ebb8, SDK void): enter state `value` (ctx[1]) and run its action.
+ * The OEM leaves a stale v0 as the return value; no caller reads it.
+ */
+void AWB_fsm_switch_state(int32_t *ctx, int32_t value)
 {
-	int32_t result = ctx[1];
+	if (value == ctx[1])
+		return;
+	ctx[1] = value;
 
-	if (value == result)
-		return result;
-
-	((void **)ctx)[1] = value;
-
-	if (value == 0) {
+	switch (value) {
+	case 0:
 		awb_init(ctx);
-		return awb_coeffs_write();
+		awb_coeffs_write();
+		break;
+	case 3:
+		awb_calc_avg_weighted_gr_gb(ctx);
+		break;
+	case 4:
+		awb_zones_calculate();
+		break;
+	case 5:
+		awb_process_temp_and_shift();
+		break;
+	case 6:
+		awb_update();
+		break;
+	case 7:
+		awb_normalise(ctx);
+		break;
+	case 8:
+		AWB_request_interrupt(ctx, 1);
+		apical_isp_raise_event(*ctx, 0);
+		break;
+	case 9:
+		awb_detect_light_source((uintptr_t)ctx);
+		break;
+	case 10:
+		awb_process_light_source(ctx);
+		break;
+	case 11:
+		AWB_request_interrupt(ctx, 16);
+		break;
+	default:
+		break;
 	}
-	if (value != 3)
-		goto check4;
-	return awb_calc_avg_weighted_gr_gb(ctx);
-check4:
-	if (value != 4)
-		goto check5;
-	return awb_zones_calculate();
-check5:
-	if (value != 5)
-		goto check6;
-	return awb_process_temp_and_shift();
-check6:
-	if (value != 6)
-		goto check7;
-	return awb_update();
-check7:
-	if (value != 7)
-		goto check8;
-	awb_normalise(ctx);
-	return 0;
-check8:
-	if (value != 8)
-		goto check9;
-	AWB_request_interrupt(ctx, 1);
-	return apical_isp_raise_event(*ctx, 0);
-check9:
-	if (value != 9)
-		goto check10;
-	return awb_detect_light_source((uintptr_t)ctx);
-check10:
-	if (value != 10)
-		goto check11;
-	return awb_process_light_source(ctx);
-check11:
-	if (value != 11)
-		return result;
-	return AWB_request_interrupt(ctx, 16);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ed00 origin=model_output original=AWB_fsm_process_state */
