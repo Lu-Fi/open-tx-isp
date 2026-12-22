@@ -36273,202 +36273,72 @@ int32_t tx_isp_module_ratio_s_attr_isra_7(uint32_t vinum, uint32_t user_ptr)
     return regtrace_t40_s_attr_copy(vinum, user_ptr, 128, (int (*)(uint32_t, void *))(uintptr_t)tisp_s_module_ratio_attr, "tx_isp_module_ratio_s_attr_isra_7");
 }
 
+/*
+ * Per-sensor update counter of the OSD / mask / draw setters: the word at core +offset +4 * vinum (core = the
+ * sub-device word +268).  Stock adds without a test; ours skips a missing table or a sensor index outside it.
+ */
+static void t40_osd_count(uintptr_t sd, uint32_t vinum, uint32_t offset, uint32_t step)
+{
+    void *core = (void *)(uintptr_t)*(uint32_t *)(sd + 268);
+    u32 *cnt = t40_osd_counter(regtrace_is_kernel_ptr(core) ? core : NULL, vinum, offset);
+
+    if (cnt)
+        *cnt += step;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009944 origin=fragment_seed original=tx_isp_mask_s_attr.isra.9 */
+/* OEM tx_isp_mask_s_attr: copy the 288-byte mask attribute from user space and apply it.  Always 0. */
 int32_t tx_isp_mask_s_attr_isra_9(uint32_t a0, uintptr_t a1, uint32_t a2)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x148 (328 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   all slots are 4-byte.
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x52] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    uint32_t **const __p_18 = (uint32_t **)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_13c = (uint32_t *)(void *)((char *)__frame + 0x13c);
-    uint32_t *const __p_140 = (uint32_t *)(void *)((char *)__frame + 0x140);
-    uint32_t *const __p_144 = (uint32_t *)(void *)((char *)__frame + 0x144);
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t attr[288];
 
-    s0 = *(uint32_t *)((char *)(a1) + 268);
-    s1 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_18, a2, 288);
-
-    int _bc_v0_2 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_s_mscaler_mask_attr;
-    if (_bc_v0_2) { goto tx_isp_mask_s_attr_isra_90x84; }
-
-    (*__p_14) = 618;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_27, 618, t40_pf_27, 618); }
-
-tx_isp_mask_s_attr_isra_90x6c:
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tx_isp_mask_s_attr_isra_90x84:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_mscaler_mask_attr)(s1, __p_18);
-
-    /* M1 (review-week-1030): the OEM adds (vinum << 2) in BYTES to the slot table (core + 268); the lift's
-     * uint32_t * arithmetic moved the +668 counter of vinum 1 by 16 bytes.  The table may not exist yet and
-     * the sensor index comes from the ioctl: t40_osd_counter() gives NULL for both (no bump). */
-    {
-        u32 *cnt = t40_osd_counter(regtrace_is_kernel_ptr(s0) ? (void *)s0 : NULL, (u32)s1, 668);
-
-        if (cnt)
-            *cnt += 1;
+    if (private_copy_from_user(attr, (const void __user *)(uintptr_t)a2, sizeof(attr)) != 0) {
+        isp_printf(2, t40_pf_26, t40_pf_27, 618, t40_pf_27, 618);     /* "copy error!!!" */
+        return 0;
     }
-    goto tx_isp_mask_s_attr_isra_90x6c;
-
+    tisp_s_mscaler_mask_attr(a0, (uintptr_t)attr);
+    t40_osd_count(a1, a0, 668, 1);
     return 0;
 }
+#line 42231
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000099f0 origin=fragment_seed original=tx_isp_osd_s_attr.isra.10 */
+/* OEM tx_isp_osd_s_attr: copy the 408-byte OSD attribute (a2 -> user pointer) and apply it.  0 or the bytes not copied. */
 int32_t tx_isp_osd_s_attr_isra_10(uint32_t a0, uintptr_t a1, uintptr_t a2)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x1c0 (448 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_18 [408] @0x18 -> 408 byte(s): 408 x char = 408 byte(s)
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x70] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    char *const __p_18 = (char *)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_1b0 = (uint32_t *)(void *)((char *)__frame + 0x1b0);
-    uint32_t *const __p_1b4 = (uint32_t *)(void *)((char *)__frame + 0x1b4);
-    uint32_t *const __p_1b8 = (uint32_t *)(void *)((char *)__frame + 0x1b8);
-    uint32_t *const __p_1bc = (uint32_t *)(void *)((char *)__frame + 0x1bc);
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t attr[408];
+    int32_t left;
 
-    s2 = a2;
-    s0 = *(uint32_t *)((char *)(a1) + 268);
-    s1 = a0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 408);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_18, *(uint32_t *)((char *)(s2) + 0), 408);
-
-    s2 = v0;
-    if (v0 == 0) { goto tx_isp_osd_s_attr_isra_100xa4; }
-
-    (*__p_14) = 689;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_28, 689, t40_pf_28, 689); }
-
-tx_isp_osd_s_attr_isra_100x88:
-
-    v0 = s2;
-
-    return (int32_t)v0;
-
-tx_isp_osd_s_attr_isra_100xa4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_osd_attr)(s1, __p_18);
-
-    /* M1 (review-week-1030): the OEM adds (vinum << 2) in BYTES to the slot table (core + 268); the lift's
-     * uint32_t * arithmetic moved the +656 counter of vinum 1 by 16 bytes.  The table may not exist yet and
-     * the sensor index comes from the ioctl: t40_osd_counter() gives NULL for both (no bump). */
-    {
-        u32 *cnt = t40_osd_counter(regtrace_is_kernel_ptr(s0) ? (void *)s0 : NULL, (u32)s1, 656);
-
-        if (cnt)
-            *cnt += 1;
+    memset(attr, 0, sizeof(attr));
+    left = private_copy_from_user(attr, (const void __user *)(uintptr_t)*(uint32_t *)a2, sizeof(attr));
+    if (left != 0) {
+        isp_printf(2, t40_pf_26, t40_pf_28, 689, t40_pf_28, 689);     /* "copy error!!!" */
+        return left;
     }
-    goto tx_isp_osd_s_attr_isra_100x88;
-
+    tisp_s_osd_attr(a0, attr);
+    t40_osd_count(a1, a0, 656, 1);
     return 0;
 }
+#line 42298
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009ac0 origin=fragment_seed original=tx_isp_draw_s_attr.isra.12 */
+/* OEM tx_isp_draw_s_attr: copy the 896-byte draw attribute (a2 -> user pointer) and apply it; the counter steps by 2. */
 int32_t tx_isp_draw_s_attr_isra_12(uint32_t a0, uintptr_t a1, uintptr_t a2)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x3a8 (936 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_18 [896] @0x18 -> 896 byte(s): 896 x char = 896 byte(s)
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0xea] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    char *const __p_18 = (char *)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_398 = (uint32_t *)(void *)((char *)__frame + 0x398);
-    uint32_t *const __p_39c = (uint32_t *)(void *)((char *)__frame + 0x39c);
-    uint32_t *const __p_3a0 = (uint32_t *)(void *)((char *)__frame + 0x3a0);
-    uint32_t *const __p_3a4 = (uint32_t *)(void *)((char *)__frame + 0x3a4);
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t attr[896];
+    int32_t left;
 
-    s2 = a2;
-    s0 = *(uint32_t *)((char *)(a1) + 268);
-    s1 = a0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 896);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_18, *(uint32_t *)((char *)(s2) + 0), 896);
-
-    s2 = v0;
-    if (v0 == 0) { goto tx_isp_draw_s_attr_isra_120xa4; }
-
-    (*__p_14) = 728;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_29, 728, t40_pf_29, 728); }
-
-tx_isp_draw_s_attr_isra_120x88:
-
-    v0 = s2;
-
-    return (int32_t)v0;
-
-tx_isp_draw_s_attr_isra_120xa4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_draw_attr)(s1, __p_18);
-
-    /* M1 (review-week-1030): the OEM adds (vinum << 2) in BYTES to the slot table (core + 268); the lift's
-     * uint32_t * arithmetic moved the +680 counter of vinum 1 by 16 bytes.  The table may not exist yet and
-     * the sensor index comes from the ioctl: t40_osd_counter() gives NULL for both (no bump). */
-    {
-        u32 *cnt = t40_osd_counter(regtrace_is_kernel_ptr(s0) ? (void *)s0 : NULL, (u32)s1, 680);
-
-        if (cnt)
-            *cnt += 2;
+    memset(attr, 0, sizeof(attr));
+    left = private_copy_from_user(attr, (const void __user *)(uintptr_t)*(uint32_t *)a2, sizeof(attr));
+    if (left != 0) {
+        isp_printf(2, t40_pf_26, t40_pf_29, 728, t40_pf_29, 728);     /* "copy error!!!" */
+        return left;
     }
-    goto tx_isp_draw_s_attr_isra_120x88;
-
+    tisp_s_draw_attr(a0, (int32_t *)attr);
+    t40_osd_count(a1, a0, 680, 2);
     return 0;
 }
+#line 42365
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009b90 origin=fragment_seed original=tx_isp_af_weight_s_attr.isra.13 */
 int32_t tx_isp_af_weight_s_attr_isra_13(uint32_t vinum, uint32_t user_ptr)
@@ -36851,199 +36721,67 @@ int32_t tx_isp_mask_g_attr_isra_35(uint32_t channel, uintptr_t user_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a36c origin=fragment_seed original=tx_isp_osd_g_attr.isra.36 */
+/* OEM tx_isp_osd_g_attr: read the 408-byte attribute and copy it to user space (a1 -> user pointer).  0, the getter's error or the
+ * bytes not copied. */
 int32_t tx_isp_osd_g_attr_isra_36(uint32_t a0, uintptr_t a1)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x1c0 (448 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_18 [408] @0x18 -> 408 byte(s): 408 x char = 408 byte(s)
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x70] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    char *const __p_18 = (char *)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_1b4 = (uint32_t *)(void *)((char *)__frame + 0x1b4);
-    uint32_t *const __p_1b8 = (uint32_t *)(void *)((char *)__frame + 0x1b8);
-    uint32_t *const __p_1bc = (uint32_t *)(void *)((char *)__frame + 0x1bc);
-    uint32_t *a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t attr[408];
+    int32_t ret;
 
-    s0 = a0;
-    s1 = a1;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 408);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_osd_attr)(s0, __p_18);
-
-    a2 = 408;
-    if (v0 == 0) { goto tx_isp_osd_g_attr_isra_360x8c; }
-
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_36, 706); }
-
-tx_isp_osd_g_attr_isra_360x74:
-    return (int32_t)v0;
-
-tx_isp_osd_g_attr_isra_360x78:
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tx_isp_osd_g_attr_isra_360x8c:
-    /* T40-OSD-G: the OEM sets a2 = length in the delay slot; the lift dropped it and copy_to_user ran with a stale a2 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), (uintptr_t)__p_18, 408);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_osd_g_attr_isra_360x74; }
-
-    (*__p_14) = 712;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_36, 712, t40_pf_36, 712); }
-
-    goto tx_isp_osd_g_attr_isra_360x78;
-
-    return 0;
+    memset(attr, 0, sizeof(attr));
+    ret = (int32_t)tisp_g_osd_attr(a0, (uint32_t *)attr);
+    if (ret != 0) {
+        isp_printf(1, t40_pf_33, t40_pf_36, 706);      /* "get control failed!!!" */
+        return ret;
+    }
+    ret = private_copy_to_user((int32_t)*(uint32_t *)a1, (int32_t)(uintptr_t)attr, sizeof(attr));
+    if (ret != 0)
+        isp_printf(2, t40_pf_26, t40_pf_36, 712, t40_pf_36, 712);     /* "copy error!!!" */
+    return ret;
 }
+#line 42810
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a44c origin=fragment_seed original=tx_isp_single_osd_g_attr.isra.37 */
+/* OEM tx_isp_single_osd_g_attr: read the 44-byte attribute and copy it to user space (a1 -> user pointer).  0, the getter's error or the
+ * bytes not copied. */
 int32_t tx_isp_single_osd_g_attr_isra_37(uint32_t a0, uintptr_t a1)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x58 (88 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_18 [44] @0x18 -> 44 byte(s): 44 x char = 44 byte(s)
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x16] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    char *const __p_18 = (char *)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_4c = (uint32_t *)(void *)((char *)__frame + 0x4c);
-    uint32_t *const __p_50 = (uint32_t *)(void *)((char *)__frame + 0x50);
-    uint32_t *const __p_54 = (uint32_t *)(void *)((char *)__frame + 0x54);
-    uint32_t *a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t attr[44];
+    int32_t ret;
 
-    s0 = a0;
-    s1 = a1;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 44);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_osd_single_attr)(s0, __p_18);
-
-    a2 = 44;
-    if (v0 == 0) { goto tx_isp_single_osd_g_attr_isra_370x8c; }
-
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_37, 667); }
-
-tx_isp_single_osd_g_attr_isra_370x74:
-    return (int32_t)v0;
-
-tx_isp_single_osd_g_attr_isra_370x78:
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tx_isp_single_osd_g_attr_isra_370x8c:
-    /* T40-OSD-G: the OEM sets a2 = length in the delay slot; the lift dropped it and copy_to_user ran with a stale a2 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), (uintptr_t)__p_18, 44);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_single_osd_g_attr_isra_370x74; }
-
-    (*__p_14) = 673;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_37, 673, t40_pf_37, 673); }
-
-    goto tx_isp_single_osd_g_attr_isra_370x78;
-
-    return 0;
+    memset(attr, 0, sizeof(attr));
+    ret = (int32_t)tisp_g_osd_single_attr(a0, (uintptr_t)attr);
+    if (ret != 0) {
+        isp_printf(1, t40_pf_33, t40_pf_37, 667);      /* "get control failed!!!" */
+        return ret;
+    }
+    ret = private_copy_to_user((int32_t)*(uint32_t *)a1, (int32_t)(uintptr_t)attr, sizeof(attr));
+    if (ret != 0)
+        isp_printf(2, t40_pf_26, t40_pf_37, 673, t40_pf_37, 673);     /* "copy error!!!" */
+    return ret;
 }
+#line 42875
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a52c origin=fragment_seed original=tx_isp_draw_g_attr.isra.38 */
+/* OEM tx_isp_draw_g_attr: read the 896-byte attribute and copy it to user space (a1 -> user pointer).  0, the getter's error or the
+ * bytes not copied. */
 int32_t tx_isp_draw_g_attr_isra_38(uint32_t a0, uintptr_t a1)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x3a8 (936 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_18 [896] @0x18 -> 896 byte(s): 896 x char = 896 byte(s)
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0xea] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    char *const __p_18 = (char *)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_39c = (uint32_t *)(void *)((char *)__frame + 0x39c);
-    uint32_t *const __p_3a0 = (uint32_t *)(void *)((char *)__frame + 0x3a0);
-    uint32_t *const __p_3a4 = (uint32_t *)(void *)((char *)__frame + 0x3a4);
-    uint32_t *a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t attr[896];
+    int32_t ret;
 
-    s0 = a0;
-    s1 = a1;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 896);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_draw_attr)(s0, __p_18);
-
-    a2 = 896;
-    if (v0 == 0) { goto tx_isp_draw_g_attr_isra_380x8c; }
-
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_38, 744); }
-
-tx_isp_draw_g_attr_isra_380x74:
-    return (int32_t)v0;
-
-tx_isp_draw_g_attr_isra_380x78:
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tx_isp_draw_g_attr_isra_380x8c:
-    /* T40-OSD-G: the OEM sets a2 = length in the delay slot; the lift dropped it and copy_to_user ran with a stale a2 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), (uintptr_t)__p_18, 896);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_draw_g_attr_isra_380x74; }
-
-    (*__p_14) = 750;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_38, 750, t40_pf_38, 750); }
-
-    goto tx_isp_draw_g_attr_isra_380x78;
-
-    return 0;
+    memset(attr, 0, sizeof(attr));
+    ret = (int32_t)tisp_g_draw_attr(a0, (uintptr_t)attr);
+    if (ret != 0) {
+        isp_printf(1, t40_pf_33, t40_pf_38, 744);      /* "get control failed!!!" */
+        return ret;
+    }
+    ret = private_copy_to_user((int32_t)*(uint32_t *)a1, (int32_t)(uintptr_t)attr, sizeof(attr));
+    if (ret != 0)
+        isp_printf(2, t40_pf_26, t40_pf_38, 750, t40_pf_38, 750);     /* "copy error!!!" */
+    return ret;
 }
+#line 42940
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000abd0 origin=fragment_seed original=tx_isp_ae_g_explist.isra.56 */
 int32_t tx_isp_ae_g_explist_isra_56(uint32_t bank, uintptr_t user_addr)
