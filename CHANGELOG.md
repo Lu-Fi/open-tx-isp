@@ -1542,6 +1542,22 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
   mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
 
+## 2026-12-22: T41 tisp_params_copy readable, linear flag back (openimp #1673, #539)
+
+- The machine-lifted `tisp_params_copy` (stock `tx-isp-t41.ko` 0x1df2c, 990 lines) read its fifth argument, the
+  linear flag (`dnw` byte 1 day / 3 night), from a zeroed local, so the linear variant of 19 tuning sections was never
+  copied. With the common part copied too that changes nothing, but `tisp_s_wdr_en` calls it with only the mode part:
+  after WDR was switched off the live block kept the WDR variant of those sections. It also returned whatever stock
+  leaves in v0 (often the last memcpy result, a kernel pointer), which our callers took for an error code.
+- Now one 27-row section table (live offset, bank offset, length; linear and WDR bank offsets of the mode part) and a
+  short loop. Returns 0 (the three stock callers ignore the result).
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_params_copy.py` (Unicorn, stock instructions vs our object;
+  live block after the call): 2076 cases (every section bit x wdr x mode_only x linear, then random masks),
+  0 mismatches, all 1116 stock instructions executed; the old lift differed in 61 of 876 cases (all `wdr 0,
+  mode_only 1, linear 1`). `--mutate`: 162 of 162 table mutants die. Guard `t41_params_copy_1673_check` (table
+  checksum, copy rules, 8 source mutants; oracle when `T41_OEM_KO` and `T41_RECOVERED_O` are set).
+- Not device-tested (needs a T41 WDR sensor: WDR on, then off).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
