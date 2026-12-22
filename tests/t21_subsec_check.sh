@@ -19,7 +19,7 @@ def cut(start, fn=None):
     a = s.index(start); return s[a:s.index('\n}\n', s.index(fn, a) if fn else a) + 3]
 open(sys.argv[2], 'w').write('\n'.join([
     cut('static __always_inline uint32_t t21_lift_call5('),
-    cut('static __attribute__((optimize("O2"))) uint64_t L_fix_point_div_32(uint32_t r_a0'),
+    cut('static __attribute__((optimize("O2"))) noinline uint64_t L_fix_point_div_32('),
     cut('static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult2_32('),
     cut('/* Q-format helpers of the stock math library (lifted), q = fraction bits. */', 'static noinline uint64_t L_subsection_map('),
     cut('/*\n * Inverse of the ADR curve', 'static noinline uint64_t L_subsection(')]))
