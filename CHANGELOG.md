@@ -437,6 +437,13 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Two more T41 functions shown equal to stock as they are (no driver change): `ispcore_irq_main_fd_work` (0x6f3c0; `oracle_t41_fd_work_539y.py`, 600 states, 118/118, 6 mutants; ours runs its own MSCA shadow commit where stock calls `tisp_msca_Shd_ctrl(0)`) and `tx_isp_open` (0x12e70; `oracle_t41_isp_open_539y.py`, 600 states, 52/52, 5 mutants; ours keeps its open count rule and the VIN fallback, both checked).
 - `ispcore_frame_channel_streamon` (0x70604): the stock part (state check, `tisp_channel_main_start`, direct-mode FIFO priming) equals stock (`oracle_t41_streamon_539y.py`, 500 states, 64/64, 5 mutants) after one fix: the FIFO priming passes the low byte of the MSCA channel like stock 0x706f0 (`lbu`; same value for channels 0..2). The late capture start behind it is our own code and stays as it is. Guard for all four: `t41_frame_paths_1726_check`.
 
+## 2026-12-22: T41 dead lifted __fill_tisp_buffer removed (openimp #539)
+- The machine-lifted `__fill_tisp_buffer` (stock tx-isp-t41.ko 0x1089c, 102 lines, 11 gotos) had no caller: the frame
+  channel ioctls fill the user buffer in their own code and share the stock flag policy through
+  `TX_ISP_FRAME_FLAGS_T41_UPDATE` (driver/include/tx_isp/tx_isp_frame_abi.h). Removed with its two message strings;
+  row in `driver/t41/audit/removed_unreachable.tsv` (class a). Layout-pinned compare: 1523 functions SAME, only
+  `__fill_tisp_buffer` gone; text -396 bytes. `lifted_ptr_scale_check` no longer lists it.
+
 ## 2026-12-22: T41 tiziano_load_parameters with typed views (openimp #539)
 - The tuning bin loader reaches the bin manager behind `m_bin`, the 64-byte file header and the per-channel bin info
   through `struct t41_bin_manager`, `t41_bin_header` and `t41_sensor_bin_info`; the reserve-register block and the

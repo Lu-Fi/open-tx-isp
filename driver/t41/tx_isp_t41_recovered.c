@@ -3572,8 +3572,6 @@ static const char t41_1139_204[] __attribute__((section(".rodata.t41_1139"))) = 
 static const char t41_1139_205[] __attribute__((section(".rodata.t41_1139"))) = "mscaler: index = %d, buffer idx = %d\n";
 static const char t41_1139_206[] __attribute__((section(".rodata.t41_1139"))) = "chn=%d, queued_list is NULL, done_list = %d\n";
 static const char t41_1139_207[] __attribute__((section(".rodata.t41_1139"))) = "error: %s, %d buf == NULL\n";
-static const char t41_1139_208[] __attribute__((section(".rodata.t41_1139"))) = "[%s %d] [ %s:%d ] resersved2 should not be empty\n";
-static const char t41_1139_209[] __attribute__((section(".rodata.t41_1139"))) = "__fill_tisp_buffer";
 static const char t41_1139_210[] __attribute__((section(".rodata.t41_1139"))) = "Ivdc init! direct_mode is %d\n";
 static const char t41_1139_211[] __attribute__((section(".rodata.t41_1139"))) = "### IVDC ISP Dma Frame Done! ###\n";
 static const char t41_1139_212[] __attribute__((section(".rodata.t41_1139"))) = "ivdc snapyuv timeout!\n";
@@ -4877,7 +4875,6 @@ int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int frame_channel_open(struct inode *inode, struct file *file);
 int frame_channel_vidioc_set_fmt(void *channel_ptr, struct v4l2_format *user_format);
 int frame_channel_vidioc_get_fmt(void *arg1, struct v4l2_format *arg2);
-int64_t __fill_tisp_buffer(uintptr_t a0, uintptr_t a1);
 int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int tx_isp_fs_probe(struct platform_device *pdev);
 int32_t fs_suspend_module(uintptr_t a0);
@@ -16730,109 +16727,6 @@ int frame_channel_vidioc_get_fmt(void *arg1, struct v4l2_format *arg2)
 
 epilogue:
     return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001085c origin=fragment_seed original=__fill_tisp_buffer */
-int64_t __fill_tisp_buffer(uintptr_t a0, uintptr_t a1)
-{
-    uintptr_t a3 = 0;  /* #1139: stock a3 (line) of the print tails */
-    uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    s0 = a1;
-    s1 = a0;
-    s2 = *(uint32_t *)((char *)(a0) + 68);
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a0, 52);
-
-    v0 = *(uint32_t *)((char *)s1 + 64);
-    *(uint32_t *)((char *)s0 + 64) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 60);
-
-    if (v0 == 0) { goto __fill_tisp_buffer0xe0; }
-
-    v0 = *(uint32_t *)((char *)s1 + 60);
-
-    a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto __fill_tisp_buffer0xc0; }
-
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s0) + 60), *(uint32_t *)((char *)(s1) + 60), 12);
-
-    a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto __fill_tisp_buffer0xe0; }
-
-    v0 = 492;
-    a2 = (uintptr_t)t41_1139_209;
-    a1 = (uintptr_t)t41_1139_180;
-
-    a1 = (uintptr_t)t41_1139_180; a2 = (uintptr_t)t41_1139_209; a3 = 492;
-__fill_tisp_buffer0x98:
-    v0 = (unsigned int *)isp_printf(2, (const char *)a1, (const char *)a2, a3, (const char *)a2, a3);
-
-__fill_tisp_buffer0xa8:
-    return (int64_t)v0;
-
-__fill_tisp_buffer0xac:
-    return (int64_t)v0;
-
-__fill_tisp_buffer0xc0:
-    v0 = 496;
-    a2 = (uintptr_t)t41_1139_209;
-    a1 = (uintptr_t)t41_1139_208;
-
-    a1 = (uintptr_t)t41_1139_208;
-    a1 = (uintptr_t)t41_1139_208; a2 = (uintptr_t)t41_1139_209; a3 = 496;
-    goto __fill_tisp_buffer0x98;
-
-__fill_tisp_buffer0xe0:
-    v0 = *(uint32_t *)((char *)s0 + 12);
-    v1 = 4294901760;
-    v1 = v1 + 7096;
-    v0 = (uintptr_t)v0 & (uintptr_t)v1;
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    v1 = *(uint32_t *)((char *)s2 + 24);
-    a0 = 3;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    v1 = *(uint32_t *)((char *)s1 + 72);
-
-    if (LIFT_LIKELY(v1 != a0)) {
-
-        a0 = v1 < 4;
-
-        int _bc_a0_18 = a0 == 0;
-        a0 = 4;
-        if (_bc_a0_18) { goto __fill_tisp_buffer0x130; }
-
-        a0 = 1;
-
-        if (v1 != a0) { goto __fill_tisp_buffer0xac; }
-
-    }
-    v0 = (uintptr_t)v0 | 2;
-    goto __fill_tisp_buffer0x144;
-
-__fill_tisp_buffer0x130:
-    if (v1 == a0) { goto __fill_tisp_buffer0x14c; }
-
-    a0 = 5;
-
-    v0 = (uintptr_t)v0 | 64;
-    if (v1 != a0) { goto __fill_tisp_buffer0xa8; }
-
-__fill_tisp_buffer0x144:
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    goto __fill_tisp_buffer0xa8;
-
-__fill_tisp_buffer0x14c:
-    v0 = (uintptr_t)v0 | 4;
-    goto __fill_tisp_buffer0x144;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
 /*
