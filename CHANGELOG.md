@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32 AE exposure / gain allocation readable (openimp #539)
+
+- `t32_aev_list_alloc_calc` (`driver/t32/tx_isp_t32_aev.h`, vendor `tisp_ae_ev_list_alloc_calc` 0x2c9a4) was 299
+  machine-lifted lines with register names.  It is now a short selector over named parts: `t32_aev_alloc_gains`
+  (exposure given), `t32_aev_alloc_exposure` (one or both gains given), `t32_aev_alloc_list` with
+  `t32_aev_list_between` / `t32_aev_list_limit` / `t32_aev_list_trade` (exposure list, row interpolation, list
+  mode 1 limit), on one work structure `struct t32_aev_alloc`.  No behaviour change.
+- Proof: new binary oracle `make -C tests t32_binoracle_aevlist` against the vendor module (6 target ranges x 600
+  states, 0 mismatches, 10 mutants detected; 271 of 288 branch directions of the vendor function, the rest is
+  listed in the block's conf).  The old lift passed the same oracle (no lift bug).  The zero-divisor cases of
+  `fix_point_div_32` are left out: the vendor divides by 0 there (undefined on the SoC).
+
 ## 2026-12-22: T32 BCSH / CCM / SDNS register packers as field tables (openimp #539)
 
 - `t32_bcsh_write` (`driver/t32/tx_isp_t32_bcsh.h`, vendor `tisp_bcsh_write_reg` 0x7be98), `t32_ccm_write`
