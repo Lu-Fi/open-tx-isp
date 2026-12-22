@@ -72457,7 +72457,7 @@ int64_t ispcore_video_s_stream(uintptr_t a0, uintptr_t a1)
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)s1 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = v0 < 3;
+    v0 = (int32_t)v0 < 3;   /* #1661: vendor 0x79d98 slti (signed) */
 
     s2 = (uintptr_t *)&private_spin_unlock_irqrestore;
     if (v0 == 0) { goto ispcore_video_s_stream0xec; }
@@ -72467,8 +72467,7 @@ int64_t ispcore_video_s_stream(uintptr_t a0, uintptr_t a1)
 
     s5 = -1;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s4, local_1c);
-
-    return (int64_t)v0;
+    /* #1661: vendor 0x79de0 li s5,-1; 0x79de8 move v0,s5: the common exit returns -1 (the lift returned the unlock result) */
 
 ispcore_video_s_stream0xbc:
     v0 = s5;
