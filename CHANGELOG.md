@@ -194,6 +194,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `count > 5` test left it unchanged. Shorter writes keep our guard (stock would copy ~4 GB). Guard
   `t40_procfs_1103_check`: new pattern + mutant (17 mutants). Host only (module object build), not device-tested.
 
+
+## 2026-12-22: T40 ispcore_activate_module / ispcore_slake_module return -EINVAL for NULL / ERR_PTR (openimp #1682)
+- Stock `tx-isp-t40.ko` (0x7953c / 0x7ab34) sets v0 = -22 in the delay slot of `beqz a0` and leaves through a bare `jr ra`;
+  the lift turned that exit into `return 0`. Both now return -EINVAL like stock (host-only; callers pass registered subdevs).
+- Proof: `tools/ko_emu/oracle_t40_mod_einval_1682.py` (Unicorn, stock vs our object, 14 NULL/ERR_PTR cases: old 14/14 DIFF,
+  new 0 mismatches); guard `tests/check_t40_mod_einval_1682.sh --mutate` (6/6 mutants killed), target `t40_mod_einval_1682_check`.
+- Checked equal, no change: T40 `fs_core_ops_ioctl` label 0x12c (only reached with v0 = 0), T30
+  `mscaler_frame_channel_streamoff.isra.0` label 0x27c (both stock callers 0x16bf4 / 0x17290 ignore v0).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
