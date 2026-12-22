@@ -3668,6 +3668,11 @@ t23_deep_oracle_1491_check:
 t23_adr5_oracle_1681_check:
 	sh ./check_t23_adr5_oracle_1681.sh --mutate
 
+# openimp #1670: ko_emu without a Python hook per instruction gives the same Result / data / relocated image as the
+# exact path (random stock-module calls: returns, stub stops, faults, the cap, NOP stubs); fast-path mutants must fail
+ko_emu_fast_1670_check:
+	sh ./check_ko_emu_fast_1670.sh --mutate
+
 # openimp #1524: T23 tiziano_awb_set_lum_th_freq runs the live twin (no divide by the never written _ae_reg +8),
 # dead tisp_ae_mean_update copy removed (source guard + mutations; values: t23_awb_lum_oracle.sh)
 t23_awb_lum_1524_check:
