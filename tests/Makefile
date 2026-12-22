@@ -3879,3 +3879,10 @@ t40_gsm_null_1626_check:
 CHECK_TARGETS += t40_ae_main_init_539_check
 t40_ae_main_init_539_check:
 	sh ./check_t40_ae_main_init_539.sh --mutate
+
+# openimp #539 / #1750: T40 tisp_ae_sensor_inform readable and stock-equal, isp_printf arguments restored (source
+# guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_ae_sensor_inform_539_check
+CHECK_TARGETS += t40_ae_sensor_inform_539_check
+t40_ae_sensor_inform_539_check:
+	sh ./check_t40_ae_sensor_inform_539.sh --mutate

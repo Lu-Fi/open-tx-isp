@@ -52240,7 +52240,7 @@ struct t40_tisp_sensor_par_view {
 	uint32_t max_dgain;			/* +0x20 same */
 	uint8_t pad_24[0x08];
 	uint32_t w2c;				/* +0x2c */
-	uint8_t pad_30[0x08];
+	uint32_t w30, w34;			/* +0x30, +0x34 */
 	uint16_t min_integration_time;		/* +0x38 (#424) */
 	uint16_t h3a, h3c, h3e;			/* +0x3a..+0x3e */
 	uint8_t pad_40[0x04];
@@ -53280,7 +53280,65 @@ int32_t tisp_ae_ai_sec_interrupt_static(void)
     return 0;
 }
 
-static int32_t t40_ae_sensor_inform_unlocked(uint32_t a0, uintptr_t a1, uintptr_t a2);
+/* AE context pointer table (pst{Main,Sec}AeOri): 32-bit words, each holding the address of a parameter/state object.
+ * Only the words the translated code uses are named; the rest is padding (offsets from the OEM, see the callers). */
+struct t40_ae_ori_words {
+    uint32_t limits;    /* +0: AE limit block (16 words, see t40_ae_sensor_inform_unlocked) */
+    uint32_t shift_ptr;    /* +4 */
+    uint32_t res_8[1];
+    uint32_t stat_cfg;    /* +12 */
+    uint32_t res_16[7];
+    uint32_t inter;    /* +44: intermediate AE state block (stMainAeInter/stSecAeInter) */
+    uint32_t afl_tab;    /* +48 */
+    uint32_t afl_cnt;    /* +52 */
+    uint32_t res_56[1];
+    uint32_t frame_size;    /* +60: u16 sensor width, height */
+    uint32_t stat_mode;    /* +64 */
+    uint32_t roi_dst;    /* +68 */
+    uint32_t param_dst;    /* +72 */
+    uint32_t wdr_flag;    /* +76 */
+    uint32_t st0_w0;    /* +80 */
+    uint32_t st0_w1;    /* +84 */
+    uint32_t st0_w2;    /* +88 */
+    uint32_t st0_w5;    /* +92 */
+    uint32_t st0_w3;    /* +96 */
+    uint32_t st0_w4;    /* +100 */
+    uint32_t res_104[2];
+    uint32_t st1_w0;    /* +112 */
+    uint32_t st1_w1;    /* +116 */
+    uint32_t st1_w2;    /* +120 */
+    uint32_t st1_w3;    /* +124 */
+    uint32_t st1_w4;    /* +128 */
+    uint32_t res_132[1];
+    uint32_t zone_table;    /* +136: zone sample table, 15 u32 per row */
+    uint32_t res_140[3];
+    uint32_t upd_152;    /* +152 */
+    uint32_t res_156[1];
+    uint32_t upd_160;    /* +160 */
+    uint32_t upd_164;    /* +164 */
+    uint32_t upd_168;    /* +168 */
+    uint32_t upd_172;    /* +172 */
+    uint32_t upd_176;    /* +176 */
+    uint32_t res_180[1];
+    uint32_t upd_184;    /* +184 */
+    uint32_t upd_188;    /* +188 */
+    uint32_t upd_192;    /* +192 */
+    uint32_t res_196[19];
+    uint32_t mean_store;    /* +272: mean-update result word */
+    uint32_t comp_ptr;    /* +276 */
+    uint32_t res_280[1];
+    uint32_t stat_tab;    /* +284 */
+    uint32_t res_288[6];
+    uint32_t afl_flags;    /* +312 */
+    uint32_t afl_freq;    /* +316 */
+    uint32_t ptr_320;    /* +320 */
+    uint32_t res_324[3];
+    uint32_t roi_w;    /* +336 */
+    uint32_t zone_w_inv;    /* +340 */
+    uint32_t zone_w;    /* +344 */
+};
+
+static int32_t t40_ae_sensor_inform_unlocked(uint32_t ch, uintptr_t ctx_addr, uintptr_t ctrls_addr);
 /* #165: the frame-3A / init readers of the ctrl block take the same leaf lock as the tuning-node setters. */
 int32_t tisp_ae_sensor_inform(uint32_t bank, uintptr_t info, uintptr_t extra)
 {
@@ -53293,228 +53351,91 @@ int32_t tisp_ae_sensor_inform(uint32_t bank, uintptr_t info, uintptr_t extra)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000021474 origin=fragment_seed original=tisp_ae_sensor_inform */
-static int32_t t40_ae_sensor_inform_unlocked(uint32_t a0, uintptr_t a1, uintptr_t a2)
+/* fix_point_div_32 of a packed "numerator << 16 | denominator" word, both scaled by q fraction bits (OEM sllv: the
+ * shift count is the low five bits of q). */
+static uint32_t t40_ae_packed_ratio(uint32_t q, uint32_t packed)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-    uintptr_t sensor_info = 0;
+    return fix_point_div_32(q, (packed >> 16) << (q & 31U), (packed & 0xffffU) << (q & 31U));
+}
 
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    s2 = a0;
-    v1 = 108;
-    s3 = *(uint16_t *)((char *)v0 + 0);
-    s0 = a1;
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    if ((uint32_t)(uintptr_t)s2 > 1)
+/* OEM tisp_ae_sensor_inform (vendor image 0x21504), ch = sensor, ctx = pst{Main,Sec}AeOri, ctrls =
+ * tisp_ae_{main,sec}_ctrls: takes the sensor's exposure limits (sensor_ctrl_main[ch]) into the AE limit block behind
+ * ctx word 0, mirrors the block into the ctrl words, hands the frame timing of tisp_par_info[ch] to the flicker block
+ * (ctx word 316) and stores the three frame-rate ratios in the channel's AE cache (+1280 / +1284 / +1288).
+ * Limit block words: long frame [0] max integration time, [1] max analog gain (Q10), [2] max sensor dgain,
+ * [3] max ISP dgain, [4] min integration time, [5] .. [7] minimum gains; short (WDR) frame the same at [8] .. [15].
+ * Differences to the OEM, none visible to its callers: the OEM gets sensor_ctrl_main by value (fourth argument plus
+ * 420 stack bytes) and indexes its own argument area, ours reads the object in place; ch > 1 and a channel without
+ * an AE cache block return -EINVAL; the result is 0 (the OEM leaves a scratch register, every caller drops it); the
+ * OEM asks tisp_math_exp2 a second time for the value it stores. */
+static int32_t t40_ae_sensor_inform_unlocked(uint32_t ch, uintptr_t ctx_addr, uintptr_t ctrls_addr)
+{
+    const struct t40_ae_ori_words *ctx = (const struct t40_ae_ori_words *)ctx_addr;
+    const uint32_t q = *(const uint16_t *)(uintptr_t)ctx->shift_ptr;
+    uint32_t *lim = (uint32_t *)(uintptr_t)ctx->limits;
+    uint32_t *ctrls = (uint32_t *)ctrls_addr;
+    const struct t40_sensor_ctrl_view *sc;
+    const struct t40_tisp_sensor_par_view *par;
+    uint32_t *afl, *cache;
+    uint32_t gain;
+
+    if (ch > 1)
         return -EINVAL;
-    sensor_info = (uintptr_t)&sensor_ctrl_main +
-                  ((uintptr_t)s2 * 108U) - 12U;
-    a1 = (uintptr_t)s2 * (uintptr_t)v1;
-    a0 = (uint32_t *)sensor_info;
-    s4 = (uintptr_t *)&tisp_math_exp2;
-    s1 = a2;
-    a2 = 10;
-    v1 = (uintptr_t *)sensor_info;
-    a0 = *(uint32_t *)((char *)sensor_info + 64);
-    s6 = *(uint32_t *)((char *)sensor_info + 52);
-    a1 = 16;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    a0 = s6;
+    sc = (const struct t40_sensor_ctrl_view *)((const uint8_t *)&sensor_ctrl_main + ch * sizeof(*sc));
+    par = (const struct t40_tisp_sensor_par_view *)((const uint8_t *)&tisp_par_info + ch * sizeof(*par));
 
-    s5 = *(uint32_t *)((char *)(v0) + 4);
-    v0 = (uintptr_t *)(uintptr_t)tisp_math_exp2((int32_t)(uintptr_t)s6, 16, 10);   /* T40-ARGS (OEM 0x21f0c): exp2(sensor max again log2.16, 16, 10) - the lift passed one arg */
+    lim[0] = sc->w34;
+    gain = tisp_math_exp2(sc->max_again_log2, 16, 10);
+    if (gain < lim[1])
+        lim[1] = gain;
+    lim[2] = 1024;
+    lim[4] = sc->min_integration_time;
+    lim[5] = 1024;
+    lim[6] = 1024;
+    ctrls[7] = lim[0];
+    ctrls[5] = lim[1];
+    ctrls[6] = lim[2];
+    ctrls[8] = lim[3];
+    ctrls[30] = lim[4];
+    ctrls[28] = lim[5];
+    ctrls[29] = lim[6];
+    ctrls[31] = lim[7];
 
-    v0 = v0 < s5;
+    afl = (uint32_t *)(uintptr_t)ctx->afl_freq;
+    afl[1] = par->w2c;
+    afl[2] = par->h46;
+    afl[3] = par->h44;
 
-    a2 = 10;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        s5 = *(uint32_t *)((char *)(s0) + 0);
-        v0 = (uintptr_t *)(uintptr_t)tisp_math_exp2((int32_t)(uintptr_t)s6, 16, 10);   /* T40-ARGS (OEM 0x21f28): clamp ctx0[1] (max again Q10) to the sensor maximum */
-
-        *(uint32_t *)((char *)s5 + 4) = v0;
-
+    if (*(const uint8_t *)(uintptr_t)ctx->wdr_flag == 1) {
+        lim[8] = sc->w5c;
+        gain = tisp_math_exp2(sc->max_again_short_log2, 16, 10);
+        if (gain < lim[9])
+            lim[9] = gain;
+        lim[10] = 1024;
+        lim[12] = sc->w58;
+        lim[13] = 1024;
+        lim[14] = 1024;
     }
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    v0 = 1024;
-    a1 = (uint32_t *)sensor_info;
-    *(uint32_t *)((char *)v1 + 8) = v0;
-    v1 = 108;
-    a2 = (uintptr_t)s2 * (uintptr_t)v1;
-    a0 = *(uint32_t *)((char *)s0 + 0);
-    s5 = (uintptr_t)&tisp_par_info;
-    v1 = (uintptr_t *)sensor_info;
-    a1 = *(uint32_t *)((char *)sensor_info + 60);
-    *(uint32_t *)((char *)a0 + 16) = a1;
-    a0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint32_t *)((char *)a0 + 20) = v0;
-    a0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint32_t *)((char *)a0 + 24) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)s1 + 28) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)s1 + 20) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    *(uint32_t *)((char *)s1 + 24) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-    *(uint32_t *)((char *)s1 + 32) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 16);
+    ctrls[21] = lim[8];
+    ctrls[20] = lim[9];
+    ctrls[22] = lim[10];
+    ctrls[23] = lim[11];
+    ctrls[33] = lim[12];
+    ctrls[32] = lim[13];
+    ctrls[34] = lim[14];
+    ctrls[35] = lim[15];
+    isp_printf(0, "Long max isp dg     %d\n", lim[3]);
 
-    *(uint32_t *)((char *)s1 + 120) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 20);
-    *(uint32_t *)((char *)s1 + 112) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 24);
-    *(uint32_t *)((char *)s1 + 116) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 28);
-    *(uint32_t *)((char *)s1 + 124) = v0;
-    v0 = 152;
-    a1 = (uintptr_t)s2 * (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s0 + 316);
-    v0 = a1 + s5;
-    a1 = *(uint32_t *)((char *)v0 + 44);
-    *(uint32_t *)((char *)a0 + 4) = a1;
-    a0 = *(uint32_t *)((char *)s0 + 316);
-    a1 = *(uint16_t *)((char *)v0 + 70);
-    *(uint32_t *)((char *)a0 + 8) = a1;
-    a0 = *(uint32_t *)((char *)s0 + 316);
-    v0 = *(uint16_t *)((char *)v0 + 68);
-    *(uint32_t *)((char *)a0 + 12) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 76);
-    a0 = *(uint8_t *)((char *)v0 + 0);
-    v0 = 1;
-
-    a2 = 10;
-    if (LIFT_LIKELY(a0 == v0)) {
-
-        s7 = *(uint32_t *)((char *)sensor_info + 108);
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 32) = (*(uint32_t *)((char *)sensor_info + 104));
-        s6 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 36);
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(s7, 16, 10);
-
-        v0 = v0 < s6;
-
-        a2 = 10;
-        if (LIFT_LIKELY(v0 != 0)) {
-
-            s6 = *(uint32_t *)((char *)(s0) + 0);
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(s7, 16, 10);
-
-            *(uint32_t *)((char *)s6 + 36) = v0;
-
-        }
-        v1 = *(uint32_t *)((char *)s0 + 0);
-        v0 = 1024;
-        a1 = (uint32_t *)sensor_info;
-        *(uint32_t *)((char *)v1 + 40) = v0;
-        v1 = 108;
-        a2 = (uintptr_t)s2 * (uintptr_t)v1;
-        a0 = *(uint32_t *)((char *)s0 + 0);
-        v1 = (uintptr_t *)sensor_info;
-        v1 = *(uint32_t *)((char *)sensor_info + 100);
-        *(uint32_t *)((char *)a0 + 48) = v1;
-        v1 = *(uint32_t *)((char *)s0 + 0);
-        *(uint32_t *)((char *)v1 + 52) = v0;
-        v1 = *(uint32_t *)((char *)s0 + 0);
-        *(uint32_t *)((char *)v1 + 56) = v0;
-
-    }
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    a1 = (uint32_t *)&LC15;
-    v0 = *(uint32_t *)((char *)v0 + 32);
-    a0 = 0;
-    *(uint32_t *)((char *)s1 + 84) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 36);
-    *(uint32_t *)((char *)s1 + 80) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 40);
-    *(uint32_t *)((char *)s1 + 88) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 44);
-    *(uint32_t *)((char *)s1 + 92) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 48);
-    *(uint32_t *)((char *)s1 + 132) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 52);
-    *(uint32_t *)((char *)s1 + 128) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 56);
-    *(uint32_t *)((char *)s1 + 136) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 60);
-    *(uint32_t *)((char *)s1 + 140) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    a2 = *(uint32_t *)((char *)v0 + 12);
-    v0 = (uintptr_t *)&isp_printf;
-
-    s1 = 152;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
-    s1 = ((uintptr_t)s2 * (uintptr_t)s1) + s5;
-    s4 = (uint32_t *)regtrace_ae_cache_for_channel((uint32_t)s2);
-    if (!regtrace_is_kernel_ptr((void *)s4)) {
-        printk(KERN_WARNING "tx_isp_t40_recovered: AE sensor inform missing ae_cache ch=%u\n",
-               (uint32_t)s2);
+    cache = (uint32_t *)regtrace_ae_cache_for_channel(ch);
+    if (!regtrace_is_kernel_ptr((void *)cache)) {
+        printk(KERN_WARNING "tx_isp_t40_recovered: AE sensor inform missing ae_cache ch=%u\n", ch);
         return -EINVAL;
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s3, ((*(uint32_t *)((char *)((uintptr_t)s1) + 44)) >> 16) << (uintptr_t)s3, (*(uint32_t *)((char *)((uintptr_t)s1) + 44) & 65535) << (uintptr_t)s3);
-
-    *(uint32_t *)((char *)s4 + 1280) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s3, ((*(uint32_t *)((char *)((uintptr_t)s1) + 48)) >> 16) << (uintptr_t)s3, (*(uint32_t *)((char *)((uintptr_t)s1) + 48) & 65535) << (uintptr_t)s3);
-
-    *(uint32_t *)((char *)s4 + 1284) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)((uintptr_t)s3, ((*(uint32_t *)((char *)((uintptr_t)s1) + 52)) >> 16) << (uintptr_t)s3, (*(uint32_t *)((char *)((uintptr_t)s1) + 52) & 65535) << (uintptr_t)s3);
-
-    v1 = *(uint32_t *)((char *)s1 + 52);
-    *(uint32_t *)((char *)s4 + 1288) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 316);
-    a0 = 4294901760;
-    v1 = (uintptr_t)v1 << 1;
-    v1 = (uintptr_t)v1 & a0;
-    v1 = (uintptr_t *)((uintptr_t)v1 + 2);   /* T40-PTRSTEP: byte add */
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    v0 = *(uint32_t *)((char *)s1 + 48);
-    v1 = *(uint32_t *)((char *)s0 + 316);
-    v0 = (uintptr_t)v0 << 1;
-    v0 = (uintptr_t)v0 & a0;
-    v0 = (uintptr_t *)((uintptr_t)v0 + 2);   /* T40-PTRSTEP: byte add */
-    *(uint32_t *)((char *)v1 + 20) = v0;
-    s7 = local_30;
-    s6 = local_2c;
-    s5 = local_28;
-    s4 = local_24;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-
+    cache[1280 / 4] = t40_ae_packed_ratio(q, par->w2c);
+    cache[1284 / 4] = t40_ae_packed_ratio(q, par->w30);
+    cache[1288 / 4] = t40_ae_packed_ratio(q, par->w34);
+    afl[4] = ((par->w34 << 1) & 0xffff0000U) + 2;
+    afl[5] = ((par->w30 << 1) & 0xffff0000U) + 2;
     return 0;
 }
 
@@ -54046,64 +53967,6 @@ int64_t tisp_ae_params_refresh(uintptr_t ctx_addr, uint32_t sec, uint32_t bank_a
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023568 origin=fragment_seed original=tisp_deflicker_expt */
-/* AE context pointer table (pst{Main,Sec}AeOri): 32-bit words, each holding the address of a parameter/state object.
- * Only the words the translated code uses are named; the rest is padding (offsets from the OEM, see the callers). */
-struct t40_ae_ori_words {
-    uint32_t res_0[1];
-    uint32_t shift_ptr;    /* +4 */
-    uint32_t res_8[1];
-    uint32_t stat_cfg;    /* +12 */
-    uint32_t res_16[7];
-    uint32_t inter;    /* +44: intermediate AE state block (stMainAeInter/stSecAeInter) */
-    uint32_t afl_tab;    /* +48 */
-    uint32_t afl_cnt;    /* +52 */
-    uint32_t res_56[1];
-    uint32_t frame_size;    /* +60: u16 sensor width, height */
-    uint32_t stat_mode;    /* +64 */
-    uint32_t roi_dst;    /* +68 */
-    uint32_t param_dst;    /* +72 */
-    uint32_t wdr_flag;    /* +76 */
-    uint32_t st0_w0;    /* +80 */
-    uint32_t st0_w1;    /* +84 */
-    uint32_t st0_w2;    /* +88 */
-    uint32_t st0_w5;    /* +92 */
-    uint32_t st0_w3;    /* +96 */
-    uint32_t st0_w4;    /* +100 */
-    uint32_t res_104[2];
-    uint32_t st1_w0;    /* +112 */
-    uint32_t st1_w1;    /* +116 */
-    uint32_t st1_w2;    /* +120 */
-    uint32_t st1_w3;    /* +124 */
-    uint32_t st1_w4;    /* +128 */
-    uint32_t res_132[1];
-    uint32_t zone_table;    /* +136: zone sample table, 15 u32 per row */
-    uint32_t res_140[3];
-    uint32_t upd_152;    /* +152 */
-    uint32_t res_156[1];
-    uint32_t upd_160;    /* +160 */
-    uint32_t upd_164;    /* +164 */
-    uint32_t upd_168;    /* +168 */
-    uint32_t upd_172;    /* +172 */
-    uint32_t upd_176;    /* +176 */
-    uint32_t res_180[1];
-    uint32_t upd_184;    /* +184 */
-    uint32_t upd_188;    /* +188 */
-    uint32_t upd_192;    /* +192 */
-    uint32_t res_196[19];
-    uint32_t mean_store;    /* +272: mean-update result word */
-    uint32_t comp_ptr;    /* +276 */
-    uint32_t res_280[1];
-    uint32_t stat_tab;    /* +284 */
-    uint32_t res_288[6];
-    uint32_t afl_flags;    /* +312 */
-    uint32_t afl_freq;    /* +316 */
-    uint32_t ptr_320;    /* +320 */
-    uint32_t res_324[3];
-    uint32_t roi_w;    /* +336 */
-    uint32_t zone_w_inv;    /* +340 */
-    uint32_t zone_w;    /* +344 */
-};
-
 /* Geometry words of the AE statistics table (ctx->stat_tab): +2 rows, +6 columns. */
 struct t40_ae_zone_cfg {
     uint16_t h0;
