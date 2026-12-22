@@ -1,0 +1,20 @@
+# lifted_ptr_x4_1753_check.py baseline: <tag> <function> x4 <count> <status> [note]
+t30 frame_channel_unlocked_ioctl_raw x4 5 dead #1753: confirmed vs tx-isp-t30.ko 0x18c08 (addiu v0,s0,92 / a0,s0,76; list_add_tail order too); QBUF arm (OEM 0x19298 cmd 0xc044560f) never reaches the raw body (tx_isp_t30_frame_qbuf); arm removed by 1e682e7bf (#1665, mergeq)
+t40 __frame_channel_vb2_streamoff x4 1 pending #1758 LIVE: __vb2_queue_cancel(chan+176), stock 0xf678 addiu a0,s0,44; fixed by 7e2e9e1b1 (#1734, mergeq)
+t40 frame_channel_reqbufs x4 2 unreach
+t40 frame_channel_vidioc_get_fmt x4 1 unreach
+t40 fs_core_ops_ioctl x4 1 pending #1758: misc_register(s1+21600), stock 0x10494 addiu a0,s1,5400; fixed by 7bc8d1406 (claude/539-tr-t40-1222)
+t40 isp_vic_cmd_set x4 4 dead #1758: no caller; the proc .write is the hand-written t40_isp_vic_cmd_set (#1103)
+t40 ispcore_interrupt_service_routine x4 2 pending #1758: own slot counters (s4 + 42 / s4 + 1 on a byte counter); fixed by bffe1a51e (#1724)
+t40 tisp_wdr_param_array_get x4 69 shim #1758: confirmed (stock 0x423b0 addiu a0,s0,782); WDR blocks never allocated (-ENODEV guard, #139); fix before WDR is enabled
+t40 tisp_wdr_param_array_set_intel x4 88 shim #1758: confirmed (stock 0x428c8 addiu a0,s1,48); /dev/tisp set id 3 gated, tisp_set_wdr_output_mode unreachable; fix before WDR is enabled
+t40 tisp_wdr_softout_reg_refresh x4 40 shim #1758: confirmed (stock 0x3fba8 addiu a0,s1,752); WDR process path only; fix before WDR is enabled
+t40 tx_isp_vin_probe x4 3 pending #1752: fixed by 15a6a6c18 (claude/539-tr-fableAD-1222, mergeq)
+t40 video_input_cmd_set x4 1 dead #1758: no caller; the proc .write is the hand-written replacement (#1103)
+t41 isp_save_cmd_set x4 3 dead #1758: no caller; isp_info_proc_fops .write = t41_isp_save_cmd_set
+t41 tisp_ae_algo_init x4 1 unreach
+t41 tisp_clm_write_lut x4 6 unreach
+t41 tisp_day_or_night_event x4 2 pending #1758: system_reg_write(0xf23b0/0xf0040), stock 0x6be88 addiu a0,s2,2284; event 18 quarantined (t41_safe_tuning_events); rewritten on claude/539-tr-t41b-1222
+t41 tisp_defog_update_trans_k x4 2 unreach
+t41 tisp_msca_set_mask x4 2 unreach
+t41 video_input_cmd_set x4 1 unreach

@@ -49738,7 +49738,7 @@ int64_t tisp_reg_map_set(uint32_t a0, uint32_t a1)
     s1 = a0;
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_14, (void *)(uintptr_t)(a1 + 16), 4);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_10, (void *)(uintptr_t)(s2 + 20), 4);
+    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_10, (void *)((uintptr_t)s2 + 20), 4);
 
     v0 = local_14;
     a0 = 3973054464;
