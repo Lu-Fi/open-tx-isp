@@ -4086,3 +4086,10 @@ CHECK_TARGETS += t21_oem_small_539_check
 t21_oem_small_539_check:
 	sh ./t21_oem_small_539_check.sh
 	sh ./t21_oem_small_539_check.sh --mutate
+
+# openimp #539: readable T21 Tiziano_adr_fpga against frozen vendor results (host), every source mutant reported
+.PHONY: t21_adr_fpga_check
+CHECK_TARGETS += t21_adr_fpga_check
+t21_adr_fpga_check:
+	sh ./t21_adr_fpga_check.sh
+	sh ./t21_adr_fpga_check.sh --mutate
