@@ -6945,7 +6945,7 @@ int64_t tx_isp_subdev_pipo(uintptr_t sd_addr, uintptr_t arg_addr);
 int64_t vic_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int32_t vin_s_stream(void *arg1, int32_t *arg2);
 int64_t tx_isp_vin_init(uintptr_t a0, uintptr_t a1);
-int32_t subdev_sensor_ops_set_input(void* arg1, int32_t* arg2);
+int32_t subdev_sensor_ops_set_input(void *vin_arg, int32_t *in);
 int32_t tx_isp_vin_activate_subdev(void *vin_addr);
 int tx_isp_vin_probe(struct platform_device *pdev);
 int32_t video_input_cmd_open(int32_t arg1, int32_t arg2);
@@ -32655,10 +32655,24 @@ struct t40_vin_stream_sensor_attr {
 
 /* tx_isp_sensor as the VIN path sees it: ops table and bound attribute. */
 struct t40_vin_stream_sensor {
-    uint8_t reserved_000[0xfc];
+    uint8_t reserved_000[0x80];
+    int32_t (*event)(void *sd, uint32_t cmd, void *data);   /* +0x80: sub-device event callback */
+    uint8_t reserved_084[0xfc - 0x84];
     struct t40_vin_stream_subdev_ops *ops;      /* +0xfc */
-    uint8_t reserved_100[0x304 - 0x100];
+    uint8_t reserved_100[0x118 - 0x100];
+    uint32_t index;                             /* +0x118: input the sensor was registered for */
+    uint8_t reserved_11c[0x120 - 0x11c];
+    struct list_head list;                      /* +0x120: entry in t40_vin_stream_dev.sensors */
+    uint8_t reserved_128[0x17c - 0x128];
+    uint16_t slot;                              /* +0x17c: slot in t40_vin_stream_dev.sensor[] */
+    uint8_t reserved_17e[0x18c - 0x17e];
+    const char *name;                           /* +0x18c */
+    uint8_t reserved_190[0x2d0 - 0x190];
+    uint8_t input_cfg[0x304 - 0x2d0];           /* +0x2d0: block handed to the sensor on select */
     struct t40_vin_stream_sensor_attr *attr;    /* +0x304 */
+    uint8_t reserved_308[0x30c - 0x308];
+    uint32_t size_hi;                           /* +0x30c: bits 16..30 of the select reply */
+    uint16_t size_lo;                           /* +0x310: bits 0..15 of the select reply */
 };
 
 /* VIN device: active sensor and module state per input, plus the activation
@@ -32666,7 +32680,9 @@ struct t40_vin_stream_sensor {
 struct t40_vin_stream_dev {
     uint8_t reserved_000[0x38];
     const void *proc_fops;                      /* +0x38: file operations of the VIN /proc node */
-    uint8_t reserved_03c[0x110 - 0x3c];
+    uint8_t reserved_03c[0x80 - 0x3c];
+    int32_t (*event)(void *sd, uint32_t cmd, void *data);   /* +0x80: sub-device event callback */
+    uint8_t reserved_084[0x110 - 0x84];
     void *self;                                 /* +0x110: the device itself once the subdev is registered */
     struct list_head sensors;                   /* +0x114: registered sensor objects */
     struct t40_vin_stream_sensor *sensor[3];    /* +0x11c: active sensor per input */
@@ -32823,117 +32839,66 @@ int64_t tx_isp_vin_init(uintptr_t a0, uintptr_t a1)
     return (int64_t)(uint32_t)ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006744 origin=model_output original=subdev_sensor_ops_set_input */
-int32_t subdev_sensor_ops_set_input(void* arg1, int32_t* arg2)   /* #193: OEM 0x17164 takes two parameters (the lift's third was a stale register used as an unused printf argument) */
+/* Select (in[0] != 0) or release (in[0] == 0) the sensor of VIN input in[1]; stock tx-isp-t40.ko 0x67d4.  A sensor
+ * that is active on the input is released first, unless it is the requested one.  On a successful select in[1]
+ * returns the sensor's size word.  The input number is not range checked, as in the stock module. */
+int32_t subdev_sensor_ops_set_input(void *vin_arg, int32_t *in)
 {
-    int32_t *result = 0xffffffea;
+    struct t40_vin_stream_dev *vin = (struct t40_vin_stream_dev *)vin_arg;
+    struct t40_vin_stream_sensor *sensor;
+    uint32_t input;
+    int32_t ret;
 
-    if (arg1 != NULL && arg2 != NULL) {
-        int32_t v1_1 = arg2[1];
-        void* v0_2 = (char*)arg1 + (v1_1 << 2);
-        void* s0_1 = *(void**)((char*)v0_2 + 0x11c);
-
-        if (*arg2 == 0) {
-            result = 0;
-
-            if (s0_1 != NULL) {
-                if (*(uint32_t*)((char*)v0_2 + 0x138) == 4) {
-                    isp_printf(1, "Please, streamoff sensor firstly!\n");
-                    return 0xffffffff;
-                }
-
-                int32_t v0_4 = *(int32_t*)((char*)arg1 + 0x80);
-
-                if (v0_4 == 0) {
-                    result = 0xfffffdfd;
-                    { __asm__ volatile("" : : "r"((uintptr_t)(LC2)), "r"((uintptr_t)(rodata))); isp_printf(1, t40_1146_207, t40_1146_208, 323, *(const char **)((char *)s0_1 + 396)); }
-                } else {
-                    int32_t result_1 = ((int32_t (*)(void*, int32_t, int32_t*))v0_4)(arg1, 0x1000000, arg2);
-                    result = result_1;
-
-                    if (result_1 == 0) {
-                        *(int32_t*)((char*)arg1 + ((arg2[1] + 0x46) << 2) + 4) = 0;
-                        int32_t v0_10 = *(int32_t*)((char*)s0_1 + 0x80);
-
-                        if (v0_10 == 0) {
-                            return 0xfffffdfd;
-                        }
-
-                        int32_t result_2 = ((int32_t (*)(void*, int32_t, int32_t))v0_10)(s0_1, 0x1000001, 0);
-                        result = result_2;
-
-                        if (result_2 == 0) {
-                            goto label_6860;
-                        }
-                    } else {
-                        { __asm__ volatile("" : : "r"((uintptr_t)(LC2)), "r"((uintptr_t)(rodata))); isp_printf(1, t40_1146_207, t40_1146_208, 323, *(const char **)((char *)s0_1 + 396)); }
-                    }
-                }
-            }
-        } else {
-            label_6860:
-            result = 0;
-
-            if (*arg2 != 0) {
-                private_mutex_lock((struct mutex *)((char *)arg1 + 296)); /* OEM 0x68f4: VIN mutex */
-                void* s0_3 = *(void**)((char*)arg1 + 0x114) - (void*)0x120;
-
-                while ((char*)s0_3 + 0x120 != (char*)arg1 + 0x114) {
-                    if (*(int32_t*)((char*)s0_3 + 0x118) == arg2[1]) {
-                        break;
-                    }
-                    s0_3 = *(void**)((char*)s0_3 + 0x120) - (void*)0x120;
-                }
-
-                private_mutex_unlock((struct mutex *)((char *)arg1 + 296));
-
-                if (*(int32_t*)((char*)arg1 + 0x148) != 1) {
-                    int32_t v0_13 = arg2[1];
-
-                    if (*(int32_t*)((char*)s0_3 + 0x118) != v0_13) {
-                        { __asm__ volatile("" : : "r"((uintptr_t)(LC3)), "r"((uintptr_t)(rodata))); isp_printf(2, t40_1146_209, t40_1146_208, 352, t40_1146_208, 352, v0_13); }
-                        return 0xffffffea;
-                    }
-                }
-
-                result = 0xfffffffe;
-                *(void**)((char*)arg1 + ((*(uint16_t*)((char*)(uintptr_t)s0_3 + 0x17c) + 0x46) << 2) + 4) = (uintptr_t)s0_3;
-
-                if (s0_3 != NULL) {
-                    int32_t v0_14 = *(int32_t*)((char*)s0_3 + 0x80);
-
-                    if (v0_14 == 0) {
-                        return 0xfffffdfd;
-                    }
-
-                    int32_t result_3 = ((int32_t (*)(void*, int32_t, void*))v0_14)(s0_3, 0x1000001, (char*)s0_3 + 0x2d0);
-                    result = result_3;
-
-                    if (result_3 == 0) {
-                        int32_t v0_15 = *(int32_t*)((char*)s0_3 + 0x80);
-
-                        if (v0_15 == 0) {
-                            result = 0xfffffdfd;
-                            { __asm__ volatile("" : : "r"((uintptr_t)(LC2)), "r"((uintptr_t)(rodata))); isp_printf(1, t40_1146_207, t40_1146_208, 366, *(const char **)((char *)s0_3 + 396)); }
-                        } else {
-                            int32_t result_4 = ((int32_t (*)(void*, int32_t, int32_t*))v0_15)(s0_3, 0x1000000, arg2);
-                            result = result_4;
-
-                            if (result_4 == 0) {
-                                ((void **)arg2)[1] = (*(uint16_t*)((char*)(uintptr_t)s0_3 + 0x30c) << 16 & 0x7fff0000) | *(uint16_t*)((char*)(uintptr_t)s0_3 + 0x310);
-                            } else {
-                                { __asm__ volatile("" : : "r"((uintptr_t)(LC2)), "r"((uintptr_t)(rodata))); isp_printf(1, t40_1146_207, t40_1146_208, 366, *(const char **)((char *)s0_3 + 396)); }
-                            }
-                        }
-                    }
-                }
-            }
+    if (vin == NULL || in == NULL)
+        return -EINVAL;
+    input = (uint32_t)in[1];
+    sensor = vin->sensor[input];
+    if (sensor != NULL) {
+        if (in[0] != 0 && sensor->index == input)
+            return 0;                                   /* already selected */
+        if (vin->state[input] == 4) {
+            isp_printf(1, "Please, streamoff sensor firstly!\n");
+            return -1;
         }
-    } else {
-        result = 0;
+        ret = vin->event ? vin->event(vin, 0x1000000, in) : -ENOIOCTLCMD;
+        if (ret != 0) {
+            isp_printf(1, t40_1146_207, t40_1146_208, 323, sensor->name);
+            return ret;
+        }
+        vin->sensor[in[1]] = NULL;
+        if (sensor->event == NULL)
+            return -ENOIOCTLCMD;
+        ret = sensor->event(sensor, 0x1000001, NULL);
+        if (ret != 0)
+            return ret;
     }
+    if (in[0] == 0)
+        return 0;
 
-    return result;
+    private_mutex_lock((struct mutex *)vin->lock);
+    list_for_each_entry(sensor, &vin->sensors, list) {
+        if (sensor->index == (uint32_t)in[1])
+            break;
+    }
+    private_mutex_unlock((struct mutex *)vin->lock);
+    /* no match: sensor is the list head taken as an entry, as in the stock module (only an error when input_num != 1) */
+    if (vin->input_num != 1 && sensor->index != (uint32_t)in[1]) {
+        isp_printf(2, t40_1146_209, t40_1146_208, 352, t40_1146_208, 352, in[1]);
+        return -EINVAL;
+    }
+    vin->sensor[sensor->slot] = sensor;
+    if (sensor->event == NULL)
+        return -ENOIOCTLCMD;
+    ret = sensor->event(sensor, 0x1000001, sensor->input_cfg);
+    if (ret != 0)
+        return ret;
+    ret = sensor->event ? sensor->event(sensor, 0x1000000, in) : -ENOIOCTLCMD;
+    if (ret != 0) {
+        isp_printf(1, t40_1146_207, t40_1146_208, 366, sensor->name);
+        return ret;
+    }
+    in[1] = (int32_t)(((sensor->size_hi << 16) & 0x7fff0000) | sensor->size_lo);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000069e0 origin=model_output original=tx_isp_vin_activate_subdev */
