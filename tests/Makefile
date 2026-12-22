@@ -3872,3 +3872,10 @@ ORACLES += $(XSOC_HUE_TARGETS)
 # openimp #1626: tisp_gsm_dual_get_hist acks and returns when the sec bin pointer is NULL
 t40_gsm_null_1626_check:
 	sh ./check_t40_gsm_null_1626.sh --mutate ../driver/t40
+
+# openimp #539 / #1747: T40 tisp_ae_main_init readable and stock-equal (source guard + mutations; Unicorn oracle when
+# T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_ae_main_init_539_check
+CHECK_TARGETS += t40_ae_main_init_539_check
+t40_ae_main_init_539_check:
+	sh ./check_t40_ae_main_init_539.sh --mutate
