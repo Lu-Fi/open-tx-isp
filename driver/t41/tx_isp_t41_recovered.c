@@ -43876,8 +43876,8 @@ int64_t isp_mbus_to_bayer_isra_1(uintptr_t a0, uint32_t a1, uint32_t a2)
 
     /* H20250310a: sample depth in bits 16..17, colour order in bits 0..4.  The plain Bayer quartets map
      * through bayer_order; e.g. OS04D10's SBGGR10 (0x5204) must become 0x10001, not 4 (4 selects TISP's
-     * DEIR path and gives a flat, chroma-less frame). */
-    if (mbus_code >= 0x5200 && mbus_code < 0x5214) {
+     * DEIR path and gives a flat, chroma-less frame).  8 / 10 / 12 bit only: stock rejects 0x520c.. (openimp #1668). */
+    if (mbus_code >= 0x5200 && mbus_code < 0x520c) {
         offset = mbus_code - 0x5200;
         return ((offset >> 2) << 16) | bayer_order[offset & 3];
     }
