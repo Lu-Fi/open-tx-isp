@@ -83,8 +83,6 @@ ROWS=[
   ("[%s %d] The parameter from user is invalid!\n", 509),
   ("[%s %d] [ %s:%d ] Failed to acquire subdev %s, deferring probe\n", 106),
   ("[%s %d] [ %s:%d ] Failed to get I2C adapter %d, deferring probe\n", 95),
-  ("[%s %d] [ %s:%d ] The camera is not activated!!!\n", 1193),
-  ("[%s %d] [ %s:%d ] copy error!!!\n", 1183),
   ("[%s %d] reqbufs: the memory type isn't userptr!\n", 539),
   ("func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d,size is %d, addr is 0x%x,0x%x\n", 2365)]
 fns=[(m.start(),m.group(1)) for m in re.finditer(r'^[a-z][\w \*]*?\b(\w+)\([^;{]*\)\s*\n\{',src,re.M)]
@@ -101,6 +99,7 @@ for fmt,line in ROWS:
 NARG={'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
  'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],
  'ispcore_activate_module':[0]}
+NARG.pop('tx_isp_switch_bin_isra_22')  # readable C since openimp #539 (rows 1183/1193): its prints are checked by check_t40_small2_1222.sh
 got={}
 for st,fn in fns:
     c=[m.group(2).count('(uintptr_t)') for m in re.finditer(r'isp_printf\((\d), \(const char \*\)\(uintptr_t\)a1((?:, [^;]*?)?)\);',body(st))]
@@ -146,7 +145,7 @@ for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, v1); }/, 2689, \1, 2689); }/' \
 	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/' \
 	 's/^\(    a3 = \)112;/\1__LINE__;/' \
 	 's/, (uintptr_t)a3, (uintptr_t)(\*__p_10), (uintptr_t)(\*__p_14), (uintptr_t)(\*__p_18));/, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));/' \
-	 's/"\[%s %d\] \[ %s:%d \] copy error!!!\\n"/"[%s %d] copy error!!!\\n"/' \
+	 's/"\[%s %d\] Memory allocation failed\\n"/"[%s %d] Memory alloc failed\\n"/' \
 	 's/"the output buffers is: %d\\n", push\[i\]);/"the output buffers is: %d\\n", *(int32_t *)(ch + 0x2f8));/'; do
 	n=$((n + 1))
 	sed "$m" "$f" > "$tmp/m.c"

@@ -33898,78 +33898,33 @@ stream_result:
     return -ENOIOCTLCMD;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006670 origin=fragment_seed original=tx_isp_vin_init */
+/* Stock tx_isp_vin_init (ko 0x6700, 53 insns), the VIN core-ops init.  initarg = { enable, input number }: runs the
+ * core init op of that input's active sensor with the same init argument, then sets the VIN state of the input to
+ * 3 (enable) or 2.  No active sensor: error line and -1, the state is set all the same.  A sensor without the op,
+ * or one that answers -ENOIOCTLCMD, counts as 0.  The sensor gets (subdev, initarg) as in stock (openimp #1735). */
 int64_t tx_isp_vin_init(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    const uint32_t *initarg = (const uint32_t *)a1;
+    const uint32_t *active_sensor = (const uint32_t *)(a0 + 284);
+    uint32_t *state = (uint32_t *)(a0 + 312);
+    uintptr_t sd = active_sensor[initarg[1]];
+    int32_t ret = 0;
 
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    s0 = a0;
-    v0 = v0 + 70;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)v0 + 4);
+    if (!sd) {
+        isp_printf(1, t40_1146_28, t40_1146_29, 388);
+        ret = -1;
+    } else {
+        const uint32_t *ops = *(const uint32_t **)(sd + 252);       /* subdev ops: [0] core ops */
+        const uint32_t *core = (const uint32_t *)(uintptr_t)ops[0]; /* core ops: [1] init */
 
-    s1 = a1;
-    if (a0 == 0) { goto tx_isp_vin_init0xa0; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 != 0) { goto tx_isp_vin_init0x78; }
-
-tx_isp_vin_init0x40:
-    v0 = 0;
-
-tx_isp_vin_init0x44:
-    a0 = *(uint32_t *)((char *)s1 + 4);
-    v1 = *(uint32_t *)((char *)s1 + 0);
-    a0 = a0 + 78;
-    a0 = a0 << 2;
-
-    a0 = s0 + a0;
-    if (v1 == 0) { goto tx_isp_vin_init0xcc; }
-
-    v1 = 3;
-
-tx_isp_vin_init0x60:
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    s1 = local_18;
-    s0 = local_14;
-
-    return (int64_t)v0;
-
-tx_isp_vin_init0x78:
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    if (v0 == 0) { goto tx_isp_vin_init0x40; }
-
-    /* #199: OEM 0x170f0 jalr v0 = sensor core ops init (ops->core + 4), argument = the active sensor subdev */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(a0);
-
-    v1 = -515;
-
-    if (v0 != v1) { goto tx_isp_vin_init0x44; }
-
-    v0 = 0;
-    goto tx_isp_vin_init0x44;
-
-tx_isp_vin_init0xa0:
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC0))); isp_printf(1, t40_1146_28, t40_1146_29, 388); });
-
-    v0 = -1;
-    goto tx_isp_vin_init0x44;
-
-tx_isp_vin_init0xcc:
-    v1 = 2;
-    goto tx_isp_vin_init0x60;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+        if (core && core[1]) {
+            ret = ((int32_t (*)(uintptr_t, uintptr_t))(uintptr_t)core[1])(sd, a1);
+            if (ret == -515)
+                ret = 0;
+        }
+    }
+    state[initarg[1]] = initarg[0] ? 3 : 2;
+    return (int64_t)(uint32_t)ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006744 origin=model_output original=subdev_sensor_ops_set_input */
@@ -37090,114 +37045,36 @@ int32_t tx_isp_statis_config_s_attr_isra_19(uint32_t vinum, uint32_t user_ptr)
     return regtrace_t40_s_attr_copy(vinum, user_ptr, 124, (int (*)(uint32_t, void *))(uintptr_t)tisp_s_statis_config_attr, "tx_isp_statis_config_s_attr_isra_19");
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000009f08 origin=fragment_seed original=tx_isp_switch_bin.isra.22 */
+/* Stock tx_isp_switch_bin (ko 0x9f98, .isra.22, 82 insns), the tuning-file switch ioctl of input a0.  The caller
+ * hands 68 bytes { given, path[64] }; given == 0 takes the stored path of the input (device + 1364 + 68 * input;
+ * stock uses it as the sprintf format).  Only an input in state 4 (device + 296) is switched; the result of
+ * tisp_switch_bin is returned and the input is marked as switched (device + 720).  A copy error returns the copy
+ * result, an input that is not running returns 0 after its error line. */
 uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2)
 {
-    uintptr_t a3 = 0;  /* #1138: stock a3 (line) of the print tails */
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x70 (112 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   all slots are 4-byte.
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x1c] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    uint32_t **const __p_18 = (uint32_t **)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_1c = (uint32_t *)(void *)((char *)__frame + 0x1c);
-    uint32_t *const __p_60 = (uint32_t *)(void *)((char *)__frame + 0x60);
-    uint32_t *const __p_64 = (uint32_t *)(void *)((char *)__frame + 0x64);
-    uint32_t *const __p_68 = (uint32_t *)(void *)((char *)__frame + 0x68);
-    uint32_t *const __p_6c = (uint32_t *)(void *)((char *)__frame + 0x6c);
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint8_t *dev = *(uint8_t **)(a1 + 268);
+    struct {
+        uint32_t given;
+        char path[64];
+    } req;
+    uint32_t ret;
 
-    s0 = *(uint32_t *)((char *)(a1) + 268);
-    s2 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_18, a2, 68);
-
-    s1 = v0;
-    if (v0 == 0) { goto tx_isp_switch_bin_isra_220x78; }
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = 1183;
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_17;  /* #1138: stock __func__ (.rodata+2292) */
-    a1 = (uint32_t *)t40_1138_16;  /* #1138: stock format (was LC1) */
-    (*__p_14) = v0;
-    (*__p_10) = a2;
-
-    a3 = 1183;  /* #1138: stock a3 (line) */
-tx_isp_switch_bin_isra_220x60:
-    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));
-
-    goto tx_isp_switch_bin_isra_220xe4;
-
-tx_isp_switch_bin_isra_220x78:
-    v0 = (*__p_18);
-
-    int _bc_v0_7 = v0 != 0;
-    v0 = (uintptr_t)s2 << 2;
-    if (LIFT_LIKELY(!_bc_v0_7)) {
-
-        v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)__p_1c, (const char *)(uintptr_t)((((uintptr_t)s2 * 68) + (uintptr_t)s0) + 1364), 0);
-
-        v0 = (uintptr_t)s2 << 2;
-
+    ret = (uint32_t)private_copy_from_user(&req, (const void __user *)(uintptr_t)a2, 68);
+    if (ret) {
+        isp_printf(2, t40_1138_16, t40_1138_17, 1183, t40_1138_17, 1183);
+        return ret;
     }
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-
-    v1 = *(uint32_t *)((char *)s0 + 296);
-    v0 = 4;
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v1 != v0) { goto tx_isp_switch_bin_isra_220xfc; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_switch_bin)(s2, __p_18);
-
-    s1 = v0;
-    v0 = 1;
-
-    *(uint32_t *)((char *)s0 + 720) = v0;
-    if (s1 != 0) { goto tx_isp_switch_bin_isra_220x11c; }
-
-    /* T40-SWITCH-BIN (#139): OEM 0x955c returns s1 (the tisp_switch_bin result, 0 here); the lift
-     * returned the 1 it had just stored at state + 720, so a good switch failed in libimp. */
-    return (uint32_t)s1;
-
-tx_isp_switch_bin_isra_220xe4:
-    v0 = s1;
-
-    return (uint32_t)v0;
-
-tx_isp_switch_bin_isra_220xfc:
-    v0 = 1193;
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_17;  /* #1138: stock __func__ (.rodata+2292) */
-    a1 = (uint32_t *)t40_1138_18;  /* #1138: stock format (was LC4) */
-
-    (*__p_14) = v0;
-    (*__p_10) = a2;
-
-    a1 = (uint32_t *)t40_1138_18;  /* #1138: stock format (was LC4) */
-    a3 = 1193;  /* #1138: stock a3 (line) */
-    goto tx_isp_switch_bin_isra_220x60;
-
-tx_isp_switch_bin_isra_220x11c:
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(1, t40_1146_66, t40_1146_67, 1197); });
-
-    goto tx_isp_switch_bin_isra_220xe4;
-
-    return (uint32_t)v0;
+    if (!req.given)
+        sprintf(req.path, (const char *)(dev + 1364 + a0 * 68), 0);
+    if (*(uint32_t *)(dev + 296 + a0 * 4) != 4) {
+        isp_printf(2, t40_1138_18, t40_1138_17, 1193, t40_1138_17, 1193);
+        return 0;
+    }
+    ret = tisp_switch_bin(a0, (uintptr_t)&req);
+    *(uint32_t *)(dev + 720 + a0 * 4) = 1;
+    if (ret)
+        isp_printf(1, t40_1146_66, t40_1146_67, 1197);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a050 origin=fragment_seed original=tx_isp_ae_s_explist.isra.28 */
@@ -42739,85 +42616,34 @@ int32_t check_state(uintptr_t subdev)
     return tx_isp_t40_subdev_state_ready((void *)subdev);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000f4d0 origin=fragment_seed original=__frame_channel_vb2_streamoff */
+/* Stock __frame_channel_vb2_streamoff (ko 0xf560, 75 insns): refuses a wrong buffer type (channel + 44) and a
+ * channel that is not streaming (bit 0 of byte 580) with -EINVAL.  Else it waits up to 21 x 100 ms until the done
+ * count (+564) has reached the number of buffers (+536), reports the first wait, cancels the queue and sets the
+ * channel state (+740) to 3.  The two lines carry the stock text again (openimp #1734; the last one ends in two
+ * full-width exclamation marks, UTF-8). */
 int32_t __frame_channel_vb2_streamoff(uintptr_t a0, uint32_t a1)
 {
-    uint32_t *a2 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t s1 = 0;   /* wait counter: as a uint32_t * it counted in words (0,4,..20,24) and never met the OEM bound 21 */
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint8_t *chan = (uint8_t *)a0;
+    const uint32_t *num_buffers = (const uint32_t *)(chan + 536);
+    const uint32_t *done_count = (const uint32_t *)(chan + 564);
+    int waits;
 
-    v0 = *(uint32_t *)((char *)a0 + 44);
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 == a1) { goto __frame_channel_vb2_streamoff0x6c; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC62))); isp_printf(2, t40_1146_85, t40_1146_86, 1137); });
-
-    v0 = -22;
-
-__frame_channel_vb2_streamoff0x4c:
-    return (int32_t)v0;
-
-__frame_channel_vb2_streamoff0x6c:
-    v0 = *(uint8_t *)((char *)a0 + 580);
-    v0 = (uintptr_t)v0 & 1;
-
-    s0 = a0;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        { __asm__ volatile("" : : "r"(&LC63)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_50); }
-
-        v0 = -22;
-        goto __frame_channel_vb2_streamoff0x4c;
-
+    if (*(uint32_t *)(chan + 44) != a1) {
+        isp_printf(2, t40_1146_85, t40_1146_86, 1137);
+        return -22;
     }
-    s2 = (uintptr_t *)&private_msleep;
-    s3 = (uint32_t *)&printk;
-    s1 = 0;
-    s4 = (uintptr_t *)&LC64;
-
-__frame_channel_vb2_streamoff0xb4:
-    v0 = *(uint32_t *)((char *)s0 + 564);
-    v1 = *(uint32_t *)((char *)s0 + 536);
-    v0 = v0 < v1;
-
-    a0 = (uint32_t *)&LC65;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(100);
-
-        int _bc_s1_14 = s1 != 0;
-        s1 = s1 + 1;
-        if (LIFT_LIKELY(!_bc_s1_14)) {
-
-            s1 = s1 - 1;
-            v0 = (uintptr_t *)printk((const char *)(uintptr_t)&LC64, *(uint32_t *)((char *)(s0) + 536), *(uint32_t *)((char *)(s0) + 564));
-
-            s1 = s1 + 1;
-
-        }
-        v0 = 21;
-
-        a0 = (uint32_t *)&LC65;
-        if (s1 != v0) { goto __frame_channel_vb2_streamoff0xb4; }
-
+    if (!(chan[580] & 1)) {
+        isp_printf(1, t40_pf_50);
+        return -22;
     }
-    v0 = (uintptr_t *)printk("%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC65); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(s0 + 44);
-
-    v0 = 3;
-
-    *(uint32_t *)((char *)s0 + 740) = v0;
-
-    v0 = 0;
-    goto __frame_channel_vb2_streamoff0x4c;
-
+    for (waits = 0; waits < 21 && *done_count < *num_buffers; waits++) {
+        private_msleep(100);
+        if (waits == 0)
+            printk("wait stop  q->num_buffers=%d q->done_count=%d\n", *num_buffers, *done_count);
+    }
+    printk("streamoff stop\357\274\201\357\274\201\n");
+    __vb2_queue_cancel(chan + 44);
+    *(uint32_t *)(chan + 740) = 3;
     return 0;
 }
 
@@ -44482,80 +44308,34 @@ int32_t tx_isp_sensor_register_sensor(void *ctx_arg, int32_t user_addr)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011580 origin=fragment_seed original=tx_isp_sensor_release_sensor */
+/* Stock tx_isp_sensor_release_sensor (ko 0x11610, 61 insns), ioctl RELEASE_SENSOR: copies the 100-byte sensor
+ * description from the caller and hands it to the sensor ioctl op (command 0x2000001) of each of the 16 subdev
+ * slots, until one answers with an error other than -ENOIOCTLCMD. */
 int32_t tx_isp_sensor_release_sensor(uintptr_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t v0 = 0;
-    uint8_t __rs_buf[100];   /* OEM sp+24..sp+123 */
+    const uint32_t *subdev = (const uint32_t *)(a0 + 60);
+    uint8_t info[100];
+    int i;
 
-    s1 = a0;
-    { /* #agg51: OEM 0x10af8..0x10b1c copy_from_user(sp+24, a1, 100); the lift passed only the destination
-       * (stale a1/a2 as source/length into the 4-byte local_18).  The buffer goes to the subdevs' core
-       * ioctl (0x2000001); #199: handed to the subdevs' sensor ops ioctl now. */
-      v0 = (uintptr_t *)(uintptr_t)private_copy_from_user((int32_t)(uintptr_t)__rs_buf, (int32_t)a1, 100); }
+    if (private_copy_from_user(info, (const void __user *)(uintptr_t)a1, 100)) {
+        isp_printf(2, t40_1146_91, t40_1146_92, 484, t40_1146_92, 484);
+        return -14;
+    }
+    for (i = 0; i < 16; i++) {
+        uintptr_t sd = subdev[i];
+        const uint32_t *ops, *sensor;
+        int32_t ret;
 
-    s2 = 33554432;
-    if (v0 != 0) { goto tx_isp_sensor_release_sensor0x68; }
-
-    s0 = (uintptr_t)s1 + 60;   /* #agg51: byte adds (OEM 0x10b28..0x10b30, 0x10b44) */
-    s2 = s2 + 1;
-    s1 = (uintptr_t)s1 + 124;
-    s3 = -515;
-
-tx_isp_sensor_release_sensor0x48:
-    a0 = *(uint32_t *)((char *)s0 + 0);
-
-    if (a0 != 0) { goto tx_isp_sensor_release_sensor0xb8; }
-
-tx_isp_sensor_release_sensor0x54:
-    s0 = (uintptr_t)s0 + 4;
-
-tx_isp_sensor_release_sensor0x58:
-    v0 = 0;
-    if (s1 != s0) { goto tx_isp_sensor_release_sensor0x48; }
-
-    goto tx_isp_sensor_release_sensor0xa0;
-
-tx_isp_sensor_release_sensor0x68:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_92, 484, t40_1146_92, 484); });
-
-    v0 = -14;
-
-    return (int32_t)v0;
-
-tx_isp_sensor_release_sensor0xa0:
-    return (int32_t)v0;
-
-tx_isp_sensor_release_sensor0xb8:
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    if (v0 == 0) { goto tx_isp_sensor_release_sensor0x54; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    a2 = (uint32_t *)&local_18;
-    if (v0 == 0) { goto tx_isp_sensor_release_sensor0x54; }
-
-    /* #199: OEM 0x10b8c jalr v0 = ops->sensor + 8 (ioctl): (sd, 0x2000001, buffer) */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, s2, (uintptr_t)__rs_buf);
-
-    if (v0 == 0) { goto tx_isp_sensor_release_sensor0x54; }
-
-    if (v0 != s3) { goto tx_isp_sensor_release_sensor0xa0; }
-
-    s0 = (uintptr_t)s0 + 4;
-    goto tx_isp_sensor_release_sensor0x58;
-
+        if (!sd)
+            continue;
+        ops = *(const uint32_t **)(sd + 252);                   /* subdev ops: [3] sensor ops */
+        sensor = (const uint32_t *)(uintptr_t)ops[3];           /* sensor ops: [2] ioctl */
+        if (!sensor || !sensor[2])
+            continue;
+        ret = ((int32_t (*)(uintptr_t, uint32_t, void *))(uintptr_t)sensor[2])(sd, 0x2000001, info);
+        if (ret && ret != -515)
+            return ret;
+    }
     return 0;
 }
 
@@ -57880,60 +57660,49 @@ int lsc_remove(struct platform_device *pdev)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000037c6c origin=fragment_seed original=tisp_lsc_get_wlut_times */
+/* Stock tisp_lsc_get_wlut_times (ko 0x37cfc, 25 insns): the number of LSC table writes of one sensor, or 0 while
+ * the status word of that sensor (register (sensor + 16) * 4) has bit 1 set.  The count is the byte
+ * lsc_lut_write_times[sensor].  Stock leaves no value in the result register on the busy path; both callers drop
+ * the result.  isr_oem_hw_refresh=1 asks the LSC writer for the count; isr_wlut_trace counts the paths (bring-up). */
 void* tisp_lsc_get_wlut_times(uint32_t a0, uintptr_t a1)
 {
+    uint32_t *times = (uint32_t *)a1;
+    uint32_t *trace = regtrace_isr_wlut_trace ? regtrace_wlut_trace_regs : NULL;
+    uint32_t status, slot = 0;
+
     if (regtrace_isr_oem_hw_refresh) {
-    /* OEM 0x3806c: suppress the counter while the port status bit 1 is set. */
-        uint32_t v = (uint32_t)system_reg_read(((uint32_t)a0 + 16U) << 2);
         uint32_t t = 0;
-        if (v & 2U) { *(uint32_t *)(uintptr_t)a1 = 0; return (void *)0; }
-        t40_writer_lsc_control(a0, 3U, &t, NULL);
-        *(uint32_t *)(uintptr_t)a1 = t;
-        return (void *)0;
+
+        if (!((uint32_t)system_reg_read((a0 + 16) << 2) & 2))
+            t40_writer_lsc_control(a0, 3, &t, NULL);
+        *times = t;
+        return NULL;
     }
-    uint32_t wslot = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = a0;
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((a0 + 16) << 2);
-    if (regtrace_isr_wlut_trace) { wslot = regtrace_wlut_trace_regs[41] & 1U; regtrace_wlut_trace_regs[0] = regtrace_wlut_trace_regs[0] + 1; regtrace_wlut_trace_regs[40] = regtrace_wlut_trace_regs[40] + 1; regtrace_wlut_trace_regs[41] = regtrace_wlut_trace_regs[41] + 1; regtrace_wlut_trace_regs[6 + wslot] = regtrace_wlut_trace_regs[6 + wslot] | (uint32_t)(uintptr_t)(v0); regtrace_wlut_trace_regs[12 + wslot] = (uint32_t)(uintptr_t)(v0); regtrace_wlut_trace_regs[44 + wslot] = (uint32_t)a0; regtrace_wlut_trace_regs[50 + wslot] = (uint32_t)((a0 + 16) << 2); }
-
-    v0 = (uintptr_t)v0 & 2;
-
-    int _bc_v0_3 = v0 != 0;
-    /* OEM 0x380a4: addiu v0,v0,16832 with R_MIPS_LO16 .bss == lsc_lut_write_times
-       (OEM symtab value .bss+0x41c0); 0x380a8 addu s0,s0,v0; 0x380ac lbu v0,0(s0);
-       0x380b0 sw v0,0(s1).  The address is a RELOCATED SYMBOL.
-       The reconstruction used &isp_memopt + 16864 (.bss+0x41e0) -- a 0x20 drift
-       that lands on s_blc_bayer_type: a valid address holding the WRONG object,
-       so the LSC write-times never round-tripped (and the LSC window was the one
-       window the step-5 hashes could not trust).
-       Every other user of this object in the driver already names it:
-       tisp_lsc_init @109509 (`*(uint8_t *)((char *)v0 + 0) = v1;`) and
-       tisp_lsc_real_write_lut @108914. Align the reader with the OEM, the
-       driver's own users and the writer below. */
-    v0 = (uintptr_t *)&lsc_lut_write_times;
-    if (_bc_v0_3) { goto tisp_lsc_get_wlut_times0x5c; }
-
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-
-    v0 = *(uint8_t *)((char *)s0 + 0);
-    *(uint32_t *)((char *)s1 + 0) = v0;
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[1] = regtrace_wlut_trace_regs[1] + 1; regtrace_wlut_trace_regs[18 + wslot] = regtrace_wlut_trace_regs[18 + wslot] + 1; }
-
-tisp_lsc_get_wlut_times0x48:
-    return (void*)v0;
-
-tisp_lsc_get_wlut_times0x5c:
-    *(uint32_t *)((char *)s1 + 0) = 0;
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[2] = regtrace_wlut_trace_regs[2] + 1; regtrace_wlut_trace_regs[24 + wslot] = regtrace_wlut_trace_regs[24 + wslot] + 1; }
-    goto tisp_lsc_get_wlut_times0x48;
-
-    return (void*)v0;
+    status = (uint32_t)system_reg_read((a0 + 16) << 2);
+    if (trace) {
+        slot = trace[41] & 1;
+        trace[0]++;
+        trace[40]++;
+        trace[41]++;
+        trace[6 + slot] |= status;
+        trace[12 + slot] = status;
+        trace[44 + slot] = a0;
+        trace[50 + slot] = (a0 + 16) << 2;
+    }
+    if (status & 2) {
+        *times = 0;
+        if (trace) {
+            trace[2]++;
+            trace[24 + slot]++;
+        }
+    } else {
+        *times = ((const uint8_t *)&lsc_lut_write_times)[a0];
+        if (trace) {
+            trace[1]++;
+            trace[18 + slot]++;
+        }
+    }
+    return (void *)(uintptr_t)*times;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039bc0 origin=model_output original=tisp_wdr_paixu.part.0 */

@@ -4104,3 +4104,11 @@ t31_oracle_build_check:
 		if grep -q '^SELF_BASE=' $$c; then r=./t31_binoracle/selfrun.sh; else r=./t31_binoracle/run.sh; fi; \
 		BUILD_ONLY=1 T40_ORACLE_STRICT= $$r $$b > /dev/null 2>&1 || { echo "t31_oracle_build_check: $$b FAIL"; fail="$$fail $$b"; }; \
 	done; [ -z "$$fail" ] || exit 1; echo "t31_oracle_build_check: PASS"
+
+# openimp #539 / #1734 / #1735: T40 tisp_lsc_get_wlut_times, tx_isp_vin_init, tx_isp_sensor_release_sensor,
+# __frame_channel_vb2_streamoff, tx_isp_switch_bin readable and stock-equal (source guard + mutations; Unicorn oracle
+# when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_small2_1222_check
+CHECK_TARGETS += t40_small2_1222_check
+t40_small2_1222_check:
+	sh ./check_t40_small2_1222.sh --mutate
