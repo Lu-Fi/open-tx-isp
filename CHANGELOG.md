@@ -6,6 +6,77 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
+## 2026-12-22: tests: last two oracles with a fixed objdump path (openimp #1679)
+
+- `oracle_t41_wdr_fusion_1407.py` and `oracle_t40_wdr_deghost_1554.py` still named one thingino-out build dir for
+  `mipsel-linux-objdump` (#1636 fixed the other three); the dir is gone and both failed with FileNotFoundError. They
+  now use `MIPS_OBJDUMP` / `T40_CC` and SKIP without it (FAIL with `T40_ORACLE_STRICT`). Guard
+  `oracle_objdump_path_1679_check`. Test fault, no driver change.
+
+## 2026-12-22: T41 tx_isp_core_probe: readable head, -ENOMEM on a failed core allocation (openimp #1674, #539)
+
+- The machine-lifted head of `tx_isp_core_probe` (stock `tx-isp-t41.ko` 0x739d0) returned the `isp_printf` result
+  instead of -ENOMEM when the 880-byte core device could not be allocated (same lift error as #1559 on T40), so the
+  platform core took the device as bound. The head (allocation, subdev init, spin lock, mutex) is now plain C; the
+  hand-written channel-table part is unchanged except for one stock detail that was missing: on a failed
+  `isp_core_tuning_init` stock calls `ispcore_slake_module` when the core state (+296) is already >= 2.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_core_probe.py` (Unicorn, stock instructions vs our object;
+  return value, ordered callees with arguments, core device, channel table, output pads, `ispcore_sd`, platform
+  device, the two head error prints): 1500 cases over the five paths (ok, core allocation, subdev init, channel
+  allocation, tuning init) and 1..16 channels, 0 mismatches, all 321 stock instructions executed. The old code
+  differed in 75 of 600 cases (56 core allocation, 19 tuning init); a behaviour mutant (channel word +148 = 127)
+  differs in 198 of 300. Layout-pinned, normalised compare vs the commit before: 1521 SAME, 1 differs
+  (`tx_isp_core_probe`), undefined symbols equal.
+- Kept differences of ours (not compared): `__mutex_init` gets no lock-class key, the texts of the channel-table and
+  tuning error prints, a channel count of 0 or above 16 or a missing pad table is refused with -EINVAL, the
+  `tx_isp_bringup_level` gate.
+- Guard `t41_core_probe_1674_check` (12 stock facts, 6 source mutants; oracle when `T41_OEM_KO` and
+  `T41_RECOVERED_O` are set). Not device-tested (error paths; the normal path is what every T41 boot runs).
+
+## 2026-12-22: T41 dead lifted code removed: mdns ratio and ivdc ioctl tails, tisp_msca_ch_curve_write (openimp #539)
+
+- `tisp_s_mdns_ratio` and `ivdc_misc_unlocked_ioctl` kept their unreachable machine-lifted bodies (363 and 118 lines)
+  behind the hand-written code that always returns; `tisp_msca_ch_curve_write` (788 lines, stock 0x601a0) had no
+  caller left since `tisp_msca_cfg_shd_ram` was removed (the scaler curves are written by `tx_isp_t41_scaler.c`).
+  All three are gone; `driver/t41/audit/removed_unreachable.tsv` has the row. No behaviour change.
+- Proof: layout-pinned, normalised compare vs the commit before: 1521 SAME, `tisp_msca_ch_curve_write` only in the
+  old object, `ivdc_misc_unlocked_ioctl` SAME, undefined symbols equal, .text 740714 -> 734918 bytes.
+  `tisp_s_mdns_ratio` is the one function with other code (135 instructions before and after, other registers and operand
+  order): self-oracle `tools/ko_emu/selfcmp_t41_mdns_ratio.py` (Unicorn, old object vs new object; return value,
+  tisp_mdns_refresh call, every byte of the data region): 3000 cases, 0 mismatches, all instructions of both builds
+  executed; a behaviour mutant (default strength 127) differs in 28 of 600 cases.
+- Guard `t41_dead_tails_539h_check` (no lifted label / goto in the two functions, no definition or call of
+  `tisp_msca_ch_curve_write`; 3 source mutants). `lifted_ptr_scale` baseline and expect-clean list tightened.
+
+## 2026-12-22: T41 tisp_params_copy readable, linear flag back (openimp #1673, #539)
+
+- The machine-lifted `tisp_params_copy` (stock `tx-isp-t41.ko` 0x1df2c, 990 lines) read its fifth argument, the
+  linear flag (`dnw` byte 1 day / 3 night), from a zeroed local, so the linear variant of 19 tuning sections was never
+  copied. With the common part copied too that changes nothing, but `tisp_s_wdr_en` calls it with only the mode part:
+  after WDR was switched off the live block kept the WDR variant of those sections. It also returned whatever stock
+  leaves in v0 (often the last memcpy result, a kernel pointer), which our callers took for an error code.
+- Now one 27-row section table (live offset, bank offset, length; linear and WDR bank offsets of the mode part) and a
+  short loop. Returns 0 (the three stock callers ignore the result).
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_params_copy.py` (Unicorn, stock instructions vs our object;
+  live block after the call): 2076 cases (every section bit x wdr x mode_only x linear, then random masks),
+  0 mismatches, all 1116 stock instructions executed; the old lift differed in 61 of 876 cases (all `wdr 0,
+  mode_only 1, linear 1`). `--mutate`: 162 of 162 table mutants die. Guard `t41_params_copy_1673_check` (table
+  checksum, copy rules, 8 source mutants; oracle when `T41_OEM_KO` and `T41_RECOVERED_O` are set).
+- Not device-tested (needs a T41 WDR sensor: WDR on, then off).
+## 2026-12-22: T41/T40 dead lifted functions that read never-assigned locals removed (openimp #539)
+
+- A scan for lifted code that reads a local the lift only declared (class of openimp #1658 / #1673: a lost stack
+  argument or array slot) listed five more T41 functions and one T40 function. None of them has a caller any more:
+  T41 `video_input_cmd_set` (isp-w00 `.write` is `t41_video_input_cmd_set`, #1103), `tisp_ae_get_bv` with its getter
+  `tisp_g_ae_bv`, `tisp_ae_algo_handle`, `tisp_blc_ae_write_dgain` (live code: `t41ae_get_bv`, `t41_ae_algo_hw_set`,
+  `t41ae_blc_write_dgain` in `tx_isp_t41_ae_c.inc`) and `tisp_s_wdr_en_lifted` (the unused copy kept next to the
+  readable `tisp_s_wdr_en`, #1137); T40 `video_input_cmd_set` (#1103 handler). They were deleted instead of fixed:
+  T41 1318 lines, T40 306 lines, no behaviour change.
+- Proof: layout-pinned, normalised compare against origin/next 42e564ca5. T41: 1517 SAME, only the six removed
+  functions missing, `.text` 743574 -> 738606. T40: 1794 SAME, `video_input_cmd_set` missing; GCC no longer makes the
+  `regtrace_unresolved_jalr.constprop.0.isra.0` clone, so its callers (`isp_info_show_isra_4`,
+  `sensor_alloc_integration_time[_short]`) load the address of the plain function (same count / print / return 0),
+  `.text` 769350 -> 768238. Guard `t41_dead_lift_check` lists the T41 names; `removed_unreachable.tsv` rows added.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 

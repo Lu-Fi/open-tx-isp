@@ -612,3 +612,10 @@ tisp_csccr_api_set	0x674c0	126	dead-1221
 tisp_ae_algo_deinit	0x6e128	14	dead-1221
 tisp_g_gib_blc	0x6e954	13	dead-1221
 isp_info_show_isra_6	0x71494	919	dead-1221
+tisp_msca_ch_curve_write	0x601a0	788	dead-1222
+video_input_cmd_set	0x5e20	281	dead-1222
+tisp_ae_get_bv	0x231c8	213	dead-1222
+tisp_ae_algo_handle	0x2c0f4	397	dead-1222
+tisp_blc_ae_write_dgain	0x36a98	142	dead-1222
+tisp_s_wdr_en_lifted	0x6c850	266	dead-1222
+tisp_g_ae_bv	0x6e86c	8	dead-1222

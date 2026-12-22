@@ -248,3 +248,4 @@ tisp_ae_sec_s_max_again	0x2b0ac	13	dead-1221	dead in every variant, no class-b v
 system_reg_write_af	0x2d6ac	29	dead-1221	dead in every variant, no class-b vendor caller
 lce_compress_data	0x4d030	14	dead-1221	dead in every variant, no class-b vendor caller
 tiziano_adr_hardpars_ctl	0x53d68	98	dead-1221	dead in every variant, no class-b vendor caller
+video_input_cmd_set	0x6cfc	304	dead-1222	dead in every variant; isp-w00 .write is the hand-written t40 handler (#1103)

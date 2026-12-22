@@ -386,9 +386,6 @@ t40 vic_mdma_irq_function1 var 3 dead #189 T40: VIC MDMA irq path, MDMA never en
 t40 vic_mdma_irq_function2 tailcall 1 dead #189 T40: both lost tails (isp_printf diagnostic, private_complete of the MDMA completion) sit in the VIC MDMA irq path; vic_mdma_enable is unreachable, the MDMA irq bits are never enabled
 t40 vic_mdma_irq_function2 var 3 dead #189 T40: VIC MDMA irq path, MDMA never enabled (vic_mdma_enable unreachable)
 t40 vic_sensor_ops_ioctl off 1 ok #189 T40 triage 2: decompiler-style typed arrays (int*/s32 elements), the steps are element steps by design
-t40 video_input_cmd_set loop 4 unreach
-t40 video_input_cmd_set off 4 unreach
-t40 video_input_cmd_set step 8 unreach
 t41 Tiziano_Awb_Ct_Cal off 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 Tiziano_Awb_Ct_Cal step 3 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 Tiziano_Awb_Ct_Cal var 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
@@ -445,7 +442,6 @@ t41 system_reg_write_af tailcall 1 unreach
 t41 t41_tmo_selftest_workfn var 1 ok #189 T41 triage: hand-written test worker (TX_ISP_T41_TMO_SELFTEST only), unsigned int pointers indexed in elements on purpose
 t41 table_intp step 1 unreach
 t41 tisp_ae_algo_deinit tailcall 1 unreach
-t41 tisp_ae_algo_handle step 1 unreach
 t41 tisp_ae_algo_init step 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_api_get_antiflick step 1 unreach
 t41 tisp_ae_api_get_scene_luma ctr 1 unreach
@@ -471,9 +467,6 @@ t41 tisp_ae_get_at_list loop 1 dead #189 T41 triage: reached only through callba
 t41 tisp_ae_get_at_list off 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_at_list step 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_at_list var 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
-t41 tisp_ae_get_bv off 1 unreach
-t41 tisp_ae_get_bv step 6 unreach
-t41 tisp_ae_get_bv var 2 unreach
 t41 tisp_ae_get_ev_list ctr 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_ev_list loop 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_ev_list off 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
@@ -747,7 +740,6 @@ t41 tisp_s_osd_block_attr var 9 unreach
 t41 tisp_s_raw_rw_control off 1 unreach
 t41 tisp_s_raw_rw_handler tailcall 1 unreach
 t41 tisp_s_statis_config_attr off 1 unreach
-t41 tisp_s_wdr_en_lifted argc 2 dead #1137: unused copy of the lifted body (kept for the .bss/.rodata layout); tisp_s_wdr_en is readable from stock 0x6c850
 t41 tisp_set_scaler_level_control_set argc 2 unreach
 t41 tisp_set_scaler_level_control_set var 2 unreach
 t41 tisp_slake_all tailcall 1 shim #189 T41: lost tail call tisp_wdr_process_deinit (frees the WDR sum/rate buffers, which only the WDR-sensor path allocates): linear sensors unaffected, WDR sensors would leak on unload
@@ -801,8 +793,6 @@ t41 vic_mdma_irq_function off 7 unreach
 t41 vic_mdma_irq_function step 7 unreach
 t41 vic_mdma_irq_function tailcall 1 unreach
 t41 vic_mdma_irq_function var 5 unreach
-t41 video_input_cmd_set loop 4 unreach
-t41 video_input_cmd_set step 7 unreach
 t40 Tiziano_adr_fpga arity 15 shim lifted ADR chain runs only with t40_adr_on=0 (default 1: C chain t40_adr_init); not entered in the default flow (#193)
 t40 Tiziano_wdr_fusion_fpga arity 26 unreach
 t40 frame_channel_reqbufs arity 2 unreach
@@ -830,4 +820,3 @@ t40 tiziano_adr_algorithm arity 2 shim lifted ADR chain runs only with t40_adr_o
 t40 tiziano_isp_ccm_attr_g_ctrl_isra_31 arity 1 shim only with t40_csc_unsafe=1 (GetCCMAttr uses t40_ccm_attr_get_user otherwise) (#193)
 t40 tx_isp_mask_g_attr_isra_35 arity 1 ok the T40-MASK-GET block returns before the lifted tail; the flagged call emits no code (compile line map, #193)
 t40 tx_isp_video_link_stream arity 2 dead #199: both lifted jalr sites call video_ops[1] (link_stream); no OEM subdev fills that slot (vendor tx-isp-t40.ko relocations: vic/vin/csi/ispcore video_ops hold only [0] s_stream, ispcore also [2] link_setup), so the slot is NULL and the call is never made. Left as the counting no-op on purpose
-t40 video_input_cmd_set arity 3 unreach
