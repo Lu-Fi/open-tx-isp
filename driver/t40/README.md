@@ -1090,3 +1090,8 @@ stream runs.
   `tisp_ae_sec_s_max_again`, `lce_compress_data`, `tiziano_adr_hardpars_ctl`) that no variant reaches and no vendor caller live
   in our build calls (class b is kept, see openimp #1568).  Rows in `audit/removed_unreachable.tsv` (class `dead-1221`);
   restore from git history.
+
+- 2026-12-22, openimp #539: 5 more dead functions (107 lines; `isp_csi_show`, `private_platform_driver_register`,
+  `private_platform_device_register`, `private_platform_device_unregister`, `tx_isp_init`): dead with and without the
+  debug/bring-up options, no class-b vendor caller, not named by T40 tests/tools.  Rows in
+  `audit/removed_unreachable.tsv` (class `dead-1222`); restore from git history.

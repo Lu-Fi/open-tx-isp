@@ -6849,11 +6849,8 @@ int32_t private_clk_prepare_enable(int32_t arg1);
 char const (*get_clk_name(void))[0x5];
 uint32_t get_isp_clk(void);
 uint32_t get_isp_memopt(void);
-int32_t private_platform_driver_register(struct platform_driver *drv);
 int32_t private_platform_set_drvdata(void *pdev, void *data);
 int32_t private_platform_get_drvdata(uintptr_t pdev);
-int32_t private_platform_device_register(struct platform_device *pdev);
-void private_platform_device_unregister(struct platform_device *dev);
 struct resource *private_platform_get_resource(struct platform_device *pdev,
                                                unsigned int type,
                                                unsigned int num);
@@ -6963,7 +6960,6 @@ int32_t isp_i2c_new_subdev_board(uint32_t a0, uintptr_t a1, uint32_t a2);
 int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg);
 int64_t subdev_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int tx_isp_csi_probe(struct platform_device *pdev);
-int isp_csi_show(void *arg1);
 int64_t csi_core_ops_init(uintptr_t sd, uintptr_t req);
 int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1);
 int32_t settle_time_cal(int32_t arg1);
@@ -7070,7 +7066,6 @@ int32_t tx_isp_video_link_stream(uintptr_t a0, uint32_t a1);
 int32_t subdev_video_destroy_link(uintptr_t a0);
 int32_t tx_isp_video_link_destroy_isra_5(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_release(struct inode *inode, struct file *file);
-int32_t tx_isp_init(void);
 int32_t tx_isp_driver_version_isra_15(uint32_t a0);
 int32_t tx_isp_get_ae_algo_handle_isra_25(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_get_ae_algo_handle_sec_isra_26(uintptr_t a0, uint32_t a1);
@@ -29167,12 +29162,6 @@ uint32_t get_isp_memopt(void)
     return (uint32_t)isp_memopt;
 }
 
-/* OEM private_platform_driver_register (ko 0x288) */
-int32_t private_platform_driver_register(struct platform_driver *drv)
-{
-   return __platform_driver_register(drv, &__this_module);
-}
-
 struct t40_platform_device_drvdata { uint8_t reserved[96]; void *driver_data; };
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000002ac origin=model_output original=private_platform_set_drvdata */
 int32_t private_platform_set_drvdata(void *pdev, void *data)
@@ -29185,18 +29174,6 @@ int32_t private_platform_set_drvdata(void *pdev, void *data)
 int32_t private_platform_get_drvdata(uintptr_t pdev)
 {
     return (int32_t)(uintptr_t)platform_get_drvdata((struct platform_device *)(uintptr_t)pdev);
-}
-
-/* OEM private_platform_device_register (ko 0x2bc) */
-int32_t private_platform_device_register(struct platform_device *pdev)
-{
-    return platform_device_register(pdev);
-}
-
-/* OEM private_platform_device_unregister (ko 0x2cc) */
-void private_platform_device_unregister(struct platform_device *dev)
-{
-    platform_device_unregister(dev);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000002dc origin=model_output original=private_platform_get_resource */
@@ -35789,54 +35766,6 @@ int tx_isp_csi_probe(struct platform_device *pdev)
  * t40_dump_isp_csi_open() below. */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000083a8 origin=model_output original=isp_csi_show */
 #line 40504
-int isp_csi_show(void *seq)
-{
-    void *link_sd;
-    void *core_obj;
-    void *v0_3;
-    int *result = 0;
-    int *v1_1;
-    int *v0_4;
-    int temp;
-
-    link_sd = *(void **)((char *)seq + 0x4c);
-
-    if (link_sd == NULL || (unsigned long)link_sd >= 0xfffff001UL) {
-        isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_csi_show", __LINE__);
-        return 0;
-    }
-
-    core_obj = *(void **)((char *)link_sd + 0x10c);
-
-    if (core_obj == NULL || (unsigned long)core_obj >= 0xfffff001UL) {
-        isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_csi_show", __LINE__);
-        return 0;
-    }
-
-    v0_3 = *(void **)((char *)core_obj + 0xe8);
-
-    v1_1 = *(int *)((char *)v0_3 + 0x20);
-    v0_4 = *(int *)((char *)v0_3 + 0x24);
-
-    if (v1_1 != 0) {
-        seq_printf(seq, "0x0020 is  0x%08x\n", v1_1);
-        result = *(int *)((char *)seq + 0xc);
-    }
-
-    if (v0_4 != 0) {
-        seq_printf(seq, "0x0024 is  0x%08x\n", v0_4);
-        result = (void *)(uintptr_t)((uintptr_t)result + (*(int *)((char *)seq + 0xc)));
-    }
-
-    if (v1_1 == 0 && v0_4 == 0) {
-        return result;
-    }
-
-    temp = *(int *)((char *)*(void **)((char *)v0_3 + 0xe8) + 0x14);
-    seq_printf(seq, "0x0014 is  0x%08x\n", temp);
-    return result + *(int *)((char *)seq + 0xc);
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000084dc origin=fragment_seed original=csi_core_ops_init */
 int64_t csi_core_ops_init(uintptr_t sd, uintptr_t req)
 {
@@ -44796,42 +44725,6 @@ int32_t tx_isp_release(struct inode *inode, struct file *file)
 {
     (void)inode;
     (void)file;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011c1c origin=fragment_seed original=tx_isp_init */
-int32_t tx_isp_init(void)
-{
-    uint32_t *a0 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_device_register)(&tx_isp_platform_device);
-
-    a0 = (uint32_t *)&sclk_name;
-    if (v0 == 0) { goto tx_isp_init0x6c; }
-
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_53, t40_pf_54, 2939); }
-
-tx_isp_init0x54:
-    return (int32_t)v0;
-
-tx_isp_init0x58:
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tx_isp_init0x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_driver_register)(&sclk_name);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_init0x54; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_device_unregister)(&tx_isp_platform_device);
-
-    goto tx_isp_init0x58;
-
     return 0;
 }
 
