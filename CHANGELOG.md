@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32 BCSH interpolation and calc proven directly against the vendor module (openimp #539)
+
+- New binary oracle block `t32-bcshint` (`make -C tests t32_binoracle_bcshint`): the vendor's
+  `tisp_bcsh_interp_by_ev` (0x7d6a4), `tisp_bcsh_interp_by_ct` (0x7dff4) and `tisp_bcsh_calc_para_refresh` (0x7d0d4)
+  are called directly (forced and not, all modes, colour temperature knots with hysteresis) against
+  `t32_bcsh_ev_interp`, `t32_bcsh_ct_interp` and `t32_bcsh_calc` (`driver/t32/tx_isp_t32_bcsh.h`, unchanged): 2400
+  states, 0 mismatches, 10 mutants.  Branch directions 79/80, 55/58, 52/52; the four missing ones cannot run (a
+  NULL test of a section address, the knot loops' exits behind conditions the entry tests exclude).  No lift bug.
+
 ## 2026-12-23: T32 names in t32_pf_dn_refresh, t32_tmo_adr_hardpars_ctl, t32_tmo_init (openimp #539)
 
 - Names only, the compiled objects are identical: `t32_pf_dn_refresh` (`driver/t32/tx_isp_t32_tisp.c`: the new gamma
