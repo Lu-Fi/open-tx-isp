@@ -2,16 +2,20 @@
 # t4x_delift_539d_oracle.sh: openimp #539 in Unicorn, vendor vs ours:
 #   T40 isp_mbus_to_bayer   exhaustive (tools/ko_emu/oracle_mbus_to_bayer.py)
 #   T40 ispvic_frame_channel_s_stream  random states (tools/ko_emu/oracle_t40_vic_s_stream.py); 5 input mutants must fail
+#   T40 ispcore_video_s_stream early exit (#1661): -1 for a core that is not initialised (oracle_t40_core_s_stream_state.py)
 #   T41 isp_mbus_to_bayer   exhaustive, without 0x520c..0x5213 (our quartet table answers there, the vendor refuses)
 # Needs T40_OEM_KO + T40_RECOVERED_O and/or T41_OEM_KO + T41_RECOVERED_O (objects of this tree, Kbuild flags) and
 # python3 unicorn + pyelftools, else SKIP per SoC.
 H=$(cd "$(dirname "$0")" && pwd); K=$H/../tools/ko_emu; rc=0
+grep -q '(int32_t)v0 < 3;   /\* #1661' "$H/../driver/t40/tx_isp_t40_recovered.c" && ! grep -A3 's5 = -1;' "$H/../driver/t40/tx_isp_t40_recovered.c" | grep -q 'return (int64_t)v0;' ||
+	{ echo "t4x_delift_539d_oracle: FAIL (T40 ispcore_video_s_stream early exit must compare signed and return -1, #1661)"; exit 1; }
 if ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "t4x_delift_539d_oracle: source ok, oracle SKIP (python3 unicorn+pyelftools missing)"; exit 0
 fi
 if [ -r "${T40_OEM_KO:-}" ] && [ -r "${T40_RECOVERED_O:-}" ]; then
 	python3 "$K/oracle_mbus_to_bayer.py" "$T40_OEM_KO" "$T40_RECOVERED_O" || rc=1
 	python3 "$K/oracle_t40_vic_s_stream.py" "$T40_OEM_KO" "$T40_RECOVERED_O" --n "${N:-1500}" || rc=1
+	python3 "$K/oracle_t40_core_s_stream_state.py" "$T40_OEM_KO" "$T40_RECOVERED_O" || rc=1
 	for m in 1 2 3 4 5; do
 		python3 "$K/oracle_t40_vic_s_stream.py" "$T40_OEM_KO" "$T40_RECOVERED_O" --n 200 --mutate $m >/dev/null 2>&1 &&
 			{ echo "t4x_delift_539d_oracle: T40 s_stream mutant $m survived"; rc=1; }
