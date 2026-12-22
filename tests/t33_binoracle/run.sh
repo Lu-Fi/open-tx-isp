@@ -5,6 +5,8 @@
 # return values, pointer buffers and listed globals; then every one-token mutation of MUTATIONS must be detected.
 # Needs T33_OEM_KO (vendor module, local only), T33_CC (else T40_CC: a mipsel-linux-gcc) and python3 unicorn +
 # pyelftools; SKIP (exit 0) without them, an error with T40_ORACLE_STRICT=1.  N = cases per function (default 2000).
+# MUTATIONS lines: <header>|<from>|<to>; when the C text has a '|' (|, |=, ||) write <header>|<from> ==> <to>
+# (mutsplit.py, openimp #1790: a split at the first '|' silently applied another edit); ambiguous lines are refused.
 H=$(cd "$(dirname "$0")" && pwd); B=$1
 # proof guard (openimp #643): every FUNCS / PROVES name must have a real ported body in this block (static, runs without the vendor module)
 python3 "$H/proof_audit.py" --block "$B" --check >&2 || { echo "t33_binoracle $B: FAIL proof audit (a function without a real body in FUNCS / PROVES; list it in STUBS or remove it from PROVES)"; exit 1; }
@@ -24,9 +26,14 @@ NM=0; NF=0; i=0
 printf '%s\n' "$MUTATIONS" | grep . > "$W/muts" || true
 while IFS= read -r m; do
 	i=$((i + 1)); rm -rf "$W/d"; mkdir -p "$W/d"; cp "$H"/../../driver/t32/*.h "$W/d/"
-	python3 - "$m" "$W/d" <<'PY' || { echo "t33_binoracle $B: mutation $i text not found: $m"; exit 1; }
+	python3 - "$m" "$W/d" "$H" <<'PY' || { echo "t33_binoracle $B: mutation $i text not found or ambiguous: $m"; exit 1; }
 import sys
-f, a, b = sys.argv[1].split('|', 2); p = sys.argv[2] + '/' + f; t = open(p).read()
+sys.path.insert(0, sys.argv[3]); import mutsplit
+try:
+    f, a, b = mutsplit.split(sys.argv[1])
+except ValueError as e:
+    print(e, file=sys.stderr); sys.exit(1)
+p = sys.argv[2] + '/' + f; t = open(p).read()
 if a not in t: sys.exit(1)
 open(p, 'w').write(t.replace(a, b, 1))
 PY
