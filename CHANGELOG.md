@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T32 MDNS / YSP register words readable (openimp #539)
+
+- `t32_mdns_regs` (`driver/t32/tx_isp_t32_mdns.h`, vendor `tisp_mdns_reg_cfg` 0x60b58) was 1440 machine-lifted lines.
+  It is now a field table (`t32_mdns_fields`: 540 words, 1648 bit fields of the IQ section and the value block, in the
+  vendor's write order) plus the 80 computed words in plain C (grid geometry, equation_dif / smp_15 curve points,
+  midpoints, threshold pairs, reciprocals).
+- `t32_ysp_ref` (`tx_isp_t32_ysp.h`, vendor `tisp_ysp_ref_reg_cfg` 0x77aec, 435 lines) likewise: `t32_ysp_ref_fields`
+  (99 words, 222 fields) plus the gain reciprocals and `t32_ysp_ramp` (three clipped eight-point ramps).
+- The table reader is shared: `struct t32_tp_field`, `t32_tp_put_fields` in `tx_isp_t32_tp.h`.
+- No behaviour change, not bit-exact. Proof: new binary oracles `t32_binoracle_mdnsregs` / `t32_binoracle_yspref`
+  (tests/t33_binoracle blocks `t32-mdnsregs`, `t32-yspref`) against the vendor `tx-isp-t32.ko` instructions: 600 states
+  each, 0 mismatches in all `tisp_reg_write` calls (621 / 115 per state) and the section bytes; every branch direction
+  of the vendor functions taken except the `cfgMode != 0` register-index selects (not part of our write list) and one
+  infeasible direction in `_equation_dif`; 10 of 10 mutants detected per block. The old lifts passed the same oracles
+  (no lift bug). Value-block byte 4 = 0 (a zero divisor) is left to the unchanged `t32_mdns_sdiv` helpers: the
+  emulator's division by zero is not the MIPS core's. Host only.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 
