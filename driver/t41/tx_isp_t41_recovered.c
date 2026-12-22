@@ -7331,7 +7331,8 @@ struct t41_vic_mipi_channel {
     uint8_t reserved_000[276];
     uint32_t width;                 /* +276 */
     uint32_t height;                /* +280 */
-    uint8_t reserved_11c[328 - 284];
+    uint32_t mbus_code;             /* +284: media-bus format of the sensor */
+    uint8_t reserved_120[328 - 288];
     uintptr_t attr;                 /* +328: MIPI attribute address */
 };
 
@@ -7537,26 +7538,90 @@ static int regtrace_t41_vic_start_mipi(uintptr_t vic_dev, uint32_t channel)
 }
 #endif
 
-#undef T41_VIC_DEV_U32
-#undef T41_VIC_CHAN_U32
-#undef T41_VIC_ATTR_U32
-#undef T41_VIC_ATTR_U16
+/* DVP / BT view of the same sensor attribute block (bus union at +24). */
+struct t41_vic_dvp_attr {
+    uint8_t reserved_000[24];
+    uint32_t gpio_mode;             /* +24: DVP / BT pin mode */
+    uint32_t timing_mode;           /* +28: 2 = SONY sync codes */
+    uint16_t vblanking;             /* +32 */
+    uint16_t hblanking;             /* +34 */
+    uint8_t hsync_polar;            /* +36: 2 = active low */
+    uint8_t vsync_polar;            /* +37: 2 = active low */
+    uint8_t reserved_026[2];
+    uint32_t hcomp_en;              /* +40 */
+};
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000014dc origin=fragment_seed original=tx_isp_vic_start */
+static inline void t41_vic_reg_w(const struct t41_vic_mipi_device *dev, uint32_t offset, uint32_t value)
+{
+    writel(value, (void __iomem *)(dev->regs + offset));
+}
+
+static inline int t41_vic_dvp_bus_word(uint32_t mbus_code, const struct t41_vic_dvp_attr *dvp, uint32_t *word)
+    __attribute__((always_inline));
+
+/* DVP: bus word (VIC +0x10) of the media-bus code and the sensor's pin / timing mode; -1 = not supported */
+static int t41_vic_dvp_bus_word(uint32_t mbus_code, const struct t41_vic_dvp_attr *dvp, uint32_t *word)
+{
+    static const char func[] = "tx_isp_vic_start";
+
+    *word = 0;
+    if (mbus_code >= 0x5100 && mbus_code <= 0x5103) {
+        *word = 0xc0000;
+        return 0;
+    }
+    if ((mbus_code >= 0x5200 && mbus_code <= 0x5203) || (mbus_code >= 0x5300 && mbus_code <= 0x530f)) {
+        if (dvp->gpio_mode == 3)
+            return 0;
+        if (dvp->gpio_mode == 4) {
+            *word = 0x100000;
+            return 0;
+        }
+        isp_printf(1, "[ %s:%d ] VIC failed to config DVP mode!(8bits-sensor)\n", func, 480);
+        return -1;
+    }
+    if ((mbus_code >= 0x5204 && mbus_code <= 0x5207) || (mbus_code >= 0x5310 && mbus_code <= 0x531f)) {
+        if (dvp->timing_mode == 2) {
+            if (dvp->gpio_mode == 0) {
+                *word = 0x30000;
+            } else if (dvp->gpio_mode == 1) {
+                *word = 0x130000;
+            } else {
+                isp_printf(1, "[ %s:%d ] VIC failed to config DVP SONY mode!(10bits-sensor)\n", func, 510);
+                return -1;
+            }
+        } else if (dvp->gpio_mode == 0) {
+            *word = 0x20000;
+        } else if (dvp->gpio_mode == 1) {
+            *word = 0x120000;
+        } else {
+            isp_printf(1, "[ %s:%d ] VIC failed to config DVP mode!(10bits-sensor)\n", func, 519);
+            return -1;
+        }
+        return 0;
+    }
+    if ((mbus_code >= 0x5208 && mbus_code <= 0x520b) || (mbus_code >= 0x5320 && mbus_code <= 0x532f)) {
+        *word = dvp->timing_mode == 2 ? 0x50000 : 0x40000;
+        return 0;
+    }
+    isp_printf(1, "[ %s:%d ] VIC do not support this format %d\n", func, 557, mbus_code);
+    return -1;
+}
+
+/*
+ * OEM tx_isp_vic_start (stock tx-isp-t41.ko 0x151c): program the VIC input
+ * stage of one link for the bus of its sensor.  MIPI (bus type 1) is
+ * programmed by regtrace_t41_vic_start_mipi(); the stock DVP, BT601, BT656 and
+ * BT1120 branches follow.  0 or -1.
+ */
 int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)
 {
-    uintptr_t a3 = 0;  /* #1139: stock a3 (line) of the 0x1978/0x1c70 print tails */
-    uint32_t *local_10 = 0;
-    uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    static const char func[] = "tx_isp_vic_start";
+    const struct t41_vic_mipi_device *dev = (const struct t41_vic_mipi_device *)a0;
+    const struct t41_vic_mipi_channel *link = (const struct t41_vic_mipi_channel *)(a0 + a1 * 96);
+    const struct t41_vic_mipi_attr *attr;
+    const struct t41_vic_dvp_attr *bus;
+    uint32_t control, word;
+    int ret = 0;
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     {
@@ -7567,752 +7632,116 @@ int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)
     }
 #endif
 
-    s2 = 96;
-    v0 = a1 * (uintptr_t)s2;
-
-    s4 = 1;
-    s0 = a0;
-    s1 = a1;
-    s2 = v0 + a0;
-    v1 = *(uint32_t *)((char *)s2 + 328);
-    v0 = *(uint32_t *)((char *)v1 + 20);
-
-    s3 = *(uint32_t *)((char *)(a0) + 392);
-    if (v0 != s4) { goto tx_isp_vic_start0x35c; }
-
-    v1 = *(uint32_t *)((char *)v1 + 24);
-
-    s3 = s3 | 1;
-    if (v1 != v0) { goto tx_isp_vic_start0x2c4; }
-
-    v0 = *(uint32_t *)((char *)a0 + 232);
-    v1 = 131072;
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-
-tx_isp_vic_start0x68:
-    v0 = 0xa000a;
-
-    *(uint32_t *)((char *)v1 + 420) = v0;
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-    a0 = *(uint32_t *)((char *)v0 + 328);
-    v1 = *(uint32_t *)((char *)a0 + 128);
-
-    v0 = 8;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        a1 = 1;
-
-        v0 = 10;
-        if (v1 == a1) { goto tx_isp_vic_start0xb4; }
-
-        a1 = 2;
-
-        v0 = 12;
-        if (v1 == a1) { goto tx_isp_vic_start0xb4; }
-
-        v1 = (uintptr_t)v1 ^ 7;
-        v0 = 16;
-        if (v1 != 0) { v0 = 0; }
-
-    }
-tx_isp_vic_start0xb4:
-    v1 = *(uint32_t *)((char *)a0 + 48);
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    v1 = (uintptr_t)v0 >> 5;
-    v0 = (uintptr_t)v0 & 31;
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v1 = v1 + 1;
-
-    }
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a1 = 2;
-    *(uint32_t *)((char *)v0 + 256) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 65536;
-    *(uint32_t *)((char *)v0 + 448) = s3;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 448) = s3;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 96;
-    *(uint32_t *)((char *)v0 + 12) = a1;
-    v0 = (uintptr_t)s1 * (uintptr_t)v1;
-    v1 = (uintptr_t)v0 + (uintptr_t)s0;
-    v0 = *(uint32_t *)((char *)v1 + 328);
-    a0 = *(uint32_t *)((char *)v0 + 128);
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 20) = a0;
-    v0 = *(uint32_t *)((char *)v1 + 276);
-    a0 = *(uint32_t *)((char *)v1 + 280);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a0 + 4) = v0;
-    a0 = *(uint32_t *)((char *)v1 + 328);
-    v0 = *(uint32_t *)((char *)a0 + 68);
-    a2 = *(uint32_t *)((char *)a0 + 72);
-    v0 = (uintptr_t)v0 << 25;
-    a2 = a2 << 24;
-    v0 = (uintptr_t)v0 | a2;
-
-    a2 = *(uint32_t *)((char *)a0 + 124);
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 76);
-    a2 = a2 << 23;
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 96);
-    a2 = a2 << 22;
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 100);
-    a2 = a2 << 20;
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 104);
-    a2 = a2 << 18;
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 108);
-    a2 = a2 << 12;
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 112);
-    a2 = a2 << 8;
-    v0 = (uintptr_t)v0 | a2;
-    a2 = *(uint32_t *)((char *)a0 + 120);
-    a0 = *(uint32_t *)((char *)a0 + 116);
-    a2 = a2 << 4;
-    a0 = a0 << 2;
-    v0 = (uintptr_t)v0 | a2;
-    v0 = (uintptr_t)v0 | a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a0 + 268) = v0;
-    a0 = *(uint32_t *)((char *)v1 + 328);
-    v0 = *(uint32_t *)((char *)a0 + 48);
-
-    a0 = *(uint16_t *)((char *)a0 + 80);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a0 + 272) = v0;
-    v0 = *(uint32_t *)((char *)v1 + 328);
-    a0 = *(uint16_t *)((char *)v0 + 84);
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 276) = a0;
-    v0 = *(uint32_t *)((char *)v1 + 328);
-    a0 = *(uint16_t *)((char *)v0 + 88);
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 280) = a0;
-    v0 = *(uint32_t *)((char *)v1 + 328);
-    a0 = *(uint16_t *)((char *)v0 + 92);
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 284) = a0;
-    v0 = *(uint32_t *)((char *)v1 + 328);
-    v0 = *(uint32_t *)((char *)v0 + 120);
-
-    v1 = 1;
-    if (v0 != 0) { goto tx_isp_vic_start0x2f0; }
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 17472;
-    *(uint32_t *)((char *)v0 + 428) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 17412;
-    *(uint32_t *)((char *)v0 + 424) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-
-tx_isp_vic_start0x230:
-    v1 = 16;
-
-    *(uint32_t *)((char *)v0 + 432) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 2;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 4;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-    a0 = *(uint32_t *)((char *)v0 + 328);
-    v1 = *(uint32_t *)((char *)a0 + 120);
-    a0 = *(uint32_t *)((char *)a0 + 124);
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v1 | a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a0 + 416) = v1;
-    a0 = *(uint32_t *)((char *)v0 + 328);
-    v1 = *(uint16_t *)((char *)a0 + 86);
-    a0 = *(uint16_t *)((char *)a0 + 82);
-    v1 = (uintptr_t)v1 << 16;
-    v1 = (uintptr_t)v1 | a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a0 + 260) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 328);
-    v0 = *(uint16_t *)((char *)v1 + 94);
-    v1 = *(uint16_t *)((char *)v1 + 90);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-
-    *(uint32_t *)((char *)v1 + 264) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-
-tx_isp_vic_start0x2b4:
-    v1 = 1;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-
-    s2 = 0;
-    goto tx_isp_vic_start0x59c;
-
-tx_isp_vic_start0x2c4:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_pf_1, t41_pf_0, 369); });
-
-    v1 = *(uint32_t *)((char *)(s0) + 232);
-    goto tx_isp_vic_start0x68;
-
-tx_isp_vic_start0x2f0:
-    if (v0 != v1) { goto tx_isp_vic_start0x314; }
-
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 17424;
-
-tx_isp_vic_start0x300:
-    *(uint32_t *)((char *)v1 + 428) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v1 + 424) = v0;
-
-    v0 = *(uint32_t *)((char *)(s0) + 232);
-    goto tx_isp_vic_start0x230;
-
-tx_isp_vic_start0x314:
-    a2 = (uintptr_t)&__pow2_lut;
-    if (LIFT_LIKELY(v0 == a1)) {
-
-        v1 = *(uint32_t *)((char *)s0 + 232);
-
-        v0 = 17440;
-        goto tx_isp_vic_start0x300;
-
-    }
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC1)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_2, t41_pf_0, 415, t41_pf_0, 415); });
-
-    v0 = *(uint32_t *)((char *)(s0) + 232);
-    goto tx_isp_vic_start0x230;
-
-tx_isp_vic_start0x35c:
-    s5 = 2;
-
-    v1 = 5;
-    if (v0 != s5) { goto tx_isp_vic_start0x6a8; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC2)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_1, t41_1139_0, 447); });
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 3;
-    s3 = s3 | 16;
-    *(uint32_t *)((char *)v0 + 12) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 65536;
-    *(uint32_t *)((char *)v0 + 448) = s3;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 448) = s3;
-    v0 = *(uint32_t *)((char *)s2 + 284);
-    v1 = v0 < 21004;
-
-    int _bc_v1_44 = v1 == 0;
-    v1 = v0 < 21000;
-    if (_bc_v1_44) { goto tx_isp_vic_start0x408; }
-
-    int _bc_v1_45 = v1 == 0;
-    v1 = v0 < 20996;
-    if (_bc_v1_45) { goto tx_isp_vic_start0x5ec; }
-
-    int _bc_v1_46 = v1 == 0;
-    v1 = v0 < 20992;
-    if (_bc_v1_46) { goto tx_isp_vic_start0x61c; }
-
-    int _bc_v1_47 = v1 == 0;
-    v1 = v0 - 20736;
-    if (_bc_v1_47) { goto tx_isp_vic_start0x424; }
-
-    v1 = v1 < 4;
-
-    a1 = (uintptr_t)t41_1144_32;
-    if (v1 != 0) { goto tx_isp_vic_start0x688; }
-
-tx_isp_vic_start0x3e8:
-    local_10 = v0;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"(&LC6)); isp_printf(1, t41_1139_308, t41_1139_0, 557, local_10); });
-
-    v0 = 0;
-    goto tx_isp_vic_start0x468;
-
-tx_isp_vic_start0x408:
-    v1 = v0 < 21280;
-
-    int _bc_v1_53 = v1 == 0;
-    v1 = v0 < 21264;
-    if (_bc_v1_53) { goto tx_isp_vic_start0x5e0; }
-
-    int _bc_v1_54 = v1 == 0;
-    v1 = v0 < 21248;
-    if (_bc_v1_54) { goto tx_isp_vic_start0x61c; }
-
-    a1 = (uintptr_t)t41_1144_32;
-    if (v1 != 0) { goto tx_isp_vic_start0x3e8; }
-
-tx_isp_vic_start0x424:
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-
-    v0 = *(uint32_t *)((char *)v0 + 328);
-    v1 = 3;
-    v0 = *(uint32_t *)((char *)v0 + 24);
-
-    int _bc_v0_58 = v0 == v1;
-    v1 = 4;
-    if (_bc_v0_58) { goto tx_isp_vic_start0x690; }
-
-    int _bc_v0_59 = v0 == v1;
-    v0 = 1048576;
-    if (_bc_v0_59) { goto tx_isp_vic_start0x614; }
-
-    a1 = (uintptr_t)t41_1144_33;
-    a2 = s5 + 664;
-
-    a1 = (uintptr_t)t41_1139_307; a2 = (uintptr_t)t41_1139_0; a3 = 480;
-tx_isp_vic_start0x45c:
-    v0 = (unsigned int *)isp_printf(1, (const char *)a1, (const char *)a2, a3);
-
-    v0 = 0;
-
-tx_isp_vic_start0x468:
-    s2 = -1;
-
-tx_isp_vic_start0x46c:
-    v1 = 96;
-    a0 = (uintptr_t)s1 * (uintptr_t)v1;
-    v1 = a0 + (uintptr_t)s0;
-
-    v1 = *(uint32_t *)((char *)v1 + 328);
-    a0 = 2;
-    a1 = *(uint8_t *)((char *)v1 + 36);
-
-    if (LIFT_LIKELY(a1 == a0)) {
-
-        v0 = (uintptr_t)v0 | 2;
-
-    }
-    a1 = *(uint8_t *)((char *)v1 + 37);
-    a0 = 2;
-
-    if (LIFT_LIKELY(a1 == a0)) {
-
-        v0 = (uintptr_t)v0 | 1;
-
-    }
-    v1 = *(uint16_t *)((char *)v1 + 34);
-
-    a0 = 96;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        a2 = (uintptr_t)s1 * a0;
-
-        a1 = *(uint32_t *)((char *)s0 + 232);
-        v1 = (uintptr_t)v1 << 16;
-        a0 = a2 + (uintptr_t)s0;
-        a0 = *(uint32_t *)((char *)a0 + 276);
-        v1 = v1 + a0;
-        *(uint32_t *)((char *)a1 + 24) = v1;
-
-    }
-    v1 = 96;
-    a0 = (uintptr_t)s1 * (uintptr_t)v1;
-    v1 = a0 + (uintptr_t)s0;
-
-    v1 = *(uint32_t *)((char *)v1 + 328);
-    v1 = *(uint16_t *)((char *)v1 + 32);
-
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        a0 = *(uint32_t *)((char *)s0 + 232);
-        *(uint32_t *)((char *)a0 + 60) = v1;
-
-    }
-    v1 = 96;
-    a0 = (uintptr_t)s1 * (uintptr_t)v1;
-    v1 = a0 + (uintptr_t)s0;
-
-    a0 = *(uint32_t *)((char *)v1 + 328);
-    a1 = *(uint32_t *)((char *)v1 + 276);
-    a0 = *(uint16_t *)((char *)a0 + 34);
-    a0 = a0 << 16;
-    a0 = a0 + a1;
-    a1 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a1 + 24) = a0;
-    a0 = *(uint32_t *)((char *)v1 + 328);
-    a0 = *(uint32_t *)((char *)a0 + 40);
-    a0 = a0 << 31;
-    v0 = a0 | (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)a0 + 16) = v0;
-    v0 = *(uint32_t *)((char *)v1 + 276);
-    v1 = *(uint32_t *)((char *)v1 + 280);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v1 + 4) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 2;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 4;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 1;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 1048576;
-
-    v0 = v0 + 16;
-
-    *(uint32_t *)((char *)v1 + 420) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 16912;
-    *(uint32_t *)((char *)v0 + 428) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 16;
-    *(uint32_t *)((char *)v0 + 432) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 436) = 0;
-
-tx_isp_vic_start0x59c:
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    s0 = (uintptr_t)v1 + (uintptr_t)s0;
-
-    v0 = *(uint32_t *)((char *)s0 + 328);
-    v0 = *(uint32_t *)((char *)v0 + 148);
-
-    a2 = (uintptr_t)&__pow2_lut;
-    if (v0 != 0) { goto tx_isp_vic_start0x794; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC13)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_2, t41_1139_0, 676); });
-
-    goto tx_isp_vic_start0x798;
-
-tx_isp_vic_start0x5e0:
-    v1 = v0 < 21296;
-
-    a1 = (uintptr_t)t41_1144_32;
-    if (v1 == 0) { goto tx_isp_vic_start0x3e8; }
-
-tx_isp_vic_start0x5ec:
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    a0 = 262144;
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-
-    v0 = *(uint32_t *)((char *)v0 + 328);
-    v1 = 327680;
-    v0 = *(uint32_t *)((char *)v0 + 28);
-    v0 = (uintptr_t)v0 ^ 2;
-    v0 = v1;
-
-tx_isp_vic_start0x614:
-    s2 = 0;
-    goto tx_isp_vic_start0x46c;
-
-tx_isp_vic_start0x61c:
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-
-    v1 = *(uint32_t *)((char *)v0 + 328);
-    a0 = *(uint32_t *)((char *)v1 + 28);
-    v0 = *(uint32_t *)((char *)v1 + 24);
-    v1 = 2;
-
-    if (LIFT_LIKELY(a0 == v1)) {
-
-        v1 = 1;
-        if (v0 == 0) { goto tx_isp_vic_start0x698; }
-
-        int _bc_v0_97 = v0 == v1;
-        v0 = 1245184;
-        if (_bc_v0_97) { goto tx_isp_vic_start0x614; }
-
-        a1 = (uintptr_t)t41_1144_31;
-        a2 = s5 + 664;
-
-        a1 = (uintptr_t)t41_1144_31;
-        a1 = (uintptr_t)t41_1139_306; a2 = (uintptr_t)t41_1139_0; a3 = 510;
-        goto tx_isp_vic_start0x45c;
-
-    }
-    v1 = 1;
-    if (v0 == 0) { goto tx_isp_vic_start0x6a0; }
-
-    int _bc_v0_101 = v0 == v1;
-    v0 = 1179648;
-    if (_bc_v0_101) { goto tx_isp_vic_start0x614; }
-
-    a1 = (uintptr_t)t41_1144_30;
-    a2 = s5 + 664;
-
-    a1 = (uintptr_t)t41_1144_30;
-    a1 = (uintptr_t)t41_1139_305; a2 = (uintptr_t)t41_1139_0; a3 = 519;
-    goto tx_isp_vic_start0x45c;
-
-tx_isp_vic_start0x688:
-    v0 = 786432;
-    goto tx_isp_vic_start0x614;
-
-tx_isp_vic_start0x690:
-    v0 = 0;
-    goto tx_isp_vic_start0x614;
-
-tx_isp_vic_start0x698:
-    v0 = 196608;
-    goto tx_isp_vic_start0x614;
-
-tx_isp_vic_start0x6a0:
-    v0 = 131072;
-    goto tx_isp_vic_start0x614;
-
-tx_isp_vic_start0x6a8:
-    int _bc_v0_108 = v0 != v1;
-    v1 = 4;
-    if (_bc_v0_108) { goto tx_isp_vic_start0x7c0; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_pf_3, t41_pf_0, 593); });
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 4;
-    *(uint32_t *)((char *)v0 + 12) = v1;
-    v0 = *(uint32_t *)((char *)s2 + 328);
-    v0 = *(uint32_t *)((char *)v0 + 24);
-
-    if (v0 != 0) { goto tx_isp_vic_start0x778; }
-
-    v0 = *(uint32_t *)((char *)s2 + 276);
-    v1 = *(uint32_t *)((char *)s2 + 280);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v1 + 4) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 2148270080;
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    v0 = *(uint32_t *)((char *)s2 + 276);
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 << 1;
-    *(uint32_t *)((char *)v1 + 24) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 1048576;
-    v0 = v0 + 16;
-    *(uint32_t *)((char *)v1 + 420) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 17412;
-    *(uint32_t *)((char *)v0 + 428) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 0) = s5;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    local_10 = v0;
-
-    a3 = 605;
-tx_isp_vic_start0x754:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"(&LC8)); isp_printf(0, t41_1139_304, t41_1139_0, a3, local_10); });
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 0) = s4;
-
-    s2 = 0;
-    goto tx_isp_vic_start0x59c;
-
-tx_isp_vic_start0x778:
-    ;
-
-tx_isp_vic_start0x77c:
-    a2 = s6 + 664;
-
-tx_isp_vic_start0x780:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC9))); isp_printf(0, t41_pf_4, t41_pf_0, 609); });
-
-    s2 = -1;
-
-tx_isp_vic_start0x794:
-    return (int64_t)v0;
-
-tx_isp_vic_start0x798:
-    v0 = s2;
-
-    return (int64_t)v0;
-
-tx_isp_vic_start0x7c0:
-    int _bc_v0_123 = v0 != v1;
-    v1 = 3;
-    if (LIFT_LIKELY(!_bc_v0_123)) {
-
-        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC10)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_3, t41_1139_0, 613); });
-
-        v0 = *(uint32_t *)((char *)s0 + 232);
-        *(uint32_t *)((char *)v0 + 12) = 0;
-        v0 = *(uint32_t *)((char *)s2 + 328);
-        v0 = *(uint32_t *)((char *)v0 + 24);
-
-        if (LIFT_LIKELY(v0 == 0)) {
-
-            v0 = *(uint32_t *)((char *)s2 + 276);
-            v1 = *(uint32_t *)((char *)s2 + 280);
-            v0 = (uintptr_t)v0 << 16;
-            v0 = (uintptr_t)v0 | (uintptr_t)v1;
-            v1 = *(uint32_t *)((char *)s0 + 232);
-            *(uint32_t *)((char *)v1 + 4) = v0;
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            v1 = 2148270080;
-            *(uint32_t *)((char *)v0 + 12) = 0;
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            *(uint32_t *)((char *)v0 + 16) = v1;
-            v0 = *(uint32_t *)((char *)s2 + 276);
-            v1 = *(uint32_t *)((char *)s0 + 232);
-            v0 = (uintptr_t)v0 << 1;
-            *(uint32_t *)((char *)v1 + 24) = v0;
-            v1 = *(uint32_t *)((char *)s0 + 232);
-            v0 = 1048576;
-            v0 = v0 + 16;
-            *(uint32_t *)((char *)v1 + 420) = v0;
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            v1 = 17412;
-            *(uint32_t *)((char *)v0 + 428) = v1;
-            v1 = *(uint32_t *)((char *)s0 + 232);
-            v0 = 512;
-            *(uint32_t *)((char *)v1 + 464) = v0;
-            v1 = *(uint32_t *)((char *)s0 + 232);
-            *(uint32_t *)((char *)v1 + 468) = v0;
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            *(uint32_t *)((char *)v0 + 0) = s5;
-
-            v0 = *(uint32_t *)((char *)s0 + 232);
-            v0 = *(uint32_t *)((char *)v0 + 0);
-
-            local_10 = v0;
-            a3 = 629;
-            goto tx_isp_vic_start0x754;
-
+    attr = (const struct t41_vic_mipi_attr *)link->attr;
+    bus = (const struct t41_vic_dvp_attr *)link->attr;
+    control = dev->control;
+
+    switch (attr->dbus_type) {
+    case 2:     /* DVP */
+        isp_printf(0, "%s:%d, vic dvp interface\n", func, 447);
+        control |= 0x10;
+        t41_vic_reg_w(dev, 0x0c, 3);
+        t41_vic_reg_w(dev, 0x1c0, control);
+        t41_vic_reg_w(dev, 0x101c0, control);
+        ret = t41_vic_dvp_bus_word(link->mbus_code, bus, &word);
+        if (bus->hsync_polar == 2)
+            word |= 2;
+        if (bus->vsync_polar == 2)
+            word |= 1;
+        if (bus->hblanking != 0)
+            t41_vic_reg_w(dev, 0x18, (bus->hblanking << 16) + link->width);
+        if (bus->vblanking != 0)
+            t41_vic_reg_w(dev, 0x3c, bus->vblanking);
+        t41_vic_reg_w(dev, 0x18, (bus->hblanking << 16) + link->width);
+        t41_vic_reg_w(dev, 0x10, bus->hcomp_en << 31 | word);
+        t41_vic_reg_w(dev, 0x04, link->width << 16 | link->height);
+        t41_vic_reg_w(dev, 0x00, 2);
+        t41_vic_reg_w(dev, 0x00, 4);
+        t41_vic_reg_w(dev, 0x00, 1);
+        t41_vic_reg_w(dev, 0x1a4, 0x100010);
+        t41_vic_reg_w(dev, 0x1ac, 0x4210);
+        t41_vic_reg_w(dev, 0x1b0, 0x10);
+        t41_vic_reg_w(dev, 0x1b4, 0);
+        break;
+    case 5:     /* BT1120 */
+        isp_printf(0, "[ %s:%d ] sensor type is BT1120!\n", func, 593);
+        t41_vic_reg_w(dev, 0x0c, 4);
+        if (bus->gpio_mode != 0) {
+            isp_printf(0, "[ %s:%d ] not support the gpio mode!\n", func, 609);
+            return -1;
         }
-        ;
-        goto tx_isp_vic_start0x77c;
-
+        t41_vic_reg_w(dev, 0x04, link->width << 16 | link->height);
+        t41_vic_reg_w(dev, 0x10, 0x800c0000);
+        t41_vic_reg_w(dev, 0x18, link->width << 1);
+        t41_vic_reg_w(dev, 0x1a4, 0x100010);
+        t41_vic_reg_w(dev, 0x1ac, 0x4404);
+        t41_vic_reg_w(dev, 0x00, 2);
+        isp_printf(0, "[ %s:%d ] VIC_CTRL : %08x\n", func, 605, readl((void __iomem *)dev->regs));
+        t41_vic_reg_w(dev, 0x00, 1);
+        break;
+    case 4:     /* BT656 */
+        isp_printf(0, "[ %s:%d ] sensor type is BT656!\n", func, 613);
+        t41_vic_reg_w(dev, 0x0c, 0);
+        if (bus->gpio_mode != 0) {
+            isp_printf(0, "[ %s:%d ] not support the gpio mode!\n", func, 632);
+            return -1;
+        }
+        t41_vic_reg_w(dev, 0x04, link->width << 16 | link->height);
+        t41_vic_reg_w(dev, 0x0c, 0);
+        t41_vic_reg_w(dev, 0x10, 0x800c0000);
+        t41_vic_reg_w(dev, 0x18, link->width << 1);
+        t41_vic_reg_w(dev, 0x1a4, 0x100010);
+        t41_vic_reg_w(dev, 0x1ac, 0x4404);
+        t41_vic_reg_w(dev, 0x1d0, 0x200);
+        t41_vic_reg_w(dev, 0x1d4, 0x200);
+        t41_vic_reg_w(dev, 0x00, 2);
+        isp_printf(0, "[ %s:%d ] VIC_CTRL : %08x\n", func, 629, readl((void __iomem *)dev->regs));
+        t41_vic_reg_w(dev, 0x00, 1);
+        break;
+    case 3:     /* BT601 */
+        isp_printf(0, "[ %s:%d ] sensor type is BT601!\n", func, 637);
+        t41_vic_reg_w(dev, 0x0c, 1);
+        if (bus->gpio_mode == 0) {
+            word = 0x800c8000;
+        } else if (bus->gpio_mode == 1) {
+            word = 0x88060820;
+        } else {
+            isp_printf(0, "[ %s:%d ] not support the gpio mode!\n", func, 650);
+            return -1;
+        }
+        t41_vic_reg_w(dev, 0x04, link->width << 16 | link->height);
+        t41_vic_reg_w(dev, 0x0c, 1);
+        t41_vic_reg_w(dev, 0x10, word);
+        t41_vic_reg_w(dev, 0x18, link->width << 1 | 0x100000);
+        t41_vic_reg_w(dev, 0x3c, 0x30);
+        t41_vic_reg_w(dev, 0x1c, 0x1b8);
+        t41_vic_reg_w(dev, 0x30, 0x1402d0);
+        t41_vic_reg_w(dev, 0x34, 0x50014);
+        t41_vic_reg_w(dev, 0x38, 0x2d00014);
+        t41_vic_reg_w(dev, 0x1a0, 0);
+        t41_vic_reg_w(dev, 0x1a4, 0x100010);
+        t41_vic_reg_w(dev, 0x1ac, 0x4404);
+        t41_vic_reg_w(dev, 0x00, 2);
+        isp_printf(0, "[ %s:%d ] VIC_CTRL : %08x\n", func, 666, readl((void __iomem *)dev->regs));
+        t41_vic_reg_w(dev, 0x00, 1);
+        break;
+    case 6:
+        break;
+    default:
+        isp_printf(1, "[ %s:%d ] do not support this interface\n", func, 671);
+        return -1;
     }
-    int _bc_v0_131 = v0 != v1;
-    v1 = 6;
-    if (_bc_v0_131) { goto tx_isp_vic_start0xa10; }
 
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC11)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_4, t41_1139_0, 637); });
-
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a2 = s5;
-    *(uint32_t *)((char *)v0 + 12) = s4;
-    v0 = *(uint32_t *)((char *)s2 + 328);
-    v1 = *(uint32_t *)((char *)v0 + 24);
-
-    if (v1 != 0) { goto tx_isp_vic_start0x9d0; }
-
-    v0 = *(uint32_t *)((char *)s2 + 276);
-    v1 = *(uint32_t *)((char *)s2 + 280);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v1 + 4) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 12) = s4;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 2148270080;
-    v0 = (uintptr_t)v0 | 32768;
-
-tx_isp_vic_start0x908:
-    *(uint32_t *)((char *)v1 + 16) = v0;
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    a1 = (uintptr_t)t41_1144_29;
-    a2 = a2 + 664;
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-    v0 = *(uint32_t *)((char *)v0 + 276);
-    v1 = 1048576;
-    v0 = (uintptr_t)v0 << 1;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    *(uint32_t *)((char *)a0 + 24) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 48;
-    v1 = v1 + 16;
-    *(uint32_t *)((char *)v0 + 60) = a0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 440;
-    *(uint32_t *)((char *)v0 + 28) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 1310720;
-    v0 = v0 + 720;
-    *(uint32_t *)((char *)a0 + 48) = v0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 327680;
-    v0 = v0 + 20;
-    *(uint32_t *)((char *)a0 + 52) = v0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-
-    *(uint32_t *)((char *)a0 + 56) = (47185920 + 20);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 416) = 0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 420) = v1;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 428) = 17412;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 0) = 2;
-    local_10 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 0);
-    v0 = (unsigned int *)({ isp_printf(0, t41_1139_304, t41_1139_0, 666, local_10); });
-
-    v0 = *(uint32_t *)((char *)(s0) + 232);
-    goto tx_isp_vic_start0x2b4;
-
-tx_isp_vic_start0x9d0:
-    ;
-    if (LIFT_LIKELY(v1 == s4)) {
-
-        v0 = *(uint32_t *)((char *)s2 + 276);
-        a0 = *(uint32_t *)((char *)s2 + 280);
-        v0 = (uintptr_t)v0 << 16;
-        v0 = (uintptr_t)v0 | a0;
-        a0 = *(uint32_t *)((char *)s0 + 232);
-        *(uint32_t *)((char *)a0 + 4) = v0;
-        v0 = *(uint32_t *)((char *)s0 + 232);
-        *(uint32_t *)((char *)v0 + 12) = v1;
-        v0 = 2282094592;
-        v1 = *(uint32_t *)((char *)s0 + 232);
-
-        v0 = v0 + 2080;
-        goto tx_isp_vic_start0x908;
-
-    }
-    a2 = (uintptr_t)&__pow2_lut;	/* #1169: stock .rodata+664 = __func__ (keep-alive only, #1139) */
-    goto tx_isp_vic_start0x780;
-
-tx_isp_vic_start0xa10:
-    s2 = 0;
-    if (v0 == v1) { goto tx_isp_vic_start0x59c; }
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC12)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_1139_5, t41_1139_0, 671); });
-
-    s2 = -1;
-    goto tx_isp_vic_start0x794;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (attr->expo_fs == 0)
+        isp_printf(0, "[ %s:%d ] linear mode\n", func, 676);
+    return ret;
 }
+
+#undef T41_VIC_DEV_U32
+#undef T41_VIC_CHAN_U32
+#undef T41_VIC_ATTR_U32
+#undef T41_VIC_ATTR_U16
+#line 8409
 
 /* VIC device fields used by the frame-channel ops. */
 struct t41_vic_dev_view {
