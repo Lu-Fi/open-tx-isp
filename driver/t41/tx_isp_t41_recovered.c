@@ -31484,25 +31484,18 @@ int64_t tisp_awb_process(uint32_t channel)
     return 0;
 }
 
+/* OEM tisp_awb_tgain_update (0x3216c): the AE total gain into the AWB state
+ * (+0xea9c), then the regional and luminance thresholds that depend on it. */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003212c origin=fragment_seed original=tisp_awb_tgain_update */
 int32_t tisp_awb_tgain_update(uint32_t channel, uint32_t unused1, uint32_t tgain)
 {
+    struct t41_awb_context *info;
+
     if (t41_native_awb) return channel ? -EINVAL : t41_native_awb_exposure_update(tgain, 0, 1);
-    uint32_t *chan = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *ret = 0;
-
-    *(uint32_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((channel << 2) + (uintptr_t)&awb_info) + 0)) + 4)) + 65536) + -5476) = tgain;
-    chan = channel;
-    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_set_regional_threshold)(channel);
-
-    channel = chan;
-
-    t9 = 0x0;
-
+    info = (void *)(uintptr_t)awb_info[channel];
+    ((struct t41_awb_algo_state *)info->runtime)->gain = tgain;
+    tisp_awb_set_regional_threshold(channel);
     return tisp_awb_set_lum_th_freq(channel); /* #1418: vendor 0x321c0 jr.hb t9 = tisp_awb_set_lum_th_freq tail call (the lift lost t9) */
-
-    return 0;
 }
 
 /*
