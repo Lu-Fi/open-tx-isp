@@ -6,9 +6,9 @@ s/ret = op(sensor, 0x1000001, sensor + 0x23c);/ret = op(sensor, 0x1000001, NULL)
 s/^	on = 1;$/	on = 0;/
 s/^	\*(char \*\*)(vin + 0xe4) = sensor;$/	(void)sensor;/
 s/\*input = \*(int32_t \*)(sensor + 0x274) << 16 | \*(uint16_t \*)(sensor + 0x278);/*input = *(int32_t *)(sensor + 0x274);/
-s/if (active_sensor != 0 \&\& (uintptr_t)active_sensor < 0xfffff001)/if (active_sensor != 0 \&\& (uintptr_t)active_sensor >= 0xfffff001)/
-/result = subdev_sensor_ops_set_input(arg1, arg3);/{n;s/goto label_4b8c;/break;/}
-/result = subdev_sensor_ops_enum_input(arg1, arg3);/{n;s/goto label_4b8c;/break;/}
+s/\*arg3 = (sensor != NULL \&\& !IS_ERR(sensor)) ?/*arg3 = (sensor != NULL \&\& IS_ERR(sensor)) ?/
+s/ret = subdev_sensor_ops_set_input(vin, arg3);/subdev_sensor_ops_set_input(vin, arg3); ret = 0;/
+s/ret = subdev_sensor_ops_enum_input(vin, arg3);/subdev_sensor_ops_enum_input(vin, arg3); ret = 0;/
 /^	if (enable != 0) {$/{n;n;s/return 0;/state = 4;/}
 s/video = \*(void \*\*)(\*(char \*\*)((char \*)sensor + 0xc4) + 4);/video = *(char **)((char *)sensor + 0xc4) + 4;/
 /^		if (s_stream == NULL)$/{n;s/return -515;/return 0;/}

@@ -4,7 +4,7 @@
 #   ispcore_activate_module   subdev walk s0+0x38..0x74 with a 4-byte stride (stock addiu s2,s2,4), tuning event
 #                             (tun, 0x4000000, 0) without the invented 4th..6th arguments
 #   subdev_sensor_ops_set_input  real body: stop old sensor, list lookup, op 0x1000001 / 0x1000000, mbus code
-#   subdev_sensor_ops_ioctl   0x2000003 reads +0xdc for a VALID pointer; 0x2000002/0x2000004 return the callee
+#   subdev_sensor_ops_ioctl   0x2000003 reads +0xdc for a VALID pointer; 0x2000002/0x2000004 return the callee (readable since #539)
 #                             result (-515 -> 0)
 #   vin_s_stream              +0xf4 state test, ops->video->s_stream, -515
 #   vic_mdma_irq_function     list links of the buffer itself, bank address copy, channel 0 mask 0x70000
@@ -38,9 +38,10 @@ for p, m in ((r'ret = op\(vin, 0x1000000, &on\);', 'set_input: no stop of the ol
              (r'\*input = \*\(int32_t \*\)\(sensor \+ 0x274\) << 16 \| \*\(uint16_t \*\)\(sensor \+ 0x278\);', 'set_input: mbus code')):
     if not re.search(p, f): bad.append(m)
 f = body('int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)\n{')
-if not re.search(r'if \(active_sensor != 0 && \(uintptr_t\)active_sensor < 0xfffff001\)\s*v0_tmp = \*\(int32_t \*\)\(\(char \*\)active_sensor \+ 0xdc\);', f): bad.append('ioctl: get-input test not as stock')
-for c in ('subdev_sensor_ops_enum_input(arg1, arg3)', 'subdev_sensor_ops_set_input(arg1, arg3)'):
-    if not re.search(re.escape('result = ' + c + ';') + r'\s*goto label_4b8c;', f): bad.append('ioctl: %s result dropped' % c.split('(')[0])
+if 'T23_FLD(sensor, T23_SENSOR_INDEX, int32_t)' not in f or '*arg3 = (sensor != NULL && !IS_ERR(sensor)) ?' not in f: bad.append('ioctl: get-input test not as stock')
+for c in ('subdev_sensor_ops_enum_input(vin, arg3)', 'subdev_sensor_ops_set_input(vin, arg3)'):
+    if not re.search(re.escape('ret = ' + c + ';') + r'\s*break;', f): bad.append('ioctl: %s result dropped' % c.split('(')[0])
+if 'return ret == -ENOIOCTLCMD ? 0 : ret;' not in f: bad.append('ioctl: result not returned')
 f = body('int vin_s_stream(struct tx_isp_subdev *sd, int enable)\n{')
 for p, m in ((r'if \(enable != 0\) \{\s*if \(state == 4\)\s*return 0;\s*\} else if \(state != 4\) \{\s*return 0;', 'vin_s_stream: no state test'),
              (r'video = \*\(void \*\*\)\(\*\(char \*\*\)\(\(char \*\)sensor \+ 0xc4\) \+ 4\);', 'vin_s_stream: video ops'),
