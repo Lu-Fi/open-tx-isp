@@ -56,8 +56,8 @@ for f in sys.argv[1:]:
             if seen[fn]<=KNOWN.get(fn,0): continue
         print('%s:%d: isp_printf(%s) in %s (dropped format / unresolved jalr?)' % (f.split('/')[-1],ln,a[:30],fn)); bad=1
 s40=open(sys.argv[1]).read(); s30=open(sys.argv[2]).read()
-m=re.search(r'\nispcore_core_ops_init0x190:\n((?:.*\n){4})',s40)
-if not m or 'private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(*__p_c0));' not in m.group(1) or 'isp_printf)(' in m.group(1):
+m=re.search(r'\nint64_t ispcore_core_ops_init\(uintptr_t a0, uintptr_t a1\)\n\{\n(.*?)\n\}\n',s40,re.S)   # readable C since openimp #539
+if not m or m.group(1).count('private_spin_unlock_irqrestore((uintptr_t)(dev + 276), flags);') != 2 or 'isp_printf)(' in m.group(1):
     print('t40 ispcore_core_ops_init 0x190: expected the unlock jalr (OEM 0x7ac68) and no isp_printf'); bad=1
 if not re.search(r'\nint64_t tx_isp_vic_start\(uintptr_t a0, uint32_t a1\)\n\{\n(?:(?!\n\}\n).)*\n    return ret;\n\}\n',s40,re.S):
     print('t40 tx_isp_vic_start: must end with the stock status (OEM move v0,s1; readable C since #1699)'); bad=1
@@ -73,7 +73,7 @@ out=$(run "$f40" "$f30") || { echo "check_t40_t30_jalr: #1131 failures:"; echo "
 echo "check_t40_t30_jalr: ok (#1131 no dropped-format isp_printf / unresolved jalr in compiled T40/T30 code)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
-for fm in "$f40|/^ispcore_core_ops_init0x190:/,/private_spin_unlock_irqrestore((uintptr_t)/s/private_spin_unlock_irqrestore((uintptr_t)(s7), (uintptr_t)(\*__p_c0));/&\n    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);/" \
+for fm in "$f40|s/^        private_spin_unlock_irqrestore((uintptr_t)(dev + 276), flags);\$/&\n        ((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);/" \
 	  "$f40|/^int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)$/,/^}/s/^    return ret;$/    return isp_printf(0, func);/" \
 	  "$f40|s/isp_printf(0, \"%s:%d###vic index %d, vinum is %d, dbus type %d\\\\n\", func, 213, index, a1, bus->dbus_type);/isp_printf(0);/" \
 	  "$f40|s/v0 = (uintptr_t \*)(uintptr_t)isp_printf(1, (const char \*)(uintptr_t)a1);/v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);/" \
