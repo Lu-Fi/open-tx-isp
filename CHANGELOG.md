@@ -16,6 +16,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   first `thingino-out/*/host/bin/mipsel-linux-objdump`. Harness fault only, no driver change.
 - Guard `check_fixed_toolchain_1764.sh --mutate` (in `make check`): no tools/tests file may name a fixed thingino-out
   build dir; the old line as mutant is caught.
+## 2026-12-22: T41 frame-done GPIO switching like the vendor (openimp #1717)
+
+- Cross-SoC check of #1710 (T23). T41: the GPIO ioctls `0xc004548e` / `0xc004548f` (stock `tx_isp_set_gpio_init` /
+  `tx_isp_set_gpio_sta`, tx-isp-t41.ko a7149dfe 0x147f8 / 0x16128) were answered 0 without effect, and the VIC ISR had no
+  frame-done GPIO step (stock 0x4cd4..0x4d54). Now the ioctls copy the 42-byte table and send it as `0x100000c` /
+  `0x100000d` through `sd->notify` to `vic_core_ops_ioctl` (which already requested / armed like stock), and
+  `isp_vic_interrupt_service_routine` applies an armed table once at frame done (stops at the first failing GPIO, prints
+  the stock error line). Not device-tested (proof owed on .32/.34).
+- Proof: `tools/ko_emu/oracle_t41_gpio_1717.py` vendor vs our object 2000 cases 0 mismatches, 85/85 vendor GPIO
+  instructions; `tests/check_t41_gpio_1717.sh` 6 source mutants + 1 behaviour mutant killed; `tests/t41_recovered_o.sh`
+  builds the oracle object. T21, T30, T40: the vendor modules have no GPIO ioctl and no frame-done GPIO step (no
+  `gpio_info` / `set_gpio` symbols or strings, `private_gpio_direction_output` only exported), nothing to do.
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.

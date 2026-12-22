@@ -31,8 +31,7 @@ int main(void)
 	assert(t41_wdr_open_mode(0x1ff, &b) == 0 && b == 0xff);
 
 	for (c = 0xc0045470U; c < 0xc0045490U; c++) {
-		int want = (c >= 0xc0045479U && c <= 0xc004547bU) ||
-			   c == 0xc004548eU || c == 0xc004548fU;
+		int want = c >= 0xc0045479U && c <= 0xc004547bU;   /* #1717: GPIO 0xc004548e/f handled */
 		assert(t41_devioctl_is_vendor_noop(c) == want);
 	}
 	assert(!t41_devioctl_is_vendor_noop(0xc004548dU));
