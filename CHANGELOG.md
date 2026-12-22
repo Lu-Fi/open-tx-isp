@@ -151,6 +151,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   ingenic-sdk fork (Lu-Fi/thingino-ingenic-sdk `claude/t20-glue-pdevs` 8976d440); the guard fails on
   thingino/ingenic-sdk main 23c4cb85 (7 findings), passes on the fix and kills 6 mutants. It SKIPs
   while the pinned `external/ingenic-sdk` has no 7.x tree (`SDK_7X=<checkout>` to run it). Host-only.
+## 2026-12-22: T41 dead lifted code removed: mdns ratio and ivdc ioctl tails, tisp_msca_ch_curve_write (openimp #539)
+
+- `tisp_s_mdns_ratio` and `ivdc_misc_unlocked_ioctl` kept their unreachable machine-lifted bodies (363 and 118 lines)
+  behind the hand-written code that always returns; `tisp_msca_ch_curve_write` (788 lines, stock 0x601a0) had no
+  caller left since `tisp_msca_cfg_shd_ram` was removed (the scaler curves are written by `tx_isp_t41_scaler.c`).
+  All three are gone; `driver/t41/audit/removed_unreachable.tsv` has the row. No behaviour change.
+- Proof: layout-pinned, normalised compare vs the commit before: 1521 SAME, `tisp_msca_ch_curve_write` only in the
+  old object, `ivdc_misc_unlocked_ioctl` SAME, undefined symbols equal, .text 740714 -> 734918 bytes.
+  `tisp_s_mdns_ratio` is the one function with other code (135 instructions before and after, other registers and operand
+  order): self-oracle `tools/ko_emu/selfcmp_t41_mdns_ratio.py` (Unicorn, old object vs new object; return value,
+  tisp_mdns_refresh call, every byte of the data region): 3000 cases, 0 mismatches, all instructions of both builds
+  executed; a behaviour mutant (default strength 127) differs in 28 of 600 cases.
+- Guard `t41_dead_tails_539h_check` (no lifted label / goto in the two functions, no definition or call of
+  `tisp_msca_ch_curve_write`; 3 source mutants). `lifted_ptr_scale` baseline and expect-clean list tightened.
+
 ## 2026-12-22: T41 tisp_params_copy readable, linear flag back (openimp #1673, #539)
 
 - The machine-lifted `tisp_params_copy` (stock `tx-isp-t41.ko` 0x1df2c, 990 lines) read its fifth argument, the
