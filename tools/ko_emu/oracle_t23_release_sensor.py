@@ -13,10 +13,11 @@ import argparse, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu
 from unicorn import UC_HOOK_CODE
-from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_V0, UC_MIPS_REG_PC, UC_MIPS_REG_RA
+from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_V0, UC_MIPS_REG_PC, UC_MIPS_REG_RA
 
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
 ap.add_argument("--n", type=int, default=2000); ap.add_argument("--seed", type=int, default=539)
+ap.add_argument("--ioctl", action="store_true", help="the other commands: 0x2000003, 0x2000005..0x2000012, default dispatch")
 a = ap.parse_args()
 NAMES = [b"sc2336", b"gc2053", b"sc2335", b"sc233", b"", b"sc2336x"]
 VIN_SZ, SEN_SZ = 0x200, 0x140
@@ -57,6 +58,44 @@ def mk(path):
 
 
 V, O = mk(a.vendor), mk(a.ours)
+CB = 0x60f00000                       # callback code addresses (heap, executable), trapped on both sides
+RVS = (0, 1, -1, -22, -515, 7)
+for e in (V, O):
+    for k in range(4):
+        def cb(uc, ad, sz, ud, e=e, k=k):
+            g = [e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2)]
+            e.log.append(("cb%d" % k, tuple(g))); e.set_reg(UC_MIPS_REG_V0, RVS[e.cbret[k]] & 0xffffffff)
+            e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
+        e.uc.hook_add(UC_HOOK_CODE, cb, None, CB + 0x10 * k, CB + 0x10 * k)
+if a.ioctl:
+    rng = random.Random(a.seed); bad = 0; paths = {}
+    CMDS = [0x2000003, 0x2000011, 0x2000012] + list(range(0x2000005, 0x2000011)) + [0x2000013, 0x1fffffff, 0x3000000, 0x80000000]
+    for case in range(a.n):
+        cmd = rng.choice(CMDS); act = rng.random() < 0.85; nullarg = rng.random() < 0.1
+        idx = rng.choice((0, 1, 5, 0xffffffff)); cbret = [rng.randrange(len(RVS)) for _ in range(4)]
+        nul = [rng.random() < 0.2 for _ in range(4)]
+        res = []
+        for e in (V, O):
+            e.heap_reset(); del e.log[:]; e.cbret = cbret
+            vin = e.alloc(VIN_SZ, bytes(VIN_SZ)); sen = e.alloc(SEN_SZ, bytes(SEN_SZ))
+            ops = e.alloc(0x40, bytes(0x40)); core = e.alloc(0x40, bytes(0x40)); sops = e.alloc(0x40, bytes(0x40))
+            out = e.alloc(0x40, bytes(range(0x40)))
+            e.write(vin + 0xe4, (sen if act else 0).to_bytes(4, "little"))
+            e.write(sen + 0xc4, ops.to_bytes(4, "little")); e.write(sen + 0xdc, idx.to_bytes(4, "little"))
+            e.write(ops + 0x0, (0 if nul[0] else core).to_bytes(4, "little")); e.write(ops + 0xc, (0 if nul[1] else sops).to_bytes(4, "little"))
+            e.write(core + 0x18, (0 if nul[2] else CB).to_bytes(4, "little")); e.write(core + 0xc, (0 if nul[2] else CB + 0x10).to_bytes(4, "little"))
+            e.write(sops + 0x8, (0 if nul[3] else CB + 0x20).to_bytes(4, "little"))
+            r = e.call("subdev_sensor_ops_ioctl", vin, cmd, 0 if nullarg else out)
+            mem = e.read(vin, VIN_SZ) + e.read(sen, SEN_SZ) + e.read(out, 0x40)
+            res.append((r.v0, list(e.log), mem, r.stop))
+        (v0a, la, ma, sa), (v0b, lb, mb, sb) = res
+        key = "%#x:%s" % (cmd if cmd < 0x2000013 else 0, la[-1][0] if la else "-"); paths[key] = paths.get(key, 0) + 1
+        if sa or sb or (v0a, la, ma) != (v0b, lb, mb):
+            bad += 1
+            if bad <= 5:
+                print("case %d cmd=%#x act=%s nul=%s: vendor v0=%#x %s stop=%s / ours v0=%#x %s stop=%s mem %s" % (case, cmd, act, nul, v0a, la, sa, v0b, lb, sb, "same" if ma == mb else "DIFF"))
+    print("oracle_t23_release_sensor --ioctl: %d cases, %d mismatches; %d paths" % (a.n, bad, len(paths)))
+    sys.exit(1 if bad else 0)
 rng = random.Random(a.seed); bad = 0; paths = {}
 for case in range(a.n):
     n = rng.randrange(0, 5)
