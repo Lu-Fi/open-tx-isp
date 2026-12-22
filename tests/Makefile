@@ -3907,3 +3907,10 @@ ORACLES += $(XSOC_HUE_TARGETS)
 # openimp #1626: tisp_gsm_dual_get_hist acks and returns when the sec bin pointer is NULL
 t40_gsm_null_1626_check:
 	sh ./check_t40_gsm_null_1626.sh --mutate ../driver/t40
+
+# openimp #1742 / #1743 (cross-SoC check of #1706 / #1716 / #1725): T21 / T23 / T30 stream switch and core ioctl like
+# stock; source guard, oracles with <SOC>_OEM_KO + T21_RECOVERED_O / T23_CORE_O / T30_OPEN_O (else SKIP per SoC)
+.PHONY: xsoc_stream_1222_check
+xsoc_stream_1222_check:
+	sh ./check_xsoc_stream_1222.sh --mutate
+CHECK_TARGETS += xsoc_stream_1222_check
