@@ -219,6 +219,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T40 reload no longer oopses in IRQ context (openimp #1800)
 - Reloading `tx_isp_t40` oopsed in `ispcore_interrupt_service_routine` (BadVA 0x40028, `lw s2,40(v0)` with the core register base 0; QEMU 3/3 runs): `tx_isp_request_irq` enabled the line before the subdev registers were mapped, so a status latched by the previous load fired at once. The line is now requested with `IRQ_NOAUTOEN` (same depth 1 as before, the first `tx_isp_enable_irq` turns it on) and `isp_irq_handle` skips a subdev without mapped registers. Beyond vendor (the stock ko has the same window), row in `docs/BEYOND_VENDOR.md`. Guard `t40_irq_reload_1800_check` (fails on the old code). QEMU reload loop before/after in #1800; device row for the Eufy T40 owed.
 
+## 2026-12-22: T40 ispcore_irqstatusSec_func readable (openimp #539)
+
+- The second-channel frame-done bottom half (stock 0x79a84) is readable C without gotos; behaviour unchanged (the lift
+  was stock-equal). Proof: `tests/t40_irqstatus_sec_539_oracle.sh` (Unicorn, vendor ko vs our noinline object): 1000
+  cases, 0 mismatches, 99 state classes, all 100 vendor instructions executed, 10/10 mutants die. Oracle-proven, not
+  bit-exact.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

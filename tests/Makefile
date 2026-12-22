@@ -3549,6 +3549,12 @@ t40_oob_1375b_check:
 t40_oob_1375_oracle:
 	sh ./t40_oob_1375_oracle.sh
 
+# openimp #539: T40 ispcore_irqstatusSec_func readable rewrite equals the vendor (Unicorn, noinline object)
+ORACLES += t40_irqstatus_sec_539_oracle
+.PHONY: t40_irqstatus_sec_539_oracle
+t40_irqstatus_sec_539_oracle:
+	sh ./t40_irqstatus_sec_539_oracle.sh
+
 t21_subsec_check:
 	sh ./t21_subsec_check.sh
 	sh ./t21_subsec_check.sh --mutate

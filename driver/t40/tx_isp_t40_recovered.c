@@ -76146,65 +76146,54 @@ int32_t ispcore_irqstatus_func(uintptr_t a0)
     return 0;
 }
 
-/* OEM: ispcore_irqstatusSec_func */
+/*
+ * OEM ispcore_irqstatusSec_func (1.3.1 0x79a84), frame-done bottom half of the second channel, twin of
+ * ispcore_irqstatus_func.  frame_vb_measure byte 1 == 2: stamp tv_frame_end[1], byte = 3.  csc_switch word 1
+ * == 1: CSC 0xd0b0 = day value when tuning word +64 (channel 1 day/night) is day, then 0xd080 = ~0 (latch).
+ * core+724 day/night request: 1 = CSC night value when night + latch, tuning event 0x4000003 (channel 1),
+ * csc word 1 = 1; 2 / 3 = CSC day / night value only.  Then tuning event 0x4000002 (frame done, channel 1)
+ * and the sec_fd_work on CPU 2.  Both tuning words are read before the NULL check like the OEM.
+ */
+#define T40_CSC_D0B0_DAY   0xff00ff00U
+#define T40_CSC_D0B0_NIGHT 0xff008080U
 int64_t ispcore_irqstatusSec_func(uintptr_t core)
 {
     char *isp = (char *)core;
     uint8_t *vb_state = (uint8_t *)&frame_vb_measure + 1;
     uint32_t *csc_state = (uint32_t *)((char *)&csc_switch + 4);
-    uint32_t *irq_state = (uint32_t *)(isp + 724);
-    uint32_t tuning;
-    uint32_t fill;
+    uint32_t *request = (uint32_t *)(isp + 724);
+    uintptr_t tuning;
 
     if (*vb_state == 2) {
-            ((int32_t (*)(void *))(void *)private_do_gettimeofday)(&t40_tv_frame_end[1]); /* T40-LAYOUT: OEM tv_frame_* */
+        ((int32_t (*)(void *))(void *)private_do_gettimeofday)(&t40_tv_frame_end[1]); /* T40-LAYOUT: OEM tv_frame_* */
         *vb_state = 3;
     }
-
     if (*csc_state == 1) {
-        tuning = *(uint32_t *)(isp + 992);
-        if (*(uint32_t *)(tuning + 64) == 0)
-            system_reg_write(0xd0b0, 0xff00ff00);
-        system_reg_write(0xd080, 0xffffffff);
+        if (*(uint32_t *)(*(char **)(isp + 992) + 64) == 0)
+            system_reg_write(0xd0b0, T40_CSC_D0B0_DAY);
+        system_reg_write(0xd080, 0xffffffffU);
         *csc_state = 0;
     }
-
-    if (*irq_state != 1)
-        goto not_state1;
-
-    tuning = *(uint32_t *)(isp + 992);
-    if (*(uint32_t *)(tuning + 64) == 1)
-        system_reg_write(0xd0b0, 0xff008080);
-    system_reg_write(0xd080, 0xffffffff);
-
+    if (*request == 1) {
+        if (*(uint32_t *)(*(char **)(isp + 992) + 64) == 1)
+            system_reg_write(0xd0b0, T40_CSC_D0B0_NIGHT);
+        system_reg_write(0xd080, 0xffffffffU);
+        tuning = *(uint32_t *)(isp + 992);
+        if (tuning != 0)
+            regtrace_t40_tuning_event_call_ch(tuning, 0x4000003, 1);   /* day/night request */
+        *request = 0;
+        *csc_state = 1;
+    } else if (*request == 2) {
+        system_reg_write(0xd0b0, T40_CSC_D0B0_DAY);
+        *request = 0;
+    } else if (*request == 3) {
+        system_reg_write(0xd0b0, T40_CSC_D0B0_NIGHT);
+        *request = 0;
+    }
     tuning = *(uint32_t *)(isp + 992);
     if (tuning != 0)
-        regtrace_t40_tuning_event_call_ch((uintptr_t)tuning, 0x4000003, 1); /* #jalr-unresolved: OEM 0x79050 tuning->event(0x4000003), arg = {?, 1} */
-    *irq_state = 0;
-    *csc_state = 1;
-
-frame_done:
-    tuning = *(uint32_t *)(isp + 992);
-    if (tuning != 0)
-        regtrace_t40_tuning_event_call_ch((uintptr_t)tuning, 0x4000002, 1); /* #jalr-unresolved: OEM 0x79078 tuning->event(0x4000002) = isp_frame_done_wakeup(chan 1) */
-
-    return (int64_t)(uint32_t)queue_work_on(2, (void *)(uintptr_t)(*(uint32_t *)&system_wq), (void *)(uintptr_t)&sec_fd_work);
-
-not_state1:
-    if (*irq_state != 2)
-        goto not_state2;
-    fill = 0xff00ff00;
-
-write_fill:
-    system_reg_write(0xd0b0, fill);
-    *irq_state = 0;
-    goto frame_done;
-
-not_state2:
-    if (*irq_state != 3)
-        goto frame_done;
-    fill = 0xff008080;
-    goto write_fill;
+        regtrace_t40_tuning_event_call_ch(tuning, 0x4000002, 1);   /* frame done */
+    return (int64_t)(uint32_t)queue_work_on(2, system_wq, (struct work_struct *)(void *)sec_fd_work);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000079b84 origin=fragment_seed original=system_reg_read */
