@@ -4416,3 +4416,10 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #1678: T23 RELEASE_SENSOR (subdev_sensor_ops_ioctl 0x2000001) like stock: source guard + mutants always,
+# Unicorn oracle vs the vendor ko with T23_OEM_KO + T23_CORE_O, else SKIP
+.PHONY: t23_release_sensor_1678_check
+CHECK_TARGETS += t23_release_sensor_1678_check
+t23_release_sensor_1678_check:
+	sh ./check_t23_release_sensor_1678.sh --mutate ..
