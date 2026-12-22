@@ -18150,12 +18150,17 @@ __fill_tisp_buffer0x14c:
 }
 
 /*
- * Complete frame buffers using the exact T41 queue layout.  The recovered
- * version below modeled a timespec and several list nodes as unrelated scalar
- * locals; those writes can overwrite its return state on MIPS.
+ * Buffer-done handler of a frame channel (stock frame_chan_event 0x109f0,
+ * its notes name it frame_channel_buffer_done).  pad: +0 frame source,
+ * +4 channel index; frame source +0x114 channel array (820 bytes each);
+ * event block: +8 buffer key, +0x18 / +0x1a two 16-bit words for the
+ * buffer's reserved block, +0x1c frame sequence.  The key picks one queued
+ * buffer; it and every buffer queued before it are moved to the done list.
+ * Ours only: pointer checks, and the channel-0 frame-done signal at the end.
  */
 int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc_addr)
 {
+    static const char fn[] = "frame_channel_buffer_done";
     char *pad = (char *)pad_addr;
     char *descriptor = (char *)desc_addr;
     char *fs;
@@ -18164,19 +18169,17 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
     char *pending_head;
     char *node;
     char *match = NULL;
-    unsigned int match_index = 0;
-    unsigned int completed;
+    uint8_t match_index = 0;
+    uint8_t pass = 0;
+    bool completed = false;
     unsigned long flags = 0;
     uint32_t dma;
-    uint32_t frame_sequence;
+    uint32_t chan_id;
 
     if (!t41_kernel_data_ptr(pad))
         return -EINVAL;
     if (event_code != TX_ISP_FRAME_EVENT_BUFFER_DONE)
         return 0;
-    if (!t41_kernel_data_ptr(descriptor))
-        return -EINVAL;
-
     fs = *(char **)pad;
     if (!t41_kernel_data_ptr(fs))
         return -EINVAL;
@@ -18184,13 +18187,29 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
     if (!t41_kernel_data_ptr(channels) ||
         *(uint8_t *)(pad + 4) >= *(uint32_t *)(fs + 0x118))
         return -EINVAL;
+    if (!descriptor) {
+        isp_printf(1, "error: %s, %d buf == NULL\n", fn, 1447);
+        dump_msca_regs();
+        return 0;
+    }
+    if (!t41_kernel_data_ptr(descriptor))
+        return -EINVAL;
     channel = channels + *(uint8_t *)(pad + 4) * 0x334;
     pending_head = channel + 0x21c;
     dma = *(uint32_t *)(descriptor + 8);
 
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)(channel + 0x2e0),
                                 (uintptr_t)&flags);
+    chan_id = *(uint32_t *)(channel + 0x2dc);
     node = *(char **)pending_head;
+    if (node == pending_head) {
+        if (*(uint32_t *)(channel + 0x2f4) == 4)
+            isp_printf(1, "chn=%d, queued_list is NULL, done_list = %d\n",
+                       chan_id, *(uint32_t *)(channel + 0x234));
+        private_spin_unlock_irqrestore(channel + 0x2e0, flags);
+        return 0;
+    }
+
     while (node != pending_head) {
         char *buffer = node - 0x58;
 
@@ -18205,20 +18224,31 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
         match_index++;
     }
 
-    if (!match) {
-        isp_err3++;
-        isp_printf(1,
-                   "frame done: channel%u dma 0x%08x not queued (pending=%u)\n",
-                   *(uint32_t *)(channel + 0x2dc), dma,
-                   *(uint32_t *)(channel + 0x224));
-        private_spin_unlock_irqrestore(channel + 0x2e0, flags);
-        return 0;
+    if (match_index) {
+        /* not the oldest queued buffer: list the queue */
+        isp_printf(1, "mscaler: index = %d, buffer idx = %d\n", chan_id,
+                   match_index);
+        for (node = *(char **)pending_head;
+             node != pending_head && t41_kernel_data_ptr(node - 0x58);
+             node = *(char **)node)
+            isp_printf(1, "buflist:0x%08lx\n",
+                       (unsigned long)*(uint32_t *)(node - 0x58 + 0x34));
+        isp_printf(1, "buf get:0x%08x isp_index = %d\n", dma,
+                   *(uint32_t *)(descriptor + 0x1c));
+        dump_msca_regs();
     }
 
-    frame_sequence = *(uint32_t *)(descriptor + 0x1c);
-    for (completed = 0; completed <= match_index; completed++) {
+    if (!match) {
+        isp_printf(1,
+                   "vb is null, buf get:0x%08x lastaddr = 0x%08x idx=%d isp_index = %d\n",
+                   dma, chan_id < ARRAY_SIZE(lastaddr) ? lastaddr[chan_id] : 0,
+                   match_index, *(uint32_t *)(descriptor + 0x1c));
+        isp_err3++;
+    }
+
+    while (match) {
         uint32_t timestamp[2];
-        uint32_t sequence = frame_sequence - match_index + completed;
+        uint32_t sequence = *(uint32_t *)(descriptor + 0x1c) - match_index + pass;
         char *buffer;
         char *next;
         char *prev;
@@ -18226,18 +18256,22 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
         uint32_t *reserved;
 
         node = *(char **)pending_head;
-        if (node == pending_head)
-            break;
         buffer = node - 0x58;
-        if (!t41_kernel_data_ptr(buffer) ||
-            *(uint32_t *)(buffer + 0x48) != 3) {
-            isp_printf(1,
-                       "frame done: channel%u invalid buffer=%p state=%u\n",
-                       *(uint32_t *)(channel + 0x2dc), buffer,
-                       t41_kernel_data_ptr(buffer) ?
-                       *(uint32_t *)(buffer + 0x48) : ~0U);
+        if (!t41_kernel_data_ptr(buffer)) {
             (*(uint32_t *)(channel + 0x30c))++;
             break;
+        }
+        if (*(uint32_t *)(buffer + 0x48) != 3) {
+            /* stock goes on and counts every pass that is left */
+            isp_printf(1, "error: %s, %d vb = %p, buf = 0x%lx, state = %d\n",
+                       fn, 1526, buffer,
+                       (unsigned long)*(uint32_t *)(buffer + 0x34),
+                       *(uint32_t *)(buffer + 0x48));
+            dump_msca_regs();
+            (*(uint32_t *)(channel + 0x30c))++;
+            if (++pass > match_index)
+                break;
+            continue;
         }
 
         *(uint8_t *)(buffer + 0x4c) = 0x66;
@@ -18246,7 +18280,7 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
             *(uint32_t *)(buffer + 0x40) = 3;
         (*(uint32_t *)(buffer + 0x54))++;
         *(uint32_t *)(buffer + 0x14) = timestamp[0];
-        *(uint32_t *)(buffer + 0x18) = timestamp[1] / 1000U;
+        *(uint32_t *)(buffer + 0x18) = (int32_t)timestamp[1] / 1000;
         *(uint32_t *)(buffer + 0x2c) = sequence;
         reserved = *(uint32_t **)(buffer + 0x3c);
         if (t41_kernel_data_ptr(reserved)) {
@@ -18272,10 +18306,16 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
         private_wake_up((wait_queue_head_t *)(channel + 0x238));
         private_complete((struct completion *)(channel + 0x2f8));
         *(uint32_t *)(channel + 0x308) = sequence;
+        completed = true;
+        if (++pass > match_index)
+            break;
     }
 
+    chan_id = *(uint32_t *)(channel + 0x2dc);
+    if (chan_id < ARRAY_SIZE(lastaddr))
+        lastaddr[chan_id] = dma;
     private_spin_unlock_irqrestore(channel + 0x2e0, flags);
-    if (completed && *(uint32_t *)(channel + 0x2dc) == 0)
+    if (completed && chan_id == 0)
         t41_fs_frame_done_signal();
     return 0;
 }
@@ -50109,8 +50149,7 @@ int32_t ispcore_frame_channel_streamon(void *chan)
         if (t41_safe_msca_start <= 0 && direct_mode && channel_index == 0) {
             uint32_t i;
             uint32_t limit = *(uint8_t *)(channel + 0xd3);
-            uint32_t fifo =
-                (uint32_t)(uintptr_t)*(void **)(channel + 0x78);
+            uint32_t fifo = *(uint8_t *)(channel + 0x78);	/* stock 0x706f0: lbu */
 
             for (i = 0; i < limit; ++i)
                 tisp_msca_addr_fifo_write(fifo, 0x80000000, 0x81000000);
@@ -52044,11 +52083,7 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
         *(uint16_t *)(core + 412) = (uint16_t)width;
         *(uint16_t *)(core + 414) = (uint16_t)height;
 
-        if (*state == 4) {
-            *(volatile uint32_t *)(mips_io_port_base + 0x1301206c) = 0;
-            *(volatile uint32_t *)(mips_io_port_base + 0x13012028) =
-                0x8840400f;
-        } else {
+        if (*state != 4) {
             fmt_index = *(uint32_t *)(core + 424);
             if (fmt_index >= ARRAY_SIZE(isp_output_fmt))
                 fmt_index = ARRAY_SIZE(isp_output_fmt) - 1;
@@ -52071,6 +52106,12 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
                 }
             }
         }
+        /*
+         * Stock 0x733e4 (openimp #1727): both words are written on every
+         * init, after the channel formats (the loop ends there, 0x7343c).
+         */
+        *(volatile uint32_t *)(mips_io_port_base + 0x1301206c) = 0;
+        *(volatile uint32_t *)(mips_io_port_base + 0x13012028) = 0x8840400f;
     } else {
         isp_printf(2, "ispcore_core_ops_init: invalid dimensions %ux%u\n",
                    width, height);
