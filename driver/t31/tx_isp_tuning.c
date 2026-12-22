@@ -32259,13 +32259,13 @@ int tiziano_ae_params_refresh(void)
         uint32_t i;
 
         if (cols > 0 && cols <= 15) {
-            uint32_t col_space = (w / 2) / cols;
+            uint32_t col_space = (uint32_t)((int32_t)w / 2) / cols;	/* OEM 0x52e50: signed div by 2, then divu (#1788) */
             for (i = 0; i < cols; i++)
                 _ae_parameter.data[4 + i] = col_space;
         }
 
         if (rows > 0 && rows <= 15) {
-            uint32_t row_space = (h / 2) / rows;
+            uint32_t row_space = (uint32_t)((int32_t)h / 2) / rows;	/* OEM 0x52e9c (#1788) */
             for (i = 0; i < rows; i++)
                 _ae_parameter.data[19 + i] = row_space;
         }
