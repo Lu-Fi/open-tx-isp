@@ -348,6 +348,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: T31: two dead lifted tuning stubs removed (openimp #539)
+- Removed `tisp_g_autozoom_control` and `tisp_s_wdr_init_en` (no caller, no stock caller); list in `driver/t31/audit/removed_dead_1222.tsv`. Layout-pinned compare of `tx_isp_tuning.o`: 813 SAME, the rest differ only in string label numbers. The other 18 names of the noinline liveness list are live (calls to empty pure functions are folded away by GCC, so the object scan saw no caller) or have a live stock caller (class b: `tisp_get_brightness/contrast/saturation` from stock `isp_info_show`, `tisp_g_af_weight`, `tisp_set_fps`; `ispcore_core_ops_ioctl` -> openimp #1763).
+
 ## 2026-12-22: T31: WDR state in sensor_info like the vendor (openimp #1762)
 - `tisp_s_wdr_en` / `tisp_g_wdr_en` / day-night and cust-mode s_ctrl / `tisp_top_param_array_get` use `sensor_info` word 0x17 (stock +0x5c) instead of the lifted shadow `data_b2e74` (never refreshed by the sensor sync or the param-array set); removed the shadow and its export.
 - `tisp_s_wdr_en` disable path adds the bank's bypass flag 7 back into bit 7 of the top bypass (stock 0x64968) and writes 0x804 = 0x10 only for enable == 1; day/night and cust mode test `== 1` like stock.

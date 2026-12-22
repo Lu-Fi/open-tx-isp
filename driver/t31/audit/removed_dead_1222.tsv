@@ -1,0 +1,7 @@
+# Removed dead lifted T31 tuning code, 2026-12-22 (openimp #539). Columns: function, stock tx-isp-t31.ko address, removed lines.
+# Gate: no caller, no table/EXPORT/indirect use in any driver/t31 unit or build variant, not named by a T31 test/tool.
+# Stock: autozoom and
+# wdr_init_en have no stock caller (ksymtab only).  Proof: layout-pinned compare of tx_isp_tuning.o, all other
+# functions SAME after $LC / __LINE__ normalisation.  Restore: git show <commit>^:driver/t31/tx_isp_tuning.c.
+tisp_g_autozoom_control	0x64368	2
+tisp_s_wdr_init_en	0x64ad8	1
