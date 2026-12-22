@@ -36,6 +36,8 @@ FUNCS = {
     "tiziano_defog_params_refresh": (0x38114, 1116, (), (), "defog_refresh", 0),
     "tiziano_defog_algorithm": (0x36b7c, 572, (), (("tisp_defog_soft_process", 4, 1),), "defog_alg", 0),
     "defog_3x3_5x5_params_init": (0x38860, 1932, ("w", "h"), (("defog_wei_interpcot", 2, 2),), "defog_35", 0),
+    "tisp_adr_set_params": (0x314cc, 268, (), (), "none", 1),
+    "tiziano_adr_get_data": (0x2e058, 292, ("page",), (), "adr_page", 0),
 }
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours"); ap.add_argument("func")
 ap.add_argument("--n", type=int, default=2000); ap.add_argument("--seed", type=int, default=539)
@@ -143,6 +145,8 @@ def state(n, img, tp):
             arg["w"] = nx() % 40 if n % 8 == 0 else nx() % 400
             arg["h"] = nx() % 300
         if n % 4 != 3: d[D(0x32dcc)] = nx() % 200                  # defog_rgbra_list[1]: radius scale (percent)
+    elif RULE == "adr_page":
+        arg["page"] = struct.pack("<1024I", *[word() for _ in range(1024)])   # one statistics page (heap, per emulator)
     return ptr, arg
 def txt(st):        # canonical result text (= host harness): call log, written words, v0
     out, log, v0 = st
@@ -168,7 +172,7 @@ for n in range(a.n):
         for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % len(im[r]), *im[r]))
         e.write(e.symaddr["tparams"] + TP_OFF, struct.pack("<%dI" % len(tp), *tp))
         LOG[id(e)] = []; VM[id(e)] = []; e.heap_ptr = HEAP0[id(e)]
-        av = [arg[k] for k in ARGS]
+        av = [e.alloc(len(arg[k]), arg[k]) if isinstance(arg[k], bytes) else arg[k] for k in ARGS]
         r_ = e.call(FN[id(e)], *av) if e is V else e.call(FN[id(e)], *(av + [0] * (4 - len(av))), stack_args=(stk,))
         out = {r: [norm(e, w) if w != w0 or (r, i) in psl else w
                    for i, (w, w0) in enumerate(zip(rdw(e, base[id(e)][r], size[r] // 4), im[r]))]
