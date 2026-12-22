@@ -609,6 +609,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `sensor_init` of `tx_isp_t23_core.c` (not in the object) and is left to the dead-code removal.
   `L_jz_isp_ccm_para2reg` (0x1a020) is readable C as well (oracle-proven, object mutant dies).
 
+## 2026-12-22: T21 subsection(_map) guards cut the readable fix_point_div_32 by its new signature (openimp #539, #1764)
+- f17222c8f made L_fix_point_div_32 readable (prototype carries the O2/noinline attributes, parameters renamed);
+  t21_submap_check / t21_subsec_check still cut it by the old lifted signature and died with "substring not
+  found" in the mergeq quick gate.  Both now cut from the new attributed prototype; still 2000 / 913 states
+  vendor-equal and 6/6 / 9/9 mutants killed.  Test-only, no driver change.
+
 ## 2026-12-22: nine more T21 OEM-layer functions readable (openimp #539)
 
 - `driver/t21/tx_isp_t21_adr_oem.inc`: `tiziano_ae_init` (0x2d2a8), `tisp_s_antiflick` (0x30034), `tisp_set_ag_func`
