@@ -20,6 +20,7 @@
 #define schedule_work(p) ((void)(p))
 #define EXPORT_SYMBOL(n)
 #define pr_warn_ratelimited(...) ((void)0)
+#define pr_err(...) ((void)0)
 #define IRQ_HANDLED 1
 #define IRQ_NONE 0
 typedef int irqreturn_t;
