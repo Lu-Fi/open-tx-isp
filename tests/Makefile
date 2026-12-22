@@ -5496,3 +5496,10 @@ ORACLES += t41_unreg_platforms_2146_check
 .PHONY: t41_unreg_platforms_2146_check
 t41_unreg_platforms_2146_check:
 	sh ./check_t41_unreg_platforms_2146.sh --mutate
+
+# openimp #1673: T41 tisp_params_copy readable, table-driven and stock-equal (section table checksum, copy rules,
+# source mutations; Unicorn oracle when T41_OEM_KO and T41_RECOVERED_O are set, else SKIP of the oracle part)
+.PHONY: t41_params_copy_1673_check
+CHECK_TARGETS += t41_params_copy_1673_check
+t41_params_copy_1673_check:
+	sh ./check_t41_params_copy_1673.sh --mutate
