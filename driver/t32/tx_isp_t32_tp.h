@@ -124,27 +124,33 @@ static inline void t32_tp_put32(u8 *p, u32 v)
  * Register words that are plain bit fields of an IQ section (sec) and of an interpolated value block (val) are
  * listed as tables in the vendor's write order: T32_TP_R(reg) starts a word, T32_TP_V(off, bits, shift) puts the
  * low `bits` of the little-endian value element at byte `off` to bit `shift`, T32_TP_S() the same from the
- * section, T32_TP_END closes a run of words.  The words between two runs are computed by the block's own code.
+ * section, T32_TP_K(value, shift) a constant; T32_TP_END closes a run of words.  The words between two runs are
+ * computed by the block's own code.
  */
 struct t32_tp_field {
-	u16 off;	/* byte offset, T32_TP_F_SEC set = in the section; register / 4 in a T32_TP_R row */
-	u8 bits;	/* field width, 0 = a T32_TP_R or T32_TP_END row */
+	u16 off;	/* byte offset, T32_TP_F_SEC set = in the section; register / 4 (T32_TP_R); value (T32_TP_K) */
+	u8 bits;	/* field width; 0 = a T32_TP_R or T32_TP_END row; T32_TP_F_CONST = a constant */
 	u8 shift;	/* position in the register word */
 };
 
 #define T32_TP_F_SEC	0x8000
+#define T32_TP_F_CONST	0x80
 
 #define T32_TP_R(reg)			{ (reg) >> 2, 0, 0 }
 #define T32_TP_V(off, bits, shift)	{ (off), (bits), (shift) }
 #define T32_TP_S(off, bits, shift)	{ T32_TP_F_SEC | (off), (bits), (shift) }
+#define T32_TP_K(value, shift)		{ (value), T32_TP_F_CONST, (shift) }
 #define T32_TP_END			{ 0, 0, 0 }
 
 /* one field of a word: up to 32 bits of a little-endian element */
 static inline u32 t32_tp_field_get(const struct t32_tp_field *f, const u8 *sec, const u8 *val)
 {
 	const u8 *p = (f->off & T32_TP_F_SEC ? sec : val) + (f->off & ~T32_TP_F_SEC);
-	u32 x = p[0];
+	u32 x;
 
+	if (f->bits & T32_TP_F_CONST)
+		return (u32)f->off << f->shift;
+	x = p[0];
 	if (f->bits > 8)
 		x += (u32)p[1] << 8;
 	if (f->bits > 16)
