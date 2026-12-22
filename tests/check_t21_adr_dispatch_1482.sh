@@ -24,7 +24,7 @@ def body(name):
     m = re.search(r"\n(static [^\n]*\b%s\(uint32_t [^\n]*\n\{\n)" % re.escape(name), s)
     if not m: bad.append("%s not found" % name); return ""
     a = m.start(1); return s[a:s.index("\n}\n", a)]
-for f in ("L_Tiziano_adr_fpga", "L_tisp_adr_process"):
+for f in ("L_Tiziano_adr_fpga",):
     b = body(f)
     if re.search(r"[^_A-Za-z]L_dispatch\(", b): bad.append("%s calls L_dispatch() (hash cache / compare chain per call)" % f)
     # L_Tiziano_adr_fpga is readable C since #539 (direct calls of its helpers); the lifted ones go through L_dispatch_adr
@@ -36,6 +36,10 @@ fb = fb[:fb.index("\n}\n", fb.index("L_Tiziano_defog_fpga(uint32_t a0"))]
 if re.search(r"L_dispatch(_adr|_fx)?\(", fb): bad.append("L_Tiziano_defog_fpga / its helpers call through a dispatcher")
 for t in ("L_fix_point_div_32(10,", "L_fix_point_mult2_32(10,", "L_fix_point_add_32(10,"):
     if t not in fb: bad.append("L_Tiziano_defog_fpga without a direct %s call" % t)
+# readable L_tisp_adr_process (openimp #539): direct system_reg_write calls
+b = s[s.index("static uint64_t L_tisp_adr_process(uint32_t p0"):]; b = b[:b.index("\n}\n")]
+if re.search(r"L_dispatch(_adr|_fx)?\(", b): bad.append("L_tisp_adr_process calls through a dispatcher")
+if b.count("system_reg_write(") < 10: bad.append("L_tisp_adr_process lost its direct system_reg_write calls")
 d = body("L_dispatch_adr")
 for t in ("&system_reg_write", "&L_tisp_math_exp2", "&L_subsection", "L_dispatch_fx("):
     if t not in d: bad.append("L_dispatch_adr without %s" % t)
@@ -47,7 +51,7 @@ PY
 if [ "${1:-}" = "--mutate" ]; then
 	T=$(mktemp -d); trap 'rm -rf $T' EXIT; k=0
 	for e in 's/^\t\tL_subsection((uint32_t)(uintptr_t)knee_tab\[i\],/\t\tL_dispatch((uint32_t)(uintptr_t)\&L_subsection, (uint32_t)(uintptr_t)knee_tab[i],/' 's/return (int32_t)L_fix_point_div_32(10, /return (int32_t)L_dispatch((uint32_t)(uintptr_t)\&L_fix_point_div_32, 10, /' \
-		's/q_ = L_dispatch_adr(r_v1,/q_ = L_dispatch(r_v1,/' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
+		's/\tsystem_reg_write(0xda8, /\tL_dispatch((uint32_t)(uintptr_t)\&system_reg_write, 0xda8, /' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
 		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)caller_sp;$/\tstatic int32_t dist[512];\n&/'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
 		cmp -s "$SRC" $T/m.inc && { echo "check_t21_adr_dispatch_1482: mutation $k not applied"; exit 1; }
