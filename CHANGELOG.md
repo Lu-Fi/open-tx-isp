@@ -348,6 +348,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: tests: T31 getter / wrapper binary oracle (openimp #539)
+- New block `tests/t31_binoracle/getw`: BCSH getters (`tisp_bcsh_g_brightness/contrast/saturation/hue`,
+  `tisp_bcsh_get_attr`) and seven thin AWB / BCSH wrappers vs the stock ko: 24000 cases, 0 mismatches, 10/10 mutants dead.
+- `tools/ko_emu/specgen_alias.tsv`: `bcsh_attr_blob` is the stock `.bss` `bcsh_ctrl` (the old `awb_array_r+292`
+  lost the 0x10000 part of the address and gave a false DEVIATION). No driver change.
+
 ## 2026-12-22: T31 AWB cluster set/get use the stock word mapping (openimp #1759)
 - `tisp_awb_set_cluster_awb_params` copied user words 1..9 straight into the cluster table and kept words 1/2 in
   unused globals; stock (0x19670) puts user words 3..9 into table words 1..7 and words 1/2 into table words 8/9
