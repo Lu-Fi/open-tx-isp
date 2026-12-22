@@ -635,6 +635,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   -515 (#1695). `tx_isp_vin_probe` (stock 0x5c54) is plain C with the same behaviour. `oracle_t41_vin_probe.py`:
   3000 cases, 0 mismatches, 135/135 stock instructions (old code: 136 of 600 differ, all in the release walk); guard
   `t41_release_all_1695_check`.
+## 2026-12-22: T21 de-lift, sixteen small OEM-layer functions readable (openimp #539)
+
+- `L_tiziano_deflicker_expt_tune`, `L_tisp_set_brightness`, `L_tiziano_ae_s_max_isp_dgain`, `L_tisp_s_ae_min`,
+  `L_jz_isp_lsc_inter_str`, `L_tisp_ae_manual_set`, `L_tisp_s_drc_strength`, `L_tisp_g_drc_strength`,
+  `L_tisp_g_ae_zone`, `L_tisp_g_ae_hist`, `L_tisp_defog_process`, `L_tiziano_ae_compensation_set`,
+  `L_tiziano_ae_s_ev_start`, `L_tisp_s_max_isp_dgain`, `L_tisp_s_max_again`, `L_tisp_s_ev_start` (255 lifted lines)
+  are plain C now (143 lines with their comments). No behaviour change. Oracle-proven, not bit-exact: new
+  `tools/ko_emu/oracle_t21_small_j.py` (register and stack arguments, callee log, the globals each one writes, the
+  caller's argument slots) 6400 cases / 0 mismatches, 155 of 155 vendor instructions executed, 32 source
+  mutants killed (a 33rd is equivalent: clamp test 255 instead of 256).
+- New oracle target `t21_small_j_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
 ## 2026-12-22: T21 tisp_param_operate_process proven against the vendor (openimp #539, #1697)
 
 - The netlink tuning dispatcher `tisp_param_operate_process` (vendor `tx-isp-t21.ko` 0xd580) has its first binary
