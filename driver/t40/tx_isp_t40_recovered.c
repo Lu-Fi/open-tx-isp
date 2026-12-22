@@ -33874,758 +33874,270 @@ int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000077b0 origin=fragment_seed original=subdev_sensor_ops_ioctl */
+/* OEM subdev_sensor_ops_ioctl (tx-isp-t40.ko 0x7840), the VIN subdev's sensor ioctl; readable (openimp #539, #1712,
+ * oracle-proven, not bit-exact).  The vendor dispatches cmd - 0x2000000 < 28 through a jump table (.rodata+0x1d0);
+ * the lift had lost it and ran enum_input for all 28 events (#1712).  VIN view: sd + 4 * (vinum + 71) = active
+ * sensor subdev of a vin, sd + 4 * (id + 78) = open state of sensor id, sensor list head sd + 276 (entries at
+ * sensor + 288, name at + 296), list mutex sd + 296, frame sync slots sd + 284 .. + 292.
+ * -ENOIOCTLCMD (-515) from a callee is returned as 0. */
+#define T40_VIN_W(p, off) (*(uint32_t *)((char *)(uintptr_t)(p) + (off)))
+#define T40_VIN_ACTIVE(sd, vinum) T40_VIN_W((sd), ((vinum) + 70) * 4 + 4)
+#define T40_IS_ERR(x) ((uint32_t)(x) >= 0xfffff001U)
+typedef int32_t (*t40_vin_fn3)(uintptr_t, uint32_t, uintptr_t);
+typedef int32_t (*t40_vin_fn2)(uintptr_t, uintptr_t);
+
+static int32_t t40_vin_ret(int32_t ret)
+{
+    return ret == -515 ? 0 : ret;
+}
+
+/* OEM 0x7920: case 0x2000000 REGISTER_SENSOR (arg = 100-byte register block) */
+static int32_t t40_vin_register_sensor(uintptr_t sd, uintptr_t arg)
+{
+    uint32_t chan_flag = 0;
+    uint8_t board[44];
+    uint32_t id, cbus, notify;
+    uintptr_t adapter, sub, sensor;
+
+    if (sd == 0 || arg == 0)
+        return -22;
+    id = *(uint16_t *)(arg + 84);
+    if (T40_VIN_W(sd, (id + 78) * 4) == 1) {
+        isp_printf(2, t40_1146_36, t40_1146_37, 84, t40_1146_37, 84, id, 1);
+        return -1;
+    }
+    cbus = T40_VIN_W(arg, 32);
+    if (cbus == 1) {
+        adapter = (uintptr_t)private_i2c_get_adapter(T40_VIN_W(arg, 60));
+        if (adapter == 0) {
+            isp_printf(2, t40_1138_10, t40_1138_11, 95, t40_1138_11, 95, T40_VIN_W(arg, 60));
+            return -22;
+        }
+        memset(board, 0, sizeof(board));
+        memcpy(board, (void *)(arg + 36), 20);           /* i2c type */
+        *(uint16_t *)(board + 22) = (uint16_t)T40_VIN_W(arg, 56);   /* i2c addr */
+        isp_printf(0, t40_1146_38, t40_1146_37, 101, *(uint16_t *)(arg + 84), 20, (uintptr_t)board,
+                   T40_VIN_W(arg, 56), T40_VIN_W(arg, 60));
+        sub = (uintptr_t)isp_i2c_new_subdev_board(adapter, (uintptr_t)board, 0);
+        if (sub == 0 || T40_IS_ERR(sub)) {
+            private_i2c_put_adapter((struct i2c_adapter *)adapter);
+            isp_printf(2, t40_1138_12, t40_1138_11, 106, t40_1138_11, 106, arg + 36);
+            return -22;
+        }
+    } else if (cbus == 2) {
+        sub = 0;   /* OEM 0x7af4: SBUS type 2 has no client; the vendor reads sub + 272 below (NULL), kept */
+    } else {
+        isp_printf(1, t40_1138_13, t40_1138_11, 112);
+        return -22;
+    }
+
+    sensor = T40_VIN_W(sub, 272);
+    T40_VIN_W(sensor, 776) = (uint32_t)(uintptr_t)memcpy((void *)(sensor + 296), (void *)arg, 100);
+    if (sub != 0) {
+        uintptr_t core = T40_VIN_W(T40_VIN_W(sub, 252), 0);
+        t40_vin_fn2 ident = core ? (t40_vin_fn2)(uintptr_t)T40_VIN_W(core, 0) : NULL;
+
+        if (ident != NULL && ident(sub, sub + 180) == 0) {
+            uintptr_t prev;
+
+            private_mutex_lock((struct mutex *)(sd + 296));
+            prev = T40_VIN_W(sd, 280);                   /* list_add_tail(sensor + 288, sd + 276) */
+            T40_VIN_W(sd, 280) = sensor + 288;
+            T40_VIN_W(sensor, 288) = sd + 276;
+            T40_VIN_W(sensor, 292) = prev;
+            T40_VIN_W(prev, 0) = sensor + 288;
+            private_mutex_unlock((struct mutex *)(sd + 296));
+            T40_VIN_W(sub, 124) = T40_VIN_W(sd, 124);
+            switch (*(uint16_t *)(arg + 84)) {
+            case 0: chan_flag = 1; break;
+            case 1: chan_flag = 2; break;
+            case 2: chan_flag = 3; break;
+            default: break;
+            }
+            notify = T40_VIN_W(sd, 128);
+            if (notify != 0 && ((t40_vin_fn3)(uintptr_t)notify)(sd, 0x1000002, (uintptr_t)&chan_flag) == 0)
+                return 0;
+            isp_printf(2, t40_1146_39, t40_1146_37, 161, t40_1146_37, 161, chan_flag);
+            return -1;
+        }
+    }
+    if (T40_VIN_W(arg, 32) == 1) {   /* OEM 0x7b4c: drop the client */
+        uintptr_t client = T40_VIN_W(sub, 268);
+
+        if (T40_VIN_W(client, 24) != 0)
+            private_i2c_put_adapter((struct i2c_adapter *)(uintptr_t)T40_VIN_W(client, 24));
+        private_i2c_unregister_device(client);
+    }
+    tx_isp_subdev_deinit(sub);
+    return -22;
+}
+
+/* OEM 0x7d48..0x7d6c: inline strcmp() == 0 of the sensor name */
+static bool t40_vin_name_eq(const uint8_t *a, const uint8_t *b)
+{
+    while (*a == *b) {
+        if (*a == 0)
+            return true;
+        a++;
+        b++;
+    }
+    return false;
+}
+
+/* OEM 0x7cb4: case 0x2000001 RELEASE_SENSOR (arg = register block, name at +0) */
+static int32_t t40_vin_release_sensor(uintptr_t sd, uintptr_t arg)
+{
+    uintptr_t node, sensor = 0;
+    uint32_t id;
+
+    if (sd == 0 || arg == 0)
+        return -22;
+    id = *(uint16_t *)(arg + 84);
+    if (T40_VIN_W(sd, (id + 78) * 4) == 1) {
+        isp_printf(2, t40_1146_40, t40_1146_41, 179, t40_1146_41, 179);
+        return -1;
+    }
+    private_mutex_lock((struct mutex *)(sd + 296));
+    for (node = T40_VIN_W(sd, 276); node != sd + 276; node = T40_VIN_W(node, 0)) {
+        if (t40_vin_name_eq((const uint8_t *)(node + 8), (const uint8_t *)arg)) {
+            sensor = node - 288;
+            break;
+        }
+    }
+    if (sensor == 0) {   /* not in the list (or the entry at address 0) */
+        private_mutex_unlock((struct mutex *)(sd + 296));
+        return 0;
+    }
+    if (sensor == T40_VIN_ACTIVE(sd, *(uint16_t *)(arg + 84))) {
+        private_mutex_unlock((struct mutex *)(sd + 296));
+        isp_printf(1, t40_1138_14, t40_1138_15, 198);
+        return -22;
+    }
+    T40_VIN_W(T40_VIN_W(sensor, 288), 4) = T40_VIN_W(sensor, 292);   /* list_del, LIST_POISON1/2 */
+    T40_VIN_W(T40_VIN_W(sensor, 292), 0) = T40_VIN_W(sensor, 288);
+    T40_VIN_W(sensor, 288) = 0x100;
+    T40_VIN_W(sensor, 292) = 0x200;
+    private_mutex_unlock((struct mutex *)(sd + 296));
+    if (T40_VIN_W(sensor, 328) == 1) {   /* cbus of the stored register block */
+        uintptr_t client = T40_VIN_W(sensor, 268);
+
+        if (T40_VIN_W(client, 24) != 0)
+            private_i2c_put_adapter((struct i2c_adapter *)(uintptr_t)T40_VIN_W(client, 24));
+        private_i2c_unregister_device(client);
+        return 0;
+    }
+    if (T40_VIN_W(sensor, 328) == 2)
+        return 0;
+    isp_printf(1, t40_1138_13, t40_1138_15, 214);
+    return -22;
+}
+
+/* OEM 0x7fc8: case 0x200001b frame sync start (arg[0] = vinum) */
+static int32_t t40_vin_frame_sync_start(uintptr_t sd, uintptr_t arg)
+{
+    uint8_t flag[3] = { 0, 0, 0 };
+    uint32_t vinum = T40_VIN_W(arg, 0);
+    uint32_t n = 0, name0;
+    int32_t ret;
+    int i;
+
+    if (T40_VIN_W(T40_VIN_W(T40_VIN_ACTIVE(sd, vinum), 772), 316) != 1 || vinum + 1 != T40_VIN_W(sd, 328))
+        return 0;
+    for (i = 0; i < 3; i++) {
+        uintptr_t s = T40_VIN_W(sd, 284 + 4 * i);
+
+        if (s == 0)
+            continue;
+        if (T40_VIN_W(s, 812) != 0 && T40_VIN_W(T40_VIN_W(s, 772), 316) == 1) {
+            n = (n + 1) & 0xff;
+            flag[i] = 1;
+        } else {
+            flag[i] = 0;
+        }
+    }
+    if (n >= 2) {
+        ret = private_jzgpio_set_func(0, 17, 0x180000);
+        if (ret != 0)
+            isp_printf(2, t40_1146_42, t40_1146_43, 501, t40_1146_43, 501);
+        return t40_vin_ret(ret);
+    }
+    if (n != 1)
+        return 0;
+    if (flag[0] != 0) {
+        isp_printf(2, t40_1146_44, t40_1146_43, 506, t40_1146_43, 506);
+        return 0;
+    }
+    name0 = T40_VIN_W(T40_VIN_W(T40_VIN_W(sd, 284), 772), 0);
+    if (flag[1] != 0)
+        isp_printf(2, t40_1146_45, t40_1146_43, 509, t40_1146_43, 509, name0);
+    else
+        isp_printf(2, t40_1146_46, t40_1146_43, 512, t40_1146_43, 512, name0,
+                   T40_VIN_W(T40_VIN_W(T40_VIN_W(sd, 288), 772), 0));
+    return 0;
+}
+
+/* sensor of vin `vinum`: core op at `core_off` (s/g_register) or sensor ioctl `cmd` (core_off < 0) */
+static int32_t t40_vin_to_sensor(uintptr_t sd, uint32_t vinum, uintptr_t arg, int core_off, uint32_t cmd,
+                                 const char *fn, int line)
+{
+    uintptr_t sensor = T40_VIN_ACTIVE(sd, vinum);
+    uintptr_t ops, f;
+
+    if (sensor == 0) {
+        isp_printf(1, t40_1146_28, fn, line);
+        return -1;
+    }
+    ops = T40_VIN_W(T40_VIN_W(sensor, 252), core_off < 0 ? 12 : 0);
+    if (ops == 0)
+        return 0;
+    f = T40_VIN_W(ops, core_off < 0 ? 8 : core_off);
+    if (f == 0)
+        return 0;
+    if (core_off < 0)
+        return t40_vin_ret(((t40_vin_fn3)f)(sensor, cmd, arg));
+    return t40_vin_ret(((t40_vin_fn2)f)(sensor, arg));
+}
+
 int64_t subdev_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x78 (120 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_29 @0x29 -> uint8_t: alignment only (offset 0x29)
-     *   local_2a @0x2a -> uint16_t: alignment only (offset 0x2a)
-     *   local_3e @0x3e -> uint16_t: alignment only (offset 0x3e)
-     * These overlap the 4-byte slots in the OEM frame, so they
-     * overlap here too: that sharing is the OEM's own semantics.
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x1e] = { 0 };
-    uint32_t **const __p_10 = (uint32_t **)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    uint32_t **const __p_18 = (uint32_t **)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_1c = (uint32_t *)(void *)((char *)__frame + 0x1c);
-    uint32_t **const __p_20 = (uint32_t **)(void *)((char *)__frame + 0x20);
-    uint32_t *const __p_28 = (uint32_t *)(void *)((char *)__frame + 0x28);
-    uint8_t *const __p_29 = (uint8_t *)(void *)((char *)__frame + 0x29);
-    uint16_t *const __p_2a = (uint16_t *)(void *)((char *)__frame + 0x2a);
-    uint16_t *const __p_3e = (uint16_t *)(void *)((char *)__frame + 0x3e);
-    uint32_t *const __p_54 = (uint32_t *)(void *)((char *)__frame + 0x54);
-    uint32_t *const __p_58 = (uint32_t *)(void *)((char *)__frame + 0x58);
-    uint32_t *const __p_5c = (uint32_t *)(void *)((char *)__frame + 0x5c);
-    uint32_t *const __p_60 = (uint32_t *)(void *)((char *)__frame + 0x60);
-    uint32_t *const __p_64 = (uint32_t *)(void *)((char *)__frame + 0x64);
-    uint32_t *const __p_68 = (uint32_t *)(void *)((char *)__frame + 0x68);
-    uint32_t *const __p_6c = (uint32_t *)(void *)((char *)__frame + 0x6c);
-    uint32_t *const __p_70 = (uint32_t *)(void *)((char *)__frame + 0x70);
-    uint32_t *const __p_74 = (uint32_t *)(void *)((char *)__frame + 0x74);
-    uint32_t *a3 = 0;
-    uint32_t at = 0;
-    uint32_t ra = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t t0 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    uintptr_t sd = a0, arg = a2;
+    uint32_t cmd = a1;
+    uintptr_t sensor;
 
-    v0 = 4261412864;
-    v0 = a1 + (uintptr_t)v0;
-    v1 = v0 < 28;
-
-    (*__p_60) = s2;
-    (*__p_5c) = s1;
-    (*__p_74) = ra;
-    (*__p_70) = s6;
-    (*__p_6c) = s5;
-    (*__p_68) = s4;
-    (*__p_64) = s3;
-    (*__p_58) = s0;
-    s2 = a0;
-
-    s1 = a2;
-    if (v1 == 0) { goto subdev_sensor_ops_ioctl0x944; }
-
-    v1 = (int32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t)v0 << 2;
-    v1 = v1 + 432;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t *)&subdev_sensor_ops_enum_input;
-    a1 = a2;
-
-subdev_sensor_ops_ioctl0x64:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_sensor_ops_enum_input)(a0, (uintptr_t)a1); /* jalr target resolved by relocation; #193: second argument (a1 = a2) was dropped (OEM 0x181d0 case 0x2000002: enum_input(param_1, param_3)) */
-
-    s0 = v0;
-
-subdev_sensor_ops_ioctl0x70:
-    v0 = -515;
-
-subdev_sensor_ops_ioctl0x74:
-    if (s0 == v0) { goto subdev_sensor_ops_ioctl0xc4; }
-
-    goto subdev_sensor_ops_ioctl0x1b0;
-
-    s0 = -22;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x1ac; }
-
-    if (a2 == 0) { goto subdev_sensor_ops_ioctl0x1b0; }
-
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = a0 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)s2 + 4);
-
-    v0 = -1;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        a0 = v1 < -4095;
-
-        if (a0 == 0) { goto subdev_sensor_ops_ioctl0xc0; }
-
-        v0 = *(uint32_t *)((char *)v1 + 280);
-
+    switch (cmd) {
+    case 0x2000000:
+        return t40_vin_register_sensor(sd, arg);
+    case 0x2000001:
+        return t40_vin_release_sensor(sd, arg);
+    case 0x2000002:
+        return t40_vin_ret(subdev_sensor_ops_enum_input((void *)sd, (int32_t *)arg));
+    case 0x2000003:   /* G_INPUT: arg[1] = vin -> sensor index (+280) or -1 */
+        if (sd == 0 || arg == 0)
+            return -22;
+        sensor = T40_VIN_ACTIVE(sd, T40_VIN_W(arg, 4));
+        T40_VIN_W(arg, 4) = (sensor != 0 && !T40_IS_ERR(sensor)) ? T40_VIN_W(sensor, 280) : 0xffffffffU;
+        return 0;
+    case 0x2000004:
+        return t40_vin_ret(subdev_sensor_ops_set_input((void *)sd, (int32_t *)arg));
+    case 0x200000c:
+        return t40_vin_to_sensor(sd, T40_VIN_W(arg, 4), arg, -1, 0x200000c, t40_1146_206, 703);
+    case 0x2000011:   /* dbg s_register: arg + 32 = sensor id */
+        return t40_vin_to_sensor(sd, T40_VIN_W(arg, 32), arg, 28, 0, t40_1146_204, 464);
+    case 0x2000012:   /* dbg g_register */
+        return t40_vin_to_sensor(sd, T40_VIN_W(arg, 32), arg, 16, 0, t40_1146_205, 448);
+    case 0x2000013:
+        return t40_vin_to_sensor(sd, T40_VIN_W(arg, 4), arg, -1, 0x2000013, t40_1146_206, 694);
+    case 0x2000017:   /* keep the 24-byte block at sd + 328 */
+        memcpy((void *)(sd + 328), (void *)arg, 24);
+        return 0;
+    case 0x2000018:
+    case 0x2000019:
+        return 0;
+    case 0x200001b:
+        return t40_vin_frame_sync_start(sd, arg);
+    default:          /* every other event goes to the active sensor of vin arg[0] */
+        return t40_vin_to_sensor(sd, T40_VIN_W(arg, 0), arg, -1, cmd, t40_1146_206, 721);
     }
-subdev_sensor_ops_ioctl0xc0:
-    *(uint32_t *)((char *)s1 + 4) = v0;
-
-subdev_sensor_ops_ioctl0xc4:
-    s0 = 0;
-
-subdev_sensor_ops_ioctl0xc8:
-    goto subdev_sensor_ops_ioctl0x1b0;
-
-    v0 = 0;
-    a1 = a2;
-
-    v0 = v0 + 26436;
-    goto subdev_sensor_ops_ioctl0x64;
-
-    s0 = -22;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x1ac; }
-
-    (*__p_54) = 0;
-    if (a2 == 0) { goto subdev_sensor_ops_ioctl0x1ac; }
-
-    a0 = *(uint16_t *)((char *)a2 + 84);
-    v1 = 1;
-    v0 = a0 + 78;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s2 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    a1 = (uint32_t *)&LC27;
-    if (LIFT_LIKELY(v0 == v1)) {
-
-        (*__p_1c) = v0;
-        (*__p_14) = 84;
-        (*__p_18) = a0;
-        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_36, t40_1146_37, 84, t40_1146_37, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
-
-        s0 = -1;
-        goto subdev_sensor_ops_ioctl0x1ac;
-
-    }
-    v0 = *(uint32_t *)((char *)a2 + 32);
-
-    int _bc_v0_28 = v0 != v1;
-    v1 = 2;
-    if (_bc_v0_28) { goto subdev_sensor_ops_ioctl0x2b0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_get_adapter)(*(uint32_t *)((char *)(a2) + 60));
-
-    s4 = (uintptr_t *)&isp_printf;
-    s6 = v0;
-    s3 = (uint32_t *)&__param_str_isp_dual_buf;
-
-    s4 = (uintptr_t *)&isp_printf;
-    if (v0 != 0) { goto subdev_sensor_ops_ioctl0x1d8; }
-
-    v0 = *(uint32_t *)((char *)s1 + 60);
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_11;  /* #1138: stock __func__ (.rodata+1028) */
-    a1 = (uint32_t *)t40_1138_10;  /* #1138: stock format (was LC28) */
-    (*__p_18) = v0;
-    v0 = 95;
-    (*__p_14) = v0;
-    (*__p_10) = a2;
-    a3 = 95;
-
-subdev_sensor_ops_ioctl0x1a0:
-    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14), (uintptr_t)(*__p_18));
-
-    s0 = -22;
-
-subdev_sensor_ops_ioctl0x1ac:
-    return (int64_t)v0;
-
-subdev_sensor_ops_ioctl0x1b0:
-    v0 = s0;
-
-    return (int64_t)v0;
-
-subdev_sensor_ops_ioctl0x1d8:
-    s0 = (uintptr_t *)__p_28;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_28, 0, 44);
-
-    s5 = s1 + 36;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)(s1 + 36), 20);
-
-    (*__p_1c) = *(uint32_t *)((char *)(s1) + 56);
-    (*__p_3e) = *(uint32_t *)((char *)(s1) + 56);
-    (*__p_20) = *(uint32_t *)((char *)(s1) + 60);
-    (*__p_14) = 20;
-    (*__p_10) = *(uint16_t *)((char *)(s1) + 84);
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC29))); isp_printf(0, t40_1146_38, t40_1146_37, 101, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14), (uintptr_t)s0, (uintptr_t)(*__p_1c), (uintptr_t)(*__p_20)); });
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_i2c_new_subdev_board)(s6, s0, 0);
-
-    s0 = v0;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = v0 < -4095;
-
-        if (v0 != 0) { goto subdev_sensor_ops_ioctl0x2e4; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(s6);
-
-    v0 = 106;
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_11;  /* #1138: stock __func__ (.rodata+1028) */
-    a1 = (uint32_t *)t40_1138_12;  /* #1138: stock format (was LC30) */
-
-    (*__p_18) = s5;
-    (*__p_14) = v0;
-    (*__p_10) = a2;
-    a3 = 106;
-
-    a1 = (uint32_t *)t40_1138_12;  /* #1138: stock format (was LC30) */
-    goto subdev_sensor_ops_ioctl0x1a0;
-
-subdev_sensor_ops_ioctl0x2b0:
-    s0 = 0;
-    if (v0 == v1) { goto subdev_sensor_ops_ioctl0x2e4; }
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a3 = 112;
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_11;  /* #1138: stock __func__ (.rodata+1028) */
-
-subdev_sensor_ops_ioctl0x2c4:
-    a1 = (uint32_t *)t40_1138_13;  /* #1138: stock format (was LC31) */
-
-subdev_sensor_ops_ioctl0x2cc:
-    v0 = (uintptr_t *)(uintptr_t)isp_printf(1, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
-
-    s0 = -22;
-    goto subdev_sensor_ops_ioctl0x1ac;
-
-subdev_sensor_ops_ioctl0x2e4:
-    s3 = *(uint32_t *)((char *)(s0) + 272);
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s3 + 296), (void *)(uintptr_t)s1, 100);
-
-    *(uint32_t *)((char *)s3 + 776) = v0;
-    if (s0 != 0) { goto subdev_sensor_ops_ioctl0x360; }
-
-subdev_sensor_ops_ioctl0x30c:
-    v1 = *(uint32_t *)((char *)s1 + 32);
-    v0 = 1;
-
-    int _bc_v1_57 = v1 != v0;
-    v0 = (uintptr_t *)&tx_isp_subdev_deinit;
-    if (LIFT_LIKELY(!_bc_v1_57)) {
-
-        s1 = *(uint32_t *)((char *)s0 + 268);
-        a0 = *(uint32_t *)((char *)s1 + 24);
-
-        v0 = (uintptr_t *)&private_i2c_put_adapter;
-        if (LIFT_LIKELY(a0 != 0)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(s1);
-
-        v0 = (uintptr_t *)&tx_isp_subdev_deinit;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_subdev_deinit)(s0);
-
-    s0 = -22;
-    goto subdev_sensor_ops_ioctl0x1ac;
-
-subdev_sensor_ops_ioctl0x360:
-    v0 = *(uint32_t *)((char *)s0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0x30c; }
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    a1 = s0 + 180;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0x30c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)((uintptr_t)s0, (uintptr_t)s0 + 180); /* #jalr-batch3: OEM 0x37c sensor core->g_chip_ident(sd, sd+0xb4) after REGISTER_SENSOR memcpy */
-
-    s4 = s2 + 296;
-    if (v0 != 0) { goto subdev_sensor_ops_ioctl0x30c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(s4);
-
-    *(uint32_t *)((char *)s2 + 280) = (s3 + 288);
-    *(uint32_t *)((char *)s3 + 288) = (s2 + 276);
-    *(uint32_t *)((char *)s3 + 292) = (*(uint32_t *)((char *)(s2) + 280));
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 280)) + 0) = (s3 + 288);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s4);
-
-    v0 = *(uint32_t *)((char *)s2 + 124);
-    v1 = 1;
-    *(uint32_t *)((char *)s0 + 124) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 84);
-
-    if (v0 == v1) { goto subdev_sensor_ops_ioctl0x448; }
-
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0x440; }
-
-    v1 = 2;
-
-    int _bc_v0_77 = v0 == v1;
-    v0 = 3;
-    if (_bc_v0_77) { goto subdev_sensor_ops_ioctl0x44c; }
-
-subdev_sensor_ops_ioctl0x3f4:
-    v0 = *(uint32_t *)((char *)s2 + 128);
-
-    a1 = 16777216;
-    if (v0 != 0) { goto subdev_sensor_ops_ioctl0x454; }
-
-    v0 = (*__p_54);
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-
-subdev_sensor_ops_ioctl0x408:
-    (*__p_18) = v0;
-    (*__p_14) = 161;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC32))); isp_printf(2, t40_1146_39, t40_1146_37, 161, t40_1146_37, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
-    s0 = -1;
-    goto subdev_sensor_ops_ioctl0x1ac;
-
-subdev_sensor_ops_ioctl0x440:
-    (*__p_54) = v1;
-    goto subdev_sensor_ops_ioctl0x3f4;
-
-subdev_sensor_ops_ioctl0x448:
-    v0 = 2;
-
-subdev_sensor_ops_ioctl0x44c:
-    (*__p_54) = v0;
-    goto subdev_sensor_ops_ioctl0x3f4;
-
-subdev_sensor_ops_ioctl0x454:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s2, a1 + 2, (uintptr_t)__p_54); /* #jalr-batch3: OEM 0x45c s2->notify(s2, 0x1000002, &sensor_type) after REGISTER_SENSOR */
-
-    int _bc_v0_87 = v0 == 0;
-    v0 = (*__p_54);
-    if (_bc_v0_87) { goto subdev_sensor_ops_ioctl0xc4; }
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    goto subdev_sensor_ops_ioctl0x408;
-
-    s0 = -22;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x1ac; }
-
-    if (a2 == 0) { goto subdev_sensor_ops_ioctl0x1b0; }
-
-    v0 = *(uint16_t *)((char *)a2 + 84);
-    v0 = (uintptr_t *)((char *)v0 + 78);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = a0 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 1;
-
-    s3 = a0 + 296;
-    if (LIFT_LIKELY(v1 == v0)) {
-
-        (*__p_14) = 179;
-        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC24))); isp_printf(2, t40_1146_40, t40_1146_41, 179, t40_1146_41, (uintptr_t)(*__p_14)); });
-
-        s0 = -1;
-        goto subdev_sensor_ops_ioctl0x1ac;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(s3);
-
-    s0 = *(uint32_t *)((char *)s2 + 276);
-    a0 = s2 + 276;
-    s0 = s0 - 288;
-
-subdev_sensor_ops_ioctl0x4f8:
-    v0 = s0 + 288;
-
-    int _bc_v0_98 = v0 == a0;
-    v0 = s0 + 296;
-    if (_bc_v0_98) { goto subdev_sensor_ops_ioctl0x53c; }
-
-    v1 = s1;
-
-    a1 = *(uint8_t *)((char *)v0 + 0);
-
-subdev_sensor_ops_ioctl0x50c:
-    at = *(uint8_t *)((char *)v1 + 0);
-    v0 = v0 + 1;
-
-    v1 = v1 + 1;
-    if (LIFT_LIKELY(at == a1)) {
-
-        int _bc_a1_103 = a1 != 0;
-        a1 = *(uint8_t *)((char *)(v0) + 0);
-        if (_bc_a1_103) { goto subdev_sensor_ops_ioctl0x50c; }
-
-        a1 = at;
-
-    }
-    a1 = a1 - at;
-
-    if (a1 != 0) { goto subdev_sensor_ops_ioctl0x558; }
-
-    if (s0 != 0) { goto subdev_sensor_ops_ioctl0x564; }
-
-subdev_sensor_ops_ioctl0x53c:
-    v0 = (uintptr_t *)&private_mutex_unlock;
-    a0 = s3;
-
-subdev_sensor_ops_ioctl0x548:
-    s0 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(a0);
-
-    goto subdev_sensor_ops_ioctl0x1b0;
-
-subdev_sensor_ops_ioctl0x558:
-    s0 = *(uint32_t *)((char *)s0 + 288);
-
-    s0 = s0 - 288;
-    goto subdev_sensor_ops_ioctl0x4f8;
-
-subdev_sensor_ops_ioctl0x564:
-    v0 = *(uint16_t *)((char *)s1 + 84);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = (uintptr_t)s2 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)s2 + 4);
-    v0 = (uintptr_t *)&private_mutex_unlock;
-
-    v0 = (uintptr_t *)&private_mutex_unlock;
-    if (LIFT_LIKELY(s0 == v1)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s3);
-
-        a2 = (uint32_t *)&__param_str_isp_dual_buf;
-        a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
-        a3 = 198;
-        a2 = (__typeof__(a2))(uintptr_t)t40_1138_15;  /* #1138: stock __func__ (.rodata+992) */
-
-        a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
-        goto subdev_sensor_ops_ioctl0x2cc;
-
-    }
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 288)) + 4) = (*(uint32_t *)((char *)(s0) + 292));
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 292)) + 0) = (*(uint32_t *)((char *)(s0) + 288));
-    *(uint32_t *)((char *)s0 + 288) = 256;
-    *(uint32_t *)((char *)s0 + 292) = 512;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s3);
-
-    v0 = *(uint32_t *)((char *)s0 + 328);
-    v1 = 1;
-
-    int _bc_v0_120 = v0 != v1;
-    v1 = 2;
-    if (LIFT_LIKELY(!_bc_v0_120)) {
-
-        s0 = *(uint32_t *)((char *)s0 + 268);
-        a0 = *(uint32_t *)((char *)s0 + 24);
-
-        if (LIFT_LIKELY(a0 != 0)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
-
-        }
-        v0 = 0;
-        a0 = s0;
-
-        goto subdev_sensor_ops_ioctl0x548;
-
-    }
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 == v1) { goto subdev_sensor_ops_ioctl0xc4; }
-
-    a3 = 214;
-
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_15;  /* #1138: stock __func__ (.rodata+992) */
-    goto subdev_sensor_ops_ioctl0x2c4;
-
-    v0 = *(uint32_t *)((char *)a2 + 32);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s2 + 4);
-
-    a3 = 464;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x668; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    s0 = 0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    v0 = *(uint32_t *)((char *)v0 + 28);
-
-subdev_sensor_ops_ioctl0x650:
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(a0, s1); /* #jalr-batch3: OEM 0x658 sensor core op (+0x1c s_register / +0x10 g_register)(sd, arg): 0x2000011/12 */
-
-    s0 = v0;
-    goto subdev_sensor_ops_ioctl0x70;
-
-subdev_sensor_ops_ioctl0x668:
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a2 = (uintptr_t)t40_1146_204;
-
-subdev_sensor_ops_ioctl0x670:
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0))); isp_printf(1, t40_1146_28, (const char *)a2, (uintptr_t)a3); });
-
-    s0 = -1;
-    goto subdev_sensor_ops_ioctl0x1ac;
-
-    v0 = *(uint32_t *)((char *)a2 + 32);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s2 + 4);
-
-    a3 = 448;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = *(uint32_t *)((char *)a0 + 252);
-        v0 = *(uint32_t *)((char *)v0 + 0);
-
-        s0 = 0;
-        if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-        v0 = *(uint32_t *)((char *)(v0) + 16);
-        goto subdev_sensor_ops_ioctl0x650;
-
-    }
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-
-    __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf))); a2 = (uintptr_t)t40_1146_205;
-    goto subdev_sensor_ops_ioctl0x670;
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(a0 + 328), (void *)(uintptr_t)s1, 24);
-
-    s0 = 0;
-    goto subdev_sensor_ops_ioctl0xc8;
-
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s2 + 4);
-
-    a3 = 694;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x73c; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    s0 = 0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    a1 = 33554432;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    a1 = a1 + 19;
-
-subdev_sensor_ops_ioctl0x72c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, a1, a2); /* #jalr-batch3: OEM 0x72c sensor ops ioctl(sd, 0x2000013, arg) */
-
-    s0 = v0;
-    goto subdev_sensor_ops_ioctl0x70;
-
-subdev_sensor_ops_ioctl0x73c:
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-
-    __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf))); a2 = (uintptr_t)t40_1146_206;
-    goto subdev_sensor_ops_ioctl0x670;
-
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s2 + 4);
-
-    a3 = 703;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x73c; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    s0 = 0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    a1 = 33554432;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    a1 = a1 + 12;
-    goto subdev_sensor_ops_ioctl0x72c;
-
-    v1 = *(uint32_t *)((char *)a2 + 0);
-    (*__p_28) = 0;
-    (*__p_2a) = 0;
-    v0 = v1 + 70;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = a0 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = *(uint32_t *)((char *)v0 + 772);
-    a0 = *(uint32_t *)((char *)v0 + 316);
-    v0 = 1;
-
-    v1 = v1 + 1;
-    if (a0 != v0) { goto subdev_sensor_ops_ioctl0xc4; }
-
-    v0 = *(uint32_t *)((char *)s2 + 328);
-
-    int _bc_v1_170 = v1 != v0;
-    v1 = s2 + 284;
-    if (_bc_v1_170) { goto subdev_sensor_ops_ioctl0xc4; }
-
-    a0 = (uint32_t *)__p_28;
-    a3 = s2 + 296;
-    v0 = 0;
-    a2 = 1;
-
-subdev_sensor_ops_ioctl0x7d4:
-    a1 = *(uint32_t *)((char *)v1 + 0);
-
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        t0 = *(uint32_t *)((char *)a1 + 812);
-
-        if (t0 == 0) { goto subdev_sensor_ops_ioctl0x878; }
-
-        a1 = *(uint32_t *)((char *)a1 + 772);
-        a1 = *(uint32_t *)((char *)a1 + 316);
-
-        if (a1 != a2) { goto subdev_sensor_ops_ioctl0x878; }
-
-        v0 = v0 + 1;
-        v0 = (uintptr_t)v0 & 255;
-
-        *(uint8_t *)((char *)a0 + 0) = a2;
-
-    }
-subdev_sensor_ops_ioctl0x808:
-    v1 = v1 + 4;
-
-    a0 = a0 + 1;
-    if (a3 != v1) { goto subdev_sensor_ops_ioctl0x7d4; }
-
-    v1 = v0 < 2;
-
-    int _bc_v1_183 = v1 != 0;
-    v1 = 1;
-    if (_bc_v1_183) { goto subdev_sensor_ops_ioctl0x880; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_jzgpio_set_func)(0, 17, 1572864);
-
-    s0 = v0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0x70; }
-
-    (*__p_14) = 501;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC34))); isp_printf(2, t40_1146_42, t40_1146_43, 501, t40_1146_43, (uintptr_t)(*__p_14)); });
-
-    v0 = -515;
-    goto subdev_sensor_ops_ioctl0x74;
-
-subdev_sensor_ops_ioctl0x878:
-    *(uint8_t *)((char *)a0 + 0) = 0;
-    goto subdev_sensor_ops_ioctl0x808;
-
-subdev_sensor_ops_ioctl0x880:
-    s0 = 0;
-    if (v0 != v1) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    v1 = (*__p_28);
-    v0 = (uintptr_t *)&isp_printf;
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-
-    a2 = (uintptr_t)&__param_str_isp_dual_buf + 544;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        (*__p_14) = 506;
-        (*__p_10) = a2;
-        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC35))); isp_printf(2, t40_1146_44, t40_1146_43, 506, t40_1146_43, (uintptr_t)(*__p_14)); });
-
-        s0 = 0;
-        goto subdev_sensor_ops_ioctl0xc8;
-
-    }
-    v1 = *(uint32_t *)((char *)s2 + 284);
-    a0 = (*__p_29);
-    v1 = *(uint32_t *)((char *)v1 + 772);
-
-    v1 = *(uint32_t *)((char *)(v1) + 0);
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        (*__p_18) = v1;
-        (*__p_14) = 509;
-        (*__p_10) = a2;
-        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC36))); isp_printf(2, t40_1146_45, t40_1146_43, 509, t40_1146_43, 509, (uintptr_t)(*__p_18)); });
-
-        s0 = 0;
-        goto subdev_sensor_ops_ioctl0xc8;
-
-    }
-    (*__p_18) = v1;
-    (*__p_1c) = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 288)) + 772)) + 0);
-    (*__p_14) = 512;
-    (*__p_10) = a2;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC37))); isp_printf(2, t40_1146_46, t40_1146_43, 512, t40_1146_43, 512, (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
-
-    s0 = 0;
-    goto subdev_sensor_ops_ioctl0xc8;
-
-subdev_sensor_ops_ioctl0x944:
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    v0 = (uintptr_t *)((char *)v0 + 70);
-    v0 = (uintptr_t)v0 << 2;
-    s2 = (uintptr_t)s2 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)s2 + 4);
-
-    a3 = 721;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x73c; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    s0 = 0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    a2 = s1;
-    if (v0 != 0) { goto subdev_sensor_ops_ioctl0x72c; }
-
-    goto subdev_sensor_ops_ioctl0x1b0;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
 /*
