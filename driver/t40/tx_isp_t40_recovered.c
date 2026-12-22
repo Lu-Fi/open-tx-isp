@@ -35773,84 +35773,47 @@ int tx_isp_csi_probe(struct platform_device *pdev)
  * t40_dump_isp_csi_open() below. */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000083a8 origin=model_output original=isp_csi_show */
 #line 40504
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000084dc origin=fragment_seed original=csi_core_ops_init */
+/* OEM csi_core_ops_init (b311092b 0x856c, openimp #539): core init / deinit of one CSI input (req[1] = input
+ * index, state word at sd + 564 + 4 * index).  req[0] != 0: state 3.  req[0] == 0 with an open count (sd+636):
+ * clear the words +8 / +12 / +16 of the CSI register block (sd+232; with two interfaces, sd+640 == 2, also of
+ * the second block sd+236), state 2, count down.  All under the lock at sd+592. */
 int64_t csi_core_ops_init(uintptr_t sd, uintptr_t req)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t v0 = 0;
-    uint32_t *v1 = 0;
-    v0 = sd < -4095;
-    s0 = sd;
-    if (sd != 0 && v0 != 0) { goto csi_core_ops_init0x68; }	/* valid csi subdev pointer */
-    local_10 = 0;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_13, t40_1146_47, 408); });
-    v0 = -22;
-csi_core_ops_init0x50:
-    return (int64_t)v0;
-csi_core_ops_init0x68:
-    s2 = sd + 592;
-    s1 = req;
-    local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(sd + 592, &local_10);
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    if (v0 == 0) { goto csi_core_ops_init0xc8; }
-    v0 = *(uint32_t *)((char *)s1 + 4);
-    v0 = v0 + 140;
-    v0 = (uintptr_t)v0 << 2;
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-    v0 = 3;
-    *(uint32_t *)((char *)s0 + 4) = v0;
-csi_core_ops_init0xac:
-    req = local_10;
-csi_core_ops_init0xb0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s2, local_10);
-    v0 = 0;
-    goto csi_core_ops_init0x50;
-csi_core_ops_init0xc8:
-    v0 = *(uint32_t *)((char *)s0 + 636);
-    req = local_10;
-    if (v0 == 0) { goto csi_core_ops_init0xb0; }
-    v0 = *(uint32_t *)((char *)s0 + 640);
-    v1 = 1;
-    int _bc_v0_17 = v0 != v1;
-    v1 = 2;
-    if (_bc_v0_17) { goto csi_core_ops_init0x124; }
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 12) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-csi_core_ops_init0xf8:
-    *(uint32_t *)((char *)v0 + 16) = 0;
-csi_core_ops_init0xfc:
-    v0 = *(uint32_t *)((char *)s1 + 4);
-    v1 = 2;
-    v0 = v0 + 140;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s0 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 636);
-    v0 = v0 - 1;
-    *(uint32_t *)((char *)s0 + 636) = v0;
-    goto csi_core_ops_init0xac;
-csi_core_ops_init0x124:
-    if (v0 != v1) { goto csi_core_ops_init0xfc; }
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 236);
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 12) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 236);
-    *(uint32_t *)((char *)v0 + 12) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 16) = 0;
-    v0 = *(uint32_t *)((char *)(s0) + 236);
-    goto csi_core_ops_init0xf8;
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    const uint32_t *r = (const uint32_t *)req;
+    uint8_t *csi = (uint8_t *)sd;
+    uint32_t *state, *count, *regs0, *regs1;
+    uint32_t flags = 0, ifaces;
+
+    if (sd == 0 || sd >= (uintptr_t)-4095) {
+        ({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_13, t40_1146_47, 408); });
+        return (int64_t)(uint32_t)-22;
+    }
+    __private_spin_lock_irqsave(sd + 592, (uintptr_t)&flags);
+    state = (uint32_t *)(void *)(csi + 564);
+    count = (uint32_t *)(void *)(csi + 636);
+    if (r[0] != 0) {
+        state[r[1]] = 3;
+    } else if (*count != 0) {
+        ifaces = *(uint32_t *)(void *)(csi + 640);
+        regs0 = *(uint32_t **)(void *)(csi + 232);
+        regs1 = *(uint32_t **)(void *)(csi + 236);
+        if (ifaces == 1) {
+            regs0[2] = 0;
+            regs0[3] = 0;
+            regs0[4] = 0;
+        } else if (ifaces == 2) {
+            regs0[2] = 0;
+            regs1[2] = 0;
+            regs0[3] = 0;
+            regs1[3] = 0;
+            regs0[4] = 0;
+            regs1[4] = 0;
+        }
+        state[r[1]] = 2;
+        *count = *count - 1;
+    }
+    private_spin_unlock_irqrestore(sd + 592, flags);
+    return 0;
 }
 /* OEM csi_sensor_ops_sync_sensor_attr */
 /* T40-ZEROBASE (#161): hand translation of OEM csi_sensor_ops_sync_sensor_attr (tx-isp-t40.ko 0x19058).  The lift
@@ -49872,226 +49835,77 @@ int32_t tiziano_sync_sensor_attr(uintptr_t attr_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002026c origin=fragment_seed original=tisp_hardware_reg_refresh */
-int32_t tisp_hardware_reg_refresh(uintptr_t a0)
+/* OEM tisp_hardware_reg_refresh (b311092b 0x1f64c, openimp #539): LUT handshake at frame done.  Per bank (TOP
+ * word: register 0x40 for bank 0, 0x44 for bank 1) the pending LSC / gamma / CLM table is written unless
+ * the block is bypassed in TOP (bit 1 / 10 / 16); the pending flag is cleared either way.  Then every
+ * module reports its pending write count into its flag slot again (the six slots are element 0 / 1 of the
+ * three vendor flag arrays), and *pending and the return value are 1 while any slot is non-zero.
+ * The isr_wlut_trace counters are ours (bring-up). */
+int32_t tisp_hardware_reg_refresh(uintptr_t pending)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s7 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t *const lsc[2] = { &lsc_wlut_flag, &lsc_wlut_flag_b1 };
+    uintptr_t *const gamma[2] = { &gamma_wlut_flag, &gamma_wlut_flag_b1 };
+    uintptr_t *const clm[2] = { &clm_wlut_flag, &clm_wlut_flag_b1 };
+    uint32_t bank, top, any;
 
-    s4 = a0;
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[0] = regtrace_wlut_trace_regs[0] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(64);
-
-    s2 = (uintptr_t *)&lsc_wlut_flag;
-    s3 = v0;
-
-    v0 = *(uint32_t *)((char *)((char *)&lsc_wlut_flag));
-
-    s1 = (uintptr_t *)&gamma_wlut_flag;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t)s3 & 2;
-
-        int _bc_v0_6 = v0 != 0;
-        v0 = (uintptr_t *)&tisp_lsc_real_write_lut;
-        if (LIFT_LIKELY(!_bc_v0_6)) {
-
-            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[32] = regtrace_wlut_trace_regs[32] + 1; }
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(0);
-
+    if (regtrace_isr_wlut_trace)
+        regtrace_wlut_trace_regs[0]++;
+    for (bank = 0; bank < 2; bank++) {
+        top = (uint32_t)system_reg_read(64 + 4 * bank);
+        if (*lsc[bank] != 0) {
+            if (!(top & 2)) {
+                if (regtrace_isr_wlut_trace) {
+                    regtrace_wlut_trace_regs[3]++;
+                    regtrace_wlut_trace_regs[32 + 3 * bank]++;
+                }
+                tisp_lsc_real_write_lut(bank);
+            }
+            *lsc[bank] = 0;
         }
-        *(uint32_t *)((char *)((char *)&lsc_wlut_flag)) = 0;
-        s1 = (uintptr_t *)&gamma_wlut_flag;
-
-    }
-    v0 = *(uint32_t *)((char *)((char *)&gamma_wlut_flag));
-
-    s0 = (uintptr_t *)&clm_wlut_flag;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t)s3 & 1024;
-
-        int _bc_v0_12 = v0 != 0;
-        v0 = (uintptr_t *)&tisp_gamma_real_write_lut;
-        if (LIFT_LIKELY(!_bc_v0_12)) {
-
-            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[33] = regtrace_wlut_trace_regs[33] + 1; }
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_real_write_lut)(0);
-
+        if (*gamma[bank] != 0) {
+            if (!(top & 1024)) {
+                if (regtrace_isr_wlut_trace) {
+                    regtrace_wlut_trace_regs[3]++;
+                    regtrace_wlut_trace_regs[33 + 3 * bank]++;
+                }
+                tisp_gamma_real_write_lut(bank);
+            }
+            *gamma[bank] = 0;
         }
-        *(uint32_t *)((char *)((char *)&gamma_wlut_flag)) = 0;
-        s0 = (uintptr_t *)&clm_wlut_flag;
-
-    }
-    v0 = *(uint32_t *)((char *)((char *)&clm_wlut_flag));
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)&tisp_clm_real_write_lut;
-        /* OEM 0x1f6f0 `ext s3,s3,0x10,0x1` (: bit 16 = CLM TOP), not the full
-           word.  lsc uses `andi 0x2` (0x1f69c) and gamma `andi 0x400` (0x1f6c8);
-           those two already matched. */
-        if (LIFT_LIKELY(!(((uintptr_t)s3 & 0x10000) != 0))) {
-
-            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[34] = regtrace_wlut_trace_regs[34] + 1; }
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_real_write_lut)(0);
-
+        if (*clm[bank] != 0) {
+            if (!(top & 0x10000)) {
+                if (regtrace_isr_wlut_trace) {
+                    regtrace_wlut_trace_regs[3]++;
+                    regtrace_wlut_trace_regs[34 + 3 * bank]++;
+                }
+                tisp_clm_real_write_lut(bank);
+            }
+            *clm[bank] = 0;
         }
-        *(uint32_t *)((char *)((char *)&clm_wlut_flag)) = 0;
-
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(68);
+    for (bank = 0; bank < 2; bank++)
+        ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_get_wlut_times)(bank, (uintptr_t)lsc[bank]);
+    for (bank = 0; bank < 2; bank++)
+        ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_get_wlut_times)(bank, (uintptr_t)gamma[bank]);
+    for (bank = 0; bank < 2; bank++)
+        ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_clm_get_wlut_times)(bank, (uintptr_t)clm[bank]);
 
-    /* OEM 0x1f714 `addiu s6,s2,6700` + 0x1f71c `lw v0,4(s6)` ->
-       lsc_wlut_flag_b1 (.bss+6704), the slot the getter is called with
-       at 0x1f7b0 for a0 = 1.  Was &isp_memopt + 6748 uintptr_t (then +4
-       bytes) = isp_memopt + 26996, an unrelated global. */
-    s6 = (uintptr_t)((char *)&lsc_wlut_flag_b1);
-    s3 = v0;
-
-    v0 = *(uint32_t *)((char *)s6);
-
-    /* OEM 0x1f724 `addiu s5,s1,6692` is the DELAY SLOT of the 0x1f720
-       `beqz v0,1f748`, so it runs on both outcomes; the OEM then reads
-       `4(s5)` = gamma_wlut_flag_b1.  We name the bank-1 slot as its own
-       symbol, so it must be materialised here, BEFORE the zero branch:
-       assigning it only on the LSC1 fall-through (OEM 0x1f744) left the
-       bank-0 object in s5 whenever the LSC1 snapshot was zero, which also
-       corrupted the returned aggregate (fragment 50). */
-    s5 = (uintptr_t)((char *)&gamma_wlut_flag_b1);
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t)s3 & 2;
-
-        int _bc_v0_25 = v0 != 0;
-        v0 = (uintptr_t *)&tisp_lsc_real_write_lut;
-        if (LIFT_LIKELY(!_bc_v0_25)) {
-
-            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[35] = regtrace_wlut_trace_regs[35] + 1; }
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(1);
-
+    any = *lsc[0] != 0 || *lsc[1] != 0 || *gamma[0] != 0 || *gamma[1] != 0 || *clm[0] != 0 || *clm[1] != 0;
+    *(uint32_t *)pending = any;
+    if (regtrace_isr_wlut_trace) {
+        regtrace_wlut_trace_regs[5] = any;
+        if (any) {
+            regtrace_wlut_trace_regs[4]++;
+            regtrace_wlut_trace_regs[38]++;
+        } else {
+            regtrace_wlut_trace_regs[39]++;
         }
-        *(uint32_t *)((char *)s6) = 0;
-        /* OEM 0x1f724 `addiu s5,s1,6692` + 0x1f748 `lw v0,4(s5)` ->
-           gamma_wlut_flag_b1 (.bss+6696), the a0 = 1 slot of 0x1f7d4. */
-        s5 = (uintptr_t)((char *)&gamma_wlut_flag_b1);
-
+        regtrace_wlut_trace_regs[30] = *(uint32_t *)pending;
+        if (*(uint32_t *)pending != 0)
+            regtrace_wlut_trace_regs[31]++;
     }
-    v0 = *(uint32_t *)((char *)s5);
-
-    /* OEM 0x1f750 `addiu s7,s0,6684` is the DELAY SLOT of the 0x1f74c
-       `beqz v0,1f774` (gamma1 == 0 path); the OEM reads `4(s7)` =
-       clm_wlut_flag_b1.  Same MUST-FIX as s5 above (OEM 0x1f770 repeats
-       the assignment on the fall-through path). */
-    s7 = (uintptr_t)((char *)&clm_wlut_flag_b1);
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t)s3 & 1024;
-
-        int _bc_v0_31 = v0 != 0;
-        v0 = (uintptr_t *)&tisp_gamma_real_write_lut;
-        if (LIFT_LIKELY(!_bc_v0_31)) {
-
-            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[36] = regtrace_wlut_trace_regs[36] + 1; }
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_real_write_lut)(1);
-
-        }
-        *(uint32_t *)((char *)s5) = 0;
-        /* OEM 0x1f750 `addiu s7,s0,6684` + `lw v0,4(s7)` ->
-           clm_wlut_flag_b1 (.bss+6688), the a0 = 1 slot of 0x1f7f8. */
-        s7 = (uintptr_t)((char *)&clm_wlut_flag_b1);
-
-    }
-    v0 = *(uint32_t *)((char *)s7);
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)&tisp_clm_real_write_lut;
-        /* OEM 0x1f77c `ext s3,s3,0x10,0x1` (bank-1 CLM TOP), as above. */
-        if (LIFT_LIKELY(!(((uintptr_t)s3 & 0x10000) != 0))) {
-
-            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[37] = regtrace_wlut_trace_regs[37] + 1; }
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_real_write_lut)(1);
-
-        }
-        *(uint32_t *)((char *)s7) = 0;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_get_wlut_times)(0, (uintptr_t)&lsc_wlut_flag); /* OEM 0x1f7a0 addiu a1,s2,6700; jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_get_wlut_times)(1, (uintptr_t)&lsc_wlut_flag_b1); /* OEM 0x1f7b0 addiu a1,a1,6704; jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_get_wlut_times)(0, (uintptr_t)&gamma_wlut_flag); /* OEM 0x1f7c4 addiu a1,s1,6692; jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_get_wlut_times)(1, (uintptr_t)&gamma_wlut_flag_b1); /* OEM 0x1f7d4 addiu a1,a1,6696; jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_clm_get_wlut_times)(0, (uintptr_t)&clm_wlut_flag); /* OEM 0x1f7e4 addiu a1,s0,6684; jalr target resolved by relocation */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_clm_get_wlut_times)(1, (uintptr_t)&clm_wlut_flag_b1); /* OEM 0x1f7f8 addiu a1,a1,6688; jalr target resolved by relocation */
-
-    v1 = *(uint32_t *)((char *)((char *)&lsc_wlut_flag));
-
-    v0 = 1;
-    if (LIFT_LIKELY(v1 == 0)) {
-
-        v1 = *(uint32_t *)((char *)s6);
-
-        int _bc_v1_48 = v1 != 0;
-        v1 = *(uint32_t *)((char *)((char *)&gamma_wlut_flag));
-        if (_bc_v1_48) { goto tisp_hardware_reg_refresh0x1f4; }
-
-        if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
-
-        v1 = *(uint32_t *)((char *)s5);
-
-        int _bc_v1_51 = v1 != 0;
-        v1 = *(uint32_t *)((char *)((char *)&clm_wlut_flag));
-        if (_bc_v1_51) { goto tisp_hardware_reg_refresh0x1f4; }
-
-        if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
-
-        v0 = *(uint32_t *)((char *)s7);
-        v0 = 0 < v0;
-
-    }
-tisp_hardware_reg_refresh0x1f4:
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[5] = (uint32_t)(uintptr_t)(v0); if (v0 != 0) { regtrace_wlut_trace_regs[4] = regtrace_wlut_trace_regs[4] + 1; regtrace_wlut_trace_regs[38] = regtrace_wlut_trace_regs[38] + 1; } else { regtrace_wlut_trace_regs[39] = regtrace_wlut_trace_regs[39] + 1; } v1 = (uint32_t *)((char *)s4 + 0); regtrace_wlut_trace_regs[30] = (uint32_t)(uintptr_t)(*v1); if (*v1 != 0) { regtrace_wlut_trace_regs[31] = regtrace_wlut_trace_regs[31] + 1; } }
-    s7 = local_30;
-    s6 = local_2c;
-    s5 = local_28;
-    s4 = local_24;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-
-    /* OEM 0x1f840 `sw v0,0(s4)` writes the aggregate to *a0 and the value is left
-       in $v0, so the function RETURNS it: 1 as soon as any of the six pending
-       slots is non-zero (the first five tests load $v0 = 1), otherwise the
-       element-1 CLM flag != 0 (`sltu v0,zero,v0` at 0x1f83c).  The
-       reconstruction returned a constant 0, so the caller's __hw_ret could never
-       show a pending handshake even once the six slots were real. */
-
-    return (int32_t)(uintptr_t)v0;
+    return (int32_t)any;
 }
-
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020490 origin=model_output original=tisp_push_frame_count */
 /*
@@ -57379,17 +57193,6 @@ int64_t tisp_gib_ae_write_dgain(uint32_t s, uint32_t g0, uint32_t g1, uint32_t g
 struct t40_writer_context;
 static struct t40_writer_context *t40_writer_lsc_get(unsigned int sensor);
 static uint8_t *t40_writer_lsc_real_of(struct t40_writer_context *p);
-/* OEM tisp_lsc_real_write_lut loads its table base from the pointer statics
-   lsc_{seco,main}_real_para (.bss), which tisp_lsc_init fills with the 27656 B
-   "real" buffer (count u16 at +13828, words from +13832).  This module keeps that
-   buffer in the writer context (t40_writer_lsc_para[sensor], part[REAL]); the
-   lifted statics are never written, so reading them gave a NULL base (#337).
-   Sensor 1 -> lsc_seco_real_para, sensor 0 -> lsc_main_real_para. */
-static uintptr_t t40_lsc_real_base(unsigned int sensor)
-{
-    struct t40_writer_context *p = t40_writer_lsc_get(sensor);
-    return p ? (uintptr_t)t40_writer_lsc_real_of(p) : 0;
-}
 static int t40_writer_lsc_tool_to_awdr(struct t40_writer_context *p,
                                        unsigned int sensor);
 static int t40_writer_lsc_write_reg(struct t40_writer_context *p,
@@ -57410,127 +57213,14 @@ static int t40_writer_lsc_stop(unsigned int sensor);
 static int t40_writer_lsc_control(unsigned int sensor, unsigned int op,
                                   void *arg, uint32_t *length_out);
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000371f8 origin=fragment_seed original=tisp_lsc_real_write_lut */
+/* OEM tisp_lsc_real_write_lut (b311092b 0x372a4, openimp #539): write the pending LSC table of one bank.  Its only
+ * caller is tisp_hardware_reg_refresh, which the core ISR runs only with isr_oem_hw_refresh=1, and then the table
+ * is written by t40_writer_lsc_write (the C writer with its own state).  The lifted copy of the stock body that
+ * followed here for isr_oem_hw_refresh=0 had no caller in that mode (and took &isp_memopt + 4 * bank for the stock
+ * lsc_ram_lock, a stray .bss offset); it is removed (driver/t40/audit/removed_unreachable.tsv). */
 int32_t tisp_lsc_real_write_lut(uint32_t a0)
 {
-    if (regtrace_isr_oem_hw_refresh) {
     return t40_writer_lsc_write(a0);
-    }
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uintptr_t a1 = 0;
-    uint32_t ra = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t v0 = 0;
-
-    v0 = 1;
-
-    local_28 = s4;
-    local_20 = s2;
-    local_3c = ra;
-    local_38 = s8;
-    local_34 = s7;
-    local_30 = s6;
-    local_2c = s5;
-    local_24 = s3;
-    local_1c = s1;
-    local_18 = s0;
-    s2 = a0;
-
-    s4 = 327680;
-    if (a0 != v0) { goto tisp_lsc_real_write_lut0x114; }
-
-    s3 = s4 + 48;
-    s4 = s4 + 52;
-
-tisp_lsc_real_write_lut0x44:
-    v0 = 1;
-
-    local_10 = 0;
-    if (s2 != v0) { goto tisp_lsc_real_write_lut0x120; }
-
-    v0 = (uintptr_t *)&isp_memopt;
-    s0 = t40_lsc_real_base(1U); /* OEM lw s0,.bss+lsc_seco_real_para; see t40_lsc_real_base() */
-    if (!s0) { return -EAGAIN; }
-
-tisp_lsc_real_write_lut0x58:
-    s1 = *(uint16_t *)((char *)(s0) + 13828);
-    s5 = (uintptr_t)&isp_memopt + ((uintptr_t)s2 << 2);
-    s6 = (uintptr_t)&system_reg_write;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s5, &local_10);
-
-    s8 = (uintptr_t)s1 << 1;
-    s0 = s0 + 13832;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3, 257);
-
-    s8 = s8 + (uintptr_t)s1;
-    s7 = 0;
-
-tisp_lsc_real_write_lut0xa4:
-    a1 = s1 - 1;
-    if (s8 != s7) { goto tisp_lsc_real_write_lut0x12c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3, (uintptr_t)a1 << 16 | 258);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s5, local_10);
-
-    v0 = ((char *)&lsc_lut_write_times);
-
-    /* OEM 0x376cc/0x376d0/0x376d4: addu s2,s2,%lo(lsc_lut_write_times); sb zero,0(s2).
-       The base add was lost, leaving a store to the bare index a0 (0/1). */
-    *(uint8_t *)((char *)&lsc_lut_write_times + (uintptr_t)s2) = 0;
-    ra = local_3c;
-    s8 = local_38;
-    s7 = local_34;
-    s6 = local_30;
-    s5 = local_2c;
-    s4 = local_28;
-    s3 = local_24;
-    s2 = local_20;
-    s1 = local_1c;
-    s0 = local_18;
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_lsc_real_write_lut0x114:
-    s3 = s4 + 32;
-
-    s4 = s4 + 36;
-    goto tisp_lsc_real_write_lut0x44;
-
-tisp_lsc_real_write_lut0x120:
-    v0 = (uintptr_t *)&isp_memopt;
-
-    s0 = t40_lsc_real_base(0U); /* OEM lw s0,.bss+lsc_main_real_para; see t40_lsc_real_base() */
-    if (!s0) { return -EAGAIN; }
-    goto tisp_lsc_real_write_lut0x58;
-
-tisp_lsc_real_write_lut0x12c:
-    s7 = s7 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s4, *(uint32_t *)((char *)(s0) + 0));
-
-    s0 = s0 + 4;
-    goto tisp_lsc_real_write_lut0xa4;
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037ad8 origin=fragment_seed original=tisp_lsc_deinit */
@@ -57571,7 +57261,7 @@ tisp_lsc_real_write_lut0x12c:
  * 1:  jr   ra
  *     move v0,zero
  *
- * The LSC buffers themselves live in the writer context (t40_lsc_real_base,
+ * The LSC buffers themselves live in the writer context (t40_writer_lsc_real_of,
  * #337), so a future recoverer must restore the six frees if any other code
  * ever assigns one of those words; until then this is the exact translation
  * of the object.
