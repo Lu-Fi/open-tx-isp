@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T23 de-lift, ADR statistics unpack and kneepoint register writer readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tiziano_adr_get_data` (unpacks one ADR statistics page: 6 x 8 block
+  counts and luma sums, the 512-bin histogram packed three 21-bit counts per 64 bits) and `LD_tisp_adr_set_params`
+  (min / colour-tone / map kneepoint curves into the ADR registers 0x4390.., 0x4354.., 0x4084..) are rewritten from
+  the machine lift (386 lines) into readable C (about 75 lines). No behaviour change. Oracle-proven, not bit-exact:
+  `tools/ko_emu/oracle_t23_ld_fn.py` (new entries, `tiziano_adr_get_data` with a random statistics page on the
+  heap): the old lift and the new object each 0 mismatches against the vendor tx-isp-t23.ko (300 / 500 states),
+  all vendor instructions run (67/67 and 73/73). Host guard `t23_ld_fn_check` has both functions (500 frozen vendor
+  states each) and 10 new mutants, all killed. Not device-tested.
+
 ## 2026-12-22: T23 de-lift, Tiziano_adr_fpga readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_Tiziano_adr_fpga` (the ADR tone-curve computation, the largest T23 lift)
