@@ -3198,6 +3198,7 @@ t32	t33_tmop_rd	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	t33_tmop_size_update	tisp_tmo_tmo_size_update	suffix	sig: ours 3, vendor 2
 t32	t33_tmop_st16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmop_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_tmoq_intp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmoq_pair	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmoq_w	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmosw_pair	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6479,6 +6480,7 @@ t33	t33_tmop_rd	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t33	t33_tmop_size_update	tisp_tmo_tmo_size_update	suffix	sig: ours 3, vendor 2
 t33	t33_tmop_st16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmop_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_tmoq_intp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmoq_pair	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmoq_w	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmosw_pair	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
