@@ -6,6 +6,8 @@ private_misc_deregister (ours: misc_deregister) are patched to 'jr ra; nop' (und
 register stub returns a scripted result per call (0 or an error).  Compared: return value, the call sequence (channel
 index relative to the array at sd+276), the 7 x 900-byte channel array, and whether the run stopped (the vendor
 mode-3 failure walk below the array runs into unmapped memory on both sides).
+openimp #1666 (beyond vendor, user OK 2026-12-22): on a register failure ours is compared with a model instead of
+the vendor: only the channels this call registered are deregistered (descending) and their +40 word cleared.
 OUR_T40_O = tx_isp_t40_recovered.o of the tree (Kbuild flags).  Nothing of the vendor module is stored here.
 """
 import argparse, os, random, struct, sys
@@ -54,9 +56,20 @@ for k in range(a.n):
         r = e.call("fs_core_ops_ioctl", sd, cmd, pa, 0)
         log = [(n, x - pc) for n, x in LOG]
         out.append((r.stop is None, r.v0 if r.stop is None else None, log, e.read(pc, CH)))
-    if out[0] != out[1]:
+    want = out[0]
+    rng = {1: (0, 3), 2: (3, 6), 3: (6, 7)}.get(mode) if cmd == 0x1000002 else None
+    if rng:
+        sc = list(script); log = []
+        for i in range(*rng):
+            v = sc.pop(0) if sc else 0; log.append(("reg", i * 900))
+            if v:
+                m = bytearray(chans)
+                for j in range(i - 1, rng[0] - 1, -1):
+                    log.append(("dereg", j * 900)); m[j * 900 + 40:j * 900 + 44] = bytes(4)
+                want = (True, v & 0xffffffff, log, bytes(m)); break
+    if want != out[1]:
         bad += 1
         if bad <= 6:
-            print("case %d cmd %#x mode %#x script %s:\n  vendor %s\n  ours   %s" % (k, cmd, mode, script, out[0][:3], out[1][:3]))
+            print("case %d cmd %#x mode %#x script %s:\n  vendor %s\n  ours   %s" % (k, cmd, mode, script, want[:3], out[1][:3]))
 print("oracle_t40_fs_ioctl_539: %d cases, %d mismatches" % (a.n, bad))
 sys.exit(1 if bad else 0)

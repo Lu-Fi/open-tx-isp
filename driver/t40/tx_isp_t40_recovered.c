@@ -45056,14 +45056,14 @@ int32_t tx_isp_frame_chan_misc_register(int32_t *node_arg)
     sprintf(node->log_name, "framechan%d", node->index);
     node->minor = MISC_DYNAMIC_MINOR;
     node->fops = &fs_channel_ops;
-    node->name = node->misc_name;
+    node->name = node->log_name;        /* OEM 0x10330: sw s1(+0x2b8),4(s0) */
 
-    /*
-     * private_misc_register is the asm thunk into misc_register(); the OEM
-     * ignores its result and reports the node as created (this path is dead
-     * on T40, the framechan nodes are registered at probe).
-     */
-    private_misc_register((struct miscdevice *)node);
+    /* OEM 0x10338..0x10370: on failure print, leave +0x28 clear, return -2 (openimp #1689). */
+    if (private_misc_register((struct miscdevice *)node) < 0) {
+        isp_printf(2, "[%s %d] Failed to register framechan%d!\n",
+                   "tx_isp_frame_chan_misc_register", 1399, node->index);
+        return -2;
+    }
     isp_printf(1, " Create %s OK! \n", node->log_name);
     node->registered = 1;
     return 0;
@@ -45073,13 +45073,14 @@ int32_t tx_isp_frame_chan_misc_register(int32_t *node_arg)
 /*
  * OEM fs_core_ops_ioctl (1.3.1 0x103ac): only cmd 0x1000002 (create the frame-channel misc devices) is handled.
  * *arg = 1 registers channels 0..2, 2 registers 3..5, 3 registers channel 6 (each 900 bytes, array at sd+276).
- * On a failure the OEM deregisters from the channel below the failed one down to channel 1 (channel 0 stays; for
- * mode 3 the walk starts below the array) and clears the misc word (+40); kept vendor-equal (openimp #1666).
+ * On a failure the OEM deregisters from the channel below the failed one down to channel 1 (channel 0 stays, mode 2
+ * also drops 0..2, mode 3 walks below the array).  Beyond vendor (openimp #1666, user OK 2026-12-22): only the
+ * channels this call registered are deregistered (descending) and their misc word (+40) cleared.
  */
 int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
     char *sd = (char *)a0, *chans, *p;
-    uint32_t i;
+    uint32_t i, first, last;
     int32_t ret;
 
     (void)a3;
@@ -45090,30 +45091,29 @@ int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
     chans = *(char **)(sd + 276);
     switch (*(uint32_t *)(uintptr_t)a2) {
     case 1:
-        for (i = 0; i < 3; i++) {
-            ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + i * 900));
-            if (ret)
-                goto unwind;
-        }
-        return 0;
+        first = 0;
+        last = 3;
+        break;
     case 2:
-        for (i = 3; i < 6; i++) {
-            ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + i * 900));
-            if (ret)
-                goto unwind;
-        }
-        return 0;
+        first = 3;
+        last = 6;
+        break;
     case 3:
-        i = 0;
-        ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + 6 * 900));
-        if (ret)
-            goto unwind;
-        return 0;
+        first = 6;
+        last = 7;
+        break;
     default:
         return 0;
     }
+    for (i = first; i < last; i++) {
+        ret = tx_isp_frame_chan_misc_register((int32_t *)(chans + i * 900));
+        if (ret)
+            goto unwind;
+    }
+    return 0;
 unwind:
-    for (p = chans + i * 900; (p -= 900) != chans; ) {
+    while (i-- > first) {
+        p = chans + i * 900;
         private_misc_deregister((struct miscdevice *)p);
         *(uint32_t *)(p + 40) = 0;
     }

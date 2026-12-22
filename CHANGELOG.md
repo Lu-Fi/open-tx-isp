@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T40 frame-channel misc register error path (openimp #1689, #1666)
+
+- `tx_isp_frame_chan_misc_register` ignored the `misc_register()` result, always marked the node registered and
+  named it by a pointer outside the 900-byte node (+0xae0). Now vendor-equal (tx-isp-t40.ko 0x102e4): name = the
+  node's `framechanN` buffer (+0x2b8), on failure "Failed to register framechan%d!" and -2 with +0x28 left clear
+  (#1689). New oracle `t40_fchan_reg_1689_oracle` 0/400 vs the vendor ko (old code 400/400).
+- `fs_core_ops_ioctl` unwind on that failure now deregisters only the channels this call registered (beyond vendor,
+  user OK 2026-12-22, docs/BEYOND_VENDOR.md): the vendor kept channel 0, dropped mode-1 channels on a mode-2 failure
+  and walked below the channel array for mode 3 (#1666). `t40_fs_ioctl_539_oracle` checks failure paths against
+  that model (old 633/1500, new 0); source guard `check_t40_fchan_1666.sh --mutate` (7 mutants killed). The path is
+  not reached on the Eufy T40XP today (nodes registered at probe); no device proof owed beyond normal fs open/close.
+
 ## 2026-12-22: T40 tisp_csc_set_attr readable and vendor-equal (openimp #1656, #539)
 
 - The lifted `tisp_csc_set_attr` (reached only with `t40_csc_unsafe=1`) wrote `|c0|` alone to CSC 0xd010 and `|c0|`
