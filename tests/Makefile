@@ -3949,3 +3949,11 @@ CHECK_TARGETS += skip_count_1635_check
 skip_count_1635_check:
 	sh ./check_skip_count_1635.sh --mutate
 	sh ./check_skip_count_1635.sh
+
+# openimp #539 / #1734 / #1735: T40 tisp_lsc_get_wlut_times, tx_isp_vin_init, tx_isp_sensor_release_sensor,
+# __frame_channel_vb2_streamoff, tx_isp_switch_bin readable and stock-equal (source guard + mutations; Unicorn oracle
+# when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_small2_1222_check
+CHECK_TARGETS += t40_small2_1222_check
+t40_small2_1222_check:
+	sh ./check_t40_small2_1222.sh --mutate
