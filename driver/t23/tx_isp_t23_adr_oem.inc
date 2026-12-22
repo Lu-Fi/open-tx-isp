@@ -2274,6 +2274,12 @@ static inline uint32_t t23_adr_str_boost(uint32_t base, uint32_t ceiling, uint32
 	return base + ((room * (ratio - 0x80u)) >> 7);
 }
 
+/* ceiling of map base list 1..4 (index 0..3): 400, 500, 600, 600 */
+static inline uint32_t t23_adr_str_ceiling(unsigned int list)
+{
+	return list == 0 ? 400 : list == 1 ? 500 : 600;
+}
+
 /*
  * OEM tisp_s_adr_str_internal (vendor tx-isp-t23.ko 0x33b64): apply the DRC
  * strength (0x80 = neutral) to the four ADR map base lists.
@@ -2289,7 +2295,6 @@ static noinline uint64_t
 LD_tisp_s_adr_str_internal(uint32_t ratio, uint32_t unused1, uint32_t unused2,
 			   uint32_t unused3, uint32_t caller_sp)
 {
-	static const uint32_t ceiling[4] = { 400, 500, 600, 600 };
 	/* tparams: adr_mapb1..4_list, then the same lists of the WDR bank */
 	static const uint32_t bank_off[2][4] = {
 		{ 0x2797cu, 0x279a0u, 0x279c4u, 0x279e8u },
@@ -2313,7 +2318,7 @@ LD_tisp_s_adr_str_internal(uint32_t ratio, uint32_t unused1, uint32_t unused2,
 			uint32_t base = bank[i];
 
 			if (ratio > 0x80)
-				base = t23_adr_str_boost(base, ceiling[list], ratio);
+				base = t23_adr_str_boost(base, t23_adr_str_ceiling(list), ratio);
 			else
 				base = (ratio * base) >> 7;
 			out[i] = base > floor[list] ? base : floor[list];
@@ -2322,6 +2327,7 @@ LD_tisp_s_adr_str_internal(uint32_t ratio, uint32_t unused1, uint32_t unused2,
 
 	LD_tiziano_adr_params_init(0, 0, 0, 0, caller_sp);
 	*T23_LD_BSS(0x13e88u) = 1;	/* ev_changed */
+	/* void in the stock code: the lift returned 0x19010000 / v1 = 1, no caller reads it */
 	return 0;
 }
 
@@ -4755,6 +4761,7 @@ LD_tiziano_adr_params_refresh(uint32_t unused0, uint32_t unused1, uint32_t unuse
 		memcpy(centre_dis, T23_LD_DATA(0x2e51cu), 124);
 	} else {
 		isp_printf(2, oemd_str_4680);	/* #1412: vendor log */
+		/* high half 0: the lift returned the stock v1 there, no caller reads it */
 		return 0xffffffffu;
 	}
 
@@ -4762,6 +4769,7 @@ LD_tiziano_adr_params_refresh(uint32_t unused0, uint32_t unused1, uint32_t unuse
 		LD_tisp_s_adr_str_internal(ratio, 0, 0, 0, caller_sp);
 	LD_tiziano_adr_gamma_refresh(0, 0, 0, 0, caller_sp);
 	*T23_LD_BSS(0x13e88u) = 1;	/* ev_changed */
+	/* high half 0: the lift returned the stock v1 there, no caller reads it */
 	return 0;
 }
 
@@ -9048,10 +9056,12 @@ LD_tiziano_defog_params_refresh(uint32_t unused0, uint32_t unused1, uint32_t unu
 			       T23_LD_DATA(frame_weight_luts[i][1]),
 			       frame_weight_luts[i][2]);
 	} else {
+		/* high half 0: the lift returned the stock v1 there, no caller reads it */
 		return 0xffffffffu;
 	}
 
 	t23_ld_load_blocks(bank_blocks, ARRAY_SIZE(bank_blocks));
+	/* high half 0: the lift returned the stock v1 there, no caller reads it */
 	return 0;
 }
 
@@ -10065,6 +10075,7 @@ LD_tiziano_defog_algorithm(uint32_t unused0, uint32_t unused1, uint32_t unused2,
 				   (uint32_t)(uintptr_t)frame);
 
 	*frm_num = *frm_num + 1 == 0x10000 ? 0x80 : *frm_num + 1;
+	/* high half 0: the lift returned the stock v1 there, no caller reads it */
 	return 0;
 }
 
