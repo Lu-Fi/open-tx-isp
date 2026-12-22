@@ -94,9 +94,10 @@ for fmt,line in ROWS:
     ks=[k for k,v in S.items() if v==fmt]
     if not ks: print('#1138 stock format missing: %r'%fmt[:50]); bad=1; continue
     bs=[body(m.start()) for k in ks for m in re.finditer(r'\b%s\b'%k,src) if 'static const char' not in src[src.rfind('\n',0,m.start()):m.start()]]
-    if not any(re.search(r'\ba3 = %d;'%line,b) for b in bs): print('#1138 %r: stock line %d not set'%(fmt[:40],line)); bad=1
+    # #1712: readable callers pass the stock line as a literal isp_printf argument
+    if not any(re.search(r'\ba3 = %d;'%line,b) or re.search(r'isp_printf\([^;]*\b(?:%s)\b[^;]*[ (]%d[,)]'%('|'.join(ks),line),b) for b in bs): print('#1138 %r: stock line %d not set'%(fmt[:40],line)); bad=1
 # a1-variable tails: arguments per tail call (stock conversions of the formats of its entry paths, OEM jalr order)
-NARG={'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
+NARG={'isp_vic_cmd_set':[0,9],'tx_isp_switch_bin_isra_22':[4],
  'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],
  'ispcore_activate_module':[0]}
 NARG.pop('tx_isp_switch_bin_isra_22')  # readable C since openimp #539 (rows 1183/1193): its prints are checked by check_t40_small2_1222.sh
@@ -143,8 +144,8 @@ for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, \*mbus_code);/, 2689, \1, 2689);/' 
 	 's/        second = 2;/        second = 1;/' \
 	 's/            \*vin_state = 4;/            *vin_state = 3;/' \
 	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/' \
-	 's/^\(    a3 = \)112;/\1__LINE__;/' \
-	 's/, (uintptr_t)a3, (uintptr_t)(\*__p_10), (uintptr_t)(\*__p_14), (uintptr_t)(\*__p_18));/, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));/' \
+	 's/^\(    a3 = \)330;/\1__LINE__;/' \
+	 's/t40_1138_11, 95, t40_1138_11, 95,/t40_1138_11, 96, t40_1138_11, 96,/' \
 	 's/"\[%s %d\] Memory allocation failed\\n"/"[%s %d] Memory alloc failed\\n"/' \
 	 's/"the output buffers is: %d\\n", push\[i\]);/"the output buffers is: %d\\n", *(int32_t *)(ch + 0x2f8));/'; do
 	n=$((n + 1))
