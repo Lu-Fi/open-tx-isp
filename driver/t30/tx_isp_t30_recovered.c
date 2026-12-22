@@ -9254,56 +9254,85 @@ int32_t subdev_sensor_ops_enum_input(struct tx_isp_t30_vin_device *vin, struct v
 	return found ? 0 : -EINVAL;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000023c4 origin=model_output original=subdev_sensor_ops_ioctl */
+/* OEM subdev_sensor_ops_ioctl (ko 0x23c4) with subdev_sensor_ops_register_sensor / _release_sensor inlined */
+/* OEM struct tx_isp_sensor_register_info: what the user passes to register / release a sensor (0x50 bytes) */
+struct t30_sensor_register_info {
+	char name[32];
+	int cbus_type;		/* 0x20: 1 = I2C, 2 = SPI */
+	char i2c_type[20];	/* 0x24 */
+	u16 i2c_addr;		/* 0x38 */
+	u16 pad_3a;
+	int i2c_adapter_id;	/* 0x3c */
+	u8 pad_40[16];
+};
+
+/* a registered sensor: its subdevice, the enumeration fields, the vin list entry and the register info */
+struct t30_sensor_device {
+	struct tx_isp_t30_subdev sd;
+	u32 index;				/* 0xdc */
+	u32 type;				/* 0xe0 */
+	struct list_head list;			/* 0xe4 */
+	struct t30_sensor_register_info info;	/* 0xec */
+};
+
+typedef int (*t30_sensor_ioctl_fn)(struct tx_isp_t30_subdev *sd, unsigned int cmd, void *arg);
+typedef int (*t30_sensor_register_fn)(struct tx_isp_t30_subdev *sd, void *arg, int line);
+typedef int (*t30_sensor_probe_fn)(struct tx_isp_t30_subdev *sd, struct tx_isp_t30_chip_ident *chip);
+
 int subdev_sensor_ops_ioctl(void *file, unsigned int cmd, void *arg)
 {
-	void *active = *(void **)((char *)file + 0xe4);
+	struct tx_isp_t30_vin_device *vin = file;
+	struct t30_sensor_register_info *info = arg;
+	struct tx_isp_t30_subdev *active = vin->active;
 	int ret;
 
+	BUILD_BUG_ON(sizeof(struct t30_sensor_register_info) != 0x50);
+	BUILD_BUG_ON(offsetof(struct t30_sensor_device, info.cbus_type) != 0x10c);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, module.parent) != 0x78);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, chip) != 0x8c);
 	if ((unsigned int)(cmd - 0x2000000) >= 0x11) {
+		/* not a vin command: hand it to the active sensor */
 		if (!active) {
 			isp_printf(1, "[%d] Don't have active sensor!\n", 0x21d);
 			return -1;
 		}
-		void *ops = *(void **)((char *)active + 0xc4);
-		void *fn = *(void **)((char *)ops + 0xc);
-		if (!fn)
+		struct tx_isp_t30_sensor_ops_view *sensor_ops = active->ops->sensor;
+		if (!sensor_ops)
 			return 0;
-		int (*ioctl_fn)(void *, unsigned int, void *) = *(int (**)(void *, unsigned int, void *))((char *)fn + 8);
+		t30_sensor_ioctl_fn ioctl_fn = sensor_ops->ioctl;
 		if (!ioctl_fn)
 			return 0;
 		ret = ioctl_fn(active, cmd, arg);
 	} else {
 		switch (cmd) {
-		case 0x2000000:
+		case 0x2000000:	/* register a sensor */
 			if (!file || !arg)
 				return -22;
-			if (*(int *)((char *)file + 0xf4) == 1) {
+			if (vin->state == 1) {
 				isp_printf(2, "the devnode does't have been opened.\n", arg);
 				return -1;
 			}
-			int type = *(int *)((char *)arg + 0x20);
-			void *subdev = NULL;
+			int type = info->cbus_type;
+			struct tx_isp_t30_subdev *subdev = NULL;
 			if (type == 1) {
 				struct i2c_adapter *adapter =
-					private_i2c_get_adapter(*(int *)((char *)arg + 0x3c));
+					private_i2c_get_adapter(info->i2c_adapter_id);
 				if (!adapter) {
-					isp_printf(2, "Failed to get I2C adapter %d, deferring probe\n", *(int *)((char *)arg + 0x3c));
+					isp_printf(2, "Failed to get I2C adapter %d, deferring probe\n", info->i2c_adapter_id);
 					return -22;
 				}
 				struct i2c_board_info board_info;
-
 				memset(&board_info, 0, sizeof(board_info));
-				memcpy(board_info.type, (char *)arg + 0x24,
+				memcpy(board_info.type, info->i2c_type,
 				       sizeof(board_info.type));
-				board_info.addr = *(u16 *)((char *)arg + 0x38);
+				board_info.addr = info->i2c_addr;
 				subdev = isp_i2c_new_subdev_board(adapter,
 								       &board_info);
 				if (subdev && (unsigned int)subdev < 0xfffff001) {
 					goto register_sensor;
 				}
 				private_i2c_put_adapter(adapter);
-				isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", (char *)arg + 0x24);
+				isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", info->i2c_type);
 				return -22;
 			}
 			if (type != 2) {
@@ -9313,56 +9342,54 @@ int subdev_sensor_ops_ioctl(void *file, unsigned int cmd, void *arg)
 			}
 register_sensor:
 			{
-				void *sensor = *(void **)((char *)subdev + 0xd8);
-				memcpy((char *)sensor + 0xec, arg, 0x50);
+				struct t30_sensor_device *sensor = subdev->host_priv;
+				memcpy(&sensor->info, arg, 0x50);
 				if (subdev) {
-					void *ops_ptr = *(void **)((char *)subdev + 0xc4);
+					struct tx_isp_t30_subdev_ops *ops_ptr = subdev->ops;
 					if (ops_ptr) {
-						void *core_ops = *(void **)ops_ptr;
-						int (*probe_fn)(void *, void *) = core_ops ?
-							*(int (**)(void *, void *))core_ops : NULL;
-						if (probe_fn && probe_fn(subdev, (char *)subdev + 0x8c) == 0 &&
-						    (*(int *)((char *)arg + 0x20) != 1 ||
+						struct tx_isp_t30_subdev_core_ops *core_ops = ops_ptr->core;
+						t30_sensor_probe_fn probe_fn = core_ops ?
+							core_ops->g_chip_ident : NULL;
+						if (probe_fn && probe_fn(subdev, &subdev->chip) == 0 &&
+						    (info->cbus_type != 1 ||
 						     tx_isp_t30_sensor_ref_get(sensor, subdev) == 0)) {
-							private_mutex_lock((char *)file + 0xe8);
-							list_add_tail(
-								(struct list_head *)((char *)sensor + 0xe4),
-								(struct list_head *)((char *)file + 0xdc));
-							private_mutex_unlock((char *)file + 0xe8);
-							*(int *)((char *)subdev + 0x78) = *(int *)((char *)file + 0x78);
-							isp_printf(0, "Registered sensor subdevice %s\n", *(char **)((char *)subdev + 8));
+							private_mutex_lock(&vin->mlock);
+							list_add_tail(&sensor->list, &vin->sensors);
+							private_mutex_unlock(&vin->mlock);
+							subdev->module.parent = vin->sd.module.parent;
+							isp_printf(0, "Registered sensor subdevice %s\n", subdev->module.name);
 							return 0;
 						}
 					}
 				}
-				if (*(int *)((char *)arg + 0x20) == 1) {
-					void *client = *(void **)((char *)subdev + 0xd4);
-					int adap = *(int *)((char *)client + 0x18);
+				if (info->cbus_type == 1) {
+					struct i2c_client *client = subdev->dev_priv;
+					struct i2c_adapter *adap = client->adapter;
 					if (adap)
-						private_i2c_put_adapter((void *)adap);
+						private_i2c_put_adapter(adap);
 					private_i2c_unregister_device(client);
 				}
 				tx_isp_subdev_deinit(subdev);
 				return -22;
 			}
-		case 0x2000001:
+		case 0x2000001:	/* release the sensor of that name */
 			if (!file)
 				return -22;
 			if (!arg)
 				return -22;
-			if (*(int *)((char *)file + 0xf4) == 1) {
+			if (vin->state == 1) {
 				isp_printf(2, "the devnode does't have been opened.\n", arg);
 				return -1;
 			}
-			private_mutex_lock((char *)file + 0xe8);
-			void *node = (void *)(((char *)*(void **)((char *)file + 0xdc)) - 0xe4);
+			private_mutex_lock(&vin->mlock);
+			struct t30_sensor_device *node = list_entry(vin->sensors.next, struct t30_sensor_device, list);
 			while (1) {
-				char *name = (char *)node + 0xec;
-				if ((char *)file + 0xdc == (char *)node + 0xe4)
+				char *name = node->info.name;
+				if (&vin->sensors == &node->list)
 					break;
 				char *arg_name = (char *)arg;
 				char c1 = 0, c2 = 0;
-				while (1) {
+				while (1) {	/* OEM inlined strcmp */
 					c1 = *name;
 					c2 = *arg_name;
 					name++;
@@ -9374,28 +9401,29 @@ register_sensor:
 				}
 				if (c1 == c2)
 					break;
-				node = (void *)(((char *)*(void **)((char *)node + 0xe4)) - 0xe4);
+				node = list_entry(node->list.next, struct t30_sensor_device, list);
 			}
 			/* The search ends on the list head: no sensor of that name.  Unlinking
 			 * the head poisoned it and the next release oopsed on LIST_POISON2. */
-			if (!node || (char *)node + 0xe4 == (char *)file + 0xdc) {
-				private_mutex_unlock((char *)file + 0xe8);
+			if (!node || &node->list == &vin->sensors) {
+				private_mutex_unlock(&vin->mlock);
 				return 0;
 			}
-			if (node == *(void **)((char *)file + 0xe4)) {
-				private_mutex_unlock((char *)file + 0xe8);
+			if (&node->sd == vin->active) {
+				private_mutex_unlock(&vin->mlock);
 				isp_printf(1, "the sensor is active, please stop it firstly.\n", 0);
 				return -22;
 			}
 			{
-				void *prev = *(void **)((char *)node + 0xe8);
-				void *next = *(void **)((char *)node + 0xe4);
-				*(void **)((char *)next + 4) = prev;
-				*(void **)((char *)prev + 0) = next;
-				*(void **)((char *)node + 0xe4) = (void *)((char *)node + 0xe4);
-				*(void **)((char *)node + 0xe8) = (void *)0x200200;
-				private_mutex_unlock((char *)file + 0xe8);
-				int stype = *(int *)((char *)node + 0x10c);
+				/* OEM unlink: next points to the entry itself afterwards, prev is LIST_POISON2 */
+				struct list_head *prev = node->list.prev;
+				struct list_head *next = node->list.next;
+				next->prev = prev;
+				prev->next = next;
+				node->list.next = &node->list;
+				node->list.prev = (void *)0x200200;
+				private_mutex_unlock(&vin->mlock);
+				int stype = node->info.cbus_type;
 				if (stype != 1) {
 					if (stype == 2)
 						return 0;
@@ -9403,8 +9431,8 @@ register_sensor:
 					({ __asm__ volatile("" : : "r"("%s[%d] the type of sensor SBUS hasn't been defined.\n"), "r"("subdev_sensor_ops_release_sensor")); isp_printf(1, t30_pf_sbus, t30_pf_release, 176); });
 					return -22;
 				}
-				void *client = *(void **)((char *)node + 0xd4);
-				int adap = *(int *)((char *)client + 0x18);
+				struct i2c_client *client = node->sd.dev_priv;
+				int adap = *(int *)&client->adapter;	/* read as a word: keeps the object code of the first port */
 				if (adap)
 					private_i2c_put_adapter((void *)adap);
 				private_i2c_unregister_device(client);
@@ -9413,7 +9441,7 @@ register_sensor:
 			}
 		case 0x2000002:
 			return subdev_sensor_ops_enum_input(file, arg);
-		case 0x2000003:
+		case 0x2000003:	/* index of the active sensor */
 			if (!file)
 				return -22;
 			if (!arg)
@@ -9421,7 +9449,7 @@ register_sensor:
 			if (!active || (unsigned int)active >= 0xfffff001)
 				*(int *)arg = -1;
 			else
-				*(int *)arg = *(int *)((char *)active + 0xdc);
+				*(int *)arg = container_of(active, struct t30_sensor_device, sd)->index;
 			return 0;
 		case 0x2000004:
 			ret = subdev_sensor_ops_set_input(file, arg);
@@ -9441,46 +9469,43 @@ register_sensor:
 				return -1;
 			}
 			{
-				void *ops = *(void **)((char *)active + 0xc4);
-				void *fn = *(void **)((char *)ops + 0xc);
-				if (!fn)
+				struct tx_isp_t30_sensor_ops_view *sensor_ops = active->ops->sensor;
+				if (!sensor_ops)
 					return 0;
-				int (*ioctl_fn)(void *, unsigned int, void *) = *(int (**)(void *, unsigned int, void *))((char *)fn + 8);
+				t30_sensor_ioctl_fn ioctl_fn = sensor_ops->ioctl;
 				if (!ioctl_fn)
 					return 0;
 				ret = ioctl_fn(active, cmd, arg);
 			}
 			break;
-		case 0x200000f:
+		case 0x200000f:	/* sensor register write (core ops s_register) */
 			if (!active) {
 				isp_printf(1, "[%d] Don't have active sensor!\n", 0x19e);
 				return -1;
 			}
 			{
-				void *ops = *(void **)((char *)active + 0xc4);
-				void *fn = *(void **)((char *)ops + 0x0);
-				if (!fn)
+				struct tx_isp_t30_subdev_core_ops *core_ops = active->ops->core;
+				if (!core_ops)
 					return 0;
-				int (*ioctl_fn)(void *, void *, int) = *(int (**)(void *, void *, int))((char *)fn + 0x10);
-				if (!ioctl_fn)
+				t30_sensor_register_fn register_fn = core_ops->s_register;
+				if (!register_fn)
 					return 0;
-				ret = ioctl_fn(active, arg, 0x19e);
+				ret = register_fn(active, arg, 0x19e);
 			}
 			break;
-		case 0x2000010:
+		case 0x2000010:	/* sensor register read (core ops g_register) */
 			if (!active) {
 				isp_printf(1, "[%d] Don't have active sensor!\n", 0x18f);
 				return -1;
 			}
 			{
-				void *ops = *(void **)((char *)active + 0xc4);
-				void *fn = *(void **)((char *)ops + 0x0);
-				if (!fn)
+				struct tx_isp_t30_subdev_core_ops *core_ops = active->ops->core;
+				if (!core_ops)
 					return 0;
-				int (*ioctl_fn)(void *, void *, int) = *(int (**)(void *, void *, int))((char *)fn + 0xc);
-				if (!ioctl_fn)
+				t30_sensor_register_fn register_fn = core_ops->g_register;
+				if (!register_fn)
 					return 0;
-				ret = ioctl_fn(active, arg, 0x18f);
+				ret = register_fn(active, arg, 0x18f);
 			}
 			break;
 		default:
