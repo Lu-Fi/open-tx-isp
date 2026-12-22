@@ -932,6 +932,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   callers discard the value, including `t23_adrlift_s_adr_str()`, whose result (now 0 instead of 0x19010000) is
   dropped by its only caller. Limit: 93 of 429 stock-address translations in the file could not be resolved by the
   scan; none of the 336 resolved ones is one of the four functions.
+- Follow-up: every "return 0 instead of the stock `v1` / junk `v0`" site carries a one-line comment. The DRC ceilings
+  are an inline expression instead of a table: the table `{400, 500, 600, 600}` equalled `ceil[]` of
+  `regtrace_t23_adr_strength_apply`, GCC folded the two constants and that untouched function was compiled with another
+  register set (found with nm: both symbols at one address). With the table gone it has its old instruction count.
+  `LD_dispatch` (+4 instructions) is block placement only: 55 compare-and-call cases in the same order, 52 run the
+  identical instructions after a match, 3 differ in the delay-slot filler (`nop` / dead `lui v1` / `lw ra` reload).
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
