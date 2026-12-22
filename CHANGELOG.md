@@ -68,6 +68,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   mutants on both sides die, the gain swap is equivalent there because both gains are `one`).
 - New `t32_binoracle_awbs`: the T32 driver's `t32_awb_sat_weight` against `tisp_awb_sat_weight` (0x3d6f4) of the
   vendor `tx-isp-t32.ko` in Unicorn (modes 0..3, grids up to 32 x 32, zero limits / sums, shifts >= 32).
+## 2026-12-22: T21 de-lift: seven more OEM-layer functions readable (openimp #539)
+
+- `L_ISPAWBInterpolation1/2`, `L_jz_isp_lsc_interpolate`, `L_tiziano_defog_get_data`,
+  `L_jz_isp_ccm_parameter_convert`, `L_tiziano_ae_dn_params_refresh` and `L_tisp_s_ae_attr` in
+  `driver/t21/tx_isp_t21_adr_oem.inc` are readable C instead of register-level lift (321 lifted lines -> 129 readable ones).
+  No behaviour change: the existing lift was first checked equal to the vendor, then the rewrite was
+  oracle-proven, not bit-exact (`tools/ko_emu/oracle_t21_trc.py`, 10200 cases, all vendor instructions of the
+  seven functions run, object mutants die); layout-pinned compare: only these functions and their two inlining
+  callers (`L_jz_isp_ccm`, `jz_isp_ccm_parameter_convert`) differ. Guard `tests/t21_trc_539_check.sh` (+ `--mutate`).
+  Host-tested only.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 

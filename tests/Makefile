@@ -3898,3 +3898,11 @@ ORACLES += $(XSOC_HUE_TARGETS)
 # openimp #1626: tisp_gsm_dual_get_hist acks and returns when the sec bin pointer is NULL
 t40_gsm_null_1626_check:
 	sh ./check_t40_gsm_null_1626.sh --mutate ../driver/t40
+
+# openimp #539 (tr-t21c-1222): T21 AWB interpolation, LSC interpolate, defog statistics, CCM convert, AE day/night
+# refresh and tisp_s_ae_attr de-lifted; source guard + mutants, binary oracle when T21_OEM_KO / T21_RECOVERED_O are set
+.PHONY: t21_trc_539_check
+CHECK_TARGETS += t21_trc_539_check
+t21_trc_539_check:
+	sh ./t21_trc_539_check.sh
+	sh ./t21_trc_539_check.sh --mutate
