@@ -342,6 +342,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-22: T41 ispcore_resume/suspend_module readable and vendor-equal (openimp #1671, #539)
 ## 2026-12-22: T41 PM and day/night functions readable and vendor-equal (openimp #1671, #1675, #539)
 ## 2026-12-22: T41 PM, day/night, sensor release and debug-qbuf functions readable and vendor-equal (openimp #1671, #1675, #1682, #1683, #539)
+## 2026-12-22: T41 PM, day/night, CT, sensor release / reset and debug-qbuf functions readable and vendor-equal (openimp #1671, #1675, #1682, #1683, #1685, #539)
+
+- `tisp_ct_update` and `tx_isp_vin_reset` (driver/t41) are readable C now. #1685: stock tisp_ct_update (event 11,
+  a7149dfe 0x1de34) returns 0 on every path; the lift returned the CCM bypass bit (512) on the early exit (CT 0, not
+  forced). The calls to tisp_lsc_ct_update / tisp_bcsh_ct_update are unchanged (CCM / CLM CT updates stay our
+  documented neutral stubs). GCC now folds the constant 0 into the forced path of tisp_bypass_update (a1 of
+  tisp_short_ev_update, was the same 0 at run time). tx_isp_vin_reset was already equal (oracle), now readable.
+  Proof: `tools/ko_emu/oracle_t41_ct_update.py` (60/60 stock instructions, old lift 59/800) and
+  `oracle_t41_vin_reset.py` (36/36), 2000 cases each, 0 mismatches, 3/3 object mutants killed; oracle-proven, not
+  bit-exact. Guard `tests/check_t41_ct_1685.sh --mutate` (`t41_ct_1685_check`). Host-only.
 
 - `subdev_sensor_ops_release_all_sensor` and `ispcore_frame_channel1_debug_qbuf` (driver/t41) are readable C now.
   #1682: the lifter turned the stock common exit `jr ra` (v0 = -22 in the branch delay slot) into `return 0`, so a NULL
