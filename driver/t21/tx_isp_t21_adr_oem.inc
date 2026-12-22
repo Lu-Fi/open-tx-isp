@@ -1386,21 +1386,243 @@ static uint64_t L_tiziano_deflicker_expt_tune(uint32_t p0, uint32_t p1, uint32_t
 	return ((uint64_t)ret_hi << 32) | ret_lo;
 }
 
-static uint64_t L_apical_isp_core_ops_s_ctrl__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame);
-static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
-{
-	/* stock frame on the heap (reentrant, not in .bss); see audit/heapframes.py */
-	uint32_t *frame = lift_frame_alloc(296);
-	uint64_t q_;
+/* V4L2 power line frequency (0 off, 1 50 Hz, 2 60 Hz) -> anti-flicker rate (stock CSWTCH.47) */
+static const int8_t t21_s_ctrl_flicker_hz[3] = { 0, 50, 60 };
 
-	if (!frame)
-		return (uint32_t)-ENOMEM;
-	q_ = L_apical_isp_core_ops_s_ctrl__body(p0, p1, p2, p3, caller_sp, frame);
-	lift_frame_free(frame);
-	return q_;
+/* control ids the stock setter accepts and ignores */
+static bool t21_s_ctrl_noop(uint32_t id)
+{
+	switch (id) {
+	case 0x98091f: case 0x9a0914: case 0x9a091a:
+	case 0x8000001: case 0x8000002:
+	case 0x8000006 ... 0x8000008:
+	case 0x8000022: case 0x8000023:
+	case 0x800002c:
+	case 0x8000060: case 0x8000061:
+	case 0x8000081 ... 0x8000083:
+	case 0x80000a0: case 0x80000a1:
+	case 0x80000c0 ... 0x80000c2:
+	case 0x8000120: case 0x8000140:
+	case 0x8000161:
+	case 0x8000163 ... 0x8000169:
+		return true;
+	}
+	return false;
 }
 
-static uint64_t L_apical_isp_core_ops_s_ctrl__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
+/* words of the core device behind the tuning state (word 0 = the device, + 0xd4 = its state) */
+static uint32_t *t21_s_ctrl_core(const uint32_t *tuning)
+{
+	return (uint32_t *)(uintptr_t)*(const uint32_t *)(uintptr_t)(tuning[0] + 0xd4);
+}
+
+/*
+ * apical_isp_core_ops_s_ctrl (vendor tx-isp-t21.ko 0x3c90; openimp #539, oracle-proven, not bit-exact): the
+ * setter half of the tuning ioctl.  a0 = tuning state, a1 = control (word 0 = id, word 1 = value or user pointer).
+ * Returns 0, -1 for an unknown id or a refused value, or the setter's error.
+ * Records the stock passes by value (exposure, AF window) are built in arg; the stock left the words it does not
+ * set as stack garbage, they are zero here.
+ */
+static uint64_t L_apical_isp_core_ops_s_ctrl(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+{
+	uint32_t *tuning = (uint32_t *)(uintptr_t)r_a0;
+	const uint32_t *ctl = (const uint32_t *)(uintptr_t)r_a1;
+	const uint32_t id = ctl[0], val = ctl[1];
+	const void __user *user = (const void __user *)(uintptr_t)val;
+	union {
+		uint8_t b[60];
+		uint16_t h[30];
+		uint32_t w[15];
+	} in = { { 0 } }, arg __aligned(8) = { { 0 } };	/* arg doubles as the o32 frame of the lifted callees */
+	const uint32_t sp = (uint32_t)(uintptr_t)&arg;
+	uint32_t *core, *hist, dev, handler, sensor, line, fps, i;
+	int32_t ret;
+
+	(void)r_a2; (void)r_a3; (void)csp;
+	switch (id) {
+	case 0x980900: case 0x980901: case 0x980902: case 0x98091b:	/* brightness, contrast, saturation, sharpness */
+		if (t21_s_ctrl_core(tuning)[0xf4 / 4] == 0x2011)	/* YUV sensor: no ISP tone controls */
+			return 0;
+		if (id == 0x980900) {
+			tuning[0x1025] = val & 0xff;
+			L_tisp_set_brightness(val & 0xff, 0, 0, 0, sp);
+		} else if (id == 0x980901) {
+			tuning[0x1023] = val & 0xff;
+			tisp_set_contrast(val & 0xff);
+		} else if (id == 0x980902) {
+			tuning[0x1024] = val & 0xff;
+			tisp_set_saturation(val & 0xff);
+		} else {
+			tuning[0xfdb] = val & 0xff;
+			tisp_set_sharpness(val & 0xff);
+		}
+		return 0;
+	case 0x980914:		/* flips: value plus a changed flag in the core device */
+		core = t21_s_ctrl_core(tuning);
+		tuning[0x3ad] = val;
+		if (core[0x16c / 4] != val) {
+			core[0x16c / 4] = val;
+			core[0x170 / 4] = 1;
+		}
+		return 0;
+	case 0x980915:
+		core = t21_s_ctrl_core(tuning);
+		tuning[0x3ac] = val;
+		if (core[0x164 / 4] != val) {
+			core[0x164 / 4] = val;
+			core[0x168 / 4] = 1;
+		}
+		return 0;
+	case 0x980918:		/* power line frequency */
+		tuning[0x3bf] = val;
+		ret = (int32_t)L_tisp_s_antiflick(val < 3 ? (uint32_t)t21_s_ctrl_flicker_hz[val] : (uint32_t)-22, 0, 0, 0, sp);
+		if (ret)
+			isp_printf(1, oem_str_7f8, "apical_isp_flicker_s_control", 0x241);
+		return (uint32_t)ret;
+	case 0x8000004:		/* white balance: mode, 16-bit red and blue gain */
+		private_copy_from_user(&in, user, 8);
+		if (in.w[0] > 9) {
+			isp_printf(1, oem_str_968, "apical_isp_wb_s_ctrl", 0x7a4);
+			return (uint32_t)-1;
+		}
+		tisp_s_wb_attr(in.w[0], in.h[2], in.h[3], 0, 0, 0);
+		return 0;
+	case 0x8000024:
+		return (uint32_t)L_apical_isp_ae_s_roi_isra_45(r_a1, 0, 0, 0, sp);
+	case 0x8000025:		/* exposure: mode (0 auto, 1 manual), unit (0 lines, 1 microseconds), 16-bit value */
+		sensor = t21_s_ctrl_core(tuning)[0x120 / 4];
+		private_copy_from_user(&in, user, 12);
+		if (in.w[0] > 1) {
+			isp_printf(1, oem_str_940, "apical_isp_expr_s_ctrl", 0x700);
+			return (uint32_t)-1;
+		}
+		arg.w[12] = in.w[0];
+		if (in.w[0] == 1) {
+			if (in.w[1] == 1) {
+				line = *(const uint16_t *)(uintptr_t)(sensor + 0x80);	/* one line in microseconds */
+				if (line == 0) {
+					isp_printf(1, oem_str_8f0, "apical_isp_expr_s_ctrl", 0x6f5, 0);
+					return (uint32_t)-1;
+				}
+				arg.w[0] = in.h[4] / line;
+			} else if (in.w[1] == 0) {
+				arg.w[0] = in.h[4];
+			} else {
+				isp_printf(1, oem_str_918, "apical_isp_expr_s_ctrl", 0x6fb);
+				return (uint32_t)-1;
+			}
+		}
+		L_tisp_s_ae_attr(arg.w[0], arg.w[1], arg.w[2], arg.w[3], sp);
+		return 0;
+	case 0x8000028:
+		L_tisp_s_max_again(val, 0, 0, 0, sp);
+		return 0;
+	case 0x8000029:
+		L_tisp_s_max_isp_dgain(val, 0, 0, 0, sp);
+		return 0;
+	case 0x800002a:
+		ret = (int32_t)L_tisp_s_Hilightdepress(val, 0, 0, 0, sp);
+		if (ret)
+			isp_printf(1, oem_str_7f8, "apical_isp_hi_light_depress_s_ctrl", 0x859);
+		return (uint32_t)ret;
+	case 0x800002b:
+		return (uint32_t)apical_isp_gamma_s_attr_isra_44((uintptr_t)ctl);
+	case 0x800002d:
+		return (uint32_t)L_apical_isp_ae_zone_weight_s_attr_isra_50(r_a1, 0, 0, 0, sp);
+	case 0x800002e:		/* AE histogram setup: only the four bytes reach the block, the rest stays as allocated */
+		hist = private_kmalloc(0x42c, 0xd0);
+		if (!hist) {
+			isp_printf(1, oem_str_990);
+			return (uint32_t)-1;
+		}
+		private_copy_from_user(&in, user, 0x10);
+		for (i = 0; i < 4; i++)
+			hist[261 + i] = in.b[i];
+		/* the block goes by value: words 0-3 in registers, the rest where the callee reads it (frame + 16) */
+		L_tisp_s_ae_hist(hist[0], hist[1], hist[2], hist[3], (uint32_t)(uintptr_t)hist);
+		private_kfree(hist);
+		return 0;
+	case 0x800002f:
+		if (!val)
+			return (uint32_t)-1;
+		private_copy_from_user(&in, user, 8);
+		return (uint32_t)L_tisp_s_ae_min(in.w[0], in.w[1], 0, 0, sp);
+	case 0x8000042:		/* AF window: bytes 18 / 19 get a floor, the two node counts must be 5..15 */
+		private_copy_from_user(&in, user, 0x18);
+		if (in.b[18] == 0)
+			in.b[18] = 1;
+		if (in.b[19] < 3)
+			in.b[19] = 3;
+		if (in.b[20] < 5 || in.b[20] > 15 || in.b[21] < 5 || in.b[21] > 15) {
+			isp_printf(1, oem_str_9ac, "apical_isp_af_hist_s_attr", 0x659);
+			return (uint32_t)-1;
+		}
+		arg.w[2] = in.w[2];
+		arg.w[3] = in.w[3];
+		arg.w[4] = in.w[4];
+		arg.b[20] = in.b[20];
+		arg.b[21] = in.b[21];
+		tisp_s_af_attr((int32_t)(uintptr_t)&arg, 0, 0, 0);	/* ours takes the 24-byte record by address */
+		return 0;
+	case 0x8000044:
+		return (uint32_t)L_apical_isp_af_weight_s_attr_isra_54(r_a1, 0, 0, 0, sp);
+	case 0x8000080:
+		private_copy_from_user(&tuning[0xfe0], user, 0x106);
+		return 0;
+	case 0x8000085:		/* 3D noise reduction ratio */
+		if (val >= 0x100) {
+			isp_printf(1, oem_str_9cc);
+			return (uint32_t)-1;
+		}
+		ret = tisp_s_3dns_ratio(val);
+		if (ret < 0)
+			isp_printf(1, oem_str_9e8);
+		return (uint32_t)ret;
+	case 0x80000a2:
+		ret = (int32_t)L_tisp_s_drc_strength(val, 0, 0, 0, sp);
+		if (ret)
+			isp_printf(1, oem_str_7f8, "apical_isp_drc_strength_s_ctrl", 0x950);
+		return (uint32_t)ret;
+	case 0x80000e0:		/* sensor fps: the core device's event handler sets it and may adjust the value */
+		dev = tuning[0];
+		fps = val;
+		if (fps == t21_s_ctrl_core(tuning)[300 / 4])
+			return 0;
+		handler = dev ? *(const uint32_t *)(uintptr_t)(dev + 0x7c) : 0;
+		if (!dev) {
+			ret = -2;
+		} else if (!handler) {
+			ret = -515;
+		} else {
+			ret = ((int32_t (*)(uint32_t, uint32_t, uint32_t *))(uintptr_t)handler)(dev, 0x2000008, &fps);
+			if (ret == 0) {
+				tuning[0x1028] = fps;
+				L_tisp_set_fps(fps, 0, 0, 0, sp);
+				return 0;
+			}
+		}
+		isp_printf(1, oem_str_8c8, fps, ret);
+		return (uint32_t)ret;
+	case 0x80000e1:
+		core = t21_s_ctrl_core(tuning);
+		if (val != tuning[0x1029]) {
+			tuning[0x1029] = val;
+			core[0x174 / 4] = 1;
+		}
+		return 0;
+	case 0x80000e2:
+		private_copy_from_user(&in, user, 4);
+		tisp_s_module_control(in.w[0]);
+		return 0;
+	case 0x80000e3:
+		L_tisp_s_ev_start(val, 0, 0, 0, sp);
+		return 0;
+	}
+	return t21_s_ctrl_noop(id) ? 0 : (uint32_t)-1;
+}
+
+/* old lift of apical_isp_core_ops_s_ctrl, no caller; removed in the dead-code step of this chain (openimp #539) */
+static uint64_t __maybe_unused L_apical_isp_core_ops_s_ctrl__body(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp, uint32_t *frame)
 {
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
 	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
