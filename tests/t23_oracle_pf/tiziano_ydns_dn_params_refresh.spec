@@ -1,0 +1,3 @@
+tiziano_ydns_dn_params_refresh tiziano_ydns_dn_params_refresh v0
+GLOBAL ydns_gain_old ydns_gain_old 4
+CALLS tiziano_ydns_params_refresh:0=0 tisp_ydns_intp:1=0 tisp_ydns_param_cfg:0=0
