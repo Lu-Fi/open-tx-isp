@@ -193,6 +193,8 @@ KERNEL_HLE = {
     # mutex_lock_interruptible / _killable succeed (openimp #1291)
     'mutex_lock': lambda e: (0, 0), 'mutex_unlock': lambda e: (0, 0), 'mutex_lock_nested': lambda e: (0, 0),
     'mutex_lock_interruptible': lambda e: (0, 0), 'mutex_lock_killable': lambda e: (0, 0), '_cond_resched': lambda e: (0, 0),
+    # CONFIG_PREEMPT 3.10 (T21): the inlined spin_lock_irqsave / spin_unlock of ours calls these (openimp #539, tr-t21d-1222)
+    'add_preempt_count': lambda e: (0, 0), 'sub_preempt_count': lambda e: (0, 0), 'preempt_schedule': lambda e: (0, 0),
 }
 from unicorn.mips_const import UC_MIPS_REG_A2 as _UC_A2  # noqa: E402
 EDGE32 = [0, 1, 2, 3, 0x7fffffff, 0x80000000, 0xffffffff, 0xfffffffe, 0x100, 0x1000, 0x10000]
