@@ -778,6 +778,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
 - `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
 
+## 2026-12-22: T32 BCSH / CCM / SDNS register packers as field tables (openimp #539)
+
+- `t32_bcsh_write` (`driver/t32/tx_isp_t32_bcsh.h`, vendor `tisp_bcsh_write_reg` 0x7be98), `t32_ccm_write`
+  (`tx_isp_t32_ccm.h`, vendor `tisp_ccm_write_reg` 0x8afc0) and `t32_sdns_write_all_reg` (`tx_isp_t32_sdns.h`, vendor
+  `tisp_sdns_write_all_reg` 0x76990) now use the field tables of `tx_isp_t32_tp.h` (`t32_bcsh_fields` 48 words,
+  `t32_ccm_matrix_fields` / `_ev_fields` / `_tail_fields`, `t32_sdns_fields`); `t32_sdns_init` shares the SDNS words
+  (`t32_sdns_put_regs`) instead of carrying a second copy.  No behaviour change (old == new on 30000 host states).
+- Proof: binary oracles `make -C tests t32_binoracle_bcshwr / _ccmwr / _sdnswr` against the vendor module (600 states
+  per function, CCM also across the low-byte wrap of the mode; 0 mismatches, 6 / 9 / 8 mutants detected).
+
 ## 2026-12-22: T32 MDNS / YSP / DMSC / DPC register words readable (openimp #539)
 
 - `t32_mdns_regs` (`driver/t32/tx_isp_t32_mdns.h`, vendor `tisp_mdns_reg_cfg` 0x60b58) was 1440 machine-lifted lines.
