@@ -5100,3 +5100,10 @@ t40_ae_main_init_539_check:
 CHECK_TARGETS += t40_ae_sensor_inform_539_check
 t40_ae_sensor_inform_539_check:
 	sh ./check_t40_ae_sensor_inform_539.sh --mutate
+
+# openimp #1752 / #539: T40 tx_isp_vin_probe initialises the VIN mutex and sensor list inside the 352-byte device
+# (lift x4 offsets), readable (source guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_vin_probe_1752_check
+CHECK_TARGETS += t40_vin_probe_1752_check
+t40_vin_probe_1752_check:
+	sh ./check_t40_vin_probe_1752.sh --mutate

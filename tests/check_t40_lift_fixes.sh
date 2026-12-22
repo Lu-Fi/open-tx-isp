@@ -125,7 +125,7 @@ EOF
 	echo "$body" | grep -q 'vin_state = (int32_t \*)((char \*)proc_sd\[0\] + 0x138 + vinum \* 4);' && echo "$body" | grep -q '\*vin_state = 4;' ||
 		{ echo "check_t40_lift_fixes: #1119 sensor stream on does not set the VIN state word (isp-w00) to 4"; bad=1; }
 	body=$(awk '/^int tx_isp_vin_probe\(struct platform_device \*pdev\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
-	echo "$body" | grep -q '__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));' ||
+	echo "$body" | grep -q '__asm__("la %0, t40_isp_proc_fops" : "=r"(fops));' && echo "$body" | grep -q '^    vin->proc_fops = fops;$' ||
 		{ echo "check_t40_lift_fixes: #1119 vin + 0x38 does not get the isp-w00 fops"; bad=1; }
 	body=$(awk '/^noinline int t40_isp_framesource_show\(struct seq_file \*m, void \*v\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
 	echo "$body" | grep -q 'push = T40_BSS_ADDR(regtrace_irq_frame_done_queue_push_count);' && echo "$body" | grep -q 'seq_printf(m, "the output buffers is: %d\\n", push\[i\]);' ||
@@ -143,7 +143,7 @@ for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, \*mbus_code);/, 2689, \1, 2689);/' 
 	 's/(36, r24 \& (-2));/(36, (uintptr_t)a2 \& (-2));/' \
 	 's/        second = 2;/        second = 1;/' \
 	 's/            \*vin_state = 4;/            *vin_state = 3;/' \
-	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/' \
+	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(fops));/fops = (const void *)0xd1c;/' \
 	 's/^\(    a3 = \)330;/\1__LINE__;/' \
 	 's/t40_1138_11, 95, t40_1138_11, 95,/t40_1138_11, 96, t40_1138_11, 96,/' \
 	 's/"\[%s %d\] Memory allocation failed\\n"/"[%s %d] Memory alloc failed\\n"/' \
