@@ -2,7 +2,7 @@
 # check_t40_procfs_1103.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #1103 T40 isp-w02 write, #1232 VIC completion)
 # Source guard against stock tx-isp-t40.ko (Eufy, md5 e64d88e9):
 #  isp_vic_frd_fops (.data 0xb9c) .write = isp_vic_cmd_set 0x3c00..0x467c: snapraw / mode / dir / help with the stock
-#  strings; vinum slot stride 0x60 (+0x114 w, +0x118 h, +0x148 attr, +0x158 fps), RAW16 w*2 / NV12 w*3>>1 per line,
+#  strings (dir: count >= 5 copies count - 5 bytes, stock e48557c2 0x3a4c..0x3aa4); vinum slot stride 0x60 (+0x114 w, +0x118 h, +0x148 attr, +0x158 fps), RAW16 w*2 / NV12 w*3>>1 per line,
 #  mode 2 = MDNS buffer reg (vinum + 0x1e) * 0x800 + 0x40 with module-control bit 13, WDR 0x1ac = 0x4440 / 0x4441 /
 #  0x4410, vic_mdma_enable(vic, vinum, 0, wdr, num, paddr, fmt), file "%s/snap%d.%s"; snapraw_mode default 2 (.data
 #  0xc08), dir "/tmp" (.data 0xc0c); bounded MDMA wait (open deviation, stock waits 20 jiffies once).
@@ -44,6 +44,7 @@ need=[(fops('t40_isp_vic_frd_fops'), r'\.write = t40_isp_vic_cmd_set,', 'isp-w02
       (b, r'"%s/snap%d\.%s", t40_vic_dir_buf, nv12 \? i : loops - 1 \+ i \* 2,', 'stock file name and index'),
       (b, r'memcpy\(t40_vic_dir_buf, buf \+ 4, count - 5\);', 'dir copy (count - 5)'),
       (b, r'if \(count > 0x43\)', 'dir length limit 0x43'),
+      (b, r'if \(count >= 5\) \{\s*memset\(t40_vic_dir_buf, 0, sizeof\(t40_vic_dir_buf\)\);', 'dir write of 5 bytes clears the dir (stock e48557c2 0x3a7c, no length test; as T41 #1732)'),
       (b, r'kfree\(\(void \*\)\(uintptr_t\)va\);[\s\S]*isp_free_buffer\(pa\);', 'mode 0/1 buffers released'),
       (me, r'uint32_t fmt = \(uint8_t\)fmt_arg, num = buf_num, pa = buf_phys;', 'vic_mdma_enable stack args 5..7 = frames, DMA address, format byte'),
       (me, r'slot = vic_addr \+ index \* T40_VIC_SLOT_STRIDE;', 'vic_mdma_enable slot = vic + vinum * 0x60 (byte offset)'),
@@ -97,6 +98,7 @@ for m in 's/    .write = t40_isp_vic_cmd_set,.*//' \
 	 's/"%s\/snap%d.%s", t40_vic_dir_buf, nv12 ? i : loops - 1 + i \* 2,/"%s\/snap%d.%s", t40_vic_dir_buf, i,/' \
 	 's/        isp_printf(1, "\\t\\t\\t \\"snapraw\\"  is cmd; \\n");//' \
 	 's/strncmp(buf, "dir", 3)/strncmp(buf, "dir ", 4)/' \
+	 's/        if (count >= 5) {/        if (count > 5) {/' \
 	 's/            vic_mdma_irq_function0((void \*)vic_dev, (int)t40_snap_vinum, 0);//' \
 	 's/    __asm__ volatile("" : : "r"(ispmem), "r"(g_abs_b436c));//' \
 	 's/    for (n = t40_ispmem.head; n; n = n->next) {/    for (n = (void *)\&private_clk_enable; n; n = n->next) {/' \

@@ -41726,7 +41726,10 @@ restore:
             ret = -1;
             goto out;
         }
-        if (count > 5) {
+        /* openimp #1103 / bvsweep (as T41 #1732): stock (e48557c2 0x3a7c..0x3aa4) clears the dir and copies
+         * count - 5 bytes without a length test, so "dir " + newline (count 5) sets the empty dir; count < 5
+         * keeps the dir (own guard: stock would copy ~4 GB). */
+        if (count >= 5) {
             memset(t40_vic_dir_buf, 0, sizeof(t40_vic_dir_buf));
             memcpy(t40_vic_dir_buf, buf + 4, count - 5);     /* drops the trailing newline */
         }
