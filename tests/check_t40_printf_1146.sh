@@ -63,7 +63,7 @@ for m in re.finditer(r'\bisp_printf\)?\s*\(',src):
     if fm and fm.group(1) in S and len(a)-2<specs(S[fm.group(1)]): bad.append('%d %s: %d args < %d conversions'%(ln,fm.group(1),len(a)-2,specs(S[fm.group(1)])))
 def sname(s): return next((k for k,v in S.items() if v==s),None)
 spot=[('csi_phy_start',[r'isp_printf\(2, %s, %s, 75, %s, 75, \(uintptr_t\)mipi_sensors, \(uintptr_t\)on_index1\)'%(sname(r'[%s %d] [ %s:%d ] Can not support more than 2(%d) mipi sensor Or Index(%d) set Error\n '),sname('csi_phy_start'),sname('csi_phy_start'))]),
-      ('tx_isp_vin_probe',[r'892, \*\(uint8_t \*\)\(\*\(uintptr_t \*\)\(\(char \*\)s2 \+ 92\) \+ 2\), \*\(uint8_t \*\)\(\*\(uintptr_t \*\)\(\(char \*\)s2 \+ 92\) \+ 3\)\)']),
+      ('tx_isp_vin_probe',[r'892, version\[2\], version\[3\]\)', r'const uint8_t \*version = \*\(const uint8_t \*\*\)\(\(char \*\)pdev \+ 92\);']),
       ('subdev_sensor_ops_ioctl',[r'a2 = \(uintptr_t\)%s;'%sname('tx_isp_vin_g_register'),r'a2 = \(uintptr_t\)%s;'%sname('subdev_sensor_ops_ioctl')])]
 for fn,pats in spot:
     m=re.search(r'^\S[^\n;]*\b%s\([^;{]*\)\s*\n\{(.*?)\n\}'%fn,src,re.S|re.M)

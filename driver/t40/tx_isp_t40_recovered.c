@@ -35604,12 +35604,17 @@ struct t40_vin_stream_sensor {
 /* VIN device: active sensor and module state per input, plus the activation
  * use count and the input count. */
 struct t40_vin_stream_dev {
-    uint8_t reserved_000[0x11c];
+    uint8_t reserved_000[0x38];
+    const void *proc_fops;                      /* +0x38: file operations of the VIN /proc node */
+    uint8_t reserved_03c[0x110 - 0x3c];
+    void *self;                                 /* +0x110: the device itself once the subdev is registered */
+    struct list_head sensors;                   /* +0x114: registered sensor objects */
     struct t40_vin_stream_sensor *sensor[3];    /* +0x11c: active sensor per input */
-    uint8_t reserved_128[0x138 - 0x128];        /* mutex and padding */
+    uint8_t lock[0x138 - 0x128];                /* +0x128: struct mutex "&vin->mlock" */
     uint32_t state[3];                          /* +0x138: module state per input */
     uint32_t refcnt;                            /* +0x144: activation use count */
     uint32_t input_num;                         /* +0x148: number of inputs */
+    uint8_t reserved_14c[0x160 - 0x14c];        /* 352 bytes in all */
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006454 origin=model_output original=vin_s_stream */
@@ -35980,80 +35985,44 @@ static uintptr_t regtrace_core_ops_arg(const char *who, const void *table,
 
 module_param_named(enable_core_ops_cb, regtrace_core_ops_cb, bool, 0644);
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006a7c origin=fragment_seed original=tx_isp_vin_probe */
+/* OEM tx_isp_vin_probe (vendor image 0x6b0c): allocate the VIN device, set up its lock and sensor list, register it as
+ * a subdev of the platform device and publish it as driver data.  All three inputs start in module state 1.
+ * Differences to the OEM: + 56 holds the open isp-w00 file operations (#1119), the subdev ops argument goes through
+ * regtrace_core_ops_arg (enable_core_ops_cb switch). */
 int tx_isp_vin_probe(struct platform_device *pdev)
 {
-    uintptr_t a0 = (uintptr_t)pdev;
+    const uint8_t *version = *(const uint8_t **)((char *)pdev + 92);   /* platform data: module version bytes */
+    struct t40_vin_stream_dev *vin;
+    const void *fops;
+    int ret;
 
-    uint32_t *local_10 = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s2 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(352, 37748736 + 192);
-
-    s0 = v0;
-    if (v0 != 0) { goto tx_isp_vin_probe0x8c; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC4), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_24, t40_pf_25, 873, t40_pf_25, 873); }
-
-    v0 = -12;
-
-tx_isp_vin_probe0x70:
-    return (int)v0;
-
-tx_isp_vin_probe0x8c:
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, 352);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)(s0 + 296, &LC5, 0);
-
-    *(uint32_t *)((char *)s0 + 276) = (s0 + 276);
-    *(uint32_t *)((char *)s0 + 280) = (s0 + 276);
-    s1 = 1;
-    *(uint32_t *)((char *)s0 + 324) = 0;
-    *(uint32_t *)((char *)s0 + 284) = 0;
-    *(uint32_t *)((char *)s0 + 288) = 0;
-    *(uint32_t *)((char *)s0 + 292) = 0;
-    *(uint32_t *)((char *)s0 + 328) = s1;
-    *(uint32_t *)((char *)s0 + 332) = 0;
-    *(uint32_t *)((char *)s0 + 348) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)(s2, s0,
-        regtrace_core_ops_arg("vin", &vin_subdev_ops, (uintptr_t)&sclk_name));
-
-    v1 = (int32_t *)&private_platform_set_drvdata;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC6))); isp_printf(2, t40_1146_30, t40_1146_31, 892, t40_1146_31, 892, *(uint8_t *)(*(uintptr_t *)((char *)s2 + 92) + 2), *(uint8_t *)(*(uintptr_t *)((char *)s2 + 92) + 3)); });
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
-
-        v0 = -12;
-        goto tx_isp_vin_probe0x70;
-
+    vin = private_kmalloc(sizeof(*vin), GFP_KERNEL);
+    if (!vin) {
+        isp_printf(2, t40_pf_24, t40_pf_25, 873, t40_pf_25, 873);
+        return -ENOMEM;
     }
-    *(uint32_t *)((char *)s0 + 272) = s0;
-    local_20 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s2, s0);
+    memset(vin, 0, sizeof(*vin));
+    private_raw_mutex_init((struct mutex *)vin->lock, "&vin->mlock", &t40_mutex_key);
+    INIT_LIST_HEAD(&vin->sensors);
+    vin->input_num = 1;
 
-    /* #1119: OEM 0x7628 stores &video_input_cmd_fops (.data 0xd2c) in vin + 0x38; the lift kept the bare .data offset
-     * 0xd1c.  The open isp-w00 fops is t40_isp_proc_fops[0] (asm la: no C reference, keeps the unit layout). */
-    __asm__("la %0, t40_isp_proc_fops" : "=r"(v1));
-
-    *(uint32_t *)((char *)s0 + 56) = v1;
-    *(uint32_t *)((char *)s0 + 312) = s1;
-    *(uint32_t *)((char *)s0 + 316) = s1;
-    *(uint32_t *)((char *)s0 + 320) = s1;
-
-    v0 = local_20;
-    goto tx_isp_vin_probe0x70;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    ret = tx_isp_subdev_init((uintptr_t)pdev, (uintptr_t)vin,
+                             regtrace_core_ops_arg("vin", &vin_subdev_ops, (uintptr_t)&sclk_name));
+    if (ret) {
+        isp_printf(2, t40_1146_30, t40_1146_31, 892, t40_1146_31, 892, version[2], version[3]);
+        private_kfree(vin);
+        return -ENOMEM;
+    }
+    vin->self = vin;
+    private_platform_set_drvdata(pdev, vin);
+    /* #1119: OEM 0x6c94 stores &video_input_cmd_fops here; the open isp-w00 fops is t40_isp_proc_fops[0] (asm la: no
+     * C reference, keeps the unit layout). */
+    __asm__("la %0, t40_isp_proc_fops" : "=r"(fops));
+    vin->proc_fops = fops;
+    vin->state[0] = 1;
+    vin->state[1] = 1;
+    vin->state[2] = 1;
+    return ret;
 }
 
 /* OEM video_input_cmd_open: PDE_DATA() then tail call into private_single_open_size() (size 0x200); the live
