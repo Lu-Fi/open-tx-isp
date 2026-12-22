@@ -6781,9 +6781,9 @@ int32_t mscaler_sync_sensor_attr(void *subdev, void *video_in);
 int tx_isp_mscaler_probe(struct platform_device *pdev);
 static inline void tx_isp_t30_check_mscaler_layout(void);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0) __asm__("mscaler_frame_channel_streamoff.isra.0");
+int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad) __asm__("mscaler_frame_channel_streamoff.isra.0");
 #endif
-int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0);
+int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad);
 int mscaler_core_ops_init(struct tx_isp_t30_subdev *sd, int on);
 int32_t mscaler_pad_event_handle(void *arg1, int32_t arg2, void **arg3);
 int mscaler_slake_module(void *arg1);
@@ -19136,181 +19136,68 @@ fail_device:
 	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001677c origin=fragment_seed original=mscaler_frame_channel_streamoff.isra.0 */
+/*
+ * OEM mscaler_frame_channel_streamoff.isra.0 (ko 0x1677c): stop a streaming mscaler output channel.
+ * Clear the channel enable bit (register 0x04), wait up to 200 x 2 ms for the channel busy bit
+ * (register 0x08) to drop, then under the IRQ lock release the RGB channel slot, put the pad back to
+ * LINKED, unlink every queued buffer, clear the Y / UV push FIFOs (#371) and zero the channel format.
+ * The stock callers (0x16bf4, 0x17290) ignore the return value (#1682).
+ */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0) __asm__("mscaler_frame_channel_streamoff.isra.0");
+int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad) __asm__("mscaler_frame_channel_streamoff.isra.0");
 #endif
-int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0)
+int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_38 = 0;
-    uint32_t *a1 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uintptr_t gp = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t t0 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+	struct tx_isp_t30_mscaler_output *chan;
+	struct tx_isp_t30_mscaler_device *ms;
+	unsigned long flags;
+	int timeout;
 
-    v0 = 4;
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_output, index) != 0x4c);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_output, state) != 0x50);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_output, mscaler) != 0x64);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_output, fifo) != 0x7c);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_device, rgb_channel_active) != 0x140);
 
-    local_38 = s7;
-    s7 = *(uint8_t *)((char *)a0 + 7);
+	if (pad->state != TX_ISP_ABI_PADSTATE_STREAM)
+		return 0;
+	chan = pad->priv;
+	ms = chan->mscaler;
 
-    s5 = (uintptr_t)&arch_local_irq_save;
-    if (s7 != v0) { goto mscaler_frame_channel_streamoff_isra_00x27c; }
+	flags = arch_local_irq_save();
+	T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
+	if (chan->state != 4) {
+		arch_local_irq_restore(flags);
+		T30_GP_PREEMPT() -= 1;
+		if (T30_GP_FLAGS() & 4)
+			preempt_schedule();
+		return 0;
+	}
+	tx_isp_reg_set(&ms->sd, 0x04, chan->index, chan->index, 0);	/* channel off */
+	chan->state = 3;
+	arch_local_irq_restore(flags);
+	T30_GP_PREEMPT() -= 1;
+	if (T30_GP_FLAGS() & 4)
+		preempt_schedule();
 
-    s0 = *(uint32_t *)((char *)(a0) + 32);
-    s2 = *(uint32_t *)((char *)(s0) + 100);
-    s3 = a0;
-    v0 = (uintptr_t *)arch_local_irq_save();
+	for (timeout = 201; (readl(ms->sd.base + 0x08) & (1 << chan->index)) && --timeout;)
+		msleep(2);
 
-    s4 = v0;
-
-    T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    v0 = *(uint32_t *)((char *)s0 + 80);
-    s1 = (uintptr_t *)&arch_local_irq_restore;
-
-    s1 = (uintptr_t *)&arch_local_irq_restore;
-    if (v0 == s7) { goto mscaler_frame_channel_streamoff_isra_00xc0; }
-
-    arch_local_irq_restore(s4);
-
-    T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    v0 = T30_GP_FLAGS();
-    v0 = (uintptr_t)v0 & 4;
-
-    s7 = local_38;
-    if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x27c; }
-
-    t9 = 0x0;
-
-    return ((int32_t (*)())preempt_schedule)();
-
-mscaler_frame_channel_streamoff_isra_00xc0:
-    local_10 = 0;
-    v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s2, 4, *(uint32_t *)((char *)(s0) + 76), *(uint32_t *)((char *)(s0) + 76), (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
-
-    *(uint32_t *)((char *)s0 + 80) = 3;
-    arch_local_irq_restore(s4);
-
-    T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    v0 = T30_GP_FLAGS();
-    v0 = (uintptr_t)v0 & 4;
-
-    s6 = (uintptr_t)&msleep;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        preempt_schedule();
-
-    }
-    s4 = 201;
-    s7 = 1;
-
-    v0 = *(uint32_t *)((char *)s2 + 184);
-
-mscaler_frame_channel_streamoff_isra_00x12c:
-    v1 = readl((void __iomem *)((char *)v0 + 8));
-    v0 = *(uint32_t *)((char *)s0 + 76);
-    v0 = s7 << (uintptr_t)v0;
-    v0 = (uintptr_t)v0 & v1;
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        s4 = s4 - 1;
-
-        if (s4 != 0) { goto mscaler_frame_channel_streamoff_isra_00x250; }
-
-    }
-    v0 = (uintptr_t *)arch_local_irq_save();
-
-    a0 = v0;
-
-    T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    v0 = 877789184;
-    v1 = *(uint32_t *)((char *)s0 + 12);
-    v0 = (uintptr_t *)(uintptr_t)0x34524742;	/* OEM 168ec: lui 0x3452 + 18242 (the typed v0 scaled it, #371) */
-
-    int _bc_v1_28 = v1 == v0;
-    v0 = 1346502656;
-    if (LIFT_LIKELY(!_bc_v1_28)) {
-
-        v0 = (uintptr_t *)(uintptr_t)0x50424752;	/* OEM 168f8 */
-
-        int _bc_v1_30 = v1 != v0;
-        v0 = 3;
-        if (_bc_v1_30) { goto mscaler_frame_channel_streamoff_isra_00x190; }
-
-    }
-    *(uint32_t *)((char *)s2 + 320) = 0;
-    v0 = 3;
-
-mscaler_frame_channel_streamoff_isra_00x190:
-    *(uint8_t *)((char *)s3 + 7) = v0;
-    /* OEM 16910..16920: LIST_POISON1/2 = 0x00100100 / 0x00200200; on the typed
-     * pointers v0/a1 the lift's "+ 256" / "+ 512" scaled to 0x100400 / 0x200800 (#371) */
-    a1 = (uint32_t *)(uintptr_t)0x00200200;
-    v0 = (uintptr_t *)(uintptr_t)0x00100100;
-    t0 = (uintptr_t)s0 + 124;	/* OEM 16918 addiu t0,s0,124: byte offset of the list head (#371) */
-
-mscaler_frame_channel_streamoff_isra_00x1a8:
-    v1 = *(uint32_t *)((char *)s0 + 124);
-
-    if (t0 != v1) { goto mscaler_frame_channel_streamoff_isra_00x260; }
-
-    writel(1, (void __iomem *)((char *)((*(uint32_t *)((char *)((uintptr_t)s2) + 184)) + ((*(uint32_t *)((char *)((uintptr_t)s0) + 76)) << 8)) + 412));
-    writel(1, (void __iomem *)((char *)((*(uint32_t *)((char *)((uintptr_t)s2) + 184)) + ((*(uint32_t *)((char *)((uintptr_t)s0) + 76)) << 8)) + 416));
-    arch_local_irq_restore(a0);
-
-    T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
-    v0 = T30_GP_FLAGS();
-    v0 = (uintptr_t)v0 & 4;
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        preempt_schedule();
-
-        /* fragment 39: OEM 16984..16990 falls through into the memset tail call
-         * after preempt_schedule; the lift returned here and skipped it (#371) */
-
-    }
-
-    a0 = s0;
-    t9 = (uintptr_t)&memset;
-
-    a2 = 76;
-    a1 = 0;
-
-    return memset((void *)(uintptr_t)a0, a1, a2);
-
-mscaler_frame_channel_streamoff_isra_00x250:
-    msleep(2);
-
-    v0 = *(uint32_t *)((char *)(s2) + 184);
-    goto mscaler_frame_channel_streamoff_isra_00x12c;
-
-mscaler_frame_channel_streamoff_isra_00x260:
-    a2 = *(uint32_t *)((char *)v1 + 4);
-    a3 = *(uint32_t *)((char *)v1 + 0);
-    *(uint32_t *)((char *)a3 + 4) = a2;
-    *(uint32_t *)((char *)a2 + 0) = a3;
-    *(uint32_t *)((char *)v1 + 0) = v0;
-
-    *(uint32_t *)((char *)v1 + 4) = a1;
-    goto mscaler_frame_channel_streamoff_isra_00x1a8;
-
-mscaler_frame_channel_streamoff_isra_00x27c:
-
-    return 0;
+	flags = arch_local_irq_save();
+	T30_GP_PREEMPT() += 1;
+	if (chan->fmt.pix.pixelformat == V4L2_PIX_FMT_BGR32 || chan->fmt.pix.pixelformat == V4L2_PIX_FMT_RGB565)
+		ms->rgb_channel_active = 0;
+	pad->state = TX_ISP_ABI_PADSTATE_LINKED;
+	while (!list_empty(&chan->fifo))
+		list_del(chan->fifo.next);
+	writel(1, ms->sd.base + (chan->index << 8) + 0x19c);	/* Y push FIFO clear */
+	writel(1, ms->sd.base + (chan->index << 8) + 0x1a0);	/* UV push FIFO clear */
+	arch_local_irq_restore(flags);
+	T30_GP_PREEMPT() -= 1;
+	if (T30_GP_FLAGS() & 4)
+		preempt_schedule();
+	memset(&chan->fmt, 0, sizeof(chan->fmt));
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016a24 origin=model_output original=mscaler_core_ops_init */

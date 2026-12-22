@@ -338,6 +338,26 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   (.bss 0x4b10, @0x10af4) (#1766). `tisp_sharpen_intp` gave the first curve a logical shift of the gain; stock uses one
   `sra` for all seven curves (#1767). Both vendor-equal now (oracle-proven, not bit-exact); no visible change expected
   (init path with awb_frz 0, gain words with bit 31 set only). Host oracle only, no device test.
+## 2026-12-22: T30 de-lift: LDC core init, LDC pad events, mscaler stream-off readable (openimp #539)
+- `mscaler_frame_channel_streamoff.isra.0` (OEM 0x1677c) is readable C on the typed mscaler output / device; no
+  behaviour change (the unused return value is now 0, #1682). Oracle-proven, not bit-exact:
+  `tests/bigI_t30_msc_off.spec` 1000 states, 0 mismatches, 20/20 branch directions, 9/9 mutants die.
+- `ldc_pad_event_handle` (OEM 0x14a08) is readable C: typed LDC device (`fmt` at 0x124, chosen parameter entry
+  `param` at 0x174, `regs_shadow[10]` at 0x190), a typed 1104-byte `struct tx_isp_t30_ldc_param`, STREAM_ON in the
+  static helper `ldc_pad_stream_on`, kernel list helpers for the fifos; no behaviour change (the no-conversion
+  messages lose the extra `0` argument the lift added). Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_pad.spec`
+  2000 states, 0 mismatches; the register window is now 0x1000 bytes (STREAM_ON programming and the LUTs are compared,
+  before they faulted out of the 0x100 window), the out fifo of one line holds one entry (FREE_BUFFER walks it),
+  messages compared as strings; 10/10 mutants die. Layout-pinned compare: only the two LDC functions differ (39 other
+  DIFFs are string-label renumbering, checked by content).
+- `ldc_core_ops_init` (OEM 0x13f0c) is readable C with the inlined OEM `ldc_load_parameters` as a static helper and a
+  typed `param_buf` (ldc + 0x1fc); no behaviour change. Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_init.spec`
+  and the new `tests/bigI_t30_ldc_load.spec` (header size / CRC accept and reject paths with fixed data words) against
+  the vendor `tx-isp-t30.ko`, 4000 + 300 states, 34/34 branch directions, 9/9 mutants die; layout-pinned compare:
+  only `ldc_core_ops_init` differs.
+- `tools/ko_emu/t33_binoracle.py`: `CALLS NAME@ARG:LEN:z` compares a C string up to its NUL (a fixed LEN also compared
+  the unrelated .rodata after the format and failed on any layout change); the LDC init spec now also records the
+  `filp_open` path, `snprintf` format, `vfs_read` / `filp_close` / `memset` arguments.
 
 ## 2026-12-23: tests: T41 msca/irsca 1214 oracle runs in the merge gate (openimp #1817)
 - `t41_msca_irsca_1214_check` gave 200/200 false mismatches once a T41 object existed: our `tisp_msca_init` ends with the debug log `t41_note` (strstr/vsnprintf), which the vendor function does not have, so the emulator stopped on our side. The spec marks it `ONOP t41_note` (ours-only log hook, no state, no return value). The check also takes the per-tree object of `tools/oracle_env.sh` (`T41_RECOVERED_O`) when no in-tree `.o` exists, so the gate no longer SKIPs the oracle. Proof: origin/next 31bc0a5f9 plain + noinline object 200 cases 0 mismatches vs stock ko 10534b89; mutants (dropped `tisp_irsca_write_reg`, `0x033c` value) 200/200 mismatches. Harness only, no driver change.
