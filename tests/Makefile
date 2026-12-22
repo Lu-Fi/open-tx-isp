@@ -2505,6 +2505,13 @@ t23_awb_ct_prior_1136_check:
 t41_wdr_unpack_1132_check:
 	sh ./check_t41_wdr_unpack_1132.sh --mutate ../driver/t41
 
+# openimp #1726 / #539: T41 frame_chan_event error paths like stock; oracles with T41_OEM_KO + T41_NOINL_O
+# (frame_chan_event, ispcore_irq_main_fd_work, tx_isp_open, ispcore_frame_channel_streamon); #1727: ispcore_core_ops_init bus words
+.PHONY: t41_frame_paths_1726_check
+CHECK_TARGETS += t41_frame_paths_1726_check
+t41_frame_paths_1726_check:
+	sh ./check_t41_frame_paths_1726.sh --mutate
+
 # openimp #1165: T41 tisp_wdr_process + ev writers by symbol name (source guard; stock oracle with T41_OEM_KO/T41_OBJ)
 t41_wdr_process_1165_check:
 	sh ./check_t41_wdr_process_1165.sh --mutate ../driver/t41
