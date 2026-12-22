@@ -348,6 +348,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: T31 AWB cluster set/get use the stock word mapping (openimp #1759)
+- `tisp_awb_set_cluster_awb_params` copied user words 1..9 straight into the cluster table and kept words 1/2 in
+  unused globals; stock (0x19670) puts user words 3..9 into table words 1..7 and words 1/2 into table words 8/9
+  (ToleranceEn / hold, read by the AWB loop). After a SetAwbClust ours ran shifted thresholds and lost ToleranceEn.
+  Get is the inverse. Proof: new binary oracle `tests/t31_binoracle/awbclu` (8000 cases, 8/8 mutants dead). Host only; device proof owed.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
