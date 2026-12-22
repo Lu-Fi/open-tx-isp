@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T32 BCSH / CCM / SDNS register packers as field tables (openimp #539)
+
+- `t32_bcsh_write` (`driver/t32/tx_isp_t32_bcsh.h`, vendor `tisp_bcsh_write_reg` 0x7be98), `t32_ccm_write`
+  (`tx_isp_t32_ccm.h`, vendor `tisp_ccm_write_reg` 0x8afc0) and `t32_sdns_write_all_reg` (`tx_isp_t32_sdns.h`, vendor
+  `tisp_sdns_write_all_reg` 0x76990) now use the field tables of `tx_isp_t32_tp.h` (`t32_bcsh_fields` 48 words,
+  `t32_ccm_matrix_fields` / `_ev_fields` / `_tail_fields`, `t32_sdns_fields`); `t32_sdns_init` shares the SDNS words
+  (`t32_sdns_put_regs`) instead of carrying a second copy.  No behaviour change (old == new on 30000 host states).
+- Proof: binary oracles `make -C tests t32_binoracle_bcshwr / _ccmwr / _sdnswr` against the vendor module (600 states
+  per function, CCM also across the low-byte wrap of the mode; 0 mismatches, 6 / 9 / 8 mutants detected).
+
 ## 2026-12-22: T32 MDNS / YSP / DMSC / DPC register words readable (openimp #539)
 
 - `t32_mdns_regs` (`driver/t32/tx_isp_t32_mdns.h`, vendor `tisp_mdns_reg_cfg` 0x60b58) was 1440 machine-lifted lines.

@@ -722,60 +722,78 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 	(void)i;
 }
 
+/*
+ * tisp_bcsh_write_reg: the 48 register words of the block in the vendor's write order (struct t32_tp_field,
+ * tx_isp_t32_tp.h): V = a field of the parameter block cp, S = a field of section 19.
+ */
+#define R	T32_TP_R
+#define V	T32_TP_V
+#define S	T32_TP_S
+#define END	T32_TP_END
+
+static const struct t32_tp_field t32_bcsh_fields[] = {
+	R(0xf040), V(0x114, 10, 16), V(0x11a, 10, 0),
+	R(0xf044), V(0x116, 10, 16), V(0x11c, 10, 0),
+	R(0xf048), V(0x118, 10, 16), V(0x11e, 10, 0),
+	R(0xf04c), V(0x120, 10, 16), V(0x126, 10, 0),
+	R(0xf050), V(0x122, 10, 16), V(0x128, 10, 0),
+	R(0xf054), V(0x124, 10, 16), V(0x12a, 10, 0),
+	R(0xf058), V(0x10e, 11, 16), V(0x108, 11, 0),
+	R(0xf05c), V(0x110, 11, 16), V(0x10a, 11, 0),
+	R(0xf060), V(0x112, 11, 16), V(0x10c, 11, 0),
+	R(0xf064), V(0xe0, 14, 16), V(0xdc, 14, 0),
+	R(0xf068), V(0xe4, 14, 0),
+	R(0xf06c), V(0xec, 14, 16), V(0xe8, 14, 0),
+	R(0xf070), V(0xf0, 14, 0),
+	R(0xf074), V(0xf8, 14, 16), V(0xf4, 14, 0),
+	R(0xf078), V(0xfc, 14, 0),
+	R(0xf07c), V(4, 10, 16), S(0x45a, 1, 0),
+	R(0xf080), V(2, 10, 16), V(0, 10, 0),
+	R(0xf084), V(6, 10, 16), S(0x45b, 1, 0),
+	R(0xf088), S(0xd0, 10, 16), S(0xce, 10, 0),
+	R(0xf08c), V(0x2a, 10, 16), V(0x24, 1, 0),
+	R(0xf090), V(0x28, 10, 16), V(0x26, 10, 0),
+	R(0xf094), V(0x80, 10, 16), V(0x7e, 10, 0),
+	R(0xf098), V(0x84, 10, 16), V(0x82, 10, 0),
+	R(0xf09c), V(0x88, 10, 16), V(0x86, 10, 0),
+	R(0xf0a0), V(0x8c, 10, 16), V(0x8a, 10, 0),
+	R(0xf0a4), V(0x48, 1, 16), V(0x8e, 10, 0),
+	R(0xf0a8), V(0x92, 10, 16), V(0x90, 10, 0),
+	R(0xf0ac), V(0x96, 10, 16), V(0x94, 10, 0),
+	R(0xf0b0), V(0x9a, 10, 16), V(0x98, 10, 0),
+	R(0xf0b4), V(0x9e, 10, 16), V(0x9c, 10, 0),
+	R(0xf0b8), V(0xa0, 10, 0),
+	R(0xf0bc), V(0xa4, 15, 16), V(0xa2, 15, 0),
+	R(0xf0c0), V(0xa8, 15, 16), V(0xa6, 15, 0),
+	R(0xf0c4), V(0xac, 15, 16), V(0xaa, 15, 0),
+	R(0xf0c8), V(0xb0, 15, 16), V(0xae, 15, 0),
+	R(0xf0cc), V(0x46, 13, 16), V(0x44, 13, 3), V(0x2c, 1, 0),
+	R(0xf0d0), V(0x30, 10, 16), V(0x2e, 10, 0),
+	R(0xf0d4), V(0x3c, 13, 16), V(0x3e, 13, 0),
+	R(0xf0d8), V(0x40, 13, 16), V(0x42, 13, 0),
+	R(0xf0dc), V(0xa, 10, 16), V(8, 10, 0),
+	R(0xf0e0), V(0xe, 10, 16), V(0xc, 10, 0),
+	R(0xf0e4), S(0x465, 1, 16), V(0x10, 10, 0),
+	R(0xf0e8), V(0x14, 10, 16), V(0x12, 10, 0),
+	R(0xf0ec), V(0x18, 10, 16), V(0x16, 10, 0),
+	R(0xf0f0), V(0x1a, 10, 0),
+	R(0xf0f4), V(0x1c, 32, 0),
+	R(0xf0f8), V(0x20, 32, 0),
+	R(0xf0fc), V(0xb4, 10, 16), V(0xb3, 6, 4), V(0xb2, 2, 0),
+	END,
+};
+
+#undef R
+#undef V
+#undef S
+#undef END
+
 /* tisp_bcsh_write_reg: all registers of the block; returns the number of writes */
 static inline unsigned int t32_bcsh_write(const struct t32_bcsh *st, struct t32_front_write *w)
 {
-	const u8 *sec = st->sec, *cp = st->cp;
 	unsigned int n = 0;
-	int k;
 
-	/* tisp_bcsh_write_reg */
-#define P(i)		t32_tp_le16(cp + 2 * (i))
-#define HM(i)		(t32_front_le32(cp + 0xdc + 4 * (i)) & 0x3fff)
-	T32_FWR(w, n, 0xf040, (P(0x8a) & 0x3ff) << 16 | (P(0x8d) & 0x3ff));
-	T32_FWR(w, n, 0xf044, (P(0x8b) & 0x3ff) << 16 | (P(0x8e) & 0x3ff));
-	T32_FWR(w, n, 0xf048, (P(0x8c) & 0x3ff) << 16 | (P(0x8f) & 0x3ff));
-	T32_FWR(w, n, 0xf04c, (P(0x90) & 0x3ff) << 16 | (P(0x93) & 0x3ff));
-	T32_FWR(w, n, 0xf050, (P(0x91) & 0x3ff) << 16 | (P(0x94) & 0x3ff));
-	T32_FWR(w, n, 0xf054, (P(0x92) & 0x3ff) << 16 | (P(0x95) & 0x3ff));
-	T32_FWR(w, n, 0xf058, (P(0x87) & 0x7ff) << 16 | (P(0x84) & 0x7ff));
-	T32_FWR(w, n, 0xf05c, (P(0x88) & 0x7ff) << 16 | (P(0x85) & 0x7ff));
-	T32_FWR(w, n, 0xf060, (P(0x89) & 0x7ff) << 16 | (P(0x86) & 0x7ff));
-	T32_FWR(w, n, 0xf064, HM(1) << 16 | HM(0));
-	T32_FWR(w, n, 0xf068, HM(2));
-	T32_FWR(w, n, 0xf06c, HM(4) << 16 | HM(3));
-	T32_FWR(w, n, 0xf070, HM(5));
-	T32_FWR(w, n, 0xf074, HM(7) << 16 | HM(6));
-	T32_FWR(w, n, 0xf078, HM(8));
-	T32_FWR(w, n, 0xf07c, (P(2) & 0x3ff) << 16 | (sec[0x45a] & 1U));
-	T32_FWR(w, n, 0xf080, (P(1) & 0x3ff) << 16 | (P(0) & 0x3ff));
-	T32_FWR(w, n, 0xf084, (P(3) & 0x3ff) << 16 | (sec[0x45b] & 1U));
-	T32_FWR(w, n, 0xf088, (t32_tp_le16(sec + 0xd0) & 0x3ff) << 16 | (t32_tp_le16(sec + 0xce) & 0x3ff));
-	T32_FWR(w, n, 0xf08c, (P(0x15) & 0x3ff) << 16 | (cp[0x24] & 1U));
-	T32_FWR(w, n, 0xf090, (P(0x14) & 0x3ff) << 16 | (P(0x13) & 0x3ff));
-	for (k = 0; k < 4; k++)
-		T32_FWR(w, n, 0xf094 + 4 * k, (P(0x40 + 2 * k) & 0x3ff) << 16 | (P(0x3f + 2 * k) & 0x3ff));
-	T32_FWR(w, n, 0xf0a4, (cp[0x48] & 1U) << 16 | (P(0x47) & 0x3ff));
-	for (k = 0; k < 4; k++)
-		T32_FWR(w, n, 0xf0a8 + 4 * k, (P(0x49 + 2 * k) & 0x3ff) << 16 | (P(0x48 + 2 * k) & 0x3ff));
-	T32_FWR(w, n, 0xf0b8, P(0x50) & 0x3ff);
-	for (k = 0; k < 4; k++)
-		T32_FWR(w, n, 0xf0bc + 4 * k, (P(0x52 + 2 * k) & 0x7fff) << 16 | (P(0x51 + 2 * k) & 0x7fff));
-	T32_FWR(w, n, 0xf0cc, (P(0x22) & 0x1fffU) << 3 | (P(0x23) & 0x1fffU) << 16 | (cp[0x2c] & 1U));
-	T32_FWR(w, n, 0xf0d0, (P(0x18) & 0x3ff) << 16 | (P(0x17) & 0x3ff));
-	T32_FWR(w, n, 0xf0d4, (P(0x1e) & 0x1fffU) << 16 | (P(0x1f) & 0x1fff));
-	T32_FWR(w, n, 0xf0d8, (P(0x20) & 0x1fffU) << 16 | (P(0x21) & 0x1fff));
-	T32_FWR(w, n, 0xf0dc, (P(5) & 0x3ff) << 16 | (P(4) & 0x3ff));
-	T32_FWR(w, n, 0xf0e0, (P(7) & 0x3ff) << 16 | (P(6) & 0x3ff));
-	T32_FWR(w, n, 0xf0e4, (sec[0x465] & 1U) << 16 | (P(8) & 0x3ff));
-	T32_FWR(w, n, 0xf0e8, (P(10) & 0x3ff) << 16 | (P(9) & 0x3ff));
-	T32_FWR(w, n, 0xf0ec, (P(12) & 0x3ff) << 16 | (P(11) & 0x3ff));
-	T32_FWR(w, n, 0xf0f0, P(13) & 0x3ff);
-	T32_FWR(w, n, 0xf0f4, t32_front_le32(cp + 0x1c));
-	T32_FWR(w, n, 0xf0f8, t32_front_le32(cp + 0x20));
-	T32_FWR(w, n, 0xf0fc, (cp[0xb3] & 0x3fU) << 4 | (P(0x5a) & 0x3ffU) << 16 | (cp[0xb2] & 3U));
-#undef P
-#undef HM
+	t32_tp_put_fields(t32_bcsh_fields, st->sec, st->cp, w, &n);
 	return n;
 }
 
