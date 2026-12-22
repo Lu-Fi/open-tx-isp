@@ -3935,3 +3935,10 @@ t40_osd_attr_1711_check:
 CHECK_TARGETS += t40_core_isr_1724_check
 t40_core_isr_1724_check:
 	sh ./check_t40_core_isr_1724.sh --mutate
+
+# openimp #539 / #1728: T40 tisp_s_module_control, tisp_lce_curve_init_default readable and stock-equal (source guard +
+# mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_small_1222_check
+CHECK_TARGETS += t40_small_1222_check
+t40_small_1222_check:
+	sh ./check_t40_small_1222.sh --mutate

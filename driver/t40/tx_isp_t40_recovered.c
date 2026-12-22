@@ -62061,98 +62061,32 @@ struct t40_lce_refresh_tail {
  * Tisp_lce_soft has no return path in the recovered object, so the stock tail
  * below the call only documents what the OEM does after a normal return.
  */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004b984 origin=fragment_seed original=tisp_lce_curve_init_default */
+/*
+ * OEM tisp_lce_curve_init_default (stock tx-isp-t40.ko 0x4b984): start curves of the LCE block of one sensor
+ * (a0 != 0: second sensor) and their first register load.  +5940: 512 bytes, the ramp 0, 16 .. 240 repeated;
+ * +10676: 32 words 0, 32 .. 992; +10804: 2048 bytes, that word ramp repeated.  Result: the last memcpy.
+ */
 int32_t tisp_lce_curve_init_default(uint32_t a0)
 {
-    uintptr_t a1 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t t9 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    uint8_t *para = (uint8_t *)(a0 != 0 ? lce_seco_save_para : lce_main_save_para);
+    uint8_t *curve = para + 5940;
+    uint16_t *ramp = (uint16_t *)(para + 10676);
+    uint8_t *bank = para + 10804;
+    uint32_t i, n;
 
-    s3 = a0;
-    if (a0 == 0) { goto tisp_lce_curve_init_default0x150; }
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    s0 = *(uint32_t *)((char *)((char *)&lce_seco_save_para));
-
-tisp_lce_curve_init_default0x28:
-    a0 = s0 + 5940;
-    v1 = s0 + 5956;
-    v0 = 0;
-    s2 = a0;
-
-    do {
-        *(uint8_t *)((char *)a0 + 0) = v0;
-        v0 = v0 + 16;
-        a0 = a0 + 1;
-
-        v0 = (uintptr_t)v0 & 255;
-    } while (LIFT_UNLIKELY(a0 != v1));
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)s2, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 5972), (void *)(uintptr_t)s2, 32);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 6004), (void *)(uintptr_t)s2, 64);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 6068), (void *)(uintptr_t)s2, 128);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 6196), (void *)(uintptr_t)s2, 256);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_write_all_reg)(s3);
-
-    v1 = s0 + 10676;
-    v0 = 0;
-    a1 = v1;
-    a0 = 1024;
-
-    do {
-        *(uint16_t *)((char *)v1 + 0) = v0;
-        v0 = v0 + 32;
-        v0 = (uintptr_t)v0 & 65535;
-
-        v1 = v1 + 2;
-    } while (LIFT_UNLIKELY(v0 != a0));
-
-    s2 = s0 + 10804;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 10804), (void *)(uintptr_t)a1, 64);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 10868), (void *)(uintptr_t)s2, 64);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 10932), (void *)(uintptr_t)s2, 128);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 11060), (void *)(uintptr_t)s2, 256);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 11316), (void *)(uintptr_t)s2, 512);
-
-    a1 = s2;
-    a0 = s0 + 11828;
-
-    t9 = s1;
-
-    a2 = 1024;
-
-    /* vendor asm, translated below (#1418 checked): 4bacc:	03200408 	jr.hb	t9 */
-
-    /* vendor asm, translated below (#1418 checked): 4bad0:	27bd0028 	addiu	sp,sp,40 */
-    /* stock tail call: memcpy(s0 + 11828, s2, 1024) (#189: the lift dropped the `jr t9` (t9 = memcpy), so the last 1 KB copy never ran and the code fell through into the sec/main branch below) */
-    memcpy((void *)a0, (void *)a1, (size_t)a2);
-    return 0;
-
-tisp_lce_curve_init_default0x150:
-    v0 = (uintptr_t *)&isp_memopt;
-
-    s0 = *(uint32_t *)((char *)((char *)&lce_main_save_para));
-    goto tisp_lce_curve_init_default0x28;
-
-    return 0;
+    for (i = 0; i < 16; i++)
+        curve[i] = (uint8_t)(i * 16);
+    for (n = 16; n < 512; n *= 2)
+        memcpy(curve + n, curve, n);
+    tisp_lce_write_all_reg(a0);
+    for (i = 0; i < 32; i++)
+        ramp[i] = (uint16_t)(i * 32);
+    memcpy(bank, ramp, 64);
+    for (n = 64; n < 1024; n *= 2)
+        memcpy(bank + n, bank, n);
+    return (int32_t)(uintptr_t)memcpy(bank + 1024, bank, 1024);
 }
+#line 89669
 
 /* OEM tisp_lce_top_change_state (e64d88e9 ko 0x4c500): tool = channel ? lce_seco_tool_para : lce_main_tool_para;
  * if tool word 2 (ready state) == 1: lce_data_refresh_flag[channel] = 3 and tail call
@@ -69266,101 +69200,33 @@ int32_t tisp_day_or_night_g_ctrl(uint32_t channel)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000071d5c origin=fragment_seed original=tisp_s_module_control */
+/*
+ * OEM tisp_s_module_control (stock tx-isp-t40.ko 0x71d5c): set the module bypass word of one sensor (ISP register
+ * (vinum + 16) * 4, bits 0..21; the upper bits stay).  A changed bit 13 restarts MDNS, a changed bit 7 or 21 the LCE
+ * top state.  The word is only written when every module the tuning file leaves uninitialised (the day or night
+ * mask of tparams_status) stays bypassed; else stock prints and returns.
+ */
 int32_t tisp_s_module_control(uint32_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t reg = (a0 + 16) << 2;
+    uint32_t old = (uint32_t)system_reg_read(reg);
+    uint32_t word = (a1 & 0x3fffff) | (old & 0xffc00000);
+    uint32_t changed = a1 ^ old;
+    const uint32_t *masks = (const uint32_t *)(uintptr_t)tparams_status_storage[a0];
+    int32_t ret;
 
-    s2 = a0 + 16;
-    s2 = (uintptr_t)s2 << 2;
-    s1 = a0;
-    s0 = a1;
-    s3 = 4290772992;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((a0 + 16) << 2);
-
-    a1 = (uintptr_t)v0 & (uintptr_t)s3;
-    s3 = (uintptr_t)s0 & 0x3fffff;
-    s0 = (uintptr_t)s0 ^ (uintptr_t)v0;
-    s4 = (uintptr_t)s0 & 8192;
-
-    s3 = (uintptr_t)s3 | a1;
-    if (LIFT_LIKELY(s4 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(s1);
-
-    }
-    v0 = 0x200080;
-    /* stock `and s0, s0, v0` (lost by the lift: any changed control bit called tisp_lce_top_change_state) (#189) */
-    s0 = (uintptr_t)s0 & (uintptr_t)v0;
-
-    v1 = (int32_t *)&tparams_status;
-    if (LIFT_LIKELY(s0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_top_change_state)(s1);
-
-        v1 = (int32_t *)&tparams_status;
-
-    }
-    v0 = (uintptr_t)s1 << 2;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    a0 = *(uint32_t *)((char *)v1 + 0);
-    v1 = (int32_t *)&day_night;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 == 0) { goto tisp_s_module_control0x120; }
-
-    v1 = *(uint32_t *)((char *)a0 + 4);
-
-tisp_s_module_control0xbc:
-    v0 = 4290772992;
-    v0 = (uintptr_t)s3 | (uintptr_t)v0;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = -1;
-
-    int _bc_v0_14 = v0 == v1;
-    v0 = 284;
-    if (_bc_v0_14) { goto tisp_s_module_control0x128; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC2))); isp_printf(2, t40_1146_184, t40_1146_185, 284, t40_1146_185, 284); });
-
-    return (int32_t)v0;
-
-tisp_s_module_control0x104:
-    return (int32_t)v0;
-
-tisp_s_module_control0x120:
-    v1 = *(uint32_t *)((char *)(a0) + 0);
-    goto tisp_s_module_control0xbc;
-
-tisp_s_module_control0x128:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2, s3);
-
-    if (s4 == 0) { goto tisp_s_module_control0x104; }
-
-    a0 = s1;
-
-    t9 = 0x0;
-
-    /* vendor asm, translated below (#1418 checked): 71ec0:	03200408 	jr.hb	t9 */
-
-    /* vendor asm, translated below (#1418 checked): 71ec4:	27bd0030 	addiu	sp,sp,48 */
-
-    /* stock tail call: tisp_mdns_reg_trig(a0) = system_reg_write((a0 + 30) << 11 | 4, 1) (a0 = s1); only after a changed bit 13 (MDNS enable) (#189) */
-    system_reg_write(((uintptr_t)s1 + 30) * 2048 + 4, 1);
-
-    return 0;
+    if (changed & 0x2000)
+        tisp_mdns_start(a0);
+    if (changed & 0x200080)
+        tisp_lce_top_change_state(a0);
+    if ((word | 0xffc00000 | masks[day_night_storage[a0] != 0]) != 0xffffffff)
+        return isp_printf(2, t40_1146_184, t40_1146_185, 284, t40_1146_185, 284);
+    ret = system_reg_write(reg, word);
+    if (changed & 0x2000)
+        return tisp_mdns_reg_trig(a0);
+    return ret;
 }
+#line 118193
 
 /* OEM tisp_g_module_control (ko 0x71ec8) */
 int32_t tisp_g_module_control(int32_t vinum, int32_t *buf)
