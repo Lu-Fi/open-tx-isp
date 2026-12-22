@@ -45,8 +45,11 @@ need=[(body('dump_aisp_info_open'), r'single_open_size\([^;]*aisp_core_debug_sho
       (src, r'isp_vic_frd_fops\.write = t41_isp_vic_cmd_set;', 'isp_vic_frd_fops.write (isp-w02, stock isp_vic_cmd_set 0x3904)'),
       (fops('ivdc_proc_fops'), r'\.write = t41_proc_ivdc_writel,', 'ivdc_proc_fops.write (stock proc_ivdc_writel 0xe138)'),
       (fops('isp_info_proc_fops'), r'\.write = t41_isp_save_cmd_set,', 'isp_info_proc_fops.write (stock isp_save_cmd_set 0x6fbd8)'),
-      (body('t41_isp_vic_cmd_set'), r'vic_mdma_enable\(vic, 0, 0, fmt != 7 && [^;]*\+ 0x94\) != 0, num,\s*\*\(uint32_t \*\)\(vic \+ 0x1a8\), fmt\);', 'w02 snapraw: vic_mdma_enable(vic, 0, 0, wdr, num, paddr, fmt)'),
-      (body('t41_isp_vic_cmd_set'), r'bpl = \*\(uint32_t \*\)\(vic \+ 0x114\) \* 3 >> 1;', 'w02 snapraw: NV12 line = width * 3 / 2'),
+      (body('t41_isp_vic_cmd_set'), r'vic_mdma_enable\(vic, 0, 0, fmt != 7 && attr->wdr_mode != 0, num,\s*dev->snap_paddr, fmt\);', 'w02 snapraw: vic_mdma_enable(vic, 0, 0, wdr, num, paddr, fmt)'),
+      (body('t41_isp_vic_cmd_set'), r'bpl = dev->width \* 3 >> 1;', 'w02 snapraw: NV12 line = width * 3 / 2'),
+      (src, r'uint8_t reserved_084\[0x94 - 0x84\];\s*uint32_t wdr_mode;', 'w02 snapraw: sensor attr +0x94 = WDR mode'),
+      (src, r'uint8_t reserved_0ec\[0x114 - 0xec\];\s*uint32_t width;', 'w02 snapraw: VIC +0x114 = width'),
+      (src, r'uint8_t reserved_14c\[0x1a8 - 0x14c\];\s*uint32_t snap_paddr;', 'w02 snapraw: VIC +0x1a8 = snap buffer paddr'),
       (body('t41_proc_ivdc_writel'), r'\*\(uint32_t \*\)\(regs \+ 0xbc\) = stride << 16 \| stride;', 'ivdc snapyuv: stride register +0xbc'),
       (src, r'module_param_array_named\(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0\);', 'tx_isp_core_ioctl_mask is the stock ushort [12] array'),
       (src, r'static char t41_vic_dir_buf\[64\][^;]*= "/tmp";', 'snapraw dir default /tmp (stock .data 0xfac)'),
@@ -75,7 +78,8 @@ for m in 's/    return (int32_t)count;/    return 0;/' \
 	 's/(dev + 0x174) = 3;/(dev + 0x170) = 3;/' \
 	 's/    isp_vic_frd_fops.write = t41_isp_vic_cmd_set;.*//' \
 	 's/    .write = t41_proc_ivdc_writel,//' \
-	 's/bpl = \*(uint32_t \*)(vic + 0x114) \* 3 >> 1;/bpl = *(uint32_t *)(vic + 0x114) * 3;/' \
+	 's/bpl = dev->width \* 3 >> 1;/bpl = dev->width * 3;/' \
+	 's/uint8_t reserved_14c\[0x1a8 - 0x14c\];/uint8_t reserved_14c[0x1a4 - 0x14c];/' \
 	 's/t41_snapraw_mode __attribute__((section(".data.t41_1103w"))) = 2;/t41_snapraw_mode __attribute__((section(".data.t41_1103w"))) = 0;/'; do
 	n=$((n + 1)); sed "$m" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t41_procfs_1103: mutation $n did not apply"; exit 1; }
