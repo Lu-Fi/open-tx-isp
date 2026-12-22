@@ -13,13 +13,24 @@ Rules, in order; the first that gives ONE vendor function wins:
              t33_aec_tisp_set_fps -> tisp_set_fps
   lead       the comment right above the definition starts with "<vendor function> (vendor 0xADDR" and ADDR is the
              address of that function in the vendor ko (a lifted static: aw_flicker -> tisp_flicker_init)
+  norm       the names are equal after lower-casing, dropping the leading tisp_ / tiziano_ / lib_tisp_ / t32_ / t33_ /
+             tx_os_ words and a _t32 / _t33 word inside: t32_msca_curve_calc -> tisp_msca_t33_curve_calc,
+             t32_defog_soft -> Tiziano_defog_soft (round 3)
   suffix     the comment right above the definition starts with "<vendor function>:" or "<vendor function> (" and our
              name without its SoC/module prefix is the tail of that vendor name: t33_aec_dn_par_refresh ->
              normal_ae_dn_par_refresh (two independent signals; a comment alone names context too often)
+  named      the comment right above the definition starts with "<vendor function>:" or "<vendor function> (", its first
+             line names no other vendor function, our argument count fits the argument registers the vendor function
+             reads (vendor_args) and both names share a word of >= 3 letters: t33_ysp_frame_done ->
+             tisp_ysp_t33_frame_done_interrupt (three signals); t33_newton above func_mdns_fixpoint_sqrt stays NOVENDOR
+  A norm / named claim of a name without the SoC's prefix loses against the one claim of a t33_* name in the T33
+  build (t32_msca_api_get_autozoom is included but not built there, t33_msca_get_autozoom is the T33 code).
+  The norm and named rules never map a name of the other SoC (t33_* / *_t33_* in the T32 build): those variants sit
+  in #if branches the other SoC does not build.
 Never guessed (NOVENDOR with the reason):
   - the vendor symbol occurs more than once in the ko, or another of our functions has that vendor name already
     (exact), or two of ours claim it through rules of the same strength (one claim by a stronger rule wins:
-    prefix > tisp > modprefix > lead > suffix; at equal strength the one name with the SoC's own prefix wins)
+    prefix > tisp > modprefix > norm > lead > suffix > named; at equal strength the one name with the SoC's own prefix wins)
   - no rule: no vendor function of this name (our glue / infrastructure, or the vendor inlined it)
 A wrong pairing cannot fake a proof (the oracle compares the two), but it would file false DEVIATIONs: keep rules strict.
 
@@ -36,14 +47,18 @@ PREFIX = re.compile(r'^t3[23]_(?:tx_os_)?')
 MODPREFIX = re.compile(r'^t3[23]_[a-z0-9]+_')
 CLONE = re.compile(r'^(\w+?)_(isra|constprop|part|cold)_(\d+)$')
 LEAD = re.compile(r'^\s*\**\s*(\w+)\s*\(vendor\s+0x([0-9a-fA-F]+)')
-RANK = ('clone', 'prefix', 'tisp', 'modprefix', 'lead', 'suffix')     # strongest first: decides between two claims of one vendor name
+RANK = ('clone', 'prefix', 'tisp', 'modprefix', 'norm', 'lead', 'suffix', 'named')     # strongest first: decides between two claims of one vendor name
 NAMED = re.compile(r'^\s*\**\s*(\w+)\s*(?::|\()')
 
 
 class Vendor:
     """vendor function names -> addresses (FUNC symbols in a code section); names that occur more than once"""
-    def __init__(self, funcs, dups=()):
-        self.addr = dict(funcs); self.dups = set(dups)
+    def __init__(self, funcs, dups=(), args=None):
+        self.addr = dict(funcs); self.dups = set(dups); self.args = dict(args or {})
+        self.norm = collections.defaultdict(list)          # norm key -> unique vendor names (rule norm)
+        for n in self.addr:
+            if n not in self.dups:
+                self.norm[norm_key(n)].append(n)
 
     def unique(self, n):
         return n in self.addr and n not in self.dups
@@ -55,7 +70,29 @@ class Vendor:
         for s in e.get_section_by_name('.symtab').iter_symbols():
             if s.name and s['st_info']['type'] == 'STT_FUNC' and isinstance(s['st_shndx'], int):
                 cnt[s.name] += 1; addr[s.name] = s['st_value']
-        return cls(addr, {n for n, c in cnt.items() if c > 1})
+        dups = {n for n, c in cnt.items() if c > 1}
+        return cls(addr, dups, vendor_args(ko, set(addr) - dups))
+
+
+def norm_key(n):
+    """rule norm: lower case, no clone suffix, no _t32/_t33 word inside, no leading tisp_/tiziano_/lib_tisp_/t3x_/tx_os_"""
+    s = re.sub(r'\.(?:isra|constprop|part)\.\d+', '', n).lower()
+    s = re.sub(r'_t3[23](?=_|$)', '', s)
+    while True:
+        t = re.sub(r'^(?:tisp_|tiziano_|lib_tisp_|t3[23]_|tx_os_)', '', s)
+        if t == s:
+            return s
+        s = t
+
+
+def other_soc(n, soc):
+    """N is a name of the other T3x SoC in this SoC's build (t33_foo / foo_t33_bar in the T32 build)"""
+    o = {'t32': 't33', 't33': 't32'}.get(soc)
+    return bool(o) and o == 't33' and bool(re.search(r'(?:^|_)t33(?:_|$)', n))
+
+
+def words(n):
+    return {w for w in re.split(r'[_\d]+', norm_key(n)) if len(w) >= 3}
 
 
 def _srcs_dst(w):
@@ -143,8 +180,9 @@ def lead_comment(text, start):
     return m.group(1) if m else ''
 
 
-def rule(n, comment, v):
-    """(vendor name, rule) or (None, reason) for our function N with the comment above its definition"""
+def rule(n, comment, v, npar=None, soc=''):
+    """(vendor name, rule) or (None, reason) for our function N with the comment above its definition (NPAR: our
+    argument registers, n_params; SOC: the module's SoC)"""
     if n in v.addr:
         return (n, 'exact') if v.unique(n) else (None, 'ambiguous: the vendor ko has several %s' % n)
     m = CLONE.match(n)
@@ -160,6 +198,9 @@ def rule(n, comment, v):
     c = MODPREFIX.sub('', n)
     if c != n and '_' in c and c in v.addr:
         return (c, 'modprefix') if v.unique(c) else (None, 'ambiguous: the vendor ko has several %s' % c)
+    c = v.norm.get(norm_key(n), [])
+    if not other_soc(n, soc) and len(c) == 1 and c[0] != n:
+        return c[0], 'norm'
     m = LEAD.match(comment)
     if m and v.unique(m.group(1)) and v.addr[m.group(1)] == int(m.group(2), 16):
         return m.group(1), 'lead'
@@ -168,6 +209,12 @@ def rule(n, comment, v):
         tail = MODPREFIX.sub('', n) if MODPREFIX.match(n) else PREFIX.sub('', n)
         if len(tail) >= 8 and '_' in tail and m.group(1) != tail and m.group(1).endswith('_' + tail):
             return m.group(1), 'suffix'
+        first = comment.lstrip(' *').split('\n')[0]
+        others = [w for w in re.findall(r'\w+', first) if w in v.addr and w != m.group(1)]
+        lo, hi = v.args.get(m.group(1), (None, None))
+        if (not others and lo is not None and npar is not None and lo <= npar and min(npar, 4) <= hi
+                and not other_soc(n, soc) and words(n) & words(m.group(1))):
+            return m.group(1), 'named'
     return None, 'no vendor function of this name (our glue / infrastructure, or inlined by the vendor)'
 
 
@@ -224,7 +271,7 @@ def our_funcs(tree, soc):
 
 def build(units, every, v, soc=''):
     """rows: our name -> [vendor | None, rule | reason]"""
-    rows = {n: list(rule(n, u[1], v)) for n, u in units.items()}
+    rows = {n: list(rule(n, u[1], v, u[2] if len(u) > 2 else None, soc)) for n, u in units.items()}
     claim = collections.defaultdict(list)          # vendor name -> [(rank, ours)] of the non-exact mappings
     for n, r in rows.items():
         if r[0] and r[1] != 'exact':
@@ -239,6 +286,9 @@ def build(units, every, v, soc=''):
         own = [x for x in best if x[1].startswith(soc + '_')]
         if len(best) > 1 and len(own) == 1:      # t33_foo and t32_foo both in the T33 build: the T33 variant is the T33 code
             best = own
+        mine = [x for x in c if x[1].startswith(soc + '_')]
+        if RANK[best[0][0]] in ('norm', 'named') and len(mine) == 1 and not best[0][1].startswith(soc + '_'):
+            best = mine                          # a norm / named claim of shared t32 code does not beat the T33 variant
         if len(best) > 1 or best[0][1] != n:     # several claims: the one claim of the strongest rule wins, else none
             w = ('; %s maps by the stronger rule %s' % (best[0][1], RANK[best[0][0]])) if len(best) == 1 else ''
             r[:] = [None, 'ambiguous: %d of ours map to %s (rule %s)%s' % (len(c), r[0], r[1], w)]
