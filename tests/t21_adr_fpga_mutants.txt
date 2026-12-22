@@ -1,0 +1,28 @@
+s/if (i < 100)$/if (i < 50)/
+s/for (j = 1; j <= 4; j++) {/for (j = 1; j <= 3; j++) {/
+s/row\[j\] = row\[j - 1\] + 1;/row[j] = row[j - 1] + 2;/
+s/t21_adr_knee_row_rising(row_ctc, 1);/t21_adr_knee_row_rising(row_ctc, 0);/
+s/y2 = lut\[2\] + y1 - lut\[1\];/y2 = lut[2];/
+s/ctc_mux\[j\] = 0xfffff \//ctc_mux[j] = 0xffffe \//
+s/t21_adr_mul(10, v, v), 0x800);/t21_adr_mul(10, v, v), 0x900);/
+s/target = mean - blk_light\[1\];/target = mean + blk_light[1];/
+0,/blk_light\[3\] \* blk_light\[3\]/s//blk_light[4] * blk_light[4]/
+s/v << 10, 0x19000)/v << 10, 0x19400)/
+s/t = (map_mode\[6\] << 17) -/t = (map_mode[6] << 16) -/
+s/&blk_hist_n\[5 \* b + 1\];/\&blk_hist_n[5 * b];/
+s/t = t21_adr_div(16, map_mode\[10\] << 16,/t = t21_adr_div(16, map_mode[9] << 16,/
+s/if (lut\[3\] <= x3)/if (lut[2] <= x3)/
+s/return base + (min_step < step ? step : min_step);/return base + (min_step < step ? min_step : step);/
+s/map_y\[0\] = x \* slope_max\[0\] \/ 65536;/map_y[0] = x * slope_max[0] \/ 32768;/
+s/(x - map_x\[j - 1\]) > slope_max\[j\]) {/(x - map_x[j - 1]) > slope_max[j - 1]) {/
+s/if (slope_limit != 1)/if (slope_limit != 2)/
+s/y8 - y4, x8 - x4, x8, x);/y8 - y3, x8 - x4, x8, x);/
+s/hist_den = 0x140000;/hist_den = 0x150000;/
+s/blk_div = v \/ 20;/blk_div = v \/ 21;/
+s/w_dist\[i\] = 0xfffff - i;/w_dist[i] = 0xffffe - i;/
+s/if (d > 0x3ffffc)/if (d > 0x2ffffc)/
+0,/if (e > 0xeffff)/s//if (e > 0x1ffff)/
+s/(uint32_t)ev_knot\[i\], arg\[11\], arg\[12\],/(uint32_t)ev_knot[i], arg[12], arg[11],/
+s/if (base < x1)$/if (base > x1)/
+s/if (t <= x1)$/if (t >= x1)/
+s/row\[first\] = 1;/row[first] = 2;/
