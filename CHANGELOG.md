@@ -744,6 +744,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   keeps the #1791 by-value version; this adds the binary oracle `tests/t31_binoracle/awbclu` (set, get, s/g wrappers,
   stock by-value ABI) on it: 8000 cases, 8/8 mutants dead. Host only; device proof owed.
 
+## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
+- `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
