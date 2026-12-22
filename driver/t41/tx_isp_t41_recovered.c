@@ -9504,6 +9504,22 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
          * VIC-done wait on every frame done while armed. */
         if (READ_ONCE(globe_wait_attr.vic_completion) == 1)
             complete(&globe_wait_attr.comp);
+        /* openimp #1717: stock 0x4cd4..0x4d54, the frame-done GPIO step: a
+         * table armed by 0x100000d (ioctl 0xc004548f) is applied once, u16
+         * vic + 0x3d4 [0..9] = GPIO (0xff ends), [10..19] = level. */
+        if (*(uint32_t *)(vic + 0x400)) {
+            const uint16_t *g = (const uint16_t *)(vic + 0x3d4);
+            int i, ret;
+
+            *(uint32_t *)(vic + 0x400) = 0;
+            for (i = 0; i != 10 && g[i] != 0xff; i++) {
+                ret = private_gpio_direction_output(g[i], g[i + 10]);
+                if (ret < 0) {
+                    isp_printf(1, t41_1139_282, t41_1139_283, 959, g[i], g[i + 10], ret);
+                    break;
+                }
+            }
+        }
         if (frame_trace_count < 8)
             t41_trace_printk(KERN_WARNING
                    "t41: VIC frame done irq=%u active=%#x/%#x count=%u\n",
@@ -22781,6 +22797,37 @@ static int t41_ioctl_wdr_open(uintptr_t file, uint32_t user_arg)
     return 0;
 }
 
+/*
+ * openimp #1717: stock tx_isp_set_gpio_init / tx_isp_set_gpio_sta (tx_isp_unlocked_ioctl
+ * tx-isp-t41.ko a7149dfe 0x147f8 / 0x16128, cmds 0xc004548e / 0xc004548f): 42 bytes from
+ * user space, then sd = *(private + 48) and sd->notify (+128)(sd, 0x100000c / 0x100000d,
+ * buf), whose answer is returned (sd NULL -ENOENT, no notify -ENOIOCTLCMD).  vic_core_ops_ioctl
+ * requests / frees the GPIOs (0x100000c) or arms the table for the next VIC frame done
+ * (0x100000d, see isp_vic_interrupt_service_routine).  NULL private answers -EINVAL here.
+ */
+static int t41_ioctl_gpio(uintptr_t file, bool init, uint32_t user_arg)
+{
+    int (*notify)(uintptr_t, uint32_t, uintptr_t);
+    uint16_t gpio[21];
+    uintptr_t priv, sd;
+
+    priv = file ? t41_load_ptr(file, 136) : 0;
+    if (!priv)
+        return -EINVAL;
+    if (private_copy_from_user(gpio, (const void __user *)(uintptr_t)user_arg, 42)) {
+        isp_printf(2, t41_1139_162, init ? t41_1139_163 : t41_1139_131, init ? 2083 : 2102,
+                   init ? t41_1139_163 : t41_1139_131, init ? 2083 : 2102);
+        return -EFAULT;
+    }
+    sd = t41_load_ptr(priv, 48);
+    if (!sd)
+        return -ENOENT;
+    notify = (int (*)(uintptr_t, uint32_t, uintptr_t))t41_load_ptr(sd, 128);
+    if (!notify)
+        return -ENOIOCTLCMD;
+    return notify(sd, init ? 0x0100000cU : 0x0100000dU, (uintptr_t)gpio);
+}
+
 static int t41_ioctl_video_link_setup(uintptr_t file, uint32_t user_arg)
 {
     int32_t input[2];
@@ -23615,9 +23662,11 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
         return regtrace_ret;
     }
     if (t41_devioctl_is_vendor_noop(a1)) {
-        /* LDC and GPIO: no handler in the stock module, it answers 0 */
+        /* LDC: no handler in the stock module, it answers 0 */
         return 0;
     }
+    if (a1 == 0xc004548eU || a1 == 0xc004548fU)   /* #1717 */
+        return t41_ioctl_gpio(a0, a1 == 0xc004548eU, a2);
     if (a1 == 0xc0045431U || a1 == 0xc0045432U)
         return t41_ioctl_vic_done(a1, a2);
     if (a1 == 0xc004542eU)

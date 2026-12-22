@@ -15,8 +15,9 @@
  * by the WDR enable/disable and WDR_GET_BUF paths).  mode 0 is answered
  * -EFAULT after a "copy from user error" log, as stock does.
  *
- * LDC 0xc0045479..7b and GPIO 0xc004548e/f: stock has no handler and
- * answers 0 without any effect.  Vendor no-op, no function.
+ * LDC 0xc0045479..7b: stock has no handler and answers 0 without any
+ * effect.  Vendor no-op, no function.  (GPIO 0xc004548e/f is handled since
+ * openimp #1717: t41_ioctl_gpio.)
  */
 #ifndef TX_ISP_T41_DEVIOCTL_H
 #define TX_ISP_T41_DEVIOCTL_H
@@ -65,8 +66,7 @@ static inline int t41_wdr_open_mode(uint32_t mode, uint8_t *store)
 /* Commands the stock module answers 0 for without doing anything. */
 static inline int t41_devioctl_is_vendor_noop(uint32_t cmd)
 {
-	return (cmd >= 0xc0045479U && cmd <= 0xc004547bU) ||
-	       cmd == 0xc004548eU || cmd == 0xc004548fU;
+	return cmd >= 0xc0045479U && cmd <= 0xc004547bU;
 }
 
 /*
