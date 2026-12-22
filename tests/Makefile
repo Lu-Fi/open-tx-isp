@@ -4526,3 +4526,8 @@ t40_wdr_regs_539_host:
 # T40 WDR register refresh trio vs the stock functions (openimp #539)
 t40_wdr_regs_539_oracle:
 	sh ./t40_wdr_regs_539_oracle.sh
+
+ORACLES += t40_hwrefresh_csi_539_oracle
+# T40 tisp_hardware_reg_refresh + csi_core_ops_init vs the stock functions (openimp #539)
+t40_hwrefresh_csi_539_oracle:
+	sh ./t40_hwrefresh_csi_539_oracle.sh

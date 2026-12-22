@@ -1104,3 +1104,8 @@ stream runs.
   readable C from the stock functions (b311092b 0x3e228 / 0x3e618 / 0x3e98c / 0x42340).  Still not reachable (WDR mode is
   not wired on T40, #1384); proofs `t40_wdr_regs_539_host` (frozen vendor results, mutants) and
   `t40_wdr_regs_539_oracle` (Unicorn).
+- 2026-12-22, openimp #539: `tisp_hardware_reg_refresh` (stock b311092b 0x202fc) and `csi_core_ops_init` (0x856c)
+  are readable C; the lifted code was vendor-equal already (oracle `t40_hwrefresh_csi_539_oracle` on the old and the
+  new code: 0 mismatches). The lifted body of `tisp_lsc_real_write_lut` is removed (122 lines): its only caller
+  `tisp_hardware_reg_refresh` runs only with `isr_oem_hw_refresh=1`, and then the function always returned through
+  `t40_writer_lsc_write`; the helper `t40_lsc_real_base` went with it.
