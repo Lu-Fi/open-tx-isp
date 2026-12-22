@@ -12,11 +12,14 @@ ap = argparse.ArgumentParser(); ap.add_argument("ko"); ap.add_argument("--source
 ap.add_argument("--n", type=int, default=500); ap.add_argument("--seed", type=int, default=3); ap.add_argument("--mutate", action="append", default=[])
 a = ap.parse_args(); rnd = random.Random(a.seed)
 src = open(a.source).read()
-m = re.search(r"^int64_t tisp_g_draw_attr\(uint32_t a0, uintptr_t a1\)\n\{", src, re.M)
-i = m.start(); depth = 0
-for k in range(m.end() - 1, len(src)):
-    depth += (src[k] == "{") - (src[k] == "}")
-    if depth == 0: body = src[i:k + 1]; break
+def block(head):                        # one top-level definition of the driver source, from its first line to the closing brace
+    m = re.search(head, src, re.M); depth = 0
+    for k in range(m.end() - 1, len(src)):
+        depth += (src[k] == "{") - (src[k] == "}")
+        if depth == 0: return src[m.start():k + 1] + (";" if src[k + 1] == ";" else "")
+body = "\n".join(block(h) for h in (r"^struct t40_msca_draw_unit \{", r"^struct t40_msca_chan \{", r"^struct t40_draw_unit_user \{",
+                                    r"^static struct t40_msca_chan \*t40_msca_chans\(uint32_t group\)\n\{",
+                                    r"^int64_t tisp_g_draw_attr\(uint32_t group, uintptr_t user_addr\)\n\{"))
 for mut in a.mutate:
     x, y = mut.split("=>", 1)
     if x not in body: raise SystemExit("mutation text not found: %r" % x)
