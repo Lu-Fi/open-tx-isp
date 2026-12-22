@@ -13253,14 +13253,20 @@ uint32_t sensor_set_digital_gain(uint32_t gain)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000098e8 origin=model_output original=sensor_get_normal_fps */
 uint32_t sensor_get_normal_fps(void)
 {
-    uint32_t val = *(uint32_t *)((char *)g_ispcore + 0x12c);
-    uint32_t *hi = val >> 16;
-    uint32_t *lo = val & 0xffff;
-    uint32_t r1 = (uintptr_t)hi % (uintptr_t)lo;
-    uint32_t r1_shifted = r1 << 8;
-    uint32_t q2 = r1_shifted / (uintptr_t)lo;
-    uint32_t r1_shifted8 = r1 << 8;
-    return (q2 + r1_shifted8) & 0xffff;
+	/*
+	 * OEM sensor_get_normal_fps (vendor tx-isp-t21.ko 0x9008): the sensor
+	 * frame rate (num << 16 | den at ispcore + 0x12c) in Q8: (num / den) << 8
+	 * plus ((num % den) << 8) / den, masked to 16 bits (andi in the return
+	 * delay slot).  den == 0 gives 0 (the OEM divu result is undefined
+	 * there).  openimp #1696: the model output
+	 * added the remainder instead of the quotient.
+	 */
+	uint32_t val = *(uint32_t *)((char *)g_ispcore + 0x12c);
+	uint32_t num = val >> 16, den = val & 0xffff;
+
+	if (!den)
+		return 0;
+	return (((num / den) << 8) + (((num % den) << 8) / den)) & 0xffff;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009934 origin=fragment_seed original=sensor_read_black_pedestal */
