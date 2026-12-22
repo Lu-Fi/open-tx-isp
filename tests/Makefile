@@ -4535,3 +4535,7 @@ t40_hwrefresh_csi_539_oracle:
 ORACLES += t40_wlut_539_oracle
 t40_wlut_539_oracle:
 	sh ./t40_wlut_539_oracle.sh
+
+ORACLES += t40_core_misc_539_oracle
+t40_core_misc_539_oracle:
+	sh ./t40_core_misc_539_oracle.sh
