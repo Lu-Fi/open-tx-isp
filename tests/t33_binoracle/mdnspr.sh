@@ -43,7 +43,7 @@ tx_isp_t33_swmdns.h@{ 3548, 9192, 59, 8, 11, 4 },@{ 3548, 9192, 58, 8, 11, 4 },
 tx_isp_t33_swmdns.h@	f = gain & 0xffff;@	f = gain & 0x7fff;
 tx_isp_t33_swmdns.h@	if (uvflag)@	if (!uvflag)
 tx_isp_t33_mdns.h@{ 8, 0x986, 0xe3 }@{ 8, 0x987, 0xe3 }
-tx_isp_t33_mdns.h@  t33_mdns_sort(v + 0x60a,4);@  t33_mdns_sort(v + 0x60a,3);
+tx_isp_t33_mdns.h@t33_mdns_sort(v + x, 4);@t33_mdns_sort(v + x, 3);
 tx_isp_t33_mdnsP.h@	tisp_mdns_par_refresh(chn, gain, v[2182]);@	tisp_mdns_par_refresh(chn, gain, v[2183]);
 tx_isp_t33_mdnsP.h@r < 1200 ? 0xfcfc0002@r < 1201 ? 0xfcfc0002
 tx_isp_t33_mdnsR.h@	bw[8724 / 4] = 0xffffffffU;@	bw[8724 / 4] = 0;
