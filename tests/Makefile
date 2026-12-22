@@ -5084,3 +5084,11 @@ t40_core_probe_539_oracle:
 ORACLES += t40_unlocked_ioctl_539_oracle
 t40_unlocked_ioctl_539_oracle:
 	sh ./t40_unlocked_ioctl_539_oracle.sh
+
+
+# openimp #539 / #1737 (bus words: cross-SoC #1727): T40 ispcore_core_ops_init readable and stock-equal (source guard +
+# mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_core_init_1222_check
+CHECK_TARGETS += t40_core_init_1222_check
+t40_core_init_1222_check:
+	sh ./check_t40_core_init_1222.sh --mutate
