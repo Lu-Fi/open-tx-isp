@@ -4203,7 +4203,9 @@ static int tisp_set_ae_freeze(uint32_t mode)
 /* ae0_tune2 uses _ae_stat as its live convergence state.  The stock
  * IspAeTuneParam table passes this object directly to the solver; keeping a
  * second zero-initialized state changes both startup and motion response. */
-static uint32_t ae0_ev_fifo[16];
+/* openimp #1473: the luma FIFO is the bin's _ae_wm_q (OEM ae0_tune2 param_9 = IspAeTuneParam[8]), so every
+ * tiziano_ae_init reseeds it like the stock module instead of keeping the last stream's history. */
+#define ae0_ev_fifo (_ae_wm_q.data)
 
 /* Outputs from ae0_weight_mean2.  ae0_tune2 consumes the ratio pair, so
  * these live with the rest of the shared AE solver state. */
@@ -5472,9 +5474,8 @@ static uint32_t ae0_tune2_luma(const struct ae0_tune *t)
     ae0_ev_fifo[14] = t->sample;
 
     if (IspAeFlag == 1) {
+        /* OEM keeps the seeded FIFO here and uses the sample itself */
         ftune_wmeans_state = t->stable != 1;
-        for (i = 0; i < 15; i++)
-            ae0_ev_fifo[i] = t->sample;
         luma = t->sample;
     } else {
         if (t->stable == 1)
@@ -32166,6 +32167,12 @@ int tiziano_ae_params_refresh(void)
             memcpy(&_ae_result, p + TPARAMS_OFF_AE_RESULT, 0x18);
             memcpy(&_ae_stat,  p + TPARAMS_OFF_AE_STAT, 0x14);
             memcpy(&_ae_wm_q,  p + TPARAMS_OFF_AE_WM_Q, 0x3c);
+            /* openimp #1473: OEM ae0_tune2 starts from _ae_result (param_6 = IspAeTuneParam[5]); our solver
+             * carries the requested tuple in _ae_reg[0] / ae0_req_*, so seed it here: every stream starts
+             * from the bin tuple instead of where the previous stream stopped. */
+            _ae_reg.data[0] = _ae_result.data[0];
+            ae0_req_ag = _ae_result.data[1];
+            ae0_req_dg = _ae_result.data[2];
         }
 
         pr_info("tiziano_ae_params_refresh: loaded AE params from tuning binary "
