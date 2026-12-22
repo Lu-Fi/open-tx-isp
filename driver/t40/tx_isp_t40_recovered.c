@@ -46118,19 +46118,20 @@ int32_t tx_isp_open(struct inode *inode, struct file *file)
     return 0;
 }
 
-/* OEM: tx_isp_notify */
+/*
+ * OEM tx_isp_notify (1.3.1 0x10fc0): hand an event to every subdev in the 16 device slots (+0x3c..+0x78).  Event
+ * group 0x01 (bits 31..24) goes to the core ops ioctl (ops +0xfc -> +0x00 -> +0x20), group 0x02 to the sensor ops
+ * ioctl (ops +0xfc -> +0x0c -> +0x08); other groups reach nobody.  The first result other than 0 / -ENOIOCTLCMD
+ * ends the walk and is returned, else 0 (the OEM keeps a running result, but 0, -ENOIOCTLCMD and a missing op all
+ * end as 0, so only the stop matters; oracle_t40_notify_539.py).  The OEM reads the device from globe_ispdev
+ * (.bss+0x680); this driver keeps it in regtrace_tx_isp_context (#jalr-batch3).
+ */
 int32_t tx_isp_notify(int32_t notify_src, int32_t notify_event, int32_t notify_data)
 {
-    /* Access .bss global via the section variable */
-    /* #jalr-batch3: OEM 0x10f3c `lw s1, globe_ispdev` (.bss+0x670); the lift's bss_accessor is never assigned (NULL+0x3c oops on the
-     * first real notify).  This driver keeps the device context (subdev slots at +0x3c..+0x7c) in regtrace_tx_isp_context. */
-    uint32_t globe_ispdev_1 = (uint32_t)(uintptr_t)regtrace_tx_isp_context;
-    int32_t *slot = (int32_t *)(globe_ispdev_1 + 0x3c);
-    int32_t *result = 0;
-    int32_t *event_group = notify_event & 0xff000000;
-    int32_t group_core_ops = 0x1000000;
-    int32_t enoioctlcmd = -515;
-    int32_t slots_end = (int32_t)(globe_ispdev_1 + 0x7c);
+    void **slot = (void **)(regtrace_tx_isp_context + 0x3c);
+    void **const slots_end = (void **)(regtrace_tx_isp_context + 0x7c);
+    const uint32_t group = (uint32_t)notify_event & 0xff000000U;
+    int32_t ret;
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     if ((uint32_t)notify_event == REGTRACE_TX_ISP_EVENT_SYNC_SENSOR_ATTR) {
@@ -46151,75 +46152,29 @@ int32_t tx_isp_notify(int32_t notify_src, int32_t notify_event, int32_t notify_d
     }
 #endif
 
-    while (1) {
-        void *subdev = (void *)*slot;
+    for (; slot != slots_end; slot++) {
+        char *subdev = *slot;
+        char *ops;
+        int32_t (*ioctl_fn)(void *, int32_t, int32_t);
 
-        if (subdev == NULL) {
-            slot = (int32_t *)((char *)slot + 4);
-            if ((int32_t)slot == slots_end) {
-                if (result == enoioctlcmd) {
-                    return 0;
-                }
-                break;
-            }
+        if (subdev == NULL)
+            continue;
+        if (group == 0x1000000U) {
+            ops = *(char **)(*(char **)(subdev + 0xfc) + 0x0);     /* core ops */
+            ioctl_fn = ops ? *(void **)(ops + 0x20) : NULL;
+        } else if (group == 0x2000000U) {
+            ops = *(char **)(*(char **)(subdev + 0xfc) + 0xc);     /* sensor ops */
+            ioctl_fn = ops ? *(void **)(ops + 0x8) : NULL;
+        } else {
             continue;
         }
-
-        if (event_group == group_core_ops) {
-            /* #jalr-batch2: OEM 0x10504..0x10534: ops (a0+252) -> core ops (*(ops+0)) -> +32 ioctl; the lift read ops+0x20 */
-            void *core_ops = *(void **)((char *)*(void **)((char *)subdev + 0xfc) + 0x0);
-            if (core_ops == NULL) {
-                result = enoioctlcmd;
-            } else {
-                int32_t ioctl_fn = *(int32_t *)((char *)core_ops + 0x20);
-                if (ioctl_fn == 0) {
-                    result = enoioctlcmd;
-                } else {
-                    int32_t call_result = ((int32_t (*)(void *, int32_t, int32_t))ioctl_fn)(subdev, notify_event, notify_data);
-                    result = call_result;
-                    if (call_result == 0) {
-                        result = 0;
-                    } else if (call_result != enoioctlcmd) {
-                        break;
-                    } else {
-                        result = enoioctlcmd;
-                    }
-                }
-            }
-        } else if (event_group == 0x2000000) {
-            void *sensor_ops = *(void **)((char *)*(void **)((char *)subdev + 0xfc) + 0xc);
-            if (sensor_ops == NULL) {
-                result = enoioctlcmd;
-            } else {
-                int32_t ioctl_fn = *(int32_t *)((char *)sensor_ops + 8);
-                if (ioctl_fn == 0) {
-                    result = enoioctlcmd;
-                } else {
-                    int32_t call_result = ((int32_t (*)(void *, int32_t, int32_t))ioctl_fn)(subdev, notify_event, notify_data);
-                    result = call_result;
-                    if (call_result == 0) {
-                        result = 0;
-                    } else if (call_result != enoioctlcmd) {
-                        break;
-                    } else {
-                        result = enoioctlcmd;
-                    }
-                }
-            }
-        } else {
-            result = 0;
-        }
-
-        slot = (int32_t *)((char *)slot + 4);
-        if ((int32_t)slot == slots_end) {
-            if (result == enoioctlcmd) {
-                return 0;
-            }
-            break;
-        }
+        if (ioctl_fn == NULL)
+            continue;
+        ret = ioctl_fn(subdev, notify_event, notify_data);
+        if (ret != 0 && ret != -ENOIOCTLCMD)
+            return ret;
     }
-
-    return result;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011034 origin=fragment_seed original=tx_isp_suspend */

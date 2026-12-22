@@ -3555,6 +3555,12 @@ ORACLES += t40_irqstatus_sec_539_oracle
 t40_irqstatus_sec_539_oracle:
 	sh ./t40_irqstatus_sec_539_oracle.sh
 
+# openimp #539: T40 tx_isp_notify readable rewrite equals the vendor (Unicorn, structured device context)
+ORACLES += t40_notify_539_oracle
+.PHONY: t40_notify_539_oracle
+t40_notify_539_oracle:
+	sh ./t40_notify_539_oracle.sh
+
 t21_subsec_check:
 	sh ./t21_subsec_check.sh
 	sh ./t21_subsec_check.sh --mutate

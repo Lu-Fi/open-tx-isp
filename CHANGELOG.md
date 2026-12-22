@@ -219,6 +219,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T40 reload no longer oopses in IRQ context (openimp #1800)
 - Reloading `tx_isp_t40` oopsed in `ispcore_interrupt_service_routine` (BadVA 0x40028, `lw s2,40(v0)` with the core register base 0; QEMU 3/3 runs): `tx_isp_request_irq` enabled the line before the subdev registers were mapped, so a status latched by the previous load fired at once. The line is now requested with `IRQ_NOAUTOEN` (same depth 1 as before, the first `tx_isp_enable_irq` turns it on) and `isp_irq_handle` skips a subdev without mapped registers. Beyond vendor (the stock ko has the same window), row in `docs/BEYOND_VENDOR.md`. Guard `t40_irq_reload_1800_check` (fails on the old code). QEMU reload loop before/after in #1800; device row for the Eufy T40 owed.
 
+## 2026-12-22: T40 tx_isp_notify readable (openimp #539)
+
+- The subdev event walk (stock 0x10fc0) is a plain loop: core-ops ioctl for event group 0x01, sensor-ops ioctl for
+  group 0x02, the first result other than 0 / -ENOIOCTLCMD is returned, else 0 (the stock running result is not
+  observable: 0, -ENOIOCTLCMD and a missing op all end as 0). The #147 SYNC_SENSOR_ATTR short cut is unchanged.
+  Proof: `tests/t40_notify_539_oracle.sh` (structured device context, NULL at every pointer level): 1000 cases,
+  0 mismatches, 65/65 vendor instructions, 10/10 mutants die. Oracle-proven, not bit-exact.
+
 ## 2026-12-22: T40 ispcore_irqstatusSec_func readable (openimp #539)
 
 - The second-channel frame-done bottom half (stock 0x79a84) is readable C without gotos; behaviour unchanged (the lift
