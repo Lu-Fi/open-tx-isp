@@ -609,6 +609,22 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `sensor_init` of `tx_isp_t23_core.c` (not in the object) and is left to the dead-code removal.
   `L_jz_isp_ccm_para2reg` (0x1a020) is readable C as well (oracle-proven, object mutant dies).
 
+## 2026-12-22: nine more T21 OEM-layer functions readable (openimp #539)
+
+- `driver/t21/tx_isp_t21_adr_oem.inc`: `tiziano_ae_init` (0x2d2a8), `tisp_s_antiflick` (0x30034), `tisp_set_ag_func`
+  (0x2be88), `tiziano_deflicker_expt` (0x2c6b0), `tiziano_adr_get_data` (0x26cd8), `tiziano_adr_interrupt_static`
+  (0x26e20), `tiziano_defog_interrupt_static` (0x24bb8), `tisp_ae_target` (0x2a750) and `tisp_log2_int_to_fixed`
+  (0xc6d4) are rewritten from the vendor `tx-isp-t21.ko` as plain C (about 1120 register-machine lines become 360).
+  No behaviour change against the lift, with one exception: `tisp_s_antiflick` prints the stock
+  "Cant support this hz" message again (the lift had dropped the `isp_printf` call, like the sites of #1129).
+- Proof: `tools/ko_emu/oracle_t21_oem_small.py` runs the vendor function and ours in Unicorn on the same random state
+  (2000 states per function, 0 mismatches, every reachable vendor instruction executed; the old lift passes the same
+  oracle apart from the missing message); object mutants of every function are killed. Two vendor code paths are
+  unreachable and stay untested: the "no segment" fallback of `tisp_ae_target` and the "set integration time failed"
+  exit of `tiziano_ae_init` (`tisp_set_sensor_integration_time` always returns 0). Oracle-proven, not bit-exact.
+- Host guard `t21_oem_small_539_check` (source guard with mutants; runs the oracle when `T21_OEM_KO` and
+  `T21_RECOVERED_O` are set).
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
