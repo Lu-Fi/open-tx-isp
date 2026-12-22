@@ -1095,3 +1095,12 @@ stream runs.
   `private_platform_device_register`, `private_platform_device_unregister`, `tx_isp_init`): dead with and without the
   debug/bring-up options, no class-b vendor caller, not named by T40 tests/tools.  Rows in
   `audit/removed_unreachable.tsv` (class `dead-1222`); restore from git history.
+- 2026-12-22, openimp #539: the lifted vendor info page `isp_info_show_isra_4` (937 lines, 61 reads of never-assigned
+  locals) and its only caller `isp_core_debug_show` (65 lines) are removed: no variant reaches them, the class-b row of
+  `isp_core_debug_show` was decided "replaced" in openimp #1384 (`/proc/jz/isp/isp-m0` is `t40_isp_status_show`, #1218).
+  Rows in `audit/removed_unreachable.tsv` (class `dead-1222`); restore from git history.
+- 2026-12-22, openimp #1693: the WDR register refresh functions `tisp_wdr_default_reg_refresh`,
+  `tisp_wdr_direct_reg_refresh`, `tisp_wdr_softout_reg_refresh` and the tuning getter `tisp_wdr_param_array_get` are
+  readable C from the stock functions (b311092b 0x3e228 / 0x3e618 / 0x3e98c / 0x42340).  Still not reachable (WDR mode is
+  not wired on T40, #1384); proofs `t40_wdr_regs_539_host` (frozen vendor results, mutants) and
+  `t40_wdr_regs_539_oracle` (Unicorn).
