@@ -817,6 +817,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   mutants on both sides die, the gain swap is equivalent there because both gains are `one`).
 - New `t32_binoracle_awbs`: the T32 driver's `t32_awb_sat_weight` against `tisp_awb_sat_weight` (0x3d6f4) of the
   vendor `tx-isp-t32.ko` in Unicorn (modes 0..3, grids up to 32 x 32, zero limits / sums, shifts >= 32).
+- `tisp_gamma_interp_by_ev` (gamma strength weight per EV) readable: knot search loop instead of gotos, no behaviour
+  change. Oracle-proven, not bit-exact (register allocation): `t40_gamma_interp_539_oracle` 0/3000 vs the vendor ko
+  (old lift also 0/3000), source mutants die; pinned compare only this function DIFF.
+- `fs_core_ops_ioctl` (frame-channel misc device registration, cmd 0x1000002) readable, no behaviour change; the
+  vendor failure unwind (stops above channel 0, mode 3 walks below the array) is kept and documented. Oracle-proven,
+  not bit-exact: `t40_fs_ioctl_539_oracle` 0 mismatches vs the vendor ko on the noinline object, source mutants die.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
