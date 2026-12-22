@@ -15642,29 +15642,6 @@ out:
 }
 
 
-/* OEM EXACT: ispcore_core_ops_ioctl — ISP core operations ioctl dispatcher.
- * Decompiled from OEM at 0x668bc. Dispatches sensor init/deinit events. */
-int ispcore_core_ops_ioctl(void *sd, uint32_t cmd, void *arg)
-{
-    int result = 0;
-
-    if (cmd == 0x1000000) {
-        /* Sensor init event — call sensor init ops */
-        if (sd == NULL) {
-            pr_err("ispcore_core_ops_ioctl: NULL sd\n");
-            return -EINVAL;
-        }
-        /* Delegate to sensor init — handled by subdev framework */
-        result = 0;
-    } else if (cmd == 0x1000001) {
-        /* Sensor attr sync event — handled by notify handler */
-        result = 0;
-    } else {
-        result = 0;
-    }
-    return result;
-}
-
 /* OEM EXACT: tiziano_awb_dump — one-shot AWB register dump.
  * Decompiled from OEM at 0x1789c. Dumps AWB stat registers 0xb000-0xb058. */
 static int tiziano_awb_dump(void)

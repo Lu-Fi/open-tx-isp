@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T31: core subdev ioctl wired like the vendor (openimp #1763)
+- `core_subdev_core_ops.ioctl` was NULL and the lifted `ispcore_core_ops_ioctl` in tx_isp_tuning.c an unwired stub returning 0. Now the stock 0x6690c logic in tx_isp_core.c: 0x1000000 calls core->init(sd, *arg), 0x1000001 sensor->sync_sensor_attr(sd, arg), then the same on every child in module.submods; -ENOIOCTLCMD becomes 0, other commands 0. Runtime-inert today (stock reaches it via tx_isp_notify from subdev_sensor_ops_set_input; our set_input does not send these events and SYNC_SENSOR_ATTR is handled in tx_isp_notify; the frame-channel subdevs never fall through to it). Block `tests/t31_binoracle/coreio`: oracle-proven, not bit-exact, 100 % vendor branch directions, 10/10 mutants dead.
+
 ## 2026-12-22: docs: T31 tisp_s_ae_it_max zero guard listed as beyond vendor (openimp #1203)
 - Stock 0x65b94 stores any IT cap, ours refuses 0 with -EINVAL (since 72d0ab654). Kept and documented in docs/BEYOND_VENDOR.md (user rule 2026-12-22 for undocumented beyond-vendor spots). No code change.
 

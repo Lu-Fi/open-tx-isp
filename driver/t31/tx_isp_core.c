@@ -914,12 +914,64 @@ EXPORT_SYMBOL(tx_isp_core_stop);
 #line 1014
 EXPORT_SYMBOL(tx_isp_core_set_format);
 
+/*
+ * ispcore_core_ops_ioctl - stock tx-isp-t31.ko 0x6690c (openimp #1763).
+ * Stock reaches it through tx_isp_notify (0xd264) for the CORE_OPS group:
+ *   0x1000000 (SUBDEV_INIT):      sd->ops->core->init(sd, *(int *)arg)
+ *   0x1000001 (SYNC_SENSOR_ATTR): sd->ops->sensor->sync_sensor_attr(sd, arg)
+ * then the same call on every child in sd->module.submods[0..15]. A missing
+ * table or op counts as -ENOIOCTLCMD; the first other error stops the walk
+ * and is returned; -ENOIOCTLCMD at the end becomes 0; every other command
+ * returns 0. NULL sd: -ENODEV (stock dereferences it for other commands).
+ */
+static int ispcore_subdev_event(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
+{
+    const struct tx_isp_subdev_ops *ops = sd->ops;
+
+    if (cmd == TX_ISP_EVENT_SUBDEV_INIT) {
+        if (!ops || !ops->core || !ops->core->init)
+            return -ENOIOCTLCMD;
+        return ops->core->init(sd, *(int *)arg);
+    }
+    if (!ops || !ops->sensor || !ops->sensor->sync_sensor_attr)
+        return -ENOIOCTLCMD;
+    return ops->sensor->sync_sensor_attr(sd, arg);
+}
+
+static int ispcore_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
+{
+    int event = cmd == TX_ISP_EVENT_SUBDEV_INIT || cmd == TX_ISP_EVENT_SYNC_SENSOR_ATTR;
+    int ret = 0;
+    int i;
+
+    if (!sd) {
+        pr_err("ispcore_core_ops_ioctl: NULL subdev (cmd 0x%x)\n", cmd);
+        return -ENODEV;
+    }
+    if (event) {
+        ret = ispcore_subdev_event(sd, cmd, arg);
+        if (ret != 0 && ret != -ENOIOCTLCMD) {
+            pr_err("ispcore_core_ops_ioctl: cmd 0x%x failed: %d\n", cmd, ret);
+            return ret;
+        }
+    }
+    for (i = 0; i < TX_ISP_ENTITY_ENUM_MAX_DEPTH; i++) {
+        struct tx_isp_subdev *child = (struct tx_isp_subdev *)sd->module.submods[i];
+
+        if (!child || !event)
+            continue;
+        ret = ispcore_subdev_event(child, cmd, arg);
+        if (ret != 0 && ret != -ENOIOCTLCMD)
+            return ret;
+    }
+    return ret == -ENOIOCTLCMD ? 0 : ret;
+}
+
 /* Core subdev operations - matches the pattern used by other devices */
-/* CRITICAL FIX: ispcore_core_ops_init now has the correct signature (sd, enable) */
 static struct tx_isp_subdev_core_ops core_subdev_core_ops = {
-    .init = ispcore_core_ops_init,  /* Direct call - signature now matches! */
+    .init = ispcore_core_ops_init,
     .reset = NULL,
-    .ioctl = NULL,
+    .ioctl = ispcore_core_ops_ioctl,
 };
 
 /* Forward declaration for ispcore_video_s_stream */
