@@ -1518,6 +1518,17 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Two more T41 functions shown equal to stock as they are (no driver change): `ispcore_irq_main_fd_work` (0x6f3c0; `oracle_t41_fd_work_539y.py`, 600 states, 118/118, 6 mutants; ours runs its own MSCA shadow commit where stock calls `tisp_msca_Shd_ctrl(0)`) and `tx_isp_open` (0x12e70; `oracle_t41_isp_open_539y.py`, 600 states, 52/52, 5 mutants; ours keeps its open count rule and the VIN fallback, both checked).
 - `ispcore_frame_channel_streamon` (0x70604): the stock part (state check, `tisp_channel_main_start`, direct-mode FIFO priming) equals stock (`oracle_t41_streamon_539y.py`, 500 states, 64/64, 5 mutants) after one fix: the FIFO priming passes the low byte of the MSCA channel like stock 0x706f0 (`lbu`; same value for channels 0..2). The late capture start behind it is our own code and stays as it is. Guard for all four: `t41_frame_paths_1726_check`.
 
+## 2026-12-22: T41 mipi_phy_stream_on: signed channel state, stock settle arithmetic (openimp #1745, #539)
+- `mipi_phy_stream_on` (stock tx-isp-t41.ko 0x7634, CSI receiver + MIPI PHY start) had no proof. Two deviations fixed:
+  the channel state is compared signed like stock (0x76c4 `slti`; a state >= 0x80000000 no longer starts the receiver),
+  and the settle time is the stock arithmetic (32-bit product 115 * clock, signed divide by 2000, +4, unsigned clamp to
+  255; ours divided unsigned). Real states and clocks (Mbit/s) give the same register values as before.
+- The sensor bus attribute is `struct t41_csi_bus_attr`, the CSI device fields and the receiver registers have names
+  (`T41_CSI_*`). Ours on purpose stays: pointer checks, vinum above 2 refused, the `t41_defer_csi_start` gate, traces.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_mipi_on_539ab.py` (register windows digested at every delay /
+  lock call, so the write order is compared): old code 122/800 mismatches, new code 0/800, 8 mutants die. Guard
+  `t41_mipi_on_1745_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested.
+
 ## 2026-12-22: T41 dead lifted __fill_tisp_buffer removed (openimp #539)
 - The machine-lifted `__fill_tisp_buffer` (stock tx-isp-t41.ko 0x1089c, 102 lines, 11 gotos) had no caller: the frame
   channel ioctls fill the user buffer in their own code and share the stock flag policy through
