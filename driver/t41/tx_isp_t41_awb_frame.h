@@ -37,11 +37,11 @@ static inline int t41_awb_gain_words(struct t41_awb_frame_buffers *b,
 
 /* One frame with a caller-chosen detector callback (context is passed to it
  * unchanged); t41_awb_frame is this with the vendor detector. */
-static inline int t41_awb_frame_with(struct t41_awb_frame_buffers *b,
+static inline int t41_awb_frame_band(struct t41_awb_frame_buffers *b,
 		unsigned short red[6], unsigned short blue[6],
 		const unsigned char *dma, unsigned int bytes, const unsigned int rgb[3],
 		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count,
-		t41_awb_detector detect, void *context)
+		t41_awb_detector detect, void *context, unsigned int band_freeze)
 {
 	void *view[45];
 	unsigned int n, gains;
@@ -49,10 +49,18 @@ static inline int t41_awb_frame_with(struct t41_awb_frame_buffers *b,
 	if (t41_awb_statistics(b->p,b->pbytes,dma,bytes,b->s,b->sbytes) ||
 	    t41_awb_prior_prepare(b->p,b->pbytes,b->s,b->sbytes,view,red,blue) ||
 	    t41_awb_special_prepare(b->p,b->pbytes,b->s,b->sbytes,rgb,words,&n) ||
-	    t41_awb_long(b->p,b->pbytes,b->s,b->sbytes,b->report,b->rbytes,view,detect,context) ||
+	    t41_awb_long_band(b->p,b->pbytes,b->s,b->sbytes,b->report,b->rbytes,view,detect,context,band_freeze) ||
 	    t41_awb_gain_words(b,words+n,&gains)) return -1;
 	*count=n+gains;
 	return 0;
+}
+static inline int t41_awb_frame_with(struct t41_awb_frame_buffers *b,
+		unsigned short red[6], unsigned short blue[6],
+		const unsigned char *dma, unsigned int bytes, const unsigned int rgb[3],
+		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count,
+		t41_awb_detector detect, void *context)
+{
+	return t41_awb_frame_band(b,red,blue,dma,bytes,rgb,words,count,detect,context,0);
 }
 
 /* No MMIO and no allocation. Caller serializes a private candidate, then

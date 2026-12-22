@@ -100,9 +100,27 @@ static inline int t41_awb_long_prepare(const unsigned char *p,
 	return 0;
 }
 
+/* Target (Q gains) the history step would aim at for the averaged ratios; -1 on a zero ratio. */
+static inline int t41_awb_long_target(const unsigned int ratios[2], unsigned int precision,
+		unsigned int fraction, unsigned int target[2])
+{
+	unsigned int field, inverse;
+	for (field=0; field<2; ++field) {
+		if (!ratios[field]) return -1;
+		inverse=(unsigned int)t41_tmo_div((unsigned long long)(1U<<precision)<<precision,ratios[field]);
+		target[field]=(inverse+(1U<<(fraction-1)))>>fraction;
+	}
+	return 0;
+}
+
+/* band_freeze (OIMP Plus, beyond vendor, openimp #1273; 0 = vendor): the vendor freezes (s+0xc600 = 1)
+ * as soon as the last two raw ratios repeat and target == applied, without looking at the averaged
+ * answer, so a step <= the dead band on the first frame leaves the gains short for good.  With
+ * band_freeze the freeze is taken only when the averaged answer is inside the dead band (or the
+ * detection failed, where the vendor would not re-target either); otherwise the frame re-targets. */
 static inline int t41_awb_long_history(unsigned char *p, unsigned char *s,
 		unsigned int ratios[2], unsigned int failed,
-		unsigned int precision, unsigned int fraction)
+		unsigned int precision, unsigned int fraction, unsigned int band_freeze)
 {
 	unsigned int ready=t41_tmo_le16(s+0xc5f8)==1, n=t41_tmo_le16(p+0xcd6);
 	unsigned int field,i, target[2], old_target[2], current[2], delta;
@@ -131,7 +149,10 @@ static inline int t41_awb_long_history(unsigned char *p, unsigned char *s,
 		   t41_tmo_le32(s+0xc674)==t41_tmo_le32(s+0xc678) &&
 		   !(t41_tmo_le32(s+0xeaa0)&0x00ff00ffU) &&
 		   t41_tmo_le32(p+0xc)==t41_tmo_le32(p+0x14) &&
-		   t41_tmo_le32(p+0x10)==t41_tmo_le32(p+0x18)) {
+		   t41_tmo_le32(p+0x10)==t41_tmo_le32(p+0x18) &&
+		   (!band_freeze || failed==1 || t41_awb_long_target(ratios,precision,fraction,target) ||
+		    t41_awb_absdiff(t41_tmo_le32(p+0xc),target[0])+t41_awb_absdiff(t41_tmo_le32(p+0x10),target[1])<=
+		    t41_tmo_le16(p+(active ? 0xcd8 : 0xcda)))) {
 		s[0xc600]=1; return 0;
 	}
 	for (field=0; field<2; ++field) {
@@ -163,9 +184,9 @@ static inline int t41_awb_long_history(unsigned char *p, unsigned char *s,
 	return 0;
 }
 
-static inline int t41_awb_long(unsigned char *p, unsigned int pb,
+static inline int t41_awb_long_band(unsigned char *p, unsigned int pb,
 		unsigned char *s, unsigned int sb, unsigned char *report, unsigned int rb,
-		void **view, t41_awb_detector detect, void *context)
+		void **view, t41_awb_detector detect, void *context, unsigned int band_freeze)
 {
 	unsigned int rows,cols,precision,fraction,i,change;
 	unsigned int ratios[2],failed[2]={0,0};
@@ -194,6 +215,14 @@ static inline int t41_awb_long(unsigned char *p, unsigned int pb,
 		t41_awb_gain_put16(report+0x84+i*2,
 			(t41_tmo_le16((const unsigned char *)view[0x17]+i*2)<<10)/t41_tmo_le32(p+0x34));
 	}
-	return t41_awb_long_history(p,s,ratios,failed[0],precision,fraction);
+	return t41_awb_long_history(p,s,ratios,failed[0],precision,fraction,band_freeze);
+}
+
+/* Vendor tisp_awb_long_alogrithm (band_freeze 0). */
+static inline int t41_awb_long(unsigned char *p, unsigned int pb,
+		unsigned char *s, unsigned int sb, unsigned char *report, unsigned int rb,
+		void **view, t41_awb_detector detect, void *context)
+{
+	return t41_awb_long_band(p,pb,s,sb,report,rb,view,detect,context,0);
 }
 #endif

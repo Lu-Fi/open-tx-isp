@@ -11,6 +11,11 @@ need $f 'ret=t41_awb_frame_plus(&buffers'
 need $f 'READ_ONCE(t41_awb_mix),READ_ONCE(t41_awb_sat_weight),READ_ONCE(t41_awb_dim)'
 # awb_dim default 1 on T41 (user OK 2026-12-08, light-box 1208: 15 % grey dE00 2.87 vs vendor 6.39)
 need $f 'static unsigned int t41_awb_dim __attribute__((section(".data"))) = 1;'
+# #1273 awb_band_freeze: default 0 (vendor freeze), passed to the frame and down to the history step
+need $f 'static unsigned int t41_awb_band_freeze __attribute__((section(".data"))) = 0;'
+need $f 'READ_ONCE(t41_awb_band_freeze)) ? -ERANGE : 0);'
+need $h 't41_awb_frame_band(b, red, blue, dma, bytes, rgb, words, count, t41_awb_plus_detect, &ctx, band);'
+need $h 't41_awb_frame_band(b, red, blue, dma, bytes, rgb, words, count, t41_awb_frame_detect, b, band);'
 need $f 'static unsigned int t41_awb_mix __attribute__((section(".data"))) = 0;'
 need $f 'static unsigned int t41_awb_sat_weight __attribute__((section(".data"))) = 0;'
 need $f 'if (!ret && unlikely(READ_ONCE(dn_vis)))'

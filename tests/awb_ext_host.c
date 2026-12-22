@@ -171,7 +171,7 @@ static void test_hold(void)
 			unsigned int ratio[2] = { rr(0x4000, 0x30000), rr(0x4000, 0x30000) };
 			unsigned int failed = f && rnd() % 3 == 0, r = ratio[0], b = ratio[1], t[2], i;
 
-			if (t41_awb_long_history(P, Sx, ratio, failed, prec, fraction)) {
+			if (t41_awb_long_history(P, Sx, ratio, failed, prec, fraction, 0)) {
 				CHECK(0, "t41_awb_long_history rejected");
 				break;
 			}

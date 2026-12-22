@@ -27,6 +27,8 @@
  *       truncates R * gain to 32 bits: with zone sums >= 2^16 its unity-gain values wrap).
  * The words are patched in the private candidate copy for the frame only and restored before the caller
  * publishes it, so GetAwbAttr / the bin copy never see them.
+ * awb_band_freeze (openimp #1273): 1 = freeze the long-term history only when the averaged answer is inside the
+ *   dead band (t41_awb_long_history), 0 = vendor (freeze on two repeated raw ratios, can stop short for good).
  * gray world / hold on a failed detection (awb_gw_fallback / awb_hold_last) and the EV-blended CT prior
  * (awb_ev_blend) are the T41 vendor path already (t41_awb_detect_fallback, t41_awb_long_history,
  * t41_awb_prior_prepare): no switch on T41.
@@ -178,22 +180,24 @@ static inline int t41_awb_plus_detect(void *context, void **view, unsigned int *
 	return t41_awb_frame_detect(x->b, view, out, failed);
 }
 
-/* t41_awb_frame with the OIMP Plus words; mix = sat = dim = 0 is exactly t41_awb_frame. */
+/* t41_awb_frame with the OIMP Plus words; mix = sat = dim = band = 0 is exactly t41_awb_frame. */
 static inline int t41_awb_frame_plus(struct t41_awb_frame_buffers *b,
 		unsigned short red[6], unsigned short blue[6],
 		const unsigned char *dma, unsigned int bytes, const unsigned int rgb[3],
 		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count,
-		unsigned int mix, unsigned int sat, unsigned int dim)
+		unsigned int mix, unsigned int sat, unsigned int dim,
+		unsigned int band)
 {
 	struct t41_awb_plus_save save = {0};
 	struct t41_awb_plus_ctx ctx;
 	int ret;
 	if (!b || !b->p) return -1;
+	band = band == 1;
 	if (!t41_awb_plus_enter(b->p, mix, sat, &save) && dim != 1)
-		return t41_awb_frame(b, red, blue, dma, bytes, rgb, words, count);
+		return t41_awb_frame_band(b, red, blue, dma, bytes, rgb, words, count, t41_awb_frame_detect, b, band);
 	save.dim = dim == 1;
 	ctx.b = b; ctx.save = &save;
-	ret = t41_awb_frame_with(b, red, blue, dma, bytes, rgb, words, count, t41_awb_plus_detect, &ctx);
+	ret = t41_awb_frame_band(b, red, blue, dma, bytes, rgb, words, count, t41_awb_plus_detect, &ctx, band);
 	t41_awb_plus_leave(b->p, &save);
 	return ret;
 }
