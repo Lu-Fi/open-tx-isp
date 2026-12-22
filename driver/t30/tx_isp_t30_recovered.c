@@ -1664,7 +1664,6 @@ struct tx_isp_t30_simple_3a_state {
 };
 
 static struct tx_isp_t30_simple_3a_state tx_isp_t30_simple_3a;
-static int tx_isp_t30_tuning_set_antiflicker(int mode);
 static void tx_isp_t30_ae_apply_antiflicker(
 	const struct tx_isp_t30_core_sensor_view *core,
 	const struct tx_isp_t30_sensor_attribute_view *attr,
@@ -10452,35 +10451,43 @@ int64_t apical_isp_core_ops_g_ctrl(uintptr_t tuning_addr, uintptr_t ctl_addr)
 #include "tx_isp_t30_tuning_ctl.h"
 #include "tx_isp_t30_ctrl_blocks.h"
 
-static int tx_isp_t30_tuning_set_isp_process(
+/*
+ * IMAGE_TUNING_CID_ISP_PROCESS, OEM s_ctrl 0x6f6c: value 1 runs the ISP
+ * (bypass off), any other value bypasses it.  The value is kept at tuning +
+ * 0xefc; 0x44 and 0x40 are written read-modify-write in the OEM order.
+ */
+static int tx_isp_t30_tuning_set_isp_process(void *tuning,
 	struct tx_isp_t30_core_tuning_view *core, int enable)
 {
 	struct tx_isp_t30_core_video_view *video_core = (void *)core;
-	u32 top44 = APICAL_READ_32(0x0044);
-	u32 top40 = APICAL_READ_32(0x0040);
 	u32 mbus_code;
 
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view, vin) != 0xec);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view, bypass) != 0x160);
-	mbus_code = video_core->vin.mbus.code;
-	if (enable) {
-		top44 &= ~0x00006200U;
-		if (mbus_code == V4L2_MBUS_FMT_RGB565_2X8_LE ||
-		    mbus_code == V4L2_MBUS_FMT_Y8_1X8 - 0x10)
-			top44 |= 0x00000200U;
-		else if (mbus_code == V4L2_MBUS_FMT_YUYV8_1X16)
-			top44 |= 0x00006200U;
-		top40 &= ~0x40000000U;
+	*(u32 *)((u8 *)tuning + 0xefc) = enable;
+	if (enable == 1) {
+		mbus_code = video_core->vin.mbus.code;
+		if (mbus_code == V4L2_MBUS_FMT_Y8_1X8 - 0x10 ||
+		    mbus_code == V4L2_MBUS_FMT_RGB565_2X8_LE) {
+			APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) & ~0x00006000U);
+			APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) | 0x00000200U);
+		} else if (mbus_code == V4L2_MBUS_FMT_YUYV8_1X16) {
+			APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) | 0x00006000U);
+			APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) | 0x00000200U);
+		} else {
+			APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) & ~0x00006000U);
+			APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) & ~0x00000200U);
+		}
+		APICAL_WRITE_32(0x0040, APICAL_READ_32(0x0040) & ~0x40000000U);
 		video_core->bypass = 0;
+		printk("@@@ bypass disable @@@\n");
 	} else {
-		top44 = (top44 & ~0x00006200U) | 0x00004200U;
-		top40 |= 0x40000000U;
+		APICAL_WRITE_32(0x0044, (APICAL_READ_32(0x0044) & ~0x00006000U) | 0x00004000U);
+		APICAL_WRITE_32(0x0044, APICAL_READ_32(0x0044) | 0x00000200U);
+		APICAL_WRITE_32(0x0040, APICAL_READ_32(0x0040) | 0x40000000U);
 		video_core->bypass = 1;
+		printk("@@@ bypass enable @@@\n");
 	}
-	APICAL_WRITE_32(0x0044, top44);
-	APICAL_WRITE_32(0x0040, top40);
-	pr_debug("tx-isp-t30: ISP process=%d mbus=%#x bypass=%d\n",
-	       enable, mbus_code, video_core->bypass);
 	return 0;
 }
 
@@ -10532,101 +10539,36 @@ static long tx_isp_t30_core_s_ctrl(void *arg, struct v4l2_control *c)
 {
 	struct tx_isp_t30_tuning_open_view *tuning = arg;
 	struct tx_isp_t30_core_tuning_view *core = tx_isp_t30_tuning_core(arg);
-	struct tx_isp_t30_core_video_view *video_core;
-	struct tx_isp_t30_temper_attr temper_attr;
-	u32 temper_ctrl;
-	u32 temper_fmt;
 	long ret;
 
 	if (c->id == 0x08000164) {
-		ret = tx_isp_t30_tuning_set_isp_process(core,
+		ret = tx_isp_t30_tuning_set_isp_process(tuning, core,
 				c->value);
 	} else if (c->id == 0x08000083) {
-		/*
-		 * IMAGE_TUNING_CID_TEMPER_ATTR.  Keep the userspace
-		 * pointer out of the recovered switch and apply the OEM
-		 * T30 register sequence through a layout-checked core view.
-		 */
-		BUILD_BUG_ON(sizeof(temper_attr) != 8);
-		BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view,
-				      control) != 0x140);
-		if (copy_from_user(&temper_attr,
-				   (void __user *)(uintptr_t)
-				   c->value,
-				   sizeof(temper_attr))) {
-			ret = -EFAULT;
-		} else if (temper_attr.mode < 0 ||
-			   temper_attr.mode > 2) {
-			ret = -EINVAL;
-		} else {
-			video_core = (void *)core;
-			if (temper_attr.mode) {
-				temper_ctrl = APICAL_READ_32(0x02c0);
-				temper_ctrl |= 0x00000080;
-				APICAL_WRITE_32(0x02c0, temper_ctrl);
-				APICAL_WRITE_32(0x0a10,
-					video_core->control.input_width);
-				APICAL_WRITE_32(0x0a14,
-					video_core->control.input_height);
-				APICAL_WRITE_32(0x0a24,
-					video_core->control.input_width * 4);
-			}
-			/* SDK apical_isp_temper_dns_s_attr: system-table items */
-			t30_temper_s_attr_stab(stab, temper_attr.mode,
-					       temper_attr.manual_strength,
-					       tuning->temper_max,
-					       tuning->temper_min);
-			temper_ctrl = APICAL_READ_32(0x0a28);
-			APICAL_WRITE_32(0x0a28, temper_ctrl | 1);
-			temper_ctrl = APICAL_READ_32(0x0040);
-			if (temper_attr.mode)
-				temper_ctrl &= ~0x00000400;
-			else
-				temper_ctrl |= 0x00000400;
-			APICAL_WRITE_32(0x0040, temper_ctrl);
-			temper_ctrl = APICAL_READ_32(0x02c0);
-			if (temper_attr.mode)
-				temper_ctrl |= 1;
-			else
-				temper_ctrl &= ~1U;
-			APICAL_WRITE_32(0x02c0, temper_ctrl);
-			pr_debug("tx-isp-t30: temper mode=%d strength=%u %ux%u\n",
-			       temper_attr.mode,
-			       temper_attr.manual_strength,
-			       video_core->control.input_width,
-			       video_core->control.input_height);
-			ret = 0;
-		}
+		ret = cb_temper_attr_set(tuning, c->value);
 	} else if (c->id == 0x08000084) {
 		/*
-		 * IMAGE_TUNING_CID_TEMPER_BUF.  This is the exact OEM
-		 * apical_isp_temper_dns_s_buf() register sequence; the
-		 * recovered s_ctrl switch lost this private-control arm.
+		 * IMAGE_TUNING_CID_TEMPER_BUF, OEM s_ctrl 0x6d38: both frame
+		 * addresses, then four read-modify-writes of 0xa00 (DMA
+		 * enables; #236: bits [3:0] stay as the init sequence set
+		 * them).  The OEM does not keep the address (the tuning temper_paddr word
+		 * is only cleared at open), so the release frees nothing.
 		 */
 		if (c->value) {
-			tuning->temper_paddr =
-				c->value;
-			APICAL_WRITE_32(0x0a18,
-				c->value);
-			APICAL_WRITE_32(0x0a1c,
-				c->value);
-			tx_isp_t30_trace_seq_regs("temper_buf");
-			/*
-			 * #236: bits [3:0] (packing mode 5) come from the
-			 * ISP init sequence and are kept as in the vendor
-			 * arm; only the DMA enable bits change here.
-			 */
-			temper_fmt = APICAL_READ_32(0x0a00);
-			temper_ctrl = temper_fmt;
-			temper_ctrl &= ~0x03000000;
-			temper_ctrl |= 0x00030000;
-			APICAL_WRITE_32(0x0a00, temper_ctrl);
-			pr_debug("tx-isp-t30: temper_buf 0xa00 %#x -> %#x\n",
-			       temper_fmt, APICAL_READ_32(0x0a00));
+			APICAL_WRITE_32(0x0a18, c->value);
+			APICAL_WRITE_32(0x0a1c, c->value);
+			cb_field(0x0a00, 0xfeffffff, 0);
+			cb_field(0x0a00, 0xfdffffff, 0);
+			cb_field(0x0a00, 0xffffffff, 0x00010000);
+			cb_field(0x0a00, 0xffffffff, 0x00020000);
+		} else {
+			isp_printf(0, "#### DEBUG: ISP can't support temper module! Because that has't enough memory!\n");
 		}
 		ret = 0;
 	} else {
-		ret = tx_isp_t30_ctrl_set_blocks(tuning, c);
+		ret = tx_isp_t30_ctrl_set_arms(tuning, c);
+		if (ret == TCTL_UNHANDLED)
+			ret = tx_isp_t30_ctrl_set_blocks(tuning, c);
 		if (ret == TCTL_UNHANDLED)
 			ret = tx_isp_t30_tuning_ctl_set(tuning, core, c);
 		if (ret == TCTL_UNHANDLED)
@@ -10641,7 +10583,6 @@ static long tx_isp_t30_core_g_ctrl(void *arg, struct v4l2_control *c)
 	struct tx_isp_t30_tuning_open_view *tuning = arg;
 	struct tx_isp_t30_core_tuning_view *core = tx_isp_t30_tuning_core(arg);
 	struct tx_isp_t30_system_gain_view *system_gain;
-	struct tx_isp_t30_temper_attr temper_attr;
 	long ret;
 
 	if (c->id == 0x08000027) {
@@ -10660,22 +10601,7 @@ static long tx_isp_t30_core_g_ctrl(void *arg, struct v4l2_control *c)
 			       c->value);
 		ret = 0;
 	} else if (c->id == 0x08000083) {
-		/*
-		 * IMAGE_TUNING_CID_TEMPER_ATTR get (SDK
-		 * apical_isp_temper_dns_g_attr): mode from the temper
-		 * bypass bit and the manual flag, strength = target.
-		 * The lifted g_ctrl switch has no arm for it.
-		 */
-		int tmode;
-		uint8_t tstr;
-
-		t30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);
-		memset(&temper_attr, 0, sizeof(temper_attr));
-		temper_attr.mode = tmode;
-		temper_attr.manual_strength = tstr;
-		ret = copy_to_user((void __user *)(uintptr_t)
-				   c->value,
-				   &temper_attr, sizeof(temper_attr)) ? -EFAULT : 0;
+		ret = cb_temper_attr_get(tuning, c->value);
 	} else if (c->id == 0x0800002c) {
 		/*
 		 * IMAGE_TUNING_CID_SYSTEM_TAB get (OEM apical_isp_stab_g_attr):
@@ -36704,25 +36630,6 @@ int32_t isp_core_tunning_release(uint32_t ctx, uintptr_t value)
 	if (paddr)
 		isp_free_buffer(paddr);
 	tuning->state = 2;
-	return 0;
-}
-
-static int tx_isp_t30_tuning_set_antiflicker(int mode)
-{
-	static const u8 frequency_hz[] = { 0, 50, 60 };
-
-	if ((u32)mode >= ARRAY_SIZE(frequency_hz))
-		return -EINVAL;
-	/* OEM control values are off/50 Hz/60 Hz; APICAL stores frequency. */
-	stab[52] = frequency_hz[mode];
-	/*
-	 * OEM apical_isp_flicker_s_control: stab.global_antiflicker_enable
-	 * (item 13) = frequency ? 1 : 0.  The CMOS anti-flicker reads item 52
-	 * only while item 13 is set; init_stab() clears it on every ISP init.
-	 */
-	stab[13] = frequency_hz[mode] ? 1 : 0;
-	pr_info("tx-isp-t30: anti-flicker mode=%d frequency=%uHz\n",
-		mode, frequency_hz[mode]);
 	return 0;
 }
 

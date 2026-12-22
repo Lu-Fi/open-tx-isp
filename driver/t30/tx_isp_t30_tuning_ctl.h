@@ -297,12 +297,25 @@ static int tctl_contrast_set(void *tuning, void *core, int32_t in)
 	return 0;
 }
 
-/* sensor events go through the core's sensor ops, as the stock driver does */
+/*
+ * Sensor events go through the core subdev's sensor ops like the OEM s_ctrl
+ * (0x68fc: -ENODEV without a subdev, -ENOIOCTLCMD without sensor ops or
+ * ioctl); for the core that is ispcore_sensor_ops_ioctl.
+ */
 static int tctl_sensor_event(void *tuning, u32 event, void *data)
 {
-	void *sd = *(void **)tuning;	/* tuning->parent */
+	struct tx_isp_t30_subdev *sd = *(struct tx_isp_t30_subdev **)tuning;
+	struct tx_isp_t30_sensor_ops_view *so;
 
-	return ispcore_sensor_ops_ioctl(sd, event, data);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, ops) != 196);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev_ops, sensor) != 12);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_sensor_ops_view, ioctl) != 8);
+	if (!sd)
+		return -ENODEV;
+	so = sd->ops->sensor;
+	if (!so || !so->ioctl)
+		return -ENOIOCTLCMD;
+	return ((int (*)(void *, unsigned int, void *))so->ioctl)(sd, event, data);
 }
 
 static int tctl_vflip_set(void *tuning, void *core, u32 v)
@@ -847,11 +860,11 @@ static int tx_isp_t30_tuning_ctl_get(void *tuning, void *core,
 	switch (c->id) {
 	case 0x080000a0: {	/* RAW DRC attribute: OEM g_ctrl 0x8d34 (Iridix registers) */
 		u8 *a = (u8 *)tuning + TCTL_OFF_DRC_ATTR;
-		u32 v = APICAL_READ_32(0x3c8);
 
+		/* OEM order: 0x3c4, then 0x3c8 read once per byte */
 		a[4] = APICAL_READ_32(0x3c4);
-		a[5] = v >> 8;
-		a[6] = v >> 16;
+		a[5] = APICAL_READ_32(0x3c8) >> 8;
+		a[6] = APICAL_READ_32(0x3c8) >> 16;
 		*(u16 *)(a + 8) = APICAL_READ_32(0x3d0) & 0xfff;
 		*(u16 *)(a + 10) = APICAL_READ_32(0x3d4) & 0xfff;
 		return copy_to_user(tctl_uptr(c->value), a, 12) ? -EFAULT : 0;
@@ -1123,11 +1136,23 @@ static int tx_isp_t30_tuning_ctl_set(void *tuning, void *core,
 
 	switch (c->id) {
 	case V4L2_CID_POWER_LINE_FREQUENCY: {
-		/* openimp #1446: value >= 3 -> -EINVAL, the vendor returns 0 (BEYOND_VENDOR.md) */
-		int ret = tx_isp_t30_tuning_set_antiflicker(c->value);
+		/* OEM s_ctrl 0x7100: antiflicker_mode(0 / 50 / 60 Hz), item 13 = on */
+		static const u8 hz[3] = { 0, 50, 60 };
+		u32 v = c->value;
 
-		if (!ret)
-			TCTL_U32(tuning, TCTL_OFF_FLICKER) = c->value;
+		/* openimp #1446: value >= 3 -> -EINVAL, the vendor returns 0 (BEYOND_VENDOR.md) */
+		if (v >= 3)
+			return -EINVAL;
+		TCTL_U32(tuning, TCTL_OFF_FLICKER) = v;
+		apical_command(TCTL_T_ALGO, 0x68, hz[v], 0, &r);
+		stab[13] = hz[v] != 0;
+		return 0;
+	}
+	case 0x080000e2: {	/* flip pair: OEM s_ctrl 0x67f4, low half vflip, high half hflip */
+		u32 v = c->value;
+		int ret = tctl_vflip_set(tuning, core, v & 0xffff);
+
+		tctl_hflip_set(tuning, core, v >> 16);
 		return ret;
 	}
 	case V4L2_CID_HFLIP:
@@ -1320,13 +1345,22 @@ static int tx_isp_t30_tuning_ctl_set(void *tuning, void *core,
 		tctl_reg_field(0x8c4, 0, 0xf, s.scale_bottom);
 		return 0;
 	}
-	case 0x080000e0: {	/* CONTROL_FPS */
+	case 0x080000e0: {	/* CONTROL_FPS: OEM s_ctrl 0x7d38, through the core module's notify */
+		struct tx_isp_t30_subdev *sd = *(struct tx_isp_t30_subdev **)tuning;
+		int (*notify)(void *, unsigned int, void *);
 		u32 fps = c->value;
 		int ret;
 
+		BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, module.notify) != 124);
+		BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view, vin.fps) != 300);
 		if (fps == vcore->vin.fps)
 			return 0;
-		ret = tx_isp_notify(NULL, 0x02000008, &fps);
+		if (!sd)
+			ret = -2;
+		else if (!(notify = sd->module.notify))
+			ret = -ENOIOCTLCMD;
+		else
+			ret = notify(sd, 0x02000008, &fps);
 		if (ret) {
 			pr_err("Failed to set fps!!!!\n");
 			return ret;
