@@ -411,10 +411,6 @@ t41 dump_isp_vic_frd_open tailcall 1 unreach
 t41 fix_point_intp step 2 unreach
 t41 func_zone_ct_weight tailcall 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 get_distance_1dim step 1 unreach
-t41 isp_save_cmd_set ctr 2 unreach
-t41 isp_save_cmd_set loop 3 unreach
-t41 isp_save_cmd_set off 3 unreach
-t41 isp_save_cmd_set step 16 unreach
 t41 isp_vic_cmd_set loop 3 unreach
 t41 isp_vic_cmd_set off 4 unreach
 t41 isp_vic_cmd_set step 7 unreach
@@ -442,7 +438,6 @@ t41 system_reg_write_af tailcall 1 unreach
 t41 t41_tmo_selftest_workfn var 1 ok #189 T41 triage: hand-written test worker (TX_ISP_T41_TMO_SELFTEST only), unsigned int pointers indexed in elements on purpose
 t41 table_intp step 1 unreach
 t41 tisp_ae_algo_deinit tailcall 1 unreach
-t41 tisp_ae_algo_init step 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_api_get_antiflick step 1 unreach
 t41 tisp_ae_api_get_scene_luma ctr 1 unreach
 t41 tisp_ae_api_get_scene_luma loop 2 unreach
@@ -477,9 +472,6 @@ t41 tisp_ae_param_array_get loop 1 unreach
 t41 tisp_ae_param_array_get off 4 unreach
 t41 tisp_ae_param_array_get step 3 unreach
 t41 tisp_ae_param_array_get var 1 unreach
-t41 tisp_ae_sepc_area loop 1 unreach
-t41 tisp_ae_sepc_area off 1 unreach
-t41 tisp_ae_sepc_area step 2 unreach
 t41 tisp_ae_set_at_list ctr 1 unreach
 t41 tisp_ae_set_at_list loop 1 unreach
 t41 tisp_ae_set_at_list off 1 unreach
@@ -570,10 +562,6 @@ t41 tisp_ccm_matrix_trans_by_sat step 4 unreach
 t41 tisp_ccm_matrix_trans_by_sat tailcall 1 unreach
 t41 tisp_ccm_matrix_trans_by_sat var 1 unreach
 t41 tisp_cdns_reg_trig tailcall 1 unreach
-t41 tisp_clm_ct_interp loop 1 unreach
-t41 tisp_clm_ct_interp off 3 unreach
-t41 tisp_clm_ct_interp step 6 unreach
-t41 tisp_clm_ct_interp var 3 unreach
 t41 tisp_clm_pm_suspend loop 1 unreach
 t41 tisp_clm_pm_suspend off 2 unreach
 t41 tisp_clm_pm_suspend step 1 unreach
@@ -589,8 +577,6 @@ t41 tisp_clm_write_lut step 2 unreach
 t41 tisp_clm_write_lut var 2 unreach
 t41 tisp_code_tuning_ioctl off 1 unreach
 t41 tisp_csccr_api_set step 1 unreach
-t41 tisp_defog_get_data loop 1 unreach
-t41 tisp_defog_get_data step 1 unreach
 t41 tisp_defog_img_filter25 ctr 2 unreach
 t41 tisp_defog_img_filter25 loop 5 unreach
 t41 tisp_defog_img_filter25 step 8 unreach
@@ -600,7 +586,6 @@ t41 tisp_defog_img_filter9 loop 4 unreach
 t41 tisp_defog_img_filter9 step 8 unreach
 t41 tisp_defog_img_filter9 var 1 unreach
 t41 tisp_defog_interp_trans_k step 1 unreach
-t41 tisp_defog_interrupt_static step 4 unreach
 t41 tisp_defog_max_filter ctr 2 unreach
 t41 tisp_defog_max_filter loop 3 unreach
 t41 tisp_defog_max_filter off 4 unreach
@@ -612,9 +597,6 @@ t41 tisp_defog_pm_suspend loop 2 unreach
 t41 tisp_defog_pm_suspend step 2 unreach
 t41 tisp_defog_strength_itp step 2 unreach
 t41 tisp_defog_strength_itp tailcall 1 unreach
-t41 tisp_defog_update_trans_k loop 1 unreach
-t41 tisp_defog_update_trans_k off 6 unreach
-t41 tisp_defog_update_trans_k step 2 unreach
 t41 tisp_defog_write_reg_para1 step 1 unreach
 t41 tisp_defog_write_reg_para1 tailcall 1 unreach
 t41 tisp_defog_write_reg_para2 argc 1 unreach
@@ -681,10 +663,6 @@ t41 tisp_msca_normalized loop 5 unreach
 t41 tisp_msca_normalized step 12 unreach
 t41 tisp_msca_normalized tailcall 1 unreach
 t41 tisp_msca_normalized var 1 unreach
-t41 tisp_msca_para_calc loop 1 unreach
-t41 tisp_msca_para_calc off 1 unreach
-t41 tisp_msca_para_calc step 1 unreach
-t41 tisp_msca_para_calc var 1 unreach
 t41 tisp_msca_param_array_get step 2 unreach
 t41 tisp_msca_params_update step 1 unreach
 t41 tisp_msca_params_update tailcall 1 unreach
@@ -696,9 +674,6 @@ t41 tisp_msca_set_line argc 2 dead #189 T41 triage: only via tisp_msca_cfg_shd_r
 t41 tisp_msca_set_line loop 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_line off 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_line step 2 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_msca_set_mask argc 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_msca_set_mask loop 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
-t41 tisp_msca_set_mask step 6 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_osd loop 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_osd off 1 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
 t41 tisp_msca_set_osd step 4 dead #189 T41 triage: only via tisp_msca_cfg_shd_ram <- tisp_msca_Shd_ctrl, which ispcore_irq_main_fd_work calls only with t41_safe_tuning_events=0 (constant 1 in the shipped build); t41_msca_reload_live uses the hand-written tisp_msca_chx_cfg_load. Not linked (gc-sections)
