@@ -82,7 +82,12 @@ ${CC:-cc} -O1 -Wall -Wextra -Werror -Wno-unused-function -I"$t" "$t/main.c" -o "
 # static part: hook placement
 blk=$(awk '/^static int regtrace_core_event_stream\(void \*pad_arg, int enable\)/{on=1} on{print} on&&/^}/{exit}' "$f")
 echo "$blk" | grep -q 'regtrace_t40_tisp_booted) {' || { echo "t40_pipe_park_1207: bootstrap not gated by the boot flag"; fail=1; }
-echo "$blk" | awk '/regtrace_t40_pipe_park_ref\(channel\);/{p=NR} /regtrace_core_irq_stream\(channel, 0\);/{if(!p||NR!=p+1)e=1} END{exit e||!p}' || { echo "t40_pipe_park_1207: park_ref must run right before the stream-off teardown"; fail=1; }
+# park_ref is the first statement of the stream-off branch and runs before every refcounted stop of that branch (core IRQ,
+# VIC, CSI): it takes the extra references that keep the pipeline up. #1729 moved the IRQ stop behind the VIC stop
+# (vendor ispcore_video_s_stream order), so the IRQ stop is no longer the line after park_ref.
+echo "$blk" | awk '/regtrace_t40_pipe_park_ref\(channel\);/{p=NR; n++; if (prev !~ /} else {/) e=1}
+	/regtrace_core_irq_stream\(channel, 0\);/{i++; if(!p)e=1} /regtrace_framechan_call_vic_stream\(channel, 0\);/{v++; if(!p)e=1}
+	/regtrace_framechan_call_csi_stream\(channel, 0\);/{c++; if(!p)e=1} {prev=$0} END{exit e||n!=1||i!=1||v!=1||c!=1}' || { echo "t40_pipe_park_1207: park_ref must be the first step of the stream-off teardown, before the IRQ / VIC / CSI stops"; fail=1; }
 echo "$blk" | grep -q 'regtrace_t40_pipe_unpark_ref(channel);' || { echo "t40_pipe_park_1207: unpark missing in stream on"; fail=1; }
 rel=$(awk '/^static int regtrace_tx_isp_release\(/{on=1} on{print} on&&/^}/{exit}' "$f")
 echo "$rel" | awk '/regtrace_t40_pipe_session_end\(\);/{p=NR} /regtrace_t40_core_slake_reset\(\);/{s=NR} END{exit !(p&&s&&p<s)}' || { echo "t40_pipe_park_1207: session end must stop the parked pipeline before the core slake reset"; fail=1; }

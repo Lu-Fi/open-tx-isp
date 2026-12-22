@@ -70,6 +70,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `isp_vic_interrupt_service_routine` (T40): readable C, no behaviour change (the lift was stock-equal). Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_vic_isr.py` (every stock instruction executed, 0 mismatches; mutants die).
 - Guards: `t40_vic_start_1699_check`, `t40_vic_isr_539_check` (source facts + mutations, Unicorn oracle with `T40_OEM_KO` + `T40_RECOVERED_NOINL_O`); `t40_vic_layout_check`, `t40_lift_fixes_check`, `lifted_hilo_1407_check`, `t40_t30_jalr` adapted to the readable code.
 
+## 2026-12-22: T40 pipeline-park host test follows the IRQ stop order of #1729 (openimp #1207, #1729)
+
+- `t40_pipe_park_1207_host` asked for the core IRQ stop on the line after `regtrace_t40_pipe_park_ref()`; #1729 moved
+  that stop behind the VIC stop on purpose. The static part now checks the property itself: park_ref is the first
+  statement of the stream-off branch and comes before the single IRQ, VIC and CSI stop of that branch
+  (test text only; six hand mutants - park_ref removed / moved behind the mark, the VIC, IRQ or CSI stop, IRQ stop
+  removed - all fail the test).
+
 ## 2026-12-22: T40 stream off no longer sleeps under the IRQ slot spinlock (openimp #1729, beyond vendor)
 - Eufy T40XP stream off (timps stop) showed `BUG: scheduling while atomic` plus an rt_mutex WARN in the sensor i2c write. Cause: the irq-table disable callback ran `disable_irq()` under the slot spinlock (irqs off) in `tx_vic_disable_irq` / `regtrace_core_irq_oem_disable`; `synchronize_irq()` slept while the threaded ISP handler ran, the scheduler reset preempt_count, the unlock left it at -1, and the next sensor i2c write saw "in_irq". The vendor ko does the same (0x79cb0 / 0x2c90 -> cb 0xd820 -> 0x3a0 `disable_irq`).
 - Fix (user decision 2026-12-22): the callback is `tx_isp_disable_irq_nosync` (`disable_irq_nosync`), both lock holders call `synchronize_irq` after the unlock; both regtrace stream-off paths (last close and channel stream off) turn the core IRQ off after the sensor + VIC stream off, the vendor `ispcore_video_s_stream` (0x79d2c) order.
