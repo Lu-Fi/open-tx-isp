@@ -471,6 +471,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: T23 dead code: unused lifted copy of tisp_s_sdns_ratio removed (openimp #539)
 - `regtrace_t23_recovered_sdns_ratio` (vendor `tisp_s_sdns_ratio` @0x3f8b8, 1117 machine-lifted lines, `__attribute__((unused))`, no caller in the default, all-options or bring-up build) is deleted from `driver/t23/tx_isp_t23_core.c`; its line leaves `tests/t23_lost_words_baseline.txt`. Proof: `tx_isp_t23_core.o` is byte-identical before and after (904 functions SAME). The live `tisp_s_sdns_ratio` is unchanged. Restore: `git show aeb35032a:driver/t23/tx_isp_t23_core.c`.
 
+## 2026-12-22: t41_af_gate_check accepts the PM-hook block in tisp_af_init (openimp #1568, #1764)
+- 5b9bfa104 registers the AF PM hooks (tpm_cb+156) in the started branch of tisp_af_init, so the literal
+  "if (!t41_af_start(ch, info)) return 0; system_reg_write(0x1a000, 0);" anchor of check_t41_af_gate.sh no
+  longer matched.  The guard now accepts a braced started branch that ends in return 0 and still requires the
+  0x1a000 = 0 write right after it (mutant 0x1a000 = 1 fails).  Test-only, no driver change.
+
 ## 2026-12-22: T41 ADR / LCE / defog register their PM hooks in tpm_cb like stock (openimp #1568)
 - Stock tisp_adr_init / tisp_lce_init store get_regsize / suspend / resume at tpm_cb+84 / +132; ours had no
   ADR/LCE hooks, and the defog chain (tx_isp_t41_dfg_c.inc) wrote its three hooks into a private dfg_tpm_cb
