@@ -685,6 +685,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   integration_time, integration_time_short and again_short; the ioctl returns 0. Offsets pinned with BUILD_BUG_ON.
   Proof: `check_t31_wdr_switch_1783` (host call-trace test vs the stock sequence, 5 mutants caught).
 
+## 2026-12-22: docs: T31 tisp_s_ae_it_max zero guard listed as beyond vendor (openimp #1203)
+- Stock 0x65b94 stores any IT cap, ours refuses 0 with -EINVAL (since 72d0ab654). Kept and documented in docs/BEYOND_VENDOR.md (user rule 2026-12-22 for undocumented beyond-vendor spots). No code change.
+
 ## 2026-12-22: T31: tisp_g_dpc_strength returns 0 like the vendor (openimp #1765)
 - Stock 0x64cc4 returns 0, ours returned the strength (the only caller ignores it). Block `tests/t31_binoracle/getw` covers it now: oracle-proven, not bit-exact, 11/11 mutants dead.
 
