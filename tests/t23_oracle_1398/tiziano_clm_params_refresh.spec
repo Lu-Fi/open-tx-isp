@@ -1,0 +1,10 @@
+tiziano_clm_params_refresh tiziano_clm_params_refresh v0 
+GLOBAL tiziano_clm_h_a_lut tiziano_clm_h_a_lut 1050
+GLOBAL tiziano_clm_s_a_lut tiziano_clm_s_a_lut 2100
+GLOBAL tiziano_clm_h_t_lut tiziano_clm_h_t_lut 1050
+GLOBAL tiziano_clm_s_t_lut tiziano_clm_s_t_lut 2100
+GLOBAL tiziano_clm_h_d_lut tiziano_clm_h_d_lut 1050
+GLOBAL tiziano_clm_ct_list tiziano_clm_ct_list 12
+GLOBAL tiziano_clm_s_d_lut tiziano_clm_s_d_lut 2100
+GLOBAL tiziano_clm_lut_shift tiziano_clm_lut_shift 4
+GLOBAL tparams+0x24314 tparams+0x24314 0x24fc
