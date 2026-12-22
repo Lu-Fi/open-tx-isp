@@ -73356,11 +73356,11 @@ int32_t ispcore_activate_module(uintptr_t a0)
     uintptr_t v1 = 0;
 
     v0 = -22;
-    if (a0 == 0) { goto ispcore_activate_module0x35c; }
-
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto ispcore_activate_module0x35c; }
+    /* stock 0x7953c..0x79548: beqz a0 / sltiu+beqz to a bare jr ra (0x79898), v0 = -22 from the
+     * first delay slot (kept for the later exits): NULL and ERR_PTR arguments return
+     * -EINVAL (#1682) */
+    if (a0 == 0 || a0 >= (uintptr_t)-4095)
+        return -EINVAL;
 
     s0 = *(uint32_t *)((char *)a0 + 268);
 
@@ -73579,12 +73579,6 @@ ispcore_activate_module0x34c:
 
     *(uint32_t *)((char *)s0 + 296) = v0;
     goto ispcore_activate_module0x2a8;
-
-ispcore_activate_module0x35c:
-
-    /* asm: 7980c:	00000000 	nop */
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000079810 origin=model_output original=dump_msca_regs */
@@ -75062,11 +75056,11 @@ int32_t ispcore_slake_module(uintptr_t a0)
     uintptr_t *v1 = 0;
 
     v0 = -22;
-    if (a0 == 0) { goto ispcore_slake_module0x2dc; }
-
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto ispcore_slake_module0x2dc; }
+    /* stock 0x7ab34..0x7ab40: beqz a0 / sltiu+beqz to a bare jr ra (0x7ae10), v0 = -22 from the
+     * first delay slot (kept for the later exits): NULL and ERR_PTR arguments return
+     * -EINVAL (#1682) */
+    if (a0 == 0 || a0 >= (uintptr_t)-4095)
+        return -EINVAL;
 
     s0 = *(uint32_t *)((char *)a0 + 268);
 
@@ -75281,12 +75275,6 @@ ispcore_slake_module0x2c8:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_disable_unprepare)(*(uint32_t *)((char *)(s0) + 0));
 
     goto ispcore_slake_module0x254;
-
-ispcore_slake_module0x2dc:
-
-    /* asm: 7ad84:	00000000 	nop */
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007ad88 origin=fragment_seed original=tx_isp_core_probe */
