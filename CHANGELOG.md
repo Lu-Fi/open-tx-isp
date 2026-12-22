@@ -868,6 +868,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Oracle (Unicorn, `tx-isp-t30.ko`): `tests/t30_ctrl_s.spec` + new `tests/t30_ctrl_g.spec`, 0 mismatches;
   the same specs on the previous code fail. Gate `check_t30_ctrl_1214` has 7 more text mutants (15). Host
   proof only (no camera run).
+- `check_t30_temper` reads only the code lines of the TEMPER_BUF arm (its comment names `temper_paddr`, which failed the guard) and proves a `temper_paddr` store in the arm is caught.
 
 ## 2026-12-22: T30 de-lift: the last 17 machine-lifted functions are readable C (openimp #539, #1665)
 

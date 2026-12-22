@@ -46,7 +46,11 @@ tb=$(sed -n '/} else if (c->id == 0x08000084) {/,/ret = 0;/p' "$f")
 [ -n "$tb" ] || { echo "check_t30_temper: TEMPER_BUF 0xa00 arm not found"; fail=1; }
 printf '%s\n' "$tb" | grep -qE '0x0*cf|\| *0x0*5;' && { echo "check_t30_temper: TEMPER_BUF forces 0xa00 packing bits (not vendor)"; fail=1; }
 # openimp #1446: OEM s_ctrl 0x6d38 = four 0xa00 read-modify-writes, the address is not kept for the release
-printf '%s\n' "$tb" | grep -q 'temper_paddr' && { echo "check_t30_temper: TEMPER_BUF keeps the user address (OEM does not)"; fail=1; }
+# code lines only: the arm's comment names the temper_paddr word
+tbc=$(printf '%s\n' "$tb" | sed '/\/\*/,/\*\//d')
+printf '%s\n' "$tbc" | grep -q 'temper_paddr' && { echo "check_t30_temper: TEMPER_BUF keeps the user address (OEM does not)"; fail=1; }
+printf '%s\n' "$tbc" | sed 's/^\(\t\tret = 0;\)$/\t\ttuning->temper_paddr = c->value;\n\1/' | grep -q 'temper_paddr' \
+	|| { echo "check_t30_temper: TEMPER_BUF temper_paddr mutation NOT detected"; fail=1; }
 for w in 'cb_field(0x0a00, 0xfeffffff, 0);' 'cb_field(0x0a00, 0xfdffffff, 0);' 'cb_field(0x0a00, 0xffffffff, 0x00010000);' 'cb_field(0x0a00, 0xffffffff, 0x00020000);'; do
 	printf '%s\n' "$tb" | grep -qF -- "$w" || { echo "check_t30_temper: TEMPER_BUF 0xa00 step missing: $w"; fail=1; }
 done
