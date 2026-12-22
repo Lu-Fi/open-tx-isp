@@ -4177,3 +4177,10 @@ t40_vic_isr_539_check:
 # oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
 t40_osd_attr_1711_check:
 	sh ./check_t40_osd_attr_1711.sh --mutate
+
+# openimp #1724 / #539: T40 ispcore_interrupt_service_routine readable (source guard + mutations; the proof is the
+# self-oracle tools/ko_emu/oracle_t40_core_isr_self.py, old object against new object)
+.PHONY: t40_core_isr_1724_check
+CHECK_TARGETS += t40_core_isr_1724_check
+t40_core_isr_1724_check:
+	sh ./check_t40_core_isr_1724.sh --mutate
