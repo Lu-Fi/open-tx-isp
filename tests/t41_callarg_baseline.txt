@@ -177,7 +177,6 @@ argc tisp_clm_dn_params_refresh tisp_csc_api_get 1/2
 argc tisp_clm_refresh_by_csc tisp_csc_api_get 1/2
 argc tisp_clm_write_csc_para system_reg_write 1/2
 argc tisp_clm_write_csc_para system_reg_write 1/2
-argc tisp_clm_write_lut system_reg_write 1/2
 argc tisp_code_tuning_ioctl tisp_blc_param_array_get 1/3
 argc tisp_code_tuning_ioctl tisp_blc_param_array_set 1/2
 argc tisp_comn_param_array_set system_reg_write 1/2
@@ -474,12 +473,6 @@ scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 56
 scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 67
 scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 78
 scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 89
-scaled tisp_clm_write_lut system_reg_write s1 + 224
-scaled tisp_clm_write_lut system_reg_write s1 + 256
-scaled tisp_clm_write_lut system_reg_write s1 + 288
-scaled tisp_clm_write_lut system_reg_write s1 + 8192
-scaled tisp_clm_write_lut system_reg_write s2 + 228
-scaled tisp_clm_write_lut system_reg_write s2 + 292
 scaled tisp_day_or_night_event system_reg_write s2 + 16
 scaled tisp_day_or_night_event system_reg_write s2 + 2284
 scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 644

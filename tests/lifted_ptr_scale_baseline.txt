@@ -588,12 +588,6 @@ t41 tisp_clm_write_csc_para argc 2 unreach
 t41 tisp_clm_write_csc_para off 3 unreach
 t41 tisp_clm_write_csc_para step 1 unreach
 t41 tisp_clm_write_csc_para tailcall 1 unreach
-t41 tisp_clm_write_lut argc 1 unreach
-t41 tisp_clm_write_lut ctr 1 unreach
-t41 tisp_clm_write_lut loop 1 unreach
-t41 tisp_clm_write_lut off 2 unreach
-t41 tisp_clm_write_lut step 2 unreach
-t41 tisp_clm_write_lut var 2 unreach
 t41 tisp_code_tuning_ioctl off 1 unreach
 t41 tisp_csccr_api_set step 1 unreach
 t41 tisp_defog_get_data loop 1 unreach
