@@ -2311,6 +2311,26 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   removed STREAMON state print; `check_t40_t30_jalr` (#1131 part 4) finds the OEM 0x4fc REQBUFS tail (format
   type + 32-byte pix copy, no print) in `tx_isp_t30_frame_reqbufs`, which the dispatcher calls (3 mutants).
 
+## 2026-12-22: T41 tx_isp_core_probe: readable head, -ENOMEM on a failed core allocation (openimp #1674, #539)
+
+- The machine-lifted head of `tx_isp_core_probe` (stock `tx-isp-t41.ko` 0x739d0) returned the `isp_printf` result
+  instead of -ENOMEM when the 880-byte core device could not be allocated (same lift error as #1559 on T40), so the
+  platform core took the device as bound. The head (allocation, subdev init, spin lock, mutex) is now plain C; the
+  hand-written channel-table part is unchanged except for one stock detail that was missing: on a failed
+  `isp_core_tuning_init` stock calls `ispcore_slake_module` when the core state (+296) is already >= 2.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_core_probe.py` (Unicorn, stock instructions vs our object;
+  return value, ordered callees with arguments, core device, channel table, output pads, `ispcore_sd`, platform
+  device, the two head error prints): 1500 cases over the five paths (ok, core allocation, subdev init, channel
+  allocation, tuning init) and 1..16 channels, 0 mismatches, all 321 stock instructions executed. The old code
+  differed in 75 of 600 cases (56 core allocation, 19 tuning init); a behaviour mutant (channel word +148 = 127)
+  differs in 198 of 300. Layout-pinned, normalised compare vs the commit before: 1521 SAME, 1 differs
+  (`tx_isp_core_probe`), undefined symbols equal.
+- Kept differences of ours (not compared): `__mutex_init` gets no lock-class key, the texts of the channel-table and
+  tuning error prints, a channel count of 0 or above 16 or a missing pad table is refused with -EINVAL, the
+  `tx_isp_bringup_level` gate.
+- Guard `t41_core_probe_1674_check` (12 stock facts, 6 source mutants; oracle when `T41_OEM_KO` and
+  `T41_RECOVERED_O` are set). Not device-tested (error paths; the normal path is what every T41 boot runs).
+
 ## 2026-12-22: T41 dead lifted code removed: mdns ratio and ivdc ioctl tails, tisp_msca_ch_curve_write (openimp #539)
 
 - `tisp_s_mdns_ratio` and `ivdc_misc_unlocked_ioctl` kept their unreachable machine-lifted bodies (363 and 118 lines)
