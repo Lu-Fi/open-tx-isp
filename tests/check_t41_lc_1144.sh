@@ -21,10 +21,10 @@ def body(fn):
 chk = [('tisp_comn_param_array_get', r'st_tisp_com_par, 16, "%s", .*?\b' + name('t41') + r'\b'),
        ('tisp_comn_param_array_get', r'st_tisp_com_par, 64, "%s", .*?\b' + name('t41') + r'\b'),
        ('tx_isp_vin_probe', r'private_raw_mutex_init\(&vin->mlock, ' + name('&vin->mlock') + r', NULL\)'),
-       ('tx_isp_vin_resume_module', r'isp_printf\(0, t41_1139_10, s7, 712\)'),
-       ('tx_isp_vin_resume_module', r'isp_printf\(1, \(const char \*\)s6, \(const char \*\)s7, 713, \*\(uint32_t \*\)'),
-       ('tx_isp_vin_suspend_module', r'isp_printf\(0, t41_1139_10, s6, 682\)'),
-       ('tx_isp_vin_suspend_module', r'isp_printf\(1, \(const char \*\)s5, \(const char \*\)s6, 683, \*\(uint32_t \*\)')]
+       ('tx_isp_vin_resume_module', r'isp_printf\(0, t41_1139_10, t41_1139_15, 712\)'),
+       ('tx_isp_vin_resume_module', r'isp_printf\(1, ' + name('[%s %d] %s\\n') + r', t41_1139_15, 713, \*sd->attr\)'),
+       ('tx_isp_vin_suspend_module', r'isp_printf\(0, t41_1139_10, t41_1139_16, 682\)'),
+       ('tx_isp_vin_suspend_module', r'isp_printf\(1, ' + name('[%s %d] %s\\n') + r', t41_1139_16, 683, \*sd->attr\)')]
 for fn, p in chk:
     if 'NONE' in p or not re.search(p, body(fn)): bad.append('%s: missing %s' % (fn, p[:70]))
 print('\n'.join(bad)); sys.exit(1 if bad else 0)
@@ -34,7 +34,7 @@ out=$(run "$f") || { echo "check_t41_lc_1144: failures:"; echo "$out"; exit 1; }
 echo "check_t41_lc_1144: ok (#1144 stock per-object strings at the compiled non-printf users, vin loop prints)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
-for m in 's7, 712)|s7, 0)' '683, \*(uint32_t \*)(uintptr_t)(\*(uint32_t \*)((char \*)(uintptr_t)s0 + 776)))|683)' 'st_tisp_com_par, 16, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char \*)(uintptr_t)t41_1144_|st_tisp_com_par, 16, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char \*)(uintptr_t)t41_1144_9'; do
+for m in 't41_1139_15, 712)|t41_1139_15, 0)' '683, \*sd->attr)|683)' 'st_tisp_com_par, 16, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char \*)(uintptr_t)t41_1144_|st_tisp_com_par, 16, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char \*)(uintptr_t)t41_1144_9'; do
 	n=$((n + 1)); sed "s|$m|" "$f" > "$tmp/t.c" || { echo "check_t41_lc_1144: mutation $n sed error"; exit 1; }
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t41_lc_1144: mutation $n did not apply"; exit 1; }
 	run "$tmp/t.c" >/dev/null && { echo "check_t41_lc_1144: mutation $n not detected"; exit 1; }
