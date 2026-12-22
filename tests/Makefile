@@ -3946,3 +3946,10 @@ t40_ae_set_hw_539_check:
 CHECK_TARGETS += t40_data_info_1771_check
 t40_data_info_1771_check:
 	sh ./check_t40_data_info_1771.sh --mutate
+
+# openimp #1742 / #1743 (cross-SoC check of #1706 / #1716 / #1725): T21 / T23 / T30 stream switch and core ioctl like
+# stock; source guard, oracles with <SOC>_OEM_KO + T21_RECOVERED_O / T23_CORE_O / T30_OPEN_O (else SKIP per SoC)
+.PHONY: xsoc_stream_1222_check
+xsoc_stream_1222_check:
+	sh ./check_xsoc_stream_1222.sh --mutate
+CHECK_TARGETS += xsoc_stream_1222_check
