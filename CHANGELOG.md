@@ -56,6 +56,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Removed dead code: the lifted vendor info page `isp_info_show_isra_4` and its only caller `isp_core_debug_show`
   (1002 lines; no build variant reaches them, `/proc/jz/isp/isp-m0` is the hand-written page of openimp #1218).
   Rows in `driver/t40/audit/removed_unreachable.tsv`.
+## 2026-12-22: T33 AWB reference vs vendor-layout drift was a test stub; T32 sat_weight binary oracle (openimp #1592)
+
+- The one-unit `ring_r` drift between the T32-phase reference path (`t33_awb_process`) and the vendor-layout
+  `t33_awb_process_v` in `tx_isp_t33_awb_test` came from the host stub of the AWB bank register: `h_rd` returned 0
+  for `0x1608c`, so `t33_awbL_sat_weight` (which, like the vendor `tisp_t33_awb_sat_weight`, picks its zones by
+  `0x1608c & 3`) weighed bank 0 while the frame sat in bank `f & 3`; the reference weighs the loaded frame. The
+  drift only shows with `sat_mode` 1 / 2 (the PRJ008 day bin has 0, so the existing passes never ran sat_weight).
+  Test fault, no driver change: the stub now returns the bank of the frame, the strong stimulus also runs with
+  sat_mode 1 and 2, and every pass requires 0 differences (3 x 3000 frames, 0 differences; 7 of 8 sat_weight
+  mutants on both sides die, the gain swap is equivalent there because both gains are `one`).
+- New `t32_binoracle_awbs`: the T32 driver's `t32_awb_sat_weight` against `tisp_awb_sat_weight` (0x3d6f4) of the
+  vendor `tx-isp-t32.ko` in Unicorn (modes 0..3, grids up to 32 x 32, zero limits / sums, shifts >= 32).
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
