@@ -44824,11 +44824,10 @@ static long t40_ioctl_link_setup(char *priv, unsigned long arg)
  * drop).  tests/t40_ioctl_enoioctlcmd_1305_check.sh keeps both lists in step.
  *
  * Ours, not stock: the AE / AWB algo commands run under t40_algo_mutex with the checks of t40_algo_result() /
- * t40_get_awb_algo_handle() (H1, #65), the OpenIMP AE algo commands 0x800456dd / 0x800456de, the sensor number check
- * of 0xc0045432 (#347) and link setup in t40_ioctl_link_setup() (#145).
+ * t40_get_awb_algo_handle() (H1, #65), the four OpenIMP algo commands 0x800456dd / 0x800456de / 0xc00456e3 /
+ * 0xc00456e4, the sensor number check of 0xc0045432 (#347) and link setup in t40_ioctl_link_setup() (#145).
  * The dual sensor buffer sizes follow the stock code (the lift had lost the 10 / 12 bit selects, openimp #1730).
- * Like the stock code every unknown command returns 0.  T40-AWB-ALGO-CMDS: that includes the OpenIMP AWB algo
- * commands 0xc00456e3 / 0xc00456e4: the lifted dispatcher never reached its two tests for them (openimp #1723).
+ * Like the stock code every unknown command returns 0.
  */
 #define T40_IOC_ERR(fmt, fn, line, ...) isp_printf(2, fmt, fn, line, fn, line, ##__VA_ARGS__)
 #define T40_IOC_COPY_FROM "[%s %d] [ %s:%d ] copy from user error\n"
@@ -45011,10 +45010,7 @@ static int32_t tx_isp_ioctl_dualsensor_get_buf(uintptr_t dev, uint32_t arg)
 
 /* OEM tx_isp_set_bypass_bind (inlined, 0xc0045431): three entries { channel, enable, vc index, dma index }.
  * Channel 0..5 in the first entry: the three entries go to core + 0x534 + 4 * channel and the channel of the last
- * enabled entry is marked at core + 0x537 + 4 * channel.  Channel 6: one entry for core + 0x54c.
- * T40-BYPASS-WORD0: the machine lift tested the whole first word where the stock code tests the channel byte
- * (0x12a58 lbu v0,32(sp)), so a request whose first entry is enabled ends in the "exceeds" message.  Kept as it was until the
- * fix has its device proof (openimp #1722). */
+ * enabled entry is marked at core + 0x537 + 4 * channel.  Channel 6: one entry for core + 0x54c. */
 static int32_t tx_isp_ioctl_set_bypass_bind(uintptr_t dev, uint32_t arg)
 {
     static const char fn[] = "tx_isp_set_bypass_bind";
@@ -45029,7 +45025,7 @@ static int32_t tx_isp_ioctl_set_bypass_bind(uintptr_t dev, uint32_t arg)
         T40_IOC_ERR(T40_IOC_COPY_FROM, fn, 0x7a9);
         return -EFAULT;
     }
-    chan0 = raw[0];   /* T40-BYPASS-WORD0 */
+    chan0 = req[0];   /* stock 0x12a58 lbu v0,32(sp); the lift tested the whole first word (openimp #1722) */
     if (chan0 > 6) {
         T40_IOC_ERR("[%s %d] [%s %d] The channel number exceeds the upper limit by 6 !!!\n", fn, 0x7d5);
         return 0;
@@ -45227,6 +45223,10 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
             return -1;
         }
         return tx_isp_ioctl_awb_algo_open(arg, req);
+    case 0xc00456e3:   /* OpenIMP AWB algo open: no argument, channel 0 (openimp #1723) */
+        return tx_isp_ioctl_awb_algo_open(arg, req);
+    case 0xc00456e4:   /* OpenIMP AWB algo close: channel 0 (openimp #1723) */
+        return tx_isp_ioctl_algo_close(1, 0);
     case 0xc0045426:
         if (private_copy_from_user(req, (const void __user *)(uintptr_t)arg, 8) != 0) {
             T40_IOC_ERR(T40_IOC_COPY_FROM, "tx_isp_set_awb_algo_close", 0x6e9);
