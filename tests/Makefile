@@ -4618,3 +4618,11 @@ t40_msca_fifo_539_check:
 CHECK_TARGETS += t40_ae_algo_open_539_check
 t40_ae_algo_open_539_check:
 	sh ./check_t40_ae_algo_open_539.sh --mutate
+
+# openimp #1698 (#539): T40 tisp_ae_par_calc readable; the lift stored a pointer as the EV-list length. Source guard
+# with mutants always; the Unicorn oracle (stock vs our object) runs with T40_OEM_KO + T40_RECOVERED_O (check-oracles).
+.PHONY: t40_ae_par_calc_1698_check
+CHECK_TARGETS += t40_ae_par_calc_1698_check
+ORACLES += t40_ae_par_calc_1698_check
+t40_ae_par_calc_1698_check:
+	sh ./check_t40_ae_par_calc_1698.sh --mutate
