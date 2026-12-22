@@ -141,6 +141,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   noinline object, source mutants die.
 
 ## 2026-12-22: T21 core init, core ISR, VIC start, sensor ioctl and tuning netlink handler use named views (openimp #539)
+## 2026-12-22: T21 core init, core ISR, VIC start, sensor ioctl, subdev init and module graph use named views (openimp #539)
 
 - The last offset-style functions of `driver/t21/tx_isp_t21_recovered.c` read their objects through named views
   instead of `*(u32 *)(ptr + 0x..)`: `ispcore_core_ops_init` (new `struct t21_ispcore_state_view`,
@@ -148,11 +149,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   array, 0xa0 bytes each), `ispcore_interrupt_service_routine` (`T21_ISP_IRQ_*`, `T21_ISP_FIFO_*` register names),
   the live `tx_isp_vic_start` (`struct t21_vic_start_view`, `t21_sensor_dvp_view` with the T31 twin's field names,
   `T21_VIC_REG_*`), `subdev_sensor_ops_ioctl` (`enum t21_sensor_event`, `struct t21_sensor_register_view`,
-  `list_add_tail` / `list_del` for the open-coded list updates), `tisp_param_operate_process`
-  (`struct t21_opmsg` header, `enum t21_opmsg_type` / `t21_opmsg_ctrl`) and the GET_BUF / SET_BUF size reads of
+  `list_add_tail` / `list_del` for the open-coded list updates)
+  and the GET_BUF / SET_BUF size reads of
   `tx_isp_unlocked_ioctl` (`t21_setbuf_core`).
+- Same for `tx_isp_subdev_init` (kernel `struct platform_device` / `struct resource` fields, new
+  `struct t21_subdev_pdata_view`, typed pad arrays), `tx_isp_create_graph_and_nodes` (`struct t21_root_view`,
+  `struct miscdevice` fields), `ispcore_pad_event_handle`, `tisp_s_3dns_ratio` (`T21_MDNS_*` bank, id and tparams
+  offset names) and the sensor record, statistics areas (`struct t21_tispinfo_view`) and MDNS copies of `tisp_init`
+  (its `custom_eff` copies keep their offsets).
+- Pad naming follows the vendor ko now: `tx_isp_subdev_init` 0xb01c prints "outpads" for the pad type 2 array
+  (count at subdev 0xc8, array at 0xcc) and 0xb114 "inpads" for type 1 (0xca / 0xd0). `struct t21_subdev_view` and
+  `enum t21_link_pad_type` had the two names swapped (names only, same offsets and values); the pad view's
+  `enabled` / `reserved_06` bytes are `type` / `links_type`.
 - No behaviour change. Proof: bit-exact per-function compare of the compiled unit against the unchanged tree
-  (`check-soc-wt.sh t21`): every function SAME, including the six edited ones. `subdev_sensor_ops_ioctl` keeps its
+  (`check-soc-wt.sh t21`): every function SAME, including the edited ones. `subdev_sensor_ops_ioctl` keeps its
   five gotos: two goto-free forms were tried and compiled to different code (433 / 429 instead of 438 instructions),
   so they were not taken without an oracle.
 
