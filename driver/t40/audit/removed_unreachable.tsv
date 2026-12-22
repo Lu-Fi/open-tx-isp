@@ -254,3 +254,4 @@ private_platform_device_register	0x2bc	5	dead-1222	dead in default and all-optio
 private_platform_device_unregister	0x2cc	5	dead-1222	dead in default and all-options (live.py -fno-inline), no class-b vendor caller; vendor addr from b311092b
 isp_csi_show	0x8438	47	dead-1222	dead in default and all-options (live.py -fno-inline), no class-b vendor caller; vendor addr from b311092b
 tx_isp_init	0x11cac	35	dead-1222	dead in default and all-options (live.py -fno-inline), no class-b vendor caller; vendor addr from b311092b
+tisp_awb_main_sel_en	0x34a40	12	dead-1222	replaced: vendor tisp_main_init calls it with 0; ours allocates stMainAwbInter in regtrace_awb_main_inter_alloc and byte 13586 is write-only in the vendor ko (no reader), openimp #1467

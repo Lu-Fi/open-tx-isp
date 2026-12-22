@@ -1095,3 +1095,7 @@ stream runs.
   `private_platform_device_register`, `private_platform_device_unregister`, `tx_isp_init`): dead with and without the
   debug/bring-up options, no class-b vendor caller, not named by T40 tests/tools.  Rows in
   `audit/removed_unreachable.tsv` (class `dead-1222`); restore from git history.
+- 2026-12-22, openimp #1467: `tisp_awb_main_sel_en` removed (class `dead-1222`).  The vendor `tisp_main_init` calls it
+  with 0; ours allocates `stMainAwbInter` in `regtrace_awb_main_inter_alloc`, and the byte it sets (13586) has no reader in
+  the vendor ko (only the two `sb` at 0x34b24/0x34e08).  The second-sensor chain (`tisp_ae_sec_init`, `tisp_gsm_sec_*`) stays:
+  live vendor caller (class b) and named by guards.

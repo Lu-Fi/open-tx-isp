@@ -7493,7 +7493,6 @@ int32_t tisp_awb_set_mode(int32_t arg1, int32_t *arg2);
 char * tisp_awb_set_frz(int32_t arg1, char arg2);
 int64_t tisp_awb_set_ct(uint32_t channel, uintptr_t ct_in);
 char* tisp_awb_set_statis_localtion(uint32_t channel, uintptr_t req_buf);
-void* tisp_awb_main_sel_en(uint32_t a0);
 void* tisp_awb_sec_sel_en(uint32_t a0);
 int32_t * tisp_awb_algo_init(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t tisp_awb_algo_handle(uint32_t a0, uintptr_t a1);
@@ -56700,18 +56699,6 @@ char* tisp_awb_set_statis_localtion(uint32_t channel, uintptr_t req_buf)
     hw_ok = (char *)(uintptr_t)ctx[100];
     *hw_ok = 0;
     return hw_ok;
-}
-
-/* OEM tisp_awb_main_sel_en (ko 0x34a40) */
-void* tisp_awb_main_sel_en(uint32_t sel)
-{
-    uint8_t *inter = regtrace_awb_main_inter_alloc();
-
-    if (!inter)
-        return NULL;
-
-    inter[13586] = (uint8_t)sel;
-    return inter;
 }
 
 /* OEM secondary-inter pointer slot.  The lift anchors this store at stSecAwbInter;
