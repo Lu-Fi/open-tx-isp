@@ -17845,24 +17845,10 @@ static int regtrace_t23_source_defog_load_tuning(void)
 
 static __always_inline int regtrace_t23_source_clm_load_tuning(void)
 {
-    unsigned char *params;
-    unsigned int nonzero = 0;
-    unsigned int i;
-    int ret;
-
-    params = private_vmalloc(REGTRACE_T23_CLM_TUNING_SIZE);
-    if (!params)
-        return -ENOMEM;
-    ret = regtrace_t23_read_tuning_data(REGTRACE_T23_CLM_TUNING_OFFSET,
-                                        params,
-                                        REGTRACE_T23_CLM_TUNING_SIZE);
-    if (ret) {
-        printk(KERN_WARNING
-               "t23: CLM tuning refresh failed path=%s ret=%d\n",
-               regtrace_t23_source_core_tuning_path, ret);
-        private_vfree(params);
-        return ret;
-    }
+    /* OEM tiziano_clm_params_refresh 0x3b1dc: copy from the active bank
+     * (tparams + 0x24314), no file read (openimp #1398). */
+    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_CLM_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
 
     memcpy(tiziano_clm_h_a_lut, params + 0x0000U, 0x41aU);
     memcpy(tiziano_clm_s_a_lut, params + 0x041aU, 0x834U);
@@ -17871,17 +17857,7 @@ static __always_inline int regtrace_t23_source_clm_load_tuning(void)
     memcpy(tiziano_clm_h_d_lut, params + 0x189cU, 0x41aU);
     memcpy(tiziano_clm_s_d_lut, params + 0x1cb6U, 0x834U);
     memcpy(tiziano_clm_ct_list, params + 0x24ecU, 0x0cU);
-    tiziano_clm_lut_shift = regtrace_t23_get_le32(params + 0x24f8U);
-
-    for (i = 0; i < 0x24eaU; ++i)
-        nonzero += params[i] != 0;
-    private_vfree(params);
-    printk(KERN_WARNING
-           "t23: CLM tuning loaded anchors=%u/%u/%u shift=%u nonzero=%u\n",
-           regtrace_t23_get_le32(tiziano_clm_ct_list),
-           regtrace_t23_get_le32(tiziano_clm_ct_list + 4U),
-           regtrace_t23_get_le32(tiziano_clm_ct_list + 8U),
-           tiziano_clm_lut_shift, nonzero);
+    memcpy(&tiziano_clm_lut_shift, params + 0x24f8U, 4);
     return 0;
 }
 
@@ -39055,26 +39031,15 @@ int32_t tiziano_gamma_lut_parameter(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ba8c origin=model_output original=tiziano_gamma_params_refresh */
 int32_t tiziano_gamma_params_refresh(void)
 {
-    uint16_t profile[ARRAY_SIZE(tiziano_gamma_lut)];
-    int ret;
-    unsigned int i;
+    /* OEM 0x1ba8c: linear and WDR curve from the active bank (tparams +
+     * 0x15998 / 0x15a9a), no file read, no check (openimp #1398). */
+    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_GAMMA_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
 
-    BUILD_BUG_ON(sizeof(profile) != REGTRACE_T23_GAMMA_TUNING_SIZE);
-    ret = regtrace_t23_read_tuning_data(REGTRACE_T23_GAMMA_TUNING_OFFSET,
-                                        profile, sizeof(profile));
-    if (ret)
-        return ret;
-    for (i = 0; i < ARRAY_SIZE(profile); ++i) {
-        if (profile[i] > 0xfffU || (i && profile[i] < profile[i - 1U])) {
-            printk(KERN_ERR
-                   "t23: invalid Gamma profile point=%u value=%u previous=%u\n",
-                   i, profile[i], i ? profile[i - 1U] : 0U);
-            return -EINVAL;
-        }
-    }
-    memcpy(tiziano_gamma_lut, profile, sizeof(profile));
-    memcpy(tiziano_gamma_lut_wdr, tiziano_gamma_lut,
-           sizeof(tiziano_gamma_lut_wdr));
+    BUILD_BUG_ON(sizeof(tiziano_gamma_lut) != REGTRACE_T23_GAMMA_TUNING_SIZE);
+    memcpy(tiziano_gamma_lut, params, REGTRACE_T23_GAMMA_TUNING_SIZE);
+    memcpy(tiziano_gamma_lut_wdr, params + REGTRACE_T23_GAMMA_TUNING_SIZE,
+           REGTRACE_T23_GAMMA_TUNING_SIZE);
     return 0;
 }
 
@@ -39628,7 +39593,10 @@ int32_t tiziano_gib_lut_parameter(void)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d438 origin=model_output original=tiziano_gib_params_refresh */
 int32_t tiziano_gib_params_refresh(void) {
-    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET + 0x5b9cU;
+    /* OEM 0x1d438: tparams + 0x15b9c = active bank + 0x2a9c; the lift used
+     * bank + 0x5b9c, 0x3100 too far (openimp #1398) */
+    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_GIB_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
 
     REGTRACE_T23_GIB_COPY_PARAMS(params);
     return 0;
@@ -42336,30 +42304,28 @@ int tisp_lsc_upside_down_lut(uint32_t *lut, int rows, int cols_padded)
 int32_t tisp_lsc_lut_mirror_exchange(void *lut_mem, int32_t idx_a, int32_t idx_b,
                                      int32_t lane_a, int32_t lane_b)
 {
-    uint32_t *lut = lut_mem;
-    uint32_t *word_a;
-    uint32_t *word_b;
-    uint32_t shift_a;
-    uint32_t shift_b;
-    uint32_t val_a;
-    uint32_t val_b;
+    /*
+     * OEM 0x22204: swap the 12-bit lane lane_a of word idx_a with lane lane_b
+     * of word idx_b, keep the other lane ((1 - lane) * 12), 24-bit words,
+     * return the new word idx_b.  No argument checks (callers pass lanes
+     * 0/1); shift counts mod 32 like sllv/srlv (openimp #1398).
+     */
+    uint32_t *word_a = (uint32_t *)lut_mem + idx_a;
+    uint32_t *word_b = (uint32_t *)lut_mem + idx_b;
+    uint32_t shift_a = ((uint32_t)lane_a * 12U) & 31U;
+    uint32_t shift_b = ((uint32_t)lane_b * 12U) & 31U;
+    uint32_t keep_a = ((1U - (uint32_t)lane_a) * 12U) & 31U;
+    uint32_t keep_b = ((1U - (uint32_t)lane_b) * 12U) & 31U;
+    uint32_t old_a = *word_a;
+    uint32_t old_b = *word_b;
+    uint32_t new_a = ((((old_b >> shift_b) & 0xfffU) << shift_a) |
+                      ((0xfffU << keep_a) & old_a)) & 0x00ffffffU;
+    uint32_t new_b = ((((old_a >> shift_a) & 0xfffU) << shift_b) |
+                      ((0xfffU << keep_b) & old_b)) & 0x00ffffffU;
 
-    if (!lut || idx_a < 0 || idx_b < 0 || (uint32_t)lane_a > 1U ||
-        (uint32_t)lane_b > 1U)
-        return -EINVAL;
-    word_a = &lut[idx_a];
-    word_b = &lut[idx_b];
-    shift_a = (uint32_t)lane_a * 12U;
-    shift_b = (uint32_t)lane_b * 12U;
-    val_a = (*word_a >> shift_a) & 0xfffU;
-    val_b = (*word_b >> shift_b) & 0xfffU;
-    *word_a = (*word_a & ~(0xfffU << shift_a)) |
-              (val_b << shift_a);
-    *word_b = (*word_b & ~(0xfffU << shift_b)) |
-              (val_a << shift_b);
-    *word_a &= 0x00ffffffU;
-    *word_b &= 0x00ffffffU;
-    return (int32_t)*word_b;
+    *word_a = new_a;
+    *word_b = new_b;
+    return (int32_t)new_b;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000022290 origin=fragment_seed original=tisp_lsc_mirror_flip */
@@ -42614,14 +42580,13 @@ int32_t tiziano_ccm_lut_parameter(void *ctx)
     uint32_t real;
     uint32_t i;
 
-    if (!matrix)
-        return -EINVAL;
-
+    /* OEM 0x22ae0: no NULL check, the low half is not masked (para2reg
+     * gives 14-bit negatives, small positives) (openimp #1397) */
     for (i = 0; i < 9; i += 2) {
         uint32_t value = matrix[i];
 
         if (i != 8)
-            value = (matrix[i + 1] << 16) | (value & 0xffffU);
+            value = (matrix[i + 1] << 16) | value;
         system_reg_write(0x5000U, 1U);
         system_reg_write(0x5004U + (i << 1), value);
     }
@@ -42876,7 +42841,9 @@ static int32_t tisp_ccm_wdr_en(void)
 int32_t tiziano_ccm_dn_params_refresh(void)
 {
     tiziano_ccm_params_refresh();
-    *(uint8_t *)((char *)((char *)&tisp_BCSH_as32CCMMatrix_t)) = 1;
+    /* OEM 0x23584: sw 1 to .bss 0x10154 = ccm_real (force_update); the lift
+     * wrote a byte into tisp_BCSH_as32CCMMatrix_t instead (openimp #1398) */
+    ((struct t23_ccm_ev_state *)ccm_real)->force_update = 1;
     jz_isp_ccm();
     return 0;
 }
@@ -43284,11 +43251,8 @@ int32_t tiziano_bcsh_Tccm_Comp2Orig(void)
 	const void *t = *(const void **)(void *)tisp_BCSH_au32CCMMatrix_t_now;
 	const void *a = *(const void **)(void *)tisp_BCSH_au32CCMMatrix_a_now;
 
-	if (!regtrace_t23_valid_ptr((uintptr_t)d2)) d2 = tisp_BCSH_au32CCMMatrix_d2;
-	if (!regtrace_t23_valid_ptr((uintptr_t)d)) d = tisp_BCSH_au32CCMMatrix_d;
-	if (!regtrace_t23_valid_ptr((uintptr_t)t)) t = tisp_BCSH_au32CCMMatrix_t;
-	if (!regtrace_t23_valid_ptr((uintptr_t)a)) a = tisp_BCSH_au32CCMMatrix_a;
-
+	/* OEM 0x2471c: no pointer checks; the _now slots only ever hold the
+	 * four tuning matrices (relocation patch, tiziano_bcsh_init) (openimp #1397) */
 	tiziano_bcsh_reg2para((uintptr_t)tisp_BCSH_as32CCMMatrix_d2, (uintptr_t)d2);
 	tiziano_bcsh_reg2para((uintptr_t)tisp_BCSH_as32CCMMatrix_d, (uintptr_t)d);
 	tiziano_bcsh_reg2para((uintptr_t)tisp_BCSH_as32CCMMatrix_t, (uintptr_t)t);
@@ -44191,10 +44155,10 @@ int32_t tiziano_bcsh_init(void)
     t23_bcsh_prev_ct = regtrace_t23_bcsh_ct;
     BCSH_real = 1;
     tiziano_bcsh_params_refresh();
-    if (regtrace_t23_source_bcsh_tuning_status)
-        return regtrace_t23_source_bcsh_tuning_status;
-    tiziano_bcsh_Tccm_Comp2Orig();
-    return tiziano_bcsh_update();
+    /* OEM 0x27240..0x2727c: start from the D matrix, update, status 0 (openimp #1398) */
+    memcpy(tisp_BCSH_as32CCMMatrix, tisp_BCSH_as32CCMMatrix_d, 36);
+    tiziano_bcsh_update();
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000277ec origin=fragment_seed original=tisp_bcsh_param_array_set */
@@ -52098,22 +52062,10 @@ int32_t tisp_sharpen_par_refresh(uint32_t ctx, uint32_t value, uint32_t directio
  */
 int32_t tiziano_sharpen_params_refresh(void)
 {
-    unsigned char *params;
-    int ret;
-
-    params = private_vmalloc(REGTRACE_T23_SHARPEN_TUNING_SIZE);
-    if (!params)
-        return -ENOMEM;
-    ret = regtrace_t23_read_tuning_data(REGTRACE_T23_SHARPEN_TUNING_OFFSET,
-                                        params,
-                                        REGTRACE_T23_SHARPEN_TUNING_SIZE);
-    if (ret) {
-        printk(KERN_WARNING
-               "t23: sharpen tuning refresh failed path=%s ret=%d\n",
-               regtrace_t23_source_core_tuning_path, ret);
-        private_vfree(params);
-        return ret;
-    }
+    /* OEM 0x42514: copy from the active bank (tparams + 0x1e4e0), no file
+     * read (openimp #1398). */
+    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_SHARPEN_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
 
 #define REGTRACE_T23_SHARPEN_COPY_FIELD(name, offset, size) \
     BUILD_BUG_ON(sizeof(name) != (size)); \
@@ -52121,7 +52073,6 @@ int32_t tiziano_sharpen_params_refresh(void)
     REGTRACE_T23_SHARPEN_TUNING_FIELDS(REGTRACE_T23_SHARPEN_COPY_FIELD)
 #undef REGTRACE_T23_SHARPEN_COPY_FIELD
 
-    private_vfree(params);
     return 0;
 }
 
@@ -59162,31 +59113,17 @@ int tisp_dmsc_sharpness_set(uint32_t obj, uint32_t val)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000054d94 origin=fragment_seed original=tiziano_dmsc_params_refresh */
 int32_t tiziano_dmsc_params_refresh(void)
 {
-    unsigned char *params;
+    /* OEM 0x54d94: copy from the active bank (tparams + 0x1c298), no file
+     * read (openimp #1398). */
+    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_DMSC_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
     uint32_t sharpness;
-    int ret;
-
-    params = private_vmalloc(REGTRACE_T23_DMSC_TUNING_SIZE);
-    if (!params)
-        return -ENOMEM;
-
-    ret = regtrace_t23_read_tuning_data(REGTRACE_T23_DMSC_TUNING_OFFSET,
-                                        params,
-                                        REGTRACE_T23_DMSC_TUNING_SIZE);
-    if (ret) {
-        printk(KERN_WARNING
-               "t23: DMSC tuning refresh failed path=%s ret=%d\n",
-               regtrace_t23_source_core_tuning_path, ret);
-        private_vfree(params);
-        return ret;
-    }
 
 #define REGTRACE_T23_DMSC_COPY_FIELD(name, offset, size) \
     memcpy(&(name), params + (offset), (size));
     REGTRACE_T23_DMSC_TUNING_FIELDS(REGTRACE_T23_DMSC_COPY_FIELD)
 #undef REGTRACE_T23_DMSC_COPY_FIELD
 
-    private_vfree(params);
     sharpness = regtrace_t23_source_dmsc_sharpness;
     if (sharpness != 0x80U)
         tisp_dmsc_sharpness_set(sharpness, 0);
@@ -62138,7 +62075,8 @@ static int32_t tisp_get_ae_luma(uint32_t unused, uint8_t *luma_out)
 int32_t tisp_set_sharpness(uint32_t unused, uint32_t value)
 {
     (void)unused;
-    return tisp_dmsc_sharpness_set(value & 0xffU, 0);
+    /* OEM 0x657b0: tail call, a1 (unused by the callee) passed through */
+    return tisp_dmsc_sharpness_set(value & 0xffU, value);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657c0 origin=model_output original=tisp_set_saturation */
