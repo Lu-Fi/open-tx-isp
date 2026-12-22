@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T30 de-lift: LDC core init readable (openimp #539)
+- `ldc_core_ops_init` (OEM 0x13f0c) is readable C with the inlined OEM `ldc_load_parameters` as a static helper and a
+  typed `param_buf` (ldc + 0x1fc); no behaviour change. Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_init.spec`
+  and the new `tests/bigI_t30_ldc_load.spec` (header size / CRC accept and reject paths with fixed data words) against
+  the vendor `tx-isp-t30.ko`, 4000 + 300 states, 34/34 branch directions, 9/9 mutants die; layout-pinned compare:
+  only `ldc_core_ops_init` differs.
+- `tools/ko_emu/t33_binoracle.py`: `CALLS NAME@ARG:LEN:z` compares a C string up to its NUL (a fixed LEN also compared
+  the unrelated .rodata after the format and failed on any layout change); the LDC init spec now also records the
+  `filp_open` path, `snprintf` format, `vfs_read` / `filp_close` / `memset` arguments.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

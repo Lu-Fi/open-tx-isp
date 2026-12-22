@@ -6204,6 +6204,7 @@ struct tx_isp_t30_ldc_device {
 	u32 start_cnt_hi;
 	u64 done_cnt;
 	u32 reset_cnt;
+	void *param_buf;	/* 0x1fc: user LDC parameter file (ldc_load_parameters) */
 };
 
 enum tx_isp_t30_ncu_register {
@@ -6757,7 +6758,7 @@ int32_t ldc_link_setup(void);
 int tx_isp_ldc_open(struct inode *inode, struct file *file);
 int tx_isp_ldc_show(struct seq_file *m);
 int ldc_frame_channel_streamoff(void *arg1);
-int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1);
+int ldc_core_ops_init(struct tx_isp_t30_subdev *sd, int on);
 int tx_isp_ldc_probe(struct platform_device *pdev);
 int32_t ldc_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
 			     int32_t log_arg);
@@ -17856,204 +17857,117 @@ int ldc_frame_channel_streamoff(void *ctx)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000013f0c origin=fragment_seed original=ldc_core_ops_init */
-int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1)
+/*
+ * OEM ldc_load_parameters (inlined into ldc_core_ops_init, ko 0x13ff0..0x14254): read
+ * /etc/sensor/ldc_<sensor>.bin once.  Layout: 16 version bytes, u32 table size, u32 CRC, then the
+ * table (ldc_params_nums entries of 1104 bytes).  A wrong size or CRC frees the buffer and keeps the
+ * built-in tables.  Like the OEM, a failed buffer allocation returns with the file still open.
+ */
+static void ldc_load_parameters(struct tx_isp_t30_ldc_device *ldc)
 {
-	unsigned long irq_flags;
-    char local_18[64];
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t s5 = 0;
-    uint32_t t0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	char path[64];
+	struct file *file;
+	loff_t size;
+	u32 *hdr, *p, len, crc;
 
-    s1 = a0;
-    if (a0 == 0 || !(a0 < -4095))
-        goto ldc_core_ops_init0xb4;
+	memset(path, 0, sizeof(path));
+	snprintf(path, sizeof(path), "/etc/sensor/ldc_%s.bin", ldc->vin.attr->name);
+	file = filp_open(path, O_RDONLY, 0);
+	if (IS_ERR(file))
+		return;	/* keep the defaults */
 
-    s0 = *(uint32_t *)((char *)a0 + 212);
+	size = file->f_dentry->d_inode->i_size;
+	if (!ldc->param_buf) {
+		ldc->param_buf = __kmalloc((size_t)size, GFP_KERNEL);
+		if (!ldc->param_buf) {
+			printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569,
+			       (long long)(size >> 10));
+			return;
+		}
+	}
+	vfs_read(file, ldc->param_buf, (size_t)size, &file->f_pos);
+	filp_close(file, NULL);
 
-    v0 = s0 < -4095;
-    if (s0 == 0 || v0 == 0)
-        goto ldc_core_ops_init0xb4;
+	hdr = ldc->param_buf;
+	len = hdr[4];
+	if ((loff_t)len != size - 24) {
+		printk("flags is error; LDC will use default parameter!\n");	/* OEM: the message is the format */
+		goto drop;
+	}
+	ldc_user_params = (uintptr_t)&hdr[6];
+	crc = 0;
+	for (p = hdr; p != hdr + (len >> 2); p++) {	/* OEM 0x141f8: 3-bit table step per word */
+		crc ^= p[6];
+		crc ^= ldc_crc_tab[crc & 7];
+	}
+	if (hdr[5] != crc) {
+		printk("crc is error; LDC will use default parameter!\n");
+		ldc_user_params = 0;
+		goto drop;
+	}
+	/* #418: OEM 0x14230..0x14254: entry count to ldc_params_nums, the 16 header bytes to ldc_params_version */
+	ldc_params_nums = len / 1104;
+	memcpy(ldc_params_version, hdr, 16);
+	return;
+drop:
+	kfree(ldc->param_buf);
+	ldc->param_buf = NULL;
+}
 
-    v1 = 1;
+/*
+ * OEM ldc_core_ops_init (ko 0x13f0c).  on: reset the LDC module, load the user parameters once and
+ * move state 2 -> 3; any other state logs and returns -1.  off: stop a streaming (state 4) frame
+ * channel and fall back to state 2.  State 1 (not activated) is a no-op.
+ */
+int ldc_core_ops_init(struct tx_isp_t30_subdev *sd, int on)
+{
+	struct tx_isp_t30_ldc_device *ldc;
+	unsigned long flags;
+	int state;
 
-    v0 = *(uint32_t *)((char *)s0 + 376);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, vin.attr) != 0x110);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, state) != 0x178);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, slock) != 0x1dc);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, param_buf) != 0x1fc);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, outpads) != 0xcc);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, dev_priv) != 0xd4);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, module.name) != 0x8);
 
-    s2 = 0;
-    if (v0 == v1) { goto ldc_core_ops_init0xb8; }
+	if (!sd || IS_ERR(sd))
+		return -EINVAL;
+	ldc = sd->dev_priv;
+	if (!ldc || IS_ERR(ldc))
+		return -EINVAL;
+	state = ldc->state;
+	if (state == 1)
+		return 0;
 
-    s3 = a1;
-    if (a1 == 0) { goto ldc_core_ops_init0x368; }
+	if (!on) {
+		if (state == 4)	/* streaming: stop the frame channel first */
+			ldc_frame_channel_streamoff(sd->outpads);
+		spin_lock_irqsave(&ldc->slock, flags);
+		ldc->state = 2;
+		private_spin_unlock_irqrestore(&ldc->slock, flags);
+		return 0;
+	}
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_reset_tx_isp_module)(1);
+	if (private_reset_tx_isp_module(1)) {
+		isp_printf(2, "Failed to reset %s\n", sd->module.name);
+		printk("## %s %d on=%d ##\n", "ldc_core_ops_init", 621, on);
+		return -EINVAL;
+	}
+	if (!ldc_user_params)
+		ldc_load_parameters(ldc);
 
-    s2 = v0;
-    if (v0 == 0) { goto ldc_core_ops_init0xe4; }
-
-    /* reset failed: log, then fall into the -EINVAL return */
-    isp_printf(2, "Failed to reset %s\n", *(uint32_t *)((char *)(s1) + 8));
-    printk("## %s %d on=%d ##\n", "ldc_core_ops_init", 621, s3);
-
-ldc_core_ops_init0xb4:
-    s2 = -22;
-
-ldc_core_ops_init0xb8:
-    return (int64_t)(int32_t)(uintptr_t)s2;
-
-ldc_core_ops_init0xbc:
-
-    v0 = s2;
-
-    return (int64_t)v0;
-
-ldc_core_ops_init0xe4:
-    s4 = (uintptr_t)&ldc_user_params;
-
-    v0 = *(uint32_t *)((char *)((char *)&ldc_user_params));
-
-    if (LIFT_LIKELY(v0 == 0)) {	/* parameters already loaded */
-
-        s1 = *(uint32_t *)((char *)(s0) + 272);
-        memset(local_18, 0, 64);
-
-        snprintf(local_18, 64, "/etc/sensor/ldc_%s.bin", (const char *)(uintptr_t)*(uint32_t *)((char *)s1 + 0));	/* OEM ldc_core_ops_init+0x10c: a3 = lw 0(s1) (#1107) */
-
-        s5 = (uintptr_t)filp_open(local_18, 0, 0);
-        v0 = s5 < -4095;
-
-        if (v0 == 0) { goto ldc_core_ops_init0x1cc; }	/* IS_ERR(file): keep the defaults */
-
-        v0 = *(uint32_t *)((char *)s5 + 12);
-        v0 = *(uint32_t *)((char *)v0 + 40);
-        s1 = *(uint32_t *)((char *)v0 + 48);
-        s3 = *(uint32_t *)((char *)v0 + 52);
-        a1 = *(uint32_t *)((char *)s0 + 508);
-
-        if (a1 != 0) { goto ldc_core_ops_init0x230; }
-
-        a1 = (uint32_t *)__kmalloc(s1, 208);
-        *(uint32_t *)((char *)s0 + 508) = a1;
-        if (a1 != 0) { goto ldc_core_ops_init0x230; }	/* gfp 208, sized by the file */
-
-        s1 = (uintptr_t)s1 >> 10;
-        s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
-        s3 = (uintptr_t)((int32_t)s3 >> 10);	/* OEM sra */
-        printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
-
-    }
-ldc_core_ops_init0x1cc:
-
-ldc_core_ops_init0x1d0:
-    spin_lock_irqsave((spinlock_t *)((char *)s0 + 476), irq_flags);
-
-    a2 = *(uint32_t *)((char *)s0 + 376);
-    a0 = (uintptr_t)((char *)s0 + 476);	/* #375: byte offset (OEM addiu a0,s0,476) */
-
-    if (a2 == 2) { goto ldc_core_ops_init0x354; }	/* state 2 (initialised) -> 3 */
-
-    s2 = -1;
-    private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
-
-    isp_printf(2, "Can't init ispcore when its state is %d\n!", *(uint32_t *)((char *)(s0) + 376));
-
-    goto ldc_core_ops_init0xbc;
-
-ldc_core_ops_init0x230:
-    vfs_read((void *)(uintptr_t)s5, (const char *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40));
-
-    filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);
-
-    (void)0;
-    a1 = *(uint32_t *)((char *)s0 + 508);
-    v0 = (uintptr_t *)((uintptr_t)s1 - 24);	/* #375: integer arithmetic (OEM addiu v0,s1,-24) */
-    s1 = v0 < s1;
-    a2 = *(uint32_t *)((char *)a1 + 16);
-    s3 = (uint32_t *)((uintptr_t)s3 - 1);	/* #375: counter, not a pointer step */
-
-    s1 = (uintptr_t)s1 + (uintptr_t)s3;
-    v1 = a2 >> 2;
-    if (a2 == v0 && s1 == 0) { goto ldc_core_ops_init0x2b0; }	/* header size matches and the file is < 4 GiB */
-
-ldc_core_ops_init0x284:
-    printk("flags is error; LDC will use default parameter!\n");	/* OEM: the message is the format */
-
-ldc_core_ops_init0x298:
-    kfree((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 508)));
-
-    *(uint32_t *)((char *)s0 + 508) = 0;
-    goto ldc_core_ops_init0x1cc;
-
-ldc_core_ops_init0x2b0:
-    v0 = a1 + 24;
-    v1 = v1 << 2;
-
-    *(uint32_t *)((char *)((char *)&ldc_user_params)) = v0;
-    a3 = a1;
-    v1 = v1 + a1;
-    v0 = 0;
-    t0 = (uint32_t)(uintptr_t)ldc_crc_tab;	/* #418: OEM .rodata+2372 (the lift kept the raw offset 2372 = a wild read) */
-
-ldc_core_ops_init0x2d0:
-    if (v1 != a3) { goto ldc_core_ops_init0x300; }
-
-    v1 = *(uint32_t *)((char *)a1 + 20);
-
-    if (v1 == v0) { goto ldc_core_ops_init0x324; }
-
-    printk("crc is error; LDC will use default parameter!\n");
-
-    *(uint32_t *)((char *)s4 + 0) = 0;	/* s4 = &ldc_user_params */
-    goto ldc_core_ops_init0x298;
-
-ldc_core_ops_init0x300:
-    a0 = *(uint32_t *)((char *)a3 + 24);
-    a3 = (uintptr_t *)((char *)a3 + 4);	/* #375: OEM addiu a3,a3,4 (byte step) */
-    v0 = (uintptr_t)v0 ^ a0;
-    a0 = (uintptr_t)v0 & 7;
-    a0 = a0 << 2;
-    a0 = a0 + t0;
-    a0 = *(uint32_t *)((char *)a0 + 0);
-
-    v0 = (uintptr_t)v0 ^ a0;
-    goto ldc_core_ops_init0x2d0;
-
-ldc_core_ops_init0x324:
-    /* #418: OEM 0x14230..0x14254 stores (size-24)/1104 to ldc_params_nums (.data+0xb434) and copies the 16 header bytes to
-     * ldc_params_version (.data+0xce18); the lift wrote -19404 bytes before tx_isp_platform_device and over the device itself. */
-    ldc_params_nums = a2 / 1104;
-    memcpy((void *)ldc_params_version, (void *)(uintptr_t)a1, 16);
-
-    goto ldc_core_ops_init0x1d0;
-
-ldc_core_ops_init0x354:
-    *(uint32_t *)((char *)s0 + 376) = 3;
-    private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
-
-    goto ldc_core_ops_init0xbc;
-
-ldc_core_ops_init0x368:
-    if (v0 == 4)	/* streaming: stop the frame channel first */
-        ((uintptr_t (*)(uintptr_t))(uintptr_t)ldc_frame_channel_streamoff)(*(uint32_t *)((char *)(a0) + 204));
-
-ldc_core_ops_init0x380:
-    spin_lock_irqsave((spinlock_t *)((char *)s0 + 476), irq_flags);
-
-    *(uint32_t *)((char *)s0 + 376) = 2;
-    private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 476),
-					   irq_flags);
-
-    s2 = 0;
-    goto ldc_core_ops_init0xb8;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	spin_lock_irqsave(&ldc->slock, flags);
+	if (ldc->state != 2) {
+		private_spin_unlock_irqrestore(&ldc->slock, flags);
+		isp_printf(2, "Can't init ispcore when its state is %d\n!", ldc->state);
+		return -1;
+	}
+	ldc->state = 3;	/* initialised */
+	private_spin_unlock_irqrestore(&ldc->slock, flags);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000142cc origin=model_output original=tx_isp_ldc_probe */
@@ -18181,7 +18095,6 @@ int ldc_slake_module(void *ctx)
 {
 	struct tx_isp_t30_subdev *sd = ctx;
 	struct tx_isp_t30_ldc_device *ldc;
-	void **params_slot;
 	unsigned long flags;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
@@ -18198,11 +18111,9 @@ int ldc_slake_module(void *ctx)
 	ldc->state = 1;
 	arch_local_irq_restore(flags);
 
-	/* user LDC parameter table lives at ldc+0x1fc (not modelled) */
-	params_slot = (void **)((char *)ldc + 0x1fc);
-	if (*params_slot) {
-		kfree(*params_slot);
-		*params_slot = NULL;
+	if (ldc->param_buf) {	/* user LDC parameter table (ldc_load_parameters) */
+		kfree(ldc->param_buf);
+		ldc->param_buf = NULL;
 		ldc_user_params = NULL;
 		ldc_params_nums = 6;
 	}
