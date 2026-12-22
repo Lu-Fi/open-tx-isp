@@ -4,6 +4,26 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T41 tx_isp_core_probe: readable head, -ENOMEM on a failed core allocation (openimp #1674, #539)
+
+- The machine-lifted head of `tx_isp_core_probe` (stock `tx-isp-t41.ko` 0x739d0) returned the `isp_printf` result
+  instead of -ENOMEM when the 880-byte core device could not be allocated (same lift error as #1559 on T40), so the
+  platform core took the device as bound. The head (allocation, subdev init, spin lock, mutex) is now plain C; the
+  hand-written channel-table part is unchanged except for one stock detail that was missing: on a failed
+  `isp_core_tuning_init` stock calls `ispcore_slake_module` when the core state (+296) is already >= 2.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_core_probe.py` (Unicorn, stock instructions vs our object;
+  return value, ordered callees with arguments, core device, channel table, output pads, `ispcore_sd`, platform
+  device, the two head error prints): 1500 cases over the five paths (ok, core allocation, subdev init, channel
+  allocation, tuning init) and 1..16 channels, 0 mismatches, all 321 stock instructions executed. The old code
+  differed in 75 of 600 cases (56 core allocation, 19 tuning init); a behaviour mutant (channel word +148 = 127)
+  differs in 198 of 300. Layout-pinned, normalised compare vs the commit before: 1521 SAME, 1 differs
+  (`tx_isp_core_probe`), undefined symbols equal.
+- Kept differences of ours (not compared): `__mutex_init` gets no lock-class key, the texts of the channel-table and
+  tuning error prints, a channel count of 0 or above 16 or a missing pad table is refused with -EINVAL, the
+  `tx_isp_bringup_level` gate.
+- Guard `t41_core_probe_1674_check` (12 stock facts, 6 source mutants; oracle when `T41_OEM_KO` and
+  `T41_RECOVERED_O` are set). Not device-tested (error paths; the normal path is what every T41 boot runs).
+
 ## 2026-12-22: T41 mipi_phy_stream_on: signed channel state, stock settle arithmetic (openimp #1745, #539)
 - `mipi_phy_stream_on` (stock tx-isp-t41.ko 0x7634, CSI receiver + MIPI PHY start) had no proof. Two deviations fixed:
   the channel state is compared signed like stock (0x76c4 `slti`; a state >= 0x80000000 no longer starts the receiver),

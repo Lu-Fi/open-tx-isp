@@ -6366,3 +6366,11 @@ tests_wired_1918_check:
 # openimp #1745: T41 mipi_phy_stream_on compares the channel state signed and computes the settle time like stock; oracle with T41_OEM_KO + T41_NOINL_O
 t41_mipi_on_1745_check:
 	sh ./check_t41_mipi_on_1745.sh --mutate
+
+# openimp #1674: T41 tx_isp_core_probe head readable and stock-equal (-ENOMEM on a failed core allocation, slake
+# call on the tuning-init failure path; source guard + mutations; Unicorn oracle when T41_OEM_KO and
+# T41_RECOVERED_O are set, else SKIP of the oracle part)
+.PHONY: t41_core_probe_1674_check
+CHECK_TARGETS += t41_core_probe_1674_check
+t41_core_probe_1674_check:
+	sh ./check_t41_core_probe_1674.sh --mutate
