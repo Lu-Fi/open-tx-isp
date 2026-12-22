@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-22: T41 mipi_phy_stream_on: signed channel state, stock settle arithmetic (openimp #1745, #539)
+- `mipi_phy_stream_on` (stock tx-isp-t41.ko 0x7634, CSI receiver + MIPI PHY start) had no proof. Two deviations fixed:
+  the channel state is compared signed like stock (0x76c4 `slti`; a state >= 0x80000000 no longer starts the receiver),
+  and the settle time is the stock arithmetic (32-bit product 115 * clock, signed divide by 2000, +4, unsigned clamp to
+  255; ours divided unsigned). Real states and clocks (Mbit/s) give the same register values as before.
+- The sensor bus attribute is `struct t41_csi_bus_attr`, the CSI device fields and the receiver registers have names
+  (`T41_CSI_*`). Ours on purpose stays: pointer checks, vinum above 2 refused, the `t41_defer_csi_start` gate, traces.
+- Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_mipi_on_539ab.py` (register windows digested at every delay /
+  lock call, so the write order is compared): old code 122/800 mismatches, new code 0/800, 8 mutants die. Guard
+  `t41_mipi_on_1745_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer
