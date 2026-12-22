@@ -32,6 +32,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (`t41_awb_long_history`, `t41_awb_long_band`, `t41_awb_frame_band`, `t41_awb_frame_plus` gets a `band` argument).
   sc5336 replay bench part E: worst gap 22 -> 4 (= dead band), pairs > 2 short 13 -> 6. Host only; box proof owed.
 
+## 2026-12-22: T40 MDNS start / trigger write like the vendor (openimp #1768)
+- Fix (#1768): `tisp_mdns_start` and `tisp_mdns_reg_trig` (T40) were empty stubs kept from a lift that had lost the tail
+  jump. Vendor tx-isp-t40.ko e48557c2 0x5e874 / 0x5e890: `system_reg_write(((ch + 30) << 11) + 8 / + 4, 1)`. Since the
+  readable `tisp_s_module_control` (#1728) calls `tisp_mdns_reg_trig` instead of writing the trigger inline, an MDNS
+  enable change lost the trigger write; `tisp_reg_map_set` never wrote either word. Both now write like the vendor.
+- `t40_lost_tail_host`: the trigger stub follows the driver (`((ch + 30) << 11) + 4 = 1`).
+
 ## 2026-12-22: T40 module bypass control and LCE start curves readable (openimp #539, #1728)
 - `tisp_s_module_control` and `tisp_lce_curve_init_default` (T40) are readable C rebuilt from the stock `tx-isp-t40.ko`. Fix (#1728): both lifts returned 0 where stock returns the result of its tail call (`tisp_mdns_reg_trig` after a changed MDNS bit; the last `memcpy`); no caller uses the value. Register writes, callee order and curve bytes are unchanged.
 - Proof: `tools/ko_emu/oracle_t40_small_1222.py` (Unicorn, stock instructions against our object: return value, ordered callee log, parameter bytes): 600 / 60 cases, 0 mismatches, every stock instruction runs (91 / 91, 87 / 87); 8 behaviour mutants die. Guard: `tests/check_t40_small_1222.sh` (9 source facts, 6 mutations, the oracle). Not device-tested (no behaviour change).

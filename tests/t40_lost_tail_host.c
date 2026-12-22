@@ -17,12 +17,13 @@ static int32_t system_reg_read(uint32_t a) { return regs[(a / 4) & 0xffff]; }
 static int32_t system_reg_write(uint32_t a, uint32_t v) { wr[nwr].reg = a; wr[nwr++].val = v; regs[(a / 4) & 0xffff] = v; return 0; }
 static int32_t isp_printf(int l, ...) { (void)l; return 0; }
 static int32_t tisp_mdns_start(uint32_t a0) { (void)a0; mdns_calls++; return 0; }
-static int32_t tisp_mdns_reg_trig(uint32_t v) { return system_reg_write((31u << 11) + 4, v); }	/* #1728: stock callee, writes 0xf804 */
+static int32_t tisp_mdns_reg_trig(uint32_t a0) { return system_reg_write(((a0 + 30) << 11) + 4, 1); }   /* = driver / stock 0x5e890: the trigger the lift wrote inline */
 static int32_t tisp_lce_top_change_state(uint32_t a0) { (void)a0; lce_calls++; return 0; }
 static const char LC2[] = "x", __param_str_isp_dual_buf[] = "isp_dual_buf";
-static uint32_t tparams_status[2], day_night[2];
-#define tparams_status_storage tparams_status	/* #1728: the readable body names the vendor storage objects */
-#define day_night_storage day_night
+/* the readable tisp_s_module_control (openimp #539) uses the driver's *_storage arrays (#1375 object size 8) */
+static uint32_t tparams_status_storage[2], day_night_storage[2];
+#define tparams_status tparams_status_storage
+#define day_night day_night_storage
 
 #include "t40_lost_tail_fn.inc"
 

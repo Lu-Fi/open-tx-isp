@@ -65334,30 +65334,27 @@ int adr_remove(struct platform_device *pdev)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e7e4 origin=fragment_seed original=tisp_mdns_start */
 /*
- * OEM body: tail-call system_reg_write() with the channel-strided MDNS start
- * word and return 0.  The lift lost the tail jump, so the compiled object is
- * only the success return: this entry point never touches the start word.
- * Keep that empty stub bit-identical.
+ * OEM body (tx-isp-t40.ko e48557c2 0x5e874): tail call system_reg_write(((channel + 30) << 11) + 8, 1)
+ * (R_MIPS_HI16/LO16 system_reg_write, jr.hb t9).  The lift lost the tail jump and the de-lift kept
+ * the empty stub, so tisp_s_module_control / tisp_reg_map_set never wrote the MDNS start word
+ * (openimp #1768).  Same write as t40_mdns_start() in tx_isp_t40_mdns_chain.h.
  */
 int32_t tisp_mdns_start(uint32_t channel)
 {
-    (void)channel;
-
-    return 0;
+    return system_reg_write(((channel + 30) << 11) + 8, 1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e800 origin=fragment_seed original=tisp_mdns_reg_trig */
 /*
- * OEM body: tail-call system_reg_write(per-channel MDNS trigger word, 1) and
- * return 0 (see the tisp_s_module_control tail note).  The lift lost the tail
- * jump, so the compiled object is only the success return: this entry point
- * never touches the trigger register.  Keep that empty stub bit-identical.
+ * OEM body (tx-isp-t40.ko e48557c2 0x5e890): tail call system_reg_write(((channel + 30) << 11) + 4, 1)
+ * (R_MIPS_HI16/LO16 system_reg_write at 0x5e898/0x5e8a0, jr.hb t9).  The lift lost the tail jump
+ * and the de-lift kept the empty stub; since the readable tisp_s_module_control (#1728) calls this
+ * entry instead of writing the trigger inline, the stub dropped the MDNS trigger after an MDNS
+ * enable change (openimp #1768).  Same write as t40_mdns_reg_trig() in tx_isp_t40_mdns_chain.h.
  */
 int32_t tisp_mdns_reg_trig(uint32_t channel)
 {
-    (void)channel;
-
-    return 0;
+    return system_reg_write(((channel + 30) << 11) + 4, 1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005fcc4 origin=fragment_seed original=tisp_mdns_main_deinit */
