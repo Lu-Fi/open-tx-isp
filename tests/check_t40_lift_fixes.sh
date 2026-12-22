@@ -71,15 +71,11 @@ S={m.group(1):''.join(re.findall(r'"((?:[^"\\]|\\.)*)"',m.group(2))).encode().de
    for m in re.finditer(r'static const char (t40_1138_\d+)\[\][^=]*=\s*((?:"(?:[^"\\]|\\.)*"\s*)+);',src)}
 # ispcore_pad_event_handle (rows 1337/2147/2162/2167 and its tail) , tisp_ae_{main,sec}_s_min and printf_func_{long,short} were removed as unreachable (openimp #539, the
 # open regtrace_ispcore_pad_event_handle is installed instead)
+# tx_isp_vic_start (rows 331/361/370/540/542) is readable C since openimp #1699: its prints are checked by check_t40_vic_start_1699.sh
 ROWS=[
-  ("[ %s:%d ] VIC failed to config DVP SONY mode!(10bits-sensor)\n", 361),
-  ("[ %s:%d ] VIC failed to config DVP mode!(10bits-sensor)\n", 370),
-  ("[ %s:%d ] VIC failed to config DVP mode!(8bits-sensor)\n", 331),
-  ("[ %s:%d ] linear mode\n", 540),
   ("[ %s:%d ] the sensor is active, please stop it firstly.\n", 198),
   ("[ %s:%d ] the type of sensor SBUS hasn't been defined.\n", 112),
   ("[ %s:%d ] the type of sensor SBUS hasn't been defined.\n", 214),
-  ("[ %s:%d ] wdr mode\n", 542),
   ("[%s %d] Failed to copy from user\n", 330),
   ("[%s %d] Failed to copy to user\n", 346),
   ("[%s %d] Failed to copy to user\n", 581),
@@ -102,7 +98,7 @@ for fmt,line in ROWS:
     bs=[body(m.start()) for k in ks for m in re.finditer(r'\b%s\b'%k,src) if 'static const char' not in src[src.rfind('\n',0,m.start()):m.start()]]
     if not any(re.search(r'\ba3 = %d;'%line,b) for b in bs): print('#1138 %r: stock line %d not set'%(fmt[:40],line)); bad=1
 # a1-variable tails: arguments per tail call (stock conversions of the formats of its entry paths, OEM jalr order)
-NARG={'tx_isp_vic_start':[2,2],'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
+NARG={'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
  'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],
  'ispcore_activate_module':[0]}
 got={}
@@ -148,7 +144,7 @@ for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, v1); }/, 2689, \1, 2689); }/' \
 	 's/        second = 2;/        second = 1;/' \
 	 's/            \*vin_state = 4;/            *vin_state = 3;/' \
 	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/' \
-	 's/^\(    a3 = \)331;/\1__LINE__;/' \
+	 's/^\(    a3 = \)112;/\1__LINE__;/' \
 	 's/, (uintptr_t)a3, (uintptr_t)(\*__p_10), (uintptr_t)(\*__p_14), (uintptr_t)(\*__p_18));/, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));/' \
 	 's/"\[%s %d\] \[ %s:%d \] copy error!!!\\n"/"[%s %d] copy error!!!\\n"/' \
 	 's/"the output buffers is: %d\\n", push\[i\]);/"the output buffers is: %d\\n", *(int32_t *)(ch + 0x2f8));/'; do

@@ -32,6 +32,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (`t41_awb_long_history`, `t41_awb_long_band`, `t41_awb_frame_band`, `t41_awb_frame_plus` gets a `band` argument).
   sc5336 replay bench part E: worst gap 22 -> 4 (= dead band), pairs > 2 short 13 -> 6. Host only; box proof owed.
 
+## 2026-12-22: T40 VIC start (DVP / BT) and VIC interrupt handler readable; two VIC fixes (openimp #539, #1699, #1700)
+- `tx_isp_vic_start` (T40): the DVP, BT601, BT656 and BT1120 branches and the common tail are readable C rebuilt from the stock `tx-isp-t40.ko`. Fix (#1699): the lifted body read the VIC mux word at address `index * 4 + 32` (the stack base of the stock local copy was lost), so a DVP or BT656 sensor start faulted in the kernel. MIPI is still started by `regtrace_t40_vic_start_mipi()`; the unreachable lifted MIPI branch is removed (its two stock steps that our MIPI start does not have are listed in #1701). Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_vic_start.py` (2000 cases, bus types 0, 2..7, links 0..2: ordered register writes, prints, return value, VIC bytes equal; the lift failed 67 of 400). Not device-tested (no T40 board with a DVP / BT sensor).
+- Fix (#1700): the hand-written T40 VIC helpers stepped 0x58 bytes per link (`REGTRACE_VIC_CHANNEL_STRIDE`); the stock link is 0x60 bytes (stock `tx_isp_vic_start` 0x1c00 / 0x1c2c). Sensor 1 and 2 used wrong slots (MIPI start, attribute seed, dimension helpers); sensor 0 is unchanged. Not device-tested (no dual-sensor T40 board).
+- `isp_vic_interrupt_service_routine` (T40): readable C, no behaviour change (the lift was stock-equal). Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t40_vic_isr.py` (every stock instruction executed, 0 mismatches; mutants die).
+- Guards: `t40_vic_start_1699_check`, `t40_vic_isr_539_check` (source facts + mutations, Unicorn oracle with `T40_OEM_KO` + `T40_RECOVERED_NOINL_O`); `t40_vic_layout_check`, `t40_lift_fixes_check`, `lifted_hilo_1407_check`, `t40_t30_jalr` adapted to the readable code.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 
