@@ -45,7 +45,7 @@ if b is None or not re.search(r'private_kthread_run\)\(\(uintptr_t\)isp_fw_proce
    or not re.search(r'private_kthread_run\)\(\(uintptr_t\)isp_fw_process1, 0,', b):
     print('check_t40_wrappers_1525: ispcore_core_ops_init must start isp_fw_process / isp_fw_process1 (#1529, not the lift-source addresses)'); bad = 1
 b = body('tx_isp_frame_chan_misc_register')
-if b is None or 'private_misc_register((struct miscdevice *)node);' not in b:
+if b is None or 'private_misc_register((struct miscdevice *)node)' not in b:
     print('check_t40_wrappers_1525: tx_isp_frame_chan_misc_register must pass its node (#1529)'); bad = 1
 for dead in ('tisp_adr_sec_init', 'subsection_up'):
     if re.search(r'^[a-z0-9_]+ ' + dead + r'\(', s, re.M):
@@ -74,7 +74,7 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/^    return task;$/    return 0;/' 's/return kthread_stop(k);/return 0;/' 's/return misc_register(misc);/return 0;/' \
 		's/^    misc_deregister(misc);/    (void)misc;/' 's/return single_open_size(file, show, data, size);/return single_open_size(NULL, NULL, NULL, 0);/' \
 		's/return simple_strtoull(cp, endp, base);/return 0;/' 's/return vfs_write(file, buf, count, pos);/return 0;/' \
-		's/((uintptr_t)isp_fw_process, 0,/(458752 + 24860, 0,/' 's/private_misc_register((struct miscdevice \*)node);/private_misc_register(NULL);/'; do
+		's/((uintptr_t)isp_fw_process, 0,/(458752 + 24860, 0,/' 's/private_misc_register((struct miscdevice \*)node)/private_misc_register(NULL)/'; do
 		sed "$m" "$f" > "$t"
 		if cmp -s "$f" "$t"; then echo "check_t40_wrappers_1525: mutation did not apply: $m"; fail=1
 		elif run "$t" >/dev/null 2>&1; then echo "check_t40_wrappers_1525: mutant survived: $m"; fail=1; fi
