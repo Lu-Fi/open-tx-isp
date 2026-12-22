@@ -471,6 +471,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: T23 dead code: unused lifted copy of tisp_s_sdns_ratio removed (openimp #539)
 - `regtrace_t23_recovered_sdns_ratio` (vendor `tisp_s_sdns_ratio` @0x3f8b8, 1117 machine-lifted lines, `__attribute__((unused))`, no caller in the default, all-options or bring-up build) is deleted from `driver/t23/tx_isp_t23_core.c`; its line leaves `tests/t23_lost_words_baseline.txt`. Proof: `tx_isp_t23_core.o` is byte-identical before and after (904 functions SAME). The live `tisp_s_sdns_ratio` is unchanged. Restore: `git show aeb35032a:driver/t23/tx_isp_t23_core.c`.
 
+## 2026-12-22: T41 CLM registers its PM hooks like stock (openimp #1568)
+- Stock `tisp_clm_init` (tx-isp-t41.ko 0x65134..0x6515c) stores get_regsize / suspend / resume in tpm_cb entry 19
+  (bytes 228..236); ours registered none, so `tisp_suspend_all` / `tisp_resume_all` skipped the CLM block (10
+  registers 0x12004..0x12028 not saved, LUT not reloaded after resume). New readable `tisp_clm_pm_get_regsize` (+10,
+  stock 0x64610) and `tisp_clm_pm_resume` (stock 0x64c60: LUT of channel 0 through the oracle-proven
+  `vae_tisp_clm_write_lut`, then reg 0x12000 = 1; only in the OEM mode t41_clm=1), registered through the new
+  `T41_PM_HOOKS(off, block)` helper. The two names listed in `driver/t41/audit/removed_unreachable.tsv` are back as
+  new code. Proof: `t41_pm_hooks_1568_check` (source + mutations; binary oracles of the three hooks vs stock, 500
+  cases each, 0 mismatches; 3 binary mutants killed). Device proof owed (.34 suspend/resume is not exercised by timps).
+
 ## 2026-12-22: T41 dead lifted tisp_clm_write_lut / tisp_clm_pm_resume removed (openimp #539, #1568)
 - The machine-lifted `tisp_clm_write_lut` (stock tx-isp-t41.ko 0x649c4, 143 lines, 200 raw register expressions) was a
   dead, defective duplicate: its only caller was the unregistered `tisp_clm_pm_resume`, and its 16-bit LUT half read
