@@ -118,7 +118,25 @@ def relocs(e, func):
         lo = fs['st_value']; hi = lo + fs['st_size']
         return [st.get_symbol(r['r_info_sym']) for r in rs.iter_relocations() if lo <= r['r_offset'] < hi]
     sy = _symlist(e)
-    return [sy[r['r_info_sym']] for r in sec.iter_relocations()]
+    return [_sec_func(e, sy[r['r_info_sym']]) for r in sec.iter_relocations()]
+
+
+def _sec_func(e, s):
+    """a relocation against the section symbol .text.NAME (gas does that for a call to a static function, e.g. with
+    -fkeep-static-functions) names the function NAME: return that STT_FUNC symbol, so its callees, statics and pairing
+    are followed like a named call (b2 triage 2026-12-22: tisp_s_dpc_str_internal hid the whole callee chain)"""
+    if s['st_info']['type'] != 'STT_SECTION' or not isinstance(s['st_shndx'], int):
+        return s
+    k = ('secfn', id(e))
+    if k not in _RC:
+        m = {}
+        for c in _symlist(e):
+            if c['st_info']['type'] == 'STT_FUNC' and isinstance(c['st_shndx'], int) and c['st_value'] == 0:
+                m.setdefault(c['st_shndx'], c)
+        _RC[k] = m
+    sec = e.get_section(s['st_shndx'])
+    f = _RC[k].get(s['st_shndx'])
+    return f if f is not None and sec.name == '.text.' + f.name else s
 
 
 def _alias():
