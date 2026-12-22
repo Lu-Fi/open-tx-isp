@@ -125,7 +125,8 @@ TH=/path/to/thingino-firmware SOC=t23 ./build_local.sh
 `TH`, `ROOT`, `KDIR`, `CROSS` and `ARCH` can be overridden (see the comments in `build_local.sh`).
 It builds `driver/<soc>/` into `tx-isp-<soc>.ko` plus the diagnostic `driver/tx_isp_trace.ko`; when no
 module for the SoC was built locally the result is a compile baseline only. The T20 driver expects the
-`external/ingenic-sdk` submodule (`git submodule update --init`). Host tests for kernel-independent
+`external/ingenic-sdk` submodule (`git submodule update --init`); the pinned commit has no `7.x/` tree, so
+T10 / T20 kernel 7.x builds take the SDK from the thingino ingenic-sdk package (`driver/t20/README.md`, openimp #1599). Host tests for kernel-independent
 primitives: `make -C tests check`.
 
 ## Integration in Thingino

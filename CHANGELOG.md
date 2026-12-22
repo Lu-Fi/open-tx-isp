@@ -97,6 +97,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `mem_read_u32` / `mem_write_u32` (stock T10 0x28648 / 0x286cc, T20 0x28dc8 / 0x28e4c) are written as "largest aligned pieces" (word, two halfwords, byte + halfword + byte) instead of the lifted offset ladder. New oracle block `t10_binoracle_unalign`: the address is a scalar inside a mapped window, so all four alignments of both functions run against the stock code (the older `fix631` block only saw aligned buffers): 1000 cases each, branch edges 12/12, instructions 44/44, 10 of 10 mutants found, same result against `tx-isp-t20.ko`. No behaviour change (the lifted code passed the same block first).
 - T20 `register_tx_isp_core_device`: the four error labels of the probe unwind are named after what they undo (`err_free_core`, `err_release_region`, `err_iounmap`, `err_entity_cleanup`); label rename only.
 
+## 2026-12-22: docs: T30 tuning control differences, SDK pin for 7.x builds (openimp #1446, #1599)
+- docs/BEYOND_VENDOR.md: two T30 rows (openimp #1446, user OK 2026-12-22): `ISP_TABLE_ATTR` get keeps -EPERM for an
+  unknown id, -1 for a NULL table and the zeroed-buffer calibration read (the vendor leaks uninitialised heap bytes);
+  `ISP_TABLE_ATTR` set size guard + kzalloc and the `HILIGHT_DEPRESS_STRENGTH` set table-format guard. No code change.
+- README.md, driver/t20/README.md: the `external/ingenic-sdk` pin (themactep 5e5d7d2) has no `7.x/` tree; T10 / T20
+  7.x builds use the thingino ingenic-sdk checkout (openimp #1599 item 5, option b: document, keep the pin).
+
 ## 2026-12-22: T41 AWB: optional dead-band freeze check (openimp #1273, beyond vendor)
 - New module parameter `awb_band_freeze` (default 0 = vendor): the long-term AWB history freezes only when the
   averaged answer is inside the dead band, so a small scene step no longer leaves the gains short for good
