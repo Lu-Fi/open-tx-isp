@@ -264,6 +264,42 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   became ambiguous (NOVENDOR) against a stronger norm claim. Table regenerated.
 - Guard: `tests/t3x_alias_1453_check.py` part 1b (rule samples incl. near misses, own-SoC claim) and new frozen rows;
   five rule mutants fail it. Tooling only, no driver change.
+## 2026-12-22: T23 de-lift, fifteen AE / ADR / defog OEM-layer functions readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_tisp_ae_target`, `LA_tisp_set_ae0_ag`, `LA_tisp_ae_g_scene_luma`,
+  `LA_tiziano_deflicker_expt`, `LA_fix_point_mult2`, `LA_fix_point_div_64` and `LA_tiziano_ae_para_addr`;
+  `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tisp_adr_param_array_get` / `_set`, `LD_tisp_defog_param_array_get` /
+  `_set`, `LD_tiziano_adr_gamma_refresh`, `LD_tisp_s_defog_str_internal`, `LD_defog_wei_interpcot` and
+  `LD_fix_point_div_64` are rewritten from the machine lift (2693 lines) into readable C (819 lines): the AE target
+  curve as a 10-node interpolation, the gain hand-over with named argument and control words, the deflicker table,
+  the 64-bit fixed-point product / quotient as plain `uint64_t` arithmetic, the three AE pointer blocks, the tuning
+  tool's ADR and defog images as two block tables shared by get and set, the gamma back-mapping of the nine
+  `histSub_4096` levels, the five defog transmission lists and the 32-entry weight LUT. No behaviour change intended.
+  Not device-tested (host / emulator proof only).
+- Proof, oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t23_oem_fn.py` (Unicorn: vendor instructions vs our
+  MIPS object; AE objects or the two ADR / defog blobs random, up to four heap buffers, register and o32 stack
+  arguments, pointer words, `tparams` slice, per-function state rules). Old lift vs stock `tx-isp-t23.ko` first:
+  300 states per function, 0 mismatches (no lift defect found). Object of this tree: 1000 states per function,
+  0 mismatches, every vendor instruction run except one in `tisp_ae_target` (0x45704, the "no segment found"
+  fallback: it cannot be reached, the two end checks before it leave only values inside the node range).
+  Host guard `tests/t23_oem_fn_check.sh` (`make -C tests t23_oem_fn_check`): 15 x 300 states against frozen vendor
+  results, 94/94 mutants killed.
+- Zero divisors are left out of the states, the vendor code has no defined result there (the lift kept the last
+  quotient): `tisp_ae_g_scene_luma` with a sensor area of 0, `tisp_set_ae0_ag` with a delivered gain product of 0
+  (old lift and vendor differed in 10 of 300 / 2 of 2000 such states, the rewrites keep the lift's helpers).
+  `tisp_ae_target` with two equal EV nodes: step 0 as in the lift.
+- Return values: the vendor functions are `void` except the two fixed-point helpers, `tisp_ae_target` and the four
+  image functions (0). The lift returned stock registers there; the rewrites return 0 (comment at each site),
+  `LD_tisp_s_defog_str_internal` keeps the low word of the lift (the last list word) because the glue hands it on.
+  All callers were checked (lifted callers with `v1live.py`: `v0` / `v1` dead after every call).
+- Pinned layout + normalised relocations: only the fifteen rewritten functions, their four new helpers and one caller
+  differ. `t23_aelift_s_antiflick_locked` saves one register less (2 instructions, frame 160 -> 168 bytes) around its
+  unchanged call of `LA_tiziano_deflicker_expt`. Two static stock frames of the lift are gone
+  (`defog_wei_interpcot` 296 bytes, `tiziano_adr_gamma_refresh` 552 bytes; the gamma image stays static, 520 bytes).
+  Module `.text` -7108 bytes, `.bss` -320 bytes, `.data` unchanged.
+- Shift counts of 64 and more in the two fixed-point helpers and `tisp_ae_target` (never used: the count is a
+  fixed-point precision): the lift masked the count to 6 bits, the rewrites shift like the vendor code (libgcc).
+
 ## 2026-12-22: T23 de-lift, three AE OEM-layer functions readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_tiziano_ae_init_exp_th`, `LA_tisp_ae0_ctrls_update` and
