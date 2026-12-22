@@ -5,7 +5,8 @@
 # lifted bit-exact).  The live VIC path (isp_irq_handle_body) must feed the same counters:
 #  1. isp_irq_handle_body calls t23_vic_irq_count(sd, pending0, pending1) in the VIC branch;
 #  2. host run: for every status0/status1 bit, with vic_start_ok 0, 1 and 2 (2 = counted, no restart), the helper leaves
-#     frame_count and vic_err_words[] exactly as the lifted stock ISR does.
+#     frame_count and vic_err_words[] exactly as the lifted stock ISR does, and (#1710) calls
+#     vic_framedone_irq_function exactly when the stock ISR does.
 d=${1:-$(dirname "$0")/../driver/t23}
 f=$d/tx_isp_t23_core.c
 [ -f "$f" ] || { echo "usage: $0 [driver/t23]" >&2; exit 2; }
@@ -45,6 +46,7 @@ int main(void)
 	struct t23_vic_irq_regs *regs = (void *)(mem + 0x1000);
 	struct t23_vic_irq_device *dev = (void *)(mem + 0x2000);
 	uint32_t ref_w[13], ref_fc;
+	int ref_fd;
 	int bad = 0, n = 0, ok, w, b;
 
 	if (mem == MAP_FAILED)
@@ -66,16 +68,20 @@ int main(void)
 				memset(regs, 0, sizeof(*regs));
 				regs->status[0] = st[0];
 				regs->status[1] = st[1];
+				fd_calls = 0;
 				isp_vic_interrupt_service_routine((uintptr_t)sd, 0);
 				memcpy(ref_w, vic_err_words, sizeof(ref_w));
 				ref_fc = dev->frame_count;
+				ref_fd = fd_calls;
+				fd_calls = 0;
 				memset(vic_err_words, 0, sizeof(vic_err_words));
 				dev->frame_count = 0;
 				t23_vic_irq_count((unsigned char *)sd, st[0], st[1]);
 				n++;
-				if (ref_fc != dev->frame_count || memcmp(ref_w, vic_err_words, sizeof(ref_w))) {
-					printf("DIFF ok=%d status%d bit %d: stock fc=%u, helper fc=%u\n",
-					       ok, w, b, ref_fc, dev->frame_count);
+				if (ref_fc != dev->frame_count || ref_fd != fd_calls ||
+				    memcmp(ref_w, vic_err_words, sizeof(ref_w))) {
+					printf("DIFF ok=%d status%d bit %d: stock fc=%u fd=%d, helper fc=%u fd=%d\n",
+					       ok, w, b, ref_fc, ref_fd, dev->frame_count, fd_calls);
 					bad++;
 				}
 			}
