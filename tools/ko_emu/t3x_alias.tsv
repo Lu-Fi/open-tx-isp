@@ -2255,16 +2255,20 @@ t32	t33_af_attr_get	NOVENDOR	no vendor function of this name (our glue / infrast
 t32	t33_af_attr_patch	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_attr_read	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_attr_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_af_g16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_init	NOVENDOR	ambiguous: 3 of ours map to tisp_af_init (rule tisp); t32_af_init maps by the stronger rule tisp	-
 t32	t33_af_le32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_metric_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_p16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_af_pack	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_af_par	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_af_par_ok	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_ready	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_af_regs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_af_row	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_slot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t33_af_sp16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_switch_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t33_af_tri	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_weight_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_weight_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_af_work	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2327,10 +2331,14 @@ t32	t33_bcsh_ct	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	t33_bcsh_ct_interp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bcsh_ct_update	NOVENDOR	ambiguous: 2 of ours map to tisp_bcsh_ct_update (rule tisp); t32_bcsh_ct_update maps by the stronger rule tisp	-
 t32	t33_bcsh_ev	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_bcsh_ev_byte	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_bcsh_ev_seg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_bcsh_ev_tab	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bcsh_ev_upd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bcsh_ev_update	NOVENDOR	ambiguous: 2 of ours map to tisp_bcsh_ev_update (rule tisp); t32_bcsh_ev_update maps by the stronger rule tisp	-
 t32	t33_bcsh_fd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bcsh_frame_down	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_bcsh_from_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bcsh_get_new_para	tisp_bcsh_get_new_para	tisp	-
 t32	t33_bcsh_hue	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bcsh_init	NOVENDOR	ambiguous: 2 of ours map to tisp_bcsh_init (rule tisp); t32_bcsh_init maps by the stronger rule tisp	-
@@ -5341,16 +5349,20 @@ t33	t33_af_attr_get	NOVENDOR	no vendor function of this name (our glue / infrast
 t33	t33_af_attr_patch	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_attr_read	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_attr_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_af_g16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_init	tisp_af_init	tisp	-
 t33	t33_af_le32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_metric_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_p16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_af_pack	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_af_par	NOVENDOR	ambiguous: our tisp_af_par_init is defined under the vendor name too (rule lead)	-
+t33	t33_af_par_ok	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_ready	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_af_regs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_af_row	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_slot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t33	t33_af_sp16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_switch_para	tisp_af_switch_para	tisp	-
-t33	t33_af_tri	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_weight_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_weight_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_af_work	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5460,10 +5472,14 @@ t33	t33_bcsh_ct	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t33	t33_bcsh_ct_interp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_bcsh_ct_update	tisp_bcsh_ct_update	tisp	-
 t33	t33_bcsh_ev	NOVENDOR	ambiguous: our tisp_bcsh_interp_by_ev is defined under the vendor name too (rule named)	-
+t33	t33_bcsh_ev_byte	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_bcsh_ev_seg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_bcsh_ev_tab	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_bcsh_ev_upd	NOVENDOR	ambiguous: 3 of ours map to tisp_bcsh_ev_update (rule named); t33_bcsh_ev_update maps by the stronger rule tisp	-
 t33	t33_bcsh_ev_update	tisp_bcsh_ev_update	tisp	-
 t33	t33_bcsh_fd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_bcsh_frame_down	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_bcsh_from_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_bcsh_get_new_para	tisp_bcsh_get_new_para	tisp	sig: ours 2, vendor 1
 t33	t33_bcsh_hue	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_bcsh_init	tisp_bcsh_init	tisp	-
@@ -6520,7 +6536,7 @@ t33	t33_ysp_prog_wr	NOVENDOR	no vendor function of this name (our glue / infrast
 t33	t33_ysp_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ysp_recip	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ysp_refresh	NOVENDOR	ambiguous: our tisp_ysp_refresh is defined under the vendor name too (rule tisp)	-
-t33	t33_ysp_reg_data	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ysp_reg_data	tisp_ysp_reg_data_refresh	named	-
 t33	t33_ysp_store	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ysp_switch_para	tisp_ysp_switch_para	tisp	-
 t33	t33_ysp_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-

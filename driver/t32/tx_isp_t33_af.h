@@ -112,220 +112,310 @@ static inline unsigned int t33_af_slot(u32 reg)
 
 #define T33_AF_W(l, reg, x)	T33_SW(l, t33_af_slot(reg), x)
 
-static inline void t33_af_p16(u8 *a, u32 o, u32 v)
+/* section 24 fields (LE u16 unless noted) */
+#define T33_AF_S_Y0		0x50	/* window grid: top, rows, left, columns */
+#define T33_AF_S_NY		0x52
+#define T33_AF_S_X0		0x54
+#define T33_AF_S_NX		0x56
+#define T33_AF_S_XW		0x58	/* column widths */
+#define T33_AF_S_YH		0x76	/* row heights */
+#define T33_AF_S_FIR0		0x11c	/* FIR set 0 / 1: pass band lo, hi; the taps 2..4 are written back */
+#define T33_AF_S_FIR1		0x146
+#define T33_AF_S_IIR0		0x170	/* IIR set 0 / 1: pass band lo, hi; the coefficients 2..11 are written back */
+#define T33_AF_S_IIR1		0x1a8
+#define T33_AF_S_BYGAIN		0x300	/* u8: filter sets by total gain (not built) */
+#define T33_AF_GRID		15	/* widths / heights the section holds */
+
+/* the vendor's parameter block (af_info + 0x404, T33_AF_PAR_BYTES): the fields t33_af_par computes */
+#define T33_AF_PAR_BYTES	0xe0U
+#define T33_AF_P_NX		0x00	/* u8 */
+#define T33_AF_P_NY		0x01	/* u8 */
+#define T33_AF_P_X0		0x02
+#define T33_AF_P_XW		0x04	/* 15 u16 */
+#define T33_AF_P_Y0		0x22
+#define T33_AF_P_YH		0x24	/* 15 u8 */
+#define T33_AF_P_FIR0		0x34	/* 5 u16 each */
+#define T33_AF_P_FIR1		0x3e
+#define T33_AF_P_EN		0x48	/* u8: 0xf */
+#define T33_AF_P_IIR0		0x4a	/* 10 u16 each */
+#define T33_AF_P_IIR1		0x5e
+#define T33_AF_P_ON		0xdc	/* u8: 1, then u8 0 */
+
+static inline u32 t33_af_g16(const u8 *p, u32 o)
 {
-	a[o] = (u8)v;
-	a[o + 1] = (u8)(v >> 8);
+	return (u32)p[o] | (u32)p[o + 1] << 8;
 }
 
-static inline void t33_af_sp16(u8 *s, u32 o, u32 v)
+static inline void t33_af_p16(u8 *p, u32 o, u32 v)
 {
-	s[o] = (u8)v;
-	s[o + 1] = (u8)(v >> 8);
+	p[o] = (u8)v;
+	p[o + 1] = (u8)(v >> 8);
 }
 
-/* sum of (n - i) for i < k - 1 (16 bit) */
-static inline u32 t33_af_tri(int k, u32 n)
+/*
+ * Row of a filter table: the pass bands (lo, hi) with lo < hi <= n are stored
+ * lo-major, so the row is lo + the sum of (n - i) for i < hi - lo - 1 (16 bit).
+ */
+static inline u32 t33_af_row(u32 lo, u32 hi, u32 n)
 {
 	u32 v = 0;
-	int i;
+	int i, k = (int)((hi - lo) & 0xffff);
 
 	for (i = 0; i < k - 1; i++)
 		v = (v + n - (u32)i) & 0xffff;
-	return v;
+	return (v + lo) & 0xffff;
+}
+
+/* parameter block bytes / LE u16 copied from the section: { block, section } */
+static const u16 t33_af_par8[][2] = {
+	{ 0x72, 0x20b }, { 0x73, 0x126 }, { 0x74, 0x128 }, { 0x78, 0x12c }, { 0x79, 0x12e }, { 0x7a, 0x130 },
+	{ 0x7e, 0x134 }, { 0x7f, 0x20c }, { 0x80, 0x150 }, { 0x81, 0x152 }, { 0x84, 0x156 }, { 0x85, 0x158 },
+	{ 0x86, 0x15a }, { 0x8a, 0x15e }, { 0x8b, 0x20d }, { 0x8c, 0x188 }, { 0x8d, 0x18a }, { 0x90, 0x18e },
+	{ 0x91, 0x190 }, { 0x92, 0x192 }, { 0x96, 0x196 }, { 0x97, 0x20e }, { 0x98, 0x1c0 }, { 0x99, 0x1c2 },
+	{ 0x9c, 0x1c6 }, { 0x9d, 0x1c8 }, { 0x9e, 0x1ca }, { 0xa2, 0x1ce }, { 0xa3, 0x20f }, { 0xa4, 0x136 },
+	{ 0xa5, 0x138 }, { 0xa6, 0x13a }, { 0xa7, 0x13c }, { 0xa8, 0x210 }, { 0xa9, 0x160 }, { 0xaa, 0x162 },
+	{ 0xab, 0x164 }, { 0xac, 0x166 }, { 0xad, 0x211 }, { 0xae, 0x198 }, { 0xaf, 0x19a }, { 0xb0, 0x19c },
+	{ 0xb1, 0x19e }, { 0xb2, 0x212 }, { 0xb3, 0x1d0 }, { 0xb4, 0x1d2 }, { 0xb5, 0x1d4 }, { 0xb6, 0x1d6 },
+	{ 0xb7, 0x213 }, { 0xb8, 0x214 }, { 0xb9, 0x215 }, { 0xba, 0x216 }, { 0xbb, 0x217 }, { 0xbc, 0x218 },
+	{ 0xbd, 0x13e }, { 0xbe, 0x140 }, { 0xc4, 0x219 }, { 0xc5, 0x168 }, { 0xc6, 0x16a }, { 0xcc, 0x21a },
+	{ 0xcd, 0x1a0 }, { 0xce, 0x1a2 }, { 0xd4, 0x21b }, { 0xd5, 0x1d8 }, { 0xd6, 0x1da },
+};
+
+static const u16 t33_af_par16[][2] = {
+	{ 0x76, 0x12a }, { 0x7c, 0x132 }, { 0x82, 0x154 }, { 0x88, 0x15c }, { 0x8e, 0x18c }, { 0x94, 0x194 },
+	{ 0x9a, 0x1c4 }, { 0xa0, 0x1cc }, { 0xc0, 0x142 }, { 0xc2, 0x144 }, { 0xc8, 0x16c }, { 0xca, 0x16e },
+	{ 0xd0, 0x1a4 }, { 0xd2, 0x1a6 }, { 0xd8, 0x1dc }, { 0xda, 0x1de },
+};
+
+/* IIR coefficients the parameter block takes (1 and 6 are constant in the hardware) */
+static const u8 t33_af_iir_used[10] = { 0, 2, 3, 4, 5, 7, 8, 9, 10, 11 };
+
+/*
+ * What tisp_af_par_init cannot take: the vendor would divide by zero, take a
+ * negative size or read past its filter tables (its clamps never touch IIR
+ * set 1's lo), and the path with the filter sets by total gain is not built.
+ */
+static inline int t33_af_par_ok(const u8 *s, u32 w, u32 h)
+{
+	u32 lo1 = t33_af_g16(s, T33_AF_S_IIR1), hi1 = t33_af_g16(s, T33_AF_S_IIR1 + 2);
+
+	if (!t33_af_g16(s, T33_AF_S_NX) || !t33_af_g16(s, T33_AF_S_NY) || s[T33_AF_S_BYGAIN])
+		return 0;
+	if (w < t33_af_g16(s, T33_AF_S_X0) + 14 || h < t33_af_g16(s, T33_AF_S_Y0) + 2)
+		return 0;
+	return lo1 < ARRAY_SIZE(t33_af_iir) &&
+	       t33_af_row(lo1, lo1 >= hi1 ? lo1 + 1 : hi1, 6) < ARRAY_SIZE(t33_af_iir);
+}
+
+/*
+ * tisp_af_par_init (vendor 0x343ac), the path with the filter sets from the
+ * section (t33_af_par_ok holds): window sizes (even) from the sensor size
+ * w x h into the section s, the pass bands clamped as the vendor does, the
+ * picked FIR / IIR sets written back into s, then the parameter block a.
+ */
+static inline void t33_af_par(u8 *s, u32 w, u32 h, u8 *a)
+{
+	const u16 *fir0, *fir1, *iir0, *iir1;
+	u32 nx = t33_af_g16(s, T33_AF_S_NX), ny = t33_af_g16(s, T33_AF_S_NY);
+	u32 x0 = t33_af_g16(s, T33_AF_S_X0), y0 = t33_af_g16(s, T33_AF_S_Y0);
+	u32 lo1 = t33_af_g16(s, T33_AF_S_IIR1), hi1 = t33_af_g16(s, T33_AF_S_IIR1 + 2);
+	u32 v, k, lo0;
+	u8 *fir_s0 = s + T33_AF_S_FIR0, *fir_s1 = s + T33_AF_S_FIR1;
+	u8 *iir_s0 = s + T33_AF_S_IIR0, *iir_s1 = s + T33_AF_S_IIR1;
+
+	v = ((w - x0 - 14) / nx) & ~1U;
+	for (k = 0; k < nx && k < T33_AF_GRID; k++)
+		t33_af_p16(s, T33_AF_S_XW + 2 * k, v);
+	v = ((h - y0 - 2) / ny) & ~1U;
+	for (k = 0; k < ny && k < T33_AF_GRID; k++)
+		t33_af_p16(s, T33_AF_S_YH + 2 * k, v);
+
+	/* pass bands: lo below 6 (IIR) / 9 (FIR), hi below 7 / 10; IIR set 1 is clamped into set 0's fields */
+	if (t33_af_g16(iir_s0, 0) >= 6 || lo1 >= 6)
+		t33_af_p16(iir_s0, 0, 5);
+	if (t33_af_g16(fir_s0, 0) >= 9)
+		t33_af_p16(fir_s0, 0, 8);
+	if (t33_af_g16(fir_s1, 0) >= 9)
+		t33_af_p16(fir_s1, 0, 8);
+	if (t33_af_g16(iir_s0, 2) >= 7 || hi1 >= 7)
+		t33_af_p16(iir_s0, 2, 6);
+	if (t33_af_g16(fir_s0, 2) >= 10)
+		t33_af_p16(fir_s0, 2, 9);
+	if (t33_af_g16(fir_s1, 2) >= 10)
+		t33_af_p16(fir_s1, 2, 9);
+	/* hi above lo */
+	lo0 = t33_af_g16(iir_s0, 0);
+	if (t33_af_g16(iir_s0, 2) <= lo0)
+		t33_af_p16(iir_s0, 2, lo0 + 1);
+	if (lo1 >= hi1)
+		t33_af_p16(iir_s1, 2, lo1 + 1);
+	if (t33_af_g16(fir_s0, 0) >= t33_af_g16(fir_s0, 2))
+		t33_af_p16(fir_s0, 2, t33_af_g16(fir_s0, 0) + 1);
+	if (t33_af_g16(fir_s1, 0) >= t33_af_g16(fir_s1, 2))
+		t33_af_p16(fir_s1, 2, t33_af_g16(fir_s1, 0) + 1);
+
+	/* rows: in the tables by the clamps (sets 0, FIR) and t33_af_par_ok (IIR set 1) */
+	iir0 = t33_af_iir[t33_af_row(lo0, t33_af_g16(iir_s0, 2), 6)];
+	iir1 = t33_af_iir[t33_af_row(lo1, t33_af_g16(iir_s1, 2), 6)];
+	fir0 = t33_af_fir[t33_af_row(t33_af_g16(fir_s0, 0), t33_af_g16(fir_s0, 2), 9)];
+	fir1 = t33_af_fir[t33_af_row(t33_af_g16(fir_s1, 0), t33_af_g16(fir_s1, 2), 9)];
+	for (k = 2; k < 5; k++) {
+		t33_af_p16(fir_s0, 2 * k, fir0[k]);
+		t33_af_p16(fir_s1, 2 * k, fir1[k]);
+	}
+	for (k = 2; k < 12; k++) {
+		t33_af_p16(iir_s0, 2 * k, iir0[k]);
+		t33_af_p16(iir_s1, 2 * k, iir1[k]);
+	}
+
+	a[T33_AF_P_NX] = (u8)nx;
+	a[T33_AF_P_NY] = (u8)ny;
+	t33_af_p16(a, T33_AF_P_X0, x0);
+	t33_af_p16(a, T33_AF_P_Y0, y0);
+	for (k = 0; k < T33_AF_GRID; k++) {
+		u32 from = k == 7 ? 6 : k;	/* the vendor copies entry 6 twice, never entry 7 */
+
+		t33_af_p16(a, T33_AF_P_XW + 2 * k, t33_af_g16(s, T33_AF_S_XW + 2 * from));
+		a[T33_AF_P_YH + k] = s[T33_AF_S_YH + 2 * from];
+	}
+	for (k = 0; k < 5; k++) {
+		t33_af_p16(a, T33_AF_P_FIR0 + 2 * k, fir0[k]);
+		t33_af_p16(a, T33_AF_P_FIR1 + 2 * k, fir1[k]);
+	}
+	a[T33_AF_P_EN] = 0xf;
+	for (k = 0; k < ARRAY_SIZE(t33_af_iir_used); k++) {
+		t33_af_p16(a, T33_AF_P_IIR0 + 2 * k, iir0[t33_af_iir_used[k]]);
+		t33_af_p16(a, T33_AF_P_IIR1 + 2 * k, iir1[t33_af_iir_used[k]]);
+	}
+	for (k = 0; k < ARRAY_SIZE(t33_af_par8); k++)
+		a[t33_af_par8[k][0]] = s[t33_af_par8[k][1]];
+	for (k = 0; k < ARRAY_SIZE(t33_af_par16); k++)
+		t33_af_p16(a, t33_af_par16[k][0], t33_af_g16(s, t33_af_par16[k][1]));
+	a[T33_AF_P_ON] = 1;
+	a[T33_AF_P_ON + 1] = 0;
+}
+
+/*
+ * tisp_af_t33_all_reg_write (vendor 0x34dd8): 43 stores packed from the
+ * parameter block, in the vendor's order (0x18124 / 0x18128 twice, the last
+ * store counts), then the trigger.  A field is `bits`
+ * bits of the byte / LE u16 / LE u32 at `off`, placed at `shift`.
+ */
+struct t33_af_fld {
+	u8 off, bytes, bits, shift;
+};
+
+struct t33_af_reg {
+	u32 reg;
+	struct t33_af_fld f[8];	/* bytes 0 = unused */
+};
+
+#define F8(o, b, s)	{ o, 1, b, s }
+#define F16(o, b, s)	{ o, 2, b, s }
+#define F32(o, b, s)	{ o, 4, b, s }
+
+static const struct t33_af_reg t33_af_prog[] = {
+	{ 0x18040, { F16(0x22, 12, 0), F16(0x02, 12, 16) } },
+	{ 0x18044, { F16(0x04, 9, 0), F8(0x24, 8, 16) } },
+	{ 0x18074, { F8(0xdc, 4, 0), F8(0x48, 4, 4), F8(0xb7, 8, 8), F8(0xdd, 1, 16) } },
+	{ 0x18078, { F8(0x72, 1, 0), F8(0x7f, 1, 4), F8(0x8b, 1, 8), F8(0x97, 1, 12), F8(0xa3, 1, 16), F8(0xa8, 1, 20), F8(0xad, 1, 24), F8(0xb2, 1, 28) } },
+	{ 0x1807c, { F16(0x34, 11, 0), F16(0x36, 11, 16) } },
+	{ 0x18080, { F16(0x38, 11, 0), F16(0x3a, 11, 16) } },
+	{ 0x18084, { F16(0x3c, 11, 0) } },
+	{ 0x18088, { F16(0x3e, 11, 0), F16(0x40, 11, 16) } },
+	{ 0x1808c, { F16(0x42, 11, 0), F16(0x44, 11, 16) } },
+	{ 0x18090, { F16(0x46, 11, 0) } },
+	{ 0x18094, { F16(0x4a, 9, 0), F16(0x4c, 11, 16) } },
+	{ 0x18098, { F16(0x4e, 11, 0), F16(0x50, 11, 16) } },
+	{ 0x1809c, { F16(0x52, 11, 0), F16(0x54, 11, 16) } },
+	{ 0x180a0, { F16(0x56, 11, 0), F16(0x58, 11, 16) } },
+	{ 0x18124, { F16(0x5a, 11, 0), F16(0x5c, 11, 16) } },	/* first store; the last two rows store 9 bits */
+	{ 0x180a4, { F16(0x5e, 9, 0), F16(0x60, 11, 16) } },
+	{ 0x180a8, { F16(0x62, 11, 0), F16(0x64, 11, 16) } },
+	{ 0x180ac, { F16(0x66, 11, 0), F16(0x68, 11, 16) } },
+	{ 0x180b0, { F16(0x6a, 11, 0), F16(0x6c, 11, 16) } },
+	{ 0x18128, { F16(0x6e, 11, 0), F16(0x70, 11, 16) } },
+	{ 0x180b4, { F16(0x73, 16, 0), F16(0x76, 12, 16) } },
+	{ 0x180b8, { F16(0x79, 16, 0), F16(0x7c, 12, 16) } },
+	{ 0x180bc, { F16(0x80, 16, 0), F16(0x82, 12, 16) } },
+	{ 0x180c0, { F16(0x85, 16, 0), F16(0x88, 12, 16) } },
+	{ 0x180c4, { F16(0x8c, 16, 0), F16(0x8e, 12, 16) } },
+	{ 0x180c8, { F16(0x91, 16, 0), F16(0x94, 12, 16) } },
+	{ 0x180cc, { F16(0x98, 16, 0), F16(0x9a, 12, 16) } },
+	{ 0x180d0, { F16(0x9d, 16, 0), F16(0xa0, 12, 16) } },
+	{ 0x180d4, { F8(0x78, 8, 0), F8(0x7e, 8, 8), F8(0x84, 8, 16), F8(0x8a, 8, 24) } },
+	{ 0x180d8, { F8(0x90, 8, 0), F8(0x96, 8, 8), F8(0x9c, 8, 16), F8(0xa2, 8, 24) } },
+	{ 0x180dc, { F32(0xa4, 32, 0) } },
+	{ 0x180e0, { F32(0xa9, 32, 0) } },
+	{ 0x180e4, { F32(0xae, 32, 0) } },
+	{ 0x180e8, { F32(0xb3, 32, 0) } },
+	{ 0x180ec, { F8(0xb8, 4, 0), F8(0xb9, 4, 4), F8(0xba, 4, 8), F8(0xbb, 4, 12), F8(0xbc, 1, 16), F8(0xc4, 1, 20), F8(0xcc, 1, 24), F8(0xd4, 1, 28) } },
+	{ 0x180f0, { F8(0xbd, 8, 0), F8(0xbe, 8, 8), F8(0xc5, 8, 16), F8(0xc6, 8, 24) } },
+	{ 0x180f4, { F8(0xcd, 8, 0), F8(0xce, 8, 8), F8(0xd5, 8, 16), F8(0xd6, 8, 24) } },
+	{ 0x180f8, { F16(0xc0, 13, 0), F16(0xc2, 13, 16) } },
+	{ 0x180fc, { F16(0xc8, 13, 0), F16(0xca, 13, 16) } },
+	{ 0x18100, { F16(0xd0, 13, 0), F16(0xd2, 13, 16) } },
+	{ 0x18104, { F16(0xd8, 13, 0), F16(0xda, 13, 16) } },
+	{ 0x18124, { F16(0x5a, 11, 0), F16(0x5c, 9, 16) } },
+	{ 0x18128, { F16(0x6e, 11, 0), F16(0x70, 9, 16) } },
+};
+
+#undef F8
+#undef F16
+#undef F32
+
+#define T33_AF_TRIG_REG		0x18010U
+
+static inline u32 t33_af_pack(const u8 *a, const struct t33_af_reg *r)
+{
+	u32 val = 0, v;
+	unsigned int k, i;
+
+	for (k = 0; k < ARRAY_SIZE(r->f) && r->f[k].bytes; k++) {
+		const struct t33_af_fld *f = &r->f[k];
+
+		for (v = 0, i = 0; i < f->bytes; i++)
+			v |= (u32)a[f->off + i] << (8 * i);
+		if (f->bits < 32)
+			v &= (1U << f->bits) - 1;
+		val |= v << f->shift;
+	}
+	return val;
+}
+
+static inline void t33_af_regs(const u8 *a, u32 *l)
+{
+	unsigned int k;
+
+	for (k = 0; k < ARRAY_SIZE(t33_af_prog); k++)
+		T33_AF_W(l, t33_af_prog[k].reg, t33_af_pack(a, &t33_af_prog[k]));
+	T33_AF_W(l, T33_AF_TRIG_REG, 1);
 }
 
 /*
  * Block init into list l: s a writable copy of section 24 (the window sizes
- * and clamped indices are written into it), w / h the sensor size, dma the
+ * and clamped pass bands are written into it), w / h the sensor size, dma the
  * physical address of the statistics buffer (T33_AF_DMA_BYTES, 8-byte
- * aligned).  Returns the list length, -1 when not built.
+ * aligned, four parts of 0x1800 bytes: tisp_af_malloc_cfg).  Returns the list
+ * length, -1 when not built.
  */
 static inline int t33_af_init(u8 *s, u32 w, u32 h, u32 dma, u32 *l, u32 cap)
 {
-	static u8 a[0xe0];
-#define SS(o)	((u32)t32_tp_le16(s + (o)))
-#define A16(o)	((u32)t32_tp_le16(a + (o)))
-#define A32(o)	((u32)a[o] | (u32)a[(o) + 1] << 8 | (u32)a[(o) + 2] << 16 | (u32)a[(o) + 3] << 24)
-	const u16 *fa, *fb, *ic, *id;
-	u32 nx = SS(0x56), ny = SS(0x52), v, k, c0, c1, c2, c3, u3, u4, u5, u15, u22, u23, u24;
+	static u8 a[T33_AF_PAR_BYTES];
+	unsigned int k;
 	int len;
 
-	if (!nx || !ny || s[0x300] || w < SS(0x54) + 0xe || h < SS(0x50) + 2)
+	if (!t33_af_par_ok(s, w, h))
 		return -1;
 	len = t33_rcfg_tmpl_init(l, cap, t33_af_tmpl, ARRAY_SIZE(t33_af_tmpl));
 	if (len <= 0)
 		return len;
-	/* tisp_af_malloc_cfg */
-	T33_AF_W(l, 0x18108, dma);
-	T33_AF_W(l, 0x1810c, dma + 0x1800);
-	T33_AF_W(l, 0x18110, dma + 0x3000);
-	T33_AF_W(l, 0x18114, dma + 0x4800);
+	for (k = 0; k < 4; k++)
+		T33_AF_W(l, 0x18108 + 4 * k, dma + k * (T33_AF_DMA_BYTES / 4));
 	T33_AF_W(l, 0x18118, 0x100df);
-	/* tisp_af_par_init: window sizes (even) */
-	v = (w - SS(0x54) - 0xe) / nx;
-	v &= ~1U;
-	for (k = 0; k < nx && k < 15; k++)
-		t33_af_sp16(s, 0x58 + 2 * k, v);
-	v = (h - SS(0x50) - 2) / ny;
-	v &= ~1U;
-	for (k = 0; k < ny && k < 15; k++)
-		t33_af_sp16(s, 0x76 + 2 * k, v);
-	/* filter indices, clamped as the vendor does (twice into 0x170 / 0x172) */
-	if (SS(0x170) >= 6)
-		t33_af_sp16(s, 0x170, 5);
-	u3 = SS(0x1a8);
-	u23 = u3;
-	if (u23 >= 6)
-		t33_af_sp16(s, 0x170, 5);
-	if (SS(0x11c) >= 9)
-		t33_af_sp16(s, 0x11c, 8);
-	if (SS(0x146) >= 9)
-		t33_af_sp16(s, 0x146, 8);
-	if (SS(0x172) >= 7)
-		t33_af_sp16(s, 0x172, 6);
-	u4 = SS(0x1aa);
-	if (u4 >= 7)
-		t33_af_sp16(s, 0x172, 6);
-	u5 = SS(0x11e);
-	if (u5 >= 10)
-		t33_af_sp16(s, 0x11e, 9);
-	if (SS(0x148) >= 10)
-		t33_af_sp16(s, 0x148, 9);
-	u15 = SS(0x170);
-	if (SS(0x172) <= u15)
-		t33_af_sp16(s, 0x172, u15 + 1);
-	if (u23 >= u4)
-		t33_af_sp16(s, 0x1aa, u3 + 1);
-	u24 = SS(0x11c);
-	if (u24 >= SS(0x11e))
-		t33_af_sp16(s, 0x11e, u24 + 1);
-	u22 = SS(0x146);
-	if (u22 >= SS(0x148))
-		t33_af_sp16(s, 0x148, u22 + 1);
-	c0 = (t33_af_tri((int)((SS(0x172) - u15) & 0xffff), 6) + u15) & 0xffff;
-	c1 = (t33_af_tri((int)((SS(0x1aa) - u23) & 0xffff), 6) + u23) & 0xffff;
-	c2 = (t33_af_tri((int)((SS(0x11e) - u24) & 0xffff), 9) + u24) & 0xffff;
-	c3 = (t33_af_tri((int)((SS(0x148) - u22) & 0xffff), 9) + u22) & 0xffff;
-	if (c0 >= ARRAY_SIZE(t33_af_iir) || c1 >= ARRAY_SIZE(t33_af_iir) || c2 >= ARRAY_SIZE(t33_af_fir) ||
-	    c3 >= ARRAY_SIZE(t33_af_fir))
-		return -1;
-	ic = t33_af_iir[c0];
-	id = t33_af_iir[c1];
-	fa = t33_af_fir[c2];
-	fb = t33_af_fir[c3];
-	for (k = 2; k < 5; k++) {
-		t33_af_sp16(s, 0x11c + 2 * k, fa[k]);
-		t33_af_sp16(s, 0x146 + 2 * k, fb[k]);
-	}
-	for (k = 2; k < 12; k++) {
-		t33_af_sp16(s, 0x170 + 2 * k, ic[k]);
-		t33_af_sp16(s, 0x1a8 + 2 * k, id[k]);
-	}
-	/* the vendor's parameter block (af_info + 0x404) */
 	memset(a, 0, sizeof(a));
-	a[0] = (u8)SS(0x56);
-	a[1] = (u8)SS(0x52);
-	t33_af_p16(a, 2, SS(0x54));
-	for (k = 0; k < 7; k++) {
-		t33_af_p16(a, 4 + 2 * k, SS(0x58 + 2 * k));
-		t33_af_p16(a, 0x14 + 2 * k, SS(0x68 + 2 * k));
-	}
-	t33_af_p16(a, 0x12, SS(0x64));	/* the vendor copies 0x64 twice (0x414 / 0x416), not 0x66 */
-	t33_af_p16(a, 0x22, SS(0x50));
-	for (k = 0; k < 15; k++)
-		a[0x24 + k] = (u8)SS(0x76 + 2 * k);
-	a[0x2b] = (u8)SS(0x82);		/* 0x42f: 0x82 again, not 0x84 */
-	for (k = 0; k < 5; k++) {
-		t33_af_p16(a, 0x34 + 2 * k, fa[k]);
-		t33_af_p16(a, 0x3e + 2 * k, fb[k]);
-	}
-	a[0x48] = 0xf;
-	{
-		static const u8 ix[10] = { 0, 2, 3, 4, 5, 7, 8, 9, 10, 11 };
-
-		for (k = 0; k < 10; k++) {
-			t33_af_p16(a, 0x4a + 2 * k, ic[ix[k]]);
-			t33_af_p16(a, 0x5e + 2 * k, id[ix[k]]);
-		}
-	}
-	{
-		/* four blocks of byte / u16 fields: { a, sec } */
-		static const u16 m8[][2] = {
-			{ 0x72, 0x20b }, { 0x73, 0x126 }, { 0x74, 0x128 }, { 0x78, 0x12c }, { 0x79, 0x12e }, { 0x7a, 0x130 },
-			{ 0x7e, 0x134 }, { 0x7f, 0x20c }, { 0x80, 0x150 }, { 0x81, 0x152 }, { 0x84, 0x156 }, { 0x85, 0x158 },
-			{ 0x86, 0x15a }, { 0x8a, 0x15e }, { 0x8b, 0x20d }, { 0x8c, 0x188 }, { 0x8d, 0x18a }, { 0x90, 0x18e },
-			{ 0x91, 0x190 }, { 0x92, 0x192 }, { 0x96, 0x196 }, { 0x97, 0x20e }, { 0x98, 0x1c0 }, { 0x99, 0x1c2 },
-			{ 0x9c, 0x1c6 }, { 0x9d, 0x1c8 }, { 0x9e, 0x1ca }, { 0xa2, 0x1ce }, { 0xa3, 0x20f }, { 0xa4, 0x136 },
-			{ 0xa5, 0x138 }, { 0xa6, 0x13a }, { 0xa7, 0x13c }, { 0xa8, 0x210 }, { 0xa9, 0x160 }, { 0xaa, 0x162 },
-			{ 0xab, 0x164 }, { 0xac, 0x166 }, { 0xad, 0x211 }, { 0xae, 0x198 }, { 0xaf, 0x19a }, { 0xb0, 0x19c },
-			{ 0xb1, 0x19e }, { 0xb2, 0x212 }, { 0xb3, 0x1d0 }, { 0xb4, 0x1d2 }, { 0xb5, 0x1d4 }, { 0xb6, 0x1d6 },
-			{ 0xb7, 0x213 }, { 0xb8, 0x214 }, { 0xb9, 0x215 }, { 0xba, 0x216 }, { 0xbb, 0x217 }, { 0xbc, 0x218 },
-			{ 0xbd, 0x13e }, { 0xbe, 0x140 }, { 0xc4, 0x219 }, { 0xc5, 0x168 }, { 0xc6, 0x16a }, { 0xcc, 0x21a },
-			{ 0xcd, 0x1a0 }, { 0xce, 0x1a2 }, { 0xd4, 0x21b }, { 0xd5, 0x1d8 }, { 0xd6, 0x1da },
-		};
-		static const u16 m16[][2] = {
-			{ 0x76, 0x12a }, { 0x7c, 0x132 }, { 0x82, 0x154 }, { 0x88, 0x15c }, { 0x8e, 0x18c }, { 0x94, 0x194 },
-			{ 0x9a, 0x1c4 }, { 0xa0, 0x1cc }, { 0xc0, 0x142 }, { 0xc2, 0x144 }, { 0xc8, 0x16c }, { 0xca, 0x16e },
-			{ 0xd0, 0x1a4 }, { 0xd2, 0x1a6 }, { 0xd8, 0x1dc }, { 0xda, 0x1de },
-		};
-
-		/* sec bytes 0x20b.. are bytes, the others the low byte of a u16 */
-		for (k = 0; k < ARRAY_SIZE(m8); k++)
-			a[m8[k][0]] = s[m8[k][1]];
-		for (k = 0; k < ARRAY_SIZE(m16); k++)
-			t33_af_p16(a, m16[k][0], SS(m16[k][1]));
-	}
-	a[0xdc] = 1;
-	a[0xdd] = 0;
-	/* tisp_af_t33_all_reg_write */
-	T33_AF_W(l, 0x18040, (A16(2) & 0xfff) << 16 | (A16(0x22) & 0xfff));
-	T33_AF_W(l, 0x18044, (A16(4) & 0x1ff) | (u32)a[0x24] << 16);
-	T33_AF_W(l, 0x18074, (a[0xdc] & 0xfU) | (u32)a[0xb7] << 8 | (a[0x48] & 0xfU) << 4 | (a[0xdd] & 1U) << 16);
-	T33_AF_W(l, 0x18078, (a[0x7f] & 1U) << 4 | (a[0x8b] & 1U) << 8 | (a[0x72] & 1U) | (a[0x97] & 1U) << 12 |
-			     (a[0xa3] & 1U) << 16 | (a[0xa8] & 1U) << 20 | (a[0xad] & 1U) << 24 | (a[0xb2] & 1U) << 28);
-	T33_AF_W(l, 0x1807c, (A16(0x36) & 0x7ff) << 16 | (A16(0x34) & 0x7ff));
-	T33_AF_W(l, 0x18080, (A16(0x3a) & 0x7ff) << 16 | (A16(0x38) & 0x7ff));
-	T33_AF_W(l, 0x18084, A16(0x3c) & 0x7ff);
-	T33_AF_W(l, 0x18088, (A16(0x40) & 0x7ff) << 16 | (A16(0x3e) & 0x7ff));
-	T33_AF_W(l, 0x1808c, (A16(0x44) & 0x7ff) << 16 | (A16(0x42) & 0x7ff));
-	T33_AF_W(l, 0x18090, A16(0x46) & 0x7ff);
-	T33_AF_W(l, 0x18094, (A16(0x4c) & 0x7ff) << 16 | (A16(0x4a) & 0x1ff));
-	T33_AF_W(l, 0x18098, (A16(0x50) & 0x7ff) << 16 | (A16(0x4e) & 0x7ff));
-	T33_AF_W(l, 0x1809c, (A16(0x54) & 0x7ff) << 16 | (A16(0x52) & 0x7ff));
-	T33_AF_W(l, 0x180a0, (A16(0x58) & 0x7ff) << 16 | (A16(0x56) & 0x7ff));
-	T33_AF_W(l, 0x180a4, (A16(0x60) & 0x7ff) << 16 | (A16(0x5e) & 0x1ff));
-	T33_AF_W(l, 0x180a8, (A16(0x64) & 0x7ff) << 16 | (A16(0x62) & 0x7ff));
-	T33_AF_W(l, 0x180ac, (A16(0x68) & 0x7ff) << 16 | (A16(0x66) & 0x7ff));
-	T33_AF_W(l, 0x180b0, (A16(0x6c) & 0x7ff) << 16 | (A16(0x6a) & 0x7ff));
-	T33_AF_W(l, 0x180b4, (A16(0x76) & 0xfff) << 16 | A16(0x73));
-	T33_AF_W(l, 0x180b8, (A16(0x7c) & 0xfff) << 16 | A16(0x79));
-	T33_AF_W(l, 0x180bc, (A16(0x82) & 0xfff) << 16 | A16(0x80));
-	T33_AF_W(l, 0x180c0, (A16(0x88) & 0xfff) << 16 | A16(0x85));
-	T33_AF_W(l, 0x180c4, (A16(0x8e) & 0xfff) << 16 | A16(0x8c));
-	T33_AF_W(l, 0x180c8, (A16(0x94) & 0xfff) << 16 | A16(0x91));
-	T33_AF_W(l, 0x180cc, (A16(0x9a) & 0xfff) << 16 | A16(0x98));
-	T33_AF_W(l, 0x180d0, (A16(0xa0) & 0xfff) << 16 | A16(0x9d));
-	T33_AF_W(l, 0x180d4, (u32)a[0x7e] << 8 | (u32)a[0x84] << 16 | a[0x78] | (u32)a[0x8a] << 24);
-	T33_AF_W(l, 0x180d8, (u32)a[0x96] << 8 | (u32)a[0x9c] << 16 | a[0x90] | (u32)a[0xa2] << 24);
-	T33_AF_W(l, 0x180dc, A32(0xa4));
-	T33_AF_W(l, 0x180e0, A32(0xa9));
-	T33_AF_W(l, 0x180e4, A32(0xae));
-	T33_AF_W(l, 0x180e8, A32(0xb3));
-	T33_AF_W(l, 0x180ec, (a[0xb9] & 0xfU) << 4 | (a[0xba] & 0xfU) << 8 | (a[0xb8] & 0xfU) | (a[0xbb] & 0xfU) << 12 |
-			     (a[0xbc] & 1U) << 16 | (a[0xc4] & 1U) << 20 | (a[0xcc] & 1U) << 24 | (a[0xd4] & 1U) << 28);
-	T33_AF_W(l, 0x180f0, (u32)a[0xbe] << 8 | (u32)a[0xc5] << 16 | a[0xbd] | (u32)a[0xc6] << 24);
-	T33_AF_W(l, 0x180f4, (u32)a[0xce] << 8 | (u32)a[0xd5] << 16 | a[0xcd] | (u32)a[0xd6] << 24);
-	T33_AF_W(l, 0x180f8, (A16(0xc2) & 0x1fff) << 16 | (A16(0xc0) & 0x1fff));
-	T33_AF_W(l, 0x180fc, (A16(0xca) & 0x1fff) << 16 | (A16(0xc8) & 0x1fff));
-	T33_AF_W(l, 0x18100, (A16(0xd2) & 0x1fff) << 16 | (A16(0xd0) & 0x1fff));
-	T33_AF_W(l, 0x18104, (A16(0xda) & 0x1fff) << 16 | (A16(0xd8) & 0x1fff));
-	T33_AF_W(l, 0x18124, (A16(0x5c) & 0x1ff) << 16 | (A16(0x5a) & 0x7ff));
-	T33_AF_W(l, 0x18128, (A16(0x70) & 0x1ff) << 16 | (A16(0x6e) & 0x7ff));
-	T33_AF_W(l, 0x18010, 1);
-#undef SS
-#undef A16
-#undef A32
+	t33_af_par(s, w, h, a);
+	t33_af_regs(a, l);
 	return len;
 }
 
