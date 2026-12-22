@@ -3,7 +3,8 @@
 # T23 subdev_sensor_ops_ioctl 0x2000001 (stock subdev_sensor_ops_release_sensor, tx-isp-t23.ko 8237acb1 0x4ea8-0x4fb4):
 # 1. source guard: the list walk ends at the head (VIN+0xdc), the mutex is released before the "active" error,
 #    an I2C release returns 0, and no `break` falls through into 0x2000002;
-# 2. with T23_OEM_KO + T23_CORE_O (+ unicorn): tools/ko_emu/oracle_t23_release_sensor.py, 2000 random VIN lists.
+# 2. with T23_OEM_KO + T23_CORE_O (+ unicorn): tools/ko_emu/oracle_t23_release_sensor.py, 2000 random VIN lists, and
+#    --ioctl: commands 0x2000003, 0x2000005..0x2000012 and the default sensor-ioctl dispatch (callbacks trapped).
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 root=${1:-$(dirname "$0")/..}; f=$root/driver/t23/tx_isp_t23_core.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [repo root]" >&2; exit 2; }
@@ -33,6 +34,7 @@ fi
 echo "check_t23_release_sensor_1678: source ok"
 if [ -r "${T23_OEM_KO:-}" ] && [ -r "${T23_CORE_O:-}" ] && python3 -c "import unicorn, elftools" 2>/dev/null; then
 	python3 "$root/tools/ko_emu/oracle_t23_release_sensor.py" "$T23_OEM_KO" "$T23_CORE_O" --n "${N:-2000}" || { echo "check_t23_release_sensor_1678: oracle FAIL"; exit 1; }
+	python3 "$root/tools/ko_emu/oracle_t23_release_sensor.py" "$T23_OEM_KO" "$T23_CORE_O" --ioctl --n "${N:-2000}" || { echo "check_t23_release_sensor_1678: oracle --ioctl FAIL"; exit 1; }
 else
 	echo "check_t23_release_sensor_1678: oracle SKIP (T23_OEM_KO / T23_CORE_O / unicorn missing)"
 	[ -z "${T23_ORACLE_STRICT:-}" ] || exit 1
