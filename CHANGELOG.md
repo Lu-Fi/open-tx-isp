@@ -348,6 +348,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.
 
+## 2026-12-22: tools: specgen names static callees reached through a section symbol (openimp #539)
+- gas writes a call to a static function in its own section (-ffunction-sections, the -fkeep-static-functions unit objects) as a relocation against `.text.NAME`; specgen dropped it, so the callee chain, its statics and the vendor pairing were missing (T31 b2 triage: 6 "unmapped 0xb8" and several global-mapping gaps). `relocs()` now maps the section symbol to the function. Guard `tests/specgen_secfn_check.py` (identity mutant dies). T31 rerun of the 20 gap functions: tisp_get_awb_info PROVEN, 3 equal (no mutant site), the rest show the next harness layer (pointer arguments of trapped calls) and one real deviation (#1770).
+
 ## 2026-12-22: T31: core subdev ioctl wired like the vendor (openimp #1763)
 - `core_subdev_core_ops.ioctl` was NULL and the lifted `ispcore_core_ops_ioctl` in tx_isp_tuning.c an unwired stub returning 0. Now the stock 0x6690c logic in tx_isp_core.c: 0x1000000 calls core->init(sd, *arg), 0x1000001 sensor->sync_sensor_attr(sd, arg), then the same on every child in module.submods; -ENOIOCTLCMD becomes 0, other commands 0. Runtime-inert today (stock reaches it via tx_isp_notify from subdev_sensor_ops_set_input; our set_input does not send these events and SYNC_SENSOR_ATTR is handled in tx_isp_notify; the frame-channel subdevs never fall through to it). Block `tests/t31_binoracle/coreio`: oracle-proven, not bit-exact, 100 % vendor branch directions, 10/10 mutants dead.
 
