@@ -91,6 +91,30 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
+## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
+
+- The `tiziano_adr_5x5_param` entry of `tools/ko_emu/oracle_t23_adr_deep.py` compared 1 of 40 states and exited 0:
+  the function walks the height_def x width_def centre block, so real sensor-mode sizes (and random words) ran into
+  the instruction cap (31 states) and the prep init `tiziano_adr_init` on a full mode capped on random tparams (8).
+  The entry now draws small height_def / width_def words (`SIZEW`, as `oracle_t23_ld_fn.py` does) and runs its prep
+  on mode / 32 (`PREPDIV`). `MIN_COMPARED` defaults to half of `--n`, so a blind entry fails. Test tooling only.
+- Proof: 40 states, 40 compared, 0 mismatches, vendor instructions 331/331 (195 s CPU instead of ~50 min). Guard
+  `t23_adr5_oracle_1681_check` needs >= 90 % compared and 331/331; its source and run mutants (SIZEW / PREPDIV /
+  default reverted: blind run exits 1) fail it.
+
+## 2026-12-22: ko_emu without a Python hook per instruction (openimp #1670)
+
+- `tools/ko_emu/ko_emu.py` ran a Python `UC_HOOK_CODE` on every emulated instruction, only to count instructions and
+  to catch stub addresses; one T31 `Tiziano_adr_fpga` oracle case cost seconds and `t31_binoracle_adrfpga` ran > 2 h.
+  The default now counts with one `UC_HOOK_BLOCK` per translated block (exact at stub hits, faults and the cap via the
+  stop PC) and hooks only the stub page and the `stubname` addresses; `t33_binoracle.py` skips counting altogether
+  (`count_insns=False`, it only reads the cap). SHT_REL relocations are applied on a bytearray instead of two Unicorn
+  calls per pyelftools relocation (KoEmu start-up of the T31 ko 1.6 s -> 0.5 s CPU). `KO_EMU_EXACT=1` (or
+  `exact_insns=True`) keeps the old path. Test tooling only, no driver change.
+- Proof: `ko_emu_fast_1670_check` calls random functions of the stock T31 / T23 / T30 modules (returns, stub stops,
+  faults, the instruction cap, NOP stubs on module functions) on both paths: same v0 / v1 / writes / insns / stop,
+  module data and relocated image (on a CPU exception Unicorn loses the PC, there insns may also count the rest of
+  that block); 6/6 fast-path mutants fail it.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
