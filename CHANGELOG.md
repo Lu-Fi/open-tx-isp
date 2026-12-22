@@ -157,11 +157,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `struct miscdevice` fields), `ispcore_pad_event_handle`, `tisp_s_3dns_ratio` (`T21_MDNS_*` bank, id and tparams
   offset names) and the sensor record, statistics areas (`struct t21_tispinfo_view`) and MDNS copies of `tisp_init`
   (its `custom_eff` copies keep their offsets).
-- `t21_isp_vic_cmd_set` (raw snapshot debug write) uses `struct t21_vic_start_view` (`snap_paddr` / `snap_vaddr`
-  at 0x13c / 0x140).
 - Pad naming follows the vendor ko now: `tx_isp_subdev_init` 0xb01c prints "outpads" for the pad type 2 array
   (count at subdev 0xc8, array at 0xcc) and 0xb114 "inpads" for type 1 (0xca / 0xd0). `struct t21_subdev_view` and
-  `enum t21_link_pad_type` had the two names swapped (names only, same offsets and values; openimp #1702); the pad view's
+  `enum t21_link_pad_type` had the two names swapped (names only, same offsets and values); the pad view's
   `enabled` / `reserved_06` bytes are `type` / `links_type`.
 - No behaviour change. Proof: bit-exact per-function compare of the compiled unit against the unchanged tree
   (`check-soc-wt.sh t21`): every function SAME, including the edited ones. `subdev_sensor_ops_ioctl` keeps its
