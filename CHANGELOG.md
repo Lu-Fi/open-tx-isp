@@ -342,6 +342,13 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-23: tests: T41 msca/irsca 1214 oracle runs in the merge gate (openimp #1817)
 - `t41_msca_irsca_1214_check` gave 200/200 false mismatches once a T41 object existed: our `tisp_msca_init` ends with the debug log `t41_note` (strstr/vsnprintf), which the vendor function does not have, so the emulator stopped on our side. The spec marks it `ONOP t41_note` (ours-only log hook, no state, no return value). The check also takes the per-tree object of `tools/oracle_env.sh` (`T41_RECOVERED_O`) when no in-tree `.o` exists, so the gate no longer SKIPs the oracle. Proof: origin/next 31bc0a5f9 plain + noinline object 200 cases 0 mismatches vs stock ko 10534b89; mutants (dropped `tisp_irsca_write_reg`, `0x033c` value) 200/200 mismatches. Harness only, no driver change.
 
+## 2026-12-22: T41 isp-w02 write handler proven against stock, 5-byte `dir` write (openimp #1732, #539)
+- `t41_isp_vic_cmd_set` (snapraw / mode / dir / help of /proc/jz/isp/isp-w02) now has a binary oracle against stock `isp_vic_cmd_set` (tx-isp-t41.ko 0x3904): `tools/ko_emu/oracle_t41_vic_cmd_set_539aa.py`, 800 states, all 609 stock instructions run, 8 input mutants die. Oracle-proven, not bit-exact; host only, not device-tested.
+- One deviation found and fixed (#1732): a 5-byte `dir` write ("dir " + newline) left the snapraw directory unchanged; stock clears it (0x40f4 memset, memcpy of count - 5 = 0). Shorter `dir` writes keep our length test (stock would copy ~4 GB).
+- Readable: the VIC device and sensor attribute are read through `struct t41_vic_snap_dev` / `struct t41_vic_snap_attr` instead of raw offsets. No other behaviour change.
+- Ours and not in stock, unchanged (listed in the oracle header): kfree of the command buffer on error exits, the #1308 MDMA stop, the NULL sensor attribute test, the filp_open error test.
+- Guard `t41_vic_cmd_set_1732_check` (4 source mutants; oracle + 8 mutants with `T41_OEM_KO` + `T41_NOINL_O`).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
