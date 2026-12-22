@@ -32,8 +32,9 @@ if [ -r "$SDK/include/apical-isp/apical.h" ]; then
 	[ "$o" = "11 46 47 48" ] && echo "check_t30_temper: SDK system_tab offsets $o ok" || { echo "check_t30_temper: SDK offsets '$o' != 11 46 47 48"; fail=1; }
 else echo "check_t30_temper: SDK offset part SKIP (no T30 SDK header)"; fi
 f=$d/tx_isp_t30_recovered.c
+# temper attr set / get live in tx_isp_t30_ctrl_blocks.h since openimp #1446
 for c in 't30_temper_s_attr_stab(stab, temper_attr.mode,' 't30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);' '} else if (c->id == 0x08000084) {'; do
-	grep -qF -- "$c" "$f" || { echo "check_t30_temper: missing in driver: $c"; fail=1; }
+	cat "$f" "$d/tx_isp_t30_ctrl_blocks.h" | grep -qF -- "$c" || { echo "check_t30_temper: missing in driver: $c"; fail=1; }
 done
 # #236: disable_all_frame_buffers must read-modify-write 0xa00 itself (vendor ko 0x1b880 `li a0,2560`), never
 # 0x2c0 into 0xa00; the TEMPER_BUF arm keeps the sequence packing bits [3:0] (no forced mode).

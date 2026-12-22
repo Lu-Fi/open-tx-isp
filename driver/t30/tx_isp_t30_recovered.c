@@ -10551,54 +10551,19 @@ static long tx_isp_t30_core_s_ctrl(void *arg, struct v4l2_control *c)
 {
 	struct tx_isp_t30_tuning_open_view *tuning = arg;
 	struct tx_isp_t30_core_tuning_view *core = tx_isp_t30_tuning_core(arg);
-	struct tx_isp_t30_temper_attr temper_attr;
 	long ret;
 
 	if (c->id == 0x08000164) {
 		ret = tx_isp_t30_tuning_set_isp_process(tuning, core,
 				c->value);
 	} else if (c->id == 0x08000083) {
-		/*
-		 * IMAGE_TUNING_CID_TEMPER_ATTR (OEM s_ctrl 0x6b58, inlined
-		 * apical_isp_temper_dns_s_attr): the 8-byte block goes to
-		 * tuning + 0xecc, its mode also to + 0xec0.  A failed copy
-		 * returns -EFAULT (the OEM goes on with the old block, user
-		 * decision 2026-12-14, BEYOND_VENDOR.md).
-		 */
-		BUILD_BUG_ON(sizeof(temper_attr) != 8);
-		BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view,
-				      control) != 0x140);
-		if (copy_from_user(&temper_attr,
-				   (void __user *)(uintptr_t)
-				   c->value,
-				   sizeof(temper_attr))) {
-			ret = -EFAULT;
-		} else {
-			memcpy((u8 *)tuning + 0xecc, &temper_attr,
-			       sizeof(temper_attr));
-			CB_U32(tuning, 0xec0) = temper_attr.mode;
-			if (temper_attr.mode < 0 || temper_attr.mode > 2) {
-				printk("%s:%d: Cant not support this mode!!!\n",
-				       "apical_isp_temper_dns_s_attr", 406);
-				ret = -1;
-			} else {
-				if (temper_attr.mode)
-					cb_temper_regs(core);
-				/* SDK apical_isp_temper_dns_s_attr: system-table items */
-				t30_temper_s_attr_stab(stab, temper_attr.mode,
-						       temper_attr.manual_strength,
-						       tuning->temper_max,
-						       tuning->temper_min);
-				cb_temper_tail(temper_attr.mode);
-				ret = 0;
-			}
-		}
+		ret = cb_temper_attr_set(tuning, c->value);
 	} else if (c->id == 0x08000084) {
 		/*
 		 * IMAGE_TUNING_CID_TEMPER_BUF, OEM s_ctrl 0x6d38: both frame
 		 * addresses, then four read-modify-writes of 0xa00 (DMA
 		 * enables; #236: bits [3:0] stay as the init sequence set
-		 * them).  The OEM does not keep the address (tuning + 0x40b4
+		 * them).  The OEM does not keep the address (the tuning temper_paddr word
 		 * is only cleared at open), so the release frees nothing.
 		 */
 		if (c->value) {
@@ -10648,22 +10613,7 @@ static long tx_isp_t30_core_g_ctrl(void *arg, struct v4l2_control *c)
 			       c->value);
 		ret = 0;
 	} else if (c->id == 0x08000083) {
-		/*
-		 * IMAGE_TUNING_CID_TEMPER_ATTR get (SDK
-		 * apical_isp_temper_dns_g_attr): mode from the temper
-		 * bypass bit and the manual flag, strength = target.
-		 * The lifted g_ctrl switch has no arm for it.
-		 */
-		int tmode;
-		uint8_t tstr;
-
-		/* OEM g_ctrl 0x8cb0: mode and strength land in the tuning block at + 0xecc, which is copied out */
-		t30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);
-		CB_U32(tuning, 0xecc) = tmode;
-		CB_U8(tuning, 0xed0) = tstr;
-		ret = copy_to_user((void __user *)(uintptr_t)
-				   c->value,
-				   (u8 *)tuning + 0xecc, 8) ? -EFAULT : 0;
+		ret = cb_temper_attr_get(tuning, c->value);
 	} else if (c->id == 0x0800002c) {
 		/*
 		 * IMAGE_TUNING_CID_SYSTEM_TAB get (OEM apical_isp_stab_g_attr):

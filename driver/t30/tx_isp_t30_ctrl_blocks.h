@@ -185,6 +185,51 @@ static void cb_temper_tail(u32 mode)
 	cb_field(0x2c0, 0xfffffffe, mode != 0);
 }
 
+/*
+ * IMAGE_TUNING_CID_TEMPER_ATTR set (OEM s_ctrl 0x6b58, inlined
+ * apical_isp_temper_dns_s_attr): the 8-byte block goes to tuning + 0xecc, its
+ * mode also to + 0xec0; temper limits at + 0xec4 / + 0xec8.  A failed copy
+ * returns -EFAULT (the OEM goes on with the old block, user decision
+ * 2026-12-14, BEYOND_VENDOR.md).
+ */
+static long cb_temper_attr_set(void *t, int32_t value)
+{
+	struct tx_isp_t30_temper_attr temper_attr;
+
+	BUILD_BUG_ON(sizeof(temper_attr) != 8);
+	if (copy_from_user(&temper_attr, (void __user *)(uintptr_t)(u32)value,
+			   sizeof(temper_attr)))
+		return -EFAULT;
+	memcpy((u8 *)t + 0xecc, &temper_attr, sizeof(temper_attr));
+	CB_U32(t, 0xec0) = temper_attr.mode;
+	if (temper_attr.mode < 0 || temper_attr.mode > 2) {
+		printk("%s:%d: Cant not support this mode!!!\n",
+		       "apical_isp_temper_dns_s_attr", 406);
+		return -1;
+	}
+	if (temper_attr.mode)
+		cb_temper_regs(CB_CORE(t));
+	/* SDK apical_isp_temper_dns_s_attr: system-table items */
+	t30_temper_s_attr_stab(stab, temper_attr.mode,
+			       temper_attr.manual_strength,
+			       CB_U32(t, 0xec4), CB_U32(t, 0xec8));
+	cb_temper_tail(temper_attr.mode);
+	return 0;
+}
+
+/* get (OEM g_ctrl 0x8cb0): mode and strength land in the tuning block at + 0xecc, which is copied out */
+static long cb_temper_attr_get(void *t, int32_t value)
+{
+	int tmode;
+	uint8_t tstr;
+
+	t30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);
+	CB_U32(t, 0xecc) = tmode;
+	CB_U8(t, 0xed0) = tstr;
+	return copy_to_user((void __user *)(uintptr_t)(u32)value,
+			    (u8 *)t + 0xecc, 8) ? -EFAULT : 0;
+}
+
 static int tx_isp_t30_ctrl_set_arms(void *t, const struct v4l2_control *c)
 {
 	void *core = CB_CORE(t);
