@@ -5,6 +5,9 @@ with 'text not found' only when the nightly oracle reaches that block).  No vend
 usage: mutation_audit.py [--check]"""
 import glob, os, re, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mutsplit  # noqa: E402
+
 H = os.path.dirname(os.path.abspath(__file__)); DRV = os.path.join(H, '..', '..', 'driver', 't32')
 bad = 0; n = 0
 
@@ -14,7 +17,11 @@ def entries():
         m = re.search(r"^MUTATIONS='(.*?)'", open(c).read(), re.S | re.M)
         if m:
             for i, l in enumerate([x for x in m.group(1).split('\n') if x.strip()], 1):
-                f, a, _ = l.split('|', 2); yield os.path.basename(c), i, f, a
+                try:
+                    f, a, _ = mutsplit.split(l)
+                except ValueError as e:
+                    f, a = None, str(e)
+                yield os.path.basename(c), i, f, a
     for c in sorted(glob.glob(os.path.join(H, '*.sh'))):
         m = re.search(r"<<'M'\n(.*?)\nM\n", open(c).read(), re.S)
         if not m:
@@ -26,8 +33,21 @@ def entries():
             yield os.path.basename(c), i, p[0], p[1].replace('\\n', '\n')
 
 
+# the splitter itself (openimp #1790): a '|' in the C text needs ' ==> ', two separators are refused
+assert mutsplit.split('a.h|x << 1|x << 2') == ('a.h', 'x << 1', 'x << 2')
+assert mutsplit.split('a.h|x1 << 16 | x0 ==> x1 << 15 | x0') == ('a.h', 'x1 << 16 | x0', 'x1 << 15 | x0')
+for amb in ('a.h|(a && b)|(a || b)', 'a.h|x | y|x | z', 'a.h|a ==> b ==> c', 'a|b|c'):
+    try:
+        mutsplit.split(amb)
+    except ValueError:
+        continue
+    print('t33 mutation_audit: splitter accepted the ambiguous line %r' % amb); sys.exit(1)
+
 for blk, i, f, a in entries():
-    n += 1; p = os.path.join(DRV, f)
+    n += 1
+    if f is None:
+        print('%s mutation %d: %s' % (blk, i, a)); bad += 1; continue
+    p = os.path.join(DRV, f)
     if not os.path.exists(p):
         print('%s mutation %d: header %s missing' % (blk, i, f)); bad += 1; continue
     t = open(p).read(); k = t.find(a)
