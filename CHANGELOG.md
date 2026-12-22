@@ -4,7 +4,7 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-22: T32 MDNS / YSP / DMSC register words readable (openimp #539)
+## 2026-12-22: T32 MDNS / YSP / DMSC / DPC register words readable (openimp #539)
 
 - `t32_mdns_regs` (`driver/t32/tx_isp_t32_mdns.h`, vendor `tisp_mdns_reg_cfg` 0x60b58) was 1440 machine-lifted lines.
   It is now a field table (`t32_mdns_fields`: 540 words, 1648 bit fields of the IQ section and the value block, in the
@@ -16,6 +16,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   disabled stages as a list (`t32_dmsc_ref_off`), `t32_dmsc_ref_fields` (133 words, 356 fields incl. constants) and
   four computed words. Oracle `t32_binoracle_dmscref` (block `t32-dmscref`): 600 states, 0 mismatches in 137 calls and
   both blocks, 22 of 22 vendor branch directions, 10 of 10 mutants.
+- `t32_dpc_long` / `t32_dpc_short` / `t32_dpc_other` (`tx_isp_t32_dpc.h`, vendor `tisp_dpc_write_reg_long` 0x9eee0 /
+  `_short` 0x9f5bc / `_other` 0x9fa44, 413 lines): one `t32_dpc_exposure` for both exposures (`t32_dpc_limits`,
+  `t32_dpc_mode_word`) and four field tables. Oracle `t32_binoracle_dpcreg` (block `t32-dpcreg`): 600 states per
+  function, 0 mismatches in the `tisp_reg_write` / `system_reg_write` calls, every vendor branch direction except the
+  "no value block" return, 10 of 10 mutants.
 - The table reader is shared: `struct t32_tp_field`, `t32_tp_put_fields` in `tx_isp_t32_tp.h`.
 - No behaviour change, not bit-exact. Proof: new binary oracles `t32_binoracle_mdnsregs` / `t32_binoracle_yspref`
   (tests/t33_binoracle blocks `t32-mdnsregs`, `t32-yspref`) against the vendor `tx-isp-t32.ko` instructions: 600 states
