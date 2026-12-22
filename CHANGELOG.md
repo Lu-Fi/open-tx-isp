@@ -264,6 +264,28 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   became ambiguous (NOVENDOR) against a stronger norm claim. Table regenerated.
 - Guard: `tests/t3x_alias_1453_check.py` part 1b (rule samples incl. near misses, own-SoC claim) and new frozen rows;
   five rule mutants fail it. Tooling only, no driver change.
+## 2026-12-22: T23 de-lift, three AE OEM-layer functions readable (openimp #539)
+
+- `driver/t23/tx_isp_t23_ae_oem.inc`: `LA_tiziano_ae_init_exp_th`, `LA_tisp_ae0_ctrls_update` and
+  `LA_tisp_ae0_get_hist` are rewritten from the machine lift (582 lines) into readable C (145 lines): the sixteen
+  exposure limit words with names, the user / sensor limit choice as two small helpers, the histogram take-over with
+  its five zone sums. No behaviour change intended. Not device-tested (host / emulator proof only).
+- Proof, oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t23_la_fn.py` (Unicorn: vendor instructions vs our
+  MIPS object, every AE object of the driver's address table random, heap buffers, per-function state rules). Old lift
+  vs stock `tx-isp-t23.ko`: 300 states per function, 0 mismatches, every vendor instruction run (no defect found).
+  Object of this tree: 150 states with stand-in callees + 100 with the real callees per function, 0 mismatches,
+  vendor instructions run 166/166, 123/123, 206/206. Host guard `tests/t23_la_fn_check.sh`
+  (`make -C tests t23_la_fn_check`): 3 x 300 states against frozen vendor results, 28/28 mutants killed.
+  Pinned layout + normalised relocations: only these three functions and one caller differ (next point).
+- Return values: the stock `tiziano_ae_init_exp_th` and `tisp_ae0_get_hist` are `void`; the lift returned an address in
+  `v0` and (`init_exp_th`, `ctrls_update`) a stock `v1` in the high half; the rewrites return 0, each site has a
+  comment. All consumers were followed (list in the #539 comment): unused. `LA_ae0_interrupt_hist` passes the
+  high half of `get_hist` on; it was 0 in the lift too, GCC now knows it and drops one `move` there.
+- In the normal build five untouched functions got 3 to 6 more instructions (`LA_ae0_tune2`, `regtrace_t23_tuning_cid`,
+  `regtrace_tx_isp_ioctl`, `t23_aelift_g_ev_attr`, `t23_algo_ae_open`): one or two more address loads each, because
+  GCC ordered the `.bss` objects differently and an object left the 16-bit reach of its section anchor. No object
+  changed size; they are identical in the pinned build.
+
 ## 2026-12-22: T23 de-lift, the two ADR / defog weight-LUT builders readable (openimp #539)
 
 - `driver/t23/tx_isp_t23_adr_oem.inc`: `LD_tiziano_adr_5x5_param` and `LD_defog_3x3_5x5_params_init` are rewritten
