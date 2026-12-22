@@ -112,6 +112,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   builds the oracle object. T21, T30, T40: the vendor modules have no GPIO ioctl and no frame-done GPIO step (no
   `gpio_info` / `set_gpio` symbols or strings, `private_gpio_direction_output` only exported), nothing to do.
 
+## 2026-12-22: T41 vic activate / sync_sensor_attr error exits like stock (openimp #1757, #539)
+- `tx_isp_vic_activate_subdev` returned 0 when the subdev had no VIC device behind it; stock (0x2cb4) returns -EINVAL.
+  `vic_sensor_ops_sync_sensor_attr` and `csi_sensor_ops_sync_sensor_attr` now print the stock
+  `[%s %d] The parameter is invalid!` (level 2; 0x2e90 line 1361, 0x7548 line 396) on their -EINVAL exits for an
+  invalid subdev / device. Our extra guards (info pointer, sensor id above 2) are unchanged.
+- Proof: `tools/ko_emu/oracle_t41_small_539ae.py` against stock tx-isp-t41.ko (a7149dfe): 600 states, old code 130
+  mismatches, now 0, all 134 stock instructions run, 6 mutants die; guard `t41_small_ops_1757_check`
+  (3 source mutants). Error paths only (never taken on a probed device); host-proven, device proof owed (.34).
+
 ## 2026-12-22: T41 tisp_msca_set_mirr_flip / tisp_s_hv_flip: named flip bytes (openimp #539)
 - The six flip bytes of a scaler context (`T41_MSCALER_HV_B2..B7`, context size `T41_MSCALER_CH_BYTES`) and their bit
   positions in the MSCA flip word 0xf002c (`T41_MSCA_FLIP_POS_*`) are named; the 18 raw `settings[0x4d5] << 29` terms
