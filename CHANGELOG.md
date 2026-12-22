@@ -718,7 +718,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - `fix_point_div_32` (0xc390) is readable too (the Q-format divide used by AE, AWB and anti-flicker; 52 lines become
   20, still out of line and O2). Oracle: quotient and the shifted-out high word against the vendor code.
 
-## 2026-12-22: T41 PM and day/night functions readable and vendor-equal (openimp #1671, #1675, #539)
+## 2026-12-22: T41 PM, day/night, sensor release and debug-qbuf functions readable and vendor-equal (openimp #1671, #1675, #1682, #1683, #539)
+
+- `subdev_sensor_ops_release_all_sensor` and `ispcore_frame_channel1_debug_qbuf` (driver/t41) are readable C now.
+  #1682: the lifter turned the stock common exit `jr ra` (v0 = -22 in the branch delay slot) into `return 0`, so a NULL
+  subdev returned 0 (same root cause as #1472; also fixed above for ispcore_resume/suspend_module; T41
+  tx_isp_vin_suspend_module / tisp_params_copy and T40 / T30 candidates are listed in #1682). #1683: the channel-1
+  debug op got a pointer to one word, stock passes the record {Y, UV = Y + aligned w*h, channel+24} (a7149dfe
+  0x6f724..0x6f740); the 1308 message prints the buffer pointer like stock. Our NULL-op skip stays. Proof:
+  `tools/ko_emu/oracle_t41_misc_1682.py` (2000 cases, 209/209 stock instructions, 0 mismatches; old lift 79/400; 4/4 object mutants killed),
+  oracle-proven, not bit-exact. Guard `tests/check_t41_misc_1682.sh --mutate` (`t41_misc_1682_check`). Host-only.
 
 - `tisp_day_or_night_event` (driver/t41) is readable C now and fixes #1675: the lift declared the register base
   `uintptr_t *s2 = 983040`, so the fixed CSC-CR branch (tuning bank bytes 34 and 35 both set) wrote 0 to 0xf23b0 and 1
