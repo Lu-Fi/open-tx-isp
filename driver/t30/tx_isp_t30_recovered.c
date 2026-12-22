@@ -6179,18 +6179,29 @@ struct tx_isp_t30_ncu_device {
  * frame-buffer fifos, counters and the subdevice register base.  The pads keep
  * the OEM ABI; only the fields used by the restart/teardown paths are named.
  */
+/* One LDC parameter table entry (OEM 1104 bytes): resolution and register words, then two 256-entry LUTs. */
+struct tx_isp_t30_ldc_param {
+	union {
+		struct {
+			u32 width;
+			u32 height;
+		};
+		u32 cfg[20];	/* by word index: STREAM_ON programs LDC registers 0x0c..0x24 from cfg[4..19] */
+	};
+	s16 lut[2][256];	/* LDC registers 0x100..0x4fc and 0x500..0x8fc */
+};
+
 struct tx_isp_t30_ldc_device {
 	struct tx_isp_t30_subdev sd;
 	struct tx_isp_t30_video_in vin;
-	u8 before_uv_offset[0x170 - sizeof(struct tx_isp_t30_subdev) -
-			     sizeof(struct tx_isp_t30_video_in)];
+	struct tx_isp_t30_frame_image_format fmt;
 	u32 uv_offset;
-	u8 before_state[0x178 - 0x174];
+	const struct tx_isp_t30_ldc_param *param;	/* entry chosen by SET_FORMAT */
 	int state;
 	struct completion stop_comp;
 	int frame_state;
 	void *pdata;
-	u8 before_inbufs[0x1b8 - 0x190];
+	u32 regs_shadow[10];	/* registers 0x00, 0x08..0x24 and the width after STREAM_ON */
 	struct tx_isp_t30_frame_buffer *inbufs;
 	u32 buf_addr;
 	int num_inbufs;
@@ -6766,7 +6777,7 @@ int ldc_slake_module(void *arg1);
 int32_t ldc_activate_module(void *arg1);
 int32_t *ldc_restart_module(struct tx_isp_t30_ldc_device *ldc);
 int32_t ldc_core_interrupt_service_routine(struct tx_isp_t30_subdev *sd);
-int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3);
+int32_t ldc_pad_event_handle(struct tx_isp_t30_subdev_pad *pad, int32_t event, void *data);
 int32_t mscaler_core_ops_ioctl(void *subdev, unsigned int event, void *data);
 int32_t mscaler_link_setup(void);
 int mscaler_video_s_stream(void *arg1, int enable);
@@ -18258,299 +18269,279 @@ int32_t ldc_core_interrupt_service_routine(struct tx_isp_t30_subdev *sd)
 	return IRQ_HANDLED;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000014a08 origin=model_output original=ldc_pad_event_handle */
-int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3)
+/*
+ * OEM ldc_pad_event_handle STREAM_ON (ko 0x14c6c..0x151bc): link check, a DDR source gets the m1 buffers
+ * queued and the bank count (#365), then the table entry chosen by SET_FORMAT is programmed, the
+ * registers are mirrored to ldc->regs_shadow and the source is started.
+ */
+static int ldc_pad_stream_on(struct tx_isp_t30_subdev_pad *pad)
 {
-    int *i = 0;
-    uint8_t type = *(uint8_t *)((char *)arg1 + 5);
+	struct tx_isp_t30_ldc_device *ldc = pad->priv;
+	const struct tx_isp_t30_ldc_param *param = ldc->param;
+	struct tx_isp_t30_subdev_pad *inpad;
+	void __iomem *regs;
+	unsigned long flags;
+	u32 width, buf = 0;
+	int i, ret;
 
-    if (type == 0 || (uint32_t)(arg2 - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 7)
-        return 0;
+	if (!param || IS_ERR(param)) {
+		isp_printf(2, "Please set fmt firstly!\n");
+		return -EINVAL;
+	}
+	inpad = ldc->sd.inpads;
+	private_mutex_lock(&ldc->mlock);
+	if (inpad->state != TX_ISP_ABI_PADSTATE_LINKED || pad->state != inpad->state) {
+		isp_printf(2, "Please setup link firstly!\n");
+		private_mutex_unlock(&ldc->mlock);
+		return -1;
+	}
+	regs = ldc->sd.base;
+	writel(pad->type, regs + 0x00);	/* = 2 */
+	if (pad->link.flag & 0x20) {
+		isp_printf(2, "The link must be DDR!\n");
+		private_mutex_unlock(&ldc->mlock);
+		return -EINVAL;
+	}
+	width = ldc->fmt.pix.width;
+	writel(width, regs + 0x3c);
+	writel(width, regs + 0x40);
+	writel(width, regs + 0x44);
+	writel(width, regs + 0x48);
 
-    switch (arg2) {
-    case TX_ISP_FRAME_EVENT_GET_FORMAT: {
-        if (arg3 == 0)
-            return 0;
-        int32_t *dev = *(int32_t **)((char *)arg1 + 0x20);
-        if (dev == 0)
-            return 0;
-        memcpy(arg3, (char *)dev + 0x124, 0x4c);
-        return 0;
-    }
-    case TX_ISP_FRAME_EVENT_SET_FORMAT: {
-        if (arg1 == 0 || (uint32_t)arg1 >= 0xfffff001)
-            return -1;
-        if (type != 2)
-            return 0;
-        int32_t fmt = arg3[3];
-        int32_t *dev = *(int32_t **)((char *)arg1 + 0x20);
-        if (fmt != 0x3231564e && fmt != 0x3132564e) {
-            /* #1129: stock 0x14b04..0x14b34: name of pad->sd (sd + 8), then the four fourcc bytes (signed lb) */
-            ({ __asm__ volatile("" : : "r"("%s can't support the fmt(%c%c%c%c)\n"), "r"(*(int32_t **)((char *)arg1 + 0x20))); isp_printf(2, t30_pf_ldc_fmt, *(char **)(*(char **)arg1 + 8),
-                       ((int8_t *)arg3)[12], ((int8_t *)arg3)[13], ((int8_t *)arg3)[14], ((int8_t *)arg3)[15]); });
-            return -22;
-        }
-        int32_t *params = ldc_user_params ? ldc_user_params : (int32_t *)&ldc_default_params;
-        *(int32_t *)((char *)dev + 0x174) = 0;
-        int32_t idx = 0;
-        int32_t *found = 0;
-        while (idx < ldc_params_nums) {
-            if (arg3[1] == params[0] && arg3[2] == params[1]) {
-                found = params;
-                *(int32_t *)((char *)dev + 0x174) = (int32_t)params;
-                break;
-            }
-            idx++;
-            /* #365: OEM addiu v0,v0,1104: one entry is 0x450 bytes (was 0x45, only 1280x720 matched) */
-            params = (int32_t *)((char *)params + 0x450);
-        }
-        if (found == 0 || (uint32_t)found >= 0xfffff001) {
-            /* #1129: stock 0x14b9c..0x14bd0: name of pad->sd (sd + 8), width, height */
-            ({ __asm__ volatile("" : : "r"("The module of %s couldn't support the resolution(%d*%d)\n"), "r"(*(int32_t **)((char *)arg1 + 0x20))); isp_printf(2, t30_pf_ldc_res, *(char **)(*(char **)arg1 + 8), arg3[1], arg3[2]); });
-            return -22;
-        }
-        int32_t max_w = *(int32_t *)((char *)dev + 0x114);
-        int32_t max_h = *(int32_t *)((char *)dev + 0x118);
-        if ((uint32_t)max_w < (uint32_t)arg3[1] || (uint32_t)max_h < (uint32_t)arg3[2]) {
-            isp_printf(2, "The resolution is invalid, set(%d*%d), sensor(%d*%d)\n",
-                       arg3[1], arg3[2], max_w, max_h);
-            return -22;
-        }
-        /* #365: OEM 0x14af4/0x14c34: the subdev's (pad->sd) sink pad at 0xd0, not pad + 0xd0 */
-        int32_t r = tx_isp_send_event_to_remote(*(void **)(*(char **)arg1 + 0xd0), TX_ISP_FRAME_EVENT_SET_FORMAT, arg3);
-        if (r != 0 && r != -515)
-            return r;
-        memcpy((char *)dev + 0x124, arg3, 0x4c);
-        *(int32_t *)((uintptr_t)dev + 0x170) = arg3[1] * arg3[2];
-        return 0;
-    }
-    case TX_ISP_FRAME_EVENT_STREAM_ON: {
-        if (type != 2)
-            return 0;
-        int32_t *dev = *(int32_t **)((char *)arg1 + 0x20);
-        void (*fmt)(int32_t) = *(void (**)(int32_t))((char *)dev + 0x174);
-        if (fmt == 0 || (uint32_t)fmt >= 0xfffff001) {
-            isp_printf(2, "Please set fmt firstly!\n", arg3);
-            return -22;
-        }
-        void *remote = *(void **)((char *)dev + 0xd0);
-        private_mutex_lock((struct mutex *)((char *)dev + 0x1dc));
-        uint8_t rstate = *(uint8_t *)((char *)remote + 7);
-        if (rstate != 3 || *(uint8_t *)((char *)arg1 + 7) != rstate) {
-            isp_printf(2, "Please setup link firstly!\n", 0);
-            private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-            return -1;
-        }
-        int32_t *reg = *(int32_t **)((char *)dev + 0xb8);
-        writel(type, (void __iomem *)reg);
-        if (*(int32_t *)((char *)arg1 + 0x14) & 0x20) {
-            isp_printf(2, "The link must be DDR!\n", 0);
-            private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-            return -22;
-        }
-        int32_t base = *(int32_t *)((char *)dev + 0x128);
-        writel(base, (void __iomem *)((char *)reg + 0x3c));
-        writel(base, (void __iomem *)((char *)reg + 0x40));
-        writel(base, (void __iomem *)((char *)reg + 0x44));
-        writel(base, (void __iomem *)((char *)reg + 0x48));
-        int32_t ddr_flag = *(int32_t *)((uintptr_t)remote + 0x14) & 0x10;
-        int32_t buf = 0;
-        /*
-         * #365: a DDR source (OEM 0x14da0..0x14f1c) first gets the m1 buffers
-         * queued and the bank count, then the job is programmed like the
-         * direct one (the translation returned before programming, queued
-         * NULL entries and never sent SET_BANKS).
-         */
-        if (ddr_flag != 0) {
-            int32_t buf_count = *(int32_t *)((char *)dev + 0x1c0);
-            int32_t buf_size = *(int32_t *)((char *)dev + 0x13c);
-            int32_t j;
-            int32_t r = 0;
+	if (inpad->link.flag & 0x10) {	/* DDR source (OEM 0x14da0..0x14f1c) */
+		u32 size = ldc->fmt.pix.sizeimage;
 
-            if (buf_count == 0) {
-                isp_printf(2, "Please config isp_m1_bufs when insmod driver!\n", 0);
-                private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-                return 0;
-            }
-            buf = isp_malloc_buffer(buf_count * buf_size);
-            if (buf == 0) {
-                isp_printf(2, "ispmem isn't enough!\n", 0);
-                private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-                return 0;
-            }
-            for (j = 0; j < *(int32_t *)((char *)dev + 0x1c0); j++) {
-                uint32_t *entry = (uint32_t *)(*(uintptr_t *)((char *)dev + 0x1b8) + ((uintptr_t)j << 4));
+		if (!ldc->num_inbufs) {
+			isp_printf(2, "Please config isp_m1_bufs when insmod driver!\n");
+			private_mutex_unlock(&ldc->mlock);
+			return 0;
+		}
+		buf = isp_malloc_buffer(ldc->num_inbufs * size);
+		if (!buf) {
+			isp_printf(2, "ispmem isn't enough!\n");
+			private_mutex_unlock(&ldc->mlock);
+			return 0;
+		}
+		ret = 0;
+		for (i = 0; i < ldc->num_inbufs; i++) {
+			struct tx_isp_t30_frame_buffer *fb = &ldc->inbufs[i];
 
-                entry[0] = (uint32_t)(uintptr_t)entry;
-                entry[1] = (uint32_t)(uintptr_t)entry;
-                entry[2] = (uint32_t)(j * buf_size + buf);
-                r = tx_isp_send_event_to_remote(remote, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, entry);
-                if (r != 0 && r != -515)
-                    break;
-                r = 0;
-            }
-            if (r == 0) {
-                r = tx_isp_send_event_to_remote(remote, TX_ISP_T30_FRAME_EVENT_SET_BANKS, (char *)dev + 0x1c0);
-                if (r != 0 && r != -515)
-                    isp_printf(2, "streamon: driver refused to start streaming\n", 0);
-                else
-                    r = 0;
-            }
-            if (r != 0) {
-                if (*(int32_t *)((char *)dev + 0x1c0) != 0) {
-                    tx_isp_send_event_to_remote(remote, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, 0);
-                    isp_free_buffer(buf);
-                }
-                private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-                return r;
-            }
-            *(int32_t *)((char *)dev + 0x1bc) = buf;
-        }
-        {
-        int32_t *f = fmt;
-        *(int32_t *)((uintptr_t)reg + 0xc) = (*(int32_t *)((uintptr_t)f + 0x14) << 16) | *(int32_t *)((uintptr_t)f + 0x10);
-        *(int32_t *)((uintptr_t)reg + 0x10) = (*(int32_t *)((uintptr_t)f + 0x1c) << 16) | *(int32_t *)((uintptr_t)f + 0x18);
-        *(int32_t *)((char *)reg + 0x14) = *(int32_t *)((char *)f + 0x4c);
-        *(int32_t *)((uintptr_t)reg + 0x18) = (*(int32_t *)((uintptr_t)f + 0x30) << 8) | (*(int32_t *)((uintptr_t)f + 0x34) << 16) | *(int32_t *)((uintptr_t)f + 0x2c) | (*(int32_t *)((uintptr_t)f + 0x38) << 24);
-        *(int32_t *)((uintptr_t)reg + 0x1c) = (*(int32_t *)((uintptr_t)f + 0x24) << 16) | *(int32_t *)((uintptr_t)f + 0x20);
-        *(int32_t *)((char *)reg + 0x20) = *(int32_t *)((char *)f + 0x28);
-        *(int32_t *)((uintptr_t)reg + 0x24) = (*(int32_t *)((uintptr_t)f + 0x40) << 8) | (*(int32_t *)((uintptr_t)f + 0x3c) << 16) | *(int32_t *)((uintptr_t)f + 0x44);
-        int16_t *src = (int16_t *)((char *)f + 0x50);
-        int32_t *i;
-        for (i = 0x100; (uintptr_t)i != 0x500; i = (uintptr_t)i + 4) {
-            *(int32_t *)((uintptr_t)reg + (uintptr_t)i) = *(int16_t *)(uintptr_t)src;
-            src++;
-        }
-        int16_t *src2 = (int16_t *)((char *)f + 0x250);
-        do {
-            *(int32_t *)((uintptr_t)reg + (uintptr_t)i) = *(int16_t *)(uintptr_t)src2;
-            src2++;
-            i = (void *)(uintptr_t)((uintptr_t)i + (4));
-        } while (i != 0x900);
-        *(int32_t *)((uintptr_t)reg + 8) = (*(int32_t *)((uintptr_t)dev + 0x12c) << 16) | *(int32_t *)((uintptr_t)dev + 0x128);
-        *reg = 0x38;
-        *(int32_t *)((char *)dev + 0x190) = *reg;
-        *(int32_t *)((char *)dev + 0x194) = *(int32_t *)((char *)reg + 8);
-        *(int32_t *)((char *)dev + 0x198) = *(int32_t *)((char *)reg + 0xc);
-        *(int32_t *)((char *)dev + 0x19c) = *(int32_t *)((char *)reg + 0x10);
-        *(int32_t *)((char *)dev + 0x1a0) = *(int32_t *)((char *)reg + 0x14);
-        *(int32_t *)((char *)dev + 0x1a4) = *(int32_t *)((char *)reg + 0x18);
-        *(int32_t *)((char *)dev + 0x1a8) = *(int32_t *)((char *)reg + 0x1c);
-        *(int32_t *)((char *)dev + 0x1ac) = *(int32_t *)((char *)reg + 0x20);
-        *(int32_t *)((char *)dev + 0x1b0) = *(int32_t *)((char *)reg + 0x24);
-        *(int32_t *)((char *)dev + 0x1b4) = *(int32_t *)((char *)dev + 0x128);
-        if (*(int32_t *)((char *)dev + 0x80) != 0)
-            /* #365: OEM lw v0,132(s0); jalr v0 (one load; the second one jumped into the code) */
-            ((void (*)(void *))(uintptr_t)*(uint32_t *)((char *)dev + 0x84))((void *)((char *)dev + 0x80));
-        unsigned long flags = arch_local_irq_save();
-        T30_GP_PREEMPT() += 1;	/* OEM 0x150c8 lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
-        *(uint8_t *)((char *)remote + 7) = 4;
-        *(uint8_t *)((char *)arg1 + 7) = 4;
-        *(int32_t *)((char *)dev + 0x178) = 4;
-        memset((char *)dev + 0x1e8, 0, 0x14);
-        *(int32_t *)((char *)dev + 0x1d8) = 0;
-        *(int32_t *)((char *)dev + 0x1cc) = 0;
-        private_spin_unlock_irqrestore((spinlock_t *)((char *)dev + 0x1dc), flags);
-        int32_t r = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(remote), (uintptr_t)(TX_ISP_FRAME_EVENT_STREAM_ON), (uintptr_t)(0));
-        if (r == 0 || r == -515) {
-            private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-            return 0;
-        }
-        if (*(int32_t *)((char *)dev + 0x80) != 0)
-            ((void (*)(void *))(uintptr_t)*(uint32_t *)((char *)dev + 0x88))((void *)((char *)dev + 0x80));
-        if (*(int32_t *)((char *)dev + 0x1c0) != 0) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(remote), (uintptr_t)(TX_ISP_T30_FRAME_EVENT_FREE_BUFFER), (uintptr_t)(0));
-            isp_free_buffer(buf);
-        }
-        private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-        return r;
-        }
-    }
-    case TX_ISP_FRAME_EVENT_STREAM_OFF:
-        return ldc_frame_channel_streamoff(arg1);
-    /*
-     * #365: QUEUE_BUFFER, BUFFER_DONE and FREE_BUFFER as the OEM (0x152dc,
-     * 0x151c0, 0x15380). The translation took the fifo heads as an int32_t *
-     * plus 0x1d0/0x1c4 (four times the byte offset) and walked the entry
-     * array through a NULL pointer.
-     */
-    case TX_ISP_FRAME_EVENT_QUEUE_BUFFER:
-    case TX_ISP_FRAME_EVENT_BUFFER_DONE: {
-        char *dev;
-        unsigned long flags;
-        uint32_t *node = (uint32_t *)arg3;
+			INIT_LIST_HEAD(&fb->entry);
+			fb->addr = i * size + buf;
+			ret = tx_isp_send_event_to_remote(inpad, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, fb);
+			if (ret && ret != -ENOIOCTLCMD)
+				break;
+			ret = 0;
+		}
+		if (!ret) {
+			ret = tx_isp_send_event_to_remote(inpad, TX_ISP_T30_FRAME_EVENT_SET_BANKS, &ldc->num_inbufs);
+			if (ret && ret != -ENOIOCTLCMD)
+				isp_printf(2, "streamon: driver refused to start streaming\n");
+			else
+				ret = 0;
+		}
+		if (ret) {
+			if (ldc->num_inbufs) {
+				tx_isp_send_event_to_remote(inpad, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, NULL);
+				isp_free_buffer(buf);
+			}
+			private_mutex_unlock(&ldc->mlock);
+			return ret;
+		}
+		ldc->buf_addr = buf;
+	}
 
-        if (*(int32_t *)((char *)arg1 + 0x14) & 0x20)
-            return 0;
-        dev = *(char **)((char *)arg1 + 0x20);
-        flags = arch_local_irq_save();
-        T30_GP_PREEMPT() += 1;	/* OEM 0x151e4 (BUFFER_DONE) / 0x15300 (QUEUE_BUFFER) 20(gp)++ (#365, review M2) */
-        if (node != 0 && dev != 0) {
-            uint32_t *head;
+	writel(param->cfg[5] << 16 | param->cfg[4], regs + 0x0c);
+	writel(param->cfg[7] << 16 | param->cfg[6], regs + 0x10);
+	writel(param->cfg[19], regs + 0x14);
+	writel(param->cfg[12] << 8 | param->cfg[13] << 16 | param->cfg[11] | param->cfg[14] << 24, regs + 0x18);
+	writel(param->cfg[9] << 16 | param->cfg[8], regs + 0x1c);
+	writel(param->cfg[10], regs + 0x20);
+	writel(param->cfg[16] << 8 | param->cfg[15] << 16 | param->cfg[17], regs + 0x24);
+	for (i = 0; i < 256; i++)
+		writel(param->lut[0][i], regs + 0x100 + 4 * i);	/* sign-extended */
+	for (i = 0; i < 256; i++)
+		writel(param->lut[1][i], regs + 0x500 + 4 * i);
+	writel(ldc->fmt.pix.height << 16 | ldc->fmt.pix.width, regs + 0x08);
+	writel(0x38, regs + 0x00);
 
-            if (arg2 == TX_ISP_FRAME_EVENT_QUEUE_BUFFER) {
-                head = (uint32_t *)(dev + 0x1d0);       /* out fifo */
-            } else {
-                uint32_t target = node[2];
-                int32_t n;
+	ldc->regs_shadow[0] = readl(regs + 0x00);
+	ldc->regs_shadow[1] = readl(regs + 0x08);
+	ldc->regs_shadow[2] = readl(regs + 0x0c);
+	ldc->regs_shadow[3] = readl(regs + 0x10);
+	ldc->regs_shadow[4] = readl(regs + 0x14);
+	ldc->regs_shadow[5] = readl(regs + 0x18);
+	ldc->regs_shadow[6] = readl(regs + 0x1c);
+	ldc->regs_shadow[7] = readl(regs + 0x20);
+	ldc->regs_shadow[8] = readl(regs + 0x24);
+	ldc->regs_shadow[9] = ldc->fmt.pix.width;
 
-                head = (uint32_t *)(dev + 0x1c4);       /* in fifo */
-                node = 0;
-                for (n = 0; n < *(int32_t *)(dev + 0x1c0); n++) {
-                    uint32_t *e = (uint32_t *)(*(uintptr_t *)(dev + 0x1b8) + ((uintptr_t)n << 4));
+	if (ldc->sd.irqdev.irq)
+		ldc->sd.irqdev.enable_irq(&ldc->sd.irqdev);	/* #365: one load of the hook */
+	flags = arch_local_irq_save();
+	T30_GP_PREEMPT() += 1;	/* OEM 0x150c8 lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
+	inpad->state = TX_ISP_ABI_PADSTATE_STREAM;
+	pad->state = TX_ISP_ABI_PADSTATE_STREAM;
+	ldc->state = 4;
+	memset(&ldc->start_cnt_lo, 0, 0x14);	/* start / done / reset counters */
+	ldc->cur_outbuf = NULL;
+	ldc->cur_inbuf = NULL;
+	private_spin_unlock_irqrestore(&ldc->slock, flags);
 
-                    if (e[2] == target) {
-                        node = e;
-                        break;
-                    }
-                }
-                if (node == 0)
-                    isp_printf(2, "Can't find the addr(0x%08x) in bufs\n", target);
-            }
-            if (node != 0) {
-                uint32_t *prev = (uint32_t *)(uintptr_t)head[1];
+	ret = tx_isp_send_event_to_remote(inpad, TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
+	if (!ret || ret == -ENOIOCTLCMD) {
+		private_mutex_unlock(&ldc->mlock);
+		return 0;
+	}
+	if (ldc->sd.irqdev.irq)
+		ldc->sd.irqdev.disable_irq(&ldc->sd.irqdev);
+	if (ldc->num_inbufs) {
+		tx_isp_send_event_to_remote(inpad, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, NULL);
+		isp_free_buffer(buf);
+	}
+	private_mutex_unlock(&ldc->mlock);
+	return ret;
+}
 
-                head[1] = (uint32_t)(uintptr_t)node;
-                node[0] = (uint32_t)(uintptr_t)head;
-                node[1] = (uint32_t)(uintptr_t)prev;
-                prev[0] = (uint32_t)(uintptr_t)node;
-            }
-        }
-        if (dev != 0 && *(int32_t *)(dev + 0x178) == 4 &&
-            (readl((void __iomem *)(*(int32_t **)(dev + 0xb8) + 1)) & 6) != 2 &&
-            *(int32_t *)(dev + 0x188) == 0)
-            ldc_restart_module(dev);
-        arch_local_irq_restore(flags);
-        T30_GP_PREEMPT() -= 1;	/* OEM 0x152ac 20(gp)--, 0x152b8 8(gp) & TIF_NEED_RESCHED -> preempt_schedule (#365, review M2) */
-        if (T30_GP_FLAGS() & 4)
-            preempt_schedule();
-        return 0;
-    }
-    case TX_ISP_T30_FRAME_EVENT_FREE_BUFFER: {
-        char *dev = *(char **)((char *)arg1 + 0x20);
+/*
+ * OEM ldc_pad_event_handle (ko 0x14a08): frame events on the LDC pads.  GET/SET_FORMAT pick the
+ * parameter table entry of the resolution (user file or built-in), STREAM_ON programs it, the buffer
+ * events move frame buffers to the out / in fifo (QUEUE_BUFFER, BUFFER_DONE, OEM 0x152dc / 0x151c0)
+ * and restart a stalled module, FREE_BUFFER (0x15380) empties the out fifo.
+ */
+int32_t ldc_pad_event_handle(struct tx_isp_t30_subdev_pad *pad, int32_t event, void *data)
+{
+	struct tx_isp_t30_frame_image_format *fmt = data;
+	const struct tx_isp_t30_ldc_param *param, *found;
+	struct tx_isp_t30_frame_buffer *fb;
+	struct tx_isp_t30_ldc_device *ldc;
+	u8 type = pad->type;
+	unsigned long flags;
+	uintptr_t i;
+	int ret;
 
-        if (dev != 0) {
-            unsigned long flags = arch_local_irq_save();
-            uint32_t *head = (uint32_t *)(dev + 0x1d0);
-            uint32_t *node;
+	BUILD_BUG_ON(sizeof(struct tx_isp_t30_frame_image_format) != 0x4c);
+	BUILD_BUG_ON(sizeof(struct tx_isp_t30_ldc_param) != 0x450);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, fmt) != 0x124);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, param) != 0x174);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, frame_state) != 0x188);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, regs_shadow) != 0x190);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, inbufs) != 0x1b8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, cur_outbuf) != 0x1d8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, irqdev) != 0x80);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, base) != 0xb8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev_pad, priv) != 0x20);
 
-            T30_GP_PREEMPT() += 1;	/* OEM 0x15398 lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
-            while ((node = (uint32_t *)(uintptr_t)head[0]) != head) {
-                uint32_t *next = (uint32_t *)(uintptr_t)node[1];
-                uint32_t *prev = (uint32_t *)(uintptr_t)node[0];
+	if (!type || (u32)(event - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 7)
+		return 0;
 
-                prev[1] = (uint32_t)(uintptr_t)next;
-                next[0] = (uint32_t)(uintptr_t)prev;
-                node[0] = 0x100100;
-                node[1] = 0x200200;
-            }
-            private_spin_unlock_irqrestore((spinlock_t *)(dev + 0x1dc), flags);
-        }
-        return 0;
-    }
-    default:
-        return 0;
-    }
+	switch (event) {
+	case TX_ISP_FRAME_EVENT_GET_FORMAT:
+		ldc = pad->priv;
+		if (fmt && ldc)
+			memcpy(fmt, &ldc->fmt, sizeof(*fmt));
+		return 0;
+
+	case TX_ISP_FRAME_EVENT_SET_FORMAT:
+		if (!pad || IS_ERR(pad))
+			return -1;
+		if (type != TX_ISP_ABI_PADTYPE_OUTPUT)
+			return 0;
+		ldc = pad->priv;
+		if (fmt->pix.pixelformat != V4L2_PIX_FMT_NV12 && fmt->pix.pixelformat != V4L2_PIX_FMT_NV21) {
+			const s8 *fcc = (const s8 *)&fmt->pix.pixelformat;
+
+			/* #1129: stock 0x14b04..0x14b34: name of pad->sd, then the four fourcc bytes (signed lb) */
+			isp_printf(2, t30_pf_ldc_fmt, pad->sd->module.name, fcc[0], fcc[1], fcc[2], fcc[3]);
+			return -EINVAL;
+		}
+		param = ldc_user_params ? (const struct tx_isp_t30_ldc_param *)ldc_user_params :
+					  (const struct tx_isp_t30_ldc_param *)ldc_default_params;
+		ldc->param = NULL;
+		found = NULL;
+		for (i = 0; i < ldc_params_nums; i++, param++) {	/* #365: one entry is 0x450 bytes */
+			if (fmt->pix.width == param->width && fmt->pix.height == param->height) {
+				found = param;
+				ldc->param = param;
+				break;
+			}
+		}
+		if (!found || IS_ERR(found)) {
+			/* #1129: stock 0x14b9c..0x14bd0: name of pad->sd, width, height */
+			isp_printf(2, t30_pf_ldc_res, pad->sd->module.name, fmt->pix.width, fmt->pix.height);
+			return -EINVAL;
+		}
+		if (ldc->vin.max_width < fmt->pix.width || ldc->vin.max_height < fmt->pix.height) {
+			isp_printf(2, "The resolution is invalid, set(%d*%d), sensor(%d*%d)\n",
+				   fmt->pix.width, fmt->pix.height, ldc->vin.max_width, ldc->vin.max_height);
+			return -EINVAL;
+		}
+		/* #365: OEM 0x14af4/0x14c34: the sink pad of pad->sd, not pad + 0xd0 */
+		ret = tx_isp_send_event_to_remote(pad->sd->inpads, TX_ISP_FRAME_EVENT_SET_FORMAT, fmt);
+		if (ret && ret != -ENOIOCTLCMD)
+			return ret;
+		memcpy(&ldc->fmt, fmt, sizeof(*fmt));
+		ldc->uv_offset = fmt->pix.width * fmt->pix.height;
+		return 0;
+
+	case TX_ISP_FRAME_EVENT_STREAM_ON:
+		if (type != TX_ISP_ABI_PADTYPE_OUTPUT)
+			return 0;
+		return ldc_pad_stream_on(pad);
+
+	case TX_ISP_FRAME_EVENT_STREAM_OFF:
+		return ldc_frame_channel_streamoff(pad);
+
+	case TX_ISP_FRAME_EVENT_QUEUE_BUFFER:
+	case TX_ISP_FRAME_EVENT_BUFFER_DONE:
+		if (pad->link.flag & 0x20)
+			return 0;
+		ldc = pad->priv;
+		flags = arch_local_irq_save();
+		T30_GP_PREEMPT() += 1;	/* OEM 0x151e4 / 0x15300 20(gp)++ (#365, review M2) */
+		fb = data;
+		if (fb && ldc) {
+			if (event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER) {
+				list_add_tail(&fb->entry, &ldc->outfifo);
+			} else {
+				u32 addr = fb->addr;
+
+				int n;
+
+				fb = NULL;
+				for (n = 0; n < ldc->num_inbufs; n++) {
+					if (ldc->inbufs[n].addr == addr) {
+						fb = &ldc->inbufs[n];
+						break;
+					}
+				}
+				if (fb)
+					list_add_tail(&fb->entry, &ldc->infifo);
+				else
+					isp_printf(2, "Can't find the addr(0x%08x) in bufs\n", addr);
+			}
+		}
+		if (ldc && ldc->state == 4 && (readl(ldc->sd.base + 4) & 6) != 2 && !ldc->frame_state)
+			ldc_restart_module(ldc);
+		arch_local_irq_restore(flags);
+		T30_GP_PREEMPT() -= 1;	/* OEM 0x152ac 20(gp)--, 0x152b8 TIF_NEED_RESCHED -> preempt_schedule (#365, review M2) */
+		if (T30_GP_FLAGS() & 4)
+			preempt_schedule();
+		return 0;
+
+	case TX_ISP_T30_FRAME_EVENT_FREE_BUFFER:
+		ldc = pad->priv;
+		if (ldc) {
+			flags = arch_local_irq_save();
+			T30_GP_PREEMPT() += 1;	/* OEM 0x15398 lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
+			while (!list_empty(&ldc->outfifo))
+				list_del(ldc->outfifo.next);
+			private_spin_unlock_irqrestore(&ldc->slock, flags);
+		}
+		return 0;
+	default:
+		return 0;
+	}
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000156f0 origin=model_output original=mscaler_core_ops_ioctl */

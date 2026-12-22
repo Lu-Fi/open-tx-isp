@@ -144,7 +144,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `driver/t41/audit/removed_unreachable.tsv`. Layout-pinned compare: 1521 functions SAME, only these two gone; text
   -488 bytes. Baselines of `lifted_ptr_scale_check` and the T41 call-arg check lose their rows.
 
-## 2026-12-22: T30 de-lift: LDC core init readable (openimp #539)
+## 2026-12-22: T30 de-lift: LDC core init and pad events readable (openimp #539)
+- `ldc_pad_event_handle` (OEM 0x14a08) is readable C: typed LDC device (`fmt` at 0x124, chosen parameter entry
+  `param` at 0x174, `regs_shadow[10]` at 0x190), a typed 1104-byte `struct tx_isp_t30_ldc_param`, STREAM_ON in the
+  static helper `ldc_pad_stream_on`, kernel list helpers for the fifos; no behaviour change (the no-conversion
+  messages lose the extra `0` argument the lift added). Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_pad.spec`
+  2000 states, 0 mismatches; the register window is now 0x1000 bytes (STREAM_ON programming and the LUTs are compared,
+  before they faulted out of the 0x100 window), the out fifo of one line holds one entry (FREE_BUFFER walks it),
+  messages compared as strings; 10/10 mutants die. Layout-pinned compare: only the two LDC functions differ (39 other
+  DIFFs are string-label renumbering, checked by content).
 - `ldc_core_ops_init` (OEM 0x13f0c) is readable C with the inlined OEM `ldc_load_parameters` as a static helper and a
   typed `param_buf` (ldc + 0x1fc); no behaviour change. Oracle-proven, not bit-exact: `tests/bigI_t30_ldc_init.spec`
   and the new `tests/bigI_t30_ldc_load.spec` (header size / CRC accept and reject paths with fixed data words) against
