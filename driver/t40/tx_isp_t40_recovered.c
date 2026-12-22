@@ -2184,11 +2184,7 @@ static unsigned char __attribute__((aligned(4))) pre_frame_dequeue[16] = {
     0xe0, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
 static const char LC175[] = "[%s %d] [ %s:%d ] Failed to slake %s\n";
-static const char LC176[] = "[%s %d] [ %s:%d ] Failed to allocate sensor device\n";
-static const char LC177[] = "[%s %d] [ %s:%d ] Failed to init isp module(%d.%d)\n";
 static const char LC178[] = "&core_dev->mlock";
-static const char LC179[] = "[%s %d] [ %s:%d ] Failed to init output channels!\n";
-static const char LC180[] = "[%s %d] [ %s:%d ] Failed to init tuning module!\n";
 /* Indexed by status bit (0..31) and by bit + 42 for the secondary bank
  * (46/47 AE, 0x32 LCE, 0x33 ADR); 16 entries overflowed into .bss. */
 #define T40_IRQ_FUNC_CB_N 80
@@ -73513,188 +73509,108 @@ ispcore_slake_module0x2dc:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007ad88 origin=fragment_seed original=tx_isp_core_probe */
+/* OEM tx_isp_core_probe (b311092b 0x7ae18, openimp #539): probe of the "isp-m0" core platform device.
+ * core block (1568 bytes): +256 number of outpads (u16), +260 outpad array (36 bytes each), +268 itself, +276 lock,
+ * +280 mutex, +296 state, +604 platform data, +628 channel slots (216 bytes each), +632 slot count, +992 tuning.
+ * Channel slot i: +112 = i, +116 = i % 3, +120 = i / 3, +128 pad; a pad with byte 5 == 0 only gets +124 = 0.  Else
+ * default size (i 0/3: 2624x2048, bytes 152/153 = 1/0; i 1/4: 1920x1080, 1/1), +144/+148 = 128, +124 = 1, lock +164,
+ * +132 core, pad +28 event handler, pad +32 slot.
+ * Ours, not stock: the ops table goes through regtrace_core_ops_arg (enable_core_ops_cb), the pad event handler is
+ * regtrace_ispcore_pad_event_handle (stock: ispcore_pad_event_handle) and the mutex gets no lock class key. */
 int tx_isp_core_probe(struct platform_device *pdev)
 {
-    uintptr_t a0 = (uintptr_t)pdev;
+    const uintptr_t dev = (uintptr_t)pdev;
+    const uintptr_t pdata = *(uint32_t *)(dev + 92);
+    uintptr_t core, slots, slot, pad;
+    uint32_t i;
+    int32_t ret;
 
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s4 = 37748736;
-    s5 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(1568, 37748736 + 192);
-
-    s1 = (uintptr_t *)&memset;
-    if (v0 != 0) { goto tx_isp_core_probe0xb8; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC176), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_104, t40_pf_105, 3709, t40_pf_105, 3709); }
-
-    s3 = -12;   /* OEM 0x7ae98: li s3,-12, then the common exit returns s3 (the lift returned the isp_printf result) */
-
-tx_isp_core_probe0x88:
-    v0 = s3;
-
-    return (int)v0;
-
-tx_isp_core_probe0xb8:
-    s0 = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, 1568);
-
-    s6 = *(uint32_t *)((char *)(s5) + 92);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)(s5, s0,
-        regtrace_core_ops_arg("core", &core_subdev_ops, (uintptr_t)&sclk_name));
-
-    s3 = v0;
-    if (v0 == 0) { goto tx_isp_core_probe0x154; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC177), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_106, t40_pf_105, 3719, t40_pf_105, 3719, *(uint8_t *)((char *)(*(uint32_t *)((char *)(s5) + 92)) + 2), *(uint8_t *)((char *)(*(uint32_t *)((char *)(s5) + 92)) + 3)); }
-
-    s3 = -12;
-
-tx_isp_core_probe0x13c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
-
-    goto tx_isp_core_probe0x88;
-
-tx_isp_core_probe0x154:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)((uintptr_t)s0 + 276); /* #agg51: byte offset (OEM 0x7a458 addiu a0,s0,276), was x4 = +1104 */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)s0 + 280, &LC178, 0); /* #agg51: byte offset, was x4 = +1120 */
-
-    s8 = 216;
-    *(uint32_t *)((char *)s0 + 632) = (*(uint16_t *)((char *)(s0) + 256));
-    *(uint32_t *)((char *)s0 + 604) = (*(uint32_t *)((char *)(s5) + 92));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)((*(uint16_t *)((char *)((uintptr_t)s0) + 256)) * 216, (uintptr_t)s4 | 192);
-
-    s6 = v0;
-    if (v0 != 0) { goto tx_isp_core_probe0x21c; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC176), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_104, t40_pf_107, 3208, t40_pf_107, 3208); }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC179), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_108, t40_pf_105, 3732, t40_pf_105, 3732); }
-
-tx_isp_core_probe0x204:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_subdev_deinit)(s0);
-
-    s3 = -22;
-    goto tx_isp_core_probe0x13c;
-
-tx_isp_core_probe0x21c:
-    /*
-     * T40-AGG52-PROBE: channel slot loop, hand translation of OEM 0x7a514..0x7a6ec.  The lift kept
-     * the index in a uint32_t * (s2 += 1 = +4, i < count compared 4*i) and the slot cursor in a
-     * uintptr_t * (s1 += 216 = +864): only slot 0 was set up (slots 1.. stayed zero, pad->priv of
-     * the outpads 1.. NULL), slot+116/120 needed a /4 patch, the i == 1/3/4 legs never ran, and
-     * pad+28 got the unrelocated constant 0x7e668 (OEM .text+0x773d8 = ispcore_pad_event_handle).
-     * OEM per outpad i < core+632: slot = core+628 array + 216*i, pad = core+260 array + 36*i;
-     * slot+112 = i, +116 = i % 3, +120 = i / 3, +128 = pad; pad[5] == 0 -> slot+124 = 0, next;
-     * else default sizes (i 0/3: 2624x2048, 152/153 = 1/0; i 1/4: 1920x1080, 1/1), +144/+148 =
-     * 128, +124 = 1, spinlock +164, +132 = core, pad+28 = pad event handler, pad+32 = slot.
-     * The pad event handler is this driver's regtrace_ispcore_pad_event_handle (the one
-     * regtrace_patch_core_pad_callbacks installs anyway; no window with a wild pointer).
-     */
-    {
-        uint32_t n = *(uint16_t *)((char *)s0 + 256);
-        uint32_t i;
-
-        memset((void *)(uintptr_t)s6, 0, n * 216U);
-        for (i = 0; i < *(uint32_t *)((char *)s0 + 632); i++) {
-            uint8_t *slot = (uint8_t *)(uintptr_t)s6 + i * 216U;
-            uint8_t *pad = (uint8_t *)(uintptr_t)*(uint32_t *)((char *)s0 + 260) + i * 36U;
-
-            *(uint32_t *)(slot + 112) = i;
-            *(uint32_t *)(slot + 116) = i % 3U;
-            *(uint32_t *)(slot + 120) = i / 3U;
-            *(uint32_t *)(slot + 128) = (uint32_t)(uintptr_t)pad;
-            if (pad[5] == 0) {
-                *(uint32_t *)(slot + 124) = 0;
-                continue;
-            }
-            if (i == 0 || i == 3) {
-                *(uint32_t *)(slot + 136) = 2624;
-                *(uint32_t *)(slot + 140) = 2048;
-                slot[152] = 1;
-                slot[153] = 0;
-            } else if (i == 1 || i == 4) {
-                *(uint32_t *)(slot + 136) = 1920;
-                *(uint32_t *)(slot + 140) = 1080;
-                slot[152] = 1;
-                slot[153] = 1;
-            }
-            *(uint32_t *)(slot + 144) = 128;
-            *(uint32_t *)(slot + 148) = 128;
-            *(uint32_t *)(slot + 124) = 1;
-            private_spin_lock_init((int32_t *)(slot + 164));
-            *(uint32_t *)(slot + 132) = (uint32_t)(uintptr_t)s0;
-            *(uint32_t *)(pad + 28) = (uint32_t)(uintptr_t)regtrace_ispcore_pad_event_handle;
-            *(uint32_t *)(pad + 32) = (uint32_t)(uintptr_t)slot;
-        }
+    core = (uintptr_t)private_kmalloc(1568, 0x24000c0 /* stock gfp word */);
+    if (core == 0) {
+        isp_printf(2, t40_pf_104, t40_pf_105, 3709, t40_pf_105, 3709);
+        return -ENOMEM;   /* the lift returned the isp_printf result (openimp #1559) */
     }
-    v0 = (uintptr_t *)&isp_core_tuning_init;
-
-    *(uint32_t *)((char *)s0 + 628) = s6;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_core_tuning_init)(s0);
-
-    int _bc_v0_28 = v0 != 0;
-    *(uint32_t *)((char *)s0 + 992) = v0;
-    if (LIFT_LIKELY(!_bc_v0_28)) {
-
-        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-        { __asm__ volatile("" : : "r"(&LC180), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_109, t40_pf_105, 3739, t40_pf_105, 3739); }
-
-        v0 = *(uint32_t *)((char *)s0 + 296);
-        v0 = v0 < 2;
-
-        int _bc_v0_31 = v0 != 0;
-        v0 = 524288;
-        if (LIFT_LIKELY(!_bc_v0_31)) {
-
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_slake_module)(s0);
-
-        }
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(*(uint32_t *)((char *)(s0) + 628));
-
-        v0 = 1;
-
-        *(uint32_t *)((char *)s0 + 636) = v0;
-
-        *(uint32_t *)((char *)s0 + 628) = 0;
-        goto tx_isp_core_probe0x204;
-
+    memset((void *)core, 0, 1568);
+    ret = (int32_t)tx_isp_subdev_init(dev, core, regtrace_core_ops_arg("core", &core_subdev_ops, (uintptr_t)&sclk_name));
+    if (ret != 0) {
+        isp_printf(2, t40_pf_106, t40_pf_105, 3719, t40_pf_105, 3719, *(uint8_t *)(pdata + 2), *(uint8_t *)(pdata + 3));
+        ret = -ENOMEM;
+        goto free_core;
     }
-    *(uint32_t *)((char *)s0 + 296) = 1;
-    *(uint32_t *)((char *)s0 + 300) = 1;
-    *(uint32_t *)((char *)s0 + 304) = 1;
-    *(uint32_t *)((char *)s0 + 744) = 1;
-    *(uint32_t *)((char *)s0 + 692) = 0;
-    *(uint32_t *)((char *)s0 + 696) = 0;
-    *(uint32_t *)((char *)s0 + 748) = 0;
-    *(uint32_t *)((char *)s0 + 764) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s5, s0);
+    private_spin_lock_init((int32_t *)(core + 276));
+    private_raw_mutex_init((struct mutex *)(core + 280), LC178, NULL);
+    *(uint32_t *)(core + 632) = *(uint16_t *)(core + 256);
+    *(uint32_t *)(core + 604) = *(uint32_t *)(dev + 92);
+    slots = (uintptr_t)private_kmalloc(*(uint16_t *)(core + 256) * 216U, 0x24000c0 /* stock gfp word */);
+    if (slots == 0) {
+        isp_printf(2, t40_pf_104, t40_pf_107, 3208, t40_pf_107, 3208);
+        isp_printf(2, t40_pf_108, t40_pf_105, 3732, t40_pf_105, 3732);
+        goto deinit;
+    }
+    memset((void *)slots, 0, *(uint16_t *)(core + 256) * 216U);
+    for (i = 0; i < *(uint32_t *)(core + 632); i++) {
+        slot = slots + 216U * i;
+        pad = *(uint32_t *)(core + 260) + 36U * i;
+        *(uint32_t *)(slot + 112) = i;
+        *(uint32_t *)(slot + 116) = i % 3U;
+        *(uint32_t *)(slot + 120) = i / 3U;
+        *(uint32_t *)(slot + 128) = pad;
+        if (*(uint8_t *)(pad + 5) == 0) {
+            *(uint32_t *)(slot + 124) = 0;
+            continue;
+        }
+        if (i == 0 || i == 3) {
+            *(uint32_t *)(slot + 136) = 2624;
+            *(uint32_t *)(slot + 140) = 2048;
+            *(uint8_t *)(slot + 152) = 1;
+            *(uint8_t *)(slot + 153) = 0;
+        } else if (i == 1 || i == 4) {
+            *(uint32_t *)(slot + 136) = 1920;
+            *(uint32_t *)(slot + 140) = 1080;
+            *(uint8_t *)(slot + 152) = 1;
+            *(uint8_t *)(slot + 153) = 1;
+        }
+        *(uint32_t *)(slot + 144) = 128;
+        *(uint32_t *)(slot + 148) = 128;
+        *(uint32_t *)(slot + 124) = 1;
+        private_spin_lock_init((int32_t *)(slot + 164));
+        *(uint32_t *)(slot + 132) = core;
+        *(uint32_t *)(*(uint32_t *)(core + 260) + 36U * i + 28) = (uint32_t)(uintptr_t)regtrace_ispcore_pad_event_handle;
+        *(uint32_t *)(*(uint32_t *)(core + 260) + 36U * i + 32) = slot;
+    }
+    *(uint32_t *)(core + 628) = slots;
+    *(uint32_t *)(core + 992) = (uint32_t)(uintptr_t)isp_core_tuning_init(core);
+    if (*(uint32_t *)(core + 992) == 0) {
+        isp_printf(2, t40_pf_109, t40_pf_105, 3739, t40_pf_105, 3739);
+        if ((int32_t)*(uint32_t *)(core + 296) >= 2)
+            ispcore_slake_module(core);
+        private_kfree((void *)(uintptr_t)*(uint32_t *)(core + 628));
+        *(uint32_t *)(core + 636) = 1;
+        *(uint32_t *)(core + 628) = 0;
+        goto deinit;
+    }
+    *(uint32_t *)(core + 296) = 1;
+    *(uint32_t *)(core + 300) = 1;
+    *(uint32_t *)(core + 304) = 1;
+    *(uint32_t *)(core + 744) = 1;
+    *(uint32_t *)(core + 692) = 0;
+    *(uint32_t *)(core + 696) = 0;
+    *(uint32_t *)(core + 748) = 0;
+    *(uint32_t *)(core + 764) = 0;
+    private_platform_set_drvdata(pdev, (void *)core);
+    *(uint32_t *)(core + 268) = core;
+    *(uint32_t *)(core + 52) = *(uint32_t *)(*(uint32_t *)(core + 992) + 124);
+    *(uint32_t *)(core + 56) = (uint32_t)(uintptr_t)&isp_info_proc_fops;
+    *(uint32_t *)&ispcore_sd = core;
+    sensor_early_init(core);
+    return 0;
 
-    *(uint32_t *)((char *)s0 + 268) = s0;
-    *(uint32_t *)((char *)s0 + 52) = (*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 992)) + 124));
-    *(uint32_t *)((char *)s0 + 56) = (uint32_t)(uintptr_t)&isp_info_proc_fops;   /* OEM core probe: subdev->proc_fops = &isp_info_proc_fops (lift mis-resolved the symbol to sclk_name) */
-    *(uint32_t *)((char *)((char *)&ispcore_sd)) = s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)sensor_early_init)(s0);
-
-    goto tx_isp_core_probe0x88;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+deinit:
+    tx_isp_subdev_deinit(core);
+    ret = -EINVAL;
+free_core:
+    private_kfree((void *)core);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007b1f4 origin=model_output original=system_irq_func_set */
