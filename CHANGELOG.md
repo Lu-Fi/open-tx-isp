@@ -1633,6 +1633,21 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Proof: `t40_core_misc_539_oracle` (Unicorn, stock vs ours, every callee and function pointer trapped: 600 cases, 0
   mismatches, all 149 stock instructions executed; 3 source mutants die, 1 equivalent). Oracle-proven, not bit-exact.
 
+## 2026-12-22: T40 bypass bind tests the channel byte, OpenIMP AWB algo commands reach the driver (openimp #1722, #1723)
+
+- 0xc0045431 (bypass bind): the channel test uses the channel byte like the stock code (0x12a58 `lbu v0,32(sp)`); the
+  lift tested the whole first word, so a request with an enabled first entry ended in "The channel number exceeds the
+  upper limit" and nothing was stored (#1722).
+- 0xc00456e3 / 0xc00456e4 (OpenIMP AWB algo open / close, no argument, channel 0) now run the AWB open / close code.
+  In the lifted dispatcher the two tests sat behind a range split and were never reached: the commands returned 0 and
+  did nothing (#1723). `tests/t40_ioctl_enoioctlcmd_1305_check.sh` checks that the four OpenIMP algo commands have a
+  case (6 mutants).
+- Proof: `tests/t40_unlocked_ioctl_539_oracle.sh` without a skipped command: 928 cases, 0 mismatches, 1345 of 2986
+  reachable stock instructions run by compared commands (0xc0045431 included now); the state before this change is
+  the mutant (50 of 60 bypass cases differ). AWB commands: call log shows mutex, arm, init / deinit (they have no
+  stock counterpart). Live behaviour change: device run on the T40 test camera owed before merge
+  (audit/DEVICE_PROOFS_OWED.md).
+
 ## 2026-12-22: T40 tx_isp_unlocked_ioctl readable; dual sensor buffer sizes like stock (openimp #539, #1730; findings #1722, #1723)
 
 - `tx_isp_unlocked_ioctl` (stock tx-isp-t40.ko b311092b 0x12398, 2988 instructions; 1941 machine-lifted lines) is now
