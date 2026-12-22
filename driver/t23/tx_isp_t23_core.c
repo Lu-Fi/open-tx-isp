@@ -13041,7 +13041,7 @@ static uint32_t vic_mdma_enable(struct tx_isp_vic_device *vic_dev, int channel,
                                 uint32_t buf_phys, int fmt);
 void* vic_pipo_mdma_enable(void *vic_dev);
 int ispvic_frame_channel_s_stream(struct tx_isp_vic_device *vic_dev, int enable);
-int32_t (*vic_framedone_irq_function(void *arg1))(void);
+void vic_framedone_irq_function(void *arg1);
 int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel);
 int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1);
 int64_t tx_isp_subdev_pipo(uintptr_t a0, uintptr_t a1);
@@ -20941,6 +20941,29 @@ static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
     /* custom AE / AWB library ioctls (no log line: the get-handles run per frame) */
     if (t23_algo_ioctl(cmd, arg, &ret))
         return ret;
+
+    /*
+     * openimp #1710: stock tx_isp_set_gpio_init / tx_isp_set_gpio_sta (tx_isp_unlocked_ioctl
+     * 0x11ae4 / 0x11b38): 42 bytes from user space -> TX_ISP_EVENT_GPIO_INIT (0x2000017) /
+     * TX_ISP_EVENT_SET_GPIO_STATE (0x2000018) via tx_isp_notify; only vic_sensor_ops_ioctl
+     * handles them.  The state table is applied at the next VIC frame done.
+     */
+    if (cmd == 0xc00456e8U || cmd == 0xc00456e9U) {
+        uint16_t gpio[21];
+
+        if (copy_from_user(gpio, (void __user *)arg, 42)) {
+            isp_printf(2, "[%s][%d] copy from user error\n",
+                       cmd == 0xc00456e8U ? "tx_isp_set_gpio_init" : "tx_isp_set_gpio_sta",
+                       cmd == 0xc00456e8U ? 883 : 901);
+            return -EFAULT;
+        }
+        if (!regtrace_t23_vic_sd)
+            return -ENOENT;
+        ret = vic_sensor_ops_ioctl((uintptr_t)regtrace_t23_vic_sd,
+                                   cmd == 0xc00456e8U ? 0x2000017U : 0x2000018U,
+                                   (uintptr_t)gpio);
+        return ret == -515 ? 0 : ret;
+    }
 
     if (cmd == REGTRACE_VIDIOC_ENUMINPUT) {
         ret = regtrace_tx_isp_enuminput(arg);
@@ -29079,65 +29102,62 @@ int ispvic_frame_channel_s_stream(struct tx_isp_vic_device *vic_dev, int enable)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002bbc origin=model_output original=vic_framedone_irq_function */
-int32_t (*vic_framedone_irq_function(void *arg1))(void)
+/*
+ * openimp #1710 (stock tx-isp-t23.ko 0x2bbc), VIC frame done.  Raw pipe on (+0x218): with the
+ * stream active (+0x214) count the busy buffers (+0x208, address +8) and write the frames
+ * still to capture into VIC_ADDR_DMA_CONTROL (0x300) bits 16..: the buffers queued after the
+ * one the DMA just wrote (0x380), or all when none matches; raw pipe on and the stream off
+ * returns at once.  Then, as with the raw pipe off: a GPIO table stored by
+ * TX_ISP_EVENT_SET_GPIO_STATE (ioctl 0xc00456e9) is applied once, gpio_info u16 [0..9] =
+ * GPIO (0xff ends the list), [10..19] = level.  The lift skipped the GPIO step on the raw
+ * pipe and printed from wild addresses on a GPIO error.
+ */
+void vic_framedone_irq_function(void *arg1)
 {
-    int *i = 0;
-    if (*(uint32_t *)((char *)arg1 + 0x218) == 0) {
-        /* GPIO cleanup path */
-        if (gpio_switch_state != 0) {
-            volatile uint16_t *s1_1 = (volatile uint16_t *)gpio_info;
-            gpio_switch_state = 0;
+    char *vic = (char *)arg1;
+    const uint16_t *g = (const uint16_t *)gpio_info;
+    char *regs;
+    char *head;
+    char *node;
+    uint32_t cur;
+    uint32_t total;
+    uint32_t after;
+    int found;
+    int32_t ret;
+    int32_t i;
 
-            for (int32_t i = 0; i != 10;) {
-                uint32_t a0_2 = *s1_1;
-
-                if (a0_2 == 0xFF)
-                    break;
-
-                int32_t result = private_gpio_direction_output(a0_2, s1_1[10]);
-
-                if (result < 0) {
-                    isp_printf(1, "%s[%d] SET ERR GPIO(%d),STATE(%d),%d", /* #1131: OEM level 1, line 623 */
-                        "vic_framedone_irq_function", 623, a0_2,
-                        *(uint32_t *)((char *)&gpio_info + (((uintptr_t)i << 1) % 0x100)),
-                        *(uint32_t *)(((uintptr_t)s1_1 + ((uintptr_t)i + 8)) + ((((uintptr_t)i + 8) << 1) % 0x100) + 0xa8ed4));
-                    return (int32_t (*)(void))result;
-                }
-
-                i++;
-                s1_1 = &s1_1[1];
-            }
+    if (*(uint32_t *)(vic + 0x218) != 0) {
+        if (*(uint32_t *)(vic + 0x214) == 0)
+            return;
+        regs = *(char **)(vic + 0xb8);
+        head = vic + 0x208;
+        cur = *(uint32_t *)(regs + 0x380);
+        total = 0;
+        after = 0;
+        found = 0;
+        for (node = *(char **)head; node != head; node = *(char **)node) {
+            after += found != 0;
+            total++;
+            if (*(uint32_t *)(node + 8) == cur)
+                found = 1;
         }
-    } else {
-        /* Linked-list walk path */
-        int32_t(*result)() = *(int32_t(**)())((char *)arg1 + 0x214);
-
-        if (result != 0) {
-            void *a3_1 = *(void **)((char *)arg1 + 0xb8);
-            void **i_1 = *(void ***)((char *)arg1 + 0x208);
-            int32_t a1_1 = 0;
-            int32_t *v1_1 = 0;
-            int32_t *v0 = 0;
-
-            for (; i_1 != (void **)((char *)arg1 + 0x208); i_1 = *(void ***)i_1) {
-                v1_1 = (void *)(uintptr_t)((uintptr_t)v1_1 + (((uintptr_t)v0 < a1_1) ? 1 : 0));
-                a1_1++;
-
-                if (*(uint32_t *)((char *)i_1 + 8) == *(uint32_t *)((char *)a3_1 + 0x380))
-                    v0 = 1;
-            }
-
-            int32_t v1_2 = (uintptr_t)v1_1 << 16;
-
-            if (v0 == 0)
-                v1_2 = a1_1 << 16;
-
-            *(uint32_t *)((char *)a3_1 + 0x300) =
-                v1_2 | (*(uint32_t *)((uintptr_t)a3_1 + 0x300) & 0xFFF0FFFF);
-        }
+        *(uint32_t *)(regs + 0x300) = ((found ? after : total) << 16) |
+                                      (*(uint32_t *)(regs + 0x300) & 0xfff0ffffU);
     }
 
-    return (int32_t (*)(void))&gpio_switch_state;
+    if (gpio_switch_state == 0)
+        return;
+    gpio_switch_state = 0;
+    for (i = 0; i != 10; i++) {
+        if (g[i] == 0xff)
+            return;
+        ret = private_gpio_direction_output(g[i], g[i + 10]);
+        if (ret < 0) {
+            isp_printf(1, "%s[%d] SET ERR GPIO(%d),STATE(%d),%d", /* #1131: OEM level 1, line 623 */
+                       "vic_framedone_irq_function", 623, g[i], g[i + 10], ret);
+            return;
+        }
+    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002d2c origin=fragment_seed original=vic_mdma_irq_function */
@@ -32576,7 +32596,11 @@ struct t23_irq_regs_owner {
 /*
  * openimp #1705: frame/error counters of stock isp_vic_interrupt_service_routine
  * (tx-isp-t23.ko 0x3124) for the live VIC path; read by isp-w02 (isp_vic_frd_show
- * 0x1074).  Same bit -> counter map and vic_start_ok gate as the stock ISR above.
+ * 0x1074).  Same bit -> counter map and vic_start_ok gate as the stock ISR above;
+ * #1710: frame done also runs vic_framedone_irq_function like the stock ISR.  The
+ * stock MDMA step (vic_mdma_irq_function) stays out: its raw pipe needs core +0x160
+ * == 1, which this driver never sets (the bypass graph uses t23_bypass_irq), and the
+ * snapraw one-shot completes regtrace_t23_snapraw_done instead of vic +0x14c.
  */
 static void t23_vic_irq_count(unsigned char *sd, u32 pending, u32 pending2)
 {
@@ -32585,8 +32609,10 @@ static void t23_vic_irq_count(unsigned char *sd, u32 pending, u32 pending2)
 
     if ((uintptr_t)vic - 1 >= 0xfffff000UL || vic_start_ok == 0)
         return;
-    if (pending & 0x1U)
+    if (pending & 0x1U) {
         vic->frame_count += 1;
+        vic_framedone_irq_function(vic);   /* #1710: frame-done GPIO step / raw pipe count */
+    }
     if (pending & 0x200U)
         data_a8f6c += 1;
     if (pending & 0x400U)
