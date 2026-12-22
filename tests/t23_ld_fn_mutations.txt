@@ -10,7 +10,7 @@ tiziano_adr_params_refresh	s/} else if (tool_ctl\[0\] == 0) {/} else if (tool_ct
 tiziano_adr_params_refresh	s/LD_tisp_s_adr_str_internal(ratio, 0, 0, 0, caller_sp)/LD_tisp_s_adr_str_internal(0x80, 0, 0, 0, caller_sp)/
 tisp_s_adr_str_internal	s/room \* (ratio - 0x80u)) >> 7/room * (ratio - 0x80u)) >> 6/
 tisp_s_adr_str_internal	s/base < ceiling ? ceiling - base : 0/ceiling - base/
-tisp_s_adr_str_internal	s/{ 400, 500, 600, 600 }/{ 400, 500, 600, 500 }/
+tisp_s_adr_str_internal	s/list == 0 ? 400 : list == 1 ? 500 : 600/list == 0 ? 400 : list == 1 ? 500 : list == 2 ? 600 : 500/
 tisp_s_adr_str_internal	s/if (ratio > 0x80)/if (ratio >= 0x80)/
 tisp_s_adr_str_internal	s/base > floor\[list\] ? base : floor\[list\]/base/
 tisp_s_adr_str_internal	s/{ 0x27b54u, 0x27b78u, 0x27b9cu, 0x27bc0u }/{ 0x27b54u, 0x27b78u, 0x27b9cu, 0x279e8u }/
