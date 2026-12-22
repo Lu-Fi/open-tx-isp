@@ -7024,6 +7024,8 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id);
 int32_t isp_irq_thread_handle(int32_t arg1, void *arg2);
 int32_t tx_isp_enable_irq(void *arg1, int32_t arg2);
 int32_t tx_isp_disable_irq(uintptr_t dev, uint32_t irq_index);
+static int32_t tx_isp_disable_irq_nosync(uintptr_t dev, uint32_t irq_index);
+static void tx_isp_irq_slot_sync(uintptr_t dev, uint32_t irq_index);
 int32_t tx_isp_request_irq(uintptr_t a0, uintptr_t a1);
 void tx_isp_free_irq(struct tx_isp_irq_info *irq_info);
 struct t40_fs_activate_device; int32_t fs_activate_module(struct t40_fs_activate_device *fs);
@@ -16243,6 +16245,8 @@ static int regtrace_core_irq_oem_disable(uintptr_t core_sd,
     after = *statep;
 
     private_spin_unlock_irqrestore(irq_base + irq_index * sizeof(uint32_t), (uintptr_t)flags);
+    if (before != 0 && after == 0)
+        tx_isp_irq_slot_sync(irq_base, irq_index);   /* #1729: wait outside the lock */
 
     regtrace_core_irq_oem_last_index = irq_index;
     regtrace_core_irq_oem_last_state_before = before;
@@ -24647,9 +24651,9 @@ static void regtrace_t40_pipe_session_end(void)
             continue;
         regtrace_t40_pipe_parked[vinum] = false;
         regtrace_fr_mark(0xeaU, (uint32_t)vinum);
-        regtrace_core_irq_stream(channel, 0);
         regtrace_core_first_frame_regs(0);
         regtrace_framechan_call_vic_stream(channel, 0);
+        regtrace_core_irq_stream(channel, 0);   /* #1729: after sensor + VIC off, vendor ispcore_video_s_stream order */
         regtrace_framechan_call_csi_stream(channel, 0);
         printk(KERN_INFO "tx_isp_t40_recovered: parked pipeline stopped vinum=%d irq=%d vic=%d csi=%d\n",
                vinum, regtrace_core_irq_stream_refcnt[vinum],
@@ -24804,7 +24808,6 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
                 REGTRACE_FRAMECHAN_STATE_STREAMING;
     } else {
         regtrace_t40_pipe_park_ref(channel);
-        regtrace_core_irq_stream(channel, 0);
         regtrace_fr_mark(0x20, channel);
         regtrace_core_first_frame_regs(0);
         regtrace_tisp_stream_regs(0, channel);
@@ -24815,6 +24818,7 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
         regtrace_core_channel_stream(channel, 0);
         regtrace_fr_mark(0x23, channel);
         regtrace_framechan_call_vic_stream(channel, 0);
+        regtrace_core_irq_stream(channel, 0);   /* #1729: after sensor + VIC off, vendor ispcore_video_s_stream order */
         regtrace_fr_mark(0x24, channel);
         regtrace_framechan_call_csi_stream(channel, 0);
         regtrace_fr_mark(0x25, channel);
@@ -31926,6 +31930,7 @@ void *tx_vic_disable_irq(int32_t irq_index)
     uintptr_t disable_callback;
     uint32_t *slot_state;
     int flags = 0;
+    int synced = 1;
 
     if (!subdev || subdev >= 0xfffff001UL || irq_index < 0 ||
         irq_index >= REGTRACE_MAX_IRQS_PER_DEVICE)
@@ -31942,11 +31947,14 @@ void *tx_vic_disable_irq(int32_t irq_index)
         regtrace_fr_mark(0x07, (uint32_t)irq_index);
         ((void (*)(uintptr_t, int32_t))disable_callback)(irq_table, irq_index);
         *slot_state = 0;
+        synced = 0;
         printk("tx_isp_t40_recovered: tx_vic_disable_irq idx=%d vsd=%p\n",
                irq_index, (void *)subdev);
     }
 
     private_spin_unlock_irqrestore((uintptr_t)(irq_table + (irq_index * sizeof(uint32_t))), (uintptr_t)(flags));
+    if (!synced)
+        tx_isp_irq_slot_sync(irq_table, (uint32_t)irq_index);   /* #1729: wait outside the lock */
     return NULL;
 }
 
@@ -42936,6 +42944,45 @@ int32_t tx_isp_disable_irq(uintptr_t dev, uint32_t irq_index)
     return private_disable_irq(irq);
 }
 
+/*
+ * openimp #1729 (beyond vendor): irq-table disable callback (+44).  Its callers (tx_vic_disable_irq,
+ * regtrace_core_irq_oem_disable; vendor global tx_isp_disable_irq 0x79cb0, tx_vic_disable_irq 0x2c90) hold
+ * the slot spinlock with irqs off.  The vendor callback 0xd820 -> private_disable_irq 0x3a0 = disable_irq,
+ * whose synchronize_irq sleeps while the threaded handler runs (scheduling while atomic, preempt_count
+ * underflow, rt_mutex WARN in the next i2c write).  Under the lock only disable_irq_nosync; the callers
+ * wait with tx_isp_irq_slot_sync() after the unlock.
+ */
+static int32_t tx_isp_disable_irq_nosync(uintptr_t dev, uint32_t irq_index)
+{
+    uintptr_t table;
+    unsigned int irq;
+
+    if (!dev || irq_index >= REGTRACE_MAX_IRQS_PER_DEVICE)
+        return -EINVAL;
+    table = regtrace_irq_table_base(dev, irq_index);
+    irq = *(uint32_t *)(table + REGTRACE_IRQ_SLOT_IRQ_OFF + irq_index * sizeof(uint32_t));
+    if (irq == 0)
+        return -EINVAL;
+    printk(KERN_INFO "tx_isp_disable_irq: idx=%u irq=%u base=%p nosync\n",
+           irq_index, irq, (void *)table);
+    disable_irq_nosync(irq);
+    return 0;
+}
+
+/* #1729: the wait part of disable_irq, outside the slot spinlock */
+static void tx_isp_irq_slot_sync(uintptr_t dev, uint32_t irq_index)
+{
+    uintptr_t table;
+    unsigned int irq;
+
+    if (!dev || irq_index >= REGTRACE_MAX_IRQS_PER_DEVICE)
+        return;
+    table = regtrace_irq_table_base(dev, irq_index);
+    irq = *(uint32_t *)(table + REGTRACE_IRQ_SLOT_IRQ_OFF + irq_index * sizeof(uint32_t));
+    if (irq != 0)
+        synchronize_irq(irq);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d7ac origin=fragment_seed original=tx_isp_request_irq */
 int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_base)
 {
@@ -42995,7 +43042,7 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_base)
 
     *(uint32_t *)(base + REGTRACE_IRQ_COUNT_OFF) = registered;
     *(uintptr_t *)(base + REGTRACE_IRQ_ENABLE_OFF) = (uintptr_t)tx_isp_enable_irq;
-    *(uintptr_t *)(base + REGTRACE_IRQ_DISABLE_OFF) = (uintptr_t)tx_isp_disable_irq;
+    *(uintptr_t *)(base + REGTRACE_IRQ_DISABLE_OFF) = (uintptr_t)tx_isp_disable_irq_nosync;   /* #1729 */
 
     return 0;
 }

@@ -203,6 +203,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Checked equal, no change: T40 `fs_core_ops_ioctl` label 0x12c (only reached with v0 = 0), T30
   `mscaler_frame_channel_streamoff.isra.0` label 0x27c (both stock callers 0x16bf4 / 0x17290 ignore v0).
 
+## 2026-12-22: T40 stream off no longer sleeps under the IRQ slot spinlock (openimp #1729, beyond vendor)
+- Eufy T40XP stream off (timps stop) showed `BUG: scheduling while atomic` plus an rt_mutex WARN in the sensor i2c write. Cause: the irq-table disable callback ran `disable_irq()` under the slot spinlock (irqs off) in `tx_vic_disable_irq` / `regtrace_core_irq_oem_disable`; `synchronize_irq()` slept while the threaded ISP handler ran, the scheduler reset preempt_count, the unlock left it at -1, and the next sensor i2c write saw "in_irq". The vendor ko does the same (0x79cb0 / 0x2c90 -> cb 0xd820 -> 0x3a0 `disable_irq`).
+- Fix (user decision 2026-12-22): the callback is `tx_isp_disable_irq_nosync` (`disable_irq_nosync`), both lock holders call `synchronize_irq` after the unlock; both regtrace stream-off paths (last close and channel stream off) turn the core IRQ off after the sensor + VIC stream off, the vendor `ispcore_video_s_stream` (0x79d2c) order.
+- Host guard `check_t40_irq_disable_1729.sh` (fails on the old code, 9 mutants). Device stream-off loop on the T40 is owed.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
