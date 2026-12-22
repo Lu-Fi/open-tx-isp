@@ -16698,7 +16698,7 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		else if ((unsigned)(msg_id - 0x186) < 0x13)
 			param_get = tisp_af_param_array_get;
 		else {
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(87));
+			isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 87);
 			return -1;
 		}
 		param_get(msg_id, (int32_t *)((char *)reply + 0x18), &val4);
@@ -16707,7 +16707,7 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		reply[2] = arg[2];
 		reply[3] = arg[3];
 		reply[4] = arg[4];
-		netlink_send_msg(reply, (uint16_t)val4 + 0x18);
+		netlink_send_msg(reply, (uint16_t)(val4 + 0x18));	/* stock: the sum wraps at 64 KiB */
 		return 0;
 	}
 
@@ -16747,7 +16747,7 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		else if ((unsigned)(msg_id - 0x186) < 0x13)
 			param_set = tisp_af_param_array_set;
 		else {
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(135));
+			isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 135);
 			return -1;
 		}
 		val4 = arg[2];
@@ -16767,19 +16767,9 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		if (msg_id == 0) {
 			memcpy(ae_buf, (char *)arg + 0x18, 0x40);
 			/* OEM stores to tisp_ae_ctrls; the recovery wrote tisp_ae_tune()'s text */
-			*(int32_t *)tisp_ae_ctrls = ae_buf[0];
-			*(int32_t *)((char *)tisp_ae_ctrls + 4) = ae_buf[1];
-			*(int32_t *)((char *)tisp_ae_ctrls + 8) = ae_buf[2];
-			*(int32_t *)((char *)tisp_ae_ctrls + 12) = ae_buf[3];
-			*(int32_t *)((char *)tisp_ae_ctrls + 16) = ae_buf[4];
-			*(int32_t *)((char *)tisp_ae_ctrls + 20) = ae_buf[5];
-			*(int32_t *)((char *)tisp_ae_ctrls + 24) = ae_buf[6];
-			*(int32_t *)((char *)tisp_ae_ctrls + 28) = ae_buf[7];
-			*(int32_t *)((char *)tisp_ae_ctrls + 32) = ae_buf[8];
-			*(int32_t *)((char *)tisp_ae_ctrls + 48) = ae_buf[12];
-			*(int32_t *)((char *)tisp_ae_ctrls + 52) = ae_buf[13];
-			*(int32_t *)((char *)tisp_ae_ctrls + 56) = ae_buf[14];
-			*(int32_t *)((char *)tisp_ae_ctrls + 60) = ae_buf[15];
+			/* words 0-8 and 12-15; the stock leaves 9-11 alone */
+			memcpy(tisp_ae_ctrls, ae_buf, 9 * 4);
+			memcpy((char *)tisp_ae_ctrls + 48, &ae_buf[12], 4 * 4);
 		} else if (msg_id == 1) {
 			system_reg_write(0xc, t21_top_bypass_fix(arg[2]));
 		} else if (msg_id == 2) {
@@ -16790,7 +16780,7 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 			if (dn_val != 0) {
 				dn_flag = 1;
 				if (dn_val != 1) {
-					((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s:%d::Cant support this mode!!!\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(189));
+					isp_printf(2, "%s:%d::Cant support this mode!!!\n", "tisp_param_operate_process", 189);
 					dn_flag = 0;
 				}
 			}
@@ -16799,7 +16789,7 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 			memcpy(wb_buf, (char *)arg + 0x18, 0x1c);
 			tisp_s_wb_attr(wb_buf[0], wb_buf[1], wb_buf[2], wb_buf[4], wb_buf[5], wb_buf[6]);
 		} else {
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(197));
+			isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 197);
 			reply[5] = 1;
 		}
 		netlink_send_msg(reply, 0x18);
@@ -16862,12 +16852,12 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 			return 0;
 		}
 
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg arraty id\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(253));
+		isp_printf(2, "%s,%d: unsupport msg arraty id\n", "tisp_param_operate_process", 253);
 		reply[5] = 1;
 		return 0;
 	}
 
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: unsupport msg type\n"), (uintptr_t)("tisp_param_operate_process"), (uintptr_t)(258));
+	isp_printf(2, "%s,%d: unsupport msg type\n", "tisp_param_operate_process", 258);
 	return -1;
 }
 

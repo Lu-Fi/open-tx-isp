@@ -922,6 +922,22 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   register set (found with nm: both symbols at one address). With the table gone it has its old instruction count.
   `LD_dispatch` (+4 instructions) is block placement only: 55 compare-and-call cases in the same order, 52 run the
   identical instructions after a match, 3 differ in the delay-slot filler (`nop` / dead `lui v1` / `lw ra` reload).
+## 2026-12-22: T21 tisp_param_operate_process proven against the vendor (openimp #539, #1697)
+
+- The netlink tuning dispatcher `tisp_param_operate_process` (vendor `tx-isp-t21.ko` 0xd580) has its first binary
+  proof: new `tools/ko_emu/oracle_t21_param_operate.py` (message types 0-3 and unknown ones, every array-id range edge
+  and control id; the sixteen array getters / setters, `netlink_send_msg`, register access, day/night and white
+  balance calls trapped; return value, call log, heap and `tisp_ae_ctrls` compared): 0 mismatches, 608 of 608 vendor
+  instructions executed, 40 of 40 callees, 56 source mutants killed. Layout-pinned normalised compare: only this
+  function differs.
+- Fixed towards the vendor (openimp #1697): the get-array reply length was `(uint16_t)len + 24`, the vendor sends
+  `(uint16_t)(len + 24)`. Only differs for arrays of 0xffe8 bytes and more (no stock array is that long).
+- Readability: the six `isp_printf` calls lose their four-`uintptr_t` casts, the thirteen `tisp_ae_ctrls` word stores
+  become two `memcpy` (words 0-8 and 12-15, as stock).
+- Ours still refuses what the vendor does not check (message shorter than its 24-byte head, set length negative or
+  longer than the message); the oracle lists those cases with `--outside` and does not compare them.
+- New oracle target `t21_param_operate_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
 ## 2026-12-22: T21 apical_isp_core_ops_s_ctrl in readable C (openimp #539, #1677, #1692)
 
 - `L_apical_isp_core_ops_s_ctrl` (the setter half of the tuning ioctl, vendor `tx-isp-t21.ko` 0x3c90) was an 870-line
