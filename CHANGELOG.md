@@ -1051,6 +1051,15 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - New host guard `t23_delift_g_539_check`: `tisp_defog_soft_process` against frozen vendor results
   (`tests/t23_defog_soft_vendor.crc`), 55 source mutants killed.
 
+- `L_Tiziano_Awb_Ct_Detect` (AWB white point and colour temperature from the zone statistics, vendor
+  `tx-isp-t21.ko` 0x11474, 1439 instructions) was a 1627-line instruction-level lift; it is now ~200 lines of C with
+  four helpers (knot interval, mesh interpolation). No behaviour change: oracle-proven, not bit-exact. Proof: new
+  direct oracle `tools/ko_emu/oracle_t21_awb_ctdet.py`, 480 states / 478 compared / 0 mismatches, 1436 of 1439
+  vendor instructions run (the 3 others belong to knot-search fall-throughs no input can reach in the zone loop).
+  Layout-pinned normalised compare: only this function differs.
+- New host guard `t21_awb_ctdet_check` (frozen vendor results, 33 source mutants killed);
+  `check_awb_gwfb_t21_t23.sh` pins the argument numbers of the readable function instead of lift offsets.
+
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
 - `t31_awb_fpga_oracle` failed 384/384 frames against the stock Wuuk `tx-isp-t31.ko` (md5 b5ba5fa8): the Unicorn tool
