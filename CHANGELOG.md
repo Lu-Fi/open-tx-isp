@@ -873,6 +873,15 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
 - `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
 
+## 2026-12-23: T32 BCSH interpolation and calc proven directly against the vendor module (openimp #539)
+
+- New binary oracle block `t32-bcshint` (`make -C tests t32_binoracle_bcshint`): the vendor's
+  `tisp_bcsh_interp_by_ev` (0x7d6a4), `tisp_bcsh_interp_by_ct` (0x7dff4) and `tisp_bcsh_calc_para_refresh` (0x7d0d4)
+  are called directly (forced and not, all modes, colour temperature knots with hysteresis) against
+  `t32_bcsh_ev_interp`, `t32_bcsh_ct_interp` and `t32_bcsh_calc` (`driver/t32/tx_isp_t32_bcsh.h`, unchanged): 2400
+  states, 0 mismatches, 10 mutants.  Branch directions 79/80, 55/58, 52/52; the four missing ones cannot run (a
+  NULL test of a section address, the knot loops' exits behind conditions the entry tests exclude).  No lift bug.
+
 ## 2026-12-23: T32 names in t32_pf_dn_refresh, t32_tmo_adr_hardpars_ctl, t32_tmo_init (openimp #539)
 
 - Names only, the compiled objects are identical: `t32_pf_dn_refresh` (`driver/t32/tx_isp_t32_tisp.c`: the new gamma
