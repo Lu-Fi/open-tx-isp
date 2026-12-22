@@ -685,6 +685,11 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   integration_time, integration_time_short and again_short; the ioctl returns 0. Offsets pinned with BUILD_BUG_ON.
   Proof: `check_t31_wdr_switch_1783` (host call-trace test vs the stock sequence, 5 mutants caught).
 
+## 2026-12-22: T31: WDR state in sensor_info like the vendor (openimp #1762)
+- `tisp_s_wdr_en` / `tisp_g_wdr_en` / day-night and cust-mode s_ctrl / `tisp_top_param_array_get` use `sensor_info` word 0x17 (stock +0x5c) instead of the lifted shadow `data_b2e74` (never refreshed by the sensor sync or the param-array set); removed the shadow and its export.
+- `tisp_s_wdr_en` disable path adds the bank's bypass flag 7 back into bit 7 of the top bypass (stock 0x64968) and writes 0x804 = 0x10 only for enable == 1; day/night and cust mode test `== 1` like stock.
+- New block `tests/t31_binoracle/wdren`: oracle-proven, not bit-exact: 3 functions, 900 cases, 0 mismatches, 8/8 mutants dead. Device proof owed (WDR switch on a T31 cam).
+
 ## 2026-12-22: docs: T31 AWB start gains in all parameter banks (openimp #1761)
 - `docs/BEYOND_VENDOR.md`: `tiziano_s_awb_start` also writes the night and active banks (stock 0x19544: day bank only); kept by user decision.
 
