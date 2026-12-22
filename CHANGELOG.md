@@ -205,6 +205,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t21_kmalloc_1694_check` (3 source mutants) with Unicorn oracle `oracle_t21_kmalloc_1694.py` (0 / 400 mismatches; old code 155 / 400). Source/oracle
   proof only, no device test.
 
+## 2026-12-22: T41 de-lift: tisp_init and the tuning ioctl body without raw offsets (openimp #539)
+
+- `tisp_init` reads the sensor block through `struct t41_isp_init_config` (new fields `input_fmt` +0x0a, `tail_9c`
+  +0x9c) and indexes the per-channel words by channel; `isp_core_tunning_unlocked_ioctl_body` has named parameters
+  and reads the core's tuning pointer / running mode through `T41_CORE_TUNING` / `T41_TUNING_RUNNING_MODE`.
+  Names only: the object built with the Kbuild flags is byte-identical to the one before (debug sections aside).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T23 ADR deep oracle compares the tiziano_adr_5x5_param states (openimp #1681)
