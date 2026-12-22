@@ -28596,7 +28596,8 @@ static int regtrace_debug_proc_show(struct seq_file *m, void *v)
     if (regtrace_is_kernel_ptr(regtrace_vic_subdev)) {
         uintptr_t vic_dev = (uintptr_t)regtrace_vic_subdev;
 
-        seq_printf(m, "vic states pre=%u/%u/%u run=%u/%u/%u lock=0x%x dual=%u base=%p\n",
+        /* #1631: +0x234 is the per-channel sync_sensor_attr flag (struct t40_vic_device.sync_flag) */
+        seq_printf(m, "vic states sync=%u/%u/%u run=%u/%u/%u lock=0x%x dual=%u base=%p\n",
                    regtrace_get_u32(vic_dev, 0x234),
                    regtrace_get_u32(vic_dev, 0x238),
                    regtrace_get_u32(vic_dev, 0x23c),
@@ -32227,11 +32228,14 @@ dispatch_call:
  * PIPO request: the downstream pipeline owns words 0, 1 and 5; this function
  * installs the VIC callbacks (clearbuf/s_stream), the owning sub-device and the
  * bank selector (`bank`) with its four-bit value (`bank_value`).  The layouts
- * the body walks are the structs below; the body itself keeps the OEM's
- * word-indexed base arithmetic, which is what the -Os schedule was built from.
+ * the body walks are the structs below; the body keeps the OEM's base + byte
+ * offset arithmetic (stock 0x61dc..0x63c4 adds the offsets to the VIC pointer
+ * unscaled; openimp #1631: the lift scaled three of them by sizeof(uintptr_t)).
+ * Word +0x00 stays 0: stock installs ispvic_frame_channel_qbuf, which is not
+ * ported (openimp #1883, #1431).
  */
 struct t40_vic_pipo_arg {
-    void *qbuf;                 /* +0x00: queued-buffer callback, filled by caller */
+    void *qbuf;                 /* +0x00: stock installs ispvic_frame_channel_qbuf; ours 0 (#1883) */
     void *dqbuf;                /* +0x04: downstream callback, left untouched */
     void *clearbuf;             /* +0x08: installed here */
     void *s_stream;             /* +0x0c: installed here */
@@ -32243,27 +32247,33 @@ struct t40_vic_pipo_arg {
     uint32_t index;             /* +0x28: input index for tx_isp_vic_index_cal */
 };
 
-/* One embedded VIC buffer slot.  The list node lives at +0xd20 + n*0x80; the
- * matching slot-index word is in the separate array at +0x358 + n*0x20, where
- * n is channel * 5 + slot (the layout the OEM uses for the five banks). */
+/* One VIC buffer entry: ten 0x20-byte entries from +0x348, n = channel * 5 +
+ * slot (stock 0x62e4..0x6318: node at +840 + n*32, slot word at +856). */
 struct t40_vic_pipo_slot {
-    struct list_head list;      /* +0x00 */
-    uint8_t reserved_08[0x80 - sizeof(struct list_head)];
+    struct list_head list;      /* +0x00: on the channel's free list */
+    uint8_t reserved_08[0x10 - sizeof(struct list_head)];
+    uint32_t slot;              /* +0x10: slot index 0..4 */
+    uint8_t reserved_14[0x20 - 0x14];
 };
 
-/* VIC device layout touched by the PIPO setup. */
+/* VIC device layout touched by the PIPO setup (inside the 0x8a4-byte
+ * struct t40_vic_device). */
 struct t40_vic_pipo_dev {
     uint8_t reserved_e8[0x0e8];
     void *reg_base;                          /* +0x0e8: VIC register window */
     uint8_t reserved_32c[0x32c - 0x0ec];
     struct t40_vic_pipo_arg *pipe_arg[5];    /* +0x32c: per-channel request */
-    uint8_t reserved_358[0x358 - 0x340];
-    uint32_t slot_index[10][8];              /* +0x358: [channel*5+slot][0] */
-    uint8_t reserved_7a8[0x7a8 - 0x498];
+    uint8_t reserved_348[0x348 - 0x340];
+    struct t40_vic_pipo_slot slot[10];       /* +0x348: buffer entries */
+    uint8_t reserved_7a8[0x7a8 - 0x488];
     struct t40_vic_buffer_queue chan[5];     /* +0x7a8: per-channel queues */
-    uint8_t reserved_d20[0xd20 - 0x85c];
-    struct t40_vic_pipo_slot slot[10];       /* +0xd20: embedded slots */
 };
+_Static_assert(sizeof(void *) != 4 ||
+               (offsetof(struct t40_vic_pipo_dev, pipe_arg) == 0x32c &&
+                offsetof(struct t40_vic_pipo_dev, slot[1].slot) == 0x378 &&
+                offsetof(struct t40_vic_pipo_dev, chan[1].free) == 0x7d8 &&
+                sizeof(struct t40_vic_pipo_dev) <= 0x8a4),
+               "T40 PIPO view must match stock and stay inside the VIC object (openimp #1631)");
 
 /* Extended sub-device: +0x10c holds the VIC device pointer. */
 struct t40_vic_pipo_sd {
@@ -32306,13 +32316,13 @@ int64_t tx_isp_subdev_pipo(uintptr_t sd_addr, uintptr_t arg_addr)
         tmp1 = (uintptr_t)tmp1 * tmp_a0;
         tmp_a1 = tmp1 + 1964;
         chan = (uintptr_t *)((char *)(uintptr_t)tmp1 + (uintptr_t)vic);
-        tmp_a1 = (uintptr_t)(vic + tmp_a1);
+        tmp_a1 = (uintptr_t)vic + tmp_a1;
         *(uint32_t *)((char *)chan + 1964) = (uint32_t)tmp_a1;
         *(uint32_t *)((char *)chan + 1968) = (uint32_t)tmp_a1;
         free_head = (uint32_t *)(tmp1 + 1972);
         tmp_a1 = tmp1 + 1980;
         tmp1 = tmp1 + 1960;
-        tmp_a1 = (uintptr_t)(vic + tmp_a1);
+        tmp_a1 = (uintptr_t)vic + tmp_a1;
         free_head = (uint32_t *)((uintptr_t)vic + (uintptr_t)free_head);
         tmp_a0 = (uintptr_t)vic + (uintptr_t)tmp1;
         *(uint32_t *)((char *)chan + 1980) = (uint32_t)tmp_a1;
@@ -32321,7 +32331,7 @@ int64_t tx_isp_subdev_pipo(uintptr_t sd_addr, uintptr_t arg_addr)
         *(uint32_t *)((char *)chan + 1976) = (uint32_t)(uintptr_t)free_head;
         private_spin_lock_init((int32_t *)tmp_a0);
 
-        tmp1 = 0;
+        tmp1 = 0;   /* stock 0x62ac stores ispvic_frame_channel_qbuf; not ported (openimp #1883, #1431) */
         *(uint32_t *)((char *)arg + 0) = (uint32_t)tmp1;
         *(uint32_t *)((char *)arg + 8) =
             (uint32_t)(uintptr_t)ispvic_frame_channel_clearbuf;
@@ -32343,7 +32353,7 @@ int64_t tx_isp_subdev_pipo(uintptr_t sd_addr, uintptr_t arg_addr)
             tmp1 = (uintptr_t)vic + (uintptr_t)tmp1;
             *(uint32_t *)((char *)tmp1 + 856) = (uint32_t)i;
             tmp1 = *(uint32_t *)((char *)chan + 1976);
-            tmp_a0 = (uintptr_t)(vic + tmp_a0);
+            tmp_a0 = (uintptr_t)vic + tmp_a0;
             *(uint32_t *)((char *)chan + 1976) = (uint32_t)tmp_a0;
             *(uint32_t *)((char *)tmp_a0 + 0) = (uint32_t)(uintptr_t)free_head;
             *(uint32_t *)((char *)tmp_a0 + 4) = (uint32_t)tmp1;

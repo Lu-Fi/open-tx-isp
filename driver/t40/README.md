@@ -1133,3 +1133,17 @@ stream runs.
   stream-off stopped second-sensor channels with the main-sensor stop. Oracle `t40_core_misc_539_oracle`.
 - 2026-12-22, openimp #1706: `ispcore_core_ops_ioctl` (stock 0x7c530) is readable C from the stock function; the lift
   decoded the own-stage commands 0x1000000..0x1000005 one off (see CHANGELOG). Same oracle. Device proof owed.
+## Review 2026-12-21 small items (openimp #1631)
+
+- `bcsh_ev` / `bcsh_ct` module parameters: since #1462 every main EV / CT update (AWB follow, events 8 / 13) writes
+  the current value into them, so the next BCSH init keeps the stream's EV / CT like the stock driver (its
+  `stMainBcshInterOri` +0x1b0 / +0x1bc persist). A value written by hand only lasts until the next update; reading
+  them shows the last EV / CT, not the load-time value.
+- `tx_isp_subdev_pipo` writes the stock byte offsets now (was scaled by 4, past the VIC object); request word 0 stays
+  0 (stock installs `ispvic_frame_channel_qbuf`, not ported, #1883); no live caller in our driver (the ISP core does
+  not send 0x3000009).
+- Proc `vic states sync=` (was `pre=`): +0x234..+0x23c are the per-channel sync_sensor_attr flags.
+- Kept vendor-equal (no change, a fix would be beyond vendor): `tx_isp_vic_index_cal` does not bound `idx` in mirror
+  cases 2 / 3 (stock does not either; all callers pass 0..2); `main_gsm_slock_hist` is re-initialised in every
+  `tisp_main_init` (stock does the same); AF hardware blocks are written without a lock from the ioctl path and the
+  day/night refresh (stock does the same).
