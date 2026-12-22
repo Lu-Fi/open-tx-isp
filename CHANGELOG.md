@@ -139,6 +139,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t4x_kmalloc_1676_check` (4 source mutants) with the Unicorn oracle `oracle_t4x_kmalloc_1676.py` (stock vs
   our object, T41 and T40: 0 / 400 mismatches; old code 151 and 338 / 400). Source/oracle proof only, no device test.
 
+## 2026-12-22: T31 MDNS parameter ids 0x180..0x356 like the vendor (openimp #1789)
+- `tisp_mdns_param_array_get` mapped 22 of the 471 stock ids (the rest returned size 0) and returned the
+  interpolated `*_now` lists; `tisp_mdns_param_array_set` wrote ids 0x252..0x25b into ten dead lists instead of
+  `mdns_y_fiir_fus_seg_array` / `mdns_y_fiir_fus_wei0..8_array`.
+- Now one table of the stock jump tables (tx-isp-t31.ko 0x37628 / 0x39430) for both directions; set refreshes after
+  0x190 (now also `tisp_mdns_top_func_refresh` like stock), 0x208, 0x27c and (ours, kept) 0x2cf / 0x355, all
+  behind the bulk-loading guard (#1203). 20 dead FIIR lists removed.
+- New binary oracle `tests/t31_binoracle/mdnspa` (every id once plus random cases): 4310 cases, 0 mismatches,
+  9/9 mutants dead. Device proof owed (T31 .21).
+
 ## 2026-12-22: T31 SDNS parameter ids 0x105..0x17f like the vendor (openimp #1784)
 - `tisp_sdns_param_array_get` / `_set` knew ids 0x105..0x120 only, with other lists than the vendor (e.g. 0x105 =
   `sdns_std_thr1` instead of `sdns_aa_mv_det_opt`), 64-byte sizes, set picked the WDR list by `sdns_wdr_en` and get
