@@ -1114,6 +1114,11 @@ stream runs.
   own test), now readable and with the stock lock `lsc_ram_lock[bank]` (ours `t40_writer_lsc_lock0/1`; the lift locked
   `&isp_memopt + 4 * bank`). `tisp_gamma_real_write_lut` (0x484f0) is readable C, vendor-equal before and after.
   Oracle `t40_wlut_539_oracle` (stock vs new, lifted vs new: 0 mismatches).
+- 2026-12-22, openimp #539: `tx_isp_unlocked_ioctl` (stock b311092b 0x12398) is readable C (switch + helpers), no
+  behaviour change (old vs new object: 0 differences) except the dual sensor buffer sizes in modes 3 / 4, which
+  follow the stock code now (#1730). The 14 commands `regtrace_tx_isp_ioctl` answers itself are no
+  longer in the function. Open, kept as they were: #1722 (bypass bind tests the first word, marker T40-BYPASS-WORD0),
+  #1723 (OpenIMP AWB algo commands never reached, marker T40-AWB-ALGO-CMDS). Oracle `t40_unlocked_ioctl_539_oracle`.
 - 2026-12-22, openimp #539 / #1715: `tx_isp_core_probe` (stock b311092b 0x7ae18) is readable C; the lift compared
   the core state unsigned in the failed-tuning path (stock: signed). Oracle `t40_core_probe_539_oracle`.
 - 2026-12-22, openimp #539 / #1707 / #1708: `ispvic_frame_get_raw` (stock b311092b 0x5e98),
