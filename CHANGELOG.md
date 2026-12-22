@@ -348,6 +348,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Readable: the VIC device and sensor attribute are read through `struct t41_vic_snap_dev` / `struct t41_vic_snap_attr` instead of raw offsets. No other behaviour change.
 - Ours and not in stock, unchanged (listed in the oracle header): kfree of the command buffer on error exits, the #1308 MDMA stop, the NULL sensor attribute test, the filp_open error test.
 - Guard `t41_vic_cmd_set_1732_check` (4 source mutants; oracle + 8 mutants with `T41_OEM_KO` + `T41_NOINL_O`).
+- `t41_procfs_1103_check` anchors follow the struct names (`attr->wdr_mode`, `dev->snap_paddr`, `dev->width`) and pin the three offsets (+0x94 / +0x114 / +0x1a8) in the struct definitions; 10 mutants die (openimp #1764: the gate was red on the old raw-offset text).
 
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
