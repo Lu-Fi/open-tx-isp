@@ -1114,3 +1114,7 @@ stream runs.
   own test), now readable and with the stock lock `lsc_ram_lock[bank]` (ours `t40_writer_lsc_lock0/1`; the lift locked
   `&isp_memopt + 4 * bank`). `tisp_gamma_real_write_lut` (0x484f0) is readable C, vendor-equal before and after.
   Oracle `t40_wlut_539_oracle` (stock vs new, lifted vs new: 0 mismatches).
+- 2026-12-22, openimp #539 / #1707 / #1708: `ispvic_frame_get_raw` (stock b311092b 0x5e98),
+  `ispcore_frame_channel_streamoff` (0x76200) and `tx_isp_vin_slake_subdev` (0x74b8) are readable C from the stock
+  functions. Fixed lift bugs: raw capture wrote the MDMA registers at 4 x their offset and skipped the dma sync;
+  stream-off stopped second-sensor channels with the main-sensor stop. Oracle `t40_core_misc_539_oracle`.
