@@ -15282,6 +15282,22 @@ int32_t matrix_yuv_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 	return 0;
 }
 
+/* Aligned halfword / word access through a byte pointer (the pieces of the unaligned helpers below). */
+static inline uint16_t t20_load_u16(const uint8_t *addr)
+{
+	return *(const uint16_t *)addr;
+}
+
+static inline void t20_store_u16(uint8_t *addr, uint16_t value)
+{
+	*(uint16_t *)addr = value;
+}
+
+static inline void t20_store_u32(uint8_t *addr, uint32_t value)
+{
+	*(uint32_t *)addr = value;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029700 origin=model_output original=mem_read_u16 */
 uint32_t mem_read_u16(uintptr_t addr)
 {
@@ -15292,36 +15308,23 @@ uint32_t mem_read_u16(uintptr_t addr)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029728 origin=model_output original=mem_read_u32 */
 /*
- * Read a 32-bit word from a possibly unaligned address.  The T10 core has
- * no unaligned word load, so the bytes and halfwords are combined according
- * to the low two address bits.
+ * Read a little-endian 32-bit word from a possibly unaligned address.  The
+ * T10/T20 core has no unaligned word load, so the vendor (T10 0x28648, T20
+ * 0x28dc8) combines the largest aligned pieces: one word at offset 0, two
+ * halfwords at offset 2, byte + halfword + byte at the odd offsets.
  */
-uint32_t mem_read_u32(uint32_t *addr)
+uint32_t mem_read_u32(uint32_t *word)
 {
-	uintptr_t offset = (uintptr_t)addr & 3;
-	uint32_t value;
-	uint32_t byte;
-	uint32_t middle;
+	const uint8_t *addr = (const uint8_t *)word;
+	unsigned int offset = (uintptr_t)word & 3;
 
-	if (offset == 2) {
-		value = *(uint16_t *)((char *)addr + 2) << 16;
-		byte = *(uint16_t *)addr;
-		return value | byte;
-	}
+	if (offset == 0)
+		return *word;
 
-	if (offset == 3) {
-		value = *(uint8_t *)((char *)addr + 3) << 24;
-		byte = *(uint8_t *)addr;
-	} else {
-		if (offset != 1)
-			return *(uint32_t *)addr;
-		value = *(uint8_t *)((char *)addr + 3) << 24;
-		byte = *(uint8_t *)addr;
-	}
+	if (offset == 2)
+		return t20_load_u16(addr) | (uint32_t)t20_load_u16(addr + 2) << 16;
 
-	value |= byte;
-	middle = *(uint16_t *)((char *)addr + 1) << 8;
-	return value | middle;
+	return addr[0] | (uint32_t)t20_load_u16(addr + 1) << 8 | (uint32_t)addr[3] << 24;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029788 origin=model_output original=mem_write_u16 */
@@ -15341,31 +15344,27 @@ void *mem_write_u16(uint8_t *addr, int16_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000297ac origin=fragment_seed original=mem_write_u32 */
-void* mem_write_u32(uintptr_t addr, uint32_t value)
+/*
+ * Store a little-endian 32-bit word at a possibly unaligned address, in the
+ * same aligned pieces as mem_read_u32 (vendor T10 0x286cc, T20 0x28e4c;
+ * openimp #631).  The return value is a leftover register of the vendor
+ * code that no caller reads: value >> 8, or the offset on the offset 2 path.
+ */
+void *mem_write_u32(uintptr_t dest, uint32_t value)
 {
-	/*
-	 * Vendor 0x28fdc (same in tx-isp-t20.ko): an aligned address stores
-	 * the word; offset 2 stores both halfwords; offsets 1 and 3 store a
-	 * byte, the halfword at +1 and the byte at +3 (openimp #631).
-	 */
-	uintptr_t offset = addr & 3;
+	uint8_t *addr = (uint8_t *)dest;
+	unsigned int offset = dest & 3;
 
 	if (offset == 0) {
-		*(uint32_t *)addr = value;
-		return (void *)(uintptr_t)(value >> 8);
-	}
-
-	if (offset == 2) {
-		*(uint16_t *)addr = value;
-		*(uint16_t *)(addr + 2) = value >> 16;
-		return (void *)offset;
-	}
-
-	/* Offsets 1 and 3 straddle a halfword boundary. */
-	if (offset & 1) {
-		*(uint8_t *)addr = value;
-		*(uint16_t *)(addr + 1) = value >> 8;
-		*(uint8_t *)(addr + 3) = value >> 24;
+		t20_store_u32(addr, value);
+	} else if (offset == 2) {
+		t20_store_u16(addr, value);
+		t20_store_u16(addr + 2, value >> 16);
+		return (void *)(uintptr_t)offset;
+	} else {
+		addr[0] = value;
+		t20_store_u16(addr + 1, value >> 8);
+		addr[3] = value >> 24;
 	}
 
 	return (void *)(uintptr_t)(value >> 8);

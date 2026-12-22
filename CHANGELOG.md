@@ -81,6 +81,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   and reads the core's tuning pointer / running mode through `T41_CORE_TUNING` / `T41_TUNING_RUNNING_MODE`.
   Names only: the object built with the Kbuild flags is byte-identical to the one before (debug sections aside).
 
+## 2026-12-23: T10/T20: unaligned word helpers readable, proven on every alignment (openimp #539)
+- `mem_read_u32` / `mem_write_u32` (stock T10 0x28648 / 0x286cc, T20 0x28dc8 / 0x28e4c) are written as "largest aligned pieces" (word, two halfwords, byte + halfword + byte) instead of the lifted offset ladder. New oracle block `t10_binoracle_unalign`: the address is a scalar inside a mapped window, so all four alignments of both functions run against the stock code (the older `fix631` block only saw aligned buffers): 1000 cases each, branch edges 12/12, instructions 44/44, 10 of 10 mutants found, same result against `tx-isp-t20.ko`. No behaviour change (the lifted code passed the same block first).
+- T20 `register_tx_isp_core_device`: the four error labels of the probe unwind are named after what they undo (`err_free_core`, `err_release_region`, `err_iounmap`, `err_entity_cleanup`); label rename only.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

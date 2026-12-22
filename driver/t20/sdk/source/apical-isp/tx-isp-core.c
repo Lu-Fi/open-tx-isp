@@ -3563,13 +3563,13 @@ int register_tx_isp_core_device(struct platform_device *pdev, struct v4l2_device
 	if (!res) {
 		v4l2_err(v4l2_dev, "Not enough memory for resources\n");
 		ret = -EBUSY;
-		goto mem_region_failed;
+		goto err_free_core;
 	}
 	core_dev->base = ioremap(res->start, res->end - res->start + 1);
 	if (!core_dev->base) {
 		v4l2_err(v4l2_dev, "Unable to ioremap registers!\n");
 		ret = -ENXIO;
-		goto ioremap_failed;
+		goto err_release_region;
 	}
 	core_dev->res = res;
 	spin_lock_init(&core_dev->slock);
@@ -3599,14 +3599,14 @@ int register_tx_isp_core_device(struct platform_device *pdev, struct v4l2_device
 	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to init media entity!\n");
 		ret = -ISP_ERROR;
-		goto entity_init_failed;
+		goto err_iounmap;
 	}
 
 	ret = v4l2_device_register_subdev(v4l2_dev, sd);
 	if (ret < 0) {
 		v4l2_err(v4l2_dev, "Failed to register csi-subdev!\n");
 		ret = -ISP_ERROR;
-		goto register_failed;
+		goto err_entity_cleanup;
 	}
 
 	ret = isp_core_init_clk(core_dev);
@@ -3677,13 +3677,13 @@ failed_to_frame_buffer:
 	isp_core_release_clk(core_dev);
 failed_to_init_clk:
 	v4l2_device_unregister_subdev(sd);
-register_failed:
+err_entity_cleanup:
 	media_entity_cleanup(me);
-entity_init_failed:
+err_iounmap:
 	iounmap(core_dev->base);
-ioremap_failed:
+err_release_region:
 	release_mem_region(res->start, res->end - res->start + 1);
-mem_region_failed:
+err_free_core:
 	kfree(core_dev);
 exit:
 	return ret;
