@@ -2111,6 +2111,17 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t40_mdma_irq_1657_check` (source facts + 8 source mutants; oracle and one behaviour mutant on the build host).
   `tests/t40_recovered_o.sh` builds a given source copy with `SRC=`. Not device-tested (needs frame-channel MDMA, #1431).
 
+## 2026-12-22: T40 tisp_hardware_reg_refresh and csi_core_ops_init readable, unreachable LSC writer copy removed (openimp #539)
+
+- `tisp_hardware_reg_refresh` (stock tx-isp-t40.ko b311092b 0x202fc; LUT handshake at frame done, runs only with
+  the bring-up parameter `isr_oem_hw_refresh=1`) and `csi_core_ops_init` (0x856c) are rewritten as readable C. No
+  behaviour change: the lifted code was already vendor-equal (`t40_hwrefresh_csi_539_oracle`, Unicorn, stock vs old
+  and vs new code, and old vs new: 2000 cases, 0 mismatches, all 224 stock instructions executed; 8 source mutants
+  die). The `isr_wlut_trace` bring-up counters are kept. Oracle-proven, not bit-exact.
+- The lifted body of `tisp_lsc_real_write_lut` is removed (122 lines + helper `t40_lsc_real_base`): its only caller is
+  `tisp_hardware_reg_refresh`, and in that mode the function always returned through `t40_writer_lsc_write`. It also
+  took `&isp_memopt + 4 * bank` for the stock `lsc_ram_lock` (stray .bss offset; never executed).
+
 ## 2026-12-22: T40 WDR register refresh and WDR tuning getter from the stock functions; dead vendor info page removed (openimp #1693, #539)
 
 - `tisp_wdr_softout_reg_refresh` (stock tx-isp-t40.ko b311092b 0x3e98c) is rewritten from the stock instructions: the
