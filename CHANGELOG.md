@@ -1523,6 +1523,29 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Proof: `t40_core_misc_539_oracle` (Unicorn, stock vs ours, every callee and function pointer trapped: 600 cases, 0
   mismatches, all 149 stock instructions executed; 3 source mutants die, 1 equivalent). Oracle-proven, not bit-exact.
 
+## 2026-12-22: T40 tx_isp_unlocked_ioctl readable; dual sensor buffer sizes like stock (openimp #539, #1730; findings #1722, #1723)
+
+- `tx_isp_unlocked_ioctl` (stock tx-isp-t40.ko b311092b 0x12398, 2988 instructions; 1941 machine-lifted lines) is now
+  about 480 lines of readable C: one `switch` plus helpers for WDR switch, dual sensor buffers, bypass bind and the
+  AE / AWB algo commands. Old object against new object in Unicorn, every command that reaches the function: 1408
+  cases, 0 differences. One wanted change is outside that run: in dual sensor modes 3 / 4 the buffer sizes of
+  0xc00c5416 / 0x800c5417 now use 10 bit per pixel for 10-bit sensors like the stock code; the lift had dropped the
+  conditional moves and always used 12 bit (#1730; no single-sensor board runs these paths).
+- The function is only reached through `regtrace_tx_isp_ioctl`. The 14 stock commands that front end answers itself
+  (inputs, sensor register / release, sensor registers, MDNS / WDR buffers, bin path, frame drop) are gone from the
+  function: their lifted copies were unreachable (and partly wrong: the lifted WDR / MDNS buffer sizes differed from
+  the stock ones). `tests/t40_ioctl_enoioctlcmd_1305_check.sh` now guards the split (front end answers them, our
+  function has no case for them, the two handlers that call the sensor ioctl treat -ENOIOCTLCMD); 5 mutants.
+- Ours on purpose, unchanged and named in the function comment: algo commands under `t40_algo_mutex` (H1, #65), the
+  OpenIMP AE algo commands, the sensor number check of 0xc0045432 (#347), link setup in `t40_ioctl_link_setup` (#145).
+- Two lift defects are kept as they were and marked in the code until their fixes have a device proof: bypass bind
+  0xc0045431 tests the whole first word instead of the channel byte (#1722, marker T40-BYPASS-WORD0); the OpenIMP AWB
+  algo commands 0xc00456e3 / 0xc00456e4 are never reached (#1723, marker T40-AWB-ALGO-CMDS).
+- Proof against the vendor module: `tools/ko_emu/oracle_t40_unlocked_ioctl_539.py`
+  (`tests/t40_unlocked_ioctl_539_oracle.sh`), all callees and callbacks trapped: 888 cases over the
+  compared commands, 0 mismatches; 1173 stock instructions run by compared commands, 1756 more only by front-end /
+  algo commands, 59 never run (all next to those); 9 of 10 source mutants die, the tenth is an equivalent change. Oracle-proven, not bit-exact.
+
 ## 2026-12-22: T40 tx_isp_core_probe readable from the stock function (openimp #1715, #539)
 
 - `tx_isp_core_probe` (stock tx-isp-t40.ko b311092b 0x7ae18) is readable C now. The machine lift was vendor-equal
