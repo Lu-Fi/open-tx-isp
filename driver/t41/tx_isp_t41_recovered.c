@@ -8652,7 +8652,7 @@ int32_t tx_isp_vic_activate_subdev(void *subdev)
 		return -EINVAL;
 	vic = *(char **)((char *)subdev + 0x10c);
 	if (!vic || IS_ERR(vic))
-		return 0;
+		return -EINVAL;	/* stock 0x2cb4: v0 is still -22 here */
 
 	lock = vic + 0x194;
 	private_mutex_lock(lock);
@@ -8779,10 +8779,13 @@ int vic_sensor_ops_sync_sensor_attr(void *sd_arg, int video_arg)
     unsigned int sensor_id;
 
     if (!subdev || subdev >= (uintptr_t)-4095)
-        return -EINVAL;
+        goto invalid;
     vic = *(uintptr_t *)(subdev + 268);
-    if (!vic || vic >= (uintptr_t)-4095)
+    if (!vic || vic >= (uintptr_t)-4095) {
+invalid:
+        isp_printf(2, "[%s %d] The parameter is invalid!\n", t41_1139_8, 1361);
         return -EINVAL;
+    }
 
     if (!video) {
         memset((void *)(vic + 276), 0, 96);
@@ -11573,8 +11576,10 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_arg, uint32_t video_arg)
     void *destination;
     unsigned int sensor_id;
 
-    if (!csi || csi >= (uintptr_t)-4095)
+    if (!csi || csi >= (uintptr_t)-4095) {
+        isp_printf(2, "[%s %d] The parameter is invalid!\n", t41_1139_23, 396);
         return -EINVAL;
+    }
     if (!video) {
         memset((void *)(csi + 276), 0, 96);
         return 0;

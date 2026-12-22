@@ -378,6 +378,15 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   mismatches, 1038/1038 stock instructions, 12 input mutants die; oracle-proven, not bit-exact); guard
   `t41_ae_init_1709_check`. Not device-tested (first AE setup only; every retune rewrote the same fields).
 
+## 2026-12-22: T41 vic activate / sync_sensor_attr error exits like stock (openimp #1757, #539)
+- `tx_isp_vic_activate_subdev` returned 0 when the subdev had no VIC device behind it; stock (0x2cb4) returns -EINVAL.
+  `vic_sensor_ops_sync_sensor_attr` and `csi_sensor_ops_sync_sensor_attr` now print the stock
+  `[%s %d] The parameter is invalid!` (level 2; 0x2e90 line 1361, 0x7548 line 396) on their -EINVAL exits for an
+  invalid subdev / device. Our extra guards (info pointer, sensor id above 2) are unchanged.
+- Proof: `tools/ko_emu/oracle_t41_small_539ae.py` against stock tx-isp-t41.ko (a7149dfe): 600 states, old code 130
+  mismatches, now 0, all 134 stock instructions run, 6 mutants die; guard `t41_small_ops_1757_check`
+  (3 source mutants). Error paths only (never taken on a probed device); host-proven, device proof owed (.34).
+
 ## 2026-12-22: T41 tisp_msca_set_mirr_flip / tisp_s_hv_flip: named flip bytes (openimp #539)
 - The six flip bytes of a scaler context (`T41_MSCALER_HV_B2..B7`, context size `T41_MSCALER_CH_BYTES`) and their bit
   positions in the MSCA flip word 0xf002c (`T41_MSCA_FLIP_POS_*`) are named; the 18 raw `settings[0x4d5] << 29` terms
