@@ -93,53 +93,42 @@ static inline int tx_isp_awb_prior_t23(unsigned int ev, const unsigned int *mode
 		wgt[1] = f_in;
 	}
 	if ((para_ot[0] & 0xffff) == 1) {
-		if (u < m0) {
-			for (i = 0; i < 4; ++i)
+		/* thresholds: outdoor high lux, outdoor low lux and indoor, blended over the two ramps */
+		for (i = 0; i < 4; ++i) {
+			switch (region) {
+			case 0:
 				th_out[i] = th_hi[i];
-			goto after_th;
-		}
-		if (u < m0 + st) {
-			for (i = 0; i < 4; ++i)
+				break;
+			case 1:
 				th_out[i] = tx_isp_awb_prior_mix(th_hi[i], th_lo[i], u - m0, st);
-			goto after_th;
-		}
-		if (u < m1) {
-			for (i = 0; i < 4; ++i)
+				break;
+			case 2:
 				th_out[i] = th_lo[i];
-			goto after_th;
-		}
-		if (u < u7) {
-			for (i = 0; i < 4; ++i)
+				break;
+			case 3:
 				th_out[i] = tx_isp_awb_prior_mix(th_lo[i], th_in[i], u - m1, st);
-			wgt[1] = tx_isp_awb_prior_mix(f_ot, f_in, u - m1, st);
-			if (en_in)
-				return region;
-			goto ot_lo;
+				break;
+			default:
+				th_out[i] = th_in[i];
+				break;
+			}
 		}
-		for (i = 0; i < 4; ++i)
-			th_out[i] = th_in[i];
+		if (region == 3)
+			wgt[1] = tx_isp_awb_prior_mix(f_ot, f_in, u - m1, st);
 		if (en_in)
 			return region;
-		goto in_off;
-after_th:
-		if (en_in == 0) {
-			if (u7 <= u)
-				goto in_off;
-			if (m1 <= u)
-				goto ot_lo;
+		/* indoor prior off: from the mesh boundary on the vendor keeps the outdoor low lux thresholds */
+		if (u7 <= u) {
+			wgt[0] = en_in;
+			for (i = 0; i < 4; ++i)
+				th_out[i] = th_lo[i];
+			wgt[1] = 0x100;
+		} else if (m1 <= u) {
+			wgt[0] = para_ot[0] & 0xffff;
+			for (i = 0; i < 4; ++i)
+				th_out[i] = th_lo[i];
+			wgt[1] = st ? (f_ot * st + (0x100 - f_ot) * (u - m1)) / st : f_ot;
 		}
-		return region;
-ot_lo:
-		wgt[0] = para_ot[0] & 0xffff;
-		for (i = 0; i < 4; ++i)
-			th_out[i] = th_lo[i];
-		wgt[1] = st ? (f_ot * st + (0x100 - f_ot) * (u - m1)) / st : f_ot;
-		return region;
-in_off:
-		wgt[0] = en_in;
-		for (i = 0; i < 4; ++i)
-			th_out[i] = th_lo[i];
-		wgt[1] = 0x100;
 		return region;
 	}
 	if ((para_ot[0] & 0xffff) == 0) {
