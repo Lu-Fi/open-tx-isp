@@ -588,6 +588,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Rename only (tx_isp_t33_bcsh.h): `t33_bcsh_ct_interp`, `t33_bcsh_hue`, `t33_bcsh_calc_bcs`, `t33_bcsh_calc_tail`, `t33_bcsh_new_para`, `t33_bcsh_init`, `t33_bcsh_switch_state`, `t33_bcsh_ev_update` use named section / state / cp / ap fields instead of hex offsets. Proof: the six oracle wrapper objects that contain them (bcshct, bcshI, bcshlist, bcshO, bcshQ, bcshsw; mipsel -O1) are byte-identical in .text, .rodata/.data and relocations before and after; the 2523 mutation texts of the T33 oracle blocks still match (21 follow the renames).
 - Not device-tested (T33L in a soak); host proof only.
 
+## 2026-12-23: tests: T32 oracle list typo and stale t3x_alias T32 rows fixed (openimp #1764)
+- `tests/Makefile`: the 14 oracle lists named `t32_binoracle_clminitt32_binoracle_gibwr` (missing space); now two targets. `tools/ko_emu/t3x_alias.tsv`: T32 rows regenerated after the de-lift splits (`t32_mdns_cmp_par_calc` / `_reg_write` etc.). `makefile_lists_1555_check` and `t3x_alias_1453_check` green again. No driver change.
+
 ## 2026-12-23: T32 LCE and CLM init proven directly against the vendor module, section offsets named (openimp #539)
 
 - New binary oracle block `t32-lceinit` (`make -C tests t32_binoracle_lceinit`): the vendor's `tisp_lce_init`
