@@ -56,6 +56,7 @@ static void *drv_km(u32 size, u32 flags) { (void)flags; return kmalloc(size, GFP
 static void drv_vf(void *p) { vfree(p); }
 static void drv_kf(void *p) { kfree(p); }
 static u32 drv_rd(u32 reg) { return t32_hw_rd(reg); }
+static void drv_wr(u32 reg, u32 val) { t32_hw_wr(reg, val); }	/* GSM RAM ports, around the reads (#1847) */
 
 /* private_dma_cache_sync (0, p, len, DMA_BIDIRECTIONAL): write back and invalidate */
 static void drv_sync(u32 dev, void *p, u32 len, u32 dir)
@@ -146,7 +147,7 @@ void t32_afgsm_irq(u32 sta, u32 sta3)
 	if (active & (1U << T32_AFG_IRQ_GSM))
 		t32_afg_stats.gsm_irqs++;
 	if (active | sys_irq)
-		flush(w, t32_afg_irq(g, active, sys_irq, 0, drv_rd, drv_gpush, w));
+		flush(w, t32_afg_irq(g, active, sys_irq, 0, drv_rd, drv_wr, drv_gpush, w));
 	spin_unlock_irqrestore(&afg_lock, f);
 }
 

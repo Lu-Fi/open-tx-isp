@@ -224,9 +224,11 @@ static inline int t32_afg_gsm_init(struct t32_afg *g, u32 width, u32 height, str
 /*
  * lib_tisp_intp_process for the AF / GSM bits of the first status word
  * (bit 6 before bit 7) and bit 63 (third word, bit 31): the handlers the two
- * inits registered.  The GSM RAM read / acknowledge writes go to w.
+ * inits registered.  The GSM RAM port writes go out through wr around the
+ * reads (#1847); the acknowledge write goes to w.
  */
 static inline int t32_afg_irq(struct t32_afg *g, u32 st0, u32 st3, u32 ch, u32 (*rd)(u32 reg),
+			      void (*wr)(u32 reg, u32 val),
 			      void (*push)(u8 ch, const struct t32_gsm_event *ev), struct t32_front_write *w)
 {
 	unsigned int n = 0;
@@ -234,7 +236,7 @@ static inline int t32_afg_irq(struct t32_afg *g, u32 st0, u32 st3, u32 ch, u32 (
 	if (g->af_on && (st0 & (1U << T32_AFG_IRQ_AF)))
 		t32_af_interrupt_static(&g->af, ch & 0xffU);
 	if (g->gsm_on && (st0 & (1U << T32_AFG_IRQ_GSM)))
-		t32_gsm_interrupt_hist(&g->ram, (u8)ch, rd, push, w, &n);
+		t32_gsm_interrupt_hist(&g->ram, (u8)ch, rd, wr, push, w, &n);
 	if (g->gsm_on && (st3 & (1U << (T32_AFG_IRQ_GSM_FD - 32))))
 		t32_gsm_irq_frame_done(&g->ram, (u8)ch);
 	return (int)n;
