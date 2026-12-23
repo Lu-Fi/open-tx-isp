@@ -15381,59 +15381,7 @@ static int tisp_rdns_awb_gain_updata(uint32_t gain_gr, uint32_t gain_gb)
     return 0;
 }
 
-/* Parameter image unpacked from the AWB statistics register block. */
-struct t31_awb_reg_par {
-    uint32_t reg0_bits10_0, reg0_bits15_12, reg0_bits26_16, reg0_bits31_28;
-    uint32_t table_lo[15], table_hi[15];
-    uint32_t reg9_bits11_0, reg9_bits27_16, reg10_bits11_0, reg10_bits27_16;
-    uint32_t reg11_bits15_0, reg11_bits31_16, reg12_bits15_0, reg12_bits31_16;
-    uint32_t reg13_bits7_0, reg13_bits15_8, reg13_bits19_16;
-};
-
-/* OEM EXACT: JZ_Isp_Awb_Reg2par — unpack AWB HW register block into parameter struct.
- * Decompiled from OEM at 0x17250. Complex bit-field extraction from AWB stat registers. */
-static int JZ_Isp_Awb_Reg2par(uint32_t *out, const uint32_t *regs)
-{
-    struct t31_awb_reg_par *par = (struct t31_awb_reg_par *)(void *)out;
-    uint32_t r0 = regs[0], stat0 = regs[9], stat1 = regs[0xa], stat2 = regs[0xb];
-    uint32_t stat3 = regs[0xc], stat4 = regs[0xd];
-    int i, j;
-    uint32_t lo_vals[16], hi_vals[16];
-
-    /* Unpack 4 register pairs (regs[1..4] and regs[5..8]) into two 7-bit tables. */
-    for (i = 0; i < 4; i++) {
-        uint32_t lo_word = regs[i + 1];
-        uint32_t hi_word = regs[i + 5];
-        for (j = 0; j < 4; j++) {
-            int shift = j * 8;
-            lo_vals[i * 4 + j] = (lo_word >> shift) & 0x7f;
-            hi_vals[i * 4 + j] = (hi_word >> shift) & 0x7f;
-        }
-    }
-
-    par->reg0_bits31_28 = r0 >> 28;
-    par->reg0_bits10_0 = r0 & 0x7ff;
-    par->reg0_bits15_12 = (r0 >> 12) & 0xf;
-    par->reg0_bits26_16 = (r0 << 5) >> 21;
-
-    for (i = 0; i < 15; i++) {
-        par->table_lo[i] = lo_vals[i];
-        par->table_hi[i] = hi_vals[i];
-    }
-
-    par->reg11_bits15_0 = stat2 & 0xffff;
-    par->reg12_bits15_0 = stat3 & 0xffff;
-    par->reg9_bits11_0 = stat0 & 0xfff;
-    par->reg9_bits27_16 = (stat0 >> 16) & 0xfff;
-    par->reg10_bits11_0 = stat1 & 0xfff;
-    par->reg10_bits27_16 = (stat1 >> 16) & 0xfff;
-    par->reg11_bits31_16 = stat2 >> 16;
-    par->reg12_bits31_16 = stat3 >> 16;
-    par->reg13_bits7_0 = stat4 & 0xff;
-    par->reg13_bits15_8 = (stat4 >> 8) & 0xff;
-    par->reg13_bits19_16 = (stat4 >> 16) & 0xf;
-    return par->reg13_bits19_16;
-}
+#line 15578
 /* OEM EXACT: tisp_s_awb_ct_trend — set AWB CT trend.
  * Decompiled from OEM at 0x63ac8. Copies the caller's 0x18-byte CT trend into the driver state. */
 int tisp_s_awb_ct_trend(void *ct_trend_in)
@@ -15626,41 +15574,7 @@ out:
 }
 
 
-/* OEM EXACT: tiziano_awb_dump — one-shot AWB register dump.
- * Decompiled from OEM at 0x1789c. Dumps AWB stat registers 0xb000-0xb058. */
-static int tiziano_awb_dump(void)
-{
-    static int dump_done;
-    if (dump_done)
-        return 0;
-    dump_done = 1;
-
-    pr_info("-----awb regs dump-----\n");
-    pr_info("0xb000: 0x%08x\n", system_reg_read(0xb000));
-    pr_info("0xb004: 0x%08x\n", system_reg_read(0xb004));
-    pr_info("0xb008: 0x%08x\n", system_reg_read(0xb008));
-    pr_info("0xb00c: 0x%08x\n", system_reg_read(0xb00c));
-    pr_info("0xb010: 0x%08x\n", system_reg_read(0xb010));
-    pr_info("0xb014: 0x%08x\n", system_reg_read(0xb014));
-    pr_info("0xb018: 0x%08x\n", system_reg_read(0xb018));
-    pr_info("0xb01c: 0x%08x\n", system_reg_read(0xb01c));
-    pr_info("0xb020: 0x%08x\n", system_reg_read(0xb020));
-    pr_info("0xb024: 0x%08x\n", system_reg_read(0xb024));
-    pr_info("0xb028: 0x%08x\n", system_reg_read(0xb028));
-    pr_info("0xb02c: 0x%08x\n", system_reg_read(0xb02c));
-    pr_info("0xb030: 0x%08x\n", system_reg_read(0xb030));
-    pr_info("0xb034: 0x%08x\n", system_reg_read(0xb034));
-    pr_info("0xb038: 0x%08x\n", system_reg_read(0xb038));
-    pr_info("0xb03c: 0x%08x\n", system_reg_read(0xb03c));
-    pr_info("0xb040: 0x%08x\n", system_reg_read(0xb040));
-    pr_info("0xb044: 0x%08x\n", system_reg_read(0xb044));
-    pr_info("0xb048: 0x%08x\n", system_reg_read(0xb048));
-    pr_info("0xb04c: 0x%08x\n", system_reg_read(0xb04c));
-    pr_info("0xb050: 0x%08x\n", system_reg_read(0xb050));
-    pr_info("0xb054: 0x%08x\n", system_reg_read(0xb054));
-    pr_info("0xb058: 0x%08x\n", system_reg_read(0xb058));
-    return 0;
-}
+#line 15805
 
 #define T31_REG_MAP_OFFSET_POS 0x0cU
 #define T31_REG_MAP_VALUE_POS  0x10U
@@ -26846,26 +26760,7 @@ int tiziano_adr_init(uint32_t width, uint32_t height)
 #define BCSH_TPARAMS_MINVMATRIX_OFF     0x125cc
 #define BCSH_TPARAMS_CLIP2_OFF          0x125f0
 
-static void tiziano_bcsh_seed_fallback_defaults(void)
-{
-    int i;
-
-    for (i = 0; i < 9; ++i) {
-        bcsh_EvList[i]       = 0x1000 * (i + 1);
-        bcsh_SminListS[i]    = 0x80  + (i * 0x10);
-        bcsh_SmaxListS[i]    = 0x100 + (i * 0x10);
-        bcsh_SminListM[i]    = 0x80  + (i * 0x08);
-        bcsh_SmaxListM[i]    = 0x100 + (i * 0x08);
-        bcsh_EvList_wdr[i]    = bcsh_EvList[i];
-        bcsh_SminListS_wdr[i] = bcsh_SminListS[i];
-        bcsh_SmaxListS_wdr[i] = bcsh_SmaxListS[i];
-        bcsh_SminListM_wdr[i] = bcsh_SminListM[i];
-        bcsh_SmaxListM_wdr[i] = bcsh_SmaxListM[i];
-    }
-
-    bcsh_OffsetRGB[0] = bcsh_OffsetRGB[1] = bcsh_OffsetRGB[2] = 0x400;
-    bcsh_OffsetRGB_wdr[0] = bcsh_OffsetRGB_wdr[1] = bcsh_OffsetRGB_wdr[2] = 0x400;
-}
+#line 27138
 
 static void tiziano_bcsh_params_refresh(void)
 {
@@ -28310,23 +28205,7 @@ int tisp_event_set_cb(int event_id, void *callback)
     return 0;
 }
 
-/* ISP event dispatcher - calls registered event callbacks */
-static int isp_event_dispatcher(int event_id)
-{
-    pr_debug("isp_event_dispatcher: Processing event %d\n", event_id);
-
-    if (event_id < 0 || event_id >= 32) {
-        pr_err("isp_event_dispatcher: Invalid event ID %d\n", event_id);
-        return -EINVAL;
-    }
-
-    if (cb[event_id]) {
-        pr_debug("isp_event_dispatcher: Calling event callback %d\n", event_id);
-        return cb[event_id](0, 0, 0, 0, 0, 0, 0, 0);
-    }
-
-    return 0;
-}
+#line 28638
 
 /* tisp_event_init - Event system initialization */
 int tisp_event_init(void)
@@ -29240,28 +29119,7 @@ int tiziano_ae_s_ev_start(uint32_t strict)
     return 0;
 }
 
-/* OEM: tiziano_ae_dump — one-shot AE register dump. OEM at 0x525ec. */
-static int tiziano_ae_dump(void)
-{
-    static int done;
-    if (done) return 0;
-    done = 1;
-    pr_info("-----ae0 regs dump-----\n");
-    { int i; u32 regs[] = {0xa004,0xa008,0xa00c,0xa010,0xa014,0xa018,0xa01c,
-        0xa020,0xa024,0xa028,0xa02c,0xa030,0xa034,0xa038,0xa03c,0xa040,
-        0xa044,0xa048,0xa04c,0xa050,0xa074,0xa078};
-    for (i = 0; i < ARRAY_SIZE(regs); i++)
-        pr_info("0x%x: 0x%08x\n", regs[i], system_reg_read(regs[i]));
-    }
-    pr_info("-----ae1 regs dump-----\n");
-    { int i; u32 regs[] = {0xa804,0xa808,0xa80c,0xa810,0xa814,0xa818,0xa81c,
-        0xa820,0xa824,0xa828,0xa82c,0xa830,0xa834,0xa838,0xa83c,0xa840,
-        0xa844,0xa848,0xa84c,0xa850,0xa874,0xa878};
-    for (i = 0; i < ARRAY_SIZE(regs); i++)
-        pr_info("0x%x: 0x%08x\n", regs[i], system_reg_read(regs[i]));
-    }
-    return 0;
-}
+#line 29719
 
 /* tiziano_ae_para_addr — defined later in file (line ~29764) */
 
