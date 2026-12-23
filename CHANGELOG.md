@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T33: dn_vis observer reads the invalidated AWB statistics bank (openimp #1862)
+
+- `awbc_work_fn` (`driver/t33/tx_isp_t33_awbc.c`): `awbc_stat_cached` invalidated the cached alias of bank `0x1608c & 3`, the `dn_vis`
+  observer (Plus, default off, no vendor counterpart) read bank `num_stat & 3` latched in the interrupt; with the work delayed by a
+  frame it read cache lines that were not invalidated. `awbc_stat_cached` now hands out the bank it invalidated and `dn_vis` reads that
+  one (the bank the long algorithm picks). No change with `dn_vis=0` and none on the vendor AWB path. Host guard
+  `check_t33_awbc_bank_1862.sh` (driver lines run for all 16 register / latched index pairs, fails on the old code, 3 mutants).
+  Not device-tested (T33L in a soak).
+
 ## 2026-12-23: T33 de-lift: RDNS register program table, LCE histogram spread without gotos, AWB init / AF names (openimp #539)
 
 - `t33_rdns_store`: the 35 list slots are the field table `t33_rdns_prog` (`driver/t32/tx_isp_t33_rdnsprog.h`, form of the DMSC / YSP

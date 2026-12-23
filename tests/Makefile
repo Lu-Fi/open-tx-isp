@@ -4122,3 +4122,10 @@ t40_ae_set_hw_539_check:
 CHECK_TARGETS += t40_data_info_1771_check
 t40_data_info_1771_check:
 	sh ./check_t40_data_info_1771.sh --mutate
+
+# openimp #1862: T33 dn_vis reads the statistics bank the AWB work invalidated (host run of the driver lines + mutants)
+.PHONY: t33_awbc_bank_1862_check
+CHECK_TARGETS += t33_awbc_bank_1862_check
+t33_awbc_bank_1862_check:
+	sh ./check_t33_awbc_bank_1862.sh ../driver
+	sh ./check_t33_awbc_bank_1862.sh ../driver --mutate
