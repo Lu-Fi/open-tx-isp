@@ -99,6 +99,9 @@ def one(a, f, obj, wd):
     cases = re.search(r': (\d+) cases, (\d+) mismatches', out)
     if rc != 0:
         first = next((x for x in out.split('\n') if x.startswith('MISMATCH') or 'error' in x), out.strip()[-160:])
+        if rc == 3:       # t33_binoracle ALIAS-MMIO guard (openimp #1801): neither PROVEN nor DEVIATION until a MAP window covers the word
+            al = next((x for x in out.split('\n') if x.startswith('ALIAS-MMIO')), '')
+            return [fn, 'ALIAS', cases.group(1) if cases else 0, c[0], c[1], c[2], '-', ' '.join(al.split())[:200]]
         return [fn, 'DEVIATION' if rc == 1 else 'UNGEN', cases.group(1) if cases else 0, c[0], c[1], c[2], '-',
                 ' '.join((('%s/%s mismatches; ' % (cases.group(2), cases.group(1)) if cases else '') + first[:200]).split())]
     empty = spec.split('\n')[0].split()[2] == 'none' and 'buf:' not in spec and 'CALLS' not in spec and 'GLOBAL' not in spec and 'REGWIN' not in spec

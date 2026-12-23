@@ -59,7 +59,10 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 the same name, e.g. isp_printf, returns 0 unrecorded too)
   MAP ADDR SIZE [OFF=V1,V2..]..  (line) map SIZE zero bytes at the fixed address ADDR on both sides (KSEG1 reads of a buffer
                                 address: unicorn translates KSEG0/1, so 0x1000 serves 0xa0001000); the LE u32 at each OFF one of the values per case;
-                                compared after the call
+                                compared after the call.  A window of at most 16 bytes may lie inside the module image
+                                (the image is loaded at 0x10000000, where KSEG1 addresses of the SoC's CPM words land:
+                                0xb00000c4 reads image + 0xc4, different bytes on the two sides): its bytes then replace
+                                the image bytes on both sides (openimp #539, T21 private_reset_tx_isp_module)
   FN NAME ...                   (line) extra fn: callback names (CALLS entries) without an fn: argument: their code addresses
                                 0x70000f00 + 0x10 * i (i = index in the sorted list of all fn names) may be used as
                                 word values in st / nest blocks (callbacks a function loads from a struct)
@@ -478,7 +481,12 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     e.heap_reset(); words = []; ptrs = []; del calllog[:]; regwin['b'].clear(); del allocd[:]
     for ka, kn, _ in kmaps['l']:
         if ka not in getattr(e, 'kmapped', ()):
-            e.uc.mem_map(ka & ~0xfff, (ka + kn - (ka & ~0xfff) + 0xfff) & ~0xfff); e.kmapped = getattr(e, 'kmapped', set()) | {ka}
+            try:
+                e.uc.mem_map(ka & ~0xfff, (ka + kn - (ka & ~0xfff) + 0xfff) & ~0xfff)
+            except Exception:       # already mapped: a small window inside the module image (see MAP in the docstring)
+                if not (e.secbase and min(e.secbase.values()) <= ka and ka + kn <= e.end and kn <= 16):
+                    raise
+            e.kmapped = getattr(e, 'kmapped', set()) | {ka}
         e.uc.mem_write(ka, bytes(kn))
     for ka, kv in kmaps['cur']:
         e.uc.mem_write(ka, struct.pack('<I', kv & M32))
@@ -681,6 +689,31 @@ class BranchCov:
         return {'insns': s.sz // 4, 'insns_hit': len(s.hit), 'branches': n, 'edges': tot, 'edges_hit': hit}
 
 
+alias_hits = {}
+
+
+def alias_install(emu, side, other):
+    """openimp #1801: the module image sits at 0x10000000 = physical address of the SoC's CPM/MMIO, and Unicorn hands
+    KSEG0/1 loads (0xb00000c4) to the hooks already translated.  A data load from a byte of the module's own CODE
+    (SHF_EXECINSTR sections: no module ever loads from its text) is therefore an MMIO read that aliased the image:
+    vendor and ours read different code bytes (equal garbage or a false DEVIATION).  Record such loads unless a MAP
+    window (kmaps) covers the word; main() fails the run (BINORACLE_ALIAS=warn: only prints, =off: no check)."""
+    if os.environ.get('BINORACLE_ALIAS', 'fail') == 'off':
+        return
+    from unicorn import UC_HOOK_MEM_READ
+    from unicorn.mips_const import UC_MIPS_REG_PC
+    code = [(b, b + e.elf.get_section(i)['sh_size']) for e in (emu, other) for i, b in e.secbase.items()
+            if e.elf.get_section(i)['sh_flags'] & 4]     # the code of both sides: the same physical word on both
+    lo, hi = min(c[0] for c in code), max(c[1] for c in code)
+
+    def h(uc, acc, addr, size, val, ud):
+        if any(l <= addr < h_ for l, h_ in code) and not any(ka <= addr < ka + kn for ka, kn, _ in kmaps['l']):
+            pc = uc.reg_read(UC_MIPS_REG_PC)
+            fn = max(((a, n) for n, a in emu.symaddr.items() if a <= pc), default=(0, '?'))[1]
+            alias_hits[(side, fn, addr)] = alias_hits.get((side, fn, addr), 0) + 1
+    emu.uc.hook_add(UC_HOOK_MEM_READ, h, None, lo, hi - 1)
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('oem'); ap.add_argument('our'); ap.add_argument('spec')
     ap.add_argument('--n', type=int, default=2000); ap.add_argument('--seed', type=int, default=1)
@@ -702,6 +735,7 @@ def main():
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
+    alias_install(oem, 'vendor', our); alias_install(our, 'ours', oem)
     fnames = sorted({t[3:] for _f in fns for t in _f[3] if t.startswith('fn:')} | kmaps.get('fn', set()))
     for emu in (oem, our):
         for i, n in enumerate(fnames):          # fn: callbacks at one fixed address in the stub page on both sides
@@ -902,6 +936,11 @@ def main():
             rep[vfn] = {'cases': st['cases'], 'mismatches': nf, 'kinds': st['kinds'], 'distinct_ret': len(st['rets']),
                         'modified_cases': st['modified'], 'cases_with_calls': st['with_calls'], 'cov': bcov.result()}
     print('t33_binoracle: %d cases, %d mismatches' % (total, bad))
+    for (side, fn, ad), n in sorted(alias_hits.items()):
+        print('ALIAS-MMIO %s %s reads %#x (%d times): physical address inside the module image, no MAP window' % (side, fn, ad, n))
+    if alias_hits and os.environ.get('BINORACLE_ALIAS', 'fail') == 'fail':
+        print('t33_binoracle: FAIL, MMIO read aliases the module image (openimp #1801): add a MAP window or BINORACLE_ALIAS=warn')
+        return 3
     if cov:
         cover_report(cov)
     if a.report:
