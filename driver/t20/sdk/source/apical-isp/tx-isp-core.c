@@ -919,20 +919,23 @@ static long isp_core_set_clk(struct tx_isp_core_device *core, int state)
 #endif
 extern void tx_isp_t20_simple_awb_thread(void);
 extern void tx_isp_t20_simple_awb_thread_reset(void);
+#if !ISP_HAS_CONNECTION_DEBUG
+void apical_cmd_process(void);	/* as apical_cmd_interface.h */
+#endif
 
 static int isp_fw_process(void *data)
 {
 	while (!kthread_should_stop()) {
 		apical_process();
+		/* openimp #1749: stock tx-isp-t20.ko 0xe6d4/0xe6dc (t10 0xe2a4/0xe2ac)
+		 * polls the API mailbox (0x2048) after apical_process in every loop */
+		apical_cmd_process();
 		/* openimp #1092: compact AWB calculation, as the vendor AWB in
 		 * the firmware thread (statistics were read in the IRQ) */
 		tx_isp_t20_simple_awb_thread();
-#if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API
-		apical_cmd_process();
-#endif //ISP_HAS_API
 		/*
 		 * Until every late T20 FSM path is recovered, preserve the stable
-		 * bring-up state formerly imposed by the broken API-buffer loop.  Park
+		 * bring-up state of the simple AE/AWB modes.  Park
 		 * explicitly instead of burning the CPU; kthread_stop() wakes us.
 		 * Not with the OEM AE (t20_simple_ae=0) or the OEM AWB
 		 * (t20_simple_awb=0): they are driven by firmware events (AE
