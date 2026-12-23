@@ -810,20 +810,28 @@ T33_MDNS_FN t33_mdns_cur_flat(u32 *v)
 
 /*
  * The p1 / p2 block (func_cur_p1p2_para_update / func_ref_p1p2_para_update):
- * 0x61 words copied from s to d, the tables at d + 0x1f (8), d + 0x15 (4) and
- * d + 0x11 (4) sorted ascending, the segment at d + 0x51 with its slope to
- * d + 0x61.
+ * the block's words copied from s to d, its 8-entry table and its two 4-entry
+ * tables sorted ascending, the segment with its slope behind the block.
+ * Word positions inside the block; the vendor module has no names for them.
  */
+enum {
+	T33_MDNS_P1P2_TAB4_A = 17,	/* 4 words, sorted */
+	T33_MDNS_P1P2_TAB4_B = 21,	/* 4 words, sorted */
+	T33_MDNS_P1P2_TAB8 = 31,	/* 8 words, sorted */
+	T33_MDNS_P1P2_SEG = 81,		/* x0, x1, y0, y1 */
+	T33_MDNS_P1P2_WORDS = 97,	/* copied words; the segment's slope follows */
+};
+
 static inline void t33_mdns_p1p2(u32 *v, u32 s, u32 d)
 {
 	u32 k;
 
-	for (k = 0; k < 0x61; k++)
+	for (k = 0; k < T33_MDNS_P1P2_WORDS; k++)
 		v[d + k] = v[s + k];
-	t33_mdns_sort(v + d + 0x1f, 8);
-	t33_mdns_sort(v + d + 0x15, 4);
-	t33_mdns_sort(v + d + 0x11, 4);
-	t33_mdns_seg(v, d + 0x51, d + 0x61);
+	t33_mdns_sort(v + d + T33_MDNS_P1P2_TAB8, 8);
+	t33_mdns_sort(v + d + T33_MDNS_P1P2_TAB4_B, 4);
+	t33_mdns_sort(v + d + T33_MDNS_P1P2_TAB4_A, 4);
+	t33_mdns_seg(v, d + T33_MDNS_P1P2_SEG, d + T33_MDNS_P1P2_WORDS);
 }
 
 /* func_cur_p1p2_para_update: words 0x80.. to 0x619.. */

@@ -120,10 +120,20 @@ static inline void t33_lceev_l16(struct t33_lce_pf *c, u32 *l16)
 		T33_SW(l16, 0x23 + k, T33_LIP4(c, 0x5d4 + 0x10 * k));
 }
 
-/* list 37 (LSF) words from the mirror (the vendor writes some twice, with the same value) */
+/* the four weight sets of list 37: first slot, first mirror byte */
+static const struct {
+	u16 slot, mirror;
+} t33_lsf_l37_sets[4] = {
+	{ 0x21, 0x68c }, { 0x2a, 0x70c }, { 0x33, 0x7cc }, { 0x3c, 0x84c },
+};
+
+/*
+ * list 37 (LSF) words from the mirror (the vendor writes some twice, with the same value, and the weight sets
+ * interleaved; here set by set)
+ */
 static inline void t33_lceev_l37(struct t33_lce_pf *c, u32 *l37)
 {
-	u32 k;
+	u32 k, n;
 
 	T33_SW(l37, 9, (T33_LIW(c, 0x538) & 0xfU) << 8 | (T33_LIW(c, 0x53c) & 0x1fU));
 	T33_SW(l37, 0xa, (T33_LIW(c, 0x8d4) & 0xffffU) | T33_LIW(c, 0x8d8) << 16);
@@ -144,12 +154,9 @@ static inline void t33_lceev_l37(struct t33_lce_pf *c, u32 *l37)
 	T33_SW(l37, 0x19, (T33_LIW(c, 0x7c4) & 1U) << 8 | (T33_LIW(c, 0x7c8) & 1U) << 16 | (T33_LIW(c, 0x7c0) & 1U));
 	for (k = 0; k < 5; k++)		/* the Gauss low pass */
 		T33_SW(l37, 0x1b + k, T33_LIP2(c, 0x56c + 8 * k, 0x568 + 8 * k, 0xfffU));
-	for (k = 0; k < 8; k++) {	/* the four weight sets */
-		T33_SW(l37, 0x21 + k, T33_LIP4(c, 0x68c + 0x10 * k));
-		T33_SW(l37, 0x2a + k, T33_LIP4(c, 0x70c + 0x10 * k));
-		T33_SW(l37, 0x33 + k, T33_LIP4(c, 0x7cc + 0x10 * k));
-		T33_SW(l37, 0x3c + k, T33_LIP4(c, 0x84c + 0x10 * k));
-	}
+	for (n = 0; n < 4; n++)		/* the four weight sets: 32 mirror words into 8 slots each */
+		for (k = 0; k < 8; k++)
+			T33_SW(l37, t33_lsf_l37_sets[n].slot + k, T33_LIP4(c, t33_lsf_l37_sets[n].mirror + 16 * k));
 }
 
 /*

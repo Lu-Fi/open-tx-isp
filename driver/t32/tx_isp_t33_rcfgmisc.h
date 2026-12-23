@@ -30,6 +30,16 @@ extern u8 *rcfg_buf_info[];
 #define T33_ISPINIT_CHAN_OFF	904U
 
 /*
+ * The ISP attribute block as words (position names; the vendor module has
+ * no names for them) and the registers of the interrupt switch.
+ */
+#define T33_ISPATTR_W3		3U	/* cleared by the switch */
+#define T33_ISPATTR_INT_STAT	21U	/* three words: the latched status registers */
+#define T33_RCFG_INT_STAT_REG	0xd088U	/* 0xd088, 0xd08c, 0xd090 */
+#define T33_RCFG_CH_MASK_A	0xf0144U	/* per output channel (+ 0x100 each) */
+#define T33_RCFG_CH_MASK_B	0xf0164U
+
+/*
  * lib_tisp_rcfg_cfg_trig: write the whole register list of channel id, then
  * count the trigger of that channel.
  */
@@ -62,24 +72,21 @@ static inline void t33_rcfg_reset_reg_cfg(void)
  */
 static inline void t33_rcfg_switch_interrupt(u32 id)
 {
-	u32 ch, isp;
+	u32 ch, k, *isp;
 
 	id &= 0xff;
 	if (!id)
 		ch = (*(u32 *)(stIspInitPar + T33_ISPINIT_CHAN_OFF) - 1) & 0xff;
 	else
 		ch = (id - 1) & 0xff;
-	isp = *(u32 *)(stModuleAttr + ch * T33_MODATTR_STRIDE + T33_MODATTR_ISP_OFF);
-	*(u32 *)(isp + 12) = 0;
-	*(u32 *)(isp + 84) = system_reg_read(0xd088);
-	*(u32 *)(isp + 88) = system_reg_read(0xd08c);
-	*(u32 *)(isp + 92) = system_reg_read(0xd090);
-	system_reg_write(0xf0144, 1);
-	system_reg_write(0xf0164, 1);
-	system_reg_write(0xf0244, 1);
-	system_reg_write(0xf0264, 1);
-	system_reg_write(0xf0344, 1);
-	system_reg_write(0xf0364, 1);
+	isp = *(u32 **)(stModuleAttr + ch * T33_MODATTR_STRIDE + T33_MODATTR_ISP_OFF);
+	isp[T33_ISPATTR_W3] = 0;
+	for (k = 0; k < 3; k++)
+		isp[T33_ISPATTR_INT_STAT + k] = system_reg_read(T33_RCFG_INT_STAT_REG + 4 * k);
+	for (k = 0; k < 3; k++) {
+		system_reg_write(T33_RCFG_CH_MASK_A + (k << 8), 1);
+		system_reg_write(T33_RCFG_CH_MASK_B + (k << 8), 1);
+	}
 }
 
 #endif /* TX_ISP_T33_RCFGMISC_H */
