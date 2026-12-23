@@ -193,7 +193,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   through both `check` and `check-par`. Red on origin/next ("9 passed, 2 failed, 2 skipped"), green after
   ("2 passed, 2 failed, 8 skipped").
 
-## 2026-12-23: tests: T41 AE/Defog oracles compare only the objects a run wrote (openimp #1861)
+## 2026-12-23: tests: T40 hand state specs for the "unclear" rows of the proof-gap review (openimp #539)
+
+- Host only (Unicorn, vendor `tx-isp-t40.ko` vs the unit object), no driver change. New `tools/ko_emu/hand_t40/` specs,
+  used by `oracle_auto.py --hand` (nightly and merge oracle) and by the new `tests/t40_handoracle_1223_oracle.sh`
+  (make target `t40_handoracle_1223_oracle`, SKIP without the vendor inputs): `frame_chan_event` (50 of 52 vendor
+  branch directions, the other two cannot run), `tx_isp_core_probe` (23 of 24), `ISPAWBInterpolation1` (2 of 2),
+  `Tiziano_Awb_Ct_Cal` (24 of 30, six unreachable), `Tiziano_Awb_Ct_Detect_GrayWorld` (4 of 4) and
+  `Tiziano_Awb_Ct_Detect_GrayWorld_mode` (46 of 46): equal to the vendor in every case, source mutants die.
+- `ispcore_core_ops_init.spec` (97 of 98 directions) is the acceptance spec for openimp #1737: the current lift
+  differs from the vendor in the two signed tests named there; the test target runs it only with `T40_HAND_ALL=1`.
+- Spec limits, written into the files: `isp_printf` is compared by level (and format where ours uses a plain string),
+  `frame_chan_event` wake-up compared as one call on the wait queue (vendor `private_wake_up`, ours
+  `private_wake_up_all`), zero interpolation spans left out (vendor divides by zero).
 
 - `oracle_t41_vae_direct_1480.py` (--chain, --defog) and `oracle_t41_ae_c.py` (--chain) failed on a clean next:
   data_diff compared all module objects of NEW_O and the pinned BASE_O, also 43 that no side touches and that only

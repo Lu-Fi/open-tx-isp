@@ -4483,3 +4483,9 @@ t23_dmsc_init_1820_check:
 CHECK_TARGETS += mutant_strict_1943_check
 mutant_strict_1943_check:
 	python3 ./mutant_strict_1943_check.py --mutate
+
+# openimp #539: T40 hand state specs for the "unclear" rows of the 2026-12-23 proof-gap review vs the vendor ko
+ORACLES += t40_handoracle_1223_oracle
+.PHONY: t40_handoracle_1223_oracle
+t40_handoracle_1223_oracle:
+	sh ./t40_handoracle_1223_oracle.sh
