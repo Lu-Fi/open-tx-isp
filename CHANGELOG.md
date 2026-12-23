@@ -873,6 +873,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
 - `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
 
+## 2026-12-23: tests: T32 oracle list typo and stale t3x_alias T32 rows fixed (openimp #1764)
+- `tests/Makefile`: the 14 oracle lists named `t32_binoracle_clminitt32_binoracle_gibwr` (missing space); now two targets. `tools/ko_emu/t3x_alias.tsv`: T32 rows regenerated after the de-lift splits (`t32_mdns_cmp_par_calc` / `_reg_write` etc.). `makefile_lists_1555_check` and `t3x_alias_1453_check` green again. No driver change.
+
 ## 2026-12-23: T32 LCE and CLM init proven directly against the vendor module, section offsets named (openimp #539)
 
 - New binary oracle block `t32-lceinit` (`make -C tests t32_binoracle_lceinit`): the vendor's `tisp_lce_init`
