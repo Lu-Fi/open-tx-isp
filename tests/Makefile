@@ -4478,3 +4478,65 @@ t32_binoracle_deinit:
 ORACLES += t32_binoracle_afirq
 t32_binoracle_afirq:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-afirq
+
+# T32 tisp_ccm_param_array_get (0x8d128) / tisp_ccm_init (0x8ce04) and tisp_ccm_param_array_set (0x8d218) vs
+# driver/t32/tx_isp_t32_ccm.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_ccmarr
+ORACLES += t32_binoracle_ccmarr
+t32_binoracle_ccmarr:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-ccmarr
+
+.PHONY: t32_binoracle_ccmset
+ORACLES += t32_binoracle_ccmset
+t32_binoracle_ccmset:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-ccmset
+
+# T32 tisp_af_param_array_get (0x3a000) / tisp_bcsh_param_array_get (0x7ea78) / tisp_lce_param_array_get (0x59004)
+# / tisp_lce_param_array_set (0x590dc) vs driver/t32/tx_isp_t32_af.h, _bcsh.h, _lcem.h, _lcehist.h
+# (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_arrays
+ORACLES += t32_binoracle_arrays
+t32_binoracle_arrays:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-arrays
+
+.PHONY: t32_binoracle_lcearr
+ORACLES += t32_binoracle_lcearr
+t32_binoracle_lcearr:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-60} ./t33_binoracle/run.sh t32-lcearr
+
+# T32 tisp_lce_par (0x5709c) vs driver/t32/tx_isp_t32_blkrest.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_lcepar
+ORACLES += t32_binoracle_lcepar
+t32_binoracle_lcepar:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-lcepar
+
+# T32 tisp_af_init (0x39c68) vs driver/t32/tx_isp_t32_af.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_afinit
+ORACLES += t32_binoracle_afinit
+t32_binoracle_afinit:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-afinit
+
+# T32 tisp_bcsh_init (0x7e5c0) vs driver/t32/tx_isp_t32_bcsh.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_bcshinit
+ORACLES += t32_binoracle_bcshinit
+t32_binoracle_bcshinit:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-bcshinit
+
+# T32 tisp_day_or_night_s_ctrl (0xb0144) / tisp_day_or_night_par_refresh (0xafefc) vs
+# driver/t32/tx_isp_t32_blkrest.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_dnctl
+ORACLES += t32_binoracle_dnctl
+t32_binoracle_dnctl:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-dnctl
+
+.PHONY: t32_binoracle_dnref
+ORACLES += t32_binoracle_dnref
+t32_binoracle_dnref:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-dnref
+
+# T32 tisp_bcsh_adjust_hue (0x7cce8) vs t32_bcsh_hue, driver/t32/tx_isp_t32_bcsh.h (openimp #539; SKIP without
+# T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_bcshhue
+ORACLES += t32_binoracle_bcshhue
+t32_binoracle_bcshhue:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-500} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-bcshhue

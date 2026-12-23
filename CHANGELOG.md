@@ -222,6 +222,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   register-index form there (openimp #1871, not fixed here).
 - `t32-lcem` also runs tisp_lce_dn_params_refresh (0x594b0), 12 mutants; fixed argument vectors (VEC) now pin the
   "high word set" case of tisp_lce_tgain_update, whose mutant had died through one random case only.
+- Third batch, 14 more functions in 10 blocks, 300 .. 500 states each, 11 .. 18 mutants per block; every mutant
+  differs in at least 11 of 100 .. 400 cases (counted without stop-at-first; the "index high bits" mutant of
+  `t32-dnctl` in 5 fixed VEC rows), none dies by a single random case:
+  `t32-ccmarr` (tisp_ccm_param_array_get, tisp_ccm_init), `t32-ccmset` (tisp_ccm_param_array_set incl. payload kept /
+  freed / allocated, 4/4 branches), `t32-arrays` (tisp_af_param_array_get, tisp_bcsh_param_array_get), `t32-lcearr`
+  (tisp_lce_param_array_get with the vendor's tisp_lce_get_show_data, tisp_lce_param_array_set 6/6), `t32-lcepar`
+  (tisp_lce_par), `t32-afinit` (tisp_af_init with the vendor's malloc_cfg / par_init / all_reg_write), `t32-bcshinit`
+  (tisp_bcsh_init with the vendor's tisp_csc_api_get, both source paths), `t32-dnctl` (tisp_day_or_night_s_ctrl,
+  14/14), `t32-dnref` (tisp_day_or_night_par_refresh), `t32-bcshhue` (tisp_bcsh_adjust_hue, 20/20; the block is
+  passed by value on the stack). Make targets `t32_binoracle_{ccmarr,ccmset,arrays,lcearr,lcepar,afinit,bcshinit,dnctl,dnref,bcshhue}`.
+  Not covered: tisp_ccm_init's "foreign identification word" report (ours refuses such a section) and tisp_af_init's
+  four "allocation failed" reports (the vendor writes through the NULL pointer afterwards).
+- Deviation found, not fixed here: `t32_ccm_start` refuses a section whose exposure switch +0x35f is 0, the vendor
+  starts it with unit gains (openimp #1874).
 
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
