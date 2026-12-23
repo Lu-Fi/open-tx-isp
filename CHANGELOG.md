@@ -198,6 +198,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   kinds, then a known function must return its reference value in all four engines; each dropped restore is caught.
   Harness fault only, no driver change.
 
+## 2026-12-23: t32: hand oracles for functions the automatic oracle cannot generate (openimp #539)
+
+- Tests only, no driver change. Six `tests/t33_binoracle/t32-*` blocks run 19 T32 functions that the nightly oracle
+  reports as UNGEN (ops-table ports, kernel-only callees) against the vendor `tx-isp-t32.ko` instructions, 300-600 states per
+  function and 10 mutants per block that must die:
+  `t32-event` (tisp_event_init / push / work_empty / exit / process: stateful queue, OS calls and handler words compared),
+  `t32-dispatch` (tisp_ct_update, tisp_short_tgain_update, tisp_short_ev_update, tisp_lcac_no_refresh),
+  `t32-longupd` (tisp_long_ev_update, tisp_long_tgain_update), `t32-lceirq` (tisp_lce_interrupt_static,
+  tisp_lsf_interrupt_static, tisp_lce_wake_up), `t32-blkmisc` (tisp_awb_deinit, tisp_vic_mdma_enable, tisp_ae_algo_init), `t32-lcem` (tisp_lce_wdr_en,
+  tisp_lce_tgain_update).
+  Vendor branch coverage 100 % except the one branch of tisp_event_push that is the deviation below.
+  Make targets `t32_binoracle_{event,dispatch,longupd,lceirq,blkmisc,lcem}`; `tests/t33_binoracle/cov.sh <block>` prints the coverage.
+- `proof_audit.py` knows the oracle's other line keywords (PTRSYM, MAP, FN, GP, POLL, GBANK, SETO, ONOP).
+- Deviations found, not fixed here: `t32_event_push` dereferences NULL on a never-initialised channel where the vendor
+  returns 0 (openimp #1839); the GSM histogram RAM is read before the read port is armed, because `t32_gsm_read_ram` defers
+  the control writes (openimp #1847).
+
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
 - The 12 queued t32t33 ranges conflicted with each other in `tools/ko_emu/t3x_alias.tsv` (generated) and in two parallel

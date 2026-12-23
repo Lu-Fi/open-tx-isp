@@ -4421,3 +4421,46 @@ t32_mutbuild_1910_check:
 	sh ./check_t32_mutbuild_1910.sh . ../driver/t32
 t32_mutbuild_check:
 	sh ./check_t32_mutbuild.sh -j $${T32O_JOBS:-4} . ../driver/t32
+
+# T32 event queue: tisp_event_init / push / work_empty / exit / process (0x28cf0 .. 0x2900c) vs t32_event_*
+# (driver/t32/tx_isp_t32_event.h), stateful hand oracle (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_event
+ORACLES += t32_binoracle_event
+t32_binoracle_event:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-600} MUT_N=$${MUT_N:-600} ./t33_binoracle/run.sh t32-event
+
+# T32 update fan-outs: tisp_ct_update (0x24d34) / tisp_short_tgain_update (0x24918) / tisp_short_ev_update (0x24ce0) /
+# tisp_lcac_no_refresh (0x90190) vs driver/t32/tx_isp_t32_dispatch.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_dispatch
+ORACLES += t32_binoracle_dispatch
+t32_binoracle_dispatch:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-600} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-dispatch
+
+# T32 long-frame fan-outs: tisp_long_ev_update (0x249ec) / tisp_long_tgain_update (0x24588) vs t32_long_ev_update /
+# t32_long_tgain_update (driver/t32/tx_isp_t32_blkrest.h; openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_longupd
+ORACLES += t32_binoracle_longupd
+t32_binoracle_longupd:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-600} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-longupd
+
+# T32 LCE interrupt path: tisp_lce_interrupt_static (0x583fc) / tisp_lsf_interrupt_static (0x582f8) /
+# tisp_lce_wake_up (0x596b4) vs driver/t32/tx_isp_t32_blkrest.h + tx_isp_t32_lsf.h (openimp #539; large buffers
+# per case, so 300 states; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_lceirq
+ORACLES += t32_binoracle_lceirq
+t32_binoracle_lceirq:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-100} ./t33_binoracle/run.sh t32-lceirq
+
+# T32 tisp_awb_deinit (0x3b89c) / tisp_vic_mdma_enable (0xacde0) / tisp_ae_algo_init (0x3597c) vs
+# driver/t32/tx_isp_t32_blkrest.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_blkmisc
+ORACLES += t32_binoracle_blkmisc
+t32_binoracle_blkmisc:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-600} MUT_N=$${MUT_N:-200} ./t33_binoracle/run.sh t32-blkmisc
+
+# T32 tisp_lce_wdr_en (0x59460) / tisp_lce_tgain_update (0x59388) vs driver/t32/tx_isp_t32_lcem.h
+# (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_lcem
+ORACLES += t32_binoracle_lcem
+t32_binoracle_lcem:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-lcem
