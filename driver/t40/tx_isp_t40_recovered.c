@@ -428,7 +428,6 @@ static unsigned char __attribute__((aligned(4))) fs_subdev_ops[20] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 
 };
-static uintptr_t data_2000;
 static const char LC67[] = "Antiflicker nodes: %d: step : ";
 static unsigned char __attribute__((aligned(4))) LC69[4] = {
     0x0a, 0x00, 0x00, 0x00, 
@@ -42569,7 +42568,7 @@ int tx_isp_fs_probe(struct platform_device *pdev)
     memset(v0, 0, sizeof(*v0));
     fs_isp_ch0_pdtime = (uint32_t)&v0->pre_dequeue_time;
     v0->pre_dequeue_time = isp_ch0_pre_dequeue_time;
-    s5_1 = *(void **)((char *)arg1 + 0x17);
+    s5_1 = *(void **)((char *)arg1 + 0x5c);   /* OEM lw 92(pdev): platform data (was +0x17, x4 slip, openimp #1848) */
     result_1 = tx_isp_subdev_init(arg1, v0, &fs_subdev_ops);
     result = result_1;
 
@@ -42594,7 +42593,7 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 
                 if (s0_1 != NULL && (unsigned long)s0_1 < 0xfffff001 &&
                     s2_1 != NULL && (unsigned long)s2_1 < 0xfffff001) {
-                    v0_13 = *(uint32_t *)((char *)s2_1 + 4);   /* index/type/link/state bytes, the OEM copies them as one word */
+                    v0_13 = *(uint8_t *)((char *)s2_1 + 4);   /* OEM 0xf404 lbu: the pad index byte only (the lift copied index/type/link/state as one word) */
                     s0_1->pad = s2_1;
                     s0_1->index = v0_13;
 
@@ -42606,7 +42605,7 @@ int tx_isp_fs_probe(struct platform_device *pdev)
                         memset(s0_1->vb2_queue, 0, 0x21c);
                         *(uint32_t *)(s0_1->vb2_queue + 0x1c) = 2;
                         *(uint32_t *)(s0_1->vb2_queue + 0x14) = 0x88;
-                        *(uint32_t *)(s0_1->vb2_queue + 0x18) = (uint32_t)&data_2000;
+                        *(uint32_t *)(s0_1->vb2_queue + 0x18) = 0x2000;   /* OEM 0xf44c li v0,8192 (was &data_2000, openimp #1848) */
                         *(uint32_t *)(s0_1->vb2_queue + 0x1f0) = (uint32_t)(s0_1->vb2_queue + 0x1f0);
                         *(uint32_t *)(s0_1->vb2_queue + 0x1f4) = (uint32_t)(s0_1->vb2_queue + 0x1f0);
                         *(uint32_t *)(s0_1->vb2_queue + 0x00) = 1;
