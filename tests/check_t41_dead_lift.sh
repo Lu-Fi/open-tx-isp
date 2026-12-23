@@ -14,6 +14,10 @@
 #         openimp #1362); ISPAWBInterpolation2 ignored stack args 4..6 there.
 #  #1779: tisp_comn_param_array_get (stock 0x18708; only stock caller
 #         tisp_code_tuning_ioctl is not ported; the lift wrote all headers to +0).
+#  #539:  tisp_ae_get_bv (+ its getter tisp_g_ae_bv), tisp_ae_algo_handle,
+#         tisp_blc_ae_write_dgain, tisp_s_wdr_en_lifted: read never-assigned
+#         locals / lost arguments; live code is t41ae_* in tx_isp_t41_ae_c.inc
+#         and the readable tisp_s_wdr_en.
 # --mutate: a revived definition or a new call must fail.
 # Exit 0 = ok, 1 = violation.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
@@ -34,6 +38,9 @@ DEAD='tisp_awb_long_alogrithm tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld
  tx_isp_set_ae_algo_open_isra_23 tx_isp_set_default_bin_path_isra_16 tx_isp_switch_bin_isra_78
  tx_isp_tmo_g_curve_isra_72 tx_isp_tmo_s_curve_isra_34
  tisp_comn_param_array_get'
+# #539 (2026-12-22): lifted leftovers of the translated AE / WDR enable (video_input_cmd_set also went,
+# its name stays in the driver as a log string and is not listed here)
+DEAD="$DEAD tisp_ae_get_bv tisp_g_ae_bv tisp_ae_algo_handle tisp_blc_ae_write_dgain tisp_s_wdr_en_lifted"
 re=$(echo $DEAD | sed 's/ /|/g')
 run() {  # $1 = driver dir
 	if cat "$1"/*.c "$1"/*.h 2>/dev/null |

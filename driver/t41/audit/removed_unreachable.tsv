@@ -621,3 +621,9 @@ tisp_clm_write_lut	0x649c4	143	b-dup
 tisp_clm_pm_resume	0x64c60	12	b
 tisp_comn_param_array_get	0x18708	56	dead-1779
 tisp_msca_ch_curve_write	0x601a0	788	dead-1222
+video_input_cmd_set	0x5e20	281	dead-1222
+tisp_ae_get_bv	0x231c8	213	dead-1222
+tisp_ae_algo_handle	0x2c0f4	397	dead-1222
+tisp_blc_ae_write_dgain	0x36a98	142	dead-1222
+tisp_s_wdr_en_lifted	0x6c850	266	dead-1222
+tisp_g_ae_bv	0x6e86c	8	dead-1222
