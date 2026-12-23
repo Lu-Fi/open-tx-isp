@@ -56,6 +56,11 @@ Function-level diff (instructions with relocations compared by symbol, `jr`/`jr.
 every `t32_*_oracle` then prints `SKIP (reference C not in next ...)` and exits 0 (a failure under `T40_ORACLE_STRICT=1` /
 `check-oracles`); `t32_tmotab_check` and `t32_rdnstab_check` skip the same way when commit 2e2e06bc is not in the repository.
 Run the T32 oracles on `claude/t32-ds-batch`.
+`t32_mutstale_check` (in `make check`, openimp #1804) needs no reference C: it fails when a sed mutation line of a
+`t32_oracle/*.conf` or `t33_binoracle/*.conf` no longer changes its header in `driver/t32`, so a rename or rewrite of the driver
+text must move the mutation lines with it (in reference mode `run.sh` would report them as "mutation did not apply").
+Reference fixes for the production module: `fix_csc_api_get.sh` (bcsh, bcshf: tx-isp-t32.ko 71bfc866 `tisp_csc_api_get`
+always copies the CSC API image, openimp #1805).
 
 Reference = Matt Davis' mechanical MIPS-to-C recovery of the vendor T32 module (opensensor/open-tx-isp PR #15, branch
 `t32/recovered-baseline` 2e2e06bc), the needed functions copied unchanged into `t32_oracle/ref/` by `t32_oracle/import_ref.sh`
