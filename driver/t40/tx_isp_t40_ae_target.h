@@ -241,8 +241,8 @@ static inline uint32_t t40_aet_aim(uint32_t ev_q10, uint32_t target, uint32_t lu
 static inline uint32_t t40_aet_target(const uint32_t *evl, const uint32_t *tgl, uint32_t ev_q10, uint32_t luma,
 				      uint32_t *ev_aim)
 {
-	uint32_t t0 = t40_ae_long_target(ev_q10, evl, tgl, T40_AET_Q) & 0xffffU;
-	uint32_t aim = t40_aet_aim(ev_q10, t0, luma);
+	uint32_t target_now = t40_ae_long_target(ev_q10, evl, tgl, T40_AET_Q) & 0xffffU;
+	uint32_t aim = t40_aet_aim(ev_q10, target_now, luma);
 
 	if (ev_aim)
 		*ev_aim = aim;

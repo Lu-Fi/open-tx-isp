@@ -49,6 +49,10 @@ static const u16 t40_wdrf_curve_def[33] = {
 #define T40_WDRF_N	33		/* curve entries */
 #define T40_WDRF_CSZ	(2 * T40_WDRF_N)
 
+/* u8 field of the record (macros: an inline function swaps two registers in the caller, not bit-exact) */
+#define t40_wdrf_r8(p, off)	((p)[off])
+#define t40_wdrf_w8(p, off, v)	((p)[off] = (v))
+
 static inline u32 t40_wdrf_r16(const u8 *p, u32 off)
 {
 	return *(const u16 *)(p + off);
@@ -194,7 +198,7 @@ static inline void t40_wdrf_segn(u16 *c, const u8 *a, const u8 *b, u32 d, int sp
  */
 static inline void t40_wdrf_curve(const u8 *p, u16 *c, u32 set, u32 u)
 {
-	const u8 *s = p + set;
+	const u8 *s = p + set;	/* curve n of the set is s + n * T40_WDRF_CSZ */
 	u32 k[6], i;
 
 	for (i = 0; i < 6; i++)
@@ -204,22 +208,28 @@ static inline void t40_wdrf_curve(const u8 *p, u16 *c, u32 set, u32 u)
 	if (u <= k[1])
 		t40_wdrf_seg(c, NULL, s, (u - k[0]) & 0xffff, 5);
 	else if (u <= k[2])
-		t40_wdrf_seg(c, s, s + 0x42, (u - k[1]) & 0xffff, 6);
+		t40_wdrf_seg(c, s, s + 1 * T40_WDRF_CSZ, (u - k[1]) & 0xffff, 6);
 	else if (u <= k[3])
-		t40_wdrf_seg(c, s + 0x42, s + 0x84, (u - k[2]) & 0xffff, 7);
+		t40_wdrf_seg(c, s + 1 * T40_WDRF_CSZ, s + 2 * T40_WDRF_CSZ, (u - k[2]) & 0xffff, 7);
 	else if (u <= k[4])
-		t40_wdrf_seg(c, s + 0x84, s + 0xc6, (u - k[3]) & 0xffff, 7);
+		t40_wdrf_seg(c, s + 2 * T40_WDRF_CSZ, s + 3 * T40_WDRF_CSZ, (u - k[3]) & 0xffff, 7);
 	else if (u <= k[5])
-		t40_wdrf_segn(c, s + 0xc6, s + 0x108, (u - k[4]) & 0xffff, (int)(k[5] - k[4]));
+		t40_wdrf_segn(c, s + 3 * T40_WDRF_CSZ, s + 4 * T40_WDRF_CSZ, (u - k[4]) & 0xffff, (int)(k[5] - k[4]));
 	else
-		memcpy(c, s + 0x108, T40_WDRF_CSZ);
+		memcpy(c, s + 4 * T40_WDRF_CSZ, T40_WDRF_CSZ);
 }
+
+/* luminance statistics of the WDR parameter record */
+#define T40_WDRF_HIST		0x2bc8	/* 160 bin histogram */
+#define T40_WDRF_LUM_OUT	0x32d8	/* four luminance levels (u16, ..0x32de) */
+#define T40_WDRF_LUM_WGT	0x32e0	/* weights */
+#define T40_WDRF_LUM_LVL	0x32e4	/* levels */
 
 /* luminance levels +0x32d8..0x32de of the 160 bin histogram +0x2bc8 (levels +0x32e4, weights +0x32e0) */
 static inline void t40_wdrf_lum(u8 *p, const u16 *lut)
 {
-	tisp_wdr_get_lum_s((uintptr_t)(p + 0x2bc8), (uintptr_t)(p + 0x32e4), (uintptr_t)(p + 0x32d8),
-			   (uintptr_t)(p + 0x32e0), (uintptr_t)lut);
+	tisp_wdr_get_lum_s((uintptr_t)(p + T40_WDRF_HIST), (uintptr_t)(p + T40_WDRF_LUM_LVL),
+			   (uintptr_t)(p + T40_WDRF_LUM_OUT), (uintptr_t)(p + T40_WDRF_LUM_WGT), (uintptr_t)lut);
 }
 
 /* ramp step of the curve knots a -> b: ((b - a + add) & mask) >> sh (a, b signed) */
@@ -259,14 +269,14 @@ static inline u32 t40_wdrf_l2l_sel(u8 v)
 	return v > 69 ? 15 : v;
 }
 
-int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
+int64_t Tiziano_wdr_fusion_fpga(uintptr_t wdr_para)
 {
-	u8 *p = (u8 *)a0;
+	u8 *p = (u8 *)wdr_para;
 	u32 frm = p[0], lexp = t40_wdrf_r32(p, 0xc), exp = t40_wdrf_r32(p, 0x10), g4 = t40_wdrf_r16(p, 0x3152);
 	u32 maxv = t40_wdrf_r32(p, 0x24bc), nsort = t40_wdrf_r16(p, 0x3140) & 0xff;
 	u32 gcol = t40_wdrf_r16(p, 0x314a), grow = t40_wdrf_r16(p, 0x314c), gcor = t40_wdrf_r16(p, 0x314e);
-	u32 gin = t40_wdrf_r16(p, 0x3150), l50 = t40_wdrf_l2l_sel(p[0x310c]) << 9;
-	u32 ratio, t, t2, t2c, avg, top, maxc, gdiv, gain, thr, lim, sc, u, v, i, mode, x;
+	u32 gin = t40_wdrf_r16(p, 0x3150), l50 = t40_wdrf_l2l_sel(t40_wdrf_r8(p, 0x310c)) << 9;
+	u32 ratio, t, blk_ratio, blk_ratio16, avg, top, maxc, gdiv, gain, thr, lim, sc, u, v, i, mode, x;
 	int off_a = 0, off_b, ws[5];
 	u16 lut[160], fus[97], c[T40_WDRF_N], dc[5] = { 0 }, e8[5] = { 0 }, f4[5] = { 0 }, q[5] = { 0 };
 	s16 sl[4];
@@ -405,14 +415,14 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 	}
 	avg = (((nsort >> 1) + avg) / nsort + 1) & 0xffff;
 	top = ((top + 5) / 10) & 0xffff;
-	t2 = (u32)(((int)(t * top) / (int)avg) >> 8);
+	blk_ratio = (u32)(((int)(t * top) / (int)avg) >> 8);	/* exposure ratio scaled by top 10 mean / sorted mean */
 	if (t40_wdrf_r16(p, 0x35c4) == 1)
-		t40_wdrf_w16(p, 0x35ce, t40_wdrf_iknots(p, 0x35c6, 0x35d0, 4, t2));
+		t40_wdrf_w16(p, 0x35ce, t40_wdrf_iknots(p, 0x35c6, 0x35d0, 4, blk_ratio));
 	maxc = maxv > 0xffff ? 0xffff : maxv;
-	t2c = t2 < 0x10000 ? t2 : 0xffff;
+	blk_ratio16 = blk_ratio < 0x10000 ? blk_ratio : 0xffff;
 	t40_wdrf_w16(p, 0x35d8, top);
 	t40_wdrf_w16(p, 0x35da, avg);
-	t40_wdrf_w16(p, 0x35de, t2c);
+	t40_wdrf_w16(p, 0x35de, blk_ratio16);
 	gdiv = (maxc / g4) & 0xffff;
 	t40_wdrf_w16(p, 0x35dc, gdiv);
 
@@ -420,7 +430,7 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 	{
 		u32 w1, w2, w3, w4, w5, e0, e1;
 
-		w1 = t40_wdrf_r16(p, 0x3292) == 1 ? t40_wdrf_iknots(p, 0x3294, 0x32a8, 9, t2c) : t40_wdrf_r16(p, 0x32a6);
+		w1 = t40_wdrf_r16(p, 0x3292) == 1 ? t40_wdrf_iknots(p, 0x3294, 0x32a8, 9, blk_ratio16) : t40_wdrf_r16(p, 0x32a6);
 		if (t40_wdrf_r16(p, 0x31ea) == 1) {
 			if (t40_wdrf_r16(p, 0x31d6) == 0)
 				t40_wdrf_lum(p, lut);
@@ -489,9 +499,9 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 	if (t40_wdrf_r16(p, 0x35b6) == 1) {
 		t40_wdrf_w16(p, 0x3604, gdiv);
 		t40_wdrf_w16(p, 0x3600, top);
-		t40_wdrf_w16(p, 0x3602, t2c);
+		t40_wdrf_w16(p, 0x3602, blk_ratio16);
 		t40_wdrf_set5(p, 0x35e0, 0x35ec, dc, top);
-		t40_wdrf_set5(p, 0x35e4, 0x3614, e8, t2c);
+		t40_wdrf_set5(p, 0x35e4, 0x3614, e8, blk_ratio16);
 		t40_wdrf_set5(p, 0x35e8, 0x363c, f4, t40_wdrf_r16(p, 0x3604));
 		for (i = 0; i < 5; i++)
 			t40_wdrf_w16(p, 0x35b8 + 2 * i, (e8[i] * t40_wdrf_r16(p, 0x3608) + dc[i] * t40_wdrf_r16(p, 0x3606) +
@@ -523,7 +533,7 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 	}
 
 	/* output mode switch on exposure change */
-	if (p[0x367c] == 1) {
+	if (t40_wdrf_r8(p, 0x367c) == 1) {
 		mode = t40_wdrf_r32(p, 0x3684);
 		if (mode == 0) {
 			u32 ev = t40_wdrf_r32(p, 0x10);
@@ -575,7 +585,7 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 			u32 ev = t40_wdrf_r32(p, 0x10);
 
 			if (t40_wdrf_r32(p, 0x368c) < ev_change_switch || frameSum == 0) {
-				p[0x3142] = t40_wdrf_r32(p, 0x3678) <= exp ? 1 : 3;
+				t40_wdrf_w8(p, 0x3142, t40_wdrf_r32(p, 0x3678) <= exp ? 1 : 3);
 				ev_last_switch = (u16)ev;
 			}
 			ev_change_switch = ev < ev_last_switch ? (u16)(ev_last_switch - ev) : (u16)(ev - ev_last_switch);
@@ -718,7 +728,7 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 		if (d < 1)
 			d = 1;
 		t40_wdrf_w32(p, 0x2e6c, (u32)(((d >> 1) + 0x1000000) / d));
-		mode = p[0x3142];
+		mode = t40_wdrf_r8(p, 0x3142);
 		x = mode == 3 ? t40_wdrf_r16(p, 0x30e8) : l16;
 	}
 
@@ -756,15 +766,15 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 			{ 0x3078, 0x30fe }, { 0x307a, 0x3100 }, { 0x307c, 0x3102 }, { 0x307e, 0x3104 }, { 0x3080, 0x3106 },
 			{ 0x3082, 0x3108 },
 		};
-		u32 A, B, C, D, v1, v2;
+		u32 A, B, C, D, width_ab, width_cd;	/* log2 widths of the A - B and C - D knot spans */
 
 		for (i = 0; i < ARRAY_SIZE(mir); i++)
 			t40_wdrf_w16(p, mir[i][0], t40_wdrf_r16(p, mir[i][1]));
-		t40_wdrf_w16(p, 0x3084, p[0x310c]);
+		t40_wdrf_w16(p, 0x3084, t40_wdrf_r8(p, 0x310c));
 		t40_wdrf_w16(p, 0x308e, t40_wdrf_r16(p, 0x3114));
-		t40_wdrf_w16(p, 0x3086, p[0x310d]);
-		t40_wdrf_w16(p, 0x3088, p[0x310e]);
-		t40_wdrf_w16(p, 0x308a, p[0x310f]);
+		t40_wdrf_w16(p, 0x3086, t40_wdrf_r8(p, 0x310d));
+		t40_wdrf_w16(p, 0x3088, t40_wdrf_r8(p, 0x310e));
+		t40_wdrf_w16(p, 0x308a, t40_wdrf_r8(p, 0x310f));
 		t40_wdrf_w16(p, 0x308c, t40_wdrf_r16(p, 0x3112));
 		v = (u32)tisp_wdr_log2(t40_wdrf_r16(p, 0x3114) - t40_wdrf_r16(p, 0x3112));
 		t40_wdrf_w16(p, 0x3116, v);
@@ -773,12 +783,12 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 		B = t40_wdrf_r16(p, 0x30c8);
 		t40_wdrf_w16(p, 0x304e, t40_wdrf_r16(p, 0x30ba));
 		t40_wdrf_w16(p, 0x3050, t40_wdrf_r16(p, 0x30bc));
-		v1 = (u32)tisp_wdr_log2(A - B);
+		width_ab = (u32)tisp_wdr_log2(A - B);
 		C = t40_wdrf_r16(p, 0x30d6);
 		D = t40_wdrf_r16(p, 0x30d4);
-		t40_wdrf_w16(p, 0x30d0, v1);
-		v2 = (u32)tisp_wdr_log2(C - D);
-		t40_wdrf_w16(p, 0x30d8, v2);
+		t40_wdrf_w16(p, 0x30d0, width_ab);
+		width_cd = (u32)tisp_wdr_log2(C - D);
+		t40_wdrf_w16(p, 0x30d8, width_cd);
 		t40_wdrf_w16(p, 0x3052, t40_wdrf_r16(p, 0x30c2));
 		t40_wdrf_w16(p, 0x3056, B);
 		t40_wdrf_w16(p, 0x3058, A);
@@ -790,8 +800,8 @@ int64_t Tiziano_wdr_fusion_fpga(uintptr_t a0)
 		t40_wdrf_w16(p, 0x3062, t40_wdrf_r16(p, 0x30dc));
 		t40_wdrf_w16(p, 0x3064, t40_wdrf_r16(p, 0x30dc));
 		t40_wdrf_w16(p, 0x3066, t40_wdrf_r16(p, 0x30de));
-		t40_wdrf_w16(p, 0x306c, v1);
-		t40_wdrf_w16(p, 0x306e, v2);
+		t40_wdrf_w16(p, 0x306c, width_ab);
+		t40_wdrf_w16(p, 0x306e, width_cd);
 		t40_wdrf_w16(p, 0x3068, t40_wdrf_r16(p, 0x30e6));
 		t40_wdrf_w16(p, 0x306a, t40_wdrf_r16(p, 0x30e8));
 	}
