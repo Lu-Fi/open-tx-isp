@@ -622,7 +622,8 @@ def def_range(lines, func, hint=0):
     """(first, last) 0-based line indices of the DEFINITION of FUNC (header line .. closing brace), the one nearest to
     the 1-based HINT; None when there is none.  A prototype ('NAME(..);') never counts (openimp #1291: a stale inventory
     line made the old search take the prototype, and the mutants landed in whatever function followed it)."""
-    rx = re.compile(r'^[A-Za-z_][^;{}()=]*\b%s\s*\(' % re.escape(func)); found = []
+    # the name may start the line (return type on the line above, GNU style): openimp #1844, the shared tx_isp_math.h
+    rx = re.compile(r'^(?:[A-Za-z_][^;{}()=]*)?\b%s\s*\(' % re.escape(func)); found = []
     for i, l in enumerate(lines):
         if not rx.match(l):
             continue

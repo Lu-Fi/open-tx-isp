@@ -4330,3 +4330,15 @@ t31_oracle_build_check:
 		if grep -q '^SELF_BASE=' $$c; then r=./t31_binoracle/selfrun.sh; else r=./t31_binoracle/run.sh; fi; \
 		BUILD_ONLY=1 T40_ORACLE_STRICT= $$r $$b > /dev/null 2>&1 || { echo "t31_oracle_build_check: $$b FAIL"; fail="$$fail $$b"; }; \
 	done; [ -z "$$fail" ] || exit 1; echo "t31_oracle_build_check: PASS"
+
+# openimp #1841: oracle_auto --headers drops undeclared keep-table names under a UTF-8 locale too
+.PHONY: oracle_auto_keepnames_check
+CHECK_TARGETS += oracle_auto_keepnames_check
+oracle_auto_keepnames_check:
+	python3 ./oracle_auto_keepnames_check.py --mutate
+
+# openimp #1844: specgen mutate finds definitions whose name starts the line (shared tx_isp_math.h helpers)
+.PHONY: specgen_defrange_check
+CHECK_TARGETS += specgen_defrange_check
+specgen_defrange_check:
+	python3 ./specgen_defrange_check.py --mutate
