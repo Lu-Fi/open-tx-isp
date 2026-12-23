@@ -13369,47 +13369,24 @@ int32_t sensor_get_lines_per_second(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000099bc origin=fragment_seed original=sensor_set_mode */
 /*
  * Fill the caller's sensor-control block with the live frame geometry and
- * timing limits.  The OEM first asks the ISP module's notify hook for the
- * packed mode word through info->notify (+0x7c); the lift had resolved that
- * jalr to isp_printf (#1131).
- * The failure tail keeps its shared label pair because both the missing-hook
- * and the failed-ioctl paths print through one block with the format address
- * already prepared in the argument register.
+ * timing limits (stock 0x90dc).  The ISP module's notify hook (info->notify,
+ * +0x7c) is asked first with event 0x200000b and a mode byte preset to 1;
+ * without a core, without the hook or when the hook fails the stock code
+ * only prints and returns what the print returned.
  */
 uint32_t sensor_set_mode(uint32_t mode, struct t21_sensor_ctrl_view *param)
 {
-	volatile uint32_t mode_arg = 1;
-	struct t21_sensor_bridge_runtime *core =
-		(void *)(uintptr_t)g_ispcore;
+	struct t21_sensor_bridge_runtime *core = (void *)(uintptr_t)g_ispcore;
 	struct t21_isp_core_info_view *info = (void *)core;
-	struct t21_sensor_bridge_state *sensor;
-	uintptr_t fmt;
-	u16 limit;
-	uint32_t ret;
+	uint32_t (*notify)(void *core, uint32_t event, u8 *arg);
+	const struct t21_sensor_bridge_state *sensor;
+	u8 notify_mode = 1;
 
-	if (core != NULL)
-		goto have_core;
-
-set_format:
-	fmt = (uintptr_t)LC0;
-print_failed:
-	return ((uint32_t (*)(uint32_t, const char *, uint32_t))
-		(uintptr_t)isp_printf)(1, (const char *)fmt, mode_arg);
-
-have_core:
-	if (info->notify == NULL)
-		goto set_format;
+	notify = core ? info->notify : NULL;
+	if (!notify || notify(core, 0x200000b, &notify_mode) != 0)
+		return isp_printf(1, LC0, notify_mode);
 
 	sensor = core->sensor;
-	/* #1131: OEM 0x9130-0x914c: v0 = *(core + 0x7c) (info->notify), jalr v0 (core, 0x200000b, &mode);
-	 * the lift had resolved the jalr to isp_printf (address 0 of the stock .text). */
-	ret = ((uint32_t (*)(uintptr_t, uint32_t, uint32_t *))
-	       (uintptr_t)info->notify)((uintptr_t)core, 0x200000b,
-				      (uint32_t *)(void *)&mode_arg);
-	fmt = (uintptr_t)LC0;
-	if (ret != 0)
-		goto print_failed;
-
 	param->active_width = info->width;
 	param->active_height = info->height;
 	param->total_width = sensor->total_width;
@@ -13417,10 +13394,9 @@ have_core:
 	param->min_integration_time = sensor->min_integration_time;
 	param->max_integration_time = sensor->max_integration_time;
 	param->integration_time_long_max = sensor->max_integration_time;
-	limit = sensor->integration_time_limit;
-	param->integration_time_limit = limit;
+	param->integration_time_limit = sensor->integration_time_limit;
 	param->mode = (u8)mode;
-	return limit;
+	return sensor->integration_time_limit;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009a9c origin=model_output original=sensor_init */
