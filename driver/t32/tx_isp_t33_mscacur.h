@@ -79,58 +79,45 @@ static inline void t33_msca_scaling_algorithm_v(const struct t33_mscacur *m, u32
 	m->reg_write(id, 23, *m->cfg_mode ? 1 : 0xf0010, 1);
 }
 
-/* tisp_msca_t33_curve_calc */
-static inline void t33_msca_curve_calc_v(const struct t33_mscacur *m, u32 id, u32 ch)
-{
-	u32 i = id & 0xff, c = ch & 0xff, rh, rv, w, h;
-	u8 *inf = m->msca_info[i], *p, *e;
+/*
+ * One channel of stMscaAttr (22 bytes), as tisp_msca_t33_channel_attr_set fills it.  The names are the vendor's:
+ * ispcore_pad_event_handle (tx-isp-t33.ko 0x1002d4..0x10048c) prints its channel block with "scaler_enable /
+ * scaler_out_width / scaler_out_height", "crop_enable / crop_top / crop_left / crop_width / crop_height" and
+ * "fcrop_enable / fcrop_top / fcrop_left / fcrop_width / fcrop_height" and passes the same words on to the attr
+ * setter.  A disabled stage carries the size of the stage before it (no front crop: the input size).  Halfword
+ * 0 is not used here (no name known).
+ */
+struct t33_msca_ch_attr {
+	u16 h0;
+	u16 fcrop_width, fcrop_height;
+	u16 fcrop_left, fcrop_top;
+	u16 scaler_out_width, scaler_out_height;
+	u16 crop_width, crop_height;
+	u16 crop_left, crop_top;
+};
 
-	if (c > 2)
-		return;
-	e = m->attr[i] + 22 * c;
-	p = t33_mc_par(m, i);
-	*(u32 *)(p + 0x1c + 0x20 * c) = (t33_mc_h(e, 4) << 14) / t33_mc_h(e, 12);
-	*(u32 *)(p + 0x20 + 0x20 * c) = (t33_mc_h(e, 2) << 14) / t33_mc_h(e, 10);
-	p = t33_mc_par(m, i);
-	h = t33_mc_h(e, 4);
-	w = t33_mc_h(e, 2);
-	if (t33_mc_h(p, 0xb8 + 2 * c)) {
-		rh = (t33_mc_h(p, 0xbe + 4 * c) << 14) / w;
-		rv = (t33_mc_h(p, 0xc0 + 4 * c) << 14) / h;
-	} else {
-		rv = (t33_mc_h(e, 12) << 14) / h;
-		rh = (t33_mc_h(e, 10) << 14) / w;
-	}
-	if (rv > 0x6aaa)
-		rv = 0x6aaa;
-	if (rh > 0x6aaa)
-		rh = 0x6aaa;
-	if (c == 0) {
-		m->sin(rh, 16, (short *)(inf + 0x2a));
-		m->four(8, 4, (short *)(inf + 0x2a));
-		m->sin(rv, 16, (short *)(inf + 8));
-		m->four(8, 4, (short *)(inf + 8));
-		m->sin(rh, 8, (short *)(inf + 0x5e));
-		m->two(8, 2, (short *)(inf + 0x5e));
-		m->sin(rv, 8, (short *)(inf + 0x4c));
-		m->two(8, 2, (short *)(inf + 0x4c));
-		return;
-	}
-	inf += c == 1 ? 0 : 0x80;
-	m->sin(rh, 24, (short *)(inf + 0x92));
-	m->six(8, 6, (short *)(inf + 0x92));
-	m->sin(rv, 16, (short *)(inf + 0x70));
-	m->four(8, 4, (short *)(inf + 0x70));
-	m->sin(rh, 12, (short *)(inf + 0xd6));
-	m->thr(8, 3, (short *)(inf + 0xd6));
-	m->sin(rv, 8, (short *)(inf + 0xc4));
-	m->two(8, 2, (short *)(inf + 0xc4));
+static inline const struct t33_msca_ch_attr *t33_mc_attr(const struct t33_mscacur *m, u32 id, u32 ch)
+{
+	return (const struct t33_msca_ch_attr *)(const void *)m->attr[id] + ch;
 }
 
 /*
- * one coefficient set of ch_curve_write: n taps from the info block at byte info (slot slot..), the first head
- * words from the user curve at param byte cust (ncust taps) when the set's flag is 1; the last word of an odd
- * tap count carries its low tap only.
+ * The MSCA parameter block (word 0 of msca_info[id]).  Names by what the code does with the fields; the vendor
+ * module has no names for them.
+ */
+enum {
+	T33_MSCA_PAR_STEP = 0x1c,	/* per channel: the vertical and the horizontal step (words) */
+	T33_MSCA_PAR_STEP_CH = 0x20,	/* bytes per channel */
+	T33_MSCA_PAR_CH0_W4 = 0x2c,	/* word 4 of channel 0's block: to register +0x74 of channels 1 and 2 */
+	T33_MSCA_PAR_SIZE_EN = 0xb8,	/* halfword per channel: take the curve ratio from PAR_SIZE */
+	T33_MSCA_PAR_SIZE = 0xbe,	/* per channel: width, height (halfwords) */
+};
+
+/*
+ * one coefficient set: n entries (n - 1 = 4 x its 2 / 3 / 4 / 6 taps) in the info block at byte info, written by
+ * ch_curve_write to the slots slot.., the first head words from the user curve at param byte cust (ncust taps)
+ * when the set's flag is 1; the last word of an odd tap count carries its low tap only.  Sets 0 and 2 of a
+ * channel take the vertical ratio, sets 1 and 3 the horizontal one.
  */
 struct t33_msca_cset {
 	u16 slot, info;
@@ -145,6 +132,62 @@ static const struct t33_msca_cset t33_msca_csets[3][4] = {
 	{ { 0x10c, 0xf0, 17, 2, 154, 4 }, { 0x115, 0x112, 25, 3, 166, 6 },
 	  { 0x122, 0x144, 9, 1, 162, 2 }, { 0x127, 0x156, 13, 2, 178, 3 } },
 };
+
+/* the sine curve of one set for ratio, then the normalisation of its tap count */
+static inline void t33_msca_cset_calc(const struct t33_mscacur *m, const struct t33_msca_cset *q, u8 *inf,
+				      u32 ratio)
+{
+	short *coef = (short *)(inf + q->info);
+	u32 taps = (q->n - 1U) / 4;
+
+	m->sin(ratio, q->n - 1U, coef);
+	if (taps == 2)
+		m->two(8, 2, coef);
+	else if (taps == 3)
+		m->thr(8, 3, coef);
+	else if (taps == 4)
+		m->four(8, 4, coef);
+	else
+		m->six(8, 6, coef);
+}
+
+/* tisp_msca_t33_curve_calc */
+static inline void t33_msca_curve_calc_v(const struct t33_mscacur *m, u32 id, u32 ch)
+{
+	u32 i = id & 0xff, c = ch & 0xff, rh, rv, k;
+	const struct t33_msca_ch_attr *e;
+	u32 in_w, in_h, out_w, out_h;
+	u32 *step;
+	u8 *p;
+
+	if (c > 2)
+		return;
+	e = t33_mc_attr(m, i, c);
+	in_w = e->fcrop_width;
+	in_h = e->fcrop_height;
+	out_w = e->scaler_out_width;
+	out_h = e->scaler_out_height;
+	step = (u32 *)(t33_mc_par(m, i) + T33_MSCA_PAR_STEP + T33_MSCA_PAR_STEP_CH * c);
+	step[0] = (in_h << 14) / out_h;
+	step[1] = (in_w << 14) / out_w;
+	p = t33_mc_par(m, i);
+	if (t33_mc_h(p, T33_MSCA_PAR_SIZE_EN + 2 * c)) {
+		rh = (t33_mc_h(p, T33_MSCA_PAR_SIZE + 4 * c) << 14) / in_w;
+		rv = (t33_mc_h(p, T33_MSCA_PAR_SIZE + 4 * c + 2) << 14) / in_h;
+	} else {
+		rv = (out_h << 14) / in_h;
+		rh = (out_w << 14) / in_w;
+	}
+	if (rv > 0x6aaa)
+		rv = 0x6aaa;
+	if (rh > 0x6aaa)
+		rh = 0x6aaa;
+	for (k = 0; k < 4; k++) {	/* the vendor's order: the horizontal set of each pair first */
+		u32 s = k ^ 1;
+
+		t33_msca_cset_calc(m, &t33_msca_csets[c][s], m->msca_info[i], s & 1 ? rh : rv);
+	}
+}
 
 static inline u32 t33_msca_cword(const u8 *src, u32 k, u32 n)
 {
@@ -182,38 +225,91 @@ static inline void t33_msca_ch_curve_write_v(const struct t33_mscacur *m, u32 id
 	}
 }
 
+/*
+ * The registers of one output channel that ctrl_reg_write sets: byte offset from the channel's base
+ * 0xf0100 + (ch << 8) and list 23 slot (+ 30 * ch).  The vendor module has no names for them (dump_msca_regs
+ * prints none, the SDK headers and documents list none): these are named by the values written here, R24 / R28 /
+ * R74 by position.
+ */
+enum t33_msca_chreg_id {
+	T33_MSCA_CH_FCROP_POS,		/* fcrop_left << 16 | fcrop_top */
+	T33_MSCA_CH_SCALER_OUT,		/* scaler_out_width << 16 | scaler_out_height */
+	T33_MSCA_CH_CROP_POS,		/* crop_left << 16 | crop_top */
+	T33_MSCA_CH_CROP_SIZE,		/* crop_width << 16 | crop_height */
+	T33_MSCA_CH_STEP_V,
+	T33_MSCA_CH_STEP_H,
+	T33_MSCA_CH_R24,		/* 0xffffffff */
+	T33_MSCA_CH_R28,		/* 0 */
+	T33_MSCA_CH_STRIDE_A,		/* the stride of the first address FIFO (0xf0130) */
+	T33_MSCA_CH_STRIDE_B,		/* the stride of the second address FIFO (0xf0150) */
+	T33_MSCA_CH_FCROP_WIDTH,
+	T33_MSCA_CH_R74,		/* channels 1 and 2: word 4 of channel 0's parameter block */
+};
+
+static const struct {
+	u8 off, slot;
+} t33_msca_chregs[] = {
+	[T33_MSCA_CH_FCROP_POS] = { 0x00, 0x1a },
+	[T33_MSCA_CH_SCALER_OUT] = { 0x04, 0x1b },
+	[T33_MSCA_CH_CROP_POS] = { 0x08, 0x1c },
+	[T33_MSCA_CH_CROP_SIZE] = { 0x0c, 0x1d },
+	[T33_MSCA_CH_STEP_V] = { 0x10, 0x1e },
+	[T33_MSCA_CH_STEP_H] = { 0x14, 0x1f },
+	[T33_MSCA_CH_R24] = { 0x24, 0x22 },
+	[T33_MSCA_CH_R28] = { 0x28, 0x23 },
+	[T33_MSCA_CH_STRIDE_A] = { 0x40, 0x29 },
+	[T33_MSCA_CH_STRIDE_B] = { 0x60, 0x31 },
+	[T33_MSCA_CH_FCROP_WIDTH] = { 0x70, 0x35 },
+	[T33_MSCA_CH_R74] = { 0x74, 0x36 },
+};
+
+/* the list slot (cfg mode) or the register address of channel register r */
+static inline u32 t33_msca_chreg(u32 cfg, u32 ch, enum t33_msca_chreg_id r)
+{
+	return cfg ? 30 * ch + t33_msca_chregs[r].slot : 0xf0100 + (ch << 8) + t33_msca_chregs[r].off;
+}
+
+static inline u32 t33_mc_pair(u32 hi, u32 lo)
+{
+	return hi << 16 | lo;
+}
+
 /* tisp_msca_t33_ctrl_reg_write */
 static inline int t33_msca_ctrl_reg_write_v(const struct t33_mscacur *m, u32 id, u32 ch)
 {
-	u32 i = id & 0xff, c = ch & 0xff, b = 30 * c, d = c << 8, cfg = *m->cfg_mode, multi, stride;
-	const u8 *e = m->attr[i] + 22 * c;
+	u32 i = id & 0xff, c = ch & 0xff, cfg = *m->cfg_mode, multi, stride;
+	const struct t33_msca_ch_attr *e = t33_mc_attr(m, i, c);
 
 	multi = t33_mc_w(m->init_par, 904) == 1;
-	m->reg_write(i, 23, cfg ? b + 0x1a : (c + 0xf01) << 8, t33_mc_h(e, 6) << 16 | t33_mc_h(e, 8));
-	m->reg_write(i, 23, cfg ? (multi ? 2 * (c + 0xca) : b + 0x35) : d + 0xf0170, t33_mc_h(e, 2));
-	m->reg_write(i, 23, cfg ? b + 0x1b : d + 0xf0104, t33_mc_h(e, 10) << 16 | t33_mc_h(e, 12));
-	m->reg_write(i, 23, cfg ? b + 0x1c : d + 0xf0108, t33_mc_h(e, 18) << 16 | t33_mc_h(e, 20));
-	m->reg_write(i, 23, cfg ? b + 0x1d : d + 0xf010c, t33_mc_h(e, 14) << 16 | t33_mc_h(e, 16));
-	if (c == 0) {
-		m->reg_write(i, 23, cfg ? 0x1e : 0xf0110, t33_mc_w(t33_mc_par(m, i), 0x1c));
-		m->reg_write(i, 23, cfg ? 0x1f : 0xf0114, t33_mc_w(t33_mc_par(m, i), 0x20));
-	} else if (c == 1 || c == 2) {
-		m->reg_write(i, 23, cfg ? b + 0x1e : d + 0xf0110, t33_mc_w(t33_mc_par(m, i), 0x1c + 0x20 * c));
-		m->reg_write(i, 23, cfg ? b + 0x1f : d + 0xf0114, t33_mc_w(t33_mc_par(m, i), 0x20 + 0x20 * c));
-		m->reg_write(i, 23, cfg ? b + 0x36 : d + 0xf0174, t33_mc_w(t33_mc_par(m, i), 0x2c));
+	m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_FCROP_POS), t33_mc_pair(e->fcrop_left, e->fcrop_top));
+	/* with the direct mode the vendor's list slot of this one is 2 * (ch + 202), not 30 * ch + 0x35 */
+	m->reg_write(i, 23, cfg && multi ? 2 * (c + 0xca) : t33_msca_chreg(cfg, c, T33_MSCA_CH_FCROP_WIDTH),
+		     e->fcrop_width);
+	m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_SCALER_OUT),
+		     t33_mc_pair(e->scaler_out_width, e->scaler_out_height));
+	m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_CROP_POS), t33_mc_pair(e->crop_left, e->crop_top));
+	m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_CROP_SIZE), t33_mc_pair(e->crop_width, e->crop_height));
+	if (c <= 2) {
+		m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_STEP_V),
+			     t33_mc_w(t33_mc_par(m, i), T33_MSCA_PAR_STEP + T33_MSCA_PAR_STEP_CH * c));
+		m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_STEP_H),
+			     t33_mc_w(t33_mc_par(m, i), T33_MSCA_PAR_STEP + T33_MSCA_PAR_STEP_CH * c + 4));
+		if (c)
+			m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_R74),
+				     t33_mc_w(t33_mc_par(m, i), T33_MSCA_PAR_CH0_W4));
 	}
 	if (multi)
-		m->sys_write(d + 0xf0128, 0);
+		m->sys_write(t33_msca_chreg(0, c, T33_MSCA_CH_R28), 0);
 	else
-		m->reg_write(i, 23, cfg ? b + 0x23 : d + 0xf0128, 0);
-	m->reg_write(i, 23, cfg ? b + 0x22 : d + 0xf0124, 0xffffffff);
-	stride = t33_msca_stride(c, t33_mc_h(e, 14), c == 0 ? m->sys_read(0x100) : 0);
+		m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_R28), 0);
+	m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_R24), 0xffffffff);
+	stride = t33_msca_stride(c, e->crop_width, c == 0 ? m->sys_read(0x100) : 0);
 	if (multi) {
-		m->sys_write(d + 0xf0140, stride);
-		m->sys_write(d + 0xf0160, stride);
+		m->sys_write(t33_msca_chreg(0, c, T33_MSCA_CH_STRIDE_A), stride);
+		m->sys_write(t33_msca_chreg(0, c, T33_MSCA_CH_STRIDE_B), stride);
 	} else {
-		m->reg_write(i, 23, cfg ? b + 0x29 : d + 0xf0140, stride);
-		m->reg_write(i, 23, cfg ? b + 0x31 : d + 0xf0160, stride);
+		m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_STRIDE_A), stride);
+		m->reg_write(i, 23, t33_msca_chreg(cfg, c, T33_MSCA_CH_STRIDE_B), stride);
 	}
 	m->reg_write(i, 23, cfg ? 1 : 0xf0010, 1);
 	if (!multi)
