@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T21 VIN sensor ioctl, `ae_tune2` and `tisp_init` without lift leftovers (openimp #539, #1881)
+
+- `subdev_sensor_ops_ioctl` has no gotos any more (forwarding to the active sensor is `t21_sensor_forward_ioctl()`, the
+  switch covers the 17 VIN events, one common -515 -> 0 tail). Old object against new object in Unicorn: 0 mismatches
+  in 1500 states. First oracle against the vendor `tx-isp-t21.ko` 0x30d0 (`t21_sensor_ioctl_oracle`): 0 mismatches in
+  3000 states, 363 of 371 vendor instructions run, 10 of 10 source mutants die. Fix from it (#1881): the "no active
+  sensor" print of S_REGISTER / G_REGISTER carries the vendor line numbers 416 / 401 (was 543). The places where the
+  driver leaves the vendor on purpose (missing handlers and ops tables, failed chip ident, bus type 2, release of an
+  unknown name) are a `docs/BEYOND_VENDOR.md` row now.
+- `L_ae_tune2`: the three jumps to the exposure split are a `hold` flag, the arguments have names. Host guard
+  `t21_ae_tune2_check` 2000 states against the frozen vendor results, 51 of 51 mutants die; MIPS object against the
+  vendor 0x2a880 in Unicorn: 0 mismatches in 2000 states, all 1147 vendor instructions run. `L_Tiziano_awb_fpga`:
+  named arguments only (object code unchanged).
+- `tisp_init`: the `custom_eff` layout and its sources in the parameter file have names (`_at_list`, `_ev_list`,
+  `cm_sat_list`, the four `dmsc_sp_*_stren_array`). Object code unchanged (layout-pinned compare, 747 SAME).
+- Not device-tested (host proofs only; no code path changes apart from the print line numbers).
+
 ## 2026-12-23: T21 de-lift chain: the proven readable functions of 2026-12-22 land together (openimp #539)
 
 - The code of four entries dated 2026-12-22 below (`Tiziano_adr_fpga`, `Tiziano_Awb_Ct_Detect`, defog curve code / ADR
