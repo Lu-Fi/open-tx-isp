@@ -74,7 +74,7 @@ if [ $mut = 1 ] && [ $fail = 0 ]; then
 		's/i2c_put_adapter(adap);/i2c_put_adapter(NULL);/' 's/return try_module_get(mod);/return try_module_get(NULL);/' \
 		's/^    module_put(mod);/    module_put(NULL);/' 's/do_gettimeofday(tv);/do_gettimeofday(\&t40_tv_frame_end[0]);/' \
 		's/^    spin_lock_irqsave((spinlock_t \*)(uintptr_t)lock_addr, flags);/    flags = 0;/' 's/^    spin_unlock_irqrestore((spinlock_t \*)lock_addr, (unsigned long)flags);/    (void)flags;/' \
-		's/private_spin_unlock_irqrestore((uintptr_t)(s3_2), (uintptr_t)(var_30));/private_spin_unlock_irqrestore();/' \
+		'0,/private_spin_unlock_irqrestore((uintptr_t)(&queue->lock), (uintptr_t)(flags));/s//private_spin_unlock_irqrestore();/' \
 		'0,/private_spin_unlock_irqrestore(sd_lock, sd_flags);/s//private_spin_unlock_irqrestore(sd_lock, 0);/' \
 		's/^int32_t tisp_adr_main_deinit(void)$/int32_t tisp_adr_sec_deinit(void) { return 0; }\nint32_t tisp_adr_main_deinit(void)/'; do
 		sed "$m" "$f" > "$t"
