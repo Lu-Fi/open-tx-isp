@@ -947,24 +947,24 @@ rgb:
 			const u8 *g13 = bin + goff;
 			u32 need = t32_front_le32(g13) < T32_GAMMA_MULTI_ID ? T32_GAMMA_CURVE_BYTES :
 				   T32_GAMMA_REC_BYTES * g13[0x5a];
-			u8 *gs = NULL, *gp = NULL;
+			u8 *new_sec = NULL, *new_pl = NULL;
 
 			if (need && bytes - goff - glen >= need) {
-				gs = kmemdup(g13, T32_GAMMA_SEC_BYTES, GFP_KERNEL);
-				gp = kmemdup(g13 + glen, need, GFP_KERNEL);
+				new_sec = kmemdup(g13, T32_GAMMA_SEC_BYTES, GFP_KERNEL);
+				new_pl = kmemdup(g13 + glen, need, GFP_KERNEL);
 			}
-			if (gs && gp) {
+			if (new_sec && new_pl) {
 				kfree(pf.gamma->sec);
 				kfree(pf.gamma->pl);
-				pf.gamma->sec = gs;
-				pf.gamma->pl = gp;
+				pf.gamma->sec = new_sec;
+				pf.gamma->pl = new_pl;
 				pf.gamma->plbytes = need;
-				t32_gamma_dn_params_refresh(pf.gamma, 0, gs - 0x81a8, NULL);
+				t32_gamma_dn_params_refresh(pf.gamma, 0, new_sec - 0x81a8, NULL);
 				pf_flush(t32_gamma_frame_done(pf.gamma, pf_w));	/* interrupt 46's LUT write */
 				done++;
 			} else {
-				kfree(gs);
-				kfree(gp);
+				kfree(new_sec);
+				kfree(new_pl);
 			}
 		}
 	}
