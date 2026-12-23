@@ -16,7 +16,7 @@ check() {
 import sys
 s = open(sys.argv[1]).read()
 a = s.index('static __always_inline uint32_t t21_awb_absdiff(')
-d = s.index('uint64_t L_Tiziano_awb_fpga(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)\n{', a)
+d = s.index('uint64_t L_Tiziano_awb_fpga(uint32_t r_va, uint32_t g_va, uint32_t b_va, uint32_t pix_va, uint32_t stack_va)\n{', a)
 open(sys.argv[2], 'w').write(s[a:s.index('\n}\n', d) + 3])
 PY
 	gcc -O1 -w -no-pie -I$T -o $T/h t21_awb_fpga_host.c -lz
