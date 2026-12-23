@@ -39,6 +39,35 @@
 #define T32_BCSH_WRITES		49
 #define T32_BCSH_MAX_WRITES	49
 
+/* section 19: the fields the start / parameter paths use (byte offsets) */
+enum {
+	T32_BCSH_SEC_BAND	= 0x106,	/* u16 lo, hi: the fixed exposure band */
+	T32_BCSH_SEC_HTAB	= 0x262,	/* rows of twelve u16 (T32_BCSH_HROW bytes each) */
+	/* owner pairs: switch (1 = always tuned) and owner (1 = tuning file, 2 = API), see the users */
+	T32_BCSH_SEC_SAT_SW	= 0x461,
+	T32_BCSH_SEC_SAT_OWN	= 0x462,
+	T32_BCSH_SEC_CON_SW	= 0x467,
+	T32_BCSH_SEC_CON_OWN	= 0x468,
+	T32_BCSH_SEC_CCM_SW	= 0x493,
+	T32_BCSH_SEC_CCM_OWN	= 0x494,
+	T32_BCSH_SEC_HUE_SW	= 0x498,
+	T32_BCSH_SEC_HUE_OWN	= 0x499,
+	T32_BCSH_SEC_BRI_SW	= 0x49e,
+	T32_BCSH_SEC_BRI_OWN	= 0x49f,
+	T32_BCSH_SEC_KNOTS	= 0x4af,	/* number of colour temperature knots in the payload */
+};
+#define T32_BCSH_HROW		24U		/* bytes of one T32_BCSH_SEC_HTAB row = of one half of p5 */
+#define T32_BCSH_KNOT_BYTES	40U		/* one knot: colour temperature + 3x3 matrix, s32 each */
+
+/* the user/csc set ap (struct t32_bcsh): where tisp_csc_api_get lands */
+enum {
+	T32_BCSH_AP_CSC_MODE	= 0x2c,		/* u32 */
+	T32_BCSH_AP_CSC_MAT	= 0x30,		/* nine s32 */
+	T32_BCSH_AP_CSC_AUX	= 0x54,		/* six bytes */
+	T32_BCSH_AP_CSC_INV	= 0x5c,		/* nine s32 */
+	T32_BCSH_AP_CSC_AUX2	= 0x80,		/* six bytes */
+};
+
 /*
  * The vendor's per-channel state of the block (tisp_bcsh_init allocates it).
  * cp: parameter set (300 bytes, zero at start), ap: user/csc set (144 bytes,
@@ -283,24 +312,25 @@ static inline void t32_bcsh_csc_apply(u8 *cs, unsigned int mode)
 static inline void t32_bcsh_new_para(struct t32_bcsh *st)
 {
 	u8 *sec = st->sec, *p5 = st->p5;
+	const u8 *row = sec + T32_BCSH_SEC_HTAB;
 	int k;
 
-	if (t32_tp_le16(sec + 0x108) <= t32_tp_le16(sec + 0x106)) {
-		t32_bcsh_p16(sec, 0x106, 0);
-		t32_bcsh_p16(sec, 0x108, 1);
+	if (t32_tp_le16(sec + T32_BCSH_SEC_BAND + 2) <= t32_tp_le16(sec + T32_BCSH_SEC_BAND)) {
+		t32_bcsh_p16(sec, T32_BCSH_SEC_BAND, 0);
+		t32_bcsh_p16(sec, T32_BCSH_SEC_BAND + 2, 1);
 	}
 	for (k = 0; k < 12; k++) {
-		u32 lo = ((t32_tp_le16(sec + 0x262 + 0x18 + 2 * k) & 0x7fff) >> 10) * 0x20 +
-			 ((t32_tp_le16(sec + 0x262 + 2 * k) & 0x7fff) >> 10);
-		u32 hi = ((t32_tp_le16(sec + 0x262 + 0xf0 + 2 * k) & 0x7fff) >> 10) * 0x20 +
-			 ((t32_tp_le16(sec + 0x262 + 0xd8 + 2 * k) & 0x7fff) >> 10);
+		u32 lo = ((t32_tp_le16(row + 1 * T32_BCSH_HROW + 2 * k) & 0x7fff) >> 10) * 0x20 +
+			 ((t32_tp_le16(row + 2 * k) & 0x7fff) >> 10);
+		u32 hi = ((t32_tp_le16(row + 10 * T32_BCSH_HROW + 2 * k) & 0x7fff) >> 10) * 0x20 +
+			 ((t32_tp_le16(row + 9 * T32_BCSH_HROW + 2 * k) & 0x7fff) >> 10);
 
 		if (hi <= lo) {
 			lo = 0;
 			hi = 1;
 		}
 		t32_bcsh_p16(p5, 2 * k, lo);
-		t32_bcsh_p16(p5, 2 * k + 0x18, hi);
+		t32_bcsh_p16(p5, 2 * k + T32_BCSH_HROW, hi);
 	}
 }
 
@@ -841,12 +871,15 @@ static inline void t32_bcsh_ct_update(struct t32_bcsh *st, u32 ct)
 static inline int t32_bcsh_start(struct t32_bcsh *st, u8 *sec, const u8 *lut, u32 lutbytes, const u8 *csc,
 				 struct t32_front_write *w)
 {
-	static const u16 clear[] = { 0x49e, 0x49f, 0x467, 0x468, 0x461, 0x462, 0x498, 0x499, 0x493, 0x494 };
+	static const u16 clear[] = {
+		T32_BCSH_SEC_BRI_SW, T32_BCSH_SEC_BRI_OWN, T32_BCSH_SEC_CON_SW, T32_BCSH_SEC_CON_OWN, T32_BCSH_SEC_SAT_SW,
+		T32_BCSH_SEC_SAT_OWN, T32_BCSH_SEC_HUE_SW, T32_BCSH_SEC_HUE_OWN, T32_BCSH_SEC_CCM_SW, T32_BCSH_SEC_CCM_OWN
+	};
 	u8 *ap = st->ap;
 	unsigned int n;
 	int k;
 
-	if (!sec[0x4af] || lutbytes < (u32)sec[0x4af] * 40U)
+	if (!sec[T32_BCSH_SEC_KNOTS] || lutbytes < (u32)sec[T32_BCSH_SEC_KNOTS] * T32_BCSH_KNOT_BYTES)
 		return -1;	/* the vendor would read beyond the knot table */
 	memset(st, 0, sizeof(*st));
 	st->sec = sec;
@@ -859,9 +892,9 @@ static inline int t32_bcsh_start(struct t32_bcsh *st, u8 *sec, const u8 *lut, u3
 
 	/* tisp_csc_api_get into the user/csc set; the four user settings start neutral */
 	memcpy(st->cs, csc, T32_BCSH_CSC_BYTES);
-	st->cs[0x62] = 0;		/* tisp_csc_init clears the two path bytes of its copy */
-	st->cs[0x63] = 0;
-	if (st->cs[0x5b] > 5)
+	st->cs[T32_CSC_SEC_PATH] = 0;		/* tisp_csc_init clears the two path bytes of its copy */
+	st->cs[T32_CSC_SEC_PATH + 1] = 0;
+	if (st->cs[T32_CSC_SEC_MODE] > 5)
 		return -1;
 #ifndef TX_ISP_T33
 	/*
@@ -871,15 +904,15 @@ static inline int t32_bcsh_start(struct t32_bcsh *st, u8 *sec, const u8 *lut, u3
 	 */
 	t32_bcsh_csc_apply(st->cs, T32_CSC_API_DEFAULT_MODE);
 #else
-	t32_bcsh_csc_apply(st->cs, st->cs[0x5b]);
+	t32_bcsh_csc_apply(st->cs, st->cs[T32_CSC_SEC_MODE]);
 #endif
 	csc = st->cs;
 	memset(ap, 0x80, 4);
-	t32_bcsh_p32(ap, 0x2c, csc[0x5b]);
-	memcpy(ap + 0x54, csc + 0x52, 6);
-	memcpy(ap + 0x80, csc + 0x5c, 6);
-	memcpy(ap + 0x30, csc + 4, 0x24);
-	memcpy(ap + 0x5c, csc + 0x28, 0x24);
+	t32_bcsh_p32(ap, T32_BCSH_AP_CSC_MODE, csc[T32_CSC_SEC_MODE]);
+	memcpy(ap + T32_BCSH_AP_CSC_AUX, csc + T32_CSC_SEC_AUX, 6);
+	memcpy(ap + T32_BCSH_AP_CSC_AUX2, csc + T32_CSC_SEC_AUX2, 6);
+	memcpy(ap + T32_BCSH_AP_CSC_MAT, csc + T32_CSC_SEC_MAT, 36);
+	memcpy(ap + T32_BCSH_AP_CSC_INV, csc + T32_CSC_SEC_INV, 36);
 	for (k = 0; k < (int)(sizeof(clear) / sizeof(clear[0])); k++)
 		sec[clear[k]] = 0;
 
@@ -1076,20 +1109,20 @@ static inline int t32_bcsh_param_array_set(struct t32_bcsh *st, const u8 *buf,
 	unsigned int knots, need;
 
 	memcpy(st->sec, buf, T32_BCSH_SEC_BYTES);
-	knots = st->sec[1199];
-	need = knots * 40U;
+	knots = st->sec[T32_BCSH_SEC_KNOTS];
+	need = knots * T32_BCSH_KNOT_BYTES;
 	if (st->lutbytes < need) {
 		if (st->lut)
 			vfree((void *)st->lut);
 		st->lut = vmalloc(need);
 		st->lutbytes = need;
 	}
-	memcpy((u8 *)st->lut, buf + T32_BCSH_SEC_BYTES, knots * 40U);
-	st->sec[0x49f] = 1;
-	st->sec[0x468] = 1;
-	st->sec[0x462] = 1;
-	st->sec[0x499] = 1;
-	st->sec[0x494] = 1;
+	memcpy((u8 *)st->lut, buf + T32_BCSH_SEC_BYTES, knots * T32_BCSH_KNOT_BYTES);
+	st->sec[T32_BCSH_SEC_BRI_OWN] = 1;
+	st->sec[T32_BCSH_SEC_CON_OWN] = 1;
+	st->sec[T32_BCSH_SEC_SAT_OWN] = 1;
+	st->sec[T32_BCSH_SEC_HUE_OWN] = 1;
+	st->sec[T32_BCSH_SEC_CCM_OWN] = 1;
 	st->b19 = 0;
 	t32_bcsh_new_para(st);
 	t32_bcsh_ev_interp(st, st->ev_lo, st->ev_hi, 1);

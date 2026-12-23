@@ -1477,7 +1477,7 @@ static inline int t32_awb_ct_detect_pick(struct t32_awb *a, struct t32_awb_ctd *
 static inline void t32_awb_ct_detect_blend(struct t32_awb *a, struct t32_awb_ctd *d)
 {
 	struct t32_awb_par *par = a->par;
-	u32 s0 = d->s0, i, j, diff, flag;
+	u32 nrect = d->s0, i, j, diff, flag;
 
 	for (i = 0; i < 10; i++)
 		d->bl[i] = (u16)((int)((u32)d->lim_a[i] * d->ct_a + (u32)d->lim_b[i] * (1024 - d->ct_a)) / 1024);
@@ -1486,20 +1486,20 @@ static inline void t32_awb_ct_detect_blend(struct t32_awb *a, struct t32_awb_ctd
 	if (!flag)
 		for (i = 0; i < 10; i++)
 			d->bl[i] = 1024;
-	*(u16 *)(par->raw + 5684) = (u16)flag;
-	if (*(const u16 *)(par->raw + 5700) == 1)
+	par->ctd_spread = (u16)flag;
+	if (par->ctd_ctb_en == 1)
 		for (i = 0; i < 10; i++)
 			d->bl[i] = (u16)((int)((1024 - d->ct_b) * d->bl[i] + (d->ct_b << 10)) / 1024);
 	for (i = 0; i < 5; i++)
 		d->sums[i] = 0;
-	for (i = 0; i < s0; i++) {
+	for (i = 0; i < nrect; i++) {
 		d->sums[0] += d->acc[3][i];
 		d->sums[1] += d->acc[0][i];
 		d->sums[2] += d->cm[2][i];
 		d->sums[3] += d->cm[3][i];
 		d->sums[4] += d->cm[4][i];
 	}
-	for (i = s0 - 1; i; i--) {
+	for (i = nrect - 1; i; i--) {
 		for (j = 0; j < i; j++) {
 			u8 t;
 
@@ -1525,28 +1525,28 @@ static inline void t32_awb_ct_detect_blend(struct t32_awb *a, struct t32_awb_ctd
 static inline int t32_awb_ct_detect_rects(struct t32_awb *a, struct t32_awb_ctd *d)
 {
 	struct t32_awb_par *par = a->par;
-	u32 n = d->sums[0], c = d->sums[1], s2 = d->sums[2], s3 = d->sums[3], s4 = d->sums[4];
-	u32 s0 = d->s0, sel = par->raw[5682], p1 = *(const u16 *)(par->raw + 5696), p2 = *(const u16 *)(par->raw + 5698);
+	u32 n = d->sums[0], c = d->sums[1], sum2 = d->sums[2], sum3 = d->sums[3], sum4 = d->sums[4];
+	u32 nrect = d->s0, sel = par->ctd_wsel, w3_en = par->ctd_w3_en, w2_en = par->ctd_w2_en;
 	u32 i, m, w = 0;
 
 	d->sb = d->sr = 0;
-	if (!n || !c || !s2 || !s3 || !s4)
+	if (!n || !c || !sum2 || !sum3 || !sum4)
 		return 1;
 	d->wr = d->wb = d->ww = 0;
-	for (i = 0; i < s0; i++) {
-		u32 sh0 = (d->acc[0][i] << 10) + (c >> 1), sh2 = (d->cm[2][i] << 10) + (s2 >> 1);
+	for (i = 0; i < nrect; i++) {
+		u32 sh0 = (d->acc[0][i] << 10) + (c >> 1), sh2 = (d->cm[2][i] << 10) + (sum2 >> 1);
 
 		sh0 /= c;
-		sh2 /= s2;
+		sh2 /= sum2;
 		d->w3[i] = ((d->acc[3][i] << 10) + (n >> 1)) / n;
-		d->q3[i] = ((d->cm[3][i] << 10) + (s3 >> 1)) / s3;
-		d->q4[i] = ((d->cm[4][i] << 10) + (s4 >> 1)) / s4;
-		for (m = 0; m < s0; m++)
+		d->q3[i] = ((d->cm[3][i] << 10) + (sum3 >> 1)) / sum3;
+		d->q4[i] = ((d->cm[4][i] << 10) + (sum4 >> 1)) / sum4;
+		for (m = 0; m < nrect; m++)
 			if (d->idx[m] == i)
 				d->w2[i] = d->bl[m];
-		if (!p1)
+		if (!w3_en)
 			d->w3[i] = 1024;
-		if (!p2)
+		if (!w2_en)
 			d->w2[i] = 1024;
 		if (sel == 1) {
 			w = sh0 << 2;
