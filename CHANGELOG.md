@@ -662,6 +662,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - `t33_defog_count_weight` (tx_isp_t33_defog.h): the vendor part is now `t33_defog_weights` (zoom as an argument like `defog_count_weight35abc` 0x69244, table caps as `t33_defog_cap`, named section fields). New oracle block `defogcw` (first vendor proof of this code): 400 cases + real zooms equal incl. the 13 scratch maps, 10 of 10 mutants die. No change of behaviour.
 - `t33_ccm_ct` (tx_isp_t33_ccm.h): segment search `t33_ccm_ct_seg`, coefficient mix `t33_ccm_mix`, named section / state words. New oracle block `ccmct` vs `tisp_ccm_interp_by_ct` 0xd9a78 (forced CT path): 2000 cases equal, 10 of 10 mutants die. No change of behaviour.
 - `t33_mdns_mem_words` (tx_isp_t33_mdnsMem.h): the 75 stores of the WDR part of `tisp_mdns_t33_set_mem_cfg` as a field table `t33_mm_prog` in the vendor's order (generated from the old expressions and checked against them); oracle block `mdnsMem` with 8 table mutants. No change of behaviour.
+- `t33_af_attr_patch` / `t33_af_attr_read` (tx_isp_t33_af.h): one field map `t33_af_attr_map` for both directions, named section offsets. New oracle block `afattr` vs `tisp_af_api_set_attr` 0x36288 / `tisp_af_api_get_attr` 0x361b4 (first vendor proof; the header named stale addresses): 4000 cases equal, 10 of 10 mutants die. No change of behaviour.
 - docs/BEYOND_VENDOR.md: rows for the AF section refused before any store (7d6ef0370) and the CLM limit at coefficient 1.0.
 - Not device-tested (T33L in a soak); host proof only.
 
