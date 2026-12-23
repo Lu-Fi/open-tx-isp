@@ -54,6 +54,8 @@ static void t40_clk_own_add(struct clk *clk, int delta);
 #include <linux/firmware.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
+#include <linux/irq.h>
+#include <linux/irqdesc.h>
 #include <linux/completion.h>
 #include <linux/spinlock.h>
 #include <linux/workqueue.h>
@@ -42749,6 +42751,16 @@ struct t40_irq_subdev_irqdev {
     uint32_t ops;
 };
 
+/*
+ * openimp #1800: both subdev ISRs (core, VIC) read their register base at
+ * sd + 0xe8 first.  Skip a subdev whose registers are not mapped yet
+ * (subdev init requests the IRQ before it maps them, as the stock ko does).
+ */
+static inline bool t40_irq_sd_mapped(uintptr_t sd)
+{
+    return *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_BASE_OFFSET) != 0;
+}
+
 int32_t isp_irq_handle(int32_t irq, void *dev_id)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x10, (uint32_t)irq);
@@ -42784,6 +42796,7 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id)
                 interrupt_service_routine;
         regtrace_fr_mark(0x1b, (uint32_t)isr);
         if (regtrace_is_kernel_ptr((void *)isr) &&
+            t40_irq_sd_mapped(base - REGTRACE_IRQ_TABLE_SUBDEV_OFF) &&
             regtrace_core_ops_fire_ok("core", irq, base, isr)) {
             regtrace_core_ops_cb_core_path_count++;
             regtrace_fr2_fire("core", 0xffffffffU, irq, base, isr);
@@ -42818,6 +42831,7 @@ int32_t isp_irq_handle(int32_t irq, void *dev_id)
                 interrupt_service_routine;
             regtrace_fr_mark(0x1d, (uint32_t)isr);
             if (regtrace_is_kernel_ptr((void *)isr) &&
+                t40_irq_sd_mapped(child) &&
                 regtrace_core_ops_fire_ok("walker", irq, child, isr)) {
                 regtrace_core_ops_cb_walk_path_count++;
                 regtrace_fr2_fire("walker", regtrace_core_ops_cb_walk_index,
@@ -42990,6 +43004,7 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_base)
     uintptr_t base = irq_base;
     unsigned int idx;
     unsigned int registered = 0;
+    bool line_busy;
     int ret;
 
     if (!pdev || !base) {
@@ -43005,12 +43020,27 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_base)
             break;
 
         name = regtrace_irq_name(pdev, idx);
+        /*
+         * openimp #1800: request the line disabled (depth 1, what the
+         * disable below used to leave).  A status latched by the previous
+         * load fired into the subdev ISR before its registers were mapped
+         * (oops at BadVA 0x40028 on reload).  Stock: same window.
+         */
+        {
+            struct irq_desc *desc = irq_to_desc(irq);
+
+            line_busy = desc && desc->action;
+        }
+        if (!line_busy)
+            irq_set_status_flags(irq, IRQ_NOAUTOEN);
         ret = private_request_threaded_irq(irq,
                                            (irq_handler_t)isp_irq_handle,
                                            (irq_handler_t)isp_irq_thread_handle,
                                            IRQF_SHARED,
                                            name,
                                            (void *)base);
+        if (!line_busy)
+            irq_clear_status_flags(irq, IRQ_NOAUTOEN);
         if (ret != 0) {
             unsigned int cleanup;
 
@@ -43033,7 +43063,8 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_base)
         private_spin_lock_init((int32_t *)(base + (idx * sizeof(uint32_t))));
         *(uint32_t *)(base + REGTRACE_IRQ_SLOT_IRQ_OFF + (idx * sizeof(uint32_t))) = (uint32_t)irq;
         *(uint32_t *)(base + REGTRACE_IRQ_SLOT_STATE_OFF + (idx * sizeof(uint32_t))) = 0;
-        private_disable_irq((unsigned int)irq);
+        if (line_busy)  /* shared line already live: NOAUTOEN had no effect */
+            private_disable_irq((unsigned int)irq);
         registered++;
 
         printk(KERN_INFO "tx_isp_request_irq: registered name=%s irq=%d dev_id=%p disabled\n",

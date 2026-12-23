@@ -2394,6 +2394,11 @@ t40_expo_fs_host:
 t40_clk_teardown_check:
 	sh ./check_t40_clk_teardown.sh
 
+# openimp #1800: T40 reload - IRQ requested with the line disabled, ISR dispatch skips unmapped subdevs
+t40_irq_reload_1800_check:
+	sh ./check_t40_irq_reload_1800.sh
+CHECK_TARGETS += t40_irq_reload_1800_check
+
 # T40 tisp_main_init shim runs the OEM tstp init: pipeline-top block cleared (#150)
 t40_tstp_init_check:
 	sh ./check_t40_tstp_init.sh
