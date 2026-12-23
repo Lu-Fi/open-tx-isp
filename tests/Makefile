@@ -4354,6 +4354,51 @@ t21_trc_539_check:
 	sh ./t21_trc_539_check.sh
 	sh ./t21_trc_539_check.sh --mutate
 
+# openimp #539 (chain-t21-1223): readable T21 Tiziano_adr_fpga / Tiziano_Awb_Ct_Detect against frozen vendor results
+# (host), every source mutant reported
+.PHONY: t21_adr_fpga_check t21_awb_ctdet_check
+CHECK_TARGETS += t21_adr_fpga_check t21_awb_ctdet_check
+t21_adr_fpga_check:
+	sh ./t21_adr_fpga_check.sh
+	sh ./t21_adr_fpga_check.sh --mutate
+t21_awb_ctdet_check:
+	sh ./t21_awb_ctdet_check.sh
+	sh ./t21_awb_ctdet_check.sh --mutate
+
+# openimp #539 / #1677 / #1773 / #1778 / #1769 (chain-t21-1223): readable T21 fix_point_div(_64), fix_point_mult2/3_64,
+# tisp_math_exp2, JZ_Isp_Ae_Dg2reg, sensor gain setters and AE leaf helpers, de-lift d, tparams directory / typed module
+# data (source guards + mutants; oracles need T21_OEM_KO, T21_RECOVERED_O)
+.PHONY: t21_fxdiv_539_check t21_fxmult_539_check t21_aeleaf_539_check t21_trd_539_check t21_relocdata_539_check
+CHECK_TARGETS += t21_fxdiv_539_check t21_fxmult_539_check t21_aeleaf_539_check t21_trd_539_check t21_relocdata_539_check
+t21_fxdiv_539_check:
+	sh ./t21_fxdiv_539_check.sh
+	sh ./t21_fxdiv_539_check.sh --mutate
+t21_fxmult_539_check:
+	sh ./t21_fxmult_539_check.sh
+	sh ./t21_fxmult_539_check.sh --mutate
+t21_aeleaf_539_check:
+	sh ./t21_aeleaf_539_check.sh
+	sh ./t21_aeleaf_539_check.sh --mutate
+t21_trd_539_check:
+	sh ./t21_trd_539_check.sh --mutate
+t21_relocdata_539_check:
+	sh ./t21_relocdata_539_check.sh
+	sh ./t21_relocdata_539_check.sh --mutate
+
+# openimp #539 / #1677 / #1692 / #1697 (chain-t21-1223): readable T21 apical_isp_core_ops_g_ctrl / s_ctrl,
+# tisp_param_operate_process and sixteen small OEM-layer functions vs the vendor in Unicorn (SKIP without T21_OEM_KO /
+# T21_RECOVERED_NOINL_O)
+.PHONY: t21_g_ctrl_oracle t21_s_ctrl_oracle t21_param_operate_oracle t21_small_j_oracle
+ORACLES += t21_g_ctrl_oracle t21_s_ctrl_oracle t21_param_operate_oracle t21_small_j_oracle
+t21_g_ctrl_oracle:
+	sh ./t21_g_ctrl_oracle.sh
+t21_s_ctrl_oracle:
+	sh ./t21_s_ctrl_oracle.sh
+t21_param_operate_oracle:
+	sh ./t21_param_operate_oracle.sh
+t21_small_j_oracle:
+	sh ./t21_small_j_oracle.sh
+
 # openimp #1694: T21 private_kmalloc prints the stock KERN_ERR line on failure; oracle with T21_OEM_KO + T21_RECOVERED_O
 .PHONY: t21_kmalloc_1694_check
 CHECK_TARGETS += t21_kmalloc_1694_check
