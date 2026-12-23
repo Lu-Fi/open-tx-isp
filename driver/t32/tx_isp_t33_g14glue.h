@@ -729,8 +729,6 @@ static int t33_g14c_irq(u32 ch, u32 id, int (*fn)(void))
  *
  * Section 19 words used here; one knot is the colour temperature and the 3 x 3 matrix.
  */
-#define T33_BCSH_SEC_MODE	0x4a2	/* interp_by_ct mode: 0 identity, 1 knots, 2 matrix */
-#define T33_BCSH_SEC_KNOTS	0x4bf	/* number of CT knots in the payload */
 #define T33_BCSH_KNOT_BYTES	40U	/* colour temperature + 3 x 3 matrix */
 #define T33_BCSH_SEC_TP_OFF	0x8b78U	/* t33_bcsh_sec is tparamsP + this */
 

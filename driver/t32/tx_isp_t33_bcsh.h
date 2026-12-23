@@ -34,6 +34,8 @@
 #define T33_BCSH_ID		0x01350181U
 #define T33_BCSH_ST_BYTES	0x290U
 #define T33_BCSH_INFO_BYTES	0xb2U
+#define T33_BCSH_SEC_MODE	0x4a2	/* interp_by_ct mode: 0 identity, 1 knots, 2 matrix */
+#define T33_BCSH_SEC_KNOTS	0x4bf	/* number of CT knots in the payload */
 #define T33_BCSH_INIT_W18	100U	/* stIspInitPar +0x3d8 (fstframe_defaultp word 16) */
 
 #ifdef __KERNEL__
@@ -98,30 +100,6 @@ static const u8 t33_bcsh_ap_def[0x90] = {
 	0x00, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-/* tisp_bcsh_get_new_para into the table t (12 lo, 12 hi u16) */
-static inline void t33_bcsh_new_para(u8 *sec, u8 *t)
-{
-	u32 a = t32_tp_le16(sec + 0x116), b = t32_tp_le16(sec + 0x118), lo, hi, k;
-
-	if (b <= a) {
-		t32_bcsh_p16(sec, 0x116, 0);
-		t32_bcsh_p16(sec, 0x118, 1);
-		return;
-	}
-	for (k = 0; k < 12; k++) {
-		const u8 *p = sec + 0x272 + 2 * k;
-
-		lo = ((t32_tp_le16(p + 0x18) & 0x7fff) >> 10) * 0x20 + ((t32_tp_le16(p) & 0x7fff) >> 10);
-		hi = ((t32_tp_le16(p + 0xf0) & 0x7fff) >> 10) * 0x20 + ((t32_tp_le16(p + 0xd8) & 0x7fff) >> 10);
-		if (hi <= lo) {
-			lo = a;
-			hi = b;
-		}
-		t32_bcsh_p16(t, 2 * k, lo);
-		t32_bcsh_p16(t, 2 * k + 0x18, hi);
-	}
-}
-
 /* BCSH section / state fields used by the EV (BV) interpolation; a table has 12 knots (u16 unless noted) */
 enum {
 	T33_BCSH_SEC_EV_KNOTS = 0x04,	/* section: 12 u32 EV thresholds, rising */
@@ -132,6 +110,7 @@ enum {
 	T33_BCSH_ST_EV_HI = 0xc,	/* state: kept EV, high word */
 	T33_BCSH_ST_BV_LO = 0x10,	/* state: kept BV, low word */
 	T33_BCSH_ST_BV_HI = 0x14,	/* state: kept BV, high word */
+	T33_BCSH_ST_EV_COUNT = 0x28,	/* state: u8 count of EV updates */
 	T33_BCSH_ST_CP = 0x30,		/* state: parameter set cp */
 	T33_BCSH_ST_AP = 0x1cc,		/* state: user / csc set ap: u8 brightness, contrast, saturation, hue */
 	T33_BCSH_ST_CT_TAB = 0x25c,	/* state: the get_new_para table (12 lo, 12 hi) */
@@ -142,7 +121,8 @@ enum {
 	T33_BCSH_SEC_PAIR13_FIX = 0xe2,
 	T33_BCSH_SEC_SAT = 0x46d,	/* cp words 0x17 .. 0x1c: CT table + tables 0x122 .., fixed 0x116 .. */
 	T33_BCSH_SEC_SAT_TAB = 0x122,
-	T33_BCSH_SEC_SAT_FIX = 0x116,
+	T33_BCSH_SEC_SAT_FIX = 0x116,	/* its first two words: the CT pair get_new_para falls back to */
+	T33_BCSH_SEC_CURVE = 0x272,	/* four U10 curve tables (cp words 0x25, 0x26, 0x2e, 0x2f) with 7 U16 tables between */
 	T33_BCSH_SEC_SAT_STRENGTH = 0x46e,	/* u8 */
 	T33_BCSH_SEC_CONTRAST = 0x476,	/* u8 table 0x47c (12), fixed 0x47b */
 	T33_BCSH_SEC_CONTRAST_TAB = 0x47c,
@@ -167,7 +147,70 @@ enum {
 	T33_BCSH_CP_B2 = 0xb2,
 	T33_BCSH_CP_B3 = 0xb3,
 	T33_BCSH_CP_BRIGHT = 0x100,
+
+	/* colour matrix by colour temperature (tisp_bcsh_interp_by_ct) */
+	T33_BCSH_SEC_MATRIX = 0x68,	/* section: the fixed matrix (mode 2), 9 s32 */
+	T33_BCSH_SEC_CT_HYST = 0x8c,	/* section: u16 hysteresis per knot */
+	T33_BCSH_SEC_CT_THRESH = 0xac,	/* section: u16, smaller CT steps keep the matrix */
+	T33_BCSH_SEC_MATRIX_SRC = 0x4a3,	/* section: who sets the matrix (the API one unless 1, or 0 with the next byte <= 1) */
+	T33_BCSH_SEC_MATRIX_TO_API = 0x4a6,	/* section: 1 copies the matrix into the API one */
+	T33_BCSH_ST_CT = 0x20,		/* state: colour temperature of the kept matrix */
+	T33_BCSH_ST_CT_SEG = 0x24,	/* state: its segment (2k on knot k, 2k + 1 between k and k + 1) */
+	T33_BCSH_ST_MATRIX = 0xe8,	/* state: the matrix (cp + T33_BCSH_CP_MATRIX) */
+	T33_BCSH_ST_MATRIX_OUT = 0x15c,	/* state: the copy handed out */
+	T33_BCSH_ST_API_MATRIX_ON = 0x1d0,
+	T33_BCSH_ST_API_MATRIX = 0x1d4,
+	T33_BCSH_MATRIX_BYTES = 0x24,
+
+	/* hue: on / off, the fixed value, who sets it */
+	T33_BCSH_SEC_HUE = 0x4a7,
+	T33_BCSH_SEC_HUE_SRC = 0x4a8,
+	T33_BCSH_SEC_HUE_FIX = 0x4ac,
+	T33_BCSH_CP_HUE = 0xb6,
+	T33_BCSH_CP_MATRIX = 0xb8,	/* cp: 9 s32 */
+	T33_BCSH_CP_HUE_MATRIX = 0xdc,	/* cp: 9 s32, the matrix turned by the hue */
+	T33_BCSH_AP_CSC = 0x2c,		/* ap: the set tisp_csc_get fills (mode word, two matrices, ranges) */
+	T33_BCSH_CSC_BYTES = 0x5c,
+	T33_BCSH_AP_CSC_M1 = 0x30,	/* ap: the two colour space matrices, 9 s32 each */
+	T33_BCSH_AP_CSC_M2 = 0x5c,
+
+	/* calc_para_refresh */
+	T33_BCSH_ST_API_OFFSET_ON = 0x2b,	/* state: 1 = the API RGB offset (3 u16) wins */
+	T33_BCSH_ST_API_OFFSET = 0x254,
+	T33_BCSH_AP_Y_OFFSET = 0x54,	/* ap: u8 luma offset, then luma min / max and chroma min / max */
+	T33_BCSH_AP_Y_MIN = 0x56,
+	T33_BCSH_AP_Y_MAX = 0x57,
+	T33_BCSH_AP_C_MIN = 0x58,
+	T33_BCSH_AP_C_MAX = 0x59,
+	T33_BCSH_SEC_SAT_BY_BRIGHT = 0x46f,	/* section: saturation follows a brightness / contrast below 0x80 */
+	T33_BCSH_SEC_SAT_BY_CONTRAST = 0x470,
+	T33_BCSH_SEC_SLOPE3_LO = 0xde,	/* section: u16 pair, its slope goes to cp word 3 */
+	T33_BCSH_SEC_SLOPE3_HI = 0xe0,
 };
+
+/* tisp_bcsh_get_new_para into the table t (12 lo, 12 hi u16) */
+static inline void t33_bcsh_new_para(u8 *sec, u8 *t)
+{
+	u32 a = t32_tp_le16(sec + T33_BCSH_SEC_SAT_FIX), b = t32_tp_le16(sec + T33_BCSH_SEC_SAT_FIX + 2), lo, hi, k;
+
+	if (b <= a) {
+		t32_bcsh_p16(sec, 0x116, 0);
+		t32_bcsh_p16(sec, 0x118, 1);
+		return;
+	}
+	for (k = 0; k < 12; k++) {
+		const u8 *p = sec + T33_BCSH_SEC_CURVE + 2 * k;
+
+		lo = ((t32_tp_le16(p + 0x18) & 0x7fff) >> 10) * 0x20 + ((t32_tp_le16(p) & 0x7fff) >> 10);
+		hi = ((t32_tp_le16(p + 0xf0) & 0x7fff) >> 10) * 0x20 + ((t32_tp_le16(p + 0xd8) & 0x7fff) >> 10);
+		if (hi <= lo) {
+			lo = a;
+			hi = b;
+		}
+		t32_bcsh_p16(t, 2 * k, lo);
+		t32_bcsh_p16(t, 2 * k + 0x18, hi);
+	}
+}
 
 enum { T33_BEV_U16, T33_BEV_U10, T33_BEV_S16 };
 
@@ -344,17 +387,18 @@ static inline void t33_bcsh_ev(u8 *st, const u8 *sec, unsigned long long ev)
  */
 static inline int t33_bcsh_ct_interp(u8 *st, const u8 *sec, const u8 *lut, int ct, int force)
 {
-	u8 *dst = st + 0xe8;
-	int n = sec[0x4bf], i, j, k, seg = 0, m, d;
+	u8 *dst = st + T33_BCSH_ST_MATRIX;
+	int n = sec[T33_BCSH_SEC_KNOTS], i, j, k, seg = 0, m, d;
 	const u8 *src = NULL;
 
 #define KCT(i)	t33_s32(lut + 40 * (i))
-#define HY(i)	((int)t32_tp_le16(sec + 0x8c + 2 * (i)))
-	if (sec[0x4a3] != 1 && (sec[0x4a3] != 0 || sec[0x4a4] > 1) && st[0x1d0]) {
+#define HY(i)	((int)t32_tp_le16(sec + T33_BCSH_SEC_CT_HYST + 2 * (i)))
+	if (sec[T33_BCSH_SEC_MATRIX_SRC] != 1 &&
+	    (sec[T33_BCSH_SEC_MATRIX_SRC] != 0 || sec[T33_BCSH_SEC_MATRIX_SRC + 1] > 1) && st[T33_BCSH_ST_API_MATRIX_ON]) {
 		if (!force)
 			return 1;
-		memcpy(dst, st + 0x1d4, 0x24);
-		memcpy(st + 0x15c, dst, 0x24);
+		memcpy(dst, st + T33_BCSH_ST_API_MATRIX, T33_BCSH_MATRIX_BYTES);
+		memcpy(st + T33_BCSH_ST_MATRIX_OUT, dst, T33_BCSH_MATRIX_BYTES);
 		return 0;
 	}
 	if (HY(0) + KCT(0) < ct) {
@@ -375,19 +419,19 @@ static inline int t33_bcsh_ct_interp(u8 *st, const u8 *sec, const u8 *lut, int c
 			}
 		}
 	}
-	/* not forced (tisp_bcsh_ct_update): keep the old words in an even segment or within the hysteresis sec + 0xac */
+	/* not forced (tisp_bcsh_ct_update): keep the old words in an even segment or within the hysteresis sec + T33_BCSH_SEC_CT_THRESH */
 	if (!force) {
-		if ((u32)seg == t33_le32(st + 0x24) && !(seg & 1))
+		if ((u32)seg == t33_le32(st + T33_BCSH_ST_CT_SEG) && !(seg & 1))
 			return 1;
-		d = ct - (int)t33_le32(st + 0x20);
-		if ((d < 0 ? -d : d) <= (int)t32_tp_le16(sec + 0xac))
+		d = ct - (int)t33_le32(st + T33_BCSH_ST_CT);
+		if ((d < 0 ? -d : d) <= (int)t32_tp_le16(sec + T33_BCSH_SEC_CT_THRESH))
 			return 1;
 	}
-	t32_bcsh_p32(st, 0x20, (u32)ct);
-	t32_bcsh_p32(st, 0x24, (u32)seg);
-	switch (sec[0x4a2]) {
+	t32_bcsh_p32(st, T33_BCSH_ST_CT, (u32)ct);
+	t32_bcsh_p32(st, T33_BCSH_ST_CT_SEG, (u32)seg);
+	switch (sec[T33_BCSH_SEC_MODE]) {
 	case 0:
-		memset(dst, 0, 0x24);
+		memset(dst, 0, T33_BCSH_MATRIX_BYTES);
 		t32_bcsh_p32(dst, 0, 0x400);
 		t32_bcsh_p32(dst, 0x10, 0x400);
 		t32_bcsh_p32(dst, 0x20, 0x400);
@@ -423,16 +467,16 @@ static inline int t33_bcsh_ct_interp(u8 *st, const u8 *sec, const u8 *lut, int c
 		}
 		break;
 	case 2:
-		src = sec + 0x68;
+		src = sec + T33_BCSH_SEC_MATRIX;
 		break;
 	}
 #undef KCT
 #undef HY
 	if (src)
-		memcpy(dst, src, 0x24);
-	memcpy(st + 0x15c, dst, 0x24);
-	if (sec[0x4a6] == 1)
-		memcpy(st + 0x1d4, dst, 0x24);
+		memcpy(dst, src, T33_BCSH_MATRIX_BYTES);
+	memcpy(st + T33_BCSH_ST_MATRIX_OUT, dst, T33_BCSH_MATRIX_BYTES);
+	if (sec[T33_BCSH_SEC_MATRIX_TO_API] == 1)
+		memcpy(st + T33_BCSH_ST_API_MATRIX, dst, T33_BCSH_MATRIX_BYTES);
 	return 0;
 }
 
@@ -444,23 +488,23 @@ static inline void t33_bcsh_ct(u8 *st, const u8 *sec, const u8 *lut, int ct)
 /* tisp_bcsh_calc_para_refresh(2): the hue part only (hue byte cp + 0xb6, tisp_bcsh_adjust_hue into cp + 0xdc) */
 static inline void t33_bcsh_hue(u8 *st, const u8 *sec)
 {
-	u8 *cp = st + 0x30, *ap = st + 0x1cc;
+	u8 *cp = st + T33_BCSH_ST_CP, *ap = st + T33_BCSH_ST_AP;
 	int m1[9], m2[9], mat[9], hm[9], i;
 	u32 hue;
 
-	if (sec[0x4a8] == 1 || (sec[0x4a8] == 0 && sec[0x4a9] != 2))
-		hue = sec[0x4a7] ? sec[0x4ac] : 0x80;
+	if (t33_bcsh_from_bin(sec, T33_BCSH_SEC_HUE_SRC))
+		hue = sec[T33_BCSH_SEC_HUE] ? sec[T33_BCSH_SEC_HUE_FIX] : 0x80;
 	else
 		hue = ap[3];
-	cp[0xb6] = (u8)hue;
+	cp[T33_BCSH_CP_HUE] = (u8)hue;
 	for (i = 0; i < 9; i++) {
-		m1[i] = t32_bcsh_s32(ap, 0x30 + 4 * i);
-		m2[i] = t32_bcsh_s32(ap, 0x5c + 4 * i);
-		mat[i] = t32_bcsh_s32(cp, 0xb8 + 4 * i);
+		m1[i] = t32_bcsh_s32(ap, T33_BCSH_AP_CSC_M1 + 4 * i);
+		m2[i] = t32_bcsh_s32(ap, T33_BCSH_AP_CSC_M2 + 4 * i);
+		mat[i] = t32_bcsh_s32(cp, T33_BCSH_CP_MATRIX + 4 * i);
 	}
 	t32_bcsh_hue(hue, mat, m1, m2, hm);
 	for (i = 0; i < 9; i++)
-		t32_bcsh_p32(cp, 0xdc + 4 * i, (u32)hm[i]);
+		t32_bcsh_p32(cp, T33_BCSH_CP_HUE_MATRIX + 4 * i, (u32)hm[i]);
 }
 
 /*
@@ -471,32 +515,32 @@ static inline void t33_bcsh_hue(u8 *st, const u8 *sec)
 /* the brightness / contrast / saturation part (modes 0 and 1) */
 static inline void t33_bcsh_calc_bcs(u8 *st, const u8 *sec)
 {
-	u8 *cp = st + 0x30, *ap = st + 0x1cc;
+	u8 *cp = st + T33_BCSH_ST_CP, *ap = st + T33_BCSH_ST_AP;
 	int m[9], in[3], o[3], d, v, p, i;
 	u32 x[9], y[9], ox[9], oy[9], u7;
 
-	if (st[0x2b] == 1)	/* the API RGB offset (tisp_bcsh_api_set_offset_rgb: st + 0x254) wins */
+	if (st[T33_BCSH_ST_API_OFFSET_ON] == 1)	/* the API RGB offset (tisp_bcsh_api_set_offset_rgb) wins */
 		for (i = 0; i < 3; i++)
-			t32_bcsh_p16(cp, 2 * (0x81 + i), t32_tp_le16(st + 0x254 + 2 * i));
+			t32_bcsh_p16(cp, 2 * (0x81 + i), t32_tp_le16(st + T33_BCSH_ST_API_OFFSET + 2 * i));
 	for (i = 0; i < 9; i++)
-		m[i] = t32_bcsh_s32(ap, 0x30 + 4 * i);
+		m[i] = t32_bcsh_s32(ap, T33_BCSH_AP_CSC_M1 + 4 * i);
 	for (i = 0; i < 3; i++)
 		in[i] = t32_bcsh_s16(cp, 2 * (0x81 + i));
 	for (i = 0; i < 3; i++)
 		o[i] = (int)t32_bcsh_rnd((long long)in[0] * m[3 * i] + (long long)in[1] * m[3 * i + 1] +
 					 (long long)in[2] * m[3 * i + 2], 16);
-	t32_bcsh_p16(cp, 2 * 0x87, o[0] + ap[0x54] * 4 + ((int)cp[0x100] - 0x80) * 8);
+	t32_bcsh_p16(cp, 2 * 0x87, o[0] + ap[T33_BCSH_AP_Y_OFFSET] * 4 + ((int)cp[T33_BCSH_CP_BRIGHT] - 0x80) * 8);
 	t32_bcsh_p16(cp, 2 * 0x88, o[1]);
 	t32_bcsh_p16(cp, 2 * 0x89, o[2]);
-	d = (int)t32_tp_le16(cp + 0x28) - (int)t32_tp_le16(cp + 0x26);
+	d = (int)t32_tp_le16(cp + 2 * 0x14) - (int)t32_tp_le16(cp + 2 * 0x13);
 	t32_bcsh_p16(cp, 2 * 0x15, t32_bcsh_clip(d > 0 ? ((d >> 1) + 0x1000) / d : 0, 0, 0x3ff));
-	p = sec[0x476] ? 0x2e : 0x25;
+	p = sec[T33_BCSH_SEC_CONTRAST] ? 0x2e : 0x25;
 	for (i = 0; i < 9; i++) {
 		x[i] = t32_tp_le16(cp + 2 * (0x25 + i));
 		y[i] = t32_tp_le16(cp + 2 * (p + i));
 		ox[i] = oy[i] = 0;
 	}
-	t32_bcsh_contrast(cp[0x49], x, y, ox, oy);
+	t32_bcsh_contrast(cp[T33_BCSH_CP_CONTRAST], x, y, ox, oy);
 	for (i = 0; i < 9; i++) {
 		t32_bcsh_p16(cp, 2 * (0x3f + i), ox[i]);
 		t32_bcsh_p16(cp, 2 * (0x48 + i), oy[i]);
@@ -509,11 +553,11 @@ static inline void t33_bcsh_calc_bcs(u8 *st, const u8 *sec)
 			     (d >> 1)) / d;
 		t32_bcsh_p16(cp, 2 * (p + 0x11), t32_bcsh_clip(v, 0, 0x7fff));
 	}
-	u7 = cp[0x3a];
-	if (sec[0x470] && cp[0x49] < 0x80)
-		u7 = (u8)t32_bcsh_rnd(u7 * cp[0x49], 7);
-	if (sec[0x46f] && cp[0x100] < 0x80)
-		u7 = (u8)t32_bcsh_rnd(u7 * cp[0x100], 7);
+	u7 = cp[T33_BCSH_CP_SAT_STRENGTH];
+	if (sec[T33_BCSH_SEC_SAT_BY_CONTRAST] && cp[T33_BCSH_CP_CONTRAST] < 0x80)
+		u7 = (u8)t32_bcsh_rnd(u7 * cp[T33_BCSH_CP_CONTRAST], 7);
+	if (sec[T33_BCSH_SEC_SAT_BY_BRIGHT] && cp[T33_BCSH_CP_BRIGHT] < 0x80)
+		u7 = (u8)t32_bcsh_rnd(u7 * cp[T33_BCSH_CP_BRIGHT], 7);
 	t32_bcsh_p16(cp, 2 * 0x1e, t32_bcsh_rnd(t32_tp_le16(cp + 2 * 0x19) * u7, 7));
 	t32_bcsh_p16(cp, 2 * 0x1f, t32_bcsh_rnd(t32_tp_le16(cp + 2 * 0x1a) * u7, 7));
 	t32_bcsh_p16(cp, 2 * 0x20, t32_bcsh_rnd(t32_tp_le16(cp + 2 * 0x1b) * u7, 7));
@@ -530,7 +574,7 @@ static inline void t33_bcsh_calc_bcs(u8 *st, const u8 *sec)
 		t32_bcsh_p16(cp, 2 * 0x22, ((d1 < 0 ? -d1 : d1) + (d >> 1)) / d);
 		t32_bcsh_p16(cp, 2 * 0x23, ((d2 < 0 ? -d2 : d2) + (d >> 1)) / d);
 	}
-	v = cp[0xb3];
+	v = cp[T33_BCSH_CP_B3];
 	t32_bcsh_p16(cp, 2 * 0x5a, t32_bcsh_clip(v ? ((v >> 1) + 0x400) / v : 0, 0, 0x3ff));
 	d = (int)t32_tp_le16(cp + 2) - (int)t32_tp_le16(cp);
 	t32_bcsh_p16(cp, 4, t32_bcsh_clip(d > 0 ? ((d >> 1) + 0x1000) / d : 0, 0, 0x3ff));
@@ -548,26 +592,26 @@ static inline void t33_bcsh_calc_bcs(u8 *st, const u8 *sec)
 /* the tail (modes 0 and 3) */
 static inline void t33_bcsh_calc_tail(u8 *st, const u8 *sec)
 {
-	u8 *cp = st + 0x30, *ap = st + 0x1cc;
+	u8 *cp = st + T33_BCSH_ST_CP, *ap = st + T33_BCSH_ST_AP;
 	int d, v;
 
-	d = (int)t32_tp_le16(sec + 0xe0) - (int)t32_tp_le16(sec + 0xde);
+	d = (int)t32_tp_le16(sec + T33_BCSH_SEC_SLOPE3_HI) - (int)t32_tp_le16(sec + T33_BCSH_SEC_SLOPE3_LO);
 	t32_bcsh_p16(cp, 6, t32_bcsh_clip(d > 0 ? ((d >> 1) + 0x1000) / d : 0, 0, 0x3ff));
 	/* RGB offsets */
-	t32_bcsh_p16(cp, 2 * 0x8a, (u32)ap[0x56] << 2);
+	t32_bcsh_p16(cp, 2 * 0x8a, (u32)ap[T33_BCSH_AP_Y_MIN] << 2);
 	t32_bcsh_p16(cp, 2 * 0x8b, 0);
-	v = ap[0x57] == 0xff ? 0x3ff : 0x3ac;
+	v = ap[T33_BCSH_AP_Y_MAX] == 0xff ? 0x3ff : 0x3ac;
 	t32_bcsh_p16(cp, 2 * 0x8d, v);
-	t32_bcsh_p16(cp, 2 * 0x8c, (u32)ap[0x56] << 2);
+	t32_bcsh_p16(cp, 2 * 0x8c, (u32)ap[T33_BCSH_AP_Y_MIN] << 2);
 	t32_bcsh_p16(cp, 2 * 0x8f, v);
-	t32_bcsh_p16(cp, 2 * 0x8e, ((int)ap[0x57] - (int)ap[0x56]) * 4);
-	t32_bcsh_p16(cp, 2 * 0x90, (u32)ap[0x58] << 2);
+	t32_bcsh_p16(cp, 2 * 0x8e, ((int)ap[T33_BCSH_AP_Y_MAX] - (int)ap[T33_BCSH_AP_Y_MIN]) * 4);
+	t32_bcsh_p16(cp, 2 * 0x90, (u32)ap[T33_BCSH_AP_C_MIN] << 2);
 	t32_bcsh_p16(cp, 2 * 0x91, 0);
-	v = ap[0x59] == 0xff ? 0x3ff : 0x3c0;
+	v = ap[T33_BCSH_AP_C_MAX] == 0xff ? 0x3ff : 0x3c0;
 	t32_bcsh_p16(cp, 2 * 0x93, v);
-	t32_bcsh_p16(cp, 2 * 0x92, (u32)ap[0x58] << 2);
+	t32_bcsh_p16(cp, 2 * 0x92, (u32)ap[T33_BCSH_AP_C_MIN] << 2);
 	t32_bcsh_p16(cp, 2 * 0x95, v);
-	t32_bcsh_p16(cp, 2 * 0x94, ((int)ap[0x59] - (int)ap[0x58]) * 4);
+	t32_bcsh_p16(cp, 2 * 0x94, ((int)ap[T33_BCSH_AP_C_MAX] - (int)ap[T33_BCSH_AP_C_MIN]) * 4);
 	t32_bcsh_p16(cp, 2 * 0x84, 0);
 	t32_bcsh_p16(cp, 2 * 0x85, 0);
 	t32_bcsh_p16(cp, 2 * 0x86, 0);
@@ -669,17 +713,17 @@ T33_BCSH_FN t33_bcsh_init(u8 *sec, const u8 *lut, u32 lutbytes, int (*csc_get)(u
 				unsigned long long ev, u8 *st, u32 *l, u32 cap)
 {
 	static const u16 clear[] = { 0x4ae, 0x4af, 0x477, 0x478, 0x471, 0x472, 0x4a8, 0x4a9, 0x4a3, 0x4a4 };
-	u8 *ap = st + 0x1cc, cg[0x5c];
+	u8 *ap = st + T33_BCSH_ST_AP, cg[T33_BCSH_CSC_BYTES];
 	unsigned int k;
 	int len;
 
-	if (t33_le32(sec) != T33_BCSH_ID || sec[0x4a2] > 2)
+	if (t33_le32(sec) != T33_BCSH_ID || sec[T33_BCSH_SEC_MODE] > 2)
 		return -1;
 	/* tisp_csc_get into the ap's csc set: bytes it does not write keep the bcsh_ap defaults */
-	memcpy(cg, t33_bcsh_ap_def + 0x2c, sizeof(cg));
+	memcpy(cg, t33_bcsh_ap_def + T33_BCSH_AP_CSC, sizeof(cg));
 	if (csc_get(0, cg))
 		return -1;
-	if (sec[0x4a2] == 1 && (!sec[0x4bf] || lutbytes < sec[0x4bf] * 40U))
+	if (sec[T33_BCSH_SEC_MODE] == 1 && (!sec[T33_BCSH_SEC_KNOTS] || lutbytes < sec[T33_BCSH_SEC_KNOTS] * 40U))
 		return -1;
 	len = t33_rcfg_tmpl_init(l, cap, t33_bcsh_tmpl, ARRAY_SIZE(t33_bcsh_tmpl));
 	if (len <= 0)
@@ -687,16 +731,16 @@ T33_BCSH_FN t33_bcsh_init(u8 *sec, const u8 *lut, u32 lutbytes, int (*csc_get)(u
 	memset(st, 0, T33_BCSH_ST_BYTES);
 	/* bcsh_ap defaults (user settings 128), tisp_csc_get into ap + 0x2c; bcsh_cp / sp are 0 */
 	memcpy(ap, t33_bcsh_ap_def, sizeof(t33_bcsh_ap_def));
-	memcpy(ap + 0x2c, cg, sizeof(cg));
+	memcpy(ap + T33_BCSH_AP_CSC, cg, sizeof(cg));
 	for (k = 0; k < ARRAY_SIZE(clear); k++)
 		sec[clear[k]] = 0;
 	ev >>= 10;
-	t32_bcsh_p32(st, 8, (u32)ev);
-	t32_bcsh_p32(st, 0xc, (u32)(ev >> 32));
+	t32_bcsh_p32(st, T33_BCSH_ST_EV_LO, (u32)ev);
+	t32_bcsh_p32(st, T33_BCSH_ST_EV_HI, (u32)(ev >> 32));
 	/* stIspInitPar +0x3d8 / +0x3dc (first-frame defaults without RISC-V: 100, 0) */
 	t32_bcsh_p32(st, 0x18, T33_BCSH_INIT_W18);
-	t32_bcsh_p32(st, 0x24, 0xff);
-	t33_bcsh_new_para(sec, st + 0x25c);
+	t32_bcsh_p32(st, T33_BCSH_ST_CT_SEG, 0xff);
+	t33_bcsh_new_para(sec, st + T33_BCSH_ST_CT_TAB);
 	t33_bcsh_ev(st, sec, ev);
 	t33_bcsh_ct(st, sec, lut, ct);
 	t33_bcsh_calc(st, sec);
@@ -708,7 +752,7 @@ T33_BCSH_FN t33_bcsh_init(u8 *sec, const u8 *lut, u32 lutbytes, int (*csc_get)(u
  * tisp_bcsh_switch_para (day / night bin switch, openimp #507): sec is the
  * new section 19 (the vendor points bcsh_para at the new tparamsP section:
  * the flags tisp_bcsh_init clears stay as the bin has them), then
- * tisp_bcsh_get_new_para into st + 0x25c, interp_by_ev (forced) at the EV
+ * tisp_bcsh_get_new_para into st + T33_BCSH_ST_CT_TAB, interp_by_ev (forced) at the EV
  * kept in st + 8 / + 0xc, interp_by_ct (forced) at the CT kept in st + 0x20
  * and calc_para_refresh(0); the block state is kept.
  *
@@ -726,14 +770,14 @@ T33_BCSH_FN t33_bcsh_init(u8 *sec, const u8 *lut, u32 lutbytes, int (*csc_get)(u
  */
 static inline void t33_bcsh_switch_state(u8 *sec, const u8 *lut, u8 *st)
 {
-	unsigned long long ev = (unsigned long long)t33_le32(st + 0xc) << 32 | t33_le32(st + 8);
+	unsigned long long ev = (unsigned long long)t33_le32(st + T33_BCSH_ST_EV_HI) << 32 | t33_le32(st + T33_BCSH_ST_EV_LO);
 
-	t33_bcsh_new_para(sec, st + 0x25c);
+	t33_bcsh_new_para(sec, st + T33_BCSH_ST_CT_TAB);
 	t33_bcsh_ev(st, sec, ev);
 	/* interp_by_ev keeps the words it ran at: EV mode st + 8 / + 0xc, BV mode st + 0x10 / + 0x14 */
-	t32_bcsh_p32(st, sec[0x4c0] ? 0x10 : 8, (u32)ev);
-	t32_bcsh_p32(st, sec[0x4c0] ? 0x14 : 0xc, (u32)(ev >> 32));
-	t33_bcsh_ct(st, sec, lut, (int)t33_le32(st + 0x20));
+	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_LO : T33_BCSH_ST_EV_LO, (u32)ev);
+	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_HI : T33_BCSH_ST_EV_HI, (u32)(ev >> 32));
+	t33_bcsh_ct(st, sec, lut, (int)t33_le32(st + T33_BCSH_ST_CT));
 	t33_bcsh_calc(st, sec);
 }
 
@@ -786,26 +830,26 @@ static inline int t33_bcsh_ev_update(u8 *st, const u8 *sec, u32 lo, u32 hi, u32 
 		lo = 0;
 		hi = 0x100;
 	}
-	if (sec[0x4c0]) {
+	if (sec[T33_BCSH_SEC_BV_MODE]) {
 		lo = bvl;
 		hi = bvh;
 		n = (long long)(unsigned long long)lo;
-		o = (long long)((unsigned long long)t33_le32(st + 0x14) << 32 | t33_le32(st + 0x10));
+		o = (long long)((unsigned long long)t33_le32(st + T33_BCSH_ST_BV_HI) << 32 | t33_le32(st + T33_BCSH_ST_BV_LO));
 	} else {
 		n = (long long)((unsigned long long)hi << 32 | lo);
-		o = (long long)((unsigned long long)t33_le32(st + 0xc) << 32 | t33_le32(st + 8));
+		o = (long long)((unsigned long long)t33_le32(st + T33_BCSH_ST_EV_HI) << 32 | t33_le32(st + T33_BCSH_ST_EV_LO));
 	}
 	d = n < o ? (unsigned long long)o - (unsigned long long)n : (unsigned long long)n - (unsigned long long)o;
-	if (sec[0x4c0])
+	if (sec[T33_BCSH_SEC_BV_MODE])
 		x = (u32)(d >> 32) ? 0xffffffffU : (u32)d;
 	else
 		x = (int)(u32)(d >> 32) < 1 ? (u32)d : 0xffffffffU;
-	st[0x28] = st[0x28] == 0xff ? 0 : st[0x28] + 1;
-	if (x <= t33_le32(sec + 0x64))
+	st[T33_BCSH_ST_EV_COUNT] = st[T33_BCSH_ST_EV_COUNT] == 0xff ? 0 : st[T33_BCSH_ST_EV_COUNT] + 1;
+	if (x <= t33_le32(sec + T33_BCSH_SEC_HYSTERESIS))
 		return 0;
-	t33_bcsh_ev(st, sec, sec[0x4c0] ? (unsigned long long)lo : (unsigned long long)hi << 32 | lo);
-	t32_bcsh_p32(st, sec[0x4c0] ? 0x10 : 8, lo);
-	t32_bcsh_p32(st, sec[0x4c0] ? 0x14 : 0xc, hi);
+	t33_bcsh_ev(st, sec, sec[T33_BCSH_SEC_BV_MODE] ? (unsigned long long)lo : (unsigned long long)hi << 32 | lo);
+	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_LO : T33_BCSH_ST_EV_LO, lo);
+	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_HI : T33_BCSH_ST_EV_HI, hi);
 	t33_bcsh_calc_bcs(st, sec);	/* mode 1 */
 	t33_bcsh_store(st, sec, l);
 	return 1;

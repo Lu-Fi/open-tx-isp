@@ -28,13 +28,13 @@ done <<'M'
 tx_isp_t33_bcsh.h@	(void)l;@	t33_bcsh_store(st, sec, l);
 tx_isp_t33_bcsh.h@	t33_bcsh_switch_state(sec, lut, st);\n	return 0;@	t33_bcsh_switch_state(sec, lut, st);\n	return 1;
 tx_isp_t33_bcsh.h@	t33_bcsh_calc_bcs(st, sec);	/* mode 1 */@	t33_bcsh_calc(st, sec);	/* mode 1 */
-tx_isp_t33_bcsh.h@	if (x <= t33_le32(sec + 0x64))@	if (x < t33_le32(sec + 0x64))
+tx_isp_t33_bcsh.h@	if (x <= t33_le32(sec + T33_BCSH_SEC_HYSTERESIS))@	if (x < t33_le32(sec + T33_BCSH_SEC_HYSTERESIS))
 tx_isp_t33_bcsh.h@		x = (u32)(d >> 32) ? 0xffffffffU : (u32)d;@		x = (u32)d;
 tx_isp_t33_bcsh.h@		x = (int)(u32)(d >> 32) < 1 ? (u32)d : 0xffffffffU;@		x = (int)(u32)(d >> 32) < 0 ? (u32)d : 0xffffffffU;
 tx_isp_t33_bcsh.h@		lo = bvl;@		lo = bvh;
 tx_isp_t33_bcsh.h@		hi = bvh;@		hi = bvl;
-tx_isp_t33_bcsh.h@	t32_bcsh_p32(st, sec[0x4c0] ? 0x10 : 8, lo);\n	t32_bcsh_p32(st, sec[0x4c0] ? 0x14 : 0xc, hi);\n	t33_bcsh_calc_bcs@	t32_bcsh_p32(st, 8, lo);\n	t32_bcsh_p32(st, sec[0x4c0] ? 0x14 : 0xc, hi);\n	t33_bcsh_calc_bcs
-tx_isp_t33_bcsh.h@	st[0x28] = st[0x28] == 0xff ? 0 : st[0x28] + 1;@	st[0x28] = st[0x28] == 0xfe ? 0 : st[0x28] + 1;
+tx_isp_t33_bcsh.h@	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_LO : T33_BCSH_ST_EV_LO, lo);\n	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_HI : T33_BCSH_ST_EV_HI, hi);\n	t33_bcsh_calc_bcs@	t32_bcsh_p32(st, 8, lo);\n	t32_bcsh_p32(st, sec[T33_BCSH_SEC_BV_MODE] ? T33_BCSH_ST_BV_HI : T33_BCSH_ST_EV_HI, hi);\n	t33_bcsh_calc_bcs
+tx_isp_t33_bcsh.h@	st[T33_BCSH_ST_EV_COUNT] = st[T33_BCSH_ST_EV_COUNT] == 0xff ? 0 : st[T33_BCSH_ST_EV_COUNT] + 1;@	st[0x28] = st[0x28] == 0xfe ? 0 : st[0x28] + 1;
 tx_isp_t33_bcsh.h@	if (hi > 0x100 || (hi == 0x100 && lo)) {@	if (hi > 0x101 || (hi == 0x100 && lo)) {
 tx_isp_t33_bcsh.h@		n = (long long)(unsigned long long)lo;@		n = (long long)((unsigned long long)hi << 32 | lo);
 tx_isp_t33_bcsh.h@	d = n < o ?@	d = (unsigned long long)n < (unsigned long long)o ?
