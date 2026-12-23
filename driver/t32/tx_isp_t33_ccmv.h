@@ -27,6 +27,14 @@
 #define T33_TP_OFF_CCM		21536U	/* tparamsP + 0x5420: the CCM section */
 #define T33_CCM_IRQ_BIT		13	/* system irq 45 */
 
+/* section bytes / block words of the API (manual matrix) mode, tisp_ccm_interp_by_ct */
+#define T33_CCM_S_CT_GATE	0x738U	/* u16: CT change the not-forced gate keeps the old matrix for */
+#define T33_CCM_S_API_A		0x75aU	/* API mode: != 1 and (!= 0 or API_B > 1) */
+#define T33_CCM_S_API_B		0x75bU	/* tisp_ccm_api_set stores 2 */
+#define T33_CCM_S_SAVE_M	0x75cU	/* 1: the API matrix also goes into the section (_MANUAL_M) */
+#define T33_CCM_V_AP_FLAG	0x99U	/* ccm_ap byte 0: manual matrix set */
+#define T33_CCM_M_BYTES		0x24U	/* 3x3 s32 matrix */
+
 static u32 t33_ccm_sec32[T33_CCM_SEC_BYTES / 4];
 #define t33_ccm_sec	((u8 *)t33_ccm_sec32)
 static struct {
@@ -86,22 +94,24 @@ static int tisp_ccm_interp_by_ct(u32 idx, u32 ct, u32 force)
 	 * ccm_sp (v[0x54..]), with sec[0x75c] == 1 also into sec + 0x44, and the EV input copy v[0x68..].
 	 * Before: the CT knots / sec + 0x44 matrix always (a manual CCM was replaced by the tuned one).
 	 */
-	if (sec[0x75a] != 1 && (sec[0x75a] != 0 || sec[0x75b] > 1) && (u8)v[0x99]) {
+	if (sec[T33_CCM_S_API_A] != 1 && (sec[T33_CCM_S_API_A] != 0 || sec[T33_CCM_S_API_B] > 1) &&
+	    (u8)v[T33_CCM_V_AP_FLAG]) {
 		if (!force)
 			return 1;
-		memcpy(&v[0x5f], &v[0x9a], 0x24);
-		memcpy(&v[0x54], &v[0x5f], 0x24);
-		if (sec[0x75c] == 1)
-			memcpy((u8 *)sec + 0x44, &v[0x5f], 0x24);
-		memcpy(&v[0x68], &v[0x5f], 0x24);
+		memcpy(&v[T33_CCM_V_CT_M], &v[T33_CCM_V_AP_M], T33_CCM_M_BYTES);
+		memcpy(&v[T33_CCM_V_SP_M], &v[T33_CCM_V_CT_M], T33_CCM_M_BYTES);
+		if (sec[T33_CCM_S_SAVE_M] == 1)
+			memcpy((u8 *)sec + T33_CCM_S_MANUAL_M, &v[T33_CCM_V_CT_M], T33_CCM_M_BYTES);
+		memcpy(&v[T33_CCM_V_EV_IN], &v[T33_CCM_V_CT_M], T33_CCM_M_BYTES);
 		return 0;
 	}
 	if (!force)
 		memcpy(save, v, sizeof(save));
 	t33_ccm_ct(v, sec, t33_ccm_lut.lut, ct);
 	if (!force) {
-		d = (int)(ct - save[4]);
-		if ((v[5] == save[5] && !(v[5] & 1)) || (d < 0 ? -d : d) <= (int)t32_tp_le16(sec + 0x738)) {
+		d = (int)(ct - save[T33_CCM_V_CT]);
+		if ((v[T33_CCM_V_SEG] == save[T33_CCM_V_SEG] && !(v[T33_CCM_V_SEG] & 1)) ||
+		    (d < 0 ? -d : d) <= (int)t32_tp_le16(sec + T33_CCM_S_CT_GATE)) {
 			memcpy(v, save, sizeof(save));
 			return 1;
 		}

@@ -38,6 +38,21 @@
 #define T33_AWB_INIT_TGAIN	0x400U		/* AWB state 0x10434 after tisp_awb_init */
 #define T33_AWB_CT_OFF_INIT	0x400U		/* AWB state 0x7460 / 0x7464 after init */
 
+/* AWB section halfwords the init list reads (tisp_awb_set_hardware_param, _set_lum_th_freq) */
+#define T33_AWB_SEC_WIN_Y0	0xc70U		/* statistics window start line */
+#define T33_AWB_SEC_ZONES_Y	0xc72U		/* zone rows (raised until a zone is <= 0x7e high) */
+#define T33_AWB_SEC_WIN_X0	0xc74U		/* statistics window start column */
+#define T33_AWB_SEC_ZONES_X	0xc76U		/* zone columns */
+#define T33_AWB_SEC_LTF_BYTE3	0xccaU		/* lum_th_freq: list word 10 bits 24..31 */
+#define T33_AWB_SEC_LTF_BIT0	0xcceU		/* lum_th_freq: list word 0x28 bit 0 */
+#define T33_AWB_SEC_LTF_SEL	0xcd0U		/* lum_th_freq: list word 0x28 bits 16..17 */
+/*
+ * gain-interpolated u16 table n (11 points, 22 bytes each): 0..7 the
+ * regional thresholds (list words 6..9), 8..10 the three low bytes of
+ * list word 10, 11..18 the nibbles of list words 0x29 and 0x2b
+ */
+#define T33_AWB_SEC_GTAB(n)	(0x11ecU + 22U * (n))
+
 static const struct t33_tcmd t33_awb_tmpl[] = {
 	{ 0x16010, 1, 0 }, { 0x16040, 2, 0 }, { 0x16064, 39, 0 },
 };
@@ -91,13 +106,13 @@ static inline u32 t33_awb_ip2(const u8 *sec, u32 lo, u32 hi, u32 i, u32 f)
 static inline int t33_awb_init(const u8 *sec, u32 w, u32 h, u32 tgain, u32 stat, u32 *l, u32 cap)
 {
 	int len = t33_rcfg_tmpl_init(l, cap, t33_awb_tmpl, ARRAY_SIZE(t33_awb_tmpl));
-	u32 y0 = t33_awb_s16(sec, 0xc70), x0 = t33_awb_s16(sec, 0xc74), zx, zy, nx, ny, k;
+	u32 y0 = t33_awb_s16(sec, T33_AWB_SEC_WIN_Y0), x0 = t33_awb_s16(sec, T33_AWB_SEC_WIN_X0), zx, zy, nx, ny, k;
 	u32 i = tgain >> 16, f = tgain & 0xffff;
 
 	if (len <= 0)
 		return len;
-	nx = t33_awb_zones(w, x0, t33_awb_s16(sec, 0xc76), &zx);
-	ny = t33_awb_zones(h, y0, t33_awb_s16(sec, 0xc72), &zy);
+	nx = t33_awb_zones(w, x0, t33_awb_s16(sec, T33_AWB_SEC_ZONES_X), &zx);
+	ny = t33_awb_zones(h, y0, t33_awb_s16(sec, T33_AWB_SEC_ZONES_Y), &zy);
 	/* tisp_awb_malloc_info */
 	for (k = 0; k < 4; k++)
 		T33_SW(l, 11 + k, stat + T33_AWB_STAT_ONE * k);
@@ -107,20 +122,25 @@ static inline int t33_awb_init(const u8 *sec, u32 w, u32 h, u32 tgain, u32 stat,
 	T33_SW(l, 0xf, 3 | 0x1010100);
 	T33_SW(l, 0x2a, (zy & 0x7f) << 16 | (zx & 0x7f));
 	/* tisp_awb_set_regional_threshold */
-	T33_SW(l, 6, t33_awb_ip2(sec, 0x11ec, 0x1202, i, f));
-	T33_SW(l, 7, t33_awb_ip2(sec, 0x1218, 0x122e, i, f));
-	T33_SW(l, 8, t33_awb_ip2(sec, 0x1244, 0x125a, i, f));
-	T33_SW(l, 9, t33_awb_ip2(sec, 0x1270, 0x1286, i, f));
+	T33_SW(l, 6, t33_awb_ip2(sec, T33_AWB_SEC_GTAB(0), T33_AWB_SEC_GTAB(1), i, f));
+	T33_SW(l, 7, t33_awb_ip2(sec, T33_AWB_SEC_GTAB(2), T33_AWB_SEC_GTAB(3), i, f));
+	T33_SW(l, 8, t33_awb_ip2(sec, T33_AWB_SEC_GTAB(4), T33_AWB_SEC_GTAB(5), i, f));
+	T33_SW(l, 9, t33_awb_ip2(sec, T33_AWB_SEC_GTAB(6), T33_AWB_SEC_GTAB(7), i, f));
 	/* tisp_awb_set_lum_th_freq */
-	T33_SW(l, 10, t32_tp_intp_u16(i, f, sec + 0x129c) | (u32)t32_tp_intp_u16(i, f, sec + 0x12b2) << 8 |
-		      (u32)t32_tp_intp_u16(i, f, sec + 0x12c8) << 16 | t33_awb_s16(sec, 0xcca) << 24);
-	T33_SW(l, 0x28, (t33_awb_s16(sec, 0xcd0) & 3) << 16 | (t33_awb_s16(sec, 0xcce) & 1));
-	T33_SW(l, 0x29, (t32_tp_intp_u16(i, f, sec + 0x12de) & 0xf) | (t32_tp_intp_u16(i, f, sec + 0x12f4) & 0xf) << 8 |
-			(t32_tp_intp_u16(i, f, sec + 0x130a) & 0xf) << 16 |
-			(u32)(t32_tp_intp_u16(i, f, sec + 0x1320) & 0xf) << 24);
-	T33_SW(l, 0x2b, (t32_tp_intp_u16(i, f, sec + 0x1336) & 0xf) | (t32_tp_intp_u16(i, f, sec + 0x134c) & 0xf) << 8 |
-			(t32_tp_intp_u16(i, f, sec + 0x1362) & 0xf) << 16 |
-			(u32)(t32_tp_intp_u16(i, f, sec + 0x1378) & 0xf) << 24);
+	T33_SW(l, 10, t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(8)) |
+		      (u32)t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(9)) << 8 |
+		      (u32)t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(10)) << 16 |
+		      t33_awb_s16(sec, T33_AWB_SEC_LTF_BYTE3) << 24);
+	T33_SW(l, 0x28, (t33_awb_s16(sec, T33_AWB_SEC_LTF_SEL) & 3) << 16 |
+			(t33_awb_s16(sec, T33_AWB_SEC_LTF_BIT0) & 1));
+	T33_SW(l, 0x29, (t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(11)) & 0xf) |
+			(t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(12)) & 0xf) << 8 |
+			(t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(13)) & 0xf) << 16 |
+			(u32)(t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(14)) & 0xf) << 24);
+	T33_SW(l, 0x2b, (t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(15)) & 0xf) |
+			(t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(16)) & 0xf) << 8 |
+			(t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(17)) & 0xf) << 16 |
+			(u32)(t32_tp_intp_u16(i, f, sec + T33_AWB_SEC_GTAB(18)) & 0xf) << 24);
 	T33_SW(l, 1, 1);
 	return len;
 }

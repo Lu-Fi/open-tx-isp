@@ -41,6 +41,13 @@
 #define T33_APP_LSC_CNT		0x94U		/* section 7: number of tables */
 #define T33_APP_LSC_HY		0x28U		/* section 7: u16 per table */
 #define T33_APP_LSC_FLAG	0x5bU		/* section 7: u8 per table */
+/* record header (name string first): u32 enable, offset of the next record, data bytes */
+#define T33_APP_H_ENABLE	0x10U
+#define T33_APP_H_NEXT		0x14U
+#define T33_APP_H_BYTES		0x18U
+/* APPEND_LSC table record: the table, then its u16 (two bytes) and u8 of section 7 */
+#define T33_APP_LSC_R_HY	0x3602U
+#define T33_APP_LSC_R_FLAG	0x3604U
 
 /* messages of tisp_bin_append_data_parse (log callback) */
 #define T33_APP_LOG_NULL	0	/* no data or size < 8 (returns -1) */
@@ -84,7 +91,7 @@ struct t33_app_ops {
 /* one APPEND_LSC record (enable 1, bytes != 0): rec its header, room the append bytes from rec on */
 static inline void t33_append_lsc(struct t33_app_lsc *l, const struct t33_app_ops *ops, const u8 *rec, u32 room)
 {
-	u32 n = t33_le32(rec + 0x18) / T33_APP_LSC_REC, cnt, need, k, idx;
+	u32 n = t33_le32(rec + T33_APP_H_BYTES) / T33_APP_LSC_REC, cnt, need, k, idx;
 	const u8 *src = rec + T33_APP_REC;
 
 	if (!l || !l->sec)
@@ -108,9 +115,9 @@ static inline void t33_append_lsc(struct t33_app_lsc *l, const struct t33_app_op
 			for (i = 0; i < T33_APP_LSC_TABLE; i++)
 				l->lut[at + i] = src[i];
 		idx = cnt - n + k;
-		l->sec[T33_APP_LSC_FLAG + idx] = src[0x3604];
-		l->sec[T33_APP_LSC_HY + 2 * idx] = src[0x3602];
-		l->sec[T33_APP_LSC_HY + 2 * idx + 1] = src[0x3603];
+		l->sec[T33_APP_LSC_FLAG + idx] = src[T33_APP_LSC_R_FLAG];
+		l->sec[T33_APP_LSC_HY + 2 * idx] = src[T33_APP_LSC_R_HY];
+		l->sec[T33_APP_LSC_HY + 2 * idx + 1] = src[T33_APP_LSC_R_HY + 1];
 	}
 }
 
@@ -135,17 +142,17 @@ static inline int t33_bin_append_parse(u32 ch, const u8 *app, u32 size, u8 *exis
 		if (at + T33_APP_REC > size)	/* not the vendor's: the record header lies inside the data */
 			break;
 		e = t33_append_enum((const char *)rec);
-		next = t33_le32(rec + 0x14);
+		next = t33_le32(rec + T33_APP_H_NEXT);
 		if (e == T33_APP_LDC) {
 			/* not the vendor's: the 80 bytes lie inside the data */
-			if (t33_le32(rec + 0x10) != 1 || t33_le32(rec + 0x18) != T33_LDC_PAR_BYTES ||
+			if (t33_le32(rec + T33_APP_H_ENABLE) != 1 || t33_le32(rec + T33_APP_H_BYTES) != T33_LDC_PAR_BYTES ||
 			    size - at >= T33_APP_REC + T33_LDC_PAR_BYTES) {
 				if (t33_ldc_extra_par(exist, par, ch, rec))
-					ops->log(T33_APP_LOG_LDCSZ, t33_le32(rec + 0x18));
+					ops->log(T33_APP_LOG_LDCSZ, t33_le32(rec + T33_APP_H_BYTES));
 			}
 		} else if (e == T33_APP_LSC) {
-			if (t33_le32(rec + 0x10) == 1) {
-				if (!t33_le32(rec + 0x18))
+			if (t33_le32(rec + T33_APP_H_ENABLE) == 1) {
+				if (!t33_le32(rec + T33_APP_H_BYTES))
 					ops->log(T33_APP_LOG_LSC0, 0);
 				else
 					t33_append_lsc(l, ops, rec, size - at);
