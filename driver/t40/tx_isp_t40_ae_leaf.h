@@ -491,53 +491,71 @@ int64_t tisp_s_ae_scence_attr(uint32_t sec, uintptr_t attr_addr)
     return 0;
 }
 
-/* OEM tisp_g_ae_scence_attr: GetAeScene, 52 bytes: [0] mode_x, [4] x zone - 1, [8] mode_y, [12] y zone - 1, [16] comp mode,
- * [20] comp, [24] ev mode, [28] ev value, [32] luma, [36] scene luma, [40] stable flag, [44] state word, [48] state word 2. */
+/* GetAeScene attribute as the OEM lays it out (52 bytes) */
+struct t40_ae_scene_attr {
+    uint32_t mode_x;        /* +0 */
+    uint8_t zone_x;         /* +4: x zone - 1 */
+    uint8_t pad_x[3];
+    uint32_t mode_y;        /* +8 */
+    uint8_t zone_y;         /* +12: y zone - 1 */
+    uint8_t pad_y[3];
+    uint32_t comp_mode;     /* +16 */
+    uint32_t comp;          /* +20 */
+    uint32_t ev_mode;       /* +24 */
+    uint32_t ev_value;      /* +28 */
+    uint32_t luma;          /* +32 */
+    uint32_t scene_luma;    /* +36 */
+    uint32_t stable;        /* +40: stable flag */
+    uint32_t state;         /* +44 */
+    uint32_t state2;        /* +48 */
+};
+
+/* OEM tisp_g_ae_scence_attr: GetAeScene, fills struct t40_ae_scene_attr. */
 int64_t tisp_g_ae_scence_attr(uint32_t sec, uintptr_t attr_addr)
 {
-    uint8_t *out = (uint8_t *)attr_addr;
+    struct t40_ae_scene_attr *attr = (struct t40_ae_scene_attr *)attr_addr;
     const uint8_t *ctx = (const uint8_t *)tisp_ae_param_now_get((int32_t)sec);
     const uint32_t *c0;
     const uint8_t *c4;
     uint8_t comp = 0, lum = 0;
     uint32_t m;
 
-    if (!T40_AE_OK(out) || !T40_AE_OK(ctx) || !T40_AE_OK(t40_ae_w(ctx, 320)) || !T40_AE_OK(t40_ae_w(ctx, 324)) ||
+    if (!T40_AE_OK(attr) || !T40_AE_OK(ctx) || !T40_AE_OK(t40_ae_w(ctx, 320)) || !T40_AE_OK(t40_ae_w(ctx, 324)) ||
         !T40_AE_OK(t40_ae_w(ctx, 260)) || !T40_AE_OK(t40_ae_w(ctx, 264)))
         return -EINVAL;
     c0 = (const uint32_t *)t40_ae_p(ctx, 320);
     c4 = t40_ae_p(ctx, 324);
     m = c0[0];
     if (m == 0U) {
-        *(uint32_t *)(out + 0) = 1;
-        out[4] = 0;
-        *(uint32_t *)(out + 8) = 1;
-        out[12] = 0;
+        attr->mode_x = 1;
+        attr->zone_x = 0;
+        attr->mode_y = 1;
+        attr->zone_y = 0;
     } else if (m == 1U) {
-        *(uint32_t *)(out + 0) = 3;
-        out[4] = (uint8_t)(c4[10] - 1U);
-        *(uint32_t *)(out + 8) = 3;
-        out[12] = (uint8_t)(c4[8] - 1U);
+        attr->mode_x = 3;
+        attr->zone_x = (uint8_t)(c4[10] - 1U);
+        attr->mode_y = 3;
+        attr->zone_y = (uint8_t)(c4[8] - 1U);
     } else if (m == 2U) {
-        *(uint32_t *)(out + 0) = 2;
-        out[4] = (uint8_t)(c0[6] - 1U);
-        *(uint32_t *)(out + 8) = 2;
-        out[12] = (uint8_t)(c0[7] - 1U);
+        attr->mode_x = 2;
+        attr->zone_x = (uint8_t)(c0[6] - 1U);
+        attr->mode_y = 2;
+        attr->zone_y = (uint8_t)(c0[7] - 1U);
     }
     tisp_ae_g_comp(sec, (uintptr_t)&comp);
-    *(uint32_t *)(out + 20) = comp;
-    *(uint32_t *)(out + 16) = comp == 128 ? 1U : 3U;
+    attr->comp = comp;
+    attr->comp_mode = comp == 128 ? 1U : 3U;
     if (*t40_ae_p(ctx, 260) == 1) {
-        *(uint32_t *)(out + 24) = 3;
-        *(uint32_t *)(out + 28) = *(const uint32_t *)t40_ae_p(ctx, 264);
+        attr->ev_mode = 3;
+        attr->ev_value = *(const uint32_t *)t40_ae_p(ctx, 264);
     } else {
-        *(uint32_t *)(out + 24) = 1;
-        *(uint32_t *)(out + 28) = 0;
+        attr->ev_mode = 1;
+        attr->ev_value = 0;
     }
     tisp_ae_g_luma((int32_t)sec, &lum);
-    *(uint32_t *)(out + 32) = lum;
-    tisp_ae_g_scene_luma(sec, (uintptr_t)(out + 36));
-    tisp_ae_get_state(sec, (uintptr_t)(out + 40), (uintptr_t)(out + 44), (uintptr_t)(out + 48));
+    attr->luma = lum;
+    tisp_ae_g_scene_luma(sec, (uintptr_t)&attr->scene_luma);
+    tisp_ae_get_state(sec, (uintptr_t)&attr->stable, (uintptr_t)&attr->state, (uintptr_t)&attr->state2);
     return 0;
 }
 
@@ -619,11 +637,20 @@ int32_t *tisp_ae_algo_init(int32_t sec, int32_t enable, void *user)
  * (ch 0: 0x19054 = x1<<16|x0, 0x19058 = y1<<16|y0, then 0x19000 = 1; ch != 0: 0x19254, 0x19258, 0x19200) and cache+477 = (cache+700 == 1).
  * Differences to the OEM, none visible to a correct caller: a channel without ae_cache or a main frame size pointer that is not
  * usable returns -EINVAL instead of an oops (after the window check, as the OEM); bottom is the 16-bit stack argument of the OEM. */
+/* ROI / special-area fields of the ae_cache block (factory layout); dim = the frame size pair {width, height} */
+#define T40_AEC_ROI_AREA(c)     (*(int32_t *)((c) + 468))   /* quarter area of the window */
+#define T40_AEC_ROI_RATIO(c)    (*(int32_t *)((c) + 472))   /* window / frame area, 10-bit fixed point */
+#define T40_AEC_AREA_TARGET(c)  ((c)[476])                  /* u8: clamped target */
+#define T40_AEC_AREA_ON(c)      ((c)[477])                  /* u8: special area enabled */
+#define T40_AEC_AREA_WIN(c)     ((uint32_t *)((c) + 680))   /* u32[6]: x0, y0, x1, y1 as given, target, enable */
+#define T40_AEC_WIN_TARGET      4
+#define T40_AEC_WIN_ENABLE      5
+
 int32_t tisp_ae_roi_point(uint32_t sec, uint32_t left, uint32_t top, uint32_t right, uint32_t bottom)
 {
     uint32_t x0 = left, y0 = top, x1 = right, y1 = bottom & 0xffffU;
     uint8_t *cache;
-    const uint8_t *dim;
+    const uint16_t *dim;
     int32_t area, tot;
     uint32_t lt, rb;
 
@@ -632,14 +659,14 @@ int32_t tisp_ae_roi_point(uint32_t sec, uint32_t left, uint32_t top, uint32_t ri
         return -1;
     }
     cache = (uint8_t *)T40_AE_CACHE(sec);
-    dim = t40_ae_p(pstMainAeOri_storage, 60);
+    dim = (const uint16_t *)t40_ae_p(pstMainAeOri_storage, 60);
     if (!T40_AE_OK(cache) || !T40_AE_OK(dim))
         return -EINVAL;
     area = (int32_t)((x1 - x0) * (y1 - y0)) >> 2;
-    *(int32_t *)(cache + 468) = area;
-    tot = (int32_t)((uint32_t)*(const uint16_t *)dim * *(const uint16_t *)(dim + 2)) >> 2;
-    *(int32_t *)(cache + 472) = fix_point_div_32(10, (int32_t)((uint32_t)area << 10), (int32_t)((uint32_t)tot << 10));
-    if (*(uint32_t *)(cache + 468) >= 0x100000U) {
+    T40_AEC_ROI_AREA(cache) = area;
+    tot = (int32_t)((uint32_t)dim[0] * dim[1]) >> 2;
+    T40_AEC_ROI_RATIO(cache) = fix_point_div_32(10, (int32_t)((uint32_t)area << 10), (int32_t)((uint32_t)tot << 10));
+    if ((uint32_t)T40_AEC_ROI_AREA(cache) >= 0x100000U) {
         isp_printf(1, "The size entered is out of range !!!\n");
         isp_printf(1, "x0 is %d, x1 is %d, y0 is %d, y2 is %d\n", x0, x1, y0, y1);
         return -1;
@@ -655,7 +682,7 @@ int32_t tisp_ae_roi_point(uint32_t sec, uint32_t left, uint32_t top, uint32_t ri
         system_reg_write(0x19258, lt);
         system_reg_write(0x19200, 1);
     }
-    cache[477] = *(uint32_t *)(cache + 700) == 1U;
+    T40_AEC_AREA_ON(cache) = T40_AEC_AREA_WIN(cache)[T40_AEC_WIN_ENABLE] == 1U;
     return 0;
 }
 
@@ -667,13 +694,13 @@ int32_t tisp_ae_roi_point(uint32_t sec, uint32_t left, uint32_t top, uint32_t ri
 int32_t tisp_ae_sepc_area(uint32_t sec, uintptr_t area_addr)
 {
     uint32_t *f = (uint32_t *)area_addr;
-    const uint8_t *dim;
+    const uint16_t *dim;
     uint8_t *cache;
     uint32_t x0, y0, x1, y1, w, h, tgt;
 
     if (sec >= 2 || !T40_AE_OK(f))
         return -EINVAL;
-    dim = t40_ae_p(t40_ae_ctx(sec), 60);
+    dim = (const uint16_t *)t40_ae_p(t40_ae_ctx(sec), 60);
     cache = (uint8_t *)T40_AE_CACHE(sec);
     if (!T40_AE_OK(dim) || !T40_AE_OK(cache))
         return -EINVAL;
@@ -682,8 +709,8 @@ int32_t tisp_ae_sepc_area(uint32_t sec, uintptr_t area_addr)
     if (y0 & 1) y0--;
     if (x1 & 1) x0--;
     if (y1 & 1) y1--;
-    w = *(const uint16_t *)dim;
-    h = *(const uint16_t *)(dim + 2);
+    w = dim[0];
+    h = dim[1];
     if (x1 > w - 100) x1 = w - 100;
     if (y0 < 100) y0 = 100;
     if (x0 < 100) x0 = 100;
@@ -693,13 +720,13 @@ int32_t tisp_ae_sepc_area(uint32_t sec, uintptr_t area_addr)
     if (tgt > 200) tgt = 200;
     else if (tgt < 10) tgt = 10;
     f[5] = tgt;
-    cache[476] = (uint8_t)tgt;
-    *(uint32_t *)(cache + 680) = f[1];
-    *(uint32_t *)(cache + 684) = f[2];
-    *(uint32_t *)(cache + 688) = f[3];
-    *(uint32_t *)(cache + 692) = f[4];
-    *(uint32_t *)(cache + 696) = tgt;
-    *(uint32_t *)(cache + 700) = f[0];
+    T40_AEC_AREA_TARGET(cache) = (uint8_t)tgt;
+    T40_AEC_AREA_WIN(cache)[0] = f[1];
+    T40_AEC_AREA_WIN(cache)[1] = f[2];
+    T40_AEC_AREA_WIN(cache)[2] = f[3];
+    T40_AEC_AREA_WIN(cache)[3] = f[4];
+    T40_AEC_AREA_WIN(cache)[T40_AEC_WIN_TARGET] = tgt;
+    T40_AEC_AREA_WIN(cache)[T40_AEC_WIN_ENABLE] = f[0];
     return 0;
 }
 
