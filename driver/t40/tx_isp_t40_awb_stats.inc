@@ -110,8 +110,8 @@ static void t40_awb_sat_weight(const u32 *pr, const u32 *pg, const u32 *pb, cons
 }
 
 /* VAE_STOP adapters: same o32 arguments as the OEM calls; no caller uses the return value */
-static u64 vawb_s_tisp_awb_get_statistics(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_get_statistics(u32 stats_va, u32 ctx_va, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_awb_get_statistics(a0, (const u32 *)(uintptr_t)a1);
+	t40_awb_get_statistics(stats_va, (const u32 *)(uintptr_t)ctx_va);
 	return 0;
 }
