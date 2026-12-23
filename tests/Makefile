@@ -4213,3 +4213,13 @@ ko_emu_ctxreset_1825_check:
 CHECK_TARGETS += vacuous_pass_1833_check
 vacuous_pass_1833_check:
 	sh ./check_vacuous_pass_1833.sh --mutate
+
+.PHONY: t41_silent_skip_1831_check
+CHECK_TARGETS += t41_silent_skip_1831_check
+t41_silent_skip_1831_check:
+	sh ./check_t41_silent_skip_1831.sh --mutate
+
+.PHONY: blockcache_noskip_1838_check
+CHECK_TARGETS += blockcache_noskip_1838_check
+blockcache_noskip_1838_check:
+	sh ./check_blockcache_noskip_1838.sh --mutate

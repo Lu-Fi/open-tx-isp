@@ -42,9 +42,12 @@ PY
 	return 0
 }
 run "$f" "$v" || exit 1
+[ -n "${T41_UC_PY:-}" ] || { python3 -c 'import unicorn, elftools' 2>/dev/null && T41_UC_PY=python3; }   # #1831: no silent oracle part
 if [ -n "$T41_OEM_KO" ] && [ -n "$T41_UC_PY" ]; then
 	"$T41_UC_PY" "$t/../tools/ko_emu/oracle_t41_antiflick.py" "$T41_OEM_KO" "$W/h" || exit 1
-	[ -z "$T41_AE_TUNE_DUMPS" ] || "$T41_UC_PY" "$t/../tools/ko_emu/oracle_t41_ae_tune.py" "$T41_OEM_KO" $T41_AE_TUNE_DUMPS || exit 1
+	if [ -z "$T41_AE_TUNE_DUMPS" ]; then echo "check_t41_antiflick_1259: ae_tune replay SKIP (set T41_AE_TUNE_DUMPS)"
+	else "$T41_UC_PY" "$t/../tools/ko_emu/oracle_t41_ae_tune.py" "$T41_OEM_KO" $T41_AE_TUNE_DUMPS || exit 1; fi
+else echo "check_t41_antiflick_1259: oracle SKIP (set T41_OEM_KO and a python3 with unicorn + pyelftools)"
 fi
 echo "check_t41_antiflick_1259: ok (vendor-AE anti-flicker queued by set, applied by the frame worker, bank/cache words as stock)"
 [ $mut = 1 ] || exit 0

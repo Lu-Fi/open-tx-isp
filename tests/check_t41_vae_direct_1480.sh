@@ -98,6 +98,7 @@ for l in sys.stdin:
     if cur and (cur in want or cur.startswith(("t41ae_", "t41dfg_"))) and re.search(r"R_MIPS_\w+\s+(\.text\.)?vae_(lw|lhu|lbu|sw|sh|sb)(\.constprop\.\d+)?$", l.strip()): hits.append(cur)
 print(len(hits), " ".join(sorted(set(hits))[:6]))' $T/direct_ae.txt $T/direct_dfg.txt)
 	[ "${n%% *}" = 0 ] || { echo "check_t41_vae_direct_1480: guard calls in listed functions of $T41_OBJ: $n"; exit 1; }
+	[ -n "${T41_UC_PY:-}" ] || { python3 -c 'import unicorn, elftools' 2>/dev/null && T41_UC_PY=python3; }   # #1831: no silent oracle part
 	if [ -n "$T41_OEM_KO" ] && [ -n "$T41_UC_PY" ] && [ -n "$T41_AE_TUNE_DUMPS" ]; then
 		"$T41_UC_PY" $R/tools/ko_emu/oracle_t41_vae_direct_1480.py "$T41_OEM_KO" "$T41_OBJ" --dumps $T41_AE_TUNE_DUMPS --ratio 1.3 || exit 1
 		# openimp #539: C rewrite against the instruction translation (T41_BASE_OBJ: the object of commit c3c84b766)
@@ -106,7 +107,9 @@ print(len(hits), " ".join(sorted(set(hits))[:6]))' $T/direct_ae.txt $T/direct_df
 			"$T41_UC_PY" $R/tools/ko_emu/oracle_t41_ae_c.py "$T41_OEM_KO" "$T41_OBJ" --base "$T41_BASE_OBJ" \
 			--dumps $T41_AE_TUNE_DUMPS --leaf 300 --meter 3 --flick 60 --tune 300 --algo 100 --expo 300 --par 300 --alloc 300 \
 			--hist 300 --lst 300 --misc 60 --chain 4 || exit 1; }  # no --defects: old code is slow, tests/check_t41_ae_defects_1502.sh covers it
+	else echo "check_t41_vae_direct_1480: oracle SKIP (set T41_OEM_KO, T41_AE_TUNE_DUMPS and a python3 with unicorn + pyelftools)"
 	fi
+else echo "check_t41_vae_direct_1480: object part + oracle SKIP (set T41_OBJ)"
 fi
 echo "check_t41_vae_direct_1480: ok (per-frame vendor AE / defog translation uses direct accesses)"
 [ $mut = 1 ] || exit 0

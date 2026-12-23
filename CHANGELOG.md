@@ -9,6 +9,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t41/`: 20 hand state specs for the vendor-named entry points of `driver/t41/tx_isp_t41_math.c` (fix_point_add/sub/mult2/mult3 and their 32/64 forms, fix_point_div_32, tisp_round_int64, tisp_log2_*, tisp_math_exp2, tisp_simple_intp*) against tx-isp-t41.ko: argument domains of the callers, 64-bit results compared in full, `isp_printf` level recorded, `# RUN-OURS` names the shared `tx_isp_math.h` helper that holds the body. All are vendor-equal inside these domains; the differences outside them are listed in openimp #1846 (no driver change here). fix_point_mult2_32 / mult3_32 are left to #1721, fix_point_div / div_64 need a non-zero u64 argument kind.
 - `tools/ko_emu/oracle_auto.py`: `keep_tree()` drops undeclared keep-table names under a UTF-8 locale too (gcc quotes with U+2018/U+2019 there). The ASCII-only pattern dropped nothing, so the macro name `VAE_ST` in the inventory cost the whole `tx_isp_t41_recovered` unit in the nightly (openimp #1841). Guard: `tests/oracle_auto_keepnames_check.py --mutate`.
 - `tools/ko_emu/specgen.py`: `def_range()` finds definitions whose name starts the line (return type on the line above), so `specgen.py mutate` has sites for the shared math helpers instead of `NODEF` (openimp #1844). Guard: `tests/specgen_defrange_check.py --mutate`.
+## 2026-12-23: tests: no silent T41 oracle parts, no skip text in a passing run (openimp #1831, #1838)
+
+- check_t41_antiflick_1259, check_t41_raw_row_1385 and check_t41_vae_direct_1480 ran their Unicorn part only with
+  `T41_UC_PY`, which no gate sets, and printed nothing when it was skipped. `T41_UC_PY` now defaults to python3 (with
+  unicorn + pyelftools) and every missing input prints `<unit>: ... SKIP (...)`, which make check counts as skipped.
+  Guard `check_t41_silent_skip_1831.sh --mutate` (4/4 mutants killed).
+- oracle_blockcache_check.py printed `a SKIP (rc 0, no PASS) is not cached` on a pass, so the gates counted the
+  unit as skipped; now `a skipped run ...`. Guard `check_blockcache_noskip_1838.sh --mutate`.
+
 ## 2026-12-23: tests: nothing compared is not a pass (openimp #1833)
 
 - `tools/ko_emu/t33_binoracle.py`: 0 cases now ends with `t33_binoracle: FAIL, no case ran` and rc 2 (was rc 0 with
