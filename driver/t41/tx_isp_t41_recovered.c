@@ -28474,34 +28474,8 @@ int32_t tisp_awb_dn_params_refresh(uint32_t channel)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003226c origin=fragment_seed original=tisp_awb_get_global_statis */
 int32_t tisp_awb_get_global_statis(uint32_t a0, uintptr_t a1)
 {
-    if (t41_native_awb) return t41_native_awb_control(a0, T41_AWB_GLOBAL, (void *)a1, 16, 1);
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    v0 = ((char *)&awb_info);
-
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    v0 = 65536;
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + -5448);
-    *(uint32_t *)((char *)a1 + 0) = a0;
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + -5446);
-    *(uint32_t *)((char *)a1 + 4) = a0;
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + -5460);
-    *(uint32_t *)((char *)a1 + 8) = a0;
-    v1 = *(uint32_t *)((char *)v1 + 4);
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)v0 + -5458);
-    *(uint32_t *)((char *)a1 + 12) = v0;
-
-    v0 = 0;
-
-    return 0;
+    /* The native AWB is the only AWB path (openimp #1362); the lifted vendor fallback (0x3226c) was removed. */
+    return t41_native_awb_control(a0, T41_AWB_GLOBAL, (void *)a1, 16, 1);
 }
 
 /*
@@ -28531,87 +28505,8 @@ struct t41_awb_runtime_flags {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032478 origin=fragment_seed original=tisp_awb_get_attr */
 int64_t tisp_awb_get_attr(uint32_t a0, uintptr_t a1)
 {
-    if (t41_native_awb) return t41_native_awb_control(a0, T41_AWB_ATTR, (void *)a1, 76, 1);
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    v0 = ((char *)&awb_info);
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    *(uint32_t *)((char *)a1 + 12) = 0;
-    a2 = 1;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a3 = 9;
-    v1 = *(uint32_t *)((char *)v1 + 40);
-    *(uint32_t *)((char *)a1 + 16) = v1;
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    v1 = 65536;
-    a0 = a0 + (uintptr_t)v1;
-    a0 = *(uint8_t *)((char *)a0 + -5470);
-    *(uint32_t *)((char *)a1 + 20) = 0;
-    *(uint32_t *)((char *)a1 + 24) = 0;
-    *(uint32_t *)((char *)a1 + 0) = a0;
-    *(uint32_t *)((char *)a1 + 28) = 0;
-    *(uint32_t *)((char *)a1 + 32) = 0;
-    *(uint32_t *)((char *)a1 + 36) = 0;
-    *(uint32_t *)((char *)a1 + 40) = 0;
-    *(uint32_t *)((char *)a1 + 44) = 0;
-    *(uint32_t *)((char *)a1 + 48) = 0;
-    *(uint32_t *)((char *)a1 + 52) = 0;
-    *(uint32_t *)((char *)a1 + 56) = 0;
-    *(uint32_t *)((char *)a1 + 60) = 0;
-    *(uint32_t *)((char *)a1 + 64) = a2;
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a0 + 20);
-    *(uint32_t *)((char *)a1 + 68) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a0 + 24);
-    *(uint32_t *)((char *)a1 + 72) = a0;
-
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    a0 = a0 + (uintptr_t)v1;
-    a0 = *(uint8_t *)((char *)a0 + -5470);
-
-    if (a0 != a3) { goto tisp_awb_get_attr0xd8; }
-
-    *(uint32_t *)((char *)a1 + 0) = 0;
-    *(uint32_t *)((char *)a1 + 20) = a2;
-
-tisp_awb_get_attr0xa4:
-    v1 = *(uint32_t *)((char *)a1 + 0);
-
-    a0 = 65536;
-    if (LIFT_LIKELY(v1 == 0)) {
-
-        v1 = *(uint32_t *)((char *)v0 + 4);
-        v1 = v1 + a0;
-        v1 = *(uint16_t *)((char *)v1 + -5448);
-        *(uint32_t *)((char *)a1 + 4) = v1;
-        v0 = *(uint32_t *)((char *)v0 + 4);
-        v0 = v0 + a0;
-        v0 = *(uint16_t *)((char *)v0 + -5446);
-        *(uint32_t *)((char *)a1 + 8) = v0;
-
-    }
-
-    v0 = 0;
-
-tisp_awb_get_attr0xd8:
-    *(uint32_t *)((char *)a1 + 0) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    a0 = a0 + (uintptr_t)v1;
-    a0 = *(uint16_t *)((char *)a0 + -5464);
-    *(uint32_t *)((char *)a1 + 4) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    v1 = a0 + (uintptr_t)v1;
-    v1 = *(uint16_t *)((char *)v1 + -5462);
-
-    *(uint32_t *)((char *)a1 + 8) = v1;
-    goto tisp_awb_get_attr0xa4;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    /* The native AWB is the only AWB path (openimp #1362); the lifted vendor fallback (0x32478) was removed. */
+    return t41_native_awb_control(a0, T41_AWB_ATTR, (void *)a1, 76, 1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032578 origin=fragment_seed original=tisp_awb_set_weight */
@@ -28690,91 +28585,8 @@ struct t41_awb_start_day {
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000327d4 origin=fragment_seed original=tisp_awb_set_mode */
 int tisp_awb_set_mode(uint32_t arg1, uint32_t *arg2)
 {
-    if (t41_native_awb) return t41_native_awb_control(arg1, T41_AWB_MODE, arg2, 12, 0);
-    uint32_t mode = *arg2;
-    uint32_t *s1;
-    uint32_t *s0;
-    uint32_t *v1_2;
-    uint32_t *v0_5;
-
-    /* arg1 << 2 + rodata offset for "fo ovf!!!\n" string */
-   s1 = *(uint32_t **)((uintptr_t)arg1 * 4 + 0x76f20 + 0x1c90);
-
-    s0 = *(uint32_t **)((char *)s1 + 8);
-
-    if (mode >= 0xa) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] %s:%d::Can not support this mode!!!\n")), "r"((uintptr_t)("tisp_awb_set_mode"))); isp_printf(2, t41_pf_143, t41_pf_142, 3064, t41_pf_142, 3064); });
-        v1_2 = *(uint32_t *)((char *)s1 + 4);
-    } else {
-        switch (mode) {
-        case 0:
-            *s0 = 0;
-            v0_5 = 0;
-            goto common;
-        case 1:
-            v0_5 = 1;
-            goto common;
-        case 2:
-            *s0 = 2;
-            ((void **)s0)[1] = 0x180;
-            ((void **)s0)[2] = 0x180;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 3:
-            *s0 = 3;
-            ((void **)s0)[1] = 0x1b6;
-            ((void **)s0)[2] = 0x12f;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 4:
-            *s0 = 4;
-            ((void **)s0)[1] = 0xdb;
-            ((void **)s0)[2] = 0x2b2;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 5:
-            *s0 = 5;
-            ((void **)s0)[1] = 0xf0;
-            ((void **)s0)[2] = 0x234;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 6:
-            *s0 = 6;
-            ((void **)s0)[1] = 0x13b;
-            ((void **)s0)[2] = 0x1cb;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 7:
-            *s0 = 7;
-            ((void **)s0)[1] = 0x1d4;
-            ((void **)s0)[2] = 0x117;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 8:
-            *s0 = 8;
-            ((void **)s0)[1] = 0xf0;
-            ((void **)s0)[2] = 0x178;
-            v1_2 = *(uint32_t *)((char *)s1 + 4);
-            goto mmio_write;
-        case 9:
-            v0_5 = 9;
-            goto common;
-        }
-    common:
-        *s0 = v0_5;
-        ((void **)s0)[1] = arg2[1];
-        ((void **)s0)[2] = arg2[2];
-        v1_2 = *(uint32_t *)((char *)s1 + 4);
-    }
-
-mmio_write:
-    /* Write to MMIO: offsets relative to ivdc_core_interrupt_service_routine */
-    *(uint8_t *)((uintptr_t)v1_2 + 0x3a) = (*s0) & 0xff;
-    *(uint16_t *)((char *)v1_2 + 0x40) = s0[1];
-    *(uint16_t *)((char *)v1_2 + 0x42) = s0[2];
-    *(uint8_t *)((char *)v1_2 + 0x38) = 1;
-
-    return 0;
+    /* The native AWB is the only AWB path (openimp #1362); the lifted vendor fallback (0x327d4) was removed. */
+    return t41_native_awb_control(arg1, T41_AWB_MODE, arg2, 12, 0);
 }
 
 /* OEM: tisp_awb_set_statis_localtion */
