@@ -703,14 +703,14 @@ def alias_install(emu, side):
     from unicorn import UC_HOOK_MEM_READ
     from unicorn.mips_const import UC_MIPS_REG_PC
     code = [(b, b + emu.elf.get_section(i)['sh_size']) for i, b in emu.secbase.items() if emu.elf.get_section(i)['sh_flags'] & 4]
-    lo, hi = min(c[0] for c in code), max(c[1] for c in code)       # this side's own code only (the other side's data may sit there)
 
     def h(uc, acc, addr, size, val, ud):
         if any(l <= addr < h_ for l, h_ in code) and not any(ka <= addr < ka + kn for ka, kn, _ in kmaps['l']):
             pc = uc.reg_read(UC_MIPS_REG_PC)
             fn = max(((a, n) for n, a in emu.symaddr.items() if a <= pc), default=(0, '?'))[1]
             alias_hits[(side, fn, addr)] = alias_hits.get((side, fn, addr), 0) + 1
-    emu.uc.hook_add(UC_HOOK_MEM_READ, h, None, lo, hi - 1)
+    for lo, hi in code:     # one hook per code section: a hook over the data between them changes the run of the relocatable .o side
+        emu.uc.hook_add(UC_HOOK_MEM_READ, h, None, lo, hi - 1)
 
 
 def main():
