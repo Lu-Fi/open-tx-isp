@@ -42,6 +42,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   four "allocation failed" reports (the vendor writes through the NULL pointer afterwards).
 - Deviation found, not fixed here: `t32_ccm_start` refuses a section whose exposure switch +0x35f is 0, the vendor
   starts it with unit gains (openimp #1874).
+- Fourth batch: `t32-subdev` (tx_isp_subdev_init 0x1a968 with the inlined tx_isp_subdev_device_init, and
+  tx_isp_subdev_deinit 0x1af90, against `t32_tx_subdev_init` / `t32_tx_subdev_deinit`; the vendor's own
+  tx_isp_module_init runs, the resource loop, pads and teardown are compared; 300 states per row, 28 mutants) and
+  `t32-subdevuw` (the unwind chain after a clock failure, a refused out pad allocation and the vendor's "inpads"
+  error; 400 states per row, 14 mutants). Every mutant differs in at least 17 of 300 cases. Vendor branch coverage
+  53/54 and 19/20: the two missing directions cannot be reached (module init fails only for a NULL subdevice, which
+  is refused before; the teardown tests the address `sd + 156` for NULL). Make targets `t32_binoracle_{subdev,subdevuw}`.
 
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
