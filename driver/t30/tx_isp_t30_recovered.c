@@ -6781,9 +6781,9 @@ int32_t mscaler_sync_sensor_attr(void *subdev, void *video_in);
 int tx_isp_mscaler_probe(struct platform_device *pdev);
 static inline void tx_isp_t30_check_mscaler_layout(void);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad) __asm__("mscaler_frame_channel_streamoff.isra.0");
+void mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad) __asm__("mscaler_frame_channel_streamoff.isra.0");
 #endif
-int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad);
+void mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad);
 int mscaler_core_ops_init(struct tx_isp_t30_subdev *sd, int on);
 int32_t mscaler_pad_event_handle(void *arg1, int32_t arg2, void **arg3);
 int mscaler_slake_module(void *arg1);
@@ -18984,12 +18984,13 @@ fail_device:
  * Clear the channel enable bit (register 0x04), wait up to 200 x 2 ms for the channel busy bit
  * (register 0x08) to drop, then under the IRQ lock release the RGB channel slot, put the pad back to
  * LINKED, unlink every queued buffer, clear the Y / UV push FIFOs (#371) and zero the channel format.
- * The stock callers (0x16bf4, 0x17290) ignore the return value (#1682).
+ * void: the OEM $v0 is register residue (li v0,4 at 0x16780 on the not-streaming path, the memset tail
+ * call 0x169c4 on the main path); both stock callers overwrite it (0x16bfc lw v0, 0x1729c move v0,zero; #1682).
  */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad) __asm__("mscaler_frame_channel_streamoff.isra.0");
+void mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad) __asm__("mscaler_frame_channel_streamoff.isra.0");
 #endif
-int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad)
+void mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad)
 {
 	struct tx_isp_t30_mscaler_output *chan;
 	struct tx_isp_t30_mscaler_device *ms;
@@ -19003,7 +19004,7 @@ int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_device, rgb_channel_active) != 0x140);
 
 	if (pad->state != TX_ISP_ABI_PADSTATE_STREAM)
-		return 0;
+		return;
 	chan = pad->priv;
 	ms = chan->mscaler;
 
@@ -19014,7 +19015,7 @@ int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad
 		T30_GP_PREEMPT() -= 1;
 		if (T30_GP_FLAGS() & 4)
 			preempt_schedule();
-		return 0;
+		return;
 	}
 	tx_isp_reg_set(&ms->sd, 0x04, chan->index, chan->index, 0);	/* channel off */
 	chan->state = 3;
@@ -19040,7 +19041,6 @@ int32_t mscaler_frame_channel_streamoff_isra_0(struct tx_isp_t30_subdev_pad *pad
 	if (T30_GP_FLAGS() & 4)
 		preempt_schedule();
 	memset(&chan->fmt, 0, sizeof(chan->fmt));
-	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016a24 origin=model_output original=mscaler_core_ops_init */

@@ -4202,3 +4202,9 @@ t40_core_isr_1724_check:
 CHECK_TARGETS += t40_small_1222_check
 t40_small_1222_check:
 	sh ./check_t40_small_1222.sh --mutate
+
+# openimp #539: T30 mscaler_frame_channel_streamoff.isra.0 is void (OEM $$v0 is residue, callers overwrite it)
+.PHONY: t30_msc_off_void_1223_check
+CHECK_TARGETS += t30_msc_off_void_1223_check
+t30_msc_off_void_1223_check:
+	sh ./check_t30_msc_off_void_1223.sh --mutate
