@@ -173,7 +173,7 @@ static void run(int which, u32 mode, u32 ch, u32 gain_arg, const struct st *in, 
 			pc[i].param = in->parnull[i] ? NULL : par[i];
 			pc[i].gain = in->gain[i];
 			pc[i].rsvd = in->rsvd[i];
-			pc[i].threshold = in->thr[i];
+			pc[i].ratio = in->thr[i];	/* ctx +16 (#928 renamed it from threshold) */
 			slot[i] = in->present[i] ? &pc[i] : NULL;
 		}
 	}
@@ -218,7 +218,7 @@ static void run(int which, u32 mode, u32 ch, u32 gain_arg, const struct st *in, 
 			r->s.present[i] = slot[i] ? 1 : 0;
 			r->s.gain[i] = pc[i].gain;
 			r->s.rsvd[i] = pc[i].rsvd;
-			r->s.thr[i] = pc[i].threshold;
+			r->s.thr[i] = pc[i].ratio;
 			r->s.parnull[i] = pc[i].param ? 0 : 1;
 		}
 		for (i = 0; i < kn && i < 8; i++)
@@ -284,7 +284,8 @@ int main(void)
 					in.par[i][j] = (u8)rnd();
 				in.gain[i] = rnd() % 5 == 0 ? 0xffffffffu : rnd();
 				in.rsvd[i] = rnd();
-				in.thr[i] = rnd();
+				(void)rnd();	/* keeps the random stream */
+				in.thr[i] = 128;	/* #928 ratio byte neutral: the PR #15 reference has no ratio step */
 				in.parnull[i] = k == 3 && rnd() % 4 == 0;
 				in.present[i] = i == ch ? (k == 3 ? rnd() % 4 != 0 : 1) : (u8)(rnd() % 4 != 0);
 			}
