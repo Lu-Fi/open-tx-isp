@@ -59,6 +59,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t33_binoracle/t32-lcetcs.conf` on the old raw-offset text; the merge oracle reported "passed on old, fails on new"
   (oracle itself 0 mismatches, no driver change). The six lines now name the same fields in the new text.
 
+## 2026-12-23: tests: T41 math hand oracles, oracle_auto keep-table and specgen definition fixes (openimp #1841, #1844, #1846)
+
+- `tools/ko_emu/hand_t41/`: 20 hand state specs for the vendor-named entry points of `driver/t41/tx_isp_t41_math.c` (fix_point_add/sub/mult2/mult3 and their 32/64 forms, fix_point_div_32, tisp_round_int64, tisp_log2_*, tisp_math_exp2, tisp_simple_intp*) against tx-isp-t41.ko: argument domains of the callers, 64-bit results compared in full, `isp_printf` level recorded, `# RUN-OURS` names the shared `tx_isp_math.h` helper that holds the body. All are vendor-equal inside these domains; the differences outside them are listed in openimp #1846 (no driver change here). fix_point_mult2_32 / mult3_32 are left to #1721, fix_point_div / div_64 need a non-zero u64 argument kind.
+- `tools/ko_emu/oracle_auto.py`: `keep_tree()` drops undeclared keep-table names under a UTF-8 locale too (gcc quotes with U+2018/U+2019 there). The ASCII-only pattern dropped nothing, so the macro name `VAE_ST` in the inventory cost the whole `tx_isp_t41_recovered` unit in the nightly (openimp #1841). Guard: `tests/oracle_auto_keepnames_check.py --mutate`.
+- `tools/ko_emu/specgen.py`: `def_range()` finds definitions whose name starts the line (return type on the line above), so `specgen.py mutate` has sites for the shared math helpers instead of `NODEF` (openimp #1844). Guard: `tests/specgen_defrange_check.py --mutate`.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
