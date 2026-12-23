@@ -67448,7 +67448,7 @@ int32_t Tzn_Msca_Shd_mask(uint32_t channel, void *state)
             system_reg_write(0x50324, reg_addr + 8);
             position = 0;
 
-            if (*(uint32_t *)((char *)unit + 0x24) != 0) {
+            if (*(uint8_t *)((char *)unit + 0x24) != 0) {   /* OEM 0x6cb5c lbu: the enable byte only (openimp #1852) */
                 position = (*(uint16_t *)((uintptr_t)unit + 0x2a)) << 0x10 | (*(uint16_t *)((uintptr_t)unit + 0x2c));
             }
 
