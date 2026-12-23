@@ -4342,3 +4342,8 @@ oracle_auto_keepnames_check:
 CHECK_TARGETS += specgen_defrange_check
 specgen_defrange_check:
 	python3 ./specgen_defrange_check.py --mutate
+
+.PHONY: ko_emu_ctxreset_1825_check
+CHECK_TARGETS += ko_emu_ctxreset_1825_check
+ko_emu_ctxreset_1825_check:
+	sh ./check_ko_emu_ctxreset_1825.sh --mutate

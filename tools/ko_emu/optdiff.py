@@ -144,6 +144,7 @@ class Inst:
 
     def run_raw(self, pc, args, stack_args, fill, max_insns):
         uc = self.e.uc; sp = STACK_TOP - 0x8000
+        uc.context_restore(self.e._ctx0)          # #1825: clear stale delay-slot state of a faulted previous run
         g = (fill * 0x01010101) & M32
         for r in range(UC_MIPS_REG_0, UC_MIPS_REG_31 + 1): uc.reg_write(r, g)
         uc.reg_write(UC_MIPS_REG_0, 0)

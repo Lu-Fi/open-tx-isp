@@ -82,6 +82,7 @@ class K0Emu(KoEmu):
     def kcall(self, name, *args):
         pc = self.symaddr[name]
         sp = K0 | (SP_PHYS + SP_SZ - 0x1000)
+        self.uc.context_restore(self._ctx0)       # #1825: clear stale delay-slot state of a faulted previous call
         for r in range(UC_MIPS_REG_0, UC_MIPS_REG_31 + 1): self.uc.reg_write(r, 0)
         for r, v in zip((UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3), args): self.set_reg(r, v & 0xffffffff)
         if len(args) > 4: self.write(sp + 16, struct.pack('<I', args[4] & 0xffffffff))
