@@ -4164,3 +4164,10 @@ t41_ivdc_pad_1686_check:
 CHECK_TARGETS += t41_release_all_1695_check
 t41_release_all_1695_check:
 	sh ./check_t41_release_all_1695.sh --mutate
+
+# openimp #1813: T31 tisp_init word 0x17 = wdr_mode (stock 0x69088), streamoff clears again/IT/wdr_mode (0x66df4)
+.PHONY: t31_wdr_state_1813_check
+CHECK_TARGETS += t31_wdr_state_1813_check
+t31_wdr_state_1813_check:
+	sh ./check_t31_wdr_state_1813.sh ../driver/t31
+	sh ./check_t31_wdr_state_1813.sh ../driver/t31 --mutate

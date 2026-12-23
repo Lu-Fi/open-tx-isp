@@ -612,8 +612,10 @@ static int tisp_fill_sensor_info_blob(struct tx_isp_dev *isp_dev,
                          sensor_attr->max_again_short);
         tisp_si_set_word(info, TISP_SI_WORD_AGAIN_SHORT,
                          sensor_attr->again_short);
-        tisp_si_set_word(info, TISP_SI_WORD_WDR_CACHE,
-                         sensor_attr->wdr_cache);
+        /* openimp #1813: stock ispcore_core_ops_init 0x69088/0x6908c passes
+         * core+0x17c (the WDR ioctl state, wdr_mode) as word 0x17, not the
+         * sensor's wdr_cache (a buffer size) */
+        tisp_si_set_word(info, TISP_SI_WORD_WDR_CACHE, isp_dev->wdr_mode);
     }
 
     pr_info("TISP_SENSOR_INFO: %08x %08x %08x %08x %08x %08x\n",
@@ -3052,8 +3054,21 @@ int ispcore_frame_channel_streamoff(struct tx_isp_channel_config *dispatch)
      * userspace frees after STREAMOFF. In bypass mode without a started
      * channel this is a no-op. */
     if (dispatch->state == 4) {
+        struct tx_isp_sensor_attribute *attr;
+
+        BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, again) != 156);
+        BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, integration_time) != 172);
         ret = tisp_channel_stop(dispatch->channel_id);
         dispatch->state = 3;
+        /* openimp #1813: stock 0x66df4..0x66dfc (after the stop of a running
+         * channel, every channel): sensor attribute +156 (again) and +172
+         * (integration_time) and core+0x17c (wdr_mode) back to 0 */
+        attr = isp_dev->sensor ? isp_dev->sensor->video.attr : NULL;
+        if (attr) {
+            attr->again = 0;
+            attr->integration_time = 0;
+        }
+        isp_dev->wdr_mode = 0;
         pr_info("*** ispcore_frame_channel_streamoff: stopped channel %u (%d)%s ***\n",
                 dispatch->channel_id, ret,
                 ispcore_bypass_enabled(isp_dev) ? " in bypass mode" : "");
