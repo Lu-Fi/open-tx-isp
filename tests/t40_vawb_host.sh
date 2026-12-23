@@ -23,6 +23,9 @@ sed -i -e 's/a >= 0x80000000U \&\& a < 0xfffff000U \&\& !(a \& align)/harness_ok
        -e 's/^static u32 vawb_converge_tele_gain = /static u32 vawb_converge_tele_gain VD = /' \
        -e 's/^static u32 vawb_wide_tele_awb_gain\[3\] = /static u32 vawb_wide_tele_awb_gain[3] VD = /' $W/top.h
 echo '#endif' >> $W/top.h
+# guard (2026-12-23): a renamed vawb_ok / vawb_call left the address checks unpatched and the replays ran into "guard addr" faults
+grep -q 'harness_ok(a, align)' $W/top.h && grep -q 'tg < 0x1000U' $W/top.h ||
+	{ echo "t40_vawb_host: the address-check patches of tx_isp_t40_vawb.h did not apply (vawb_ok / vawb_call text changed)"; exit 2; }
 TOPDEF=; grep -q "vawb_wide_tele_para" $W/top.h && TOPDEF=-DTOP_HAS_TELE	# the translated main_process of an older tree still reads the tele-gain state
 if [ -n "$LA_REF" ]; then
 	# reference: the translated OEM long_alogrithm closure of $LA_REF, renamed vlref_* (ct_detect: the C one)
