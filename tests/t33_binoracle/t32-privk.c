@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
  * binary oracle, block "t32-privk": the clock and gpio wrappers of the vendor tx-isp-t32.ko (private_clk_get 0x94
- * .. private_clk_prepare_enable 0x248, private_gpio_request 0x17c .. private_gpio_set_debounce 0x5d0,
- * private_jzgpio_set_func) vs the exported wrappers of driver/t32/tx_isp_t32_funcs.c (openimp #539).
+ * .. private_clk_set_rate 0x134 without private_clk_prepare_enable, private_gpio_request 0x17c ..
+ * private_gpio_set_debounce 0x5d0, private_jzgpio_set_func) vs the exported wrappers of driver/t32/tx_isp_t32_funcs.c (openimp #539).
  * The driver file is kernel-only: it is compiled as it is against the kernel shim tests/t33_binoracle/kshim
  * (Linux 4.4 clock / gpio inlines), and the kernel functions the wrappers reach (clk_*, gpio_request / gpio_free,
  * gpio_to_desc, gpiod_*) are recorded calls on both sides.  The bo_ functions only fix the argument types.
@@ -27,11 +27,6 @@ void bo_private_clk_put(u32 clk)
 void bo_private_devm_clk_put(u32 dev, u32 clk)
 {
 	private_devm_clk_put((struct device *)(uintptr_t)dev, (struct clk *)(uintptr_t)clk);
-}
-
-int bo_private_clk_prepare_enable(u32 clk)
-{
-	return private_clk_prepare_enable((struct clk *)(uintptr_t)clk);
 }
 
 void bo_private_clk_disable_unprepare(u32 clk)
