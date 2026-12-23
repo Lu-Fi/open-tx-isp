@@ -34823,10 +34823,7 @@ int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg)
     struct t40_sensor_input *input = (struct t40_sensor_input *)index_arg;
     struct t40_sensor_object *sensor;
     uint32_t next_index = 0;
-    uint32_t at;
-    uint8_t *src;
-    uint8_t *dst;
-    uint8_t *end;
+    int i;
 
     if (vin == NULL || input == NULL)
         return -EINVAL;
@@ -34838,29 +34835,21 @@ int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg)
 
     while ((char *)&sensor->list != (char *)&vin->sensors) {
         if (vin->input_mode == 1) {
-            sensor->index = sensor->interface;
+            sensor->index = *(const uint16_t *)&sensor->interface;   /* OEM 0x7828 lhu (was a u32 read, openimp #1851) */
         } else {
             sensor->index = next_index;
             next_index = next_index + 1;
         }
 
         if (sensor->index == input->index) {
-            src = sensor->name;
-            end = sensor->name + 32;
             input->type = sensor->type;
-            dst = (uint8_t *)input->name;
-
-            do {
-                at = *(uint32_t *)src;
-                *dst = (uint8_t)at;
-                dst = dst + 1;
-
-                if (at == 0) {
+            /* OEM 0x77e4..0x77fc: byte copy up to and including the NUL, at most 32 (the lift read a word per
+             * position and stopped only on a zero word, openimp #1851) */
+            for (i = 0; i < 32; i++) {
+                input->name[i] = (char)sensor->name[i];
+                if (sensor->name[i] == 0)
                     break;
-                }
-
-                src = src + 1;
-            } while (src != end);
+            }
 
             break;
         }
