@@ -134,7 +134,7 @@ static int run_case(const char *what, int which, u32 ch, u32 initial_gain,
 	our_ctx->param = param_our;
 	our_ctx->gain = initial_gain;
 	our_ctx->rsvd = 0;
-	our_ctx->threshold = 0;
+	our_ctx->ratio = 128;	/* #928: SDK 2.1.0 ratio byte, 128 = neutral (the PR #15 reference has no ratio step) */
 	memcpy(param_our, initial_param, 55);
 
 	switch (which) {
