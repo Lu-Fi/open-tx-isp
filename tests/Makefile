@@ -4473,3 +4473,9 @@ CHECK_TARGETS += t40_ho1224_check
 ORACLES += t40_ho1224_check
 t40_ho1224_check:
 	sh ./check_t40_ho1224.sh
+
+# openimp #539: T40 hand state specs for the "unclear" rows of the 2026-12-23 proof-gap review vs the vendor ko
+ORACLES += t40_handoracle_1223_oracle
+.PHONY: t40_handoracle_1223_oracle
+t40_handoracle_1223_oracle:
+	sh ./t40_handoracle_1223_oracle.sh
