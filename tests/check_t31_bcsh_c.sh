@@ -16,7 +16,11 @@ grep -qE 'bcsh_C[xy][lh]_now' "$F" && no "separate bcsh_C*_now copies are back (
 awk '/^static void tiziano_bcsh_TransitParam\(/,/^}/' "$F" | grep -q 'memcpy(bcsh_ai32_C, bcsh_C, sizeof(bcsh_ai32_C));' \
 	|| no "TransitParam must copy bcsh_C at contrast 128"
 grep -q '^static const uint32_t bcsh_clip\[4\] = { 0x0000, 0x03ff, 0x0000, 0x03ff };' "$F" || no "the constant clip (vendor tisp_BCSH_au32clip) is missing"
-[ "$(grep -c 'tiziano_bcsh_lut_parameter((void \*)bcsh_clip, bcsh_clip1, bcsh_clip2, bcsh_Offset0)' "$F")" = 2 ] || no "the LUT must get the constant clip, not the IQ bin clip0"
+# every call (not the prototype / definition) passes the constant clip; the count was fixed at 2 until the dead
+# helper tiziano_bcsh_reg_apply (one of the two) was removed (openimp #539, 2026-12-23)
+calls=$(grep 'tiziano_bcsh_lut_parameter(' "$F" | grep -v '^static void tiziano_bcsh_lut_parameter(')
+good=$(printf '%s\n' "$calls" | grep -c 'tiziano_bcsh_lut_parameter((void \*)bcsh_clip, bcsh_clip1, bcsh_clip2, bcsh_Offset0)')
+[ "$good" -ge 1 ] && [ "$good" = "$(printf '%s\n' "$calls" | grep -c .)" ] || no "the LUT must get the constant clip, not the IQ bin clip0"
 grep -q 'bcsh_Cslope2 = (diff << 10) / (bcsh_clip1\[1\] - bcsh_ai32_C\[2\]);' "$F" || no "Cslope2 must use clip1[1] like the vendor"
 grep -q 'bcsh_HLSP_now, &bcsh_HLSPslope, bcsh_ev_current, bcsh_clip0, bcsh_EvList_now, bcsh_HLSP_now);' "$F" || no "HLSP control bytes must come from clip0 (t31_bcsh_lut control argument)"
 [ $fail = 0 ] && echo "check_t31_bcsh_c: ok"

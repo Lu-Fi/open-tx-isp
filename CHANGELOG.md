@@ -1256,7 +1256,7 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 ## 2026-12-23: T31: six more dead static functions removed (openimp #539)
 
-- `tx_isp_module_notify`, `tx_isp_release_device` (`tx_isp_module.c`), `vic_sensor_wire_bits` (`tx_isp_vic.c`), `__vb2_queue_cancel_stub` (`tx_isp_subdev.c`), `update_af_zone_data`, `tiziano_bcsh_reg_apply` (`tx_isp_tuning.c`): static, no caller, no table or pointer use, not named by a T31 test; 127 source lines less. Proof: pinned-layout per-function compare against the tree before, every remaining function unchanged (module 153, vic 49, subdev 18, tuning 818 functions). List: `driver/t31/audit/removed_dead_1223.tsv`.
+- `tx_isp_module_notify`, `tx_isp_release_device` (`tx_isp_module.c`), `vic_sensor_wire_bits` (`tx_isp_vic.c`), `__vb2_queue_cancel_stub` (`tx_isp_subdev.c`), `update_af_zone_data`, `tiziano_bcsh_reg_apply` (`tx_isp_tuning.c`): static, no caller, no table or pointer use, not named by a T31 test; 127 source lines less. Proof: pinned-layout per-function compare against the tree before, every remaining function unchanged (module 153, vic 49, subdev 18, tuning 818 functions). List: `driver/t31/audit/removed_dead_1223.tsv`. The text guard `tests/check_t31_bcsh_c.sh` counted the dead helper's LUT call (fixed count 2); it now checks that every call of `tiziano_bcsh_lut_parameter` passes the constant clip.
 
 ## 2026-12-23: T31: short-exposure (WDR) AE controller implemented (openimp #1843)
 
