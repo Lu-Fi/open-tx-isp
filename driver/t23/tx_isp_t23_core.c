@@ -1153,7 +1153,6 @@ static void t23_proc_more_remove(int i);
 static const char LC5[] = "The parameter is invalid!\n";
 static const char LC6[] = "get %s failed!\n";
 static const char LC7[] = "The %s was not found!\n";
-static const char LC8[] = "Failed to modify the parent clock.\n";
 static const char LC9[] = "BGGR";
 static const char csi_fmt[] __attribute__((section(".rodata"))) = "%s:----------> lane num: %d\n";
 static const char csi_name[] __attribute__((section(".rodata"))) = "csi_set_on_lanes";
@@ -13017,7 +13016,7 @@ int private_schedule_hrtimeout(ktime_t *expires, const enum hrtimer_mode mode);
 bool private_schedule_work(struct work_struct *work);
 void private_do_gettimeofday(struct timeval *tv);
 void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
-int64_t private_get_driver_interface(uintptr_t a0);
+int32_t private_get_driver_interface(uintptr_t slot);
 struct list_head *pop_buffer_fifo(struct list_head *fifo_head);
 static int32_t tx_isp_vic_start(void* arg1);
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3);
@@ -27432,57 +27431,34 @@ noinline void private_dma_sync_single_for_device(struct device *dev, dma_addr_t 
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000001b0 origin=fragment_seed original=private_get_driver_interface */
-int64_t private_get_driver_interface(uintptr_t ctx)
+/*
+ * Stock 0x1b0: fetch the kernel's common interface table into *slot and
+ * check its two guard words (word 0 and word +480 both hold the address
+ * of printk).  A NULL table is stored and reported as success; the caller
+ * (private_driver_get_interface) tests the slot itself.
+ */
+int32_t private_get_driver_interface(uintptr_t slot)
 {
-    uint32_t loc_20 = 0;
-    uint32_t *direction = 0;
-    uint32_t *result = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+    const uint8_t *interfaces;
+    uint32_t flags0;
+    uint32_t flags1;
 
-    val0 = (uintptr_t *)&get_driver_common_interfaces;
-    if (ctx == 0) { goto private_get_driver_interface0x7c; }
+    if (slot == 0)
+        return -1;
 
-    loc_20 = ctx;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)get_driver_common_interfaces)(ctx);
+    interfaces = get_driver_common_interfaces();
+    *(uint32_t *)slot = (uint32_t)(uintptr_t)interfaces;
+    if (interfaces == NULL)
+        return 0;
 
-    ctx = loc_20;
-    val1 = 0;
+    flags0 = *(const uint32_t *)interfaces;
+    flags1 = *(const uint32_t *)(interfaces + REGTRACE_T23_COMMON_IFACE_FLAGS1_OFFSET);
+    if (flags0 == (uint32_t)(uintptr_t)&printk && flags1 == flags0)
+        return 0;
 
-    int _bc_v0_4 = val0 == 0;
-    *(uint32_t *)((char *)ctx + 0) = val0;
-    if (LIFT_LIKELY(!_bc_v0_4)) {
-
-        direction = *(uint32_t *)((char *)val0 + 0);
-        result = (uint32_t *)&printk;
-        val1 = result;
-
-        val0 = *(uint32_t *)((char *)(val0) + 480);
-        if (LIFT_LIKELY(direction == val1)) {
-
-            val1 = 0;
-            if (val0 == direction) { goto private_get_driver_interface0x6c; }
-
-        }
-        ;
-        /* stock @0x6bec8: flags word, printk, word +480 of the common interface (openimp #1082) */
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "flags = 0x%08x, jzflags = %p,0x%08x", direction, result, val0);
-
-        val1 = -1;
-
-    }
-private_get_driver_interface0x6c:
-
-    val0 = val1;
-
-    return (int64_t)val0;
-
-private_get_driver_interface0x7c:
-    val1 = -1;
-
-    val0 = val1;
-
-    return ((int64_t)(uint32_t)val1 << 32) | (uint32_t)val0;
+    /* stock @0x6bec8: flags word, printk, word +480 of the common interface (openimp #1082) */
+    isp_printf(2, "flags = 0x%08x, jzflags = %p,0x%08x", flags0, &printk, flags1);
+    return -1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000250 origin=model_output original=pop_buffer_fifo */
