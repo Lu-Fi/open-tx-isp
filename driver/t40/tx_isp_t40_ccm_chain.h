@@ -243,14 +243,14 @@ static void t40_ccm_ev_ct_update(uintptr_t ctx, uint32_t sec)
 			CCM_U32(sat) = CCM_U32(sv);
 		} else {
 			uint32_t e0 = CCM_U32(evt + 4 * (i - 1)), e1 = CCM_U32(evt + 4 * i);
-			uint32_t s0 = CCM_U32(sv + 4 * (i - 1)), s1 = CCM_U32(sv + 4 * i);
+			uint32_t sat0 = CCM_U32(sv + 4 * (i - 1)), sat1 = CCM_U32(sv + 4 * i);
 
 			if (e1 == e0) {
-				CCM_U32(sat) = s1;
-			} else if (s1 < s0) {
-				CCM_U32(sat) = s0 - t40_ccm_absdiff(e0, ev) * (s0 - s1) / t40_ccm_absdiff(e1, e0);
+				CCM_U32(sat) = sat1;
+			} else if (sat1 < sat0) {
+				CCM_U32(sat) = sat0 - t40_ccm_absdiff(e0, ev) * (sat0 - sat1) / t40_ccm_absdiff(e1, e0);
 			} else {
-				CCM_U32(sat) = s0 + t40_ccm_absdiff(e0, ev) * (s1 - s0) / t40_ccm_absdiff(e1, e0);
+				CCM_U32(sat) = sat0 + t40_ccm_absdiff(e0, ev) * (sat1 - sat0) / t40_ccm_absdiff(e1, e0);
 			}
 		}
 	}

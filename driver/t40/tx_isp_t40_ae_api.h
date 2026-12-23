@@ -285,10 +285,10 @@ static inline void t40_ae_stats_pack(u8 *out, const u32 *hist256,
 
 /*
  * Zone Y of the hardware AE statistics (OEM tisp_ae_long_weight_mean2):
- * s0/s1/s2 are the three sum planes (u32, 15-word row stride), rowh[r] and
- * colw[c] the zone geometry (u16 at table +38 and +8).
+ * sum0/sum1/sum2 are the three sum planes (u32, 15-word row stride), rowh[r]
+ * and colw[c] the zone geometry (u16 at table +38 and +8).
  */
-static inline void t40_ae_hw_zones(const u32 *s0, const u32 *s1, const u32 *s2,
+static inline void t40_ae_hw_zones(const u32 *sum0, const u32 *sum1, const u32 *sum2,
 				   const u16 *rowh, const u16 *colw,
 				   u32 rows, u32 cols, u32 *zones)
 {
@@ -303,7 +303,7 @@ static inline void t40_ae_hw_zones(const u32 *s0, const u32 *s1, const u32 *s2,
 		for (c = 0; c < cols; c++) {
 			u32 z = r * T40_AE_ZONE_N + c;
 			u32 area = (u32)rowh[r] * colw[c];
-			u64 s = (u64)s0[z] + s1[z] + s2[z];
+			u64 s = (u64)sum0[z] + sum1[z] + sum2[z];
 
 			zones[z] = area ? (u32)t40_ae_div64(s, area) : 0U;
 		}

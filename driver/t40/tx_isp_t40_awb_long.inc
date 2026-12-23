@@ -351,9 +351,9 @@ static void t40_awb_long_alg(u32 ctx_va, u32 ct_detect_va)
 }
 
 /* VAE_STOP adapter: same o32 arguments as the OEM call; the caller does not use the return value */
-static u64 vawb_s_tisp_awb_long_alogrithm(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_long_alogrithm(u32 ctx_va, u32 ct_detect_va, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_awb_long_alg(a0, a1);
+	t40_awb_long_alg(ctx_va, ct_detect_va);
 	return 0;
 }
 
