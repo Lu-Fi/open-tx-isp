@@ -10,6 +10,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t33_binoracle/t32-lcetcs.conf` on the old raw-offset text; the merge oracle reported "passed on old, fails on new"
   (oracle itself 0 mismatches, no driver change). The six lines now name the same fields in the new text.
 
+## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
+
+- The 12 queued t32t33 ranges conflicted with each other in `tools/ko_emu/t3x_alias.tsv` (generated) and in two parallel
+  renames of `driver/t32/tx_isp_t32_{awbdet,bcsh,clm}.h` and the T32 oracle confs. One linear chain: the table is regenerated
+  with `t3x_alias.py --write` (t32 + t33) after each pick and once at the tip; header conflicts keep the names already on the
+  branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
+  No behaviour change.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
