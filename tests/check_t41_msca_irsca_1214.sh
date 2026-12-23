@@ -27,6 +27,8 @@ if [ $mut = 1 ]; then
 	rm -rf "$tmp"
 fi
 o=$d/tx_isp_t41_recovered.o
+# openimp #1817: the merge gate has no in-tree .o; use the per-tree object of tools/oracle_env.sh then (no silent SKIP)
+[ -f "$o" ] || o=${T41_RECOVERED_O:-${T41_OBJ:-$o}}
 if [ -n "$T41_OEM_KO" ] && [ -f "$T41_OEM_KO" ] && [ -f "$o" ] && python3 -c 'import unicorn, elftools' 2>/dev/null; then
 	for s in "$(dirname "$0")"/t41/oracle_specs_1214/*.spec; do
 		python3 "$(dirname "$0")/../tools/ko_emu/t33_binoracle.py" "$T41_OEM_KO" "$o" "$s" --n 200 --faultequal | tail -1 | grep -q ', 0 mismatches' || { echo "check_t41_msca_irsca_1214: oracle mismatch $(basename "$s")"; exit 1; }

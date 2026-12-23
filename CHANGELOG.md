@@ -339,6 +339,9 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `sra` for all seven curves (#1767). Both vendor-equal now (oracle-proven, not bit-exact); no visible change expected
   (init path with awb_frz 0, gain words with bit 31 set only). Host oracle only, no device test.
 
+## 2026-12-23: tests: T41 msca/irsca 1214 oracle runs in the merge gate (openimp #1817)
+- `t41_msca_irsca_1214_check` gave 200/200 false mismatches once a T41 object existed: our `tisp_msca_init` ends with the debug log `t41_note` (strstr/vsnprintf), which the vendor function does not have, so the emulator stopped on our side. The spec marks it `ONOP t41_note` (ours-only log hook, no state, no return value). The check also takes the per-tree object of `tools/oracle_env.sh` (`T41_RECOVERED_O`) when no in-tree `.o` exists, so the gate no longer SKIPs the oracle. Proof: origin/next 31bc0a5f9 plain + noinline object 200 cases 0 mismatches vs stock ko 10534b89; mutants (dropped `tisp_irsca_write_reg`, `0x033c` value) 200/200 mismatches. Harness only, no driver change.
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)
