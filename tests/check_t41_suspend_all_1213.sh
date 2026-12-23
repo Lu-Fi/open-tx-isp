@@ -31,7 +31,7 @@ o=$d/tx_isp_t41_recovered.o
 # openimp #1654/#1831: the merge gate has no in-tree .o; use the per-tree object of tools/oracle_env.sh then (no silent SKIP)
 [ -f "$o" ] || o=${T41_RECOVERED_O:-${T41_OBJ:-$o}}
 if [ -n "$T41_OEM_KO" ] && [ -f "$T41_OEM_KO" ] && [ -f "$o" ] && python3 -c 'import unicorn, elftools' 2>/dev/null; then
-	python3 "$(dirname "$0")/../tools/ko_emu/t33_binoracle.py" "$T41_OEM_KO" "$o" "$(dirname "$0")/t41/oracle_specs_1213/tisp_suspend_all.spec" --n 200 --faultequal | tail -1 | grep -q ', 0 mismatches' || { echo "check_t41_suspend_all_1213: oracle mismatch"; exit 1; }
+	python3 "$(dirname "$0")/../tools/ko_emu/t33_binoracle.py" "$T41_OEM_KO" "$o" "$(dirname "$0")/t41/oracle_specs_1213/tisp_suspend_all.spec" --n 200 --faultequal --max-fault-pct 50 | tail -1 | grep -q ', 0 mismatches' || { echo "check_t41_suspend_all_1213: oracle mismatch"; exit 1; }
 	echo "check_t41_suspend_all_1213: ok (source + oracle)"
 else
 	echo "check_t41_suspend_all_1213: ok (source; oracle SKIP: set T41_OEM_KO and build driver/t41)"

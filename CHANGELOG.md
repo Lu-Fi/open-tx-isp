@@ -64,6 +64,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t41/`: 20 hand state specs for the vendor-named entry points of `driver/t41/tx_isp_t41_math.c` (fix_point_add/sub/mult2/mult3 and their 32/64 forms, fix_point_div_32, tisp_round_int64, tisp_log2_*, tisp_math_exp2, tisp_simple_intp*) against tx-isp-t41.ko: argument domains of the callers, 64-bit results compared in full, `isp_printf` level recorded, `# RUN-OURS` names the shared `tx_isp_math.h` helper that holds the body. All are vendor-equal inside these domains; the differences outside them are listed in openimp #1846 (no driver change here). fix_point_mult2_32 / mult3_32 are left to #1721, fix_point_div / div_64 need a non-zero u64 argument kind.
 - `tools/ko_emu/oracle_auto.py`: `keep_tree()` drops undeclared keep-table names under a UTF-8 locale too (gcc quotes with U+2018/U+2019 there). The ASCII-only pattern dropped nothing, so the macro name `VAE_ST` in the inventory cost the whole `tx_isp_t41_recovered` unit in the nightly (openimp #1841). Guard: `tests/oracle_auto_keepnames_check.py --mutate`.
 - `tools/ko_emu/specgen.py`: `def_range()` finds definitions whose name starts the line (return type on the line above), so `specgen.py mutate` has sites for the shared math helpers instead of `NODEF` (openimp #1844). Guard: `tests/specgen_defrange_check.py --mutate`.
+## 2026-12-23: tests: nothing compared is not a pass (openimp #1833)
+
+- `tools/ko_emu/t33_binoracle.py`: 0 cases now ends with `t33_binoracle: FAIL, no case ran` and rc 2 (was rc 0 with
+  "0 cases, 0 mismatches"); new `--max-fault-pct P` (with `--faultequal`): rc 2 when more than P % of a function's
+  cases fault equally on both sides (only the prefix before the fault was compared). Default 100 = old behaviour;
+  in oracle_auto a 0-case run is UNGEN instead of EQUAL.
+- The 8 `--faultequal` hand guards (check_bigI_t21/t23/t30_1213, check_t30_ctrl_1214, check_t41_suspend_all_1213,
+  check_t41_msca_irsca_1214, t23_vfp_oracle, t23_zrt_oracle) pass `--max-fault-pct 50`.
+- `tests/t30_optdiff.sh`: the summary (now `tests/t30_optdiff_summary.py`) counts only functions with >= 1 valid seed
+  as compared, lists emulator-crash and no-valid-seed functions, and fails on one that is not in
+  `tests/t30_optdiff_nocmp.txt` (without that baseline every uncompared function is NEW).
+- Guard `check_vacuous_pass_1833.sh --mutate` (in `make check`, no vendor input); 5/5 mutants killed. Harness only.
 
 ## 2026-12-23: tests: Unicorn engines reset the CPU context before every call (openimp #1825)
 

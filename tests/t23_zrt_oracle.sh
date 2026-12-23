@@ -11,7 +11,7 @@ if [ ! -r "$O" ] || [ ! -r "$OBJ" ] || ! python3 -c 'import unicorn, elftools' 2
 fi
 fail=0
 for s in "$HERE"/t23_zrt_oracle/*.spec; do
-	out=$(python3 "$PY" "$O" "$OBJ" "$s" --n 400 --faultequal --max-insns 100000 2>&1); rc=$?
+	out=$(python3 "$PY" "$O" "$OBJ" "$s" --n 400 --faultequal --max-fault-pct 50 --max-insns 100000 2>&1); rc=$?
 	if [ $rc -ne 0 ]; then
 		echo "t23_zrt_oracle: FAIL $(basename "$s")"; echo "$out" | grep -v '^ ' | head -5; fail=1
 	fi

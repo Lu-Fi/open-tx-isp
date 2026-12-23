@@ -34,7 +34,7 @@ if ! python3 -c "import unicorn, elftools" 2>/dev/null; then echo "check_bigI_t2
 orc() {  # $1 = vendor ko, $2 = our object, $3.. = spec names
 	k=$1; o=$2; shift 2
 	for s in "$@"; do
-		out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$k" "$o" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal 2>&1 | tail -1)
+		out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$k" "$o" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal --max-fault-pct 50 2>&1 | tail -1)
 		echo "$out" | grep -q ' 0 mismatches$' || { echo "check_bigI_t23_1213: oracle $s FAIL: $out"; return 1; }
 	done
 }

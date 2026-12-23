@@ -4347,3 +4347,8 @@ specgen_defrange_check:
 CHECK_TARGETS += ko_emu_ctxreset_1825_check
 ko_emu_ctxreset_1825_check:
 	sh ./check_ko_emu_ctxreset_1825.sh --mutate
+
+.PHONY: vacuous_pass_1833_check
+CHECK_TARGETS += vacuous_pass_1833_check
+vacuous_pass_1833_check:
+	sh ./check_vacuous_pass_1833.sh --mutate

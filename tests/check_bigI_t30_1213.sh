@@ -53,7 +53,7 @@ fi
 if ! python3 -c "import unicorn, elftools" 2>/dev/null; then echo "check_bigI_t30_1213: oracle SKIP (python3 unicorn+pyelftools missing)"; exit 0; fi
 if [ -r "${T30_OEM_KO:-}" ] && [ -r "${T30_CORE_O:-}" ]; then
 	for s in t30_vic_probe t30_cmos_irq t30_ldc_init t30_ldc_pad t30_msc_off t30_ncu_pad t30_ncu_fmt t30_custom_init t30_custom_init0; do
-		out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal 2>&1 | tail -1)
+		out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal --max-fault-pct 50 2>&1 | tail -1)
 		echo "$out" | grep -q ' 0 mismatches$' || { echo "check_bigI_t30_1213: oracle $s FAIL: $out"; exit 1; }
 	done
 	echo "check_bigI_t30_1213: T30 oracle ok (vendor == ours)"
