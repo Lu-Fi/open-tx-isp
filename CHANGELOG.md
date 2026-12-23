@@ -31,6 +31,79 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Guard `tests/check_t31_irq_gate_1902.sh --mutate`: host model of the line state, 4 sequences, 3/3 mutants die.
   Not device-tested (host model + build only).
 
+## 2026-12-23: T21 de-lift chain: the proven readable functions of 2026-12-22 land together (openimp #539)
+
+- The code of four entries dated 2026-12-22 below (`Tiziano_adr_fpga`, `Tiziano_Awb_Ct_Detect`, defog curve code / ADR
+  register upload / fixed-point division, fixed-point multiply / exp2 / sensor gain setters / AE leaf helpers) had not
+  reached `next` with their text; it lands with this chain, re-checked on the current tree (host guards
+  `t21_adr_fpga_check`, `t21_awb_ctdet_check`, `t21_fxdiv_539_check`, `t21_fxmult_539_check`, `t21_aeleaf_539_check`
+  with all source mutants killed). The guards cut `L_fix_point_div_32`, `L_ISPAWBInterpolation1/2` and
+  `L_func_zone_ct_weight` by their current readable signatures.
+
+## 2026-12-23: T21 tparams directory linked by one loop, module data typed, three wrong pointers fixed (openimp #539, #1769)
+
+- `regtrace_patch_relocated_data()` (T21 `init_module`) set the 3 x 409 parameter-directory pointers of `tparams`, `tparams_day` and `tparams_night` with 1224 generated stores. The rule behind them is simple (entry i points at object + 0x6640 + 4 * words of the entries before it; the last table ends at the object size 0x15380), so `t21_tparams_link_directory()` now does it in one loop over a named `struct t21_tp_dir_entry` (`init_module` 15.8 KB -> 1.2 KB of init text).
+- Lift fault found by the new oracle (#1769): three `tparams` entries pointed at unrelated variables instead of the tables inside `tparams` - `TISP_PARAM_GIB_B_IR_LINEAR` (+0xcbc -> `adr_light_end`, vendor `tparams+0x8e3c`), `TISP_PARAM_GIB_DEIRM_BLC_B_LINEAR` (+0xdbc -> `adr_gam_y`, vendor `tparams+0x8eb0`), `TISP_PARAM_GIB_DEIR_MATRIX_H` (+0x10fc -> the 40-byte `coc_kneepoint_pow`, vendor `tparams+0x93e8`, a 60-byte table). No reader of these pointers is known in the open driver, so no picture change; `coc_kneepoint_pow` had no other user and is removed. T23 scanned for the same fault: none.
+- The T21 ops tables (VIC, VIN, frame source, ISP core), subdevice / root descriptors, the two resource pairs, the clock list, `fs_channel_ops`, the driver / device lists and the link set were byte arrays whose pointers the same function filled in with 130 raw stores. They are now typed objects with static initialisers under the same symbol names (existing `t21_subdev_*_ops_view` structs, new `struct t21_subdev_descriptor`, kernel `struct resource` / `struct file_operations`); the function keeps only the tparams defaults and the platform bindings (1354 lines before, 36 now). Lifted oversizes corrected to the vendor sizes (`isp_drivers` 16, `tx_isp_devices` 16, internal ops 8, `ispcore_sensor_ops` 12 bytes); `sinfo_key_name` / `sinfo_lock` (not in the vendor module, never read) removed.
+- Proof: `tools/ko_emu/oracle_t21_relocdata.py` runs our `init_module` in Unicorn and compares 3 x 0x6640 bytes / 1227 pointers with the vendor `.data` + `.rel.data` (tx-isp-t21.ko): 0 mismatches (3 on the old code, 1224 on an object mutant); `--all` compares all 44 vendor data objects that hold pointers: same sizes, 707 words, 136 pointers, 0 unexpected (24 own differences listed in the tool with the reason). Guard `tests/t21_relocdata_539_check.sh` (frozen vendor list, source mutants); `oracle_fix_1205_check.py` models the loop and still matches its frozen #1204 digest. Host/emulator-tested only, no device run.
+
+## 2026-12-23: T21 apical_isp_core_ops_s_ctrl / g_ctrl in readable C (openimp #539, #1677, #1692)
+
+- `L_apical_isp_core_ops_s_ctrl` (the setter half of the tuning ioctl, vendor `tx-isp-t21.ko` 0x3c90) was an 870-line
+  instruction-level lift with a 1184-byte heap frame per call; it is now a list of the accepted no-op ids and one
+  `switch` (about 220 lines, no heap frame; the AE histogram block itself serves as the by-value argument of the
+  lifted `tisp_s_ae_hist`). Oracle-proven, not bit-exact: new `tools/ko_emu/oracle_t21_s_ctrl.py` (every id of the
+  stock decision tree, its neighbours and unknown ids; all callees trapped; return value, call log with the records
+  the stock passes by value, and heap compared) 6840 cases / 0 mismatches, 27 of 27 callees reached, 110 source
+  mutants killed. Layout-pinned normalised compare: only this function differs.
+- Fixed towards the vendor (openimp #1692): control `0x8000042` (set AF window) was a no-op. The lift handed the
+  stock by-value register words to our `tisp_s_af_attr()`, which takes the 24-byte record by address, so it got NULL
+  and `tisp_af_set_attr()` returned `-EINVAL` unseen. The record is now passed by address; `af_attr`, the AF tables
+  and the AF registers follow the control again. Not device-tested (emulator only).
+- Words of by-value records the stock never writes (stack garbage there: exposure record words 1-11 / 13 / 14, AF
+  record words 0 / 1 and two pad bytes, white-balance tail) are zero, as in the lift's zeroed frame.
+- `L_apical_isp_core_ops_g_ctrl` (the getter half, 0x4f8c) was a 567-line instruction-level lift; it is now a table
+  of the eleven tuning-state words, a list of the accepted no-op ids and one `switch` (about 150 lines). New
+  `tools/ko_emu/oracle_t21_g_ctrl.py`: 10500 cases / 0 mismatches, 24 of 24 callees reached, 33 source mutants killed
+  (a 34th is equivalent: the mask of the zero-initialised AE luma word).
+- Vendor-equal again (part of openimp #1677): the twelve failure messages of the stock setter and the five of the
+  stock getter are printed; the lift had dropped every `isp_printf` call of both functions.
+- New oracle targets `t21_s_ctrl_oracle`, `t21_g_ctrl_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
+## 2026-12-23: T21 tisp_param_operate_process proven against the vendor (openimp #539, #1697)
+
+- The netlink tuning dispatcher `tisp_param_operate_process` (vendor `tx-isp-t21.ko` 0xd580) has its first binary
+  proof: new `tools/ko_emu/oracle_t21_param_operate.py` (message types 0-3 and unknown ones, every array-id range edge
+  and control id; the sixteen array getters / setters, `netlink_send_msg`, register access, day/night and white
+  balance calls trapped; return value, call log, heap and `tisp_ae_ctrls` compared): 0 mismatches, 608 of 608 vendor
+  instructions executed, 40 of 40 callees, 56 source mutants killed.
+- Fixed towards the vendor (openimp #1697): the get-array reply length was `(uint16_t)len + 24`, the vendor sends
+  `(uint16_t)(len + 24)`. Only differs for arrays of 0xffe8 bytes and more (no stock array is that long).
+- Readability: the six `isp_printf` calls lose their four-`uintptr_t` casts, the thirteen `tisp_ae_ctrls` word stores
+  become two `memcpy` (words 0-8 and 12-15, as stock).
+- Ours still refuses what the vendor does not check (message shorter than its 24-byte head, set length negative or
+  longer than the message); the oracle lists those cases with `--outside` and does not compare them.
+- New oracle target `t21_param_operate_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
+## 2026-12-23: T21 de-lift, sixteen small OEM-layer functions readable (openimp #539)
+
+- `L_tiziano_deflicker_expt_tune`, `L_tisp_set_brightness`, `L_tiziano_ae_s_max_isp_dgain`, `L_tisp_s_ae_min`,
+  `L_jz_isp_lsc_inter_str`, `L_tisp_ae_manual_set`, `L_tisp_s_drc_strength`, `L_tisp_g_drc_strength`,
+  `L_tisp_g_ae_zone`, `L_tisp_g_ae_hist`, `L_tisp_defog_process`, `L_tiziano_ae_compensation_set`,
+  `L_tiziano_ae_s_ev_start`, `L_tisp_s_max_isp_dgain`, `L_tisp_s_max_again`, `L_tisp_s_ev_start` (255 lifted lines)
+  are plain C now (143 lines with their comments). No behaviour change. Oracle-proven, not bit-exact: new
+  `tools/ko_emu/oracle_t21_small_j.py` (register and stack arguments, callee log, the globals each one writes, the
+  caller's argument slots) 6400 cases / 0 mismatches, 155 of 155 vendor instructions executed, 32 source
+  mutants killed (a 33rd is equivalent: clamp test 255 instead of 256).
+- New oracle target `t21_small_j_oracle` (SKIP without `T21_OEM_KO` / `T21_RECOVERED_NOINL_O`).
+
+## 2026-12-23: T21 de-lift d: small lifted functions readable, two stock-equal edge fixes, oracle harness gaps (openimp #539, #1773, #1778)
+
+- Readable C, bit-exact (object compare SAME vs origin/next): `subdev_video_destroy_link` (pad link record named), `tiziano_gib_init`, `tiziano_adr_params_refresh` (block-light / light-end words indexed), `tx_isp_vin_probe` (`pdev->dev.platform_data`).
+- Readable C, oracle-proven against the stock tx-isp-t21.ko (not bit-exact): `tisp_dmsc_sp_d_sigma_3_np_cfg` (300 states, 6/6 mutants killed).
+- #1773: `__fill_v4l2_buffer` returned 0 for buffer states other than 1/3/4/5; stock @0x73ec returns the state (callers ignore the value). Rewritten goto-free as a switch with the stock return value.
+- #1778: `isp_vic_frd_show` bounded the error log with an unsigned compare; stock @0x10ec uses signed `i < err_all` (max 1000 lines). No runtime effect (err_all counts up from 0).
+- Oracle harness: `tools/ko_emu/hand_t21/` hand specs (`__fill_v4l2_buffer` state set, `tx_isp_module_init` / `tisp_netlink_init` / `isp_mem_init` symbol addresses as PTRSYM tokens); `add_preempt_count` / `sub_preempt_count` / `preempt_schedule` (inlined spin locks of the CONFIG_PREEMPT 3.10 kernel) are silent kernel helpers in specgen / t33_binoracle like the other lock helpers.
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
