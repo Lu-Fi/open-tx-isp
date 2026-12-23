@@ -414,11 +414,14 @@ static u32 t41ae_fix_mult3_32(u32 pos, u32 a, u32 b, u32 c)
 
 /* num / den with pos fraction bits (vendor fix_point_div_32): integer part by divide, fraction by long division;
  * a remainder that equals the divisor ends the division with a one bit (vendor quirk, kept). */
-/* openimp #1501 (diagnostic only): a zero divisor notes addr = 0x1501 << 12 | the source line of the call
- * (t41ae_fix_div_32 macro below), so a device dmesg names the caller; the result is unchanged (0). */
+/* openimp #1501: a zero divisor notes addr = 0x1501 << 12 | the source line of the call (t41ae_fix_div_32 macro
+ * below), so a device dmesg names the caller.
+ * openimp #1860: the stock divu at 0x174e0 has no trap; on the XBurst2 x / 0 leaves lo = 0, hi = x (measured, #1501),
+ * so the long division runs on rem = num, quot = 0 (pos 10, 25 << 10, 0: 0x3ff). */
 static u32 t41ae_fix_div_32_at(u32 pos, u32 num, u32 den, u32 line)
 {
-	u64 qr = likely(den) ? vae_divu(num, den, 0x174e0) : (vae_fault_note(0x1501000U | (line & 0xfff), 0x174e0), 0);
+	u64 qr = likely(den) ? vae_divu(num, den, 0x174e0) :
+		(vae_fault_note(0x1501000U | (line & 0xfff), 0x174e0), (u64)num << 32);
 	u32 quot = (u32)qr, rem = (u32)(qr >> 32);
 	u32 frac = 0, i;
 
