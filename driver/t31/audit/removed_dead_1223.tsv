@@ -11,3 +11,4 @@ tiziano_bcsh_seed_fallback_defaults	tx_isp_tuning.c	- (own)	20	own fallback seed
 isp_event_dispatcher	tx_isp_tuning.c	- (own)	17	own wrapper, events run through tisp_event_process
 tx_isp_csi_irq_handler	tx_isp_csi.c	- (own)	115	its installer (tx_isp_csi_start) was removed earlier; stock nm lists no CSI irq/interrupt function
 cpm_read32	tx_isp_csi.c	- (own)	12	with tx_cpm_regs; no caller
+tisp_ae1_process (second copy)	tx_isp_module.c	tisp_ae1_process 0x53754/0x38 (the live one is in tx_isp_tuning.c)	302	openimp #1843: non-static but undeclared and uncalled (EXPORT_SYMBOL no-op); with its stub helpers tisp_ae1_ctrls_update, tisp_ae1_process_impl, tisp_ae1_expt, Tiziano_ae1_fpga, tisp_set_ae1_ag, JZ_Isp_Ae_Dg2reg, fix_point_mult2_32/3_32, tisp_set_sensor_integration_time_short and 36 variables; tx_isp_module.o 120 SAME, only this symbol gone
