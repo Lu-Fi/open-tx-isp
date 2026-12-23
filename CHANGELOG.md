@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32 names in t32_pf_dn_refresh, t32_tmo_adr_hardpars_ctl, t32_tmo_init (openimp #539)
+
+- Names only, the compiled objects are identical: `t32_pf_dn_refresh` (`driver/t32/tx_isp_t32_tisp.c`: the new gamma
+  section / payload copies are `new_sec` / `new_pl`), `t32_tmo_adr_hardpars_ctl` (`tx_isp_t32_tmo.h`: first breakpoint
+  `first`, the u16 stores through `t32_tmo_st16`, which moved up) and `t32_tmo_init` (`stat_mode`).  The three were
+  listed as machine code only because of register-like variable names and pointer-cast stores.
+- Proof: Kbuild objects of `tx_isp_t32_tisp`, `tx_isp_t32_tmo`, `tx_isp_t32_blkirq` compared per function with the
+  objects before the change: 34 / 39 / 45 SAME, no DIFF.  The mutations of `tests/t32_oracle/t32_tmo3c_oracle.conf`
+  and `t32_tmo13b_oracle.conf` follow the new text.
+
 ## 2026-12-23: T32 GIB register writer as field tables, MDNS compression setup in real C (openimp #539)
 
 - `t32_gib_write_reg_mode` (`driver/t32/tx_isp_t32_gib.h`, vendor `tisp_gib_write_reg` 0x40380): the 64 section /
