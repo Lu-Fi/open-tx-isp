@@ -24,6 +24,12 @@
 #define T33_TMO_V_WORDS		1500U
 #define T33_TMO_V_BYTES		(T33_TMO_V_WORDS * 4)
 
+/* section 4: what picks the luminance / saturation curve set */
+#define T33_TMO_SEC_BV_KNOTS	0x1608	/* 11 LE u32, falling */
+#define T33_TMO_SEC_BV_MODE	0x1660	/* byte, not 0: the sets follow the BV, else the EV */
+#define T33_TMO_SEC_EV_KNOTS	0x1664	/* 11 LE u32, rising */
+#define T33_TMO_CURVE_SETS	11U
+
 /* tisp_{ev,bv}_intp_{uint8,int8,uint16}_t: 11 points t (8 / 16 bit) over 11 LE u32 knots e */
 static inline int t33_tmo_intp(u32 x, const u8 *e, const u8 *t, int bits, int sgn, int bv)
 {
@@ -80,55 +86,65 @@ static inline u32 t33_tmo_log2(u16 a, u16 b)
 	return c;
 }
 
+/* knot i of a list of LE u32 knots */
+static inline u32 t33_tmo_knot(const u8 *knots, u32 i)
+{
+	return t33_le32(knots + 4 * i);
+}
+
 /*
- * the curve blend of tisp_tmo_tmo_{lum,sat}curve_ev_interp: f and the set
- * index k from the EV knots (rising, 0x1664) or the BV knots (falling, 0x1608)
+ * the curve blend of tisp_tmo_tmo_{lum,sat}curve_ev_interp: the curve set k
+ * and the weight f (0x100 = all of set k, 0 = all of set k + 1) from the EV
+ * knots (rising) or, in the BV mode of the section, the BV knots (falling)
  */
 static inline void t33_tmo_curve_pick(const u8 *s, u32 ev, u32 evhi, u32 bv, u32 *f, u32 *k)
 {
+	const u8 *ev_knots = s + T33_TMO_SEC_EV_KNOTS, *bv_knots = s + T33_TMO_SEC_BV_KNOTS;
+	const u32 last = T33_TMO_CURVE_SETS - 1;
 	u32 i, a, b;
 
 	*f = 0;
-	*k = 10;
-	if (!s[0x1660]) {
-		for (i = 0; i < 10; i++) {
-			a = t33_le32(s + 0x1664 + 4 * i);
-			b = t33_le32(s + 0x1668 + 4 * i);
+	*k = last;
+	if (!s[T33_TMO_SEC_BV_MODE]) {
+		for (i = 0; i < last; i++) {
+			a = t33_tmo_knot(ev_knots, i);
+			b = t33_tmo_knot(ev_knots, i + 1);
 			if (!evhi && a <= ev && ev < b) {
 				*f = ((b - ev) * 0x100) / (b - a) & 0xffff;
 				*k = i;
 				break;
 			}
 		}
-		if (evhi || t33_le32(s + 0x168c) <= ev) {
+		if (evhi || t33_tmo_knot(ev_knots, last) <= ev) {
 			*f = 0;
-			*k = 10;
+			*k = last;
 		}
-		if (!evhi && ev < t33_le32(s + 0x1664)) {
+		if (!evhi && ev < t33_tmo_knot(ev_knots, 0)) {
 			*f = 0x100;
 			*k = 0;
 		}
 	} else {
-		for (i = 0; i < 10; i++) {
-			a = t33_le32(s + 0x1608 + 4 * i);
-			b = t33_le32(s + 0x160c + 4 * i);
+		for (i = 0; i < last; i++) {
+			a = t33_tmo_knot(bv_knots, i);
+			b = t33_tmo_knot(bv_knots, i + 1);
 			if (bv <= a && b < bv) {
 				*f = ((a - bv) * 0x100) / (a - b) & 0xffff;
 				*k = i;
 				break;
 			}
 		}
-		if (bv <= t33_le32(s + 0x1630)) {
+		if (bv <= t33_tmo_knot(bv_knots, last)) {
 			*f = 0;
-			*k = 10;
+			*k = last;
 		}
-		if (t33_le32(s + 0x1608) < bv) {
+		if (t33_tmo_knot(bv_knots, 0) < bv) {
 			*f = 0x100;
 			*k = 0;
 		}
 	}
-	if (*k > 9)
-		*k = 9;
+	/* set k + 1 is read too */
+	if (*k > last - 1)
+		*k = last - 1;
 }
 
 #endif /* TX_ISP_T33_TMO_H */
