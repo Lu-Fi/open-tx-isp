@@ -1,0 +1,13 @@
+# Removed dead T31 code, 2026-12-23 (openimp #539). Columns: function, file, stock tx-isp-t31.ko name/address, removed lines, note.
+# Gate: static, no caller and no table/indirect use in any driver/t31 unit or build variant (EXPORT_SYMBOL is a no-op
+# on T31, include/tx_isp_kernel_compat.h), no symbol in the built object (the compiler had dropped it), not named by a
+# T31 test/tool.  Proof: per-function object compare of tx_isp_tuning.o (597 SAME) and tx_isp_csi.o (13 SAME) against
+# the tree before, identical symbol lists and section sizes; '#line' keeps the line numbers of the code behind.
+# Restore: git show <this commit>^:driver/t31/<file>.
+tiziano_awb_dump	tx_isp_tuning.c	tiziano_awb_dump 0x181cc/0x2f4 (one-shot AWB register dump to the log)	35	debug dump, never called here
+JZ_Isp_Awb_Reg2par	tx_isp_tuning.c	JZ_Isp_Awb_Reg2par 0x17b80/0x168	53	helper of the AWB dump; with struct t31_awb_reg_par
+tiziano_ae_dump	tx_isp_tuning.c	tiziano_ae_dump 0x52f1c/0x550 (one-shot AE0/AE1 register dump)	22	debug dump, never called here
+tiziano_bcsh_seed_fallback_defaults	tx_isp_tuning.c	- (own)	20	own fallback seeding, no caller
+isp_event_dispatcher	tx_isp_tuning.c	- (own)	17	own wrapper, events run through tisp_event_process
+tx_isp_csi_irq_handler	tx_isp_csi.c	- (own)	115	its installer (tx_isp_csi_start) was removed earlier; stock nm lists no CSI irq/interrupt function
+cpm_read32	tx_isp_csi.c	- (own)	12	with tx_cpm_regs; no caller
