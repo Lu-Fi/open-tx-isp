@@ -481,6 +481,13 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `driver/t31/tx_isp_t31_awb_simd.h`: `t31_fixmul_fast` (default `t31_awb_impl` 1/2) multiplied in 64 bit; stock `fix_point_mult2_32` (tx-isp-t31.ko 0x11014) splits the operands at q and wraps the fraction product, so q = 0 (stock 4ab) and q >= 17 gave other results. Those q now take the stock formula (`t31_vendor_fixmul_u32`); q 1..16 keep the one-multiply path (provably equal there). `t31_fixdiv_fast` ran a 64-bit remainder; stock `fix_point_div_32` (0x11084) wraps a 32-bit remainder when den >= 2^31: such divisors now take the stock loop. q is `_AwbPointPos[0] & 0x1f` from the tuning bin (default 10, unchanged result).
 - `tests/t31_awb_simd_host_test.c`: the reference mode uses the stock helpers (as the driver's `tx_isp_fixpt.h`), not the 64-bit `tx_isp_math.h` ones; fixmul/fixdiv for q 0..31 and the whole detection (modes 0/1/2) also at q 0, 16, 17, 20, 31. Fails on the old header (900668 failures), 5 mutants killed. On-device `t31_awb_selftest` also tries q 0, 16, 17.
 
+## 2026-12-23: T31: four live tuning functions proven against the vendor module (openimp #539)
+
+- New hand oracle blocks in `tests/t31_binoracle/` for functions the automatic oracle could not generate; no driver change, all four are vendor-equal:
+  `p539aem` = `tisp_ae_manual_set` (SetAeAttr, vendor 0x546d4; 38 attribute words by value, 2000 cases, 10/10 mutants);
+  `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
+- Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
