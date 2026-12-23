@@ -16617,11 +16617,7 @@ int64_t ivdc_core_ops_init(uintptr_t sd, uintptr_t arg)
         t41_ivdc_started = true;	/* #1318 R2: reset left asserted, slake/remove must quiesce */
         return -EIO;
     }
-    while (regs->reset & 1U) {
-        regs->reset_lo = 0x30;
-        ((volatile struct t41_ivdc_init_regs *)ivdc->regs)->reset_hi = 0x30;
-        regs = (volatile struct t41_ivdc_init_regs *)ivdc->regs;
-    }
+    /* #1338: the bounded wait saw the reset clear; no second unbounded spin */
     isp_printf(1, t41_1139_210, direct_mode);
     ((volatile struct t41_ivdc_init_regs *)ivdc->regs)->mode = 0x41100;
     ivdc->state = 3;
