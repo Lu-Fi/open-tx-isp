@@ -127,6 +127,18 @@ static u32 hook(u32 reg)
 	return rd_rs ^ (rd_rs >> 15) ^ (rd_rs << 9);
 }
 
+/* the GSM RAM port writes go out directly (#1847): appended to the list of the running case */
+static struct t32_front_write *wr_w;
+static unsigned int *wr_n;
+static void wr_hook(u32 reg, u32 val)
+{
+	if (*wr_n < MAXW) {
+		wr_w[*wr_n].reg = reg;
+		wr_w[*wr_n].val = val;
+	}
+	(*wr_n)++;
+}
+
 /* event capture of our side */
 static unsigned int our_evn;
 static u8 our_evch;
@@ -336,7 +348,9 @@ static void case_read_ram(void)
 	ref_prepare();
 	rr = ref_call((void (*)(void))tisp_gsm_read_ram, 0, 0, 0, 0, 0);
 	our_begin();
-	t32_gsm_read_ram(&oa.ram, hook, ow, &n);
+	wr_w = ow;
+	wr_n = &n;
+	t32_gsm_read_ram(&oa.ram, hook, wr_hook);
 	verify("read_ram", 0, rr, 0, n, ow);
 }
 
@@ -354,7 +368,9 @@ static void case_hist(unsigned int c)
 	ref_prepare();
 	rr = ref_call((void (*)(void))tisp_gsm_interrupt_hist, ch, 0, 0, 0, 0);
 	our_begin();
-	r = t32_gsm_interrupt_hist(&oa.ram, (u8)ch, hook, push, ow, &n);
+	wr_w = ow;
+	wr_n = &n;
+	r = t32_gsm_interrupt_hist(&oa.ram, (u8)ch, hook, wr_hook, push, ow, &n);
 	verify("interrupt_hist", 1, rr, r, n, ow);
 }
 

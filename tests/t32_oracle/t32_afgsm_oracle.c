@@ -180,6 +180,28 @@ static void *o_kmalloc(u32 n, u32 f) { (void)f; return t32o_alloc(n); }
 static void o_vfree(void *p) { (void)p; }
 static void o_kfree(void *p) { (void)p; }
 static u32 o_rd(u32 reg) { return rd_model(reg); }
+/* the GSM RAM port writes go out directly (#1847): collected here, put before the queued ones */
+static struct t32_front_write ow_d[MAXW];
+static unsigned int ow_dn;
+static void o_wr(u32 reg, u32 val)
+{
+	if (ow_dn < MAXW) {
+		ow_d[ow_dn].reg = reg;
+		ow_d[ow_dn].val = val;
+	}
+	ow_dn++;
+}
+static unsigned int o_join(unsigned int nq)
+{
+	static struct t32_front_write q[MAXW];
+
+	if (ow_dn + nq > MAXW)
+		return MAXW + 1;
+	memcpy(q, ow, nq * sizeof(q[0]));
+	memcpy(ow, ow_d, ow_dn * sizeof(q[0]));
+	memcpy(ow + ow_dn, q, nq * sizeof(q[0]));
+	return ow_dn + nq;
+}
 static void o_sync(u32 dev, void *a, u32 n, u32 dir) { (void)dev; (void)a; (void)n; (void)dir; }
 static void o_push(u32 ch, const u32 *ev)
 {
@@ -448,7 +470,8 @@ static void one_case(const u8 *sec, u32 w, u32 h, unsigned int nframes)
 		rd_keep();
 		o_evn = 0;
 		rd_arm();
-		on = (unsigned int)t32_afg_irq(&g, st0, st3, 0, o_rd, o_gpush, ow);
+		ow_dn = 0;
+		on = o_join((unsigned int)t32_afg_irq(&g, st0, st3, 0, o_rd, o_wr, o_gpush, ow));
 		o_events();
 		rd_check("frame");
 		cmp_writes("frame", n0, on, ow);

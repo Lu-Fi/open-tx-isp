@@ -85,20 +85,25 @@ static inline u32 t32_gsm_irq_frame_done(struct t32_gsm_ram *ram, u8 ch)
 	return 1;
 }
 
-/* tisp_gsm_read_ram */
+/*
+ * tisp_gsm_read_ram (0x8dafc): the two read ports are armed (system_reg_write
+ * 0x8db3c / 0x8db48) before the 256 x 2 reads and closed after them; the four
+ * writes go out directly through wr, in this order (openimp #1847: queued,
+ * they reached the ISP only after the reads).
+ */
 static inline void t32_gsm_read_ram(struct t32_gsm_ram *ram, u32 (*rd)(u32 reg),
-				    struct t32_front_write *w, unsigned int *n)
+				    void (*wr)(u32 reg, u32 val))
 {
 	u32 i;
 
-	T32_FWR(w, *n, T32_GSM_RAM_CTL0, T32_GSM_RAM_ARM);
-	T32_FWR(w, *n, T32_GSM_RAM_CTL1, T32_GSM_RAM_ARM);
+	wr(T32_GSM_RAM_CTL0, T32_GSM_RAM_ARM);
+	wr(T32_GSM_RAM_CTL1, T32_GSM_RAM_ARM);
 	for (i = 0; i < T32_GSM_WORDS; i++) {
 		ram->ram_a[i] = rd(T32_GSM_RAM_RD0) & T32_GSM_RAM_MASK;
 		ram->ram_b[i] = rd(T32_GSM_RAM_RD1) & T32_GSM_RAM_MASK;
 	}
-	T32_FWR(w, *n, T32_GSM_RAM_CTL0, T32_GSM_RAM_DONE);
-	T32_FWR(w, *n, T32_GSM_RAM_CTL1, T32_GSM_RAM_DONE);
+	wr(T32_GSM_RAM_CTL0, T32_GSM_RAM_DONE);
+	wr(T32_GSM_RAM_CTL1, T32_GSM_RAM_DONE);
 }
 
 /* weights of one zone: c[i] = a[i] + b[i] for i in [from, to) */
@@ -164,13 +169,14 @@ static inline int t32_gsm_process(struct t32_gsm_ctx *ctx, const struct t32_gsm_
 
 /* tisp_gsm_interrupt_hist */
 static inline u32 t32_gsm_interrupt_hist(struct t32_gsm_ram *ram, u8 ch, u32 (*rd)(u32 reg),
+					 void (*wr)(u32 reg, u32 val),
 					 void (*push)(u8 ch, const struct t32_gsm_event *ev),
 					 struct t32_front_write *w, unsigned int *n)
 {
 	struct t32_gsm_event ev = { 0, 0, T32_GSM_EV_HIST };
 
 	if (rd(T32_GSM_REG_STATUS) == 1) {
-		t32_gsm_read_ram(ram, rd, w, n);
+		t32_gsm_read_ram(ram, rd, wr);
 		push(ch, &ev);
 	}
 	T32_FWR(w, *n, T32_GSM_REG_ACK, 1);

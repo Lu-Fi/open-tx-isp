@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32: GSM histogram RAM ports armed before the reads (openimp #1847)
+
+- `t32_gsm_read_ram` queued the two port arm writes (0x201 to 0x321a0 / 0x321b0) into the write list that
+  `tx_isp_t32_afgsm.c` flushes after `t32_afg_irq`, so the 512 RAM reads ran before the ports were armed. The vendor
+  `tisp_gsm_read_ram` (tx-isp-t32.ko 0x8db3c / 0x8db48) writes them first. The four port writes now go out directly
+  through a `wr` callback (`drv_wr` = `t32_hw_wr`) around the reads; the acknowledge stays queued.
+- Proof: binary oracle `t32_binoracle_gsmram` (call order of writes and reads; red 40/40 before the fix, now green, 4
+  mutants); host oracles `t32_gsm_oracle` / `t32_afgsm_oracle` follow the new callback (they SKIP on this base: the
+  reference C of PR #15 is not in next). Device proof owed (T32 GSM).
+
 ## 2026-12-23: T32: event push on a never-initialised channel returns 0 (openimp #1839)
 
 - `blk_q` (tx_isp_t32_blkirq.c) is kzalloc'd and only channel 0 runs `t32_event_init`; `t32_event_push` on channel

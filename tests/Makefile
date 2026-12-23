@@ -2015,6 +2015,13 @@ t32_binoracle_clmcsc:
 t32_binoracle_clmcsc71:
 	T33_OEM_KO="$(T32_SHIP_KO)" N=$${N:-1000} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-clmcsc71
 
+# T32 GSM histogram RAM read order (openimp #1847): tisp_gsm_read_ram / tisp_gsm_interrupt_hist vs
+# driver/t32/tx_isp_t32_gsm.h, port arm writes before the 512 reads (call order; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_gsmram
+ORACLES += t32_binoracle_gsmram
+t32_binoracle_gsmram:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-40} MUT_N=$${MUT_N:-20} ./t33_binoracle/run.sh t32-gsmram
+
 # T32 tisp_lsc_mirror_flip vs the vendor tx-isp-t32.ko (openimp #722): mesh exchange, counters, interp / write calls
 t32_binoracle_lscmf:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-100} ./t33_binoracle/run.sh t32-lscmf
