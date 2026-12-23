@@ -413,7 +413,7 @@ static int vic_enabled = 0;
 
 /* *** CRITICAL: MISSING FUNCTION - tx_isp_create_vic_device *** */
 /* Forward declarations for PIPO callbacks used before definitions */
-static int ispvic_frame_channel_qbuf(void *arg1, void *arg2);
+static int ispvic_frame_channel_qbuf(void *sd_arg, void *buffer);
 static int ispvic_frame_channel_clearbuf(void);
 static void vic_pipo_mdma_enable(struct tx_isp_vic_device *vic_dev);
 static void vic_bind_event_dispatch_table(struct tx_isp_vic_device *vic_dev);
@@ -2870,14 +2870,14 @@ int tx_isp_vic_remove(struct platform_device *pdev)
  * This is called ONLY through the pipo raw_pipe[0] mechanism, NOT from
  * the QBUF ioctl path. The QBUF ioctl writes MSCA registers only.
  */
-static int ispvic_frame_channel_qbuf(void *arg1, void *arg2)
+static int ispvic_frame_channel_qbuf(void *sd_arg, void *buffer)
 {
 	struct tx_isp_vic_device *vic_dev = NULL;
-	struct tx_isp_subdev *sd = (struct tx_isp_subdev *)arg1;
-	struct vic_buffer_entry *incoming = (struct vic_buffer_entry *)arg2;
+	struct tx_isp_subdev *sd = (struct tx_isp_subdev *)sd_arg;
+	struct vic_buffer_entry *incoming = (struct vic_buffer_entry *)buffer;
 	struct vic_buffer_entry *queued_buffer;
 	struct vic_buffer_entry *bank_buffer;
-	int32_t var_18 = 0;
+	int32_t irq_flags = 0;
 	void __iomem *vic_base;
 
 	if (sd != NULL && (unsigned long)sd < 0xfffff001)
@@ -2888,7 +2888,7 @@ static int ispvic_frame_channel_qbuf(void *arg1, void *arg2)
 
 	vic_base = vic_raw_regs_get(vic_dev);
 
-	__private_spin_lock_irqsave(&vic_dev->buffer_mgmt_lock, &var_18);
+	__private_spin_lock_irqsave(&vic_dev->buffer_mgmt_lock, &irq_flags);
 
 	/* OEM: add incoming to queue_head */
 	if (incoming)
@@ -2897,13 +2897,13 @@ static int ispvic_frame_channel_qbuf(void *arg1, void *arg2)
 	/* OEM: check free_head first, then queue_head */
 	if (list_empty(&vic_dev->free_head)) {
 		pr_debug("bank no free\n");
-		private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, var_18);
+		private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, irq_flags);
 		return 0;
 	}
 
 	if (list_empty(&vic_dev->queue_head)) {
 		pr_debug("qbuffer null\n");
-		private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, var_18);
+		private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, irq_flags);
 		return 0;
 	}
 
@@ -2928,7 +2928,7 @@ static int ispvic_frame_channel_qbuf(void *arg1, void *arg2)
 	list_add_tail(&bank_buffer->list, &vic_dev->done_head);
 	vic_dev->active_buffer_count += 1;
 
-	private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, var_18);
+	private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, irq_flags);
 
 	kfree(queued_buffer);
 	return 0;

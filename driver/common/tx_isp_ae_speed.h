@@ -201,23 +201,23 @@ static inline uint64_t tx_isp_ae_speed_rise_cap(int mode, uint64_t one)
 typedef uint64_t (*tx_isp_ae_speed_tune_fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static inline uint64_t tx_isp_ae_speed_tune_split(tx_isp_ae_speed_tune_fn tune, const struct tx_isp_ae_speed_state *s,
-						  int mode, int word, uint32_t a0, uint32_t a1, uint32_t a2,
-						  uint32_t a3, uint32_t csp)
+						  int mode, int word, uint32_t ratios, uint32_t step_dn,
+						  uint32_t step_up, uint32_t boost, uint32_t csp)
 {
-	uint32_t up = tx_isp_ae_speed_up_boost(s, mode, word, a3);
-	uint32_t *dn_p = TX_ISP_AE_SPEED_PTR(a1), *up_p = TX_ISP_AE_SPEED_PTR(a2), dn0, up0, dn1;
+	uint32_t up = tx_isp_ae_speed_up_boost(s, mode, word, boost);
+	uint32_t *dn_p = TX_ISP_AE_SPEED_PTR(step_dn), *up_p = TX_ISP_AE_SPEED_PTR(step_up), dn0, up0, dn1;
 	uint64_t r;
 
-	if (up == a3)
-		return tune(a0, a1, a2, a3, csp);
+	if (up == boost)
+		return tune(ratios, step_dn, step_up, boost, csp);
 	dn0 = *dn_p;
 	up0 = *up_p;
-	r = tune(a0, a1, a2, a3, csp);		/* fall step: set boost */
+	r = tune(ratios, step_dn, step_up, boost, csp);		/* fall step: set boost */
 	dn1 = *dn_p;
 	*up_p = up0;
 	if ((int32_t)up > 0) {			/* rise step: bin boost (stock skips the call for boost <= 0) */
 		*dn_p = dn0;
-		r = tune(a0, a1, a2, up, csp);
+		r = tune(ratios, step_dn, step_up, up, csp);
 		*dn_p = dn1;
 	}
 	return r;

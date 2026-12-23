@@ -38,6 +38,10 @@ MODULE_PARM_DESC(csi_dump_enable, "No effect (CSI dump removed)");
 #define CSI_RAW_STATE_OFFSET       0x128
 #define CSI_RAW_MEM_RES_OFFSET     0x138
 #define CSI_RAW_WRAPPER_OFFSET     0x13c
+/* CSI-2 host ("basic") registers the interrupt handler reads */
+#define CSI_HOST_PHY_STATE        0x14
+#define CSI_HOST_ERR1             0x20
+#define CSI_HOST_ERR2             0x24
 
 
 
@@ -254,9 +258,9 @@ static irqreturn_t tx_isp_csi_irq_handler(int irq, void *dev_id)
     spin_lock_irqsave(&csi_dev->lock, flags);
 
     /* Read interrupt status registers */
-    err1 = readl(csi_base + 0x20);  /* ERR1 register */
-    err2 = readl(csi_base + 0x24);  /* ERR2 register */
-    phy_state = readl(csi_base + 0x14);  /* PHY_STATE register */
+    err1 = readl(csi_base + CSI_HOST_ERR1);  /* ERR1 register */
+    err2 = readl(csi_base + CSI_HOST_ERR2);  /* ERR2 register */
+    phy_state = readl(csi_base + CSI_HOST_PHY_STATE);  /* PHY_STATE register */
 
     /* CRITICAL: Log all CSI register states for analysis */
     pr_info("*** CSI INTERRUPT STATUS: err1=0x%08x, err2=0x%08x, phy_state=0x%08x ***\n",
@@ -286,7 +290,7 @@ static irqreturn_t tx_isp_csi_irq_handler(int irq, void *dev_id)
             }
 
             /* Clear errors by writing back the status */
-            writel(err1, csi_base + 0x20);
+            writel(err1, csi_base + CSI_HOST_ERR1);
             wmb();
         }
 
@@ -302,7 +306,7 @@ static irqreturn_t tx_isp_csi_irq_handler(int irq, void *dev_id)
             }
 
             /* Clear errors by writing back the status */
-            writel(err2, csi_base + 0x24);
+            writel(err2, csi_base + CSI_HOST_ERR2);
             wmb();
         }
 

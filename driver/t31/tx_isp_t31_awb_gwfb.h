@@ -118,7 +118,7 @@ static inline int t31_awb_gwfb_apply(unsigned int enable, const struct t31_awb_g
 				     unsigned int rgbg_out[2], unsigned int *ct_out, struct t31_awb_gwfb_stat *st,
 				     struct t31_awb_gwfb_ws *ws)
 {
-	unsigned int *red, *blue, *sp, out[2], failed = 1, i, s = 0, ct;
+	unsigned int *red, *blue, *wgt, out[2], failed = 1, i, s = 0, ct;
 	unsigned long long bound = 0;
 	struct tx_isp_awb_gw_cfg c;
 
@@ -140,15 +140,15 @@ static inline int t31_awb_gwfb_apply(unsigned int enable, const struct t31_awb_g
 		return -1;
 	red = ws->red;
 	blue = ws->blue;
-	sp = ws->sp;
+	wgt = ws->sp;
 	for (i = 0; i < T31_AWB_GWFB_ZONES; i++) {
 		unsigned int v = in->rgbg[i] > in->rgbg[T31_AWB_GWFB_ZONES + i] ?
 				 in->rgbg[i] : in->rgbg[T31_AWB_GWFB_ZONES + i];
 
-		sp[i] = in->pix_cnt[i] ? in->wght[i] : 0;
-		if (sp[i] > 0xffffU)
+		wgt[i] = in->pix_cnt[i] ? in->wght[i] : 0;
+		if (wgt[i] > 0xffffU)
 			return -1;
-		bound += (unsigned long long)v * sp[i] * 256U;
+		bound += (unsigned long long)v * wgt[i] * 256U;
 	}
 	while (s < in->q - 1 && (bound >> s) >= 0x80000000ULL)
 		s++;
@@ -168,7 +168,7 @@ static inline int t31_awb_gwfb_apply(unsigned int enable, const struct t31_awb_g
 	c.win_b[1] = in->bg_pos[14];
 	c.refine = in->refine;
 	c.lut = in->lut;
-	i = tx_isp_awb_gw_mean(&c, red, blue, sp, ws->scratch, out, &failed);
+	i = tx_isp_awb_gw_mean(&c, red, blue, wgt, ws->scratch, out, &failed);
 	if ((int)i < 0)
 		return -1;
 	if (s && st)

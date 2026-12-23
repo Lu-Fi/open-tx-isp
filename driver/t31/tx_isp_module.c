@@ -3399,7 +3399,7 @@ static int csi_device_probe(struct tx_isp_dev *isp_dev)
         ret = -ENOMEM;
         goto err_free_dev;
     }
-    *((struct tx_isp_sensor_attribute **)((char *)csi_dev + 0x110)) = csi_attr_cache;
+    csi_dev->raw_sensor_attr = csi_attr_cache;
     pr_info("*** CSI +0x110 ATTR CACHE INITIALIZED: %p (%zu bytes) ***\n",
             csi_attr_cache, sizeof(*csi_attr_cache));
 
@@ -3412,8 +3412,8 @@ static int csi_device_probe(struct tx_isp_dev *isp_dev)
      * +0xb8 (basic regs), +0x138 (mem_res), and +0x13c (wrapper regs).
      */
     csi_dev->csi_regs = NULL;
-    *((void **)((char *)csi_dev + 0x13c)) = NULL;
-    *((struct resource **)((char *)csi_dev + 0x138)) = NULL;
+    csi_dev->raw_wrapper_regs = NULL;
+    csi_dev->raw_mem_res = NULL;
     pr_info("*** CSI BASIC/WRAPPER MAPPINGS DEFERRED TO tx_isp_csi_probe (raw138/raw13c cleared) ***\n");
 
     /* Binary Ninja: private_raw_mutex_init($v0 + 0x12c) */
@@ -3421,7 +3421,7 @@ static int csi_device_probe(struct tx_isp_dev *isp_dev)
     spin_lock_init(&csi_dev->lock);
 
     /* Binary Ninja: *($v0 + 0x128) = 1 (initial state) */
-    *(u32 *)((char *)csi_dev + 0x128) = 1;
+    csi_dev->raw_state = 1;
     csi_dev->state = 1;
 
     /* Binary Ninja: dump_csd = $v0 (global CSI device pointer) */
@@ -3431,8 +3431,8 @@ static int csi_device_probe(struct tx_isp_dev *isp_dev)
     pr_info("  Size: 0x148 bytes\n");
     pr_info("  Basic regs (+0xb8): %p [deferred]\n", csi_dev->csi_regs);
     pr_info("  CSI slot (+0x13c): %p [deferred]\n",
-            *((void **)((char *)csi_dev + 0x13c)));
-    pr_info("  State (+0x128): %u\n", *(u32 *)((char *)csi_dev + 0x128));
+            csi_dev->raw_wrapper_regs);
+    pr_info("  State (+0x128): %u\n", csi_dev->raw_state);
 
     /* *** CRITICAL FIX: LINK CSI DEVICE TO ISP DEVICE *** */
     pr_info("*** CRITICAL: LINKING CSI DEVICE TO ISP DEVICE ***\n");

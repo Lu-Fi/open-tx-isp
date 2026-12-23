@@ -6677,31 +6677,31 @@ int tiziano_ae_set_hardware_param(int ae_index, uint32_t *param, int shortcut)
      *
      * reg0: param[3]<<28 | param[2]<<16 | param[0] | param[1]<<12
      * reg1: param[7]<<24 | param[6]<<16 | param[4] | param[5]<<8
-     * reg2: param[0xb]<<24 | param[0xa]<<16 | param[8] | param[9]<<8
-     * reg3: param[0xf]<<24 | param[0xe]<<16 | param[0xc] | param[0xd]<<8
-     * reg4: param[0x12]<<16 | param[0x11]<<8 | param[0x10]
-     * reg5: param[0x16]<<24 | param[0x15]<<16 | param[0x13] | param[0x14]<<8
-     * reg6: param[0x1a]<<24 | param[0x19]<<16 | param[0x17] | param[0x18]<<8
-     * reg7: param[0x1e]<<24 | param[0x1d]<<16 | param[0x1b] | param[0x1c]<<8
-     * reg8: param[0x21]<<16 | param[0x20]<<8 | param[0x1f]
-     * reg9: special computation from param[0x22]-param[0x25]
+     * reg2: param[11]<<24 | param[10]<<16 | param[8] | param[9]<<8
+     * reg3: param[15]<<24 | param[14]<<16 | param[12] | param[13]<<8
+     * reg4: param[18]<<16 | param[17]<<8 | param[16]
+     * reg5: param[22]<<24 | param[21]<<16 | param[19] | param[20]<<8
+     * reg6: param[26]<<24 | param[25]<<16 | param[23] | param[24]<<8
+     * reg7: param[30]<<24 | param[29]<<16 | param[27] | param[28]<<8
+     * reg8: param[33]<<16 | param[32]<<8 | param[31]
+     * reg9: special computation from param[34]-param[37]
      */
     reg0 = param[3] << 28 | param[2] << 16 | param[0] | param[1] << 12;
     reg1 = param[7] << 24 | param[6] << 16 | param[4] | param[5] << 8;
-    reg2 = param[0xb] << 24 | param[0xa] << 16 | param[8] | param[9] << 8;
-    reg3 = param[0xf] << 24 | param[0xe] << 16 | param[0xc] | param[0xd] << 8;
-    reg4 = param[0x12] << 16 | param[0x11] << 8 | param[0x10];
-    reg5 = param[0x16] << 24 | param[0x15] << 16 | param[0x13] | param[0x14] << 8;
-    reg6 = param[0x1a] << 24 | param[0x19] << 16 | param[0x17] | param[0x18] << 8;
-    reg7 = param[0x1e] << 24 | param[0x1d] << 16 | param[0x1b] | param[0x1c] << 8;
-    reg8 = param[0x21] << 16 | param[0x20] << 8 | param[0x1f];
+    reg2 = param[11] << 24 | param[10] << 16 | param[8] | param[9] << 8;
+    reg3 = param[15] << 24 | param[14] << 16 | param[12] | param[13] << 8;
+    reg4 = param[18] << 16 | param[17] << 8 | param[16];
+    reg5 = param[22] << 24 | param[21] << 16 | param[19] | param[20] << 8;
+    reg6 = param[26] << 24 | param[25] << 16 | param[23] | param[24] << 8;
+    reg7 = param[30] << 24 | param[29] << 16 | param[27] | param[28] << 8;
+    reg8 = param[33] << 16 | param[32] << 8 | param[31];
 
     /* Commit word (word 9) — special packing with threshold logic.
      * Sub-0xff thresholds are scaled by 2/3 before they are packed.
      *
-     *   threshold = param[0x23]
-     *   upper_cfg = param[0x25]<<20 | param[0x24]<<16  (upper config bits)
-     *   lower_cfg = param[0x22]                        (lower config bits)
+     *   threshold = param[35]
+     *   upper_cfg = param[37]<<20 | param[36]<<16  (upper config bits)
+     *   lower_cfg = param[34]                        (lower config bits)
      *
      * if (threshold < 0xff):
      *     upper_cfg |= lower_cfg        (merge lower bits into upper word)
@@ -6711,9 +6711,9 @@ int tiziano_ae_set_hardware_param(int ae_index, uint32_t *param, int shortcut)
      *
      * reg9 = scaled_threshold | upper_cfg
      */
-    threshold = param[0x23];
-    upper_cfg = param[0x25] << 20 | param[0x24] << 16;
-    lower_cfg = param[0x22];
+    threshold = param[35];
+    upper_cfg = param[37] << 20 | param[36] << 16;
+    lower_cfg = param[34];
 
     if (threshold < 0xff) {
         upper_cfg |= lower_cfg;
@@ -13748,33 +13748,33 @@ void tiziano_awb_params_refresh(void)
         return;
     }
     t31_awb_gwfb_invalidate(&t31_awb_gwfb_ws);	/* #1133 M5: new bank, no stale hold point */
-    memcpy(_awb_parameter,          p + 0x1010, 0xb4);
-    memcpy(&_pixel_cnt_th,          p + 0x10C4, 4);
-    memcpy(_awb_lowlight_rg_th,     p + 0x10C8, 8);
-    memcpy(_AwbPointPos,            p + 0x10D0, 8);
-    memcpy(_awb_cof,                p + 0x10D8, 8);
-    memcpy(_awb_mode,               p + 0x10F8, 0xc);
-    memcpy(_wb_static,              p + 0x110C, 8);
-    memcpy(_light_src,              p + 0x1114, 0x50);
-    memcpy(&_light_src_num,         p + 0x1164, 4);
-    memcpy(_rg_pos,                 p + 0x1168, 0x3c);
-    memcpy(_bg_pos,                 p + 0x11A4, 0x3c);
-    memcpy(_awb_ct_th_ot_luxhigh,   p + 0x11E0, 0x10);
-    memcpy(_awb_ct_th_ot_luxlow,    p + 0x11F0, 0x10);
-    memcpy(_awb_ct_th_in,           p + 0x1200, 0x10);
-    memcpy(_awb_ct_para_ot,         p + 0x1210, 8);
-    memcpy(_awb_ct_para_in,         p + 0x1218, 8);
-    memcpy(_awb_dis_tw,             p + 0x1220, 0xc);
-    memcpy(_rgbg_weight,            p + 0x122C, 0x384);
-    memcpy(_color_temp_mesh,        p + 0x15B0, 0x384);
-    memcpy(_awb_wght,               p + 0x1934, 0x384);
-    memcpy(_rgbg_weight_ot,         p + 0x1CB8, 0x384);
-    memcpy(_ls_w_lut,               p + 0x203C, 0x808);
+    memcpy(_awb_parameter,          p + 0x1010, sizeof(_awb_parameter));
+    memcpy(&_pixel_cnt_th,          p + 0x10C4, sizeof(_pixel_cnt_th));
+    memcpy(_awb_lowlight_rg_th,     p + 0x10C8, sizeof(_awb_lowlight_rg_th));
+    memcpy(_AwbPointPos,            p + 0x10D0, sizeof(_AwbPointPos));
+    memcpy(_awb_cof,                p + 0x10D8, sizeof(_awb_cof));
+    memcpy(_awb_mode,               p + 0x10F8, sizeof(_awb_mode));
+    memcpy(_wb_static,              p + 0x110C, sizeof(_wb_static));
+    memcpy(_light_src,              p + 0x1114, sizeof(_light_src));
+    memcpy(&_light_src_num,         p + 0x1164, sizeof(_light_src_num));
+    memcpy(_rg_pos,                 p + 0x1168, sizeof(_rg_pos));
+    memcpy(_bg_pos,                 p + 0x11A4, sizeof(_bg_pos));
+    memcpy(_awb_ct_th_ot_luxhigh,   p + 0x11E0, sizeof(_awb_ct_th_ot_luxhigh));
+    memcpy(_awb_ct_th_ot_luxlow,    p + 0x11F0, sizeof(_awb_ct_th_ot_luxlow));
+    memcpy(_awb_ct_th_in,           p + 0x1200, sizeof(_awb_ct_th_in));
+    memcpy(_awb_ct_para_ot,         p + 0x1210, sizeof(_awb_ct_para_ot));
+    memcpy(_awb_ct_para_in,         p + 0x1218, sizeof(_awb_ct_para_in));
+    memcpy(_awb_dis_tw,             p + 0x1220, sizeof(_awb_dis_tw));
+    memcpy(_rgbg_weight,            p + 0x122C, sizeof(_rgbg_weight));
+    memcpy(_color_temp_mesh,        p + 0x15B0, sizeof(_color_temp_mesh));
+    memcpy(_awb_wght,               p + 0x1934, sizeof(_awb_wght));
+    memcpy(_rgbg_weight_ot,         p + 0x1CB8, sizeof(_rgbg_weight_ot));
+    memcpy(_ls_w_lut,               p + 0x203C, sizeof(_ls_w_lut));
 
     if (awb_dn_refresh_flag == 0) {
-        memcpy(_awb_mf_para, p + 0x10E0, 0x18);
-        memcpy(&_awb_ct,     p + 0x1104, 4);
-        memcpy(&_awb_ct_last, p + 0x1108, 4);
+        memcpy(_awb_mf_para, p + 0x10E0, sizeof(_awb_mf_para));
+        memcpy(&_awb_ct,     p + 0x1104, sizeof(_awb_ct));
+        memcpy(&_awb_ct_last, p + 0x1108, sizeof(_awb_ct_last));
     }
     awb_dn_refresh_flag = 0;
     tiziano_awb_refresh_hw_shadow_from_params("params_refresh");

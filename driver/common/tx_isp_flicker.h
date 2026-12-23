@@ -86,7 +86,7 @@ static inline void tx_isp_flk_decide(struct tx_isp_flicker *f, const uint32_t *q
 	uint32_t *P = f->info;
 	int32_t n = (int32_t)q[2], tq = (int32_t)q[1], n2 = (int32_t)q[3], ntq = (int32_t)(0U - (uint32_t)tq);
 	int32_t v[15], mx, mn, thr, d, half = n / 2;
-	uint32_t val[15], idx[15], sum, a3, c, i, j, k, flag;
+	uint32_t val[15], idx[15], sum, steady, c, i, j, k, flag;
 
 	for (k = 0; k < 9; k++) {
 		for (j = 0; j < 15; j++) {
@@ -122,16 +122,16 @@ static inline void tx_isp_flk_decide(struct tx_isp_flicker *f, const uint32_t *q
 	}
 	thr = (int32_t)((uint32_t)((int32_t)(sum - (uint32_t)mn - (uint32_t)mx) / 256) + 6) / 13;
 	/* history entries within tol of their neighbour, and ev[0] of the new figure */
-	a3 = 0;
+	steady = 0;
 	for (c = 0; (int32_t)c < n2 - 2; c = (c + 1) & 0xff) {
 		d = (int32_t)(ev[c + 1] - ev[c]);
 		if (!(tq < d) && !(d < ntq))
-			a3++;
+			steady++;
 	}
 	d = (int32_t)(ev[0] - (uint32_t)thr);
 	if (!(tq < d) && !(d < ntq))
-		a3++;
-	if ((uint32_t)(n2 - 1) != a3) {
+		steady++;
+	if ((uint32_t)(n2 - 1) != steady) {
 		for (c = (uint32_t)(n2 - 2) & 0xff; c; c--)
 			ev[c] = ev[c - 1];
 		ev[0] = (uint32_t)thr;
