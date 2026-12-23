@@ -409,6 +409,16 @@ static void t40_bcsh_ev_transit(uint32_t ch)
 	}
 }
 
+/* EV register block, offsets from 0x11000 (second channel 0x11100) */
+#define BR_CLIP_LO     0x00U	/* 3 words: clip tables 0..2, entries [0] << 16 | [1] */
+#define BR_CLIP_HI     0x0cU	/* 3 words: entries [2] << 16 | [3] */
+#define BR_OFFSET      0x18U	/* 3 words: offset B << 16 | offset A */
+#define BR_TRI         0x3cU	/* 3 pairs: slope << 16 | range[0], then range[2] << 16 | range[1] */
+#define BR_Y_SLOPE     0x54U	/* 2 words: contrast curve slopes */
+#define BR_CURVE       0x5cU	/* 2 words: curve[1..4] */
+#define BR_GAIN_RANGE  0x64U	/* 2 words: gain slopes and range */
+#define BR_GAIN        0x6cU	/* 2 words: the four gains */
+
 /* tisp_bcsh_ev_set_parameter: offsets, clips, curve and gains -> 0x11000.. */
 static int t40_bcsh_ev_write(uint32_t ch)
 {
@@ -421,28 +431,28 @@ static int t40_bcsh_ev_write(uint32_t ch)
 	uint32_t base = ch ? 0x11100U : 0x11000U;
 	unsigned int j;
 
-	system_reg_write(base + 0x00, (uint32_t)c0[0] << 16 | c0[1]);
-	system_reg_write(base + 0x04, (uint32_t)c1[0] << 16 | c1[1]);
-	system_reg_write(base + 0x08, (uint32_t)c2[0] << 16 | c2[1]);
-	system_reg_write(base + 0x0c, (uint32_t)c0[2] << 16 | c0[3]);
-	system_reg_write(base + 0x10, (uint32_t)c1[2] << 16 | c1[3]);
-	system_reg_write(base + 0x14, (uint32_t)c2[2] << 16 | c2[3]);
+	system_reg_write(base + BR_CLIP_LO + 0, (uint32_t)c0[0] << 16 | c0[1]);
+	system_reg_write(base + BR_CLIP_LO + 4, (uint32_t)c1[0] << 16 | c1[1]);
+	system_reg_write(base + BR_CLIP_LO + 8, (uint32_t)c2[0] << 16 | c2[1]);
+	system_reg_write(base + BR_CLIP_HI + 0, (uint32_t)c0[2] << 16 | c0[3]);
+	system_reg_write(base + BR_CLIP_HI + 4, (uint32_t)c1[2] << 16 | c1[3]);
+	system_reg_write(base + BR_CLIP_HI + 8, (uint32_t)c2[2] << 16 | c2[3]);
 	for (j = 0; j < 3; j++)
-		system_reg_write(base + 0x18 + 4 * j, ob[j] << 16 | oa[j]);
+		system_reg_write(base + BR_OFFSET + 4 * j, ob[j] << 16 | oa[j]);
 	for (j = 0; j < 3; j++) {
 		const uint16_t *t = t40_bcsh_h16(tri[j]);
 
-		system_reg_write(base + 0x3c + 8 * j, slope[j] << 16 | t[0]);
-		system_reg_write(base + 0x40 + 8 * j, (uint32_t)t[2] << 16 | t[1]);
+		system_reg_write(base + BR_TRI + 8 * j, slope[j] << 16 | t[0]);
+		system_reg_write(base + BR_TRI + 4 + 8 * j, (uint32_t)t[2] << 16 | t[1]);
 	}
-	system_reg_write(base + 0x54, *t40_bcsh_in32(BI_Y_SLOPE0) << 16 | curve[0]);
-	system_reg_write(base + 0x58, *t40_bcsh_in32(BI_Y_SLOPE2) << 16 | *t40_bcsh_in32(BI_Y_SLOPE1));
-	system_reg_write(base + 0x5c, curve[2] << 16 | curve[1]);
-	system_reg_write(base + 0x60, curve[4] << 16 | curve[3]);
-	system_reg_write(base + 0x64, gs[1] << 16 | gs[0] << 3 | rng[0]);
-	system_reg_write(base + 0x68, rng[2] << 16 | rng[1]);
-	system_reg_write(base + 0x6c, g[0] << 16 | g[1]);
-	return system_reg_write(base + 0x70, g[2] << 16 | g[3]);
+	system_reg_write(base + BR_Y_SLOPE, *t40_bcsh_in32(BI_Y_SLOPE0) << 16 | curve[0]);
+	system_reg_write(base + BR_Y_SLOPE + 4, *t40_bcsh_in32(BI_Y_SLOPE2) << 16 | *t40_bcsh_in32(BI_Y_SLOPE1));
+	system_reg_write(base + BR_CURVE, curve[2] << 16 | curve[1]);
+	system_reg_write(base + BR_CURVE + 4, curve[4] << 16 | curve[3]);
+	system_reg_write(base + BR_GAIN_RANGE, gs[1] << 16 | gs[0] << 3 | rng[0]);
+	system_reg_write(base + BR_GAIN_RANGE + 4, rng[2] << 16 | rng[1]);
+	system_reg_write(base + BR_GAIN, g[0] << 16 | g[1]);
+	return system_reg_write(base + BR_GAIN + 4, g[2] << 16 | g[3]);
 }
 
 /* tisp_bcsh_ev_update (returns the last register write like the OEM tail call) */
