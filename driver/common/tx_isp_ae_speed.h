@@ -189,7 +189,8 @@ static inline uint64_t tx_isp_ae_speed_rise_cap(int mode, uint64_t one)
 
 /*
  * Sets 1 / 2 / 4 on the lifted stock law (T21 / T23, openimp #1157): the same two rules as T31 at the two stock call
- * sites.  tune = the lifted tisp_ae_tune(ratios, &step_dn, &step_up, boost) (csp + 16 = Q, csp + 20 = one); it adds
+ * sites.  tune = the lifted tisp_ae_tune(ratios, &step_dn, &step_up, boost); stack_args is the address of the stock
+ * caller's argument block and is only passed on (stack_args + 16 = Q, stack_args + 20 = one).  tune adds
  * boost x ratio^2 / 128 to both steps.  When the rise boost equals the live word (sets 0 / 3, or a bin boost <= 2 under
  * set 1 / 4) it is called once with the stock arguments.  Else the fall step takes the live boost and the rise step
  * min(bin boost, 2) (tx_isp_ae_speed_up_boost): two calls, each keeps one result.
@@ -202,22 +203,22 @@ typedef uint64_t (*tx_isp_ae_speed_tune_fn)(uint32_t, uint32_t, uint32_t, uint32
 
 static inline uint64_t tx_isp_ae_speed_tune_split(tx_isp_ae_speed_tune_fn tune, const struct tx_isp_ae_speed_state *s,
 						  int mode, int word, uint32_t ratios, uint32_t step_dn,
-						  uint32_t step_up, uint32_t boost, uint32_t csp)
+						  uint32_t step_up, uint32_t boost, uint32_t stack_args)
 {
 	uint32_t up = tx_isp_ae_speed_up_boost(s, mode, word, boost);
 	uint32_t *dn_p = TX_ISP_AE_SPEED_PTR(step_dn), *up_p = TX_ISP_AE_SPEED_PTR(step_up), dn0, up0, dn1;
 	uint64_t r;
 
 	if (up == boost)
-		return tune(ratios, step_dn, step_up, boost, csp);
+		return tune(ratios, step_dn, step_up, boost, stack_args);
 	dn0 = *dn_p;
 	up0 = *up_p;
-	r = tune(ratios, step_dn, step_up, boost, csp);		/* fall step: set boost */
+	r = tune(ratios, step_dn, step_up, boost, stack_args);	/* fall step: set boost */
 	dn1 = *dn_p;
 	*up_p = up0;
 	if ((int32_t)up > 0) {			/* rise step: bin boost (stock skips the call for boost <= 0) */
 		*dn_p = dn0;
-		r = tune(ratios, step_dn, step_up, up, csp);
+		r = tune(ratios, step_dn, step_up, up, stack_args);
 		*dn_p = dn1;
 	}
 	return r;
