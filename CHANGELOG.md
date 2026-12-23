@@ -362,6 +362,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   module); private_gpio_free runs with valid pins only (ours skips an invalid pin,
   openimp #1500). Make target `t32_binoracle_privk`.
 
+## 2026-12-23: T33: MDNS init list model stores through the live register writer (openimp #539)
+
+- `t33_mdns_store` (`driver/t32/tx_isp_t33_mdns.h`, 442 machine-lifted lines, used by the host list model `t33_mdns_init` only, not
+  by the kernel module) was a second copy of the register fields that `t33_swm_regs1` / `t33_swm_regs2` (`tx_isp_t33_swmdns.h`, the
+  oracle-proven writer of the gain refresh and the section switch) pack. It now calls that writer in CfgMode (no WDR, UV limit slot on)
+  and keeps the init's own compression bit (slot 5 bit 28). No behaviour change: 2000 random block states give the same 387 list
+  slots as the old code, mutants differ; `tx_isp_t33_rcfg_test` PASS; kernel objects unchanged.
+
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
 - The 12 queued t32t33 ranges conflicted with each other in `tools/ko_emu/t3x_alias.tsv` (generated) and in two parallel
