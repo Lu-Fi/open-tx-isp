@@ -362,6 +362,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   module); private_gpio_free runs with valid pins only (ours skips an invalid pin,
   openimp #1500). Make target `t32_binoracle_privk`.
 
+## 2026-12-23: T33 de-lift: RDNS register program table, LCE histogram spread without gotos, AWB init / AF names (openimp #539)
+
+- `t33_rdns_store`: the 35 list slots are the field table `t33_rdns_prog` (`driver/t32/tx_isp_t33_rdnsprog.h`, form of the DMSC / YSP
+  programs). Oracle-proven, not bit-exact: `t33_binoracle` i9H vs the vendor module PASS, 6 new table mutants die.
+- `t33_lcepf_hist_method`: if / else instead of four gotos. Oracle-proven, not bit-exact: `t33_lcepf_host.sh` 300 leaf cases, 0 mismatches,
+  22 mutations detected.
+- `t33_awb_init_ctx`, `t33_af_alogrithm`: names for locals and offsets only, objects identical.
+
 ## 2026-12-23: T33: MDNS init list model stores through the live register writer (openimp #539)
 
 - `t33_mdns_store` (`driver/t32/tx_isp_t33_mdns.h`, 442 machine-lifted lines, used by the host list model `t33_mdns_init` only, not

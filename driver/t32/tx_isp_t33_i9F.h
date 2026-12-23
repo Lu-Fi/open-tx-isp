@@ -95,6 +95,10 @@ enum {
 	T33_I9_AWB_CTX_DROPS = 20,	/* tag mismatch counter */
 	T33_I9_AWB_CTD_BYTES = 192,	/* ct_detect table */
 	T33_I9_AWB_AUX_BYTES = 154,	/* hardware parameter block (0x9a) */
+	T33_I9_AWB_AUX_Y_START = 12,	/* its u16 zone grid start y / x */
+	T33_I9_AWB_AUX_X_START = 24,
+	T33_I9_AWB_AUX_X_COUNT = 117,	/* its zone count bytes x / y */
+	T33_I9_AWB_AUX_Y_COUNT = 140,
 	T33_I9_AWB_ST_BYTES = 0x1345c,
 	T33_I9_AWB_MODE_BYTES = 28,
 	T33_I9_AWB_HW_BYTES = 4292,
@@ -145,9 +149,9 @@ static inline int t33_awb_init_ctx(u32 ch_arg, const u8 *sz, u8 **awb_info, u8 *
 				   const struct t33_i9_ops *o)
 {
 	u32 ch = ch_arg & 0xff, w = t33_i9_le16(sz + T33_I9_AWB_SZ_WIDTH), h = t33_i9_le16(sz + T33_I9_AWB_SZ_HEIGHT);
-	u32 x_start, y_start, a2, a3, t4, y_zone, k;
+	u32 x_start, y_start, y_count, x_count, x_zone, y_zone, k;
 	int x_span, y_span;
-	u8 *ctx, *st, *par, *mode, *buf;
+	u8 *ctx, *st, *par, *aux, *buf;
 
 	o->hook(T33_I9_RCFG, ch, 29, 0, 0);
 	o->hook(T33_I9_RCFG, ch, 7, 0, 0);
@@ -160,15 +164,15 @@ static inline int t33_awb_init_ctx(u32 ch_arg, const u8 *sz, u8 **awb_info, u8 *
 	buf = o->kmalloc(T33_I9_AWB_CTD_BYTES, 208);
 	ct_detect[ch] = buf;
 	o->fill(buf, 0, T33_I9_AWB_CTD_BYTES);
-	mode = o->kmalloc(T33_I9_AWB_AUX_BYTES, 208);
-	t33_i9_put32(ctx + T33_I9_AWB_CTX_AUX, T33_I9_ADDR(mode));
-	if (!mode)
+	aux = o->kmalloc(T33_I9_AWB_AUX_BYTES, 208);
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_AUX, T33_I9_ADDR(aux));
+	if (!aux)
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
 	t33_i9_put32(ctx + T33_I9_AWB_CTX_DROPS, 0);
 	st = o->kmalloc(T33_I9_AWB_ST_BYTES, 208);
 	t33_i9_put32(ctx + T33_I9_AWB_CTX_ST, T33_I9_ADDR(st));
 	o->fill(st, 0, T33_I9_AWB_ST_BYTES);
-	if (!mode)
+	if (!aux)	/* sic: the parameter block again, not the run state (kept as lifted) */
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
 	st[T33_I9_AWB_MODE] = 0;
 	t33_i9_put16(st + T33_I9_AWB_SENSOR_W, w);
@@ -183,7 +187,7 @@ static inline int t33_awb_init_ctx(u32 ch_arg, const u8 *sz, u8 **awb_info, u8 *
 	st[T33_I9_AWB_SEL_PARA] = 0;
 	st[T33_I9_AWB_SEL_PARA + 1] = 1;
 	o->copy(st + T33_I9_AWB_GW_TAB, lut, T33_I9_AWB_GW_TAB_BYTES);
-	t33_i9_put32(st + 29792, 1024);
+	t33_i9_put32(st + T33_I9_AWB_OFF_R, 1024);
 	t33_i9_put32(st + T33_I9_AWB_OFF_B, 1024);
 	for (k = 0; k < T33_I9_AWB_RING_N; k++) {
 		t33_i9_put32(st + T33_I9_AWB_RING_R + 4 * k, 1024);
@@ -213,41 +217,41 @@ static inline int t33_awb_init_ctx(u32 ch_arg, const u8 *sz, u8 **awb_info, u8 *
 	/* zone sizes: raise the zone divisors until a zone is below 127 */
 	x_start = t33_i9_le16(par + T33_I9_AWB_X_START);
 	y_start = t33_i9_le16(par + T33_I9_AWB_Y_START);
-	a2 = t33_i9_le16(par + T33_I9_AWB_Y_COUNT);
-	a3 = t33_i9_le16(par + T33_I9_AWB_X_COUNT);
+	y_count = t33_i9_le16(par + T33_I9_AWB_Y_COUNT);
+	x_count = t33_i9_le16(par + T33_I9_AWB_X_COUNT);
 	x_span = (int)(t33_i9_le16(st + T33_I9_AWB_SENSOR_W) - x_start + 1) / 2;
 	for (;;) {
-		t4 = (u32)t33_i9_sdiv(x_span, (int)a3) & 0xffff;
-		if (t4 < 127)
+		x_zone = (u32)t33_i9_sdiv(x_span, (int)x_count) & 0xffff;
+		if (x_zone < 127)
 			break;
-		a3 = (a3 + 1) & 0xffff;
+		x_count = (x_count + 1) & 0xffff;
 	}
 	y_span = (int)(t33_i9_le16(st + T33_I9_AWB_SENSOR_H) - y_start + 1) / 2;
 	for (;;) {
-		y_zone = (u32)t33_i9_sdiv(y_span, (int)a2) & 0xffff;
+		y_zone = (u32)t33_i9_sdiv(y_span, (int)y_count) & 0xffff;
 		if (y_zone < 127)
 			break;
-		a2 = (a2 + 1) & 0xffff;
+		y_count = (y_count + 1) & 0xffff;
 	}
-	t33_i9_put16(par + 3186, a2);
-	t33_i9_put16(par + T33_I9_AWB_X_COUNT, a3);
-	if (!st[38057] && !st[0x10438]) {
+	t33_i9_put16(par + T33_I9_AWB_Y_COUNT, y_count);
+	t33_i9_put16(par + T33_I9_AWB_X_COUNT, x_count);
+	if (!st[T33_I9_AWB_LG_RESET] && !st[T33_I9_AWB_UPDATE]) {
 		t33_i9_put32(par + T33_I9_AWB_LG_CNT_A, 1);
 		t33_i9_put32(par + T33_I9_AWB_LG_CNT_B, 0);
 	}
 	st[T33_I9_AWB_LG_RESET] = 0;
 	for (k = 0; k < T33_I9_AWB_ZONE_HALF; k++)
-		t33_i9_put16(par + T33_I9_AWB_ZONE_TABLE + 2 * k, t4);
-	for (k = 15; k < 30; k++)
+		t33_i9_put16(par + T33_I9_AWB_ZONE_TABLE + 2 * k, x_zone);
+	for (k = T33_I9_AWB_ZONE_HALF; k < T33_I9_AWB_ZONE_COUNT; k++)
 		t33_i9_put16(par + T33_I9_AWB_ZONE_TABLE + 2 * k, y_zone);
-	t33_i9_put16(par + 3290, t4);
+	t33_i9_put16(par + T33_I9_AWB_LG_DIM_A, x_zone);
 	t33_i9_put16(par + T33_I9_AWB_LG_DIM_B, y_zone);
-	t33_i9_put16(mode + 24, x_start);
-	t33_i9_put16(mode + 12, y_start);
+	t33_i9_put16(aux + T33_I9_AWB_AUX_X_START, x_start);
+	t33_i9_put16(aux + T33_I9_AWB_AUX_Y_START, y_start);
 	for (k = 0; k < T33_I9_AWB_ZONE_COUNT; k++)
-		mode[t33_awb_mode_off[k]] = (u8)t33_i9_le16(par + T33_I9_AWB_ZONE_TABLE + 2 * k);
-	mode[117] = (u8)a3;
-	mode[140] = (u8)a2;
+		aux[t33_awb_mode_off[k]] = (u8)t33_i9_le16(par + T33_I9_AWB_ZONE_TABLE + 2 * k);
+	aux[T33_I9_AWB_AUX_X_COUNT] = (u8)x_count;
+	aux[T33_I9_AWB_AUX_Y_COUNT] = (u8)y_count;
 	if (riscv[ch] == 1)
 		o->hook(T33_I9_RISCV, ch, 0, 0, 0);
 	if (!st[0x10439]) {
