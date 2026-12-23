@@ -1,0 +1,6 @@
+# Hand-oracle exceptions for the merge oracle (mergeq.sh, user OK 2026-12-23). An automatic "<soc> <function>: DEVIATION" is
+# not red only if the exact soc + function is listed here and the guard make target ran in the same full check, passed,
+# printed no SKIP and its mutation proof killed mutants ("K/K ... mutations killed", K > 0). UNGEN always stays red.
+# soc<TAB>function<TAB>guard make target
+t40	tisp_lce_curve_init_default	t40_small_1222_check
+t40	ispcore_interrupt_service_routine	t40_core_isr_1724_check
