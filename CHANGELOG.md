@@ -448,6 +448,15 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   kinds, then a known function must return its reference value in all four engines; each dropped restore is caught.
   Harness fault only, no driver change.
 
+## 2026-12-23: T32: event push on a never-initialised channel returns 0 (openimp #1839)
+
+- `blk_q` (tx_isp_t32_blkirq.c) is kzalloc'd and only channel 0 runs `t32_event_init`; `t32_event_push` on channel
+  1..3 took the NULL free-list head as a node and wrote through it. The vendor `tisp_event_push` tests the node pointer
+  (0x28e7c `beqz`) and returns 0 with nothing queued; ours does the same now (`tx_isp_t32_event.h`).
+- Proof: host guard `t32_event_push_1839_check` (vendor branch 0x28e7c: return 0, no store / complete, 1 mutant).
+  The hand oracle block t32-event (claude/prep-t32-handoracle-1223) needs that branch's harness (PTRSYM); its
+  push-before-init line is to be enabled once both are on next.
+
 ## 2026-12-23: T32: SetISPCSCAttr reaches the CSC block, BCSH and CLM; CLM mode-6 limits (openimp #1808)
 
 - `tisp_set_csc_attr` / `tisp_get_csc_attr` (`tx_isp_t32_tunctl.c`) were a 92 byte copy only. They now run on the

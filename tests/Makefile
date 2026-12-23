@@ -2604,6 +2604,12 @@ t32_csc_set_1808_check:
 	sh ./check_t32_csc_set_1808.sh
 CHECK_TARGETS += t32_csc_set_1808_check
 
+# openimp #1839: T32 t32_event_push on a never-initialised channel returns 0 as the vendor 0x28e7c (1 mutant)
+.PHONY: t32_event_push_1839_check
+t32_event_push_1839_check:
+	sh ./check_t32_event_push_1839.sh
+CHECK_TARGETS += t32_event_push_1839_check
+
 # T40 tisp_main_init shim runs the OEM tstp init: pipeline-top block cleared (#150)
 t40_tstp_init_check:
 	sh ./check_t40_tstp_init.sh
