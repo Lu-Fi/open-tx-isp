@@ -35692,15 +35692,10 @@ struct t40_csi_device {
     uint8_t reserved_self[0x10c - (TX_ISP_ABI_T40_SUBDEV_BASE_OFFSET + 3 * sizeof(void *))];
     struct t40_csi_device *self;        /* +0x10c: device self pointer */
     uint8_t reserved_channel_state[0x21c - 0x110];
-    uint32_t channel_state[2];          /* +0x21c: per-channel state words (index base 0x86) */
-    uint8_t reserved_mipi_state[0x234 - 0x224];
-    uint32_t mipi_state;                /* +0x234: first MIPI channel state word */
-    uint32_t state_lock;                /* +0x238: state spinlock word */
-    struct resource *mipi_phy_res;      /* +0x23c: "mipi-phy" memory region */
-    void __iomem *mipi_phy;             /* +0x240: MIPI PHY mapping */
-    uint8_t reserved_24c[0x24c - 0x244];
-    uint32_t unknown_24c;               /* +0x24c: unknown word, set to 1 by the probe */
-    uint32_t stream_lock;               /* +0x250: stream spinlock word */
+    uint8_t reserved_state[0x234 - 0x21c];
+    uint32_t state[3];                  /* +0x234: per-channel CSI states (OEM +564 + 4 * ch); the probe sets 0 and 1 */
+    uint8_t mutex_area[0x250 - 0x240];  /* +0x240: csi_mutex (private_raw_mutex_init at +576) */
+    uint32_t stream_lock;               /* +0x250: spinlock around the state steps and the stream switch */
     struct resource *phy_res;           /* +0x254: "mipi-phy" memory region */
     void __iomem *phy_base;             /* +0x258: its mapping */
     uint8_t reserved_260[0x260 - 0x25c];
@@ -35740,27 +35735,21 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     if (result == 0) {
         mem_region = private_request_mem_region(0x10022000, 0x1000, "mipi-phy");
         if (mem_region != NULL) {
-            mipi_phy = private_ioremap(0x10022000, 0x1000);
-            csi_dev->mipi_phy = mipi_phy;
+            /* OEM 0x8354..0x83ec, exactly these stores (openimp #1849: the lift also wrote +0x21c/+0x220/+0x23c,
+             * a 1 into the mutex at +0x24c, left the channel-1 state +0x238 and +0x264 at 0 and cleared the
+             * spinlock after its init) */
+            mipi_phy = private_ioremap(mem_region->start, mem_region->end + 1 - mem_region->start);
             csi_dev->phy_base = mipi_phy;
             csi_dev->proc_fops = &isp_csi_fops;
-            csi_dev->mipi_phy_res = mem_region;
             csi_dev->phy_res = mem_region;
-            private_spin_lock_init((int32_t *)&csi_dev->state_lock);
             private_spin_lock_init((int32_t *)&csi_dev->stream_lock);
             private_raw_mutex_init((struct mutex *)((char *)csi_dev + 576), "csi_mutex", &t40_mutex_key);
             private_platform_set_drvdata(pdev, csi_dev);
-            csi_dev->channel_state[0] = 1;
-            csi_dev->channel_state[1] = 1;
-            csi_dev->mipi_state = 1;
-            csi_dev->unknown_24c = 1;
-            csi_dev->stream_lock = 0;
-            csi_dev->unknown_260 = 0;
-            csi_dev->stream_count = 0;
+            csi_dev->state[0] = 1;
+            csi_dev->state[1] = 1;
+            csi_dev->stream_count = 1;
             csi_dev->self = csi_dev;
             csi_dev->mipi_count = 0;
-            csi_dev->decompiler_stream_count = 0;
-            csi_dev->decompiler_mipi_count = 0;
             csi_dev->unknown_278 = 0;
             dump_csd = csi_dev;
             result = 0;
@@ -35773,7 +35762,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     } else {
         res_byte3 = *(uint8_t *)((char *)res_ptr + 3);
         res_byte2 = *(uint8_t *)((char *)res_ptr + 2);
-        isp_printf(2, "[%s %d] Failed to init isp module(%d.%d)\n", "tx_isp_csi_probe", __LINE__, 0, 0);
+        isp_printf(2, "[%s %d] Failed to init isp module(%d.%d)\n", "tx_isp_csi_probe", __LINE__, res_byte2, res_byte3);
         result = 0xfffffff4;
         private_kfree(csi_dev);
     }
