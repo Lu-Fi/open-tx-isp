@@ -94,10 +94,10 @@ struct t32_awb_ctd {
 	u32 ct_a, ct_b;		/* phase 15: ramps of the over-limit percentages (registers a2 / a1 at L_23c10) */
 	u32 nb_hi, nr_hi, nrb;	/* phase 13 counters, locals s8+112 / s8+124 / s8+108 */
 	u32 ran;		/* 0: no variance pass, 1: first pass only (var 0), 2: both */
-	u32 s0;			/* phase 16: number of rectangles taken (register s0) */
+	u32 nrect;		/* phase 16: number of rectangles taken (the vendor's register s0) */
 	u32 omax, omin;		/* phase 16: largest / smallest original index among them (registers v1 / a0; 0 / 12 when not computed) */
 	u16 bl[10];		/* t32_data_daf10: lim_a / lim_b blended by ct_a, then by ct_b (phase 17) */
-	u32 sums[5];		/* phase 17: over the s0 rectangles the sums of acc[3], acc[0], cm[2], cm[3], cm[4] (registers v1, a3, t0, t1, t2) */
+	u32 sums[5];		/* phase 17: over the nrect rectangles the sums of acc[3], acc[0], cm[2], cm[3], cm[4] (registers v1, a3, t0, t1, t2) */
 	u32 w2[10], w3[10], q3[10], q4[10];	/* t32_data_dae70 / daee8 / daec0 / dae98: per rectangle blend weight, near share, cm[3] share, cm[4] share (phase 18) */
 	u32 wr, wb, ww, wl;	/* phase 18: sum of weight * cm[0] (t5), weight * cm[1] (s8+104), weights (s7), last weight (v0) */
 	/* not vendor state, kept by t32_awb_ct_detect (it clears the members above only), set by the driver (#1342) */
@@ -1386,17 +1386,17 @@ static inline void t32_awb_ct_detect_ramps(struct t32_awb *a, struct t32_awb_ctd
 }
 
 /*
- * Phase 16 (L_23c10 .. L_23f70).  s0 = number of the fullest rectangles (phase 14 order) that are
+ * Phase 16 (L_23c10 .. L_23f70).  nrect = number of the fullest rectangles (phase 14 order) that are
  * taken, by the u16 par+5694 (mode):
- *  - 0: s0 = 3;  1: the smallest s0 >= 2 such that the sum of the first s0 counts (16 bit) exceeds
- *    (tot * par[5692 u16] + 50) / 100 (signed, 16 bit), or nlim when none does;  other: s0 = 3 and
+ *  - 0: nrect = 3;  1: the smallest nrect >= 2 such that the sum of the first nrect counts (16 bit) exceeds
+ *    (tot * par[5692 u16] + 50) / 100 (signed, 16 bit), or nlim when none does;  other: nrect = 3 and
  *    nothing else happens (omax = 0, omin = 12);
- *  - for mode 0 and 1, s0 drops while the count of rectangle s0 - 1 is 0 (phase 14 guarantees
- *    acc[0][0] != 0), omax / omin are the largest / smallest ord[0 .. s0 - 1] (smallest start 12);
- *  - with s0 < 3 (mode 0, 1): from the first three st.lim_a / lim_b entries hi_a, lo_a (start 0 / 1024)
+ *  - for mode 0 and 1, nrect drops while the count of rectangle nrect - 1 is 0 (phase 14 guarantees
+ *    acc[0][0] != 0), omax / omin are the largest / smallest ord[0 .. nrect - 1] (smallest start 12);
+ *  - with nrect < 3 (mode 0, 1): from the first three st.lim_a / lim_b entries hi_a, lo_a (start 0 / 1024)
  *    and hi_b, lo_b: lim_a[0] = hi_a, lim_a[1] = lo_a, lim_b[0] = lo_b, lim_b[1] = hi_b;
- *  - with s0 > 3 (mode 1): lim_a[3 .. s0 - 1] = lo_a, lim_b[0 .. s0 - 4] = lo_b and
- *    lim_b[s0 - 3 .. s0 - 1] = st.lim_b[0 .. 2].
+ *  - with nrect > 3 (mode 1): lim_a[3 .. nrect - 1] = lo_a, lim_b[0 .. nrect - 4] = lo_b and
+ *    lim_b[nrect - 3 .. nrect - 1] = st.lim_b[0 .. 2].
  * Returns -1 when acc[0] is empty (cannot happen after phase 14; the vendor would read below the table).
  */
 static inline int t32_awb_ct_detect_pick(struct t32_awb *a, struct t32_awb_ctd *d)
@@ -1404,32 +1404,32 @@ static inline int t32_awb_ct_detect_pick(struct t32_awb *a, struct t32_awb_ctd *
 	const struct t32_awb_par *par = a->par;
 	const struct t32_awb_state *st = a->st;
 	u32 mode = *(const u16 *)(par->raw + 5694), pct = *(const u16 *)(par->raw + 5692);
-	u32 n = d->nlim, s0 = 3, i, omax = 0, omin = 12, hi_a = 0, lo_a = 1024, hi_b = 0, lo_b = 1024;
+	u32 n = d->nlim, nrect = 3, i, omax = 0, omin = 12, hi_a = 0, lo_a = 1024, hi_b = 0, lo_b = 1024;
 
 	d->omax = 0;
 	d->omin = 12;
 	if (mode != 0 && mode != 1) {
-		d->s0 = 3;
+		d->nrect = 3;
 		return 0;
 	}
 	if (mode == 1) {
 		u32 sum = 0, thr = (u32)((int)(d->tot * pct + 50) / 100) & 0xffff;
 
-		s0 = 0;
+		nrect = 0;
 		for (i = 0; i < n; i++) {
-			s0++;
+			nrect++;
 			sum = (sum + d->acc[0][i]) & 0xffff;
 			if (thr < sum)
 				break;
 		}
-		if (s0 < 2)
-			s0 = 2;
+		if (nrect < 2)
+			nrect = 2;
 	}
-	while (s0 && !d->acc[0][s0 - 1])
-		s0--;
-	if (!s0)
+	while (nrect && !d->acc[0][nrect - 1])
+		nrect--;
+	if (!nrect)
 		return -1;
-	for (i = 0; i < s0; i++) {
+	for (i = 0; i < nrect; i++) {
 		if (omax < d->ord[i])
 			omax = d->ord[i];
 		if (d->ord[i] < omin)
@@ -1437,8 +1437,8 @@ static inline int t32_awb_ct_detect_pick(struct t32_awb *a, struct t32_awb_ctd *
 	}
 	d->omax = omax;
 	d->omin = omin;
-	d->s0 = s0;
-	if (s0 == 3)
+	d->nrect = nrect;
+	if (nrect == 3)
 		return 0;
 	for (i = 0; i < 3; i++) {
 		if (hi_a < st->lim_a[i])
@@ -1450,19 +1450,19 @@ static inline int t32_awb_ct_detect_pick(struct t32_awb *a, struct t32_awb_ctd *
 		if (st->lim_b[i] < lo_b)
 			lo_b = st->lim_b[i];
 	}
-	if (s0 < 3) {
+	if (nrect < 3) {
 		d->lim_a[0] = (u16)hi_a;
 		d->lim_a[1] = (u16)lo_a;
 		d->lim_b[0] = (u16)lo_b;
 		d->lim_b[1] = (u16)hi_b;
 		return 0;
 	}
-	for (i = 3; i < s0; i++)
+	for (i = 3; i < nrect; i++)
 		d->lim_a[i] = (u16)lo_a;
-	for (i = 0; i + 3 < s0; i++)
+	for (i = 0; i + 3 < nrect; i++)
 		d->lim_b[i] = (u16)lo_b;
 	for (i = 0; i < 3; i++)
-		d->lim_b[s0 - 3 + i] = st->lim_b[i];
+		d->lim_b[nrect - 3 + i] = st->lim_b[i];
 	return 0;
 }
 
@@ -1471,13 +1471,13 @@ static inline int t32_awb_ct_detect_pick(struct t32_awb *a, struct t32_awb_ctd *
  * entries (signed 32 bit as in the vendor, stored 16 bit).  omax - omin (8 bit, unsigned difference) below 2:
  * every bl[i] = 1024; the u16 par+5684 gets 1 when it is 2 or more, else 0.  With the u16 par+5700 == 1 the
  * result is blended again towards 1024 by ct_b: bl[i] = ((1024 - ct_b) * bl[i] + ct_b * 1024) / 1024.
- * sums[] = sums of acc[3], acc[0], cm[2], cm[3], cm[4] over the first s0 rectangles; ord[0 .. s0 - 1] sorted
+ * sums[] = sums of acc[3], acc[0], cm[2], cm[3], cm[4] over the first nrect rectangles; ord[0 .. nrect - 1] sorted
  * ascending (bubble sort, strict) together with idx.
  */
 static inline void t32_awb_ct_detect_blend(struct t32_awb *a, struct t32_awb_ctd *d)
 {
 	struct t32_awb_par *par = a->par;
-	u32 s0 = d->s0, i, j, diff, flag;
+	u32 nrect = d->nrect, i, j, diff, flag;
 
 	for (i = 0; i < 10; i++)
 		d->bl[i] = (u16)((int)((u32)d->lim_a[i] * d->ct_a + (u32)d->lim_b[i] * (1024 - d->ct_a)) / 1024);
@@ -1492,14 +1492,14 @@ static inline void t32_awb_ct_detect_blend(struct t32_awb *a, struct t32_awb_ctd
 			d->bl[i] = (u16)((int)((1024 - d->ct_b) * d->bl[i] + (d->ct_b << 10)) / 1024);
 	for (i = 0; i < 5; i++)
 		d->sums[i] = 0;
-	for (i = 0; i < s0; i++) {
+	for (i = 0; i < nrect; i++) {
 		d->sums[0] += d->acc[3][i];
 		d->sums[1] += d->acc[0][i];
 		d->sums[2] += d->cm[2][i];
 		d->sums[3] += d->cm[3][i];
 		d->sums[4] += d->cm[4][i];
 	}
-	for (i = s0 - 1; i; i--) {
+	for (i = nrect - 1; i; i--) {
 		for (j = 0; j < i; j++) {
 			u8 t;
 
@@ -1526,14 +1526,14 @@ static inline int t32_awb_ct_detect_rects(struct t32_awb *a, struct t32_awb_ctd 
 {
 	struct t32_awb_par *par = a->par;
 	u32 n = d->sums[0], c = d->sums[1], s2 = d->sums[2], s3 = d->sums[3], s4 = d->sums[4];
-	u32 s0 = d->s0, sel = par->raw[5682], p1 = *(const u16 *)(par->raw + 5696), p2 = *(const u16 *)(par->raw + 5698);
+	u32 nrect = d->nrect, sel = par->raw[5682], p1 = *(const u16 *)(par->raw + 5696), p2 = *(const u16 *)(par->raw + 5698);
 	u32 i, m, w = 0;
 
 	d->sb = d->sr = 0;
 	if (!n || !c || !s2 || !s3 || !s4)
 		return 1;
 	d->wr = d->wb = d->ww = 0;
-	for (i = 0; i < s0; i++) {
+	for (i = 0; i < nrect; i++) {
 		u32 sh0 = (d->acc[0][i] << 10) + (c >> 1), sh2 = (d->cm[2][i] << 10) + (s2 >> 1);
 
 		sh0 /= c;
@@ -1541,7 +1541,7 @@ static inline int t32_awb_ct_detect_rects(struct t32_awb *a, struct t32_awb_ctd 
 		d->w3[i] = ((d->acc[3][i] << 10) + (n >> 1)) / n;
 		d->q3[i] = ((d->cm[3][i] << 10) + (s3 >> 1)) / s3;
 		d->q4[i] = ((d->cm[4][i] << 10) + (s4 >> 1)) / s4;
-		for (m = 0; m < s0; m++)
+		for (m = 0; m < nrect; m++)
 			if (d->idx[m] == i)
 				d->w2[i] = d->bl[m];
 		if (!p1)

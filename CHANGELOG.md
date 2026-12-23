@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32 LCE and CLM init proven directly against the vendor module, section offsets named (openimp #539)
+
+- New binary oracle block `t32-lceinit` (`make -C tests t32_binoracle_lceinit`): the vendor's `tisp_lce_init`
+  (0x58a80) runs its whole init chain against `t32_lce_state_init` + `t32_lce_init` + the default curve
+  (`driver/t32/tx_isp_t32_lcetg.h`, `tx_isp_t32_lce.h`): register writes, the 0x22850 byte block state, section 15
+  and the DMA curve buffer; random frame sizes and 1920 x 1080 (the vendor's table path).  300 states, 0
+  mismatches, 10 mutants.  A Gauss width of 0 (a divide by zero in the vendor's `tisp_lce_gauss_wgt`) is excluded.
+- New block `t32-clminit` (`make -C tests t32_binoracle_clminit`): the vendor's `tisp_clm_init` (0x8a954) against
+  `t32_clm_init` (`driver/t32/tx_isp_t32_clm.h`): all 868 register writes for the six colour space modes and 1..4
+  colour temperature zones.  300 states, 0 mismatches, 10 mutants.  No lift bug in either.
+- `tools/ko_emu/t33_binoracle.py`: nested blocks take `/xOFF=HEX1,HEX2..` (one of the hex rows from byte OFF on) for
+  fields that only make sense together, here a colour space mode with its matrices.
+- Names only, the compiled objects are identical: the section offsets of `t32_lce_init` (`T32_LCE_S_*`),
+  `t32_clm_init` (`T32_CLM_S_*`, `T32_CLM_PAIR`) and of the BCSH interpolation / calc (`T32_BCSH_S_*` section 19,
+  `T32_BCSH_C_*` parameter set, `T32_BCSH_A_*` user / csc set in `driver/t32/tx_isp_t32_bcsh.h`); the field `s0`
+  of `struct t32_awb_ctd` is `nrect` (the number of rectangles `t32_awb_ct_detect_pick` takes).
+
 ## 2026-12-23: T32 BCSH interpolation and calc proven directly against the vendor module (openimp #539)
 
 - New binary oracle block `t32-bcshint` (`make -C tests t32_binoracle_bcshint`): the vendor's
