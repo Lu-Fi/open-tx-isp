@@ -42685,7 +42685,7 @@ struct t40_frame_misc_node {
     uint32_t reserved2;         /* +0x2c8 */
     uint32_t index;             /* +0x2cc: frame-channel index */
     uint8_t reserved3[0x810];   /* +0x2d0: rest of the record up to misc_name */
-    char misc_name[];           /* +0xae0: name pointer for misc_register */
+    char misc_name[];           /* +0xae0: not the misc name (x4 slip of +0x2b8, openimp #1853); unused */
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010254 origin=model_output original=tx_isp_frame_chan_misc_register */
@@ -42714,7 +42714,7 @@ int32_t tx_isp_frame_chan_misc_register(int32_t *node_arg)
     sprintf(node->log_name, "framechan%d", node->index);
     node->minor = MISC_DYNAMIC_MINOR;
     node->fops = &fs_channel_ops;
-    node->name = node->misc_name;
+    node->name = node->log_name;    /* OEM 0x102f8 / 0x10330: the formatted name at +0x2b8 (was +0xae0, openimp #1853) */
 
     /*
      * private_misc_register is the asm thunk into misc_register(); the OEM
