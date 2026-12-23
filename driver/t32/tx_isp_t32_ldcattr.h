@@ -82,6 +82,19 @@ static inline int t32_online_ldc_set_attr(const struct t32_ldcattr_ops *k, struc
  * offsets: +12..+48 words, +52 / +564 two tables of 255 s16.
  */
 #define T32_LDC_OFF_HDR		20
+#define T32_LDC_OFF_HDR		20
+/* the API struct of tisp_offline_ldc_set_attr */
+struct t32_ldc_offline_set {
+	u32 rsvd;
+	u16 mode, mode2;
+	u32 word[4];		/* written to the LDC registers 48, 64, 56, 72 */
+	u32 param;		/* 32-bit user pointer of the T32_LDC_OFFLINE_BYTES block */
+};
+/* the T32_LDC_OFF_HDR bytes in front of the copied block */
+struct t32_ldc_offline_hdr {
+	u16 mode, mode2;
+	u32 word[4];
+};
 static inline u32 t32_ldc_off_w(const u8 *blk, u32 off)
 {
 	return *(const u32 *)(blk + T32_LDC_OFF_HDR + off);
@@ -89,17 +102,19 @@ static inline u32 t32_ldc_off_w(const u8 *blk, u32 off)
 
 static inline int t32_offline_ldc_set_attr(const struct t32_ldcattr_ops *k, u8 *blk, const u8 *in)
 {
+	const struct t32_ldc_offline_set *a = (const struct t32_ldc_offline_set *)in;
+	struct t32_ldc_offline_hdr *h = (struct t32_ldc_offline_hdr *)blk;
 	const u8 *p = blk + T32_LDC_OFF_HDR;
 	u32 i;
 
-	if (k->copy_from_user(blk + T32_LDC_OFF_HDR, (const void *)(uintptr_t)*(const u32 *)(in + 24),
+	if (k->copy_from_user(blk + T32_LDC_OFF_HDR, (const void *)(uintptr_t)a->param,
 			      T32_LDC_OFFLINE_BYTES)) {
 		k->isp_printf(2, T32_LDC_COPY_FAIL_FMT, "tisp_offline_ldc_set_attr", 410);
 		return -T32_EFAULT;
 	}
-	*(u16 *)(blk + 0) = *(const u16 *)(in + 4);
-	*(u16 *)(blk + 2) = *(const u16 *)(in + 6);
-	memcpy(blk + 4, in + 8, 16);
+	h->mode = a->mode;
+	h->mode2 = a->mode2;
+	memcpy(h->word, a->word, sizeof(h->word));
 	k->ldc_write(16, t32_ldc_off_w(blk, 16) << 16 | t32_ldc_off_w(blk, 12));
 	k->ldc_write(20, t32_ldc_off_w(blk, 32) << 16 | t32_ldc_off_w(blk, 28));
 	k->ldc_write(28, t32_ldc_off_w(blk, 36) << 16 | t32_ldc_off_w(blk, 40));
@@ -114,10 +129,10 @@ static inline int t32_offline_ldc_set_attr(const struct t32_ldcattr_ops *k, u8 *
 		k->ldc_write(0x1000 + 4 * i, (u32)(int)*(const s16 *)(p + 52 + 2 * i));
 		k->ldc_write(0x3000 + 4 * i, (u32)(int)*(const s16 *)(p + 564 + 2 * i));
 	}
-	k->ldc_write(48, *(const u32 *)(blk + 4));
-	k->ldc_write(64, *(const u32 *)(blk + 8));
-	k->ldc_write(56, *(const u32 *)(blk + 12));
-	k->ldc_write(72, *(const u32 *)(blk + 16));
+	k->ldc_write(48, h->word[0]);
+	k->ldc_write(64, h->word[1]);
+	k->ldc_write(56, h->word[2]);
+	k->ldc_write(72, h->word[3]);
 	k->ldc_write(8, 0);
 	k->ldc_write(112, 0);
 	k->ldc_write(4, 1);

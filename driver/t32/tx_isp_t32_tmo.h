@@ -457,6 +457,15 @@ static inline void t32_tmo_dark_ctr_interp(const u8 *ctx, struct t32_tmo_dark_ou
 		o->a244 = (u16)(o->a240 - 128U);
 }
 
+/* the stat record words tisp_tmo_tmo_detail_ev_interp derives: two slopes and two context words */
+struct t32_tmo_detail_tail {
+	u32 slope_a;		/* +72: (r2 - r3) / (r1 - r0) in Q10 */
+	u32 rsvd[4];		/* +76 .. +88: four of the blended words */
+	u32 slope_b;		/* +92: (r7 - r6) / (r5 - r4) in Q7 */
+	u32 word_a, word_b;	/* +96, +100: context u16 2706 / 2708 */
+};
+#define T32_TMO_DETAIL_TAIL	72U
+
 /* tisp_tmo_tmo_detail_ev_interp: blend of the context's tables at weight w / 256 into the stat record (ctx tables +2530.. u16, +10932.. bytes) */
 static inline int t32_tmo_blend(int next, int cur, u32 w)
 {
@@ -474,6 +483,7 @@ static inline void t32_tmo_detail_ev_interp(const u8 *ctx, u8 *st, u32 ev0, u32 
 	};
 	u32 mode = t32_tmo_ld8(ctx, T32_TMO_CTX_MODE) != 0, w, i, k, d, dv;
 	const u32 *tbl = (const u32 *)(ctx + (mode ? 1008 : 888));
+	struct t32_tmo_detail_tail *tail = (struct t32_tmo_detail_tail *)(st + T32_TMO_DETAIL_TAIL);
 	u32 r[8];
 
 	i = t32_tmo_ev_find(tbl, mode, ev0, ev1, ev1m, &w);
@@ -497,12 +507,12 @@ static inline void t32_tmo_detail_ev_interp(const u8 *ctx, u8 *st, u32 ev0, u32 
 	}
 	d = r[2] - r[3];
 	dv = r[1] - r[0];
-	*(u32 *)(st + 72) = r[0] != r[1] ? ((d << 10) + (dv >> 1)) / dv : d << 10;
+	tail->slope_a = r[0] != r[1] ? ((d << 10) + (dv >> 1)) / dv : d << 10;
 	d = r[7] - r[6];
 	dv = r[5] - r[4];
-	*(u32 *)(st + 92) = r[4] != r[5] ? ((d << 7) + (dv >> 1)) / dv : d << 7;
-	*(u32 *)(st + 96) = t32_tmo_ld16(ctx, 2706);
-	*(u32 *)(st + 100) = t32_tmo_ld16(ctx, 2708);
+	tail->slope_b = r[4] != r[5] ? ((d << 7) + (dv >> 1)) / dv : d << 7;
+	tail->word_a = t32_tmo_ld16(ctx, 2706);
+	tail->word_b = t32_tmo_ld16(ctx, 2708);
 }
 
 /*

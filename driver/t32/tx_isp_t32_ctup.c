@@ -273,7 +273,7 @@ int t32_ctup_dn_refresh(const u8 *bin, u32 bytes)
 	u8 *m;
 
 	mutex_lock(&ctup_lock);
-	if (ccm_on && (m = ct_dn_copy(bin, bytes, T32_SEC_CCM, T32_CCM_SEC_BYTES, 0x364, 40, &len, &need))) {
+	if (ccm_on && (m = ct_dn_copy(bin, bytes, T32_SEC_CCM, T32_CCM_SEC_BYTES, T32_CCM_SEC_KNOTS, 40, &len, &need))) {
 		kfree(ccm_mem);
 		ccm_mem = m;
 		ccm.lut = m + len;
@@ -281,7 +281,7 @@ int t32_ctup_dn_refresh(const u8 *bin, u32 bytes)
 		ct_flush(t32_ccm_dn_params_refresh(&ccm, m - 0x7e40, ct_w));
 		done++;
 	}
-	if (clm_on && (m = ct_dn_copy(bin, bytes, T32_SEC_CLM, T32_CLM_SEC_BYTES, 0x23,
+	if (clm_on && (m = ct_dn_copy(bin, bytes, T32_SEC_CLM, T32_CLM_SEC_BYTES, T32_CLM_SEC_ZONES,
 				      T32_CLM_ZONE_BYTES + T32_CLM_TABLE, &len, &need))) {
 		kfree(clm_mem);
 		clm_mem = m;
@@ -295,16 +295,16 @@ int t32_ctup_dn_refresh(const u8 *bin, u32 bytes)
 		n = 0;
 		t32_clm_lut(&clm, ct_w, &n);
 		ct_flush((int)n);
-		t32_clm_ratio((int)t32_tp_le16(clm.sec + 0x1c) - (int)t32_tp_le16(clm.sec + 0x1a),
+		t32_clm_ratio((int)t32_tp_le16(clm.sec + T32_CLM_SEC_RNG0 + 2) - (int)t32_tp_le16(clm.sec + T32_CLM_SEC_RNG0),
 			      &clm.ratio[0], &clm.shift[0]);
-		t32_clm_ratio((int)t32_tp_le16(clm.sec + 0x20) - (int)t32_tp_le16(clm.sec + 0x1e),
+		t32_clm_ratio((int)t32_tp_le16(clm.sec + T32_CLM_SEC_RNG1 + 2) - (int)t32_tp_le16(clm.sec + T32_CLM_SEC_RNG1),
 			      &clm.ratio[1], &clm.shift[1]);
 		n = 0;
 		t32_clm_regs(&clm, clm_m1, ct_w, &n);
 		ct_flush((int)n);
 		done++;
 	}
-	if (bcsh_on && (m = ct_dn_copy(bin, bytes, T32_SEC_BCSH, T32_BCSH_SEC_BYTES, 0x4af, 40, &len, &need))) {
+	if (bcsh_on && (m = ct_dn_copy(bin, bytes, T32_SEC_BCSH, T32_BCSH_SEC_BYTES, T32_BCSH_SEC_KNOTS, T32_BCSH_KNOT_BYTES, &len, &need))) {
 		kfree(bcsh_mem);
 		bcsh_mem = m;
 		bcsh.lut = m + len;

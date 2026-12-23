@@ -40,6 +40,10 @@
 #define T32_GAMMA_MAX_WRITES	(3 + 3 * 128 + 3)
 
 /* section bytes beyond the documented ones: the API switches of the strength path */
+#define T32_GAMMA_EV_KNOT	0x18	/* twelve u32 EV knots */
+#define T32_GAMMA_STR_MODE	0x48	/* strength: 0 = 255, 1 = interpolated over the knots, other = T32_GAMMA_STR_FIX */
+#define T32_GAMMA_STR_FIX	0x49
+#define T32_GAMMA_STR_KNOT	0x4a	/* twelve strength bytes, one per EV knot */
 #define T32_GAMMA_API_A		0x56	/* 1: tuned, other nonzero: API curve; 0 with +0x57 = 2: API curve */
 #define T32_GAMMA_API_B		0x57
 #define T32_GAMMA_COPY_OUT	0x58	/* 1: keep the transformed curve for the API (blk20) */
@@ -111,7 +115,7 @@ static inline u32 t32_gamma_interp_ev(struct t32_gamma *st, u32 lo, u32 hi, u32 
 		st->gs[0] = 0xff;
 		return force != 1;
 	}
-	if (sec[0x48] == 0) {
+	if (sec[T32_GAMMA_STR_MODE] == 0) {
 		if (force) {
 			st->gs[0] = 0xff;
 			return 0;
@@ -121,27 +125,27 @@ static inline u32 t32_gamma_interp_ev(struct t32_gamma *st, u32 lo, u32 hi, u32 
 		st->gs[0] = 0xff;
 		return 0;
 	}
-	if (sec[0x48] != 1) {
-		v = sec[0x49];
+	if (sec[T32_GAMMA_STR_MODE] != 1) {
+		v = sec[T32_GAMMA_STR_FIX];
 		if (!force && st->gs[0] == v)
 			return 1;
 		st->gs[0] = (u8)v;
 		return 0;
 	}
-	v = sec[0x55];
+	v = sec[T32_GAMMA_STR_KNOT + 11];
 	for (i = 0; i < 12; i++) {
-		knot = t32_front_le32(sec + 0x18 + 4 * i);
+		knot = t32_front_le32(sec + T32_GAMMA_EV_KNOT + 4 * i);
 		if (ev < knot) {
 			if (i == 0) {
-				v = sec[0x4a];
+				v = sec[T32_GAMMA_STR_KNOT];
 				break;
 			}
-			prev = t32_front_le32(sec + 0x18 + 4 * (i - 1));
+			prev = t32_front_le32(sec + T32_GAMMA_EV_KNOT + 4 * (i - 1));
 			d = knot - prev;
 			iv = ev - prev;
 			if (d == 0)
 				return 0xffffffffU;
-			v = (sec[0x49 + i] * (d - iv) + sec[0x4a + i] * iv + (d >> 1)) / d;
+			v = (sec[T32_GAMMA_STR_KNOT + i - 1] * (d - iv) + sec[T32_GAMMA_STR_KNOT + i] * iv + (d >> 1)) / d;
 			break;
 		}
 	}
