@@ -34,3 +34,8 @@ gib_seco_real_para	ptr	284	fn=tisp_gib_tool_2_real	# openimp #1591
 tparams_active	bank	tparams+0x111c0:0x137f0	soc=t31	# T31 (openimp #539): the vendor's active bank is tparams + 0x111c0 (day/night copy 0x137f0 bytes there, tisp_day_or_night_s_ctrl @0x62374; refresh reads e.g. tparams+0x13a04 = gamma +0x2844 @0x213d8); ours: tparams_active
 tparams_day	ptr	0x137f0	soc=t31	# T31: the vendor's tparams_day is a pointer too (tisp_s_Gamma @0x63374 copies through it)
 IspAeExp	vptr	0=ae_exp_th*16	soc=t31	# T31 vendor-only table: IspAeExp[i] = &ae_exp_th + 4 i (tiziano_ae_init_exp_th @0x53dac..0x53e2c); ours reads ae_exp_th directly
+mdns_y_sad_ave_thres_array_now	ptr	36	fn=tisp_s_mdns_ratio	# T23 MDNS *_now pointers: vendor .data words relocated to the 36-byte lists (0x34a6c R_MIPS_32 mdns_y_sad_ave_thres_array), ours set in regtrace_patch_relocated_data() at module init, which the oracle does not run (openimp #1775)
+mdns_y_sta_ave_thres_array_now	ptr	36	fn=tisp_s_mdns_ratio	# openimp #1775
+mdns_y_sad_ass_thres_array_now	ptr	36	fn=tisp_s_mdns_ratio	# openimp #1775
+mdns_y_sta_ass_thres_array_now	ptr	36	fn=tisp_s_mdns_ratio	# openimp #1775
+mdns_y_ref_wei_b_min_array_now	ptr	36	fn=tisp_s_mdns_ratio	# openimp #1775
