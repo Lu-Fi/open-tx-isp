@@ -14,7 +14,28 @@ n=0
 for c in "$t"/t32_oracle/*.conf "$t"/t33_binoracle/*.conf; do
 	[ -f "$c" ] || continue
 	hdr=$(HDR=; MUTATIONS=; . "$c" 2>/dev/null; echo "$HDR")
-	[ -n "$hdr" ] || continue
+	if [ -z "$hdr" ]; then
+		# t33_binoracle "file|from|to" lines (run.sh + mutsplit.py): "from" must occur in driver/t32/<file>
+		# (openimp #1872: t32-lcetcs lines 4-9 went stale unnoticed, this loop used to skip such confs)
+		(MUTATIONS=; . "$c" 2>/dev/null; printf '%s\n' "$MUTATIONS") | grep . | python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import mutsplit
+for i, m in enumerate(sys.stdin.read().splitlines(), 1):
+    open(sys.argv[3] + ".n", "a").write("x\n")
+    try:
+        f, a, b = mutsplit.split(m)
+    except ValueError:
+        print("BAD %s #%d: split error: %s" % (sys.argv[4], i, m)); continue
+    try:
+        t = open(sys.argv[2] + "/" + f).read()
+    except OSError:
+        print("MISSING %s #%d: %s not in driver/t32" % (sys.argv[4], i, f)); continue
+    if a not in t:
+        print("STALE %s #%d: %s" % (sys.argv[4], i, m))
+' "$t/t33_binoracle" "$d" "$tmp" "$(basename "$c")" >> "$tmp"
+		continue
+	fi
 	if [ ! -f "$d/$hdr" ]; then
 		echo "MISSING $(basename "$c"): header $hdr not in $d" >> "$tmp"
 		continue
