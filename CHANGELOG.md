@@ -676,6 +676,15 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Stock `tiziano_ae_params_refresh` reloads `_ae_result`, `_ae_stat` and the luma FIFO `_ae_wm_q` from the bin at every `tiziano_ae_init` (skipped only for the day/night bank refresh), and stock `ae0_tune2` starts its EV from `_ae_result` (param_6) and runs the FIFO in `_ae_wm_q` (param_9). Our solver carried the last stream's requested tuple (`_ae_reg[0]`, `ae0_req_ag/dg`) and a private FIFO that was never reset, so each streamer restart started where the previous stream stopped and the AE landed on a different gain per restart (light box 3000 K: open again 7/9, stock always 7).
 - Fix: the stream-start seed also sets `_ae_reg[0]` / `ae0_req_ag` / `ae0_req_dg` from `_ae_result`, the solver FIFO is `_ae_wm_q`, and the first frame no longer overwrites the seeded FIFO (stock does not). Guard `tests/check_t31_ae_restart_1473.sh` (fails on the old source, 6/6 mutants killed).
 
+## 2026-12-23: T31 WDR enable/disable ioctls run the stock sequence (openimp #1783)
+- `TX_ISP_WDR_ENABLE` / `_DISABLE` (0x800456d8 / 0x800456d9) were empty stubs (log line, return 0), so a WDR switch
+  through libimp never reached `tisp_s_wdr_en` and reg 0x804 stayed 0x1c. New `tx_isp_wdr_switch()` follows stock
+  tx-isp-t31.ko (b5ba5fa8) `tx_isp_unlocked_ioctl` 0xf650 / 0xf6fc: unchanged core+0x17c (`wdr_mode`) -> 0; else store
+  it and, from the second change on (stock `.bss wdr_switch` 0x668), notify `TX_ISP_EVENT_SENSOR_WDR_STOP`,
+  `tisp_s_wdr_en(mode)`, notify `TX_ISP_EVENT_SENSOR_WDR` and clear the sensor attribute (core+0x120) again, dgain,
+  integration_time, integration_time_short and again_short; the ioctl returns 0. Offsets pinned with BUILD_BUG_ON.
+  Proof: `check_t31_wdr_switch_1783` (host call-trace test vs the stock sequence, 5 mutants caught).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 ## 2026-12-22: T40 dead code, 5 more functions removed (openimp #539)

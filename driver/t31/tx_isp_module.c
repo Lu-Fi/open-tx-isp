@@ -5923,6 +5923,48 @@ static void tx_isp_last_close_teardown(struct tx_isp_dev *isp)
                 isp->state, isp->vin_state);
 }
 
+/* openimp #1783: stock tx-isp-t31.ko (b5ba5fa8) .bss wdr_switch 0x668, set by the first WDR toggle */
+static int t31_wdr_switch;
+
+/*
+ * TX_ISP_WDR_ENABLE / _DISABLE (0x800456d8 / 0x800456d9), stock tx_isp_unlocked_ioctl 0xf650 / 0xf6fc:
+ * core+0x17c (= wdr_mode) unchanged -> 0.  Else store it; from the second change on (wdr_switch) notify
+ * WDR_STOP, tisp_s_wdr_en(mode), notify SENSOR_WDR and clear the sensor attribute (core+0x120)
+ * again/dgain/integration_time/_short/again_short.  Returns 0 like stock (callee results dropped).
+ */
+static int tx_isp_wdr_switch(struct tx_isp_dev *isp_dev, int enable)
+{
+    struct tx_isp_sensor_attribute *attr;
+    int val = enable;
+
+    BUILD_BUG_ON(TX_ISP_EVENT_SENSOR_WDR != 0x200000c);
+    BUILD_BUG_ON(TX_ISP_EVENT_SENSOR_WDR_STOP != 0x2000013);
+    BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, again) != 156);
+    BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, dgain) != 160);
+    BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, integration_time) != 172);
+    BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, integration_time_short) != 220);
+    BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, again_short) != 228);
+
+    if (enable ? isp_dev->wdr_mode == 1 : isp_dev->wdr_mode == 0)
+        return 0;
+    isp_dev->wdr_mode = enable;
+    if (t31_wdr_switch) {
+        tx_isp_notify(NULL, TX_ISP_EVENT_SENSOR_WDR_STOP, &val);
+        tisp_s_wdr_en(val);
+        tx_isp_notify(NULL, TX_ISP_EVENT_SENSOR_WDR, &val);
+        attr = isp_dev->sensor ? isp_dev->sensor->video.attr : NULL;
+        if (attr) {
+            attr->integration_time = 0;
+            attr->integration_time_short = 0;
+            attr->again = 0;
+            attr->again_short = 0;
+            attr->dgain = 0;
+        }
+    }
+    t31_wdr_switch = 1;
+    return 0;
+}
+
 // Basic IOCTL handler matching reference behavior
 static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
@@ -6490,28 +6532,10 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned 
             return gate;
         return tx_isp_notify(NULL, t31_gpio_cmd_event(cmd), &rec);
     }
-    case 0x800456d8: { // TX_ISP_WDR_ENABLE - Enable WDR mode
-        int wdr_enable = 1;
-
-        pr_info("WDR mode ENABLE\n");
-
-        // Configure WDR enable (matches reference logic)
-        // In reference: *($s2_24 + 0x17c) = 1
-        // and calls tisp_s_wdr_en(1)
-
-        return 0;
-    }
-    case 0x800456d9: { // TX_ISP_WDR_DISABLE - Disable WDR mode
-        int wdr_disable = 0;
-
-        pr_info("WDR mode DISABLE\n");
-
-        // Configure WDR disable (matches reference logic)
-        // In reference: *($s2_23 + 0x17c) = 0
-        // and calls tisp_s_wdr_en(0)
-
-        return 0;
-    }
+    case 0x800456d8: /* TX_ISP_WDR_ENABLE: stock 0xf650 */
+        return tx_isp_wdr_switch(isp_dev, 1);
+    case 0x800456d9: /* TX_ISP_WDR_DISABLE: stock 0xf6fc */
+        return tx_isp_wdr_switch(isp_dev, 0);
     case 0x800456db: { /* TX_ISP_GET_AE_ALGO_HANDLE — OEM custom AE stats read */
         return tx_isp_get_ae_algo_handle(argp);
     }
