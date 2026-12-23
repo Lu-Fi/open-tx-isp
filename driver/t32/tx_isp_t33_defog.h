@@ -25,6 +25,16 @@
 #define T33_DEFOG_SEC_BYTES	0x294U
 #define T33_DEFOG_DMA_BYTES	0x2000U
 
+/* section 14: the position weights defog_count_weight35abc fills and what they are for */
+#define T33_DEFOG_S_W24		0x50	/* u16[24], 13 bits */
+#define T33_DEFOG_S_DIST	0x80	/* u16[31], 14 bits: every second distance class */
+#define T33_DEFOG_S_W		0xbe	/* u16: sensor size of the weights */
+#define T33_DEFOG_S_H		0xc0
+#define T33_DEFOG_S_ZOOM	0x1b1	/* byte: zoom of the weights, 0x80 = 1.0 */
+#define T33_DEFOG_S_WTAB	0x1b2	/* five tables of 32 bytes */
+#define T33_DEFOG_CELL_W	18U	/* pixels a weight cell */
+#define T33_DEFOG_CELL_H	10U
+
 static const struct t33_tcmd t33_defog_tmpl[] = {
 	{ 0x0a010, 1, 0 }, { 0x0a040, 4, 0 }, { 0x0a204, 10, 0 }, { 0x0a25c, 1, 0 }, { 0x0a050, 12, 1 },
 	{ 0x0a080, 16, 1 }, { 0x0a0c0, 8, 1 }, { 0x0a0e0, 8, 1 }, { 0x0a100, 8, 1 }, { 0x0a120, 8, 1 },
@@ -182,13 +192,14 @@ static const u16 t33_defog_dist_base[63] = {
 /* the section's weights are not for this size / zoom: defog_count_weight35abc needed */
 static inline int t33_defog_weights_needed(const u8 *sec, u32 w, u32 h)
 {
-	return sec[0x1b1] != 0x80 || t32_tp_le16(sec + 0xbe) != w || t32_tp_le16(sec + 0xc0) != h;
+	return sec[T33_DEFOG_S_ZOOM] != 0x80 || t32_tp_le16(sec + T33_DEFOG_S_W) != w ||
+	       t32_tp_le16(sec + T33_DEFOG_S_H) != h;
 }
 
 /* scratch bytes t33_defog_count_weight needs (13 maps of the cells) */
 static inline u32 t33_defog_scratch_bytes(u32 w, u32 h)
 {
-	return 13U * ((h + 5) / 10) * ((w + 9) / 18);
+	return 13U * ((h + T33_DEFOG_CELL_H / 2) / T33_DEFOG_CELL_H) * ((w + T33_DEFOG_CELL_W / 2) / T33_DEFOG_CELL_W);
 }
 
 static inline void t33_defog_put16(u8 *p, u16 v)
@@ -217,45 +228,50 @@ static inline void t33_defog_wtab(u32 n, const u8 *idx, const u8 *val, u8 *out)
 }
 
 /*
- * defog_count_weight35abc on a writable copy of section 14: the position
- * weights 0x50 (u16[24]), 0x80 (u16[31]) and 0x1b2 (5 x 32) for the size
- * w x h and the zoom sec[0x1b1]; m = zeroed scratch of
- * t33_defog_scratch_bytes(w, h).  0xbe / 0xc0 then hold w / h.
+ * Keep an ascending table of n u16 inside its field: a top entry above max
+ * becomes max and the entries below it (not entry 0) stay strictly increasing.
  */
-static inline void t33_defog_count_weight(u8 *sec, u32 w, u32 h, u8 *m)
+static inline void t33_defog_cap(u8 *tab, u32 n, u32 max)
 {
-	u32 rows = (h + 5) / 10, cols = (w + 9) / 18, n = rows * cols, scale, i, j;
+	u32 i, above;
+
+	if (t32_tp_le16(tab + 2 * (n - 1)) <= max)
+		return;
+	t33_defog_put16(tab + 2 * (n - 1), (u16)max);
+	for (i = n - 2; i > 0; i--) {
+		above = t32_tp_le16(tab + 2 * (i + 1));
+		if (t32_tp_le16(tab + 2 * i) < above)
+			break;
+		t33_defog_put16(tab + 2 * i, (u16)(above - 1));
+	}
+}
+
+/*
+ * defog_count_weight35abc (vendor 0x69244) on a writable copy of section 14:
+ * the position weights T33_DEFOG_S_W24, _DIST and _WTAB for the size w x h
+ * and the zoom; m = zeroed scratch of t33_defog_scratch_bytes(w, h).
+ * Binary oracle: tests/t33_binoracle/defogcw.conf.
+ */
+static inline void t33_defog_weights(u8 *sec, u32 w, u32 h, u32 zoom, u8 *m)
+{
+	u32 rows = (h + T33_DEFOG_CELL_H / 2) / T33_DEFOG_CELL_H, cols = (w + T33_DEFOG_CELL_W / 2) / T33_DEFOG_CELL_W;
+	u32 n = rows * cols, scale, i, j;
 	static const u8 ref[8][2] = { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 1, 0 }, { 1, 1 }, { 1, 2 }, { 2, 0 }, { 2, 1 } };
-	u16 dist[63], v;
+	u8 *w24 = sec + T33_DEFOG_S_W24, *dist31 = sec + T33_DEFOG_S_DIST, *wtab = sec + T33_DEFOG_S_WTAB;
+	u16 dist[63];
 	u8 *mm[8], *ix[5];
 	int row, col, yy, xx;
 
-	scale = ((h * w + 0x3f4) / 0x7e9 * sec[0x1b1] + 0x40) >> 7;
+	/* 1024 for 1920 x 1080 at zoom 0x80 */
+	scale = ((h * w + 1012) / 2025 * zoom + 64) >> 7;
 	for (i = 0; i < 24; i++)
-		t33_defog_put16(sec + 0x50 + 2 * i, (u16)((t33_defog_w24_base[i] * scale + 0x2000) >> 14));
+		t33_defog_put16(w24 + 2 * i, (u16)((t33_defog_w24_base[i] * scale + (1 << 13)) >> 14));
 	for (i = 0; i < 63; i++)
-		dist[i] = (u16)((t33_defog_dist_base[i] * scale + 0x1000) >> 13);
+		dist[i] = (u16)((t33_defog_dist_base[i] * scale + (1 << 12)) >> 13);
 	for (i = 0; i < 31; i++)
-		t33_defog_put16(sec + 0x80 + 2 * i, dist[2 * i + 1]);
-	/* keep the tables inside their fields, strictly increasing at the top */
-	if (t32_tp_le16(sec + 0x50 + 46) >> 13) {
-		t33_defog_put16(sec + 0x50 + 46, 0x1fff);
-		for (i = 22; i > 0; i--) {
-			v = t32_tp_le16(sec + 0x50 + 2 * i + 2);
-			if (t32_tp_le16(sec + 0x50 + 2 * i) < v)
-				break;
-			t33_defog_put16(sec + 0x50 + 2 * i, v - 1);
-		}
-	}
-	if (t32_tp_le16(sec + 0x80 + 60) >> 14) {
-		t33_defog_put16(sec + 0x80 + 60, 0x3fff);
-		for (i = 29; i > 0; i--) {
-			v = t32_tp_le16(sec + 0x80 + 2 * i + 2);
-			if (t32_tp_le16(sec + 0x80 + 2 * i) < v)
-				break;
-			t33_defog_put16(sec + 0x80 + 2 * i, v - 1);
-		}
-	}
+		t33_defog_put16(dist31 + 2 * i, dist[2 * i + 1]);
+	t33_defog_cap(w24, 24, (1 << 13) - 1);
+	t33_defog_cap(dist31, 31, (1 << 14) - 1);
 	for (i = 0; i < 8; i++)
 		mm[i] = m + i * n;
 	for (i = 0; i < 5; i++)
@@ -287,13 +303,19 @@ static inline void t33_defog_count_weight(u8 *sec, u32 w, u32 h, u8 *m)
 		ix[3][i] = mm[5][i] >> 1;
 		ix[4][i] = mm[7][i] >> 1;
 	}
-	t33_defog_wtab(n, ix[0], mm[0], sec + 0x1b2);
-	t33_defog_wtab(n, ix[1], mm[1], sec + 0x1d2);
-	t33_defog_wtab(n, ix[2], mm[3], sec + 0x1f2);
-	t33_defog_wtab(n, ix[3], mm[2], sec + 0x212);
-	t33_defog_wtab(n, ix[4], mm[6], sec + 0x232);
-	t33_defog_put16(sec + 0xbe, (u16)w);
-	t33_defog_put16(sec + 0xc0, (u16)h);
+	t33_defog_wtab(n, ix[0], mm[0], wtab);
+	t33_defog_wtab(n, ix[1], mm[1], wtab + 32);
+	t33_defog_wtab(n, ix[2], mm[3], wtab + 2 * 32);
+	t33_defog_wtab(n, ix[3], mm[2], wtab + 3 * 32);
+	t33_defog_wtab(n, ix[4], mm[6], wtab + 4 * 32);
+}
+
+/* the weights for the section's own zoom; the section then names the size they are for */
+static inline void t33_defog_count_weight(u8 *sec, u32 w, u32 h, u8 *m)
+{
+	t33_defog_weights(sec, w, h, sec[T33_DEFOG_S_ZOOM], m);
+	t33_defog_put16(sec + T33_DEFOG_S_W, (u16)w);
+	t33_defog_put16(sec + T33_DEFOG_S_H, (u16)h);
 }
 
 /*
