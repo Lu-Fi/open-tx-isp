@@ -64178,138 +64178,96 @@ static int32_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a400 origin=model_output original=ispcore_activate_module */
-int ispcore_activate_module(void *arg1) {
-    int *i = 0;
-    int *result = -22;
+/*
+ * ispcore_activate_module (vendor tx-isp-t23.ko 0x6a400, 0x280 bytes): the
+ * internal "activate" op of the core subdev.  Only a core in state 1 is
+ * activated: clock parents and rates, clocks on, every frame channel from
+ * state 1 to 2, the tuning event 0x4000000, then the activate op of the 16
+ * subdev slots; the core ends in state 2.
+ * Returns -22 for a NULL / ERR_PTR subdev or core, -1 when a channel is not
+ * in state 1 (clocks stay on, core stays in state 1), else 0.
+ */
+int ispcore_activate_module(void *arg1)
+{
+	char *sd = arg1;
+	char *core;
+	struct clk **clks;
+	char **slot;
+	char *tun;
+	uint32_t i;
 
-    if (arg1 != 0) {
-        if ((unsigned int)arg1 >= 0xfffff001)
-            return -22;
+	if (sd == NULL || (uintptr_t)sd >= 0xfffff001)
+		return -22;
+	core = *(char **)(sd + 0xd4);
+	if (core == NULL || (uintptr_t)core >= 0xfffff001)
+		return -22;
+	if (FC32(core, 0xe8) != 1)
+		return 0;
 
-        {
-            void *s0 = *(void **)((char *)arg1 + 0xd4);
-            result = -22;
+	/*
+	 * openimp #813: vendor ispcore_set_clk_parent(clk_name, "cgu_isp"),
+	 * (clka_name, "cgu_vpu").  The stream path applies the same step in
+	 * t23_core_clk_params() before the stream clocks.
+	 */
+	t23_clk_set_parent(&t23_clk_kernel_ops, clk_name, "cgu_isp");
+	t23_clk_set_parent(&t23_clk_kernel_ops, clka_name, "cgu_vpu");
 
-            if (s0 != 0 && (unsigned int)s0 < 0xfffff001) {
-                result = 0;
+	/*
+	 * Stock 0x6a4c0..0x6a518: clks[0] = cgu_isp gets the isp_clk module
+	 * parameter, clks[1] = cgu_vpu (the ISP AXI clock) isp_clka; a clock
+	 * that reports the rate 0xffff is not enabled.
+	 */
+	clks = *(struct clk ***)(sd + 0xbc);
+	for (i = 0; i < FC32(sd, 0xc0); i++) {
+		int rate = private_clk_get_rate(clks[i]);
 
-                if (*((int *)((char *)s0 + 0xe8)) == 1) {
-                    int *s1 = *(int **)((char *)arg1 + 0xbc);
-                    /*
-                     * openimp #813: the lift called the char return of
-                     * get_clk_name / get_clka_name as a function pointer.
-                     * Vendor: ispcore_set_clk_parent(clk_name, "cgu_isp"),
-                     * (clka_name, "cgu_vpu").  This function is not wired
-                     * to /dev/tx-isp; the live path applies the same step
-                     * in t23_core_clk_params() before the stream clocks.
-                     */
-                    t23_clk_set_parent(&t23_clk_kernel_ops, clk_name, "cgu_isp");
-                    t23_clk_set_parent(&t23_clk_kernel_ops, clka_name, "cgu_vpu");
+		if (i == 0)
+			private_clk_set_rate(clks[i], get_isp_clk());
+		else if (i == 1)
+			private_clk_set_rate(clks[i], get_isp_clka());
+		if (rate != 0xffff)
+			private_clk_enable(clks[i]);
+	}
 
-                    int *i = 0;
+	/* frame channels (0xc4 bytes each, state word +0x74): 1 -> 2 */
+	for (i = 0; i < FC32(core, 0x158); i++) {
+		char *chan = (char *)(uintptr_t)FC32(core, 0x154) + i * 0xc4;
 
-                    while ((unsigned int)i < *(int *)((char *)arg1 + 0xc0)) {
-                        int rate = private_clk_get_rate(*s1);
-                        int a0_3;
+		if (FC32(chan, 0x74) != 1) {
+			isp_printf(2, LC84, i);	/* stock 0x6a580 */
+			return -1;
+		}
+		FC32(chan, 0x74) = 2;
+	}
 
-                        /*
-                         * Stock (0x6a4c0..0x6a518): clks[0] = cgu_isp gets
-                         * the isp_clk module parameter, clks[1] = cgu_vpu
-                         * (the ISP AXI clock) isp_clka.  The decompiled
-                         * copy read *(clk + 0x84) / *(clk + 0x90) instead,
-                         * i.e. the flags / init_state words of the clk
-                         * table entry three slots further on (struct clk
-                         * is 40 bytes), so isp_clk= / isp_clka= on the
-                         * command line never reached the hardware.
-                         */
-                        if (i == 0) {
-                            a0_3 = *s1;
-                            private_clk_set_rate(a0_3, get_isp_clk());
-                        } else if (i == 1) {
-                            a0_3 = *s1;
-                            private_clk_set_rate(a0_3, get_isp_clka());
-                        }
+	/* openimp #1539: stock 0x6a5b4 calls the tuning event hook with (tun, 0x4000000, 0) */
+	tun = *(char **)(core + 0x1c0);
+	(*(int (**)(void *, int, int))(tun + 0x40d0))(tun, 0x4000000, 0);
 
-                        if (rate != 0xffff)
-                            private_clk_enable(*s1);
+	/*
+	 * openimp #1539: the 16 subdev pointers core+0x38..0x74, 4-byte stride
+	 * (stock addiu s2,s2,4).  sub->ops (+0xc4) ->internal (+0x10) ->activate
+	 * (word 0); a result other than 0 / -515 ends the walk.
+	 */
+	for (slot = (char **)(core + 0x38); slot != (char **)(core + 0x78); slot++) {
+		char *sub = *slot;
+		int (**internal)(void *);
+		int ret;
 
-                        i = (void *)(uintptr_t)((uintptr_t)i + (1));
-                        s1 = s1 + 1;    /* next struct clk * (was 1 byte) */
-                    }
+		if (sub == NULL || (uintptr_t)sub >= 0xfffff001)
+			continue;
+		internal = *(int (***)(void *))(*(char **)(sub + 0xc4) + 0x10);
+		if (internal == NULL || internal[0] == NULL)
+			continue;
+		ret = internal[0](sub);
+		if (ret != 0 && ret != -515) {
+			isp_printf(2, LC85, *(char **)(sub + 8));	/* stock 0x6a610 */
+			break;
+		}
+	}
 
-                    int *a2 = 0;
-
-                    while (1) {
-                        if ((unsigned int)a2 >= *(int *)((char *)s0 + 0x158))
-                            break;
-
-                        {
-                            void *v0_10 = (void *)((uintptr_t)a2 * 0xc4 + *(int *)((char *)s0 + 0x154));
-
-                            if (*((int *)((char *)v0_10 + 0x74)) != 1) {
-                                isp_printf(2, LC84, a2);	/* stock 0x6a580 */
-                                return -1;
-                            }
-
-                            *((int *)((char *)v0_10 + 0x74)) = 2;
-                            a2 = (void *)(uintptr_t)((uintptr_t)a2 + (1));
-                        }
-                    }
-
-                    {
-                        void *a0_6 = *(void **)((char *)s0 + 0x1c0);
-                        /* openimp #1539: stock 0x6a5b4 calls the tuning event hook with (tun, 0x4000000, 0) */
-                        (*(int (**)(void *, int, int))((char *)a0_6 + 0x40d0))(a0_6, 0x4000000, 0);
-                    }
-
-                    {
-                        /* openimp #1539: stock walks the 16 subdev pointers s0+0x38..0x74 with a 4-byte stride
-                         * (addiu s2,s2,4); the lift stepped one byte */
-                        int *s2 = (int *)((char *)s0 + 0x38);
-                        void *s1_2 = *(void **)s2;
-
-                        while (1) {
-                            if (s1_2 == 0) {
-                                s2++;
-                            } else if ((unsigned int)s1_2 >= 0xfffff001) {
-                                s2++;
-                            } else {
-                                int *v0_14 = *(int **)((*(void **)((char *)s1_2 + 0xc4)) + 0x10);
-
-                                if (v0_14 == 0) {
-                                    s2++;
-                                } else {
-                                    int *v0_15 = *v0_14;
-
-                                    if (v0_15 == 0) {
-                                        s2++;
-                                    } else {
-                                        int v0_16 = ((int (*)(uintptr_t))v0_15)(s1_2);
-                                        s2++;
-
-                                        if (v0_16 != 0 && v0_16 != 0xfffffdfd) {
-                                            isp_printf(2, LC85, *(char **)((char *)s1_2 + 8));	/* stock 0x6a610 */
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (s2 == (int *)((char *)s0 + 0x78))
-                                break;
-
-                            s1_2 = *(void **)s2;
-                        }
-                    }
-
-                    *((int *)((char *)s0 + 0xe8)) = 2;
-                    return 0;
-                }
-            }
-        }
-    }
-
-    return result;
+	FC32(core, 0xe8) = 2;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a680 origin=model_output original=dump_msca_regs */

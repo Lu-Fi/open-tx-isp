@@ -7,6 +7,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-23: T23 de-lift chain (openimp #539)
 
 - `tx_isp_vic_start` (driver/t23/tx_isp_t23_core.c): the 340 lifted lines behind its unconditional `return regtrace_t23_vic_start_repaired(...)` are removed. They never ran; the object is the same in the default, all-options and trace builds (layout-pinned compare, 1658 functions SAME, 0 other). No behaviour change, not device-relevant.
+- `ispcore_activate_module` is readable C now (vendor 0x6a400), oracle-proven against the vendor ko, not bit-exact: `tools/ko_emu/oracle_t23_vin_1539.py` 1000 cases, 0 mismatches, 160/160 vendor instructions, 10/10 object mutants die. The oracle gained full-walk cases (every fourth case reaches subdev slot 15); before, a walk of 15 instead of 16 slots passed. `tests/check_t23_lift_1539.sh` follows the new text. No behaviour change.
 
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
