@@ -4554,3 +4554,12 @@ t31_binoracle_p539aei:
 ORACLES += t31_binoracle_p1876
 t31_binoracle_p1876:
 	./t31_binoracle/run.sh p1876
+
+# openimp #1878: T31 custom AE library open: tisp_ae_algo_init and the exposure fill of the ioctl vs the vendor module
+.PHONY: t31_binoracle_p1878 t31_binoracle_p1878o
+ORACLES += t31_binoracle_p1878 t31_binoracle_p1878o
+t31_binoracle_p1878:
+	./t31_binoracle/run.sh p1878
+
+t31_binoracle_p1878o:
+	./t31_binoracle/run.sh p1878o
