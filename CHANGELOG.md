@@ -1254,6 +1254,10 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-23: tests: T31 sdnspa oracle mutations hit the SDNS getter again (openimp #1864)
+
+- Since 25381c852 `tx_isp_tuning.c` has MDNS twins of the two mutated lines (`memcpy(out_buf, e->p, e->len)`, `*size_buf = e->len`) before the SDNS ones, so mutations 9 and 10 of `tests/t31_binoracle/sdnspa.conf` changed MDNS code and survived (`run.sh` exit 1). They now name the SDNS occurrences (`#2`, `#4`); test-only, the oracle is unchanged (8000 cases equal, 10/10 mutants detected).
+
 ## 2026-12-23: T31: seven dead functions removed (openimp #539)
 
 - `tx_isp_tuning.c`: `tiziano_awb_dump`, `JZ_Isp_Awb_Reg2par` (+ its struct), `tiziano_ae_dump`, `tiziano_bcsh_seed_fallback_defaults`, `isp_event_dispatcher`; `tx_isp_csi.c`: `tx_isp_csi_irq_handler` (114 machine-classed lines, its installer was removed earlier) and `cpm_read32`. All were unreferenced statics the compiler already dropped: 272 source lines less, the module is unchanged (per-function object compare 597 + 13 SAME, same symbols and section sizes). List and restore note: `driver/t31/audit/removed_dead_1223.tsv`.
