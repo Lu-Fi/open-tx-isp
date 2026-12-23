@@ -481,6 +481,10 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `driver/t31/tx_isp_t31_awb_simd.h`: `t31_fixmul_fast` (default `t31_awb_impl` 1/2) multiplied in 64 bit; stock `fix_point_mult2_32` (tx-isp-t31.ko 0x11014) splits the operands at q and wraps the fraction product, so q = 0 (stock 4ab) and q >= 17 gave other results. Those q now take the stock formula (`t31_vendor_fixmul_u32`); q 1..16 keep the one-multiply path (provably equal there). `t31_fixdiv_fast` ran a 64-bit remainder; stock `fix_point_div_32` (0x11084) wraps a 32-bit remainder when den >= 2^31: such divisors now take the stock loop. q is `_AwbPointPos[0] & 0x1f` from the tuning bin (default 10, unchanged result).
 - `tests/t31_awb_simd_host_test.c`: the reference mode uses the stock helpers (as the driver's `tx_isp_fixpt.h`), not the 64-bit `tx_isp_math.h` ones; fixmul/fixdiv for q 0..31 and the whole detection (modes 0/1/2) also at q 0, 16, 17, 20, 31. Fails on the old header (900668 failures), 5 mutants killed. On-device `t31_awb_selftest` also tries q 0, 16, 17.
 
+## 2026-12-23: tests: T31 sdnspa oracle mutations hit the SDNS getter again (openimp #1864)
+
+- Since 25381c852 `tx_isp_tuning.c` has MDNS twins of the two mutated lines (`memcpy(out_buf, e->p, e->len)`, `*size_buf = e->len`) before the SDNS ones, so mutations 9 and 10 of `tests/t31_binoracle/sdnspa.conf` changed MDNS code and survived (`run.sh` exit 1). They now name the SDNS occurrences (`#2`, `#4`); test-only, the oracle is unchanged (8000 cases equal, 10/10 mutants detected).
+
 ## 2026-12-23: T31: seven dead functions removed (openimp #539)
 
 - `tx_isp_tuning.c`: `tiziano_awb_dump`, `JZ_Isp_Awb_Reg2par` (+ its struct), `tiziano_ae_dump`, `tiziano_bcsh_seed_fallback_defaults`, `isp_event_dispatcher`; `tx_isp_csi.c`: `tx_isp_csi_irq_handler` (114 machine-classed lines, its installer was removed earlier) and `cpm_read32`. All were unreferenced statics the compiler already dropped: 272 source lines less, the module is unchanged (per-function object compare 597 + 13 SAME, same symbols and section sizes). List and restore note: `driver/t31/audit/removed_dead_1223.tsv`.
