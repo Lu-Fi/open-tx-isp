@@ -1138,6 +1138,13 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-23: T31: four live tuning functions proven against the vendor module (openimp #539)
+
+- New hand oracle blocks in `tests/t31_binoracle/` for functions the automatic oracle could not generate; no driver change, all four are vendor-equal:
+  `p539aem` = `tisp_ae_manual_set` (SetAeAttr, vendor 0x546d4; 38 attribute words by value, 2000 cases, 10/10 mutants);
+  `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
+- Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
