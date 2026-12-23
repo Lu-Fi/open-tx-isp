@@ -8765,7 +8765,9 @@ int32_t subdev_sensor_ops_ioctl(void *file, int32_t cmd, void *arg)
 		 * struct tx_isp_dbg_register (the sensor's own ioctl does not know these events,
 		 * forwarding there made IMP_ISP_Set/GetSensorRegister a silent no-op). */
 		if (!active) {
-			isp_printf(1, "[%d] Don't have active sensor!\n", 0x21f);
+			/* stock source lines of the s / g register helpers */
+			isp_printf(1, "[%d] Don't have active sensor!\n",
+				   cmd == T21_SENSOR_EVENT_S_REGISTER ? 416 : 401);
 			return -1;
 		}
 		{
