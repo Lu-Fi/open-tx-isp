@@ -5040,3 +5040,14 @@ t31_binoracle_p539aem:
 
 t31_binoracle_p539tu1:
 	./t31_binoracle/run.sh p539tu1
+
+# openimp #1843: T31 short-exposure (WDR) AE controller vs the vendor module (need T31_OEM_KO, T31_CC):
+# p1843ae1 = tisp_ae1_ctrls_update, tisp_ae1_expt, tisp_set_ae1_ag, tisp_set_sensor_integration_time_short;
+# p1843imp = tisp_ae1_process_impl
+.PHONY: t31_binoracle_p1843ae1 t31_binoracle_p1843imp
+ORACLES += t31_binoracle_p1843ae1 t31_binoracle_p1843imp
+t31_binoracle_p1843ae1:
+	./t31_binoracle/run.sh p1843ae1
+
+t31_binoracle_p1843imp:
+	./t31_binoracle/run.sh p1843imp
