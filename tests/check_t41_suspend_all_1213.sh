@@ -29,7 +29,7 @@ if [ $mut = 1 ]; then
 fi
 o=$d/tx_isp_t41_recovered.o
 if [ -n "$T41_OEM_KO" ] && [ -f "$T41_OEM_KO" ] && [ -f "$o" ] && python3 -c 'import unicorn, elftools' 2>/dev/null; then
-	python3 "$(dirname "$0")/../tools/ko_emu/t33_binoracle.py" "$T41_OEM_KO" "$o" "$(dirname "$0")/t41/oracle_specs_1213/tisp_suspend_all.spec" --n 200 --faultequal | tail -1 | grep -q ', 0 mismatches' || { echo "check_t41_suspend_all_1213: oracle mismatch"; exit 1; }
+	python3 "$(dirname "$0")/../tools/ko_emu/t33_binoracle.py" "$T41_OEM_KO" "$o" "$(dirname "$0")/t41/oracle_specs_1213/tisp_suspend_all.spec" --n 200 --faultequal --max-fault-pct 50 | tail -1 | grep -q ', 0 mismatches' || { echo "check_t41_suspend_all_1213: oracle mismatch"; exit 1; }
 	echo "check_t41_suspend_all_1213: ok (source + oracle)"
 else
 	echo "check_t41_suspend_all_1213: ok (source; oracle SKIP: set T41_OEM_KO and build driver/t41)"

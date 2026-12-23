@@ -4,6 +4,7 @@
 # first instruction of the next function runs as that delay slot and control goes to the OLD branch target.
 # Engines: tools/ko_emu/ko_emu.py KoEmu.call, optdiff.py Inst.run_raw, oracle_t41_vae_direct_1480.py kcall,
 # tests/t20_fw/vdiff/emu.py Machine.call.  Self-contained: builds a tiny MIPS ELF object, no vendor input.
+# --elf OUT KIND writes the tiny object only (f_fault: fault KIND in a delay slot, f_ref: a0 + 2).
 # Prints one line per engine and "ko_emu_ctxreset_1825: N ok, M bad"; rc 1 if any engine reused stale state.
 import os, struct, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +76,8 @@ def t20(path):
     return g, f, x
 
 
+if len(sys.argv) == 4 and sys.argv[1] == "--elf":         # tiny object for other guards: --elf OUT break|lw-unmapped|lw-unaligned
+    elf(sys.argv[2], TRAPS[sys.argv[3].replace("-", " ")][0]); sys.exit(0)
 ENGINES = (("ko_emu", koemu), ("optdiff", optdiff), ("vae_direct_1480", vae), ("t20_vdiff", t20))
 if len(sys.argv) == 3 and sys.argv[1] == "--engine":      # one engine per process: optdiff rebinds ko_emu.BASE
     ok = bad = 0

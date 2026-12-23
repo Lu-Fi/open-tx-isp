@@ -722,6 +722,9 @@ def main():
                     '(vendor / old) object: both directions of every conditional branch, printed after the run')
     ap.add_argument('--harvest', action='store_true', help='add the immediates of the vendor function to the random argument values')
     ap.add_argument('--faultequal', action='store_true', help='both sides stopping with the same fault on a case count as equal (random pointers)')
+    ap.add_argument('--max-fault-pct', dest='max_fault_pct', type=float, default=100.0,
+                    help='with --faultequal: rc 2 when more than P %% of the cases of a function fault equally (only the prefix '
+                         'before the fault was compared; openimp #1833); default 100 = off')
     ap.add_argument('--cov', action='store_true', help='alias of --cover for every function of the spec')
     ap.add_argument('--max-insns', type=int, default=20_000_000, help='instruction budget per call (a longer run counts as a stop)')
     ap.add_argument('--stop-first', action='store_true', help='stop at the first mismatch (mutant detection)')
@@ -807,7 +810,7 @@ def main():
         if v not in oem.symaddr or o not in our.symaddr:
             print('t33_binoracle: global %s / %s missing' % (v, o)); return 2
     cov = cover_setup(oem, a.cover.split(',') if a.cover else [f[0] for f in fns]) if (a.cover or a.cov) else None
-    bad = 0; total = 0
+    bad = 0; total = 0; overfault = []
     for vfn, ofn, ret, argt in fns:
         if a.only and vfn != a.only:
             continue
@@ -932,7 +935,10 @@ def main():
                 print('MISMATCH %s(%s): %s' % (vfn, ', '.join(shown), diff))
         print('%s: %d cases, %d mismatches' % (vfn, a.n + len(fixed), nf))
         if a.faultequal:
-            print('FAULTS %s %d' % (vfn, faults[0])); faults[0] = 0
+            print('FAULTS %s %d' % (vfn, faults[0]))
+            nc = a.n + len(fixed)
+            if nc and 100.0 * faults[0] / nc > a.max_fault_pct: overfault.append('%s %d/%d' % (vfn, faults[0], nc))
+            faults[0] = 0
         if a.report:
             rep[vfn] = {'cases': st['cases'], 'mismatches': nf, 'kinds': st['kinds'], 'distinct_ret': len(st['rets']),
                         'modified_cases': st['modified'], 'cases_with_calls': st['with_calls'], 'cov': bcov.result()}
@@ -947,7 +953,13 @@ def main():
     if a.report:
         import json
         json.dump(rep, open(a.report, 'w'), indent=1)
-    return 1 if bad else 0
+    if bad:
+        return 1
+    if total == 0:      # nothing compared is not a pass (openimp #1833)
+        print('t33_binoracle: FAIL, no case ran'); return 2
+    if overfault:
+        print('t33_binoracle: FAIL, equal faults over %g %% of the cases (prefix only): %s' % (a.max_fault_pct, ', '.join(overfault))); return 2
+    return 0
 
 
 def _cond_branch(w, pc):

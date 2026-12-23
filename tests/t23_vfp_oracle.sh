@@ -23,7 +23,7 @@ if command -v python3 >/dev/null && ! python3 -c 'import sys; from elftools.elf.
 fi
 fail=0
 for s in "$HERE"/t23_vfp_oracle/*.spec; do
-	out=$(python3 "$PY" "$KO" "$OBJ" "$s" --n 300 --faultequal --max-insns 300000 2>&1); rc=$?
+	out=$(python3 "$PY" "$KO" "$OBJ" "$s" --n 300 --faultequal --max-fault-pct 50 --max-insns 300000 2>&1); rc=$?
 	if [ $rc -ne 0 ]; then
 		echo "t23_vfp_oracle: FAIL $(basename "$s")"; echo "$out" | grep -v '^ ' | head -5; fail=1
 	fi
