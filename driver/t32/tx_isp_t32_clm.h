@@ -169,6 +169,39 @@ static inline int t32_clm_sat_limits(unsigned int mode, u32 *lo, u32 *hi)
 	return 0;
 }
 
+/*
+ * Mode 6 (a user matrix through tisp_set_csc_attr) in tisp_clm_write_csc_para
+ * 0x891fc / tisp_clm_write_reg 0x8a058: a coefficient c of the RGB -> YCbCr
+ * matrix above 1.0 (c >> 16 > 0) gives round(2^27 / (65536 - c)), signed
+ * division, (q >> 1) + (q & 1); else the mode-0 value.  c == 1.0: the vendor
+ * divides by zero (no teq, undefined LO); ours gives 0, the value of its
+ * neighbours (beyond vendor, docs/BEYOND_VENDOR.md, openimp #1808).
+ */
+static inline u32 t32_clm_lim6(int c, u32 def)
+{
+	int q;
+
+	if ((c >> 16) <= 0)
+		return def;
+	if (c == 0x10000)
+		return 0;	/* beyond vendor: no division by zero */
+	q = 0x8000000 / (0x10000 - c);
+	return (u32)((q >> 1) + (q & 1));
+}
+
+/* the limits of mode 0..5, mode 6 from m1[2] (low) and m1[0] (high), 0 above */
+static inline void t32_clm_sat_limits_m(unsigned int mode, const int m1[9], u32 *lo, u32 *hi)
+{
+	*lo = 0;
+	*hi = 0;
+	if (mode == 6) {
+		*lo = t32_clm_lim6(m1[2], 0x242);
+		*hi = t32_clm_lim6(m1[0], 0x2da);
+		return;
+	}
+	(void)t32_clm_sat_limits(mode, lo, hi);
+}
+
 static inline s16 t32_clm_s16(const u8 *p)
 {
 	return (s16)(p[0] | p[1] << 8);
@@ -396,7 +429,7 @@ static inline void t32_clm_csc_para(const struct t32_clm_ctx *ctx, const int m1[
 {
 	u32 lo = 0, hi = 0;
 
-	t32_clm_sat_limits(ctx->mode, &lo, &hi);
+	t32_clm_sat_limits_m(ctx->mode, m1, &lo, &hi);
 	T32_FWR(w, *n, 0x10044, (t32_clm_abs6(ctx->csc[7]) & 0x7ff) << 16 |
 		(t32_clm_abs6(ctx->csc[2]) & 0x7ff));
 	T32_FWR(w, *n, 0x10048, (t32_clm_abs6(ctx->csc[4]) & 0x1ff) << 16 |
@@ -445,7 +478,7 @@ static inline void t32_clm_regs(const struct t32_clm_ctx *ctx, const int m1[9],
 	const u8 *sec = ctx->sec;
 	u32 lo = 0, hi = 0;
 
-	t32_clm_sat_limits(ctx->mode, &lo, &hi);
+	t32_clm_sat_limits_m(ctx->mode, m1, &lo, &hi);
 	T32_FWR(w, *n, 0x10040, t32_tp_le16(sec + T32_CLM_SEC_GAIN) & 0x7ff);
 	T32_FWR(w, *n, 0x10044, (t32_clm_abs6(ctx->csc[7]) & 0x7ff) << 16 |
 		(t32_clm_abs6(ctx->csc[2]) & 0x7ff));
@@ -469,6 +502,30 @@ static inline void t32_clm_regs(const struct t32_clm_ctx *ctx, const int m1[9],
 	T32_FWR(w, *n, 0x100a8, (ctx->ratio[1] & 0x3ff) << 16 | (ctx->ratio[0] & 0x3ff));
 	T32_FWR(w, *n, 0x100ac, (ctx->shift[1] & 0xf) << 8 | (ctx->shift[0] & 0xf));
 	T32_FWR(w, *n, 0x10010, 1);
+}
+
+/*
+ * tisp_clm_refresh_by_csc (0x8aec4): tisp_csc_api_get into the state (+4:
+ * mode word, RGB -> YCbCr matrix +8, YCbCr -> RGB matrix +52), then
+ * tisp_clm_write_csc_para, tisp_clm_calc_para_refresh (the two range ratios)
+ * and tisp_clm_write_reg.  ap: the 92 byte CSC set; m1 receives its matrix.
+ */
+static inline void t32_clm_refresh_by_csc(struct t32_clm_ctx *ctx, const u8 *ap, int m1[9],
+					  struct t32_front_write *w, unsigned int *n)
+{
+	unsigned int i;
+
+	ctx->mode = t32_front_le32(ap);
+	for (i = 0; i < 9; i++) {
+		m1[i] = (int)t32_front_le32(ap + 4 + 4 * i);
+		ctx->csc[i] = (int)t32_front_le32(ap + 48 + 4 * i);
+	}
+	t32_clm_csc_para(ctx, m1, w, n);
+	t32_clm_ratio((int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG0 + 2) - (int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG0),
+		      &ctx->ratio[0], &ctx->shift[0]);
+	t32_clm_ratio((int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG1 + 2) - (int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG1),
+		      &ctx->ratio[1], &ctx->shift[1]);
+	t32_clm_regs(ctx, m1, w, n);
 }
 
 /*

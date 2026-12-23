@@ -19,6 +19,7 @@
 #include <linux/delay.h>
 #include <linux/gfp.h>
 #include <linux/slab.h>
+#include <linux/mutex.h>
 #include <linux/vmalloc.h>
 #include <linux/workqueue.h>
 #include <linux/dma-mapping.h>
@@ -1550,6 +1551,65 @@ static void t33_csccr_info_init(const struct t32_front_write *w, int r)
 }
 #endif
 
+#ifndef TX_ISP_T33
+/*
+ * T32 csc_para[0] (openimp #1808): the vendor's CSC context { section copy,
+ * working block (csc_cp), API image (csc_ap) }, set up as tisp_csc_init does
+ * next to t32_csc_init.  tisp_set_csc_attr = tisp_csc_api_set (registers at
+ * once) + tisp_bcsh_refresh_by_csc + tisp_clm_refresh_by_csc (ctup), both fed
+ * by tisp_csc_api_get; tisp_get_csc_attr = tisp_csc_api_get.  api_get is the
+ * shipped module's form (t32_csc_api_image_get, 71bfc866).
+ */
+static u8 t32_csc_sec[T32_CSC_BYTES], t32_csc_full[0x28], t32_csc_api[T32_CSC_API_BYTES];
+static struct t32_csc_ctx t32_csc_ctx0 = { t32_csc_sec, t32_csc_full, t32_csc_api };
+static struct t32_csc_ctx *t32_csc_live;	/* NULL until the CSC section was accepted */
+static DEFINE_MUTEX(t32_csc_lock);
+
+static void t32_csc_ctx_start(const u8 *sec)
+{
+	mutex_lock(&t32_csc_lock);
+	t32_csc_ctx_setup(&t32_csc_ctx0, sec);
+	t32_csc_live = &t32_csc_ctx0;
+	mutex_unlock(&t32_csc_lock);
+}
+
+int t32_hw_csc_set_attr(u32 ch, const void *buf)
+{
+	struct t32_front_write w[T32_FRONT_MAX_WRITES];
+	u8 ap[T32_CSC_API_BYTES];
+	int n, i, r;
+
+	if (ch)
+		return 0;
+	mutex_lock(&t32_csc_lock);
+	if (!t32_csc_live) {
+		mutex_unlock(&t32_csc_lock);
+		return 0;
+	}
+	n = t32_csc_api_set(t32_csc_live, buf, w);
+	for (i = 0; i < n; i++)
+		isp_wr(w[i].reg, w[i].val);
+	r = t32_csc_api_image_get(t32_csc_live, ap);
+	mutex_unlock(&t32_csc_lock);
+	if (!r)
+		t32_ctup_csc_refresh(ch, ap);
+	return 0;
+}
+
+int t32_hw_csc_get_attr(u32 ch, void *buf)
+{
+	int r = -1;
+
+	if (ch)
+		return -1;
+	mutex_lock(&t32_csc_lock);
+	if (t32_csc_live)
+		r = t32_csc_api_image_get(t32_csc_live, buf);
+	mutex_unlock(&t32_csc_lock);
+	return r;
+}
+#endif
+
 static void t32_front_init(void)
 {
 	struct t32_front_write w[T32_FRONT_MAX_WRITES];
@@ -1581,6 +1641,9 @@ static void t32_front_init(void)
 #ifdef TX_ISP_T33
 		if (n)
 			t33_csc_init_slots(bin + off);
+#else
+		if (n)
+			t32_csc_ctx_start(bin + off);	/* tisp_csc_init's context (#1808) */
 #endif
 		for (i = 0; !T32_SOC_LIST_IRQ && i < n; i++)
 			isp_wr(w[i].reg, w[i].val);
@@ -6552,6 +6615,10 @@ void t32_hw_exit(void)
 
 #ifdef TX_ISP_T33
 	t33_msca_attr_exit();
+#else
+	mutex_lock(&t32_csc_lock);
+	t32_csc_live = NULL;	/* tisp_csc_deinit: no CSC context after the exit (#1808) */
+	mutex_unlock(&t32_csc_lock);
 #endif
 	if (!isp_base)
 		return;

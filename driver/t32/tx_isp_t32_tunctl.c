@@ -392,8 +392,21 @@ int t33_tisp_get_csc_attr(u32 ch, void *buf);
 int t32_tx_os_tisp_set_csc_attr(u32 ch, void *buf) { t33_tisp_set_csc_attr(ch, buf); return 0; }
 int t32_tx_os_tisp_get_csc_attr(u32 ch, void *buf) { t33_tisp_get_csc_attr(ch, buf); return 0; }
 #else
-int t32_tx_os_tisp_set_csc_attr(u32 ch, void *buf) { return t32_tc_put(t32_tc[ch].csc, buf, 92); }
-int t32_tx_os_tisp_get_csc_attr(u32 ch, void *buf) { return t32_tc_put(buf, t32_tc[ch].csc, 92); }
+/*
+ * T32 (openimp #1808): tisp_set_csc_attr / tisp_get_csc_attr on the live CSC
+ * context (tx_isp_t32_hw.c); the copy answers the get before the context exists.
+ */
+int t32_tx_os_tisp_set_csc_attr(u32 ch, void *buf)
+{
+	t32_tc_put(t32_tc[ch].csc, buf, 92);
+	return t32_hw_csc_set_attr(ch, buf);
+}
+int t32_tx_os_tisp_get_csc_attr(u32 ch, void *buf)
+{
+	if (!t32_hw_csc_get_attr(ch, buf))
+		return 0;
+	return t32_tc_put(buf, t32_tc[ch].csc, 92);
+}
 #endif
 #ifdef TX_ISP_T33
 /* T33 (group 14d-1): tisp_s_ccm_attr -> tisp_ccm_api_set on ccm_para (tx_isp_t32_hw.c) */

@@ -209,6 +209,34 @@ void t32_ctup_bcsh_set(u32 ch, u32 which, u8 v)
 	mutex_unlock(&ctup_lock);
 }
 
+/*
+ * tisp_set_csc_attr after tisp_csc_api_set (openimp #1808): tisp_bcsh_refresh_by_csc
+ * (tisp_csc_api_get into ap + 44, the 8 bytes behind the 92 byte set kept) and
+ * tisp_clm_refresh_by_csc on the block states of this stream; ap = the CSC set
+ * tisp_csc_api_get returns.  The BCSH request goes out at once, as the other paths here.
+ */
+void t32_ctup_csc_refresh(u32 ch, const u8 *ap)
+{
+	u8 b[T32_BCSH_CSC_AP_BYTES];
+	unsigned int n;
+
+	if (ch)
+		return;
+	mutex_lock(&ctup_lock);
+	if (bcsh_on) {
+		memcpy(b, bcsh.ap + 44, sizeof(b));
+		memcpy(b, ap, T32_CSC_API_BYTES);
+		t32_bcsh_refresh_by_csc(&bcsh, b);
+		ct_flush(t32_bcsh_frame_done(&bcsh, ct_w));
+	}
+	if (clm_on) {
+		n = 0;
+		t32_clm_refresh_by_csc(&clm, ap, clm_m1, ct_w, &n);
+		ct_flush((int)n);
+	}
+	mutex_unlock(&ctup_lock);
+}
+
 /* stream-on, CLM section 20 (after the one-shot t32_clm_init): the block state tisp_clm_init leaves */
 int t32_ctup_attach_clm(const u8 *sec, u32 len, u32 avail, u32 mode)
 {
