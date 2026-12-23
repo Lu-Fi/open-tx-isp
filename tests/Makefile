@@ -5176,3 +5176,9 @@ t31_binoracle_p1843ae1:
 
 t31_binoracle_p1843imp:
 	./t31_binoracle/run.sh p1843imp
+
+# openimp #1873: T31 tiziano_ae_init, the whole init sequence vs the vendor module (need T31_OEM_KO, T31_CC)
+.PHONY: t31_binoracle_p1873
+ORACLES += t31_binoracle_p1873
+t31_binoracle_p1873:
+	./t31_binoracle/run.sh p1873
