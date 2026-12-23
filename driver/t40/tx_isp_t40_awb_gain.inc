@@ -269,30 +269,30 @@ static void t40_ag_set_gain(const u32 *ctx, u32 ch)
 }
 
 /* VAE_STOP adapters: same o32 arguments as the OEM calls; no caller uses the return value */
-static u64 vawb_s_tisp_awb_set_gain(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_set_gain(u32 ctx_va, u32 ch, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_ag_set_gain((const u32 *)(uintptr_t)a0, a1);
+	t40_ag_set_gain((const u32 *)(uintptr_t)ctx_va, ch);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_set_regional_threshold(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_set_regional_threshold(u32 ctx_va, u32 ch, u32 unused2, u32 unused3, u32 csp)
 {
-	const u32 *ctx = (const u32 *)(uintptr_t)a0;
+	const u32 *ctx = (const u32 *)(uintptr_t)ctx_va;
 
-	if (unlikely(!t40_ag_ctx_ok(ctx))) { vawb_fault_note(a0, 199200U); return 0; }
-	t40_ag_regional_threshold(ctx, a1);
+	if (unlikely(!t40_ag_ctx_ok(ctx))) { vawb_fault_note(ctx_va, 199200U); return 0; }
+	t40_ag_regional_threshold(ctx, ch);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_set_lum_th_freq(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_set_lum_th_freq(u32 ctx_va, u32 ch, u32 unused2, u32 unused3, u32 csp)
 {
-	const u32 *ctx = (const u32 *)(uintptr_t)a0;
+	const u32 *ctx = (const u32 *)(uintptr_t)ctx_va;
 
-	if (unlikely(!t40_ag_ctx_ok(ctx))) { vawb_fault_note(a0, 199600U); return 0; }
-	t40_ag_lum_th_freq(ctx, a1);
+	if (unlikely(!t40_ag_ctx_ok(ctx))) { vawb_fault_note(ctx_va, 199600U); return 0; }
+	t40_ag_lum_th_freq(ctx, ch);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_tgain_update(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_tgain_update(u32 sensor, u32 unused1, u32 pos, u32 unused3, u32 csp)
 {
-	t40_ag_tgain_update(a0, a2);
+	t40_ag_tgain_update(sensor, pos);
 	return 0;
 }
 

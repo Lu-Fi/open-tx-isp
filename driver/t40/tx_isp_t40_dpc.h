@@ -271,11 +271,11 @@ static inline void t40_dpc_put16(uint8_t *p, uint32_t v)
  * lw s6,84(s0)) and then overwrites it with the table 18 result, so table 17
  * keeps its value; kept as is.
  */
-static noinline void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *t4,
-					 uint8_t *t5, uint8_t *t17,
-					 uint8_t *t18, uint32_t v);
-static void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *t4,
-				uint8_t *t5, uint8_t *t17, uint8_t *t18,
+static noinline void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *tab4,
+					 uint8_t *tab5, uint8_t *tab17,
+					 uint8_t *tab18, uint32_t v);
+static void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *tab4,
+				uint8_t *tab5, uint8_t *tab17, uint8_t *tab18,
 				uint32_t v)
 {
 	const uint8_t *src = bank + T40_DPC_PAR_OFFSET;
@@ -288,19 +288,19 @@ static void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *t4,
 		uint32_t d = t40_dpc_le16(src + t40_dpc_tab_lin[18] + 2 * k);
 
 		if (v < 129) {
-			t40_dpc_put16(t4 + 2 * k, (uint32_t)((int32_t)(v * a) >> 7));
-			if (t40_dpc_le16(t4 + 2 * k) < 5)
-				t40_dpc_put16(t4 + 2 * k, 5);
-			t40_dpc_put16(t17 + 2 * k, (uint32_t)((int32_t)(b * v) >> 7));
-			if (t40_dpc_le16(t17 + 2 * k) < 5)
-				t40_dpc_put16(t17 + 2 * k, 5);
-			t40_dpc_put16(t5 + 2 * k, (uint32_t)((int32_t)(c * v + 0x1f400U - 1000U * v) >> 7));
-			t40_dpc_put16(t18 + 2 * k, (uint32_t)((int32_t)(d * v + 0x1f400U - 1000U * v) >> 7));
+			t40_dpc_put16(tab4 + 2 * k, (uint32_t)((int32_t)(v * a) >> 7));
+			if (t40_dpc_le16(tab4 + 2 * k) < 5)
+				t40_dpc_put16(tab4 + 2 * k, 5);
+			t40_dpc_put16(tab17 + 2 * k, (uint32_t)((int32_t)(b * v) >> 7));
+			if (t40_dpc_le16(tab17 + 2 * k) < 5)
+				t40_dpc_put16(tab17 + 2 * k, 5);
+			t40_dpc_put16(tab5 + 2 * k, (uint32_t)((int32_t)(c * v + 0x1f400U - 1000U * v) >> 7));
+			t40_dpc_put16(tab18 + 2 * k, (uint32_t)((int32_t)(d * v + 0x1f400U - 1000U * v) >> 7));
 		} else {
-			t40_dpc_put16(t4 + 2 * k, a + (uint32_t)((int32_t)((1200U - a) * (v - 128)) / 128));
-			t40_dpc_put16(t18 + 2 * k, b + (uint32_t)((int32_t)((1200U - b) * (v - 128)) / 128));
-			t40_dpc_put16(t5 + 2 * k, (uint32_t)((int32_t)(c * (256 - v) + 5 * v - 640) >> 7));
-			t40_dpc_put16(t18 + 2 * k, (uint32_t)((int32_t)(d * (256 - v) + 5 * v - 640) >> 7));
+			t40_dpc_put16(tab4 + 2 * k, a + (uint32_t)((int32_t)((1200U - a) * (v - 128)) / 128));
+			t40_dpc_put16(tab18 + 2 * k, b + (uint32_t)((int32_t)((1200U - b) * (v - 128)) / 128));
+			t40_dpc_put16(tab5 + 2 * k, (uint32_t)((int32_t)(c * (256 - v) + 5 * v - 640) >> 7));
+			t40_dpc_put16(tab18 + 2 * k, (uint32_t)((int32_t)(d * (256 - v) + 5 * v - 640) >> 7));
 		}
 	}
 }

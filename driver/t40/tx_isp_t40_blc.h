@@ -130,12 +130,12 @@ static void t40_blc_calc_digital_gain(uint32_t ch, uint32_t idx)
 {
     struct t40_blc_rec *rec = &t40_blc_hard[t40_blc_ch(ch)][idx ? 1 : 0];
     uint32_t s = rec->self, m0 = s * rec->p[0], m1 = s * rec->p[1], m2 = s * rec->p[2];
-    uint32_t t0 = m0 >> 12, t1 = m1 >> 12, t2 = m2 >> 12, mx = t0;
+    uint32_t g0 = m0 >> 12, g1 = m1 >> 12, g2 = m2 >> 12, mx = g0;
 
-    if (t1 > mx)
-        mx = t1;
-    if (t2 > mx)
-        mx = t2;
+    if (g1 > mx)
+        mx = g1;
+    if (g2 > mx)
+        mx = g2;
     if ((mx >> 18) == 1U) {
         rec->g[0] = (uint16_t)(m0 >> 16); rec->g[1] = (uint16_t)(m1 >> 16); rec->g[2] = (uint16_t)(m2 >> 16);
         rec->code = 3;
@@ -149,7 +149,7 @@ static void t40_blc_calc_digital_gain(uint32_t ch, uint32_t idx)
         rec->g[0] = (uint16_t)(m0 >> 13); rec->g[1] = (uint16_t)(m1 >> 13); rec->g[2] = (uint16_t)(m2 >> 13);
         rec->code = 1;
     } else if (mx >> 10) {
-        rec->g[0] = (uint16_t)t0; rec->g[1] = (uint16_t)t1; rec->g[2] = (uint16_t)t2;
+        rec->g[0] = (uint16_t)g0; rec->g[1] = (uint16_t)g1; rec->g[2] = (uint16_t)g2;
         rec->code = 0;
     } else {
         rec->g[0] = 1024; rec->g[1] = 1024; rec->g[2] = 1024;
@@ -198,13 +198,13 @@ static __maybe_unused int tisp_blc_ag_short_frame_update(uint32_t ch, uint32_t u
 }
 
 /* AE digital gain terms for record idx (1 = short frame), masked to 15 bits, then the gain registers. */
-static __maybe_unused int tisp_blc_ae_write_dgain(uint32_t ch, uint32_t idx, uint32_t a2, uint32_t a3, uint32_t a4)
+static __maybe_unused int tisp_blc_ae_write_dgain(uint32_t ch, uint32_t idx, uint32_t dgain0, uint32_t dgain1, uint32_t dgain2)
 {
     struct t40_blc_rec *rec = &t40_blc_hard[t40_blc_ch(ch)][idx == 1U ? 1 : 0];
 
-    rec->p[2] = a4 & 0x7fffU;
-    rec->p[0] = a2 & 0x7fffU;
-    rec->p[1] = a3 & 0x7fffU;
+    rec->p[2] = dgain2 & 0x7fffU;
+    rec->p[0] = dgain0 & 0x7fffU;
+    rec->p[1] = dgain1 & 0x7fffU;
     t40_blc_calc_digital_gain(ch, idx);
     t40_blc_write_reg(ch, idx, 2);
     return 0;
