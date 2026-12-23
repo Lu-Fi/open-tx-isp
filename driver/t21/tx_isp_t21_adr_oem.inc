@@ -3210,13 +3210,13 @@ static uint32_t t21_awb_global_ratio(uint32_t q, uint32_t sum, uint32_t wb_gain)
  * (0, awb_frz or the system_reg_write result); the only caller ignores it.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f4ec origin=oracle_rewrite original=Tiziano_awb_fpga */
-static __attribute__((optimize("O2"))) uint64_t L_Tiziano_awb_fpga(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static __attribute__((optimize("O2"))) uint64_t L_Tiziano_awb_fpga(uint32_t r_va, uint32_t g_va, uint32_t b_va, uint32_t pix_va, uint32_t stack_va)
 {
-	const uint32_t *arg = (const uint32_t *)(uintptr_t)csp;	/* o32 stack words, arg[4] = f[4] */
-	const uint32_t *r = (const uint32_t *)(uintptr_t)r_a0;
-	const uint32_t *g = (const uint32_t *)(uintptr_t)r_a1;
-	const uint32_t *b = (const uint32_t *)(uintptr_t)r_a2;
-	const uint32_t *pix = (const uint32_t *)(uintptr_t)r_a3;
+	const uint32_t *arg = (const uint32_t *)(uintptr_t)stack_va;	/* o32 stack words, arg[4] = f[4] */
+	const uint32_t *r = (const uint32_t *)(uintptr_t)r_va;
+	const uint32_t *g = (const uint32_t *)(uintptr_t)g_va;
+	const uint32_t *b = (const uint32_t *)(uintptr_t)b_va;
+	const uint32_t *pix = (const uint32_t *)(uintptr_t)pix_va;
 	const uint32_t *cof = (const uint32_t *)(uintptr_t)arg[4];
 	uint32_t *mf = (uint32_t *)(uintptr_t)arg[5];
 	const uint32_t *geom = (const uint32_t *)(uintptr_t)arg[6];
@@ -5453,12 +5453,12 @@ static uint64_t t21_fp_div_64(uint32_t q, uint64_t x, uint64_t y)
  * Returns the _ae_stat pointer.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a880 origin=oracle_rewrite original=ae_tune2 */
-static uint64_t L_ae_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_ae_tune2(uint32_t exp_va, uint32_t ev_list_va, uint32_t unused, uint32_t at_list_va, uint32_t stack_va)
 {
-	const uint32_t *arg = (const uint32_t *)(uintptr_t)csp;	/* o32 stack words */
-	const uint32_t *exp = (const uint32_t *)(uintptr_t)r_a0;
-	const uint32_t *ev_list = (const uint32_t *)(uintptr_t)r_a1;
-	const uint32_t *at_list = (const uint32_t *)(uintptr_t)r_a3;
+	const uint32_t *arg = (const uint32_t *)(uintptr_t)stack_va;	/* o32 stack words */
+	const uint32_t *exp = (const uint32_t *)(uintptr_t)exp_va;
+	const uint32_t *ev_list = (const uint32_t *)(uintptr_t)ev_list_va;
+	const uint32_t *at_list = (const uint32_t *)(uintptr_t)at_list_va;
 	const uint32_t *res = (const uint32_t *)(uintptr_t)arg[4];
 	uint32_t *reg = (uint32_t *)(uintptr_t)arg[5];
 	uint32_t *stat = (uint32_t *)(uintptr_t)arg[6];
@@ -5483,10 +5483,10 @@ static uint64_t L_ae_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t
 	uint32_t step_fall = step[0], step_rise = step[1];	/* tisp_ae_tune may change them */
 	uint32_t stk[8] = { 0 };	/* o32 frame of the lifted callees */
 	uint32_t ftune_now = (uint32_t)ftune;
-	uint32_t ev_old, mean, target, ratio, ev_mul, ev_new, stable, boost, k;
+	uint32_t ev_old, mean, target, ratio, ev_mul, ev_new, stable, hold, boost, k;
 	uint32_t it, ag, dg, sat = 0, mode, cnt;
 
-	(void)r_a2;
+	(void)unused;
 	ev_old = (uint32_t)L_fix_point_mult3_32(q, res[3], res[1], res[2] << sh, 0);
 	T21_WORDS(oem_min_dg)[0] = T21_WORDS(_flicker_t)[5] < 1024 ? 1024 : T21_WORDS(_flicker_t)[5];
 	for (k = 0; k < 10; k++) {
@@ -5564,42 +5564,48 @@ static uint64_t L_ae_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t
 	ratio = (uint32_t)L_fix_point_div_32(q, target << sh, mean << sh, 0, 0);
 	ev_mul = (uint32_t)L_fix_point_mult2_32(q, ev_old, ratio, 0, 0);
 
-	/* stable / unstable hysteresis */
+	/* stable / unstable hysteresis: hold the EV (hold = 1) or step it */
+	hold = 0;
+	stable = 0;
+	ev_new = ev_old;
 	if (stat1 == 1) {
 		if (ratio < tol[0] && tol[1] < ratio) {
 			stat[2] = wmean;
 			stable = 1;
-			ev_new = ev_old;
-			goto split;
+			hold = 1;
+		} else {
+			stat[1] = 0;
 		}
-		stat[1] = 0;
 	} else if (stat1 != 0) {
 		stable = stat1;
 		ev_new = 0;
 		target = 0;
-		goto split;
+		hold = 1;
 	}
-	if (mean < target - tol[2] || target + tol[3] < mean) {
-		stable = 0;
-	} else {
-		stat[1] = 1;
-		stat[2] = wmean;
-		stat[0] = target;
-		stable = 1;
-		if (force_trig != 1) {
-			ev_new = ev_old;
-			target = 0;
-			goto split;
+	if (!hold) {
+		if (mean < target - tol[2] || target + tol[3] < mean) {
+			stable = 0;
+		} else {
+			stat[1] = 1;
+			stat[2] = wmean;
+			stat[0] = target;
+			stable = 1;
+			if (force_trig != 1) {
+				target = 0;
+				hold = 1;
+			}
 		}
 	}
-	force_trig = 0;
-	target = (uint32_t)L_tisp_ae_target(ev_mul, T21_VA(evl), T21_VA(atl), q, T21_VA(stk));
-	stat[0] = target;
-	{
-		uint32_t err = (uint32_t)L_fix_point_div_32(q, (mean < target ? target - mean : mean - target) << sh,
-							      mean << sh, 0, 0);
-		uint64_t one64 = (uint64_t)one << q, err64 = (uint64_t)err << q, lim, f;
-		uint32_t f_hi, f_lo, x;
+	if (!hold) {	/* step the EV towards the target */
+		uint64_t one64 = (uint64_t)one << q, err64, lim, f;
+		uint32_t err, f_hi, f_lo, x;
+
+		force_trig = 0;
+		target = (uint32_t)L_tisp_ae_target(ev_mul, T21_VA(evl), T21_VA(atl), q, T21_VA(stk));
+		stat[0] = target;
+		err = (uint32_t)L_fix_point_div_32(q, (mean < target ? target - mean : mean - target) << sh,
+						   mean << sh, 0, 0);
+		err64 = (uint64_t)err << q;
 
 		if (exp[7] == 1) {	/* tisp_ae_tune(ratio block, &fall, &rise, boost, q, 1.0) */
 			stk[4] = q;
@@ -5635,7 +5641,6 @@ static uint64_t L_ae_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t
 		ev_new = x >> sh ? x : one;
 	}
 
-split:
 	_ae_ev = ev_new;
 	if (ev_new == ev_old && trig_deflick == 0 && T21_WORDS(trig_cal)[0] != 0 && ctrls[13] == 0) {
 		ag = res[3];	/* unchanged */
