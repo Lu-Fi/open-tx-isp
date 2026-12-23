@@ -4433,3 +4433,13 @@ t31_binoracle_p1843imp:
 ORACLES += t31_binoracle_p1873
 t31_binoracle_p1873:
 	./t31_binoracle/run.sh p1873
+
+# openimp #539 / #1877: more T31 hand oracles vs the vendor module (need T31_OEM_KO, T31_CC):
+# p539ags = tisp_set_sensor_analog_gain_short; p539aei = tisp_get_ae_info, tisp_set_ae_info
+.PHONY: t31_binoracle_p539ags t31_binoracle_p539aei
+ORACLES += t31_binoracle_p539ags t31_binoracle_p539aei
+t31_binoracle_p539ags:
+	./t31_binoracle/run.sh p539ags
+
+t31_binoracle_p539aei:
+	./t31_binoracle/run.sh p539aei
