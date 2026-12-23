@@ -3964,3 +3964,9 @@ CHECK_TARGETS += t40_irq_disable_1729_check
 .PHONY: t40_irq_disable_1729_check
 t40_irq_disable_1729_check:
 	sh ./check_t40_irq_disable_1729.sh --mutate ../driver/t40
+
+# openimp #1818: T40 sensor core init again after RELEASE_SENSOR (cleared core-init flag), parked pipe stopped before the client drop
+CHECK_TARGETS += t40_sensor_reinit_1818_check
+.PHONY: t40_sensor_reinit_1818_check
+t40_sensor_reinit_1818_check:
+	sh ./check_t40_sensor_reinit_1818.sh --mutate
