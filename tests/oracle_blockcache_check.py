@@ -67,7 +67,7 @@ def main():
         w(fwp, open(fwp).read().replace('return x + 1;', 'return x + 7;'))
         run, cached = plan('t10_binoracle', 't10', B); check('touched callee runs its caller block only', run == ['blkA'] and cached == ['blkB', 'blkC'])
         record({'blkA': 'fail'}); run, cached = plan('t10_binoracle', 't10', B); check('failed block runs again', run == ['blkA'])
-        record({'log:blkA': 't10_binoracle blkA: SKIP (env)\n'}); run, _ = plan('t10_binoracle', 't10', B); check('a SKIP (rc 0, no PASS) is not cached', run == ['blkA'])
+        record({'log:blkA': 't10_binoracle blkA: SKIP (env)\n'}); run, _ = plan('t10_binoracle', 't10', B); check('a skipped run (rc 0, no PASS) is not cached', run == ['blkA'])
         record({}); run, _ = plan('t10_binoracle', 't10', B); check('re-pass caches it', run == [])
         w(fwp, open(fwp).read().replace('return x - 3;', '/* note */ return x - 3; /* more */').replace('int third', '\nint third'))
         run, _ = plan("t10_binoracle", "t10", B); check('comment / blank-line change is no change', run == [])
