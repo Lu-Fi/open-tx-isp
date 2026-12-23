@@ -152,6 +152,10 @@ static inline int t32_event_push(struct t32_event_q *q, u32 ch, const struct t32
 		return -1;
 	}
 	n = (struct t32_ev_node *)c->free.next;
+	if (!n) {	/* channel never initialised (zeroed lists): 0x28e7c, nothing queued, 0 (#1839) */
+		q->ops->unlock(flags);
+		return 0;
+	}
 	t32_ev_list_del(&n->l);
 	n->type = ev->type;
 	for (k = 0; k < T32_EV_ARGS; k++)
