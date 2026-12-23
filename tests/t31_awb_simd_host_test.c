@@ -8,7 +8,11 @@
  * the instruction encodings are checked on the device by t31_awb_selftest.
  *
  * Checks, all bit-exact:
- *   - t31_fixdiv_fast / t31_fixmul_fast == tx_isp_fixdiv_u32 / fixmul_u32
+ *   - t31_fixdiv_fast / t31_fixmul_fast == the stock fix_point_div_32 /
+ *     fix_point_mult2_32 (tx_isp_t31_fixvendor.h, stock 0x11084 / 0x11014)
+ *     for every q 0..31, and the whole detection for q 0, 16, 17, 20, 31
+ *     (openimp #1829: the 64-bit multiply differs for q 0 and >= 17, the
+ *     u64-remainder divide for den >= 2^31)
  *   - the three sweep kernels, C vs MXU2 model
  *   - whole Tiziano_Awb_Ct_Detect, modes 0 / 1 / 2: outputs and all
  *     intermediate arrays
@@ -27,11 +31,12 @@
 typedef uint32_t u32;
 typedef uint64_t u64;
 
-#include "../driver/include/tx_isp/tx_isp_math.h"
+#include "../driver/t31/tx_isp_t31_fixvendor.h"
 
-static inline u32 fix_point_mult2_32(u32 q, u32 a, u32 b) { return tx_isp_fixmul_u32(q, a, b); }
-static inline u32 fix_point_mult3_32(u32 q, u32 a, u32 b, u32 c) { return tx_isp_fixmul3_u32(q, a, b, c); }
-static inline u32 fix_point_div_32(u32 q, u32 n, u32 d) { return tx_isp_fixdiv_u32(q, n, d); }
+/* the reference mode uses the stock helpers, as driver/t31/include/tx_isp_fixpt.h */
+static inline u32 fix_point_mult2_32(u32 q, u32 a, u32 b) { return t31_vendor_fixmul_u32(q, a, b); }
+static inline u32 fix_point_mult3_32(u32 q, u32 a, u32 b, u32 c) { return t31_vendor_fixmul3_u32(q, a, b, c); }
+static inline u32 fix_point_div_32(u32 q, u32 n, u32 d) { return t31_vendor_fixdiv_u32(q, n, d); }
 static int32_t fix_point_div_64(int32_t sh, int32_t sc, int32_t nl, int32_t nh,
 				int32_t dl, int32_t dh)
 {
@@ -86,9 +91,9 @@ static void test_fixpoint(void)
 			if (i % 7 == 0) num = 0xffffffffu - rnd() % 3;
 			if (i % 11 == 0) den = 1 + rnd() % 3;
 			if (i % 13 == 0) den = 0xffffffffu - rnd() % 3;
-			CHECK(t31_fixdiv_fast(q, num, den) == tx_isp_fixdiv_u32(q, num, den),
+			CHECK(t31_fixdiv_fast(q, num, den) == t31_vendor_fixdiv_u32(q, num, den),
 			      "fixdiv q=%u %u/%u", q, num, den);
-			CHECK(t31_fixmul_fast(q, num, den) == tx_isp_fixmul_u32(q, num, den),
+			CHECK(t31_fixmul_fast(q, num, den) == t31_vendor_fixmul_u32(q, num, den),
 			      "fixmul q=%u %u*%u", q, num, den);
 			n++;
 		}
@@ -161,14 +166,14 @@ static u64 nowns(void)
 
 static void test_ctdet(void)
 {
-	static const u32 qs[3] = { 10, 8, 12 };
+	static const u32 qs[8] = { 10, 8, 12, 0, 16, 17, 20, 31 };
 	static struct out o[3];
 	static u32 zin[450], pix[225], ct_mesh[225], wmesh[225], awbw[225], lut[514];
 	u64 ns[3] = { 0, 0, 0 };
 	int n, i, m, scenes = scenes_arg, active = 0;
 
 	for (n = 0; n < scenes; n++) {
-		u32 q = qs[n % 3], rg_pos[15], bg_pos[15], light[20] = { 0 };
+		u32 q = qs[n % 8], rg_pos[15], bg_pos[15], light[20] = { 0 };
 		u32 ctw[4], ctmode[2], dis[3], cl[6], pp;
 		u32 n_lights = rnd() % 6, centres = 1 + rnd() % 4, crg[4], cbg[4];
 		u32 spread = 4 + rnd() % 40;

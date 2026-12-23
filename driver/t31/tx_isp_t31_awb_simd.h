@@ -50,11 +50,16 @@
 
 /* ---------------- fast scalar fixed point (bit-exact) ------------------- */
 
+#include "tx_isp_t31_fixvendor.h"
+
 /*
- * == tx_isp_fixdiv_u32(): low 32 bits of ((u64)num << q) / den.  The
- * reference walks q fractional bits one by one on a u64 remainder.  When
- * num << q fits 32 bits that is a single divide; otherwise the integer part
- * and, if rem << q fits, the fraction take one divide each.
+ * == stock fix_point_div_32 (0x11084, t31_vendor_fixdiv_u32) for q 0..31:
+ * low 32 bits of ((u64)num << q) / den.  The stock loop walks q fractional
+ * bits on a 32-bit remainder; for den < 2^31 that never wraps and equals
+ * the exact divide.  When num << q fits 32 bits that is a single divide;
+ * otherwise the integer part and, if rem << q fits, the fraction take one
+ * divide each.  den >= 2^31 (the stock remainder wraps) runs the stock loop
+ * (openimp #1829).
  */
 static inline u32 t31_fixdiv_fast(u32 q, u32 num, u32 den)
 {
@@ -62,6 +67,8 @@ static inline u32 t31_fixdiv_fast(u32 q, u32 num, u32 den)
 
 	if (!den || q > 31U)
 		return 0;
+	if (den >= 0x80000000U)
+		return t31_vendor_fixdiv_u32(q, num, den);
 	if (!q)
 		return num / den;
 	if (num < (1U << (32U - q)))
@@ -87,11 +94,16 @@ static inline u32 t31_fixdiv_fast(u32 q, u32 num, u32 den)
 	return (quo << q) | frac;
 }
 
-/* == tx_isp_fixmul_u32(): low 32 bits of ((u64)a * b) >> q */
+/*
+ * == stock fix_point_mult2_32 (0x11014, t31_vendor_fixmul_u32): for q 1..16
+ * the stock split product equals the low 32 bits of ((u64)a * b) >> q (the
+ * fraction product af * bf < 2^(2q) cannot wrap); q 0 (stock 4ab) and
+ * q >= 17 (fraction product wraps) take the stock formula (openimp #1829).
+ */
 static inline u32 t31_fixmul_fast(u32 q, u32 a, u32 b)
 {
-	if (q > 31U)
-		return 0;
+	if (q - 1U > 15U)
+		return t31_vendor_fixmul_u32(q, a, b);
 	return (u32)(((u64)a * b) >> q);
 }
 
