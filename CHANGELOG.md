@@ -481,6 +481,11 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `driver/t31/tx_isp_t31_awb_simd.h`: `t31_fixmul_fast` (default `t31_awb_impl` 1/2) multiplied in 64 bit; stock `fix_point_mult2_32` (tx-isp-t31.ko 0x11014) splits the operands at q and wraps the fraction product, so q = 0 (stock 4ab) and q >= 17 gave other results. Those q now take the stock formula (`t31_vendor_fixmul_u32`); q 1..16 keep the one-multiply path (provably equal there). `t31_fixdiv_fast` ran a 64-bit remainder; stock `fix_point_div_32` (0x11084) wraps a 32-bit remainder when den >= 2^31: such divisors now take the stock loop. q is `_AwbPointPos[0] & 0x1f` from the tuning bin (default 10, unchanged result).
 - `tests/t31_awb_simd_host_test.c`: the reference mode uses the stock helpers (as the driver's `tx_isp_fixpt.h`), not the 64-bit `tx_isp_math.h` ones; fixmul/fixdiv for q 0..31 and the whole detection (modes 0/1/2) also at q 0, 16, 17, 20, 31. Fails on the old header (900668 failures), 5 mutants killed. On-device `t31_awb_selftest` also tries q 0, 16, 17.
 
+## 2026-12-23: T31: tisp_get_ae_info returns the AE control table (openimp #1877)
+
+- The tuning-tool read of the AE block (ioctl 0x20007403) returned a private 60-byte summary; the vendor returns `tisp_ae_ctrls` (0x98 bytes), the block `tisp_set_ae_info` writes back. Rewritten after the vendor function (0x128a4). Proof: block `p539aei` (both functions).
+- New oracle block `p539ags`: `tisp_set_sensor_analog_gain_short` is vendor-equal as it is (openimp #539).
+
 ## 2026-12-23: T31: tiziano_ae_init sends the tuning file's start exposure (openimp #1873)
 
 - With a custom AE library attached (`ta_custom_en == 1`) `tiziano_ae_init` sent private constants instead of the start exposure in `_ae_result`: analog gain 0x100, short lines 0x800, short analog gain 0x100, ISP digital gain 0x100, and it kept the start EV (two factors instead of three) in a private word instead of `tisp_ae_ctrls[9]`. It now uses `_ae_result.data[1..5]` like the vendor (tx-isp-t31.ko 0x54208). Without a custom AE library nothing changes on the sensor.
