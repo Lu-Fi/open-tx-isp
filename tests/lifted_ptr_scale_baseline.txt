@@ -444,7 +444,6 @@ t41 system_reg_write_af tailcall 1 unreach
 t41 t41_tmo_selftest_workfn var 1 ok #189 T41 triage: hand-written test worker (TX_ISP_T41_TMO_SELFTEST only), unsigned int pointers indexed in elements on purpose
 t41 table_intp step 1 unreach
 t41 tisp_ae_algo_deinit tailcall 1 unreach
-t41 tisp_ae_algo_handle step 1 unreach
 t41 tisp_ae_algo_init step 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_api_get_antiflick step 1 unreach
 t41 tisp_ae_api_get_scene_luma ctr 1 unreach
@@ -470,9 +469,6 @@ t41 tisp_ae_get_at_list loop 1 dead #189 T41 triage: reached only through callba
 t41 tisp_ae_get_at_list off 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_at_list step 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_at_list var 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
-t41 tisp_ae_get_bv off 1 unreach
-t41 tisp_ae_get_bv step 6 unreach
-t41 tisp_ae_get_bv var 2 unreach
 t41 tisp_ae_get_ev_list ctr 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_ev_list loop 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_get_ev_list off 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
@@ -735,7 +731,6 @@ t41 tisp_s_osd_block_attr var 9 unreach
 t41 tisp_s_raw_rw_control off 1 unreach
 t41 tisp_s_raw_rw_handler tailcall 1 unreach
 t41 tisp_s_statis_config_attr off 1 unreach
-t41 tisp_s_wdr_en_lifted argc 2 dead #1137: unused copy of the lifted body (kept for the .bss/.rodata layout); tisp_s_wdr_en is readable from stock 0x6c850
 t41 tisp_set_scaler_level_control_set argc 2 unreach
 t41 tisp_set_scaler_level_control_set var 2 unreach
 t41 tisp_slake_all tailcall 1 shim #189 T41: lost tail call tisp_wdr_process_deinit (frees the WDR sum/rate buffers, which only the WDR-sensor path allocates): linear sensors unaffected, WDR sensors would leak on unload
@@ -789,8 +784,6 @@ t41 vic_mdma_irq_function off 7 unreach
 t41 vic_mdma_irq_function step 7 unreach
 t41 vic_mdma_irq_function tailcall 1 unreach
 t41 vic_mdma_irq_function var 5 unreach
-t41 video_input_cmd_set loop 4 unreach
-t41 video_input_cmd_set step 7 unreach
 t40 Tiziano_adr_fpga arity 15 shim lifted ADR chain runs only with t40_adr_on=0 (default 1: C chain t40_adr_init); not entered in the default flow (#193)
 t40 Tiziano_wdr_fusion_fpga arity 26 unreach
 t40 frame_channel_reqbufs arity 2 unreach
