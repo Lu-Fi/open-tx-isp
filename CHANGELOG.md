@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: tests: T32 oracle list typo and stale t3x_alias T32 rows fixed (openimp #1764)
+- `tests/Makefile`: the 14 oracle lists named `t32_binoracle_clminitt32_binoracle_gibwr` (missing space); now two targets. `tools/ko_emu/t3x_alias.tsv`: T32 rows regenerated after the de-lift splits (`t32_mdns_cmp_par_calc` / `_reg_write` etc.). `makefile_lists_1555_check` and `t3x_alias_1453_check` green again. No driver change.
+
 ## 2026-12-23: T32 LCE and CLM init proven directly against the vendor module, section offsets named (openimp #539)
 
 - New binary oracle block `t32-lceinit` (`make -C tests t32_binoracle_lceinit`): the vendor's `tisp_lce_init`
