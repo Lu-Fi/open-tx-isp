@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T41: fix_point_mult2_32 / fix_point_mult3_32 like stock (openimp #1721)
+
+- `driver/t41/tx_isp_t41_math.c`: `fix_point_mult2_32` used the shared `tx_isp_fixmul_u32` (mask 0 at p = 0 -> ab,
+  exact 64-bit low product, 0 for p > 31). Stock 0x17d84 (tx-isp-t41.ko 10534b89): mask `~0 >> (-p & 31)` (all ones at
+  p = 0 -> 4ab), `lo1 * lo2` wraps to 32 bits before the shift (differs for p >= 17), p mod 32, no range test. Own
+  stock-equal body now; `fix_point_mult3_32` is stock 0x17dc8 = mult2(p, mult2(p, a, b), c). The shared header and
+  its T31 users are unchanged. The callers left (`subsection*`, the lifted `tisp_ae_algo_handle`) are unreached
+  today (the former live caller `tisp_ae_fps_calc_max_exp` was removed on next), so no camera value changes.
+- Oracle `tools/ko_emu/oracle_t41_fix_point_mult2_1721.py` (stock in Unicorn vs ours host-built, plus T41_NOINL_O):
+  the old code deviates, the new code is equal; guard `check_t41_fixmul_1721.sh --mutate` (4 mutants killed).
+
 ## 2026-12-23: T41: dead tisp_comn_param_array_get removed (openimp #1779)
 
 - The lifted getter (stock 0x18708) wrote all three header strings to `st_tisp_com_par` + 0 (stock +64/+80/+96: the
