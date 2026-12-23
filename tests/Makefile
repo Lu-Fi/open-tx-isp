@@ -4322,6 +4322,13 @@ t21_param_operate_oracle:
 t21_small_j_oracle:
 	sh ./t21_small_j_oracle.sh
 
+# openimp #539 / #1881 (chain-t21-1223): T21 VIN subdev_sensor_ops_ioctl vs the vendor in Unicorn (SKIP without
+# T21_OEM_KO / T21_RECOVERED_O)
+.PHONY: t21_sensor_ioctl_oracle
+ORACLES += t21_sensor_ioctl_oracle
+t21_sensor_ioctl_oracle:
+	sh ./t21_sensor_ioctl_oracle.sh
+
 # openimp #1694: T21 private_kmalloc prints the stock KERN_ERR line on failure; oracle with T21_OEM_KO + T21_RECOVERED_O
 .PHONY: t21_kmalloc_1694_check
 CHECK_TARGETS += t21_kmalloc_1694_check
