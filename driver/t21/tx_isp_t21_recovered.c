@@ -13372,7 +13372,9 @@ int32_t sensor_get_lines_per_second(void)
  * timing limits (stock 0x90dc).  The ISP module's notify hook (info->notify,
  * +0x7c) is asked first with event 0x200000b and a mode byte preset to 1;
  * without a core, without the hook or when the hook fails the stock code
- * only prints and returns what the print returned.
+ * only prints and returns what the print returned.  The print gets the
+ * function name and the mode byte; the stock call has one argument for
+ * its two conversions (beyond vendor, docs/BEYOND_VENDOR.md).
  */
 uint32_t sensor_set_mode(uint32_t mode, struct t21_sensor_ctrl_view *param)
 {
@@ -13383,8 +13385,10 @@ uint32_t sensor_set_mode(uint32_t mode, struct t21_sensor_ctrl_view *param)
 	u8 notify_mode = 1;
 
 	notify = core ? info->notify : NULL;
-	if (!notify || notify(core, 0x200000b, &notify_mode) != 0)
-		return isp_printf(1, LC0, notify_mode);
+	if (!notify || notify(core, 0x200000b, &notify_mode) != 0) {
+		/* stock 0x910c..0x9124 passes only the mode byte for "%s %d" (openimp #1803) */
+		return isp_printf(1, LC0, "sensor_set_mode", notify_mode);
+	}
 
 	sensor = core->sensor;
 	param->active_width = info->width;
