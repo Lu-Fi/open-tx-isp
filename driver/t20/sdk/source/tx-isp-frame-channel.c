@@ -60,8 +60,10 @@ static int frame_channel_video_irq_notify(frame_chan_vdev_t  *vdev, u32 phyaddr,
 	spin_unlock_irqrestore(&vdev->slock, flags);
 	if(buf && buf->vb.state == VB2_BUF_STATE_ACTIVE){
 #ifdef TX_ISP_T20_K7
-		/* vb2 keeps the time stamp in ns, the sequence in the v4l2 view */
-		buf->vb.timestamp = ktime_get_ns();
+		/* vb2 keeps the time stamp in ns, the sequence in the v4l2 view;
+		 * openimp #1857: CLOCK_MONOTONIC_RAW like stock getrawmonotonic
+		 * (tx-isp-t20.ko 0x21d8, t10 0x2098) and the 3.10 path below */
+		buf->vb.timestamp = ktime_get_raw_ns();
 		buf->vb_v4l2.sequence = vdev->out_frames++;
 #else
 		struct timespec ts;
