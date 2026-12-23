@@ -451,13 +451,11 @@ static inline void t33_lcepf_hist_method(u16 *h, u16 *spill, const u16 *clip, co
 		}
 		if (mid == 0) {
 			w[0] = (u16)half;	/* T33_UP(0) / tri(0) */
-			if (!ramp)
-				goto tail_a;
-			goto tail_b;
+		} else {
+			d = t33_lcepf_tri(mid - 1);
+			for (i = 0; i < mid; i++)
+				w[i] = T33_RAMP(T33_UP(i), half, d);
 		}
-		d = t33_lcepf_tri(mid - 1);
-		for (i = 0; i < mid; i++)
-			w[i] = T33_RAMP(T33_UP(i), half, d);
 	} else {
 		if (hi == 0) {
 			hi = 1;
@@ -473,25 +471,22 @@ static inline void t33_lcepf_hist_method(u16 *h, u16 *spill, const u16 *clip, co
 				w[i] = T33_RAMP(T33_UP(i - lo - 1), q, d);
 		}
 	}
-	if (ramp)
-		goto tail_b;
-	if (mid == 31) {
+	if (ramp) {
+		/* down over mid .. hi - 1, up again from hi */
+		d = t33_lcepf_tri(hi - mid) - 1;
+		for (i = mid; (int)i < (int)hi; i++)
+			w[i] = T33_RAMP(T33_DN((31 - hi + i) & 0xff), q2, d);
+		d = t33_lcepf_tri(31 - hi);
+		for (i = hi; i < 32; i++)
+			w[i] = T33_RAMP(T33_UP(i - hi), rest, d);
+	} else if (mid == 31) {
 		w[31] = (u16)rem;		/* T33_DN(31) / tri(0) */
-		goto clip_2;
+	} else {
+		/* down over mid + 1 .. 31 */
+		d = t33_lcepf_tri(30 - mid);
+		for (i = mid + 1; i < 32; i++)
+			w[i] = T33_RAMP(T33_DN(i), rem, d);
 	}
-tail_a:
-	d = t33_lcepf_tri(30 - mid);
-	for (i = mid + 1; i < 32; i++)
-		w[i] = T33_RAMP(T33_DN(i), rem, d);
-	goto clip_2;
-tail_b:
-	d = t33_lcepf_tri(hi - mid) - 1;
-	for (i = mid; (int)i < (int)hi; i++)
-		w[i] = T33_RAMP(T33_DN((31 - hi + i) & 0xff), q2, d);
-	d = t33_lcepf_tri(31 - hi);
-	for (i = hi; i < 32; i++)
-		w[i] = T33_RAMP(T33_UP(i - hi), rest, d);
-clip_2:
 	if (clip2) {
 		u32 e2 = 0;
 
