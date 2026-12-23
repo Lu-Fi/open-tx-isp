@@ -3436,7 +3436,6 @@ static int tiziano_af_params_refresh(void);
 static uint8_t *mscaler_mask_saved;  /* OEM data_ba47c — copy for getter */
 static uint8_t *mscaler_mask_active; /* OEM data_ba480 — active copy */
 
-static uint32_t data_b0e10 = 0;  /* AE histogram flag */
 static uint32_t data_b0dfc = 0;  /* AE1 interrupt flag */
 static uint32_t ta_custom_en = 0; /* Custom AE enable flag */
 /* custom AE library: last EV / total gain / analog gain pushed (OEM ta_custom_*) */
@@ -16434,7 +16433,6 @@ EXPORT_SYMBOL(isp_m0_chardev_release);
 
 /* AE data structures — tisp_ae_hist/tisp_ae_hist_last/ae_hist_lock/ae_info_mine/ae_statis_mine
  * moved to ~line 3448 (before tisp_ae_get_hist_custome usage). */
-static uint8_t dmsc_sp_d_w_stren_wdr_array_ae[0x98];
 static uint32_t ae_ctrls[4];
 /* Removed duplicate declarations - using struct versions */
 static uint32_t ae_comp_default = 0x80;
@@ -16572,11 +16570,6 @@ static uint8_t tisp_get_ae_luma(uint8_t *result)
 static uint32_t data_b0cfc = 0x1000;
 static uint32_t data_b0d18 = 0x800;
 static uint32_t data_b0d1c = 0x1000;
-/* data_b0e10 already declared earlier */
-static uint32_t data_afcd0 = 0x100;
-static uint32_t data_afcd4 = 0x100;
-static uint32_t data_afcd8 = 0x800;
-static uint32_t data_afce0 = 0x100;
 /* ta_custom_en already declared earlier */
 
 /* Additional sensor control variables - Binary Ninja reference */
@@ -16588,7 +16581,6 @@ static void (*irq_func_cb[32])(void) = {NULL};
 
 /* AE parameter addresses - Safe structure-based access */
 static uint32_t *data_d04b8 = &data_b0cfc;
-static uint32_t *data_d04c4 = &data_afcd4;
 
 /* AE exposure threshold parameters */
 static uint32_t data_b2ea8 = 0x8000;  /* AE exp threshold */
@@ -17026,7 +17018,7 @@ static int tiziano_ae_init_exp_th(void)
     tisp_ae_ctrls[29] = ae_exp_th.data[6];
     tisp_ae_ctrls[31] = ae_exp_th.data[7];
 
-    if (data_b0e10 == 1) {
+    if (ae_wdr_mode == 1) {
         limit = tisp_sensor_ctrl.max_integration_time_short;
         if (limit < ae_exp_th.data[8])
             ae_exp_th.data[8] = limit;
@@ -17066,198 +17058,98 @@ static int tiziano_ae_init_exp_th(void)
     return 0;
 }
 
-/* tiziano_ae_init - Binary Ninja EXACT implementation with safe memory offsets */
+/*
+ * tiziano_ae_init (vendor 0x54208): reset the AE state, load the limits and
+ * the statistics windows, hook the four AE interrupts and the two AE events.
+ *
+ * With a custom AE library attached (ta_custom_en == 1) the start exposure
+ * of the tuning file goes to the sensor here: _ae_result.data[0..2] = long
+ * frame (lines, analog gain, ISP digital gain), [3..5] = short frame (WDR).
+ * The start EV (lines * again * dgain) lands in tisp_ae_ctrls[9].
+ * The vendor returns -1 when an integration-time setter fails; its setters
+ * always return 0 and ours return nothing.  Its two private_spin_lock_init()
+ * calls are on zero-size (uniprocessor) locks; our AE locks are static.
+ */
 int tiziano_ae_init(uint32_t height, uint32_t width,
                     uint32_t min_integration_time)
 {
-    uint8_t init_data[0x18] = {
-        0x0d, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00,
-        0x90, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00,
-        0x0f, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00
-    };
-    extern int tiziano_ae_params_refresh(void);
-    uint32_t ta_custom_en_1;
-    extern int ae0_interrupt_hist(void);
-    uint32_t a2_13;
-    extern void *tiziano_ae_para_addr(void);
-    extern int ae0_interrupt_static(void);
-    uint32_t a3_1;
-    extern int ae1_interrupt_hist(void);
-    uint32_t a1_5;
-    extern int ae1_interrupt_static(void);
-    extern int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3, uint32_t param4, uint32_t *lut_array, uint32_t *nodes_count);
-    extern irqreturn_t ae0_interrupt_hist_wrapper(int irq, void *dev_id);
-    extern irqreturn_t ae0_interrupt_static_wrapper(int irq, void *dev_id);
-    extern irqreturn_t ae1_interrupt_hist_wrapper(int irq, void *dev_id);
-    extern irqreturn_t ae1_interrupt_static_wrapper(int irq, void *dev_id);
-    pr_info("tiziano_ae_init: Initializing Auto Exposure (%dx%d, min-it=%u)\n",
-            width, height, min_integration_time);
+	static const uint32_t hist_defaults[6] = { 13, 64, 144, 192, 15, 15 };
+	extern int tiziano_ae_params_refresh(void);
+	extern void *tiziano_ae_para_addr(void);
+	extern int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3, uint32_t param4, uint32_t *lut_array, uint32_t *nodes_count);
+	const uint32_t *start = _ae_result.data;
+	uint32_t q, fps, total_height, total_width;
 
-    /* Binary Ninja EXACT: memset(&tisp_ae_hist, 0, 0x42c) */
-    memset(&tisp_ae_hist, 0, 0x42c);
+	pr_info("tiziano_ae_init: Initializing Auto Exposure (%dx%d, min-it=%u)\n",
+		width, height, min_integration_time);
 
-    /* Binary Ninja EXACT: __builtin_memcpy(&data_d4fbc, "\x0d\x00\x00\x00\x40\x00\x00\x00\x90\x00\x00\x00\xc0\x00\x00\x00\x0f\x00\x00\x00\x0f\x00\x00\x00", 0x18)
-     * data_d4fbc is tisp_ae_hist + 0x414: default bucket edges 13/64/144/192
-     * and 15x15 nodes, copied into the published record below. */
-    memcpy(tisp_ae_hist + 0x414, init_data, 0x18);
+	/* histogram record: bucket edges 13/64/144/192 and 15x15 nodes */
+	memset(tisp_ae_hist, 0, 0x42c);
+	memcpy(tisp_ae_hist + 0x414, hist_defaults, sizeof(hist_defaults));
+	memcpy(tisp_ae_hist_last, tisp_ae_hist, 0x42c);
 
-    /* Binary Ninja EXACT: memcpy(&tisp_ae_hist_last, &tisp_ae_hist, 0x42c) */
-    memcpy(&tisp_ae_hist_last, &tisp_ae_hist, 0x42c);
+	memset(tisp_ae_ctrls, 0, sizeof(tisp_ae_ctrls));
+	memset(ae_ctrls, 0, sizeof(ae_ctrls));
 
-    /* Binary Ninja EXACT: memset(&dmsc_sp_d_w_stren_wdr_array, 0, 0x98) */
-    memset(&dmsc_sp_d_w_stren_wdr_array_ae, 0, 0x98);
+	tiziano_ae_params_refresh();
+	tiziano_ae_init_exp_th();
+	tiziano_ae_para_addr();
 
-    /* OEM clears both the full public AE table and the four-word internal
-     * control block on every AE initialization. */
-    memset(tisp_ae_ctrls, 0, sizeof(tisp_ae_ctrls));
-    memset(&ae_ctrls, 0, 0x10);
+	/* vendor *IspAeExp[4]: the caller passes the sensor's minimum lines */
+	ae_exp_th.data[4] = min_integration_time;
 
-    /* Binary Ninja EXACT: tiziano_ae_params_refresh() */
-    tiziano_ae_params_refresh();
+	/* both AE statistics channels use _ae_parameter (tiziano_ae_para_addr) */
+	tiziano_ae_set_hardware_param(0, _ae_parameter.data, 0);
+	tiziano_ae_set_hardware_param(1, _ae_parameter.data, 0);
 
-    /* Binary Ninja EXACT: tiziano_ae_init_exp_th() */
-    tiziano_ae_init_exp_th();
+	if (ta_custom_en == 1) {
+		tisp_set_sensor_integration_time(start[0]);
+		tisp_set_sensor_analog_gain(start[1]);
 
-    /* OEM starts _ae_reg.data[0] at 0 (BSS-zeroed). ae0_tune2 computes
-     * a new value from scratch on the first frame. No seed needed. */
+		if (ae_wdr_mode == 0) {
+			system_reg_write_ae(3, 0x1030, start[2] << 16 | start[2]);
+			system_reg_write_ae(3, 0x1034, start[2] << 16 | start[2]);
+		} else if (ae_wdr_mode == 1) {
+			system_reg_write_ae(3, 0x1000, start[2] << 16 | start[2]);
+			system_reg_write_ae(3, 0x1004, start[2] << 16 | start[2]);
+		}
 
-    /* Binary Ninja EXACT: tiziano_ae_para_addr() */
-    (void)tiziano_ae_para_addr();
+		q = _AePointPos.data[0];
+		tisp_ae_ctrls[9] = fix_point_mult3_32(q, start[0] << (q & 31),
+						      start[1], start[2]);
 
-    /* OEM writes the third init argument through IspAeExp[4] here.  The
-     * tisp_init caller supplies the sensor minimum integration time. */
-    ae_exp_th.data[4] = min_integration_time;
+		if (ae_wdr_mode == 1) {
+			tisp_set_sensor_integration_time_short(start[3]);
+			tisp_set_sensor_analog_gain_short(start[4]);
+			system_reg_write_ae(3, 0x100c, start[5] << 16 | start[5]);
+			system_reg_write_ae(3, 0x1010, start[5] << 16 | start[5]);
+		}
+	}
 
-    /* OEM EXACT (HLIL 0x542b4/0x542c8): Both AE0 and AE1 use &_ae_parameter.
-     * data_c4668 and data_c4620 are set to &_ae_parameter by tiziano_ae_para_addr().
-     * Previous code incorrectly passed data_d04bc (a 6-element unrelated array). */
-    tiziano_ae_set_hardware_param(0, _ae_parameter.data, 0);
-    tiziano_ae_set_hardware_param(1, _ae_parameter.data, 0);
+	system_irq_func_set(0x1b, ae0_interrupt_hist_wrapper);
+	system_irq_func_set(0x1a, ae0_interrupt_static_wrapper);
+	system_irq_func_set(0x1d, ae1_interrupt_hist_wrapper);
+	system_irq_func_set(0x1c, ae1_interrupt_static_wrapper);
 
-    /* Binary Ninja EXACT: uint32_t ta_custom_en_1 = ta_custom_en */
-    ta_custom_en_1 = ta_custom_en;
+	/* frame timing for the anti-flicker table: vendor _flicker_t[1..3] */
+	fps = tisp_si_fps(&sensor_info);
+	total_height = tisp_si_total_height(&sensor_info);
+	total_width = tisp_si_total_width(&sensor_info);
+	_flicker_t.data[1] = fps;
+	_flicker_t.data[2] = total_height;
+	_flicker_t.data[3] = total_width;
+	tiziano_deflicker_expt(_flicker_t.data[0], fps, total_height,
+			       total_width, _deflick_lut.data,
+			       (uint32_t *)&_nodes_num.data[0]);
 
-    /* Binary Ninja EXACT: if (ta_custom_en_1 == 1) */
-    if (ta_custom_en_1 == 1) {
-        /* Binary Ninja EXACT: tisp_set_sensor_integration_time(_ae_result) */
-        int32_t v1_1;
-        int32_t AePointPos_1;
-        int32_t v0_6;
-        int32_t v1_2;
-        tisp_set_sensor_integration_time(_ae_result.data[0]);
+	tisp_event_set_cb(1, tisp_ae0_process);
+	tisp_event_set_cb(6, tisp_ae1_process);
 
-        /* Binary Ninja EXACT: tisp_set_sensor_analog_gain(data_afcd0) */
-        tisp_set_sensor_analog_gain(data_afcd0);
-
-        /* Binary Ninja EXACT: int32_t $v1_1 = data_b0e10 */
-        v1_1 = data_b0e10;
-
-        /* Binary Ninja EXACT: if ($v1_1 == 0) */
-        if (v1_1 == 0) {
-            /* Binary Ninja EXACT: int32_t $v0_2 = data_afcd4 */
-            int32_t v0_2 = data_afcd4;
-            /* Binary Ninja EXACT: system_reg_write_ae(3, 0x1030, $v0_2 << 0x10 | $v0_2) */
-            int32_t v0_3;
-            system_reg_write_ae(3, 0x1030, v0_2 << 0x10 | v0_2);
-            /* Binary Ninja EXACT: int32_t $v0_3 = data_afcd4 */
-            v0_3 = data_afcd4;
-            /* Binary Ninja EXACT: system_reg_write_ae(3, 0x1034, $v0_3 << 0x10 | $v0_3) */
-            system_reg_write_ae(3, 0x1034, v0_3 << 0x10 | v0_3);
-        } else if (v1_1 == ta_custom_en_1) {
-            /* Binary Ninja EXACT: int32_t $v0_4 = data_afcd4 */
-            int32_t v0_4 = data_afcd4;
-            /* Binary Ninja EXACT: system_reg_write_ae(3, 0x1000, $v0_4 << 0x10 | $v0_4) */
-            int32_t v0_5;
-            system_reg_write_ae(3, 0x1000, v0_4 << 0x10 | v0_4);
-            /* Binary Ninja EXACT: int32_t $v0_5 = data_afcd4 */
-            v0_5 = data_afcd4;
-            /* Binary Ninja EXACT: system_reg_write_ae(3, 0x1004, $v0_5 << 0x10 | $v0_5) */
-            system_reg_write_ae(3, 0x1004, v0_5 << 0x10 | v0_5);
-        }
-
-        /* Binary Ninja EXACT: int32_t _AePointPos_1 = _AePointPos.data[0] */
-        AePointPos_1 = _AePointPos.data[0];
-
-        /* Binary Ninja EXACT: int32_t $v0_6 = fix_point_mult3_32(_AePointPos_1, _ae_result.data[0] << (_AePointPos_1 & 0x1f), data_afcd0) */
-        /* Note: Original binary had 3-arg version; using 2-arg mult instead */
-        v0_6 = fix_point_mult2_32(AePointPos_1, _ae_result.data[0] << (AePointPos_1 & 0x1f), data_afcd0);
-
-        /* Binary Ninja EXACT: int32_t $v1_2 = data_b0e10 */
-        v1_2 = data_b0e10;
-
-        /* Binary Ninja EXACT: dmsc_uu_stren_wdr_array = $v0_6 */
-        /* Store calculated value in global variable - using safe memory offset */
-        data_afcd0 = v0_6;  /* Store AE calculation result */
-
-        /* Binary Ninja EXACT: if ($v1_2 == 1) */
-        if (v1_2 == 1) {
-            /* Binary Ninja EXACT: tisp_set_sensor_integration_time_short(data_afcd8) */
-            int32_t v0_7;
-            int32_t v0_8;
-            tisp_set_sensor_integration_time_short(data_afcd8);
-
-            /* Binary Ninja EXACT: tisp_set_sensor_analog_gain_short(data_afce0)
-             * OEM uses data_9fccc which is the short-frame analog gain.
-             * In our mapping data_afce0 is closest (short-frame gain field). */
-            tisp_set_sensor_analog_gain_short(data_afce0);
-
-            /* Binary Ninja EXACT: int32_t $v0_7 = data_afce0 */
-            v0_7 = data_afce0;
-            /* Binary Ninja EXACT: system_reg_write_ae(3, 0x100c, $v0_7 << 0x10 | $v0_7) */
-            system_reg_write_ae(3, 0x100c, v0_7 << 0x10 | v0_7);
-
-            /* Binary Ninja EXACT: int32_t $v0_8 = data_afce0 */
-            v0_8 = data_afce0;
-            /* Binary Ninja EXACT: system_reg_write_ae(3, 0x1010, $v0_8 << 0x10 | $v0_8) */
-            system_reg_write_ae(3, 0x1010, v0_8 << 0x10 | v0_8);
-        }
-    }
-
-    /* Binary Ninja EXACT: system_irq_func_set with proper wrappers */
-
-    system_irq_func_set(0x1b, ae0_interrupt_hist_wrapper);
-    system_irq_func_set(0x1a, ae0_interrupt_static_wrapper);
-    system_irq_func_set(0x1d, ae1_interrupt_hist_wrapper);
-    system_irq_func_set(0x1c, ae1_interrupt_static_wrapper);
-
-    /* OEM reads these directly from sensor_info: packed line duration,
-     * total frame height, and total frame width. */
-    a2_13 = tisp_si_total_height(&sensor_info);
-    a3_1 = tisp_si_total_width(&sensor_info);
-    a1_5 = tisp_si_fps(&sensor_info);
-
-    /* Binary Ninja EXACT: data_b0b28 = $a1_5 */
-    data_b0b28 = a1_5;
-
-    /* Binary Ninja EXACT: data_b0b2c = $a2_13 */
-    data_b0b2c = a2_13;
-
-    /* Binary Ninja EXACT: data_b0b30 = $a3_1 */
-    data_b0b30 = a3_1;
-
-    /* Binary Ninja EXACT: tiziano_deflicker_expt(_flicker_t, $a1_5, $a2_13, $a3_1, &_deflick_lut, &_nodes_num) */
-    tiziano_deflicker_expt(_flicker_t.data[0], a1_5, a2_13, a3_1, _deflick_lut.data, (uint32_t*)&_nodes_num.data[0]);
-
-    /* Binary Ninja EXACT: tisp_event_set_cb(1, tisp_ae0_process) */
-    tisp_event_set_cb(1, tisp_ae0_process);
-
-    /* Binary Ninja EXACT: tisp_event_set_cb(6, tisp_ae1_process) */
-    tisp_event_set_cb(6, tisp_ae1_process);
-
-    /* Binary Ninja EXACT: private_spin_lock_init(0) */
-    private_spin_lock_init(0);
-
-    /* Binary Ninja EXACT: private_spin_lock_init(0) */
-    private_spin_lock_init(0);
-
-    /* OEM (0x54540): ae_comp_default = data_a0c08, the tuning bin's AT scale */
-    ae_comp_default = data_a0c08;
-
-    /* Binary Ninja EXACT: return 0 */
-    pr_info("tiziano_ae_init: AE initialization complete - Binary Ninja EXACT implementation\n");
-    return 0;
+	/* the tuning file's AE compensation is the base of tisp_ae_s_comp */
+	ae_comp_default = data_a0c08;
+	return 0;
 }
-
+#line 17438
 /* tiziano_awb_init - OEM EXACT: initialize AWB hardware and set initial gains.
  * OEM decompile: awb_first=0, memset(&tisp_wb_attr,0,0x1c),
  *   tiziano_awb_params_refresh(), setup _awb_parameter loop,
@@ -31874,7 +31766,7 @@ int ae0_interrupt_hist(void)
     /* tisp_ae0_get_hist() gets the bank base and adds the selected offset. */
     hist_dma_base = (void *)data_b2f48;
 
-    if (data_b0e10 != 1) {
+    if (ae_wdr_mode != 1) {
         linear_mode = 1;
     } else {
         linear_mode = 0;
@@ -32279,8 +32171,8 @@ void *tiziano_ae_para_addr(void)
     dmsc_sp_d_brig_thres_intp = (uint32_t *)&ae0_ev_list;  /* "KA7-(" from Binary Ninja */
     dmsc_sp_d_w_stren_intp = (uint32_t *)&ae1_comp_ev_list;
 
-    /* Binary Ninja: Set up WDR/standard mode pointers based on data_b0e10 flag */
-    if (data_b0e10 != 0) {
+    /* WDR or linear tables, by the AE WDR flag (vendor IspAeFlag[8]) */
+    if (ae_wdr_mode != 0) {
         /* WDR mode */
         dmsc_sp_d_flat_thres_intp = (uint32_t *)&ae0_ev_list_wdr;
         dmsc_sp_d_flat_stren_intp = (uint32_t *)&_lum_list_wdr;
