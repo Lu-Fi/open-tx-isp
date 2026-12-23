@@ -4214,3 +4214,9 @@ t30_msc_off_void_1223_check:
 CHECK_TARGETS += t30_vic_activate_null_1856_check
 t30_vic_activate_null_1856_check:
 	sh ./check_t30_vic_activate_null_1856.sh --mutate
+
+# openimp #1749: T10/T20 isp_fw_process polls apical_cmd_process after apical_process like stock 0xe6dc
+.PHONY: t20_fw_cmd_poll_1749_check
+CHECK_TARGETS += t20_fw_cmd_poll_1749_check
+t20_fw_cmd_poll_1749_check:
+	sh ./check_t20_fw_cmd_poll_1749.sh

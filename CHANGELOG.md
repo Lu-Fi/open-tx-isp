@@ -18,6 +18,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   memset tail call at 0x169c4 on the main path, and both callers overwrite `$v0` (0x16bfc, 0x1729c). Ours is now
   `void`; side effects unchanged. Guard `tests/check_t30_msc_off_void_1223.sh --mutate` (the int32_t form fails).
 
+## 2026-12-23: T10/T20: firmware thread polls the API mailbox in the stock order, unconditionally (openimp #1749)
+
+- `driver/t20/sdk/source/apical-isp/tx-isp-core.c` `isp_fw_process` (shared by T10 and T20): `apical_cmd_process()` now runs directly after `apical_process()` in every loop like stock tx-isp-t20.ko 0xe6d4/0xe6dc (tx-isp-t10.ko 0xe2a4/0xe2ac), before the simple-AWB step, and no longer under `#if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API`. Those macros come only from the 3.10 SDK config header (`external/ingenic-sdk/3.10.14/isp/t{10,20}/include/apical-isp/apical_firmware_config.h:64/:191`, both 1), so 3.10 builds already polled (deployed T10 ko otx dd0952c8 references it); a build without that header (k7 SDK tree) dropped the poll silently. Idle cost unchanged: one read of 0x2048 per loop.
+- Guard: `tests/check_t20_fw_cmd_poll_1749.sh` (source: apical_process -> apical_cmd_process directly, no preprocessor conditional, before the park check; optional `TX_ISP_T20_KO=<ko>`: the firmware loop references apical_cmd_process, passes on the vendor t20 ko and the new T10 ko). Fails on origin/next source, 5 mutants killed. T10 3.10 module builds. Host only; device row owed (T10 .31 / T20 .107 10 min stream, 0 oops).
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
