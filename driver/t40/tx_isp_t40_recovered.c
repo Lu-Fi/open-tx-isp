@@ -30608,67 +30608,22 @@ int32_t vic_sensor_ops_sync_sensor_attr(void *sd, int32_t attr_addr)
  */
 int32_t tx_isp_vic_activate_subdev(uintptr_t subdev_addr)
 {
-    struct t40_vic_device *vic_dev = 0;
-    uintptr_t *result = 0;
-    uint32_t *slot_state = 0;
-    int slot_not_init;
+    struct t40_vic_device *vic_dev;
+    int i;
 
-    result = (uintptr_t *)-EINVAL;
-    if (subdev_addr == 0) { goto nothing_to_activate; }
-
-    /* Not an error pointer? */
-    slot_state = (uint32_t *)(subdev_addr < -4095);
-
-    if (slot_state == 0) { goto nothing_to_activate; }
-
+    /* OEM 0x1b00..0x1b0c: a NULL / IS_ERR subdev is -EINVAL (the lift returned 0, openimp #1850) */
+    if (subdev_addr == 0 || IS_ERR((void *)subdev_addr))
+        return -EINVAL;
     vic_dev = ((struct t40_vic_sync_subdev *)subdev_addr)->dev;
+    if (vic_dev == 0 || IS_ERR(vic_dev))
+        return -EINVAL;
 
-    slot_state = (uint32_t *)(vic_dev < -4095);
-    if (LIFT_LIKELY(vic_dev != 0)) {
-
-        if (slot_state == 0) { goto out; }
-
-        result = (uintptr_t *)(uintptr_t)private_mutex_lock((struct mutex *)((char *)vic_dev + 644)); /* OEM 0x1b34: vic_mutex0 */
-
-        slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[0];
-        result = (uintptr_t *)1;
-
-        slot_not_init = slot_state != result;
-        result = (uintptr_t *)2;
-        if (LIFT_LIKELY(!slot_not_init)) {
-
-            vic_dev->run_state[0] = (uint32_t)(uintptr_t)result;
-
-        }
-        slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[1];
-        result = (uintptr_t *)1;
-
-        slot_not_init = slot_state != result;
-        result = (uintptr_t *)2;
-        if (LIFT_LIKELY(!slot_not_init)) {
-
-            vic_dev->run_state[1] = (uint32_t)(uintptr_t)result;
-
-        }
-        slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[2];
-        result = (uintptr_t *)1;
-
-        slot_not_init = slot_state != result;
-        if (LIFT_LIKELY(!slot_not_init)) {
-
-            result = (uintptr_t *)2;
-            vic_dev->run_state[2] = (uint32_t)(uintptr_t)result;
-
-        }
-        result = (uintptr_t *)(uintptr_t)private_mutex_unlock((struct mutex *)((char *)vic_dev + 644));
-
-        result = 0;
-
+    private_mutex_lock((struct mutex *)((char *)vic_dev + 644)); /* OEM 0x1b34: vic_mutex0 */
+    for (i = 0; i < 3; i++) {
+        if (vic_dev->run_state[i] == 1)
+            vic_dev->run_state[i] = 2;
     }
-out:
-    return (int32_t)result;
-
-nothing_to_activate:
+    private_mutex_unlock((struct mutex *)((char *)vic_dev + 644));
     return 0;
 }
 
