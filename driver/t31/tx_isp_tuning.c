@@ -16569,7 +16569,7 @@ static uint32_t data_b2ed4 = 0x2000;  /* WDR max exp */
 static uint32_t data_b2e56 = 25;      /* FPS numerator */
 static uint32_t data_b2e54 = 1;       /* FPS denominator */
 static uint32_t data_b2e44 = 0x1000;  /* Deflicker base */
-static uint32_t data_b0b28, data_b0b2c, data_b0b30;
+
 
 /* AE interrupt handlers - Forward declarations (implemented as exported functions) */
 /* ae0_interrupt_hist, ae0_interrupt_static, ae1_interrupt_hist, ae1_interrupt_static */
@@ -31882,11 +31882,11 @@ int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3,
         return -EINVAL;
     }
 
-    /* Binary Ninja: Store global parameters */
+    /* The vendor keeps all four arguments in _flicker_t[0..3] here; in
+     * this driver the frame timing ([1..3]) is stored by the callers that
+     * have it from the sensor (AE init, WDR switch, day / night refresh;
+     * openimp #1882). */
     _flicker_t.data[0] = flicker_t;
-    data_b0b28 = param2;
-    data_b0b2c = param3;
-    data_b0b30 = param4;
 
     memset(lut_array, 0, 0x1e0);
     ae_flicker_mains = 0;   /* review 2 F2 (#1161): AUTO blind-rate guard input */
@@ -32267,73 +32267,51 @@ int tisp_ae_s_comp(uint8_t comp_x)
 }
 EXPORT_SYMBOL(tisp_ae_s_comp);
 
-/* tiziano_ae_dn_params_refresh - OEM EXACT (0x54b54): Full AE DN switch reset.
- *
- * Sets all AE state flags to force re-convergence, reloads params from the
- * new tparams_active, reinitializes exposure thresholds, reprograms parameter
- * addresses, and forces both AE HW channels to reload.  Finally resets the
- * AE compensation default and reapplies current compensation.
+/*
+ * tiziano_ae_dn_params_refresh (vendor 0x55484): the AE after a day / night
+ * switch of the tuning tables. Asks the AE for a full restart (the vendor's
+ * IspAeFlag words; the measured-luma history and the target, [7], carry
+ * over), reloads the AE tables, rebuilds the anti-flicker table for the
+ * sensor's frame timing, reloads the limits and the table pointers, has
+ * both statistics channels reload their windows, and applies the user's
+ * exposure compensation to the new table's default.
  */
 int tiziano_ae_dn_params_refresh(void)
 {
-    /* OEM: Set all AE state flags to 1 to force full re-convergence */
-    IspAeFlag = 1;
-    data_a0de4 = 1;
-    data_a0de8 = 1;
-    data_a0df0 = 1;
-    data_a0df4 = 1;
-    data_a0df8 = 1;
-    data_a0e04 = 1;
-    data_a0e08 = 1;
+	uint32_t fps, total_height, total_width;
 
-    /* OEM preserves the measured-luma FIFO and convergence target across a
-     * day/night parameter refresh.  The force flags below make the next frame
-     * re-evaluate that carried state; clearing the FIFO/target here changes a
-     * latched night-to-day target into a fresh day-table target and produces a
-     * visibly brighter result than stock. */
-    data_a0dfc = 0;
+	IspAeFlag = 1;		/* IspAeFlag[0] */
+	data_a0de4 = 1;		/* [1] */
+	data_a0de8 = 1;		/* [2] */
+	data_a0df0 = 1;		/* [4] */
+	data_a0df4 = 1;		/* [5] */
+	data_a0df8 = 1;		/* [6] */
+	data_a0e04 = 1;		/* [9] */
+	data_a0e08 = 1;		/* [10] */
+	data_a0dfc = 0;		/* [7] */
 
-    /* OEM: Reload all AE params from new tparams_active */
-    tiziano_ae_params_refresh();
+	tiziano_ae_params_refresh();
 
-    /* OEM: Reload deflicker with sensor timing params.
-     * In tiziano_ae_init the OEM does:
-     *   a3 = zx.d(data_a2e44) -> our data_b2e54 (FPS denominator)
-     *   a1 = data_a2e34       -> our data_b2e44 (deflicker base)
-     *   a2 = zx.d(data_a2e46) -> our data_b2e56 (FPS numerator)
-     *   data_a0b18 = a1; data_a0b1c = a2; data_a0b20 = a3
-     *   tiziano_deflicker_expt(_flicker_t, a1, a2, a3, &_deflick_lut, &_nodes_num)
-     */
-    {
-        uint32_t total_width = tisp_si_total_width(&sensor_info);
-        uint32_t fps = tisp_si_fps(&sensor_info);
-        uint32_t total_height = tisp_si_total_height(&sensor_info);
+	fps = tisp_si_fps(&sensor_info);
+	total_height = tisp_si_total_height(&sensor_info);
+	total_width = tisp_si_total_width(&sensor_info);
+	_flicker_t.data[1] = fps;
+	_flicker_t.data[2] = total_height;
+	_flicker_t.data[3] = total_width;
+	tiziano_deflicker_expt(_flicker_t.data[0], fps, total_height,
+			       total_width, _deflick_lut.data,
+			       (uint32_t *)&_nodes_num.data[0]);
 
-        data_b0b28 = fps;
-        data_b0b2c = total_height;
-        data_b0b30 = total_width;
+	tiziano_ae_init_exp_th();
+	tiziano_ae_para_addr();
+	tiziano_ae_set_hardware_param(0, _ae_parameter.data, 1);
+	tiziano_ae_set_hardware_param(1, _ae_parameter.data, 1);
 
-        tiziano_deflicker_expt(_flicker_t.data[0], fps, total_height, total_width,
-                               _deflick_lut.data,
-                               (uint32_t *)&_nodes_num.data[0]);
-    }
-
-    /* OEM: Reinitialize AE exposure thresholds from new params */
-    tiziano_ae_init_exp_th();
-
-    /* OEM: Recompute AE parameter addresses */
-    (void)tiziano_ae_para_addr();
-
-    /* OEM: Reprogram both AE HW channels with force flag */
-    tiziano_ae_set_hardware_param(0, _ae_parameter.data, 1);
-    tiziano_ae_set_hardware_param(1, _ae_parameter.data, 1);
-
-    /* OEM: Reset compensation default and reapply current compensation */
-    ae_comp_default = data_a0c08;
-    tisp_ae_s_comp(ae_comp_x);
-
-    return 0;
+	ae_comp_default = data_a0c08;
+	tisp_ae_s_comp(ae_comp_x);
+	return 0;
 }
+#line 33071
 EXPORT_SYMBOL(tiziano_ae_dn_params_refresh);
 
 /* ========== Missing AE functions — OEM EXACT implementations ========== */

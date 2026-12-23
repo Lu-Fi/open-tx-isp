@@ -293,6 +293,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-23: T31: the frame timing of the anti-flicker table is kept in _flicker_t (openimp #539)
+
+- `tiziano_ae_dn_params_refresh` (AE part of a day / night table switch) stored the frame-rate word and the total height / width in three private words nothing read; the vendor keeps them in `_flicker_t[1..3]` (the anti-flicker block the tuning tool reads), as `tiziano_ae_init` and `tisp_ae_wdr_en` already do. It now writes `_flicker_t` and is rewritten readable, same steps; the three unread words are gone (also their dead stores in `tiziano_deflicker_expt`). Host proof only: `tests/t31_binoracle` block `p539dnr` (300 cases equal, 10/10 mutants).
+
 ## 2026-12-23: T31: a custom AE library gets the vendor's start attributes (openimp #1878)
 
 - `tisp_ae_algo_init` (open of a custom AE library, ioctl 0x800456dd) filled the `IMPISPAeInitAttr` its own way: sensor limits instead of the AE limits, short-frame words 0, no histogram setup, the rest of the buffer cleared. It now fills it like the vendor: current / minimum / maximum of lines, analog gain and ISP digital gain for the long and the short frame from the AE control table, and the histogram setup (4 bucket edges, 5 bucket sums, 2 node counts) in bytes 112..127; nothing else is touched. The last event values (`ta_custom_ev` etc.) are no longer reset on open (the vendor keeps them).
