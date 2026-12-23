@@ -466,3 +466,36 @@ def close(rerun, runo, fns):
         if add <= rerun:
             return rerun
         rerun |= add
+
+
+def object_digests(path):
+    """{function: digest of its compiled bytes + the relocations inside it} of the relocatable object PATH (openimp
+    #1825 follow-up): a change that only shows in the object (an inlined static callee, a flag, the compiler) gives
+    the function a new key.  Relocations name the symbol (section symbols: the section) and the type; the REL addend
+    is in the bytes.  Local duplicates of one name are hashed together in object order."""
+    from elftools.elf.elffile import ELFFile
+    from elftools.elf.relocation import RelocationSection
+    with open(path, 'rb') as fh:
+        e = ELFFile(fh)
+        st = e.get_section_by_name('.symtab'); syms = list(st.iter_symbols()) if st else []
+        rel = {}
+        for s in e.iter_sections():
+            if isinstance(s, RelocationSection):
+                ss = e.get_section(s['sh_link'])
+                for r in s.iter_relocations():
+                    y = ss.get_symbol(r['r_info_sym'])
+                    nm = e.get_section(y['st_shndx']).name if y['st_info']['type'] == 'STT_SECTION' and isinstance(y['st_shndx'], int) else y.name
+                    rel.setdefault(s['sh_info'], []).append((r['r_offset'], r['r_info_type'], nm, r['r_addend'] if r.is_RELA() else 0))
+        data = {}; out = {}
+        for y in syms:
+            sh = y['st_shndx']
+            if y['st_info']['type'] != 'STT_FUNC' or not isinstance(sh, int) or not y.name:
+                continue
+            if sh not in data:
+                data[sh] = e.get_section(sh).data()
+            lo, n = y['st_value'], y['st_size']
+            d = hashlib.sha1(data[sh][lo:lo + n])
+            for off, ty, nm, ad in sorted(x for x in rel.get(sh, ()) if lo <= x[0] < lo + n):
+                d.update(('%d %d %s %d;' % (off - lo, ty, nm, ad)).encode())
+            out[y.name] = h(out.get(y.name, '') + d.hexdigest())
+    return out

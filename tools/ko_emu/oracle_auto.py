@@ -164,18 +164,23 @@ def tool_deps(here=HERE):
                   [os.path.join(here, f) for f in os.listdir(here) if f.endswith(('.tsv', '.txt'))])
 
 
-def fn_keys(a, src, rows):
+def fn_keys(a, src, rows, obj=None):
     """{function: per-function cache key} (oracle_fncache.function_keys) or None when the unit does not parse.  The unit's
     #includes inside the tree (incl. the -include/-I of the SoC's compile line) are followed per function.  BASE = the
     oracle tools (tool_deps), check-soc.sh, the compile line, the SDK pin, the vendor ko, the object flags of this run
-    and every option that changes a row; per function its inventory status and hand spec (openimp #1291)"""
-    import hashlib, oracle_fncache as fc
+    and every option that changes a row; per function its inventory status and hand spec (openimp #1291), its compiled
+    bytes + relocations in OBJ and ko_emu.HARNESS_VERSION (#1825 follow-up). No OBJ: None (nothing is reused)."""
+    import hashlib, oracle_fncache as fc, ko_emu
+    if not obj or not os.path.exists(obj):
+        print('fncache: no unit object: all functions run'); return None
+    objd = fc.object_digests(obj)
     hs = hashlib.sha1()
     cc = os.path.join(os.path.dirname(os.path.abspath(a.check_soc)), 'toolchain-ref', 'cc', a.soc + '.cc')
     cct = open(cc, errors='replace').read() if os.path.exists(cc) else ''
     for f in tool_deps() + [a.check_soc, cc, a.ko]:
         hs.update(os.path.basename(f).encode()); hs.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
     sdk = sh(['git', '-C', os.path.join(a.tree, 'external', 'ingenic-sdk'), 'rev-parse', 'HEAD'], timeout=30)[1].strip()
+    hs.update(ko_emu.HARNESS_VERSION.encode())
     hs.update(repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'), sdk[:40])).encode())
     if getattr(a, 'headers', False):     # header rows (#1453): keyed through the unit's #includes like the unit's own functions
         hs.update(b'headers')
@@ -209,7 +214,7 @@ def fn_keys(a, src, rows):
             continue
         hp = '%s/%s.spec' % (a.hand, fn) if a.hand else ''
         extra = r['status'] + (open(hp).read() if hp and os.path.exists(hp) else '')
-        out[fn] = hashlib.sha1((keys[fn] + extra).encode()).hexdigest()[:20]
+        out[fn] = hashlib.sha1((keys[fn] + extra + objd.get(fn, 'absent')).encode()).hexdigest()[:20]
     return out
 
 
@@ -284,7 +289,7 @@ def main():
     allrows = rows; reused = {}; fkeys = None
     if a.fncache:          # per-function cache (openimp #1291): run only the functions whose key changed
         import oracle_fncache as fc
-        fkeys = fn_keys(a, src, allrows)
+        fkeys = fn_keys(a, src, allrows, obj)
         prev = fc.load(a.fncache)
         rerun = fc.plan(fkeys, prev, [r['function'] for r in allrows])
         for r in allrows:

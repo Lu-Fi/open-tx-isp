@@ -15,6 +15,9 @@ compare return values and every memory write.  No vendor data is stored here; po
 """
 import os, struct, sys
 from collections import namedtuple
+# harness version: part of every oracle_auto cache key; bump it with any change that can move an oracle verdict
+# (2026-12-23 #1825: CPU context reset before every call -> all older cached rows are void)
+HARNESS_VERSION = '2026-12-23.1825'
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 from unicorn import Uc, UC_ARCH_MIPS, UC_MODE_MIPS32, UC_MODE_LITTLE_ENDIAN, UC_HOOK_MEM_WRITE, UC_HOOK_CODE, UC_HOOK_BLOCK, UC_HOOK_MEM_READ_UNMAPPED, UC_HOOK_MEM_WRITE_UNMAPPED, UcError
