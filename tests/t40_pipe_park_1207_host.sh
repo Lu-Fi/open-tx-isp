@@ -40,6 +40,7 @@ static int regtrace_core_first_frame_regs(int en) { (void)en; return 0; }
 static bool regtrace_t40_pipe_park = true;
 static bool regtrace_t40_pipe_parked[2];
 static bool regtrace_t40_tisp_booted;
+static int regtrace_sensor_core_initialized;    /* #1818 */
 static uint regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count;
 #include "fns.c"
 /* the stream event: on = enable helpers then unpark; off = park then disable helpers (driver order) */

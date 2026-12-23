@@ -86,6 +86,8 @@ static void regtrace_sync_tx_isp_slots(void) {}
 static void regtrace_seed_sensor_register_info(void *p) { (void)p; }
 static long regtrace_sensor_call_g_chip_ident(void) { return g_fail ? -EINVAL : 0; }
 static bool regtrace_t40_sensor_streaming(void) { return streaming; }
+static int regtrace_sensor_core_initialized;    /* #1818 */
+static void regtrace_t40_pipe_session_end(void) { }
 EOF
 
 cat > "$t/main.c" <<'EOF'
