@@ -6,8 +6,11 @@ wrapper also used an incomplete algorithm signature and incorrect parameter IDs.
 These functions now perform the recovered calculations and program their results.
 
 This does **not** enable HDR on a running linear-mode camera. The separate T31
-short-exposure AE controller, `tisp_ae1_process`, remains disabled; WDR frame
-processing keeps the previous registers when short-exposure controls are absent.
+short-exposure AE controller, `tisp_ae1_process` (event 6, pushed in WDR mode
+only), is implemented since openimp #1843: limits, short exposure tuple, short
+sensor lines / gain and the ISP digital gain registers `0x100c` / `0x1010`,
+proven against the vendor module on the host (`tests/t31_binoracle` blocks
+`p1843ae1`, `p1843imp`). It has not run on a DOL sensor yet.
 Live DOL sensor timing, exposure convergence, motion and daylight image quality
 still need validation before enabling HDR on a device.
 
