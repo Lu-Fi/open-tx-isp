@@ -130,16 +130,16 @@ static inline void t40_mask_get_state(const u8 *state, u8 *user)
 				t40_dr_w16(d + 4, t40_dr_u16(s + 38));
 				t40_dr_w16(d + 6, t40_dr_u16(s + 42));
 				t40_dr_w16(d + 8, t40_dr_u16(s + 44));
-				d[0x13] = (u8)(c >> 16);
-				d[0x14] = (u8)(c >> 8);
-				d[0x15] = (u8)c;
+				d[19] = (u8)(c >> 16);	/* colour bytes, as t40_mask_set_state reads them */
+				d[20] = (u8)(c >> 8);
+				d[21] = (u8)c;
 			} else {
 				d[0] = 0;
 				t40_dr_w16(d + 2, 0);
 				t40_dr_w16(d + 4, 0);
 				t40_dr_w16(d + 6, 0);
 				t40_dr_w16(d + 8, 0);
-				d[0x13] = d[0x14] = d[0x15] = 0;
+				d[19] = d[20] = d[21] = 0;
 			}
 		}
 	}
@@ -159,6 +159,11 @@ static inline s32 t40_dr_abs16(s32 v)
  * 16 units, each a (value, address) pair set 0x16400..0x1640c + unit * 0x10.  Returns the number of
  * units refused ("type not supported" / line type with an enabled unit beyond 8).
  */
+#define T40_DRAW_REG_POS	0x16400U	/* x << 16 | y of the unit */
+#define T40_DRAW_REG_SIZE	0x16404U	/* width << 16 | height (line: dx, dy) */
+#define T40_DRAW_REG_COLOR	0x16408U
+#define T40_DRAW_REG_CTRL	0x1640cU	/* enable, type, line width, slope */
+
 static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink wr, void *ctx)
 {
 	unsigned bad = 0, i;
@@ -172,11 +177,11 @@ static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink 
 		u32 word, size;
 
 		if (type == 2) {
-			wr(ctx, x0 << 16 | y0, reg + 0x16400);
+			wr(ctx, x0 << 16 | y0, reg + T40_DRAW_REG_POS);
 			size = x1 << 16 | y1;
 			word = (u32)u[104] | (u32)u[121] << 8;
 		} else if (type == 1) {
-			wr(ctx, x0 << 16 | y0, reg + 0x16400);
+			wr(ctx, x0 << 16 | y0, reg + T40_DRAW_REG_POS);
 			size = x1 << 16 | y1;
 			word = (u32)u[100] << 4 | (u32)u[121] << 8 | u[104] | (u32)t40_dr_u16(u + 122) << 16;
 		} else if (type == 0) {
@@ -192,7 +197,7 @@ static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink 
 					ax = u[120];
 				if (!ay)
 					ay = u[120];
-				wr(ctx, minx << 16 | miny, reg + 0x16400);
+				wr(ctx, minx << 16 | miny, reg + T40_DRAW_REG_POS);
 				size = ax << 16 | ay;
 				word = (u32)u[104] | (u32)u[121] << 8;
 				goto emit_tail;
@@ -231,7 +236,7 @@ static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink 
 					dy = (s16)(u16)(y0 - y1);
 				}
 			}
-			wr(ctx, minx << 16 | miny, reg + 0x16400);
+			wr(ctx, minx << 16 | miny, reg + T40_DRAW_REG_POS);
 			size = (u32)dx << 16 | (u32)dy;
 			word = (u32)u[104] | 0x20 | (u32)u[121] << 8 | (code << 9 | slope) << 16;
 		} else {
@@ -240,9 +245,9 @@ static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink 
 		}
 emit_tail:
 		tail = word;
-		wr(ctx, size, reg + 0x16404);
-		wr(ctx, color, reg + 0x16408);
-		wr(ctx, tail, reg + 0x1640c);
+		wr(ctx, size, reg + T40_DRAW_REG_SIZE);
+		wr(ctx, color, reg + T40_DRAW_REG_COLOR);
+		wr(ctx, tail, reg + T40_DRAW_REG_CTRL);
 	}
 	return bad;
 }
