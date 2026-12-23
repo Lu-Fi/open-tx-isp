@@ -656,10 +656,10 @@ static int run_case(const char *what, const u8 *sec)
 						nrefused++, nref3[3]++;
 						return 0;
 					}
-					ns0[d.s0]++;
+					ns0[d.nrect]++;
 					nmode[g16(par, 5694) > 1 ? 2 : g16(par, 5694)]++;
-					nlima += d.s0 > 3;
-					nlimb += d.s0 < 3;
+					nlima += d.nrect > 3;
+					nlimb += d.nrect < 3;
 					nomin += d.omax != d.omin;
 					t32_awb_ct_detect_blend(&a, &d);
 					if (t32_awb_ct_detect_rects(&a, &d)) {	/* a sum is 0: Ct_Cal and the output */
@@ -731,7 +731,7 @@ static int run_case(const char *what, const u8 *sec)
 			bad = "s8+120";
 		if (!bad && ret && d.ran >= 1 && t32o_ct_stack[16 + 62] != d.var)
 			bad = "s8+248";
-		if (!bad && ret && t32o_ct_reg[16] != d.s0)
+		if (!bad && ret && t32o_ct_reg[16] != d.nrect)
 			bad = "s0";
 		if (!bad && ret && (t32o_ct_reg[4] != d.wl || t32o_ct_reg[11] != d.wr || t32o_ct_reg[23] != d.ww || t32o_ct_stack[16 + 26] != d.wb))
 			bad = "weights (v0, t5, s7, s8+104)";
@@ -742,11 +742,11 @@ static int run_case(const char *what, const u8 *sec)
 			bad = "s8+112/124/144/148/152 (half sums)";
 		if (!bad && ret && (t32o_ct_stack[16 + 39] != T32O_PTR(bss + 0x123c) || t32o_ct_stack[16 + 40] != T32O_PTR(bss + 0xd0)))
 			bad = "s8+156/160";
-		if (!bad && ret && (memcmp(bss + 0x80, d.w2, 4 * d.s0) || memcmp(bss + 0xa8, d.q4, 4 * d.s0) || memcmp(bss + 0xd0, d.q3, 4 * d.s0) || memcmp(bss + 0xf8, d.w3, 4 * d.s0)))
+		if (!bad && ret && (memcmp(bss + 0x80, d.w2, 4 * d.nrect) || memcmp(bss + 0xa8, d.q4, 4 * d.nrect) || memcmp(bss + 0xd0, d.q3, 4 * d.nrect) || memcmp(bss + 0xf8, d.w3, 4 * d.nrect)))
 			bad = "weight tables";
 		if (!bad && ret && memcmp(bss + 0x120, d.bl, 20))
 			bad = "blend table";
-		if (!bad && ret && t32o_ct_stack[16 + 27] != 4 * d.s0)
+		if (!bad && ret && t32o_ct_stack[16 + 27] != 4 * d.nrect)
 			bad = "s8+108 (4 * s0)";
 		if (!bad && ret) {
 			static const u16 cmo[5] = { 0x1e0, 0x1b8, 0x190, 0x168, 0x140 };

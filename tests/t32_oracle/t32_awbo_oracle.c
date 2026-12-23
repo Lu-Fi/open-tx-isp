@@ -637,10 +637,10 @@ static int run_case(const char *what, const u8 *sec)
 						nrefused++, nref3[3]++;
 						return 0;
 					}
-					ns0[d.s0]++;
+					ns0[d.nrect]++;
 					nmode[g16(par, 5694) > 1 ? 2 : g16(par, 5694)]++;
-					nlima += d.s0 > 3;
-					nlimb += d.s0 < 3;
+					nlima += d.nrect > 3;
+					nlimb += d.nrect < 3;
 					nomin += d.omax != d.omin;
 				}
 			}
@@ -699,7 +699,7 @@ static int run_case(const char *what, const u8 *sec)
 			bad = "s8+248";
 		if (!bad && ret && (t32o_ct_reg[1] != d.ct_b || t32o_ct_reg[2] != d.ct_a))
 			bad = "ct_b / ct_a";
-		if (!bad && ret && t32o_ct_reg[16] != d.s0)
+		if (!bad && ret && t32o_ct_reg[16] != d.nrect)
 			bad = "s0";
 		if (!bad && ret && t32o_ct_reg[5] != d.omax)
 			bad = "v1 (largest index)";
