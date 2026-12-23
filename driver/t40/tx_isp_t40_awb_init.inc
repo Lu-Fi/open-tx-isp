@@ -275,34 +275,34 @@ static void t40_am_main_ev_update(u32 ev)
 }
 
 /* adapters (same o32 arguments as the OEM calls; no caller uses the return value) */
-static u64 vawb_s_tisp_awb_params_transmit(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_params_transmit(u32 ctx_va, u32 sensor, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_am_params_transmit((u32 *)(uintptr_t)a0, a1);
+	t40_am_params_transmit((u32 *)(uintptr_t)ctx_va, sensor);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_params_refresh(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_params_refresh(u32 ctx_va, u32 sensor, u32 src, u32 unused3, u32 csp)
 {
-	t40_am_params_refresh((u32 *)(uintptr_t)a0, a1, a2);
+	t40_am_params_refresh((u32 *)(uintptr_t)ctx_va, sensor, src);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_set_hardware_param(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_set_hardware_param(u32 ctx_va, u32 sensor, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_am_set_hardware_param((u32 *)(uintptr_t)a0, a1);
+	t40_am_set_hardware_param((u32 *)(uintptr_t)ctx_va, sensor);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_dn_params_refresh(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_dn_params_refresh(u32 sensor, u32 unused1, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_am_dn_params_refresh(a0);
+	t40_am_dn_params_refresh(sensor);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_main_ev_update(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_main_ev_update(u32 ev, u32 unused1, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_am_main_ev_update(a0);
+	t40_am_main_ev_update(ev);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_ev_update_Ywgt(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_ev_update_Ywgt(u32 ctx_va, u32 unused1, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_am_ev_update_ywgt((const u32 *)(uintptr_t)a0);
+	t40_am_ev_update_ywgt((const u32 *)(uintptr_t)ctx_va);
 	return 0;
 }
 

@@ -71,12 +71,12 @@ static u32 vawb_argarea[16] __aligned(8);
 static u32 vawb_wild;
 static noinline bool vawb_st_wild(u32 a, u32 pc)
 {
-	u32 in = (u32)stMainAwbInter, out = (u32)stMainAwbOuter, sp = (u32)(uintptr_t)&in;
+	u32 in = (u32)stMainAwbInter, out = (u32)stMainAwbOuter, stack = (u32)(uintptr_t)&in;
 
 	if ((in && a - in < 60328U) || (out && a - out < 4752U) ||
 	    a - (u32)(uintptr_t)pstMainAwbOri < sizeof(pstMainAwbOri) ||
 	    a - (u32)(uintptr_t)pstMainAwbCtDetectOri < sizeof(pstMainAwbCtDetectOri) ||
-	    (a & ~(THREAD_SIZE - 1)) == (sp & ~(THREAD_SIZE - 1)) ||
+	    (a & ~(THREAD_SIZE - 1)) == (stack & ~(THREAD_SIZE - 1)) ||
 	    a - (u32)(uintptr_t)vawb_tawb_custom_en < 8U || a - (u32)(uintptr_t)&vawb_awb_num < 1U ||
 	    a - (u32)(uintptr_t)vawb_peter_test_count < 8U ||
 	    a - (u32)(uintptr_t)vawb_argarea < sizeof(vawb_argarea))
@@ -187,75 +187,77 @@ static inline bool vawb_loop_guard(u32 pc)
 }
 #define VAWB_TOP() (vawb_loop_n = 0)
 
-static noinline u64 vawb_call(u32 tg, u32 a0, u32 a1, u32 a2, u32 a3, u32 sp, u32 pc)
+/* call the code at target with the four o32 register argument words and the caller's frame address */
+static noinline u64 vawb_call(u32 target, u32 w0, u32 w1, u32 w2, u32 w3, u32 frame, u32 pc)
 {
-	if (unlikely(tg < 0x80000000U || (tg & 3))) {
-		vawb_fault_note(tg, pc);
+	if (unlikely(target < 0x80000000U || (target & 3))) {
+		vawb_fault_note(target, pc);
 		return 0;
 	}
 	{
-		u64 rv = ((vawb_fn_t)(uintptr_t)tg)(a0, a1, a2, a3, sp);
+		u64 rv = ((vawb_fn_t)(uintptr_t)target)(w0, w1, w2, w3, frame);
 
 		vawb_rf[3] = (u32)(rv >> 32);	/* v1 of a 64-bit result (also from the external leaves) */
 		return rv;
 	}
 }
 
-/* ---- external leaves the OEM code calls (same ABI) ---- */
-static u64 vawb_x_memcpy(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* ---- external leaves the OEM code calls (same ABI: four o32 argument words + caller frame) ---- */
+static u64 vawb_x_memcpy(u32 dst, u32 src, u32 len, u32 unused3, u32 csp)
 {
-	if (!vawb_ok(a0, 0) || !vawb_ok(a1, 0) || a2 > 0x10000) { vawb_fault_note(a0, 1); return a0; }
-	memcpy((void *)(uintptr_t)a0, (const void *)(uintptr_t)a1, a2);
-	return a0;
+	if (!vawb_ok(dst, 0) || !vawb_ok(src, 0) || len > 0x10000) { vawb_fault_note(dst, 1); return dst; }
+	memcpy((void *)(uintptr_t)dst, (const void *)(uintptr_t)src, len);
+	return dst;
 }
-static u64 vawb_x_memset(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_memset(u32 dst, u32 fill, u32 len, u32 unused3, u32 csp)
 {
-	if (!vawb_ok(a0, 0) || a2 > 0x10000) { vawb_fault_note(a0, 2); return a0; }
-	memset((void *)(uintptr_t)a0, (int)a1, a2);
-	return a0;
+	if (!vawb_ok(dst, 0) || len > 0x10000) { vawb_fault_note(dst, 2); return dst; }
+	memset((void *)(uintptr_t)dst, (int)fill, len);
+	return dst;
 }
-static u64 vawb_x_private_complete(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_private_complete(u32 comp_va, u32 unused1, u32 unused2, u32 unused3, u32 csp)
 {
-	if (vawb_ok(a0, 3))
-		private_complete(a0);
+	if (vawb_ok(comp_va, 3))
+		private_complete(comp_va);
 	return 0;
 }
-static u64 vawb_x_system_reg_write(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_system_reg_write(u32 reg, u32 val, u32 unused2, u32 unused3, u32 csp)
 {
-	return (u32)system_reg_write(a0, a1);
+	return (u32)system_reg_write(reg, val);
 }
-static u64 vawb_x_system_reg_read(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_system_reg_read(u32 reg, u32 unused1, u32 unused2, u32 unused3, u32 csp)
 {
-	return (u32)system_reg_read(a0);
+	return (u32)system_reg_read(reg);
 }
-static u64 vawb_x_isp_printf(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_isp_printf(u32 level, u32 fmt_va, u32 unused2, u32 unused3, u32 csp)
 {
 	return 0;
 }
 /* event 13 (CT -> CCM/LSC/BCSH/CLM) goes to the driver's dispatcher; the CT
  * consumers stay gated by t40_ct_update there */
 static u32 vawb_events_seen;
-static u64 vawb_x_tisp_event_push(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_tisp_event_push(u32 sensor, u32 ev_va, u32 unused2, u32 unused3, u32 csp)
 {
-	u32 id = vawb_lw(a1 + 8, 5);
+	u32 id = vawb_lw(ev_va + 8, 5);
 
 	vawb_events_seen |= id < 32 ? BIT(id) : BIT(31);
-	return (u32)tisp_event_push(a0, a1);
+	return (u32)tisp_event_push(sensor, ev_va);
 }
-static u64 vawb_x___ashldi3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* 64-bit helpers: the value comes as low / high word, little endian o32 */
+static u64 vawb_x___ashldi3(u32 lo, u32 hi, u32 shift, u32 unused3, u32 csp)
 {
-	return (((u64)a1 << 32) | a0) << (a2 & 63);
+	return (((u64)hi << 32) | lo) << (shift & 63);
 }
-static u64 vawb_x___lshrdi3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x___lshrdi3(u32 lo, u32 hi, u32 shift, u32 unused3, u32 csp)
 {
-	return (((u64)a1 << 32) | a0) >> (a2 & 63);
+	return (((u64)hi << 32) | lo) >> (shift & 63);
 }
-static u64 vawb_x_div64_u64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_x_div64_u64(u32 num_lo, u32 num_hi, u32 den_lo, u32 den_hi, u32 csp)
 {
-	u64 b = ((u64)a3 << 32) | a2;
+	u64 b = ((u64)den_hi << 32) | den_lo;
 
 	if (!b) { vawb_fault_note(0, 4); return 0; }
-	return div64_u64(((u64)a1 << 32) | a0, b);
+	return div64_u64(((u64)num_hi << 32) | num_lo, b);
 }
 
 /*
@@ -265,9 +267,9 @@ static u64 vawb_x_div64_u64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
  * tests/t40_vawb_host.sh ctd) runs in its place.  Same o32 arguments: a0 = pstMainAwbCtDetectOri,
  * a1 = gains[2], a2 = flags[2]; the caller does not use the return value.
  */
-static u64 vawb_s_tisp_awb_ct_detect(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_ct_detect(u32 ct_detect_va, u32 gains_va, u32 flags_va, u32 unused3, u32 csp)
 {
-	return (u64)tisp_awb_ct_detect(a0, a1, a2);
+	return (u64)tisp_awb_ct_detect(ct_detect_va, gains_va, flags_va);
 }
 
 #include "tx_isp_t40_awb_stats.inc"
@@ -284,20 +286,20 @@ static u64 vawb_s_tisp_awb_ct_detect(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
  * for a non-sleeping call is safe (IRQs taken meanwhile nest on this stack). */
 #define VAWB_STACK 16384
 static u8 *vawb_stk_proc, *vawb_stk_ctl;
-static noinline u64 vawb_run_on(u8 *stk, vawb_fn_t fn, u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static noinline u64 vawb_run_on(u8 *stk, vawb_fn_t fn, u32 w0, u32 w1, u32 w2, u32 w3, u32 csp)
 {
 	u32 *top;
 	u64 ret;
 
 	if (!stk)
-		return fn(a0, a1, a2, a3, csp);
+		return fn(w0, w1, w2, w3, csp);
 	top = (u32 *)(stk + VAWB_STACK - 64);
 	top[4] = csp;			/* o32: 5th argument at 16($sp) */
 	{
-		register u32 ra0 asm("$4") = a0;
-		register u32 ra1 asm("$5") = a1;
-		register u32 ra2 asm("$6") = a2;
-		register u32 ra3 asm("$7") = a3;
+		register u32 ra0 asm("$4") = w0;	/* the four o32 register argument words */
+		register u32 ra1 asm("$5") = w1;
+		register u32 ra2 asm("$6") = w2;
+		register u32 ra3 asm("$7") = w3;
 		register u32 rfn asm("$25") = (u32)(uintptr_t)fn;
 		register u32 rv0 asm("$2");
 		register u32 rv1 asm("$3");
@@ -386,7 +388,13 @@ static int t40_vawb_diag_get(char *buf, const struct kernel_param *kp)
 static const struct kernel_param_ops t40_vawb_diag_ops = { .get = t40_vawb_diag_get };
 module_param_cb(t40_vawb_diag, &t40_vawb_diag_ops, NULL, 0444);
 
-static int t40_vawb_main_init(uint32_t a0, uint32_t a1)
+/* the sensor width / height pair ctx[49] points to (see tx_isp_t40_awb_init.inc) */
+static inline uint16_t *t40_vawb_dim(const uint32_t *ctx)
+{
+	return (uint16_t *)(uintptr_t)ctx[49];
+}
+
+static int t40_vawb_main_init(uint32_t width, uint32_t height)
 {
 	uint32_t *ctx = pstMainAwbOri;
 	void *outer;
@@ -407,8 +415,8 @@ static int t40_vawb_main_init(uint32_t a0, uint32_t a1)
 	VAWB_CTL(vawb_s_tisp_awb_params_transmit, (u32)(uintptr_t)ctx, 0, 0);
 	if (!vawb_ok(ctx[49], 1) || !tparamsN[0])
 		return -EFAULT;
-	*(uint16_t *)(uintptr_t)ctx[49] = (uint16_t)a0;
-	*(uint16_t *)((uintptr_t)ctx[49] + 2) = (uint16_t)a1;
+	t40_vawb_dim(ctx)[0] = (uint16_t)width;
+	t40_vawb_dim(ctx)[1] = (uint16_t)height;	/* ctx[49] is read again, as the OEM does */
 	VAWB_STEP(2);
 	VAWB_CTL(vawb_s_tisp_awb_params_refresh, (u32)(uintptr_t)ctx, 0, (u32)tparamsN[0] + 4288);
 	VAWB_STEP(3);
@@ -421,7 +429,7 @@ static int t40_vawb_main_init(uint32_t a0, uint32_t a1)
 	(void)system_irq_func_set(3, (int32_t)(uintptr_t)&tisp_awb_main_interrupt_static);
 	(void)tisp_event_set_cb(0, 14, (int32_t)(uintptr_t)&tisp_awb_main_process);
 	printk(KERN_INFO "t40: vendor AWB init pi=%#x outer=%p inter=%p ctx7=%#x faults=%u\n",
-	       a0, (void *)(uintptr_t)stMainAwbOuter, (void *)(uintptr_t)stMainAwbInter,
+	       width, (void *)(uintptr_t)stMainAwbOuter, (void *)(uintptr_t)stMainAwbInter,
 	       ctx[7], vawb_faults);
 	return 0;
 }
@@ -688,14 +696,14 @@ static void t40_vawb_ct_follow_ct(u32 ct)
 	(void)t40_clm_hw_refresh(0);
 }
 
-static uint32_t t40_vawb_dn_params_refresh(uint32_t a0)
+static uint32_t t40_vawb_dn_params_refresh(uint32_t sensor)
 {
 	VAWB_TOP();
-	return (uint32_t)VAWB_CTL(vawb_s_tisp_awb_dn_params_refresh, a0, 0, 0);
+	return (uint32_t)VAWB_CTL(vawb_s_tisp_awb_dn_params_refresh, sensor, 0, 0);
 }
-static int32_t t40_vawb_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2)
+static int32_t t40_vawb_tgain_update(uint32_t sensor, uint32_t unused, uint32_t pos)
 {
 	VAWB_TOP();
-	return (int32_t)vawb_s_tisp_awb_tgain_update(a0, a1, a2, 0, VAWB_CSP);
+	return (int32_t)vawb_s_tisp_awb_tgain_update(sensor, unused, pos, 0, VAWB_CSP);
 }
 #endif

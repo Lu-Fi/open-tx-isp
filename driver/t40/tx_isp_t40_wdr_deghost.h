@@ -257,9 +257,9 @@ static inline u32 t40_wdrd_ramp(u32 x0, u32 x1, u32 y0, u32 y1, u32 v)
  * and B.  Then the optional variance strength; on every frame the 27 weights at
  * the long exposure (interpolated between the 4 curves) and their reciprocals.
  */
-int32_t Tiziano_wdr_deghost_fpga(uintptr_t a0)
+int32_t Tiziano_wdr_deghost_fpga(uintptr_t wdr_para)
 {
-	u8 *p = (u8 *)a0;
+	u8 *p = (u8 *)wdr_para;
 	u32 *ext = (u32 *)(p + T40_WDRD_EXT);
 	u16 *cur = (u16 *)(p + T40_WDRD_CURVE);
 	u16 *w = (u16 *)(p + T40_WDRD_W);
