@@ -2421,6 +2421,17 @@ t33_defogpf_host:
 t40_expo_fs_host:
 	sh ./t40_expo_fs_host.sh
 
+# openimp #1812: T41/T31/T23/T21 reload - subdev IRQ requested with the line disabled (IRQ_NOAUTOEN), ISR skips unmapped subdevs
+t41_irq_reload_1812_check:
+	sh ./check_irq_noautoen_1812.sh t41
+t31_irq_reload_1812_check:
+	sh ./check_irq_noautoen_1812.sh t31
+t23_irq_reload_1812_check:
+	sh ./check_irq_noautoen_1812.sh t23
+t21_irq_reload_1812_check:
+	sh ./check_irq_noautoen_1812.sh t21
+CHECK_TARGETS += t41_irq_reload_1812_check t31_irq_reload_1812_check t23_irq_reload_1812_check t21_irq_reload_1812_check
+
 # T40 module exit gates the ISP/CSI clocks it enabled (#152)
 t40_clk_teardown_check:
 	sh ./check_t40_clk_teardown.sh

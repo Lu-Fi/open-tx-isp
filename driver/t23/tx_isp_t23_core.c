@@ -60,6 +60,7 @@
 #include <linux/kmod.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
+#include <linux/irq.h>
 #include <linux/completion.h>
 #include <linux/list.h>
 #include <linux/spinlock.h>
@@ -33013,9 +33014,17 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
          * hand-written ISR does not use), so a handler thread per line would
          * only be an idle irq/N-* kthread.  Same line, name and flags
          * (IRQF_ONESHOT) as before.
+         *
+         * openimp #1812: request the line disabled (depth 1, what the
+         * disable below used to leave).  The VIC and core probes map their
+         * registers only after this; a status latched by the previous load
+         * otherwise fires at once (stock 0xb424 request, 0xb480 disable).
+         * Not shared (IRQF_ONESHOT), so NOAUTOEN always holds.
          */
+        irq_set_status_flags(irq, IRQ_NOAUTOEN);
         ret = private_request_threaded_irq(irq, isp_irq_handle, NULL,
                                            0x2000, dev_name(&pdev->dev), irq_info);
+        irq_clear_status_flags(irq, IRQ_NOAUTOEN);
         if (ret != 0) {
             isp_printf(2, "%s[%d] Failed to request irq(%d).\n",
                        "tx_isp_request_irq", 94, irq);
@@ -33026,7 +33035,7 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
         info->handler = (void *)tx_isp_enable_irq;
         info->irq = irq;
         info->data = (void *)tx_isp_disable_irq;
-        private_disable_irq((unsigned int)info->irq);
+        /* line already at depth 1 (IRQ_NOAUTOEN above), #1812 */
     } else {
         info->irq = 0;
     }

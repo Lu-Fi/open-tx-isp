@@ -45,6 +45,7 @@
 #include <linux/firmware.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
+#include <linux/irq.h>
 #include <linux/completion.h>
 #include <linux/spinlock.h>
 #include <linux/workqueue.h>
@@ -11785,12 +11786,18 @@ int tx_isp_request_irq(struct platform_device *pdev, void *data)
 	t21_irq_quiesce_pdev(pdev);
 	private_spin_lock_init((spinlock_t *)data);
 	name = *(uint32_t *)pdev;
+	/* openimp #1812: request the line disabled (depth 1, what the disable after the request
+	 * used to leave); subdev init maps the registers only after this, the quiesce above only
+	 * covers the VIC/core sources it knows (stock 0x6a38 request, 0x6a98 disable).  Not shared
+	 * (IRQF_ONESHOT), so NOAUTOEN always holds. */
+	irq_set_status_flags(irq, IRQ_NOAUTOEN);
 	ret = private_request_threaded_irq(irq, isp_irq_handle, isp_irq_thread_handle, 8192, (const char *)name, data);
+	irq_clear_status_flags(irq, IRQ_NOAUTOEN);
 	if (ret == 0) {
 		((struct t21_irq_line_view *)data)->enable = (int)(uintptr_t)tx_isp_irq_line_enable;
 		((struct t21_irq_line_view *)data)->irq = irq;
 		((struct t21_irq_line_view *)data)->disable = (int)(uintptr_t)tx_isp_irq_line_disable;
-		tx_isp_irq_line_disable((uintptr_t)data);
+		/* line already at depth 1 (IRQ_NOAUTOEN above), #1812 */
 	} else {
 		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] Failed to request irq(%d).\n"), (uintptr_t)("tx_isp_request_irq"), (uintptr_t)(92), (uintptr_t)(irq));
 		((struct t21_irq_line_view *)data)->irq = 0;

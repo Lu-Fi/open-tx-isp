@@ -113,6 +113,7 @@ bool t41_dfg_ready(void);
 #include <linux/firmware.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
+#include <linux/irq.h>
 #include <linux/completion.h>
 #include <linux/spinlock.h>
 #include <linux/workqueue.h>
@@ -15806,10 +15807,19 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_info_addr)
         if (irq < 0)
             break;
 
+        /*
+         * openimp #1812: request the line disabled (depth 1, what the
+         * disable below used to leave).  tx_isp_subdev_init maps the
+         * registers only after this; a status latched by the previous
+         * load otherwise fires at once (stock 0xd8b4 request, 0xd938
+         * disable).  Not shared (IRQF_ONESHOT), so NOAUTOEN always holds.
+         */
+        irq_set_status_flags(irq, IRQ_NOAUTOEN);
         ret = private_request_threaded_irq(
             irq, (irq_handler_t)isp_irq_handle,
             (irq_handler_t)isp_irq_thread_handle, IRQF_ONESHOT,
             pdev->name, (void *)irq_info_addr);
+        irq_clear_status_flags(irq, IRQ_NOAUTOEN);
         if (ret) {
             isp_printf(2, "%s[%d] request irq%d failed: %d\n",
                        "tx_isp_request_irq", 95, irq, ret);
@@ -15824,7 +15834,7 @@ int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_info_addr)
                       (idx * sizeof(uint32_t))) = irq;
         *(uint32_t *)(irq_info_addr + T41_IRQ_SLOT_STATE_OFF +
                       (idx * sizeof(uint32_t))) = 0;
-        private_disable_irq(irq);
+        /* line already at depth 1 (IRQ_NOAUTOEN above), #1812 */
     }
 
     *(uint32_t *)(irq_info_addr + T41_IRQ_COUNT_OFF) = idx;

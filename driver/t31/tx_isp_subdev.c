@@ -2,6 +2,8 @@
 #include <linux/platform_device.h>
 #include <linux/of.h>
 #include <linux/clk.h>
+#include <linux/interrupt.h>
+#include <linux/irq.h>
 #include "include/tx_isp.h"
 #include "include/tx_isp_csi.h"
 #include "include/tx_isp_vin.h"
@@ -185,6 +187,19 @@ void t31_irq_gate_enable(int irq)
 	}
 	if (atomic_xchg(m, 0) == 1)
 		enable_irq(irq);
+}
+
+/* openimp #1812: the line was requested with IRQ_NOAUTOEN (kernel depth 1):
+ * record the held disable without a second disable_irq(). */
+static void t31_irq_gate_adopt_masked(int irq)
+{
+	atomic_t *m;
+
+	if (irq <= 0)
+		return;
+	m = t31_irq_gate_get(irq);
+	if (m)
+		atomic_set(m, 1);
 }
 
 static void t31_irq_gate_forget(int irq)
@@ -654,6 +669,8 @@ int tx_isp_module_init(struct platform_device *pdev, struct tx_isp_subdev *sd)
 int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq_info)
 {
 	int irq_num;
+	struct irq_data *idata;
+	bool line_busy;
 	int ret;
 
 	if (!pdev || !irq_info) {
@@ -669,12 +686,23 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
 		return 0;
 	}
 
+	/*
+	 * openimp #1812: request the line disabled (depth 1, what the disable
+	 * below used to leave).  tx_isp_subdev_init maps the registers only
+	 * after this; a status latched by the previous load otherwise fires at
+	 * once (stock 0xa2a4 request, 0xa300 disable).  NOAUTOEN only acts on
+	 * the first action of a line: a shared line that is already live stays
+	 * enabled and keeps the disable below (irq_to_desc / irq_has_action
+	 * are not exported on 3.10 without SPARSE_IRQ, so test the line state).
+	 */
+	irq_set_status_flags(irq_num, IRQ_NOAUTOEN);
 	ret = request_threaded_irq(irq_num,
 					   isp_irq_handle,
 					   NULL,
 					   IRQF_SHARED,
 					   dev_name(&pdev->dev),
 					   irq_info);
+	irq_clear_status_flags(irq_num, IRQ_NOAUTOEN);
 	if (ret != 0) {
 		pr_err("tx_isp_request_irq: failed for %s irq=%d ret=%d\n",
 		       dev_name(&pdev->dev), irq_num, ret);
@@ -687,7 +715,12 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
 	irq_info->irq = irq_num;
 	irq_info->handler = (void *)tx_isp_irq_info_enable;
 	irq_info->data = (void *)tx_isp_irq_info_disable;
-	tx_isp_irq_info_disable(irq_info);
+	idata = irq_get_irq_data(irq_num);
+	line_busy = !idata || !irqd_irq_disabled(idata);
+	if (line_busy)	/* shared line already live: NOAUTOEN had no effect */
+		tx_isp_irq_info_disable(irq_info);
+	else
+		t31_irq_gate_adopt_masked(irq_num);
 	pr_info("tx_isp_request_irq: registered irq %d for %s (dev_id=%p, left disabled)\n",
 		irq_num, dev_name(&pdev->dev), irq_info);
 
