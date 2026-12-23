@@ -4,6 +4,26 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T41 tx-isp driver gets its stock dev_pm_ops; PM suspend lists like stock (openimp #1793, #1568)
+- The tx-isp platform driver had no `.driver.pm`: stock tx-isp-t41.ko (10534b89) `tx_isp_driver`+0x4c (.data 0x17ec)
+  points at `tx_isp_pm_ops` (.data 0x17fc; +0x8 `tx_isp_suspend` 0x13230, +0xc `tx_isp_resume` 0x13168), ours left it
+  NULL, so `tisp_suspend_all` / `tisp_resume_all` and the #1568 tpm_cb hooks never ran. Now linked like stock (layout
+  pinned with BUILD_BUG_ON).
+- With the link, `tisp_suspend_all` printed a size mismatch (25716 / 24648) on every suspend and 12 register banks were
+  short or missing after resume. Causes, all in lifted suspend hooks: blc, gib, csc, tstp, tmo, dpc, dmsc, msca and
+  wdr skipped the first slot of each {reg, value} pair and read reg + 4 (the list held value-of-next-register at the
+  address slot, so `tisp_resume_all` wrote values to the wrong registers); msca also advanced 5 words per pair in its
+  first range (267 words past the vmalloc buffer = the mismatch, and the core 0x0 / 0x1000 pairs at the list end were
+  never restored); the WDR hooks read the channel number as a pointer instead of `global_wdr_en[channel]`
+  (stock 0x36ec0 / 0x3ba70). All now use the stock ranges through `t41_pm_dump_regs` (stock loops: blc 0x2004..,
+  gib 0x8000.., csc 0xd010.., tstp 0x60000.., tmo 0x1e000/0x1e038.., dpc 0x7000/0x71a0/0x1d09c.., dmsc 0xa000/0xa1a0..,
+  msca 8 ranges 0xf0008..0xf8104 = 1149 registers, wdr 0x6000..0x647c).
+- Kept: AF registers its hooks only when AF runs (t41_af=0 default keeps the block off; stock registers them always);
+  AWB/LSC suspend through the native runtimes (same register lists as stock).
+- Proof: `t41_pm_ops_1793_check` (source pins of the link and every stock range, 7 source mutants caught; 42 binary
+  oracles of the get_regsize / suspend / resume hooks of 14 blocks vs stock, 0 mismatches); QEMU suspend/resume run see
+  openimp #1793.
+
 ## 2026-12-22: T21 de-lift d: small lifted functions readable, two stock-equal edge fixes, oracle harness gaps (openimp #539, #1773, #1778)
 - Readable C, bit-exact (object compare SAME vs origin/next): `subdev_video_destroy_link` (pad link record named), `tiziano_gib_init`, `tiziano_adr_params_refresh` (block-light / light-end words indexed), `tx_isp_vin_probe` (`pdev->dev.platform_data`).
 - Readable C, oracle-proven against the stock tx-isp-t21.ko (not bit-exact): `tisp_dmsc_sp_d_sigma_3_np_cfg` (300 states, 6/6 mutants killed).

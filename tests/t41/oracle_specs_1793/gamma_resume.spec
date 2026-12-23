@@ -1,0 +1,2 @@
+tisp_gamma_pm_resume tisp_gamma_pm_resume v0 r:0:1
+CALLS system_reg_write:2 tisp_gamma_write_lut_rgb:1 tisp_gamma_write_lut_ir:1
