@@ -837,6 +837,7 @@ static inline void t32_tmo_params_hard_refresh(u8 *ctx, u8 *st)
 }
 
 static inline int t32_tmo_lds16(const u8 *b, u32 o) { return *(const s16 *)(b + o); }
+static inline void t32_tmo_st16(u8 *b, u32 o, int v) { *(u16 *)(b + o) = (u16)v; }
 
 /*
  * ---- phase 3c: timeratio_curve_adjust, adr_hardpars_ctl ----
@@ -918,7 +919,7 @@ static inline void t32_tmo_timeratio_curve_adjust(struct t32_tmo_rec *r, u32 x, 
 static inline void t32_tmo_adr_hardpars_ctl(u8 *ctx, const u8 *tab, u16 *flag)
 {
 	static const u8 qs[3][5] = { { 2, 4, 5, 6, 8 }, { 1, 3, 5, 7, 9 }, { 0, 2, 5, 8, 10 } };
-	int sel = t32_tmo_lds16(ctx, 9992), c0, c1, t0, bp[3], i, j;
+	int sel = t32_tmo_lds16(ctx, 9992), c0, c1, first, bp[3], i, j;
 	u32 k;
 	const u8 *q = qs[sel == 2 ? 2 : sel == 1 ? 1 : 0];
 
@@ -930,20 +931,20 @@ static inline void t32_tmo_adr_hardpars_ctl(u8 *ctx, const u8 *tab, u16 *flag)
 			ctx[418 + 24 * j + k] = tab[36 + 24 * q[j] + k];
 	c0 = t32_tmo_lds16(ctx, 9984);
 	c0 = c0 < 0 ? 0 : c0 < 129 ? c0 : 128;
-	*(u16 *)(ctx + 9984) = (u16)c0;
+	t32_tmo_st16(ctx, 9984, c0);
 	c1 = t32_tmo_lds16(ctx, 9986);
 	c1 = c1 < 0 ? 0 : c1 < 129 ? c1 : 128;
-	*(u16 *)(ctx + 9986) = (u16)c1;
-	*(u16 *)(ctx + 314) = (u16)c1;
-	*(u16 *)(ctx + 312) = (u16)c0;
-	*(u16 *)(ctx + 316) = (u16)t32_tmo_ld16(ctx, 9988);
-	*(u16 *)(ctx + 318) = (u16)t32_tmo_ld16(ctx, 9990);
+	t32_tmo_st16(ctx, 9986, c1);
+	t32_tmo_st16(ctx, 314, c1);
+	t32_tmo_st16(ctx, 312, c0);
+	t32_tmo_st16(ctx, 316, t32_tmo_ld16(ctx, 9988));
+	t32_tmo_st16(ctx, 318, t32_tmo_ld16(ctx, 9990));
 	if (t32_tmo_lds16(ctx, 9994) != 1) {
 		for (i = 0; i < 18; i++)
-			*(u16 *)(ctx + 538 + 2 * i) = 1024;
+			t32_tmo_st16(ctx, 538 + 2 * i, 1024);
 		return;
 	}
-	t0 = t32_tmo_lds16(ctx, 9996);
+	first = t32_tmo_lds16(ctx, 9996);
 	bp[0] = t32_tmo_lds16(ctx, 9998);
 	bp[1] = t32_tmo_lds16(ctx, 10000);
 	bp[2] = t32_tmo_lds16(ctx, 10002);
@@ -951,13 +952,13 @@ static inline void t32_tmo_adr_hardpars_ctl(u8 *ctx, const u8 *tab, u16 *flag)
 		u16 *o = (u16 *)(ctx + 538 + 2 * i);
 		int num, den, hi, lo, lim, qt, rem, z;
 
-		if (!(t0 < i)) {
+		if (!(first < i)) {
 			*o = (u16)t32_tmo_lds16(ctx, 10004);
 			continue;
 		}
 		if (!(bp[0] < i)) {
-			num = (s16)(i - (t0 & 0xffff));
-			den = (s16)(bp[0] - (t0 & 0xffff));
+			num = (s16)(i - (first & 0xffff));
+			den = (s16)(bp[0] - (first & 0xffff));
 			lo = 10004; hi = 10006;
 		} else if (!(bp[1] < i)) {
 			num = (s16)(i - (bp[0] & 0xffff));
@@ -2572,7 +2573,7 @@ static inline void t32_tmo_init(struct t32_tmo_init_env *e, int ch)
 	u32 *rec, *b;
 	u8 *st, *ctx;
 	u32 k;
-	u8 s1;
+	u8 stat_mode;
 #define VM(sz) ((u32 *)e->vmalloc(e->cb, (sz)))
 #define ADDR(p) ((u32)(uintptr_t)(p))
 #define PTR(a) ((u8 *)(uintptr_t)(a))
@@ -2609,10 +2610,10 @@ static inline void t32_tmo_init(struct t32_tmo_init_env *e, int ch)
 		*(u16 *)(st + 340 + 2 * k) = 256;
 	e->hook(e->cb, 8, ch);
 	*((u8 *)rec + 52) = st[385];
-	s1 = st[385];
-	if (s1 == 1) {
+	stat_mode = st[385];
+	if (stat_mode == 1) {
 		e->hook(e->cb, 9, ch);
-		if (e->d03a0 == s1) {
+		if (e->d03a0 == stat_mode) {
 			e->hook(e->cb, 10, ch);
 			e->hook(e->cb, 11, ch);
 		} else {
@@ -2798,7 +2799,6 @@ struct t32_tmo_fpga_env {
 };
 
 static inline int t32_tmo_ls16(const u8 *b, u32 o) { return *(const s16 *)(b + o); }
-static inline void t32_tmo_st16(u8 *b, u32 o, int v) { *(u16 *)(b + o) = (u16)v; }
 
 #define T32_TMO_ADR_C_CUM	5696U	/* C: the 128 cumulated words block 1 starts from */
 
