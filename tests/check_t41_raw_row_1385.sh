@@ -38,8 +38,10 @@ run() {  # $1 = recovered.c
 }
 run "$f" || exit 1
 # the oracle runs on the unmutated build: the mutant runs below rebuild $W/h
+[ -n "${T41_UC_PY:-}" ] || { python3 -c 'import unicorn, elftools' 2>/dev/null && T41_UC_PY=python3; }   # #1831: no silent oracle part
 if [ -n "$T41_OEM_KO" ] && [ -n "$T41_UC_PY" ]; then
 	"$T41_UC_PY" "$t/../tools/ko_emu/oracle_t41_raw_row_1385.py" "$T41_OEM_KO" "$W/h" || exit 1
+else echo "check_t41_raw_row_1385: oracle SKIP (set T41_OEM_KO and a python3 with unicorn + pyelftools)"
 fi
 if [ $mut -eq 1 ]; then
 	for m in 's/ctrl\[7\] = 32;/ctrl[7] = 0;/' 's/system_reg_write(0x801a8, 0x4404);//' 's/T41_RAW_RP(2) = 1;/T41_RAW_RP(2) = 0;/' \
