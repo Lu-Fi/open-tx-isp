@@ -214,6 +214,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Deviations found, not fixed here: `t32_event_push` dereferences NULL on a never-initialised channel where the vendor
   returns 0 (openimp #1839); the GSM histogram RAM is read before the read port is armed, because `t32_gsm_read_ram` defers
   the control writes (openimp #1847).
+- Second batch, 7 more functions, 400 states each, 12 mutants per block that die: `t32-deinit` (tisp_af_deinit,
+  tisp_clm_deinit, tisp_ccm_deinit, tisp_lce_deinit: kfree / vfree sequence, cleared words and tables; vendor branch
+  coverage 100 %) and `t32-afirq` (tisp_af_interrupt_static with the vendor's own tisp_af_get_statistics,
+  tisp_af_malloc_cfg incl. both allocation failures, tisp_gsm_init). Make targets `t32_binoracle_{deinit,afirq}`.
+  Not covered: the vendor's cfgMode != 0 branches of tisp_af_malloc_cfg (9/14) and tisp_gsm_init (1/2): ours has no
+  register-index form there (openimp #1871, not fixed here).
 
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
