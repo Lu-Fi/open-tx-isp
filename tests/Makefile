@@ -4165,3 +4165,17 @@ t32_binoracle_blkmisc:
 ORACLES += t32_binoracle_lcem
 t32_binoracle_lcem:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-lcem
+
+# T32 tisp_af_deinit (0x39ef0) / tisp_clm_deinit (0x8aac0) / tisp_ccm_deinit (0x8d068) / tisp_lce_deinit (0x59530)
+# vs driver/t32/tx_isp_t32_af.h, _clm.h, _ccm.h, _lcem.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_deinit
+ORACLES += t32_binoracle_deinit
+t32_binoracle_deinit:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-deinit
+
+# T32 tisp_af_interrupt_static (0x37ed4) / tisp_af_malloc_cfg (0x37970) / tisp_gsm_init (0x8dd04) vs
+# driver/t32/tx_isp_t32_af.h, _gsm.h (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_afirq
+ORACLES += t32_binoracle_afirq
+t32_binoracle_afirq:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-afirq
