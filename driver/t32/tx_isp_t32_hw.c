@@ -2071,7 +2071,7 @@ u32 t33_module_control_get(u32 ch)
  * length; the driver's list page holds 1024 words, so the register keeps the short layout and disV sets the
  * vendor's final 196 (the list run is the same); slot stores before disV go to the page unchecked as in the
  * vendor's tisp_reg_write_t33.  irqs 9 / 42 / 11: the driver's fixed set-up (counted when they differ).
- * Before: the driver-form list builder t33_tmo_init (tx_isp_t33_tmo.h) on a separate state.
+ * tx_isp_t33_tmo.h holds the helpers shared by these ports (11-point interpolation, log2, curve set pick).
  */
 static const u16 t33_tmo_curve_x[201] = {	/* static_tmo_curve_x (vendor .data +36544, 402 bytes) */
 	0, 508, 1018, 1528, 2038, 2548, 3057, 3566, 4075, 4584, 4839, 5094, 5350, 5478, 5606, 5733,
