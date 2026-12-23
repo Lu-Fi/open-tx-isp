@@ -15772,6 +15772,27 @@ struct t21_tispinfo_view {
 	struct t21_tisp_stat_area area[6];	/* 0x08 */
 };
 
+/* custom_eff (0x1e8 bytes): bytes 0..3 = brightness, sharpness, contrast,
+ * saturation (0x80 = neutral), then the day / night reference lists of the
+ * parameter file that the effect setters scale. */
+#define T21_AE_LIST_BYTES		0x28	/* 10 words: _at_list, _ev_list */
+#define T21_EFF_LIST_BYTES		0x24	/* 9 words: cm_sat_list, dmsc_sp_*_stren_array */
+#define T21_CEFF_AT_DAY			4
+#define T21_CEFF_EV_DAY			0x2c
+#define T21_CEFF_AT_NIGHT		0x54
+#define T21_CEFF_EV_NIGHT		0x7c
+#define T21_CEFF_CM_SAT			0xa4	/* day bank only */
+#define T21_CEFF_SP_DAY			0xc8	/* d_w, d_b, ud_w, ud_b strengths */
+#define T21_CEFF_SP_NIGHT		0x158
+/* their places in the tparams_day / tparams_night blocks */
+#define T21_TP_EV_LIST			0x6790
+#define T21_TP_AT_LIST			0x67d0
+#define T21_TP_CM_SAT_LIST		0xfbc8
+#define T21_TP_SP_D_W_STREN		0xf880	/* t21_tp_dmsc_view (0xf4d8) + 0x3a8 */
+#define T21_TP_SP_D_B_STREN		0xf8a4
+#define T21_TP_SP_UD_W_STREN		0xf930
+#define T21_TP_SP_UD_B_STREN		0xf954
+
 int32_t tisp_init(int32_t *sensor_info_arg)
 {
 	const struct t21_tisp_sensor_info *sinfo = (const void *)sensor_info_arg;
@@ -15801,19 +15822,19 @@ int32_t tisp_init(int32_t *sensor_info_arg)
 	 * so bank, TOP bypass and 0x1730 must follow it (else day bank on night HW). */
 	memcpy(tparams, day_night ? tparams_night : tparams_day, 0x15380);
 	memset(custom_eff, 0x80, 0x1e8);
-	memcpy(custom_eff + 4, tparams_day + 0x67d0, 0x28);
-	memcpy(custom_eff + 0x2c, tparams_day + 0x6790, 0x28);
-	memcpy(custom_eff + 0x54, tparams_night + 0x67d0, 0x28);
-	memcpy(custom_eff + 0x7c, tparams_night + 0x6790, 0x28);
-	memcpy(custom_eff + 0xa4, tparams_day + 0xfbc8, 0x24);
-	memcpy(custom_eff + 0xc8, tparams_day + 0xf880, 0x24);
-	memcpy(custom_eff + 0xec, tparams_day + 0xf8a4, 0x24);
-	memcpy(custom_eff + 0x110, tparams_day + 0xf930, 0x24);
-	memcpy(custom_eff + 0x134, tparams_day + 0xf954, 0x24);
-	memcpy(custom_eff + 0x158, tparams_night + 0xf880, 0x24);
-	memcpy(custom_eff + 0x17c, tparams_night + 0xf8a4, 0x24);
-	memcpy(custom_eff + 0x1a0, tparams_night + 0xf930, 0x24);
-	memcpy(custom_eff + 0x1c4, tparams_night + 0xf954, 0x24);
+	memcpy(custom_eff + T21_CEFF_AT_DAY, tparams_day + T21_TP_AT_LIST, T21_AE_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_EV_DAY, tparams_day + T21_TP_EV_LIST, T21_AE_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_AT_NIGHT, tparams_night + T21_TP_AT_LIST, T21_AE_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_EV_NIGHT, tparams_night + T21_TP_EV_LIST, T21_AE_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_CM_SAT, tparams_day + T21_TP_CM_SAT_LIST, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_DAY + 0 * T21_EFF_LIST_BYTES, tparams_day + T21_TP_SP_D_W_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_DAY + 1 * T21_EFF_LIST_BYTES, tparams_day + T21_TP_SP_D_B_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_DAY + 2 * T21_EFF_LIST_BYTES, tparams_day + T21_TP_SP_UD_W_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_DAY + 3 * T21_EFF_LIST_BYTES, tparams_day + T21_TP_SP_UD_B_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_NIGHT + 0 * T21_EFF_LIST_BYTES, tparams_night + T21_TP_SP_D_W_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_NIGHT + 1 * T21_EFF_LIST_BYTES, tparams_night + T21_TP_SP_D_B_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_NIGHT + 2 * T21_EFF_LIST_BYTES, tparams_night + T21_TP_SP_UD_W_STREN, T21_EFF_LIST_BYTES);
+	memcpy(custom_eff + T21_CEFF_SP_NIGHT + 3 * T21_EFF_LIST_BYTES, tparams_night + T21_TP_SP_UD_B_STREN, T21_EFF_LIST_BYTES);
 
 	memset(mdns_ratio, 0x80, 0x168);
 	memcpy(mdns_ratio + 0 * T21_MDNS_BANK_BYTES, tparams_day + T21_TP_MDNS_A, T21_MDNS_BANK_BYTES);
@@ -15972,7 +15993,7 @@ int32_t tisp_init(int32_t *sensor_info_arg)
 	system_reg_write(0x74c, 0x33);
 	ti->area[0].vaddr = (uint32_t)buf1;
 	ti->area[0].order = 4;
-	ti->area[1].vaddr = (uint32_t)buf1 + 0x4000;
+	ti->area[1].vaddr = (uint32_t)buf1 + 4 * PAGE_SIZE;
 	ti->area[0].paddr = (uint32_t)buf1 - 0x80000000;
 	ti->area[1].order = 4;
 	ti->area[1].paddr = (uint32_t)buf1 - 0x7fffc000;
@@ -16072,7 +16093,7 @@ int32_t tisp_init(int32_t *sensor_info_arg)
 
 	ret = tisp_param_operate_init();
 	if (ret != 0)
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: tisp_param_operate_init error %d\n"), (uintptr_t)("tisp_init"), (uintptr_t)(445), (uintptr_t)(ret));
+		isp_printf(2, "%s,%d: tisp_param_operate_init error %d\n", "tisp_init", 445, ret);
 
 	return 0;
 }
