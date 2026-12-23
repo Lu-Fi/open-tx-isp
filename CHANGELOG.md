@@ -61,6 +61,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   mutex names in `tx_isp_csi_probe` / `isp_core_tuning_init` (#1917, #1849), dead `ispvic_frame_channel_qbuf` (#1883).
   No driver change here.
 
+## 2026-12-23: T40: eight lift bugs of the proof-gap review fixed against the vendor binary (openimp #1848 - #1855, #1867)
+
+All in `driver/t40/tx_isp_t40_recovered.c`, vendor = tx-isp-t40.ko md5 b311092b. Not device-tested (host oracle only).
+
+- #1848 `tx_isp_fs_probe`: the queue flag word (queue +0x18) is the literal 0x2000 (vendor 0xf44c), not the address of a static; platform data read at pdev +0x5c (was +0x17). #1867: the channel index (+0x2cc) is the pad index byte (vendor 0xf404 `lbu`), not the whole pad word.
+- #1849 `tx_isp_csi_probe`: exactly the vendor stores (0x8354..0x83ec): states +0x234 / +0x238 = 1, +0x264 = 1, mapping from the resource; no stores at +0x21c / +0x220 / +0x23c, no 1 inside the mutex at +0x24c, the spinlock is not cleared after its init.
+- #1850 `tx_isp_vic_activate_subdev`: -EINVAL for a NULL / IS_ERR subdev (vendor 0x1b00); readable.
+- #1851 `subdev_sensor_ops_enum_input`: byte-wise name copy up to the NUL (vendor 0x77e4), u16 read of the interface index (0x7828).
+- #1852 `Tzn_Msca_Shd_mask`: the unit enable test reads the byte at +0x24 (vendor 0x6cb5c).
+- #1853 `tx_isp_frame_chan_misc_register`: misc name = the formatted name at node +0x2b8 (vendor 0x102f8), was +0xae0.
+- #1854 `vic_sensor_ops_sync_sensor_attr` (live: reached through `vic_core_ops_ioctl` 0x1000001): a NULL attribute clears all three slots; the slot index comes from the attribute copy (word +0x38 -> u16 +0x54, vendor 0x1a80), no store through an uninitialised pointer.
+- #1855 `tx_isp_csi_activate_subdev`: clocks clks[0..n-1] (was 1..n), state steps under the spinlock at +592; the vendor's unlock of the never-locked mutex at +576 is left out (beyond vendor, `docs/BEYOND_VENDOR.md`); readable.
+- Proof: `tests/t40_gapfix_1848_oracle.sh` (Unicorn, vendor vs ours, hand state specs `tools/ko_emu/hand_t40/*.spec`, 600 - 2400 cases per function, 0 mismatches; each spec fails on the code before the fix). Pinned + normalised compare: only these 8 functions differ, 1791 SAME. `tests/check_t40_vic_layout_1535.sh` follows the new flag store text.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
