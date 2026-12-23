@@ -36,7 +36,7 @@ seg_shift|s/(u - k\[1\]) \& 0xffff, 6)/(u - k[1]) \& 0xffff, 7)/
 fix_y_period|s/if (frameSum_fix_y > 20)/if (frameSum_fix_y > 19)/
 tone_shift|s/t40_wdrf_r16(p, 0x300c + 2 \* i) >> 4)/t40_wdrf_r16(p, 0x300c + 2 * i) >> 3)/
 ramp_mask|s/c\[22\], c\[23\], 5, 0x7ffff, 3/c[22], c[23], 4, 0x7ffff, 3/
-mode1_sel|s/<= exp ? 1 : 3;/<= exp ? 3 : 1;/
+mode1_sel|s/<= exp ? 1 : 3)/<= exp ? 3 : 1)/
 blk_corner|s/(col == 14 ? gcor : grow)/(col == 14 ? grow : gcor)/
 M
 # layout mutant (openimp #1561): value_line2log / label_line2log swapped in the table block; tuning values 16..69
