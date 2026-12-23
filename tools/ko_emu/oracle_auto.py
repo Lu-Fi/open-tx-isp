@@ -60,6 +60,12 @@ def build_obj(a, tree, work, unit):
     return o
 
 
+def undeclared_names(err):
+    """names gcc reports as undeclared: quoted 'x' under LC_ALL=C, \u2018x\u2019 under a UTF-8 locale (openimp #1841: the
+    ASCII-only pattern dropped nothing, so one macro name in the keep table cost the whole T41 recovered unit)"""
+    return set(re.findall(r"['\u2018](\w+)['\u2019] undeclared", err))
+
+
 def keep_tree(a, fns):
     """--headers (openimp #1453): the header functions are mostly 'static inline' (always_inline on kernels without
     CONFIG_OPTIMIZE_INLINING), so no flag keeps them without also emitting every kernel inline (asm that does not
@@ -80,7 +86,7 @@ def keep_tree(a, fns):
         env = dict(os.environ, FILE=a.unit, WT=kt, WORK=a.work + '/keepchk', MKBASE='1', CPUS=a.cpus, ORACLE_CFLAGS='')
         rc, out = sh(['bash', a.check_soc, a.soc], env, timeout=build_timeout())
         err = out + ''.join(open(e, errors='replace').read() for e in glob.glob(a.work + '/keepchk/*/*.err'))
-        bad = set(re.findall(r"'(\w+)' undeclared", err)) & set(fns)
+        bad = undeclared_names(err) & set(fns)
         if not bad:
             break
         fns = [f for f in fns if f not in bad]
