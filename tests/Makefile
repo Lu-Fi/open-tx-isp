@@ -4712,3 +4712,13 @@ t31_ae0_luma_check:
 CHECK_TARGETS += t33_par_blocks_check
 t33_par_blocks_check:
 	sh ./check_t33_par_blocks.sh
+
+# openimp #539: T31 hand oracles for live tuning functions the auto oracle could not generate (need T31_OEM_KO, T31_CC):
+# p539aem = tisp_ae_manual_set; p539tu1 = tisp_hv_flip_enable, tiziano_s_awb_start, tisp_get_blc_attr
+.PHONY: t31_binoracle_p539aem t31_binoracle_p539tu1
+ORACLES += t31_binoracle_p539aem t31_binoracle_p539tu1
+t31_binoracle_p539aem:
+	./t31_binoracle/run.sh p539aem
+
+t31_binoracle_p539tu1:
+	./t31_binoracle/run.sh p539tu1
