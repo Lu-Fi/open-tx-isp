@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T41: dead tisp_comn_param_array_get removed (openimp #1779)
+
+- The lifted getter (stock 0x18708) wrote all three header strings to `st_tisp_com_par` + 0 (stock +64/+80/+96: the
+  `addiu` addends after the HI16/LO16 pairs were lost). Its only stock caller `tisp_code_tuning_ioctl` is not ported,
+  so it is removed under the de-lift removal gates (row in `driver/t41/audit/removed_unreachable.tsv`, README note).
+- Guards: `check_t41_dead_lift.sh` keeps the name out (fails on the old code); `check_t41_lc_1144.sh` drops its two
+  spot checks on the removed function.
+
 ## 2026-12-23: T41: IVDC init has no unbounded reset re-check left (openimp #1338)
 
 - `ivdc_core_ops_init` (`driver/t41/tx_isp_t41_recovered.c`): after the bounded `t41_ivdc_reset_wait()` (#1262) the
