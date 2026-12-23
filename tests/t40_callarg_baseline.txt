@@ -159,7 +159,6 @@ argc tx_isp_mask_g_attr_isra_35 tisp_g_mscaler_mask_attr 1/2
 argc tx_isp_module_ratio_g_attr_isra_50 tisp_g_module_ratio_attr 1/2
 argc tx_isp_statis_config_g_attr_isra_49 private_copy_to_user 2/3
 argc tx_isp_statis_config_g_attr_isra_49 tisp_g_statis_config_attr 1/2
-argc video_input_cmd_set private_seq_printf 2/3
 scaled Tzn_Msca_init_cfg private_spin_lock_init s1 + 1856
 scaled __frame_channel_vb2_streamoff __vb2_queue_cancel s0 + 44
 scaled fs_core_ops_ioctl tx_isp_frame_chan_misc_register s1 + 5400

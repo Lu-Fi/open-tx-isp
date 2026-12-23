@@ -1099,6 +1099,12 @@ stream runs.
   locals) and its only caller `isp_core_debug_show` (65 lines) are removed: no variant reaches them, the class-b row of
   `isp_core_debug_show` was decided "replaced" in openimp #1384 (`/proc/jz/isp/isp-m0` is `t40_isp_status_show`, #1218).
   Rows in `audit/removed_unreachable.tsv` (class `dead-1222`); restore from git history.
+- 2026-12-23, openimp #1883: the dead lifts `ispvic_frame_channel_qbuf` (stock b311092b 0xd80, 112 lines) and
+  `video_input_cmd_set` (0x6cfc, 304 lines) are removed: no relocation in our object names them. The stock module
+  stores `ispvic_frame_channel_qbuf` into request word 0 in `tx_isp_subdev_pipo`; ours stores 0 there (PIPO / bypass
+  frame path not ported, #1431 / #1384), and the lifted body differed from stock in three places, so a later port must
+  start from the stock function, not from git history. The proc write handler in use is `t40_video_input_cmd_set`
+  (#1103). Rows in `audit/removed_unreachable.tsv` (class `dead-1223`).
 - 2026-12-22, openimp #1693: the WDR register refresh functions `tisp_wdr_default_reg_refresh`,
   `tisp_wdr_direct_reg_refresh`, `tisp_wdr_softout_reg_refresh` and the tuning getter `tisp_wdr_param_array_get` are
   readable C from the stock functions (b311092b 0x3e228 / 0x3e618 / 0x3e98c / 0x42340).  Still not reachable (WDR mode is
