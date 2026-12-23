@@ -1254,6 +1254,13 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-23: T31: tiziano_ae_init sends the tuning file's start exposure (openimp #1873)
+
+- With a custom AE library attached (`ta_custom_en == 1`) `tiziano_ae_init` sent private constants instead of the start exposure in `_ae_result`: analog gain 0x100, short lines 0x800, short analog gain 0x100, ISP digital gain 0x100, and it kept the start EV (two factors instead of three) in a private word instead of `tisp_ae_ctrls[9]`. It now uses `_ae_result.data[1..5]` like the vendor (tx-isp-t31.ko 0x54208). Without a custom AE library nothing changes on the sensor.
+- The frame timing for the anti-flicker table (fps, total height, total width) is stored in `_flicker_t.data[1..3]` as in the vendor (was three write-only private words), so the AE parameter read-back shows it.
+- One flag for the AE WDR mode (`ae_wdr_mode`, vendor `IspAeFlag[8]`); the duplicate `data_b0e10` and a 152-byte array that was only cleared are gone.
+- Not device-tested. Proof: `tests/t31_binoracle` block `p1873`, the whole function against the vendor module (600 cases equal, all calls and globals compared, 10/10 mutants detected, vendor branch coverage 10/12: the two missing directions are the "setter failed" exits, the vendor setters always return 0).
+
 ## 2026-12-23: T31: six more dead static functions removed (openimp #539)
 
 - `tx_isp_module_notify`, `tx_isp_release_device` (`tx_isp_module.c`), `vic_sensor_wire_bits` (`tx_isp_vic.c`), `__vb2_queue_cancel_stub` (`tx_isp_subdev.c`), `update_af_zone_data`, `tiziano_bcsh_reg_apply` (`tx_isp_tuning.c`): static, no caller, no table or pointer use, not named by a T31 test; 127 source lines less. Proof: pinned-layout per-function compare against the tree before, every remaining function unchanged (module 153, vic 49, subdev 18, tuning 818 functions). List: `driver/t31/audit/removed_dead_1223.tsv`. The text guard `tests/check_t31_bcsh_c.sh` counted the dead helper's LUT call (fixed count 2); it now checks that every call of `tiziano_bcsh_lut_parameter` passes the constant clip.
