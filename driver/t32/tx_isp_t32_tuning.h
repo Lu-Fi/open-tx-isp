@@ -105,6 +105,23 @@ static inline void t32_fastpara_exit(const struct t32_tuning_ops *k, struct t32_
 	st->init_para = NULL;
 }
 
+/* the per-channel block of tisp_tattr (72 bytes): only the members tisp_enable_tuning presets are named */
+struct t32_tattr_chn {
+	u32 rsvd0;
+	struct { u32 a, b; u8 lo, hi; } set0;	/* +4: 1, 1, 15, 15 */
+	u8 rsvd16[4];
+	u8 curve[4];				/* +20: 13, 64, 0x90, 0xc0 */
+	u32 rsvd24;
+	struct { u32 a, b; u8 lo, hi; } set1;	/* +28: 1, 1, 15, 15 */
+	u8 rsvd40[8];
+	struct { u32 a, b; u8 lo, hi; } set2;	/* +48: 1, 3, 15, 15 */
+	u16 rsvd60;
+	u16 lim[5];				/* +62: 42, 22, 200, 19, 58 */
+};
+typedef char t32_tattr_chn_is_72[sizeof(struct t32_tattr_chn) == 72 ? 1 : -1];
+#define T32_TATTR_CHN		1572		/* offset of the four blocks in tisp_tattr */
+#define T32_TATTR_GRID		1064		/* four rows of 16 x 8 bytes, byte 0 of each 0x80 */
+
 /*
  * tisp_enable_tuning: a zeroed tisp_tattr with its defaults, then the frame
  * counter on the top-frame interrupt.  Layout (offsets in tisp_tattr):
@@ -127,31 +144,31 @@ static inline int t32_enable_tuning(const struct t32_tuning_ops *k, struct t32_t
 	memset(t, 0x80, 20);
 	for (r = 0; r < 4; r++)
 		for (i = 0; i < 16; i++)
-			t[1064 + 128 * r + 8 * i] = 0x80;
+			t[T32_TATTR_GRID + 128 * r + 8 * i] = 0x80;
 	for (i = 0; i < 4; i++) {
-		u8 *c = t + 1572 + 72 * i;
+		struct t32_tattr_chn *c = (struct t32_tattr_chn *)(t + T32_TATTR_CHN) + i;
 
-		*(u32 *)(c + 4) = 1;
-		*(u32 *)(c + 8) = 1;
-		c[12] = 15;
-		c[13] = 15;
-		c[20] = 13;
-		c[21] = 64;
-		c[22] = 0x90;
-		c[23] = 0xc0;
-		*(u32 *)(c + 28) = 1;
-		*(u32 *)(c + 32) = 1;
-		c[36] = 15;
-		c[37] = 15;
-		*(u32 *)(c + 48) = 1;
-		*(u32 *)(c + 52) = 3;
-		c[56] = 15;
-		c[57] = 15;
-		*(u16 *)(c + 62) = 42;
-		*(u16 *)(c + 64) = 22;
-		*(u16 *)(c + 66) = 200;
-		*(u16 *)(c + 68) = 19;
-		*(u16 *)(c + 70) = 58;
+		c->set0.a = 1;
+		c->set0.b = 1;
+		c->set0.lo = 15;
+		c->set0.hi = 15;
+		c->curve[0] = 13;
+		c->curve[1] = 64;
+		c->curve[2] = 0x90;
+		c->curve[3] = 0xc0;
+		c->set1.a = 1;
+		c->set1.b = 1;
+		c->set1.lo = 15;
+		c->set1.hi = 15;
+		c->set2.a = 1;
+		c->set2.b = 3;
+		c->set2.lo = 15;
+		c->set2.hi = 15;
+		c->lim[0] = 42;
+		c->lim[1] = 22;
+		c->lim[2] = 200;
+		c->lim[3] = 19;
+		c->lim[4] = 58;
 	}
 	k->irq_func_set(0, T32_TOP_FRAME_IRQ, k->top_frame_count);
 	return 0;

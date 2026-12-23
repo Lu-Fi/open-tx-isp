@@ -31,6 +31,26 @@
 #define T32_GIB_ID		0x0134da11U
 #define T32_GIB_MAX_WRITES	128
 
+/* section 8 (byte offsets) */
+enum {
+	T32_GIB_SEC_FIXED	= 0x04,		/* u32: nonzero = the fixed levels below, 0 = the gain tables */
+	T32_GIB_SEC_LVL		= 0x92,		/* five u16: fixed levels (long frame) */
+	T32_GIB_SEC_LVL_S	= 0x10a,	/* five u16: fixed levels of the short frame */
+	T32_GIB_SEC_GTAB_B	= 0x207,	/* gain table of the byte T32_GIB_CP_B */
+	T32_GIB_SEC_FIX_B	= 0x212,	/* its fixed value */
+	T32_GIB_SEC_MODE	= 0x220,	/* with MODE2: are the held levels used (t32_gib_interp_set) */
+	T32_GIB_SEC_MODE2	= 0x221,
+	T32_GIB_SEC_KEEP	= 0x223,	/* 0: interpolated levels are copied back into the section */
+};
+
+/* the value block cp (T32_GIB_VALUES bytes) */
+enum {
+	T32_GIB_CP_LVL		= 0x40,		/* five u16 levels, then their gain word */
+	T32_GIB_CP_LVL_S	= 0x4c,		/* the same for the short frame */
+	T32_GIB_CP_SLOPE	= 0x58,		/* five slope records of 8 bytes */
+	T32_GIB_CP_B		= 0x80,
+};
+
 /*
  * The vendor's pointer table: the working block offset each of the 16 black
  * level words reads, chosen by the Bayer pattern index (word 2 of the init
@@ -324,35 +344,35 @@ static inline int t32_gib_init(u8 *sec, u32 bayer, struct t32_front_write *w)
 	pt = t32_gib_ptr_tab[row];
 	for (k = 0; k < T32_GIB_VALUES; k++)
 		cp[k] = 0;
-	sec[0x220] = 0;
-	sec[0x221] = 0;
+	sec[T32_GIB_SEC_MODE] = 0;
+	sec[T32_GIB_SEC_MODE2] = 0;
 	/* tisp_gib_interp_by_again */
 	for (k = 0; k < 5; k++) {
-		if (!t32_front_le32(sec + 4))
-			t32_tp_put16(cp + 0x40 + 2 * k, t32_tp_intp_u16(0, f, sec + src[k]));
+		if (!t32_front_le32(sec + T32_GIB_SEC_FIXED))
+			t32_tp_put16(cp + T32_GIB_CP_LVL + 2 * k, t32_tp_intp_u16(0, f, sec + src[k]));
 		else
-			t32_tp_put16(cp + 0x40 + 2 * k, t32_tp_le16(sec + 0x92 + 2 * k));
+			t32_tp_put16(cp + T32_GIB_CP_LVL + 2 * k, t32_tp_le16(sec + T32_GIB_SEC_LVL + 2 * k));
 	}
-	if (!t32_front_le32(sec + 4) && !sec[0x223])
+	if (!t32_front_le32(sec + T32_GIB_SEC_FIXED) && !sec[T32_GIB_SEC_KEEP])
 		for (k = 0; k < 5; k++)
-			t32_tp_put16(sec + 0x92 + 2 * k, t32_tp_le16(cp + 0x40 + 2 * k));
-	cp[0x80] = !t32_front_le32(sec + 4) ? t32_tp_intp_u8(0, f, sec + 0x207) : sec[0x212];
-	t32_tp_put16(cp + 0x4a, t32_gib_gain(cp + 0x40));
+			t32_tp_put16(sec + T32_GIB_SEC_LVL + 2 * k, t32_tp_le16(cp + T32_GIB_CP_LVL + 2 * k));
+	cp[T32_GIB_CP_B] = !t32_front_le32(sec + T32_GIB_SEC_FIXED) ? t32_tp_intp_u8(0, f, sec + T32_GIB_SEC_GTAB_B) : sec[T32_GIB_SEC_FIX_B];
+	t32_tp_put16(cp + T32_GIB_CP_LVL + 10, t32_gib_gain(cp + T32_GIB_CP_LVL));
 	/* tisp_gib_slope_update */
 	for (k = 0; k < 5; k++)
-		t32_gib_slope(sec + slx[k], sec + slx[k] + 10, cp + 0x58 + 8 * k);
+		t32_gib_slope(sec + slx[k], sec + slx[k] + 10, cp + T32_GIB_CP_SLOPE + 8 * k);
 	t32_gib_write_reg(sec, cp, pt, 0, w, &n);
 	/* tisp_gib_interp_by_again_s */
 	for (k = 0; k < 5; k++) {
-		if (!t32_front_le32(sec + 4))
-			t32_tp_put16(cp + 0x4c + 2 * k, t32_tp_intp_u16(0, f, sec + srcs[k]));
+		if (!t32_front_le32(sec + T32_GIB_SEC_FIXED))
+			t32_tp_put16(cp + T32_GIB_CP_LVL_S + 2 * k, t32_tp_intp_u16(0, f, sec + srcs[k]));
 		else
-			t32_tp_put16(cp + 0x4c + 2 * k, t32_tp_le16(sec + 0x10a + 2 * k));
+			t32_tp_put16(cp + T32_GIB_CP_LVL_S + 2 * k, t32_tp_le16(sec + T32_GIB_SEC_LVL_S + 2 * k));
 	}
-	if (!t32_front_le32(sec + 4) && !sec[0x223])
+	if (!t32_front_le32(sec + T32_GIB_SEC_FIXED) && !sec[T32_GIB_SEC_KEEP])
 		for (k = 0; k < 5; k++)
-			t32_tp_put16(sec + 0x10a + 2 * k, t32_tp_le16(cp + 0x4c + 2 * k));
-	t32_tp_put16(cp + 0x56, t32_gib_gain(cp + 0x4c));
+			t32_tp_put16(sec + T32_GIB_SEC_LVL_S + 2 * k, t32_tp_le16(cp + T32_GIB_CP_LVL_S + 2 * k));
+	t32_tp_put16(cp + T32_GIB_CP_LVL_S + 10, t32_gib_gain(cp + T32_GIB_CP_LVL_S));
 	t32_gib_write_blc_s(sec, cp, pt, w, &n);
 	T32_FWR(w, n, 0x3000, T32_GIB_ID);
 	return (int)n;
@@ -385,8 +405,8 @@ static inline void t32_gib_interp_set(struct t32_gib_ctx *ctx, u32 gw, int set)
 {
 	static const u8 src[2][5] = { { 0x24, 0x3a, 0x50, 0x66, 0x7c }, { 0x9c, 0xb2, 0xc8, 0xde, 0xf4 } };
 	u8 *sec = ctx->sec, *cp = ctx->cp, *hold = ctx->hold;
-	u32 cpo = set ? 0x4c : 0x40, so = set ? 0x10a : 0x92, ho = set ? 14 : 2;
-	u32 m = sec[0x220], m2 = sec[0x221], held = t32_tp_le16(hold);
+	u32 cpo = set ? T32_GIB_CP_LVL_S : T32_GIB_CP_LVL, so = set ? T32_GIB_SEC_LVL_S : T32_GIB_SEC_LVL, ho = set ? 14 : 2;
+	u32 m = sec[T32_GIB_SEC_MODE], m2 = sec[T32_GIB_SEC_MODE2], held = t32_tp_le16(hold);
 	unsigned int k;
 
 	if (m != 1 && (m != 0 || m2 >= 2) && held == 1) {
@@ -394,12 +414,12 @@ static inline void t32_gib_interp_set(struct t32_gib_ctx *ctx, u32 gw, int set)
 			t32_tp_put16(cp + cpo + 2 * k, t32_tp_le16(hold + ho + 2 * k));
 	} else {
 		for (k = 0; k < 5; k++) {
-			if (!t32_front_le32(sec + 4))
+			if (!t32_front_le32(sec + T32_GIB_SEC_FIXED))
 				t32_tp_put16(cp + cpo + 2 * k, t32_tp_intp_u16(gw >> 16, gw & 0xffff, sec + src[set][k]));
 			else
 				t32_tp_put16(cp + cpo + 2 * k, t32_tp_le16(sec + so + 2 * k));
 		}
-		if (!t32_front_le32(sec + 4) && !sec[0x223])
+		if (!t32_front_le32(sec + T32_GIB_SEC_FIXED) && !sec[T32_GIB_SEC_KEEP])
 			for (k = 0; k < 5; k++)
 				t32_tp_put16(sec + so + 2 * k, t32_tp_le16(cp + cpo + 2 * k));
 		if (held != 1) {
@@ -408,11 +428,11 @@ static inline void t32_gib_interp_set(struct t32_gib_ctx *ctx, u32 gw, int set)
 			held = 0;	/* skip the write back below */
 		}
 	}
-	if (held == 1 && sec[0x223] == 1 && (m == 2 || (m == 0 && m2 == 2)))
+	if (held == 1 && sec[T32_GIB_SEC_KEEP] == 1 && (m == 2 || (m == 0 && m2 == 2)))
 		for (k = 0; k < 5; k++)
 			t32_tp_put16(sec + so + 2 * k, t32_tp_le16(hold + ho + 2 * k));
 	if (!set)
-		cp[0x80] = !t32_front_le32(sec + 4) ? t32_tp_intp_u8(gw >> 16, gw & 0xffff, sec + 0x207) : sec[0x212];
+		cp[T32_GIB_CP_B] = !t32_front_le32(sec + T32_GIB_SEC_FIXED) ? t32_tp_intp_u8(gw >> 16, gw & 0xffff, sec + T32_GIB_SEC_GTAB_B) : sec[T32_GIB_SEC_FIX_B];
 	t32_tp_put16(cp + cpo + 10, t32_gib_gain(cp + cpo));
 }
 
