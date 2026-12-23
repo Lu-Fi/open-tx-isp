@@ -5082,3 +5082,9 @@ t31_binoracle_p1878:
 
 t31_binoracle_p1878o:
 	./t31_binoracle/run.sh p1878o
+
+# openimp #539: T31 tiziano_ae_dn_params_refresh, the AE part of a day / night table switch, vs the vendor module
+.PHONY: t31_binoracle_p539dnr
+ORACLES += t31_binoracle_p539dnr
+t31_binoracle_p539dnr:
+	./t31_binoracle/run.sh p539dnr
