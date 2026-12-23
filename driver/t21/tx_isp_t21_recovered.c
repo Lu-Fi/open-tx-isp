@@ -8556,27 +8556,25 @@ struct t21_i2c_board_info_view {
 	u8 pad_18[0x10];
 };
 
+static int32_t t21_sensor_forward_ioctl(void *active, int32_t cmd, void *arg);
+
 int32_t subdev_sensor_ops_ioctl(void *file, int32_t cmd, void *arg)
 {
 	struct t21_vin_view *vin = file;
 	struct t21_sensor_register_view *reg = arg;
 	int32_t ret = 0;
 	void *active = vin->active;
-	int32_t cmd_idx = cmd - T21_SENSOR_EVENT_REGISTER;
-
-	if (cmd_idx < 0 || cmd_idx >= 0x11)
-		goto sensor_ioctl;
 
 	switch (cmd) {
 	case T21_SENSOR_EVENT_ENUM_INPUT:
 		ret = subdev_sensor_ops_enum_input(file, (int *)arg);
-		goto check_ret;
+		break;
 	case T21_SENSOR_EVENT_SET_INPUT:
 		ret = subdev_sensor_ops_set_input(file, (int *)arg, (int *)arg);
 		/* the sensor reloaded its init table: write the next AE values */
 		if (ret == 0)
 			t21_sensor_exposure_invalidate();
-		goto check_ret;
+		break;
 	case T21_SENSOR_EVENT_GET_INPUT:
 		if (!file || !arg)
 			return -22;
@@ -8614,25 +8612,23 @@ int32_t subdev_sensor_ops_ioctl(void *file, int32_t cmd, void *arg)
 					memcpy(board.type, reg->i2c_type, sizeof(board.type));
 					board.addr = reg->i2c_addr;
 					subdev = (void *)(uintptr_t)isp_i2c_new_subdev_board((int32_t)(uintptr_t)adap, &board, 0);
-					if (subdev && (unsigned int)subdev < 0xfffff001u) {
-						sensor = subdev->host_data;
-						goto register_sensor;
+					if (!subdev || (unsigned int)subdev >= 0xfffff001u) {
+						private_i2c_put_adapter(adap);
+						isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", reg->i2c_type);
+						return -22;
 					}
-					private_i2c_put_adapter(adap);
-					isp_printf(2, "Failed to acquire subdev %s, deferring probe\n", reg->i2c_type);
-					return -22;
+					sensor = subdev->host_data;
 				}
-			}
-			if (type != 2) {
+			} else if (type != 2) {
 				isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_register_sensor", 101);
 				return -22;
+			} else {
+				/* SBUS type 2 has no subdevice behind it here; the recovered
+				 * body then copied the record to a fixed bogus address. */
+				isp_printf(1, "%s[%d] sensor SBUS type 2 is not supported.\n",
+					   "subdev_sensor_ops_register_sensor", 101);
+				return -EINVAL;
 			}
-			/* SBUS type 2 has no subdevice behind it here; the recovered
-			 * body then copied the record to a fixed bogus address. */
-			isp_printf(1, "%s[%d] sensor SBUS type 2 is not supported.\n",
-				   "subdev_sensor_ops_register_sensor", 101);
-			return -EINVAL;
-register_sensor:
 			memcpy(sensor->name, arg, sizeof(*reg));
 			if (subdev) {
 				const struct t21_subdev_ops_view *ops = subdev->ops;
@@ -8751,7 +8747,8 @@ register_sensor:
 	case 0x200000c:
 	case 0x200000d:
 	case 0x200000e:
-		goto sensor_ioctl;
+		ret = t21_sensor_forward_ioctl(active, cmd, arg);
+		break;
 	case T21_SENSOR_EVENT_S_REGISTER:
 	case T21_SENSOR_EVENT_G_REGISTER:
 		/* Stock: sensor register access goes to the sensor's core g/s_register with a
@@ -8772,30 +8769,33 @@ register_sensor:
 				return core->s_register ? core->s_register(active, arg) : -ENOIOCTLCMD;
 			return core->g_register ? core->g_register(active, arg) : -ENOIOCTLCMD;
 		}
-	default:
+	default:	/* not a vin event: the active sensor gets it */
+		ret = t21_sensor_forward_ioctl(active, cmd, arg);
 		break;
 	}
 
-sensor_ioctl:
+	if (ret == -ENOIOCTLCMD)
+		ret = 0;
+	return ret;
+}
+
+/* Hand an event to the active sensor's own ioctl.  No active sensor: -1;
+ * a sensor without sensor ops or ioctl: 0. */
+static int32_t t21_sensor_forward_ioctl(void *active, int32_t cmd, void *arg)
+{
+	struct t21_sensor_subdev_view *sensor = active;
+	const struct t21_subdev_ops_view *ops;
+	const struct t21_subdev_sensor_ops_view *sensor_ops;
+
 	if (!active) {
 		isp_printf(1, "[%d] Don't have active sensor!\n", 0x21f);
 		return -1;
 	}
-	{
-		struct t21_sensor_subdev_view *sensor = active;
-		const struct t21_subdev_ops_view *ops = sensor->ops;
-		const struct t21_subdev_sensor_ops_view *sensor_ops =
-			ops ? ops->sensor : NULL;
-
-		if (!sensor_ops || !sensor_ops->ioctl)
-			return 0;
-		ret = sensor_ops->ioctl(active, cmd, arg);
-	}
-
-check_ret:
-	if (ret == -515)
-		ret = 0;
-	return ret;
+	ops = sensor->ops;
+	sensor_ops = ops ? ops->sensor : NULL;
+	if (!sensor_ops || !sensor_ops->ioctl)
+		return 0;
+	return sensor_ops->ioctl(active, cmd, arg);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003f80 origin=model_output original=isp_core_tunning_open */
