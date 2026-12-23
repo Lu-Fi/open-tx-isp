@@ -45,7 +45,7 @@ for i in range(3):
     if not re.search(r'vic_dev->run_state\[%d\] = 1;' % i, p): fail("probe: run_state[%d] = 1 missing" % i)
 if 'vic_dev->dual_ctrl_mirror = 1;' not in p: fail("probe: mirror = 1 missing")
 if 'private_spin_lock_init((int32_t *)&vic_dev->lock)' not in p: fail("probe: spin_lock_init(lock) missing")
-if 'vic_dev->sync_flag[(*channel_slot)] = 1;' not in body('vic_sensor_ops_sync_sensor_attr'): fail("sync_sensor_attr: sync_flag store missing")
+if 'vic_dev->sync_flag[source->channel] = 1;' not in body('vic_sensor_ops_sync_sensor_attr'): fail("sync_sensor_attr: sync_flag store missing")
 if 'idx >= T40_VIC_CHANNELS' not in body('vic_core_s_stream'): fail("vic_core_s_stream: idx bound is not the 3 channel slots")
 sys.exit(bad)
 EOF
