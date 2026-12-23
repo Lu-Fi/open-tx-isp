@@ -32,17 +32,17 @@ tx_isp_t33_gamma.h@	t33_gamma_lut(api_curve, list);@	t33_gamma_lut(out, list);
 tx_isp_t33_gamma.h@	t33_gamma_interp(sec, ip[0], ip[1], str, 1);@	t33_gamma_interp(sec, ip[1], ip[0], str, 1);
 tx_isp_t33_gamma.h@	t33_gamma_curve(sec, tab, ip[1] << 22 | ip[0] >> 10, c);@	t33_gamma_curve(sec, tab, ip[0] << 22 | ip[1] >> 10, c);
 tx_isp_t33_gamma.h@	if (hi > 0x100 || (hi == 0x100 && lo)) {@	if (hi > 0x100 || (hi == 0x100 && !lo)) {
-tx_isp_t33_gamma.h@	if (sec[0x42] != 1 && (sec[0x42] != 0 || sec[0x43] == 2)) {@	if (sec[0x42] != 1 && (sec[0x42] != 0 || sec[0x43] == 1)) {
+tx_isp_t33_gamma.h@	if (sec[T33_GAMMA_API_A] != 1 && (sec[T33_GAMMA_API_A] != 0 || sec[T33_GAMMA_API_B] == 2)) {@	if (sec[T33_GAMMA_API_A] != 1 && (sec[T33_GAMMA_API_A] != 0 || sec[T33_GAMMA_API_B] == 1)) {
 tx_isp_t33_gamma.h@		return force != 1;@		return force == 1;
 tx_isp_t33_gamma.h@		if (!force && *str == 0xff)@		if (!force && *str == 0xfe)
-tx_isp_t33_gamma.h@		if (!force && *str == sec[0x35])@		if (!force && *str == sec[0x36])
-tx_isp_t33_gamma.h@				v = sec[0x36];@				v = sec[0x37];
-tx_isp_t33_gamma.h@			v = sec[0x41];@			v = sec[0x40];
+tx_isp_t33_gamma.h@		if (!force && *str == sec[T33_GAMMA_STR_FIXED])@		if (!force && *str == sec[T33_GAMMA_STR_PTS])
+tx_isp_t33_gamma.h@				v = sec[T33_GAMMA_STR_PTS];@				v = sec[T33_GAMMA_STR_PTS + 1];
+tx_isp_t33_gamma.h@			v = sec[T33_GAMMA_STR_LAST];@			v = sec[T33_GAMMA_STR_LAST - 1];
 tx_isp_t33_gamma.h@	if (v == *str && !force)@	if (v == *str || !force)
 tx_isp_t33_gamma.h@	t33_gamma_curve(sec, tab, hi << 22 | lo >> 10, c);@	t33_gamma_curve(sec, tab, hi << 22 | lo >> 9, c);
 tx_isp_t33_gamma.h@		return r < 0 ? -1 : 1;@		return r < 0 ? -1 : 0;
-tx_isp_t33_gamma.h@					w = e - (u32)t33_s32(prev + 0x106);@					w = e - (u32)t33_s32(prev + 0x102);
-tx_isp_t33_gamma.h@			if ((int)e <= t33_s32(src + 0x106))@			if ((int)e < t33_s32(src + 0x106))
+tx_isp_t33_gamma.h@					w = e - (u32)t33_s32(prev + T33_GAMMA_CURVE_EV_HI);@					w = e - (u32)t33_s32(prev + T33_GAMMA_CURVE_EV_LO);
+tx_isp_t33_gamma.h@			if ((int)e <= t33_s32(src + T33_GAMMA_CURVE_EV_HI))@			if ((int)e < t33_s32(src + T33_GAMMA_CURVE_EV_HI))
 tx_isp_t33_gamma.h@	x = c[0x80] * s + (0x100 - s) * 0xfff;@	x = c[0x80] * s + (0x100 - s) * 0xffe;
 M
 echo "t33_binoracle gammaev: mutations $NM detected, $NF not detected"

@@ -90,27 +90,27 @@ static inline void t33_gv_update_curve(unsigned long *g, const u8 *tab, u32 lo, 
 static inline void t33_gv_transform(unsigned long *g, u8 *tab)
 {
 	const u8 *sec = T33_GV_P(g, 0);
-	u8 *cp = T33_GV_P(g, 1), *sp = T33_GV_P(g, 3), *ap = T33_GV_P(g, 5);
+	u8 *cp = T33_GV_P(g, 1), *sp_blk = T33_GV_P(g, 3), *ap = T33_GV_P(g, 5);
 	u16 c[T33_GAMMA_N], o[T33_GAMMA_N];
 
-	if (sec[0x42] == 1 || (sec[0x42] == 0 && sec[0x43] != 2)) {
+	if (sec[T33_GAMMA_API_A] == 1 || (sec[T33_GAMMA_API_A] == 0 && sec[T33_GAMMA_API_B] != 2)) {
 		memcpy(c, T33_GV_P(g, 4), sizeof(c));
 		t33_gamma_transform(c, cp[0], o);
 		memcpy(cp + 2, o, T33_GV_CURVE_BYTES);
-		if (sec[0x44] == 1) {
+		if (sec[T33_GAMMA_COPY_OUT] == 1) {
 			memset(ap, 0, 4);
 			memcpy(ap + 4, cp + 2, T33_GV_CURVE_BYTES);
 		}
-		memcpy(sp + 2, cp + 2, T33_GV_CURVE_BYTES);
-		sp[0] = 0;
-		sp[1] = cp[0];
+		memcpy(sp_blk + 2, cp + 2, T33_GV_CURVE_BYTES);
+		sp_blk[0] = 0;
+		sp_blk[1] = cp[0];
 		return;
 	}
 	memcpy(cp + 2, ap + 4, T33_GV_CURVE_BYTES);
-	memcpy(sp + 2, ap + 4, T33_GV_CURVE_BYTES);
-	sp[0] = ap[0];
-	sp[1] = 0xff;	/* API mode */
-	if (sec[0x45] == 1)
+	memcpy(sp_blk + 2, ap + 4, T33_GV_CURVE_BYTES);
+	sp_blk[0] = ap[0];
+	sp_blk[1] = 0xff;	/* API mode */
+	if (sec[T33_GAMMA_SAVE_PAYLOAD] == 1)
 		memcpy(tab, cp + 2, T33_GV_CURVE_BYTES);
 }
 
@@ -180,10 +180,10 @@ static inline int t33_gv_api_set(u32 ch, unsigned long *g, u8 *tab, const u8 *at
 
 	memcpy(ap, attr, 4);
 	if (!m) {
-		if (sec[0x42] == 2)
-			sec[0x42] = 0;
-		if (sec[0x43] == 2)
-			sec[0x43] = 0;
+		if (sec[T33_GAMMA_API_A] == 2)
+			sec[T33_GAMMA_API_A] = 0;
+		if (sec[T33_GAMMA_API_B] == 2)
+			sec[T33_GAMMA_API_B] = 0;
 		t33_gv_interp(g, t33_gv_ip(g, 0), t33_gv_ip(g, 1), 1);
 		t33_gv_update_curve(g, tab, t33_gv_ip(g, 0), t33_gv_ip(g, 1));
 	} else {
@@ -197,7 +197,7 @@ static inline int t33_gv_api_set(u32 ch, unsigned long *g, u8 *tab, const u8 *at
 			src = attr + 4;
 		else
 			return -1;
-		sec[0x43] = 2;
+		sec[T33_GAMMA_API_B] = 2;
 		memcpy(ap + 4, src, T33_GV_CURVE_BYTES);
 	}
 	t33_gv_transform(g, tab);
