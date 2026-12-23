@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T33: MDNS init list model stores through the live register writer (openimp #539)
+
+- `t33_mdns_store` (`driver/t32/tx_isp_t33_mdns.h`, 442 machine-lifted lines, used by the host list model `t33_mdns_init` only, not
+  by the kernel module) was a second copy of the register fields that `t33_swm_regs1` / `t33_swm_regs2` (`tx_isp_t33_swmdns.h`, the
+  oracle-proven writer of the gain refresh and the section switch) pack. It now calls that writer in CfgMode (no WDR, UV limit slot on)
+  and keeps the init's own compression bit (slot 5 bit 28). No behaviour change: 2000 random block states give the same 387 list
+  slots as the old code, mutants differ; `tx_isp_t33_rcfg_test` PASS; kernel objects unchanged.
+
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
 - The 12 queued t32t33 ranges conflicted with each other in `tools/ko_emu/t3x_alias.tsv` (generated) and in two parallel
