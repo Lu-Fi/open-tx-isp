@@ -276,6 +276,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Register-named locals replaced by names, bit-exact (check-soc: only the two functions above differ): `t40_awb_long_alg`, `t40_adr_fpga`, `t40_aet_tune2`, `t40_aet_wmean_b`, `t40_ccm_ct_interpolation`, `t40_writer_lsc_judge`, `t40_vic_index_slot`, `tisp_lce_get_show_data`.
 - `tisp_ae_params_transmit`: the two forward gotos became an if / else and the unreachable copy after the return is gone; bit-exact (check-soc SAME).
 
+## 2026-12-23: T40 sensor frames after every streamer restart again (openimp #1818)
+
+Since #1756 RELEASE_SENSOR (DelSensor) really drops the sensor i2c client at streamer stop, so the next session re-probes the sensor. The once-per-load flag `regtrace_sensor_core_initialized` stayed set, the MIPI VIC start skipped the sensor core init, the sensor never got its init table, and its stream on wrote nothing: no MIPI data, no ISP IRQs, OpenIMP "no sensor signal" fallback frames after the first restart (Eufy T40XP box smoke). The flag is now cleared when the sensor client is dropped, when the sensor subdev is released and at session end, like the stock `tx_isp_vin_init` (tx-isp-t40.ko 0x17090), which calls the sensor core init on every call. RELEASE_SENSOR also stops a parked pipeline (#1207) before it drops the client. Device: Eufy T40XP, runtime ko, streamer start + restarts all with ISP IRQs (~120/s). Guard: tests/check_t40_sensor_reinit_1818.sh (fails on the old code, 5 mutants die).
+
 ## 2026-12-22: T40 DelSensor/ISP_Close no longer fail after the last channel stops (openimp #1756)
 
 The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active stream and return -EINVAL, so IMP_ISP_DelSensor and IMP_ISP_Close returned -1 after DisableSensor. The streaming check ignores the phantom now. Guard: tests/t40_release_parked_1756_host.sh.

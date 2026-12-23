@@ -14303,6 +14303,7 @@ static int regtrace_release_sensor_subdev(uintptr_t sd)
         return 0;
     }
 
+    regtrace_sensor_core_initialized = 0;   /* #1818: a new sensor subdev gets its core init (vendor vin_init 0x6784) */
     printk(KERN_INFO "tx_isp_t40_recovered: released external sensor subdev sd=%p\n",
            regtrace_sensor_subdev);
     /* #1128: the bring-up seeds core +0x3c + ch * 4 (OEM module.submods[]) with the sensor subdev
@@ -19697,6 +19698,7 @@ static void regtrace_t40_drop_sensor_client(const char *why)
         return;
     regtrace_sensor_client = NULL;
     regtrace_sensor_client_name[0] = 0;
+    regtrace_sensor_core_initialized = 0;   /* #1818: the re-probed sensor needs its core init again */
     printk(KERN_INFO "tx_isp_t40_recovered: releasing sensor i2c client %s addr=0x%x (%s)\n",
            client->name, client->addr, why);
     i2c_unregister_device(client);
@@ -19708,6 +19710,8 @@ static bool regtrace_t40_sensor_client_is(const struct i2c_client *client, const
     return client->addr == addr && regtrace_sensor_client_adapter == adapter_id &&
         !strncmp(client->name, type, I2C_NAME_SIZE);
 }
+
+static void regtrace_t40_pipe_session_end(void);
 
 /* #1430: RELEASE_SENSOR 0x80645406 (OEM tx_isp_sensor_release_sensor 0x11580 -> case 0x2000001):
  * no registered sensor of that name -> 0; the active (streaming) sensor -> -EINVAL ("the sensor is
@@ -19727,6 +19731,9 @@ static long regtrace_tx_isp_sensor_release_ioctl(unsigned long arg)
                32, sensor_info.name);
         return -EINVAL;
     }
+    /* #1818: a parked pipeline (#1207) still streams this sensor; stop it before the client goes,
+     * else the next session finds a "running" pipe without its sensor (no frames, no ISP IRQs). */
+    regtrace_t40_pipe_session_end();
     regtrace_t40_drop_sensor_client("release sensor");
     return 0;
 }
@@ -24669,6 +24676,7 @@ static void regtrace_t40_pipe_session_end(void)
                regtrace_vinum_vic_refcnt[vinum], regtrace_vinum_csi_refcnt[vinum]);
     }
     regtrace_t40_tisp_booted = false;
+    regtrace_sensor_core_initialized = 0;   /* #1818: next session runs the sensor core init again */
 }
 
 static int regtrace_core_event_stream(void *pad_arg, int enable)
