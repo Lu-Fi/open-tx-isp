@@ -565,6 +565,10 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `driver/t20/sdk/source/apical-isp/tx-isp-core.c` `isp_fw_process` (shared by T10 and T20): `apical_cmd_process()` now runs directly after `apical_process()` in every loop like stock tx-isp-t20.ko 0xe6d4/0xe6dc (tx-isp-t10.ko 0xe2a4/0xe2ac), before the simple-AWB step, and no longer under `#if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API`. Those macros come only from the 3.10 SDK config header (`external/ingenic-sdk/3.10.14/isp/t{10,20}/include/apical-isp/apical_firmware_config.h:64/:191`, both 1), so 3.10 builds already polled (deployed T10 ko otx dd0952c8 references it); a build without that header (k7 SDK tree) dropped the poll silently. Idle cost unchanged: one read of 0x2048 per loop.
 - Guard: `tests/check_t20_fw_cmd_poll_1749.sh` (source: apical_process -> apical_cmd_process directly, no preprocessor conditional, before the park check; optional `TX_ISP_T20_KO=<ko>`: the firmware loop references apical_cmd_process, passes on the vendor t20 ko and the new T10 ko). Fails on origin/next source, 5 mutants killed. T10 3.10 module builds. Host only; device row owed (T10 .31 / T20 .107 10 min stream, 0 oops).
 
+## 2026-12-23: T31: seven dead functions removed (openimp #539)
+
+- `tx_isp_tuning.c`: `tiziano_awb_dump`, `JZ_Isp_Awb_Reg2par` (+ its struct), `tiziano_ae_dump`, `tiziano_bcsh_seed_fallback_defaults`, `isp_event_dispatcher`; `tx_isp_csi.c`: `tx_isp_csi_irq_handler` (114 machine-classed lines, its installer was removed earlier) and `cpm_read32`. All were unreferenced statics the compiler already dropped: 272 source lines less, the module is unchanged (per-function object compare 597 + 13 SAME, same symbols and section sizes). List and restore note: `driver/t31/audit/removed_dead_1223.tsv`.
+
 ## 2026-12-23: T31: four live tuning functions proven against the vendor module (openimp #539)
 
 - New hand oracle blocks in `tests/t31_binoracle/` for functions the automatic oracle could not generate; no driver change, all four are vendor-equal:
