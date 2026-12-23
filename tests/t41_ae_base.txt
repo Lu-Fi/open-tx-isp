@@ -17,3 +17,5 @@ patch 9b1c6725cc45bb3e902c478e4f5af3a3046c3f18 T41: custom-AE set after the AE d
 patch 1d0c6827d4945cb5f928be8b4cba06349eb86d10 T41: AE getters report the scene luma and the running digital gains (openimp #2152)
 # #2150 t41_vae_calc_process mirrors ae_cache +0x260 / +0x270 (integration limits) into our own getter state; the AE itself unchanged
 patch 17736075479e88b253d42a0da5250dc83340e0b2 T41: stop, WDR and debug-node waits have an end, integration limits follow the frame rate (openimp #2161, #2160, #2150)
+# #1860 the zero divisor of fix_point_div_32 follows the XBurst2 divu; the oracle leaves it out of the BASE_O compare (own vendor oracle)
+patch 874fa61909181bf3b01d7618f1e40146fb92ea41 T41: fix_point_div_32 with a zero divisor follows the XBurst2 divu (openimp #1860, #1501)
