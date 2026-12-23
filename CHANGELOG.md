@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
+
+- `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
+- New hand specs with a MAP window on the CPM reset words: `hand_t30/private_reset_tx_isp_module.spec` (vendor table CSWTCH.171: `0xb00000c4` / `0xb00000ac`), `hand_t31/...`, `hand_t41/...`. Guards: `tests/check_binoracle_alias_1801.sh` (harness, with mutants) and `tests/check_mmio_alias_specs_1801.sh` (every KSEG1 CPM literal of the T21/T23/T30/T31/T41 units needs a MAP spec or a listed reason).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

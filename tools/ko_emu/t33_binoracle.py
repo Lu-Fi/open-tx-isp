@@ -692,7 +692,7 @@ class BranchCov:
 alias_hits = {}
 
 
-def alias_install(emu, side, other):
+def alias_install(emu, side):
     """openimp #1801: the module image sits at 0x10000000 = physical address of the SoC's CPM/MMIO, and Unicorn hands
     KSEG0/1 loads (0xb00000c4) to the hooks already translated.  A data load from a byte of the module's own CODE
     (SHF_EXECINSTR sections: no module ever loads from its text) is therefore an MMIO read that aliased the image:
@@ -702,9 +702,8 @@ def alias_install(emu, side, other):
         return
     from unicorn import UC_HOOK_MEM_READ
     from unicorn.mips_const import UC_MIPS_REG_PC
-    code = [(b, b + e.elf.get_section(i)['sh_size']) for e in (emu, other) for i, b in e.secbase.items()
-            if e.elf.get_section(i)['sh_flags'] & 4]     # the code of both sides: the same physical word on both
-    lo, hi = min(c[0] for c in code), max(c[1] for c in code)
+    code = [(b, b + emu.elf.get_section(i)['sh_size']) for i, b in emu.secbase.items() if emu.elf.get_section(i)['sh_flags'] & 4]
+    lo, hi = min(c[0] for c in code), max(c[1] for c in code)       # this side's own code only (the other side's data may sit there)
 
     def h(uc, acc, addr, size, val, ud):
         if any(l <= addr < h_ for l, h_ in code) and not any(ka <= addr < ka + kn for ka, kn, _ in kmaps['l']):
@@ -735,7 +734,7 @@ def main():
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
-    alias_install(oem, 'vendor', our); alias_install(our, 'ours', oem)
+    alias_install(oem, 'vendor'); alias_install(our, 'ours')
     fnames = sorted({t[3:] for _f in fns for t in _f[3] if t.startswith('fn:')} | kmaps.get('fn', set()))
     for emu in (oem, our):
         for i, n in enumerate(fnames):          # fn: callbacks at one fixed address in the stub page on both sides
