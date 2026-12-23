@@ -161,6 +161,9 @@ void t32_ctup_detach(void);
 void t32_ctup_ev(u32 lo, u32 hi, u32 x, u32 y);
 void t32_ctup_run(u32 ct);
 void t32_ctup_bcsh_set(u32 ch, u32 which, u8 v);	/* tisp_set_{brightness,contrast,saturation,hue} (#716) */
+void t32_ctup_csc_refresh(u32 ch, const u8 *ap);	/* tisp_bcsh / clm_refresh_by_csc (#1808) */
+int t32_hw_csc_set_attr(u32 ch, const void *buf);	/* tx_isp_t32_hw.c: tisp_set_csc_attr, T32 (#1808) */
+int t32_hw_csc_get_attr(u32 ch, void *buf);		/* tisp_get_csc_attr, T32 (#1808) */
 struct t32_awb_ctx;
 bool t32_awbc_api_get(struct t32_awb_ctx *c);
 void t32_awbc_api_put(void);

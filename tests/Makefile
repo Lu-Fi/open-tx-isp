@@ -2005,6 +2005,16 @@ ORACLES += t32_binoracle_csc
 t32_binoracle_csc:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-1000} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-csc
 
+# T32 CLM side of tisp_set_csc_attr (openimp #1808): tisp_clm_write_csc_para / _write_reg (mode 6 limits, signed
+# division) / tisp_clm_refresh_by_csc vs driver/t32/tx_isp_t32_clm.h; clmcsc71 on the shipped module 71bfc866
+# (T32_SHIP_KO, its tisp_csc_api_get = the API image).  SKIP without the module / T33_CC.
+.PHONY: t32_binoracle_clmcsc t32_binoracle_clmcsc71
+ORACLES += t32_binoracle_clmcsc t32_binoracle_clmcsc71
+t32_binoracle_clmcsc:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-1000} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-clmcsc
+t32_binoracle_clmcsc71:
+	T33_OEM_KO="$(T32_SHIP_KO)" N=$${N:-1000} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-clmcsc71
+
 # T32 tisp_lsc_mirror_flip vs the vendor tx-isp-t32.ko (openimp #722): mesh exchange, counters, interp / write calls
 t32_binoracle_lscmf:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-100} ./t33_binoracle/run.sh t32-lscmf
@@ -2486,6 +2496,12 @@ CHECK_TARGETS += t40_irq_reload_1800_check
 t32_csc_ctx_1808_check:
 	sh ./check_t32_csc_ctx_1808.sh
 CHECK_TARGETS += t32_csc_ctx_1808_check
+
+# openimp #1808: T32 tisp_set_csc_attr chain (api_set, API image get, CLM refresh) and the mode-6 CLM limits (8 mutants)
+.PHONY: t32_csc_set_1808_check
+t32_csc_set_1808_check:
+	sh ./check_t32_csc_set_1808.sh
+CHECK_TARGETS += t32_csc_set_1808_check
 
 # T40 tisp_main_init shim runs the OEM tstp init: pipeline-top block cleared (#150)
 t40_tstp_init_check:

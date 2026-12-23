@@ -1065,6 +1065,25 @@ static inline int t32_csc_api_get(const struct t32_csc_ctx *ctx, u8 *out)
 }
 
 /*
+ * tisp_csc_api_get of the shipped T32 module (tx-isp-t32.ko 71bfc866,
+ * 0x8ad54, 0x54 bytes): the 92 byte API image, always; -1 without a
+ * context.  The rebuilt module above (3de22982) answers from the section
+ * until the first api_set; both agree once api_set ran (+99 = 2, +98 stays
+ * 0 without param_array_set).  The driver follows the shipped module, as
+ * #1321 does for the BCSH / CLM init (openimp #1808).
+ */
+static inline int t32_csc_api_image_get(const struct t32_csc_ctx *ctx, u8 *out)
+{
+	const u8 *img;
+
+	if (!ctx)
+		return -1;
+	img = ctx->api;
+	t32_csc_copy(out, img, T32_CSC_API_BYTES);
+	return 0;
+}
+
+/*
  * tisp_csc_init (0x8e9b0) after its three vmallocs, up to its write_reg:
  * section copy with the path bytes +98 / +99 cleared, working block =
  * csc_cp, API image = csc_ap (set 0), refresh the section by its mode,

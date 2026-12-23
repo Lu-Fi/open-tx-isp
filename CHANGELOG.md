@@ -4,6 +4,24 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32: SetISPCSCAttr reaches the CSC block, BCSH and CLM; CLM mode-6 limits (openimp #1808)
+
+- `tisp_set_csc_attr` / `tisp_get_csc_attr` (`tx_isp_t32_tunctl.c`) were a 92 byte copy only. They now run on the
+  live CSC context (`tx_isp_t32_hw.c`, set up next to `t32_csc_init` as `tisp_csc_init` does): `tisp_csc_api_set`
+  writes the CSC registers at once, then `tisp_bcsh_refresh_by_csc` (ap + 44, the 8 bytes behind the set kept) and
+  `tisp_clm_refresh_by_csc` (0x8aec4: mode, both matrices, write_csc_para, range ratios, write_reg; new
+  `t32_clm_refresh_by_csc`) in `tx_isp_t32_ctup.c`. The get answers `tisp_csc_api_get`.
+- Two vendor T32 modules differ here: the shipped tx-isp-t32.ko 71bfc866 (`tisp_csc_api_get` 0x8ad54 = the API image,
+  always) and the rebuilt 3de22982 of the de-lift oracles (0x8edd4 answers from the section until the first set). They
+  agree after any set; the driver follows the shipped module (`t32_csc_api_image_get`), so the #1321 BCSH / CLM init
+  on mode 0 stays.
+- CLM mode 6 (a user matrix): limits from m1[0] / m1[2] by signed division as the vendor (0x891fc, 0x8a058), was 0;
+  c == 1.0 gives 0 instead of the vendor's division by zero (beyond vendor, docs/BEYOND_VENDOR.md).
+- Proof: binary oracles `t32_binoracle_clmcsc` (3de22982) and `t32_binoracle_clmcsc71` (71bfc866, `T32_SHIP_KO`):
+  write_csc_para / write_reg / refresh_by_csc (+ api_get on 71bfc866), mutants killed; host guard
+  `t32_csc_set_1808_check` (set chain == `t32_csc_init` / `t32_clm_init` words for modes 0..5, frozen mode-6 limits,
+  8 mutants). Oracle-proven, not bit-exact. Device proof on the T32 module owed.
+
 ## 2026-12-23: T32: CSC context in the vendor form, step 1 of SetISPCSCAttr (openimp #1808)
 
 - `t32_csc_refresh_by_mode` now copies the vendor built-in CSC sets (`t32_csc_tab`, = .data CSC_BT601_FULL ..
