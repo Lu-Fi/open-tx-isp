@@ -34,6 +34,13 @@ typedef uint16_t u16;
 #define T32_IQ_SEC_AWB		2
 #define T32_IQ_SEC_LSC		7
 
+/* the section byte that counts the payload records behind sections 7, 12, 13, 19, 20 (T33: other places) */
+#ifdef TX_ISP_T33
+enum { T32_IQ_N_LSC = 0x94, T32_IQ_N_CCM = 0x75e, T32_IQ_N_GAMMA = 0x46, T32_IQ_N_BCSH = 0x4bf, T32_IQ_N_CLM = 0x3b };
+#else
+enum { T32_IQ_N_LSC_A = 0x74, T32_IQ_N_LSC = 0x75, T32_IQ_N_CCM = 0x364, T32_IQ_N_GAMMA = 0x5a, T32_IQ_N_BCSH = 0x4af, T32_IQ_N_CLM = 0x23 };
+#endif
+
 /*
  * Look-up table payloads: after sections 7 (LSC), 12, 13 (gamma), 19 and 20
  * the vendor's parse copies further bytes out of the stream that the table
@@ -53,15 +60,15 @@ static inline u32 t32_iq_payload(const u8 *sec, u32 avail, unsigned int idx)
 	 */
 	switch (idx) {
 	case 7:
-		return avail > 0x94 ? (sec[0x94] * 0x3602U) & 0xffff : 0;
+		return avail > T32_IQ_N_LSC ? (sec[T32_IQ_N_LSC] * 0x3602U) & 0xffff : 0;
 	case 12:
-		return avail > 0x75e ? (sec[0x75e] * 0x28U) & 0xffff : 0;
+		return avail > T32_IQ_N_CCM ? (sec[T32_IQ_N_CCM] * 0x28U) & 0xffff : 0;
 	case 13:
-		return avail > 0x46 ? (0x10aU * sec[0x46]) & 0xffff : 0;
+		return avail > T32_IQ_N_GAMMA ? (0x10aU * sec[T32_IQ_N_GAMMA]) & 0xffff : 0;
 	case 19:
-		return avail > 0x4bf ? (sec[0x4bf] * 0x28U) & 0xffff : 0;
+		return avail > T32_IQ_N_BCSH ? (sec[T32_IQ_N_BCSH] * 0x28U) & 0xffff : 0;
 	case 20:
-		return avail > 0x3b ? ((sec[0x3b] * 0x836U) & 0xffff) + ((sec[0x3b] * 0x41aU) & 0xffff) : 0;
+		return avail > T32_IQ_N_CLM ? ((sec[T32_IQ_N_CLM] * 0x836U) & 0xffff) + ((sec[T32_IQ_N_CLM] * 0x41aU) & 0xffff) : 0;
 	}
 	return 0;
 #else
@@ -69,18 +76,18 @@ static inline u32 t32_iq_payload(const u8 *sec, u32 avail, unsigned int idx)
 
 	switch (idx) {
 	case 7:
-		return avail > 0x75 ? ((sec[0x74] * 0xd88U) & 0xffff) + ((sec[0x75] * 0x3602U) & 0xffff) : 0;
+		return avail > T32_IQ_N_LSC ? ((sec[T32_IQ_N_LSC_A] * 0xd88U) & 0xffff) + ((sec[T32_IQ_N_LSC] * 0x3602U) & 0xffff) : 0;
 	case 12:
-		return avail > 0x364 ? (sec[0x364] * 0x28U) & 0xffff : 0;
+		return avail > T32_IQ_N_CCM ? (sec[T32_IQ_N_CCM] * 0x28U) & 0xffff : 0;
 	case 13:
-		if (avail < 0x5b)
+		if (avail <= T32_IQ_N_GAMMA)
 			return 0;
 		gamma = (sec[0] | sec[1] << 8 | (u32)sec[2] << 16 | (u32)sec[3] << 24) == 0x134ff91 ? 0x10a : 0x102;
-		return (gamma * sec[0x5a]) & 0xffff;
+		return (gamma * sec[T32_IQ_N_GAMMA]) & 0xffff;
 	case 19:
-		return avail > 0x4af ? (sec[0x4af] * 0x28U) & 0xffff : 0;
+		return avail > T32_IQ_N_BCSH ? (sec[T32_IQ_N_BCSH] * 0x28U) & 0xffff : 0;
 	case 20:
-		return avail > 0x23 ? ((sec[0x23] * 0x836U) & 0xffff) + ((sec[0x23] * 0x41aU) & 0xffff) : 0;
+		return avail > T32_IQ_N_CLM ? ((sec[T32_IQ_N_CLM] * 0x836U) & 0xffff) + ((sec[T32_IQ_N_CLM] * 0x41aU) & 0xffff) : 0;
 	}
 	return 0;
 #endif

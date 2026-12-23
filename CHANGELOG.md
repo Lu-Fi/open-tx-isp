@@ -139,6 +139,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t4x_kmalloc_1676_check` (4 source mutants) with the Unicorn oracle `oracle_t4x_kmalloc_1676.py` (stock vs
   our object, T41 and T40: 0 / 400 mismatches; old code 151 and 338 / 400). Source/oracle proof only, no device test.
 
+## 2026-12-23: T32 small lifted functions: named section / state fields (openimp #539)
+- 21 short `driver/t32` functions that still counted as machine-lifted because of raw offsets, register-style local names or pointer casts now use named fields: `t32_ccm_start` / `_ct_interp` / `_ev_interp`, `t32_bcsh_start` / `_new_para` / `_param_array_set`, `t32_clm_regs` / `_dn_params_refresh` / `_param_array_set`, `t32_csc_init`, `t32_gib_init` / `_interp_set`, `t32_gamma_interp_ev`, `t32_lcetcs_write_ctrl_reg`, `t32_iq_payload`, `t32_tmo_detail_ev_interp`, `t32_awb_ct_detect_blend` / `_rects`, `t32_offline_ldc_set_attr`, `t32_enable_tuning`, `t32_ctup_dn_refresh`. New enums for the IQ sections 8, 9, 12, 13, 19, 20 and the block states, five named members in `struct t32_awb_par`, structs for the offline LDC attribute and the per-channel tuning block.
+- No behaviour change, bit-exact: every T32 and T33 compile unit gives the same object code as before (check-soc, all functions SAME). The four functions no driver unit calls yet (`t32_clm_dn_params_refresh`, `t32_clm_param_array_set`, `t32_bcsh_param_array_set`, `t32_offline_ldc_set_attr`) are covered by their host oracles; 63 sed mutations of 16 `tests/t32_oracle/*.conf` files moved to the new text. Host-tested only (no device run needed).
+
 ## 2026-12-22: tests: t3x_alias T33 name map regenerated (openimp #1652)
 - `t3x_alias_1453_check` was red with `T33_OEM_KO` set: the T33 functions of the TMO error path and the de-lift renames (`t33_tmo_deinit`, `t33_tmo_ev_update`, ...) were missing in `tools/ko_emu/t3x_alias.tsv`. Fresh `t3x_alias.py --soc t33 --write` run (51 rows, 3 mapped) plus the rows of the Plus hooks of openimp #1582 / #1649. Host test only, no driver change, no device run.
 

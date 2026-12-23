@@ -44,6 +44,31 @@
 #define T32_CCM_WRITES		24
 #define T32_CCM_MAX_WRITES	24
 
+/* section 12: the fields the start and the two interpolations use (byte offsets) */
+enum {
+	T32_CCM_SEC_EV_THR	= 0x34,		/* u32: exposure change an EV update needs */
+	T32_CCM_SEC_FIXED	= 0x38,		/* u32: nonzero = the fixed matrix, 1 = the fixed EV set too */
+	T32_CCM_SEC_FIX_MAT	= 0x3c,		/* nine s32: the fixed matrix */
+	T32_CCM_SEC_FIX_GAIN	= 0x200,	/* twelve s16: the fixed EV gains */
+	T32_CCM_SEC_CT_THR	= 0x248,	/* s16: colour temperature change an update needs */
+	T32_CCM_SEC_FIX_LIM4	= 0x2ae,	/* four s16: the fixed limits of T32_CCM_CP_LIM4 */
+	T32_CCM_SEC_FIX_LIM2	= 0x346,	/* two s16: the fixed limits of T32_CCM_CP_LIM2 */
+	T32_CCM_SEC_EV_ON	= 0x35f,	/* exposure dependence on */
+	T32_CCM_SEC_TUNE_SW	= 0x360,	/* 1: always tuned (see t32_ccm_tuned) */
+	T32_CCM_SEC_DN		= 0x361,	/* day/night byte of the same switch */
+	T32_CCM_SEC_SYNC_A	= 0x362,	/* 1: API matrix -> fixed matrix, EV switch -> API (untuned / tuned) */
+	T32_CCM_SEC_SYNC_B	= 0x363,	/* 1: tuned matrix -> API, API EV switch -> section (tuned / untuned) */
+	T32_CCM_SEC_KNOTS	= 0x364,	/* number of colour temperature knots in the payload */
+	T32_CCM_SEC_HYST	= 0x365,	/* hysteresis around a knot in K */
+};
+
+/* the parameter block cp (struct t32_ccm): what the interpolations fill behind the 3x3 matrix */
+enum {
+	T32_CCM_CP_LIM4		= 0x3c,		/* four s16 limits (ranges 4 and 5 of t32_ccm_calc_para) */
+	T32_CCM_CP_LIM2		= 0x4c,		/* two s16 limits (range 3) */
+	T32_CCM_CP_EV_GAIN	= 0x50,		/* twelve s16 EV gains, 1024 = 1.0 */
+};
+
 static inline int t32_ccm_i32(const u8 *p)
 {
 	return (int)(p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24);
@@ -265,7 +290,7 @@ static inline u32 t32_ccm_ct_band(const u8 *lut, int knots, int hyst, int ct)
 static inline int t32_ccm_ct_interp(struct t32_ccm *st, u32 ct, u32 force)
 {
 	u8 *sec = st->sec, *cp = st->cp;
-	int knots = sec[0x364], hyst = sec[0x365], i;
+	int knots = sec[T32_CCM_SEC_KNOTS], hyst = sec[T32_CCM_SEC_HYST], i;
 	u32 band, m;
 
 	force &= 0xff;
@@ -276,9 +301,9 @@ static inline int t32_ccm_ct_interp(struct t32_ccm *st, u32 ct, u32 force)
 		for (i = 0; i < 9; i++)
 			t32_tp_put32(cp + 4 * i, st->api_mat[i]);
 		memcpy(st->mat_out, st->api_mat, sizeof(st->mat_out));
-		if (sec[0x362] == 1)
+		if (sec[T32_CCM_SEC_SYNC_A] == 1)
 			for (i = 0; i < 9; i++)
-				t32_tp_put32(sec + 0x3c + 4 * i, st->api_mat[i]);
+				t32_tp_put32(sec + T32_CCM_SEC_FIX_MAT + 4 * i, st->api_mat[i]);
 		return 0;
 	}
 	band = t32_ccm_ct_band(st->lut, knots, hyst, (int)ct);
@@ -286,14 +311,14 @@ static inline int t32_ccm_ct_interp(struct t32_ccm *st, u32 ct, u32 force)
 		if (band == st->ct_code && !(band & 1))
 			return 1;
 		m = (u32)((int)(ct - st->ct) >> 31);
-		if (!((int)T32_CCM_S16(sec, 0x248) < (int)(((ct - st->ct) ^ m) - m)))
+		if (!((int)T32_CCM_S16(sec, T32_CCM_SEC_CT_THR) < (int)(((ct - st->ct) ^ m) - m)))
 			return 1;
 	}
 	st->ct = ct;
 	st->ct_code = band;
-	if (t32_front_le32(sec + 0x38)) {
-		/* fixed matrix: the section's own nine coefficients at +0x3c */
-		memcpy(cp, sec + 0x3c, 36);
+	if (t32_front_le32(sec + T32_CCM_SEC_FIXED)) {
+		/* fixed matrix: the section's own nine coefficients */
+		memcpy(cp, sec + T32_CCM_SEC_FIX_MAT, 36);
 	} else {
 		int mat[9];
 
@@ -303,7 +328,7 @@ static inline int t32_ccm_ct_interp(struct t32_ccm *st, u32 ct, u32 force)
 	}
 	for (i = 0; i < 9; i++)
 		st->mat_out[i] = t32_front_le32(cp + 4 * i);
-	if (sec[0x363] == 1)
+	if (sec[T32_CCM_SEC_SYNC_B] == 1)
 		memcpy(st->api_mat, st->mat_out, sizeof(st->api_mat));
 	return 0;
 }
@@ -326,28 +351,28 @@ static inline int t32_ccm_ev_interp(struct t32_ccm *st, u32 lo, u32 hi, u32 forc
 	dv = (int)dhi < 1 ? (u32)d : 0xffffffffU;
 	force &= 0xff;
 
-	if ((tuned && !sec[0x35f]) || (!tuned && !st->api_ev)) {
+	if ((tuned && !sec[T32_CCM_SEC_EV_ON]) || (!tuned && !st->api_ev)) {
 		/* no exposure dependence: unit gains */
 		for (i = 0; i < 12; i++)
-			t32_tp_put16(cp + 0x50 + 2 * i, 1024);
-		if (!tuned && sec[0x363] == 1)
-			sec[0x35f] = st->api_ev;
-		if (tuned && sec[0x362] == 1)
-			st->api_ev = sec[0x35f];
+			t32_tp_put16(cp + T32_CCM_CP_EV_GAIN + 2 * i, 1024);
+		if (!tuned && sec[T32_CCM_SEC_SYNC_B] == 1)
+			sec[T32_CCM_SEC_EV_ON] = st->api_ev;
+		if (tuned && sec[T32_CCM_SEC_SYNC_A] == 1)
+			st->api_ev = sec[T32_CCM_SEC_EV_ON];
 		return 0;
 	}
-	thr = t32_front_le32(sec + 0x34);
+	thr = t32_front_le32(sec + T32_CCM_SEC_EV_THR);
 	if (dv < thr && !force)
 		return 1;
 	st->ev_lo = lo;
 	st->ev_hi = hi;
-	if (t32_front_le32(sec + 0x38) == 1) {
-		t32_tp_put16(cp + 0x4c, T32_CCM_S16(sec, 0x346));
-		t32_tp_put16(cp + 0x4e, T32_CCM_S16(sec, 0x348));
+	if (t32_front_le32(sec + T32_CCM_SEC_FIXED) == 1) {
+		t32_tp_put16(cp + T32_CCM_CP_LIM2, T32_CCM_S16(sec, T32_CCM_SEC_FIX_LIM2));
+		t32_tp_put16(cp + T32_CCM_CP_LIM2 + 2, T32_CCM_S16(sec, T32_CCM_SEC_FIX_LIM2 + 2));
 		for (i = 0; i < 12; i++)
-			t32_tp_put16(cp + 0x50 + 2 * i, T32_CCM_S16(sec, 0x200 + 2 * i));
+			t32_tp_put16(cp + T32_CCM_CP_EV_GAIN + 2 * i, T32_CCM_S16(sec, T32_CCM_SEC_FIX_GAIN + 2 * i));
 		for (i = 0; i < 4; i++)
-			t32_tp_put16(cp + 0x3c + 2 * i, T32_CCM_S16(sec, 0x2ae + 2 * i));
+			t32_tp_put16(cp + T32_CCM_CP_LIM4 + 2 * i, T32_CCM_S16(sec, T32_CCM_SEC_FIX_LIM4 + 2 * i));
 		return 1;
 	}
 	t32_ccm_ev_knots(sec, cp, hi << 22 | lo >> 10);
@@ -465,14 +490,14 @@ static inline int t32_ccm_start(struct t32_ccm *st, u8 *sec, const u8 *lut, u32 
 	unsigned int n;
 	int i;
 
-	if (t32_front_le32(sec) != T32_CCM_ID || !sec[0x35f])
+	if (t32_front_le32(sec) != T32_CCM_ID || !sec[T32_CCM_SEC_EV_ON])
 		return -1;
 	st->sec = sec;
 	st->lut = lut;
 	st->lutbytes = lutbytes;
-	sec[0x360] = 0;
-	sec[0x361] = 0;
-	if (sec[0x364] < 1 || lutbytes < (u32)sec[0x364] * 40U)
+	sec[T32_CCM_SEC_TUNE_SW] = 0;
+	sec[T32_CCM_SEC_DN] = 0;
+	if (sec[T32_CCM_SEC_KNOTS] < 1 || lutbytes < (u32)sec[T32_CCM_SEC_KNOTS] * 40U)
 		return -1;
 	for (i = 0; i < 26; i++)
 		t32_tp_put32(st->cp + 4 * i, t32_ccm_cp_default[i]);

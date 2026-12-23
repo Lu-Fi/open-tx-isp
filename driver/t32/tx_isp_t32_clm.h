@@ -45,6 +45,18 @@
 #define T32_CLM_WRITES		868
 #define T32_CLM_MAX_WRITES	868
 
+/* section 20 (byte offsets) */
+enum {
+	T32_CLM_SEC_GAIN	= 0x04,		/* u16, 11 bits of 0x10040 */
+	T32_CLM_SEC_LIM		= 0x0e,		/* six u16, 10 bits each: 0x10094 .. 0x1009c */
+	T32_CLM_SEC_RNG0	= 0x1a,		/* u16 lo, hi: range 0 (ratio / shift 0) */
+	T32_CLM_SEC_RNG1	= 0x1e,		/* u16 lo, hi: range 1 (ratio / shift 1) */
+	T32_CLM_SEC_CTRL12	= 0x22,		/* bit 12 of the control word 0x10090 */
+	T32_CLM_SEC_ZONES	= 0x23,		/* number of colour temperature zones in the payload */
+	T32_CLM_SEC_HYST	= 0x24,
+	T32_CLM_SEC_CTRL	= 0x25,		/* three bytes: bits 0, 4 and 8 of 0x10090 */
+};
+
 /* round(65536 * num / den), half away from zero */
 static inline int t32_clm_q16(long long num, long long den)
 {
@@ -425,7 +437,7 @@ static inline void t32_clm_regs(const struct t32_clm_ctx *ctx, const int m1[9],
 	u32 lo = 0, hi = 0;
 
 	t32_clm_sat_limits(ctx->mode, &lo, &hi);
-	T32_FWR(w, *n, 0x10040, t32_tp_le16(sec + 4) & 0x7ff);
+	T32_FWR(w, *n, 0x10040, t32_tp_le16(sec + T32_CLM_SEC_GAIN) & 0x7ff);
 	T32_FWR(w, *n, 0x10044, (t32_clm_abs6(ctx->csc[7]) & 0x7ff) << 16 |
 		(t32_clm_abs6(ctx->csc[2]) & 0x7ff));
 	T32_FWR(w, *n, 0x10048, (t32_clm_abs6(ctx->csc[4]) & 0x1ff) << 16 |
@@ -433,18 +445,18 @@ static inline void t32_clm_regs(const struct t32_clm_ctx *ctx, const int m1[9],
 	T32_FWR(w, *n, 0x1004c, (t32_clm_abs6(m1[1]) & 0x3ff) << 16 | (t32_clm_abs6(m1[0]) & 0x1ff));
 	T32_FWR(w, *n, 0x10050, t32_clm_abs6(m1[2]) & 0xff);
 	T32_FWR(w, *n, 0x10054, (hi & 0x3ff) << 16 | (lo & 0x3ff));
-	T32_FWR(w, *n, 0x10090, (u32)(sec[0x22] & 1) << 12 | (sec[0x25] & 1U) | (u32)(sec[0x26] & 1) << 4 |
-		(u32)(sec[0x27] & 1) << 8);
-	T32_FWR(w, *n, 0x10094, (t32_tp_le16(sec + 0x10) & 0x3ff) << 16 |
-		(t32_tp_le16(sec + 0xe) & 0x3ff));
-	T32_FWR(w, *n, 0x10098, (t32_tp_le16(sec + 0x14) & 0x3ff) << 16 |
-		(t32_tp_le16(sec + 0x12) & 0x3ff));
-	T32_FWR(w, *n, 0x1009c, (t32_tp_le16(sec + 0x18) & 0x3ff) << 16 |
-		(t32_tp_le16(sec + 0x16) & 0x3ff));
-	T32_FWR(w, *n, 0x100a0, (t32_tp_le16(sec + 0x1c) & 0x7ff) << 16 |
-		(t32_tp_le16(sec + 0x1a) & 0x7ff));
-	T32_FWR(w, *n, 0x100a4, (t32_tp_le16(sec + 0x20) & 0x7ff) << 16 |
-		(t32_tp_le16(sec + 0x1e) & 0x7ff));
+	T32_FWR(w, *n, 0x10090, (u32)(sec[T32_CLM_SEC_CTRL12] & 1) << 12 | (sec[T32_CLM_SEC_CTRL] & 1U) |
+		(u32)(sec[T32_CLM_SEC_CTRL + 1] & 1) << 4 | (u32)(sec[T32_CLM_SEC_CTRL + 2] & 1) << 8);
+	T32_FWR(w, *n, 0x10094, (t32_tp_le16(sec + T32_CLM_SEC_LIM + 2) & 0x3ff) << 16 |
+		(t32_tp_le16(sec + T32_CLM_SEC_LIM) & 0x3ff));
+	T32_FWR(w, *n, 0x10098, (t32_tp_le16(sec + T32_CLM_SEC_LIM + 6) & 0x3ff) << 16 |
+		(t32_tp_le16(sec + T32_CLM_SEC_LIM + 4) & 0x3ff));
+	T32_FWR(w, *n, 0x1009c, (t32_tp_le16(sec + T32_CLM_SEC_LIM + 10) & 0x3ff) << 16 |
+		(t32_tp_le16(sec + T32_CLM_SEC_LIM + 8) & 0x3ff));
+	T32_FWR(w, *n, 0x100a0, (t32_tp_le16(sec + T32_CLM_SEC_RNG0 + 2) & 0x7ff) << 16 |
+		(t32_tp_le16(sec + T32_CLM_SEC_RNG0) & 0x7ff));
+	T32_FWR(w, *n, 0x100a4, (t32_tp_le16(sec + T32_CLM_SEC_RNG1 + 2) & 0x7ff) << 16 |
+		(t32_tp_le16(sec + T32_CLM_SEC_RNG1) & 0x7ff));
 	T32_FWR(w, *n, 0x100a8, (ctx->ratio[1] & 0x3ff) << 16 | (ctx->ratio[0] & 0x3ff));
 	T32_FWR(w, *n, 0x100ac, (ctx->shift[1] & 0xf) << 8 | (ctx->shift[0] & 0xf));
 	T32_FWR(w, *n, 0x10010, 1);
@@ -473,9 +485,9 @@ static inline int t32_clm_dn_params_refresh(struct t32_clm_ctx *ctx, u8 ch, u8 *
 	if (t32_clm_ct(ctx->sec, ctx->lut, ctx->lutbytes, T32_CLM_FRAME_CT, ctx->tab, ctx->tb))
 		return -1;
 	t32_clm_lut(ctx, w, &n);
-	t32_clm_ratio((int)t32_tp_le16(ctx->sec + 0x1c) - (int)t32_tp_le16(ctx->sec + 0x1a),
+	t32_clm_ratio((int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG0 + 2) - (int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG0),
 		      &ctx->ratio[0], &ctx->shift[0]);
-	t32_clm_ratio((int)t32_tp_le16(ctx->sec + 0x20) - (int)t32_tp_le16(ctx->sec + 0x1e),
+	t32_clm_ratio((int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG1 + 2) - (int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG1),
 		      &ctx->ratio[1], &ctx->shift[1]);
 	t32_clm_regs(ctx, m1, w, &n);
 	return (int)n;
@@ -542,7 +554,7 @@ static inline int t32_clm_param_array_set(struct t32_clm_ctx *ctx, struct t32_cl
 	unsigned int cnt = 0;
 
 	memcpy(ctx->sec, buf, T32_CLM_SEC_BYTES);
-	n = ctx->sec[0x23];
+	n = ctx->sec[T32_CLM_SEC_ZONES];
 	bneed = n * T32_CLM_TABLE;
 	aneed = n * T32_CLM_A_BYTES;
 	if (info->b_cap < bneed) {
@@ -567,9 +579,9 @@ static inline int t32_clm_param_array_set(struct t32_clm_ctx *ctx, struct t32_cl
 	ctx->zone = t32_clm_zone_code(ctx->sec, info->a, ctx->ct);
 	t32_clm_ct_tables(ctx->sec, info->a, info->b, (int)ctx->ct, ctx->tab, ctx->tb);
 	t32_clm_lut(ctx, w, &cnt);
-	t32_clm_ratio((int)t32_tp_le16(ctx->sec + 0x1c) - (int)t32_tp_le16(ctx->sec + 0x1a),
+	t32_clm_ratio((int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG0 + 2) - (int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG0),
 		      &ctx->ratio[0], &ctx->shift[0]);
-	t32_clm_ratio((int)t32_tp_le16(ctx->sec + 0x20) - (int)t32_tp_le16(ctx->sec + 0x1e),
+	t32_clm_ratio((int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG1 + 2) - (int)t32_tp_le16(ctx->sec + T32_CLM_SEC_RNG1),
 		      &ctx->ratio[1], &ctx->shift[1]);
 	t32_clm_regs(ctx, m1, w, &cnt);
 	glob[0] = info->asz;

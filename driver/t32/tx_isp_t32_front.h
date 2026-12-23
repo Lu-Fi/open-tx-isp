@@ -82,6 +82,21 @@ static inline int t32_front_round6(int x)
 
 #define T32_FW(w, n, r, v) do { (w)[(n)].reg = (r); (w)[(n)].val = (v); (n)++; } while (0)
 
+/* IQ section 9 (colour space conversion, 104 bytes; the BCSH block keeps a copy): byte offsets */
+enum {
+	T32_CSC_SEC_MAT		= 0x04,		/* nine s32: RGB -> YCbCr matrix */
+	T32_CSC_SEC_INV		= 0x28,		/* nine s32: the inverse matrix */
+	T32_CSC_SEC_OFFS	= 0x4c,		/* three s16 offsets, 9 bits each in 0xb040 / 0xb044 */
+	T32_CSC_SEC_AUX		= 0x52,		/* six bytes the BCSH block takes over with the matrices */
+	T32_CSC_SEC_CTRL	= 0x58,		/* three control bytes of 0xb040: bit 0, bits 4..6, bits 8..10 */
+	T32_CSC_SEC_MODE	= 0x5b,		/* colour space mode 0..5 (t32_csc_modes) */
+	T32_CSC_SEC_AUX2	= 0x5c,		/* six more such bytes */
+	T32_CSC_SEC_PATH	= 0x62,		/* two path bytes, cleared by tisp_csc_init in its copy */
+};
+/* the vendor's working bytes in tisp_csc_init: the three control bytes first, the six bytes of 0xb054 / 0xb058 at 28 */
+#define T32_CSC_B_TAIL		28
+#define T32_CSC_B_BYTES		34
+
 /*
  * The vendor loads the matrix of the selected mode (byte 0x5b of the section:
  * BT.601, BT.709, BT.2020, each full or limited range) into its working copy
@@ -110,23 +125,23 @@ static const struct t32_csc_mode t32_csc_modes[6] = {
 static inline unsigned int t32_csc_init(const u8 *sec, struct t32_front_write *w)
 {
 	short p[14];	/* the vendor's csc_cp: s16 at byte offsets 0 .. 0x1a */
-	u8 b[0x22];
+	u8 b[T32_CSC_B_BYTES];
 	unsigned int n = 0, i;
 
 	const struct t32_csc_mode *md;
 
-	if (sec[0x5b] > 5)
+	if (sec[T32_CSC_SEC_MODE] > 5)
 		return 0;
-	md = &t32_csc_modes[sec[0x5b]];
+	md = &t32_csc_modes[sec[T32_CSC_SEC_MODE]];
 	for (i = 0; i < sizeof(b); i++)
 		b[i] = 0;
-	b[0] = sec[0x58];
-	b[1] = sec[0x59];
-	b[2] = sec[0x5a];
+	b[0] = sec[T32_CSC_SEC_CTRL];
+	b[1] = sec[T32_CSC_SEC_CTRL + 1];
+	b[2] = sec[T32_CSC_SEC_CTRL + 2];
 	p[0] = p[1] = 0;
-	p[2] = (short)t32_front_s16(sec + 0x4c);
-	p[3] = (short)t32_front_s16(sec + 0x4e);
-	p[4] = (short)t32_front_s16(sec + 0x50);
+	p[2] = (short)t32_front_s16(sec + T32_CSC_SEC_OFFS);
+	p[3] = (short)t32_front_s16(sec + T32_CSC_SEC_OFFS + 2);
+	p[4] = (short)t32_front_s16(sec + T32_CSC_SEC_OFFS + 4);
 	p[5] = (short)t32_front_round6(md->m[0]);
 	p[6] = (short)t32_front_round6(md->m[1]);
 	p[7] = (short)t32_front_round6(md->m[2]);
@@ -137,7 +152,7 @@ static inline unsigned int t32_csc_init(const u8 *sec, struct t32_front_write *w
 	p[12] = (short)-t32_front_round6(md->m[7]);
 	p[13] = (short)-t32_front_round6(md->m[8]);
 	for (i = 0; i < 5; i++)
-		b[0x1d + i] = md->tail[i];
+		b[T32_CSC_B_TAIL + 1 + i] = md->tail[i];
 
 	T32_FW(w, n, 0xb040, (b[1] & 7U) << 4 | (b[2] & 7U) << 8 | (b[0] & 1U) |
 	       ((u32)p[2] & 0x1ff) << 16);
@@ -145,8 +160,9 @@ static inline unsigned int t32_csc_init(const u8 *sec, struct t32_front_write *w
 	T32_FW(w, n, 0xb048, ((u32)p[6] & 0x3ff) << 10 | ((u32)p[7] & 0xff) << 20 | ((u32)p[5] & 0x1ff));
 	T32_FW(w, n, 0xb04c, ((u32)p[9] & 0x1ff) << 10 | ((u32)p[10] & 0x3ff) << 20 | ((u32)p[8] & 0x1ff));
 	T32_FW(w, n, 0xb050, ((u32)p[12] & 0x1ff) << 10 | ((u32)p[13] & 0x1ff) << 20 | ((u32)p[11] & 0x3ff));
-	T32_FW(w, n, 0xb054, b[0x1c] | (u32)b[0x1d] << 8);
-	T32_FW(w, n, 0xb058, b[0x1e] | (u32)b[0x1f] << 8 | (u32)b[0x20] << 16 | (u32)b[0x21] << 24);
+	T32_FW(w, n, 0xb054, b[T32_CSC_B_TAIL] | (u32)b[T32_CSC_B_TAIL + 1] << 8);
+	T32_FW(w, n, 0xb058, b[T32_CSC_B_TAIL + 2] | (u32)b[T32_CSC_B_TAIL + 3] << 8 | (u32)b[T32_CSC_B_TAIL + 4] << 16 |
+	       (u32)b[T32_CSC_B_TAIL + 5] << 24);
 	T32_FW(w, n, 0xb010, 0xffffffff);
 	T32_FW(w, n, 0xb000, T32_FRONT_ID);
 	return n;

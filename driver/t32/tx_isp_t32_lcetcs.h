@@ -31,6 +31,10 @@
 #define T32_LCETCS_ROW0		0x223e7U
 #define T32_LCETCS_HALF		0x2d00U
 #define T32_LCETCS_PAR_TOP	214
+#define T32_LCETCS_GAUSS		0x22746U	/* state: seven Gauss words (u32), then a u16 */
+#define T32_LCETCS_THR		0x2279aU	/* state: nine u16, 9 bits each (0xc06c .. 0xc07c) */
+#define T32_LCETCS_SEC_CLIP	0x1a0		/* section: four u16, 10 bits each (0xc060, 0xc064) */
+#define T32_LCETCS_SEC_CTRL	0x1ab		/* section: five bytes, the fields of 0xc068 */
 
 struct t32_lcetcs_ops {
 	void (*reg_write)(u32 ch, u32 reg, u32 val);	/* tisp_reg_write */
@@ -55,20 +59,21 @@ static inline const u8 *t32_lcetcs_sec(const u8 *st)
 /* tisp_lce_write_ctrl_reg */
 static inline void t32_lcetcs_write_ctrl_reg(const struct t32_lcetcs_ops *op, u32 ch, const u8 *st)
 {
-	const u8 *sec = t32_lcetcs_sec(st);
+	const u8 *sec = t32_lcetcs_sec(st), *ctrl = sec + T32_LCETCS_SEC_CTRL, *clip = sec + T32_LCETCS_SEC_CLIP;
+	const u8 *thr = st + T32_LCETCS_THR, *gauss = st + T32_LCETCS_GAUSS;
 	unsigned int k;
 
-	op->reg_write(ch, 0xc068, (sec[0x1ac] & 1U) << 4 | (sec[0x1ad] & 3U) << 8 | (sec[0x1ab] & 1U) |
-		      (sec[0x1ae] & 1U) << 12 | (sec[0x1af] & 1U) << 16);
+	op->reg_write(ch, 0xc068, (ctrl[1] & 1U) << 4 | (ctrl[2] & 3U) << 8 | (ctrl[0] & 1U) |
+		      (ctrl[3] & 1U) << 12 | (ctrl[4] & 1U) << 16);
 	for (k = 0; k < 4; k++)
-		op->reg_write(ch, 0xc06c + 4 * k, (t32_lcetcs_rd16(st + 0x2279c + 4 * k) & 0x1ffU) << 16 |
-			      (t32_lcetcs_rd16(st + 0x2279a + 4 * k) & 0x1ff));
-	op->reg_write(ch, 0xc07c, t32_lcetcs_rd16(st + 0x227aa) & 0x1ff);
-	op->reg_write(ch, 0xc060, (t32_lcetcs_rd16(sec + 0x1a2) & 0x3ffU) << 16 | (t32_lcetcs_rd16(sec + 0x1a0) & 0x3ff));
-	op->reg_write(ch, 0xc064, (t32_lcetcs_rd16(sec + 0x1a6) & 0x3ffU) << 16 | (t32_lcetcs_rd16(sec + 0x1a4) & 0x3ff));
+		op->reg_write(ch, 0xc06c + 4 * k, (t32_lcetcs_rd16(thr + 2 + 4 * k) & 0x1ffU) << 16 |
+			      (t32_lcetcs_rd16(thr + 4 * k) & 0x1ff));
+	op->reg_write(ch, 0xc07c, t32_lcetcs_rd16(thr + 16) & 0x1ff);
+	op->reg_write(ch, 0xc060, (t32_lcetcs_rd16(clip + 2) & 0x3ffU) << 16 | (t32_lcetcs_rd16(clip) & 0x3ff));
+	op->reg_write(ch, 0xc064, (t32_lcetcs_rd16(clip + 6) & 0x3ffU) << 16 | (t32_lcetcs_rd16(clip + 4) & 0x3ff));
 	for (k = 0; k < 7; k++)
-		op->reg_write(ch, 0x25054 + 4 * k, t32_lcetcs_rd32(st + 0x22746 + 4 * k));
-	op->reg_write(ch, 0x25070, t32_lcetcs_rd16(st + 0x22762));
+		op->reg_write(ch, 0x25054 + 4 * k, t32_lcetcs_rd32(gauss + 4 * k));
+	op->reg_write(ch, 0x25070, t32_lcetcs_rd16(gauss + 28));
 	op->reg_write(ch, 0xc010, 1);
 }
 

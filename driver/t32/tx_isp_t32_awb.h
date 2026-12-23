@@ -77,6 +77,11 @@ struct t32_awb_par {
 		T32_AWB_AT(3080, u32 cold_off[2]);	/* ... for ct <= ct_lo */
 		T32_AWB_AT(3088, u32 ct_lo);
 		T32_AWB_AT(3092, u32 ct_hi);
+		T32_AWB_AT(5682, u8 ctd_wsel);		/* ct_detect: weight formula of a rectangle, 1 .. 4 (t32_awb_ct_detect_rects) */
+		T32_AWB_AT(5684, u16 ctd_spread);	/* ct_detect result: 1 when the taken rectangles span 2 or more places */
+		T32_AWB_AT(5696, u16 ctd_w3_en);	/* ct_detect: 0 = every count share weight w3 is 1.0 */
+		T32_AWB_AT(5698, u16 ctd_w2_en);	/* ct_detect: 0 = every limit weight w2 is 1.0 */
+		T32_AWB_AT(5700, u16 ctd_ctb_en);	/* ct_detect: 1 = blend the limits towards 1.0 by ct_b */
 		T32_AWB_AT(5686, u16 cl_mix);		/* ct_detect: weight (of 256) of the merged point's own count against the zone weighted one */
 		T32_AWB_AT(304, u32 zr2);		/* ct_detect: squared radius within which a zone counts for a merged point */
 		T32_AWB_AT(300, u32 cl_r2);		/* ct_detect: squared radius within which candidate points merge */
