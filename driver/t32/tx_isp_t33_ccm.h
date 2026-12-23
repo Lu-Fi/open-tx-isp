@@ -151,39 +151,81 @@ static inline void t33_ccm_ct(u32 *v, const u8 *sec, const u8 *lut, u32 ct)
 	}
 }
 
-/* tisp_ccm_interp_by_ev (forced): the 36 EV tables into v[0x72..0x98]; 2 on equal EV points */
+/*
+ * The EV step of section 12: twelve EV knots (EV >> 10, rising) and 36
+ * tables of one s32 per knot, in four groups; each table gives one word of
+ * the block state.
+ */
+#define T33_CCM_S_EV_KNOT	0x0c
+#define T33_CCM_EV_KNOTS	12U
+#define T33_CCM_EV_TABLE_BYTES	(4U * T33_CCM_EV_KNOTS)
+#define T33_CCM_V_EV_LO		2U	/* the EV of the last step, 64 bits */
+#define T33_CCM_V_EV_HI		3U
+
+static const struct {
+	u16 sec;	/* first table of the group in the section */
+	u8 tables;
+	u8 word;	/* first state word of the group */
+} t33_ccm_ev_group[4] = {
+	{ 0x6c, 12, 0x72 }, { 0x2b0, 8, 0x7f }, { 0x434, 8, 0x88 }, { 0x5b8, 8, 0x91 },
+};
+
+/* the first knot above e; T33_CCM_EV_KNOTS when e is not below the last one */
+static inline u32 t33_ccm_ev_knot(const u8 *sec, u32 e)
+{
+	u32 k;
+
+	for (k = 0; k < T33_CCM_EV_KNOTS; k++)
+		if (e < t33_le32(sec + T33_CCM_S_EV_KNOT + 4 * k))
+			break;
+	return k;
+}
+
+/*
+ * Weight (4.12, rounded) of the knot `above` for e between two knots; 0 for
+ * two equal knots (no weight), else 1.  The vendor sign-extends the 32-bit
+ * distances to 64 bits and divides those unsigned (0xd9398..0xd93d0,
+ * div64_u64): knots 2^31 or more apart give its quotient (openimp #1809).
+ * Only the sign of the span changes a result: e lies between the knots, so
+ * a distance of 2^31 or more comes with such a span and the quotient is 0.
+ */
+static inline int t33_ccm_ev_frac(u32 e, u32 below, u32 above, u32 *f)
+{
+	long long span = (int)(above - below), dist = (int)(e - below);
+
+	if (!span)
+		return 0;
+	*f = (u32)t32_tp_div64((unsigned long long)(dist * 0x1000 + (span >> 1)), (unsigned long long)span);
+	return 1;
+}
+
+/*
+ * tisp_ccm_interp_by_ev (forced): the 36 EV tables at the EV into their
+ * state words - the first column below the first knot, the last one from
+ * the last knot on, else the blend of the two neighbours.  2 for two equal
+ * knots around the EV (words kept).
+ */
 static inline int t33_ccm_ev(u32 *v, const u8 *sec, u32 ev_lo, u32 ev_hi)
 {
-	static const u16 base[4] = { 0x6c, 0x2b0, 0x434, 0x5b8 };
-	static const u8 cnt[4] = { 12, 8, 8, 8 }, word[4] = { 0x72, 0x7f, 0x88, 0x91 };
-	u32 e = ev_hi << 22 | ev_lo >> 10, t0, t1, f = 0;
-	unsigned int i, g, k, idx = 12;
+	u32 e = ev_hi << 22 | ev_lo >> 10, idx, f = 0, col, g, k;
 
-	v[2] = ev_lo;
-	v[3] = ev_hi;
-	for (i = 0; i < 12; i++)
-		if (e < t33_le32(sec + 0xc + 4 * i)) {
-			idx = i;
-			break;
-		}
-	if (idx && idx < 12) {
-		t0 = t33_le32(sec + 0xc + 4 * idx - 4);
-		t1 = t33_le32(sec + 0xc + 4 * idx);
-		if (t1 == t0)
-			return 2;
-		f = (u32)t32_tp_div64((unsigned long long)(e - t0) * 0x1000 + ((int)(t1 - t0) >> 1),
-				      (unsigned long long)(t1 - t0));
-	}
-	for (g = 0; g < 4; g++)
-		for (k = 0; k < cnt[g]; k++) {
-			const u8 *p = sec + base[g] + 0x30 * k;
+	v[T33_CCM_V_EV_LO] = ev_lo;
+	v[T33_CCM_V_EV_HI] = ev_hi;
+	idx = t33_ccm_ev_knot(sec, e);
+	col = idx < T33_CCM_EV_KNOTS ? idx : T33_CCM_EV_KNOTS - 1;
+	if (idx && idx < T33_CCM_EV_KNOTS &&
+	    !t33_ccm_ev_frac(e, t33_le32(sec + T33_CCM_S_EV_KNOT + 4 * idx - 4),
+			     t33_le32(sec + T33_CCM_S_EV_KNOT + 4 * idx), &f))
+		return 2;
+	for (g = 0; g < ARRAY_SIZE(t33_ccm_ev_group); g++)
+		for (k = 0; k < t33_ccm_ev_group[g].tables; k++) {
+			const u8 *t = sec + t33_ccm_ev_group[g].sec + T33_CCM_EV_TABLE_BYTES * k;
+			u32 *w = &v[t33_ccm_ev_group[g].word + k];
 
-			if (idx == 12)
-				v[word[g] + k] = t33_le32(p + 0x2c);
-			else if (!idx)
-				v[word[g] + k] = t33_le32(p);
+			if (!idx || idx == T33_CCM_EV_KNOTS)
+				*w = t33_le32(t + 4 * col);
 			else
-				v[word[g] + k] = (u32)t33_sub_interp(f, t33_s32(p + 4 * idx - 4), t33_s32(p + 4 * idx));
+				*w = (u32)t33_sub_interp(f, t33_s32(t + 4 * idx - 4), t33_s32(t + 4 * idx));
 		}
 	return 0;
 }
@@ -421,26 +463,43 @@ static inline int t33_ccm_ev_update(u32 *v, const u8 *sec, u32 lo, u32 hi, u32 *
  * payload (lutbytes); v: T33_CCM_WORDS words of block state.  Returns the
  * list length, -1 when the payload does not hold the knots.
  */
+#define T33_CCM_UNITY		0x400U	/* 1.0 of a matrix coefficient */
+#define T33_CCM_SEG_NONE	0xffU	/* no CT segment taken yet */
+
+/*
+ * The block state tisp_ccm_init (vendor 0xd9f74) starts from: its three
+ * defaults ccm_sp / ccm_ap (unity matrices; ccm_ap's manual flag, the word
+ * before its matrix, off) and ccm_ip (no CT segment), then the colour
+ * temperature and the EV of the init parameters.  The vendor shifts the
+ * 64-bit EV right by 10 here, and tisp_ccm_interp_by_ev shifts it again.
+ */
+static inline void t33_ccm_reset(u32 *v, u32 init_ct, u32 ev_lo, u32 ev_hi)
+{
+	unsigned int k;
+
+	for (k = 0; k < T33_CCM_WORDS; k++)
+		v[k] = 0;
+	for (k = 0; k < 9; k += 4) {	/* the diagonal */
+		v[T33_CCM_V_SP_M + k] = T33_CCM_UNITY;
+		v[T33_CCM_V_AP_M + k] = T33_CCM_UNITY;
+	}
+	v[T33_CCM_V_CT] = init_ct;
+	v[T33_CCM_V_SEG] = T33_CCM_SEG_NONE;
+	v[T33_CCM_V_EV_LO] = ev_lo >> 10 | ev_hi << 22;
+	v[T33_CCM_V_EV_HI] = ev_hi >> 10;
+}
+
 static inline int t33_ccm_init(const u8 *sec, const u8 *lut, u32 lutbytes, u32 ct, u32 ev_lo, u32 ev_hi,
 			       u32 *v, u32 *l, u32 cap)
 {
 	int len;
-	unsigned int k;
 
-	if (!sec[0x75e] || lutbytes < sec[0x75e] * 40U)
+	if (!sec[T33_CCM_S_KNOTS] || lutbytes < sec[T33_CCM_S_KNOTS] * T33_CCM_KNOT_BYTES)
 		return -1;
 	len = t33_rcfg_tmpl_init(l, cap, t33_ccm_tmpl, ARRAY_SIZE(t33_ccm_tmpl));
-	for (k = 0; k < T33_CCM_WORDS; k++)
-		v[k] = 0;
-	/* ccm_sp (identity at 0x150), ccm_ip (8), ccm_ap (0x264) */
-	v[0x54] = v[0x58] = v[0x5c] = 0x400;
-	v[4] = 5000;
-	v[5] = 0xff;
-	v[0x9a] = v[0x9e] = v[0xa2] = 0x400;
-	v[2] = ev_lo >> 10 | ev_hi << 22;
-	v[3] = ev_hi >> 10;
-	t33_ccm_ct(v, sec, lut, ct);
-	t33_ccm_ev(v, sec, v[2], v[3]);
+	t33_ccm_reset(v, ct, ev_lo, ev_hi);
+	t33_ccm_ct(v, sec, lut, v[T33_CCM_V_CT]);
+	t33_ccm_ev(v, sec, v[T33_CCM_V_EV_LO], v[T33_CCM_V_EV_HI]);
 	t33_ccm_para(v, sec);
 	if (len > 0)
 		t33_ccm_store(v, l);

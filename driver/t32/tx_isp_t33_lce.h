@@ -47,11 +47,23 @@ static inline void t33_lce_put16(u8 *p, u32 v)
 	p[1] = (u8)(v >> 8);
 }
 
+/* section 15: the size fields tisp_lce_size_para_calc writes */
+#define T33_LCE_S_ROWS		0x06	/* bytes: grid rows, columns, the remainders of height and width */
+#define T33_LCE_S_COLS		0x07
+#define T33_LCE_S_REM_H		0x08
+#define T33_LCE_S_REM_W		0x09
+#define T33_LCE_S_BLOCK_RCP	0x0a	/* nine u16: reciprocals of the block products */
+#define T33_LCE_S_RCP_SHIFT	0x1c
+#define T33_LCE_S_PIXELS	0x2e4	/* u32 width x height, then its reciprocal byte and the byte 12 */
+#define T33_LCE_S_PIXEL_RCP	0x2e8
+#define T33_LCE_S_CELLS		0x2ea	/* four u16 cell counts */
+#define T33_LCE_S_CELL_RCP	0x2f2	/* four u16 reciprocals of them */
+
 /* tisp_lce_size_para_calc into the section copy s */
 static inline void t33_lce_size(u8 *s, u32 h, u32 w)
 {
 	u32 rh = (h >> 1) % 12, rw = (w >> 1) % 24, rows = ((h >> 1) / 12) * 2, cols = ((w >> 1) / 24) * 2;
-	u32 n0, n1, n2, n3 = rows * cols, nr[3], nc[3], p[9], one, sh, i, j;
+	u32 n0, n1, n2, n3 = rows * cols, cells[4], nr[3], nc[3], p[9], one, sh, i, j;
 
 	if (!rh && !rw) {
 		n0 = n1 = n2 = n3;
@@ -66,16 +78,16 @@ static inline void t33_lce_size(u8 *s, u32 h, u32 w)
 		n1 = cols * (rows + 2);
 		n2 = rows * (cols + 2);
 	}
-	/* cell counts (0x2ea..) and their reciprocals (0x2f2..) */
-	t33_lce_put16(s + 0x2ea, n0);
-	t33_lce_put16(s + 0x2ec, n1);
-	t33_lce_put16(s + 0x2ee, n2);
-	t33_lce_put16(s + 0x2f0, n3);
-	t33_lce_put16(s + 0x2f2, ((n0 >> 1) + 0x2000000) / n0);
-	t33_lce_put16(s + 0x2f4, ((n1 >> 1) + 0x2000000) / n1);
-	t33_lce_put16(s + 0x2f6, ((n2 >> 1) + 0x2000000) / n2);
-	t33_lce_put16(s + 0x2f8, ((n3 >> 1) + 0x2000000) / n3);
-	/* the nine block products and their reciprocals (0x0a..), shift (0x1c) */
+	/* the four cell counts and their reciprocals (2^25 / n, rounded) */
+	cells[0] = n0;
+	cells[1] = n1;
+	cells[2] = n2;
+	cells[3] = n3;
+	for (i = 0; i < 4; i++) {
+		t33_lce_put16(s + T33_LCE_S_CELLS + 2 * i, cells[i]);
+		t33_lce_put16(s + T33_LCE_S_CELL_RCP + 2 * i, ((cells[i] >> 1) + 0x2000000) / cells[i]);
+	}
+	/* the nine block products, their reciprocals and the shift those take */
 	nr[0] = rh ? rows + 2 : rows;
 	nr[1] = rows + (rh != 0);
 	nr[2] = rows;
@@ -88,18 +100,17 @@ static inline void t33_lce_size(u8 *s, u32 h, u32 w)
 	for (sh = 3, one = 0x8000000; sh < 10 && p[8] <= 0x4000U >> (sh - 3); sh++)
 		one >>= 1;
 	for (i = 0; i < 9; i++)
-		t33_lce_put16(s + 0x0a + 2 * i, p[i] ? ((p[i] >> 1) + one) / p[i] : 0);
-	s[0x1c] = (u8)sh;
-	s[6] = (u8)rows;
-	s[7] = (u8)cols;
-	s[8] = (u8)rh;
-	s[9] = (u8)rw;
-	s[0x2e4] = (u8)(w * h);
-	s[0x2e5] = (u8)((w * h) >> 8);
-	s[0x2e6] = (u8)((w * h) >> 16);
-	s[0x2e7] = (u8)((w * h) >> 24);
-	s[0x2e8] = (u8)(0x4000000 / ((w * h) >> 2));
-	s[0x2e9] = 0xc;
+		t33_lce_put16(s + T33_LCE_S_BLOCK_RCP + 2 * i, p[i] ? ((p[i] >> 1) + one) / p[i] : 0);
+	s[T33_LCE_S_RCP_SHIFT] = (u8)sh;
+	s[T33_LCE_S_ROWS] = (u8)rows;
+	s[T33_LCE_S_COLS] = (u8)cols;
+	s[T33_LCE_S_REM_H] = (u8)rh;
+	s[T33_LCE_S_REM_W] = (u8)rw;
+	/* the pixel count, 2^26 / (pixels / 4) (its low byte) and the shift byte 12 */
+	t33_lce_put16(s + T33_LCE_S_PIXELS, w * h);
+	t33_lce_put16(s + T33_LCE_S_PIXELS + 2, (w * h) >> 16);
+	s[T33_LCE_S_PIXEL_RCP] = (u8)(0x4000000 / ((w * h) >> 2));
+	s[T33_LCE_S_PIXEL_RCP + 1] = 0xc;
 }
 
 /* tisp_ev_intp_uint16_t / tisp_bv_intp_uint16_t: 11 u16 points over 11 LE u32 knots (bv: falling) */
@@ -107,6 +118,106 @@ static inline u16 t33_intp_u16(u32 x, const u8 *e, const u8 *t, int bv)
 {
 	return bv ? t33_bv_intp_u16(x, e, t) : t33_ev_intp_u16(x, e, t);
 }
+
+/* tisp_ev_intp_uint8_t / tisp_bv_intp_uint8_t: 11 u8 points over 11 LE u32 knots (bv: falling) */
+static inline u32 t33_intp_u8(u32 x, const u8 *e, const u8 *t, int bv)
+{
+	return bv ? t33_bv_intp_u8(x, e, t) : t33_ev_intp_u8(x, e, t);
+}
+
+/* section 15: what the init of lists 16 (LCE) and 37 (LSF) reads by name */
+#define T33_LCE_S_SOFT		0x05	/* byte: soft update state; 4 clears bit 16 of 0x25074 */
+#define T33_LCE_S_GAUSS		0xac	/* four byte triples scale, sigma, centre of the LSF weight sets */
+#define T33_LCE_S_LSF_EN	0xc8	/* byte 1, with _LSF_MODE 1: the LSF mode (no LCE list) */
+#define T33_LCE_S_CURVE_PT	0x1fc	/* nine 11-point u16 tables: the 0xc06c curve points */
+#define T33_LCE_S_LSF_MODE	0x2fb
+#define T33_LCE_S_EV_KNOT	0x2fc	/* 11 LE u32, rising */
+#define T33_LCE_S_BV_KNOT	0x328	/* 11 LE u32, falling */
+#define T33_LCE_S_BV_MODE	0x3d9	/* byte: the tables run over the BV knots */
+#define T33_LCE_TABLE_U16	0x16U	/* bytes of an 11-point u16 table */
+
+static inline int t33_lce_lsf_mode(const u8 *s)
+{
+	return s[T33_LCE_S_LSF_MODE] == 1 && s[T33_LCE_S_LSF_EN] == 1;
+}
+
+/*
+ * A register field of the two lists: the list slot takes (value & mask)
+ * << shift, the value being a byte, an LE u16 or an LE u32 of the section at
+ * off, or the 11-point u8 / u16 table at off taken at the EV (BV).
+ */
+enum { T33_LCE_F_U8, T33_LCE_F_U16, T33_LCE_F_U32, T33_LCE_F_TAB8, T33_LCE_F_TAB16 };
+
+struct t33_lce_field {
+	u8 slot, kind, shift;
+	u16 off;
+	u32 mask;
+};
+
+static inline void t33_lce_fields(const u8 *s, u32 ev, u32 bv, const struct t33_lce_field *f, unsigned int n,
+				  u32 *l)
+{
+	int isbv = s[T33_LCE_S_BV_MODE] != 0;
+	const u8 *knot = s + (isbv ? T33_LCE_S_BV_KNOT : T33_LCE_S_EV_KNOT);
+	u32 x = isbv ? bv : ev, val;
+	unsigned int i;
+
+	for (i = 0; i < n; i++) {
+		const u8 *p = s + f[i].off;
+
+		switch (f[i].kind) {
+		case T33_LCE_F_U8:
+			val = p[0];
+			break;
+		case T33_LCE_F_U16:
+			val = t32_tp_le16(p);
+			break;
+		case T33_LCE_F_U32:
+			val = t33_le32(p);
+			break;
+		case T33_LCE_F_TAB8:
+			val = t33_intp_u8(x, knot, p, isbv);
+			break;
+		default:
+			val = t33_intp_u16(x, knot, p, isbv);
+			break;
+		}
+		l[f[i].slot + 1] |= (val & f[i].mask) << f[i].shift;
+	}
+}
+
+/* list 16: slot, kind, shift, section offset, mask (tisp_lce_bin_para_update + func_lce_para_update) */
+static const struct t33_lce_field t33_lce_map[] = {
+	/* 0xc048 / 0xc04c: grid rows, columns, remainders, reciprocal shift */
+	{ 3, T33_LCE_F_U8, 16, 0x06, 0xff }, { 3, T33_LCE_F_U8, 0, 0x07, 0x7f },
+	{ 4, T33_LCE_F_U8, 8, 0x08, 0xf }, { 4, T33_LCE_F_U8, 20, 0x1c, 0xf }, { 4, T33_LCE_F_U8, 0, 0x09, 0x1f },
+	/* 0xc050 .. 0xc064: the nine block reciprocals */
+	{ 5, T33_LCE_F_U16, 0, 0x0a, 0x1fff }, { 5, T33_LCE_F_U16, 16, 0x0c, 0x1fff },
+	{ 6, T33_LCE_F_U16, 0, 0x0e, 0x1fff },
+	{ 7, T33_LCE_F_U16, 0, 0x10, 0x1fff }, { 7, T33_LCE_F_U16, 16, 0x12, 0x1fff },
+	{ 8, T33_LCE_F_U16, 0, 0x14, 0x1fff },
+	{ 9, T33_LCE_F_U16, 0, 0x16, 0x1fff }, { 9, T33_LCE_F_U16, 16, 0x18, 0x1fff },
+	{ 10, T33_LCE_F_U16, 0, 0x1a, 0x1fff },
+	/* 0xc068 .. 0xc070 */
+	{ 0xb, T33_LCE_F_U16, 0, 0x2c2, 0x3ff }, { 0xb, T33_LCE_F_U16, 16, 0x2c4, 0x3ff },
+	{ 0xc, T33_LCE_F_U16, 0, 0x2c6, 0x3ff }, { 0xc, T33_LCE_F_U16, 16, 0x2c8, 0x3ff },
+	{ 0xd, T33_LCE_F_U8, 0, 0x1f8, 1 }, { 0xd, T33_LCE_F_U8, 8, 0x1f9, 3 }, { 0xd, T33_LCE_F_U8, 16, 0x1fa, 1 },
+	/* the 0xc06c port: nine curve points at the EV */
+	{ 0x1d, T33_LCE_F_TAB16, 0, T33_LCE_S_CURVE_PT + 0 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x1d, T33_LCE_F_TAB16, 16, T33_LCE_S_CURVE_PT + 1 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x1e, T33_LCE_F_TAB16, 0, T33_LCE_S_CURVE_PT + 2 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x1e, T33_LCE_F_TAB16, 16, T33_LCE_S_CURVE_PT + 3 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x1f, T33_LCE_F_TAB16, 0, T33_LCE_S_CURVE_PT + 4 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x1f, T33_LCE_F_TAB16, 16, T33_LCE_S_CURVE_PT + 5 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x20, T33_LCE_F_TAB16, 0, T33_LCE_S_CURVE_PT + 6 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x20, T33_LCE_F_TAB16, 16, T33_LCE_S_CURVE_PT + 7 * T33_LCE_TABLE_U16, 0x1ff },
+	{ 0x21, T33_LCE_F_TAB16, 0, T33_LCE_S_CURVE_PT + 8 * T33_LCE_TABLE_U16, 0x1ff },
+	/* 0xc080, 0xc0a0 and the 0xc0d8 port (five words of the section) */
+	{ 0x11, T33_LCE_F_U8, 16, 0x2fa, 0xf }, { 0x18, T33_LCE_F_U8, 20, 0xca, 1 },
+	{ 0x23, T33_LCE_F_U32, 0, 0x2cb, 0xffffffffU }, { 0x24, T33_LCE_F_U32, 0, 0x2cf, 0xffffffffU },
+	{ 0x25, T33_LCE_F_U32, 0, 0x2d3, 0xffffffffU }, { 0x26, T33_LCE_F_U32, 0, 0x2d7, 0xffffffffU },
+	{ 0x27, T33_LCE_F_U32, 0, 0x2db, 0xffffffffU },
+};
 
 /* the default curve (tisp_lce_curve_init_default) in both halves of the curve buffer */
 static inline void t33_lce_curve_default(u8 *buf)
@@ -128,10 +239,9 @@ static inline void t33_lce_curve_default(u8 *buf)
  */
 static inline int t33_lce_init(u8 *s, u32 w, u32 h, u32 ev, u32 bv, u32 curve, u32 stat, u32 *l, u32 cap)
 {
-	u32 v[9], k, x;
-	int len, isbv;
+	int len;
 
-	if (!w || !h || (s[0x2fb] == 1 && s[0xc8] == 1))
+	if (!w || !h || t33_lce_lsf_mode(s))
 		return -1;
 	len = t33_rcfg_tmpl_init(l, cap, t33_lce_tmpl, ARRAY_SIZE(t33_lce_tmpl));
 	if (len <= 0)
@@ -147,31 +257,10 @@ static inline int t33_lce_init(u8 *s, u32 w, u32 h, u32 ev, u32 bv, u32 curve, u
 	T33_SW(l, 0xf, 0);
 	T33_SW(l, 1, 1);
 	T33_SW(l, 0x1b, 0);
-	/* curve points: EV or BV interpolation of the nine tables */
-	isbv = s[0x3d9] != 0;
-	x = isbv ? bv : ev;
-	for (k = 0; k < 9; k++)
-		v[k] = t33_intp_u16(x, s + (isbv ? 0x328 : 0x2fc), s + 0x1fc + 0x16 * k, isbv);
-	T33_SW(l, 3, (u32)s[6] << 16 | (s[7] & 0x7fU));
-	T33_SW(l, 4, (s[8] & 0xfU) << 8 | (s[0x1c] & 0xfU) << 20 | (s[9] & 0x1fU));
-	T33_SW(l, 5, (t32_tp_le16(s + 0x0c) & 0x1fffU) << 16 | (t32_tp_le16(s + 0x0a) & 0x1fffU));
-	T33_SW(l, 6, t32_tp_le16(s + 0x0e) & 0x1fffU);
-	T33_SW(l, 7, (t32_tp_le16(s + 0x12) & 0x1fffU) << 16 | (t32_tp_le16(s + 0x10) & 0x1fffU));
-	T33_SW(l, 8, t32_tp_le16(s + 0x14) & 0x1fffU);
-	T33_SW(l, 9, (t32_tp_le16(s + 0x18) & 0x1fffU) << 16 | (t32_tp_le16(s + 0x16) & 0x1fffU));
-	T33_SW(l, 10, t32_tp_le16(s + 0x1a) & 0x1fffU);
-	T33_SW(l, 0xb, (t32_tp_le16(s + 0x2c4) & 0x3ffU) << 16 | (t32_tp_le16(s + 0x2c2) & 0x3ffU));
-	T33_SW(l, 0xc, (t32_tp_le16(s + 0x2c8) & 0x3ffU) << 16 | (t32_tp_le16(s + 0x2c6) & 0x3ffU));
-	T33_SW(l, 0xd, (s[0x1f9] & 3U) << 8 | (s[0x1fa] & 1U) << 16 | (s[0x1f8] & 1U));
-	for (k = 0; k < 4; k++)
-		T33_SW(l, 0x1d + k, (v[2 * k + 1] & 0x1ffU) << 16 | (v[2 * k] & 0x1ffU));
-	T33_SW(l, 0x21, v[8] & 0x1ffU);
-	T33_SW(l, 0x11, (s[0x2fa] & 0xfU) << 16 | 3);
-	T33_SW(l, 0x12, 0);
-	T33_SW(l, 0x18, 0x1e0 | 0x10000 | (s[0xca] & 1U) << 20);
-	for (k = 0; k < 5; k++)
-		T33_SW(l, 0x23 + k, (u32)s[0x2cb + 4 * k] | (u32)s[0x2cc + 4 * k] << 8 |
-				     (u32)s[0x2cd + 4 * k] << 16 | (u32)s[0x2ce + 4 * k] << 24);
+	/* the fixed bits of 0xc080 and 0xc0a0, then every field of the section (the template values are 0) */
+	T33_SW(l, 0x11, 3);
+	T33_SW(l, 0x18, 0x1e0 | 0x10000);
+	t33_lce_fields(s, ev, bv, t33_lce_map, ARRAY_SIZE(t33_lce_map), l);
 	return len;
 }
 
