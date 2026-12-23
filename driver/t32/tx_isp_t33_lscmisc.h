@@ -12,6 +12,7 @@
 #define TX_ISP_T33_LSCMISC_H
 
 #include "tx_isp_t33_blk.h"
+#include "tx_isp_t33_lsc.h"	/* the section's field names */
 
 /* tisp_lsc_bin2user: section bytes into the info words */
 static inline void t33_lsc_bin_to_user(u32 *v)
@@ -142,19 +143,19 @@ static inline void t33_lsc_interp_by_tgain_v(u32 *v, u32 gain)
 	u32 mode;
 
 	((u32 *)(unsigned long)v[1])[5] = gain;
-	mode = t33_le32(s + 4);
-	if (mode == 0) {
-		mi[16] = t32_tp_intp_u8(gain >> 16, gain & 0xffff, s + 0x85);
-		mi[18] = 0xff;
-	} else if (mode == 1) {
-		mi[16] = s[0x90];
-		mi[18] = 0xff;
-	} else if (mode == 2) {
-		mi[16] = 0xff;
-		mi[18] = t32_tp_intp_u8(gain >> 16, gain & 0xffff, s + 0x48);
+	mode = t33_le32(s + T33_LSC_SEC_MODE);
+	if (mode == T33_LSC_MODE_CT_BY_GAIN) {
+		mi[16] = t32_tp_intp_u8(gain >> 16, gain & 0xffff, s + T33_LSC_SEC_STR_CT);
+		mi[18] = T33_LSC_STR_FULL;
+	} else if (mode == T33_LSC_MODE_CT_FIXED) {
+		mi[16] = s[T33_LSC_SEC_STR_FIXED];
+		mi[18] = T33_LSC_STR_FULL;
+	} else if (mode == T33_LSC_MODE_GAIN_BY_GAIN) {
+		mi[16] = T33_LSC_STR_FULL;
+		mi[18] = t32_tp_intp_u8(gain >> 16, gain & 0xffff, s + T33_LSC_SEC_STR_GAIN);
 	} else {
-		mi[16] = 0xff;
-		mi[18] = s[0x90];
+		mi[16] = T33_LSC_STR_FULL;
+		mi[18] = s[T33_LSC_SEC_STR_FIXED];
 	}
 }
 
