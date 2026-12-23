@@ -3,7 +3,8 @@
 #
 # A NULL subdev returns -EINVAL like the vendor: 0xd80 beqz a0 -> 0xe60 jr ra with li v0,-22 in the delay slot
 # (0xe64).  The old lift returned 0.  Source guard: the NULL test shares the -EINVAL exit and no "return 0" is left
-# before the lock.  Vendor part (T30_OEM_KO + mipsel objdump, else only the source part): the three sites.
+# before the lock.  Vendor part (T30_OEM_KO + mipsel objdump, else only the source part): the three sites; with
+# T30_CORE_O the Unicorn oracle tests/t30_vic_activate_null_1856.spec (NULL argument) must give 0 mismatches.
 # --mutate: the old "if (!sd) return 0;" form must fail.
 mut=0; [ "$1" = "--mutate" ] && mut=1
 H=$(cd "$(dirname "$0")" && pwd)
@@ -36,4 +37,11 @@ fi
 for p in '     d80:	beqz	a0,e60 <tx_isp_vic_activate_subdev+0xe0>' '     e60:	jr	ra' '     e64:	li	v0,-22'; do
 	grep -qF "$p" "$W/d" || { echo "check_t30_vic_activate_null_1856: vendor site missing: $p"; exit 1; }
 done
-echo "check_t30_vic_activate_null_1856: ok (source, mutate=$mut, 3 vendor sites)"
+if [ -r "${T30_CORE_O:-}" ] && python3 -c "import unicorn, elftools" 2>/dev/null; then
+	# Unicorn: NULL argument, stock vs our object (old lift: 20/20 mismatches, return 0 vs -22)
+	out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/t30_vic_activate_null_1856.spec" --n 20 2>&1 | tail -1)
+	echo "$out" | grep -q '^t33_binoracle: 20 cases, 0 mismatches$' || { echo "check_t30_vic_activate_null_1856: oracle: $out"; exit 1; }
+	echo "check_t30_vic_activate_null_1856: ok (source, mutate=$mut, 3 vendor sites, oracle $out)"
+	exit 0
+fi
+echo "check_t30_vic_activate_null_1856: ok (source, mutate=$mut, 3 vendor sites; oracle not run: T30_CORE_O / unicorn missing)"
