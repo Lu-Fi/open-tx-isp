@@ -8,6 +8,7 @@ t32_lcev4mx_oracle             # reference C not in next (upstream PR #15), SKIP
 t30_sdk_oracle                 # strict switch is T30_ORACLE_STRICT, not set by check-oracles (follow-up)
 t23_bl_1426_oracle             # strict switch is T23_*, needs T23_OEM_KO/T23_CORE_O, not wired into check-oracles (follow-up)
 t23_oracle_1397_oracle         # strict switch is T23_*, needs T23_OEM_KO/T23_CORE_O, not wired into check-oracles (follow-up)
+t23_sensor_ioctl_oracle        # strict switch is T23_ORACLE_STRICT, needs T23_OEM_KO/T23_KBUILD_CMD, runs from CHECK_TARGETS (#1772, #1775)
 t23_vsio_1424_oracle           # strict switch is T23_*, needs T23_OEM_KO/T23_CORE_O, not wired into check-oracles (follow-up)
 t41_bcsh_ct_1407_oracle        # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)
 t41_ev13_1432_oracle           # strict switch is T41_ORACLE_STRICT, needs T41_OEM_KO, not wired into check-oracles (follow-up)
