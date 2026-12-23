@@ -4220,3 +4220,9 @@ t30_vic_activate_null_1856_check:
 CHECK_TARGETS += t20_fw_cmd_poll_1749_check
 t20_fw_cmd_poll_1749_check:
 	sh ./check_t20_fw_cmd_poll_1749.sh
+
+# openimp #1857: T10/T20 frame time stamp is CLOCK_MONOTONIC_RAW in 3.10 and 7.x (stock getrawmonotonic 0x21d8)
+.PHONY: t20_frame_ts_raw_1857_check
+CHECK_TARGETS += t20_frame_ts_raw_1857_check
+t20_frame_ts_raw_1857_check:
+	sh ./check_t20_frame_ts_raw_1857.sh

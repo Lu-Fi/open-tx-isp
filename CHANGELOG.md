@@ -18,6 +18,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   memset tail call at 0x169c4 on the main path, and both callers overwrite `$v0` (0x16bfc, 0x1729c). Ours is now
   `void`; side effects unchanged. Guard `tests/check_t30_msc_off_void_1223.sh --mutate` (the int32_t form fails).
 
+## 2026-12-23: T10/T20 7.x: frame time stamps on CLOCK_MONOTONIC_RAW like stock (openimp #1857)
+
+- `driver/t20/sdk/source/tx-isp-frame-channel.c` `frame_channel_video_irq_notify` (shared by T10 and T20): the 7.x build stamped done buffers with `ktime_get_ns()` (CLOCK_MONOTONIC); stock tx-isp-t20.ko (0x21d8/0x21dc) and tx-isp-t10.ko (0x2098/0x209c), our 3.10 path and the T31 7.x port use the raw clock (`getrawmonotonic`). Now `ktime_get_raw_ns()`.
+- Guard: `tests/check_t20_frame_ts_raw_1857.sh` (7.x branch raw, 3.10 branch getrawmonotonic, no other clock read in the function); fails on origin/next, 4 mutants killed. Host only; device row owed (T20 .107 / T10 .31 on a 7.x image: frame time stamps vs CLOCK_MONOTONIC_RAW).
+
 ## 2026-12-23: T10/T20: firmware thread polls the API mailbox in the stock order, unconditionally (openimp #1749)
 
 - `driver/t20/sdk/source/apical-isp/tx-isp-core.c` `isp_fw_process` (shared by T10 and T20): `apical_cmd_process()` now runs directly after `apical_process()` in every loop like stock tx-isp-t20.ko 0xe6d4/0xe6dc (tx-isp-t10.ko 0xe2a4/0xe2ac), before the simple-AWB step, and no longer under `#if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API`. Those macros come only from the 3.10 SDK config header (`external/ingenic-sdk/3.10.14/isp/t{10,20}/include/apical-isp/apical_firmware_config.h:64/:191`, both 1), so 3.10 builds already polled (deployed T10 ko otx dd0952c8 references it); a build without that header (k7 SDK tree) dropped the poll silently. Idle cost unchanged: one read of 0x2048 per loop.
