@@ -2009,7 +2009,7 @@ t32_binoracle_sdnswr:
 # T32 tisp_ae_ev_list_alloc_calc (0x2c9a4: exposure / gain allocation by selector and exposure list) vs
 # t32_aev_list_alloc_calc (driver/t32/tx_isp_t32_aev.h, openimp #539)
 t32_binoracle_aevlist:
-	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-600} MUT_N=$${MUT_N:-150} ./t33_binoracle/run.sh t32-aevlist
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-600} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-aevlist
 
 # T32 tisp_dpc_write_reg_long / _short / _other (0x9eee0 / 0x9f5bc / 0x9fa44) vs t32_dpc_long / _short / _other:
 # the limit and mode words and the field tables of driver/t32/tx_isp_t32_dpc.h (openimp #539)

@@ -11,8 +11,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (exposure given), `t32_aev_alloc_exposure` (one or both gains given), `t32_aev_alloc_list` with
   `t32_aev_list_between` / `t32_aev_list_limit` / `t32_aev_list_trade` (exposure list, row interpolation, list
   mode 1 limit), on one work structure `struct t32_aev_alloc`.  No behaviour change.
-- Proof: new binary oracle `make -C tests t32_binoracle_aevlist` against the vendor module (6 target ranges x 600
-  states, 0 mismatches, 10 mutants detected; 271 of 288 branch directions of the vendor function, the rest is
+- Proof: new binary oracle `make -C tests t32_binoracle_aevlist` against the vendor module (7 target ranges x 600
+  states, 0 mismatches, 10 of 10 mutants detected; 267 of 288 branch directions of the vendor function, 272 with
+  N=2000, the rest is
   listed in the block's conf).  The old lift passed the same oracle (no lift bug).  The zero-divisor cases of
   `fix_point_div_32` are left out: the vendor divides by 0 there (undefined on the SoC).
 
