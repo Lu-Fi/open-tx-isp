@@ -4,6 +4,24 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T33 de-lift: one DPC register writer, named gamma / CCM / AWB / append offsets (openimp #539)
+
+- `t33_dpc_store` (`driver/t32/tx_isp_t33_dpc.h`, host list model only) was a second copy of the 37 slot stores of the kernel
+  `tisp_dpc_init`. Both now run `t33_dpc_regs` (new `driver/t32/tx_isp_t33_dpcreg.h`, split out of `tx_isp_t33_i9G.h`, all block
+  words named). No behaviour change: 2000 random block states give the same list as the old store (6 harness mutants differ),
+  `tx_isp_t33_dpcpar_test` / `_rcfg_test` / `_bst_test` PASS, kernel objects identical (pinned compare), `t33_binoracle` i9G PASS
+  (13 mutants die).
+- `t33_dpc_para_v`, `t33_ctr_para_v`, `t33_cac_para_v` (`tx_isp_t33_dpcpar.h`): the copy table and the last raw words named
+  (`T33_DPC_W_*_COPY`); objects identical, `t33_binoracle` dpcpar and i9H PASS.
+- Names only, objects identical (pinned compare of the T33 and T32 units): `t33_gamma_strength`, `t33_gamma_curve`,
+  `t33_gamma_interp`, `t33_gv_transform`, `t33_gv_api_set` (section 13 strength table, API mode bytes, curve record EV bounds),
+  `tisp_ccm_interp_by_ct` (API mode bytes and block words), `t33_awb_init` (window / zone halfwords, the 19 gain tables),
+  `t33_bin_append_parse`, `t33_append_lsc` (record header fields). Mutation lines of the gammaev, gammav, append, dpcpar and i9G
+  oracle blocks follow the new text; all five blocks PASS.
+- `t33_lcepf_bin_para` (`tx_isp_t33_lcepf.h`, `tisp_lce_bin_para_update`): 28 copy runs in the table `t33_lcepf_bin_runs` and one
+  loop instead of 15 loops on raw indexes. Oracle-proven, not bit-exact: `t33_binoracle` lceev PASS (6 new mutants die),
+  `t33_lcepf_host.sh` PASS.
+
 ## 2026-12-23: T33: dn_vis observer reads the invalidated AWB statistics bank (openimp #1862)
 
 - `awbc_work_fn` (`driver/t33/tx_isp_t33_awbc.c`): `awbc_stat_cached` invalidated the cached alias of bank `0x1608c & 3`, the `dn_vis`

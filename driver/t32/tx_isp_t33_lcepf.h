@@ -158,54 +158,41 @@ static inline u32 t33_lcepf_st16(const u8 *p)
 }
 #endif
 
+/*
+ * tisp_lce_bin_para_update as runs: n section values of `bits` bits from
+ * section byte off into the parameter words word .. word + n - 1.
+ */
+struct t33_lcepf_run {
+	u16 word, off;
+	u8 n, bits;
+};
+
+static const struct t33_lcepf_run t33_lcepf_bin_runs[] = {
+	{ 0x000, 0x004, 6, 8 },   { 0x006, 0x00a, 9, 16 },  { 0x00f, 0x01c, 3, 8 },
+	{ 0x019, 0x06c, 32, 8 },  { 0x039, 0x08c, 32, 8 },  { 0x059, 0x0ac, 12, 8 },
+	{ 0x066, 0x0c3, 8, 8 },   { 0x06e, 0x0cb, 1, 8 },   { 0x070, 0x0d7, 3, 8 },
+	{ 0x078, 0x111, 6, 8 },   { 0x07e, 0x117, 32, 8 },  { 0x09e, 0x137, 32, 8 },
+	{ 0x0be, 0x157, 1, 8 },   { 0x0c0, 0x163, 3, 8 },   { 0x0c8, 0x19d, 6, 8 },
+	{ 0x0ce, 0x1a3, 32, 8 },  { 0x0ee, 0x1c3, 32, 8 },  { 0x10e, 0x1e4, 10, 16 },
+	{ 0x118, 0x1f8, 3, 8 },   { 0x124, 0x2c2, 4, 16 },  { 0x128, 0x2ca, 1, 8 },
+	{ 0x129, 0x2cb, 21, 8 },  { 0x13e, 0x2e0, 1, 8 },   { 0x13f, 0x2e4, 1, 32 },
+	{ 0x140, 0x2e8, 1, 8 },   { 0x141, 0x2e9, 1, 8 },   { 0x142, 0x2ea, 8, 16 },
+	{ 0x14a, 0x2fa, 1, 8 },
+};
+
 /* tisp_lce_bin_para_update: section bytes into the parameter words */
 static inline void t33_lcepf_bin_para(struct t33_lce_pf *c, const u8 *s)
 {
-	u32 *p = c->p, i;
+	u32 *p = c->p, k, i;
 
-	for (i = 0; i < 6; i++)
-		p[i] = s[4 + i];
-	for (i = 0; i < 9; i++)
-		p[6 + i] = t32_tp_le16(s + 10 + 2 * i);
-	for (i = 0; i < 3; i++)
-		p[0xf + i] = s[0x1c + i];
-	for (i = 0; i < 32; i++) {
-		p[0x19 + i] = s[0x6c + i];
-		p[0x39 + i] = s[0x8c + i];
-		p[0x7e + i] = s[0x117 + i];
-		p[0x9e + i] = s[0x137 + i];
-		p[0xce + i] = s[0x1a3 + i];
-		p[0xee + i] = s[0x1c3 + i];
+	for (k = 0; k < ARRAY_SIZE(t33_lcepf_bin_runs); k++) {
+		const struct t33_lcepf_run *r = &t33_lcepf_bin_runs[k];
+		const u8 *src = s + r->off;
+
+		for (i = 0; i < r->n; i++)
+			p[r->word + i] = r->bits == 8 ? src[i] :
+					 r->bits == 16 ? t32_tp_le16(src + 2 * i) : t33_lcepf_le32(src + 4 * i);
 	}
-	for (i = 0; i < 12; i++)
-		p[0x59 + i] = s[0xac + i];
-	for (i = 0; i < 8; i++)
-		p[0x66 + i] = s[0xc3 + i];
-	p[0x6e] = s[0xcb];
-	for (i = 0; i < 3; i++) {
-		p[0x70 + i] = s[0xd7 + i];
-		p[0xc0 + i] = s[0x163 + i];
-		p[0x118 + i] = s[0x1f8 + i];
-	}
-	for (i = 0; i < 6; i++) {
-		p[0x78 + i] = s[0x111 + i];
-		p[200 + i] = s[0x19d + i];
-	}
-	p[0xbe] = s[0x157];
-	for (i = 0; i < 10; i++)
-		p[0x10e + i] = t32_tp_le16(s + 0x1e4 + 2 * i);
-	for (i = 0; i < 4; i++)
-		p[0x124 + i] = t32_tp_le16(s + 0x2c2 + 2 * i);
-	p[0x128] = s[0x2ca];
-	for (i = 0; i < 21; i++)
-		p[0x129 + i] = s[0x2cb + i];
-	p[0x13e] = s[0x2e0];
-	p[0x13f] = t33_lcepf_le32(s + 0x2e4);
-	p[0x140] = s[0x2e8];
-	p[0x141] = s[0x2e9];
-	for (i = 0; i < 8; i++)
-		p[0x142 + i] = t32_tp_le16(s + 0x2ea + 2 * i);
-	p[0x14a] = s[0x2fa];
 }
 
 /*
