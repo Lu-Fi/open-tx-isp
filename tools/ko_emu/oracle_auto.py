@@ -15,6 +15,8 @@ An ours-only helper (UNGEN NOVENDOR) that runs inside the spec of a vendor-equal
 import argparse, concurrent.futures as cf, csv, glob, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# openimp #1842: gcc quotes the name as ‘x’ under a UTF-8 locale and as 'x' under C; accept both
+UNDECL_RE = re.compile("['‘](\\w+)['’] undeclared")
 
 
 def build_timeout(base=900, cap=3600):
@@ -80,7 +82,7 @@ def keep_tree(a, fns):
         env = dict(os.environ, FILE=a.unit, WT=kt, WORK=a.work + '/keepchk', MKBASE='1', CPUS=a.cpus, ORACLE_CFLAGS='')
         rc, out = sh(['bash', a.check_soc, a.soc], env, timeout=build_timeout())
         err = out + ''.join(open(e, errors='replace').read() for e in glob.glob(a.work + '/keepchk/*/*.err'))
-        bad = set(re.findall(r"'(\w+)' undeclared", err)) & set(fns)
+        bad = set(UNDECL_RE.findall(err)) & set(fns)
         if not bad:
             break
         fns = [f for f in fns if f not in bad]

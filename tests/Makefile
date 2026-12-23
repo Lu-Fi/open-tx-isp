@@ -4191,3 +4191,9 @@ t40_core_isr_1724_check:
 CHECK_TARGETS += t40_small_1222_check
 t40_small_1222_check:
 	sh ./check_t40_small_1222.sh --mutate
+
+# openimp #1842: oracle_auto --headers drops undeclared names in both gcc quote styles (UTF-8 locale; T40 unit build)
+.PHONY: oracle_auto_undecl_1842_check
+CHECK_TARGETS += oracle_auto_undecl_1842_check
+oracle_auto_undecl_1842_check:
+	sh ./check_oracle_auto_undecl_1842.sh

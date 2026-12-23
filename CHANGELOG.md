@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: tests: oracle_auto --headers builds the T40 unit under a UTF-8 locale (openimp #1842)
+
+- `tools/ko_emu/oracle_auto.py` `keep_tree()` drops names the unit does not declare from its keep table by reading gcc's "undeclared" errors. Under a UTF-8 locale gcc prints `‘name’`, the ASCII-quote pattern matched nothing, so the T40 unit (function-like macros `VAWB_LD` / `VAWB_ST` of `tx_isp_t40_vawb.h` listed as functions) never built and the nightly auto oracle wrote no T40 result rows (log of 2026-12-22 22:08). The pattern (`UNDECL_RE`) now accepts both quote styles. Guard: `tests/check_oracle_auto_undecl_1842.sh` (both styles, the old pattern as mutant). Host tooling only, no driver change.
+
 ## 2026-12-23: T40 de-lift: dead tail of tiziano_adr_wal_para_refresh removed (openimp #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
