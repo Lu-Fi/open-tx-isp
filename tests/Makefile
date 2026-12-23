@@ -4240,3 +4240,10 @@ ORACLES += t4x_delift_539d_oracle
 .PHONY: t4x_delift_539d_oracle
 t4x_delift_539d_oracle:
 	sh ./t4x_delift_539d_oracle.sh
+
+# openimp #1860: T41 fix_point_div_32 with a zero divisor follows the XBurst2 divu (hi = x, lo = 0); host + vendor oracle
+CHECK_TARGETS += t41_fix_div32_1860_check
+ORACLES += t41_fix_div32_1860_check
+.PHONY: t41_fix_div32_1860_check
+t41_fix_div32_1860_check:
+	sh ./check_t41_fix_div32_1860.sh --mutate
