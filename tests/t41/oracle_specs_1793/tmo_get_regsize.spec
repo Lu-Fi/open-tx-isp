@@ -1,0 +1,1 @@
+tisp_tmo_pm_get_regsize tisp_tmo_pm_get_regsize v0 u32 buf:4

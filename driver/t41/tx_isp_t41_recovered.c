@@ -5860,6 +5860,10 @@ static void regtrace_patch_relocated_data(void)
             offsetof(struct file_operations, unlocked_ioctl),
             sizeof(struct file_operations),
             offsetof(struct file, private_data), sizeof(struct file));
+    /* openimp #1793: tx_isp_pm_ops is the stock struct dev_pm_ops (.data 0x17fc, 92 bytes): .suspend +0x8, .resume +0xc */
+    BUILD_BUG_ON(sizeof(struct dev_pm_ops) > sizeof(tx_isp_pm_ops));
+    BUILD_BUG_ON(offsetof(struct dev_pm_ops, suspend) != 0x8);
+    BUILD_BUG_ON(offsetof(struct dev_pm_ops, resume) != 0xc);
     *(const void **)((char *)tx_isp_pm_ops + 0x8) = (const void *)&tx_isp_suspend;
     *(const void **)((char *)tx_isp_pm_ops + 0xc) = (const void *)&tx_isp_resume;
     *(const void **)((char *)link_ldc + 0x0) = (const void *)"isp-m0";
@@ -5930,6 +5934,8 @@ static struct platform_driver regtrace_recovered_platform_driver = {
     .driver = {
         .name = "tx-isp",
         .owner = THIS_MODULE,
+        /* stock tx_isp_driver+0x4c (.data 0x17ec) = &tx_isp_pm_ops (openimp #1793: was missing, PM never ran) */
+        .pm = (const struct dev_pm_ops *)(const void *)tx_isp_pm_ops,
     },
 };
 
@@ -32039,30 +32045,11 @@ int32_t tisp_gib_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
     return 0;
 }
 
-/* OEM: tisp_gib_pm_suspend */
+/* OEM tisp_gib_pm_suspend: {reg, value} for 0x8000..0x803c (16; openimp #1793: the lift skipped the first slot
+ * and read reg + 4) */
 int32_t tisp_gib_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uint32_t *reg = (uint32_t *)0x8000;
-    uint32_t *const end = (uint32_t *)0x8040;
-    uint32_t *entry;
-
-    /*
-     * Save the 16 words of the GIB register block.  The OEM loop stores
-     * the register address in the next slot of the suspend buffer, then
-     * advances the cursor once more and overwrites that slot with the
-     * value read from the following register.  Keep this layout and the
-     * 4-byte register stride for bit-exact output.
-     */
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != end);
-
+    t41_pm_dump_regs(save_ptr, 0x8000, 0x8040);
     return 0;
 }
 
@@ -32704,30 +32691,11 @@ int32_t tisp_blc_pm_resume(void)
     return 0;
 }
 
-/* OEM: tisp_blc_pm_suspend */
+/* OEM tisp_blc_pm_suspend: {reg, value} for 0x2004..0x2038 (14; openimp #1793: the lift skipped the first slot
+ * and read reg + 4) */
 int32_t tisp_blc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uint32_t *reg = (uint32_t *)0x2004;
-    uint32_t *const end = (uint32_t *)0x203C;
-    uint32_t *entry;
-
-    /*
-     * Save the 14 words of the BLC register block.  The OEM loop stores
-     * the register address in the next slot of the suspend buffer, then
-     * advances the cursor once more and overwrites that slot with the
-     * value read from the following register.  Keep this layout and the
-     * 4-byte register stride for bit-exact output.
-     */
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != end);
-
+    t41_pm_dump_regs(save_ptr, 0x2004, 0x203c);
     return 0;
 }
 
@@ -33168,54 +33136,27 @@ int32_t tisp_blc_api_get(uint32_t a0, uintptr_t a1)
 
 
 
-/* First word of the module context handed to the WDR PM callbacks: the OEM
- * size/suspend/resume paths skip their work while it is zero. */
-struct t41_wdr_pm_state {
-    void *wdr;
-};
-
-/* OEM tisp_wdr_pm_get_regsize: add the 72 WDR registers saved by
- * tisp_wdr_pm_suspend() to the suspend-buffer size counter. */
-int32_t tisp_wdr_pm_get_regsize(uint32_t module, uint32_t *regsize)
+/* openimp #1793: the WDR PM hooks key on global_wdr_en[channel] (stock 0x36ec0 / 0x3ba70; the lift read the
+ * channel number as a pointer, i.e. address 0 on suspend) */
+static inline uint32_t t41_wdr_pm_on(uint32_t channel)
 {
-    struct t41_wdr_pm_state *state =
-        (struct t41_wdr_pm_state *)(uintptr_t)module;
+    return ((const uint32_t *)(const void *)global_wdr_en_storage)[channel];
+}
 
-    if (state->wdr)
-        *regsize += 72 * sizeof(*regsize);
-
+/* OEM tisp_wdr_pm_get_regsize: + 288 registers while WDR is on */
+int32_t tisp_wdr_pm_get_regsize(uint32_t channel, uint32_t *regsize)
+{
+    if (t41_wdr_pm_on(channel))
+        *regsize += 288;
     return 0;
 }
 
-/* OEM: tisp_wdr_pm_suspend */
-int32_t tisp_wdr_pm_suspend(uint32_t module, uintptr_t save_ptr)
+/* OEM tisp_wdr_pm_suspend: {reg, value} for 0x6000..0x647c while WDR is on (the lift also skipped the first
+ * slot and read reg + 4) */
+int32_t tisp_wdr_pm_suspend(uint32_t channel, uintptr_t save_ptr)
 {
-    struct t41_wdr_pm_state *state =
-        (struct t41_wdr_pm_state *)(uintptr_t)module;
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uint32_t *reg = (uint32_t *)0x6000;
-    uint32_t *const end = (uint32_t *)0x6480;
-    uint32_t *entry;
-
-    if (!state->wdr)
-        return 0;
-
-    /*
-     * Save the WDR register block.  The OEM loop stores the register
-     * address in the next slot of the suspend buffer, then advances the
-     * cursor once more and overwrites that slot with the value read from
-     * the following register.  Keep this layout and the 4-byte register
-     * stride for bit-exact output.
-     */
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != end);
-
+    if (t41_wdr_pm_on(channel))
+        t41_pm_dump_regs(save_ptr, 0x6000, 0x6480);
     return 0;
 }
 
@@ -33580,12 +33521,9 @@ int64_t tisp_wdr_softout_reg_refresh(uint32_t chan_id)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003ba30 origin=fragment_seed original=tisp_wdr_pm_resume */
 /* OEM tisp_wdr_pm_resume: reload the software-output WDR registers when the
  * module has an active WDR block. */
-int32_t tisp_wdr_pm_resume(uint32_t module)
+int32_t tisp_wdr_pm_resume(uint32_t channel)
 {
-    struct t41_wdr_pm_state *state =
-        (struct t41_wdr_pm_state *)(uintptr_t)module;
-
-    if (state->wdr)
+    if (t41_wdr_pm_on(channel))
         tisp_wdr_softout_reg_refresh(0);
 
     return 0;
@@ -34198,43 +34136,10 @@ int32_t tisp_dpc_pm_resume(void)
  */
 int32_t tisp_dpc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uint32_t *block0_end = (uint32_t *)0x709C;
-    uint32_t *block1_end = (uint32_t *)0x7240;
-    uint32_t *block2_end = (uint32_t *)0x1D30C;
-    uint32_t *reg;
-    uint32_t *entry;
-
-    reg = (uint32_t *)0x7000;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != block0_end);
-
-    reg = (uint32_t *)0x71A0;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != block1_end);
-
-    reg = (uint32_t *)0x1D09C;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != block2_end);
-
+    /* openimp #1793: {reg, value} pairs like stock (the lift skipped the first slot and read reg + 4) */
+    t41_pm_dump_regs(save_ptr, 0x7000, 0x709c);
+    t41_pm_dump_regs(save_ptr, 0x71a0, 0x7240);
+    t41_pm_dump_regs(save_ptr, 0x1d09c, 0x1d30c);
     return 0;
 }
 
@@ -34561,41 +34466,13 @@ int32_t tisp_dmsc_pm_resume(void)
  * 4-byte stride, 103 words from 0xa000 and 85 words from 0xa1a0.  Together
  * they are the 188 registers reported by tisp_dmsc_pm_get_regsize().
  */
-#define T41_DMSC_PM_FIRST_REG   ((uint32_t *)0xa000)
-#define T41_DMSC_PM_MID_REG     ((uint32_t *)0xa19c)
-#define T41_DMSC_PM_SECOND_REG  ((uint32_t *)0xa1a0)
-#define T41_DMSC_PM_END_REG     ((uint32_t *)0xa2f4)
-
-/*
- * Save one register range into the suspend buffer.  *cursor walks the buffer
- * that tisp_suspend_all() allocated; each saved word is a {register, value}
- * pair.  The OEM loop advances the cursor before writing the register
- * address, then advances it again to the slot that receives the value; keep
- * that order (and the 4-byte register stride) for bit-exact output.
- */
-static void t41_dmsc_pm_save_range(uint32_t **cursor, uint32_t *reg,
-                                   uint32_t *const end)
-{
-    uint32_t *entry;
-
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != end);
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003f050 origin=fragment_seed original=tisp_dmsc_pm_suspend */
+/* openimp #1793: {reg, value} pairs like stock (the lifted save loop skipped the first slot and read reg + 4) */
 int32_t tisp_dmsc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-
-    t41_dmsc_pm_save_range(cursor, T41_DMSC_PM_FIRST_REG, T41_DMSC_PM_MID_REG);
-    t41_dmsc_pm_save_range(cursor, T41_DMSC_PM_SECOND_REG, T41_DMSC_PM_END_REG);
-
+    t41_pm_dump_regs(save_ptr, 0xa000, 0xa19c);
+    t41_pm_dump_regs(save_ptr, 0xa1a0, 0xa2f4);
     return 0;
 }
 
@@ -39817,107 +39694,24 @@ int32_t tisp_msca_pm_resume(void)
     return 0;
 }
 
-/* OEM: tisp_msca_pm_suspend */
+/*
+ * OEM tisp_msca_pm_suspend (stock 0x5f474): log line, then {reg, value} for 8 MSCA ranges, 1149 registers.  Stock
+ * counts 1148 in tisp_msca_pm_get_regsize; tisp_ysp_pm_suspend saves one fewer than it counts, so the
+ * tisp_suspend_all total matches.  openimp #1793: the lift skipped the first slot of each pair, read reg + 4 and
+ * advanced the cursor by 5 words in the first range (267 words past the buffer = the size mismatch print).
+ */
 int32_t tisp_msca_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    /* The cast through an integer keeps the register-indirect call (jalr) of the reference build. */
-    uintptr_t (*read_reg)(uintptr_t) = (uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read;
-    uint32_t **cursor = (uint32_t **)cursor_addr;
-    uint32_t *slot;
-    uintptr_t addr;
-    uintptr_t end;
-
     ({ __asm__ volatile("" : : "r"((uintptr_t)(&LC3)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_pf_42, t41_pf_164, 1778); });
 
-    addr = 0xf0000 + 8;
-    end = 0xf0000 + 364;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 4;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    addr = 0xf0000 + 368;
-    end = 0xf0000 + 388;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    addr = 0xf0000 + 392;
-    end = 0xf0000 + 620;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    addr = 0xf0000 + 624;
-    end = 0xf0000 + 644;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    addr = 0xf0000 + 648;
-    end = 0xf0000 + 876;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    addr = 0xf0000 + 880;
-    end = 0xf0000 + 900;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    addr = 0xf0000 + 904;
-    end = 0xf0000 + 4368;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
-    /* addr equals the previous end address here (0xf1110) */
-    end = addr + 28660;
-    addr = addr + 28400;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = addr;
-        slot = *cursor;
-        addr += 4;
-        *cursor = slot + 1;
-        *slot = read_reg(addr);
-    } while (addr != end);
-
+    t41_pm_dump_regs(cursor_addr, 0xf0008, 0xf016c);
+    t41_pm_dump_regs(cursor_addr, 0xf0170, 0xf0184);
+    t41_pm_dump_regs(cursor_addr, 0xf0188, 0xf026c);
+    t41_pm_dump_regs(cursor_addr, 0xf0270, 0xf0284);
+    t41_pm_dump_regs(cursor_addr, 0xf0288, 0xf036c);
+    t41_pm_dump_regs(cursor_addr, 0xf0370, 0xf0384);
+    t41_pm_dump_regs(cursor_addr, 0xf0388, 0xf1110);
+    t41_pm_dump_regs(cursor_addr, 0xf8000, 0xf8104);
     return 0;
 }
 
@@ -42441,30 +42235,11 @@ int32_t tisp_tstp_pm_resume(void)
     return 0;
 }
 
-/* OEM: tisp_tstp_pm_suspend */
+/* OEM tisp_tstp_pm_suspend: {reg, value} for 0x60000..0x600a8 (43; openimp #1793: the lift skipped the first
+ * slot and read reg + 4) */
 int32_t tisp_tstp_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uint32_t *reg = (uint32_t *)0x60000;
-    uint32_t *const end = (uint32_t *)((uintptr_t)reg + 172);
-    uint32_t *entry;
-
-    /*
-     * Walk the TSTP register block and copy each register value into the
-     * suspend buffer.  The OEM loop writes the register address into the
-     * reserved slot, then advances the cursor once more and overwrites
-     * that slot with the value read back.  The register stride is one
-     * uint32_t element, so this loop terminates at the end marker.
-     */
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != end);
-
+    t41_pm_dump_regs(save_ptr, 0x60000, 0x600ac);
     return 0;
 }
 
@@ -43676,30 +43451,11 @@ int32_t tisp_csc_pm_resume(void)
     return 0;
 }
 
-/* OEM: tisp_csc_pm_suspend */
+/* OEM tisp_csc_pm_suspend: {reg, value} for 0xd010..0xd034 (10; openimp #1793: the lift skipped the first slot
+ * and read reg + 4) */
 int32_t tisp_csc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uint32_t *reg = (uint32_t *)0xD010;
-    uint32_t *const end = (uint32_t *)0xD038;
-    uint32_t *entry;
-
-    /*
-     * Save the 10 words of the CSC register block.  The OEM loop stores
-     * the register address in the next slot of the suspend buffer, then
-     * advances the cursor once more and overwrites that slot with the
-     * value read from the following register.  Keep this layout and the
-     * 4-byte register stride for bit-exact output.
-     */
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)(uintptr_t)reg;
-        entry = *cursor;
-        ++reg;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)(uintptr_t)reg);
-    } while (reg != end);
-
+    t41_pm_dump_regs(save_ptr, 0xd010, 0xd038);
     return 0;
 }
 
@@ -43938,40 +43694,10 @@ int32_t tisp_tmo_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 /* OEM tisp_tmo_pm_suspend (ko 0x67714) */
 int32_t tisp_tmo_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
-    uintptr_t reg = 0x1e000;
-    uintptr_t end = 0x1e030;
-    uint32_t *entry;
-
-    (void)unused_channel;
-
-    /*
-     * Save the TMO register block: 12 registers in the first bank, then
-     * 57 more starting two words later.  The OEM loop writes the register
-     * address into the next suspend-buffer slot, advances the cursor
-     * again, and overwrites that slot with the value read from the
-     * following register; keep that layout and stride for bit-exactness.
-     */
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)reg;
-        entry = *cursor;
-        reg += 4;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)reg);
-    } while (reg != end);
-
-    end = reg + 59 * 4;
-    reg += 2 * 4;
-    do {
-        *cursor = *cursor + 1;
-        **cursor = (uint32_t)reg;
-        entry = *cursor;
-        reg += 4;
-        *cursor = entry + 1;
-        *entry = system_reg_read((int32_t)reg);
-    } while (reg != end);
-
+    /* {reg, value} for 0x1e000..0x1e02c (12) and 0x1e038..0x1e118 (57); openimp #1793: the lift skipped the
+     * first slot of each pair and read reg + 4 */
+    t41_pm_dump_regs(save_ptr, 0x1e000, 0x1e030);
+    t41_pm_dump_regs(save_ptr, 0x1e038, 0x1e11c);
     return 0;
 }
 

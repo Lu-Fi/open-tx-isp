@@ -18,6 +18,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   memset tail call at 0x169c4 on the main path, and both callers overwrite `$v0` (0x16bfc, 0x1729c). Ours is now
   `void`; side effects unchanged. Guard `tests/check_t30_msc_off_void_1223.sh --mutate` (the int32_t form fails).
 
+## 2026-12-23: T41 tx-isp driver gets its stock dev_pm_ops; PM suspend lists like stock (openimp #1793, #1568)
+- The tx-isp platform driver had no `.driver.pm`: stock tx-isp-t41.ko (10534b89) `tx_isp_driver`+0x4c (.data 0x17ec)
+  points at `tx_isp_pm_ops` (.data 0x17fc; +0x8 `tx_isp_suspend` 0x13230, +0xc `tx_isp_resume` 0x13168), ours left it
+  NULL, so `tisp_suspend_all` / `tisp_resume_all` and the #1568 tpm_cb hooks never ran. Now linked like stock (layout
+  pinned with BUILD_BUG_ON).
+- With the link, `tisp_suspend_all` printed a size mismatch (25716 / 24648) on every suspend and 12 register banks were
+  short or missing after resume. Causes, all in lifted suspend hooks: blc, gib, csc, tstp, tmo, dpc, dmsc, msca and
+  wdr skipped the first slot of each {reg, value} pair and read reg + 4 (the list held value-of-next-register at the
+  address slot, so `tisp_resume_all` wrote values to the wrong registers); msca also advanced 5 words per pair in its
+  first range (267 words past the vmalloc buffer = the mismatch, and the core 0x0 / 0x1000 pairs at the list end were
+  never restored); the WDR hooks read the channel number as a pointer instead of `global_wdr_en[channel]`
+  (stock 0x36ec0 / 0x3ba70). All now use the stock ranges through `t41_pm_dump_regs` (stock loops: blc 0x2004..,
+  gib 0x8000.., csc 0xd010.., tstp 0x60000.., tmo 0x1e000/0x1e038.., dpc 0x7000/0x71a0/0x1d09c.., dmsc 0xa000/0xa1a0..,
+  msca 8 ranges 0xf0008..0xf8104 = 1149 registers, wdr 0x6000..0x647c).
+- Kept: AF registers its hooks only when AF runs (t41_af=0 default keeps the block off; stock registers them always);
+  AWB/LSC suspend through the native runtimes (same register lists as stock).
+- Proof: `t41_pm_ops_1793_check` (source pins of the link and every stock range, 7 source mutants caught; 42 binary
+  oracles of the get_regsize / suspend / resume hooks of 14 blocks vs stock, 0 mismatches); QEMU suspend/resume run see
+  openimp #1793.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
