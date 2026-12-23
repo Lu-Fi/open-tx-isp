@@ -87,7 +87,7 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 point at parameter blocks
                                 q:OFF:N[:z][:bB=V1,V2..][:@O2=N2]..  (several allowed): like p:, z = zero bytes instead
                                 of random (large list pages); bB=..: byte B of the block one of the values (flags);
-                                @O2=N2[/B=V1,V2..]: the LE u32 at byte O2 of the block points to N2 random bytes (nested, compared; /B=..: byte B of the nested block one of the values; /pOFF=R1,R2..: the LE u32 at byte OFF of the nested block points R bytes into that block, one of the values: self pointers such as blc_para's channel pointers);
+                                @O2=N2[/B=V1,V2..]: the LE u32 at byte O2 of the block points to N2 random bytes (nested, compared; /B=..: byte B of the nested block one of the values; /pOFF=R1,R2..: the LE u32 at byte OFF of the nested block points R bytes into that block, one of the values: self pointers such as blc_para's channel pointers; /xOFF=HEX1,HEX2..: the bytes of the nested block from OFF on are one of the hex rows, fields that only make sense together such as a mode and its matrix);
                                 @O2=N2f: the same from one randbytes call (fast, for large blocks such as a register window)
 Exit 0 = all cases equal, 1 = mismatch (first 5 printed), 2 = setup error.
 Nothing of the vendor module is stored here; point it at your own copy.
@@ -860,6 +860,8 @@ def main():
                                         bb, vv = y.split('=')
                                         if bb.startswith('p'):      # pOFF=R1,..: the LE u32 at OFF = the block's address + R
                                             selfp.append((int(bb[1:], 0), rnd.choice([int(v, 0) for v in vv.split(',')])))
+                                        elif bb.startswith('x'):    # xOFF=HEX1,HEX2..: the bytes from OFF on = one of the hex rows
+                                            row = bytes.fromhex(rnd.choice(vv.split(','))); d2[int(bb[1:], 0):int(bb[1:], 0) + len(row)] = row
                                         else:
                                             d2[int(bb, 0)] = rnd.choice([int(v, 0) for v in vv.split(',')]) & 0xff
                                     d2 = bytes(d2)
