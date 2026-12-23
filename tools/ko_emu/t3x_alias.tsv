@@ -2422,6 +2422,8 @@ t32	t33_ccm_ct	NOVENDOR	no vendor function of this name (our glue / infrastructu
 t32	t33_ccm_ct_seg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_ct_update	NOVENDOR	ambiguous: 2 of ours map to tisp_ccm_ct_update (rule tisp); t32_ccm_ct_update maps by the stronger rule tisp	-
 t32	t33_ccm_ev	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ccm_ev_frac	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ccm_ev_knot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_ev_upd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_ev_update	NOVENDOR	ambiguous: 2 of ours map to tisp_ccm_ev_update (rule tisp); t32_ccm_ev_update maps by the stronger rule tisp	-
 t32	t33_ccm_ev_update_glue	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2436,6 +2438,7 @@ t32	t33_ccm_mix	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	t33_ccm_new_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_no_interp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ccm_reset	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_single_ks	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_store	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_switch_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2749,9 +2752,11 @@ t32	t33_itp_ks	NOVENDOR	no vendor function of this name (our glue / infrastructu
 t32	t33_lcache_inval	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lce_curve_default	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lce_curve_default_cb	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_lce_fields	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lce_gauss_lpf	tisp_lce_gauss_lpf	tisp	-
 t32	t33_lce_gauss_wgt	NOVENDOR	ambiguous: 2 of ours map to tisp_lce_gauss_wgt (rule tisp); t32_lce_gauss_wgt maps by the stronger rule tisp	-
 t32	t33_lce_init	NOVENDOR	ambiguous: 3 of ours map to tisp_lce_init (rule tisp); t32_lce_init maps by the stronger rule tisp	-
+t32	t33_lce_lsf_mode	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lce_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lce_size	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lce_top_change_state	NOVENDOR	ambiguous: 4 of ours map to tisp_lce_top_change_state (rule tisp); t32_lce_top_change_state maps by the stronger rule tisp	-
@@ -5588,6 +5593,8 @@ t33	t33_ccm_ct	NOVENDOR	ambiguous: our tisp_ccm_interp_by_ct is defined under th
 t33	t33_ccm_ct_seg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ccm_ct_update	tisp_ccm_ct_update	tisp	sig: ours 1, vendor 3..4
 t33	t33_ccm_ev	NOVENDOR	ambiguous: our tisp_ccm_interp_by_ev is defined under the vendor name too (rule named)	-
+t33	t33_ccm_ev_frac	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ccm_ev_knot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ccm_ev_upd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ccm_ev_update	tisp_ccm_ev_update	tisp	-
 t33	t33_ccm_ev_update_glue	NOVENDOR	ambiguous: 3 of ours map to tisp_ccm_ev_update (rule named); t33_ccm_ev_update maps by the stronger rule tisp	-
@@ -5602,6 +5609,7 @@ t33	t33_ccm_mix	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t33	t33_ccm_new_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ccm_no_interp	NOVENDOR	ambiguous: our tisp_ccm_no_interp is defined under the vendor name too (rule tisp)	-
 t33	t33_ccm_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ccm_reset	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ccm_single_ks	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ccm_store	NOVENDOR	ambiguous: our tisp_ccm_write_reg is defined under the vendor name too (rule named)	-
 t33	t33_ccm_switch_para	tisp_ccm_switch_para	tisp	-
@@ -5935,9 +5943,11 @@ t33	t33_itp_ks	NOVENDOR	no vendor function of this name (our glue / infrastructu
 t33	t33_lcache_inval	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lce_curve_default	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lce_curve_default_cb	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_lce_fields	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lce_gauss_lpf	tisp_lce_gauss_lpf	tisp	-
 t33	t33_lce_gauss_wgt	tisp_lce_gauss_wgt	tisp	sig: ours 4, vendor 2
 t33	t33_lce_init	tisp_lce_init	tisp	-
+t33	t33_lce_lsf_mode	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lce_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lce_size	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lce_top_change_state	tisp_lce_top_change_state	tisp	-
