@@ -18,6 +18,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   memset tail call at 0x169c4 on the main path, and both callers overwrite `$v0` (0x16bfc, 0x1729c). Ours is now
   `void`; side effects unchanged. Guard `tests/check_t30_msc_off_void_1223.sh --mutate` (the int32_t form fails).
 
+## 2026-12-23: tests: T41 tisp_suspend_all oracle runs in the merge gate (openimp #1815, #1654)
+- `t41_suspend_all_1213_check` only looked for an in-tree `tx_isp_t41_recovered.o`; the merge gate has none, so its
+  binary oracle printed "oracle SKIP" and the premerge of the #1568 / #1793 PM chain was INFRA. It now takes the
+  per-tree object of `tools/oracle_env.sh` (`T41_RECOVERED_O`) like the #1817 msca check. Proof on the PM chain:
+  200 cases vs stock ko 10534b89, 0 mismatches ("ok (source + oracle)"). Harness only, no driver change.
+
 ## 2026-12-23: T41 tx-isp driver gets its stock dev_pm_ops; PM suspend lists like stock (openimp #1793, #1568)
 - The tx-isp platform driver had no `.driver.pm`: stock tx-isp-t41.ko (10534b89) `tx_isp_driver`+0x4c (.data 0x17ec)
   points at `tx_isp_pm_ops` (.data 0x17fc; +0x8 `tx_isp_suspend` 0x13230, +0xc `tx_isp_resume` 0x13168), ours left it
