@@ -1330,7 +1330,8 @@ static uint64_t L_tisp_ae_manual_set(uint32_t p0, uint32_t p1, uint32_t p2, uint
 	rec[1] = p1;
 	rec[2] = p2;
 	rec[3] = p3;
-	return 0;
+	/* stock leaves record word 13 in v1 (0x2d624 lw v1,52(sp)); tisp_s_ae_attr hands v1 on */
+	return (uint64_t)ctrls[13] << 32;
 }
 
 /*
