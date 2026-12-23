@@ -342,6 +342,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   module); private_gpio_free runs with valid pins only (ours skips an invalid pin,
   openimp #1500). Make target `t32_binoracle_privk`.
 
+## 2026-12-23: T33: dn_vis observer reads the invalidated AWB statistics bank (openimp #1862)
+
+- `awbc_work_fn` (`driver/t33/tx_isp_t33_awbc.c`): `awbc_stat_cached` invalidated the cached alias of bank `0x1608c & 3`, the `dn_vis`
+  observer (Plus, default off, no vendor counterpart) read bank `num_stat & 3` latched in the interrupt; with the work delayed by a
+  frame it read cache lines that were not invalidated. `awbc_stat_cached` now hands out the bank it invalidated and `dn_vis` reads that
+  one (the bank the long algorithm picks). No change with `dn_vis=0` and none on the vendor AWB path. Host guard
+  `check_t33_awbc_bank_1862.sh` (driver lines run for all 16 register / latched index pairs, fails on the old code, 3 mutants).
+  Not device-tested (T33L in a soak).
+
 ## 2026-12-23: T33 de-lift: RDNS register program table, LCE histogram spread without gotos, AWB init / AF names (openimp #539)
 
 - `t33_rdns_store`: the 35 list slots are the field table `t33_rdns_prog` (`driver/t32/tx_isp_t33_rdnsprog.h`, form of the DMSC / YSP

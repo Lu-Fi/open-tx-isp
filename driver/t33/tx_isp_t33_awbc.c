@@ -243,17 +243,20 @@ static void awbc_free(void)
  * (word 1 = the KSEG0 address) and tisp_t33_awb_long_alogrithm reads them
  * there.  Ours are DMA pages: the cached alias, the current bank (0x1608c,
  * as the algorithm picks it) invalidated first.  stat[1] stays the uncached
- * alias for every other reader (openimp #1322).
+ * alias for every other reader (openimp #1322).  *cur = that bank, for
+ * the other cached readers of the frame (openimp #1862).
  */
 #define AWBC_STAT_ONE	29696U	/* one zone statistics bank (0x7400) */
-static const u8 *awbc_stat_cached(const u8 *unc)
+static const u8 *awbc_stat_cached(const u8 *unc, u32 *cur)
 {
 #ifdef CONFIG_MIPS
 	const u8 *c = (const u8 *)CKSEG0ADDR(CPHYSADDR((unsigned long)unc));
 
-	t32_hw_stat_sync(c + (t33_hw_rd(0x1608c) & 3) * AWBC_STAT_ONE, AWBC_STAT_ONE);
+	*cur = t33_hw_rd(0x1608c) & 3;
+	t32_hw_stat_sync(c + *cur * AWBC_STAT_ONE, AWBC_STAT_ONE);
 	return c;
 #else
+	*cur = t33_hw_rd(0x1608c) & 3;
 	return unc;
 #endif
 }
@@ -278,7 +281,7 @@ static void awbc_work_fn(struct work_struct *w)
 	const u32 *info, *stat;
 	const u8 *bank;
 	unsigned int i;
-	u32 num;
+	u32 num, cur;
 	int s, satw_on;
 	u16 satw_save;
 	struct t33_awb_lgpre pre;
@@ -297,7 +300,7 @@ static void awbc_work_fn(struct work_struct *w)
 		t33_awbL_sat_wb[1] = ai.a.hw->gain_b ? ai.a.hw->gain_b : 256;
 	}
 	t33_awb_lg_pre(&awbv, &pre);
-	bank = awbc_stat_cached((const u8 *)(unsigned long)stat[1]);
+	bank = awbc_stat_cached((const u8 *)(unsigned long)stat[1], &cur);
 	num = ACCESS_ONCE(num_stat[0]);
 	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0], bank, num,
 			      (u8 *)&info[T33_AWBV_DROPS], &counter, o);
@@ -309,8 +312,8 @@ static void awbc_work_fn(struct work_struct *w)
 		awbc_st.refused++;
 		goto out;
 	}
-	if (unlikely(ACCESS_ONCE(dn_vis)))	/* observer on the frame's statistics bank (openimp #1582) */
-		t33_awb_dn_vis(&ai.a, bank + (num & 3) * AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));
+	if (unlikely(ACCESS_ONCE(dn_vis)))	/* observer on the invalidated bank, not the latched num (openimp #1582, #1862) */
+		t33_awb_dn_vis(&ai.a, bank + cur * AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));
 	for (i = 0; i < o->nspec; i++) {
 		s = t33_awb_slot(o->spec[i].reg);
 		if (s >= 0)
