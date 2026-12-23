@@ -30,6 +30,18 @@
 #define T33_GAMMA_SAVE_PAYLOAD	0x45U	/* 1: the vendor copies the API curve into the bins (not done) */
 #define T33_GAMMA_SEC_CURVES	0x46U	/* number of 0x10a byte curve records in the payload */
 
+/* section 13 strength table: 12 u32 EV points and the strength byte at each */
+#define T33_GAMMA_EV_PTS	0x04U
+#define T33_GAMMA_STR_MODE	0x34U	/* 0: full strength, 1: over the EV points, else STR_FIXED */
+#define T33_GAMMA_STR_FIXED	0x35U
+#define T33_GAMMA_STR_PTS	0x36U
+#define T33_GAMMA_STR_N		12
+#define T33_GAMMA_STR_LAST	(T33_GAMMA_STR_PTS + T33_GAMMA_STR_N - 1)
+
+/* curve record: T33_GAMMA_N u16 samples, then the lower / upper s32 EV bound */
+#define T33_GAMMA_CURVE_EV_LO	0x102U
+#define T33_GAMMA_CURVE_EV_HI	0x106U
+
 static const struct t33_tcmd t33_gamma_tmpl[] = {
 	{ 0x32040, 1, 0 }, { 0x32044, 128, 1 }, { 0x32040, 1, 0 }, { 0x32080, 1, 0 }, { 0x32084, 128, 1 },
 	{ 0x32080, 1, 0 },
@@ -48,28 +60,34 @@ static const u16 t33_gamma_ap_def[T33_GAMMA_N] = {
 	4095,
 };
 
+/* EV point k of the strength table */
+static inline u32 t33_gamma_ev_pt(const u8 *sec, u32 k)
+{
+	return t33_le32(sec + T33_GAMMA_EV_PTS + 4 * k);
+}
+
 /* tisp_gamma_interp_by_ev (init: force): the strength byte */
 static inline u32 t33_gamma_strength(const u8 *sec, u32 e)
 {
 	u32 k, ev_lo, ev_hi;
 
-	if (sec[0x34] == 0)
+	if (sec[T33_GAMMA_STR_MODE] == 0)
 		return 0xff;
-	if (sec[0x34] != 1)
-		return sec[0x35];
-	for (k = 0; k < 12; k++) {
-		ev_hi = t33_le32(sec + 4 + 4 * k);
+	if (sec[T33_GAMMA_STR_MODE] != 1)
+		return sec[T33_GAMMA_STR_FIXED];
+	for (k = 0; k < T33_GAMMA_STR_N; k++) {
+		ev_hi = t33_gamma_ev_pt(sec, k);
 		if (e < ev_hi) {
 			if (!k)
-				return sec[0x36];
-			ev_lo = t33_le32(sec + 4 * k);
+				return sec[T33_GAMMA_STR_PTS];
+			ev_lo = t33_gamma_ev_pt(sec, k - 1);
 			if (ev_hi == ev_lo)
 				return 0xff;	/* the vendor returns an error, keeping 0xff */
-			return (sec[0x36 + k - 1] * (ev_hi - ev_lo - (e - ev_lo)) + sec[0x36 + k] * (e - ev_lo) +
-				((ev_hi - ev_lo) >> 1)) / (ev_hi - ev_lo);
+			return (sec[T33_GAMMA_STR_PTS + k - 1] * (ev_hi - ev_lo - (e - ev_lo)) +
+				sec[T33_GAMMA_STR_PTS + k] * (e - ev_lo) + ((ev_hi - ev_lo) >> 1)) / (ev_hi - ev_lo);
 		}
 	}
-	return sec[0x41];
+	return sec[T33_GAMMA_STR_LAST];
 }
 
 /*
@@ -88,12 +106,13 @@ static inline void t33_gamma_curve(const u8 *sec, const u8 *tab, u32 e, u16 *out
 	if (t33_le32(sec) >= T33_GAMMA_ID) {
 		for (idx = 0; idx < ncurves; idx++) {
 			src = tab + idx * T33_GAMMA_CURVE_BYTES;
-			if ((int)e < t33_s32(src + 0x102)) {
+			if ((int)e < t33_s32(src + T33_GAMMA_CURVE_EV_LO)) {
 				if (idx) {
 					const u8 *prev = src - T33_GAMMA_CURVE_BYTES;
 
-					span = (u32)(t33_s32(src + 0x102) - t33_s32(prev + 0x106));
-					w = e - (u32)t33_s32(prev + 0x106);
+					span = (u32)(t33_s32(src + T33_GAMMA_CURVE_EV_LO) -
+						     t33_s32(prev + T33_GAMMA_CURVE_EV_HI));
+					w = e - (u32)t33_s32(prev + T33_GAMMA_CURVE_EV_HI);
 					if (!span)
 						return;
 					for (k = 0; k < T33_GAMMA_N; k++)
@@ -102,7 +121,7 @@ static inline void t33_gamma_curve(const u8 *sec, const u8 *tab, u32 e, u16 *out
 				}
 				break;
 			}
-			if ((int)e <= t33_s32(src + 0x106))
+			if ((int)e <= t33_s32(src + T33_GAMMA_CURVE_EV_HI))
 				break;
 		}
 	}
@@ -183,7 +202,7 @@ static inline int t33_gamma_init(const u8 *sec, const u8 *tab, u32 tabbytes, u32
 	u16 c[T33_GAMMA_N] = { 0 };
 	int len;
 
-	if (!sec[0x46] || tabbytes < sec[0x46] * T33_GAMMA_CURVE_BYTES)
+	if (!sec[T33_GAMMA_SEC_CURVES] || tabbytes < sec[T33_GAMMA_SEC_CURVES] * T33_GAMMA_CURVE_BYTES)
 		return -1;
 	len = t33_rcfg_tmpl_init(l, cap, t33_gamma_tmpl, ARRAY_SIZE(t33_gamma_tmpl));
 	t33_gamma_curve(sec, tab, e, c);
@@ -201,41 +220,42 @@ static inline int t33_gamma_init(const u8 *sec, const u8 *tab, u32 tabbytes, u32
  */
 static inline int t33_gamma_interp(const u8 *sec, u32 lo, u32 hi, u8 *str, int force)
 {
-	u32 e, k, t0, t1, d, v = 0;
+	u32 e, k, ev_lo, ev_hi, span, v = 0;
 
-	if (sec[0x42] != 1 && (sec[0x42] != 0 || sec[0x43] == 2)) {
+	if (sec[T33_GAMMA_API_A] != 1 && (sec[T33_GAMMA_API_A] != 0 || sec[T33_GAMMA_API_B] == 2)) {
 		*str = 0xff;
 		return force != 1;
 	}
-	if (sec[0x34] == 0) {
+	if (sec[T33_GAMMA_STR_MODE] == 0) {
 		if (!force && *str == 0xff)
 			return 1;
 		*str = 0xff;
 		return 0;
 	}
-	if (sec[0x34] != 1) {
-		if (!force && *str == sec[0x35])
+	if (sec[T33_GAMMA_STR_MODE] != 1) {
+		if (!force && *str == sec[T33_GAMMA_STR_FIXED])
 			return 1;
-		*str = sec[0x35];
+		*str = sec[T33_GAMMA_STR_FIXED];
 		return 0;
 	}
 	e = hi << 22 | lo >> 10;
-	for (k = 0; k < 12; k++) {
-		t1 = t33_le32(sec + 4 + 4 * k);
-		if (e < t1) {
+	for (k = 0; k < T33_GAMMA_STR_N; k++) {
+		ev_hi = t33_gamma_ev_pt(sec, k);
+		if (e < ev_hi) {
 			if (!k) {
-				v = sec[0x36];
+				v = sec[T33_GAMMA_STR_PTS];
 			} else {
-				t0 = t33_le32(sec + 4 * k);
-				d = t1 - t0;
-				if (!d)
+				ev_lo = t33_gamma_ev_pt(sec, k - 1);
+				span = ev_hi - ev_lo;
+				if (!span)
 					return -1;
-				v = (sec[0x36 + k - 1] * (d - (e - t0)) + sec[0x36 + k] * (e - t0) + (d >> 1)) / d;
+				v = (sec[T33_GAMMA_STR_PTS + k - 1] * (span - (e - ev_lo)) +
+				     sec[T33_GAMMA_STR_PTS + k] * (e - ev_lo) + (span >> 1)) / span;
 			}
 			break;
 		}
-		if (k == 11)
-			v = sec[0x41];
+		if (k == T33_GAMMA_STR_N - 1)
+			v = sec[T33_GAMMA_STR_LAST];
 	}
 	if (v == *str && !force)
 		return 1;
