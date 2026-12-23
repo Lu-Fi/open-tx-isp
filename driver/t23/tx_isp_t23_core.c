@@ -32846,102 +32846,54 @@ int32_t ivdc_core_interrupt_service_routine(uintptr_t ctx, uintptr_t value)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c3f0 origin=fragment_seed original=ivdc_core_ops_init */
 uint32_t ivdc_core_ops_init(uintptr_t ctx, uint32_t value, uint32_t direction)
 {
-    uintptr_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
+	/*
+	 * Vendor tx-isp-t23.ko 0xc3f0 (0x12c bytes), the core init op of the
+	 * IVDC subdev: (sd, on); `direction` is not used.  ISP 0xd060 = 1 on
+	 * every valid call.  on == 0: state (+368) becomes 2.  on != 0 and
+	 * state != 3: without direct mode only IVDC register +92 = 1 (the state
+	 * stays); with direct mode the top three bits of ISP 0x1c become 101,
+	 * IVDC +0 = 1, the words +112 / +136 get 48 until bit 0 of +0 clears,
+	 * then state 3.  Returns -22 for a NULL / ERR_PTR sd or device, else 0.
+	 */
+	uint32_t *isp = (uint32_t *)0xb3300000u;	/* ISP block, KSEG1 like stock */
+	char *ivdc = NULL;
+	uint32_t **regs;
+	uint32_t state;
 
-    /* stock @0xc3f8..0xc41c: NULL / IS_ERR checks of ctx and ctx->+212 (beqzl, openimp #1426) */
-    if (ctx != 0 && ctx < (uintptr_t)-4095) {
-        sv0 = (uintptr_t *)*(uint32_t *)((char *)ctx + 212);
-        if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {
-            result = (uintptr_t *)3006267392u;
-            goto ivdc_core_ops_init0x54;
-        }
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "The parameter is invalid!\n");
+	/* stock 0xc3f8..0xc41c: NULL / IS_ERR checks of sd and sd->+212 (beqzl, openimp #1426) */
+	if (ctx != 0 && ctx < (uintptr_t)-4095)
+		ivdc = *(char **)(ctx + 212);
+	if (ivdc == NULL || (uintptr_t)ivdc >= (uintptr_t)-4095) {
+		isp_printf(2, "The parameter is invalid!\n");
+		return -22;
+	}
 
-    val0 = -22;
-    goto ivdc_core_ops_init0x11c;
+	isp[0xd060 / 4] = 1;
+	regs = (uint32_t **)(ivdc + 220);
+	state = *(uint32_t *)(ivdc + 368);
 
-ivdc_core_ops_init0x54:
-    val0 = (uintptr_t)result | 53344;
-    direction = 1;
+	if (value == 0) {
+		if (state != 2)
+			*(uint32_t *)(ivdc + 368) = 2;
+		return 0;
+	}
+	if (state == 3)
+		return 0;
 
-    *(uint32_t *)((char *)val0 + 0) = direction;
+	if (t23_ivdc_direct_mode == 0) {
+		(*regs)[92 / 4] = 1;
+		return 0;
+	}
 
-    val1 = *(uint32_t *)((char *)(sv0) + 368);
-    if (value == 0) { goto ivdc_core_ops_init0x10c; }
-
-    ctx = 3;
-
-    val0 = 0;
-    if (val1 == ctx) { goto ivdc_core_ops_init0x11c; }
-
-    val1 = (uintptr_t)&t23_ivdc_direct_mode;
-
-    val0 = *(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));
-
-    ctx = val1;
-    if (LIFT_LIKELY(val0 == 0)) {
-
-        val1 = *(uint32_t *)((char *)sv0 + 220);
-        *(uint32_t *)((char *)val1 + 92) = direction;
-
-        goto ivdc_core_ops_init0x120;
-
-    }
-    val1 = *(uint32_t *)((char *)result + 28);
-    val0 = 536805376;
-    val0 = (uintptr_t)val0 | 65535;
-    val0 = val1 & (uintptr_t)val0;
-    val1 = 2684354560;
-    val0 = (uintptr_t)val0 | val1;
-    *(uint32_t *)((char *)result + 28) = val0;
-    val0 = *(uint32_t *)((char *)sv0 + 220);
-    value = 48;
-    *(uint32_t *)((char *)val0 + 0) = direction;
-    val1 = *(uint32_t *)((char *)sv0 + 220);
-
-ivdc_core_ops_init0xc0:
-    val0 = *(uint32_t *)((char *)val1 + 0);
-    val0 = (uintptr_t)val0 & 1;
-
-    direction = *(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        *(uint32_t *)((char *)val1 + 112) = value;
-        val0 = *(uint32_t *)((char *)sv0 + 220);
-        *(uint32_t *)((char *)val0 + 136) = value;
-
-        val1 = *(uint32_t *)((char *)(sv0) + 220);
-        goto ivdc_core_ops_init0xc0;
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, "Ivdc init! direct_mode is %d\n", direction);
-
-    val0 = 3;
-
-    *(uint32_t *)((char *)sv0 + 368) = val0;
-
-    val0 = 0;
-    goto ivdc_core_ops_init0x11c;
-
-ivdc_core_ops_init0x10c:
-    ctx = 2;
-
-    val0 = 0;
-    if (LIFT_LIKELY(val1 != ctx)) {
-
-        *(uint32_t *)((char *)sv0 + 368) = ctx;
-
-    }
-ivdc_core_ops_init0x11c:
-    return (uint32_t)val0;
-
-ivdc_core_ops_init0x120:
-
-    return (uint32_t)val0;
+	isp[0x1c / 4] = (isp[0x1c / 4] & 0x1fffffff) | 0xa0000000;
+	(*regs)[0] = 1;
+	while ((*regs)[0] & 1) {
+		(*regs)[112 / 4] = 48;
+		(*regs)[136 / 4] = 48;
+	}
+	isp_printf(1, "Ivdc init! direct_mode is %d\n", t23_ivdc_direct_mode);
+	*(uint32_t *)(ivdc + 368) = 3;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c51c origin=fragment_seed original=ivdc_misc_open */
