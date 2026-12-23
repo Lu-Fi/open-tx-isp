@@ -4412,3 +4412,9 @@ ORACLES += t40_handoracle_1223_oracle
 .PHONY: t40_handoracle_1223_oracle
 t40_handoracle_1223_oracle:
 	sh ./t40_handoracle_1223_oracle.sh
+
+# openimp #1848 .. #1855, #1867: T40 proof-gap fixes vs the vendor ko (hand state specs tools/ko_emu/hand_t40)
+ORACLES += t40_gapfix_1848_oracle
+.PHONY: t40_gapfix_1848_oracle
+t40_gapfix_1848_oracle:
+	sh ./t40_gapfix_1848_oracle.sh
