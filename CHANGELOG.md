@@ -529,6 +529,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The vendor (tx-isp-t32.ko `frame_channel_open` 0x22398) frees the buffer records of the running stream there.
   Host model `tests/t32_fcopen_1927_host.sh --mutate` (9 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-23: T40: dead lifts ispvic_frame_channel_qbuf and video_input_cmd_set removed; rescue chain of the 2026-12-22 T40 translations (openimp #1883, #539)
+
+- `driver/t40/tx_isp_t40_recovered.c`: the machine-lifted `ispvic_frame_channel_qbuf` (stock b311092b 0xd80) and
+  `video_input_cmd_set` (0x6cfc) are deleted (420 lines). Nothing in the module references them (0 relocations); the
+  lifted `ispvic_frame_channel_qbuf` also differed from stock in three places (#1883). Rows in
+  `driver/t40/audit/removed_unreachable.tsv` (class `dead-1223`), restore note in `driver/t40/README.md`.
+- Proof: layout-pinned normalised compare, every other function SAME (two callers of `regtrace_unresolved_jalr` only
+  name the plain function instead of its constprop clone); no data symbol with a live writer leaves the Kbuild object
+  (openimp #1865: only string constants of the removed bodies).
+- The entries dated 2026-12-22 below for `tx_isp_core_probe`, `tx_isp_unlocked_ioctl`, the VIC MDMA handlers,
+  `ispvic_frame_channel_s_stream`, `ispcore_core_ops_init`, AE / VIN / WDR / CSI and `ispcore_video_s_stream` were
+  written on translator branches that never reached `next`; they land with this chain (`claude/539-chain-t40c-1223`).
+- `tests/check_t40_custom_algo_wake.sh` follows the readable ioctl / AE algo open lines.
+
 ## 2026-12-22: T40 VIN sensor ioctl dispatches like the vendor (openimp #1712, #539)
 
 - T40 `subdev_sensor_ops_ioctl` (the VIN subdev's sensor ioctl, `tx-isp-t40.ko` 0x7840) had lost its 28-entry jump
