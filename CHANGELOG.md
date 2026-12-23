@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: t32: hand oracles for functions the automatic oracle cannot generate (openimp #539)
+
+- Tests only, no driver change. Six `tests/t33_binoracle/t32-*` blocks run 19 T32 functions that the nightly oracle
+  reports as UNGEN (ops-table ports, kernel-only callees) against the vendor `tx-isp-t32.ko` instructions, 300-600 states per
+  function and 10 mutants per block that must die:
+  `t32-event` (tisp_event_init / push / work_empty / exit / process: stateful queue, OS calls and handler words compared),
+  `t32-dispatch` (tisp_ct_update, tisp_short_tgain_update, tisp_short_ev_update, tisp_lcac_no_refresh),
+  `t32-longupd` (tisp_long_ev_update, tisp_long_tgain_update), `t32-lceirq` (tisp_lce_interrupt_static,
+  tisp_lsf_interrupt_static, tisp_lce_wake_up), `t32-blkmisc` (tisp_awb_deinit, tisp_vic_mdma_enable, tisp_ae_algo_init), `t32-lcem` (tisp_lce_wdr_en,
+  tisp_lce_tgain_update).
+  Vendor branch coverage 100 % except the one branch of tisp_event_push that is the deviation below.
+  Make targets `t32_binoracle_{event,dispatch,longupd,lceirq,blkmisc,lcem}`; `tests/t33_binoracle/cov.sh <block>` prints the coverage.
+- `proof_audit.py` knows the oracle's other line keywords (PTRSYM, MAP, FN, GP, POLL, GBANK, SETO, ONOP).
+- Deviations found, not fixed here: `t32_event_push` dereferences NULL on a never-initialised channel where the vendor
+  returns 0 (openimp #1839); the GSM histogram RAM is read before the read port is armed, because `t32_gsm_read_ram` defers
+  the control writes (openimp #1847).
+
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
 - The 12 queued t32t33 ranges conflicted with each other in `tools/ko_emu/t3x_alias.tsv` (generated) and in two parallel
