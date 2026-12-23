@@ -4416,3 +4416,13 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #539: T31 hand oracles for live tuning functions the auto oracle could not generate (need T31_OEM_KO, T31_CC):
+# p539aem = tisp_ae_manual_set; p539tu1 = tisp_hv_flip_enable, tiziano_s_awb_start, tisp_get_blc_attr
+.PHONY: t31_binoracle_p539aem t31_binoracle_p539tu1
+ORACLES += t31_binoracle_p539aem t31_binoracle_p539tu1
+t31_binoracle_p539aem:
+	./t31_binoracle/run.sh p539aem
+
+t31_binoracle_p539tu1:
+	./t31_binoracle/run.sh p539tu1
