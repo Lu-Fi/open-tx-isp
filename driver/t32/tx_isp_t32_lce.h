@@ -22,7 +22,8 @@
  * Refused: section byte +0x1fb set (the gain dependent strength tables are then interpolated
  * in two dimensions, tisp_lce_tgain_interp_strength; not built) and a grid of 0.
  * Checked bit-exact against the vendor flow (Matt Davis' recovered C, PR #15) by
- * tests/t32_oracle (t32_lce_oracle).
+ * tests/t32_oracle (t32_lce_oracle) and against the vendor module's tisp_lce_init
+ * itself by tests/t33_binoracle block t32-lceinit.
  */
 #ifndef TX_ISP_T32_LCE_H
 #define TX_ISP_T32_LCE_H
@@ -36,6 +37,18 @@
 #define T32_LCE_CURVE_BYTES	0x5a00U
 #define T32_LCE_WRITES		33
 #define T32_LCE_MAX_WRITES	33
+#define T32_LCE_BANK_BYTES	0x9900U	/* one of the four statistics banks of the working buffer */
+
+/* section 15 fields t32_lce_init reads (byte offsets) */
+#define T32_LCE_S_STR16		0xdaU	/* nine u16 strength tables by gain, T32_LCE_GAIN_STEPS entries each */
+#define T32_LCE_GAIN_STEPS	11U
+#define T32_LCE_S_LIM		0x1a0U	/* four u16 limits (10 bit) of 0xc060 / 0xc064 */
+#define T32_LCE_S_CTRL		0x1abU	/* five control bytes of 0xc068 (bits 0, 4, 8..9, 12, 16) */
+#define T32_LCE_S_LPF_SIGMA	0x1b0U	/* strength of the 9 x 9 Gauss low pass, 0 = off */
+#define T32_LCE_S_BY_EV		0x1fbU	/* strengths by exposure bands instead of the gain (refused) */
+
+/* entry 0 (gain index 0) of strength table k */
+#define T32_LCE_STR16(sec, k)	(t32_tp_le16((sec) + T32_LCE_S_STR16 + 2 * T32_LCE_GAIN_STEPS * (k)) & 0x1ffU)
 
 /* the default curve: 576 x the 20 byte pattern, in out (0x2d00 bytes) */
 static inline void t32_lce_curve(u8 *out)
@@ -112,10 +125,11 @@ static inline int t32_lce_init(const u8 *sec, u32 width, u32 height, u32 work_pa
 {
 	u32 q = height >> 1, r = q % 18, v = (width & 0x3f) >> 1, c2 = (width >> 5) & 0xfe;
 	u32 c5 = ((q / 18) & 0x7f) * 2, l[9], p7[10], x, idx, n44[6];
+	const u8 *ctrl, *lim;
 	u16 g[15];
 	unsigned int n = 0, i, j;
 
-	if (t32_front_le32(sec) != T32_LCE_ID || sec[0x1fb] ||
+	if (t32_front_le32(sec) != T32_LCE_ID || sec[T32_LCE_S_BY_EV] ||
 	    !c2 || !c5)
 		return -1;
 	n44[0] = v ? c2 + 2 : c2;
@@ -154,9 +168,9 @@ static inline int t32_lce_init(const u8 *sec, u32 width, u32 height, u32 work_pa
 
 	/* tisp_lce_malloc_cfg */
 	T32_FWR(w, n, 0xc090, work_pa);
-	T32_FWR(w, n, 0xc094, work_pa + 0x9900);
-	T32_FWR(w, n, 0xc098, work_pa + 0x13200);
-	T32_FWR(w, n, 0xc09c, work_pa + 0x1cb00);
+	T32_FWR(w, n, 0xc094, work_pa + T32_LCE_BANK_BYTES);
+	T32_FWR(w, n, 0xc098, work_pa + 2 * T32_LCE_BANK_BYTES);
+	T32_FWR(w, n, 0xc09c, work_pa + 3 * T32_LCE_BANK_BYTES);
 	T32_FWR(w, n, 0xc080, 3);
 	/* tisp_lce_init */
 	T32_FWR(w, n, 0xc040, c5 << 16 | c2);
@@ -172,17 +186,18 @@ static inline int t32_lce_init(const u8 *sec, u32 width, u32 height, u32 work_pa
 	/* tisp_lce_curve_init_default -> tisp_lce_write_all_reg */
 	T32_FWR(w, n, 0xc0a4, curve_pa);
 	/* tisp_lce_write_ctrl_reg */
-	T32_FWR(w, n, 0xc068, (sec[0x1ac] & 1U) << 4 | (sec[0x1ad] & 3U) << 8 | (sec[0x1ab] & 1U) |
-		(sec[0x1ae] & 1U) << 12 | (sec[0x1af] & 1U) << 16);
+	ctrl = sec + T32_LCE_S_CTRL;
+	T32_FWR(w, n, 0xc068, (ctrl[1] & 1U) << 4 | (ctrl[2] & 3U) << 8 | (ctrl[0] & 1U) |
+		(ctrl[3] & 1U) << 12 | (ctrl[4] & 1U) << 16);
 	for (i = 0; i < 4; i++)
-		T32_FWR(w, n, 0xc06c + 4 * i, (t32_tp_le16(sec + 0xf0 + 0x16 * 2 * i) & 0x1ffU) << 16 |
-			(t32_tp_le16(sec + 0xda + 0x16 * 2 * i) & 0x1ff));
-	T32_FWR(w, n, 0xc07c, t32_tp_le16(sec + 0x18a) & 0x1ff);
-	T32_FWR(w, n, 0xc060, (t32_tp_le16(sec + 0x1a2) & 0x3ffU) << 16 | (t32_tp_le16(sec + 0x1a0) & 0x3ff));
-	T32_FWR(w, n, 0xc064, (t32_tp_le16(sec + 0x1a6) & 0x3ffU) << 16 | (t32_tp_le16(sec + 0x1a4) & 0x3ff));
+		T32_FWR(w, n, 0xc06c + 4 * i, T32_LCE_STR16(sec, 2 * i + 1) << 16 | T32_LCE_STR16(sec, 2 * i));
+	T32_FWR(w, n, 0xc07c, T32_LCE_STR16(sec, 8));
+	lim = sec + T32_LCE_S_LIM;
+	T32_FWR(w, n, 0xc060, (t32_tp_le16(lim + 2) & 0x3ffU) << 16 | (t32_tp_le16(lim) & 0x3ff));
+	T32_FWR(w, n, 0xc064, (t32_tp_le16(lim + 6) & 0x3ffU) << 16 | (t32_tp_le16(lim + 4) & 0x3ff));
 	memset(g, 0, sizeof(g));
-	if (sec[0x1b0])
-		t32_lce_lpf(sec[0x1b0], g);
+	if (sec[T32_LCE_S_LPF_SIGMA])
+		t32_lce_lpf(sec[T32_LCE_S_LPF_SIGMA], g);
 	for (i = 0; i < 7; i++)
 		T32_FWR(w, n, 0x25054 + 4 * i, (u32)g[2 * i] | (u32)g[2 * i + 1] << 16);
 	T32_FWR(w, n, 0x25070, g[14]);

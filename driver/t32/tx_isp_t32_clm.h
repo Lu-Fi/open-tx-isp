@@ -45,6 +45,14 @@
 #define T32_CLM_WRITES		868
 #define T32_CLM_MAX_WRITES	868
 
+/* section 20 fields of the register setup (byte offsets) */
+#define T32_CLM_S_PAIRS		0x0eU	/* five u16 pairs (low word, high word) of 0x10094 .. 0x100a4 */
+#define T32_CLM_S_CTRL12	0x22U	/* control byte, bit 12 of 0x10090 */
+#define T32_CLM_S_CTRL		0x25U	/* three control bytes, bits 0, 4, 8 of 0x10090 */
+
+/* word i (0 low, 1 high) of pair k; pairs 3 and 4 are the two ranges whose width gives ratio / shift */
+#define T32_CLM_PAIR(sec, k, i)	t32_tp_le16((sec) + T32_CLM_S_PAIRS + 4 * (k) + 2 * (i))
+
 /* round(65536 * num / den), half away from zero */
 static inline int t32_clm_q16(long long num, long long den)
 {
@@ -279,6 +287,7 @@ static inline int t32_clm_init(const u8 *sec, const u8 *lut, u32 lutbytes, unsig
 	unsigned int n = 0;
 	u32 lo, hi, ratio1, shift1, ratio2, shift2, a, b, c, d, y0, y1, y2;
 	static const u32 ports[2][2] = { { 0x320c0, 0x320c4 }, { 0x32100, 0x32104 } };
+	const u8 *ctrl;
 
 	if (t32_front_le32(sec) != T32_CLM_ID || t32_csc_inverse(mode, m2) ||
 	    t32_clm_sat_limits(mode, &lo, &hi) || t32_clm_ct(sec, lut, lutbytes, T32_CLM_CT, tab, tb))
@@ -319,21 +328,22 @@ static inline int t32_clm_init(const u8 *sec, const u8 *lut, u32 lutbytes, unsig
 	T32_FWR(w, n, 0x10040, t32_tp_le16(sec + 4) & 0x7ff);
 	T32_FWR(w, n, 0x10010, 1);
 	/* tisp_clm_calc_para_refresh, tisp_clm_write_reg */
-	t32_clm_ratio((int)t32_tp_le16(sec + 0x1c) - (int)t32_tp_le16(sec + 0x1a), &ratio1, &shift1);
-	t32_clm_ratio((int)t32_tp_le16(sec + 0x20) - (int)t32_tp_le16(sec + 0x1e), &ratio2, &shift2);
+	t32_clm_ratio((int)T32_CLM_PAIR(sec, 3, 1) - (int)T32_CLM_PAIR(sec, 3, 0), &ratio1, &shift1);
+	t32_clm_ratio((int)T32_CLM_PAIR(sec, 4, 1) - (int)T32_CLM_PAIR(sec, 4, 0), &ratio2, &shift2);
 	T32_FWR(w, n, 0x10040, t32_tp_le16(sec + 4) & 0x7ff);
 	T32_FWR(w, n, 0x10044, (d & 0x7ff) << 16 | (a & 0x7ff));
 	T32_FWR(w, n, 0x10048, (b & 0x1ff) << 16 | (c & 0x3ff));
 	T32_FWR(w, n, 0x1004c, (y1 & 0x3ff) << 16 | (y0 & 0x1ff));
 	T32_FWR(w, n, 0x10050, y2 & 0xff);
 	T32_FWR(w, n, 0x10054, (hi & 0x3ff) << 16 | (lo & 0x3ff));
-	T32_FWR(w, n, 0x10090, (u32)(sec[0x22] & 1) << 12 | (sec[0x25] & 1U) | (u32)(sec[0x26] & 1) << 4 |
-		(u32)(sec[0x27] & 1) << 8);
-	T32_FWR(w, n, 0x10094, (t32_tp_le16(sec + 0x10) & 0x3ff) << 16 | (t32_tp_le16(sec + 0xe) & 0x3ff));
-	T32_FWR(w, n, 0x10098, (t32_tp_le16(sec + 0x14) & 0x3ff) << 16 | (t32_tp_le16(sec + 0x12) & 0x3ff));
-	T32_FWR(w, n, 0x1009c, (t32_tp_le16(sec + 0x18) & 0x3ff) << 16 | (t32_tp_le16(sec + 0x16) & 0x3ff));
-	T32_FWR(w, n, 0x100a0, (t32_tp_le16(sec + 0x1c) & 0x7ff) << 16 | (t32_tp_le16(sec + 0x1a) & 0x7ff));
-	T32_FWR(w, n, 0x100a4, (t32_tp_le16(sec + 0x20) & 0x7ff) << 16 | (t32_tp_le16(sec + 0x1e) & 0x7ff));
+	ctrl = sec + T32_CLM_S_CTRL;
+	T32_FWR(w, n, 0x10090, (u32)(sec[T32_CLM_S_CTRL12] & 1) << 12 | (ctrl[0] & 1U) | (u32)(ctrl[1] & 1) << 4 |
+		(u32)(ctrl[2] & 1) << 8);
+	T32_FWR(w, n, 0x10094, (T32_CLM_PAIR(sec, 0, 1) & 0x3ff) << 16 | (T32_CLM_PAIR(sec, 0, 0) & 0x3ff));
+	T32_FWR(w, n, 0x10098, (T32_CLM_PAIR(sec, 1, 1) & 0x3ff) << 16 | (T32_CLM_PAIR(sec, 1, 0) & 0x3ff));
+	T32_FWR(w, n, 0x1009c, (T32_CLM_PAIR(sec, 2, 1) & 0x3ff) << 16 | (T32_CLM_PAIR(sec, 2, 0) & 0x3ff));
+	T32_FWR(w, n, 0x100a0, (T32_CLM_PAIR(sec, 3, 1) & 0x7ff) << 16 | (T32_CLM_PAIR(sec, 3, 0) & 0x7ff));
+	T32_FWR(w, n, 0x100a4, (T32_CLM_PAIR(sec, 4, 1) & 0x7ff) << 16 | (T32_CLM_PAIR(sec, 4, 0) & 0x7ff));
 	T32_FWR(w, n, 0x100a8, (ratio2 & 0x3ff) << 16 | (ratio1 & 0x3ff));
 	T32_FWR(w, n, 0x100ac, (shift2 & 0xf) << 8 | (shift1 & 0xf));
 	T32_FWR(w, n, 0x10010, 1);
