@@ -4966,3 +4966,10 @@ t32_fdwait_2179_check:
 # T32/T33 LCE MXU bracket only around the MXU2 v4 groups (openimp #1322 B10-01, host + mutants)
 t32_lcebr_1322_check:
 	CC="$(CC)" sh ./check_t32_lcebr_1322.sh ../driver
+
+# openimp #1862: T33 dn_vis reads the statistics bank the AWB work invalidated (host run of the driver lines + mutants)
+.PHONY: t33_awbc_bank_1862_check
+CHECK_TARGETS += t33_awbc_bank_1862_check
+t33_awbc_bank_1862_check:
+	sh ./check_t33_awbc_bank_1862.sh ../driver
+	sh ./check_t33_awbc_bank_1862.sh ../driver --mutate
