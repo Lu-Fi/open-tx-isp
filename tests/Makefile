@@ -1998,6 +1998,13 @@ t32_binoracle_lcetcs:
 t32_binoracle_bcshapi:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-500} ./t33_binoracle/run.sh t32-bcshapi
 
+# T32 CSC context (openimp #1808): tisp_csc_para_refresh_by_mode / _update_para / _sync_api_para / _write_reg /
+# _api_set / _api_get vs the vendor tx-isp-t32.ko (driver/t32/tx_isp_t32_front.h; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_csc
+ORACLES += t32_binoracle_csc
+t32_binoracle_csc:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-1000} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-csc
+
 # T32 tisp_lsc_mirror_flip vs the vendor tx-isp-t32.ko (openimp #722): mesh exchange, counters, interp / write calls
 t32_binoracle_lscmf:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-100} ./t33_binoracle/run.sh t32-lscmf
@@ -2473,6 +2480,12 @@ t40_clk_teardown_check:
 t40_irq_reload_1800_check:
 	sh ./check_t40_irq_reload_1800.sh
 CHECK_TARGETS += t40_irq_reload_1800_check
+
+# openimp #1808: T32 live CSC context writes == t32_csc_init, t32_csc_modes == t32_csc_tab (3 mutants)
+.PHONY: t32_csc_ctx_1808_check
+t32_csc_ctx_1808_check:
+	sh ./check_t32_csc_ctx_1808.sh
+CHECK_TARGETS += t32_csc_ctx_1808_check
 
 # T40 tisp_main_init shim runs the OEM tstp init: pipeline-top block cleared (#150)
 t40_tstp_init_check:

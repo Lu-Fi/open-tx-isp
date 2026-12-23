@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T32: CSC context in the vendor form, step 1 of SetISPCSCAttr (openimp #1808)
+
+- `t32_csc_refresh_by_mode` now copies the vendor built-in CSC sets (`t32_csc_tab`, = .data CSC_BT601_FULL ..
+  CSC_BT2020_LIMITED of tx-isp-t32.ko, byte-equal to the T33 sets, now shared with the T33 build) incl. the inverse
+  matrix and the second range group that BCSH / CLM read; new `t32_csc_api_get` (0x8edd4, mode as a word) and
+  `t32_csc_ctx_setup` (tisp_csc_init 0x8e9b0 flow). Not wired yet (no behaviour change on cameras); the wiring of
+  `tisp_set_csc_attr` follows. Proof: binary oracle `t32_binoracle_csc` (6 functions, 6018 cases, 12 mutants killed) and
+  host guard `t32_csc_ctx_1808_check` (context writes == `t32_csc_init`, 3 mutants). Oracle-proven, not bit-exact.
+
 ## 2026-12-23: T33: sensor exposure at the frame done of its own AE interrupt (openimp #1576)
 
 - The vendor tx-isp-t33.ko runs the AE allocation in the interrupt (`lib_tisp_intp_handler`, 0xfea94) before it queues
