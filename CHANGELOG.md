@@ -778,6 +778,16 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 ## 2026-12-22: docs: T31 MDNS extra refresh listed as beyond vendor (openimp #1789)
 - `docs/BEYOND_VENDOR.md` row for the MDNS tuning-set refresh after ids 0x2cf / 0x355 (stock refreshes after 0x190 / 0x208 / 0x27c only), skipped during the bulk IQ load (#1203). Docs only.
 
+## 2026-12-23: T32 names in t32_pf_dn_refresh, t32_tmo_adr_hardpars_ctl, t32_tmo_init (openimp #539)
+
+- Names only, the compiled objects are identical: `t32_pf_dn_refresh` (`driver/t32/tx_isp_t32_tisp.c`: the new gamma
+  section / payload copies are `new_sec` / `new_pl`), `t32_tmo_adr_hardpars_ctl` (`tx_isp_t32_tmo.h`: first breakpoint
+  `first`, the u16 stores through `t32_tmo_st16`, which moved up) and `t32_tmo_init` (`stat_mode`).  The three were
+  listed as machine code only because of register-like variable names and pointer-cast stores.
+- Proof: Kbuild objects of `tx_isp_t32_tisp`, `tx_isp_t32_tmo`, `tx_isp_t32_blkirq` compared per function with the
+  objects before the change: 34 / 39 / 45 SAME, no DIFF.  The mutations of `tests/t32_oracle/t32_tmo3c_oracle.conf`
+  and `t32_tmo13b_oracle.conf` follow the new text.
+
 ## 2026-12-23: T32 GIB register writer as field tables, MDNS compression setup in real C (openimp #539)
 
 - `t32_gib_write_reg_mode` (`driver/t32/tx_isp_t32_gib.h`, vendor `tisp_gib_write_reg` 0x40380): the 64 section /
