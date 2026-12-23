@@ -4771,3 +4771,9 @@ t40_rmmod_slake_1128_check:
 .PHONY: t41_v4l2_k7_1820_check
 t41_v4l2_k7_1820_check:
 	sh ./check_t41_v4l2_k7_1820.sh --mutate
+
+# openimp #539: T40 hand state specs for the "unclear" rows of the 2026-12-23 proof-gap review vs the vendor ko
+ORACLES += t40_handoracle_1223_oracle
+.PHONY: t40_handoracle_1223_oracle
+t40_handoracle_1223_oracle:
+	sh ./t40_handoracle_1223_oracle.sh
