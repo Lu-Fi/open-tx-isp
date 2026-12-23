@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: check_t32_mutstale.sh also checks the t33_binoracle file|from|to confs (openimp #1872)
+
+- The guard only checked HDR + sed confs and skipped every `tests/t33_binoracle/*.conf` (`file|from|to` lines, `mutsplit.py`),
+  so the stale t32-lcetcs lines 4-9 stayed green in make check. It now checks them too: FAIL (6 of 12891 lines) with the old
+  t32-lcetcs.conf, PASS (12891) with the fixed one.
+
 ## 2026-12-23: t32-lcetcs binoracle mutations follow the named fields (openimp #1872)
 
 - The named-field commit of `t32_lcetcs_write_ctrl_reg` (ctrl / clip / thr / gauss pointers) left mutation lines 4-9 of
