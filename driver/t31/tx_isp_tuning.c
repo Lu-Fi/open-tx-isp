@@ -16596,9 +16596,7 @@ static uint32_t data_afce0 = 0x100;
 
 /* Additional sensor control variables - Binary Ninja reference */
 static uint32_t data_d04a0 = 0x1000;  /* Integration time parameter */
-static uint32_t data_d04a8 = 0x1000;  /* Short integration time parameter */
-static uint32_t data_d04ac = 0x1000;  /* Short integration gain parameter */
-static uint32_t data_c46f8 = 0;       /* Short integration time cache */
+#line 16871
 
 /* IRQ callback function table */
 static void (*irq_func_cb[32])(void) = {NULL};
@@ -16662,20 +16660,6 @@ static int data_b2f08(uint32_t param, int flag);
 
 /* All additional data pointer declarations removed - using the versions defined earlier */
 
-/* AE1 control state (mapped from BN globals for mode/flags) */
-static uint32_t ae1_mode_sel = 0;      /* data_c471c */
-static uint32_t ae1_last_exp = 0;      /* data_c4728 */
-static uint32_t ae1_first_run = 1;     /* data_a0e3c */
-static uint32_t ae1_change_flag = 0;   /* data_a0e38 */
-
-/* Minimal HDR cfg used by tisp_ae1_expt (enable, scale in [3]) */
-struct ae1_hdr_cfg { uint32_t enable, rsv1, rsv2, scale; };
-static struct ae1_hdr_cfg _ae1_hdr_cfg = {0};
-
-/* Current desired AE1 gains in Q10 for generic mapping */
-static uint32_t ae1_ag_q10_cur = 0x400;
-static uint32_t ae1_dg_q10_cur = 0x400;
-
 /* OEM EXACT: JZ_Isp_Ae_Dg2reg (0x4eab8) — pack DG into register format.
  * Multiplies the R/G and B/IR linear gain ratios by the digital gain value,
  * producing the packed register values for 0x1030 and 0x1034.
@@ -16689,213 +16673,337 @@ static void JZ_Isp_Ae_Dg2reg(uint32_t q, uint32_t *out_regs, uint32_t dg_val, ui
 }
 
 
-/* Forward declarations */
-static int tisp_ae1_expt(void);
-static void tisp_set_ae1_ag(uint32_t ag_q10, uint32_t dg_q10);
-
-/* tisp_ae1_process - OEM-matching AE1 event callback (event 6).
+/*
+ * AE1: the short-exposure (WDR) AE controller, event 6 (openimp #1843).
+ * Vendor tx-isp-t31.ko: tisp_ae1_process 0x53754 = tisp_ae1_ctrls_update
+ * 0x524c0 + tisp_ae1_process_impl 0x53324 (tisp_ae1_expt 0x51bf4,
+ * tisp_set_sensor_integration_time_short 0x4e74c, tisp_set_ae1_ag 0x51a64).
+ * The vendor hands its pointer tables IspAeTuneParam / IspAeExp by value;
+ * here the functions use the objects those tables point to.
  *
- * OEM decompilation (0x53704):
- *   tisp_ae1_ctrls_update()
- *   tisp_ae1_process_impl()
- *   return 0
+ * Runs from tisp_event_process() with interrupts off: no I2C. The short
+ * sensor setters only store into the sensor attributes.
  *
- * In the OEM, tisp_ae1_process_impl handles WDR/HDR short exposure control.
- * It calls tisp_set_sensor_integration_time_short() and
- * tisp_set_sensor_analog_gain_short(), which store values via function
- * pointers (data_a2ee8/data_a2ef8) — these are no-ops on non-WDR sensors
- * like the GC2053 (no alloc_again_short/alloc_integration_time_short
- * callbacks registered).
- *
- * CRITICAL: This callback runs from tisp_event_process() with IRQs disabled
- * (local_irq_save).  It must NEVER do I2C (which sleeps).  The previous
- * "simple proportional AE controller" called tx_isp_send_event_to_remote()
- * → sensor_set_expo() → i2c_transfer() directly, causing I2C bus corruption
- * and sensor death.  It also conflicted with AE0 by independently writing
- * gain_idx=0, overriding AE0's computed gain values.
- *
- * AE0 (event callback 1) handles all sensor exposure control correctly via
- * the deferred workqueue (sensor_expo_work).
+ * Shared with AE0 as in the vendor (IspAeFlag words): data_a0de4 [1] gains
+ * must be sent, data_a0df8 [6] / data_a0dfc [7] exposure tuple state,
+ * ae_wdr_mode [8], data_a0e08 [10] history must be refilled.
+ * _ae_reg.data[0..2] = long frame (lines, again, dgain), [3..5] = short frame.
  */
-static void tisp_ae1_process(void)
+#define AE1_EFFECT_MAX 8	/* history depth the vendor caches can hold */
+
+/* vendor ev1_cache / ad1_cache / ag1_cache / dg1_cache: short-frame history, [0] newest */
+static uint32_t ev1_cache[AE1_EFFECT_MAX + 2] = { [0 ... AE1_EFFECT_MAX] = 0x400 };
+static uint32_t ad1_cache[AE1_EFFECT_MAX + 2] = { [0 ... AE1_EFFECT_MAX] = 0x400 };
+static uint32_t ag1_cache[AE1_EFFECT_MAX + 1] = { [0 ... AE1_EFFECT_MAX] = 0x400 };
+static uint32_t dg1_cache[AE1_EFFECT_MAX + 1] = { [0 ... AE1_EFFECT_MAX] = 0x400 };
+static uint32_t ag1_new = 0x400;	/* applied short analog gain */
+static uint32_t dg1_new = 0x400;	/* ISP digital gain that makes up the rest */
+
+/*
+ * Reconcile the short-frame limits in tisp_ae_ctrls with the sensor limits
+ * and the limit table (ae_exp_th.data[8..15] = max lines, max again,
+ * max dgain, max ISP dgain, min lines, min again, min dgain, min ISP dgain).
+ * A control word outside the sensor range is restored from the table,
+ * otherwise the table takes the control word.
+ */
+static int tisp_ae1_ctrls_update(void)
 {
-    /* Non-WDR mode: AE1 has no short exposure to control.
-     * GC2053 does not register alloc_again_short or
-     * alloc_integration_time_short callbacks.
-     * All sensor exposure is managed by AE0 via data_b2ef4/data_b2f04
-     * → sensor_expo_work (deferred I2C in process context). */
-    return;
+	uint32_t *ctrls = tisp_ae_ctrls;
+	uint32_t *th = ae_exp_th.data;
+
+	if (ae_wdr_mode != 1)
+		return 0;
+
+	if (tisp_sensor_ctrl.max_integration_time_short < ctrls[21])
+		ctrls[21] = th[8];
+	else
+		th[8] = ctrls[21];
+
+	if (tisp_math_exp2(tisp_sensor_ctrl.max_again_short, 0x10, 0xa) < ctrls[20])
+		ctrls[20] = th[9];
+	else
+		th[9] = ctrls[20];
+
+	if (ctrls[22] > 0x400)
+		ctrls[22] = th[10];
+	else
+		th[10] = ctrls[22];
+
+	if (ctrls[23] != th[11])
+		th[11] = ctrls[23];
+
+	if (ctrls[33] < tisp_sensor_ctrl.min_integration_time_short)
+		ctrls[33] = th[12];
+	else
+		th[12] = ctrls[33];
+
+	if (ctrls[32] < 0x400)
+		ctrls[32] = th[13];
+	else
+		th[13] = ctrls[32];
+
+	if (ctrls[34] < 0x400)
+		ctrls[34] = th[14];
+	else
+		th[14] = ctrls[34];
+
+	if (ctrls[35] != th[15])
+		th[15] = ctrls[35];
+
+	return 0;
 }
 
-/* Minimal port of tisp_ae1_expt based on BN/Ghidra structure
- * Notes:
- * - Uses _AePointPos for Q-format but keeps logic conservative.
- * - Builds no working EV table yet; ramps exposure up gently until capped.
- * - Outputs:
- *     data_afcd8: short exposure (integration time)
- *     data_afce0: analog gain register value
+/*
+ * Short-frame EV target for the long-frame EV 'ev' (Q 'sh'): linear
+ * interpolation over the knots ae_comp_ev_list (x, whole EV) ->
+ * ae1_comp_ev_list (y). Outside the knots the end values, inside the first
+ * knot pair that reaches the EV (the vendor's search has two more exits,
+ * "knot above the EV" and "no pair found"; the two range checks before it
+ * make both unreachable). A knot pair of equal x gives y of its first knot
+ * (the vendor divides by 0).
+ */
+static uint32_t tisp_ae1_target(uint32_t ev, uint32_t sh)
+{
+	const uint32_t *x = ae_comp_ev_list.data;
+	const uint32_t *y = ae1_comp_ev_list.data;
+	uint32_t i, evs, dist, span;
+
+	if (!((x[0] << sh) < ev))
+		return y[0];
+	if (!(ev < (x[9] << sh)))
+		return y[9];
+
+	for (i = 0; i < 8; i++)
+		if (!((x[i + 1] << sh) < ev))
+			break;
+
+	evs = ev >> sh;
+	dist = x[i] < evs ? evs - x[i] : x[i] - evs;
+	span = x[i + 1] < x[i] ? x[i] - x[i + 1] : x[i + 1] - x[i];
+	if (span == 0)
+		return y[i];
+	if (y[i + 1] < y[i])
+		return y[i] - dist * (y[i] - y[i + 1]) / span;
+	return y[i] + dist * (y[i + 1] - y[i]) / span;
+}
+
+/*
+ * Short-frame exposure tuple (lines, again, dgain) into _ae_reg.data[3..5].
+ * The target EV follows the long-frame EV through the AE1 curve; the tuple
+ * is built from the minimum upwards: lines first, then analog gain, then
+ * digital gain, each up to its limit.
  */
 static int tisp_ae1_expt(void)
 {
-    uint32_t new_ag;
-    uint32_t new_ag_q;
-    uint32_t max_dg;
-    uint32_t new_exp;
-    uint32_t min_dg;
-    uint32_t work_ev[10];
-    uint32_t new_exp_q;
-    uint32_t max_ag;
-    uint32_t new_dg;
-    uint32_t cur_dg;
-    uint32_t target_ev;
-    uint32_t max_exp;
-    uint32_t min_ag;
-    uint32_t new_dg_q;
-    uint32_t cur_ag;
-    uint32_t cur_ev_i;
-    uint32_t min_exp;
-    uint32_t Greq;
-    uint32_t Greq2;
-    uint32_t cur_exp;
-    uint32_t th[10];
-    uint32_t cur_ev_q;
-    uint32_t target_ev_q;
-    uint32_t S;
-    uint32_t denom;
-    uint32_t denom2;
-    /* Q-format */
-    uint32_t q = _AePointPos.data[0] & 31; if (q == 0) q = 10;
+	uint32_t q = _AePointPos.data[0], sh = q & 31;
+	uint32_t *reg = _ae_reg.data;
+	const uint32_t *th = ae_exp_th.data;
+	uint32_t max_it, max_ag, max_dg, min_it, min_ag, min_dg;
+	uint32_t ev, target, it, ag, dg, i, v;
 
-    /* Current state (short exposure + unity gains as starting point) */
-    cur_exp = data_d04a8 ? data_d04a8 : 0x800;
-    cur_ag = 0x400; /* Q10 unity */
-    cur_dg = 0x400; /* Q10 unity */
+	ev = fix_point_mult3_32(q, reg[0] << sh, reg[1], reg[2]);
 
-    /* Build working EV list (10 entries) from ae1_ev_list with optional HDR scaling */
-    for (int i = 0; i < 10; ++i) {
-        uint32_t v = ae1_ev_list.data[i];
-        if (_ae1_hdr_cfg.enable) {
-            v = (v * (_ae1_hdr_cfg.scale >> 7)) ? (v * (_ae1_hdr_cfg.scale >> 7)) : v;
-        }
-        if (v == 0) v = 1;
-        work_ev[i] = v;
-    }
+	/* AE1 curve, scaled by the compensation (Q7) when it is on; never 0 */
+	for (i = 0; i < 10; i++) {
+		v = ae1_ev_list.data[i];
+		if (ae_comp_param.data[0] == 1)
+			v = (v * ae_comp_param.data[3]) >> 7;
+		ae1_comp_ev_list.data[i] = v ? v : 1;
+	}
+	target = tisp_ae1_target(ev, sh) << sh;
 
-    /* Threshold table: use first 10 entries of ae_exp_th (ascending) */
-    for (int i = 0; i < 10; ++i) th[i] = ae_exp_th.data[i];
+	max_it = th[8];
+	max_ag = th[9];
+	max_dg = th[11];
+	min_it = th[12];
+	min_ag = th[13];
+	min_dg = th[15];
 
-    /* Compute current EV in Q: (exp<<q)*ag*dg */
-    cur_ev_q = fix_point_mult3_32(q,
-                                           cur_exp << (q & 31),
-                                           cur_ag,
-                                           cur_dg);
+	/* the tuple applied last */
+	it = _ae_result.data[3];
+	ag = _ae_result.data[4];
+	dg = _ae_result.data[5];
 
-    /* Target EV via linear interpolation on thresholds */
-    cur_ev_i = cur_ev_q >> (q & 31);
-    target_ev = work_ev[0];
-    if (cur_ev_i <= th[0]) {
-        target_ev = work_ev[0];
-    } else if (cur_ev_i >= th[9]) {
-        target_ev = work_ev[9];
-    } else {
-        int idx = -1;
-        uint32_t x0;
-        uint32_t x1;
-        uint32_t y0;
-        uint32_t y1;
-        uint32_t dx;
-        uint32_t num;
-        for (int i = 0; i < 9; ++i) {
-            if (th[i] <= cur_ev_i && cur_ev_i <= th[i+1]) { idx = i; break; }
-        }
-        if (idx < 0) idx = 0;
-        x0 = th[idx];
-        x1 = th[idx+1];
-        y0 = work_ev[idx];
-        y1 = work_ev[idx+1];
-        dx = (x1 > x0) ? (x1 - x0) : 1;
-        num = (cur_ev_i > x0) ? (cur_ev_i - x0) : 0;
-        do { u64 tmp = (u64)(y1 - y0) * (u64)num; do_div(tmp, dx); target_ev = y0 + (uint32_t)tmp; } while (0);
-    }
-    target_ev_q = target_ev << (q & 31);
+	if (target == fix_point_mult3_32(q, ag, dg, it << sh) &&
+	    data_a0df8 == 0 && data_a0dfc != 0)
+		goto store;	/* on target and nothing changed: keep it */
 
-    /* If already at/over target, keep current */
-    if (target_ev_q <= cur_ev_q) {
-        data_afcd8 = cur_exp;
-        tisp_set_ae1_ag(cur_ag, cur_dg);
-        return 0;
-    }
+	data_a0dfc = 1;
+	data_a0df8 = 0;
 
-    /* Compute required scale S = target / current */
-    S = fix_point_div_32(q, target_ev_q, cur_ev_q); /* Q factor */
+	if (tisp_ae_ctrls[16] == 0) {
+		/* automatic: factors over the minimum tuple */
+		uint32_t min_it_q = min_it << sh;
+		uint32_t min_ev = fix_point_mult3_32(q, min_it_q, min_ag, min_dg);
+		uint32_t need, f_it, f_ag, f_dg;
 
-    /* First, try to apply scale to exposure within bounds */
-    min_exp = 0x100;
-    max_exp = 0x40000;
-    new_exp_q = fix_point_mult2_32(q, cur_exp << (q & 31), S);
-    new_exp = new_exp_q >> (q & 31);
-    if (new_exp < min_exp) new_exp = min_exp;
-    if (new_exp > max_exp) new_exp = max_exp;
+		it = min_it;
+		ag = min_ag;
+		dg = min_dg;
+		if (!(min_ev < target))
+			goto store;
 
-    /* Residual gain factor after exposure change */
-    denom = fix_point_mult2_32(q, new_exp << (q & 31), fix_point_mult2_32(q, cur_ag, cur_dg));
-    Greq = fix_point_div_32(q, target_ev_q, denom); /* Q factor */
+		need = fix_point_div_32(q, target, min_ev);
+		f_it = fix_point_div_32(q, max_it << sh, min_it_q);
+		f_ag = fix_point_div_32(q, max_ag, min_ag);
+		f_dg = fix_point_div_32(q, max_dg, min_dg);
 
-    /* Split residual gain into AG then DG within limits */
-    min_ag = 0x200;
-    max_ag = 0x1000;
-    min_dg = 0x200;
-    max_dg = 0x1000;
+		if (!(f_it < need)) {
+			/* lines alone reach it: whole multiples, analog gain takes the fraction */
+			f_it = (need >> sh) << sh;
+			f_ag = fix_point_div_32(q, need, f_it);
+			f_dg = 1U << sh;
+		} else if (!(fix_point_mult2_32(q, f_it, f_ag) < need)) {
+			f_ag = fix_point_div_32(q, need, f_it);
+			f_dg = 1U << sh;
+		} else if (!(fix_point_mult3_32(q, f_it, f_ag, f_dg) < need)) {
+			f_dg = fix_point_div_32(q, need, fix_point_mult2_32(q, f_it, f_ag));
+		}
+		/* else: everything at its maximum */
 
-    new_ag_q = fix_point_mult2_32(q, cur_ag, Greq);
-    new_ag = new_ag_q; /* already Q-scaled */
-    if (new_ag < min_ag) new_ag = min_ag;
-    if (new_ag > max_ag) new_ag = max_ag;
+		it = fix_point_mult2_32(q, f_it, min_it_q) >> sh;
+		ag = fix_point_mult2_32(q, f_ag, min_ag);
+		dg = fix_point_mult2_32(q, f_dg, min_dg);
+	} else if (tisp_ae_ctrls[16] == 1) {
+		/* manual lines (tisp_ae_ctrls[19], clamped): the gains follow */
+		uint32_t it_q, need;
 
-    denom2 = fix_point_mult3_32(q,
-                                          new_exp << (q & 31),
-                                          new_ag,
-                                          cur_dg);
-    Greq2 = fix_point_div_32(q, target_ev_q, denom2);
-    new_dg_q = fix_point_mult2_32(q, cur_dg, Greq2);
-    new_dg = new_dg_q;
-    if (new_dg < min_dg) new_dg = min_dg;
-    if (new_dg > max_dg) new_dg = max_dg;
+		it = min_it;
+		if (min_it < tisp_ae_ctrls[19])
+			it = tisp_ae_ctrls[19] < max_it ? tisp_ae_ctrls[19] : max_it;
+		tisp_ae_ctrls[19] = it;
+		it_q = it << sh;
+		ag = min_ag;
+		dg = min_dg;
 
-    data_afcd8 = new_exp;
-    ae1_last_exp = new_exp;
-    tisp_set_ae1_ag(new_ag, new_dg);
+		if (fix_point_mult3_32(q, it_q, min_ag, min_dg) < target) {
+			need = fix_point_div_32(q, target, it_q);
+			if (!(fix_point_mult2_32(q, max_ag, min_dg) < need)) {
+				ag = fix_point_div_32(q, target, fix_point_mult2_32(q, it_q, min_dg));
+			} else {
+				dg = fix_point_div_32(q, target, fix_point_mult2_32(q, it_q, max_ag));
+				if (!(dg < max_dg))
+					dg = max_dg;
+				ag = max_ag;
+			}
+		}
+	} else {
+		it = 1;
+		ag = 0x400;
+		dg = 0x400;
+	}
 
-    /* Flags */
-    ae1_change_flag = ae1_first_run ? 1 : 0;
-    ae1_first_run = 0;
-
-    pr_debug("tisp_ae1_expt: q=%u ev_cur=%u ev_tgt=%u exp=%u ag=0x%x dg=0x%x\n",
-             q, cur_ev_i, target_ev, new_exp, new_ag, new_dg);
-    return 0;
+store:
+	reg[3] = it;
+	reg[4] = ag;
+	reg[5] = dg;
+	return 0;
 }
 
-/* tisp_set_ae1_ag - OEM-matching AE1 analog gain setter.
- *
- * OEM (0x51a14) calls tisp_set_sensor_analog_gain_short() which goes through
- * data_a2ef8 — a function pointer set during sensor registration.  On non-WDR
- * sensors (GC2053), alloc_again_short is not registered, so this is a no-op.
- *
- * CRITICAL: This may be called from tisp_event_process with IRQs disabled.
- * Must NOT do I2C.  Previous version called tx_isp_send_event_to_remote()
- * which triggered sensor_set_expo() → i2c_transfer() — unsafe.
+/*
+ * Send the short analog gain. What the sensor did not take goes into the
+ * ISP digital gain (limit ae_exp_th.data[11]); the sensor's own digital
+ * gain stays 1.0. Nothing is sent while the tuple equals the one applied
+ * last, unless data_a0de4 forces it or the gain hold (tisp_ae_ctrls[24]) is
+ * on: then tisp_ae_ctrls[18] / [25] * [27] are the gains.
  */
-static void tisp_set_ae1_ag(uint32_t ag_q10, uint32_t dg_q10)
+static void tisp_set_ae1_ag(void)
 {
-    /* Cache desired gains for AE register mapping */
-    ae1_ag_q10_cur = ag_q10;
-    ae1_dg_q10_cur = dg_q10;
+	uint32_t q = _AePointPos.data[0];
+	uint32_t *reg = _ae_reg.data;
+	uint32_t ag = reg[4], dg = reg[5];
+	uint32_t wanted, applied;
 
-    /* AE1 internal analog-gain register value */
-    data_afce0 = 0x100;
-    pr_debug("tisp_set_ae1_ag: ag_q10=0x%x dg_q10=0x%x (no sensor write — non-WDR)\n",
-             ag_q10, dg_q10);
+	if (data_a0de4 == 1 || _ae_result.data[4] != ag ||
+	    _ae_result.data[5] != dg || tisp_ae_ctrls[24] != 0) {
+		if (tisp_ae_ctrls[24] != 0) {
+			dg = fix_point_mult2_32(q, tisp_ae_ctrls[25], tisp_ae_ctrls[27]);
+			ag = tisp_ae_ctrls[18];
+		}
+
+		ag1_new = tisp_set_sensor_analog_gain_short(ag);
+		tisp_ae_ctrls[18] = ag1_new;
+		dg1_new = 0x400;
+		tisp_ae_ctrls[25] = 0x400;
+
+		wanted = fix_point_mult2_32(q, ag, dg);
+		applied = fix_point_mult2_32(q, ag1_new, dg1_new);
+		dg1_new = fix_point_div_32(q, wanted, applied);
+		if (ae_exp_th.data[11] < dg1_new)
+			dg1_new = ae_exp_th.data[11];
+
+		data_a0de4 = 0;
+		tisp_ae_ctrls[27] = dg1_new;
+	}
+
+	reg[4] = ag1_new;
+	reg[5] = dg1_new;
 }
+
+/*
+ * One AE1 step: new short tuple, sensor lines and gain, the history shifted
+ * by one frame, and the ISP digital gain of the frame the sensor shows now
+ * (EffectFrame = _exp_parameter.data[10] frames back) into 0x100c / 0x1010.
+ * The vendor's Tiziano_ae1_fpga (0x522cc) only fills the WDR block means;
+ * tisp_ae1_get_statistics() does that here. Not vendor: the depth is
+ * limited to the cache size (the vendor runs past the arrays).
+ */
+static int tisp_ae1_process_impl(void)
+{
+	uint32_t q = _AePointPos.data[0], sh = q & 31;
+	uint32_t dg_regs[2] = { 0x04000400, 0x04000400 };
+	uint32_t linear_pair[2] = { 1U << sh, 1U << sh };
+	uint32_t *reg = _ae_reg.data;
+	uint32_t n, i;
+
+	tisp_ae1_expt();
+	tisp_set_sensor_integration_time_short(reg[3]);
+	tisp_set_ae1_ag();
+
+	n = _exp_parameter.data[10];
+	if (n > AE1_EFFECT_MAX)
+		n = AE1_EFFECT_MAX;
+
+	for (i = n + 1; i > 0; i--) {
+		ev1_cache[i] = ev1_cache[i - 1];
+		ad1_cache[i] = ad1_cache[i - 1];
+	}
+	ev1_cache[0] = fix_point_mult3_32(q, reg[3] << sh, reg[4], reg[5]);
+	ad1_cache[0] = fix_point_mult2_32(q, reg[4], reg[5]);
+
+	for (i = n; i > 0; i--) {
+		ag1_cache[i] = ag1_cache[i - 1];
+		dg1_cache[i] = dg1_cache[i - 1];
+	}
+	ag1_cache[0] = reg[4];
+	dg1_cache[0] = reg[5];
+
+	if (data_a0e08 == 1) {
+		/* first step after a mode change: the whole history is this tuple */
+		data_a0e08 = 0;
+		for (i = 1; i <= n + 1; i++) {
+			ev1_cache[i] = ev1_cache[0];
+			ad1_cache[i] = ad1_cache[0];
+		}
+		for (i = 1; i <= n; i++) {
+			ag1_cache[i] = ag1_cache[0];
+			dg1_cache[i] = dg1_cache[0];
+		}
+	}
+
+	JZ_Isp_Ae_Dg2reg(q, dg_regs, dg1_cache[n], linear_pair);
+	system_reg_write_ae(3, 0x100c, dg_regs[0]);
+	system_reg_write_ae(3, 0x1010, dg_regs[1]);
+	return 0;
+}
+
+/* Event 6 callback (pushed by ae1_interrupt_hist in WDR mode only). */
+static void tisp_ae1_process(void)
+{
+	tisp_ae1_ctrls_update();
+	tisp_ae1_process_impl();
+}
+#line 17169
 
 /* Initialize the two eight-word AE exposure groups exactly as stock T31 does.
  * The tuning blob owns the requested limits; the shared sensor-control object
@@ -33169,45 +33277,38 @@ static uint32_t tisp_set_sensor_digital_gain_short(uint32_t requested_gain)
     return final_gain;
 }
 
+/*
+ * tisp_set_sensor_integration_time_short (vendor 0x4e74c): the sensor
+ * rounds the short lines (_ae_reg.data[3] = what it took) and gets its
+ * register value. If it changed the lines, the short analog gain
+ * (_ae_reg.data[4]) is scaled by requested / taken, so the exposure stays.
+ * With the gain hold on (tisp_ae_ctrls[24]) the held lines
+ * (tisp_ae_ctrls[19]) are sent instead and the gain is left alone.
+ */
 static void tisp_set_sensor_integration_time_short(uint32_t time)
 {
-    void *sensor_token;
-    int16_t short_it_value;
+	uint32_t q = _AePointPos.data[0], sh = q & 31;
+	uint32_t *reg = _ae_reg.data;
+	void *sensor_token = NULL;
+	uint32_t taken;
 
-    pr_debug("tisp_set_sensor_integration_time_short: Setting short integration time to %u\n", time);
+	if (tisp_ae_ctrls[24] != 0) {
+		taken = data_b2ef0(tisp_ae_ctrls[19], &sensor_token);
+		reg[3] = taken;
+		tisp_ae_ctrls[19] = taken;
+		data_b2ef8((uint16_t)(uintptr_t)sensor_token, 0);
+		return;
+	}
 
-    /* No analog-gain floor configured: honour the requested short
-     * integration time directly. */
-    if (data_c470c == 0) {
-        /* Clip through the sensor's short integration-time allocator. */
-        int32_t allocated_time = data_b2ef0(time, &sensor_token);
-        data_d04a8 = allocated_time;
-
-        /* If the sensor clipped the time, rescale the short-frame gain:
-         * gain *= requested / allocated, keeping the exposure constant. */
-        if (time != (uint32_t)allocated_time) {
-            int32_t point_pos = _AePointPos.data[0];
-
-            int32_t gain_product = fix_point_mult2_32(point_pos, data_d04ac,
-                                                      time << (point_pos & 0x1f));
-
-            int32_t point_pos_again = _AePointPos.data[0];
-
-            data_d04ac = fix_point_div_32(point_pos_again, gain_product,
-                                          allocated_time << (point_pos_again & 0x1f));
-        }
-
-        /* Write the short-frame integration value, then cache it. */
-        data_b2ef8((uint32_t)short_it_value, 0);
-        data_c46f8 = data_d04a8;
-    } else {
-        /* Analog-gain floor active: reuse the cached short time. */
-        int32_t allocated_time = data_b2ef0(data_c46f8, &sensor_token);
-        data_d04a8 = allocated_time;
-        data_c46f8 = allocated_time;
-        data_b2ef8((uint32_t)short_it_value, 0);
-    }
+	taken = data_b2ef0(time, &sensor_token);
+	reg[3] = taken;
+	if (taken != time)
+		reg[4] = fix_point_div_32(q, fix_point_mult2_32(q, reg[4], time << sh),
+					  taken << sh);
+	data_b2ef8((uint16_t)(uintptr_t)sensor_token, 0);
+	tisp_ae_ctrls[19] = reg[3];
 }
+#line 34033
 
 /* tisp_set_sensor_analog_gain_short — OEM EXACT (0x4e888).
  * Same as tisp_set_sensor_analog_gain but uses alloc_again_short callback.
