@@ -2074,6 +2074,18 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   mode_only 1, linear 1`). `--mutate`: 162 of 162 table mutants die. Guard `t41_params_copy_1673_check` (table
   checksum, copy rules, 8 source mutants; oracle when `T41_OEM_KO` and `T41_RECOVERED_O` are set).
 - Not device-tested (needs a T41 WDR sensor: WDR on, then off).
+## 2026-12-22: T41 dead lifted functions that read never-assigned locals removed (openimp #539)
+
+- A scan for lifted code that reads a local the lift only declared (class of openimp #1658 / #1673: a lost stack
+  argument or array slot) listed five more T41 functions. None of them has a caller any more:
+  T41 `video_input_cmd_set` (isp-w00 `.write` is `t41_video_input_cmd_set`, #1103), `tisp_ae_get_bv` with its getter
+  `tisp_g_ae_bv`, `tisp_ae_algo_handle`, `tisp_blc_ae_write_dgain` (live code: `t41ae_get_bv`, `t41_ae_algo_hw_set`,
+  `t41ae_blc_write_dgain` in `tx_isp_t41_ae_c.inc`) and `tisp_s_wdr_en_lifted` (the unused copy kept next to the
+  readable `tisp_s_wdr_en`, #1137). They were deleted instead of fixed: 1318 lines, no behaviour change. (The T40
+  `video_input_cmd_set` half of the original commit 27c8e906d is not part of this T41 chain.)
+- Proof: layout-pinned, normalised compare (first against origin/next 42e564ca5, repeated on the 2026-12-23 chain
+  base 1fa0dea09): every kept function SAME, only the six removed functions missing. Guard `t41_dead_lift_check`
+  lists the T41 names; `removed_unreachable.tsv` rows added.
 
 ## 2026-12-21: T31 AWB oracle finds the bin day block in any vendor ko (openimp #1638)
 
