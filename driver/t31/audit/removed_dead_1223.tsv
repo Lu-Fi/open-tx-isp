@@ -11,4 +11,10 @@ tiziano_bcsh_seed_fallback_defaults	tx_isp_tuning.c	- (own)	20	own fallback seed
 isp_event_dispatcher	tx_isp_tuning.c	- (own)	17	own wrapper, events run through tisp_event_process
 tx_isp_csi_irq_handler	tx_isp_csi.c	- (own)	115	its installer (tx_isp_csi_start) was removed earlier; stock nm lists no CSI irq/interrupt function
 cpm_read32	tx_isp_csi.c	- (own)	12	with tx_cpm_regs; no caller
+tx_isp_module_notify	tx_isp_module.c	- (own router around tx_isp_vic_notify)	44	no caller; the notify path calls tx_isp_vic_notify directly
+tx_isp_release_device	tx_isp_module.c	stock 0x1d0 (empty device release)	11	empty and not installed as a release callback
+vic_sensor_wire_bits	tx_isp_vic.c	- (own)	53	no caller
+__vb2_queue_cancel_stub	tx_isp_subdev.c	- (own)	5	static inline placeholder, no caller
+update_af_zone_data	tx_isp_tuning.c	- (own)	7	no caller
+tiziano_bcsh_reg_apply	tx_isp_tuning.c	- (own)	7	"legacy helper", no caller; tiziano_bcsh_update calls tiziano_bcsh_lut_parameter itself
 tisp_ae1_process (second copy)	tx_isp_module.c	tisp_ae1_process 0x53754/0x38 (the live one is in tx_isp_tuning.c)	302	openimp #1843: non-static but undeclared and uncalled (EXPORT_SYMBOL no-op); with its stub helpers tisp_ae1_ctrls_update, tisp_ae1_process_impl, tisp_ae1_expt, Tiziano_ae1_fpga, tisp_set_ae1_ag, JZ_Isp_Ae_Dg2reg, fix_point_mult2_32/3_32, tisp_set_sensor_integration_time_short and 36 variables; tx_isp_module.o 120 SAME, only this symbol gone
