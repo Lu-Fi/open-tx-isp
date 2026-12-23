@@ -41,6 +41,7 @@ static struct { unsigned int n; u32 e[MAXE][4]; } EV[2];
 static int side;
 static u8 *img;
 static u32 r_cfu, r_ctu, ub[24], nw, nl, w_act[8], w_ret[8], lk_fl[8], fl_seed;
+static u32 w_hit512;	/* 1 + index of the first wait that answered -ERESTARTSYS (-512), 0 = none */
 static void ev(u32 a, u32 b, u32 c, u32 d)
 {
 	unsigned int n = EV[side].n++;
@@ -92,6 +93,8 @@ static int w_common(u32 wq, u32 cond, u32 arg)
 		t32_g_wr32(img + O_CH, T32_DQ_STATE, t32_g_rd32(img + O_CH, T32_DQ_STATE) & ~1u);
 		break;
 	}
+	if ((int)w_ret[k] == -512 && !w_hit512)
+		w_hit512 = k + 1;
 	return (int)w_ret[k];
 }
 static int h_wait(u8 *wq, u8 *arg) { return w_common(T32O_PTR(wq), 1, T32O_PTR(arg)); }
@@ -145,7 +148,8 @@ static int fail(const char *what, unsigned int c)
 
 int main(void)
 {
-	unsigned int c, i, n = 60000, hit[6] = { 0 }, rq = 0;
+	unsigned int c, i, n = 60000, hit[6] = { 0 }, rq = 0, bv512 = 0;
+	u32 hit512 = 0, nw0 = 0;
 
 	img = t32o_alloc(IMGSZ);
 	for (c = 0; c < n; c++) {
@@ -197,13 +201,26 @@ int main(void)
 			memcpy(img, save0, IMGSZ);
 			EV[side].n = 0;
 			nw = nl = 0;
+			w_hit512 = 0;
 			memset(EV[side].e, 0, sizeof(EV[side].e));
 			if (!side) {
 				ro = (u32)t32_frame_channel_vb2_dqbuf(&os, T32O_HOST(chw), argw);
 				memcpy(save1, img, IMGSZ);
+				hit512 = w_hit512;
+				nw0 = nw;
 			} else {
 				rr = (u32)t32o_call(R(frame_channel_vb2_dqbuf), chw, argw, 0, 0, 0);
 			}
+		}
+		/*
+		 * Beyond vendor (#1490): a wait that answers -ERESTARTSYS ends our dequeue with -512 right there,
+		 * the vendor waits again.  Such cases check that behaviour instead of the vendor compare.
+		 */
+		if (hit512) {
+			if (ro != (u32)-512 || nw0 != hit512)
+				return fail("-ERESTARTSYS ends the wait loop (#1490)", c);
+			bv512++;
+			continue;
 		}
 		if (ro != rr)
 			return fail("return value", c);
@@ -218,7 +235,7 @@ int main(void)
 	/* DQBUF word 22 (#414): vendor runs (QEMU, vendor libimp): 3 in every IVDC direct-mode DQBUF, 0 in memory mode */
 	if (t32_dq_frame_type(1) != 3 || t32_dq_frame_type(0) != 0 || t32_dq_frame_type(2) != 3)
 		return fail("frame type: direct 3 / memory 0", 0);
-	printf("t32_fchdq_oracle: %u cases, 0 mismatches; 0 / -22 / -12 / wait error: %u %u %u %u; requeued: %u\n",
-	       n, hit[0], hit[1], hit[2], hit[3], rq);
+	printf("t32_fchdq_oracle: %u cases, 0 mismatches; 0 / -22 / -12 / wait error: %u %u %u %u; requeued: %u; "
+	       "-ERESTARTSYS returned (#1490): %u\n", n, hit[0], hit[1], hit[2], hit[3], rq, bv512);
 	return 0;
 }
