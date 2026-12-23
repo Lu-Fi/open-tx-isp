@@ -1,0 +1,5 @@
+# Beyond-vendor oracle exceptions (mergeq.sh, user OK 2026-12-23). An automatic merge-oracle "<soc> <function>: DEVIATION"
+# is not red only if (a) the exact soc + function is listed here, (b) docs/BEYOND_VENDOR.md has a row naming the function
+# and the issue, (c) the guard make target ran in the same full check, passed and printed no SKIP. Anything else stays red.
+# soc<TAB>function<TAB>#issue<TAB>guard make target (checks the intended difference)
+t40	tisp_data_info_get	#1771	t40_data_info_1771_check
