@@ -5172,3 +5172,10 @@ t41_vic_start_1659_check:
 # openimp #1745: T41 mipi_phy_stream_on compares the channel state signed and computes the settle time like stock; oracle with T41_OEM_KO + T41_NOINL_O
 t41_mipi_on_1745_check:
 	sh ./check_t41_mipi_on_1745.sh --mutate
+
+# openimp #1860: T41 fix_point_div_32 with a zero divisor follows the XBurst2 divu (hi = x, lo = 0); host + vendor oracle
+CHECK_TARGETS += t41_fix_div32_1860_check
+ORACLES += t41_fix_div32_1860_check
+.PHONY: t41_fix_div32_1860_check
+t41_fix_div32_1860_check:
+	sh ./check_t41_fix_div32_1860.sh --mutate
