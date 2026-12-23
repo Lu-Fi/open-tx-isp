@@ -25,13 +25,13 @@ PY
 		echo "t33_binoracle bcshct: mutation NOT detected: $a => $b"; NF=$((NF + 1))
 	else NM=$((NM + 1)); fi
 done <<'M'
-tx_isp_t33_bcsh.h@		if ((u32)seg == t33_le32(st + 0x24) && !(seg & 1))@		if ((u32)seg == t33_le32(st + 0x24) && (seg & 1))
-tx_isp_t33_bcsh.h@		if ((d < 0 ? -d : d) <= (int)t32_tp_le16(sec + 0xac))@		if ((d < 0 ? -d : d) < (int)t32_tp_le16(sec + 0xac))
-tx_isp_t33_bcsh.h@		d = ct - (int)t33_le32(st + 0x20);@		d = ct - (int)t33_le32(st + 0x24);
+tx_isp_t33_bcsh.h@		if ((u32)seg == t33_le32(st + T33_BCSH_ST_CT_SEG) && !(seg & 1))@		if ((u32)seg == t33_le32(st + T33_BCSH_ST_CT_SEG) && (seg & 1))
+tx_isp_t33_bcsh.h@		if ((d < 0 ? -d : d) <= (int)t32_tp_le16(sec + T33_BCSH_SEC_CT_THRESH))@		if ((d < 0 ? -d : d) < (int)t32_tp_le16(sec + T33_BCSH_SEC_CT_THRESH))
+tx_isp_t33_bcsh.h@		d = ct - (int)t33_le32(st + T33_BCSH_ST_CT);@		d = ct - (int)t33_le32(st + T33_BCSH_ST_CT_SEG);
 tx_isp_t33_bcsh.h@		if (!force)@		if (force)
 tx_isp_t33_bcsh.h@	st[0x29] = st[0x29] == 0xff ? 0 : st[0x29] + 1;@	st[0x29] = st[0x29] == 0xfe ? 0 : st[0x29] + 1;
-tx_isp_t33_bcsh.h@	st[0x29] = st[0x29] == 0xff ? 0 : st[0x29] + 1;@	st[0x28] = st[0x28] == 0xff ? 0 : st[0x28] + 1;
-tx_isp_t33_bcsh.h@		hue = sec[0x4a7] ? sec[0x4ac] : 0x80;@		hue = sec[0x4a7] ? sec[0x4ac] : 0x7f;
+tx_isp_t33_bcsh.h@	st[0x29] = st[0x29] == 0xff ? 0 : st[0x29] + 1;@	st[T33_BCSH_ST_EV_COUNT] = st[T33_BCSH_ST_EV_COUNT] == 0xff ? 0 : st[T33_BCSH_ST_EV_COUNT] + 1;
+tx_isp_t33_bcsh.h@		hue = sec[T33_BCSH_SEC_HUE] ? sec[T33_BCSH_SEC_HUE_FIX] : 0x80;@		hue = sec[T33_BCSH_SEC_HUE] ? sec[T33_BCSH_SEC_HUE_FIX] : 0x7f;
 tx_isp_t33_bcsh.h@	if (r)@	if (!r)
 tx_isp_t33_bcsh.h@	int r = t33_bcsh_ct_interp(st, sec, lut, ct, 0);@	int r = t33_bcsh_ct_interp(st, sec, lut, ct, 1);
 M
