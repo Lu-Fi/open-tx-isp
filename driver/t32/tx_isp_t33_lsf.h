@@ -42,11 +42,52 @@ static const struct t33_tcmd t33_lsf_tmpl[] = {
 	{ 0x25040, 1, 1 },
 };
 
-/* tisp_ev_intp_uint8_t / tisp_bv_intp_uint8_t: 11 u8 points over 11 LE u32 knots (bv: falling) */
-static inline u32 t33_intp_u8(u32 x, const u8 *e, const u8 *t, int bv)
-{
-	return bv ? t33_bv_intp_u8(x, e, t) : t33_ev_intp_u8(x, e, t);
-}
+#define T33_LSF_S_LPF_SIGMA	0x1f	/* 11-point u8 table: sigma of the 7 x 7 low pass */
+
+/*
+ * list 37: slot, kind, shift, section offset, mask (func_lce_para_update).
+ * Two filter stages of the same layout (0x25078.. and 0x25090..) and the
+ * size fields of t33_lce_size.
+ */
+static const struct t33_lce_field t33_lsf_map[] = {
+	/* 0x2505c .. 0x2506c: remainders, cell and pixel reciprocals */
+	{ 9, T33_LCE_F_U8, 8, T33_LCE_S_REM_H, 0xf }, { 9, T33_LCE_F_U8, 0, T33_LCE_S_REM_W, 0x1f },
+	{ 0xa, T33_LCE_F_U16, 0, T33_LCE_S_CELL_RCP + 0, 0xffff }, { 0xa, T33_LCE_F_U16, 16, T33_LCE_S_CELL_RCP + 2, 0xffff },
+	{ 0xb, T33_LCE_F_U16, 0, T33_LCE_S_CELL_RCP + 4, 0xffff }, { 0xb, T33_LCE_F_U16, 16, T33_LCE_S_CELL_RCP + 6, 0xffff },
+	{ 0xc, T33_LCE_F_U32, 0, T33_LCE_S_PIXELS, 0x7fffff },
+	{ 0xd, T33_LCE_F_U8, 0, T33_LCE_S_PIXEL_RCP, 0x7ff },
+	/* 0x25070 */
+	{ 0xe, T33_LCE_F_U8, 0, T33_LCE_S_LSF_EN, 1 }, { 0xe, T33_LCE_F_U8, 4, 0xc9, 1 },
+	{ 0xe, T33_LCE_F_U8, 8, 0x2ca, 0x3f }, { 0xe, T33_LCE_F_TAB8, 24, 0xb8, 0xff },
+	/* first stage */
+	{ 0xf, T33_LCE_F_U8, 0, 0xd7, 1 }, { 0xf, T33_LCE_F_TAB8, 8, 0xcc, 0x1f }, { 0xf, T33_LCE_F_U8, 16, 0xcb, 0x1f },
+	{ 0x10, T33_LCE_F_U8, 0, 0xd8, 0xff }, { 0x10, T33_LCE_F_U8, 16, 0xd9, 0xff },
+	{ 0x11, T33_LCE_F_TAB8, 0, 0xda, 0xff }, { 0x11, T33_LCE_F_TAB8, 8, 0xe5, 0xff },
+	{ 0x11, T33_LCE_F_TAB8, 16, 0xf0, 0xff }, { 0x11, T33_LCE_F_TAB8, 24, 0xfb, 0xff },
+	{ 0x12, T33_LCE_F_U8, 0, 0x111, 0xff }, { 0x12, T33_LCE_F_U8, 8, 0x112, 0xff },
+	{ 0x12, T33_LCE_F_U8, 16, 0x113, 0xff }, { 0x12, T33_LCE_F_TAB8, 24, 0x106, 0xff },
+	{ 0x13, T33_LCE_F_U8, 0, 0x114, 1 }, { 0x13, T33_LCE_F_U8, 8, 0x115, 1 }, { 0x13, T33_LCE_F_U8, 16, 0x116, 1 },
+	/* second stage */
+	{ 0x15, T33_LCE_F_U8, 0, 0x163, 1 }, { 0x15, T33_LCE_F_TAB8, 8, 0x158, 0x1f }, { 0x15, T33_LCE_F_U8, 16, 0x157, 0x1f },
+	{ 0x16, T33_LCE_F_U8, 0, 0x164, 0xff }, { 0x16, T33_LCE_F_U8, 16, 0x165, 0xff },
+	{ 0x17, T33_LCE_F_TAB8, 0, 0x166, 0xff }, { 0x17, T33_LCE_F_TAB8, 8, 0x171, 0xff },
+	{ 0x17, T33_LCE_F_TAB8, 16, 0x17c, 0xff }, { 0x17, T33_LCE_F_TAB8, 24, 0x187, 0xff },
+	{ 0x18, T33_LCE_F_U8, 0, 0x19d, 0xff }, { 0x18, T33_LCE_F_U8, 8, 0x19e, 0xff },
+	{ 0x18, T33_LCE_F_U8, 16, 0x19f, 0xff }, { 0x18, T33_LCE_F_TAB8, 24, 0x192, 0xff },
+	{ 0x19, T33_LCE_F_U8, 0, 0x1a0, 1 }, { 0x19, T33_LCE_F_U8, 8, 0x1a1, 1 }, { 0x19, T33_LCE_F_U8, 16, 0x1a2, 1 },
+};
+
+/*
+ * The four sets of 32 Gauss weights: parameter triple k of the section,
+ * the section offset the vendor writes the set back to, its first list slot
+ * (eight port words).
+ */
+static const struct {
+	u16 back;
+	u8 slot;
+} t33_lsf_wgt[4] = {
+	{ 0x1a3, 0x33 }, { 0x1c3, 0x3c }, { 0x117, 0x21 }, { 0x137, 0x2a },
+};
 
 /*
  * tisp_lce_gauss_lpf: 7 x 7 kernel e^-(r^2 / sigma^2) (sigma at least 9),
@@ -119,11 +160,9 @@ static inline u32 t33_lsf_pack4(const u8 *w)
  */
 static inline int t33_lsf_init(u8 *s, u32 ev, u32 bv, u32 buf, u32 hist, u32 *l, u32 cap)
 {
-	static const u16 tb[20] = { 0x1f, 0x2a, 0x35, 0x40, 0x4b, 0x56, 0x61, 0xb8, 0xcc, 0xda,
-				    0xe5, 0xf0, 0xfb, 0x106, 0x158, 0x166, 0x171, 0x17c, 0x187, 0x192 };
-	u32 v[20], lpf[10], k, x;
-	u8 w[4][32];
-	int len, isbv;
+	int isbv = s[T33_LCE_S_BV_MODE] != 0, len;
+	u32 lpf[10], k, j;
+	u8 w[32];
 
 	len = t33_rcfg_tmpl_init(l, cap, t33_lsf_tmpl, ARRAY_SIZE(t33_lsf_tmpl));
 	if (len <= 0)
@@ -131,47 +170,25 @@ static inline int t33_lsf_init(u8 *s, u32 ev, u32 bv, u32 buf, u32 hist, u32 *l,
 	/* tisp_lce_malloc_cfg */
 	T33_SW(l, 7, buf);
 	T33_SW(l, 8, buf);
-	if (s[0x2fb] == 1 && s[0xc8] == 1)
+	if (t33_lce_lsf_mode(s))
 		T33_SW(l, T33_LSF_SLOT_HIST, hist);
-	/* the init's u8 interpolations (v[0] = sigma of the low pass, v[7] = 0x628, ...) */
-	isbv = s[0x3d9] != 0;
-	x = isbv ? bv : ev;
-	for (k = 0; k < 20; k++)
-		v[k] = t33_intp_u8(x, s + (isbv ? 0x328 : 0x2fc), s + tb[k], isbv);
-	/* func_lce_para_update: the low pass and the four weight sets */
-	t33_lce_gauss_lpf(v[0] & 0xff, lpf);
-	t33_lce_gauss_wgt(s[0xac], s[0xad], s[0xae], w[0]);	/* 0x7cc */
-	t33_lce_gauss_wgt(s[0xaf], s[0xb0], s[0xb1], w[1]);	/* 0x84c */
-	t33_lce_gauss_wgt(s[0xb2], s[0xb3], s[0xb4], w[2]);	/* 0x68c */
-	t33_lce_gauss_wgt(s[0xb5], s[0xb6], s[0xb7], w[3]);	/* 0x70c */
-	memcpy(s + 0x1a3, w[0], 32);
-	memcpy(s + 0x1c3, w[1], 32);
-	memcpy(s + 0x117, w[2], 32);
-	memcpy(s + 0x137, w[3], 32);
+	/* func_lce_para_update: the low pass at the EV's sigma, five words of two weights */
+	t33_lce_gauss_lpf(t33_intp_u8(isbv ? bv : ev, s + (isbv ? T33_LCE_S_BV_KNOT : T33_LCE_S_EV_KNOT),
+				      s + T33_LSF_S_LPF_SIGMA, isbv) & 0xff, lpf);
 	for (k = 0; k < 5; k++)
 		T33_SW(l, 0x1b + k, (lpf[2 * k + 1] & 0xfffU) << 16 | (lpf[2 * k] & 0xfffU));
-	T33_SW(l, 9, (s[8] & 0xfU) << 8 | (s[9] & 0x1fU));
-	T33_SW(l, 0xa, (u32)t32_tp_le16(s + 0x2f2) | (u32)t32_tp_le16(s + 0x2f4) << 16);
-	T33_SW(l, 0xb, (u32)t32_tp_le16(s + 0x2f6) | (u32)t32_tp_le16(s + 0x2f8) << 16);
-	T33_SW(l, 0xc, t33_le32(s + 0x2e4) & 0x7fffffU);
-	T33_SW(l, 0xd, (u32)(s[5] != 4) << 16 | (s[0x2e8] & 0x7ffU));
-	T33_SW(l, 0xe, (s[0xc8] & 1U) | v[7] << 24 | (s[0xc9] & 1U) << 4 | (s[0x2ca] & 0x3fU) << 8);
-	T33_SW(l, 0xf, (v[8] & 0x1fU) << 8 | (s[0xcb] & 0x1fU) << 16 | (s[0xd7] & 1U));
-	T33_SW(l, 0x10, (u32)s[0xd9] << 16 | s[0xd8]);
-	T33_SW(l, 0x11, (v[9] & 0xffU) | v[12] << 24 | (v[10] & 0xffU) << 8 | (v[11] & 0xffU) << 16);
-	T33_SW(l, 0x12, (u32)s[0x111] | v[13] << 24 | (u32)s[0x112] << 8 | (u32)s[0x113] << 16);
-	T33_SW(l, 0x13, (s[0x115] & 1U) << 8 | (s[0x116] & 1U) << 16 | (s[0x114] & 1U));
-	for (k = 0; k < 8; k++) {
-		T33_SW(l, 0x21 + k, t33_lsf_pack4(w[2] + 4 * k));
-		T33_SW(l, 0x2a + k, t33_lsf_pack4(w[3] + 4 * k));
-		T33_SW(l, 0x33 + k, t33_lsf_pack4(w[0] + 4 * k));
-		T33_SW(l, 0x3c + k, t33_lsf_pack4(w[1] + 4 * k));
+	/* the four weight sets: into their ports and back into the section */
+	for (k = 0; k < ARRAY_SIZE(t33_lsf_wgt); k++) {
+		const u8 *par = s + T33_LCE_S_GAUSS + 3 * k;
+
+		t33_lce_gauss_wgt(par[0], par[1], par[2], w);
+		memcpy(s + t33_lsf_wgt[k].back, w, sizeof(w));
+		for (j = 0; j < 8; j++)
+			T33_SW(l, t33_lsf_wgt[k].slot + j, t33_lsf_pack4(w + 4 * j));
 	}
-	T33_SW(l, 0x15, (v[14] & 0x1fU) << 8 | (s[0x157] & 0x1fU) << 16 | (s[0x163] & 1U));
-	T33_SW(l, 0x16, (u32)s[0x165] << 16 | s[0x164]);
-	T33_SW(l, 0x17, (v[15] & 0xffU) | v[18] << 24 | (v[16] & 0xffU) << 8 | (v[17] & 0xffU) << 16);
-	T33_SW(l, 0x18, (u32)s[0x19d] | v[19] << 24 | (u32)s[0x19e] << 8 | (u32)s[0x19f] << 16);
-	T33_SW(l, 0x19, (s[0x1a1] & 1U) << 8 | (s[0x1a2] & 1U) << 16 | (s[0x1a0] & 1U));
+	/* bit 16 of 0x2506c: the soft update state is not 4; then every field of the section */
+	T33_SW(l, 0xd, (u32)(s[T33_LCE_S_SOFT] != 4) << 16);
+	t33_lce_fields(s, ev, bv, t33_lsf_map, ARRAY_SIZE(t33_lsf_map), l);
 	return len;
 }
 

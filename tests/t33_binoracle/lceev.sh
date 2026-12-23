@@ -10,7 +10,7 @@ KO=${T33_OEM_KO:-}; CC=${T33_CC:-${T40_CC:-}}
 PY="python3 $H/../../tools/ko_emu/diff_t33_lceev.py"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 "$H/build_emu.sh" "$CC" "$H/lceev.c" "$W/ok.o" || { echo "t33_binoracle lceev: FAIL build"; exit 1; }
-$PY "$KO" "$W/ok.o" --n "${N:-40}" --evs "${EVS:-4}" --poke "${POKE:-300}" || { echo "t33_binoracle lceev: FAIL"; exit 1; }
+$PY "$KO" "$W/ok.o" --n "${N:-40}" --evs "${EVS:-4}" --poke "${POKE:-300}" --lists "${LISTS:-120}" || { echo "t33_binoracle lceev: FAIL"; exit 1; }
 NM=0; NF=0
 while IFS='@' read -r fn f a b; do
 	[ -n "$fn" ] || continue
@@ -22,10 +22,25 @@ if a not in t: sys.exit(1)
 open(p, 'w').write(t.replace(a, b, 1))
 PY
 	"$H/build_emu.sh" "$CC" "$H/lceev.c" "$W/m.o" "$W/d" 2>/dev/null || { echo "t33_binoracle lceev: mutation does not build: $a"; exit 1; }
-	if $PY "$KO" "$W/m.o" --fn "$fn" --n 6 --evs 2 --poke 30 > /dev/null; then
+	if $PY "$KO" "$W/m.o" --fn "$fn" --n 6 --evs 2 --poke 30 --lists 16 > /dev/null; then
 		echo "t33_binoracle lceev: mutation NOT detected: $a => $b"; NF=$((NF + 1))
 	else NM=$((NM + 1)); fi
 done <<'M'
+lists@tx_isp_t33_lce.h@{ 4, T33_LCE_F_U8, 20, 0x1c, 0xf }@{ 4, T33_LCE_F_U8, 21, 0x1c, 0xf }
+lists@tx_isp_t33_lce.h@{ 0x1e, T33_LCE_F_TAB16, 16, T33_LCE_S_CURVE_PT + 3 * T33_LCE_TABLE_U16, 0x1ff }@{ 0x1e, T33_LCE_F_TAB16, 16, T33_LCE_S_CURVE_PT + 2 * T33_LCE_TABLE_U16, 0x1ff }
+lists@tx_isp_t33_lce.h@{ 0x26, T33_LCE_F_U32, 0, 0x2d7, 0xffffffffU }@{ 0x26, T33_LCE_F_U32, 0, 0x2d8, 0xffffffffU }
+lists@tx_isp_t33_lce.h@			val = t32_tp_le16(p);@			val = p[0];
+lists@tx_isp_t33_lce.h@	int isbv = s[T33_LCE_S_BV_MODE] != 0;@	int isbv = s[T33_LCE_S_BV_MODE] != 1;
+lists@tx_isp_t33_lce.h@	cells[2] = n2;@	cells[2] = n1;
+lists@tx_isp_t33_lce.h@	s[T33_LCE_S_PIXEL_RCP + 1] = 0xc;@	s[T33_LCE_S_PIXEL_RCP + 1] = 0xd;
+lists@tx_isp_t33_lce.h@	T33_SW(l, 0x11, 3);@	T33_SW(l, 0x11, 1);
+lists@tx_isp_t33_lsf.h@{ 0x1a3, 0x33 }, { 0x1c3, 0x3c }@{ 0x1a3, 0x3c }, { 0x1c3, 0x33 }
+lists@tx_isp_t33_lsf.h@t33_lce_gauss_wgt(par[0], par[1], par[2], w);@t33_lce_gauss_wgt(par[0], par[1], par[1], w);
+lists@tx_isp_t33_lsf.h@{ 0x12, T33_LCE_F_TAB8, 24, 0x106, 0xff }@{ 0x12, T33_LCE_F_TAB8, 24, 0x107, 0xff }
+lists@tx_isp_t33_lsf.h@{ 0xf, T33_LCE_F_TAB8, 8, 0xcc, 0x1f }@{ 0xf, T33_LCE_F_TAB8, 8, 0xcc, 0x3f }
+lists@tx_isp_t33_lsf.h@(u32)(s[T33_LCE_S_SOFT] != 4) << 16);@(u32)(s[T33_LCE_S_SOFT] != 4) << 17);
+lists@tx_isp_t33_lsf.h@		T33_SW(l, T33_LSF_SLOT_HIST, hist);@		T33_SW(l, T33_LSF_SLOT_HIST, buf);
+lists@tx_isp_t33_lsf.h@s + T33_LSF_S_LPF_SIGMA, isbv) & 0xff, lpf);@s + T33_LSF_S_LPF_SIGMA, isbv) & 0x7f, lpf);
 poke@tx_isp_t33_lceev.h@	T33_LIW(c, 0x52c) = T33_LIW(c, 0x04) != 4;@	T33_LIW(c, 0x52c) = T33_LIW(c, 0x04) != 3;
 leaf@tx_isp_t33_lceev.h@{ 0x5d0, 0x4a0 }@{ 0x5d0, 0x49c }
 leaf@tx_isp_t33_lceev.h@{ 0x5d4, 0x4a4, 21 }@{ 0x5d4, 0x4a4, 20 }
