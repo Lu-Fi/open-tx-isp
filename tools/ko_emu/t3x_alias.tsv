@@ -807,8 +807,10 @@ t32	t32_core_sensor_vts	NOVENDOR	no vendor function of this name (our glue / inf
 t32	t32_core_tuning_deinit	tisp_core_tuning_deinit	tisp	-
 t32	t32_core_tuning_init	tisp_core_tuning_init	tisp	sig: ours 3, vendor 0
 t32	t32_core_unlock	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_csc_api_get	tisp_csc_api_get	tisp	-
 t32	t32_csc_api_set	tisp_csc_api_set	tisp	-
 t32	t32_csc_copy	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_csc_ctx_setup	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_init (rule named); t32_csc_init maps by the stronger rule tisp	-
 t32	t32_csc_deinit	tisp_csc_deinit	tisp	-
 t32	t32_csc_get_full_range	tisp_csc_get_full_range	tisp	-
 t32	t32_csc_init	tisp_csc_init	tisp	-
@@ -2520,7 +2522,7 @@ t32	t33_core_bin_switch	NOVENDOR	no vendor function of this name (our glue / inf
 t32	t33_core_binsw	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_core_flip_request	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_core_sensor_dbus	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t33_csc_api_get	tisp_csc_api_get	tisp	-
+t32	t33_csc_api_get	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_api_get (rule tisp); t32_csc_api_get maps by the stronger rule tisp	-
 t32	t33_csc_api_set	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_api_set (rule tisp); t32_csc_api_set maps by the stronger rule tisp	-
 t32	t33_csc_fra_down	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_fra_down_interrupt	tisp_csc_fra_down_interrupt	tisp	sig: ours 5, vendor 0
