@@ -1968,7 +1968,7 @@ t32	t32_tmob_ev_update	NOVENDOR	ambiguous: 3 of ours map to tisp_tmo_ev_update (
 t32	t32_tmob_evu_adr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmob_evu_tmo	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmob_fpga	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t32_tmob_init	NOVENDOR	ambiguous: 3 of ours map to tisp_tmo_init (rule named); t32_tmo_init maps by the stronger rule tisp	-
+t32	t32_tmob_init	NOVENDOR	ambiguous: 2 of ours map to tisp_tmo_init (rule named); t32_tmo_init maps by the stronger rule tisp	-
 t32	t32_tmob_init_hook	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmob_int_hook	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmob_io	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3205,7 +3205,6 @@ t32	t33_tmo_frame_done	NOVENDOR	no vendor function of this name (our glue / infr
 t32	t33_tmo_hvflip	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_hvflip_table	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_ic_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t33_tmo_init	NOVENDOR	ambiguous: 3 of ours map to tisp_tmo_init (rule tisp); t32_tmo_init maps by the stronger rule tisp	-
 t32	t33_tmo_intp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_isr9	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_list8_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3222,7 +3221,6 @@ t32	t33_tmo_satcurve_interp	NOVENDOR	no vendor function of this name (our glue /
 t32	t33_tmo_soft_process	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_sp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_switch_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t33_tmo_vtable	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_wcopy	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmop_get_stat	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmop_irq_static	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6505,7 +6503,7 @@ t33	t33_tmo1s_trig	NOVENDOR	no vendor function of this name (our glue / infrastr
 t33	t33_tmo1s_vi23_ctrl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo1s_vi23_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo1s_wake_up	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t33	t33_tmoR_init	NOVENDOR	ambiguous: 2 of ours map to tisp_tmo_init (rule named); t33_tmo_init maps by the stronger rule tisp	-
+t33	t33_tmoR_init	tisp_tmo_init	named	-
 t33	t33_tmoR_pair	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_bin_para	func_bin_para_update	named	-
 t33	t33_tmo_curve_pick	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6520,7 +6518,6 @@ t33	t33_tmo_frame_done	NOVENDOR	no vendor function of this name (our glue / infr
 t33	t33_tmo_hvflip	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_hvflip_table	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_ic_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t33	t33_tmo_init	tisp_tmo_init	tisp	-
 t33	t33_tmo_intp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_isr9	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_list8_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6537,7 +6534,6 @@ t33	t33_tmo_satcurve_interp	NOVENDOR	no vendor function of this name (our glue /
 t33	t33_tmo_soft_process	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_sp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_switch_para	tisp_tmo_switch_para	tisp	-
-t33	t33_tmo_vtable	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_wcopy	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmop_get_stat	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmop_irq_static	tisp_tmo_interrupt_static	named	-
