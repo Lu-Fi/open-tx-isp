@@ -4548,3 +4548,9 @@ t31_binoracle_p539ags:
 
 t31_binoracle_p539aei:
 	./t31_binoracle/run.sh p539aei
+
+# openimp #1876: T31 tisp_ae_wdr_en, the AE linear / WDR switch vs the vendor module (need T31_OEM_KO, T31_CC)
+.PHONY: t31_binoracle_p1876
+ORACLES += t31_binoracle_p1876
+t31_binoracle_p1876:
+	./t31_binoracle/run.sh p1876

@@ -28123,11 +28123,46 @@ int tisp_dmsc_wdr_en(int enable)
     return 0;
 }
 
+/*
+ * tisp_ae_wdr_en (vendor 0x54114): switch the AE between linear and WDR.
+ * Sets the AE WDR flag and asks the AE for a full restart (the vendor's
+ * IspAeFlag words; [0] has no counterpart in this driver), rebuilds the
+ * anti-flicker table, reloads the limits and the table pointers for the
+ * new mode and has both statistics channels reload their windows.
+ */
 int tisp_ae_wdr_en(int enable)
 {
-    pr_info("tisp_ae_wdr_en: %s AE WDR mode\n", enable ? "Enable" : "Disable");
-    return 0;
+	extern void *tiziano_ae_para_addr(void);
+	uint32_t fps, total_height, total_width;
+
+	pr_info("tisp_ae_wdr_en: %s AE WDR mode\n", enable ? "Enable" : "Disable");
+
+	data_a0de4 = 1;		/* IspAeFlag[1] */
+	data_a0df0 = 1;		/* [4] */
+	data_a0df4 = 1;		/* [5] */
+	data_a0df8 = 1;		/* [6] */
+	data_a0dfc = 0;		/* [7] */
+	ae_wdr_mode = enable;	/* [8] */
+	data_a0e04 = 1;		/* [9] */
+	data_a0e08 = 1;		/* [10] */
+
+	fps = tisp_si_fps(&sensor_info);
+	total_height = tisp_si_total_height(&sensor_info);
+	total_width = tisp_si_total_width(&sensor_info);
+	_flicker_t.data[1] = fps;
+	_flicker_t.data[2] = total_height;
+	_flicker_t.data[3] = total_width;
+	tiziano_deflicker_expt(_flicker_t.data[0], fps, total_height,
+			       total_width, _deflick_lut.data,
+			       (uint32_t *)&_nodes_num.data[0]);
+
+	tiziano_ae_init_exp_th();
+	tiziano_ae_para_addr();
+	tiziano_ae_set_hardware_param(0, _ae_parameter.data, 1);
+	tiziano_ae_set_hardware_param(1, _ae_parameter.data, 1);
+	return 0;
 }
+#line 28587
 
 int tisp_sdns_wdr_en(int enable)
 {

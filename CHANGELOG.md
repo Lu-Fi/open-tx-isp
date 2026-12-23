@@ -293,6 +293,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-23: T31: tisp_ae_wdr_en switches the AE into WDR mode (openimp #1876)
+
+- `tisp_ae_wdr_en` only printed a line, so the AE WDR flag (`ae_wdr_mode`, vendor `IspAeFlag[8]`) was never set: on a WDR sensor mode the AE kept its linear tables, limits and digital-gain registers and the short-exposure controller of #1843 never ran. It now does what the vendor does (tx-isp-t31.ko 0x54114): flag words, frame timing and anti-flicker table, limits, table pointers, statistics windows. A linear sensor does not reach it at start-up (`tisp_init` calls it for a WDR mode only; the other caller is the WDR on / off request `tisp_s_wdr_en`).
+- Not device-tested: no DOL sensor on the T31 test cameras. Proof: `tests/t31_binoracle` block `p1876` (300 cases equal: flag words, `_flicker_t`, all calls with arguments; 8/8 mutants detected).
+
 ## 2026-12-23: T31: tisp_get_ae_info returns the AE control table (openimp #1877)
 
 - The tuning-tool read of the AE block (ioctl 0x20007403) returned a private 60-byte summary; the vendor returns `tisp_ae_ctrls` (0x98 bytes), the block `tisp_set_ae_info` writes back. Rewritten after the vendor function (0x128a4). Proof: block `p539aei` (both functions).
