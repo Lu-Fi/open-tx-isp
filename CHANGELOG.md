@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: common tx_isp_ae_speed_tune_split: parameter `csp` named `stack_args` (openimp #539)
+- Last function of `driver/common` that the de-lift inventory counted as machine-lifted. It is our own wrapper around
+  the lifted `tisp_ae_tune`; only the register-style parameter name made it count. Name and comment only, object code
+  unchanged (check-soc t21 / t31 all SAME). T10 / T20: no machine-lifted function left on this base.
+
 ## 2026-12-23: T30 tx_isp_vic_activate_subdev returns -EINVAL for a NULL subdev like the vendor (openimp #1856)
 - The lift returned 0; tx-isp-t30.ko branches at 0xd80 (`beqz a0`) to 0xe60 `jr ra` with `li v0,-22` in the delay
   slot. Guard `tests/check_t30_vic_activate_null_1856.sh --mutate` (the old form fails; vendor sites with T30_OEM_KO).
