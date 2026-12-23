@@ -5016,3 +5016,9 @@ t32_skip_marker_1937_check:
 CHECK_TARGETS += t21_split_helpers_539_check
 t21_split_helpers_539_check:
 	sh ./check_t21_split_helpers_539.sh --mutate
+
+# openimp #1848 .. #1855, #1867: T40 proof-gap fixes vs the vendor ko (hand state specs tools/ko_emu/hand_t40)
+ORACLES += t40_gapfix_1848_oracle
+.PHONY: t40_gapfix_1848_oracle
+t40_gapfix_1848_oracle:
+	sh ./t40_gapfix_1848_oracle.sh
