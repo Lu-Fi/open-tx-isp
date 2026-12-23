@@ -36,6 +36,28 @@
 #define T33_AFA_BANK_BYTES	0x1800U
 #define T33_AFA_TAG_END		0x1520U
 
+/* byte offsets in af_info[ch] (I_) and in the AF parameter block (S_), see the note at the top */
+enum {
+	T33_AFA_I_RING_NEW = 1016,	/* newest word of the ring */
+	T33_AFA_I_RING_LAST = 1020,	/* end of the ring shift */
+	T33_AFA_I_RING_SHIFT = 1024,	/* u16 */
+	T33_AFA_I_SELECT = 1027,	/* metric select byte */
+	T33_AFA_S_HIST = 4,		/* history words .. T33_AFA_S_METRIC0 */
+	T33_AFA_S_METRIC0 = 60,
+	T33_AFA_S_METRIC1 = 64,
+	T33_AFA_S_SUM0 = 68,		/* metric 0 x blocks */
+	T33_AFA_S_FV = 72,		/* filter A mean x blocks: the FV */
+	T33_AFA_S_SUM2 = 76,		/* filter B mean x blocks */
+	T33_AFA_S_ROWS = 82,
+	T33_AFA_S_COLS = 86,
+	T33_AFA_S_MIX_A = 480,		/* filter mix u16 A / B */
+	T33_AFA_S_MIX_B = 482,
+	T33_AFA_S_WEIGHT_A = 484,	/* metric weight u16 A / B */
+	T33_AFA_S_WEIGHT_B = 486,
+	T33_AFA_S_FIX_BITS = 488,
+	T33_AFA_S_BLOCK_W = 543,	/* u8 block weights, 15 per row */
+};
+
 static inline u32 t33_afa_rd16(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8; }
 /* 32 bit words in line on a little endian build (openimp #1322) */
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
@@ -97,12 +119,13 @@ static inline void t33_afa_shift(u8 *first, u8 *end)
 /* tisp_af_alogrithm */
 static inline void t33_af_alogrithm(u8 *info, u8 *sec, const u8 *stat, u32 *fv_old)
 {
-	u32 ring_sh = t33_afa_rd16(info + 0x400);
-	u32 cols = t33_afa_rd16(sec + 0x56), rows = t33_afa_rd16(sec + 0x52);
-	u32 w6 = t33_afa_rd16(sec + 0x1e6), c5 = t33_afa_rd16(sec + 0x1e0), c6 = t33_afa_rd16(sec + 0x1e2);
-	u32 w4 = t33_afa_rd16(sec + 0x1e4), fb = t33_afa_rd16(sec + 0x1e8), sh = fb & 31;
-	u32 wsum = 0, sa = 0, sb = 0, sc = 0, sd = 0, r, c, one, v1, v2, h1, h2, m, sel_v, d, fv, ring_v, area;
-	const u8 *wr = sec + 0x21f, *row = stat;
+	u32 ring_sh = t33_afa_rd16(info + T33_AFA_I_RING_SHIFT);
+	u32 cols = t33_afa_rd16(sec + T33_AFA_S_COLS), rows = t33_afa_rd16(sec + T33_AFA_S_ROWS);
+	u32 wt_b = t33_afa_rd16(sec + T33_AFA_S_WEIGHT_B), mix_a = t33_afa_rd16(sec + T33_AFA_S_MIX_A);
+	u32 mix_b = t33_afa_rd16(sec + T33_AFA_S_MIX_B), wt_a = t33_afa_rd16(sec + T33_AFA_S_WEIGHT_A);
+	u32 fb = t33_afa_rd16(sec + T33_AFA_S_FIX_BITS), sh = fb & 31;
+	u32 wsum = 0, sa = 0, sb = 0, sc = 0, sd = 0, r, c, one, mean_a, mean_b, h1, h2, m, sel_v, d, fv, ring_v, area;
+	const u8 *wr = sec + T33_AFA_S_BLOCK_W, *row = stat;
 	u8 c_sel;
 
 	for (r = 0; r < rows; r++) {
@@ -124,39 +147,40 @@ static inline void t33_af_alogrithm(u8 *info, u8 *sec, const u8 *stat, u32 *fv_o
 	if (t33_afa_rd16(stat) != t33_afa_rd16(stat + T33_AFA_TAG_END))
 		return;
 	one = 1U << sh;
-	sa = t33_afa_mult2(fb, sa << sh, c5);
-	sc = t33_afa_mult2(fb, sc << sh, one - c5);
-	sb = t33_afa_mult2(fb, sb << sh, c6);
-	sd = t33_afa_mult2(fb, sd << sh, one - c6);
-	v1 = t33_afa_divu(sa + sc, wsum);
-	v2 = t33_afa_divu(sb + sd, wsum);
-	h1 = t33_afa_mult2(fb, v1 << sh, w4);
-	h2 = t33_afa_mult2(fb, v2 << sh, w6);
+	sa = t33_afa_mult2(fb, sa << sh, mix_a);
+	sc = t33_afa_mult2(fb, sc << sh, one - mix_a);
+	sb = t33_afa_mult2(fb, sb << sh, mix_b);
+	sd = t33_afa_mult2(fb, sd << sh, one - mix_b);
+	mean_a = t33_afa_divu(sa + sc, wsum);
+	mean_b = t33_afa_divu(sb + sd, wsum);
+	h1 = t33_afa_mult2(fb, mean_a << sh, wt_a);
+	h2 = t33_afa_mult2(fb, mean_b << sh, wt_b);
 	m = (h1 + h2) >> sh;
-	h1 = t33_afa_mult2(fb, ((sa + sc) >> 3) << sh, w4);
-	h2 = t33_afa_mult2(fb, ((sb + sd) >> 3) << sh, w6);
-	t33_afa_shift(sec + 4, sec + 0x40);
-	t33_afa_wr32(sec + 0x3c, m);
-	t33_afa_wr32(sec + 0x40, (h1 + h2) >> sh);
+	h1 = t33_afa_mult2(fb, ((sa + sc) >> 3) << sh, wt_a);
+	h2 = t33_afa_mult2(fb, ((sb + sd) >> 3) << sh, wt_b);
+	t33_afa_shift(sec + T33_AFA_S_HIST, sec + T33_AFA_S_METRIC1);
+	t33_afa_wr32(sec + T33_AFA_S_METRIC0, m);
+	t33_afa_wr32(sec + T33_AFA_S_METRIC1, (h1 + h2) >> sh);
 	area = cols * rows;
-	v1 *= area;
-	t33_afa_wr32(sec + 0x44, m * area);
+	mean_a *= area;
+	t33_afa_wr32(sec + T33_AFA_S_SUM0, m * area);
 	fv = *fv_old;
-	t33_afa_wr32(sec + 0x48, v1);
-	d = v1 > fv ? v1 - fv : fv - v1;
-	t33_afa_wr32(sec + 0x4c, v2 * area);
+	t33_afa_wr32(sec + T33_AFA_S_FV, mean_a);
+	d = mean_a > fv ? mean_a - fv : fv - mean_a;
+	t33_afa_wr32(sec + T33_AFA_S_SUM2, mean_b * area);
 	if (!fv)
 		*fv_old = 1;
-	ring_v = t33_afa_div(0x10, d, *fv_old);
-	c_sel = info[0x403];
+	ring_v = t33_afa_div(16, d, *fv_old);
+	c_sel = info[T33_AFA_I_SELECT];
 	if (c_sel > 3) {
-		*fv_old = t33_afa_rd32(sec + 0x48);
+		*fv_old = t33_afa_rd32(sec + T33_AFA_S_FV);
 		return;
 	}
-	t33_afa_shift(info, info + 0x3fc);
-	sel_v = c_sel == 0 ? ring_v << (ring_sh & 31) : t33_afa_rd32(sec + (c_sel == 1 ? 0x44 : c_sel == 2 ? 0x48 : 0x4c));
-	t33_afa_wr32(info + 0x3f8, sel_v);
-	*fv_old = t33_afa_rd32(sec + 0x48);
+	t33_afa_shift(info, info + T33_AFA_I_RING_LAST);
+	sel_v = c_sel == 0 ? ring_v << (ring_sh & 31) :
+		t33_afa_rd32(sec + (c_sel == 1 ? T33_AFA_S_SUM0 : c_sel == 2 ? T33_AFA_S_FV : T33_AFA_S_SUM2));
+	t33_afa_wr32(info + T33_AFA_I_RING_NEW, sel_v);
+	*fv_old = t33_afa_rd32(sec + T33_AFA_S_FV);
 }
 
 #endif /* TX_ISP_T33_AFALGO_H */

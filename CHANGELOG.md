@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T33 de-lift: RDNS register program table, LCE histogram spread without gotos, AWB init / AF names (openimp #539)
+
+- `t33_rdns_store`: the 35 list slots are the field table `t33_rdns_prog` (`driver/t32/tx_isp_t33_rdnsprog.h`, form of the DMSC / YSP
+  programs). Oracle-proven, not bit-exact: `t33_binoracle` i9H vs the vendor module PASS, 6 new table mutants die.
+- `t33_lcepf_hist_method`: if / else instead of four gotos. Oracle-proven, not bit-exact: `t33_lcepf_host.sh` 300 leaf cases, 0 mismatches,
+  22 mutations detected.
+- `t33_awb_init_ctx`, `t33_af_alogrithm`: names for locals and offsets only, objects identical.
+
 ## 2026-12-23: T33: MDNS init list model stores through the live register writer (openimp #539)
 
 - `t33_mdns_store` (`driver/t32/tx_isp_t33_mdns.h`, 442 machine-lifted lines, used by the host list model `t33_mdns_init` only, not
