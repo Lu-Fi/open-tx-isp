@@ -4197,3 +4197,9 @@ t40_small_1222_check:
 CHECK_TARGETS += oracle_auto_undecl_1842_check
 oracle_auto_undecl_1842_check:
 	sh ./check_oracle_auto_undecl_1842.sh
+
+# openimp #1848 .. #1855, #1867: T40 proof-gap fixes vs the vendor ko (hand state specs tools/ko_emu/hand_t40)
+ORACLES += t40_gapfix_1848_oracle
+.PHONY: t40_gapfix_1848_oracle
+t40_gapfix_1848_oracle:
+	sh ./t40_gapfix_1848_oracle.sh
