@@ -4905,3 +4905,16 @@ t32_binoracle_dnref:
 ORACLES += t32_binoracle_bcshhue
 t32_binoracle_bcshhue:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-500} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-bcshhue
+
+# T32 tx_isp_subdev_init (0x1a968) / tx_isp_subdev_deinit (0x1af90) vs t32_tx_subdev_init
+# (driver/t32/tx_isp_t32_txsubdev.h) / t32_tx_subdev_deinit (tx_isp_t32_txmisc.h); subdevuw = the unwind chain
+# (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_subdev
+ORACLES += t32_binoracle_subdev
+t32_binoracle_subdev:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-subdev
+
+.PHONY: t32_binoracle_subdevuw
+ORACLES += t32_binoracle_subdevuw
+t32_binoracle_subdevuw:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-subdevuw
