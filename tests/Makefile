@@ -4248,3 +4248,10 @@ CHECK_TARGETS += t23_oem_fn_check
 t23_oem_fn_check:
 	sh ./t23_oem_fn_check.sh
 	sh ./t23_oem_fn_check.sh --mutate
+
+# openimp #539: readable T23 private_get_driver_interface: source guard always, Unicorn hand oracle vs the vendor ko
+# (per-side &printk in the interface table) with T23_OEM_KO + T23_CORE_O, else SKIP
+.PHONY: t23_get_iface_539_check
+CHECK_TARGETS += t23_get_iface_539_check
+t23_get_iface_539_check:
+	sh ./check_t23_get_iface_539.sh ..
