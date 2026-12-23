@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: tests: oracle_auto books pure forwarders only through their callee's mutant (openimp #1844)
+
+- A vendor-equal function whose body is exactly one call with plain arguments + return has no mutation site of its
+  own and stayed WEAK. It is now PROVEN only when, in the same run, a helpers-only mutant of its callee (the RUN-OURS
+  helper) dies through exactly that forwarder's spec; logged as `FORWARDER-PROVEN <fn> via <helper> mutant <N>`
+  after every other bar. Any other statement, a surviving helper mutant or an UNGEN row: no exception.
+- Guard `oracle_forwarder_1844_check.py --mutate` (5/5 mutants killed).
+
 ## 2026-12-23: tests: T41 math hand oracles, oracle_auto keep-table and specgen definition fixes (openimp #1841, #1844, #1846)
 
 - `tools/ko_emu/hand_t41/`: 20 hand state specs for the vendor-named entry points of `driver/t41/tx_isp_t41_math.c` (fix_point_add/sub/mult2/mult3 and their 32/64 forms, fix_point_div_32, tisp_round_int64, tisp_log2_*, tisp_math_exp2, tisp_simple_intp*) against tx-isp-t41.ko: argument domains of the callers, 64-bit results compared in full, `isp_printf` level recorded, `# RUN-OURS` names the shared `tx_isp_math.h` helper that holds the body. All are vendor-equal inside these domains; the differences outside them are listed in openimp #1846 (no driver change here). fix_point_mult2_32 / mult3_32 are left to #1721, fix_point_div / div_64 need a non-zero u64 argument kind.

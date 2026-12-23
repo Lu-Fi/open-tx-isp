@@ -4228,3 +4228,8 @@ blockcache_noskip_1838_check:
 CHECK_TARGETS += fncache_objkey_1825_check
 fncache_objkey_1825_check:
 	sh ./check_fncache_objkey_1825.sh --mutate
+
+.PHONY: oracle_forwarder_1844_check
+CHECK_TARGETS += oracle_forwarder_1844_check
+oracle_forwarder_1844_check:
+	python3 ./oracle_forwarder_1844_check.py --mutate
