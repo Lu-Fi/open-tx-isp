@@ -35,6 +35,44 @@
 #define T33_DEFOG_CELL_W	18U	/* pixels a weight cell */
 #define T33_DEFOG_CELL_H	10U
 
+/* section 14: what tisp_defog_update_reg_para2 takes; fields without a name of their own are called after their register */
+#define T33_DEFOG_S_CTRL_24	0xc2	/* 0x0a048 bit 24 */
+#define T33_DEFOG_S_CTRL_16	0x109	/* 0x0a048 bits 16..21 */
+#define T33_DEFOG_S_CTRL_8	0x10a	/* 0x0a048 bits 8..13 */
+#define T33_DEFOG_S_LUT_A	0x10b	/* u8[32], 7 bits: 0x0a160.. */
+#define T33_DEFOG_S_LUT_B	0x12b	/* u8[32], 7 bits: 0x0a180.. */
+#define T33_DEFOG_S_CTRL_0	0x14b	/* 0x0a048 bits 0..5 */
+#define T33_DEFOG_S_LUT_C	0x14c	/* u8[32], 7 bits: 0x0a1c4.. */
+#define T33_DEFOG_S_LUT_D_GAIN	0x16c	/* gain of LUT_D, 128 = 1.0 */
+#define T33_DEFOG_S_LUT_D	0x16d	/* u8[32]: 0x0a1e4.. */
+#define T33_DEFOG_S_PAIR_A_GAIN	0x18d	/* gain of PAIR_A (t33_defog_scale7) */
+#define T33_DEFOG_S_PAIR_A	0x18e	/* u8[17]: 0x0a1a0.. bits 0..6 of every pair */
+#define T33_DEFOG_S_PAIR_B_GAIN	0x19f
+#define T33_DEFOG_S_PAIR_B	0x1a0	/* u8[17]: 0x0a1a0.. bits 7..13 of every pair */
+#define T33_DEFOG_S_A220	0x253	/* 0x0a220, 5 bits */
+#define T33_DEFOG_LUT_BYTES	32U
+#define T33_DEFOG_PAIRS		17U
+
+/* list 12 slots of t33_defog_tmpl and their registers */
+enum {
+	T33_DEFOG_L_ENABLE = 1,		/* 0x0a010 */
+	T33_DEFOG_L_GRID = 3,		/* 0x0a040: block rows / columns */
+	T33_DEFOG_L_REM,		/* 0x0a044: half-size remainders */
+	T33_DEFOG_L_CTRL,		/* 0x0a048 */
+	T33_DEFOG_L_A04C,		/* 0x0a04c */
+	T33_DEFOG_L_A204 = 8,		/* 0x0a204 */
+	T33_DEFOG_L_SIZE_CLASS,		/* 0x0a208: 0..3 by the number of blocks */
+	T33_DEFOG_L_STAT_CTRL,		/* 0x0a20c */
+	T33_DEFOG_L_STAT0,		/* 0x0a210..0x0a21c: the four statistics areas */
+	T33_DEFOG_L_A220 = 15,		/* 0x0a220 */
+	T33_DEFOG_L_LUT_A = 96,		/* 0x0a160, 8 words */
+	T33_DEFOG_L_LUT_B = 105,	/* 0x0a180, 8 words */
+	T33_DEFOG_L_PAIR = 114,		/* 0x0a1a0, 9 words */
+	T33_DEFOG_L_LUT_C = 124,	/* 0x0a1c4, 8 words */
+	T33_DEFOG_L_LUT_D = 133,	/* 0x0a1e4, 8 words */
+};
+#define T33_DEFOG_STAT_AREAS	4U
+
 static const struct t33_tcmd t33_defog_tmpl[] = {
 	{ 0x0a010, 1, 0 }, { 0x0a040, 4, 0 }, { 0x0a204, 10, 0 }, { 0x0a25c, 1, 0 }, { 0x0a050, 12, 1 },
 	{ 0x0a080, 16, 1 }, { 0x0a0c0, 8, 1 }, { 0x0a0e0, 8, 1 }, { 0x0a100, 8, 1 }, { 0x0a120, 8, 1 },
@@ -126,39 +164,47 @@ static inline u32 t33_defog_b4(const u8 *p)
 }
 
 /*
+ * a 7-bit table value under a gain byte (tisp_defog_update_reg_para2): up to
+ * 0x40 (= 1.0) the gain scales the value, above it the value's distance to 0x7f
+ */
+static inline u32 t33_defog_scale7(u32 val, u32 gain)
+{
+	return gain < 0x41 ? (val * gain) >> 6 : 0x7f - (((0x7f - val) * (0x80 - gain)) >> 6);
+}
+
+/*
  * tisp_defog_update_reg_para2 + tisp_defog_write_reg_para2: the two 17 byte
- * tables at 0x18e / 0x1a0 scaled by their gain bytes at 0x18d / 0x19f into 7
- * bit pairs, the 32 byte table at 0x16d scaled by 0x16c, the three 32 byte 7
- * bit LUTs at 0x10b / 0x12b / 0x14c, the control lanes at 0x14b / 0x10a /
- * 0x109 / 0xc2 and the 0x253 byte.
+ * tables T33_DEFOG_S_PAIR_A / _B scaled by their gain bytes into 7 bit
+ * pairs, the 32 byte table T33_DEFOG_S_LUT_D scaled by its gain (128 =
+ * 1.0), the three 32 byte 7 bit tables T33_DEFOG_S_LUT_A / _B / _C, the
+ * control fields of 0x0a048 and the 0x0a220 byte.  Binary oracle with
+ * t33_defog_init: tests/t33_binoracle/defoginit.conf.
  */
 static inline void t33_defog_para2(const u8 *sec, u32 *l)
 {
-	u32 pair[17], gain_a = sec[0x18d], gain_b = sec[0x19f], scaled_a, scaled_b, k;
-	u8 lut_c[32];
+	u32 pair[T33_DEFOG_PAIRS], gain_a = sec[T33_DEFOG_S_PAIR_A_GAIN], gain_b = sec[T33_DEFOG_S_PAIR_B_GAIN], k;
+	const u8 *pair_a = sec + T33_DEFOG_S_PAIR_A, *pair_b = sec + T33_DEFOG_S_PAIR_B, *in_d = sec + T33_DEFOG_S_LUT_D;
+	u8 lut_d[T33_DEFOG_LUT_BYTES];
 
-	for (k = 0; k < 17; k++) {
-		scaled_a = gain_a < 0x41 ? (sec[0x18e + k] * gain_a) >> 6 : 0x7f - (((0x7f - sec[0x18e + k]) * (0x80 - gain_a)) >> 6);
-		scaled_b = gain_b < 0x41 ? (sec[0x1a0 + k] * gain_b) >> 6 : 0x7f - (((0x7f - sec[0x1a0 + k]) * (0x80 - gain_b)) >> 6);
-		pair[k] = (scaled_b & 0x7f) << 7 | (scaled_a & 0x7f);
+	for (k = 0; k < T33_DEFOG_PAIRS; k++)
+		pair[k] = (t33_defog_scale7(pair_b[k], gain_b) & 0x7f) << 7 | (t33_defog_scale7(pair_a[k], gain_a) & 0x7f);
+	for (k = 0; k < T33_DEFOG_LUT_BYTES; k++)
+		lut_d[k] = (u8)(((in_d[k] * sec[T33_DEFOG_S_LUT_D_GAIN]) & 0x3fff) >> 7);
+	T33_SW(l, T33_DEFOG_L_CTRL, (S8(T33_DEFOG_S_CTRL_8) & 0x3f) << 8 | (S8(T33_DEFOG_S_CTRL_16) & 0x3f) << 16 |
+				    (S8(T33_DEFOG_S_CTRL_0) & 0x3f) | (S8(T33_DEFOG_S_CTRL_24) & 1) << 24);
+	/* four groups of 8 words, 4 table bytes a word */
+	for (k = 0; k < T33_DEFOG_LUT_BYTES / 4; k++) {
+		T33_SW(l, T33_DEFOG_L_LUT_A + k, t33_defog_b4(sec + T33_DEFOG_S_LUT_A + 4 * k));
+		T33_SW(l, T33_DEFOG_L_LUT_B + k, t33_defog_b4(sec + T33_DEFOG_S_LUT_B + 4 * k));
+		T33_SW(l, T33_DEFOG_L_LUT_C + k, t33_defog_b4(sec + T33_DEFOG_S_LUT_C + 4 * k));
+		T33_SW(l, T33_DEFOG_L_LUT_D + k, t33_defog_b4(lut_d + 4 * k));
 	}
-	for (k = 0; k < 32; k++)
-		lut_c[k] = (u8)(((sec[0x16d + k] * sec[0x16c]) & 0x3fff) >> 7);
-	/* 0x0a048: the control word */
-	T33_SW(l, 5, (S8(0x10a) & 0x3f) << 8 | (S8(0x109) & 0x3f) << 16 | (S8(0x14b) & 0x3f) | (S8(0xc2) & 1) << 24);
-	/* 0x0a160 / 0x0a180 / 0x0a1c4 / 0x0a1e4: four 8 word 7 bit groups */
-	for (k = 0; k < 8; k++) {
-		T33_SW(l, 0x60 + k, t33_defog_b4(sec + 0x10b + 4 * k));
-		T33_SW(l, 0x69 + k, t33_defog_b4(sec + 0x12b + 4 * k));
-		T33_SW(l, 0x7c + k, t33_defog_b4(sec + 0x14c + 4 * k));
-		T33_SW(l, 0x85 + k, t33_defog_b4(lut_c + 4 * k));
-	}
-	/* 0x0a1a0: eight pair words and the 0x0a1c0 tail */
-	for (k = 0; k < 8; k++)
-		T33_SW(l, 0x72 + k, (pair[2 * k + 1] & 0x3fff) << 16 | (pair[2 * k] & 0x3fff));
-	T33_SW(l, 0x7a, pair[16] & 0x3fff);
-	T33_SW(l, 0xf, S8(0x253) & 0x1f);	/* 0x0a220 */
-	T33_SW(l, 1, 0xf);			/* 0x0a010 */
+	/* eight words of two pairs and the last pair alone */
+	for (k = 0; k < T33_DEFOG_PAIRS / 2; k++)
+		T33_SW(l, T33_DEFOG_L_PAIR + k, (pair[2 * k + 1] & 0x3fff) << 16 | (pair[2 * k] & 0x3fff));
+	T33_SW(l, T33_DEFOG_L_PAIR + T33_DEFOG_PAIRS / 2, pair[T33_DEFOG_PAIRS - 1] & 0x3fff);
+	T33_SW(l, T33_DEFOG_L_A220, S8(T33_DEFOG_S_A220) & 0x1f);
+	T33_SW(l, T33_DEFOG_L_ENABLE, 0xf);
 }
 
 /* tisp_defog_write_reg_para3 at init: 180 entries 0x80 0x80 0x80 0 */
@@ -327,28 +373,27 @@ static inline void t33_defog_count_weight(u8 *sec, u32 w, u32 h, u8 *m)
  */
 static inline int t33_defog_init(const u8 *sec, u32 w, u32 h, u32 dma, u32 *l, u32 cap)
 {
-	u32 rows = ((h >> 1) / 10) * 2, cols = ((w >> 1) / 18) * 2, n = (rows + 2) * (cols + 2), sz;
+	u32 half_h = h >> 1, half_w = w >> 1;
+	u32 rows = (half_h / T33_DEFOG_CELL_H) * 2, cols = (half_w / T33_DEFOG_CELL_W) * 2, n = (rows + 2) * (cols + 2);
+	u32 size_class, k;
 	int len;
 
-	/* the zoom (sec[0x1b1]) is the caller's: t33_defog_weights_needed */
-	if (t32_tp_le16(sec + 0xbe) != w || t32_tp_le16(sec + 0xc0) != h)
+	/* the zoom (T33_DEFOG_S_ZOOM) is the caller's: t33_defog_weights_needed */
+	if (t32_tp_le16(sec + T33_DEFOG_S_W) != w || t32_tp_le16(sec + T33_DEFOG_S_H) != h)
 		return -1;
 	len = t33_rcfg_tmpl_init(l, cap, t33_defog_tmpl, ARRAY_SIZE(t33_defog_tmpl));
 	if (len <= 0)
 		return len;
-	sz = n > 0x2000 ? (n > 0x4000 ? (n > 0x8000 ? 3 : 2) : 1) : 0;
-	T33_SW(l, 0xb, dma);
-	T33_SW(l, 0xc, dma + 0x800);
-	T33_SW(l, 0xd, dma + 0x1000);
-	T33_SW(l, 0xe, dma + 0x1800);
-	T33_SW(l, 10, 3);
-	T33_SW(l, 3, (rows & 0xff) << 16 | (cols & 0xff));
-	T33_SW(l, 4, ((h >> 1) % 10) << 16 | ((w >> 1) % 18));
-	T33_SW(l, 6, 0);
-	T33_SW(l, 8, 0);
-	T33_SW(l, 9, sz);
-	T33_SW(l, 10, 2);
-	T33_SW(l, 1, 3);
+	size_class = n > 0x2000 ? (n > 0x4000 ? (n > 0x8000 ? 3 : 2) : 1) : 0;
+	for (k = 0; k < T33_DEFOG_STAT_AREAS; k++)
+		T33_SW(l, T33_DEFOG_L_STAT0 + k, dma + k * (T33_DEFOG_DMA_BYTES / T33_DEFOG_STAT_AREAS));
+	T33_SW(l, T33_DEFOG_L_GRID, (rows & 0xff) << 16 | (cols & 0xff));
+	T33_SW(l, T33_DEFOG_L_REM, (half_h % T33_DEFOG_CELL_H) << 16 | (half_w % T33_DEFOG_CELL_W));
+	T33_SW(l, T33_DEFOG_L_A04C, 0);
+	T33_SW(l, T33_DEFOG_L_A204, 0);
+	T33_SW(l, T33_DEFOG_L_SIZE_CLASS, size_class);
+	T33_SW(l, T33_DEFOG_L_STAT_CTRL, 2);	/* the vendor stores 3 first, then 2 */
+	T33_SW(l, T33_DEFOG_L_ENABLE, 3);
 	t33_defog_para1(sec, l);
 	t33_defog_para2(sec, l);
 	t33_defog_para3(l);

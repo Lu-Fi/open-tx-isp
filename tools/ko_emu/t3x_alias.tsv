@@ -2534,6 +2534,7 @@ t32	t33_defog_para1	NOVENDOR	no vendor function of this name (our glue / infrast
 t32	t33_defog_para2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_para3	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_defog_scale7	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_scratch_bytes	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_switch_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_weights	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2820,6 +2821,7 @@ t32	t33_lib_set_csccr	NOVENDOR	ambiguous: 2 of ours map to lib_tisp_set_csccr (r
 t32	t33_list_wb	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_attach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_bin_to_user	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_lsc_blend	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_ct	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_ct_info	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_ct_part	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2830,16 +2832,21 @@ t32	t33_lsc_hvflip	NOVENDOR	ambiguous: 4 of ours map to tisp_lsc_hvflip (rule ti
 t32	t33_lsc_hvflip_defer	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_init	tisp_lsc_init	tisp	-
 t32	t33_lsc_interp_by_tgain_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_lsc_knot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_mesh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_mesh_check	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_mf_delta	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_mirror_flip	NOVENDOR	ambiguous: 2 of ours map to tisp_lsc_mirror_flip (rule tisp); t32_lsc_mirror_flip maps by the stronger rule tisp	-
+t32	t33_lsc_pack2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_para_update_info	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_lsc_range_word	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_lsc_slope	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_src	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_store	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_strength	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_switch_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_lsc_tgain	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_vinit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_lsc_write_reg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5704,6 +5711,7 @@ t33	t33_defog_para1	NOVENDOR	no vendor function of this name (our glue / infrast
 t33	t33_defog_para2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_para3	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_defog_scale7	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_scratch_bytes	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_switch_para	tisp_defog_switch_para	tisp	sig: ours 2, vendor 1
 t33	t33_defog_weights	NOVENDOR	ambiguous: our defog_count_weight35abc is defined under the vendor name too (rule lead)	-
@@ -6013,6 +6021,7 @@ t33	t33_log2_i2f	NOVENDOR	no vendor function of this name (our glue / infrastruc
 t33	t33_log2_i2f_64	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_attach	NOVENDOR	ambiguous: 2 of ours map to tisp_lsc_init (rule named); t33_lsc_init maps by the stronger rule tisp	-
 t33	t33_lsc_bin_to_user	tisp_lsc_bin2user	named	-
+t33	t33_lsc_blend	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_ct	NOVENDOR	ambiguous: our tisp_lsc_interp_by_ct is defined under the vendor name too (rule named)	-
 t33	t33_lsc_ct_info	NOVENDOR	ambiguous: our tisp_lsc_interp_by_ct is defined under the vendor name too (rule named)	-
 t33	t33_lsc_ct_part	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6023,17 +6032,22 @@ t33	t33_lsc_hvflip	NOVENDOR	ambiguous: 3 of ours map to tisp_lsc_hvflip (rule ti
 t33	t33_lsc_hvflip_defer	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_init	tisp_lsc_init	tisp	-
 t33	t33_lsc_interp_by_tgain_v	NOVENDOR	ambiguous: our tisp_lsc_interp_by_tgain is defined under the vendor name too (rule named)	-
+t33	t33_lsc_knot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_malloc_info	tisp_lsc_malloc_info	tisp	-
 t33	t33_lsc_mesh	NOVENDOR	ambiguous: our tisp_lsc_lut_valid_check is defined under the vendor name too (rule named)	-
 t33	t33_lsc_mesh_check	NOVENDOR	ambiguous: our tisp_lsc_lut_valid_check is defined under the vendor name too (rule named)	-
 t33	t33_lsc_mf_delta	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_mirror_flip	tisp_lsc_mirror_flip	tisp	-
+t33	t33_lsc_pack2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_para_update_info	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_lsc_range_word	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_lsc_slope	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_src	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_store	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_strength	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_switch_para	tisp_lsc_switch_para	tisp	sig: ours 3, vendor 1
+t33	t33_lsc_tgain	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_vinit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_lsc_write_reg	NOVENDOR	ambiguous: our tisp_lsc_write_reg is defined under the vendor name too (rule tisp)	-
