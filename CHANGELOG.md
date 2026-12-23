@@ -10,6 +10,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/oracle_auto.py`: `keep_tree()` drops undeclared keep-table names under a UTF-8 locale too (gcc quotes with U+2018/U+2019 there). The ASCII-only pattern dropped nothing, so the macro name `VAE_ST` in the inventory cost the whole `tx_isp_t41_recovered` unit in the nightly (openimp #1841). Guard: `tests/oracle_auto_keepnames_check.py --mutate`.
 - `tools/ko_emu/specgen.py`: `def_range()` finds definitions whose name starts the line (return type on the line above), so `specgen.py mutate` has sites for the shared math helpers instead of `NODEF` (openimp #1844). Guard: `tests/specgen_defrange_check.py --mutate`.
 
+## 2026-12-23: tests: Unicorn engines reset the CPU context before every call (openimp #1825)
+
+- A run that faulted inside a MIPS branch delay slot (break/teq, unmapped or unaligned load/store) left Unicorn's
+  "branch pending" state; the next call in the same instance ran one instruction as that delay slot and then
+  continued at the old branch target, often back to the return sentinel (a phantom clean return). This produced
+  false auto-oracle DEVIATIONs (T23 sample: vic_core_ops_init, tx_isp_video_s_stream, tx_isp_subdev_pipo).
+- `tools/ko_emu/ko_emu.py` (KoEmu.call), `optdiff.py` (run_raw), `oracle_t41_vae_direct_1480.py` (kcall) and
+  `tests/t20_fw/vdiff/emu.py` (Machine.call, keeps its registers) restore a pristine CPU context before each call.
+- Guard `check_ko_emu_ctxreset_1825.sh --mutate` (in `make check`): self-built MIPS object, three delay-slot fault
+  kinds, then a known function must return its reference value in all four engines; each dropped restore is caught.
+  Harness fault only, no driver change.
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).

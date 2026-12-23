@@ -27,6 +27,7 @@ HEAP_SIZE = 0x400000
 CALIB_SIZE = 0x100000
 
 A = [UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3]
+KEEP_REGS = list(range(UC_MIPS_REG_0, UC_MIPS_REG_31 + 1)) + [UC_MIPS_REG_HI, UC_MIPS_REG_LO]
 
 
 def u32(x):
@@ -451,6 +452,7 @@ class Machine:
             uc.hook_add(UC_HOOK_CODE, self._hook_trap, begin=a, end=a)
         self.fault = None
         self.entry_hooks = {}
+        self._ctx0 = uc.context_save()          # pristine CPU state for call() (#1825)
         self.read_trace = None
 
     # ---------------------------------------------------------------- memory
@@ -740,6 +742,11 @@ class Machine:
     # ---------------------------------------------------------------- calls
     def call(self, addr, args=(), sp=SP0, maxins=20_000_000):
         uc = self.uc
+        # #1825: a fault in a branch delay slot leaves the branch pending; restore a pristine context but keep the
+        # registers (this engine carries them from call to call)
+        keep = [uc.reg_read(r) for r in KEEP_REGS]
+        uc.context_restore(self._ctx0)
+        for r, v in zip(KEEP_REGS, keep): uc.reg_write(r, v)
         for i, a in enumerate(args[:4]):
             uc.reg_write(A[i], u32(a))
         for i, a in enumerate(args[4:]):

@@ -77,6 +77,9 @@ class KoEmu:
                 self.uc.hook_add(UC_HOOK_CODE, self._on_code)
             self.uc.hook_add(UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, self._on_unmapped)
         self.unmapped = None
+        # pristine CPU context: a run that faults in a branch delay slot leaves the branch pending; without a restore the
+        # next emu_start runs one instruction as that delay slot and jumps to the old target (openimp #1825)
+        self._ctx0 = self.uc.context_save()
 
     # ---- loading ----
     def _layout(self):
@@ -234,6 +237,7 @@ class KoEmu:
         pc = self.symaddr[name_or_addr] if isinstance(name_or_addr, str) else name_or_addr
         sentinel = STUB
         sp = STACK_TOP - 0x1000 - sp_off
+        self.uc.context_restore(self._ctx0)       # #1825: clear stale delay-slot state of a faulted previous call
         for k, v in enumerate(stack_args): self.uc.mem_write(sp + 16 + 4 * k, struct.pack("<I", v & 0xffffffff))
         for r in range(UC_MIPS_REG_0, UC_MIPS_REG_31 + 1): self.uc.reg_write(r, 0)
         for r, v in zip((UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3), args): self.set_reg(r, v & 0xffffffff)
