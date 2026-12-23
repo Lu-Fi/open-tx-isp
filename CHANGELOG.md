@@ -1137,6 +1137,14 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-23: T41 dead lifted AWB fallbacks removed (openimp #539, #1362)
+
+- `tisp_awb_get_attr`, `tisp_awb_set_mode` and `tisp_awb_get_global_statis` still carried the lifted vendor bodies
+  (stock 0x32478, 0x327d4, 0x3226c) behind `if (t41_native_awb) return ...`. `t41_native_awb` is the constant 1
+  since #1362, so the compiler already dropped that code in every build; the text (194 lines, absolute vendor
+  addresses) is deleted. No behaviour change: layout-pinned compare against the tree before, every function SAME.
+  Not device-tested (no code change in the object).
+
 ## 2026-12-22: T41 tx_isp_vic_start: DVP / BT601 / BT656 / BT1120 start like stock (openimp #1659, #539)
 
 - The machine-lifted non-MIPI part of `tx_isp_vic_start` (stock `tx-isp-t41.ko` 0x151c) returned the sensor attribute
