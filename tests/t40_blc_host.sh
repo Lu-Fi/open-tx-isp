@@ -64,8 +64,8 @@ mut short 't40_blc_calc_digital_gain(ch, 1);
         t40_blc_write_reg(ch, 1, 1);' 't40_blc_calc_digital_gain(ch, 0);
         t40_blc_write_reg(ch, 1, 1);'
 mut short 't40_blc_write_reg(ch, 1, 1);' 't40_blc_write_reg(ch, 1, 2);'
-mut ae_write_dgain 'rec->p[2] = a4 & 0x7fffU;' 'rec->p[2] = a4 & 0xffffU;'
-mut ae_write_dgain 'rec->p[1] = a3 & 0x7fffU;' 'rec->p[1] = a2 & 0x7fffU;'
+mut ae_write_dgain 'rec->p[2] = dgain2 & 0x7fffU;' 'rec->p[2] = dgain2 & 0xffffU;'
+mut ae_write_dgain 'rec->p[1] = dgain1 & 0x7fffU;' 'rec->p[1] = dgain0 & 0x7fffU;'
 mut ae_write_dgain 't40_blc_write_reg(ch, idx, 2);' 't40_blc_write_reg(ch, idx, 0);'
 mut init,update 'system_reg_write(base + 32U, 0);' 'system_reg_write(base + 36U, 0);'
 mut init,update 'system_reg_write(base + 16U, 0);' 'system_reg_write(base + 20U, 0);'
