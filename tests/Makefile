@@ -4635,3 +4635,10 @@ t20_fw_cmd_poll_1749_check:
 CHECK_TARGETS += t20_frame_ts_raw_1857_check
 t20_frame_ts_raw_1857_check:
 	sh ./check_t20_frame_ts_raw_1857.sh
+
+# openimp #1576: T33 sensor exposure at the vendor's frame done / frame start (AE allocation before fd_work0)
+.PHONY: t33_expoq_1576_check
+CHECK_TARGETS += t33_expoq_1576_check
+t33_expoq_1576_check:
+	sh ./check_t33_expoq_1576.sh ../driver
+	sh ./check_t33_expoq_1576.sh ../driver --mutate

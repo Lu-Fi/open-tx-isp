@@ -376,7 +376,7 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zbuf
 void t33_aec_detach(void);
 void t33_aec_sensor_sync(void);
 int t33_aec_tisp_set_fps(u32 ch, u32 fps);	/* tisp_set_fps on the live T33 AE (openimp #725) */
-void t33_aec_irq4(u32 idx);
+void t33_aec_irq4(u32 idx, bool fd);	/* fd: frame done in the same interrupt (openimp #1576) */
 void t33_aec_irq5(u32 idx);
 void t33_aec_frame_done(void);	/* ISP frame done: queued sensor exposure, expo_fs 0 (openimp #1333) */
 void t33_aec_frame_start(void);	/* VIC 0 frame start: queued sensor exposure, expo_fs 1 (openimp #1333) */

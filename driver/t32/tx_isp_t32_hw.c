@@ -397,7 +397,7 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	if (sta & T32_INT_AE) {
 		t32_hw_stats.ae_irqs++;
 #ifdef TX_ISP_T33
-		t33_aec_irq4(isp_rd(T33_AE_IDX_REG));	/* tisp_ae_interrupt_static: AE frame */
+		t33_aec_irq4(isp_rd(T33_AE_IDX_REG), sta & 1);	/* tisp_ae_interrupt_static: AE frame */
 #else
 		t32_aec_kick();		/* the vendor AE frame (system irq 4: tisp_ae_interrupt_static) */
 #endif

@@ -62,6 +62,7 @@
 #include "tx_isp_t32_aesns.h"
 #include "tx_isp_t32_libwrap.h"
 #include "tx_isp_t33_evlast.h"
+#include "tx_isp_t33_expoq.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 u32 t33_hw_rd(u32 reg);
@@ -418,19 +419,8 @@ static void aec_free(void)
  * frame (as #1327 on the T32).
  */
 static DEFINE_SPINLOCK(aec_expo_lock);
-static u32 aec_expo_val;
-static bool aec_expo_pend;
-
-static void aec_expo_queue(u32 packed)
-{
-	unsigned long fl;
-
-	spin_lock_irqsave(&aec_expo_lock, fl);
-	aec_expo_val = packed;
-	aec_expo_pend = true;
-	spin_unlock_irqrestore(&aec_expo_lock, fl);
-	st.expo_queued++;
-}
+static struct t33_expoq aec_xq;		/* tx_isp_t33_expoq.h: the vendor's send point (#1576) */
+static u32 aec_xq_first;		/* t33_expoq_first at the last AE interrupt */
 
 static void aec_expo_work_fn(struct work_struct *w)
 {
@@ -440,9 +430,7 @@ static void aec_expo_work_fn(struct work_struct *w)
 
 	(void)w;
 	spin_lock_irqsave(&aec_expo_lock, fl);
-	pend = aec_expo_pend;
-	v = aec_expo_val;
-	aec_expo_pend = false;
+	pend = t33_expoq_take(&aec_xq, &v);
 	spin_unlock_irqrestore(&aec_expo_lock, fl);
 	if (!pend || !ACCESS_ONCE(ready))
 		return;
@@ -453,22 +441,45 @@ static void aec_expo_work_fn(struct work_struct *w)
 }
 static DECLARE_WORK(aec_expo_work, aec_expo_work_fn);
 
+/* first: the first send event of this allocation (aec_xq_first read when the AE work started) */
+static void aec_expo_queue(u32 packed, u32 first)
+{
+	unsigned long fl;
+	bool now;
+
+	spin_lock_irqsave(&aec_expo_lock, fl);
+	now = t33_expoq_put(&aec_xq, packed, first);
+	spin_unlock_irqrestore(&aec_expo_lock, fl);
+	st.expo_queued++;
+	if (now)
+		schedule_work(&aec_expo_work);	/* the event already passed: the vendor's fd_work0 / fs_work0 of it */
+}
+
+/* a send event (interrupt context) */
+static bool aec_expo_event(void)
+{
+	bool send;
+
+	spin_lock(&aec_expo_lock);
+	send = t33_expoq_event(&aec_xq);
+	spin_unlock(&aec_expo_lock);
+	if (send)
+		schedule_work(&aec_expo_work);
+	return send;
+}
+
 /* ISP frame done (status bit 0): ispcore_irq_fd_work0 for expo_fs 0 */
 void t33_aec_frame_done(void)
 {
-	if (ACCESS_ONCE(aec_expo_pend) && ACCESS_ONCE(ready) && t32_core_sensor_expo_fs() == 0) {
+	if (ACCESS_ONCE(ready) && t32_core_sensor_expo_fs() == 0 && aec_expo_event())
 		st.expo_fd++;
-		schedule_work(&aec_expo_work);
-	}
 }
 
 /* VIC 0 frame start, frame index 0: ispcore_irq_fs_work0 for expo_fs 1 */
 void t33_aec_frame_start(void)
 {
-	if (ACCESS_ONCE(aec_expo_pend) && ACCESS_ONCE(ready) && t32_core_sensor_expo_fs() == 1) {
+	if (ACCESS_ONCE(ready) && t32_core_sensor_expo_fs() == 1 && aec_expo_event())
 		st.expo_fs++;
-		schedule_work(&aec_expo_work);
-	}
 }
 
 /*
@@ -492,9 +503,13 @@ static const u8 *aec_buf_cached(const u8 *unc, u32 bytes)
 static void aec_work_fn(struct work_struct *w)
 {
 	unsigned int n;
-	u32 dg, packed, zb0 = front.zbad, hb0 = front.hbad;
+	u32 dg, packed, first, zb0 = front.zbad, hb0 = front.hbad;
+	unsigned long fl;
 
 	(void)w;
+	spin_lock_irqsave(&aec_expo_lock, fl);
+	first = aec_xq_first;
+	spin_unlock_irqrestore(&aec_expo_lock, fl);
 	mutex_lock(&aec_lock);
 	if (!ready)
 		goto out;
@@ -515,6 +530,12 @@ static void aec_work_fn(struct work_struct *w)
 		st.dg_sets++;
 		st.dg = dg;
 	}
+	/* the allocation's sensor word, queued in its interrupt by the vendor (#1576: before the calc) */
+	packed = aec_it | aec_ag << 16;
+	if (t32_ld32(aec.b.R, T33_AEW_READY) == 1 && aec_it && packed != aec_sent) {
+		aec_expo_queue(packed, first);	/* sent at the frame done / start of this AE interrupt (#1333) */
+		aec_sent = packed;
+	}
 	aec_ev_flush();	/* the allocation's events after the DG write, as the vendor's event thread */
 	/* event 1: tisp_normal_ae_calc_process (zeratul_open = 0: no debug tail) */
 	t33_ae_tagerr = front.zbad != zb0 || front.hbad != hb0;
@@ -525,7 +546,6 @@ static void aec_work_fn(struct work_struct *w)
 	st.frames++;
 	st.mean = t32_st16(aec.b.B, 12366);
 	st.target = t32_st16(aec.b.B, 8570);
-	packed = aec_it | aec_ag << 16;
 	if (st.frames <= aec_trace)
 		pr_info("t33 ae %u: zc %u lo %u hi %u ztag %x htag %x hb128 %u\n", st.frames,
 			t32_ld32(aec.b.B, 2048 + 60 * 7 + 28), t32_ld32(aec.b.B, 4748 + 60 * 7 + 28),
@@ -536,10 +556,6 @@ static void aec_work_fn(struct work_struct *w)
 			st.frames, front.zidx, front.hidx, aec.b.R[T33_AEW_READY], n, st.mean, t32_ld32(aec.b.R, 1524), st.target,
 			t32_ld32(aec.b.R, 576), t32_ld32(aec.b.R, 580), t32_ld32(aec.b.R, 588), packed, st.dg,
 			st.ev_hi, st.ev_lo);
-	if (t32_ld32(aec.b.R, T33_AEW_READY) == 1 && aec_it && packed != aec_sent) {
-		aec_expo_queue(packed);	/* sent at the next frame done / start (#1333) */
-		aec_sent = packed;
-	}
 	mutex_unlock(&aec_lock);
 	t33_calgo_ae_tick();	/* a custom AE library (#805): the statistics of this frame are ready */
 	return;
@@ -596,10 +612,13 @@ void t33_evq_free(void)
 }
 
 /* system irq 4 (status bit 4): histogram index, then the AE frame */
-void t33_aec_irq4(u32 idx)
+void t33_aec_irq4(u32 idx, bool fd)
 {
 	if (!ACCESS_ONCE(ready))
 		return;
+	spin_lock(&aec_expo_lock);	/* fd: frame done of this interrupt, handled first (vendor: after the AE) */
+	aec_xq_first = t33_expoq_first(&aec_xq, fd && t32_core_sensor_expo_fs() == 0);
+	spin_unlock(&aec_expo_lock);
 	ACCESS_ONCE(aew_reg4) = idx;	/* tisp_normal_ae_interrupt_hist reads it in the work */
 	t33_evq_queue(&aec_work);
 }
@@ -619,7 +638,7 @@ void t33_aec_detach(void)
 	ACCESS_ONCE(ready) = false;
 	cancel_work_sync(&aec_work);
 	cancel_work_sync(&aec_expo_work);	/* after the AE work: nothing queues any more; a pending word is dropped */
-	aec_expo_pend = false;
+	memset(&aec_xq, 0, sizeof(aec_xq));
 	wait_event(aec_api_wq, !ACCESS_ONCE(aec_api_busy));	/* a tuning call may be in t32_aec_api_sleep */
 	mutex_lock(&aec_lock);
 	aec_free();
@@ -921,8 +940,9 @@ void t33_aec_show(struct seq_file *m)
 		   ready ? "on" : "off", st.frames, st.irq5, aec.b.R ? t32_ld32(aec.b.R, T33_AEW_READY) : 0, st.writes,
 		   st.dg_sets, st.dg, st.expo_sets,
 		   st.expo_fail, st.fps_sets, st.events, st.dn_refresh, st.syncs);
-	seq_printf(m, "t33 ae: expo queued %u frame-done %u frame-start %u (expo_fs %d)\n",
-		   st.expo_queued, st.expo_fd, st.expo_fs, t32_core_sensor_expo_fs());	/* #1333 */
+	seq_printf(m, "t33 ae: expo queued %u frame-done %u frame-start %u (expo_fs %d) kick %u late_expo %u\n",
+		   st.expo_queued, st.expo_fd, st.expo_fs, t32_core_sensor_expo_fs(), aec_xq.kicks,
+		   aec_xq.late);	/* #1333, #1576: late_expo 0 = the vendor's frame */
 	seq_printf(m, "t33 ae: tisp_set_fps %u (exp list %u, fps get wrong %u) sensor fps word 0x%x\n",
 		   st.tisp_fps, st.tisp_fps_list, st.tisp_fps_bad, t32_ld32(sblk, 0x38));
 	seq_printf(m, "t33 ae: antiflick %u (on %u sel %u hz %u) face %u (en %u roi %u %u %u %u target %u)\n",
