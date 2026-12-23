@@ -4623,3 +4623,9 @@ t23_clm_lut2reg_1935_check:
 CHECK_TARGETS += ho1224_t41_check
 ho1224_t41_check:
 	sh ./check_ho1224_t41.sh --mutate
+
+# openimp #1749: T10/T20 isp_fw_process polls apical_cmd_process after apical_process like stock 0xe6dc
+.PHONY: t20_fw_cmd_poll_1749_check
+CHECK_TARGETS += t20_fw_cmd_poll_1749_check
+t20_fw_cmd_poll_1749_check:
+	sh ./check_t20_fw_cmd_poll_1749.sh
