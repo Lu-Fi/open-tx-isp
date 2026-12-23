@@ -4122,3 +4122,10 @@ t40_ae_set_hw_539_check:
 CHECK_TARGETS += t40_data_info_1771_check
 t40_data_info_1771_check:
 	sh ./check_t40_data_info_1771.sh --mutate
+
+# openimp #1576: T33 sensor exposure at the vendor's frame done / frame start (AE allocation before fd_work0)
+.PHONY: t33_expoq_1576_check
+CHECK_TARGETS += t33_expoq_1576_check
+t33_expoq_1576_check:
+	sh ./check_t33_expoq_1576.sh ../driver
+	sh ./check_t33_expoq_1576.sh ../driver --mutate

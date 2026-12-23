@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T33: sensor exposure at the frame done of its own AE interrupt (openimp #1576)
+
+- The vendor tx-isp-t33.ko runs the AE allocation in the interrupt (`lib_tisp_intp_handler`, 0xfea94) before it queues
+  `fd_work0` (0xff1a4), so the packed it / again word goes out at the frame done of the same interrupt. Ours allocated in
+  the AE work, after the frame done had already found nothing pending, and queued the word only at the end of the calc:
+  every changed exposure was one frame late (box r1218c: after the 88 -> 15 % step the AE parked at the upper edge of the
+  stable band, EV 7949-7979 vs the vendor's 7247-7353).
+- `driver/t32/tx_isp_t33_expoq.h`: each send event (frame done for expo_fs 0, frame start for expo_fs 1) gets a sequence
+  number; an event that found nothing is remembered and the allocation sends at once when that event belongs to its AE
+  interrupt. `aec_work_fn` queues right after the allocation (before `t33_ae_calc_process`). `/proc` AE block: `kick` /
+  `late_expo` (0 = the vendor's frame), as the T32 path (#1327).
+- Guard `check_t33_expoq_1576.sh` (host replay of the interrupt / work orders + wiring, 7 mutants); fails on the old code.
+  Not device-tested (device proof owed: box step-down row on the T33).
+
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
 - The 12 queued t32t33 ranges conflicted with each other in `tools/ko_emu/t3x_alias.tsv` (generated) and in two parallel

@@ -12,7 +12,7 @@ body() { awk -v s="$2" 'index($0, s) == 1 {on = 1} on {print} on && /^}/ {exit}'
 need() { echo "$1" | grep -q -- "$2" || { echo "check_t33_expo_fd: $3"; fail=1; }; }
 w=$(body "$ae" 'static void aec_work_fn(')
 echo "$w" | grep -q 't32_core_sensor_expo' && { echo "check_t33_expo_fd: the AE work writes the sensor directly (must queue)"; fail=1; }
-need "$w" 'aec_expo_queue(packed);' 'the AE work does not queue the exposure'
+need "$w" 'aec_expo_queue(packed, first);' 'the AE work does not queue the exposure'
 x=$(body "$ae" 'static void aec_expo_work_fn(')
 need "$x" 't32_core_sensor_expo(v)' 'the exposure work does not send the queued word'
 x=$(body "$ae" 'void t33_aec_frame_done(')
