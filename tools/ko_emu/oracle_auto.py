@@ -126,6 +126,44 @@ def one(a, f, obj, wd):
     return [fn, 'EQUAL', cases.group(1), c[0], c[1], c[2], '0/0', ('empty compare' if empty else '') + (' faults=%d' % fl if fl else '')]
 
 
+FWD_RE = re.compile(r'(?:return\s+)?(\w+)\s*\(([^;(){}]*)\)\s*;(?:\s*return\s*;)?')
+
+
+def forwarder_callee(text):
+    """the callee of a pure forwarder (openimp #1844, user OK 2026-12-23, strict): the body (comments dropped) is exactly
+    one call with plain arguments (no nested call, no assignment) plus return; anything else -> None"""
+    t = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', text, flags=re.S)
+    i, j = t.find('{'), t.rfind('}')
+    if i < 0 or j < i:
+        return None
+    m = FWD_RE.fullmatch(t[i + 1:j].strip())
+    return m.group(1) if m and '=' not in m.group(2) else None
+
+
+def forwarder_kill(fkill, fwd, c, h, rc, k):
+    """helpers-only round K: the mutant of helper H died (rc 1) through the spec of forwarder C whose callee is H"""
+    if rc == 1 and fwd.get(c) == h and c not in fkill:
+        fkill[c] = (h, k)
+
+
+def book_forwarder(r, fkill):
+    """row R of a vendor-equal function with no own mutant (0/0): PROVEN only through a helper-mutant kill recorded by
+    forwarder_kill in the same run (FORWARDER-PROVEN is printed by forwarder_log after every bar).  True when booked."""
+    if r[1] != 'EQUAL' or r[6] != '0/0' or 'empty' in r[7] or r[0] not in fkill:
+        return False
+    h, k = fkill[r[0]]
+    r[1] = 'PROVEN'; r[7] = (r[7] + ' forwarder via %s mutant %d (openimp #1844)' % (h, k)).strip()
+    return True
+
+
+def forwarder_log(rows):
+    """one line per forwarder still PROVEN after every bar"""
+    for r in rows:
+        m = re.search(r'forwarder via (\S+) mutant (\d+)', r[7])
+        if r[1] == 'PROVEN' and m:
+            print('FORWARDER-PROVEN %s via %s mutant %s' % (r[0], m.group(1), m.group(2)))
+
+
 def select_rows(rows, machine, all_, only):
     """inventory rows to run: never 'machine' (lifted) ones unless --machine; readable (or all with --all); --only limits"""
     return [r for r in rows if (machine or r['status'] != 'machine') and (all_ or r['status'] == 'readable' or r['function'] in only)
@@ -389,6 +427,12 @@ def main():
             if r[1] == 'EQUAL':
                 runo[fn] = {h for ln in open('%s/%s.spec' % (wd, fn)) if ln.startswith('# RUN-OURS ') for h in ln.split()[2:]}
         helpers = set().union(*runo.values()) if runo else set()
+        fwd = {}; fkill = {}       # pure forwarder -> its callee (a RUN-OURS helper of its spec), kills through it (#1844)
+        for fn in runo:
+            f = byname.get(fn)
+            h = forwarder_callee('\n'.join(stext[int(f['line']) - 1:int(f['line']) - 1 + int(f['lines'])])) if f else None
+            if h and h in runo[fn]:
+                fwd[fn] = h
         for k in range(a.mut):
             todo = [fn for fn, r in res.items() if r[1] == 'EQUAL' and fn not in helpers]
             if not todo:
@@ -414,11 +458,12 @@ def main():
         for c, hs in runo.items():
             for h in hs:
                 callers.setdefault(h, []).append(c)
-        via = {h: sorted(cs)[:4] for h, cs in callers.items() if h in res and h in byname and
+        via = {h: sorted(cs)[:4] + sorted(c for c in cs if fwd.get(c) == h and c not in sorted(cs)[:4])   # + every forwarder (#1844)
+           for h, cs in callers.items() if h in res and h in byname and
                (res[h][1] == 'EQUAL' or (res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR')))}
         vstat = {h: [0, 0, []] for h in via if res[h][1] != 'EQUAL'}
         for k in range(a.mut if via else 0):
-            mo, done = mutant_obj(k, list(via), 'v')
+            mo, done = mutant_obj(k, list(via), 'v'); kround = k
             if mo is None:
                 continue
             mut = {fn for fn, _d in done}
@@ -429,7 +474,11 @@ def main():
                     if (c != h and c in mut) or (runo.get(c, set()) & (mut - {h})):
                         continue          # this spec also runs another mutant of the round: no evidence for h
                     rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, c), 200)
+                    forwarder_kill(fkill, fwd, c, h, rc, kround)
                     if rc == 1:
+                        for fc_ in [x for x in via[h] if fwd.get(x) == h and x != c and x not in fkill and x not in mut
+                                    and not (runo.get(x, set()) & (mut - {h}))]:   # its forwarders need their own kill
+                            forwarder_kill(fkill, fwd, fc_, h, run_oracle(a, mo, '%s/%s.spec' % (wd, fc_), 200)[0], kround)
                         return h, c, desc
                 return h, None, desc
             with cf.ThreadPoolExecutor(a.jobs) as ex:
@@ -465,7 +514,8 @@ def main():
             if r[1] == 'DEVIATION' and lost_asm(r[0]):
                 r[7] = 'LOST_ASM=%d lift bug (openimp #1294); ' % lost_asm(r[0]) + r[7]
             if r[1] == 'EQUAL':
-                d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
+                if not book_forwarder(r, fkill):      # #1844: a pure forwarder only through its callee's mutant
+                    d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
                 # every case faulted on both sides at the same place (--faultequal): only the code before the fault was
                 # compared, the rest of the function never ran: not a proof (openimp #1291, 15 of 28 T41 lifted 'PROVEN')
                 fm = re.search(r'faults=(\d+)', r[7])
@@ -489,6 +539,7 @@ def main():
                 ks = re.match(r'via callers (\S+)', r[7]).group(1).split(',')
                 if not any((res[k] if k in res else reused[k][3] if k in reused else [0, ''])[1] == 'PROVEN' for k in ks):
                     r[1] = 'WEAK'; r[7] += ' (no killer caller is PROVEN): not booked'
+        forwarder_log(res.values())
         return res
 
     if not a.fncache:
