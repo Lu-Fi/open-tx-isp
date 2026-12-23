@@ -10,7 +10,6 @@ t40 tisp_wdr_param_array_get x4 69 shim #1758: confirmed (stock 0x423b0 addiu a0
 t40 tisp_wdr_param_array_set_intel x4 88 shim #1758: confirmed (stock 0x428c8 addiu a0,s1,48); /dev/tisp set id 3 gated, tisp_set_wdr_output_mode unreachable; fix before WDR is enabled
 t40 tisp_wdr_softout_reg_refresh x4 40 shim #1758: confirmed (stock 0x3fba8 addiu a0,s1,752); WDR process path only; fix before WDR is enabled
 t40 tx_isp_vin_probe x4 3 pending #1752: fixed by 15a6a6c18 (claude/539-tr-fableAD-1222, mergeq)
-t40 video_input_cmd_set x4 1 dead #1758: no caller; the proc .write is the hand-written replacement (#1103)
 t41 isp_save_cmd_set x4 3 dead #1758: no caller; isp_info_proc_fops .write = t41_isp_save_cmd_set
 t41 tisp_ae_algo_init x4 1 unreach
 t41 tisp_clm_write_lut x4 6 unreach
