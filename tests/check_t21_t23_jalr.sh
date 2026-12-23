@@ -66,7 +66,8 @@ for need,msg in (('(uintptr_t)val0)(ctx, direction);','T23 ivdc_core_ops_ioctl d
 # streamoff: any direct call form of __vb2_queue_cancel (lifted 's0 + 0x24' or the readable '&chan->vbq' after a de-lift);
 # the anchor-relative .text jump of the old lift is caught by the &slock_af_hist scan above.
 if not re.search(r'\n[ \t]+__vb2_queue_cancel\((s0 \+ 0x24|c \+ 0x24|\(uintptr_t\)&chan->vbq)\);', t23): print('T23 streamoff does not call __vb2_queue_cancel'); bad=1
-if '(uintptr_t)info->notify)((uintptr_t)core, 0x200000b,' not in t21: print('T21 sensor_set_mode does not call info->notify'); bad=1
+# readable form since the de-lift (openimp #539): the hook is loaded from info->notify and called with the event
+if 'notify = core ? info->notify : NULL;' not in t21 or 'notify(core, 0x200000b, &notify_mode)' not in t21: print('T21 sensor_set_mode does not call info->notify'); bad=1
 sys.exit(bad)
 EOF
 }
@@ -74,7 +75,7 @@ out=$(run "$f23" "$f21") || { echo "check_t21_t23_jalr: #1131 failures:"; echo "
 echo "check_t21_t23_jalr: ok (#1131 no unresolved-jalr isp_printf / .text anchor calls in compiled T21/T23 code)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
-for fm in "$f21|s/(uintptr_t)info->notify)((uintptr_t)core, 0x200000b,/(uintptr_t)isp_printf)((uintptr_t)core, 0x200000b,/" \
+for fm in "$f21|s/notify = core ? info->notify : NULL;/notify = core ? (void *)isp_printf : NULL;/" \
 	  "$f23|s/^\([ \t]*\)__vb2_queue_cancel(\(s0 + 0x24\|c + 0x24\|(uintptr_t)\&chan->vbq\));/\1((void (*)(uintptr_t))((uintptr_t)\&slock_af_hist - 10580))(\2);/" \
 	  "$f23|s/fn(ctx, 0x2000015, (uintptr_t)\&val);/isp_printf(ctx, 0x2000015, (uintptr_t)\&val);/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}; cp "$f23" "$tmp/t23.c"; cp "$f21" "$tmp/t21.c"
