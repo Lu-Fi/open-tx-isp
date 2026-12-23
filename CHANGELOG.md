@@ -314,6 +314,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   meaning (`ctx_va`, `sensor`, `ch`, `dst`/`src`/`len`, `lo`/`hi`), `t40_vawb_main_init(width, height)`, DPC tables `tab4/5/17/18`, BLC
   `dgain0..2`, CCM `sat0/sat1`, ADR `v_q16` and the `t40_adr_stat_virt/phys()` accessors for the tispinfo words +48 / +52.
 - WDR fusion: `t40_wdrf_r8/w8` for the byte fields, curve offsets as `n * T40_WDRF_CSZ`, named luminance offsets (`T40_WDRF_HIST` ...).
+- AE leaf: `struct t40_ae_scene_attr` for the 52 byte GetAeScene attribute, named ae_cache ROI / special-area fields (`T40_AEC_*`),
+  the frame size as `dim[0]` / `dim[1]`. BCSH EV registers `BR_*`, draw registers `T40_DRAW_REG_*`.
+- Tests follow the new text (mutations in `t40_blc_host`, `t40_wdr_fusion_1550`, `t40_ae_leaf_host`). New guard in
+  `tests/t40_vawb_host.sh`: the harness patches the address tests of `vawb_ok` / `vawb_call` by text; a rename left them unpatched
+  and the real-bin replays ran into guard faults (10 DIFF lines). The script now stops when a patch does not apply.
+- Left machine-flagged (register packers, the offsets are the register map): `t40_dmsc_ref_reg_cfg`, `t40_dmsc_noref_reg_cfg`,
+  `t40_sdns_write_gain`, `t40_sdns_write_static`, `t40_af_set_hardware_param`, `t40_af_attr_refresh`.
 - Proof: the compiled T40 object is unchanged, function by function (`check-soc-wt.sh t40`: 1287 SAME, 0 DIFF). Not device-tested (no code change).
 
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
