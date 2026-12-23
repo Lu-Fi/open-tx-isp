@@ -11,8 +11,11 @@ s/^\t\t\tden += k + 1;/\t\t\tden += k;/
 s/ev_old = T21_WORDS(oem_ae_ev_init_strict)\[0\] << sh;/ev_old = T21_WORDS(oem_ae_ev_init_strict)[0];/
 s/^\t\tif (ratio < tol\[0\] \&\& tol\[1\] < ratio) {/\t\tif (ratio <= tol[0] \&\& tol[1] < ratio) {/
 s/^\t\tstable = stat1;/\t\tstable = 1;/
-s/^\tif (mean < target - tol\[2\] || target + tol\[3\] < mean) {/\tif (mean < target - tol[3] || target + tol[2] < mean) {/
-s/^\t\tif (force_trig != 1) {/\t\tif (force_trig != 0) {/
+s/^\t\tif (mean < target - tol\[2\] || target + tol\[3\] < mean) {/\t\tif (mean < target - tol[3] || target + tol[2] < mean) {/
+s/^\t\t\tif (force_trig != 1) {/\t\t\tif (force_trig != 0) {/
+s/^\t\t\t\thold = 1;/\t\t\t\thold = 0;/
+s/^\t\t\thold = 1;/\t\t\thold = 0;/
+s/^\tif (!hold) {\t\/\* step the EV towards the target \*\//\tif (hold) {/
 s/^\t\t\tstk\[5\] = one;/\t\t\tstk[5] = q;/
 s/^\t\t\tif (step\[3\] < err)/\t\t\tif (step[4] < err)/
 s/f = one64 + t21_fp_mult3_64(q2, s64, err64, err64);/f = one64 + t21_fp_mult2_64(q2, s64, err64);/
