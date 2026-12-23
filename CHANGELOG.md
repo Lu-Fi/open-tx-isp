@@ -1649,14 +1649,13 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard: `t31_oracle_build_check` (plain `make check`) builds every T31 block with `BUILD_ONLY=1` and checks its
   mutation texts; it fails on the old tests (4 blocks). `run.sh` refuses `GLOBAL NAME@addr`.
 
-## 2026-12-22: T30 de-lift: the last 17 machine-lifted functions are readable C (openimp #539, #1665)
+## 2026-12-22: T30 de-lift: 13 of the last 17 machine-lifted functions are readable C (openimp #539, #1665)
 
 - Rewritten and proven against `tx-isp-t30.ko` in Unicorn (0 mismatches, a mutant of each dies; not bit-exact):
-  `apical_custom_initialization` (customer block as three { word, register, mask } tables), `ldc_core_ops_init`
-  (with the parameter file loader as its own typed helper), `mscaler_frame_channel_streamoff.isra.0`,
-  `ncu_pad_event_handle` (queue / done paths as helpers), `ldc_pad_event_handle` (set format, stream on, fifo
-  and free helpers on the typed LDC object; 8000 cases), `scene_mode` (one switch), `spi_io_write_sample` and
-  `apical_isp_core_ops_g_ctrl` (the ids the OEM body still serves; rewrite equal to the first lift on 3000 states).
+  `apical_custom_initialization` (customer block as three { word, register, mask } tables), `scene_mode` (one
+  switch), `spi_io_write_sample` and `apical_isp_core_ops_g_ctrl` (the ids the OEM body still serves).
+- Not in this range: `ldc_core_ops_init`, `ldc_pad_event_handle`, `mscaler_frame_channel_streamoff.isra.0` and
+  `ncu_pad_event_handle` stay as on next; their readable forms come with their own range.
 - `frame_channel_unlocked_ioctl_raw` shrinks from 1096 lines to the two paths that can still run:
   `frame_channel_unlocked_ioctl` takes every other OEM command itself, so only `VIDIOC_DEFAULT_CMD_SET_BANKS`
   (0x800456c5) and "unknown command" (-ENOIOCTLCMD) reached the lifted body. 9600 oracle cases over the whole
@@ -1670,8 +1669,8 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `tx_isp_t30_load_parameters`, `iridix_initialize`, `subdev_sensor_ops_ioctl`, `regtrace_patch_relocated_data`
   (typed fields, named exits, `T30_RELOC` rows).
   `T30_COMPARE_CHAIN` keeps an if chain a compare chain (GCC would build a jump table).
-- New gate `t30_tr1222_check` (source guard, 13 text mutants, 4 vendor oracle specs). T30 inventory: no
-  machine-lifted function left (15.1 % of the lines before).
+- New gate `t30_tr1222_check` (source guard, 8 text mutants, 4 vendor oracle specs). T30 inventory: the four
+  functions named above are the machine-lifted rest.
 - Three guards followed the old lifted text and now check the same property on the readable code
   (mergeq red on the range alone): `check_ae_presets_xsoc_1360` finds the T30 core-ops slot store as
   `T30_RELOC(ispcore_subdev_core_ops, 0x4, &ispcore_core_ops_init)` and pins the macro to the plain store
