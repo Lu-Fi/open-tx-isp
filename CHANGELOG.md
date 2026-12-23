@@ -602,6 +602,14 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-23: T41 dead lifted AWB fallbacks removed (openimp #539, #1362)
+
+- `tisp_awb_get_attr`, `tisp_awb_set_mode` and `tisp_awb_get_global_statis` still carried the lifted vendor bodies
+  (stock 0x32478, 0x327d4, 0x3226c) behind `if (t41_native_awb) return ...`. `t41_native_awb` is the constant 1
+  since #1362, so the compiler already dropped that code in every build; the text (194 lines, absolute vendor
+  addresses) is deleted. No behaviour change: layout-pinned compare against the tree before, every function SAME.
+  Not device-tested (no code change in the object).
+
 ## 2026-12-22: T41 tx_isp_vic_start: DVP / BT601 / BT656 / BT1120 start like stock (openimp #1659, #539)
 
 - The machine-lifted non-MIPI part of `tx_isp_vic_start` (stock `tx-isp-t41.ko` 0x151c) returned the sensor attribute
