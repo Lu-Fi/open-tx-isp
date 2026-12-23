@@ -155,7 +155,9 @@ def vendor_emu(path):
 
 
 def ours(path):
-    e = K0Emu(path, hle=HLE, max_insns=20_000_000, hooks=False); e.setup_k0([]); e.counting(True); return e
+    e = K0Emu(path, hle=HLE, max_insns=20_000_000, hooks=False); e.setup_k0([]); e.counting(True)
+    e.init_image = e.data_image()      # data_diff compares only objects a run wrote (openimp #1861)
+    return e
 
 
 def relocate(b, rm):
@@ -247,13 +249,32 @@ def pm_victims(img):
     return {n for n, (ws, tail) in img.items() if n != 'dfg_tpm_cb' and any(isinstance(w, str) and w.startswith('vae_tisp_defog_pm_') for w in ws)}
 
 
-def data_diff(new, base):
+def data_diff(new, base, new0=None, base0=None):
     """names of the module objects that differ.  Not compared: IGNORE; dfg_tpm_cb (grew with #1503; part_defog checks
     its three callback words in NEW_O); in BASE_O (built before #1503) the objects the stray callback stores hit."""
     # objects the tree grew after BASE_O was built (t41_awb_diag_en, #1483) exist only in NEW_O: base code cannot
     # touch them and the AE code only reads them as module parameters (#1548)
     skip = IGNORE | {'dfg_tpm_cb'} | pm_victims(base) | (set(new) - set(base))
-    return sorted(n for n in set(new) | set(base) if n not in skip and _mask1502(n, new.get(n)) != _mask1502(n, base.get(n)))
+    raw = sorted(n for n in set(new) | set(base) if n not in skip and _mask1502(n, new.get(n)) != _mask1502(n, base.get(n)))
+    if new0 is None and base0 is None:
+        return raw
+    # openimp #1861: with the initial images (ours(): init_image) only objects that the run wrote on at least one side
+    # are compared; the others differ only in their initial content (BASE_O is older than the tree) and are reported
+    # as INFO by data_info(), never dropped silently
+    keep = [n for n in raw if new.get(n) != new0.get(n) or base.get(n) != base0.get(n)]
+    UNTOUCHED.update(set(raw) - set(keep))
+    return keep
+
+
+UNTOUCHED = set()
+
+
+def data_info(part):
+    """print and clear the objects data_diff left out because neither side wrote them (openimp #1861)"""
+    if UNTOUCHED:
+        print('%s: INFO %d objects differ between NEW_O and BASE_O only in their initial content (no side wrote them, not '
+              'compared): %s' % (part, len(UNTOUCHED), ' '.join(sorted(UNTOUCHED)[:8]) + (' ...' if len(UNTOUCHED) > 8 else '')))
+    UNTOUCHED.clear()
 
 
 def _mask1502(name, v):
@@ -315,12 +336,13 @@ def part_chain(a, eo, eb, vd):
     bad = 0
     if 'base' in res:
         for i, (x, y) in enumerate(zip(res['new'][1], res['base'][1])):
-            dd = data_diff(x[3], y[3])
+            dd = data_diff(x[3], y[3], eo.init_image, eb.init_image)
             if x[:3] != y[:3] or dd:
                 bad += 1
                 if bad <= 4:
                     print('chain frame %d: new != before (ret %s/%s, blocks %s, data %s)' % (
                         i, x[:2], y[:2], [k for k in x[2] if x[2][k] != y[2][k]], dd))
+    data_info('chain')
     nf = a.chain
     print('chain: %d frames, %d differ; insns/frame before %s, after %d%s' % (
         nf, bad, res['base'][0] // nf if 'base' in res else '-', res['new'][0] // nf,
@@ -371,10 +393,11 @@ def part_defog(a, eo, eb, vk):
         print('defog: BASE_O is from before openimp #1503 (PM callbacks in %s): those objects and dfg_tpm_cb are not compared' % sorted(pm_victims(res['base'][1][-1][2])))
     if 'base' in res:
         for i, (x, y) in enumerate(zip(res['new'][1], res['base'][1])):
-            dd = data_diff(x[2], y[2])
+            dd = data_diff(x[2], y[2], eo.init_image, eb.init_image)
             if x[:2] != y[:2] or dd:
                 bad += 1
                 if bad <= 4: print('defog frame %d: new != before (regs %d/%d, data %s)' % (i, len(x[1]), len(y[1]), dd[:6]))
+    data_info('defog')
     if vk is not None:      # vendor: same bin, statistics and DMA halves; register writes compared with ours
         e = vk; load_bin(e, a.bin, names=('tparamsP', 'tparams_day', 'tparams_night'))
         pa = K0 | (LOW_PHYS + 0x8000); e.write(pa, par); e.counting(False); mi = e.max_insns; e.max_insns = 2_000_000_000

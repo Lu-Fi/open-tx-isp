@@ -4233,3 +4233,8 @@ fncache_objkey_1825_check:
 CHECK_TARGETS += oracle_forwarder_1844_check
 oracle_forwarder_1844_check:
 	python3 ./oracle_forwarder_1844_check.py --mutate
+
+.PHONY: oracle_t41_datascope_1861_check
+CHECK_TARGETS += oracle_t41_datascope_1861_check
+oracle_t41_datascope_1861_check:
+	python3 ./oracle_t41_datascope_1861_check.py --mutate

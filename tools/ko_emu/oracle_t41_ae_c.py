@@ -389,12 +389,12 @@ def part_chain(a, eo, eb, names):
             outs[tag] = res
         d = 0
         for i, (x, y) in enumerate(zip(outs['new'], outs['base'])):
-            dd = D.data_diff(x[3], y[3])
+            dd = D.data_diff(x[3], y[3], eo.init_image, eb.init_image)
             if x[:3] != y[:3] or dd:
                 d += 1
                 if bad + d <= 4: print('chain %s frame %d: new != before (ret %s/%s, blocks %s, data %s)' % (
                     vname, i, x[:2], y[:2], [k for k in x[2] if x[2][k] != y[2][k]], dd[:6]))
-        bad += d; nfr += a.chain
+        bad += d; nfr += a.chain; D.data_info('chain %s' % vname)
         print('chain %-13s %d frames, %d differ' % (vname, a.chain, d))
     print('chain: %d frames, %d differ; insns/frame before %d, after %d' % (nfr, bad, tot['base'] // nfr, tot['new'] // nfr))
     return bad, cov

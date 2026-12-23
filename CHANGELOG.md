@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: tests: T41 AE/Defog oracles compare only the objects a run wrote (openimp #1861)
+
+- `oracle_t41_vae_direct_1480.py` (--chain, --defog) and `oracle_t41_ae_c.py` (--chain) failed on a clean next:
+  data_diff compared all module objects of NEW_O and the pinned BASE_O, also 43 that no side touches and that only
+  differ in their initial content. `ours()` keeps the initial data image; data_diff compares the objects written on
+  at least one side and `data_info()` prints the untouched-but-different ones as an INFO line (never silently dropped).
+  Without initial images data_diff keeps the old full compare.
+- Guard `oracle_t41_datascope_1861_check.py --mutate` (no vendor input, 5/5 mutants killed).
+
 ## 2026-12-23: tests: oracle_auto books pure forwarders only through their callee's mutant (openimp #1844)
 
 - A vendor-equal function whose body is exactly one call with plain arguments + return has no mutation site of its
