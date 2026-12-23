@@ -8,6 +8,10 @@ tests/t33_binoracle/lceev.c) run in Unicorn on the same state.
   chain: random section 15 (EV / BV knots and tables, Gauss parameters, LSF mode, sizes), the vendor's
          tisp_lce_init and ours, then --evs EV updates with random EV / BV words; with "switch" a new random
          section and tisp_lce_switch_para (day / night) after every second EV update (curve buffer compared too).
+  lists: (openimp #539) the driver's init builders t33_lce_init / t33_lsf_init / t33_lce_size (emu_lists): the
+         slots of lists 16 / 37 and the section after the vendor's tisp_lce_init vs ours (--lists cases; our
+         length / command words masked, the vendor's register call is a stub; the two gausswgt sets of the
+         section belong to the chain part; list 16 not compared in the LSF mode, where ours builds none).
   poke:  the whole lceInfo block random (but the section pointer), a random section, one EV update; also
          func_lce_para_update, bin_para_update and gausswgt_calc on their own on random blocks.
 Compared after every call: the whole lceInfo block (but the section pointer 0x62f8), the section, lists 16 and
@@ -24,7 +28,7 @@ from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_V0, UC_MIPS_REG_V1, U
 ap = argparse.ArgumentParser(); ap.add_argument("oem"); ap.add_argument("our")
 ap.add_argument("--n", type=int, default=40); ap.add_argument("--evs", type=int, default=4)
 ap.add_argument("--poke", type=int, default=300); ap.add_argument("--seed", type=int, default=11)
-ap.add_argument("--fn", default="chain,switch,poke,leaf")
+ap.add_argument("--fn", default="lists,chain,switch,poke,leaf"); ap.add_argument("--lists", type=int, default=300)
 a = ap.parse_args(); rnd = random.Random(a.seed); M32 = 0xffffffff
 FNS = set(a.fn.split(","))
 LI, SEC, LST = 0x23dc8, 0x400, 0x1000
@@ -196,6 +200,47 @@ def chain(case):
                 return
 
 
+def lists(case):
+    """the lists the vendor's tisp_lce_init leaves vs t33_lce_init / t33_lsf_init (the driver's init)"""
+    sec = mk_sec(); w, h = rnd.choice(SIZES)
+    o = Side(oem, sec); u = Side(our, sec); oem_globals(o)
+    info = oem.alloc(0x40, struct.pack("<12xHH", w, h) + bytes(0x40 - 16))
+    tp = oem.alloc(0x6400, bytes(0x6400)); oem.write(tp + 0x5e5c, sec); w32(oem, OS["tparamsP"], tp)
+    o.sec = tp + 0x5e5c; w32(oem, OS["lceInfo"], 0)
+    run(oem, "tisp_lce_init", 0, info)
+    b = OS["lceBuffInfo"]
+    pa = [struct.unpack("<I", oem.read(b + k, 4))[0] for k in (0x20, 0x24, 0x2c, 0x28)]
+    s37 = our.alloc(SEC, sec); wh = our.alloc(8, struct.pack("<2I", w, h)); pp = our.alloc(16, struct.pack("<4I", *pa))
+    r = run(our, "emu_lists", u.sec, s37, wh, pp, stack_args=(u.l16, u.l37))
+    lsf = sec[0x2fb] == 1 and sec[0xc8] == 1
+    bad = []
+
+    def slots(e, ad):
+        """our list without its length word and command words (the vendor's register call is a stub here)"""
+        l = bytearray(e.read(ad, LST)); n = struct.unpack_from("<I", l, 0)[0]; l[0:4] = bytes(4); p = 1
+        while p <= n:
+            k = (struct.unpack_from("<I", l, 4 * p)[0] >> 18 & 0x1fff) + 1; l[4 * p:4 * p + 4] = bytes(4); p += k + 1
+        return bytes(l)
+
+    def nogw(s):
+        """the section without the two weight sets of tisp_lce_gausswgt_calc (ours: t33_lcepf_init, chain part)"""
+        s = bytearray(s); s[0x6c:0xac] = bytes(0x40); return bytes(s)
+    for nm, vo, vu in (("l16", oem.read(o.l16, LST), slots(our, u.l16)), ("l37", oem.read(o.l37, LST), slots(our, u.l37)),
+                       ("sec", nogw(oem.read(o.sec, SEC)), nogw(our.read(s37, SEC)))):
+        if nm == "l16" and lsf:
+            continue
+        d = [j for j in range(0, len(vo), 4) if vo[j:j + 4] != vu[j:j + 4]]
+        if d:
+            bad.append("%s: %d words differ: %s" % (nm, len(d), " ".join(
+                "+%#x oem %08x our %08x" % (j, *struct.unpack("<I", vo[j:j + 4]), *struct.unpack("<I", vu[j:j + 4])) for j in d[:6])))
+    if bad:
+        FAIL[0] += 1
+        if FAIL[0] <= 8:
+            print("MISMATCH lists case %d (%dx%d bvmode=%d lsf %d/%d pa %s)" % (case, w, h, sec[0x3d9], sec[0x2fb], sec[0xc8],
+                                                                               " ".join("%#x" % x for x in pa)))
+            [print("  " + x) for x in bad]
+
+
 def poke(case, leaf):
     sec = mk_sec(); blk = bytearray(random.Random(r32()).randbytes(LI))
     if leaf == "ev":
@@ -221,6 +266,11 @@ def poke(case, leaf):
     return cmp("poke %s %d" % (leaf, case), o, u)
 
 
+if "lists" in FNS:
+    n0 = FAIL[0]
+    for i in range(a.lists):
+        lists(i)
+    print("lists: %d inits, %d mismatches" % (a.lists, FAIL[0] - n0))
 if "chain" in FNS:
     n0 = FAIL[0]
     for i in range(a.n):
