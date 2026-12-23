@@ -51,7 +51,7 @@ mut leaf 'int n = str <= 0x80 ? 0x21 - (int)mid' 'int n = str < 0x80 ? 0x21 - (i
 mut leaf 'a[i] = (u8)(((8 * i) * 0x100 + 0x80 + (u32)adj) >> 8);' 'a[i] = (u8)(((8 * i) * 0x100 + (u32)adj) >> 8);'
 mut leaf 'd = (int)((v - t) * gain + 0x40) >> 7;' 'd = (int)((v - t) * gain + 0x3f) >> 7;'
 mut leaf '(32 * (i & 7) + 16) << 16' '(32 * (i & 7) + 15) << 16'
-mut init 'p[0x13f] = t33_lcepf_le32(s + 0x2e4);' 'p[0x13f] = t32_tp_le16(s + 0x2e4);'
+mut init '{ 0x13f, 0x2e4, 1, 32 }' '{ 0x13f, 0x2e4, 1, 16 }'
 mut init '{ 0x50, 0x35 }' '{ 0x50, 0x36 }'
 mut init 'c->prev[i] = 0x400;' 'c->prev[i] = 0x3ff;'
 mut frame 'c->zsum[r * T33_LCEPF_COLS + i] = t33_lcepf_le32(row + 0x600 + 4 * i) & 0x3fffff;' 'c->zsum[r * T33_LCEPF_COLS + i] = t33_lcepf_le32(row + 0x600 + 4 * i) & 0x7fffff;'

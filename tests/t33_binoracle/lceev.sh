@@ -60,6 +60,12 @@ poke@tx_isp_t33_lceev.h@	T33_SW(l16, T33_LCE_SLOT_EN, 1);@	T33_SW(l16, T33_LCE_S
 poke@tx_isp_t33_lceev.h@		T33_SW(l37, 0x1b + k, T33_LIP2(c, 0x56c + 8 * k, 0x568 + 8 * k, 0xfffU));@		T33_SW(l37, 0x1b + k, T33_LIP2(c, 0x56c + 8 * k, 0x568 + 8 * k, 0x7ffU));
 chain@tx_isp_t33_lcepf.h@	((u32 *)(void *)c)[0x62e4 / 4] = 3;@	((u32 *)(void *)c)[0x62e4 / 4] = 2;
 chain@tx_isp_t33_lcepf.h@	T33_LCEPF_PARA_UPDATE(c, s);@	do { } while (0);
+leaf@tx_isp_t33_lcepf.h@{ 0x13f, 0x2e4, 1, 32 }@{ 0x13f, 0x2e4, 1, 16 }
+leaf@tx_isp_t33_lcepf.h@{ 0x019, 0x06c, 32, 8 }@{ 0x019, 0x06c, 31, 8 }
+leaf@tx_isp_t33_lcepf.h@{ 0x10e, 0x1e4, 10, 16 }@{ 0x10e, 0x1e6, 10, 16 }
+leaf@tx_isp_t33_lcepf.h@{ 0x0c8, 0x19d, 6, 8 }@{ 0x0c9, 0x19d, 6, 8 }
+leaf@tx_isp_t33_lcepf.h@r->bits == 16 ? t32_tp_le16(src + 2 * i)@r->bits == 16 ? t32_tp_le16(src + i)
+leaf@tx_isp_t33_lcepf.h@		const u8 *src = s + r->off;@		const u8 *src = s + r->off + 1;
 chain,switch@tx_isp_t33_lceev.h@	s[5] = 3;@	s[5] = 2;
 chain,switch@tx_isp_t33_lceev.h@	if (*dn != s[0xc8]) {@	if (*dn != s[0xc9]) {
 chain,switch@tx_isp_t33_lceev.h@		t33_lcepf_write_curve(c, half2);@		(void)half2;
