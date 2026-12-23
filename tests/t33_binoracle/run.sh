@@ -35,7 +35,8 @@ try:
     f, a, b = mutsplit.split(sys.argv[1])
 except ValueError as e:
     print(e, file=sys.stderr); sys.exit(1)
-p = sys.argv[2] + '/' + f; t = open(p).read()
+p = sys.argv[2] + '/' + f
+t = open(p if f.endswith('.h') else sys.argv[3] + '/../../driver/t32/' + f).read()   # a .c driver file (kshim blocks) is not in the header copy
 if a not in t: sys.exit(1)
 open(p, 'w').write(t.replace(a, b, 1))
 PY
