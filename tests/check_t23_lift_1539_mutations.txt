@@ -1,5 +1,5 @@
-0,/                                        s2++;/s//                                        s2 = (void *)(uintptr_t)((uintptr_t)s2 + (1));/
-s/((char \*)a0_6 + 0x40d0))(a0_6, 0x4000000, 0);/((char *)a0_6 + 0x40d0))(a0_6, 0x4000000, 1);/
+s/slot != (char \*\*)(core + 0x78); slot++) {/slot != (char **)(core + 0x78); slot = (char **)((char *)slot + 1)) {/
+s/(tun + 0x40d0))(tun, 0x4000000, 0);/(tun + 0x40d0))(tun, 0x4000000, 1);/
 s/ret = op(vin, 0x1000000, &on);/ret = 0;/
 s/ret = op(cur, 0x1000001, NULL);/ret = 0;/
 s/ret = op(sensor, 0x1000001, sensor + 0x23c);/ret = op(sensor, 0x1000001, NULL);/

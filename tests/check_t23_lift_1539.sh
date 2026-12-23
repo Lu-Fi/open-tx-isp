@@ -25,9 +25,9 @@ def body(head):
     if a < 0: sys.exit("FAIL: %s not found" % head.split('(')[0])
     return re.sub(r'/\*.*?\*/', '', s[a:s.index('\n}\n', a)], flags=re.S)
 bad = []
-f = body('int ispcore_activate_module(void *arg1) {')
-if f.count('s2++;') != 5 or re.search(r's2 = \(void \*\)\(uintptr_t\)\(\(uintptr_t\)s2 \+ \(1\)\)', f): bad.append('activate: subdev stride is not 4 bytes')
-if not re.search(r'\(\*\(int \(\*\*\)\(void \*, int, int\)\)\(\(char \*\)a0_6 \+ 0x40d0\)\)\(a0_6, 0x4000000, 0\);', f): bad.append('activate: tuning event call is not (tun, 0x4000000, 0)')
+f = body('int ispcore_activate_module(void *arg1)\n{')
+if 'for (slot = (char **)(core + 0x38); slot != (char **)(core + 0x78); slot++) {' not in f: bad.append('activate: subdev stride is not 4 bytes')
+if '(*(int (**)(void *, int, int))(tun + 0x40d0))(tun, 0x4000000, 0);' not in f: bad.append('activate: tuning event call is not (tun, 0x4000000, 0)')
 f = body('static int32_t subdev_sensor_ops_set_input(void *sd, int32_t *input)\n{')
 for p, m in ((r'ret = op\(vin, 0x1000000, &on\);', 'set_input: no stop of the old sensor'),
              (r'ret = op\(cur, 0x1000001, NULL\);', 'set_input: no deinit of the old sensor'),

@@ -182,13 +182,17 @@ def kind_get(c, rv):
 # ------------------------------------------------------------------------------------ ispcore_activate_module (#1539)
 def gen_act(rnd):
     ch = rnd.choice
-    subs = [ch(["null", "err", "sub", "sub", "sub", "noint", "nofn", "noops"]) for _ in range(16)]
-    return {"arg": ch(["ok"] * 12 + ["null", "err"]), "core": ch(["ok"] * 12 + ["null", "err"]),
-            "state": ch([1, 1, 1, 2, 0]), "nclk": ch([0, 1, 2, 2, 3]), "nch": ch([0, 1, 2, 3]),
-            "chst": [ch([1, 1, 1, 1, 2]) for _ in range(4)], "subs": subs,
+    # every fourth case is a full walk: nothing faults or fails before slot 15, so the end of the 16-slot table
+    # (core+0x78) is pinned too (a 15-slot walk passed the mixed cases, openimp #539)
+    full = ch([0, 0, 0, 1])
+    subs = [ch(["null", "err", "sub", "sub", "sub", "noint", "nofn"] + ([] if full else ["noops"])) for _ in range(16)]
+    if full: subs[15] = "sub"
+    return {"arg": "ok" if full else ch(["ok"] * 12 + ["null", "err"]), "core": "ok" if full else ch(["ok"] * 12 + ["null", "err"]),
+            "state": 1 if full else ch([1, 1, 1, 2, 0]), "nclk": ch([0, 1, 2, 2, 3]), "nch": ch([0, 1, 2, 3]),
+            "chst": [1 if full else ch([1, 1, 1, 1, 2]) for _ in range(4)], "subs": subs,
             "rate": {}, "rates": [ch([0xffff, 24000000, 0]) for _ in range(4)],
             "isp_clk": ch([100000000, 125000000]), "isp_clka": ch([200000000, 250000000]),
-            "ret": {"act%d" % k: ch([0, 0, 0, -515 & M, -22 & M, 1]) for k in range(16)} | {"event": 0}}
+            "ret": {"act%d" % k: ch([0, -515 & M] if full and k < 15 else [0, 0, 0, -515 & M, -22 & M, 1]) for k in range(16)} | {"event": 0}}
 
 def run_act(S, c):
     e = S.e; e.heap_reset(); S.ncb = 0; S.log = []; S.case = c
