@@ -266,17 +266,18 @@ static void t40_am_main_process(void)
 	vawb_peter_test_count[0]++;
 }
 
-static u64 vawb_s_tisp_awb_long_par_update(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* adapters (same o32 arguments as the OEM calls; no caller uses the return value) */
+static u64 vawb_s_tisp_awb_long_par_update(u32 ctx_va, u32 ct_va, u32 inter, u32 unused3, u32 csp)
 {
-	t40_am_long_par_update((const u32 *)(uintptr_t)a0, (u32 *)(uintptr_t)a1, a2);
+	t40_am_long_par_update((const u32 *)(uintptr_t)ctx_va, (u32 *)(uintptr_t)ct_va, inter);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_spec_calculate(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_spec_calculate(u32 ctx_va, u32 ch, u32 unused2, u32 unused3, u32 csp)
 {
-	t40_am_spec_calculate((const u32 *)(uintptr_t)a0, a1);
+	t40_am_spec_calculate((const u32 *)(uintptr_t)ctx_va, ch);
 	return 0;
 }
-static u64 vawb_s_tisp_awb_main_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vawb_s_tisp_awb_main_process(u32 unused0, u32 unused1, u32 unused2, u32 unused3, u32 csp)
 {
 	t40_am_main_process();
 	return 0;

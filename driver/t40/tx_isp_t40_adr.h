@@ -362,17 +362,17 @@ static int32_t t40_adr_gauss(int32_t d2, int32_t lim, int32_t den, uint32_t inv_
  * centre e (sigma c below, d above), result in percent */
 static int32_t t40_adr_local_info(int32_t v, int32_t b, int32_t c, int32_t d, int32_t e)
 {
-	uint32_t il = t40_adr_inv_ln2(), s0 = (uint32_t)v << 16;
+	uint32_t il = t40_adr_inv_ln2(), v_q16 = (uint32_t)v << 16;
 	int32_t r, ex;
 
 	if (e <= 0)
 		e = 1;
 	if (b < e) {
 		ex = t40_adr_gauss((e - b) * (e - b), 0x3ffffc, 2 * d * d, il);
-		r = (int32_t)t40_adr_div32(16, s0, ex) >> 16;
+		r = (int32_t)t40_adr_div32(16, v_q16, ex) >> 16;
 	} else {
 		ex = t40_adr_gauss((b - e) * (b - e), 0x3ffffc, 2 * c * c, il);
-		r = ((int32_t)(s0 - t40_adr_div32(16, s0, ex)) >> 16) + v;
+		r = ((int32_t)(v_q16 - t40_adr_div32(16, v_q16, ex)) >> 16) + v;
 	}
 	if (r >= 10001)
 		r = 10000;
@@ -1483,10 +1483,21 @@ static unsigned int t40_adr_blocked T40C2;	/* forced statistics fan-out calls no
 t40_bringup_param_named(adr_forced_blocked, t40_adr_blocked, uint, 0444);
 
 /* statistics IRQ 9 (OEM tiziano_adr_main_interrupt_static) */
+/* ADR statistics DMA block in tispinfo: kernel address (+48) and bus address (+52), four 4 KiB slots */
+static inline uint8_t *t40_adr_stat_virt(void)
+{
+	return (uint8_t *)(uintptr_t)*(uint32_t *)(tispinfo + 48);
+}
+
+static inline uint32_t t40_adr_stat_phys(void)
+{
+	return *(uint32_t *)(tispinfo + 52);
+}
+
 static int32_t t40_adr_isr(void)
 {
 	struct t40_adr_ctx *c = t40_adr;
-	uint32_t at = system_reg_read(0x9540), phys = *(uint32_t *)(tispinfo + 52), ev[12];
+	uint32_t at = system_reg_read(0x9540), phys = t40_adr_stat_phys(), ev[12];
 	unsigned int slot;
 
 	for (slot = 0; slot < 4; slot++) {
@@ -1494,17 +1505,17 @@ static int32_t t40_adr_isr(void)
 
 		if (at != phys + slot * 0x1000U)
 			continue;
-		b = (uint8_t *)(uintptr_t)*(uint32_t *)(tispinfo + 48);
+		b = t40_adr_stat_virt();
 		if (!b || !c)
 			continue;
 		b += slot * 0x1000U;
 		dma_cache_sync(NULL, b, 0x1000, (enum dma_data_direction)0);
 		{
-			uint32_t t0;
+			uint32_t prof_start;
 
-			ADR_PROF_T(t0);
+			ADR_PROF_T(prof_start);
 			t40_adr_read_data(c, b);
-			ADR_PROF_ADD(5, t0);
+			ADR_PROF_ADD(5, prof_start);
 		}
 	}
 	memset(ev, 0, sizeof(ev));

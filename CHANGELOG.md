@@ -18,6 +18,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   memset tail call at 0x169c4 on the main path, and both callers overwrite `$v0` (0x16bfc, 0x1729c). Ours is now
   `void`; side effects unchanged. Guard `tests/check_t30_msc_off_void_1223.sh --mutate` (the int32_t form fails).
 
+## 2026-12-23: T40 de-lift outside tx_isp_t40_recovered.c: readable names, no code change (openimp #539)
+
+- 51 functions in the T40 side files no longer carry register-style names (`a0`..`a3`, `t0`, `s0`, `sp`, `v1`): the WDR fusion / deghost
+  entry points take `wdr_para`, the AWB adapters (`vawb_s_*`, `vawb_x_*`, `vawb_call`, `vawb_run_on`) name their o32 argument words by
+  meaning (`ctx_va`, `sensor`, `ch`, `dst`/`src`/`len`, `lo`/`hi`), `t40_vawb_main_init(width, height)`, DPC tables `tab4/5/17/18`, BLC
+  `dgain0..2`, CCM `sat0/sat1`, ADR `v_q16` and the `t40_adr_stat_virt/phys()` accessors for the tispinfo words +48 / +52.
+- WDR fusion: `t40_wdrf_r8/w8` for the byte fields, curve offsets as `n * T40_WDRF_CSZ`, named luminance offsets (`T40_WDRF_HIST` ...).
+- Proof: the compiled T40 object is unchanged, function by function (`check-soc-wt.sh t40`: 1287 SAME, 0 DIFF). Not device-tested (no code change).
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
