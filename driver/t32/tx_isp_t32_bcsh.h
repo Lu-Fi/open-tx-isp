@@ -69,6 +69,65 @@ enum {
 };
 
 /*
+ * Section 19 fields the interpolation and the calc read (byte offsets).  Each user control has a source pair
+ * (_SRC: 1 tuning, 0 by _SRC_DEF, else the user value of the API set) and a tuning mode (_MODE: 0 neutral,
+ * 1 by exposure band, 2 the section's fixed value).  EV tables hold one entry per exposure band (12).
+ */
+#define T32_BCSH_EV_TAB		24	/* bytes of one u16 table over the 12 exposure bands */
+#define T32_BCSH_S_CCM_FIX	0x68U	/* 3 x 3 s32 matrix of CCM mode 2 */
+#define T32_BCSH_S_F088		0xceU	/* u16 pair (low, high) of register 0xf088; its slope is slot 3 */
+#define T32_BCSH_S_P13_FIX	0xd2U	/* u16 pair of slots 0x13 / 0x14 in pair mode 2 */
+#define T32_BCSH_S_SAT_FIX6	0x106U	/* six u16 of slots 0x17 .. 0x1c in saturation mode 2 (band low / high, four gains) */
+#define T32_BCSH_S_P0_MODE	0x45aU	/* 1: slots 0 / 1 follow the exposure */
+#define T32_BCSH_S_P13_MODE	0x45cU	/* slots 0x13 / 0x14: 0 off, 1 by exposure, 2 fixed */
+#define T32_BCSH_S_SAT_MODE	0x45dU
+#define T32_BCSH_S_SAT_FIX	0x45eU
+#define T32_BCSH_S_SAT_BY_BRI	0x45fU	/* a brightness below 128 scales the saturation */
+#define T32_BCSH_S_SAT_BY_CON	0x460U	/* a contrast below 128 scales the saturation */
+#define T32_BCSH_S_SAT_SRC	0x461U
+#define T32_BCSH_S_SAT_SRC_DEF	0x462U
+#define T32_BCSH_S_CON_MODE	0x466U
+#define T32_BCSH_S_CON_SRC	0x467U
+#define T32_BCSH_S_CON_SRC_DEF	0x468U
+#define T32_BCSH_S_CON_FIX	0x46bU
+#define T32_BCSH_S_CON_EV	0x46cU	/* contrast by exposure band (bytes) */
+#define T32_BCSH_S_B2_EV	0x47aU	/* byte table of the 2 bit field of 0xf0fc */
+#define T32_BCSH_S_B3_EV	0x486U	/* byte table of the 6 bit field of 0xf0fc (its reciprocal is slot 0x5a) */
+#define T32_BCSH_S_CCM_MODE	0x492U	/* 0 unit matrix, 1 colour temperature knots, 2 T32_BCSH_S_CCM_FIX */
+#define T32_BCSH_S_CCM_SRC	0x493U
+#define T32_BCSH_S_CCM_SRC_DEF	0x494U
+#define T32_BCSH_S_CCM_PUBLISH	0x496U	/* 1: the tuned matrix also goes to the API set */
+#define T32_BCSH_S_HUE_MODE	0x497U
+#define T32_BCSH_S_HUE_SRC	0x498U
+#define T32_BCSH_S_HUE_SRC_DEF	0x499U
+#define T32_BCSH_S_HUE_FIX	0x49cU
+#define T32_BCSH_S_BRI_MODE	0x49dU
+#define T32_BCSH_S_BRI_SRC	0x49eU
+#define T32_BCSH_S_BRI_SRC_DEF	0x49fU
+#define T32_BCSH_S_BRI_FIX	0x4a2U
+#define T32_BCSH_S_BRI_EV	0x4a3U	/* brightness by exposure band (bytes) */
+#define T32_BCSH_S_EV_DESC	0x4b1U	/* bands: 0 ascending thresholds +4 against the exposure >> 10, 1 descending +0x34 */
+
+/* parameter set cp: the byte fields and the matrix (the u16 slots are addressed as 2 * slot) */
+#define T32_BCSH_C_P13_EN	0x24U
+#define T32_BCSH_C_SAT_EN	0x2cU
+#define T32_BCSH_C_SAT		0x3aU
+#define T32_BCSH_C_CON_EN	0x48U
+#define T32_BCSH_C_CON		0x49U
+#define T32_BCSH_C_B2		0xb2U
+#define T32_BCSH_C_B3		0xb3U
+#define T32_BCSH_C_HUE		0xb6U
+#define T32_BCSH_C_CCM		0xb8U	/* 3 x 3 s32 */
+#define T32_BCSH_C_BRI		0x100U
+
+/* user / csc set ap: brightness, contrast, saturation, hue at 0..3; the colour space limits */
+#define T32_BCSH_A_YOFS		0x54U
+#define T32_BCSH_A_YMIN		0x56U
+#define T32_BCSH_A_YMAX		0x57U
+#define T32_BCSH_A_CMIN		0x58U
+#define T32_BCSH_A_CMAX		0x59U
+
+/*
  * The vendor's per-channel state of the block (tisp_bcsh_init allocates it).
  * cp: parameter set (300 bytes, zero at start), ap: user/csc set (144 bytes,
  * compiled-in defaults d6c80), p5: the 12 exposure bands (48 bytes), m112: the
@@ -357,17 +416,17 @@ static inline u32 t32_bcsh_ev_interp(struct t32_bcsh *st, u32 lo, u32 hi, u32 fo
 		return 1;
 
 	for (k = 0; k < 12; k++) {
-		u32 t = t32_front_le32(sec + (sec[0x4b1] ? 0x34 : 4) + 4 * k), prev;
+		u32 t = t32_front_le32(sec + (sec[T32_BCSH_S_EV_DESC] ? 0x34 : 4) + 4 * k), prev;
 		int w;
 
-		if (sec[0x4b1] ? t < lo : ev < t) {
+		if (sec[T32_BCSH_S_EV_DESC] ? t < lo : ev < t) {
 			if (k) {
-				prev = t32_front_le32(sec + (sec[0x4b1] ? 0x34 : 4) + 4 * (k - 1));
+				prev = t32_front_le32(sec + (sec[T32_BCSH_S_EV_DESC] ? 0x34 : 4) + 4 * (k - 1));
 				i18 = k - 1;
 				i17 = k;
-				w = (int)(sec[0x4b1] ? prev - t : t - prev);
+				w = (int)(sec[T32_BCSH_S_EV_DESC] ? prev - t : t - prev);
 				if (w > 0) {
-					int dist = (int)(sec[0x4b1] ? prev - lo : ev - prev);
+					int dist = (int)(sec[T32_BCSH_S_EV_DESC] ? prev - lo : ev - prev);
 
 					f = (int)t32_tp_div64((unsigned long long)((long long)dist * 4096 + (w >> 1)),
 							      (unsigned long long)(long long)w);
@@ -390,40 +449,40 @@ static inline u32 t32_bcsh_ev_interp(struct t32_bcsh *st, u32 lo, u32 hi, u32 fo
 	SIH(0x25, 0x262, 0x3ff);
 	SIH(0x26, 0x27a, 0x3ff);
 	for (k = 0; k < 7; k++)
-		SIH(0x27 + k, 0x292 + 0x18 * k, 0xffff);
+		SIH(0x27 + k, 0x292 + T32_BCSH_EV_TAB * k, 0xffff);
 	SIH(0x2e, 0x33a, 0x3ff);
 	SIH(0x2f, 0x352, 0x3ff);
 	for (k = 0; k < 7; k++)
-		SIH(0x30 + k, 0x36a + 0x18 * k, 0xffff);
-	switch (sec[0x45c]) {
+		SIH(0x30 + k, 0x36a + T32_BCSH_EV_TAB * k, 0xffff);
+	switch (sec[T32_BCSH_S_P13_MODE]) {
 	case 0:
-		cp[0x24] = 0;
+		cp[T32_BCSH_C_P13_EN] = 0;
 		break;
 	case 1:
-		cp[0x24] = 1;
+		cp[T32_BCSH_C_P13_EN] = 1;
 		SIH(0x13, 0xd6, 0xffff);
 		SIH(0x14, 0xee, 0xffff);
 		break;
 	case 2:
-		cp[0x24] = 1;
-		t32_bcsh_p16(cp, 0x26, t32_tp_le16(sec + 0xd2));
-		t32_bcsh_p16(cp, 0x28, t32_tp_le16(sec + 0xd4));
+		cp[T32_BCSH_C_P13_EN] = 1;
+		t32_bcsh_p16(cp, 2 * 0x13, t32_tp_le16(sec + T32_BCSH_S_P13_FIX));
+		t32_bcsh_p16(cp, 2 * 0x14, t32_tp_le16(sec + T32_BCSH_S_P13_FIX + 2));
 		break;
 	}
-	if (sec[0x45a] == 1) {
+	if (sec[T32_BCSH_S_P0_MODE] == 1) {
 		SIH(0, 0x9e, 0xffff);
 		SIH(1, 0xb6, 0xffff);
 	}
 	for (k = 0; k < 10; k++)
-		SIH(4 + k, 0x172 + 0x18 * k, 0xffff);
-	switch (sec[0x45d]) {
+		SIH(4 + k, 0x172 + T32_BCSH_EV_TAB * k, 0xffff);
+	switch (sec[T32_BCSH_S_SAT_MODE]) {
 	case 0:
 		for (k = 0x19; k <= 0x1c; k++)
 			t32_bcsh_p16(cp, 2 * k, 0x400);
 		break;
 	case 1:
 		t32_bcsh_p16(cp, 2 * 0x17, t32_bcsh_si(f, t32_tp_le16(p5 + a), t32_tp_le16(p5 + b)));
-		t32_bcsh_p16(cp, 2 * 0x18, t32_bcsh_si(f, t32_tp_le16(p5 + a + 0x18), t32_tp_le16(p5 + b + 0x18)));
+		t32_bcsh_p16(cp, 2 * 0x18, t32_bcsh_si(f, t32_tp_le16(p5 + a + T32_BCSH_EV_TAB), t32_tp_le16(p5 + b + T32_BCSH_EV_TAB)));
 		SIH(0x19, 0x112, 0xffff);
 		SIH(0x1a, 0x12a, 0xffff);
 		SIH(0x1b, 0x142, 0xffff);
@@ -431,52 +490,52 @@ static inline u32 t32_bcsh_ev_interp(struct t32_bcsh *st, u32 lo, u32 hi, u32 fo
 		break;
 	case 2:
 		for (k = 0; k < 6; k++)
-			t32_bcsh_p16(cp, 2 * (0x17 + k), t32_tp_le16(sec + 0x106 + 2 * k));
+			t32_bcsh_p16(cp, 2 * (0x17 + k), t32_tp_le16(sec + T32_BCSH_S_SAT_FIX6 + 2 * k));
 		break;
 	}
-	if (sec[0x461] == 1 || (sec[0x461] == 0 && sec[0x462] != 2)) {
-		if (sec[0x45d] <= 2)
-			cp[0x2c] = sec[0x45d] ? 1 : 0;
-		cp[0x3a] = sec[0x45e];
+	if (sec[T32_BCSH_S_SAT_SRC] == 1 || (sec[T32_BCSH_S_SAT_SRC] == 0 && sec[T32_BCSH_S_SAT_SRC_DEF] != 2)) {
+		if (sec[T32_BCSH_S_SAT_MODE] <= 2)
+			cp[T32_BCSH_C_SAT_EN] = sec[T32_BCSH_S_SAT_MODE] ? 1 : 0;
+		cp[T32_BCSH_C_SAT] = sec[T32_BCSH_S_SAT_FIX];
 	} else {
-		cp[0x2c] = 1;
-		cp[0x3a] = ap[2];
+		cp[T32_BCSH_C_SAT_EN] = 1;
+		cp[T32_BCSH_C_SAT] = ap[2];
 	}
-	if (sec[0x467] == 1 || (sec[0x467] == 0 && sec[0x468] != 2)) {
-		switch (sec[0x466]) {
+	if (sec[T32_BCSH_S_CON_SRC] == 1 || (sec[T32_BCSH_S_CON_SRC] == 0 && sec[T32_BCSH_S_CON_SRC_DEF] != 2)) {
+		switch (sec[T32_BCSH_S_CON_MODE]) {
 		case 0:
-			cp[0x48] = 0;
-			cp[0x49] = 0x80;
+			cp[T32_BCSH_C_CON_EN] = 0;
+			cp[T32_BCSH_C_CON] = 0x80;
 			break;
 		case 1:
-			cp[0x48] = 1;
-			cp[0x49] = (u8)t32_bcsh_si(f, sec[i18 + 0x46c], sec[i17 + 0x46c]);
+			cp[T32_BCSH_C_CON_EN] = 1;
+			cp[T32_BCSH_C_CON] = (u8)t32_bcsh_si(f, sec[i18 + T32_BCSH_S_CON_EV], sec[i17 + T32_BCSH_S_CON_EV]);
 			break;
 		case 2:
-			cp[0x48] = 1;
-			cp[0x49] = sec[0x46b];
+			cp[T32_BCSH_C_CON_EN] = 1;
+			cp[T32_BCSH_C_CON] = sec[T32_BCSH_S_CON_FIX];
 			break;
 		}
 	} else {
-		cp[0x48] = 1;
-		cp[0x49] = ap[1];
+		cp[T32_BCSH_C_CON_EN] = 1;
+		cp[T32_BCSH_C_CON] = ap[1];
 	}
-	cp[0xb2] = (u8)t32_bcsh_si(f, sec[i18 + 0x47a], sec[i17 + 0x47a]);
-	cp[0xb3] = (u8)t32_bcsh_si(f, sec[i18 + 0x486], sec[i17 + 0x486]);
-	if (sec[0x49e] == 1 || (sec[0x49e] == 0 && sec[0x49f] != 2)) {
-		switch (sec[0x49d]) {
+	cp[T32_BCSH_C_B2] = (u8)t32_bcsh_si(f, sec[i18 + T32_BCSH_S_B2_EV], sec[i17 + T32_BCSH_S_B2_EV]);
+	cp[T32_BCSH_C_B3] = (u8)t32_bcsh_si(f, sec[i18 + T32_BCSH_S_B3_EV], sec[i17 + T32_BCSH_S_B3_EV]);
+	if (sec[T32_BCSH_S_BRI_SRC] == 1 || (sec[T32_BCSH_S_BRI_SRC] == 0 && sec[T32_BCSH_S_BRI_SRC_DEF] != 2)) {
+		switch (sec[T32_BCSH_S_BRI_MODE]) {
 		case 0:
-			cp[0x100] = 0x80;
+			cp[T32_BCSH_C_BRI] = 0x80;
 			break;
 		case 1:
-			cp[0x100] = (u8)t32_bcsh_si(f, sec[i18 + 0x4a3], sec[i17 + 0x4a3]);
+			cp[T32_BCSH_C_BRI] = (u8)t32_bcsh_si(f, sec[i18 + T32_BCSH_S_BRI_EV], sec[i17 + T32_BCSH_S_BRI_EV]);
 			break;
 		case 2:
-			cp[0x100] = sec[0x4a2];
+			cp[T32_BCSH_C_BRI] = sec[T32_BCSH_S_BRI_FIX];
 			break;
 		}
 	} else {
-		cp[0x100] = ap[0];
+		cp[T32_BCSH_C_BRI] = ap[0];
 	}
 #undef SIH
 #undef SIS
@@ -540,13 +599,13 @@ static inline u32 t32_bcsh_ct_interp(struct t32_bcsh *st, u32 ct, u32 force)
 	u32 band, m;
 
 	force &= 0xff;
-	tuned = sec[0x493] == 1 || (sec[0x493] == 0 && sec[0x494] < 2) || (s8)ap[4] == 0;
+	tuned = sec[T32_BCSH_S_CCM_SRC] == 1 || (sec[T32_BCSH_S_CCM_SRC] == 0 && sec[T32_BCSH_S_CCM_SRC_DEF] < 2) || (s8)ap[4] == 0;
 	if (!tuned) {
 		if (force != 1)
 			return 1;
 		for (i = 0; i < 9; i++)
-			t32_bcsh_p32(cp, 0xb8 + 4 * i, (u32)t32_bcsh_rnd((long long)t32_bcsh_s32(ap, 8 + 4 * i), 6));
-		memcpy(st->m112, cp + 0xb8, 36);
+			t32_bcsh_p32(cp, T32_BCSH_C_CCM + 4 * i, (u32)t32_bcsh_rnd((long long)t32_bcsh_s32(ap, 8 + 4 * i), 6));
+		memcpy(st->m112, cp + T32_BCSH_C_CCM, 36);
 		return 0;
 	}
 	{
@@ -583,29 +642,29 @@ static inline u32 t32_bcsh_ct_interp(struct t32_bcsh *st, u32 ct, u32 force)
 	}
 	st->ct = ct;
 	st->ct_code = band;
-	switch (sec[0x492]) {
+	switch (sec[T32_BCSH_S_CCM_MODE]) {
 	case 0:
-		memset(cp + 0xb8, 0, 36);
-		t32_bcsh_p32(cp, 0xb8, 1024);
-		t32_bcsh_p32(cp, 0xb8 + 16, 1024);
-		t32_bcsh_p32(cp, 0xb8 + 32, 1024);
+		memset(cp + T32_BCSH_C_CCM, 0, 36);
+		t32_bcsh_p32(cp, T32_BCSH_C_CCM, 1024);
+		t32_bcsh_p32(cp, T32_BCSH_C_CCM + 16, 1024);
+		t32_bcsh_p32(cp, T32_BCSH_C_CCM + 32, 1024);
 		break;
 	case 1: {
 		int mat[9];
 
 		t32_bcsh_knot_matrix(st->lut, knots, hyst, (int)ct, mat);
 		for (i = 0; i < 9; i++)
-			t32_bcsh_p32(cp, 0xb8 + 4 * i, (u32)mat[i]);
+			t32_bcsh_p32(cp, T32_BCSH_C_CCM + 4 * i, (u32)mat[i]);
 		break;
 	}
 	case 2:
-		memcpy(cp + 0xb8, sec + 0x68, 36);
+		memcpy(cp + T32_BCSH_C_CCM, sec + T32_BCSH_S_CCM_FIX, 36);
 		break;
 	}
-	memcpy(st->m112, cp + 0xb8, 36);
-	if (sec[0x496] == 1)
+	memcpy(st->m112, cp + T32_BCSH_C_CCM, 36);
+	if (sec[T32_BCSH_S_CCM_PUBLISH] == 1)
 		for (i = 0; i < 9; i++)
-			t32_bcsh_p32(st->ap, 8 + 4 * i, t32_front_le32(cp + 0xb8 + 4 * i) << 6);
+			t32_bcsh_p32(st->ap, 8 + 4 * i, t32_front_le32(cp + T32_BCSH_C_CCM + 4 * i) << 6);
 	return 0;
 }
 
@@ -638,12 +697,12 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 			for (i = 0; i < 3; i++)
 				o[i] = (int)t32_bcsh_rnd((long long)in[0] * m[3 * i] + (long long)in[1] * m[3 * i + 1] +
 							 (long long)in[2] * m[3 * i + 2], 16);
-			t32_bcsh_p16(cp, 2 * 0x87, o[0] + ap[0x54] * 4 + ((int)cp[0x100] - 0x80) * 8);
+			t32_bcsh_p16(cp, 2 * 0x87, o[0] + ap[T32_BCSH_A_YOFS] * 4 + ((int)cp[T32_BCSH_C_BRI] - 0x80) * 8);
 			t32_bcsh_p16(cp, 2 * 0x88, o[1]);
 			t32_bcsh_p16(cp, 2 * 0x89, o[2]);
-			d = (int)t32_tp_le16(cp + 0x28) - (int)t32_tp_le16(cp + 0x26);
+			d = (int)t32_tp_le16(cp + 2 * 0x14) - (int)t32_tp_le16(cp + 2 * 0x13);
 			t32_bcsh_p16(cp, 2 * 0x15, t32_bcsh_clip(d > 0 ? ((d >> 1) + 0x1000) / d : 0, 0, 0x3ff));
-			p = sec[0x466] ? 0x2e : 0x25;
+			p = sec[T32_BCSH_S_CON_MODE] ? 0x2e : 0x25;
 			for (i = 0; i < 9; i++) {
 				x[i] = t32_tp_le16(cp + 2 * (0x25 + i));
 				y[i] = t32_tp_le16(cp + 2 * (p + i));
@@ -652,7 +711,7 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 				ox[i] = 0;
 				oy[i] = 0;
 			}
-			t32_bcsh_contrast(cp[0x49], x, y, ox, oy);
+			t32_bcsh_contrast(cp[T32_BCSH_C_CON], x, y, ox, oy);
 			for (i = 0; i < 9; i++) {
 				t32_bcsh_p16(cp, 2 * (0x3f + i), ox[i]);
 				t32_bcsh_p16(cp, 2 * (0x48 + i), oy[i]);
@@ -664,13 +723,13 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 					v = ((int)t32_tp_le16(cp + 2 * (p + 9)) - (int)t32_tp_le16(cp + 2 * (p + 8))) * 0x400;
 				if (d > 0)
 					v = (v + (d >> 1)) / d;
-				t32_bcsh_p16(cp, 2 * (p + 0x11), t32_bcsh_clip(v, 0, 0x7fff));
+				t32_bcsh_p16(cp, 2 * (0x11 + p), t32_bcsh_clip(v, 0, 0x7fff));
 			}
-			u7 = cp[0x3a];
-			if (sec[0x460] && cp[0x49] < 0x80)
-				u7 = (u8)t32_bcsh_rnd(u7 * cp[0x49], 7);
-			if (sec[0x45f] && cp[0x100] < 0x80)
-				u7 = (u8)t32_bcsh_rnd(u7 * cp[0x100], 7);
+			u7 = cp[T32_BCSH_C_SAT];
+			if (sec[T32_BCSH_S_SAT_BY_CON] && cp[T32_BCSH_C_CON] < 0x80)
+				u7 = (u8)t32_bcsh_rnd(u7 * cp[T32_BCSH_C_CON], 7);
+			if (sec[T32_BCSH_S_SAT_BY_BRI] && cp[T32_BCSH_C_BRI] < 0x80)
+				u7 = (u8)t32_bcsh_rnd(u7 * cp[T32_BCSH_C_BRI], 7);
 			u5 = t32_tp_le16(cp + 2 * 0x19);
 			t32_bcsh_p16(cp, 2 * 0x1e, t32_bcsh_rnd(u5 * u7, 7));
 			t32_bcsh_p16(cp, 2 * 0x1f, t32_bcsh_rnd(t32_tp_le16(cp + 2 * 0x1a) * u7, 7));
@@ -688,7 +747,7 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 				t32_bcsh_p16(cp, 2 * 0x22, ((d1 < 0 ? -d1 : d1) + (d >> 1)) / d);
 				t32_bcsh_p16(cp, 2 * 0x23, ((d2 < 0 ? -d2 : d2) + (d >> 1)) / d);
 			}
-			v = cp[0xb3];
+			v = cp[T32_BCSH_C_B3];
 			t32_bcsh_p16(cp, 2 * 0x5a, t32_bcsh_clip(v ? ((v >> 1) + 0x400) / v : 0, 0, 0x3ff));
 			d = (int)t32_tp_le16(cp + 2) - (int)t32_tp_le16(cp);
 			t32_bcsh_p16(cp, 4, t32_bcsh_clip(d > 0 ? ((d >> 1) + 0x1000) / d : 0, 0, 0x3ff));
@@ -712,12 +771,12 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 		(void)v;
 		(void)d;
 		for (i = 0; i < 9; i++)
-			mat[i] = t32_bcsh_s32(cp, 0xb8 + 4 * i);
-		if (sec[0x498] == 1 || (sec[0x498] == 0 && sec[0x499] != 2))
-			hue = sec[0x497] ? sec[0x49c] : 0x80;
+			mat[i] = t32_bcsh_s32(cp, T32_BCSH_C_CCM + 4 * i);
+		if (sec[T32_BCSH_S_HUE_SRC] == 1 || (sec[T32_BCSH_S_HUE_SRC] == 0 && sec[T32_BCSH_S_HUE_SRC_DEF] != 2))
+			hue = sec[T32_BCSH_S_HUE_MODE] ? sec[T32_BCSH_S_HUE_FIX] : 0x80;
 		else
 			hue = ap[3];
-		cp[0xb6] = (u8)hue;
+		cp[T32_BCSH_C_HUE] = (u8)hue;
 		for (i = 0; i < 9; i++) {
 			m1[i] = t32_bcsh_s32(ap, 0x30 + 4 * i);
 			m2[i] = t32_bcsh_s32(ap, 0x5c + 4 * i);
@@ -729,22 +788,22 @@ static inline void t32_bcsh_calc(struct t32_bcsh *st, u32 mode)
 	if (mode == 0 || mode == 3) {
 		int v, d;
 
-		d = (int)t32_tp_le16(sec + 0xd0) - (int)t32_tp_le16(sec + 0xce);
+		d = (int)t32_tp_le16(sec + T32_BCSH_S_F088 + 2) - (int)t32_tp_le16(sec + T32_BCSH_S_F088);
 		t32_bcsh_p16(cp, 6, t32_bcsh_clip(d > 0 ? ((d >> 1) + 0x1000) / d : 0, 0, 0x3ff));
-		t32_bcsh_p16(cp, 2 * 0x8a, (u32)ap[0x56] << 2);
+		t32_bcsh_p16(cp, 2 * 0x8a, (u32)ap[T32_BCSH_A_YMIN] << 2);
 		t32_bcsh_p16(cp, 2 * 0x8b, 0);
-		v = ap[0x57] == 0xff ? 0x3ff : 0x3ac;
+		v = ap[T32_BCSH_A_YMAX] == 0xff ? 0x3ff : 0x3ac;
 		t32_bcsh_p16(cp, 2 * 0x8d, v);
-		t32_bcsh_p16(cp, 2 * 0x8c, (u32)ap[0x56] << 2);
+		t32_bcsh_p16(cp, 2 * 0x8c, (u32)ap[T32_BCSH_A_YMIN] << 2);
 		t32_bcsh_p16(cp, 2 * 0x8f, v);
-		t32_bcsh_p16(cp, 2 * 0x8e, ((int)ap[0x57] - (int)ap[0x56]) * 4);
-		t32_bcsh_p16(cp, 2 * 0x90, (u32)ap[0x58] << 2);
+		t32_bcsh_p16(cp, 2 * 0x8e, ((int)ap[T32_BCSH_A_YMAX] - (int)ap[T32_BCSH_A_YMIN]) * 4);
+		t32_bcsh_p16(cp, 2 * 0x90, (u32)ap[T32_BCSH_A_CMIN] << 2);
 		t32_bcsh_p16(cp, 2 * 0x91, 0);
-		v = ap[0x59] == 0xff ? 0x3ff : 0x3c0;
+		v = ap[T32_BCSH_A_CMAX] == 0xff ? 0x3ff : 0x3c0;
 		t32_bcsh_p16(cp, 2 * 0x93, v);
-		t32_bcsh_p16(cp, 2 * 0x92, (u32)ap[0x58] << 2);
+		t32_bcsh_p16(cp, 2 * 0x92, (u32)ap[T32_BCSH_A_CMIN] << 2);
 		t32_bcsh_p16(cp, 2 * 0x95, v);
-		t32_bcsh_p16(cp, 2 * 0x94, ((int)ap[0x59] - (int)ap[0x58]) * 4);
+		t32_bcsh_p16(cp, 2 * 0x94, ((int)ap[T32_BCSH_A_CMAX] - (int)ap[T32_BCSH_A_CMIN]) * 4);
 		t32_bcsh_p16(cp, 2 * 0x84, 0);
 		t32_bcsh_p16(cp, 2 * 0x85, 0);
 		t32_bcsh_p16(cp, 2 * 0x86, 0);
@@ -861,7 +920,7 @@ static inline void t32_bcsh_ev_update(struct t32_bcsh *st, u32 lo, u32 hi, u32 l
 		lo = 0;
 		hi = 256;
 	}
-	rc = st->sec[0x4b1] ? t32_bcsh_ev_interp(st, lo2, hi2, 1) : t32_bcsh_ev_interp(st, lo, hi, 0);
+	rc = st->sec[T32_BCSH_S_EV_DESC] ? t32_bcsh_ev_interp(st, lo2, hi2, 1) : t32_bcsh_ev_interp(st, lo, hi, 0);
 	st->ctr_ev = st->ctr_ev != 255 ? st->ctr_ev + 1 : 0;
 	if (rc)
 		return;
@@ -992,7 +1051,7 @@ static inline int t32_bcsh_wake_up(struct t32_bcsh *st, struct t32_front_write *
 /* tisp_bcsh_api_set_brightness: ap[0] = v, exposure forced, mode 0, request */
 static inline void t32_bcsh_api_set_brightness(struct t32_bcsh *st, u8 v)
 {
-	st->sec[0x49f] = 2;
+	st->sec[T32_BCSH_S_BRI_SRC_DEF] = 2;
 	st->ap[0] = v;
 	t32_bcsh_ev_interp(st, st->ev_lo, st->ev_hi, 1);
 	t32_bcsh_calc(st, 0);
@@ -1008,7 +1067,7 @@ static inline u8 t32_bcsh_api_get_brightness(const struct t32_bcsh *st)
 /* tisp_bcsh_api_set_contrast: ap[1] = v, exposure forced, mode 0, request */
 static inline void t32_bcsh_api_set_contrast(struct t32_bcsh *st, u8 v)
 {
-	st->sec[0x468] = 2;
+	st->sec[T32_BCSH_S_CON_SRC_DEF] = 2;
 	st->ap[1] = v;
 	t32_bcsh_ev_interp(st, st->ev_lo, st->ev_hi, 1);
 	t32_bcsh_calc(st, 0);
@@ -1024,7 +1083,7 @@ static inline u8 t32_bcsh_api_get_contrast(const struct t32_bcsh *st)
 /* tisp_bcsh_api_set_saturation: ap[2] = v, exposure forced, mode 0, request */
 static inline void t32_bcsh_api_set_saturation(struct t32_bcsh *st, u8 v)
 {
-	st->sec[0x462] = 2;
+	st->sec[T32_BCSH_S_SAT_SRC_DEF] = 2;
 	st->ap[2] = v;
 	t32_bcsh_ev_interp(st, st->ev_lo, st->ev_hi, 1);
 	t32_bcsh_calc(st, 0);
@@ -1040,7 +1099,7 @@ static inline u8 t32_bcsh_api_get_saturation(const struct t32_bcsh *st)
 /* tisp_bcsh_api_set_hue: ap[3] = v, exposure forced, mode 0, request */
 static inline void t32_bcsh_api_set_hue(struct t32_bcsh *st, u8 v)
 {
-	st->sec[0x499] = 2;
+	st->sec[T32_BCSH_S_HUE_SRC_DEF] = 2;
 	st->ap[3] = v;
 	t32_bcsh_ev_interp(st, st->ev_lo, st->ev_hi, 1);
 	t32_bcsh_calc(st, 0);
@@ -1073,7 +1132,7 @@ static inline void t32_bcsh_refresh_by_csc(struct t32_bcsh *st, const u8 *csc_ap
 static inline void t32_bcsh_api_set_ccm(struct t32_bcsh *st, const u8 *ccm40)
 {
 	memcpy(st->ap + 4, ccm40, 40);
-	st->sec[0x494] = 2;
+	st->sec[T32_BCSH_S_CCM_SRC_DEF] = 2;
 	t32_bcsh_ev_interp(st, st->ev_lo, st->ev_hi, 1);
 	t32_bcsh_ct_interp(st, st->ct, 1);
 	t32_bcsh_calc(st, 0);
