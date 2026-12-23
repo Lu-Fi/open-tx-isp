@@ -55,8 +55,11 @@ for soc in ('t40', 't41', 't23'):
 # the fixed sites keep their macros
 # vic_mdma_irq_function0/1/2 are readable C since #1657: the 0x4824 divu/mfhi is the ring modulo, the 0x48e8 tail call
 # the completion (both also pinned and oracle-checked by check_t40_mdma_irq_1657.sh)
+# tx_isp_unlocked_ioctl is readable C since #539: the dual-buffer mode jump (was a jr through HI/LO garbage) is the
+# switch on core + 0x2ec in tx_isp_ioctl_dualsensor_set_buf (oracle-checked by t40_unlocked_ioctl_539_oracle)
 need = {'t40': ['*ring_index = (*ring_index + 1) % 5;',   # 0x1fcc (tx_isp_vic_start MIPI branch) left with the lift (#1699)
-                'case 2: break; case 3: goto t40_ioctl_dualbuf_mode3; case 4: goto t40_ioctl_dualbuf_mode4; default: s0 = 0; goto out; }',
+                'static int32_t tx_isp_ioctl_dualsensor_set_buf(uintptr_t dev, uint32_t arg)',
+                '    switch (*(uint32_t *)(core + 0x2ec)) {',
                 'private_complete((uintptr_t)vic + 672);',
                 'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
         't23': [],  # the g_ctrl tail with the fixed site was removed (#539)
