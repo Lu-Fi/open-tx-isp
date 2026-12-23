@@ -4208,3 +4208,9 @@ t40_small_1222_check:
 CHECK_TARGETS += t30_msc_off_void_1223_check
 t30_msc_off_void_1223_check:
 	sh ./check_t30_msc_off_void_1223.sh --mutate
+
+# openimp #1856: T30 tx_isp_vic_activate_subdev returns -EINVAL for a NULL subdev like the vendor (0xe60 / 0xe64)
+.PHONY: t30_vic_activate_null_1856_check
+CHECK_TARGETS += t30_vic_activate_null_1856_check
+t30_vic_activate_null_1856_check:
+	sh ./check_t30_vic_activate_null_1856.sh --mutate

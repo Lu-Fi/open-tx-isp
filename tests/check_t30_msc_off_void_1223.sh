@@ -33,7 +33,7 @@ if [ $mut = 1 ]; then
 fi
 OD=${MIPS_OBJDUMP:-$(ls /mnt/NVMe/git/thingino-out/*/host/bin/mipsel-linux-objdump 2>/dev/null | head -1)}
 if [ -z "$T30_OEM_KO" ] || [ ! -r "$T30_OEM_KO" ] || [ ! -x "$OD" ]; then
-	echo "check_t30_msc_off_void_1223: source ok | vendor part SKIP (T30_OEM_KO / objdump missing)"
+	echo "check_t30_msc_off_void_1223: source ok; vendor sites not checked (T30_OEM_KO / objdump missing)"
 	exit 0
 fi
 "$OD" -d --no-show-raw-insn "$T30_OEM_KO" --start-address=0x16780 --stop-address=0x172a0 > "$W/d" 2>/dev/null

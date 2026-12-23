@@ -8376,7 +8376,8 @@ int32_t vic_sensor_ops_sync_sensor_attr(struct tx_isp_t30_subdev *sd,
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d80 origin=fragment_seed original=tx_isp_vic_activate_subdev */
 /*
  * VIC subdev "activate" hook: state 1 (slaked) -> 2 (activated), enabling
- * the subdev clocks.  A NULL subdev is not an error here (vendor behaviour).
+ * the subdev clocks.  A NULL subdev returns -EINVAL like the vendor (0xd80 beqz a0 -> 0xe60 jr ra,
+ * delay slot 0xe64 li v0,-22; #1856).
  *
  * Forms forced by the compiler for identical machine code:
  * - the error code travels in an unsigned variable to one exit (a plain
@@ -8393,9 +8394,7 @@ int32_t tx_isp_vic_activate_subdev(struct tx_isp_t30_subdev *sd)
 	unsigned int ret;
 	uintptr_t clks;
 
-	if (!sd)
-		return 0;
-	if (IS_ERR(sd))
+	if (!sd || IS_ERR(sd))
 		goto err_invalid;
 	vic = sd->dev_priv;
 	if (!vic || IS_ERR(vic))
