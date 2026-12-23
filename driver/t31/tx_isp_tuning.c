@@ -15619,47 +15619,21 @@ int tisp_dn_mode_set(void *in_buf)
 	return tisp_day_or_night_s_ctrl(mode);
 }
 
+/* tisp_get_ae_info (vendor 0x128a4): the tuning tool reads the AE control
+ * table, 0x98 bytes behind the 12-byte header; tisp_set_ae_info writes the
+ * same block back. */
 int tisp_get_ae_info(void *out_buf)
 {
-    int32_t *param_ptr = (int32_t *)out_buf;
-    uint32_t *data;
-    size_t n = 0;
+	int32_t *hdr = out_buf;
 
-    if (!param_ptr)
-        return -EINVAL;
+	if (!hdr)
+		return -EINVAL;
 
-    data = (uint32_t *)&param_ptr[3];
-
-    if (!ourISPdev || !ourISPdev->tuning_data) {
-        param_ptr[1] = 0;
-        return -ENODEV;
-    }
-
-    /* Read AE-related fields from tuning_data safely */
-    {
-        struct isp_tuning_data *tuning = ourISPdev->tuning_data;
-        /* Compact AE summary */
-        data[n++] = tuning->total_gain;
-        data[n++] = tuning->exposure;
-        data[n++] = tuning->max_again;
-        data[n++] = tuning->max_dgain;
-        data[n++] = tuning->ae_comp;
-        data[n++] = tuning->fps_num;
-        data[n++] = tuning->fps_den;
-
-        /* Append EV attributes computed via tisp_g_ev_attr for parity */
-        {
-            uint32_t ev_buf[TISP_EV_ATTR_WORDS] = {0};
-            tisp_g_ev_attr(ev_buf, tuning);
-            for (int i = 0; i < 8; ++i)
-                data[n++] = ev_buf[i];
-        }
-    }
-
-    /* Return byte size in param_ptr[1] per OEM pattern */
-    param_ptr[1] = (int32_t)(n * sizeof(uint32_t));
-    return 0;
+	hdr[1] = 0x98;
+	memcpy((u8 *)out_buf + 0xc, tisp_ae_ctrls, 0x98);
+	return 0;
 }
+#line 15908
 
 int tisp_set_ae_info(void *in_buf)
 {
