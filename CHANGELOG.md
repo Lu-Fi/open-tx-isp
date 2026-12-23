@@ -185,6 +185,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-23: T31: a custom AE library gets the vendor's start attributes (openimp #1878)
+
+- `tisp_ae_algo_init` (open of a custom AE library, ioctl 0x800456dd) filled the `IMPISPAeInitAttr` its own way: sensor limits instead of the AE limits, short-frame words 0, no histogram setup, the rest of the buffer cleared. It now fills it like the vendor: current / minimum / maximum of lines, analog gain and ISP digital gain for the long and the short frame from the AE control table, and the histogram setup (4 bucket edges, 5 bucket sums, 2 node counts) in bytes 112..127; nothing else is touched. The last event values (`ta_custom_ev` etc.) are no longer reset on open (the vendor keeps them).
+- The ioctl then writes the current exposure like the vendor (new `tisp_ae_algo_open_fill`): frame-rate word, lines and analog gain (Q10) of the long and short frame from the sensor attribute, and the ISP digital gain from the hardware register masked to its low 16 bits (before: the whole register word, i.e. two gains in one value).
+- Not device-tested (no custom AE library in the test setups). Proof: `tests/t31_binoracle` blocks `p1878` (600 cases equal, 10/10 mutants) and `p1878o` (the vendor ioctl path, 300 cases equal, 10/10 mutants).
+
 ## 2026-12-23: T31: tisp_ae_wdr_en switches the AE into WDR mode (openimp #1876)
 
 - `tisp_ae_wdr_en` only printed a line, so the AE WDR flag (`ae_wdr_mode`, vendor `IspAeFlag[8]`) was never set: on a WDR sensor mode the AE kept its linear tables, limits and digital-gain registers and the short-exposure controller of #1843 never ran. It now does what the vendor does (tx-isp-t31.ko 0x54114): flag words, frame timing and anti-flicker table, limits, table pointers, statistics windows. A linear sensor does not reach it at start-up (`tisp_init` calls it for a WDR mode only; the other caller is the WDR on / off request `tisp_s_wdr_en`).

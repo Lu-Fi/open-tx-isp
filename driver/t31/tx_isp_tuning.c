@@ -32577,42 +32577,67 @@ int tisp_s_aeroi_weight(uint32_t *roi)
 /* OEM EXACT: tisp_wdr_rx_ae1_infm (0x5c7e8) */
 
 #line 33373
-/* tisp_ae_algo_init (OEM 0x55bbc): custom AE library on/off; on: the
- * IMPISPAeInitAttr after the {cookie, num} header from the AE state.  OEM
- * words without a counterpart in this driver: the sensor limits instead
- * (max integration time, min/max analog gain), short-frame words 0. */
+/* tisp_ae_algo_init (vendor 0x564ec): custom AE library on / off. On: the
+ * IMPISPAeInitAttr behind the {cookie, num} header is filled from the AE
+ * control table: unit, then {lines, sensor again, sensor dgain, ISP dgain}
+ * as current / min / max values of the long frame (words 3..14) and of
+ * the short frame (words 15..26); the sensor digital gain is always 1.0.
+ * Bytes 112..127 are the histogram setup: four bucket edges, five bucket
+ * sums and two node counts.  Words 0, 1 and 27 are left alone.  Not
+ * vendor: a NULL attr or a failed allocation is skipped. */
 int tisp_ae_algo_init(int enable, void *attr)
 {
-    ta_custom_en = enable;
-    if (enable == 1 && attr) {
-        uint32_t *a = (uint32_t *)attr;
-        struct tx_isp_sensor *sen = ourISPdev ? ourISPdev->sensor : NULL;
+	const uint32_t *c = tisp_ae_ctrls;
+	uint32_t *a = attr;
+	uint8_t *b = attr;
+	uint16_t *h = attr;
+	uint32_t *hist;
+	int i;
 
-        memset(a + 2, 0, 0x6c);
-        a[2] = 0;                       /* unit: lines */
-        a[3] = data_c46a8;              /* integration time */
-        a[4] = data_c46a0;              /* analog gain, Q10 */
-        a[5] = 0x400;                   /* sensor digital gain */
-        a[6] = data_c46ac;              /* ISP digital gain */
-        a[7] = data_c4714;              /* min integration time */
-        a[8] = data_c470c ? data_c470c : 0x400;   /* min analog gain */
-        a[9] = 0x400;
-        a[10] = 0x400;                  /* min ISP digital gain */
-        a[11] = sen ? sen->attr.max_integration_time : 0;          /* max integration time */
-        a[12] = sen && sen->attr.max_again ?
-                tisp_math_exp2(sen->attr.max_again, 0x10, 0x10) >> 6 : tisp_ae_ctrls[5];
-        a[13] = 0x400;
-        a[14] = tisp_ae_ctrls[8];             /* max ISP digital gain */
-        a[15] = a[19] = a[23] = 0;      /* short frame (WDR) */
-        a[17] = a[21] = a[25] = 0x400;
-        if (sen && !a[3])
-            a[3] = sen->attr.integration_time;
-        if (sen)
-            a[27] = sen->video.fps;     /* OEM: core fps word, (num << 16) | den */
-        ta_custom_ev = ta_custom_tgain = ta_custom_again = 0;
-    }
-    return 0;
+	hist = kmalloc(0x42c, GFP_KERNEL);
+	ta_custom_en = enable;
+	if (enable != 1 || !attr || !hist) {
+		kfree(hist);
+		return 0;
+	}
+
+	a[2] = 0;		/* unit: lines */
+	a[3] = c[3];
+	a[4] = c[1];
+	a[5] = 0x400;
+	a[6] = c[4];
+	a[7] = c[30];
+	a[8] = c[28];
+	a[9] = 0x400;
+	a[10] = c[31];
+	a[11] = c[7];
+	a[12] = c[5];
+	a[13] = 0x400;
+	a[14] = c[8];
+	a[15] = c[19];
+	a[16] = c[18];
+	a[17] = 0x400;
+	a[18] = c[27];
+	a[19] = c[33];
+	a[20] = c[32];
+	a[21] = 0x400;
+	a[22] = c[35];
+	a[23] = c[21];
+	a[24] = c[20];
+	a[25] = 0x400;
+	a[26] = c[23];
+
+	tisp_ae_get_hist_custome(hist);
+	for (i = 0; i < 4; i++)
+		b[112 + i] = hist[261 + i];
+	for (i = 0; i < 5; i++)
+		h[58 + i] = hist[256 + i];
+	b[126] = hist[265];
+	b[127] = hist[266];
+	kfree(hist);
+	return 0;
 }
+#line 33409
 
 /* tisp_ae_algo_handle (OEM 0x55d48): apply the library's IMPISPAeAttr
  * (attr = {cookie, num, change, unit, it, again, dgain, ispdgain, ...}).
@@ -32793,6 +32818,34 @@ int tx_isp_get_ae_algo_handle(void __user *arg)
 }
 EXPORT_SYMBOL(tx_isp_get_ae_algo_handle);
 
+/* The current exposure for a custom AE library that opens (vendor
+ * tx_isp_unlocked_ioctl 0xf898..0xf930, after tisp_ae_algo_init): the
+ * frame-rate word, lines and analog gain (Q10) of the long and the short
+ * frame as the sensor has them, and the ISP digital gain the hardware
+ * runs with (linear: 0x1030; WDR: 0x1000 long, 0x100c short; low half).
+ * Not vendor: without a sensor only the register words are filled. */
+static void tisp_ae_algo_open_fill(uint32_t *buf,
+				   const struct tx_isp_sensor_attribute *attr,
+				   uint32_t fps, int wdr)
+{
+	if (attr) {
+		buf[27] = fps;
+		buf[3] = attr->integration_time;
+		buf[4] = tisp_math_exp2(attr->again, 16, 10);
+		buf[5] = 0x400;
+		buf[15] = attr->integration_time_short;
+		buf[16] = tisp_math_exp2(attr->again_short, 16, 10);
+		buf[17] = 0x400;
+	}
+	if (wdr) {
+		buf[6] = system_reg_read(0x1000) & 0xffff;
+		buf[18] = system_reg_read(0x100c) & 0xffff;
+	} else {
+		buf[6] = system_reg_read(0x1030) & 0xffff;
+	}
+}
+
+#line 33622
 /* OEM EXACT: tx_isp_set_ae_algo_open — ioctl 0x800456dd
  * Opens the custom AE algorithm interface:
  *  1. Validates version magic (0x336ac)
@@ -32826,21 +32879,20 @@ int tx_isp_set_ae_algo_open(void __user *arg)
         return -1;
     }
 
-    /* OEM: enable custom AE — fills buf[2..6] with current IT/AG/DG */
+    /* enable the custom AE: limits and histogram setup from the AE state */
     tisp_ae_algo_init(1, buf);
+    {
+        struct tx_isp_sensor *sen = ourISPdev ? ourISPdev->sensor : NULL;
 
-    /* OEM: fill additional fields from ISP core state.
-     * buf[0x1b] = max/allocated IT
-     * buf[3] = current IT (already filled by tisp_ae_algo_init)
-     * buf[4] = current AG linear (already filled)
-     * buf[5] = 0x400 AG base (already filled)
-     * buf[6] = DG register value (non-WDR: reg 0x1030, WDR: reg 0x1000) */
-    if (ae_wdr_mode != 0) {
-        buf[6] = system_reg_read(0x1000);
-        buf[0x12] = system_reg_read(0x100c);
-    } else {
-        buf[6] = system_reg_read(0x1030);
+        /* the vendor's offsets into the sensor attribute (0xf8a8..0xf8dc) */
+        BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, again) != 156);
+        BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, integration_time) != 172);
+        BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, integration_time_short) != 220);
+        BUILD_BUG_ON(offsetof(struct tx_isp_sensor_attribute, again_short) != 228);
+        tisp_ae_algo_open_fill(buf, sen ? &sen->attr : NULL,
+                               sen ? sen->video.fps : 0, ae_wdr_mode != 0);
     }
+#line 33670
 
     /* OEM: allocate custom AE interface buffers.  A repeated OPEN reuses
      * them instead of leaking the previous pair (and must not re-init the
