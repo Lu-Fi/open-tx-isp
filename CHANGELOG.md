@@ -59,6 +59,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t33_binoracle/t32-lcetcs.conf` on the old raw-offset text; the merge oracle reported "passed on old, fails on new"
   (oracle itself 0 mismatches, no driver change). The six lines now name the same fields in the new text.
 
+## 2026-12-23: tests: T41 AE/Defog oracles compare only the objects a run wrote (openimp #1861)
+
+- `oracle_t41_vae_direct_1480.py` (--chain, --defog) and `oracle_t41_ae_c.py` (--chain) failed on a clean next:
+  data_diff compared all module objects of NEW_O and the pinned BASE_O, also 43 that no side touches and that only
+  differ in their initial content. `ours()` keeps the initial data image; data_diff compares the objects written on
+  at least one side and `data_info()` prints the untouched-but-different ones as an INFO line (never silently dropped).
+  Without initial images data_diff keeps the old full compare.
+- Guard `oracle_t41_datascope_1861_check.py --mutate` (no vendor input, 5/5 mutants killed).
+
 ## 2026-12-23: tests: oracle_auto books pure forwarders only through their callee's mutant (openimp #1844)
 
 - A vendor-equal function whose body is exactly one call with plain arguments + return has no mutation site of its
