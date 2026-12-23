@@ -485,318 +485,341 @@ static inline u32 t32_aev_div64_lo(const struct t32_aev_ops *ops, u32 sh, t32_u6
 	return (u32)ops->div64(sh, a, (t32_u64)b);
 }
 
+/* tisp_ae_ev_list_alloc_calc: the inputs and the allocation in work */
+struct t32_aev_alloc {
+	const struct t32_aev_ops *ops;
+	u8 *tune, *buf;
+	const u8 *st;
+	struct t32_aev_fps fps;
+	u32 sh, sx;		/* tune[1736]: the fraction bits, and the same as a shift count */
+	u32 it_min;		/* st[608]: exposure minimum (lines) */
+	u32 g1_min, g1_max;	/* st[612] / st[628]: range of the first gain */
+	u32 g2_min, g2_max;	/* st[620] / st[636]: range of the second gain */
+	t32_u64 x;		/* the target a3:a2 */
+	u32 it;			/* exposure << sx */
+	u32 g1, g2;		/* the two gains */
+};
+
+static inline u32 t32_aev_mul(const struct t32_aev_alloc *a, u32 x, u32 y)
+{
+	return a->ops->mult2_32(a->sh, x, y);
+}
+
+static inline u32 t32_aev_div(const struct t32_aev_alloc *a, u32 x, u32 y)
+{
+	return a->ops->div32(a->sh, x, y);
+}
+
+/* target / d, the full quotient */
+static inline t32_u64 t32_aev_xdiv(const struct t32_aev_alloc *a, u32 d)
+{
+	return a->ops->div64(a->sh, a->x, (t32_u64)d);
+}
+
+/* the stored exposure with the frame rate decision, clamped (buf[8608]) */
+static inline u32 t32_aev_alloc_exp(const struct t32_aev_alloc *a)
+{
+	return t32_aev_exp_clamp(a->tune, a->buf, &a->fps, a->it_min, a->sx, a->ops);
+}
+
+/* the running first / second gain of the buffer (buf[8612] / buf[8620]), clamped */
+static inline u32 t32_aev_alloc_g1(const struct t32_aev_alloc *a)
+{
+	return t32_aev_clamp(a->buf, 8612, a->g1_max, a->g1_min);
+}
+
+static inline u32 t32_aev_alloc_g2(const struct t32_aev_alloc *a)
+{
+	return t32_aev_clamp(a->buf, 8620, a->g2_max, a->g2_min);
+}
+
+/* q limited to lo .. hi (a quotient above 32 bits is above hi) */
+static inline u32 t32_aev_range(t32_u64 q, u32 lo, u32 hi)
+{
+	if (q < lo)
+		return lo;
+	return q < hi ? (u32)q : hi;
+}
+
 /*
- * tisp_ae_ev_list_alloc_calc: ev_alloc_calc with the exposure list.  The
- * selector (st[1276/1277/1279], st[1284] == 1 forces case 7) takes the
- * exposure (cases 1, 3, 5, 7: buf[8608] with frame rate decision) and the
- * allocations from the running clamps in buf (8608, 8612, 8620) as ev_alloc_calc
- * does, but the rest from the target x = a3:a2 directly.  Selector 0 (and any
- * other value) searches the list of st+80 (8 byte entries, 16 of them) and
- * interpolates in the table at st+672 (16 byte entries: exposure, gain1, gain2)
- * around buf u16 8576 (the stored position); mode tune[2920] == 1 then limits the
- * exposure to st[1700] with the tune[2922] rules (k is the vendor's 8th
- * argument).  The outputs are *o_a (exposure >> shift), *o_b, *o_c.
- * Frame rate changes: tune[1664] and the hooks.  The vendor return value (a
- * leftover pointer) is not reproduced.
+ * Selector 1, the exposure is given: the target over the exposure is the total gain.  Up to the two minimum
+ * gains multiplied both stay at the minimum; then the first gain takes all of it up to its maximum; the second
+ * gain gets the rest, up to its maximum.
+ */
+static inline void t32_aev_alloc_gains(struct t32_aev_alloc *a)
+{
+	t32_u64 q;
+
+	a->it = t32_aev_alloc_exp(a);
+	q = t32_aev_xdiv(a, a->it);
+	a->g1 = a->g1_min;
+	a->g2 = a->g2_min;
+	if (q <= t32_aev_mul(a, a->g1_min, a->g2_min))
+		return;
+	if (q <= a->g1_max) {
+		a->g1 = (u32)q;
+		return;
+	}
+	a->g1 = a->g1_max;
+	if (q > t32_aev_mul(a, a->g1_max, a->g2_max))
+		a->g2 = a->g2_max;
+	else
+		a->g2 = t32_aev_div64_lo(a->ops, a->sh, (u32)q, a->g1_max);
+}
+
+/*
+ * Selectors 2, 4 and 6, one or both gains are given (2: the first, 4: the second, 6: both): the target over the
+ * given gain(s) is the exposure e (<< sx), as far as it lies between the minimum exposure times the minimum
+ * gains and the maximum exposure nv; inside that range the frame rate follows e.  Below the range the
+ * exposure is the minimum.  Above it the exposure is the maximum and the free gain takes the rest, limited to
+ * the ratio of its range (maximum / minimum).  The vendor's selector 2 gives a free second gain of 1.0 below
+ * the range and target / exposure inside it; selector 4 gives the minimum first gain in both.
+ */
+static inline void t32_aev_alloc_exposure(struct t32_aev_alloc *a, u32 sel)
+{
+	u32 fixed, it_low = a->it_min << a->sx, low, e, span, rest;
+	t32_u64 q;
+
+	if (sel == 6) {
+		a->g1 = t32_aev_alloc_g1(a);
+		a->g2 = t32_aev_alloc_g2(a);
+		q = t32_aev_xdiv(a, t32_aev_mul(a, a->g1, a->g2));
+	} else {
+		fixed = sel == 2 ? t32_aev_alloc_g1(a) : t32_aev_alloc_g2(a);
+		a->g1 = sel == 2 ? fixed : a->g1_min;
+		a->g2 = sel == 2 ? 1U << a->sx : fixed;
+		q = t32_aev_xdiv(a, fixed);
+	}
+	e = (u32)q;
+	low = t32_aev_mul(a, t32_aev_mul(a, a->g1_min, a->g2_min), it_low);
+	a->it = a->fps.nv << a->sx;
+	if (q <= low) {
+		a->it = it_low;
+		return;
+	}
+	if (q > a->it) {
+		if (sel == 6)
+			return;
+		span = sel == 2 ? t32_aev_div(a, a->g2_max, a->g2_min) : t32_aev_div(a, a->g1_max, a->g1_min);
+		rest = q > t32_aev_mul(a, a->it, span) ? span : t32_aev_div64_lo(a->ops, a->sh, e, a->it);
+		if (sel == 2)
+			a->g2 = rest;
+		else
+			a->g1 = rest;
+		return;
+	}
+	t32_aev_fps_adjust(a->tune, &a->fps, e, a->ops);
+	a->it = t32_aev_lsr(e, a->sh) << a->sx;
+	if (sel == 2)
+		a->g2 = t32_aev_div64_lo(a->ops, a->sh, e, a->it);
+}
+
+/* the exposure list of the state: 16 targets (st +80, 64 bit) and their rows (st +672: +4 exposure, +8 / +12 gains) */
+#define T32_AEV_LIST_TARGETS	80U
+#define T32_AEV_LIST_ROWS	672U
+
+static inline t32_u64 t32_aev_list_target(const u8 *st, u32 i)
+{
+	return (t32_u64)t32_ld32(st, T32_AEV_LIST_TARGETS + 8 * i + 4) << 32 | t32_ld32(st, T32_AEV_LIST_TARGETS + 8 * i);
+}
+
+/* row i as it is: exposure and both gains */
+static inline void t32_aev_list_take(struct t32_aev_alloc *a, u32 i)
+{
+	const u8 *row = a->st + T32_AEV_LIST_ROWS + 16 * i;
+
+	a->it = t32_ld32(row, 4) << a->sx;
+	a->g1 = t32_ld32(row, 8);
+	a->g2 = t32_ld32(row, 12);
+}
+
+/* the first gain is limited to cap: the second gain makes up for it */
+static inline void t32_aev_list_cap(struct t32_aev_alloc *a, u32 cap)
+{
+	a->g2 = t32_aev_div64_lo(a->ops, a->sh, a->x, t32_aev_mul(a, a->it, cap));
+	a->g1 = cap;
+}
+
+/*
+ * The target lies between row and row + 1.  The frame rate first: an exposure of the two rows above st[624]
+ * asks for the rate of the next row's exposure; with both below st[624] (and buf[8688] below it) that rate is
+ * limited to the restore rate buf[8692].  Then the exposure e the target needs with the row's two gains: inside
+ * the two rows' exposures it is used (whole lines) with the row's first gain, the second gain takes the rest
+ * (a row without a first gain: the first gain takes the rest, up to the next row's).  Outside, the exposure is
+ * the nearer row's and the first gain takes the rest: below the row's own first gain that one is used, above
+ * the next row's first gain the next row's, and the second gain makes up for it.
+ */
+static inline void t32_aev_list_between(struct t32_aev_alloc *a, u32 row)
+{
+	const u8 *p = a->st + T32_AEV_LIST_ROWS + 16 * row;
+	u32 it = t32_ld32(p, 4), it_next = t32_ld32(p, 20), g1 = t32_ld32(p, 8), g2 = t32_ld32(p, 12);
+	u32 g1_next = t32_ld32(p, 24), it_fps = t32_ld32(a->st, 624), rate, e;
+
+	if (it_fps < it || it_fps < it_next) {
+		rate = a->ops->max_exp_fps(a->fps.ch, it_next);
+		t32_wr32(a->tune, 1664, rate);
+		a->ops->set_fps(a->fps.ch);
+	} else if (it < it_fps && it_next < it_fps && a->fps.ev_thr < it_fps) {
+		rate = a->ops->max_exp_fps(a->fps.ch, it_next);
+		t32_wr32(a->tune, 1664, a->fps.rate_restore < rate ? a->fps.rate_restore : rate);
+		a->ops->set_fps(a->fps.ch);
+	}
+	e = t32_aev_div64_lo(a->ops, a->sh, a->x, t32_aev_mul(a, g1, g2));
+	a->g2 = g2;
+	if (e < it << a->sx || it_next << a->sx < e) {
+		a->it = (e < it << a->sx ? it : it_next) << a->sx;
+		a->g1 = t32_aev_div64_lo(a->ops, a->sh, a->x, t32_aev_mul(a, a->it, g2));
+		if (a->g1 < g1)
+			t32_aev_list_cap(a, g1);
+		else if (g1_next < a->g1)
+			t32_aev_list_cap(a, g1_next);
+		return;
+	}
+	a->it = (e >> a->sx) << a->sx;
+	if (g1) {
+		t32_aev_list_cap(a, g1);
+		return;
+	}
+	a->g1 = t32_aev_div64_lo(a->ops, a->sh, a->x, t32_aev_mul(a, a->it, g2));
+	if (g1_next < a->g1)
+		t32_aev_list_cap(a, g1_next);
+}
+
+/* the exposure went down by ratio: the first gain follows, below its minimum the second gain takes over */
+static inline void t32_aev_list_trade(struct t32_aev_alloc *a, u32 ratio)
+{
+	u32 r;
+
+	a->g1 = t32_aev_mul(a, a->g1, ratio);
+	if (a->g1 < a->g1_min) {
+		r = t32_aev_mul(a, a->g2, t32_aev_div(a, ratio, a->g2_min));
+		a->g2 = a->g2_min < r ? r : a->g2_min;
+		a->g1 = a->g1_min;
+	}
+}
+
+/*
+ * List mode tune[2920] == 1: the exposure is limited to st[1700] lines.  An exposure at or above the limit goes
+ * to the st +1696 table entry of its multiple (20 lines added), at most the next row's exposure.  Below the
+ * limit tune[2922] decides: 1 the limit itself, 2 the limit scaled by tune[2924] / k (k is the vendor's 8th
+ * argument) when that is below the limit and above the exposure (whole lines); a scaled limit at or above the
+ * limit gives the limit without a change of the gains.  The gains follow every change of the exposure.
+ */
+static inline void t32_aev_list_limit(struct t32_aev_alloc *a, u32 row, u32 k)
+{
+	u32 limit = t32_ld32(a->st, T32_AER_HI(1700)) << a->sx, rule = t32_st16(a->tune, 2922), r, scaled;
+
+	if (!(a->it < limit)) {
+		r = t32_aev_div(a, (20U << a->sx) + a->it, limit);
+		r = t32_aev_st_tab(a->st, (r >> a->sx) & 0xff) << a->sx;
+		limit = t32_ld32(a->st, T32_AEV_LIST_ROWS + 16 * (row + 1) + 4) << a->sx;
+		limit = limit < r ? limit : r;
+	} else if (rule == 2) {
+		r = t32_aev_div(a, (u32)t32_st16(a->tune, 2924) << a->sx, k << a->sx);
+		scaled = t32_aev_mul(a, limit, r);
+		if (!(scaled < limit)) {
+			a->it = limit;
+		} else if (a->it < scaled) {
+			t32_aev_list_trade(a, t32_aev_div(a, a->it, scaled));
+			a->it = (scaled >> a->sx) << a->sx;
+		}
+		return;
+	} else if (rule != 1) {
+		return;
+	}
+	t32_aev_list_trade(a, t32_aev_div(a, a->it, limit));
+	a->it = limit;
+}
+
+/*
+ * Selector 0, the exposure list.  The targets below x are counted (at most 15; a target repeated by its
+ * successor ends the list).  A first target above x gives row 0 as it is; a target at the stored position
+ * buf u16 8576 that is still below x gives that row; otherwise x lies between the last row below it and the
+ * next one (a first target equal to x: rows 0 and 1).
+ */
+static inline void t32_aev_alloc_list(struct t32_aev_alloc *a, u32 k)
+{
+	u32 pos = t32_st16(a->buf, 8576), row = 0, n = 0;
+	t32_u64 t;
+
+	for (;;) {
+		t = t32_aev_list_target(a->st, n);
+		if (!(t < a->x))
+			break;
+		row = n++;
+		if (n == 16 || t32_aev_list_target(a->st, n) == t)
+			break;
+	}
+	if (n == 0 && t != a->x)
+		t32_aev_list_take(a, 0);
+	else if (t32_aev_list_target(a->st, pos) < a->x)
+		t32_aev_list_take(a, pos);
+	else
+		t32_aev_list_between(a, row);
+	if (t32_st16(a->tune, 2920) == 1)
+		t32_aev_list_limit(a, row, k);
+}
+
+/*
+ * tisp_ae_ev_list_alloc_calc: ev_alloc_calc with the exposure list.  The target x = a3:a2 is split into the
+ * exposure and two gains.  The selector bits st[1276] (the exposure is given), st[1277] (the first gain is
+ * given) and st[1279] (the second gain is given) take the given parts from the running values of the buffer
+ * (buf[8608] with the frame rate decision, buf[8612], buf[8620]); st[1284] == 1 gives all three.  Without a
+ * given part the exposure list is used (t32_aev_alloc_list).  The outputs are *o_a (exposure, lines), *o_b,
+ * *o_c (the gains).  Frame rate changes: tune[1664] and the hooks.  The vendor return value (a leftover
+ * pointer) is not reproduced.
  */
 static inline void t32_aev_list_alloc_calc(const u8 *ctune, u8 *buf, u8 *st, u32 ch, u32 a2, u32 a3, u32 *o_a,
 					   u32 *o_b, u32 *o_c, u32 k, const struct t32_aev_ops *ops)
 {
-	u8 *tune = (u8 *)ctune;
-	u32 sh = t32_st16(tune, 1736), sx = sh & 31, sA = t32_ld32(st, 608), sB = t32_ld32(st, 612);
-	u32 sC = t32_ld32(st, 620), sD = t32_ld32(st, 628), sE = t32_ld32(st, 624), sF = t32_ld32(st, 636);
-	struct t32_aev_fps f = { t32_ld32(buf, 8684), t32_ld32(st, 1264), t32_ld32(st, 1260), t32_ld32(buf, 8688),
-				 t32_ld32(buf, 8692), ch };
-	/* s3 / s5 = 0: set on every path that reads them; the compiler cannot see it once the word loads are in line (#1322) */
-	u32 s4 = f.nv << sx, s7 = f.nv, s2, s3 = 0, s5 = 0, s6, m, s1i, s2i, sel, xq, r, mode, th, t5;
-	t32_u64 X = (t32_u64)a3 << 32 | a2, q;
-	int xf;
+	struct t32_aev_alloc a = {
+		.ops = ops, .tune = (u8 *)ctune, .buf = buf, .st = st,
+		.fps = { t32_ld32(buf, 8684), t32_ld32(st, 1264), t32_ld32(st, 1260), t32_ld32(buf, 8688),
+			 t32_ld32(buf, 8692), ch },
+		.sh = t32_st16(ctune, 1736), .sx = t32_st16(ctune, 1736) & 31,
+		.it_min = t32_ld32(st, 608),
+		.g1_min = t32_ld32(st, 612), .g1_max = t32_ld32(st, 628),
+		.g2_min = t32_ld32(st, 620), .g2_max = t32_ld32(st, 636),
+		.x = (t32_u64)a3 << 32 | a2,
+	};
+	u32 sel = (u32)st[1277] << 1 | (u32)st[1279] << 2 | st[1276];
+	t32_u64 q;
 
-	m = ops->mult2_32(sh, sB, sC);
-	s1i = ops->div32(sh, sF, sC);
-	s2i = ops->div32(sh, sD, sB);
-	sel = (u32)st[1277] << 1 | (u32)st[1279] << 2 | st[1276];
 	if (st[1284] == 1)
 		sel = 7;
-	else if (!(sel - 1 < 7))
-		sel = 0;
 	switch (sel) {
 	case 1:
-		s4 = t32_aev_exp_clamp(tune, buf, &f, sA, sx, ops);
-		q = ops->div64(sh, X, s4);
-		xq = (u32)q;
-		xf = (q >> 32) != 0;
-		if (!xf && !(m < xq)) {
-			*o_b = sB;
-			*o_c = sC;
-		} else {
-			if (!xf && !(sD < xq)) {
-				*o_b = t32_aev_div64_lo(ops, sh, X, s4);
-				*o_c = sC;
-			} else {
-				*o_b = sD;
-				r = ops->mult2_32(sh, sD, sF);
-				if (xf || r < xq)
-					*o_c = sF;
-				else
-					*o_c = t32_aev_div64_lo(ops, sh, xq, sD);
-			}
-		}
+		t32_aev_alloc_gains(&a);
 		break;
 	case 2:
 	case 4:
 	case 6:
-		if (sel == 2)
-			s6 = t32_aev_clamp(buf, 8612, sD, sB);
-		else if (sel == 4)
-			s6 = t32_aev_clamp(buf, 8620, sF, sC);
-		else
-			s6 = 0;
-		if (sel == 6) {
-			s3 = t32_aev_clamp(buf, 8612, sD, sB);
-			s5 = t32_aev_clamp(buf, 8620, sF, sC);
-			q = ops->div64(sh, X, ops->mult2_32(sh, s3, s5));
-		} else {
-			q = ops->div64(sh, X, s6);
-		}
-		xq = (u32)q;
-		xf = (q >> 32) != 0;
-		s7 = sA << sx;
-		r = ops->mult2_32(sh, m, s7);
-		if (sel == 6) {
-			if (xf) {
-				/* s4 stays nv << shift */
-			} else if (!(r < xq)) {
-				s4 = s7;
-			} else if (s4 < xq) {
-				/* stays */
-			} else {
-				t32_aev_fps_adjust(tune, &f, xq, ops);
-				s4 = t32_aev_lsr(xq, sh) << sx;
-			}
-			*o_b = s3;
-			*o_c = s5;
-		} else if (!xf && !(r < xq)) {
-			s4 = s7;
-			if (sel == 2) {
-				*o_b = s6;
-				*o_c = 1U << sx;
-			} else {
-				*o_b = sB;
-				*o_c = s6;
-			}
-		} else if (xf || s4 < xq) {
-			r = ops->mult2_32(sh, s4, sel == 2 ? s1i : s2i);
-			if (sel == 2) {
-				*o_b = s6;
-				*o_c = (xf || r < xq) ? s1i : t32_aev_div64_lo(ops, sh, xq, s4);
-			} else {
-				*o_b = (xf || r < xq) ? s2i : t32_aev_div64_lo(ops, sh, xq, s4);
-				*o_c = s6;
-			}
-		} else {
-			t32_aev_fps_adjust(tune, &f, xq, ops);
-			s4 = t32_aev_lsr(xq, sh) << sx;
-			if (sel == 2) {
-				*o_b = s6;
-				*o_c = t32_aev_div64_lo(ops, sh, xq, s4);
-			} else {
-				*o_b = sB;
-				*o_c = s6;
-			}
-		}
+		t32_aev_alloc_exposure(&a, sel);
 		break;
-	case 3:
-		s4 = t32_aev_exp_clamp(tune, buf, &f, sA, sx, ops);
-		s3 = t32_aev_clamp(buf, 8612, sD, sB);
-		q = ops->div64(sh, X, ops->mult2_32(sh, s4, s3));
-		*o_b = s3;
-		if ((q >> 32) != 0)
-			*o_c = sF;
-		else if ((u32)q < sC)
-			*o_c = sC;
-		else
-			*o_c = (u32)q < sF ? (u32)q : sF;
+	case 3:		/* exposure and first gain given: the second gain takes the rest */
+		a.it = t32_aev_alloc_exp(&a);
+		a.g1 = t32_aev_alloc_g1(&a);
+		q = t32_aev_xdiv(&a, t32_aev_mul(&a, a.it, a.g1));
+		a.g2 = t32_aev_range(q, a.g2_min, a.g2_max);
 		break;
-	case 5:
-		s4 = t32_aev_exp_clamp(tune, buf, &f, sA, sx, ops);
-		s3 = t32_aev_clamp(buf, 8620, sF, sC);
-		q = ops->div64(sh, X, ops->mult2_32(sh, s4, s3));
-		if ((q >> 32) != 0)
-			*o_b = sD;
-		else if ((u32)q < sB)
-			*o_b = sB;
-		else
-			*o_b = (u32)q < sD ? (u32)q : sD;
-		*o_c = s3;
+	case 5:		/* exposure and second gain given: the first gain takes the rest */
+		a.it = t32_aev_alloc_exp(&a);
+		a.g2 = t32_aev_alloc_g2(&a);
+		q = t32_aev_xdiv(&a, t32_aev_mul(&a, a.it, a.g2));
+		a.g1 = t32_aev_range(q, a.g1_min, a.g1_max);
 		break;
 	case 7:
-		s4 = t32_aev_exp_clamp(tune, buf, &f, sA, sx, ops);
-		*o_b = t32_aev_clamp(buf, 8612, sD, sB);
-		*o_c = t32_aev_clamp(buf, 8620, sF, sC);
+		a.it = t32_aev_alloc_exp(&a);
+		a.g1 = t32_aev_alloc_g1(&a);
+		a.g2 = t32_aev_alloc_g2(&a);
 		break;
 	default:
-		/* exposure list */
-		s2 = 0;
-		s5 = (u32)-1;
-		s4 = 0;
-		{
-			const u8 *L = st + 672, *p = st + 80;
-			u32 pos = t32_st16(buf, 8576), ehi, elo;
-			int cmp0 = 0, search = 1, ge = 1;
-			const u8 *P5, *P6;
-			u32 f1, nf1, f2, f3, nf2, d, s6b;
-
-			for (;;) {	/* the entries below x, at most 16 */
-				ehi = t32_ld32(p, 4);
-				elo = t32_ld32(p, 0);
-				if (!(ehi < a3 || (ehi == a3 && elo < a2))) {
-					cmp0 = s5 == (u32)-1;	/* the vendor also re-tests entry 0 for s5 == 0: it is below x then, no effect */
-					break;
-				}
-				s5 = (s5 + 1) & 0xff;
-				if (s5 == 15)
-					break;
-				if (t32_ld32(p, 8) == elo && t32_ld32(p, 12) == ehi) {
-					break;
-				}
-				p += 8;
-			}
-			if (cmp0) {
-				ehi = t32_ld32(st, 84);
-				elo = t32_ld32(st, 80);
-				s5 = 0;
-				if (ehi != a3 || elo != a2) {	/* entry 0 is >= x here, so x < entry 0 unless equal */
-					s7 = t32_ld32(L, 4) << sx;
-					s4 = t32_ld32(L, 8);
-					s2 = t32_ld32(L, 12);
-					search = 0;
-				}
-			}
-			if (search) {
-				p = st + 80 + 8 * pos;
-				ehi = t32_ld32(p, 4);
-				elo = t32_ld32(p, 0);
-				if (ehi < a3 || (ehi == a3 && elo < a2)) {
-					P5 = L + 16 * pos;
-					s7 = t32_ld32(P5, 4) << sx;
-					s4 = t32_ld32(P5, 8);
-					s2 = t32_ld32(P5, 12);
-					ge = 0;
-				}
-			}
-			if (search && ge) {
-				P5 = L + 16 * s5;
-				P6 = P5 + 16;
-				f1 = t32_ld32(P5, 4);
-				nf1 = t32_ld32(P5, 20);
-				f2 = t32_ld32(P5, 8);
-				f3 = t32_ld32(P5, 12);
-				nf2 = t32_ld32(P6, 8);
-				if (sE < f1 || sE < nf1) {
-					r = ops->max_exp_fps(ch, nf1);
-					t32_wr32(tune, 1664, r);
-					ops->set_fps(ch);
-				} else if (f1 < sE && nf1 < sE && f.ev_thr < sE) {
-					r = ops->max_exp_fps(ch, nf1);
-					t32_wr32(tune, 1664, f.rate_restore < r ? f.rate_restore : r);
-					ops->set_fps(ch);
-				}
-				d = t32_aev_div64_lo(ops, sh, X, ops->mult2_32(sh, f2, f3));
-				s7 = f1 << sx;
-				s6b = 0;
-				if (d < s7) {
-					s4 = t32_aev_div64_lo(ops, sh, X, ops->mult2_32(sh, s7, f3));
-					s6 = f2;
-					if (s4 < s6) {
-						s6b = 1;
-					} else {
-						s6 = nf2;
-						s6b = 2;
-					}
-				} else {
-					s7 = nf1 << sx;
-					if (s7 < d) {
-						s4 = t32_aev_div64_lo(ops, sh, X, ops->mult2_32(sh, s7, f3));
-						s6 = f2;
-						if (s4 < s6) {
-							s6b = 1;
-						} else {
-							s6 = nf2;
-							s6b = 2;
-						}
-					} else {
-						s7 = (d >> sx) << sx;
-						q = ops->div64(sh, X, ops->mult2_32(sh, s7, f3));
-						s4 = f2;
-						s2 = f3;
-						if (s4 == 0) {
-							s4 = (u32)q;
-							s6 = nf2;
-							s6b = 2;
-						} else {
-							s2 = t32_aev_div64_lo(ops, sh, X, ops->mult2_32(sh, s7, f2));
-						}
-					}
-				}
-				if (s6b == 2 && !(s6 < s4)) {
-					s2 = f3;
-				} else if (s6b) {
-					s2 = t32_aev_div64_lo(ops, sh, X, ops->mult2_32(sh, s7, s6));
-					s4 = s6;
-				}
-			}
-			/* mode 1: the exposure is limited to the table entry st[1700] */
-			mode = t32_st16(tune, 2920);
-			t5 = t32_st16(tune, 2922);
-			if (mode == 1) {
-				int go1 = 0;
-
-				th = t32_ld32(st, T32_AER_HI(1700)) << sx;
-				if (!(s7 < th)) {
-					r = ops->div32(sh, (20U << sx) + s7, th);
-					r = t32_aev_st_tab(st, (r >> sx) & 0xff) << sx;
-					th = t32_ld32(L, 16 * (s5 + 1) + 4) << sx;
-					th = th < r ? th : r;
-					go1 = 1;
-				} else if (t5 == 1) {
-					go1 = 1;
-				} else if (t5 == 2) {
-					u32 kk = t32_st16(tune, 2924);
-
-					r = ops->div32(sh, kk << sx, k << sx);
-					s5 = ops->mult2_32(sh, th, r);
-					if (!(s5 < th)) {
-						s7 = th;
-					} else if (s7 < s5) {
-						s3 = ops->div32(sh, s7, s5);
-						s4 = ops->mult2_32(sh, s4, s3);
-						if (s4 < sB) {
-							r = ops->mult2_32(sh, s2, ops->div32(sh, s3, sC));
-							s2 = sC < r ? r : sC;
-							s4 = sB;
-						}
-						s7 = (s5 >> sx) << sx;
-					}
-				}
-				if (go1) {
-					s5 = ops->div32(sh, s7, th);
-					s4 = ops->mult2_32(sh, s4, s5);
-					s7 = th;
-					if (s4 < sB) {
-						r = ops->mult2_32(sh, s2, ops->div32(sh, s5, sC));
-						s2 = sC < r ? r : sC;
-						s4 = sB;
-					}
-				}
-			}
-		}
-		*o_b = s4;
-		*o_c = s2;
-		s4 = s7;
+		t32_aev_alloc_list(&a, k);
 		break;
 	}
-	*o_a = s4 >> sx;
+	*o_a = a.it >> a.sx;
+	*o_b = a.g1;
+	*o_c = a.g2;
 }
 
 #endif /* TX_ISP_T32_AEV_H */
