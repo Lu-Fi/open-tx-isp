@@ -3214,6 +3214,7 @@ t32	t33_tmo_hvflip_table	NOVENDOR	no vendor function of this name (our glue / in
 t32	t33_tmo_ic_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_intp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_isr9	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_tmo_knot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_list8_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_live	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_log2	NOVENDOR	ambiguous: 2 of ours map to tisp_tmo_log2 (rule tisp); t32_tmo_log2 maps by the stronger rule tisp	-
@@ -6534,6 +6535,7 @@ t33	t33_tmo_hvflip_table	NOVENDOR	no vendor function of this name (our glue / in
 t33	t33_tmo_ic_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_intp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_isr9	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_tmo_knot	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_list8_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_live	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_log2	tisp_tmo_log2	tisp	-
