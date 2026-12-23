@@ -27,6 +27,7 @@ c = [
  ('remove quiesces before deinit/kfree', re.search(r't41_ivdc_quiesce\(ivdc, "remove"\);.*(tx_isp_subdev_deinit|private_kfree)', rm, re.S)),
  ('R1 ISR returns early on NULL priv/regs', re.search(r'->priv;.*?\(uintptr_t\)ivdc - 1 >= 0xfffff000UL \|\| !ivdc->regs\)\s*return 1;', body('ivdc_core_interrupt_service_routine'), re.S)),
  ('R1 probe masks/acks after subdev_init', 't41_ivdc_probe_quiet(ivdc_dev);' in body('tx_isp_ivdc_probe') and re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_probe_quiet'))),
+ ('#1338 no unbounded reset re-check after the bounded wait', not re.search(r'reset_loop|while \([^)]*reset|->reset_lo\s*=|->reset_hi\s*=|reset_hi\)\)\s*=', init) and re.search(r'return -EIO;\s*\}\s*/\* #1338[^\n]*\n\s*isp_printf\(1, t41_1139_210, direct_mode\);', init)),
  ('R2 -EIO path marks started', re.search(r't41_ivdc_started = true;[^\n]*\n\s*return -EIO;', init)),
  ('R3 slake disables the IRQ before the quiesce', re.search(r'isd->irqdev\.disable_irq\(&isd->irqdev, 0\);.*t41_ivdc_quiesce\(ivdc, \"slake\"\)', slake, re.S)),
  ('N3 note gate knows returned=/err=/error=', all(k in body("t41_note_is_error") for k in ("t41n_ret_n", "t41n_err", "t41n_error"))),
@@ -110,4 +111,8 @@ if [ $MUT = 1 ]; then
   T=$(mktemp); sed 's/T41N_S(t41n_ret_n, "returned=")/T41N_S(t41n_ret_n, "returnedX=")/' "$F" > "$T"
   if host2 "$T" >/dev/null 2>&1; then echo "t41_ivdc_reset_1262: note_is_error mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: note_is_error mutation caught"
+  T=$(mktemp); sed 's|^\(\s*\)/\* #1338: the bounded wait saw the reset clear.*$|\1/* #1338 */ while (regs->reset \& 1U) { regs->reset_lo = 0x30; ((volatile struct t41_ivdc_init_regs *)ivdc->regs)->reset_hi = 0x30; }|' "$F" > "$T"
+  cmp -s "$F" "$T" && { echo "t41_ivdc_reset_1262: #1338 re-spin mutation did not apply"; rm -f "$T"; exit 1; }
+  if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: #1338 re-spin mutation NOT caught"; rm -f "$T"; exit 1; fi
+  rm -f "$T"; echo "t41_ivdc_reset_1262: #1338 re-spin mutation caught"
 fi
