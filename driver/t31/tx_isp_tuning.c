@@ -18952,12 +18952,13 @@ static u32 st_ct_mesh[225], st_wmesh[225], st_awbw[225], st_lut[514];
 
 static int t31_awb_selftest_ctdet(u64 ns[3])
 {
-	static const u32 qs[3] = { 10, 8, 12 };
+	/* #1829: also the q values where the fast multiply needs the stock formula */
+	static const u32 qs[6] = { 10, 8, 12, 0, 16, 17 };
 	int bad = 0, n, i, m;
 
 	for (n = 0; n < 24; n++) {
 		unsigned long flags;
-		u32 q = qs[n % 3];
+		u32 q = qs[n % 6];
 		u32 rg_pos[15], bg_pos[15], light[20] = { 0 };
 		u32 ctw[4], ctmode[2], dis[3], cl[6];
 		u32 n_lights = st_rand() % 6;
