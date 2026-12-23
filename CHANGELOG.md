@@ -448,6 +448,15 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   kinds, then a known function must return its reference value in all four engines; each dropped restore is caught.
   Harness fault only, no driver change.
 
+## 2026-12-23: T32: CSC context in the vendor form, step 1 of SetISPCSCAttr (openimp #1808)
+
+- `t32_csc_refresh_by_mode` now copies the vendor built-in CSC sets (`t32_csc_tab`, = .data CSC_BT601_FULL ..
+  CSC_BT2020_LIMITED of tx-isp-t32.ko, byte-equal to the T33 sets, now shared with the T33 build) incl. the inverse
+  matrix and the second range group that BCSH / CLM read; new `t32_csc_api_get` (0x8edd4, mode as a word) and
+  `t32_csc_ctx_setup` (tisp_csc_init 0x8e9b0 flow). Not wired yet (no behaviour change on cameras); the wiring of
+  `tisp_set_csc_attr` follows. Proof: binary oracle `t32_binoracle_csc` (6 functions, 6018 cases, 12 mutants killed) and
+  host guard `t32_csc_ctx_1808_check` (context writes == `t32_csc_init`, 3 mutants). Oracle-proven, not bit-exact.
+
 ## 2026-12-23: T33: sensor exposure at the frame done of its own AE interrupt (openimp #1576)
 
 - The vendor tx-isp-t33.ko runs the AE allocation in the interrupt (`lib_tisp_intp_handler`, 0xfea94) before it queues

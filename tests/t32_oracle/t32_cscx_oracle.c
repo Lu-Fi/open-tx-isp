@@ -8,9 +8,10 @@
  * (buffer, length), get_full_range (value), deinit (slot, context fields,
  * vfree order), and for param_array_set, api_set and wake_up the register
  * writes (address, value, order) and the working block (+0..+39).  The
- * section / API bytes after set and api_set are not compared (the port does
- * not build the inverse matrix / second range group, which feed no
- * register).  Wake: both sides are primed with their param_array_set first.
+ * section / API bytes after set and api_set are not compared here (since
+ * openimp #1808 the port builds the inverse matrix / second range group too;
+ * those bytes are proven by the binary oracle t32_binoracle_csc against
+ * tx-isp-t32.ko).  Wake: both sides are primed with their param_array_set first.
  * Modes are kept 0..5.  Exits at the first mismatch.
  */
 #include <stdio.h>
