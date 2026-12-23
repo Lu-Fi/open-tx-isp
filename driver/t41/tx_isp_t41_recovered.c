@@ -4982,7 +4982,6 @@ int64_t tisp_round_int64(int32_t value_low, int32_t value_high,
 int64_t tisp_max(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int64_t tisp_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 uint32_t tisp_ratio(int32_t arg1, int32_t arg2, int32_t arg3);
-int32_t tisp_comn_param_array_get(uint32_t a0, uintptr_t a1);
 int32_t tisp_ldc_param_array_set(uint32_t channel, const void *in_buf,
                                  const void *embedded_buf);
 int32_t tisp_code_create_tuning_node(void);
@@ -24429,62 +24428,7 @@ uint32_t tisp_ratio(int32_t ratio, int32_t strength, int32_t maximum)
 static DEFINE_MUTEX(t41_code_tuning_mutex);
 static unsigned int t41_code_tuning_refs;
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000186c8 origin=fragment_seed original=tisp_comn_param_array_get */
-int32_t tisp_comn_param_array_get(uint32_t a0, uintptr_t a1)
-{
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t a2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s4 = a0;
-    s3 = a1;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)&st_tisp_com_par, (void *)(uintptr_t)&tisp_par_info, 16);
-
-    v0 = (unsigned int *)snprintf((const char *)(uintptr_t)&st_tisp_com_par, 16, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)t41_1144_11); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
-
-    v0 = (unsigned int *)snprintf((const char *)(uintptr_t)&st_tisp_com_par, 64, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)t41_1144_11); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
-
-    v0 = (unsigned int *)&tisp_par_info;
-
-    v1 = *(uint32_t *)((char *)((char *)&tisp_par_info));
-    a1 = (uintptr_t)&st_tisp_com_par;
-    *(uint32_t *)((char *)a1 + 176) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    a0 = s4;
-    a2 = 212;
-    *(uint32_t *)((char *)a1 + 180) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 8);
-    *(uint32_t *)((char *)a1 + 196) = 0;
-    *(uint32_t *)((char *)a1 + 200) = 0;
-    *(uint32_t *)((char *)a1 + 184) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 120);
-    *(uint32_t *)((char *)a1 + 204) = 0;
-    *(uint8_t *)((char *)a1 + 161) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 124);
-    *(uint8_t *)((char *)a1 + 162) = v1;
-    v1 = 196608;
-    v1 = (uintptr_t)v1 | 57424;
-    *(uint32_t *)((char *)a1 + 188) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 48);
-    v0 = *(uint32_t *)((char *)v0 + 156);
-    *(uint32_t *)((char *)a1 + 192) = v1;
-
-    *(uint8_t *)((char *)a1 + 163) = v0;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)a1, a2);
-
-    v0 = 212;
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    s4 = local_20;
-    s3 = local_1c;
-    v0 = 0;
-
-    return 0;
-}
+/* #1779: dead tisp_comn_param_array_get (stock 0x18708, caller tisp_code_tuning_ioctl not ported) removed */
 
 /*
  * Common (global) ISP parameter block copied in by tisp_comn_param_array_set;

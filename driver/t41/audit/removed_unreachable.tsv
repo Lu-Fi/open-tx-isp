@@ -619,3 +619,4 @@ tisp_ae_par_calc	0x28524	140	a
 tisp_ae_fps_calc_max_exp	0x246c4	39	a
 tisp_clm_write_lut	0x649c4	143	b-dup
 tisp_clm_pm_resume	0x64c60	12	b
+tisp_comn_param_array_get	0x18708	56	dead-1779

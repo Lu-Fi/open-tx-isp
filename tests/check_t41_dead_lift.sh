@@ -12,6 +12,8 @@
 #  #1415: the lifted vendor AWB colour-temperature chain behind
 #         tisp_awb_long_alogrithm (the native AWB is the only path since
 #         openimp #1362); ISPAWBInterpolation2 ignored stack args 4..6 there.
+#  #1779: tisp_comn_param_array_get (stock 0x18708; only stock caller
+#         tisp_code_tuning_ioctl is not ported; the lift wrote all headers to +0).
 # --mutate: a revived definition or a new call must fail.
 # Exit 0 = ok, 1 = violation.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
@@ -30,7 +32,8 @@ DEAD='tisp_awb_long_alogrithm tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld
  tx_isp_gamma_g_attr_isra_42 tx_isp_gamma_s_attr_isra_9 tx_isp_get_ae_algo_handle_isra_21
  tx_isp_module_ratio_g_attr_isra_60 tx_isp_module_ratio_s_attr_isra_10
  tx_isp_set_ae_algo_open_isra_23 tx_isp_set_default_bin_path_isra_16 tx_isp_switch_bin_isra_78
- tx_isp_tmo_g_curve_isra_72 tx_isp_tmo_s_curve_isra_34'
+ tx_isp_tmo_g_curve_isra_72 tx_isp_tmo_s_curve_isra_34
+ tisp_comn_param_array_get'
 re=$(echo $DEAD | sed 's/ /|/g')
 run() {  # $1 = driver dir
 	if cat "$1"/*.c "$1"/*.h 2>/dev/null |

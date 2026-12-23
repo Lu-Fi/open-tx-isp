@@ -1394,6 +1394,11 @@ reachable in this driver but are real features are kept (issues #1364, #1370).
   statements in compiled-out code are now comments (`tisp_bcsh_H_adjust` call after the BCS_adjust loop, the
   `t41_native_awb == 1` dead IRQ registration in `tisp_awb_init`).  Rows in `audit/removed_unreachable.tsv` (class
   `dead-1221`).
+- 2026-12-23, openimp #1779: `tisp_comn_param_array_get` (stock 0x18708, 56 lines). Its only stock caller
+  `tisp_code_tuning_ioctl` is not ported; the lift also lost the `addiu` addends after the HI16/LO16 pairs and wrote
+  all three header strings to `st_tisp_com_par` + 0 (stock +64/+80/+96). Port it together with
+  `tisp_code_tuning_ioctl` and a ko_emu oracle on the 212-byte reply if the tuning-tool path is wanted.
+  Row class `dead-1779`; guard `tests/check_t41_dead_lift.sh --mutate`.
 - 2026-12-13, openimp #1415: the lifted vendor AWB colour-temperature chain behind
   `tisp_awb_long_alogrithm` (stock 0x30898): `tisp_awb_ct_detect`,
   `Tiziano_Awb_Ct_Detect_GrayWorld(_mode)`, `Tiziano_Awb_Ct_Cal`, `ISPAWBInterpolation1/2`,

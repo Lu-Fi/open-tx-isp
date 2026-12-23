@@ -552,6 +552,14 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `driver/t20/sdk/source/apical-isp/tx-isp-core.c` `isp_fw_process` (shared by T10 and T20): `apical_cmd_process()` now runs directly after `apical_process()` in every loop like stock tx-isp-t20.ko 0xe6d4/0xe6dc (tx-isp-t10.ko 0xe2a4/0xe2ac), before the simple-AWB step, and no longer under `#if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API`. Those macros come only from the 3.10 SDK config header (`external/ingenic-sdk/3.10.14/isp/t{10,20}/include/apical-isp/apical_firmware_config.h:64/:191`, both 1), so 3.10 builds already polled (deployed T10 ko otx dd0952c8 references it); a build without that header (k7 SDK tree) dropped the poll silently. Idle cost unchanged: one read of 0x2048 per loop.
 - Guard: `tests/check_t20_fw_cmd_poll_1749.sh` (source: apical_process -> apical_cmd_process directly, no preprocessor conditional, before the park check; optional `TX_ISP_T20_KO=<ko>`: the firmware loop references apical_cmd_process, passes on the vendor t20 ko and the new T10 ko). Fails on origin/next source, 5 mutants killed. T10 3.10 module builds. Host only; device row owed (T10 .31 / T20 .107 10 min stream, 0 oops).
 
+## 2026-12-23: T41: dead tisp_comn_param_array_get removed (openimp #1779)
+
+- The lifted getter (stock 0x18708) wrote all three header strings to `st_tisp_com_par` + 0 (stock +64/+80/+96: the
+  `addiu` addends after the HI16/LO16 pairs were lost). Its only stock caller `tisp_code_tuning_ioctl` is not ported,
+  so it is removed under the de-lift removal gates (row in `driver/t41/audit/removed_unreachable.tsv`, README note).
+- Guards: `check_t41_dead_lift.sh` keeps the name out (fails on the old code); `check_t41_lc_1144.sh` drops its two
+  spot checks on the removed function.
+
 ## 2026-12-23: T41: IVDC init has no unbounded reset re-check left (openimp #1338)
 
 - `ivdc_core_ops_init` (`driver/t41/tx_isp_t41_recovered.c`): after the bounded `t41_ivdc_reset_wait()` (#1262) the
