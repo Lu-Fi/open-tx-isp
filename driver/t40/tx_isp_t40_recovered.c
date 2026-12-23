@@ -36228,59 +36228,33 @@ int64_t tx_isp_csi_activate_subdev(uintptr_t subdev_addr)
 {
     struct t40_csi_activate_subdev *sd = (struct t40_csi_activate_subdev *)subdev_addr;
     struct t40_csi_slake_dev *csi_dev;
-    uintptr_t clks;
-    uintptr_t clk_addr;
-    uintptr_t status = 0;
-    uintptr_t i;
+    const uint32_t *clks;
+    unsigned long flags = 0;
+    uint32_t i;
 
-    if (subdev_addr != 0)
-        goto have_subdev;
-
-invalid:
-    status = (uint32_t)-EINVAL;
-invalid_ret:
-    status = (uint32_t)-EINVAL;
-    goto return_status;
-
-have_subdev:
-    if (subdev_addr >= 0xfffff001U)
-        goto invalid;
-
+    if (subdev_addr == 0 || subdev_addr >= 0xfffff001U)
+        return (uint32_t)-EINVAL;
     csi_dev = sd->csi_dev;
-    status = (uint32_t)((uintptr_t)csi_dev - 1) < 0xfffff000U;
-    if (status == 0)
-        goto invalid_ret;
+    if (csi_dev == NULL || (uintptr_t)csi_dev >= 0xfffff001U)
+        return (uint32_t)-EINVAL;
 
+    /* OEM 0x91c4..0x9210: both state steps under the spinlock at +592 (openimp #1855) */
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)csi_dev + 592, (uintptr_t)&flags);
     if (csi_dev->state[0] == 1)
         csi_dev->state[0] = 2;
     if (csi_dev->state[1] == 1)
         csi_dev->state[1] = 2;
+    private_spin_unlock_irqrestore((uintptr_t)csi_dev + 592, flags);
 
-    clks = (uintptr_t)sd->clks;
-    status = (uint32_t)(clks - 1) < 0xfffff000U;
-    if (status != 0)
-        goto clks_ready;
-
-zero_status:
-    status = 0;
-    goto return_status;
-
-clks_ready:
-    i = 0;
-    status = (uint32_t)sd->clk_num;
-next_clk:
-    status = i < status;
-    i++;
-    if (status == 0)
-        goto zero_status;
-    clk_addr = i << 2;
-    clk_addr = clk_addr + clks;
-    private_clk_prepare_enable(*(uint32_t *)clk_addr);
-    status = (uint32_t)sd->clk_num;
-    goto next_clk;
-
-return_status:
-    return (int64_t)status;
+    /* OEM 0x9250..0x9270: clks[0] .. clks[clk_num - 1], the count re-read per round (the lift enabled
+     * clks[1] .. clks[clk_num], openimp #1855).  The OEM then unlocks the mutex at +576 that it never locked
+     * (0x9228); that call is left out (docs/BEYOND_VENDOR.md). */
+    clks = (const uint32_t *)sd->clks;
+    if (clks != NULL && (uintptr_t)clks < 0xfffff001U) {
+        for (i = 0; i < (uint32_t)sd->clk_num; i++)
+            private_clk_prepare_enable(clks[i]);
+    }
+    return 0;
 }
 
 /* Two-word argument block of the OEM CSI stream callback: start flag + channel. */
