@@ -33,8 +33,8 @@ tx_isp_t33_append.h@#define T33_APP_LSC_REC		0x3606U@#define T33_APP_LSC_REC		0x
 tx_isp_t33_append.h@#define T33_APP_LSC_TABLE	0x3602U@#define T33_APP_LSC_TABLE	0x3600U
 tx_isp_t33_append.h@#define T33_APP_LSC_HY		0x28U@#define T33_APP_LSC_HY		0x2aU
 tx_isp_t33_append.h@#define T33_APP_LSC_FLAG	0x5bU@#define T33_APP_LSC_FLAG	0x5cU
-tx_isp_t33_append.h@		l->sec[T33_APP_LSC_FLAG + idx] = src[0x3604];@		l->sec[T33_APP_LSC_FLAG + idx] = src[0x3605];
-tx_isp_t33_append.h@		l->sec[T33_APP_LSC_HY + 2 * idx + 1] = src[0x3603];@		l->sec[T33_APP_LSC_HY + 2 * idx + 1] = 0;
+tx_isp_t33_append.h@		l->sec[T33_APP_LSC_FLAG + idx] = src[T33_APP_LSC_R_FLAG];@		l->sec[T33_APP_LSC_FLAG + idx] = src[T33_APP_LSC_R_FLAG + 1];
+tx_isp_t33_append.h@		l->sec[T33_APP_LSC_HY + 2 * idx + 1] = src[T33_APP_LSC_R_HY + 1];@		l->sec[T33_APP_LSC_HY + 2 * idx + 1] = 0;
 tx_isp_t33_append.h@		idx = cnt - n + k;@		idx = cnt - n + k + 1;
 tx_isp_t33_append.h@		u32 at = l->size16 + k * T33_APP_LSC_TABLE, i;@		u32 at = (cnt - n + k) * T33_APP_LSC_TABLE, i;
 tx_isp_t33_append.h@	if (l->cap < need) {@	if (l->cap <= need) {
@@ -42,9 +42,9 @@ tx_isp_t33_append.h@		l->cap = need;@		l->cap = need + 2;
 tx_isp_t33_append.h@	l->sec[T33_APP_LSC_CNT] = (u8)cnt;@	l->sec[T33_APP_LSC_CNT] = (u8)n;
 tx_isp_t33_append.h@	if (size < 8 || !app) {@	if (size < 7 || !app) {
 tx_isp_t33_append.h@	next = t33_le32(app + 4);@	next = t33_le32(app);
-tx_isp_t33_append.h@		next = t33_le32(rec + 0x14);@		next = t33_le32(rec + 0x18);
-tx_isp_t33_append.h@			if (t33_le32(rec + 0x10) == 1) {@			if (t33_le32(rec + 0x10) != 0) {
-tx_isp_t33_append.h@				if (!t33_le32(rec + 0x18))@				if (t33_le32(rec + 0x18) < T33_APP_LSC_REC)
+tx_isp_t33_append.h@		next = t33_le32(rec + T33_APP_H_NEXT);@		next = t33_le32(rec + T33_APP_H_BYTES);
+tx_isp_t33_append.h@			if (t33_le32(rec + T33_APP_H_ENABLE) == 1) {@			if (t33_le32(rec + T33_APP_H_ENABLE) != 0) {
+tx_isp_t33_append.h@				if (!t33_le32(rec + T33_APP_H_BYTES))@				if (t33_le32(rec + T33_APP_H_BYTES) < T33_APP_LSC_REC)
 tx_isp_t33_append.h@			ops->log(T33_APP_LOG_TYPE, e);@			;
 tx_isp_t33_append.h@	u32 next, at = 8, i, e;@	u32 next, at = 12, i, e;
 tx_isp_t33_append.h@				if (t33_ldc_extra_par(exist, par, ch, rec))@				if (t33_ldc_extra_par(exist, par, ch + 1, rec))
