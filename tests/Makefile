@@ -4268,3 +4268,11 @@ t23_sensor_ioctl_oracle:
 	T23_CORE_O_CFLAGS=-fno-inline sh ./t23_core_o.sh $$d/ni.o && \
 	python3 ../tools/ko_emu/oracle_t23_sensor_ioctl_full.py "$$T23_OEM_KO" $$d/ni.o && \
 	python3 ../tools/ko_emu/oracle_t23_mdns_ratio.py "$$T23_OEM_KO" $$d/ni.o; r=$$?; rm -f $$d/ni.o; rmdir $$d; exit $$r
+
+# openimp #1775: the auto oracle sees the five MDNS *_now pointer words of tisp_s_mdns_ratio as ptr globals
+# (specgen_globals.tsv) only while the function loads them directly (source + specgen guard, mutations)
+.PHONY: t23_mdns_now_1775_check
+CHECK_TARGETS += t23_mdns_now_1775_check
+t23_mdns_now_1775_check:
+	sh ./check_t23_mdns_now_1775.sh
+	sh ./check_t23_mdns_now_1775.sh --mutate

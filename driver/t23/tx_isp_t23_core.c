@@ -45821,9 +45821,11 @@ int32_t tisp_mdns_malloc_reflash(void)
  */
 int32_t tisp_s_mdns_ratio(uint32_t ratio)
 {
-    static unsigned char *const now[5] = {
-        mdns_y_sad_ave_thres_array_now, mdns_y_sta_ave_thres_array_now, mdns_y_sad_ass_thres_array_now,
-        mdns_y_sta_ass_thres_array_now, mdns_y_ref_wei_b_min_array_now,
+    /* the *_now words hold the list pointers (stock: relocated .data words, ours: regtrace_patch_relocated_data) */
+    uint32_t *const now[5] = {
+        *(uint32_t **)mdns_y_sad_ave_thres_array_now, *(uint32_t **)mdns_y_sta_ave_thres_array_now,
+        *(uint32_t **)mdns_y_sad_ass_thres_array_now, *(uint32_t **)mdns_y_sta_ass_thres_array_now,
+        *(uint32_t **)mdns_y_ref_wei_b_min_array_now,
     };
     static const uint16_t src_off[5] = { 0x070, 0x148, 0x0dc, 0x190, 0x354 };   /* in the MDNS tuning block */
     const unsigned char *blk = tparams + 0x202b8;
@@ -45838,7 +45840,7 @@ int32_t tisp_s_mdns_ratio(uint32_t ratio)
                 v = v * ratio >> 7;
             else
                 v += (v < 200 ? 200 - v : 0) * (ratio - 128) >> 7;
-            (*(uint32_t **)now[l])[i] = v;
+            now[l][i] = v;
         }
     }
     tisp_mdns_all_reg_refresh(regtrace_t23_source_mdns_gain_old);
