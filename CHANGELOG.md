@@ -748,6 +748,8 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   tisp_af_malloc_cfg incl. both allocation failures, tisp_gsm_init). Make targets `t32_binoracle_{deinit,afirq}`.
   Not covered: the vendor's cfgMode != 0 branches of tisp_af_malloc_cfg (9/14) and tisp_gsm_init (1/2): ours has no
   register-index form there (openimp #1871, not fixed here).
+- `t32-lcem` also runs tisp_lce_dn_params_refresh (0x594b0), 12 mutants; fixed argument vectors (VEC) now pin the
+  "high word set" case of tisp_lce_tgain_update, whose mutant had died through one random case only.
 
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
