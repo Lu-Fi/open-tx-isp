@@ -4254,3 +4254,10 @@ t32_binoracle_subdev:
 ORACLES += t32_binoracle_subdevuw
 t32_binoracle_subdevuw:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-400} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-subdevuw
+
+# T32 private_clk_* / private_gpio_* (vendor .text 0x94 .. 0x5d0) vs driver/t32/tx_isp_t32_funcs.c, built against the
+# kernel shim tests/t33_binoracle/kshim (openimp #539; SKIP without T32_OEM_KO / T33_CC)
+.PHONY: t32_binoracle_privk
+ORACLES += t32_binoracle_privk
+t32_binoracle_privk:
+	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-privk

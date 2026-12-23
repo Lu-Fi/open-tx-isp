@@ -5,7 +5,7 @@ SEP = ' ==> '
 
 def split(line):
     f, sep, rest = line.partition('|')
-    if not sep or not f.endswith('.h'):
+    if not sep or not f.endswith(('.h', '.c')):     # .c: a kernel-only driver file built against kshim (t32-privk)
         raise ValueError('mutation line without <header>|: %r' % line)
     if SEP in rest:
         a, _, b = rest.partition(SEP)

@@ -49,6 +49,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   error; 400 states per row, 14 mutants). Every mutant differs in at least 17 of 300 cases. Vendor branch coverage
   53/54 and 19/20: the two missing directions cannot be reached (module init fails only for a NULL subdevice, which
   is refused before; the teardown tests the address `sd + 156` for NULL). Make targets `t32_binoracle_{subdev,subdevuw}`.
+- `t32-privk`: the 14 clock / gpio wrappers the vendor exports to the sensor modules (private_clk_get .. private_clk_prepare_enable,
+  private_gpio_request .. private_gpio_set_debounce, private_jzgpio_set_func) against `driver/t32/tx_isp_t32_funcs.c`, which
+  is compiled as it is against a new kernel shim (`tests/t33_binoracle/kshim/t32_kshim.h`: the Linux 4.4 clock and gpio
+  inlines; `build_emu.sh` adds `-I kshim`). The kernel calls with their arguments and the returned values are compared,
+  300 states per function, 15 mutants that differ in at least 158 of 300 cases. MUTATIONS lines may now name a
+  driver `.c` file (`mutsplit.py`, `run.sh`). private_clk_prepare_enable is listed in STUBS (its sequence is the
+  kernel inline, one line in our source); private_gpio_free runs with valid pins only (ours skips an invalid pin,
+  openimp #1500). Make target `t32_binoracle_privk`.
 
 ## 2026-12-23: t32t33: queued ranges as one chain, t3x_alias.tsv regenerated (openimp #1799)
 
