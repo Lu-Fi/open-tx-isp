@@ -41,6 +41,7 @@ static bool regtrace_t40_pipe_park = true;
 static bool regtrace_t40_pipe_parked[2];
 static bool regtrace_t40_tisp_booted;
 static uint regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count;
+static int regtrace_sensor_core_initialized = 1;   /* #1818: session end clears it */
 #include "fns.c"
 /* the stream event: on = enable helpers then unpark; off = park then disable helpers (driver order) */
 static void on(int ch) { regtrace_core_irq_stream(ch, 1); regtrace_framechan_call_csi_stream(ch, 1); regtrace_framechan_call_vic_stream(ch, 1); regtrace_t40_pipe_unpark_ref(ch); }

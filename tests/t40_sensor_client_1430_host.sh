@@ -82,6 +82,9 @@ static struct i2c_client *regtrace_t40_adopt_stale_client(struct i2c_adapter *a,
 static char regtrace_t40_sensor_reg_name[32];
 static const char *regtrace_t40_resolve_bin_path(void) { return ""; }
 static int regtrace_sensor_i2c_adapter_fallback = 1;
+static int regtrace_sensor_core_initialized = 1;   /* #1818: cleared by the client drop */
+static int pipe_session_end_calls;
+static void regtrace_t40_pipe_session_end(void) { pipe_session_end_calls++; }   /* #1818: release stops a parked pipe first */
 static void regtrace_sync_tx_isp_slots(void) {}
 static void regtrace_seed_sensor_register_info(void *p) { (void)p; }
 static long regtrace_sensor_call_g_chip_ident(void) { return g_fail ? -EINVAL : 0; }
