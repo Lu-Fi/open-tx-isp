@@ -1021,6 +1021,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-23: T41 AE fixed-point divide with a zero divisor like the vendor on the XBurst2 (openimp #1860, #1501)
+
+- `t41ae_fix_div_32_at` (stock `fix_point_div_32`, 0x174e0) returned `1 << (pos - 1)` for a zero divisor. The stock
+  code has no trap; on the T41 CPU `x / 0` leaves lo = 0, hi = x (measured, #1501), so stock runs its long division on
+  remainder = num (pos 10, 25 << 10, 0: 0x3ff, ours was 0x200). Ours now does the same; the zero-divisor note stays.
+  Seen in `t41ae_par_calc` for empty exposure-list entries.
+- Proof: `tools/ko_emu/oracle_t41_fix_div32_1860.py` (stock instructions with the measured divu result, against our
+  object, Python model as third value; 3 oracle mutants + 1 source mutant die), guard `t41_fix_div32_1860_check`.
+  Not device-tested yet (exposure list on the sc5336 camera owed).
+
 ## 2026-12-23: T41 dead lifted AWB fallbacks removed (openimp #539, #1362)
 
 - `tisp_awb_get_attr`, `tisp_awb_set_mode` and `tisp_awb_get_global_statis` still carried the lifted vendor bodies

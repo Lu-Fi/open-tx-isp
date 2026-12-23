@@ -184,6 +184,8 @@ def part_leaf(a, ve, eo, eb, names):
         gen, wide = LEAF[name]; rnd = random.Random(539); n = traps = 0; iv = io = ib = 0
         for i in range(a.leaf):
             regs, stack = gen(rnd)
+            if name == 'fix_point_div_32' and regs[2] == 0:   # openimp #1860: new runs on the XBurst2 divu result
+                traps += 1; continue                           # (BASE_O: remainder 0); vendor proof: oracle_t41_fix_div32_1860.py
             o = our_leaf(eo, name, regs, stack); b = our_leaf(eb, name, regs, stack)
             r = ve.call(name, *regs, stack_args=stack)
             key = (lambda v0, v1: (v0, v1) if wide else (v0,))
