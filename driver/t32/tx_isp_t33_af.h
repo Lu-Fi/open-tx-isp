@@ -420,26 +420,39 @@ static inline int t33_af_init(u8 *s, u32 w, u32 h, u32 dma, u32 *l, u32 cap)
 }
 
 /*
- * tisp_af_api_set_attr / _get_attr (vendor 0x463a8 / 0x462d4) on the section copy s (the vendor's
+ * tisp_af_api_set_attr / _get_attr (vendor 0x36288 / 0x361b4; oracle block afattr) on the section copy s (the vendor's
  * af_info + 0x4e8 block): the 24 B attribute a { u32 .., u32 .., u8 @8, u8 shift @9, u16 @10, u16 @12,
  * u16 @14 (low byte stored), u16 @16, u8 @18 .. @21, u16 @22 }.  set patches the section words, the
  * caller then runs t33_af_init (tisp_af_par_init + tisp_af_t33_all_reg_write) again; get answers the
  * section words (0x44 / 0x40 shifted by the attribute's @9) and the attribute's own bytes 8, 9.
  */
+#define T33_AF_ATTR_BYTES	24U
+#define T33_AF_ATTR_SHIFT	9U	/* attribute byte: shift of the two result words */
+#define T33_AF_S_RES1		0x40U	/* section words the attribute answers at +4 / +0 */
+#define T33_AF_S_RES0		0x44U
+#define T33_AF_S_ATTR14		0x213U	/* section byte behind the attribute's u16 at +14 */
+
+/* attribute fields kept in u16 section fields: attribute offset, its bytes (1: the section's high byte is 0) */
+static const struct t33_af_attr_field {
+	u8 attr;
+	u8 bytes;
+	u16 sec;
+} t33_af_attr_map[] = {
+	{ 10, 2, 0x1e4 }, { 12, 2, 0x1e6 }, { 16, 2, 0x1e0 }, { 18, 1, T33_AF_S_X0 }, { 19, 1, T33_AF_S_Y0 },
+	{ 20, 1, T33_AF_S_NX }, { 21, 1, T33_AF_S_NY }, { 22, 2, 0x1e2 },
+};
+
 static inline void t33_af_attr_patch(u8 *s, const u8 *a)
 {
-	static const u8 off[4] = { 0x54, 0x50, 0x56, 0x52 };
-	int i;
+	unsigned int k;
 
-	s[0x1e4] = a[10]; s[0x1e5] = a[11];
-	s[0x1e6] = a[12]; s[0x1e7] = a[13];
-	s[0x213] = a[14];
-	s[0x1e0] = a[16]; s[0x1e1] = a[17];
-	for (i = 0; i < 4; i++) {
-		s[off[i]] = a[0x12 + i];
-		s[off[i] + 1] = 0;
+	for (k = 0; k < ARRAY_SIZE(t33_af_attr_map); k++) {
+		const struct t33_af_attr_field *f = &t33_af_attr_map[k];
+
+		s[f->sec] = a[f->attr];
+		s[f->sec + 1] = f->bytes == 2 ? a[f->attr + 1] : 0;
 	}
-	s[0x1e2] = a[0x16]; s[0x1e3] = a[0x17];
+	s[T33_AF_S_ATTR14] = a[14];
 }
 
 static inline u32 t33_af_le32(const u8 *p)
@@ -455,23 +468,26 @@ static inline u32 t33_af_le32(const u8 *p)
 
 static inline void t33_af_attr_read(const u8 *s, const u8 *par, u8 *o)
 {
-	u32 sh = par[9] & 0x1f, v;
-	int i;
+	u32 shift = par[T33_AF_ATTR_SHIFT] & 0x1f, res;
+	unsigned int k;
 
-	v = t33_af_le32(s + 0x44) >> sh;
-	for (i = 0; i < 4; i++)
-		o[i] = (u8)(v >> (8 * i));
-	v = t33_af_le32(s + 0x40) >> sh;
-	for (i = 0; i < 4; i++)
-		o[4 + i] = (u8)(v >> (8 * i));
+	res = t33_af_le32(s + T33_AF_S_RES0) >> shift;
+	for (k = 0; k < 4; k++)
+		o[k] = (u8)(res >> (8 * k));
+	res = t33_af_le32(s + T33_AF_S_RES1) >> shift;
+	for (k = 0; k < 4; k++)
+		o[4 + k] = (u8)(res >> (8 * k));
 	o[8] = par[8];
-	o[9] = par[9];
-	o[10] = s[0x1e4]; o[11] = s[0x1e5];
-	o[12] = s[0x1e6]; o[13] = s[0x1e7];
-	o[14] = s[0x213]; o[15] = 0;
-	o[16] = s[0x1e0]; o[17] = s[0x1e1];
-	o[0x12] = s[0x54]; o[0x13] = s[0x50]; o[0x14] = s[0x56]; o[0x15] = s[0x52];
-	o[0x16] = s[0x1e2]; o[0x17] = s[0x1e3];
+	o[T33_AF_ATTR_SHIFT] = par[T33_AF_ATTR_SHIFT];
+	for (k = 0; k < ARRAY_SIZE(t33_af_attr_map); k++) {
+		const struct t33_af_attr_field *f = &t33_af_attr_map[k];
+
+		o[f->attr] = s[f->sec];
+		if (f->bytes == 2)
+			o[f->attr + 1] = s[f->sec + 1];
+	}
+	o[14] = s[T33_AF_S_ATTR14];
+	o[15] = 0;
 }
 
 #endif /* TX_ISP_T33_AF_H */
