@@ -25,7 +25,8 @@ h=$d/t32/tx_isp_t32_awb_plus.h
 for f in "$h" "$d/t32/tx_isp_t32_awb_plus.c" "$d/t32/tx_isp_t32_awbc.c" "$d/t33/tx_isp_t33_awbc.c" "$d/t33/tx_isp_t33_awb_plus.c" "$d/t32/Kbuild" "$d/t33/Kbuild" "$d/t32/tx_isp_t32_awb.h" "$d/t32/tx_isp_t33_awbL.h"; do [ -f "$f" ] || { echo "missing $f" >&2; exit 2; }; done
 grep -q '^unsigned int awb_sat_weight;$' "$d/t32/tx_isp_t32_awb_plus.c" || no "default is not 0 (vendor)"
 grep -q 'T32_AWB_AT(3438, u16 sat_mode)' "$d/t32/tx_isp_t32_awb.h" || no "sat_mode is not par word 3438"
-grep -q 't33_aL_r16(par, 3438)' "$d/t32/tx_isp_t33_awbL.h" || no "T33 sat_weight does not read word 3438"
+grep -q 't33_aL_r16(par, T33_AWBL_P_SAT_MODE)' "$d/t32/tx_isp_t33_awbL.h" || no "T33 sat_weight does not read word 3438"
+grep -q '^	T33_AWBL_P_SAT_MODE = 3438,$' "$d/t32/tx_isp_t33_awbL.h" || no "T33_AWBL_P_SAT_MODE is not par word 3438"
 grep -q 't33_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save, &t32_awb_lg_sat_wb)' "$d/t33/tx_isp_t33_awbc.c" || no "enter missing in t33"
 grep -q 't32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb)' "$d/t33/tx_isp_t33_awbc.c" || no "leave missing in t33"
 grep -q 'if (t32_awb_lg_sat_wb)' "$d/t32/tx_isp_t33_awbalg.h" || no "T33 long algorithm ignores awb_sat_weight 3 / 4"
