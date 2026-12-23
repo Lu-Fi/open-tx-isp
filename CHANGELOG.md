@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-23: T41 dead lifted AWB fallbacks removed (openimp #539, #1362)
+
+- `tisp_awb_get_attr`, `tisp_awb_set_mode` and `tisp_awb_get_global_statis` still carried the lifted vendor bodies
+  (stock 0x32478, 0x327d4, 0x3226c) behind `if (t41_native_awb) return ...`. `t41_native_awb` is the constant 1
+  since #1362, so the compiler already dropped that code in every build; the text (194 lines, absolute vendor
+  addresses) is deleted. No behaviour change: layout-pinned compare against the tree before, every function SAME.
+  Not device-tested (no code change in the object).
+
 ## 2026-12-22: T41 tx_isp_vic_start: DVP / BT601 / BT656 / BT1120 start like stock (openimp #1659, #539)
 
 - The machine-lifted non-MIPI part of `tx_isp_vic_start` (stock `tx-isp-t41.ko` 0x151c) returned the sensor attribute
