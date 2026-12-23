@@ -187,15 +187,16 @@ static inline bool vawb_loop_guard(u32 pc)
 }
 #define VAWB_TOP() (vawb_loop_n = 0)
 
-/* call the code at target with the four o32 register argument words and the caller's frame address */
-static noinline u64 vawb_call(u32 target, u32 w0, u32 w1, u32 w2, u32 w3, u32 frame, u32 pc)
+/* call the code at tg (target) with the four o32 register argument words and the caller's frame address.
+ * The host harnesses patch the address test below by its text (tests/t40_vawb_host.sh): keep it. */
+static noinline u64 vawb_call(u32 tg, u32 w0, u32 w1, u32 w2, u32 w3, u32 frame, u32 pc)
 {
-	if (unlikely(target < 0x80000000U || (target & 3))) {
-		vawb_fault_note(target, pc);
+	if (unlikely(tg < 0x80000000U || (tg & 3))) {
+		vawb_fault_note(tg, pc);
 		return 0;
 	}
 	{
-		u64 rv = ((vawb_fn_t)(uintptr_t)target)(w0, w1, w2, w3, frame);
+		u64 rv = ((vawb_fn_t)(uintptr_t)tg)(w0, w1, w2, w3, frame);
 
 		vawb_rf[3] = (u32)(rv >> 32);	/* v1 of a 64-bit result (also from the external leaves) */
 		return rv;
