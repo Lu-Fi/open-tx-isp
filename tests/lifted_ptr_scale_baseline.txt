@@ -381,9 +381,6 @@ t40 vic_mdma_irq_function1 var 3 dead #189 T40: VIC MDMA irq path, MDMA never en
 t40 vic_mdma_irq_function2 tailcall 1 dead #189 T40: both lost tails (isp_printf diagnostic, private_complete of the MDMA completion) sit in the VIC MDMA irq path; vic_mdma_enable is unreachable, the MDMA irq bits are never enabled
 t40 vic_mdma_irq_function2 var 3 dead #189 T40: VIC MDMA irq path, MDMA never enabled (vic_mdma_enable unreachable)
 t40 vic_sensor_ops_ioctl off 1 ok #189 T40 triage 2: decompiler-style typed arrays (int*/s32 elements), the steps are element steps by design
-t40 video_input_cmd_set loop 4 unreach
-t40 video_input_cmd_set off 4 unreach
-t40 video_input_cmd_set step 8 unreach
 t41 Tiziano_Awb_Ct_Cal off 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 Tiziano_Awb_Ct_Cal step 3 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 Tiziano_Awb_Ct_Cal var 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
@@ -819,4 +816,3 @@ t40 tiziano_adr_algorithm arity 2 shim lifted ADR chain runs only with t40_adr_o
 t40 tiziano_isp_ccm_attr_g_ctrl_isra_31 arity 1 shim only with t40_csc_unsafe=1 (GetCCMAttr uses t40_ccm_attr_get_user otherwise) (#193)
 t40 tx_isp_mask_g_attr_isra_35 arity 1 ok the T40-MASK-GET block returns before the lifted tail; the flagged call emits no code (compile line map, #193)
 t40 tx_isp_video_link_stream arity 2 dead #199: both lifted jalr sites call video_ops[1] (link_stream); no OEM subdev fills that slot (vendor tx-isp-t40.ko relocations: vic/vin/csi/ispcore video_ops hold only [0] s_stream, ispcore also [2] link_setup), so the slot is NULL and the call is never made. Left as the counting no-op on purpose
-t40 video_input_cmd_set arity 3 unreach
