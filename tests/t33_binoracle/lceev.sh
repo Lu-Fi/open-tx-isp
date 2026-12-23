@@ -52,7 +52,10 @@ poke@tx_isp_t33_lceev.h@(T33_LIW(c, 0x62ec) & 3U));@(T33_LIW(c, 0x62ec) & 1U));
 poke@tx_isp_t33_lceev.h@(T33_LIW(c, 0x648) & 1U) << 20);@(T33_LIW(c, 0x644) & 1U) << 20);
 poke@tx_isp_t33_lceev.h@	T33_SW(l37, 0x12, t33_lceev_p4(c, 0x674, 0x678, 0x67c, 0x670));@	T33_SW(l37, 0x12, T33_LIP4(c, 0x670));
 poke@tx_isp_t33_lceev.h@T33_LIW(c, 0x628) << 24@T33_LIW(c, 0x628) << 23
-poke@tx_isp_t33_lceev.h@		T33_SW(l37, 0x3c + k, T33_LIP4(c, 0x84c + 0x10 * k));@		T33_SW(l37, 0x3b + k, T33_LIP4(c, 0x84c + 0x10 * k));
+poke@tx_isp_t33_lceev.h@{ 0x33, 0x7cc }, { 0x3c, 0x84c },@{ 0x33, 0x7cc }, { 0x3b, 0x84c },
+poke@tx_isp_t33_lceev.h@{ 0x21, 0x68c }, { 0x2a, 0x70c },@{ 0x21, 0x68c }, { 0x2a, 0x710 },
+poke@tx_isp_t33_lceev.h@T33_LIP4(c, t33_lsf_l37_sets[n].mirror + 16 * k));@T33_LIP4(c, t33_lsf_l37_sets[n].mirror + 8 * k));
+poke@tx_isp_t33_lceev.h@	for (n = 0; n < 4; n++)		/* the four weight sets@	for (n = 0; n < 3; n++)		/* the four weight sets
 poke@tx_isp_t33_lceev.h@	if (s[0x2fb] == 1 && s[0xc8] == 1) {@	if (s[0x2fb] == 1 || s[0xc8] == 1) {
 poke@tx_isp_t33_lceev.h@		mode[0] = 0;@		mode[0] = 2;
 poke@tx_isp_t33_lceev.h@	c->ev = hi << 22 | lo >> 10;@	c->ev = hi << 21 | lo >> 10;
