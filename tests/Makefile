@@ -4362,3 +4362,8 @@ t41_silent_skip_1831_check:
 CHECK_TARGETS += blockcache_noskip_1838_check
 blockcache_noskip_1838_check:
 	sh ./check_blockcache_noskip_1838.sh --mutate
+
+.PHONY: fncache_objkey_1825_check
+CHECK_TARGETS += fncache_objkey_1825_check
+fncache_objkey_1825_check:
+	sh ./check_fncache_objkey_1825.sh --mutate
