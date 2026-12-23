@@ -1229,93 +1229,132 @@ static inline void t32_mdns_func_en(const u8 *sec, int cmp, struct t32_front_wri
 }
 
 /*
- * tisp_mdns_cmp_par_calc + tisp_mdns_cmp_reg_write: the compression setup
- * of a frame of w x h pixels with the compression ratio ratio_k (the
- * setting * 100: 1100 .. 2000).  The fixed words are immediates of the
- * vendor's register function.
+ * The MDNS reference frame compression.  The vendor keeps ten words for it in its block state (mdns_info + 48,
+ * this layout): tisp_mdns_cmp_par_calc (0x5fe60) computes nine of them from the frame size and the compression
+ * ratio, tisp_mdns_cmp_reg_write (0x60020) programs them between the immediates of its register list.
  */
+struct t32_mdns_cmp_par {
+	u32 budget;	/* 0xdf64, 0xdf88: bits of the frame, in 64 bit words */
+	u32 frame;	/* 0xdf04, 0xdf84: (height - 1) << 16 | (width - 1) */
+	u32 mode;	/* 0xdf00, 0xdf80 from bit 1 up; cleared by the caller of par_calc */
+	u32 rate;	/* 0xdf0c: bits per 32 pixel unit (100..384), three quarters of it above */
+	u32 qp;		/* 0xdf1c */
+	u32 step;	/* 0xdf20: units per bit of the rest (1..255) */
+	u32 offs;	/* 0xdf3c */
+	u32 fill;	/* 0xdf50: rate << 16 | start fill level */
+	u32 thr;	/* 0xdf60 */
+	u32 units;	/* 0xdf68: 32 pixel units of the frame - 256 */
+};
+
+enum {
+	T32_MDNS_CMP_BUDGET, T32_MDNS_CMP_FRAME, T32_MDNS_CMP_MODE, T32_MDNS_CMP_RATE, T32_MDNS_CMP_QP,
+	T32_MDNS_CMP_STEP, T32_MDNS_CMP_OFFS, T32_MDNS_CMP_FILL, T32_MDNS_CMP_THR, T32_MDNS_CMP_UNITS,
+	T32_MDNS_CMP_NONE,	/* an immediate only */
+};
+
+/* tisp_mdns_cmp_par_calc; ratio_k: the compression setting * 100 (1100 .. 2000), limits at 1200 */
+static inline void t32_mdns_cmp_par_calc(struct t32_mdns_cmp_par *p, u32 width, u32 height, u32 ratio_k)
+{
+	int units = (int)(((width + 31) >> 5) * height);
+	u32 unit_bits = T32_MDNS_UDIV(384000, ratio_k);
+	int high = ratio_k > 1200;
+	int fill_min = high ? 1024 : 2500;
+	int fill, share, rate, rest, step;
+
+	p->budget = (u32)((int)(unit_bits * (u32)units + 63) / 64);
+	p->frame = (height - 1) << 16 | (width - 1);
+	/* the start fill level: 8192 less 16000 bits per ratio and pixel column, kept in fill_min .. 3072 */
+	fill = (int)(8192 - T32_MDNS_UDIV(width * 16000, ratio_k));
+	if (fill >= 3072)
+		fill = 3072;
+	else if (fill < fill_min)
+		fill = fill_min;
+	/* what is left of 8192 is shared by the units and taken off each unit's bits */
+	share = T32_MDNS_SDIV(8192 - fill, units);
+	rate = (int)(unit_bits - (u32)share);
+	if (rate < 100)
+		rate = 100;
+	if (rate > 384)
+		rate = 384;
+	p->rate = (u32)((rate * 3) >> 2) << 16 | (u32)rate;
+	p->qp = (high ? 0x2c : 0x28) | 0x64007800 | (high ? 0x20U : 0x28U) << 16;
+	rest = (int)((u32)(8192 - fill) - (u32)units * (u32)share);
+	if (rest < 1)
+		rest = 1;
+	step = T32_MDNS_SDIV(units, rest);
+	if (step > 255)
+		step = 255;
+	if (step < 1)
+		step = 1;
+	p->step = (u32)step | 0x0f040200;
+	p->offs = ratio_k < 1200 ? 0xfcfc0002U : 0xfdfe0002U;
+	p->fill = (u32)rate << 16 | (u32)fill;
+	p->thr = rate < 170 ? 0x140008 : 0x140005;
+	p->units = ((u32)units - 256) | 0x76000000;
+}
+
+/* tisp_mdns_cmp_reg_write: 31 words, each an immediate or-ed with a word of the parameters (mode << 1) or none */
+static inline void t32_mdns_cmp_reg_write(const struct t32_mdns_cmp_par *p, struct t32_front_write *w,
+					  unsigned int *np)
+{
+	static const struct {
+		u16 reg;
+		u8 par;
+		u32 imm;
+	} row[31] = {
+		{ 0xdf00, T32_MDNS_CMP_MODE, 0x20 },
+		{ 0xdf04, T32_MDNS_CMP_FRAME, 0 },
+		{ 0xdf08, T32_MDNS_CMP_NONE, 0 },
+		{ 0xdf0c, T32_MDNS_CMP_RATE, 0 },
+		{ 0xdf10, T32_MDNS_CMP_NONE, 0xa03c00a0 },
+		{ 0xdf14, T32_MDNS_CMP_NONE, 0x33180204 },
+		{ 0xdf18, T32_MDNS_CMP_NONE, 0x031a0203 },
+		{ 0xdf1c, T32_MDNS_CMP_QP, 0 },
+		{ 0xdf20, T32_MDNS_CMP_STEP, 0 },
+		{ 0xdf24, T32_MDNS_CMP_NONE, 0x47382312 },
+		{ 0xdf28, T32_MDNS_CMP_NONE, 0x746c6255 },
+		{ 0xdf2c, T32_MDNS_CMP_NONE, 0x007b7977 },
+		{ 0xdf30, T32_MDNS_CMP_NONE, 0x31202020 },
+		{ 0xdf34, T32_MDNS_CMP_NONE, 0x52424141 },
+		{ 0xdf38, T32_MDNS_CMP_NONE, 0x63535252 },
+		{ 0xdf3c, T32_MDNS_CMP_OFFS, 0 },
+		{ 0xdf40, T32_MDNS_CMP_NONE, 0xf6f8fbfc },
+		{ 0xdf44, T32_MDNS_CMP_NONE, 0xf4f6f6f6 },
+		{ 0xdf48, T32_MDNS_CMP_NONE, 0 },
+		{ 0xdf4c, T32_MDNS_CMP_NONE, 0x77654433 },
+		{ 0xdf50, T32_MDNS_CMP_FILL, 0 },
+		{ 0xdf54, T32_MDNS_CMP_NONE, 0 },
+		{ 0xdf58, T32_MDNS_CMP_NONE, 0 },
+		{ 0xdf5c, T32_MDNS_CMP_NONE, 0 },
+		{ 0xdf60, T32_MDNS_CMP_THR, 0 },
+		{ 0xdf64, T32_MDNS_CMP_BUDGET, 0 },
+		{ 0xdf68, T32_MDNS_CMP_UNITS, 0 },
+		{ 0xdf6c, T32_MDNS_CMP_NONE, 0x000a1407 },
+		{ 0xdf80, T32_MDNS_CMP_MODE, 0x20 },
+		{ 0xdf84, T32_MDNS_CMP_FRAME, 0 },
+		{ 0xdf88, T32_MDNS_CMP_BUDGET, 0 },
+	};
+	const u32 *word = &p->budget;
+	unsigned int n = *np, i;
+
+	for (i = 0; i < 31; i++) {
+		u32 v = row[i].par < T32_MDNS_CMP_NONE ? word[row[i].par] : 0;
+
+		if (row[i].par == T32_MDNS_CMP_MODE)
+			v <<= 1;
+		T32_FWR(w, n, row[i].reg, row[i].imm | v);
+	}
+	*np = n;
+}
+
+/* the compression setup of a frame of width x height pixels (the vendor's caller clears the mode word) */
 static inline void t32_mdns_cmp(u32 width, u32 height, u32 ratio_k, struct t32_front_write *w, unsigned int *np)
 {
-	unsigned int n = *np;
-	u32 uVar9 = ratio_k, uVar8 = 0xc00, uVar5, uVar4, uVar11;
-	int iVar2 = (int)(((width + 0x1fU) >> 5) * height), iVar10, iVar6;
-	u32 r30, r34, r3c, r40, r44, r48, r4c, r50, r54;
-	int bVar1;
+	struct t32_mdns_cmp_par par;
 
-	r30 = (u32)((int)(T32_MDNS_UDIV(0x5dc00, uVar9) * iVar2 + 0x3f) / 0x40);
-	uVar5 = 0x2000 - T32_MDNS_UDIV(width * 16000, uVar9);
-	r34 = (height - 1) << 16 | (width - 1U);
-	if ((int)uVar5 < 0xc00) {
-		if (0x4b0 < uVar9) {
-			bVar1 = (int)uVar5 < 0x400;
-			uVar8 = 0x400;
-		} else {
-			bVar1 = (int)uVar5 < 0x9c4;
-			uVar8 = 0x9c4;
-		}
-		if (!bVar1)
-			uVar8 = uVar5;
-	}
-	iVar10 = T32_MDNS_SDIV((int)(0x2000 - uVar8), iVar2);
-	uVar5 = T32_MDNS_UDIV(0x5dc00, uVar9) - iVar10;
-	if ((int)uVar5 < 100)
-		uVar5 = 100;
-	uVar4 = (int)uVar5 < 0x181 ? uVar5 : 0x180;
-	r3c = (u32)((int)(uVar4 * 3) >> 2) << 16 | uVar4;
-	uVar5 = 0x2c;
-	iVar6 = 0x28;
-	if (0x4b0 < uVar9)
-		iVar6 = 0x20;
-	else
-		uVar5 = 0x28;
-	r40 = uVar5 | 0x64007800 | (u32)iVar6 << 16;
-	iVar10 = (0x2000 - uVar8) - iVar2 * iVar10;
-	if (iVar10 < 1)
-		iVar10 = 1;
-	uVar11 = (u32)T32_MDNS_SDIV(iVar2, iVar10);
-	uVar5 = 0xff;
-	if ((int)uVar11 < 0xff) {
-		uVar5 = 1;
-		if (0 < (int)uVar11)
-			uVar5 = uVar11;
-	}
-	r44 = uVar5 | 0xf040200;
-	r48 = (uVar9 < 0x4b0 ? -0x3040000 : -0x2020000) + 2;
-	r4c = uVar4 << 16 | uVar8;
-	r50 = (int)uVar4 < 0xaa ? 0x140008 : 0x140005;
-	r54 = (iVar2 - 0x100U) | 0x76000000;
-	T32_FWR(w, n, 0xdf00, 0x20);
-	T32_FWR(w, n, 0xdf04, r34);
-	T32_FWR(w, n, 0xdf08, 0);
-	T32_FWR(w, n, 0xdf0c, r3c);
-	T32_FWR(w, n, 0xdf10, 0xa03c00a0);
-	T32_FWR(w, n, 0xdf14, 0x33180204);
-	T32_FWR(w, n, 0xdf18, 0x31a0203);
-	T32_FWR(w, n, 0xdf1c, r40);
-	T32_FWR(w, n, 0xdf20, r44);
-	T32_FWR(w, n, 0xdf24, 0x47382312);
-	T32_FWR(w, n, 0xdf28, 0x746c6255);
-	T32_FWR(w, n, 0xdf2c, 0x7b7977);
-	T32_FWR(w, n, 0xdf30, 0x31202020);
-	T32_FWR(w, n, 0xdf34, 0x52424141);
-	T32_FWR(w, n, 0xdf38, 0x63535252);
-	T32_FWR(w, n, 0xdf3c, r48);
-	T32_FWR(w, n, 0xdf40, 0xf6f8fbfc);
-	T32_FWR(w, n, 0xdf44, 0xf4f6f6f6);
-	T32_FWR(w, n, 0xdf48, 0);
-	T32_FWR(w, n, 0xdf4c, 0x77654433);
-	T32_FWR(w, n, 0xdf50, r4c);
-	T32_FWR(w, n, 0xdf54, 0);
-	T32_FWR(w, n, 0xdf58, 0);
-	T32_FWR(w, n, 0xdf5c, 0);
-	T32_FWR(w, n, 0xdf60, r50);
-	T32_FWR(w, n, 0xdf64, r30);
-	T32_FWR(w, n, 0xdf68, r54);
-	T32_FWR(w, n, 0xdf6c, 0xa1407);
-	T32_FWR(w, n, 0xdf80, 0x20);
-	T32_FWR(w, n, 0xdf84, r34);
-	T32_FWR(w, n, 0xdf88, r30);
-	*np = n;
+	par.mode = 0;
+	t32_mdns_cmp_par_calc(&par, width, height, ratio_k);
+	t32_mdns_cmp_reg_write(&par, w, np);
 }
 
 /*
