@@ -237,7 +237,7 @@ static void o_cb(u32 ch, u32 ev) { if (ev == 3 && ch < NCH) o_evcb[ch] = 1; }
 
 static const struct t32_defog_ops ops = {
 	o_cw, o_soft, o_rd, o_dma, o_evp, o_vm, o_km, o_vf, o_kf, o_irq, o_cb,
-	NULL	/* dma_buf (#892): unset, the statistics buffer comes from o_km as before */
+	NULL, NULL	/* dma_buf / dma_put (#892): unset, the statistics buffer comes from o_km as before */
 };
 
 /* ---- canary frames ---- */
