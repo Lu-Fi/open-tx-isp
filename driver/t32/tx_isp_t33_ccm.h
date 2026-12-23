@@ -35,76 +35,119 @@ static const struct t33_tcmd t33_ccm_tmpl[] = {
 	{ 0x090b4, 3, 1 },
 };
 
-/* tisp_ccm_interp_by_ct (init: force) into v[0x5f..0x70] */
+/* section 12: what the CT interpolation reads */
+#define T33_CCM_S_MANUAL	0x40	/* word: take the matrix at _MANUAL_M */
+#define T33_CCM_S_MANUAL_M	0x44
+#define T33_CCM_S_KNOT_HY	0x73a	/* u16 per knot: half width of its CT band */
+#define T33_CCM_S_COPY_AP	0x75d	/* byte 1: the CT matrix also goes to ccm_ap */
+#define T33_CCM_S_KNOTS		0x75e	/* byte: knots in the payload */
+#define T33_CCM_KNOT_BYTES	40U	/* payload knot: colour temperature, 3x3 s32 matrix */
+
+/* block state words */
+#define T33_CCM_V_CT		4U	/* colour temperature and segment of the kept matrix */
+#define T33_CCM_V_SEG		5U
+#define T33_CCM_V_SP_M		0x54U	/* ccm_sp matrix */
+#define T33_CCM_V_CT_M		0x5fU	/* matrix at the colour temperature */
+#define T33_CCM_V_EV_IN		0x68U	/* input matrix of the EV step */
+#define T33_CCM_V_AP_M		0x9aU	/* ccm_ap matrix */
+
+static inline u32 t33_ccm_knot_ct(const u8 *lut, u32 k)
+{
+	return t33_le32(lut + T33_CCM_KNOT_BYTES * k);
+}
+
+static inline const u8 *t33_ccm_knot_m(const u8 *lut, u32 k)
+{
+	return lut + T33_CCM_KNOT_BYTES * k + 4;
+}
+
+static inline u32 t33_ccm_knot_hy(const u8 *sec, u32 k)
+{
+	return t32_tp_le16(sec + T33_CCM_S_KNOT_HY + 2 * k);
+}
+
+/* the CT segment: 2k inside the band of knot k, 2k + 1 between k and k + 1, n when no band or gap takes it */
+static inline u32 t33_ccm_ct_seg(const u8 *sec, const u8 *lut, u32 ct)
+{
+	u32 n = sec[T33_CCM_S_KNOTS], i;
+
+#define BAND_LO(i)	((int)(t33_ccm_knot_ct(lut, i) - t33_ccm_knot_hy(sec, i)))
+#define BAND_HI(i)	((int)(t33_ccm_knot_ct(lut, i) + t33_ccm_knot_hy(sec, i)))
+	if (!(BAND_HI(0) < (int)ct))
+		return 0;
+	if (BAND_LO(n - 1) <= (int)ct)
+		return (n - 1) * 2;
+	for (i = 1; i < n; i++) {
+		if ((int)ct < BAND_LO(i)) {
+			if (BAND_HI(i - 1) < (int)ct)
+				return (i - 1) * 2 + 1;
+		} else if ((int)ct <= BAND_HI(i)) {
+			return i * 2;
+		}
+	}
+	return n;
+#undef BAND_LO
+#undef BAND_HI
+}
+
+/* a coefficient num / den of the way from a to b, rounded to nearest, in 14 bits signed */
+static inline int t33_ccm_mix(int a, int b, int num, int den)
+{
+	int s = (den - num) * a + num * b;
+
+	s = (s + (s < 1 ? -(den >> 1) : den >> 1)) / den;
+	return s < -0x2000 ? -0x2000 : s > 0x1fff ? 0x1fff : s;
+}
+
+/*
+ * tisp_ccm_interp_by_ct (vendor 0xd9a78), the forced path from the CT knots:
+ * segment and matrix at ct (the manual matrix, a knot's inside its band or
+ * below / above all knots, else between the two bands), copied to ccm_sp
+ * and the EV step.  Binary oracle: tests/t33_binoracle/ccmct.conf.
+ */
 static inline void t33_ccm_ct(u32 *v, const u8 *sec, const u8 *lut, u32 ct)
 {
-	u32 n = sec[0x75e], st = 0, i, c, h0, h1, lo;
+	u32 n = sec[T33_CCM_S_KNOTS], i, k, at, below, hy_at, hy_below;
+	u32 *m = v + T33_CCM_V_CT_M;
 	const u8 *src = NULL;
-	int k;
 
-#define KCT(i)	t33_le32(lut + 40 * (i))
-#define HY(i)	t32_tp_le16(sec + 0x73a + 2 * (i))
-	if ((int)(HY(0) + KCT(0)) < (int)ct) {
-		if ((int)(KCT(n - 1) - HY(n - 1)) <= (int)ct) {
-			st = (n - 1) * 2;
-		} else {
-			st = n;
-			for (i = 1; i < n; i++) {
-				if ((int)ct < (int)(KCT(i) - HY(i))) {
-					if ((int)(HY(i - 1) + KCT(i - 1)) < (int)ct) {
-						st = (i - 1) * 2 + 1;
-						break;
-					}
-				} else if ((int)ct <= (int)(KCT(i) + HY(i))) {
-					st = i * 2;
-					break;
-				}
-			}
-		}
-	}
-	v[4] = ct;
-	v[5] = st;
-	if (t33_le32(sec + 0x40)) {
-		src = sec + 0x44;
-	} else if (n == 1 || ct <= KCT(0)) {
-		src = lut + 4;
-	} else if (ct >= KCT(n - 1)) {
-		src = lut + 40 * (n - 1) + 4;
+	v[T33_CCM_V_CT] = ct;
+	v[T33_CCM_V_SEG] = t33_ccm_ct_seg(sec, lut, ct);
+	if (t33_le32(sec + T33_CCM_S_MANUAL)) {
+		src = sec + T33_CCM_S_MANUAL_M;
+	} else if (n == 1 || ct <= t33_ccm_knot_ct(lut, 0)) {
+		src = t33_ccm_knot_m(lut, 0);
+	} else if (ct >= t33_ccm_knot_ct(lut, n - 1)) {
+		src = t33_ccm_knot_m(lut, n - 1);
 	} else {
-		for (i = 1; i < n; i++) {
-			c = KCT(i);
-			if (c < ct)
-				continue;
-			lo = KCT(i - 1);
-			h0 = HY(i - 1);
-			h1 = HY(i);
-			if (lo + h0 < ct && ct < c - h1) {
-				int den = (int)(c - lo - h1 - h0), num = (int)(ct - lo - h0);
-
-				for (k = 0; k < 9; k++) {
-					int s = (den - num) * t33_s32(lut + 40 * (i - 1) + 4 + 4 * k) +
-						num * t33_s32(lut + 40 * i + 4 + 4 * k);
-					int r = s < 1 ? -(den >> 1) : den >> 1;
-
-					s = (s + r) / den;
-					v[0x5f + k] = (u32)(s < -0x2000 ? -0x2000 : s > 0x1fff ? 0x1fff : s);
-				}
+		for (i = 1; i < n && t33_ccm_knot_ct(lut, i) < ct; i++)
+			;
+		if (i < n) {
+			at = t33_ccm_knot_ct(lut, i);
+			below = t33_ccm_knot_ct(lut, i - 1);
+			hy_at = t33_ccm_knot_hy(sec, i);
+			hy_below = t33_ccm_knot_hy(sec, i - 1);
+			if (!(below + hy_below < ct)) {
+				src = t33_ccm_knot_m(lut, i - 1);
+			} else if (!(ct < at - hy_at)) {
+				src = t33_ccm_knot_m(lut, i);
 			} else {
-				src = lut + 40 * (lo + h0 < ct ? i : i - 1) + 4;
+				int den = (int)(at - below - hy_at - hy_below), num = (int)(ct - below - hy_below);
+
+				for (k = 0; k < 9; k++)
+					m[k] = (u32)t33_ccm_mix(t33_s32(t33_ccm_knot_m(lut, i - 1) + 4 * k),
+								t33_s32(t33_ccm_knot_m(lut, i) + 4 * k), num, den);
 			}
-			break;
 		}
 	}
-#undef KCT
-#undef HY
 	if (src)
 		for (k = 0; k < 9; k++)
-			v[0x5f + k] = t33_le32(src + 4 * k);
+			m[k] = t33_le32(src + 4 * k);
 	for (k = 0; k < 9; k++) {
-		v[0x54 + k] = v[0x5f + k];
-		if (sec[0x75d] == 1)
-			v[0x9a + k] = v[0x5f + k];
-		v[0x68 + k] = v[0x5f + k];
+		v[T33_CCM_V_SP_M + k] = m[k];
+		if (sec[T33_CCM_S_COPY_AP] == 1)
+			v[T33_CCM_V_AP_M + k] = m[k];
+		v[T33_CCM_V_EV_IN + k] = m[k];
 	}
 }
 
