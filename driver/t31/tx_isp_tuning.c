@@ -1949,14 +1949,7 @@ static void *TizianoWdrFpgaStructMe = NULL;
 static void tiziano_bcsh_TransitParam(void);
 static void tiziano_bcsh_lut_parameter(void *tisp_bcsh, void *clip1, void *clip2, void *offset0);
 
-/* Legacy helper kept for local call sites; the OEM-aligned path writes via
- * tiziano_bcsh_lut_parameter from tiziano_bcsh_update. */
-static void tiziano_bcsh_reg_apply(struct isp_tuning_data *tuning)
-{
-	(void)tuning;
-	tiziano_bcsh_lut_parameter((void *)bcsh_clip, bcsh_clip1, bcsh_clip2, bcsh_Offset0);
-}
-
+#line 1964
 /* ADR (Adaptive Dynamic Range) Variables */
 static uint32_t adr_ratio = 0x80;  /* OEM default: 0x80 = neutral (no strength adjustment) */
 static uint32_t adr_wdr_en = 0;
@@ -7845,14 +7838,6 @@ static int tisp_get_ae_state(struct ae_state_info *state)
     state->status = system_reg_read(ISP_AE_STATE_BASE + 0x08);
 
     return 0;
-}
-
-// Helper functions to update AF zone data
-static void update_af_zone_data(struct af_zone_info *info)
-{
-    info->zone_status = af_zone_data.status;
-    memcpy(info->zone_metrics, af_zone_data.zone_metrics,
-           sizeof(uint32_t) * MAX_AF_ZONES);
 }
 
 #line 7883

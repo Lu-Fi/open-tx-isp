@@ -1046,61 +1046,7 @@ int tx_isp_vic_hw_init(struct tx_isp_subdev *sd)
 /* Wait for frame completion */
 #line 1116
 
-#line 1232
-static int vic_sensor_wire_bits(const struct tx_isp_sensor_attribute *attr,
-                                u32 *bits)
-{
-    if (!attr || !bits)
-        return -EINVAL;
-
-    switch (attr->dbus_type) {
-    case TX_SENSOR_DATA_INTERFACE_MIPI:
-        switch (attr->mipi.mipi_sc.sensor_csi_fmt) {
-        case TX_SENSOR_RAW8:
-            *bits = 8;
-            return 0;
-        case TX_SENSOR_RAW10:
-            *bits = 10;
-            return 0;
-        case TX_SENSOR_RAW12:
-            *bits = 12;
-            return 0;
-        case TX_SENSOR_YUV422:
-            *bits = 16;
-            return 0;
-        default:
-            return -EINVAL;
-        }
-    case TX_SENSOR_DATA_INTERFACE_DVP:
-        switch (attr->dvp.gpio) {
-        case DVP_PA_LOW_10BIT:
-        case DVP_PA_HIGH_10BIT:
-            *bits = 10;
-            return 0;
-        case DVP_PA_12BIT:
-            *bits = 12;
-            return 0;
-        case DVP_PA_LOW_8BIT:
-        case DVP_PA_HIGH_8BIT:
-            *bits = 8;
-            return 0;
-        default:
-            return -EINVAL;
-        }
-    case TX_SENSOR_DATA_INTERFACE_BT601:
-        *bits = attr->bt601bus.gpio == SENSOR_BT_16BIT ? 16 : 8;
-        return 0;
-    case TX_SENSOR_DATA_INTERFACE_BT656:
-        *bits = attr->bt656bus.gpio == SENSOR_BT_16BIT ? 16 : 8;
-        return 0;
-    case TX_SENSOR_DATA_INTERFACE_BT1120:
-        *bits = attr->bt1120.gpio == SENSOR_BT_16BIT ? 16 : 8;
-        return 0;
-    default:
-        return -EINVAL;
-    }
-}
-
+#line 1286
 static bool vic_sensor_is_yuv422(const struct tx_isp_sensor *sensor)
 {
     const struct tx_isp_sensor_attribute *attr;
