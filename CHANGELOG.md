@@ -552,6 +552,17 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `driver/t20/sdk/source/apical-isp/tx-isp-core.c` `isp_fw_process` (shared by T10 and T20): `apical_cmd_process()` now runs directly after `apical_process()` in every loop like stock tx-isp-t20.ko 0xe6d4/0xe6dc (tx-isp-t10.ko 0xe2a4/0xe2ac), before the simple-AWB step, and no longer under `#if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API`. Those macros come only from the 3.10 SDK config header (`external/ingenic-sdk/3.10.14/isp/t{10,20}/include/apical-isp/apical_firmware_config.h:64/:191`, both 1), so 3.10 builds already polled (deployed T10 ko otx dd0952c8 references it); a build without that header (k7 SDK tree) dropped the poll silently. Idle cost unchanged: one read of 0x2048 per loop.
 - Guard: `tests/check_t20_fw_cmd_poll_1749.sh` (source: apical_process -> apical_cmd_process directly, no preprocessor conditional, before the park check; optional `TX_ISP_T20_KO=<ko>`: the firmware loop references apical_cmd_process, passes on the vendor t20 ko and the new T10 ko). Fails on origin/next source, 5 mutants killed. T10 3.10 module builds. Host only; device row owed (T10 .31 / T20 .107 10 min stream, 0 oops).
 
+## 2026-12-23: T41: fix_point_mult2_32 / fix_point_mult3_32 like stock (openimp #1721)
+
+- `driver/t41/tx_isp_t41_math.c`: `fix_point_mult2_32` used the shared `tx_isp_fixmul_u32` (mask 0 at p = 0 -> ab,
+  exact 64-bit low product, 0 for p > 31). Stock 0x17d84 (tx-isp-t41.ko 10534b89): mask `~0 >> (-p & 31)` (all ones at
+  p = 0 -> 4ab), `lo1 * lo2` wraps to 32 bits before the shift (differs for p >= 17), p mod 32, no range test. Own
+  stock-equal body now; `fix_point_mult3_32` is stock 0x17dc8 = mult2(p, mult2(p, a, b), c). The shared header and
+  its T31 users are unchanged. The callers left (`subsection*`, the lifted `tisp_ae_algo_handle`) are unreached
+  today (the former live caller `tisp_ae_fps_calc_max_exp` was removed on next), so no camera value changes.
+- Oracle `tools/ko_emu/oracle_t41_fix_point_mult2_1721.py` (stock in Unicorn vs ours host-built, plus T41_NOINL_O):
+  the old code deviates, the new code is equal; guard `check_t41_fixmul_1721.sh --mutate` (4 mutants killed).
+
 ## 2026-12-23: T41: dead tisp_comn_param_array_get removed (openimp #1779)
 
 - The lifted getter (stock 0x18708) wrote all three header strings to `st_tisp_com_par` + 0 (stock +64/+80/+96: the

@@ -92,18 +92,28 @@ u64 fix_point_mult3_64(u32 point_pos, u64 first, u64 second, u64 third)
 	return fix_point_mult3(point_pos, first, second, third);
 }
 
+/*
+ * Stock 0x17d84 (tx-isp-t41.ko 10534b89), openimp #1721: mask = ~0 >> (-p & 31)
+ * (all ones at p = 0, so the result is 4ab there), the low product wraps to
+ * 32 bits before the shift, p is used mod 32 (sllv/srlv), no range test.
+ */
 s32 fix_point_mult2_32(s32 point_pos, s32 first, s32 second)
 {
-	if (point_pos < 0 || point_pos > 31)
-		return 0;
+	u32 p = (u32)point_pos;
+	u32 sh = p & 31U;
+	u32 mask = 0xffffffffU >> ((0U - p) & 31U);
+	u32 ah = (u32)first >> sh, bh = (u32)second >> sh;
+	u32 al = (u32)first & mask, bl = (u32)second & mask;
 
-	return (s32)tx_isp_fixmul_u32((u32)point_pos, (u32)first,
-				      (u32)second);
+	return (s32)(((ah * bh) << sh) + al * bh + ah * bl + ((al * bl) >> sh));
 }
 
+/* Stock 0x17dc8: mult2(p, mult2(p, a, b), c) (openimp #1721). */
 u32 fix_point_mult3_32(u32 point_pos, u32 first, u32 second, u32 third)
 {
-	return tx_isp_fixmul3_u32(point_pos, first, second, third);
+	return (u32)fix_point_mult2_32((s32)point_pos,
+				       fix_point_mult2_32((s32)point_pos, (s32)first, (s32)second),
+				       (s32)third);
 }
 
 s32 fix_point_div_32(u32 point_pos, u32 numerator, u32 denominator)

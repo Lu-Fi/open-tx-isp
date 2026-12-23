@@ -4684,3 +4684,9 @@ CHECK_TARGETS += t33_expoq_1576_check
 t33_expoq_1576_check:
 	sh ./check_t33_expoq_1576.sh ../driver
 	sh ./check_t33_expoq_1576.sh ../driver --mutate
+
+# openimp #1721: T41 fix_point_mult2_32 / mult3_32 like stock (4ab at p = 0, 32-bit low product); oracle with T41_OEM_KO (+ T41_NOINL_O)
+.PHONY: t41_fixmul_1721_check
+CHECK_TARGETS += t41_fixmul_1721_check
+t41_fixmul_1721_check:
+	sh ./check_t41_fixmul_1721.sh --mutate
