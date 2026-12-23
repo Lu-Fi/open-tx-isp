@@ -24,9 +24,9 @@ def body(s, head):
 # (function head, [required snippets], [forbidden snippets])
 RULES = [
     ('uint32_t ivdc_core_ops_init(uintptr_t ctx, uint32_t value, uint32_t direction)\n{',
-     ['if (ctx != 0 && ctx < (uintptr_t)-4095) {', 'if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {',
-      '*(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));'],
-     ['value = (uint32_t *)"The parameter is invalid!\\n";', '&direct_mode']),
+     ['if (ctx != 0 && ctx < (uintptr_t)-4095)\n', 'if (ivdc == NULL || (uintptr_t)ivdc >= (uintptr_t)-4095) {',
+      'if (t23_ivdc_direct_mode == 0) {'],
+     ['value = (uint32_t *)"The parameter is invalid!\\n";', '&direct_mode', ', direct_mode);']),
     ('int32_t tisp_dpc_s_par_cfg(void)\n{',
      ['if ((int32_t)cfg[4] >= 10)', '(int32_t)i < (int32_t)cfg[4]'], ['cfg[4] >= 10U', 'i < cfg[4];']),
     ('int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,\n                                 uint32_t cell_height, uint32_t cell_width,\n                                 uint32_t lut_stride)\n{',
@@ -47,8 +47,8 @@ RULES = [
 
 # old code (before the fixes): each must make the guard fail
 MUTATIONS = [
-    ('if (ctx != 0 && ctx < (uintptr_t)-4095) {', 'if (ctx != 0) {'),
-    ('if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {', 'if ((uintptr_t)sv0 < (uintptr_t)-4095) {'),
+    ('if (ctx != 0 && ctx < (uintptr_t)-4095)\n', 'if (ctx != 0)\n'),
+    ('if (ivdc == NULL || (uintptr_t)ivdc >= (uintptr_t)-4095) {', 'if ((uintptr_t)ivdc >= (uintptr_t)-4095) {'),
     ('if ((int32_t)cfg[4] >= 10)', 'if (cfg[4] >= 10U)'),
     ('(int32_t)i < (int32_t)cfg[4]', 'i < cfg[4]'),
     ('        return -1;\n    }\n\n    /* stock @0x212f4', '        return -EINVAL;\n    }\n\n    /* stock @0x212f4'),
@@ -60,8 +60,8 @@ MUTATIONS = [
     ('+ T23_MSCALER_CH_RUN_OFF) = 0;', ') = 0;'),
     ('if ((!height_valid && !width_valid) || !mesh_height || !mesh_width) {', 'if (!height_valid || !width_valid) {'),
     ('if ((!height_valid && !width_valid) || !mesh_height || !mesh_width) {', 'if (!height_valid && !width_valid) {'),
-    ('    direction = *(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));\n    if (LIFT_LIKELY(val0 != 0)) {',
-     '    direction = *(uint32_t *)((char *)((char *)&direct_mode));\n    if (LIFT_LIKELY(val0 != 0)) {'),
+    ('isp_printf(1, "Ivdc init! direct_mode is %d\\n", t23_ivdc_direct_mode);',
+     'isp_printf(1, "Ivdc init! direct_mode is %d\\n", direct_mode);'),
 ]
 
 # host run of tisp_lsc_lut_valid_judge: vendor results (tx-isp-t23.ko 0x21230 in Unicorn) for cells in / not in

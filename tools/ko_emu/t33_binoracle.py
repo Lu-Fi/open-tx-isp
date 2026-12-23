@@ -71,6 +71,8 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   KEEPV1                        (line) CALLS stubs keep $v1 (ours may hold a value in $v1 across a call into the unit: -fipa-ra)
   POLL ADDR N1,N2..              (line) a status word inside a MAP window: the first N reads of a case (N one of the values)
                                 see 0, later ones 1 (FIFO-empty / done polls that a callee would change on hardware)
+  BUSY ADDR N1,N2..              (line) the same with the other polarity: the first N reads see 1, later ones 0 (a busy
+                                bit the code waits on in a loop; N = 0: never busy)
   PTRSYM VSYM[|OSYM][:SIZE] ... (line) module symbols whose ADDRESS the code stores (fops, callbacks): in the compared
                                 buffers, globals and call arguments the address (with SIZE: any address inside the
                                 object, e.g. a table entry) becomes a token (+ offset), the same on both sides
@@ -267,8 +269,9 @@ def parse(path):
             kmaps['gp'] = int(t[1], 0)
         elif t[0] == 'FN':
             kmaps.setdefault('fn', set()).update(t[1:])
-        elif t[0] == 'POLL':
+        elif t[0] in ('POLL', 'BUSY'):
             polls['l'].append((int(t[1], 0), [int(v, 0) for v in t[2].split(',')]))
+            if t[0] == 'BUSY': polls.setdefault('inv', set()).add(int(t[1], 0))
         elif t[0] == 'MAP':
             kmaps['l'].append((int(t[1], 0), int(t[2], 0), [(int(x.split('=')[0], 0), [int(v, 0) for v in x.split('=')[1].split(',')]) for x in t[3:]]))
         elif t[0] == 'NOP':
@@ -496,7 +499,8 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
         def ph(uc, acc, addr, size, val, ud):
             for (pa, _), n in zip(polls['l'], polls['cur']):
                 if pa <= addr < pa + 4:
-                    uc.mem_write(pa, struct.pack('<I', 0 if polls['cnt'][pa] < n else 1)); polls['cnt'][pa] += 1
+                    first = 1 if pa in polls.get('inv', ()) else 0     # BUSY: 1 first, then 0
+                    uc.mem_write(pa, struct.pack('<I', first if polls['cnt'][pa] < n else 1 - first)); polls['cnt'][pa] += 1
         e.pollhook = e.uc.hook_add(UC_HOOK_MEM_READ, ph, None, min(p for p, _ in polls['l']), max(p for p, _ in polls['l']) + 3)
     e.gp = e.alloc(0x40, struct.pack('<8I', 0, 0, 0, 0, 0, 0, 0x80000000, 0))     # current_thread_info(): addr_limit = USER_DS (access_ok inlined by the vendor, #1051)
     for k, v in args:
