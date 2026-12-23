@@ -1254,6 +1254,11 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-23: T31: tisp_get_ae_info returns the AE control table (openimp #1877)
+
+- The tuning-tool read of the AE block (ioctl 0x20007403) returned a private 60-byte summary; the vendor returns `tisp_ae_ctrls` (0x98 bytes), the block `tisp_set_ae_info` writes back. Rewritten after the vendor function (0x128a4). Proof: block `p539aei` (both functions).
+- New oracle block `p539ags`: `tisp_set_sensor_analog_gain_short` is vendor-equal as it is (openimp #539).
+
 ## 2026-12-23: T31: tiziano_ae_init sends the tuning file's start exposure (openimp #1873)
 
 - With a custom AE library attached (`ta_custom_en == 1`) `tiziano_ae_init` sent private constants instead of the start exposure in `_ae_result`: analog gain 0x100, short lines 0x800, short analog gain 0x100, ISP digital gain 0x100, and it kept the start EV (two factors instead of three) in a private word instead of `tisp_ae_ctrls[9]`. It now uses `_ae_result.data[1..5]` like the vendor (tx-isp-t31.ko 0x54208). Without a custom AE library nothing changes on the sensor.
