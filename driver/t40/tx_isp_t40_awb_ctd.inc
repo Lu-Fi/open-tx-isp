@@ -204,11 +204,11 @@ int64_t Tiziano_Awb_Ct_Detect_GrayWorld_mode(uintptr_t ratios_addr, uint32_t unu
     (void)unused;
     if (mode > 1 || modes[mode] != 1 || flags[0] != 1) return 0;
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
-        uint32_t w = r * 15 + c, sp = (uint32_t)spatial[w] << p;
+        uint32_t w = r * 15 + c, zone_w = (uint32_t)spatial[w] << p;
         uint32_t wgt = (red[w] >= min_r && red[w] <= max_r && blue[w] >= min_b && blue[w] <= max_b) ? 4U << p : unity;
-        sum_r += t40_awb_ctd_mul3(p, red[w], sp, wgt);
-        sum_b += t40_awb_ctd_mul3(p, blue[w], sp, wgt);
-        sum_w += t40_awb_ctd_mul2(p, sp, wgt);
+        sum_r += t40_awb_ctd_mul3(p, red[w], zone_w, wgt);
+        sum_b += t40_awb_ctd_mul3(p, blue[w], zone_w, wgt);
+        sum_w += t40_awb_ctd_mul2(p, zone_w, wgt);
     }
     if (!sum_w || !sum_r || !sum_b) {
         flags[0] = 1; *(uint32_t *)(uintptr_t)out[11] = 5000; gains[0] = gains[1] = unity;
@@ -226,10 +226,10 @@ int64_t Tiziano_Awb_Ct_Detect_GrayWorld_mode(uintptr_t ratios_addr, uint32_t unu
             wt[w] = t40_awb_ctd_lut(lut, d) << f;
         }
         for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
-            uint32_t w = r * 15 + c, sp = (uint32_t)spatial[w] << p;
-            s2r += t40_awb_ctd_mul3(p, red[w], sp, wt[w]);
-            s2b += t40_awb_ctd_mul3(p, blue[w], sp, wt[w]);
-            s2w += t40_awb_ctd_mul2(p, sp, wt[w]);
+            uint32_t w = r * 15 + c, zone_w = (uint32_t)spatial[w] << p;
+            s2r += t40_awb_ctd_mul3(p, red[w], zone_w, wt[w]);
+            s2b += t40_awb_ctd_mul3(p, blue[w], zone_w, wt[w]);
+            s2w += t40_awb_ctd_mul2(p, zone_w, wt[w]);
         }
         if (!s2w || !s2r || !s2b) {             /* 0x187ec: failed refinement keeps the first mean below */
             flags[0] = 1; *(uint32_t *)(uintptr_t)out[11] = 5000; gains[0] = gains[1] = unity;
