@@ -163,6 +163,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-23: T31: dead second AE1 copy removed from tx_isp_module.c (openimp #1843)
+
+- `tx_isp_module.c` carried an unreachable second `tisp_ae1_process` (0x224 bytes) with stub helpers (`tisp_ae1_ctrls_update`, `tisp_ae1_process_impl`, empty `tisp_ae1_expt` / `Tiziano_ae1_fpga`, `tisp_set_ae1_ag`, `JZ_Isp_Ae_Dg2reg`, two `fix_point_mult*`, a short integration-time setter) and 36 own variables. Nothing called it: no header declares it and `EXPORT_SYMBOL` is a no-op on T31; the event-6 callback is the function of the same name in `tx_isp_tuning.c`. 302 source lines less. Proof: per-function object compare of `tx_isp_module.o` against the tree before, 120 SAME, only `tisp_ae1_process` and its private data gone (text 63299 -> 62751), no new undefined symbol. List: `driver/t31/audit/removed_dead_1223.tsv`.
+
 ## 2026-12-23: tests: T31 sdnspa oracle mutations hit the SDNS getter again (openimp #1864)
 
 - Since 25381c852 `tx_isp_tuning.c` has MDNS twins of the two mutated lines (`memcpy(out_buf, e->p, e->len)`, `*size_buf = e->len`) before the SDNS ones, so mutations 9 and 10 of `tests/t31_binoracle/sdnspa.conf` changed MDNS code and survived (`run.sh` exit 1). They now name the SDNS occurrences (`#2`, `#4`); test-only, the oracle is unchanged (8000 cases equal, 10/10 mutants detected).
