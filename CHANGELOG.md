@@ -163,6 +163,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-23: T31: six more dead static functions removed (openimp #539)
+
+- `tx_isp_module_notify`, `tx_isp_release_device` (`tx_isp_module.c`), `vic_sensor_wire_bits` (`tx_isp_vic.c`), `__vb2_queue_cancel_stub` (`tx_isp_subdev.c`), `update_af_zone_data`, `tiziano_bcsh_reg_apply` (`tx_isp_tuning.c`): static, no caller, no table or pointer use, not named by a T31 test; 127 source lines less. Proof: pinned-layout per-function compare against the tree before, every remaining function unchanged (module 153, vic 49, subdev 18, tuning 818 functions). List: `driver/t31/audit/removed_dead_1223.tsv`.
+
 ## 2026-12-23: T31: short-exposure (WDR) AE controller implemented (openimp #1843)
 
 - `tisp_ae1_process` (event 6, pushed in WDR mode only) was an empty stub. It now runs the vendor chain in readable C (`driver/t31/tx_isp_tuning.c`): `tisp_ae1_ctrls_update` (short-frame limits), `tisp_ae1_expt` (long-frame EV through the AE1 curve -> short lines / analog gain / digital gain, automatic, manual-lines and fixed mode), `tisp_set_ae1_ag` (short analog gain to the sensor, the rest into the ISP digital gain) and `tisp_ae1_process_impl` (history caches, digital gain registers `0x100c` / `0x1010`). The unused "minimal port" of `tisp_ae1_expt` / `tisp_set_ae1_ag` is gone.

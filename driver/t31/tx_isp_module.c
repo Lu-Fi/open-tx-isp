@@ -7798,50 +7798,6 @@ static int tx_isp_vic_notify(struct tx_isp_vic_device *vic_dev, unsigned int not
     }
 }
 
-/* tx_isp_module_notify - Main module notify handler that routes events properly */
-static int tx_isp_module_notify(struct tx_isp_module *module, unsigned int notification, void *data)
-{
-    struct tx_isp_subdev *sd;
-    struct tx_isp_vic_device *vic_dev;
-    int ret = 0;
-
-    pr_info("*** tx_isp_module_notify: MAIN notify handler - notification=0x%x ***\n", notification);
-
-    if (!module) {
-        pr_err("tx_isp_module_notify: Invalid module\n");
-        return -EINVAL;
-    }
-
-    /* Get subdev from module */
-    sd = module_to_subdev(module);
-    if (!sd) {
-        pr_err("tx_isp_module_notify: Cannot get subdev from module\n");
-        return -EINVAL;
-    }
-
-    /* Route to appropriate handler based on notification type */
-    switch (notification) {
-    case TX_ISP_EVENT_SYNC_SENSOR_ATTR: {
-        pr_info("*** MODULE NOTIFY: TX_ISP_EVENT_SYNC_SENSOR_ATTR - routing to VIC handler ***\n");
-
-        /* Get VIC device from ISP device */
-        if (ourISPdev && ourISPdev->vic_dev) {
-            vic_dev = (struct tx_isp_vic_device *)ourISPdev->vic_dev;
-            ret = tx_isp_vic_notify(vic_dev, notification, data);
-        } else {
-            /* Fallback: call handler directly */
-            ret = tx_isp_handle_sync_sensor_attr_event(sd, (struct tx_isp_sensor_attribute *)data);
-        }
-
-        pr_info("*** MODULE NOTIFY: TX_ISP_EVENT_SYNC_SENSOR_ATTR returned %d ***\n", ret);
-        return ret;
-    }
-    default:
-        pr_info("tx_isp_module_notify: Unhandled notification 0x%x\n", notification);
-        return -ENOIOCTLCMD;
-    }
-}
-
 /* VIC event handler function - handles ALL events including sensor registration */
 #line 7959
 
@@ -8665,18 +8621,7 @@ int subdev_sensor_ops_release_all_sensor(struct tx_isp_subdev *sd)
  * This matches the VIDIOC_ENUMINPUT-like semantics used by libimp.
  */
 #line 9172
-/*
- * tx_isp_release_device — platform device release callback.
- *
- * OEM (0x1d0): Empty function (just a return).  Required by the kernel
- * platform_device infrastructure to suppress "does not have a release()
- * function" warnings.
- */
-static void tx_isp_release_device(struct device *dev)
-{
-    /* Intentionally empty — OEM is also empty */
-}
-
+#line 9184
 /*
  * tx_isp_probe — platform driver probe function.
  *

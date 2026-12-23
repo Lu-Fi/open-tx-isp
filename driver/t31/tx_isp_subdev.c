@@ -254,12 +254,7 @@ int frame_channel_release(struct inode *inode, struct file *file);
 long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
 
 
-/* vb2 cancel stub: no-op placeholder until vb2 queues are adopted */
-static inline int __vb2_queue_cancel_stub(void *q)
-{
-    return 0;
-}
-
+#line 261
 /* Frame buffer structure */
 struct frame_channel_buffer {
     struct list_head list;      // For queue management
