@@ -30556,10 +30556,8 @@ int32_t vic_sensor_ops_sync_sensor_attr(void *sd, int32_t attr_addr)
 {
     struct t40_vic_sync_subdev *subdev = sd;
     struct t40_vic_device *vic_dev;
-    struct t40_vic_sync_frame frame;
-    void **const source_slot = (void **)(void *)&frame.source;
-    uint16_t *const channel_slot = &frame.channel;
-    uint32_t **const attr_copy_slot = (uint32_t **)(void *)frame.attr_copy;
+    const struct t40_vic_sync_source *source;
+    uint32_t attr_copy[0x18];   /* OEM sp+16: 0x60-byte copy of the attribute */
 
     if (subdev == NULL || (uint32_t)(uintptr_t)subdev >= 0xfffff001) {
 #line 31281
@@ -30575,36 +30573,29 @@ int32_t vic_sensor_ops_sync_sensor_attr(void *sd, int32_t attr_addr)
     }
 
     if (attr_addr == 0) {
-        /* The first slot clear is zero-length in the OEM code. */
-        memset(vic_dev->sensor_attr[0].data, 0, 0);
+        /* OEM 0x1a6c / 0x1ad0..0x1af4: all three slots, 0x60 bytes each (slot 0 had size 0, openimp #1854) */
+        memset(vic_dev->sensor_attr[0].data, 0, 0x60);
         memset(vic_dev->sensor_attr[1].data, 0, 0x60);
         memset(vic_dev->sensor_attr[2].data, 0, 0x60);
         return 0;
     }
 
-    (*source_slot) = subdev->source;
-    (*channel_slot) = ((struct t40_vic_sync_source *)(void *)(*source_slot))->channel;
-    /* OEM quirk: the first word of the scratch slot is used as a pointer
-     * before the attribute copy lands in that slot. */
-    (*attr_copy_slot)[0] = (uint32_t)(*channel_slot);
-
-    /* The OEM carries the attribute pointer in the integer-typed argument;
-     * keeping that declared type reproduces the baseline's alias analysis. */
-    memcpy(attr_copy_slot, attr_addr, 0x60);
-    memcpy(vic_dev->sensor_attr[(*attr_copy_slot)[0]].data, attr_addr, 0x60);
-    vic_dev->sync_flag[(*channel_slot)] = 1;
+    /* OEM 0x1a78..0x1abc: the slot index is the u16 at +0x54 of the object the attribute word +0x38 points at,
+     * read from the stack copy for the slot copy and again for the flag (openimp #1854: the lift took it from
+     * the subdev and stored it through an uninitialised pointer). */
+    memcpy(attr_copy, (const void *)(uintptr_t)attr_addr, 0x60);
+    source = (const struct t40_vic_sync_source *)(uintptr_t)attr_copy[0x38 / 4];
+    memcpy(vic_dev->sensor_attr[source->channel].data, (const void *)(uintptr_t)attr_addr, 0x60);
+    source = (const struct t40_vic_sync_source *)(uintptr_t)attr_copy[0x38 / 4];
+    vic_dev->sync_flag[source->channel] = 1;
 
     return 0;
 }
 
 /*
  * OEM tx_isp_vic_activate_subdev: bring each VIC run-state slot from INIT (1)
- * to READY (2).  A NULL/error-pointer subdev returns 0; a missing VIC device
- * returns -EINVAL.
- *
- * The result and the compared slot word are pointer-typed in the OEM lift.
- * Keeping that type reproduces the baseline -Os layout: an int-typed pair
- * folds the two pointer-validity tests and drops the second check.
+ * to READY (2) under the VIC mutex.  A NULL / error-pointer subdev or VIC
+ * device returns -EINVAL (run_state[i], vendor 0x1b00).
  */
 int32_t tx_isp_vic_activate_subdev(uintptr_t subdev_addr)
 {
