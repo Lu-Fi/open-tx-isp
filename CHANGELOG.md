@@ -916,6 +916,19 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `t33_lcepf_bin_para` (`tx_isp_t33_lcepf.h`, `tisp_lce_bin_para_update`): 28 copy runs in the table `t33_lcepf_bin_runs` and one
   loop instead of 15 loops on raw indexes. Oracle-proven, not bit-exact: `t33_binoracle` lceev PASS (6 new mutants die),
   `t33_lcepf_host.sh` PASS.
+- `t33_rcfg_switch_interrupt`, `t33_mdns_p1p2`, `t33_csc_write_reg`: raw offsets named (`T33_ISPATTR_*`, `T33_MDNS_P1P2_*`,
+  `T33_CSC_CP_*`; position names, the vendor module has none). Objects identical (pinned compare), `t33_binoracle` rcfgmisc,
+  mdnspar, cscmisc PASS. `t33_lceev_l37`: the four weight sets of list 37 from one table, written set by set; oracle-proven, not
+  bit-exact (`t33_binoracle` lceev PASS, 47 mutants die).
+- `t33_msca_curve_calc_v`, `t33_msca_ctrl_reg_write_v` (`tx_isp_t33_mscacur.h`): the stMscaAttr channel entry is
+  `struct t33_msca_ch_attr` with the vendor's field names (`fcrop_*`, `scaler_out_*`, `crop_*`, from the debug print of
+  `ispcore_pad_event_handle`, tx-isp-t33.ko 0x1002d4); the channel registers 0xf0100..0xf0174 have no vendor names and are named
+  by the value written or by position (`enum t33_msca_chreg_id`); the curve calc runs the four coefficient sets from
+  `t33_msca_csets`. Oracle-proven, not bit-exact: `t33_binoracle` mscacur PASS (61 mutants die), mscacurc PASS.
+- `t33_awbL_long` (`tx_isp_t33_awbL.h`, `tisp_t33_awb_long_alogrithm`): names only. The AWB section fields carry the names of
+  `struct t32_awb_par` (same offsets), the zone, run state and history offsets are enums, the register-named locals are renamed.
+  The seven return sites are unchanged. Object identical (pinned compare of `tx_isp_t33_awbc`, 77 functions SAME), `t33_binoracle`
+  awbL PASS (24 mutants die); `check_t32_awb_plus_1341.sh` follows the new text of the sat_mode read.
 
 ## 2026-12-23: T33: dn_vis observer reads the invalidated AWB statistics bank (openimp #1862)
 

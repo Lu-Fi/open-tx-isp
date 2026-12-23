@@ -32,6 +32,77 @@ struct t33_awbL_ops {
 #define T33_AWBL_RC	9547U
 
 /*
+ * The fields of the AWB section the long algorithm uses.  The section has the T32 field offsets: these are the
+ * members of struct t32_awb_par (tx_isp_t32_awb.h, our names; the vendor module has none).
+ */
+enum {
+	T33_AWBL_P_SAT_THR = 4,
+	T33_AWBL_P_LG_CNT_A = 8,	/* change state of the gains (0 = settled) */
+	T33_AWBL_P_LG_CNT_B = 12,	/* frames since the last big change */
+	T33_AWBL_P_LG_GR = 16,		/* current red / blue gain */
+	T33_AWBL_P_LG_GB = 20,
+	T33_AWBL_P_WB_R = 24,		/* measured red / blue balance */
+	T33_AWBL_P_WB_B = 28,
+	T33_AWBL_P_CT = 44,
+	T33_AWBL_P_CAL_R = 52,
+	T33_AWBL_P_CAL_B = 56,
+	T33_AWBL_P_ZONES_H = 3186,	/* zone grid: rows, columns */
+	T33_AWBL_P_ZONES_W = 3190,
+	T33_AWBL_P_LG_DIM_A = 3290,	/* their product: the divisor of the zone shares */
+	T33_AWBL_P_LG_DIM_B = 3292,
+	T33_AWBL_P_FP_SHIFT = 3306,
+	T33_AWBL_P_OUT_SHIFT = 3308,
+	T33_AWBL_P_LG_WIN = 3310,	/* smoothing window over the last 15 detections */
+	T33_AWBL_P_LG_P3312 = 3312,	/* gain change above which the new gains are taken while LG_CNT_A is not 0 */
+	T33_AWBL_P_LG_SMALL = 3314,	/* gain change up to which LG_CNT_A stays 0 */
+	T33_AWBL_P_LG_STILL = 3316,	/* change of the zone means below which the picture is still */
+	T33_AWBL_P_SAT_MODE = 3438,
+};
+
+/*
+ * One 28 byte zone of the statistics buffer: group 1 (all quads) and group 0 (the white ones), each the red sum,
+ * the divisor and the blue sum (words) and a count (halfword); the T32 names n_r / den / n_b / w.
+ */
+enum {
+	T33_AWBL_Z_G1_R = 8,
+	T33_AWBL_Z_G1_DEN = 12,
+	T33_AWBL_Z_G1_B = 16,
+	T33_AWBL_Z_G0_R = 20,
+	T33_AWBL_Z_G0_DEN = 24,
+	T33_AWBL_Z_G0_B = 28,
+	T33_AWBL_Z_G1_N = 32,
+	T33_AWBL_Z_G0_N = 34,
+};
+
+/*
+ * The run state (T33 layout; names of struct t32_awb_state where it has the member).  Word tables of 32 zones
+ * per row at word 0: red / blue ratio of group 0, of group 1, the two counts (1024 words each); bytes below.
+ */
+enum {
+	T33_AWBL_W_RAW = 7450,		/* word index: the uncalibrated red / blue ratios of group 0 */
+	T33_AWBL_W_SHARE = 16662,	/* word index: red sum, divisor, blue sum of group 1 per count */
+	T33_AWBL_ST_LG_HAVE = 0x94a8,	/* byte: 1 = the rings hold a history */
+	T33_AWBL_ST_LG_CALM = 0x94b0,	/* byte: 1 = the last frame changed nothing */
+	T33_AWBL_ST_UPDATE_MODE = 0x10438,	/* word: the bytes update (0) and mode (2) */
+	T33_AWBL_ST_AVG_R = 0x10444,	/* halfwords: mean ratios of the frame, ... */
+	T33_AWBL_ST_AVG_B = 0x10446,
+	T33_AWBL_ST_PREV_R = 0x10448,	/* ... of the frame before, ... */
+	T33_AWBL_ST_PREV_B = 0x1044a,
+	T33_AWBL_ST_REF_R = 0x1044c,	/* ... of the last frame that ran the detection */
+	T33_AWBL_ST_REF_B = 0x1044e,
+};
+
+/* the history block: the group 0 ratios per zone (halfwords), their means and 0x10000 / mean */
+enum {
+	T33_AWBL_H_ZR = 150,
+	T33_AWBL_H_ZB = 2198,
+	T33_AWBL_H_AVG_R = 4278,
+	T33_AWBL_H_AVG_B = 4280,
+	T33_AWBL_H_INV_R = 4286,
+	T33_AWBL_H_INV_B = 4288,
+};
+
+/*
  * Word access to the byte blocks at any alignment, as loads / stores in line.  Not memcpy: the kernel build is
  * -ffreestanding, where a 4 byte memcpy is a real call (about 7000 of them per AWB frame, openimp #1322).
  */
@@ -83,8 +154,8 @@ static inline u32 t33_aL_absd(u32 a, u32 b)
 static inline void t33_awbL_sat_weight(const struct t33_awbL_ops *o, const u8 *par, const u8 *buf, u8 *out,
 				       const u32 *wt)
 {
-	const u32 rows = t33_aL_r16(par, 3186), cols = t33_aL_r16(par, 3190);
-	const u32 lim = t33_aL_r32(par, 4), sh = t33_aL_r16(par, 3306) & 31;
+	const u32 rows = t33_aL_r16(par, T33_AWBL_P_ZONES_H), cols = t33_aL_r16(par, T33_AWBL_P_ZONES_W);
+	const u32 lim = t33_aL_r32(par, T33_AWBL_P_SAT_THR), sh = t33_aL_r16(par, T33_AWBL_P_FP_SHIFT) & 31;
 	u32 idx, row, col, rowz = 0, off = 0, zone;
 
 	idx = o->reg_read(0x1608c) & 3;
@@ -106,7 +177,7 @@ static inline void t33_awbL_sat_weight(const struct t33_awbL_ops *o, const u8 *p
 					mn = wg;
 				if (mn) {
 					mn <<= sh;
-					if (t33_aL_r16(par, 3438) == 1) {
+					if (t33_aL_r16(par, T33_AWBL_P_SAT_MODE) == 1) {
 						u32 mx = a > b ? a : b;
 
 						den = wg > mx ? wg : mx;
@@ -143,8 +214,8 @@ static u32 t33_awbL_sat_wb[2];
 static inline void t33_awbL_sat_weight_wb(const struct t33_awbL_ops *o, const u8 *par, const u8 *buf, u8 *out,
 					  const u32 *gain)
 {
-	const u32 rows = t33_aL_r16(par, 3186), cols = t33_aL_r16(par, 3190);
-	const u32 lim = t33_aL_r32(par, 4), sh = t33_aL_r16(par, 3306) & 31;
+	const u32 rows = t33_aL_r16(par, T33_AWBL_P_ZONES_H), cols = t33_aL_r16(par, T33_AWBL_P_ZONES_W);
+	const u32 lim = t33_aL_r32(par, T33_AWBL_P_SAT_THR), sh = t33_aL_r16(par, T33_AWBL_P_FP_SHIFT) & 31;
 	const unsigned long long gr = gain[0] ? gain[0] : 256, gb = gain[1] ? gain[1] : 256;
 	u32 idx, row, col;
 
@@ -164,7 +235,7 @@ static inline void t33_awbL_sat_weight_wb(const struct t33_awbL_ops *o, const u8
 				if (wg < mn)
 					mn = wg;
 				if (mn) {
-					if (t33_aL_r16(par, 3438) == 1) {
+					if (t33_aL_r16(par, T33_AWBL_P_SAT_MODE) == 1) {
 						den = a > b ? a : b;
 						if (den < wg)
 							den = wg;
@@ -185,117 +256,117 @@ static inline void t33_awbL_sat_weight_wb(const struct t33_awbL_ops *o, const u8
 static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u8 *st, u8 *hist, u8 *drops,
 				 const u8 *buf, u32 num)
 {
-	const u32 rows = t33_aL_r16(par, 3186), cols = t33_aL_r16(par, 3190);
-	const u32 sh = t33_aL_r16(par, 3306), sh2 = t33_aL_r16(par, 3308);
-	const u32 lim = t33_aL_r32(par, 4), p8 = t33_aL_r32(par, 8), p12 = t33_aL_r32(par, 12);
-	const u32 v76 = t33_aL_r32(par, 16), v80 = t33_aL_r32(par, 20);
-	const u32 v64 = t33_aL_r32(par, 24), v68 = t33_aL_r32(par, 28);
-	const u32 th116 = t33_aL_r16(par, 3312), th120 = t33_aL_r16(par, 3314), th124 = t33_aL_r16(par, 3316);
+	const u32 rows = t33_aL_r16(par, T33_AWBL_P_ZONES_H), cols = t33_aL_r16(par, T33_AWBL_P_ZONES_W);
+	const u32 sh = t33_aL_r16(par, T33_AWBL_P_FP_SHIFT), sh2 = t33_aL_r16(par, T33_AWBL_P_OUT_SHIFT);
+	const u32 lim = t33_aL_r32(par, T33_AWBL_P_SAT_THR), cnt_a = t33_aL_r32(par, T33_AWBL_P_LG_CNT_A), cnt_b = t33_aL_r32(par, T33_AWBL_P_LG_CNT_B);
+	const u32 gr0 = t33_aL_r32(par, T33_AWBL_P_LG_GR), gb0 = t33_aL_r32(par, T33_AWBL_P_LG_GB);
+	const u32 wr0 = t33_aL_r32(par, T33_AWBL_P_WB_R), wb0 = t33_aL_r32(par, T33_AWBL_P_WB_B);
+	const u32 th_p3312 = t33_aL_r16(par, T33_AWBL_P_LG_P3312), th_small = t33_aL_r16(par, T33_AWBL_P_LG_SMALL), th_still = t33_aL_r16(par, T33_AWBL_P_LG_STILL);
 	const u32 one = 1U << (sh & 31), shl = (sh - 10) & 31;
-	const u32 area = (t33_aL_r16(par, 3290) * t33_aL_r16(par, 3292)) & 0xffff;
+	const u32 area = (t33_aL_r16(par, T33_AWBL_P_LG_DIM_A) * t33_aL_r16(par, T33_AWBL_P_LG_DIM_B)) & 0xffff;
 	const u8 *data = buf + num * 29696U, *zb, *z;
 	const u32 tag = t33_aL_r16(data, 0);
-	u32 wt[2], rb[2], flag[2], m84, m88, row, col, rowbase, s8, cnt1, cnt2, sumA, sumB, s2, k, have;
+	u32 wt[2], rb[2], flag[2], cal_r, cal_b, row, col, rowbase, zi1, cntr, cntb, sumr, sumb, win, k, have;
 	u32 zr, zo, ws, sa, sb, sc, g1, g2, half, sum, toff, avg, vi;
 	unsigned long long d1, d2;
-	int s7;
+	int round;
 
 	wt[0] = wt[1] = rb[0] = rb[1] = one;
 	flag[0] = flag[1] = 0;
-	m84 = o->mult(sh, one, t33_aL_r32(par, 52) << shl);
-	m88 = o->mult(sh, one, t33_aL_r32(par, 56) << shl);
+	cal_r = o->mult(sh, one, t33_aL_r32(par, T33_AWBL_P_CAL_R) << shl);
+	cal_b = o->mult(sh, one, t33_aL_r32(par, T33_AWBL_P_CAL_B) << shl);
 
 	/* per zone ratios into the state tables (and the history block) */
 	rowbase = 0;
 	for (row = 0; row < rows; row++) {
 		zb = t33_aL_zrow(data, cols, row);
-		s8 = ((row + 64) * 32) & 0xffff;
+		zi1 = ((row + 64) * 32) & 0xffff;
 		for (col = 0; col < cols; col++) {
-			u32 p = (s8 - 2048) & 0xffff, q1 = (s8 - 1024) & 0xffff, q3 = (s8 + 1024) & 0xffff;
+			u32 p = (zi1 - 2048) & 0xffff, q1 = (zi1 - 1024) & 0xffff, q3 = (zi1 + 1024) & 0xffff;
 			u32 g, x, y;
 
 			z = zb + ((rowbase + col) & 0xffff) * 28;
-			g = t33_aL_r32(z, 24);
+			g = t33_aL_r32(z, T33_AWBL_Z_G0_DEN);
 			if (!g) {
 				t33_aL_sw(st, p, 0);
 				t33_aL_sw(st, q1, 0);
 				t33_aL_sw(st, p + 4096, 0);
-				t33_aL_w16(hist, 150 + 2 * p, 0);
-				t33_aL_w16(hist, 2198 + 2 * p, 0);
+				t33_aL_w16(hist, T33_AWBL_H_ZR +2 * p, 0);
+				t33_aL_w16(hist, T33_AWBL_H_ZB +2 * p, 0);
 			} else {
-				x = (t33_aL_r32(z, 20) << 10) / g;
-				y = (t33_aL_r32(z, 28) << 10) / g;
-				t33_aL_sw(st, p, o->mult(sh, x << shl, m84));
-				t33_aL_sw(st, q1, o->mult(sh, y << shl, m88));
-				t33_aL_sw(st, p + 4096, t33_aL_r16(z, 34));
-				t33_aL_w16(hist, 150 + 2 * p, x);
-				t33_aL_w16(hist, 2198 + 2 * p, y);
+				x = (t33_aL_r32(z, T33_AWBL_Z_G0_R) << 10) / g;
+				y = (t33_aL_r32(z, T33_AWBL_Z_G0_B) << 10) / g;
+				t33_aL_sw(st, p, o->mult(sh, x << shl, cal_r));
+				t33_aL_sw(st, q1, o->mult(sh, y << shl, cal_b));
+				t33_aL_sw(st, p + 4096, t33_aL_r16(z, T33_AWBL_Z_G0_N));
+				t33_aL_w16(hist, T33_AWBL_H_ZR +2 * p, x);
+				t33_aL_w16(hist, T33_AWBL_H_ZB +2 * p, y);
 			}
-			t33_aL_sw(st, 7450U + p, t33_aL_r16(hist, 150 + 2 * p));
-			t33_aL_sw(st, 7450U + q1, t33_aL_r16(hist, 2198 + 2 * p));
-			g = t33_aL_r32(z, 12);
+			t33_aL_sw(st, T33_AWBL_W_RAW + p, t33_aL_r16(hist, T33_AWBL_H_ZR +2 * p));
+			t33_aL_sw(st, T33_AWBL_W_RAW + q1, t33_aL_r16(hist, T33_AWBL_H_ZB +2 * p));
+			g = t33_aL_r32(z, T33_AWBL_Z_G1_DEN);
 			if (!g) {
-				t33_aL_sw(st, s8, 0);
+				t33_aL_sw(st, zi1, 0);
 				t33_aL_sw(st, q3, 0);
 				t33_aL_sw(st, q1 + 4096, 0);
 			} else {
-				x = (t33_aL_r32(z, 8) << 10) / g;
-				y = (t33_aL_r32(z, 16) << 10) / g;
-				t33_aL_sw(st, s8, o->mult(sh, x << shl, m84));
-				t33_aL_sw(st, q3, o->mult(sh, y << shl, m88));
-				t33_aL_sw(st, q1 + 4096, t33_aL_r16(z, 32));
+				x = (t33_aL_r32(z, T33_AWBL_Z_G1_R) << 10) / g;
+				y = (t33_aL_r32(z, T33_AWBL_Z_G1_B) << 10) / g;
+				t33_aL_sw(st, zi1, o->mult(sh, x << shl, cal_r));
+				t33_aL_sw(st, q3, o->mult(sh, y << shl, cal_b));
+				t33_aL_sw(st, q1 + 4096, t33_aL_r16(z, T33_AWBL_Z_G1_N));
 			}
-			s8 = (s8 + 1) & 0xffff;
+			zi1 = (zi1 + 1) & 0xffff;
 		}
 		rowbase = (rowbase + cols) & 0xffff;
 	}
 
 	/* sums and non zero counts of the two ratio tables */
-	cnt1 = cnt2 = cols * rows;
-	sumA = sumB = 0;
+	cntr = cntb = cols * rows;
+	sumr = sumb = 0;
 	zr = 2048;
 	for (row = 0; row < rows; row++) {
 		vi = zr;
 		for (col = 0; col < cols; col++) {
 			u32 ea = t33_aL_sr(st, vi), eb = t33_aL_sr(st, (vi + 1024) & 0xffff);
 
-			sumA += ea;
-			sumB += eb;
+			sumr += ea;
+			sumb += eb;
 			vi = (vi + 1) & 0xffff;
-			cnt1 -= (ea == 0);
-			cnt2 -= (eb == 0);
+			cntr -= (ea == 0);
+			cntb -= (eb == 0);
 		}
 		zr = (zr + 32) & 0xffff;
 	}
-	d1 = o->div(sh, sumA, m84);
-	s7 = (int)(1U << (sh2 & 31)) / 2;
-	d2 = o->div(sh, sumB, m88);
+	d1 = o->div(sh, sumr, cal_r);
+	round = (int)(1U << (sh2 & 31)) / 2;
+	d2 = o->div(sh, sumb, cal_b);
 
 	/* mean ratios: reference pair moves to the previous pair */
-	t33_aL_w16(st, 0x10448, t33_aL_r16(st, 0x10444));
-	t33_aL_w16(st, 0x1044a, t33_aL_r16(st, 0x10446));
-	if (!cnt1) {
-		t33_aL_w16(st, 0x10444, 256);
-		t33_aL_w16(hist, 4278, 256);
+	t33_aL_w16(st, T33_AWBL_ST_PREV_R, t33_aL_r16(st, T33_AWBL_ST_AVG_R));
+	t33_aL_w16(st, T33_AWBL_ST_PREV_B, t33_aL_r16(st, T33_AWBL_ST_AVG_B));
+	if (!cntr) {
+		t33_aL_w16(st, T33_AWBL_ST_AVG_R, 256);
+		t33_aL_w16(hist, T33_AWBL_H_AVG_R, 256);
 	} else {
-		u32 v = (u32)((d1 + (unsigned long long)(long long)s7) >> (sh2 & 63));
+		u32 v = (u32)((d1 + (unsigned long long)(long long)round) >> (sh2 & 63));
 
-		avg = (cnt1 / 2 + v) / cnt1;
-		t33_aL_w16(st, 0x10444, avg);
-		t33_aL_w16(hist, 4278, avg);
+		avg = (cntr / 2 + v) / cntr;
+		t33_aL_w16(st, T33_AWBL_ST_AVG_R, avg);
+		t33_aL_w16(hist, T33_AWBL_H_AVG_R, avg);
 	}
-	if (!cnt2) {
-		t33_aL_w16(st, 0x10446, 256);
-		t33_aL_w16(hist, 4280, 256);
+	if (!cntb) {
+		t33_aL_w16(st, T33_AWBL_ST_AVG_B, 256);
+		t33_aL_w16(hist, T33_AWBL_H_AVG_B, 256);
 	} else {
-		u32 v = (u32)((d2 + (unsigned long long)(long long)s7) >> (sh2 & 63));
+		u32 v = (u32)((d2 + (unsigned long long)(long long)round) >> (sh2 & 63));
 
-		avg = (cnt2 / 2 + v) / cnt2;
-		t33_aL_w16(st, 0x10446, avg);
-		t33_aL_w16(hist, 4280, avg);
+		avg = (cntb / 2 + v) / cntb;
+		t33_aL_w16(st, T33_AWBL_ST_AVG_B, avg);
+		t33_aL_w16(hist, T33_AWBL_H_AVG_B, avg);
 	}
-	t33_aL_w16(hist, 4286, 0x10000 / (int)t33_aL_r16(hist, 4278));
-	t33_aL_w16(hist, 4288, 0x10000 / (int)t33_aL_r16(hist, 4280));
+	t33_aL_w16(hist, T33_AWBL_H_INV_R, 0x10000 / (int)t33_aL_r16(hist, T33_AWBL_H_AVG_R));
+	t33_aL_w16(hist, T33_AWBL_H_INV_B, 0x10000 / (int)t33_aL_r16(hist, T33_AWBL_H_AVG_B));
 
 	/* per zone count ratios */
 	zr = 0;
@@ -308,15 +379,15 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 			u32 n;
 
 			z = zb + ((zc + zo) & 0xffff) * 28;
-			n = t33_aL_r16(z, 32);
+			n = t33_aL_r16(z, T33_AWBL_Z_G1_N);
 			if (!n) {
-				t33_aL_sw(st, 16662U + zc, 0);
-				t33_aL_sw(st, 16662U + 1024 + zc, 0);
-				t33_aL_sw(st, 16662U + 2048 + zc, 0);
+				t33_aL_sw(st, T33_AWBL_W_SHARE + zc, 0);
+				t33_aL_sw(st, T33_AWBL_W_SHARE + 1024 + zc, 0);
+				t33_aL_sw(st, T33_AWBL_W_SHARE + 2048 + zc, 0);
 			} else {
-				t33_aL_sw(st, 16662U + zc, t33_aL_r32(z, 8) / n);
-				t33_aL_sw(st, 16662U + 1024 + zc, t33_aL_r32(z, 12) / n);
-				t33_aL_sw(st, 16662U + 2048 + zc, t33_aL_r32(z, 16) / n);
+				t33_aL_sw(st, T33_AWBL_W_SHARE + zc, t33_aL_r32(z, T33_AWBL_Z_G1_R) / n);
+				t33_aL_sw(st, T33_AWBL_W_SHARE + 1024 + zc, t33_aL_r32(z, T33_AWBL_Z_G1_DEN) / n);
+				t33_aL_sw(st, T33_AWBL_W_SHARE + 2048 + zc, t33_aL_r32(z, T33_AWBL_Z_G1_B) / n);
 			}
 			zc = (zc + 1) & 0xffff;
 		}
@@ -328,39 +399,39 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 	zr = 0;
 	zo = 0;
 	for (row = 0; row < rows; row++) {
-		u32 v0 = zr;
+		u32 zi = zr;
 
 		zb = t33_aL_zrow(data, cols, row);
 		for (col = 0; col < cols; col++) {
-			u32 n, wn, na, wa, v1;
+			u32 n, wn, na, wa, zib;
 
-			z = zb + ((zo + v0) & 0xffff) * 28;
-			n = t33_aL_r16(z, 32);
-			wn = t33_aL_r16(z, 34);
+			z = zb + ((zo + zi) & 0xffff) * 28;
+			n = t33_aL_r16(z, T33_AWBL_Z_G1_N);
+			wn = t33_aL_r16(z, T33_AWBL_Z_G0_N);
 			na = (u32)((int)(n * 1000) / (int)area) & 0xffff;
 			wa = (u32)((int)(wn * 1000) / (int)area) & 0xffff;
-			v1 = (v0 + 1024) & 0xffff;
+			zib = (zi + 1024) & 0xffff;
 			if (!(lim < wa)) {
-				t33_aL_sw(st, v0, 0);
-				t33_aL_sw(st, v1, 0);
-				t33_aL_sw(st, v0 + 4096, 0);
-				t33_aL_w16(hist, 150 + 2 * v0, 0);
-				t33_aL_w16(hist, 2198 + 2 * v0, 0);
-				t33_aL_sw(st, 7450U + v0, 0);
-				t33_aL_sw(st, 7450U + v1, 0);
+				t33_aL_sw(st, zi, 0);
+				t33_aL_sw(st, zib, 0);
+				t33_aL_sw(st, zi + 4096, 0);
+				t33_aL_w16(hist, T33_AWBL_H_ZR +2 * zi, 0);
+				t33_aL_w16(hist, T33_AWBL_H_ZB +2 * zi, 0);
+				t33_aL_sw(st, T33_AWBL_W_RAW + zi, 0);
+				t33_aL_sw(st, T33_AWBL_W_RAW + zib, 0);
 			}
 			if (!(lim < na)) {
-				t33_aL_sw(st, (v0 + 2048) & 0xffff, 0);
-				t33_aL_sw(st, (v0 + 3072) & 0xffff, 0);
-				t33_aL_sw(st, v1 + 4096, 0);
+				t33_aL_sw(st, (zi + 2048) & 0xffff, 0);
+				t33_aL_sw(st, (zi + 3072) & 0xffff, 0);
+				t33_aL_sw(st, zib + 4096, 0);
 			}
-			v0 = (v0 + 1) & 0xffff;
+			zi = (zi + 1) & 0xffff;
 		}
 		zr = (zr + 32) & 0xffff;
 		zo = (zo + ((cols - 32) & 0xffff)) & 0xffff;
 	}
 
-	if (((t33_aL_r16(par, 3438) - 1) & 0xffff) < 2) {
+	if (((t33_aL_r16(par, T33_AWBL_P_SAT_MODE) - 1) & 0xffff) < 2) {
 		if (t33_awbL_sat_wb[0])	/* openimp #1649 awb_sat_weight 3 / 4 (beyond vendor) */
 			t33_awbL_sat_weight_wb(o, par, buf, st + 24576, t33_awbL_sat_wb);
 		else
@@ -378,16 +449,16 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 	}
 
 	/* still picture test against the reference means */
-	have = st[0x94a8];
+	have = st[T33_AWBL_ST_LG_HAVE];
 	if (have == 1) {
-		u32 dr = t33_aL_absd(t33_aL_r16(st, 0x10444), t33_aL_r16(st, 0x1044c)) & 0xffff;
-		u32 db = t33_aL_absd(t33_aL_r16(st, 0x10446), t33_aL_r16(st, 0x1044e)) & 0xffff;
+		u32 dr = t33_aL_absd(t33_aL_r16(st, T33_AWBL_ST_AVG_R), t33_aL_r16(st, T33_AWBL_ST_REF_R)) & 0xffff;
+		u32 db = t33_aL_absd(t33_aL_r16(st, T33_AWBL_ST_AVG_B), t33_aL_r16(st, T33_AWBL_ST_REF_B)) & 0xffff;
 
-		if (st[0x94b0] == 1 && ((dr + db) & 0xffff) < th124 && !(t33_aL_r32(st, 0x10438) & 0x00ff00ffU))
+		if (st[T33_AWBL_ST_LG_CALM] == 1 && ((dr + db) & 0xffff) < th_still && !(t33_aL_r32(st, T33_AWBL_ST_UPDATE_MODE) & 0x00ff00ffU))
 			return;
 	}
-	t33_aL_w16(st, 0x1044c, t33_aL_r16(st, 0x10444));
-	t33_aL_w16(st, 0x1044e, t33_aL_r16(st, 0x10446));
+	t33_aL_w16(st, T33_AWBL_ST_REF_R, t33_aL_r16(st, T33_AWBL_ST_AVG_R));
+	t33_aL_w16(st, T33_AWBL_ST_REF_B, t33_aL_r16(st, T33_AWBL_ST_AVG_B));
 	memset((void *)(unsigned long)t33_aL_r32(d, 144), 0, 784);
 	memset((void *)(unsigned long)t33_aL_r32(d, 148), 0, 784);
 	memset((void *)(unsigned long)t33_aL_r32(d, 152), 0, 784);
@@ -404,7 +475,7 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 	o->mxu_end();
 
 	/* the three 15 entry rings of the detected colour point; weighted means over the newest entries */
-	s2 = t33_aL_r16(par, 3310);
+	win = t33_aL_r16(par, T33_AWBL_P_LG_WIN);
 	if (have == 1) {
 		for (k = 0; k < 14; k++) {
 			t33_aL_sw(st, T33_AWBL_RA + k, t33_aL_sr(st, T33_AWBL_RA + k + 1));
@@ -413,13 +484,13 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 		}
 		t33_aL_sw(st, T33_AWBL_RA + 14, rb[0]);
 		t33_aL_sw(st, T33_AWBL_RB + 14, rb[1]);
-		t33_aL_sw(st, T33_AWBL_RC + 14, t33_aL_r32(par, 44));
-		if (s2 >= 16)
-			s2 = 15;
-		else if (!s2)
-			s2 = 1;
+		t33_aL_sw(st, T33_AWBL_RC + 14, t33_aL_r32(par, T33_AWBL_P_CT));
+		if (win >= 16)
+			win = 15;
+		else if (!win)
+			win = 1;
 		ws = sa = sb = sc = 0;
-		for (k = 16 - s2; k <= 15; k++) {
+		for (k = 16 - win; k <= 15; k++) {
 			ws += k;
 			sa += k * t33_aL_sr(st, T33_AWBL_RA + k - 1);
 			sb += k * t33_aL_sr(st, T33_AWBL_RB + k - 1);
@@ -427,23 +498,23 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 		}
 		rb[0] = (ws / 2 + sa) / ws;
 		rb[1] = (ws / 2 + sb) / ws;
-		t33_aL_w32(par, 44, (ws / 2 + sc) / ws);
+		t33_aL_w32(par, T33_AWBL_P_CT, (ws / 2 + sc) / ws);
 	} else {
 		for (k = 0; k < 15; k++) {
 			t33_aL_sw(st, T33_AWBL_RA + k, rb[0]);
 			t33_aL_sw(st, T33_AWBL_RB + k, rb[1]);
-			t33_aL_sw(st, T33_AWBL_RC + k, t33_aL_r32(par, 44));
+			t33_aL_sw(st, T33_AWBL_RC + k, t33_aL_r32(par, T33_AWBL_P_CT));
 		}
 	}
 	if (have != 1) {
-		st[0x94a8] = 1;
-		st[0x94b0] = 0;
-		s2 = 1;
-	} else if (t33_aL_sr(st, 0x94e8 / 4) == t33_aL_sr(st, 0x94ec / 4) &&
-		   t33_aL_sr(st, 0x9524 / 4) == t33_aL_sr(st, 0x9528 / 4) &&
-		   !(t33_aL_r32(st, 0x10438) & 0x00ff00ffU) &&
-		   t33_aL_r32(par, 16) == t33_aL_r32(par, 24) && t33_aL_r32(par, 20) == t33_aL_r32(par, 28)) {
-		st[0x94b0] = 1;
+		st[T33_AWBL_ST_LG_HAVE] = 1;
+		st[T33_AWBL_ST_LG_CALM] = 0;
+		win = 1;
+	} else if (t33_aL_sr(st, T33_AWBL_RA + 13) == t33_aL_sr(st, T33_AWBL_RA + 14) &&
+		   t33_aL_sr(st, T33_AWBL_RB + 13) == t33_aL_sr(st, T33_AWBL_RB + 14) &&
+		   !(t33_aL_r32(st, T33_AWBL_ST_UPDATE_MODE) & 0x00ff00ffU) &&
+		   t33_aL_r32(par, T33_AWBL_P_LG_GR) == t33_aL_r32(par, T33_AWBL_P_WB_R) && t33_aL_r32(par, T33_AWBL_P_LG_GB) == t33_aL_r32(par, T33_AWBL_P_WB_B)) {
+		st[T33_AWBL_ST_LG_CALM] = 1;
 		return;
 	}
 
@@ -453,43 +524,43 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 	half = 1U << ((sh2 - 1) & 31);
 	g1 = (g1 + half) >> (sh2 & 31);
 	g2 = (g2 + half) >> (sh2 & 31);
-	sum = t33_aL_absd(g1, v76) + t33_aL_absd(g2, v80);
+	sum = t33_aL_absd(g1, gr0) + t33_aL_absd(g2, gb0);
 
-	if (!p8) {
-		if (!(th120 < sum) || flag[0] == 1) {
-			t33_aL_w32(par, 8, 0);
-			t33_aL_w32(par, 12, 0);
+	if (!cnt_a) {
+		if (!(th_small < sum) || flag[0] == 1) {
+			t33_aL_w32(par, T33_AWBL_P_LG_CNT_A, 0);
+			t33_aL_w32(par, T33_AWBL_P_LG_CNT_B, 0);
 			return;
 		}
-		t33_aL_w32(par, 20, g2);
-		t33_aL_w32(par, 8, 1);
-		t33_aL_w32(par, 12, 1);
-		t33_aL_w32(par, 16, g1);
-		t33_aL_w32(par, 24, (u32)((int)(g1 - v76) / (int)s2) + v64);
-		t33_aL_w32(par, 28, (u32)((int)(g2 - v80) / (int)s2) + v68);
+		t33_aL_w32(par, T33_AWBL_P_LG_GB, g2);
+		t33_aL_w32(par, T33_AWBL_P_LG_CNT_A, 1);
+		t33_aL_w32(par, T33_AWBL_P_LG_CNT_B, 1);
+		t33_aL_w32(par, T33_AWBL_P_LG_GR, g1);
+		t33_aL_w32(par, T33_AWBL_P_WB_R, (u32)((int)(g1 - gr0) / (int)win) + wr0);
+		t33_aL_w32(par, T33_AWBL_P_WB_B, (u32)((int)(g2 - gb0) / (int)win) + wb0);
 		return;
 	}
-	if (th116 < sum && flag[0] != 1) {
-		t33_aL_w32(par, 16, g1);
-		t33_aL_w32(par, 20, g2);
-		t33_aL_w32(par, 8, 1);
-		t33_aL_w32(par, 12, 1);
-		t33_aL_w32(par, 24, (u32)((int)(g1 - v64) / (int)s2) + v64);
-		t33_aL_w32(par, 28, (u32)((int)(g2 - v68) / (int)s2) + v68);
+	if (th_p3312 < sum && flag[0] != 1) {
+		t33_aL_w32(par, T33_AWBL_P_LG_GR, g1);
+		t33_aL_w32(par, T33_AWBL_P_LG_GB, g2);
+		t33_aL_w32(par, T33_AWBL_P_LG_CNT_A, 1);
+		t33_aL_w32(par, T33_AWBL_P_LG_CNT_B, 1);
+		t33_aL_w32(par, T33_AWBL_P_WB_R, (u32)((int)(g1 - wr0) / (int)win) + wr0);
+		t33_aL_w32(par, T33_AWBL_P_WB_B, (u32)((int)(g2 - wb0) / (int)win) + wb0);
 		return;
 	}
-	if (p12 + 1 == s2 || s2 == 1) {
-		t33_aL_w32(par, 8, 0);
-		t33_aL_w32(par, 24, t33_aL_r32(par, 16));
-		t33_aL_w32(par, 28, t33_aL_r32(par, 20));
-		t33_aL_w32(par, 12, t33_aL_r32(par, 12) + 1);
+	if (cnt_b + 1 == win || win == 1) {
+		t33_aL_w32(par, T33_AWBL_P_LG_CNT_A, 0);
+		t33_aL_w32(par, T33_AWBL_P_WB_R, t33_aL_r32(par, T33_AWBL_P_LG_GR));
+		t33_aL_w32(par, T33_AWBL_P_WB_B, t33_aL_r32(par, T33_AWBL_P_LG_GB));
+		t33_aL_w32(par, T33_AWBL_P_LG_CNT_B, t33_aL_r32(par, T33_AWBL_P_LG_CNT_B) + 1);
 		return;
 	}
-	t33_aL_w32(par, 8, 1);
-	s2 -= p12;
-	t33_aL_w32(par, 24, (u32)((int)(g1 - v64) / (int)s2) + v64);
-	t33_aL_w32(par, 28, (u32)((int)(g2 - v68) / (int)s2) + v68);
-	t33_aL_w32(par, 12, t33_aL_r32(par, 12) + 1);
+	t33_aL_w32(par, T33_AWBL_P_LG_CNT_A, 1);
+	win -= cnt_b;
+	t33_aL_w32(par, T33_AWBL_P_WB_R, (u32)((int)(g1 - wr0) / (int)win) + wr0);
+	t33_aL_w32(par, T33_AWBL_P_WB_B, (u32)((int)(g2 - wb0) / (int)win) + wb0);
+	t33_aL_w32(par, T33_AWBL_P_LG_CNT_B, t33_aL_r32(par, T33_AWBL_P_LG_CNT_B) + 1);
 }
 
 #endif /* TX_ISP_T33_AWBL_H */
