@@ -140,146 +140,153 @@ static inline u32 t32_gib_gain(const u8 *p)
 	return (v >> 11) ? 0x1fff : t32_gib_round1(0x2000000U / (0x1000 - v));
 }
 
+/*
+ * tisp_gib_write_reg's words that are plain bit fields, in the vendor's write order (struct t32_tp_field,
+ * tx_isp_t32_tp.h): S = a field of the section, V = a field of the working block cp.
+ */
+#define R	T32_TP_R
+#define V	T32_TP_V
+#define S	T32_TP_S
+#define END	T32_TP_END
+
+/* 0x3040 / 0x304c: the two enables */
+static const struct t32_tp_field t32_gib_fields_en[] = {
+	R(0x3040), S(0x202, 1, 0),
+	R(0x304c), S(0x203, 1, 0),
+	END,
+};
+
+/* their copies of the normal black level path */
+static const struct t32_tp_field t32_gib_fields_en_blc[] = {
+	R(0x3188), S(0x202, 1, 0),
+	R(0x319c), S(0x203, 1, 0),
+	END,
+};
+
+/* 0x3064..0x3164: the section words and the slopes of the working block */
+static const struct t32_tp_field t32_gib_fields[] = {
+	R(0x3064), S(0x206, 1, 0),
+	R(0x306c), S(0xa, 10, 16), S(0x8, 10, 0),
+	R(0x3070), S(0xc, 10, 0),
+	R(0x3074), S(0xe, 11, 0),
+	R(0x3078), S(0x12, 11, 16), S(0x10, 11, 0),
+	R(0x307c), S(0x14, 11, 0),
+	R(0x3080), S(0x213, 2, 0),
+	R(0x3084), S(0x215, 1, 0),
+	R(0x3088), S(0x1ff, 5, 0),
+	R(0x308c), S(0x200, 5, 0),
+	R(0x3090), S(0x201, 5, 0),
+	R(0x3094), S(0x216, 1, 0),
+	R(0x3098), S(0x116, 12, 16), S(0x114, 12, 0),
+	R(0x309c), S(0x11a, 12, 16), S(0x118, 12, 0),
+	R(0x30a0), S(0x11c, 12, 0),
+	R(0x30a4), S(0x120, 10, 16), S(0x11e, 10, 0),
+	R(0x30a8), S(0x124, 10, 16), S(0x122, 10, 0),
+	R(0x30ac), S(0x126, 10, 0),
+	R(0x30b0), V(0x5a, 12, 16), V(0x58, 12, 0),
+	R(0x30b4), V(0x5e, 12, 16), V(0x5c, 12, 0),
+	R(0x30b8), S(0x217, 1, 0),
+	R(0x30bc), S(0x12a, 12, 16), S(0x128, 12, 0),
+	R(0x30c0), S(0x12e, 12, 16), S(0x12c, 12, 0),
+	R(0x30c4), S(0x130, 12, 0),
+	R(0x30c8), S(0x134, 10, 16), S(0x132, 10, 0),
+	R(0x30cc), S(0x138, 10, 16), S(0x136, 10, 0),
+	R(0x30d0), S(0x13a, 10, 0),
+	R(0x30d4), V(0x62, 12, 16), V(0x60, 12, 0),
+	R(0x30d8), V(0x66, 12, 16), V(0x64, 12, 0),
+	R(0x30dc), S(0x218, 1, 0),
+	R(0x30e0), S(0x219, 2, 0),
+	R(0x30e4), S(0x13e, 12, 16), S(0x13c, 12, 0),
+	R(0x30e8), S(0x142, 12, 16), S(0x140, 12, 0),
+	R(0x30ec), S(0x144, 12, 0),
+	R(0x30f0), S(0x148, 10, 16), S(0x146, 10, 0),
+	R(0x30f4), S(0x14c, 10, 16), S(0x14a, 10, 0),
+	R(0x30f8), S(0x14e, 10, 0),
+	R(0x30fc), V(0x6a, 12, 16), V(0x68, 12, 0),
+	R(0x3100), V(0x6e, 12, 16), V(0x6c, 12, 0),
+	R(0x3104), S(0x21a, 1, 0),
+	R(0x3108), S(0x21b, 2, 0),
+	R(0x310c), S(0x152, 12, 16), S(0x150, 12, 0),
+	R(0x3110), S(0x156, 12, 16), S(0x154, 12, 0),
+	R(0x3114), S(0x158, 12, 0),
+	R(0x3118), S(0x15c, 10, 16), S(0x15a, 10, 0),
+	R(0x311c), S(0x160, 10, 16), S(0x15e, 10, 0),
+	R(0x3120), S(0x162, 10, 0),
+	R(0x3124), V(0x72, 12, 16), V(0x70, 12, 0),
+	R(0x3128), V(0x76, 12, 16), V(0x74, 12, 0),
+	R(0x312c), S(0x21c, 1, 0),
+	R(0x3130), S(0x21d, 2, 0),
+	R(0x3134), S(0x166, 12, 16), S(0x164, 12, 0),
+	R(0x3138), S(0x16a, 12, 16), S(0x168, 12, 0),
+	R(0x313c), S(0x16c, 12, 0),
+	R(0x3140), S(0x170, 10, 16), S(0x16e, 10, 0),
+	R(0x3144), S(0x174, 10, 16), S(0x172, 10, 0),
+	R(0x3148), S(0x176, 10, 0),
+	R(0x314c), V(0x7a, 12, 16), V(0x78, 12, 0),
+	R(0x3150), V(0x7e, 12, 16), V(0x7c, 12, 0),
+	R(0x3154), S(0x21f, 2, 0),
+	R(0x3158), S(0x178, 10, 0),
+	R(0x315c), S(0x17a, 10, 0),
+	R(0x3160), S(0x17c, 10, 0),
+	R(0x3164), S(0x1fe, 4, 0),
+	END,
+};
+
+#undef R
+#undef V
+#undef S
+#undef END
+
+/* one black level word: the two 12 bit levels the Bayer pattern row pt selects (pt[i], pt[i + 1]) */
+static inline u32 t32_gib_blc_pair(const u8 *cp, const u8 *pt, unsigned int i)
+{
+	return (u32)(t32_tp_le16(cp + pt[i + 1]) & 0xfff) << 16 | (t32_tp_le16(cp + pt[i]) & 0xfff);
+}
+
+#define T32_GIB_CP_GAIN		74	/* u16: the gain word of the largest black level (t32_gib_gain) */
+#define T32_GIB_CP_SHIFT	128	/* byte: register 0x3068 */
+
+/*
+ * tisp_gib_write_reg(ch, mode) (0x40380).  Mode 0 or 1: the black level words (0x3044.., and their copies
+ * 0x318c.. of the normal black level path unless the WDR flag ip10 - gain block byte 16, tisp_gib_wdr_en - is
+ * set) and 0x3068.  Mode 0 or 2: the section words.  Every mode ends with the 0x3010 trigger; mode 1 is the gain
+ * update.
+ */
+static inline void t32_gib_write_reg_mode(const u8 *sec, const u8 *cp, const u8 *pt, u32 mode, int ip10,
+					  struct t32_front_write *w, unsigned int *np)
+{
+	static const u16 blc_reg[4] = { 0x3044, 0x3048, 0x317c, 0x3180 };
+	static const u16 blc_copy[4] = { 0x318c, 0x3190, 0x3194, 0x3198 };
+	unsigned int n = *np, i;
+
+	if (mode < 2) {
+		for (i = 0; i < 4; i++) {
+			T32_FWR(w, n, blc_reg[i], t32_gib_blc_pair(cp, pt, 2 * i));
+			if (i == 1)
+				T32_FWR(w, n, 0x3050, t32_tp_le16(cp + T32_GIB_CP_GAIN) & 0x1fff);
+		}
+		for (i = 0; i < 4 && !ip10; i++) {
+			T32_FWR(w, n, blc_copy[i], t32_gib_blc_pair(cp, pt, 2 * i));
+			if (i == 1)
+				T32_FWR(w, n, 0x3200, t32_tp_le16(cp + T32_GIB_CP_GAIN) & 0x1fff);
+		}
+		T32_FWR(w, n, 0x3068, cp[T32_GIB_CP_SHIFT]);
+	}
+	if (mode == 0 || mode == 2) {
+		t32_tp_put_fields(t32_gib_fields_en, sec, cp, w, &n);
+		if (!ip10)
+			t32_tp_put_fields(t32_gib_fields_en_blc, sec, cp, w, &n);
+		t32_tp_put_fields(t32_gib_fields, sec, cp, w, &n);
+	}
+	T32_FWR(w, n, 0x3010, 3);
+	*np = n;
+}
+
 /* The expressions below keep the operator precedence of the transcribed code. */
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wparentheses"
 #endif
-
-/*
- * tisp_gib_write_reg(ch, mode): the black level words, then the section
- * words.  mode 1 stops after 0x3068 with the 0x3010 trigger (gain update
- * only).  ip10: the WDR flag (gain block byte 16, tisp_gib_wdr_en); when set
- * the normal black level path (0x318c..0x3198, 0x3188, 0x319c) is skipped.
- */
-static inline void t32_gib_write_reg_mode(const u8 *sec, const u8 *cp, const u8 *pt, u32 mode, int ip10,
-					  struct t32_front_write *w, unsigned int *np)
-{
-	unsigned int n = *np;
-
-	T32_FWR(w, n, 0x3044, (T32_GIB_GP(1) & 0xfff) << 0x10 | T32_GIB_GP(0) & 0xfff);
-	T32_FWR(w, n, 0x3048, (T32_GIB_GP(3) & 0xfff) << 0x10 | T32_GIB_GP(2) & 0xfff);
-	T32_FWR(w, n, 0x3050,t32_tp_le16(cp + 0x4a) & 0x1fff);
-	T32_FWR(w, n, 0x317c, (T32_GIB_GP(5) & 0xfff) << 0x10 | T32_GIB_GP(4) & 0xfff);
-	T32_FWR(w, n, 0x3180, (T32_GIB_GP(7) & 0xfff) << 0x10 | T32_GIB_GP(6) & 0xfff);
-	if (!ip10) {
-		T32_FWR(w, n, 0x318c, (T32_GIB_GP(1) & 0xfff) << 0x10 | T32_GIB_GP(0) & 0xfff);
-		T32_FWR(w, n, 0x3190, (T32_GIB_GP(3) & 0xfff) << 0x10 | T32_GIB_GP(2) & 0xfff);
-		T32_FWR(w, n, 0x3200,t32_tp_le16(cp + 0x4a) & 0x1fff);
-		T32_FWR(w, n, 0x3194, (T32_GIB_GP(5) & 0xfff) << 0x10 | T32_GIB_GP(4) & 0xfff);
-		T32_FWR(w, n, 0x3198, (T32_GIB_GP(7) & 0xfff) << 0x10 | T32_GIB_GP(6) & 0xfff);
-	}
-	T32_FWR(w, n, 0x3068, cp[0x80]);
-	if (mode == 1) {
-		T32_FWR(w, n, 0x3010, 3);
-		*np = n;
-		return;
-	}
-	T32_FWR(w, n, 0x3040,sec[0x202] & 1);
-	T32_FWR(w, n, 0x304c,sec[0x203] & 1);
-	if (!ip10) {
-		T32_FWR(w, n, 0x3188,sec[0x202] & 1);
-		T32_FWR(w, n, 0x319c,sec[0x203] & 1);
-	}
-	T32_FWR(w, n, 0x3064,sec[0x206] & 1);
-	T32_FWR(w, n, 0x306c, (t32_tp_le16(sec + 10) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 8) & 0x3ff);
-	T32_FWR(w, n, 0x3070,t32_tp_le16(sec + 0xc) & 0x3ff);
-	T32_FWR(w, n, 0x3074,t32_tp_le16(sec + 0xe) & 0x7ff);
-	T32_FWR(w, n, 0x3078, (t32_tp_le16(sec + 0x12) & 0x7ff) << 0x10 |
-			t32_tp_le16(sec + 0x10) & 0x7ff);
-	T32_FWR(w, n, 0x307c,t32_tp_le16(sec + 0x14) & 0x7ff);
-	T32_FWR(w, n, 0x3080,sec[0x213] & 3);
-	T32_FWR(w, n, 0x3084,sec[0x215] & 1);
-	T32_FWR(w, n, 0x3088,sec[0x1ff] & 0x1f);
-	T32_FWR(w, n, 0x308c,sec[0x200] & 0x1f);
-	T32_FWR(w, n, 0x3090,sec[0x201] & 0x1f);
-	T32_FWR(w, n, 0x3094,sec[0x216] & 1);
-	T32_FWR(w, n, 0x3098, (t32_tp_le16(sec + 0x116) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x114) & 0xfff);
-	T32_FWR(w, n, 0x309c, (t32_tp_le16(sec + 0x11a) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x118) & 0xfff);
-	T32_FWR(w, n, 0x30a0,t32_tp_le16(sec + 0x11c) & 0xfff);
-	T32_FWR(w, n, 0x30a4, (t32_tp_le16(sec + 0x120) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x11e) & 0x3ff);
-	T32_FWR(w, n, 0x30a8, (t32_tp_le16(sec + 0x124) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x122) & 0x3ff);
-	T32_FWR(w, n, 0x30ac,t32_tp_le16(sec + 0x126) & 0x3ff);
-	T32_FWR(w, n, 0x30b0, (t32_tp_le16(cp + 0x5a) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x58) & 0xfff);
-	T32_FWR(w, n, 0x30b4, (t32_tp_le16(cp + 0x5e) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x5c) & 0xfff);
-	T32_FWR(w, n, 0x30b8,sec[0x217] & 1);
-	T32_FWR(w, n, 0x30bc, (t32_tp_le16(sec + 0x12a) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x128) & 0xfff);
-	T32_FWR(w, n, 0x30c0, (t32_tp_le16(sec + 0x12e) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 300) & 0xfff);
-	T32_FWR(w, n, 0x30c4,t32_tp_le16(sec + 0x130) & 0xfff);
-	T32_FWR(w, n, 0x30c8, (t32_tp_le16(sec + 0x134) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x132) & 0x3ff);
-	T32_FWR(w, n, 0x30cc, (t32_tp_le16(sec + 0x138) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x136) & 0x3ff);
-	T32_FWR(w, n, 0x30d0,t32_tp_le16(sec + 0x13a) & 0x3ff);
-	T32_FWR(w, n, 0x30d4, (t32_tp_le16(cp + 0x62) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x60) & 0xfff);
-	T32_FWR(w, n, 0x30d8, (t32_tp_le16(cp + 0x66) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 100) & 0xfff);
-	T32_FWR(w, n, 0x30dc,sec[0x218] & 1);
-	T32_FWR(w, n, 0x30e0,sec[0x219] & 3);
-	T32_FWR(w, n, 0x30e4, (t32_tp_le16(sec + 0x13e) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x13c) & 0xfff);
-	T32_FWR(w, n, 0x30e8, (t32_tp_le16(sec + 0x142) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x140) & 0xfff);
-	T32_FWR(w, n, 0x30ec,t32_tp_le16(sec + 0x144) & 0xfff);
-	T32_FWR(w, n, 0x30f0, (t32_tp_le16(sec + 0x148) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x146) & 0x3ff);
-	T32_FWR(w, n, 0x30f4, (t32_tp_le16(sec + 0x14c) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x14a) & 0x3ff);
-	T32_FWR(w, n, 0x30f8,t32_tp_le16(sec + 0x14e) & 0x3ff);
-	T32_FWR(w, n, 0x30fc, (t32_tp_le16(cp + 0x6a) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x68) & 0xfff);
-	T32_FWR(w, n, 0x3100, (t32_tp_le16(cp + 0x6e) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x6c) & 0xfff);
-	T32_FWR(w, n, 0x3104,sec[0x21a] & 1);
-	T32_FWR(w, n, 0x3108,sec[0x21b] & 3);
-	T32_FWR(w, n, 0x310c, (t32_tp_le16(sec + 0x152) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x150) & 0xfff);
-	T32_FWR(w, n, 0x3110, (t32_tp_le16(sec + 0x156) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x154) & 0xfff);
-	T32_FWR(w, n, 0x3114,t32_tp_le16(sec + 0x158) & 0xfff);
-	T32_FWR(w, n, 0x3118, (t32_tp_le16(sec + 0x15c) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x15a) & 0x3ff);
-	T32_FWR(w, n, 0x311c, (t32_tp_le16(sec + 0x160) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x15e) & 0x3ff);
-	T32_FWR(w, n, 0x3120,t32_tp_le16(sec + 0x162) & 0x3ff);
-	T32_FWR(w, n, 0x3124, (t32_tp_le16(cp + 0x72) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x70) & 0xfff);
-	T32_FWR(w, n, 0x3128, (t32_tp_le16(cp + 0x76) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x74) & 0xfff);
-	T32_FWR(w, n, 0x312c,sec[0x21c] & 1);
-	T32_FWR(w, n, 0x3130,sec[0x21d] & 3);
-	T32_FWR(w, n, 0x3134, (t32_tp_le16(sec + 0x166) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x164) & 0xfff);
-	T32_FWR(w, n, 0x3138, (t32_tp_le16(sec + 0x16a) & 0xfff) << 0x10 |
-			t32_tp_le16(sec + 0x168) & 0xfff);
-	T32_FWR(w, n, 0x313c,t32_tp_le16(sec + 0x16c) & 0xfff);
-	T32_FWR(w, n, 0x3140, (t32_tp_le16(sec + 0x170) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x16e) & 0x3ff);
-	T32_FWR(w, n, 0x3144, (t32_tp_le16(sec + 0x174) & 0x3ff) << 0x10 |
-			t32_tp_le16(sec + 0x172) & 0x3ff);
-	T32_FWR(w, n, 0x3148,t32_tp_le16(sec + 0x176) & 0x3ff);
-	T32_FWR(w, n, 0x314c, (t32_tp_le16(cp + 0x7a) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x78) & 0xfff);
-	T32_FWR(w, n, 0x3150, (t32_tp_le16(cp + 0x7e) & 0xfff) << 0x10 |
-			t32_tp_le16(cp + 0x7c) & 0xfff);
-	T32_FWR(w, n, 0x3154,sec[0x21f] & 3);
-	T32_FWR(w, n, 0x3158,t32_tp_le16(sec + 0x178) & 0x3ff);
-	T32_FWR(w, n, 0x315c,t32_tp_le16(sec + 0x17a) & 0x3ff);
-	T32_FWR(w, n, 0x3160,t32_tp_le16(sec + 0x17c) & 0x3ff);
-	T32_FWR(w, n, 0x3164,sec[0x1fe] & 0xf);
-	T32_FWR(w, n, 0x3010, 3);
-	*np = n;
-}
 
 /* tisp_gib_write_reg(0) with the WDR flag ip10 (init / refresh / wake-up paths) */
 static inline void t32_gib_write_reg(const u8 *sec, const u8 *cp, const u8 *pt, int ip10, struct t32_front_write *w, unsigned int *np)

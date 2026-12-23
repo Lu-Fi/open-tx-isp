@@ -691,6 +691,26 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Rename only (tx_isp_t33_bcsh.h): `t33_bcsh_ct_interp`, `t33_bcsh_hue`, `t33_bcsh_calc_bcs`, `t33_bcsh_calc_tail`, `t33_bcsh_new_para`, `t33_bcsh_init`, `t33_bcsh_switch_state`, `t33_bcsh_ev_update` use named section / state / cp / ap fields instead of hex offsets. Proof: the six oracle wrapper objects that contain them (bcshct, bcshI, bcshlist, bcshO, bcshQ, bcshsw; mipsel -O1) are byte-identical in .text, .rodata/.data and relocations before and after; the 2523 mutation texts of the T33 oracle blocks still match (21 follow the renames).
 - Not device-tested (T33L in a soak); host proof only.
 
+## 2026-12-23: T32 GIB register writer as field tables, MDNS compression setup in real C (openimp #539)
+
+- `t32_gib_write_reg_mode` (`driver/t32/tx_isp_t32_gib.h`, vendor `tisp_gib_write_reg` 0x40380): the 64 section /
+  working-block words are the field table `t32_gib_fields` (`tx_isp_t32_tp.h`), the two enables and their copies of
+  the normal black level path `t32_gib_fields_en` / `_en_blc`,
+  the black level words a loop over the Bayer pattern row (`t32_gib_blc_pair`).  Modes 2 (section words only) and
+  3.. (trigger only) now act as in the vendor function; the driver passes 0 and 1 only, so no behaviour change.
+- Proof: `make -C tests t32_binoracle_gibwr` (new block `t32-gibwr`, the vendor function called directly, modes
+  0..3, WDR flag on / off): 600 states, 0 mismatches, 10/10 branch directions, 9 mutants detected; the old code
+  passed the same oracle for modes 0 and 1 (no lift bug).
+- `t32_mdns_cmp` (`tx_isp_t32_mdns.h`) is now the vendor's two functions: `t32_mdns_cmp_par_calc` (vendor
+  `tisp_mdns_cmp_par_calc` 0x5fe60, the ten words of `struct t32_mdns_cmp_par` = the vendor layout at
+  `mdns_info + 48`) and `t32_mdns_cmp_reg_write` (vendor `tisp_mdns_cmp_reg_write` 0x60020, a 31 row table of
+  immediates and parameter words; 0xdf00 / 0xdf80 carry the mode word shifted left 1, which the caller clears as the
+  vendor's `tisp_mdns_init` does).  No behaviour change.
+- Proof: `make -C tests t32_binoracle_mdnscmp` (new block `t32-mdnscmp`): 1800 states (ratios around the 1200 /
+  1201 limits, large and tiny frames), 0 mismatches, 10/10 branch directions of par_calc, 10 mutants detected; the
+  old lifted code passed the par_calc oracle too (no lift bug).  `tests/t32_oracle/t32_mdns_oracle.conf`: its
+  mutation of the budget line follows the new text.
+
 ## 2026-12-22: T32 BCSH / CCM / SDNS register packers as field tables (openimp #539)
 
 - `t32_bcsh_write` (`driver/t32/tx_isp_t32_bcsh.h`, vendor `tisp_bcsh_write_reg` 0x7be98), `t32_ccm_write`
