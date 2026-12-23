@@ -54,12 +54,7 @@ struct t33_lsc_par {
 	u32 gain;	/* 0x14 */
 };
 
-/* the section bytes the CT step reads */
-#define T33_LSC_SEC_CT_HYST	0x28	/* u16 hysteresis of every CT table */
-#define T33_LSC_SEC_CELL_H	0x58	/* u8 mesh cell height */
-#define T33_LSC_SEC_CELL_W	0x59	/* u8 mesh cell width */
-#define T33_LSC_SEC_SHIFT	0x5b	/* mesh shift */
-#define T33_LSC_SEC_TABLES	0x94	/* number of CT tables */
+/* the section's fields: T33_LSC_SEC_* of tx_isp_t33_lsc.h */
 
 /* tisp_lsc_interp_by_ct(ch, ct, 1) on block blk: m holds the planes / CTs, tab the bin's CT tables */
 static inline void t33_lsc_ct_info(u32 *blk, struct t33_lsc *m, const u8 *tab, u32 ct)
