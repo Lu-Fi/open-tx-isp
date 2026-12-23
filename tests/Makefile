@@ -4684,3 +4684,9 @@ CHECK_TARGETS += t33_expoq_1576_check
 t33_expoq_1576_check:
 	sh ./check_t33_expoq_1576.sh ../driver
 	sh ./check_t33_expoq_1576.sh ../driver --mutate
+
+# openimp #539: T40 hand state specs for the "unclear" rows of the 2026-12-23 proof-gap review vs the vendor ko
+ORACLES += t40_handoracle_1223_oracle
+.PHONY: t40_handoracle_1223_oracle
+t40_handoracle_1223_oracle:
+	sh ./t40_handoracle_1223_oracle.sh
