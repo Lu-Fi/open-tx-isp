@@ -4191,3 +4191,15 @@ t40_core_isr_1724_check:
 CHECK_TARGETS += t40_small_1222_check
 t40_small_1222_check:
 	sh ./check_t40_small_1222.sh --mutate
+
+# openimp #1841: oracle_auto --headers drops undeclared keep-table names under a UTF-8 locale too
+.PHONY: oracle_auto_keepnames_check
+CHECK_TARGETS += oracle_auto_keepnames_check
+oracle_auto_keepnames_check:
+	python3 ./oracle_auto_keepnames_check.py --mutate
+
+# openimp #1844: specgen mutate finds definitions whose name starts the line (shared tx_isp_math.h helpers)
+.PHONY: specgen_defrange_check
+CHECK_TARGETS += specgen_defrange_check
+specgen_defrange_check:
+	python3 ./specgen_defrange_check.py --mutate
