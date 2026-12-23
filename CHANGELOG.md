@@ -53,6 +53,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   oracles of the get_regsize / suspend / resume hooks of 14 blocks vs stock, 0 mismatches); QEMU suspend/resume run see
   openimp #1793.
 
+## 2026-12-23: check_t32_mutstale.sh also checks the t33_binoracle file|from|to confs (openimp #1872)
+
+- The guard only checked HDR + sed confs and skipped every `tests/t33_binoracle/*.conf` (`file|from|to` lines, `mutsplit.py`),
+  so the stale t32-lcetcs lines 4-9 stayed green in make check. It now checks them too: FAIL (6 of 12891 lines) with the old
+  t32-lcetcs.conf, PASS (12891) with the fixed one.
+
 ## 2026-12-23: t32-lcetcs binoracle mutations follow the named fields (openimp #1872)
 
 - The named-field commit of `t32_lcetcs_write_ctrl_reg` (ctrl / clip / thr / gauss pointers) left mutation lines 4-9 of
