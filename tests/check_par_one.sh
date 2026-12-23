@@ -12,14 +12,20 @@ if [ "$kind" = test ]; then
 	fi
 	echo "=== $t" >> "$o"
 	to=; command -v timeout >/dev/null && to="timeout ${TEST_TIMEOUT:-600}"
-	$to ./"$t" >> "$o" 2>&1; rc=$?
-	if [ $rc -eq 0 ]; then echo pass > "$d/$t.res"
+	so=$d/$t.so
+	$to ./"$t" > "$so" 2>&1; rc=$?
+	cat "$so" >> "$o"
+	if [ $rc -eq 0 ]; then
+		echo pass > "$d/$t.res"
+		if sh ./skip_detect.sh "$so"; then echo skip > "$d/$t.skip"; fi
 	else echo "=== $t: FAILED rc=$rc" >> "$o"; echo "fail:$t(rc=$rc)" > "$d/$t.res"; fi
+	rm -f "$so"
 else
 	echo "=== $t" >> "$o"
 	so=$d/$t.so
-	if make --no-print-directory "$t" > "$so" 2>&1; then echo pass > "$d/$t.res"; cat "$so" >> "$o"
+	if make --no-print-directory "$t" > "$so" 2>&1; then
+		echo pass > "$d/$t.res"; cat "$so" >> "$o"
+		if sh ./skip_detect.sh "$so"; then echo skip > "$d/$t.skip"; fi
 	else cat "$so" >> "$o"; echo "=== $t: FAILED" >> "$o"; echo "fail:$t" > "$d/$t.res"; fi
-	if grep -q 'SKIP (' "$so"; then echo skip > "$d/$t.skip"; fi
 	rm -f "$so"
 fi

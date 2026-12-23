@@ -43,6 +43,8 @@ CHECK_TARGETS := t2x_ae_set2_host t23_ae_speed_host t21_ae_speed_host t4x_ae_spe
 # Sources that only run on the camera (not built on the host).
 TARGET_TESTS := $(basename $(wildcard t41_v4l2_*_test.c)) t41_antiflicker_ioctl_test
 TEST_TIMEOUT ?= 600
+# make check / check-par count every skip form (tests/skip_detect.sh) as SKIPPED, never as passed (openimp #1831).
+CHECK_TARGETS += skip_detect_selftest
 
 TESTS += tx_isp_t41_ysp_test
 TESTS += tx_isp_t41_switchbin_test
@@ -768,7 +770,7 @@ CHECK_TESTS = $(sort $(TESTS) $(filter %_test,$^))
 check:
 	@$(MAKE) --no-print-directory -k $(CHECK_TESTS) >/dev/null 2>&1; \
 	to=; command -v timeout >/dev/null && to="timeout $(TEST_TIMEOUT)"; \
-	pass=; fail=; \
+	pass=; fail=; skip=; so=$$(mktemp); \
 	for t in $(CHECK_TESTS); do \
 		if ! $(MAKE) --no-print-directory -q $$t 2>/dev/null; then \
 			echo "=== $$t: BUILD FAILED"; \
@@ -776,16 +778,15 @@ check:
 			fail="$$fail $$t(build)"; continue; \
 		fi; \
 		echo "=== $$t"; \
-		$$to ./$$t; rc=$$?; \
-		if [ $$rc -eq 0 ]; then pass="$$pass $$t"; \
+		$$to ./$$t >$$so 2>&1; rc=$$?; cat $$so; \
+		if [ $$rc -eq 0 ]; then pass="$$pass $$t"; if sh ./skip_detect.sh $$so; then skip="$$skip $$t"; fi; \
 		else echo "=== $$t: FAILED rc=$$rc"; fail="$$fail $$t(rc=$$rc)"; fi; \
 	done; \
-	skip=; so=$$(mktemp); \
 	for c in $(CHECK_TARGETS); do \
 		echo "=== $$c"; \
 		if $(MAKE) --no-print-directory $$c >$$so 2>&1; then pass="$$pass $$c"; cat $$so; \
+			if sh ./skip_detect.sh $$so; then skip="$$skip $$c"; fi; \
 		else cat $$so; echo "=== $$c: FAILED"; fail="$$fail $$c"; fi; \
-		if grep -q 'SKIP (' $$so; then skip="$$skip $$c"; fi; \
 	done; rm -f $$so; \
 	for f in *_test.c; do \
 		b=$${f%.c}; \
@@ -847,6 +848,10 @@ check-par:
 	for p in $$allpass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
 	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
 	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
+
+.PHONY: skip_detect_selftest
+skip_detect_selftest:
+	sh ./skip_detect_selftest.sh
 
 # The Unicorn / vendor-data oracles.  They SKIP (exit 0) in a plain `make check` when the vendor inputs are not
 # configured; here a SKIP is a failure, so a green `check-oracles` means every oracle really ran.

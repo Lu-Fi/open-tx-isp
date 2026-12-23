@@ -59,6 +59,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t33_binoracle/t32-lcetcs.conf` on the old raw-offset text; the merge oracle reported "passed on old, fails on new"
   (oracle itself 0 mismatches, no driver change). The six lines now name the same fields in the new text.
 
+## 2026-12-23: tests: make check counts every skip form as SKIPPED, also for tests (openimp #1831)
+
+- `make check` / `check-par` detected a skip only in CHECK_TARGETS output and only as `SKIP (`; tests in the
+  CHECK_TESTS loop and the forms `SKIP:`, `comparison skipped`, `ORACLE-SKIP ` counted as passed. A failing target
+  that printed skip text was counted twice (failed and skipped).
+- New `tests/skip_detect.sh` holds the one shared pattern `(^|[^A-Za-z0-9_])SKIP( \(|:)|comparison skipped|^ORACLE-SKIP `;
+  `make check`, `check-par` and `check_par_one.sh` use it for tests and targets. Only a passing item can be a skip;
+  a failing item stays failed.
+- Guard `skip_detect_selftest` (CHECK_TARGETS): synthetic tests + targets with every skip form, one pass, one fail,
+  through both `check` and `check-par`. Red on origin/next ("9 passed, 2 failed, 2 skipped"), green after
+  ("2 passed, 2 failed, 8 skipped").
+
 ## 2026-12-23: tests: T41 AE/Defog oracles compare only the objects a run wrote (openimp #1861)
 
 - `oracle_t41_vae_direct_1480.py` (--chain, --defog) and `oracle_t41_ae_c.py` (--chain) failed on a clean next:
