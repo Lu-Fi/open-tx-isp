@@ -4612,3 +4612,10 @@ t32_lcebr_1322_check:
 CHECK_TARGETS += t32_skip_marker_1937_check
 t32_skip_marker_1937_check:
 	sh ./check_t32_skip_marker_1937.sh .
+
+# openimp #1862: T33 dn_vis reads the statistics bank the AWB work invalidated (host run of the driver lines + mutants)
+.PHONY: t33_awbc_bank_1862_check
+CHECK_TARGETS += t33_awbc_bank_1862_check
+t33_awbc_bank_1862_check:
+	sh ./check_t33_awbc_bank_1862.sh ../driver
+	sh ./check_t33_awbc_bank_1862.sh ../driver --mutate

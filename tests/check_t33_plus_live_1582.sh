@@ -10,7 +10,7 @@ if [ "$2" = --mutate ] || [ "$1" = --mutate ]; then
 	[ "$1" = --mutate ] && d=$(dirname "$0")/../driver
 	self=$0; bad=0
 	mut() { t=$(mktemp -d); cp -r "$d" "$t"/driver; sed -i "$2" "$t/driver/$1"; sh "$self" "$t/driver" >/dev/null 2>&1; [ $? -eq 1 ] || { echo "mutation $3 not caught"; bad=1; }; rm -rf "$t"; }
-	mut t33/tx_isp_t33_awbc.c 's/t33_awb_dn_vis(&ai.a, bank + (num & 3) \* AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));/t32_awb_dn_vis(\&ai.a);/' parked
+	mut t33/tx_isp_t33_awbc.c 's/t33_awb_dn_vis(&ai.a, bank + cur \* AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));/t32_awb_dn_vis(\&ai.a);/' parked
 	mut t32/tx_isp_t32_dn_vis.h 's/\t\t\t\tst->g0_w\[z\] = zn.wn;/\t\t\t\tst->g0_w[z] = 0;/' count
 	mut t32/tx_isp_t32_dn_vis.h 's/\t\t\tif (sel == 2) {/\t\t\tif (0) {/' allquads
 	mut t32/tx_isp_t32_dn_vis.h '/if (t33_st_le16(bank) != t33_st_le16(bank + t33_awb_tag_off(rows, cols)))/,+1d' torn
@@ -29,7 +29,7 @@ d=$(cd "$d" && pwd)
 fail=0
 die() { echo "check_t33_plus_live_1582: FAIL: $*"; fail=1; }
 A=$d/t33/tx_isp_t33_awbc.c
-grep -q 't33_awb_dn_vis(&ai.a, bank + (num & 3) \* AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));' $A || die "T33 dn_vis does not read the frame's bank"
+grep -q 't33_awb_dn_vis(&ai.a, bank + cur \* AWBC_STAT_ONE, ACCESS_ONCE(dn_vis));' $A || die "T33 dn_vis does not read the frame's bank"
 grep -q 't32_awb_dn_vis(' $A && die "T33 still calls t32_awb_dn_vis (parked tables, zones 0)"
 grep -B1 't33_awb_dn_vis(&ai.a' $A | grep -q 'if (unlikely(ACCESS_ONCE(dn_vis)))' || die "T33 dn_vis hook not behind the gate"
 grep -q 't33_awbL_sat_wb\[0\] = t33_awbL_sat_wb\[1\] = 0;' $A || die "awb_sat_weight 3 / 4: gains not cleared after the frame"
