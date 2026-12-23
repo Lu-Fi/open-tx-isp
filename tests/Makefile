@@ -4406,3 +4406,9 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #539: T40 hand state specs for the "unclear" rows of the 2026-12-23 proof-gap review vs the vendor ko
+ORACLES += t40_handoracle_1223_oracle
+.PHONY: t40_handoracle_1223_oracle
+t40_handoracle_1223_oracle:
+	sh ./t40_handoracle_1223_oracle.sh
