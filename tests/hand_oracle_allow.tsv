@@ -24,5 +24,3 @@ t40	ispvic_frame_channel_clearbuf	t40_ho1224_check
 t40	tisp_wdr_paixu_part_0	t40_ho1224_check
 t40	csi_core_ops_init	t40_ho1224_check
 t40	tx_vic_enable_irq	t40_ho1224_check
-t40	regtrace_core_irq_oem_enable	t40_ho1224_check
-t40	t40_af_hw_wr	t40_ho1224_check
