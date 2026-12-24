@@ -10,6 +10,8 @@ helpers it calls (MUTATE) must all make a case differ.
        beyond vendor, without scaler and without crop a pix size other than the source scales to pix; the post-scale
        crop (state +28..+34, stock 0x1d46c..0x1d488) is clamped to the scaler output (stock clamps later in
        Tzn_Msca_cfg_load and takes the height from crop_x, 0x6c784) and off when it starts outside it.
+  open regtrace_tx_isp_open (#2119): like stock tx_isp_open (0x10f00..0x10f18: a non-zero open count only counts up)
+       only the first opener builds the shared context; later opens refresh the slot pointers only.
 """
 import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -79,11 +81,33 @@ def h_dims(self, _):
     if hp: self.e.write(hp, struct.pack("<I", fh))
     return (0, self.g(H.UC_MIPS_REG_V1))
 
+OPEN_CNT = "regtrace_tx_isp_open_count"
+def g_open(r):
+    return {"cnt": r.choice([0, 0, 1, 2, 7, 0xffffffff, r.randrange(1 << 31)]), "file": r.random() < 0.9,
+            "pid": r.randrange(1, 1 << 15), "comm": bytes(r.choice(b"abcdefghijklmnop") for _ in range(r.randrange(1, 15)))}
+def x_open(c):
+    n = (c["cnt"] + 1) & H.M
+    line = "tx_isp_t40_recovered: open /dev/tx-isp pid=%d comm=%s\n" % (c["pid"], c["comm"].decode())
+    return (0, n, (("regtrace_prepare_tx_isp_context",) if n == 1 else ("regtrace_sync_tx_isp_slots",)) + (line,), c["file"])
+def run_open(S, f, c):
+    e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
+    e.write(e.symaddr[OPEN_CNT], struct.pack("<I", c["cnt"])); ctx = e.symaddr["regtrace_tx_isp_context"]
+    tk = bytearray(0x400); struct.pack_into("<I", tk, 512, c["pid"]); tk[812:812 + 16] = c["comm"].ljust(16, b"\0")
+    task = S.new(bytes(tk)); ti = S.new(struct.pack("<I", task) + bytes(0x60)); e.gp = ti  # current
+    fl = S.new(bytes(0x100)) if c["file"] else 0
+    r = e.call(f["fn"], 0, fl)
+    if r.stop is not None: return ("stop", r.stop)
+    if S.g(H.UC_MIPS_REG_SP) != H.STACK_TOP - 0x1000: return ("stop", "stack pointer not restored")
+    pd = fl and ctx + 0x0c in struct.unpack("<64I", e.read(fl, 0x100))      # file->private_data = context + 0x0c
+    return (S.g(H.UC_MIPS_REG_V0), H.r32(e.read(e.symaddr[OPEN_CNT], 4)), tuple(x[-1] if x[0] in ("printk", "t40_printk") else x[0] for x in S.log), bool(pd))
+
 FNS = {"fmt": dict(fn="regtrace_t40_msca_state_update_channel", gen=g_fmt, expect=x_fmt,
                    traps=("regtrace_sensor_dimensions", "t40_az_override"),
-                   mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on"))}
+                   mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on")),
+       "open": dict(fn="regtrace_tx_isp_open", gen=g_open, expect=x_open, run=run_open, logprint=1,
+                    traps=("regtrace_prepare_tx_isp_context", "regtrace_sync_tx_isp_slots"))}
 
-MINE = "fmt"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
+MINE = "fmt,open"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
 CNT = "regtrace_t40_msca_state_update_count"
 def run(S, f, c):
     e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
