@@ -2615,6 +2615,13 @@ t31_bcsh_attr_2024_check:
 CHECK_TARGETS += t31_bcsh_attr_2024_check
 .PHONY: t31_bcsh_attr_2024_check
 
+# openimp #2009: T31 VIC probe error path does not free the VIC object ourISPdev->vic_dev points to
+t31_vic_probe_2009_check:
+	sh ./check_t31_vic_probe_2009.sh
+	sh ./check_t31_vic_probe_2009.sh --mutate
+CHECK_TARGETS += t31_vic_probe_2009_check
+.PHONY: t31_vic_probe_2009_check
+
 # openimp #2004: T31 WDR parameter bank offsets equal the 51 copies of the stock tiziano_wdr_params_refresh
 t31_wdr_params_2004_check:
 	sh ./check_t31_wdr_params_2004.sh

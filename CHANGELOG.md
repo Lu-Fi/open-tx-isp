@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 VIC probe error no longer frees the published VIC object (openimp #2009)
+- On a `tx_isp_subdev_init` failure `tx_isp_vic_probe` freed `vic_dev`, but `ourISPdev->vic_dev` (set by
+  `tx_isp_create_vic_device`) kept the pointer: use after free in ISRs / ioctls, then a second free and an iounmap
+  of freed memory in `tx_isp_exit`. The object stays with its owner; `tx_isp_exit` unmaps and frees it once.
+- Proof: `t31_vic_probe_2009_check` (source rules, 3 mutants); 3.10 build. Error path only (IRQ / memory region
+  busy, ioremap or pad allocation failure): not device-tested.
+
 ## 2026-12-24: T31 DVP 8-bit Bayer on the low pins gets VIC input format 0; mbus 0x3015..0x30ff refused (openimp #2011)
 - `vic_dvp_classify` gave mbus 0x3001 / 0x3002 the format bits 0xc0000 on the low 8 pins; the stock (objdump
   0x8b0-0x8b8, 0x938-0x944) writes 0 there and 0x100000 on the high pins. mbus 0x3015..0x30ff returned success with

@@ -2683,7 +2683,10 @@ int tx_isp_vic_probe(struct platform_device *pdev)
         pr_err("Failed to init isp module(%d.%d)\n",
                res ? MAJOR(res->start) : 0,
                res ? MINOR(res->start) : 0);
-        kfree(vic_dev);
+        /* vic_dev belongs to the ISP device (tx_isp_create_vic_device);
+         * ourISPdev->vic_dev still points to it and tx_isp_exit() unmaps
+         * and frees it.  Freeing it here left that pointer dangling (use
+         * after free in ISRs / ioctls, double free at exit; openimp #2009). */
         return -EFAULT;  /* Binary returns -12 (EFAULT) */
     }
 
