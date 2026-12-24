@@ -4616,3 +4616,10 @@ ho1224_t23_check:
 CHECK_TARGETS += t23_clm_lut2reg_1935_check
 t23_clm_lut2reg_1935_check:
 	sh ./check_t23_clm_lut2reg_1935.sh --mutate
+
+# openimp #1820 (hand oracles for the UNGEN rows of the 2026-12-24 re-validation): T41 fs_resume_module,
+# tisp_tmo_deinit against the stock ko in Unicorn (object built without inlining); every source mutation is built and must die
+.PHONY: ho1224_t41_check
+CHECK_TARGETS += ho1224_t41_check
+ho1224_t41_check:
+	sh ./check_ho1224_t41.sh --mutate
