@@ -27952,21 +27952,20 @@ extern int tisp_netlink_init(void);
 extern int tisp_netlink_event_set_cb(void *cb);
 extern int netlink_send_msg(const void *data, size_t len);
 
-/* OEM EXACT: tisp_param_operate_process — netlink callback for param_array_get/set.
- * libimp sends tuning parameters via netlink proto 23.  arg1 layout:
- *   [0] = msg_type: 0=get, 1=set, 2=set_par_cfg, 3=get_par_cfg
- *   [1] = param_id
- *   [2] = size
- *   [3] = data start (for set)
- *   [4] = extra
- * Dispatches to the appropriate param_array_get/set handler by param_id range. */
-static void tisp_param_operate_process_locked(const void *data, size_t len)
+/* tisp_param_operate_process (vendor 0x119fc) - netlink callback (proto 23) of the tuning tool.
+ * Message words: [0] type (0 = array get, 1 = array set), [1] parameter id, [2] size, [3], [4]; the
+ * array data starts at word 6 (+0x18) of the request (set) and of the reply (get).  The handler gets
+ * its own size word: 0 for a get (a refused id answers with the bare header), word [2] for a set.
+ * Returns -1 without a reply for an unknown type or id, else 0.
+ * Types 2 / 3 are still this driver's *_par_cfg commands, not the vendor's control set / get. */
+static int tisp_param_operate_process_locked(const void *data, size_t len)
 {
     int *req = (int *)data;
     int msg_type = req[0];
     int param_id = req[1];
     int *opmsg_p = (int *)tisp_opmsg;
     int reply_len;
+    int size = 0;	/* size word of the handler */
 
     typedef int (*param_fn_t)(int, void *, int *);
     param_fn_t handler = NULL;
@@ -28020,9 +28019,9 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
 
         if (!handler) {
             pr_err("%s,%d: unsupport msg arraty id\n", __func__, __LINE__);
-            return;
+            return -1;	/* get: no reply */
         }
-        handler(param_id, &opmsg_p[5], &req[2]);
+        handler(param_id, &opmsg_p[6], &size);
 
         /* Copy header + reply back to opmsg for netlink response */
         opmsg_p[0] = req[0];
@@ -28030,9 +28029,10 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         opmsg_p[2] = req[2];
         opmsg_p[3] = req[3];
         opmsg_p[4] = req[4];
-        reply_len = req[2] + 0x18;
+        reply_len = (size + 0x18) & 0xffff;
 
     } else if (msg_type == 1) {
+        size = req[2];
         /* SET: dispatch by param_id range to param_array_set */
         if (param_id == 0)
             handler = (param_fn_t)tisp_ae_param_array_set;
@@ -28081,9 +28081,9 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
 
         if (!handler) {
             pr_err("%s,%d: unsupport msg arraty id\n", __func__, __LINE__);
-            return;
+            return -1;	/* set: no reply */
         }
-        handler(param_id, &req[5], &req[2]);
+        handler(param_id, &req[6], &size);
 
         reply_len = 0x18;
         opmsg_p = (int *)tisp_opmsg;
@@ -28118,7 +28118,7 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         case 0x10: tisp_ysp_set_par_cfg(&req[3]); break;
         default:
             pr_err("%s,%d: unsupport set_par_cfg type %d\n", __func__, __LINE__, param_id);
-            return;
+            return 0;
         }
         reply_len = 0x18;
 
@@ -28137,21 +28137,22 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         case 0xc: tisp_mdns_get_par_cfg(&opmsg_p[5], &req[2]); break;
         default:
             pr_err("%s,%d: unsupport get_par_cfg type %d\n", __func__, __LINE__, param_id);
-            return;
+            return 0;
         }
         reply_len = req[2] + 0x18;
 
     } else {
         pr_err("%s,%d: unsupport msg type\n", __func__, __LINE__);
-        return;
+        return -1;	/* type: no reply */
     }
 
-    /* req[2] is caller-controlled when a handler rejects the id. */
+    /* type 3: req[2] is caller-controlled when a handler rejects the id. */
     if (reply_len < 0 || reply_len > TISP_OPMSG_SIZE)
-        return;
+        return 0;
 
     /* Send reply via netlink */
     netlink_send_msg(tisp_opmsg, reply_len);
+    return 0;
 }
 
 /* The handlers read fixed-size parameter blocks behind the header, so
