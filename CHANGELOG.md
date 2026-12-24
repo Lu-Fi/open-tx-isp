@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 AWB: a frame without pixels leaves CT detection through the stock fail exit (openimp #2028, part)
+- `Tiziano_Awb_Ct_Detect` with no zone above the pixel threshold only broke the inner loop and ran on with all
+  zones clamped to the (rg_pos[0], bg_pos[0]) corner; the stock leaves at once with status 1, CT 5000 and unity
+  ratios (0x1a160 `b 0x1b30c`). Visible when the weight mesh is not 0 at that corner, e.g. the flat mesh of AWB
+  algorithm 1 (#2018): ours reported a white point and kept the gain ramp running.
+- Proof: with the next entry (`t31_awb_fpga_oracle` runs algorithm 1 over empty scenes; mutation back to `break`
+  dies). The cluster-mode part of the issue (B5-01) is open.
+
 ## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
 - `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
   good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
