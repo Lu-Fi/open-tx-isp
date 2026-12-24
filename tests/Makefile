@@ -4531,3 +4531,7 @@ t20_event_sem_free_1951_check:
 CHECK_TARGETS += t20_hardening2_1959_check
 t20_hardening2_1959_check:
 	sh ./check_t20_hardening2_1959.sh --mutate
+.PHONY: t20_mmap_pool_1960_check
+CHECK_TARGETS += t20_mmap_pool_1960_check
+t20_mmap_pool_1960_check:
+	sh ./check_t20_mmap_pool_1960.sh --mutate
