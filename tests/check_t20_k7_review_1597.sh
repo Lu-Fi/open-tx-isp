@@ -64,7 +64,8 @@ check() {
 		{ echo "FAIL 1599: LISTEN_BUF wake-up outside TX_ISP_T20_K7"; f=1; }
 	# #1602 the core pointer follows every core probe on 7.x (glue rebind re-probes the core)
 	SD=$D/sdk/source/apical-isp/sensor_drv.c
-	body $SD apical_sensor_early_init | awk '/^#ifdef TX_ISP_T20_K7/{k=1} /^#else/{k=0} k && /^\tispcore = core;/{ok=1} END{exit !ok}' ||
+	# (#1951: the assignment is unconditional for both kernels now = outside every #if; the 7.x-only form still passes)
+	body $SD apical_sensor_early_init | awk '/^#ifdef TX_ISP_T20_K7/{k=1} /^#if/{d++} /^#else/{k=0} /^#endif/{d--; k=0} (k || d == 0) && /^\tispcore = core;/{ok=1} END{exit !ok}' ||
 		{ echo "FAIL 1602: 7.x keeps the first (maybe freed) core in ispcore"; f=1; }
 	# #1599 7.x-only units build with warnings
 	grep -q '^CFLAGS_REMOVE_tx_isp_t20_v4l2.o += -w$' $KB && grep -q '^CFLAGS_REMOVE_sdk/platform.o += -w$' $KB ||
