@@ -34,7 +34,15 @@ tree() {
 }
 ext() { python3 "$H/extract.py" "$1/driver/t31/${EXTRACT%% *}" "$1/driver/t31/t31_extract.h" ${EXTRACT#* }; }
 build() { "$H/../t33_binoracle/build_emu.sh" "$CC" "$H/$SRC" "$2" "$1/driver/t31"; }
-tree "$W/old" "$SELF_BASE" && ext "$W/old" && build "$W/old" "$W/old.o" || { echo "t31_selforacle $B: FAIL build old ($SELF_BASE)"; exit 1; }
+tree "$W/old" "$SELF_BASE" || { echo "t31_selforacle $B: FAIL tree old ($SELF_BASE)"; exit 1; }
+# BASE_PATCH (openimp #1928): a change of the tested function made on purpose after SELF_BASE and proven against the
+# VENDOR module by the make target BASE_PATCH_PROOF is applied to the old tree, so the block keeps proving the rest of
+# the function unchanged.  The patch must apply exactly (no fuzz) and the proof target must exist in tests/Makefile.
+if [ -n "${BASE_PATCH:-}" ]; then
+	[ -n "${BASE_PATCH_PROOF:-}" ] && grep -q "^$BASE_PATCH_PROOF:" "$H/../Makefile" || { echo "t31_selforacle $B: FAIL BASE_PATCH needs BASE_PATCH_PROOF = a vendor-oracle make target"; exit 1; }
+	patch -s -p1 --fuzz=0 -d "$W/old" < "$H/$BASE_PATCH" || { echo "t31_selforacle $B: FAIL $BASE_PATCH does not apply to $SELF_BASE"; exit 1; }
+fi
+ext "$W/old" && build "$W/old" "$W/old.o" || { echo "t31_selforacle $B: FAIL build old ($SELF_BASE)"; exit 1; }
 tree "$W/new" && ext "$W/new" && build "$W/new" "$W/new.o" || { echo "t31_selforacle $B: FAIL build new"; exit 1; }
 # BUILD_ONLY=1 (openimp #1573, target t31_oracle_build_check): stop after both builds (catches wrappers rotted by driver edits)
 [ -z "${BUILD_ONLY:-}" ] || { echo "t31_selforacle $B: build check OK"; exit 0; }
@@ -55,7 +63,12 @@ f, a, b = sys.argv[1].split('|', 2); p = sys.argv[2] + '/' + f; t = open(p).read
 if a not in t: sys.exit(1)
 open(p, 'w').write(t.replace(a, b, 1))
 PY
-	ext "$W/m" && build "$W/m" "$W/m.o" 2>/dev/null || { echo "t31_selforacle $B: mutation $i does not build: $m"; exit 1; }
+	ext "$W/m" || { echo "t31_selforacle $B: mutation $i: extract failed: $m"; exit 1; }
+	# openimp #1864: a mutation whose text matched outside the extracted functions tests nothing of this block
+	if cmp -s "$W/m/driver/t31/t31_extract.h" "$W/new/driver/t31/t31_extract.h"; then
+		echo "t31_selforacle $B: FAIL mutation $i does not change the extracted code (text matched elsewhere): $m"; exit 1
+	fi
+	build "$W/m" "$W/m.o" 2>/dev/null || { echo "t31_selforacle $B: mutation $i does not build: $m"; exit 1; }
 	if $PY "$W/old.o" "$W/m.o" "$W/spec" --n "${MUT_N:-400}" > /dev/null; then echo "t31_selforacle $B: mutation $i NOT detected: $m"; NF=$((NF + 1)); else NM=$((NM + 1)); fi
 done < "$W/muts"
 echo "t31_selforacle $B: mutations $NM detected, $NF not detected"
