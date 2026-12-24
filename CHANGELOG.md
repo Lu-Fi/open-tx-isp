@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 tuning ioctl needs tuning state 3 like stock (openimp #2149)
+
+- `isp_core_tunning_unlocked_ioctl` never tested the tuning state: an `/dev/isp-m0` fd kept open across a core
+  slake (state 1, ISP clocks off) or a re-activation (state 2) kept running the tisp_* setters. Stock tx-isp-t41.ko
+  0xc7c4..0xc7dc loads file->private_data +0x100 -> core +0x230 -> tuning +0x94 and returns -1 unless it is 3 (the
+  node was opened in core state 2); ours does the same now, before every route (also WaitFrameDone and the own raw
+  routes). `tx_isp_core_ioctl_mask` (stock debug mask, default 0) is still not honoured.
+  Proof: `t41_tuning_gate_2149_check` (source guard, 3 source mutants; `oracle_t41_tuning_gate_2149.py` 600 cases
+  vs stock, gate closed: -1 without calls or writes, gate open: both go on; 0 mismatches, every gate instruction;
+  old code: every closed case differs; rebuilt source mutants die). Host only; device proof owed (streamer start,
+  tuning controls work, close / reopen of /dev/tx-isp with isp-m0 kept open).
+
 ## 2026-12-24: T41 VIN core ops ioctl gets its own handler like stock (openimp #2144)
 
 - `vin_subdev_core_ops` +0x20 pointed at the VIC handler `vic_core_ops_ioctl` (the lift merged two static
