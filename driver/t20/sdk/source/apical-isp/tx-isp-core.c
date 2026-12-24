@@ -2010,7 +2010,7 @@ static void isp_dma_writer_wait_idle(unsigned int reg)
 		printk_ratelimited(KERN_WARNING "tx-isp: DMA writer 0x%x still busy after %u ms at stream-off, cancelling\n", reg, el);
 }
 
-static int isp_core_frame_channel_streamoff(struct tx_isp_core_device *core, int value)
+static int isp_core_frame_channel_streamoff_locked(struct tx_isp_core_device *core, int value)
 {
 	frame_chan_vdev_t *vdev = (frame_chan_vdev_t *)value;
 	struct apical_isp_contrl *contrl = &core->contrl;
@@ -2085,6 +2085,24 @@ static int isp_core_frame_channel_streamoff(struct tx_isp_core_device *core, int
 	output->fmt.pix.bytesperline = output->fmt.pix.width * cfmt->depth / 8;
 	output->fmt.pix.sizeimage = output->fmt.pix.bytesperline * output->fmt.pix.height;
 
+	return ret;
+}
+
+/*
+ * openimp #1949: the state test and the state change above are two locked
+ * sections with a sleeping DMA wait between them.  The frame channel
+ * STREAMOFF and the core stream-off (isp_core_video_s_stream(0)) share no
+ * lock, so both could pass the test and stop the same channel:
+ * core->chan_state went down twice.  The second stopper waits here and then
+ * finds the channel stopped.
+ */
+static int isp_core_frame_channel_streamoff(struct tx_isp_core_device *core, int value)
+{
+	int ret;
+
+	mutex_lock(&core->stop_lock);
+	ret = isp_core_frame_channel_streamoff_locked(core, value);
+	mutex_unlock(&core->stop_lock);
 	return ret;
 }
 
@@ -3574,6 +3592,7 @@ int register_tx_isp_core_device(struct platform_device *pdev, struct v4l2_device
 	core_dev->res = res;
 	spin_lock_init(&core_dev->slock);
 	mutex_init(&core_dev->mlock);
+	mutex_init(&core_dev->stop_lock);
 	INIT_WORK(&core_dev->daynight_work, t20_daynight_work_timed);
 	core_dev->refcnt = 0;
 	core_dev->pdata = pdata;
@@ -3692,6 +3711,22 @@ exit:
 void release_tx_isp_core_device(struct v4l2_subdev *sd)
 {
 	struct tx_isp_core_device *core = v4l2_get_subdevdata(sd);
+
+	/*
+	 * #1951: only init(0) stops the firmware thread, and init(0) refuses
+	 * while the core is in RUN (a core stream-off that failed keeps RUN, the
+	 * close only logs that).  The module could then be removed with the
+	 * thread alive: it ran on the freed core and on unloaded text.  Stop it
+	 * here whatever the state is.
+	 */
+	if (atomic_read(&core->state) != TX_ISP_STATE_STOP) {
+		core->isp_daynight_switch = 0;
+		cancel_work_sync(&core->daynight_work);
+		if (!IS_ERR_OR_NULL(core->process_thread))
+			kthread_stop(core->process_thread);
+		isp_clear_irq_source();
+		atomic_set(&core->state, TX_ISP_STATE_STOP);
+	}
 
 	/* proc readers dereference core and its registers: remove them first. */
 	if (core->proc) {
