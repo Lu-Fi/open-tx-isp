@@ -15,7 +15,7 @@ Functions that deviate from stock carry their issue number, are left out of the 
 (the proof for the fix); --list shows both groups.  --loose (triage, exit code 3) leaves printed lines and lock names
 out, --show K prints both callee logs of case K.
 """
-import argparse, bisect, os, random, re, struct, sys
+import argparse, bisect, os, random, re, resource, signal, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu, BASE, STACK_TOP, STACK_SZ, HEAP
 from mutate_insn import sites
@@ -374,29 +374,63 @@ FNS = {
 }
 
 
-def mutants(O, fn, k, rnd, differs, equiv):
+MUT_TIMEOUT = float(os.environ.get("MUT_TIMEOUT", "60"))   # wall-clock seconds per mutant (env-tunable)
+
+
+def run_mutant(e, ad, new, differs, tmo):
+    """One mutant in a forked child: 1 = differs (killed), 0 = alive, 2 = emulator crash, None = hung (the child did not
+    finish within TMO wall-clock seconds: SIGKILL of that child only, reaped here).  RLIMIT_CPU in the child is a
+    second belt."""
+    pid = os.fork()
+    if pid == 0:
+        try:
+            lim = int(tmo) + 5; resource.setrlimit(resource.RLIMIT_CPU, (lim, lim + 5))
+            e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); r = 1 if differs() else 0
+        except BaseException:
+            r = 2
+        os._exit(r)
+    end = time.monotonic() + tmo
+    while True:
+        p, st = os.waitpid(pid, os.WNOHANG)
+        if p == pid:
+            if os.WIFEXITED(st): return os.WEXITSTATUS(st) if os.WEXITSTATUS(st) in (0, 1) else 2
+            return None if os.WIFSIGNALED(st) and os.WTERMSIG(st) in (signal.SIGXCPU, signal.SIGKILL) else 2
+        if time.monotonic() > end:
+            os.kill(pid, signal.SIGKILL); os.waitpid(pid, 0); return None
+        time.sleep(0.05)
+
+
+def mutants(O, fn, k, rnd, differs, equiv, tmo=None):
     """K single-instruction mutants of OUR function (immediate + 1, beq <-> bne), each in a forked child.  Left out:
     instructions that carry a relocation (they form addresses of callees and data, not logic; a callee address + 1 is
-    the same call in the emulator) and the offsets in EQUIV (our own diagnostics and guards, named in FNS)."""
+    the same call in the emulator) and the offsets in EQUIV (our own diagnostics and guards, named in FNS).  A mutant
+    that does not finish within MUT_TIMEOUT seconds is "hung": it no longer ends like the finite stock run, so it counts
+    as killed, but it is listed (a target with more than 25 % hung mutants fails: a timeout farm would hide weak specs)."""
     e = O.e; sym = [x for x in e.elf.get_section_by_name(".symtab").iter_symbols() if x.name == fn][0]; a0 = e.symaddr[fn]
     rel = set()
     for sec in e.elf.iter_sections():
         if isinstance(sec, RelocationSection) and sec["sh_info"] == sym["st_shndx"]:
             rel |= {r["r_offset"] - sym["st_value"] for r in sec.iter_relocations()}
     ms = [(ad, new) for ad, new in sites(e, fn) if ad - a0 not in rel and ad - a0 not in equiv]
-    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []
+    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []
     for ad, new in ms:
-        pid = os.fork()
-        if pid == 0:
-            try:
-                e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); r = 1 if differs() else 0
-            except BaseException:
-                r = 2
-            os._exit(r)
-        st = os.waitpid(pid, 0)[1]
-        if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 1: killed += 1
-        else: alive.append("+%x%s" % (ad - a0, "" if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 0 else "(emulator crash)"))
-    return killed, len(ms), alive
+        r = run_mutant(e, ad, new, differs, MUT_TIMEOUT if tmo is None else tmo)
+        if r is None: killed += 1; hung.append("+%x" % (ad - a0))
+        elif r == 1: killed += 1
+        else: alive.append("+%x%s" % (ad - a0, "" if r == 0 else "(emulator crash)"))
+    return killed, len(ms), alive, hung
+
+
+def selftest_hang(O, fn, tmo=2.0):
+    """A branch-to-self ('b .') at the entry of FN with no instruction cap must be reported hung within TMO, not block."""
+    e = O.e; a0 = e.symaddr[fn]
+    def differs():
+        e.write(a0 + 4, bytes(4)); e.uc.ctl_remove_cache(a0, a0 + 8)          # nop in the delay slot: a pure spin
+        e.max_insns = 1 << 62; e.call(fn, 0, 0, 0, 0); return False
+    t0 = time.monotonic(); r = run_mutant(e, a0, 0x1000ffff, differs, tmo); dt = time.monotonic() - t0
+    ok = r is None and dt < tmo + 10
+    print("oracle_t40_ho1224 selftest: 'b .' mutant in %s %s after %.1f s" % (fn, "reported hung" if ok else "NOT hung (r=%s)" % r, dt))
+    return ok
 
 
 def main():
@@ -404,7 +438,11 @@ def main():
     ap.add_argument("--n", type=int, default=400); ap.add_argument("--seed", type=int, default=1224); ap.add_argument("--only", default="")
     ap.add_argument("--mutants", type=int, default=0); ap.add_argument("--list", action="store_true")
     ap.add_argument("--loose", action="store_true"); ap.add_argument("--show", type=int, default=-1)
+    ap.add_argument("--selftest-hang", action="store_true", help="a 'b .' mutant must be reported hung, then exit")
     a = ap.parse_args(); rc = 3 if a.loose else 0
+    if a.selftest_hang:
+        f = FNS["afw"]; O = Side(a.ours, f.get("traps", ()) + f.get("traps_o", ()), True)
+        sys.exit(0 if selftest_hang(O, next(n for n in f["names"] if n in O.e.symaddr)) else 1)
     global LOOSE; LOOSE = a.loose
     if a.list:
         for k, f in FNS.items(): print("%-8s %-32s %s" % (k, f["names"][-1], "DEVIATES, openimp #%s (not in the default set)" % f["issue"] if "issue" in f else "default set"))
@@ -447,9 +485,10 @@ def main():
             if not all(same(V, O, rv, O.run(g, c)) for g, c, rv in runs): sys.exit("oracle_t40_ho1224 %s: the unmodified function differs in a mutant case" % key)
             def differs():
                 return any(not same(V, O, rv, O.run(g, c)) for g, c, rv in runs)
-            killed, nm, alive = mutants(O, on, a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
-            print("oracle_t40_ho1224 %s: mutants %d of %d killed; alive: %s" % (key + "/" + vn, killed, nm, " ".join(alive) or "-"))
-            if killed == 0 or alive: rc |= 2
+            killed, nm, alive, hung = mutants(O, on, a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
+            print("oracle_t40_ho1224 %s: mutants %d of %d killed (hung %d%s); alive: %s" % (key + "/" + vn, killed, nm, len(hung),
+                  (": " + " ".join(hung)) if hung else "", " ".join(alive) or "-"))
+            if killed == 0 or alive or len(hung) * 4 > nm: rc |= 2
     sys.exit(rc)
 
 
