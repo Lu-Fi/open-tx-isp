@@ -7,7 +7,8 @@ For each function of the unit's file with status readable (or --all): specgen ge
 (t33_binoracle.py --cov --harvest) -> if equal, K automatic mutants (specgen mutate; all functions mutated in one
 compile per mutant round, callees are CALLS-trapped so they do not disturb each other) must die.
 Result TSV (DIR/<unit>.result.tsv): function, verdict, cases, branches, both-ways, insns, mutants dead/run, note.
-Verdicts: PROVEN (equal, >= 1 mutant dead, compare non-empty), WEAK (equal, no mutant dead), DEVIATION (mismatch),
+Verdicts: PROVEN (equal, >= 1 mutant dead, every survivor listed in mutant_equivalent.tsv (#1943), compare non-empty),
+WEAK (equal, no mutant dead or an unlisted survivor), DEVIATION (mismatch),
 UNGEN (spec not generable: reason in note).  The unit .o comes from check-soc.sh (Kbuild flags of a real build).
 An ours-only helper (UNGEN NOVENDOR) that runs inside the spec of a vendor-equal caller (specgen '# RUN-OURS') is PROVEN
 'via callers' when one of its own mutants (helpers-only rounds, callers unmutated) makes a caller differ (openimp #1291).
@@ -168,6 +169,44 @@ def select_rows(rows, machine, all_, only):
     """inventory rows to run: never 'machine' (lifted) ones unless --machine; readable (or all with --all); --only limits"""
     return [r for r in rows if (machine or r['status'] != 'machine') and (all_ or r['status'] == 'readable' or r['function'] in only)
             and (not only or r['function'] in only)]
+
+
+EQUIV_TSV = os.path.join(HERE, 'mutant_equivalent.tsv')
+_equiv = {}
+
+
+def load_equiv(path=None):
+    """mutant_equivalent.tsv: soc (or '*') TAB function TAB mutant ('old -> new', no line number) TAB reason.
+    A row without a reason does not count (openimp #1943)"""
+    e = {}
+    try:
+        for ln in open(path or EQUIV_TSV, errors='replace'):
+            c = ln.rstrip('\n').split('\t')
+            if not ln.startswith('#') and len(c) >= 4 and c[3].strip():
+                e[(c[0], c[1], c[2].strip())] = c[3].strip()
+    except OSError:
+        pass
+    return e
+
+
+def equiv_reason(soc, fn, desc, table=None):
+    """openimp #1943 (user 2026-12-24 ~18:40, strict two-class rule): the reason a surviving mutant DESC ('LINE: old -> new'
+    from specgen mutate) of FN is equivalent, else None"""
+    global _equiv
+    if table is None:
+        _equiv = _equiv or load_equiv(); table = _equiv
+    m = re.sub(r'^\d+: ', '', desc).strip()
+    return table.get((soc, fn, m)) or table.get(('*', fn, m))
+
+
+def survivor_tag(soc, fn, desc):
+    """note word of a surviving mutant: 'equiv:' when listed as equivalent (no effect on the class), else 'alive:'"""
+    return 'equiv:' if equiv_reason(soc, fn, desc) else 'alive:'
+
+
+def strict_alive(note):
+    """openimp #1943: number of surviving mutants of a row note that are not listed as equivalent"""
+    return len(re.findall(r'(?:^| )alive:\d+:', str(note)))
 
 
 def weak_lifted(r):
@@ -449,7 +488,7 @@ def main():
                 for fn, dead, desc in ex.map(runm, done):
                     r = res[fn]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + dead, n + 1)
                     if not dead:
-                        r[7] = (r[7] + ' alive:' + desc).strip()
+                        r[7] = (r[7] + ' ' + survivor_tag(a.soc, fn, desc) + desc).strip()
         # helpers-only rounds: an ours-only helper (UNGEN NOVENDOR, the vendor inlined it) or a function of the unit that
         # runs inside another spec is mutated alone (with other helpers, never with its callers); a kill counts only from a
         # spec that runs no OTHER helper mutated in that round (its own spec, or a caller's).  An ours-only helper killed
@@ -461,7 +500,7 @@ def main():
         via = {h: sorted(cs)[:4] + sorted(c for c in cs if fwd.get(c) == h and c not in sorted(cs)[:4])   # + every forwarder (#1844)
            for h, cs in callers.items() if h in res and h in byname and
                (res[h][1] == 'EQUAL' or (res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR')))}
-        vstat = {h: [0, 0, []] for h in via if res[h][1] != 'EQUAL'}
+        vstat = {h: [0, 0, []] for h in via if res[h][1] != 'EQUAL'}; valive = {}   # valive: survivors not EQUIVALENT (#1943)
         for k in range(a.mut if via else 0):
             mo, done = mutant_obj(k, list(via), 'v'); kround = k
             if mo is None:
@@ -488,14 +527,18 @@ def main():
                         if killer:
                             vstat[h][0] += 1; vstat[h][2].append(killer)
                         else:
-                            res[h][7] = (res[h][7] + ' alive:' + desc).strip()
+                            t = survivor_tag(a.soc, h, desc); res[h][7] = (res[h][7] + ' ' + t + desc).strip()
+                            if t == 'alive:':
+                                valive[h] = valive.get(h, 0) + 1
                     else:                  # a vendor-equal function: its mutant score as in the main rounds
                         r = res[h]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + bool(killer), n + 1)
                         if not killer:
-                            r[7] = (r[7] + ' alive:' + desc).strip()
+                            r[7] = (r[7] + ' ' + survivor_tag(a.soc, h, desc) + desc).strip()
         for h, (d, n, killers) in vstat.items():
-            if d:
+            if d and not valive.get(h):
                 res[h] = [h, 'PROVEN', 0, 0, 0, 0, '%d/%d' % (d, n), 'via callers %s (ours-only helper, no vendor function)' % ','.join(sorted(set(killers)))]
+            elif d:                # #1943 strict: a surviving mutant that is not listed as equivalent -> WEAK
+                res[h] = [h, 'WEAK', 0, 0, 0, 0, '%d/%d' % (d, n), 'via callers %s (ours-only helper) strict: %d alive mutant(s) not EQUIVALENT (openimp #1943): not booked' % (','.join(sorted(set(killers))), valive[h])]
             elif n:
                 res[h][7] = (res[h][7] + ' (via callers %s: %d mutants, none dead)' % (','.join(via[h]), n)).strip()
         # guard (openimp #1294): a function whose lifted body keeps vendor instructions only as '/* asm: */' comments is not
@@ -516,6 +559,10 @@ def main():
             if r[1] == 'EQUAL':
                 if not book_forwarder(r, fkill):      # #1844: a pure forwarder only through its callee's mutant
                     d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
+                    # #1943 (user 2026-12-24, strict two-class rule): PROVEN only if every mutant died or each survivor
+                    # is listed in mutant_equivalent.tsv; a pass that needs a tolerance is WEAK
+                    if r[1] == 'PROVEN' and strict_alive(r[7]):
+                        r[1] = 'WEAK'; r[7] += ' strict: %d alive mutant(s) not EQUIVALENT (openimp #1943): not booked' % strict_alive(r[7])
                 # every case faulted on both sides at the same place (--faultequal): only the code before the fault was
                 # compared, the rest of the function never ran: not a proof (openimp #1291, 15 of 28 T41 lifted 'PROVEN')
                 fm = re.search(r'faults=(\d+)', r[7])

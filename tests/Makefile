@@ -4479,3 +4479,7 @@ t23_awb_zone_1637_check:
 CHECK_TARGETS += t23_dmsc_init_1820_check
 t23_dmsc_init_1820_check:
 	sh ./check_t23_dmsc_init_1820.sh --mutate
+.PHONY: mutant_strict_1943_check
+CHECK_TARGETS += mutant_strict_1943_check
+mutant_strict_1943_check:
+	python3 ./mutant_strict_1943_check.py --mutate

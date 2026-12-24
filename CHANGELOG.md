@@ -34,6 +34,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `t33_msca_scaler_level_set_nl`; 77/77 killed.
 - `tests/hand_oracle_allow.tsv`: one row per function (20 T32/T33 rows).
 
+## 2026-12-24: tools: strict two-class mutant rule for oracle proofs (openimp #1943)
+- `tools/ko_emu/oracle_auto.py`: a vendor-equal function is PROVEN only if every mutant died or each survivor is
+  listed with a reason in the new `tools/ko_emu/mutant_equivalent.tsv` (soc or `*`, function, `old -> new`, reason).
+  A pass that needed the old tolerance (one dead mutant was enough) is WEAK ("strict: N alive mutant(s) not
+  EQUIVALENT"). The same applies to ours-only helpers proven "via callers". Listed survivors are noted `equiv:`.
+- `tools/ko_emu/mutate_insn.py`: `report()` keeps its pass/fail result but prints `mutant class <fn>: PROVEN|WEAK`; a
+  pass inside the 20 % tolerance is WEAK.
+- The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
+- Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
