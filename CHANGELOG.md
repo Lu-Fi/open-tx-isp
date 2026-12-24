@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 clock parent defaults documented (openimp #2095)
+- `driver/t23/tx_isp_t23_clk.h` claimed the vendor dereferences a NULL `clk_name`; stock defaults `clk_name` and
+  `clka_name` to "mpll" (tx-isp-t23.ko 8237acb1 .data 0x10 / 0x14) and reparents cgu_isp / cgu_vpu at every
+  activation. Ours keeps NULL (boot parent, the images pass the names); the comment is corrected and the deviation
+  has a BEYOND_VENDOR row. Switching the parameterless default to "mpll" needs a device check first (T41 #1546).
+
 ## 2026-12-24: T23 IVDC ring guard after a ring free (openimp #2093)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_ivdc_free_ring` (direct mode) freed the channel 0 line ring but kept
   `regtrace_t23_ivdc_ring_n` / `regtrace_t23_ivdc_ring_paddr`; IVDC reg 0x34 still holds the freed address, so the
