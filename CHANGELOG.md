@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 custom-AE set after the AE de-init returns -EINVAL (openimp #2159, beyond vendor)
+
+- A library registered with the custom-AE ioctl kept `t41_ae_algo_info` and `vae_ta_custom_en[0]` after
+  `tisp_ae_deinit` freed `ae_info[0]`; a late result (ioctl 0xc004541c) ran `tisp_ae_algo_handle` on NULL (stock
+  equal: it loads ae_info[ch] +4 unchecked). `t41_ae_algo_hw_set` now checks ae_info[ch] and its state block like
+  `_hw_register` / `_hw_fill` and answers -EINVAL (BEYOND_VENDOR row). The channel was already bounded in
+  `t41_ae_algo_set`; the stale custom_en after a re-init stays vendor-equal.
+  Proof: `t41_ae_algo_set_2159_check` (source guard, 3 source mutants; `model_t41_ae_algo_set_2159.py` 600 cases,
+  0 mismatches; old code 13 of 200 cases call the handler with a NULL ae_info; 3 rebuilt mutants die). Host only.
+
 ## 2026-12-24: T41 tuning ioctl needs tuning state 3 like stock (openimp #2149)
 
 - `isp_core_tunning_unlocked_ioctl` never tested the tuning state: an `/dev/isp-m0` fd kept open across a core
