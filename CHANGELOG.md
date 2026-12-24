@@ -473,6 +473,13 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   `tests/t21_fcopen_1927_host.sh --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan
   in the issue).
 
+## 2026-12-24: T31 ADR main parameter words come from the tuning bin (openimp #2022)
+- `tiziano_adr_params_refresh` always loaded `param_adr_para_array` (8 words: registers 0x4004..0x4450) from the
+  built-in copy; the stock copies it from the active bank (tparams + 0x221ec = bank + 0x1102c, 32 bytes) like the
+  other 42 ADR arrays. Without a bin the built-in copy stays.
+- Proof: `t31_adr_bank_2022_check` (all 43 stock bank copies of the function, read from the ko, are present in
+  ours; 4 mutants). Not device-tested: bins whose 8 words differ from the built-in copy change the ADR setup.
+
 ## 2026-12-24: T31 GB black-level lists of a tuning bank reach the right channel (openimp #2029)
 - `tisp_gb_params_refresh` stored the bank lists R, Gr, Gb, B, IR at `tisp_gb_blc_offset[0, 9, 18, 27, 36]`, but the
   interpolation / register table and the parameter ids 0x3f8..0x3fc use the stock memory order IR, B, Gb, Gr, R
