@@ -192,6 +192,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   branch (`d->nrect`, both CLM section name sets), mutation lines are taken from the side that still applies (`check_t32_mutstale.sh` PASS).
   No behaviour change.
 
+## 2026-12-24: T23 AE delay-line depth bounded, AE debug page buffer static (openimp #1704, beyond vendor)
+
+- `LA_tisp_ae0_process_impl` (driver/t23/tx_isp_t23_ae_oem.inc): the delay-line depth `_exp_parameter[10]` from the tuning bin is bounded to 0..8 (`t23_ae_delay_depth`) before it is stored in `EffectFrame`. The stock tx-isp-t23.ko uses it unchecked (loops at 0x4ab88, 0x4ac84, 0x4ad78): above 8 it writes behind ev0 / ad0 / ag0 / dg0_cache, negative it reads before them. Depth 0..8 behaves as before (`tests/t23_la_fn_check.sh`, 400 frozen vendor states).
+- `t23_aelift_kmalloc` (tx_isp_t23_ae_oem_glue.inc) hands out one static 0x3580-byte buffer instead of a `kzalloc`: the stock `tiziano_ae_init` only logs a failed allocation and then clears NULL.
+- Guard: `tests/t23_la_fn_check.sh --depth` (in `t23_la_fn_check`): 600 states with depth 9, 10, 100, INT32_MAX, INT32_MIN, -1 give the result of depth 8 / 0; 4 mutants die; the allocator must stay static. Row in docs/BEYOND_VENDOR.md (moved out of "kept vendor-equal"). No device proof needed (only a broken tuning bin reaches it).
+
 ## 2026-12-23: T23 de-lift chain (openimp #539)
 
 - `tx_isp_vic_start` (driver/t23/tx_isp_t23_core.c): the 340 lifted lines behind its unconditional `return regtrace_t23_vic_start_repaired(...)` are removed. They never ran; the object is the same in the default, all-options and trace builds (layout-pinned compare, 1658 functions SAME, 0 other). No behaviour change, not device-relevant.
