@@ -4879,3 +4879,10 @@ ORACLES += t41_ae_luma_2152_check
 .PHONY: t41_ae_luma_2152_check
 t41_ae_luma_2152_check:
 	sh ./check_t41_ae_luma_2152.sh --mutate
+
+# openimp #2149: T41 tuning ioctl honours tx_isp_core_ioctl_mask (stock 0xc684..0xc6e0)
+CHECK_TARGETS += t41_ioctl_mask_2149_check
+ORACLES += t41_ioctl_mask_2149_check
+.PHONY: t41_ioctl_mask_2149_check
+t41_ioctl_mask_2149_check:
+	sh ./check_t41_ioctl_mask_2149.sh --mutate
