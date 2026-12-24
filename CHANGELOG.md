@@ -24,6 +24,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - State specs for `tx_isp_csi_activate_subdev` and `tx_isp_vin_activate_subdev` show vendor deviations (openimp #2198,
   #2199, #2200), not fixed here. Host-only, no driver change.
 
+## 2026-12-24: tools: T41 oracle state specs for WEAK rows, 2 equivalent mutants listed (openimp #1943)
+- New hand specs `tools/ko_emu/hand_t41/`: `private_log2_int_to_fixed` (leading-one helper runs on both sides, caller
+  ranges), `tx_isp_vic_activate_subdev`, `tx_isp_vic_slake_subdev`, `tx_isp_vin_slake_subdev`, `vic_sensor_ops_ioctl`
+  (subdev -> runtime state, NULL / ERR_PTR cases, mutex and callees recorded with their arguments),
+  `csi_sensor_ops_ioctl` (KSEG0 pointers through MAP windows), `aisp_core_debug_show`, `isp_module_frame_done_wakeup`,
+  `isp_core_create_aisp` (failing misc_register, message level recorded), `isp_free_buffer` (block list state),
+  `tisp_gsm_read_ram` (histogram tables compared, changing RAM port reads), `ispcore_frame_channel_reqbufs`,
+  `mbus_to_bayer_write` (codes around 0x5200..0x5213); `tx_isp_request_irq` records the message level.
+- Strict class WEAK -> PROVEN: `private_log2_int_to_fixed`, `tx_isp_vic_activate_subdev`, `vic_sensor_ops_ioctl` (was
+  ALIAS-MMIO), `csi_sensor_ops_ioctl`, `aisp_core_debug_show`, `isp_core_create_aisp`, `isp_free_buffer`,
+  `tx_isp_request_irq`, `tisp_gsm_read_ram`, `ispcore_frame_channel_reqbufs` (all mutants dead),
+  `tisp_tmo_params_fristframe_reg_refresh`, `mbus_to_bayer_write` (one equivalent mutant each, listed in
+  `tools/ko_emu/mutant_equivalent.tsv`: size of a local / static const array that is never read behind its last entry).
+- Still WEAK with 3/4: `tx_isp_vic_slake_subdev`, `tx_isp_vin_slake_subdev` (size of the `{0, 0}` argument array) and
+  `isp_module_frame_done_wakeup` (a store the compiler drops): equivalent, but the list key `old -> new` would also cover
+  another site of the function (`state == 2`, the `__wake_up` count), so they are not listed (openimp #2192).
+- A state spec for `tisp_gsm_interrupt_hist` shows a vendor deviation (openimp #2193), not fixed here. Host-only.
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte
