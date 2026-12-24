@@ -12,6 +12,8 @@ helpers it calls (MUTATE) must all make a case differ.
        Tzn_Msca_cfg_load and takes the height from crop_x, 0x6c784) and off when it starts outside it.
   open regtrace_tx_isp_open (#2119): like stock tx_isp_open (0x10f00..0x10f18: a non-zero open count only counts up)
        only the first opener builds the shared context; later opens refresh the slot pointers only.
+  busy t40_framechan_reqbufs_busy (#2122): REQBUFS on a streaming channel is -EBUSY like stock frame_channel_reqbufs
+       0xe7f0 (lbu 580(s0) & 1 -> -16); the guard tests the call in regtrace_framechan_repair_reqbufs.
 """
 import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -101,13 +103,22 @@ def run_open(S, f, c):
     pd = fl and ctx + 0x0c in struct.unpack("<64I", e.read(fl, 0x100))      # file->private_data = context + 0x0c
     return (S.g(H.UC_MIPS_REG_V0), H.r32(e.read(e.symaddr[OPEN_CNT], 4)), tuple(x[-1] if x[0] in ("printk", "t40_printk") else x[0] for x in S.log), bool(pd))
 
+def g_busy(r): return {"ctx": r.randbytes(0x400)}
+def x_busy(c): return (c["ctx"][0x244] & 1,)
+def run_busy(S, f, c):
+    e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
+    r = e.call(f["fn"], S.new(c["ctx"]))
+    if r.stop is not None: return ("stop", r.stop)
+    return (S.g(H.UC_MIPS_REG_V0) & 0xff,)
+
 FNS = {"fmt": dict(fn="regtrace_t40_msca_state_update_channel", gen=g_fmt, expect=x_fmt,
                    traps=("regtrace_sensor_dimensions", "t40_az_override"),
                    mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on")),
        "open": dict(fn="regtrace_tx_isp_open", gen=g_open, expect=x_open, run=run_open, logprint=1,
-                    traps=("regtrace_prepare_tx_isp_context", "regtrace_sync_tx_isp_slots"))}
+                    traps=("regtrace_prepare_tx_isp_context", "regtrace_sync_tx_isp_slots")),
+       "busy": dict(fn="t40_framechan_reqbufs_busy", gen=g_busy, expect=x_busy, run=run_busy, traps=())}
 
-MINE = "fmt,open"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
+MINE = "fmt,open,busy"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
 CNT = "regtrace_t40_msca_state_update_count"
 def run(S, f, c):
     e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
