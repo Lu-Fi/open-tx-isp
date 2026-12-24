@@ -5090,3 +5090,9 @@ check_t21_core1225:
 CHECK_TARGETS += check_t21_netlink_release_1990
 check_t21_netlink_release_1990:
 	sh ./check_t21_netlink_release_1990.sh --mutate
+
+# openimp #1927: T21 second open of a busy frame channel is -EBUSY, the owner's close frees it (beyond vendor)
+.PHONY: t21_fcopen_1927_check
+CHECK_TARGETS += t21_fcopen_1927_check
+t21_fcopen_1927_check:
+	sh ./t21_fcopen_1927_host.sh --mutate
