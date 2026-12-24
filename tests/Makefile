@@ -5538,3 +5538,17 @@ ORACLES += t41_normal_fps_2145_check
 .PHONY: t41_normal_fps_2145_check
 t41_normal_fps_2145_check:
 	sh ./check_t41_normal_fps_2145.sh --mutate
+
+# openimp #2149: T41 tuning ioctl refuses every control unless tuning state == 3 (stock 0xc7c4..0xc7dc)
+CHECK_TARGETS += t41_tuning_gate_2149_check
+ORACLES += t41_tuning_gate_2149_check
+.PHONY: t41_tuning_gate_2149_check
+t41_tuning_gate_2149_check:
+	sh ./check_t41_tuning_gate_2149.sh --mutate
+
+# openimp #2149: T41 tuning ioctl honours tx_isp_core_ioctl_mask (stock 0xc684..0xc6e0)
+CHECK_TARGETS += t41_ioctl_mask_2149_check
+ORACLES += t41_ioctl_mask_2149_check
+.PHONY: t41_ioctl_mask_2149_check
+t41_ioctl_mask_2149_check:
+	sh ./check_t41_ioctl_mask_2149.sh --mutate

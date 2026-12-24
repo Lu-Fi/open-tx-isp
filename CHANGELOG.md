@@ -1763,6 +1763,30 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
 - Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
 
+## 2026-12-24: T41 tuning ioctl honours tx_isp_core_ioctl_mask like stock (openimp #2149, mask part)
+
+- The `tx_isp_core_ioctl_mask` module parameter and the `set_imask` / `get_imask` proc commands existed, but the
+  tuning ioctl never tested the mask. Stock isp_core_tunning_default_ioctl (tx-isp-t41.ko 0xc684..0xc6e0): control
+  id & 0xf7ffffff < 0xc0 and bit (id & 0xf) of mask[(id & 0xf7ffffff) >> 4] set -> `isp_printf(0, "ioctl off,
+  cmd=0x%08x")`, answer 0 without running the control. Ours does the same for the 0xc0105435 envelope, after the
+  state gate and before every route (default mask 0: no change).
+  Proof: `t41_ioctl_mask_2149_check` (source guard, 4 source mutants; `oracle_t41_ioctl_mask_2149.py` 1500 cases
+  vs stock 0xc64c, 537 masked: return 0 + one isp_printf(0, same format, id), not masked: both go on; 0
+  mismatches, every vendor instruction up to the set / get call; old code: 113 of 300 differ; 4 rebuilt mutants
+  die). Host only.
+
+## 2026-12-24: T41 tuning ioctl needs tuning state 3 like stock (openimp #2149)
+
+- `isp_core_tunning_unlocked_ioctl` never tested the tuning state: an `/dev/isp-m0` fd kept open across a core
+  slake (state 1, ISP clocks off) or a re-activation (state 2) kept running the tisp_* setters. Stock tx-isp-t41.ko
+  0xc7c4..0xc7dc loads file->private_data +0x100 -> core +0x230 -> tuning +0x94 and returns -1 unless it is 3 (the
+  node was opened in core state 2); ours does the same now, before every route (also WaitFrameDone and the own raw
+  routes). `tx_isp_core_ioctl_mask` (stock debug mask, default 0) is still not honoured.
+  Proof: `t41_tuning_gate_2149_check` (source guard, 3 source mutants; `oracle_t41_tuning_gate_2149.py` 600 cases
+  vs stock, gate closed: -1 without calls or writes, gate open: both go on; 0 mismatches, every gate instruction;
+  old code: every closed case differs; rebuilt source mutants die). Host only; device proof owed (streamer start,
+  tuning controls work, close / reopen of /dev/tx-isp with isp-m0 kept open).
+
 ## 2026-12-24: T41 sensor_get_normal_fps divides like stock (openimp #2145)
 
 - The `get_normal_fps` sensor hook returned `((fps_num + core) << 8) & 0xff00`: it added the core pointer to the

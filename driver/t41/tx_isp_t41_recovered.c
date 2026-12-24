@@ -14204,12 +14204,30 @@ int64_t isp_core_tunning_unlocked_ioctl(uintptr_t filp_addr, uint32_t cmd_code, 
 {
     struct t41_switch_bin_post post;
     struct tx_isp_tuning_t41_control request;
+    char *tun = t41_tuning_core_state(filp_addr);
     int64_t ret;
+
+    /*
+     * Stock 0xc7c4..0xc7dc: every control needs tuning state 3 (node opened in core state 2), else -1.  An fd kept
+     * open across a slake (state 1) or a re-activation (state 2) must not drive the ISP (openimp #2149).
+     */
+    if (!tun || *(uint32_t *)(void *)(tun + 148) != 3)
+        return -1;
 
     /* WaitFrameDone sleeps up to its timeout: never under the tuning mutex. */
     if (cmd_code == 0xc0105435U &&
         !private_copy_from_user(&request, (void __user *)(uintptr_t)arg_addr,
                                 sizeof(request))) {
+        /*
+         * Stock isp_core_tunning_default_ioctl 0xc684..0xc6e0: a control id (& 0xf7ffffff) < 0xc0 whose bit is set
+         * in tx_isp_core_ioctl_mask (12 ushort, set_imask) is logged and answered 0 without running (openimp #2149).
+         */
+        uint32_t mid = request.id & 0xf7ffffffU;
+
+        if (mid < 0xc0 && ((t41_core_ioctl_mask[mid >> 4] >> (request.id & 0xf)) & 1)) {
+            isp_printf(0, t41_pf_82, request.id);
+            return 0;
+        }
         if (request.id == TX_ISP_TUNING_CMD_T41_WAIT_FRAME_DONE)
             return t41_tuning_wait_frame_done(&request);
         if (request.id == T41_TUNING_RAW_RW_HANDLER && request.is_get == 1)
