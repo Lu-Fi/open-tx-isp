@@ -1,0 +1,42 @@
+--- a/driver/t31/tx_isp_tuning.c
++++ b/driver/t31/tx_isp_tuning.c
+@@ -5764,27 +5764,22 @@
+         ae0_ev_fifo[i - 1] = ae0_ev_fifo[i];
+     ae0_ev_fifo[14] = t->sample;
+ 
+-    if (IspAeFlag == 1) {
++    if (IspAeFlag == 1)
+         ftune_wmeans_state = t->stable != 1;
+-        for (i = 0; i < 15; i++)
+-            ae0_ev_fifo[i] = t->sample;
++    else if (t->stable == 1)
++        ftune_wmeans_state = 0;
++    if (ftune_wmeans_state == 1) {
+         luma = t->sample;
+     } else {
+-        if (t->stable == 1)
+-            ftune_wmeans_state = 0;
+-        if (ftune_wmeans_state == 1) {
+-            luma = t->sample;
+-        } else {
+-            if (depth == 0)
+-                depth = 1;
+-            if (depth > 15)
+-                depth = 15;
+-            for (i = 15 - depth; i < 15; i++) {
+-                sum_wv += (i + 1) * ae0_ev_fifo[i];
+-                sum_w += i + 1;
+-            }
+-            luma = sum_wv / sum_w;
++        if (depth == 0)
++            depth = 1;
++        if (depth > 15)
++            depth = 15;
++        for (i = 15 - depth; i < 15; i++) {
++            sum_wv += (i + 1) * ae0_ev_fifo[i];
++            sum_w += i + 1;
+         }
++        luma = sum_wv / sum_w;
+     }
+     return luma ? luma : 1;
+ }
