@@ -1539,6 +1539,18 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 tuning-bin loader: bank minimum on the first load, tisp_init busy test first (openimp #2158, B2-05 / B2-11)
+
+- B2-05: `tiziano_load_parameters` checked `declared <= file - header` and `night_off <= declared` but not the bank
+  minimum that `t41_bin_validate` enforces for SwitchBin: a short bin with a valid CRC passed and the block inits
+  read fixed offsets (up to +0x1efc0) past it. Both banks must now be >= `T41_BIN_BANK_MIN` (stock: no check).
+- B2-11: `tisp_init` cleared `mscaler` and copied the channel config before its own -EBUSY test, so a refused second
+  init had already zeroed the live scaler state. The test comes first now (stock 0x305b0 has no busy test).
+- B2-04 (second load reuses the first payload buffer, dual sensor only, vendor-equal) not changed.
+  Proof: `t41_bin_loader_2158_check` (source guard, 3 source mutants; `model_t41_tisp_init_busy_2158.py` 300 cases:
+  busy -> -EBUSY with mscaler / par untouched, free -> both written before the first vmalloc; old code 136/136 busy
+  cases differ; 2 rebuilt mutants die). B2-05 is file I/O: source guard only. Host only.
+
 ## 2026-12-24: T41 tuning ioctl honours tx_isp_core_ioctl_mask like stock (openimp #2149, mask part)
 
 - The `tx_isp_core_ioctl_mask` module parameter and the `set_imask` / `get_imask` proc commands existed, but the
