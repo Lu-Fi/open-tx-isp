@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 frame queue: done list under one lock, QBUF byte stores like stock (openimp #2147, A-03 / A-13)
+
+- A-03 (beyond vendor): the done list and done_count were changed under two spinlocks (frame_chan_event and the
+  proc show: channel +0x2e0; DQBUF unlink: +0x230, as stock 0x11320): the frame IRQ on one core and DQBUF on the
+  other could interleave on the SMP T41. `t41_frame_channel_dqbuf_clean` unlinks under +0x2e0 now (no nesting:
+  DQBUF takes it twice in sequence, frame_chan_event once). BEYOND_VENDOR row.
+- A-13: QBUF wrote 32-bit words at buffer +0x4c (cleared +0x4d..+0x4f) and dropped the first store; stock writes
+  bytes (sb 1 at 0x11ad4 after the buffer lookup, 2 at 0x11bc8, 0x1e at 0x11c60). Ours does the same. A-14 open.
+  Proof: `t41_frame_queue_2147_check` (source guard, 4 source mutants; object check: QBUF has 4 sb / 0 sw at +76,
+  old object 0 / 3; `model_t41_dqbuf_lock_2147.py` 200 cases: every lock / unlock on +0x2e0, unlink inside, count
+  - 1; old code 200/200 differ; 3 rebuilt mutants die). Host only; device proof owed (stream + DQBUF soak).
+
 ## 2026-12-24: T41 SetCCMAttr follows the stock top-bypass branch table (openimp #2153, A4-06)
 
 - `t41_tuning_ccm` put the user matrix into the CCM block and the BCSH matrix in every state: applied twice when
