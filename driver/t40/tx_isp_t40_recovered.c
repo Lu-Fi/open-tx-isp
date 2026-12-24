@@ -6886,7 +6886,7 @@ int32_t private_wait_event_interruptible(wait_queue_head_t *queue,
                                          int32_t (*state)(void *), void *data);
 int32_t private_wake_up_all(void *wq);
 void private_init_waitqueue_head(wait_queue_head_t *q);
-int32_t private_misc_register(struct miscdevice *misc);
+int32_t private_misc_register(struct miscdevice *misc) __attribute__((__noinline__));   /* stock calls the wrapper (0x10338); keeps it trappable for the oracles (openimp #1689) */
 int32_t private_misc_deregister(struct miscdevice *misc);
 int32_t private_vmalloc(void);
 int private_vfree(void);
