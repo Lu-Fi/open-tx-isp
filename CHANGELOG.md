@@ -1155,6 +1155,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 tx_isp_unregister_platforms walks all 16 slots like stock (openimp #2146, part)
+
+- The walk was bounded by the count word at list - 4, which `tx_isp_probe` writes only after its register loop: a
+  `platform_device_register` failure in the loop (goto cleanup_platforms) removed / unregistered nothing and left
+  the earlier sub devices and their probed subdevs behind. Stock tx-isp-t41.ko 0x135b0 walks all 16 slots (128
+  bytes; the ispdev is zeroed, empty slots are skipped); ours does the same now. The other #2146 parts (work
+  items and ispcore_sd outliving the core, remove without tisp_deinit) are not changed here.
+  Proof: `t41_unreg_platforms_2146_check` (source guard, 2 source mutants; `oracle_t41_unreg_platforms_2146.py`
+  1000 cases vs stock, 0 mismatches, 28/28 instructions; old code 519 mismatches; rebuilt mutants die). Host only.
+
 ## 2026-12-24: T41 SetISPCSCAttr refreshes the CLM like stock (openimp #2153)
 
 - The CSC set refreshed CCM and BCSH but not the CLM CSC parameters (regs 0x12008..), so with `t41_clm=1` (default)
