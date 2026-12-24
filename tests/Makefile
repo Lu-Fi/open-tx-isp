@@ -4742,3 +4742,8 @@ t33_expoq_1576_check:
 CHECK_TARGETS += t41_fixmul_1721_check
 t41_fixmul_1721_check:
 	sh ./check_t41_fixmul_1721.sh --mutate
+
+.PHONY: check_t21_rev1224
+CHECK_TARGETS += check_t21_rev1224
+check_t21_rev1224:
+	sh ./check_t21_rev1224.sh --mutate

@@ -4185,7 +4185,7 @@ static unsigned char rdns_y_fthres_array[36];
 static unsigned char rdns_y_tthres_array[36];
 static uint32_t tiziano_clm_h_lut[1053];
 static uint32_t tiziano_clm_h_reg[420];
-static uintptr_t tiziano_clm_lut_shift;
+static uint32_t tiziano_clm_lut_shift;
 static uint32_t tiziano_clm_s_lut[1050];
 static uint32_t tiziano_clm_s_reg[420];
 static const char clm_err_fmt[] = "%s,%d: clm not support param id %d\n";
@@ -9170,7 +9170,7 @@ static long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd,
 		pr_debug("tx-isp-t21: tuning set cid=%#x value=%#x\n",
 			buf[0], buf[1]);
 		ret = apical_isp_core_ops_s_ctrl(ops, buf, 0);
-		goto out;
+		break;
 	default:
 		if (private_copy_from_user(buf, (void __user *)arg, 12)) {
 			ret = -14;
@@ -9178,30 +9178,21 @@ static long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd,
 		}
 		pr_debug("tx-isp-t21: tuning ioctl generic dir=%d cid=%#x value=%#x pid=%d\n",
 			buf[0], buf[1], buf[2], current->pid);
-		/* The first word selects get/set.  The actual two-word control
-		 * record starts at buf[1], exactly as in the OEM T21 body. */
-		if (buf[0] && buf[1] == 0x08000030) {
-			/* AE statistics delivery is not enabled yet.  The T21 libimp
-			 * asks for zones after each raw frame but does not require them
-			 * to hand that frame to the encoder. */
-			ret = 0;
-		} else if (buf[0]) {
+		/* Word 0 selects get/set, the control record starts at buf[1].
+		 * Every id goes to the dispatcher (stock 0x5680 has no id test);
+		 * only a get copies the record back. */
+		if (buf[0]) {
 			ret = apical_isp_core_ops_g_ctrl(ops, &buf[1], 0);
-			if (ret != 0 && ret != -515)
-				goto out;
+			if ((ret == 0 || ret == -515) &&
+			    private_copy_to_user((void __user *)arg, buf, 12))
+				ret = -14;
 		} else {
 			ret = apical_isp_core_ops_s_ctrl(ops, &buf[1], 0);
 		}
-		if (ret == 0 || ret == -515) {
-			if (private_copy_to_user((void __user *)arg, buf, 12)) {
-				ret = -14;
-				goto out;
-			}
-			ret = 0;
-			goto out;
-		}
-		goto out;
+		break;
 	}
+	if (ret == -515)
+		ret = 0;
 out:
 	pr_debug("tx-isp-t21: tuning ioctl cmd=%#x ret=%d\n", cmd, ret);
 	return ret;
@@ -19909,7 +19900,7 @@ int32_t tisp_sdns_param_array_set(int32_t param_id, int32_t src)
 		return 0;
 	case 0xce:
 		memcpy(&sdns_c_flu_npv_array, (void *)src, 64);
-		tisp_sdns_all_reg_refresh(*(int32_t *)((char *)((char *)&_scene_roui_weight + 0xb8)) + 0x200);
+		tisp_sdns_all_reg_refresh(sdns_gain_old + T21_GAIN_KEY_BUMP);
 		return 0;
 	}
 	return 0;
@@ -22338,7 +22329,7 @@ int32_t tisp_clm_param_array_get(int32_t param_id, void *dst, int32_t *size)
         src = tiziano_clm_s_lut;
         len = 0x1068;
     } else if (param_id == 0x153) {
-        src = tiziano_clm_lut_shift;
+        src = &tiziano_clm_lut_shift;
         len = 4;
     } else if (param_id != 0x151) {
         ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: clm not support param id %d\n"), (uintptr_t)("tisp_clm_param_array_get"), (uintptr_t)(114), (uintptr_t)(param_id));
