@@ -149,7 +149,8 @@ def part3(path):
     for soc in ta.SOCS:
         ko = os.environ.get('%s_OEM_KO' % soc.upper())
         if not ko or not os.path.exists(ko):
-            print('SKIP fresh %s rows (%s_OEM_KO not set)' % (soc, soc.upper())); continue
+            # "SKIP (" = the skip ERE of tools/check_changed.sh / premerge.sh: a missing ko is no proof (openimp #1890)
+            print('t3x_alias_1453_check: SKIP (fresh %s rows: %s_OEM_KO not set)' % (soc, soc.upper())); continue
         units, every = ta.our_funcs(TREE, soc)
         rows = ta.build(units, every, ta.Vendor.from_ko(ko), soc)
         fresh = {(soc, n): (r[0] or 'NOVENDOR', r[1]) for n, r in rows.items()}
