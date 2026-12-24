@@ -50,4 +50,4 @@
 	WDR_PARAM(wdr_detail_w_in3_list, 0x13468), /* 0x42e, 36 bytes */
 	WDR_PARAM(wdr_detail_w_in4_list, 0x1348c), /* 0x42f, 36 bytes */
 	WDR_PARAM(param_wdr_priv_array, 0x134b0), /* 0x430, 64 bytes */
-	WDR_PARAM(param_wdr_tool_control_array, 0x034f0), /* 0x431, 56 bytes */
+	WDR_PARAM(param_wdr_tool_control_array, 0x134f0), /* 0x431, 56 bytes */
