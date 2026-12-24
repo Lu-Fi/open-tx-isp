@@ -8,6 +8,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-24: T23 AWB zone weights take effect like stock (openimp #2098)
+- `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the zone weight mesh (`_awb_wght` of
+  the bin) was used only in the distance normaliser; stock `Tiziano_Awb_Ct_Detect` weights both means with it:
+  `fix_point_mult3_32(q, rgbg_wght, zone_pix_wgh, _awb_wght << q)` (first mean 0x156c8-0x15724, refined mean
+  0x15c08). Both means now use mesh * pixel * zone weight.
+- `driver/t23/tx_isp_t23_core.c` `isp_tlib_api_s_awb_zone_weight` (SetAwbZoneWeight, cid 0x08000010) wrote the stock
+  `_awb_wght` that the live AWB never reads; it now also fills `regtrace_t23_awb_hlil_zone_weight_mesh`.
+- Proof: the vendor binary harness with random zone weights (120 scenes, 3 bins): 32-bit-fit frame-0 differences
+  27 -> 0 (all mutations 0 fit differences, every remaining difference is the 32-bit-overflow class of the
+  documented 64-bit sum); the built mutants without the zone weight in the first or the refined mean differ.
+  Guard `t23_awb_weights_2099_check` (6 source mutants). Device T23 .30 under the
+  white LED: weights on the left / right third move the gains 1896 / 1816 -> 1932 / 1764 (old module: no change).
+
 ## 2026-12-24: T23 live AWB outlier normaliser weights the zone pixel count (openimp #2099)
 - `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the mean distance that normalises the
   outlier rejection summed `distance * mesh weight * zone weight` and left the zone pixel weight out; stock
