@@ -1746,6 +1746,29 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
 - Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
 
+## 2026-12-24: T41 tx_isp_unregister_platforms walks all 16 slots like stock (openimp #2146, part)
+
+- The walk was bounded by the count word at list - 4, which `tx_isp_probe` writes only after its register loop: a
+  `platform_device_register` failure in the loop (goto cleanup_platforms) removed / unregistered nothing and left
+  the earlier sub devices and their probed subdevs behind. Stock tx-isp-t41.ko 0x135b0 walks all 16 slots (128
+  bytes; the ispdev is zeroed, empty slots are skipped); ours does the same now. The other #2146 parts (work
+  items and ispcore_sd outliving the core, remove without tisp_deinit) are not changed here.
+  Proof: `t41_unreg_platforms_2146_check` (source guard, 2 source mutants; `oracle_t41_unreg_platforms_2146.py`
+  1000 cases vs stock, 0 mismatches, 28/28 instructions; old code 519 mismatches; rebuilt mutants die). Host only.
+
+## 2026-12-24: T41 core remove cancels the frame works before the deinit (openimp #2146, A-04)
+
+- `ispcore_sd` was never cleared and `main_fs_work` / `main_fd_work` / `t41_native_awb_work` were cancelled only
+  in `cleanup_module`, after `tx_isp_subdev_deinit` (free_irq + iounmap) and `kfree(core)`: a work queued by the
+  last frame IRQ could run on the unmapped ISP and the freed core at rmmod / unbind. `tx_isp_core_remove` now
+  clears `ispcore_sd` when it is this subdev (the works return on NULL) and cancels the three works before the
+  deinit. Beyond vendor (stock 0x750c4 has no cancel); BEYOND_VENDOR row. A-06 (stock calls tisp_deinit(0) on
+  remove; ours deinits in the core-ops off path, a remove-time call needs a double-free audit), A-11, A-12 open.
+  Proof: `t41_core_remove_2146_check` (source guard, 4 source mutants; `model_t41_core_remove_2146.py` 400 cases:
+  ispcore_sd 0 at the first cancel iff it was this subdev, three cancels before the deinit before kfree(core);
+  old code: every core case fails; 4 rebuilt mutants die). Host only; device proof owed (rmmod right after stream
+  off, no oops).
+
 ## 2026-12-24: T41 frame queue: done list under one lock, QBUF byte stores like stock (openimp #2147, A-03 / A-13)
 
 - A-03 (beyond vendor): the done list and done_count were changed under two spinlocks (frame_chan_event and the
