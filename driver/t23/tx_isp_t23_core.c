@@ -59061,6 +59061,7 @@ int32_t tiziano_dmsc_init(void)
     tiziano_dmsc_params_refresh();
     regtrace_t23_dmsc_gain_old = 0xffffffffU;
     tisp_dmsc_par_refresh(0x10000U, 0x10000U, 1U);
+    __asm__ volatile("");   /* no tail call: the 0 is ours, not the callee's (the compiler knows it returns 0 today) */
     return 0;
 }
 
