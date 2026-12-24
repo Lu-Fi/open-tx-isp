@@ -5128,3 +5128,10 @@ t40_ae_par_calc_1698_check:
 CHECK_TARGETS += t40_vic_pipo_1631_check
 t40_vic_pipo_1631_check:
 	sh ./check_t40_vic_pipo_1631.sh --mutate ../driver/t40
+
+# openimp #1914 - #1917, #1905: T40 hand-oracle fixes (__vb2_queue_free, csi_video_s_stream, Shd busy bit, log lines /
+# mutex names) and the #1905 re-validation rows vs the stock ko, instruction mutants; named in hand_oracle_allow.tsv
+.PHONY: t40_fix1224_check
+CHECK_TARGETS += t40_fix1224_check
+t40_fix1224_check:
+	sh ./check_t40_fix1224.sh
