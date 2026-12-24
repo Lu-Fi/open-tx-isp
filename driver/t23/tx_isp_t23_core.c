@@ -22162,6 +22162,9 @@ static void regtrace_t23_ivdc_free_ring(void)
                           regtrace_t23_ivdc_ring_dma);
     regtrace_t23_ivdc_ring_virt = NULL;
     regtrace_t23_ivdc_ring_size = 0;
+    /* #2093: the #800 guard must not take the freed ring for programmed */
+    regtrace_t23_ivdc_ring_n = 0;
+    regtrace_t23_ivdc_ring_paddr = 0;
 }
 
 /* vendor pad event 0x3000007: the DDR ring of channel 0 */

@@ -4445,3 +4445,10 @@ t23_vic_start_2092_check:
 CHECK_TARGETS += t23_sensor_flip_2102_check
 t23_sensor_flip_2102_check:
 	sh ./check_t23_sensor_flip_2102.sh --mutate
+
+# openimp #2093: T23 IVDC freed ring drops ring_n / ring_paddr so the #800 guard refuses the next channel 0
+# STREAMON (host model of free_ring + ring_check, 2 source mutants must die)
+.PHONY: t23_ivdc_ring_free_2093_check
+CHECK_TARGETS += t23_ivdc_ring_free_2093_check
+t23_ivdc_ring_free_2093_check:
+	sh ./check_t23_ivdc_ring_free_2093.sh --mutate
