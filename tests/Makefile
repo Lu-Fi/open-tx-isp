@@ -2601,6 +2601,13 @@ t31_adr_bank_2022_check:
 CHECK_TARGETS += t31_adr_bank_2022_check
 .PHONY: t31_adr_bank_2022_check
 
+# openimp #2032: Kbuild build guards hang on "always" and "always-y" (kernel 5.x+ ignores plain "always")
+kbuild_always_2032_check:
+	sh ./check_kbuild_always_2032.sh
+	sh ./check_kbuild_always_2032.sh --mutate
+CHECK_TARGETS += kbuild_always_2032_check
+.PHONY: kbuild_always_2032_check
+
 # openimp #2024: T31 tisp_bcsh_set_attr installs the user matrix (mode 1) / re-reads only its eight bank lists
 t31_bcsh_attr_2024_check:
 	sh ./check_t31_bcsh_attr_2024.sh

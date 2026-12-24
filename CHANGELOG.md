@@ -14,6 +14,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: `t31_bcsh_attr_2024_check` (host run of the source function, stock bank offsets read from the ko, 7
   mutants); binary oracle block `ccm` now compares `ccm_ctrl` (2 more mutations). Not device-tested.
 
+## 2026-12-24: T40 libgcc build guard runs in kernel 7.x builds; guard for the always / always-y twins (openimp #2032)
+- `driver/t40/Kbuild` now sets `always-y += tx-isp-t40.libgcc` next to `always +=` (5.x+ kbuild ignores plain `always`),
+  so the libgcc import check (#1166) also runs in 7.x builds (the T31 Kbuild got the same twins in part 1).
+- Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
+  Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
+
 ## 2026-12-24: T31 build guards run in kernel 7.x builds (openimp #2032, part 1)
 - The export whitelist check and the libgcc import check (#1166) hung on `always += <file>`, which kbuild of kernel
   5.x and later ignores (`always-y` only): both never ran in 7.x builds. `driver/t31/Kbuild` now sets `always` and
