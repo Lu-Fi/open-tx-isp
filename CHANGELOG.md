@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tools: T31 oracle state specs for WEAK rows (openimp #1943)
+- New hand specs `tools/ko_emu/hand_t31/`: `mbus_to_bayer_write` (mbus codes around the handled window 0x3001..0x3014
+  instead of a random u32), `ispcore_core_ops_ioctl` (subdev ops chain, 16 sub-module slots, callbacks as fn stubs),
+  `tisp_g_fcrop_control` (the ds0_attr / tispinfo words the stock reads, as GLOBAL), `private_get_driver_interface`
+  (interface block as MAP window, NULL argument). Strict class: `mbus_to_bayer_write`, `tisp_cfa_base_from_mbus` (via
+  caller), `ispcore_core_ops_ioctl`, `tisp_g_fcrop_control` WEAK -> PROVEN (4/4, 3/3 mutants);
+  `private_get_driver_interface` 1/4 -> 3/4 (flags_0 == &printk is not reachable in the oracle, stays WEAK).
+- A state spec for `tx_isp_vin_slake_subdev` shows a vendor deviation (openimp #2191), not fixed here. Host-only, no
+  driver change.
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte
