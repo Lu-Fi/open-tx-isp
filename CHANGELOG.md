@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 CLM saturation LUT packed from the right entries (openimp #1935)
+- `driver/t23/tx_isp_t23_core.c` `clm_lut2reg` built the second register word of every CLM saturation group from
+  entries 3 and 1 instead of 4 and 3: the lift had kept the stock byte offsets (`lhu -2(a0)` at 0x3afd0 and
+  `lhu -4(a0)` at 0x3afe0, after `addiu a0,a0,10`; tx-isp-t23.ko `clm_lut2reg` 0x3af7c) as `int16_t` indices. In all
+  210 groups entry 4 was never programmed and the upper four bits of entry 3 came from entry 1; CLM is on by default,
+  so the colour saturation mapping of every T23 stream was affected (stream start, day/night, every CT step).
+  Now `(s[4] & 0x1ff) << 4 | (s[3] & 0x1e0) >> 5` like the stock module.
+- New real binary oracle without a stub (`tools/ko_emu/oracle_clm_1935_t23.py`, guard `t23_clm_lut2reg_1935_check`):
+  stock function vs ours in Unicorn on one-hot and random tables, 2 x 1680 output bytes; 12 source mutations (the two
+  old indices first) are built and die. The old row stubbed the function (`tests/t23_oracle_1397.spec`).
+  Host proof only; device proof (colour chart, CLM on) is owed.
+
 ## 2026-12-24: T23 `tiziano_dmsc_init` returns 0 like stock (openimp #1923)
 - `driver/t23/tx_isp_t23_core.c` `tiziano_dmsc_init` forwarded the results of `tiziano_dmsc_params_refresh` and
   `tisp_dmsc_par_refresh` and skipped the gain latch and the first refresh after a non-zero first result. Stock

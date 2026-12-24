@@ -49461,7 +49461,7 @@ int32_t clm_lut2reg(int16_t *s_lut, uint8_t *h_lut, void *s_reg_buf,
 		uint8_t *h_cursor = h_lut;
 
 		do {
-			/* First S word: sv0, sv1, sv2 and the high bits of sv3. */
+			/* First S word: entries 0, 1, 2 and the low five bits of entry 3. */
 			uint32_t sv0 = (uint16_t)s_lut[0] & 0x1ff;
 			uint32_t sv2 = (uint16_t)s_lut[2] & 0x1ff;
 			uint32_t s3_hi = (uint16_t)s_lut[3] << 0x1b;
@@ -49476,12 +49476,11 @@ int32_t clm_lut2reg(int16_t *s_lut, uint8_t *h_lut, void *s_reg_buf,
 
 			h_cursor = (uint8_t *)((uintptr_t)h_cursor + 5);
 
-			/* Second S word: low five bits of sv3, high bits of sv1. */
-			uint32_t sv3 = (uint16_t)s_lut[-2] & 0x1ff;
-			uint32_t s1_high = (uint16_t)s_lut[-4] & 0x1e0;
-			int32_t s1_shift = (int32_t)s1_high;
-			s1_shift >>= 5;
-			s_reg[-1] = (sv3 << 4) | (uint32_t)s1_shift;
+			/* Second S word: entry 4 and the upper four bits of entry 3
+			 * (s_lut already points at the next group of five). */
+			uint32_t sv4 = (uint16_t)s_lut[-1] & 0x1ff;
+			uint32_t s3_high = ((uint16_t)s_lut[-2] & 0x1e0) >> 5;
+			s_reg[-1] = (sv4 << 4) | s3_high;
 
 			/* First H word: h0..h3 and the low bits of h4. */
 			uint32_t h4 = h_cursor[-1];

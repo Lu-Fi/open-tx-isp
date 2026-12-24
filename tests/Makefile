@@ -4396,3 +4396,10 @@ t23_awb_zone_1637_check:
 CHECK_TARGETS += t23_dmsc_init_1820_check
 t23_dmsc_init_1820_check:
 	sh ./check_t23_dmsc_init_1820.sh --mutate
+
+# openimp #1935: T23 clm_lut2reg against the stock function in Unicorn (real binary oracle, no stub); the old
+# typed-index slip (entry 4 of every CLM saturation group never programmed) and 10 more mutants are built and must die
+.PHONY: t23_clm_lut2reg_1935_check
+CHECK_TARGETS += t23_clm_lut2reg_1935_check
+t23_clm_lut2reg_1935_check:
+	sh ./check_t23_clm_lut2reg_1935.sh --mutate
