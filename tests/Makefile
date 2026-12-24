@@ -4471,3 +4471,10 @@ t23_awb_weights_2099_check:
 CHECK_TARGETS += t23_vic_start_2092_check
 t23_vic_start_2092_check:
 	sh ./check_t23_vic_start_2092.sh --mutate
+
+# openimp #2102: T23 split flip takes the SDK set_vflip template result -1 as done (no MSCA double flip); host model
+# of flip_set / flip_route / resync, 3 source mutants must die
+.PHONY: t23_sensor_flip_2102_check
+CHECK_TARGETS += t23_sensor_flip_2102_check
+t23_sensor_flip_2102_check:
+	sh ./check_t23_sensor_flip_2102.sh --mutate
