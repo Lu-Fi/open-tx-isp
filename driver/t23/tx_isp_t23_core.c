@@ -24492,7 +24492,6 @@ static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t
 int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains);
 static int32_t tiziano_s_wb_algo(int32_t arg1, int32_t arg2);
 static int32_t tisp_awb_get_zone(uint32_t unused0, uintptr_t out_buf);
-int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr);
 static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf);
 static int32_t * tisp_awb_algo_init(int32_t arg1, int32_t arg2, int32_t arg3);
 static int32_t tisp_awb_algo_handle(void *ctx, uintptr_t unused);
@@ -24932,7 +24931,6 @@ static int32_t tisp_s_wb_attr(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3
 static int32_t tisp_g_wb_zone(uint32_t unused0, uintptr_t zone_out);
 static int32_t tisp_g_wb_ct(uint32_t unused0, uintptr_t ct_out);
 static int32_t tisp_s_wb_ct(uint32_t unused0, uintptr_t ct_in);
-static int32_t tisp_g_awb_ct_trend(uint32_t a0, uintptr_t a1);
 static int tisp_s_ccm_attr(uintptr_t context, const void *in);
 static int32_t tisp_s_ae_converge_step(uint32_t a0, uintptr_t a1);
 static int32_t tisp_g_ae_converge_step(char arg1, int16_t *arg2);
@@ -41717,33 +41715,6 @@ static int32_t tisp_awb_get_zone(uint32_t unused0, uintptr_t out_buf)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020904 origin=model_output original=tisp_awb_set_cluster_awb_params */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000209e8 origin=fragment_seed original=tisp_awb_set_ct_trend */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000020a70 origin=fragment_seed original=tisp_awb_get_ct_trend */
-/*
- * Copy the six CT-trend words that follow the enable word of _awb_trend.
- * The lifted loop steps the byte offset by four uintptr_t-sized units, so
- * on this 32-bit target it advances four words per pass and never reaches
- * the six-word result size.  The OEM object contains that endless copy, so
- * the loop is kept verbatim for bit-identical code; the T31 twin
- * (tisp_awb_get_ct_trend) shows the intended plain copy of the six words.
- */
-int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr)
-{
-    const uint32_t *trend = (const uint32_t *)&_awb_trend;
-    uint32_t *out = (uint32_t *)out_addr;
-    uint32_t byte_offset = 0;
-
-    BUILD_BUG_ON(4 * sizeof(uintptr_t) != 16);
-    BUILD_BUG_ON((T23X_AWB_TREND_WORDS - 1U) * sizeof(*trend) != 24);
-
-    do {
-        out[byte_offset / sizeof(*out)] =
-            trend[byte_offset / sizeof(*trend) + 1];
-        byte_offset += 4 * sizeof(uintptr_t);
-    } while (byte_offset != (T23X_AWB_TREND_WORDS - 1U) * sizeof(*trend));
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020e84 origin=fragment_seed original=tisp_awb_param_array_set */
 /*
  * AWB parameter-array setter: `in_buf` holds the flat byte layout produced by
@@ -62662,18 +62633,6 @@ static int32_t tisp_s_wb_ct(uint32_t unused0, uintptr_t ct_in)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066534 origin=fragment_seed original=tisp_g_awb_cluster */
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000665a4 origin=fragment_seed original=tisp_g_awb_ct_trend */
-static int32_t tisp_g_awb_ct_trend(uint32_t ctx, uintptr_t value)
-{
-    uintptr_t *val0 = 0;
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_get_ct_trend)(ctx);
-
-    val0 = 0;
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000665cc origin=fragment_seed original=tisp_g_ccm_attr */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066690 origin=fragment_seed original=tisp_s_ccm_attr */
 static int tisp_s_ccm_attr(uintptr_t context, const void *in)

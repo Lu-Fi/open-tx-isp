@@ -31,6 +31,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Guard `tests/check_t31_irq_gate_1902.sh --mutate`: host model of the line state, 4 sequences, 3/3 mutants die.
   Not device-tested (host model + build only).
 
+## 2026-12-24: T23 dead AWB CT-trend lift removed (openimp #1755)
+- `tisp_awb_get_ct_trend` (stock 0x20a70) and its only caller `tisp_g_awb_ct_trend` (stock 0x665a4) are deleted from
+  `driver/t23/tx_isp_t23_core.c`: no caller in any build variant; the AWB CT-trend get runs through
+  `t23x_awb_trend_get`, which copies the six words like the stock. The lifted loop stepped 16 bytes towards 24 and
+  never ended. Three stale `tests/lifted_ptr_scale_baseline.txt` rows go with them; list
+  `driver/t23/audit/removed_dead_1224.tsv`. Host/build only, no device change.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),

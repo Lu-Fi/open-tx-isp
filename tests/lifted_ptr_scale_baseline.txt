@@ -135,9 +135,6 @@ t23 tisp_af_get_attr off 1 dead #189 T23 pass 5: not linked - no symbol in the t
 t23 tisp_af_get_attr step 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_af_get_statistics step 4 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_api_mdns_share_mem_en argc 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_awb_get_ct_trend ctr 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_g_ctrl shim (tisp_g_awb_ct_trend)
-t23 tisp_awb_get_ct_trend loop 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_g_ctrl shim (tisp_g_awb_ct_trend)
-t23 tisp_awb_get_ct_trend step 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_g_ctrl shim (tisp_g_awb_ct_trend)
 t23 tisp_bcsh_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ccm_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ccm_set_attr step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
