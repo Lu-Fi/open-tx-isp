@@ -337,6 +337,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T21 review fixes 3: one AE implementation on the netlink path, event block size, error prints (openimp #1973, #1987, #1989)
+- The netlink tuning entries `tisp_ae_param_array_get` / `_set` ran second, older copies of the AE code that
+  differed from the vendor (`tiziano_ae_set_hardware_param` rewrote the zone registers 0x704..0x724 on every call,
+  `tiziano_deflicker_expt` had extra argument guards). They now forward to the rewritten, oracle-proven functions
+  the ioctl path uses; the old copies are removed (#1973).
+- The two AE event blocks handed to `tisp_event_push` have 12 words (it reads words 4..11; they had 8) (#1987).
+- Ten error prints: function name used as the format (`tisp_s_wb_mode`, `tisp_day_or_night_s_ctrl`), `printk` with
+  the level as format (mdns get / set), line and id swapped (gib, ccm, clm, defog, hldc); all with the vendor's
+  arguments now (#1989).
+- Proof: `tests/check_t21_rev1224c.sh --mutate`: `oracle_t21_ae_param.py --public` (vendor 0x2d73c / 0x2d8fc against
+  our global entries, 3000 cases, 0 mismatches; 563 of 1500 differed before), 4 built mutants and 7 source-guard
+  mutants killed. Host proof only.
+
 ## 2026-12-24: T21 review fixes 2: core ISR frame work, frame channel ioctls, IRQ line state, event queue, V4L2 DQBUF (openimp #1967, #1968, #1969, #1970, #1976)
 - `ispcore_interrupt_service_routine`: the pending day/night switch, the CSC word, mirror, flip and the first-frame
   `tisp_top_sel` ran on every ISP interrupt (statistics, errors, channel 1 / 2). They now run only on a channel 0
