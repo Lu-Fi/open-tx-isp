@@ -33907,9 +33907,14 @@ static int32_t frame_channel_release(struct inode *inode, struct file *file)
 	(void)inode;
 	if (FC_BAD(chan))
 		return -EINVAL;
-	if (FC32(chan, 0x2d0) != T23_MODULE_RUNNING)
+	/*
+	 * Beyond vendor (openimp #1927): the vendor (nm 0xd89c) acts only in state 4 and leaves an open, stopped channel in
+	 * state 3; the owner's close returns it to 2 (open is -EBUSY for state 3 and 4).
+	 */
+	if (FC32(chan, 0x2d0) != T23_MODULE_RUNNING && FC32(chan, 0x2d0) != T23_MODULE_INIT)
 		return 0;
-	__frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)chan, FC32(chan, 0x24), 0);
+	if (FC32(chan, 0x2d0) == T23_MODULE_RUNNING)
+		__frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)chan, FC32(chan, 0x24), 0);
 	__vb2_queue_free(chan + 0x24, FC32(chan, 0x20c));
 	FC32(chan, 0x2d0) = T23_MODULE_ACTIVATE;
 	return 0;
@@ -34390,13 +34395,21 @@ static int frame_channel_open(struct inode *inode, struct file *file)
 		isp_printf(2, "Frame channel%d is slake now, Please activate it firstly!\n", channel->index);
 		return -1;
 	}
+	/*
+	 * Beyond vendor (openimp #1927): the vendor (nm 0xe57c) takes every state >= 2 and frees the buffers of a
+	 * live stream on a second open.  An open (3) or streaming (4) channel is busy; the claim is under mlock.
+	 */
+	if (channel->state != T23_MODULE_ACTIVATE) {
+		private_mutex_unlock((struct mutex *)channel->mlock);
+		return -EBUSY;
+	}
+	channel->state = T23_MODULE_INIT;
 	private_mutex_unlock((struct mutex *)channel->mlock);
 	memset(&channel->fmt, 0, sizeof(channel->fmt));
 	channel->out_frames = 0;
 	channel->losed_frames = 0;
 	private_init_completion((struct completion *)channel->completion);
 	__vb2_queue_free((uintptr_t)channel->vbq, channel->num_buffers);
-	channel->state = T23_MODULE_INIT;
 	return 0;
 }
 

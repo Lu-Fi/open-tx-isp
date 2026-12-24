@@ -4406,3 +4406,9 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #1927: T23 second open of a busy frame channel is -EBUSY, the owner's close frees it (beyond vendor)
+.PHONY: t23_fcopen_1927_check
+CHECK_TARGETS += t23_fcopen_1927_check
+t23_fcopen_1927_check:
+	sh ./t23_fcopen_1927_host.sh --mutate
