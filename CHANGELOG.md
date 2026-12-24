@@ -1117,6 +1117,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
+
+- `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second
+  REQBUFS(n) without REQBUFS(0) stored `buffers[old + i]` past `buffers[64]` (over the count word +0x218, the busy
+  flag, remote and channel id) and set count = old + n. Stock frame_channel_unlocked_ioctl (tx-isp-t41.ko 0x11320)
+  re-reads +0x218 after the free (0x116ec / 0x11744) and stores count = allocated (0x117d4); ours does the same now.
+  Proof: `t41_reqbufs_2143_check` (source guard, 4 source mutants; `oracle_t41_reqbufs_2143.py` sequences of
+  REQBUFS calls vs stock, 0 mismatches, every branch instruction run; old code 173 of 400 cases differ). Host only,
+  no device run.
+
 ## 2026-12-23: T41 AE fixed-point divide with a zero divisor like the vendor on the XBurst2 (openimp #1860, #1501)
 
 - `t41ae_fix_div_32_at` (stock `fix_point_div_32`, 0x174e0) returned `1 << (pos - 1)` for a zero divisor. The stock
