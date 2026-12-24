@@ -386,10 +386,14 @@ Block bisect (each run one boot, metrics only, media discarded):
   access right after the restart.  f337ddda marks every
   system_reg_read/write (offset) and the ISR entries to name the register.
 - Panic/hang forensics on the Eufy: `panic_dump_phys=0xe9f0000` (module
-  param, rmem tail): on panic the printk ring is copied there, every
-  marked step writes into a ring at +0x100; after the reboot
+  param, rmem tail; OFF by default since openimp #1942): on panic/oops the
+  printk ring is copied there as text (kmsg_dump API, no fixed kernel
+  addresses), every marked step writes into a ring at +0x100; after the reboot
   `t40prod/panicdump.sh out.txt` (mmap /dev/mem via t40prod/memdump) prints
-  both.  `echo dumplog > /proc/tx_isp_t40_recovered` tests the copy.
+  both.  `echo dumplog > /proc/tx_isp_t40_recovered` tests the copy.  The
+  value is refused (log line, recorder stays off) unless the 64 KB window lies
+  inside the `rmem=` region of the running command line; the window must not
+  be used by the rmem allocator (Eufy `rmem=170M@0x4000000`: last 64 KB).
 - Flight recorder c5-c8c: the restart hung on a CSI or VIC register access
   at a random point of the CSI/VIC bring-up (CSI reg04/reg28, the first
   core IRQ after it, vic_core_s_stream).  CPM clock gates are identical
@@ -435,7 +439,8 @@ module built against the Eufy 4.4.94 tree, `tests/check_ko_symbols.sh` OK):
 - The streamer 30 min soak clean (t9b), 15/15 stop/start cycles + 3/3 framesource
   idle off/on cycles clean (c10) after 1284cb0e.
 - Forensics: panic log copy and flight recorder in the rmem tail
-  (`panic_dump_phys=0xe9f0000`), reader `t40prod/panicdump.sh`.
+  (`panic_dump_phys=0xe9f0000`, off by default, validated against `rmem=`,
+  openimp #1942), reader `t40prod/panicdump.sh`.
 
 Open:
 1. rmmod: the core remove (exit step 10 = `tx_isp_core_remove`, run first
