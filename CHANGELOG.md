@@ -27,6 +27,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   stream ran on; before, the first value other than 1 stopped it for good.
 - Guard `tests/check_t31_bypass_2517.sh`: the real control arms on the host, red on the old code, 7 mutants.
 
+## 2026-12-24: T31 AWB: a frame without pixels leaves CT detection through the stock fail exit (openimp #2028, part)
+- `Tiziano_Awb_Ct_Detect` with no zone above the pixel threshold only broke the inner loop and ran on with all
+  zones clamped to the (rg_pos[0], bg_pos[0]) corner; the stock leaves at once with status 1, CT 5000 and unity
+  ratios (0x1a160 `b 0x1b30c`). Visible when the weight mesh is not 0 at that corner, e.g. the flat mesh of AWB
+  algorithm 1 (#2018): ours reported a white point and kept the gain ramp running.
+- Proof: with the next entry (`t31_awb_fpga_oracle` runs algorithm 1 over empty scenes; mutation back to `break`
+  dies). The cluster-mode part of the issue (B5-01) is open.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
