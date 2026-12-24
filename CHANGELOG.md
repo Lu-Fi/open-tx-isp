@@ -752,6 +752,18 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 frame queue: done list under one lock, QBUF byte stores like stock (openimp #2147, A-03 / A-13)
+
+- A-03 (beyond vendor): the done list and done_count were changed under two spinlocks (frame_chan_event and the
+  proc show: channel +0x2e0; DQBUF unlink: +0x230, as stock 0x11320): the frame IRQ on one core and DQBUF on the
+  other could interleave on the SMP T41. `t41_frame_channel_dqbuf_clean` unlinks under +0x2e0 now (no nesting:
+  DQBUF takes it twice in sequence, frame_chan_event once). BEYOND_VENDOR row.
+- A-13: QBUF wrote 32-bit words at buffer +0x4c (cleared +0x4d..+0x4f) and dropped the first store; stock writes
+  bytes (sb 1 at 0x11ad4 after the buffer lookup, 2 at 0x11bc8, 0x1e at 0x11c60). Ours does the same. A-14 open.
+  Proof: `t41_frame_queue_2147_check` (source guard, 4 source mutants; object check: QBUF has 4 sb / 0 sw at +76,
+  old object 0 / 3; `model_t41_dqbuf_lock_2147.py` 200 cases: every lock / unlock on +0x2e0, unlink inside, count
+  - 1; old code 200/200 differ; 3 rebuilt mutants die). Host only; device proof owed (stream + DQBUF soak).
+
 ## 2026-12-24: T41 SetCCMAttr follows the stock top-bypass branch table (openimp #2153, A4-06)
 
 - `t41_tuning_ccm` put the user matrix into the CCM block and the BCSH matrix in every state: applied twice when
