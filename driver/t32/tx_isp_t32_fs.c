@@ -59,6 +59,7 @@ static u32 t32_fs_copy_to_user(u32 user, const u8 *src, u32 n)
 #undef copy_from_user
 #undef copy_to_user
 #include "tx_isp_t32_fch.h"
+#include "tx_isp_t32_fsfmt.h"
 #include "tx_isp_t32_fch_dq.h"
 #pragma pop_macro("copy_to_user")
 #pragma pop_macro("copy_from_user")
@@ -443,11 +444,29 @@ static void t32_fs_streamoff(struct t32_fchan *f)
 
 /* ---- vendor format ioctls (tx_isp_t32_fch.h) ---- */
 
-/* the frame channel's remote (vendor: the ISP core, or the IVDC for channel 0 in direct mode) */
+/* the ISP core's copy of each channel format (vendor fc + 0, ispcore_pad_event_handle 0x3000001 / 2; #2173) */
+static u8 t32_fs_core_fmt[T32_MSCA_CHANNELS][T32_FSFMT_BYTES];
+
+/*
+ * the frame channel's remote (vendor: the ISP core, or the IVDC for channel 0 in direct mode, whose pad
+ * forwards get / set format to the ISP core pad after its own part)
+ */
 static int t32_fs_remote_event(u32 ch, u32 cmd, u8 *data)
 {
-	if (cmd == T32_EV_SET_FMT && t32_ivdc_direct(ch))
-		return t32_ivdc_set_fmt(data);
+	int r;
+
+	if (ch >= T32_MSCA_CHANNELS)
+		return 0;
+	if (cmd == T32_EV_SET_FMT) {
+		if (t32_ivdc_direct(ch)) {
+			r = t32_ivdc_set_fmt(data);
+			if (r)
+				return r;
+		}
+		t32_fsfmt_set(t32_fs_core_fmt[ch], data);
+	} else if (cmd == T32_EV_GET_FMT) {
+		t32_fsfmt_get(t32_fs_core_fmt[ch], t32_core_bypass(0), data);
+	}
 	return 0;
 }
 

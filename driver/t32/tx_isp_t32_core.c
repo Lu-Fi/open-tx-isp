@@ -1964,6 +1964,12 @@ int t32_core_flip_ready(void)
 	return vi->registered && vi->sd && vi->streaming && t32_clk_users;
 }
 
+/* the BYPASS_SENSOR flag of an input (vendor core device +1148 + 4 * input), read by the format events (#2173) */
+u32 t32_core_bypass(u32 input)
+{
+	return input < T32_BIN_VIS ? ACCESS_ONCE(core.bypass[input]) : 0;
+}
+
 /*
  * the sensor attribute's data type (+0x94, linear / WDR): the VIC release value of a flip (#689) and,
  * on T33, of the bin switch hold too (openimp #2177: tx-isp-t33.ko 0x2fc8-0x2ff4)
