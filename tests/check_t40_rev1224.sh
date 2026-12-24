@@ -1,5 +1,5 @@
 #!/bin/sh
-# check_t40_rev1224.sh   (openimp #2115, #2116, #2118 ...)
+# check_t40_rev1224.sh   (openimp #2115, #2116, #2118, #2119 ...)
 # T40 fixes of the 2026-12-24 driver review, each against the stock tx-isp-t40.ko in Unicorn
 # (tools/ko_emu/oracle_t40_rev1224.py on the harness of oracle_t40_ho1224.py).  Equal means: stop reason, return value,
 # callee log, objects; every stock instruction run; single-instruction mutants of our functions must all die.
@@ -17,6 +17,7 @@ done <<'LIST'
 3@a default MSCA pass writes the post-scale crop position as 0 (#2116)@base + 0x28, crop_pos
 1@the shadow MSCA pass writes the post-scale crop position as 0 (#2116)@regtrace_t40_msca_shadow_pair(crop_pos, base + 0x28, &pairs);
 1@tisp_ae_api_get_exp_list reads the ladder at &ctx[87] instead of through the pointer (#2118)@    uint32_t *ladder = (uint32_t *)(uintptr_t)ctx[87];
+1@a later open of /dev/tx-isp wipes the shared context again (#2119)@    if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1)
 LIST
 [ $r = 0 ] || exit 1
 echo "$n: source ok"
