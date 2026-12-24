@@ -338,6 +338,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T31 build guards run in kernel 7.x builds (openimp #2032, part 1)
+- The export whitelist check and the libgcc import check (#1166) hung on `always += <file>`, which kbuild of kernel
+  5.x and later ignores (`always-y` only): both never ran in 7.x builds. `driver/t31/Kbuild` now sets `always` and
+  `always-y`; `driver/t40/Kbuild` and the guard `kbuild_always_2032_check` follow in a separate T40 step.
+- `tests/check_isp_exports.sh` could not read the exports of a 6.5+ object (no `__ksymtab_strings` before modpost):
+  it now also takes the `__export_symbol_<name>` symbols. Without this the revived guard failed every 7.x build.
+- Proof: T31 builds against 3.10.14 and 7.x both produce `tx_isp_t31_exports.checked` and `tx-isp-t31.libgcc`
+  ("29 known imports exported" in both).
+
 ## 2026-12-24: T31 ADR main parameter words come from the tuning bin (openimp #2022)
 - `tiziano_adr_params_refresh` always loaded `param_adr_para_array` (8 words: registers 0x4004..0x4450) from the
   built-in copy; the stock copies it from the active bank (tparams + 0x221ec = bank + 0x1102c, 32 bytes) like the
