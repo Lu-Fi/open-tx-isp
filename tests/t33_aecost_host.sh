@@ -9,15 +9,20 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 CC=${T33_CC:-${T40_CC:-}}; IQ=${T33_IQ_BIN:-}
 if [ ! -r "$IQ" ] || [ ! -x "$CC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then echo "t33_aecost_host: SKIP (T33_IQ_BIN / T33_CC / python3 unicorn+pyelftools missing)"; [ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0; fi
-REF=878bd768328d2199; MAX=100000
+# openimp #1936: the trace belongs to the bin.  Both cv2005-PRJ008-day.bin builds are recorded (2026-12-24, unchanged
+# from b15ace466 to next): the ingenic-sdk sensor-iq bin tools/oracle_env.sh sets since #1581 and the T33L flash bin
+# the guard was written with (82001 instructions per frame, limit 100000; the SDK bin 54242, limit 66000 = the same
+# 1.22 x headroom).
+BIN=$(md5sum < "$IQ" | cut -c1-8)
+case $BIN in 307538a2) REF=7eb74addc2380a3f; MAX=66000;; c07bdd1d) REF=878bd768328d2199; MAX=100000;;
+*) echo "t33_aecost_host: SKIP (IQ bin md5 $BIN has no recorded AE trace: 307538a2 SDK / c07bdd1d T33L flash)"; [ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0;; esac
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
 D=$HERE/t33_aecost; PY="python3 $HERE/../tools/ko_emu/prof_t33_ae.py"
 "$D/build_emu.sh" "$CC" $W/ok.o || { echo "t33_aecost_host: FAIL build"; exit 1; }
 $PY $W/ok.o "$IQ" --max $MAX > $W/log || { cat $W/log; echo "t33_aecost_host: FAIL"; exit 1; }
 grep "insns/frame" $W/log
 if ! grep -q "^t33 ae: trace $REF\$" $W/log; then
-	if [ "$(md5sum < "$IQ" | cut -c1-8)" != "${T33_AECOST_BIN_MD5:-$(md5sum < "$IQ" | cut -c1-8)}" ]; then echo "t33_aecost_host: SKIP (another IQ bin)"; exit 0; fi
-	grep "trace" $W/log; echo "t33_aecost_host: FAIL the AE result trace changed (expected $REF; another bin than cv2005-PRJ008-day gives another trace)"; exit 1
+	grep "trace" $W/log; echo "t33_aecost_host: FAIL the AE result trace changed (expected $REF for IQ bin $BIN)"; exit 1
 fi
 NM=0; NF=0
 mut() {		# mut FILE FROM TO : the run must fail (limit) or give another trace
