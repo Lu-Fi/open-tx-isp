@@ -2,7 +2,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../driver/t20/sdk/source/apical-isp/tx-isp-param-validate.h"
+#ifdef TXP_TARGET32
+/* the target is 32 bit: unsigned long products wrap there (openimp #1956 B-05) */
+#define long int
+#endif
+#ifndef TXP_HDR
+#define TXP_HDR "../driver/t20/sdk/source/apical-isp/tx-isp-param-validate.h"
+#endif
+#include TXP_HDR
 
 static int failures;
 
@@ -40,8 +47,9 @@ static void w16(unsigned long off, unsigned int v) { unsigned short s = v; memcp
 #define LT 12u
 static const unsigned char used[3] = { 1, 0, 1 };
 
-/* version | h0 | t0 day 2x2x2, night | t2 day 1x3x4, night | h1 + 8 customer bytes */
-static unsigned long build(void)
+/* version | h0 | t0 day 2x2x2, night | t2 day 1x3x4, night | h1 + 8 customer bytes;
+ * build_t0: t0 dims and its data bytes per half */
+static unsigned long build_t0(unsigned int r, unsigned int c, unsigned int wd, unsigned long bytes)
 {
 	unsigned long off = 24, h0, h1;
 
@@ -49,8 +57,8 @@ static unsigned long build(void)
 	memcpy(BUF, "VER1.0\0\0", 8);
 	memcpy(BUF + 8, "header0\0", 8);
 	h0 = off;
-	w16(off + 4, 2); w16(off + 6, 2); w16(off + 8, 2); off += LT + 8;
-	w16(off + 4, 2); w16(off + 6, 2); w16(off + 8, 2); off += LT + 8;
+	w16(off + 4, r); w16(off + 6, c); w16(off + 8, wd); off += LT + bytes;
+	w16(off + 4, r); w16(off + 6, c); w16(off + 8, wd); off += LT + bytes;
 	w16(off + 4, 1); w16(off + 6, 3); w16(off + 8, 4); off += LT + 12;
 	w16(off + 4, 1); w16(off + 6, 3); w16(off + 8, 4); off += LT + 12;
 	w32(16, off - h0);
@@ -61,6 +69,17 @@ static unsigned long build(void)
 	w32(off + 16, 0x11223344u); w32(off + 20, 0x55667788u);
 	w32(off + 12, crc((const unsigned int *)(BUF + h1 + 16), 2));
 	return h1 + 24;
+}
+
+static unsigned long build(void) { return build_t0(2, 2, 2, 8); }
+
+/* header0 CRC after an edit inside header0 */
+static void fixcrc(void)
+{
+	unsigned int hs;
+
+	memcpy(&hs, BUF + 16, 4);
+	w32(20, crc((const unsigned int *)(BUF + 24), hs / 4));
 }
 
 int main(void)
@@ -88,6 +107,15 @@ int main(void)
 	/* a table larger than the rest of the file (dims 0xffff^3 must not wrap) */
 	w16(24 + 4, 0xffff); w16(24 + 6, 0xffff); w16(24 + 8, 0xffff);
 	CHECK(txp_param_validate(&v, BUF, n) == -1); n = build();
+	/* night header with larger dims than the day table (the loader steps over it with the day size) */
+	w16(24 + LT + 8 + 4, 3); fixcrc(); CHECK(txp_param_validate(&v, BUF, n) == -1); n = build();
+	w16(24 + LT + 8 + 8, 1); fixcrc(); CHECK(txp_param_validate(&v, BUF, n) == -1); n = build();
+	fixcrc(); CHECK(txp_param_validate(&v, BUF, n) == 0);
+	/* 0x8000 x 0x8000 x 4 = 2^32: wraps to 0 in a 32-bit product, the bin then looks consistent */
+	n = build_t0(0x8000, 0x8000, 4, 0); CHECK(txp_param_validate(&v, BUF, n) == -1);
+	n = build_t0(0xffff, 0x8001, 0x8000, 0); CHECK(txp_param_validate(&v, BUF, n) == -1);
+	n = build_t0(0, 0xffff, 0xffff, 0); CHECK(txp_param_validate(&v, BUF, n) == 0);
+	n = build();
 	/* fw table space too small for the day tables (8 + 12 = 20 bytes) */
 	v.fw_cap = 19; CHECK(txp_param_validate(&v, BUF, n) == -1); v.fw_cap = 20;
 	CHECK(txp_param_validate(&v, BUF, n) == 0);
@@ -97,6 +125,6 @@ int main(void)
 	if (failures)
 		fprintf(stderr, "%d failure(s)\n", failures);
 	else
-		printf("tx_isp_t20_param_validate_test: ok\n");
+		printf("tx_isp_t20_param_validate_test: ok (%u-bit unsigned long)\n", (unsigned)(8 * sizeof(unsigned long)));
 	return failures ? 1 : 0;
 }

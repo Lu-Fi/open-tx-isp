@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T10/T20 driver review fixes, round 2 (openimp #1950, #1951, #1956-#1960)
+
+Host proofs only (no camera); device / QEMU proofs owed where named.
+
+- **#1956 IQ bin validator, hi-light table count (B-05, TV-3):** `txp_param_validate`
+  (`driver/t20/sdk/source/apical-isp/tx-isp-param-validate.h`) checks `rows * cols * width` by division, so the
+  product cannot wrap in the target's 32-bit `unsigned long` (0x8000 x 0x8000 x 4 was 0 and passed), and requires
+  the night header to carry the day dims (the loader steps over the night table with the day size). All 102 T10 / T20
+  ISP bins of the SDK `sensor-iq` tree have equal day / night dims. `apical_isp_hi_light_depress_s/g_ctrl` return
+  -EINVAL when table AE_BALANCED_LINEAR has fewer than three elements (stock 0x619c uses `v[2]` unchecked).
+  Proof: `tests/check_t20_param_validate_1956.sh --mutate` (32-bit build of the host test, 3 mutants die),
+  `tests/check_t20_hilight_count_1956.sh --mutate` (real function text, widths 1 / 2 / 4, 2 mutants die).
+
 ## 2026-12-24: T10/T20 driver review fixes: ROI, stream-off, video-in, release, fps word, compact AWB CT (openimp #1948-#1955)
 
 Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source. Host proofs only, device / QEMU rows owed.

@@ -3537,6 +3537,8 @@ static int apical_isp_hi_light_depress_s_ctrl(struct tx_isp_core_device *core, s
 	cols = table[_CALIBRATION_AE_BALANCED_LINEAR]->cols;
 	width = table[_CALIBRATION_AE_BALANCED_LINEAR]->width;
 	size = rows*cols*width;
+	if (rows * cols < 3)	/* v[2] below */
+		return -EINVAL;
 
 	data = kzalloc(size, GFP_KERNEL);
 	if(!data){
@@ -3605,6 +3607,8 @@ static int apical_isp_hi_light_depress_g_ctrl(struct tx_isp_core_device *core, s
 	cols = table[_CALIBRATION_AE_BALANCED_LINEAR]->cols;
 	width = table[_CALIBRATION_AE_BALANCED_LINEAR]->width;
 	size = rows*cols*width;
+	if (rows * cols < 3)	/* v[2] below */
+		return -EINVAL;
 
 	data = kzalloc(size, GFP_KERNEL);
 	if(!data){
