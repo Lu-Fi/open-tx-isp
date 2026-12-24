@@ -5446,9 +5446,11 @@ static void ae0_tune2_tables(const struct ae0_tune *t)
     }
 }
 
-/* Phase C: push this frame's sample into the 15-entry FIFO and return the smoothed luma: the sample itself on
- * the first frame (the FIFO is filled with it) and until AE was stable once, else the mean of the newest
- * <depth> entries weighted with their position (1..15).  Never 0. */
+/* Phase C: push this frame's sample into the 15-entry FIFO and return the smoothed luma: the sample itself until
+ * AE was stable once, else the mean of the newest <depth> entries weighted with their position (1..15).  Never 0.
+ * The first frame (IspAeFlag 1) sets the sample-only flag from _ae_stat[1] alone and keeps the bin-seeded FIFO, so
+ * a bin that starts "stable" takes the FIFO mean on frame 1 like the stock module (tx-isp-t31.ko ae0_tune2
+ * 0x50e58..0x50e8c, openimp #1928). */
 static uint32_t ae0_tune2_luma(const struct ae0_tune *t)
 {
     uint32_t depth = ae_fifo_depth_override ? ae_fifo_depth_override : _exp_parameter.data[2];
@@ -5459,26 +5461,22 @@ static uint32_t ae0_tune2_luma(const struct ae0_tune *t)
         ae0_ev_fifo[i - 1] = ae0_ev_fifo[i];
     ae0_ev_fifo[14] = t->sample;
 
-    if (IspAeFlag == 1) {
-        /* OEM keeps the seeded FIFO here and uses the sample itself */
+    if (IspAeFlag == 1)
         ftune_wmeans_state = t->stable != 1;
+    else if (t->stable == 1)
+        ftune_wmeans_state = 0;
+    if (ftune_wmeans_state == 1) {
         luma = t->sample;
     } else {
-        if (t->stable == 1)
-            ftune_wmeans_state = 0;
-        if (ftune_wmeans_state == 1) {
-            luma = t->sample;
-        } else {
-            if (depth == 0)
-                depth = 1;
-            if (depth > 15)
-                depth = 15;
-            for (i = 15 - depth; i < 15; i++) {
-                sum_wv += (i + 1) * ae0_ev_fifo[i];
-                sum_w += i + 1;
-            }
-            luma = sum_wv / sum_w;
+        if (depth == 0)
+            depth = 1;
+        if (depth > 15)
+            depth = 15;
+        for (i = 15 - depth; i < 15; i++) {
+            sum_wv += (i + 1) * ae0_ev_fifo[i];
+            sum_w += i + 1;
         }
+        luma = sum_wv / sum_w;
     }
     return luma ? luma : 1;
 }
