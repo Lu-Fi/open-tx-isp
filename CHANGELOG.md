@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 IVDC ring guard after a ring free (openimp #2093)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_ivdc_free_ring` (direct mode) freed the channel 0 line ring but kept
+  `regtrace_t23_ivdc_ring_n` / `regtrace_t23_ivdc_ring_paddr`; IVDC reg 0x34 still holds the freed address, so the
+  #800 guard `regtrace_t23_ivdc_ring_check` took the freed ring for programmed and the next channel 0 STREAMON let
+  the IVDC DMA write into freed pages (REQBUFS(0), or a REQBUFS whose allocation failed after the free); the
+  reassert path could also write the stale ring registers back. Both are cleared now; the STREAMON gets -EIO.
+  Stock has no ring guard (ivdc_pad_event_handle 0x1cdac frees the ring too); the guard is ours.
+- Guard `t23_ivdc_ring_free_2093_check`: host model of both real bodies, 2 source mutants die. Host proof only.
+
 ## 2026-12-24: T23 split flip without double V flip on SDK template sensors (openimp #2102)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_sensor_flip_set`: the SDK `sensor_set_vflip` of sc3336 / sc2331 /
   gc2083 / sc231hai / sc200ai (`int ret = -1; ret += sensor_read(); ret += sensor_write();`) returns -1 after a
