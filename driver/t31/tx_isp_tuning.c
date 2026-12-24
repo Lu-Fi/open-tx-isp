@@ -719,7 +719,10 @@ static uint32_t sdns_ave_thres_intp;
 static uint32_t _awb_mode[3] = {0, 0, 0};
 static uint8_t  awb_frz = 0;
 static uint32_t awb_mode_flag;
-static uint32_t awb_algo_mode;
+/* The AWB algorithm flag is the last word of _light_src like in the stock module (.data 0x2725c + 76,
+ * tiziano_s_wb_algo 0x195b8): a bank load and parameter id 0x2d write it too. */
+static uint8_t  _light_src[0x50] __aligned(4);
+#define awb_algo_mode (*(uint32_t *)(_light_src + 0x4c))
 static uint32_t awb_ct_manual;
 static uint32_t _awb_trend = 1;
 
@@ -13465,7 +13468,6 @@ static uint8_t  _awb_mf_para[0x18] = {
 static uint32_t _awb_ct = 0x1388;
 static uint32_t _awb_ct_last = 0x1388;
 static uint32_t _wb_static[2] = { 0x400, 0x400 };
-static uint8_t  _light_src[0x50];
 static uint32_t _light_src_num;
 static uint8_t  _rg_pos[0x3c];
 static uint8_t  _bg_pos[0x3c];
@@ -13479,6 +13481,9 @@ static uint8_t  _rgbg_weight[0x384];
 static uint8_t  _color_temp_mesh[0x384];
 static uint8_t  _awb_wght[0x384];
 static uint8_t  _rgbg_weight_ot[0x384];
+/* CT-detect mesh of AWB algorithm 1 (stock _rgbg_weight_global, .data 0x26a48: 225 words of 0x80; no bank copy,
+ * no parameter id) */
+static const uint32_t _rgbg_weight_global[AWB_STATS_ZONES] = { [0 ... AWB_STATS_ZONES - 1] = 0x80 };
 static uint8_t  _ls_w_lut[0x808];
 static uint32_t awb_zone_rg[AWB_STATS_ZONES];
 static uint32_t awb_zone_bg[AWB_STATS_ZONES];
@@ -13491,7 +13496,6 @@ static uint32_t awb_zone_pix_cnt[AWB_STATS_ZONES];
 static uint32_t awb_zone_rg_global;
 static uint32_t awb_zone_bg_global;
 static uint32_t awb_gain_track[2] = { 0x100, 0x100 };
-static uint8_t *awb_rgbg_weight_active = _rgbg_weight;
 static uint32_t awb_zone_cache_valid;
 static uint32_t awb_start_gain0;       /* OEM data_99f80 */
 static uint32_t awb_start_gain1;       /* OEM data_99f84 */
@@ -13854,8 +13858,8 @@ static int tiziano_awb_set_hardware_param(void)
     /* OEM EXACT: threshold writes via system_reg_write_awb (latches 0xb000=1).
      * awb_algo_mode maps to OEM data_99f58; awb_mode_flag maps to OEM ModeFlag.
      * Normal-mode values come from the validated AWB hardware shadow block. */
-    if (awb_algo_mode == 1) {
-        /* data_99f58 != 0 path: wide-open thresholds */
+    if (awb_algo_mode != 0) {
+        /* algorithm flag set (stock 0x19054: lw 76(_light_src), bnez): wide-open thresholds */
         system_reg_write_awb(1, 0xb028, 0x0fff0001);
         system_reg_write_awb(1, 0xb02c, 0x0fff0001);
         system_reg_write_awb(1, 0xb030, 0x00000100);
@@ -19152,9 +19156,8 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 		u32 ct_detect_rg_bg[2] = { 0x100, 0x100 };
 		u32 ct_detect_ct = 5000;
 		u32 cl_params[6];
-		/* OEM dynamically selects CT arrays based on ambient light level.
-		 * awb_rgbg_weight_active was already set by JZ_Isp_Awb.
-		 * Use same criteria for CT threshold and CT para arrays. */
+		/* The stock JZ_Isp_Awb (0x18948) selects the CT arrays by ambient light level;
+		 * algorithm 1 then replaces only the weight mesh by the global one. */
 		const uint32_t *ct_th_active;
 		const uint32_t *ct_para_active;
 		const uint32_t *ct_wght_mesh_active;
@@ -19181,6 +19184,8 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 			ct_wght_mesh_active = (const uint32_t *)_rgbg_weight_ot;
 			active_light_src_num = 0;
 		}
+		if (awb_algo_mode == 1)
+			ct_wght_mesh_active = _rgbg_weight_global;
 
 		/* Store globals for diagnostics */
 		if (rg_pix_cnt) {
@@ -19560,8 +19565,6 @@ static int JZ_Isp_Awb(void)
 	uint32_t wb_attr_mode = 0;
 	u32 normal_rg = (awb_hw_rg_th_high << 16) | awb_hw_rg_th_low;
 	u32 normal_bg = (awb_hw_bg_th_high << 16) | awb_hw_bg_th_low;
-	u32 ev_low = _awb_mode[0] << 10;
-	u32 ev_high = _awb_mode[1] << 10;
 	u32 lowlight_rg = ((_awb_lowlight_rg_th[1] & 0x0fff) << 16) |
 		(_awb_lowlight_rg_th[0] & 0x0fff);
 	u32 switch_ev = _awb_mode[2] << 10;
@@ -19586,15 +19589,6 @@ static int JZ_Isp_Awb(void)
 	}
 
 	_awb_ct_last = _awb_ct;
-	if (awb_algo_mode == 1) {
-		awb_rgbg_weight_active = _rgbg_weight;
-	} else if (awb_ev_data < ev_low) {
-		awb_rgbg_weight_active = _rgbg_weight_ot;
-	} else if (awb_ev_data >= ev_high) {
-		awb_rgbg_weight_active = _rgbg_weight;
-	} else {
-		awb_rgbg_weight_active = _rgbg_weight_ot;
-	}
 
 	T31_AWB_T1X_CALL(Tiziano_awb_fpga(awb_array_r, awb_array_g, awb_array_b, awb_array_p));	/* #1133 B / C, default off */
 	/* vendor 0x18b6c: wake a custom AWB library waiting in get-handle */
