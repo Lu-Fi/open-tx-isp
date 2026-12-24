@@ -2611,6 +2611,12 @@ t31_wdr_mask_2015_check:
 CHECK_TARGETS += t31_wdr_mask_2015_check
 .PHONY: t31_wdr_mask_2015_check
 
+# openimp #2010: T31 tx_isp_vic_start BT601 / BT656 / BT1120: ordered VIC register writes vs the vendor module (need T31_OEM_KO)
+.PHONY: t31_vic_bt_2010_oracle
+ORACLES += t31_vic_bt_2010_oracle
+t31_vic_bt_2010_oracle:
+	sh ./t31_vic_bt_2010_oracle.sh
+
 # openimp #2030: T31 gib_ir_mode / gib_ir_value start with the stock .data words; DEIR IR update writes like the stock
 t31_gib_ir_2030_check:
 	sh ./check_t31_gib_ir_2030.sh
