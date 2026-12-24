@@ -5116,3 +5116,11 @@ t31_binoracle_defogsp:
 ORACLES += t31_binoracle_p539dnr
 t31_binoracle_p539dnr:
 	./t31_binoracle/run.sh p539dnr
+
+# openimp #1820 (hand oracles for the UNGEN rows of the 2026-12-24 re-validation), #1913: T31 private_capable / clk_put /
+# i2c_transfer / i2c_set_clientdata / i2c_del_driver / i2c_add_driver(_addr), tx_isp_csi_slake_subdev,
+# tisp_sdns_refresh_gain against the stock ko in Unicorn; every source mutation is built and must die
+.PHONY: ho1224_t31_check
+CHECK_TARGETS += ho1224_t31_check
+ho1224_t31_check:
+	sh ./check_ho1224_t31.sh --mutate
