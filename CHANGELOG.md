@@ -376,6 +376,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: T33 ISP soft reset follows the T33 vendor sequence (openimp #2178)
+- After the stop ack the T33 build pulsed the ISP soft reset like the T32 ko (stop released and reset set in one
+  write, reset cleared one access later). tx-isp-t33.ko private_reset_tx_isp_module 0x164f8-0x1658c sets SRBC bit 22
+  with the stop request (bit 21) still held, waits, clears bit 22, waits, then clears bit 21. The T33 build now does
+  that (t32_srbc_reset_pulse; also after the #544 retry); T32 is unchanged. The waits follow the vendor: msleep(2),
+  udelay(1000) with `zeratul_open` (T32 ko 0x177dc, T33 ko 0x164c4; the parameter was accepted but unused).
+  Host model `make -C tests t32_srbc_2178_check` (driver bodies of both builds vs the transcribed vendor function,
+  ack after 0..499 polls, both zeratul_open values; 12 mutants killed). Device proof owed: T33L 200 x open/close,
+  stop-ack retries counted (srbc_debug=1).
+
 ## 2026-12-24: T33 VIC hold release 0x4410 for sensor data type 2 (openimp #2177)
 - After a sensor flip (0x73) and a day/night bin switch the T33 build released the VIC hold (VIC 0x1a8, both
   VICs) always with 0x4440. tx-isp-t33.ko isp_vic_interrupt_service_routine 0x2fc8-0x2ff4 writes 0x4410 when the

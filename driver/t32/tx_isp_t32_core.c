@@ -1432,7 +1432,7 @@ MODULE_PARM_DESC(isp_cache_line, "isp cache line (top IPC memory lines, #759)");
 module_param(atlas_open, int, 0444);
 MODULE_PARM_DESC(atlas_open, "atlas open (accepted, unused)");
 module_param(zeratul_open, int, 0444);
-MODULE_PARM_DESC(zeratul_open, "zeratul open (accepted, unused)");
+MODULE_PARM_DESC(zeratul_open, "zeratul open (ISP reset waits udelay(1000) instead of msleep(2), like the vendor)");
 
 struct t32_clk_parent {
 	const char *mux;
@@ -1632,7 +1632,7 @@ int t32_core_clk_active(void)
 
 /*
  * private_reset_tx_isp_module: CPM SRBC (0x100000c4) bit 21 stop request,
- * wait for bit 20 (stopped), then pulse bit 22 (ISP soft reset).  The vendor
+ * wait for bit 20 (stopped), then pulse bit 22 (ISP soft reset, t32_srbc_reset_pulse).  The vendor
  * module does it right after the clocks are on, before the first ISP
  * register write (QEMU trace: clock on, soft reset, 0x22028).  Without it the
  * T33 silicon never ran a register list (openimp #393).
@@ -1662,6 +1662,34 @@ static void t32_srbc_dump(const char *tag)
 	}
 }
 
+/* the vendor's reset wait: msleep(2), udelay(1000) with zeratul_open (T32 ko 0x177dc, T33 ko 0x164c4) */
+static void t32_srbc_wait(void)
+{
+	if (zeratul_open)
+		udelay(1000);
+	else
+		msleep(2);
+}
+
+/*
+ * The soft reset after the stop ack.  T32 ko 0x17810-0x1783c: stop released and reset set in one write, reset
+ * cleared in the next.  T33 ko 0x164f8-0x1658c (openimp #2178): reset set with the stop still held, wait, reset
+ * cleared, wait, then the stop released.
+ */
+static void t32_srbc_reset_pulse(void __iomem *srbc)
+{
+#ifdef TX_ISP_T33
+	writel(readl(srbc) | (1u << 22), srbc);
+	t32_srbc_wait();
+	writel(readl(srbc) & ~(1u << 22), srbc);
+	t32_srbc_wait();
+	writel(readl(srbc) & ~(1u << 21), srbc);
+#else
+	writel((readl(srbc) & ~(1u << 21)) | (1u << 22), srbc);
+	writel(readl(srbc) & ~(1u << 22), srbc);
+#endif
+}
+
 static void t32_isp_soft_reset(void)
 {
 	void __iomem *srbc = (void __iomem *)CKSEG1ADDR(0x100000c4);
@@ -1674,11 +1702,10 @@ static void t32_isp_soft_reset(void)
 			if (srbc_debug)
 				pr_info("tx-isp-t32: #625 stop ack after %d polls, srbc %08x\n",
 					500 - tries, readl(srbc));
-			writel((readl(srbc) & ~(1u << 21)) | (1u << 22), srbc);
-			writel(readl(srbc) & ~(1u << 22), srbc);
+			t32_srbc_reset_pulse(srbc);
 			return;
 		}
-		msleep(2);
+		t32_srbc_wait();
 	}
 	t32_srbc_dump("no-ack");
 #ifdef TX_ISP_T33
@@ -1704,12 +1731,11 @@ static void t32_isp_soft_reset(void)
 	writel(readl(srbc) | (1u << 21), srbc);
 	for (tries = 500; tries; tries--) {
 		if (readl(srbc) & (1u << 20)) {
-			writel((readl(srbc) & ~(1u << 21)) | (1u << 22), srbc);
-			writel(readl(srbc) & ~(1u << 22), srbc);
+			t32_srbc_reset_pulse(srbc);
 			pr_warn("tx-isp-t32: ISP stop acknowledged after a held reset pulse (#544)\n");
 			return;
 		}
-		msleep(2);
+		t32_srbc_wait();
 	}
 #endif
 	writel(readl(srbc) & ~(1u << 21), srbc);
