@@ -35266,6 +35266,7 @@ int32_t tisp_bcsh_ct_update(uint32_t channel, uint32_t x, uint32_t ct, uint32_t 
 {
     struct t41_bcsh_state *info;
     const struct t41_bcsh_param_slot *slot;
+    int64_t ret;
 
     info = (void *)(uintptr_t)(&bcsh_info)[channel];
     if (!t41_kernel_data_ptr(info))
@@ -35273,7 +35274,8 @@ int32_t tisp_bcsh_ct_update(uint32_t channel, uint32_t x, uint32_t ct, uint32_t 
     if (info->ccm_manual_en == 1)
         return 1;
 
-    if (tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0) != 0)   /* OEM 0x5dfb4: sw zero,16(sp) */
+    ret = tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);   /* OEM 0x5dfb4: sw zero,16(sp) */
+    if (ret != 0)
         return 0;
     if (channel != 0)
         return 0;
