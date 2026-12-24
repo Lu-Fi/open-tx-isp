@@ -65667,6 +65667,15 @@ static int regtrace_t23_sensor_flip_set(uint32_t mode)
     ret = regtrace_t23_call_sensor_ioctl(REGTRACE_TX_ISP_EVENT_SENSOR_VFLIP,
                                          &value);
     t23_crumb(T23C_SENSOR_FLIP_DONE, (u32)ret & 0xffffU);
+    /*
+     * #2102: the SDK set_vflip template of sc3336 / sc2331 / gc2083 /
+     * sc231hai / sc200ai ("int ret = -1; ret += sensor_read(); ret +=
+     * sensor_write();") returns -1 when both I2C accesses succeeded; an I2C
+     * error adds a negative errno (< -1).  -1 is the flip done, not a refusal:
+     * no MSCA fallback (double flip) for it.  Stock ignores the result.
+     */
+    if (ret == -1)
+        ret = 0;
     if (ret)
         return ret;
     regtrace_t23_sensor_flip_mode = (int)(mode & 3U);
