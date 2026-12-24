@@ -128,6 +128,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T31 SetCCMAttr manual matrix works when BCSH carries the colour matrix; GetCCMAttr returns the live CCM (openimp #2024)
+- `tisp_bcsh_set_attr` mode 1 copied the identity matrix into the six BCSH matrices; the stock (0x2b95c) copies the
+  user matrix (attribute bytes 4..39). It cleared all three `Sthres` words (stock: word 0 only). In any other mode it
+  ran the whole `tiziano_bcsh_params_refresh` (dropping tool-tuned BCSH lists and RGB offsets); the stock re-reads
+  only the six matrices and the two `Sthres` lists from the bank.
+- `tiziano_ct_ccm_interpolation` mirrors the interpolated matrix into `ccm_ctrl` words 1..9 like the stock
+  (0x27254-0x27274), so `tisp_ccm_get_attr` (GetCCMAttr) returns the live matrix.
+- Proof: `t31_bcsh_attr_2024_check` (host run of the source function, stock bank offsets read from the ko, 7
+  mutants); binary oracle block `ccm` now compares `ccm_ctrl` (2 more mutations). Not device-tested.
+
 ## 2026-12-24: T31 build guards run in kernel 7.x builds (openimp #2032, part 1)
 - The export whitelist check and the libgcc import check (#1166) hung on `always += <file>`, which kbuild of kernel
   5.x and later ignores (`always-y` only): both never ran in 7.x builds. `driver/t31/Kbuild` now sets `always` and
