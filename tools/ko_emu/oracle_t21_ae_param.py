@@ -21,10 +21,12 @@ from t21_ae_param_cases import cases as gen_cases, BLK
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
 ap.add_argument("--n", type=int, default=3000); ap.add_argument("--seed", type=int, default=539)
 ap.add_argument("--freeze", default=None)
+ap.add_argument("--public", action="store_true")   # ours: the global tisp_ae_param_array_get / _set (netlink tuning entry, openimp #1973)
 a = ap.parse_args()
 V = KoEmu(a.vendor, max_insns=400_000); O = KoEmu(a.ours, max_insns=400_000)
 VN = dict(get="tisp_ae_param_array_get", set="tisp_ae_param_array_set", dfl="tiziano_deflicker_expt", hw="tiziano_ae_set_hardware_param")
 ON = dict(get="L_tisp_ae_param_array_get", set="L_tisp_ae_param_array_set", dfl="L_tiziano_deflicker_expt", hw="L_tiziano_ae_set_hardware_param")
+if a.public: ON.update(get="tisp_ae_param_array_get", set="tisp_ae_param_array_set")
 def objs(e):
     L = []
     for sec in e.elf.iter_sections():
