@@ -12,6 +12,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   sel 0..3 are unchanged (bin oracle). Host proof `make -C tests t33_bin_sel_1938_check` (mutants: no check, bound 5).
   Host-tested only.
 
+## 2026-12-24: tests: the 20 T32 / T33 glue model proofs move to tests/model_proof_allow.tsv (MODEL-PROVEN)
+- Own code without a vendor counterpart (t3x_alias NOVENDOR) is proven by a host model, not by the vendor binary. Per the
+  user decision of 2026-12-24 these rows form their own class MODEL-PROVEN (tools/model_proof.py: guard ran in the same
+  check, passed, no SKIP, K/K mutants killed, K > 0) and are no longer merge-oracle DEVIATION exceptions in
+  tests/hand_oracle_allow.tsv. Guards unchanged: t32_fs_ho1224_check, t32_glue_ho1224_check, t32_list_ho1224_check.
+
 ## 2026-12-24: tests: hand oracles for 20 T32 / T33 glue functions the re-validation could not prove (openimp #1820)
 - Rows of the 2026-12-24 re-validation (pin ce6a65637) that had no oracle: 16 T32 `NO-ORACLE` rows, the T32 `SKIP`
   row `t32_flk_frame` and 3 T33 `UNGEN` rows. All are our own functions (no vendor function of these names,
