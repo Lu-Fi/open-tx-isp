@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 AWB algorithm 1 (global) weights the zones with the stock flat mesh; the algorithm flag lives in `_light_src` (openimp #2018)
+- With SetAwbAlgo 1 the stock runs CT detection with its own mesh `_rgbg_weight_global` (225 words of 0x80, .data
+  0x26a48; `JZ_Isp_Awb` 0x18a44). Ours had no such table and used the EV-chosen mesh. The table is now built in and
+  replaces only the mesh, as in the stock.
+- The algorithm flag is the last word of `_light_src` like in the stock (+76; `tiziano_s_wb_algo` 0x195b8): a bank
+  load (day/night switch) and parameter id 0x2d write it too. Ours kept a separate word that survived them.
+  `tiziano_awb_set_hardware_param` opens the thresholds for any non-zero flag (stock 0x19054 `bnez`).
+- Proof: `t31_awb_fpga_oracle` now switches the algorithm (1 / 0 / 2 / refused 3) between scenes, also over empty
+  scenes and day/night refreshes: 384 frames equal on the bin set, 4 mutations die. Not device-tested.
+
 ## 2026-12-24: T31 AWB: a frame without pixels leaves CT detection through the stock fail exit (openimp #2028, part)
 - `Tiziano_Awb_Ct_Detect` with no zone above the pixel threshold only broke the inner loop and ran on with all
   zones clamped to the (rg_pos[0], bg_pos[0]) corner; the stock leaves at once with status 1, CT 5000 and unity
