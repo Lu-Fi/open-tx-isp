@@ -2610,6 +2610,13 @@ t31_sensor_slots_2002_check:
 CHECK_TARGETS += t31_sensor_slots_2002_check
 .PHONY: t31_sensor_slots_2002_check
 
+# openimp #2004: T31 WDR parameter bank offsets equal the 51 copies of the stock tiziano_wdr_params_refresh
+t31_wdr_params_2004_check:
+	sh ./check_t31_wdr_params_2004.sh
+	sh ./check_t31_wdr_params_2004.sh --mutate
+CHECK_TARGETS += t31_wdr_params_2004_check
+.PHONY: t31_wdr_params_2004_check
+
 # T40 module exit gates the ISP/CSI clocks it enabled (#152)
 t40_clk_teardown_check:
 	sh ./check_t40_clk_teardown.sh
