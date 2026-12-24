@@ -689,6 +689,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   live anywhere. Without either the target SKIPs as before, now naming `T32_ORACLE_REF`.
   Guard `t32_oracle_refinput_1912_check` (SKIP reason without, PASS of t32_ccmx / t32_aeb with the reference).
 
+## 2026-12-24: T31 hand oracles for nine functions without an automatic spec; CSI slake tests the clock array like stock (openimp #1820, #1913)
+- `tests/check_ho1224_t31.sh` + `tools/ko_emu/oracle_ho1224_t31.py` (make target `ho1224_t31_check`): the stock
+  tx-isp-t31.ko function and our object run in Unicorn on random and edge states, callees trapped and scripted.
+  Covered: `private_capable`, `private_clk_put`, `private_i2c_transfer`, `private_i2c_set_clientdata`,
+  `private_i2c_del_driver`, `private_i2c_add_driver` (+ our `private_i2c_add_driver_addr` behind it),
+  `tx_isp_csi_slake_subdev`, `tisp_sdns_refresh_gain` (= stock `tisp_sdns_all_reg_refresh(gain)`). The stock
+  wrappers call through the kernel interface table (slot read from the stock instruction), ours call the kernel
+  function; our own additions (sensor-info list, sensor module as i2c driver owner, NULL clock entries skipped, CSI
+  state mirror) are listed in the oracle header and checked on our side. 23 source mutations are built and killed.
+- `tx_isp_csi_slake_subdev` walked `sd->clks` when it was an error pointer; stock tests `clks < 0xfffff001`
+  (0x5114). Now the stock test (our `clks` is only ever the array or NULL, so no field effect). Not device-tested
+  (error path; oracle-proven, not bit-exact).
+- `tests/ho1224_kobj.sh`: builds one driver unit with the kernel compile recipe of the binary oracles.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
