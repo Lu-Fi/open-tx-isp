@@ -717,10 +717,14 @@ static int regtrace_t23_awb_hlil_calculate(
     if (!active_zones || !total_mesh_weight)
         goto no_usable_zone;
 
+    /* stock Tiziano_Awb_Ct_Detect (0x156c8-0x15724): weight =
+     * fix_point_mult3_32(q, rgbg_wght, zone_pix_wgh, _awb_wght << q) (#2098) */
     for (i = 0; i < total; ++i) {
         uint32_t weight = regtrace_t23_awb_hlil_mul_q(
-            regtrace_t23_awb_hlil_mesh_weight[i],
-            regtrace_t23_awb_hlil_pixel_weight[i]);
+            regtrace_t23_awb_hlil_mul_q(
+                regtrace_t23_awb_hlil_mesh_weight[i],
+                regtrace_t23_awb_hlil_pixel_weight[i]),
+            regtrace_t23_awb_hlil_zone_weight_mesh[i] << q);
 
         sum_rg += regtrace_t23_awb_hlil_mul_q(
             regtrace_t23_awb_hlil_ratio[i], weight);
@@ -802,8 +806,13 @@ static int regtrace_t23_awb_hlil_calculate(
                     distance_weight = regtrace_t23_awb_hlil_mesh_weight[i];
                 }
                 regtrace_t23_awb_hlil_distance_weight[i] = distance_weight;
+                /* stock 0x15c08: mult3(q, weight, zone_pix_wgh,
+                 * _awb_wght << q) (#2098) */
                 weight = regtrace_t23_awb_hlil_mul_q(
-                    distance_weight, regtrace_t23_awb_hlil_pixel_weight[i]);
+                    regtrace_t23_awb_hlil_mul_q(
+                        distance_weight,
+                        regtrace_t23_awb_hlil_pixel_weight[i]),
+                    regtrace_t23_awb_hlil_zone_weight_mesh[i] << q);
                 refined_rg += regtrace_t23_awb_hlil_mul_q(
                     regtrace_t23_awb_hlil_ratio[i], weight);
                 refined_bg += regtrace_t23_awb_hlil_mul_q(
