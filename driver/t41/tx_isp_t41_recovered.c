@@ -17605,6 +17605,7 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
     buffer = *(char **)((char *)channel + 0x118 + index * sizeof(void *));
     if (!t41_kernel_data_ptr(buffer))
         return -EINVAL;
+    *(uint8_t *)(buffer + 0x4c) = 1;	/* stock 0x11ad4 sb (openimp #2147 A-13: byte stores like stock) */
     if (*(uint32_t *)(buffer + 0x48) == 3 &&
         (*(uint8_t *)((char *)channel + 0x250) & 1) &&
         vbuf[TX_ISP_FRAME_WORD_MEMORY] == *(uint32_t *)((char *)channel + 0x48) &&
@@ -17712,7 +17713,7 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
     *(void **)(buffer + 0x6c) = buffer + 0x68;
     *(uint32_t *)(buffer + 0x70) = vbuf[TX_ISP_FRAME_WORD_DMA];
     *(uint32_t *)(buffer + 0x48) = 2;
-    *(uint32_t *)(buffer + 0x4c) = 2;
+    *(uint8_t *)(buffer + 0x4c) = 2;	/* stock 0x11bc8 sb */
 
     /* stock: no sync of an IVDC address (negative) in direct mode */
     if ((int32_t)vbuf[TX_ISP_FRAME_WORD_DMA] >= 0 || !direct_mode)
@@ -17732,7 +17733,7 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
 
     if (*(uint8_t *)((char *)channel + 0x250) & 1)
         ret = __enqueue_in_driver((uintptr_t)buffer);
-    *(uint32_t *)(buffer + 0x4c) = 0x1e;
+    *(uint8_t *)(buffer + 0x4c) = 0x1e;	/* stock 0x11c60 sb */
     if (!ret) {
         uint32_t *queue = *(uint32_t **)(buffer + 0x44);
         uint32_t state;
@@ -17850,11 +17851,16 @@ int t41_frame_channel_dqbuf_clean(void *channel, void __user *user_buf)
             return wait_ret;
     }
 
-    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&ch->done_lock,
+    /*
+     * Beyond vendor (openimp #2147 A-03): frame_chan_event appends to the done list under +0x2e0 (also the
+     * proc show); stock DQBUF 0x11320 unlinks under +0x230, so the IRQ on one core and DQBUF on the other could
+     * interleave.  Unlink under the same +0x2e0 lock.
+     */
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&ch->used_lock,
                                 (uintptr_t)&flags);
     node = ch->done.next;
     if (node == &ch->done) {
-        private_spin_unlock_irqrestore(&ch->done_lock, flags);
+        private_spin_unlock_irqrestore(&ch->used_lock, flags);
         return -EAGAIN;
     }
     buf = container_of(node, struct t41_dqbuf_buf, done_node);
@@ -17866,7 +17872,7 @@ int t41_frame_channel_dqbuf_clean(void *channel, void __user *user_buf)
     node->prev = (struct list_head *)0x200;
     if (ch->done_count)
         ch->done_count--;
-    private_spin_unlock_irqrestore(&ch->done_lock, flags);
+    private_spin_unlock_irqrestore(&ch->used_lock, flags);
 
     if (!t41_kernel_data_ptr(buf))
         return -EIO;
