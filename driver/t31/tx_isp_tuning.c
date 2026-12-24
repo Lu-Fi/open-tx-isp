@@ -7741,32 +7741,33 @@ int tisp_bcsh_set_mjpeg_contrast(uint32_t mode, uint32_t y_low, uint32_t fixed_c
     return tiziano_bcsh_update(ourISPdev ? ourISPdev->tuning_data : NULL);
 }
 
+static void tiziano_bcsh_attr_bank_reload(void);
+
 int tisp_bcsh_set_attr(const void *in)
 {
-    static const uint32_t bcsh_identity_ccm[9] = {
-        0x400, 0x000, 0x000,
-        0x000, 0x400, 0x000,
-        0x000, 0x000, 0x400,
-    };
+    /* stock 0x2b95c (openimp #2024): mode 1 installs the user matrix
+     * (attribute bytes 4..39) as all six BCSH matrices and, with byte 1 == 0,
+     * clears word 0 of the two saturation thresholds; any other mode re-reads
+     * only these six matrices and the two thresholds from the bank. */
 
     memcpy(bcsh_attr_blob, in, sizeof(bcsh_attr_blob));
     bcsh_ctrl = (int8_t)bcsh_attr_blob[0];
     bcsh_ctrl_aux = bcsh_attr_blob[1];
 
-    if (bcsh_ctrl != 1) {
-        tiziano_bcsh_params_refresh();
-    } else {
-        memcpy(bcsh_CCM_d,     bcsh_identity_ccm, sizeof(bcsh_CCM_d));
-        memcpy(bcsh_CCM_t,     bcsh_identity_ccm, sizeof(bcsh_CCM_t));
-        memcpy(bcsh_CCM_a,     bcsh_identity_ccm, sizeof(bcsh_CCM_a));
-        memcpy(bcsh_CCM_d_wdr, bcsh_identity_ccm, sizeof(bcsh_CCM_d_wdr));
-        memcpy(bcsh_CCM_t_wdr, bcsh_identity_ccm, sizeof(bcsh_CCM_t_wdr));
-        memcpy(bcsh_CCM_a_wdr, bcsh_identity_ccm, sizeof(bcsh_CCM_a_wdr));
+    if (bcsh_ctrl == 1) {
+        memcpy(bcsh_CCM_d,     bcsh_attr_blob + 4, sizeof(bcsh_CCM_d));
+        memcpy(bcsh_CCM_t,     bcsh_attr_blob + 4, sizeof(bcsh_CCM_t));
+        memcpy(bcsh_CCM_a,     bcsh_attr_blob + 4, sizeof(bcsh_CCM_a));
+        memcpy(bcsh_CCM_d_wdr, bcsh_attr_blob + 4, sizeof(bcsh_CCM_d_wdr));
+        memcpy(bcsh_CCM_t_wdr, bcsh_attr_blob + 4, sizeof(bcsh_CCM_t_wdr));
+        memcpy(bcsh_CCM_a_wdr, bcsh_attr_blob + 4, sizeof(bcsh_CCM_a_wdr));
 
         if (bcsh_ctrl_aux == 0) {
-            memset(bcsh_Sthres, 0, sizeof(bcsh_Sthres));
-            memset(bcsh_Sthres_wdr, 0, sizeof(bcsh_Sthres_wdr));
+            bcsh_Sthres[0] = 0;
+            bcsh_Sthres_wdr[0] = 0;
         }
+    } else {
+        tiziano_bcsh_attr_bank_reload();
     }
 
     BCSH_real = 1;
@@ -20926,8 +20927,8 @@ static uint32_t ct_flag_last = 0;
  * zone bounds (ct == 5000 - thr is the D/T blend, ours took the D zone before) */
 static void tiziano_ct_ccm_interpolation(uint32_t ct_value, uint32_t ct_threshold)
 {
-	t31_ct_ccm_interp(ct_value, ct_threshold, &ct_flag_cur, &ct_flag_last, ccm_real, ccm_parameter,
-			  _ccm_d_parameter, _ccm_t_parameter, _ccm_a_parameter);
+	t31_ct_ccm_interp_ctrl(ct_value, ct_threshold, &ct_flag_cur, &ct_flag_last, ccm_real, ccm_parameter,
+			       _ccm_d_parameter, _ccm_t_parameter, _ccm_a_parameter, ccm_ctrl.params);
 }
 
 /* cm_control - OEM EXACT CCM saturation control (decompiled from 0x1f200).
@@ -26267,6 +26268,24 @@ int tiziano_adr_init(uint32_t width, uint32_t height)
 #define BCSH_TPARAMS_CLIP2_OFF          0x125f0
 
 #line 27138
+
+/* stock tisp_bcsh_set_attr 0x2ba50..: the eight bank copies of a mode != 1
+ * attribute (openimp #2024); without a bin the lists stay */
+static void tiziano_bcsh_attr_bank_reload(void)
+{
+    const u8 *p = (const u8 *)(tparams_active ? tparams_active : tparams_day);
+
+    if (!p || !tuning_bin_loaded)
+        return;
+    memcpy(bcsh_CCM_d,      p + BCSH_TPARAMS_CCM_D_OFF,      0x24);
+    memcpy(bcsh_CCM_t,      p + BCSH_TPARAMS_CCM_T_OFF,      0x24);
+    memcpy(bcsh_CCM_a,      p + BCSH_TPARAMS_CCM_A_OFF,      0x24);
+    memcpy(bcsh_Sthres,     p + BCSH_TPARAMS_STHRES_OFF,     0x0c);
+    memcpy(bcsh_CCM_d_wdr,  p + BCSH_TPARAMS_CCM_D_WDR_OFF,  0x24);
+    memcpy(bcsh_CCM_t_wdr,  p + BCSH_TPARAMS_CCM_T_WDR_OFF,  0x24);
+    memcpy(bcsh_CCM_a_wdr,  p + BCSH_TPARAMS_CCM_A_WDR_OFF,  0x24);
+    memcpy(bcsh_Sthres_wdr, p + BCSH_TPARAMS_STHRES_WDR_OFF, 0x0c);
+}
 
 static void tiziano_bcsh_params_refresh(void)
 {
