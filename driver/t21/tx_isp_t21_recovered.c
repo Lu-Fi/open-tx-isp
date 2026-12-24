@@ -15014,8 +15014,12 @@ int32_t tisp_netlink_init(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d548 origin=model_output original=tisp_netlink_exit */
 void tisp_netlink_exit(void)
 {
-	if (nlsk && nlsk->sk_socket)
-		private_sock_release(nlsk->sk_socket);
+	/* #1990 B-10: a kernel netlink socket is released with
+	 * netlink_kernel_release (drops the net reference the create took);
+	 * stock 0xcc68 calls sock_release, one init_net reference lost per
+	 * tisp_init / deinit cycle with CONFIG_NET_NS */
+	if (nlsk)
+		netlink_kernel_release(nlsk);
 	nlsk = NULL;
 }
 
