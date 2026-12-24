@@ -8,6 +8,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-24: T23 split flip without double V flip on SDK template sensors (openimp #2102)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_sensor_flip_set`: the SDK `sensor_set_vflip` of sc3336 / sc2331 /
+  gc2083 / sc231hai / sc200ai (`int ret = -1; ret += sensor_read(); ret += sensor_write();`) returns -1 after a
+  successful flip. With `shvflip=1` the driver took that as a refusal and flipped V in the MSCA too (picture not
+  flipped), the stream-on resync fell back the same way and the SENSOR_H/VFLIP controls returned -1. -1 now counts
+  as done; I2C errors (-1 + a negative errno) still fall back to the MSCA. Stock ignores the result. The SDK return
+  value itself (and the ignored mirror bit) is outside the open stack (#2111). New BEYOND_VENDOR row.
+- Guard `t23_sensor_flip_2102_check`: host model of flip_set / flip_route / resync (template -1, 0, -EIO, -1-EIO,
+  resync failure, control result), 3 source mutants die.
+- Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
+  flipped; new module all four states right, split and whole, and after a stream restart.
+
 ## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
 - `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
   (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and

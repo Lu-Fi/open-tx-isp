@@ -5533,3 +5533,10 @@ t41_msca_fifo_2500_check:
 CHECK_TARGETS += ho1224_t31_check
 ho1224_t31_check:
 	sh ./check_ho1224_t31.sh --mutate
+
+# openimp #2102: T23 split flip takes the SDK set_vflip template result -1 as done (no MSCA double flip); host model
+# of flip_set / flip_route / resync, 3 source mutants must die
+.PHONY: t23_sensor_flip_2102_check
+CHECK_TARGETS += t23_sensor_flip_2102_check
+t23_sensor_flip_2102_check:
+	sh ./check_t23_sensor_flip_2102.sh --mutate
