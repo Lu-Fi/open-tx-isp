@@ -25556,6 +25556,13 @@ static void regtrace_framechan_fill_qbuf_payload(unsigned char *buf,
     *(uint32_t *)(buf + REGTRACE_FRAMECHAN_BUFFER_EVENT_PHYS_OFFSET) = phys;
 }
 
+/* Stock frame_channel_reqbufs 0xe7f0: REQBUFS on a streaming channel is -EBUSY (lbu 580(s0) & 1 -> -16); #2122:
+ * ours freed the buffer structs and reset the ring under the running stream. */
+static noinline bool t40_framechan_reqbufs_busy(const unsigned char *ctx)
+{
+    return *(const uint8_t *)(ctx + REGTRACE_FRAMECHAN_STREAMING_FLAG_OFFSET) & 1U;
+}
+
 static long regtrace_framechan_repair_reqbufs(int channel,
                                               unsigned char *ctx,
                                               unsigned long arg,
@@ -25590,6 +25597,10 @@ static long regtrace_framechan_repair_reqbufs(int channel,
         diag->copy_fail++;
         diag->last_ret = -EFAULT;
         return -EFAULT;
+    }
+    if (t40_framechan_reqbufs_busy(ctx)) {
+        diag->last_ret = -EBUSY;
+        return -EBUSY;
     }
 
     requested = req[0];

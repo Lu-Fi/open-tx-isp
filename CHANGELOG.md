@@ -514,7 +514,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The vendor (tx-isp-t32.ko `frame_channel_open` 0x22398) frees the buffer records of the running stream there.
   Host model `tests/t32_fcopen_1927_host.sh --mutate` (9 mutants); not device-tested yet (proof plan in the issue).
 
-## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119, #2123 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119, #2122, #2123 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
@@ -539,6 +539,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_open` (0x10f00..0x10f18: a non-zero open count only counts up); a second opener (apitest beside the
   streamer) no longer wipes it under a running ioctl of the first one (slot 0 NULL -> oops). Later opens refresh the
   slot pointers only. Proof: `check_t40_rev1224.sh` model row open (all mutants killed; the old object fails 152/200).
+- Frame channel REQBUFS (#2122, part): REQBUFS on a streaming channel returns -EBUSY like stock
+  `frame_channel_reqbufs` (0xe7f0: streaming flag at +0x244 & 1 -> -16); ours freed the buffer structs and reset the
+  ring under the running stream. Proof: `check_t40_rev1224.sh` model row busy + source guard. The other #2122 points
+  (8 of 64 VBs) stay open.
 - `vin_s_stream` (#2123, the VIN video op): rewritten after stock 0x64e4. The stream mode is read at sensor
   attribute + 0x13c (stock 0x66c8; was + 0x4f0, past the attribute) and the video ops at ops + 4 (stock 0x656c; was
   + 0x10). Mode 1 (frame sync): s_stream, then the core fsync op (missing: -515, was a second s_stream); mode 2 (all
