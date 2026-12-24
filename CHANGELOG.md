@@ -1738,6 +1738,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
 - Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
 
+## 2026-12-24: T41 custom-AE set after the AE de-init returns -EINVAL (openimp #2159, beyond vendor)
+
+- A library registered with the custom-AE ioctl kept `t41_ae_algo_info` and `vae_ta_custom_en[0]` after
+  `tisp_ae_deinit` freed `ae_info[0]`; a late result (ioctl 0xc004541c) ran `tisp_ae_algo_handle` on NULL (stock
+  equal: it loads ae_info[ch] +4 unchecked). `t41_ae_algo_hw_set` now checks ae_info[ch] and its state block like
+  `_hw_register` / `_hw_fill` and answers -EINVAL (BEYOND_VENDOR row). The channel was already bounded in
+  `t41_ae_algo_set`; the stale custom_en after a re-init stays vendor-equal.
+  Proof: `t41_ae_algo_set_2159_check` (source guard, 3 source mutants; `model_t41_ae_algo_set_2159.py` 600 cases,
+  0 mismatches; old code 13 of 200 cases call the handler with a NULL ae_info; 3 rebuilt mutants die). Host only.
+
 ## 2026-12-24: T41 BCSH CT update no longer hangs the event thread (openimp #2154, B-01)
 
 - `tisp_bcsh_ct_update` (event 11 via `tisp_ct_update`, also `tisp_bypass_update`) called
