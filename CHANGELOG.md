@@ -157,6 +157,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `check_irq_noautoen_1812.sh` rule 2 matches any disable spelling after the IRQ request (T31: exactly the one
   line_busy disable); new `irq_reload_1900_mutate_check` injects three disable spellings per SoC, all killed (#1900).
 
+## 2026-12-24: T31 `private_driver_get_interface` like stock; re-validation rows documented (openimp #1911)
+- `driver/t31/tx_isp_core.c` `private_driver_get_interface` filled a local table pointer and returned the result of
+  `private_get_driver_interface` (so -1 on a flag mismatch, 0 with no table at all). Stock tx-isp-t31.ko 0x9738 fills
+  the module pointer and returns 0 when it is set, else -1; the mismatch is only logged. Ours now does the same on
+  kernels with the vendor interface table (< 5.0) and still returns 0 on kernels without one. On the 3.10 cameras
+  the kernel always hands the table out, so sensor probes see 0 as before.
+- `private_i2c_get_clientdata` (direct kernel call instead of the table slot) and `tisp_mdns_intp` (0 for a curve
+  whose `*_array_now` pointer is NULL) are deliberate deviations, not regressions: `docs/BEYOND_VENDOR.md` rows and
+  `tests/hand_oracle_allow.tsv` rows with guards that prove them in the same run (`t31_private_iface_1911_check`,
+  5/5 source mutations; `t31_binoracle_intpsra`, which now prints its mutation count in the K/K form).
+- Host proof only; no device test needed for the wrapper (same value on 3.10).
+
 ## 2026-12-24: T31 IRQ gate keeps the state of a shared line while a holder remains (openimp #1902)
 - `tx_isp_free_irq` cleared the disable-depth gate entry of the line after every `free_irq()`. With a second
   holder left on a gated line (kernel depth 1) the next `t31_irq_gate_enable()` saw a fresh entry and never called

@@ -5071,28 +5071,19 @@ EXPORT_SYMBOL(private_jzgpio_set_func);
 static struct jz_driver_common_interfaces *pfaces = NULL;
 
 
+/* stock tx-isp-t31.ko 0x9738: fill the module's table pointer; 0 when the kernel handed one out, else -1
+ * (the flag mismatch private_get_driver_interface reports is only logged there, openimp #1911) */
 #line 5157
-int32_t private_driver_get_interface()
+int32_t private_driver_get_interface(void)
 {
-    struct jz_driver_common_interfaces *pfaces = NULL;  // Declare pfaces locally
-    int32_t result = private_get_driver_interface(&pfaces);  // Call the function with the address of pfaces
+    int logged = private_get_driver_interface(&pfaces);
 
-    if (result != 0) {
-        // Handle error, pfaces should still be NULL if the function failed
-        return result;
-    }
-
-    // Proceed with further logic, now that pfaces is properly initialized
-    // Example: check flags or other interface fields
-    if (pfaces != NULL) {
-        // You can now access pfaces->flags_0, pfaces->flags_1, etc.
-        if (pfaces->flags_0 != pfaces->flags_1) {
-            ISP_ERROR("Mismatch between flags_0 and flags_1");
-            return -1;  // Some error condition
-        }
-    }
-
-    return 0;  // Success
+    (void)logged;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+    return pfaces ? 0 : -1;
+#else
+    return 0;   /* this kernel has no interface table; the private_* wrappers call the kernel directly */
+#endif
 }
 #line 5179
 EXPORT_SYMBOL(private_driver_get_interface);
