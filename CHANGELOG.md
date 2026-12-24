@@ -1773,6 +1773,21 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   Proof: `t41_unreg_platforms_2146_check` (source guard, 2 source mutants; `oracle_t41_unreg_platforms_2146.py`
   1000 cases vs stock, 0 mismatches, 28/28 instructions; old code 519 mismatches; rebuilt mutants die). Host only.
 
+## 2026-12-24: T41 SetCCMAttr follows the stock top-bypass branch table (openimp #2153, A4-06)
+
+- `t41_tuning_ccm` put the user matrix into the CCM block and the BCSH matrix in every state: applied twice when
+  both blocks run. Stock tisp_s_ccm_attr (0x6c71c) branches on top_bypass bit 15 (BCSH bypassed) / bit 9 (CCM
+  bypassed): both on: CCM <- user attr, BCSH <- identity with the user's two flag bytes; CCM off: BCSH <- user
+  attr; BCSH off: CCM <- user attr; both off: CCM <- user attr, -1. Ours does the same; BCSH keeps its own copy
+  (`t41_bcsh_ccm_manual` / `t41_bcsh_ccm_q10`, stock bcsh_info +172 / matrix) that `t41_bcsh_update` uses.
+  Beyond vendor: both on returns 0 (stock -1 for a control it applied); BEYOND_VENDOR row;
+  docs/T41_TUNING_CONTROLS.md updated.
+  Proof: `t41_ccm_bypass_2153_check` (source guard, 6 source mutants; `oracle_t41_ccm_bypass_2153.py` 1200 cases
+  vs stock 0x6c71c, all four bypass rows: same blocks set with the same attr / identity (raw, parsed, Q10),
+  untouched blocks keep their state, same return except the documented row; 0 mismatches, every vendor
+  instruction; old code: 200 of 200 differ; 6 rebuilt mutants die, an equivalent identity mutant (65535 rounds
+  to the same Q10) was replaced). Host only; device / box proof owed (manual CCM picture with both blocks on).
+
 ## 2026-12-24: T41 core remove cancels the frame works before the deinit (openimp #2146, A-04)
 
 - `ispcore_sd` was never cleared and `main_fs_work` / `main_fd_work` / `t41_native_awb_work` were cancelled only
@@ -1797,6 +1812,17 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   Proof: `t41_frame_queue_2147_check` (source guard, 4 source mutants; object check: QBUF has 4 sb / 0 sw at +76,
   old object 0 / 3; `model_t41_dqbuf_lock_2147.py` 200 cases: every lock / unlock on +0x2e0, unlink inside, count
   - 1; old code 200/200 differ; 3 rebuilt mutants die). Host only; device proof owed (stream + DQBUF soak).
+
+## 2026-12-24: T41 SetISPCSCAttr refreshes the CLM like stock (openimp #2153)
+
+- The CSC set refreshed CCM and BCSH but not the CLM CSC parameters (regs 0x12008..), so with `t41_clm=1` (default)
+  the CLM converted with the old matrix until the next day/night refresh. Stock tisp_set_csc_attr (0x6c62c) calls
+  tisp_clm_refresh_by_csc (0x652dc: tisp_csc_api_get(ch, clm_info + 4), tisp_clm_write_csc_para) after the CCM /
+  BCSH refresh; ours has `tisp_clm_refresh_by_csc` now (OEM CLM only, like the other CLM paths) and calls it there.
+  The CCM bypass branches named in the issue are not changed here.
+  Proof: `t41_clm_csc_2153_check` (source guard, 4 source mutants; `oracle_t41_clm_csc_2153.py` 400 cases vs
+  stock 0x652dc + 0x646ac: csc get target, register writes, CLM block; 0 mismatches, 220 vendor instructions, all
+  run; rebuilt source mutants die). Host only; device proof owed (CLM registers after SetISPCSCAttr).
 
 ## 2026-12-24: T41 DPC / DRC ratio bases follow the parameter set (openimp #2157)
 

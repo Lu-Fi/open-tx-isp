@@ -5517,3 +5517,17 @@ ORACLES += t41_ratio_base_2157_check
 .PHONY: t41_ratio_base_2157_check
 t41_ratio_base_2157_check:
 	sh ./check_t41_ratio_base_2157.sh --mutate
+
+# openimp #2153: T41 SetISPCSCAttr refreshes the CLM CSC parameters (stock tisp_clm_refresh_by_csc 0x652dc)
+CHECK_TARGETS += t41_clm_csc_2153_check
+ORACLES += t41_clm_csc_2153_check
+.PHONY: t41_clm_csc_2153_check
+t41_clm_csc_2153_check:
+	sh ./check_t41_clm_csc_2153.sh --mutate
+
+# openimp #2153: T41 SetCCMAttr top-bypass branch table of stock tisp_s_ccm_attr (0x6c71c)
+CHECK_TARGETS += t41_ccm_bypass_2153_check
+ORACLES += t41_ccm_bypass_2153_check
+.PHONY: t41_ccm_bypass_2153_check
+t41_ccm_bypass_2153_check:
+	sh ./check_t41_ccm_bypass_2153.sh --mutate
