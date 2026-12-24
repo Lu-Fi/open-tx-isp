@@ -538,11 +538,19 @@ static int tx_isp_t21_dequeue_buffer(struct file *file, void *private,
 	memset(&legacy, 0, sizeof(legacy));
 	legacy.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	legacy.memory = V4L2_MEMORY_USERPTR;
-	ret = tx_isp_t21_capture_ioctl(TX_ISP_T21_CAPTURE_CHANNEL,
-				       TX_ISP_T21_FRAME_IOCTL_DQBUF, &legacy);
+	/* The frame channel sleeps until a frame is done (-EAGAIN at once with
+	 * O_NONBLOCK).  video_ioctl2 holds video->lock here: let QBUF,
+	 * STREAMOFF and close of other threads run meanwhile (stream off
+	 * wakes the sleeper), then look at the buffer table again. */
+	mutex_unlock(&video->lock);
+	ret = tx_isp_t21_capture_ioctl_flags(TX_ISP_T21_CAPTURE_CHANNEL,
+					     TX_ISP_T21_FRAME_IOCTL_DQBUF,
+					     &legacy, file->f_flags);
+	mutex_lock(&video->lock);
 	if (ret)
 		return ret;
-	if (legacy.index >= video->buffer_count)
+	if (legacy.index >= video->buffer_count ||
+	    !video->buffers[legacy.index])
 		return -EIO;
 	buffer->index = legacy.index;
 	buffer->bytesused = legacy.bytesused;
