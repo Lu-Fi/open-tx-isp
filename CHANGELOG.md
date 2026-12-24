@@ -376,6 +376,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: T32/T33 tuning frame-done wait without the tuning lock, timeout in jiffies (openimp #2179)
+- The tuning get 0x8000091 (IMP_ISP_Tuning_WaitFrameDone) slept up to the caller's timeout with t32_tc_lock held,
+  so every other tuning control of every client waited too. The vendor path (isp_core_tunning_default_ioctl ->
+  tx_isp_core_ops_g_ctrl -> isp_frame_done_wait, tx-isp-t32.ko 0xb1dc, tx-isp-t33.ko 0x9aa8) holds no mutex; now the
+  0x91 get runs before the lock. The timeout word goes to the wait as jiffies like the vendor's schedule_timeout
+  (HZ 100: 10 ms units; it was converted from ms, 10 x shorter than the vendor). Host model
+  `make -C tests t32_fdwait_2179_check` (lock depth per control id, raw timeout incl. >= 0x80000000, 9 mutants
+  killed). Device proof owed: WaitFrameDone in one thread while another sets brightness.
+
 ## 2026-12-24: T32/T33 STREAMON / STREAMOFF state gates (openimp #2174)
 - /dev/tx-isp STREAMON had no gate: a second STREAMON re-ran sensor init / s_stream, front / per-frame / stats init,
   VIC reset and CSI start on the live stream, and STREAMON before S_INPUT started the ISP unconfigured. STREAMOFF (and

@@ -801,14 +801,17 @@ int t32_tx_os_ccm_attr_g_ctrl(u32 ch, u32 arg)
 }
 #endif
 
-/* isp_frame_done_wait: wait (ms, 0 = none) for the next frame end, count = the channel's frames */
+/*
+ * isp_frame_done_wait: wait (jiffies, 0 = none) for the next frame end, count = the channel's frames.  The vendor
+ * passes the user word to schedule_timeout as is (T32 ko 0xb1dc, T33 ko 0x9aa8; HZ 100: 10 ms units, openimp #2179).
+ */
 int t32_tx_os_isp_frame_done_wait(u32 ch, u32 wait, void *count)
 {
 	u32 *c = count;
 
 	t32_tc_fd_flag[ch] = 0;
 	if (wait)
-		wait_event_interruptible_timeout(t32_tc_fd_wq, t32_tc_fd_flag[ch], msecs_to_jiffies(wait));
+		wait_event_interruptible_timeout(t32_tc_fd_wq, t32_tc_fd_flag[ch], (long)wait);
 	c[0] = t32_tc_fd_cnt[ch][0];
 	c[1] = t32_tc_fd_cnt[ch][1];
 	return 0;
@@ -939,6 +942,18 @@ long t32_tunctl_ctrl(u32 *w, unsigned long arg)
 		return -ENOIOCTLCMD;
 	if (ch >= T32_TC_CH)
 		return -EINVAL;
+	if (w[1] && w[2] == T32_TC_ID_FIRST + 0x91) {
+		/*
+		 * openimp #2179: the frame-done wait sleeps without t32_tc_lock, so the other tuning controls
+		 * of every client go on (vendor isp_core_tunning_default_ioctl -> tx_isp_core_ops_g_ctrl ->
+		 * isp_frame_done_wait, T32 ko 0xb1dc / T33 0x9aa8: no mutex on this path).  It reads only
+		 * the channel's frame-done counter, flag and wait queue.
+		 */
+		r = t32_tx_core_ops_g_ctrl(ch, T32_TX_A(t32_tc_isp), T32_TX_A(&w[2]));
+		if ((!r || r == -ENOIOCTLCMD) && copy_to_user((void __user *)arg, w, 16))
+			r = -EFAULT;
+		return r;
+	}
 	mutex_lock(&t32_tc_lock);
 	if (!w[1]) {
 		r = t32_tx_core_ops_s_ctrl(ch, T32_TX_A(t32_tc_isp), T32_TX_A(&w[2]));
