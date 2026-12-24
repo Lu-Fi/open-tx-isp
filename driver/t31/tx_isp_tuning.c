@@ -17559,9 +17559,12 @@ static void Tiziano_Awb_Ct_Detect(
 		for (c = 0; c < cols; c++) {
 			idx = r * cols + c;
 			if (max_pix == 0) {
+				/* no zone has pixels: the stock leaves through the "no white
+				 * zone" exit (0x1a160: b 0x1b30c; status 1, CT 5000, 0x100),
+				 * it does not go on with clamped zones (visible with the
+				 * flat mesh of algorithm 1) */
 				zone_pix_wgh[idx] = 0;
-				/* OEM breaks the inner loop on max_pix==0 */
-				break;
+				goto fail_output;
 			}
 			zone_pix_wgh[idx] = awb_div(q_shift,
 				zone_pix[idx] << q_mask,
