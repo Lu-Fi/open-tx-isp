@@ -752,6 +752,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 GetAeScenceAttr reports the stock AE luma (openimp #2152, luma part)
+
+- The luma word (+32) of GetAeScenceAttr came from `t41_safe_ae_last_mean_q8`, which only the removed own AE wrote:
+  with the vendor AE it was always 0. Stock tisp_ae_api_get_scene_par (0x2bc2c) stores tisp_ae_api_get_luma
+  (0x2b6bc: sum(i * hist[i]) over the 256-bin AE histogram / zone pixel count, one byte) there (0x2bcf8 /
+  0x2bd08); ours has that function now. The scene luma (+36, tisp_ae_api_get_scene_luma 0x2ba88, a 15-frame
+  history in ae_cache) and GetAeExprInfo DGain stay open (they need fix_point_mult2_32 of #1721).
+  Proof: `t41_ae_luma_2152_check` (source guard, 4 source mutants; `oracle_t41_ae_luma_2152.py` 1500 cases vs
+  stock, 0 mismatches, 27/27 instructions; 4 rebuilt mutants die). Host only.
+
 ## 2026-12-24: T41 tx_isp_unregister_platforms walks all 16 slots like stock (openimp #2146, part)
 
 - The walk was bounded by the count word at list - 4, which `tx_isp_probe` writes only after its register loop: a
