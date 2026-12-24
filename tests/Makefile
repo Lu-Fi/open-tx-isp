@@ -4623,3 +4623,10 @@ t23_clm_lut2reg_1935_check:
 CHECK_TARGETS += t31_private_iface_1911_check
 t31_private_iface_1911_check:
 	sh ./check_t31_private_iface_1911.sh --mutate
+
+# openimp #1911: T31 tisp_mdns_intp NULL guard of the *_array_now curves (INTP_NULL; source guard + mutations: the
+# binary oracle t31_binoracle_intpsra runs with the pointers set and cannot see it)
+.PHONY: t31_mdns_intp_null_1911_check
+CHECK_TARGETS += t31_mdns_intp_null_1911_check
+t31_mdns_intp_null_1911_check:
+	sh ./check_t31_mdns_intp_null_1911.sh --mutate
