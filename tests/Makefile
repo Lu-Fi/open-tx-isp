@@ -4482,6 +4482,11 @@ t31_binoracle_p1878:
 
 t31_binoracle_p1878o:
 	./t31_binoracle/run.sh p1878o
+# openimp #2003: T31 tisp_defog_soft_process (fog score, windows, map, transmission) vs the vendor instructions
+.PHONY: t31_binoracle_defogsp
+ORACLES += t31_binoracle_defogsp
+t31_binoracle_defogsp:
+	./t31_binoracle/run.sh defogsp
 
 # openimp #539: T31 tiziano_ae_dn_params_refresh, the AE part of a day / night table switch, vs the vendor module
 .PHONY: t31_binoracle_p539dnr
