@@ -2160,6 +2160,18 @@ static uint32_t find_new_buffer_fn, fliker_info, fliker_para, force_triger, fram
  * whenever the parameter set behind it is (re)loaded or switched */
 static bool t41_gamma_base_valid;
 static uintptr_t t41_gamma_base_params;
+/* DPC / DRC ratio bases (t41_dpc_ratio_apply, t41_drc_ratio_apply): stock tisp_s_dpc_ratio 0x4ed58 / tisp_s_drc_ratio
+ * 0x637d4 scale from the pristine bank of the current mode on every call, so the snapshot is dropped with gamma's
+ * whenever the parameter set is (re)loaded or switched (openimp #2157) */
+static bool t41_dpc_base_valid, t41_drc_base_valid;
+
+static void t41_param_bases_invalidate(void)
+{
+    t41_gamma_base_valid = false;
+    t41_dpc_base_valid = false;
+    t41_drc_base_valid = false;
+}
+
 static uint32_t gamma_info[2], gib_info[2], globe_ispdev, height_adr, hist_short, i2c_driver, isp_breakfrm;
 static uint32_t isp_ch0_frm_done, isp_core_debug_type, isp_err, isp_frm_done, isp_frm_err, isp_frm_start;
 static uint32_t isp_ir_frm_done, isp_overflow, isp_rst, ivdc_ddr_c_overflow, ivdc_ddr_y_overflow, ivdc_dma_done;
@@ -11698,7 +11710,6 @@ static int t41_tuning_module_control(unsigned int channel, unsigned int is_get,
  */
 static DEFINE_MUTEX(t41_dpc_ratio_lock);
 static u8 t41_dpc_base[0x5a2];
-static bool t41_dpc_base_valid;
 
 static u8 *t41_dpc_ratio_params(void)
 {
@@ -12380,7 +12391,7 @@ static int t41_tuning_switch_bin(unsigned int channel, unsigned int is_get,
     attr = (unsigned char *)(uintptr_t)tisp_tattr;
     if (t41_kernel_data_ptr(attr))
         memcpy(attr + 2476 + channel * 148, sinfo, sizeof(sinfo));
-    t41_gamma_base_valid = false;
+    t41_param_bases_invalidate();
     if (t41_bin_retired)
         private_vfree(t41_bin_retired);
     t41_bin_retired = old;
@@ -14143,7 +14154,7 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 		if (r && !ret)
 			ret = r;
 	}
-	t41_gamma_base_valid = false;
+	t41_param_bases_invalidate();
 #define T41_DN_STEP(bit, call) do { if (m & BIT(bit)) { r = (call); if (r && !ret) ret = r; } } while (0)
 	T41_DN_STEP(1, tisp_awb_dn_params_refresh(0));
 	T41_DN_STEP(2, tisp_lsc_dn_params_refresh(0));
@@ -23857,7 +23868,7 @@ int tisp_deinit(int channel)
         channel >= ARRAY_SIZE(tparams_day_storage) / sizeof(uint32_t))
         return -EINVAL;
     slot = (unsigned int)channel * sizeof(uint32_t);
-    t41_gamma_base_valid = false;
+    t41_param_bases_invalidate();
 
     t41_tmo_stream_stop();
 
@@ -24548,7 +24559,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
 
     if (channel >= 2 || !cfg)
         return -EINVAL;
-    t41_gamma_base_valid = false;	/* new bin/param load */
+    t41_param_bases_invalidate();	/* new bin/param load */
 
     t41_note(
            "t41: tisp-core enter channel=%u cfg=%p path=%p\n",
@@ -24896,7 +24907,7 @@ int64_t tisp_core_switch_bin(uint32_t channel, uint32_t load_request)
      * register; the one-argument call shape below deliberately leaves
      * load_request there, matching the OEM call. */
     (void)load_request;
-    t41_gamma_base_valid = false;	/* day/night parameter set */
+    t41_param_bases_invalidate();	/* day/night parameter set */
 
     load_result = ((uintptr_t (*)(uintptr_t))(uintptr_t)
                    tiziano_load_parameters)(channel);
