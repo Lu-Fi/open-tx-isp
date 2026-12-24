@@ -28,8 +28,8 @@
  * The OS calls (register access, cache sync, the lock of tisp_lce_par, the
  * event queue) are struct t32_blk_ops.  kernel_mxu_begin_partial /
  * kernel_mxu_end (ops mxu_begin / mxu_end) save the MXU registers around the
- * soft path when the v4 groups run with MXU2 (t32_blk.mx, t32_lce_v4_mx_grp,
- * openimp #1322); the scalar ports need nothing.
+ * v4 soft path when its groups run with MXU2 (t32_blk.mx, t32_lce_v4_mx_grp,
+ * openimp #1322); the scalar ports (t41 path) run outside it (B10-01).
  *
  * Checked against the vendor flow (Matt Davis' recovered C, PR #15) by
  * tests/t32_oracle (t32_blkirq_oracle): the buffer set, band table and the
@@ -266,23 +266,27 @@ static const struct t32_lsf_ops t32_blk_lsf_ops = { t32_blk_lsf_sync, t32_blk_ge
 
 static u32 t32_blk_lock(void *lock) { (void)lock; return t32_blk.ops->lock(); }
 static void t32_blk_unlock(void *lock, u32 flags) { (void)lock; t32_blk.ops->unlock(flags); }
-static void t32_blk_mxu_begin(u32 zero)
-{
-	(void)zero;
-	if (t32_blk.mx && t32_blk.ops->mxu_begin)
-		t32_blk.ops->mxu_begin();
-}
-
-static void t32_blk_mxu_end(void)
-{
-	if (t32_blk.mx && t32_blk.ops->mxu_end)
-		t32_blk.ops->mxu_end();
-}
+/*
+ * tisp_lce_par's kernel_mxu_begin_partial / kernel_mxu_end bracket both soft paths (T32 ko 0x5709c); the kernel's
+ * bracket disables preemption (arch/mips/xburst/common/mxu.c).  Beyond vendor (openimp #1322 B10-01): only the v4
+ * groups in MXU2 form need it, so it is taken in t32_blk_soft_v4 when they run and the scalar t41 path (about
+ * 4 ms per frame) stays preemptible.
+ */
+static void t32_blk_mxu_begin(u32 zero) { (void)zero; }
+static void t32_blk_mxu_end(void) { }
 
 static void t32_blk_soft_v4(u32 ch, u8 *par, u8 *w, u32 update)
 {
+	bool mx = t32_blk.mx && t32_blk.ops->mxu_begin && t32_blk.ops->mxu_end;
+	int r;
+
 	(void)ch;
-	if (t32_lce_v4(par, w, update, t32_blk.band, t32_blk.mx ? &t32_blk_v4_ops_mx : &t32_blk_v4_ops, &t32_blk.v4) < 0)
+	if (mx)
+		t32_blk.ops->mxu_begin();
+	r = t32_lce_v4(par, w, update, t32_blk.band, t32_blk.mx ? &t32_blk_v4_ops_mx : &t32_blk_v4_ops, &t32_blk.v4);
+	if (mx)
+		t32_blk.ops->mxu_end();
+	if (r < 0)
 		t32_blk.v4_refused++;
 }
 
