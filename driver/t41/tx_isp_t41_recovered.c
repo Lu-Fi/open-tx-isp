@@ -1444,6 +1444,10 @@ static unsigned int t41_ccm_ct = 5000;
 static struct t41_ccm_manual t41_ccm_man;
 static unsigned char t41_ccm_attr_raw[T41_CCM_ATTR_BYTES];
 static short t41_ccm_man_q10[9];
+/* BCSH's own copy of the CCM attribute (stock tisp_bcsh_api_set_ccm: bcsh_info +172 manual byte + matrix), set by
+ * SetCCMAttr per the top-bypass branch table of tisp_s_ccm_attr (openimp #2153); guarded by t41_ccm_lock. */
+static unsigned int t41_bcsh_ccm_manual;
+static short t41_bcsh_ccm_q10[9];
 static int t41_ccm_error = -ENODEV;
 module_param(t41_ccm_ct, uint, 0444);
 t41_bringup_param(t41_ccm_error, int, 0444);
@@ -5486,6 +5490,7 @@ int32_t tisp_clm_itp(uint32_t from, uint32_t to, uint32_t weight);
 int64_t tisp_clm_ct_interp(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_clm_ct_update(uint32_t context, uint32_t ct, uint32_t force);
 int32_t tisp_clm_dn_params_refresh(uint32_t a0);
+int32_t tisp_clm_refresh_by_csc(uint32_t channel);
 int32_t tisp_clm_init(uint32_t channel);
 int32_t tisp_clm_deinit(uint32_t a0);
 int32_t tisp_ccm_pm_resume(void);
@@ -12459,16 +12464,21 @@ static int t41_tuning_csc(unsigned int channel, unsigned int is_get,
                          *(uint32_t *)(void *)(cinfo + 136), 1);
     ret2 = t41_bcsh_update(*(uint32_t *)(void *)(binfo + 312),
                            *(uint32_t *)(void *)(binfo + 320), 1);
+    tisp_clm_refresh_by_csc(0);	/* stock tisp_set_csc_attr 0x6c668 (openimp #2153) */
     t41_note("t41: csc version %d ccm=%d bcsh=%d\n",
            version, ret, ret2);
     return ret ? ret : ret2;
 }
 
 /*
- * IMPISPCCMAttr (0x08000080), kernel wire in tx_isp_t41_ccm_manual.h.  The
- * user matrix feeds the CCM block (SatEn controls the saturation transform)
- * and, because the shipped calibrations may carry the colour correction in
- * BCSH instead, the BCSH matrix as well.
+ * IMPISPCCMAttr (0x08000080), kernel wire in tx_isp_t41_ccm_manual.h.  Stock tisp_s_ccm_attr (tx-isp-t41.ko
+ * 0x6c71c, openimp #2153) branches on top_bypass_global bit 15 (BCSH bypassed) and bit 9 (CCM bypassed):
+ *   BCSH on,  CCM on:  CCM <- user attr, BCSH <- identity matrix with the user's two flag bytes, -1
+ *   BCSH on,  CCM off: BCSH <- user attr, 0
+ *   BCSH off, CCM on:  CCM <- user attr, 0
+ *   BCSH off, CCM off: CCM <- user attr, -1
+ * so the user matrix is applied once (the old code put it into both blocks: applied twice).  Beyond vendor: the
+ * first row returns 0 (stock reports -1 for a control it applied; its s_ctrl caller logs an error).
  */
 static int t41_tuning_ccm(unsigned int channel, unsigned int is_get,
                           uintptr_t user_ptr)
@@ -12476,8 +12486,9 @@ static int t41_tuning_ccm(unsigned int channel, unsigned int is_get,
     unsigned char buf[T41_CCM_ATTR_BYTES];
     struct t41_ccm_manual man;
     uint8_t *cinfo, *binfo;
-    uint32_t ct, ev, i;
+    uint32_t ct, ev, i, bypass;
     int ret, ret2;
+    bool ccm_on, bcsh_on;
 
     if (channel != 0 || is_get > 1 || !user_ptr)
         return -EINVAL;
@@ -12501,20 +12512,40 @@ static int t41_tuning_ccm(unsigned int channel, unsigned int is_get,
     binfo = (uint8_t *)(uintptr_t)bcsh_info;
     if (!t41_kernel_data_ptr(cinfo) || !t41_kernel_data_ptr(binfo))
         return -EAGAIN;
+    bypass = ((uint32_t *)(void *)top_bypass_global)[0];
+    ccm_on = !(bypass & 0x200);
+    bcsh_on = !(bypass & 0x8000);
     mutex_lock(&t41_ccm_lock);
-    memcpy(t41_ccm_attr_raw, buf, sizeof(buf));
-    t41_ccm_manual_matrix(&man, t41_ccm_man_q10);
-    smp_wmb();
-    t41_ccm_man = man;
+    if (ccm_on || !bcsh_on) {
+        memcpy(t41_ccm_attr_raw, buf, sizeof(buf));
+        t41_ccm_manual_matrix(&man, t41_ccm_man_q10);
+        smp_wmb();
+        t41_ccm_man = man;
+    }
+    if (bcsh_on) {
+        struct t41_ccm_manual bm = man;
+
+        if (ccm_on)	/* stock 0x6c744..0x6c778: flag bytes kept, Q16 identity */
+            for (i = 0; i < 9; ++i)
+                bm.word[i] = i % 4 == 0 ? 65536 : 0;
+        t41_ccm_manual_matrix(&bm, t41_bcsh_ccm_q10);
+        smp_wmb();
+        WRITE_ONCE(t41_bcsh_ccm_manual, bm.manual);
+    }
     ct = *(uint32_t *)(void *)(cinfo + 144);
     ev = *(uint32_t *)(void *)(cinfo + 136);
     mutex_unlock(&t41_ccm_lock);
-    ret = t41_ccm_update(ct, ev, 1);
-    ret2 = t41_bcsh_update(*(uint32_t *)(void *)(binfo + 312),
-                           *(uint32_t *)(void *)(binfo + 320), 1);
+    ret = ret2 = 0;
+    if (ccm_on || !bcsh_on)
+        ret = t41_ccm_update(ct, ev, 1);
+    if (bcsh_on)
+        ret2 = t41_bcsh_update(*(uint32_t *)(void *)(binfo + 312),
+                               *(uint32_t *)(void *)(binfo + 320), 1);
     t41_note("t41: ccm attr manual=%u sat=%u ccm=%d bcsh=%d\n",
            man.manual, man.sat, ret, ret2);
-    return ret ? ret : ret2;
+    if (ret || ret2)
+        return ret ? ret : ret2;
+    return !ccm_on && !bcsh_on ? -1 : 0;	/* stock 0x6c79c: both blocks bypassed */
 }
 
 /*
@@ -38264,8 +38295,8 @@ static int t41_bcsh_update(uint32_t ct, uint32_t ev, int force)
     if (!ret)
         ret = t41_bcsh_compute_api(params, T41_BCSH_PARAM_BYTES, ct, ev,
                                    csc_params, 92, t41_bcsh_api,
-                                   READ_ONCE(t41_ccm_man.manual) ?
-                                   t41_ccm_man_q10 : NULL, words);
+                                   READ_ONCE(t41_bcsh_ccm_manual) ?
+                                   t41_bcsh_ccm_q10 : NULL, words);
     if (ret)
         goto done;
     if (force || memcmp(words, t41_bcsh_last, sizeof(words))) {
@@ -41806,12 +41837,26 @@ int32_t tisp_clm_deinit(uint32_t vinum)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006529c origin=fragment_seed original=tisp_clm_refresh_by_csc */
 /*
- * Refresh CLM from the current CSC state: query the CSC accessor, then
- * rewrite CLM's CSC parameters.  The getter's output argument is not used
- * on this path, so the call passes only the channel.
+ * Stock tisp_clm_refresh_by_csc (0x652dc, called by tisp_set_csc_attr 0x6c668): tisp_csc_api_get(ch, clm_info + 4)
+ * then tisp_clm_write_csc_para, so the CLM converts with the new CSC (openimp #2153).  Like the other CLM paths
+ * only with the OEM CLM (t41_clm == 1); one CLM state (channel 0).
  */
+int32_t tisp_clm_refresh_by_csc(uint32_t channel)
+{
+	u32 area[8] __aligned(8) = { 0 };
+	unsigned char *info = (unsigned char *)(uintptr_t)clm_info;
+
+	(void)channel;
+	if (t41_clm != 1 || !t41_kernel_data_ptr(info))
+		return 0;
+	mutex_lock(&t41_clm_lock);
+	tisp_csc_api_get(0, (uint32_t)(uintptr_t)(info + 4));
+	vae_tisp_clm_write_csc_para(0, 0, 0, 0, (u32)(uintptr_t)area);
+	mutex_unlock(&t41_clm_lock);
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065314 origin=fragment_seed original=tisp_ccm_pm_resume */
 int32_t tisp_ccm_pm_resume(void)
 {
