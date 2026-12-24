@@ -48,6 +48,8 @@
 extern const char *__clk_get_name(const struct clk *clk);
 static void t40_clk_own_add(struct clk *clk, int delta);
 #include <linux/delay.h>
+#include <linux/kmsg_dump.h>
+#include "tx_isp_t40_fr_region.h"
 #include <linux/i2c.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
@@ -9857,26 +9859,59 @@ static bool regtrace_t40_rmmod_skip_slake = false;
 module_param_named(t40_rmmod_skip_slake, regtrace_t40_rmmod_skip_slake, bool, 0644);
 
 /*
- * Panic log dump: the Eufy has no serial console and no netconsole, and a
- * panic reboots it (panic=2) with the 16 KB printk ring lost.  On panic,
- * copy the printk ring into the tail of the ISP rmem (rmem=170M@0x4000000
- * -> default 0xe9f0000, last 64 KB), which U-Boot and the kernel never
- * clear; after the reboot read it back with dd from /dev/mem
- * (t40prod/panicdump.sh).  log_buf/log_buf_len are not exported, so the
- * System.map addresses of the Eufy 4.4.94 kernel are module params.
+ * Panic log dump + flight recorder (diagnostic, beyond vendor, Lu-Fi/openimp #1942).
+ * Off by default.  panic_dump_phys=<phys> arms it; the 64 KB window must lie inside
+ * the rmem= region of the running command line (Eufy T8416: rmem=170M@0x4000000 ->
+ * 0xe9f0000 = last 64 KB, which the rmem allocator must not hand out), otherwise it
+ * is refused and the recorder stays off.  The printk copy uses the kmsg_dump API.
+ * Read back after the reboot with dd from /dev/mem (t40prod/panicdump.sh).
  */
 static int regtrace_is_kernel_ptr(const void *ptr);
 static int regtrace_is_kernel_ptr_any(const void *ptr);
 static int regtrace_fr_mark(uint32_t id, uint32_t aux);
+static int regtrace_t40_boot_rmem(uint32_t *base, uint32_t *size);
 static bool regtrace_panic_dump_enable = true;
-static uint regtrace_panic_dump_phys = 0xe9f0000U;
-static uint regtrace_panic_dump_logbuf_ptr = 0x8044229cU;   /* &log_buf */
-static uint regtrace_panic_dump_logbuf_len = 0x80442298U;   /* &log_buf_len */
+static uint regtrace_panic_dump_phys;   /* requested window, 0 = off */
+static uint32_t regtrace_fr_base;       /* validated window, 0 = off; the only address written */
 static int regtrace_panic_dump_registered;
 t40_bringup_param_named(panic_dump_enable, regtrace_panic_dump_enable, bool, 0644);
-module_param_named(panic_dump_phys, regtrace_panic_dump_phys, uint, 0644);
-t40_bringup_param_named(panic_dump_logbuf_ptr, regtrace_panic_dump_logbuf_ptr, uint, 0644);
-t40_bringup_param_named(panic_dump_logbuf_len, regtrace_panic_dump_logbuf_len, uint, 0644);
+
+static int regtrace_panic_dump_set_phys(const char *val, const struct kernel_param *kp)
+{
+    uint32_t base = 0, size = 0;
+    unsigned int phys;
+    int ret = kstrtouint(val, 0, &phys);
+
+    if (ret)
+        return ret;
+    WRITE_ONCE(regtrace_fr_base, 0U);
+    regtrace_panic_dump_phys = 0;
+    if (!phys)
+        return 0;
+    ret = regtrace_t40_boot_rmem(&base, &size);
+    if (ret || !t40_fr_region_ok(phys, base, size)) {
+        printk(KERN_WARNING "tx_isp_t40_recovered: panic_dump_phys 0x%x refused (rmem 0x%x+0x%x, %d): recorder off\n",
+               phys, base, size, ret);
+        return 0;
+    }
+    regtrace_panic_dump_phys = phys;
+    WRITE_ONCE(regtrace_fr_base, phys);
+    return 0;
+}
+
+static const struct kernel_param_ops regtrace_panic_dump_phys_ops = {
+    .set = regtrace_panic_dump_set_phys,
+    .get = param_get_uint,
+};
+module_param_cb(panic_dump_phys, &regtrace_panic_dump_phys_ops, &regtrace_panic_dump_phys, 0644);
+
+/* uncached pointer into the validated window, NULL while the recorder is off */
+static void *regtrace_fr_ptr(uint32_t off)
+{
+    uint32_t base = READ_ONCE(regtrace_fr_base);
+
+    return base ? (void *)KSEG1ADDR(base + off) : NULL;
+}
 
 struct regtrace_panic_dump_hdr {
     char magic[8];          /* "T40PANIC" */
@@ -9906,20 +9941,22 @@ static uint32_t regtrace_fr_seq;
 static int regtrace_fr_mark(uint32_t id, uint32_t aux)
 {
     struct regtrace_fr_entry *e;
+    bool big = READ_ONCE(regtrace_fr_big);
     uint32_t seq;
 
-    if (!regtrace_panic_dump_enable || !regtrace_panic_dump_phys)
+    if (!regtrace_panic_dump_enable)
+        return 0;
+    e = regtrace_fr_ptr(big ? REGTRACE_FR_BIG_OFF : REGTRACE_FR_OFF);
+    if (!e)
         return 0;
     seq = ++regtrace_fr_seq;
-    if (regtrace_fr_big) {
+    if (big) {
         /* t40_fr_big: 1024-entry ring at rmem tail + 0xb000 (above the fr2 rings), enough to hold
          * the last ~100 IRQs plus the stream/fifo marks before a watchdog reset */
-        e = (struct regtrace_fr_entry *)KSEG1ADDR(regtrace_panic_dump_phys + REGTRACE_FR_BIG_OFF);
         if (seq == 1)
             memset(e, 0, REGTRACE_FR_BIG_ENTRIES * sizeof(*e));   /* drop the ring of the previous boot */
         e += seq % REGTRACE_FR_BIG_ENTRIES;
     } else {
-        e = (struct regtrace_fr_entry *)KSEG1ADDR(regtrace_panic_dump_phys + REGTRACE_FR_OFF);
         e += seq % REGTRACE_FR_ENTRIES;
     }
     e->id = id;
@@ -10008,7 +10045,7 @@ static uint32_t regtrace_fr2_ev_seq;
 static uint32_t regtrace_fr2_open_seq;
 t40_bringup_param_named(flight_recorder, regtrace_fr2_enable, bool, 0644);
 t40_bringup_parm_desc(flight_recorder,
-    "T40-FLIGHT-RECORDER-PERSIST: write the dispatch + register rings into the rmem tail 0xe9f0000 (default 0; needs the panic dump rmem)");
+    "T40-FLIGHT-RECORDER-PERSIST: write the dispatch + register rings into the panic_dump_phys window (default 0; needs a validated panic_dump_phys)");
 t40_bringup_param_named(fr2_open_seq, regtrace_fr2_open_seq, uint, 0444);
 t40_bringup_param_named(fr2_reg_seq, regtrace_fr2_reg_seq, uint, 0444);
 t40_bringup_param_named(fr2_ev_seq, regtrace_fr2_ev_seq, uint, 0444);
@@ -10016,13 +10053,13 @@ t40_bringup_param_named(fr2_capture, regtrace_fr2_capture, bool, 0444);
 
 static void *regtrace_fr2_hdr_ptr(void)
 {
-    return (void *)KSEG1ADDR(regtrace_panic_dump_phys + REGTRACE_FR2_HDR_OFF);
+    return regtrace_fr_ptr(REGTRACE_FR2_HDR_OFF);
 }
 
 static int regtrace_fr2_armed(void)
 {
     return regtrace_fr2_enable && regtrace_panic_dump_enable &&
-           regtrace_panic_dump_phys;
+           READ_ONCE(regtrace_fr_base);
 }
 
 /* One dispatch event.  Never sleeps, never allocates, hard-irq safe. */
@@ -10035,9 +10072,11 @@ static void regtrace_fr2_ev(uint32_t id, uint32_t a, uint32_t b, uint32_t c,
 
     if (!regtrace_fr2_armed())
         return;
+    e = regtrace_fr_ptr(REGTRACE_FR2_EV_OFF);
+    h = regtrace_fr2_hdr_ptr();
+    if (!e || !h)
+        return;
     seq = ++regtrace_fr2_ev_seq;
-    e = (struct regtrace_fr2_ev_entry *)KSEG1ADDR(regtrace_panic_dump_phys +
-                                                  REGTRACE_FR2_EV_OFF);
     e += seq % REGTRACE_FR2_EV_ENTRIES;
     e->seq = seq;
     e->id = id;
@@ -10046,7 +10085,6 @@ static void regtrace_fr2_ev(uint32_t id, uint32_t a, uint32_t b, uint32_t c,
     e->c = c;
     e->d = d;
     wmb();
-    h = (struct regtrace_fr2_hdr *)regtrace_fr2_hdr_ptr();
     h->ev_seq = seq;
 }
 
@@ -10063,6 +10101,8 @@ static void regtrace_fr2_window(uint32_t who, uint32_t slot, int32_t irq,
     if (!regtrace_fr2_armed())
         return;
     h = (struct regtrace_fr2_hdr *)regtrace_fr2_hdr_ptr();
+    if (!h)
+        return;
     regtrace_fr2_reg_seq = 0;
     regtrace_fr2_capture = true;
     memcpy(h->magic, "T40FR2\0\0", 8);
@@ -10092,16 +10132,17 @@ static void *regtrace_fr2_reg_pre(uint32_t kind, uint32_t addr, uint32_t val)
 
     if (!regtrace_fr2_capture)
         return 0;
+    e = regtrace_fr_ptr(REGTRACE_FR2_REG_OFF);
+    h = regtrace_fr2_hdr_ptr();
+    if (!e || !h)
+        return NULL;
     seq = ++regtrace_fr2_reg_seq;
-    e = (struct regtrace_fr2_reg_entry *)KSEG1ADDR(regtrace_panic_dump_phys +
-                                                   REGTRACE_FR2_REG_OFF);
     e += seq % REGTRACE_FR2_REG_ENTRIES;
     e->seq = seq;
     e->kind = kind;
     e->addr = addr;
     e->val = val;
     wmb();
-    h = (struct regtrace_fr2_hdr *)regtrace_fr2_hdr_ptr();
     h->reg_seq = seq;
     return e;
 }
@@ -10117,63 +10158,65 @@ static void regtrace_fr2_reg_post(void *entry, uint32_t val)
     wmb();
 }
 
-static void regtrace_panic_dump_now(const char *reason)
+/* copy the printk ring of the running kernel (kmsg_dump API, no fixed addresses) */
+static void regtrace_panic_dump_copy(struct kmsg_dumper *dumper, const char *reason)
 {
-    struct regtrace_panic_dump_hdr *hdr;
-    char *dst;
-    char *src;
-    uint32_t len;
+    struct regtrace_panic_dump_hdr *hdr = regtrace_fr_ptr(0);
+    size_t len = 0;
     static uint32_t seq;
 
-    if (!regtrace_panic_dump_phys ||
-        !regtrace_is_kernel_ptr((void *)(uintptr_t)regtrace_panic_dump_logbuf_ptr) ||
-        !regtrace_is_kernel_ptr((void *)(uintptr_t)regtrace_panic_dump_logbuf_len))
+    if (!hdr)
         return;
-    src = *(char **)(uintptr_t)regtrace_panic_dump_logbuf_ptr;
-    len = *(uint32_t *)(uintptr_t)regtrace_panic_dump_logbuf_len;
-    if (!regtrace_is_kernel_ptr(src) || !len)
+    if (!kmsg_dump_get_buffer(dumper, false, (char *)hdr + REGTRACE_FR_LOG_OFF,
+                              REGTRACE_FR2_LOG_CAP, &len) || !len)
         return;
-    if (len > REGTRACE_FR2_LOG_CAP)
-        len = REGTRACE_FR2_LOG_CAP;
-    dst = (char *)KSEG1ADDR(regtrace_panic_dump_phys);
-    hdr = (struct regtrace_panic_dump_hdr *)dst;
     memcpy(hdr->magic, "T40PANIC", 8);
     hdr->seq = ++seq;
     hdr->jiffies_lo = (uint32_t)jiffies;
-    hdr->len = len;
+    hdr->len = (uint32_t)len;
     hdr->reserved = 0;
-    memcpy(dst + REGTRACE_FR_LOG_OFF, src, len);
     wmb();
     printk(KERN_INFO "tx_isp_t40_recovered: printk ring (%u bytes) copied to 0x%x (%s)\n",
-           len, regtrace_panic_dump_phys, reason);
+           (unsigned int)len, READ_ONCE(regtrace_fr_base), reason);
 }
 
-static int regtrace_panic_notify(struct notifier_block *nb, unsigned long event, void *ptr)
+static void regtrace_panic_kmsg_dump(struct kmsg_dumper *dumper, enum kmsg_dump_reason reason)
 {
-    regtrace_panic_dump_now("panic");
-    return NOTIFY_OK;
+    if (reason == KMSG_DUMP_PANIC || reason == KMSG_DUMP_OOPS)
+        regtrace_panic_dump_copy(dumper, reason == KMSG_DUMP_PANIC ? "panic" : "oops");
 }
 
-static struct notifier_block regtrace_panic_nb = {
-    .notifier_call = regtrace_panic_notify,
-    .priority = INT_MAX,
+static struct kmsg_dumper regtrace_panic_dumper = {
+    .dump = regtrace_panic_kmsg_dump,
 };
 
+/* "dumplog" on the debug proc file: same copy outside a panic */
+static void regtrace_panic_dump_now(const char *reason)
+{
+    struct kmsg_dumper d = { .active = true };
+
+    kmsg_dump_rewind(&d);
+    regtrace_panic_dump_copy(&d, reason);
+}
+
+/* registered for every insmod (cheap, no write until a panic/oops); copies only into a validated window */
 static void regtrace_panic_dump_register(void)
 {
     if (!regtrace_panic_dump_enable || regtrace_panic_dump_registered)
         return;
-    atomic_notifier_chain_register(&panic_notifier_list, &regtrace_panic_nb);
+    if (kmsg_dump_register(&regtrace_panic_dumper))
+        return;
     regtrace_panic_dump_registered = 1;
-    printk(KERN_INFO "tx_isp_t40_recovered: panic log dump armed -> phys 0x%x\n",
-           regtrace_panic_dump_phys);
+    if (READ_ONCE(regtrace_fr_base))
+        printk(KERN_INFO "tx_isp_t40_recovered: panic log dump armed -> phys 0x%x\n",
+               READ_ONCE(regtrace_fr_base));
 }
 
 static void regtrace_panic_dump_unregister(void)
 {
     if (!regtrace_panic_dump_registered)
         return;
-    atomic_notifier_chain_unregister(&panic_notifier_list, &regtrace_panic_nb);
+    kmsg_dump_unregister(&regtrace_panic_dumper);
     regtrace_panic_dump_registered = 0;
 }
 module_param_named(t40_stock_host_init_mask, regtrace_t40_stock_host_init_mask, uint, 0644);
@@ -24656,11 +24699,14 @@ static void regtrace_t40_msca_snap(uint32_t tag)
 {
     uint32_t *d, off, v;
 
-    if (!regtrace_fr_big || !regtrace_panic_dump_phys || regtrace_t40_msca_snap_n >= 4)
+    if (!regtrace_fr_big || regtrace_t40_msca_snap_n >= 4)
+        return;
+    d = regtrace_fr_ptr(0xf000U);
+    if (!d)
         return;
     if (!regtrace_t40_msca_snap_n)
-        memset((void *)KSEG1ADDR(regtrace_panic_dump_phys + 0xf000U), 0, 0x1000U);
-    d = (uint32_t *)KSEG1ADDR(regtrace_panic_dump_phys + 0xf000U + regtrace_t40_msca_snap_n * 0x400U);
+        memset(d, 0, 0x1000U);
+    d += regtrace_t40_msca_snap_n * 0x100U;   /* 0x400 bytes per snapshot */
     regtrace_t40_msca_snap_n++;
     for (off = 0; off < 0x400U; off += 4) {
         v = 0;
@@ -38290,7 +38336,12 @@ static void regtrace_fr2_fire(const char *who, uint32_t slot, int32_t irq,
                         slot, irq, dev, cb, 0);
     regs = regtrace_core_regs();
     st0 = regs ? readl(regs + 0x40028) : 0;
-    ((struct regtrace_fr2_hdr *)regtrace_fr2_hdr_ptr())->status0 = st0;
+    {
+        struct regtrace_fr2_hdr *h = regtrace_fr2_hdr_ptr();
+
+        if (h)
+            h->status0 = st0;
+    }
     regtrace_fr2_ev(0x01, slot, (uint32_t)dev, (uint32_t)cb, st0);
 }
 

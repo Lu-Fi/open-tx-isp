@@ -5479,3 +5479,9 @@ t41_msca_fifo_2500_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+# openimp #1942 (beyond vendor, diagnostic): T40 panic dump / flight recorder off by default, window validated against rmem=, kmsg_dump copy
+CHECK_TARGETS += t40_fr_region_1942_check
+.PHONY: t40_fr_region_1942_check
+t40_fr_region_1942_check:
+	sh ./check_t40_fr_region_1942.sh --mutate ../driver/t40

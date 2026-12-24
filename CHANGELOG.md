@@ -1035,6 +1035,20 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
 - Proof: `make -C tests t40_fix1224_check` (tools/ko_emu/oracle_t40_fix1224.py: stock Eufy ko vs ours, every stock
   instruction run, instruction mutants). Host proof only, not device-tested.
 
+## 2026-12-24: T40: panic dump / flight recorder off by default, window validated against rmem= (openimp #1942)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `panic_dump_phys` defaults to 0 (was 0xe9f0000 = tail of the Eufy
+  `rmem=170M@0x4000000`, armed in every build: each IRQ and frame-channel ioctl wrote 16 bytes uncached there, on any
+  other rmem layout into memory the driver does not own). A non-zero value is accepted only if the 64 KB window lies
+  inside the `rmem=` region of the running command line, is page aligned and below 512 MB (`t40_fr_region_ok()`,
+  new `driver/t40/tx_isp_t40_fr_region.h`); otherwise a log line and the recorder stays off. All recorder writes
+  (fr ring, fr2 rings, big ring, MSCA snapshots, panic copy) go through the validated base.
+- The printk copy uses the kmsg_dump API (panic + oops) instead of the fixed Eufy System.map addresses of `log_buf` /
+  `log_buf_len`; the bring-up params `panic_dump_logbuf_ptr` / `panic_dump_logbuf_len` are gone. The copy is text now.
+- Beyond vendor (diagnostic, no such code in the stock module): row in `docs/BEYOND_VENDOR.md`. Host test
+  `tests/check_t40_fr_region_1942.sh` (bounds/default, 8 header + 8 source mutants killed). Device proof on the Eufy
+  pending (enable with `panic_dump_phys=0xe9f0000`, `dumplog`).
+
 ## 2026-12-23: T40: dead lifts ispvic_frame_channel_qbuf and video_input_cmd_set removed; rescue chain of the 2026-12-22 T40 translations (openimp #1883, #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: the machine-lifted `ispvic_frame_channel_qbuf` (stock b311092b 0xd80) and
