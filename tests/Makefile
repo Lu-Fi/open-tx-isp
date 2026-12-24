@@ -4367,6 +4367,11 @@ oracle_auto_keepnames_check:
 	python3 ./oracle_auto_keepnames_check.py --mutate
 
 # openimp #1844: specgen mutate finds definitions whose name starts the line (shared tx_isp_math.h helpers)
+.PHONY: t32_oracle_refinput_1912_check
+CHECK_TARGETS += t32_oracle_refinput_1912_check
+t32_oracle_refinput_1912_check:
+	sh ./check_t32_oracle_refinput_1912.sh
+
 .PHONY: specgen_defrange_check
 CHECK_TARGETS += specgen_defrange_check
 specgen_defrange_check:
