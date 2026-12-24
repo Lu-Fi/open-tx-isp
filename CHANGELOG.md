@@ -24,6 +24,12 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   sync error is returned. Stock source is the same (vendor-equal defect). Proof:
   `tests/check_t20_video_in_input_1950.sh --mutate` (prepare / init / sync failure cases, 7 mutants die).
   QEMU "sensor init fails (I2C NAK), then close, clock counts" still owed.
+- **#1951 event semaphore freed at module exit (B-07):** `apical_fw_init` keeps the kmalloc'ed event semaphore
+  across core inits (#231 L5); nothing freed it, 16 bytes per insmod / rmmod. New `tx_isp_t20_fw_free_event_sem`
+  (`driver/t20/tx_isp_t20_firmware.c`) is called by `tx_isp_exit` after `platform_driver_unregister` (no IRQ
+  handler, no open file left). Proof: `tests/check_t20_event_sem_free_1951.sh --mutate` (source guard, 3 mutants
+  die). Still open: clocks of all subdevs stay enabled after a failed stream-off (needs the QEMU fault-injection
+  run for the enable counts), A-14 (unproven).
 
 ## 2026-12-24: T10/T20 driver review fixes: ROI, stream-off, video-in, release, fps word, compact AWB CT (openimp #1948-#1955)
 

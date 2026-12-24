@@ -613,9 +613,11 @@ static int __init tx_isp_init(void)
 
 /* The composite open module also calls this on init rollback, so the helper
  * cannot live in discarded exit-only text. */
+void tx_isp_t20_fw_free_event_sem(void);
 static void tx_isp_exit(void)
 {
 	platform_driver_unregister(&tx_isp_driver);
+	tx_isp_t20_fw_free_event_sem();	/* #1951 B-07 */
 }
 
 module_init(tx_isp_init);

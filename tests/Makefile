@@ -4254,3 +4254,7 @@ t20_param_validate_1956_check:
 	sh ./check_t20_param_validate_1956.sh --mutate
 t20_hilight_count_1956_check:
 	sh ./check_t20_hilight_count_1956.sh --mutate
+.PHONY: t20_event_sem_free_1951_check
+CHECK_TARGETS += t20_event_sem_free_1951_check
+t20_event_sem_free_1951_check:
+	sh ./check_t20_event_sem_free_1951.sh --mutate
