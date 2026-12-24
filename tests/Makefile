@@ -2608,6 +2608,13 @@ kbuild_always_2032_check:
 CHECK_TARGETS += kbuild_always_2032_check
 .PHONY: kbuild_always_2032_check
 
+# openimp #2024: T31 tisp_bcsh_set_attr installs the user matrix (mode 1) / re-reads only its eight bank lists
+t31_bcsh_attr_2024_check:
+	sh ./check_t31_bcsh_attr_2024.sh
+	sh ./check_t31_bcsh_attr_2024.sh --mutate
+CHECK_TARGETS += t31_bcsh_attr_2024_check
+.PHONY: t31_bcsh_attr_2024_check
+
 # openimp #2004: T31 WDR parameter bank offsets equal the 51 copies of the stock tiziano_wdr_params_refresh
 t31_wdr_params_2004_check:
 	sh ./check_t31_wdr_params_2004.sh
