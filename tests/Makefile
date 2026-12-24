@@ -4617,6 +4617,12 @@ ORACLES += t31_binoracle_p2015
 t31_binoracle_p2015:
 	./t31_binoracle/run.sh p2015
 
+# openimp #2005: T31 netlink tuning dispatcher, array get / set: data at message word 6, own size word (vendor module)
+.PHONY: t31_binoracle_p2005
+ORACLES += t31_binoracle_p2005
+t31_binoracle_p2005:
+	./t31_binoracle/run.sh p2005
+
 # openimp #1878: T31 custom AE library open: tisp_ae_algo_init and the exposure fill of the ioctl vs the vendor module
 .PHONY: t31_binoracle_p1878 t31_binoracle_p1878o
 ORACLES += t31_binoracle_p1878 t31_binoracle_p1878o
