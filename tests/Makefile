@@ -4697,3 +4697,17 @@ t41_fixmul_1721_check:
 CHECK_TARGETS += t41_fs_pm_1472_check
 t41_fs_pm_1472_check:
 	sh ./t41_fs_pm_1472_check.sh --mutate
+
+# openimp #1918: three source guards that were in the tree but run by nothing (#1485 T23 / #1490 T32+T33 DQBUF leaves
+# its wait loop on a signal, beyond vendor; #1128 #1103 T40 rmmod slake path), each with its own mutants
+.PHONY: t23_dqbuf_signal_1485_check t32_dqbuf_signal_1490_check t40_rmmod_slake_1128_check
+CHECK_TARGETS += t23_dqbuf_signal_1485_check t32_dqbuf_signal_1490_check t40_rmmod_slake_1128_check
+t23_dqbuf_signal_1485_check:
+	sh ./check_t23_dqbuf_signal_1485.sh ../driver/t23
+	sh ./check_t23_dqbuf_signal_1485.sh --mutate ../driver/t23
+t32_dqbuf_signal_1490_check:
+	sh ./check_t32_dqbuf_signal_1490.sh ../driver/t32
+	sh ./check_t32_dqbuf_signal_1490.sh --mutate ../driver/t32
+t40_rmmod_slake_1128_check:
+	sh ./check_t40_rmmod_slake.sh ../driver/t40
+	sh ./check_t40_rmmod_slake.sh --mutate ../driver/t40

@@ -231,6 +231,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `check_t41_fs_pm_1472.py` and `t41_fs_pm_1472_oracle.py` (openimp #1472) were in the tree but run by nothing; new
   make target `t41_fs_pm_1472_check` (source guard, 7 source mutants, Unicorn oracle with `T41_OEM_KO` +
   `T41_RECOVERED_O`).
+- Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
+  `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
