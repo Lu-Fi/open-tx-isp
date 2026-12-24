@@ -8,6 +8,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-24: T23 MDNS 0x7a00 keeps the luma contrast threshold (openimp #2101)
+- `driver/t23/tx_isp_t23_mdns_writers.inc` `regtrace_t23_mdns_y_2d_param_cfg` wrote reg 0x7a00 as
+  `mdns_y_con_stren_intp << 8` only: the low byte (MDNS luma contrast threshold, interpolated from the bin) was
+  always 0. Stock `tisp_mdns_y_2d_param_cfg` (tx-isp-t23.ko 0x57364) writes `stren << 8 | thres` (0x57808-0x57820)
+  and clears the threshold only with `isp_memopt == 1` (0x577f0-0x57804); ours now does the same. Vendor-equal
+  before only with `isp_memopt=1`.
+- Guard `t23_mdns_con_thres_2101_check`: binary oracle of the whole live writer against the stock function
+  (`tools/ko_emu/hand_t23/mdns_y_2d_param_cfg_2101.spec`: all 48 interpolated inputs, every register write,
+  `isp_memopt` 0/1/2), 300 cases equal; 4 built mutants die (the old lost low byte first). Host proof only.
+  Cross-SoC: the same line is in `driver/t31/tx_isp_tuning.c` (to be checked against the T31 vendor module).
+
 ## 2026-12-24: T23 IVDC ring guard after a ring free (openimp #2093)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_ivdc_free_ring` (direct mode) freed the channel 0 line ring but kept
   `regtrace_t23_ivdc_ring_n` / `regtrace_t23_ivdc_ring_paddr`; IVDC reg 0x34 still holds the freed address, so the

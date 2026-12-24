@@ -420,8 +420,11 @@ static int regtrace_t23_mdns_y_2d_param_cfg(void)
                      (mdns_y_fiir_fus_wei7_intp << 16) |
                      (mdns_y_fiir_fus_wei8_intp << 24));
 
-    /* Contrast strength */
-    system_reg_write(0x7a00, mdns_y_con_stren_intp << 8);
+    /* Contrast strength | threshold; stock (0x577f0) clears the threshold
+     * only with isp_memopt == 1 (#2101) */
+    if (t23_isp_memopt == 1)
+        mdns_y_con_thres_intp = 0;
+    system_reg_write(0x7a00, mdns_y_con_stren_intp << 8 | mdns_y_con_thres_intp);
 
     return 0;
 }
