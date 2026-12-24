@@ -277,6 +277,66 @@ def fuzz_crop(m, n=3000, seed=4):
     return out
 
 
+# AE / AWB ROI (openimp #1948): the four ROI bytes over the full u32 range
+# (left edge >= 0x80 sets bit 31: stock shifts it out with srl), random flip
+# flags and zone grid.  Same status, answer, context bytes, register writes.
+ROI_FN = ('ae_roi.part.1', 'awb_roi.part.2')
+
+
+def fuzz_roi(m, n=600, seed=11):
+    fw, retp = HEAP + 0x4000, HEAP + 0x800
+    ctx = fw + 0x18
+    env = m.env
+    regs0 = bytes(env.regs)
+    out = {}
+    for name in ROI_FN:
+        if name not in m.V.sym or name not in m.O.sym:
+            continue
+        r = random.Random(seed)
+        bad = []
+        for i in range(n):
+            mem = bytearray(0x18 + CTX_SIZE)
+            mem[0x12] = r.choice((0, 0, 1, r.getrandbits(8)))          # fw->hflip
+            mem[0x14] = r.choice((0, 0, 1, r.getrandbits(8)))          # fw->vflip
+            struct.pack_into('<I', mem, 0x18 + 4, fw)                   # ctx->fw
+            k = r.random()
+            if k < 0.5:                                                 # ordered box, left edge often >= 0x80
+                x0 = r.choice((r.randint(0x80, 0xfe), r.randint(0, 0xfe)))
+                x1 = r.randint(x0, 0xff)
+                y0 = r.randint(0, 0xfe)
+                y1 = r.randint(y0, 0xff)
+                roi = (x0 << 24) | (y0 << 16) | (x1 << 8) | y1
+            elif k < 0.6:
+                roi = r.choice((0x90a0f0f0, 0x80808181, 0xff00ffff, 0x7f00ffff, 0xfefefefe, 0x8000ff01))
+            else:
+                roi = r.getrandbits(32)
+            grid = (r.choice((33, 15, 1, 0, r.randint(0, 40))) << 8) | r.choice((33, 15, 1, 0, r.randint(0, 40)))
+            rr = bytes(r.getrandbits(8) for _ in range(0x1000))
+            g830 = struct.pack('<I', grid | (r.getrandbits(16) << 16))
+            args = [ctx, roi, retp]
+            res = []
+            for img in (m.V, m.O):
+                m.uc.mem_write(fw, bytes(mem))
+                env.regs[:] = regs0
+                env.regs[0x1e00:0x2e00] = rr
+                env.regs[0x830:0x834] = g830
+                m.w32(retp, 0xdeadbeef)
+                env.log = []
+                v0 = m.call(img.sym[name][0], args, sp=SP0)[0]
+                res.append((v0, m.r32(retp), env.log, bytes(m.uc.mem_read(fw, len(mem))),
+                            bytes(env.regs[0x1e00:0x2e00]), bool(m.fault)))
+            if res[0] != res[1]:
+                (a, ra, la, ma, ga, fa), (b, rb, lb, mb, gb, fb) = res
+                dm = [hex(x - 0x18) for x in range(len(mem)) if ma[x] != mb[x]][:6]
+                dg = [hex(0x1e00 + x) for x in range(len(ga)) if ga[x] != gb[x]][:6]
+                bad.append((args, 'grid=0x%x ret V=0x%x O=0x%x *ret V=0x%x O=0x%x writes V=%d O=%d ctx bytes %s regs %s%s' % (
+                    grid, a, b, ra, rb, len(la), len(lb), dm, dg, (' fault V=%s O=%s' % (fa, fb)) if fa or fb else '')))
+        out[name] = (n, bad)
+    env.regs[:] = regs0
+    env.log = []
+    return out
+
+
 # DIS family + register_value (openimp #564-#569): private contexts, random
 # register words (grid size reg 0x908, statistics bank 0x8000+0x570*4).
 # Same return, same private memory, same register writes / events.
