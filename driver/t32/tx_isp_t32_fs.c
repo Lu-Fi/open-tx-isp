@@ -657,6 +657,19 @@ u32 t32_fs_frames(int ch)
 	return ch >= 0 && ch < T32_MSCA_CHANNELS ? fchan[ch].frames : 0;
 }
 
+/* ISP stream off (#2174): only the channels that stream (vendor: state 4 -> ispcore_frame_channel_streamoff) */
+void t32_fs_stop_streaming(void)
+{
+	int c;
+
+	for (c = 0; c < T32_MSCA_CHANNELS; c++) {
+		mutex_lock(&fchan[c].op);
+		if (fchan[c].streaming)
+			t32_fs_streamoff_locked(&fchan[c]);
+		mutex_unlock(&fchan[c].op);
+	}
+}
+
 void t32_fs_stop_all(void)
 {
 	int c;
