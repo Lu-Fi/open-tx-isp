@@ -276,6 +276,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T31 ADR: the three mode-3 blends of Tiziano_adr_fpga are signed like the stock (openimp #2194)
+- The blends of the mean luma, the bright sigma and the light sigma (`(fix * wt + (256 - wt) * cur) / 256`) divided
+  unsigned; the stock multiplies and divides signed (0x1d7b0-0x1d7cc `subu, mult, madd, div`). A blend weight above
+  256 gave another mean / sigma and so another ADR curve.
+- Proof: new binary oracle block `adrfpgas` (structured control words from the stock defaults; second line forces the
+  three mode-3 blends with weights 0..10000): 400 cases equal, 5 mutations die. The old block `adrfpga` never drew
+  such inputs (#2044). Not device-tested.
+
 ## 2026-12-24: T31 AWB algorithm 1 (global) weights the zones with the stock flat mesh; the algorithm flag lives in `_light_src` (openimp #2018)
 - With SetAwbAlgo 1 the stock runs CT detection with its own mesh `_rgbg_weight_global` (225 words of 0x80, .data
   0x26a48; `JZ_Isp_Awb` 0x18a44). Ours had no such table and used the EV-chosen mesh. The table is now built in and
