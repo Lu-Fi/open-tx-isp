@@ -1574,6 +1574,18 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   old object 0 / 3; `model_t41_dqbuf_lock_2147.py` 200 cases: every lock / unlock on +0x2e0, unlink inside, count
   - 1; old code 200/200 differ; 3 rebuilt mutants die). Host only; device proof owed (stream + DQBUF soak).
 
+## 2026-12-24: T41 DPC / DRC ratio bases follow the parameter set (openimp #2157)
+
+- SetModule_Ratio for DPC / DRC scaled from a static snapshot of the live block taken at the first non-neutral
+  ratio and never dropped: after day -> night, SwitchBin, a new bin or an ISP restart the next ratio wrote the
+  scaled old (day / old-bin) thresholds over the new calibration, and ratio 128 "restored" the old block. Stock
+  tisp_s_dpc_ratio 0x4ed58 / tisp_s_drc_ratio 0x637d4 scale from the pristine bank of the current mode on every
+  call. New `t41_param_bases_invalidate()` drops the gamma, DPC and DRC bases together at the five places that
+  dropped only the gamma base (SwitchBin, day/night bank worker, tisp_deinit, tisp_init, tisp_core_switch_bin).
+  Proof: `t41_ratio_base_2157_check` (source guard, 6 source mutants; `model_t41_ratio_base_2157.py` 300 cases:
+  ratio on bank A, switch to bank B, ratio again == ratio on a fresh state with bank B; 3 rebuilt mutants die).
+  Host only; device proof owed (ratio, day/night switch, ratio again; DPC / ADR registers).
+
 ## 2026-12-24: T41 custom-AE set after the AE de-init returns -EINVAL (openimp #2159, beyond vendor)
 
 - A library registered with the custom-AE ioctl kept `t41_ae_algo_info` and `vae_ta_custom_en[0]` after
