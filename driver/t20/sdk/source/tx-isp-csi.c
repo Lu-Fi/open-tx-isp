@@ -52,6 +52,7 @@ static int isp_csi_init_clk(struct tx_isp_csi_driver *csd)
 #endif
 			if(ret){
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
+				clk_put(clks[i]);	/* #1959 A-09 (#1098 VIC / core): the loop below starts at i - 1 */
 				goto failed_to_get_clk;
 			}
 		}
@@ -522,6 +523,11 @@ int register_tx_isp_csi_device(struct platform_device *pdev, struct v4l2_device 
 	csd->dev = &pdev->dev;
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	if (!res) {	/* #1959 A-09 */
+		v4l2_err(v4l2_dev, "No memory resource\n");
+		ret = -ENXIO;
+		goto mem_region_failed;
+	}
 	res = request_mem_region(res->start,
 			res->end - res->start + 1, dev_name(&pdev->dev));
 	if (!res) {

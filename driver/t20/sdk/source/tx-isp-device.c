@@ -71,9 +71,10 @@ static int tx_isp_media_pipeline_set_clk(struct tx_isp_media_pipeline *p, int st
 	}
 	if(ret < 0 && ret != -ENOIOCTLCMD){
 		ioctl.value = !state;
+		/* #1959: keep the error; the rollback result made prepare go on */
 		while(--index >= 0){
 			sd = p->subdevs[index];
-			ret = v4l2_subdev_call(sd, core, ioctl, VIDIOC_ISP_PRIVATE_IOCTL, &ioctl);
+			v4l2_subdev_call(sd, core, ioctl, VIDIOC_ISP_PRIVATE_IOCTL, &ioctl);
 		}
 	}
 	return ret;
@@ -179,6 +180,9 @@ static int tx_isp_media_pipeline_init(struct tx_isp_media_pipeline *p, int state
 		index++;
 	}
 	if(ret < 0){
+		/* #1959 A-07: a walk that ran to the end stops at TX_ISP_MAX_GRP_IDX */
+		if (index >= TX_ISP_MAX_GRP_IDX)
+			index = TX_ISP_MAX_GRP_IDX - 1;
 		while(index >= 0){
 			sd = p->subdevs[index];
 			v4l2_subdev_call(sd, core, init, !state);
@@ -213,6 +217,8 @@ static int tx_isp_media_pipeline_set_stream(struct tx_isp_media_pipeline *p, int
 		index++;
 	}
 	if(ret < 0){
+		if (index >= TX_ISP_MAX_GRP_IDX)	/* #1959 A-07 */
+			index = TX_ISP_MAX_GRP_IDX - 1;
 		while(index >= 0){
 			sd = p->subdevs[index];
 #ifdef TX_ISP_T20_K7

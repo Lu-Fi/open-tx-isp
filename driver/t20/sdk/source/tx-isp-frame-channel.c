@@ -531,6 +531,7 @@ static int frame_channel_vidioc_g_fmt_vid_cap(struct file *file, void *priv,
 	f->fmt.pix.pixelformat = output->fmt.pix.pixelformat;
 #else
 	memcpy(f, &vdev->attr.output, sizeof(*f));
+	f->fmt.pix.priv = 0;	/* #1959 A-10: the core keeps a kernel pointer there */
 #endif
 	pr_debug("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
 	out->fmt.pix.pixelformat, out->fmt.pix.width, out->fmt.pix.height, out->fmt.pix.bytesperline, out->fmt.pix.sizeimage);
@@ -710,9 +711,10 @@ static int frame_channel_vidioc_s_crop(struct file *file, void *fh,
 			return ret;
 	}
 
+	/* #1959 A-05: 64-bit sums (INT_MAX + 1 wrapped; on 7.x width / height are __u32) */
 	if(a->c.top < 0|| a->c.left < 0 || a->c.width < 0 || a->c.height < 0
-		|| a->c.left + a->c.width > bounds->width ||
-		a->c.top + a->c.height > bounds->height){
+		|| (s64)a->c.left + a->c.width > bounds->width ||
+		(s64)a->c.top + a->c.height > bounds->height){
 		printk("%s[%d] the parameter is invalid! chan%d crop %dx%d+%d+%d bounds %dx%d\n",
 		       __func__, __LINE__, vdev->index, a->c.width, a->c.height,
 		       a->c.left, a->c.top, bounds->width, bounds->height);
