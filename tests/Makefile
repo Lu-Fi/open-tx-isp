@@ -2624,6 +2624,13 @@ t31_bin_flag_2014_check:
 CHECK_TARGETS += t31_bin_flag_2014_check
 .PHONY: t31_bin_flag_2014_check
 
+# openimp #2015: T31 WDR keep mask of register 0xc per caller (stock: init / s_wdr_en 0xa1ffdf76, day/night 0xa1fffff6)
+t31_wdr_mask_2015_check:
+	sh ./check_t31_wdr_mask_2015.sh
+	sh ./check_t31_wdr_mask_2015.sh --mutate
+CHECK_TARGETS += t31_wdr_mask_2015_check
+.PHONY: t31_wdr_mask_2015_check
+
 # openimp #2030: T31 gib_ir_mode / gib_ir_value start with the stock .data words; DEIR IR update writes like the stock
 t31_gib_ir_2030_check:
 	sh ./check_t31_gib_ir_2030.sh
@@ -5422,6 +5429,12 @@ t31_binoracle_adrfpgas:
 ORACLES += t31_binoracle_p2005
 t31_binoracle_p2005:
 	./t31_binoracle/run.sh p2005
+
+# openimp #2015: T31 tisp_dpc_wdr_en / tisp_rdns_wdr_en keep the mode and bind the lists of that mode (vendor module)
+.PHONY: t31_binoracle_p2015
+ORACLES += t31_binoracle_p2015
+t31_binoracle_p2015:
+	./t31_binoracle/run.sh p2015
 
 # openimp #1878: T31 custom AE library open: tisp_ae_algo_init and the exposure fill of the ioctl vs the vendor module
 .PHONY: t31_binoracle_p1878 t31_binoracle_p1878o
