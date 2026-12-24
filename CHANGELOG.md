@@ -1039,6 +1039,18 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 tuning ioctl needs tuning state 3 like stock (openimp #2149)
+
+- `isp_core_tunning_unlocked_ioctl` never tested the tuning state: an `/dev/isp-m0` fd kept open across a core
+  slake (state 1, ISP clocks off) or a re-activation (state 2) kept running the tisp_* setters. Stock tx-isp-t41.ko
+  0xc7c4..0xc7dc loads file->private_data +0x100 -> core +0x230 -> tuning +0x94 and returns -1 unless it is 3 (the
+  node was opened in core state 2); ours does the same now, before every route (also WaitFrameDone and the own raw
+  routes). `tx_isp_core_ioctl_mask` (stock debug mask, default 0) is still not honoured.
+  Proof: `t41_tuning_gate_2149_check` (source guard, 3 source mutants; `oracle_t41_tuning_gate_2149.py` 600 cases
+  vs stock, gate closed: -1 without calls or writes, gate open: both go on; 0 mismatches, every gate instruction;
+  old code: every closed case differs; rebuilt source mutants die). Host only; device proof owed (streamer start,
+  tuning controls work, close / reopen of /dev/tx-isp with isp-m0 kept open).
+
 ## 2026-12-24: T41 VIN core ops ioctl gets its own handler like stock (openimp #2144)
 
 - `vin_subdev_core_ops` +0x20 pointed at the VIC handler `vic_core_ops_ioctl` (the lift merged two static
