@@ -8,6 +8,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-24: T23 IVDC ring guard after a ring free (openimp #2093)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_ivdc_free_ring` (direct mode) freed the channel 0 line ring but kept
+  `regtrace_t23_ivdc_ring_n` / `regtrace_t23_ivdc_ring_paddr`; IVDC reg 0x34 still holds the freed address, so the
+  #800 guard `regtrace_t23_ivdc_ring_check` took the freed ring for programmed and the next channel 0 STREAMON let
+  the IVDC DMA write into freed pages (REQBUFS(0), or a REQBUFS whose allocation failed after the free); the
+  reassert path could also write the stale ring registers back. Both are cleared now; the STREAMON gets -EIO.
+  Stock has no ring guard (ivdc_pad_event_handle 0x1cdac frees the ring too); the guard is ours.
+- Guard `t23_ivdc_ring_free_2093_check`: host model of both real bodies, 2 source mutants die. Host proof only.
+
 ## 2026-12-24: T23 split flip without double V flip on SDK template sensors (openimp #2102)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_sensor_flip_set`: the SDK `sensor_set_vflip` of sc3336 / sc2331 /
   gc2083 / sc231hai / sc200ai (`int ret = -1; ret += sensor_read(); ret += sensor_write();`) returns -1 after a
