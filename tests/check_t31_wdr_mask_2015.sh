@@ -26,7 +26,7 @@ if [ $mut = 1 ]; then
 s/^#define TISP_TOP_WDR_AND_INIT	0xa1ffdf76/#define TISP_TOP_WDR_AND_INIT	0xa1fffff6/
 s/^#define TISP_TOP_WDR_AND_DN	0xa1fffff6/#define TISP_TOP_WDR_AND_DN	0xa1ffdf76/
 s/tisp_compute_top_bypass_from_params(wdr_enable, TISP_TOP_WDR_AND_INIT);/tisp_compute_top_bypass_from_params(wdr_enable, TISP_TOP_WDR_AND_DN);/
-s/reg_0c = (reg_0c \& TISP_TOP_WDR_AND_INIT) | 0x880002;/reg_0c = (reg_0c \& TISP_TOP_WDR_AND_DN) | 0x880002;/
+s/reg_0c = (reg_0c \& 0xa1ffdf76) | 0x880002;/reg_0c = (reg_0c \& 0xa1fffff6) | 0x880002;/
 s/bypass_val = (bypass_val \& wdr_and) | 0x00880002;/bypass_val = (bypass_val \& 0xa1fffff6) | 0x00880002;/
 s/    rdns_text_base_thres_array_now = rdns_wdr_en ?/    rdns_text_base_thres_array_now = 0 ?/
 M
@@ -78,8 +78,8 @@ fn 'int tisp_init(void *sensor_info_arg, char *param_name)' | grep -q 'tisp_comp
 	{ echo "$n: FAIL tisp_init must use TISP_TOP_WDR_AND_INIT"; exit 1; }
 [ "$(grep -c 'tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1, TISP_TOP_WDR_AND_DN);' "$t")" = 2 ] ||
 	{ echo "$n: FAIL the day/night and custom-mode paths must use TISP_TOP_WDR_AND_DN"; exit 1; }
-fn 'int tisp_s_wdr_en(int enable)' | grep -q 'reg_0c = (reg_0c & TISP_TOP_WDR_AND_INIT) | 0x880002;' ||
-	{ echo "$n: FAIL tisp_s_wdr_en must use TISP_TOP_WDR_AND_INIT"; exit 1; }
+fn 'int tisp_s_wdr_en(int enable)' | grep -q 'reg_0c = (reg_0c & 0xa1ffdf76) | 0x880002;' ||
+	{ echo "$n: FAIL tisp_s_wdr_en must use 0xa1ffdf76"; exit 1; }
 fn 'int tiziano_rdns_init(void)' | grep -q '^    rdns_text_base_thres_array_now = rdns_wdr_en ?$' ||
 	{ echo "$n: FAIL tiziano_rdns_init must bind the list of the current mode"; exit 1; }
 ko=
