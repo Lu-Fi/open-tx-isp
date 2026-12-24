@@ -8,6 +8,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-24: T23 live AWB outlier normaliser weights the zone pixel count (openimp #2099)
+- `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the mean distance that normalises the
+  outlier rejection summed `distance * mesh weight * zone weight` and left the zone pixel weight out; stock
+  `Tiziano_Awb_Ct_Detect` (tx-isp-t23.ko 0x143c8) sums `mult2(mult3(rgbg_dis, rgbg_wght, zone_pix_wgh), _awb_wght <<
+  q)` (0x159f8 / 0x15a10). With unequal zone pixel counts the open mean distance was too large and too few zones
+  were rejected or ramped down: a different white point than the vendor.
+- Proof: vendor JZ_Isp_Awb vs the linked AWB in Unicorn (review harness, 120 scenes on 3 IQ bins, unequal pixel
+  counts): frame-0 value differences of the 32-bit-fit class 26 -> 0 (the remaining no-zone class is #2109 / B4-04,
+  the 32-bit-overflow class is the documented 64-bit sum). Built mutant (pixel weight dropped again) differs (26).
+  Source guard `t23_awb_weights_2099_check`. Host proof only; light-box A/B (mixed-light chart) owed.
+
 ## 2026-12-24: T23 MDNS 0x7a00 keeps the luma contrast threshold (openimp #2101)
 - `driver/t23/tx_isp_t23_mdns_writers.inc` `regtrace_t23_mdns_y_2d_param_cfg` wrote reg 0x7a00 as
   `mdns_y_con_stren_intp << 8` only: the low byte (MDNS luma contrast threshold, interpolated from the bin) was
