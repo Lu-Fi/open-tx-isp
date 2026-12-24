@@ -376,6 +376,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: T32 AWB long section: comments of the transition fields agree with the code (openimp #1880)
+- `struct t32_awb_par` called `lg_cnt_a == 0` settled in one comment and `lg_cnt_a != 0` in the next. As
+  `t32_awb_lg_apply` runs it: `lg_cnt_a` is 1 while a gain transition runs and 0 when settled; settled, a gain change
+  above `lg_small` (par + 3314) starts a transition; in a transition a change above par + 3312 restarts it with the new
+  gains. That field is now `lg_restart` (was `lg_p3312`). Comments and one name only, no code change.
+
 ## 2026-12-24: tests: proof_audit rates a block against the vendor module of its own SoC (openimp #1885)
 - `tests/t33_binoracle/proof_audit.py` took the vendor function size (is a one-line body a stub or is the vendor
   function trivial too?) from `T33_OEM_KO` for every conf. A `t32-*` block was therefore rated against the T32 module in
