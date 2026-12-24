@@ -4382,3 +4382,9 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# T32 / T33 "ISP FLIP MODE" info text = the vendor's MSCA mirror / flip, not the sensor flip (openimp #1909)
+.PHONY: t3x_flip_text_1909_check
+CHECK_TARGETS += t3x_flip_text_1909_check
+t3x_flip_text_1909_check:
+	sh ./check_t3x_flip_text_1909.sh --mutate ../driver/t32

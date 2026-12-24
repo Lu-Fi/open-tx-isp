@@ -359,6 +359,7 @@ u32 t33_hw_flip_mode(void);				/* #659 */
 u32 t32_fs_frames(int ch);				/* #659: tx_isp_t32_fs.c */
 void t32_info_ae_awb_gib(struct seq_file *m, u32 ch);	/* #1345: T32 Ae / AWB / GIB items, tx_isp_t32_tunblk.c */
 int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf);	/* tx_isp_t32_tunctl.c */
+int t32_tx_os_tisp_g_hv_flip(u32 ch, void *flags);	/* tx_isp_t32_tunctl.c: tisp_g_hv_flip (MSCA mirror / flip, #1909) */
 int t32_pf_gib_get_blc(void *blc);	/* #1345: tisp_gib_api_get_blc, tx_isp_t32_tisp.c */
 #ifdef TX_ISP_T33
 void t33_stats_show(struct seq_file *m);	/* tx_isp_t32_hw.c */

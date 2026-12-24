@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T32 / T33 info page: "ISP FLIP MODE" prints the MSCA mirror / flip like the vendor (openimp #1909)
+- `/proc/jz/isp/isp-m0` printed the sensor flip mode in `ISP FLIP MODE CH0..2`, so a camera with hflip + vflip showed
+  `mirror and flip` where the vendor page says `nomal` (same picture). The vendor `isp_info_base` (tx-isp-t33.ko
+  0xfbb6c; tx-isp-t32.ko alike) prints `tisp_g_hv_flip`: the MSCA output's mirror / flip word (+80 bits 0 and 2 ->
+  byte bits 0x04 / 0x10), which a sensor flip does not touch. `t33_info_show` now prints that byte
+  (`t32_tx_os_tisp_g_hv_flip`, output 0) through `t32_info_flip_text` (new `tx_isp_t32_info_flip.h`). The sensor
+  flip stays visible in the `t32 flip:` row. Host check `t3x_flip_text_1909_check` (every byte against the vendor
+  branch chain, the real T33 getter, 7 mutants, vendor instructions when `T33_OEM_KO` is set). Not device-tested.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
