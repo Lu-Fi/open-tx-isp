@@ -59057,12 +59057,11 @@ int32_t tiziano_dmsc_dn_params_refresh(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000564e4 origin=fragment_seed original=tiziano_dmsc_init */
 int32_t tiziano_dmsc_init(void)
 {
-    int ret = tiziano_dmsc_params_refresh();
-
-    if (ret)
-        return ret;
+    /* stock tx-isp-t23.ko 0x564e4: both results are ignored, 0x56524 move v0,zero (openimp #1923) */
+    tiziano_dmsc_params_refresh();
     regtrace_t23_dmsc_gain_old = 0xffffffffU;
-    return tisp_dmsc_par_refresh(0x10000U, 0x10000U, 1U);
+    tisp_dmsc_par_refresh(0x10000U, 0x10000U, 1U);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000056530 origin=fragment_seed original=tisp_dmsc_sharpness_get */
