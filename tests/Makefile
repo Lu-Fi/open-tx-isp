@@ -4387,6 +4387,12 @@ CHECK_TARGETS += t30_read_data_2171_check
 t30_read_data_2171_check:
 	sh ./check_t30_read_data_2171.sh --mutate
 
+# openimp #2057: T30 apical_cmd_process clears the API buffer size like the vendor (0x1f1a8), compiled mutants
+.PHONY: t30_cmd_process_2057_check
+CHECK_TARGETS += t30_cmd_process_2057_check
+t30_cmd_process_2057_check:
+	sh ./check_t30_cmd_process_2057.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh

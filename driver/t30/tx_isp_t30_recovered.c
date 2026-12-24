@@ -22550,7 +22550,7 @@ out_reject:
 	APICAL_WRITE_32(0x2048, (reg & ~0xffU) | 8);
 
 out:
-	if (apical_api_read_buffer((uintptr_t)api_cmd_buffer) == 0)
+	if (apical_api_read_buffer((uintptr_t)api_cmd_buffer) != 0)	/* OEM 0x1f1a8 beqz skips the clear (#2057) */
 		apical_api_buffer_data_size = 0;
 	return 0;
 }
