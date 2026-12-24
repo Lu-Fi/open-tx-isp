@@ -4805,7 +4805,7 @@ int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uin
 /* isp_vic_cmd_set: compiled out (#1169) */
 void* vic_mdma_irq_function(uintptr_t a0, uint32_t a1, uint32_t a2);
 int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2);
-int vic_core_ops_ioctl_1(void *arg1, int arg2, void *arg3);
+int32_t vin_core_ops_ioctl(uintptr_t vin_addr, uint32_t cmd, uintptr_t arg_addr);
 int64_t vin_s_stream(uintptr_t a0, uintptr_t a1);
 static void t41_hvflip_reapply(void);
 int32_t tx_isp_vin_activate_subdev(uintptr_t a0);
@@ -5794,7 +5794,7 @@ static void regtrace_patch_relocated_data(void)
     *(const void **)((char *)vin_subdev_video_ops + 0x0) = (const void *)&vin_s_stream;
     *(const void **)((char *)vin_subdev_core_ops + 0x4) = (const void *)&tx_isp_vin_init;
     *(const void **)((char *)vin_subdev_core_ops + 0x8) = (const void *)&tx_isp_vin_reset;
-    *(const void **)((char *)vin_subdev_core_ops + 0x20) = (const void *)&vic_core_ops_ioctl;
+    *(const void **)((char *)vin_subdev_core_ops + 0x20) = (const void *)&vin_core_ops_ioctl;	/* stock .data 0x1194 -> 0x5480 */
     *(const void **)((char *)csi_subdev_ops + 0x0) = (const void *)&csi_core_ops;
     *(const void **)((char *)csi_subdev_ops + 0x4) = (const void *)&csi_video_ops;
     *(const void **)((char *)csi_subdev_ops + 0xc) = (const void *)&csi_sensor_ops;
@@ -9174,6 +9174,33 @@ int64_t tx_isp_vin_init(uintptr_t vin_addr, uintptr_t input_addr)
     *(uint32_t *)(vin + 304 + index * sizeof(uint32_t)) =
         input[0] ? 3 : 2;
     return ret;
+}
+
+/*
+ * VIN core ioctl (stock tx-isp-t41.ko 0x5480, the second static vic_core_ops_ioctl of the VIN unit; openimp #2144):
+ * only 0x1000000 is handled: it is passed to core->init (+4) of the active sensor vin + 0x11c + arg[1] * 4, its
+ * -ENOIOCTLCMD answer is 0.  Every other command (tx_isp_notify fans out to all modules) returns 0.
+ * Beyond vendor: an index >= 3 or a sensor without ops returns 0 (stock reads the word behind the three slots and
+ * loads the ops without a check).
+ */
+int32_t vin_core_ops_ioctl(uintptr_t vin_addr, uint32_t cmd, uintptr_t arg_addr)
+{
+    const uint32_t *arg = (const uint32_t *)arg_addr;
+    uintptr_t sensor, sensor_ops, core_ops, init;
+    int ret;
+
+    if (cmd != 0x1000000 || arg[1] >= 3)
+        return 0;
+    sensor = *(uintptr_t *)(vin_addr + 284 + arg[1] * sizeof(uintptr_t));
+    if (!sensor)
+        return 0;
+    sensor_ops = *(uintptr_t *)(sensor + 252);
+    core_ops = sensor_ops ? *(uintptr_t *)sensor_ops : 0;
+    init = core_ops ? *(uintptr_t *)(core_ops + 4) : 0;
+    if (!init)
+        return 0;
+    ret = ((int (*)(uintptr_t, const uint32_t *))init)(sensor, arg);
+    return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
 typedef int (*t41_sensor_event_fn)(uintptr_t sd, unsigned int event,
