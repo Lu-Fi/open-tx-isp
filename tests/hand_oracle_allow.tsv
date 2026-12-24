@@ -4,3 +4,23 @@
 # soc<TAB>function<TAB>guard make target
 t40	tisp_lce_curve_init_default	t40_small_1222_check
 t40	ispcore_interrupt_service_routine	t40_core_isr_1724_check
+t32	t32_fs_done_irq	t32_fs_ho1224_check
+t32	t32_fs_dqbuf	t32_fs_ho1224_check
+t32	t32_fs_ioctl	t32_fs_ho1224_check
+t32	t32_fs_release	t32_fs_ho1224_check
+t32	t32_fs_init	t32_fs_ho1224_check
+t32	t32_fs_register	t32_fs_ho1224_check
+t32	t32_fs_deregister	t32_fs_ho1224_check
+t32	t32_fs_exit	t32_fs_ho1224_check
+t32	t33_lcache_inval	t32_list_ho1224_check
+t32	t33_mod_buf	t32_list_ho1224_check
+t32	t33_list_wb	t32_list_ho1224_check
+t32	t33_mod_done	t32_list_ho1224_check
+t32	t33_rcfg_write_all	t32_list_ho1224_check
+t32	awbc_mx_set	t32_glue_ho1224_check
+t32	awbc_recover	t32_glue_ho1224_check
+t32	t32_core_proc_exit	t32_glue_ho1224_check
+t32	t32_flk_frame	t32_glue_ho1224_check
+t33	awbc_mx_set	t32_glue_ho1224_check
+t33	t33_msca_scaler_level_set_nl	t32_glue_ho1224_check
+t33	t33_osd_r11e_printf	t32_glue_ho1224_check

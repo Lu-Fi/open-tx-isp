@@ -4448,3 +4448,20 @@ CHECK_TARGETS += t23_mdns_now_1775_check
 t23_mdns_now_1775_check:
 	sh ./check_t23_mdns_now_1775.sh
 	sh ./check_t23_mdns_now_1775.sh --mutate
+
+# openimp #1820 hand oracles 2026-12-24 (our own T32 / T33 glue, no vendor function of these names: the bodies are cut
+# from the driver source and run against a host model, source mutations must die)
+.PHONY: t32_fs_ho1224_check
+CHECK_TARGETS += t32_fs_ho1224_check
+t32_fs_ho1224_check:
+	sh ./check_ho1224_t32_fs.sh --mutate
+
+.PHONY: t32_list_ho1224_check
+CHECK_TARGETS += t32_list_ho1224_check
+t32_list_ho1224_check:
+	sh ./check_ho1224_t32_list.sh --mutate
+
+.PHONY: t32_glue_ho1224_check
+CHECK_TARGETS += t32_glue_ho1224_check
+t32_glue_ho1224_check:
+	sh ./check_ho1224_t32_glue.sh --mutate

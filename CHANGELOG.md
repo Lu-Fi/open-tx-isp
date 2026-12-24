@@ -11,6 +11,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Now sel >= 4 returns -EINVAL before the table is touched (beyond vendor, `docs/BEYOND_VENDOR.md`); idx and
   sel 0..3 are unchanged (bin oracle). Host proof `make -C tests t33_bin_sel_1938_check` (mutants: no check, bound 5).
   Host-tested only.
+
+## 2026-12-24: tests: hand oracles for 20 T32 / T33 glue functions the re-validation could not prove (openimp #1820)
+- Rows of the 2026-12-24 re-validation (pin ce6a65637) that had no oracle: 16 T32 `NO-ORACLE` rows, the T32 `SKIP`
+  row `t32_flk_frame` and 3 T33 `UNGEN` rows. All are our own functions (no vendor function of these names,
+  `tools/ko_emu/t3x_alias.tsv` NOVENDOR), so there is nothing in the vendor ko to run them against: each body is
+  cut out of the driver source, built for the host with recording kernel shims and compared with a model on random
+  and edge states. No driver change; no deviation found.
+- `t32_fs_ho1224_check`: `t32_fs_done_irq`, `t32_fs_dqbuf`, `t32_fs_ioctl`, `t32_fs_release`, `t32_fs_init`,
+  `t32_fs_register`, `t32_fs_deregister`, `t32_fs_exit` (bounded MSCA drain, REQBUFS / release locking, DQBUF stamp
+  inside the lock, user-copy faults, register unwind); 54/54 source mutations killed.
+- `t32_list_ho1224_check`: `t33_lcache_inval`, `t33_mod_buf`, `t33_list_wb`, `t33_mod_done`, `t33_rcfg_write_all`,
+  as the T32 and as the T33 module build them; 57/57 killed.
+- `t32_glue_ho1224_check`: `awbc_mx_set` (T32 and T33), `awbc_recover` and `t32_flk_frame` through their real
+  callees (callee mutations die through the forwarder), `t32_core_proc_exit`, `t33_osd_r11e_printf`,
+  `t33_msca_scaler_level_set_nl`; 77/77 killed.
+- `tests/hand_oracle_allow.tsv`: one row per function (20 T32/T33 rows).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
