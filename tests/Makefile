@@ -5221,6 +5221,11 @@ t31_binoracle_p1878:
 
 t31_binoracle_p1878o:
 	./t31_binoracle/run.sh p1878o
+# openimp #2020: T31 tiziano_bcsh_Toffset_RGBYUV (RGB offset through the RGB->YUV matrix) vs the vendor instructions
+.PHONY: t31_binoracle_bcshtoff
+ORACLES += t31_binoracle_bcshtoff
+t31_binoracle_bcshtoff:
+	./t31_binoracle/run.sh bcshtoff
 # openimp #2003: T31 tisp_defog_soft_process (fog score, windows, map, transmission) vs the vendor instructions
 .PHONY: t31_binoracle_defogsp
 ORACLES += t31_binoracle_defogsp
