@@ -10647,13 +10647,22 @@ int32_t frame_channel_open(struct inode *inode, struct file *file)
         return -1;
     }
 
+    /*
+     * Beyond vendor (openimp #1927): the OEM (0x17700) takes every state
+     * >= 2 and frees the buffers of a live stream on a second open.  An
+     * open (3) or streaming (4) channel is busy; the claim is under the lock.
+     */
+    if (ch->state != 2) {
+        private_mutex_unlock((struct mutex *)ch->state_lock);
+        return -EBUSY;
+    }
+    ch->state = 3;
     private_mutex_unlock((struct mutex *)ch->state_lock);
     memset(&ch->format, 0, sizeof(ch->format));
     ch->last_sequence = 0;
     ch->error_count = 0;
     private_init_completion((struct completion *)ch->completion);
     __vb2_queue_free((uintptr_t)&ch->type, ch->num_buffers);
-    ch->state = 3;
     return 0;
 }
 
@@ -11048,9 +11057,18 @@ int32_t frame_channel_release(struct inode *unused_inode, struct file *file,
             __frame_channel_vb2_streamoff(channel, *(int32_t *)type_addr,
                                           log_arg);
             T21_STOP_TRACE("framechan release streamoff done");
+        }
+        /*
+         * Beyond vendor (openimp #1927): the OEM (0x181f4) frees only from
+         * state 4 and leaves an open, stopped channel in state 3; the owner's
+         * close returns it to 2 (open is -EBUSY for state 3 and 4).
+         */
+        if (channel->state == 4 || channel->state == 3) {
             __vb2_queue_free(type_addr, channel->num_buffers);
             T21_STOP_TRACE("framechan release queue freed");
+            private_mutex_lock((struct mutex *)channel->state_lock);
             channel->state = 2;
+            private_mutex_unlock((struct mutex *)channel->state_lock);
         }
     }
     return ret;
