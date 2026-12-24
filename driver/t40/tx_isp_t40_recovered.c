@@ -38862,6 +38862,20 @@ void __vb2_queue_cancel(void *queue)
     }
 }
 
+/* Is this buffer object one the live REQBUFS path allocated and still owns (openimp #1914)? */
+static noinline int regtrace_framechan_owns_buf(const void *buf)
+{
+    unsigned int ch, i;
+
+    if (!buf)
+        return 0;
+    for (ch = 0; ch < 4; ch++)
+        for (i = 0; i < REGTRACE_FRAMECHAN_REPAIRED_BUFFER_MAX; i++)
+            if (regtrace_framechan_repaired_buf[ch][i] == buf)
+                return 1;
+    return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000dc34 origin=model_output original=__vb2_queue_free */
 int32_t __vb2_queue_free(void *queue_data, int32_t release_count)
 {
@@ -38871,9 +38885,12 @@ int32_t __vb2_queue_free(void *queue_data, int32_t release_count)
 
     memset(queue->pre_queue_attr, 0, sizeof(queue->pre_queue_attr));
 
-    /* Stock 0xdd1c..0xddc4: free every released buffer struct, then clear its slot (#1914). */
+    /* Stock 0xdd1c..0xddc4: free every released buffer struct, then clear its slot (#1914).  A buffer of the live
+     * REQBUFS owner stays with that owner (regtrace_framechan_free_repaired_buffers frees it; a streaming client
+     * may still use it when a second opener gets here through frame_channel_open). */
     for (i = queue->num_buffers - (uint32_t)release_count; i < queue->num_buffers; i++) {
-        private_kfree(queue->bufs[i]);
+        if (!regtrace_framechan_owns_buf(queue->bufs[i]))
+            private_kfree(queue->bufs[i]);
         queue->bufs[i] = NULL;
     }
 
