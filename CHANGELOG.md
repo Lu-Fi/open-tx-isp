@@ -265,6 +265,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-26: T23 sensor unbind drops the cached sensor attr pointers (openimp #2088)
+- `driver/t23/tx_isp_t23_core.c`: `regtrace_t23_source_sensor_configured` was set once and never cleared, and the
+  sensor attr pointer seeded into CSI+0x110, VIC+0x110 and core+0x120 (it points into the sensor module) stayed after
+  the sensor unbound. A STREAMON after `rmmod` of the sensor module (allowed once /dev/tx-isp is closed) then read
+  freed module memory in `regtrace_t23_resolve_sensor_attr`, and a swapped sensor module kept the old AE limits,
+  min_it and Bayer order. New `regtrace_t23_drop_sensor_caches()` clears the flag and the three pointers in
+  `tx_isp_t23_sinfo_sensor_unbound` and `regtrace_t23_release_sensor_client`; the STREAMON now fails with -ENODEV.
+  Stock keeps the attr pointer per registered sensor and drops it in `subdev_sensor_ops_release_sensor`.
+- Guard `t23_sensor_unbind_2088_check`: host model of the real bodies (bind, foreign unbind, unbind, client release,
+  foreign release), 7 source mutants die.
+- Proof: QEMU T23 (sc2336), stream, `rmmod` sensor, open + STREAMON: before an oops (`Unable to handle kernel paging
+  request` at the unloaded sensor module), now -ENODEV, and the reloaded sensor streams again. T23 .30 (sc1a4t): 3 cycles
+  with the new module, -ENODEV each time, 100 frames before and after, 0 oops.
+
 ## 2026-12-24: T23 CLM saturation LUT packed from the right entries (openimp #1935)
 - `driver/t23/tx_isp_t23_core.c` `clm_lut2reg` built the second register word of every CLM saturation group from
   entries 3 and 1 instead of 4 and 3: the lift had kept the stock byte offsets (`lhu -2(a0)` at 0x3afd0 and
