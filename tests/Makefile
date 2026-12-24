@@ -5279,3 +5279,10 @@ t21_fcopen_1927_check:
 CHECK_TARGETS += ho1224_t21_check
 ho1224_t21_check:
 	sh ./check_ho1224_t21.sh --mutate
+
+# openimp #2143: T41 REQBUFS index base = count after the free (stock 0x116ec / 0x11744), count = allocated (0x117d4)
+CHECK_TARGETS += t41_reqbufs_2143_check
+ORACLES += t41_reqbufs_2143_check
+.PHONY: t41_reqbufs_2143_check
+t41_reqbufs_2143_check:
+	sh ./check_t41_reqbufs_2143.sh --mutate
