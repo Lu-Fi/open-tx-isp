@@ -4457,3 +4457,10 @@ t23_ae_set_fps_2089_check:
 CHECK_TARGETS += t23_mdns_con_thres_2101_check
 t23_mdns_con_thres_2101_check:
 	sh ./check_t23_mdns_con_thres_2101.sh --mutate
+
+# openimp #2099 (+ #2098): T23 live AWB zone weighting like stock Tiziano_Awb_Ct_Detect (source guard + mutants; vendor
+# binary harness evidence in the issue)
+.PHONY: t23_awb_weights_2099_check
+CHECK_TARGETS += t23_awb_weights_2099_check
+t23_awb_weights_2099_check:
+	sh ./check_t23_awb_weights_2099.sh --mutate
