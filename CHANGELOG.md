@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
+- `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
+  good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
+  copy zeros as tuning. The flag is now cleared at the start of `tiziano_load_parameters`.
+- Proof: `t31_bin_flag_2014_check` (source guard, 3 mutants). The other points of the issue (built-in tables without
+  a bin) are open.
+
 ## 2026-12-24: T31 BT601 / BT656 / BT1120 sensors start with the stock VIC sequence (openimp #2010)
 - `tx_isp_vic_start` wrote only 1 to the VIC control register for the three BT bus kinds; the stock writes 2, then 1
   (0x698-0x6bc, 0x7f0-0x814). BT656 / BT1120 now refuse a GPIO mode other than 0 and BT601 one above 1 after the
