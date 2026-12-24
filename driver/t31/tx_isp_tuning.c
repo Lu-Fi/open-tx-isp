@@ -739,7 +739,9 @@ static uint32_t s_bcsh_ct_override = 0;
 static int s_bcsh_ct_override_valid = 0;
 
 #line 745
-/* OEM-shaped: fixed-point RGB->YUV offset multiply with sign handling */
+/* tiziano_bcsh_Toffset_RGBYUV (stock 0x29384; openimp #2020): each product is
+ * fix_point_mult2_32(16, |M|, |in| << 6) with the sign put back, summed in
+ * 32 bit; the sum is divided by 64 toward zero (0x29598-0x295a8). */
 int tiziano_bcsh_Toffset_RGBYUV(int32_t out[3], const int32_t *M, const int32_t in[3])
 {
 	int c, i;
@@ -747,21 +749,20 @@ int tiziano_bcsh_Toffset_RGBYUV(int32_t out[3], const int32_t *M, const int32_t 
 		return -EINVAL;
 
 	for (c = 0; c < 3; ++c) {
-		int64_t acc = 0;
+		uint32_t acc = 0;
+		int32_t v;
+
 		for (i = 0; i < 3; ++i) {
 			int32_t a = in[i];
 			int32_t b = M[c * 3 + i];
-			int s = 1;
-			uint32_t aa = (a < 0) ? -a : a;
-			uint32_t bb = (b < 0) ? -b : b;
-			uint32_t prod;
-			if ((a < 0) ^ (b < 0)) s = -1;
-			/* Multiply in Q16; OEM right-shifts by 6 later */
-			prod = fix_point_mult2_32(16, aa, bb);
-			acc += s * (int64_t)prod;
+			uint32_t aa = (a < 0) ? 0U - (uint32_t)a : (uint32_t)a;
+			uint32_t bb = (b < 0) ? 0U - (uint32_t)b : (uint32_t)b;
+			uint32_t prod = fix_point_mult2_32(16, bb, aa << 6);
+
+			acc += ((a < 0) ^ (b < 0)) ? 0U - prod : prod;
 		}
-		/* Final scaling matches OEM pattern (>>6 after Q16 accumulation) */
-		out[c] = (int32_t)(acc >> 6);
+		v = (int32_t)acc;
+		out[c] = v < 0 ? -((int32_t)(0U - (uint32_t)v) >> 6) : v >> 6;
 	}
 	return out[2];
 }

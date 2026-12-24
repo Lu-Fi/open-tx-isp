@@ -44,6 +44,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 BCSH RGB offset has its full size (openimp #2020)
+- `tiziano_bcsh_Toffset_RGBYUV` multiplied without the `<< 6` of the input and floored the sum: the offset through
+  the RGB->YUV matrix was 64 times too small (OffsetRGB had no visible effect). Now as stock 0x29384:
+  `fix_point_mult2_32(16, |M|, |in| << 6)` per term, 32-bit sum, divided by 64 toward zero.
+- Proof: binary oracle `t31_binoracle_bcshtoff` (4 mutations). Not device-tested.
+
 ## 2026-12-24: T31 defog soft process is the vendor algorithm (openimp #2003)
 - `tisp_defog_soft_process` was a simplified rewrite. Now `driver/t31/tx_isp_t31_defog_soft.h` follows the stock
   function (0x42984): fog score = four per-block threshold lookups (R, G, B, Y in `defog_t_par_list1`) plus 15 window
