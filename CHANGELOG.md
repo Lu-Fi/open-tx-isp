@@ -752,6 +752,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 custom-AE set after the AE de-init returns -EINVAL (openimp #2159, beyond vendor)
+
+- A library registered with the custom-AE ioctl kept `t41_ae_algo_info` and `vae_ta_custom_en[0]` after
+  `tisp_ae_deinit` freed `ae_info[0]`; a late result (ioctl 0xc004541c) ran `tisp_ae_algo_handle` on NULL (stock
+  equal: it loads ae_info[ch] +4 unchecked). `t41_ae_algo_hw_set` now checks ae_info[ch] and its state block like
+  `_hw_register` / `_hw_fill` and answers -EINVAL (BEYOND_VENDOR row). The channel was already bounded in
+  `t41_ae_algo_set`; the stale custom_en after a re-init stays vendor-equal.
+  Proof: `t41_ae_algo_set_2159_check` (source guard, 3 source mutants; `model_t41_ae_algo_set_2159.py` 600 cases,
+  0 mismatches; old code 13 of 200 cases call the handler with a NULL ae_info; 3 rebuilt mutants die). Host only.
+
 ## 2026-12-24: T41 tuning ioctl needs tuning state 3 like stock (openimp #2149)
 
 - `isp_core_tunning_unlocked_ioctl` never tested the tuning state: an `/dev/isp-m0` fd kept open across a core
