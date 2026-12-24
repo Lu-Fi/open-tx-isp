@@ -302,6 +302,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T31 defog soft process is the vendor algorithm (openimp #2003)
+- `tisp_defog_soft_process` was a simplified rewrite. Now `driver/t31/tx_isp_t31_defog_soft.h` follows the stock
+  function (0x42984): fog score = four per-block threshold lookups (R, G, B, Y in `defog_t_par_list1`) plus 15 window
+  classes (`defog_t_par_list2`; windows at columns 0 / 4 / 7 / 10 / 14 and rows 0 / 3 / 6, classes from the high end),
+  scores stored in `defog_manual_ctrl[1..6]`, transmission nodes stored in `defog_block_t_y_array`, mono air light
+  from `defog_rgbra_list[6]`, motion map gated by frame >= 2 and `defog_rgbra_list[8]` with 1320 / 300 / 4000
+  (`tiziano_defog_algorithm` 0x43b08), `defog_rgbra_list[2] == 1` pins the score to the EV.
+- The seven per-frame kmalloc blocks of the stock are one static work buffer here (was about 2.4 KB of kernel stack).
+- Proof: binary oracle `t31_binoracle_defogsp` (24 arguments, outputs and all seven work blocks compared, 16
+  mutations). Not device-tested: defog on changes strength and look, box defog row owed.
+
 ## 2026-12-24: T31 WDR tool-control words are loaded from the right bank offset (openimp #2004)
 - `param_wdr_tool_control_array` was read from bank offset 0x034f0 (typo) instead of 0x134f0 (stock
   `tiziano_wdr_params_refresh`: `memcpy(local, tparams + 0x246b0, 56)`, bank = tparams + 0x111c0). After every bank
