@@ -414,8 +414,7 @@ done:
  * ADR calibration fields are rebuilt from the pristine copy taken at the
  * first non-neutral request, then installed like a parameter replacement.
  */
-static uint8_t t41_drc_base[T41_DRC_RATIO_BLOCK_BYTES];
-static bool t41_drc_base_valid;
+static uint8_t t41_drc_base[T41_DRC_RATIO_BLOCK_BYTES];	/* valid flag: t41_param_bases_invalidate (#2157) */
 
 static bool t41_drc_ratio_ready(void)
 {
