@@ -4465,3 +4465,10 @@ t32_list_ho1224_check:
 CHECK_TARGETS += t32_glue_ho1224_check
 t32_glue_ho1224_check:
 	sh ./check_ho1224_t32_glue.sh --mutate
+
+# openimp #1637 / #1911: T23 isp_tlib_api_s_awb_zone_weight like stock, NULL day/night bank skipped (source guard +
+# mutations, zb1637 specs vs the stock ko); named in hand_oracle_allow.tsv
+.PHONY: t23_awb_zone_1637_check
+CHECK_TARGETS += t23_awb_zone_1637_check
+t23_awb_zone_1637_check:
+	sh ./check_t23_awb_zone_1637.sh --mutate

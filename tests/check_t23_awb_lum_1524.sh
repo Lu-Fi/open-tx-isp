@@ -45,11 +45,12 @@ if n == s: sys.exit("mutant did not apply")
 open(p, 'w').write(n)
 PY
 	if check $T/c $T/g $T/a >/dev/null; then echo "MUTANT SURVIVED: $1"; exit 1; fi
-	echo "mutant killed: $1"
+	echo "mutant killed: $1"; nk=$((nk + 1))
 }
 check $SRC $GLUE $AWB || exit 1
 echo "t23 awb lum_th_freq #1524: OK"
 [ "$1" = --mutate ] || exit 0
+nk=0
 mut no_irq_off c 's.replace("    local_irq_save(flags);\n    t23x_awb_set_lum_th_freq();", "    t23x_awb_set_lum_th_freq();", 1)'
 mut ret1 c 's.replace("    local_irq_restore(flags);\n    return 0;", "    local_irq_restore(flags);\n    return 1;", 1)'
 mut old_call c 's.replace("    t23x_awb_set_lum_th_freq();\n    local_irq_restore", "    tisp_ae_mean_update(0, 0);\n    local_irq_restore", 1)'
@@ -62,3 +63,4 @@ mut mean_reg g 's.replace("div = *(const uint32_t *)(oem__ae_reg + 8);", "div = 
 git show 90ea4c647:driver/t23/tx_isp_t23_core.c > $T/old 2>/dev/null && {
 	if check $T/old $GLUE $AWB >/dev/null; then echo "OLD SOURCE PASSED"; exit 1; fi; echo "old source rejected"; }
 echo "t23 awb lum_th_freq #1524 mutants: all killed"
+echo "t23_awb_lum_1524: $nk/$nk source mutations killed"

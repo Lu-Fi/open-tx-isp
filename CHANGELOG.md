@@ -61,6 +61,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Guard `tests/check_t31_irq_gate_1902.sh --mutate`: host model of the line state, 4 sequences, 3/3 mutants die.
   Not device-tested (host model + build only).
 
+## 2026-12-24: T23 re-validation rows `tiziano_awb_set_lum_th_freq`, `isp_tlib_api_s_awb_zone_weight` (openimp #1911)
+- Both functions were PROVEN on the 2026-12-15 base and are DEVIATION in the 2026-12-24 re-validation. Neither is a
+  regression: `tiziano_awb_set_lum_th_freq` runs the live twin since #1524 (stock divides by the never written
+  `_ae_reg +8` and faults in the harness), `isp_tlib_api_s_awb_zone_weight` (#1637) skips a NULL day / night bank
+  where stock (0x66e54) writes through it (13 of 300 random cases). The second guard gets its
+  `docs/BEYOND_VENDOR.md` row; both are listed in `tests/hand_oracle_allow.tsv` with a guard that proves them in the
+  same run: `t23_awb_lum_1524_check` (now prints its mutation count, 8/8) and the new `t23_awb_zone_1637_check`
+  (source guard, 6/6 mutations, zb1637 specs against the stock ko). No driver code change.
+
 ## 2026-12-24: T23 dead AWB CT-trend lift removed (openimp #1755)
 - `tisp_awb_get_ct_trend` (stock 0x20a70) and its only caller `tisp_g_awb_ct_trend` (stock 0x665a4) are deleted from
   `driver/t23/tx_isp_t23_core.c`: no caller in any build variant; the AWB CT-trend get runs through
