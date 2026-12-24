@@ -4381,6 +4381,12 @@ CHECK_TARGETS += t30_sensor_fsm_2050_check
 t30_sensor_fsm_2050_check:
 	sh ./check_t30_sensor_fsm_2050.sh --mutate
 
+# openimp #2171: T30 read_data byte sources like the vendor (0x1ecd0 / 0x1ecd4), compiled mutants
+.PHONY: t30_read_data_2171_check
+CHECK_TARGETS += t30_read_data_2171_check
+t30_read_data_2171_check:
+	sh ./check_t30_read_data_2171.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh

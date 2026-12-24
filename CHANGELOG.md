@@ -74,6 +74,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T30 read_data like the vendor (openimp #2171)
+- The Apical command-port value had bytes 0 / 1 swapped and arithmetic shifts (vendor 0x1ecd0 / 0x1ecd4); fixed like the
+  T20 twin. Proof: `t30_read_data_2171_check` (Unicorn oracle, compiled mutants).
+
 ## 2026-12-24: T30 sensor FSM runs sensor_sw_init like the vendor (openimp #2050)
 - `sensor_fsm_process_state` had the arms of state 4 and state 6 swapped (vendor jump table .rodata 0x19b0): state 4
   now switches to 5 (`sensor_sw_init`, 0x2d690), state 6 tests the flag byte +0xd8 (0x2d67c). Before, sensor_sw_init

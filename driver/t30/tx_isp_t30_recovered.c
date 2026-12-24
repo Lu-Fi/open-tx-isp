@@ -22428,7 +22428,8 @@ int32_t read_data(void)
 	r3 = fn(8264);
 	r4 = fn(8268);
 
-	return (r1 >> 8 << 0x18) | (r2 & 0xff0000) | (r3 & 0xff) | (r4 >> 0x18 << 8);
+	/* OEM 0x1ecd0 / 0x1ecd4: bits 7:0 from the 0x204c read, bits 15:8 from the third 0x2048 read, logical shifts (#2171) */
+	return (((uint32_t)r1 >> 8) << 0x18) | (r2 & 0xff0000) | (r4 & 0xff) | (((uint32_t)r3 >> 0x18) << 8);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f5e0 origin=model_output original=write_data */
