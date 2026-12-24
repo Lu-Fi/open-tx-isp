@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tools: oracle_auto runs trapped-callee hand specs on a no-IPA object (openimp #1888)
+- A hand spec with a `CALLS` line answers for callees with values the real callee may never return. With the Kbuild
+  flags GCC folds the caller's branch on a constant-result callee (T40 `tisp_sec_init` always 0 -> the
+  `ispcore_core_ops_init` error leg is gone), so the nightly / merge oracle compared that spec against code that has
+  no such branch. `tools/ko_emu/oracle_auto.py` now builds the unit a second time with the `-fno-inline` / no-IPA flags
+  of `tests/t40_recovered_o.sh --noinline` when a selected function has such a hand spec and runs those specs on it;
+  if that build fails the row is `UNGEN NOIPA` (never a silent fallback to the plain object). Generated specs and hand
+  specs without `CALLS` keep the plain object; mutant rounds keep the plain flags. Guard
+  `oracle_auto_noipa_1888_check` (with a `--mutate` run that ignores the no-IPA object).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

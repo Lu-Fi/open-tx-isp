@@ -60,6 +60,34 @@ def build_obj(a, tree, work, unit):
     return o
 
 
+# the -fno-inline / no-IPA flags of tests/t40_recovered_o.sh --noinline (openimp #1888): a hand spec that traps callees
+# (CALLS line) answers with values the real callee may never return; in the Kbuild object GCC folds the caller's branch
+# on that result (constant-result callee), so the trapped answer is never compared. Such specs run on a no-IPA object.
+NOIPA = '-fno-inline -fno-ipa-cp -fno-ipa-vrp -fno-ipa-bit-cp -fno-ipa-pure-const -fno-ipa-ra -fno-ipa-icf -fno-ipa-sra -fno-ipa-modref'
+
+
+def spec_needs_noipa(path):
+    try:
+        return any(l.startswith('CALLS ') for l in open(path))
+    except OSError:
+        return False
+
+
+def build_noipa_obj(a, tree, work, unit):
+    """the unit object with the flags of the base object plus NOIPA (own work dir); None if it does not build (the
+    trapped-callee hand specs then fail as UNGEN NOIPA, never silently on the plain object)"""
+    w = work + '/noipa'; o = '%s/%s/%s.base.o' % (w, a.soc, unit); keep = os.environ.get('ORACLE_CFLAGS', '')
+    fl = '' if getattr(a, 'obj_flags', 'plain') == 'plain' else a.obj_flags
+    os.environ['ORACLE_CFLAGS'] = (fl + ' ' + NOIPA).strip()
+    try:
+        rc, out = sh(['bash', a.check_soc, a.soc], dict(os.environ, FILE=unit, WT=tree, WORK=w, MKBASE='1', CPUS=a.cpus), timeout=build_timeout())
+    finally:
+        os.environ['ORACLE_CFLAGS'] = keep
+    if rc or not os.path.exists(o):
+        print('no-IPA object build failed', unit, out[-300:]); return None
+    print('no-IPA object for trapped-callee hand specs: %s' % o); return o
+
+
 def undeclared_names(err):
     """names gcc reports as undeclared: quoted 'x' under LC_ALL=C, \u2018x\u2019 under a UTF-8 locale (openimp #1841: the
     ASCII-only pattern dropped nothing, so one macro name in the keep table cost the whole T41 recovered unit)"""
@@ -105,6 +133,10 @@ def one(a, f, obj, wd):
     sp = '%s/%s.spec' % (wd, fn)
     if a.hand and os.path.exists('%s/%s.spec' % (a.hand, fn)):     # a hand-written state spec (channel records, lists)
         shutil.copy('%s/%s.spec' % (a.hand, fn), sp); rc = 0
+        if spec_needs_noipa(sp):          # trapped callees: compare on the no-IPA object (openimp #1888)
+            if not getattr(a, 'noipa_obj', None):
+                return [fn, 'UNGEN', 0, 0, 0, 0, '-', 'NOIPA: trapped-callee hand spec, no-IPA object did not build']
+            obj = a.noipa_obj
     else:
         rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'gen', '--ko', a.ko, '--obj', obj, '--src', f['src'], '--func', fn,
                       '--line', str(line), '--out', sp, '--soc', a.soc])
@@ -319,6 +351,9 @@ def main():
             a.orig_tree = a.tree; a.tree = kt; src = '%s/driver/%s/%s.c' % (kt, a.soc, a.unit)
         rows += hrows
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
+    a.noipa_obj = None
+    if a.hand and any(spec_needs_noipa('%s/%s.spec' % (a.hand, r['function'])) for r in rows):
+        a.noipa_obj = build_noipa_obj(a, a.tree, a.work, a.unit)
     if getattr(a, 'orig_tree', None) and os.path.exists(getattr(a, 'depfile', '')):
         # the nightly unit key hashes the files of this list: name the real tree, not the keep-table copy (which keeps
         # last night's text until the next run rebuilds it: stale unit cache hits, openimp #1453)
