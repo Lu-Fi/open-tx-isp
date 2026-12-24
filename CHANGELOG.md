@@ -1763,6 +1763,15 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
 - Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
 
+## 2026-12-24: T41 sensor_get_normal_fps divides like stock (openimp #2145)
+
+- The `get_normal_fps` sensor hook returned `((fps_num + core) << 8) & 0xff00`: it added the core pointer to the
+  numerator, never divided by the denominator and dropped the fraction. Stock tx-isp-t41.ko 0x12a30 returns the Q8
+  of num / den from the packed word at core + 0x178 + ch * 0x60 (divu 0x12a54 / 0x12a68, andi 0xffff); ours does
+  the same now (25/2 -> 0xc80, 30000/1001 -> 0x1df8). den 0 gives 0 like the XBurst2 divu (#1501).
+  Proof: `t41_normal_fps_2145_check` (source guard, 3 source mutants; `oracle_t41_normal_fps_2145.py` 3000 cases
+  vs stock, 0 mismatches, 19/19 instructions; old code 2839 mismatches; 5 rebuilt source mutants die). Host only.
+
 ## 2026-12-24: T41 tx_isp_unregister_platforms walks all 16 slots like stock (openimp #2146, part)
 
 - The walk was bounded by the count word at list - 4, which `tx_isp_probe` writes only after its register loop: a

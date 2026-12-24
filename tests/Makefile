@@ -5531,3 +5531,10 @@ ORACLES += t41_ccm_bypass_2153_check
 .PHONY: t41_ccm_bypass_2153_check
 t41_ccm_bypass_2153_check:
 	sh ./check_t41_ccm_bypass_2153.sh --mutate
+
+# openimp #2145: T41 sensor_get_normal_fps = stock Q8 num / den (0x12a30, two divu)
+CHECK_TARGETS += t41_normal_fps_2145_check
+ORACLES += t41_normal_fps_2145_check
+.PHONY: t41_normal_fps_2145_check
+t41_normal_fps_2145_check:
+	sh ./check_t41_normal_fps_2145.sh --mutate
