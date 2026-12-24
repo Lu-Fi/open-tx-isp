@@ -60,17 +60,6 @@ static uint32_t t23_adrlift_event_set_cb(uint32_t ch, uint32_t id, uint32_t fn)
 	return 0;
 }
 
-static uint64_t t23_adrlift_call(uint32_t fn, uint32_t ctx, uint32_t value,
-				 uint32_t direction, uint32_t result)
-{
-	if (!fn) {
-		WARN_ONCE(1, "adrlift: NULL call\n");
-		return 0;
-	}
-	return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))
-		(uintptr_t)fn)(ctx, value, direction, result);
-}
-
 int32_t tisp_gamma_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
 
 /*
