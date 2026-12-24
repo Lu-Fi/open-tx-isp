@@ -32,6 +32,8 @@ src() {
 1@an address above 0xc0000000 is not replaced@        if (*y >= 0xc0000000U) {
 1@channel entry is not 216 bytes@_Static_assert(sizeof(struct t40_isr_chan) == 216 && offsetof(struct t40_isr_chan, link) == 112 &&
 0@frame-save path is back without a setter@saveflag
+1@channel table st+628 is loaded on every IRQ, stock only in the frame legs (#1899)@    if ((status0 & 6) || (status1 & 7))
+2@st+628 is loaded outside the two frame-leg conditions (#1899)@    tbl = (struct t40_isr_chan *)(uintptr_t)*(uint32_t *)(st + 628);
 LIST
 	return $r
 }
@@ -52,5 +54,6 @@ s/            if (irq_func_cb\[i + 42\] == 0) {/            if (irq_func_cb[i + 
 s/    int32_t result = 1, ret;/    int32_t result = 0, ret;/
 s/    uint32_t ready = sensor ? 0x717c : 0x617c;/    uint32_t ready = sensor ? 0x617c : 0x717c;/
 s/        if (\*y >= 0xc0000000U) {/        if (*y >= 0xd0000000U) {/
+s/    if ((status0 \& 6) || (status1 \& 7))/    if ((status0 \& 6) || (status1 \& 7) || 1)/
 MUT
 echo "check_t40_core_isr_1724: $k/$k source mutations killed"

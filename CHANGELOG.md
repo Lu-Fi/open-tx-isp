@@ -233,6 +233,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   helper (stock has it inline, the generated caller spec kept the hue fixed) is equal, 6 built source mutations
   of the helper are killed. Test only, no driver change.
 
+
+## 2026-12-24: T40 core ISR loads the channel table only in the frame legs; stock addresses in comments (openimp #1899, #1901)
+- `ispcore_interrupt_service_routine` loads `st+628` only when a frame leg needs it (status0 bits 1/2 or status1 bits
+  0..2), like stock (tx-isp-t40.ko e48557c2 0x7b32c: every `lw ...,628(s3)` sits inside a status leg); an error- or
+  statistics-only IRQ no longer dereferences the core state. Self-oracle old == new (`oracle_t40_core_isr_self.py`,
+  2000 cases); `check_t40_core_isr_1724.sh` pins it (9/9 mutants killed).
+- Comments: `tx_isp_vic_start` is stock 0x1bb8 (factory ko 0xf88), the core ISR stock 0x7b32c (factory ko 0x7acd0);
+  `isr_spin_budget=0` (unbounded drain in the hard IRQ, vendor-equal) gets a module parameter description.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
