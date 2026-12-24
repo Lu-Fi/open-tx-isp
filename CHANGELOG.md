@@ -4,7 +4,7 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119, #2123 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119, #2122, #2123 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
@@ -29,6 +29,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_open` (0x10f00..0x10f18: a non-zero open count only counts up); a second opener (apitest beside the
   streamer) no longer wipes it under a running ioctl of the first one (slot 0 NULL -> oops). Later opens refresh the
   slot pointers only. Proof: `check_t40_rev1224.sh` model row open (all mutants killed; the old object fails 152/200).
+- Frame channel REQBUFS (#2122, part): REQBUFS on a streaming channel returns -EBUSY like stock
+  `frame_channel_reqbufs` (0xe7f0: streaming flag at +0x244 & 1 -> -16); ours freed the buffer structs and reset the
+  ring under the running stream. Proof: `check_t40_rev1224.sh` model row busy + source guard. The other #2122 points
+  (8 of 64 VBs) stay open.
 - `vin_s_stream` (#2123, the VIN video op): rewritten after stock 0x64e4. The stream mode is read at sensor
   attribute + 0x13c (stock 0x66c8; was + 0x4f0, past the attribute) and the video ops at ops + 4 (stock 0x656c; was
   + 0x10). Mode 1 (frame sync): s_stream, then the core fsync op (missing: -515, was a second s_stream); mode 2 (all
