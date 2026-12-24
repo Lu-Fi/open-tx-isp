@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T32 / T33 frame channel has one opener (openimp #1927, beyond vendor)
+- `t32_fs_open` was empty and `t32_fs_release` stops the stream and drops the buffers for any fd: a second opener
+  of `/dev/framechanN` (`cat /dev/framechan0`) stopped the live stream of the first one when it closed. The channel
+  now has one opener (`opened`, under `f->op`): a second open returns -EBUSY, the owner's close frees the channel.
+  The vendor (tx-isp-t32.ko `frame_channel_open` 0x22398) frees the buffer records of the running stream there.
+  Host model `tests/t32_fcopen_1927_host.sh --mutate` (9 mutants); not device-tested yet (proof plan in the issue).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

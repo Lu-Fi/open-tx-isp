@@ -4406,3 +4406,9 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #1927: T32 / T33 frame channel has one opener, a second open is -EBUSY (beyond vendor)
+.PHONY: t32_fcopen_1927_check
+CHECK_TARGETS += t32_fcopen_1927_check
+t32_fcopen_1927_check:
+	sh ./t32_fcopen_1927_host.sh --mutate
