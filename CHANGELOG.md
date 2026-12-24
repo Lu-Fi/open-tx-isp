@@ -44,6 +44,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 DMSC registers 0x49a0 / 0x49a4, 0x4944 and 0x4874 take the stock parameter words (openimp #2025)
+- `tisp_dmsc_d_ud_ns_par_cfg`: 0x49a0 = `dmsc_sp_d_ud_ns_opt[0]` << 16 | d threshold, 0x49a4 = word 1 << 16 | ud
+  threshold (were exchanged; stock 0x2523c). `tisp_dmsc_deir_par_cfg`: 0x4944 = `dmsc_deir_oe_en[0]` << 8 | word 1
+  (stock 0x24fcc). `tisp_dmsc_sp_alias_par_cfg`: 0x4874 low half = `dmsc_sp_alias_par_array[0]` (was word 1; 0x24d5c).
+- 0x496c keeps the G array words 6 / 7 (the stock packs the B words there): BEYOND_VENDOR row.
+- Proof: `t31_regpack_1224_check` (4 more mutants). Not device-tested.
+
 ## 2026-12-24: T31 CCM register 0x5020 halves in the stock order (openimp #2021)
 - `tiziano_ccm_lut_parameter` wrote 0x5020 = dp[3] << 16 | dp[4]; stock 0x26f00-0x26f10 writes dp[4] << 16 | dp[3]
   (`tiziano_ccm_dp_cfg` words 3 / 4, both 0x100 in the built-in table, so only bins with unequal words differ).
