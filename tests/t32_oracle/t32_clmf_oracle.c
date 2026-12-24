@@ -14,13 +14,14 @@
  * hysteresis 0 and the first byte-table byte 0.  Then each path of
  * tisp_clm_ct_interp (verbatim zone, blend of equal tables) yields the same
  * tables for any colour temperature; the zone selection and the blend range
- * are proven by t32_clm_oracle instead.  The CSC section 9 (mode byte 0x5b) is
- * run through the vendor's tisp_csc_init first, as tisp_csc_api_get in the
- * framing path reads that state.
+ * are proven by t32_clm_oracle instead.  The CSC section 9 (random mode byte
+ * 0x5b) is run through the vendor's tisp_csc_init first, in six cases of seven
+ * followed by the vendor's tisp_csc_api_set with an image of mode 0..5:
+ * tisp_csc_api_get in the framing path reads the API image (t32o_cscapi.h).
  *
  * Inputs: >= 3000 fixed-seed random sections (2..5 zones, random coefficients,
  * ratios around the tisp_clm_calc_para_refresh buckets, random tuning bytes)
- * for the CSC modes 0..5.  Cases ours refuses (-1) are counted, not compared.
+ * for the API modes 0..5 and the default image.  Cases ours refuses (-1) are counted, not compared.
  *
  * Exit 0 = all compared cases equal; 1 = mismatch.
  */
@@ -30,6 +31,8 @@
 #include "t32_oracle_env.h"
 #include "tx_isp_t32_front.h"
 #include "tx_isp_t32_clm.h"
+#include "tx_isp_t32_bcsh.h"
+#include "t32o_cscapi.h"
 
 #define SECB		T32_CLM_SEC_BYTES
 #define SEC_OFF		0xd608u
@@ -75,11 +78,11 @@ static u8 our_base[0x20000];
 static u8 pl[LUT_MAX];
 
 static int run_case(const char *what, int wake, const u8 *sec, const u8 *lut, u32 lutbytes,
-		    const u8 *csc)
+		    const u8 *csc, int api)
 {
 	static struct t32_front_write rw[MAXW], ow[MAXW];
 	u8 *base, *vlut, *info, *ctx_ref;
-	unsigned int mode = csc[0x5b], zones = sec[0x23], i, rn;
+	unsigned int mode = t32o_csc_api_mode(api), zones = sec[0x23], i, rn;
 	u32 roff, ooff;
 	const int *m1;
 	int on;
@@ -112,6 +115,7 @@ static int run_case(const char *what, int wake, const u8 *sec, const u8 *lut, u3
 	t32_data_dc274[0] = T32O_PTR(info);
 	t32_data_d03a0[0] = 0;				/* direct LUT port path */
 	t32o_call((t32o_fn)(void (*)(void))tisp_csc_init, 0, 0, 0, 0, 0);
+	t32o_csc_api_apply(0, api, csc[0] | (u32)csc[1] << 8 | (u32)csc[2] << 16);
 	t32o_log.n = 0;
 	/* the framing flow: the per-frame parameter refresh, then the wake-up rewrite */
 	t32o_call((t32o_fn)(void (*)(void))tisp_clm_dn_params_refresh, 0, 0, 0, 0, 0);
@@ -212,9 +216,12 @@ int main(void)
 		static u8 sec[SECB], lut[LUT_MAX], csc[104];
 		u32 lutbytes;
 
+		int api;
+
 		gen(sec, lut, &lutbytes, csc);
-		run_case("dn-random", 0, sec, lut, lutbytes, csc);
-		run_case("wake-random", 1, sec, lut, lutbytes, csc);
+		api = t32o_csc_api_pick(rnd());
+		run_case("dn-random", 0, sec, lut, lutbytes, csc, api);
+		run_case("wake-random", 1, sec, lut, lutbytes, csc, api);
 	}
 	printf("t32_clmf_oracle: random %u compared (%u refused by ours), %u mismatches\n",
 	       compared, refused, failed);

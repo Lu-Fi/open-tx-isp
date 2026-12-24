@@ -25,6 +25,8 @@
 #include "t32_oracle_env.h"
 #include "tx_isp_t32_front.h"
 #include "tx_isp_t32_clm.h"
+#include "tx_isp_t32_bcsh.h"
+#include "t32o_cscapi.h"
 
 #define SECB	T32_CLM_SEC_BYTES
 #define ZB	T32_CLM_A_BYTES
@@ -182,12 +184,15 @@ static void put16(u8 *p, int v)
 	p[0] = (u8)v; p[1] = (u8)(v >> 8);
 }
 
+/* the API image of the running case (t32o_cscapi.h): the vendor's block state keeps its matrix */
+static int case_api = T32O_CSC_API_NONE;
+
 /* returns 1 when the vendor faulted (memory the oracle cannot provide) */
 static int run(int which, u32 d03, u32 ch, const struct st *in, const struct bufs *ib, const u8 *buf, u32 buflen,
 	       const u8 *csc, int ref, struct res *r, struct bufs *ob)
 {
 	static u8 pre[CTXB];
-	unsigned int i, mode = csc[0x5b];
+	unsigned int i, mode = t32o_csc_api_mode(case_api);
 	u8 *sec[4], *cx[4], *info[4], *a[4], *b[4], *base, *out, *lp, *bp;
 	struct t32_clm_ctx *slot[4];
 	const int *m1 = t32_csc_modes[mode].m;
@@ -279,6 +284,7 @@ static int run(int which, u32 d03, u32 ch, const struct st *in, const struct buf
 		/* the csc module of the channel, the matrix the block state keeps */
 		t32_data_d03a0[0] = 0;
 		t32o_call((t32o_fn)(void (*)(void))tisp_csc_init, ch, 0, 0, 0, 0);
+		t32o_csc_api_apply(ch, case_api, csc[0] | (u32)csc[1] << 8 | (u32)csc[2] << 16);
 		t32o_call((t32o_fn)(void (*)(void))tisp_csc_api_get, ch, T32O_PTR(cx[ch] + 4), 0, 0, 0);
 		t32_data_d03a0[0] = (u8)d03;
 		t32o_log.n = 0;
@@ -507,6 +513,7 @@ int main(void)
 			for (i = 0; i < 104; i++)
 				csc[i] = (u8)rnd();
 			csc[0x5b] = (u8)(rnd() % 6);
+			case_api = t32o_csc_api_pick(rnd());
 			nnew = rnd() % 4 == 0 ? rnd() % (MAXN + 1) : 1 + rnd() % 6;
 			if (k == 1 && nnew == 0)
 				nnew = 1;

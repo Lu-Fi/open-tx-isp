@@ -376,6 +376,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: tests: T32 CLM / BCSH API oracles follow the production tisp_csc_api_get (openimp #1810)
+- `t32_clm_oracle`, `t32_clmf_oracle`, `t32_clmp_oracle` and `t32_bcshx_oracle` still modelled the reference build's
+  `tisp_csc_api_get` (bin section path) and fed our code the bin mode; the production module (tx-isp-t32.ko 71bfc866,
+  0x8ad54) always copies the CSC API image. They now build the reference with `fix_csc_api_get.sh` (as the BCSH init
+  oracles since #1805) and set the API image the vendor way: `tisp_csc_init` (default image, mode 0, whatever the bin
+  mode byte says), then in six cases of seven the vendor's `tisp_csc_api_set` with a mode 0..5 image
+  (`tests/t32_oracle/t32o_cscapi.h`). All mutations die (22 / 20 / 33 / 30); a stale CLM mutation (old `sec[0x22]` text
+  that only hit the per-frame path) follows the driver text again. Tests only, no driver change.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
