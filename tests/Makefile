@@ -4483,3 +4483,10 @@ t23_dmsc_init_1820_check:
 CHECK_TARGETS += mutant_strict_1943_check
 mutant_strict_1943_check:
 	python3 ./mutant_strict_1943_check.py --mutate
+
+# openimp #1911: T31 private_driver_get_interface like stock (0 / -1 by the table pointer), private_i2c_get_clientdata
+# calls the kernel accessor (source guard + mutations); named in hand_oracle_allow.tsv
+.PHONY: t31_private_iface_1911_check
+CHECK_TARGETS += t31_private_iface_1911_check
+t31_private_iface_1911_check:
+	sh ./check_t31_private_iface_1911.sh --mutate
