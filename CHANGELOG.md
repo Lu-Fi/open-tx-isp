@@ -9,6 +9,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `docs/extracted/` (raw dumps of the stock T40 module's register and tuning banks, two function extracts) is removed; the
   measured values stay in `docs/T40_TUNING_HURDLES.md`. No code change, no test used the files.
 
+## 2026-12-27: T40 libgcc build guard runs in kernel 7.x builds; guard for the always / always-y twins (openimp #2032)
+- `driver/t40/Kbuild` now sets `always-y += tx-isp-t40.libgcc` next to `always +=` (5.x+ kbuild ignores plain `always`),
+  so the libgcc import check (#1166) also runs in 7.x builds (the T31 Kbuild got the same twins in part 1).
+- Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
+  Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
+
 ## 2026-12-27: T31 AE, gamma and white balance sets end with the session (openimp #2534)
 
 - Gamma curve, AE weights, antiflicker and gain limits that a process had set stayed until the module was reloaded: the
