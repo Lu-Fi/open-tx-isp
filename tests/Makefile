@@ -4436,3 +4436,10 @@ ho1224_t23_check:
 CHECK_TARGETS += t23_clm_lut2reg_1935_check
 t23_clm_lut2reg_1935_check:
 	sh ./check_t23_clm_lut2reg_1935.sh --mutate
+
+# openimp #2088: T23 sensor unbind / client release drop the resolved-config flag and the attr pointers cached in
+# CSI/VIC/core (host model of the real bodies, 7 source mutants must die)
+.PHONY: t23_sensor_unbind_2088_check
+CHECK_TARGETS += t23_sensor_unbind_2088_check
+t23_sensor_unbind_2088_check:
+	sh ./check_t23_sensor_unbind_2088.sh --mutate
