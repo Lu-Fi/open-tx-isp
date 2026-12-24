@@ -212,7 +212,7 @@ if [ $mut = 1 ]; then
 		gate_first "$(printf '%s\n' "$fi" | sed "$m")" && { echo "t40_fcopen_1927_host: ioctl mutant survived: $m"; exit 1; }
 		n=$((n + 1))
 	done
-	fi2=$(printf '%s\n' "$fi" | awk '/^    ret = regtrace_framechan_owner_gate\(channel, file, cmd\);/{skip=1} skip&&/^    }$/{skip=0; next} !skip{print} /regtrace_framechan_note_ret\(channel, ret\);/&&!done{print "    ret = regtrace_framechan_owner_gate(channel, file, cmd);"; print "    if (ret) {"; print "        return ret;"; print "    }"; done=1}')
+	fi2=$(printf '%s\n' "$fi" | awk '/^    ret = regtrace_framechan_owner_gate\(channel, file, cmd\);/{skip=1} skip&&/^    }$/{skip=0; next} !skip{print} !skip&&/regtrace_framechan_note_ret\(channel, ret\);/&&!done{print "    ret = regtrace_framechan_owner_gate(channel, file, cmd);"; print "    if (ret) {"; print "        return ret;"; print "    }"; done=1}')
 	gate_first "$fi2" && { echo "t40_fcopen_1927_host: ioctl mutant survived: gate after the format path"; exit 1; }
 	n=$((n + 1))
 	echo "t40_fcopen_1927_host: $n/$n source mutations killed"
