@@ -7,14 +7,14 @@
 #include <string.h>
 #include "tx_isp_t31_intp.h"
 
-uint32_t o_flag, o_last, o_real;
+uint32_t o_flag, o_last, o_real, o_ctrl[10];
 int32_t o_out[9], o_d[9], o_t[9], o_a[9];
 uint32_t b_flag, b_last; int b_real;
 int32_t b_out[9], b_d[9], b_t[9], b_a[9];
 
 uint32_t bo_tiziano_ct_ccm_interpolation(uint32_t ct, uint32_t thr)
 {
-	t31_ct_ccm_interp(ct, thr, &o_flag, &o_last, o_real, o_out, o_d, o_t, o_a);
+	t31_ct_ccm_interp_ctrl(ct, thr, &o_flag, &o_last, o_real, o_out, o_d, o_t, o_a, o_ctrl);
 	return 0;
 }
 
