@@ -349,6 +349,7 @@ static long subdev_core_ops_enum_input(struct tx_isp_video_in_device *vi, void *
 	struct v4l2_device *v4l2_dev = NULL;
 	struct tx_isp_sensor *sensor = NULL;
 	int i = 0;
+	int found = 0;
 
 	if (!vi || !input){
 		return -ISP_ERROR;
@@ -365,11 +366,13 @@ static long subdev_core_ops_enum_input(struct tx_isp_video_in_device *vi, void *
 #else
 			strncpy(input->name, sensor->info.name, sizeof(sensor->info.name));
 #endif
+			found = 1;
 			break;
 		}
 	}
 	spin_unlock(&vi->slock);
-	if(sensor->index != input->index)
+	/* #1950: after a walk without a hit "sensor" is the list head, not a sensor */
+	if(!found)
 		return -ISP_ERROR;
 
 	return 0;
@@ -380,6 +383,9 @@ static long subdev_core_ops_enum_input(struct tx_isp_video_in_device *vi, void *
 static long subdev_core_ops_get_input(struct tx_isp_video_in_device *vi, int *index)
 {
 	if (!vi || !index)
+		return -ISP_ERROR;
+	/* #1950: no input selected (before S_INPUT, after S_INPUT(-1)): stock reads through NULL here */
+	if (!vi->active)
 		return -ISP_ERROR;
 	*index = vi->active->index;
 	return ISP_SUCCESS;
@@ -394,6 +400,7 @@ static long subdev_core_ops_set_input(struct tx_isp_video_in_device *vi, int *in
 	struct tx_isp_notify_argument arg;
 	struct v4l2_subdev *sd = NULL;
 	int ret = ISP_SUCCESS;
+	int found = 0;
 	if (!vi || !index)
 		return -ISP_ERROR;
 	T20_TRACE("set_input enter vi=%p index=%d active=%p p=%p\n",
@@ -440,13 +447,14 @@ static long subdev_core_ops_set_input(struct tx_isp_video_in_device *vi, int *in
 	spin_lock(&vi->slock);
 	list_for_each_entry(sensor, &vi->sensors, list) {
 		if(sensor->index == *index){
+			found = 1;
 			break;
 		}
 	}
 	spin_unlock(&vi->slock);
 
 	/* if the index isn't find in the list of sensors that has been registered.*/
-	if(sensor->index != *index){
+	if(!found){
 		v4l2_err(v4l2_dev, "Failed to the set input sensor(%d) that .\n", *index);
 		return -ISP_ERROR;
 	}
