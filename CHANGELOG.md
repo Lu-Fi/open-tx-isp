@@ -21,6 +21,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `check_irq_noautoen_1812.sh` rule 2 matches any disable spelling after the IRQ request (T31: exactly the one
   line_busy disable); new `irq_reload_1900_mutate_check` injects three disable spellings per SoC, all killed (#1900).
 
+## 2026-12-24: T31 IRQ gate keeps the state of a shared line while a holder remains (openimp #1902)
+- `tx_isp_free_irq` cleared the disable-depth gate entry of the line after every `free_irq()`. With a second
+  holder left on a gated line (kernel depth 1) the next `t31_irq_gate_enable()` saw a fresh entry and never called
+  `enable_irq()`: the line stayed off for the remaining holder. The gate now counts this driver's requests per
+  line (`t31_irq_gate_hold` in `tx_isp_request_irq`, `t31_irq_gate_release` in `tx_isp_free_irq`) and forgets the
+  line only with the last one (`irq_has_action()` is not exported on 3.10). The gate is open-stack code (the
+  stock driver calls enable_irq / disable_irq unpaired), so no vendor behaviour changes.
+  Guard `tests/check_t31_irq_gate_1902.sh --mutate`: host model of the line state, 4 sequences, 3/3 mutants die.
+  Not device-tested (host model + build only).
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),

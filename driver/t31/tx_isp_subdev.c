@@ -129,6 +129,7 @@ void t31_irq_gate_disable(int irq);
 #define T31_IRQ_GATES 4
 static struct {
 	int irq;
+	int holders;	/* requests of this driver on the line (shared line) */
 	atomic_t masked;
 } t31_irq_gate[T31_IRQ_GATES];
 static DEFINE_SPINLOCK(t31_irq_gate_lock);
@@ -202,14 +203,40 @@ static void t31_irq_gate_adopt_masked(int irq)
 		atomic_set(m, 1);
 }
 
-static void t31_irq_gate_forget(int irq)
+/* openimp #1902: count this driver's requests per line.  The gate state
+ * mirrors the kernel disable depth, which outlives the free of one holder
+ * of a shared line (irq_has_action() is not exported on 3.10). */
+static void t31_irq_gate_hold(int irq)
+{
+	unsigned long flags;
+	int i;
+
+	if (irq <= 0 || !t31_irq_gate_get(irq))
+		return;
+	spin_lock_irqsave(&t31_irq_gate_lock, flags);
+	for (i = 0; i < T31_IRQ_GATES; i++) {
+		if (t31_irq_gate[i].irq == irq) {
+			t31_irq_gate[i].holders++;
+			break;
+		}
+	}
+	spin_unlock_irqrestore(&t31_irq_gate_lock, flags);
+}
+
+/* Drop one holder; forget the line only with the last one (the next first
+ * request sets the kernel depth anew). */
+static void t31_irq_gate_release(int irq)
 {
 	unsigned long flags;
 	int i;
 
 	spin_lock_irqsave(&t31_irq_gate_lock, flags);
 	for (i = 0; i < T31_IRQ_GATES; i++) {
-		if (t31_irq_gate[i].irq == irq) {
+		if (t31_irq_gate[i].irq != irq)
+			continue;
+		if (t31_irq_gate[i].holders > 0)
+			t31_irq_gate[i].holders--;
+		if (!t31_irq_gate[i].holders) {
 			t31_irq_gate[i].irq = 0;
 			atomic_set(&t31_irq_gate[i].masked, 0);
 		}
@@ -715,6 +742,7 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
 	irq_info->irq = irq_num;
 	irq_info->handler = (void *)tx_isp_irq_info_enable;
 	irq_info->data = (void *)tx_isp_irq_info_disable;
+	t31_irq_gate_hold(irq_num);
 	idata = irq_get_irq_data(irq_num);
 	line_busy = !idata || !irqd_irq_disabled(idata);
 	if (line_busy)	/* shared line already live: NOAUTOEN had no effect */
@@ -737,7 +765,7 @@ void tx_isp_free_irq(struct tx_isp_irq_info *irq_info)
     }
 
 	free_irq(irq_info->irq, irq_info);
-    t31_irq_gate_forget(irq_info->irq);
+    t31_irq_gate_release(irq_info->irq);
     irq_info->irq = 0;
     irq_info->handler = NULL;
     irq_info->data = NULL;
