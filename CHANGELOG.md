@@ -8,6 +8,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-24: T23 /proc/jz/isp/vin sensor register access through the sensor ops (openimp #2096)
+- `driver/t23/tx_isp_t23_core.c` `video_input_cmd_set`: "r sen_reg" / "w sen_reg" did their own I2C transfer with
+  a fixed 16-bit register address and 8-bit data; on 8-bit-address sensors (gc2053, gc1084, jx*) a READ wrote
+  register 0x00. Stock (tx-isp-t23.ko 8237acb1 0x4128) hands `{name = sd + 0x8c, size, reg, val}` to the sensor's
+  core op g_register (+0x0c) / s_register (+0x18); new `regtrace_t23_sensor_dbg_register()` does the same. The
+  raw helpers `regtrace_t23_sensor_read_u8` / `_write_u8` had no other caller and are removed.
+- Guard `t23_vin_sen_reg_2096_check`: host model of the helper + source guard, 6 source mutants die. Host proof only.
+
 ## 2026-12-26: T23 IMP_ISP_SetFrameDrop / GetFrameDrop work (openimp #2090, part)
 - `driver/t23/tx_isp_t23_core.c`: the ioctls 0xc00456e6 / 0xc00456e7 fell through to the stub: 0, no frame dropped, the
   user's record not filled. They reach the three outputs now like stock (tx-isp-t23.ko 8237acb1 0x11fd0 / 0x12088).
