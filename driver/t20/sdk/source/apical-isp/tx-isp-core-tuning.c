@@ -2395,7 +2395,12 @@ static inline int apical_isp_contrast_s_control(struct tx_isp_core_device *core,
 			if((curves[i][0] == 0xff) || ((curves[i][0] << 5) >= total_gain))
 				break;
 		}
-		if(curves[i][0] == 0xff){
+		/*
+		 * #1956: with all nodes used and the gain above the last one the
+		 * loop ends at i == CONTRAST_CURVES_MAXNUM; stock then reads
+		 * curves[10] behind the array.  Take the last node.
+		 */
+		if(i == CONTRAST_CURVES_MAXNUM || curves[i][0] == 0xff){
 			x1 = i - 1;
 			x2 = i - 1;
 		}else{

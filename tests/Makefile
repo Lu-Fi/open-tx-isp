@@ -4449,3 +4449,7 @@ t20_fps_zero_word_1952_check:
 	sh ./check_t20_fps_zero_word_1952.sh --mutate
 t20_awb_ct_clamp_1954_check:
 	sh ./check_t20_awb_ct_clamp_1954.sh --mutate
+.PHONY: t20_contrast_last_node_1956_check
+CHECK_TARGETS += t20_contrast_last_node_1956_check
+t20_contrast_last_node_1956_check:
+	sh ./check_t20_contrast_last_node_1956.sh --mutate

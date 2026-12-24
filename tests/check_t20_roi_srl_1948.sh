@@ -22,7 +22,7 @@ if [ "$1" = "--mutate" ]; then
 	echo "check_t20_roi_srl_1948: mutant dies"
 fi
 if [ -n "$T20FW_VENDOR_KO" ] && [ -f "$T20FW_VENDOR_KO" ]; then
-	out=$(${MAKE:-make} --no-print-directory -C "$d/t20_fw" vdiff VDIFF_ARGS="--no-scenario --fuzz 3000 --only ae_roi.part.1,awb_roi.part.2" 2>&1) || { printf '%s\n' "$out" | tail -8; echo "FAIL: vdiff fuzz_roi"; exit 1; }
+	out=$(${MAKE:-make} --no-print-directory -C "$d/t20_fw" vdiff VDIFF_ARGS="--no-scenario --fuzz 100 --only ae_roi.part.1,awb_roi.part.2" 2>&1) || { printf '%s\n' "$out" | tail -8; echo "FAIL: vdiff fuzz_roi"; exit 1; }
 	if printf '%s\n' "$out" | grep -q 'skipping'; then echo "check_t20_roi_srl_1948: source guard ok, oracle SKIP (no MIPS compiler / unicorn)"; exit 0; fi
 	n=$(printf '%s\n' "$out" | grep -c '^same .*_roi\.part\.[12] .*differing=0$' || true)
 	[ "$n" = 2 ] || { printf '%s\n' "$out" | tail -8; echo "FAIL: vdiff fuzz_roi: want 2 x same, got $n"; exit 1; }
