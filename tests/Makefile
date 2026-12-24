@@ -2566,6 +2566,13 @@ t31_irq_gate_1902_check:
 CHECK_TARGETS += t31_irq_gate_1902_check
 .PHONY: t31_irq_gate_1902_check
 
+# openimp #2002: T31 sensor latch slots (AGAIN_SHORT / DGAIN / IT_SHORT / LOGIC) equal the stock slot table (host model + mutants)
+t31_sensor_slots_2002_check:
+	sh ./check_t31_sensor_slots_2002.sh
+	sh ./check_t31_sensor_slots_2002.sh --mutate
+CHECK_TARGETS += t31_sensor_slots_2002_check
+.PHONY: t31_sensor_slots_2002_check
+
 # T40 module exit gates the ISP/CSI clocks it enabled (#152)
 t40_clk_teardown_check:
 	sh ./check_t40_clk_teardown.sh

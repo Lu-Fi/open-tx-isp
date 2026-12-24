@@ -61,6 +61,7 @@
 #include "../include/tx_isp/tx_isp_daynight.h"
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
 #include "tx_isp_t31_ae_step.h"
+#include "tx_isp_t31_sensor_slots.h"
 #include "tx_isp_t31_awb_simd.h"
 #include <linux/kdebug.h>
 #include <linux/notifier.h>
@@ -33184,9 +33185,8 @@ static uint32_t tisp_set_sensor_digital_gain_short(uint32_t requested_gain)
     gain_q16 = tisp_math_exp2(clipped_log2, 0x10, 0x10);
 
     /* Latch the allocator's 16-bit dgain register code in the sensor state. */
-    if (ourISPdev && ourISPdev->sensor) {
-        ourISPdev->sensor->attr.dgain = (uint32_t)(uint16_t)dgain_code;
-    }
+    /* openimp #2002: stock sensor_set_digital_gain 0xcc08 (latch + send) */
+    tx_isp_t31_sensor_slot_set(T31_SLOT_DGAIN, (uint32_t)(uint16_t)dgain_code);
 
     /* Return actual gain in Q10 */
     final_gain = gain_q16 >> 6;
@@ -33360,8 +33360,8 @@ static int data_b2ef8(uint32_t param, int flag)
 
     /* Set short integration time via sensor attribute */
     if (ourISPdev->sensor) {
-        ourISPdev->sensor->attr.integration_time_short = param;
-        pr_debug("data_b2ef8: Set sensor integration_time_short to %u\n", param);
+        /* openimp #2002: stock sensor_set_integration_time_short 0xcb5c */
+        tx_isp_t31_sensor_slot_set(T31_SLOT_IT_SHORT, param);
         return 0;
     }
 
@@ -33485,8 +33485,8 @@ static int data_b2f08(uint32_t param, int flag)
 
     /* Cache the short-path sensor token in its dedicated attribute field. */
     if (ourISPdev->sensor) {
-        ourISPdev->sensor->attr.again_short = param;
-        pr_debug("data_b2f08: Set sensor again_short to %u\n", param);
+        /* openimp #2002: stock sensor_set_analog_gain_short 0xcbd8 */
+        tx_isp_t31_sensor_slot_set(T31_SLOT_AGAIN_SHORT, param);
         return 0;
     }
 

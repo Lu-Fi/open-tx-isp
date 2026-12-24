@@ -56,6 +56,7 @@
 #include "include/tx_isp_subdev_helpers.h"
 #include "tx_isp_t31_subdev_resolver.h"
 #include "tx_isp_t31_sensor_policy.h"
+#include "tx_isp_t31_sensor_slots.h"
 #include "tx_isp_v4l2.h"
 #include "include/tx_isp_t31_load_stats.h"
 #include "tx_isp_v4l2_sensor.h"
@@ -149,6 +150,7 @@ static DEFINE_MUTEX(sensor_ops_call_mutex);
 /* Deferred sensor I2C write — runs in workqueue context (process context) */
 static void sensor_expo_work_func(struct work_struct *work);
 static bool t31_expo_snap_take(unsigned int *again, unsigned int *it);
+static unsigned int t31_sensor_slots_drain(struct t31_sensor_evt *out, bool *logic);
 TX_LS_TIMED_WORK(sensor_expo_work_timed, sensor_expo_work_func, T31_LS_WORK_EXPO)
 DECLARE_WORK(sensor_expo_work, sensor_expo_work_timed);
 /* Review2 L14: internal, not exported. */
@@ -163,6 +165,7 @@ static void sensor_expo_work_func(struct work_struct *work)
     int ret;
     unsigned int again, it;
     unsigned int pass = 0;
+    bool logic_once = true;
 
     if (!ourISPdev || !ourISPdev->sensor)
         return;
@@ -179,12 +182,20 @@ static void sensor_expo_work_func(struct work_struct *work)
      * published during I2C remains set and is consumed by the next pass;
      * one published after the final xchg queues another invocation.
      */
-    while (xchg(&ourISPdev->sensor_update_pending, 0)) {
+    for (;;) {
+        /* a pass without an exposure request only sends LOGIC / slots */
+        bool expo = xchg(&ourISPdev->sensor_update_pending, 0);
         struct tx_isp_subdev_ops *ops;
         struct tx_isp_subdev *sensor_sd;
         struct tx_isp_sensor *sensor;
+        struct t31_sensor_evt evt[T31_SLOT_COUNT];
+        unsigned int i, nevt;
+        bool logic = false;
 
-        if (pass++ != 0)
+        if (!expo && !logic_once)
+            break;
+        logic_once = false;
+        if (expo && pass++ != 0)
             sensor_expo_catchups++;
 
         /* The sensor may be released (last close, DelSensor) or removed
@@ -196,6 +207,28 @@ static void sensor_expo_work_func(struct work_struct *work)
         sensor = ourISPdev->sensor;
         if (!sensor || !ops || !ops->sensor || !ops->sensor->ioctl ||
             !sensor_sd) {
+            mutex_unlock(&sensor_ops_call_mutex);
+            continue;
+        }
+
+        /* openimp #2002: stock IRQ thread 0x66b74: LOGIC (value 0) on every
+         * wake-up, then the latched slots in slot order.  AGAIN_SHORT, DGAIN
+         * and IT_SHORT go out here; AGAIN / IT / EXPO below (#1002). */
+        nevt = t31_sensor_slots_drain(evt, &logic);
+        if (logic) {
+            int zero = 0;
+
+            ops->sensor->ioctl(sensor_sd, TX_ISP_EVENT_SENSOR_LOGIC, &zero);
+        }
+        for (i = 0; i < nevt; i++) {
+            int v = (int)evt[i].val;
+
+            ret = ops->sensor->ioctl(sensor_sd, evt[i].event, &v);
+            if (ret && ret != -ENOIOCTLCMD)
+                pr_err_ratelimited("sensor_expo_work: event 0x%x returned %d\n",
+                                   evt[i].event, ret);
+        }
+        if (!expo) {
             mutex_unlock(&sensor_ops_call_mutex);
             continue;
         }
@@ -349,6 +382,82 @@ static void t31_expo_queue(void)
     schedule_work(&sensor_expo_work);
 }
 
+/*
+ * openimp #2002: stock latch slots for the short analog gain, the sensor
+ * digital gain and the short integration time (sensor_set_analog_gain_short
+ * 0xcbd8, _digital_gain 0xcc08, _integration_time_short 0xcb5c).  The slots
+ * of the long tuple (AGAIN / IT / EXPO) are the snapshot above.
+ */
+static struct t31_sensor_slot t31_sensor_slots[T31_SLOT_COUNT];
+static bool t31_sensor_logic_pending;
+/* 1 (default): stock; 0: no LOGIC event (A/B, saves the work item per frame) */
+static bool t31_sensor_logic = true;
+module_param_named(t31_sensor_logic, t31_sensor_logic, bool, 0644);
+MODULE_PARM_DESC(t31_sensor_logic,
+                 "1 = sensor LOGIC event on every frame wake-up like the stock IRQ thread, 0 = off (A/B)");
+static unsigned int t31_sensor_slot_counts[3];
+module_param_array_named(t31_sensor_slot_counts, t31_sensor_slot_counts, uint, NULL, 0444);
+MODULE_PARM_DESC(t31_sensor_slot_counts,
+                 "Sensor events latched: short analog gain, digital gain, short integration time");
+
+void tx_isp_t31_sensor_slot_set(unsigned int slot, unsigned int val)
+{
+    struct tx_isp_sensor *sensor;
+    unsigned int *word;
+    unsigned long flags;
+    bool now = false;
+
+    if (!ourISPdev)
+        return;
+    spin_lock_irqsave(&t31_expo_fs_lock, flags);
+    sensor = ourISPdev->sensor;
+    if (!sensor) {
+        spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+        return;
+    }
+    switch (slot) {
+    case T31_SLOT_AGAIN_SHORT:
+        word = &sensor->attr.again_short;
+        break;
+    case T31_SLOT_DGAIN:
+        word = &sensor->attr.dgain;
+        break;
+    case T31_SLOT_IT_SHORT:
+        word = &sensor->attr.integration_time_short;
+        val &= 0xffff;      /* stock 0xcb64: andi a0, 0xffff */
+        break;
+    default:
+        spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+        return;
+    }
+    if (t31_sensor_slot_latch(t31_sensor_slots, slot, word, val)) {
+        t31_sensor_slot_counts[slot == T31_SLOT_AGAIN_SHORT ? 0 :
+                               slot == T31_SLOT_DGAIN ? 1 : 2]++;
+        /* sent with the next wake-up, like the long tuple; A/B mode 0: at once */
+        if (READ_ONCE(t31_ae_fs_expo))
+            t31_expo_fs_pending = true;
+        else
+            now = true;
+    }
+    spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+    if (now)
+        t31_expo_queue();
+}
+
+/* worker: take the latched slots and the LOGIC request */
+static unsigned int t31_sensor_slots_drain(struct t31_sensor_evt *out, bool *logic)
+{
+    unsigned long flags;
+    unsigned int n;
+
+    spin_lock_irqsave(&t31_expo_fs_lock, flags);
+    n = t31_sensor_slots_take(t31_sensor_slots, out);
+    *logic = t31_sensor_logic_pending;
+    t31_sensor_logic_pending = false;
+    spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+    return n;
+}
+
 /* AE (data_b2f04): latch the exposure for the next wake-up (stock sensor_set_*) */
 void tx_isp_t31_expo_latch(void)
 {
@@ -383,14 +492,26 @@ void tx_isp_t31_expo_latch(void)
  * bits 13 / 27 / 29) */
 void tx_isp_t31_expo_irq(u32 status, bool expo_fs)
 {
-    if (!(status & (expo_fs ? BIT(12) : BIT(13) | BIT(27) | BIT(29))))
+    /* openimp #2002: the stock IRQ thread (bits 13 / 27 / 29, any expo_fs)
+     * sends LOGIC on every wake-up (0x66b74) */
+    bool thread_wake = status & (BIT(13) | BIT(27) | BIT(29));
+    bool expo_wake = status & (expo_fs ? BIT(12) : BIT(13) | BIT(27) | BIT(29));
+
+    if (!thread_wake && !expo_wake)
         return;
     spin_lock(&t31_expo_fs_lock);
-    t31_expo_fs_seen++;
-    if (t31_expo_fs_pending && ourISPdev) {
-        t31_expo_fs_pending = false;
-        t31_ae_fs_counts[0]++;
-        t31_expo_queue();
+    if (expo_wake) {
+        t31_expo_fs_seen++;
+        if (t31_expo_fs_pending && ourISPdev) {
+            t31_expo_fs_pending = false;
+            t31_ae_fs_counts[0]++;
+            t31_expo_queue();
+        }
+    }
+    if (thread_wake && ourISPdev && t31_sensor_logic &&
+        !t31_sensor_logic_pending) {
+        t31_sensor_logic_pending = true;
+        schedule_work(&sensor_expo_work);
     }
     spin_unlock(&t31_expo_fs_lock);
 }
@@ -2488,8 +2609,7 @@ static int sensor_set_integration_time_short(int time) {
     if (!ourISPdev || !ourISPdev->sensor)
         return -ENODEV;
 
-    ourISPdev->sensor->attr.integration_time_short = (uint16_t)time;
-    pr_debug("sensor_set_integration_time_short: time=%d\n", time);
+    tx_isp_t31_sensor_slot_set(T31_SLOT_IT_SHORT, (unsigned int)time);
     return 0;
 }
 
@@ -2514,8 +2634,7 @@ static int sensor_set_analog_gain_short(int gain) {
     if (!ourISPdev || !ourISPdev->sensor)
         return -ENODEV;
 
-    ourISPdev->sensor->attr.again_short = gain;
-    pr_debug("sensor_set_analog_gain_short: gain=%d\n", gain);
+    tx_isp_t31_sensor_slot_set(T31_SLOT_AGAIN_SHORT, (unsigned int)gain);
     return 0;
 }
 
@@ -2523,8 +2642,7 @@ static int sensor_set_digital_gain(int gain) {
     if (!ourISPdev || !ourISPdev->sensor)
         return -ENODEV;
 
-    ourISPdev->sensor->attr.dgain = gain;
-    pr_debug("sensor_set_digital_gain: gain=%d\n", gain);
+    tx_isp_t31_sensor_slot_set(T31_SLOT_DGAIN, (unsigned int)gain);
     return 0;
 }
 
