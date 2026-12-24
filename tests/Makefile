@@ -4485,3 +4485,10 @@ t23_sensor_flip_2102_check:
 CHECK_TARGETS += t23_ivdc_ring_free_2093_check
 t23_ivdc_ring_free_2093_check:
 	sh ./check_t23_ivdc_ring_free_2093.sh --mutate
+
+# openimp #2096: T23 /proc/jz/isp/vin r/w sen_reg use the sensor g_register / s_register like stock
+# video_input_cmd_set (host model + source guard, 6 source mutants must die)
+.PHONY: t23_vin_sen_reg_2096_check
+CHECK_TARGETS += t23_vin_sen_reg_2096_check
+t23_vin_sen_reg_2096_check:
+	sh ./check_t23_vin_sen_reg_2096.sh --mutate

@@ -16119,50 +16119,6 @@ static int regtrace_t23_sensor_allocate_exposure(uint32_t integration,
     return *gain_q16 ? 0 : -ERANGE;
 }
 
-static int regtrace_t23_sensor_read_u8(uint16_t reg, uint8_t *value)
-{
-    struct i2c_msg msgs[2];
-    uint8_t addr[2];
-    int ret;
-
-    if (!value || !regtrace_t23_sensor_client ||
-        !regtrace_t23_sensor_client->adapter)
-        return -ENODEV;
-
-    addr[0] = reg >> 8;
-    addr[1] = reg & 0xffU;
-    memset(msgs, 0, sizeof(msgs));
-    msgs[0].addr = regtrace_t23_sensor_client->addr;
-    msgs[0].len = sizeof(addr);
-    msgs[0].buf = addr;
-    msgs[1].addr = regtrace_t23_sensor_client->addr;
-    msgs[1].flags = I2C_M_RD;
-    msgs[1].len = 1;
-    msgs[1].buf = value;
-    ret = private_i2c_transfer(regtrace_t23_sensor_client->adapter, msgs, 2);
-    return ret == 2 ? 0 : (ret < 0 ? ret : -EIO);
-}
-
-static int regtrace_t23_sensor_write_u8(uint16_t reg, uint8_t value)
-{
-    struct i2c_msg msg;
-    uint8_t data[3];
-    int ret;
-
-    if (!regtrace_t23_sensor_client || !regtrace_t23_sensor_client->adapter)
-        return -ENODEV;
-
-    data[0] = reg >> 8;
-    data[1] = reg & 0xffU;
-    data[2] = value;
-    memset(&msg, 0, sizeof(msg));
-    msg.addr = regtrace_t23_sensor_client->addr;
-    msg.len = sizeof(data);
-    msg.buf = data;
-    ret = private_i2c_transfer(regtrace_t23_sensor_client->adapter, &msg, 1);
-    return ret == 1 ? 0 : (ret < 0 ? ret : -EIO);
-}
-
 static int regtrace_t23_source_resolve_sensor_config(void);
 static uint32_t regtrace_t23_ae_hlil_stream_packed(void);
 
@@ -30025,6 +29981,48 @@ int video_input_cmd_open(struct inode *inode, struct file *file)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004128 origin=fragment_seed original=video_input_cmd_set */
+/*
+ * /proc/jz/isp/vin "r sen_reg" / "w sen_reg" (#2096): stock video_input_cmd_set
+ * (tx-isp-t23.ko 8237acb1 0x4128) hands {name = sensor sd + 0x8c, size, reg,
+ * val} to the sensor's own core op g_register (+0x0c, 0x42c4-0x430c) or
+ * s_register (+0x18), so 8- and 16-bit register addresses both work.  The
+ * open node did a raw 16-bit-address I2C transfer (a READ wrote register 0x00
+ * on 8-bit-address sensors).
+ */
+static int regtrace_t23_sensor_dbg_register(bool write, unsigned long long reg,
+                                            unsigned long long *val)
+{
+    struct {
+        char *name;
+        unsigned int size;
+        unsigned long long reg;
+        unsigned long long val;
+    } dbg;
+    uintptr_t sd = (uintptr_t)regtrace_t23_sensor_sd;
+    uintptr_t ops, core_ops, fn;
+    int ret;
+
+    if (!regtrace_t23_valid_ptr(sd))
+        return -ENODEV;
+    ops = *(uint32_t *)(sd + REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET);
+    if (!regtrace_t23_valid_ptr(ops))
+        return -ENODEV;
+    core_ops = *(uint32_t *)(ops + 0);
+    if (!regtrace_t23_valid_ptr(core_ops))
+        return -ENODEV;
+    fn = *(uint32_t *)(core_ops + (write ? 0x18 : 0x0c));
+    if (!regtrace_t23_valid_ptr(fn))
+        return -ENOIOCTLCMD;
+    memset(&dbg, 0, sizeof(dbg));
+    dbg.name = (char *)(sd + 0x8c);
+    dbg.reg = reg;
+    dbg.val = write ? *val : 0;
+    ret = ((int (*)(uintptr_t, void *))fn)(sd, &dbg);
+    if (!ret && !write)
+        *val = dbg.val;
+    return ret;
+}
+
 ssize_t __attribute__((__noinline__, __noclone__))
 video_input_cmd_set(struct file *file, const char __user *buffer,
                     size_t count, loff_t *ppos)
@@ -30035,7 +30033,7 @@ video_input_cmd_set(struct file *file, const char __user *buffer,
     char *end;
     unsigned long address;
     unsigned long value;
-    uint8_t register_value;
+    unsigned long long dbg_value = 0;
     int ret;
 
     (void)file;
@@ -30067,14 +30065,13 @@ video_input_cmd_set(struct file *file, const char __user *buffer,
         while (isspace(*cursor))
             ++cursor;
         address = simple_strtoul(cursor, NULL, 0);
-        ret = regtrace_t23_sensor_read_u8((uint16_t)address,
-                                         &register_value);
+        ret = regtrace_t23_sensor_dbg_register(false, address, &dbg_value);
         if (ret)
             scnprintf(video_input_cmd_buf, sizeof(video_input_cmd_buf),
                       "failed %d\n", ret);
         else
             scnprintf(video_input_cmd_buf, sizeof(video_input_cmd_buf),
-                      "0x%x\n", register_value);
+                      "0x%llx\n", dbg_value);
         ret = count;
     } else if (!strncmp(command, "w sen_reg", 9)) {
         cursor = command + 9;
@@ -30084,8 +30081,8 @@ video_input_cmd_set(struct file *file, const char __user *buffer,
         while (isspace(*end))
             ++end;
         value = simple_strtoul(end, NULL, 0);
-        ret = regtrace_t23_sensor_write_u8((uint16_t)address,
-                                          (uint8_t)value);
+        dbg_value = value;
+        ret = regtrace_t23_sensor_dbg_register(true, address, &dbg_value);
         scnprintf(video_input_cmd_buf, sizeof(video_input_cmd_buf),
                   ret ? "failed %d\n" : "successful\n", ret);
         ret = count;
