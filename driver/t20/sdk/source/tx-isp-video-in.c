@@ -435,8 +435,10 @@ static long subdev_core_ops_set_input(struct tx_isp_video_in_device *vi, int *in
 		arg.value = 0;
 		sd = &sensor->sd;
 		sd->v4l2_dev->notify(sd, TX_ISP_NOTIFY_SYNC_VIDEO_IN, &arg);
-		if(arg.ret != ISP_SUCCESS)
+		if(arg.ret != ISP_SUCCESS){
+			ret = arg.ret;
 			goto err_exit;
+		}
 	}
 
 	/* third, s_input NULL .*/
@@ -472,8 +474,10 @@ static long subdev_core_ops_set_input(struct tx_isp_video_in_device *vi, int *in
 	       sd->v4l2_dev ? sd->v4l2_dev->notify : NULL, &sensor->video);
 	sd->v4l2_dev->notify(sd, TX_ISP_NOTIFY_SYNC_VIDEO_IN, &arg);
 	T20_TRACE("set_input sync end ret=%d\n", arg.ret);
-	if(arg.ret != ISP_SUCCESS)
-		goto err_exit;
+	if(arg.ret != ISP_SUCCESS){
+		ret = arg.ret;
+		goto err_sync;
+	}
 
 	T20_TRACE("set_input prepare begin\n");
 	ret = tx_isp_pipeline_call(vi->p, prepare); //&sensor->video);
@@ -491,9 +495,15 @@ static long subdev_core_ops_set_input(struct tx_isp_video_in_device *vi, int *in
 	}
 
 	return ISP_SUCCESS;
-err_prepare:
-	tx_isp_pipeline_call(vi->p, unprepare);
+	/* prepare and init undo their own partial work; a failed S_INPUT leaves no active sensor */
 err_init:
+	tx_isp_pipeline_call(vi->p, unprepare);
+err_prepare:
+err_sync:
+	vi->p->subdevs[vi->sd.grp_id] = NULL;
+	vi->active = NULL;
+	arg.value = 0;
+	sd->v4l2_dev->notify(sd, TX_ISP_NOTIFY_SYNC_VIDEO_IN, &arg);
 err_exit:
 	return ret;
 }
