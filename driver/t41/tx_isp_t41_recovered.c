@@ -25742,8 +25742,11 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
     declared_size = header->declared_size;
     night_offset = header->night_offset;
     expected_crc = header->crc;
+    /* openimp #2158 B2-05: both banks must hold the fixed-offset parameter set (tisp_params_copy and the block
+     * inits read up to +0x1efc0), the same minimum t41_bin_validate enforces for SwitchBin.  Stock: no check. */
     if (declared_size > (uint32_t)file_size - sizeof(*header) ||
-        night_offset > declared_size) {
+        night_offset > declared_size ||
+        night_offset < T41_BIN_BANK_MIN || declared_size - night_offset < T41_BIN_BANK_MIN) {
         isp_printf(2, "tiziano_load_parameters: invalid parameter extents\n");
         goto free_binary;
     }
@@ -25875,6 +25878,11 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     wdr_slot = (uint32_t *)((char *)&global_wdr_en + slot);
     day_slot = (uint32_t *)((char *)&day_night + slot);
 
+    /* openimp #2158 B2-11: refuse a second init before it clears the live scaler state / channel config (stock
+     * 0x305b0 has no busy test at all: it overwrites and leaks). */
+    if (*sensor_info_slot || *params_slot)
+        return -EBUSY;
+
     memset((void *)&mscaler, 0, sizeof(mscaler_storage));
     /* stock keeps masks, OSD and draw units in mscaler: cleared with it (#2502) */
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)&msca_slock,
@@ -25889,9 +25897,6 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
            "t41: tisp-core config copied %ux%u code=%#x\n",
            cfg->width, cfg->height,
            cfg->input_mode);
-
-    if (*sensor_info_slot || *params_slot)
-        return -EBUSY;
 
     *sensor_info_slot = private_vmalloc(148);
     if (!*sensor_info_slot)
