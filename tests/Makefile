@@ -4226,3 +4226,21 @@ t20_fw_cmd_poll_1749_check:
 CHECK_TARGETS += t20_frame_ts_raw_1857_check
 t20_frame_ts_raw_1857_check:
 	sh ./check_t20_frame_ts_raw_1857.sh
+
+# openimp #1947-#1955 (T10/T20 driver review 2026-12-24): ROI unsigned shift like stock (oracle with T20FW_VENDOR_KO),
+# one channel stream-off at a time, video-in input guards, firmware thread stopped at release, fps word check,
+# compact AWB CT clamp like stock AWB_mesh
+.PHONY: t20_roi_srl_1948_check t20_streamoff_once_1949_check t20_video_in_input_1950_check t20_release_thread_1951_check t20_fps_zero_word_1952_check t20_awb_ct_clamp_1954_check
+CHECK_TARGETS += t20_roi_srl_1948_check t20_streamoff_once_1949_check t20_video_in_input_1950_check t20_release_thread_1951_check t20_fps_zero_word_1952_check t20_awb_ct_clamp_1954_check
+t20_roi_srl_1948_check:
+	sh ./check_t20_roi_srl_1948.sh --mutate
+t20_streamoff_once_1949_check:
+	sh ./check_t20_streamoff_once_1949.sh --mutate
+t20_video_in_input_1950_check:
+	sh ./check_t20_video_in_input_1950.sh --mutate
+t20_release_thread_1951_check:
+	sh ./check_t20_release_thread_1951.sh --mutate
+t20_fps_zero_word_1952_check:
+	sh ./check_t20_fps_zero_word_1952.sh --mutate
+t20_awb_ct_clamp_1954_check:
+	sh ./check_t20_awb_ct_clamp_1954.sh --mutate

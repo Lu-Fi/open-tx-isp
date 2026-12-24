@@ -4,6 +4,34 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T10/T20 driver review fixes: ROI, stream-off, video-in, release, fps word, compact AWB CT (openimp #1948-#1955)
+
+Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source. Host proofs only, device / QEMU rows owed.
+
+- **#1948 AE / AWB ROI like stock:** `ae_roi.part.1` / `awb_roi.part.2` (`driver/t20/tx_isp_t20_firmware.c`) took the left
+  edge with a signed shift (`roi >> 24` on an `int32_t`), so every ROI whose left edge is >= 0x80 was rejected with
+  status 5. Stock: `srl s4,a1,0x18` (tx-isp-t20.ko 0x187c4 / 0x18a54). Oracle: new `fuzz_roi` in
+  `tests/t20_fw/vdiff/fuzz.py` (full u32 ROI words, flips, zone grids): 600 + 600 calls, 0 deviations; the old form
+  deviates (see the issue). Guard `tests/check_t20_roi_srl_1948.sh --mutate`.
+- **#1949 one channel stream-off at a time (beyond vendor):** `isp_core_frame_channel_streamoff` runs under the new
+  `core->stop_lock`; two stoppers (frame channel STREAMOFF, core stream-off) could both pass the state test and
+  take `core->chan_state` down twice. `tests/check_t20_streamoff_once_1949.sh --mutate` (2 mutants die).
+- **#1950 video-in input ioctls (beyond vendor):** G_INPUT without a selected sensor returns an error instead of a
+  NULL dereference; ENUMINPUT / S_INPUT use a found flag. `tests/check_t20_video_in_input_1950.sh --mutate`
+  (3 mutants die). The swapped error labels of a failed S_INPUT are not changed.
+- **#1951 firmware thread stopped at release (beyond vendor):** `release_tx_isp_core_device` stops the thread when
+  the core is not in STOP (failed core stream-off before the last close); `apical_sensor_early_init` always takes the
+  probing core, also on 3.10. `tests/check_t20_release_thread_1951.sh --mutate` (3 mutants die). Not changed: the
+  clocks of that case, the 16-byte event semaphore per unload.
+- **#1952 fps word check (beyond vendor):** SetSensorFPS returns -EINVAL for a zero numerator or denominator half
+  before the sensor divides by it. `tests/check_t20_fps_zero_word_1952.sh --mutate` (3 mutants die).
+- **#1954 compact AWB CT lookup clamped like stock `AWB_mesh.isra.1`:** `t20_awb_ct_update` clamps the point to the
+  RG / BG axis ends (stock `sltu` at 0x2ba04, 0x2ba4c, 0x2ba8c, 0x2bad0); the u32 fractions wrapped outside the axes
+  (CT 0 or 0xffff). Inside the axes nothing changes (40000 points against the old formula).
+  `tests/check_t20_awb_ct_clamp_1954.sh --mutate` (4 mutants die).
+- **#1955 documentation:** `docs/BEYOND_VENDOR.md` rows for the compact AWB default, the tuning ioctl differences and
+  the capture path differences of T10 / T20 (no code change), and for the four beyond-vendor fixes above.
+
 ## 2026-12-23: common tx_isp_ae_speed_tune_split: parameter `csp` named `stack_args` (openimp #539)
 - Last function of `driver/common` that the de-lift inventory counted as machine-lifted. It is our own wrapper around
   the lifted `tisp_ae_tune`; only the register-style parameter name made it count. Name and comment only, object code
