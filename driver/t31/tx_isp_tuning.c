@@ -2494,6 +2494,9 @@ static int tiziano_load_parameters(const char *param_name)
 	const char *std_bin_path;
 	int ret;
 
+	/* tisp_init has just zeroed the day / night banks: until this load succeeds they hold no tuning
+	 * (a failed re-load must not leave the flag of an earlier load, openimp #2014) */
+	tuning_bin_loaded = false;
 	default_path = tx_isp_get_default_bin_path();
 	if (param_name && param_name[0] == '/')
 		std_bin_path = param_name;

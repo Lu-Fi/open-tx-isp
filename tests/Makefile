@@ -2617,6 +2617,13 @@ t31_regpack_1224_check:
 CHECK_TARGETS += t31_regpack_1224_check
 .PHONY: t31_regpack_1224_check
 
+# openimp #2014: T31 tuning_bin_loaded is cleared before every bin load (a failed re-load leaves no stale flag)
+t31_bin_flag_2014_check:
+	sh ./check_t31_bin_flag_2014.sh
+	sh ./check_t31_bin_flag_2014.sh --mutate
+CHECK_TARGETS += t31_bin_flag_2014_check
+.PHONY: t31_bin_flag_2014_check
+
 # openimp #2030: T31 gib_ir_mode / gib_ir_value start with the stock .data words; DEIR IR update writes like the stock
 t31_gib_ir_2030_check:
 	sh ./check_t31_gib_ir_2030.sh
