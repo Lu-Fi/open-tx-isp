@@ -149,9 +149,13 @@ static const struct dma_buf_ops frame_channel_dmabuf_ops = {
  * SDK subtracted every freed size from the cursor, which is only right for
  * LIFO frees: freeing channel 0 while channel 1 lived moved the cursor into
  * channel 1, and the next allocation overlapped it.  Now the cursor only
- * moves back for the top-most buffer and drops to 0 when the pool is empty;
- * a hole below a live buffer is reused once the buffers above it are gone.
- * One pool per module (frame_buffer_manager_create runs once per core).
+ * moves back by the top-most buffer and drops to 0 when the pool is empty.
+ * Holes below a live buffer are NOT reused, not even after the buffers above
+ * them are gone (only the size of the freed top buffer is given back), so a
+ * REQBUFS can fail with -ENOMEM while the pool has room in holes; they come
+ * back when the pool is empty (#1960 A-11; pool off by default, OpenIMP does
+ * not use MMAP).  One pool per module (frame_buffer_manager_create runs once
+ * per core).
  */
 static unsigned int t20_mmap_live;
 
@@ -343,6 +347,9 @@ static int frame_channel_dmabuf_mmap(struct dma_buf *dma_buffer,
 static void frame_channel_dmabuf_release(struct dma_buf *dma_buffer)
 {
 	frame_channel_vb2_put(dma_buffer->priv);
+#ifndef TX_ISP_T20_K7
+	module_put(THIS_MODULE);	/* #1960 A-12: taken in get_dmabuf */
+#endif
 }
 
 #ifdef TX_ISP_T20_K7
@@ -379,6 +386,9 @@ static struct dma_buf *frame_channel_vb2_get_dmabuf(void *buf_priv)
 
 	/* The exported fd may outlive the V4L2 queue allocation. */
 	atomic_inc(&buf->refcount);
+	/* #1960 A-12: 3.10 dma-bufs have no owner; an fd kept past rmmod
+	 * would call the release above in unloaded text */
+	__module_get(THIS_MODULE);
 	return dma_buffer;
 }
 #endif
