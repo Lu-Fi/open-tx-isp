@@ -4,5 +4,13 @@
 # soc<TAB>function<TAB>guard make target
 t40	tisp_lce_curve_init_default	t40_small_1222_check
 t40	ispcore_interrupt_service_routine	t40_core_isr_1724_check
+t40	tisp_gsm_main_init	t40_fix1224_check
+t40	tisp_gsm_main_long_process_api	t40_fix1224_check
+t40	tisp_gsm_sec_long_process_api	t40_fix1224_check
+t40	tisp_wdr_get_lum_s	t40_fix1224_check
+t40	Tzn_Msca_Shd_mask	t40_fix1224_check
+t40	Tzn_Msca_Shd_line_chx	t40_fix1224_check
+t40	tisp_data_info_get	t40_data_info_1771_check
+t40	tisp_af_set_attr	t40_af_hw_host
 t23	tiziano_awb_set_lum_th_freq	t23_awb_lum_1524_check
 t23	isp_tlib_api_s_awb_zone_weight	t23_awb_zone_1637_check

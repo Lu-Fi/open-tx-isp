@@ -100,6 +100,29 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   binary oracle with the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` (both callees with their arguments
   and order, the gain latch `.data+0x34930`, the result). Tests only, no driver change.
 
+## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
+
+- `__vb2_queue_free` (#1914): every released buffer struct is freed with `private_kfree` before its slot is cleared
+  (stock 0xddb4..0xddc4; the structs leaked on each REQBUFS(0) / channel release) and `num_buffers` drops by the
+  release count (stock 0xdd34; was 4 x the count, leaving e.g. 0xfffffff4 after a full release of 4).
+  `frame_channel_reqbufs` passes the buffer count in the second argument like stock 0xe8a8 (was a one-argument call).
+- `csi_video_s_stream` (#1915): the bus type is read through the sensor attribute pointer at sd + 0x148 + ch * 0x60
+  (stock 0x92a8 / 0x92ac). Ours tested the word at sd + 0x15c + ch * 0x60 itself, so for a MIPI sensor stream-on did
+  not call `csi_phy_start` and stream-off did not set the channel state 3 unless that unrelated word was 1.
+  Stream-on behaviour changes: device proof owed (Eufy T40).
+- `Tzn_Msca_Shd_Sta` (#1916) returns the busy bit (`status & 0x100`, stock 0x6bffc; was always 0). The busy returns of
+  `Tzn_Msca_Shd_mask` / `Tzn_Msca_Shd_osd` / `Tzn_Msca_Shd_line_chx` are live again: no table write while the shadow
+  DMA is busy, like stock. Mask and line release the state lock there (stock keeps it; beyond vendor like #1782, see
+  docs/BEYOND_VENDOR.md).
+- Log lines and lock names (#1917): `tx_isp_csi_probe` prints the stock lines 761 / 771 / 779 with the stock
+  arguments, `csi_video_s_stream` line 464; mutex names `&csd->mlock`, `&tuning->mlock`.
+- #1905 (re-validation rows): `tisp_gsm_main_init`, `tisp_gsm_{main,sec}_long_process_api` and `tisp_wdr_get_lum_s`
+  are stock-equal with valid inputs; the automatic verdicts came from a callback compared as a number, the o32
+  padding register of the 64-bit helpers and from random numbers used as pointers. `tisp_data_info_get` (#1771) and `tisp_af_set_attr`
+  (#1212 readable AF context, guard `t40_af_hw_host`) are documented rewrites with their own guards. All get `tests/hand_oracle_allow.tsv` rows. No code change for these.
+- Proof: `make -C tests t40_fix1224_check` (tools/ko_emu/oracle_t40_fix1224.py: stock Eufy ko vs ours, every stock
+  instruction run, instruction mutants). Host proof only, not device-tested.
+
 ## 2026-12-23: T40: dead lifts ispvic_frame_channel_qbuf and video_input_cmd_set removed; rescue chain of the 2026-12-22 T40 translations (openimp #1883, #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: the machine-lifted `ispvic_frame_channel_qbuf` (stock b311092b 0xd80) and
