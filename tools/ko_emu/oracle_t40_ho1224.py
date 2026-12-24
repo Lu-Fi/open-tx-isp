@@ -314,6 +314,41 @@ def n_afw(s, log):
     return log
 
 
+def g_afw01(r): c = g_afw(r); c["v"] = r.choice([0, 1]); return c
+def b_afw01(s, c):
+    """sensor 0 or 1 (#1929): that sensor's three tuning banks loaded and its AF context initialised, the other sensor's
+    bank words zero; stock pstMainAfOri / stMainAfOuter or pstSecAfOri / stSecAfOuter, ours t40_af_hw0 or t40_af_hw1"""
+    e = s.e; v = c["v"]; bk = [s.new(c["banks"][0x18c00 * i:0x18c00 * (i + 1)]) for i in range(3)]; w = s.new(c["w"]); A = e.symaddr; s.bank0 = bk[0]
+    for i, n in enumerate(("tparamsN", "tparams_day_storage", "tparams_night_storage") if s.ours else ("tparamsN", "tparams_day", "tparams_night")):
+        e.write(A[n], bytes(8)); e.write(A[n] + 4 * v, u32(bk[i]))
+    if s.ours:
+        for h in [x for x in ("t40_af_hw0", "t40_af_hw1") if x in A]: e.write(A[h] + 0x54c, b"\x50\0" + (b"\1" if h[-1] == str(v) else b"\0") + b"\0")
+    else:
+        ori, out = ("pstSecAfOri", "stSecAfOuter") if v else ("pstMainAfOri", "stMainAfOuter")
+        e.write(A[ori] + 28, u32(e.alloc(16, bytes(16)), e.alloc(16, bytes(16)))); e.write(A[out], u32(c["outer"]))
+    return (v, w)
+def n_afw01(s, log):
+    """n_afw for sensor V: stock tisp_af_params_refresh(context V, outer V, bank + 0x18674) + tisp_af_set_hardware_param(
+    context V, V); ours t40_af_weight_refresh(t40_af_hwV, t40_af_inter_ori[V], bank, V, writer)"""
+    A = s.e.symaddr; v = s.c["v"]
+    if s.ours:
+        if [t[:5] for t in log] == [("t40_af_weight_refresh", A.get("t40_af_hw%d" % v), A["t40_af_inter_ori"] + 5420 * v, s.bank0, v)]: return [("af_refresh", s.bank0)]
+    else:
+        ori = A["pstSecAfOri" if v else "pstMainAfOri"]; out = s.c["outer"]
+        if log == [("tisp_af_params_refresh", ori, out, s.bank0 + 0x18674), ("tisp_af_set_hardware_param", ori, v)]: return [("af_refresh", s.bank0)]
+    return log
+def g_afw2(r): return {"bank": r.randbytes(0x18c00), "w": r.randbytes(232), "v": r.choice([2, 3, 0x3fff, r.randrange(2, 1 << 32)])}
+def b_afw2(s, c):
+    """vinum > 1 (beyond vendor, #1929): a loaded bank planted at tparamsN[vinum] where the table has room, both AF
+    contexts ready, so a missing refusal would store and refresh"""
+    e = s.e; A = e.symaddr; bk = s.new(c["bank"]); w = s.new(c["w"])
+    if c["v"] < 0x4000: e.write(A["tparamsN"] + 4 * c["v"], u32(bk))
+    for h in ("t40_af_hw0", "t40_af_hw1"): e.write(A[h] + 0x54c, b"\x50\0\1\0")
+    return (c["v"], w)
+def m_afw2(c, pre):
+    """refused: no store, no call (stock indexes its 2-entry bank tables with any vinum)"""
+    return (None, (), [b for a, b in pre])
+
 # ---- our own functions (no stock counterpart): compared with a model of what they have to do
 def g_oirq(r):
     return {"sd": r.randbytes(0x200), "idx": r.choice([0, 1, 2, 3, 3, 4, 7, r.randrange(1 << 32)]), "cb": r.choice([FP, FP, FP, 0, 0x1234]),
@@ -366,6 +401,12 @@ FNS = {
     # are not run: declared, the guard pins the exact count
     "afw": dict(names=("tisp_af_set_weight",), gen=g_afw, build=b_afw, norm=n_afw, void=1, div=4, partial="sensor 0 only, openimp #1929",
                 traps_v=("tisp_af_params_refresh", "tisp_af_set_hardware_param"), traps_o=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
+    # sensors 0 and 1 (#1929): needs the sensor-1 path of the fix (claude/rb1224-fix-1929-t40); then all 102 stock insns run
+    # mutants are judged over the cases of afw2 (vinum > 1 refusal) as well: the vinum < 2 test decides only there
+    "afw01": dict(names=("tisp_af_set_weight",), gen=g_afw01, build=b_afw01, norm=n_afw01, void=1, div=4, issue="1929", modes=("afw2",),
+                  traps_v=("tisp_af_params_refresh", "tisp_af_set_hardware_param"), traps_o=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
+    "afw2": dict(names=("tisp_af_set_weight",), gen=g_afw2, build=b_afw2, model=m_afw2, void=1, div=4, nomut=1, issue="1929",
+                 traps=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
     "oirq": dict(names=("regtrace_core_irq_oem_enable",), gen=g_oirq, build=b_oirq, model=m_oirq, traps=("regtrace_is_kernel_ptr",),
                  globals=(("regtrace_core_irq_oem_enable_count", 4), ("regtrace_core_irq_oem_skip_count", 4))),
     "afwr": dict(names=("t40_af_hw_wr",), gen=g_afwr, build=b_afwr, model=m_afwr, void=1, globals=(("t40_af_hw_writes", 4),), traps=("system_reg_write",)),
@@ -475,13 +516,15 @@ def main():
             print("oracle_t40_ho1224 %s: %d cases, %d mismatches, %d vendor stops; vendor insns run %d/%d%s" % (key + "/" + vn, n, bad, stops, len(seen), size // 4,
                   (("; never run %d in +%x..+%x" % (len(miss), miss[0] - VA, miss[-1] - VA)) if miss else "") + ((" (declared: %s)" % f["partial"]) if miss and f.get("partial") else "")))
         rc |= 1 if bad or stops * 4 > n else 0
-        if a.mutants and not bad:
+        if a.mutants and not bad and not f.get("nomut"):
             sub = cases[:min(len(cases), 150 // f.get("div", 1))]
             runs = [(f, c, rv) for c, rv in sub]
             for m in f.get("modes", ()):             # the same function under its other switch settings
                 g = FNS[m]; rg = random.Random(a.seed)
                 for k in range(len(sub)):
-                    c = g["gen"](rg); c["seed"] = a.seed * 100000 + k; runs.append((g, c, V.run(g, c)))
+                    c = g["gen"](rg); c["seed"] = a.seed * 100000 + k
+                    if g.get("model"): O.run(g, c); ret, log, mem = g["model"](c, O.pre); runs.append((g, c, (None, ret, tuple(log), tuple(mem))))
+                    else: runs.append((g, c, V.run(g, c)))
             if not all(same(V, O, rv, O.run(g, c)) for g, c, rv in runs): sys.exit("oracle_t40_ho1224 %s: the unmodified function differs in a mutant case" % key)
             def differs():
                 return any(not same(V, O, rv, O.run(g, c)) for g, c, rv in runs)
