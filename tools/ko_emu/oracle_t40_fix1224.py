@@ -52,7 +52,18 @@ H.NARGS.update({"__frame_channel_vb2_streamoff": 2, "__vb2_queue_free": 2, "syst
 
 
 def g_line(r):
-    return {"st": r.randbytes(0x1000), "vin": r.choice([0, 0, 1, r.randrange(16)]), "chn": r.choice([0, 0, 1, 2]), "zero": r.random() < 0.15}
+    """channel state: 16 draw units of 24 bytes from +100 (type, +4 enable, +6 x0, +8 y0, +10 x1, +12 y1, +16 colour ...);
+    mostly real unit types and near coordinates, so every stock branch of the line quantiser runs"""
+    st = bytearray(r.randbytes(0x1000)); chn = r.choice([0, 0, 1, 2])
+    if r.random() < 0.85:
+        for i in range(16):
+            u = chn * 0x268 + 100 + 24 * i
+            st[u] = r.choice([0, 0, 0, 0, 1, 2, 3, r.randrange(256)]); st[u + 4] = r.choice([0, 1, 1, r.randrange(256)])
+            x0 = r.choice([0, 5, 100, r.randrange(4096), r.randrange(65536)]); y0 = r.choice([0, 7, 100, r.randrange(4096), r.randrange(65536)])
+            x1 = r.choice([x0, x0 + r.randrange(1, 300), x0 - r.randrange(1, 300), r.randrange(65536)]) & 0xffff
+            y1 = r.choice([y0, y0 + r.randrange(1, 300), y0 - r.randrange(1, 300), r.randrange(65536)]) & 0xffff
+            struct.pack_into("<4H", st, u + 6, x0, y0, x1, y1)
+    return {"st": bytes(st), "vin": r.choice([0, 0, 1, r.randrange(16)]), "chn": chn, "zero": r.random() < 0.1}
 def b_line(s, c): return (c["vin"], s.new(bytes(0x1000) if c["zero"] else c["st"]), c["chn"])
 
 
