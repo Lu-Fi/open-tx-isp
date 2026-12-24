@@ -13798,7 +13798,12 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 		return 0;
 	case 0x40045626:
 	case 0xc0045627:
-		if (private_copy_from_user(&val, (void __user *)arg, 4))
+		/* Stock copies the word in for 0xc0045627 only (0xa064); for
+		 * 0x40045626 (0x9fc0) the sensor gets the stack slot as it is.
+		 * Ours hands it 0. */
+		val = 0;
+		if (cmd == 0xc0045627 &&
+		    private_copy_from_user(&val, (void __user *)arg, 4))
 			return -EFAULT;
 		ret = tx_isp_dispatch_sensor_ioctl(base,
 			cmd == 0x40045626 ? 0x2000003 : 0x2000004,
@@ -13880,8 +13885,11 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 		h16 = ((height + 15) >> 4) + 1;
 		size3 = w16 * h16;
 		total = size1 + size2 + size3 * 0x28;
+		/* Stock checks the size plane by plane and returns -EFAULT
+		 * (0xa708..0xa8a0, after writing the planes before it); ours
+		 * checks the whole size first and writes nothing. */
 		if ((uint32_t)buf[1] < total)
-			return -EINVAL;
+			return -EFAULT;
 		/*
 		 * Review2 M2: the MDNS engine writes its reference frames here
 		 * every frame; the buffer must lie in rmem like a QBUF buffer.
