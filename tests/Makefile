@@ -4990,3 +4990,9 @@ ORACLES += t40_handoracle_1223_oracle
 .PHONY: t40_handoracle_1223_oracle
 t40_handoracle_1223_oracle:
 	sh ./t40_handoracle_1223_oracle.sh
+
+# T32 reference oracles: a strict exit for a missing input prints a SKIP line (openimp #1937; sweeps tell skip from fail by it)
+.PHONY: t32_skip_marker_1937_check
+CHECK_TARGETS += t32_skip_marker_1937_check
+t32_skip_marker_1937_check:
+	sh ./check_t32_skip_marker_1937.sh .
