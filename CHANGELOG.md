@@ -29,6 +29,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (`tests/t32_oracle/t32o_cscapi.h`). All mutations die (22 / 20 / 33 / 30); a stale CLM mutation (old `sec[0x22]` text
   that only hit the per-frame path) follows the driver text again. Tests only, no driver change.
 
+## 2026-12-24: T32 AE list allocation makes the vendor's three entry calls again; five red T32 reference oracles (openimp #1910)
+- `t32_aev_list_alloc_calc` (`tisp_ae_ev_list_alloc_calc`, tx-isp-t32.ko 0x2c9a4): the vendor multiplies the two minimum
+  gains (0x2caa8 `fix_point_mult2_32`) and divides both gain ranges (0x2cac4 / 0x2cad8 `fix_point_div_32`: st[636] / st[620],
+  st[628] / st[612]) on entry, before the selector dispatch at 0x2cb08. The readable rewrite (160e74bf2) made the calls
+  only on the paths that read the results. The values are the same and the driver's own division does not print, so the
+  outputs did not change; with the vendor's `fix_point_div_32` (reference oracles) a zero minimum gain prints once per
+  call, which `t32_aev3_oracle` (case 578) and `t32_aeu_oracle` (case 3728) compare. The three values are now worked out
+  once on entry and kept in the allocation state (same calls, same order as the vendor). Host proof only:
+  `t32_aev3_oracle` 40000 cases 46/46 mutants (3 new: a division made on its own path only, the wrong range; the
+  generator now also gives no first minimum gain), `t32_aeu_oracle` 30000 cases 68/68, `t32_binoracle_aevlist` 4200
+  cases 10/10 on the vendor module.
+- tests: `t32_awbu_oracle` / `t32_awbe_oracle` had four mutations that still named `fp` after the rename to `fp_bits`
+  (21d0a51f3): they applied and no longer compiled. `t32_gibx_oracle`'s `mode == 1` mutation hit only
+  `t32_gib_dn_params_refresh` (not in that oracle) after the register writer became field tables (a240d2572): replaced by
+  two mutations of the writer's mode tests (32/32, 31/31, 24/24 detected).
+- New `t32_mutbuild_1910_check` (make check) and `t32_mutbuild_check` (all confs): a mutation that applies but does not
+  compile fails without the reference C; `t32_mutstale_check` only saw mutations that no longer apply.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

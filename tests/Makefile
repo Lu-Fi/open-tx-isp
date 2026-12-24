@@ -4412,3 +4412,12 @@ oracle_t41_datascope_1861_check:
 CHECK_TARGETS += proof_audit_soc_1885_check
 proof_audit_soc_1885_check:
 	sh ./check_proof_audit_soc_1885.sh --mutate
+
+# T32 oracle mutations that apply but no longer build (openimp #1910): the cheap part with its negative case runs in
+# make check; t32_mutbuild_check compiles every mutation of every conf (about 10 000 compiles, no reference C needed)
+.PHONY: t32_mutbuild_1910_check t32_mutbuild_check
+CHECK_TARGETS += t32_mutbuild_1910_check
+t32_mutbuild_1910_check:
+	sh ./check_t32_mutbuild_1910.sh . ../driver/t32
+t32_mutbuild_check:
+	sh ./check_t32_mutbuild.sh -j $${T32O_JOBS:-4} . ../driver/t32
