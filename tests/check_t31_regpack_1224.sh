@@ -7,6 +7,8 @@
 #  #2025 tisp_dmsc_d_ud_ns_par_cfg 0x2523c: 0x49a0 = d_ud_ns_opt[0] << 16 | d_ns_thres, 0x49a4 = opt[1] << 16 | ud_ns_thres
 #        tisp_dmsc_deir_par_cfg 0x24fcc: 0x4944 = deir_oe_en[0] << 8 | deir_oe_en[1]
 #        tisp_dmsc_sp_alias_par_cfg 0x24d5c: 0x4874 = sp_alias_thres << 16 | sp_alias_par[0]
+#  #2027 tisp_mdns_top_func_cfg 0x32bd4: 0x7814 bits [3:0] = mdns_y_con_thres_intp (not mdns_ass_enable_array, which no
+#        stock register writer names: with T31_OEM_KO the relocation list of the function is read, t31_ko_relocs.py)
 # --mutate: the old forms must fail.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t31}
@@ -30,6 +32,7 @@ s/system_reg_write(0x5020, (data_aa478 << 16) | data_aa47c);/system_reg_write(0x
 /0x49a4,/,/dmsc_sp_ud_ns_thres_val/s/dmsc_param_word(0xa1, 1) << 16/dmsc_param_word(0xa1, 0) << 16/
 s/(dmsc_param_word(0x9b, 0) << 8) |/(dmsc_param_word(0x9b, 1) << 8) |/
 /0x4874,/,/);/s/dmsc_param_word(0x8f, 0));/dmsc_param_word(0x8f, 1));/
+s/top1 = tx_isp_t31_mdns_top1(mdns_y_con_thres_intp,/top1 = tx_isp_t31_mdns_top1(mdns_ass_enable_array,/
 M
 	echo "$n: $k mutants caught"; exit 0
 fi
@@ -81,4 +84,17 @@ int main(void)
 T
 $CC -Wall -Wno-unused-function -Wno-unused-variable -o "$w/t" "$w/t.c" 2> "$w/cc.log" || { echo "$n: host build failed"; head -5 "$w/cc.log"; exit 1; }
 "$w/t" || { echo "$n: FAIL"; exit 1; }
-echo "$n: OK"
+# #2027: the call site (the packer tx_isp_t31_mdns_top1 itself is covered by tx_isp_t31_mdns_test)
+f=$(awk '$0 == "static int tisp_mdns_top_func_cfg(int enable)" {on=1} on{print} on&&/^}/{exit}' "$t")
+echo "$f" | grep -q 'top1 = tx_isp_t31_mdns_top1(mdns_y_con_thres_intp,$' && ! echo "$f" | grep -q 'mdns_ass_enable_array' ||
+	{ echo "$n: FAIL #2027: 0x7814 bits [3:0] must come from mdns_y_con_thres_intp"; exit 1; }
+grep -q '^	return y_con_thres |$' "$d/tx_isp_t31_mdns.c" || { echo "$n: FAIL #2027: tx_isp_t31_mdns_top1 does not put its first operand at bit 0"; exit 1; }
+ko=
+if [ -n "$T31_OEM_KO" ] && [ -s "$T31_OEM_KO" ]; then
+	r=$(python3 "$here/t31_ko_relocs.py" "$T31_OEM_KO" tisp_mdns_top_func_cfg | tr '\n' ' ')
+	case "$r" in *"mdns_ref_wei_byps_array mdns_y_con_thres_intp mdns_sta_group_num_array"*) ;;
+	*) echo "$n: FAIL #2027: stock tisp_mdns_top_func_cfg does not read mdns_y_con_thres_intp for 0x7814: $r"; exit 1;; esac
+	case "$r" in *mdns_ass_enable_array*) echo "$n: FAIL #2027: stock tisp_mdns_top_func_cfg names mdns_ass_enable_array"; exit 1;; esac
+	ko=" (stock relocations read from the ko)"
+fi
+echo "$n: OK$ko"
