@@ -121,8 +121,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   docs/BEYOND_VENDOR.md).
 - Second opener (#1927): `regtrace_framechan_open` ran the stock open for every opener, which resets format,
   completion and state (4 -> 3) of a live stream. While another file owns the stream or the buffers, or the queue
-  streams, the second opener now gets the node without that reset (beyond vendor, docs/BEYOND_VENDOR.md; host
-  model `t40_fcopen_1927_check`). Together with the owner rule in `__vb2_queue_free` this closes the T40 part of #1927.
+  streams, the second opener now gets the node without that reset, and while another file owns the stream or the
+  buffers it can only read the format and query a buffer (every other request is -EBUSY, its close changes
+  nothing). The open itself is not refused as on the other SoCs: the T40 node allows diagnostic readers next to a
+  streaming client (beyond vendor, docs/BEYOND_VENDOR.md; host model `t40_fcopen_1927_check`). Together with the owner rule in `__vb2_queue_free` this closes the T40 part of #1927.
 - Log lines and lock names (#1917): `tx_isp_csi_probe` prints the stock lines 761 / 771 / 779 with the stock
   arguments, `csi_video_s_stream` line 464; mutex names `&csd->mlock`, `&tuning->mlock`.
 - #1905 (re-validation rows): `tisp_gsm_main_init`, `tisp_gsm_{main,sec}_long_process_api` and `tisp_wdr_get_lum_s`
