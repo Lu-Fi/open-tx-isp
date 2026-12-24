@@ -20,6 +20,7 @@ src() {
 1@gain latch is not reset to 0xffffffff@    regtrace_t23_dmsc_gain_old = 0xffffffffU;
 1@first refresh is not (0x10000, 0x10000, 1)@tisp_dmsc_par_refresh(0x10000U, 0x10000U, 1U);
 1@result is not 0 (#1923)@    return 0;
+1@the last call may become a tail call again (#1923: the compiler knows the callee returns 0)@    __asm__ volatile("");
 0@a callee result is forwarded (#1923)@return tisp_dmsc_par_refresh(
 0@a callee result ends the function (#1923)@return ret;
 LIST
