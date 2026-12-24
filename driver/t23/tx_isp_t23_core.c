@@ -61439,6 +61439,9 @@ static int regtrace_t23_sensor_fps_apply(uint32_t packed, const char *reason)
     }
     if (max_it)
         regtrace_t23_ae_hlil_retime(max_it, reason);
+    /* the lifted stock AE follows like stock tisp_set_fps (#2089) */
+    t23_aelift_fps_sync(regtrace_t23_sensor_held_fps() ?
+                        regtrace_t23_sensor_held_fps() : packed);
 
     printk(KERN_INFO
            "t23: sensor fps=%u/%u held=0x%08x vts=%u max_it=%u ae_max_it=%u reason=%s\n",

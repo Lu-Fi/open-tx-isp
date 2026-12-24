@@ -5172,3 +5172,10 @@ t40_fix1224_check:
 CHECK_TARGETS += t40_fcopen_1927_check
 t40_fcopen_1927_check:
 	sh ./t40_fcopen_1927_host.sh --mutate
+
+# openimp #2089: T23 runtime SetSensorFPS reaches the lifted stock AE like stock tisp_set_fps 0x655f8 (sensor_ctrl,
+# sensor_info, tisp_ae_ctrls it max, deflicker LUT); host model of the real body, 27 source mutants must die
+.PHONY: t23_ae_set_fps_2089_check
+CHECK_TARGETS += t23_ae_set_fps_2089_check
+t23_ae_set_fps_2089_check:
+	sh ./check_t23_ae_set_fps_2089.sh --mutate
