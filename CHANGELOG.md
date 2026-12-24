@@ -21,6 +21,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `0xfffffffe` (no widening to a 64-bit constant). Guard `specgen_mut_suffix_check` (with a `--mutate` run of the old
   rule). More sites change which site mutant k picks, so oracle_auto mutant counts can shift once.
 
+## 2026-12-24: T41 hand oracles for fs_resume_module and tisp_tmo_deinit (openimp #1820)
+- `tests/check_ho1224_t41.sh` + `tools/ko_emu/oracle_ho1224_t41.py` (make target `ho1224_t41_check`): the stock
+  tx-isp-t41.ko function and our object (built without inlining) run in Unicorn on random and edge states.
+  `fs_resume_module`: result, the `__enqueue_in_driver` calls in order, the trace call, no stores.
+  `tisp_tmo_deinit`: result, the `private_kfree` calls in order, the five statistics globals, both `tmo_info`
+  slots, the info block and `tpm_cb`; our own steps (stream stop, map lock, statistics DMA off before the free)
+  are checked on our side. 17 built source mutations are killed. Test only, no driver change.
+- `tests/ho1224_kobj.sh`: builds one driver unit with the kernel compile recipe of the binary oracles.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
