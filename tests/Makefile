@@ -5061,3 +5061,8 @@ t32_skip_marker_1937_check:
 CHECK_TARGETS += t21_split_helpers_539_check
 t21_split_helpers_539_check:
 	sh ./check_t21_split_helpers_539.sh --mutate
+
+.PHONY: check_t21_rev1224
+CHECK_TARGETS += check_t21_rev1224
+check_t21_rev1224:
+	sh ./check_t21_rev1224.sh --mutate
