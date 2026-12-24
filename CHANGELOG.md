@@ -338,6 +338,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T31 MDNS register 0x7814 bits [3:0] carry the interpolated Y contrast threshold (openimp #2027)
+- `tisp_mdns_top_func_cfg` put the static bin word `mdns_ass_enable_array` at bits [3:0]; stock 0x32bd4 ORs the
+  gain-interpolated `mdns_y_con_thres_intp` there (no stock register writer names `mdns_ass_enable_array`). The value
+  was computed and never used. With `isp_memopt = 1` the field stays 0 as before.
+- Proof: `t31_regpack_1224_check` (call site, stock relocation list of the function, mutant) and
+  `tx_isp_t31_mdns_test`. Not device-tested: changes the MDNS contrast threshold on every camera without memopt.
+
 ## 2026-12-24: T31 DMSC registers 0x49a0 / 0x49a4, 0x4944 and 0x4874 take the stock parameter words (openimp #2025)
 - `tisp_dmsc_d_ud_ns_par_cfg`: 0x49a0 = `dmsc_sp_d_ud_ns_opt[0]` << 16 | d threshold, 0x49a4 = word 1 << 16 | ud
   threshold (were exchanged; stock 0x2523c). `tisp_dmsc_deir_par_cfg`: 0x4944 = `dmsc_deir_oe_en[0]` << 8 | word 1
