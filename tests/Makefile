@@ -2026,7 +2026,7 @@ t33_mutation_audit:
 	python3 t33_binoracle/mutation_audit.py --check
 
 t33_binoracle_blocks:
-	@for c in t33_binoracle/*.conf; do b=$$(basename $$c .conf); case $$b in intp|math|rcfg*|msca-api*|top|ldc|irq|fd-*|dnglue|rdnspar|tmo1s|mipi|t33mem|fdmisc|attr*|misc1|aeldc|sw-*|binapp|append|mipiphy|bin|mcside|clkp|deinit|deinitto|linkd|chfd|chfdx|cscmisc|drvver|intp2|ccmsm|blcsw|blcwr|lscv|dpcpar|swsm2|swmid|lscmisc|msca-strm|msca-osd|msca-line|aemisc|aeint|ldcA|ldcB|tmoA|tmoSW|mdnsA|mdnsMem|rdnsEv|awbL|mscaInit|defbin|awbm|getA|getB|ldcI|cscP|cscQ|cscR|ccmP|bcshI|clmP|tmoP|mdnsP|initA|initB|initC|tmoQ|bcshK|mdnsQ|bcshO|bcshH|mdnsR|bcshN|tmoR|gammav|refA|refB|tgA|tgB|irqA|irqB|bcshQ|awbQ|defQ|aeQ|parA|parB|i9A|i9B|i9C|i9D|i9E|i9G|i9H|i9I|i9K|i9L|i9F|i9J|i9M|i9N|r11A|r11B|r11C|r11D|r11E|r11F|r11G|r11H|r12A|r12B|r12D|r12E|r12F|r12G|r12H|r12I|r13A|r13B|r13C|r13D|r13E|r13F|r13G|mscapop|mscachx|mscacur|mscanorm|mscacurc|hvflip|sharp|dsharp|afinit|clmwr|defogcw|ccmct|afattr) ./t33_binoracle/run.sh $$b || exit 1;; esac; done
+	@for c in t33_binoracle/*.conf; do b=$$(basename $$c .conf); case $$b in intp|math|rcfg*|msca-api*|top|ldc|irq|fd-*|dnglue|rdnspar|tmo1s|mipi|t33mem|fdmisc|attr*|misc1|aeldc|sw-*|binapp|append|mipiphy|bin|mcside|clkp|deinit|deinitto|linkd|chfd|chfdx|cscmisc|drvver|intp2|ccmsm|blcsw|blcwr|lscv|dpcpar|swsm2|swmid|lscmisc|msca-strm|msca-osd|msca-line|aemisc|aeint|ldcA|ldcB|tmoA|tmoSW|mdnsA|mdnsMem|rdnsEv|awbL|mscaInit|defbin|awbm|getA|getB|ldcI|cscP|cscQ|cscR|ccmP|bcshI|clmP|tmoP|mdnsP|initA|initB|initC|tmoQ|bcshK|mdnsQ|bcshO|bcshH|mdnsR|bcshN|tmoR|gammav|refA|refB|tgA|tgB|irqA|irqB|bcshQ|awbQ|defQ|aeQ|parA|parB|i9A|i9B|i9C|i9D|i9E|i9G|i9H|i9I|i9K|i9L|i9F|i9J|i9M|i9N|r11A|r11B|r11C|r11D|r11E|r11F|r11G|r11H|r12A|r12B|r12D|r12E|r12F|r12G|r12H|r12I|r13A|r13B|r13C|r13D|r13E|r13F|r13G|mscapop|mscachx|mscacur|mscanorm|mscacurc|hvflip|sharp|dsharp|afinit|clmwr|defogcw|ccmct|afattr) echo $$b;; esac; done | sh ./t33_binoracle/par_blocks.sh
 
 # T32 MSCA done address FIFO read (openimp #529): tisp_msca_addr_fifo_read of the vendor tx-isp-t32.ko vs
 # driver/t32/tx_isp_t32_msca_fifo.h (the t33_binoracle harness on the T32 module; SKIP without T32_OEM_KO / T33_CC)
@@ -5011,3 +5011,9 @@ CHECK_TARGETS += t31_ae0_luma_check
 ORACLES += t31_ae0_luma_check
 t31_ae0_luma_check:
 	sh ./check_t31_ae0_luma.sh --mutate
+
+# openimp #1924: the parallel block runner of t33_binoracle_blocks loses no result (fake runner, no oracle inputs)
+.PHONY: t33_par_blocks_check
+CHECK_TARGETS += t33_par_blocks_check
+t33_par_blocks_check:
+	sh ./check_t33_par_blocks.sh
