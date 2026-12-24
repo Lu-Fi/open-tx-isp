@@ -5193,3 +5193,10 @@ ORACLES += t41_normal_fps_2145_check
 .PHONY: t41_normal_fps_2145_check
 t41_normal_fps_2145_check:
 	sh ./check_t41_normal_fps_2145.sh --mutate
+
+# openimp #2144: T41 VIN core ops ioctl = the VIN-unit twin of stock vic_core_ops_ioctl (0x5480, .data 0x1194)
+CHECK_TARGETS += t41_vin_core_ioctl_2144_check
+ORACLES += t41_vin_core_ioctl_2144_check
+.PHONY: t41_vin_core_ioctl_2144_check
+t41_vin_core_ioctl_2144_check:
+	sh ./check_t41_vin_core_ioctl_2144.sh --mutate
