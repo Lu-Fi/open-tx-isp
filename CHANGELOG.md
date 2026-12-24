@@ -106,6 +106,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock 0xddb4..0xddc4; the structs leaked on each REQBUFS(0) / channel release) and `num_buffers` drops by the
   release count (stock 0xdd34; was 4 x the count, leaving e.g. 0xfffffff4 after a full release of 4).
   `frame_channel_reqbufs` passes the buffer count in the second argument like stock 0xe8a8 (was a one-argument call).
+  `frame_channel_release` frees the queue at its base (stock 0xf6e4 `addiu a0,s0,44`; the lift passed +176, the
+  x4 slip class of #1758) and returns -EINVAL for a missing channel like stock.
   Buffers the live REQBUFS owner table still holds are left to that owner (a second opener must not free the
   buffers of a streaming client; beyond vendor, docs/BEYOND_VENDOR.md) - on the live path nothing leaked before,
   the owner table frees them; the leak was in the stock-shaped REQBUFS lift only.
