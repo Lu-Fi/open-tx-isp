@@ -376,6 +376,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: T32/T33 LCE scalar t41 path outside the MXU bracket (openimp #1322 B10-01)
+- With the MXU2 selftest passed (the default) the scalar t41 LCE path (15 of 70 T32 bins) ran inside
+  kernel_mxu_begin_partial / kernel_mxu_end, i.e. with preemption off, about 4 ms per frame, plus a useless MXU
+  register save / restore. The bracket is now taken in t32_blk_soft_v4 only when the v4 groups run in MXU2 form;
+  t32_lce_par keeps the vendor call order (its ops bracket is a no-op). Beyond vendor (`docs/BEYOND_VENDOR.md`).
+  Host check `make -C tests t32_lcebr_1322_check` (5 mutants killed). Device proof owed: latency with a t41 bin.
+
 ## 2026-12-24: T32/T33 tuning frame-done wait without the tuning lock, timeout in jiffies (openimp #2179)
 - The tuning get 0x8000091 (IMP_ISP_Tuning_WaitFrameDone) slept up to the caller's timeout with t32_tc_lock held,
   so every other tuning control of every client waited too. The vendor path (isp_core_tunning_default_ioctl ->
