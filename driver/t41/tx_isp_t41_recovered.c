@@ -19321,15 +19321,16 @@ int32_t isp_subdev_release_clks(void *subdev)
 void tx_isp_unregister_platforms(uintptr_t list_addr)
 {
 	uint32_t *entry = (uint32_t *)list_addr;
-	uint32_t count;
 	uint32_t *end;
 
 	if (!entry)
 		return;
-	count = *(uint32_t *)((char *)entry - 4);
-	if (count > 16)
-		count = 16;
-	end = entry + count * 2;
+	/*
+	 * All 16 slots like stock 0x135b0 (addiu s2,a0,128), not the count word at list - 4: tx_isp_probe stores it only
+	 * after the register loop, so a register failure in the loop left the earlier devices registered (openimp
+	 * #2146).  The slots are zeroed with the ispdev; empty ones are skipped.
+	 */
+	end = entry + 16 * 2;
 
 	for (; entry != end; entry += 2) {
 		struct platform_device *pdev =
