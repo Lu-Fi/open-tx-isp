@@ -4473,3 +4473,8 @@ oracle_t41_datascope_1861_check:
 CHECK_TARGETS += check_t21_rev1224
 check_t21_rev1224:
 	sh ./check_t21_rev1224.sh --mutate
+
+.PHONY: check_t21_rev1224b
+CHECK_TARGETS += check_t21_rev1224b
+check_t21_rev1224b:
+	sh ./check_t21_rev1224b.sh --mutate
