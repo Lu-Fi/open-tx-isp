@@ -12,6 +12,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   e->len - 4)`, `*size_buf = e->len - 4`). `tests/t31_binoracle/run.sh` now FAILs a mutation whose extracted header
   equals the unmutated one (text matched outside the EXTRACT functions). Test-only, driver unchanged.
 
+## 2026-12-25: tools: T23 oracle state specs for WEAK rows, 2 equivalent mutants listed (openimp #1943)
+- New hand specs `tools/ko_emu/hand_t23/`: `tx_isp_vic_activate_subdev` (subdev -> VIC device, state 1/2/3, NULL /
+  ERR_PTR cases, mutex recorded with its argument), `private_driver_get_interface` (the callee fills the pfaces word
+  with NULL or a pointer), `tisp_hldc_para_validity_judge` (9-bit strength ranges), `isp_frame_done_wakeup` (all four
+  `__wake_up` arguments recorded).
+- Strict class WEAK -> PROVEN: `tx_isp_vic_activate_subdev` (4/4), `private_driver_get_interface` (2/2),
+  `tisp_hldc_para_validity_judge` (2 dead, 2 listed in `tools/ko_emu/mutant_equivalent.tsv`: the factors 9 and 10 give
+  the same result as 10 and 11 for all 512 x 512 accepted inputs, checked exhaustively). `isp_frame_done_wakeup` 1/3 ->
+  2/3 (the store to frame_done_cond is not in our object; the list key would also cover the `__wake_up` count).
+- State specs for `tx_isp_csi_activate_subdev` and `tx_isp_vin_activate_subdev` show vendor deviations (openimp #2198,
+  #2199, #2200), not fixed here. Host-only, no driver change.
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte
