@@ -346,6 +346,11 @@ Host proof only (no camera).
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: tests: T40 tisp_af_set_weight hand oracle for sensors 0 and 1, allow row back (openimp #1929)
+- Needs the driver fix of #1929 (`tisp_af_set_weight` serves sensor 1 like stock). The sensor-0-only entry is replaced:
+  `afw01` (sensor 0 or 1 against stock, all 102 stock instructions run, mutants) and `afw2` (model: `vinum > 1` refused).
+  The row returns to `tests/hand_oracle_allow.tsv`.
+
 ## 2026-12-24: tests: T40 hand oracle mutant wall-clock limit; tisp_af_set_weight row removed (openimp #1820, #1929)
 - `tisp_af_set_weight` leaves `tests/hand_oracle_allow.tsv`: the oracle proves sensor 0 only, and the 4 stock
   instructions of the sensor-1 context selection are reachable from the user ioctl (ctrl.vinum, #1929). The oracle entry

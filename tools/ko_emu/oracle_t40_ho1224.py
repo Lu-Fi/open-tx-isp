@@ -310,26 +310,6 @@ def b_probe(s, c):
 
 
 def g_afw(r): return {"banks": r.randbytes(3 * 0x18c00), "w": r.randbytes(232), "outer": 0x60ff0000 + 16 * r.randrange(256)}
-def b_afw(s, c):
-    """sensor 0, the three tuning banks loaded, our AF context initialised (ready)"""
-    e = s.e; bk = [s.new(c["banks"][0x18c00 * i:0x18c00 * (i + 1)]) for i in range(3)]; w = s.new(c["w"]); A = e.symaddr; s.bank0 = bk[0]
-    for i, n in enumerate(("tparamsN", "tparams_day_storage", "tparams_night_storage") if s.ours else ("tparamsN", "tparams_day", "tparams_night")):
-        e.write(A[n], u32(bk[i]))
-    if s.ours: e.write(A["t40_af_hw0"] + 0x54c, b"\x50\0\1\0")
-    else: e.write(A["pstMainAfOri"] + 28, u32(e.alloc(16, bytes(16)), e.alloc(16, bytes(16)))); e.write(A["stMainAfOuter"], u32(c["outer"]))
-    return (0, w)
-def n_afw(s, log):
-    """the AF refresh after the store as one event: stock tisp_af_params_refresh(context, outer, bank + 0x18674) +
-    tisp_af_set_hardware_param(context, 0); ours t40_af_weight_refresh(context, inter, bank, 0, writer), which is these two
-    (compared with stock by oracle_t40_af_hw_1212.py)"""
-    A = s.e.symaddr
-    if s.ours:
-        if [t[:5] for t in log] == [("t40_af_weight_refresh", A["t40_af_hw0"], A["t40_af_inter_ori"], s.bank0, 0)]: return [("af_refresh", s.bank0)]
-    elif log == [("tisp_af_params_refresh", A["pstMainAfOri"], s.c["outer"], s.bank0 + 0x18674), ("tisp_af_set_hardware_param", A["pstMainAfOri"], 0)]:
-        return [("af_refresh", s.bank0)]
-    return log
-
-
 def g_afw01(r): c = g_afw(r); c["v"] = r.choice([0, 1]); return c
 def b_afw01(s, c):
     """sensor 0 or 1 (#1929): that sensor's three tuning banks loaded and its AF context initialised, the other sensor's
@@ -344,8 +324,9 @@ def b_afw01(s, c):
         e.write(A[ori] + 28, u32(e.alloc(16, bytes(16)), e.alloc(16, bytes(16)))); e.write(A[out], u32(c["outer"]))
     return (v, w)
 def n_afw01(s, log):
-    """n_afw for sensor V: stock tisp_af_params_refresh(context V, outer V, bank + 0x18674) + tisp_af_set_hardware_param(
-    context V, V); ours t40_af_weight_refresh(t40_af_hwV, t40_af_inter_ori[V], bank, V, writer)"""
+    """the AF refresh after the store as one event: stock tisp_af_params_refresh(context V, outer V, bank + 0x18674) +
+    tisp_af_set_hardware_param(context V, V); ours t40_af_weight_refresh(t40_af_hwV, t40_af_inter_ori[V], bank, V, writer),
+    which is these two (compared with stock by oracle_t40_af_hw_1212.py)"""
     A = s.e.symaddr; v = s.c["v"]
     if s.ours:
         if [t[:5] for t in log] == [("t40_af_weight_refresh", A.get("t40_af_hw%d" % v), A["t40_af_inter_ori"] + 5420 * v, s.bank0, v)]: return [("af_refresh", s.bank0)]
@@ -412,16 +393,12 @@ FNS = {
                  ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}, modes=("virqack",)),
     "virqack": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),), expect=x_virq_ack,
                     ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}, modes=("virq",)),
-    # sensor 0 with weights only: ours ignores sensor 1 and a NULL weight pointer (stock stores for sensor 1 and faults on NULL).
-    # No result in stock (v0 = a context pointer by accident).  The stock instructions of the sensor-1 context selection
-    # are not run: declared, the guard pins the exact count
-    "afw": dict(names=("tisp_af_set_weight",), gen=g_afw, build=b_afw, norm=n_afw, void=1, div=4, partial="sensor 0 only, openimp #1929",
-                traps_v=("tisp_af_params_refresh", "tisp_af_set_hardware_param"), traps_o=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
-    # sensors 0 and 1 (#1929): needs the sensor-1 path of the fix (claude/rb1224-fix-1929-t40); then all 102 stock insns run
+    # sensor 0 or 1 (#1929): all 102 stock instructions run.  No result in stock (v0 = a context pointer by accident);
+    # NULL weights are not generated (stock faults)
     # mutants are judged over the cases of afw2 (vinum > 1 refusal) as well: the vinum < 2 test decides only there
-    "afw01": dict(names=("tisp_af_set_weight",), gen=g_afw01, build=b_afw01, norm=n_afw01, void=1, div=4, issue="1929", modes=("afw2",),
+    "afw01": dict(names=("tisp_af_set_weight",), gen=g_afw01, build=b_afw01, norm=n_afw01, void=1, div=4, modes=("afw2",),
                   traps_v=("tisp_af_params_refresh", "tisp_af_set_hardware_param"), traps_o=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
-    "afw2": dict(names=("tisp_af_set_weight",), gen=g_afw2, build=b_afw2, model=m_afw2, void=1, div=4, nomut=1, issue="1929",
+    "afw2": dict(names=("tisp_af_set_weight",), gen=g_afw2, build=b_afw2, model=m_afw2, void=1, div=4, nomut=1,
                  traps=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
     "oirq": dict(names=("regtrace_core_irq_oem_enable",), gen=g_oirq, build=b_oirq, model=m_oirq, traps=("regtrace_is_kernel_ptr",),
                  globals=(("regtrace_core_irq_oem_enable_count", 4), ("regtrace_core_irq_oem_skip_count", 4))),
@@ -513,7 +490,7 @@ def main():
     ap.add_argument("--selftest-hang", action="store_true", help="a 'b .' mutant must be reported hung, then exit")
     a = ap.parse_args(); rc = 3 if a.loose else 0
     if a.selftest_hang:
-        f = FNS["afw"]; O = Side(a.ours, f.get("traps", ()) + f.get("traps_o", ()), True)
+        f = FNS["afw01"]; O = Side(a.ours, f.get("traps", ()) + f.get("traps_o", ()), True)
         ok = selftest_hang(O, next(n for n in f["names"] if n in O.e.symaddr)); sys.exit(0 if selftest_cap(O) and ok else 1)
     global LOOSE; LOOSE = a.loose
     if a.list:
