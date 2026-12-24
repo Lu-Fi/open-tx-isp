@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T40: panic dump / flight recorder off by default, window validated against rmem= (openimp #1942)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `panic_dump_phys` defaults to 0 (was 0xe9f0000 = tail of the Eufy
+  `rmem=170M@0x4000000`, armed in every build: each IRQ and frame-channel ioctl wrote 16 bytes uncached there, on any
+  other rmem layout into memory the driver does not own). A non-zero value is accepted only if the 64 KB window lies
+  inside the `rmem=` region of the running command line, is page aligned and below 512 MB (`t40_fr_region_ok()`,
+  new `driver/t40/tx_isp_t40_fr_region.h`); otherwise a log line and the recorder stays off. All recorder writes
+  (fr ring, fr2 rings, big ring, MSCA snapshots, panic copy) go through the validated base.
+- The printk copy uses the kmsg_dump API (panic + oops) instead of the fixed Eufy System.map addresses of `log_buf` /
+  `log_buf_len`; the bring-up params `panic_dump_logbuf_ptr` / `panic_dump_logbuf_len` are gone. The copy is text now.
+- Beyond vendor (diagnostic, no such code in the stock module): row in `docs/BEYOND_VENDOR.md`. Host test
+  `tests/check_t40_fr_region_1942.sh` (bounds/default, 8 header + 8 source mutants killed). Device proof on the Eufy
+  pending (enable with `panic_dump_phys=0xe9f0000`, `dumplog`).
+
 ## 2026-12-23: T40: dead lifts ispvic_frame_channel_qbuf and video_input_cmd_set removed; rescue chain of the 2026-12-22 T40 translations (openimp #1883, #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: the machine-lifted `ispvic_frame_channel_qbuf` (stock b311092b 0xd80) and
