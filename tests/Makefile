@@ -4606,3 +4606,9 @@ t32_fdwait_2179_check:
 # T32/T33 LCE MXU bracket only around the MXU2 v4 groups (openimp #1322 B10-01, host + mutants)
 t32_lcebr_1322_check:
 	CC="$(CC)" sh ./check_t32_lcebr_1322.sh ../driver
+
+# T32 reference oracles: a strict exit for a missing input prints a SKIP line (openimp #1937; sweeps tell skip from fail by it)
+.PHONY: t32_skip_marker_1937_check
+CHECK_TARGETS += t32_skip_marker_1937_check
+t32_skip_marker_1937_check:
+	sh ./check_t32_skip_marker_1937.sh .

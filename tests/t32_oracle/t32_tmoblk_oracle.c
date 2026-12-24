@@ -682,7 +682,7 @@ int main(void)
 	if (dir)
 		bin_cases(dir);
 	if (!nbins && getenv("T40_ORACLE_STRICT") && atoi(getenv("T40_ORACLE_STRICT"))) {
-		printf("t32_tmoblk_oracle: no IQ bins with a TMO section (set T32_IQ_DIR)\n");
+		printf("t32_tmoblk_oracle: IQ-bin part: SKIP (no IQ bins with a TMO section; set T32_IQ_DIR to a directory of T32 *.bin)\n");
 		return 2;
 	}
 	printf("t32_tmoblk_oracle: %u cases (%u IQ bins, %u refused; d03a0 0 / 1 / 2: %u / %u / %u), %u compares, %u frames (%u bit 9, "
