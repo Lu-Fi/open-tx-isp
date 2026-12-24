@@ -752,6 +752,17 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 SetISPCSCAttr refreshes the CLM like stock (openimp #2153)
+
+- The CSC set refreshed CCM and BCSH but not the CLM CSC parameters (regs 0x12008..), so with `t41_clm=1` (default)
+  the CLM converted with the old matrix until the next day/night refresh. Stock tisp_set_csc_attr (0x6c62c) calls
+  tisp_clm_refresh_by_csc (0x652dc: tisp_csc_api_get(ch, clm_info + 4), tisp_clm_write_csc_para) after the CCM /
+  BCSH refresh; ours has `tisp_clm_refresh_by_csc` now (OEM CLM only, like the other CLM paths) and calls it there.
+  The CCM bypass branches named in the issue are not changed here.
+  Proof: `t41_clm_csc_2153_check` (source guard, 4 source mutants; `oracle_t41_clm_csc_2153.py` 400 cases vs
+  stock 0x652dc + 0x646ac: csc get target, register writes, CLM block; 0 mismatches, 220 vendor instructions, all
+  run; rebuilt source mutants die). Host only; device proof owed (CLM registers after SetISPCSCAttr).
+
 ## 2026-12-24: T41 DPC / DRC ratio bases follow the parameter set (openimp #2157)
 
 - SetModule_Ratio for DPC / DRC scaled from a static snapshot of the live block taken at the first non-neutral
