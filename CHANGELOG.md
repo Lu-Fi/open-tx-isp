@@ -106,7 +106,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   open-tx-isp build (`T41_V4L2_KBUILD_CMD`) and `t41_v4l2_k7_model.py` runs `tx_isp_t41_v4l2_sensor_get` (with the
   inlined `t41_v4l2_sensor_get_locked`) in Unicorn against the behaviour written down from the source: lock first /
   unlock last, early returns, active sensor, lookup miss, missing controls (8 cases). 50 of 53 instruction mutants on
-  the modelled paths die. Not modelled: the attach path after the control check (needs a live V4L2 subdev).
+  the modelled paths die; +170, +2a0 and +534 survive and are not analysed, so the target now FAILS on them (only an
+  explicit equivalence list with reasons may excuse a mutant). The function stays recipe + model, NOT proven. Not modelled: the attach path after the control check (needs a live V4L2 subdev).
   Make target `t41_v4l2_k7_1820_check`; it joins `CHECK_TARGETS` once the oracle environment provides the input.
 
 ## 2026-12-24: tests: T41 block deinits and fs_suspend_module proven by hand specs; fs_pm guard wired (openimp #1820 #1918)
