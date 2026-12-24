@@ -8412,7 +8412,7 @@ ssize_t t21_video_input_cmd_set(struct file *file, const char __user *ubuf, size
 	if (!strncmp(buf, "r sen_reg", 9)) {				/* 0x2054..0x2094 */
 		int (*g)(void *, void *) = core ? ((struct t21_subdev_core_ops_view *)core)->g_register : NULL;
 
-		reg = simple_strtoull(buf + 10, NULL, 0);
+		reg = simple_strtoull(count > 10 ? buf + 10 : buf + count, NULL, 0);	/* #1984 A16 */
 		dbg.reg = reg;
 		if (!g || g(sns, &dbg))					/* 0x20c4..0x2110 */
 			isp_printf(2, "##### err %s.%d\n", fn, 629);
@@ -8422,8 +8422,8 @@ ssize_t t21_video_input_cmd_set(struct file *file, const char __user *ubuf, size
 	} else if (!strncmp(buf, "w sen_reg", 9)) {			/* 0x215c..0x2194 */
 		int (*w)(void *, const void *) = core ? ((struct t21_subdev_core_ops_view *)core)->s_register : NULL;
 
-		reg = simple_strtoull(buf + 10, &end, 0);
-		val = simple_strtoull(end + 1, NULL, 0);
+		reg = simple_strtoull(count > 10 ? buf + 10 : buf + count, &end, 0);	/* #1984 A16 */
+		val = simple_strtoull(*end ? end + 1 : end, NULL, 0);
 		private_seq_printf(m, "isp: sensor reg write 0x%x(0x%x)\n", reg, val);	/* 0x21dc..0x21f0 */
 		dbg.reg = reg;
 		dbg.val = val;
@@ -10096,7 +10096,7 @@ int tx_isp_request_irq(struct platform_device *pdev, void *data)
 
 	if (!pdev || !data) {
 		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] the parameters are invalid!\n"), (uintptr_t)("tx_isp_request_irq"), (uintptr_t)(76));
-		return -ENOTTY;
+		return -EINVAL;	/* stock 0x69d4: -22 (#1984 A6) */
 	}
 
 	irq = private_platform_get_irq(pdev, 0);
@@ -10123,7 +10123,7 @@ int tx_isp_request_irq(struct platform_device *pdev, void *data)
 	} else {
 		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] Failed to request irq(%d).\n"), (uintptr_t)("tx_isp_request_irq"), (uintptr_t)(92), (uintptr_t)(irq));
 		((struct t21_irq_line_view *)data)->irq = 0;
-		ret = -EFAULT;
+		ret = -EINTR;	/* stock 0x6a70: -4 (#1984 A6) */
 	}
 
 	return ret;
@@ -11402,13 +11402,15 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 					     queued);
 			__enqueue_in_driver((uintptr_t)buffer);
 		}
-		ch->streaming |= 1;
 		ret = tx_isp_send_event_to_remote((uintptr_t)ch->remote_pad,
 						  0x3000003, NULL);
 		if (ret && ret != -ENOIOCTLCMD) {
 			__vb2_queue_cancel((struct t21_frame_queue_view *)&ch->type);
 			return ret;
 		}
+		/* stock 0x8a54-0x8a60: set only after the remote accepted the
+		 * stream-on, so a refused one sends no stream-off (#1984 A8) */
+		ch->streaming |= 1;
 		ch->state = 4;
 		pr_debug("tx-isp-t21: frame streamon ch=%p queued=%u buffers=%u remote=%p\n",
 			ch, ch->queued_count, ch->num_buffers, ch->remote_pad);
@@ -11755,7 +11757,7 @@ uint32_t sensor_set_analog_gain(uint32_t param44)
 	struct t21_sensor_bridge_runtime *core =
 		(void *)(uintptr_t)g_ispcore;
 	struct t21_sensor_bridge_state *sensor = core->sensor;
-	u32 value = param44 & 0xffff;
+	u32 value = param44;	/* stock 0x8f90: full word compared / stored (#1984 A17) */
 	u32 combined = sensor->combined_exposure;
 
 	if (ACCESS_ONCE(t21_ae_hold))	/* AE hold: keep the sensor's values */
@@ -12113,7 +12115,7 @@ int32_t tx_isp_video_link_stream(void *param47, int32_t param48)
 		}
 	}
 
-	return result;
+	return 0;	/* stock 0x9478: 0 after the walk, a trailing -515 does not leak (#1984 A7) */
 }
 
 /*
@@ -12344,7 +12346,9 @@ int32_t find_subdev_link_pad(void *param52, int32_t *param53)
         if (!subdev)
             continue;
 
-        /* Inline strcmp(): the OEM compares entity names byte by byte. */
+        /* Inline strcmp(): the OEM compares entity names byte by byte and
+         * ends on the matched NUL (0x97f0-0x9808; #1984 A5: ours ended on
+         * the NEXT name byte, so a prefix of the wanted name matched). */
         have = subdev->name;
         want = desc->name;
         have_ch = (u8)*have;
@@ -12354,11 +12358,9 @@ int32_t find_subdev_link_pad(void *param52, int32_t *param53)
             want++;
             if (want_ch != have_ch)
                 break;
-            have_ch = (u8)*have;
-            if (have_ch == 0) {
-                have_ch = want_ch;
+            if (have_ch == 0)
                 break;
-            }
+            have_ch = (u8)*have;
         }
 
         if (have_ch - want_ch == 0) {
