@@ -20505,15 +20505,16 @@ int32_t isp_subdev_release_clks(void *subdev)
 void tx_isp_unregister_platforms(uintptr_t list_addr)
 {
 	uint32_t *entry = (uint32_t *)list_addr;
-	uint32_t count;
 	uint32_t *end;
 
 	if (!entry)
 		return;
-	count = *(uint32_t *)((char *)entry - 4);
-	if (count > 16)
-		count = 16;
-	end = entry + count * 2;
+	/*
+	 * All 16 slots like stock 0x135b0 (addiu s2,a0,128), not the count word at list - 4: tx_isp_probe stores it only
+	 * after the register loop, so a register failure in the loop left the earlier devices registered (openimp
+	 * #2146).  The slots are zeroed with the ispdev; empty ones are skipped.
+	 */
+	end = entry + 16 * 2;
 
 	for (; entry != end; entry += 2) {
 		struct platform_device *pdev =
@@ -53020,6 +53021,17 @@ int tx_isp_core_remove(struct platform_device *pdev)
 		core->channels = NULL;
 	}
 
+	/*
+	 * Beyond vendor (stock 0x750c4 frees the core with no work cancel, openimp #2146 A-04): the frame works read
+	 * ispcore_sd (NULL -> return) and the core behind it.  Drop the pointer first, then wait for a work queued by
+	 * the last frame IRQ, so none runs on the unmapped ISP or the freed core below.
+	 */
+	if (READ_ONCE(ispcore_sd) == (uint32_t)(uintptr_t)module)
+		WRITE_ONCE(ispcore_sd, 0);
+	smp_mb();
+	cancel_work_sync((struct work_struct *)(void *)main_fs_work);
+	cancel_work_sync(&main_fd_work);
+	cancel_work_sync(&t41_native_awb_work);
 	tx_isp_subdev_deinit(module);
 	private_platform_set_drvdata(pdev, NULL);
 	private_kfree(core);

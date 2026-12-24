@@ -5325,3 +5325,17 @@ ORACLES += t41_frame_queue_2147_check
 .PHONY: t41_frame_queue_2147_check
 t41_frame_queue_2147_check:
 	sh ./check_t41_frame_queue_2147.sh --mutate
+
+# openimp #2146 A-04: T41 core remove cancels the frame works before the deinit
+CHECK_TARGETS += t41_core_remove_2146_check
+ORACLES += t41_core_remove_2146_check
+.PHONY: t41_core_remove_2146_check
+t41_core_remove_2146_check:
+	sh ./check_t41_core_remove_2146.sh --mutate
+
+# openimp #2146: T41 tx_isp_unregister_platforms walks all 16 slots like stock 0x135b0
+CHECK_TARGETS += t41_unreg_platforms_2146_check
+ORACLES += t41_unreg_platforms_2146_check
+.PHONY: t41_unreg_platforms_2146_check
+t41_unreg_platforms_2146_check:
+	sh ./check_t41_unreg_platforms_2146.sh --mutate
