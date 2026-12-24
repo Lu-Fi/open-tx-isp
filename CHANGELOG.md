@@ -815,6 +815,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/t23_fs_probe_fail_2106.py` runs the frame source probe with a node that cannot be registered on channel 0, 1 and 2:
   no node, memory, clock reference or pad is left (16 mutants).
 
+## 2026-12-24: T23 ADR / defog: the lift dispatcher is gone (openimp #1508)
+
+- The lifted T23 ADR / defog code called every callee through `LD_dispatch` (418 call sites in driver/t23/tx_isp_t23_adr_oem.inc, a chain of address compares per call, the per-frame cost pattern of T21 #1482). The readable rewrites of the T23 de-lift chain call directly; the last call site went with them. The now unused `LD_dispatch` (112 lines) and its bridge `t23_adrlift_call` are removed.
+- Proof: the T23 core object is identical before and after (`objdump -dr`, `.data` / `.rodata` / `.bss`, `nm`; GCC had dropped both already). List: driver/t23/audit/removed_dead_1224_ld.tsv.
+
 ## 2026-12-27: T23 /dev/framechanN answers GET_FMT and QUERYBUF, refuses unknown commands (openimp #2090, part)
 - `driver/t23/tx_isp_t23_core.c`, default frame path: GET_FMT returned 0 and wrote nothing, QUERYBUF did not fill the
   record, any unknown command returned 0. GET_FMT gives the format of the last SET_FMT, QUERYBUF the queued address and
