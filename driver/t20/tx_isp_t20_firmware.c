@@ -2954,6 +2954,17 @@ int32_t apical_fw_init(int32_t *fw_words)
 	return APICAL_WRITE_32(0x78, APICAL_READ_32(0x78) & 0xfffffffe);
 }
 
+/* Not OEM (openimp #1951 B-07): apical_fw_init keeps the event semaphore
+ * object for the module's life; free it at module exit (tx_isp_exit, after
+ * the platform driver and its IRQ are gone and no file is open). */
+void tx_isp_t20_fw_free_event_sem(void)
+{
+	uintptr_t *event_sem = (uintptr_t *)t20_member_ptr((struct t20_fw_outer *)__fw, event_sem);
+
+	if (*event_sem)
+		destroy_semaphore((uintptr_t)event_sem);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000164a0 origin=model_output original=apical_fw_process */
 int32_t apical_fw_process(int32_t *fw)
 {
