@@ -321,6 +321,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1986, #1990, #1991)
+
+Host proofs only (no camera); device / QEMU proofs owed where named.
+
+- **#1984 core path lows (A5, A6, A7, A8, A16, A17):** `find_subdev_link_pad` compares the names like the vendor's
+  inline strcmp (0x97f0-0x9808: ends on the matched NUL; ours let a subdev name that is a prefix of the wanted one
+  match); `tx_isp_request_irq` returns -22 / -4 like stock 0x69d4 / 0x6a70 (was -ENOTTY / -EFAULT);
+  `tx_isp_video_link_stream` returns 0 after the walk (stock 0x9478; a trailing -515 leaked out); STREAMON sets the
+  streaming bit only after the remote accepted (stock 0x8a54-0x8a60; a refused stream-on sent an extra stream-off
+  event); the `r/w sen_reg` proc parser no longer reads past the copied bytes; `sensor_set_analog_gain` compares
+  and stores the full 32-bit value (stock 0x8f90; ours masked it to 16 bit). Proof:
+  `tests/check_t21_core1225.sh --mutate` (oracle `tools/ko_emu/oracle_t21_core1225.py` vendor vs ours for pad /
+  link / irq / again, 5 built mutants die; source guard for A8 / A16, 3 source mutants die). Kept: the link-stream
+  rollback runs every subdev started before the failing one (the vendor runs indices i .. 1: the failing one, never
+  slot 0; BEYOND_VENDOR row).
+
 ## 2026-12-24: T21 review fixes 3: one AE implementation on the netlink path, event block size, error prints (openimp #1973, #1987, #1989)
 - The netlink tuning entries `tisp_ae_param_array_get` / `_set` ran second, older copies of the AE code that
   differed from the vendor (`tiziano_ae_set_hardware_param` rewrote the zone registers 0x704..0x724 on every call,
