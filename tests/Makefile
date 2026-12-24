@@ -4483,3 +4483,11 @@ t23_dmsc_init_1820_check:
 CHECK_TARGETS += mutant_strict_1943_check
 mutant_strict_1943_check:
 	python3 ./mutant_strict_1943_check.py --mutate
+
+# openimp #1820: T40 hand oracles for the reval1224 rows without an automatic proof (stock tx-isp-t40.ko against ours
+# in Unicorn with valid object graphs + instruction mutants; needs T40_OEM_KO and T40_RECOVERED_NOINL_O)
+.PHONY: t40_ho1224_check
+CHECK_TARGETS += t40_ho1224_check
+ORACLES += t40_ho1224_check
+t40_ho1224_check:
+	sh ./check_t40_ho1224.sh
