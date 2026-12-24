@@ -30768,9 +30768,11 @@ static int tisp_mdns_top_func_cfg(int enable)
 
     system_reg_write(0x7810, ctrl);
 
-    /* OEM packs ASS at bit 0. In reduced-memory mode it disables ASS, BGM,
-     * and PSN for every sensor because their reference planes are absent. */
-    top1 = tx_isp_t31_mdns_top1(mdns_ass_enable_array,
+    /* Stock 0x32bd4: bits [3:0] carry the gain-interpolated mdns_y_con_thres
+     * (openimp #2027; the static ASS enable word reaches no register).  In
+     * reduced-memory mode the curve, BGM and PSN are off for every sensor
+     * because their reference planes are absent. */
+    top1 = tx_isp_t31_mdns_top1(mdns_y_con_thres_intp,
                                 mdns_bgm_enable_array,
                                 mdns_ref_wei_byps_array,
                                 mdns_sta_group_num_array,
