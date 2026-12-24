@@ -20,7 +20,7 @@ the real arguments a0, a2:a3 and the stack pair are logged and both helpers answ
 tisp_wdr_get_lum_s gets valid buffers (with random numbers as pointers both sides fault, at different first reads).
 Nothing of the vendor module is stored here.
 """
-import os, random, struct, sys
+import os, random, signal, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oracle_t40_ho1224 as H
 from ko_emu import STACK_TOP
@@ -99,6 +99,36 @@ def b_rel(s, c):
     f = s.new(c["file"]); ch = s.new(c["chan"]); s.e.write(ch + 740, u32(c["state"]))
     s.e.write(f + 136, u32(ch if c["bad"] is None else c["bad"])); return (0x1234, f)     # file->private_data
 
+
+MUT_TIMEOUT = int(os.environ.get("MUT_TIMEOUT", "240"))
+def mutants(O, fn, k, rnd, differs, equiv):
+    """H.mutants with a time limit per mutant: a mutant that sends our function into an endless loop (a flipped loop
+    branch) kept its child busy for hours on the test runner.  The child dies by SIGALRM after MUT_TIMEOUT s and
+    counts as killed (stock returned, the mutant did not); it is named in the "hung" list."""
+    from elftools.elf.relocation import RelocationSection
+    e = O.e; sym = [x for x in e.elf.get_section_by_name(".symtab").iter_symbols() if x.name == fn][0]; a0 = e.symaddr[fn]
+    rel = set()
+    for sec in e.elf.iter_sections():
+        if isinstance(sec, RelocationSection) and sec["sh_info"] == sym["st_shndx"]:
+            rel |= {r["r_offset"] - sym["st_value"] for r in sec.iter_relocations()}
+    ms = [(ad, new) for ad, new in H.sites(e, fn) if ad - a0 not in rel and ad - a0 not in equiv]
+    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []
+    for ad, new in ms:
+        pid = os.fork()
+        if pid == 0:
+            try:
+                signal.signal(signal.SIGALRM, signal.SIG_DFL); signal.alarm(MUT_TIMEOUT)
+                e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); r = 1 if differs() else 0
+            except BaseException:
+                r = 2
+            os._exit(r)
+        st = os.waitpid(pid, 0)[1]
+        if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 1: killed += 1
+        elif os.WIFSIGNALED(st) and os.WTERMSIG(st) == signal.SIGALRM: killed += 1; hung.append("+%x" % (ad - a0))
+        else: alive.append("+%x%s" % (ad - a0, "" if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 0 else "(emulator crash)"))
+    if hung: print("oracle_t40_fix1224 %s: %d mutant(s) never returned within %d s (killed): %s" % (fn, len(hung), MUT_TIMEOUT, " ".join(hung)))
+    return killed, len(ms), alive
+H.mutants = mutants
 
 for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)
 H.FNS["mask"]["bv_busy_unlock"] = 1
