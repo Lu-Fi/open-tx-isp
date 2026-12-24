@@ -4564,7 +4564,7 @@ static void tisp_rdns_intp_reg_refresh(uint32_t gain);
 #define GB_TBIN_DGAIN_SHIFT     0x127FC /*  2 × u32 =  8 bytes */
 #define GB_TBIN_DGAIN_RGBIR_L   0x12804 /*  4 × u32 = 16 bytes */
 #define GB_TBIN_DGAIN_RGBIR_S   0x12814 /*  4 × u32 = 16 bytes */
-#define GB_TBIN_BLC_OFFSET_BASE 0x12824 /* 5×9 u32 = 180 bytes (ch4,ch3,ch2,ch1,ch0) */
+#define GB_TBIN_BLC_OFFSET_BASE 0x12824 /* 5 x 9 u32 = 180 bytes: R, Gr, Gb, B, IR */
 #define GB_TBIN_BLC_OFFSET_CH0  0x128B4 /*  9 × u32 = 36 bytes (ch0=R) */
 #define GB_TBIN_BLC_MIN_EN      0x128D8 /*  2 × u32 =  8 bytes */
 #define GB_TBIN_BLC_MIN         0x128E0 /*  9 × u32 = 36 bytes */
@@ -27328,14 +27328,17 @@ static int tisp_gb_params_refresh(void)
         memcpy(tisp_gb_dgain_shift,   p + GB_TBIN_DGAIN_SHIFT,   0x08);
         memcpy(tisp_gb_dgain_rgbir_l, p + GB_TBIN_DGAIN_RGBIR_L, 0x10);
         memcpy(tisp_gb_dgain_rgbir_s, p + GB_TBIN_DGAIN_RGBIR_S, 0x10);
-        /* OEM reads BLC offset channels 4,3,2,1 from tuning blob (REVERSE order).
-         * Channel 0 comes from tisp_gb_blc_ir BSS variable (zero init). */
-        /* OEM loads R→Gr→Gb→B→IR sequentially into array[0..44] */
-        memcpy(&tisp_gb_blc_offset[0],  p + GB_TBIN_BLC_OFFSET_BASE + 0 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch0=R */
-        memcpy(&tisp_gb_blc_offset[9],  p + GB_TBIN_BLC_OFFSET_BASE + 1 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch1=Gr */
-        memcpy(&tisp_gb_blc_offset[18], p + GB_TBIN_BLC_OFFSET_BASE + 2 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch2=Gb */
-        memcpy(&tisp_gb_blc_offset[27], p + GB_TBIN_BLC_OFFSET_BASE + 3 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch3=B */
-        memcpy(&tisp_gb_blc_offset[36], p + GB_TBIN_BLC_OFFSET_BASE + 4 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* ch4=IR */
+        /* Stock 0x22be4-0x22c44 copies the bank lists R, Gr, Gb, B, IR into
+         * tisp_gb_blc_r / _gr / _gb / _b / _ir, which lie in memory as ir, b,
+         * gb, gr, r (.data 0x27660..0x276f0).  tisp_gb_blc_offset[] is that
+         * memory order ([0] = IR ... [36] = R, as the interpolation and the
+         * parameter ids 0x3f8..0x3fc use it), so the bank lists go in from
+         * the top (openimp #2029). */
+        memcpy(&tisp_gb_blc_offset[36], p + GB_TBIN_BLC_OFFSET_BASE + 0 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* R */
+        memcpy(&tisp_gb_blc_offset[27], p + GB_TBIN_BLC_OFFSET_BASE + 1 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* Gr */
+        memcpy(&tisp_gb_blc_offset[18], p + GB_TBIN_BLC_OFFSET_BASE + 2 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* Gb */
+        memcpy(&tisp_gb_blc_offset[9],  p + GB_TBIN_BLC_OFFSET_BASE + 3 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* B */
+        memcpy(&tisp_gb_blc_offset[0],  p + GB_TBIN_BLC_OFFSET_BASE + 4 * GB_BLC_CH_BYTES, GB_BLC_CH_BYTES); /* IR */
         memcpy(tisp_gb_blc_min_en,      p + GB_TBIN_BLC_MIN_EN,       0x08); /* 2 x u32 from tuning bin */
         memcpy(tisp_gb_blc_min,         p + GB_TBIN_BLC_MIN,          0x24);
     } else {
@@ -28228,6 +28231,9 @@ static int tisp_gb_blc_again_interp(uint32_t gain, int channel)
     uint32_t c_lo, b_lo, b_hi, a_hi, a_lo;
     u32 reg_a, reg_b, reg_c, bayer;
 
+    /* tisp_gb_blc_offset[] is the stock memory order IR, B, Gb, Gr, R: the
+     * local names below are positions in the permutation table, blc_r holds
+     * the IR list ... blc_ir the R list (openimp #2029). */
     blc_r   = tisp_simple_intp(hi, lo, &tisp_gb_blc_offset[0]);
     blc_gr  = tisp_simple_intp(hi, lo, &tisp_gb_blc_offset[9]);
     blc_gb  = tisp_simple_intp(hi, lo, &tisp_gb_blc_offset[0x12]);

@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 GB black-level lists of a tuning bank reach the right channel (openimp #2029)
+- `tisp_gb_params_refresh` stored the bank lists R, Gr, Gb, B, IR at `tisp_gb_blc_offset[0, 9, 18, 27, 36]`, but the
+  interpolation / register table and the parameter ids 0x3f8..0x3fc use the stock memory order IR, B, Gb, Gr, R
+  (`tisp_gb_blc_ir` .. `tisp_gb_blc_r`, .data 0x27660..0x276f0). After a bank load R and IR and Gr and B lists were
+  exchanged in every Bayer order. The lists now go to [36, 27, 18, 9, 0].
+- Proof: `t31_gb_blc_2029_check` (bank order and memory order read from the stock ko, 5 mutants). Not device-tested
+  (visible only with unequal channel lists, e.g. WDR bins).
+
 ## 2026-12-24: T31 DEIR IR update runs (RGB-IR sensors) (openimp #2030)
 - `gib_ir_mode` started {0, 0}, so `tisp_gib_deir_ir_update` never interpolated the DEIR tables. Stock .data:
   `gib_ir_mode` = {1, 0}, `gib_ir_value` = {0x2d, 0x2d}; nothing else writes them.
