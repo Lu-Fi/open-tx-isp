@@ -4417,6 +4417,12 @@ CHECK_TARGETS += t30_dis_2058_check
 t30_dis_2058_check:
 	sh ./check_t30_dis_2058.sh --mutate
 
+# openimp #1927: T30 second open of a busy frame channel is -EBUSY, the owner's close frees it (beyond vendor)
+.PHONY: t30_fcopen_1927_check
+CHECK_TARGETS += t30_fcopen_1927_check
+t30_fcopen_1927_check:
+	sh ./t30_fcopen_1927_host.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh

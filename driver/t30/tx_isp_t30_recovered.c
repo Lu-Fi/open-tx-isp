@@ -18452,13 +18452,22 @@ int frame_channel_open(int fd, void *file)
 		return -1;
 	}
 
+	/*
+	 * Beyond vendor (openimp #1927): the OEM (0x27cac) takes every state
+	 * >= 2 and frees the buffers of a live stream on a second open.  An
+	 * open (3) or streaming (4) channel is busy; the claim is under mlock.
+	 */
+	if (ch->state != TX_ISP_T30_MODULE_ACTIVATE) {
+		private_mutex_unlock(&ch->mlock);
+		return -EBUSY;
+	}
+	ch->state = TX_ISP_T30_MODULE_INIT;
 	private_mutex_unlock(&ch->mlock);
 	memset(&ch->fmt, 0, 0x4c);
 	ch->out_frames = 0;
 	ch->lost_frames = 0;
 	private_init_completion(&ch->comp);
 	__vb2_queue_free(&ch->queue, ch->queue.num_buffers);
-	ch->state = 3;
 	return 0;
 }
 
@@ -18562,10 +18571,19 @@ int frame_channel_release(struct inode *unused_inode, struct file *file,
 
 	if (IS_ERR_OR_NULL(chan))
 		return -EINVAL;
-	if (chan->state == TX_ISP_T30_MODULE_RUNNING) {
+	if (chan->state == TX_ISP_T30_MODULE_RUNNING)
 		__frame_channel_vb2_streamoff(chan, chan->queue.type, log_arg);
+	/*
+	 * Beyond vendor (openimp #1927): the OEM (0x28088) frees only from
+	 * state 4 and leaves an open, stopped channel in state 3; the owner's
+	 * close returns it to 2 (open is -EBUSY for state 3 and 4).
+	 */
+	if (chan->state == TX_ISP_T30_MODULE_RUNNING ||
+	    chan->state == TX_ISP_T30_MODULE_INIT) {
 		__vb2_queue_free(&chan->queue, chan->queue.num_buffers);
+		private_mutex_lock(&chan->mlock);
 		chan->state = TX_ISP_T30_MODULE_ACTIVATE;
+		private_mutex_unlock(&chan->mlock);
 	}
 	return 0;
 }
