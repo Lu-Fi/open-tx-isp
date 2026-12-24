@@ -237,10 +237,12 @@ Under `regtrace_framechan_stream_lock` (mutex):
    `vic_core_s_stream(1)` (l. 12318) → `vic_start_repaired` (l. 12170):
    **sensor core init (full I2C register list)**, CSI init again (no-op once
    initialised), VIC config `0x1a4, 0x100, 0x0c, 0x14, 0x04, 0x10c, 0x110,
-   0x114 = 0x118 = 0x11c = 0, 0x1ac, 0x1a8, 0x1b0`, `wmb`, **sensor
+   0x114, 0x118, 0x11c` (mipi_sc words like stock, #2092), `0x1ac, 0x1a8`
+   (not for an invalid frame mode, like stock), `0x1b0`, `wmb`, **sensor
    stream on**, `0x0 = 2, 0x0 = 4, 0x1a0`, `wmb`, poll `0x0 == 0` (100 ×
-   `usleep_range(1000, 2000)`, `-ETIMEDOUT`), **`0x104 = 0, 0x108 = 0,
-   0x10 = 1`**, `0x0 = 1`, VIC IRQ regs `0x1f0/0x1f4 = ~0`, `0x1e8/0x1ec`.
+   `usleep_range(1000, 2000)`, `-ETIMEDOUT`), `0x104`, `0x108` (from the
+   sensor attr like stock, #2092), **`0x10 = 1`** (OTHER_MIPI only; SONY_MIPI
+   keeps the stock 0x20000), `0x0 = 1`, VIC IRQ regs `0x1f0/0x1f4 = ~0`, `0x1e8/0x1ec`.
 5. `tisp_stream_regs(1, -1)` (l. 15184): `source_core_set_stream(1)`
    (no-op now), `0x1010 = 0x04000400, 0x1014 = 0, 0x1008 = 0, 0x1060 = 1`,
    GIB black levels rewritten.
@@ -329,8 +331,7 @@ Day/night: bank switch block refresh (not traced here).
 | CSI | programmed at init; stream = state only | **PHY shut down at every input stop, re-initialised at every start** | at tx-isp off/on only | [P][S] |
 | sensor | stream on/off only (I2C) | **full sensor init at every VIC start** + stream on/off | at tx-isp on only | [P][S] |
 | sensor vs VIC order | sensor on, then whole VIC start | VIC config, sensor on, then VIC 2/4/poll/1 | same as default | [P][S] |
-| VIC `0x104/0x108` | from sensor attr | 0 | 0 | [P][S] |
-| VIC `0x10` | not written (OTHER_MIPI) | `= 1` after idle | same | [P][S] |
+| VIC `0x10` | not written (OTHER_MIPI); 0x20000 (SONY_MIPI) | `= 1` after idle (OTHER_MIPI); SONY keeps 0x20000 (#2092) | same | [P][S] |
 | VIC idle poll | unbounded spin | 100 × 1-2 ms, then fails | same | [P][S] |
 | VIC STREAMOFF | state only, keeps running | state only + sensor off | same | [P][S] |
 | ISP IRQ mask `0xb0` | ~0 at tx-isp on, 0 at tx-isp off | written at every channel start/last stop | same | [P][S] |
