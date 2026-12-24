@@ -1,0 +1,6 @@
+# Removed dead lifted T23 code, 2026-12-24 (openimp #1508). Columns: function, stock tx-isp-t23.ko address (- = not in the stock ko), removed lines.
+# The ADR / defog lift called its callees through LD_dispatch (418 sites on next before the de-lift chain, a compare chain per call).
+# The readable rewrites call directly, so the dispatcher and its fall-through bridge had no caller left; GCC already dropped both
+# (object identical before / after: objdump -dr, .data / .rodata / .bss, nm). Restore: git show <commit>^:driver/t23/tx_isp_t23_adr_oem.inc
+LD_dispatch	-	112 (+ prototype), driver/t23/tx_isp_t23_adr_oem.inc
+t23_adrlift_call	-	11, driver/t23/tx_isp_t23_adr_oem_glue.inc
