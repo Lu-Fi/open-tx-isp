@@ -43,6 +43,20 @@ Host proof only (no camera).
   apply the same 25 % rule; `oracle_t40_rev1224` names its stock-side expectations `stock_model` (the harness
   key `model` now means a model of our own function).
 
+## 2026-12-24: tools: T40 oracle state specs for WEAK rows, 5 equivalent mutants listed (openimp #1943)
+- New hand specs `tools/ko_emu/hand_t40/`: `tx_isp_vin_activate_subdev` (state words 1/2/3, mutex recorded with its
+  argument), `tisp_bcsh_reg2para` / `tisp_ccm_reg2par` (register block as a MAP window with words around the 8192 sign
+  fold; nothing mapped behind it, so a loop that misses its end faults instead of timing out),
+  `tisp_hldc_para_validity_judge` (9-bit strength ranges), `tisp_msca_Shd_ctrl` (mode 0..3, bank, message level, state
+  objects as PTRSYM), `tisp_hldc_main_init` (message level recorded).
+- Strict class WEAK -> PROVEN: `tx_isp_vin_activate_subdev`, `tisp_bcsh_reg2para`, `tisp_ccm_reg2par`,
+  `tisp_hldc_para_validity_judge`, `tisp_msca_Shd_ctrl` (all mutants dead); `tx_isp_ae_s_explist_isra_28`,
+  `tisp_get_awb_info` (size of a local array, never read behind the bytes used) and `tisp_process_init` (three mutants in
+  a branch the compiler removes: the callee returns the constant 0, openimp #2196) through
+  `tools/ko_emu/mutant_equivalent.tsv`.
+- Still WEAK: `tisp_hldc_main_init` 3/4 (`memset(p, 0, 33)`: the oracle heap block is zero-filled, openimp #2192).
+  `tisp_awb_gain_reg` is UNGEN because of an ours-only trace printk (openimp #2197). Host-only, no driver change.
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte
