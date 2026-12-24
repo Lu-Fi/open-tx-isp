@@ -1,0 +1,8 @@
+# MODEL-PROVEN list (user decision 2026-12-24 ~13:00, PROCESS-V2.md): OWN code without a vendor counterpart (t3x_alias
+# NOVENDOR or equal). A row counts as MODEL-PROVEN - a class of its own, never vendor PROVEN - only when the guard make target
+# ran in the same full check, passed, printed no SKIP and killed every mutant ("K/K ... mutations killed", K > 0)
+# (tools/model_proof.py). Conditions: function body cut from the real driver source, model independent of the code, D7
+# second-agent review PASS. No effect on the merge-oracle red rule (tests/hand_oracle_allow.tsv).
+# soc<TAB>function<TAB>guard make target
+t40	regtrace_core_irq_oem_enable	t40_ho1224_check
+t40	t40_af_hw_wr	t40_ho1224_check
