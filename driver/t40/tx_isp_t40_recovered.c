@@ -40433,24 +40433,17 @@ int32_t frame_channel_release(struct inode *inode, struct file *file)
 {
     struct t40_frame_channel *channel = file->private_data;
 
-    if (channel == NULL)
-        return 0;
-
-    if ((uintptr_t)channel >= 0xfffff001)
-        return 0;
+    /* stock 0xf6a0..0xf6ac: no channel / an error pointer is -EINVAL (openimp #1914) */
+    if (channel == NULL || (uintptr_t)channel >= 0xfffff001)
+        return -22;
 
     if (channel->state != 4)
         return 0;
 
-    /*
-     * The OEM stream-off hook takes the channel and the word at the start
-     * of its vb2 queue; the release then hands __vb2_queue_free the queue's
-     * embedded buffer anchor, not the queue base itself.  Keep both anchors
-     * as the OEM has them.
-     */
+    /* stock 0xf6c0..0xf6e4: stream off with the first queue word, then free the queue at its base (+0x2c; the lift passed +0xb0, #1758) */
     __frame_channel_vb2_streamoff((uintptr_t)channel,
                                   *(uint32_t *)channel->vb2_queue);
-    __vb2_queue_free(channel->vb2_queue + 132, channel->buffer_count);
+    __vb2_queue_free(channel->vb2_queue, channel->buffer_count);
 
     channel->state = 2;
 
