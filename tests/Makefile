@@ -5263,3 +5263,10 @@ ORACLES += t41_core_remove_2146_check
 .PHONY: t41_core_remove_2146_check
 t41_core_remove_2146_check:
 	sh ./check_t41_core_remove_2146.sh --mutate
+
+# openimp #2153: T41 SetCCMAttr top-bypass branch table of stock tisp_s_ccm_attr (0x6c71c)
+CHECK_TARGETS += t41_ccm_bypass_2153_check
+ORACLES += t41_ccm_bypass_2153_check
+.PHONY: t41_ccm_bypass_2153_check
+t41_ccm_bypass_2153_check:
+	sh ./check_t41_ccm_bypass_2153.sh --mutate
