@@ -91,6 +91,7 @@ struct t32_fchan {
 	wait_queue_head_t wq;
 	int nbufs;
 	int streaming;
+	int opened;			/* one opener per channel, under op (openimp #1927) */
 	struct t32_fbuf buf[T32_FS_MAX_BUFS];
 	int done[T32_FS_MAX_BUFS];	/* FIFO of done indices */
 	int done_rd, done_n;
@@ -569,6 +570,7 @@ static int t32_fs_release(struct inode *inode, struct file *file)
 	f->nbufs = 0;
 	f->direct = 0;
 	spin_unlock_irqrestore(&f->lock, flags);
+	f->opened = 0;
 	mutex_unlock(&f->op);
 	return 0;
 }
@@ -577,10 +579,23 @@ static int t32_fs_release(struct inode *inode, struct file *file)
  * misc_open() sets file->private_data to the miscdevice before calling
  * .open; 3.10.14 does that only when the fops have an .open (4.4.94
  * always), so without one ioctl and release see a NULL private_data there.
+ *
+ * One opener per channel (beyond vendor, openimp #1927): the close of a
+ * second fd would stop the owner's stream and drop its buffers; the vendor
+ * open (0x22398) even frees the buffer records of the live stream.
  */
 static int t32_fs_open(struct inode *inode, struct file *file)
 {
-	return 0;
+	struct t32_fchan *f = container_of(file->private_data, struct t32_fchan, misc);
+	int ret = 0;
+
+	mutex_lock(&f->op);
+	if (f->opened)
+		ret = -EBUSY;
+	else
+		f->opened = 1;
+	mutex_unlock(&f->op);
+	return ret;
 }
 
 static const struct file_operations t32_fs_fops = {

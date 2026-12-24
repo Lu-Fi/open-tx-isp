@@ -425,6 +425,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   unchanged tree. Each run now uses its own `mktemp -d` dir, removed on exit. Guard `t32_mxu2_par_1836_check`: 6
   concurrent runs must all pass (4-5 of 6 failed before the fix). Host only.
 
+## 2026-12-24: T32 / T33 frame channel has one opener (openimp #1927, beyond vendor)
+- `t32_fs_open` was empty and `t32_fs_release` stops the stream and drops the buffers for any fd: a second opener
+  of `/dev/framechanN` (`cat /dev/framechan0`) stopped the live stream of the first one when it closed. The channel
+  now has one opener (`opened`, under `f->op`): a second open returns -EBUSY, the owner's close frees the channel.
+  The vendor (tx-isp-t32.ko `frame_channel_open` 0x22398) frees the buffer records of the running stream there.
+  Host model `tests/t32_fcopen_1927_host.sh --mutate` (9 mutants); not device-tested yet (proof plan in the issue).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
