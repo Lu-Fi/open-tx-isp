@@ -2240,7 +2240,7 @@ static uint64_t L_tisp_ae_process_impl(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 	uint32_t qp = T21_WORDS(_AePointPos)[0];
 	uint32_t dg_reg[2] = { 0x4000400, 0x4000400 }, unity[2];
 	uint32_t stk[35] = { 0 };	/* o32 frame of Tiziano_ae_fpga / tisp_set_ag_func */
-	uint32_t ev[8] = { 0 };		/* tisp_event_push event: id word 2, value word 4 */
+	uint32_t ev[12] = { 0 };	/* tisp_event_push event: id word 2, arguments words 4..11 */
 	int32_t raw_d, d, k;
 	uint32_t x;
 
@@ -5496,7 +5496,7 @@ static uint64_t L_ae_tune2(uint32_t exp_va, uint32_t ev_list_va, uint32_t unused
 
 	if (T21_WORDS(tiziano_gib_config_line)[3] == 1) {	/* IR mean scales both lists, event 7 */
 		const uint32_t *ap = T21_WORDS(_ae_parameter);
-		uint32_t ev[8] = { 0 };
+		uint32_t ev[12] = { 0 };	/* tisp_event_push reads words 4..11 */
 		uint32_t sum = 0, ir, f;
 
 		for (k = 0; k < 256; k++)
