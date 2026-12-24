@@ -2621,14 +2621,16 @@ static void t33_stats_sample(void)
  * msg[0] = the mode, the entry cleared, then the core event 0x1000007 { max(msg[1], 1), 0x1000009 }:
  * ispcore_core_ops_ioctl passes it to the subdevs, vic_core_ops_ioctl arms a frame count
  * (vic +2384 / +2400 / +2404), and isp_vic_interrupt_service_routine counts VIC frame starts
- * (0x1e0 bit 4) down and then writes 0x4440 (linear) back to both VICs (t33_vic_hold_tick) and
+ * (0x1e0 bit 4) down and then writes 0x4440 back to both VICs (0x4410 when the sensor attribute's data
+ * type +0x94 is 2: module 0x2fc8-0x2ff4, lw a0,148(attr); li v0,2; bne -> 17472, else 17424; openimp #2177)
+ * (t33_vic_hold_tick) and
  * notifies 0x1000009.  That notify (ispcore_core_ops_ioctl 0x1000009: mbus_to_bayer_write for an
  * input whose synced video_in +48 flag is set) rewrites the bayer of the unchanged mbus code: the
  * T33 sensors keep the code and move the bayer phase themselves (cv2005 register 0x3028), so it is
  * not run here.  Without the count the VICs stay on 0x4444 and the ISP gets no frame (device, #669).
  * T32 (openimp #689): the same flow in tx-isp-t32.ko (tx_isp_core_shvflip 0xc4ee8, ispcore_irq_fd_work0
  * entry 5 at core +0x540 / +0x544, vic_core_ops_ioctl 0x1000007, isp_vic_interrupt_service_routine);
- * its release writes 0x4410 instead of 0x4440 when the sensor attribute's data type (+0x94) is 2.  The
+ * its release picks 0x4410 / 0x4440 the same way.  The
  * T32 sensors keep the mbus code on a flip as well (gc4653: register 0x0101 only).
  */
 static DEFINE_SPINLOCK(t33_flip_lock);
@@ -2636,9 +2638,7 @@ static u32 t33_flip_pend, t33_flip_mode;
 static u32 t33_lsc_flip_h, t33_lsc_flip_v;	/* #928: LSC flip of the pending sensor flip (SDK 2.1.0: at the frame end) */
 static bool t33_lsc_flip_pend;
 static int t33_vic_hold;		/* VIC frame starts left before 0x4440 (vic +2384) */
-#ifndef TX_ISP_T33
-static u32 t32_flip_vic_rel = 0x4440;	/* T32 release value: 0x4410 for sensor data type 2 */
-#endif
+static u32 t32_flip_vic_rel = 0x4440;	/* release value: 0x4410 for sensor data type 2 (T32 and T33) */
 static struct {
 	u32 requests, applied, mode, holds, releases;
 	int ret;
@@ -2664,13 +2664,8 @@ static void t33_vic_hold_tick(u32 sta)
 	}
 	spin_unlock_irqrestore(&t33_flip_lock, fl);
 	if (rel) {
-#ifdef TX_ISP_T33
-		t32_vic_wr(0, 0x1a8, 0x4440);
-		t32_vic_wr(1, 0x1a8, 0x4440);
-#else
 		t32_vic_wr(0, 0x1a8, t32_flip_vic_rel);
 		t32_vic_wr(1, 0x1a8, t32_flip_vic_rel);
-#endif
 	}
 }
 
@@ -2710,9 +2705,7 @@ static void t33_flip_work(struct work_struct *w)
 		t32_core_unlock();
 		return;
 	}
-#ifndef TX_ISP_T33
 	t32_flip_vic_rel = t32_core_sensor_data_type() == 2 ? 0x4410 : 0x4440;
-#endif
 	t32_vic_wr(0, 0x1a8, 0x4444);
 	t32_vic_wr(1, 0x1a8, 0x4444);
 	ret = t32_core_sensor_flip(0, mode, &frames);
@@ -2765,13 +2758,8 @@ void t33_hw_flip_stop(void)
 	spin_unlock_irqrestore(&t33_flip_lock, fl);
 	if (!rel || !isp_base || !t32_core_clk_active())
 		return;
-#ifdef TX_ISP_T33
-	t32_vic_wr(0, 0x1a8, 0x4440);
-	t32_vic_wr(1, 0x1a8, 0x4440);
-#else
 	t32_vic_wr(0, 0x1a8, t32_flip_vic_rel);
 	t32_vic_wr(1, 0x1a8, t32_flip_vic_rel);
-#endif
 }
 static DECLARE_WORK(t33_flip_w, t33_flip_work);
 
@@ -2865,6 +2853,7 @@ static int t33_binsw_event(u32 sd, u32 cmd, const u32 *ev)
 	(void)cmd;
 	spin_lock_irqsave(&t33_flip_lock, fl);
 	t33_vic_hold = (int)ev[0] > 0 ? (int)ev[0] : 1;	/* vic_core_ops_ioctl 0x1000007: max(ev[0], 1) frames */
+	t32_flip_vic_rel = t32_core_sensor_data_type() == 2 ? 0x4410 : 0x4440;	/* #2177 */
 	t33_flip_st.holds++;
 	t33_binsw_st.holds++;
 	spin_unlock_irqrestore(&t33_flip_lock, fl);

@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T33 VIC hold release 0x4410 for sensor data type 2 (openimp #2177)
+- After a sensor flip (0x73) and a day/night bin switch the T33 build released the VIC hold (VIC 0x1a8, both
+  VICs) always with 0x4440. tx-isp-t33.ko isp_vic_interrupt_service_routine 0x2fc8-0x2ff4 writes 0x4410 when the
+  sensor attribute's data type (+0x94) is 2, else 0x4440, like the T32 ko (#689). The T33 build now picks the value
+  like the T32 build (flip work and t33_binsw_event); the release in t33_vic_hold_tick / t33_hw_flip_stop is shared.
+  Host model `make -C tests t33_vic_rel_2177_check` (driver bodies of both builds, 10 mutants killed). Device proof
+  owed: T33 type-2 sensor mode, flip during stream, VIC 0x1a8 read-back.
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte
