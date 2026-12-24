@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tests: t32_tmoblk_oracle strict skip carries the SKIP marker (openimp #1937)
+- Triage of the 29 FAIL rows of the t32_oracle reference-mode sweep on pin ce6a65637 (#1912): no new driver deviation.
+  23 were stale tests already repaired on next after the pin (#1804 / #1805; all pass with every mutant detected on
+  318090566), `t32_aev3_oracle` / `t32_gibx_oracle` are #1910, `t32_bcsh_oracle` / `t32_bcshf_oracle` compare equal and
+  only skip their IQ-bin part (no `T32_IQ_DIR`).
+- `t32_tmoblk_oracle` ended its strict run without IQ bins with "no IQ bins with a TMO section" and rc 2: no SKIP word,
+  so the sweep counted it as a failure while 61 targets with the same cause were skips. The line is now
+  "IQ-bin part: SKIP (...)" like the other 54 strict exits; rc stays 2.
+- New `t32_skip_marker_1937_check` (make check): every strict exit of `tests/t32_oracle/*.c` has a SKIP line
+  (55 exits, 2 negative cases).
+
 ## 2026-12-24: tests: t32_oracle reference C as an external read-only input (openimp #1912)
 - The 419 t32_oracle targets (host oracles against the recovered T32 C of PR #15 @ 2e2e06bc) always printed
   "SKIP (reference C not in next)" because `tests/t32_oracle/run.sh` only looked at the in-tree `ref/` dir, which

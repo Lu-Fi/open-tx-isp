@@ -4411,3 +4411,9 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# T32 reference oracles: a strict exit for a missing input prints a SKIP line (openimp #1937; sweeps tell skip from fail by it)
+.PHONY: t32_skip_marker_1937_check
+CHECK_TARGETS += t32_skip_marker_1937_check
+t32_skip_marker_1937_check:
+	sh ./check_t32_skip_marker_1937.sh .
