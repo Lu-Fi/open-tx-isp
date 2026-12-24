@@ -49,4 +49,15 @@ grep -q '(s32)(len - old_step) + (s32)old_ar);' "$W/m/driver/t31/tx_isp_tuning.c
 build "$W/m" "$W/m.o" || { echo "t31_awb_fpga_oracle: FAIL mutation build"; exit 1; }
 python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/m.o" "$(ls "$BD"/*.bin | head -1)" --n 12 --frames 16 > /dev/null \
 	&& { echo "t31_awb_fpga_oracle: FAIL (ramp mutation not detected)"; exit 1; }
-echo "t31_awb_fpga_oracle: ok (stock == ours on all bins, mutation detected)"
+# openimp #2018 mutations: algorithm 1 without the global CT-detect mesh; a flag that survives a bank load.
+# openimp #2028 (B5-02): a frame without pixels that runs on instead of leaving through the fail outputs.
+for m in 's/^\t\tif (awb_algo_mode == 1)$/\t\tif (awb_algo_mode == 7)/' \
+         's/^#define awb_algo_mode (\*(uint32_t \*)(_light_src + 0x4c))$/static uint32_t awb_algo_mode;/' \
+         '/flat mesh of algorithm 1) \*\/$/,/goto fail_output;/s/goto fail_output;/break;/'; do
+	cp "$ROOT/driver/t31/tx_isp_tuning.c" "$W/m/driver/t31/tx_isp_tuning.c"; sed -i "$m" "$W/m/driver/t31/tx_isp_tuning.c"
+	cmp -s "$ROOT/driver/t31/tx_isp_tuning.c" "$W/m/driver/t31/tx_isp_tuning.c" && { echo "t31_awb_fpga_oracle: FAIL (mutation did not apply: $m)"; exit 1; }
+	build "$W/m" "$W/m.o" || { echo "t31_awb_fpga_oracle: FAIL mutation build: $m"; exit 1; }
+	python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/m.o" "$BD"/*.bin --n ${N:-24} --frames 16 > /dev/null \
+		&& { echo "t31_awb_fpga_oracle: FAIL (mutation not detected: $m)"; exit 1; }
+done
+echo "t31_awb_fpga_oracle: ok (stock == ours on all bins, 4 mutations detected)"
