@@ -41,7 +41,7 @@ echo "$N: ok (vendor == ours)"
 B=$H/t21_rev1224_obj.sh
 sh "$B" "$R" "$W/probe.o" > "$W/probe.log" 2>&1; brc=$?
 if [ $brc = 3 ]; then
-	echo "$N --mutate: SKIP (no T21 Kbuild recipe: T21_KBUILD_CMD)"
+	echo "$N --mutate: SKIP (no T21 compile recipe: T21_KCC / T31_KCC / T21_KBUILD_CMD)"
 	[ -z "${T21_ORACLE_STRICT:-}" ] || exit 1; exit 0
 fi
 [ $brc = 0 ] || { tail -3 "$W/probe.log"; echo "$N --mutate: FAILED (the tree does not build)"; exit 1; }
