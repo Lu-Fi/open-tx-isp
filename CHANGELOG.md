@@ -343,7 +343,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
-## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1986, #1990, #1991)
+## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1990, #1991)
 
 Host proofs only (no camera); device / QEMU proofs owed where named.
 
@@ -364,6 +364,10 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   Proof: `tests/check_t21_netlink_release_1990.sh --mutate` (source guard, 1 mutant dies). Not changed: B-11
   (refused anti-flicker value stored, vendor-equal; the `tisp_s_antiflick` oracle pins the stock behaviour), B-13 /
   B-14 (lock design, need a device / race test).
+- **#1991 BEYOND_VENDOR rows for documented-in-code deviations (A12, A11, B-12):** two grouped rows list the frame
+  channel / device node behaviour (poll, O_NONBLOCK, DQBUF on signal, qbuf_guard, errno, open count, rate-limited
+  prints, zeroing kmalloc, vzalloc, remove order, init error, strict pad event 0x3000002) and the 3A / tuning answers
+  (total gain, GetExpr, length checks, den 0, defog divisor 0, exp2 out of domain). Docs only.
 
 ## 2026-12-24: T21 review fixes 3: one AE implementation on the netlink path, event block size, error prints (openimp #1973, #1987, #1989)
 - The netlink tuning entries `tisp_ae_param_array_get` / `_set` ran second, older copies of the AE code that
