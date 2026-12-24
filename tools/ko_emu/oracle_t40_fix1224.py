@@ -112,6 +112,9 @@ def mutants(O, fn, k, rnd, differs, equiv):
         if isinstance(sec, RelocationSection) and sec["sh_info"] == sym["st_shndx"]:
             rel |= {r["r_offset"] - sym["st_value"] for r in sec.iter_relocations()}
     ms = [(ad, new) for ad, new in H.sites(e, fn) if ad - a0 not in rel and ad - a0 not in equiv]
+    # equivalent by construction, named per function (equiv_words): instructions whose +1 mutant cannot change anything
+    words = next((f.get("equiv_words", ()) for f in H.FNS.values() if fn in f["names"]), ())
+    ms = [(ad, new) for ad, new in ms if struct.unpack("<I", e.read(ad, 4))[0] not in words]
     rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []
     for ad, new in ms:
         pid = os.fork()
@@ -133,7 +136,11 @@ H.mutants = mutants
 for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)
 H.FNS["mask"]["bv_busy_unlock"] = 1
 H.FNS.update({
-    "line": dict(names=("Tzn_Msca_Shd_line_chx",), gen=g_line, build=b_line, traps=("system_reg_read", "system_reg_write"), bv_busy_unlock=1),
+    # equiv_words: li a2,2 is the memcpy length of the unaligned u16 field reads (t40_dr_u16 copies into a 4-byte stack
+    # slot and loads 2 bytes from it); a third byte lands in the slot's unused half, so that mutant is the same
+    # function (found: +17c survived)
+    "line": dict(names=("Tzn_Msca_Shd_line_chx",), gen=g_line, build=b_line, traps=("system_reg_read", "system_reg_write"), bv_busy_unlock=1,
+                 equiv_words=(0x24060002,)),
     "gsminit": dict(names=("tisp_gsm_main_init",), gen=lambda r: {}, build=lambda s, c: (), globals=(("pstMainGsmOri", 4),),
                     traps=("system_irq_func_set", "tisp_event_set_cb", "private_spin_lock_init", "system_reg_write"), div=8),
     "gsmmain": dict(names=("tisp_gsm_main_long_process_api",), gen=g_gsm, build=b_gsm("main"), traps=("fix_point_mult2", "fix_point_div"),
