@@ -122,7 +122,7 @@ static void aim_calm(u8 *par, u8 *stt, u8 *hw, u32 tbl)
 
 #if LG_PHASE >= 6
 /*
- * The previous gains (par+16 / +20) and the thresholds (lg_small, lg_p3312) right at the change the algorithm will measure:
+ * The previous gains (par+16 / +20) and the thresholds (lg_small, lg_restart) right at the change the algorithm will measure:
  * our phases 1 .. 5 on a copy give the new gains, the change is set to 0 .. 14 around the thresholds.
  */
 static void aim_gain(u8 *par, u8 *stt, u8 *hw, u32 tbl)

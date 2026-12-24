@@ -118,7 +118,7 @@ static inline void t32_awb_lg_entry(struct t32_awb *a, struct t32_awb_lg *l)
 	l->p24 = par->wb_r;
 	l->p28 = par->wb_b;
 	l->win = par->lg_win;
-	l->w3312 = par->lg_p3312;
+	l->w3312 = par->lg_restart;
 	l->small = par->lg_small;
 	l->still = par->lg_still;
 	l->area = (par->lg_dim_a * par->lg_dim_b) & 0xffff;
@@ -441,7 +441,7 @@ static inline int t32_awb_lg_detect(struct t32_awb *a, struct t32_awb_lg *l, str
  * 1 / out in the out_shift fixed point: gR, gB (in l->gain); d = |gR - par+16| + |gB - par+20|.  Then the change state:
  *   par+8 == 0:  if d > lg_small and the detection is valid (valid[0] != 1): par +8 / +12 = 1, +16 / +20 = gR / gB and
  *                +24 / +28 += (gR - par+16, gB - par+20) / window (signed), else +8 / +12 = 0;
- *   par+8 != 0:  if d > lg_p3312 and valid[0] != 1: +16 / +20 = gR / gB, +8 / +12 = 1, +24 / +28 += (gR - par+24, gB - par+28) / window;
+ *   par+8 != 0:  if d > lg_restart and valid[0] != 1: +16 / +20 = gR / gB, +8 / +12 = 1, +24 / +28 += (gR - par+24, gB - par+28) / window;
  *                else with +12 + 1 == window or window == 1: +8 = 0, +24 / +28 = +16 / +20, then +12 + 1;
  *                else +8 = 1, +24 / +28 += (gR - par+24, gB - par+28) / (window - par+12), then +12 + 1.
  * Returns which path ran (1 calm frame, 2 .. 6 the change states above in order), for coverage.

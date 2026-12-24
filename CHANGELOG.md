@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T32 AWB long section: comments of the transition fields agree with the code (openimp #1880)
+- `struct t32_awb_par` called `lg_cnt_a == 0` settled in one comment and `lg_cnt_a != 0` in the next. As
+  `t32_awb_lg_apply` runs it: `lg_cnt_a` is 1 while a gain transition runs and 0 when settled; settled, a gain change
+  above `lg_small` (par + 3314) starts a transition; in a transition a change above par + 3312 restarts it with the new
+  gains. That field is now `lg_restart` (was `lg_p3312`). Comments and one name only, no code change.
+
 ## 2026-12-24: tests: proof_audit rates a block against the vendor module of its own SoC (openimp #1885)
 - `tests/t33_binoracle/proof_audit.py` took the vendor function size (is a one-line body a stub or is the vendor
   function trivial too?) from `T33_OEM_KO` for every conf. A `t32-*` block was therefore rated against the T32 module in

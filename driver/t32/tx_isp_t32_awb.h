@@ -100,15 +100,15 @@ struct t32_awb_par {
 		T32_AWB_AT(3306, u16 fp_shift);		/* fixed point shift of the calibration product */
 		T32_AWB_AT(3308, u16 out_shift);	/* shift between the product and the gain */
 		T32_AWB_AT(3438, u16 sat_mode);		/* 1: weight by the larger zone value, else by the mean */
-		T32_AWB_AT(8, u32 lg_cnt_a);		/* long algorithm: change state of the gains (0 = settled), ... */
-		T32_AWB_AT(12, u32 lg_cnt_b);		/* ... frames since the last big change */
+		T32_AWB_AT(8, u32 lg_cnt_a);		/* long algorithm: 1 while a gain transition runs, 0 = settled (no transition), ... */
+		T32_AWB_AT(12, u32 lg_cnt_b);		/* ... steps of the transition (1 at its start, + 1 per step; 0 again on the next settled frame) */
 		T32_AWB_AT(16, u32 lg_gr);		/* ... current red / blue gain, ... */
 		T32_AWB_AT(20, u32 lg_gb);
 		T32_AWB_AT(3290, u16 lg_dim_a);	/* long algorithm: with lg_dim_b the divisor of the zone shares (taken & 0xffff) */
 		T32_AWB_AT(3292, u16 lg_dim_b);
 		T32_AWB_AT(3310, u16 lg_win);		/* long algorithm: length of the smoothing window over the last 15 detections */
-		T32_AWB_AT(3312, u16 lg_p3312);	/* ... change of the gains above which a settled algorithm (lg_cnt_a != 0) takes the new gains */
-		T32_AWB_AT(3314, u16 lg_small);	/* ... gain change below which the algorithm counts the gains as settled */
+		T32_AWB_AT(3312, u16 lg_restart);	/* ... in a transition (lg_cnt_a != 0): gain change above which it restarts with the new gains */
+		T32_AWB_AT(3314, u16 lg_small);	/* ... settled (lg_cnt_a == 0): gain change up to which it stays settled, above it a transition starts */
 		T32_AWB_AT(3316, u16 lg_still);	/* ... change of the zone averages below which the picture counts as still */
 	};
 };
@@ -384,7 +384,7 @@ T32_AWB_CHK(struct t32_awb_par, lg_gb, 20);
 T32_AWB_CHK(struct t32_awb_par, lg_dim_a, 3290);
 T32_AWB_CHK(struct t32_awb_par, lg_dim_b, 3292);
 T32_AWB_CHK(struct t32_awb_par, lg_win, 3310);
-T32_AWB_CHK(struct t32_awb_par, lg_p3312, 3312);
+T32_AWB_CHK(struct t32_awb_par, lg_restart, 3312);
 T32_AWB_CHK(struct t32_awb_par, lg_small, 3314);
 T32_AWB_CHK(struct t32_awb_par, lg_still, 3316);
 T32_AWB_CHK(struct t32_awb_state, g1_p, T32_AWB_SO(50344));
