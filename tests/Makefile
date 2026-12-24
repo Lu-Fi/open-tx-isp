@@ -4412,3 +4412,10 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #1820 (hand oracles for the UNGEN rows of the 2026-12-24 re-validation): T41 fs_resume_module,
+# tisp_tmo_deinit against the stock ko in Unicorn (object built without inlining); every source mutation is built and must die
+.PHONY: ho1224_t41_check
+CHECK_TARGETS += ho1224_t41_check
+ho1224_t41_check:
+	sh ./check_ho1224_t41.sh --mutate
