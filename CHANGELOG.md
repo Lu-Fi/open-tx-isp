@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 SetCCMAttr follows the stock top-bypass branch table (openimp #2153, A4-06)
+
+- `t41_tuning_ccm` put the user matrix into the CCM block and the BCSH matrix in every state: applied twice when
+  both blocks run. Stock tisp_s_ccm_attr (0x6c71c) branches on top_bypass bit 15 (BCSH bypassed) / bit 9 (CCM
+  bypassed): both on: CCM <- user attr, BCSH <- identity with the user's two flag bytes; CCM off: BCSH <- user
+  attr; BCSH off: CCM <- user attr; both off: CCM <- user attr, -1. Ours does the same; BCSH keeps its own copy
+  (`t41_bcsh_ccm_manual` / `t41_bcsh_ccm_q10`, stock bcsh_info +172 / matrix) that `t41_bcsh_update` uses.
+  Beyond vendor: both on returns 0 (stock -1 for a control it applied); BEYOND_VENDOR row;
+  docs/T41_TUNING_CONTROLS.md updated.
+  Proof: `t41_ccm_bypass_2153_check` (source guard, 6 source mutants; `oracle_t41_ccm_bypass_2153.py` 1200 cases
+  vs stock 0x6c71c, all four bypass rows: same blocks set with the same attr / identity (raw, parsed, Q10),
+  untouched blocks keep their state, same return except the documented row; 0 mismatches, every vendor
+  instruction; old code: 200 of 200 differ; 6 rebuilt mutants die, an equivalent identity mutant (65535 rounds
+  to the same Q10) was replaced). Host only; device / box proof owed (manual CCM picture with both blocks on).
+
 ## 2026-12-24: T41 core remove cancels the frame works before the deinit (openimp #2146, A-04)
 
 - `ispcore_sd` was never cleared and `main_fs_work` / `main_fd_work` / `t41_native_awb_work` were cancelled only
