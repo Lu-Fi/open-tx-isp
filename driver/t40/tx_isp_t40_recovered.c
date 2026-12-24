@@ -30775,7 +30775,7 @@ static int t40_vic_dvp_bus_word(uint32_t mbus_code, const struct t40_vic_bus_att
 }
 
 /*
- * OEM tx_isp_vic_start (stock tx-isp-t40.ko 0x12548): program the VIC input
+ * OEM tx_isp_vic_start (stock tx-isp-t40.ko e48557c2 0x1bb8, factory ko 0xf88): program the VIC input
  * stage of one link for the bus of its sensor.  MIPI (bus type 1) is
  * programmed by regtrace_t40_vic_start_mipi(); the stock DVP, BT601, BT656 and
  * BT1120 branches and the common tail follow.  0 or -1.
@@ -39755,7 +39755,7 @@ static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
 /*
  * T40-VENDOR-3A-ISR (2026-10-14)
  *
- * The OEM core ISR ispcore_interrupt_service_routine (0x7acd0..0x7bb30)
+ * The OEM core ISR ispcore_interrupt_service_routine (factory ko 5cc09743 0x7acd0..0x7bb30)
  * calls tisp_hardware_reg_refresh(&local_40) on every ch0 frame-done
  * (0x7b138 lui/addiu -> 0x7b140 jalr, a0 = sp+64) so that pending tuning
  * tables (LSC/gamma W-LUT flags) are flushed into hardware each frame.
@@ -75283,6 +75283,7 @@ static bool regtrace_isr_tail_poll;
 t40_bringup_param_named(isr_tail_poll, regtrace_isr_tail_poll, bool, 0644);
 static uint32_t regtrace_isr_spin_budget = 20000;
 t40_bringup_param_named(isr_spin_budget, regtrace_isr_spin_budget, uint, 0644);
+t40_bringup_parm_desc(isr_spin_budget, "max FIFO drain rounds per core ISR call (default 20000; 0 = unbounded spin in the hard IRQ, vendor-equal, debug only)");
 static uint32_t regtrace_isr_tail_poll_count;
 t40_bringup_param_named(isr_tail_poll_count, regtrace_isr_tail_poll_count, uint, 0444);
 static uint32_t regtrace_isr_spin_bail_count;
@@ -75682,7 +75683,8 @@ static int32_t t40_isr_dispatch(uint32_t status0, uint32_t status1)
 }
 
 /*
- * OEM ispcore_interrupt_service_routine (core ops +0x24; stock tx-isp-t40.ko 0x7acd0): acknowledge the two ISP status
+ * OEM ispcore_interrupt_service_routine (core ops +0x24; stock tx-isp-t40.ko e48557c2 0x7b32c, factory ko 5cc09743
+ * 0x7acd0): acknowledge the two ISP status
  * words, count errors and statistics interrupts, deliver the finished frames of the six MSCA outputs (three per
  * sensor) and call the registered per-bit handlers.  Ours differs from stock in the frame hand-over
  * (regtrace_core_isr_frame_done: the driver's own done queue), the direct pop of output 1, the bound of the two FIFO
@@ -75800,7 +75802,10 @@ primary_ack:
     if (wake && (system_reg_read(0x16008) & 1) == 0)
         ispcore_irqstatus_func(st);
 
-    tbl = (struct t40_isr_chan *)(uintptr_t)*(uint32_t *)(st + 628);
+    /* #1899: stock loads st+628 only inside the frame legs (e48557c2 0x7b8e8 .. 0x7bd8c), not on every IRQ */
+    tbl = NULL;
+    if ((status0 & 6) || (status1 & 7))
+        tbl = (struct t40_isr_chan *)(uintptr_t)*(uint32_t *)(st + 628);
     if (status0 & 2) {
         if (regtrace_t40_isr_ch1_direct) {
             /*

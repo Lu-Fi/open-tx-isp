@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+
+## 2026-12-24: T40 core ISR loads the channel table only in the frame legs; stock addresses in comments (openimp #1899, #1901)
+- `ispcore_interrupt_service_routine` loads `st+628` only when a frame leg needs it (status0 bits 1/2 or status1 bits
+  0..2), like stock (tx-isp-t40.ko e48557c2 0x7b32c: every `lw ...,628(s3)` sits inside a status leg); an error- or
+  statistics-only IRQ no longer dereferences the core state. Self-oracle old == new (`oracle_t40_core_isr_self.py`,
+  2000 cases); `check_t40_core_isr_1724.sh` pins it (9/9 mutants killed).
+- Comments: `tx_isp_vic_start` is stock 0x1bb8 (factory ko 0xf88), the core ISR stock 0x7b32c (factory ko 0x7acd0);
+  `isr_spin_budget=0` (unbounded drain in the hard IRQ, vendor-equal) gets a module parameter description.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
