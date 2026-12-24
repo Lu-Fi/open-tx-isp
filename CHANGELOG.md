@@ -100,7 +100,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   binary oracle with the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` (both callees with their arguments
   and order, the gain latch `.data+0x34930`, the result). Tests only, no driver change.
 
-## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119, #2123 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
@@ -125,6 +125,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_open` (0x10f00..0x10f18: a non-zero open count only counts up); a second opener (apitest beside the
   streamer) no longer wipes it under a running ioctl of the first one (slot 0 NULL -> oops). Later opens refresh the
   slot pointers only. Proof: `check_t40_rev1224.sh` model row open (all mutants killed; the old object fails 152/200).
+- `vin_s_stream` (#2123, the VIN video op): rewritten after stock 0x64e4. The stream mode is read at sensor
+  attribute + 0x13c (stock 0x66c8; was + 0x4f0, past the attribute) and the video ops at ops + 4 (stock 0x656c; was
+  + 0x10). Mode 1 (frame sync): s_stream, then the core fsync op (missing: -515, was a second s_stream); mode 2 (all
+  inputs): only the last input walks, last result counts; other modes: s_stream (missing: -515, was the enable
+  value). Beyond vendor: the all-inputs fsync walk skips an empty input (stock reads its attribute first, oops).
+  Proof: `check_t40_rev1224.sh` row vin (stock ko in Unicorn, 135/135 stock instructions, all sampled mutants killed).
 
 ## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
 
