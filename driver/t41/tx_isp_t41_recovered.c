@@ -19671,31 +19671,31 @@ void* sensor_set_digital_gain_short(uint32_t gain, uintptr_t state)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000129f0 origin=fragment_seed original=sensor_get_normal_fps */
 /* The core keeps one 96-byte sensor video block per VIN index (the stride of
  * the sensor allocators and of sensor_fps_control): the bound sensor's attr
- * pointer first, then pad bytes, then the packed frame-rate ratio that
- * sensor_set_fps stores in the block's fourth word, numerator in the high
- * half and denominator in the low half.
+ * pointer first, then pad bytes, then the packed frame-rate ratio at +16
+ * (core + 0x178 + ch * 0x60, stock 0x12a48), numerator in the high half and
+ * denominator in the low half.
  */
 struct t41_sensor_video_block {
     void *attr;
-    uint8_t unk_04[14];
-    uint16_t fps_num;
+    uint8_t unk_04[12];
+    uint32_t fps;
     uint8_t rest[76];
 };
 
-/* sensor_get_normal_fps: the recovered body adds the core pointer to the
- * numerator and keeps only the low byte of the Q8 result; the T31 twin of
- * this hook splits the packed ratio and divides instead, so the addition
- * looks like a residue of the lift.  It is kept because the machine code
- * must stay bit-identical.
- */
+/* sensor_get_normal_fps: Q8 of the packed fps word num << 16 | den (stock 0x12a30: two divu, andi 0xffff).
+ * den 0: the XBurst2 divu gives lo 0 / hi num (openimp #1501), so the result is 0 (openimp #2145). */
 uint32_t sensor_get_normal_fps(uintptr_t state)
 {
     uint32_t ch = *(uint32_t *)((char *)state + 12);
     uintptr_t core = *(uint32_t *)((char *)&g_ispcore);
     struct t41_sensor_video_block *video =
         (struct t41_sensor_video_block *)(core + 360);
+    uint32_t fps = video[ch].fps;
+    uint32_t num = fps >> 16, den = fps & 0xffff;
 
-    return (uint32_t)(((video[ch].fps_num + core) << 8) & 0xff00);
+    if (!den)
+        return 0;
+    return (((num / den) << 8) + (((num % den) << 8) / den)) & 0xffff;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012a3c origin=fragment_seed original=sensor_read_black_pedestal */
