@@ -41,7 +41,32 @@ PY
 	cmp -s "$T/got.txt" t23_la_$2_vendor.crc || { echo "FAIL: T23 $2 differs from the vendor ($(diff "$T/got.txt" t23_la_$2_vendor.crc | grep -c '^<') states)"; return 1; }
 	echo "t23_la_fn $2: PASS ($(wc -l < t23_la_$2_vendor.crc) states)"
 }
-if [ "$1" = "--mutate" ]; then
+depth() {	# depth SRC: openimp #1704, a delay-line depth outside 0..8 acts like the bound (beyond vendor)
+	check "$1" tisp_ae0_process_impl > /dev/null || return 1
+	for m in 1 2; do
+		gcc -O1 -w -I"$T" -DFN=tisp_ae0_process_impl -DFN_tisp_ae0_process_impl -DDEPTH_1704=$m -o "$T/d$m" t23_la_fn_host.c -lz
+		(ulimit -c 0; "$T/d$m" 600 x > "$T/d$m.txt") 2> /dev/null || return 1	# an unbounded depth may fault
+	done
+	[ "$(wc -l < "$T/d1.txt")" = 600 ] && cmp -s "$T/d1.txt" "$T/d2.txt"
+}
+if [ "$1" = "--depth" ]; then
+	# the ae_show_info buffer is static: no allocation that can fail (stock: memset(NULL) after a failed kmalloc)
+	sed -n '/^static noinline __attribute__((noipa)) void \*t23_aelift_kmalloc/,/^}/p' ../driver/t23/tx_isp_t23_ae_oem_glue.inc > "$T/km.txt"
+	grep -q 't23_aelift_buf = t23_aelift_show;' "$T/km.txt" && ! grep -q 'k[zm]alloc(size' "$T/km.txt" ||
+		{ echo "FAIL: T23 t23_aelift_kmalloc can fail again (openimp #1704)"; exit 1; }
+	depth $SRC || { echo "FAIL: T23 AE delay-line depth outside 0..8 is not bounded (openimp #1704)"; exit 1; }
+	n=0
+	for m in 's/return depth > T23_AE_DELAY_MAX ? T23_AE_DELAY_MAX : depth;/return depth;/' \
+		 's/^#define T23_AE_DELAY_MAX\t8$/#define T23_AE_DELAY_MAX\t9/' \
+		 '/^static inline int32_t t23_ae_delay_depth/,/^}/s/^\t\treturn 0;$/\t\treturn depth;/' \
+		 's/n = t23_ae_delay_depth((int32_t)\(T23_AE_WORDS(oem__exp_parameter)\[T23_AE_EXP_PARAM_SKIP\]\));/n = (int32_t)\1;/'; do
+		sed "$m" $SRC > "$T/m.inc"
+		cmp -s $SRC "$T/m.inc" && { echo "FAIL: mutation does not apply: $m"; exit 1; }
+		if depth "$T/m.inc"; then echo "FAIL: mutation survived: $m"; exit 1; fi
+		n=$((n + 1))
+	done
+	echo "t23_la_fn depth bound (openimp #1704): PASS (600 states, $n/$n mutations killed)"
+elif [ "$1" = "--mutate" ]; then
 	n=0
 	while IFS='	' read -r fn m; do
 		sed "$m" $SRC > "$T/m.inc"

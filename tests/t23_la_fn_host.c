@@ -222,6 +222,14 @@ static void state(int n)	/* = oracle state(); works on the live objects, the inp
 
 		ncall = 0;
 		W(oem__exp_parameter)[10] = N;
+#ifdef DEPTH_1704	/* openimp #1704: 1 = depth outside 0..8, 2 = the bound it must act like */
+		{
+			static const uint32_t bad[6][2] = { { 9, 8 }, { 10, 8 }, { 100, 8 }, { 0x7fffffffu, 8 },
+							    { 0x80000000u, 0 }, { 0xffffffffu, 0 } };
+			N = bad[n % 6][1];
+			W(oem__exp_parameter)[10] = bad[n % 6][DEPTH_1704 - 1];
+		}
+#endif
 		W(oem_ta_custom_en)[0] = nx() % 8 == 0 ? flag() : 0;
 		r = rnd(); W(oem_IspAeFlag)[8] = (uint32_t[]){ 0, 1, 2, r }[nx() % 4];
 		W(oem_IspAeFlag)[9] = flag();

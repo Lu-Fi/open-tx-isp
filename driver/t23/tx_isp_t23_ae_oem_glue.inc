@@ -33,6 +33,7 @@ MODULE_PARM_DESC(ae_oem_debug, "log the lifted stock AE0's exposure and gain cha
 
 static noinline __attribute__((noipa)) uint32_t t23_aelift_event_push(uint32_t channel, uint32_t event);
 static void *t23_aelift_buf;
+static uint32_t t23_aelift_show[0x3580 / 4];
 
 /* lifted entry: the caller's outgoing argument area (stock 16(sp)..) */
 #define T23_AELIFT_CALL(fn, a0, a1, a2, a3) ({			\
@@ -42,9 +43,17 @@ static void *t23_aelift_buf;
 
 static noinline __attribute__((noipa)) void *t23_aelift_kmalloc(uint32_t size)
 {
-	/* only tiziano_ae_init allocates (0x3580 bytes); keep one buffer */
-	if (!t23_aelift_buf)
-		t23_aelift_buf = kzalloc(size, GFP_KERNEL);
+	/*
+	 * only tiziano_ae_init allocates (0x3580 bytes); one static buffer, so
+	 * the allocation cannot fail: the stock code only logs a failed
+	 * kmalloc and then clears NULL (beyond vendor, openimp #1704)
+	 */
+	if (size > sizeof(t23_aelift_show))
+		return NULL;
+	if (!t23_aelift_buf) {
+		memset(t23_aelift_show, 0, sizeof(t23_aelift_show));
+		t23_aelift_buf = t23_aelift_show;
+	}
 	return t23_aelift_buf;
 }
 
@@ -1342,7 +1351,6 @@ static void t23_aelift_sync(void)
 /* module exit, after t23_aelift_sync */
 static void t23_aelift_free(void)
 {
-	kfree(t23_aelift_buf);
 	t23_aelift_buf = NULL;
 	kfree(t23_aelift_saved);
 	t23_aelift_saved = NULL;

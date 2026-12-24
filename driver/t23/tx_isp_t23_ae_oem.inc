@@ -1956,6 +1956,21 @@ static inline uint32_t *t23_ae0_report(struct t23_ae0_frame *frame, uint32_t typ
 }
 
 /*
+ * Delay-line depth.  The lines hold 10 (ev0 / ad0_cache, slot depth + 1 is
+ * written) and 9 slots (ag0 / dg0_cache, slot depth is used).  The stock code
+ * takes the tuning-bin word as it is (vendor 0x4ab88, 0x4ac84, 0x4ad78);
+ * here a value outside 0..8 is bounded (beyond vendor, openimp #1704).
+ */
+#define T23_AE_DELAY_MAX	8
+
+static inline int32_t t23_ae_delay_depth(int32_t depth)
+{
+	if (depth < 0)
+		return 0;
+	return depth > T23_AE_DELAY_MAX ? T23_AE_DELAY_MAX : depth;
+}
+
+/*
  * OEM tisp_ae0_process_impl (vendor tx-isp-t23.ko 0x4a974): one AE step.
  * Runs the AE algorithm (Tiziano_ae0_fpga), then, unless a custom exposure
  * is active, applies the new integration time and gains (_ae_reg).  The
@@ -2015,9 +2030,9 @@ LA_tisp_ae0_process_impl(uint32_t unused0, uint32_t unused1, uint32_t unused2,
 	 * Exposure value and total gain lines move up by one, slots 0..n to
 	 * 1..n + 1.  The stock loops count in the global EffectCount0; it gets
 	 * the end value here.  k = n + 1 in 32-bit arithmetic like the stock
-	 * code (nothing moves for INT32_MAX).
+	 * code.
 	 */
-	n = (int32_t)T23_AE_WORDS(oem__exp_parameter)[T23_AE_EXP_PARAM_SKIP];
+	n = t23_ae_delay_depth((int32_t)T23_AE_WORDS(oem__exp_parameter)[T23_AE_EXP_PARAM_SKIP]);
 	*T23_AE_WORDS(oem_EffectFrame) = (uint32_t)n;
 	k = (int32_t)((uint32_t)n + 1u);
 	for (i = n; k > 0; k--, i--) {
