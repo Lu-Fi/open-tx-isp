@@ -5864,6 +5864,8 @@ static void regtrace_patch_relocated_data(void)
     BUILD_BUG_ON(sizeof(struct dev_pm_ops) > sizeof(tx_isp_pm_ops));
     BUILD_BUG_ON(offsetof(struct dev_pm_ops, suspend) != 0x8);
     BUILD_BUG_ON(offsetof(struct dev_pm_ops, resume) != 0xc);
+    /* #1900: tx_isp_suspend / tx_isp_resume get &pdev->dev and pass dev - 16 to platform_get_drvdata (stock addiu -16) */
+    BUILD_BUG_ON(offsetof(struct platform_device, dev) != 16);
     *(const void **)((char *)tx_isp_pm_ops + 0x8) = (const void *)&tx_isp_suspend;
     *(const void **)((char *)tx_isp_pm_ops + 0xc) = (const void *)&tx_isp_resume;
     *(const void **)((char *)link_ldc + 0x0) = (const void *)"isp-m0";
@@ -51325,11 +51327,12 @@ int32_t isp_interrupts_disable(uintptr_t subdev_addr, uint32_t vinum)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072ae4 origin=fragment_seed original=ispcore_suspend_module */
 /* Stock 0x72b24: internal->suspend_module of every child subdev in the 16 slots at isp+60 (an error other than
  * -ENOIOCTLCMD ends the walk with a message), save the MSCA PM word 0xf0008, IRQs off, request the frame stop
- * (0x200 bit 0) and wait for its ack (0x204 bit 0), then suspend the tuning blocks.  NULL / ERR_PTR core or isp:
+ * (0x200 bit 0) and wait for its ack (0x204 bit 0; bounded, #1895), then suspend the tuning blocks.  NULL / ERR_PTR core or isp:
  * -EINVAL; state isp+296 < 2 (signed, stock slti): nothing to do (#1671).  Oracle-proven: oracle_t41_pm_1671.py. */
 int32_t ispcore_suspend_module(uintptr_t core)
 {
     uintptr_t isp, sd, internal, *slot;
+    unsigned int spins;
     int32_t ret;
 
     if (core == 0 || core >= (uintptr_t)-4095)
@@ -51361,8 +51364,14 @@ int32_t ispcore_suspend_module(uintptr_t core)
     msca_pm_work_en = system_reg_read(0xf0000 + 8);
     ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_interrupts_disable)(core, 0);
     system_reg_write(512, system_reg_read(512) | 1);
-    while ((system_reg_read(516) & 1) == 0)
-        ;
+    /* #1895 beyond vendor: stock 0x72c70..0x72c7c polls 0x204 bit 0 forever; bounded like the stream-off wait */
+    for (spins = 0; spins < 100000; spins++) {
+        if (system_reg_read(516) & 1)
+            break;
+        cpu_relax();
+    }
+    if (spins == 100000)
+        printk(KERN_WARNING "t41: ispcore suspend idle timeout\n");
     ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_suspend_all)(0);
     return 0;
 }

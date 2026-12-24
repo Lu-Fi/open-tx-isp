@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""oracle_t41_pm_1671.py STOCK_T41_KO OURS_O [--n 2000] [--seed 1671]
+"""oracle_t41_pm_1671.py STOCK_T41_KO OURS_O [--n 2000] [--seed 1671] [--no-ack 3]
 
 openimp #1671 / #539: T41 ispcore_resume_module / ispcore_suspend_module, stock (tx-isp-t41.ko a7149dfe 0x72860 /
 0x72b24) vs our compiled driver object, in Unicorn with KSEG0 pointers.
@@ -9,7 +9,10 @@ internal ops NULL / callback NULL / callback returning 0, -515, an error or a ra
 (0xf0008, 0x200, the 0x204 ack after 0..3 polls).
 Logged: every isp_printf (level, format text, function text, line, stack args), clks_ops, resume_all / suspend_all,
 interrupts enable / disable, ipc_triger, child callbacks (slot, sd), system_reg_read / write.  Compared: call log,
-return value, msca_pm_work_en, the word at 0xb3380000.  Exit 0 = all equal.  Nothing of the vendor module is
+return value, msca_pm_work_en, the word at 0xb3380000.  Exit 0 = all equal.
+--no-ack K (openimp #1895, beyond vendor): K suspend cases whose 0x204 ack never comes.  Stock must not return (it
+polls forever, run capped at 400000 instructions); ours must return 0 after exactly 100000 reads of 0x204, print the
+timeout warning and still call tisp_suspend_all(0).  Nothing of the vendor module is
 stored here."""
 import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -60,6 +63,7 @@ class Side:
         def rd():
             r = A(UC_MIPS_REG_A0); L.append(("rd", r))
             if r == 0x204:
+                if self.st.get("noack"): return 0
                 self.st["polls"] -= 1; return 1 if self.st["polls"] < 0 else self.st["ack0"]
             return self.st["reg"].get(r, 0)
         trap("system_reg_read", rd)
@@ -72,6 +76,8 @@ class Side:
         if ours:
             for n in ("t41_heapwatch_mark", "t41_note"):
                 if n in e.symaddr or n in e.stubs: trap(n, lambda: 0)
+            if any(n in e.symaddr or n in e.stubs for n in ("printk", "_printk")):
+                trap(("printk", "_printk"), lambda: L.append(("printk", cstr(A(UC_MIPS_REG_A0)))))
         self.pm = e.addr("msca_pm_work_en")
     def run(self, fn, mem, core, st, pm0):
         e = self.e; del self.log[:]; self.st = dict(st)
@@ -82,7 +88,7 @@ class Side:
         return out, list(self.log)
 
 ap = argparse.ArgumentParser(); ap.add_argument("stock"); ap.add_argument("ours")
-ap.add_argument("--n", type=int, default=2000); ap.add_argument("--seed", type=int, default=1671)
+ap.add_argument("--n", type=int, default=2000); ap.add_argument("--no-ack", type=int, default=0); ap.add_argument("--seed", type=int, default=1671)
 a = ap.parse_args(); rnd = random.Random(a.seed)
 V, O = Side(a.stock, False), Side(a.ours, True)
 # coverage: every stock instruction of both functions must run at least once
@@ -125,6 +131,27 @@ for k in range(a.n):
         bad += 1
         if bad <= 3:
             print("case %d %s(core %#x) mismatch:\n vendor %s %s\n ours   %s %s" % (k, fn, core_arg, v[0][:3], v[1][:12], o[0][:3], o[1][:12]))
+noack_bad = 0
+for k in range(a.no_ack):
+    mem = bytearray(rnd.getrandbits(8) for _ in range(0x10000))
+    core, isp = 0x100, 0x400
+    struct.pack_into("<I", mem, core + 268, KS0 + isp); struct.pack_into("<I", mem, isp + 296, 2 + k)
+    for i in range(16): struct.pack_into("<I", mem, isp + 60 + 4 * i, 0)
+    st = {"cbret": [0] * 16, "polls": 0, "ack0": 0, "noack": True, "reg": {0xf0008: 0x5a5a, 0x200: 0}}
+    mx = V.e.max_insns; V.e.max_insns = 400000
+    v = V.run("ispcore_suspend_module", bytes(mem), KS0 + core, st, 0)
+    V.e.max_insns = mx
+    o = O.run("ispcore_suspend_module", bytes(mem), KS0 + core, st, 0)
+    reads = sum(1 for t in o[1] if t == ("rd", 0x204))
+    ok_v = v[0][0][0] == "stop"
+    ok_o = (o[0][0] == ("ret", 0) and reads == 100000 and ("suspend_all", 0) in o[1]
+            and any(t[0] == "printk" and isinstance(t[1], bytes) and b"suspend idle timeout" in t[1] for t in o[1]))
+    if not (ok_v and ok_o):
+        noack_bad += 1
+        print("no-ack case %d: stock %s (want stop), ours %s reads %d tail %s" % (k, v[0][0], o[0][0], reads, o[1][-3:]))
+if a.no_ack:
+    print("oracle_t41_pm_1671 no-ack: %d cases, stock never returns, ours bounded: %d bad" % (a.no_ack, noack_bad))
+    bad += noack_bad
 tot = sum((hi - lo) // 4 for lo, hi in rng); miss = [V.e.where(x) for lo, hi in rng for x in range(lo, hi, 4) if x not in cov]
 print("stock coverage %d/%d instructions%s" % (tot - len(miss), tot, (" missing " + " ".join(miss[:8])) if miss else ""))
 print("oracle_t41_pm_1671: %d cases (%s), %d mismatches" % (a.n, ", ".join("%s %d" % kv for kv in sorted(cnt.items())), bad + len(miss)))

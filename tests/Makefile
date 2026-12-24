@@ -2555,6 +2555,11 @@ t23_irq_reload_1812_check:
 t21_irq_reload_1812_check:
 	sh ./check_irq_noautoen_1812.sh t21
 CHECK_TARGETS += t41_irq_reload_1812_check t31_irq_reload_1812_check t23_irq_reload_1812_check t21_irq_reload_1812_check
+# openimp #1900: the guard must catch any disable spelling after the request (injected-disable mutants per SoC)
+.PHONY: irq_reload_1900_mutate_check
+CHECK_TARGETS += irq_reload_1900_mutate_check
+irq_reload_1900_mutate_check:
+	for s in t41 t31 t23 t21; do sh ./check_irq_noautoen_1812.sh $$s --mutate || exit 1; done
 
 # T40 module exit gates the ISP/CSI clocks it enabled (#152)
 t40_clk_teardown_check:

@@ -1426,3 +1426,13 @@ Checked against tx-isp-t41.ko 4bf4e6fb / a7149dfe and the T41 1.2.5 libimp.a (20
 | `tisp_get_lsc_error` | `/proc/jz/isp/isp-m0` "LSC ERROR" row only | not needed (native LSC has no error byte) |
 | `tisp_top_update_pos`, `tx_isp_release_ldc_device` | none / empty in the vendor | dead |
 | `tisp_adr_deinit` | `tisp_deinit` | `t41_native_adr_deinit` |
+
+## System suspend / resume (dev_pm_ops, openimp #1793, #1894-#1896)
+- `tx_isp_suspend` / `tx_isp_resume` are the stock `dev_pm_ops` hooks (stock tx-isp-t41.ko a7149dfe 0x13230 / 0x13168).
+- Kept vendor-equal: the first failing subdev suspend ends `tx_isp_suspend` without resuming the subdevs already
+  suspended (#1896), and `ispcore_resume_module` enables the ISP clocks on every resume while suspend never disables
+  them, so each cycle adds one clock enable reference (#1894). Both are rows of `docs/BEYOND_VENDOR.md`
+  "Vendor weaknesses kept vendor-equal".
+- Beyond vendor: the suspend wait for the frame-stop ack (0x204 bit 0) is bounded (100000 reads, warning
+  "t41: ispcore suspend idle timeout"); stock polls forever (#1895).
+- Not device-tested (no camera image uses system suspend); proof: `tests/check_t41_pm_1671.sh` (stock oracle).

@@ -9,6 +9,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
   passed without the fresh-rows proof. The line is now `t3x_alias_1453_check: SKIP (fresh t32 rows: T32_OEM_KO not set)`.
 
+
+## 2026-12-24: T41 suspend ack wait bounded; PM vendor weaknesses documented; IRQ_NOAUTOEN guard widened (openimp #1894, #1895, #1896, #1900)
+- `ispcore_suspend_module` waits for the frame-stop ack (0x204 bit 0) at most 100000 reads and warns
+  "t41: ispcore suspend idle timeout"; stock polls forever (0x72c70..0x72c7c). Beyond vendor (BEYOND_VENDOR row);
+  `oracle_t41_pm_1671.py --no-ack` proves stock never returns and ours returns after 100000 reads; all other cases
+  stay vendor == ours. Not device-tested (no image uses system suspend).
+- Kept vendor-equal and documented (BEYOND_VENDOR "Vendor weaknesses", `driver/t41/README.md`): the clock enable on
+  every resume without a disable in suspend (#1894) and `tx_isp_suspend` without rollback (#1896).
+- `BUILD_BUG_ON(offsetof(struct platform_device, dev) != 16)` pins the `dev - 16` of the T41 PM hooks (#1900).
+- `check_irq_noautoen_1812.sh` rule 2 matches any disable spelling after the IRQ request (T31: exactly the one
+  line_busy disable); new `irq_reload_1900_mutate_check` injects three disable spellings per SoC, all killed (#1900).
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
