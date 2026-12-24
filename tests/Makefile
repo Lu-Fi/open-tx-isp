@@ -5475,3 +5475,10 @@ t23_sensor_flip_2102_check:
 CHECK_TARGETS += t23_ivdc_ring_free_2093_check
 t23_ivdc_ring_free_2093_check:
 	sh ./check_t23_ivdc_ring_free_2093.sh --mutate
+
+# openimp #2101: T23 MDNS reg 0x7a00 carries the contrast threshold like stock tisp_mdns_y_2d_param_cfg (binary
+# oracle of the whole live writer, hand spec; 4 built mutants incl. the old lost low byte must die)
+.PHONY: t23_mdns_con_thres_2101_check
+CHECK_TARGETS += t23_mdns_con_thres_2101_check
+t23_mdns_con_thres_2101_check:
+	sh ./check_t23_mdns_con_thres_2101.sh --mutate

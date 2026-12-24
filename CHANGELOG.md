@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 MDNS 0x7a00 keeps the luma contrast threshold (openimp #2101)
+- `driver/t23/tx_isp_t23_mdns_writers.inc` `regtrace_t23_mdns_y_2d_param_cfg` wrote reg 0x7a00 as
+  `mdns_y_con_stren_intp << 8` only: the low byte (MDNS luma contrast threshold, interpolated from the bin) was
+  always 0. Stock `tisp_mdns_y_2d_param_cfg` (tx-isp-t23.ko 0x57364) writes `stren << 8 | thres` (0x57808-0x57820)
+  and clears the threshold only with `isp_memopt == 1` (0x577f0-0x57804); ours now does the same. Vendor-equal
+  before only with `isp_memopt=1`.
+- Guard `t23_mdns_con_thres_2101_check`: binary oracle of the whole live writer against the stock function
+  (`tools/ko_emu/hand_t23/mdns_y_2d_param_cfg_2101.spec`: all 48 interpolated inputs, every register write,
+  `isp_memopt` 0/1/2), 300 cases equal; 4 built mutants die (the old lost low byte first). Host proof only.
+  Cross-SoC: the same line is in `driver/t31/tx_isp_tuning.c` (to be checked against the T31 vendor module).
+
 ## 2026-12-24: T23 IVDC ring guard after a ring free (openimp #2093)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_ivdc_free_ring` (direct mode) freed the channel 0 line ring but kept
   `regtrace_t23_ivdc_ring_n` / `regtrace_t23_ivdc_ring_paddr`; IVDC reg 0x34 still holds the freed address, so the
