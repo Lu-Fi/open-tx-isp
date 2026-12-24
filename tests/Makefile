@@ -4930,3 +4930,9 @@ t32_binoracle_privk:
 CHECK_TARGETS += t32_mxu2_par_1836_check
 t32_mxu2_par_1836_check:
 	sh ./check_t32_mxu2_par_1836.sh
+
+# T32 / T33 "ISP FLIP MODE" info text = the vendor's MSCA mirror / flip, not the sensor flip (openimp #1909)
+.PHONY: t3x_flip_text_1909_check
+CHECK_TARGETS += t3x_flip_text_1909_check
+t3x_flip_text_1909_check:
+	sh ./check_t3x_flip_text_1909.sh --mutate ../driver/t32

@@ -445,6 +445,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Comments: `tx_isp_vic_start` is stock 0x1bb8 (factory ko 0xf88), the core ISR stock 0x7b32c (factory ko 0x7acd0);
   `isr_spin_budget=0` (unbounded drain in the hard IRQ, vendor-equal) gets a module parameter description.
 
+## 2026-12-24: T32 / T33 info page: "ISP FLIP MODE" prints the MSCA mirror / flip like the vendor (openimp #1909)
+- `/proc/jz/isp/isp-m0` printed the sensor flip mode in `ISP FLIP MODE CH0..2`, so a camera with hflip + vflip showed
+  `mirror and flip` where the vendor page says `nomal` (same picture). The vendor `isp_info_base` (tx-isp-t33.ko
+  0xfbb6c; tx-isp-t32.ko alike) prints `tisp_g_hv_flip`: the MSCA output's mirror / flip word (+80 bits 0 and 2 ->
+  byte bits 0x04 / 0x10), which a sensor flip does not touch. `t33_info_show` now prints that byte
+  (`t32_tx_os_tisp_g_hv_flip`, output 0) through `t32_info_flip_text` (new `tx_isp_t32_info_flip.h`). The sensor
+  flip stays visible in the `t32 flip:` row. Host check `t3x_flip_text_1909_check` (every byte against the vendor
+  branch chain, the real T33 getter, 7 mutants, vendor instructions when `T33_OEM_KO` is set). Not device-tested.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
