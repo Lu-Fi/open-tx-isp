@@ -302,6 +302,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T21 review fixes 1: AE zone getter, tuning table slips, sensor fps guard (openimp #1971, #1974, #1975, #1979)
+- `isp_core_tunning_unlocked_ioctl`: the generic get path answered control 0x8000030 (AE zone statistics) with 0
+  without calling the getter, so `IMP_ISP_Tuning_GetAeZone` returned an untouched buffer. Every id now reaches the
+  dispatcher as in the vendor (tx-isp-t21.ko 0x5680 has no id test). The tail follows the vendor too: -515 from the
+  set dispatcher is 0 (0xc008561c returned it raw), only a get copies the record back (#1971).
+- `tisp_sdns_param_array_set` id 0xce refreshed the SDNS registers with four bytes of the AE ROI weight table as
+  the gain key (`&_scene_roui_weight + 0xb8`); it is `sdns_gain_old + 0x200` (vendor 0x1cdcc: .data + 0x41ff0) (#1974).
+- `tisp_clm_param_array_get` id 0x153 used the VALUE of `tiziano_clm_lut_shift` as the copy source (kernel oops on
+  a netlink tuning get); it copies from `&tiziano_clm_lut_shift` (vendor 0x24944) (#1975).
+- Sensor frame rate control 0x80000e0 with denominator 0 is refused with -EINVAL instead of reaching the sensor
+  driver's divide (beyond vendor, BEYOND_VENDOR row) (#1979).
+- Proof: `tests/check_t21_rev1224.sh --mutate`: vendor == ours for every id of the two tables
+  (`tests/t21pa_sdns.spec`, `tests/t21pa_clm.spec`) and for the tuning ioctl (`tools/ko_emu/oracle_t21_tun_ioctl.py`,
+  4000 cases); 13 built source mutants killed. Host proof only; device proof needed: GetAeZone returns changing zone
+  data on a T21 camera.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
