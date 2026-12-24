@@ -5304,3 +5304,10 @@ CHECK_TARGETS += t41_msca_fifo_2500_check
 .PHONY: t41_msca_fifo_2500_check
 t41_msca_fifo_2500_check:
 	sh ./check_t41_msca_fifo_2500.sh --mutate
+
+# openimp #2154: T41 tisp_bcsh_ct_update gates of stock 0x5df7c, no self-loop
+CHECK_TARGETS += t41_bcsh_ct_update_2154_check
+ORACLES += t41_bcsh_ct_update_2154_check
+.PHONY: t41_bcsh_ct_update_2154_check
+t41_bcsh_ct_update_2154_check:
+	sh ./check_t41_bcsh_ct_update_2154.sh --mutate
