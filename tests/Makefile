@@ -4978,3 +4978,9 @@ CHECK_TARGETS += t33_awbc_bank_1862_check
 t33_awbc_bank_1862_check:
 	sh ./check_t33_awbc_bank_1862.sh ../driver
 	sh ./check_t33_awbc_bank_1862.sh ../driver --mutate
+
+# T32 reference oracles: a strict exit for a missing input prints a SKIP line (openimp #1937; sweeps tell skip from fail by it)
+.PHONY: t32_skip_marker_1937_check
+CHECK_TARGETS += t32_skip_marker_1937_check
+t32_skip_marker_1937_check:
+	sh ./check_t32_skip_marker_1937.sh .
