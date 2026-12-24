@@ -4886,3 +4886,10 @@ ORACLES += t41_ioctl_mask_2149_check
 .PHONY: t41_ioctl_mask_2149_check
 t41_ioctl_mask_2149_check:
 	sh ./check_t41_ioctl_mask_2149.sh --mutate
+
+# openimp #2154: T41 tisp_bcsh_ct_update gates of stock 0x5df7c, no self-loop
+CHECK_TARGETS += t41_bcsh_ct_update_2154_check
+ORACLES += t41_bcsh_ct_update_2154_check
+.PHONY: t41_bcsh_ct_update_2154_check
+t41_bcsh_ct_update_2154_check:
+	sh ./check_t41_bcsh_ct_update_2154.sh --mutate
