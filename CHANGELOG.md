@@ -607,10 +607,11 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `driver/t41/audit/removed_unreachable.tsv`. Layout-pinned compare: 1521 functions SAME, only these two gone; text
   -488 bytes. Baselines of `lifted_ptr_scale_check` and the T41 call-arg check lose their rows.
 
-## 2026-12-22: T41 intp: signed simple_intp, no gain upper limit (openimp #1770 class, xsoc sweep)
+## 2026-12-22: T41 intp: signed simple_intp, no gain upper limit (openimp #1777, #1770 class, xsoc sweep)
 - `tisp_simple_intp` (T41) compared and shifted unsigned (`tx_isp_lerp_u32`); the vendor (tx-isp-t41.ko 0x18048) uses a signed `slt` and `sra 16` on the product: now `tx_isp_lerp_s32`. Differs only for table words or products >= 2^31.
 - `t41_{sdns,cdns,ydns,ysp,dmsc,mdns}_interpolate` refused every gain > 16.0 (and every gain with bit 31, e.g. the 0xFFFFFFFF initial cache) with -EINVAL; the vendor intp functions have no such limit (sra 16 of the gain, index >= 10 takes the last knot). Guard removed.
 - Guard `tests/check_t41_intp_sra_1222.sh` (7 mutants). T10/T20/T30 (Apical firmware, no tisp gain intp), T23 (already sra, #1397), T40 (unsigned `sltiu` index like the vendor): no deviation.
+- tests (openimp #1777): the T41 dnr/ysp/dmsc unit tests (`tx_isp_t41_{cdns,dmsc,mdns,sdns,ydns,ysp}_test.c`) now accept a gain near 0 instead of expecting the old upper-limit refusal; host unit tests only, no device run (vendor-equal, not beyond vendor).
 
 ## 2026-12-22: T41 ISP core init writes the two bus words like stock (openimp #1727, #539)
 - T41 `ispcore_core_ops_init` (stock tx-isp-t41.ko 0x72f68): the stock function writes `io + 0x1301206c = 0` and `io + 0x13012028 = 0x8840400f` on every enable with valid dimensions (0x733e4; reached directly in state 4 and from the end of the channel format loop, 0x7343c). Ours had both stores only in an `if (*state == 4)` arm that cannot run (the state was checked to be 2 just before), so the open driver never wrote them. Now written after the channel formats as in stock. Everything else of the function (init and deinit, the 160-byte `tisp_init` config block, counters, thread start / stop, format loop) already equals stock. Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t41_core_init_539y.py`, 800 states, 0 mismatches (63 before the fix, all the IO page), 487/487 stock instructions, 7 mutants die; guard `t41_frame_paths_1726_check`. Not device-tested yet (proof owed on a T41 cam: read both words back, frames flow).
