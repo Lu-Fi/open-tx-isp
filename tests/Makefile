@@ -4771,3 +4771,9 @@ t40_rmmod_slake_1128_check:
 .PHONY: t41_v4l2_k7_1820_check
 t41_v4l2_k7_1820_check:
 	sh ./check_t41_v4l2_k7_1820.sh --mutate
+
+# proof_audit.py rates a conf against the vendor module of its own SoC, in the block run and the global run alike (openimp #1885)
+.PHONY: proof_audit_soc_1885_check
+CHECK_TARGETS += proof_audit_soc_1885_check
+proof_audit_soc_1885_check:
+	sh ./check_proof_audit_soc_1885.sh --mutate

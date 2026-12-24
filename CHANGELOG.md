@@ -376,6 +376,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: tests: proof_audit rates a block against the vendor module of its own SoC (openimp #1885)
+- `tests/t33_binoracle/proof_audit.py` took the vendor function size (is a one-line body a stub or is the vendor
+  function trivial too?) from `T33_OEM_KO` for every conf. A `t32-*` block was therefore rated against the T32 module in
+  its block run (`T33_OEM_KO` = the T32 module) and against the T33 module in `t33_proof_audit`, and no `STUBS` setting
+  passed both (`private_clk_prepare_enable`: 100 bytes in T32, 16 in T33). `t32-*` confs now use `T32_OEM_KO` in both
+  runs (`run.sh` hands the block's module on), all others `T33_OEM_KO`. Without the module the size stays unchecked: a
+  name listed in `STUBS` stays listed (not counted as proven), one `SKIP (` line names the missing module, and
+  `T40_ORACLE_STRICT=1` fails. Guard `proof_audit_soc_1885_check` (8 cases, 6 mutants). Verdicts of the 759 audited
+  functions are unchanged.
+
 ## 2026-12-24: tests: T32 CLM / BCSH API oracles follow the production tisp_csc_api_get (openimp #1810)
 - `t32_clm_oracle`, `t32_clmf_oracle`, `t32_clmp_oracle` and `t32_bcshx_oracle` still modelled the reference build's
   `tisp_csc_api_get` (bin section path) and fed our code the bin mode; the production module (tx-isp-t32.ko 71bfc866,

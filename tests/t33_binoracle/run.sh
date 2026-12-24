@@ -9,6 +9,8 @@
 # (mutsplit.py, openimp #1790: a split at the first '|' silently applied another edit); ambiguous lines are refused.
 H=$(cd "$(dirname "$0")" && pwd); B=$1
 # proof guard (openimp #643): every FUNCS / PROVES name must have a real ported body in this block (static, runs without the vendor module)
+# a t32-* block runs with T33_OEM_KO = the vendor tx-isp-t32.ko: the audit rates it against that module too (openimp #1885)
+case "$B" in t32-*) T32_OEM_KO=${T32_OEM_KO:-${T33_OEM_KO:-}}; export T32_OEM_KO ;; esac
 python3 "$H/proof_audit.py" --block "$B" --check >&2 || { echo "t33_binoracle $B: FAIL proof audit (a function without a real body in FUNCS / PROVES; list it in STUBS or remove it from PROVES)"; exit 1; }
 KO=${T33_OEM_KO:-}; CC=${T33_CC:-${T40_CC:-}}
 [ -n "$B" ] && [ -r "$H/$B.conf" ] || { echo "usage: run.sh <block> (tests/t33_binoracle/<block>.conf)"; exit 2; }
