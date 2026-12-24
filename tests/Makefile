@@ -2624,6 +2624,13 @@ t31_gib_ir_2030_check:
 CHECK_TARGETS += t31_gib_ir_2030_check
 .PHONY: t31_gib_ir_2030_check
 
+# openimp #2029: T31 GB black-level lists of the bank land in the stock memory order (IR, B, Gb, Gr, R)
+t31_gb_blc_2029_check:
+	sh ./check_t31_gb_blc_2029.sh
+	sh ./check_t31_gb_blc_2029.sh --mutate
+CHECK_TARGETS += t31_gb_blc_2029_check
+.PHONY: t31_gb_blc_2029_check
+
 # openimp #2004: T31 WDR parameter bank offsets equal the 51 copies of the stock tiziano_wdr_params_refresh
 t31_wdr_params_2004_check:
 	sh ./check_t31_wdr_params_2004.sh
