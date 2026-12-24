@@ -5059,3 +5059,7 @@ check_t21_rev1224b:
 CHECK_TARGETS += check_t21_rev1224c
 check_t21_rev1224c:
 	sh ./check_t21_rev1224c.sh --mutate
+.PHONY: check_t21_core1225
+CHECK_TARGETS += check_t21_core1225
+check_t21_core1225:
+	sh ./check_t21_core1225.sh --mutate
