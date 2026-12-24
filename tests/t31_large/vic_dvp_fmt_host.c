@@ -25,6 +25,26 @@ int main(void)
 				else if (n - ok < 5) printf("DIFF m=%x g=%d md=%d old=%d/%x new=%d/%x\n", m, g, md, ro, o, rw, w);
 				cls[ro ? 7 : 0]++;
 			}
+	/* openimp #2011: the stock values of the 8-bit Bayer codes and of the unsupported range, by name */
+	{
+		static const struct { unsigned m; int g, ret; unsigned fmt; } v[] = {
+			{ 0x3001, DVP_PA_LOW_8BIT, 0, 0 }, { 0x3002, DVP_PA_LOW_8BIT, 0, 0 },
+			{ 0x3001, DVP_PA_HIGH_8BIT, 0, 0x100000 }, { 0x3002, DVP_PA_HIGH_8BIT, 0, 0x100000 },
+			{ 0x3001, DVP_PA_LOW_10BIT, -1, 0 }, { 0x3013, DVP_PA_LOW_8BIT, 0, 0 },
+			{ 0x3100, DVP_PA_LOW_8BIT, 0, 0 }, { 0x3015, DVP_PA_LOW_8BIT, -1, 0 },
+			{ 0x30ff, DVP_PA_LOW_10BIT, -1, 0 }, { 0x3110, DVP_PA_LOW_8BIT, -1, 0 },
+			{ 0x2011, DVP_PA_LOW_8BIT, 0, 0xc0000 }, { 0x1008, DVP_PA_LOW_8BIT, 0, 0x80000 },
+		};
+		for (unsigned i = 0; i < sizeof(v) / sizeof(v[0]); i++) {
+			struct tx_isp_dvp_bus d = { SENSOR_DVP_HREF_MODE, v[i].g };
+			unsigned w = 0xbeef;
+			int r = vic_dvp_input_fmt(&d, v[i].m, &w);
+			if (r != v[i].ret || (!r && w != v[i].fmt)) {
+				printf("STOCK m=%x g=%d: %d/%x, stock %d/%x\n", v[i].m, v[i].g, r, w, v[i].ret, v[i].fmt);
+				ok = -1;
+			}
+		}
+	}
 	printf("t31_large vic_dvp_fmt: %ld/%ld equal (%d error, %ld success cases)\n", ok, n, cls[7], n - cls[7]);
 	return ok != n;
 }

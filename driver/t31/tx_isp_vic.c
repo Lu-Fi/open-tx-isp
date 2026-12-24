@@ -1120,9 +1120,9 @@ static enum vic_dvp_class vic_dvp_classify(u32 mbus_code, u32 *fixed)
 			return VIC_DVP_8BIT;
 		if (mbus_code >= 0x3010 && mbus_code < 0x3013)	/* 12 bit Bayer */
 			return VIC_DVP_SPECIAL;
-		if (mbus_code >= 0x3110)
-			return VIC_DVP_BAD;
-		return VIC_DVP_NONE;	/* 0x3015..0x30ff: no format bits */
+		/* 0x3015..0x30ff and 0x3110..: stock 0x8f4-0x900 -> 0x9f8 "do not
+		 * support this format" (openimp #2011) */
+		return VIC_DVP_BAD;
 	}
 	if (mbus_code >= 0x300e && mbus_code < 0x3010)	/* 10 bit GBRG/RGGB */
 		return VIC_DVP_10BIT;
@@ -1130,10 +1130,10 @@ static enum vic_dvp_class vic_dvp_classify(u32 mbus_code, u32 *fixed)
 		return VIC_DVP_10BIT;
 	if (mbus_code == 0x3008)			/* 10 bit SGBRG */
 		return VIC_DVP_SPECIAL;
-	if (mbus_code >= 0x3001 && mbus_code < 0x3003) {	/* 2x8 bit Bayer */
-		*fixed = 0xc0000;
+	/* 2x8 bit Bayer: stock 0x8b0-0x8b8 -> 0x938: low pins give format 0
+	 * (move v1,zero at 0x944), high pins 0x100000 (openimp #2011) */
+	if (mbus_code >= 0x3001 && mbus_code < 0x3003)
 		return VIC_DVP_8BIT;
-	}
 	if (mbus_code == 0x2011 || (mbus_code >= 0x2002 && mbus_code < 0x2006)) {
 		*fixed = 0xc0000;
 		return VIC_DVP_NONE;
@@ -1170,7 +1170,7 @@ static int vic_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, u32 mbus_code, u3
 		}
 		return 0;
 	case VIC_DVP_8BIT:
-		/* the fixed bits (0xc0000 for 2x8 Bayer, 0 for RGBIR8) stay unless the high pins are used */
+		/* low pins: format 0; high pins 0x100000 */
 		*fmt = fixed;
 		if (dvp->gpio == DVP_PA_HIGH_8BIT)
 			*fmt = 0x100000;
