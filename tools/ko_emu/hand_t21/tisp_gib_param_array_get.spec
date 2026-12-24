@@ -1,0 +1,29 @@
+# tisp_gib_param_array_get (t21, openimp #1943): table ids 0x30..0x45 (the window the function checks) instead of a random u32 id, which only
+# ever took the "not support" branch; the tables of the switch are seeded and compared (GLOBAL).
+tisp_gib_param_array_get tisp_gib_param_array_get v0 r:0x2e:0x47 pbuf:512 pbuf:512
+tisp_gib_param_array_get tisp_gib_param_array_get v0 u32 pbuf:512 pbuf:512
+NOP isp_printf
+CALLS isp_printf:0
+KEEPV1
+GLOBAL tiziano_gib_config_line tiziano_gib_config_line 24
+GLOBAL gib_ir_point gib_ir_point 16
+GLOBAL gib_ir_reser gib_ir_reser 60
+GLOBAL tiziano_gib_b_ir_linear tiziano_gib_b_ir_linear 8
+GLOBAL tiziano_gib_deir_b_h tiziano_gib_deir_b_h 132
+GLOBAL tiziano_gib_deir_b_l tiziano_gib_deir_b_l 132
+GLOBAL tiziano_gib_deir_b_m tiziano_gib_deir_b_m 132
+GLOBAL tiziano_gib_deir_g_h tiziano_gib_deir_g_h 132
+GLOBAL tiziano_gib_deir_g_l tiziano_gib_deir_g_l 132
+GLOBAL tiziano_gib_deir_g_m tiziano_gib_deir_g_m 132
+GLOBAL tiziano_gib_deir_matrix_h tiziano_gib_deir_matrix_h 60
+GLOBAL tiziano_gib_deir_matrix_l tiziano_gib_deir_matrix_l 60
+GLOBAL tiziano_gib_deir_matrix_m tiziano_gib_deir_matrix_m 60
+GLOBAL tiziano_gib_deir_r_h tiziano_gib_deir_r_h 132
+GLOBAL tiziano_gib_deir_r_l tiziano_gib_deir_r_l 132
+GLOBAL tiziano_gib_deir_r_m tiziano_gib_deir_r_m 132
+GLOBAL tiziano_gib_deirm_blc_b_linear tiziano_gib_deirm_blc_b_linear 36
+GLOBAL tiziano_gib_deirm_blc_gb_linear tiziano_gib_deirm_blc_gb_linear 36
+GLOBAL tiziano_gib_deirm_blc_gr_linear tiziano_gib_deirm_blc_gr_linear 36
+GLOBAL tiziano_gib_deirm_blc_ir_linear tiziano_gib_deirm_blc_ir_linear 36
+GLOBAL tiziano_gib_deirm_blc_r_linear tiziano_gib_deirm_blc_r_linear 36
+GLOBAL tiziano_gib_r_g_linear tiziano_gib_r_g_linear 8

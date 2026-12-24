@@ -1,0 +1,37 @@
+# tisp_sdns_param_array_get (t21, openimp #1943): table ids 0xb1..0xce (the window the function checks) instead of a random u32 id, which only
+# ever took the "not support" branch; the tables of the switch are seeded and compared (GLOBAL).
+tisp_sdns_param_array_get tisp_sdns_param_array_get v0 r:0xaf:0xd0 pbuf:512 pbuf:512
+tisp_sdns_param_array_get tisp_sdns_param_array_get v0 u32 pbuf:512 pbuf:512
+NOP isp_printf
+CALLS isp_printf:0
+KEEPV1
+GLOBAL sdns_top_func_array sdns_top_func_array 8
+GLOBAL sdns_c_bas_wei_array sdns_c_bas_wei_array 36
+GLOBAL sdns_c_flu_cal_array sdns_c_flu_cal_array 36
+GLOBAL sdns_c_flu_npv_array sdns_c_flu_npv_array 64
+GLOBAL sdns_c_flu_stren_array sdns_c_flu_stren_array 36
+GLOBAL sdns_c_fus_mod_array sdns_c_fus_mod_array 36
+GLOBAL sdns_y_bil_npv_array sdns_y_bil_npv_array 60
+GLOBAL sdns_y_bil_stren_array sdns_y_bil_stren_array 36
+GLOBAL sdns_y_bsp_npv_array sdns_y_bsp_npv_array 64
+GLOBAL sdns_y_bsp_segop_array sdns_y_bsp_segop_array 36
+GLOBAL sdns_y_bsp_stren_array sdns_y_bsp_stren_array 36
+GLOBAL sdns_y_dsp_npv_array sdns_y_dsp_npv_array 64
+GLOBAL sdns_y_dsp_segop_array sdns_y_dsp_segop_array 36
+GLOBAL sdns_y_dsp_stren_array sdns_y_dsp_stren_array 36
+GLOBAL sdns_y_dtl_npv_0_array sdns_y_dtl_npv_0_array 36
+GLOBAL sdns_y_dtl_npv_1_array sdns_y_dtl_npv_1_array 36
+GLOBAL sdns_y_dtl_npv_2_array sdns_y_dtl_npv_2_array 36
+GLOBAL sdns_y_dtl_npv_3_array sdns_y_dtl_npv_3_array 36
+GLOBAL sdns_y_dtl_npv_4_array sdns_y_dtl_npv_4_array 36
+GLOBAL sdns_y_dtl_segop_array sdns_y_dtl_segop_array 36
+GLOBAL sdns_y_dtl_stren_array sdns_y_dtl_stren_array 36
+GLOBAL sdns_y_dtl_thres_array sdns_y_dtl_thres_array 36
+GLOBAL sdns_y_fus_npv_array sdns_y_fus_npv_array 64
+GLOBAL sdns_y_fus_segop_array sdns_y_fus_segop_array 36
+GLOBAL sdns_y_fus_slope_array sdns_y_fus_slope_array 36
+GLOBAL sdns_y_fus_stren_array sdns_y_fus_stren_array 36
+GLOBAL sdns_y_lum_divop_array sdns_y_lum_divop_array 36
+GLOBAL sdns_y_lum_npv_array sdns_y_lum_npv_array 64
+GLOBAL sdns_y_lum_segop_array sdns_y_lum_segop_array 36
+GLOBAL sdns_y_lum_stren_array sdns_y_lum_stren_array 36

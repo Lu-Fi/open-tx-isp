@@ -1,0 +1,52 @@
+# tisp_dmsc_param_array_get (t21, openimp #1943): table ids 0x4f..0x7b (the window the function checks) instead of a random u32 id, which only
+# ever took the "not support" branch; the tables of the switch are seeded and compared (GLOBAL).
+tisp_dmsc_param_array_get tisp_dmsc_param_array_get v0 r:0x4d:0x7d pbuf:512 pbuf:512
+tisp_dmsc_param_array_get tisp_dmsc_param_array_get v0 u32 pbuf:512 pbuf:512
+NOP isp_printf
+CALLS isp_printf:0
+KEEPV1
+GLOBAL dmsc_uu_np_array dmsc_uu_np_array 64
+GLOBAL dmsc_aa_stren_array dmsc_aa_stren_array 36
+GLOBAL dmsc_aa_thres_1_array dmsc_aa_thres_1_array 36
+GLOBAL dmsc_alias_dir_thres_array dmsc_alias_dir_thres_array 36
+GLOBAL dmsc_alias_par_array dmsc_alias_par_array 16
+GLOBAL dmsc_alias_stren_array dmsc_alias_stren_array 36
+GLOBAL dmsc_alias_thres_1_array dmsc_alias_thres_1_array 36
+GLOBAL dmsc_alias_thres_2_array dmsc_alias_thres_2_array 36
+GLOBAL dmsc_dir_par_array dmsc_dir_par_array 36
+GLOBAL dmsc_fc_alias_stren_array dmsc_fc_alias_stren_array 36
+GLOBAL dmsc_fc_par_array dmsc_fc_par_array 36
+GLOBAL dmsc_fc_t1_stren_array dmsc_fc_t1_stren_array 36
+GLOBAL dmsc_fc_t1_thres_array dmsc_fc_t1_thres_array 36
+GLOBAL dmsc_fc_t2_stren_array dmsc_fc_t2_stren_array 36
+GLOBAL dmsc_fc_t3_stren_array dmsc_fc_t3_stren_array 36
+GLOBAL dmsc_hv_stren_array dmsc_hv_stren_array 36
+GLOBAL dmsc_hv_thres_1_array dmsc_hv_thres_1_array 36
+GLOBAL dmsc_hvaa_stren_array dmsc_hvaa_stren_array 36
+GLOBAL dmsc_hvaa_thres_1_array dmsc_hvaa_thres_1_array 36
+GLOBAL dmsc_nor_alias_thres_array dmsc_nor_alias_thres_array 36
+GLOBAL dmsc_nor_par_array dmsc_nor_par_array 16
+GLOBAL dmsc_out_opt dmsc_out_opt 4
+GLOBAL dmsc_rgb_alias_par_array dmsc_rgb_alias_par_array 8
+GLOBAL dmsc_rgb_alias_stren_array dmsc_rgb_alias_stren_array 36
+GLOBAL dmsc_rgb_dir_thres_array dmsc_rgb_dir_thres_array 36
+GLOBAL dmsc_sp_alias_par_array dmsc_sp_alias_par_array 8
+GLOBAL dmsc_sp_alias_thres_array dmsc_sp_alias_thres_array 36
+GLOBAL dmsc_sp_d_b_stren_array dmsc_sp_d_b_stren_array 36
+GLOBAL dmsc_sp_d_b_wei_np_array dmsc_sp_d_b_wei_np_array 64
+GLOBAL dmsc_sp_d_brig_thres_array dmsc_sp_d_brig_thres_array 36
+GLOBAL dmsc_sp_d_dark_thres_array dmsc_sp_d_dark_thres_array 36
+GLOBAL dmsc_sp_d_par_array dmsc_sp_d_par_array 32
+GLOBAL dmsc_sp_d_sigma_3_np_array dmsc_sp_d_sigma_3_np_array 64
+GLOBAL dmsc_sp_d_w_stren_array dmsc_sp_d_w_stren_array 36
+GLOBAL dmsc_sp_d_w_wei_np_array dmsc_sp_d_w_wei_np_array 64
+GLOBAL dmsc_sp_ud_b_stren_array dmsc_sp_ud_b_stren_array 36
+GLOBAL dmsc_sp_ud_b_wei_np_array dmsc_sp_ud_b_wei_np_array 64
+GLOBAL dmsc_sp_ud_brig_thres_array dmsc_sp_ud_brig_thres_array 36
+GLOBAL dmsc_sp_ud_dark_thres_array dmsc_sp_ud_dark_thres_array 36
+GLOBAL dmsc_sp_ud_par_array dmsc_sp_ud_par_array 32
+GLOBAL dmsc_sp_ud_w_stren_array dmsc_sp_ud_w_stren_array 36
+GLOBAL dmsc_sp_ud_w_wei_np_array dmsc_sp_ud_w_wei_np_array 64
+GLOBAL dmsc_uu_par_array dmsc_uu_par_array 12
+GLOBAL dmsc_uu_stren_array dmsc_uu_stren_array 36
+GLOBAL dmsc_uu_thres_array dmsc_uu_thres_array 36

@@ -1,0 +1,33 @@
+# tisp_adr_param_array_set (t21, openimp #1943): table ids 0x16b..0x184 (the window the function checks) instead of a random u32 id, which only
+# ever took the "not support" branch; the tables of the switch are seeded and compared (GLOBAL).
+tisp_adr_param_array_set tisp_adr_param_array_set v0 r:0x169:0x186 buf:2048
+tisp_adr_param_array_set tisp_adr_param_array_set v0 u32 buf:2048
+NOP isp_printf
+CALLS isp_printf:0 tiziano_adr_params_init:0
+KEEPV1
+GLOBAL param_adr_ct_par_array param_adr_ct_par_array 32
+GLOBAL param_adr_weight_20_lut_array param_adr_weight_20_lut_array 128
+GLOBAL param_adr_weight_02_lut_array param_adr_weight_02_lut_array 128
+GLOBAL param_adr_weight_12_lut_array param_adr_weight_12_lut_array 128
+GLOBAL param_adr_weight_22_lut_array param_adr_weight_22_lut_array 128
+GLOBAL param_adr_weight_21_lut_array param_adr_weight_21_lut_array 128
+GLOBAL param_adr_ctc_kneepoint_array param_adr_ctc_kneepoint_array 32
+GLOBAL param_adr_min_kneepoint_array param_adr_min_kneepoint_array 92
+GLOBAL param_adr_map_kneepoint_array param_adr_map_kneepoint_array 92
+GLOBAL param_adr_coc_kneepoint_array param_adr_coc_kneepoint_array 84
+GLOBAL param_adr_centre_w_dis_array param_adr_centre_w_dis_array 124
+GLOBAL param_adr_contrast_w_dis_array param_adr_contrast_w_dis_array 128
+GLOBAL param_adr_stat_block_hist_diff_array param_adr_stat_block_hist_diff_array 16
+GLOBAL adr_tm_base_lut adr_tm_base_lut 36
+GLOBAL adr_gam_x adr_gam_x 516
+GLOBAL adr_gam_y adr_gam_y 516
+GLOBAL adr_light_end adr_light_end 116
+GLOBAL adr_block_light adr_block_light 60
+GLOBAL adr_map_mode adr_map_mode 44
+GLOBAL adr_ev_list adr_ev_list 36
+GLOBAL adr_ligb_list adr_ligb_list 36
+GLOBAL adr_mapb1_list adr_mapb1_list 36
+GLOBAL adr_mapb2_list adr_mapb2_list 36
+GLOBAL adr_mapb3_list adr_mapb3_list 36
+GLOBAL adr_mapb4_list adr_mapb4_list 36
+GLOBAL adr_blp2_list adr_blp2_list 36

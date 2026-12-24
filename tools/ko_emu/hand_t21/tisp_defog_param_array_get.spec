@@ -1,0 +1,30 @@
+# tisp_defog_param_array_get (t21, openimp #1943): table ids 0x154..0x16a (the window the function checks) instead of a random u32 id, which only
+# ever took the "not support" branch; the tables of the switch are seeded and compared (GLOBAL).
+tisp_defog_param_array_get tisp_defog_param_array_get v0 r:0x152:0x16c pbuf:512 pbuf:512
+tisp_defog_param_array_get tisp_defog_param_array_get v0 u32 pbuf:512 pbuf:512
+NOP isp_printf
+CALLS isp_printf:0
+KEEPV1
+GLOBAL param_defog_weightlut20 param_defog_weightlut20 128
+GLOBAL defog_ev_list defog_ev_list 36
+GLOBAL defog_rgbra_list defog_rgbra_list 36
+GLOBAL defog_trsy0_list defog_trsy0_list 36
+GLOBAL defog_trsy1_list defog_trsy1_list 36
+GLOBAL defog_trsy2_list defog_trsy2_list 36
+GLOBAL defog_trsy3_list defog_trsy3_list 36
+GLOBAL defog_trsy4_list defog_trsy4_list 36
+GLOBAL param_defog_blk_trans_array param_defog_blk_trans_array 40
+GLOBAL param_defog_cent3_w_dis_array param_defog_cent3_w_dis_array 96
+GLOBAL param_defog_cent5_w_dis_array param_defog_cent5_w_dis_array 124
+GLOBAL param_defog_col_ct_array param_defog_col_ct_array 56
+GLOBAL param_defog_col_var_array param_defog_col_var_array 40
+GLOBAL param_defog_ct_par_array param_defog_ct_par_array 16
+GLOBAL param_defog_dark_ct_array param_defog_dark_ct_array 56
+GLOBAL param_defog_dark_spe_w_array param_defog_dark_spe_w_array 44
+GLOBAL param_defog_detail_ct_array param_defog_detail_ct_array 40
+GLOBAL param_defog_over_expo_w_array param_defog_over_expo_w_array 44
+GLOBAL param_defog_soft_ct_par_array param_defog_soft_ct_par_array 24
+GLOBAL param_defog_weightlut02 param_defog_weightlut02 128
+GLOBAL param_defog_weightlut12 param_defog_weightlut12 128
+GLOBAL param_defog_weightlut21 param_defog_weightlut21 128
+GLOBAL param_defog_weightlut22 param_defog_weightlut22 128

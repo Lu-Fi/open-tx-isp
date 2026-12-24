@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: tools: T21 *_param_array_get/set oracle specs with real table ids (openimp #1943)
+- 22 hand specs `tools/ko_emu/hand_t21/tisp_<block>_param_array_get|set.spec`: the table id is drawn from the window the
+  function checks (awb 0x16..0x2e, gib 0x30..0x45, dmsc 0x4f..0x7b, ccm 0x7c..0x82, sharpen 0x83..0x8f, dpc 0x90..0xb0,
+  sdns 0xb1..0xce, mdns 0xcf..0x150, clm 0x151, defog 0x154..0x16a, adr 0x16b..0x184, hldc 0x185, ae 0x1..0x15, gamma
+  0x2f) instead of a random u32, which only ever took the "not support" branch; every table of the switch that both
+  sides hold under the same name and size is seeded and compared (GLOBAL); the set functions get a real source buffer.
+- Strict class WEAK -> PROVEN (4/4 mutants each): `tisp_awb_param_array_get`, `tisp_gib_param_array_get`,
+  `tisp_dmsc_param_array_get/set`, `tisp_sharpen_param_array_get/set`, `tisp_sdns_param_array_get`,
+  `tisp_dpc_param_array_get/set`, `tisp_clm_param_array_set`, `tisp_defog_param_array_get/set`,
+  `tisp_adr_param_array_get/set`, `tisp_ae_param_array_get` (15). More mutants dead but still WEAK: gamma get / set, ccm
+  get, mdns get / set, hldc get, ae set (7).
+- `tisp_sdns_param_array_set` id 0xce mismatches the vendor (known: openimp #1974), spec not committed. Host-only.
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte

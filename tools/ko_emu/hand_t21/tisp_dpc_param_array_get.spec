@@ -1,0 +1,40 @@
+# tisp_dpc_param_array_get (t21, openimp #1943): table ids 0x90..0xb0 (the window the function checks) instead of a random u32 id, which only
+# ever took the "not support" branch; the tables of the switch are seeded and compared (GLOBAL).
+tisp_dpc_param_array_get tisp_dpc_param_array_get v0 r:0x8e:0xb2 pbuf:512 pbuf:512
+tisp_dpc_param_array_get tisp_dpc_param_array_get v0 u32 pbuf:512 pbuf:512
+NOP isp_printf
+CALLS isp_printf:0
+KEEPV1
+GLOBAL ctr_md_np_array ctr_md_np_array 64
+GLOBAL ctr_con_par_array ctr_con_par_array 20
+GLOBAL ctr_eh_thres_array ctr_eh_thres_array 36
+GLOBAL ctr_el_thres_array ctr_el_thres_array 36
+GLOBAL ctr_md_thres_array ctr_md_thres_array 36
+GLOBAL ctr_stren_array ctr_stren_array 36
+GLOBAL dpc_d_m1_con_par_array dpc_d_m1_con_par_array 56
+GLOBAL dpc_d_m1_l0_dthres_array dpc_d_m1_l0_dthres_array 36
+GLOBAL dpc_d_m1_l0_fthres_array dpc_d_m1_l0_fthres_array 36
+GLOBAL dpc_d_m1_l1_d1_thres_array dpc_d_m1_l1_d1_thres_array 36
+GLOBAL dpc_d_m1_l1_d2_thres_array dpc_d_m1_l1_d2_thres_array 36
+GLOBAL dpc_d_m1_l1_hthres_array dpc_d_m1_l1_hthres_array 36
+GLOBAL dpc_d_m1_l1_lthres_array dpc_d_m1_l1_lthres_array 36
+GLOBAL dpc_d_m1_level_array dpc_d_m1_level_array 36
+GLOBAL dpc_d_m2_con_par_array dpc_d_m2_con_par_array 24
+GLOBAL dpc_d_m2_l0_thres_array dpc_d_m2_l0_thres_array 36
+GLOBAL dpc_d_m2_l1_ldthres_array dpc_d_m2_l1_ldthres_array 36
+GLOBAL dpc_d_m2_l1_pdthres_array dpc_d_m2_l1_pdthres_array 36
+GLOBAL dpc_d_m2_level_array dpc_d_m2_level_array 36
+GLOBAL dpc_s_con_par_array dpc_s_con_par_array 20
+GLOBAL dpc_s_text_thres_array dpc_s_text_thres_array 36
+GLOBAL rdns_con_par_array rdns_con_par_array 40
+GLOBAL rdns_g_lum_np_array rdns_g_lum_np_array 64
+GLOBAL rdns_g_std_np_array rdns_g_std_np_array 64
+GLOBAL rdns_rb_lum_np_array rdns_rb_lum_np_array 64
+GLOBAL rdns_rb_std_np_array rdns_rb_std_np_array 64
+GLOBAL rdns_std_thres_array rdns_std_thres_array 36
+GLOBAL rdns_stren_array rdns_stren_array 36
+GLOBAL rdns_uu_np_array rdns_uu_np_array 64
+GLOBAL rdns_uv_fthres_array rdns_uv_fthres_array 36
+GLOBAL rdns_uv_tthres_array rdns_uv_tthres_array 36
+GLOBAL rdns_y_fthres_array rdns_y_fthres_array 36
+GLOBAL rdns_y_tthres_array rdns_y_tthres_array 36
