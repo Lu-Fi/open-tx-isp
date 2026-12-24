@@ -17,3 +17,12 @@ t41	fs_resume_module	ho1224_t41_check
 t41	tisp_tmo_deinit	ho1224_t41_check
 t23	tiziano_awb_set_lum_th_freq	t23_awb_lum_1524_check
 t23	isp_tlib_api_s_awb_zone_weight	t23_awb_zone_1637_check
+t40	video_input_cmd_open	t40_ho1224_check
+t40	__private_spin_lock_irqsave	t40_ho1224_check
+t40	__vb2_queue_cancel	t40_ho1224_check
+t40	ispvic_frame_channel_clearbuf	t40_ho1224_check
+t40	tisp_wdr_paixu_part_0	t40_ho1224_check
+t40	csi_core_ops_init	t40_ho1224_check
+t40	tx_vic_enable_irq	t40_ho1224_check
+t40	regtrace_core_irq_oem_enable	t40_ho1224_check
+t40	t40_af_hw_wr	t40_ho1224_check
