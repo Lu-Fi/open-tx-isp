@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 core remove cancels the frame works before the deinit (openimp #2146, A-04)
+
+- `ispcore_sd` was never cleared and `main_fs_work` / `main_fd_work` / `t41_native_awb_work` were cancelled only
+  in `cleanup_module`, after `tx_isp_subdev_deinit` (free_irq + iounmap) and `kfree(core)`: a work queued by the
+  last frame IRQ could run on the unmapped ISP and the freed core at rmmod / unbind. `tx_isp_core_remove` now
+  clears `ispcore_sd` when it is this subdev (the works return on NULL) and cancels the three works before the
+  deinit. Beyond vendor (stock 0x750c4 has no cancel); BEYOND_VENDOR row. A-06 (stock calls tisp_deinit(0) on
+  remove; ours deinits in the core-ops off path, a remove-time call needs a double-free audit), A-11, A-12 open.
+  Proof: `t41_core_remove_2146_check` (source guard, 4 source mutants; `model_t41_core_remove_2146.py` 400 cases:
+  ispcore_sd 0 at the first cancel iff it was this subdev, three cancels before the deinit before kfree(core);
+  old code: every core case fails; 4 rebuilt mutants die). Host only; device proof owed (rmmod right after stream
+  off, no oops).
+
 ## 2026-12-24: T41 BCSH CT update no longer hangs the event thread (openimp #2154, B-01)
 
 - `tisp_bcsh_ct_update` (event 11 via `tisp_ct_update`, also `tisp_bypass_update`) called

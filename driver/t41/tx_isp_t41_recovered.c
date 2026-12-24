@@ -46570,6 +46570,17 @@ int tx_isp_core_remove(struct platform_device *pdev)
 		core->channels = NULL;
 	}
 
+	/*
+	 * Beyond vendor (stock 0x750c4 frees the core with no work cancel, openimp #2146 A-04): the frame works read
+	 * ispcore_sd (NULL -> return) and the core behind it.  Drop the pointer first, then wait for a work queued by
+	 * the last frame IRQ, so none runs on the unmapped ISP or the freed core below.
+	 */
+	if (READ_ONCE(ispcore_sd) == (uint32_t)(uintptr_t)module)
+		WRITE_ONCE(ispcore_sd, 0);
+	smp_mb();
+	cancel_work_sync((struct work_struct *)(void *)main_fs_work);
+	cancel_work_sync(&main_fd_work);
+	cancel_work_sync(&t41_native_awb_work);
 	tx_isp_subdev_deinit(module);
 	private_platform_set_drvdata(pdev, NULL);
 	private_kfree(core);
