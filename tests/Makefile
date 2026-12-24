@@ -5079,3 +5079,10 @@ ORACLES += t41_unreg_platforms_2146_check
 .PHONY: t41_unreg_platforms_2146_check
 t41_unreg_platforms_2146_check:
 	sh ./check_t41_unreg_platforms_2146.sh --mutate
+
+# openimp #2152: T41 GetAeScenceAttr luma = stock tisp_ae_api_get_luma (0x2b6bc)
+CHECK_TARGETS += t41_ae_luma_2152_check
+ORACLES += t41_ae_luma_2152_check
+.PHONY: t41_ae_luma_2152_check
+t41_ae_luma_2152_check:
+	sh ./check_t41_ae_luma_2152.sh --mutate

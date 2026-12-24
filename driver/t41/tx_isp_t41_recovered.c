@@ -11488,11 +11488,33 @@ static u32 *t41_vae_scene_info(void)
  *   comp = bank +1992, comp mode = 3 if +1988 else 1 (0x2bc88..0x2bca0)
  *   start = 3 + bank +360 if state +8566 == 1 else 1 (0x2bcac / 0x2bda8)
  *   stable / target / mean = state +8568 != 0 / +8570 / +8572 (0x2bccc..)
- * The luma words stay the driver's own (stock: tisp_ae_api_get_luma).
+ * luma (+32) = tisp_ae_api_get_luma (0x2bcf8, openimp #2152); the scene luma (+36, stock
+ * tisp_ae_api_get_scene_luma 0x2ba88) stays the driver's own.
  */
 static inline void t41_sc_st32(u8 *out, unsigned int off, u32 v)
 {
     memcpy(out + off, &v, 4);
+}
+
+/*
+ * Stock tisp_ae_api_get_luma (0x2b6bc): mean of the 256-bin AE histogram (state +0) over the zone pixel count
+ * bank +1802 * bank +1806 * state +8700 * state +8730 (u32 products), one byte.  A zero count gives 0 (XBurst2 divu
+ * lo 0, #1501).  ae_info[ch] must be live (caller: t41_vae_scene_info).
+ */
+static void tisp_ae_api_get_luma(uint32_t ch, u8 *out)
+{
+    const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+    const u8 *bank = (const u8 *)(uintptr_t)info[0];
+    const u32 *hist = (const u32 *)(uintptr_t)info[1];
+    const u8 *st = (const u8 *)hist;
+    u32 sum = 0, den, i;
+
+    for (i = 0; i < 256; i++)
+        sum += i * hist[i];
+    den = (u32)*(const u16 *)(bank + 1802) * *(const u16 *)(bank + 1806);
+    den *= *(const u16 *)(st + 8700);
+    den *= *(const u16 *)(st + 8730);
+    *out = den ? (u8)(sum / den) : 0;
 }
 
 static void t41_vae_scene_get(const u32 *info, u8 *out)
@@ -11529,6 +11551,12 @@ static void t41_vae_scene_get(const u32 *info, u8 *out)
     out[40] = *(const u16 *)(st + 8568) != 0;
     t41_sc_st32(out, 44, *(const u16 *)(st + 8570));
     t41_sc_st32(out, 48, *(const u16 *)(st + 8572));
+    {
+        u8 luma;
+
+        tisp_ae_api_get_luma(0, &luma);
+        t41_sc_st32(out, 32, luma);	/* stock 0x2bd08 sw v0,32(t5) */
+    }
 }
 
 static int t41_tuning_ae_scence(unsigned int channel, unsigned int is_get,
