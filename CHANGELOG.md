@@ -48,6 +48,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the dark. Now 64 bit; the AE itself does not use the value.
 - Guard `t23_ev_attr_time_2521_check` (1 .. 65535 lines, 2 mutants). Jooan A6M .30 (T23), 10 fps: 4422 -> 99866 us.
 
+## 2026-12-24: T23 VIC start programs the sensor crop words like stock (openimp #2092)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_vic_start_repaired` against stock `tx_isp_vic_start`
+  (tx-isp-t23.ko 8237acb1, .text 0x290): reg 0x110 low half came from `attr+0x44` (the hcrop flag, le32) instead of
+  u16 `attr+0x50`; 0x114/0x118/0x11c and 0x104/0x108 were forced 0 instead of u16 `attr+0x54/0x58/0x5c` and
+  `0x56<<16|0x52` / `0x5e<<16|0x5a`; an invalid frame mode wrote 0x4440 into 0x1ac/0x1a8 (stock logs and skips);
+  the open `0x10 = 1` after the idle wait overwrote the SONY_MIPI value 0x20000. All like stock now; the documented
+  open delta `0x10 = 1` stays for OTHER_MIPI (device-tested). No change for sensors with zero crop words and
+  OTHER_MIPI (all tested so far). `driver/t23/docs/START_STOP_SEQUENCE_STOCK_VS_OPEN.md` updated.
+- Guard `t23_vic_start_2092_check`: host model of the real body, 400 random attrs x frame modes x MIPI modes against
+  the stock field table, 11 source mutants (the four old defects first) die. Device T23 .30 (OTHER_MIPI):
+  the runs of the 2026-12-26 entries, pictures right.
+
 ## 2026-12-24: T23 AWB zone weights take effect like stock (openimp #2098)
 - `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the zone weight mesh (`_awb_wght` of
   the bin) was used only in the distance normaliser; stock `Tiziano_Awb_Ct_Detect` weights both means with it:

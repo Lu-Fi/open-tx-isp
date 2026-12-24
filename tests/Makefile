@@ -5519,3 +5519,10 @@ t23_awb_bank_2097_check:
 CHECK_TARGETS += t23_frame_drop_2090_check
 t23_frame_drop_2090_check:
 	sh ./check_t23_frame_drop_2090.sh --mutate
+
+# openimp #2092: T23 VIC start writes the mipi_sc words, the frame-mode table and keeps SONY 0x10 like stock
+# tx_isp_vic_start (host model of the real body, 11 source mutants must die)
+.PHONY: t23_vic_start_2092_check
+CHECK_TARGETS += t23_vic_start_2092_check
+t23_vic_start_2092_check:
+	sh ./check_t23_vic_start_2092.sh --mutate
