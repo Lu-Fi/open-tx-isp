@@ -2601,6 +2601,13 @@ t31_adr_bank_2022_check:
 CHECK_TARGETS += t31_adr_bank_2022_check
 .PHONY: t31_adr_bank_2022_check
 
+# openimp #2032: Kbuild build guards hang on "always" and "always-y" (kernel 5.x+ ignores plain "always")
+kbuild_always_2032_check:
+	sh ./check_kbuild_always_2032.sh
+	sh ./check_kbuild_always_2032.sh --mutate
+CHECK_TARGETS += kbuild_always_2032_check
+.PHONY: kbuild_always_2032_check
+
 # openimp #2004: T31 WDR parameter bank offsets equal the 51 copies of the stock tiziano_wdr_params_refresh
 t31_wdr_params_2004_check:
 	sh ./check_t31_wdr_params_2004.sh
