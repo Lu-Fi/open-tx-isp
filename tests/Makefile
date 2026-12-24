@@ -4401,3 +4401,11 @@ t31_private_iface_1911_check:
 CHECK_TARGETS += t31_mdns_intp_null_1911_check
 t31_mdns_intp_null_1911_check:
 	sh ./check_t31_mdns_intp_null_1911.sh --mutate
+
+# openimp #1928: T31 ae0_tune2 luma phase against the stock instructions (tx-isp-t31.ko 0x50de8, 0x50e34..0x50eec) in
+# Unicorn with source mutations; the vendor proof of ae0luma.basepatch of the ae0tune / aesp1126 / flk1161 self oracles
+.PHONY: t31_ae0_luma_check
+CHECK_TARGETS += t31_ae0_luma_check
+ORACLES += t31_ae0_luma_check
+t31_ae0_luma_check:
+	sh ./check_t31_ae0_luma.sh --mutate
