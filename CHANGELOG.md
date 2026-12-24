@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 SetCCMAttr manual matrix works when BCSH carries the colour matrix; GetCCMAttr returns the live CCM (openimp #2024)
+- `tisp_bcsh_set_attr` mode 1 copied the identity matrix into the six BCSH matrices; the stock (0x2b95c) copies the
+  user matrix (attribute bytes 4..39). It cleared all three `Sthres` words (stock: word 0 only). In any other mode it
+  ran the whole `tiziano_bcsh_params_refresh` (dropping tool-tuned BCSH lists and RGB offsets); the stock re-reads
+  only the six matrices and the two `Sthres` lists from the bank.
+- `tiziano_ct_ccm_interpolation` mirrors the interpolated matrix into `ccm_ctrl` words 1..9 like the stock
+  (0x27254-0x27274), so `tisp_ccm_get_attr` (GetCCMAttr) returns the live matrix.
+- Proof: `t31_bcsh_attr_2024_check` (host run of the source function, stock bank offsets read from the ko, 7
+  mutants); binary oracle block `ccm` now compares `ccm_ctrl` (2 more mutations). Not device-tested.
+
 ## 2026-12-24: T31 build guards run in kernel 7.x builds (openimp #2032, part 1)
 - The export whitelist check and the libgcc import check (#1166) hung on `always += <file>`, which kbuild of kernel
   5.x and later ignores (`always-y` only): both never ran in 7.x builds. `driver/t31/Kbuild` now sets `always` and

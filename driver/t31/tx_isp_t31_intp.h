@@ -113,8 +113,9 @@ static inline void t31_ccm_blend(int32_t *out, const int32_t *hi, const int32_t 
 
 static inline uint32_t t31_absdiff(uint32_t a, uint32_t b) { return b < a ? a - b : b - a; }
 
-static inline void t31_ct_ccm_interp(uint32_t ct, uint32_t thr, uint32_t *flag, uint32_t *last, uint32_t real,
-				     int32_t *out, const int32_t *d, const int32_t *t, const int32_t *a)
+/* returns 1 when it wrote the matrix, 0 on the two early returns */
+static inline int t31_ct_ccm_interp(uint32_t ct, uint32_t thr, uint32_t *flag, uint32_t *last, uint32_t real,
+				    int32_t *out, const int32_t *d, const int32_t *t, const int32_t *a)
 {
 	uint32_t b_d = 5000 - thr, b_dt = thr + 3800, b_t = 3800 - thr, b_ta = thr + 2800, span;
 
@@ -130,9 +131,9 @@ static inline void t31_ct_ccm_interp(uint32_t ct, uint32_t thr, uint32_t *flag, 
 		*flag = 4;
 	if (!real) {
 		if (*flag == 0 && *last == 0)
-			return;
+			return 0;
 		if ((*flag == 2 || *flag == 4) && *last == *flag)
-			return;
+			return 0;
 	}
 	*last = *flag;
 	switch (*flag) {
@@ -148,6 +149,17 @@ static inline void t31_ct_ccm_interp(uint32_t ct, uint32_t thr, uint32_t *flag, 
 		break;
 	default: memcpy(out, a, 36); break;
 	}
+	return 1;
+}
+
+/* stock tiziano_ct_ccm_interpolation 0x27254-0x27274: after an interpolation the live matrix is mirrored into
+ * ccm_ctrl words 1..9 (tail call memcpy(ccm_ctrl + 4, ccm_parameter, 36)); GetCCMAttr returns it (openimp #2024) */
+static inline void t31_ct_ccm_interp_ctrl(uint32_t ct, uint32_t thr, uint32_t *flag, uint32_t *last, uint32_t real,
+					  int32_t *out, const int32_t *d, const int32_t *t, const int32_t *a,
+					  uint32_t *ctrl)
+{
+	if (t31_ct_ccm_interp(ct, thr, flag, last, real, out, d, t, a))
+		memcpy(ctrl + 1, out, 36);
 }
 
 /*
