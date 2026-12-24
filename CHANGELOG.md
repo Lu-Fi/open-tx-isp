@@ -76,6 +76,14 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   defects, error paths only. Proof: `tests/check_t20_hardening2_1959.sh --mutate` (real source text, 11 mutants
   die). Not done: A-13 (frame-channel node registered before its fifo / lock init; needs a QEMU open-race run),
   A-18 (proc writes without the state check; QEMU case).
+- **#1960 MMAP pool comment, 3.10 dma-buf module pin (A-11, A-12a):** the comment of `frame_channel_vb2_put`
+  (`driver/t20/sdk/source/tx-isp-videobuf.c`, our #1098 code) claimed holes below a live buffer are reused; the
+  code only retreats by the freed top-most buffer and resets the pool when it is empty. The comment now says so
+  (pool off by default, OpenIMP does not use MMAP); a host model pins that behaviour. On 3.10 the exported dma-buf
+  has no owner: `get_dmabuf` now takes a module reference and the dma-buf release drops it, so an fd kept past
+  rmmod cannot call into unloaded text (7.x sets the owner via `DEFINE_DMA_BUF_EXPORT_INFO`). Proof:
+  `tests/check_t20_mmap_pool_1960.sh --mutate` (model on the real function text + source guard, 5 mutants die).
+  Owed: QEMU EXPBUF / rmmod / close; A-12b (`dma_get_sgtable` on the KSEG1 address) not proven.
 
 ## 2026-12-24: T10/T20 driver review fixes: ROI, stream-off, video-in, release, fps word, compact AWB CT (openimp #1948-#1955)
 
