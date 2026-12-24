@@ -355,7 +355,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `check_irq_noautoen_1812.sh` rule 2 matches any disable spelling after the IRQ request (T31: exactly the one
   line_busy disable); new `irq_reload_1900_mutate_check` injects three disable spellings per SoC, all killed (#1900).
 
-## 2026-12-24: T31 AE first-frame luma like stock; oracle run failures of the re-validation fixed (openimp #1928, #1864, #1936)
+## 2026-12-24: T31 AE first-frame luma like stock; oracle run failures of the re-validation fixed (openimp #1928, #1864, #1924, #1936)
 - `driver/t31/tx_isp_tuning.c` `ae0_tune2_luma`: on the first frame of a stream (IspAeFlag 1) with a tuning bin whose
   AE state starts "stable" (`_ae_stat[1]` = 1) the luma is now the weighted mean of the bin-seeded FIFO, as in stock
   tx-isp-t31.ko `ae0_tune2` 0x50e64 / 0x50e80 (ours took the sample: FIFO 15 x 79, sample 200 -> stock 94, ours 200).
@@ -370,6 +370,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   vendor-proven luma changes to the old tree, everything else of `ae0_tune2` is still compared bit for bit.
 - Tests: `tests/t31_binoracle/selfrun.sh` fails a mutation that leaves the extracted code unchanged (its text matched
   another function; the `run.sh` guard and the `sdnspa` `#N` lines come from the #1864 entry, 12 mutants).
+- Tests: `t33_binoracle_blocks` runs its blocks in parallel (`tests/t33_binoracle/par_blocks.sh`, same blocks, cases
+  and mutations, one job per CPU; about 13400 s one after the other, the 2400 s target limit stopped it after 64 of
+  174 blocks); guard `t33_par_blocks_check`. 174 of 174 blocks pass in the parallel run.
 - Tests: `t33_aecost_host` keys the expected AE trace and the instruction limit by the IQ bin md5 (SDK bin 307538a2:
   7eb74addc2380a3f, limit 66000; T33L flash bin c07bdd1d: 878bd768328d2199, limit 100000). The recorded hash was the
   flash bin's, `tools/oracle_env.sh` uses the SDK bin since #1581; the AE code did not change (openimp #1936).
