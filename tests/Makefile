@@ -4382,3 +4382,10 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# openimp #1637 / #1911: T23 isp_tlib_api_s_awb_zone_weight like stock, NULL day/night bank skipped (source guard +
+# mutations, zb1637 specs vs the stock ko); named in hand_oracle_allow.tsv
+.PHONY: t23_awb_zone_1637_check
+CHECK_TARGETS += t23_awb_zone_1637_check
+t23_awb_zone_1637_check:
+	sh ./check_t23_awb_zone_1637.sh --mutate
