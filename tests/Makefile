@@ -5552,3 +5552,10 @@ ORACLES += t41_ioctl_mask_2149_check
 .PHONY: t41_ioctl_mask_2149_check
 t41_ioctl_mask_2149_check:
 	sh ./check_t41_ioctl_mask_2149.sh --mutate
+
+# openimp #2144: T41 VIN core ops ioctl = the VIN-unit twin of stock vic_core_ops_ioctl (0x5480, .data 0x1194)
+CHECK_TARGETS += t41_vin_core_ioctl_2144_check
+ORACLES += t41_vin_core_ioctl_2144_check
+.PHONY: t41_vin_core_ioctl_2144_check
+t41_vin_core_ioctl_2144_check:
+	sh ./check_t41_vin_core_ioctl_2144.sh --mutate
