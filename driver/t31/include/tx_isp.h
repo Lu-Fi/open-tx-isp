@@ -81,6 +81,8 @@ int tx_isp_sensor_fps_q8(const struct tx_isp_sensor *sensor, u32 *fps_q8);
 /* openimp #1002: AE exposure write at the stock time (tx_isp_module.c) */
 void tx_isp_t31_expo_latch(void);
 void tx_isp_t31_expo_irq(u32 status, bool expo_fs);
+/* openimp #2002: stock latch slots for AGAIN_SHORT / DGAIN / IT_SHORT */
+void tx_isp_t31_sensor_slot_set(unsigned int slot, unsigned int val);
 
 
 /*
