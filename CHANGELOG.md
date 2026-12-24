@@ -53,6 +53,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4000 cases); 13 built source mutants killed. Host proof only; device proof needed: GetAeZone returns changing zone
   data on a T21 camera.
 
+## 2026-12-24: T21 second open of a busy frame channel is -EBUSY (openimp #1927, beyond vendor)
+- `frame_channel_open` took every channel state >= 2 like the vendor (tx-isp-t21.ko 0x17700): a second `open()` of
+  `/dev/framechanN` while the first opener streamed (`cat /dev/framechan0` is enough) cleared the format, re-inited
+  the DQBUF completion and freed every buffer struct of the running stream -> use after free in the frame IRQ and
+  DQBUF. An open (3) or streaming (4) channel now returns -EBUSY, the claim (2 -> 3) happens under the channel mutex.
+- `frame_channel_release` returns an open, stopped channel (state 3) to state 2 as well (vendor 0x181f4: only state
+  4), so open + close without a stream does not leave the channel busy. Host model
+  `tests/t21_fcopen_1927_host.sh --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan
+  in the issue).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
