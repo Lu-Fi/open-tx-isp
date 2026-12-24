@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T40: tisp_af_set_weight serves sensor 1 like stock (openimp #1929)
+- `tisp_af_set_weight(1, w)` returned without a store; stock (tx-isp-t40.ko 0x2f3b0 `bnez a0`) selects the sensor-1 AF
+  context and stores into `tparamsN[1]` / `tparams_day[1]` / `tparams_night[1]` (0x2f3e4), then refreshes with channel
+  `vinum & 0xff` (0x2f4d0). Ours now does the same with a second AF context `t40_af_hw1` (not initialised in this
+  build, so sensor 1 gets the bank stores only). `vinum > 1` is refused (stock reads past the bank tables; BEYOND_VENDOR).
+
 ## 2026-12-23: T40: dead lifts ispvic_frame_channel_qbuf and video_input_cmd_set removed; rescue chain of the 2026-12-22 T40 translations (openimp #1883, #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: the machine-lifted `ispvic_frame_channel_qbuf` (stock b311092b 0xd80) and
