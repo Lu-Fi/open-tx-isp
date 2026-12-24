@@ -44,6 +44,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 build guards run in kernel 7.x builds (openimp #2032, part 1)
+- The export whitelist check and the libgcc import check (#1166) hung on `always += <file>`, which kbuild of kernel
+  5.x and later ignores (`always-y` only): both never ran in 7.x builds. `driver/t31/Kbuild` now sets `always` and
+  `always-y`; `driver/t40/Kbuild` and the guard `kbuild_always_2032_check` follow in a separate T40 step.
+- `tests/check_isp_exports.sh` could not read the exports of a 6.5+ object (no `__ksymtab_strings` before modpost):
+  it now also takes the `__export_symbol_<name>` symbols. Without this the revived guard failed every 7.x build.
+- Proof: T31 builds against 3.10.14 and 7.x both produce `tx_isp_t31_exports.checked` and `tx-isp-t31.libgcc`
+  ("29 known imports exported" in both).
+
 ## 2026-12-24: T31 ADR main parameter words come from the tuning bin (openimp #2022)
 - `tiziano_adr_params_refresh` always loaded `param_adr_para_array` (8 words: registers 0x4004..0x4450) from the
   built-in copy; the stock copies it from the active bank (tparams + 0x221ec = bank + 0x1102c, 32 bytes) like the
