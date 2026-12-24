@@ -157,9 +157,10 @@ static inline s32 t40_dr_abs16(s32 v)
 /*
  * Register writes of one output channel (state = start of the channel, reg = vin * 0x1000 + ch * 0x100),
  * 16 units, each a (value, address) pair set 0x16400..0x1640c + unit * 0x10.  Returns the number of
- * units refused ("type not supported" / line type with an enabled unit beyond 8).
+ * units refused ("type not supported" / line type with an enabled unit beyond 8); warn (may be NULL) is
+ * called at each refusal, where stock prints its warning between the writes (openimp #1916).
  */
-static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink wr, void *ctx)
+static inline unsigned t40_line_chx_emit_warn(const u8 *chan, u32 reg, t40_draw_sink wr, void (*warn)(void *), void *ctx)
 {
 	unsigned bad = 0, i;
 
@@ -224,6 +225,8 @@ static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink 
 			} else {
 				if (en) {
 					bad++;
+					if (warn)
+						warn(ctx);
 					continue;
 				}
 				if (x1 < x0 && y1 < y0) {
@@ -236,6 +239,8 @@ static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink 
 			word = (u32)u[104] | 0x20 | (u32)u[121] << 8 | (code << 9 | slope) << 16;
 		} else {
 			bad++;
+			if (warn)
+				warn(ctx);
 			continue;
 		}
 emit_tail:
@@ -245,6 +250,11 @@ emit_tail:
 		wr(ctx, tail, reg + 0x1640c);
 	}
 	return bad;
+}
+
+static inline unsigned t40_line_chx_emit(const u8 *chan, u32 reg, t40_draw_sink wr, void *ctx)
+{
+	return t40_line_chx_emit_warn(chan, reg, wr, NULL, ctx);
 }
 
 /* OEM Tzn_Msca_init_cfg (state part): memset 1860, u16 [0] = width, [1] = height, then per output channel (3 x 616 bytes

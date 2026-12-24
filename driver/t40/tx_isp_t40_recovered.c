@@ -62163,6 +62163,12 @@ static void t40_line_sink(void *ctx, u32 value, u32 addr)
     system_reg_write(0x50324, addr);
 }
 
+static void t40_line_warn(void *ctx)
+{
+    (void)ctx;
+    isp_printf(1, "[Tzn Msca Warn] : This type is not supported!\n", 0);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006cf9c origin=fragment_seed original=Tzn_Msca_Shd_line_chx */
 int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
 {
@@ -62172,7 +62178,6 @@ int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
      * sequence now lives in tx_isp_t40_draw.h. */
     uint32_t irq_flags = 0;
     int32_t *printf_arg = 0;
-    unsigned bad;
 
     __private_spin_lock_irqsave((uintptr_t)msca_state + 0x740, &irq_flags);
     if (Tzn_Msca_Shd_Sta() != 0) {
@@ -62182,10 +62187,9 @@ int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
         return busy_ret;
     }
     system_reg_write(0x50320, 0x101);
-    bad = t40_line_chx_emit((const u8 *)(uintptr_t)msca_state + (uint32_t)chn * 0x268u,
-                            ((uint32_t)vin_idx << 12) + ((uint32_t)chn << 8), t40_line_sink, NULL);
-    while (bad--)
-        isp_printf(1, "[Tzn Msca Warn] : This type is not supported!\n", printf_arg);
+    /* the warning of a refused unit is printed where stock prints it, between the unit writes (#1916) */
+    t40_line_chx_emit_warn((const u8 *)(uintptr_t)msca_state + (uint32_t)chn * 0x268u,
+                           ((uint32_t)vin_idx << 12) + ((uint32_t)chn << 8), t40_line_sink, t40_line_warn, NULL);
     system_reg_write(0x50320, 0x400102);
     /* OEM Tzn_Msca_Shd_line_chx @0x6d258: a0 = 0x50000 + 0x420 (shadow kick), not 0x834 */
     system_reg_write(0x50420, 0x3f000001);
