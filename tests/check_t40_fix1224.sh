@@ -14,7 +14,9 @@ r=0
 while IFS='@' read -r cnt what pat; do
 	[ "$(grep -cF -- "$pat" "$f")" = "$cnt" ] || { echo "$n: $what"; r=1; }
 done <<'LIST'
-1@__vb2_queue_free does not free the buffer struct (#1914)@        private_kfree(queue->bufs[i]);
+1@__vb2_queue_free does not free the buffer struct (#1914)@            private_kfree(queue->bufs[i]);
+1@__vb2_queue_free frees a buffer the live REQBUFS owner still holds (#1914)@        if (!regtrace_framechan_owns_buf(queue->bufs[i]))
+1@the owner test does not look at the live owner table (#1914)@            if (regtrace_framechan_repaired_buf[ch][i] == buf)
 1@__vb2_queue_free does not subtract the release count (#1914)@    queue->num_buffers -= (uint32_t)release_count;    /* stock 0xdd34: subu a1,a1,s4 */
 0@frame_channel_reqbufs calls __vb2_queue_free with one argument (#1914)@(uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_free)(s4);
 1@csi_video_s_stream does not read the bus type through the attribute pointer (#1915)@    if (*(int32_t *)((char *)T40_CSI_CH_ATTR(sd, channel) + REGTRACE_CSI_CH_ACTIVE_OFFSET) != 1)
