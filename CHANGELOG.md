@@ -128,6 +128,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T31 DEIR IR update runs (RGB-IR sensors) (openimp #2030)
+- `gib_ir_mode` started {0, 0}, so `tisp_gib_deir_ir_update` never interpolated the DEIR tables. Stock .data:
+  `gib_ir_mode` = {1, 0}, `gib_ir_value` = {0x2d, 0x2d}; nothing else writes them.
+- `tiziano_gib_deir_ir_interpolation`: zone 0 after zone 0 returns without a write like the stock (was a rewrite of
+  the 96 DEIR registers on every call, reachable only now).
+- Proof: `t31_gib_ir_2030_check` (initial words read from the stock ko, host run of both functions, 5 mutants).
+  Not device-tested (needs an RGB-IR sensor).
+
 ## 2026-12-24: T31 MDNS register 0x7814 bits [3:0] carry the interpolated Y contrast threshold (openimp #2027)
 - `tisp_mdns_top_func_cfg` put the static bin word `mdns_ass_enable_array` at bits [3:0]; stock 0x32bd4 ORs the
   gain-interpolated `mdns_y_con_thres_intp` there (no stock register writer names `mdns_ass_enable_array`). The value
