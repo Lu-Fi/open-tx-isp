@@ -4,6 +4,24 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tools: T41 oracle state specs for WEAK rows, 2 equivalent mutants listed (openimp #1943)
+- New hand specs `tools/ko_emu/hand_t41/`: `private_log2_int_to_fixed` (leading-one helper runs on both sides, caller
+  ranges), `tx_isp_vic_activate_subdev`, `tx_isp_vic_slake_subdev`, `tx_isp_vin_slake_subdev`, `vic_sensor_ops_ioctl`
+  (subdev -> runtime state, NULL / ERR_PTR cases, mutex and callees recorded with their arguments),
+  `csi_sensor_ops_ioctl` (KSEG0 pointers through MAP windows), `aisp_core_debug_show`, `isp_module_frame_done_wakeup`,
+  `isp_core_create_aisp` (failing misc_register, message level recorded), `isp_free_buffer` (block list state),
+  `tisp_gsm_read_ram` (histogram tables compared, changing RAM port reads), `ispcore_frame_channel_reqbufs`,
+  `mbus_to_bayer_write` (codes around 0x5200..0x5213); `tx_isp_request_irq` records the message level.
+- Strict class WEAK -> PROVEN: `private_log2_int_to_fixed`, `tx_isp_vic_activate_subdev`, `vic_sensor_ops_ioctl` (was
+  ALIAS-MMIO), `csi_sensor_ops_ioctl`, `aisp_core_debug_show`, `isp_core_create_aisp`, `isp_free_buffer`,
+  `tx_isp_request_irq`, `tisp_gsm_read_ram`, `ispcore_frame_channel_reqbufs` (all mutants dead),
+  `tisp_tmo_params_fristframe_reg_refresh`, `mbus_to_bayer_write` (one equivalent mutant each, listed in
+  `tools/ko_emu/mutant_equivalent.tsv`: size of a local / static const array that is never read behind its last entry).
+- Still WEAK with 3/4: `tx_isp_vic_slake_subdev`, `tx_isp_vin_slake_subdev` (size of the `{0, 0}` argument array) and
+  `isp_module_frame_done_wakeup` (a store the compiler drops): equivalent, but the list key `old -> new` would also cover
+  another site of the function (`state == 2`, the `__wake_up` count), so they are not listed (openimp #2192).
+- A state spec for `tisp_gsm_interrupt_hist` shows a vendor deviation (openimp #2193), not fixed here. Host-only.
+
 ## 2026-12-23: T41: fix_point_mult2_32 / fix_point_mult3_32 like stock (openimp #1721)
 
 - `driver/t41/tx_isp_t41_math.c`: `fix_point_mult2_32` used the shared `tx_isp_fixmul_u32` (mask 0 at p = 0 -> ab,
