@@ -13312,6 +13312,8 @@ static int32_t frame_channel_release(struct inode *inode, struct file *file);
 int32_t __fill_v4l2_buffer(void *src, void *dst);
 static int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2);
 static int frame_channel_open(struct inode *inode, struct file *file);
+static int t23_vfc_open(struct inode *inode, struct file *file);
+static int32_t t23_vfc_release(struct inode *inode, struct file *file);
 struct t23_frame_channel_abi;
 static int32_t frame_channel_vidioc_set_fmt(uintptr_t a0, uint32_t a1);
 static int32_t frame_channel_vidioc_get_fmt(struct t23_frame_channel_abi *chan,
@@ -26340,8 +26342,8 @@ static void __init regtrace_patch_relocated_data(void)
     *(const void **)((char *)fs_internal_ops + 0x0) = (const void *)&fs_activate_module;
     *(const void **)((char *)fs_internal_ops + 0x4) = (const void *)&fs_slake_module;
     *(const void **)((char *)fs_channel_ops + 0x20) = (const void *)&frame_channel_unlocked_ioctl;
-    *(const void **)((char *)fs_channel_ops + 0x2c) = (const void *)&frame_channel_open;
-    *(const void **)((char *)fs_channel_ops + 0x34) = (const void *)&frame_channel_release;
+    *(const void **)((char *)fs_channel_ops + 0x2c) = (const void *)&t23_vfc_open;	/* one opener, then the vendor open (#1927) */
+    *(const void **)((char *)fs_channel_ops + 0x34) = (const void *)&t23_vfc_release;
     *(const void **)((char *)link_ivdc + 0x0) = (const void *)"isp-m0";
     *(const void **)((char *)link_ivdc + 0x8) = (const void *)"isp-ivdc";
     *(const void **)((char *)link_ivdc + 0x14) = (const void *)"isp-ivdc";
@@ -33907,14 +33909,9 @@ static int32_t frame_channel_release(struct inode *inode, struct file *file)
 	(void)inode;
 	if (FC_BAD(chan))
 		return -EINVAL;
-	/*
-	 * Beyond vendor (openimp #1927): the vendor (nm 0xd89c) acts only in state 4 and leaves an open, stopped channel in
-	 * state 3; the owner's close returns it to 2 (open is -EBUSY for state 3 and 4).
-	 */
-	if (FC32(chan, 0x2d0) != T23_MODULE_RUNNING && FC32(chan, 0x2d0) != T23_MODULE_INIT)
+	if (FC32(chan, 0x2d0) != T23_MODULE_RUNNING)
 		return 0;
-	if (FC32(chan, 0x2d0) == T23_MODULE_RUNNING)
-		__frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)chan, FC32(chan, 0x24), 0);
+	__frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)chan, FC32(chan, 0x24), 0);
 	__vb2_queue_free(chan + 0x24, FC32(chan, 0x20c));
 	FC32(chan, 0x2d0) = T23_MODULE_ACTIVATE;
 	return 0;
@@ -34395,22 +34392,62 @@ static int frame_channel_open(struct inode *inode, struct file *file)
 		isp_printf(2, "Frame channel%d is slake now, Please activate it firstly!\n", channel->index);
 		return -1;
 	}
-	/*
-	 * Beyond vendor (openimp #1927): the vendor (nm 0xe57c) takes every state >= 2 and frees the buffers of a
-	 * live stream on a second open.  An open (3) or streaming (4) channel is busy; the claim is under mlock.
-	 */
-	if (channel->state != T23_MODULE_ACTIVATE) {
-		private_mutex_unlock((struct mutex *)channel->mlock);
-		return -EBUSY;
-	}
-	channel->state = T23_MODULE_INIT;
 	private_mutex_unlock((struct mutex *)channel->mlock);
 	memset(&channel->fmt, 0, sizeof(channel->fmt));
 	channel->out_frames = 0;
 	channel->losed_frames = 0;
 	private_init_completion((struct completion *)channel->completion);
 	__vb2_queue_free((uintptr_t)channel->vbq, channel->num_buffers);
+	channel->state = T23_MODULE_INIT;
 	return 0;
+}
+
+/*
+ * Beyond vendor (openimp #1927): one opener per vendor frame channel.  The vendor open above takes every state
+ * >= 2 and frees the buffer records of a live stream on a second open(), and any fd's close stops the stream.
+ * The fops go through these wrappers; the vendor functions stay bit-exact (t23_vfp_oracle).  The kernel prime
+ * calls the vendor functions directly and owns nothing here, so the first user open still adopts its stream.
+ */
+static DEFINE_MUTEX(t23_vfc_own_lock);
+static struct file *t23_vfc_owner[3];
+
+static int t23_vfc_open(struct inode *inode, struct file *file)
+{
+	uintptr_t chan = (uintptr_t)file->private_data;
+	uint32_t idx;
+	int ret;
+
+	if (FC_BAD(chan) || FC32(chan, 0x2c0) >= 3)
+		return frame_channel_open(inode, file);
+	idx = FC32(chan, 0x2c0);
+	mutex_lock(&t23_vfc_own_lock);
+	if (t23_vfc_owner[idx]) {
+		mutex_unlock(&t23_vfc_own_lock);
+		return -EBUSY;
+	}
+	t23_vfc_owner[idx] = file;
+	mutex_unlock(&t23_vfc_own_lock);
+	ret = frame_channel_open(inode, file);	/* may wait for the kernel prime: not under the lock */
+	if (ret) {
+		mutex_lock(&t23_vfc_own_lock);
+		t23_vfc_owner[idx] = NULL;
+		mutex_unlock(&t23_vfc_own_lock);
+	}
+	return ret;
+}
+
+static int32_t t23_vfc_release(struct inode *inode, struct file *file)
+{
+	uintptr_t chan = (uintptr_t)file->private_data;
+	int32_t ret = frame_channel_release(inode, file);
+
+	if (FC_BAD(chan) || FC32(chan, 0x2c0) >= 3)
+		return ret;
+	mutex_lock(&t23_vfc_own_lock);
+	if (t23_vfc_owner[FC32(chan, 0x2c0)] == file)
+		t23_vfc_owner[FC32(chan, 0x2c0)] = NULL;
+	mutex_unlock(&t23_vfc_own_lock);
+	return ret;
 }
 
 /*

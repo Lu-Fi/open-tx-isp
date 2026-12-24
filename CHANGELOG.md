@@ -4,15 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-24: T23 second open of a busy frame channel is -EBUSY (openimp #1927, beyond vendor)
-- `frame_channel_open` took every channel state >= 2 like the vendor (tx-isp-t23.ko nm 0xe57c): a second `open()` of
-  `/dev/framechanN` while the first opener streamed (`cat /dev/framechan0` is enough) cleared the format, re-inited
-  the DQBUF completion and freed every buffer struct of the running stream -> use after free in the frame IRQ and
-  DQBUF. An open (3) or streaming (4) channel now returns -EBUSY, the claim (2 -> 3) happens under the channel mutex.
-- `frame_channel_release` returns an open, stopped channel (state 3) to state 2 as well (vendor nm 0xd89c: only state
-  4), so open + close without a stream does not leave the channel busy. Vendor frame path only (`frame_path=1`, fast start); the first user open of a primed channel still adopts the kernel stream. Host model
-  `tests/t23_fcopen_1927_host.sh --mutate` (16 mutants, the vendor forms fail); not device-tested yet (proof plan
-  in the issue).
+## 2026-12-24: T23 vendor frame channel has one opener (openimp #1927, beyond vendor)
+- Vendor frame path (`frame_path=1`): `frame_channel_open` takes every channel state >= 2 like the vendor
+  (tx-isp-t23.ko nm 0xe57c): a second `open()` of `/dev/framechanN` while the first opener streamed
+  (`cat /dev/framechan0` is enough) cleared the format, re-inited the DQBUF completion and freed every buffer record
+  of the running stream -> use after free in the frame IRQ and DQBUF; any fd's close stopped the stream.
+- The fops now go through `t23_vfc_open` / `t23_vfc_release` (owner per channel, second open -EBUSY, the owner's
+  close frees the channel). The vendor functions are unchanged and stay bit-exact (`t23_vfp_oracle`, full specs);
+  the kernel prime calls them directly, the first user open still adopts its stream. Host model
+  `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
