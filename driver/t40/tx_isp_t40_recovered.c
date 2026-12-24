@@ -26107,11 +26107,23 @@ static void regtrace_framechan_release_owned(int channel, struct file *file)
            channel, stream_owner, buf_owner, ret, current->pid, current->comm);
 }
 
+/* openimp #1927: is the channel in use by another opener (it owns the stream or the buffers) or streaming? */
+static int regtrace_framechan_busy_for(const struct file *stream_owner, const struct file *buf_owner,
+                                       const struct file *file, unsigned int streaming)
+{
+    if (stream_owner && stream_owner != file)
+        return 1;
+    if (buf_owner && buf_owner != file)
+        return 1;
+    return streaming != 0;
+}
+
 static int regtrace_framechan_open(struct inode *inode, struct file *file)
 {
     int channel = regtrace_framechan_index(file);
     unsigned char *ctx;
     int open_ret = 0;
+    int shared = 0;
 
     (void)inode;
     ctx = regtrace_bind_framechan_context(channel);
@@ -26119,13 +26131,21 @@ static int regtrace_framechan_open(struct inode *inode, struct file *file)
         file->private_data = ctx ? ctx : regtrace_framechan_context[channel];
     }
     if (ctx && ctx == regtrace_real_framechan_context(channel)) {
-        open_ret = frame_channel_open(NULL, (struct file *)(void *)regtrace_framechan_file_shadow[channel]);
+        /* #1927: the OEM open resets format, completion and state (4 -> 3) of the channel and frees its queue.
+         * A second opener of a channel in use gets the node without that reset (the stock module resets). */
+        if (channel >= 0 && channel < 4 &&
+            regtrace_framechan_busy_for(regtrace_framechan_stream_owner[channel],
+                                        regtrace_framechan_buf_owner[channel], file,
+                                        *(uint8_t *)(ctx + REGTRACE_FRAMECHAN_STREAMING_FLAG_OFFSET) & 1U))
+            shared = 1;
+        else
+            open_ret = frame_channel_open(NULL, (struct file *)(void *)regtrace_framechan_file_shadow[channel]);
     }
-    printk(KERN_INFO "tx_isp_t40_recovered: open /dev/framechan%d ctx=%p real=%d remote=%p oem_open=%d pid=%d comm=%s\n",
+    printk(KERN_INFO "tx_isp_t40_recovered: open /dev/framechan%d ctx=%p real=%d remote=%p oem_open=%d shared=%d pid=%d comm=%s\n",
            channel, file ? file->private_data : NULL,
            ctx == regtrace_real_framechan_context(channel),
            ctx ? (void *)(uintptr_t)*(uint32_t *)(ctx + REGTRACE_FRAMECHAN_REMOTE_OFFSET) : NULL,
-           open_ret,
+           open_ret, shared,
            current->pid, current->comm);
     return open_ret;
 }
