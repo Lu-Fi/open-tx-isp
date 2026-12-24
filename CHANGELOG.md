@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T32/T33 STREAMON / STREAMOFF state gates (openimp #2174)
+- /dev/tx-isp STREAMON had no gate: a second STREAMON re-ran sensor init / s_stream, front / per-frame / stats init,
+  VIC reset and CSI start on the live stream, and STREAMON before S_INPUT started the ISP unconfigured. STREAMOFF (and
+  RELEASE_SENSOR) left the frame channels marked streaming, so a STREAMOFF -> STREAMON without channel restart gave
+  no frames. Now as the vendor ispcore_video_s_stream (tx-isp-t32.ko 0xb9880, tx-isp-t33.ko 0x100920): before
+  S_INPUT both return -1 with "the device hasn't been inited!"; STREAMOFF / RELEASE_SENSOR of a streaming VI first
+  stops every streaming frame channel (vendor state 4 -> 3; before core.lock, as the last close). Beyond vendor
+  (`docs/BEYOND_VENDOR.md`): a second STREAMON returns 0 without touching the stream. Host model
+  `make -C tests t32_sstream_2174_check` (4000 random op sequences vs the transcribed vendor state machine,
+  16 mutants killed). Device / QEMU proof owed: double STREAMON, STREAMON before S_INPUT, STREAMOFF / STREAMON with
+  open channels.
+
 ## 2026-12-24: T32/T33 frame channel GET_FORMAT returns the stored format, SET_FORMAT fills the sizes (openimp #2173)
 - GET_FORMAT handed an all-zero format (plus type / field / colorspace) to user space and then copied it over the
   stored channel format, so the next STREAMON lost crop and scaler. SET_FORMAT did not compute bytesperline /
