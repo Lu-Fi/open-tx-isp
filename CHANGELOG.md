@@ -276,6 +276,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T31 BT601 / BT656 / BT1120 sensors start with the stock VIC sequence (openimp #2010)
+- `tx_isp_vic_start` wrote only 1 to the VIC control register for the three BT bus kinds; the stock writes 2, then 1
+  (0x698-0x6bc, 0x7f0-0x814). BT656 / BT1120 now refuse a GPIO mode other than 0 and BT601 one above 1 after the
+  first register write, like the stock ("not support the gpio mode"); register order as the stock.
+- The three starts live in `driver/t31/tx_isp_t31_vic_bt.h`. Proof: `t31_vic_bt_2010_oracle` (ordered register
+  writes and return value of the stock function in Unicorn vs ours, 60 cases, 10 mutations). No such sensor in the
+  fleet: not device-tested.
+
 ## 2026-12-24: T31 netlink tuning protocol: array data starts at message word 6 like the stock (openimp #2005, part 1)
 - `tisp_param_operate_process` (netlink proto 23, used only by a vendor-protocol tuning tool) handed the array
   handlers message word 5 (+0x14); the stock uses word 6 (+0x18) for the request data of a SET and the reply data

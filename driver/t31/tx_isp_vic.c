@@ -18,6 +18,7 @@
 #include "include/tx_isp_vic.h"
 #include "include/tx_isp_csi.h"
 #include "include/tx_isp_vin.h"
+#include "tx_isp_t31_vic_bt.h"
 #include "include/tx_isp_tuning.h"
 
 /* ISP core register access — defined in tx_isp_core.c */
@@ -1445,75 +1446,19 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
         pr_info("tx_isp_vic_start: DVP config done, mbus=0x%x gpio=%d mode=%d fmt=0x%x\n",
                 mbus_code, dvp->gpio, dvp->mode, vic_input_fmt);
 
-    } else if (interface_type == TX_SENSOR_DATA_INTERFACE_BT601) {
-        /* BT601 - Binary Ninja 00010688-000107d4 */
-        int gpio_mode;
-        u32 bt601_config;
-        pr_info("BT601 interface configuration\n");
+    } else if (interface_type == TX_SENSOR_DATA_INTERFACE_BT601 ||
+               interface_type == TX_SENSOR_DATA_INTERFACE_BT656 ||
+               interface_type == TX_SENSOR_DATA_INTERFACE_BT1120) {
+        /* stock 0x270: the three BT starts, in tx_isp_t31_vic_bt.h (the bus word of all three is attr + 0x18) */
+        int kind = interface_type == TX_SENSOR_DATA_INTERFACE_BT601 ? 601 :
+                   interface_type == TX_SENSOR_DATA_INTERFACE_BT656 ? 656 : 1120;
 
-        writel(1, vic_regs + 0xc);
-
-        gpio_mode = sensor_attr->bt601bus.gpio;
-
-        if (gpio_mode == 0) {
-            bt601_config = 0x800c8000;
-        } else if (gpio_mode == 1) {
-            bt601_config = 0x88060820;
-        } else {
-            ISP_WARNING("BT601 GPIO mode %d is not supported\n", gpio_mode);
+        pr_info("sensor type is BT%d!\n", kind);
+        if (t31_vic_bt_start(vic_regs, kind, sensor_attr->bt601bus.gpio, actual_width, actual_height)) {
+            ISP_WARNING("not support the gpio mode!\n");
             return -1;
         }
-
-        writel(bt601_config, vic_regs + VIC_REG_010);
-        writel((actual_width << 1) | 0x100000, vic_regs + VIC_REG_018);
-        writel(0x30, vic_regs + VIC_REG_03C);
-        writel(0x1b8, vic_regs + VIC_REG_01C);
-        writel(0x1402d0, vic_regs + VIC_REG_030);
-        writel(0x50014, vic_regs + VIC_REG_034);
-        writel(0x2d00014, vic_regs + VIC_REG_038);
-        writel(0, vic_regs + VIC_REG_1A0);
-        writel(0x100010, vic_regs + VIC_REG_1A4);
-        writel(0x4440, vic_regs + VIC_REG_1AC);
-        writel((actual_width << 16) | actual_height, vic_regs + 0x4);
-
-        /* OEM BN: VIC RUN issued immediately */
-        writel(1, vic_regs + 0x0);
         wmb();
-        pr_info("tx_isp_vic_start: BT601 config done, VIC RUN issued\n");
-
-    } else if (interface_type == TX_SENSOR_DATA_INTERFACE_BT656) {
-        /* BT656 - Binary Ninja 000105b0-00010684 */
-        pr_info("BT656 interface configuration\n");
-
-        writel(0, vic_regs + 0xc);
-        writel(0x800c0000, vic_regs + VIC_REG_010);
-        writel((actual_width << 16) | actual_height, vic_regs + 0x4);
-        writel(actual_width << 1, vic_regs + VIC_REG_018);
-        writel(0x100010, vic_regs + VIC_REG_1A4);
-        writel(0x4440, vic_regs + VIC_REG_1AC);
-        writel(0x200, vic_regs + VIC_REG_1D0);
-        writel(0x200, vic_regs + VIC_REG_1D4);
-
-        /* OEM BN: VIC RUN issued immediately */
-        writel(1, vic_regs + 0x0);
-        wmb();
-        pr_info("tx_isp_vic_start: BT656 config done, VIC RUN issued\n");
-
-    } else if (interface_type == TX_SENSOR_DATA_INTERFACE_BT1120) {
-        /* BT1120 - Binary Ninja 00010500-00010684 */
-        pr_info("BT1120 interface configuration\n");
-
-        writel(4, vic_regs + 0xc);
-        writel(0x800c0000, vic_regs + VIC_REG_010);
-        writel((actual_width << 16) | actual_height, vic_regs + 0x4);
-        writel(actual_width << 1, vic_regs + VIC_REG_018);
-        writel(0x100010, vic_regs + VIC_REG_1A4);
-        writel(0x4440, vic_regs + VIC_REG_1AC);
-
-        /* OEM BN: VIC RUN issued immediately */
-        writel(1, vic_regs + 0x0);
-        wmb();
-        pr_info("tx_isp_vic_start: BT1120 config done, VIC RUN issued\n");
 
     } else {
         pr_info("Unsupported interface type %d\n", interface_type);
