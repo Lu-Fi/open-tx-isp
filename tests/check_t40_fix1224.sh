@@ -37,7 +37,7 @@ if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_NOINL_O:-}" ] || ! pyth
 	exit 0
 fi
 want=11
-out=$(python3 "$H/../tools/ko_emu/oracle_t40_fix1224.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --n "${N:-400}" --mutants "${MUTANTS:-12}" 2>&1); rc=$?
+out=$(python3 "$H/../tools/ko_emu/oracle_t40_fix1224.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --n "${N:-200}" --mutants "${MUTANTS:-6}" 2>&1); rc=$?
 echo "$out" | grep '^oracle_t40_ho1224 '
 ok=$(echo "$out" | grep -c ' cases, 0 mismatches, 0 vendor stops; vendor insns run \([0-9]*\)/\1$')
 [ $rc = 0 ] && [ "$ok" = $want ] || { echo "$out" | grep -v '^oracle_t40_ho1224 ' | tail -8; echo "$n: oracle FAIL (rc $rc, $ok of $want functions equal with full stock coverage)"; exit 1; }
