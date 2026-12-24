@@ -117,6 +117,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   stream ran on; before, the first value other than 1 stopped it for good.
 - Guard `tests/check_t31_bypass_2517.sh`: the real control arms on the host, red on the old code, 7 mutants.
 
+## 2026-12-24: T31 netlink tuning protocol: array data starts at message word 6 like the stock (openimp #2005, part 1)
+- `tisp_param_operate_process` (netlink proto 23, used only by a vendor-protocol tuning tool) handed the array
+  handlers message word 5 (+0x14); the stock uses word 6 (+0x18) for the request data of a SET and the reply data
+  of a GET (0x11a50 `addiu a1,a1,24`). Every table was read and written one word off.
+- The handlers get their own size word like the stock (0 for a GET, request word 2 for a SET) instead of the request
+  word itself: reply word 2 is the request word again, the reply length is `(size + 0x18) & 0xffff`, and a GET whose
+  handler refuses the id answers with the bare 0x18-byte header (was: up to 64 KB of older replies).
+- Still different: message types 2 / 3 (stock: control set / get by id; ours: `*_par_cfg` commands).
+- Proof: binary oracle block `p2005` (6000 cases equal for types 0 / 1 and unknown types, 17 mutations). Not
+  device-tested.
+
 ## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
 - `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
   good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
