@@ -752,6 +752,21 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 SetCCMAttr follows the stock top-bypass branch table (openimp #2153, A4-06)
+
+- `t41_tuning_ccm` put the user matrix into the CCM block and the BCSH matrix in every state: applied twice when
+  both blocks run. Stock tisp_s_ccm_attr (0x6c71c) branches on top_bypass bit 15 (BCSH bypassed) / bit 9 (CCM
+  bypassed): both on: CCM <- user attr, BCSH <- identity with the user's two flag bytes; CCM off: BCSH <- user
+  attr; BCSH off: CCM <- user attr; both off: CCM <- user attr, -1. Ours does the same; BCSH keeps its own copy
+  (`t41_bcsh_ccm_manual` / `t41_bcsh_ccm_q10`, stock bcsh_info +172 / matrix) that `t41_bcsh_update` uses.
+  Beyond vendor: both on returns 0 (stock -1 for a control it applied); BEYOND_VENDOR row;
+  docs/T41_TUNING_CONTROLS.md updated.
+  Proof: `t41_ccm_bypass_2153_check` (source guard, 6 source mutants; `oracle_t41_ccm_bypass_2153.py` 1200 cases
+  vs stock 0x6c71c, all four bypass rows: same blocks set with the same attr / identity (raw, parsed, Q10),
+  untouched blocks keep their state, same return except the documented row; 0 mismatches, every vendor
+  instruction; old code: 200 of 200 differ; 6 rebuilt mutants die, an equivalent identity mutant (65535 rounds
+  to the same Q10) was replaced). Host only; device / box proof owed (manual CCM picture with both blocks on).
+
 ## 2026-12-24: T41 core remove cancels the frame works before the deinit (openimp #2146, A-04)
 
 - `ispcore_sd` was never cleared and `main_fs_work` / `main_fd_work` / `t41_native_awb_work` were cancelled only
