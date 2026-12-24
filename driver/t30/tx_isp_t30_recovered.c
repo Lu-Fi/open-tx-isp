@@ -12447,7 +12447,7 @@ static int tx_isp_t30_ispcore_stream_on(struct tx_isp_t30_subdev_pad *pad)
 	pad->state = TX_ISP_ABI_PADSTATE_STREAM;
 	spin_unlock_irqrestore(&chan->slock, flags);
 	/* apical_isp_input_port_field_mode_write(0). */
-	APICAL_WRITE_32(0x104, APICAL_READ_32(0x104) & 0xf800ffff);
+	APICAL_WRITE_32(0x104, APICAL_READ_32(0x104) & 0xf7ffffff);	/* OEM 0xd0c0: bit 27 only (#2054) */
 	pr_debug("tx-isp-t30: core stream ch=%d running banks=%u link=%08x\n",
 	       chan->index, chan->usingbanks, pad->link.flag);
 	if (!(pad->link.flag & BIT(5))) {

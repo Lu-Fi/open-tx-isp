@@ -4399,6 +4399,12 @@ CHECK_TARGETS += t30_selftest_id_2059_check
 t30_selftest_id_2059_check:
 	sh ./check_t30_selftest_id_2059.sh --mutate
 
+# openimp #2054: T30 stream-on clears bit 27 of 0x104 only (0xd0c0), binary guard + compiled mutants
+.PHONY: t30_streamon_mask_2054_check
+CHECK_TARGETS += t30_streamon_mask_2054_check
+t30_streamon_mask_2054_check:
+	sh ./check_t30_streamon_mask_2054.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh

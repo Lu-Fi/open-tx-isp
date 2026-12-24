@@ -74,6 +74,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T30 stream-on writes 0x104 like the vendor (openimp #2054)
+- `tx_isp_t30_ispcore_stream_on` cleared bits 16..26 of 0x104 (`& 0xf800ffff`); the vendor (0xd0c0) clears bit 27
+  only (`& 0xf7ffffff`). Proof: `t30_streamon_mask_2054_check` (binary guard, compiled mutants). Device proof owed.
+
 ## 2026-12-24: T30 selftest_sensor_id calls the sensor get_id callback (openimp #2059)
 - The lift called the address of the `sensor.ctrl.get_id` slot; now the stored callback runs like the vendor (0x1f724)
   and an unset callback returns 2 (beyond vendor, BEYOND_VENDOR row). Proof: `t30_selftest_id_2059_check`.
