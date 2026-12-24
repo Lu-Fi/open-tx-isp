@@ -44,6 +44,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 AWB: a frame without pixels leaves CT detection through the stock fail exit (openimp #2028, part)
+- `Tiziano_Awb_Ct_Detect` with no zone above the pixel threshold only broke the inner loop and ran on with all
+  zones clamped to the (rg_pos[0], bg_pos[0]) corner; the stock leaves at once with status 1, CT 5000 and unity
+  ratios (0x1a160 `b 0x1b30c`). Visible when the weight mesh is not 0 at that corner, e.g. the flat mesh of AWB
+  algorithm 1 (#2018): ours reported a white point and kept the gain ramp running.
+- Proof: with the next entry (`t31_awb_fpga_oracle` runs algorithm 1 over empty scenes; mutation back to `break`
+  dies). The cluster-mode part of the issue (B5-01) is open.
+
 ## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
 - `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
   good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
