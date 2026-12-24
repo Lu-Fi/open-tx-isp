@@ -16892,6 +16892,39 @@ static uint32_t regtrace_t40_msca_oem_stride_reg(const unsigned char *st,
                                                unsigned int k, uint32_t s6);
 static uint32_t regtrace_t40_msca_partner_reg(int partner, uint32_t off);
 
+static bool regtrace_t40_msca_crop_on(const struct regtrace_frame_image_format *format)
+{
+    return format->crop_enable && format->crop_width && format->crop_height;
+}
+
+/*
+ * Scaler output (rsz size) of a channel from its frame format: like stock (ispcore_pad_event_handle 0x79490..0x794a8,
+ * 0x7861c) the scaler output when the scaler is on, else the source window.  Beyond vendor (kept from bring-up): without
+ * scaler and without post-scale crop a pix size other than the source still scales to pix.  #2116: with a crop the pix
+ * size is the crop size, so it no longer turns the crop into a scale.
+ */
+static void regtrace_t40_msca_target(const struct regtrace_frame_image_format *format,
+                                     uint32_t source_width, uint32_t source_height,
+                                     uint32_t *target_width, uint32_t *target_height)
+{
+    if (format->scaler_enable ||
+        (!regtrace_t40_msca_crop_on(format) &&
+         ((format->pix.width && format->pix.width != source_width) ||
+          (format->pix.height && format->pix.height != source_height)))) {
+        *target_width = format->scaler_out_width ? format->scaler_out_width :
+            (format->pix.width ? format->pix.width : source_width);
+        *target_height = format->scaler_out_height ? format->scaler_out_height :
+            (format->pix.height ? format->pix.height : source_height);
+    } else {
+        *target_width = source_width;
+        *target_height = source_height;
+    }
+}
+
+static void regtrace_t40_msca_out_crop(uint32_t ch, int active, uint32_t target_width,
+                                       uint32_t target_height, uint32_t *pos,
+                                       uint32_t *size, uint32_t *stride_width);
+
 static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
                                                  const char *reason,
                                                  uint32_t full_width,
@@ -16908,6 +16941,9 @@ static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
     uint32_t target_height;
     uint32_t crop_width;
     uint32_t crop_height;
+    uint32_t crop_pos;
+    uint32_t crop_size;
+    uint32_t crop_stride_w;
     uint32_t hratio;
     uint32_t stride;
     int partner;
@@ -16982,17 +17018,8 @@ static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
         t40_az_override((int)ch, full_width, full_height, &source_left,
                         &source_top, &source_width, &source_height);
 
-        if (format.scaler_enable ||
-            (format.pix.width && format.pix.width != source_width) ||
-            (format.pix.height && format.pix.height != source_height)) {
-            target_width = format.scaler_out_width ? format.scaler_out_width :
-                (format.pix.width ? format.pix.width : source_width);
-            target_height = format.scaler_out_height ? format.scaler_out_height :
-                (format.pix.height ? format.pix.height : source_height);
-        } else {
-            target_width = source_width;
-            target_height = source_height;
-        }
+        regtrace_t40_msca_target(&format, source_width, source_height,
+                                 &target_width, &target_height);
 
         if (!target_width || !target_height) {
             target_width = full_width;
@@ -17005,6 +17032,8 @@ static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
         base = 0x16100U + ch * REGTRACE_T40_MSCA_CH_BANK_STRIDE;
         hratio = regtrace_msca_ratio(source_width, crop_width);
         vratio = regtrace_msca_ratio(source_height, crop_height);
+        regtrace_t40_msca_out_crop(ch, active, crop_width, crop_height,
+                                   &crop_pos, &crop_size, &crop_stride_w);
 
         ret = regtrace_t40_msca_shadow_pair(
             active ? ((source_left << 16) | source_top) : 0,
@@ -17025,11 +17054,10 @@ static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
                                             base + 4, &pairs);
         if (ret)
             goto out;
-        ret = regtrace_t40_msca_shadow_pair(0, base + 0x28, &pairs);
+        ret = regtrace_t40_msca_shadow_pair(crop_pos, base + 0x28, &pairs);
         if (ret)
             goto out;
-        ret = regtrace_t40_msca_shadow_pair((crop_width << 16) | crop_height,
-                                            base + 0x2c, &pairs);
+        ret = regtrace_t40_msca_shadow_pair(crop_size, base + 0x2c, &pairs);
         if (ret)
             goto out;
         ret = regtrace_t40_msca_shadow_pair(
@@ -17037,7 +17065,7 @@ static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
         if (ret)
             goto out;
         stride = regtrace_t40_msca_oem_stride_s6(0, (const unsigned char *)mscaler_s0,
-                                                 ch, crop_width, &partner, false);
+                                                 ch, crop_stride_w, &partner, false);
         if (partner >= 0) {
             ret = regtrace_t40_msca_shadow_pair(
                 stride, regtrace_t40_msca_partner_reg(partner, 0x80),
@@ -17746,6 +17774,59 @@ static void regtrace_t40_msca_state_put16(unsigned char *base, uint32_t off,
     *(uint16_t *)(base + off) = (uint16_t)value;
 }
 
+static uint32_t regtrace_t40_msca_state_get16(const unsigned char *base, uint32_t off)
+{
+    return *(const uint16_t *)(base + off);
+}
+
+/*
+ * Stock Tzn_Msca_cfg_load 0x6c6e8..0x6c7bc: the post-scale crop of channel k must fit the scaler output.
+ * q = state + 10 + 616 k: +0 rsz_h, +2 rsz_w, +18 crop_x, +20 crop_y, +22 crop_w, +24 crop_h.  Out of range: stock
+ * prints and clamps w to rsz_w - crop_x and h to rsz_h - crop_x (sic, 0x6c784 reads crop_x).  Returns the words for
+ * MSCA channel base + 0x28 (x << 16 | y) and + 0x2c (w << 16 | h).  #2116: the default path uses it too.
+ */
+static void t40_msca_crop_words(unsigned char *q, unsigned int k, uint32_t *pos, uint32_t *size)
+{
+    uint32_t yh = regtrace_t40_msca_state_get16(q, 20) + regtrace_t40_msca_state_get16(q, 24);
+
+    if (regtrace_t40_msca_state_get16(q, 2) < regtrace_t40_msca_state_get16(q, 18) + regtrace_t40_msca_state_get16(q, 22)) {
+        isp_printf(2, "[%s %d] [Tzn Msca Err] : [channel %d] set crop out range crop_x %d crop_w %d but rsz_size_w %d\n",
+                   "Tzn_Msca_cfg_load", 418, k, regtrace_t40_msca_state_get16(q, 18), regtrace_t40_msca_state_get16(q, 22),
+                   regtrace_t40_msca_state_get16(q, 2));
+        regtrace_t40_msca_state_put16(q, 22, regtrace_t40_msca_state_get16(q, 2) - regtrace_t40_msca_state_get16(q, 18));
+    }
+    if (regtrace_t40_msca_state_get16(q, 0) < yh) {
+        isp_printf(2, "[%s %d] [Tzn Msca Err] : [channel %d] set crop out range crop_y %d crop_h %d but rsz_size_h %d\n",
+                   "Tzn_Msca_cfg_load", 422, k, regtrace_t40_msca_state_get16(q, 20), regtrace_t40_msca_state_get16(q, 24),
+                   regtrace_t40_msca_state_get16(q, 0));
+        regtrace_t40_msca_state_put16(q, 24, regtrace_t40_msca_state_get16(q, 0) - regtrace_t40_msca_state_get16(q, 18));
+    }
+    *pos = (regtrace_t40_msca_state_get16(q, 18) << 16) | regtrace_t40_msca_state_get16(q, 20);
+    *size = (regtrace_t40_msca_state_get16(q, 22) << 16) | regtrace_t40_msca_state_get16(q, 24);
+}
+
+/*
+ * Post-scale crop of channel ch for the default MSCA programming (#2116; before, base + 0x28 was 0 and base + 0x2c the
+ * scaler output, so the crop of the frame format never reached the MSCA).  Active channels take the crop that
+ * regtrace_t40_msca_state_update_channel stored in the channel state, like stock Tzn_Msca_cfg_load; the stride comes
+ * from the crop width before the clamp (stock 0x6c5a8).  Inactive channels keep the plain scaler output.
+ */
+static void regtrace_t40_msca_out_crop(uint32_t ch, int active, uint32_t target_width,
+                                       uint32_t target_height, uint32_t *pos,
+                                       uint32_t *size, uint32_t *stride_width)
+{
+    unsigned char *q = (unsigned char *)mscaler_s0 + ch * 616U + 10U;
+
+    if (!active) {
+        *pos = 0;
+        *size = (target_width << 16) | target_height;
+        *stride_width = target_width;
+        return;
+    }
+    *stride_width = regtrace_t40_msca_state_get16(q, 22);
+    t40_msca_crop_words(q, ch, pos, size);
+}
+
 static int regtrace_t40_msca_state_update_channel(
     int channel, const struct regtrace_frame_image_format *format,
     const char *reason)
@@ -17782,28 +17863,22 @@ static int regtrace_t40_msca_state_update_channel(
     t40_az_override(channel, full_width, full_height, &source_left,
                     &source_top, &source_width, &source_height);
 
-    if (format->scaler_enable ||
-        (format->pix.width && format->pix.width != source_width) ||
-        (format->pix.height && format->pix.height != source_height)) {
-        target_width = format->scaler_out_width ? format->scaler_out_width :
-            (format->pix.width ? format->pix.width : source_width);
-        target_height = format->scaler_out_height ? format->scaler_out_height :
-            (format->pix.height ? format->pix.height : source_height);
-    } else {
-        target_width = source_width;
-        target_height = source_height;
-    }
+    regtrace_t40_msca_target(format, source_width, source_height,
+                             &target_width, &target_height);
 
     if (!target_width || !target_height)
         return -EINVAL;
 
-    if (format->crop_enable && format->crop_width && format->crop_height &&
-        format->crop_left + format->crop_width <= target_width &&
-        format->crop_top + format->crop_height <= target_height) {
+    /* #2116: a window that does not fit is clamped to the scaler output here (stock clamps in Tzn_Msca_cfg_load and
+     * takes the height from crop_x, 0x6c784); one that starts outside it is off */
+    if (regtrace_t40_msca_crop_on(format) && format->crop_left < target_width &&
+        format->crop_top < target_height) {
         crop_left = format->crop_left;
         crop_top = format->crop_top;
-        crop_width = format->crop_width;
-        crop_height = format->crop_height;
+        crop_width = format->crop_width < target_width - crop_left ?
+                     format->crop_width : target_width - crop_left;
+        crop_height = format->crop_height < target_height - crop_top ?
+                      format->crop_height : target_height - crop_top;
     } else {
         crop_width = target_width;
         crop_height = target_height;
@@ -17988,6 +18063,9 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
     uint32_t target_height;
     uint32_t crop_width;
     uint32_t crop_height;
+    uint32_t crop_pos;
+    uint32_t crop_size;
+    uint32_t crop_stride_w;
     uint32_t hratio;
     uint32_t stride;
     int partner;
@@ -18038,17 +18116,8 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         t40_az_override((int)ch, full_width, full_height, &source_left,
                         &source_top, &source_width, &source_height);
 
-        if (format.scaler_enable ||
-            (format.pix.width && format.pix.width != source_width) ||
-            (format.pix.height && format.pix.height != source_height)) {
-            target_width = format.scaler_out_width ? format.scaler_out_width :
-                (format.pix.width ? format.pix.width : source_width);
-            target_height = format.scaler_out_height ? format.scaler_out_height :
-                (format.pix.height ? format.pix.height : source_height);
-        } else {
-            target_width = source_width;
-            target_height = source_height;
-        }
+        regtrace_t40_msca_target(&format, source_width, source_height,
+                                 &target_width, &target_height);
 
         if (!target_width || !target_height) {
             target_width = full_width;
@@ -18066,6 +18135,8 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
             if (ret)
                 goto out;
         }
+        regtrace_t40_msca_out_crop(ch, active, crop_width, crop_height,
+                                   &crop_pos, &crop_size, &crop_stride_w);
 
         ret = regtrace_core_write(0x160a0U + ch * 8U,
                                   active ? ((source_left << 16) | source_top) : 0);
@@ -18103,7 +18174,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         if (ret)
             goto out;
         stride = regtrace_t40_msca_oem_stride_s6(0, (const unsigned char *)mscaler_s0,
-                                                 ch, crop_width, &partner, false);
+                                                 ch, crop_stride_w, &partner, false);
         if (partner >= 0) {
             ret = regtrace_core_write(
                 regtrace_t40_msca_partner_reg(partner, 0x80), stride);
@@ -18124,11 +18195,10 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
                                              stride));
         if (ret)
             goto out;
-        ret = regtrace_core_write(base + 0x28, 0);
+        ret = regtrace_core_write(base + 0x28, crop_pos);
         if (ret)
             goto out;
-        ret = regtrace_core_write(base + 0x2c,
-                                  (crop_width << 16) | crop_height);
+        ret = regtrace_core_write(base + 0x2c, crop_size);
         if (ret)
             goto out;
 
@@ -18189,6 +18259,8 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
 
         hratio = regtrace_msca_ratio(source_width, target_width);
         vratio = regtrace_msca_ratio(source_height, target_height);
+        regtrace_t40_msca_out_crop(ch, 1, target_width, target_height,
+                                   &crop_pos, &crop_size, &crop_stride_w);
 
         /* keep the window position (AutoZoom/fcrop); was 0 */
         ret = regtrace_core_write(0x160a0U + ch * 8U,
@@ -18211,7 +18283,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         if (ret)
             goto out;
         stride = regtrace_t40_msca_oem_stride_s6(0, (const unsigned char *)mscaler_s0,
-                                                 ch, target_width, &partner, false);
+                                                 ch, crop_stride_w, &partner, false);
         if (partner >= 0) {
             ret = regtrace_core_write(
                 regtrace_t40_msca_partner_reg(partner, 0x80), stride);
@@ -18232,11 +18304,10 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
                                              stride));
         if (ret)
             goto out;
-        ret = regtrace_core_write(base + 0x28, 0);
+        ret = regtrace_core_write(base + 0x28, crop_pos);
         if (ret)
             goto out;
-        ret = regtrace_core_write(base + 0x2c,
-                                  (target_width << 16) | target_height);
+        ret = regtrace_core_write(base + 0x2c, crop_size);
         if (ret)
             goto out;
 
@@ -18390,9 +18461,9 @@ static int regtrace_core_program_channel_attr(
     t40_az_override(channel, full_width, full_height, &source_left,
                     &source_top, &source_width, &source_height);
 
-    implicit_scaler =
-        (format->pix.width && format->pix.width != source_width) ||
-        (format->pix.height && format->pix.height != source_height);
+    implicit_scaler = !regtrace_t40_msca_crop_on(format) &&
+        ((format->pix.width && format->pix.width != source_width) ||
+        (format->pix.height && format->pix.height != source_height));
 
     if (format->scaler_enable || implicit_scaler) {
         target_width = format->scaler_out_width ? format->scaler_out_width :
@@ -61967,7 +62038,7 @@ int32_t Tzn_Msca_cfg_load(uint32_t group_arg, uintptr_t state_addr)
         uint32_t base = gbase + 0x16100U + k * 0x100U;
         uint32_t stride_cfg;
         int partner;
-        uint32_t cyh;
+        uint32_t crop_pos, crop_size;
 
         system_reg_write(base, (MSCA_U16(q, 2) << 16) | MSCA_U16(q, 0));
         system_reg_write(base + 4,
@@ -61986,22 +62057,9 @@ int32_t Tzn_Msca_cfg_load(uint32_t group_arg, uintptr_t state_addr)
         system_reg_write(base + 0x98, value);
 
         /* 0x6d078..0x6d11c: crop must fit the scaler output */
-        cyh = MSCA_U16(q, 20) + MSCA_U16(q, 24);
-        if (MSCA_U16(q, 2) < MSCA_U16(q, 18) + MSCA_U16(q, 22)) {
-            isp_printf(2,
-                "[%s %d] [Tzn Msca Err] : [channel %d] set crop out range crop_x %d crop_w %d but rsz_size_w %d\n",
-                fn, 418, k, MSCA_U16(q, 18), MSCA_U16(q, 22), MSCA_U16(q, 2));
-            MSCA_PUT16(q, 22, MSCA_U16(q, 2) - MSCA_U16(q, 18));
-        }
-        if (MSCA_U16(q, 0) < cyh) {
-            isp_printf(2,
-                "[%s %d] [Tzn Msca Err] : [channel %d] set crop out range crop_y %d crop_h %d but rsz_size_h %d\n",
-                fn, 422, k, MSCA_U16(q, 20), MSCA_U16(q, 24), MSCA_U16(q, 0));
-            /* sic: the OEM subtracts crop_x here (0x6d114 lhu group_arg,18(s2)) */
-            MSCA_PUT16(q, 24, MSCA_U16(q, 0) - MSCA_U16(q, 18));
-        }
-        system_reg_write(base + 0x28, (MSCA_U16(q, 18) << 16) | MSCA_U16(q, 20));
-        system_reg_write(base + 0x2c, (MSCA_U16(q, 22) << 16) | MSCA_U16(q, 24));
+        t40_msca_crop_words(q, k, &crop_pos, &crop_size);
+        system_reg_write(base + 0x28, crop_pos);
+        system_reg_write(base + 0x2c, crop_size);
     }
 
     return system_reg_write(gbase + 0x16010U, 1);

@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""model_t40_rev1224.py OUR_T40_NOINL_O [--n 400] [--seed 1224] [--mutants K]
+
+Model proofs of the 2026-12-24 T40 review fixes for our own functions that have no stock counterpart (openimp #2116):
+our function runs in Unicorn (tools/ko_emu, harness of oracle_t40_ho1224.py, ours side only) and its result must equal
+the model below, which follows the stock flow; --mutants K single-instruction mutants of the function and of the
+helpers it calls (MUTATE) must all make a case differ.
+  fmt  regtrace_t40_msca_state_update_channel: scaler output (rsz) = scaler output when the scaler is on, else the
+       source window (stock ispcore_pad_event_handle 0x79490..0x794a8 / 0x7861c, tisp_channel_main_attr_set 0x1d450);
+       beyond vendor, without scaler and without crop a pix size other than the source scales to pix; the post-scale
+       crop (state +28..+34, stock 0x1d46c..0x1d488) is clamped to the scaler output (stock clamps later in
+       Tzn_Msca_cfg_load and takes the height from crop_x, 0x6c784) and off when it starts outside it.
+"""
+import argparse, os, random, struct, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import oracle_t40_fix1224  # noqa: F401  (mutant time limit)
+import oracle_t40_ho1224 as H
+
+M16 = 0xffff
+def g_fmt(r):
+    full = r.choice([(1920, 1080), (2560, 1440), (3840, 2160), (r.randrange(0, 4000), r.randrange(0, 2200))])
+    if r.random() < 0.05: full = (0, r.randrange(100))
+    f = bytearray(r.randbytes(112))
+    def w(o, v): struct.pack_into("<I", f, o, v & 0xffffffff)
+    fw, fh = full
+    pw = r.choice([0, fw, fw // 2, 1280, 640, r.randrange(0, 4000)]); ph = r.choice([0, fh, fh // 2, 720, 360, r.randrange(0, 2200)])
+    w(4, pw); w(8, ph)
+    f[52] = r.choice([0, 1, 1]); f[53:56] = b"\0\0\0"
+    w(56, r.choice([0, 0, r.randrange(0, 2200)])); w(60, r.choice([0, 0, r.randrange(0, 4000)]))
+    w(64, r.choice([0, pw, r.randrange(0, 4000)])); w(68, r.choice([0, ph, r.randrange(0, 2200)]))
+    f[72] = r.choice([0, 0, 1]); f[73:76] = b"\0\0\0"
+    w(76, r.choice([0, 1280, 640, r.randrange(0, 4000)])); w(80, r.choice([0, 720, 360, r.randrange(0, 2200)]))
+    f[92] = r.choice([0, 0, 1]); f[93:96] = b"\0\0\0"
+    w(96, r.choice([0, r.randrange(0, 600)])); w(100, r.choice([0, r.randrange(0, 900)]))
+    w(104, r.choice([fw, fw // 2, r.randrange(0, 4000)])); w(108, r.choice([fh, fh // 2, r.randrange(0, 2200)]))
+    # crop near the edges of the scaler output
+    if r.random() < 0.3:
+        tw = struct.unpack_from("<I", f, 76)[0] if f[72] else fw; th = struct.unpack_from("<I", f, 80)[0] if f[72] else fh
+        x = r.choice([0, tw - 1, tw, tw + 1, r.randrange(0, tw + 2)]) if tw else 0
+        y = r.choice([0, th - 1, th, th + 1, r.randrange(0, th + 2)]) if th else 0
+        w(60, x); w(56, y); w(64, r.choice([tw - x, tw - x + 1, tw - x - 1])); w(68, r.choice([th - y, th - y + 1, th - y - 1]))
+    return {"ch": r.choice([0, 1, 2, 2, 3, -1]), "full": full, "fmt": bytes(f), "st": r.randbytes(0x744)}
+
+def x_fmt(c):
+    """expected (return value, mscaler_s0 bytes)"""
+    ch = c["ch"]; st = bytearray(c["st"]); u = lambda o: struct.unpack_from("<I", c["fmt"], o)[0]; b = lambda o: c["fmt"][o]
+    if ch < 0 or ch >= 3: return (-22 & H.M, bytes(st), 0, ())
+    fw, fh = c["full"]; sl = stp = 0; sw, sh = fw, fh
+    if b(92) and u(104) and u(108) and (u(100) + u(104)) & H.M <= fw and (u(96) + u(108)) & H.M <= fh:
+        sl, stp, sw, sh = u(100), u(96), u(104), u(108)
+    crop_on = b(52) and u(64) and u(68)
+    pw, ph = u(4), u(8)
+    if b(72) or (not crop_on and ((pw and pw != sw) or (ph and ph != sh))):
+        tw = u(76) or pw or sw; th = u(80) or ph or sh
+    else:
+        tw, th = sw, sh
+    az = (("az", sl, stp, sw, sh),)
+    if not tw or not th: return (-22 & H.M, bytes(st), 0, az)
+    if crop_on and u(60) < tw and u(56) < th:
+        cl, ct = u(60), u(56); cw = min(u(64), tw - cl); chh = min(u(68), th - ct)
+    else:
+        cl = ct = 0; cw, chh = tw, th
+    p16 = lambda o, v: struct.pack_into("<H", st, o, v & M16)
+    p16(0, fw); p16(2, fh); q = ch * 616; st[q + 8] = 1
+    for o, v in ((10, th), (12, tw), (20, sl), (22, stp), (24, sw), (26, sh), (28, cl), (30, ct), (32, cw), (34, chh)): p16(q + o, v)
+    return (0, bytes(st), 1, az)
+
+def h_az(self, _):
+    """t40_az_override(ch, full_w, full_h, &left, &top, &width, &height) without an AutoZoom window: logs the four
+    values it reads through the pointers (a wrong pointer reads something else)"""
+    p = (self.a(4)[3],) + struct.unpack("<3I", self.e.read(self.g(H.UC_MIPS_REG_SP) + 16, 12)); self.a(4)
+    self.log.append(("az",) + tuple(H.r32(self.e.read(x, 4)) for x in p))
+    return (0, self.g(H.UC_MIPS_REG_V1))
+
+def h_dims(self, _):
+    ch, wp, hp = self.a(3)
+    fw, fh = self.c["full"] if ch == self.c["ch"] & H.M else (0, 0)     # the channel's own input only
+    if wp: self.e.write(wp, struct.pack("<I", fw))
+    if hp: self.e.write(hp, struct.pack("<I", fh))
+    return (0, self.g(H.UC_MIPS_REG_V1))
+
+FNS = {"fmt": dict(fn="regtrace_t40_msca_state_update_channel", gen=g_fmt, expect=x_fmt,
+                   traps=("regtrace_sensor_dimensions", "t40_az_override"),
+                   mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on"))}
+
+MINE = "fmt"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
+CNT = "regtrace_t40_msca_state_update_count"
+def run(S, f, c):
+    e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
+    e.write(e.symaddr["mscaler_s0"], c["st"]); e.write(e.symaddr[CNT], b"\0" * 4); fmt = S.new(c["fmt"])
+    r = e.call(f["fn"], c["ch"] & H.M, fmt, 0)
+    if r.stop is not None: return ("stop", r.stop)
+    if S.g(H.UC_MIPS_REG_SP) != H.STACK_TOP - 0x1000: return ("stop", "stack pointer not restored")
+    return (S.g(H.UC_MIPS_REG_V0), e.read(e.symaddr["mscaler_s0"], 0x744), H.r32(e.read(e.symaddr[CNT], 4)), tuple(S.log))
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("ours"); ap.add_argument("--n", type=int, default=400)
+    ap.add_argument("--seed", type=int, default=1224); ap.add_argument("--mutants", type=int, default=0); ap.add_argument("--only", default=MINE); a = ap.parse_args(); rc = 0
+    for key, f in FNS.items():
+        if a.only and key not in a.only.split(","): continue
+        S = H.Side(a.ours, f["traps"], True)
+        if f.get("logprint"): S.ours = False          # our own trace line is the thing compared here
+        S.e.hle["regtrace_sensor_dimensions"] = lambda _, S=S: h_dims(S, _)
+        S.e.hle["t40_az_override"] = lambda _, S=S: h_az(S, _)
+        for p in ("printk", "t40_printk"):          # our own trace line only (its arguments are the state written)
+            if p in S.e.hle and not f.get("logprint"): S.e.hle[p] = lambda _, S=S: (0, S.g(H.UC_MIPS_REG_V1))
+        rnd = random.Random(a.seed); cases = []; bad = 0
+        for k in range(a.n):
+            c = f["gen"](rnd); c["seed"] = a.seed * 100000 + k; cases.append(c)
+            got = f.get("run", run)(S, f, c); want = f["expect"](c)
+            if got != want:
+                bad += 1
+                if bad <= 3: print("%s case %d differs: got %s want %s" % (f["fn"], k, str(got[:2])[:80], str(want[:2])[:80]))
+        print("model_t40_rev1224 %s/%s: %d cases, %d mismatches" % (key, f["fn"], a.n, bad)); rc |= 1 if bad else 0
+        if a.mutants and not bad:
+            sub = cases[:150]
+            differs = lambda: any(f.get("run", run)(S, f, c) != f["expect"](c) for c in sub)
+            k_ = n_ = 0; alive = []
+            for fn in (f["fn"],) + f.get("mutate", ()):
+                kk, nn, al = H.mutants(S, fn, a.mutants, random.Random(a.seed), differs, {}); k_ += kk; n_ += nn; alive += [fn + x for x in al]
+            print("model_t40_rev1224 %s/%s: mutants %d of %d killed; alive: %s" % (key, f["fn"], k_, n_, " ".join(alive) or "-"))
+            if not k_ or alive: rc |= 2
+    sys.exit(rc)
+
+if __name__ == "__main__":
+    main()
