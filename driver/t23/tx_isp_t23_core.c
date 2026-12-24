@@ -13657,6 +13657,7 @@ static int regtrace_t23_ensure_sensor_client(struct i2c_driver *drv,
                                              const char *reason);
 static void regtrace_t23_release_sensor_client(struct i2c_driver *drv,
                                                const char *reason);
+static void regtrace_t23_drop_sensor_caches(void);
 #define REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET TX_ISP_ABI_LEGACY_SUBDEV_CLOCKS_OFFSET
 #define REGTRACE_TX_ISP_MODULE_IRQDEV_OFFSET TX_ISP_ABI_LEGACY_SUBDEV_IRQDEV_OFFSET
 #define REGTRACE_TX_ISP_MODULE_CLK_NUM_OFFSET TX_ISP_ABI_LEGACY_SUBDEV_CLK_NUM_OFFSET
@@ -13898,6 +13899,7 @@ void tx_isp_t23_sinfo_sensor_unbound(void *subdev, struct module *owner)
         regtrace_t23_sensor_identified = false;
         regtrace_t23_sensor_initialized = false;
         regtrace_t23_sensor_streaming = false;
+        regtrace_t23_drop_sensor_caches();    /* #2088 */
     }
 }
 
@@ -15691,6 +15693,7 @@ static void regtrace_t23_release_sensor_client(struct i2c_driver *drv,
     regtrace_t23_sensor_identified = false;
     regtrace_t23_sensor_initialized = false;
     regtrace_t23_sensor_streaming = false;
+    regtrace_t23_drop_sensor_caches();    /* #2088 */
 }
 
 static unsigned char *regtrace_t23_sensor_owned_attr(void)
@@ -15822,6 +15825,27 @@ static void regtrace_t23_seed_sensor_caches(const char *reason)
            attr, code, width, height,
            regtrace_t23_csi_sd, regtrace_t23_vic_sd, regtrace_t23_core_sd,
 	   regtrace_t23_sensor_sd, reason ? reason : "?");
+}
+
+/*
+ * Sensor unbind / client release (#2088): the attr pointers seeded above point
+ * into the sensor module and the resolved config (AE limits, Bayer order) is
+ * per sensor.  Stock drops its attr pointer in subdev_sensor_ops_release_sensor;
+ * drop ours too, so a STREAMON after rmmod of the sensor fails with -ENODEV and
+ * a new sensor module is configured again.
+ */
+static void regtrace_t23_drop_sensor_caches(void)
+{
+    regtrace_t23_source_sensor_configured = false;
+    if (regtrace_t23_csi_sd)
+        *(uint32_t *)(regtrace_t23_csi_sd +
+                      REGTRACE_T23_CSI_ATTR_PTR_OFFSET) = 0;
+    if (regtrace_t23_vic_sd)
+        *(uint32_t *)(regtrace_t23_vic_sd +
+                      REGTRACE_T23_VIC_ATTR_PTR_OFFSET) = 0;
+    if (regtrace_t23_core_sd)
+        *(uint32_t *)(regtrace_t23_core_sd +
+                      REGTRACE_T23_CORE_ATTR_PTR_OFFSET) = 0;
 }
 
 static int regtrace_t23_call_sensor_chip_ident(const char *reason)
