@@ -52,6 +52,14 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   -EINVAL when table AE_BALANCED_LINEAR has fewer than three elements (stock 0x619c uses `v[2]` unchecked).
   Proof: `tests/check_t20_param_validate_1956.sh --mutate` (32-bit build of the host test, 3 mutants die),
   `tests/check_t20_hilight_count_1956.sh --mutate` (real function text, widths 1 / 2 / 4, 2 mutants die).
+- **#1950 S_INPUT error unwinding (A-08):** `subdev_core_ops_set_input` (`driver/t20/sdk/source/tx-isp-video-in.c`)
+  had the labels swapped in effect: a failed `prepare` (which undoes its own clock / power work) was unprepared
+  again (clock disabled twice), a failed `init` (which undoes its own init) left the pipeline prepared, and
+  `vi->active` / the pipeline slot kept the sensor; a failed sync notify returned 0. Now: init failure unprepares
+  once, every failure after the selection clears the slot, `vi->active` and the subdevs' video-in sync, and the
+  sync error is returned. Stock source is the same (vendor-equal defect). Proof:
+  `tests/check_t20_video_in_input_1950.sh --mutate` (prepare / init / sync failure cases, 7 mutants die).
+  QEMU "sensor init fails (I2C NAK), then close, clock counts" still owed.
 
 ## 2026-12-24: T10/T20 driver review fixes: ROI, stream-off, video-in, release, fps word, compact AWB CT (openimp #1948-#1955)
 

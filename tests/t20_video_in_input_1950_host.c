@@ -35,13 +35,30 @@ struct tx_isp_sensor { struct v4l2_subdev sd; int index; unsigned int type; stru
 	struct { char name[32]; } info; struct { const char *name; } attr; int video; };
 struct tx_isp_video_in_device { struct v4l2_subdev sd; spinlock_t slock; int ghost_room[4]; struct list_head sensors;
 	struct tx_isp_sensor *active; struct tx_isp_pipeline *p; atomic_t state; };
-static int pipeline_calls;
-#define tx_isp_pipeline_call(p, f, ...) (pipeline_calls++, ISP_SUCCESS)
+static int pipeline_calls, unprepares;
+static const char *fail_op;			/* #1950 A-08: pipeline op that fails */
+static int pcall(const char *op)
+{
+	pipeline_calls++;
+	if (!strcmp(op, "unprepare"))
+		unprepares++;
+	return fail_op && !strcmp(op, fail_op) ? -22 : ISP_SUCCESS;
+}
+#define tx_isp_pipeline_call(p, f, ...) pcall(#f)
 #define strscpy(d, s, n) strncpy(d, s, n)
 
 #include FN_FILE
 
-static void notify(struct v4l2_subdev *sd, unsigned int n, void *arg) { (void)sd; (void)n; ((struct tx_isp_notify_argument *)arg)->ret = ISP_SUCCESS; }
+static int notify_fail, notify_clear, clear_fail;
+static void notify(struct v4l2_subdev *sd, unsigned int n, void *arg)
+{
+	struct tx_isp_notify_argument *a = arg;
+
+	(void)sd; (void)n;
+	if (!a->value)
+		notify_clear++;
+	a->ret = (a->value ? notify_fail : clear_fail) ? -5 : ISP_SUCCESS;
+}
 static void segv(int s) { (void)s; write(1, "FAIL: NULL dereference (SIGSEGV)\n", 33); _exit(1); }
 
 int main(void)
@@ -89,6 +106,34 @@ int main(void)
 		idx = -5;
 		r = subdev_core_ops_get_input(vi, &idx);
 		if (r != ISP_SUCCESS || idx != 0) { printf("FAIL: G_INPUT with a sensor: %ld index %d\n", r, idx); bad = 1; }
+	}
+	/* A-08: a failed S_INPUT leaves no active sensor; prepare / init undo their own work, init failure unprepares once */
+	{
+		static struct tx_isp_sensor s2;
+		static const char *ops[3] = { "prepare", "init", NULL };
+		int k;
+
+		s2.sd.v4l2_dev = &vdev; s2.index = 3; s2.attr.name = "s2";
+		s2.list.next = s2.list.prev = &vi->sensors; vi->sensors.next = vi->sensors.prev = &s2.list;
+		for (k = 0; k < 3; k++) {
+			vi->active = NULL; pipe.subdevs[0] = NULL;
+			fail_op = ops[k]; notify_fail = k == 2; pipeline_calls = unprepares = notify_clear = 0;
+			idx = 3;
+			r = subdev_core_ops_set_input(vi, &idx);
+			if (r == ISP_SUCCESS || vi->active || pipe.subdevs[0] || unprepares != (k == 1) || notify_clear != 1) {
+				printf("FAIL: S_INPUT with %s failing: ret %ld active %p slot %p unprepare %d clear %d\n",
+				       k == 2 ? "sync" : ops[k], r, (void *)vi->active, (void *)pipe.subdevs[0], unprepares, notify_clear);
+				bad = 1;
+			}
+		}
+		fail_op = NULL; notify_fail = 0;
+		r = subdev_core_ops_set_input(vi, &idx);
+		if (r != ISP_SUCCESS || vi->active != &s2) { printf("FAIL: S_INPUT after the failures: %ld\n", r); bad = 1; }
+		/* deselect with a failing clear sync reports the error (the old code returned 0) */
+		clear_fail = 1; idx = -1;
+		r = subdev_core_ops_set_input(vi, &idx);
+		if (r == ISP_SUCCESS) { printf("FAIL: S_INPUT(-1) with a failing sync returns 0\n"); bad = 1; }
+		clear_fail = 0;
 	}
 	if (vi->slock.held) { printf("FAIL: slock held\n"); bad = 1; }
 	if (!bad) printf("t20_video_in_input_1950: ok\n");
