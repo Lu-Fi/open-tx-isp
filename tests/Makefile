@@ -5623,3 +5623,10 @@ t23_vin_sen_reg_2096_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+# openimp #2154: T41 tisp_bcsh_ct_update gates of stock 0x5df7c, no self-loop
+CHECK_TARGETS += t41_bcsh_ct_update_2154_check
+ORACLES += t41_bcsh_ct_update_2154_check
+.PHONY: t41_bcsh_ct_update_2154_check
+t41_bcsh_ct_update_2154_check:
+	sh ./check_t41_bcsh_ct_update_2154.sh --mutate

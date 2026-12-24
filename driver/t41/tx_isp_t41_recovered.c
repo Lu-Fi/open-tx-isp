@@ -39191,45 +39191,37 @@ int32_t tisp_bcsh_ev_update(uint32_t ch, uint32_t unused, uint32_t ev_lo, uint32
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005df3c origin=fragment_seed original=tisp_bcsh_ct_update */
 /*
- * CT change for one BCSH channel.  When the 40-byte CCM attribute block
- * is in manual mode its first byte takes precedence over the interpolated
- * colour temperature and the call reports "handled" without touching the
- * hardware.
- * The (ct, ct2) pair is the AWB colour-temperature pair of the channel;
- * x is the auxiliary value the CT fan-out passes to every unit.
- *
- * Otherwise the CT interpolation runs: a non-zero return means there is
- * nothing new to program.  When it returns 0 the register image is rebuilt
- * from the interpolated set and the write-register flag is raised for the
- * frame-down interrupt.
+ * CT change for one BCSH channel (stock tx-isp-t41.ko 0x5df7c, event 11 via tisp_ct_update).  CCM manual mode
+ * (+172 == 1) answers 1 without touching the hardware; else tisp_bcsh_interp_by_ct(ch, x, ct, ct2, 0) gates the
+ * CT (non-zero: nothing new, 0 returned).  Stock then rebuilds the image with tisp_bcsh_aitp_to_hard and raises
+ * the frame-done write flag (+335).  openimp #2154: our aitp_to_hard ran tisp_bcsh_BCS_adjust, a branch-to-self
+ * (stock 0x5d304 is 1420 bytes of real code), so any CT that passed the gate hung the event thread.  Like the EV
+ * path (#1259) the set is rebuilt and written by t41_bcsh_update at the gated CT and the last EV.
  */
 /* BCSH channel state bytes used by this path. */
 struct t41_bcsh_state {
     uint8_t reserved0[172];
     uint8_t ccm_manual_en;   /* first byte of the 40-byte CCM attribute block */
-    uint8_t reserved1[335 - 173];
-    uint8_t write_reg_pending;  /* set until the registers have been written */
 };
 int32_t tisp_bcsh_ct_update(uint32_t channel, uint32_t x, uint32_t ct, uint32_t ct2)
 {
     struct t41_bcsh_state *info;
-    uint32_t ret;
+    const struct t41_bcsh_param_slot *slot;
+    int64_t ret;
 
     info = (void *)(uintptr_t)(&bcsh_info)[channel];
-
+    if (!t41_kernel_data_ptr(info))
+        return 0;
     if (info->ccm_manual_en == 1)
         return 1;
 
-    ret = (uint32_t)tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);   /* OEM 0x5dfb4: sw zero,16(sp) */
+    ret = tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);   /* OEM 0x5dfb4: sw zero,16(sp) */
     if (ret != 0)
         return 0;
-
-    tisp_bcsh_aitp_to_hard(channel);
-
-    /* The interpolation may have replaced the channel context pointer. */
-    info = (void *)(uintptr_t)(&bcsh_info)[channel];
-    info->write_reg_pending = 1;
-
+    if (channel != 0)
+        return 0;
+    slot = (const struct t41_bcsh_param_slot *)(uintptr_t)bcsh_info;
+    t41_bcsh_update(READ_ONCE(slot->ct), READ_ONCE(slot->ev), 0);
     return 0;
 }
 
