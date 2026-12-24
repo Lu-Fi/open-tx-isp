@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 build guards run in kernel 7.x builds (openimp #2032, part 1)
+- The export whitelist check and the libgcc import check (#1166) hung on `always += <file>`, which kbuild of kernel
+  5.x and later ignores (`always-y` only): both never ran in 7.x builds. `driver/t31/Kbuild` now sets `always` and
+  `always-y`; `driver/t40/Kbuild` and the guard `kbuild_always_2032_check` follow in a separate T40 step.
+- `tests/check_isp_exports.sh` could not read the exports of a 6.5+ object (no `__ksymtab_strings` before modpost):
+  it now also takes the `__export_symbol_<name>` symbols. Without this the revived guard failed every 7.x build.
+- Proof: T31 builds against 3.10.14 and 7.x both produce `tx_isp_t31_exports.checked` and `tx-isp-t31.libgcc`
+  ("29 known imports exported" in both).
+
 ## 2026-12-24: T31 ADR main parameter words come from the tuning bin (openimp #2022)
 - `tiziano_adr_params_refresh` always loaded `param_adr_para_array` (8 words: registers 0x4004..0x4450) from the
   built-in copy; the stock copies it from the active bank (tparams + 0x221ec = bank + 0x1102c, 32 bytes) like the
