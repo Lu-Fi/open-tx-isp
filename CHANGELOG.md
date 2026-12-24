@@ -48,6 +48,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   never ended. Three stale `tests/lifted_ptr_scale_baseline.txt` rows go with them; list
   `driver/t23/audit/removed_dead_1224.tsv`. Host/build only, no device change.
 
+## 2026-12-24: tests: T23 tiziano_dmsc_init hand oracle (openimp #1820)
+- The automatic oracle found `tiziano_dmsc_init` equal to the stock T23 ko but booked it WEAK (no mutation site: the
+  body's constants carry a `U` suffix). New `t23_dmsc_init_1820_check`: source guard with 5 source mutants and a
+  binary oracle with the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` (both callees with their arguments
+  and order, the gain latch `.data+0x34930`, the result). Tests only, no driver change.
+
+## 2026-12-24: T23 hand oracle for tiziano_bcsh_hue_intp (openimp #1820)
+- `tests/check_ho1224_t23.sh` + `tools/ko_emu/oracle_ho1224_t23.py` (make target `ho1224_t23_check`): the stock
+  `tiziano_bcsh_Tccm_RGBYUV` (tx-isp-t23.ko 0x24bcc) and ours run in Unicorn with every hue 0..255; our hue step
+  helper (stock has it inline, the generated caller spec kept the hue fixed) is equal, 6 built source mutations
+  of the helper are killed. Test only, no driver change.
+
+## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
+- A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
+  `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
+  passed without the fresh-rows proof. The line is now `t3x_alias_1453_check: SKIP (fresh t32 rows: T32_OEM_KO not set)`.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),

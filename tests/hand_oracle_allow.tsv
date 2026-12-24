@@ -4,3 +4,4 @@
 # soc<TAB>function<TAB>guard make target
 t40	tisp_lce_curve_init_default	t40_small_1222_check
 t40	ispcore_interrupt_service_routine	t40_core_isr_1724_check
+t23	tiziano_bcsh_hue_intp	ho1224_t23_check
