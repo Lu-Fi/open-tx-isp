@@ -477,6 +477,13 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   through both `check` and `check-par`. Red on origin/next ("9 passed, 2 failed, 2 skipped"), green after
   ("2 passed, 2 failed, 8 skipped").
 
+## 2026-12-24: tests: T40 ispcore_core_ops_init hand spec runs on the no-IPA object (openimp #1888)
+
+- Host only, no driver change. `tests/t40_handoracle_1223_oracle.sh` now runs `ispcore_core_ops_init.spec` in its
+  default list (no `T40_HAND_ALL`) and on `T40_RECOVERED_NOINL_O`: the spec traps the callees, and in the plain Kbuild
+  object GCC folds the `tisp_sec_init` failure branch (our `tisp_sec_init` always returns 0), which gave 16 false
+  differences in 5000 cases. Needs the readable `ispcore_core_ops_init` (openimp #1737) in the tree.
+
 ## 2026-12-23: tests: T40 hand state specs for the "unclear" rows of the proof-gap review (openimp #539)
 
 - Host only (Unicorn, vendor `tx-isp-t40.ko` vs the unit object), no driver change. New `tools/ko_emu/hand_t40/` specs,
