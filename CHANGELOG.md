@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 SetISPCSCAttr refreshes the CLM like stock (openimp #2153)
+
+- The CSC set refreshed CCM and BCSH but not the CLM CSC parameters (regs 0x12008..), so with `t41_clm=1` (default)
+  the CLM converted with the old matrix until the next day/night refresh. Stock tisp_set_csc_attr (0x6c62c) calls
+  tisp_clm_refresh_by_csc (0x652dc: tisp_csc_api_get(ch, clm_info + 4), tisp_clm_write_csc_para) after the CCM /
+  BCSH refresh; ours has `tisp_clm_refresh_by_csc` now (OEM CLM only, like the other CLM paths) and calls it there.
+  The CCM bypass branches named in the issue are not changed here.
+  Proof: `t41_clm_csc_2153_check` (source guard, 4 source mutants; `oracle_t41_clm_csc_2153.py` 400 cases vs
+  stock 0x652dc + 0x646ac: csc get target, register writes, CLM block; 0 mismatches, 220 vendor instructions, all
+  run; rebuilt source mutants die). Host only; device proof owed (CLM registers after SetISPCSCAttr).
+
 ## 2026-12-24: T41 DPC / DRC ratio bases follow the parameter set (openimp #2157)
 
 - SetModule_Ratio for DPC / DRC scaled from a static snapshot of the live block taken at the first non-neutral

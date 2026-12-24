@@ -5419,6 +5419,7 @@ int32_t tisp_clm_write_csc_para(uint32_t a0);
 int32_t tisp_clm_itp(uint32_t from, uint32_t to, uint32_t weight);
 int32_t tisp_clm_ct_update(uint32_t context, uint32_t ct, uint32_t force);
 int32_t tisp_clm_dn_params_refresh(uint32_t a0);
+int32_t tisp_clm_refresh_by_csc(uint32_t channel);
 int32_t tisp_clm_init(uint32_t channel);
 int32_t tisp_clm_deinit(uint32_t a0);
 int32_t tisp_ccm_pm_resume(void);
@@ -11460,6 +11461,7 @@ static int t41_tuning_csc(unsigned int channel, unsigned int is_get,
                          *(uint32_t *)(void *)(cinfo + 136), 1);
     ret2 = t41_bcsh_update(*(uint32_t *)(void *)(binfo + 312),
                            *(uint32_t *)(void *)(binfo + 320), 1);
+    tisp_clm_refresh_by_csc(0);	/* stock tisp_set_csc_attr 0x6c668 (openimp #2153) */
     t41_note("t41: csc version %d ccm=%d bcsh=%d\n",
            version, ret, ret2);
     return ret ? ret : ret2;
@@ -37689,12 +37691,26 @@ int32_t tisp_clm_deinit(uint32_t vinum)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006529c origin=fragment_seed original=tisp_clm_refresh_by_csc */
 /*
- * Refresh CLM from the current CSC state: query the CSC accessor, then
- * rewrite CLM's CSC parameters.  The getter's output argument is not used
- * on this path, so the call passes only the channel.
+ * Stock tisp_clm_refresh_by_csc (0x652dc, called by tisp_set_csc_attr 0x6c668): tisp_csc_api_get(ch, clm_info + 4)
+ * then tisp_clm_write_csc_para, so the CLM converts with the new CSC (openimp #2153).  Like the other CLM paths
+ * only with the OEM CLM (t41_clm == 1); one CLM state (channel 0).
  */
+int32_t tisp_clm_refresh_by_csc(uint32_t channel)
+{
+	u32 area[8] __aligned(8) = { 0 };
+	unsigned char *info = (unsigned char *)(uintptr_t)clm_info;
+
+	(void)channel;
+	if (t41_clm != 1 || !t41_kernel_data_ptr(info))
+		return 0;
+	mutex_lock(&t41_clm_lock);
+	tisp_csc_api_get(0, (uint32_t)(uintptr_t)(info + 4));
+	vae_tisp_clm_write_csc_para(0, 0, 0, 0, (u32)(uintptr_t)area);
+	mutex_unlock(&t41_clm_lock);
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065314 origin=fragment_seed original=tisp_ccm_pm_resume */
 int32_t tisp_ccm_pm_resume(void)
 {
