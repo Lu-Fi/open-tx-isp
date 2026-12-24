@@ -5526,3 +5526,10 @@ t23_frame_drop_2090_check:
 CHECK_TARGETS += t23_vic_start_2092_check
 t23_vic_start_2092_check:
 	sh ./check_t23_vic_start_2092.sh --mutate
+
+# openimp #2096: T23 /proc/jz/isp/vin r/w sen_reg use the sensor g_register / s_register like stock
+# video_input_cmd_set (host model + source guard, 6 source mutants must die)
+.PHONY: t23_vin_sen_reg_2096_check
+CHECK_TARGETS += t23_vin_sen_reg_2096_check
+t23_vin_sen_reg_2096_check:
+	sh ./check_t23_vin_sen_reg_2096.sh --mutate

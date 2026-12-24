@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 /proc/jz/isp/vin sensor register access through the sensor ops (openimp #2096)
+- `driver/t23/tx_isp_t23_core.c` `video_input_cmd_set`: "r sen_reg" / "w sen_reg" did their own I2C transfer with
+  a fixed 16-bit register address and 8-bit data; on 8-bit-address sensors (gc2053, gc1084, jx*) a READ wrote
+  register 0x00. Stock (tx-isp-t23.ko 8237acb1 0x4128) hands `{name = sd + 0x8c, size, reg, val}` to the sensor's
+  core op g_register (+0x0c) / s_register (+0x18); new `regtrace_t23_sensor_dbg_register()` does the same. The
+  raw helpers `regtrace_t23_sensor_read_u8` / `_write_u8` had no other caller and are removed.
+- Guard `t23_vin_sen_reg_2096_check`: host model of the helper + source guard, 6 source mutants die. Host proof only.
+
 ## 2026-12-26: T23 IMP_ISP_SetFrameDrop / GetFrameDrop work (openimp #2090, part)
 - `driver/t23/tx_isp_t23_core.c`: the ioctls 0xc00456e6 / 0xc00456e7 fell through to the stub: 0, no frame dropped, the
   user's record not filled. They reach the three outputs now like stock (tx-isp-t23.ko 8237acb1 0x11fd0 / 0x12088).
