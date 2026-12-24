@@ -4463,3 +4463,7 @@ t20_hilight_count_1956_check:
 CHECK_TARGETS += t20_event_sem_free_1951_check
 t20_event_sem_free_1951_check:
 	sh ./check_t20_event_sem_free_1951.sh --mutate
+.PHONY: t20_hardening2_1959_check
+CHECK_TARGETS += t20_hardening2_1959_check
+t20_hardening2_1959_check:
+	sh ./check_t20_hardening2_1959.sh --mutate

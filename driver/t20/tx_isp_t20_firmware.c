@@ -3932,6 +3932,10 @@ void i2c_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t sample,
 	uint8_t buf[8];
 	uint32_t i;
 
+	/* #1959 N-02: callers write 1..4 bytes; never more than buf[] holds */
+	if (sample_size > 4)
+		return;
+
 	/* register address, then the sample, both LSB first */
 	for (i = 0; i < addr_size; i++) {
 		buf[i] = addr;
@@ -4502,7 +4506,7 @@ int32_t APICAL_WRITE_32(int32_t addr, uint32_t value)
 	}
 
 	offset = (uint32_t)(addr - 0x40100);
-	if (offset >= 0xf8u)
+	if (offset > 0xf8u - 4u)	/* #1959 N-02: stock writes up to 3 bytes behind */
 		return 0;
 
 	for (i = 0; i < 4; i++) {
@@ -4524,7 +4528,7 @@ static void *APICAL_WRITE_16(void *addr, int16_t value)
 		return system_isp_write_16(addr, (uint16_t)value);
 
 	offset = address - 0x40100u;
-	if (offset < 0xf8u) {
+	if (offset <= 0xf8u - 2u) {	/* #1959 N-02 */
 		apical_ext_sytem_mem[offset] = (uint8_t)val;
 		apical_ext_sytem_mem[offset + 1] = (uint8_t)(val >> 8);
 	}

@@ -66,6 +66,16 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   handler, no open file left). Proof: `tests/check_t20_event_sem_free_1951.sh --mutate` (source guard, 3 mutants
   die). Still open: clocks of all subdevs stay enabled after a failed stream-off (needs the QEMU fault-injection
   run for the enable counts), A-14 (unproven).
+- **#1959 hardening batch 2 (A-05, A-07, A-09, A-10, N-02):** S_CROP checks `left + width` / `top + height` in
+  64 bit (INT_MAX + 1 wrapped; on 7.x the width is `__u32`); the pipeline init / set_stream rollback clamps the
+  index to the last array entry (a walk that ran to the end read `subdevs[4]`), and the set_clk rollback no longer
+  overwrites the error (prepare went on with power-up after a clock failure: found while fixing A-07); the CSI
+  probe puts the clock whose rate failed and refuses a missing memory resource (as #1098 did for VIC / core);
+  G_FMT clears `fmt.pix.priv` (a kernel address of the core's format table); `APICAL_WRITE_32` / `_16` stay inside
+  the 248-byte ext memory and `i2c_io_write_sample` refuses more than 4 sample bytes (`buf[8]`). Vendor-equal
+  defects, error paths only. Proof: `tests/check_t20_hardening2_1959.sh --mutate` (real source text, 11 mutants
+  die). Not done: A-13 (frame-channel node registered before its fifo / lock init; needs a QEMU open-race run),
+  A-18 (proc writes without the state check; QEMU case).
 
 ## 2026-12-24: T10/T20 driver review fixes: ROI, stream-off, video-in, release, fps word, compact AWB CT (openimp #1948-#1955)
 
