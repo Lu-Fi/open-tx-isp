@@ -44,6 +44,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T23 CLM saturation LUT packed from the right entries (openimp #1935)
+- `driver/t23/tx_isp_t23_core.c` `clm_lut2reg` built the second register word of every CLM saturation group from
+  entries 3 and 1 instead of 4 and 3: the lift had kept the stock byte offsets (`lhu -2(a0)` at 0x3afd0 and
+  `lhu -4(a0)` at 0x3afe0, after `addiu a0,a0,10`; tx-isp-t23.ko `clm_lut2reg` 0x3af7c) as `int16_t` indices. In all
+  210 groups entry 4 was never programmed and the upper four bits of entry 3 came from entry 1; CLM is on by default,
+  so the colour saturation mapping of every T23 stream was affected (stream start, day/night, every CT step).
+  Now `(s[4] & 0x1ff) << 4 | (s[3] & 0x1e0) >> 5` like the stock module.
+- New real binary oracle without a stub (`tools/ko_emu/oracle_clm_1935_t23.py`, guard `t23_clm_lut2reg_1935_check`):
+  stock function vs ours in Unicorn on one-hot and random tables, 2 x 1680 output bytes; 12 source mutations (the two
+  old indices first) are built and die. The old row stubbed the function (`tests/t23_oracle_1397.spec`).
+  Host proof only; device proof (colour chart, CLM on) is owed.
+
 ## 2026-12-24: T23 vendor frame channel has one opener (openimp #1927, beyond vendor)
 - Vendor frame path (`frame_path=1`): `frame_channel_open` takes every channel state >= 2 like the vendor
   (tx-isp-t23.ko nm 0xe57c): a second `open()` of `/dev/framechanN` while the first opener streamed
