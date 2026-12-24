@@ -263,6 +263,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `csi_core_ops_init`, `tx_vic_enable_irq` (stock mode; our acknowledge-filter mode against the patched stock result).
   Rows in `tests/hand_oracle_allow.tsv`. Ours-only `regtrace_core_irq_oem_enable` and `t40_af_hw_wr` run against a model
   on the compiled object (class MODEL-PROVEN, rows in `tests/model_proof_allow.tsv`).
+- `tisp_af_set_weight` is equal to stock for sensor 0 (bank stores + one refresh event, 98 of 102 stock instructions);
+  ours serves no second sensor (#1929), the guard pins that count.
 - Deviations found (entries stay in the oracle, run with `--only`, not in the guard until fixed): `__vb2_queue_free`
   never frees the buffer structs and miscounts `num_buffers` (#1914), `csi_video_s_stream` tests the wrong word for the
   bus type (#1915), `Tzn_Msca_Shd_Sta` drops the busy bit (#1916, with #1852 in `Tzn_Msca_Shd_mask`), log lines and
