@@ -1938,8 +1938,10 @@ int t32_core_flip_ready(void)
 	return vi->registered && vi->sd && vi->streaming && t32_clk_users;
 }
 
-#ifndef TX_ISP_T33
-/* the sensor attribute's data type (+0x94, linear / WDR): the T32 VIC release value of a flip (#689) */
+/*
+ * the sensor attribute's data type (+0x94, linear / WDR): the VIC release value of a flip (#689) and,
+ * on T33, of the bin switch hold too (openimp #2177: tx-isp-t33.ko 0x2fc8-0x2ff4)
+ */
 u32 t32_core_sensor_data_type(void)
 {
 	struct t32_vi *vi = &core.vi[0];
@@ -1950,7 +1952,6 @@ u32 t32_core_sensor_data_type(void)
 	attr = T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *);
 	return attr ? T32_AT(attr, T32_ATTR_DATA_TYPE, u32) : 0;
 }
-#endif
 
 /* the sensor's frame length (VTS) from its attributes, 0 when unknown */
 u32 t32_core_sensor_vts(void)

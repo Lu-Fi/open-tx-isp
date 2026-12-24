@@ -376,6 +376,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: T33 VIC hold release 0x4410 for sensor data type 2 (openimp #2177)
+- After a sensor flip (0x73) and a day/night bin switch the T33 build released the VIC hold (VIC 0x1a8, both
+  VICs) always with 0x4440. tx-isp-t33.ko isp_vic_interrupt_service_routine 0x2fc8-0x2ff4 writes 0x4410 when the
+  sensor attribute's data type (+0x94) is 2, else 0x4440, like the T32 ko (#689). The T33 build now picks the value
+  like the T32 build (flip work and t33_binsw_event); the release in t33_vic_hold_tick / t33_hw_flip_stop is shared.
+  Host model `make -C tests t33_vic_rel_2177_check` (driver bodies of both builds, 10 mutants killed). Device proof
+  owed: T33 type-2 sensor mode, flip during stream, VIC 0x1a8 read-back.
+
 ## 2026-12-24: T32 AWB long section: comments of the transition fields agree with the code (openimp #1880)
 - `struct t32_awb_par` called `lg_cnt_a == 0` settled in one comment and `lg_cnt_a != 0` in the next. As
   `t32_awb_lg_apply` runs it: `lg_cnt_a` is 1 while a gain transition runs and 0 when settled; settled, a gain change
