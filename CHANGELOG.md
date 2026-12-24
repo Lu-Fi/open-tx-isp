@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T32/T33 frame channel GET_FORMAT returns the stored format, SET_FORMAT fills the sizes (openimp #2173)
+- GET_FORMAT handed an all-zero format (plus type / field / colorspace) to user space and then copied it over the
+  stored channel format, so the next STREAMON lost crop and scaler. SET_FORMAT did not compute bytesperline /
+  sizeimage. The ISP core part of ispcore_pad_event_handle (tx-isp-t32.ko 0xb8670, tx-isp-t33.ko 0xff7ac) is now
+  `driver/t32/tx_isp_t32_fsfmt.h`: one stored 116-byte format per channel; get = that format with sizeimage 0, or with
+  the sensor bypass of input 0 on only width / height / sizeimage and crop / scaler off; set = bytesperline
+  `width * bpp >> 3` and sizeimage `height * bytesperline` from isp_output_fmt (pixel formats 0..7; others unchanged,
+  as the vendor), then stored. Direct (IVDC) channels run the IVDC part first, as the vendor IVDC pad forwards.
+  Beyond vendor: +32 keeps the caller's word (the vendor returns a kernel address there, `docs/BEYOND_VENDOR.md`).
+  Unicorn oracle `make -C tests t32_fsfmt_2173_check` (vendor T32 and T33 ko, 3000 random states each, 12 mutants
+  killed). OpenIMP passes fourcc codes: its sizeimage stays 0 as before. Device proof owed: crop after GET_FORMAT.
+
 ## 2026-12-24: T33 ISP soft reset follows the T33 vendor sequence (openimp #2178)
 - After the stop ack the T33 build pulsed the ISP soft reset like the T32 ko (stop released and reset set in one
   write, reset cleared one access later). tx-isp-t33.ko private_reset_tx_isp_module 0x164f8-0x1658c sets SRBC bit 22
