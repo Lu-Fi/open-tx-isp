@@ -1738,6 +1738,20 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   `p539tu1` = `tisp_hv_flip_enable` (0x632d0), `tiziano_s_awb_start` (0x19e24), `tisp_get_blc_attr` (0x66808) (4000 cases, 11/11 mutants).
 - Notes from the proof: the vendor clears `IspAeFlag[7]` (our `data_a0dfc`) at the end of SetAeAttr; the vendor BLC getter reads the module word through `tisp_g_module_control`, of which only bits 0 and 3 are used, so reading register 0xc directly is equal.
 
+## 2026-12-24: T41 BCSH CT update no longer hangs the event thread (openimp #2154, B-01)
+
+- `tisp_bcsh_ct_update` (event 11 via `tisp_ct_update`, also `tisp_bypass_update`) called
+  `tisp_bcsh_aitp_to_hard`, whose `tisp_bcsh_BCS_adjust` was a branch-to-self ("the reference build is a single
+  self-branch": wrong, stock 0x5d304 is 1420 bytes): any CT that passed `tisp_bcsh_interp_by_ct` spun the
+  thread forever. The stock gates of 0x5df7c stay (CCM manual +172 == 1 -> 1, interp != 0 -> 0); the set is then
+  rebuilt and written by `t41_bcsh_update` at the gated CT and the last EV, like the EV path (#1259). The now
+  caller-less `tisp_bcsh_aitp_to_hard` / `tisp_bcsh_BCS_adjust` go in the dead-code step of this chain.
+  BEYOND_VENDOR row. B-02 (dead defog / hldc lift traps) not touched.
+  Proof: `t41_bcsh_ct_update_2154_check` (source guard, 4 source mutants; `oracle_t41_bcsh_ct_update_2154.py`
+  1200 cases vs stock 0x5df7c, interp stubbed on both sides: same return, same interp arguments incl. the stack
+  0, apply iff stock applies; 0 mismatches, every vendor instruction; old code: every applied case hangs (insn
+  cap); 5 rebuilt mutants die). Host only; device proof owed (CT sweep in the box with the event-11 path).
+
 ## 2026-12-23: tests: binary oracle fails on MMIO reads that alias the module image (openimp #1801)
 
 - `tools/ko_emu/t33_binoracle.py`: the module image sits at 0x10000000, the physical address of the CPM, and Unicorn hands KSEG1 loads (`0xb00000c4`) to the hooks translated. A data load from the module's own code was a CPM read that read other code bytes on the vendor and the our side (a false DEVIATION, or "equal garbage" for PROVEN). The run now fails (rc 3, `ALIAS-MMIO` line; `BINORACLE_ALIAS=warn|off` relaxes) unless a `MAP` window covers the word; `oracle_auto.py` reports `ALIAS` instead of PROVEN/DEVIATION. `MAP` accepts a window of <= 16 bytes inside the image (same hunk as the T21 fix).
