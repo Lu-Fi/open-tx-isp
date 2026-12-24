@@ -279,13 +279,13 @@ static inline void t32_dpc_exposure(const u8 *sec, const u8 *o, const u8 *v, u32
 	*np = n;
 }
 
-/* tisp_dpc_write_reg_long */
+/* tisp_dpc_write_reg_long: register writes */
 static inline void t32_dpc_long(const u8 *sec, const u8 *o, struct t32_front_write *w, unsigned int *np)
 {
 	t32_dpc_exposure(sec, o, o, 0x2000, t32_dpc_long_fields, w, np);
 }
 
-/* tisp_dpc_write_reg_short */
+/* tisp_dpc_write_reg_short: register writes */
 static inline void t32_dpc_short(const u8 *sec, const u8 *o, struct t32_front_write *w, unsigned int *np)
 {
 	t32_dpc_exposure(sec, o, o + 0x38, 0x29000, t32_dpc_short_fields, w, np);
