@@ -529,7 +529,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The vendor (tx-isp-t32.ko `frame_channel_open` 0x22398) frees the buffer records of the running stream there.
   Host model `tests/t32_fcopen_1927_host.sh --mutate` (9 mutants); not device-tested yet (proof plan in the issue).
 
-## 2026-12-24: T40: driver review fixes (openimp #2115, #2116 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
@@ -545,6 +545,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock clamps the height with crop_x, 0x6c784; BEYOND_VENDOR row). `Tzn_Msca_cfg_load` and the default path share
   one crop block. Proof: `check_t40_rev1224.sh` (stock-ko oracle of `Tzn_Msca_cfg_load`, model of the SET_FMT state
   with all sampled mutants killed). Device proof owed (Eufy T40, crop channel picture).
+- `tisp_ae_api_get_exp_list` (#2118, GetAeExpList): the exposure ladder is the pointer at AE context + 348 (stock
+  0x2ce8c `lw a3,348(v0)`); the lift read the 16 slots at the address of that field, i.e. .bss behind the context,
+  so the list returned garbage. No ladder / no control block now gives 0 (beyond vendor: stock oopses). Proof:
+  `check_t40_rev1224.sh` (stock ko in Unicorn, 33/33 stock instructions, all sampled mutants killed incl. the
+  bank >= 2 path). Device proof owed (GetAeExpList is on the Eufy do-not-call list for the stock module).
 
 ## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
 
