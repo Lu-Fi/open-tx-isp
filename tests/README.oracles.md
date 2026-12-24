@@ -214,6 +214,8 @@ vendor calling convention (`<block>.c`): `tools/ko_emu/t33_binoracle.py` compare
 argument's buffer and the listed globals on random and edge inputs (spec in `<block>.conf`, FUNCS), then each
 MUTATIONS line (`header|from|to`) must be detected. Inputs: `T33_OEM_KO` (vendor module, local only), `T33_CC`
 (else `T40_CC`); SKIP without them. A new block = `<block>.c` + `<block>.conf` (the port loop's `--test`).
+`t32-*` blocks run on the T32 module (`make t32_binoracle_<name>` sets `T33_OEM_KO` to `T32_OEM_KO`); `proof_audit.py`
+rates them against `T32_OEM_KO` in the block run and in `t33_proof_audit` alike (openimp #1885).
 The T33 status page counts a T33-only vendor function as proven when it is an entry point (or a callee of one)
 of these blocks or of `t33_lcepf_host`.
 The block `t32-mscafifo` (make target `t32_binoracle_mscafifo`, openimp #529) runs the same harness on the vendor `tx-isp-t32.ko` (`T32_OEM_KO`, local only): `tisp_msca_addr_fifo_read` vs `driver/t32/tx_isp_t32_msca_fifo.h`.

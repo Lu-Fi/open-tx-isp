@@ -9,7 +9,13 @@ through the bo_ wrapper) against the vendor function.  Per conf (FUNCS first col
   missing  no bo_ definition / no header body found for the name
 A STUBS='name ...' line in the conf lists FUNCS/PROVES names that are known not to be real bodies yet: they stay in the oracle
 (regression value) but are NOT counted as proven.  --check fails when a stub/mock/missing name is not listed in STUBS, or a
-STUBS name is ok (the list must stay exact), or a block runs 0 mutations / loses mutation lines to a stray quote (openimp #99).  No vendor module needed (static source analysis)."""
+STUBS name is ok (the list must stay exact), or a block runs 0 mutations / loses mutation lines to a stray quote (openimp #99).  No vendor module needed (static source analysis).
+
+A one-line body without an operation is a stub only when the vendor function is not trivial too (> 56 bytes).  That size comes
+from the vendor module of the conf's own SoC (openimp #1885): T32_OEM_KO for a t32-* conf, T33_OEM_KO for every other one, in
+the block run (run.sh) and in the global run alike.  Without that module the size is unchecked: the body counts as ok, a name
+listed in STUBS stays listed (status unverified, not counted as proven), one SKIP line names the module, and
+T40_ORACLE_STRICT=1 makes it a failure."""
 import argparse, glob, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -147,9 +153,14 @@ def audit_block(blk, c):
     return rows
 
 
-def vendor_sizes():
-    """name -> size of the vendor function symbols (T33_OEM_KO + pyelftools), {} without them"""
-    ko = os.environ.get('T33_OEM_KO', '')
+def ko_var(blk):
+    """environment variable naming the vendor module a conf is rated against: its own SoC's (openimp #1885)"""
+    return 'T32_OEM_KO' if blk.startswith('t32-') else 'T33_OEM_KO'
+
+
+def vendor_sizes(var):
+    """name -> size of the vendor function symbols (module named by the environment variable var + pyelftools), {} without them"""
+    ko = os.environ.get(var, '')
     try:
         from elftools.elf.elffile import ELFFile
         with open(ko, 'rb') as f:
@@ -198,12 +209,17 @@ def main():
         if got == 0 or raw != got:
             print('proof_audit FAIL: %s writes %d mutation lines, %d reach the shell (0 or a stray quote in MUTATIONS)' % (a.mutation_conf, raw, got)); sys.exit(1)
         sys.exit(0)
-    bad = 0; out = []; real = set(); vs = vendor_sizes()
+    bad = 0; out = []; real = set(); sizes = {}; unchecked = {}
+    strict = os.environ.get('T40_ORACLE_STRICT', '') not in ('', '0')
     for cf in sorted(glob.glob(os.path.join(HERE, '*.conf'))):
         blk = os.path.basename(cf)[:-5]
         if a.block and blk != a.block:
             continue
         c = parse_conf(cf)
+        var = ko_var(blk)
+        if var not in sizes:
+            sizes[var] = vendor_sizes(var)
+        vs = sizes[var]
         if a.check:
             raw, got, run = mutation_check(cf)
             if not run and got == 0:
@@ -213,8 +229,14 @@ def main():
         for fn, st, ev in audit_block(blk, c):
             if st == 'stub':       # a trivial body only is a stub when the vendor function is not trivial too
                 sz = vs.get(fn)
-                if sz is None:
-                    st, ev = 'ok', ev + '; trivial body, vendor size unchecked (no T33_OEM_KO)'
+                if sz is None and vs:
+                    st, ev = 'ok', ev + '; trivial body, vendor size unchecked (no such function in the %s module)' % var
+                elif sz is None:
+                    unchecked[var] = unchecked.get(var, 0) + 1
+                    # no module: the STUBS list cannot be checked for this name, so a listed name stays listed (not proven)
+                    st, ev = ('unverified' if fn in c['stubs'] else 'ok'), ev + '; trivial body, vendor size unchecked (no %s)' % var
+                    if a.check and strict:
+                        print('proof_audit FAIL: block %s function %s: %s (T40_ORACLE_STRICT)' % (blk, fn, ev)); bad += 1
                 elif sz <= 56:
                     st, ev = 'ok', ev + '; vendor function is trivial too (%d bytes)' % sz
                 else:
@@ -235,6 +257,8 @@ def main():
     if a.list_real:
         print('\n'.join(sorted(real)))
     if a.check:
+        for var in sorted(unchecked):
+            print('proof_audit: SKIP (vendor size of %d trivial bod%s unchecked: %s not set / not readable)' % (unchecked[var], 'y' if unchecked[var] == 1 else 'ies', var))
         print('proof_audit: %d function(s) audited, %d failure(s)' % (len(out), bad))
         sys.exit(1 if bad else 0)
 

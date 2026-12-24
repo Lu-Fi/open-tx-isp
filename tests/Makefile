@@ -4406,3 +4406,9 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+# proof_audit.py rates a conf against the vendor module of its own SoC, in the block run and the global run alike (openimp #1885)
+.PHONY: proof_audit_soc_1885_check
+CHECK_TARGETS += proof_audit_soc_1885_check
+proof_audit_soc_1885_check:
+	sh ./check_proof_audit_soc_1885.sh --mutate

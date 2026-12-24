@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tests: proof_audit rates a block against the vendor module of its own SoC (openimp #1885)
+- `tests/t33_binoracle/proof_audit.py` took the vendor function size (is a one-line body a stub or is the vendor
+  function trivial too?) from `T33_OEM_KO` for every conf. A `t32-*` block was therefore rated against the T32 module in
+  its block run (`T33_OEM_KO` = the T32 module) and against the T33 module in `t33_proof_audit`, and no `STUBS` setting
+  passed both (`private_clk_prepare_enable`: 100 bytes in T32, 16 in T33). `t32-*` confs now use `T32_OEM_KO` in both
+  runs (`run.sh` hands the block's module on), all others `T33_OEM_KO`. Without the module the size stays unchecked: a
+  name listed in `STUBS` stays listed (not counted as proven), one `SKIP (` line names the missing module, and
+  `T40_ORACLE_STRICT=1` fails. Guard `proof_audit_soc_1885_check` (8 cases, 6 mutants). Verdicts of the 759 audited
+  functions are unchanged.
+
 ## 2026-12-24: tests: T32 CLM / BCSH API oracles follow the production tisp_csc_api_get (openimp #1810)
 - `t32_clm_oracle`, `t32_clmf_oracle`, `t32_clmp_oracle` and `t32_bcshx_oracle` still modelled the reference build's
   `tisp_csc_api_get` (bin section path) and fed our code the bin mode; the production module (tx-isp-t32.ko 71bfc866,
