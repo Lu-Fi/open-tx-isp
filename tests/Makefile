@@ -4372,6 +4372,12 @@ CHECK_TARGETS += specgen_defrange_check
 specgen_defrange_check:
 	python3 ./specgen_defrange_check.py --mutate
 
+.PHONY: specgen_mut_suffix_check
+CHECK_TARGETS += specgen_mut_suffix_check
+specgen_mut_suffix_check:
+	python3 ./specgen_mut_suffix_check.py
+	python3 ./specgen_mut_suffix_check.py --mutate >/dev/null
+
 .PHONY: ko_emu_ctxreset_1825_check
 CHECK_TARGETS += ko_emu_ctxreset_1825_check
 ko_emu_ctxreset_1825_check:
