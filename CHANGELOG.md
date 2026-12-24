@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T21 tx-isp ioctl like stock in three places, hand oracle for it (openimp #1820, #1919, #1920)
+- Video link setup (ioctl 0x800456d0): a link whose source or sink pad is not there is skipped like stock
+  (tx-isp-t21.ko 0xa340 / 0xa348) and the set is activated; ours returned -ENODEV for the whole setup. A link whose
+  old link answers the destroy with -ENOIOCTLCMD is left as it is like stock (0xa94c); ours linked it anyway (#1919).
+- ioctl 0x40045626 no longer copies its word in from user space (stock copies in for 0xc0045627 only, 0xa064); the
+  sensors get 0. SET_BUF (0x800856d4) with a buffer that is too small returns -EFAULT like stock (was -EINVAL);
+  ours still checks the whole size before it writes a register (#1920).
+- `tests/check_ho1224_t21.sh` + `tools/ko_emu/oracle_ho1224_t21.py` (make target `ho1224_t21_check`): the stock
+  `tx_isp_unlocked_ioctl` (0x9d90) and ours (object built without inlining) run in Unicorn on the same device graph
+  and scripted user memory, all 15 commands plus unknown ones; also proves `t21_setbuf_core` and runs
+  `tx_isp_dispatch_sensor_ioctl` / `t21_tx_isp_video_link_setup` behind it. What stock leaves uninitialised and what
+  is ours only (no ISP core -> -ENODEV, rmem window for SET_BUF, 31-character register name) is listed in the oracle
+  header and checked on our side. 23 built source mutations are killed.
+- Not device-tested (oracle-proven, not bit-exact). `tests/ho1224_kobj.sh`: unit build with the kernel compile recipe.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
