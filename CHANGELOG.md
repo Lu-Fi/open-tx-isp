@@ -752,6 +752,18 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 tuning ioctl needs tuning state 3 like stock (openimp #2149)
+
+- `isp_core_tunning_unlocked_ioctl` never tested the tuning state: an `/dev/isp-m0` fd kept open across a core
+  slake (state 1, ISP clocks off) or a re-activation (state 2) kept running the tisp_* setters. Stock tx-isp-t41.ko
+  0xc7c4..0xc7dc loads file->private_data +0x100 -> core +0x230 -> tuning +0x94 and returns -1 unless it is 3 (the
+  node was opened in core state 2); ours does the same now, before every route (also WaitFrameDone and the own raw
+  routes). `tx_isp_core_ioctl_mask` (stock debug mask, default 0) is still not honoured.
+  Proof: `t41_tuning_gate_2149_check` (source guard, 3 source mutants; `oracle_t41_tuning_gate_2149.py` 600 cases
+  vs stock, gate closed: -1 without calls or writes, gate open: both go on; 0 mismatches, every gate instruction;
+  old code: every closed case differs; rebuilt source mutants die). Host only; device proof owed (streamer start,
+  tuning controls work, close / reopen of /dev/tx-isp with isp-m0 kept open).
+
 ## 2026-12-24: T41 VIN core ops ioctl gets its own handler like stock (openimp #2144)
 
 - `vin_subdev_core_ops` +0x20 pointed at the VIC handler `vic_core_ops_ioctl` (the lift merged two static
