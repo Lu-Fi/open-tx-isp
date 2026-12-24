@@ -10123,6 +10123,12 @@ int tx_isp_request_irq(struct platform_device *pdev, void *data)
 	return ret;
 }
 
+/* The irq line record this driver has enabled (openimp #1969, beyond vendor):
+ * stock calls enable_irq / disable_irq on every stream on / off, so a second
+ * stream off left the line at depth 2 and the next stream had no interrupt.
+ * Only the ISP core uses these two helpers; tx_isp_free_irq forgets the line. */
+static void *t21_core_irq_line_on;
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000739c origin=model_output original=tx_isp_free_irq */
 void tx_isp_free_irq(struct t21_irq_info *irq_info)
 {
@@ -10132,6 +10138,9 @@ void tx_isp_free_irq(struct t21_irq_info *irq_info)
 	if (irq_info->irq != 0)
 		private_free_irq(irq_info->irq, irq_info);
 	irq_info->irq = 0;
+	/* a line requested again starts disabled (IRQ_NOAUTOEN) */
+	if (t21_core_irq_line_on == (void *)irq_info)
+		t21_core_irq_line_on = NULL;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000073f0 origin=model_output original=check_state */
@@ -11455,6 +11464,84 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 		memcpy(&ch->format, &format, sizeof(format));
 		return 0;
 	}
+	case 0x404c56c4: {
+		/* get format (stock 0x18378: event 0x3000001, then type 1,
+		 * field 4, colorspace 8); stock hands the pad a stack block */
+		struct t21_frame_format_view format = { 0 };
+
+		ret = tx_isp_send_event_to_remote((uintptr_t)ch->remote_pad,
+						  0x3000001, &format);
+		if (ret && ret != -ENOIOCTLCMD) {
+			isp_printf(2, "Failed to set fmt to frame chan%d!\n",
+				   ch->index);
+			return ret;
+		}
+		format.colorspace = 8;
+		format.field = 4;
+		format.type = 1;
+		if (private_copy_to_user(argp, &format, sizeof(format))) {
+			isp_printf(2, "Failed to copy to user\n");
+			return -ENOMEM;
+		}
+		memcpy(&ch->format, &format, sizeof(format));
+		return 0;
+	}
+	case 0x800456c5: {
+		/* buffer bank count to the pad (stock: event 0x3000008) */
+		u32 count = 0;
+
+		if (!argp || arg > 0xfffff000UL) {
+			isp_printf(2, "The parameter from user is invalid!\n");
+			return -EINVAL;
+		}
+		if (private_copy_from_user(&count, argp, sizeof(count))) {
+			isp_printf(2, "Failed to copy from user\n");
+			return -ENOMEM;
+		}
+		ret = tx_isp_send_event_to_remote((uintptr_t)ch->remote_pad,
+						  0x3000008, &count);
+		if (ret && ret != -ENOIOCTLCMD) {
+			isp_printf(2, "streamon: driver refused to start streaming\n");
+			return ret;
+		}
+		return 0;
+	}
+	case 0xc04c56d6: {
+		/* live crop / scaler update (stock: event 0x3000009) */
+		struct t21_frame_format_view format;
+
+		if (private_copy_from_user(&format, argp, sizeof(format))) {
+			isp_printf(2, "Failed to copy from user\n");
+			return -ENOMEM;
+		}
+		if (format.type != 1) {
+			isp_printf(2, "The frame type is invalid!\n");
+			return -EINVAL;
+		}
+		if (!format.field)
+			format.field = 4;
+		if (format.field != 4) {
+			isp_printf(2, "The field is invalid!\n");
+			return -EINVAL;
+		}
+		if (format.colorspace != 8) {
+			isp_printf(2, "The colorspace is invalid!\n");
+			return -EINVAL;
+		}
+		ret = tx_isp_send_event_to_remote((uintptr_t)ch->remote_pad,
+						  0x3000009, &format);
+		if (ret && ret != -ENOIOCTLCMD) {
+			isp_printf(2, "Failed to set fmt to frame chan%d!\n",
+				   ch->index);
+			return ret;
+		}
+		if (private_copy_to_user(argp, &format, sizeof(format))) {
+			isp_printf(2, "Failed to copy to user\n");
+			return -ENOMEM;
+		}
+		memcpy(&ch->format, &format, sizeof(format));
+		return 0;
+	}
 	default:
 		isp_printf(2, "Unsupported frame-channel ioctl command 0x%x\n",
 			   cmd);
@@ -11509,8 +11596,9 @@ void tx_isp_t21_capture_release(unsigned int channel)
 	frame_channel_release(0, (uintptr_t)&file, 0);
 }
 
-long tx_isp_t21_capture_ioctl(unsigned int channel, unsigned int command,
-			      void *argument)
+/* f_flags: the caller's O_NONBLOCK reaches the frame channel (DQBUF). */
+long tx_isp_t21_capture_ioctl_flags(unsigned int channel, unsigned int command,
+				    void *argument, unsigned int f_flags)
 {
 	struct t21_frame_channel_abi *ch =
 		tx_isp_t21_capture_channel(channel);
@@ -11522,12 +11610,19 @@ long tx_isp_t21_capture_ioctl(unsigned int channel, unsigned int command,
 		return -EINVAL;
 	memset(&file, 0, sizeof(file));
 	file.private_data = ch;
+	file.f_flags = f_flags & O_NONBLOCK;
 	old_fs = get_fs();
 	set_fs(KERNEL_DS);
 	ret = frame_channel_unlocked_ioctl(&file, command,
 					   (unsigned long)argument);
 	set_fs(old_fs);
 	return ret;
+}
+
+long tx_isp_t21_capture_ioctl(unsigned int channel, unsigned int command,
+			      void *argument)
+{
+	return tx_isp_t21_capture_ioctl_flags(channel, command, argument, 0);
 }
 
 unsigned int tx_isp_t21_capture_poll(unsigned int channel, struct file *file,
@@ -16115,6 +16210,12 @@ int32_t tisp_event_push(void *param71)
 		return -EINVAL;
 
 	flags = arch_local_irq_save();
+	/* never set up (a first core init that failed before tisp_event_init,
+	 * then the cleanup's exit event): nothing to queue, nobody waits */
+	if (!tevent_info.free.next) {
+		arch_local_irq_restore(flags);
+		return -1;
+	}
 	if (list_empty(&tevent_info.free)) {
 		arch_local_irq_restore(flags);
 		/* Stock prints this via isp_printf(2), which adds a dump_stack()
@@ -26150,6 +26251,53 @@ static int csc_day_pending;
 #define T21_ISP_IRQ_ERRORS	0x3f8
 #define T21_FS_EVENT_FRAME_DONE	0x3000006
 
+/* Controls that wait for a frame boundary: stock applies them in the core ISR
+ * on a channel 0 frame done (status bit 0, FIFO not empty), in this order
+ * (tx-isp-t21.ko 0x42d5c..0x42eb8).
+ * CSC word 0x1730: one frame after a mode switch, if the mode is day, back to
+ * colour (flag = stock .bss+0x18814); night zeroes the chroma before the table
+ * swap.  Here both go through the CSC preset in use (0xff00ff00 / 0xff008080
+ * unless CSC_ATTR was set). */
+static void t21_core_isr_frame_done(struct t21_ispcore_irq_view *runtime)
+{
+	if (csc_day_pending == 1) {
+		struct t21_tuning_state_view *tuning = runtime->tuning;
+
+		if (t21_isp_valid_ptr(tuning) && tuning->running_mode == 0)
+			t21_csc_isr_mode(0);
+		csc_day_pending = 0;
+	}
+
+	if (runtime->running_mode_pending == 1) {
+		struct t21_tuning_state_view *tuning = runtime->tuning;
+
+		if (t21_isp_valid_ptr(tuning)) {
+			if (tuning->running_mode == 1)
+				t21_csc_isr_mode(1);
+			if (tuning->event)
+				tuning->event(tuning, T21_TUNING_EVENT_DAY_NIGHT, 0);
+		}
+		runtime->running_mode_pending = 0;
+		csc_day_pending = 1;
+	}
+
+	/* pending mirror / flip requests */
+	if (runtime->hflip_pending == 1) {
+		runtime->hflip_pending = 0;
+		tisp_mirror_enable(runtime->hflip != 0);
+	}
+	if (runtime->vflip_pending == 1) {
+		runtime->vflip_pending = 0;
+		tisp_flip_enable(runtime->vflip != 0);
+	}
+
+	/* the first frame proves the front end is live: release the top pipeline */
+	if (first_into) {
+		tisp_top_sel();
+		first_into = 0;
+	}
+}
+
 int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 {
 	struct t21_ispcore_irq_view *core = (void *)param146;
@@ -26206,13 +26354,6 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 		}
 	}
 
-	/* OEM first_into path at ISR +0x2ac.  The incoming sensor IRQ proves
-	 * that the front end is live; only then release the ISP top pipeline. */
-	if (first_into) {
-		tisp_top_sel();
-		first_into = 0;
-	}
-
 	for (channel = 0; channel < 3; channel++) {
 		struct t21_frame_event_view event = { 0 };
 		u32 bit = BIT(channel);
@@ -26227,66 +26368,25 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 		((u32 *)fifostatus)[channel] = fifo;
 		if (fifo & 1)
 			continue;
-		if (!t21_isp_valid_ptr(runtime->channels))
-			continue;
-		pad = runtime->channels[channel].remote_pad;
-		if (!t21_isp_valid_ptr(pad))
-			continue;
+		pad = t21_isp_valid_ptr(runtime->channels) ?
+			runtime->channels[channel].remote_pad : NULL;
+		if (t21_isp_valid_ptr(pad)) {
+			int event_ret;
 
-		event.dma_addr = readl(registers + fifo_base + T21_ISP_FIFO_DMA);
-		event.reserved_0c = readl(registers + fifo_base + T21_ISP_FIFO_AUX0);
-		event.reserved_10 = readl(registers + fifo_base + T21_ISP_FIFO_AUX1);
-		event.sequence = readl(registers + fifo_base + T21_ISP_FIFO_SEQUENCE);
-		{
-			int event_ret = tx_isp_send_event_to_remote(
+			event.dma_addr = readl(registers + fifo_base + T21_ISP_FIFO_DMA);
+			event.reserved_0c = readl(registers + fifo_base + T21_ISP_FIFO_AUX0);
+			event.reserved_10 = readl(registers + fifo_base + T21_ISP_FIFO_AUX1);
+			event.sequence = readl(registers + fifo_base + T21_ISP_FIFO_SEQUENCE);
+			event_ret = tx_isp_send_event_to_remote(
 				pad, T21_FS_EVENT_FRAME_DONE, &event);
-
 			pr_debug_ratelimited("tx-isp-t21: irq frame ch=%u fifo=%08x dma=%08x seq=%u pad=%p ret=%d\n",
 					    channel, fifo, event.dma_addr,
 					    event.sequence, pad, event_ret);
 		}
-	}
-
-	/* Stock applies a requested day/night table swap at the next ISP IRQ,
-	 * after the current frame has reached a stable boundary.  The first-pass
-	 * ISR omitted this pending-control block, leaving Raptor's mode command
-	 * acknowledged but unapplied. */
-	/* OEM ISR @0x329d8: one IRQ after any mode switch, if the mode is day,
-	 * restore the CSC/chroma register 0x1730 to colour (0xff00ff00, same as
-	 * tisp_init).  Flag is OEM .bss+0x18814.  Here: the clip of the CSC
-	 * preset in use (0xff00ff00 unless CSC_ATTR was set). */
-	if (csc_day_pending == 1) {
-		struct t21_tuning_state_view *tuning = runtime->tuning;
-
-		if (t21_isp_valid_ptr(tuning) && tuning->running_mode == 0)
-			t21_csc_isr_mode(0);
-		csc_day_pending = 0;
-	}
-
-	if (runtime->running_mode_pending == 1) {
-		struct t21_tuning_state_view *tuning = runtime->tuning;
-
-		if (t21_isp_valid_ptr(tuning)) {
-			/* OEM @0x32a24: night mode zeroes the chroma
-			 * (0x1730 = 0xff008080, mono) before the table swap.
-			 * Same word unless a CSC preset changed the Y clip. */
-			if (tuning->running_mode == 1)
-				t21_csc_isr_mode(1);
-			if (tuning->event)
-				tuning->event(tuning, T21_TUNING_EVENT_DAY_NIGHT, 0);
-		}
-		runtime->running_mode_pending = 0;
-		csc_day_pending = 1;
-	}
-
-	/* OEM ISR @0x32a74-0x32ac0: apply pending mirror/flip requests. */
-	if (runtime->hflip_pending == 1) {
-		runtime->hflip_pending = 0;
-		tisp_mirror_enable(runtime->hflip != 0);
-	}
-	if (runtime->vflip_pending == 1) {
-		runtime->vflip_pending = 0;
-		tisp_flip_enable(runtime->vflip != 0);
+		/* Stock 0x42d5c..0x42eb8: the pending controls are applied only
+		 * here, on a channel 0 frame done with a frame in the FIFO. */
+		if (channel == 0)
+			t21_core_isr_frame_done(runtime);
 	}
 
 	/* Match the OEM interrupt fan-out: every asserted slot gets its callback,
@@ -26328,8 +26428,10 @@ int32_t tx_isp_enable_irq(uintptr_t param147)
 
 	__private_spin_lock_irqsave(lock, &flags);
 	callback = ((struct t21_irq_hook_view *)param147)->enable;
-	if (callback)
+	if (callback && t21_core_irq_line_on != (void *)lock) {
+		t21_core_irq_line_on = lock;
 		callback(lock, flags);
+	}
 	private_spin_unlock_irqrestore(lock, flags);
 
 	return 0;
@@ -26340,14 +26442,19 @@ int32_t tx_isp_disable_irq(uintptr_t param148)
 {
 	spinlock_t *lock = (spinlock_t *)&((struct t21_irq_hook_view *)param148)->lock_word;
 	unsigned long flags = 0;
-	void (*callback)(spinlock_t *, unsigned long);
+	void (*callback)(spinlock_t *, unsigned long) = NULL;
 
 	__private_spin_lock_irqsave(lock, &flags);
-	if (((struct t21_irq_hook_view *)param148)->enable) {
+	if (((struct t21_irq_hook_view *)param148)->enable &&
+	    t21_core_irq_line_on == (void *)lock) {
+		t21_core_irq_line_on = NULL;
 		callback = ((struct t21_irq_hook_view *)param148)->disable;
-		callback(lock, flags);
 	}
 	private_spin_unlock_irqrestore(lock, flags);
+	/* disable_irq() waits for the handler and its thread: not with
+	 * interrupts off (stock calls it under the lock) */
+	if (callback)
+		callback(lock, flags);
 
 	return 0;
 }
