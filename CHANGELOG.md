@@ -1039,6 +1039,18 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 VIN core ops ioctl gets its own handler like stock (openimp #2144)
+
+- `vin_subdev_core_ops` +0x20 pointed at the VIC handler `vic_core_ops_ioctl` (the lift merged two static
+  functions of the same name). Stock tx-isp-t41.ko stores the VIN-unit twin there (.data 0x1194 -> .text 0x5480):
+  only event 0x1000000 is handled (forwarded to core->init of the active sensor `vin + 0x11c + arg[1] * 4`,
+  -ENOIOCTLCMD -> 0), everything else returns 0. With the VIC handler, `tx_isp_notify` ran the VIC GPIO events
+  (0x100000c) twice and 0x1000004/5/6/0xd would have read / written far behind the 0x150-byte VIN object.
+  New `vin_core_ops_ioctl`; beyond vendor: sensor index >= 3 or NULL sensor ops -> 0 (BEYOND_VENDOR row).
+  Proof: `t41_vin_core_ioctl_2144_check` (source guard, 5 source mutants; `oracle_t41_vin_core_ioctl_2144.py`
+  2000 cases vs stock 0x5480 + the patched ops tables, 0 mismatches, 29/29 instructions; 6 rebuilt source mutants
+  die). Host only.
+
 ## 2026-12-24: T41 sensor_get_normal_fps divides like stock (openimp #2145)
 
 - The `get_normal_fps` sensor hook returned `((fps_num + core) << 8) & 0xff00`: it added the core pointer to the
