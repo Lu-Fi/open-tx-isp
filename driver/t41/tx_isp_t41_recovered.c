@@ -17234,6 +17234,7 @@ int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
     uint32_t req[TX_ISP_FRAME_REQUEST_WORD_COUNT_TOTAL];
     uint32_t requested;
     uint32_t old_count;
+    uint32_t base;
     uint32_t allocated = 0;
     uint32_t buffer_size;
     uint32_t index;
@@ -17259,6 +17260,11 @@ int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
     if (req[TX_ISP_FRAME_REQUEST_WORD_MEMORY] != ch->memory)
         return -EINVAL;
 
+    /*
+     * Index base = buffer count after the free (stock 0x116ec / 0x11744 re-read +0x218), never the
+     * pre-free count: a second REQBUFS(n) would index past buffers[64] (openimp #2143).
+     */
+    base = ch->buffer_count;
     requested = req[TX_ISP_FRAME_REQUEST_WORD_COUNT] > 64 ? 64 : req[TX_ISP_FRAME_REQUEST_WORD_COUNT];
     buffer_size = ch->buffer_size;
     for (index = 0; index < requested; index++) {
@@ -17274,27 +17280,27 @@ int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
             break;
         }
         memset(reserved, 0, 12);
-        buffer->index = old_count + index;
+        buffer->index = base + index;
         buffer->queue_word = ch->queue_word;
         buffer->memory = ch->memory;
         buffer->reserved = reserved;
         buffer->queue = &ch->queue_word;
         buffer->word_48 = 0;
-        ch->buffers[old_count + index] = buffer;
+        ch->buffers[base + index] = buffer;
         allocated++;
     }
     if (allocated != requested) {
         for (index = 0; index < allocated; index++) {
-            struct t41_reqbufs_buffer *buffer = ch->buffers[old_count + index];
+            struct t41_reqbufs_buffer *buffer = ch->buffers[base + index];
 
             private_kfree(buffer->reserved);
             private_kfree(buffer);
-            ch->buffers[old_count + index] = NULL;
+            ch->buffers[base + index] = NULL;
         }
         return -ENOMEM;
     }
 
-    ch->buffer_count = old_count + allocated;
+    ch->buffer_count = allocated;	/* stock 0x117d4 */
     req[TX_ISP_FRAME_REQUEST_WORD_COUNT] = allocated;
     if (ch->channel_id == 0 && direct_mode)
         g_banks_sum = allocated;

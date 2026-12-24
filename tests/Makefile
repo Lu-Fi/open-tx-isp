@@ -5179,3 +5179,10 @@ ORACLES += t41_fix_div32_1860_check
 .PHONY: t41_fix_div32_1860_check
 t41_fix_div32_1860_check:
 	sh ./check_t41_fix_div32_1860.sh --mutate
+
+# openimp #2143: T41 REQBUFS index base = count after the free (stock 0x116ec / 0x11744), count = allocated (0x117d4)
+CHECK_TARGETS += t41_reqbufs_2143_check
+ORACLES += t41_reqbufs_2143_check
+.PHONY: t41_reqbufs_2143_check
+t41_reqbufs_2143_check:
+	sh ./check_t41_reqbufs_2143.sh --mutate
