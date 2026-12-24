@@ -281,6 +281,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: tests: T40 hand oracles for the re-validation rows without an automatic proof (openimp #1820)
+- New `tools/ko_emu/oracle_t40_ho1224.py` + `tests/check_t40_ho1224.sh` (`make -C tests t40_ho1224_check`): the stock
+  `tx-isp-t40.ko` against our `-fno-inline` object in Unicorn with valid object graphs (the automatic specs faulted on
+  random pointers), callee log, objects, return value and single-instruction mutants that must all die.
+- Equal to stock: `video_input_cmd_open` (the automatic DEVIATION compared the address of the show function),
+  `__private_spin_lock_irqsave`, `__vb2_queue_cancel`, `ispvic_frame_channel_clearbuf`, `tisp_wdr_paixu_part_0`,
+  `csi_core_ops_init`, `tx_vic_enable_irq` (stock mode; our acknowledge-filter mode against the patched stock result).
+  Ours-only `regtrace_core_irq_oem_enable` and `t40_af_hw_wr` run against a model. Rows in `tests/hand_oracle_allow.tsv`.
+- Deviations found (entries stay in the oracle, run with `--only`, not in the guard until fixed): `__vb2_queue_free`
+  never frees the buffer structs and miscounts `num_buffers` (#1914), `csi_video_s_stream` tests the wrong word for the
+  bus type (#1915), `Tzn_Msca_Shd_Sta` drops the busy bit (#1916, with #1852 in `Tzn_Msca_Shd_mask`), log lines and
+  mutex names in `tx_isp_csi_probe` / `isp_core_tuning_init` (#1917, #1849), dead `ispvic_frame_channel_qbuf` (#1883).
+  No driver change here.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
