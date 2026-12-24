@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 `tiziano_dmsc_init` returns 0 like stock (openimp #1923)
+- `driver/t23/tx_isp_t23_core.c` `tiziano_dmsc_init` forwarded the results of `tiziano_dmsc_params_refresh` and
+  `tisp_dmsc_par_refresh` and skipped the gain latch and the first refresh after a non-zero first result. Stock
+  tx-isp-t23.ko 0x564e4 ignores both and returns 0 (0x56524 `move v0,zero`). No effect today (both callees return 0);
+  the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` now hands the callees the results 0 / 1 and 0 / 5.
+  Guard `t23_dmsc_init_1820_check` (7 source mutations, binary oracle). Host proof only.
+
 ## 2026-12-24: T23 re-validation rows `tiziano_awb_set_lum_th_freq`, `isp_tlib_api_s_awb_zone_weight` (openimp #1911)
 - Both functions were PROVEN on the 2026-12-15 base and are DEVIATION in the 2026-12-24 re-validation. Neither is a
   regression: `tiziano_awb_set_lum_th_freq` runs the live twin since #1524 (stock divides by the never written
@@ -19,6 +26,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `t23x_awb_trend_get`, which copies the six words like the stock. The lifted loop stepped 16 bytes towards 24 and
   never ended. Three stale `tests/lifted_ptr_scale_baseline.txt` rows go with them; list
   `driver/t23/audit/removed_dead_1224.tsv`. Host/build only, no device change.
+
+## 2026-12-24: tests: T23 tiziano_dmsc_init hand oracle (openimp #1820)
+- The automatic oracle found `tiziano_dmsc_init` equal to the stock T23 ko but booked it WEAK (no mutation site: the
+  body's constants carry a `U` suffix). New `t23_dmsc_init_1820_check`: source guard with 5 source mutants and a
+  binary oracle with the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` (both callees with their arguments
+  and order, the gain latch `.data+0x34930`, the result). Tests only, no driver change.
+
+## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
+- A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
+  `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
+  passed without the fresh-rows proof. The line is now `t3x_alias_1453_check: SKIP (fresh t32 rows: T32_OEM_KO not set)`.
 
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without

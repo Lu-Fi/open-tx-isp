@@ -4389,3 +4389,10 @@ oracle_t41_datascope_1861_check:
 CHECK_TARGETS += t23_awb_zone_1637_check
 t23_awb_zone_1637_check:
 	sh ./check_t23_awb_zone_1637.sh --mutate
+
+# openimp #1820: T23 tiziano_dmsc_init like stock (params refresh, gain latch 0xffffffff, par refresh 0x10000/0x10000/1);
+# source guard + mutants, binoracle with the hand spec (T23_OEM_KO + T23_CORE_O)
+.PHONY: t23_dmsc_init_1820_check
+CHECK_TARGETS += t23_dmsc_init_1820_check
+t23_dmsc_init_1820_check:
+	sh ./check_t23_dmsc_init_1820.sh --mutate
