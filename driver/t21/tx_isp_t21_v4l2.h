@@ -16,6 +16,8 @@ int tx_isp_t21_capture_open(unsigned int channel);
 void tx_isp_t21_capture_release(unsigned int channel);
 long tx_isp_t21_capture_ioctl(unsigned int channel, unsigned int command,
 			      void *argument);
+long tx_isp_t21_capture_ioctl_flags(unsigned int channel, unsigned int command,
+				    void *argument, unsigned int f_flags);
 unsigned int tx_isp_t21_capture_poll(unsigned int channel, struct file *file,
 				     poll_table *wait);
 int tx_isp_t21_capture_stream(int enable);
