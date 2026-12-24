@@ -5,8 +5,11 @@
 # T40_ORACLE_STRICT=1).
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
-O=${T32O_OUT:-$H/../out}/mxu2
-mkdir -p "$O"
+# openimp #1836: a private output dir per run; with the shared out/mxu2 two concurrent runs in one tree (gate +
+# guard target) rebuilt "$O/unit" while the other executed it (ETXTBSY, rc 126: flaky red on an unchanged tree)
+mkdir -p "${T32O_OUT:-$H/../out}"
+O=$(mktemp -d "${T32O_OUT:-$H/../out}/mxu2.XXXXXX")
+trap 'rm -rf "$O"' EXIT
 ${HOSTCC:-cc} -O1 -Wall -Wextra -Werror -I"$H" "$H/mxu2_unit.c" -o "$O/unit"
 "$O/unit"
 if [ -z "$T32_VENDOR_KO" ] || [ -z "$T32_MXU2_PM" ] || [ -z "$T32_OBJDUMP" ] || [ -z "$T32_RECOVERED_GIT" ]; then

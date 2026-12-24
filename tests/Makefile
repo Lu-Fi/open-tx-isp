@@ -4560,3 +4560,8 @@ t32_binoracle_subdevuw:
 ORACLES += t32_binoracle_privk
 t32_binoracle_privk:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-300} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-privk
+
+.PHONY: t32_mxu2_par_1836_check
+CHECK_TARGETS += t32_mxu2_par_1836_check
+t32_mxu2_par_1836_check:
+	sh ./check_t32_mxu2_par_1836.sh
