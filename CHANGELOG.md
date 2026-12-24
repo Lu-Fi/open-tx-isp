@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tests: T40 ispcore_core_ops_init hand spec runs on the no-IPA object (openimp #1888)
+
+- Host only, no driver change. `tests/t40_handoracle_1223_oracle.sh` now runs `ispcore_core_ops_init.spec` in its
+  default list (no `T40_HAND_ALL`) and on `T40_RECOVERED_NOINL_O`: the spec traps the callees, and in the plain Kbuild
+  object GCC folds the `tisp_sec_init` failure branch (our `tisp_sec_init` always returns 0), which gave 16 false
+  differences in 5000 cases. Needs the readable `ispcore_core_ops_init` (openimp #1737) in the tree.
+
 ## 2026-12-23: tests: T40 hand state specs for the "unclear" rows of the proof-gap review (openimp #539)
 
 - Host only (Unicorn, vendor `tx-isp-t40.ko` vs the unit object), no driver change. New `tools/ko_emu/hand_t40/` specs,
