@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 tuning ioctl honours tx_isp_core_ioctl_mask like stock (openimp #2149, mask part)
+
+- The `tx_isp_core_ioctl_mask` module parameter and the `set_imask` / `get_imask` proc commands existed, but the
+  tuning ioctl never tested the mask. Stock isp_core_tunning_default_ioctl (tx-isp-t41.ko 0xc684..0xc6e0): control
+  id & 0xf7ffffff < 0xc0 and bit (id & 0xf) of mask[(id & 0xf7ffffff) >> 4] set -> `isp_printf(0, "ioctl off,
+  cmd=0x%08x")`, answer 0 without running the control. Ours does the same for the 0xc0105435 envelope, after the
+  state gate and before every route (default mask 0: no change).
+  Proof: `t41_ioctl_mask_2149_check` (source guard, 4 source mutants; `oracle_t41_ioctl_mask_2149.py` 1500 cases
+  vs stock 0xc64c, 537 masked: return 0 + one isp_printf(0, same format, id), not masked: both go on; 0
+  mismatches, every vendor instruction up to the set / get call; old code: 113 of 300 differ; 4 rebuilt mutants
+  die). Host only.
+
 ## 2026-12-24: T41 GetAeScenceAttr reports the stock AE luma (openimp #2152, luma part)
 
 - The luma word (+32) of GetAeScenceAttr came from `t41_safe_ae_last_mean_q8`, which only the removed own AE wrote:
