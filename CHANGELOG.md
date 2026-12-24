@@ -10,6 +10,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock 0xddb4..0xddc4; the structs leaked on each REQBUFS(0) / channel release) and `num_buffers` drops by the
   release count (stock 0xdd34; was 4 x the count, leaving e.g. 0xfffffff4 after a full release of 4).
   `frame_channel_reqbufs` passes the buffer count in the second argument like stock 0xe8a8 (was a one-argument call).
+  Buffers the live REQBUFS owner table still holds are left to that owner (a second opener must not free the
+  buffers of a streaming client; beyond vendor, docs/BEYOND_VENDOR.md) - on the live path nothing leaked before,
+  the owner table frees them; the leak was in the stock-shaped REQBUFS lift only.
 - `csi_video_s_stream` (#1915): the bus type is read through the sensor attribute pointer at sd + 0x148 + ch * 0x60
   (stock 0x92a8 / 0x92ac). Ours tested the word at sd + 0x15c + ch * 0x60 itself, so for a MIPI sensor stream-on did
   not call `csi_phy_start` and stream-off did not set the channel state 3 unless that unrelated word was 1.
