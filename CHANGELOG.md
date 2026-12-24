@@ -44,6 +44,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
+- `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
+  good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
+  copy zeros as tuning. The flag is now cleared at the start of `tiziano_load_parameters`.
+- Proof: `t31_bin_flag_2014_check` (source guard, 3 mutants). The other points of the issue (built-in tables without
+  a bin) are open.
+
 ## 2026-12-24: T31 BT601 / BT656 / BT1120 sensors start with the stock VIC sequence (openimp #2010)
 - `tx_isp_vic_start` wrote only 1 to the VIC control register for the three BT bus kinds; the stock writes 2, then 1
   (0x698-0x6bc, 0x7f0-0x814). BT656 / BT1120 now refuse a GPIO mode other than 0 and BT601 one above 1 after the
