@@ -4429,3 +4429,10 @@ t23_fcopen_1927_check:
 CHECK_TARGETS += ho1224_t23_check
 ho1224_t23_check:
 	sh ./check_ho1224_t23.sh --mutate
+
+# openimp #1935: T23 clm_lut2reg against the stock function in Unicorn (real binary oracle, no stub); the old
+# typed-index slip (entry 4 of every CLM saturation group never programmed) and 10 more mutants are built and must die
+.PHONY: t23_clm_lut2reg_1935_check
+CHECK_TARGETS += t23_clm_lut2reg_1935_check
+t23_clm_lut2reg_1935_check:
+	sh ./check_t23_clm_lut2reg_1935.sh --mutate
