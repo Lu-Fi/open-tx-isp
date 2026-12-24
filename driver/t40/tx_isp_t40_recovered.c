@@ -19939,8 +19939,12 @@ static void regtrace_t40_core_slake_reset(void)
 static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
 {
     (void)inode;
-    atomic_inc(&regtrace_tx_isp_open_count);
-    regtrace_prepare_tx_isp_context();
+    /* #2119: like stock tx_isp_open (G 0x20f00: a non-zero open count only counts up) only the first opener builds
+     * the shared context; a later open must not wipe it under a running ioctl of the first one (slot 0 NULL) */
+    if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1)
+        regtrace_prepare_tx_isp_context();
+    else
+        regtrace_sync_tx_isp_slots();
     if (file) {
         file->private_data = regtrace_tx_isp_context + 0x0c;
     }

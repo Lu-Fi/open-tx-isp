@@ -370,7 +370,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
-## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118, #2119 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
@@ -391,6 +391,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   so the list returned garbage. No ladder / no control block now gives 0 (beyond vendor: stock oopses). Proof:
   `check_t40_rev1224.sh` (stock ko in Unicorn, 33/33 stock instructions, all sampled mutants killed incl. the
   bank >= 2 path). Device proof owed (GetAeExpList is on the Eufy do-not-call list for the stock module).
+- `/dev/tx-isp` open (#2119): only the first opener builds the shared 16 KB context and slot table, like stock
+  `tx_isp_open` (0x10f00..0x10f18: a non-zero open count only counts up); a second opener (apitest beside the
+  streamer) no longer wipes it under a running ioctl of the first one (slot 0 NULL -> oops). Later opens refresh the
+  slot pointers only. Proof: `check_t40_rev1224.sh` model row open (all mutants killed; the old object fails 152/200).
 
 ## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
 
