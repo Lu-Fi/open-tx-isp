@@ -10,7 +10,9 @@ zone statistics, frame by frame, and compare after every frame:
 Both sides start with tiziano_awb_init(1440, 2560) on the bin's day block.  Scenes: random zone statistics around a
 random grey (R/G, B/G), coloured zones, zones without green and with pixels around _pixel_cnt_th, all EV branches
 (outdoor lux high / low, indoor, low light), per-frame jitter (scene skip path), WB mode switches (tisp_s_wb_attr
-0 / 1 / 2..8 / 9, awb_moa), "no white zone" frames (all zones empty) and day/night refreshes (first_frame).
+0 / 1 / 2..8 / 9, awb_moa), "no white zone" frames (all zones empty), day/night refreshes (first_frame) and AWB
+algorithm switches (tisp_s_awb_algo 1 / 0 / 2 / 3: the global CT-detect mesh, openimp #2018; the stock keeps the
+flag in the last word of _light_src, so a refresh reloads it from the bin).
 The AE mean of the 0xb038 luminance threshold is stubbed on both sides (statistics are injected).
 Exit 0 = every frame equal, 1 = a mismatch (first ones printed).
 Nothing of the vendor module is stored here: point it at your own copy.
@@ -124,6 +126,13 @@ for binpath in a.bins:
     for n in range(a.n):
         rg, bg = rnd.uniform(0.4, 1.6), rnd.uniform(0.3, 1.5); ev = rnd.choice(evs)
         st = scene(rnd, th, rg, bg, empty=(n % 9 == 8))
+        if n % 4 == 2 or n % 4 == 3:                         # AWB algorithm: global (1) for a scene, then back (0 / 2), 3 = refused
+            alg = 1 if n % 4 == 2 else rnd.choice([0, 2, 3])
+            ra = [e.call("tisp_s_awb_algo", alg).v0 for e in (V, O)]
+            if os.environ.get("DEBUG"):
+                print("scene %d: AWB algorithm %d" % (n, alg))
+            if ra[0] != ra[1]:
+                bad += 1; print("MISMATCH %s scene %d: tisp_s_awb_algo(%d) returns %#x / %#x" % (os.path.basename(binpath), n, alg, ra[0], ra[1]))
         for f in range(a.frames):
             if f and rnd.random() < 0.5:                      # jitter: small changes hit the "scene unchanged" skip
                 st = [[max(0, int(x * (1 + rnd.gauss(0, 0.004)))) for x in arr] for arr in st]
