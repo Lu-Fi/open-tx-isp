@@ -30276,15 +30276,17 @@ uint32_t sensor_fsm_process_state(int32_t *fsm)
 			state = new_state;
 			break;
 		case 3:
-			result = *(uint8_t *)((char *)fsm + T30_SFSM_FLAG);
-			if (result != 0)
-				return result;
-			new_state = 1;
+			/* state 4 -> 5 (sensor_sw_init): vendor table [3] = 0x2d690 li s0,5 (#2050) */
+			new_state = 5;
 			result = sensor_fsm_switch_state(fsm, new_state);
 			state = new_state;
 			break;
 		case 5:
-			new_state = 5;
+			/* state 6: flag set -> stay, else state 1: vendor table [5] = 0x2d67c */
+			result = *(uint8_t *)((char *)fsm + T30_SFSM_FLAG);
+			if (result != 0)
+				return result;
+			new_state = 1;
 			result = sensor_fsm_switch_state(fsm, new_state);
 			state = new_state;
 			break;

@@ -74,6 +74,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T30 sensor FSM runs sensor_sw_init like the vendor (openimp #2050)
+- `sensor_fsm_process_state` had the arms of state 4 and state 6 swapped (vendor jump table .rodata 0x19b0): state 4
+  now switches to 5 (`sensor_sw_init`, 0x2d690), state 6 tests the flag byte +0xd8 (0x2d67c). Before, sensor_sw_init
+  never ran after sensor_hw_init. Proof: `t30_sensor_fsm_2050_check` (Unicorn oracle 300 / 0, compiled mutants
+  killed). Device proof owed (first ISP init on a T30).
+
 ## 2026-12-24: tests: vendor proof for the two T30 helpers the vendor inlines (openimp #539)
 - The pinned check-soc t30 of the T30 de-lift chain reported `t30_customer_write_fields` and `t30_g_ctrl_copy_out`
   as ONLYNEW without an oracle. Both are named helpers of the readable rewrites; the vendor ko inlines the same code

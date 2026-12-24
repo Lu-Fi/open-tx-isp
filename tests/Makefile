@@ -4375,6 +4375,12 @@ CHECK_TARGETS += t30_inline_helpers_539_check
 t30_inline_helpers_539_check:
 	sh ./check_t30_inline_helpers_539.sh --mutate
 
+# openimp #2050: T30 sensor_fsm_process_state like the vendor jump table (.rodata 0x19b0), compiled mutants
+.PHONY: t30_sensor_fsm_2050_check
+CHECK_TARGETS += t30_sensor_fsm_2050_check
+t30_sensor_fsm_2050_check:
+	sh ./check_t30_sensor_fsm_2050.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh
