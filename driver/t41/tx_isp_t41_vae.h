@@ -829,8 +829,12 @@ static int t41_ae_algo_hw_fill(unsigned char *info_blk)
 static int t41_ae_algo_hw_set(u32 *u)
 {
 	u32 frame[8] __aligned(8) = { 0 };
+	u32 *aei = (u32 *)(uintptr_t)ae_info[u[1]];
 
 	if (!vae_ta_custom_en[u[1]])
+		return -EINVAL;
+	/* beyond vendor (#2159): after tisp_ae_deinit ae_info[ch] is freed / 0; stock tisp_ae_algo_handle loads +4 unchecked */
+	if (!t41_kernel_data_ptr(aei) || !t41_kernel_data_ptr((void *)(uintptr_t)aei[1]))
 		return -EINVAL;
 	vae_tisp_ae_algo_handle(u[1], (u32)(uintptr_t)u, 0, 0, (u32)(uintptr_t)frame);
 	return 0;
