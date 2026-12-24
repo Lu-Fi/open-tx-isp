@@ -4517,3 +4517,9 @@ t20_awb_ct_clamp_1954_check:
 CHECK_TARGETS += t20_contrast_last_node_1956_check
 t20_contrast_last_node_1956_check:
 	sh ./check_t20_contrast_last_node_1956.sh --mutate
+.PHONY: t20_param_validate_1956_check t20_hilight_count_1956_check
+CHECK_TARGETS += t20_param_validate_1956_check t20_hilight_count_1956_check
+t20_param_validate_1956_check:
+	sh ./check_t20_param_validate_1956.sh --mutate
+t20_hilight_count_1956_check:
+	sh ./check_t20_hilight_count_1956.sh --mutate

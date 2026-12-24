@@ -54,8 +54,8 @@ static inline int txp_strneq(const char *a, const char *b, unsigned long n)
 static inline int txp_param_validate(const struct txp_validate *v, const char *buf,
 				     unsigned long end)
 {
-	unsigned long off, size, fw = 0, half;
-	unsigned int hsize;
+	unsigned long off, size, rc, fw = 0, half;
+	unsigned int hsize, d;
 	int i;
 
 	if (end < 8 + 16 || !txp_strneq(v->version, buf, 8))
@@ -74,11 +74,18 @@ static inline int txp_param_validate(const struct txp_validate *v, const char *b
 		half = (end - off) / 2;
 		if (half < v->lt_size)
 			return -1;
-		size = (unsigned long)txp_rd16(buf + off + v->lt_dims) *
-		       txp_rd16(buf + off + v->lt_dims + 2) *
-		       txp_rd16(buf + off + v->lt_dims + 4);
-		if (size > half - v->lt_size)
+		/* rows * cols fits in 32 bit; the width factor is checked by division (no 32-bit wrap) */
+		rc = (unsigned long)txp_rd16(buf + off + v->lt_dims) *
+		     txp_rd16(buf + off + v->lt_dims + 2);
+		d = txp_rd16(buf + off + v->lt_dims + 4);
+		if (rc && d > (half - v->lt_size) / rc)
 			return -1;
+		size = rc * d;
+		/* the loader steps over the night table with the day size: same dims required */
+		for (d = 0; d < 6; d += 2)
+			if (txp_rd16(buf + off + v->lt_size + size + v->lt_dims + d) !=
+			    txp_rd16(buf + off + v->lt_dims + d))
+				return -1;
 		off += 2 * (size + v->lt_size);
 		fw += size;
 	}
