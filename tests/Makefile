@@ -4933,3 +4933,9 @@ t40_vic_pipo_1631_check:
 CHECK_TARGETS += t40_fix1224_check
 t40_fix1224_check:
 	sh ./check_t40_fix1224.sh
+
+# openimp #1927: T40 second opener of a frame channel in use does not run the stock open reset (host model + mutants)
+.PHONY: t40_fcopen_1927_check
+CHECK_TARGETS += t40_fcopen_1927_check
+t40_fcopen_1927_check:
+	sh ./t40_fcopen_1927_host.sh --mutate
