@@ -366,6 +366,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T21 review fixes 2: core ISR frame work, frame channel ioctls, IRQ line state, event queue, V4L2 DQBUF (openimp #1967, #1968, #1969, #1970, #1976)
+- `ispcore_interrupt_service_routine`: the pending day/night switch, the CSC word, mirror, flip and the first-frame
+  `tisp_top_sel` ran on every ISP interrupt (statistics, errors, channel 1 / 2). They now run only on a channel 0
+  frame done with a frame in the FIFO, in the vendor's order (tx-isp-t21.ko 0x42d5c..0x42eb8;
+  `t21_core_isr_frame_done`) (#1967). As in the vendor, nothing is applied while channel 0 does not deliver frames.
+- `frame_channel_unlocked_ioctl` gets the three missing vendor commands: 0x404c56c4 (get format, pad event
+  0x3000001), 0x800456c5 (bank count, event 0x3000008) and 0xc04c56d6 (live crop / scaler, event 0x3000009), with
+  the vendor's return codes. Ours only: the get-format record starts zeroed (the vendor hands the pad a stack block)
+  (#1968).
+- The core IRQ line is enabled / disabled only on a change and disabled outside the spinlock; a doubled stream off
+  no longer leaves the next stream without interrupts (beyond vendor) (#1969).
+- `tisp_event_push` refuses a queue that `tisp_event_init` never set up: no oops on the cleanup after a failed first
+  sensor bring-up (beyond vendor) (#1976).
+- V4L2 bridge (own code, only with CONFIG_VIDEO_V4L2 + DMA_SHARED_BUFFER): DQBUF drops `video->lock` while it
+  waits and honours O_NONBLOCK of /dev/videoN (`tx_isp_t21_capture_ioctl_flags`) (#1970).
+- Proof: `tests/check_t21_rev1224b.sh --mutate`: `oracle_t21_isr_fc.py` (ISR and the three commands vendor == ours,
+  6000 cases each), `oracle_t21_life1224.py` (IRQ sequences, event queue), 20 built source mutants and 5 source-guard
+  mutants killed. Host proof only; device proof needed: flip / day-night toggle while streaming, stream off twice
+  then on, and a V4L2 capture with O_NONBLOCK.
+
 ## 2026-12-24: T21 review fixes 1: AE zone getter, tuning table slips, sensor fps guard (openimp #1971, #1974, #1975, #1979)
 - `isp_core_tunning_unlocked_ioctl`: the generic get path answered control 0x8000030 (AE zone statistics) with 0
   without calling the getter, so `IMP_ISP_Tuning_GetAeZone` returned an untouched buffer. Every id now reaches the
