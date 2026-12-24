@@ -74,6 +74,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: tests: vendor proof for the two T30 helpers the vendor inlines (openimp #539)
+- The pinned check-soc t30 of the T30 de-lift chain reported `t30_customer_write_fields` and `t30_g_ctrl_copy_out`
+  as ONLYNEW without an oracle. Both are named helpers of the readable rewrites; the vendor ko inlines the same code
+  (the TEMPER / DRC copy-out of `apical_isp_core_ops_g_ctrl` 0x8a14, OEM 0x8c84..0x8ca8, and the masked rows of
+  `apical_custom_initialization` 0xfd70), so they are proven through their callers against `tx-isp-t30.ko`:
+  `tests/check_t30_inline_helpers_539.sh` (`t30_inline_helpers_539_check`) runs `tr1222_t30_gctrl.spec` (both
+  `addr_limit` values) and `bigI_t30_custom_init*.spec` on the tree object (0 mismatches), then compiles seven helper
+  mutations into a copy of the object with the tree's own Kbuild command and requires each to mismatch (K/K killed).
+  No driver change.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

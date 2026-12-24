@@ -4368,6 +4368,13 @@ CHECK_TARGETS += t30_vic_activate_null_1856_check
 t30_vic_activate_null_1856_check:
 	sh ./check_t30_vic_activate_null_1856.sh --mutate
 
+# openimp #539: T30 helpers the vendor inlines (t30_g_ctrl_copy_out, t30_customer_write_fields) proven by the vendor
+# oracle of their callers, helper mutants compiled into the object must mismatch
+.PHONY: t30_inline_helpers_539_check
+CHECK_TARGETS += t30_inline_helpers_539_check
+t30_inline_helpers_539_check:
+	sh ./check_t30_inline_helpers_539.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh
