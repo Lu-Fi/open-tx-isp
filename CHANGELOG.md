@@ -29,6 +29,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `t31_ae0_tune2_check`, the whole stock `ae0_tune2` against ours in Unicorn (openimp #2044). It is also the proof of
   the changes the self oracles `ae0tune`, `aesp1126` and `flk1161` apply to their old trees. Device proof: see the issue.
 
+## 2026-12-28: tests: missing T41 SDK tuning bins are a missing oracle input, not a coverage FAIL (openimp #1826)
+- `oracle_t41_wdr_fusion_1407.py` without any tuning bin in `--bins` exits 75 before reading a ko; the wrapper
+  `tests/t41_wdr_fusion_1407_oracle.sh` prints `SKIP (T41_BINS tuning bins missing)` (INFRA in the gates, HOLD in the
+  batch, red under `T41_ORACLE_STRICT` / `T40_ORACLE_STRICT`). A real mismatch or coverage miss still fails (user OK
+  2026-12-24). Guard `t41_wdr_bins_1826_check`.
+
 ## 2026-12-27: T40 streams again after a restart (openimp #2558)
 - The first stream after a restart gave no frames ("VIC MIPI unlock timeout reg0=0x2"): the CSI interface type (CSI +0x0c)
   was never written. The direct stream path kept its open-stream count at +0x264 of the CSI device, a word the probe sets to 1
