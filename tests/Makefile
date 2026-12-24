@@ -4422,3 +4422,10 @@ oracle_t41_datascope_1861_check:
 CHECK_TARGETS += t23_fcopen_1927_check
 t23_fcopen_1927_check:
 	sh ./t23_fcopen_1927_host.sh --mutate
+
+# openimp #1820 (hand oracle for an UNGEN row of the 2026-12-24 re-validation): T23 tiziano_bcsh_hue_intp through the
+# stock tiziano_bcsh_Tccm_RGBYUV with every hue 0..255 in Unicorn; every source mutation is built and must die
+.PHONY: ho1224_t23_check
+CHECK_TARGETS += ho1224_t23_check
+ho1224_t23_check:
+	sh ./check_ho1224_t23.sh --mutate
