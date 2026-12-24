@@ -158,9 +158,11 @@ static inline s32 t40_dr_abs16(s32 v)
  * Register writes of one output channel (state = start of the channel, reg = vin * 0x1000 + ch * 0x100),
  * 16 units, each a (value, address) pair set 0x16400..0x1640c + unit * 0x10.  Returns the number of
  * units refused ("type not supported" / line type with an enabled unit beyond 8); warn (may be NULL) is
- * called at each refusal, where stock prints its warning between the writes (openimp #1916).
+ * called at each refusal with the unit and 1 for the line case, where stock prints its warning between the
+ * writes (openimp #1916).
  */
-static inline unsigned t40_line_chx_emit_warn(const u8 *chan, u32 reg, t40_draw_sink wr, void (*warn)(void *), void *ctx)
+static inline unsigned t40_line_chx_emit_warn(const u8 *chan, u32 reg, t40_draw_sink wr,
+					      void (*warn)(void *, unsigned, int), void *ctx)
 {
 	unsigned bad = 0, i;
 
@@ -226,7 +228,7 @@ static inline unsigned t40_line_chx_emit_warn(const u8 *chan, u32 reg, t40_draw_
 				if (en) {
 					bad++;
 					if (warn)
-						warn(ctx);
+						warn(ctx, i, 1);
 					continue;
 				}
 				if (x1 < x0 && y1 < y0) {
@@ -240,7 +242,7 @@ static inline unsigned t40_line_chx_emit_warn(const u8 *chan, u32 reg, t40_draw_
 		} else {
 			bad++;
 			if (warn)
-				warn(ctx);
+				warn(ctx, i, 0);
 			continue;
 		}
 emit_tail:
