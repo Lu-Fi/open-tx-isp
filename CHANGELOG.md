@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1986, #1990, #1991)
+
+Host proofs only (no camera); device / QEMU proofs owed where named.
+
+- **#1984 core path lows (A5, A6, A7, A8, A16, A17):** `find_subdev_link_pad` compares the names like the vendor's
+  inline strcmp (0x97f0-0x9808: ends on the matched NUL; ours let a subdev name that is a prefix of the wanted one
+  match); `tx_isp_request_irq` returns -22 / -4 like stock 0x69d4 / 0x6a70 (was -ENOTTY / -EFAULT);
+  `tx_isp_video_link_stream` returns 0 after the walk (stock 0x9478; a trailing -515 leaked out); STREAMON sets the
+  streaming bit only after the remote accepted (stock 0x8a54-0x8a60; a refused stream-on sent an extra stream-off
+  event); the `r/w sen_reg` proc parser no longer reads past the copied bytes; `sensor_set_analog_gain` compares
+  and stores the full 32-bit value (stock 0x8f90; ours masked it to 16 bit). Proof:
+  `tests/check_t21_core1225.sh --mutate` (oracle `tools/ko_emu/oracle_t21_core1225.py` vendor vs ours for pad /
+  link / irq / again, 5 built mutants die; source guard for A8 / A16, 3 source mutants die). Kept: the link-stream
+  rollback runs every subdev started before the failing one (the vendor runs indices i .. 1: the failing one, never
+  slot 0; BEYOND_VENDOR row).
+
 ## 2026-12-24: T21 review fixes 3: one AE implementation on the netlink path, event block size, error prints (openimp #1973, #1987, #1989)
 - The netlink tuning entries `tisp_ae_param_array_get` / `_set` ran second, older copies of the AE code that
   differed from the vendor (`tiziano_ae_set_hardware_param` rewrote the zone registers 0x704..0x724 on every call,
