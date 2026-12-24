@@ -162,6 +162,9 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   RG / BG axis ends (stock `sltu` at 0x2ba04, 0x2ba4c, 0x2ba8c, 0x2bad0); the u32 fractions wrapped outside the axes
   (CT 0 or 0xffff). Inside the axes nothing changes (40000 points against the old formula).
   `tests/check_t20_awb_ct_clamp_1954.sh --mutate` (4 mutants die).
+- **#1956 (TV-1) contrast curve (beyond vendor):** with all ten nodes used and the gain above the last node
+  `apical_isp_contrast_s_control` takes the last node instead of reading `curves[10]` behind the array.
+  `tests/check_t20_contrast_last_node_1956.sh --mutate`. The other #1956 items (IQ validator) are open.
 - **#1955 documentation:** `docs/BEYOND_VENDOR.md` rows for the compact AWB default, the tuning ioctl differences and
   the capture path differences of T10 / T20 (no code change), and for the four beyond-vendor fixes above.
 
