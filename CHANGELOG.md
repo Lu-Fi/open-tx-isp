@@ -44,6 +44,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 WDR tool-control words are loaded from the right bank offset (openimp #2004)
+- `param_wdr_tool_control_array` was read from bank offset 0x034f0 (typo) instead of 0x134f0 (stock
+  `tiziano_wdr_params_refresh`: `memcpy(local, tparams + 0x246b0, 56)`, bank = tparams + 0x111c0). After every bank
+  load the WDR mode word [0] and the gamma select word [7] held data of an unrelated table.
+- Proof: `t31_wdr_params_2004_check` compares all 51 rows of `tx_isp_t31_wdr_params.inc` (name, offset, size) with
+  the copies read from the stock ko (`tests/t31_ko_memcpy_list.py`, pinned in `tests/t31_wdr_params_vendor.txt`);
+  5 mutants die. Not device-tested (WDR sensors; linear mode reads only word 7 in `tiziano_wdr_gamma_refresh`).
+
 ## 2026-12-24: T31 sends the short exposure, short gain, sensor digital gain and LOGIC events (openimp #2002)
 - Stock tx-isp-t31.ko latches seven sensor values (ispcore +0x180: AGAIN, AGAIN_SHORT, DGAIN, INT_TIME,
   INT_TIME_SHORT, VFLIP, EXPO) and sends them from the frame-start work (0x66608) or the IRQ thread (0x66b30), which
