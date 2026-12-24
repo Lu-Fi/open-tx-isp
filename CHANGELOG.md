@@ -27,6 +27,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   stream ran on; before, the first value other than 1 stopped it for good.
 - Guard `tests/check_t31_bypass_2517.sh`: the real control arms on the host, red on the old code, 7 mutants.
 
+## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
+- `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
+  good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
+  copy zeros as tuning. The flag is now cleared at the start of `tiziano_load_parameters`.
+- Proof: `t31_bin_flag_2014_check` (source guard, 3 mutants). The other points of the issue (built-in tables without
+  a bin) are open.
+
 ## 2026-12-24: T31 AWB: a frame without pixels leaves CT detection through the stock fail exit (openimp #2028, part)
 - `Tiziano_Awb_Ct_Detect` with no zone above the pixel threshold only broke the inner loop and ran on with all
   zones clamped to the (rg_pos[0], bg_pos[0]) corner; the stock leaves at once with status 1, CT 5000 and unity
