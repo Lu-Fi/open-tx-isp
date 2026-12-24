@@ -5121,3 +5121,10 @@ ORACLES += t41_frame_queue_2147_check
 .PHONY: t41_frame_queue_2147_check
 t41_frame_queue_2147_check:
 	sh ./check_t41_frame_queue_2147.sh --mutate
+
+# openimp #2158: T41 bin loader bank minimum, tisp_init busy test before the writes
+CHECK_TARGETS += t41_bin_loader_2158_check
+ORACLES += t41_bin_loader_2158_check
+.PHONY: t41_bin_loader_2158_check
+t41_bin_loader_2158_check:
+	sh ./check_t41_bin_loader_2158.sh --mutate
