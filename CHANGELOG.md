@@ -1039,6 +1039,20 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 BCSH CT update no longer hangs the event thread (openimp #2154, B-01)
+
+- `tisp_bcsh_ct_update` (event 11 via `tisp_ct_update`, also `tisp_bypass_update`) called
+  `tisp_bcsh_aitp_to_hard`, whose `tisp_bcsh_BCS_adjust` was a branch-to-self ("the reference build is a single
+  self-branch": wrong, stock 0x5d304 is 1420 bytes): any CT that passed `tisp_bcsh_interp_by_ct` spun the
+  thread forever. The stock gates of 0x5df7c stay (CCM manual +172 == 1 -> 1, interp != 0 -> 0); the set is then
+  rebuilt and written by `t41_bcsh_update` at the gated CT and the last EV, like the EV path (#1259). The dead
+  `tisp_bcsh_aitp_to_hard` / `tisp_bcsh_BCS_adjust` are deleted (no other caller); ko_selfloops baseline emptied.
+  BEYOND_VENDOR row. B-02 (dead defog / hldc lift traps) not touched.
+  Proof: `t41_bcsh_ct_update_2154_check` (source guard, 4 source mutants; `oracle_t41_bcsh_ct_update_2154.py`
+  1200 cases vs stock 0x5df7c, interp stubbed on both sides: same return, same interp arguments incl. the stack
+  0, apply iff stock applies; 0 mismatches, every vendor instruction; old code: every applied case hangs (insn
+  cap); 5 rebuilt mutants die). Host only; device proof owed (CT sweep in the box with the event-11 path).
+
 ## 2026-12-24: T41 tuning ioctl honours tx_isp_core_ioctl_mask like stock (openimp #2149, mask part)
 
 - The `tx_isp_core_ioctl_mask` module parameter and the `set_imask` / `get_imask` proc commands existed, but the
