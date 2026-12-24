@@ -20896,7 +20896,8 @@ static int tiziano_ccm_lut_parameter(int32_t *ccm_data)
         }
 
         system_reg_write(0x501c, dp_step);
-        system_reg_write(0x5020, (data_aa47c << 16) | data_aa478);
+        /* stock 0x26f00-0x26f10: dp[4] << 16 | dp[3] (openimp #2021) */
+        system_reg_write(0x5020, (data_aa478 << 16) | data_aa47c);
     }
 
     pr_debug("tiziano_ccm_lut_parameter: CCM matrix written to hardware\n");
