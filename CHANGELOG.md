@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tests: t32_oracle reference C as an external read-only input (openimp #1912)
+- The 419 t32_oracle targets (host oracles against the recovered T32 C of PR #15 @ 2e2e06bc) always printed
+  "SKIP (reference C not in next)" because `tests/t32_oracle/run.sh` only looked at the in-tree `ref/` dir, which
+  next does not carry. The runner now takes `T32_ORACLE_REF` (an import_ref.sh copy outside the tree; the session
+  oracle env exports a read-only copy with a sha256 manifest, used only for test runs) when `ref/` is absent; the
+  in-tree dir still wins. The `../ref_compat.h` / `ref/fn_*.c` includes resolve through the output dir, so the copy can
+  live anywhere. Without either the target SKIPs as before, now naming `T32_ORACLE_REF`.
+  Guard `t32_oracle_refinput_1912_check` (SKIP reason without, PASS of t32_ccmx / t32_aeb with the reference).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
