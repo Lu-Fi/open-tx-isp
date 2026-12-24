@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 VIN core ops ioctl gets its own handler like stock (openimp #2144)
+
+- `vin_subdev_core_ops` +0x20 pointed at the VIC handler `vic_core_ops_ioctl` (the lift merged two static
+  functions of the same name). Stock tx-isp-t41.ko stores the VIN-unit twin there (.data 0x1194 -> .text 0x5480):
+  only event 0x1000000 is handled (forwarded to core->init of the active sensor `vin + 0x11c + arg[1] * 4`,
+  -ENOIOCTLCMD -> 0), everything else returns 0. With the VIC handler, `tx_isp_notify` ran the VIC GPIO events
+  (0x100000c) twice and 0x1000004/5/6/0xd would have read / written far behind the 0x150-byte VIN object.
+  New `vin_core_ops_ioctl`; beyond vendor: sensor index >= 3 or NULL sensor ops -> 0 (BEYOND_VENDOR row).
+  Proof: `t41_vin_core_ioctl_2144_check` (source guard, 5 source mutants; `oracle_t41_vin_core_ioctl_2144.py`
+  2000 cases vs stock 0x5480 + the patched ops tables, 0 mismatches, 29/29 instructions; 6 rebuilt source mutants
+  die). Host only.
+
 ## 2026-12-24: T41 sensor_get_normal_fps divides like stock (openimp #2145)
 
 - The `get_normal_fps` sensor hook returned `((fps_num + core) << 8) & 0xff00`: it added the core pointer to the
