@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 CCM register 0x5020 halves in the stock order (openimp #2021)
+- `tiziano_ccm_lut_parameter` wrote 0x5020 = dp[3] << 16 | dp[4]; stock 0x26f00-0x26f10 writes dp[4] << 16 | dp[3]
+  (`tiziano_ccm_dp_cfg` words 3 / 4, both 0x100 in the built-in table, so only bins with unequal words differ).
+- Proof: `t31_regpack_1224_check` (the source function run on the host against the stock packing, mutant dies).
+
 ## 2026-12-24: T31 BCSH RGB offset has its full size (openimp #2020)
 - `tiziano_bcsh_Toffset_RGBYUV` multiplied without the `<< 6` of the input and floored the sum: the offset through
   the RGB->YUV matrix was 64 times too small (OffsetRGB had no visible effect). Now as stock 0x29384:
