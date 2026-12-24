@@ -33708,77 +33708,35 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_dev, uint32_t video)
 }
 
 /*
- * OEM settle_time_cal(mipi_clk): map the MIPI lane rate to the D-PHY
- * settle-time value that csi_phy_start writes to the five PHY settle
- * registers.  The OEM tests each rate window as an unsigned 32-bit
- * difference to its lower bound, so rates below 80 also fall through to
- * the final value 70.
+ * OEM settle_time_cal(mipi_clk) (stock 0x87ac): map the MIPI lane rate to the D-PHY settle value that csi_phy_start
+ * writes to the five PHY settle registers.  Each window is tested as an unsigned difference to its lower bound, so
+ * rates below 80 and from 2400 on give 70.  #2115: the windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11
+ * (stock 0x87ec) were missing (300..399 gave 11, 400..499 gave 70).
  */
+#define T40_SETTLE_WIN(lo, span, val) \
+    if ((uint32_t)mipi_clk - (lo) < (span)) \
+        return (val)
 int32_t settle_time_cal(int32_t mipi_clk)
 {
-    uint32_t settle = 2;
-
-    if ((uint32_t)mipi_clk - 80U >= 30U) {
-        settle = 3;
-
-        if ((uint32_t)mipi_clk - 110U >= 40U) {
-            settle = 6;
-
-            if ((uint32_t)mipi_clk - 150U >= 150U) {
-                settle = 11;
-
-                if ((uint32_t)mipi_clk - 300U >= 100U) {
-                    settle = 14;
-
-                    if ((uint32_t)mipi_clk - 500U >= 100U) {
-                        settle = 16;
-
-                        if ((uint32_t)mipi_clk - 600U >= 100U) {
-                            settle = 18;
-
-                            if ((uint32_t)mipi_clk - 700U >= 100U) {
-                                settle = 22;
-
-                                if ((uint32_t)mipi_clk - 800U >= 200U) {
-                                    settle = 30;
-
-                                    if ((uint32_t)mipi_clk - 1000U >= 200U) {
-                                        settle = 35;
-
-                                        if ((uint32_t)mipi_clk - 1200U >= 200U) {
-                                            settle = 45;
-
-                                            if ((uint32_t)mipi_clk - 1400U >= 200U) {
-                                                settle = 50;
-
-                                                if ((uint32_t)mipi_clk - 1600U >= 200U) {
-                                                    settle = 55;
-
-                                                    if ((uint32_t)mipi_clk - 1800U >= 200U) {
-                                                        settle = 60;
-
-                                                        if ((uint32_t)mipi_clk - 2000U >= 200U) {
-                                                            settle = 65;
-
-                                                            if ((uint32_t)mipi_clk - 2200U >= 200U)
-                                                                return 70;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    return (int32_t)settle;
+    T40_SETTLE_WIN(80U, 30U, 2);
+    T40_SETTLE_WIN(110U, 40U, 3);
+    T40_SETTLE_WIN(150U, 150U, 6);
+    T40_SETTLE_WIN(300U, 100U, 8);
+    T40_SETTLE_WIN(400U, 100U, 11);
+    T40_SETTLE_WIN(500U, 100U, 14);
+    T40_SETTLE_WIN(600U, 100U, 16);
+    T40_SETTLE_WIN(700U, 100U, 18);
+    T40_SETTLE_WIN(800U, 200U, 22);
+    T40_SETTLE_WIN(1000U, 200U, 30);
+    T40_SETTLE_WIN(1200U, 200U, 35);
+    T40_SETTLE_WIN(1400U, 200U, 45);
+    T40_SETTLE_WIN(1600U, 200U, 50);
+    T40_SETTLE_WIN(1800U, 200U, 55);
+    T40_SETTLE_WIN(2000U, 200U, 60);
+    T40_SETTLE_WIN(2200U, 200U, 65);
+    return 70;
 }
+#undef T40_SETTLE_WIN
 
 /*
  * Readable views for csi_phy_start.
