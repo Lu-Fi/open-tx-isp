@@ -14,6 +14,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   specs without `CALLS` keep the plain object; mutant rounds keep the plain flags. Guard
   `oracle_auto_noipa_1888_check` (with a `--mutate` run that ignores the no-IPA object).
 
+## 2026-12-24: tools: specgen mutants also on U/L-suffixed integer literals
+- `tools/ko_emu/specgen.py mutate` rejected every literal with a suffix (`0xffffffffU`, `1U`, `2UL`), so functions
+  whose only constants carry one had no literal site (t23 `tiziano_dmsc_init` stayed WEAK with 0/0 mutants). The
+  suffix now stays outside the match and is kept in the mutant; hex literals stay hex and `0xffffffff` mutates to
+  `0xfffffffe` (no widening to a 64-bit constant). Guard `specgen_mut_suffix_check` (with a `--mutate` run of the old
+  rule). More sites change which site mutant k picks, so oracle_auto mutant counts can shift once.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

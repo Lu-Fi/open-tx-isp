@@ -602,8 +602,16 @@ MUT = [  # (regex, replacement) one token flips; applied to code outside strings
     (r'(?<![<>-])<(?![<>=])', '>='), (r'(?<![<>-])>(?![<>=])', '<='), (r'&&', '||'), (r'\|\|', '&&'),
     (r'(?<=[\w\)] )&(?![&=])', '|'), (r'(?<=[\w\)] )\|(?![|=])', '&'),
     (r'(?<=\w )\+ (?=\w)', '- '), (r'(?<=\w )- (?=\w)', '+ '),
-    (r'(?<![\w.])(0x[0-9a-fA-F]+|[1-9]\d*)(?![\w.])', None)
+    # literal: an integer suffix (0xffffffffU, 1U, 2UL) stays outside the match, so the mutant keeps it (a01 2026-12-24:
+    # the old (?![\w.]) rejected every suffixed literal -> t23 tiziano_dmsc_init had no literal site at all)
+    (r'(?<![\w.])(0x[0-9a-fA-F]+|[1-9]\d*)(?=[uUlL]*(?![\w.]))', None)
 ]
+
+
+def lit_mutant(old):
+    """value + 1; an all-ones 32-bit literal goes to value - 1 (+1 would widen 0xffffffffU to a 64-bit constant)"""
+    v = int(old, 0); v = v - 1 if v == 0xffffffff else v + 1
+    return hex(v) if old[:2] in ('0x', '0X') else str(v)   # hex stays hex: an unsuffixed decimal > INT_MAX is a long long
 
 
 def sites(line):
@@ -699,7 +707,7 @@ def mutate(a):
     step = max(1, len(cand) // (a.n if a.n else 4)); ln, st, en, i, rep = cand[(k * step) % len(cand)]   # distinct sites for k < n (was k*step+k: k 0 and 1 hit one site)
     old = lines[ln][st:en]
     if rep is None:
-        rep = str(int(old, 0) + 1)
+        rep = lit_mutant(old)
     new = lines[ln][:st] + rep + lines[ln][en:]
     lines[ln] = new
     open(a.out, 'w').write('\n'.join(lines))
