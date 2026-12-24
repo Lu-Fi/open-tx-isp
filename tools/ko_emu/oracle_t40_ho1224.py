@@ -34,7 +34,7 @@ ONOP = ("regtrace_fr_mark",)
 NARGS = {"PDE_DATA": 1, "single_open_size": 4, "_raw_spin_lock_irqsave": 1, "_raw_spin_unlock_irqrestore": 2, "kfree": 1,
          "tx_isp_send_event_to_remote": 3, "__wake_up": 4, "csi_phy_start": 2, "tx_isp_vic_index_cal": 2, "__mutex_init": 2,
          "__kmalloc": 2, "private_kmalloc": 2, "private_kfree": 1, "system_reg_write": 2, "system_reg_read": 1, "private_wake_up_all": 1,
-         "tx_isp_subdev_init": 3, "tx_isp_subdev_deinit": 1, "private_request_mem_region": 3, "private_ioremap": 2, "fp0": 2}
+         "tisp_af_params_refresh": 3, "tisp_af_set_hardware_param": 2, "tx_isp_subdev_init": 3, "tx_isp_subdev_deinit": 1, "private_request_mem_region": 3, "private_ioremap": 2, "fp0": 2}
 # planned results (one picked per call from the case seed); default 0
 RV = {"PDE_DATA": [0, 0x60000100, 0x12345678], "single_open_size": [0, 0, -12 & M, 7], "_raw_spin_lock_irqsave": [0, 1, 0x2000ff01],
       "tx_isp_send_event_to_remote": [0, 0, -515 & M, 5, M], "csi_phy_start": [0, 0, -22 & M, 1, 0x7fffffff],
@@ -117,6 +117,7 @@ class Side:
         r = e.call(name, *args); v0 = self.g(UC_MIPS_REG_V0) if r.stop is None else None; stop = r.stop
         if stop is None and self.g(UC_MIPS_REG_SP) != STACK_TOP - 0x1000: stop = "stack pointer not restored"
         if f.get("void"): v0 = None
+        if f.get("norm"): self.log = f["norm"](self, self.log)
         mem = []
         for a, n in self.objs:
             b = e.read(a, n); mem.append(b)
@@ -290,6 +291,27 @@ def b_probe(s, c):
     c.setdefault("rv", {})["private_request_mem_region"] = "res"; return (pdev,)
 
 
+def g_afw(r): return {"banks": r.randbytes(3 * 0x18c00), "w": r.randbytes(232), "outer": 0x60ff0000 + 16 * r.randrange(256)}
+def b_afw(s, c):
+    """sensor 0, the three tuning banks loaded, our AF context initialised (ready)"""
+    e = s.e; bk = [s.new(c["banks"][0x18c00 * i:0x18c00 * (i + 1)]) for i in range(3)]; w = s.new(c["w"]); A = e.symaddr; s.bank0 = bk[0]
+    for i, n in enumerate(("tparamsN", "tparams_day_storage", "tparams_night_storage") if s.ours else ("tparamsN", "tparams_day", "tparams_night")):
+        e.write(A[n], u32(bk[i]))
+    if s.ours: e.write(A["t40_af_hw0"] + 0x54c, b"\x50\0\1\0")
+    else: e.write(A["pstMainAfOri"] + 28, u32(e.alloc(16, bytes(16)), e.alloc(16, bytes(16)))); e.write(A["stMainAfOuter"], u32(c["outer"]))
+    return (0, w)
+def n_afw(s, log):
+    """the AF refresh after the store as one event: stock tisp_af_params_refresh(context, outer, bank + 0x18674) +
+    tisp_af_set_hardware_param(context, 0); ours t40_af_weight_refresh(context, inter, bank, 0, writer), which is these two
+    (compared with stock by oracle_t40_af_hw_1212.py)"""
+    A = s.e.symaddr
+    if s.ours:
+        if [t[:5] for t in log] == [("t40_af_weight_refresh", A["t40_af_hw0"], A["t40_af_inter_ori"], s.bank0, 0)]: return [("af_refresh", s.bank0)]
+    elif log == [("tisp_af_params_refresh", A["pstMainAfOri"], s.c["outer"], s.bank0 + 0x18674), ("tisp_af_set_hardware_param", A["pstMainAfOri"], 0)]:
+        return [("af_refresh", s.bank0)]
+    return log
+
+
 # ---- our own functions (no stock counterpart): compared with a model of what they have to do
 def g_oirq(r):
     return {"sd": r.randbytes(0x200), "idx": r.choice([0, 1, 2, 3, 3, 4, 7, r.randrange(1 << 32)]), "cb": r.choice([FP, FP, FP, 0, 0x1234]),
@@ -342,6 +364,11 @@ FNS = {
                  ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}),
     "virqack": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),), expect=x_virq_ack, nomut=1,
                     ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}),
+    # sensor 0 with weights only: ours ignores sensor 1 and a NULL weight pointer (stock stores for sensor 1 and faults on NULL).
+    # No result in stock (v0 = a context pointer by accident).  The stock instructions of the sensor-1 context selection
+    # are not run: declared, the guard pins the exact count
+    "afw": dict(names=("tisp_af_set_weight",), gen=g_afw, build=b_afw, norm=n_afw, void=1, div=4, partial="sensor 0 only, openimp #1929",
+                traps_v=("tisp_af_params_refresh", "tisp_af_set_hardware_param"), traps_o=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
     "oirq": dict(names=("regtrace_core_irq_oem_enable",), gen=g_oirq, build=b_oirq, model=m_oirq, traps=("regtrace_is_kernel_ptr",),
                  globals=(("regtrace_core_irq_oem_enable_count", 4), ("regtrace_core_irq_oem_skip_count", 4)),
                  equiv=(0xa4,)),      # +a4: the address handed to our pointer plausibility test (answered here for any heap address)
@@ -387,14 +414,14 @@ def main():
         for k, f in FNS.items(): print("%-8s %-32s %s" % (k, f["names"][-1], "DEVIATES, openimp #%s (not in the default set)" % f["issue"] if "issue" in f else "default set"))
         return
     for key in (a.only.split(",") if a.only else [k for k in FNS if "issue" not in FNS[k]]):
-        f = FNS[key]; O = Side(a.ours, f.get("traps", ()), True); on = next(n for n in f["names"] if n in O.e.symaddr)
+        f = FNS[key]; O = Side(a.ours, f.get("traps", ()) + f.get("traps_o", ()), True); on = next(n for n in f["names"] if n in O.e.symaddr)
         rnd = random.Random(a.seed); bad = 0; stops = 0; cases = []; sigs = set(); n = max(a.n // f.get("div", 1), 20)
         if f.get("model"):                               # our own function: the model is the reference
             V = O; vn = on
             def ref(c):
                 O.run(f, c); pre = O.pre; ret, log, mem = f["model"](c, pre); return (None, ret, tuple(log), tuple(mem))
         else:
-            V = Side(a.vendor, f.get("traps", ())); vn = next(n for n in f["names"] if n in V.e.symaddr); VA = V.e.symaddr[vn]
+            V = Side(a.vendor, f.get("traps", ()) + f.get("traps_v", ())); vn = next(n for n in f["names"] if n in V.e.symaddr); VA = V.e.symaddr[vn]
             size = [x["st_size"] for x in V.e.elf.get_section_by_name(".symtab").iter_symbols() if x.name == vn][0]
             seen = set(); hk = V.e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: seen.add(ad), None, VA, VA + size - 1)
             def ref(c): return V.run(f, c)
@@ -412,7 +439,7 @@ def main():
         else:
             V.e.uc.hook_del(hk); miss = sorted(set(range(VA, VA + size, 4)) - seen)
             print("oracle_t40_ho1224 %s: %d cases, %d mismatches, %d vendor stops; vendor insns run %d/%d%s" % (key + "/" + vn, n, bad, stops, len(seen), size // 4,
-                  ("; never run %d in +%x..+%x" % (len(miss), miss[0] - VA, miss[-1] - VA)) if miss else ""))
+                  (("; never run %d in +%x..+%x" % (len(miss), miss[0] - VA, miss[-1] - VA)) if miss else "") + ((" (declared: %s)" % f["partial"]) if miss and f.get("partial") else "")))
         rc |= 1 if bad or stops * 4 > n else 0
         if a.mutants and not bad and not f.get("nomut"):
             sub = [(f, c, rv) for c, rv in cases[:min(len(cases), 150 // f.get("div", 1))]]
