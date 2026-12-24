@@ -81,11 +81,11 @@ I='/^int32_t ispcore_interrupt_service_routine(uintptr_t param146)$/,/^}/'
 mutant isr work_on_every_channel "${I}s/^\t\tif (channel == 0)\$/\t\tif (1)/"
 mutant isr work_on_every_irq "${I}s/^\tfor (channel = 0; channel < 3; channel++) {\$/\tt21_core_isr_frame_done(runtime);\n&/"
 mutant isr work_with_empty_fifo "${I}{/^\t\tif (fifo & 1)\$/{n;s/^\t\t\tcontinue;\$/\t\t\t{ if (channel == 0) t21_core_isr_frame_done(runtime); continue; }/}}"
-mutant isr work_never "${I}s/^\t\tif (channel == 0)\$/\t\tif (0)/"
+mutant isr work_on_channel_1 "${I}s/^\t\tif (channel == 0)\$/\t\tif (channel == 1)/"
 G='/^static void t21_core_isr_frame_done(struct t21_ispcore_irq_view \*runtime)$/,/^}/'
 mutant isr mirror_value "${G}s/tisp_mirror_enable(runtime->hflip != 0);/tisp_mirror_enable(runtime->vflip != 0);/"
 mutant isr day_flag_not_set "${G}s/^\t\tcsc_day_pending = 1;\$/\t\tcsc_day_pending = 0;/"
-mutant isr top_sel_kept "${G}s/^\t\tfirst_into = 0;\$/\t\t;/"
+mutant isr top_sel_again "${G}s/^\t\tfirst_into = 0;\$/\t\tfirst_into = 2;/"
 C='/^static long frame_channel_unlocked_ioctl(struct file \*file, unsigned int cmd,$/,/^}/'
 mutant fc get_fmt_event "${C}s/\t\t\t\t\t\t  0x3000001, &format);/\t\t\t\t\t\t  0x3000002, \&format);/"
 mutant fc get_fmt_colorspace "${C}s/^\t\tformat.colorspace = 8;\$/\t\tformat.colorspace = 0;/"
