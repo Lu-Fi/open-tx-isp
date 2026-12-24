@@ -5,6 +5,14 @@
 t23	tiziano_bcsh_hue_intp	ho1224_t23_check
 t40	tisp_lce_curve_init_default	t40_small_1222_check
 t40	ispcore_interrupt_service_routine	t40_core_isr_1724_check
+t40	tisp_gsm_main_init	t40_fix1224_check
+t40	tisp_gsm_main_long_process_api	t40_fix1224_check
+t40	tisp_gsm_sec_long_process_api	t40_fix1224_check
+t40	tisp_wdr_get_lum_s	t40_fix1224_check
+t40	Tzn_Msca_Shd_mask	t40_fix1224_check
+t40	Tzn_Msca_Shd_line_chx	t40_fix1224_check
+t40	tisp_data_info_get	t40_data_info_1771_check
+t40	tisp_af_set_attr	t40_af_hw_host
 t41	fs_resume_module	ho1224_t41_check
 t41	tisp_tmo_deinit	ho1224_t41_check
 t23	tiziano_awb_set_lum_th_freq	t23_awb_lum_1524_check
