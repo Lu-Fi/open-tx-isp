@@ -7,6 +7,8 @@
  * block.  The table has 4 entries of 544 bytes (idx), each with 4 slots of
  * 136 bytes (sel).  The get/set ioctls copy a 136-byte request from user
  * space (word 0 = idx, word 1 = sel) and then read/write the slot.
+ * The vendor bounds only idx; sel < 4 is checked here as well (beyond
+ * vendor, openimp #1938): -EINVAL before the table is touched.
  *
  * The kernel services are passed as callbacks, like tx_isp_t33_attr1.h.
  */
@@ -17,6 +19,8 @@
 
 #define T33_BIN_REQ_BYTES	136
 #define T33_BIN_IDX_MAX		4
+#define T33_BIN_SEL_MAX		4	/* slots per entry: 544 / 136 */
+#define T33_BIN_EINVAL		22
 #define T33_BIN_ENTRY_BYTES	544
 #define T33_BIN_GET_OFF		1840	/* table + idx * 544 + sel * 136 */
 #define T33_BIN_SET_OFF		1832
@@ -64,6 +68,10 @@ static inline int t33_bin_get_path(u8 *ctx, u8 *user, const struct t33_bin_ops *
 		return 0;
 	}
 	sel = t33_le32(req + 4);
+	if (sel >= T33_BIN_SEL_MAX) {
+		ops->isp_printf(2, "sel error");
+		return -T33_BIN_EINVAL;
+	}
 	tab = t33_bin_table(ctx);
 	ops->sprintf((char *)(req + 8),
 		     (const char *)(tab + T33_BIN_GET_OFF + idx * T33_BIN_ENTRY_BYTES +
@@ -92,6 +100,10 @@ static inline int t33_bin_set_path(u8 *ctx, u8 *user, const struct t33_bin_ops *
 		return 0;
 	}
 	sel = t33_le32(req + 4);
+	if (sel >= T33_BIN_SEL_MAX) {
+		ops->isp_printf(2, "sel error");
+		return -T33_BIN_EINVAL;
+	}
 	tab = t33_bin_table(ctx);
 	ops->memcpy(tab + T33_BIN_SET_OFF + idx * T33_BIN_ENTRY_BYTES + sel * T33_BIN_REQ_BYTES, req,
 		    T33_BIN_REQ_BYTES);
