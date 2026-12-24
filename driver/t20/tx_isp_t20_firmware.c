@@ -4739,7 +4739,7 @@ int32_t ae_roi_part_1(void *arg1, int32_t arg2, int32_t *arg3) __asm__("ae_roi.p
 int32_t ae_roi_part_1(void *ctx_ptr, int32_t roi, int32_t *ret)
 {
 	uint32_t x_end = (roi >> 8) & 0xff;
-	uint32_t x_start = roi >> 24;
+	uint32_t x_start = (uint32_t)roi >> 24;	/* stock: srl (0x187c4) */
 
 	if (x_start >= x_end) {
 		*ret = 1;
@@ -4827,7 +4827,7 @@ int32_t awb_roi_part_2(void *arg1, int32_t arg2, int32_t *arg3) __asm__("awb_roi
 int32_t awb_roi_part_2(void *ctx_ptr, int32_t roi, int32_t *ret)
 {
 	uint32_t x_end = (roi >> 8) & 0xff;
-	uint32_t x_start = roi >> 24;
+	uint32_t x_start = (uint32_t)roi >> 24;	/* stock: srl (0x18a54) */
 
 	if (x_start >= x_end) {
 		*ret = 1;
@@ -17663,6 +17663,21 @@ static void t20_awb_ct_update(int32_t *awb_fsm, const u16 *rg_pos,
 	u32 row1;
 	u32 mired;
 	u32 i;
+
+	/*
+	 * #1954: a point outside the axes takes the value at the axis end, as
+	 * stock AWB_mesh.isra.1 does (sltu clamps at 0x2ba04, 0x2ba4c, 0x2ba8c,
+	 * 0x2bad0).  Unclamped, the u32 fractions below wrapped and the CT
+	 * became 0 or 0xffff.
+	 */
+	if (average_rg < rg_pos[0])
+		average_rg = rg_pos[0];
+	if (average_rg > rg_pos[14])
+		average_rg = rg_pos[14];
+	if (average_bg < bg_pos[0])
+		average_bg = bg_pos[0];
+	if (average_bg > bg_pos[14])
+		average_bg = bg_pos[14];
 
 	for (i = 0; i < 14; i++) {
 		if (average_rg <= rg_pos[i + 1]) {
