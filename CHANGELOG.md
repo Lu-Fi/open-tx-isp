@@ -254,6 +254,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: tests: T40 hand oracle mutant wall-clock limit; tisp_af_set_weight row removed (openimp #1820, #1929)
+- `tisp_af_set_weight` leaves `tests/hand_oracle_allow.tsv`: the oracle proves sensor 0 only, and the 4 stock
+  instructions of the sensor-1 context selection are reachable from the user ioctl (ctrl.vinum, #1929). The oracle entry
+  stays as an informational test until sensor 1 is served like stock with 102/102 coverage.
+- `tools/ko_emu/oracle_t40_ho1224.py` mutants: the parent polls the forked child with `WNOHANG` against a wall limit
+  (`MUT_TIMEOUT`, default 60 s), SIGKILLs only that child on expiry and lists the mutant as hung (counted as killed,
+  more than 25 % hung fails the target); `RLIMIT_CPU` in the child as a second belt. `--selftest-hang`: a `b .` mutant
+  without instruction cap must be reported hung. `tests/check_t40_ho1224.sh` runs the selftest, prints the hung total
+  and limits the whole oracle to `HO_TIMEOUT` (7200 s).
+
 ## 2026-12-24: tests: T40 hand oracles for the re-validation rows without an automatic proof (openimp #1820)
 - New `tools/ko_emu/oracle_t40_ho1224.py` + `tests/check_t40_ho1224.sh` (`make -C tests t40_ho1224_check`): the stock
   `tx-isp-t40.ko` against our `-fno-inline` object in Unicorn with valid object graphs (the automatic specs faulted on
