@@ -4,3 +4,5 @@
 # soc<TAB>function<TAB>guard make target
 t40	tisp_lce_curve_init_default	t40_small_1222_check
 t40	ispcore_interrupt_service_routine	t40_core_isr_1724_check
+t31	tisp_mdns_intp	t31_binoracle_intpsra
+t31	private_i2c_get_clientdata	t31_private_iface_1911_check
