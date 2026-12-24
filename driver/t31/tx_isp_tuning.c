@@ -1989,19 +1989,14 @@ static uint32_t defog_sum_block_r[0x2d0 / 4];
 static uint32_t defog_sum_block_g[0x2d0 / 4];
 static uint32_t defog_sum_block_b[0x2d0 / 4];
 static uint32_t defog_block_mean_y_last[0x2d0 / 4];
-static uint32_t defog_block_mean_y_snap[180]; /* snapshot before soft_process */
 static uint32_t defog_frm_num = 0;
-static uint32_t defog_update_paras = 0;
+static uint32_t defog_update_paras[6]; /* stock defog_update_paras: map on, 1320, 300, 4000, mono air light, [5] */
 /* OEM: defog_block_area_div -- fixed-point reciprocal of block pixel count */
 static uint32_t defog_block_area_div = 0x59e7fd; /* default for 1920x1080 */
 static uint32_t defog_block_area_index[2] = {0, 0x0c}; /* {height%10, width%18} */
 static uint32_t defog_block_area_div_edge_w = 0x5ac11e;  /* OEM data_9cd88 */
 static uint32_t defog_block_area_div_edge_h = 0x5abd19;  /* OEM data_9cd8c */
 static uint32_t defog_block_area_div_corner = 0x5b983e;  /* OEM data_9cd90 */
-static uint32_t defog_tuning_loaded = 0; /* OEM data_9cd60 */
-static uint32_t defog_spatial_en = 0;  /* OEM data_9cd74 */
-static uint32_t defog_color_en  = 0;   /* OEM data_9cd78 */
-static uint32_t defog_manual_mode = 0; /* OEM data_9cd48 */
 /* ADR algorithm arrays - OEM: min/ctc/map kneepoint_y/x */
 static uint32_t min_kneepoint_y[10] = {0};
 static uint32_t min_kneepoint_x[11] = {0};
@@ -24918,562 +24913,82 @@ static void tisp_defog_img_filter5(uint8_t *input, uint8_t *output,
     memcpy(output, tmp, 180);
 }
 
-/* tisp_defog_soft_process -- Core defog fog estimation algorithm.
- * OEM takes 4 explicit args (hist, sum_r, sum_g, sum_b) and reads the rest
- * from globals set up by tiziano_defog_algorithm. We mirror that pattern. */
+#include "tx_isp_t31_defog_soft.h"
+
+/* work memory of the soft process (stock: seven kmalloc blocks per frame);
+ * the defog event runs in one context */
+static struct t31_defog_work defog_soft_work;
+
+/* tisp_defog_soft_process (stock 0x42984; openimp #2003): the IQ words live
+ * in byte arrays here, so they are copied into word lists around the vendor
+ * flow of tx_isp_t31_defog_soft.h (binary oracle tests/t31_binoracle defogsp). */
 static void tisp_defog_soft_process(uint32_t *hist_info, uint32_t *sum_r,
                                     uint32_t *sum_g, uint32_t *sum_b)
 {
-    /* --- Local working arrays (OEM allocates with kmalloc) --- */
-    uint8_t mean_y_grid[180];       /* per-block luminance, 10x18 */
-    int16_t delta_y[180];           /* mean_y - mean_y_last (signed) */
-    uint32_t region_hist[180];      /* hist stat per block, scaled */
-    uint32_t region_range[180];     /* range stat per block, scaled */
-    int32_t reg_sum_hist[15];       /* 5x3 regional histogram accumulator */
-    int32_t reg_sum_range[15];      /* 5x3 regional range accumulator */
-    uint8_t fog_map[180];           /* spatial fog confidence map */
-    int32_t interp_ty[5];           /* interpolated t_y values from EV curve */
+    /* stock .rodata copy at 0x42a74: 3x3 kernel of tisp_defog_img_filter5 */
+    int32_t kernel[9] = {0x38, 0x48, 0x38, 0x48, 0x5d, 0x48, 0x38, 0x48, 0x38};
+    const uint8_t *const trsy_src[5] = {
+        defog_trsy0_list_now, defog_trsy1_list_now, defog_trsy2_list_now,
+        defog_trsy3_list_now, defog_trsy4_list_now,
+    };
+    uint32_t area_div[4] = {
+        defog_block_area_div, defog_block_area_div_edge_h,
+        defog_block_area_div_edge_w, defog_block_area_div_corner,
+    };
+    uint32_t t_x[5], t_y[5], fpga[8], ev_list[9], trsy_w[5][9];
+    uint32_t tpar1[11], tpar2[29], manual_ctrl[7];
+    const uint32_t *trsy[5];
+    int i, k;
 
-    /* OEM filter kernel: 3x3 center-weighted */
-    int32_t filt_kernel[9] = {0x38, 0x48, 0x38, 0x48, 0x5d, 0x48, 0x38, 0x48, 0x38};
-
-    /* Read FPGA para fields from the _now pointer */
-    uint32_t fpga_mode = le32_at(param_defog_fpga_para_now + 0);  /* spatial enable */
-    uint32_t fpga_range_lo = le32_at(param_defog_fpga_para_now + 4);
-    uint32_t fpga_range_hi = le32_at(param_defog_fpga_para_now + 8); /* OEM para[2] */
-
-    /* Read main para fields for air-light computation */
-    uint32_t air_r_offset = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_R_OFF);
-    uint32_t air_g_offset = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_G_OFF);
-    uint32_t air_b_offset = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_B_OFF);
-    uint32_t air_t_lo = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_T_LO_OFF);
-    uint32_t air_t_hi = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_T_HI_OFF);
-
-    /* Read manual control fields (OEM: defog_manual_ctrl LE32 array) */
-    uint32_t mc_mode = le32_at(defog_manual_ctrl + 0);
-    /* mc[1] = manual fog score when mc_mode != 0 */
-    uint32_t mc_fog_score_b = le32_at(defog_manual_ctrl + 8);
-    uint32_t mc_fog_score_c = le32_at(defog_manual_ctrl + 12);
-
-    /* Clamp air light range */
-    uint32_t t_hi_clamp = 0xff;
-    uint32_t t_lo_clamp;
-    uint32_t t_range;
-    uint32_t range_denom;
-    uint32_t fog_lo_thresh;
-    uint32_t fog_hi_thresh;
-    uint32_t fog_range;
-    int row, col, blk, i;
-    uint32_t area_wt;
-    uint32_t scaled_r, scaled_g, scaled_b;
-    uint32_t lum;
-    int32_t total_fog_score;
-    int32_t ev_idx;
-
-    if (air_t_hi < 0x100)
-        t_hi_clamp = air_t_hi;
-
-    t_lo_clamp = air_t_lo;
-    if (t_hi_clamp < t_lo_clamp)
-        t_lo_clamp = t_hi_clamp;
-    if ((int32_t)t_lo_clamp < 0)
-        t_lo_clamp = 0;
-    t_range = t_hi_clamp - t_lo_clamp;
-
-    /* OEM: range_denom = fpga_para[1] + 1, min 2 */
-    range_denom = fpga_range_lo + 1;
-    if ((int32_t)range_denom < 2)
-        range_denom = 2;
-
-    /* OEM: fog threshold range from fpga_para fields */
-    fog_lo_thresh = mc_fog_score_b;
-    fog_hi_thresh = mc_fog_score_c;
-    fog_range = 1;
-    if ((int32_t)fog_hi_thresh > (int32_t)fog_lo_thresh)
-        fog_range = fog_hi_thresh - fog_lo_thresh;
-
-    memset(region_hist, 0, sizeof(region_hist));
-    memset(region_range, 0, sizeof(region_range));
-    memset(reg_sum_hist, 0, sizeof(reg_sum_hist));
-    memset(reg_sum_range, 0, sizeof(reg_sum_range));
-    memset(fog_map, 0, sizeof(fog_map));
-
-    /* ---- Phase A: Per-block luminance and air-light ---- */
-    for (row = 0; row < 10; row++) {
-        for (col = 0; col < 18; col++) {
-            blk = row * 18 + col;
-
-            /* Select area weight based on block position vs. area_index.
-             * OEM: 4 area_div variants depending on whether row < area_index[0]
-             * and col < area_index[1]. */
-            if ((uint32_t)row < defog_block_area_index[0]) {
-                if ((uint32_t)col < defog_block_area_index[1])
-                    area_wt = defog_block_area_div;
-                else
-                    area_wt = defog_block_area_div_edge_h;
-            } else {
-                if ((uint32_t)col < defog_block_area_index[1])
-                    area_wt = defog_block_area_div_edge_w;
-                else
-                    area_wt = defog_block_area_div_corner;
-            }
-
-            /* OEM: hi:lo = mulu(area_wt, sum_x[blk]); scaled = hi >> 4
-             * This is a 32x32->64 multiply, take upper 32 bits >> 4. */
-            {
-                uint64_t prod_r = (uint64_t)area_wt * (uint64_t)sum_r[blk];
-                uint64_t prod_g = (uint64_t)area_wt * (uint64_t)sum_g[blk];
-                uint64_t prod_b = (uint64_t)area_wt * (uint64_t)sum_b[blk];
-                scaled_r = (uint32_t)(prod_r >> 32) >> 4;
-                scaled_g = (uint32_t)(prod_g >> 32) >> 4;
-                scaled_b = (uint32_t)(prod_b >> 32) >> 4;
-            }
-
-            /* OEM: Y = (0x13*R + 0x26*G + 7*B) >> 6, clamp [0,255] */
-            {
-                int32_t y_raw = (int32_t)(0x13 * scaled_r + 0x26 * scaled_g +
-                                          7 * scaled_b);
-                /* OEM uses muls.dp.q for 0x26*G + muls.dp.d for 0x13*R,
-                 * then adds 7*B and shifts right by 6 */
-                lum = (uint32_t)(y_raw >> 6);
-            }
-            if ((int32_t)lum < 0)
-                lum = 0;
-            if (lum >= 0x100)
-                lum = 0xff;
-
-            /* Store mean Y and delta from last frame */
-            mean_y_grid[blk] = (uint8_t)lum;
-            delta_y[blk] = (int16_t)((int32_t)lum -
-                                      (int32_t)defog_block_mean_y_snap[blk]);
-            defog_block_mean_y_last[blk] = lum;
-
-            /* Air-light per channel: OEM checks mc_fog_score_d (fpga_para field at +0x1c word 5).
-             * If mode == 1: all channels use same value based on luminance.
-             * Otherwise: per-channel with offset. */
-            if (mc_mode == 1) {
-                /* Uniform air-light from luminance */
-                uint32_t al = t_lo_clamp + ((t_range * lum) >> 8);
-                defog_block_air_light_r[blk] = (uint8_t)al;
-                defog_block_air_light_g[blk] = (uint8_t)al;
-                defog_block_air_light_b[blk] = (uint8_t)al;
-            } else {
-                /* Per-channel: offset + scaled_channel - 0x40, clamp [0,255] */
-                int32_t ar = (int32_t)(air_r_offset + scaled_r) - 0x40;
-                int32_t ag = (int32_t)(air_g_offset + scaled_g) - 0x40;
-                int32_t ab = (int32_t)(air_b_offset + scaled_b) - 0x40;
-                if (ar < 0) ar = 0;
-                if (ar > 255) ar = 255;
-                if (ag < 0) ag = 0;
-                if (ag > 255) ag = 255;
-                if (ab < 0) ab = 0;
-                if (ab > 255) ab = 255;
-                defog_block_air_light_r[blk] = t_lo_clamp +
-                    (uint8_t)(((uint32_t)ar * t_range) >> 8);
-                defog_block_air_light_g[blk] = t_lo_clamp +
-                    (uint8_t)(((uint32_t)ag * t_range) >> 8);
-                defog_block_air_light_b[blk] = t_lo_clamp +
-                    (uint8_t)(((uint32_t)ab * t_range) >> 8);
-            }
-
-            /* Accumulate histogram/range stats when not in manual mode.
-             * OEM: reads hist_info per block, scales by area_wt, divides. */
-            if (mc_mode == 0) {
-                uint32_t hist_idx = (uint32_t)blk * 3;
-                uint64_t h_prod = (uint64_t)area_wt * (uint64_t)hist_info[hist_idx];
-                uint32_t h_scaled = (uint32_t)((h_prod >> 16) +
-                                    ((h_prod >> 15) & 1));
-                region_hist[blk] = h_scaled / range_denom;
-
-                {
-                    uint64_t r_prod = (uint64_t)area_wt *
-                                      (uint64_t)hist_info[hist_idx + 2];
-                    uint32_t r_scaled = (uint32_t)((r_prod >> 16) +
-                                        ((r_prod >> 15) & 1));
-                    uint32_t inv_hi2 = 0x100 - fpga_range_hi;
-                    if ((int32_t)inv_hi2 < 2) inv_hi2 = 2;
-                    region_range[blk] = r_scaled / inv_hi2;
-                }
-
-                /* OEM: per-channel threshold lookup for RGB + Y */
-                {
-                    uint32_t tp0 = le32_at(defog_t_par_list1 + 0);
-                    uint32_t tp1 = le32_at(defog_t_par_list1 + 4);
-                    uint32_t tp2 = le32_at(defog_t_par_list1 + 8);
-                    uint32_t tp3 = le32_at(defog_t_par_list1 + 12);
-                    uint32_t tp4 = le32_at(defog_t_par_list1 + 16);
-                    /* OEM lookup: 6 output values at offsets 20..40 */
-                    uint32_t tv[6];
-                    for (i = 0; i < 6; i++)
-                        tv[i] = le32_at(defog_t_par_list1 + 20 + i * 4);
-
-                    /* Threshold lookup for each channel */
-                    #define THRESH_LOOKUP(val) \
-                        ((val) < tp0 ? tv[0] : \
-                         (val) < tp1 ? tv[1] : \
-                         (val) < tp2 ? tv[2] : \
-                         (val) < tp3 ? tv[3] : \
-                         (val) < tp4 ? tv[4] : tv[5])
-
-                    /* Not used in simplified path -- accumulators
-                     * for Phase B below are the important ones */
-                    (void)THRESH_LOOKUP(scaled_r);
-                    (void)THRESH_LOOKUP(scaled_g);
-                    (void)THRESH_LOOKUP(scaled_b);
-                    (void)THRESH_LOOKUP(lum);
-                    #undef THRESH_LOOKUP
-                }
-            }
-        }
-    }
-
-    /* ---- Phase B: Regional fog strength (15 regions, 5x3 grid) ---- */
-    if (mc_mode != 0) {
-        total_fog_score = le32_at(defog_manual_ctrl + 4);
-    } else {
-        /* Accumulate block stats into 15 regions.
-         * OEM layout: 4 rows per region vertically (rows 0..3 -> region row 0, etc.)
-         *             except last region gets rows 8..9.
-         *             6 cols per region horizontally (cols 0..5 -> region col 0, etc.)
-         *             except last region gets cols 12..17.
-         * The exact mapping from OEM uses stride-based pointer arithmetic;
-         * we simplify to the 5x3 grid pattern visible in the decompilation. */
-        for (row = 0; row < 4; row++) {
-            for (col = 0; col < 4; col++) {
-                int rblk = row * 18 + col;
-                /* OEM accumulates into reg_sum_hist/range with offsets:
-                 * [0],[1]...[4] for the 5 columns of 3-row regions,
-                 * then [5]...[9] for next row of regions, etc. */
-                reg_sum_hist[0] += (int32_t)region_hist[rblk];
-                reg_sum_range[0] += (int32_t)region_range[rblk];
-                /* columns 4..7 -> region col 1 */
-                reg_sum_hist[1] += (int32_t)region_hist[rblk + 4];
-                reg_sum_range[1] += (int32_t)region_range[rblk + 4];
-                /* columns 8..11 -> region col 2 */
-                reg_sum_hist[2] += (int32_t)region_hist[rblk + 8];
-                reg_sum_range[2] += (int32_t)region_range[rblk + 8];
-                /* columns 12..15 -> region col 3 */
-                reg_sum_hist[3] += (int32_t)region_hist[rblk + 12];
-                reg_sum_range[3] += (int32_t)region_range[rblk + 12];
-                /* columns 16..17 -> region col 4 */
-                reg_sum_hist[4] += (int32_t)region_hist[rblk + 16];
-                reg_sum_range[4] += (int32_t)region_range[rblk + 16];
-
-                /* Second row of regions (rows 4..7 mapped similarly) */
-                reg_sum_hist[5] += (int32_t)region_hist[rblk + 4*18];
-                reg_sum_range[5] += (int32_t)region_range[rblk + 4*18];
-                reg_sum_hist[6] += (int32_t)region_hist[rblk + 4*18 + 4];
-                reg_sum_range[6] += (int32_t)region_range[rblk + 4*18 + 4];
-                reg_sum_hist[7] += (int32_t)region_hist[rblk + 4*18 + 8];
-                reg_sum_range[7] += (int32_t)region_range[rblk + 4*18 + 8];
-                reg_sum_hist[8] += (int32_t)region_hist[rblk + 4*18 + 12];
-                reg_sum_range[8] += (int32_t)region_range[rblk + 4*18 + 12];
-                reg_sum_hist[9] += (int32_t)region_hist[rblk + 4*18 + 16];
-                reg_sum_range[9] += (int32_t)region_range[rblk + 4*18 + 16];
-
-                /* Third row of regions (rows 8..9) */
-                if (row < 2) {
-                    reg_sum_hist[10] += (int32_t)region_hist[rblk + 8*18];
-                    reg_sum_range[10] += (int32_t)region_range[rblk + 8*18];
-                    reg_sum_hist[11] += (int32_t)region_hist[rblk + 8*18 + 4];
-                    reg_sum_range[11] += (int32_t)region_range[rblk + 8*18 + 4];
-                    reg_sum_hist[12] += (int32_t)region_hist[rblk + 8*18 + 8];
-                    reg_sum_range[12] += (int32_t)region_range[rblk + 8*18 + 8];
-                    reg_sum_hist[13] += (int32_t)region_hist[rblk + 8*18 + 12];
-                    reg_sum_range[13] += (int32_t)region_range[rblk + 8*18 + 12];
-                    reg_sum_hist[14] += (int32_t)region_hist[rblk + 8*18 + 16];
-                    reg_sum_range[14] += (int32_t)region_range[rblk + 8*18 + 16];
-                }
-            }
-        }
-
-        /* Score each region using 2D threshold lookup from t_par_list2.
-         * OEM: t_par_list2 has 4 thresholds at [0..3] and 25 lookup values at [4..28].
-         * hist_val = (reg_sum_hist[r] >> 6 + 1) / 3
-         * range_val = (reg_sum_range[r] >> 6 + 1) / 3
-         * Then 2D lookup: find which threshold bracket each falls in (5 levels),
-         * index into 5x5 table. */
-        {
-            uint32_t tp2_thresh[4];
-            uint32_t tp2_lut[25];
-            int32_t region_fog_sum = 0;
-
-            for (i = 0; i < 4; i++)
-                tp2_thresh[i] = le32_at(defog_t_par_list2 + i * 4);
-            for (i = 0; i < 25; i++)
-                tp2_lut[i] = le32_at(defog_t_par_list2 + 16 + i * 4);
-
-            for (i = 0; i < 15; i++) {
-                int32_t hv = ((reg_sum_hist[i] >> 6) + 1) / 3;
-                int32_t rv = ((reg_sum_range[i] >> 6) + 1) / 3;
-                int h_idx, r_idx;
-
-                /* Find bracket index for hist value (0..4) */
-                if ((uint32_t)hv < tp2_thresh[3])
-                    h_idx = 4;
-                else if ((uint32_t)hv < tp2_thresh[2])
-                    h_idx = 3;
-                else if ((uint32_t)hv < tp2_thresh[1])
-                    h_idx = 2;
-                else if ((uint32_t)hv < tp2_thresh[0])
-                    h_idx = 1;
-                else
-                    h_idx = 0;
-
-                /* Find bracket index for range value */
-                if ((uint32_t)rv < tp2_thresh[3])
-                    r_idx = 4;
-                else if ((uint32_t)rv < tp2_thresh[2])
-                    r_idx = 3;
-                else if ((uint32_t)rv < tp2_thresh[1])
-                    r_idx = 2;
-                else if ((uint32_t)rv < tp2_thresh[0])
-                    r_idx = 1;
-                else
-                    r_idx = 0;
-
-                region_fog_sum += (int32_t)tp2_lut[h_idx * 5 + r_idx];
-            }
-
-            /* OEM: total = channel accumulators + region_fog_sum */
-            total_fog_score = region_fog_sum;
-        }
-    }
-
-    /* ---- Phase C: EV-based parameter interpolation ---- */
-    /* Walk defog_ev_list_now (9 LE32 entries) to bracket total_fog_score.
-     * Linearly interpolate 5 output parameters from trsy0..4_list_now. */
-    ev_idx = 0;
-    while (ev_idx < 9) {
-        uint32_t ev_val = le32_at(defog_ev_list_now + ev_idx * 4);
-        if ((uint32_t)total_fog_score < ev_val)
-            break;
-        ev_idx++;
-    }
-
-    if (ev_idx >= 9) {
-        /* Above all thresholds: use last entry */
-        interp_ty[0] = (int32_t)le32_at(defog_trsy0_list_now + 8 * 4);
-        interp_ty[1] = (int32_t)le32_at(defog_trsy1_list_now + 8 * 4);
-        interp_ty[2] = (int32_t)le32_at(defog_trsy2_list_now + 8 * 4);
-        interp_ty[3] = (int32_t)le32_at(defog_trsy3_list_now + 8 * 4);
-        interp_ty[4] = (int32_t)le32_at(defog_trsy4_list_now + 8 * 4);
-    } else if (ev_idx == 0) {
-        /* Below first threshold: use first entry */
-        interp_ty[0] = (int32_t)le32_at(defog_trsy0_list_now);
-        interp_ty[1] = (int32_t)le32_at(defog_trsy1_list_now);
-        interp_ty[2] = (int32_t)le32_at(defog_trsy2_list_now);
-        interp_ty[3] = (int32_t)le32_at(defog_trsy3_list_now);
-        interp_ty[4] = (int32_t)le32_at(defog_trsy4_list_now);
-    } else {
-        /* OEM linear interpolation between ev_idx-1 and ev_idx.
-         * d_above = score - ev[idx-1], d_below = ev[idx] - score
-         * denom = d_above + d_below
-         * result = (d_above * trsy[idx] + d_below * trsy[idx-1] + denom/2) / denom */
-        uint32_t ev_lo = le32_at(defog_ev_list_now + (ev_idx - 1) * 4);
-        uint32_t ev_hi = le32_at(defog_ev_list_now + ev_idx * 4);
-        int32_t d_above = (int32_t)((uint32_t)total_fog_score - ev_lo);
-        int32_t d_below = (int32_t)(ev_hi - (uint32_t)total_fog_score);
-        int32_t denom = d_above + d_below;
-        int32_t half = denom >> 1;
-
-        for (i = 0; i < 5; i++) {
-            uint8_t *trsy_ptr;
-            int32_t v_lo, v_hi;
-            switch (i) {
-            case 0: trsy_ptr = defog_trsy0_list_now; break;
-            case 1: trsy_ptr = defog_trsy1_list_now; break;
-            case 2: trsy_ptr = defog_trsy2_list_now; break;
-            case 3: trsy_ptr = defog_trsy3_list_now; break;
-            default: trsy_ptr = defog_trsy4_list_now; break;
-            }
-            v_lo = (int32_t)le32_at(trsy_ptr + (ev_idx - 1) * 4);
-            v_hi = (int32_t)le32_at(trsy_ptr + ev_idx * 4);
-            interp_ty[i] = (d_above * v_hi + d_below * v_lo + half) / denom;
-        }
-    }
-
-    /* Write interpolated t_y values back to defog_block_t_y_array (OEM: arg7) */
     for (i = 0; i < 5; i++) {
-        defog_block_t_y_array[i * 4 + 0] = (uint8_t)(interp_ty[i] & 0xff);
-        defog_block_t_y_array[i * 4 + 1] = (uint8_t)((interp_ty[i] >> 8) & 0xff);
-        defog_block_t_y_array[i * 4 + 2] = (uint8_t)((interp_ty[i] >> 16) & 0xff);
-        defog_block_t_y_array[i * 4 + 3] = (uint8_t)((interp_ty[i] >> 24) & 0xff);
+        t_x[i] = le32_at(param_defog_block_t_x_now + i * 4);
+        trsy[i] = trsy_w[i];
+        for (k = 0; k < 9; k++)
+            trsy_w[i][k] = le32_at(trsy_src[i] + k * 4);
     }
+    for (i = 0; i < 8; i++)
+        fpga[i] = le32_at(param_defog_fpga_para_now + i * 4);
+    for (i = 0; i < 9; i++)
+        ev_list[i] = le32_at(defog_ev_list_now + i * 4);
+    for (i = 0; i < 11; i++)
+        tpar1[i] = le32_at(defog_t_par_list1 + i * 4);
+    for (i = 0; i < 29; i++)
+        tpar2[i] = le32_at(defog_t_par_list2 + i * 4);
+    for (i = 0; i < 7; i++)
+        manual_ctrl[i] = le32_at(defog_manual_ctrl + i * 4);
 
-    /* ---- Phase D: Spatial fog map (when fpga_mode == 1) ---- */
-    if (fpga_mode == 1) {
-        /* OEM: For each block, compute local variance from delta_y in a 5x5 window,
-         * map to fog confidence [0,255], apply max filter + smooth filter. */
-        for (row = 0; row < 10; row++) {
-            int r0 = (row < 3) ? 0 : row - 2;
-            int r1 = (row < 7) ? row + 2 : 9;
-            if (row == 0)
-                r0 = 0;
-            for (col = 0; col < 18; col++) {
-                int c0 = (col < 3) ? 0 : col - 2;
-                int c1 = (col < 15) ? col + 2 : 17;
-                int cnt = (r1 - r0 + 1) * (c1 - c0 + 1);
-                int32_t sum_d = 0, sum_abs = 0;
-                int32_t var_sum = 0;
-                int dr2, dc2;
-                int32_t mean_d, variance, confidence;
+    t31_defog_soft_process(hist_info, sum_r, sum_g, sum_b,
+                           defog_block_mean_y_last, t_x, t_y, area_div,
+                           defog_block_area_index, fpga,
+                           defog_block_transmit_t, defog_block_air_light_r,
+                           defog_block_air_light_g, defog_block_air_light_b,
+                           ev_list, trsy, tpar1, tpar2, manual_ctrl,
+                           defog_update_paras, kernel, &defog_soft_work);
 
-                if (col == 0)
-                    c0 = 0;
-
-                cnt = (r1 - r0 + 1) * (c1 - c0 + 1);
-                for (dr2 = r0; dr2 <= r1; dr2++) {
-                    for (dc2 = c0; dc2 <= c1; dc2++) {
-                        int32_t d = (int32_t)delta_y[dr2 * 18 + dc2];
-                        sum_d += d;
-                        if (d >= 0)
-                            sum_abs += d;
-                        else
-                            sum_abs -= d;
-                    }
-                }
-
-                mean_d = sum_d / cnt;
-                /* OEM: variance = sum((d - mean)^2) / cnt */
-                for (dr2 = r0; dr2 <= r1; dr2++) {
-                    for (dc2 = c0; dc2 <= c1; dc2++) {
-                        int32_t d = (int32_t)delta_y[dr2 * 18 + dc2] - mean_d;
-                        var_sum = d * d; /* OEM only keeps last (quirk) */
-                    }
-                }
-                variance = var_sum / cnt;
-
-                /* OEM: confidence = (variance + fog_score_b) * (sum_abs << 6) / cnt / fog_score_b
-                 * Clamp to [fog_lo_thresh, fog_hi_thresh] range, map to [0,255] */
-                if (mc_fog_score_b > 0) {
-                    confidence = (int32_t)div_u64(
-                        (uint64_t)(variance + mc_fog_score_b) *
-                        (uint64_t)((sum_abs << 6) / cnt),
-                        mc_fog_score_b);
-                } else {
-                    confidence = 0;
-                }
-
-                if (confidence > (int32_t)fog_hi_thresh)
-                    fog_map[row * 18 + col] = 0xff;
-                else if (confidence >= (int32_t)fog_lo_thresh)
-                    fog_map[row * 18 + col] = (uint8_t)(
-                        ((confidence - (int32_t)fog_lo_thresh) << 8) /
-                        (int32_t)fog_range);
-                else
-                    fog_map[row * 18 + col] = 0;
-            }
-        }
-
-        tisp_defog_max_filter3(fog_map, fog_map);
-        tisp_defog_img_filter5(fog_map, fog_map, filt_kernel);
-    }
-
-    /* ---- Phase E: Final transmittance output (180 blocks) ---- */
-    {
-        /* Read piecewise linear curve breakpoints from block_t_x_array */
-        int32_t tx[5], ty[5];
-        for (i = 0; i < 5; i++) {
-            tx[i] = (int32_t)le32_at(param_defog_block_t_x_now + i * 4);
-            ty[i] = interp_ty[i];
-        }
-
-        for (blk = 0; blk < 180; blk++) {
-            uint32_t my = (uint32_t)mean_y_grid[blk];
-            int32_t t_val;
-
-            /* 5-segment piecewise linear lookup */
-            if (my < (uint32_t)tx[0]) {
-                t_val = ty[0];
-            } else if (my < (uint32_t)tx[1]) {
-                if (tx[1] != tx[0])
-                    t_val = ty[0] + (int32_t)((ty[1] - ty[0]) *
-                            (int32_t)(my - (uint32_t)tx[0])) /
-                            (tx[1] - tx[0]);
-                else
-                    t_val = ty[0];
-            } else if (my < (uint32_t)tx[2]) {
-                if (tx[2] != tx[1])
-                    t_val = ty[1] + (int32_t)((ty[2] - ty[1]) *
-                            (int32_t)(my - (uint32_t)tx[1])) /
-                            (tx[2] - tx[1]);
-                else
-                    t_val = ty[1];
-            } else if (my < (uint32_t)tx[3]) {
-                if (tx[3] != tx[2])
-                    t_val = ty[2] + (int32_t)((ty[3] - ty[2]) *
-                            (int32_t)(my - (uint32_t)tx[2])) /
-                            (tx[3] - tx[2]);
-                else
-                    t_val = ty[2];
-            } else if (my >= (uint32_t)tx[4]) {
-                t_val = ty[4];
-            } else {
-                if (tx[4] != tx[3])
-                    t_val = ty[3] + (int32_t)((ty[4] - ty[3]) *
-                            (int32_t)(my - (uint32_t)tx[3])) /
-                            (tx[4] - tx[3]);
-                else
-                    t_val = ty[3];
-            }
-
-            /* OEM: scale by 0x28f >> 8, clamp [0,255] */
-            {
-                int32_t scaled = (t_val * 0x28f) >> 8;
-                if (scaled < 0)
-                    scaled = 0;
-                if (scaled >= 0x100)
-                    scaled = 0xff;
-
-                if (fpga_mode != 1) {
-                    defog_block_transmit_t[blk] = (uint8_t)scaled;
-                } else {
-                    /* OEM: blend with spatial fog map:
-                     * result = scaled + ((0xff - scaled) * fog_map[blk]) >> 8 */
-                    uint32_t fm = (uint32_t)fog_map[blk];
-                    uint32_t blended = (uint32_t)scaled +
-                        (((0xff - (uint32_t)scaled) * fm) >> 8);
-                    if (blended > 0xff)
-                        blended = 0xff;
-                    defog_block_transmit_t[blk] = (uint8_t)blended;
-                }
-            }
-        }
-    }
+    /* outputs the stock keeps in the IQ arrays: the fog scores (manual_ctrl
+     * [1..6]) and the transmission nodes (param_defog_block_t_y_array) */
+    for (i = 0; i < 7; i++)
+        le32_put(defog_manual_ctrl, i, manual_ctrl[i]);
+    for (i = 0; i < 5; i++)
+        le32_put(defog_block_t_y_array, i, t_y[i]);
 }
 
-/* tiziano_defog_algorithm - Binary Ninja EXACT: Defog algorithm processing
- * OEM: Sets up defog parameters, calls tisp_defog_soft_process, increments frame count. */
+/* tiziano_defog_algorithm (stock 0x43b08): update_paras from the frame count
+ * and defog_rgbra_list[6..8]; defog_rgbra_list[2] == 1 pins the fog score to
+ * the EV (manual_ctrl[0] = 1, [1] = ev_now, 0x43b90-0x43bb0). */
 static int tiziano_defog_algorithm(void)
 {
-    /* OEM: if defog_frm_num < 2, defog_update_paras = 0
-     *      else if data_9cd60 == 0, defog_update_paras = 0
-     *      else defog_update_paras = 1 */
-    if (defog_frm_num < 2)
-        defog_update_paras = 0;
-    else if (defog_tuning_loaded == 0)
-        defog_update_paras = 0;
-    else
-        defog_update_paras = 1;
+    uint32_t rgbra[9];
+    int i;
 
-    /* OEM: data_9cd74 = (fpga_para[0] != 0) ? 1 : 0
-     *      data_9cd78 = (fpga_para[3] != 0) ? 1 : 0 */
-    defog_spatial_en = (le32_at(param_defog_fpga_para_now + 0) != 0) ? 1 : 0;
-    defog_color_en = (le32_at(param_defog_fpga_para_now + 12) != 0) ? 1 : 0;
-
-    /* OEM: if data_9cd48 == 1, write manual_ctrl and ev_now */
-    if (defog_manual_mode == 1) {
-        uint32_t mc0 = le32_at(defog_manual_ctrl + 0);
-        (void)mc0; /* OEM stores to manual_ctrl[0] = 1 and data_beaa8 = ev_now */
+    for (i = 0; i < 9; i++)
+        rgbra[i] = le32_at(defog_rgbra_list + i * 4);
+    t31_defog_update_paras(defog_update_paras, defog_frm_num, rgbra);
+    if (rgbra[2] == 1) {
+        le32_put(defog_manual_ctrl, 0, 1);
+        le32_put(defog_manual_ctrl, 1, ev_now);
     }
 
-    /* Snapshot mean_y before calling soft_process (OEM copies 0x50 bytes = 80 bytes
-     * = 20 uint32_t from mean_y_last; for 180 blocks we copy all) */
-    memcpy(defog_block_mean_y_snap, defog_block_mean_y_last,
-           sizeof(defog_block_mean_y_snap));
-
-    /* Call the core defog algorithm */
     tisp_defog_soft_process(defog_block_hist_info, defog_sum_block_r,
                             defog_sum_block_g, defog_sum_block_b);
 
