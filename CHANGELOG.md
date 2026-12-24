@@ -1155,6 +1155,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 
 - `driver/t40/tx_isp_t40_recovered.c`: `tiziano_adr_wal_para_refresh` returned `regtrace_tiziano_adr_wal_para_refresh()` in its first statement; the 153 lifted lines behind that return (142 pointer stores, vendor 0x53280) were never compiled in. Removed, no behaviour change: all 1278 functions of the unit are bit-exact (`check-soc-wt.sh t40`, base = origin/next 1fa0dea09). Not device-tested (no code change in the object).
 
+## 2026-12-24: T41 optional V4L2 bridge: unity gain applied, QUEUED on a failed start (openimp #2151, A3-13 / A2-14)
+
+- `t41_v4l2_sensor_set_expo` treated AE gain code 0 (unity gain, `t41_v4l2_alloc_again` index 0) as "no change":
+  the bridge could raise the analogue gain but never return to index 0. Gain is set for every code now
+  (integration 0 is still skipped). A failed `tx_isp_t41_v4l2_start_streaming` returns the buffers
+  `VB2_BUF_STATE_QUEUED` as videobuf2 requires (was ERROR: WARN in vb2_start_streaming).
+- Optional `CONFIG_TX_ISP_T41_V4L2` only (not in the camera images). A3-14 (one option mixes a 4.4 adapter and a
+  7.x-only bridge) and A3-15 (bridge lookup without a refcount) open.
+  Proof: `t41_v4l2_2151_check` (source guard, 2 source mutants). Not compiled (A3-14).
+
 ## 2026-12-24: T41 tuning-bin loader: bank minimum on the first load, tisp_init busy test first (openimp #2158, B2-05 / B2-11)
 
 - B2-05: `tiziano_load_parameters` checked `declared <= file - header` and `night_off <= declared` but not the bank
