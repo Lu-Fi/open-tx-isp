@@ -164,6 +164,7 @@ static const struct t32_tp_field t32_dmsc_noref_fields[] = {
 #undef S
 #undef END
 
+/* tisp_dmsc_noref_reg_cfg: the writes that do not depend on the interpolated values */
 static inline void t32_dmsc_noref(u8 *sec, struct t32_front_write *w, unsigned int *np)
 {
 	unsigned int k;
@@ -356,6 +357,7 @@ static const struct t32_tp_field t32_dmsc_ref_fields[] = {
 #undef K
 #undef END
 
+/* tisp_dmsc_ref_reg_cfg: the writes from the interpolated values o[] */
 static inline void t32_dmsc_ref(u8 *sec, u8 *o, struct t32_front_write *w, unsigned int *np)
 {
 	const struct t32_tp_field *f = t32_dmsc_ref_fields;

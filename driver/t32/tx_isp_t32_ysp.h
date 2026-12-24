@@ -352,6 +352,7 @@ static inline void t32_ysp_ramp(const u8 *par, u32 reg, struct t32_front_write *
 	*np = n;
 }
 
+/* tisp_ysp_ref_reg_cfg: the writes from the interpolated values o[] */
 static inline void t32_ysp_ref(u8 *sec, u8 *o, struct t32_front_write *w, unsigned int *np)
 {
 	const struct t32_tp_field *f = t32_ysp_ref_fields;
