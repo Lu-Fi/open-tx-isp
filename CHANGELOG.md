@@ -128,6 +128,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T31 WDR start: blocks 7 and 13 forced on, DPC and RDNS use their WDR lists, AE restarts (openimp #2015)
+- `tisp_init` used the day/night keep mask 0xa1fffff6 for register 0xc on a WDR sensor; the stock `tisp_init`
+  (0x16434) and `tisp_s_wdr_en` (0x64908) use 0xa1ffdf76, which also clears bypass bits 7 and 13 whatever the bin
+  says. Day/night and custom-mode switches keep 0xa1fffff6 (stock 0x62460, 0x627c4).
+- `tisp_dpc_wdr_en` was an empty stub, so WDR ran with the linear DPC thresholds (parameter ids 0x100..0x103 were
+  dead). It now stores the mode and binds the four `dpc_d_m1/m3_*thres` lists of that mode (stock 0x40f20).
+- `tisp_ae_wdr_en` sets `IspAeFlag[0]` like the stock (0x54120): the AE re-enters its first-run path after a switch.
+- `tisp_rdns_wdr_en` stores the mode and `tiziano_rdns_init` binds the list of that mode (stock 0x595fc; ours always
+  bound the linear list). Register 0x300c takes the low 16 bits of the `rdns_out_opt` word (was: byte 0).
+- Linear sensors: no change. Proof: binary oracle blocks `p2015` (new, 10 mutations) and `p1876` (now compares
+  `IspAeFlag[0]`, 9 mutations); `t31_wdr_mask_2015_check` (host run of the source function, the four stock masks read
+  from the ko, 6 mutants). Not device-tested (needs a WDR sensor).
+
 ## 2026-12-24: T31 SetCCMAttr manual matrix works when BCSH carries the colour matrix; GetCCMAttr returns the live CCM (openimp #2024)
 - `tisp_bcsh_set_attr` mode 1 copied the identity matrix into the six BCSH matrices; the stock (0x2b95c) copies the
   user matrix (attribute bytes 4..39). It cleared all three `Sthres` words (stock: word 0 only). In any other mode it
