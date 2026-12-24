@@ -12584,10 +12584,9 @@ static int t21_tx_isp_video_link_setup(void *graph_obj, int32_t index)
 		u32 flags;
 		int ret;
 
-		if (!source || !sink) {
-			isp_printf(2, "Can't find pads for link %u\n", i);
-			return -ENODEV;
-		}
+		/* Stock skips a link whose pads are not there (0xa340 / 0xa348). */
+		if (!source || !sink)
+			continue;
 
 		flags = link->flags;
 		if (!(flags & source->links_type & sink->links_type)) {
@@ -12599,14 +12598,20 @@ static int t21_tx_isp_video_link_setup(void *graph_obj, int32_t index)
 			return -1;
 		}
 
+		/* Stock: a destroy that answers -ENOIOCTLCMD leaves this link as
+		 * it is and goes on with the next one (0xa3f4 / 0xa450 -> 0xa94c). */
 		if (source->state == 3 && source->link.sink != sink) {
 			ret = subdev_video_destroy_link((uintptr_t)&source->link);
-			if (ret && ret != -515)
+			if (ret == -515)
+				continue;
+			if (ret)
 				return ret;
 		}
 		if (sink->state == 3 && sink->link.sink != source) {
 			ret = subdev_video_destroy_link((uintptr_t)&sink->link);
-			if (ret && ret != -515)
+			if (ret == -515)
+				continue;
+			if (ret)
 				return ret;
 		}
 
