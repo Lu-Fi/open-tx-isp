@@ -752,6 +752,16 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
+
+- `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second
+  REQBUFS(n) without REQBUFS(0) stored `buffers[old + i]` past `buffers[64]` (over the count word +0x218, the busy
+  flag, remote and channel id) and set count = old + n. Stock frame_channel_unlocked_ioctl (tx-isp-t41.ko 0x11320)
+  re-reads +0x218 after the free (0x116ec / 0x11744) and stores count = allocated (0x117d4); ours does the same now.
+  Proof: `t41_reqbufs_2143_check` (source guard, 4 source mutants; `oracle_t41_reqbufs_2143.py` sequences of
+  REQBUFS calls vs stock, 0 mismatches, every branch instruction run; old code 173 of 400 cases differ). Host only,
+  no device run.
+
 ## 2026-12-24: T41 isp_mbus_to_bayer rejects 0x520c..0x5213 like stock (openimp #1668)
 
 - The quartet table of `isp_mbus_to_bayer` (stock tx-isp-t41.ko 0x70704) covered 0x5200..0x5213 and answered depth
