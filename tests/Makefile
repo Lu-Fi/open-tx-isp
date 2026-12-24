@@ -4616,3 +4616,10 @@ ho1224_t23_check:
 CHECK_TARGETS += t23_clm_lut2reg_1935_check
 t23_clm_lut2reg_1935_check:
 	sh ./check_t23_clm_lut2reg_1935.sh --mutate
+
+# openimp #1911: T31 private_driver_get_interface like stock (0 / -1 by the table pointer), private_i2c_get_clientdata
+# calls the kernel accessor (source guard + mutations); named in hand_oracle_allow.tsv
+.PHONY: t31_private_iface_1911_check
+CHECK_TARGETS += t31_private_iface_1911_check
+t31_private_iface_1911_check:
+	sh ./check_t31_private_iface_1911.sh --mutate
