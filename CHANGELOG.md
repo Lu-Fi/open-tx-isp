@@ -74,6 +74,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T30 LDC parameter file is read at KERNEL_DS (openimp #2053)
+- `ldc_core_ops_init` called `vfs_read` into a kernel buffer without `set_fs(KERNEL_DS)` (vendor 0x14074 / 0x14168),
+  so the LDC bin never loaded. KERNEL_DS now brackets the read + `filp_close` (beyond vendor on the alloc-failure exit,
+  BEYOND_VENDOR row). Proof: `t30_ldc_setfs_2053_check` (binary order guard, ldc_init oracle, compiled mutants).
+
 ## 2026-12-24: T30 stream-on writes 0x104 like the vendor (openimp #2054)
 - `tx_isp_t30_ispcore_stream_on` cleared bits 16..26 of 0x104 (`& 0xf800ffff`); the vendor (0xd0c0) clears bit 27
   only (`& 0xf7ffffff`). Proof: `t30_streamon_mask_2054_check` (binary guard, compiled mutants). Device proof owed.

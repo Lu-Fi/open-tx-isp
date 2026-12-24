@@ -16641,9 +16641,19 @@ ldc_core_ops_init0x1d0:
     goto ldc_core_ops_init0xbc;
 
 ldc_core_ops_init0x230:
-    vfs_read((void *)(uintptr_t)s5, (const char *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40));
+    /*
+     * OEM 0x14064 / 0x14074 / 0x14168: addr_limit = KERNEL_DS around the read of the kernel buffer, the old
+     * limit back after filp_close (#2053).  Set here, not after filp_open like the OEM, so the alloc-failure
+     * exit cannot leave the process at KERNEL_DS (the OEM does; beyond vendor).
+     */
+    {
+        mm_segment_t old_fs = get_fs();
 
-    filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);
+        set_fs(KERNEL_DS);
+        vfs_read((void *)(uintptr_t)s5, (char __user *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40));
+        filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);
+        set_fs(old_fs);
+    }
 
     (void)0;
     a1 = *(uint32_t *)((char *)s0 + 508);

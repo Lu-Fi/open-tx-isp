@@ -4405,6 +4405,12 @@ CHECK_TARGETS += t30_streamon_mask_2054_check
 t30_streamon_mask_2054_check:
 	sh ./check_t30_streamon_mask_2054.sh --mutate
 
+# openimp #2053: T30 ldc_core_ops_init reads the LDC bin at KERNEL_DS (0x14074 / 0x14168), binary order guard + compiled mutants
+.PHONY: t30_ldc_setfs_2053_check
+CHECK_TARGETS += t30_ldc_setfs_2053_check
+t30_ldc_setfs_2053_check:
+	sh ./check_t30_ldc_setfs_2053.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh
