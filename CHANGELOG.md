@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 sensor unbind drops the cached sensor attr pointers (openimp #2088)
+- `driver/t23/tx_isp_t23_core.c`: `regtrace_t23_source_sensor_configured` was set once and never cleared, and the
+  sensor attr pointer seeded into CSI+0x110, VIC+0x110 and core+0x120 (it points into the sensor module) stayed after
+  the sensor unbound. A STREAMON after `rmmod` of the sensor module (allowed once /dev/tx-isp is closed) then read
+  freed module memory in `regtrace_t23_resolve_sensor_attr`, and a swapped sensor module kept the old AE limits,
+  min_it and Bayer order. New `regtrace_t23_drop_sensor_caches()` clears the flag and the three pointers in
+  `tx_isp_t23_sinfo_sensor_unbound` and `regtrace_t23_release_sensor_client`; the STREAMON now fails with -ENODEV.
+  Stock keeps the attr pointer per registered sensor and drops it in `subdev_sensor_ops_release_sensor`.
+- Guard `t23_sensor_unbind_2088_check`: host model of the real bodies (bind, foreign unbind, unbind, client release,
+  foreign release), 7 source mutants die. Host proof only; QEMU / device reload proof (rmmod sensor, STREAMON) owed.
+
 ## 2026-12-24: T23 CLM saturation LUT packed from the right entries (openimp #1935)
 - `driver/t23/tx_isp_t23_core.c` `clm_lut2reg` built the second register word of every CLM saturation group from
   entries 3 and 1 instead of 4 and 3: the lift had kept the stock byte offsets (`lhu -2(a0)` at 0x3afd0 and
