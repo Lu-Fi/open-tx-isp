@@ -336,6 +336,12 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   link / irq / again, 5 built mutants die; source guard for A8 / A16, 3 source mutants die). Kept: the link-stream
   rollback runs every subdev started before the failing one (the vendor runs indices i .. 1: the failing one, never
   slot 0; BEYOND_VENDOR row).
+- **#1990 netlink socket release (B-10):** `tisp_netlink_exit` releases the kernel netlink socket with
+  `netlink_kernel_release` (stock 0xcc68 calls `sock_release`: the net reference of `netlink_kernel_create` is lost
+  per tisp_init / deinit cycle with CONFIG_NET_NS); the now unused `private_sock_release` wrapper is removed.
+  Proof: `tests/check_t21_netlink_release_1990.sh --mutate` (source guard, 1 mutant dies). Not changed: B-11
+  (refused anti-flicker value stored, vendor-equal; the `tisp_s_antiflick` oracle pins the stock behaviour), B-13 /
+  B-14 (lock design, need a device / race test).
 
 ## 2026-12-24: T21 review fixes 3: one AE implementation on the netlink path, event block size, error prints (openimp #1973, #1987, #1989)
 - The netlink tuning entries `tisp_ae_param_array_get` / `_set` ran second, older copies of the AE code that
