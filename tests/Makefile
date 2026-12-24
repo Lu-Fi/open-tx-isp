@@ -4483,3 +4483,11 @@ check_t21_rev1224b:
 CHECK_TARGETS += check_t21_rev1224c
 check_t21_rev1224c:
 	sh ./check_t21_rev1224c.sh --mutate
+
+# openimp #1820 (hand oracle for the UNGEN rows of the 2026-12-24 re-validation), #1919, #1920: T21 tx_isp_unlocked_ioctl
+# (every command, with the sensor dispatch and the link setup behind it) and t21_setbuf_core against the stock ko in
+# Unicorn (object built without inlining); every source mutation is built and must die
+.PHONY: ho1224_t21_check
+CHECK_TARGETS += ho1224_t21_check
+ho1224_t21_check:
+	sh ./check_ho1224_t21.sh --mutate
