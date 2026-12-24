@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /* OEM tx-isp-t31.ko (H20221206a) per-resolution defog weight tables,
- * extracted from docs/re/tx-isp-t31.ko_hlil.txt (data at 0x9ac74..0x9b69c). */
+ * extracted from the OEM module HLIL, local RE store (data at 0x9ac74..0x9b69c). */
 static const uint32_t oem_defog_weight3_1280_720[24] = {
 	0x7, 0xe, 0x16, 0x1e, 0x27, 0x30, 0x39, 0x43,
 	0x4e, 0x59, 0x65, 0x72, 0x80, 0x90, 0xa1, 0xb4,

@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T30 ISP init sequence from the ingenic-sdk submodule; T31 vendor HLIL out of the tree (openimp #1939, #1941)
+- `driver/t30/tx_isp_t30_isp_config_seq.h` (byte-identical copy of the SDK `isp_config_seq.h`, vendor
+  confidential header) is removed; `driver/t30/Kbuild` includes `isp_config_seq.h` from
+  `external/ingenic-sdk/3.10.14/isp/t30/apical-isp` like the T20 SDK headers. `tx_isp_t30_recovered.o` and
+  `tx-isp-t30.ko` are byte-identical before/after (build_local.sh, T30 kernel tree). The thingino package must
+  link the SDK tree for T30 too (fork branch claude/rb1224-license-t30-sdk), else the T30 build stops at the include.
+- `docs/re/tx-isp-t31.ko_hlil.txt` (full decompile of the vendor T31 module) is removed from the tree (no
+  history rewrite) and kept in a local reverse-engineering store. `tests/check_t31_memopt_1154.sh` checks the
+  vendor reference only when `OTX_VENDOR_RE=<dir>` points to it; comments and docs no longer name a tree path.
+  Host test only, no device change.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
