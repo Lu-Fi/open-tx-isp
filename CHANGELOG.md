@@ -1299,7 +1299,7 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   `private_platform_device_unregister` and `tx_isp_init` (107 lines) are reached by no build variant (default and
   all-options, `-fno-inline` reachability), have no class-b vendor caller and no T40 test/tool names them. Proof: pinned
   compare normalised (`$LC` strings): 5 ONLYOLD, rest SAME; default build no ONLYNEW, undefined symbols equal.
-## 2026-12-22: T40 frame-channel misc register error path (openimp #1689, #1666)
+## 2026-12-24: T40 frame-channel misc register error path (openimp #1689, #1666)
 
 - `tx_isp_frame_chan_misc_register` ignored the `misc_register()` result, always marked the node registered and
   named it by a pointer outside the 900-byte node (+0xae0). Now vendor-equal (tx-isp-t40.ko 0x102e4): name = the
@@ -1310,6 +1310,8 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
   and walked below the channel array for mode 3 (#1666). `t40_fs_ioctl_539_oracle` checks failure paths against
   that model (old 633/1500, new 0); source guard `check_t40_fchan_1666.sh --mutate` (7 mutants killed). The path is
   not reached on the Eufy T40XP today (nodes registered at probe); no device proof owed beyond normal fs open/close.
+- The name pointer was already fixed by #1853; `private_misc_register` is `noinline` so the unit calls the wrapper
+  like stock (0x10338) and the hand spec of `t40_gapfix_1848_oracle` can trap it (it stopped on `misc_register`).
 
 ## 2026-12-22: T40 tisp_csc_set_attr readable and vendor-equal (openimp #1656, #539)
 
