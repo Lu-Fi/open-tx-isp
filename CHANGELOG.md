@@ -4,7 +4,7 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1986, #1990, #1991)
+## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1990, #1991)
 
 Host proofs only (no camera); device / QEMU proofs owed where named.
 
@@ -25,6 +25,10 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   Proof: `tests/check_t21_netlink_release_1990.sh --mutate` (source guard, 1 mutant dies). Not changed: B-11
   (refused anti-flicker value stored, vendor-equal; the `tisp_s_antiflick` oracle pins the stock behaviour), B-13 /
   B-14 (lock design, need a device / race test).
+- **#1991 BEYOND_VENDOR rows for documented-in-code deviations (A12, A11, B-12):** two grouped rows list the frame
+  channel / device node behaviour (poll, O_NONBLOCK, DQBUF on signal, qbuf_guard, errno, open count, rate-limited
+  prints, zeroing kmalloc, vzalloc, remove order, init error, strict pad event 0x3000002) and the 3A / tuning answers
+  (total gain, GetExpr, length checks, den 0, defog divisor 0, exp2 out of domain). Docs only.
 
 ## 2026-12-24: T21 review fixes 3: one AE implementation on the netlink path, event block size, error prints (openimp #1973, #1987, #1989)
 - The netlink tuning entries `tisp_ae_param_array_get` / `_set` ran second, older copies of the AE code that
