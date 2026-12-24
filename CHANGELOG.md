@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
+
+- `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second
+  REQBUFS(n) without REQBUFS(0) stored `buffers[old + i]` past `buffers[64]` (over the count word +0x218, the busy
+  flag, remote and channel id) and set count = old + n. Stock frame_channel_unlocked_ioctl (tx-isp-t41.ko 0x11320)
+  re-reads +0x218 after the free (0x116ec / 0x11744) and stores count = allocated (0x117d4); ours does the same now.
+  Proof: `t41_reqbufs_2143_check` (source guard, 4 source mutants; `oracle_t41_reqbufs_2143.py` sequences of
+  REQBUFS calls vs stock, 0 mismatches, every branch instruction run; old code 173 of 400 cases differ). Host only,
+  no device run.
+
 ## 2026-12-24: T41 isp_mbus_to_bayer rejects 0x520c..0x5213 like stock (openimp #1668)
 
 - The quartet table of `isp_mbus_to_bayer` (stock tx-isp-t41.ko 0x70704) covered 0x5200..0x5213 and answered depth
