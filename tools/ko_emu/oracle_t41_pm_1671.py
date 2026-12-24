@@ -11,7 +11,7 @@ Logged: every isp_printf (level, format text, function text, line, stack args), 
 interrupts enable / disable, ipc_triger, child callbacks (slot, sd), system_reg_read / write.  Compared: call log,
 return value, msca_pm_work_en, the word at 0xb3380000.  Exit 0 = all equal.
 --no-ack K (openimp #1895, beyond vendor): K suspend cases whose 0x204 ack never comes.  Stock must not return (it
-polls forever, run capped at 400000 instructions); ours must return 0 after exactly 100000 reads of 0x204, print the
+polls forever: at the 400000-instruction cap it is still reading 0x204 and never called tisp_suspend_all); ours must return 0 after exactly 100000 reads of 0x204, print the
 timeout warning and still call tisp_suspend_all(0).  Nothing of the vendor module is
 stored here."""
 import argparse, os, random, struct, sys
@@ -143,12 +143,15 @@ for k in range(a.no_ack):
     V.e.max_insns = mx
     o = O.run("ispcore_suspend_module", bytes(mem), KS0 + core, st, 0)
     reads = sum(1 for t in o[1] if t == ("rd", 0x204))
-    ok_v = v[0][0][0] == "stop"
+    # stock still polling at the cap: no suspend_all, the log ends in 0x204 reads (the cap ends the run without a stop
+    # reason in the fast mode, so the return value alone does not tell)
+    vreads = sum(1 for t in v[1] if t == ("rd", 0x204))
+    ok_v = ("suspend_all", 0) not in v[1] and v[1][-1:] == [("rd", 0x204)] and vreads > 1000
     ok_o = (o[0][0] == ("ret", 0) and reads == 100000 and ("suspend_all", 0) in o[1]
             and any(t[0] == "printk" and isinstance(t[1], bytes) and b"suspend idle timeout" in t[1] for t in o[1]))
     if not (ok_v and ok_o):
         noack_bad += 1
-        print("no-ack case %d: stock %s (want stop), ours %s reads %d tail %s" % (k, v[0][0], o[0][0], reads, o[1][-3:]))
+        print("no-ack case %d: stock %s reads %d (want: still polling), ours %s reads %d tail %s" % (k, v[0][0], vreads, o[0][0], reads, o[1][-3:]))
 if a.no_ack:
     print("oracle_t41_pm_1671 no-ack: %d cases, stock never returns, ours bounded: %d bad" % (a.no_ack, noack_bad))
     bad += noack_bad
