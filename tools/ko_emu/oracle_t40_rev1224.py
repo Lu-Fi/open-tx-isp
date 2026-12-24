@@ -7,6 +7,7 @@ ordered callee log with rendered log lines, all objects; --mutants K single-inst
   settle   settle_time_cal (#2115: windows 300..399 -> 8, 400..499 -> 11, stock 0x87dc / 0x87ec)
   cfgload  Tzn_Msca_cfg_load (#2116: its post-scale crop block 0x6c6e8..0x6c7bc is the helper t40_msca_crop_words
            that the default MSCA programming now uses as well)
+  explist  tisp_ae_api_get_exp_list (#2118: the ladder is the pointer at ctx + 348, stock 0x2ce8c)
 Nothing of the vendor module is stored here.
 """
 import os, random, sys
@@ -53,6 +54,33 @@ def b_cfgload(s, c):
     s.e.write(s.e.symaddr["mscaler_s0"], c["s0"]); s.e.write(s.e.symaddr["mscaler_s1"], c["s1"])
     return (c["grp"], s.new(c["st"]))
 
+# tisp_ae_api_get_exp_list: stock reads its AE context in .bss (main +14624, sec +14268) and the cache pointer from a
+# .rodata table (+5604); ours from pstMainAeOri / pstSecAeOri and ae_cache.  Both get the same bytes; our own pointer
+# checks (regtrace_is_kernel_ptr, beyond vendor) are answered "valid" for every mapped emulator address.
+def secbase(e, name): return next(b for i, b in e.secbase.items() if e.secname[i] == name)
+def g_explist(r):
+    return {"bank": r.choice([0, 1, 0, 1, 2, 3, r.randrange(2, 1 << 32)]), "ctx": r.randbytes(356), "cache": r.randbytes(712 + 256), "ladder": r.randbytes(256),
+            "ctrl": r.randbytes(16), "out": r.randbytes(4 + 320)}
+def b_explist(s, c):
+    e = s.e; bank = c["bank"]; ctx = bytearray(c["ctx"])
+    ladder = s.new(c["ladder"]); ctrl = s.new(c["ctrl"]); cache = s.new(c["cache"])
+    struct.pack_into("<I", ctx, 4, ctrl); struct.pack_into("<I", ctx, 348, ladder)
+    if bank >= 2: pass
+    elif s.ours:
+        e.write(e.symaddr["pstSecAeOri_storage" if bank else "pstMainAeOri_storage"], bytes(ctx))
+        e.write(e.symaddr["ae_cache"] + 4 * bank, struct.pack("<I", cache))
+    else:
+        e.write(secbase(e, ".bss") + (14268 if bank else 14624), bytes(ctx))
+        ent = H.r32(e.read(secbase(e, ".rodata") + 5604 + 4 * bank, 4)); e.write(ent, c["cache"])
+    out = s.new(c["out"]); return (bank, out, out + 4)
+
+def m_explist(self, f, c):
+    """bank >= 2: stock indexes past its two-entry cache table (no stock result to compare); ours has no AE cache
+    there and returns -1 without writing (beyond vendor).  The stock side gets that expectation."""
+    if c["bank"] < 2: return None
+    e = self.e; e.heap_reset(); self.c = c; self.log = []; self.objs = []; self.late = {}
+    f["build"](self, c)
+    return (None, -1 & H.M, (), tuple(e.read(a, n) for a, n in self.objs))
 _run2 = H.Side.run
 def run2(self, f, c):
     if not self.ours and f.get("model"):
@@ -74,8 +102,9 @@ H.FNS.update({
     "settle": dict(names=("settle_time_cal",), gen=g_settle, build=lambda s, c: (c["clk"],)),
     "cfgload": dict(names=("Tzn_Msca_cfg_load",), gen=g_cfgload, build=b_cfgload, traps=("system_reg_write",),
                     globals=(("mscaler_s0", STATE), ("mscaler_s1", STATE)), div=2),
+    "explist": dict(names=("tisp_ae_api_get_exp_list",), gen=g_explist, build=b_explist, model=m_explist),
 })
-MINE = "settle,cfgload"
+MINE = "settle,cfgload,explist"
 
 # our helpers that a compared function calls: their mutants must die in the same comparison
 MUTATE_TOO = {"Tzn_Msca_cfg_load": ("t40_msca_crop_words",)}

@@ -50141,13 +50141,16 @@ int32_t tisp_ae_algo_handle(uintptr_t a0, uintptr_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cdc8 origin=model_output original=tisp_ae_api_get_exp_list */
 int32_t tisp_ae_api_get_exp_list(int32_t bank, uint32_t* count_out, int32_t* list_out)
 {
-    /* OEM 0x2d7e8. ctx = pstMainAeOri/pstSecAeOri; ladder = ctx+348 (16 slots x 16 B);
-     * cache = per-channel AE cache (.rodata table in the OEM) + 712, 16 x 16 B.
-     * Output: mode (u16 at *(ctx+4)+6), then 16 x {0, slot.w1, cache.w0, cache.w1, 0}. */
+    /* Stock 0x2ce58 (Eufy). ctx = pstMainAeOri/pstSecAeOri; ladder = the pointer at ctx+348 (stock 0x2ce8c
+     * lw a3,348(v0), 16 slots x 16 B; #2118: the lift read the slots at &ctx[87] itself, i.e. .bss behind the context);
+     * cache = per-channel AE cache (.rodata table in the stock module) + 712, 16 x 16 B.
+     * Output: mode (u16 at *(ctx+4)+6), then 16 x {0, slot.w1, cache.w0, cache.w1, 0}.
+     * Beyond vendor: no cache -> -1, no ladder / control block -> 0 instead of an oops. */
     uint32_t *ctx = (bank != 0) ? (uint32_t *)&pstSecAeOri : (uint32_t *)&pstMainAeOri;
     uintptr_t cache = regtrace_ae_cache_for_channel((uint32_t)bank);
-    uint32_t *ladder = (uint32_t *)((char *)ctx + 348);
+    uint32_t *ladder = (uint32_t *)(uintptr_t)ctx[87];
     uint32_t *ctrl = (uint32_t *)(uintptr_t)ctx[1];
+    int have_ladder = regtrace_is_kernel_ptr(ladder);
     int i;
 
     if (!cache)
@@ -50155,7 +50158,7 @@ int32_t tisp_ae_api_get_exp_list(int32_t bank, uint32_t* count_out, int32_t* lis
     for (i = 0; i < 16; i++) {
         uint32_t *c = (uint32_t *)(cache + 712 + i * 16);
         list_out[0] = 0;
-        list_out[1] = (int32_t)ladder[i * 4 + 1];
+        list_out[1] = have_ladder ? (int32_t)ladder[i * 4 + 1] : 0;
         list_out[2] = (int32_t)c[0];
         list_out[3] = (int32_t)c[1];
         list_out[4] = 0;
