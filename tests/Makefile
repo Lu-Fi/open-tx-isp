@@ -4444,3 +4444,7 @@ CHECK_TARGETS += t23_mdns_now_1775_check
 t23_mdns_now_1775_check:
 	sh ./check_t23_mdns_now_1775.sh
 	sh ./check_t23_mdns_now_1775.sh --mutate
+.PHONY: mutant_strict_1943_check
+CHECK_TARGETS += mutant_strict_1943_check
+mutant_strict_1943_check:
+	python3 ./mutant_strict_1943_check.py --mutate

@@ -42,4 +42,21 @@ def report(fn, res):
     expected: log-only code, addresses, paths the vendor cannot reach either; name them in the commit)"""
     killed, n, alive, crashed = res
     print("mutants %s: %d of %d killed; alive: %s; emulator crash: %s" % (fn, killed, n, " ".join(alive) or "-", " ".join(crashed) or "-"))
+    print("mutant class %s: %s" % (fn, mutant_class(fn, killed, alive)))
     return len(alive) * 5 <= max(killed + len(alive), 1) and killed > 0
+
+
+def mutant_class(fn, killed, alive, path=None):
+    """openimp #1943 (user 2026-12-24, strict two-class rule): PROVEN only if a mutant died and every survivor is listed
+    in mutant_equivalent.tsv (soc '*' or any, function, '+offset', reason); a pass of report() that needs its 20 %
+    tolerance is WEAK (the check still passes; proof-gap / matrix do not count it as proven)"""
+    eq = set()
+    try:
+        for ln in open(path or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mutant_equivalent.tsv'), errors='replace'):
+            c = ln.rstrip('\n').split('\t')
+            if not ln.startswith('#') and len(c) >= 4 and c[1] == fn and c[3].strip():
+                eq.add(c[2].strip())
+    except OSError:
+        pass
+    left = [x for x in alive if x not in eq]
+    return 'PROVEN' if killed > 0 and not left else 'WEAK (%d alive mutant(s) not EQUIVALENT: %s)' % (len(left), ' '.join(left)) if killed > 0 else 'WEAK (no mutant killed)'
