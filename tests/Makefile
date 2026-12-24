@@ -5402,3 +5402,10 @@ ORACLES += t41_vin_core_ioctl_2144_check
 .PHONY: t41_vin_core_ioctl_2144_check
 t41_vin_core_ioctl_2144_check:
 	sh ./check_t41_vin_core_ioctl_2144.sh --mutate
+
+# openimp #2152: T41 GetAeScenceAttr luma = stock tisp_ae_api_get_luma (0x2b6bc)
+CHECK_TARGETS += t41_ae_luma_2152_check
+ORACLES += t41_ae_luma_2152_check
+.PHONY: t41_ae_luma_2152_check
+t41_ae_luma_2152_check:
+	sh ./check_t41_ae_luma_2152.sh --mutate
