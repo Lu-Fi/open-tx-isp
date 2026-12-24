@@ -49,7 +49,10 @@ for f in sorted(glob.glob(os.path.join(a.bins, "*.bin"))):
     for base in (64 + 0x20ac, 64 + 126984 + 0x20ac):
         banks.append((os.path.basename(f), bytes(d[base:base + PAR])))
 if not banks:
-    print("oracle_t41_wdr_fusion_1407: no tuning bins in %s, random blocks only" % a.bins)
+    # #1826 (user OK 2026-12-24): without the SDK tuning bins the random blocks never reach every stock insn; that is a
+    # missing oracle input (SKIP -> INFRA in the gates, HOLD in the batch, red under T40_ORACLE_STRICT), never a coverage FAIL
+    print("oracle_t41_wdr_fusion_1407: SKIP (T41_BINS missing: no tuning bins in %s)" % a.bins)
+    sys.exit(75)   # rc 75 = missing input (the wrapper prints the SKIP marker)
 
 
 def paixu_model(e, buf, n, desc):

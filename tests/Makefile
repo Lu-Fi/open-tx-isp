@@ -4251,6 +4251,7 @@ t41_wdr_fusion_1407_host:
 t41_wdr_fusion_1407_oracle:
 	sh ./t41_wdr_fusion_1407_oracle.sh
 
+
 # openimp #1427: T41 Tiziano_wdr_deghost_fpga rewrite vs frozen vendor results (host, 10 mutants, kmalloc NULL) and in Unicorn
 t41_wdr_deghost_1427_host:
 	sh ./t41_wdr_deghost_1427.sh --mutate
@@ -6237,3 +6238,10 @@ t21_fmt_fits_2542_check:
 CHECK_TARGETS += t20_sensor_ctrl_1940_check
 t20_sensor_ctrl_1940_check:
 	python3 ./t20_sensor_ctrl_1940.py --mutate
+
+
+# openimp #1826: no SDK tuning bins = missing oracle input (rc 75 -> SKIP), never a coverage FAIL
+.PHONY: t41_wdr_bins_1826_check
+CHECK_TARGETS += t41_wdr_bins_1826_check
+t41_wdr_bins_1826_check:
+	sh ./t41_wdr_bins_1826_check.sh
