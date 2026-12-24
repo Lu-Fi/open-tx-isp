@@ -760,9 +760,13 @@ static int regtrace_t23_awb_hlil_calculate(
             distance = regtrace_t23_awb_hlil_mul_q(delta_rg, delta_rg) +
                        regtrace_t23_awb_hlil_mul_q(delta_bg, delta_bg);
             regtrace_t23_awb_hlil_distance[i] = distance;
+            /* stock 0x159f8 / 0x15a10: mult2(mult3(dis, rgbg_wght,
+             * zone_pix_wgh), _awb_wght << q) (#2099: pixel weight) */
             distance_sum += regtrace_t23_awb_hlil_mul_q(
                 regtrace_t23_awb_hlil_mul_q(
-                    distance, regtrace_t23_awb_hlil_mesh_weight[i]),
+                    regtrace_t23_awb_hlil_mul_q(
+                        distance, regtrace_t23_awb_hlil_mesh_weight[i]),
+                    regtrace_t23_awb_hlil_pixel_weight[i]),
                 regtrace_t23_awb_hlil_zone_weight_mesh[i] << q);
         }
 

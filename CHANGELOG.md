@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 live AWB outlier normaliser weights the zone pixel count (openimp #2099)
+- `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the mean distance that normalises the
+  outlier rejection summed `distance * mesh weight * zone weight` and left the zone pixel weight out; stock
+  `Tiziano_Awb_Ct_Detect` (tx-isp-t23.ko 0x143c8) sums `mult2(mult3(rgbg_dis, rgbg_wght, zone_pix_wgh), _awb_wght <<
+  q)` (0x159f8 / 0x15a10). With unequal zone pixel counts the open mean distance was too large and too few zones
+  were rejected or ramped down: a different white point than the vendor.
+- Proof: vendor JZ_Isp_Awb vs the linked AWB in Unicorn (review harness, 120 scenes on 3 IQ bins, unequal pixel
+  counts): frame-0 value differences of the 32-bit-fit class 26 -> 0 (the remaining no-zone class is #2109 / B4-04,
+  the 32-bit-overflow class is the documented 64-bit sum). Built mutant (pixel weight dropped again) differs (26).
+  Source guard `t23_awb_weights_2099_check`. Host proof only; light-box A/B (mixed-light chart) owed.
+
 ## 2026-12-24: T23 MDNS 0x7a00 keeps the luma contrast threshold (openimp #2101)
 - `driver/t23/tx_isp_t23_mdns_writers.inc` `regtrace_t23_mdns_y_2d_param_cfg` wrote reg 0x7a00 as
   `mdns_y_con_stren_intp << 8` only: the low byte (MDNS luma contrast threshold, interpolated from the bin) was
