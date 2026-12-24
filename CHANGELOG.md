@@ -74,6 +74,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T30 DIS block like the vendor (openimp #2058)
+- `dis_analyze_stats` passes two 2-word blocks to `dis_analyze` (the lift overwrote 8 bytes of kernel stack) and
+  stores y / h; `dis_update_settings` writes words 1 / 2; `validate_motion_vectors` steps 24-byte records;
+  `iir_filter_v2` keeps the vendor's six state words. Proof: `t30_dis_2058_check` (4 Unicorn oracles, compiled mutants).
+
 ## 2026-12-24: T30 LDC parameter file is read at KERNEL_DS (openimp #2053)
 - `ldc_core_ops_init` called `vfs_read` into a kernel buffer without `set_fs(KERNEL_DS)` (vendor 0x14074 / 0x14168),
   so the LDC bin never loaded. KERNEL_DS now brackets the read + `filp_close` (beyond vendor on the alloc-failure exit,

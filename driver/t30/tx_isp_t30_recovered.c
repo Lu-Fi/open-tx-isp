@@ -992,19 +992,14 @@ static const uint16_t resize_height_read_table[T30_WIN_COUNT] = {
 static uint32_t fifo_rg_avg;
 static uint32_t fifo_gb_avg;
 /*
- * IIR filter state used by iir_filter_v2: the x/y low-pass accumulators
- * live in words 5 and 1, word 9 is their shared average.
+ * iir_filter_v2 state (OEM .sbss +0x14..+0x28, six words, never reset): the summed global motion sp, its low pass
+ * fsp and the low pass of that csp, each as x / y (#2058).
  */
-struct tx_isp_t30_iir_v2_state {
-	int32_t pad_00;
-	int32_t y_acc;		/* 0x04 */
-	int32_t pad_08[3];
-	int32_t x_acc;		/* 0x14 */
-	int32_t pad_18[3];
-	int32_t avg;		/* 0x24 */
-	int32_t pad_28[6];
-};
-static struct tx_isp_t30_iir_v2_state iir_state;
+static struct {
+	int32_t sp[2];
+	int32_t fsp[2];
+	int32_t csp[2];
+} t30_iir_v2;
 static int32_t iir_state_a;
 static int32_t iir_state_b;
 static int32_t iir_state_c;
@@ -35815,11 +35810,9 @@ int32_t dis_update_settings(struct t20_fsm_dis *dis)
 		dis->grid_cols = grid_cols;
 		uint32_t new_reg_a = APICAL_READ_32(0x908);
 		uint32_t new_reg_b = APICAL_READ_32(0x908);
-		/* The T30 vendor writes the first two words of the settings
-		 * block here (T20 writes the grid fields); keep the raw block
-		 * so the layout is not misrepresented. */
-		settings[0] = new_reg_a & 0x1f;
-		settings[1] = (new_reg_b & 0x1f00) >> 8;
+		/* OEM 0x366cc / 0x366d8: words 1 and 2 (grid cols, rows) of the block (#2058) */
+		settings[1] = new_reg_a & 0x1f;
+		settings[2] = (new_reg_b & 0x1f00) >> 8;
 		dis_set_settings(dis->filter_addr,
 				 (struct tx_isp_t30_dis_settings *)settings);
 	}
@@ -35831,7 +35824,7 @@ int32_t dis_update_settings(struct t20_fsm_dis *dis)
 void dis_analyze_stats(void *ctx)
 {
 	struct t20_fsm_dis *dis = ctx;
-	int r1, r2;
+	int32_t dir[2], res[2];	/* OEM sp+24 / sp+16: two words each, dis_analyze writes both (#2058) */
 
 	if (dis == NULL)
 		return;
@@ -35854,18 +35847,19 @@ void dis_analyze_stats(void *ctx)
 
 	dis->busy = dis->enabled;
 
-	r1 = 0;
-	r2 = 0;
+	dir[0] = dir[1] = 0;
+	res[0] = res[1] = 0;
 	dis_update_settings(dis);
 
-	if (dis_analyze((void *)dis->filter_addr, dis->motion_blocks, &r1, &r2) == 0) {
-		dis->out_x = r1;
-		dis->out_y = 0;
-		dis->out_w = r2;
-		dis->out_h = 0;
+	/* OEM 0x367d4..0x36804: out = dir x / y, res x / y; stab +0x38 / +0x3a = dir x / y */
+	if (dis_analyze((void *)dis->filter_addr, dis->motion_blocks, dir, res) == 0) {
+		dis->out_x = dir[0];
+		dis->out_y = dir[1];
+		dis->out_w = res[0];
+		dis->out_h = res[1];
 		dis->ds1_wbase_curr_copy = dis->ds1_wbase_curr;
-		*(unsigned short *)((unsigned char *)stab + 0x38) = (unsigned short)r1;
-		*(unsigned short *)((unsigned char *)stab + 0x3a) = (unsigned short)r2;
+		*(unsigned short *)((unsigned char *)stab + 0x38) = (unsigned short)dir[0];
+		*(unsigned short *)((unsigned char *)stab + 0x3a) = (unsigned short)dir[1];
 	}
 
 	dis->busy = 0;
@@ -36152,40 +36146,25 @@ int32_t iir_filter_reset(void *filter_ptr)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003795c origin=model_output original=iir_filter_v2 */
 int32_t iir_filter_v2(int32_t unused_ctx, int32_t gmv_x, int32_t gmv_y, int32_t *out)
 {
-	int32_t x_acc = iir_state.x_acc + gmv_x;
-	int32_t y_acc;
+	/* OEM 0x3707c (#2058): sp += gmv; fsp = 7 * fsp / 8 + sp; csp += fsp - csp / 2; out = sp - csp / 16 (signed
+	 * divisions round toward zero, sums wrap like the OEM addu / mul) */
+	int32_t sx = (int32_t)((uint32_t)t30_iir_v2.sp[0] + (uint32_t)gmv_x);
+	int32_t sy = (int32_t)((uint32_t)t30_iir_v2.sp[1] + (uint32_t)gmv_y);
+	int32_t fx, fy, cx, cy;
 
-	iir_state.x_acc = x_acc;
-	y_acc = iir_state.y_acc + gmv_y;
-	iir_state.y_acc = y_acc;
+	t30_iir_v2.sp[0] = sx;
+	t30_iir_v2.sp[1] = sy;
+	fx = (int32_t)((uint32_t)((int32_t)(7u * (uint32_t)t30_iir_v2.fsp[0]) / 8) + (uint32_t)sx);
+	t30_iir_v2.fsp[0] = fx;
+	fy = (int32_t)((uint32_t)((int32_t)(7u * (uint32_t)t30_iir_v2.fsp[1]) / 8) + (uint32_t)sy);
+	t30_iir_v2.fsp[1] = fy;
+	cx = (int32_t)((uint32_t)t30_iir_v2.csp[0] + ((uint32_t)fx - (uint32_t)(t30_iir_v2.csp[0] / 2)));
+	t30_iir_v2.csp[0] = cx;
+	cy = (int32_t)((uint32_t)t30_iir_v2.csp[1] + ((uint32_t)fy - (uint32_t)(t30_iir_v2.csp[1] / 2)));
+	t30_iir_v2.csp[1] = cy;
 
-	int32_t x_lp = 7 * iir_state.x_acc;
-	if (x_lp < 0)
-		x_lp += 7;
-	x_lp = (int32_t)(((uint32_t)x_lp >> 3) + (uint32_t)x_acc);
-	iir_state.x_acc = x_lp;
-
-	int32_t y_lp = 7 * iir_state.y_acc;
-	if (y_lp < 0)
-		y_lp += 7;
-	y_lp = (y_lp >> 3) + y_acc;
-	iir_state.y_acc = y_lp;
-
-	int32_t x_avg = iir_state.avg;
-	x_avg = x_avg + x_lp - (((uint32_t)x_avg >> 31) + x_avg) / 2;
-	iir_state.avg = x_avg;
-
-	int32_t y_avg = iir_state.avg;
-	y_avg = y_avg + y_lp - (((uint32_t)y_avg >> 31) + y_avg) / 2;
-	iir_state.avg = y_avg;
-
-	if (x_avg < 0)
-		x_avg += 15;
-	if (y_avg < 0)
-		y_avg += 15;
-
-	out[1] = y_acc - (y_avg >> 4);
-	out[0] = x_acc - (x_avg >> 4);
+	out[1] = (int32_t)((uint32_t)sy - (uint32_t)(cy / 16));
+	out[0] = (int32_t)((uint32_t)sx - (uint32_t)(cx / 16));
 
 	APICAL_WRITE_32(0x900, (gmv_x & 0xffff) | (APICAL_READ_32(0x900) & 0xffff0000));
 	APICAL_WRITE_32(0x904, (gmv_y & 0xffff) | (APICAL_READ_32(0x904) & 0xffff0000));
@@ -36209,7 +36188,7 @@ int32_t validate_complexity_test(void *ctx, int32_t value)
     return value < quotient;
 }
 
-/* One motion record as validate_motion_vectors sees it; the OEM walk uses a 6-byte column step. */
+/* One motion record as validate_motion_vectors sees it: 24 bytes (OEM 0x375c4 li s5,24; 0x37624 addiu s0,s0,24). */
 struct tx_isp_t30_motion_block {
 	int32_t f_00;
 	int32_t f_04;
@@ -36218,6 +36197,7 @@ struct tx_isp_t30_motion_block {
 	int32_t value;
 	int32_t valid;
 };
+_Static_assert(sizeof(struct tx_isp_t30_motion_block) == 24, "tx_isp_t30_motion_block");
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037e8c origin=model_output original=validate_motion_vectors */
 int32_t validate_motion_vectors(int32_t ctx, void *blocks, int32_t cols, int32_t rows)
@@ -36233,7 +36213,7 @@ int32_t validate_motion_vectors(int32_t ctx, void *blocks, int32_t cols, int32_t
 		return -1;
 
 	block = (struct tx_isp_t30_motion_block *)blocks;
-	row_end = (struct tx_isp_t30_motion_block *)((uintptr_t)block + cols * 6);
+	row_end = block + cols;	/* #2058: rows of cols records (the lift stepped 6 bytes) */
 	row_idx = 0;
 
 	while (row_idx != rows) {
@@ -36249,11 +36229,11 @@ int32_t validate_motion_vectors(int32_t ctx, void *blocks, int32_t cols, int32_t
 			} else {
 				block->valid = 0;
 			}
-			block = (struct tx_isp_t30_motion_block *)((uintptr_t)block + 6);
+			block++;
 			col_idx++;
 		}
 		block = row_end;
-		row_end = (struct tx_isp_t30_motion_block *)((uintptr_t)row_end + (cols * 6));
+		row_end += cols;
 		row_idx++;
 	}
 

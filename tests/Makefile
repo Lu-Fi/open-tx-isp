@@ -4411,6 +4411,12 @@ CHECK_TARGETS += t30_ldc_setfs_2053_check
 t30_ldc_setfs_2053_check:
 	sh ./check_t30_ldc_setfs_2053.sh --mutate
 
+# openimp #2058: T30 DIS block (dis_analyze_stats, dis_update_settings, validate_motion_vectors, iir_filter_v2) vs the vendor, compiled mutants
+.PHONY: t30_dis_2058_check
+CHECK_TARGETS += t30_dis_2058_check
+t30_dis_2058_check:
+	sh ./check_t30_dis_2058.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh
