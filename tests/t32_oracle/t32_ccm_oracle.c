@@ -13,8 +13,10 @@
  * section 12 of every *.bin in T32_IQ_DIR (default
  * ../external/ingenic-sdk/sensor-iq/t32).
  *
- * Sections our driver refuses on purpose (t32_ccm_init returns -1: id,
- * +0x35f = 0, no knots) are counted, not compared.
+ * Sections our driver refuses on purpose (t32_ccm_init returns -1: id, no
+ * knots) are counted, not compared.  Sections with +0x35f = 0 are compared
+ * (openimp #1874 B9-01: the vendor has no refusal there); the run fails when
+ * none of them was compared.
  *
  * Exit 0 = all compared cases equal; 1 = mismatch; 2 = strict and no bins.
  */
@@ -41,7 +43,7 @@ static void put32(u8 *p, u32 v)
 	p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24);
 }
 
-static unsigned int compared, refused, failed, ev_compared;
+static unsigned int compared, refused, failed, ev_compared, evoff_compared;
 
 /*
  * The exposure knots at other exposures: after the init the vendor's own
@@ -112,6 +114,7 @@ static int run_case_mode(const char *what, const u8 *sec, const u8 *lut, u32 lut
 	t32o_call((t32o_fn)(void (*)(void))tisp_ccm_init, 0, 0, 0, 0, 0);
 
 	compared += !dsm;
+	evoff_compared += !dsm && !sec[0x35f];
 	if (t32o_log.n != (unsigned int)on)
 		goto bad;
 	for (i = 0; i < t32o_log.n; i++)
@@ -119,7 +122,7 @@ static int run_case_mode(const char *what, const u8 *sec, const u8 *lut, u32 lut
 			goto bad;
 	if (memcmp(base + SEC_OFF, osec, SECB))
 		goto bad;
-	if (ev_cases(sec, osec, lut) )
+	if (sec[0x35f] && ev_cases(sec, osec, lut))	/* +0x35f = 0: unit gains, no knot walk (vendor and ours) */
 		goto bad;
 	if (t32o_decoy_check())	/* the other channels' section bases must stay untouched */
 		goto bad;
@@ -267,6 +270,11 @@ int main(void)
 	       rc_r, rf_r, nbins, compared - rc_r, ev_compared, failed);
 	if (failed)
 		return 1;
+	printf("t32_ccm_oracle: %u compared sections with +0x35f = 0\n", evoff_compared);
+	if (rc_r && !evoff_compared) {
+		printf("t32_ccm_oracle: no +0x35f = 0 section compared (#1874)\n");
+		return 1;
+	}
 	if (!nbins) {
 		printf("t32_ccm_oracle: IQ-bin part: SKIP (set T32_IQ_DIR to a directory of T32 *.bin)\n");
 		return strict ? 2 : 0;

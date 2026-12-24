@@ -20,8 +20,11 @@
  * +0x360/+0x361 are cleared as the vendor does, so pass a writable copy).
  * A nonzero +0x38 word selects the fixed matrix of the section (+0x3c, nine
  * s32) instead of the knots, as tisp_ccm_interp_by_ct does.
- * Refused: sections whose +0x35f byte is 0 (that path keeps compiled-in
- * defaults of the vendor driver) and an empty knot table.  The exposure knot
+ * A section whose +0x35f byte is 0 runs as the vendor's (tisp_ccm_init has no
+ * refusal, T32 ko 0x8ceb8 only prints an id mismatch and goes on): the 12
+ * exposure gains are 0x400 (t32_ccm_ev_interp, openimp #1874 B9-01).
+ * Refused (beyond vendor, fail-closed): a wrong section id and an empty or
+ * short knot table.  The exposure knot
  * interpolation (also with a zero first threshold) is t32_ccm_ev_knots.
  *
  * Per frame: struct t32_ccm keeps the vendor's state; t32_ccm_ct_update and
@@ -516,7 +519,7 @@ static inline int t32_ccm_start(struct t32_ccm *st, u8 *sec, const u8 *lut, u32 
 	unsigned int n;
 	int i;
 
-	if (t32_front_le32(sec) != T32_CCM_ID || !sec[T32_CCM_SEC_EV_ON])
+	if (t32_front_le32(sec) != T32_CCM_ID)
 		return -1;
 	st->sec = sec;
 	st->lut = lut;

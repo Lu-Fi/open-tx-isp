@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T32 CCM no longer refuses sections with exposure dependence off (openimp #1874 B9-01)
+- t32_ccm_start refused a CCM section 12 whose +0x35f byte is 0, so a stream on such a bin programmed no CCM and
+  ccm_on stayed false (no CT / EV updates, and t32_ctup_dn_refresh kept CCM off after the switch to the day bin
+  too). The shipped gc5613-PRJ007-night.bin has +0x35f = 0. tisp_ccm_init (T32 ko 0x8ce04) has no such refusal
+  (0x8ceb8 only prints an id mismatch); t32_ccm_ev_interp already does the vendor's unit-gain path. The refusal is
+  gone; the id refusal stays (beyond vendor, `docs/BEYOND_VENDOR.md`). t32_ccm_oracle now compares those sections
+  (1264 random + the night bin among 70 IQ bins of ingenic-sdk 23c4cb85, 0 mismatches) and fails when none ran;
+  new mutation restores the refusal (21 of 21 detected).
+
 ## 2026-12-24: T32/T33 LCE scalar t41 path outside the MXU bracket (openimp #1322 B10-01)
 - With the MXU2 selftest passed (the default) the scalar t41 LCE path (15 of 70 T32 bins) ran inside
   kernel_mxu_begin_partial / kernel_mxu_end, i.e. with preemption off, about 4 ms per frame, plus a useless MXU
