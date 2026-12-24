@@ -23,12 +23,17 @@ src() {	# src <awb_runtime.inc> <core.c>
 	while IFS='@' read -r what pat; do
 		printf '%s' "$b" | grep -qF -- "$pat" || { echo "$N: $what"; r=1; }
 	done <<'LIST'
+first mean is not mesh * pixel * zone weight@uint32_t weight = regtrace_t23_awb_hlil_mul_q( regtrace_t23_awb_hlil_mul_q( regtrace_t23_awb_hlil_mesh_weight[i], regtrace_t23_awb_hlil_pixel_weight[i]), regtrace_t23_awb_hlil_zone_weight_mesh[i] << q);
 distance sum is not distance * mesh * pixel * zone weight (#2099)@distance_sum += regtrace_t23_awb_hlil_mul_q( regtrace_t23_awb_hlil_mul_q( regtrace_t23_awb_hlil_mul_q( distance, regtrace_t23_awb_hlil_mesh_weight[i]), regtrace_t23_awb_hlil_pixel_weight[i]), regtrace_t23_awb_hlil_zone_weight_mesh[i] << q);
+refined mean is not distance weight * pixel * zone weight@weight = regtrace_t23_awb_hlil_mul_q( regtrace_t23_awb_hlil_mul_q( distance_weight, regtrace_t23_awb_hlil_pixel_weight[i]), regtrace_t23_awb_hlil_zone_weight_mesh[i] << q);
 LIST
+	z=$(awk '/^static __attribute__\(\(noipa\)\) int32_t isp_tlib_api_s_awb_zone_weight\(uint32_t channel,$/{p=1} p{print} p&&/^}/{exit}' "$2")
+	printf '%s\n' "$z" | grep -qF 'memcpy(regtrace_t23_awb_hlil_zone_weight_mesh, src, sizeof(_awb_wght));' ||
+		{ echo "$N: SetAwbZoneWeight does not reach the live AWB zone weight mesh (#2098)"; r=1; }
 	return $r
 }
 src "$A" "$C" || { echo "$N: FAILED"; exit 1; }
-echo "$N: ok (distance sum weighted mesh * pixel * zone weight)"
+echo "$N: ok (first mean, distance sum and refined mean weighted mesh * pixel * zone weight; SetAwbZoneWeight reaches the live mesh)"
 [ $mut = 1 ] || exit 0
 k=0; n=0
 while IFS='|' read -r lbl f m; do
@@ -38,8 +43,12 @@ while IFS='|' read -r lbl f m; do
 	cmp -s "$W/a" "$A" && cmp -s "$W/c" "$C" && { echo "$N: mutation $lbl does not apply"; exit 1; }
 	if src "$W/a" "$W/c" > /dev/null; then echo "$N: mutation $lbl survived"; else k=$((k + 1)); fi
 done <<'MUT'
+mean_no_zw|a|/^    for (i = 0; i < total; ++i) {$/,/sum_weight += weight;/s/            regtrace_t23_awb_hlil_zone_weight_mesh\[i\] << q);/            1U << q);/
 dist_no_pix_2099|a|/distance, regtrace_t23_awb_hlil_mesh_weight\[i\]),$/{n;s/regtrace_t23_awb_hlil_pixel_weight\[i\]),/1U << q),/}
 dist_no_zw|a|/distance_sum += regtrace_t23_awb_hlil_mul_q($/,/<< q);/s/regtrace_t23_awb_hlil_zone_weight_mesh\[i\] << q);/1U << q);/
+refined_no_zw|a|/^                        distance_weight,$/,/<< q);/s/regtrace_t23_awb_hlil_zone_weight_mesh\[i\] << q);/1U << q);/
+refined_no_pix|a|/^                        distance_weight,$/{n;s/regtrace_t23_awb_hlil_pixel_weight\[i\]),/1U << q),/}
+no_route_2098|c|/memcpy(regtrace_t23_awb_hlil_zone_weight_mesh, src, sizeof(_awb_wght));/d
 MUT
 [ $k = $n ] && [ $n -gt 0 ] || { echo "$N --mutate: FAILED ($k of $n mutations killed)"; exit 1; }
 echo "$N --mutate: $k/$n source mutations killed"

@@ -62861,6 +62861,9 @@ static __attribute__((noipa)) int32_t isp_tlib_api_s_awb_zone_weight(uint32_t ch
     if (tparams_night)
         memcpy((void *)(tparams_night + bank_off), src, sizeof(_awb_wght));
     tisp_api_awb_zone_weight_set(channel & 0xffU, src);
+    /* #2098: the live (HLIL) AWB reads its own copy of _awb_wght */
+    BUILD_BUG_ON(sizeof(regtrace_t23_awb_hlil_zone_weight_mesh) != sizeof(_awb_wght));
+    memcpy(regtrace_t23_awb_hlil_zone_weight_mesh, src, sizeof(_awb_wght));
     return 0;
 }
 
