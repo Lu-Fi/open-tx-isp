@@ -4655,8 +4655,8 @@ static uint32_t tiziano_gib_deir_matrix_l[15] = {0}; /* 0x3c bytes */
 
 /* GIB state variables */
 static uint32_t tisp_gib_blc_ag = 0;      /* Last BLC analog gain */
-static uint32_t gib_ir_mode[2] = {0, 0};  /* BSS zero; runtime set by DEIR IR update */
-static uint32_t gib_ir_value[2] = {0, 0};      /* BSS zero; runtime set by DEIR IR update */
+static uint32_t gib_ir_mode[2] = {1, 0};  /* stock .data: DEIR IR update on, threshold 0 (openimp #2030) */
+static uint32_t gib_ir_value[2] = {0x2d, 0x2d}; /* stock .data (openimp #2030) */
 static uint32_t trig_set_deir = 0;        /* DEIR trigger flag */
 
 /* GIB tuning global variables — OEM static defaults from tx-isp-t31.ko binary.
@@ -20232,8 +20232,10 @@ static int tiziano_gib_deir_ir_interpolation(uint32_t ir_val)
             return deir_flag;
         }
     } else {
-        if (deir_flag_last != 0)
-            deir_flag_last = deir_flag;
+        /* stock: zone 0 after zone 0 writes nothing (openimp #2030, B6-05) */
+        if (deir_flag_last == 0)
+            return 0;
+        deir_flag_last = deir_flag;
     }
 
     if (deir_flag >= 5)
