@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""oracle_t40_fix1224.py VENDOR_T40_KO OUR_T40_NOINL_O [--n 400] [--seed 1224] [--only KEY[,KEY]] [--mutants K] [--list]
+
+Proofs for the T40 fixes of openimp #1914 - #1917 and the re-validation rows of #1905, on the hand-oracle harness of
+oracle_t40_ho1224.py (same options, same comparison: stop reason, return value, ordered callee log with rendered log
+lines, all objects; module pointers by symbol name; --mutants K single-instruction mutants of OUR function must die).
+  free   __vb2_queue_free (#1914)          css   csi_video_s_stream (#1915, line 464 of #1917)
+  tun    isp_core_tuning_init (#1917)      probe tx_isp_csi_probe (#1849, #1917)
+  mask   Tzn_Msca_Shd_mask (#1852, #1916)  line  Tzn_Msca_Shd_line_chx (#1916)
+  gsminit / gsmmain / gsmsec  tisp_gsm_main_init, tisp_gsm_{main,sec}_long_process_api (#1905)
+  lum    tisp_wdr_get_lum_s (#1905)
+One documented difference is part of the expectation (docs/BEYOND_VENDOR.md, #1916 like #1782): when the shadow DMA
+is busy stock prints the error and returns with the state spinlock (state + 0x740) still held; ours releases it.  The
+stock log of such a case gets that one unlock (same lock, the flags the lock call returned) appended before the
+comparison; nothing else is relaxed.
+#1905 notes: the automatic oracle compares the callback tisp_gsm_main_init registers as a number (here: by symbol)
+and logs the o32 padding register a1 of fix_point_mult2 / fix_point_div (int, s64, s64: a1 is not an argument; here
+the real arguments a0, a2:a3 and the stack pair are logged and both helpers answer with a planned 64-bit value).
+tisp_wdr_get_lum_s gets valid buffers (with random numbers as pointers both sides fault, at different first reads).
+Nothing of the vendor module is stored here.
+"""
+import os, random, struct, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import oracle_t40_ho1224 as H
+from ko_emu import STACK_TOP
+from unicorn.mips_const import UC_MIPS_REG_SP
+
+u32 = H.u32; M = H.M
+BUSY = "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n"
+
+_run = H.Side.run
+def run(self, f, c):
+    stop, v0, log, mem = _run(self, f, c)
+    if f.get("bv_busy_unlock") and not self.ours and stop is None and len(log) == 3 and log[0][0] == "_raw_spin_lock_irqsave" \
+            and log[2][0] == "isp_printf" and log[2][-1] == BUSY:
+        flags = random.Random("%d/%s/%d" % (c["seed"], "_raw_spin_lock_irqsave", 0)).choice(H.RV["_raw_spin_lock_irqsave"])
+        log = log + (("_raw_spin_unlock_irqrestore", log[0][1], flags),)
+    return (stop, v0, log, mem)
+H.Side.run = run
+
+
+def h_fix(name):
+    def h(self, _):
+        a0, _pad, a2, a3 = self.a(4); s0, s1 = struct.unpack("<2I", self.e.read(self.g(UC_MIPS_REG_SP) + 16, 8))
+        k = sum(1 for x in self.log if x[0] == name); self.log.append((name, a0, a2, a3, s0, s1))
+        r = random.Random("%d/%s/%d" % (self.c["seed"], name, k))
+        return (r.choice([0, 1, 0xffff, r.randrange(1 << 16), r.randrange(1 << 32)]), r.choice([0, 0, r.randrange(1 << 32)]))
+    return h
+H.Side.h_fix_point_mult2 = h_fix("fix_point_mult2"); H.Side.h_fix_point_div = h_fix("fix_point_div")
+H.NARGS.update({"system_irq_func_set": 2, "tisp_event_set_cb": 3, "private_spin_lock_init": 1})
+
+
+def g_line(r):
+    return {"st": r.randbytes(0x1000), "vin": r.choice([0, 0, 1, r.randrange(16)]), "chn": r.choice([0, 0, 1, 2]), "zero": r.random() < 0.15}
+def b_line(s, c): return (c["vin"], s.new(bytes(0x1000) if c["zero"] else c["st"]), c["chn"])
+
+
+def g_gsm(r):
+    kind = r.choice(["rand", "rand", "small", "zero", "one"])
+    if kind == "zero": hist = bytes(0x400)
+    elif kind == "one": hist = bytearray(0x400); struct.pack_into("<I", hist, 4 * r.randrange(256), r.randrange(1, 1 << 23)); hist = bytes(hist)
+    elif kind == "small": hist = struct.pack("<256I", *[r.randrange(0x400000) * 2 for _ in range(256)])
+    else: hist = r.randbytes(0x400)
+    e = [r.randrange(256) for _ in range(4)]
+    if r.random() < 0.6: e.sort()
+    return {"hist": hist, "edges": bytes(e) + r.randbytes(4), "last": r.randbytes(0x41c), "work": r.randbytes(0x41c)}
+def b_gsm(which):
+    def b(s, c):
+        e = s.e; e.write(e.symaddr["tisp_gsm_%s_hist" % which], c["work"])
+        e.write(e.symaddr["tisp_gsm_%s_hist_last" % which], c["last"][:0x414] + c["edges"])
+        return (s.new(u32(s.new(c["hist"]))),)
+    return b
+
+
+def g_lum(r):
+    top = r.choice([1, 0x40, 0x400, 0x4000, 1 << 32])
+    return {"h": struct.pack("<160I", *[r.randrange(top) for _ in range(160)]), "thr": struct.pack("<3H", *[r.choice([0, 1, r.randrange(0x800), r.randrange(65536)]) for _ in range(3)]),
+            "lum": r.randbytes(8), "w": r.randbytes(4), "lut": r.randbytes(320)}
+def b_lum(s, c):
+    h = s.new(c["h"]); thr = s.new(c["thr"] + bytes(2)); lum = s.new(c["lum"]); w = s.new(c["w"]); lut = s.new(c["lut"])
+    s.e.write(STACK_TOP - 0x1000 + 16, u32(lut)); return (h, thr, lum, w)
+
+
+for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)
+H.FNS["mask"]["bv_busy_unlock"] = 1
+H.FNS.update({
+    "line": dict(names=("Tzn_Msca_Shd_line_chx",), gen=g_line, build=b_line, traps=("system_reg_read", "system_reg_write"), bv_busy_unlock=1),
+    "gsminit": dict(names=("tisp_gsm_main_init",), gen=lambda r: {}, build=lambda s, c: (), globals=(("pstMainGsmOri", 4),),
+                    traps=("system_irq_func_set", "tisp_event_set_cb", "private_spin_lock_init", "system_reg_write"), div=8),
+    "gsmmain": dict(names=("tisp_gsm_main_long_process_api",), gen=g_gsm, build=b_gsm("main"), traps=("fix_point_mult2", "fix_point_div"),
+                    globals=(("tisp_gsm_main_hist", 0x41c), ("tisp_gsm_main_hist_last", 0x41c))),
+    "gsmsec": dict(names=("tisp_gsm_sec_long_process_api",), gen=g_gsm, build=b_gsm("sec"), traps=("fix_point_mult2", "fix_point_div"),
+                   globals=(("tisp_gsm_sec_hist", 0x41c), ("tisp_gsm_sec_hist_last", 0x41c))),
+    "lum": dict(names=("tisp_wdr_get_lum_s",), gen=g_lum, build=b_lum),
+})
+MINE = "free,tun,css,mask,probe,line,gsminit,gsmmain,gsmsec,lum"
+
+if __name__ == "__main__":
+    if "--only" not in sys.argv and "--list" not in sys.argv: sys.argv += ["--only", MINE]
+    sys.modules["__main__"].__doc__ = __doc__
+    H.main()
