@@ -5073,3 +5073,8 @@ t21_split_helpers2_539_check:
 CHECK_TARGETS += t21_probes_539_check
 t21_probes_539_check:
 	sh ./check_t21_probes_539.sh --mutate
+
+.PHONY: check_t21_rev1224
+CHECK_TARGETS += check_t21_rev1224
+check_t21_rev1224:
+	sh ./check_t21_rev1224.sh --mutate
