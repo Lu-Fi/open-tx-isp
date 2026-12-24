@@ -59,6 +59,10 @@ Run the T32 oracles on `claude/t32-ds-batch`.
 `t32_mutstale_check` (in `make check`, openimp #1804) needs no reference C: it fails when a sed mutation line of a
 `t32_oracle/*.conf` or `t33_binoracle/*.conf` no longer changes its header in `driver/t32`, so a rename or rewrite of the driver
 text must move the mutation lines with it (in reference mode `run.sh` would report them as "mutation did not apply").
+`t32_mutbuild_1910_check` (in `make check`, openimp #1910) and `t32_mutbuild_check` (every conf, about 10 000 compiles, a target
+of its own) close the other half, also without the reference C: a mutation that applies but no longer compiles (its replacement
+names a variable the driver renamed) is a `NOBUILD` line; `-fsyntax-only`, so a warning that needs the optimiser is still left
+to `run.sh` ("mutation does not build").
 Reference fixes for the production module: `fix_csc_api_get.sh` (bcsh, bcshf: tx-isp-t32.ko 71bfc866 `tisp_csc_api_get`
 always copies the CSC API image, openimp #1805).
 
