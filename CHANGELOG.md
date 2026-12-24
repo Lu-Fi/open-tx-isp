@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 WDR tool-control words are loaded from the right bank offset (openimp #2004)
+- `param_wdr_tool_control_array` was read from bank offset 0x034f0 (typo) instead of 0x134f0 (stock
+  `tiziano_wdr_params_refresh`: `memcpy(local, tparams + 0x246b0, 56)`, bank = tparams + 0x111c0). After every bank
+  load the WDR mode word [0] and the gamma select word [7] held data of an unrelated table.
+- Proof: `t31_wdr_params_2004_check` compares all 51 rows of `tx_isp_t31_wdr_params.inc` (name, offset, size) with
+  the copies read from the stock ko (`tests/t31_ko_memcpy_list.py`, pinned in `tests/t31_wdr_params_vendor.txt`);
+  5 mutants die. Not device-tested (WDR sensors; linear mode reads only word 7 in `tiziano_wdr_gamma_refresh`).
+
 ## 2026-12-24: T31 sends the short exposure, short gain, sensor digital gain and LOGIC events (openimp #2002)
 - Stock tx-isp-t31.ko latches seven sensor values (ispcore +0x180: AGAIN, AGAIN_SHORT, DGAIN, INT_TIME,
   INT_TIME_SHORT, VFLIP, EXPO) and sends them from the frame-start work (0x66608) or the IRQ thread (0x66b30), which
