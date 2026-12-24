@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 split flip without double V flip on SDK template sensors (openimp #2102)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_sensor_flip_set`: the SDK `sensor_set_vflip` of sc3336 / sc2331 /
+  gc2083 / sc231hai / sc200ai (`int ret = -1; ret += sensor_read(); ret += sensor_write();`) returns -1 after a
+  successful flip. With `shvflip=1` the driver took that as a refusal and flipped V in the MSCA too (picture not
+  flipped), the stream-on resync fell back the same way and the SENSOR_H/VFLIP controls returned -1. -1 now counts
+  as done; I2C errors (-1 + a negative errno) still fall back to the MSCA. Stock ignores the result. The SDK return
+  value itself (and the ignored mirror bit) is outside the open stack (#2111). New BEYOND_VENDOR row.
+- Guard `t23_sensor_flip_2102_check`: host model of flip_set / flip_route / resync (template -1, 0, -EIO, -1-EIO,
+  resync failure, control result), 3 source mutants die. Host proof only; device proof on a split-flip board owed.
+
 ## 2026-12-24: T23 VIC start programs the sensor crop words like stock (openimp #2092)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_vic_start_repaired` against stock `tx_isp_vic_start`
   (tx-isp-t23.ko 8237acb1, .text 0x290): reg 0x110 low half came from `attr+0x44` (the hcrop flag, le32) instead of
