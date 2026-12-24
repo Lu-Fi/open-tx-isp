@@ -771,7 +771,8 @@ fail_stream:
 	tx_isp_video_queue_stream_off(&video->capture_queue);
 	spin_unlock_irqrestore(&video->queue_lock, flags);
 fail:
-	tx_isp_t41_v4l2_return_buffers(video, VB2_BUF_STATE_ERROR);
+	/* vb2: a failed start_streaming gives the buffers back QUEUED (openimp #2151 A2-14). */
+	tx_isp_t41_v4l2_return_buffers(video, VB2_BUF_STATE_QUEUED);
 	return ret;
 }
 

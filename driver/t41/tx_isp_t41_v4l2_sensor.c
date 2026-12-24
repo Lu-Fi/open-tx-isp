@@ -586,7 +586,8 @@ static int t41_v4l2_sensor_set_expo(struct t41_v4l2_sensor *s, int value)
 			return ret;
 	}
 
-	if (again) {
+	/* Gain code 0 is unity gain (t41_v4l2_alloc_again index 0), not "no change" (openimp #2151 A3-13). */
+	{
 		u32 max = s->gain->maximum;
 
 		if ((u32)again > max)

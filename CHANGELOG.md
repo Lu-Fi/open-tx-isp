@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 optional V4L2 bridge: unity gain applied, QUEUED on a failed start (openimp #2151, A3-13 / A2-14)
+
+- `t41_v4l2_sensor_set_expo` treated AE gain code 0 (unity gain, `t41_v4l2_alloc_again` index 0) as "no change":
+  the bridge could raise the analogue gain but never return to index 0. Gain is set for every code now
+  (integration 0 is still skipped). A failed `tx_isp_t41_v4l2_start_streaming` returns the buffers
+  `VB2_BUF_STATE_QUEUED` as videobuf2 requires (was ERROR: WARN in vb2_start_streaming).
+- Optional `CONFIG_TX_ISP_T41_V4L2` only (not in the camera images). A3-14 (one option mixes a 4.4 adapter and a
+  7.x-only bridge) and A3-15 (bridge lookup without a refcount) open.
+  Proof: `t41_v4l2_2151_check` (source guard, 2 source mutants). Not compiled (A3-14).
+
 ## 2026-12-24: T41 tuning-bin loader: bank minimum on the first load, tisp_init busy test first (openimp #2158, B2-05 / B2-11)
 
 - B2-05: `tiziano_load_parameters` checked `declared <= file - header` and `night_off <= declared` but not the bank
