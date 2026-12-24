@@ -12,8 +12,11 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 imports=${4:-"$here/../driver/isp_imports.txt"}
 
 [ -f "$mod" ] || { echo "check_isp_exports: $mod missing" >&2; exit 1; }
-have=$("$readelf" -W -p __ksymtab_strings "$mod" 2>/dev/null |
-	sed -n 's/^ *\[ *[0-9a-f]*\] *\([^ ]*\) *$/\1/p' | sort -u)
+# 3.10 / 4.4: names in __ksymtab_strings; 6.5+ (openimp #2032): the linked object only has the local symbols
+# __export_symbol_<name> of section .export_symbol (modpost builds the string table later)
+have=$({ "$readelf" -W -p __ksymtab_strings "$mod" 2>/dev/null |
+	sed -n 's/^ *\[ *[0-9a-f]*\] *\([^ ]*\) *$/\1/p';
+	"$readelf" -sW "$mod" 2>/dev/null | sed -n 's/^.* __export_symbol_\([A-Za-z0-9_]*\)$/\1/p'; } | sort -u)
 missing=$(awk -v soc="$soc" '$1 == soc { print $2 }' "$imports" | sort -u |
 	while read -r sym; do
 		printf '%s\n' "$have" | grep -qx "$sym" || echo "$sym"
