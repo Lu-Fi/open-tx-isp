@@ -34111,22 +34111,17 @@ int32_t csi_video_s_stream(void *sd, struct t40_csi_stream_cmd *cmd)
     int32_t start;
     int32_t irq_flags = 0;
     int32_t channel;
-    void *channel_ptr;
-    int32_t *active;
 
     if (sd == NULL || (uintptr_t)sd >= 0xfffff001) {
-        isp_printf(2, "[%s %d] The parameter is invalid!\n", "csi_video_s_stream", __LINE__);
+        isp_printf(2, "[%s %d] The parameter is invalid!\n", "csi_video_s_stream", 464);
         return 0xffffffea;
     }
 
     channel = cmd->channel;
 
-    channel_ptr = (void *)((uintptr_t)channel * T40_CSI_STREAM_CHANNEL_STRIDE +
-                           (uintptr_t)sd + REGTRACE_CSI_CHANNEL_BASE_OFFSET);
-    active = (int32_t *)((uintptr_t)channel_ptr + REGTRACE_CSI_CH_ACTIVE_OFFSET);
-    if (*active != 1) {
+    /* Stock 0x92a8/0x92ac: bus type (+0x14) of the channel's sensor attribute (#1915). */
+    if (*(int32_t *)((char *)T40_CSI_CH_ATTR(sd, channel) + REGTRACE_CSI_CH_ACTIVE_OFFSET) != 1)
         return 0;
-    }
 
     start = cmd->start;
 
@@ -38873,45 +38868,23 @@ int32_t __vb2_queue_free(void *queue_data, int32_t release_count)
 {
     struct t40_vb2_queue *queue = queue_data;
     unsigned long flags = 0;
-    void *slot;
-    uintptr_t link;
-    uint32_t count;
-    int32_t first;
+    uint32_t i;
 
-    /*
-     * The channel's pre-dequeue attribute snapshot is cleared before the
-     * buffer table.  The lifted free call lost its buffer argument, so the
-     * machine code only clears the table slots; keep that exact behaviour.
-     */
     memset(queue->pre_queue_attr, 0, sizeof(queue->pre_queue_attr));
 
-    first = (int32_t)queue->num_buffers - release_count;
-    /* Byte-step walk: the table address is formed from the queue base plus
-     * the slot index, then advanced one pointer per iteration. */
-    slot = (void *)((uintptr_t)queue + (first << 2));
-
-    while (1) {
-        count = queue->num_buffers;
-        slot = (void *)((uintptr_t)slot + sizeof(queue->bufs[0]));
-
-        if ((uint32_t)first >= count)
-            break;
-
-        first++;
-        *(void **)((uintptr_t)slot + (offsetof(struct t40_vb2_queue, bufs) -
-                                     sizeof(queue->bufs[0]))) = NULL;
+    /* Stock 0xdd1c..0xddc4: free every released buffer struct, then clear its slot (#1914). */
+    for (i = queue->num_buffers - (uint32_t)release_count; i < queue->num_buffers; i++) {
+        private_kfree(queue->bufs[i]);
+        queue->bufs[i] = NULL;
     }
 
-    link = (uintptr_t)queue + offsetof(struct t40_vb2_queue, queued_list);
-    *(void **)link = (void *)link;
-    queue->queued_list.prev = (struct list_head *)link;
-    /* The OEM subtracts a pointer-sized unit per released buffer here. */
-    queue->num_buffers = count - release_count * sizeof(queue->bufs[0]);
+    queue->queued_list.next = &queue->queued_list;
+    queue->queued_list.prev = &queue->queued_list;
+    queue->num_buffers -= (uint32_t)release_count;    /* stock 0xdd34: subu a1,a1,s4 */
 
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)&queue->done_lock, &flags);
-    link = (uintptr_t)queue + offsetof(struct t40_vb2_queue, done_list);
-    *(void **)link = (void *)link;
-    queue->done_list.prev = (struct list_head *)link;
+    queue->done_list.next = &queue->done_list;
+    queue->done_list.prev = &queue->done_list;
     private_spin_unlock_irqrestore((uintptr_t)(&queue->done_lock), (uintptr_t)(flags));
 
     return tx_isp_send_event_to_remote(queue->remote, 0x3000007, NULL);
@@ -39883,7 +39856,7 @@ frame_channel_reqbufs0x178:
     v0 = 65536;
 
 frame_channel_reqbufs0x17c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_free)(s4);
+    v0 = (uintptr_t *)(uintptr_t)__vb2_queue_free((void *)(uintptr_t)s4, (int32_t)(uintptr_t)a1);  /* #1914: stock a1 = count (+536), 0xe8a8 */
 
     v0 = (*__p_98);
 
@@ -61793,16 +61766,11 @@ int32_t tisp_hldc_get_attr(int32_t vinum, int32_t buf)
  * the call and kept only the zero-return stub; the recovered unit must stay
  * bit-exact with the lifted baseline, so preserve the observed result.
  */
-/* OEM Tzn_Msca_Shd_Sta (tx-isp-t40.ko 0x6bf4c): samples the Msca shadow status word
- * and always reports success.  The sampled value and its bit mask never reach the
- * result: the OEM zeroes v0 after the read. */
+/* OEM Tzn_Msca_Shd_Sta (tx-isp-t40.ko 0x6bfdc): busy bit (bit 8) of the Msca shadow status word (#1916). */
 #define MSCA_SHADOW_STATUS_REG 0x50420U
 int32_t Tzn_Msca_Shd_Sta(void)
 {
-    (void)system_reg_read(MSCA_SHADOW_STATUS_REG);
-
-    /* The lift's `& 256` had no consumer and is not in the OEM object. */
-    return 0;
+    return system_reg_read(MSCA_SHADOW_STATUS_REG) & 0x100;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bf78 origin=fragment_seed original=Tzn_Msca_cfg_load */
