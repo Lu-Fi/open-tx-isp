@@ -2452,6 +2452,13 @@ static inline int apical_isp_fps_s_control(struct tx_isp_core_device *core, stru
 	unsigned int fps = 0;
 	if (copy_from_user(&fps, (const void __user *)control->value, sizeof(unsigned int)))
 		return -EFAULT;
+	/*
+	 * #1952: fps = (numerator << 16) | denominator.  Every T10/T20 sensor
+	 * driver starts with (fps >> 16) / (fps & 0xffff): a zero low word
+	 * (e.g. 0x10000) was a divide trap in the kernel.
+	 */
+	if (!(fps >> 16) || !(fps & 0xffff))
+		return -EINVAL;
 	if(fps != core->vin.fps){
 		ioctl.dir = TX_ISP_PRIVATE_IOCTL_SET;
 		ioctl.cmd = TX_ISP_PRIVATE_IOCTL_SENSOR_FPS;
