@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 sensor_get_normal_fps divides like stock (openimp #2145)
+
+- The `get_normal_fps` sensor hook returned `((fps_num + core) << 8) & 0xff00`: it added the core pointer to the
+  numerator, never divided by the denominator and dropped the fraction. Stock tx-isp-t41.ko 0x12a30 returns the Q8
+  of num / den from the packed word at core + 0x178 + ch * 0x60 (divu 0x12a54 / 0x12a68, andi 0xffff); ours does
+  the same now (25/2 -> 0xc80, 30000/1001 -> 0x1df8). den 0 gives 0 like the XBurst2 divu (#1501).
+  Proof: `t41_normal_fps_2145_check` (source guard, 3 source mutants; `oracle_t41_normal_fps_2145.py` 3000 cases
+  vs stock, 0 mismatches, 19/19 instructions; old code 2839 mismatches; 5 rebuilt source mutants die). Host only.
+
 ## 2026-12-24: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
 
 - `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second

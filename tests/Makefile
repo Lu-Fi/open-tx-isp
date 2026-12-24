@@ -4254,3 +4254,10 @@ ORACLES += t41_reqbufs_2143_check
 .PHONY: t41_reqbufs_2143_check
 t41_reqbufs_2143_check:
 	sh ./check_t41_reqbufs_2143.sh --mutate
+
+# openimp #2145: T41 sensor_get_normal_fps = stock Q8 num / den (0x12a30, two divu)
+CHECK_TARGETS += t41_normal_fps_2145_check
+ORACLES += t41_normal_fps_2145_check
+.PHONY: t41_normal_fps_2145_check
+t41_normal_fps_2145_check:
+	sh ./check_t41_normal_fps_2145.sh --mutate
