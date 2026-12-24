@@ -4491,3 +4491,9 @@ check_t21_rev1224c:
 CHECK_TARGETS += ho1224_t21_check
 ho1224_t21_check:
 	sh ./check_ho1224_t21.sh --mutate
+
+# openimp #1927: T21 second open of a busy frame channel is -EBUSY, the owner's close frees it (beyond vendor)
+.PHONY: t21_fcopen_1927_check
+CHECK_TARGETS += t21_fcopen_1927_check
+t21_fcopen_1927_check:
+	sh ./t21_fcopen_1927_host.sh --mutate
