@@ -2612,7 +2612,11 @@ MODULE_PARM_DESC(t31_runtime_trace, "enable T31 runtime informational logging");
 #line 2626
 EXPORT_SYMBOL(tisp_enforce_block_whitelist);
 
-static u32 tisp_compute_top_bypass_from_params(int wdr_enable)
+/* wdr_and: the WDR keep mask of the caller.  The stock tisp_init (0x16434) and tisp_s_wdr_en (0x64908) use
+ * 0xa1ffdf76 (blocks 7 and 13 forced on), the day/night and custom-mode paths (0x62460, 0x627c4) 0xa1fffff6. */
+#define TISP_TOP_WDR_AND_INIT	0xa1ffdf76
+#define TISP_TOP_WDR_AND_DN	0xa1fffff6
+static u32 tisp_compute_top_bypass_from_params(int wdr_enable, u32 wdr_and)
 {
 	u8 *param_block = (u8 *)(tparams_active ? tparams_active : tparams_day);
 	u32 *top_bypass_flags = param_block ?
@@ -2666,7 +2670,7 @@ static u32 tisp_compute_top_bypass_from_params(int wdr_enable)
 	 * OEM OR mask only sets bits {0,3,26,28,29}.
 	 * GIB(bit5) and LSC LUT gate(bit6) controlled by tuning binary. */
 	if (wdr_enable)
-		bypass_val = (bypass_val & 0xa1fffff6) | 0x00880002;
+		bypass_val = (bypass_val & wdr_and) | 0x00880002;
 	else
 		bypass_val = (bypass_val & 0xb577fffd) | 0x34000009;
 
@@ -4517,6 +4521,11 @@ static uint32_t param_thrPara_software_in_array[0x50/4] = {0};
 static uint32_t param_xy_pix_low_software_in_array[0x58/4] = {0};
 /* RDNS (Raw Denoise) parameter arrays - Binary Ninja reference */
 static uint8_t rdns_out_opt_array[0x4] = {0};
+/* the 32-bit parameter word (vendor tisp_rdns_slope_cfg 0x58c48: lw, sll 16) */
+static inline u32 rdns_out_opt_word(void)
+{
+	return rdns_out_opt_array[0] | (rdns_out_opt_array[1] << 8);
+}
 static uint8_t rdns_awb_gain_par_cfg_array[0x10] = {0};
 static uint8_t rdns_oe_num_array[0x24] = {0};
 static uint8_t rdns_opt_cfg_array[0x14] = {0};
@@ -4539,6 +4548,7 @@ static uint8_t rdns_text_base_thres_wdr_array[0x24] = {0};
 static uint8_t rdns_sl_par_cfg[0x8] = {0};
 static uint32_t rdns_gain_old = 0xffffffff;
 static uint8_t *rdns_text_base_thres_array_now;
+static int rdns_wdr_en;	/* vendor .bss word of tisp_rdns_wdr_en (0x591bc) */
 
 /* Forward declarations for RDNS functions used before definition */
 static void tisp_rdns_all_reg_refresh(uint32_t gain);
@@ -6939,7 +6949,7 @@ int tisp_init(void *sensor_info_arg, char *param_name)
      * Previous code hardcoded 0x34000009 which left unconfigured blocks
      * active, corrupting the Bayer-to-NV12 pipeline and producing raw
      * channel-separated artifacts in the output image. */
-    bypass_val = tisp_compute_top_bypass_from_params(wdr_enable);
+    bypass_val = tisp_compute_top_bypass_from_params(wdr_enable, TISP_TOP_WDR_AND_INIT);
 
     system_reg_write(0xc, bypass_val);
     pr_info("tisp_init: Set ISP top bypass to 0x%x (OEM-computed from tuning params, wdr=%d)\n",
@@ -7401,7 +7411,7 @@ static int tisp_day_or_night_s_ctrl_locked(uint32_t mode)
 	 * tiziano_ae_dn_params_refresh is now fully implemented (resets all AE
 	 * state flags, reprograms both HW channels, reapplies compensation). */
 	{
-		u32 new_bypass = tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1);
+		u32 new_bypass = tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1, TISP_TOP_WDR_AND_DN);
 		new_bypass = tisp_apply_debug_top_bypass_overrides(new_bypass, "dn_switch");
 		pr_info("%s: bypass 0x%08x -> 0x%08x\n",
 			__func__, system_reg_read(0xc), new_bypass);
@@ -15479,7 +15489,7 @@ static int tisp_cust_mode_s_ctrl_locked(uint32_t mode)
 
     /* OEM: recompute and write bypass register */
     {
-        u32 new_bypass = tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1);
+        u32 new_bypass = tisp_compute_top_bypass_from_params(tisp_si_wdr_cache(&sensor_info) == 1, TISP_TOP_WDR_AND_DN);
         new_bypass = tisp_apply_debug_top_bypass_overrides(new_bypass, "cust_mode");
         system_reg_write(0xc, new_bypass);
     }
@@ -27248,7 +27258,7 @@ static void tisp_rdns_all_reg_refresh(uint32_t gain)
                      ((opt[4] & 0x3) << 8) | (rdns_oe_num_intp << 16));
 
     /* Slope + out opt: 0x300c-0x3010 */
-    system_reg_write(0x300c, ((rdns_out_opt_array[0] & 0xffff) << 16) |
+    system_reg_write(0x300c, (rdns_out_opt_word() << 16) |
                      (rdns_gray_stren_intp & 0xffff));
     system_reg_write(0x3010, (slope[1] << 16) | (slope[0] & 0xffff));
 
@@ -27300,7 +27310,7 @@ static void tisp_rdns_intp_reg_refresh(uint32_t gain)
                      ((opt[4] & 0x3) << 8) | (rdns_oe_num_intp << 16));
 
     /* slope_cfg: 0x300c, 0x3010 */
-    system_reg_write(0x300c, ((rdns_out_opt_array[0] & 0xffff) << 16) |
+    system_reg_write(0x300c, (rdns_out_opt_word() << 16) |
                      (rdns_gray_stren_intp & 0xffff));
     system_reg_write(0x3010, (slope[1] << 16) | (slope[0] & 0xffff));
 
@@ -27320,7 +27330,9 @@ static void tisp_rdns_intp_reg_refresh(uint32_t gain)
 int tiziano_rdns_init(void)
 {
     pr_info("tiziano_rdns_init: Initializing RDNS processing\n");
-    rdns_text_base_thres_array_now = rdns_text_base_thres_array;
+    /* vendor 0x595fc: the list of the current mode */
+    rdns_text_base_thres_array_now = rdns_wdr_en ?
+        rdns_text_base_thres_wdr_array : rdns_text_base_thres_array;
     rdns_gain_old = 0xffffffff;
     tiziano_rdns_params_refresh();
 
@@ -27479,7 +27491,7 @@ int tisp_s_wdr_en(int enable)
     reg_0c = system_reg_read(0xc);
     if (enable == 1) {
         tisp_si_set_word(&sensor_info, TISP_SI_WORD_WDR_CACHE, 1);
-        reg_0c = (reg_0c & 0xa1ffdf76) | 0x880002;
+        reg_0c = (reg_0c & TISP_TOP_WDR_AND_INIT) | 0x880002;
     } else {
         const u32 *flags = tparams_active ? (const u32 *)tparams_active :
                                             (const u32 *)tparams_day;
@@ -27518,10 +27530,22 @@ int tisp_s_wdr_en(int enable)
 }
 
 /* WDR enable functions for each component */
+/* tisp_dpc_wdr_en (vendor 0x40f20): keep the mode and bind the four threshold lists of that mode. */
 int tisp_dpc_wdr_en(int enable)
 {
-    pr_info("tisp_dpc_wdr_en: %s DPC WDR mode\n", enable ? "Enable" : "Disable");
-    return 0;
+	dpc_wdr_en = enable;
+	if (enable) {
+		dpc_d_m1_dthres_array_now = dpc_d_m1_dthres_wdr_array;
+		dpc_d_m1_fthres_array_now = dpc_d_m1_fthres_wdr_array;
+		dpc_d_m3_dthres_array_now = dpc_d_m3_dthres_wdr_array;
+		dpc_d_m3_fthres_array_now = dpc_d_m3_fthres_wdr_array;
+	} else {
+		dpc_d_m1_dthres_array_now = dpc_d_m1_dthres_array;
+		dpc_d_m1_fthres_array_now = dpc_d_m1_fthres_array;
+		dpc_d_m3_dthres_array_now = dpc_d_m3_dthres_array;
+		dpc_d_m3_fthres_array_now = dpc_d_m3_fthres_array;
+	}
+	return 0;
 }
 
 int tisp_lsc_wdr_en(int enable)
@@ -27606,6 +27630,7 @@ int tisp_bcsh_wdr_en(int enable)
 /* OEM EXACT: tisp_rdns_wdr_en sets WDR state and selects text_base_thres array */
 int tisp_rdns_wdr_en(int enable)
 {
+    rdns_wdr_en = enable;
     rdns_text_base_thres_array_now = enable ?
         rdns_text_base_thres_wdr_array : rdns_text_base_thres_array;
     return 0;
@@ -27696,7 +27721,7 @@ int tisp_dmsc_wdr_en(int enable)
 /*
  * tisp_ae_wdr_en (vendor 0x54114): switch the AE between linear and WDR.
  * Sets the AE WDR flag and asks the AE for a full restart (the vendor's
- * IspAeFlag words; [0] has no counterpart in this driver), rebuilds the
+ * IspAeFlag words), rebuilds the
  * anti-flicker table, reloads the limits and the table pointers for the
  * new mode and has both statistics channels reload their windows.
  */
@@ -27707,7 +27732,8 @@ int tisp_ae_wdr_en(int enable)
 
 	pr_info("tisp_ae_wdr_en: %s AE WDR mode\n", enable ? "Enable" : "Disable");
 
-	data_a0de4 = 1;		/* IspAeFlag[1] */
+	IspAeFlag = 1;		/* IspAeFlag[0] */
+	data_a0de4 = 1;		/* [1] */
 	data_a0df0 = 1;		/* [4] */
 	data_a0df4 = 1;		/* [5] */
 	data_a0df8 = 1;		/* [6] */
