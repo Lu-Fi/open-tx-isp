@@ -197,7 +197,7 @@ if [ $mut = 1 ]; then
 		's/if (cmd == REGTRACE_TISP_VIDIOC_GET_FRAME_FORMAT || cmd == REGTRACE_TISP_VIDIOC_QUERYBUF)/if (cmd == REGTRACE_TISP_VIDIOC_GET_FRAME_FORMAT || cmd == REGTRACE_TISP_VIDIOC_QUERYBUF || cmd == REGTRACE_TISP_VIDIOC_SET_FRAME_FORMAT)/' \
 		's/if (cmd == REGTRACE_TISP_VIDIOC_GET_FRAME_FORMAT || cmd == REGTRACE_TISP_VIDIOC_QUERYBUF)/if (cmd == REGTRACE_TISP_VIDIOC_GET_FRAME_FORMAT)/' \
 		's/if (cmd == REGTRACE_TISP_VIDIOC_GET_FRAME_FORMAT || cmd == REGTRACE_TISP_VIDIOC_QUERYBUF)/if ((cmd \& 0xff) != 0x99)/' \
-		's/^    if (channel < 0 || channel >= 4)$/    if (channel < 0 || channel >= 8)/' \
+		's/^    if (channel < 0 || channel >= 4)$/    if (channel < 0 || channel >= 1)/' \
 		's/^    if (!stream_owner \&\& !buf_owner)$/    if (0)/' \
 		's/stream_owner = regtrace_framechan_stream_owner\[channel\] == file;/stream_owner = regtrace_framechan_stream_owner[channel] != NULL;/' \
 		's/buf_owner = regtrace_framechan_buf_owner\[channel\] == file;/buf_owner = regtrace_framechan_buf_owner[channel] != NULL;/'; do
