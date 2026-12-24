@@ -316,7 +316,6 @@ static const char LC21[] = "BIGR";
 static const char LC22[] = "GRBI";
 static const char LC23[] = "GBRI";
 static const char LC24[] = "IRBG";
-static const char LC25[] = "IBRG";
 static const char LC26[] = "RGGI";
 static const char LC27[] = "BGGI";
 static const char LC28[] = "GRIG";
@@ -33541,7 +33540,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
 
     csi_dev = private_kmalloc(sizeof(*csi_dev), GFP_KERNEL);
     if (csi_dev == NULL) {
-        isp_printf(2, "[%s %d] Failed to allocate csi device\n", "tx_isp_csi_probe", __LINE__);
+        isp_printf(2, "[%s %d] Failed to allocate csi device\n", "tx_isp_csi_probe", 761);   /* stock line (#1917) */
         return 0xfffffff4;
     }
 
@@ -33561,7 +33560,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             csi_dev->proc_fops = &isp_csi_fops;
             csi_dev->phy_res = mem_region;
             private_spin_lock_init((int32_t *)&csi_dev->stream_lock);
-            private_raw_mutex_init((struct mutex *)((char *)csi_dev + 576), "csi_mutex", &t40_mutex_key);
+            private_raw_mutex_init((struct mutex *)((char *)csi_dev + 576), "&csd->mlock", &t40_mutex_key);   /* stock name ($LC4) */
             private_platform_set_drvdata(pdev, csi_dev);
             csi_dev->state[0] = 1;
             csi_dev->state[1] = 1;
@@ -33572,7 +33571,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             dump_csd = csi_dev;
             result = 0;
         } else {
-            isp_printf(2, "[%s %d] %s[%d] Not enough memory for resources\n", "tx_isp_csi_probe", __LINE__, "?", 0);
+            isp_printf(2, "[%s %d] %s[%d] Not enough memory for resources\n", "tx_isp_csi_probe", 779, "tx_isp_csi_probe", 779);   /* stock 0x830c..0x8328 */
             tx_isp_subdev_deinit(csi_dev);
             result = 0xfffffff0;
             private_kfree(csi_dev);
@@ -33580,7 +33579,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     } else {
         res_byte3 = *(uint8_t *)((char *)res_ptr + 3);
         res_byte2 = *(uint8_t *)((char *)res_ptr + 2);
-        isp_printf(2, "[%s %d] Failed to init isp module(%d.%d)\n", "tx_isp_csi_probe", __LINE__, res_byte2, res_byte3);
+        isp_printf(2, "[%s %d] Failed to init isp module(%d.%d)\n", "tx_isp_csi_probe", 771, res_byte2, res_byte3);   /* stock line */
         result = 0xfffffff4;
         private_kfree(csi_dev);
     }
@@ -35962,7 +35961,7 @@ int32_t* isp_core_tuning_init(uint32_t dev)
          * with byte adds; the lift's typed-pointer scaling would have run past
          * the 132-byte object. */
         private_spin_lock_init(&tuning->lock);
-        private_raw_mutex_init((struct mutex *)&tuning->mutex, LC25, &t40_mutex_key);   /* the OEM names the mutex "IBRG" (LC25) */
+        private_raw_mutex_init((struct mutex *)&tuning->mutex, "&tuning->mlock", &t40_mutex_key);   /* stock name ($LC25, 0xcecc; #1917) */
         tuning->tuning_enabled = 1;
         /* #agg51: the OEM stores &isp_core_tunning_fops in fops and
          * isp_core_tuning_event in event; the lift stored sclk_name + 3872*4
@@ -62032,7 +62031,10 @@ int32_t Tzn_Msca_Shd_mask(uint32_t channel, void *state)
     status = Tzn_Msca_Shd_Sta();
 
     if (status != 0) {
-        return isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", unused_arg);
+        int32_t busy_ret = isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", unused_arg);
+
+        private_spin_unlock_irqrestore((uintptr_t)state + 0x740, (uintptr_t)flags);   /* #1916: the OEM keeps the lock (0x6ca84) */
+        return busy_ret;
     }
 
     system_reg_write(0x50320, 0x101);
@@ -62174,7 +62176,10 @@ int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
 
     __private_spin_lock_irqsave((uintptr_t)msca_state + 0x740, &irq_flags);
     if (Tzn_Msca_Shd_Sta() != 0) {
-        return isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", printf_arg);
+        int32_t busy_ret = isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", printf_arg);
+
+        private_spin_unlock_irqrestore((uintptr_t)msca_state + 0x740, (uintptr_t)irq_flags);   /* #1916: the OEM keeps the lock (0x6d090) */
+        return busy_ret;
     }
     system_reg_write(0x50320, 0x101);
     bad = t40_line_chx_emit((const u8 *)(uintptr_t)msca_state + (uint32_t)chn * 0x268u,
