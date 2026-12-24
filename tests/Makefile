@@ -5152,3 +5152,9 @@ ORACLES += t41_bin_loader_2158_check
 .PHONY: t41_bin_loader_2158_check
 t41_bin_loader_2158_check:
 	sh ./check_t41_bin_loader_2158.sh --mutate
+
+# openimp #2151: T41 optional V4L2 bridge gain 0 / QUEUED on a failed start
+CHECK_TARGETS += t41_v4l2_2151_check
+.PHONY: t41_v4l2_2151_check
+t41_v4l2_2151_check:
+	sh ./check_t41_v4l2_2151.sh --mutate
