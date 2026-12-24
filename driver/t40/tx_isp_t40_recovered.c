@@ -26118,6 +26118,23 @@ static int regtrace_framechan_busy_for(const struct file *stream_owner, const st
     return streaming != 0;
 }
 
+/*
+ * openimp #1927: what a second opener may do on a channel whose stream or buffers another file owns: read the
+ * format and query a buffer.  Every other request (format set, REQBUFS, QBUF, DQBUF, STREAMON, STREAMOFF, banks,
+ * frame wait, anything unknown) would change state the owner uses and is refused with -EBUSY.
+ */
+static long regtrace_framechan_owner_gate(int channel, const struct file *file, unsigned int cmd)
+{
+    if (channel < 0 || channel >= 4)
+        return 0;
+    if (cmd == REGTRACE_TISP_VIDIOC_GET_FRAME_FORMAT || cmd == REGTRACE_TISP_VIDIOC_QUERYBUF)
+        return 0;
+    if (regtrace_framechan_busy_for(regtrace_framechan_stream_owner[channel],
+                                    regtrace_framechan_buf_owner[channel], file, 0))
+        return -EBUSY;
+    return 0;
+}
+
 static int regtrace_framechan_open(struct inode *inode, struct file *file)
 {
     int channel = regtrace_framechan_index(file);
@@ -26534,6 +26551,14 @@ static long regtrace_framechan_ioctl(struct file *file, unsigned int cmd, unsign
     if (verbose) {
         printk(KERN_INFO "tx_isp_t40_recovered: framechan%d ioctl cmd=0x%x arg=0x%lx delegate=%d pid=%d comm=%s\n",
                channel, cmd, arg, regtrace_delegate_framechan_ioctl, current->pid, current->comm);
+    }
+
+    ret = regtrace_framechan_owner_gate(channel, file, cmd);   /* #1927: not the owner of a channel in use */
+    if (ret) {
+        regtrace_framechan_note_ret(channel, ret);
+        printk(KERN_INFO "tx_isp_t40_recovered: framechan%d ioctl cmd=0x%x ret=%ld (owned by another opener)\n",
+               channel, cmd, ret);
+        return ret;
     }
 
     if (cmd == REGTRACE_TISP_VIDIOC_SET_FRAME_FORMAT ||
