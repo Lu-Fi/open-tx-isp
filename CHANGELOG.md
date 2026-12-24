@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tests: T23 tiziano_dmsc_init hand oracle (openimp #1820)
+- The automatic oracle found `tiziano_dmsc_init` equal to the stock T23 ko but booked it WEAK (no mutation site: the
+  body's constants carry a `U` suffix). New `t23_dmsc_init_1820_check`: source guard with 5 source mutants and a
+  binary oracle with the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` (both callees with their arguments
+  and order, the gain latch `.data+0x34930`, the result). Tests only, no driver change.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
