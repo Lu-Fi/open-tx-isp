@@ -149,6 +149,8 @@ struct tx_isp_core_device {
 	TXispPrivParamManage *param;
 	/* the node of printing isp info */
 	struct proc_dir_entry *proc;
+	/* one channel stream-off at a time (openimp #1949) */
+	struct mutex stop_lock;
 };
 
 #define sd_to_tx_isp_core_device(x) (container_of((x), struct tx_isp_core_device, sd))
