@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: tests: T32 CLM / BCSH API oracles follow the production tisp_csc_api_get (openimp #1810)
+- `t32_clm_oracle`, `t32_clmf_oracle`, `t32_clmp_oracle` and `t32_bcshx_oracle` still modelled the reference build's
+  `tisp_csc_api_get` (bin section path) and fed our code the bin mode; the production module (tx-isp-t32.ko 71bfc866,
+  0x8ad54) always copies the CSC API image. They now build the reference with `fix_csc_api_get.sh` (as the BCSH init
+  oracles since #1805) and set the API image the vendor way: `tisp_csc_init` (default image, mode 0, whatever the bin
+  mode byte says), then in six cases of seven the vendor's `tisp_csc_api_set` with a mode 0..5 image
+  (`tests/t32_oracle/t32o_cscapi.h`). All mutations die (22 / 20 / 33 / 30); a stale CLM mutation (old `sec[0x22]` text
+  that only hit the per-frame path) follows the driver text again. Tests only, no driver change.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

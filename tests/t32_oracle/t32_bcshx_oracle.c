@@ -14,7 +14,9 @@
  * (set large on the vendor side: its realloc/vfree/vmalloc and the spin lock
  * calls are not compared, env.c behaviour unknown).  Our realloc branch of
  * param_array_set is covered with counting callbacks (more knots, up to 24).
- * refresh_by_csc reads the CSC state, so tisp_csc_init runs on random data.
+ * refresh_by_csc reads the CSC API image (tisp_csc_api_get, t32o_cscapi.h), so
+ * tisp_csc_init runs on random data, in six cases of seven followed by the
+ * vendor's tisp_csc_api_set with an image of mode 0..5.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +24,7 @@
 #include <stdint.h>
 #include "t32_oracle_env.h"
 #include "tx_isp_t32_bcsh.h"
+#include "t32o_cscapi.h"
 
 /* fallbacks, used only when env.c has no strong definition */
 __attribute__((weak)) u8 t32_data_da940[4];
@@ -89,6 +92,7 @@ struct input {
 	const u8 *sec, *lut, *ap, *arg, *csc;
 	u32 arglen, lutbytes, our_lb, ev_lo, ev_hi, ct, ct_code;
 	u8 ctr_ev, ctr_ct, pend, b19;
+	int api;	/* the CSC API image of the case (t32o_cscapi.h) */
 };
 
 static void gen_section(u8 *sec, u32 knots)
@@ -244,6 +248,7 @@ static int run_case(const char *what, int which, u32 ch, const struct input *in)
 		memset(tmp, 0, 0x100);
 		memcpy(tmp, in->ap, 0x90);
 		t32o_call((t32o_fn)(void (*)(void))tisp_csc_init, ch, 0, 0, 0, 0);
+		t32o_csc_api_apply(ch, in->api, in->csc[0] | (u32)in->csc[1] << 8 | (u32)in->csc[2] << 16);
 		t32o_call((t32o_fn)(void (*)(void))tisp_csc_api_get, ch, T32O_PTR(tmp + 44), 0, 0, 0);
 		memcpy(csc_blob, tmp + 44, T32_BCSH_CSC_AP_BYTES);
 		arg = csc_blob;
@@ -469,6 +474,7 @@ int main(void)
 		in.our_lb = rnd() % 2 ? 400 : knots * 40;
 		in.ap = ap;
 		in.csc = csc;
+		in.api = t32o_csc_api_pick(rnd());
 		in.ev_lo = rnd() % 4 ? rnd() : 0;
 		in.ev_hi = rnd() % 8 ? rnd() % 300 : 256;
 		in.ct = ct;

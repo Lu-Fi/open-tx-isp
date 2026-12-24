@@ -6,15 +6,19 @@
  * clm_calc_para_refresh, clm_write_reg, from Matt Davis' mechanical
  * MIPS-to-C recovery (ref/, PR #15 @ 2e2e06bc, built for the host with env.c).
  *
- * The vendor reads the colour space from the CSC block, so the oracle first
- * runs the vendor's tisp_csc_init (section 9 with the mode byte 0x5b) and then
- * clears the write log.  Compared bit-exact: every register write of the CLM
+ * The vendor reads the colour space from the CSC block's API image
+ * (tisp_csc_api_get of tx-isp-t32.ko 71bfc866, see t32o_cscapi.h): the oracle
+ * first runs the vendor's tisp_csc_init (section 9 with a random mode byte
+ * 0x5b, which the API image does not follow), in six cases of seven the
+ * vendor's tisp_csc_api_set with an image of mode 0..5, and then clears the
+ * write log.  Compared bit-exact: every register write of the CLM
  * init (address, value, order).  IQ section 20 (40 bytes) sits at tuning base
  * + 0xd608, its two payload tables at lutinfo + 36 (zones x 2102 bytes) and
  * + 40 (zones x 1050 bytes).  Inputs: random sections (zone count 0..5,
  * hysteresis, colour temperatures around 5000 K, coefficients incl. extremes)
- * for the CSC modes 0..5, and section 20 of every *.bin of T32_IQ_DIR (default
- * ../external/ingenic-sdk/sensor-iq/t32, with its own section 9 mode).
+ * for the API modes 0..5 and the default image, and section 20 of every *.bin
+ * of T32_IQ_DIR (default ../external/ingenic-sdk/sensor-iq/t32, with its own
+ * section 9 and the default API image, as at AddSensor).
  * Sections ours refuses (-1) are counted, not compared.
  *
  * Exit 0 = all compared cases equal; 1 = mismatch; 2 = strict and no bins.
@@ -28,6 +32,8 @@
 #include "tx_isp_t32_front.h"
 #include "tx_isp_t32_clm.h"
 #include "t32o_shadow.h"
+#include "tx_isp_t32_bcsh.h"
+#include "t32o_cscapi.h"
 
 #define SECB	T32_CLM_SEC_BYTES
 #ifndef MARGIN
@@ -50,13 +56,13 @@ static void put16(u8 *p, int v)
 
 static unsigned int compared, refused, failed;
 
-/* csc: the 104-byte section 9 (mode at +0x5b) */
-static int run_case_mode(const char *what, const u8 *sec, const u8 *lut, u32 lutbytes, const u8 *csc, u8 dsm)
+/* csc: the 104-byte section 9 (mode at +0x5b); api: the API image of the case (t32o_cscapi.h) */
+static int run_case_mode(const char *what, const u8 *sec, const u8 *lut, u32 lutbytes, const u8 *csc, int api, u8 dsm)
 {
 	static struct t32_front_write ow[T32_CLM_MAX_WRITES];
 	u8 *base, *info, *vlut;
 	u32 *shimg = 0;
-	unsigned int mode = csc[0x5b], zones = sec[0x23];
+	unsigned int mode = t32o_csc_api_mode(api), zones = sec[0x23];
 	int on;
 	unsigned int i;
 
@@ -87,6 +93,7 @@ static int run_case_mode(const char *what, const u8 *sec, const u8 *lut, u32 lut
 		shimg = t32o_shadow_arm(0x8000);
 	t32_data_d03a0[0] = dsm;	/* 1: tisp_reg_write queues into the register shadow (logged tagged, same values) */
 	t32o_call((t32o_fn)(void (*)(void))tisp_csc_init, 0, 0, 0, 0, 0);
+	t32o_csc_api_apply(0, api, csc[0] | (u32)csc[1] << 8 | (u32)csc[2] << 16);
 	t32o_log.n = 0;
 	t32o_call((t32o_fn)(void (*)(void))tisp_clm_init, 0, 0, 0, 0, 0);
 
@@ -142,11 +149,11 @@ bad:
 	return 1;
 }
 
-static int run_case(const char *what, const u8 *sec, const u8 *lut, u32 lutbytes, const u8 *csc)
+static int run_case(const char *what, const u8 *sec, const u8 *lut, u32 lutbytes, const u8 *csc, int api)
 {
-	int bad = run_case_mode(what, sec, lut, lutbytes, csc, 0);
+	int bad = run_case_mode(what, sec, lut, lutbytes, csc, api, 0);
 
-	bad += run_case_mode(what, sec, lut, lutbytes, csc, 1);	/* d03a0 = 1: only the write addresses may differ */
+	bad += run_case_mode(what, sec, lut, lutbytes, csc, api, 1);	/* d03a0 = 1: only the write addresses may differ */
 	t32_data_d03a0[0] = 0;
 	return bad;
 }
@@ -179,7 +186,7 @@ static int bin_cases(const char *dir)
 		if (!off || len < SECB || !coff || clen < 104)
 			continue;
 		nbins++;
-		run_case(e->d_name, bin + off, bin + off + len, (u32)bytes - off - len, bin + coff);
+		run_case(e->d_name, bin + off, bin + off + len, (u32)bytes - off - len, bin + coff, T32O_CSC_API_NONE);
 	}
 	closedir(d);
 	return nbins;
@@ -243,7 +250,7 @@ int main(void)
 		for (i = 0; i < 104; i++)
 			csc[i] = (u8)rnd();
 		csc[0x5b] = (u8)(rnd() % 6);
-		run_case("random", sec, lut, zones * (2102u + 1050u), csc);
+		run_case("random", sec, lut, zones * (2102u + 1050u), csc, t32o_csc_api_pick(rnd()));
 	}
 	rc_r = compared;
 	nbins = bin_cases(dir ? dir : "../external/ingenic-sdk/sensor-iq/t32");
