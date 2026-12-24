@@ -280,7 +280,8 @@ static void gen(struct par *p)
 	p->ch = rnd() & 3;
 	/* ev state: st[608] .. st[636], gains near 1.0 .. 6.0 */
 	put32(img + OFF_ST + 608, rnd() % 4 ? 1 + rnd() % 60 : rnd() % 3);
-	put32(img + OFF_ST + 612, (1U << sx) + rnd() % ((5U << sx) | 1));
+	/* now and then no first minimum gain: the vendor's entry division st[628] / st[612] then prints (openimp #1910) */
+	put32(img + OFF_ST + 612, rnd() % 40 ? (1U << sx) + rnd() % ((5U << sx) | 1) : 0);
 	put32(img + OFF_ST + 620, rnd() % 6 ? (1U << sx) + rnd() % ((5U << sx) | 1) : rsh());
 	put32(img + OFF_ST + 624, rnd() % 3 ? 1 + rnd() % 400 : rsh());
 	put32(img + OFF_ST + 628, rnd() % 3 ? (1U << sx) + rnd() % ((8U << sx) | 1) : rsh());

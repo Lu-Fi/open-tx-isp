@@ -495,6 +495,8 @@ struct t32_aev_alloc {
 	u32 it_min;		/* st[608]: exposure minimum (lines) */
 	u32 g1_min, g1_max;	/* st[612] / st[628]: range of the first gain */
 	u32 g2_min, g2_max;	/* st[620] / st[636]: range of the second gain */
+	u32 gmin_prod;		/* both minimum gains multiplied */
+	u32 g1_span, g2_span;	/* maximum / minimum of the first / second gain */
 	t32_u64 x;		/* the target a3:a2 */
 	u32 it;			/* exposure << sx */
 	u32 g1, g2;		/* the two gains */
@@ -554,7 +556,7 @@ static inline void t32_aev_alloc_gains(struct t32_aev_alloc *a)
 	q = t32_aev_xdiv(a, a->it);
 	a->g1 = a->g1_min;
 	a->g2 = a->g2_min;
-	if (q <= t32_aev_mul(a, a->g1_min, a->g2_min))
+	if (q <= a->gmin_prod)
 		return;
 	if (q <= a->g1_max) {
 		a->g1 = (u32)q;
@@ -591,7 +593,7 @@ static inline void t32_aev_alloc_exposure(struct t32_aev_alloc *a, u32 sel)
 		q = t32_aev_xdiv(a, fixed);
 	}
 	e = (u32)q;
-	low = t32_aev_mul(a, t32_aev_mul(a, a->g1_min, a->g2_min), it_low);
+	low = t32_aev_mul(a, a->gmin_prod, it_low);
 	a->it = a->fps.nv << a->sx;
 	if (q <= low) {
 		a->it = it_low;
@@ -600,7 +602,7 @@ static inline void t32_aev_alloc_exposure(struct t32_aev_alloc *a, u32 sel)
 	if (q > a->it) {
 		if (sel == 6)
 			return;
-		span = sel == 2 ? t32_aev_div(a, a->g2_max, a->g2_min) : t32_aev_div(a, a->g1_max, a->g1_min);
+		span = sel == 2 ? a->g2_span : a->g1_span;
 		rest = q > t32_aev_mul(a, a->it, span) ? span : t32_aev_div64_lo(a->ops, a->sh, e, a->it);
 		if (sel == 2)
 			a->g2 = rest;
@@ -785,6 +787,13 @@ static inline void t32_aev_list_alloc_calc(const u8 *ctune, u8 *buf, u8 *st, u32
 	u32 sel = (u32)st[1277] << 1 | (u32)st[1279] << 2 | st[1276];
 	t32_u64 q;
 
+	/*
+	 * The vendor works these three out on entry, before it looks at the selector (0x2caa8 fix_point_mult2_32,
+	 * 0x2cac4 / 0x2cad8 fix_point_div_32), also on the paths that never read them: same calls, same order.
+	 */
+	a.gmin_prod = t32_aev_mul(&a, a.g1_min, a.g2_min);
+	a.g2_span = t32_aev_div(&a, a.g2_max, a.g2_min);
+	a.g1_span = t32_aev_div(&a, a.g1_max, a.g1_min);
 	if (st[1284] == 1)
 		sel = 7;
 	switch (sel) {
