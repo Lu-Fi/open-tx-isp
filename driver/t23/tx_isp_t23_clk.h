@@ -15,10 +15,13 @@
  *     else "The %s was not found!"; clk_set_parent(clk_get(0, clk),
  *     clk_get(0, parent)), "Failed to modify the parent clock." on error
  *
- * Differences (better than the vendor): an unset clk_name / clka_name skips
- * the parent change (the vendor string compare dereferences the NULL
- * pointer), a rate of 0 is not applied, and the clock references taken for
- * the parent change are put back.
+ * Differences: the vendor defaults clk_name and clka_name to "mpll"
+ * (tx-isp-t23.ko 8237acb1 .data 0x10 / 0x14 -> .rodata.str1.4 "mpll") and
+ * reparents cgu_isp / cgu_vpu at every activation; ours defaults both to
+ * NULL and an unset name skips the parent change (the clocks keep the boot
+ * parent; thingino images pass the names, see docs/BEYOND_VENDOR.md, #2095).
+ * A rate of 0 is not applied, and the clock references taken for the parent
+ * change are put back.
  */
 #ifndef TX_ISP_T23_CLK_H
 #define TX_ISP_T23_CLK_H
