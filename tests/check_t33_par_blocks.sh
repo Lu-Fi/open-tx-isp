@@ -8,12 +8,13 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cat > "$T/fake.sh" <<'F'
 #!/bin/sh
 # run.sh reads RUN (and sets W, H, B, ...) itself: the runner must not leak such names into the block environment
+# (the test starts par_blocks.sh without them: a caller such as check_changed.sh may export some)
 [ -z "$RUN$W$H$B$J" ] || { echo "t33_binoracle $1: FAIL runner variable leaked into the block environment"; exit 1; }
 case $1 in bad) echo "t33_binoracle $1: FAIL"; exit 1;; quiet) exit 0;; liar) echo "t33_binoracle other: PASS"; exit 0;; skip) echo "t33_binoracle $1: SKIP (x)"; exit 0;; slow) sleep 1;; esac
 echo "t33_binoracle $1: PASS"
 F
 chmod +x "$T/fake.sh"
-t() { want=$1; shift; printf "$1" | T33_BLOCKS_JOBS=${2:-4} sh "$P" "$T/fake.sh" > "$T/o" 2> "$T/e"; rc=$?; [ $rc = "$want" ] || { echo "$n: FAIL list '$1' jobs ${2:-4}: rc $rc, want $want"; cat "$T/o" "$T/e"; exit 1; }; }
+t() { want=$1; shift; printf "$1" | env -u RUN -u W -u H -u B -u J T33_BLOCKS_JOBS=${2:-4} sh "$P" "$T/fake.sh" > "$T/o" 2> "$T/e"; rc=$?; [ $rc = "$want" ] || { echo "$n: FAIL list '$1' jobs ${2:-4}: rc $rc, want $want"; cat "$T/o" "$T/e"; exit 1; }; }
 t 0 'slow\na\nskip\nb\n'
 [ "$(grep -c . "$T/o")" = 5 ] && [ "$(sed -n 1p "$T/o")" = "t33_binoracle slow: PASS" ] && [ "$(sed -n 4p "$T/o")" = "t33_binoracle b: PASS" ] || { echo "$n: FAIL logs not in input order"; cat "$T/o"; exit 1; }
 grep -q "4 of 4 blocks passed" "$T/o" || { echo "$n: FAIL count line"; exit 1; }
