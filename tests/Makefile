@@ -5510,3 +5510,10 @@ ORACLES += t41_msca_freebufs_2522_check
 .PHONY: t41_msca_freebufs_2522_check
 t41_msca_freebufs_2522_check:
 	sh ./check_t41_msca_freebufs_2522.sh --mutate
+
+# openimp #2157: T41 DPC / DRC ratio bases dropped with the gamma base on every parameter (re)load / switch
+CHECK_TARGETS += t41_ratio_base_2157_check
+ORACLES += t41_ratio_base_2157_check
+.PHONY: t41_ratio_base_2157_check
+t41_ratio_base_2157_check:
+	sh ./check_t41_ratio_base_2157.sh --mutate
