@@ -5051,3 +5051,10 @@ ORACLES += t41_tuning_gate_2149_check
 .PHONY: t41_tuning_gate_2149_check
 t41_tuning_gate_2149_check:
 	sh ./check_t41_tuning_gate_2149.sh --mutate
+
+# openimp #2159: T41 custom-AE set after tisp_ae_deinit returns -EINVAL (beyond vendor, own model)
+CHECK_TARGETS += t41_ae_algo_set_2159_check
+ORACLES += t41_ae_algo_set_2159_check
+.PHONY: t41_ae_algo_set_2159_check
+t41_ae_algo_set_2159_check:
+	sh ./check_t41_ae_algo_set_2159.sh --mutate
