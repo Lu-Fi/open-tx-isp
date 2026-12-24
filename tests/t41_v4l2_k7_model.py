@@ -131,6 +131,9 @@ def run(e):
     return out, fine
 
 
+# alive mutants proven equivalent to the original: {'+offset': 'reason with disassembly'}; empty on purpose
+EQUIVALENT = {}
+
 def main():
     obj = [x for x in sys.argv[1:] if not x.startswith('--')]
     if len(obj) != 1:
@@ -176,9 +179,12 @@ def main():
         print("t41_v4l2_k7_model: %d mutation sites, %d on the modelled paths, %d import-address halves left out, %d not "
               "reached (attach path, not proven)" % (len(allm), len(cov), nimp, len(allm) - len(cov) - nimp))
         print("t41_v4l2_k7_model: alive: %s; emulator crash: %s" % (' '.join(alive) or '-', ' '.join(crashed) or '-'))
-        # rule of tools/ko_emu/mutate_insn.py report(): at most a fifth of the mutants that ran to the end may survive
-        if killed <= 0 or len(alive) * 5 > killed + len(alive):
-            print("t41_v4l2_k7_model: FAIL (%d of %d modelled-path mutants killed)" % (killed, killed + len(alive))); return 1
+        # every surviving mutant must make the target fail unless it is in EQUIVALENT (offset -> reason, proven by
+        # disassembly). The list is empty: +170 +2a0 +534 survived once and are NOT proven equivalent.
+        unlisted = [m for m in alive if m not in EQUIVALENT]
+        if killed <= 0 or unlisted:
+            print("t41_v4l2_k7_model: FAIL (%d of %d modelled-path mutants killed; alive and not listed as equivalent: %s)"
+                  % (killed, killed + len(alive), ' '.join(unlisted) or '-')); return 1
         print("t41_v4l2_k7_model: %d of %d instruction mutants on the modelled paths killed" % (killed, killed + len(alive)))
     return 0
 
