@@ -5617,3 +5617,9 @@ t23_vic_start_2092_check:
 CHECK_TARGETS += t23_vin_sen_reg_2096_check
 t23_vin_sen_reg_2096_check:
 	sh ./check_t23_vin_sen_reg_2096.sh --mutate
+
+# T40 fixes of the 2026-12-24 driver review vs the stock ko in Unicorn + mutants (#2115 ...; T40_OEM_KO + T40_RECOVERED_NOINL_O, else SKIP)
+.PHONY: t40_rev1224_check
+CHECK_TARGETS += t40_rev1224_check
+t40_rev1224_check:
+	sh ./check_t40_rev1224.sh
