@@ -4,13 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-24: T40: driver review fixes (openimp #2115 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
   registers by `csi_phy_start`). Now a straight window chain like stock. Proof: `check_t40_rev1224.sh` (stock ko in
   Unicorn, every window edge, 67/67 stock instructions, 60/60 mutants killed). Not device-tested (no test sensor in
   the window).
+- MSCA post-scale crop (#2116): the frame-format crop (`crop_enable/left/top/width/height`) now reaches the MSCA on
+  the default path. Both programming passes and the shadow pass write channel base + 0x28 / + 0x2c from the crop in
+  the channel state and take the stride from the crop width, like stock `Tzn_Msca_cfg_load` 0x6c5a8 / 0x6c790..0x6c7bc
+  (before: 0 and the scaler output, so a crop was scaled to the crop size or, with the scaler on, the MSCA wrote
+  scaler-output lines into buffers sized for the crop). The scaler output follows `scaler_enable` like stock; the
+  bring-up "pix != source scales" fallback applies only without crop. An out-of-range crop is clamped at SET_FMT
+  (stock clamps the height with crop_x, 0x6c784; BEYOND_VENDOR row). `Tzn_Msca_cfg_load` and the default path share
+  one crop block. Proof: `check_t40_rev1224.sh` (stock-ko oracle of `Tzn_Msca_cfg_load`, model of the SET_FMT state
+  with all sampled mutants killed). Device proof owed (Eufy T40, crop channel picture).
 
 ## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
 
