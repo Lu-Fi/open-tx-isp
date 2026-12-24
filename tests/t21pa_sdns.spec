@@ -1,0 +1,68 @@
+tisp_sdns_param_array_set tisp_sdns_param_array_set v0 r:0xaf:0xd0 buf:132 out:4
+CALLS tisp_sdns_all_reg_refresh:1
+# sdns gain_old = vendor .data+0x41ff0 (0x1cdcc lw a0,8176), one of five locals named gain_old (openimp #1974)
+GLOBAL _ct+28 sdns_gain_old 4
+NOP isp_printf
+KEEPV1
+VEC tisp_sdns_param_array_set 0xb0
+VEC tisp_sdns_param_array_set 0xb1
+VEC tisp_sdns_param_array_set 0xb2
+VEC tisp_sdns_param_array_set 0xb3
+VEC tisp_sdns_param_array_set 0xb4
+VEC tisp_sdns_param_array_set 0xb5
+VEC tisp_sdns_param_array_set 0xb6
+VEC tisp_sdns_param_array_set 0xb7
+VEC tisp_sdns_param_array_set 0xb8
+VEC tisp_sdns_param_array_set 0xb9
+VEC tisp_sdns_param_array_set 0xba
+VEC tisp_sdns_param_array_set 0xbb
+VEC tisp_sdns_param_array_set 0xbc
+VEC tisp_sdns_param_array_set 0xbd
+VEC tisp_sdns_param_array_set 0xbe
+VEC tisp_sdns_param_array_set 0xbf
+VEC tisp_sdns_param_array_set 0xc0
+VEC tisp_sdns_param_array_set 0xc1
+VEC tisp_sdns_param_array_set 0xc2
+VEC tisp_sdns_param_array_set 0xc3
+VEC tisp_sdns_param_array_set 0xc4
+VEC tisp_sdns_param_array_set 0xc5
+VEC tisp_sdns_param_array_set 0xc6
+VEC tisp_sdns_param_array_set 0xc7
+VEC tisp_sdns_param_array_set 0xc8
+VEC tisp_sdns_param_array_set 0xc9
+VEC tisp_sdns_param_array_set 0xca
+VEC tisp_sdns_param_array_set 0xcb
+VEC tisp_sdns_param_array_set 0xcc
+VEC tisp_sdns_param_array_set 0xcd
+VEC tisp_sdns_param_array_set 0xce
+VEC tisp_sdns_param_array_set 0xcf
+GLOBAL sdns_top_func_array sdns_top_func_array 8
+GLOBAL sdns_y_dtl_thres_array sdns_y_dtl_thres_array 36
+GLOBAL sdns_y_fus_slope_array sdns_y_fus_slope_array 36
+GLOBAL sdns_y_lum_divop_array sdns_y_lum_divop_array 36
+GLOBAL sdns_y_dtl_segop_array sdns_y_dtl_segop_array 36
+GLOBAL sdns_y_fus_segop_array sdns_y_fus_segop_array 36
+GLOBAL sdns_y_lum_segop_array sdns_y_lum_segop_array 36
+GLOBAL sdns_y_dsp_segop_array sdns_y_dsp_segop_array 36
+GLOBAL sdns_y_bsp_segop_array sdns_y_bsp_segop_array 36
+GLOBAL sdns_y_dtl_stren_array sdns_y_dtl_stren_array 36
+GLOBAL sdns_y_fus_stren_array sdns_y_fus_stren_array 36
+GLOBAL sdns_y_lum_stren_array sdns_y_lum_stren_array 36
+GLOBAL sdns_y_dsp_stren_array sdns_y_dsp_stren_array 36
+GLOBAL sdns_y_bsp_stren_array sdns_y_bsp_stren_array 36
+GLOBAL sdns_y_dtl_npv_0_array sdns_y_dtl_npv_0_array 36
+GLOBAL sdns_y_dtl_npv_1_array sdns_y_dtl_npv_1_array 36
+GLOBAL sdns_y_dtl_npv_2_array sdns_y_dtl_npv_2_array 36
+GLOBAL sdns_y_dtl_npv_3_array sdns_y_dtl_npv_3_array 36
+GLOBAL sdns_y_dtl_npv_4_array sdns_y_dtl_npv_4_array 36
+GLOBAL sdns_y_fus_npv_array sdns_y_fus_npv_array 64
+GLOBAL sdns_y_lum_npv_array sdns_y_lum_npv_array 64
+GLOBAL sdns_y_dsp_npv_array sdns_y_dsp_npv_array 64
+GLOBAL sdns_y_bsp_npv_array sdns_y_bsp_npv_array 64
+GLOBAL sdns_y_bil_stren_array sdns_y_bil_stren_array 36
+GLOBAL sdns_y_bil_npv_array sdns_y_bil_npv_array 60
+GLOBAL sdns_c_bas_wei_array sdns_c_bas_wei_array 36
+GLOBAL sdns_c_fus_mod_array sdns_c_fus_mod_array 36
+GLOBAL sdns_c_flu_cal_array sdns_c_flu_cal_array 36
+GLOBAL sdns_c_flu_stren_array sdns_c_flu_stren_array 36
+GLOBAL sdns_c_flu_npv_array sdns_c_flu_npv_array 64

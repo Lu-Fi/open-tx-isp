@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T21 review fixes 1: AE zone getter, tuning table slips, sensor fps guard (openimp #1971, #1974, #1975, #1979)
+- `isp_core_tunning_unlocked_ioctl`: the generic get path answered control 0x8000030 (AE zone statistics) with 0
+  without calling the getter, so `IMP_ISP_Tuning_GetAeZone` returned an untouched buffer. Every id now reaches the
+  dispatcher as in the vendor (tx-isp-t21.ko 0x5680 has no id test). The tail follows the vendor too: -515 from the
+  set dispatcher is 0 (0xc008561c returned it raw), only a get copies the record back (#1971).
+- `tisp_sdns_param_array_set` id 0xce refreshed the SDNS registers with four bytes of the AE ROI weight table as
+  the gain key (`&_scene_roui_weight + 0xb8`); it is `sdns_gain_old + 0x200` (vendor 0x1cdcc: .data + 0x41ff0) (#1974).
+- `tisp_clm_param_array_get` id 0x153 used the VALUE of `tiziano_clm_lut_shift` as the copy source (kernel oops on
+  a netlink tuning get); it copies from `&tiziano_clm_lut_shift` (vendor 0x24944) (#1975).
+- Sensor frame rate control 0x80000e0 with denominator 0 is refused with -EINVAL instead of reaching the sensor
+  driver's divide (beyond vendor, BEYOND_VENDOR row) (#1979).
+- Proof: `tests/check_t21_rev1224.sh --mutate`: vendor == ours for every id of the two tables
+  (`tests/t21pa_sdns.spec`, `tests/t21pa_clm.spec`) and for the tuning ioctl (`tools/ko_emu/oracle_t21_tun_ioctl.py`,
+  4000 cases); 13 built source mutants killed. Host proof only; device proof needed: GetAeZone returns changing zone
+  data on a T21 camera.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

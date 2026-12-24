@@ -4468,3 +4468,8 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+.PHONY: check_t21_rev1224
+CHECK_TARGETS += check_t21_rev1224
+check_t21_rev1224:
+	sh ./check_t21_rev1224.sh --mutate

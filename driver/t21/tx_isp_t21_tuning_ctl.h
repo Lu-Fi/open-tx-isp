@@ -805,12 +805,22 @@ static int t21_ae_hold;
 static uint32_t t21_ae_comp_user = 128;
 static void t21_ae_comp_refresh(void);
 
+/* Sensor frame rate control (stock id, forwarded as sensor event 0x2000008). */
+#define T21_CID_SENSOR_FPS	0x080000e0
+
 static int t21_tuning_ctl_s(int32_t *ctl, int32_t *ret)
 {
 	uint8_t blk[T21_SINTER_BLOCK];
 	uint32_t v = (uint32_t)ctl[1];
 
 	switch ((uint32_t)ctl[0]) {
+	case T21_CID_SENSOR_FPS:
+		/* (num << 16) | den: the sensor drivers divide by den unchecked */
+		if ((v & 0xffff) == 0) {
+			*ret = -EINVAL;
+			return 1;
+		}
+		return 0;
 	case T21_CID_AE_FREEZE:
 		ACCESS_ONCE(t21_ae_hold) = v ? 1 : 0;
 		*ret = 0;
