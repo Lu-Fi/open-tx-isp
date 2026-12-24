@@ -4,7 +4,7 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
-## 2026-12-24: T40: driver review fixes (openimp #2115, #2116 ...)
+## 2026-12-24: T40: driver review fixes (openimp #2115, #2116, #2118 ...)
 
 - `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
   missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
@@ -20,6 +20,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock clamps the height with crop_x, 0x6c784; BEYOND_VENDOR row). `Tzn_Msca_cfg_load` and the default path share
   one crop block. Proof: `check_t40_rev1224.sh` (stock-ko oracle of `Tzn_Msca_cfg_load`, model of the SET_FMT state
   with all sampled mutants killed). Device proof owed (Eufy T40, crop channel picture).
+- `tisp_ae_api_get_exp_list` (#2118, GetAeExpList): the exposure ladder is the pointer at AE context + 348 (stock
+  0x2ce8c `lw a3,348(v0)`); the lift read the 16 slots at the address of that field, i.e. .bss behind the context,
+  so the list returned garbage. No ladder / no control block now gives 0 (beyond vendor: stock oopses). Proof:
+  `check_t40_rev1224.sh` (stock ko in Unicorn, 33/33 stock instructions, all sampled mutants killed incl. the
+  bank >= 2 path). Device proof owed (GetAeExpList is on the Eufy do-not-call list for the stock module).
 
 ## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
 
