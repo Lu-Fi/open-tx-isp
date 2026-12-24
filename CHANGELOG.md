@@ -74,6 +74,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the kernel prime calls them directly, the first user open still adopts its stream. Host model
   `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: docs: T30 default AE documented as beyond vendor (openimp #2052)
+- `docs/BEYOND_VENDOR.md` row for `simple_3a=1` (compact AE controller instead of the vendor AE graph); box A/B owed.
+
 ## 2026-12-24: T30 DIS block like the vendor (openimp #2058)
 - `dis_analyze_stats` passes two 2-word blocks to `dis_analyze` (the lift overwrote 8 bytes of kernel stack) and
   stores y / h; `dis_update_settings` writes words 1 / 2; `validate_motion_vectors` steps 24-byte records;
