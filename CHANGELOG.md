@@ -44,6 +44,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T31 GB black-level lists of a tuning bank reach the right channel (openimp #2029)
+- `tisp_gb_params_refresh` stored the bank lists R, Gr, Gb, B, IR at `tisp_gb_blc_offset[0, 9, 18, 27, 36]`, but the
+  interpolation / register table and the parameter ids 0x3f8..0x3fc use the stock memory order IR, B, Gb, Gr, R
+  (`tisp_gb_blc_ir` .. `tisp_gb_blc_r`, .data 0x27660..0x276f0). After a bank load R and IR and Gr and B lists were
+  exchanged in every Bayer order. The lists now go to [36, 27, 18, 9, 0].
+- Proof: `t31_gb_blc_2029_check` (bank order and memory order read from the stock ko, 5 mutants). Not device-tested
+  (visible only with unequal channel lists, e.g. WDR bins).
+
 ## 2026-12-24: T31 DEIR IR update runs (RGB-IR sensors) (openimp #2030)
 - `gib_ir_mode` started {0, 0}, so `tisp_gib_deir_ir_update` never interpolated the DEIR tables. Stock .data:
   `gib_ir_mode` = {1, 0}, `gib_ir_value` = {0x2d, 0x2d}; nothing else writes them.
