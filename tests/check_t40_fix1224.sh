@@ -1,7 +1,7 @@
 #!/bin/sh
 # check_t40_fix1224.sh   (openimp #1914, #1915, #1916, #1917, #1905)
 # T40 fixes found by the hand oracles of the 2026-12-24 re-validation, each against the stock tx-isp-t40.ko in Unicorn
-# (tools/ko_emu/oracle_t40_fix1224.py on the harness of oracle_t40_ho1224.py): __vb2_queue_free, csi_video_s_stream,
+# (tools/ko_emu/oracle_t40_fix1224.py on the harness of oracle_t40_ho1224.py): __vb2_queue_free, frame_channel_release, csi_video_s_stream,
 # isp_core_tuning_init, tx_isp_csi_probe, Tzn_Msca_Shd_mask, Tzn_Msca_Shd_line_chx, and the #1905 rows
 # tisp_gsm_main_init, tisp_gsm_{main,sec}_long_process_api, tisp_wdr_get_lum_s.  Equal means: stop reason, return value,
 # callee log with rendered log lines, objects; every stock instruction run; single-instruction mutants of our functions
@@ -17,7 +17,9 @@ done <<'LIST'
 1@__vb2_queue_free does not free the buffer struct (#1914)@            private_kfree(queue->bufs[i]);
 1@__vb2_queue_free frees a buffer the live REQBUFS owner still holds (#1914)@        if (!regtrace_framechan_owns_buf(queue->bufs[i]))
 1@the owner test does not look at the live owner table (#1914)@            if (regtrace_framechan_repaired_buf[ch][i] == buf)
+2@frame_channel_open / frame_channel_release do not free the queue at its base (#1914, #1758)@    __vb2_queue_free(channel->vb2_queue, channel->buffer_count);
 1@__vb2_queue_free does not subtract the release count (#1914)@    queue->num_buffers -= (uint32_t)release_count;    /* stock 0xdd34: subu a1,a1,s4 */
+0@frame_channel_release frees the queue at +176 (#1758)@__vb2_queue_free(channel->vb2_queue + 132
 0@frame_channel_reqbufs calls __vb2_queue_free with one argument (#1914)@(uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_free)(s4);
 1@csi_video_s_stream does not read the bus type through the attribute pointer (#1915)@    if (*(int32_t *)((char *)T40_CSI_CH_ATTR(sd, channel) + REGTRACE_CSI_CH_ACTIVE_OFFSET) != 1)
 1@Tzn_Msca_Shd_Sta does not return the busy bit (#1916)@    return system_reg_read(MSCA_SHADOW_STATUS_REG) & 0x100;
@@ -34,7 +36,7 @@ if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_NOINL_O:-}" ] || ! pyth
 	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
-want=10
+want=11
 out=$(python3 "$H/../tools/ko_emu/oracle_t40_fix1224.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --n "${N:-400}" --mutants "${MUTANTS:-12}" 2>&1); rc=$?
 echo "$out" | grep '^oracle_t40_ho1224 '
 ok=$(echo "$out" | grep -c ' cases, 0 mismatches, 0 vendor stops; vendor insns run \([0-9]*\)/\1$')

@@ -5,6 +5,7 @@ Proofs for the T40 fixes of openimp #1914 - #1917 and the re-validation rows of 
 oracle_t40_ho1224.py (same options, same comparison: stop reason, return value, ordered callee log with rendered log
 lines, all objects; module pointers by symbol name; --mutants K single-instruction mutants of OUR function must die).
   free   __vb2_queue_free (#1914)          css   csi_video_s_stream (#1915, line 464 of #1917)
+  rel    frame_channel_release (#1914: queue base and -EINVAL of the caller)
   tun    isp_core_tuning_init (#1917)      probe tx_isp_csi_probe (#1849, #1917)
   mask   Tzn_Msca_Shd_mask (#1852, #1916)  line  Tzn_Msca_Shd_line_chx (#1916)
   gsminit / gsmmain / gsmsec  tisp_gsm_main_init, tisp_gsm_{main,sec}_long_process_api (#1905)
@@ -47,7 +48,7 @@ def h_fix(name):
         return (r.choice([0, 1, 0xffff, r.randrange(1 << 16), r.randrange(1 << 32)]), r.choice([0, 0, r.randrange(1 << 32)]))
     return h
 H.Side.h_fix_point_mult2 = h_fix("fix_point_mult2"); H.Side.h_fix_point_div = h_fix("fix_point_div")
-H.NARGS.update({"system_irq_func_set": 2, "tisp_event_set_cb": 3, "private_spin_lock_init": 1})
+H.NARGS.update({"__frame_channel_vb2_streamoff": 2, "__vb2_queue_free": 2, "system_irq_func_set": 2, "tisp_event_set_cb": 3, "private_spin_lock_init": 1})
 
 
 def g_line(r):
@@ -81,6 +82,13 @@ def b_lum(s, c):
     s.e.write(STACK_TOP - 0x1000 + 16, u32(lut)); return (h, thr, lum, w)
 
 
+def g_rel(r):
+    return {"file": r.randbytes(0x100), "chan": r.randbytes(0x400), "state": r.choice([4, 4, 4, 2, 3, r.randrange(1 << 32)]), "bad": r.choice([None] * 10 + [0, 0xfffff001, M])}
+def b_rel(s, c):
+    f = s.new(c["file"]); ch = s.new(c["chan"]); s.e.write(ch + 740, u32(c["state"]))
+    s.e.write(f + 136, u32(ch if c["bad"] is None else c["bad"])); return (0x1234, f)     # file->private_data
+
+
 for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)
 H.FNS["mask"]["bv_busy_unlock"] = 1
 H.FNS.update({
@@ -92,8 +100,9 @@ H.FNS.update({
     "gsmsec": dict(names=("tisp_gsm_sec_long_process_api",), gen=g_gsm, build=b_gsm("sec"), traps=("fix_point_mult2", "fix_point_div"),
                    globals=(("tisp_gsm_sec_hist", 0x41c), ("tisp_gsm_sec_hist_last", 0x41c))),
     "lum": dict(names=("tisp_wdr_get_lum_s",), gen=g_lum, build=b_lum),
+    "rel": dict(names=("frame_channel_release",), gen=g_rel, build=b_rel, traps=("__frame_channel_vb2_streamoff", "__vb2_queue_free")),
 })
-MINE = "free,tun,css,mask,probe,line,gsminit,gsmmain,gsmsec,lum"
+MINE = "free,rel,tun,css,mask,probe,line,gsminit,gsmmain,gsmsec,lum"
 
 if __name__ == "__main__":
     if "--only" not in sys.argv and "--list" not in sys.argv: sys.argv += ["--only", MINE]
