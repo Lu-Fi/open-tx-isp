@@ -319,7 +319,8 @@ def fuzz_roi(m, n=600, seed=11):
                 m.uc.mem_write(fw, bytes(mem))
                 env.regs[:] = regs0
                 env.regs[0x1e00:0x2e00] = rr
-                env.regs[0x830:0x834] = g830
+                env.regs[0x830:0x834] = g830                              # AE zone grid
+                env.regs[0x870:0x874] = g830                              # AWB zone grid
                 m.w32(retp, 0xdeadbeef)
                 env.log = []
                 v0 = m.call(img.sym[name][0], args, sp=SP0)[0]
