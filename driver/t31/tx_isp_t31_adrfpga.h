@@ -1229,7 +1229,9 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 	 *   0: no change to ymean_cur
 	 *   1: ymean_cur = hist_mean (histogram mean)
 	 *   2: ymean_cur = ymean_fix (map_mode_p[0])
-	 *   3: ymean_cur = blend(ymean_fix, hist_mean, ymean_wt) */
+	 *   3: ymean_cur = blend(ymean_fix, hist_mean, ymean_wt)
+	 * The three mode-3 blends are signed like the stock (0x1d7b0: mult, madd, div): a weight above
+	 * 256 makes the second factor negative.  The products wrap in 32 bits, the quotient is signed. */
 	switch (ymean_mode) {
 	case 1:
 		ymean_cur = hist_mean;
@@ -1240,7 +1242,7 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 	case 3: {
 		uint32_t blend = (uint32_t)ymean_fix * (uint32_t)ymean_wt +
 				 (uint32_t)(0x100 - ymean_wt) * (uint32_t)hist_mean;
-		ymean_cur = (int32_t)(blend / 0x100);
+		ymean_cur = (int32_t)blend / 0x100;
 		break;
 	}
 	default:
@@ -1270,7 +1272,7 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 			uint32_t blend = (uint32_t)sigma_fix * (uint32_t)sigma_wt +
 					 (uint32_t)((ymean_eff - min_block_mean) / 2) *
 					 (uint32_t)(0x100 - sigma_wt);
-			sigma_bright = (int32_t)(blend / 0x100);
+			sigma_bright = (int32_t)blend / 0x100;
 		}
 
 		/* Clamp sigma_bright */
@@ -1290,7 +1292,7 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 			uint32_t blend = (uint32_t)sigma_light_cur * (uint32_t)sigma_light_wt +
 					 (uint32_t)((sigma_light_in + 200) / 2) *
 					 (uint32_t)(0x100 - sigma_light_wt);
-			sigma_light_cur = (int32_t)(blend / 0x100);
+			sigma_light_cur = (int32_t)blend / 0x100;
 		}
 
 		/* Clamp the light sigma */
@@ -1321,7 +1323,7 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 				uint32_t blend = (uint32_t)sigma_fix * (uint32_t)sigma_wt +
 						 (uint32_t)((ymean_eff - min_block_mean) / 2) *
 						 (uint32_t)(0x100 - sigma_wt);
-				sigma_bright = (int32_t)(blend / 0x100);
+				sigma_bright = (int32_t)blend / 0x100;
 			}
 		}
 		{
@@ -1341,7 +1343,7 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 				uint32_t blend = (uint32_t)sigma_light_cur * (uint32_t)sigma_light_wt +
 						 (uint32_t)((sigma_light_in + 200) / 2) *
 						 (uint32_t)(0x100 - sigma_light_wt);
-				sigma_light_cur = (int32_t)(blend / 0x100);
+				sigma_light_cur = (int32_t)blend / 0x100;
 			}
 		}
 		{
