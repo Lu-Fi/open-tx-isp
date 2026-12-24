@@ -305,6 +305,7 @@ int t32_fs_register(void);
 void t32_fs_deregister(void);
 void t32_fs_exit(void);
 void t32_fs_stop_all(void);
+void t32_fs_stop_streaming(void);	/* the streaming channels only (ISP STREAMOFF, #2174) */
 void t32_fs_done_irq(u32 done);
 void t32_fs_show(struct seq_file *m);
 int t32_fs_ivdc_frame(u32 ch);

@@ -1010,6 +1010,58 @@ static long t32_ldc_online_probe(unsigned long arg)
 	return 0;
 }
 
+/*
+ * openimp #2174: the state gates of the vendor ispcore_video_s_stream (tx-isp-t32.ko 0xb9880): VI state < 3 (our
+ * input_on: S_INPUT ran the ISP core init) -> "the device hasn't been inited!" and -1; stream on from state 3
+ * (lib_tisp_stream_on once), state 4 = our streaming.  Beyond vendor (docs/BEYOND_VENDOR.md): a second STREAMON
+ * returns 0 without touching the live stream (the vendor re-runs the subdevs' s_stream: sensor, VIC, CSI), and
+ * STREAMOFF of a stream whose input was switched off still stops it.  Under core.lock.
+ */
+#ifdef TX_ISP_T33
+#define T32_SSTREAM_LINE	2843	/* tx-isp-t33.ko 0x100920 */
+#else
+#define T32_SSTREAM_LINE	2945	/* tx-isp-t32.ko 0xb9880 */
+#endif
+
+static int t32_ioc_streamon(struct t32_vi *vi)
+{
+	if (!vi->input_on) {
+		isp_printf(2, "[ %s:%d ] the device hasn't been inited!\n", "ispcore_video_s_stream", T32_SSTREAM_LINE);
+		return -1;
+	}
+	if (vi->streaming)
+		return 0;
+	return t32_sensor_stream(vi, 1);
+}
+
+static int t32_ioc_streamoff(struct t32_vi *vi)
+{
+	if (!vi->input_on && !vi->streaming) {
+		isp_printf(2, "[ %s:%d ] the device hasn't been inited!\n", "ispcore_video_s_stream", T32_SSTREAM_LINE);
+		return -1;
+	}
+	return vi->streaming ? t32_sensor_stream(vi, 0) : 0;
+}
+
+/*
+ * openimp #2174: the vendor's stream off (STREAMOFF, and RELEASE_SENSOR through the VI slake) runs
+ * ispcore_frame_channel_streamoff for every frame channel in state 4 and puts it to state 3 (0xb9880 off branch), so
+ * a later STREAMON needs the channels' own STREAMON again.  t32_fs_* takes f->op and may call into core.lock, so this
+ * runs before core.lock (as the last close, #806).
+ */
+static void t32_ioc_stop_channels(struct t32_vi *vi, unsigned int cmd)
+{
+	int on;
+
+	if (cmd != T32_IOC_STREAMOFF && cmd != T32_IOC_RELEASE_SENSOR)
+		return;
+	mutex_lock(&core.lock);
+	on = vi->streaming;
+	mutex_unlock(&core.lock);
+	if (on)
+		t32_fs_stop_streaming();
+}
+
 static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	struct t32_vi *vi = &core.vi[0];
@@ -1035,6 +1087,7 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 	}
 	ret = 0;
 #endif
+	t32_ioc_stop_channels(vi, cmd);
 	mutex_lock(&core.lock);
 	core.ioctls++;
 	switch (cmd) {
@@ -1247,12 +1300,12 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 	case T32_IOC_STREAMON:
 		ret = T32_GET(arg, ia);
 		if (!ret)
-			ret = t32_sensor_stream(vi, 1);
+			ret = t32_ioc_streamon(vi);
 		break;
 	case T32_IOC_STREAMOFF:
 		ret = T32_GET(arg, ia);
-		if (!ret && vi->streaming)
-			ret = t32_sensor_stream(vi, 0);
+		if (!ret)
+			ret = t32_ioc_streamoff(vi);
 		break;
 	case T32_IOC_SET_AE_START_EV:
 	case T32_IOC_GET_AE_START_EV:

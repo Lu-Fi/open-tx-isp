@@ -376,6 +376,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-24: T32/T33 STREAMON / STREAMOFF state gates (openimp #2174)
+- /dev/tx-isp STREAMON had no gate: a second STREAMON re-ran sensor init / s_stream, front / per-frame / stats init,
+  VIC reset and CSI start on the live stream, and STREAMON before S_INPUT started the ISP unconfigured. STREAMOFF (and
+  RELEASE_SENSOR) left the frame channels marked streaming, so a STREAMOFF -> STREAMON without channel restart gave
+  no frames. Now as the vendor ispcore_video_s_stream (tx-isp-t32.ko 0xb9880, tx-isp-t33.ko 0x100920): before
+  S_INPUT both return -1 with "the device hasn't been inited!"; STREAMOFF / RELEASE_SENSOR of a streaming VI first
+  stops every streaming frame channel (vendor state 4 -> 3; before core.lock, as the last close). Beyond vendor
+  (`docs/BEYOND_VENDOR.md`): a second STREAMON returns 0 without touching the stream. Host model
+  `make -C tests t32_sstream_2174_check` (4000 random op sequences vs the transcribed vendor state machine,
+  16 mutants killed). Device / QEMU proof owed: double STREAMON, STREAMON before S_INPUT, STREAMOFF / STREAMON with
+  open channels.
+
 ## 2026-12-24: T32/T33 frame channel GET_FORMAT returns the stored format, SET_FORMAT fills the sizes (openimp #2173)
 - GET_FORMAT handed an all-zero format (plus type / field / colorspace) to user space and then copied it over the
   stored channel format, so the next STREAMON lost crop and scaler. SET_FORMAT did not compute bytesperline /
