@@ -508,6 +508,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The vendor (tx-isp-t32.ko `frame_channel_open` 0x22398) frees the buffer records of the running stream there.
   Host model `tests/t32_fcopen_1927_host.sh --mutate` (9 mutants); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: tests: t32_tmoblk_oracle strict skip carries the SKIP marker (openimp #1937)
+- Triage of the 29 FAIL rows of the t32_oracle reference-mode sweep on pin ce6a65637 (#1912): no new driver deviation.
+  23 were stale tests already repaired on next after the pin (#1804 / #1805; all pass with every mutant detected on
+  318090566), `t32_aev3_oracle` / `t32_gibx_oracle` are #1910, `t32_bcsh_oracle` / `t32_bcshf_oracle` compare equal and
+  only skip their IQ-bin part (no `T32_IQ_DIR`).
+- `t32_tmoblk_oracle` ended its strict run without IQ bins with "no IQ bins with a TMO section" and rc 2: no SKIP word,
+  so the sweep counted it as a failure while 61 targets with the same cause were skips. The line is now
+  "IQ-bin part: SKIP (...)" like the other 54 strict exits; rc stays 2.
+- New `t32_skip_marker_1937_check` (make check): every strict exit of `tests/t32_oracle/*.c` has a SKIP line
+  (55 exits, 2 negative cases).
+
 ## 2026-12-24: tests: t32_oracle reference C as an external read-only input (openimp #1912)
 - The 419 t32_oracle targets (host oracles against the recovered T32 C of PR #15 @ 2e2e06bc) always printed
   "SKIP (reference C not in next)" because `tests/t32_oracle/run.sh` only looked at the in-tree `ref/` dir, which
