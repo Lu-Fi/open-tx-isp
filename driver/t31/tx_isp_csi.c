@@ -926,7 +926,7 @@ int tx_isp_csi_slake_subdev(struct tx_isp_subdev *sd)
 
         /* Binary Ninja: void* $v0 = *(arg1 + 0xbc) - Get clocks array */
         /* Binary Ninja: if ($v0 != 0 && $v0 u< 0xfffff001) - Clock disabling loop */
-        if (sd->clks && sd->clk_num > 0) {
+        if (sd->clks && (unsigned long)sd->clks < 0xfffff001 && sd->clk_num > 0) {
             /* Binary Ninja: int32_t $s0_2 = *(arg1 + 0xc0) - Get clock count */
             /* Binary Ninja: Clock disabling loop in reverse order */
             for (i = sd->clk_num - 1; i >= 0; i--) {
