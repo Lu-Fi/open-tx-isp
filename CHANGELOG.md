@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 ADR main parameter words come from the tuning bin (openimp #2022)
+- `tiziano_adr_params_refresh` always loaded `param_adr_para_array` (8 words: registers 0x4004..0x4450) from the
+  built-in copy; the stock copies it from the active bank (tparams + 0x221ec = bank + 0x1102c, 32 bytes) like the
+  other 42 ADR arrays. Without a bin the built-in copy stays.
+- Proof: `t31_adr_bank_2022_check` (all 43 stock bank copies of the function, read from the ko, are present in
+  ours; 4 mutants). Not device-tested: bins whose 8 words differ from the built-in copy change the ADR setup.
+
 ## 2026-12-24: T31 GB black-level lists of a tuning bank reach the right channel (openimp #2029)
 - `tisp_gb_params_refresh` stored the bank lists R, Gr, Gb, B, IR at `tisp_gb_blc_offset[0, 9, 18, 27, 36]`, but the
   interpolation / register table and the parameter ids 0x3f8..0x3fc use the stock memory order IR, B, Gb, Gr, R
