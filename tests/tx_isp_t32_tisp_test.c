@@ -282,10 +282,14 @@ int main(void)
 			r = t32_bcsh_init(bc, bin + off + l, (u32)len - off - l, bin + co, w);
 			CHECK(r == T32_BCSH_WRITES);
 			vs_vendor("bcsh", w, r);
-			/* refused: other exposure mode, other csc path */
+			/*
+			 * the raw-exposure mode (byte 0x4b1 set) is built since ec357f822 and accepted like the vendor:
+			 * tisp_bcsh_init (tx-isp-t32.ko 0x7e5c0) has no conditional branch, the byte is only read per
+			 * frame (tisp_bcsh_interp_by_ev 0x7d774, tisp_bcsh_ev_update 0x7df58); values: t32_bcshf_oracle
+			 */
 			memcpy(bc, bin + off, l);
 			bc[0x4b1] = 1;
-			CHECK(t32_bcsh_init(bc, bin + off + l, (u32)len - off - l, bin + co, w) == -1);
+			CHECK(t32_bcsh_init(bc, bin + off + l, (u32)len - off - l, bin + co, w) == T32_BCSH_WRITES);
 		}
 		{
 			static u8 lc[T32_LCE_SEC_BYTES];

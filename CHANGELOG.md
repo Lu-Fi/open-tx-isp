@@ -13,6 +13,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tisp_dpc_write_reg_short`; table regenerated with `t3x_alias.py --soc t32 --write` (`t32_mdns_cmp_par_calc` /
   `t32_mdns_cmp_reg_write` map by the `tisp` rule, 13 new helpers NOVENDOR). Check run with the oracle env: PASS.
 
+## 2026-12-24: tests: tx_isp_t32_tisp_test expects the vendor's acceptance of BCSH byte 0x4b1 (openimp #1889)
+- With `T32_IQ_BIN` set the test still expected `t32_bcsh_init` to refuse a section with byte `+0x4b1` set; the
+  raw-exposure mode is built since ec357f822 and the vendor accepts it: tx-isp-t32.ko `tisp_bcsh_init` (0x7e5c0) has no
+  conditional branch, the byte is read only per frame (0x7d774, 0x7df58). Test fault, driver unchanged; the test now
+  expects the 49 writes (a refusing driver mutant fails it).
+
 ## 2026-12-23: T30 tx_isp_vic_activate_subdev returns -EINVAL for a NULL subdev like the vendor (openimp #1856)
 - The lift returned 0; tx-isp-t30.ko branches at 0xd80 (`beqz a0`) to 0xe60 `jr ra` with `li v0,-22` in the delay
   slot. Guard `tests/check_t30_vic_activate_null_1856.sh --mutate` (the old form fails; vendor sites with T30_OEM_KO).
