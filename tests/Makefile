@@ -5425,6 +5425,12 @@ ORACLES += t31_binoracle_p1876
 t31_binoracle_p1876:
 	./t31_binoracle/run.sh p1876
 
+# openimp #2194: T31 Tiziano_adr_fpga with structured control words, mode-3 blends forced (signed like the vendor module)
+.PHONY: t31_binoracle_adrfpgas
+ORACLES += t31_binoracle_adrfpgas
+t31_binoracle_adrfpgas:
+	./t31_binoracle/run.sh adrfpgas
+
 # openimp #1878: T31 custom AE library open: tisp_ae_algo_init and the exposure fill of the ioctl vs the vendor module
 .PHONY: t31_binoracle_p1878 t31_binoracle_p1878o
 ORACLES += t31_binoracle_p1878 t31_binoracle_p1878o
