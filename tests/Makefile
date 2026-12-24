@@ -4465,3 +4465,11 @@ t32_list_ho1224_check:
 CHECK_TARGETS += t32_glue_ho1224_check
 t32_glue_ho1224_check:
 	sh ./check_ho1224_t32_glue.sh --mutate
+
+# openimp #1820: T40 hand oracles for the reval1224 rows without an automatic proof (stock tx-isp-t40.ko against ours
+# in Unicorn with valid object graphs + instruction mutants; needs T40_OEM_KO and T40_RECOVERED_NOINL_O)
+.PHONY: t40_ho1224_check
+CHECK_TARGETS += t40_ho1224_check
+ORACLES += t40_ho1224_check
+t40_ho1224_check:
+	sh ./check_t40_ho1224.sh
