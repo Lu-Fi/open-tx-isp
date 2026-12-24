@@ -752,6 +752,15 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - Guard `check_t41_ivdc_reset_1262.sh --mutate`: new check (no reset re-check loop, no 0x70/0x88 writes in the init body) fails
   on the old code; the re-spin mutant is caught. Device closure (40 forced Helix IVDC timeouts on .34) is owed.
 
+## 2026-12-24: T41 sensor_get_normal_fps divides like stock (openimp #2145)
+
+- The `get_normal_fps` sensor hook returned `((fps_num + core) << 8) & 0xff00`: it added the core pointer to the
+  numerator, never divided by the denominator and dropped the fraction. Stock tx-isp-t41.ko 0x12a30 returns the Q8
+  of num / den from the packed word at core + 0x178 + ch * 0x60 (divu 0x12a54 / 0x12a68, andi 0xffff); ours does
+  the same now (25/2 -> 0xc80, 30000/1001 -> 0x1df8). den 0 gives 0 like the XBurst2 divu (#1501).
+  Proof: `t41_normal_fps_2145_check` (source guard, 3 source mutants; `oracle_t41_normal_fps_2145.py` 3000 cases
+  vs stock, 0 mismatches, 19/19 instructions; old code 2839 mismatches; 5 rebuilt source mutants die). Host only.
+
 ## 2026-12-24: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
 
 - `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second
