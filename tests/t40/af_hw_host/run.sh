@@ -22,6 +22,7 @@ for m in 's/z--;/z++;/' 's/- 14U) \/ (int32_t)cols/- 44U) \/ (int32_t)cols/' 's/
 	"$OUT/m$n" > /dev/null && { echo "t40_af_hw_host: mutant $n NOT detected"; exit 1; }
 done
 echo "t40_af_hw_host: $n mutants detected"
+echo "t40_af_hw_host: $n/$n source mutations killed"   # the form tests/hand_oracle_allow.tsv guards are read by
 if [ -r "${T40_OEM_KO:-}" ] && python3 -c 'import unicorn, elftools' 2>/dev/null; then
 	python3 "$HERE/../../../tools/ko_emu/oracle_t40_af_hw_1212.py" "$T40_OEM_KO" "$OUT/t" --n "${N:-600}" | tail -1
 else
