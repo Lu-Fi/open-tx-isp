@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T33 ISP soft reset follows the T33 vendor sequence (openimp #2178)
+- After the stop ack the T33 build pulsed the ISP soft reset like the T32 ko (stop released and reset set in one
+  write, reset cleared one access later). tx-isp-t33.ko private_reset_tx_isp_module 0x164f8-0x1658c sets SRBC bit 22
+  with the stop request (bit 21) still held, waits, clears bit 22, waits, then clears bit 21. The T33 build now does
+  that (t32_srbc_reset_pulse; also after the #544 retry); T32 is unchanged. The waits follow the vendor: msleep(2),
+  udelay(1000) with `zeratul_open` (T32 ko 0x177dc, T33 ko 0x164c4; the parameter was accepted but unused).
+  Host model `make -C tests t32_srbc_2178_check` (driver bodies of both builds vs the transcribed vendor function,
+  ack after 0..499 polls, both zeratul_open values; 12 mutants killed). Device proof owed: T33L 200 x open/close,
+  stop-ack retries counted (srbc_debug=1).
+
 ## 2026-12-24: T33 VIC hold release 0x4410 for sensor data type 2 (openimp #2177)
 - After a sensor flip (0x73) and a day/night bin switch the T33 build released the VIC hold (VIC 0x1a8, both
   VICs) always with 0x4440. tx-isp-t33.ko isp_vic_interrupt_service_routine 0x2fc8-0x2ff4 writes 0x4410 when the
