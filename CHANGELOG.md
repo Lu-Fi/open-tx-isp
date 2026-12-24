@@ -965,6 +965,14 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   live anywhere. Without either the target SKIPs as before, now naming `T32_ORACLE_REF`.
   Guard `t32_oracle_refinput_1912_check` (SKIP reason without, PASS of t32_ccmx / t32_aeb with the reference).
 
+## 2026-12-24: T40: driver review fixes (openimp #2115 ...)
+
+- `settle_time_cal` (#2115): the stock windows 300..399 -> 8 (stock 0x87dc) and 400..499 -> 11 (stock 0x87ec) were
+  missing: a MIPI rate of 300..399 gave settle 11 and 400..499 fell through to 70 (written to the five D-PHY settle
+  registers by `csi_phy_start`). Now a straight window chain like stock. Proof: `check_t40_rev1224.sh` (stock ko in
+  Unicorn, every window edge, 67/67 stock instructions, 60/60 mutants killed). Not device-tested (no test sensor in
+  the window).
+
 ## 2026-12-24: T40: buffer free, CSI stream-on test, shadow busy bit, log lines like stock (openimp #1914 - #1917, #1905)
 
 - `__vb2_queue_free` (#1914): every released buffer struct is freed with `private_kfree` before its slot is cleared

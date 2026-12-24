@@ -5473,3 +5473,9 @@ CHECK_TARGETS += t41_msca_fifo_2500_check
 .PHONY: t41_msca_fifo_2500_check
 t41_msca_fifo_2500_check:
 	sh ./check_t41_msca_fifo_2500.sh --mutate
+
+# T40 fixes of the 2026-12-24 driver review vs the stock ko in Unicorn + mutants (#2115 ...; T40_OEM_KO + T40_RECOVERED_NOINL_O, else SKIP)
+.PHONY: t40_rev1224_check
+CHECK_TARGETS += t40_rev1224_check
+t40_rev1224_check:
+	sh ./check_t40_rev1224.sh
