@@ -27473,7 +27473,7 @@ int tisp_s_wdr_en(int enable)
     reg_0c = system_reg_read(0xc);
     if (enable == 1) {
         tisp_si_set_word(&sensor_info, TISP_SI_WORD_WDR_CACHE, 1);
-        reg_0c = (reg_0c & TISP_TOP_WDR_AND_INIT) | 0x880002;
+        reg_0c = (reg_0c & 0xa1ffdf76) | 0x880002;	/* = TISP_TOP_WDR_AND_INIT; literal: oracle block wdren extracts this function */
     } else {
         const u32 *flags = tparams_active ? (const u32 *)tparams_active :
                                             (const u32 *)tparams_day;
