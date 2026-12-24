@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 IRQ gate keeps the state of a shared line while a holder remains (openimp #1902)
+- `tx_isp_free_irq` cleared the disable-depth gate entry of the line after every `free_irq()`. With a second
+  holder left on a gated line (kernel depth 1) the next `t31_irq_gate_enable()` saw a fresh entry and never called
+  `enable_irq()`: the line stayed off for the remaining holder. The gate now counts this driver's requests per
+  line (`t31_irq_gate_hold` in `tx_isp_request_irq`, `t31_irq_gate_release` in `tx_isp_free_irq`) and forgets the
+  line only with the last one (`irq_has_action()` is not exported on 3.10). The gate is open-stack code (the
+  stock driver calls enable_irq / disable_irq unpaired), so no vendor behaviour changes.
+  Guard `tests/check_t31_irq_gate_1902.sh --mutate`: host model of the line state, 4 sequences, 3/3 mutants die.
+  Not device-tested (host model + build only).
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),

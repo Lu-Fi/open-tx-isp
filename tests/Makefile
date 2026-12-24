@@ -2535,6 +2535,11 @@ t23_irq_reload_1812_check:
 t21_irq_reload_1812_check:
 	sh ./check_irq_noautoen_1812.sh t21
 CHECK_TARGETS += t41_irq_reload_1812_check t31_irq_reload_1812_check t23_irq_reload_1812_check t21_irq_reload_1812_check
+# openimp #1902: T31 IRQ gate keeps its state while another holder of a shared line remains (host model + mutants)
+t31_irq_gate_1902_check:
+	sh ./check_t31_irq_gate_1902.sh --mutate
+CHECK_TARGETS += t31_irq_gate_1902_check
+.PHONY: t31_irq_gate_1902_check
 
 # T40 module exit gates the ISP/CSI clocks it enabled (#152)
 t40_clk_teardown_check:
