@@ -5436,3 +5436,10 @@ t23_sensor_unbind_2088_check:
 CHECK_TARGETS += t23_dqbuf_no_dump_2518_check
 t23_dqbuf_no_dump_2518_check:
 	sh ./check_t23_dqbuf_no_dump_2518.sh --mutate
+
+# openimp #2143: T41 REQBUFS index base = count after the free (stock 0x116ec / 0x11744), count = allocated (0x117d4)
+CHECK_TARGETS += t41_reqbufs_2143_check
+ORACLES += t41_reqbufs_2143_check
+.PHONY: t41_reqbufs_2143_check
+t41_reqbufs_2143_check:
+	sh ./check_t41_reqbufs_2143.sh --mutate

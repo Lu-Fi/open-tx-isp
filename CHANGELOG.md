@@ -30,6 +30,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t23_dqbuf_no_dump_2518_check`: the real `t23_vfc_dqbuf` and `isp_printf` bodies on the host, red on the old code,
   4 mutants die.
 
+## 2026-12-26: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
+
+- `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second
+  REQBUFS(n) without REQBUFS(0) stored `buffers[old + i]` past `buffers[64]` (over the count word +0x218, the busy
+  flag, remote and channel id) and set count = old + n. Stock frame_channel_unlocked_ioctl (tx-isp-t41.ko 0x11320)
+  re-reads +0x218 after the free (0x116ec / 0x11744) and stores count = allocated (0x117d4); ours does the same now.
+  Proof: `t41_reqbufs_2143_check` (source guard, 4 source mutants; `oracle_t41_reqbufs_2143.py` sequences of
+  REQBUFS calls vs stock, 0 mismatches, every branch instruction run; old code 173 of 400 cases differ). Host only,
+  no device run.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
