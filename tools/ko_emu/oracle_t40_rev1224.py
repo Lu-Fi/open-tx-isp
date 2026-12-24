@@ -8,6 +8,7 @@ ordered callee log with rendered log lines, all objects; --mutants K single-inst
   cfgload  Tzn_Msca_cfg_load (#2116: its post-scale crop block 0x6c6e8..0x6c7bc is the helper t40_msca_crop_words
            that the default MSCA programming now uses as well)
   explist  tisp_ae_api_get_exp_list (#2118: the ladder is the pointer at ctx + 348, stock 0x2ce8c)
+  vin      vin_s_stream (#2123: stream mode at attr + 0x13c, video ops at ops + 4, stock 0x64e4)
 Nothing of the vendor module is stored here.
 """
 import os, random, sys
@@ -92,22 +93,82 @@ H.Side.run = run2
 _init = H.Side.__init__
 def side_init(self, path, traps, ours=False):
     _init(self, path, traps, ours)
+    self.e.hle["fp0"] = lambda _: self.h_fp0(_)
     if ours and "regtrace_is_kernel_ptr" in self.e.symaddr:
         e = self.e; e.stubname[e.symaddr["regtrace_is_kernel_ptr"]] = "regtrace_is_kernel_ptr"
         e.hle["regtrace_is_kernel_ptr"] = lambda _: (1 if (H.BASE <= self.a(1)[0] < e.end or H.HEAP <= self.a(1)[0] < H.HEAP + 0x1000000)
                                                     and not self.a(1)[0] & 3 else 0, self.g(H.UC_MIPS_REG_V1))
 H.Side.__init__ = side_init
 
+# vin_s_stream: VIN device (sensor[3] +0x11c, state[3] +0x138, input_num +0x148), sensors (ops +0xfc, attr +0x304),
+# ops {core, video}, core fsync +0xc, video s_stream +0; callbacks answer 0 / error codes from the case seed.
+H.RV["fp0"] = [0, 0, 0, -22 & H.M, 5]
+def h_fp0(self, _):
+    """callback: logged with both arguments as the harness compares them, plus whether the second one is word aligned
+    (the fsync value slot is a stack word: a misaligned slot pointer would be the same 'stack' value otherwise)"""
+    rv = self.plan("fp0"); a0, a1 = self.a(2); self.log.append(("fp0", a0, a1, a1 & 3))
+    return (rv, self.g(H.UC_MIPS_REG_V1))
+H.Side.h_fp0 = h_fp0
+def g_vin(r):
+    n = r.choice([1, 2, 3]); vinum = r.randrange(3)
+    sens = []
+    for i in range(3):
+        sens.append(None if r.random() < 0.15 else {"blob": r.randbytes(0x320), "mode": r.choice([0, 1, 2, 2, 3, r.randrange(1 << 32)]),
+                    "core": r.random() < 0.85, "fsync": r.random() < 0.85, "video": r.random() < 0.85, "sst": r.random() < 0.85})
+    if sens[vinum] and sens[vinum]["mode"] == 2:          # stock reads attr of every input before its NULL test (0x6670)
+        for i in range(n):
+            if sens[i] is None: sens[i] = dict(sens[vinum], blob=r.randbytes(0x320), mode=r.choice([0, 1, 2]))
+    c = {"n": n, "vinum": vinum, "sens": sens, "en": r.choice([0, 1, 1, r.randrange(1 << 32)]),
+         "state": [r.choice([2, 3, 4, 4, r.randrange(1 << 32)]) for _ in range(3)], "vin": r.randbytes(0x160)}
+    if r.random() < 0.2 and n > 1:                        # all-inputs mode with an empty input: see m_vin
+        c["vinum"] = n - 1; d = sens[n - 1] or dict(blob=r.randbytes(0x320), core=1, fsync=1, video=1, sst=1)
+        sens[n - 1] = dict(d, mode=2); sens[r.randrange(n - 1)] = None; c["null2"] = 1
+    return c
+def m_vin(self, f, c):
+    """all-inputs mode with an empty input: stock reads the attribute of the empty input (0x6670, oops); ours gives
+    -19 for it (beyond vendor).  The stock side gets ours expected from the stock flow with that one change."""
+    if not c.get("null2"): return None
+    e = self.e; e.heap_reset(); self.c = c; self.log = []; self.objs = []; self.late = {}
+    vin, init = f["build"](self, c); ptr = struct.unpack("<3I", e.read(vin + 0x11c, 12)); log = []
+    def cb(a0, a1):
+        k = sum(1 for x in log if x[0] == "fp0"); log.append(("fp0", a0, a1, a1 & 3))
+        return random.Random("%d/%s/%d" % (c["seed"], "fp0", k)).choice(H.RV["fp0"])
+    en, v = c["en"] & H.M, c["vinum"]; st = c["state"][v] & H.M; ret = 0; slot = H.STACK_TOP - 0x1000 - 0x20
+    if not ((st == 4) if en else (st != 4)):
+        for i in range(c["n"]):
+            d = c["sens"][i]
+            ret = -19 if d is None else (cb(ptr[i], init) if d["video"] and d["sst"] else -515)
+        for i in range(c["n"]):
+            d = c["sens"][i]
+            if d is None: ret = -19
+            elif d["mode"] & H.M: ret = cb(ptr[i], slot) if d["core"] and d["fsync"] else -515
+        if not ret & H.M: e.write(vin + 0x138 + 4 * v, struct.pack("<I", 4 if en else 3))
+    else: ret = 0
+    return (None, ret & H.M, tuple(log), tuple(e.read(a, n) for a, n in self.objs))
+def b_vin(s, c):
+    vin = bytearray(c["vin"]); ptr = []
+    for d in c["sens"]:
+        if d is None: ptr.append(0); continue
+        core = s.new(bytes(12) + struct.pack("<I", H.FP if d["fsync"] else 0)) if d["core"] else 0
+        video = s.new(struct.pack("<I", H.FP if d["sst"] else 0)) if d["video"] else 0
+        ops = s.new(struct.pack("<2I", core, video)); attr = s.new(bytes(0x13c) + struct.pack("<I", d["mode"] & H.M))
+        b = bytearray(d["blob"]); struct.pack_into("<I", b, 0xfc, ops); struct.pack_into("<I", b, 0x304, attr); ptr.append(s.new(bytes(b)))
+    struct.pack_into("<3I", vin, 0x11c, *ptr); struct.pack_into("<3I", vin, 0x138, *[x & H.M for x in c["state"]])
+    struct.pack_into("<I", vin, 0x148, c["n"])
+    return (s.new(bytes(vin)), s.new(struct.pack("<2I", c["en"] & H.M, c["vinum"])))
+
 H.FNS.update({
     "settle": dict(names=("settle_time_cal",), gen=g_settle, build=lambda s, c: (c["clk"],)),
     "cfgload": dict(names=("Tzn_Msca_cfg_load",), gen=g_cfgload, build=b_cfgload, traps=("system_reg_write",),
                     globals=(("mscaler_s0", STATE), ("mscaler_s1", STATE)), div=2),
     "explist": dict(names=("tisp_ae_api_get_exp_list",), gen=g_explist, build=b_explist, model=m_explist),
+    # equiv_words: li a0,9 is the id of our flight-recorder mark (regtrace_fr_mark, not part of any comparison)
+    "vin": dict(names=("vin_s_stream",), gen=g_vin, build=b_vin, equiv_words=(0x24040009,), model=m_vin),
 })
-MINE = "settle,cfgload,explist"
+MINE = "settle,cfgload,explist,vin"
 
 # our helpers that a compared function calls: their mutants must die in the same comparison
-MUTATE_TOO = {"Tzn_Msca_cfg_load": ("t40_msca_crop_words",)}
+MUTATE_TOO = {"Tzn_Msca_cfg_load": ("t40_msca_crop_words",), "vin_s_stream": ("t40_vin_call_s_stream", "t40_vin_call_fsync")}
 _mut = H.mutants
 def mutants(O, fn, k, rnd, differs, equiv):
     killed, n, alive = _mut(O, fn, k, rnd, differs, equiv)

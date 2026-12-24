@@ -32646,17 +32646,16 @@ struct t40_vin_stream_video_ops {
     int32_t (*s_stream)(void *sd, void *init);  /* +0x00 */
 };
 
-/* Sub-device ops: the stream callbacks live in the slot at +0x10. */
+/* Sub-device ops (struct tx_isp_subdev_ops): core at +0x00, video at +0x04. */
 struct t40_vin_stream_subdev_ops {
     struct t40_vin_stream_core_ops *core;       /* +0x00 */
-    uint8_t reserved_04[0x10 - 0x04];
-    struct t40_vin_stream_video_ops *video;     /* +0x10 */
+    struct t40_vin_stream_video_ops *video;     /* +0x04 (stock 0x656c lw v0,4(v0); #2123: was +0x10) */
 };
 
 /* Bound sensor attribute block; only its stream mode is used here. */
 struct t40_vin_stream_sensor_attr {
-    uint8_t reserved_000[0x4f0];
-    uint32_t stream_mode;           /* +0x4f0: enum t40_vin_stream_mode */
+    uint8_t reserved_000[0x13c];
+    uint32_t stream_mode;           /* +0x13c (stock 0x66c8 lw v0,316(v0)): enum t40_vin_stream_mode */
 };
 
 /* tx_isp_sensor as the VIN path sees it: ops table and bound attribute. */
@@ -32699,121 +32698,77 @@ struct t40_vin_stream_dev {
     uint8_t reserved_14c[0x160 - 0x14c];        /* 352 bytes in all */
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006454 origin=model_output original=vin_s_stream */
+/*
+ * Stock vin_s_stream (Eufy ko 0x64e4), the VIN video op.  init = { enable, input }.  Stream on of a running input and
+ * stream off of a stopped one return at once; without an active sensor only the state changes.  Otherwise by the
+ * stream mode of the sensor attribute (+0x13c; #2123: the lift read +0x4f0, past the attribute):
+ *   1 (frame sync): the sensor's s_stream (result ignored), then its core fsync op (missing: -515);
+ *   2 (all inputs): only the last input does the work: s_stream of every input, then fsync of every input whose
+ *     mode is not 0; the last result counts (no sensor -19, no op -515);
+ *   else: the sensor's s_stream (missing: -515).
+ * A non-zero result is returned; 0 sets the state to 4 (on) or 3 (off).  Beyond vendor: the all-inputs fsync walk
+ * skips an empty input before it reads its attribute (stock 0x6670 reads it first and oopses).
+ */
+static int32_t t40_vin_call_s_stream(struct t40_vin_stream_sensor *sd, struct t40_vin_stream_initarg *init)
+{
+    struct t40_vin_stream_video_ops *video = sd->ops->video;
+
+    if (!video || !video->s_stream)
+        return -ENOIOCTLCMD;
+    return video->s_stream(sd, init);
+}
+
+static int32_t t40_vin_call_fsync(struct t40_vin_stream_sensor *sd, void *value)
+{
+    struct t40_vin_stream_core_ops *core = sd->ops->core;
+
+    if (!core || !core->fsync)
+        return -ENOIOCTLCMD;
+    return core->fsync(sd, value);
+}
+
 int32_t vin_s_stream(void *vin_arg, int32_t *init_arg)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x09, (uint32_t)(uintptr_t)init_arg);
     struct t40_vin_stream_dev *vin = (struct t40_vin_stream_dev *)vin_arg;
     struct t40_vin_stream_initarg *init = (struct t40_vin_stream_initarg *)init_arg;
-    int32_t result = init->enable;
     struct t40_vin_stream_sensor *sensor = vin->sensor[init->vinum];
     uint32_t state = vin->state[init->vinum];
+    int32_t sync_value;      /* value slot handed to the core fsync op (stock sp + 16) */
+    int32_t ret = 0;
+    uint32_t i;
 
-    if (result != 0) {
-        if (state == T40_VIN_MODULE_RUNNING) {
-            return 0;
-        }
-        if (sensor != NULL) {
-            goto stream_sensor;
-        }
-store_running:
-        vin->state[init->vinum] = T40_VIN_MODULE_RUNNING;
+    if (init->enable ? state == T40_VIN_MODULE_RUNNING : state != T40_VIN_MODULE_RUNNING)
         return 0;
-    }
 
-    if (state != T40_VIN_MODULE_RUNNING) {
-        return result;
-    }
-
-    if (sensor == NULL) {
-store_init:
-        vin->state[init->vinum] = T40_VIN_MODULE_INIT;
-        return 0;
-    }
-
-stream_sensor:
-    {
+    if (sensor) {
         uint32_t mode = sensor->attr->stream_mode;
-        int32_t (*stream_fn)(void *, void *);
-        void *stream_arg;
-        int32_t *sync_value;      /* value slot handed to the core fsync op */
 
         if (mode == T40_VIN_STREAM_SINGLE) {
             struct t40_vin_stream_video_ops *video = sensor->ops->video;
-            if (video != NULL) {
-                int32_t (*s_stream)(void *, void *) = video->s_stream;
-                if (s_stream != NULL) {
-                    s_stream(sensor, init);
-                }
-            }
-            struct t40_vin_stream_core_ops *core = sensor->ops->core;
-            if (core != NULL) {
-                stream_fn = core->fsync;
-                stream_arg = &sync_value;
-                if (stream_fn != NULL) {
-                    goto call_stream;
-                }
-            }
+
+            if (video && video->s_stream)
+                video->s_stream(sensor, init);
+            ret = t40_vin_call_fsync(sensor, &sync_value);
         } else if (mode == T40_VIN_STREAM_ALL) {
-            int32_t *j = 0;   /* per-input walk of the all-inputs mode */
-            if (vin->input_num != init->vinum + 1) {
-stream_done_store:
-                if (init->enable == 0) {
-                    goto store_init;
-                }
-                goto store_running;
+            if (vin->input_num == (uint32_t)init->vinum + 1) {
+                /* stock sets -19 for an empty input; the last input walked is this one (sensor set), so its
+                 * result always replaces that value */
+                for (i = 0; i < vin->input_num; i++)
+                    if (vin->sensor[i])
+                        ret = t40_vin_call_s_stream(vin->sensor[i], init);
+                for (i = 0; i < vin->input_num; i++)
+                    if (vin->sensor[i] && vin->sensor[i]->attr->stream_mode)
+                        ret = t40_vin_call_fsync(vin->sensor[i], &sync_value);
             }
-            result = 0;
-            for (; (uintptr_t)j < vin->input_num; j = (int32_t *)(uintptr_t)((uintptr_t)j + 1)) {
-                struct t40_vin_stream_sensor *entry = vin->sensor[(uintptr_t)j];
-                result = -ENODEV;
-                if (entry != NULL) {
-                    struct t40_vin_stream_video_ops *video = entry->ops->video;
-                    result = -ENOIOCTLCMD;
-                    if (video != NULL) {
-                        int32_t (*s_stream)(void *, void *) = video->s_stream;
-                        if (s_stream != NULL) {
-                            result = s_stream(entry, init);
-                        }
-                    }
-                }
-            }
-            for (int32_t n = 0; n < (int32_t)vin->input_num; n += 1) {
-                struct t40_vin_stream_sensor *entry = vin->sensor[n];
-                if (entry->attr->stream_mode != 0) {
-                    result = -ENODEV;
-                    if (entry != NULL) {
-                        struct t40_vin_stream_core_ops *core = entry->ops->core;
-                        result = -ENOIOCTLCMD;
-                        if (core != NULL) {
-                            int32_t (*fsync)(void *, void *) = core->fsync;
-                            if (fsync != NULL) {
-                                result = fsync(entry, &sync_value);
-                            }
-                        }
-                    }
-                }
-            }
-            goto stream_result;
+        } else {
+            ret = t40_vin_call_s_stream(sensor, init);
         }
-        {
-            struct t40_vin_stream_video_ops *video = sensor->ops->video;
-            if (video != NULL) {
-                stream_fn = video->s_stream;
-                stream_arg = init;
-                if (stream_fn != NULL) {
-call_stream:
-                    result = stream_fn(sensor, stream_arg);
-                }
-            }
-        }
-stream_result:
-        if (result != 0) {
-            return result;
-        }
-        goto stream_done_store;
+        if (ret)
+            return ret;
     }
-    return -ENOIOCTLCMD;
+    vin->state[init->vinum] = init->enable ? T40_VIN_MODULE_RUNNING : T40_VIN_MODULE_INIT;
+    return 0;
 }
 
 /* Stock tx_isp_vin_init (ko 0x6700, 53 insns), the VIN core-ops init.  initarg = { enable, input number }: runs the
