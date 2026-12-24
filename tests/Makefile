@@ -4893,3 +4893,10 @@ ORACLES += t41_bcsh_ct_update_2154_check
 .PHONY: t41_bcsh_ct_update_2154_check
 t41_bcsh_ct_update_2154_check:
 	sh ./check_t41_bcsh_ct_update_2154.sh --mutate
+
+# openimp #2146 A-04: T41 core remove cancels the frame works before the deinit
+CHECK_TARGETS += t41_core_remove_2146_check
+ORACLES += t41_core_remove_2146_check
+.PHONY: t41_core_remove_2146_check
+t41_core_remove_2146_check:
+	sh ./check_t41_core_remove_2146.sh --mutate
