@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 BCSH RGB offset has its full size (openimp #2020)
+- `tiziano_bcsh_Toffset_RGBYUV` multiplied without the `<< 6` of the input and floored the sum: the offset through
+  the RGB->YUV matrix was 64 times too small (OffsetRGB had no visible effect). Now as stock 0x29384:
+  `fix_point_mult2_32(16, |M|, |in| << 6)` per term, 32-bit sum, divided by 64 toward zero.
+- Proof: binary oracle `t31_binoracle_bcshtoff` (4 mutations). Not device-tested.
+
 ## 2026-12-24: T31 defog soft process is the vendor algorithm (openimp #2003)
 - `tisp_defog_soft_process` was a simplified rewrite. Now `driver/t31/tx_isp_t31_defog_soft.h` follows the stock
   function (0x42984): fog score = four per-block threshold lookups (R, G, B, Y in `defog_t_par_list1`) plus 15 window
