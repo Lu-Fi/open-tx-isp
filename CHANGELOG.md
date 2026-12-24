@@ -342,6 +342,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   are checked on our side. 17 built source mutations are killed. Test only, no driver change.
 - `tests/ho1224_kobj.sh`: builds one driver unit with the kernel compile recipe of the binary oracles.
 
+## 2026-12-24: tests: T41 block deinits and fs_suspend_module proven by hand specs; fs_pm guard wired (openimp #1820 #1918)
+- The automatic oracle gave `tisp_{bcsh,blc,dmsc,dpc,gamma,gib,hldc,wdr}_deinit` and `fs_suspend_module` no verdict
+  (ALIAS-MMIO): the generated spec passes a random word as channel / device pointer, so the stock code indexes far
+  outside its slot array. Hand specs in `tools/ko_emu/hand_t41/` (channel 0..3, live slots, `tpm_cb` hook table
+  compared; fs device with the state word on the signed edges, NULL / ERR_PTR / first valid pointer) make all nine
+  PROVEN against the stock T41 ko with dying source mutants. Tests only, no driver change.
+- `check_t41_fs_pm_1472.py` and `t41_fs_pm_1472_oracle.py` (openimp #1472) were in the tree but run by nothing; new
+  make target `t41_fs_pm_1472_check` (source guard, 7 source mutants, Unicorn oracle with `T41_OEM_KO` +
+  `T41_RECOVERED_O`).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env

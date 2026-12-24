@@ -4743,3 +4743,10 @@ CHECK_TARGETS += check_binoracle_uninit_pin_2249
 ORACLES += check_binoracle_uninit_pin_2249
 check_binoracle_uninit_pin_2249:
 	sh ./check_binoracle_uninit_pin_2249.sh
+
+# openimp #1472 / #1918: the T41 fs_resume_module / fs_suspend_module guard and its vendor oracle were never wired into
+# the check (found 2026-12-24); source guard + mutants, Unicorn oracle with T41_OEM_KO + T41_RECOVERED_O
+.PHONY: t41_fs_pm_1472_check
+CHECK_TARGETS += t41_fs_pm_1472_check
+t41_fs_pm_1472_check:
+	sh ./t41_fs_pm_1472_check.sh --mutate
