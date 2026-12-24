@@ -276,6 +276,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-24: T31 AWB: a frame without pixels leaves CT detection through the stock fail exit (openimp #2028, part)
+- `Tiziano_Awb_Ct_Detect` with no zone above the pixel threshold only broke the inner loop and ran on with all
+  zones clamped to the (rg_pos[0], bg_pos[0]) corner; the stock leaves at once with status 1, CT 5000 and unity
+  ratios (0x1a160 `b 0x1b30c`). Visible when the weight mesh is not 0 at that corner, e.g. the flat mesh of AWB
+  algorithm 1 (#2018): ours reported a white point and kept the gain ramp running.
+- Proof: with the next entry (`t31_awb_fpga_oracle` runs algorithm 1 over empty scenes; mutation back to `break`
+  dies). The cluster-mode part of the issue (B5-01) is open.
+
 ## 2026-12-24: T31 a failed tuning-bin re-load no longer leaves the zeroed bank marked as loaded (openimp #2014, part)
 - `tisp_init` zeroes the day / night banks before every load, but `tuning_bin_loaded` was only ever set: after one
   good load, a later `tisp_init` whose load failed (bin removed, other sensor name) made every `*_params_refresh`
