@@ -4571,3 +4571,9 @@ t32_mxu2_par_1836_check:
 CHECK_TARGETS += t3x_flip_text_1909_check
 t3x_flip_text_1909_check:
 	sh ./check_t3x_flip_text_1909.sh --mutate ../driver/t32
+
+# openimp #1927: T32 / T33 frame channel has one opener, a second open is -EBUSY (beyond vendor)
+.PHONY: t32_fcopen_1927_check
+CHECK_TARGETS += t32_fcopen_1927_check
+t32_fcopen_1927_check:
+	sh ./t32_fcopen_1927_host.sh --mutate
