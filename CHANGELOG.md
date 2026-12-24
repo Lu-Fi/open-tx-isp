@@ -1175,6 +1175,20 @@ All in `driver/t40/tx_isp_t40_recovered.c`, vendor = tx-isp-t40.ko md5 b311092b.
 - #1855 `tx_isp_csi_activate_subdev`: clocks clks[0..n-1] (was 1..n), state steps under the spinlock at +592; the vendor's unlock of the never-locked mutex at +576 is left out (beyond vendor, `docs/BEYOND_VENDOR.md`); readable.
 - Proof: `tests/t40_gapfix_1848_oracle.sh` (Unicorn, vendor vs ours, hand state specs `tools/ko_emu/hand_t40/*.spec`, 600 - 2400 cases per function, 0 mismatches; each spec fails on the code before the fix). Pinned + normalised compare: only these 8 functions differ, 1791 SAME. `tests/check_t40_vic_layout_1535.sh` follows the new flag store text.
 
+## 2026-12-24: T31 hand oracles for nine functions without an automatic spec; CSI slake tests the clock array like stock (openimp #1820, #1913)
+- `tests/check_ho1224_t31.sh` + `tools/ko_emu/oracle_ho1224_t31.py` (make target `ho1224_t31_check`): the stock
+  tx-isp-t31.ko function and our object run in Unicorn on random and edge states, callees trapped and scripted.
+  Covered: `private_capable`, `private_clk_put`, `private_i2c_transfer`, `private_i2c_set_clientdata`,
+  `private_i2c_del_driver`, `private_i2c_add_driver` (+ our `private_i2c_add_driver_addr` behind it),
+  `tx_isp_csi_slake_subdev`, `tisp_sdns_refresh_gain` (= stock `tisp_sdns_all_reg_refresh(gain)`). The stock
+  wrappers call through the kernel interface table (slot read from the stock instruction), ours call the kernel
+  function; our own additions (sensor-info list, sensor module as i2c driver owner, NULL clock entries skipped, CSI
+  state mirror) are listed in the oracle header and checked on our side. 23 source mutations are built and killed.
+- `tx_isp_csi_slake_subdev` walked `sd->clks` when it was an error pointer; stock tests `clks < 0xfffff001`
+  (0x5114). Now the stock test (our `clks` is only ever the array or NULL, so no field effect). Not device-tested
+  (error path; oracle-proven, not bit-exact).
+- `tests/ho1224_kobj.sh`: builds one driver unit with the kernel compile recipe of the binary oracles.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
