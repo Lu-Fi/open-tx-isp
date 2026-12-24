@@ -100,6 +100,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   binary oracle with the hand spec `tools/ko_emu/hand_t23/tiziano_dmsc_init.spec` (both callees with their arguments
   and order, the gain latch `.data+0x34930`, the result). Tests only, no driver change.
 
+## 2026-12-24: tests: 7.x recipe and model proof for the T41 V4L2 sensor bridge (openimp #1820, #1604)
+- `tx_isp_t41_v4l2_sensor.c` is built only for mainline kernels and has no stock counterpart, so the re-validation
+  could neither compile nor compare it. `check_t41_v4l2_k7_1820.sh` builds the unit with the flags of a 7.x
+  open-tx-isp build (`T41_V4L2_KBUILD_CMD`) and `t41_v4l2_k7_model.py` runs `tx_isp_t41_v4l2_sensor_get` (with the
+  inlined `t41_v4l2_sensor_get_locked`) in Unicorn against the behaviour written down from the source: lock first /
+  unlock last, early returns, active sensor, lookup miss, missing controls (8 cases). 50 of 53 instruction mutants on
+  the modelled paths die. Not modelled: the attach path after the control check (needs a live V4L2 subdev).
+  Make target `t41_v4l2_k7_1820_check`; it joins `CHECK_TARGETS` once the oracle environment provides the input.
+
 ## 2026-12-24: tests: T41 block deinits and fs_suspend_module proven by hand specs; fs_pm guard wired (openimp #1820 #1918)
 - The automatic oracle gave `tisp_{bcsh,blc,dmsc,dpc,gamma,gib,hldc,wdr}_deinit` and `fs_suspend_module` no verdict
   (ALIAS-MMIO): the generated spec passes a random word as channel / device pointer, so the stock code indexes far
