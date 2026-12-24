@@ -14007,6 +14007,15 @@ static int regtrace_t23_sensor_registered;
 #define REGTRACE_T23_ATTR_MIPI_HCROP_DIFF 0x44U
 #define REGTRACE_T23_ATTR_MIPI_VCOMP 0x48U
 #define REGTRACE_T23_ATTR_MIPI_HCOMP 0x4cU
+/* u16 mipi_sc crop starts (stock tx_isp_vic_start: 0x110..0x11c, 0x104/0x108) */
+#define REGTRACE_T23_ATTR_MIPI_SC_50 0x50U
+#define REGTRACE_T23_ATTR_MIPI_SC_52 0x52U
+#define REGTRACE_T23_ATTR_MIPI_SC_54 0x54U
+#define REGTRACE_T23_ATTR_MIPI_SC_56 0x56U
+#define REGTRACE_T23_ATTR_MIPI_SC_58 0x58U
+#define REGTRACE_T23_ATTR_MIPI_SC_5A 0x5aU
+#define REGTRACE_T23_ATTR_MIPI_SC_5C 0x5cU
+#define REGTRACE_T23_ATTR_MIPI_SC_5E 0x5eU
 #define REGTRACE_T23_ATTR_MIPI_LINE_SYNC_MODE 0x60U
 #define REGTRACE_T23_ATTR_MIPI_WORK_START 0x64U
 #define REGTRACE_T23_ATTR_MIPI_DATA_TYPE_EN 0x68U
@@ -16716,12 +16725,15 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
 
     frame_mode = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_FRAME_MODE);
     sensor_mode = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_SENSOR_MODE);
+    /* stock: 0 / 1 / 2, any other mode is logged and 0x1ac/0x1a8 stay (#2092) */
     if (frame_mode == 1)
         frame_mode_reg = 0x4140;
     else if (frame_mode == 2)
         frame_mode_reg = 0x4240;
-    else
+    else if (frame_mode == 0)
         frame_mode_reg = 0x4440;
+    else
+        frame_mode_reg = 0;
 
     if (regtrace_t23_source_csi_stream && regtrace_t23_csi_sd)
         regtrace_t23_csi_core_ops_init_repaired(
@@ -16746,14 +16758,20 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_FID_MODE) << 2) |
         sensor_mode;
     writel(format_control, base + 0x10c);
+    /* stock tx_isp_vic_start (8237acb1 0x424-0x46c): u16 mipi_sc fields (#2092) */
     writel((image_width << 16) |
-           regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_HCROP_DIFF),
+           regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_50),
            base + 0x110);
-    writel(0, base + 0x114);
-    writel(0, base + 0x118);
-    writel(0, base + 0x11c);
-    writel(frame_mode_reg, base + 0x1ac);
-    writel(frame_mode_reg, base + 0x1a8);
+    writel(regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_54), base + 0x114);
+    writel(regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_58), base + 0x118);
+    writel(regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_5C), base + 0x11c);
+    if (frame_mode_reg) {
+        writel(frame_mode_reg, base + 0x1ac);
+        writel(frame_mode_reg, base + 0x1a8);
+    } else {
+        printk(KERN_WARNING "t23: VIC start unsupported frame mode %u reason=%s\n",
+               frame_mode, reason ? reason : "?");
+    }
     writel(0x10, base + 0x1b0);
     wmb();
 
@@ -16774,9 +16792,15 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
     if (ret)
         return ret;
 
-    writel(0, base + 0x104);
-    writel(0, base + 0x108);
-    writel(1, base + 0x10);
+    /* stock 0x520-0x550 (#2092) */
+    writel((regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_56) << 16) |
+           regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_52), base + 0x104);
+    writel((regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_5E) << 16) |
+           regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_5A), base + 0x108);
+    /* open delta (device-tested, START_STOP doc): 0x10 = 1 for OTHER_MIPI;
+     * SONY_MIPI keeps the stock 0x20000 written above (#2092) */
+    if (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_MODE) != 1)
+        writel(1, base + 0x10);
     writel(1, base + 0x0);
     wmb();
 

@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 VIC start programs the sensor crop words like stock (openimp #2092)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_vic_start_repaired` against stock `tx_isp_vic_start`
+  (tx-isp-t23.ko 8237acb1, .text 0x290): reg 0x110 low half came from `attr+0x44` (the hcrop flag, le32) instead of
+  u16 `attr+0x50`; 0x114/0x118/0x11c and 0x104/0x108 were forced 0 instead of u16 `attr+0x54/0x58/0x5c` and
+  `0x56<<16|0x52` / `0x5e<<16|0x5a`; an invalid frame mode wrote 0x4440 into 0x1ac/0x1a8 (stock logs and skips);
+  the open `0x10 = 1` after the idle wait overwrote the SONY_MIPI value 0x20000. All like stock now; the documented
+  open delta `0x10 = 1` stays for OTHER_MIPI (device-tested). No change for sensors with zero crop words and
+  OTHER_MIPI (all tested so far). `driver/t23/docs/START_STOP_SEQUENCE_STOCK_VS_OPEN.md` updated.
+- Guard `t23_vic_start_2092_check`: host model of the real body, 400 random attrs x frame modes x MIPI modes against
+  the stock field table, 11 source mutants (the four old defects first) die. Host proof only.
+
 ## 2026-12-24: T23 AWB zone weights take effect like stock (openimp #2098)
 - `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the zone weight mesh (`_awb_wght` of
   the bin) was used only in the distance normaliser; stock `Tiziano_Awb_Ct_Detect` weights both means with it:
