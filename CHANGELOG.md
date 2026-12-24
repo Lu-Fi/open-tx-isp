@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 dead AWB CT-trend lift removed (openimp #1755)
+- `tisp_awb_get_ct_trend` (stock 0x20a70) and its only caller `tisp_g_awb_ct_trend` (stock 0x665a4) are deleted from
+  `driver/t23/tx_isp_t23_core.c`: no caller in any build variant; the AWB CT-trend get runs through
+  `t23x_awb_trend_get`, which copies the six words like the stock. The lifted loop stepped 16 bytes towards 24 and
+  never ended. Three stale `tests/lifted_ptr_scale_baseline.txt` rows go with them; list
+  `driver/t23/audit/removed_dead_1224.tsv`. Host/build only, no device change.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),

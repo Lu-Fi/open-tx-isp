@@ -1089,7 +1089,7 @@ Those controls are served by the regtrace path (`tx_isp_t23_tuning_ext.h` / `.in
 callers never pass them). Kept although now unreferenced (own hand work or oracle/guard names them):
 `apical_isp_gamma_s_attr`, `tisp_hv_flip_enable`, `tisp_msca_api_set_mirr_flip`, `tisp_lsc_hvflip`,
 `apical_isp_sensor_hvflip_update`, `tisp_s_ae_it_max`, `fix_point_div_64`, `tisp_s_Gamma`, `tisp_api_gamma_param_set`, and helpers that
-still have older dead callers (`tisp_g_ev_attr`, `tisp_awb_get_ct_trend`, `tisp_g_awb_start`,
+still have older dead callers (`tisp_g_ev_attr`, `tisp_g_awb_start`,
 `tisp_g_adr_str_internal`, `tisp_g_defog_str_internal`, `tiziano_g_awb_start`).
 Size of tx_isp_t23_core.o: text 590752 -> 580028, data 60045 -> 59101, bss 392884 -> 391796.
 
@@ -1110,3 +1110,9 @@ The lifted AutoZoom helpers `apical_isp_autozoom_s_attr` / `_g_attr` and `tisp_s
 `tisp_g_autozoom_control` (stock 0x5e48 / 0x7c90 / 0x66d1c / 0x66e5c) lost their only caller with the s_ctrl/g_ctrl
 tail (round 1); AutoZoom 0x80000e8 runs through `t23x_autozoom_set` / `t23x_autozoom_get` (`tx_isp_t23_tuning_ext.inc`).
 List: `audit/removed_dead_1221.tsv`. `tx_isp_vic_start` is `noinline` so the #1424 oracle can stub it, as in the stock ko.
+
+## Removed dead lifted code, round 4 (2026-12-24, openimp #1755)
+
+`tisp_awb_get_ct_trend` and its only caller `tisp_g_awb_ct_trend` (stock 0x20a70 / 0x665a4) had no caller: the AWB CT
+trend get of `apical_isp_core_ops_g_ctrl` runs through `t23x_awb_trend_get` (`tx_isp_t23_tuning_ext.h`), which copies
+the six words like the stock. The lifted copy loop stepped 16 bytes and never ended. List: `audit/removed_dead_1224.tsv`.

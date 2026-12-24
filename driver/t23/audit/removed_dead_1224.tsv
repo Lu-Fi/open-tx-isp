@@ -1,0 +1,7 @@
+# Removed dead lifted T23 code, 2026-12-24 (openimp #1755). Columns: function, stock tx-isp-t23.ko address, removed lines.
+# Stock caller apical_isp_core_ops_g_ctrl (@0x97e8 calls tisp_g_awb_ct_trend) is live; ours reads the AWB CT trend with
+# t23x_awb_trend_get (tx_isp_t23_tuning_ext.h, the six words after the enable word, like stock 0x20a70), so these two had
+# no caller in any build variant. The lifted copy loop stepped 16 bytes and never reached 24 (endless, wrote past out).
+# Restore: git show <commit>^:driver/t23/tx_isp_t23_core.c
+tisp_awb_get_ct_trend	0x20a70	27 (+ prototype)
+tisp_g_awb_ct_trend	0x665a4	12 (+ prototype)
