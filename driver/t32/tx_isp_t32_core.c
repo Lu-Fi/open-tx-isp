@@ -43,6 +43,7 @@
 #endif
 #include "tx_isp_t32_msca.h"
 #include "tx_isp_t32_soc.h"
+#include "tx_isp_t32_info_flip.h"	/* #1909 */
 #ifndef TX_ISP_T33
 #include "tx_isp_t32_front.h"	/* t32_top_ipc_get_mem_size / _set_mem_cfg (#759) */
 
@@ -2151,7 +2152,8 @@ static void t33_info_show(struct seq_file *m)
 	const u8 *sinfo = vin ? *(const u8 *const *)(vin + T32_VIDEO_INFO) : NULL;
 	const char *name = attr ? *(const char *const *)attr : NULL;
 	const u8 *tun;
-	u32 fps, vts, af[4] = { 0 }, i, fm;
+	u32 fps, vts, af[4] = { 0 }, i;
+	u8 fb;
 #ifdef TX_ISP_T33
 	u16 blc[6];
 #endif
@@ -2194,10 +2196,14 @@ static void t33_info_show(struct seq_file *m)
 	seq_printf(m, "Hue : %d\n", tun ? tun[16] : 0);
 	seq_printf(m, "Wdr En : %d\n", core.bin_wdr[0]);
 	seq_printf(m, "Bypass : %d\n", 0);
-	fm = t33_hw_flip_mode();
-	for (i = 0; i < 3; i++)	/* vendor: the flip state of the same ISP three times */
-		seq_printf(m, "ISP FLIP MODE CH%d : %s\n", i,
-			   (fm & 3) == 3 ? "mirror and flip" : (fm & 1) ? "mirror" : (fm & 2) ? "flip" : "nomal");
+	/*
+	 * #1909: the vendor prints the MSCA mirror / flip (tisp_g_hv_flip), three times the same output; the
+	 * sensor flip is printed by t32_flip_show.  Output 0 here (vendor: an unset stack byte picks it).
+	 */
+	fb = 0;
+	t32_tx_os_tisp_g_hv_flip(0, &fb);
+	for (i = 0; i < 3; i++)
+		seq_printf(m, "ISP FLIP MODE CH%d : %s\n", i, t32_info_flip_text(fb));
 #ifdef TX_ISP_T33
 	t33_aec_api_i9j(0, 1, af);	/* tisp_g_antiflick: mode, frequency */
 	seq_printf(m, "Antiflicker : %s freq: %d\n", af[0] == 0 ? "disable" : af[0] == 2 ? "auto" : "normal",
