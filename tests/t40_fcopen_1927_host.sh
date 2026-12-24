@@ -83,6 +83,10 @@ int main(void)
 	/* stream owner only (buffers handed over): still busy */
 	regtrace_framechan_buf_owner[1] = NULL; oem_opens = 0; regtrace_framechan_open(NULL, &b);
 	CK(oem_opens == 0 && untouched(1, 1), "second open resets a stream another file owns");
+	/* stream owner recorded, streaming flag not (yet / any more) set: still the other file's channel */
+	live(1, 0); oem_opens = 0; regtrace_framechan_open(NULL, &b);
+	CK(oem_opens == 0 && untouched(1, 0), "second open resets a channel whose stream another file owns");
+	live(1, 1);
 	/* streaming flag set without a recorded owner: no reset either */
 	regtrace_framechan_stream_owner[1] = NULL; oem_opens = 0; regtrace_framechan_open(NULL, &b);
 	CK(oem_opens == 0 && untouched(1, 1), "open resets a streaming queue");
