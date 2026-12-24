@@ -5086,3 +5086,7 @@ check_t21_rev1224c:
 CHECK_TARGETS += check_t21_core1225
 check_t21_core1225:
 	sh ./check_t21_core1225.sh --mutate
+.PHONY: check_t21_netlink_release_1990
+CHECK_TARGETS += check_t21_netlink_release_1990
+check_t21_netlink_release_1990:
+	sh ./check_t21_netlink_release_1990.sh --mutate
