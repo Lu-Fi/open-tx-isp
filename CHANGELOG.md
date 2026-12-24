@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T23 runtime SetSensorFPS reaches the lifted stock AE (openimp #2089)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame
+  rate change; the lifted stock AE (default `source_ae_oem=1`) kept `sensor_ctrl` (it min/max, read every AE run),
+  `sensor_info` (fps, VTS, HTS, it limits) and `tisp_ae_ctrls` it max from the stream start, and the deflicker LUT
+  stayed on the old rate. New `t23_aelift_fps_sync()` (`tx_isp_t23_ae_oem_glue.inc`) does what stock
+  `tisp_set_fps` (tx-isp-t23.ko 0x655f8) does after `sensor_ctrl.fps_control` = `sensor_fps_control` (0x100c0):
+  attr u16 0xb4/0xb6/0xa8/0xb8/0xae/0xdc/0xde -> sensor_ctrl, then sensor_info 0x30/0x3c/0x3e/0x40/0x42/0x48/0x4a/
+  0x4c/0x56/0x58, `tisp_ae_ctrls` word 7 / 23, and with `flicker_hz != 0` `tiziano_deflicker_expt_tune(hz, fps,
+  VTS, HTS)`. Only while the lift runs (`t23_aelift_init` fills the same fields at stream start).
+- Guard `t23_ae_set_fps_2089_check`: host model of the real body against the field table from the stock
+  disassembly, 27 source mutants (every field, the deflicker gate and arguments, the call site) die.
+  Host proof only; device proof owed (SetSensorFPS 25 -> 15 at night: AE it max follows, antiflicker banding).
+
 ## 2026-12-24: T23 sensor unbind drops the cached sensor attr pointers (openimp #2088)
 - `driver/t23/tx_isp_t23_core.c`: `regtrace_t23_source_sensor_configured` was set once and never cleared, and the
   sensor attr pointer seeded into CSI+0x110, VIC+0x110 and core+0x120 (it points into the sensor module) stayed after
