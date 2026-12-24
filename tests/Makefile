@@ -4406,3 +4406,8 @@ oracle_forwarder_1844_check:
 CHECK_TARGETS += oracle_t41_datascope_1861_check
 oracle_t41_datascope_1861_check:
 	python3 ./oracle_t41_datascope_1861_check.py --mutate
+
+.PHONY: t32_mxu2_par_1836_check
+CHECK_TARGETS += t32_mxu2_par_1836_check
+t32_mxu2_par_1836_check:
+	sh ./check_t32_mxu2_par_1836.sh
