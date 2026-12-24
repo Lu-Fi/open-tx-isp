@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T31 BT601 / BT656 / BT1120 sensors start with the stock VIC sequence (openimp #2010)
+- `tx_isp_vic_start` wrote only 1 to the VIC control register for the three BT bus kinds; the stock writes 2, then 1
+  (0x698-0x6bc, 0x7f0-0x814). BT656 / BT1120 now refuse a GPIO mode other than 0 and BT601 one above 1 after the
+  first register write, like the stock ("not support the gpio mode"); register order as the stock.
+- The three starts live in `driver/t31/tx_isp_t31_vic_bt.h`. Proof: `t31_vic_bt_2010_oracle` (ordered register
+  writes and return value of the stock function in Unicorn vs ours, 60 cases, 10 mutations). No such sensor in the
+  fleet: not device-tested.
+
 ## 2026-12-24: T31 netlink tuning protocol: array data starts at message word 6 like the stock (openimp #2005, part 1)
 - `tisp_param_operate_process` (netlink proto 23, used only by a vendor-protocol tuning tool) handed the array
   handlers message word 5 (+0x14); the stock uses word 6 (+0x18) for the request data of a SET and the reply data
