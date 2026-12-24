@@ -5416,3 +5416,10 @@ t31_binoracle_defogsp:
 ORACLES += t31_binoracle_p539dnr
 t31_binoracle_p539dnr:
 	./t31_binoracle/run.sh p539dnr
+
+# openimp #2089: T23 runtime SetSensorFPS reaches the lifted stock AE like stock tisp_set_fps 0x655f8 (sensor_ctrl,
+# sensor_info, tisp_ae_ctrls it max, deflicker LUT); host model of the real body, 27 source mutants must die
+.PHONY: t23_ae_set_fps_2089_check
+CHECK_TARGETS += t23_ae_set_fps_2089_check
+t23_ae_set_fps_2089_check:
+	sh ./check_t23_ae_set_fps_2089.sh --mutate

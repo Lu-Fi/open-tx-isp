@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
+- `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
+  (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and
+  the deflicker LUT of the stream start. New `t23_aelift_fps_sync()` (`tx_isp_t23_ae_oem_glue.inc`) does what stock
+  `tisp_set_fps` (tx-isp-t23.ko 0x655f8) does after `sensor_ctrl.fps_control` = `sensor_fps_control` (0x100c0): attr u16
+  0xb4/0xb6/0xa8/0xb8/0xae/0xdc/0xde -> sensor_ctrl, then sensor_info 0x30/0x3c/0x3e/0x40/0x42/0x48/0x4a/0x4c/0x56/0x58,
+  `tisp_ae_ctrls` word 7 / 23, and `tiziano_deflicker_expt_tune(hz, fps, VTS, HTS)`. The anti-flicker frequency starts
+  at 50 like the stock `flicker_hz` (was 0, so no LUT rebuild before the first SetAntiFlickerAttr).
+- Beyond vendor: the stock AE keeps its exposure / gain pair while the EV is stable, so 15 -> 25 fps in the dark stayed at
+  15 fps until the light changed. The sync sets the stock one-shot `IspAeFlag[6]`, so the same EV is split again within
+  the new limit (not with a manual integration time; docs/BEYOND_VENDOR.md).
+- Device proof T23 .30 (Jooan A6M, sc1a4t, dark room), picture rate and it max after 15 -> 25 -> 15 -> 10 -> 20 fps: before
+  14.98 / 15.00 / 10.00 / 14.98 fps with it max 2994 lines throughout; now 25.00 / 15.00 / 10.00 / 20.00 fps with 1794 /
+  2994 / 4494 / 2244. The gain follows, mean luma stays 127-129. Same with the 50 Hz anti-flicker on. 0 oops.
+- Guard `t23_ae_set_fps_2089_check`: host model of the real body against the field table from the stock disassembly,
+  31 source mutants die.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and

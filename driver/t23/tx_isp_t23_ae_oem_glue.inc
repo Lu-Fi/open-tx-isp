@@ -1007,9 +1007,10 @@ static void t23_aelift_s_max_gain(unsigned int slot, unsigned int flag_off,
  * night banks (+584/+596, so a day/night refresh keeps them), into the AE's
  * copies with the reload flags (tisp_api_ae_deflick_para_set /
  * tisp_api_ae_flick_t_set) and tisp_ae_trig reloads the AE hardware
- * parameters.  Off keeps the last frequency, as stock.
+ * parameters.  Off keeps the last frequency, as stock; the start value is
+ * the stock one (.data 0x34a80 = 50).
  */
-static uint32_t t23_aelift_flicker_hz;
+static uint32_t t23_aelift_flicker_hz = 50;
 
 static int t23_aelift_s_antiflick_locked(uint32_t hz)
 {
@@ -1067,6 +1068,76 @@ static int t23_aelift_s_antiflick_locked(uint32_t hz)
 	       "t23: stock AE0 antiflicker %u Hz (enable %u) fps=0x%x vts=%u\n",
 	       t23_aelift_flicker_hz, para[0], fps, vts);
 	return 0;
+}
+
+/*
+ * Runtime frame rate change (#2089), after the sensor took the new rate and
+ * its attributes were synced.  Stock tisp_set_fps (0x655f8) calls
+ * sensor_ctrl.fps_control = sensor_fps_control (0x100c0), which copies from
+ * the sensor attributes: u16 +0xb4 / +0xb6 -> sensor_ctrl u16 +0x02 / +0x04,
+ * +0xa8 -> +0x28, +0xb8 -> +0x2c and +0x30, +0xae -> +0x34, +0xdc -> +0x50,
+ * +0xde -> +0x54 (all u16 -> u32), and returns the core's fps word.  Then:
+ * sensor_info +0x30 = fps, +0x3c/+0x3e = (u16)ctrl+0x28, +0x40/+0x4c =
+ * (u16)ctrl+0x2c, +0x42 = ctrl+0x34, +0x56 = ctrl+0x50, +0x58 = ctrl+0x54,
+ * +0x48/+0x4a = ctrl u16 +0x02/+0x04; tisp_ae_ctrls word 7 (it max) =
+ * ctrl+0x2c, word 23 = ctrl+0x54; with flicker_hz != 0 (50 from the start,
+ * then the last antiflicker frequency) tiziano_deflicker_expt_tune(hz, fps,
+ * VTS, HTS) rebuilds the deflicker LUT.  Before the lift runs,
+ * t23_aelift_init fills all of it from the attributes anyway.
+ * Beyond vendor: ae0_tune2 keeps its it / gain pair while the EV is stable,
+ * so a pair made for a lower rate would hold the sensor at that rate; the
+ * stock one-shot IspAeFlag[6] makes it split the same EV again.
+ */
+static void t23_aelift_fps_sync(uint32_t fps)
+{
+	uint8_t *sc = oem_sensor_ctrl;
+	uint8_t *si = oem_sensor_info;
+	uint32_t *c = (uint32_t *)(void *)oem_tisp_ae_ctrls;
+	unsigned char *attr;
+	uint32_t stk[8] = { 0 };
+
+	if (!regtrace_t23_source_ae_oem)
+		return;
+	mutex_lock(&t23_aelift_mutex);
+	attr = t23_aelift_attr();
+	if (!t23_aelift_ready || !attr)
+		goto out;
+	/* stock sensor_fps_control */
+	*(uint16_t *)(void *)(sc + 0x02) = regtrace_t23_get_le16(attr + 0xb4);
+	*(uint16_t *)(void *)(sc + 0x04) = regtrace_t23_get_le16(attr + 0xb6);
+	*(uint32_t *)(void *)(sc + 0x28) = regtrace_t23_get_le16(attr + 0xa8);
+	*(uint32_t *)(void *)(sc + 0x2c) = regtrace_t23_get_le16(attr + 0xb8);
+	*(uint32_t *)(void *)(sc + 0x50) = regtrace_t23_get_le16(attr + 0xdc);
+	*(uint32_t *)(void *)(sc + 0x54) = regtrace_t23_get_le16(attr + 0xde);
+	*(uint32_t *)(void *)(sc + 0x30) = regtrace_t23_get_le16(attr + 0xb8);
+	*(uint32_t *)(void *)(sc + 0x34) = regtrace_t23_get_le16(attr + 0xae);
+	/* stock tisp_set_fps */
+	*(uint32_t *)(void *)(si + 0x30) = fps;
+	*(uint16_t *)(void *)(si + 0x3c) = (uint16_t)*(uint32_t *)(void *)(sc + 0x28);
+	*(uint16_t *)(void *)(si + 0x3e) = (uint16_t)*(uint32_t *)(void *)(sc + 0x28);
+	*(uint16_t *)(void *)(si + 0x40) = (uint16_t)*(uint32_t *)(void *)(sc + 0x2c);
+	*(uint16_t *)(void *)(si + 0x4c) = (uint16_t)*(uint32_t *)(void *)(sc + 0x2c);
+	c[7] = *(uint32_t *)(void *)(sc + 0x2c);
+	c[23] = *(uint32_t *)(void *)(sc + 0x54);
+	*(uint16_t *)(void *)(si + 0x42) = (uint16_t)*(uint32_t *)(void *)(sc + 0x34);
+	*(uint16_t *)(void *)(si + 0x56) = (uint16_t)*(uint32_t *)(void *)(sc + 0x50);
+	*(uint16_t *)(void *)(si + 0x48) = *(uint16_t *)(void *)(sc + 0x02);
+	*(uint16_t *)(void *)(si + 0x58) = (uint16_t)*(uint32_t *)(void *)(sc + 0x54);
+	*(uint16_t *)(void *)(si + 0x4a) = *(uint16_t *)(void *)(sc + 0x04);
+	if (t23_aelift_flicker_hz) {
+		/* stock tiziano_deflicker_expt_tune: 16(sp) LUT, 20(sp) node count */
+		stk[4] = (uint32_t)(uintptr_t)oem__deflick_lut;
+		stk[5] = (uint32_t)(uintptr_t)oem__nodes_num;
+		LA_tiziano_deflicker_expt(t23_aelift_flicker_hz,
+					  *(uint32_t *)(void *)(si + 0x30),
+					  *(uint16_t *)(void *)(si + 0x4a),
+					  *(uint16_t *)(void *)(si + 0x48),
+					  (uint32_t)(uintptr_t)stk);
+	}
+	if (!c[15])	/* not with a manual integration time */
+		((uint32_t *)(void *)oem_IspAeFlag)[6] = 1;
+out:
+	mutex_unlock(&t23_aelift_mutex);
 }
 
 static int t23_aelift_s_antiflick(uint32_t hz)
