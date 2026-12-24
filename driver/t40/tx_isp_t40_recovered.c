@@ -62173,10 +62173,13 @@ static void t40_line_sink(void *ctx, u32 value, u32 addr)
     system_reg_write(0x50324, addr);
 }
 
-static void t40_line_warn(void *ctx)
+/* stock Tzn_Msca_Shd_line_chx warnings: a line unit beyond 8 that is enabled, any other unit type */
+static void t40_line_warn(void *ctx, unsigned unit, int line)
 {
-    (void)ctx;
-    isp_printf(1, "[Tzn Msca Warn] : This type is not supported!\n", 0);
+    if (line)
+        isp_printf(1, "[Tzn Msca Warn] : channel %d line %d not use line\n", *(const int32_t *)ctx, unit);
+    else
+        isp_printf(1, "[Tzn Msca Warn] : This type is not supported!\n", 0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006cf9c origin=fragment_seed original=Tzn_Msca_Shd_line_chx */
@@ -62199,7 +62202,7 @@ int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
     system_reg_write(0x50320, 0x101);
     /* the warning of a refused unit is printed where stock prints it, between the unit writes (#1916) */
     t40_line_chx_emit_warn((const u8 *)(uintptr_t)msca_state + (uint32_t)chn * 0x268u,
-                           ((uint32_t)vin_idx << 12) + ((uint32_t)chn << 8), t40_line_sink, t40_line_warn, NULL);
+                           ((uint32_t)vin_idx << 12) + ((uint32_t)chn << 8), t40_line_sink, t40_line_warn, &chn);
     system_reg_write(0x50320, 0x400102);
     /* OEM Tzn_Msca_Shd_line_chx @0x6d258: a0 = 0x50000 + 0x420 (shadow kick), not 0x834 */
     system_reg_write(0x50420, 0x3f000001);
