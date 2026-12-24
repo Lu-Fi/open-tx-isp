@@ -338,6 +338,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T31 sends the short exposure, short gain, sensor digital gain and LOGIC events (openimp #2002)
+- Stock tx-isp-t31.ko latches seven sensor values (ispcore +0x180: AGAIN, AGAIN_SHORT, DGAIN, INT_TIME,
+  INT_TIME_SHORT, VFLIP, EXPO) and sends them from the frame-start work (0x66608) or the IRQ thread (0x66b30), which
+  also sends LOGIC (0x2000015) on every wake-up. The open driver sent only EXPO / INT_TIME / AGAIN: a WDR sensor
+  never got its short exposure or short gain, a sensor digital gain was counted by the AE but never written.
+- New `driver/t31/tx_isp_t31_sensor_slots.h` (slot table, latch on change, send order); the AE setters latch through
+  `tx_isp_t31_sensor_slot_set`, `sensor_expo_work_func` sends the slots and LOGIC. Module parameters:
+  `t31_sensor_slot_counts` (latched short gain / digital gain / short time), `t31_sensor_logic` (0 = no LOGIC, A/B).
+- Proof: `t31_sensor_slots_2002_check` (host model against the slot tables read from the stock ko, 20 mutants).
+  Not device-tested (needs a WDR sensor; LOGIC adds one work item per frame).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
