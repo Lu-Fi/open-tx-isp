@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-24: T41 tuning-bin loader: bank minimum on the first load, tisp_init busy test first (openimp #2158, B2-05 / B2-11)
+
+- B2-05: `tiziano_load_parameters` checked `declared <= file - header` and `night_off <= declared` but not the bank
+  minimum that `t41_bin_validate` enforces for SwitchBin: a short bin with a valid CRC passed and the block inits
+  read fixed offsets (up to +0x1efc0) past it. Both banks must now be >= `T41_BIN_BANK_MIN` (stock: no check).
+- B2-11: `tisp_init` cleared `mscaler` and copied the channel config before its own -EBUSY test, so a refused second
+  init had already zeroed the live scaler state. The test comes first now (stock 0x305b0 has no busy test).
+- B2-04 (second load reuses the first payload buffer, dual sensor only, vendor-equal) not changed.
+  Proof: `t41_bin_loader_2158_check` (source guard, 3 source mutants; `model_t41_tisp_init_busy_2158.py` 300 cases:
+  busy -> -EBUSY with mscaler / par untouched, free -> both written before the first vmalloc; old code 136/136 busy
+  cases differ; 2 rebuilt mutants die). B2-05 is file I/O: source guard only. Host only.
+
 ## 2026-12-24: T41 frame queue: done list under one lock, QBUF byte stores like stock (openimp #2147, A-03 / A-13)
 
 - A-03 (beyond vendor): the done list and done_count were changed under two spinlocks (frame_chan_event and the
