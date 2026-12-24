@@ -132,6 +132,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
   passed without the fresh-rows proof. The line is now `t3x_alias_1453_check: SKIP (fresh t32 rows: T32_OEM_KO not set)`.
 
+## 2026-12-24: T23 hand oracle for tiziano_bcsh_hue_intp (openimp #1820)
+- `tests/check_ho1224_t23.sh` + `tools/ko_emu/oracle_ho1224_t23.py` (make target `ho1224_t23_check`): the stock
+  `tiziano_bcsh_Tccm_RGBYUV` (tx-isp-t23.ko 0x24bcc) and ours run in Unicorn with every hue 0..255; our hue step
+  helper (stock has it inline, the generated caller spec kept the hue fixed) is equal, 6 built source mutations
+  of the helper are killed. Test only, no driver change.
+
 ## 2026-12-24: T32 alias table regenerated after the MDNS / YSP / DMSC / DPC rewrite (openimp #1890)
 - The rewrite renamed T32 functions (`t33_mdns_cmp_*` -> `t32_mdns_cmp_*`, new field-table helpers) without
   regenerating `tools/ko_emu/t3x_alias.tsv`; `t3x_alias_1453_check` failed in the merge gate (9 mapped rows differ),
