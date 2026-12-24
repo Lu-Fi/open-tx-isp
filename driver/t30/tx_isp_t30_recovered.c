@@ -22653,12 +22653,14 @@ int32_t selftest_sensor_id(struct t20_isp_ctx *ctx, int32_t unused_value,
 		return 2;
 
 	/*
-	 * The T30 lift calls the address of the sensor.ctrl.get_id slot, not
-	 * the callback stored in it (the OEM and the T20 twin load the slot:
-	 * lw v0,208(a0)).  Keep the lift's call for bit-exactness; using
-	 * ctx->sensor.ctrl.get_id directly changes the machine code.
+	 * OEM 0x1f724: lw v0,208(a0); jalr v0 with a0 + 52 = the callback
+	 * stored in sensor.ctrl.get_id (#2059; the lift called the address of
+	 * the slot).  An unset callback returns 2 instead of calling NULL
+	 * (beyond vendor, like the T20 twin).
 	 */
-	get_id = (uint16_t (*)(struct t20_sbus *))&ctx->sensor.ctrl.get_id;
+	get_id = ctx->sensor.ctrl.get_id;
+	if (!get_id)
+		return 2;
 	*result = get_id(&ctx->sensor.ctrl.sbus);
 	return 0;
 }

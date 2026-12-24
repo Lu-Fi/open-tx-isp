@@ -4393,6 +4393,12 @@ CHECK_TARGETS += t30_cmd_process_2057_check
 t30_cmd_process_2057_check:
 	sh ./check_t30_cmd_process_2057.sh --mutate
 
+# openimp #2059: T30 selftest_sensor_id loads the get_id callback (0x1f724), compiled mutants
+.PHONY: t30_selftest_id_2059_check
+CHECK_TARGETS += t30_selftest_id_2059_check
+t30_selftest_id_2059_check:
+	sh ./check_t30_selftest_id_2059.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh
