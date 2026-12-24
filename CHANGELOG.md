@@ -338,6 +338,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T31 BCSH RGB offset has its full size (openimp #2020)
+- `tiziano_bcsh_Toffset_RGBYUV` multiplied without the `<< 6` of the input and floored the sum: the offset through
+  the RGB->YUV matrix was 64 times too small (OffsetRGB had no visible effect). Now as stock 0x29384:
+  `fix_point_mult2_32(16, |M|, |in| << 6)` per term, 32-bit sum, divided by 64 toward zero.
+- Proof: binary oracle `t31_binoracle_bcshtoff` (4 mutations). Not device-tested.
+
 ## 2026-12-24: T31 defog soft process is the vendor algorithm (openimp #2003)
 - `tisp_defog_soft_process` was a simplified rewrite. Now `driver/t31/tx_isp_t31_defog_soft.h` follows the stock
   function (0x42984): fog score = four per-block threshold lookups (R, G, B, Y in `defog_t_par_list1`) plus 15 window
