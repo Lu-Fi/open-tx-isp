@@ -293,6 +293,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `check_irq_noautoen_1812.sh` rule 2 matches any disable spelling after the IRQ request (T31: exactly the one
   line_busy disable); new `irq_reload_1900_mutate_check` injects three disable spellings per SoC, all killed (#1900).
 
+## 2026-12-24: T31 AE first-frame luma like stock; self oracles of ae0_tune2 fixed (openimp #1928, #1864)
+- `driver/t31/tx_isp_tuning.c` `ae0_tune2_luma`: on the first frame of a stream (IspAeFlag 1) with a tuning bin whose
+  AE state starts "stable" (`_ae_stat[1]` = 1) the luma is now the weighted mean of the bin-seeded FIFO, as in stock
+  tx-isp-t31.ko `ae0_tune2` 0x50e64 / 0x50e80 (ours took the sample: FIFO 15 x 79, sample 200 -> stock 94, ours 200).
+  Every other state is unchanged. Not device-tested (host proof only; device proof owed: first AE step after a
+  stream start on a T31 camera whose bin has `_ae_stat[1]` = 1).
+- New vendor oracle `t31_ae0_luma_check` (`tests/check_t31_ae0_luma.sh`, `tools/ko_emu/oracle_t31_ae0_luma.py`): the
+  luma phase of the stock function (0x50de8, 0x50e34..0x50eec, all 49 instructions run) against `ae0_tune2_luma` in
+  Unicorn, 4006 states, 0 deviations, 15/15 source mutations killed.
+- Tests: the self oracles `t31_selforacle_ae0tune / _aesp1126 / _flk1161` compared against trees from before #1473
+  (which removed the first-frame FIFO fill on purpose) and failed in 730-765 of 3000 cases. `selfrun.sh` takes a
+  `BASE_PATCH` (+ `BASE_PATCH_PROOF` = the vendor-oracle target that proves it): `ae0luma.basepatch` applies the two
+  vendor-proven luma changes to the old tree, everything else of `ae0_tune2` is still compared bit for bit.
+- Tests: `tests/t31_binoracle/selfrun.sh` fails a mutation that leaves the extracted code unchanged (its text matched
+  another function; the `run.sh` guard and the `sdnspa` `#N` lines come from the #1864 entry, 12 mutants).
+
 ## 2026-12-24: T31 `private_driver_get_interface` like stock; re-validation rows documented (openimp #1911)
 - `driver/t31/tx_isp_core.c` `private_driver_get_interface` filled a local table pointer and returned the result of
   `private_get_driver_interface` (so -1 on a flag mismatch, 0 with no table at all). Stock tx-isp-t31.ko 0x9738 fills
