@@ -19,3 +19,5 @@ t41	fs_resume_module	ho1224_t41_check
 t41	tisp_tmo_deinit	ho1224_t41_check
 t23	tiziano_awb_set_lum_th_freq	t23_awb_lum_1524_check
 t23	isp_tlib_api_s_awb_zone_weight	t23_awb_zone_1637_check
+t21	tx_isp_unlocked_ioctl	ho1224_t21_check
+t21	t21_setbuf_core	ho1224_t21_check
