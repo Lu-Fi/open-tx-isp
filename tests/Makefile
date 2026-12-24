@@ -2618,6 +2618,13 @@ t31_gb_blc_2029_check:
 CHECK_TARGETS += t31_gb_blc_2029_check
 .PHONY: t31_gb_blc_2029_check
 
+# openimp #2022: T31 tiziano_adr_params_refresh copies from the bank what the stock copies (param_adr_para_array too)
+t31_adr_bank_2022_check:
+	sh ./check_t31_adr_bank_2022.sh
+	sh ./check_t31_adr_bank_2022.sh --mutate
+CHECK_TARGETS += t31_adr_bank_2022_check
+.PHONY: t31_adr_bank_2022_check
+
 # openimp #2004: T31 WDR parameter bank offsets equal the 51 copies of the stock tiziano_wdr_params_refresh
 t31_wdr_params_2004_check:
 	sh ./check_t31_wdr_params_2004.sh

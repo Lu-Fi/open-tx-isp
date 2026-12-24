@@ -25321,6 +25321,7 @@ static int tiziano_adr_gamma_refresh(void)
 #define ADR_TBIN_OFF_W12_LUT          0x1114c
 #define ADR_TBIN_OFF_W22_LUT          0x111cc
 #define ADR_TBIN_OFF_W21_LUT          0x1124c
+#define ADR_TBIN_OFF_PARA             0x1102c /* param_adr_para_array (openimp #2022) */
 #define ADR_TBIN_OFF_CTC_KP           0x112cc
 #define ADR_TBIN_OFF_MIN_KP           0x11310
 #define ADR_TBIN_OFF_MAP_KP           0x1136c
@@ -25371,6 +25372,9 @@ int tiziano_adr_params_refresh(void)
     memcpy(param_adr_para_array, oem_param_adr_para_array, sizeof(oem_param_adr_para_array));
 
     if (src) {
+        /* stock: the 8 main ADR words come from the bank like the other
+         * 42 arrays (memcpy from tparams + 0x221ec; openimp #2022) */
+        memcpy(param_adr_para_array, src + ADR_TBIN_OFF_PARA, 0x20);
         memcpy(param_adr_ctc_kneepoint_array, src + ADR_TBIN_OFF_CTC_KP, 0x44);
         memcpy(param_adr_min_kneepoint_array, src + ADR_TBIN_OFF_MIN_KP, 0x5c);
         memcpy(param_adr_map_kneepoint_array, src + ADR_TBIN_OFF_MAP_KP, 0x5c);
