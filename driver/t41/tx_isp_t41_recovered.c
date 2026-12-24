@@ -13219,7 +13219,15 @@ int64_t isp_core_tunning_unlocked_ioctl(uintptr_t filp_addr, uint32_t cmd_code, 
 {
     struct t41_switch_bin_post post;
     struct tx_isp_tuning_t41_control request;
+    char *tun = t41_tuning_core_state(filp_addr);
     int64_t ret;
+
+    /*
+     * Stock 0xc7c4..0xc7dc: every control needs tuning state 3 (node opened in core state 2), else -1.  An fd kept
+     * open across a slake (state 1) or a re-activation (state 2) must not drive the ISP (openimp #2149).
+     */
+    if (!tun || *(uint32_t *)(void *)(tun + 148) != 3)
+        return -1;
 
     /* WaitFrameDone sleeps up to its timeout: never under the tuning mutex. */
     if (cmd_code == 0xc0105435U &&
