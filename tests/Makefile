@@ -5318,3 +5318,10 @@ ORACLES += t41_ae_algo_set_2159_check
 .PHONY: t41_ae_algo_set_2159_check
 t41_ae_algo_set_2159_check:
 	sh ./check_t41_ae_algo_set_2159.sh --mutate
+
+# openimp #2147: T41 DQBUF done list under +0x2e0, QBUF byte stores at +0x4c
+CHECK_TARGETS += t41_frame_queue_2147_check
+ORACLES += t41_frame_queue_2147_check
+.PHONY: t41_frame_queue_2147_check
+t41_frame_queue_2147_check:
+	sh ./check_t41_frame_queue_2147.sh --mutate
