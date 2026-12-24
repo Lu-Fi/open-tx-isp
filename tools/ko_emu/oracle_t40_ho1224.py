@@ -44,6 +44,10 @@ RV = {"PDE_DATA": [0, 0x60000100, 0x12345678], "single_open_size": [0, 0, -12 & 
       "tx_isp_subdev_init": [0, 0, 0, -12 & M, 1], "private_ioremap": [0xb0022000, 0]}
 
 
+def planned(c, name, k): return random.Random("%d/%s/%d" % (c["seed"], name, k)).choice(RV.get(name, [0]))
+def kptr(a): return HEAP <= a < HEAP + 0x1000000 or a == FP      # what counts as a kernel pointer in the emulator
+
+
 class Side:
     def __init__(self, path, traps, ours=False):
         self.e = e = KoEmu(path, max_insns=3_000_000); self.log = []; self.c = None; self.objs = []; self.ours = ours
@@ -59,6 +63,7 @@ class Side:
             if name not in e.symaddr: sys.exit("%s: no symbol %s" % (path, name))
             e.stubname[e.symaddr[name]] = name; e.hle[name] = getattr(self, "h_" + name, None) or (lambda _, n=name: self.h_gen(n))
         e.hle["private_kmalloc"] = self.h_private_kmalloc; e.hle["__kmalloc"] = self.h_private_kmalloc
+        e.hle["regtrace_is_kernel_ptr"] = lambda _: (1 if kptr(self.g(UC_MIPS_REG_A0)) else 0, self.g(UC_MIPS_REG_V1))
         names = sorted((a, n) for n, a in e.symaddr.items() if a is not None and "@" not in n and not n.startswith(("$", ".L")) and BASE <= a < e.end)
         self.sa = [a for a, _ in names]; self.sn = [n for _, n in names]
     def g(self, r): return self.e.get_reg(r)
@@ -80,7 +85,7 @@ class Side:
         k = sum(1 for x in self.log if x[0] == name)
         if name in self.c.get("rv", {}):
             v = self.c["rv"][name]; return self.late[v] if isinstance(v, str) else v
-        return random.Random("%d/%s/%d" % (self.c["seed"], name, k)).choice(RV.get(name, [0]))
+        return planned(self.c, name, k)
     def h_gen(self, name):
         rv = self.plan(name); self.log.append((name,) + self.a(NARGS.get(name, 4)))
         return (rv, self.g(UC_MIPS_REG_V1))
@@ -109,7 +114,7 @@ class Side:
         if self.ours:
             for sym, data in f.get("ours_set", {}).items():
                 if sym in e.symaddr: e.write(e.symaddr[sym], data)            # a switch the compiler folded away is off
-        args = f["build"](self, c)
+        args = f["build"](self, c); self.pre = [(a, e.read(a, n)) for a, n in self.objs]
         name = next(n for n in f["names"] if n in e.symaddr)
         r = e.call(name, *args); v0 = self.g(UC_MIPS_REG_V0) if r.stop is None else None; stop = r.stop
         if stop is None and self.g(UC_MIPS_REG_SP) != STACK_TOP - 0x1000: stop = "stack pointer not restored"
@@ -287,6 +292,34 @@ def b_probe(s, c):
     c.setdefault("rv", {})["private_request_mem_region"] = "res"; return (pdev,)
 
 
+# ---- our own functions (no stock counterpart): compared with a model of what they have to do
+def g_oirq(r):
+    return {"sd": r.randbytes(0x200), "idx": r.choice([0, 1, 2, 3, 3, 4, 7, r.randrange(1 << 32)]), "cb": r.choice([FP, FP, FP, 0, 0x1234]),
+            "st": r.choice([0, 0, 0, 1, r.randrange(1 << 32)]), "bad": r.choice([None] * 10 + [0, 0x1234, 0xfffff001])}
+def b_oirq(s, c):
+    sd = s.new(c["sd"]); s.e.write(sd + 172, u32(c["cb"]))
+    if c["idx"] < 4: s.e.write(sd + 156 + 4 * c["idx"], u32(c["st"]))
+    return (sd if c["bad"] is None else c["bad"], c["idx"])
+def m_oirq(c, pre):
+    """-ENODEV without a device, -EINVAL for a slot >= 4; under the slot lock: the enable callback runs once (state 0,
+    callback present), state 1 only when it returned 0; its result is the result.  Counters: enabled / skipped"""
+    sd, b = pre[0]; b = bytearray(b); idx = c["idx"]; en = sk = 0
+    if c["bad"] is not None: return (-19 & M, (), [bytes(b), u32(0), u32(0)])
+    if idx >= 4: return (-22 & M, (), [bytes(b), u32(0), u32(0)])
+    base = sd + 132; lock = base + 4 * idx; log = [("_raw_spin_lock_irqsave", lock)]; ret = 0
+    if kptr(c["cb"]) and c["st"] == 0:
+        ret = planned(c, "fp0", 0); log.append(("fp0", base, idx))
+        if ret == 0: b[156 + 4 * idx:160 + 4 * idx] = u32(1); en = 1
+    else: sk = 1
+    log.append(("_raw_spin_unlock_irqrestore", lock, planned(c, "_raw_spin_lock_irqsave", 0)))
+    return (ret, tuple(log), [bytes(b), u32(en), u32(sk)])
+
+
+def g_afwr(r): return {"reg": r.randrange(1 << 32), "val": r.randrange(1 << 32)}
+def b_afwr(s, c): return (c["reg"], c["val"])
+def m_afwr(c, pre): return (None, (("system_reg_write", c["reg"], c["val"]),), [u32(1)])     # one register write, write counter + 1
+
+
 FNS = {
     "open": dict(names=("video_input_cmd_open",), gen=g_open, build=b_open),
     # stock has no result (v0 = the saved flags by accident, no stock caller reads it); ours returns 0
@@ -306,6 +339,9 @@ FNS = {
                  ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}, modes=("virqack",)),
     "virqack": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),), expect=x_virq_ack,
                     ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}, modes=("virq",)),
+    "oirq": dict(names=("regtrace_core_irq_oem_enable",), gen=g_oirq, build=b_oirq, model=m_oirq, traps=("regtrace_is_kernel_ptr",),
+                 globals=(("regtrace_core_irq_oem_enable_count", 4), ("regtrace_core_irq_oem_skip_count", 4))),
+    "afwr": dict(names=("t40_af_hw_wr",), gen=g_afwr, build=b_afwr, model=m_afwr, void=1, globals=(("t40_af_hw_writes", 4),), traps=("system_reg_write",)),
     "probe": dict(names=("tx_isp_csi_probe",), gen=g_probe, build=b_probe, globals=(("dump_csd", 4),),
                   traps=("private_kmalloc", "tx_isp_subdev_init", "tx_isp_subdev_deinit", "private_request_mem_region", "private_ioremap"), issue="1849, #1917"),
 }
@@ -347,13 +383,19 @@ def main():
         for k, f in FNS.items(): print("%-8s %-32s %s" % (k, f["names"][-1], "DEVIATES, openimp #%s (not in the default set)" % f["issue"] if "issue" in f else "default set"))
         return
     for key in (a.only.split(",") if a.only else [k for k in FNS if "issue" not in FNS[k]]):
-        f = FNS[key]; V = Side(a.vendor, f.get("traps", ())); O = Side(a.ours, f.get("traps", ()), True)
-        vn = next(n for n in f["names"] if n in V.e.symaddr); on = next(n for n in f["names"] if n in O.e.symaddr); VA = V.e.symaddr[vn]
-        size = [s["st_size"] for s in V.e.elf.get_section_by_name(".symtab").iter_symbols() if s.name == vn][0]
-        seen = set(); hk = V.e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: seen.add(ad), None, VA, VA + size - 1)
+        f = FNS[key]; O = Side(a.ours, f.get("traps", ()), True); on = next(n for n in f["names"] if n in O.e.symaddr)
         rnd = random.Random(a.seed); bad = 0; stops = 0; cases = []; sigs = set(); n = max(a.n // f.get("div", 1), 20)
+        if f.get("model"):                               # our own function: the model is the reference
+            V = O; vn = on
+            def ref(c):
+                O.run(f, c); pre = O.pre; ret, log, mem = f["model"](c, pre); return (None, ret, tuple(log), tuple(mem))
+        else:
+            V = Side(a.vendor, f.get("traps", ())); vn = next(n for n in f["names"] if n in V.e.symaddr); VA = V.e.symaddr[vn]
+            size = [x["st_size"] for x in V.e.elf.get_section_by_name(".symtab").iter_symbols() if x.name == vn][0]
+            seen = set(); hk = V.e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: seen.add(ad), None, VA, VA + size - 1)
+            def ref(c): return V.run(f, c)
         for k in range(n):
-            c = f["gen"](rnd); c["seed"] = a.seed * 100000 + k; rv = V.run(f, c); ro = O.run(f, c); cases.append((c, rv))
+            c = f["gen"](rnd); c["seed"] = a.seed * 100000 + k; rv = ref(c); ro = O.run(f, c); cases.append((c, rv))
             if rv[0] is not None: stops += 1
             if k == a.show:
                 for S_, r_ in ((V, rv), (O, ro)): print("show %d: stop %s ret %s log %s" % (k, r_[0], r_[1], [tuple(S_.canon(x) if isinstance(x, int) else x for x in t) for t in r_[2]]))
@@ -361,9 +403,12 @@ def main():
                 bad += 1
                 d = first_diff(V, O, rv, ro); sig = re.sub(r"\d+", "N", d)[:90]
                 if sig not in sigs and len(sigs) < 6: sigs.add(sig); print("%s case %d differs in %s" % (vn, k, d))
-        V.e.uc.hook_del(hk); miss = sorted(set(range(VA, VA + size, 4)) - seen)
-        print("oracle_t40_ho1224 %s: %d cases, %d mismatches, %d vendor stops; vendor insns run %d/%d%s" % (key + "/" + vn, n, bad, stops, len(seen), size // 4,
-              ("; never run %d in +%x..+%x" % (len(miss), miss[0] - VA, miss[-1] - VA)) if miss else ""))
+        if f.get("model"):
+            print("oracle_t40_ho1224 %s: %d cases, %d mismatches; model of our own function (no stock counterpart)" % (key + "/" + vn, n, bad))
+        else:
+            V.e.uc.hook_del(hk); miss = sorted(set(range(VA, VA + size, 4)) - seen)
+            print("oracle_t40_ho1224 %s: %d cases, %d mismatches, %d vendor stops; vendor insns run %d/%d%s" % (key + "/" + vn, n, bad, stops, len(seen), size // 4,
+                  ("; never run %d in +%x..+%x" % (len(miss), miss[0] - VA, miss[-1] - VA)) if miss else ""))
         rc |= 1 if bad or stops * 4 > n else 0
         if a.mutants and not bad:
             sub = cases[:min(len(cases), 150 // f.get("div", 1))]
