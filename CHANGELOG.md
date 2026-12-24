@@ -751,6 +751,21 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   with all source mutants killed). The guards cut `L_fix_point_div_32`, `L_ISPAWBInterpolation1/2` and
   `L_func_zone_ct_weight` by their current readable signatures.
 
+## 2026-12-24: T21 tx-isp ioctl like stock in three places, hand oracle for it (openimp #1820, #1919, #1920)
+- Video link setup (ioctl 0x800456d0): a link whose source or sink pad is not there is skipped like stock
+  (tx-isp-t21.ko 0xa340 / 0xa348) and the set is activated; ours returned -ENODEV for the whole setup. A link whose
+  old link answers the destroy with -ENOIOCTLCMD is left as it is like stock (0xa94c); ours linked it anyway (#1919).
+- ioctl 0x40045626 no longer copies its word in from user space (stock copies in for 0xc0045627 only, 0xa064); the
+  sensors get 0. SET_BUF (0x800856d4) with a buffer that is too small returns -EFAULT like stock (was -EINVAL);
+  ours still checks the whole size before it writes a register (#1920).
+- `tests/check_ho1224_t21.sh` + `tools/ko_emu/oracle_ho1224_t21.py` (make target `ho1224_t21_check`): the stock
+  `tx_isp_unlocked_ioctl` (0x9d90) and ours (object built without inlining) run in Unicorn on the same device graph
+  and scripted user memory, all 15 commands plus unknown ones; also proves `t21_setbuf_core` and runs
+  `tx_isp_dispatch_sensor_ioctl` / `t21_tx_isp_video_link_setup` behind it. What stock leaves uninitialised and what
+  is ours only (no ISP core -> -ENODEV, rmem window for SET_BUF, 31-character register name) is listed in the oracle
+  header and checked on our side. 23 built source mutations are killed.
+- Not device-tested (oracle-proven, not bit-exact). `tests/ho1224_kobj.sh`: unit build with the kernel compile recipe.
+
 ## 2026-12-23: T21 tparams directory linked by one loop, module data typed, three wrong pointers fixed (openimp #539, #1769)
 
 - `regtrace_patch_relocated_data()` (T21 `init_module`) set the 3 x 409 parameter-directory pointers of `tparams`, `tparams_day` and `tparams_night` with 1224 generated stores. The rule behind them is simple (entry i points at object + 0x6640 + 4 * words of the entries before it; the last table ends at the object size 0x15380), so `t21_tparams_link_directory()` now does it in one loop over a named `struct t21_tp_dir_entry` (`init_module` 15.8 KB -> 1.2 KB of init text).
