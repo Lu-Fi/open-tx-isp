@@ -16719,7 +16719,7 @@ int32_t tisp_s_wb_mode(int32_t mode, int32_t val1, int32_t val2)
 
     BUILD_BUG_ON(sizeof(struct t21_wb_internal_view) != 0x1c);
     if ((u32)mode >= 10) {
-	isp_printf(2, "tisp_s_wb_mode", "%s:%d::Can not support this mode!!!\n");
+	isp_printf(2, "%s:%d::Can not support this mode!!!\n", "tisp_s_wb_mode", 959);
 	return -EINVAL;
     }
 
@@ -17583,7 +17583,7 @@ int32_t tisp_gib_param_array_set(int32_t param_id, int32_t src)
 	uint32_t size;
 
 	if ((uint32_t)(param_id - 0x30) >= 0x16) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: gib not support param id %d\n"), (uintptr_t)("tisp_gib_param_array_set"), (uintptr_t)(param_id), (uintptr_t)(569));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: gib not support param id %d\n"), (uintptr_t)("tisp_gib_param_array_set"), (uintptr_t)(569), (uintptr_t)(param_id));
 		return -1;
 	}
 
@@ -18947,7 +18947,7 @@ int32_t tisp_ccm_param_array_set(int32_t param_id, const void *src,
 		return -EINVAL;
 
     if ((uint32_t)(param_id - 0x7c) >= 7) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ccm not support param id %d\n"), (uintptr_t)("tisp_ccm_param_array_set"), (uintptr_t)(param_id), (uintptr_t)(368));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ccm not support param id %d\n"), (uintptr_t)("tisp_ccm_param_array_set"), (uintptr_t)(368), (uintptr_t)(param_id));
         return -1;
     }
 
@@ -20913,7 +20913,7 @@ int32_t tisp_mdns_refresh(uint32_t param99)
 int32_t tisp_mdns_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 {
 	if ((uint32_t)(param_id - 0xcf) >= 0x82) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)((void *)(uintptr_t)2), (uintptr_t)("%s, %d: mdns not support param id %d\n"), (uintptr_t)("tisp_mdns_param_array_get"), (uintptr_t)(__LINE__), (uintptr_t)(param_id));
+		isp_printf(2, "%s,%d: mdns not support param id %d\n", "tisp_mdns_param_array_get", 2392, param_id);
 		return -1;
 	}
 
@@ -21063,7 +21063,7 @@ int32_t tisp_mdns_param_array_get(int32_t param_id, void *dst, int32_t *size_out
 int32_t tisp_mdns_param_array_set(int32_t param_id, const void *src)
 {
 	if ((unsigned int)(param_id - 0xcf) >= 0x82) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)((void *)(uintptr_t)2), (uintptr_t)("%s, %d: mdns not support param id %d\n"), (uintptr_t)("tisp_mdns_param_array_set"), (uintptr_t)(__LINE__), (uintptr_t)(param_id));
+		isp_printf(2, "%s,%d: mdns not support param id %d\n", "tisp_mdns_param_array_set", 3064, param_id);
 		return -1;
 	}
 
@@ -22473,7 +22473,7 @@ int32_t tisp_clm_param_array_set(int32_t param_id, int32_t param)
 		return 0;
 	}
 	if (param_id != 337) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: clm not support param id %d\n"), (uintptr_t)("tisp_clm_param_array_set"), (uintptr_t)(param), (uintptr_t)(147));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: clm not support param id %d\n"), (uintptr_t)("tisp_clm_param_array_set"), (uintptr_t)(147), (uintptr_t)(param_id));
 		return -1;
 	}
 	memcpy(&tiziano_clm_h_lut, (void *)param, 4200);
@@ -22702,7 +22702,7 @@ int32_t tisp_defog_param_array_get(int32_t param_id, void *dst, int32_t *size_ou
 	const void *src;
 
 	if ((unsigned int)idx >= 0x17) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: lsc not support param id %d\n"), (uintptr_t)("tisp_defog_param_array_get"), (uintptr_t)(param_id), (uintptr_t)(925));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: lsc not support param id %d\n"), (uintptr_t)("tisp_defog_param_array_get"), (uintptr_t)(925), (uintptr_t)(param_id));
 		return -1;
 	}
 
@@ -23527,7 +23527,7 @@ int32_t tisp_hldc_param_array_get(int32_t param_id, int32_t *dst, int32_t *size_
 {
 	if (param_id != 0x185) {
 		isp_printf(2, "%s,%d: hldc not support param id %d\n",
-			   "tisp_hldc_param_array_get", param_id, 94);
+			   "tisp_hldc_param_array_get", 94, param_id);
 		return -1;
 	}
 
@@ -23980,240 +23980,22 @@ uint8_t tisp_ae_get_luma(uint8_t *luma_out)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e01c origin=model_output original=tisp_ae_param_array_get */
+/* Netlink tuning entry for the AE blocks (type 1, ids 1..21).  One AE
+ * implementation: the rewritten twins that the ioctl path uses (stock
+ * tisp_ae_param_array_get / _set 0x2d73c / 0x2d8fc), openimp #1973. */
 int32_t tisp_ae_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 {
-    void *src;
-    int32_t sz;
-
-    if ((unsigned int)(param_id - 1) >= 0x15) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("tisp_ae_param_array_get"), (uintptr_t)("%s,%d: ae not support param id %d\n"), (uintptr_t)(2383));
-        return -1;
-    }
-
-    switch (param_id) {
-    case 1:
-        src = (void *)&_ae_parameter;
-        sz = 0x98;
-        break;
-    case 2:
-        src = (void *)&ae_switch_night_mode;
-        sz = 0x10;
-        break;
-    case 3:
-        src = (void *)&_AePointPos;
-        sz = 8;
-        break;
-    case 4:
-        src = (void *)&_exp_parameter;
-        sz = 0x2c;
-        break;
-    case 5:
-        src = (void *)&ae_ev_step;
-        sz = 0x14;
-        break;
-    case 6:
-        src = (void *)&ae_stable_tol;
-        sz = 0x10;
-        break;
-    case 7:
-        src = (void *)&_ev_list;
-        sz = 0x28;
-        break;
-    case 8:
-        src = (void *)&_lum_list;
-        sz = 0x18;
-        break;
-    case 9:
-        src = (void *)&_at_list;
-        sz = 0x28;
-        break;
-    case 0xa:
-        src = (void *)&_deflicker_para;
-        sz = 0xc;
-        break;
-    case 0xb:
-        src = (void *)&_flicker_t;
-        sz = 0x18;
-        break;
-    case 0xc:
-        src = (void *)&_scene_para;
-        sz = 0x2c;
-        break;
-    case 0xd:
-        src = (void *)&ae_scene_mode_th;
-        sz = 0x10;
-        break;
-    case 0xe:
-        src = (void *)&_log2_lut;
-        sz = 0x50;
-        break;
-    case 0xf:
-        src = (void *)&_weight_lut;
-        sz = 0x50;
-        break;
-    case 0x10:
-        src = (void *)&_ae_zone_weight;
-        sz = 0x384;
-        break;
-    case 0x11:
-        src = (void *)&_scene_roui_weight;
-        sz = 0x384;
-        break;
-    case 0x12:
-        src = (void *)&_scene_roi_weight;
-        sz = 0x384;
-        break;
-    case 0x13:
-        src = (void *)&_ae_result;
-        sz = 0x10;
-        break;
-    case 0x14:
-        src = (void *)&_ae_stat;
-        sz = 0x14;
-        break;
-    case 0x15:
-        src = (void *)&_ae_wm_q;
-        sz = 0x3c;
-        break;
-    default:
-        return -1;
-    }
-
-    memcpy(dst, src, sz);
-    *size_out = sz;
-    return 0;
+	return (int32_t)LIFT_CALL(L_tisp_ae_param_array_get, (uint32_t)param_id,
+				  (uint32_t)(uintptr_t)dst, (uint32_t)(uintptr_t)size_out, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e1dc origin=model_output original=tisp_ae_param_array_set */
 int32_t tisp_ae_param_array_set(int32_t param_id, int32_t data, int32_t *len)
 {
-	int32_t expected_size;
-	int32_t *p;
-
-	if ((unsigned int)(param_id - 1) >= 0x15) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ae not support param id %d\n"), (uintptr_t)("tisp_ae_param_array_set"), (uintptr_t)(2503), (uintptr_t)(param_id)); /* OEM a3 = 2503 (#1129) */
-		return -1;
-	}
-
-	switch (param_id) {
-	case 1:
-		p = (int32_t *)_ae_parameter;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x98);
-		expected_size = 0x98;
-		break;
-	case 2:
-		p = (int32_t *)ae_switch_night_mode;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x10);
-		expected_size = 0x10;
-		break;
-	case 3:
-		p = (int32_t *)_AePointPos;
-		memcpy(p, (const void *)(uintptr_t)(data), 8);
-		expected_size = 8;
-		break;
-	case 4:
-		p = (int32_t *)_exp_parameter;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x2c);
-		expected_size = 0x2c;
-		break;
-	case 5:
-		p = (int32_t *)ae_ev_step;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x14);
-		expected_size = 0x14;
-		break;
-	case 6:
-		p = (int32_t *)ae_stable_tol;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x10);
-		expected_size = 0x10;
-		break;
-	case 7:
-		p = (int32_t *)_ev_list;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x28);
-		expected_size = 0x28;
-		break;
-	case 8:
-		p = (int32_t *)_lum_list;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x18);
-		expected_size = 0x18;
-		break;
-	case 9:
-		p = (int32_t *)_at_list;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x28);
-		expected_size = 0x28;
-		break;
-	case 0xa:
-		p = (int32_t *)_deflicker_para;
-		memcpy(p, (const void *)(uintptr_t)(data), 0xc);
-		expected_size = 0xc;
-		break;
-	case 0xb:
-		p = (int32_t *)_flicker_t;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x18);
-		tiziano_deflicker_expt(p[0], p[1], p[2], p[3],
-					 (uintptr_t)_deflick_lut,
-					 (u32 *)&_nodes_num);
-		expected_size = 0x18;
-		break;
-	case 0xc:
-		p = (int32_t *)_scene_para;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x2c);
-		expected_size = 0x2c;
-		break;
-	case 0xd:
-		p = (int32_t *)ae_scene_mode_th;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x10);
-		expected_size = 0x10;
-		break;
-	case 0xe:
-		p = (int32_t *)_log2_lut;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x50);
-		expected_size = 0x50;
-		break;
-	case 0xf:
-		p = (int32_t *)_weight_lut;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x50);
-		expected_size = 0x50;
-		break;
-	case 0x10:
-		p = (int32_t *)_ae_zone_weight;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x384);
-		expected_size = 0x384;
-		break;
-	case 0x11:
-		p = (int32_t *)_scene_roui_weight;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x384);
-		expected_size = 0x384;
-		break;
-	case 0x12:
-		p = (int32_t *)_scene_roi_weight;
-		memcpy(p, (const void *)(uintptr_t)(data), 0x384);
-		expected_size = 0x384;
-		break;
-	case 0x13:
-		expected_size = 0x10;
-		break;
-	case 0x14:
-		expected_size = 0x14;
-		break;
-	case 0x15:
-		expected_size = 0x3c;
-		break;
-	default:
-		expected_size = 0;
-		break;
-	}
-
-	if (*len == expected_size) {
-		trig = 1;
-		force_trig = 1;
-		tiziano_ae_set_hardware_param();
-		return 0;
-	}
-
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: param size error %d, want len = %d, recv len = %d\n"), (uintptr_t)("tisp_ae_param_array_set"), (uintptr_t)(2508), (uintptr_t)(param_id), (uintptr_t)(expected_size), (uintptr_t)(*len)); /* OEM a3 = 2508 (#1129) */
-	return -1;
+	return (int32_t)LIFT_CALL(L_tisp_ae_param_array_set, (uint32_t)param_id,
+				  (uint32_t)data, (uint32_t)(uintptr_t)len, 0);
 }
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002eb1c origin=fragment_seed original=tiziano_af_params_refresh */
 int32_t tiziano_af_params_refresh(void)
@@ -24560,7 +24342,7 @@ int32_t tisp_day_or_night_s_ctrl(uint32_t mode)
         memcpy(tparams, tparams_day, 0x15380);
         day_night = 0;
     } else if (mode != 1) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("tisp_day_or_night_s_ctrl"), (uintptr_t)("%s:%d:can not support this mode!!!"), (uintptr_t)(48));
+        isp_printf(2, "%s:%d:can not support this mode!!!", "tisp_day_or_night_s_ctrl", 48);
     } else {
         memcpy(tparams, tparams_night, 0x15380);
 		day_night = mode;
