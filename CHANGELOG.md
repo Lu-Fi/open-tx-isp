@@ -338,6 +338,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-24: T31 CCM register 0x5020 halves in the stock order (openimp #2021)
+- `tiziano_ccm_lut_parameter` wrote 0x5020 = dp[3] << 16 | dp[4]; stock 0x26f00-0x26f10 writes dp[4] << 16 | dp[3]
+  (`tiziano_ccm_dp_cfg` words 3 / 4, both 0x100 in the built-in table, so only bins with unequal words differ).
+- Proof: `t31_regpack_1224_check` (the source function run on the host against the stock packing, mutant dies).
+
 ## 2026-12-24: T31 BCSH RGB offset has its full size (openimp #2020)
 - `tiziano_bcsh_Toffset_RGBYUV` multiplied without the `<< 6` of the input and floored the sum: the offset through
   the RGB->YUV matrix was 64 times too small (OffsetRGB had no visible effect). Now as stock 0x29384:
