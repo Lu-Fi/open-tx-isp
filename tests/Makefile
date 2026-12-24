@@ -4535,3 +4535,9 @@ t20_hardening2_1959_check:
 CHECK_TARGETS += t20_mmap_pool_1960_check
 t20_mmap_pool_1960_check:
 	sh ./check_t20_mmap_pool_1960.sh --mutate
+
+# openimp #1927: T23 second open of a busy frame channel is -EBUSY, the owner's close frees it (beyond vendor)
+.PHONY: t23_fcopen_1927_check
+CHECK_TARGETS += t23_fcopen_1927_check
+t23_fcopen_1927_check:
+	sh ./t23_fcopen_1927_host.sh --mutate

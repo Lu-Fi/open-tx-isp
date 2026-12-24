@@ -44,6 +44,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The specgen block filter (`surv <= 2`, spec generation only) is unchanged: booking decides the class.
 - Guard `tests/mutant_strict_1943_check.py --mutate` (both tolerant rules must fail it). Host-only, no device change.
 
+## 2026-12-24: T23 vendor frame channel has one opener (openimp #1927, beyond vendor)
+- Vendor frame path (`frame_path=1`): `frame_channel_open` takes every channel state >= 2 like the vendor
+  (tx-isp-t23.ko nm 0xe57c): a second `open()` of `/dev/framechanN` while the first opener streamed
+  (`cat /dev/framechan0` is enough) cleared the format, re-inited the DQBUF completion and freed every buffer record
+  of the running stream -> use after free in the frame IRQ and DQBUF; any fd's close stopped the stream.
+- The fops now go through `t23_vfc_open` / `t23_vfc_release` (owner per channel, second open -EBUSY, the owner's
+  close frees the channel). The vendor functions are unchanged and stay bit-exact (`t23_vfp_oracle`, full specs);
+  the kernel prime calls them directly, the first user open still adopts its stream. Host model
+  `tests/t23_fcopen_1927_host.sh --mutate` (14 mutants); not device-tested yet (proof plan in the issue).
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
