@@ -21983,9 +21983,10 @@ static int tisp_dmsc_sp_ud_par_cfg(void)
 
 static int tisp_dmsc_sp_alias_par_cfg(void)
 {
+	/* stock 0x24d5c: word 0 of dmsc_sp_alias_par_array (openimp #2025) */
 	system_reg_write(0x4874,
 			(dmsc_sp_alias_thres_val << 16) |
-			 dmsc_param_word(0x8f, 1));
+			 dmsc_param_word(0x8f, 0));
 	return 0;
 }
 
@@ -22040,9 +22041,10 @@ static int tisp_dmsc_fc_par_cfg(void)
 
 static int tisp_dmsc_deir_par_cfg(void)
 {
+	/* stock 0x24fcc: dmsc_deir_oe_en word 0 << 8 | word 1 (openimp #2025) */
 	system_reg_write(0x4944,
-			(dmsc_param_word(0x9b, 1) << 8) |
-			 dmsc_param_word(0x9b, 0));
+			(dmsc_param_word(0x9b, 0) << 8) |
+			 dmsc_param_word(0x9b, 1));
 	system_reg_write(0x4948,
 			dmsc_pack16(dmsc_param_word(0x9c, 1), dmsc_param_word(0x9c, 0)));
 	system_reg_write(0x494c,
@@ -22073,11 +22075,13 @@ static int tisp_dmsc_deir_rgb_par_cfg(void)
 
 static int tisp_dmsc_d_ud_ns_par_cfg(void)
 {
+	/* stock 0x2523c: dmsc_sp_d_ud_ns_opt word 0 with the d threshold, word 1
+	 * with the ud threshold (openimp #2025) */
 	system_reg_write(0x49a0,
-			(dmsc_param_word(0xa1, 1) << 16) |
+			(dmsc_param_word(0xa1, 0) << 16) |
 			 dmsc_sp_d_ns_thres_val);
 	system_reg_write(0x49a4,
-			(dmsc_param_word(0xa1, 0) << 16) |
+			(dmsc_param_word(0xa1, 1) << 16) |
 			 dmsc_sp_ud_ns_thres_val);
 	return 0;
 }
