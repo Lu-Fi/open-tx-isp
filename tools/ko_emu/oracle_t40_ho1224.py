@@ -29,6 +29,11 @@ SPEC = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z)?([diouxXcsp%])")
 u32 = lambda *v: struct.pack("<%dI" % len(v), *[x & M for x in v])
 r32 = lambda b, o=0: struct.unpack_from("<I", b, o)[0]
 # our name -> stock name of the same object (module pointers are compared by name)
+# #2207: a mutant that loops over a callee (a flipped loop branch around system_reg_write) logged one entry per pass; the
+# per-call plan count was a scan of the whole log (quadratic), so the 3M instruction cap was never reached and the
+# mutant "hung" (wall clock).  Counts are incremental now, and a run whose callee log passes LOG_CAP entries ends with
+# stop "callee log cap" (a stock run that reaches it counts as a vendor stop, so the cap cannot hide a difference).
+LOG_CAP = int(os.environ.get("HO_LOG_CAP", "20000"))
 ALIAS = {"t40_video_input_cmd_show": "video_input_cmd_show", "t40_printk": "printk"}
 # ours-only diagnostics without a stock counterpart: silent, result 0 (own static state only)
 ONOP = ("regtrace_fr_mark",)
@@ -51,6 +56,7 @@ def kptr(a): return HEAP <= a < HEAP + 0x1000000 or a == FP      # what counts a
 class Side:
     def __init__(self, path, traps, ours=False):
         self.e = e = KoEmu(path, max_insns=3_000_000); self.log = []; self.c = None; self.objs = []; self.ours = ours
+        self._cn = (None, 0, {}); self.capped = False
         e.uc.mem_map(FP, 0x1000); e.stubname[FP] = "fp0"; e.hle["fp0"] = lambda _: self.h_gen("fp0")
         for name in list(e.stubs):                       # every undefined symbol: logged + planned result
             if name not in e.hle: e.hle[name] = (lambda _, n=name: self.h_gen(n))
@@ -81,8 +87,16 @@ class Side:
         i = bisect.bisect_right(self.sa, v) - 1
         if i < 0: return ("mod", w)
         return ("sym", ALIAS.get(self.sn[i], self.sn[i]), v - self.sa[i])
+    def nth(self, name):
+        """entries named NAME in the callee log so far (incremental: same value as a scan of the whole log)"""
+        lg, n, cnt = self._cn
+        if lg is not self.log or n > len(self.log): lg, n, cnt = self.log, 0, {}
+        for x in self.log[n:]: cnt[x[0]] = cnt.get(x[0], 0) + 1
+        self._cn = (lg, len(self.log), cnt)
+        if len(self.log) >= LOG_CAP and not self.capped: self.capped = True; self.e.uc.emu_stop()
+        return cnt.get(name, 0)
     def plan(self, name):
-        k = sum(1 for x in self.log if x[0] == name)
+        k = self.nth(name)
         if name in self.c.get("rv", {}):
             v = self.c["rv"][name]; return self.late[v] if isinstance(v, str) else v
         return planned(self.c, name, k)
@@ -90,7 +104,7 @@ class Side:
         rv = self.plan(name); self.log.append((name,) + self.a(NARGS.get(name, 4)))
         return (rv, self.g(UC_MIPS_REG_V1))
     def h_private_kmalloc(self, _):
-        size, flags = self.a(2); self.log.append(("kmalloc", size, flags))
+        size, flags = self.a(2); self.nth("kmalloc"); self.log.append(("kmalloc", size, flags))
         if self.c.get("nomem"): return (0, self.g(UC_MIPS_REG_V1))
         blk = random.Random("%d/kmalloc/%d" % (self.c["seed"], len(self.log))).randbytes(size)
         p = self.e.alloc(size, blk); self.objs.append((p, size)); return (p, self.g(UC_MIPS_REG_V1))
@@ -104,7 +118,7 @@ class Side:
         fmt = self.cstr(reg[first])
         if len(fmt) > 1 and fmt[0] == "\x01": fmt = fmt[2:]                 # KERN_<level> prefix
         line = SPEC.sub(conv, fmt)
-        if not (self.ours and line.startswith(OWN)): self.log.append((name,) + tuple(reg[:first]) + (line,))
+        if not (self.ours and line.startswith(OWN)): self.nth(name); self.log.append((name,) + tuple(reg[:first]) + (line,))
         return (0x7777, self.g(UC_MIPS_REG_V1))
     def new(self, data):
         p = self.e.alloc(len(data), data); self.objs.append((p, len(data))); return p
@@ -116,7 +130,9 @@ class Side:
                 if sym in e.symaddr: e.write(e.symaddr[sym], data)            # a switch the compiler folded away is off
         args = f["build"](self, c); self.pre = [(a, e.read(a, n)) for a, n in self.objs]
         name = next(n for n in f["names"] if n in e.symaddr)
-        r = e.call(name, *args); v0 = self.g(UC_MIPS_REG_V0) if r.stop is None else None; stop = r.stop
+        self.capped = False; self._cn = (None, 0, {})
+        r = e.call(name, *args); stop = "callee log cap %d" % LOG_CAP if self.capped else r.stop
+        v0 = self.g(UC_MIPS_REG_V0) if stop is None else None
         if stop is None and self.g(UC_MIPS_REG_SP) != STACK_TOP - 0x1000: stop = "stack pointer not restored"
         if f.get("void"): v0 = None
         if f.get("norm"): self.log = f["norm"](self, self.log)
@@ -474,6 +490,21 @@ def selftest_hang(O, fn, tmo=2.0):
     return ok
 
 
+def selftest_cap(O):
+    """#2207: a callee loop must end at LOG_CAP with stop "callee log cap" in linear time, and the incremental callee
+    counts must equal a scan of the whole log."""
+    O.c = {"seed": 1}; O.log = []; O._cn = (None, 0, {}); O.capped = False; r = random.Random(7); same = True
+    t0 = time.monotonic()
+    for i in range(LOG_CAP + 1):
+        n = r.choice(("system_reg_write", "system_reg_read", "isp_printf")); k = O.nth(n)
+        if i % 997 == 0 and k != sum(1 for x in O.log if x[0] == n): same = False
+        O.log.append((n, i))
+    dt = time.monotonic() - t0; ok = same and O.capped and dt < 10
+    print("oracle_t40_ho1224 selftest: callee log cap %s (%d entries, counts %s, %.1f s)" % ("reached" if ok else "NOT reached",
+          len(O.log), "equal" if same else "DIFFER", dt))
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
     ap.add_argument("--n", type=int, default=400); ap.add_argument("--seed", type=int, default=1224); ap.add_argument("--only", default="")
@@ -483,7 +514,7 @@ def main():
     a = ap.parse_args(); rc = 3 if a.loose else 0
     if a.selftest_hang:
         f = FNS["afw"]; O = Side(a.ours, f.get("traps", ()) + f.get("traps_o", ()), True)
-        sys.exit(0 if selftest_hang(O, next(n for n in f["names"] if n in O.e.symaddr)) else 1)
+        ok = selftest_hang(O, next(n for n in f["names"] if n in O.e.symaddr)); sys.exit(0 if selftest_cap(O) and ok else 1)
     global LOOSE; LOOSE = a.loose
     if a.list:
         for k, f in FNS.items(): print("%-8s %-32s %s" % (k, f["names"][-1], "DEVIATES, openimp #%s (not in the default set)" % f["issue"] if "issue" in f else "default set"))
@@ -503,6 +534,7 @@ def main():
         for k in range(n):
             c = f["gen"](rnd); c["seed"] = a.seed * 100000 + k; rv = ref(c); ro = O.run(f, c); cases.append((c, rv))
             if rv[0] is not None: stops += 1
+            if str(rv[0]).startswith("callee log cap"): sys.exit("oracle_t40_ho1224 %s: the stock run of case %d reached the callee log cap (HO_LOG_CAP=%d too small)" % (key, k, LOG_CAP))
             if k == a.show:
                 for S_, r_ in ((V, rv), (O, ro)): print("show %d: stop %s ret %s log %s" % (k, r_[0], r_[1], [tuple(S_.canon(x) if isinstance(x, int) else x for x in t) for t in r_[2]]))
             if not same(V, O, rv, ro):
