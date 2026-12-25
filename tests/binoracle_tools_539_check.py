@@ -9,15 +9,20 @@
   - specgen: soc= rows (T31 tparams_active bank at tparams + 0x111c0, tparams_day ptr, IspAeExp vptr, gb_blc split),
     ___ratelimit QUIET + HLE "suppress", kernel data imports become PTRSYM
 --mutate: wrong variants of each helper must make the checks fail."""
-import os, sys
+import os, struct, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'ko_emu'))
 import t33_binoracle as B  # noqa: E402
 import specgen as G  # noqa: E402
 
 
 class FakeEmu:
-    def __init__(s, syms, stubs):
+    def __init__(s, syms, stubs, mem=None):
         s.symaddr = dict(syms); s.stubs = dict(stubs); s.secname = {3: '.bss', 4: '.data'}; s.secbase = {3: 0x10050000, 4: 0x10040000}
+        s.mem = mem or {}
+
+    def addr(s, n): return s.symaddr[n]
+
+    def read(s, a, n): return s.mem[a][:n]
 
 
 def check():
@@ -61,6 +66,23 @@ def check():
     if [o_ for o_, _ in G.SPLIT_AL.get('t31', {}).get('tisp_gb_blc_offset', [])] != [0, 0x24, 0x48, 0x6c, 0x90]: bad.append('gb_blc split rows')
     if not G.QUIET.match('___ratelimit') or B.KERNEL_HLE['___ratelimit'](None) != (0, 0): bad.append('___ratelimit not quiet/suppressed')
     if 'init_net' not in G.KERNEL_DATA: bad.append('init_net not a kernel data import')
+    # STATE (openimp #2376): parse (w: word set, at: names) and the compared view (selected words, PTRSYM tokens)
+    with tempfile.NamedTemporaryFile('w', suffix='.conf', delete=False) as f:
+        f.write('STATE q@40 q_o 32 w:0:16:2:0,4 at:h1,h2\n')
+    try:
+        B.parse(f.name)
+    finally:
+        os.unlink(f.name)
+    if B.states != [('q@40', 'q_o', 32, [0, 4, 16, 20], {'h1', 'h2'})]: bad.append('STATE parse %s' % B.states)
+    sv = FakeEmu({'q@40': 0x10001000, 'q': 0x10001000}, {}, {0x10001000: struct.pack('<8I', 0x10001010, 0x200, 7, 8, 0x10001000, 0x100, 9, 9)})
+    so = FakeEmu({'q_o': 0x10030000}, {}, {0x10030000: struct.pack('<8I', 0x10030010, 0x200, 1, 2, 0x10030000, 0x100, 3, 3)})
+    B.ptrsyms[:] = [('q', 'q_o', 32)]
+    if B.state_view(sv, True, B.states[0]) != B.state_view(so, False, B.states[0]): bad.append('STATE view: same links not equal')
+    so.mem[0x10030000] = struct.pack('<8I', 0x10030010, 0x201, 1, 2, 0x10030000, 0x100, 3, 3)
+    if B.state_view(sv, True, B.states[0]) == B.state_view(so, False, B.states[0]): bad.append('STATE view: POISON word not compared')
+    so.mem[0x10030000] = struct.pack('<8I', 0x10030000, 0x200, 1, 2, 0x10030000, 0x100, 3, 3)
+    if B.state_view(sv, True, B.states[0]) == B.state_view(so, False, B.states[0]): bad.append('STATE view: wrong link not red')
+    B.ptrsyms[:] = []; del B.states[:]
     if G._soc_col(['a', 'b', 'soc=t31,t23']) != (['a', 'b'], {'t31', 't23'}) or G._soc_col(['a', 'b']) != (['a', 'b'], None):
         bad.append('_soc_col')
     return bad
@@ -73,6 +95,8 @@ MUTANTS = {
     'sec_nooff': ('sym_or_stub', lambda e, n: e.symaddr.get(n) or e.stubs.get(n) or next(e.secbase[i] for i, x in e.secname.items() if x == n.partition('+')[0])),
     'bv_nopad': ('byval_words', lambda b: [int.from_bytes(bytes(b)[o:o + 4], 'little') for o in range(0, len(b) - 3, 4)]),
     'gbank_nooff': ('gbank_addr', lambda e, vs: e.symaddr[vs.partition('+')[0]]),
+    'state_nopoison': ('state_view', lambda e, vendor, st: ORIG['state_view'](e, vendor, st[:3] + ([0, 16],) + st[4:])),
+    'state_notok': ('state_view', lambda e, vendor, st: bytes(e.read(e.addr(st[0] if vendor else st[1]), st[2]))),
     'cut_none': ('cut_object', lambda base, size, name, alias: [(base, size, name, 0)]),
 }
 ORIG = {}
