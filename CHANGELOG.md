@@ -119,6 +119,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A commit now also counts as accounted when the sha of its `(cherry picked from commit <sha>)` line starts with an
   accounted sha of at least 9 hex digits. Strict as before: new mutants for a source line that points at an unaccounted
   sha and for a prefix shorter than 9 digits, plus a positive check of the source path; 4 mutants die.
+- Only the LAST `(cherry picked from commit <sha>)` line counts (the direct -x source; earlier lines of a
+  pick-of-pick do not), with a mutant for an earlier line that points at an accounted sha (D7 nit 1); 5 mutants die.
 
 ## 2026-12-25: T41 GSM histogram IRQ pushes event 16 like stock; WDR IRQ record is 48 bytes (openimp #2193)
 - `tisp_gsm_interrupt_hist` handed `tisp_event_push` the address of one zero word: the push copies 48 bytes, so 44
