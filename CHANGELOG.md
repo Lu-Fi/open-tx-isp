@@ -173,8 +173,13 @@ Host proof only (no camera).
   harness counted each planned callee result by scanning the whole callee log (quadratic), so the 3M instruction
   cap was never reached and the mutants ran into the wall-clock limit (2 of 6 hung > 25 % rule). Counts are
   incremental now, and a run whose callee log passes `HO_LOG_CAP` (20000) entries ends with stop
-  "callee log cap" (a normal detected difference; a stock run reaching the cap aborts the oracle). Both mutants
-  are now killed in ~5 s, hung 0; the 25 % rule and the mutant sets are unchanged. Stack fixes on the same
+  "callee log cap"; a stock run reaching the cap aborts the oracle. A mutant killed only by a runaway stop (callee
+  log cap or instruction cap) is listed as "capped" and shares the 25 % budget with "hung" (D7 review). The two
+  Shd_mask mutants are killed by the spec instead: in the mutant comparison a run whose callee log gets one entry
+  longer than the stock log of the same case ends there (stop "callee log longer than stock"; same_log needs equal
+  length, so the result is the same as the full run, only earlier; off with LOOSE / norm). Both mutants make 2 extra
+  register writes after the stock's last one and die at entry 81 of 80 (hung 0, capped 0). Guard: the unmutated
+  function must pass the same comparison. The 25 % rule and the mutant sets are unchanged. Stack fixes on the same
   branch: `check_t40_fix1224` / `check_t40_rev1224` parse the `killed (hung N)` mutant line of the harness and
   apply the same 25 % rule; `oracle_t40_rev1224` names its stock-side expectations `stock_model` (the harness
   key `model` now means a model of our own function).
