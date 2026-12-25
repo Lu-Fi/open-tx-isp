@@ -41,6 +41,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/check_durations.txt` (`<seconds> <name>`, measured with `CHECK_DURATIONS_OUT`) first, longest first;
   all other units follow in the old order (`tests/check_par_order.sh` prints every unit exactly once).
   Output order, summary lines and rc are unchanged; `CHECK_DURATIONS=` gives the old start order.
+- The order list is checked: if `check_par_order.sh` loses or adds an item, check-par says so and uses the plain
+  order (no unit dropped); `skip_detect_selftest` now copies the helper too.
 - Every check-par run now also prints `CHECK-DUR <seconds> <name>` per unit (longest first) after the
   ORACLE-RES lines (audit proposal 1, parsed by the merge-queue tooling).
 
