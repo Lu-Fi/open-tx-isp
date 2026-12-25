@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: tests: binary oracle STATE objects, t32-event compares the list node words (openimp #2376)
+- `tools/ko_emu/t33_binoracle.py` gets `STATE VSYM OSYM SIZE [w:BASE:STRIDE:N:O1,..] [at:NAME,..]`: a module object
+  that keeps its content across the cases (an event queue) is compared after every call (PTRSYM tokens, optional
+  word selection) and, with `at:`, as a digest at every recorded call of the named CALLS entries. The t32-event block
+  (`tests/t33_binoracle/t32-event.*`, lands with the T32 hand-oracle chain) mirrors our queue into the vendor
+  tevent_info layout and compares next / prev / type of all 320 nodes and the busy / free heads, also while a handler
+  runs (POISON words). The mutants `n->prev = h` and "POISON2 store missing" survived the old block (old and new
+  tool) and are now killed; 12/12 mutants, N=2000 0 mismatches. Stricter gate only, no driver change. Selftest
+  `binoracle_tools_539_check.py` covers STATE parse / view (2 new mutants, 9/9 dead).
+
 ## 2026-12-25: tests: binary oracle PTRSYM tokens skip untouched GLOBAL / pointer-argument words (openimp #2269)
 - `tools/ko_emu/t33_binoracle.py` turned every compared word inside a PTRSYM object into a token. A GLOBAL gets the
   same random start value on both sides, so a value that falls into one side's object only (the two modules place
