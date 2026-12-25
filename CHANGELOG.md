@@ -23,6 +23,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   range with the pinned dead-code proof. The function and its `check_t21_t23_jalr` UNCOMPILED entry are back
   here; the removal follows as its own dead-code commit.
 
+## 2026-12-25: tests: T21 ADR/defog cost oracle runs with the submodule jxf23 bin (openimp #2250)
+- The cost part of `tests/check_t21_adr_dispatch_1482.sh` needed `T21_IQ_BIN`, which the oracle environment leaves
+  unset on purpose (the #1440 guard is blind with a local jxf23 bin), so it SKIPped on every runner and the merge
+  oracle stored no result (ORACLE INFRA, t21 hold). It now takes `T21_ADR_IQ_BIN`, else `sensor-iq/t21/jxf23.bin`
+  of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
+  `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
