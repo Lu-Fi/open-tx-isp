@@ -80,7 +80,9 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 buffers, globals, call arguments and the return value ($v0/$v1) the address (with SIZE: any
                                 address inside the object, e.g. a table entry) becomes a token (+ offset), the same on both
                                 sides; an undefined symbol (a kernel data import such as init_net) uses its stub slot
-                                address; .SECTION+OFF names an unnamed static (also in GLOBAL) (openimp #539)
+                                address; .SECTION+OFF names an unnamed static (also in GLOBAL) (openimp #539).  A GLOBAL /
+                                pointer-argument word the call left at its start value is never a token (that value is
+                                the same on both sides but may fall into one side's object only: openimp #2269)
   VPTR VSYM OFF=TSYM[+ADD][*N[/STEP]] ..  (line) a vendor-only pointer table (no counterpart on ours, e.g. IspAeExp, whose
                                 words point into ae_exp_th): before every vendor call the LE u32 at byte OFF of VSYM holds the
                                 vendor address of TSYM + ADD; *N fills N words from OFF on, each STEP (default 4) bytes further
@@ -639,6 +641,7 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     if vendor:
         for vs, off, ts, add in vptrs:      # VPTR: vendor-only pointer table words -> vendor address of TSYM + ADD
             e.write(e.addr(vs) + off, struct.pack('<I', (e.addr(ts) + add) & M32))
+    pre = [e.read(a, n + 16) for a, n in ptrs] if ptrsyms else []     # pointer-argument blocks as the call gets them (#2269)
     r = e.call(fn, *words[:4], stack_args=words[4:])
     bufs = [e.read(a, n + 16) for a, n in ptrs] + [e.read(ka, kn) for ka, kn, _ in kmaps['l']] + [e.read(ad, n) for ad, n in allocd]
     gls = [e.read(e.addr(sym), size) for sym, size in gl_syms]
@@ -647,13 +650,15 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
         rng = ptr_tokens(e, vendor)
         def tokof(w): return tok_of(rng, w)
         v0, v1 = tokof(v0 & M32), tokof(v1 & M32)     # a returned symbol address (isp_mem_init returns &its block, #539)
-        def canon(b):
+        def canon(b, pre=None):
             b = bytearray(b)
             for o in range(0, len(b) - 3, 4):
                 w = struct.unpack_from('<I', b, o)[0]
+                if pre is not None and pre[o:o + 4] == b[o:o + 4]:
+                    continue    # a word the call left as it was (random input, the same on both sides) is not a stored address (#2269)
                 if tokof(w) != w: struct.pack_into('<I', b, o, tokof(w))
             return bytes(b)
-        bufs = [canon(x) for x in bufs]; gls = [canon(x) for x in gls]
+        bufs = [canon(x, pre[k] if k < len(pre) else None) for k, x in enumerate(bufs)]; gls = [canon(x, gl_init[k] if k < len(gl_init) else None) for k, x in enumerate(gls)]
         calllog[:] = [tuple(tokof(v) if isinstance(v, int) else v for v in c) for c in calllog]
     stop = r.stop or ('max_insns' if r.insns >= e.max_insns else None)     # emu_start(count=) ends silently: a truncated run is a stop, not a result
     return v0, v1, bufs, gls, stop, list(calllog)
