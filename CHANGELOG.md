@@ -276,6 +276,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-25: tests: vendor proof for the T21 helpers split out of the de-lift rewrites (openimp #539, #2250)
+- `check_t21_split_helpers_539` names the ten helpers of the readable `L_Tiziano_adr_fpga`, `L_Tiziano_Awb_Ct_Detect`
+  and `L_Tiziano_defog_fpga` (the vendor inlines the same code) and proves them through their parents: the frozen
+  vendor host guards `t21_adr_fpga_check` / `t21_awb_ctdet_check` (new helper-body mutants: 32/32 and 35/35 killed) and
+  the defog deep oracle (0 mismatches, `t21_defog_rise` must run). Wired into `make check` with `--mutate`.
+
 ## 2026-12-25: T21: keep subdev_sensor_ops_set_input_collapsed in the de-lift step (openimp #539, #2250)
 - The T21 de-lift step 1 (`b7e09e98c`) also dropped the uncompiled static `subdev_sensor_ops_set_input_collapsed`.
   The layout-pinned de-lift compare of mergeq (`-fno-toplevel-reorder` keeps the unused static) reports it as

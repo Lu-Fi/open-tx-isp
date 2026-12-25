@@ -26,3 +26,7 @@ s/(uint32_t)ev_knot\[i\], arg\[11\], arg\[12\],/(uint32_t)ev_knot[i], arg[12], a
 s/if (base < x1)$/if (base > x1)/
 s/if (t <= x1)$/if (t >= x1)/
 s/row\[first\] = 1;/row[first] = 2;/
+s/(x_hi - x) << 10));/(x_hi - x + 1) << 10));/
+s/dist \* dist \* 0x10000, denom), k);/dist * dist * 0x8000, denom), k);/
+s/dist = (ev - knot\[i - 1\]) << 10;/dist = (ev - knot[i - 1]) << 9;/
+s/span = (knot\[i\] - knot\[i - 1\]) << 10;/span = (knot[i] - knot[i] + 1) << 10;/
