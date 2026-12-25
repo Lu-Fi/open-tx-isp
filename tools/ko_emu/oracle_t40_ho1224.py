@@ -34,6 +34,9 @@ r32 = lambda b, o=0: struct.unpack_from("<I", b, o)[0]
 # mutant "hung" (wall clock).  Counts are incremental now, and a run whose callee log passes LOG_CAP entries ends with
 # stop "callee log cap" (a stock run that reaches it counts as a vendor stop, so the cap cannot hide a difference).
 LOG_CAP = int(os.environ.get("HO_LOG_CAP", "20000"))
+# #2207 D7: a mutant whose deciding run ended at the callee log cap or the instruction cap is a runaway: it counts as
+# killed but is listed as "capped" and shares the 25 % budget with "hung" (set in the forked mutant child only)
+RUNAWAY = [False]
 ALIAS = {"t40_video_input_cmd_show": "video_input_cmd_show", "t40_printk": "printk"}
 # ours-only diagnostics without a stock counterpart: silent, result 0 (own static state only)
 ONOP = ("regtrace_fr_mark",)
@@ -56,7 +59,7 @@ def kptr(a): return HEAP <= a < HEAP + 0x1000000 or a == FP      # what counts a
 class Side:
     def __init__(self, path, traps, ours=False):
         self.e = e = KoEmu(path, max_insns=3_000_000); self.log = []; self.c = None; self.objs = []; self.ours = ours
-        self._cn = (None, 0, {}); self.capped = False
+        self._cn = (None, 0, {}); self.capped = False; self.ref_len = None; self.longer = False
         e.uc.mem_map(FP, 0x1000); e.stubname[FP] = "fp0"; e.hle["fp0"] = lambda _: self.h_gen("fp0")
         for name in list(e.stubs):                       # every undefined symbol: logged + planned result
             if name not in e.hle: e.hle[name] = (lambda _, n=name: self.h_gen(n))
@@ -93,7 +96,11 @@ class Side:
         if lg is not self.log or n > len(self.log): lg, n, cnt = self.log, 0, {}
         for x in self.log[n:]: cnt[x[0]] = cnt.get(x[0], 0) + 1
         self._cn = (lg, len(self.log), cnt)
-        if len(self.log) >= LOG_CAP and not self.capped: self.capped = True; self.e.uc.emu_stop()
+        # mutant runs: ref_len = length of the stock callee log of this case; one entry more and the logs cannot be
+        # equal (same_log needs equal length; set only without LOOSE / norm), so the run ends there: a stock-visible
+        # extra callee call, decided by the spec before the mutant loops on
+        if self.ref_len is not None and len(self.log) > self.ref_len and not self.longer: self.longer = True; self.e.uc.emu_stop()
+        if len(self.log) >= LOG_CAP and not self.capped: self.capped = True; RUNAWAY[0] = True; self.e.uc.emu_stop()
         return cnt.get(name, 0)
     def plan(self, name):
         k = self.nth(name)
@@ -130,8 +137,9 @@ class Side:
                 if sym in e.symaddr: e.write(e.symaddr[sym], data)            # a switch the compiler folded away is off
         args = f["build"](self, c); self.pre = [(a, e.read(a, n)) for a, n in self.objs]
         name = next(n for n in f["names"] if n in e.symaddr)
-        self.capped = False; self._cn = (None, 0, {})
-        r = e.call(name, *args); stop = "callee log cap %d" % LOG_CAP if self.capped else r.stop
+        self.capped = False; self.longer = False; self._cn = (None, 0, {})
+        r = e.call(name, *args)
+        stop = "callee log longer than stock (%d)" % self.ref_len if self.longer else "callee log cap %d" % LOG_CAP if self.capped else r.stop
         v0 = self.g(UC_MIPS_REG_V0) if stop is None else None
         if stop is None and self.g(UC_MIPS_REG_SP) != STACK_TOP - 0x1000: stop = "stack pointer not restored"
         if f.get("void"): v0 = None
@@ -419,7 +427,8 @@ def run_mutant(e, ad, new, differs, tmo):
     if pid == 0:
         try:
             lim = int(tmo) + 5; resource.setrlimit(resource.RLIMIT_CPU, (lim, lim + 5))
-            e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); r = 1 if differs() else 0
+            e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); RUNAWAY[0] = False
+            r = (3 if RUNAWAY[0] or e.stop == "max_insns" else 1) if differs() else 0
         except BaseException:
             r = 2
         os._exit(r)
@@ -427,7 +436,7 @@ def run_mutant(e, ad, new, differs, tmo):
     while True:
         p, st = os.waitpid(pid, os.WNOHANG)
         if p == pid:
-            if os.WIFEXITED(st): return os.WEXITSTATUS(st) if os.WEXITSTATUS(st) in (0, 1) else 2
+            if os.WIFEXITED(st): return os.WEXITSTATUS(st) if os.WEXITSTATUS(st) in (0, 1, 3) else 2
             return None if os.WIFSIGNALED(st) and os.WTERMSIG(st) in (signal.SIGXCPU, signal.SIGKILL) else 2
         if time.monotonic() > end:
             os.kill(pid, signal.SIGKILL); os.waitpid(pid, 0); return None
@@ -446,13 +455,14 @@ def mutants(O, fn, k, rnd, differs, equiv, tmo=None):
         if isinstance(sec, RelocationSection) and sec["sh_info"] == sym["st_shndx"]:
             rel |= {r["r_offset"] - sym["st_value"] for r in sec.iter_relocations()}
     ms = [(ad, new) for ad, new in sites(e, fn) if ad - a0 not in rel and ad - a0 not in equiv]
-    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []
+    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []; capped = []
     for ad, new in ms:
         r = run_mutant(e, ad, new, differs, MUT_TIMEOUT if tmo is None else tmo)
         if r is None: killed += 1; hung.append("+%x" % (ad - a0))
+        elif r == 3: killed += 1; capped.append("+%x" % (ad - a0))
         elif r == 1: killed += 1
         else: alive.append("+%x%s" % (ad - a0, "" if r == 0 else "(emulator crash)"))
-    return killed, len(ms), alive, hung
+    return killed, len(ms), alive, hung, capped
 
 
 def selftest_hang(O, fn, tmo=2.0):
@@ -536,11 +546,19 @@ def main():
                     else: runs.append((g, c, V.run(g, c)))
             if not all(same(V, O, rv, O.run(g, c)) for g, c, rv in runs): sys.exit("oracle_t40_ho1224 %s: the unmodified function differs in a mutant case" % key)
             def differs():
-                return any(not same(V, O, rv, O.run(g, c)) for g, c, rv in runs)
-            killed, nm, alive, hung = mutants(O, on, a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
-            print("oracle_t40_ho1224 %s: mutants %d of %d killed (hung %d%s); alive: %s" % (key + "/" + vn, killed, nm, len(hung),
-                  (": " + " ".join(hung)) if hung else "", " ".join(alive) or "-"))
-            if killed == 0 or alive or len(hung) * 4 > nm: rc |= 2
+                for h, c, rv in runs:
+                    O.ref_len = None if LOOSE or h.get("norm") else len(rv[2])
+                    try: ro = O.run(h, c)
+                    finally: O.ref_len = None
+                    if not same(V, O, rv, ro): return True
+                return False
+            if differs():                                # guard: the stock-length stop must never kill the unmutated function
+                print("oracle_t40_ho1224 %s: the unmutated function differs in the mutant comparison (stock-length stop)" % (key + "/" + vn)); rc |= 2
+            killed, nm, alive, hung, capped = mutants(O, on, a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
+            print("oracle_t40_ho1224 %s: mutants %d of %d killed (hung %d%s, capped %d%s); alive: %s" % (key + "/" + vn, killed, nm,
+                  len(hung), (": " + " ".join(hung)) if hung else "", len(capped), (": " + " ".join(capped)) if capped else "",
+                  " ".join(alive) or "-"))
+            if killed == 0 or alive or (len(hung) + len(capped)) * 4 > nm: rc |= 2   # runaways (hung + capped) <= 25 %
     sys.exit(rc)
 
 
