@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: t32_mutbuild_check runs without the T32 reference C (openimp #2411)
+- `tests/check_t32_mutbuild.sh` (openimp #1910) was red wherever `tests/t32_oracle/ref` (upstream PR #15, not in
+  next) is absent, e.g. in the merge oracle since #2402: `t32_aeb_oracle.c` includes two `ref/fn_*.c` files, so its
+  unmutated base did not compile ("BASE t32_aeb_oracle ..."). Without `ref/` such a source is now compiled without
+  its `ref/` include lines (the remaining oracle calls only the env stubs), so all 23 aeb mutations are still
+  compiled against the mutated header; with `ref/` the full source is used as before. Test-only, no driver change.
+  Proof: old script FAIL / new PASS on the t32t33 chain tip; an added aeb mutation naming an undeclared variable
+  still gives NOBUILD + FAIL.
+
 ## 2026-12-24: T32 CCM no longer refuses sections with exposure dependence off (openimp #1874 B9-01)
 - t32_ccm_start refused a CCM section 12 whose +0x35f byte is 0, so a stream on such a bin programmed no CCM and
   ccm_on stayed false (no CT / EV updates, and t32_ctup_dn_refresh kept CCM off after the switch to the day bin
