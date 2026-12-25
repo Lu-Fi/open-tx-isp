@@ -170,11 +170,12 @@ MINE = "settle,cfgload,explist,vin"
 # our helpers that a compared function calls: their mutants must die in the same comparison
 MUTATE_TOO = {"Tzn_Msca_cfg_load": ("t40_msca_crop_words",), "vin_s_stream": ("t40_vin_call_s_stream", "t40_vin_call_fsync")}
 _mut = H.mutants
-def mutants(O, fn, k, rnd, differs, equiv):
-    killed, n, alive = _mut(O, fn, k, rnd, differs, equiv)
+def mutants(O, fn, k, rnd, differs, equiv, tmo=None):
+    killed, n, alive, hung = _mut(O, fn, k, rnd, differs, equiv, tmo)
     for extra in MUTATE_TOO.get(fn, ()):
-        a, b, c = _mut(O, extra, k, rnd, differs, {}); killed += a; n += b; alive += [extra + x for x in c]
-    return killed, n, alive
+        a, b, c, d = _mut(O, extra, k, rnd, differs, {}, tmo); killed += a; n += b; alive += [extra + x for x in c]
+        hung += [extra + x for x in d]
+    return killed, n, alive, hung
 H.mutants = mutants
 
 if __name__ == "__main__":
