@@ -4985,3 +4985,10 @@ ORACLES += t40_handoracle_1223_oracle
 .PHONY: t40_handoracle_1223_oracle
 t40_handoracle_1223_oracle:
 	sh ./t40_handoracle_1223_oracle.sh
+
+# openimp #539 / #2250: T21 helpers split out of Tiziano_adr_fpga / Tiziano_Awb_Ct_Detect / Tiziano_defog_fpga, proven
+# through their parents (frozen vendor host guards with helper mutants, defog deep oracle when T21_OEM_KO / T21_RECOVERED_O)
+.PHONY: t21_split_helpers_539_check
+CHECK_TARGETS += t21_split_helpers_539_check
+t21_split_helpers_539_check:
+	sh ./check_t21_split_helpers_539.sh --mutate
