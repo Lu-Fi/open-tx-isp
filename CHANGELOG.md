@@ -276,6 +276,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-26: T21 dead-code: remove subdev_sensor_ops_set_input_collapsed (openimp #539, #2250)
+- The uncompiled static `subdev_sensor_ops_set_input_collapsed` in `tx_isp_t21_recovered.c` (a second, broken lift of
+  the vendor `subdev_sensor_ops_set_input`, tx-isp-t21.ko 0x2324; no caller, no symbol in the module) is removed as its
+  own dead-code step with the layout-pinned proof. The live `subdev_sensor_ops_set_input` stays. New removed list
+  `driver/t21/audit/removed_unreachable.tsv`; `check_t21_t23_jalr` no longer lists the name. No behaviour change.
+
 ## 2026-12-25: tests: vendor proof for the T21 helpers split out of the de-lift rewrites (openimp #539, #2250)
 - `check_t21_split_helpers_539` names the ten helpers of the readable `L_Tiziano_adr_fpga`, `L_Tiziano_Awb_Ct_Detect`
   and `L_Tiziano_defog_fpga` (the vendor inlines the same code) and proves them through their parents: the frozen

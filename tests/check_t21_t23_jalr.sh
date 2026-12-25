@@ -22,7 +22,7 @@ UNCOMPILED={'ae0_tune2','csi_set_on_lanes','frame_chan_event','ispcore_pad_event
  'ivdc_enable_irq','ivdc_pad_event_handle','proc_ivdc_writel','sub_68e08','subdev_sensor_ops_set_input',
  'tisp_code_tuning_release','tisp_s_adr_enable','tisp_set_sensor_integration_time_short','tisp_vic_mmap',
  'tiziano_ae_dump','tiziano_awb_dump','tiziano_load_parameters','tx_isp_enable_irq_1','tx_isp_video_link_destroy_isra_9',
- 'vic_core_ops_ioctl_1','subdev_sensor_ops_set_input_collapsed'}
+ 'vic_core_ops_ioctl_1'}
 bad=0
 for f in sys.argv[1:]:
     src=open(f).read(); L=src.split('\n'); dead=set(); st=[]

@@ -1,0 +1,2 @@
+# function	vendor_addr(61a560d5)	src_lines	class	detail
+subdev_sensor_ops_set_input_collapsed	0x2324	183	d	second, never called lift of subdev_sensor_ops_set_input (live readable copy stays); not compiled into the module
