@@ -56192,7 +56192,7 @@ int32_t tisp_awb_main_interrupt_static(void)
     uint32_t size;
     uint32_t bank;
     uint32_t addr;
-    uint32_t ev[10];
+    struct tisp_event_record ev;   /* 48 bytes: stock 0x31b6c a1 = sp+16 (#2238) */
     uint32_t *ctr;
 
     /*
@@ -56230,9 +56230,9 @@ int32_t tisp_awb_main_interrupt_static(void)
         ((void (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)
             private_dma_cache_sync)(0, addr, size, 0);
         t40_vawb_get_statistics(addr);
-        memset(ev, 0, sizeof(ev));
-        ev[2] = 14;
-        (void)tisp_event_push(0, (uintptr_t)ev);
+        memset(&ev, 0, sizeof(ev));
+        ev.event_id = 14;   /* stock 0x31b54 sw v0,24(sp) */
+        (void)tisp_event_push(0, (uintptr_t)&ev);
     } else {
         if (regtrace_awb_irq_skip_logged++ < 4)
             printk(KERN_WARNING "tx_isp_t40_recovered: awb-irq skip: tispinfo stats vaddr unset or AWB init failed (live=%d)\n",

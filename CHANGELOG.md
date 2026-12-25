@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T40 AWB statistics IRQ pushes a 48-byte event record like stock (openimp #2238)
+- `tisp_awb_main_interrupt_static`: the event record was `uint32_t ev[10]` (40 bytes) while `tisp_event_push`
+  copies 48, so 8 stack bytes went into the queued node. Now `struct tisp_event_record` (48 bytes, zeroed), id 14 at
+  +8; the object matches stock tx-isp-t40.ko 0x31ad0 (record at sp+16, 0x31b54 `sw v0,24(sp)`, 0x31b6c
+  `a1 = sp+16`). Guard `tests/check_t40_awb_irq_record_2238.sh --mutate` (binary check of our object + vendor sites;
+  3/3 mutants killed: 40-byte record, wrong id, pointer to the id word). Same class as T41 #2193. Not device-tested
+  (no functional change expected: id 14 was already right).
+
 ## 2026-12-25: T30 CSI activate skips ERR_PTR clock arrays (openimp #2240)
 - T30 `tx_isp_csi_activate_subdev`: the clock helper only tested `!sd->clks`, so an ERR_PTR clock array was
   dereferenced on state 1 -> 2. Stock tx-isp-t30.ko 0x2eac `lw s2,188(s0)`, 0x2eb0 `beqz s2`, 0x2eb4
