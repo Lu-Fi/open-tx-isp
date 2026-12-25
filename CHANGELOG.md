@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: tests: binary oracle PTRSYM tokens skip untouched GLOBAL / pointer-argument words (openimp #2269)
+- `tools/ko_emu/t33_binoracle.py` turned every compared word inside a PTRSYM object into a token. A GLOBAL gets the
+  same random start value on both sides, so a value that falls into one side's object only (the two modules place
+  it at different addresses) became a token on that side and a false global mismatch: `t33_binoracle/t32-event`
+  failed at N=2000 (case 854 of `tisp_event_process`, `event_empty[1]` = 0x10001e4c inside our `tevent_info`,
+  neither side wrote it); at N=10000 the same hit a random word of the `tisp_event_push` event block. A GLOBAL or
+  pointer-argument word the call left at its start value is no longer tokenized; stored addresses (changed words)
+  still are, so a real pointer mismatch stays red. Host-tested only (no driver change): t32-event N=2000 (10/10
+  mutants) and N=10000 0 mismatches.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
