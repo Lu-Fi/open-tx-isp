@@ -827,7 +827,11 @@ check-par:
 	for c in $(CHECK_TARGETS); do items="$$items target:$$c"; done; \
 	par=; ser=; for i in $$items; do n=$${i#*:}; \
 		case " $(SERIAL_TESTS) " in *" $$n "*) ser="$$ser $$i";; *) par="$$par $$i";; esac; done; \
-	echo $$par | tr ' ' '\n' | sed '/^$$/d' | sh ./check_par_order.sh "$(CHECK_DURATIONS)" | tr ':' ' ' | \
+	echo $$par | tr ' ' '\n' | sed '/^$$/d' > $$d/par.lst; sh ./check_par_order.sh "$(CHECK_DURATIONS)" < $$d/par.lst > $$d/order.lst; \
+	if [ "$$(sort $$d/par.lst | tr '\n' ' ')" != "$$(sort $$d/order.lst | tr '\n' ' ')" ]; then \
+		echo "=== check-par: check_par_order.sh changed the item list, using the plain order (items still fail closed)"; \
+		cp $$d/par.lst $$d/order.lst; fi; \
+	tr ':' ' ' < $$d/order.lst | \
 		env -u MAKEFLAGS -u MAKELEVEL xargs -P $(CHECK_JOBS) -L1 sh -c './check_par_one.sh "$$0" "$$1" "$$D"'; \
 	for i in $$ser; do env -u MAKEFLAGS -u MAKELEVEL ./check_par_one.sh $${i%%:*} $${i#*:} $$d; done; \
 	pass=; fail=; skip=; \
