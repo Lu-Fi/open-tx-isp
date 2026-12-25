@@ -1406,7 +1406,9 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 				if (exp_val >= 0xf0000)
 					exp_val = 0xeffff;
 
-				weight = ((weight_offset_q16 - fix_point_div_32(0x10, weight_offset_q16,
+				/* signed >> 16 like the stock (0x1dc20 subu, 0x1dc24 sra): the quotient exceeds the
+				 * offset when the exponent wrapped (sigma of 1..3) */
+				weight = ((int32_t)(weight_offset_q16 - fix_point_div_32(0x10, weight_offset_q16,
 					tisp_math_exp2(exp_val, 0x10, 0x10))) >> 0x10) + weight_offset;
 			} else {
 				int32_t d = bmy - ymean_eff;
@@ -1423,7 +1425,8 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 				if (exp_val >= 0xf0000)
 					exp_val = 0xeffff;
 
-				weight = fix_point_div_32(0x10, weight_offset_q16,
+				/* signed >> 16 like the stock (0x1db9c sra) */
+				weight = (int32_t)fix_point_div_32(0x10, weight_offset_q16,
 					tisp_math_exp2(exp_val, 0x10, 0x10)) >> 0x10;
 			}
 
@@ -1440,7 +1443,6 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 				int32_t mapped_weight = (int32_t)(fix_point_div_32(0xa,
 					weight << 0xa, 0x19000) + 0x200) >> 0xa;
 
-				int32_t blk_found2;
 				mapped_weight_grid[i] = mapped_weight;
 
 				{
@@ -1453,14 +1455,12 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 				}
 
 				/* Find bracket in weight_thresh for mapped_weight, interpolate knee_interp */
-				blk_found2 = 0;
 				for (j = 0; j < 8; j++) {
 					int32_t thresh = weight_thresh[j];
 					if (mapped_weight == thresh) {
 						int32_t base = j * 9;
 						for (k = 0; k < 9; k++)
 							knee_interp[k] = knee_tab[base + k];
-						blk_found2 = 1;
 						break;
 					}
 					if (mapped_weight < thresh) {
@@ -1494,14 +1494,12 @@ static int Tiziano_adr_fpga(void *ctc_x_p, uint32_t *ctc_y_p, uint32_t *min_x_p,
 							for (k = 0; k < 9; k++)
 								knee_interp[k] = knee_tab[k];
 						}
-						blk_found2 = 1;
 						break;
 					}
 				}
-				if (!blk_found2) {
-					for (k = 0; k < 9; k++)
-						knee_interp[k] = knee_tab[7 * 9 + k];
-				}
+				/* No bracket (mapped weight above the last threshold; only with a negative weight,
+				 * i.e. a wrapped exponent): the stock falls out of the loop (0x1dfa8) and keeps the
+				 * nine knee points of the block before. */
 			}
 
 			/* Monotonicity on knee_interp */
