@@ -56,6 +56,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clock array); strict oracle_auto: see openimp #2200. Only these two functions differ from origin/next (907 SAME).
   Not device-tested yet (owed: repeated stream start / stop on a T23 MIPI camera).
 
+## 2026-12-25: T30 CSI activate skips ERR_PTR clock arrays (openimp #2240)
+- T30 `tx_isp_csi_activate_subdev`: the clock helper only tested `!sd->clks`, so an ERR_PTR clock array was
+  dereferenced on state 1 -> 2. Stock tx-isp-t30.ko 0x2eac `lw s2,188(s0)`, 0x2eb0 `beqz s2`, 0x2eb4
+  `sltiu v0,s2,-4095` skip the enable loop for NULL and ERR_PTR; ours now does the same (`IS_ERR_OR_NULL`). The
+  ncu/ldc/mscaler hooks are unchanged here (their stock code has no such check; their clock order / lock pairing is
+  openimp #2352). New hand spec `tools/ko_emu/hand_t30/tx_isp_csi_activate_subdev.spec` (state 1/2/3, clock
+  array NULL / ERR_PTR / real with clk_num 0..4, sd / dev_priv NULL / ERR_PTR): strict oracle_auto WEAK -> PROVEN
+  300 states, 4/4 mutants killed (base tree: 144/300 mismatches, ours faulted on the ERR_PTR array).
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed

@@ -9669,7 +9669,9 @@ int32_t tx_isp_csi_activate_subdev(uintptr_t ctx)
 	mutex_lock(mlock);
 	if (*state == 1) {
 		*state = 2;
-		tx_isp_t30_set_subdev_clks(sd, true);
+		/* OEM 0x2eb0 beqz / 0x2eb4 sltiu -4095: NULL and ERR_PTR clock arrays skip the loop (#2240) */
+		if (!IS_ERR_OR_NULL(sd->clks))
+			tx_isp_t30_set_subdev_clks(sd, true);
 	}
 	mutex_unlock(mlock);
 	return 0;
