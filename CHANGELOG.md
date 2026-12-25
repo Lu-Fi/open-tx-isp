@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T41 GSM histogram IRQ pushes event 16 like stock; WDR IRQ record is 48 bytes (openimp #2193)
+- `tisp_gsm_interrupt_hist` handed `tisp_event_push` the address of one zero word: the push copies 48 bytes, so 44
+  bytes of stack were read and the event id (+8) was stack garbage; event 16 (`tisp_gsm_process`) was never queued
+  and the function returned the push result. It now builds the 48-byte `t41_tisp_event_record` with id 16 and returns
+  2 on both paths like the stock ko (0x66ae8: `0x66b40 li v0,16; sw v0,24(sp)`, a1 = sp+16, `0x66b6c li v0,2`).
+- `tisp_wdr_interrupt_static` pushed a 16-byte `uint32_t event[4]` (32 bytes read past it); now the 48-byte record
+  with id 13 (stock 0x3c570, a1 = sp+16 of the 80-byte frame). Event 16 stays in the default
+  `t41_safe_tuning_mask` (unchanged).
+- Proof: new hand spec `tools/ko_emu/hand_t41/tisp_gsm_interrupt_hist.spec` (status/count pairs incl. (1,1), the pushed
+  record's id word and a push return of 0/-1/3 compared), oracle_auto strict: PROVEN, all mutants killed (was
+  DEVIATION 42/300); `tests/t41_ev13_1432.sh` source guard follows the record. Not device-tested.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed

@@ -33701,8 +33701,8 @@ struct t41_wdr_irq_entry {
  */
 int32_t tisp_wdr_interrupt_static(uint32_t channel)
 {
-    /* tisp_event_push node: link[2], event id 13, reserved */
-    uint32_t event[4] = { 0, 0, 13, 0 };
+    /* 48-byte tisp_event_push record, event id 13 at +8 (OEM 0x3c570; a1 = sp+16 of an 80-byte frame, openimp #2193) */
+    struct t41_tisp_event_record event = { .event_id = 13 };
     uint32_t dma, off;
 
     off = (system_reg_read(0x6030) & 3) * 6144;
@@ -33711,7 +33711,7 @@ int32_t tisp_wdr_interrupt_static(uint32_t channel)
     dma = ((struct t41_wdr_irq_entry *)(uintptr_t)wdr_info[channel])->dma_buffer;
     private_dma_cache_sync(NULL, (void *)(uintptr_t)(dma + off), 6144, 0);
     tisp_wdr_get_data(channel, dma + off);
-    tisp_event_push(0, (uintptr_t)event);
+    tisp_event_push(0, (uintptr_t)&event);
     return 1;
 }
 
@@ -43272,26 +43272,29 @@ int32_t tisp_gsm_read_ram(uint32_t unused_channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066aa8 origin=fragment_seed original=tisp_gsm_interrupt_hist */
+/*
+ * OEM 0x66ae8: both banks ready -> read the GSM RAM and push the 48-byte event record with id 16
+ * (tisp_gsm_process) on channel 0 (0x66b40: li v0,16; sw v0,24(sp); a1 = sp+16); returns 2 on
+ * both paths (0x66b6c), the push result is ignored (openimp #2193).
+ */
 int32_t tisp_gsm_interrupt_hist(void)
 {
-    uint32_t event_data = 0;
+    struct t41_tisp_event_record event = { .event_id = 16 };
     uint32_t status;
     uint32_t count;
-    int32_t ret;
 
     /* Histogram engine state and sample count. */
     status = system_reg_read(0x1b004);
     count = system_reg_read(0x1b044);
     if (status == 1 && count == status) {
         tisp_gsm_read_ram(0);
-        ret = tisp_event_push(0, (uintptr_t)&event_data);
+        tisp_event_push(0, (uintptr_t)&event);
     } else {
         __asm__ volatile("" : : "r"((uintptr_t)(&LC1)),
                               "r"((uintptr_t)(&__pow2_lut)));
         isp_printf(1, t41_pf_166, t41_pf_165, 164);
-        ret = 2;
     }
-    return ret;
+    return 2;
 }
 
 /* Statistics window handed to tisp_gsm_init(): width word then height word. */
