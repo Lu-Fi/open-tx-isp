@@ -825,6 +825,39 @@ def alias_install(emu, side):
         emu.uc.hook_add(UC_HOOK_MEM_READ, h, None, lo, hi - 1)
 
 
+UNINIT_PINS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'binoracle_uninit_pins.tsv')
+pin_hits = {}
+
+
+def uninit_pin_install(emu, soc):
+    """openimp #2249: zero the ONE known uninitialised stock frame word of binoracle_uninit_pins.tsv (rows of this SoC
+    only) at the entry of the vendor function: frame = $sp - N of its 'addiu sp,sp,-N' prologue.  A row whose function
+    exists but has no such prologue, or whose offset lies outside the frame, is a setup error (no silent pin).
+    BINORACLE_UNINIT_PIN=off = old harness (the selftest proves the unpinned run still differs)."""
+    if os.environ.get('BINORACLE_UNINIT_PIN') == 'off' or not soc:
+        return None
+    from unicorn.mips_const import UC_MIPS_REG_SP
+    for ln in open(UNINIT_PINS):
+        f = ln.rstrip('\n').split('\t')
+        if not ln.strip() or ln.startswith('#'):
+            continue
+        if len(f) < 4 or not f[2].isdigit() or not f[3].isdigit():
+            return 'bad row in %s: %r' % (UNINIT_PINS, ln.strip())
+        if f[0] != soc or f[1] not in emu.symaddr:
+            continue
+        ad = emu.symaddr[f[1]]; off = int(f[2]); p0 = struct.unpack('<I', emu.read(ad, 4))[0]
+        if p0 >> 16 != 0x27bd or not p0 & 0x8000:
+            return '%s %s: no addiu sp,sp,-N prologue at the entry (%08x), pin #%s not applied' % (soc, f[1], p0, f[3])
+        fs = 0x10000 - (p0 & 0xffff)
+        if off & 3 or off + 4 > fs:
+            return '%s %s: frame offset %d outside the %d-byte frame (pin #%s)' % (soc, f[1], off, fs, f[3])
+
+        def h(uc, addr, size, ud, fs=fs, off=off, key=(f[1], off)):
+            emu.write(uc.reg_read(UC_MIPS_REG_SP) - fs + off, bytes(4)); pin_hits[key] = pin_hits.get(key, 0) + 1
+        emu.uc.hook_add(UC_HOOK_CODE, h, None, ad, ad)
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('oem'); ap.add_argument('our'); ap.add_argument('spec')
     ap.add_argument('--n', type=int, default=2000); ap.add_argument('--seed', type=int, default=1)
@@ -853,6 +886,9 @@ def main():
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
     alias_install(oem, 'vendor'); alias_install(our, 'ours')
+    pe = uninit_pin_install(oem, ORACLE_SOC[0]) if a.oem.endswith('.ko') else None   # #2249: the vendor module only
+    if pe:
+        print('t33_binoracle: setup error: %s' % pe); return 2
     fnames = sorted({t[3:] for _f in fns for t in _f[3] if t.startswith('fn:')} | kmaps.get('fn', set()))
     for emu in (oem, our):
         for i, n in enumerate(fnames):          # fn: callbacks at one fixed address in the stub page on both sides
