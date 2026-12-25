@@ -13,3 +13,9 @@ the oracle SKIP note) `CHECK_JOBS` at a time (default 8), with the same `TEST_TI
   source tree. Scan done 2026-12-13: all recipes use `$$$$` or `mktemp` for temp files; no such test found, so the
   list is empty. Any test that differs between `check` and `check-par` in 3 repeated runs goes into the list.
 - `-j` of the caller is ignored (MAKEFLAGS is dropped for the items); use `CHECK_JOBS=N`.
+- Longest first (openimp #2349): the parallel part starts the items listed in `CHECK_DURATIONS`
+  (default `check_durations.txt`, lines `<seconds> <name>`) first, longest first; every other item follows in
+  the usual order (`check_par_order.sh` prints every item exactly once). Only the start order changes: the
+  output order, the summary and the exit code stay the same. `CHECK_DURATIONS=` gives the plain order.
+  Refresh the list with `make -C tests check-par CHECK_DURATIONS_OUT=/abs/path/durations.txt` (seconds of every
+  item, longest first) and keep the items of >= 5 s.

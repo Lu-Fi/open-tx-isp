@@ -813,6 +813,12 @@ check:
 # others, see tests/README.check-par.md) run one by one after the parallel part.  -j of the caller is ignored.
 CHECK_JOBS ?= 8
 SERIAL_TESTS ?=
+# The parallel part starts the longest items first (openimp #2349): CHECK_DURATIONS = "<seconds> <name>" lines of the
+# long items (check_durations.txt), all other items follow in the usual order.  CHECK_DURATIONS= keeps the plain order.
+# Every run prints "CHECK-DUR <seconds> <name>" per item (longest first) after the ORACLE-RES lines;
+# CHECK_DURATIONS_OUT=<file> also writes them (without the prefix) to refresh that list.
+CHECK_DURATIONS ?= check_durations.txt
+CHECK_DURATIONS_OUT ?=
 
 check-par:
 	@$(MAKE) --no-print-directory -j$(CHECK_JOBS) -k $(CHECK_TESTS) >/dev/null 2>&1; \
@@ -821,7 +827,7 @@ check-par:
 	for c in $(CHECK_TARGETS); do items="$$items target:$$c"; done; \
 	par=; ser=; for i in $$items; do n=$${i#*:}; \
 		case " $(SERIAL_TESTS) " in *" $$n "*) ser="$$ser $$i";; *) par="$$par $$i";; esac; done; \
-	echo $$par | tr ' ' '\n' | sed '/^$$/d' | tr ':' ' ' | \
+	echo $$par | tr ' ' '\n' | sed '/^$$/d' | sh ./check_par_order.sh "$(CHECK_DURATIONS)" | tr ':' ' ' | \
 		env -u MAKEFLAGS -u MAKELEVEL xargs -P $(CHECK_JOBS) -L1 sh -c './check_par_one.sh "$$0" "$$1" "$$D"'; \
 	for i in $$ser; do env -u MAKEFLAGS -u MAKELEVEL ./check_par_one.sh $${i%%:*} $${i#*:} $$d; done; \
 	pass=; fail=; skip=; \
@@ -847,6 +853,9 @@ check-par:
 	fi; \
 	for p in $$allpass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
 	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
+	for i in $$items; do n=$${i#*:}; echo "$$(cat $$d/$$n.dur 2>/dev/null || echo 0) $$n"; done | sort -k1,1rn -k2 > $$d/all.dur; \
+	sed 's/^/CHECK-DUR /' $$d/all.dur; \
+	if [ -n "$(CHECK_DURATIONS_OUT)" ]; then cp $$d/all.dur "$(CHECK_DURATIONS_OUT)"; fi; \
 	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
 
 .PHONY: skip_detect_selftest

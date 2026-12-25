@@ -102,6 +102,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the pinned run is equal, and the same read at another frame word still differs. On the step-1 tree f859bf9d2 the
   auto spec `tisp_defog_process` gives WEAK 0/300 pinned and DEVIATION 51/300 with `BINORACLE_UNINIT_PIN=off`.
 
+## 2026-12-25: tests: check-par starts the longest units first, prints per-unit durations (openimp #2349)
+- Make-check audit proposal 8: the parallel part of `make -C tests check-par` starts the units listed in
+  `tests/check_durations.txt` (`<seconds> <name>`, measured with `CHECK_DURATIONS_OUT`) first, longest first;
+  all other units follow in the old order (`tests/check_par_order.sh` prints every unit exactly once).
+  Output order, summary lines and rc are unchanged; `CHECK_DURATIONS=` gives the old start order.
+- Every check-par run now also prints `CHECK-DUR <seconds> <name>` per unit (longest first) after the
+  ORACLE-RES lines (audit proposal 1, parsed by the merge-queue tooling).
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed

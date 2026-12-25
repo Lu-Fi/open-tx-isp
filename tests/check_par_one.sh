@@ -1,8 +1,11 @@
 #!/bin/sh
 # check_par_one.sh KIND NAME OUTDIR: run one check item for `make check-par`.
 # KIND = test (built binary ./NAME) or target (make NAME). Writes OUTDIR/NAME.out,
-# OUTDIR/NAME.res ("pass", "fail:<tag>") and OUTDIR/NAME.skip. Same text as `make check`.
+# OUTDIR/NAME.res ("pass", "fail:<tag>"), OUTDIR/NAME.skip and OUTDIR/NAME.dur (seconds). Same text as `make check`.
 kind=$1; t=$2; d=$3
+# shellcheck disable=SC2034 # t0 is read in the EXIT trap
+t0=$(date +%s)
+trap 'echo $(( $(date +%s) - t0 )) > "$d/$t.dur"' EXIT
 o=$d/$t.out
 : > "$o"
 if [ "$kind" = test ]; then
