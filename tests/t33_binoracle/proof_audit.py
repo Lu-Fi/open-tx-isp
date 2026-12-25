@@ -20,7 +20,7 @@ import argparse, glob, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRV = os.path.join(HERE, '..', '..', 'driver', 't32')
-SPECIAL = ('VEC', 'GLOBAL', 'CALLS', 'NOP', 'ONOP', 'PTRSYM', 'MAP', 'FN', 'GP', 'POLL', 'GBANK', 'SETO')  # t33_binoracle.py line keywords
+SPECIAL = ('VEC', 'GLOBAL', 'CALLS', 'NOP', 'ONOP', 'PTRSYM', 'MAP', 'FN', 'GP', 'POLL', 'GBANK', 'SETO', 'STATE')  # t33_binoracle.py line keywords
 KW = {'if', 'for', 'while', 'switch', 'return', 'sizeof', 'else', 'do', 'case', 'defined'}
 BUILTIN = {'memcpy', 'memset', 'memcmp', 'strlen', 'strcpy', 'strncpy', 'strcmp'}
 
