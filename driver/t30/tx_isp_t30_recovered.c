@@ -9641,15 +9641,18 @@ static void tx_isp_t30_set_subdev_clks(struct tx_isp_t30_subdev *sd,
 				       bool enable)
 {
 	unsigned int i;
+	int j;
 
 	if (!sd || !sd->clks)
 		return;
-	for (i = 0; i < sd->clk_num; i++) {
-		if (enable)
+	if (enable) {
+		for (i = 0; i < sd->clk_num; i++)
 			private_clk_enable(sd->clks[i]);
-		else
-			private_clk_disable(sd->clks[i]);
+		return;
 	}
+	/* OEM slake hooks disable in reverse order (ncu 0x12dc8, ldc 0x14648, mscaler 0x174c8) */
+	for (j = (int)sd->clk_num - 1; j >= 0; j--)
+		private_clk_disable(sd->clks[j]);
 }
 
 int32_t tx_isp_csi_activate_subdev(uintptr_t ctx)
@@ -15915,14 +15918,14 @@ int32_t ncu_slake_module(void *ctx)
 	if (ncu->state > 2)
 		ncu_core_ops_init(sd, 0);
 
-	flags = arch_local_irq_save();
+	spin_lock_irqsave(&ncu->slock, flags);	/* OEM 0x12da0 */
 	tx_isp_t30_set_subdev_clks(sd, false);
 	ncu->state = 1;
-	arch_local_irq_restore(flags);
+	private_spin_unlock_irqrestore(&ncu->slock, flags);	/* OEM 0x12dec */
 	return 0;
 }
 
-/* OEM subdev activate hook (lifter label: ncu_slake_module, ko 0x12d14) */
+/* OEM subdev activate hook (lifter label: ncu_activate_module, ko 0x12e18) */
 int ncu_activate_module(void *ctx)
 {
 	struct tx_isp_t30_subdev *sd = ctx;
@@ -15936,11 +15939,11 @@ int ncu_activate_module(void *ctx)
 	if (ncu->state != 1)
 		return 0;
 
-	flags = arch_local_irq_save();
+	spin_lock_irqsave(&ncu->slock, flags);	/* OEM 0x12e94 */
 	tx_isp_t30_set_subdev_clks(sd, true);
 	INIT_LIST_HEAD(&ncu->infifo);
 	ncu->state = 2;
-	arch_local_irq_restore(flags);
+	private_spin_unlock_irqrestore(&ncu->slock, flags);	/* OEM 0x12eec */
 	return 0;
 }
 
@@ -16872,10 +16875,11 @@ int ldc_slake_module(void *ctx)
 	if (ldc->state > 2)
 		ldc_core_ops_init(sd, 0);
 
-	flags = arch_local_irq_save();
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, slock) != 0x1dc);
+	spin_lock_irqsave(&ldc->slock, flags);	/* OEM 0x14620 */
 	tx_isp_t30_set_subdev_clks(sd, false);
 	ldc->state = 1;
-	arch_local_irq_restore(flags);
+	private_spin_unlock_irqrestore(&ldc->slock, flags);	/* OEM 0x1466c */
 
 	/* user LDC parameter table lives at ldc+0x1fc (not modelled) */
 	params_slot = (void **)((char *)ldc + 0x1fc);
@@ -16888,7 +16892,7 @@ int ldc_slake_module(void *ctx)
 	return 0;
 }
 
-/* OEM subdev activate hook (lifter label: ldc_slake_module, ko 0x14594) */
+/* OEM subdev activate hook (lifter label: ldc_activate_module, ko 0x146cc) */
 int32_t ldc_activate_module(void *ctx)
 {
 	struct tx_isp_t30_subdev *sd = ctx;
@@ -16902,12 +16906,12 @@ int32_t ldc_activate_module(void *ctx)
 	if (ldc->state != 1)
 		return 0;
 
-	flags = arch_local_irq_save();
+	spin_lock_irqsave(&ldc->slock, flags);	/* OEM 0x14748 */
 	tx_isp_t30_set_subdev_clks(sd, true);
 	INIT_LIST_HEAD(&ldc->outfifo);
 	INIT_LIST_HEAD(&ldc->infifo);
 	ldc->state = 2;
-	arch_local_irq_restore(flags);
+	private_spin_unlock_irqrestore(&ldc->slock, flags);	/* OEM 0x147ac */
 	return 0;
 }
 
@@ -18355,8 +18359,9 @@ int mscaler_slake_module(void *ctx)
 	if (mscaler->state > 2)
 		mscaler_core_ops_init(sd, 0);
 
-	writel(2, sd->base);
-	flags = arch_local_irq_save();
+	writel(2, mscaler->sd.base);	/* OEM 0x1745c: dev_priv base */
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_mscaler_device, slock) != 0xdc);
+	spin_lock_irqsave(&mscaler->slock, flags);	/* OEM 0x17468 */
 	mscaler->state = 1;
 
 	outputs = mscaler->outputs;
@@ -18370,11 +18375,11 @@ int mscaler_slake_module(void *ctx)
 		inputs[i].state = 1;
 
 	tx_isp_t30_set_subdev_clks(sd, false);
-	arch_local_irq_restore(flags);
+	private_spin_unlock_irqrestore(&mscaler->slock, flags);	/* OEM 0x174e0 */
 	return 0;
 }
 
-/* OEM subdev activate hook (lifter label: mscaler_slake_module, ko 0x173d0) */
+/* OEM subdev activate hook (lifter label: mscaler_activate_module, ko 0x17540) */
 int mscaler_activate_module(void *ctx)
 {
 	struct tx_isp_t30_subdev *sd = ctx;
@@ -18394,8 +18399,8 @@ int mscaler_activate_module(void *ctx)
 		return 0;
 
 	tx_isp_t30_set_subdev_clks(sd, true);
-	writel(0, sd->base);
-	flags = arch_local_irq_save();
+	writel(0, mscaler->sd.base);	/* OEM 0x175d8 */
+	spin_lock_irqsave(&mscaler->slock, flags);	/* OEM 0x175e4 */
 	mscaler->state = 2;
 
 	outputs = mscaler->outputs;
@@ -18408,7 +18413,7 @@ int mscaler_activate_module(void *ctx)
 	for (i = 0; inputs && i < num_inputs; i++)
 		inputs[i].state = 2;
 
-	arch_local_irq_restore(flags);
+	private_spin_unlock_irqrestore(&mscaler->slock, flags);	/* OEM 0x17644 */
 	return 0;
 }
 
