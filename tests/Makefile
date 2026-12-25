@@ -4726,5 +4726,7 @@ gate_1462_check:
 # t33_binoracle.py uninit frame pin table (openimp #2249): unpinned differs, pinned equal, other words untouched
 .PHONY: check_binoracle_uninit_pin_2249
 CHECK_TARGETS += check_binoracle_uninit_pin_2249
+# strict like every binary-oracle check: check-oracles (T40_ORACLE_STRICT=1) fails it when CC / unicorn are missing (#1555)
+ORACLES += check_binoracle_uninit_pin_2249
 check_binoracle_uninit_pin_2249:
 	sh ./check_binoracle_uninit_pin_2249.sh
