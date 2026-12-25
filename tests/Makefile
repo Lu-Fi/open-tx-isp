@@ -4109,6 +4109,12 @@ t41_paixu_1407_oracle:
 t40_adr_set_1422_oracle:
 	sh ./t40_adr_set_1422_oracle.sh
 
+# openimp #1849: T40 tx_isp_csi_probe vs the vendor ko (hand state spec tools/ko_emu/hand_t40/tx_isp_csi_probe.spec)
+ORACLES += t40_csi_probe_1849_oracle
+.PHONY: t40_csi_probe_1849_oracle
+t40_csi_probe_1849_oracle:
+	sh ./t40_csi_probe_1849_oracle.sh
+
 # T40 sensor i2c client lifetime (register / release / failure) like the stock ko (openimp #1430)
 t40_sensor_client_1430_host:
 	sh ./t40_sensor_client_1430_host.sh --mutate

@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: tests: T40 tx_isp_csi_probe oracle guard (openimp #1849)
+- New `tests/t40_csi_probe_1849_oracle.sh` (ORACLES): `tx_isp_csi_probe` of `driver/t40/tx_isp_t40_recovered.c` vs the
+  vendor tx-isp-t40.ko in Unicorn with `tools/ko_emu/hand_t40/tx_isp_csi_probe.spec` (whole device block compared after
+  the call). Proves the vendor-equal probe stores of d6434e3b8 within its own merge step (the shared #1848 guard comes
+  later in the chain). Test-only, driver unchanged.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
