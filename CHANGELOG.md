@@ -32,7 +32,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   sel 0..3 are unchanged (bin oracle). Host proof `make -C tests t33_bin_sel_1938_check` (mutants: no check, bound 5).
   Host-tested only.
 
-## 2026-12-24: tests: the 20 T32 / T33 glue model proofs move to tests/model_proof_allow.tsv (MODEL-PROVEN)
+## 2026-12-24: tests: the 20 T32 / T33 glue model proofs move to tests/model_proof_allow.tsv (MODEL-PROVEN) (next b45b1deca)
 - Own code without a vendor counterpart (t3x_alias NOVENDOR) is proven by a host model, not by the vendor binary. Per the
   user decision of 2026-12-24 these rows form their own class MODEL-PROVEN (tools/model_proof.py: guard ran in the same
   check, passed, no SKIP, K/K mutants killed, K > 0) and are no longer merge-oracle DEVIATION exceptions in
@@ -206,7 +206,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   specs without `CALLS` keep the plain object; mutant rounds keep the plain flags. Guard
   `oracle_auto_noipa_1888_check` (with a `--mutate` run that ignores the no-IPA object).
 
-## 2026-12-24: tools: specgen mutants also on U/L-suffixed integer literals
+## 2026-12-24: tools: specgen mutants also on U/L-suffixed integer literals (openimp #1922)
 - `tools/ko_emu/specgen.py mutate` rejected every literal with a suffix (`0xffffffffU`, `1U`, `2UL`), so functions
   whose only constants carry one had no literal site (t23 `tiziano_dmsc_init` stayed WEAK with 0/0 mutants). The
   suffix now stays outside the match and is kept in the mutant; hex literals stay hex and `0xffffffff` mutates to
