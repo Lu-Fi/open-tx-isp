@@ -10,11 +10,21 @@ mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 R=${1:-$(dirname "$0")/..}
 L=$R/tests/t41_ae_base.txt
 [ -f "$L" ] || { echo "check_t41_ae_base_1548: missing $L" >&2; exit 2; }
+# a commit landed by cherry-pick -x (mergeq) counts as accounted when the source sha of its "(cherry picked from commit
+# <sha>)" line starts with an accounted sha of at least 9 hex digits (openimp #2418: in-chain bookings change hash on landing)
+src_ok() {	# $1 list file, $2 commit
+	for s in $(git -C "$R" log -1 --format=%B "$2" | sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))$/\1/p'); do
+		for a in $(sed -n 's/^accounted \([0-9a-f]\{9,40\}\) .*/\1/p' "$1"); do
+			case $s in "$a"*) return 0 ;; esac
+		done
+	done
+	return 1
+}
 check() {	# $1 list file, $2 object or empty
 	if git -C "$R" rev-parse -q --verify c3c84b766 >/dev/null 2>&1; then
 		for c in $(git -C "$R" log --format=%h c3c84b766..HEAD -- driver/t41/tx_isp_t41_ae_c.inc driver/t41/tx_isp_t41_vae_gen.inc driver/t41/tx_isp_t41_vae.h); do
 			git -C "$R" log -1 --format=%s "$c" | grep -q '#539' && continue
-			grep -q "^accounted $c" "$1" || { echo "check_t41_ae_base_1548: commit $c changed the AE files but is not accounted in t41_ae_base.txt (base object or oracle may be stale)"; return 1; }
+			grep -q "^accounted $c" "$1" || src_ok "$1" "$c" || { echo "check_t41_ae_base_1548: commit $c changed the AE files but is not accounted in t41_ae_base.txt (base object or oracle may be stale)"; return 1; }
 		done
 	else
 		echo "check_t41_ae_base_1548: no git history, commit check skipped"
@@ -31,4 +41,15 @@ echo "check_t41_ae_base_1548: ok"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT; n=0
 grep -v '^accounted 08e381b45' "$L" > "$W/a.txt"; check "$W/a.txt" "" >/dev/null && { echo "check_t41_ae_base_1548: mutant 'commit not accounted' survived"; exit 1; }; n=$((n+1))
 sed 's/^base_sha256 ./base_sha256 0/' "$L" > "$W/b.txt"; echo x > "$W/o"; check "$W/b.txt" "$W/o" >/dev/null && { echo "check_t41_ae_base_1548: mutant 'wrong sha' survived"; exit 1; }; n=$((n+1))
+# #2418: the cherry-pick source path works (positive), and a source line pointing at an unaccounted sha fails
+src=$(git -C "$R" log -1 --format=%B 08e381b45 2>/dev/null | sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))$/\1/p' | head -n 1)
+if [ -n "$src" ]; then
+	{ grep -v '^accounted 08e381b45' "$L"; echo "accounted $(echo "$src" | cut -c1-9) #2418 source sha of 08e381b45"; } > "$W/c.txt"
+	check "$W/c.txt" "" >/dev/null || { echo "check_t41_ae_base_1548: cherry-pick source sha not accepted"; exit 1; }
+	bad=$(echo "$src" | cut -c1-8)$(echo "$src" | cut -c9 | tr '0-9a-f' '123456789abcdef0')
+	{ grep -v '^accounted 08e381b45' "$L"; echo "accounted $bad #2418 wrong source sha"; } > "$W/d.txt"
+	check "$W/d.txt" "" >/dev/null && { echo "check_t41_ae_base_1548: mutant 'cherry-pick line to an unaccounted sha' survived"; exit 1; }; n=$((n+1))
+	{ grep -v '^accounted 08e381b45' "$L"; echo "accounted $(echo "$src" | cut -c1-8) #2418 short prefix"; } > "$W/e.txt"
+	check "$W/e.txt" "" >/dev/null && { echo "check_t41_ae_base_1548: mutant 'source prefix shorter than 9' survived"; exit 1; }; n=$((n+1))
+fi
 echo "check_t41_ae_base_1548: $n mutants died"
