@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: tests: T21 ADR/defog cost oracle runs with the submodule jxf23 bin (openimp #2250)
+- The cost part of `tests/check_t21_adr_dispatch_1482.sh` needed `T21_IQ_BIN`, which the oracle environment leaves
+  unset on purpose (the #1440 guard is blind with a local jxf23 bin), so it SKIPped on every runner and the merge
+  oracle stored no result (ORACLE INFRA, t21 hold). It now takes `T21_ADR_IQ_BIN`, else `sensor-iq/t21/jxf23.bin`
+  of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
+  `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed

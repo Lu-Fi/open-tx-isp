@@ -9,7 +9,7 @@
 # L_Tiziano_adr_fpga (#539), plain C calls, L_dispatch_adr knows
 # system_reg_write, L_subsection_map has no distance table / memset.  Objects (optional, T21_RECOVERED_O =
 # tx_isp_t21_recovered.o of this tree, Kbuild flags): L_Tiziano_adr_fpga / L_Tiziano_defog_fpga have no relocation to
-# L_dispatch.  Cost (optional, T21_OEM_KO + T21_RECOVERED_O + T21_IQ_BIN + unicorn, ~5 min): the deep oracle
+# L_dispatch.  Cost (optional, T21_OEM_KO + T21_RECOVERED_O + jxf23.bin + unicorn, ~5 min): the deep oracle
 # (tools/ko_emu/oracle_t21_adr_deep.py) compares > 0 states, 0 mismatches, ours/vendor instructions <= 1.10 for
 # tisp_adr_process and tisp_defog_process.  --mutate: every source mutant must be reported.
 set -e
@@ -78,13 +78,24 @@ if bad: sys.exit("check_t21_adr_dispatch_1482: FAIL objects: " + "; ".join(bad))
 print("check_t21_adr_dispatch_1482: objects ok")
 PY
 fi
-if [ ! -r "${T21_OEM_KO:-}" ] || [ ! -r "${T21_RECOVERED_O:-}" ] || [ ! -r "${T21_IQ_BIN:-}" ] ||
+# openimp #2250: the cost part uses its own tuning bin, not T21_IQ_BIN (that one stays unset in the oracle env for the
+# #1440 guard): T21_ADR_IQ_BIN, else jxf23.bin of the pinned ingenic-sdk submodule (vendor T21 jxf23 tuning bin, md5
+# d5a7b035, the bin #1482 was measured with).  A present submodule bin with another md5 FAILs (pin bump: re-measure).
+JXF23=$H/../external/ingenic-sdk/sensor-iq/t21/jxf23.bin
+BIN=${T21_ADR_IQ_BIN:-}
+if [ -z "$BIN" ] && [ -r "$JXF23" ]; then
+	[ "$(md5sum < "$JXF23" | cut -c1-32)" = d5a7b0353bfa8eb9534d5c55616294da ] ||
+		{ echo "check_t21_adr_dispatch_1482: FAIL (submodule jxf23.bin md5 changed: re-measure #1482 with the new bin)"; exit 1; }
+	BIN=$JXF23
+fi
+if [ ! -r "${T21_OEM_KO:-}" ] || [ ! -r "${T21_RECOVERED_O:-}" ] || [ ! -r "$BIN" ] ||
 	! python3 -c "import unicorn, elftools" 2>/dev/null; then
-	echo "check_t21_adr_dispatch_1482: cost SKIP (T21_OEM_KO / T21_RECOVERED_O / T21_IQ_BIN / unicorn missing)"
+	echo "check_t21_adr_dispatch_1482: cost SKIP (T21_OEM_KO / T21_RECOVERED_O / jxf23.bin (ingenic-sdk submodule) / unicorn missing)"
 	exit 0
 fi
+echo "check_t21_adr_dispatch_1482: cost bin $BIN"
 for f in tisp_adr_process tisp_defog_process; do
-	r=$(python3 "$ORA" "$T21_OEM_KO" "$T21_RECOVERED_O" $f --n 24 --seed 1482 --bin "$T21_IQ_BIN" --show 0 | grep -E '^insns per equal|^oracle_t21' | cut -c1-240)
+	r=$(python3 "$ORA" "$T21_OEM_KO" "$T21_RECOVERED_O" $f --n 24 --seed 1482 --bin "$BIN" --show 0 | grep -E '^insns per equal|^oracle_t21' | cut -c1-240)
 	echo "$r" | sed 's/; vendor insns run.*//'
 	echo "$r" | grep -q ' 0 mismatches' || { echo "check_t21_adr_dispatch_1482: FAIL ($f mismatches)"; exit 1; }
 	q=$(echo "$r" | sed -n 's/^insns per equal case.* ratio \([0-9.]*\)$/\1/p')
