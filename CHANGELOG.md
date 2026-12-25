@@ -140,6 +140,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-25: T21 hand oracle on the const link set table (openimp #2204)
+
+Host proof only (no camera).
+
+- **#2204 ho1224_t21_check on the T21 review chain:** the review commits made `configs` a `static const`
+  one-entry link set table `{ link1, 3 }`; the -fno-inline object no longer carries the symbol (folded into
+  `t21_tx_isp_video_link_setup`), so the oracle stopped with "configs missing". The oracle no longer writes
+  `configs` (the old module init store is gone); when the symbol is kept it reads it back and requires
+  `{ link1, 3 }`. Same 6000-case comparison of `tx_isp_unlocked_ioctl` / `t21_setbuf_core` and the same 23
+  source mutants.
+
 ## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1990, #1991)
 
 Host proofs only (no camera); device / QEMU proofs owed where named.
