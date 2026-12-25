@@ -321,6 +321,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   of the pinned `external/ingenic-sdk` submodule (md5 d5a7b035, the bin #1482 was measured with; another md5 FAILs).
   `T21_IQ_BIN` and the #1440 guard are untouched. Test-only, driver unchanged.
 
+## 2026-12-25: T21 hand oracle on the const link set table (openimp #2204)
+
+Host proof only (no camera).
+
+- **#2204 ho1224_t21_check on the T21 review chain:** the review commits made `configs` a `static const`
+  one-entry link set table `{ link1, 3 }`; the -fno-inline object no longer carries the symbol (folded into
+  `t21_tx_isp_video_link_setup`), so the oracle stopped with "configs missing". The oracle no longer writes
+  `configs` (the old module init store is gone); when the symbol is kept it reads it back and requires
+  `{ link1, 3 }`. Same 6000-case comparison of `tx_isp_unlocked_ioctl` / `t21_setbuf_core` and the same 23
+  source mutants.
+
 ## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1990, #1991)
 
 Host proofs only (no camera); device / QEMU proofs owed where named.
