@@ -4307,6 +4307,12 @@ mmio_alias_specs_1801_check:
 t40_wdr_l2l_clamp_1561_host:
 	sh ./t40_wdr_l2l_clamp_1561.sh --mutate
 
+# T40 tisp_awb_main_interrupt_static pushes the 48-byte event record like stock 0x31ad0 (openimp #2238)
+.PHONY: t40_awb_irq_record_2238_check
+CHECK_TARGETS += t40_awb_irq_record_2238_check
+t40_awb_irq_record_2238_check:
+	sh ./check_t40_awb_irq_record_2238.sh --mutate
+
 # T40 spin-lock paths (tools/t40_lockpath.py, register data flow): no lock-held return beyond the stock ko (openimp #1564)
 t40_lockpath_1564_check:
 	sh ./check_t40_lockpath_1564.sh
