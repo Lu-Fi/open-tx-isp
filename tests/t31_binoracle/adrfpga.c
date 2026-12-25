@@ -31,7 +31,17 @@ static inline uint32_t fix_point_mult2_32(u32 q, u32 a, u32 b)
 }
 static inline uint32_t fix_point_div_32(u32 q, u32 n, u32 d)
 {
-	u32 q0 = n / d, r = n - d * q0, f = 0, i = 0;
+	/* The stock (0x11084) takes the quotient from LO (divu, mflo) and builds the remainder with mul / subu.  Keep
+	 * that sequence: written as n - d * (n / d) the compiler takes the remainder from HI (mfhi) instead.  The two
+	 * agree for every d != 0.  For d == 0 the MIPS32 divu result is UNPREDICTABLE (LO and HI), the stock does not
+	 * test for it, and Tiziano_adr_fpga reaches it with a sigma of 0 (0x1db48, 0x1dbcc: divisor 2 * sigma^2 << 10).
+	 * With the stock sequence both sides then read the same LO of the emulator and stay comparable; nothing is
+	 * claimed about a real CPU there (openimp #2194, block adrfpgas). */
+	volatile u32 prod;
+	u32 q0 = n / d, r, f = 0, i = 0;
+
+	prod = d * q0;
+	r = n - prod;
 
 	while (i != q) {
 		r <<= 1;
