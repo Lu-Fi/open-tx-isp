@@ -4690,3 +4690,9 @@ t33_expoq_1576_check:
 CHECK_TARGETS += t41_fixmul_1721_check
 t41_fixmul_1721_check:
 	sh ./check_t41_fixmul_1721.sh --mutate
+
+# t33_binoracle.py uninit frame pin table (openimp #2249): unpinned differs, pinned equal, other words untouched
+.PHONY: check_binoracle_uninit_pin_2249
+CHECK_TARGETS += check_binoracle_uninit_pin_2249
+check_binoracle_uninit_pin_2249:
+	sh ./check_binoracle_uninit_pin_2249.sh
