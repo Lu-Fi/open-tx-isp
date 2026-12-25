@@ -71,6 +71,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clock array); strict oracle_auto: see openimp #2200. Only these two functions differ from origin/next (907 SAME).
   Not device-tested yet (owed: repeated stream start / stop on a T23 MIPI camera).
 
+## 2026-12-25: T40 AWB statistics IRQ pushes a 48-byte event record like stock (openimp #2238)
+- `tisp_awb_main_interrupt_static`: the event record was `uint32_t ev[10]` (40 bytes) while `tisp_event_push`
+  copies 48, so 8 stack bytes went into the queued node. Now `struct tisp_event_record` (48 bytes, zeroed), id 14 at
+  +8; the object matches stock tx-isp-t40.ko 0x31ad0 (record at sp+16, 0x31b54 `sw v0,24(sp)`, 0x31b6c
+  `a1 = sp+16`). Guard `tests/check_t40_awb_irq_record_2238.sh --mutate` (binary check of our object + vendor sites;
+  3/3 mutants killed: 40-byte record, wrong id, pointer to the id word). Same class as T41 #2193. Not device-tested
+  (no functional change expected: id 14 was already right).
+
 ## 2026-12-25: T30 CSI activate skips ERR_PTR clock arrays (openimp #2240)
 - T30 `tx_isp_csi_activate_subdev`: the clock helper only tested `!sd->clks`, so an ERR_PTR clock array was
   dereferenced on state 1 -> 2. Stock tx-isp-t30.ko 0x2eac `lw s2,188(s0)`, 0x2eb0 `beqz s2`, 0x2eb4
