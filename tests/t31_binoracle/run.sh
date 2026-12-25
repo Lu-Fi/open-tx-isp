@@ -60,6 +60,11 @@ for _ in range(n):
 open(p, 'w').write(t[:i] + b + t[i + len(a):])
 PY
 	ext "$W/d" || exit 1
+	# openimp #1864: a mutation whose text matched outside the extracted functions tests nothing of this block
+	mf=${m%%|*}; mf=${mf%%#*}   # only mutations of the EXTRACT file itself (a .h mutation is compiled directly)
+	if [ -n "${EXTRACT:-}" ] && [ "$mf" = "${EXTRACT%% *}" ] && cmp -s "$W/d/t31_extract.h" "$DIR/t31_extract.h"; then
+		echo "t31_binoracle $B: FAIL mutation $i does not change the extracted code (text matched elsewhere in ${EXTRACT%% *}; use file.c#N): $m"; exit 1
+	fi
 	"$H/../t33_binoracle/build_emu.sh" "$CC" "$H/$SRC" "$W/m.o" "$W/d" 2>/dev/null || { echo "t31_binoracle $B: mutation $i does not build: $m"; exit 1; }
 	if $PY "$KO" "$W/m.o" "$W/spec" --n "${MUT_N:-400}" > /dev/null; then echo "t31_binoracle $B: mutation $i NOT detected: $m"; NF=$((NF + 1)); else NM=$((NM + 1)); fi
 done < "$W/muts"
