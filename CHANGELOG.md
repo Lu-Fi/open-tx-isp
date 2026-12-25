@@ -112,6 +112,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Every check-par run now also prints `CHECK-DUR <seconds> <name>` per unit (longest first) after the
   ORACLE-RES lines (audit proposal 1, parsed by the merge-queue tooling).
 
+## 2026-12-25: T41 AE base guard accepts the cherry-pick source sha (openimp #2418)
+- `tests/check_t41_ae_base_1548.sh` required `accounted <%h>` for every commit that touches the T41 AE files. mergeq
+  lands by `cherry-pick -x`, so a chain that books its own AE commits (#1860, #2159) went red after landing
+  (simulated: `commit e8b47b6a2 changed the AE files but is not accounted`).
+- A commit now also counts as accounted when the sha of its `(cherry picked from commit <sha>)` line starts with an
+  accounted sha of at least 9 hex digits. Strict as before: new mutants for a source line that points at an unaccounted
+  sha and for a prefix shorter than 9 digits, plus a positive check of the source path; 4 mutants die.
+
 ## 2026-12-25: T41 GSM histogram IRQ pushes event 16 like stock; WDR IRQ record is 48 bytes (openimp #2193)
 - `tisp_gsm_interrupt_hist` handed `tisp_event_push` the address of one zero word: the push copies 48 bytes, so 44
   bytes of stack were read and the event id (+8) was stack garbage; event 16 (`tisp_gsm_process`) was never queued
