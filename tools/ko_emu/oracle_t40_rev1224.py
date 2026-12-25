@@ -84,8 +84,8 @@ def m_explist(self, f, c):
     return (None, -1 & H.M, (), tuple(e.read(a, n) for a, n in self.objs))
 _run2 = H.Side.run
 def run2(self, f, c):
-    if not self.ours and f.get("model"):
-        r = f["model"](self, f, c)
+    if not self.ours and f.get("stock_model"):
+        r = f["stock_model"](self, f, c)
         if r is not None: return r
     return _run2(self, f, c)
 H.Side.run = run2
@@ -161,9 +161,9 @@ H.FNS.update({
     "settle": dict(names=("settle_time_cal",), gen=g_settle, build=lambda s, c: (c["clk"],)),
     "cfgload": dict(names=("Tzn_Msca_cfg_load",), gen=g_cfgload, build=b_cfgload, traps=("system_reg_write",),
                     globals=(("mscaler_s0", STATE), ("mscaler_s1", STATE)), div=2),
-    "explist": dict(names=("tisp_ae_api_get_exp_list",), gen=g_explist, build=b_explist, model=m_explist),
+    "explist": dict(names=("tisp_ae_api_get_exp_list",), gen=g_explist, build=b_explist, stock_model=m_explist),
     # equiv_words: li a0,9 is the id of our flight-recorder mark (regtrace_fr_mark, not part of any comparison)
-    "vin": dict(names=("vin_s_stream",), gen=g_vin, build=b_vin, equiv_words=(0x24040009,), model=m_vin),
+    "vin": dict(names=("vin_s_stream",), gen=g_vin, build=b_vin, equiv_words=(0x24040009,), stock_model=m_vin),
 })
 MINE = "settle,cfgload,explist,vin"
 
