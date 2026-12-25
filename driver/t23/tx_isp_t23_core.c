@@ -25265,14 +25265,17 @@ static int regtrace_t23_probe_vin_safe(struct platform_device *pdev)
     return 0;
 }
 
+/* CSI device size (stock probe kmalloc 0x14c); mlock lives at +0x130 */
+#define T23_CSI_DEV_SIZE 332
+
 static int regtrace_t23_probe_csi_safe(struct platform_device *pdev)
 {
-    unsigned char *csi = private_kmalloc(332, GFP_KERNEL);
+    unsigned char *csi = private_kmalloc(T23_CSI_DEV_SIZE, GFP_KERNEL);
     int ret;
 
     if (!csi)
         return -ENOMEM;
-    memset(csi, 0, 332);
+    memset(csi, 0, T23_CSI_DEV_SIZE);
     ret = tx_isp_subdev_init((uintptr_t)pdev, (uintptr_t)csi,
                              (uint32_t)(uintptr_t)&csi_subdev_ops);
     if (ret)
@@ -30578,52 +30581,57 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_addr, uint32_t attr_addr)
 	return 0;
 }
 
-/* CSI device state touched by the activate path: the state word and the
- * mutex that guards it. */
-struct t23_csi_dev_state {
+/*
+ * CSI device (private_kmalloc(T23_CSI_DEV_SIZE) in the probe; the subdev
+ * +0xd4 slot points back to it): state word +0x12c (1 = idle, 2 = activated,
+ * 3 = core init, 4 = streaming) and "csi->mlock" +0x130, initialised by the
+ * probe.  Shared by activate (stock 0x5738) and slake (stock 0x5894).
+ */
+struct t23_csi_state {
     uint8_t reserved_000[0x12c];
-    uint32_t state;                 /* 1 = idle, 2 = activated */
-    uint8_t reserved_130[0x4c0 - 0x130];
+    uint32_t state;
     struct mutex mlock;
 };
 
-/* Sub-device prefix used by the CSI activate path. */
+/* Sub-device prefix used by the CSI activate / slake paths: clock table,
+ * clock count and the CSI device handle. */
 struct t23_csi_subdev_prefix {
     uint8_t reserved_000[0xbc];
     struct clk **clks;
     uint32_t clk_num;
-    uint8_t reserved_c4[0xd4 - 0xc4];
-    uintptr_t csi_dev;                  /* opaque CSI device handle */
+    uint8_t reserved_c4[TX_ISP_ABI_LEGACY_SUBDEV_PRIVATE0 - 0xc4];
+    struct t23_csi_state *csi_dev;
 };
+
+static inline void t23_csi_layout_check(void)
+{
+    BUILD_BUG_ON(offsetof(struct t23_csi_state, state) != 0x12c);
+    BUILD_BUG_ON(offsetof(struct t23_csi_state, mlock) != 0x130);
+    /* stock: addiu s2,s1,304 (0x5780, 0x590c); the probe inits csi + 304 */
+    BUILD_BUG_ON(offsetof(struct t23_csi_state, mlock) + sizeof(uint32_t) >
+                 T23_CSI_DEV_SIZE);
+    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, clks) != 0xbc);
+    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, clk_num) != 0xc0);
+    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, csi_dev) != 0xd4);
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005738 origin=fragment_seed original=tx_isp_csi_activate_subdev */
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd)
 {
     struct t23_csi_subdev_prefix *subdev =
         (struct t23_csi_subdev_prefix *)(void *)sd;
-    struct t23_csi_dev_state *csi_dev;
+    struct t23_csi_state *csi_dev;
     struct clk **clks;
-    uintptr_t csi_dev_addr;
-    uintptr_t offset;
-    uint32_t clk_num;
+    uint32_t i;
 
-    BUILD_BUG_ON(offsetof(struct t23_csi_dev_state, state) != 0x12c);
-    BUILD_BUG_ON(offsetof(struct t23_csi_dev_state, mlock) != 0x4c0);
-    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, clks) != 0xbc);
-    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, clk_num) != 0xc0);
-    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, csi_dev) != 0xd4);
+    t23_csi_layout_check();
 
-    if (!sd)
+    if (!sd || (uintptr_t)sd >= 0xfffff001u)
         return -EINVAL;
 
-    csi_dev_addr = subdev->csi_dev;
-    if (csi_dev_addr == 0)
+    csi_dev = subdev->csi_dev;
+    if (csi_dev == NULL || (uintptr_t)csi_dev >= 0xfffff001u)
         return -EINVAL;
-
-    if (csi_dev_addr >= 0xfffff001u)
-        return -EINVAL;
-
-    csi_dev = (struct t23_csi_dev_state *)(void *)csi_dev_addr;
 
     private_mutex_lock(&csi_dev->mlock);
 
@@ -30631,11 +30639,10 @@ int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd)
         csi_dev->state = 2;
         clks = subdev->clks;
 
-        if (clks != NULL && (uintptr_t)clks < 0xfffff001u) {
-            clk_num = subdev->clk_num;
-            for (offset = 0; offset < clk_num; offset += sizeof(*clks))
-                private_clk_enable(*(struct clk **)((char *)clks + offset));
-        }
+        /* stock 0x57e0: count re-read each pass, clks[i] for i < clk_num */
+        if (clks != NULL && (uintptr_t)clks < 0xfffff001u)
+            for (i = 0; i < subdev->clk_num; i++)
+                private_clk_enable(clks[i]);
     }
 
     private_mutex_unlock(&csi_dev->mlock);
@@ -30649,95 +30656,48 @@ int csi_video_s_stream(struct tx_isp_subdev *sd, int enable)
 	                                                "csi_video_s_stream");
 }
 
-/*
- * CSI device as seen by the slake path: the state word plus the mutex that
- * guards it (the activate path locks a different mutex in the same private
- * object).
- */
-struct t23_csi_slake_device {
-    uint8_t reserved_000[0x12c];
-    uint32_t state;
-    struct mutex mlock;
-};
-
-/* Sub-device prefix used by the CSI slake path: clock table, clock count and
- * the opaque CSI device handle kept in the legacy private slot. */
-struct t23_csi_slake_subdev {
-    uint8_t reserved_000[0xbc];
-    struct clk **clks;
-    uint32_t clk_num;
-    uint8_t reserved_c4[TX_ISP_ABI_LEGACY_SUBDEV_PRIVATE0 - 0xc4];
-    struct t23_csi_slake_device *dev_priv;
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005894 origin=fragment_seed original=tx_isp_csi_slake_subdev */
 int tx_isp_csi_slake_subdev(void *sd)
 {
-    struct t23_csi_slake_subdev *subdev = (void *)sd;
-    struct t23_csi_slake_device *csi;
+    struct t23_csi_subdev_prefix *subdev = sd;
+    struct t23_csi_state *csi;
     struct clk **clks;
-    struct mutex *lock;
-    int result = -EINVAL;
     int state;
+    int i;
 
-    BUILD_BUG_ON(offsetof(struct t23_csi_slake_subdev, clks) != 0xbc);
-    BUILD_BUG_ON(offsetof(struct t23_csi_slake_subdev, clk_num) != 0xc0);
-    BUILD_BUG_ON(offsetof(struct t23_csi_slake_subdev, dev_priv) !=
-                 TX_ISP_ABI_LEGACY_SUBDEV_PRIVATE0);
-    BUILD_BUG_ON(offsetof(struct t23_csi_slake_device, state) != 0x12c);
-    BUILD_BUG_ON(offsetof(struct t23_csi_slake_device, mlock) != 0x130);
+    t23_csi_layout_check();
 
-    if (sd == NULL)
-        goto out_return;
+    if (sd == NULL || (uintptr_t)sd >= 0xfffff001u)
+        return -EINVAL;
 
-    if ((uintptr_t)sd >= 0xfffff001u)
-        goto out_return;
-
-    csi = subdev->dev_priv;
-    result = -EINVAL;
-
+    csi = subdev->csi_dev;
     if (csi == NULL || (uintptr_t)csi >= 0xfffff001u)
-        goto out_return;
+        return -EINVAL;
 
     state = csi->state;
 
     if (state == 4) {
-        tx_isp_video_s_stream(sd, 0);
+        csi_video_s_stream(sd, 0);      /* stock 0x58f8 -> 0x582c */
         state = csi->state;
     }
 
-    lock = &csi->mlock;
-
     if (state == 3)
-        csi_core_ops_init(sd, 0);
+        csi_core_ops_init(sd, 0);       /* stock 0x591c -> 0x5340 */
 
-    private_mutex_lock(lock);
+    private_mutex_lock(&csi->mlock);
 
     if (csi->state == 2) {
         csi->state = 1;
         clks = subdev->clks;
 
-        if (clks != NULL && (uintptr_t)clks < 0xfffff001u) {
-            int clk_num = subdev->clk_num;
-            /*
-             * OEM bug: the countdown is unsigned, so this loop never exits
-             * once a clock table is present.  Kept to stay bit-exact.
-             */
-            struct clk **clk_end = (struct clk **)((uintptr_t)clks +
-                                                   (clk_num << 2));
-
-            for (;;) {
-                clk_end--;
-                private_clk_disable(*clk_end);
-            }
-        }
+        /* stock 0x5978..0x59a0: signed countdown clk_num - 1 .. 0 */
+        if (clks != NULL && (uintptr_t)clks < 0xfffff001u)
+            for (i = (int)subdev->clk_num - 1; i >= 0; i--)
+                private_clk_disable(clks[i]);
     }
 
-    private_mutex_unlock(lock);
+    private_mutex_unlock(&csi->mlock);
     return 0;
-
-out_return:
-    return result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000059c4 origin=model_output original=dump_csi_reg */
