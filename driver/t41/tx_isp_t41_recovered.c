@@ -2324,6 +2324,26 @@ static unsigned char __attribute__((aligned(4))) tgain_last[16] = {
 };
 static uint32_t sev_last[2];	/* Review2 M4 */
 static uint32_t stgain_last[2];	/* Review2 M4 */
+/*
+ * openimp #1462 (beyond vendor, user OK 2026-12-14): the vendor keeps tgain_last / stgain_last / ev_last / sev_last
+ * across streams (tx-isp-t41.ko: written only by the four update functions and tisp_bypass_update) while tisp_init
+ * rebuilds the gain blocks at their init gain (tisp_dmsc_init -> tisp_dmsc_refresh(ch, 0x10000), vendor 0x42408), so
+ * a stream that stays on the previous stream's gain / EV never refreshes them.  tisp_init marks the gates stale; the
+ * next AE event passes them once.  tgain_keep=1 keeps the vendor gates.
+ */
+#define T41_GATE_TG	BIT(0)
+#define T41_GATE_STG	BIT(1)
+#define T41_GATE_EV	BIT(2)
+#define T41_GATE_SEV	BIT(3)
+static unsigned int t41_tgain_keep;
+module_param_named(tgain_keep, t41_tgain_keep, uint, 0644);
+MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across streams (openimp #1462; default 0)");
+static unsigned long t41_gate_stale;
+
+static inline bool t41_gate_take(unsigned int bit)
+{
+	return test_and_clear_bit(__ffs(bit), &t41_gate_stale);
+}
 static unsigned char tpm_cb_storage[336] __attribute__((aligned(4)));
 #define tpm_cb (*(uint32_t *)(void *)tpm_cb_storage)
 /* openimp #1568: a block init stores its PM hooks {get_regsize, suspend, resume} in the tpm_cb entry at
@@ -24563,7 +24583,7 @@ int32_t tisp_long_tgain_update(uint32_t channel, uint32_t unused, uint32_t gain_
 
     /* Only a changed long total gain (or a forced trigger) is fanned out to the blocks.
      * The pointer-typed copies keep the stock compare operand order. */
-    if (*(uint8_t *)&force_triger == 0) {
+    if (*(uint8_t *)&force_triger == 0 && !t41_gate_take(T41_GATE_TG)) {
         const void *last_lo = (const void *)((uint32_t *)(void *)tgain_last)[0];
         const void *last_hi = (const void *)((uint32_t *)(void *)tgain_last)[1];
 
@@ -24615,7 +24635,7 @@ int32_t tisp_short_tgain_update(uint32_t channel, uint32_t unused, uint32_t gain
 
     /* Only a changed short total gain (or a forced trigger) is passed on.
      * The pointer-typed copies keep the stock compare operand order (bit-exact). */
-    if (*(uint8_t *)&force_triger == 0) {
+    if (*(uint8_t *)&force_triger == 0 && !t41_gate_take(T41_GATE_STG)) {
         const void *last_lo = (const void *)stgain_last[0], *last_hi = (const void *)stgain_last[1];
 
         if (last_lo == (const void *)gain_lo && last_hi == (const void *)gain_hi)
@@ -24640,7 +24660,7 @@ int32_t tisp_long_ev_update(uint32_t channel, uint32_t awb_arg, uint32_t ev_lo, 
 
     /* Only a changed (long) exposure value, or a forced trigger, is fanned out to the blocks.
      * The pointer-typed copies keep the stock compare operand order (bit-exact). */
-    if (*(uint8_t *)&force_triger == 0) {
+    if (*(uint8_t *)&force_triger == 0 && !t41_gate_take(T41_GATE_EV)) {
         const void *last_lo = (const void *)ev_last[0], *last_hi = (const void *)ev_last[1];
 
         if (last_lo == (const void *)ev_lo && last_hi == (const void *)ev_hi)
@@ -24678,7 +24698,7 @@ int32_t tisp_short_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, 
 
     /* Only a changed short exposure (or a forced trigger) reaches the WDR block.
      * The pointer-typed copies keep the stock compare operand order (bit-exact). */
-    if (*(uint8_t *)&force_triger == 0) {
+    if (*(uint8_t *)&force_triger == 0 && !t41_gate_take(T41_GATE_SEV)) {
         const void *last_lo = (const void *)sev_last[0], *last_hi = (const void *)sev_last[1];
 
         if (last_lo == (const void *)ev_lo && last_hi == (const void *)ev_hi)
@@ -26912,6 +26932,9 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     if (cfg->flags)
         T41_INIT2(tisp_wdr_init);
 #undef T41_INIT2
+    /* #1462: the blocks hold init values now, the first AE gain / EV event of the stream must reach them */
+    if (!t41_tgain_keep)
+        WRITE_ONCE(t41_gate_stale, T41_GATE_TG | T41_GATE_STG | T41_GATE_EV | T41_GATE_SEV);
 
     /* Match the working T40 lifecycle: commit the static DMSC correction
      * after all tuning blocks are initialized, while the pipeline is still

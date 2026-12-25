@@ -4704,3 +4704,9 @@ t31_private_iface_1911_check:
 CHECK_TARGETS += t31_mdns_intp_null_1911_check
 t31_mdns_intp_null_1911_check:
 	sh ./check_t31_mdns_intp_null_1911.sh --mutate
+
+# openimp #1462: tisp_init invalidates the last-gain / EV gates so the rebuilt gain blocks take the first AE gain
+.PHONY: gate_1462_check
+CHECK_TARGETS += gate_1462_check
+gate_1462_check:
+	sh ./check_gate_1462.sh ../driver

@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T21 / T23 / T31 / T41: the gain blocks take the first AE gain of every stream (openimp #1462, beyond vendor)
+- `tisp_init` rebuilds the gain-dependent blocks at their init gain, but the last-gain / EV gates of the AE fan-out
+  kept the previous stream's values (vendor-equal: the vendor modules never reset them). A stream that came back on
+  the same gain / EV therefore left the blocks at the init gain. The gates are now invalidated at `tisp_init` (T21,
+  T31, T41) or at a fresh T23 streamer session, so the first gain / EV event passes once. Module parameter
+  `tgain_keep=1` keeps the vendor gates; T31 adds the read-only `blk_tgain` (last event-4 gain the blocks took).
+- Guard `make -C tests gate_1462_check` (fails on the old sources). Device restart series (bright static scene, AE
+  at its minimum gain) owed; see docs/BEYOND_VENDOR.md.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
