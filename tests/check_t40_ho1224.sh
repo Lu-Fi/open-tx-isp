@@ -19,7 +19,8 @@ fi
 want=8; wantm=2; wantk=10     # stock-equal entries, model entries, entries with mutants
 sel=$(timeout -k 10 120 python3 "$H/../tools/ko_emu/oracle_t40_ho1224.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --selftest-hang 2>&1); rc=$?
 echo "$sel" | grep '^oracle_t40_ho1224 selftest'
-[ $rc = 0 ] && echo "$sel" | grep -q "^oracle_t40_ho1224 selftest: 'b .' mutant in .* reported hung" || { echo "$sel" | tail -4; echo "check_t40_ho1224: hang selftest FAIL (rc $rc)"; exit 1; }
+[ $rc = 0 ] && echo "$sel" | grep -q "^oracle_t40_ho1224 selftest: 'b .' mutant in .* reported hung" &&
+	echo "$sel" | grep -q "^oracle_t40_ho1224 selftest: callee log cap reached .*counts equal" || { echo "$sel" | tail -4; echo "check_t40_ho1224: hang selftest FAIL (rc $rc)"; exit 1; }
 out=$(timeout -k 30 "${HO_TIMEOUT:-7200}" python3 "$H/../tools/ko_emu/oracle_t40_ho1224.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --n "${N:-400}" --mutants "${MUTANTS:-12}" 2>&1); rc=$?
 [ $rc != 124 ] && [ $rc != 137 ] || { echo "check_t40_ho1224: oracle FAIL (longer than HO_TIMEOUT=${HO_TIMEOUT:-7200} s)"; exit 1; }
 echo "$out" | grep '^oracle_t40_ho1224 '
