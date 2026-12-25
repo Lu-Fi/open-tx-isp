@@ -36,6 +36,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests gate_1462_check` (fails on the old sources). Device restart series (bright static scene, AE
   at its minimum gain) owed; see docs/BEYOND_VENDOR.md.
 
+## 2026-12-25: T23: CSI activate / slake use the stock CSI device layout (openimp #2200, #2198, #2239)
+- `tx_isp_csi_activate_subdev` locked `csi + 0x4c0`, 884 bytes behind the 332-byte CSI device (probe
+  `private_kmalloc(0x14c)`), so every activate decremented / incremented a word of another slab object;
+  stock tx-isp-t23.ko 0x5780 `addiu s2,s1,304` locks `csi + 0x130`, the mutex the probe initialises
+  ("csi->mlock"). Activate and slake now share one `struct t23_csi_state` (state +0x12c, mlock +0x130) and one
+  subdev prefix (clks +0xbc, clk_num +0xc0, device +0xd4), with BUILD_BUG_ONs on the real layout and on the
+  332-byte object (`T23_CSI_DEV_SIZE`).
+- Same function (#2198): the clock loop compared a byte offset with the clock count and enabled only
+  ceil(clk_num / 4) clocks; now `clks[i]` for every i < clk_num (stock 0x57e0..0x5804). Activate also rejects
+  an ERR_PTR subdev like stock 0x5740.
+- `tx_isp_csi_slake_subdev` (#2239): the disable loop never ended once a clock table was present (`for (;;)`, the
+  "OEM bug" comment was wrong: stock 0x5988 `bltz s1` ends a signed countdown), it now disables clks[clk_num-1..0];
+  the streaming state (4) called `tx_isp_video_s_stream(sd, 0)` instead of stock `csi_video_s_stream` (0x58f8 ->
+  0x582c).
+- Proof: hand specs `tools/ko_emu/hand_t23/tx_isp_csi_{activate,slake}_subdev.spec` (state device, clock array,
+  mutex / clock wrappers recorded with their argument, NULL / ERR_PTR cases): unmutated oracle vs stock
+  tx-isp-t23.ko 300/0 each, 100 % branch directions (base: mutex 0x60000500 vs 0x60000170, slake runs off the
+  clock array); strict oracle_auto: see openimp #2200. Only these two functions differ from origin/next (907 SAME).
+  Not device-tested yet (owed: repeated stream start / stop on a T23 MIPI camera).
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
