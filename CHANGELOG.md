@@ -124,6 +124,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   record's id word and a push return of 0/-1/3 compared), oracle_auto strict: PROVEN, all mutants killed (was
   DEVIATION 42/300); `tests/t41_ev13_1432.sh` source guard follows the record. Not device-tested.
 
+## 2026-12-25: tests: T40 tx_isp_csi_probe oracle guard (openimp #1849)
+- New `tests/t40_csi_probe_1849_oracle.sh` (ORACLES): `tx_isp_csi_probe` of `driver/t40/tx_isp_t40_recovered.c` vs the
+  vendor tx-isp-t40.ko in Unicorn with `tools/ko_emu/hand_t40/tx_isp_csi_probe.spec` (whole device block compared after
+  the call). Proves the vendor-equal probe stores of d6434e3b8 within its own merge step (the shared #1848 guard comes
+  later in the chain). Test-only, driver unchanged.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
