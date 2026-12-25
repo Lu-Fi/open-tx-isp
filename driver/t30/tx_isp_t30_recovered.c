@@ -5958,6 +5958,7 @@ struct tx_isp_t30_frame_channel {
 	u32 out_frames;
 	u32 lost_frames;
 	void *priv;
+	int owned;	/* beyond vendor (openimp #2227): an fd holds the channel */
 };
 
 struct tx_isp_t30_frame_sources {
@@ -18455,12 +18456,15 @@ int frame_channel_open(int fd, void *file)
 	/*
 	 * Beyond vendor (openimp #1927): the OEM (0x27cac) takes every state
 	 * >= 2 and frees the buffers of a live stream on a second open.  An
-	 * open (3) or streaming (4) channel is busy; the claim is under mlock.
+	 * owned, open (3) or streaming (4) channel is busy; the claim is under
+	 * mlock.  'owned' (#2227) survives fs_slake_module (state -> 1) and the next
+	 * activate (state -> 2): only the owner's close gives the channel back.
 	 */
-	if (ch->state != TX_ISP_T30_MODULE_ACTIVATE) {
+	if (ch->owned || ch->state != TX_ISP_T30_MODULE_ACTIVATE) {
 		private_mutex_unlock(&ch->mlock);
 		return -EBUSY;
 	}
+	ch->owned = 1;
 	ch->state = TX_ISP_T30_MODULE_INIT;
 	private_mutex_unlock(&ch->mlock);
 	memset(&ch->fmt, 0, 0x4c);
@@ -18568,21 +18572,29 @@ int frame_channel_release(struct inode *unused_inode, struct file *file,
 			  int log_arg)
 {
 	struct tx_isp_t30_frame_channel *chan = file->private_data;
+	int state, owner;
 
 	if (IS_ERR_OR_NULL(chan))
 		return -EINVAL;
-	if (chan->state == TX_ISP_T30_MODULE_RUNNING)
+	private_mutex_lock(&chan->mlock);
+	state = chan->state;
+	owner = chan->owned;
+	private_mutex_unlock(&chan->mlock);
+	if (state == TX_ISP_T30_MODULE_RUNNING)
 		__frame_channel_vb2_streamoff(chan, chan->queue.type, log_arg);
 	/*
 	 * Beyond vendor (openimp #1927): the OEM (0x28088) frees only from
 	 * state 4 and leaves an open, stopped channel in state 3; the owner's
-	 * close returns it to 2 (open is -EBUSY for state 3 and 4).
+	 * close frees the queue (also after a slake) and returns 3 / 4 to 2.
+	 * 'owned' drops last, so no new open can free the queue meanwhile.
 	 */
-	if (chan->state == TX_ISP_T30_MODULE_RUNNING ||
-	    chan->state == TX_ISP_T30_MODULE_INIT) {
+	if (owner || state == TX_ISP_T30_MODULE_RUNNING) {
 		__vb2_queue_free(&chan->queue, chan->queue.num_buffers);
 		private_mutex_lock(&chan->mlock);
-		chan->state = TX_ISP_T30_MODULE_ACTIVATE;
+		if (chan->state == TX_ISP_T30_MODULE_RUNNING ||
+		    chan->state == TX_ISP_T30_MODULE_INIT)
+			chan->state = TX_ISP_T30_MODULE_ACTIVATE;
+		chan->owned = 0;
 		private_mutex_unlock(&chan->mlock);
 	}
 	return 0;
@@ -18831,7 +18843,9 @@ static inline void tx_isp_t30_check_frame_channel_layout(void)
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, comp) != 0x2a8);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, out_frames) != 0x2b4);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, priv) != 0x2bc);
-	BUILD_BUG_ON(sizeof(struct tx_isp_t30_frame_channel) != 0x2c0);
+	/* OEM size 0x2c0 + our owner word (beyond vendor) */
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, owned) != 0x2c0);
+	BUILD_BUG_ON(sizeof(struct tx_isp_t30_frame_channel) != 0x2c4);
 }
 
 /* Format set/get on a kernel copy of the 0x4c-byte object; the 0x4c and 0x5c
@@ -36216,6 +36230,9 @@ struct tx_isp_t30_motion_block {
 	int32_t valid;
 };
 _Static_assert(sizeof(struct tx_isp_t30_motion_block) == 24, "tx_isp_t30_motion_block");
+/* Records in the DIS motion buffer (t20_fsm_dis.motion_blocks, block_capacity 256). */
+#define T30_DIS_MOTION_RECORDS \
+	((int32_t)(sizeof(((struct t20_fsm_dis *)0)->motion_blocks) / sizeof(struct tx_isp_t30_motion_block)))
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037e8c origin=model_output original=validate_motion_vectors */
 int32_t validate_motion_vectors(int32_t ctx, void *blocks, int32_t cols, int32_t rows)
@@ -36228,6 +36245,12 @@ int32_t validate_motion_vectors(int32_t ctx, void *blocks, int32_t cols, int32_t
 	int32_t valid;
 
 	if (ctx == 0 || blocks == 0)
+		return -1;
+	/*
+	 * Beyond vendor (openimp #2226): the OEM (0x375ac) walks cols * rows records unchecked; the grid
+	 * (reg 0x908) allows 31 x 31, the DIS buffer holds T30_DIS_MOTION_RECORDS.
+	 */
+	if (cols < 0 || rows < 0 || cols * rows > T30_DIS_MOTION_RECORDS)
 		return -1;
 
 	block = (struct tx_isp_t30_motion_block *)blocks;

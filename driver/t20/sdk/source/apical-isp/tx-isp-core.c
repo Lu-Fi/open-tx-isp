@@ -1911,7 +1911,7 @@ void t2x_fcrop_get(struct tx_isp_core_device *core, uint32_t *f)
 	mutex_unlock(&t2x_fcrop_mutex);
 }
 
-static int isp_core_frame_channel_streamon(struct tx_isp_core_device *core, int value)
+static int isp_core_frame_channel_streamon_locked(struct tx_isp_core_device *core, int value)
 {
 	frame_chan_vdev_t *vdev = (frame_chan_vdev_t *)value;
 	struct tx_isp_frame_channel *chan = &(core->chans[vdev->index]);
@@ -1999,6 +1999,23 @@ static int isp_core_frame_channel_streamon(struct tx_isp_core_device *core, int 
 	}
 #endif
 	return ISP_SUCCESS;
+}
+
+/*
+ * openimp #2230 (beyond vendor, stock has no common lock either): the
+ * stream-on resets the channel bank state and sets RUN; a core stream-off
+ * (isp_core_video_s_stream(0)) stopping the same channel sleeps in the DMA
+ * wait between its two locked sections.  Both run under core->stop_lock, so
+ * the stream-on comes fully before or after a stop.
+ */
+static int isp_core_frame_channel_streamon(struct tx_isp_core_device *core, int value)
+{
+	int ret;
+
+	mutex_lock(&core->stop_lock);
+	ret = isp_core_frame_channel_streamon_locked(core, value);
+	mutex_unlock(&core->stop_lock);
+	return ret;
 }
 
 /* openimp #470 (beyond vendor, user OK 2026-11-13): the vendor spins on the

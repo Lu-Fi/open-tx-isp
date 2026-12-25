@@ -348,6 +348,11 @@ static void frame_channel_dmabuf_release(struct dma_buf *dma_buffer)
 {
 	frame_channel_vb2_put(dma_buffer->priv);
 #ifndef TX_ISP_T20_K7
+	/*
+	 * #2231: last statement; after module_put only the return runs in this text.
+	 * An rmmod racing the last dma-buf close in that window is accepted (3.10
+	 * dma-buf has no owner field to pin the module from the dma-buf core).
+	 */
 	module_put(THIS_MODULE);	/* #1960 A-12: taken in get_dmabuf */
 #endif
 }
