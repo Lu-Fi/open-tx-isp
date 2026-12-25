@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T40 hand oracle harness: no wall-clock hangs on callee loops (openimp #2207)
+
+Host proof only (no camera).
+
+- **#2207 Tzn_Msca_Shd_mask mutants "hung":** two mutants (+0x184, +0xf4) loop over `system_reg_write`; the
+  harness counted each planned callee result by scanning the whole callee log (quadratic), so the 3M instruction
+  cap was never reached and the mutants ran into the wall-clock limit (2 of 6 hung > 25 % rule). Counts are
+  incremental now, and a run whose callee log passes `HO_LOG_CAP` (20000) entries ends with stop
+  "callee log cap" (a normal detected difference; a stock run reaching the cap aborts the oracle). Both mutants
+  are now killed in ~5 s, hung 0; the 25 % rule and the mutant sets are unchanged. Stack fixes on the same
+  branch: `check_t40_fix1224` / `check_t40_rev1224` parse the `killed (hung N)` mutant line of the harness and
+  apply the same 25 % rule; `oracle_t40_rev1224` names its stock-side expectations `stock_model` (the harness
+  key `model` now means a model of our own function).
+
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
   user word `sel` unchecked: SET copied 136 user bytes to `t33_bin_tab + 1832 + idx * 544 + sel * 136` (4096-byte

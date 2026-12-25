@@ -43,7 +43,7 @@ H.Side.run = run
 def h_fix(name):
     def h(self, _):
         a0, _pad, a2, a3 = self.a(4); s0, s1 = struct.unpack("<2I", self.e.read(self.g(UC_MIPS_REG_SP) + 16, 8))
-        k = sum(1 for x in self.log if x[0] == name); self.log.append((name, a0, a2, a3, s0, s1))
+        k = self.nth(name); self.log.append((name, a0, a2, a3, s0, s1))
         r = random.Random("%d/%s/%d" % (self.c["seed"], name, k))
         return (r.choice([0, 1, 0xffff, r.randrange(1 << 16), r.randrange(1 << 32)]), r.choice([0, 0, r.randrange(1 << 32)]))
     return h
