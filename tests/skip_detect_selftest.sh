@@ -9,6 +9,8 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/skipst.XXXXXX") || exit 1
 trap 'rm -rf "$w"' EXIT
 cp -p "$src/Makefile" "$src/check_par_one.sh" "$w/" || exit 1
 [ -e "$src/skip_detect.sh" ] && cp -p "$src/skip_detect.sh" "$w/"
+# check-par helper (#2349: the copy without it made every check-par item 'fail' before the plain-order fallback)
+[ -e "$src/check_par_order.sh" ] && cp -p "$src/check_par_order.sh" "$w/"
 # name -> printed line (S = the word written in capitals by the item itself)
 S=SKIP
 mk_test() { # name rc line
