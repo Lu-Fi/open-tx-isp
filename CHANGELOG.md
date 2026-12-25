@@ -14,6 +14,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   still are, so a real pointer mismatch stays red. Host-tested only (no driver change): t32-event N=2000 (10/10
   mutants) and N=10000 0 mismatches.
 
+## 2026-12-25: tests: binary oracle STATE objects, t32-event compares the list node words (openimp #2376)
+- `tools/ko_emu/t33_binoracle.py` gets `STATE VSYM OSYM SIZE [w:BASE:STRIDE:N:O1,..] [at:NAME,..]`: a module object
+  that keeps its content across the cases (an event queue) is compared after every call (PTRSYM tokens, optional
+  word selection) and, with `at:`, as a digest at every recorded call of the named CALLS entries. The t32-event block
+  (`tests/t33_binoracle/t32-event.*`, lands with the T32 hand-oracle chain) mirrors our queue into the vendor
+  tevent_info layout and compares next / prev / type of all 320 nodes and the busy / free heads, also while a handler
+  runs (POISON words). The mutants `n->prev = h` and "POISON2 store missing" survived the old block (old and new
+  tool) and are now killed; 12/12 mutants, N=2000 0 mismatches. Stricter gate only, no driver change. Selftest
+  `binoracle_tools_539_check.py` covers STATE parse / view (2 new mutants, 9/9 dead).
+
 ## 2026-12-25: T30 DIS buffer bound, frame channel owner word, T10/T20 stream-on under stop_lock (openimp #2226-#2231, review 2026-12-25)
 - #2226 (beyond vendor): T30 `validate_motion_vectors` walked `cols * rows` 24-byte records (grid from reg 0x908,
   up to 31 x 31) into the 256-record DIS motion buffer like the vendor (0x375ac, no bound); it now returns -1 for
