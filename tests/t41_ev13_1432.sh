@@ -14,7 +14,7 @@ grep -q '^#define T41_SAFE_TUNING_MASK_DEFAULT	(BIT(12) | BIT(15) | BIT(16) | BI
 	{ echo "t41_ev13_1432: default suppression mask changed"; exit 1; }
 grep -q '(t41_safe_tuning_mask & BIT(event))' "$R" || { echo "t41_ev13_1432: tisp_event_set_cb ignores the mask"; exit 1; }
 sed -n '/^int32_t tisp_wdr_interrupt_static(uint32_t channel)$/,/^}/p' "$R" > "$T/irq.c"
-grep -q 'tisp_event_push(0, (uintptr_t)event);' "$T/irq.c" && ! grep -q 'deghost_en\|runtime\[1031\]' "$T/irq.c" ||
+grep -q 'tisp_event_push(0, (uintptr_t)&event);' "$T/irq.c" && ! grep -q 'deghost_en\|runtime\[1031\]' "$T/irq.c" ||
 	{ echo "t41_ev13_1432: tisp_wdr_interrupt_static gate"; exit 1; }
 $CC -O1 -Wall -Wextra -Werror -o "$T/host" "$H/t41_ev13_1432/host.c"
 "$T/host" "$H/t41_ev13_1432/expected.txt"
