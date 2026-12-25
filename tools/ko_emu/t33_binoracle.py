@@ -92,6 +92,15 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 u32 at byte BOFF of the bank is one of the values per case (counts the stock loops over)
   VEC VENDOR V1 V2 ...          (line) fixed values for the scalar arguments of VENDOR (pointer arguments
                                 generated as usual), run before the random cases
+  STATE VSYM OSYM SIZE [w:BASE:STRIDE:N:O1,O2..].. [at:NAME,..]
+                                (line) a module object that keeps its content across the cases (a queue the cases fill
+                                and drain): never initialised by the oracle, compared after every call (PTRSYM tokens on
+                                every compared word, no start-value rule: both sides start from the same state).  w:..
+                                (several allowed) compares only the LE u32 at BASE + i * STRIDE + Oj (i < N), e.g. the
+                                link words of list nodes whose other words hold the random event data; without w: the
+                                whole object.  at:NAME,..: every recorded call of these CALLS entries also records a
+                                digest of the compared words as they are at the call (a node state between two list
+                                operations, e.g. the POISON words while a handler runs; openimp #2376)
   More than four argument words go to the stack (o32).
   GLOBAL VSYM[+OFF] OSYM[+OFF] SIZE [w:OFF:V1,V2,..] [p:OFF:N]
                                 (line) a module global of SIZE bytes: same random content before every call
@@ -108,7 +117,7 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
 Exit 0 = all cases equal, 1 = mismatch (first 5 printed), 2 = setup error.
 Nothing of the vendor module is stored here; point it at your own copy.
 """
-import argparse, os, random, re, struct, sys
+import argparse, hashlib, os, random, re, struct, sys
 from unicorn import UC_HOOK_CODE
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu  # noqa: E402
@@ -209,6 +218,7 @@ nops = set()  # NOP: module functions (spin lock wrappers) that return 0 unrecor
 caseno = [0]
 calllog = []
 allocd = []   # =alloc blocks of the current call, compared after it (#1173)
+states = []   # STATE: (vendor symbol, our symbol, size, [compared byte offsets] or None, {CALLS names}) (#2376)
 ptrsyms = []  # PTRSYM: (vendor symbol, our symbol) whose addresses the code stores (fops, callbacks)
 vptrs = []    # VPTR: (vendor table symbol, byte offset, target symbol, addend) set before every vendor call
 keepv1 = {'on': False}
@@ -256,7 +266,7 @@ def _derefrec(e, p, x):
 
 def parse(path):
     fns, gl, vec = [], [], {}
-    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]; gbvals.clear(); del vptrs[:]; del ptrsyms[:]
+    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]; gbvals.clear(); del vptrs[:]; del ptrsyms[:]; del states[:]
     for ln in open(path):
         t = ln.split('#', 1)[0].split()
         if not t:
@@ -282,6 +292,19 @@ def parse(path):
             for x in t[1:]:     # VSYM[|OSYM][:SIZE]: SIZE > 1: every address inside the object becomes token + offset
                 x, _, sz = x.partition(':'); v, _, o = x.partition('|')
                 ptrsyms.append((v, o or v, int(sz, 0) if sz else 1))
+        elif t[0] == 'STATE':       # STATE VSYM OSYM SIZE [w:BASE:STRIDE:N:O1,..].. [at:NAME,..] (openimp #2376)
+            offs, at = set(), set()
+            for x in t[4:]:
+                if x.startswith('at:'):
+                    at.update(x[3:].split(','))
+                elif x.startswith('w:'):
+                    _, b0, sd, nn, oo = x.split(':')
+                    offs.update(int(b0, 0) + i * int(sd, 0) + int(o, 0) for i in range(int(nn, 0)) for o in oo.split(','))
+                else:
+                    raise SystemExit('t33_binoracle: STATE item %s' % x)
+            if any(o & 3 or o + 4 > int(t[3], 0) for o in offs):
+                raise SystemExit('t33_binoracle: STATE %s word offset outside %s bytes' % (t[1], t[3]))
+            states.append((t[1], t[2], int(t[3], 0), sorted(offs) if offs else None, at))
         elif t[0] == 'VPTR':
             vptrs.extend(parse_vptr(t[1:]))
         elif t[0] == 'KEEPV1':
@@ -361,6 +384,18 @@ def tok_of(rng, w):
     for lo, n, tk in rng:
         if lo <= w < lo + n: return tk + (w - lo)
     return w
+
+
+def state_view(e, vendor, s):
+    """STATE: the compared words of one side's object (PTRSYM tokens on every word), as bytes"""
+    b = e.read(e.addr(s[0] if vendor else s[1]), s[2])
+    ws = struct.unpack('<%dI' % (s[2] // 4), bytes(b[:s[2] & ~3]))
+    if s[3] is not None:
+        ws = [ws[o >> 2] for o in s[3]]
+    if ptrsyms:
+        rng = ptr_tokens(e, vendor)
+        ws = [tok_of(rng, w) for w in ws]
+    return struct.pack('<%dI' % len(ws), *ws)
 
 
 def mapped_ranges(emu):
@@ -660,6 +695,7 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
             return bytes(b)
         bufs = [canon(x, pre[k] if k < len(pre) else None) for k, x in enumerate(bufs)]; gls = [canon(x, gl_init[k] if k < len(gl_init) else None) for k, x in enumerate(gls)]
         calllog[:] = [tuple(tokof(v) if isinstance(v, int) else v for v in c) for c in calllog]
+    gls = list(gls) + [state_view(e, vendor, s) for s in states]     # STATE: persistent objects, compared (#2376)
     stop = r.stop or ('max_insns' if r.insns >= e.max_insns else None)     # emu_start(count=) ends silently: a truncated run is a stop, not a result
     return v0, v1, bufs, gls, stop, list(calllog)
 
@@ -863,6 +899,7 @@ def main():
         for i, n in enumerate(fnames):          # fn: callbacks at one fixed address in the stub page on both sides
             emu.fnaddr = getattr(emu, 'fnaddr', {}); emu.fnaddr[n] = 0x70000f00 + 0x10 * i; emu.stubname[emu.fnaddr[n]] = n
     for emu, side in ((oem, 'vendor'), (our, 'ours')):
+        emu.is_vendor = side == 'vendor'
         for n, (rv, na, dr, fl, hold) in calls.items():
             rec = n
             if '|' in n:            # V|O: the vendor side traps V, ours O (a wrapper our unit inlines, e.g.
@@ -879,6 +916,9 @@ def main():
             def mk(nm, r, k, d, fl, hd):
                 def h(e):
                     calllog.append((nm,) + tuple('*' if i in [x[0] for x in d] else _r(e, i) for i in range(k)) + tuple(_derefrec(e, _r(e, x[0]), x) for x in d))
+                    for s in states:            # STATE at:NAME: the object as it is at this call (#2376)
+                        if nm in s[4]:
+                            calllog[-1] += ('state:%s:%s' % (s[0], hashlib.sha1(state_view(e, e.is_vendor, s)).hexdigest()[:16]),)
                     for fa, fln, fo in fl:
                         e.write(_r(e, fa), fill_bytes(caseno[0], len(calllog), _lenof(e, fln), fo))
                     if r == ['alloc']:          # =alloc: a fresh heap block of $a0 bytes (kmalloc wrappers), same address both sides
@@ -1069,7 +1109,8 @@ def main():
             elif len(ro[3]) != len(ru[3]) or not all(same_bytes(rng_v, rng_u, x, y) for x, y in zip(ro[3], ru[3])):
                 kind = 'global'; i = next(k for k in range(len(ro[3])) if not same_bytes(rng_v, rng_u, ro[3][k], ru[3][k]))
                 j = next((k for k in range(min(len(ro[3][i]), len(ru[3][i]))) if ro[3][i][k] != ru[3][i][k]), 0)
-                diff = 'global %s differs at +%#x vendor %s ours %s' % (gl[i][0] if i < len(gl) else gbank[i - len(gl)][0], j, ro[3][i][j & ~3:(j & ~3) + 4].hex(), ru[3][i][j & ~3:(j & ~3) + 4].hex())
+                gnames = [g[0] for g in gl] + ['STATE ' + s[0] for s in states] + [b[0] for b in gbank]
+                diff = 'global %s differs at +%#x vendor %s ours %s' % (gnames[i] if i < len(gnames) else '?', j, ro[3][i][j & ~3:(j & ~3) + 4].hex(), ru[3][i][j & ~3:(j & ~3) + 4].hex())
             else:
                 continue
             nf += 1; bad += 1; st['kinds'][kind] = st['kinds'].get(kind, 0) + 1
