@@ -157,7 +157,6 @@ def run_case(S, c, cmd, sc, ours):
              'tx_isp_video_link_destroy.isra.1': 0, 'tx_isp_video_link_destroy_isra_1': 0,   # the stock helper returns 0 on every path (0x9c50 / 0x9c58)
              }
     if ours:
-        S.w32(e.symaddr['configs'], e.symaddr['link1'])         # our module init stores the link table address
         e.write(e.symaddr['t21_qbuf_guard'], bytes([sc['guard']]))
         e.write(e.symaddr['tx_isp_rmem_window'], struct.pack('<iII', 1 if sc['qbuf'] else -1, RMEM[0], RMEM[1]))
     r = S.call(FN, pfile, cmd, user)
@@ -238,8 +237,13 @@ def main():
     if not V.trap('tx_isp_video_link_destroy.isra.1'): die('tx_isp_video_link_destroy.isra.1 missing in the vendor module')
     if not (O.trap('tx_isp_video_link_destroy.isra.1') or O.trap('tx_isp_video_link_destroy_isra_1')):
         die('link destroy helper missing in our object: %s' % sorted(n for n in O.e.symaddr if 'link_destroy' in n)[:6])
-    for n in ('t21_setbuf_core', 'configs', 'link1', 'tx_isp_rmem_window', 't21_qbuf_guard', 't21_tx_isp_video_link_setup', 'tx_isp_dispatch_sensor_ioctl'):
+    for n in ('t21_setbuf_core', 'link1', 'tx_isp_rmem_window', 't21_qbuf_guard', 't21_tx_isp_video_link_setup', 'tx_isp_dispatch_sensor_ioctl'):
         if n not in O.e.symaddr: die('%s missing in our object (build without inlining)' % n)
+    # configs is a const one-entry link set table { link1, 3 } (no longer filled by module init): the compiler may fold
+    # it into t21_tx_isp_video_link_setup; when it is kept it must point at link1 with 3 links (read back, not written)
+    if 'configs' in O.e.symaddr:
+        lp, ln = struct.unpack('<II', O.e.read(O.e.symaddr['configs'], 8))
+        if (lp, ln) != (O.e.symaddr['link1'], 3): die('configs is not { link1, 3 }: %#x %d' % (lp, ln))
     rnd = random.Random(a.seed); bad = 0; per = {}; own = 0; rej = {True: 0, False: 0}; short = 0; linked = 0
     cmds = [int(a.cmd, 16)] if a.cmd else CMDS
     for c in range(a.n):
