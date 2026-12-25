@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T21 hand oracle on the const link set table (openimp #2204)
+
+Host proof only (no camera).
+
+- **#2204 ho1224_t21_check on the T21 review chain:** the review commits made `configs` a `static const`
+  one-entry link set table `{ link1, 3 }`; the -fno-inline object no longer carries the symbol (folded into
+  `t21_tx_isp_video_link_setup`), so the oracle stopped with "configs missing". The oracle no longer writes
+  `configs` (the old module init store is gone); when the symbol is kept it reads it back and requires
+  `{ link1, 3 }`. Same 6000-case comparison of `tx_isp_unlocked_ioctl` / `t21_setbuf_core` and the same 23
+  source mutants.
+
 ## 2026-12-24: T21 review fixes 4: core path lows (openimp #1984, #1990, #1991)
 
 Host proofs only (no camera); device / QEMU proofs owed where named.
