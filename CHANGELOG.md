@@ -65,6 +65,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   array NULL / ERR_PTR / real with clk_num 0..4, sd / dev_priv NULL / ERR_PTR): strict oracle_auto WEAK -> PROVEN
   300 states, 4/4 mutants killed (base tree: 144/300 mismatches, ours faulted on the ERR_PTR array).
 
+## 2026-12-25: T30 ncu / ldc / mscaler slake and activate hooks like stock (openimp #2352)
+- `driver/t30/tx_isp_t30_recovered.c`: the slake hooks now switch the module clocks off in reverse order like stock
+  (`ncu_slake_module` 0x12dc8 / `ldc_slake_module` 0x14648 / `mscaler_slake_module` 0x174c8 `addiu sN,sN,-1` +
+  `bgez` loop); the enable order stays forward. All six hooks use the stock lock pairing
+  `spin_lock_irqsave(&dev->slock)` + `private_spin_unlock_irqrestore(&dev->slock)` (ncu +0x1a8 0x12dec / 0x12eec,
+  ldc +0x1dc 0x1466c / 0x147ac, mscaler +0xdc 0x174e0 / 0x17644) instead of `arch_local_irq_save/restore`, and the
+  mscaler hooks write the control word through `mscaler->sd.base` (stock `lw v0,184(s0)` on dev_priv, 0x1745c /
+  0x175d8). The `!sd->clks` guard is kept (safe side). Misleading lifter-label comments of the activate hooks fixed.
+- New hand specs `tools/ko_emu/hand_t30/{ncu,ldc,mscaler}_{slake,activate}_module.spec`: strict oracle_auto 6/6 PROVEN
+  (300 cases, 4/4 mutants each); the same specs fail on the old code. No device test (low severity, no known device
+  effect).
+- Cross-SoC check: T21/T31/T40/T41 slake hooks already disable in reverse; T23 `ivdc_slake_module` is a stub that
+  skips the stock state/clock tail (openimp #2386).
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
