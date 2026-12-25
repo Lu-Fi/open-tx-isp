@@ -266,6 +266,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   4), so open + close without a stream does not leave the channel busy. Host model `tests/t30_fcopen_1927_host.sh
   --mutate` (15 mutants, the vendor forms fail); not device-tested yet (proof plan in the issue).
 
+## 2026-12-25: T21: keep subdev_sensor_ops_set_input_collapsed in the de-lift step (openimp #539, #2250)
+- The T21 de-lift step 1 (`b7e09e98c`) also dropped the uncompiled static `subdev_sensor_ops_set_input_collapsed`.
+  The layout-pinned de-lift compare of mergeq (`-fno-toplevel-reorder` keeps the unused static) reports it as
+  ONLYOLD, which a de-lift range may not have (only compiler clones); dead code goes through a `T21 dead-code`
+  range with the pinned dead-code proof. The function and its `check_t21_t23_jalr` UNCOMPILED entry are back
+  here; the removal follows as its own dead-code commit.
+
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
   `tools/check_changed.sh` / `tools/premerge.sh` (`SKIP (` / `SKIP:`) did not match, so a run without the oracle env
