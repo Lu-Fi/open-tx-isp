@@ -10,15 +10,19 @@ mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 R=${1:-$(dirname "$0")/..}
 L=$R/tests/t41_ae_base.txt
 [ -f "$L" ] || { echo "check_t41_ae_base_1548: missing $L" >&2; exit 2; }
-# a commit landed by cherry-pick -x (mergeq) counts as accounted when the source sha of its "(cherry picked from commit
-# <sha>)" line starts with an accounted sha of at least 9 hex digits (openimp #2418: in-chain bookings change hash on landing)
-src_ok() {	# $1 list file, $2 commit
-	for s in $(git -C "$R" log -1 --format=%B "$2" | sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))$/\1/p'); do
-		for a in $(sed -n 's/^accounted \([0-9a-f]\{9,40\}\) .*/\1/p' "$1"); do
-			case $s in "$a"*) return 0 ;; esac
-		done
+# a commit landed by cherry-pick -x (mergeq) counts as accounted when the source sha of its LAST "(cherry picked from
+# commit <sha>)" line (the direct -x source) starts with an accounted sha of at least 9 hex digits (openimp #2418:
+# in-chain bookings change hash on landing; earlier lines of a pick-of-pick do not count)
+src_match() {	# $1 list file, $2 commit message
+	s=$(printf '%s\n' "$2" | sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))$/\1/p' | tail -n 1)
+	[ -n "$s" ] || return 1
+	for a in $(sed -n 's/^accounted \([0-9a-f]\{9,40\}\) .*/\1/p' "$1"); do
+		case $s in "$a"*) return 0 ;; esac
 	done
 	return 1
+}
+src_ok() {	# $1 list file, $2 commit
+	src_match "$1" "$(git -C "$R" log -1 --format=%B "$2")"
 }
 check() {	# $1 list file, $2 object or empty
 	if git -C "$R" rev-parse -q --verify c3c84b766 >/dev/null 2>&1; then
@@ -52,4 +56,8 @@ if [ -n "$src" ]; then
 	{ grep -v '^accounted 08e381b45' "$L"; echo "accounted $(echo "$src" | cut -c1-8) #2418 short prefix"; } > "$W/e.txt"
 	check "$W/e.txt" "" >/dev/null && { echo "check_t41_ae_base_1548: mutant 'source prefix shorter than 9' survived"; exit 1; }; n=$((n+1))
 fi
+# #2418 D7 nit 1: only the last cherry-pick line counts (an earlier line to an accounted sha must not pass)
+printf 'accounted 111111111 #2418 earlier source\n' > "$W/f.txt"
+src_match "$W/f.txt" "$(printf 'x\n\n(cherry picked from commit %s)\n(cherry picked from commit %s)' 1111111111111111111111111111111111111111 2222222222222222222222222222222222222222)" && { echo "check_t41_ae_base_1548: mutant 'earlier cherry-pick line counts' survived"; exit 1; }; n=$((n+1))
+src_match "$W/f.txt" "$(printf 'x\n\n(cherry picked from commit %s)\n(cherry picked from commit %s)' 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111)" || { echo "check_t41_ae_base_1548: last cherry-pick line not accepted"; exit 1; }
 echo "check_t41_ae_base_1548: $n mutants died"
