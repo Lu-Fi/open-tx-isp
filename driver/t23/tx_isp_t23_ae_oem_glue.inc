@@ -791,6 +791,16 @@ static bool t23_aelift_inited;
  * tiziano_ae_init on the kept objects (no state restore); later stream
  * restarts inside the session keep the whole AE state as before.
  */
+/*
+ * openimp #1462 (beyond vendor, user OK 2026-12-14): the vendor keeps total_gain_old / again_old across streams
+ * (tx-isp-t23.ko .bss 0x1af64 / 0x1af5c, written only by tisp_ae0_process_impl; tiziano_ae_init leaves them) while
+ * tisp_init rebuilds the gain blocks at their init gain, so a new streamer session that stays on the previous
+ * session's gain never refreshes them.  A fresh start invalidates the gates (gains are << 6, ~0 never matches; a
+ * resumed stream re-applies its last gain already).  tgain_keep=1 keeps the vendor gates.
+ */
+static unsigned int t23_tgain_keep;
+module_param_named(tgain_keep, t23_tgain_keep, uint, 0644);
+MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across streamer sessions (openimp #1462; default 0)");
 static bool t23_aelift_new_session;
 
 static void t23_aelift_session_open(void)
@@ -883,6 +893,12 @@ static void t23_aelift_start(void)
 	}
 	if (!ret && resume)
 		t23_aelift_state_copy(false);
+	/* #1462: a fresh start rebuilt the gain blocks at their init gain; the first gain / EV event must reach them */
+	if (!ret && !resume && !t23_tgain_keep) {
+		memset(oem_total_gain_old, 0xff, sizeof(oem_total_gain_old));
+		memset(oem_again_old, 0xff, sizeof(oem_again_old));
+		t23_aelift_ev_seen = false;
+	}
 	/* #749 (beyond vendor, user decisions 2026-11-21 / 2026-12-12): the first stream start of a NEW tx-isp
 	 * session (first open after the last close: a new or restarted streamer process) runs the AE in auto.
 	 * The resumed state would bring back a manual AE (SetAeAttr / SetAeFreeze) of the previous, possibly

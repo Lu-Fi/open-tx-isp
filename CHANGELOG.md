@@ -17,6 +17,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   vendor-equal, the fix needs a `bigI_t30_ldc_init` oracle exemption (owner decision) (7.x TIMESTAMP_MONOTONIC flag with RAW stamps is stock-equal; 3.10 dma-buf
   `module_put` as the last call). Not device-tested (host models + object guards).
 
+## 2026-12-25: T21 / T23 / T31 / T41: the gain blocks take the first AE gain of every stream (openimp #1462, beyond vendor)
+- `tisp_init` rebuilds the gain-dependent blocks at their init gain, but the last-gain / EV gates of the AE fan-out
+  kept the previous stream's values (vendor-equal: the vendor modules never reset them). A stream that came back on
+  the same gain / EV therefore left the blocks at the init gain. The gates are now invalidated at `tisp_init` (T21,
+  T31, T41) or at a fresh T23 streamer session, so the first gain / EV event passes once. Module parameter
+  `tgain_keep=1` keeps the vendor gates; T31 adds the read-only `blk_tgain` (last event-4 gain the blocks took).
+- Guard `make -C tests gate_1462_check` (fails on the old sources). Device restart series (bright static scene, AE
+  at its minimum gain) owed; see docs/BEYOND_VENDOR.md.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed

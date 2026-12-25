@@ -4696,3 +4696,9 @@ CHECK_TARGETS += t33_expoq_1576_check
 t33_expoq_1576_check:
 	sh ./check_t33_expoq_1576.sh ../driver
 	sh ./check_t33_expoq_1576.sh ../driver --mutate
+
+# openimp #1462: tisp_init invalidates the last-gain / EV gates so the rebuilt gain blocks take the first AE gain
+.PHONY: gate_1462_check
+CHECK_TARGETS += gate_1462_check
+gate_1462_check:
+	sh ./check_gate_1462.sh ../driver
