@@ -101,7 +101,7 @@ def b_rel(s, c):
 
 
 MUT_TIMEOUT = int(os.environ.get("MUT_TIMEOUT", "240"))
-def mutants(O, fn, k, rnd, differs, equiv):
+def mutants(O, fn, k, rnd, differs, equiv, tmo=None):
     """H.mutants with a time limit per mutant: a mutant that sends our function into an endless loop (a flipped loop
     branch) kept its child busy for hours on the test runner.  The child dies by SIGALRM after MUT_TIMEOUT s and
     counts as killed (stock returned, the mutant did not); it is named in the "hung" list."""
@@ -130,7 +130,7 @@ def mutants(O, fn, k, rnd, differs, equiv):
         elif os.WIFSIGNALED(st) and os.WTERMSIG(st) == signal.SIGALRM: killed += 1; hung.append("+%x" % (ad - a0))
         else: alive.append("+%x%s" % (ad - a0, "" if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 0 else "(emulator crash)"))
     if hung: print("oracle_t40_fix1224 %s: %d mutant(s) never returned within %d s (killed): %s" % (fn, len(hung), MUT_TIMEOUT, " ".join(hung)))
-    return killed, len(ms), alive
+    return killed, len(ms), alive, hung   # same 4-tuple as H.mutants (hung = killed by the time limit)
 H.mutants = mutants
 
 for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)
