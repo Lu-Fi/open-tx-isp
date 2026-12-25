@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T31 ADR block weights follow the stock in the overflow domain (openimp #2203)
+- `Tiziano_adr_fpga`, per-block weight with a clamped sigma of 0..3 (exponent wraps): the two `>> 16` of the
+  weight were logical (`fix_point_div_32` returns u32), the stock shifts arithmetically (0x1db9c, 0x1dc24 `sra`);
+  and when the mapped weight lies above the last threshold ours copied knee-table row 7, the stock keeps the knee
+  points of the block before (loop falls through at 0x1dfa8). Shipped bins use sigma limits in the hundreds.
+- Oracle block `adrfpgas` runs the full limit range again (0..3 included; nothing is left out) plus a third line
+  for this domain. The wrapper's `fix_point_div_32` now uses the stock instruction sequence (`divu, mflo, mul,
+  subu`): for a divisor of 0 (sigma 0; MIPS32: LO / HI UNPREDICTABLE, the stock does not test) both sides read the
+  same emulator register. 600 cases equal, 8 mutations die; block `adrfpga` still passes (2400 cases, 6 mutations).
+
 ## 2026-12-24: T31 ADR: the three mode-3 blends of Tiziano_adr_fpga are signed like the stock (openimp #2194)
 - The blends of the mean luma, the bright sigma and the light sigma (`(fix * wt + (256 - wt) * cur) / 256`) divided
   unsigned; the stock multiplies and divides signed (0x1d7b0-0x1d7cc `subu, mult, madd, div`). A blend weight above
