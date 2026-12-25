@@ -42,11 +42,11 @@ echo "$out" | grep '^oracle_t40_ho1224 '
 ok=$(echo "$out" | grep -c ' cases, 0 mismatches, 0 vendor stops; vendor insns run \([0-9]*\)/\1$')
 [ $rc = 0 ] && [ "$ok" = $want ] || { echo "$out" | grep -v '^oracle_t40_ho1224 ' | tail -8; echo "$n: oracle FAIL (rc $rc, $ok of $want functions equal with full stock coverage)"; exit 1; }
 k=0; t=0; c=0
-# H.mutants line: "mutants K of N killed (hung H[: offsets]); alive: -" (#2207); more than 25 % hung fails here too
-for l in $(echo "$out" | sed -n 's/.*: mutants \([0-9]*\) of \([0-9]*\) killed (hung \([0-9]*\)[^)]*); alive: -$/\1:\2:\3/p'); do
-	lk=${l%%:*}; lh=${l##*:}; lt=${l#*:}; lt=${lt%:*}
+# H.mutants line: "mutants K of N killed (hung H[: offsets], capped C[: offsets]); alive: -" (#2207); more than 25 % hung + capped fails here too
+for l in $(echo "$out" | sed -n 's/.*: mutants \([0-9]*\) of \([0-9]*\) killed (hung \([0-9]*\)[^,]*, capped \([0-9]*\)[^)]*); alive: -$/\1:\2:\3:\4/p'); do
+	lk=${l%%:*}; r=${l#*:}; lt=${r%%:*}; r=${r#*:}; lh=$((${r%%:*} + ${r#*:}))   # runaways = hung + capped (#2207 D7)
 	[ "$lk" -gt 0 ] || { echo "$n: a function without a killed mutant"; exit 1; }
-	[ $((lh * 4)) -le "$lt" ] || { echo "$n: more than 25 % of the mutants of a function hung ($lh of $lt)"; exit 1; }
+	[ $((lh * 4)) -le "$lt" ] || { echo "$n: more than 25 % of the mutants of a function ran away (hung + capped $lh of $lt)"; exit 1; }
 	k=$((k + lk)); t=$((t + lt)); c=$((c + 1))
 done
 [ $c = $want ] || { echo "$n: only $c of $want functions have all their mutants killed"; exit 1; }
