@@ -115,22 +115,25 @@ def mutants(O, fn, k, rnd, differs, equiv, tmo=None):
     # equivalent by construction, named per function (equiv_words): instructions whose +1 mutant cannot change anything
     words = next((f.get("equiv_words", ()) for f in H.FNS.values() if fn in f["names"]), ())
     ms = [(ad, new) for ad, new in ms if struct.unpack("<I", e.read(ad, 4))[0] not in words]
-    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []
+    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []; capped = []
     for ad, new in ms:
         pid = os.fork()
         if pid == 0:
             try:
                 signal.signal(signal.SIGALRM, signal.SIG_DFL); signal.alarm(MUT_TIMEOUT)
-                e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); r = 1 if differs() else 0
+                e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); H.RUNAWAY[0] = False
+                # 3 = killed only by a runaway (callee log cap / instruction cap): counted with the hung ones (#2207 D7)
+                r = (3 if H.RUNAWAY[0] or getattr(O, "capped", False) or e.stop == "max_insns" else 1) if differs() else 0
             except BaseException:
                 r = 2
             os._exit(r)
         st = os.waitpid(pid, 0)[1]
         if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 1: killed += 1
+        elif os.WIFEXITED(st) and os.WEXITSTATUS(st) == 3: killed += 1; capped.append("+%x" % (ad - a0))
         elif os.WIFSIGNALED(st) and os.WTERMSIG(st) == signal.SIGALRM: killed += 1; hung.append("+%x" % (ad - a0))
         else: alive.append("+%x%s" % (ad - a0, "" if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 0 else "(emulator crash)"))
     if hung: print("oracle_t40_fix1224 %s: %d mutant(s) never returned within %d s (killed): %s" % (fn, len(hung), MUT_TIMEOUT, " ".join(hung)))
-    return killed, len(ms), alive, hung   # same 4-tuple as H.mutants (hung = killed by the time limit)
+    return killed, len(ms), alive, hung, capped   # same 5-tuple as H.mutants (hung = time limit, capped = runaway cap)
 H.mutants = mutants
 
 for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)
