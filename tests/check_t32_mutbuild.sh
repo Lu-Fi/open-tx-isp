@@ -7,6 +7,9 @@
 # This check needs no reference C: it compiles the oracle source against the mutated header with
 # -fsyntax-only (declarations and types; warnings that need the optimiser are left to run.sh).
 # Without oracle names all confs are checked (about 10 000 compiles: a target of its own, not make check).
+# t32_aeb_oracle.c includes reference C (ref/fn_*.c, upstream PR #15, not in next; run.sh SKIPs without it).
+# Without t32_oracle/ref such a source is compiled without its ref/ include lines (openimp #2411): the rest of the
+# oracle, which calls the env stubs, still compiles against every mutated header; with ref/ the full source is used.
 J=4
 [ "$1" = -j ] && { J=$2; shift 2; }
 t=${1:-$(dirname "$0")}
@@ -20,8 +23,9 @@ if [ "$1" = --one ]; then	# worker: --one <oracle> <index>
 	HDR=; MUTATIONS=; . "$H/$o.conf" 2>/dev/null
 	m=$(echo "$MUTATIONS" | grep . | sed -n "${i}p")
 	w=$T32MB_TMP/$o.$i; mkdir -p "$w"
+	src=$H/$o.c; [ -f "$T32MB_TMP/src/$o.c" ] && src=$T32MB_TMP/src/$o.c
 	if sed "$m" "$d/$HDR" > "$w/$HDR" 2>/dev/null && ! cmp -s "$w/$HDR" "$d/$HDR"; then	# not applying: mutstale's finding
-		$CC -fsyntax-only -Wall -Wextra -Werror -Wno-unused-function -I"$w" -I"$d" -I"$H" "$H/$o.c" 2>/dev/null ||
+		$CC -fsyntax-only -Wall -Wextra -Werror -Wno-unused-function -iquote "$H" -I"$w" -I"$d" -I"$H" "$src" 2>/dev/null ||
 			echo "NOBUILD $o.conf #$i: $m" >> "$T32MB_TMP/bad.$o.$i"
 		echo x > "$T32MB_TMP/n.$o.$i"
 	fi
@@ -36,8 +40,14 @@ for o in $list; do
 	[ -f "$H/$o.conf" ] && [ -f "$H/$o.c" ] || { echo "MISSING $o: no conf / source in $H" >> "$T32MB_TMP/bad.0"; continue; }
 	hdr=$(HDR=; MUTATIONS=; . "$H/$o.conf" 2>/dev/null; echo "$HDR")
 	[ -n "$hdr" ] && [ -f "$d/$hdr" ] || continue
+	src=$H/$o.c
+	if [ ! -d "$H/ref" ] && grep -q '^[[:space:]]*#[[:space:]]*include[[:space:]]*"ref/' "$src"; then
+		mkdir -p "$T32MB_TMP/src"
+		sed '/^[[:space:]]*#[[:space:]]*include[[:space:]]*"ref\//d' "$src" > "$T32MB_TMP/src/$o.c"
+		src=$T32MB_TMP/src/$o.c
+	fi
 	# the unmutated oracle must compile here, else nothing is proven for this conf
-	if ! $CC -fsyntax-only -Wall -Wextra -Werror -Wno-unused-function -I"$d" -I"$H" "$H/$o.c" 2>/dev/null; then
+	if ! $CC -fsyntax-only -Wall -Wextra -Werror -Wno-unused-function -iquote "$H" -I"$d" -I"$H" "$src" 2>/dev/null; then
 		echo "BASE $o: the oracle source does not compile against driver/t32 without a mutation" >> "$T32MB_TMP/bad.0"
 		continue
 	fi

@@ -376,6 +376,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Three more guards were run by nothing and are now make targets: `t23_dqbuf_signal_1485_check`,
   `t32_dqbuf_signal_1490_check`, `t40_rmmod_slake_1128_check` (each with its mutants; all green when wired).
 
+## 2026-12-25: t32_mutbuild_check runs without the T32 reference C (openimp #2411)
+- `tests/check_t32_mutbuild.sh` (openimp #1910) was red wherever `tests/t32_oracle/ref` (upstream PR #15, not in
+  next) is absent, e.g. in the merge oracle since #2402: `t32_aeb_oracle.c` includes two `ref/fn_*.c` files, so its
+  unmutated base did not compile ("BASE t32_aeb_oracle ..."). Without `ref/` such a source is now compiled without
+  its `ref/` include lines (the remaining oracle calls only the env stubs), so all 23 aeb mutations are still
+  compiled against the mutated header; with `ref/` the full source is used as before. Test-only, no driver change.
+  Proof: old script FAIL / new PASS on the t32t33 chain tip; an added aeb mutation naming an undeclared variable
+  still gives NOBUILD + FAIL.
+
 ## 2026-12-24: T32 CCM no longer refuses sections with exposure dependence off (openimp #1874 B9-01)
 - t32_ccm_start refused a CCM section 12 whose +0x35f byte is 0, so a stream on such a bin programmed no CCM and
   ccm_on stayed false (no CT / EV updates, and t32_ctup_dn_refresh kept CCM off after the switch to the day bin
