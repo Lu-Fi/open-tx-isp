@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: tests: vendor proof for the T21 helpers split out of the de-lift rewrites (openimp #539, #2250)
+- `check_t21_split_helpers_539` names the ten helpers of the readable `L_Tiziano_adr_fpga`, `L_Tiziano_Awb_Ct_Detect`
+  and `L_Tiziano_defog_fpga` (the vendor inlines the same code) and proves them through their parents: the frozen
+  vendor host guards `t21_adr_fpga_check` / `t21_awb_ctdet_check` (new helper-body mutants: 32/32 and 35/35 killed) and
+  the defog deep oracle (0 mismatches, `t21_defog_rise` must run). Wired into `make check` with `--mutate`.
+
 ## 2026-12-25: T21: keep subdev_sensor_ops_set_input_collapsed in the de-lift step (openimp #539, #2250)
 - The T21 de-lift step 1 (`b7e09e98c`) also dropped the uncompiled static `subdev_sensor_ops_set_input_collapsed`.
   The layout-pinned de-lift compare of mergeq (`-fno-toplevel-reorder` keeps the unused static) reports it as
