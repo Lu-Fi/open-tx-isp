@@ -4722,3 +4722,9 @@ t31_mdns_intp_null_1911_check:
 CHECK_TARGETS += gate_1462_check
 gate_1462_check:
 	sh ./check_gate_1462.sh ../driver
+
+# t33_binoracle.py uninit frame pin table (openimp #2249): unpinned differs, pinned equal, other words untouched
+.PHONY: check_binoracle_uninit_pin_2249
+CHECK_TARGETS += check_binoracle_uninit_pin_2249
+check_binoracle_uninit_pin_2249:
+	sh ./check_binoracle_uninit_pin_2249.sh

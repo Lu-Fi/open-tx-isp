@@ -1,0 +1,7 @@
+# t33_binoracle.py uninit frame pins (openimp #2249, user decision 2026-12-25 option 3). One row per KNOWN stock read of an
+# uninitialised word of the vendor function's own stack frame; the harness zeroes exactly that word at the entry of the
+# vendor function (like oracle_t21_adr_deep.py, which zeroes the whole frame), so the vendor result no longer depends on
+# what an earlier call left on the emulator stack. Not an allow rule: nothing else is pinned, every other word and every
+# other function is compared as before. A row needs the issue that proves the read (address of the read before write).
+# soc	function	frame_offset	issue	note
+t21	Tiziano_defog_fpga	188	1440	read before write at 0x162f4 / 0x160cc (t21_defog_fall, empty knot segment); ours: fall_val = 0

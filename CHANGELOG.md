@@ -79,6 +79,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Cross-SoC check: T21/T31/T40/T41 slake hooks already disable in reverse; T23 `ivdc_slake_module` is a stub that
   skips the stock state/clock tail (openimp #2386).
 
+## 2026-12-25: tests: binary oracle pins the one known stock uninit frame word of T21 Tiziano_defog_fpga (openimp #2249)
+- The stock `Tiziano_defog_fpga` (tx-isp-t21.ko 0x15bb0) reads frame word 188 before writing it (0x162f4 / 0x160cc,
+  `t21_defog_fall` on an empty knot segment, openimp #1440); in `tools/ko_emu/t33_binoracle.py` the vendor result then
+  depended on what the previous call left on the emulator stack (51/300 auto-spec mismatches for `tisp_defog_process`
+  against our defined `fall_val = 0`). The harness now zeroes exactly that word at the entry of the vendor function, as
+  `tools/ko_emu/oracle_t21_adr_deep.py` already zeroes the whole frame. The pins are a table
+  (`tools/ko_emu/binoracle_uninit_pins.tsv`: soc, function, frame offset, issue) with one row; a row without an
+  `addiu sp,sp,-N` prologue or outside the frame is a setup error. Not an allow rule: every other word and function is
+  compared as before (user decision 2026-12-25, option 3).
+- `tests/check_binoracle_uninit_pin_2249.sh` (make check): with a stand-in vendor module the unpinned run still differs,
+  the pinned run is equal, and the same read at another frame word still differs. On the step-1 tree f859bf9d2 the
+  auto spec `tisp_defog_process` gives WEAK 0/300 pinned and DEVIATION 51/300 with `BINORACLE_UNINIT_PIN=off`.
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed
