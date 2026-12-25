@@ -28,7 +28,7 @@ struct vb { int magic; };
 struct queue { int type; unsigned int num_buffers; int streaming; struct vb *bufs[4]; };
 struct tx_isp_t30_frame_channel {
 	struct queue queue; unsigned char fmt[0x4c]; int index; struct mutex mlock; int state;
-	struct completion comp; int out_frames; int lost_frames;
+	struct completion comp; int out_frames; int lost_frames; int owned;
 };
 struct file { void *private_data; };
 static int locks, unlocks, frees, offs, unlocked_state_write;
@@ -97,6 +97,26 @@ int main(void)
 	ch.state = 1; frame_channel_release(0, &fl, 0); CK(ch.state == 1, "close of a slake channel changes the state");
 	/* state 4 with a failing stream-off still ends free (vendor order) */
 	ch.state = 4; ch.queue.streaming = 0; frame_channel_release(0, &fl, 0); CK(ch.state == 2, "close with a failed stream-off leaves the channel busy");
+	/* defensive: state 3 / 4 without the owner word is still busy */
+	for (r = 3; r <= 4; r++) { int st = r; ch.state = st; ch.owned = 0; frees = 0;
+		CK(frame_channel_open(0, &fl) == -EBUSY && ch.state == st && !frees && !ch.owned, "unowned open / streaming channel is not busy"); }
+	ch.state = 2;
+	/* openimp #2227: fs_slake_module (state -> 1) + fs_activate_module (-> 2) while an fd holds the channel */
+	r = frame_channel_open(0, &fl); CK(r == 0 && ch.owned == 1, "open does not take ownership");
+	reqbufs(&ch); streamon(&ch); frees = 0;
+	ch.state = 1; ch.queue.streaming = 0; /* slake: stream off, state 1 (its queue free is modelled by the owner close below) */
+	ch.state = 2; /* activate */
+	r = frame_channel_open(0, &fl);
+	CK(r == -EBUSY, "second open after slake + activate is not -EBUSY (the old fd still owns the channel)");
+	CK(pool[0].magic == 0x600d && pool[1].magic == 0x600d && !frees && ch.queue.num_buffers == 2, "second open after slake frees the owner's queue");
+	r = frame_channel_release(0, &fl, 0);
+	CK(r == 0 && frees == 2 && ch.state == 2 && !ch.owned && last_state == 2, "owner close after slake does not free / give the channel back");
+	r = frame_channel_open(0, &fl); CK(r == 0 && ch.state == 3 && ch.owned, "open after the owner's close fails");
+	/* owner close while slaked: queue freed, state stays 1, ownership dropped under mlock */
+	reqbufs(&ch); frees = 0; ch.state = 1; locks = unlocks = 0;
+	r = frame_channel_release(0, &fl, 0);
+	CK(r == 0 && frees == 2 && ch.state == 1 && !ch.owned, "owner close of a slaked channel keeps the queue / state / owner");
+	CK(locks == 2, "release does not read the state under mlock");
 	CK(locks == unlocks && !ch.mlock.held, "mlock not balanced");
 	return bad;
 }
@@ -113,7 +133,9 @@ if [ $mut = 1 ]; then
 		's/return -EBUSY;/return 0;/' 's/ch->state = TX_ISP_T30_MODULE_INIT;//' \
 		's/ch->state = TX_ISP_T30_MODULE_INIT;/ch->state = TX_ISP_T30_MODULE_RUNNING;/' \
 		's/ch->state < 2/ch->state < 1/' 's/return -1;/return -EBUSY;/' \
-		's/^	    chan->state == TX_ISP_T30_MODULE_INIT) {/	    0) {/' \
+		's/^	if (owner || state == TX_ISP_T30_MODULE_RUNNING) {/	if (owner) {/' \
+		's/ch->owned || //' 's/ch->owned = 1;//' 's/chan->owned = 0;//' 's/^	if (owner || /	if (/' \
+		's/^	state = chan->state;/	state = chan->state; private_mutex_unlock(\&chan->mlock); private_mutex_lock(\&chan->mlock);/' \
 		's/chan->state = TX_ISP_T30_MODULE_ACTIVATE;/chan->state = TX_ISP_T30_MODULE_INIT;/' \
 		's/^		__frame_channel_vb2_streamoff(chan, chan->queue.type, log_arg);/		;/' \
 		's/^		__vb2_queue_free(&chan->queue, chan->queue.num_buffers);//' \

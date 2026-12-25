@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-25: T30 DIS buffer bound, frame channel owner word, T10/T20 stream-on under stop_lock (openimp #2226-#2231, review 2026-12-25)
+- #2226 (beyond vendor): T30 `validate_motion_vectors` walked `cols * rows` 24-byte records (grid from reg 0x908,
+  up to 31 x 31) into the 256-record DIS motion buffer like the vendor (0x375ac, no bound); it now returns -1 for
+  more than 256 records or a negative dimension. Guard `tests/t30_dis_mv_bound_2226_host.sh` (canary, 6 mutants).
+- #2227 (beyond vendor, #1927 follow-up): T30 frame channels carry an owner word (struct 0x2c4, OEM 0x2c0): an
+  fd keeps the channel across `fs_slake_module` + activate, a second open stays -EBUSY instead of freeing the
+  owner's queue; release reads the state under `mlock`. `tests/t30_fcopen_1927_host.sh` slake case, 20 mutants.
+- #2230 (beyond vendor): T10/T20 `isp_core_frame_channel_streamon` runs under `core->stop_lock` like the
+  stream-off (#1949). Guard `tests/check_t20_streamon_lock_2230.sh` (both race orders, 2 mutants).
+- #2229 / #2231: comments only; #2228 (LDC bin not closed on the alloc-failure exit) stays open:
+  vendor-equal, the fix needs a `bigI_t30_ldc_init` oracle exemption (owner decision) (7.x TIMESTAMP_MONOTONIC flag with RAW stamps is stock-equal; 3.10 dma-buf
+  `module_put` as the last call). Not device-tested (host models + object guards).
+
 ## 2026-12-25: tests: T31 sdnspa oracle mutants hit the SDNS code again, runner refuses off-target mutants (openimp #1864)
 - Since 25381c852 (#1789) `driver/t31/tx_isp_tuning.c` has MDNS twins of `memcpy(out_buf, e->p, e->len)` and
   `*size_buf = e->len` in front of the SDNS ones, so `tests/t31_binoracle/sdnspa.conf` mutations 9 and 10 changed

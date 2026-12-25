@@ -4465,6 +4465,12 @@ CHECK_TARGETS += t30_fcopen_1927_check
 t30_fcopen_1927_check:
 	sh ./t30_fcopen_1927_host.sh --mutate
 
+# openimp #2226: T30 validate_motion_vectors refuses grids past the 256-record DIS buffer (beyond vendor)
+.PHONY: t30_dis_mv_bound_2226_check
+CHECK_TARGETS += t30_dis_mv_bound_2226_check
+t30_dis_mv_bound_2226_check:
+	sh ./t30_dis_mv_bound_2226_host.sh --mutate
+
 # T31 AWB cluster attribute store order like the stock (openimp #1791)
 t31_awb_cluster_1791_check:
 	sh ./check_t31_awb_cluster_1791.sh
@@ -4608,6 +4614,12 @@ t20_roi_srl_1948_check:
 	sh ./check_t20_roi_srl_1948.sh --mutate
 t20_streamoff_once_1949_check:
 	sh ./check_t20_streamoff_once_1949.sh --mutate
+
+# openimp #2230: T10/T20 channel stream-on under core->stop_lock (beyond vendor)
+.PHONY: t20_streamon_lock_2230_check
+CHECK_TARGETS += t20_streamon_lock_2230_check
+t20_streamon_lock_2230_check:
+	sh ./check_t20_streamon_lock_2230.sh --mutate
 t20_video_in_input_1950_check:
 	sh ./check_t20_video_in_input_1950.sh --mutate
 t20_release_thread_1951_check:

@@ -1280,6 +1280,10 @@ int tx_isp_frame_channel_device_register(frame_chan_vdev_t *vdev)
 	q->ops = &frame_channel_vb2_qops;
 	q->mem_ops = &frame_channel_vb2_memops;
 #ifdef TX_ISP_T20_K7
+	/*
+	 * #2229: the stamps are CLOCK_MONOTONIC_RAW (#1857, like stock); V4L2 has no RAW
+	 * flag, MONOTONIC is the closest one and what stock 3.10 sets.
+	 */
 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
 	/* QBUF/DQBUF under vdev->mlock (#1091); vb2 drops it while it waits */
 	q->lock = &vdev->mlock;
