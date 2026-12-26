@@ -453,6 +453,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: `t41_ae_getters_2152_check` (6 source mutants), `oracle_t41_ae_scene_luma_2152.py` 1500 states vs stock, 0
   mismatches, 105/105 instructions.
 
+## 2026-12-26: T30 LDC bin file is closed when its buffer cannot be allocated; docs for the direct writer and V4L2 (openimp #2228, #2060, #2076)
+- `ldc_core_ops_init` left `/etc/sensor/ldc_<sensor>.bin` open when the allocation failed (stock tx-isp-t30.ko 0x13f0c too).
+- `t30_ldc_setfs_2053_check` / `check_bigI_t30_1213` accept only this one extra `filp_close` as a difference from the vendor
+  oracle (every mismatch is read); the binary guard follows the register that holds the `filp_close` address.
+- Docs: BEYOND_VENDOR row for the direct (non-LFB) writer (#2060), README section: the V4L2 adapter is experimental and in no
+  shipped image (#2076). No code change for these two.
+
 ## 2026-12-26: T30 stream-on no longer rewrites the ISP top registers with constants (openimp #2055)
 - `tx_isp_t30_restore_linear_irq_pipeline` is gone. It wrote 0x40 / 0x44 (module bypass bits), 0x80..0x9c (interrupt
   routing), 0x10 / 0x14 / 0x18 / 0x100 / 0x110 / 0x118 / 0x124 as whole words twice per stream-on. Module switches set
