@@ -24,3 +24,5 @@ t32	t32_flk_frame	t32_glue_ho1224_check
 t33	awbc_mx_set	t32_glue_ho1224_check
 t33	t33_msca_scaler_level_set_nl	t32_glue_ho1224_check
 t33	t33_osd_r11e_printf	t32_glue_ho1224_check
+t40	regtrace_core_irq_oem_enable	t40_ho1224_check
+t40	t40_af_hw_wr	t40_ho1224_check
