@@ -1388,6 +1388,9 @@ static void t23_aelift_work_fn(struct work_struct *work)
 	memcpy(ev, t23_aelift_ev, n * sizeof(ev[0]));
 	t23_aelift_ev_count = 0;
 	spin_unlock_irqrestore(&t23_aelift_ev_lock, flags);
+	if (!n)
+		return;
+	t23_iq_lock();	/* #2100 */
 	for (i = 0; i < n; i++) {
 		/* stock tisp_long_ev_update (t23_aelift_ev_event) */
 		if (ev[i].id == 6U)
@@ -1403,6 +1406,7 @@ static void t23_aelift_work_fn(struct work_struct *work)
 				t23_aelift_tgain, 0, false, false);
 		}
 	}
+	t23_iq_unlock();
 }
 
 /*

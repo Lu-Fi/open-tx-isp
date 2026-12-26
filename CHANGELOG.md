@@ -8,6 +8,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-26: T23 one lock for the EV / gain / CT block updates (openimp #2100, beyond vendor)
+- New `driver/t23/tx_isp_t23_iq_lock.h`: the AE work, the AWB work, the custom AE ioctl and the tuning controls rewrote
+  CCM, BCSH, CLM, LSC and the gain curves under three different locks or none, on a preemptible kernel. All take
+  `t23_iq_mutex` now. Stock serialises EV and CT in one event thread (`tisp_fw_process` 0x1677c), its ioctls are open.
+- A control that waits for the AE or AWB work (bank switch, day/night refresh) gives the lock up around the wait.
+- The custom AE writes the AE control words under `t23_aelift_mutex`.
+- Guard `t23_iq_lock_2100_check` (host model of the real callers, 10 mutants). Device T23 .30: 200 day/night switches
+  with 12856 rounds of brightness / saturation / contrast from a second thread, no hang, no oops, longest switch 10.6 ms.
+
 ## 2026-12-26: T23 exposure time above 4294 lines (openimp #2521, beyond vendor)
 - `driver/t23/tx_isp_t23_ae_oem_glue.inc` `t23_aelift_g_ev_attr`: lines * 1000000 was a 32-bit product, as in stock
   `tisp_g_ev_attr` (tx-isp-t23.ko 8237acb1 0x66288). GetExpr / GetEVAttr said 4422 us instead of 99866 us at 10 fps in
