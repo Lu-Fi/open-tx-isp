@@ -34786,7 +34786,9 @@ static __always_inline long t23_vfc_dqbuf(uintptr_t chan, unsigned long arg)
 	streaming = FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, streaming));
 	for (;;) {
 		if (!(streaming & 1)) {
-			isp_printf(2, "Streaming off, will not wait for buffers,chan index %d\n",
+			/* Normal end of a dequeue on STREAMOFF: level 1 = the line only.
+			 * Vendor (0xf778) uses level 2, which adds a dump_stack() (#2518). */
+			isp_printf(1, "Streaming off, will not wait for buffers,chan index %d\n",
 				   FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, index)));
 			return -EINVAL;
 		}

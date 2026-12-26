@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T23 no stack dump in the kernel log on a normal channel stop / restart (openimp #2518)
+- Every frame channel stop with a dequeue waiting printed `Streaming off, will not wait for buffers` plus a stack dump
+  (`Call Trace`), 19 in 50 restarts on T23 .30. Nothing was wrong: STREAMOFF ends the wait of the frame thread, the
+  dequeue returns `-EINVAL`. The dump came from `isp_printf`, which calls `dump_stack()` for level 2 and up like the
+  vendor. The message is now level 1: the line stays, the dump is gone (docs/BEYOND_VENDOR.md). Real errors still dump.
+- Device proof T23 .30, 50 restarts with unread pictures: 19 dumps before, 0 after, 0 oops.
+- Guard `t23_dqbuf_no_dump_2518_check`: the real `t23_vfc_dqbuf` and `isp_printf` bodies on the host, red on the old code,
+  4 mutants die.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
