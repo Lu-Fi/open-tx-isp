@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
- * T40 AWB colour-temperature detector.  Hand translation of the Eufy OEM module (tx-isp-t40.ko):
+ * T40 AWB colour-temperature detector.  Hand translation of the factory Eufy module (tx-isp-t40.ko md5 5cc09743; the
+ * SDK builds b311092b / e48557c2 are older: no count blend 0x19eb4, no gray-world preset 0x189a4, one zero test, openimp #2128):
  *   tisp_awb_ct_detect                   0x1893c (8260 B)
  *   ISPAWBInterpolation1 / 2             0x17c00 / 0x17cb4
  *   func_zone_ct_weight                  0x17d5c

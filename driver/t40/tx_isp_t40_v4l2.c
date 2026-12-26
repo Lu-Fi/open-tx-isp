@@ -152,10 +152,10 @@ static int tx_isp_t40_v4l2_acquire_private(
 	format.pix.height = video->format.height;
 	/* The T40 private path normalizes both FOURCC NV12 and vendor code 0. */
 	format.pix.pixelformat = V4L2_PIX_FMT_NV12;
-	format.pix.field = V4L2_FIELD_NONE;
+	format.pix.field = 4;		/* the private SET_FMT takes the stock values only (openimp #2125) */
 	format.pix.bytesperline = video->format.bytesperline;
 	format.pix.sizeimage = video->format.sizeimage;
-	format.pix.colorspace = V4L2_COLORSPACE_REC709;
+	format.pix.colorspace = 8;
 	ret = tx_isp_t40_v4l2_private_call(video,
 		TX_ISP_T40_IOCTL_SET_FORMAT, &format);
 	if (ret)
