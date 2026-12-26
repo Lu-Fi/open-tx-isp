@@ -446,6 +446,8 @@ int32_t t41_vae_calc_process(uint32_t channel)
 		 * realized vendor exposure there */
 		t41_safe_ae[channel].integration = it;
 		t41_safe_ae[channel].again = ag;
+		WRITE_ONCE(t41_safe_ae[channel].sensor_dgain, *(u32 *)(rz + 8));	/* openimp #2152 */
+		WRITE_ONCE(t41_safe_ae[channel].isp_dgain, dg);
 		t41_safe_ae[channel].frames++;
 		t41_safe_ae[channel].last_mean_q8 = *(u32 *)(cache + 1520) << 8;
 		t41_safe_ae_sensor[channel].log2_q16 = gain_q16;
