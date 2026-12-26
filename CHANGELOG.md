@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: tests: T40 ho1224 oracle judges the tx_vic_enable_irq mutants over both modes (openimp #1820)
+- `tools/ko_emu/oracle_t40_ho1224.py` ran the same 12 mutants once per acknowledge-filter setting; code of the other
+  setting never ran, so `+d8 +f8` / `+184 +188` survived. Each mutant now runs the cases of both settings. No mutant
+  removed, no driver change.
+
 ## 2026-12-25: tests: binary oracle PTRSYM tokens skip untouched GLOBAL / pointer-argument words (openimp #2269)
 - `tools/ko_emu/t33_binoracle.py` turned every compared word inside a PTRSYM object into a token. A GLOBAL gets the
   same random start value on both sides, so a value that falls into one side's object only (the two modules place

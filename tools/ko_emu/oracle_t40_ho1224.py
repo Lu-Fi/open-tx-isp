@@ -7,7 +7,9 @@ tx-isp-t40.ko against ours (tests/t40_recovered_o.sh --noinline) in Unicorn.  Ea
 logged with its arguments, printed lines are logged as rendered text.  Compared per case: stop reason, return value,
 ordered callee log, all objects after the call.  Pointers into the module are compared by symbol name (the two
 modules are laid out differently), stack pointers as "stack".
---mutants K: K single-instruction mutants of OUR function (mutate_insn.py) must make the comparison fail.
+--mutants K: K single-instruction mutants of OUR function (mutate_insn.py) must make the comparison fail.  A function
+with several rows (one per switch setting, "modes") is mutated once per row, judged over the cases of all its rows: code
+of one setting never runs in the other.  Every survivor is red.
 Coverage: vendor instructions run.  Nothing of the vendor module is stored here.
 Functions that deviate from stock carry their issue number, are left out of the default set and are run with --only
 (the proof for the fix); --list shows both groups.  --loose (triage, exit code 3) leaves printed lines and lock names
@@ -301,9 +303,9 @@ FNS = {
     "mask": dict(names=("Tzn_Msca_Shd_mask",), gen=g_mask, build=b_mask, traps=("system_reg_read", "system_reg_write"), issue="1852, #1916"),
     # stock tx_vic_enable_irq against ours with our two switches off (skip, acknowledge filter)
     "virq": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),),
-                 ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}),
+                 ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}, modes=("virqack",)),
     "virqack": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),), expect=x_virq_ack,
-                    ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}),
+                    ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}, modes=("virq",)),
     "probe": dict(names=("tx_isp_csi_probe",), gen=g_probe, build=b_probe, globals=(("dump_csd", 4),),
                   traps=("private_kmalloc", "tx_isp_subdev_init", "tx_isp_subdev_deinit", "private_request_mem_region", "private_ioremap"), issue="1849, #1917"),
 }
@@ -365,8 +367,14 @@ def main():
         rc |= 1 if bad or stops * 4 > n else 0
         if a.mutants and not bad:
             sub = cases[:min(len(cases), 150 // f.get("div", 1))]
+            runs = [(f, c, rv) for c, rv in sub]
+            for m in f.get("modes", ()):             # the same function under its other switch settings
+                g = FNS[m]; rg = random.Random(a.seed)
+                for k in range(len(sub)):
+                    c = g["gen"](rg); c["seed"] = a.seed * 100000 + k; runs.append((g, c, V.run(g, c)))
+            if not all(same(V, O, rv, O.run(g, c)) for g, c, rv in runs): sys.exit("oracle_t40_ho1224 %s: the unmodified function differs in a mutant case" % key)
             def differs():
-                return any(not same(V, O, rv, O.run(f, c)) for c, rv in sub)
+                return any(not same(V, O, rv, O.run(g, c)) for g, c, rv in runs)
             killed, nm, alive = mutants(O, on, a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
             print("oracle_t40_ho1224 %s: mutants %d of %d killed; alive: %s" % (key + "/" + vn, killed, nm, " ".join(alive) or "-"))
             if killed == 0 or alive: rc |= 2
