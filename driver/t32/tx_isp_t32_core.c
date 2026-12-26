@@ -462,7 +462,8 @@ void t32_core_sensor_driver_gone(struct i2c_driver *drv)
 /*
  * T33: the list is changed under core.lock (ioctls, release); t32_core_iq_bin is called from the AE / AWB event
  * work without core.lock (the block refreshes, t33_gr_lock) and reads the bin copy below: the copy's switch and
- * that read take t32_alloc_lock (openimp #579).  T32 build: no-ops.
+ * that read take t32_alloc_lock (openimp #579).  T32: the tuning getters look the bin up in the list the same way
+ * (t32_tunblk_bin_antiflick without core.lock, openimp #2485).
  *
  * T33 IQ bin copy (openimp #684 / #690): the vendor module parses the bin of SET_TIZIANO_PAR into its own
  * vmalloc'ed tparamsP (tisp_bin_data_parse, private_vmalloc), so libimp's MEMORY_FREE of the 150 KB kmalloc
@@ -472,16 +473,13 @@ void t32_core_sensor_driver_gone(struct i2c_driver *drv)
  * ~12 restarts no order-6 block was left for the next bin (AddSensor ENOMEM).  The copy before the last one is
  * kept until the next switch, so an event work that took the pointer before a switch never reads freed memory.
  */
-#ifdef TX_ISP_T33
 static DEFINE_SPINLOCK(t32_alloc_lock);
 #define T32_ALLOC_LOCK()	spin_lock(&t32_alloc_lock)
 #define T32_ALLOC_UNLOCK()	spin_unlock(&t32_alloc_lock)
+#ifdef TX_ISP_T33
 static u8 *t33_bin_cur, *t33_bin_prev;
 static u32 t33_bin_cur_bytes;
 u32 t33_bin_copies;	/* SET_TIZIANO_PAR copies (/proc/jz/isp/isp) */
-#else
-#define T32_ALLOC_LOCK()	do { } while (0)
-#define T32_ALLOC_UNLOCK()	do { } while (0)
 #endif
 
 static struct t32_alloc *t32_alloc_find_kva(u32 kva)
@@ -1040,7 +1038,7 @@ static long t32_ldc_online_probe(unsigned long arg)
 {
 #ifdef TX_ISP_T33
 	struct t32_buf_info bi;
-	u32 b[12], w = 0, h = 0, bs, size;
+	u32 b[12], w = 0, h = 0, bs, size, first = 0;
 	int k, n;
 
 	if (copy_from_user(b, (void __user *)arg, sizeof(b))) {
@@ -1061,12 +1059,17 @@ static long t32_ldc_online_probe(unsigned long arg)
 			if (t32_malloc(&bi)) {
 				isp_printf(1, "[ %s:%d ] Failed to allocate memory\n", "tx_isp_ldc_online_probe",
 					   k ? 0xa5c : 0xa47);
+				if (k) {	/* the client never learns of the first buffer (openimp #2184 C-11) */
+					bi.word0 = first;
+					t32_free(&bi);
+				}
 				return -ENOMEM;
 			}
 			/* no dirty line may later land on what libimp writes through /dev/mem */
 			dma_cache_wback_inv((unsigned long)bi.word0, size);
 			b[9] = size;
 			b[10 + k] = bi.word1;
+			first = bi.word0;
 		}
 		/*
 		 * Beyond vendor (openimp #935, approved by the user 2026-12-01): also
@@ -1127,17 +1130,38 @@ static int t32_ioc_streamoff(struct t32_vi *vi)
  * a later STREAMON needs the channels' own STREAMON again.  t32_fs_* takes f->op and may call into core.lock, so this
  * runs before core.lock (as the last close, #806).
  */
-static void t32_ioc_stop_channels(struct t32_vi *vi, unsigned int cmd)
+static void t32_ioc_stop_channels(struct t32_vi *vi, unsigned int cmd, unsigned long arg)
 {
+	struct t32_initarg ia;
 	int on;
 
 	if (cmd != T32_IOC_STREAMOFF && cmd != T32_IOC_RELEASE_SENSOR)
 		return;
+	if (cmd == T32_IOC_STREAMOFF && T32_GET(arg, ia))
+		return;		/* the request itself answers -EFAULT below: the channels go on (openimp #2485) */
 	mutex_lock(&core.lock);
 	on = vi->streaming;
 	mutex_unlock(&core.lock);
 	if (on)
 		t32_fs_stop_streaming();
+}
+
+/* GET_ISP_IPC_MEM_INFO: the bytes the IPC and the online LDC need */
+static u32 t32_ipc_mem_need(struct t32_vi *vi)
+{
+	u32 size = 0;		/* no IPC (RISC-V) memory in S1 */
+
+#ifndef TX_ISP_T33
+	/* tisp_top_ipc_get_mem_size with raw = isp_cache_line (tx_isp_get_isp_ipc_mem, #759) */
+	size = t32_top_ipc_get_mem_size(vi->width, (u32)isp_cache_line, &vi->top_ipc[13]);
+#endif
+	return size + t32_ldc_ipc_size(vi->width, vi->height);	/* online LDC (T33 #491, T32 #751) */
+}
+
+/* the DMA addresses go to the hardware only for a block that holds them (openimp #2184 C-12 / L-06) */
+static bool t32_ipc_mem_ok(u32 need, u32 pa, u32 size)
+{
+	return !need || (pa && size >= need && pa + need > pa);
 }
 
 static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
@@ -1163,7 +1187,7 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 		return ret;
 	}
 	ret = 0;
-	t32_ioc_stop_channels(vi, cmd);
+	t32_ioc_stop_channels(vi, cmd, arg);
 	mutex_lock(&core.lock);
 	core.ioctls++;
 	switch (cmd) {
@@ -1298,17 +1322,16 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 	case T32_IOC_GET_ISP_IPC_MEM_INFO:
 		ret = T32_GET(arg, bi);
 		if (!ret) {
-			bi.size = 0;		/* no IPC (RISC-V) memory in S1 */
-#ifndef TX_ISP_T33
-			/* tisp_top_ipc_get_mem_size with raw = isp_cache_line (tx_isp_get_isp_ipc_mem, #759) */
-			bi.size = t32_top_ipc_get_mem_size(vi->width, (u32)isp_cache_line, &vi->top_ipc[13]);
-#endif
-			bi.size += t32_ldc_ipc_size(vi->width, vi->height);	/* online LDC (T33 #491, T32 #751) */
+			bi.size = t32_ipc_mem_need(vi);
 			ret = T32_PUT(arg, bi);
 		}
 		break;
 	case T32_IOC_SET_ISP_IPC_MEM_INFO:
 		ret = T32_GET(arg, bi);
+		if (!ret && !t32_ipc_mem_ok(t32_ipc_mem_need(vi), bi.word1, bi.size)) {
+			isp_printf(2, "tx-isp-t32: IPC memory %#x size %u too small\n", bi.word1, bi.size);
+			ret = -EINVAL;
+		}
 		if (!ret) {
 			vi->ipc_mem_pa = bi.word1;
 			vi->ipc_mem_size = bi.size;
@@ -2615,16 +2638,18 @@ int t32_core_iq_bin(const u8 **bin, u32 *bytes)
 	return r;
 #else
 	struct t32_alloc *a;
+	int r = -ENOENT;
 
-	if (!core.tiziano_pa)
-		return -ENOENT;
+	T32_ALLOC_LOCK();
 	list_for_each_entry(a, &core.allocs, node)
-		if (core.tiziano_pa >= a->pa && core.tiziano_pa < a->pa + a->size) {
+		if (core.tiziano_pa && core.tiziano_pa >= a->pa && core.tiziano_pa < a->pa + a->size) {
 			*bin = (const u8 *)CKSEG1ADDR(core.tiziano_pa);
 			*bytes = a->pa + a->size - core.tiziano_pa;
-			return 0;
+			r = 0;
+			break;
 		}
-	return -ENOENT;
+	T32_ALLOC_UNLOCK();
+	return r;
 #endif
 }
 

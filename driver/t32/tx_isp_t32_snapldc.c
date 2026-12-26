@@ -458,6 +458,7 @@ static u8 *ldc_param;		/* the offline state: 20 header bytes + the parameter blo
 static struct completion ldc_done;
 static DEFINE_MUTEX(ldc_lock);
 static int ldc_irq_on, ldc_irq_ok;
+static unsigned int ldc_users;		/* openers of /dev/offline_ldc, under ldc_lock */
 static u32 ldc_jobs, ldc_job_timeouts, ldc_irqs, ldc_errors;
 #ifndef TX_ISP_T33
 #include "tx_isp_t32_ldcguard.h"
@@ -800,14 +801,18 @@ static irqreturn_t t32_ldc_isr(int irq, void *dev)
 
 static int t32_ldc_open(struct inode *inode, struct file *file)
 {
-	init_completion(&ldc_done);
+	mutex_lock(&ldc_lock);
+	if (!ldc_users++) {	/* a second opener leaves the running job alone (openimp #2184) */
+		reinit_completion(&ldc_done);
 #ifndef TX_ISP_T33
-	ldc_consec_timeouts = 0;
+		ldc_consec_timeouts = 0;
 #endif
-	if (ldc_irq_ok && !ldc_irq_on) {
-		enable_irq(ldc_irq);
-		ldc_irq_on = 1;
+		if (ldc_irq_ok && !ldc_irq_on) {
+			enable_irq(ldc_irq);
+			ldc_irq_on = 1;
+		}
 	}
+	mutex_unlock(&ldc_lock);
 	return 0;
 }
 
@@ -817,20 +822,22 @@ static int t32_ldc_release(struct inode *inode, struct file *file)
 	int i;
 #endif
 
+	mutex_lock(&ldc_lock);
+	if (--ldc_users)
+		goto out;	/* the interrupt and the tables stay for the other openers */
 	if (ldc_irq_ok && ldc_irq_on) {
 		disable_irq(ldc_irq);
 		ldc_irq_on = 0;
 	}
-	complete(&ldc_done);
 #ifdef TX_ISP_T33
 	/* the vendor frees the first used slot only; all of them here (no leak) */
-	mutex_lock(&ldc_lock);
 	for (i = 0; i < LDC_SLOTS; i++) {
 		kfree(ldc_lut[i]);
 		ldc_lut[i] = NULL;
 	}
-	mutex_unlock(&ldc_lock);
 #endif
+out:
+	mutex_unlock(&ldc_lock);
 	return 0;
 }
 

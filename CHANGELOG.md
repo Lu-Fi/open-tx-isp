@@ -72,6 +72,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32/T33 checked memory sizes, selectors and stream-off argument (openimp #2184, #2485)
+- STREAMOFF with a bad pointer stopped every channel and then answered -EFAULT. The argument is read first, as in the
+  vendor module (tx_isp_video_s_stream, tx-isp-t32.ko 0x15bb0); a bad one stops nothing.
+- T32: the tuning getters looked the IQ bin up in the buffer list without a lock; both builds take the list lock now.
+- SET_ISP_IPC_MEM_INFO programmed the IPC and LDC DMA addresses of any block. A block that is too small, has no address or
+  wraps is refused.
+- MSCA mirror / flip with output 3 accessed memory past the state of the three outputs; it answers -EINVAL.
+- `/dev/offline_ldc`: the first close switched the interrupt off for all openers, and each open reset the completion of a
+  running job. Only the first open and the last close do that now.
+- The last close clears the IVDC clock word (vendor ivdc_slake_module); a channel stop before the MSCA list exists no longer
+  allocates memory under a spinlock (T33); a failed second LDC table allocation frees the first one (T33).
+- Guards `tests/check_t32_lows_2184.sh` (11 mutants) and `tests/check_t32_sstream_2174.sh` (18).
+
 ## 2026-12-26: T32/T33 two frame-done waits on one channel see every frame end (openimp #2483)
 - `IMP_ISP_Tuning_WaitFrameDone` cleared a flag that all callers of the channel share: a caller that entered just after a
   frame end hid that frame from one already waiting, which then slept up to its timeout. Each caller now waits for a change

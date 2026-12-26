@@ -148,12 +148,14 @@ void t32_tx_os_sprintf(char *dst, const char *src) { strcpy(dst, src); }
 
 /* ---- the tisp attribute store (what the vendor block APIs keep per channel) ---- */
 
+#define T32_MSCA_OUTPUTS	3
+
 struct t32_tc_attr {
 	u8 antiflick[8], coefft_wb[8], mask[24], csc[92], ccm[40], gamma[264];
 	u8 ratio[128], af_weight[228];
 	u8 autozoom[60], osd[32], osd_block[20], draw[36], scaler[12];
 	u8 face_ae[24], face_awb[24], tmo_faceae[56], csccr[12];
-	u32 module_ctl, wdr_mode, flip[3];
+	u32 module_ctl, wdr_mode, flip[T32_MSCA_OUTPUTS];
 };
 
 static struct t32_tc_attr t32_tc[T32_TC_CH];
@@ -591,7 +593,7 @@ int t33_msca_hv_flip_get(u32 ch, void *flags);
  * 872 set; the open driver keeps no other part of that block), and at the next MSCA frame done (interrupt bit 33)
  * the mirror part of tisp_msca_cfg_shd: the bits into 0xf0050 (t32_msca_mirr_word), flag mirrflip cleared.
  */
-static u8 t32_tc_msca_sb[3 * T32_MSCA_SET_SZ];
+static u8 t32_tc_msca_sb[T32_MSCA_OUTPUTS * T32_MSCA_SET_SZ];
 static u8 t32_tc_mirrflip;
 static DEFINE_SPINLOCK(t32_tc_mf_lock);
 
@@ -615,7 +617,10 @@ int t32_tx_os_tisp_g_hv_flip(u32 ch, void *flags)
 #ifdef TX_ISP_T33
 	if (!t33_msca_hv_flip_get(ch, flags))
 		return 0;
-#else
+#endif
+	if ((*f & 3) >= T32_MSCA_OUTPUTS)	/* three outputs: 3 points past the state (openimp #2184) */
+		return -EINVAL;
+#ifndef TX_ISP_T33
 	if (!ch) {
 		unsigned long fl;
 
@@ -637,7 +642,10 @@ int t32_tx_os_tisp_s_hv_flip(u32 ch, void *flags)
 #ifdef TX_ISP_T33
 	if (!t33_msca_hv_flip_set(ch, flags))
 		return 0;
-#else
+#endif
+	if ((*f & 3) >= T32_MSCA_OUTPUTS)	/* three outputs: 3 points past the state (openimp #2184) */
+		return -EINVAL;
+#ifndef TX_ISP_T33
 	if (!ch) {
 		unsigned long fl;
 

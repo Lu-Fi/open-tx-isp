@@ -60,7 +60,7 @@ mut goto-wait tx_isp_t32_snapldc.c 's/return -EFAULT;/goto wait;/'
 mut no-einval tx_isp_t32_snapldc.c 's/return -EINVAL;/return 0;/'
 mut no-blk tx_isp_t32_snapldc.c 's/if (!t32_ldc_blk_ok(p)) {/if (0) {/'
 mut no-count tx_isp_t32_snapldc.c 's/ldc_consec_timeouts = t32_ldc_account(ldc_consec_timeouts, 0);//'
-mut no-open-reset tx_isp_t32_snapldc.c 's/^\tldc_consec_timeouts = 0;$//'
+mut no-open-reset tx_isp_t32_snapldc.c 's/^\t\tldc_consec_timeouts = 0;$//'
 mut no-reinit tx_isp_t32_snapldc.c '/ldc_wr(112, 0);/{n;s/reinit_completion(&ldc_done);//}'
 [ $bad = 0 ] || { echo "check_t32_ldc_guards: mutant check FAIL"; exit 1; }
 echo "check_t32_ldc_guards: ok"
