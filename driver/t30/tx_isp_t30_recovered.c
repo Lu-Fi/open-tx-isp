@@ -19773,6 +19773,37 @@ int32_t tx_isp_video_link_stream(void *ctx, int32_t value)
 	return 0;
 }
 
+/*
+ * Beyond vendor (openimp #2064): the OEM (0x197e8 / 0x19e64) only counts when the count is already non-zero, so
+ * every open activates again and the first close stops the pipeline under the other opener.  Count from the first
+ * open (as the T21 / T31 drivers), slake at the last close.
+ */
+static DEFINE_MUTEX(tx_isp_t30_open_lock);
+
+static int tx_isp_t30_slake_submods(struct tx_isp_t30_device *ispdev)
+{
+	int index;
+	int ret = 0;
+
+	for (index = ARRAY_SIZE(ispdev->module.submods) - 1; index >= 0; index--) {
+		struct tx_isp_t30_module *submod = ispdev->module.submods[index];
+		struct tx_isp_t30_subdev *subdev;
+		struct tx_isp_t30_subdev_internal_ops *internal;
+
+		if (!submod)
+			continue;
+		subdev = container_of(submod, struct tx_isp_t30_subdev, module);
+		internal = subdev->ops ? subdev->ops->internal : NULL;
+		if (!internal || !internal->slake_module)
+			ret = -ENOIOCTLCMD;
+		else
+			ret = internal->slake_module(subdev);
+		if (ret && ret != -ENOIOCTLCMD)
+			break;
+	}
+	return ret == -ENOIOCTLCMD ? 0 : ret;
+}
+
 int tx_isp_open(struct inode *inode, struct file *file)
 {
 	struct miscdevice *miscdev = file->private_data;
@@ -19785,8 +19816,10 @@ int tx_isp_open(struct inode *inode, struct file *file)
 	module = container_of(miscdev, struct tx_isp_t30_module, miscdev);
 	ispdev = container_of(module, struct tx_isp_t30_device, module);
 
+	mutex_lock(&tx_isp_t30_open_lock);
 	if (ispdev->refcnt) {
 		ispdev->refcnt++;
+		mutex_unlock(&tx_isp_t30_open_lock);
 		return 0;
 	}
 
@@ -19808,7 +19841,14 @@ int tx_isp_open(struct inode *inode, struct file *file)
 			break;
 	}
 
-	return ret == -ENOIOCTLCMD ? 0 : ret;
+	if (ret == -ENOIOCTLCMD)
+		ret = 0;
+	if (ret)
+		tx_isp_t30_slake_submods(ispdev);	/* no close follows a failed open */
+	else
+		ispdev->refcnt = 1;
+	mutex_unlock(&tx_isp_t30_open_lock);
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000198a8 origin=model_output original=tx_isp_notify */
@@ -20111,39 +20151,24 @@ int tx_isp_release(struct inode *inode, struct file *file)
 	struct miscdevice *miscdev = file->private_data;
 	struct tx_isp_t30_module *module;
 	struct tx_isp_t30_device *ispdev;
-	int index;
-	int ret = 0;
+	int ret;
 
 	(void)inode;
 	module = container_of(miscdev, struct tx_isp_t30_module, miscdev);
 	ispdev = container_of(module, struct tx_isp_t30_device, module);
 
-	if (ispdev->refcnt) {
+	mutex_lock(&tx_isp_t30_open_lock);
+	if (ispdev->refcnt > 1) {
 		ispdev->refcnt--;
+		mutex_unlock(&tx_isp_t30_open_lock);
 		return 0;
 	}
+	ispdev->refcnt = 0;
 
-	for (index = ARRAY_SIZE(module->submods) - 1; index >= 0; index--) {
-		struct tx_isp_t30_module *submod = module->submods[index];
-		struct tx_isp_t30_subdev *subdev;
-		struct tx_isp_t30_subdev_internal_ops *internal;
-
-		if (!submod)
-			continue;
-		subdev = container_of(submod, struct tx_isp_t30_subdev, module);
-		internal = subdev->ops ? subdev->ops->internal : NULL;
-		if (!internal || !internal->slake_module)
-			ret = -ENOIOCTLCMD;
-		else
-			ret = internal->slake_module(subdev);
-		if (ret && ret != -ENOIOCTLCMD)
-			break;
-	}
-
-	if (ret == -ENOIOCTLCMD)
-		ret = 0;
+	ret = tx_isp_t30_slake_submods(ispdev);
 	if (!ret && ispdev->active_link >= 0)
 		tx_isp_video_link_destroy_isra_0(module);
+	mutex_unlock(&tx_isp_t30_open_lock);
 
 	return ret;
 }

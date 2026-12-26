@@ -5499,3 +5499,9 @@ t30_frame_queue_2061_check:
 CHECK_TARGETS += t30_param_reload_2056_check
 t30_param_reload_2056_check:
 	python3 ./t30_param_reload_2056_host.py
+
+# openimp #2064: T30 /dev/tx-isp counts its openers, the last close slakes
+.PHONY: t30_open_count_2064_check
+CHECK_TARGETS += t30_open_count_2064_check
+t30_open_count_2064_check:
+	python3 ./t30_open_count_2064_host.py
