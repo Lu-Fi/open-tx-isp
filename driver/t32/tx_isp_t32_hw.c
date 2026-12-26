@@ -3935,7 +3935,10 @@ int t33_tisp_s_gamma(u32 ch, void *buf)
 	local_irq_save(flags);
 	if (!t33_gv_api_set(0, t33_gamma_v, t33_gamma_tab, buf, gammaCfgMode, tisp_reg_write_t33, &tispGammaRefresh))
 		t33_gamma_runs[2]++;
-	tx_isp_gamma_plus_fix(&t32_gamma_plus_st);	/* a user curve stops the plus law (as T32 / T41) */
+	if (*(const u32 *)buf)
+		tx_isp_gamma_plus_fix(&t32_gamma_plus_st);	/* a user curve stops the plus law (as T32 / T41) */
+	else
+		tx_isp_gamma_plus_resume(&t32_gamma_plus_st);	/* mode 0: the tuned curve again */
 	local_irq_restore(flags);
 	mutex_unlock(&t33_gr_lock);
 	return 0;

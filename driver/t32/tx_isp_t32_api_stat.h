@@ -59,6 +59,8 @@ static inline int t32_s_statis_config_attr(const struct t32_api_stat_ops *op, u8
 	u8 *a = attr + ch * 72 + T32_STAT_ATTR;
 	u8 *scratch = op->vmalloc(T32_STAT_GSM_SCRATCH);
 
+	if (!scratch)
+		return -1;	/* beyond vendor (openimp #2185): the vendor writes through NULL */
 	if (t32_as_rd32(buf) == 1) {
 		t32_as_cpy(a, buf, 24);
 		op->ae_set_hist_bin(ch, buf + 20);

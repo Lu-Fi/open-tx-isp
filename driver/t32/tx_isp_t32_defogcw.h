@@ -107,8 +107,10 @@ static inline int t32_defog_count_weight35abc(u32 ch, u32 a, u32 b, u32 gain, u1
 		vsize[ch] = 13 * n;
 		ops->vfree(vbuf[ch]);
 		vbuf[ch] = ops->vmalloc(vsize[ch]);
-		if (!vbuf[ch])
+		if (!vbuf[ch]) {
+			vsize[ch] = 0;	/* the next call allocates again (openimp #2185) */
 			return -1;	/* BEYOND VENDOR (#281); vendor: isp_printf, then memset(NULL) */
+		}
 	}
 	memset(vbuf[ch], 0, vsize[ch]);
 	for (i = 0; i < 13; i++)

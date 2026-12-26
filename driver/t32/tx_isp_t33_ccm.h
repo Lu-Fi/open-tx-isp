@@ -28,7 +28,7 @@
 #define T33_CCM_SEC_BYTES	0x760U
 #define T33_CCM_WORDS		0xa4U
 #define T33_CCM_INIT_CT		5000U
-#define T33_CCM_INIT_EV		0U
+#define T33_CCM_INIT_EV		0x4000U	/* fstframe_defaultp words 0 / 1 */
 
 static const struct t33_tcmd t33_ccm_tmpl[] = {
 	{ 0x09010, 1, 0 }, { 0x09040, 9, 0 }, { 0x09084, 1, 0 }, { 0x0907c, 5, 1 }, { 0x09088, 12, 1 },

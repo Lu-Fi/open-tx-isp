@@ -139,6 +139,12 @@ static inline void tx_isp_gamma_plus_fix(struct tx_isp_gamma_plus *st)
 	st->set = 1;
 }
 
+/* SetGamma mode 0 (openimp #2185): the registers hold the tuned curve again, the law resumes with the next EV event. */
+static inline void tx_isp_gamma_plus_resume(struct tx_isp_gamma_plus *st)
+{
+	st->fixed = 0;		/* tx_isp_gamma_plus_fix left strength 255 */
+}
+
 /* LUT writer: NULL = program the vendor LUT unchanged (default, fixed curve, WDR LUT, strength 255); else buf
  * (129 points) holding the transformed curve.  linear = 0 (WDR LUT): always the vendor LUT. */
 static inline const unsigned short *tx_isp_gamma_plus_lut(const struct tx_isp_gamma_plus *st, const void *lut,
