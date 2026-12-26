@@ -47,6 +47,7 @@ int t32_core_sensor_set_fps(u32 fps);
 /* tx_isp_t32_tunctl.c: isp-m0 tuning controls, AE start EV */
 long t32_tunctl_ctrl(u32 *w, unsigned long arg);
 void t32_tunctl_open(void);	/* isp_core_tunning_open: channel entries reset (#1317) */
+void t32_tunctl_bin_loaded(u32 ch);	/* SET_TIZIANO_PAR: the sets the bin replaces are dropped (#2442) */
 void t32_tunctl_session(u32 ch);	/* S_INPUT on: the AE / AWB sets start from the bin (#2388) */
 long t32_tunctl_ae_start(unsigned int cmd, unsigned long arg);
 void t32_tunctl_frame_done(u32 ch);
@@ -130,6 +131,7 @@ int t32_aec_antiflick(u32 ch, u32 get, void *buf);	/* tisp_s/g_antiflick on the 
 void t32_tunctl_ae_attached(void);	/* replays a tisp_s_antiflick made before the AE attach (#1355) */
 void t32_tunblk_replay(bool ae);	/* the AE / AWB block sets of this tuning session (#1358) */
 void t32_tunblk_open(u32 ch);
+void t32_tunblk_bin_loaded(u32 ch);
 int t32_tunblk_bin_antiflick(void *buf);	/* the bin's anti-flicker words (#2388) */
 int t32_tunblk_awb_face_set(u32 ch, const void *buf);	/* tisp_awb_api_set_face on the live AWB (#1359) */
 int t32_tunblk_awb_face_get(u32 ch, void *buf);

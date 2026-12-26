@@ -704,6 +704,7 @@ static int t32_set_tiziano_par(const struct t32_tiziano_par *par)
 	}
 #endif
 	core.tiziano_pa = pa;
+	t32_tunctl_bin_loaded(par->vinum);	/* the bin replaces the AE / AWB sets it holds (openimp #2442) */
 #ifndef TX_ISP_T33
 	/* vendor: the switch runs when the stored WDR mode of the input equals (wdr == 1) */
 	wdr_change = par->vinum < T32_BIN_VIS && (core.bin_wdr[par->vinum] == 1) != (par->wdr == 1);

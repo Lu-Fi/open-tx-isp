@@ -247,6 +247,34 @@ void t32_tunblk_open(u32 ch)
 }
 
 /*
+ * SET_TIZIANO_PAR (openimp #2442): the vendor's AE / AWB tune blocks are the parsed bin itself (tparamsP[ch] + 104 / + 3392,
+ * T32 ko 0x2e4f8 / 0x3cc30; + 112 / + 3400, T33 ko 0x33cd0 / 0x38f98), so every bin load replaces the sets that live there
+ * and a later stream restart must not bring them back.  Kept: the sets of the context words outside the bin (AWB mode,
+ * freeze and face, exposure values, face AE parameters, histogram bounds).
+ */
+static bool tb_rec_in_bin(u32 op)
+{
+	switch (op) {
+	case TBR_AWB_WEIGHT: case TBR_AWB_CTTREND: case TBR_AWB_START: case TBR_AWB_STATLOC:
+	case TBR_AE_WEIGHT: case TBR_AE_SCENE: case TBR_AE_EXPLIST: case TBR_AE_EVLIST: case TBR_AE_ATLIST:
+		return true;
+	default:
+		return false;
+	}
+}
+
+void t32_tunblk_bin_loaded(u32 ch)
+{
+	u32 i;
+
+	mutex_lock(&tb_log_lock);
+	for (i = tb_log_n; i--; )
+		if (tb_log[i].ch == ch && tb_rec_in_bin(tb_log[i].op))
+			tb_rec_drop(i);
+	mutex_unlock(&tb_log_lock);
+}
+
+/*
  * Getters before the first attach (openimp #1358).  The vendor answers from
  * its context, which lib_tisp_init builds per sensor session (tisp_ae_init
  * 0x2e2c0 / tisp_awb_init 0x38e4c copy the IQ bin sections into the tune
