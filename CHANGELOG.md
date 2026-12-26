@@ -14,6 +14,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   whole clear hung the SoC at the next output start (2026-10-19). `t41_msca_freebufs_fifo_clear=1` = whole clear.
 - Guard `tests/check_t41_msca_freebufs_2522.sh` with an oracle against the stock function.
 
+## 2026-12-26: T41 isp_mbus_to_bayer rejects 0x520c..0x5213 like stock (openimp #1668)
+
+- The quartet table (stock tx-isp-t41.ko 0x70704) covered 0x5200..0x5213 and answered depth 3 / 4 for
+  0x520c..0x5213; stock knows 8 / 10 / 12 bit only (0x5200..0x520b) and returns -1 with its two messages (lines
+  819 / 937). No T41 sensor driver uses those codes. `t4x_delift_539d_oracle` compares 0x4f00..0x54ff without the
+  skip range now (old code: 8 mismatches).
+
 ## 2026-12-26: T41 isp-w02 snapraw gets its buffer address, count and format (openimp #1658)
 
 - `vic_mdma_enable` ignored its three stack arguments: the lift kept them as zeroed locals, so the capture was
