@@ -2631,6 +2631,12 @@ t31_gb_blc_2029_check:
 CHECK_TARGETS += t31_gb_blc_2029_check
 .PHONY: t31_gb_blc_2029_check
 
+# openimp #2032: check_isp_exports.sh reads the export list of 3.10 / 4.4 and of 6.5+ objects
+isp_exports_2032_check:
+	sh ./check_isp_exports_2032.sh
+CHECK_TARGETS += isp_exports_2032_check
+.PHONY: isp_exports_2032_check
+
 # openimp #2022: T31 tiziano_adr_params_refresh copies from the bank what the stock copies (param_adr_para_array too)
 t31_adr_bank_2022_check:
 	sh ./check_t31_adr_bank_2022.sh

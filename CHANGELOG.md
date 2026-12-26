@@ -356,6 +356,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   it now also takes the `__export_symbol_<name>` symbols. Without this the revived guard failed every 7.x build.
 - Proof: T31 builds against 3.10.14 and 7.x both produce `tx_isp_t31_exports.checked` and `tx-isp-t31.libgcc`
   ("29 known imports exported" in both).
+- Guard `isp_exports_2032_check`: small objects of both formats, complete and with one name missing; red on the old script.
 
 ## 2026-12-24: T31 ADR main parameter words come from the tuning bin (openimp #2022)
 - `tiziano_adr_params_refresh` always loaded `param_adr_para_array` (8 words: registers 0x4004..0x4450) from the
