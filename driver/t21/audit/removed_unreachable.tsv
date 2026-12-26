@@ -1,2 +1,6 @@
 # function	vendor_addr(61a560d5)	src_lines	class	detail
 subdev_sensor_ops_set_input_collapsed	0x2324	183	d	second, never called lift of subdev_sensor_ops_set_input (live readable copy stays); not compiled into the module
+L_apical_isp_core_ops_s_ctrl__body	0x3c90	870	d	old lift body, replaced by the readable L_apical_isp_core_ops_s_ctrl
+tiziano_ae_set_hardware_param	0x2cfdc	39	d	second copy, the live one is L_tiziano_ae_set_hardware_param (#1973)
+tiziano_deflicker_expt	0x2c6b0	3668	d	second copy, the live one is L_tiziano_deflicker_expt (#1973)
+private_sock_release	0x5c0	4	d	no caller since netlink_kernel_release (#1990)

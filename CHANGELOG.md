@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T21 dead-code: four functions without a caller removed (openimp #539, #1973, #1990)
+- `L_apical_isp_core_ops_s_ctrl__body` (old lift, replaced by readable C), the second copies `tiziano_ae_set_hardware_param`
+  and `tiziano_deflicker_expt` (#1973) and `private_sock_release` (#1990). Rows in `driver/t21/audit/removed_unreachable.tsv`;
+  `check_t21_rev1224c` keeps the two copies out. Layout-pinned compare: only these four missing, every other one SAME.
+
 ## 2026-12-26: tests: vendor proof for the T21 helpers and typed tables of the de-lift chain (openimp #539)
 - New `t21_split_helpers2_539_check`. The helpers `t21_s_ctrl_core`, `t21_s_ctrl_noop`, `t21_g_ctrl_noop` and
   `t21_sensor_forward_ioctl` sit inline in the stock parents: the vendor oracles of the parents pass and every
