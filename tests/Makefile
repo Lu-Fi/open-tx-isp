@@ -5511,3 +5511,9 @@ t30_open_count_2064_check:
 CHECK_TARGETS += t30_lifecycle_2071_check
 t30_lifecycle_2071_check:
 	python3 ./t30_lifecycle_2071_host.py
+
+# openimp #2068: T30 test_pattern / register_value / histogram_lum / awb_range_low against tx-isp-t30.ko
+.PHONY: t30_fw_api_2068_check
+CHECK_TARGETS += t30_fw_api_2068_check
+t30_fw_api_2068_check:
+	sh ./check_t30_fw_api_2068.sh --mutate
