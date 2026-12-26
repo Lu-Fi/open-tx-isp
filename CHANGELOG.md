@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
+- When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
+  read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
+  main and sub ran at 15-25 of 30 fps until the stream ended.
+- `t41_msca_frame_done` reads the FIFO of channels 0-2 until the empty bit (0xf017c + channel * 0x100, bit 0), at most
+  8 entries, and sends one buffer-done event per entry, oldest first; no event when the FIFO is empty. The vendor
+  (tx-isp-t41.ko 0x74494) drains channel 1 only, so channels 0 and 2 go beyond it (docs/BEYOND_VENDOR.md). Read-only
+  counter `t41_msca_done_merged`. The 3-5 frames of the hold-off itself are still lost; what causes it is open.
+- Device proof T41 .34 (sc5336, 2 buffers, 1080p + 640x360 at 30 fps, one 150 ms hold-off of the ISP interrupt by a debug
+  build), mean over the 180 s after it: old 22.5 / 22.5 / 22.4 fps (ISP output / main / sub encoder), new 30.0 / 30.0 / 30.0.
+  The empty bit was read by the driver before and after each read on channels 0, 1 and 2.
+- Guard `tests/check_t41_msca_done_2462.sh`: the real ISR block on a FIFO model, red on the old code, 14 mutants.
+
 ## 2026-12-26: T32/T33 anti-flicker, face AE and AE / AWB sets no longer leak into the next sensor session (openimp #2388)
 - A client that set no anti-flicker started with the 50 Hz of the streamer before it: the kept sets were cleared at
   the isp-m0 open (EnableTuning), after the stream-on of EnableSensor had already replayed them; before stream-on the

@@ -52308,6 +52308,61 @@ int32_t mbus_to_bayer_write(uint32_t mbus_code)
 	return 0;
 }
 
+/*
+ * openimp #2462: MSCA frame-done FIFO of one frame channel.  A held-off
+ * interrupt merges several completions into one status bit, so read until the
+ * empty bit is set (at most T41_MSCA_DONE_MAX entries) and send one
+ * buffer-done event per entry, oldest first.  With a single read the rest
+ * stayed queued and every later interrupt returned an older buffer.
+ * Stock drains channel 1 only (0x7490c, 0x74cb0) and gives merged frames the
+ * sequence numbers up to isp_ch0_frm_done, as here.  Returns the entries read.
+ */
+#define T41_MSCA_DONE_STATE	0xf017cU	/* + channel * 0x100, bit 0: empty */
+#define T41_MSCA_DONE_MAX	8U
+static unsigned int t41_msca_done_merged[3];
+module_param_array(t41_msca_done_merged, uint, NULL, 0444);
+MODULE_PARM_DESC(t41_msca_done_merged, "MSCA done entries beyond the first of an interrupt, per channel (read-only)");
+
+static unsigned int t41_msca_frame_done(uint32_t channel, void *remote)
+{
+	static unsigned int trace_count;
+	uint32_t y_dma[T41_MSCA_DONE_MAX];
+	uint32_t uv_dma[T41_MSCA_DONE_MAX];
+	uint32_t event_data[8] = { 0 };
+	unsigned int count = 0;
+	unsigned int i;
+	int ret = -ENODEV;
+
+	while (count < T41_MSCA_DONE_MAX &&
+	       !(system_reg_read(T41_MSCA_DONE_STATE + channel * 0x100U) & 1)) {
+		tisp_msca_addr_fifo_read(channel, (uintptr_t)&y_dma[count],
+					 (uintptr_t)&uv_dma[count]);
+		count++;
+	}
+	if (!count)
+		return 0;
+	t41_msca_done_merged[channel] += count - 1;
+	if (channel == 0)
+		isp_ch0_frm_done += count;
+
+	tisp_ae_get_fps(0, (uintptr_t)&event_data[6]);
+	for (i = 0; i < count; i++) {
+		event_data[2] = y_dma[i];
+		event_data[3] = uv_dma[i];
+		event_data[7] = READ_ONCE(isp_ch0_frm_done) - (count - 1 - i);
+		if (t41_kernel_data_ptr(remote))
+			ret = tx_isp_send_event_to_remote(remote,
+				TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
+		if (trace_count < 40 || ret) {
+			t41_note("t41: ISP frame complete channel=%u y=%#x uv=%#x remote=%p seq=%u event-ret=%d\n",
+				 channel, y_dma[i], uv_dma[i], remote,
+				 event_data[7], ret);
+			trace_count++;
+		}
+	}
+	return count;
+}
+
 #ifdef TX_ISP_LOAD_STATS
 /* ISR run time (whole handler incl. nested dispatch), microseconds. */
 static unsigned long long t41_isr_us __attribute__((section(".data")));
@@ -52426,12 +52481,8 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     }
     if (status0 & 0x1) {
         t41_heapwatch_mark("isr:frame0");
-        uint32_t event_data[8] = { 0 };
         uint32_t frame_done_arg[2] = { 0, 0 };
-        uint32_t y_dma = 0;
-        uint32_t uv_dma = 0;
         void *remote = NULL;
-        int event_ret = -ENODEV;
         int tuning_ret = -ENODEV;
         int work_queued;
 
@@ -52450,18 +52501,8 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                 tisp_msca_addr_fifo_write(
                     *(uint8_t *)(channels + 0x78),
                     0x80000000U, 0x81000000U);
-            event_ret = 0;
         } else {
-        tisp_msca_addr_fifo_read(0, (uintptr_t)&y_dma,
-                     (uintptr_t)&uv_dma);
-        event_data[2] = y_dma;
-        event_data[3] = uv_dma;
-        tisp_ae_get_fps(0, (uintptr_t)&event_data[6]);
-        event_data[7] = ++isp_ch0_frm_done;
-
-        if (t41_kernel_data_ptr(remote))
-            event_ret = tx_isp_send_event_to_remote(
-                remote, TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
+            t41_msca_frame_done(0, remote);
         }
 
         /* Exact H20250310a signals CORE_FRAME_DONE after returning the
@@ -52485,11 +52526,8 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             }
         }
 
-        if (completion_trace_count < 12 || event_ret)
-            t41_note(
-                   "t41: ISP frame complete y=%#x uv=%#x remote=%p seq=%u event-ret=%d tuning-ret=%d\n",
-                   y_dma, uv_dma, remote, event_data[7], event_ret,
-                   tuning_ret);
+        if (completion_trace_count < 12)
+            t41_note("t41: ISP frame-done tuning-ret=%d\n", tuning_ret);
 
         /* Stock handles status bit 0 in two parts: return the completed
          * MSCA buffer, then schedule main_fd_work.  The latter advances
@@ -52524,11 +52562,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             *(char **)(core + 0x1ac) : NULL;
         for (channel_index = 1; channel_index < 3;
              ++channel_index) {
-            uint32_t event_data[8] = { 0 };
-            uint32_t y_dma = 0;
-            uint32_t uv_dma = 0;
             void *remote = NULL;
-            int event_ret = -ENODEV;
 
             if (!(status0 & BIT(channel_index)))
                 continue;
@@ -52536,22 +52570,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                 remote = *(void **)(channels +
                                     channel_index * 0xe8U + 0x84U);
 
-            tisp_msca_addr_fifo_read(channel_index,
-                                     (uintptr_t)&y_dma,
-                                     (uintptr_t)&uv_dma);
-            event_data[2] = y_dma;
-            event_data[3] = uv_dma;
-            tisp_ae_get_fps(0, (uintptr_t)&event_data[6]);
-            event_data[7] = READ_ONCE(isp_ch0_frm_done);
-
-            if (t41_kernel_data_ptr(remote))
-                event_ret = tx_isp_send_event_to_remote(
-                    remote, TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
-            if (trace_count < 32)
-                t41_note(
-                       "t41: ISP secondary frame complete channel=%u y=%#x uv=%#x remote=%p seq=%u event-ret=%d\n",
-                       channel_index, y_dma, uv_dma, remote,
-                       event_data[7], event_ret);
+            t41_msca_frame_done(channel_index, remote);
         }
     }
 
