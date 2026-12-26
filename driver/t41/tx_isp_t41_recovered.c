@@ -9738,6 +9738,12 @@ struct t41_vin_input_cmd {
     uint32_t vinum;                     /* 4: input index / packed size */
 };
 
+/*
+ * openimp #2148: one sensor input.  In the stock layout (kept) active[1] and active[2] are the first words of the VIN
+ * mutex: an input 1 request took the mutex count (1) for a sensor and oopsed, a second sensor would overwrite the lock.
+ */
+#define T41_SENSOR_MAX_VIN            1
+
 struct t41_vin_set_input {
     uint8_t reserved_000[0x80];
     uintptr_t event;                    /* 0x80: event callback */
@@ -9777,7 +9783,7 @@ int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t u
     t41_note(
            "t41: set-input enter vin=%p enable=%u vinum=%u\n",
            (void *)vin, enable, vinum);
-    if (vinum >= 3)
+    if (vinum >= T41_SENSOR_MAX_VIN)
         return -EINVAL;
 
     sensor = vin->slots.active[vinum];
@@ -10564,7 +10570,6 @@ error:
 #define T41_SUBDEV_CLIENT_OFF         268
 #define T41_SUBDEV_HOSTDATA_OFF       272
 #define T41_SENSOR_INFO_SIZE          100
-#define T41_SENSOR_MAX_VIN            3
 
 #define T41_EVENT_SUBDEV_INIT         0x01000000U
 #define T41_EVENT_SYNC_SENSOR_ATTR    0x01000001U
