@@ -30,6 +30,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t23_dqbuf_no_dump_2518_check`: the real `t23_vfc_dqbuf` and `isp_printf` bodies on the host, red on the old code,
   4 mutants die.
 
+## 2026-12-26: T41 first picture after a format change goes to a buffer of the new format (openimp #2522)
+
+- A stream-off leaves one address in the MSCA address FIFO of the output. With new buffers it stayed first in the FIFO,
+  and the MSCA wrote the first frame of the new format to the old address, which may belong to something else by then.
+  T41 .34, input running, 2 buffers: 18 of 20 format changes before, 0 after.
+- `ispcore_frame_channel_freebufs` clears the two address FIFOs (0xf019c, 0xf01a0) again when the buffers are freed.
+  Stock tx-isp-t41.ko does it at 0x705d0 with the two done FIFOs (0xf01a4, 0xf01a8); these stay out, because the
+  whole clear hung the SoC at the next output start (2026-10-19). `t41_msca_freebufs_fifo_clear=1` = whole clear.
+- Guard `tests/check_t41_msca_freebufs_2522.sh` with an oracle against the stock function.
+
 ## 2026-12-26: T41 isp-w02 snapraw gets its buffer address, count and format (openimp #1658)
 
 - `vic_mdma_enable` ignored its three stack arguments: the lift kept them as zeroed locals, so the capture was
