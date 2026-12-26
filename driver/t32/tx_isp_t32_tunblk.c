@@ -173,8 +173,10 @@ static bool tb_rec_full(u32 op, u32 n, const u8 *d)
 		return t32_ld32(d, 4) == 1;
 	if (op == TBR_AE_WEIGHT)	/* a table is written only with its selector 1 */
 		return t32_ld32(d, 0) == 1 && t32_ld32(d, 4) == 1;
+#ifndef TX_ISP_T33
 	if (op == TBR_AE_EXPLIST)	/* flag != 1 writes only the enable word */
 		return n == 1;
+#endif
 	return true;
 }
 

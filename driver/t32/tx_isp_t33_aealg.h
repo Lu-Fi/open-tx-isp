@@ -19,9 +19,8 @@
  *  - weight_mean compares the closing tags of the zone (+0xe18) and the
  *    histogram (+0x408) buffer with their head tags; a mismatch counts
  *    (stAeInfo + 0x4de0 / 0x4de4) and sets ae_cache + 0x6aa, which makes
- *    tisp_ae_tune skip its EV allocation of that frame.  Counted here
- *    (t33_ae_front.zbad / hbad); the skip is not ported (the T32 tune has
- *    no such flag; 0 tag errors in QEMU so far).
+ *    tisp_ae_tune keep the EV of the frame before.  Counted here
+ *    (t33_ae_front.zbad / hbad); the tune takes it as tagerr.
  *  - interrupts: system irq 4 -> tisp_ae_interrupt_static ->
  *    tisp_normal_ae_interrupt_hist: tisp_ae_long_ev_alloc when the AE
  *    result is ready (ae_cache + 0x6c4 == 1, the T32 e1510 mode), the
