@@ -3475,6 +3475,12 @@ t32_ispinfo_1345_check:
 t32_pf_aec_lock_1352_check:
 	sh ./check_t32_pf_aec_lock_1352.sh --mutate ../driver/t32
 
+# openimp #2388: T32 / T33 anti-flicker start state of a sensor session (host model + mutants)
+CHECK_TARGETS += t32_af_session_2388_check
+.PHONY: t32_af_session_2388_check
+t32_af_session_2388_check:
+	sh ./check_t32_af_session_2388.sh --mutate ../driver
+
 t32_antiflick_1355_check:
 	sh ./check_t32_antiflick_1355.sh --mutate ../driver/t32
 
