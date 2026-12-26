@@ -5443,3 +5443,9 @@ ORACLES += t41_reqbufs_2143_check
 .PHONY: t41_reqbufs_2143_check
 t41_reqbufs_2143_check:
 	sh ./check_t41_reqbufs_2143.sh --mutate
+
+# openimp #2502: T41 masks, ISP OSD and draw units end with the sensor session (stock tisp_init 0x20610)
+CHECK_TARGETS += t41_mscaler_session_2502_check
+.PHONY: t41_mscaler_session_2502_check
+t41_mscaler_session_2502_check:
+	sh ./check_t41_mscaler_session_2502.sh --mutate
