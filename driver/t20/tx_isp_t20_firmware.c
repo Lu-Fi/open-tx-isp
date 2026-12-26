@@ -3785,20 +3785,12 @@ int32_t isp_io_write_sample(int32_t bus, int32_t addr, int32_t value, char sampl
             mask = 0xffff;
             return APICAL_WRITE_32(word_addr, (val & ~(mask << (shift & 0x1f))) | (value << (shift & 0x1f)));
         }
-        word_addr = addr & 0xfffffffc;
-        val = APICAL_READ_32(word_addr);
-        shift = (addr & 3) << 3;
-        mask = 0xff;
-        return APICAL_WRITE_32(word_addr, (val & ~(mask << (shift & 0x1f))) | (value << (shift & 0x1f)));
+        return 0;	/* misaligned: no write (stock 0x16f08, openimp #1957) */
     }
     if (size == 4) {
         if ((addr & 3) == 0)
             return APICAL_WRITE_32(addr, value);
-        word_addr = addr & 0xfffffffc;
-        val = APICAL_READ_32(word_addr);
-        shift = (addr & 2) << 3;
-        mask = 0xffff;
-        return APICAL_WRITE_32(word_addr, (val & ~(mask << (shift & 0x1f))) | (value << (shift & 0x1f)));
+        return 0;	/* misaligned: no write (stock 0x16f28) */
     }
     if (size == 1) {
         word_addr = addr & 0xfffffffc;
@@ -4313,7 +4305,12 @@ handle_op:
 			reg = (uint32_t)p[1] + offset;
 			buf = (uintptr_t)p + 2;
 
-			if (len < 5) {
+			/* stock 0x17c44: longer masked writes are skipped (openimp #1957) */
+			if (len >= 5) {
+				p = (void *)(uintptr_t)((uintptr_t)p + (2 + (len << 1)));
+				continue;
+			}
+			{
 				uint8_t local_buf[8];
 				memcpy(local_buf, (uintptr_t)buf, len << 1);
 				buf = local_buf;
@@ -5523,8 +5520,9 @@ int32_t selftest_calibration_revision(uint32_t unused_ctx, uint32_t unused_value
 		uint32_t no = *(uint8_t *)&sensor_no;
 
 		*result = (date << 8) | (no << 24);
+		return 0;
 	}
-	return 0;
+	return 2;	/* stock 0x19ab0 */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001a444 origin=model_output original=isp_system_state */
@@ -10946,7 +10944,7 @@ int32_t iridix_initialize(int32_t *fsm)
 		while (i < len) {
 			val = lut_ptr[i];
 			APICAL_WRITE_32(0x1c00, (uintptr_t)i & 0xff);
-			APICAL_WRITE_32(0x1c04, val);
+			APICAL_WRITE_32(0x1c04, val & 0xffff);	/* stock 0x212f0: lhu */
 			i++;
 		}
 		byte_val = ((struct t20_fsm_iridix *)iridix_fsm)->strength_target;
@@ -13856,10 +13854,10 @@ uint32_t sensor_fsm_process_state(int32_t *fsm_ptr)
 			new_state = 5;
 			break;
 		case 5:
-			/* The flag is cleared asynchronously; re-enter this
-			 * state until it has cleared. */
+			/* wait for the next event while the flag is set
+			 * (stock 0x26c50 returns, openimp #1957) */
 			if (fsm->field_d8 != 0)
-				continue;
+				return fsm->field_d8;
 			new_state = 1;
 			break;
 		}
@@ -13885,10 +13883,11 @@ int32_t sensor_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 				sensor_load_vars();
 				next = 2;
 				continue;
-			} else if (state == 2) {
+			} else if (state == 3) {
+				/* stock 0x26d24: count down and stay in the calibrate state */
 				sfsm->calibrate_countdown -= 1;
-				next = 3;
-				continue;
+				sensor_fsm_process_state(fsm_ptr);
+				return 1;
 			} else {
 				return 0;
 			}
@@ -19381,8 +19380,9 @@ int32_t noise_reduction_update(struct tx_isp_t20_nr_state *state)
 	const u16 *table = (void *)(uintptr_t)_GET_MOD_ENTRY16_PTR(table_idx);
 	u32 value;
 
+	/* stock 0x2e6f8: the row count is always that of table 0x51 */
 	value = calc_modulation_u16((u16)(total_gain >> 8), (u16 *)table,
-		_GET_ROWS(table_idx));
+		_GET_ROWS(T20_CAL_NOISE_PROFILE_START));
 	APICAL_WRITE_32(0x448,
 		(APICAL_READ_32(0x448) & 0xffffff00) | (value & 0xff));
 

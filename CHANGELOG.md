@@ -361,6 +361,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the written table and applies it to the new bank. The library still reads the bank's own table, so a second set does not add
   up. Other table edits end at the switch as before, and a new session starts without the old strength.
 - Guard: `tests/t30_dn_strength_2546.py`, 19 mutants. Host proof only, no T30 camera.
+
+## 2026-12-27: T10/T20 firmware: seven rarely used branches equal the stock module (openimp #1957)
+- Misaligned 16 / 32-bit register writes are dropped (0x16f08, 0x16f28), masked sequence writes of 5 or more bytes are
+  skipped (0x17c44), the calibration revision SET returns 2 (0x19ab0), the 32-bit iridix table writes the low halfword
+  (0x212f0), the noise profile uses the row count of table 0x51 (0x2e6f8), the sensor FSM returns while its flag is set
+  (0x26c50, ours looped for ever) and event 11 counts down in state 3 (0x26d24).
+- None of them is reached by the shipped tables and controls, so no visible change. `awb_range_high` keeps its signed
+  division (the stock unsigned one is wrong for a falling curve).
+- Guard `t20_fw_latent_1957_check` (6 mutants die).
+
 ## 2026-12-27: T10/T20 firmware does not spin or stop the kernel on a stuck ISP core or a zero exposure (openimp #1964)
 - The two polls of the ISP state bits (0x130 at a sensor mode change, 0x134 at every sensor start) end after 500 ms with
   one warning; stock (0x1a0e0, 0x31090) polls for ever.
