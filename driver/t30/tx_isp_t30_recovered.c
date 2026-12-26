@@ -16577,6 +16577,7 @@ ldc_core_ops_init0xe4:
         s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
         s3 = (uintptr_t)((int32_t)s3 >> 10);	/* OEM sra */
         printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
+        filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);	/* beyond vendor (openimp #2228): the OEM keeps the file open */
 
     }
 ldc_core_ops_init0x1cc:

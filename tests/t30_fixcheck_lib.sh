@@ -34,3 +34,21 @@ t30_kill_obj() {
 	if $3 "$W/m.o" > /dev/null; then echo "$N: mutant $1 SURVIVED"
 	else k=$((k + 1)); echo "$N: mutant $1 killed"; fi
 }
+#   t30_dev NAME               ERE of the differences from the vendor that docs/BEYOND_VENDOR.md lists for spec bigI_NAME
+#   t30_dev_check SPEC ERE     the spec has mismatches and every one of them matches ERE (all are printed and read)
+t30_dev() {
+	r='return vendor 0 ours (4294967274|4294967284)$'
+	case $1 in	# #2063: STREAM_ON (0x3000003) error returns -22 / -12 for 0, undo after a refused source; #2228: one more filp_close
+	t30_ncu_fmt) echo "^MISMATCH ncu_pad_event_handle\\(.*, 0x3000003, .*\\): ($r|pointer arg [0-9]+ byte \\+0x18c vendor [0-9a-f]+ ours 00 )" ;;
+	t30_ldc_pad) echo "^MISMATCH ldc_pad_event_handle\\(.*, 0x3000003, .*\\): ($r|pointer arg [0-9]+ byte \\+0x7 vendor 04 ours 03 )" ;;
+	t30_ldc_init) echo "^MISMATCH ldc_core_ops_init\\(.*\\): calls vendor \\[(.*'filp_open\\(\\)', '__kmalloc\\([^']*\\)', 'printk\\([^']*\\)'), (.*)\\] ours \\[\\1, 'filp_close\\(0x700000\\)', \\2\\]\$" ;;
+	esac
+}
+t30_dev_check() {
+	[ -n "$2" ] || return 1
+	python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/$1.spec" --n 300 --faultequal --max-fault-pct 50 --show 1000000 > "$W/dev" 2>&1
+	all=$(grep -c '^MISMATCH' "$W/dev"); sum=$(sed -n 's/^t33_binoracle: .* cases, \([0-9]*\) mismatches$/\1/p' "$W/dev")
+	new=$(grep '^MISMATCH' "$W/dev" | grep -vE "$2")
+	[ "${sum:-0}" -gt 0 ] && [ "$all" = "$sum" ] && [ -z "$new" ] || { echo "$1: $all of ${sum:-?} mismatches read; not documented: $(echo "$new" | head -2 | cut -c1-400)"; return 1; }
+	echo "$1: $sum documented differences, nothing else"
+}
