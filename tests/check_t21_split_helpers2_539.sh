@@ -33,4 +33,4 @@ done
 if [ -n "$mut" ]; then
 	python3 "$K/mut_t21_helpers.py" "$T21_OEM_KO" "$T21_RECOVERED_NOINL_O" --jobs "${JOBS:-4}" || { echo "$N: FAIL (helper mutants)"; exit 1; }
 fi
-echo "$N: ok"
+echo "$N: oracle ok"

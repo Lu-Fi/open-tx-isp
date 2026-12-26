@@ -29,6 +29,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   rewrite) and kept in a local store. `tests/check_t31_memopt_1154.sh` reads the stock default (`isp_memopt` in `.bss`)
   from the vendor module (`T31_OEM_KO`) instead and prints SKIP without it. Host test only, no device change.
 
+## 2026-12-26: tests: vendor proof for the T21 core / fs / vic probe functions (openimp #539, #2504)
+- New `t21_probes_539_check`: return value, call log and the filled device / channel blocks of `tx_isp_core_probe`,
+  `tx_isp_fs_probe` and `tx_isp_vic_probe` equal the stock module, error exits included (`tests/t21probe_*.spec`); every
+  single-instruction mutant inside them fails.
+- `tx_isp_fs_probe` after a failed framechan registration releases everything, stock does not (#2504, BEYOND_VENDOR row).
+  The behaviour is not new, it was undocumented and had no test. No driver change.
+
 ## 2026-12-26: tests: vendor proof for the T21 helpers and typed tables of the de-lift chain (openimp #539)
 - New `t21_split_helpers2_539_check`. The helpers `t21_s_ctrl_core`, `t21_s_ctrl_noop`, `t21_g_ctrl_noop` and
   `t21_sensor_forward_ioctl` sit inline in the stock parents: the vendor oracles of the parents pass and every

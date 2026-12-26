@@ -5230,3 +5230,9 @@ t40_fcopen_1927_check:
 CHECK_TARGETS += t21_split_helpers2_539_check
 t21_split_helpers2_539_check:
 	sh ./check_t21_split_helpers2_539.sh --mutate
+
+# openimp #539 / #2504: T21 core / fs / vic probe vs the stock ko, ours-only release after a failed framechan registration
+.PHONY: t21_probes_539_check
+CHECK_TARGETS += t21_probes_539_check
+t21_probes_539_check:
+	sh ./check_t21_probes_539.sh --mutate
