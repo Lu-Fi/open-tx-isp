@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T31 SetISPProcess no longer stops the stream, SetFWFreeze answers 0 (openimp #2517, #2494)
+- Tuning control 0x8000164 with any value but 1 set the bypass flag on a running pipeline. With it the core interrupt
+  handler returns early and QBUF drops the buffers, so no frame came until a reboot. The stock does the same (0x65f8,
+  0x6984c, 0x67fa0). The flag is now set only with `isp_bypass_graph=1`, the one setup that delivers frames without the
+  ISP core; otherwise the control answers 0, prints a warning and the picture goes on (docs/BEYOND_VENDOR.md).
+- The controls 0x8000165, 0x8000167 and 0x8000168 answer 0 without an effect like the stock (0x63e8).
+- Device proof T31X: 80 calls (20 rounds of 0, 1, a pointer, 2), each with a SetFWFreeze call, all answered 0 and the
+  stream ran on; before, the first value other than 1 stopped it for good.
+- Guard `tests/check_t31_bypass_2517.sh`: the real control arms on the host, red on the old code, 7 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
