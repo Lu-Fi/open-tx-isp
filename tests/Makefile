@@ -5806,3 +5806,9 @@ CHECK_TARGETS += t23_dequeue_delay_2108_check
 CHECK_TARGETS += t20_fw_bounds_1964_check
 t20_fw_bounds_1964_check:
 	sh ./check_t20_fw_bounds_1964.sh --mutate
+
+# openimp #1957: T10/T20 firmware branches outside the scenario replay equal the stock ko
+.PHONY: t20_fw_latent_1957_check
+CHECK_TARGETS += t20_fw_latent_1957_check
+t20_fw_latent_1957_check:
+	sh ./check_t20_fw_latent_1957.sh --mutate
