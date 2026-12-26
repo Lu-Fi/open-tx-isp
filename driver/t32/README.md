@@ -540,6 +540,14 @@ alias). Without it `sensor_common_init` creates `jz/sensor` again and the
 kernel warns `proc_dir_entry 'jz/sensor' already registered` at every
 sensor load (openimp #900).
 
+## Direct register mode (vendor `cfgMode` 0, openimp #1871)
+
+The vendor module queues register indices instead of addresses when `cfgMode` is not 0. `tisp_rcfg_init` (tx-isp-t32.ko
+0x1cbe8..0x1cc5c) sets it from the number of sensors: 0 for one sensor (word +900 of the init block is 1), 1 otherwise.
+This driver serves one sensor (`T32_MAX_VI` 1, `driver/t32/tx_isp_t32_core.c`), so it always runs the vendor's `cfgMode` 0
+state, and the AF, GSM, LCE and CLM init ports have only the address form. The oracle blocks `t32-afirq`, `t32-lceinit`
+and `t32-clminit` pin `cfgMode` to 0 for the same reason. A second sensor needs the index form first.
+
 ## Not yet (S4+)
 
 No tisp/3A, no IQ bin parsing (the bin's physical address is kept), no
