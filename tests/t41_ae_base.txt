@@ -15,3 +15,5 @@ accounted e517e7668 #1501 diagnostic: zero-divisor note carries the source line,
 patch 9b1c6725cc45bb3e902c478e4f5af3a3046c3f18 T41: custom-AE set after the AE de-init returns -EINVAL (openimp #2159)
 # #2152 t41_vae_calc_process mirrors ae_cache +584 / +588 (digital gains) into our own getter state after the vendor AE pass; the AE itself unchanged
 patch 1d0c6827d4945cb5f928be8b4cba06349eb86d10 T41: AE getters report the scene luma and the running digital gains (openimp #2152)
+# #2150 t41_vae_calc_process mirrors ae_cache +0x260 / +0x270 (integration limits) into our own getter state; the AE itself unchanged
+patch 17736075479e88b253d42a0da5250dc83340e0b2 T41: stop, WDR and debug-node waits have an end, integration limits follow the frame rate (openimp #2161, #2160, #2150)

@@ -301,6 +301,28 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t40_dn_lsc_nr_2129_check`: host run of the real LSC chain, 12 mutants; `t40_lsc_mirror_flip_1408_check` (vendor
   oracle) unchanged. Corner shading with a turned sensor: light box proof owed.
 
+## 2026-12-27: T41: the reported integration limits follow the frame rate (openimp #2150)
+- After SetSensorFPS the AE itself was right: the sensor driver's sync event reaches `tiziano_sync_sensor_attr`, which
+  updates the frame rate, frame length, limits and the flicker table. Device T41 .34 (sc5336), dark room, integration
+  after 30 -> 15 -> 25 -> 10 -> 25 fps: 1792 / 3592 / 2152 / 5392 / 2152 lines (frame length minus 8), brightness equal.
+- GetAeExprInfo and `isp-m0` kept the maximum of the stream start (1792), and a manual integration time was cut to it.
+  They now show the limits the AE runs with (`ae_cache` +0x260 / +0x270). Guard: `t41_ae_getters_2152_check`.
+
+## 2026-12-27: T41: stop, WDR and debug nodes no longer wait for ever (openimp #2160, #2161)
+- STREAMOFF waited without an end for the scaler output to finish its frame. With the sensor gone in the middle of a frame
+  the streamer could not be stopped and the module not be unloaded; now 2 s, then on like stock.
+- `tisp_s_wdr_en` polled the ISP idle bit without an end (stock too): 100000 reads.
+- Reading `/proc/t41_awb_dump` during an ISP stop could deadlock the stop (proc removal under the mutex the reader takes).
+- `echo snapyuv > /proc/jz/isp/isp-ivdc` without an IVDC stream hung for good and the next rmmod with it (stock too): 2 s,
+  and the snap request is withdrawn before the buffer is freed. No memory: refused instead of clearing address 0.
+  `savenv12` waits 10 s and survives a large count; `snapraw` mode 0 checks its allocation; a RAW inject larger than its
+  buffer is refused; `ae_kthread 1` twice does not leak threads.
+- RAW ring: a data type above 1 wrapped the frame size and passed the buffer check, now -EINVAL.
+- `/proc/jz/isp/isp-csi` was empty exactly when there were CSI errors to show.
+- `snapyuv` mode 0 above 4 MiB is refused without a kernel warning.
+- The event thread waits 20 jiffies like stock 0x215d4 (was 20 ms): fewer wake-ups without frames.
+- Proof: `t41_bounded_2161_check` (7 source mutants), `model_t41_bounded_2161.py` 204 cases, 0 mismatches, old code 64.
+
 ## 2026-12-27: T41: error paths of STREAMON, probe and core init leave nothing half done (openimp #2146, #2147, #2158)
 - STREAMON: a buffer the scaler refuses in the middle of the list now gives all buffers back (`__vb2_queue_cancel`); the
   next STREAMON queued the first ones twice. A failed deferred link stops the stream again.
@@ -315,8 +337,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   bypass bit 0 (`tisp_blc_again_update` 0x36610), GIB unless bit 5 (`tisp_gib_a_gain_update` 0x334d0). Ours had the
   update switched off by default (`t41_safe_gain_fanout_mask` bit 0), so the GIB registers 0x8030.. stayed at the gain
   of the stream start until the next day/night switch.
-- All 54 T41 sensor bins at hand run GIB with a table that depends on the gain, for example sc4336p 3731 at gain 1 and
-  2998 at gain 1024 (16 = one 8-bit step), sc5239 404 and 1845. BLC is bypassed in all of them.
+- The tuning bins of 47 of the 51 T41 sensors at hand run GIB with a table that depends on the gain (12-bit codes, index = log2 of the
+  gain): sc5336 day 260 up to gain 4 and 272 from gain 256, cv4001 200 and 211, night: jxf51 68 and 105, os04d10 255 and 232.
+  BLC is bypassed in all but one of them (imx515).
 - Proof: `t41_gain_black_2156_check` (4 source mutants), `oracle_t41_gain_black_2156.py` 1200 states with five gain steps
   each vs stock, 20016 register writes, 0 mismatches, every instruction of both functions.
 
