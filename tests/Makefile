@@ -5818,3 +5818,9 @@ t20_fw_latent_1957_check:
 CHECK_TARGETS += t20_core_open_race_1959_check
 t20_core_open_race_1959_check:
 	sh ./check_t20_core_open_race_1959.sh --mutate
+
+# openimp #2532: T10/T20 channel open before the first ISP init does not reach the firmware (beyond vendor)
+.PHONY: t20_chan_open_early_2532_check
+CHECK_TARGETS += t20_chan_open_early_2532_check
+t20_chan_open_early_2532_check:
+	sh ./check_t20_chan_open_early_2532.sh --mutate

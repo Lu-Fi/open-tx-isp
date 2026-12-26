@@ -2203,6 +2203,12 @@ static long isp_core_ops_private_ioctl(struct tx_isp_core_device *core, struct i
 			ret = isp_core_frame_channel_crop_capture(core, ctl->value);
 			break;
 		case TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_SET_CROP:
+			/* #2532: the open of a channel node ends here; before the first init the
+			 * firmware context is NULL (stock _update_ds 0x21920 oopses) */
+			if (atomic_read(&core->state) == TX_ISP_STATE_STOP) {
+				ret = -EPERM;
+				break;
+			}
 			ret = isp_core_frame_channel_set_crop(core, ctl->value);
 			if (!ret)
 				t2x_fcrop_chan_changed(core, ((frame_chan_vdev_t *)ctl->value)->index);
@@ -2211,6 +2217,10 @@ static long isp_core_ops_private_ioctl(struct tx_isp_core_device *core, struct i
 			ret = isp_core_frame_channel_scaler_capture(core, ctl->value);
 			break;
 		case TX_ISP_PRIVATE_IOCTL_FRAME_CHAN_SET_SCALER:
+			if (atomic_read(&core->state) == TX_ISP_STATE_STOP) {
+				ret = -EPERM;
+				break;
+			}
 			ret = isp_core_frame_channel_set_scaler(core, ctl->value);
 			if (!ret)
 				t2x_fcrop_chan_changed(core, ((frame_chan_vdev_t *)ctl->value)->index);
