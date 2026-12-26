@@ -301,6 +301,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t40_dn_lsc_nr_2129_check`: host run of the real LSC chain, 12 mutants; `t40_lsc_mirror_flip_1408_check` (vendor
   oracle) unchanged. Corner shading with a turned sensor: light box proof owed.
 
+## 2026-12-27: T41: error paths of STREAMON, probe and core init leave nothing half done (openimp #2146, #2147, #2158)
+- STREAMON: a buffer the scaler refuses in the middle of the list now gives all buffers back (`__vb2_queue_cancel`); the
+  next STREAMON queued the first ones twice. A failed deferred link stops the stream again.
+- A failed start of the ISP firmware thread undoes `tisp_init`; before, every later start ended with -EBUSY until reboot.
+- A misc device that could not be registered is no longer deregistered (oops at unload, stock has the same fault).
+- A second sensor channel is refused with -EBUSY instead of loading its tuning file over the live banks of the first.
+- Proof: `t41_error_paths_2146_check` (4 source mutants) with `model_t41_error_paths_2146.py`, 900 cases, 0 mismatches,
+  old code 603; `t41_bin_loader_2158_check` 300 cases, 0 mismatches, old code 85.
+
 ## 2026-12-27: T41: the black level follows the gain, dark pictures no longer keep the black level of the stream start (openimp #2156)
 - Stock `tisp_long_tgain_update` (tx-isp-t41.ko 0x1d8e8) works out the black level again on every gain change: BLC unless
   bypass bit 0 (`tisp_blc_again_update` 0x36610), GIB unless bit 5 (`tisp_gib_a_gain_update` 0x334d0). Ours had the
