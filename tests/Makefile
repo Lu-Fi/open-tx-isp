@@ -4919,6 +4919,12 @@ CHECK_TARGETS += t40_isr_burst_2498_check
 t40_isr_burst_2498_check:
 	sh ./check_t40_isr_burst_2498.sh --mutate ../driver/t40
 
+# T40: the privacy mask enable word 0x16014 has one writer, the mask code (openimp #2468, #2471)
+.PHONY: t40_mask_word_2468_check
+CHECK_TARGETS += t40_mask_word_2468_check
+t40_mask_word_2468_check:
+	sh ./check_t40_mask_word_2468.sh --mutate ../driver/t40
+
 # proof_audit.py rates a conf against the vendor module of its own SoC, in the block run and the global run alike (openimp #1885)
 .PHONY: proof_audit_soc_1885_check
 CHECK_TARGETS += proof_audit_soc_1885_check

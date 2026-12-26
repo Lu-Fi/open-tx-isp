@@ -83,6 +83,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `core_ops_cb_storm_latch`, default off.
 - Guard `tests/check_t40_isr_burst_2498.sh`: the real function with jiffies standing still, red on the old code.
 
+## 2026-12-26: T40 privacy masks stay in every frame when the scaler is programmed (openimp #2468, #2471)
+- Every scaler programming (channel start / stop, flip, AutoZoom, format) wrote 0 to the mask enable word 0x16014 in the
+  running frame and put the channel enable bits into its shadow register. The masks were missing for the rest of the
+  frame on all channels, sometimes for the whole stream, and the enable bits of removed blocks came back.
+- Only `Tzn_Msca_Shd_mask` writes 0x16014 now, as in the vendor module (tx-isp-t40.ko 0x6cc1c; `Tzn_Msca_cfg_load` 0x6c008
+  never touches it). The bring-up parameter `t40_msca_shadow_write_load_mask` is removed.
+- Guard `tests/check_t40_mask_word_2468.sh`: one writer, and the size of a block depends on its enable byte only.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
