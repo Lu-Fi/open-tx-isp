@@ -453,6 +453,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: `t41_ae_getters_2152_check` (6 source mutants), `oracle_t41_ae_scene_luma_2152.py` 1500 states vs stock, 0
   mismatches, 105/105 instructions.
 
+## 2026-12-26: T30 lifecycle error paths: no leak per ISP start, no double unregister (openimp #2071)
+- `init_semaphore` allocated a new firmware semaphore at every core init and never freed the old one (stock 0x10850 too);
+  there is one now. An allocation failure left the firmware thread spinning.
+- Misc nodes are unregistered only when they are registered and only once: a failed graph setup unregistered the child nodes
+  in its rollback and again in the child removes, and nodes that were never registered hit a NULL list.
+- `ispcore_activate_module` tests the channel states before it switches the clocks on (stock returns -1 with them on);
+  a failed `kthread_run` switches the firmware interrupts off again.
+- Guard `t30_lifecycle_2071_check`: real function texts on the host, 5 + 3 mutants. No camera run.
+
 ## 2026-12-26: T30 a second program on /dev/tx-isp no longer stops the picture when the first one closes (openimp #2064, beyond vendor)
 - The open count was only raised when it was already non-zero (stock tx-isp-t30.ko 0x197e8 / 0x19e64), so it stayed 0: every
   open activated the ISP again and the first close switched off clocks, firmware thread and sensor under the other opener.
