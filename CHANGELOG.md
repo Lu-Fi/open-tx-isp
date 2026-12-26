@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T10/T20: opening a frame channel node before the first sensor start no longer oopses (openimp #2532)
+- `cat /dev/video1` (or any tool) after the module load and before the first S_INPUT crashed and rebooted the camera: the
+  open resets crop and scaler through the firmware, whose crop FSM has no ISP pointer yet (`_update_ds`, stock 0x21920
+  reads through the same NULL). The core now refuses SET_CROP / SET_SCALER with -EPERM while the ISP is stopped; the open
+  itself still succeeds.
+- Guard `t20_chan_open_early_2532_check` (3 mutants die).
+
 ## 2026-12-27: T10/T20 channel nodes, gamma proc write and sensor deselect in a safe order (openimp #1959, #1951)
 - `isp_core_frame_channel_init` sets `core->chans`, the FIFOs and the locks before the first /dev/video node is
   registered; an open right after the registration used a NULL `core->chans`. A failed set-up clears the pointer.
