@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T30 core / CSI / mscaler: four small faults fixed, the other differences documented (openimp #2069)
+- `tx_isp_csi_remove` gives the CSI-2 reset its low pulse again (stock tx-isp-t30.ko 0x140..0x15c writes twice; the lift had
+  folded it into one write without an edge).
+- `private_i2c_del_driver` drops the core's sensor attribute only when the leaving driver owns it; unloading any other
+  sensor module stopped the AE of the active sensor.
+- `ispcore_pad_event_handle` answers 0 for a missing or undefined pad on every event like stock; it tested the type only
+  for STREAM_OFF and read through a NULL pad.
+- `mscaler_sync_sensor_attr` no longer unlocks a mutex it never took in its three error exits (stock 0x160f0 does).
+- Guard `t30_core_small_2069_check`: real function texts on the host, 6 mutants. No camera run.
+
 ## 2026-12-26: T30 firmware API: AWB range low, register writes, test pattern and histogram like the vendor (openimp #2068)
 - `awb_range_low` (stock tx-isp-t30.ko 0x21ccc) dropped the interpolated R/G value and stored the gain of the lower table
   point; R/G and B/G are now both interpolated and cut to 16 bits (0x220e8, 0x22110). Low end of the AWB range was too red

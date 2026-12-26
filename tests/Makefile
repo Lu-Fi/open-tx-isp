@@ -5517,3 +5517,9 @@ t30_lifecycle_2071_check:
 CHECK_TARGETS += t30_fw_api_2068_check
 t30_fw_api_2068_check:
 	sh ./check_t30_fw_api_2068.sh --mutate
+
+# openimp #2069: T30 CSI reset pulse, sensor attribute owner, undefined pad, mscaler mutex
+.PHONY: t30_core_small_2069_check
+CHECK_TARGETS += t30_core_small_2069_check
+t30_core_small_2069_check:
+	python3 ./t30_core_small_2069_host.py

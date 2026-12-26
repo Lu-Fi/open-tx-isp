@@ -12663,6 +12663,9 @@ int64_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t direct
 	struct tx_isp_t30_subdev_pad *pad = (void *)ctx;
 	struct tx_isp_t30_core_output_channel *chan;
 
+	/* the OEM tests the pad type before its event switch (openimp #2069) */
+	if (!pad || !pad->type)
+		return 0;
 	switch (value) {
 	case TX_ISP_FRAME_EVENT_GET_FORMAT:
 		return tx_isp_t30_ispcore_get_format(pad, (void *)direction);
@@ -12690,8 +12693,7 @@ int64_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t direct
 		return tx_isp_t30_ispcore_stream_on(pad);
 	case TX_ISP_FRAME_EVENT_STREAM_OFF:
 	default:
-		/* the vendor tests the pad type before its event switch */
-		if (pad->type && value == TX_ISP_FRAME_EVENT_STREAM_OFF)
+		if (value == TX_ISP_FRAME_EVENT_STREAM_OFF)
 			return ispcore_frame_channel_streamoff_isra_0(ctx);
 		return 0;
 	}
@@ -15114,9 +15116,18 @@ void private_i2c_del_driver(struct i2c_driver *driver)
      * module's data.  The AE interrupt path reads it, so drop it before the
      * sensor module goes away (rmmod of a bound sensor oopsed in
      * tx_isp_t30_simple_ae_update with the pointer into freed module memory).
+     * Only for the module that owns the attribute: another sensor driver that
+     * leaves must not stop the AE of the active one (openimp #2069).
      */
-    if (ispcore)
-        ((struct tx_isp_t30_core_sensor_view *)ispcore)->sensor_attr = 0;
+    struct tx_isp_t30_core_sensor_view *core = ispcore;
+    bool own;
+
+    preempt_disable();
+    own = core && core->sensor_attr && __module_address((unsigned long)core->sensor_attr) ==
+          __module_address((unsigned long)driver);
+    preempt_enable();
+    if (own)
+        core->sensor_attr = 0;
     i2c_del_driver(driver);
 }
 
@@ -17612,6 +17623,7 @@ irqreturn_t mscaler_core_interrupt_service_routine(
 }
 
 /* OEM mscaler_sync_sensor_attr (ko 0x160f0) */
+/* Beyond vendor (openimp #2069): the OEM error exits unlock mlock, which this function never takes. */
 int32_t mscaler_sync_sensor_attr(void *subdev, void *video_in)
 {
 	struct tx_isp_t30_frame_image_format fmt;
@@ -17668,7 +17680,6 @@ int32_t mscaler_sync_sensor_attr(void *subdev, void *video_in)
 			if (width > source_width || height > source_height) {
 				isp_printf(2, "ISP crop output resolution is wrong(%d*%d)!\n",
 					   width, height);
-				private_mutex_unlock(&mscaler->mlock);
 				return -EPERM;
 			}
 			top = ((u32)ispcroptl >> 16) & 0xffff;
@@ -17690,7 +17701,6 @@ int32_t mscaler_sync_sensor_attr(void *subdev, void *video_in)
 			if (width > source_width || height > source_height) {
 				isp_printf(2, "ISP scaler output resolution is wrong(%d*%d)!\n",
 					   width, height);
-				private_mutex_unlock(&mscaler->mlock);
 				return -EPERM;
 			}
 			fmt.scaler_out_width = width;
@@ -17707,7 +17717,6 @@ int32_t mscaler_sync_sensor_attr(void *subdev, void *video_in)
 	if (fmt.pix.width > 2592 || fmt.pix.height > 2048) {
 		isp_printf(2, "ISP output resolution is wrong(%d*%d)!!!\n",
 			   fmt.pix.width, fmt.pix.height);
-		private_mutex_unlock(&mscaler->mlock);
 		return -EPERM;
 	}
 
@@ -36543,8 +36552,11 @@ int tx_isp_csi_remove(struct platform_device *pdev)
 	private_platform_set_drvdata(pdev, NULL);
 	dump_csd = NULL;
 	if (!IS_ERR_OR_NULL(sd->base)) {
+		/* OEM 0x140..0x15c: CSI2_RESETN low, then high (two writes, openimp #2069) */
 		value = readl(sd->base + 0x10);
-		writel((value & ~BIT(0)) | BIT(0), sd->base + 0x10);
+		writel(value & ~BIT(0), sd->base + 0x10);
+		value = readl(sd->base + 0x10);
+		writel(value | BIT(0), sd->base + 0x10);
 	}
 	if (csd && csd->phy_base) {
 		private_iounmap(csd->phy_base);
