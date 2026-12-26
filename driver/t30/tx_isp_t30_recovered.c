@@ -8047,6 +8047,28 @@ static inline void tx_isp_t30_vic_write(void __iomem *base, u32 reg, int val)
  *  bits 0x38080 = 12-bit Bayer, 0x6240 = 10-bit, 0xc0003 = 8-bit;
  *  0x1004 RGB565, 0x1008 RGB555/BGR565, 0x2002..0x2005 and 0x2011 YUV422.
  */
+/*
+ * Beyond vendor (openimp #2063): the OEM (0x12c..0x130) reads VIC_CONTROL in a loop without an end.  500 ms, then
+ * -ETIMEDOUT; the first reads spin, the normal answer comes within microseconds.
+ */
+static int tx_isp_t30_vic_wait_idle(void __iomem *vic)
+{
+	unsigned long end = jiffies + msecs_to_jiffies(500);
+	unsigned int spin = 100;
+
+	while (readl(vic + TX_ISP_T30_VIC_CONTROL)) {
+		if (time_after(jiffies, end))
+			return readl(vic + TX_ISP_T30_VIC_CONTROL) ? -ETIMEDOUT : 0;
+		if (spin) {
+			spin--;
+			udelay(10);
+		} else {
+			msleep(1);
+		}
+	}
+	return 0;
+}
+
 int tx_isp_vic_start(struct tx_isp_t30_vic_device *vsd)
 {
 	void __iomem *vic = vsd->sd.base;
@@ -8102,8 +8124,11 @@ int tx_isp_vic_start(struct tx_isp_t30_vic_device *vsd)
 				     (val << 16) | height);
 		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_FRM_ECC, 1);
 		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 2);	/* REG_ENABLE */
-		while (*(volatile int *)((char *)vic + TX_ISP_T30_VIC_CONTROL) != 0)
-			;
+		val = tx_isp_t30_vic_wait_idle(vic);
+		if (val) {
+			isp_printf(2, "VIC doesn't leave the reset state!\n");
+			return val;
+		}
 		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 1);	/* START */
 		return 0;
 	} else if (dbus_type == TX_ISP_T30_DBUS_DVP) {
@@ -8237,7 +8262,9 @@ int vic_core_s_stream(struct tx_isp_t30_subdev *sd, int enable)
 	ret = 0;
 	if (current_state != 4) {
 		ret = tx_isp_vic_start(vic_dev);
-		vic_dev->state = 4;
+		/* beyond vendor (#2063): the OEM takes state 4 after a failed start too, the retry then skips it */
+		if (!ret)
+			vic_dev->state = 4;
 	}
 
 	return ret;
@@ -14064,9 +14091,12 @@ int32_t _GET_LUT_PTR(uint32_t ctx)
 {
 	int32_t entry = _GET_LOOKUP_PTR(ctx);
 
-	/* The OEM firmware deliberately stops here on an invalid calibration. */
-	while (!entry)
-		cpu_relax();
+	/*
+	 * Beyond vendor (openimp #2063): the OEM loops here for ever, with the interrupts off when an interrupt
+	 * path asks.  No table: a page of zeros (_GET_ROWS / _GET_LEN / _GET_SIZE are 0 too) and one warning.
+	 */
+	if (WARN_ONCE(!entry, "tx-isp-t30: no calibration table %u\n", ctx))
+		return (int32_t)empty_zero_page;
 
 	return *(int32_t *)(uintptr_t)entry;
 }
@@ -15985,11 +16015,13 @@ static int tx_isp_t30_ncu_stream_on(struct tx_isp_t30_subdev_pad *pad)
 	if (inpad->link.flag & BIT(4)) {	/* DDR input: queue the isp_m2 buffers to the source */
 		if (!ncu->num_inbufs) {
 			isp_printf(2, "Please config isp_m2_bufs when insmod driver!\n");
+			ret = -EINVAL;	/* beyond vendor (#2063): the OEM returns 0 without a stream */
 			goto out_free_ref;
 		}
 		addr = isp_malloc_buffer(ncu->num_inbufs * ncu->fmt.pix.sizeimage);
 		if (!addr) {
 			isp_printf(2, "ispmem isn't enough!\n");
+			ret = -ENOMEM;
 			goto out_free_ref;
 		}
 		for (index = 0; index < ncu->num_inbufs; index++) {
@@ -16041,6 +16073,7 @@ failed_buffers:
 	if (ncu->num_inbufs) {
 		tx_isp_send_event_to_remote(inpad, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, NULL);
 		isp_free_buffer(addr);
+		ncu->buf_addr = 0;
 	}
 out_free_ref:
 	if (ncu->ref_frame_addr) {
@@ -17080,13 +17113,13 @@ int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3)
             if (buf_count == 0) {
                 isp_printf(2, "Please config isp_m1_bufs when insmod driver!\n", 0);
                 private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-                return 0;
+                return -EINVAL;	/* beyond vendor (#2063): the OEM returns 0 without a stream, also below */
             }
             buf = isp_malloc_buffer(buf_count * buf_size);
             if (buf == 0) {
                 isp_printf(2, "ispmem isn't enough!\n", 0);
                 private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
-                return 0;
+                return -ENOMEM;
             }
             for (j = 0; j < *(int32_t *)((char *)dev + 0x1c0); j++) {
                 uint32_t *entry = (uint32_t *)(*(uintptr_t *)((char *)dev + 0x1b8) + ((uintptr_t)j << 4));
@@ -17172,6 +17205,11 @@ int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3)
             ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(remote), (uintptr_t)(TX_ISP_T30_FRAME_EVENT_FREE_BUFFER), (uintptr_t)(0));
             isp_free_buffer(buf);
         }
+        /* beyond vendor (#2063): the OEM stays RUNNING with the freed block, stream-off frees it again */
+        *(int32_t *)((char *)dev + 0x1bc) = 0;
+        *(int32_t *)((char *)dev + 0x178) = TX_ISP_T30_MODULE_INIT;
+        *(uint8_t *)((char *)remote + 7) = TX_ISP_ABI_PADSTATE_LINKED;
+        *(uint8_t *)((char *)arg1 + 7) = TX_ISP_ABI_PADSTATE_LINKED;
         private_mutex_unlock((struct mutex *)((char *)dev + 0x1dc));
         return r;
         }
@@ -23271,6 +23309,25 @@ int32_t ds2_pipe_status(int32_t unused_ctx, int32_t value, char direction,
 	return 0;
 }
 
+/*
+ * Wait until the ISP input port leaves its mode (bits 2:0 of 0x130 request / 0x134 status).  Beyond vendor
+ * (openimp #2063): the OEM loops have no end; the port stops at a frame edge, so 500 ms is enough.  No sleep:
+ * the FSM code may run in interrupt context.
+ */
+static int tx_isp_t30_wait_input_port_idle(uint32_t reg)
+{
+	unsigned int left = 50000;
+
+	while (APICAL_READ_32(reg) & 7) {
+		if (!left--) {
+			pr_err("tx-isp-t30: input port busy, 0x%x = 0x%08x\n", reg, APICAL_READ_32(reg));
+			return -ETIMEDOUT;
+		}
+		udelay(10);
+	}
+	return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002135c origin=model_output original=resolution_active_image */
 int32_t resolution_active_image(void *ctx, int32_t value, char direction, int32_t *result)
 {
@@ -23311,9 +23368,10 @@ int32_t resolution_active_image(void *ctx, int32_t value, char direction, int32_
 	val = APICAL_READ_32(0x130);
 	APICAL_WRITE_32(0x130, val & 0xfffffff8);
 
-	do {
-		val = APICAL_READ_32(0x130) & 7;
-	} while (val != 0);
+	if (tx_isp_t30_wait_input_port_idle(0x130)) {
+		*result = 1;
+		return 5;
+	}
 
 	apical_isp_raise_event(isp, 3);
 	apical_init_calibrations(new_mode);
@@ -36074,9 +36132,7 @@ int32_t apical_wdr_fs_isp_setup(int32_t ctx)
 
     APICAL_WRITE_32(0x130, APICAL_READ_32(0x130) & 0xfffffff8);
 
-    do {
-        val = APICAL_READ_32(0x134) & 7;
-    } while (val != 0);
+    tx_isp_t30_wait_input_port_idle(0x134);	/* a timeout is logged; the setup goes on (void in the OEM) */
 
     APICAL_WRITE_32(0xa40, (APICAL_READ_32(0xa40) & 0xfffffff0) | 5);
     APICAL_WRITE_32(0xa40, (APICAL_READ_32(0xa40) & 0xfffeffff) | 0x10000);
