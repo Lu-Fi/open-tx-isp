@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 VIC interrupt mask, MIPI start and raw capture routing documented (openimp #2124)
+- No code change. The MIPI start writes the same registers in the same order as stock since #1701
+  (`oracle_t40_vic_start.py --mipi`); its own steps, the interrupt sources that stay masked (`isp-w02` error counters 0) and
+  the VIC1 / VIC2 raw capture have rows in docs/BEYOND_VENDOR.md now.
+
 ## 2026-12-26: T40 SET_FMT refuses a wrong frame type, field or colorspace (openimp #2125)
 - Like stock `frame_channel_vidioc_set_fmt` (tx-isp-t40.ko 0xe404): type != 1, a field other than 0 / 4 or a colorspace
   other than 8 give `-EINVAL` before anything is programmed (before: accepted and rewritten). SET_FMT and GET_FMT return
