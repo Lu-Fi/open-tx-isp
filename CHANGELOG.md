@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T32/T33 two frame-done waits on one channel see every frame end (openimp #2483)
+- `IMP_ISP_Tuning_WaitFrameDone` cleared a flag that all callers of the channel share: a caller that entered just after a
+  frame end hid that frame from one already waiting, which then slept up to its timeout. Each caller now waits for a change
+  of the frame counter. The vendor modules share the flag too (tx-isp-t32.ko 0xb1dc, tx-isp-t33.ko 0x9aa8).
+- A timeout above 0x7fffffff was negative for the kernel and returned at once with a kernel message; it is clamped.
+- The unit stays as in the vendor modules: jiffies, 10 ms at HZ 100.
+- Guard `tests/check_t32_fdwait_2179.sh`: the two-caller case is red on the old code, 11 mutants.
+
 ## 2026-12-26: T32/T33 CSI host down at the last close, no ISP access without its clock (openimp #2176)
 - The last close of `/dev/tx-isp` left the CSI D-PHY out of shutdown, and the T32 pulsed its reset only once per module
   load. The vendor puts PHY_SHUTDOWNZ, DPHY_RSTZ and CSI2_RESETN to 0 at the slake (csi_core_ops_init, tx-isp-t32.ko

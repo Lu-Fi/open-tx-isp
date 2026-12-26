@@ -4,6 +4,8 @@
  * 0x8000091 get runs isp_frame_done_wait without a mutex and passes the user word to schedule_timeout as jiffies
  * (tx-isp-t32.ko 0xb1dc, tx-isp-t33.ko 0x9aa8).  Checked: t32_tc_lock is not held while the 0x91 get runs (and is
  * held for every other control), the timeout is the raw word, lock balance, the copy back.
+ * openimp #2483: a second caller that enters after the frame end does not hide it from the first; words above
+ * LONG_MAX are clamped.
  */
 #include <stdio.h>
 #include <string.h>
@@ -18,11 +20,17 @@ typedef unsigned int u32;
 #define T32_TX_A(p) ((u32)(unsigned long)(p))
 static int lock_depth, lock_max_in_gctrl, lock_in_sctrl, copies, t_last, waits;
 static long t_seen;
-static u32 t32_tc_core[512], t32_tc_isp[64], t32_tc_fd_cnt[T32_TC_CH][2] = { { 5, 6 }, { 7, 8 }, { 9, 10 } }, t32_tc_fd_flag[T32_TC_CH];
+static u32 t32_tc_core[512], t32_tc_isp[64], t32_tc_fd_cnt[T32_TC_CH][2] = { { 5, 6 }, { 7, 8 }, { 9, 10 } };
 static int t32_tc_fd_wq;
 #define mutex_lock(m) (lock_depth++)
 #define mutex_unlock(m) (lock_depth--)
-#define wait_event_interruptible_timeout(q, c, t) (waits++, t_seen = (t), 0)
+#define ACCESS_ONCE(x) (*(volatile __typeof__(x) *)&(x))
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#define wake_up_interruptible(q) ((void)(q))
+static int two, seen;		/* two: frame end, then a second caller, before the first one runs again */
+static void second(void);
+#define wait_event_interruptible_timeout(q, c, t) do { int first = two; waits++; t_seen = (t); if (first) second(); \
+	if (first) seen |= !!(c); else seen |= !!(c) << 1; } while (0)
 static void t32_tc_refresh(u32 ch) { (void)ch; }
 static int t32_tc_served(u32 id) { return id - T32_TC_ID_FIRST < 0x100; }
 static void t33_core_flip_request(u32 ch, u32 m) { (void)ch; (void)m; }
@@ -42,6 +50,14 @@ static int t32_tx_core_ops_g_ctrl(u32 ch, u32 isp, u32 ctrl)
 	return 0;
 }
 FD_BODIES
+static void second(void)
+{
+	u32 c[2];
+
+	two = 0;
+	t32_tunctl_frame_done(1);
+	t32_tx_os_isp_frame_done_wait(1, 5, c);
+}
 int main(void)
 {
 	static const u32 ws[] = { 0, 1, 10, 100, 2000, 0x7fffffff, 0x80000000u, 0xffffffffu };
@@ -50,14 +66,19 @@ int main(void)
 
 	for (ch = 0; ch < T32_TC_CH; ch++)
 		for (i = 0; i < sizeof(ws) / sizeof(ws[0]); i++) {
-			waits = 0; t32_tc_fd_flag[ch] = 1;
+			waits = 0; seen = 0;
 			r = t32_tx_os_isp_frame_done_wait(ch, ws[i], c);
-			if (r || t32_tc_fd_flag[ch] || c[0] != t32_tc_fd_cnt[ch][0] || c[1] != t32_tc_fd_cnt[ch][1] ||
-			    waits != (ws[i] != 0) || (ws[i] && t_seen != (long)ws[i])) {
+			if (r || seen || c[0] != t32_tc_fd_cnt[ch][0] || c[1] != t32_tc_fd_cnt[ch][1] ||
+			    waits != (ws[i] != 0) || (ws[i] && t_seen != (long)(ws[i] > 0x7fffffff ? 0x7fffffff : ws[i]))) {
 				printf("FAIL: wait ch %u %#x: r %d waits %d timeout %ld\n", ch, ws[i], r, waits, t_seen);
 				fails++;
 			}
 		}
+	two = 1; seen = 0;
+	t32_tx_os_isp_frame_done_wait(1, 5, c);
+	if (seen != 1) { printf("FAIL: two callers on one channel: %d\n", seen); fails++; }
+	t32_tc_fd_cnt[2][0] = ~0u; t32_tunctl_frame_done(2);
+	if (t32_tc_fd_cnt[2][0] || t32_tc_fd_cnt[2][1] != 11) { printf("FAIL: counter carry\n"); fails++; }
 	for (i = 0; i < 0x100; i++)
 		for (ch = 0; ch < 2; ch++) {
 			w[0] = 0; w[1] = ch; w[2] = T32_TC_ID_FIRST + i; w[3] = 0;
