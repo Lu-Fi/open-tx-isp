@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: tests: vendor proof for the T21 helpers and typed tables of the de-lift chain (openimp #539)
+- New `t21_split_helpers2_539_check`. The helpers `t21_s_ctrl_core`, `t21_s_ctrl_noop`, `t21_g_ctrl_noop` and
+  `t21_sensor_forward_ioctl` sit inline in the stock parents: the vendor oracles of the parents pass and every
+  single-instruction mutant inside the helpers fails them (`tools/ko_emu/mut_t21_helpers.py`; 94 killed, 12 answer every id
+  that the parent hands on like the original, checked by running the predicate).
+- Seven tables that are typed data now (`fs_channel_ops`, `ispcore_sensor_ops`, `isp_drivers`, `link1`, `tx_isp_devices`,
+  `vic_subdev_internal_ops`, `vin_subdev_internal_ops`) have the stock size and content, 57 words, pointers by name
+  (`tools/ko_emu/cmp_t21_typed_data.py`). `fs_channel_ops` `.owner` and `.poll` are ours on purpose (BEYOND_VENDOR row).
+
 ## 2026-12-26: T32/T33 anti-flicker, face AE and AE / AWB sets no longer leak into the next sensor session (openimp #2388)
 - A client that set no anti-flicker started with the 50 Hz of the streamer before it: the kept sets were cleared at
   the isp-m0 open (EnableTuning), after the stream-on of EnableSensor had already replayed them; before stream-on the

@@ -5061,3 +5061,9 @@ t32_skip_marker_1937_check:
 CHECK_TARGETS += t21_split_helpers_539_check
 t21_split_helpers_539_check:
 	sh ./check_t21_split_helpers_539.sh --mutate
+
+# openimp #539: T21 helpers split out of apical_isp_core_ops_[sg]_ctrl / subdev_sensor_ops_ioctl and the typed module tables vs the stock ko
+.PHONY: t21_split_helpers2_539_check
+CHECK_TARGETS += t21_split_helpers2_539_check
+t21_split_helpers2_539_check:
+	sh ./check_t21_split_helpers2_539.sh --mutate
