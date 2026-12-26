@@ -128,6 +128,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T30 no log lines from the interrupt or per call, no kernel address in the format ioctls (openimp #2073)
+- The bring-up traces in the frame-end interrupt (Iridix, AE every 32nd update, AWB) and the lines per ioctl, per
+  sub-device event, per link record and per SET_FORMAT are `pr_debug` now: nothing at the default log level. Errors stay.
+- `fmt.pix.priv` held the address of the kernel's format table entry in the SET / GET_FORMAT answers (stock too); it is 0.
+- Guard `t30_quiet_2073_check`: call graph from the interrupt handlers and the ioctls, 5 mutants. No camera run.
+
 ## 2026-12-26: T30 core / CSI / mscaler: four small faults fixed, the other differences documented (openimp #2069)
 - `tx_isp_csi_remove` gives the CSI-2 reset its low pulse again (stock tx-isp-t30.ko 0x140..0x15c writes twice; the lift had
   folded it into one write without an edge).
