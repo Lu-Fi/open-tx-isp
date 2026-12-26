@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: tests: vendor proof for the T21 core / fs / vic probe functions (openimp #539, #2504)
+- New `t21_probes_539_check`: return value, call log and the filled device / channel blocks of `tx_isp_core_probe`,
+  `tx_isp_fs_probe` and `tx_isp_vic_probe` equal the stock module, error exits included (`tests/t21probe_*.spec`); every
+  single-instruction mutant inside them fails.
+- `tx_isp_fs_probe` after a failed framechan registration releases everything, stock does not (#2504, BEYOND_VENDOR row).
+  The behaviour is not new, it was undocumented and had no test. No driver change.
+
 ## 2026-12-26: tests: vendor proof for the T21 helpers and typed tables of the de-lift chain (openimp #539)
 - New `t21_split_helpers2_539_check`. The helpers `t21_s_ctrl_core`, `t21_s_ctrl_noop`, `t21_g_ctrl_noop` and
   `t21_sensor_forward_ioctl` sit inline in the stock parents: the vendor oracles of the parents pass and every
