@@ -7033,7 +7033,7 @@ int32_t defect_pixel(int32_t arg1, int32_t arg2, char arg3);
 int32_t register_address(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
 int32_t register_size(void *ctx, int32_t value, char direction, int32_t *result);
 int32_t register_source(void *ctx, int16_t value, char direction, int32_t *result);
-int32_t register_value(void *arg1, char arg2, char arg3, uint32_t *arg4);
+int32_t register_value(void *arg1, int32_t arg2, char arg3, uint32_t *arg4);
 int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
 int32_t sharpening_strength(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
 int32_t fr_output_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
@@ -7205,7 +7205,7 @@ uint32_t apical_sbus_read_u8(struct t30_sbus_view *bus, uint32_t addr);
 uint32_t apical_sbus_read_u16(int32_t *dev, uint32_t addr);
 uint32_t apical_sbus_read_u32(struct apical_sbus_dev *dev, uint32_t offset);
 int32_t apical_sbus_write_u8(struct t20_sbus *bus, int32_t addr, uint32_t value);
-int32_t apical_sbus_write_u16(int32_t *arg1, uint32_t arg2, int16_t arg3);
+int32_t apical_sbus_write_u16(int32_t *arg1, uint32_t arg2, uint16_t arg3);
 int32_t apical_sbus_write_u32(struct apical_sbus_dev *dev, uint32_t reg, uint32_t val);
 int32_t sensor_init_output(void *sensor, int32_t height);
 int32_t sensor_hw_init(int32_t *arg1);
@@ -23323,9 +23323,8 @@ int32_t test_pattern(int32_t ctx, int32_t value, char direction, int32_t *result
 		return 0;
 	}
 
-	/* mode 0: OEM bounds-checks the API context (a0) against 4 here,
-	 * while `value` (a1) is the pattern written below */
-	if (ctx >= 4) {
+	/* mode 0: the pattern number is 0..3 (OEM 0x20768 sltiu v0,a1,4; the lift tested the context) */
+	if ((uint32_t)value >= 4) {
 		*result = 1;
 		return 5;
 	}
@@ -23996,8 +23995,8 @@ int32_t histogram_lum(uintptr_t ctx_addr, uint32_t value, uint32_t direction,
 
 	apical_api_buffer_data_size = 0;
 	isp->hist_request = 1;
-	*(uint32_t *)ret_addr = 0;
-	((int32_t (*)(uintptr_t))system_hw_interrupts_enable)(ctx_addr);
+	if (fw->irq_locked == 0)	/* OEM 0x21434: the holder of the lock enables them (openimp #2068) */
+		((int32_t (*)(uintptr_t))system_hw_interrupts_enable)(ctx_addr);
 	*(uint32_t *)ret_addr = 0;
 	return 0;
 }
@@ -24668,6 +24667,8 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 					: "r"(num), "r"(ct_span));
 				interp = div_result;
 			}
+			/* OEM 0x22070 / 0x220e8, 16 bits (openimp #2068: the lift dropped the red part) */
+			rg_lo = (rg_lo + interp) & 0xffff;
 
 			bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
 			bg_lo = *(uint16_t *)(bg_curve + idx_lo);
@@ -24689,7 +24690,7 @@ int32_t awb_range_low(uintptr_t obj, uint32_t val, uint32_t dir, uintptr_t res)
 				interp = div_result;
 			}
 
-			result = bg_lo - (uintptr_t)interp;
+			result = (bg_lo - (uintptr_t)interp) & 0xffff;	/* OEM 0x22110 */
 			*(uint32_t *)((char *)obj + T30_AWB_RANGE_LOW_CT100) = val * 100;
 
 			if (rg_lo != 0) {
@@ -25433,7 +25434,7 @@ int32_t register_source(void *ctx, int16_t value, char direction, int32_t *resul
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023b0c origin=model_output original=register_value */
-int32_t register_value(void *api, char value, char direction, uint32_t *result_out)
+int32_t register_value(void *api, int32_t value, char direction, uint32_t *result_out)
 {
 	struct t20_isp_ctx *isp = api;
 	struct t20_sbus *bus;
@@ -32061,7 +32062,7 @@ struct t30_sbus_write_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000308d8 origin=model_output original=apical_sbus_write_u16 */
-int32_t apical_sbus_write_u16(int32_t *ctx, uint32_t value, int16_t direction)
+int32_t apical_sbus_write_u16(int32_t *ctx, uint32_t value, uint16_t direction)
 {
 	int32_t flags = ((struct t30_sbus_write_view *)ctx)->flags;
 	uint32_t val = (uint32_t)(uint16_t)direction;
