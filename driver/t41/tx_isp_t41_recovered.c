@@ -572,7 +572,7 @@ t41_bringup_param_desc(t41_ae_flicker_profile,
  * ISP block.  Keep the first recovery deliberately narrow and independently
  * switchable: bit 0 is GIB, bit 1 is DMSC, bit 2 is LSC, bit 3 is TMO, and
  * bit 4 is YDNS, and bit 5 is SDNS.  DMSC and SDNS have matched live-frame
- * validation; keep the remaining reconstructed writers opt-in until each has
+ * validation, GIB (black level) equals stock (openimp #2156); keep the remaining reconstructed writers opt-in until each has
  * been compared against a matched stock frame.
  */
 #define T41_GAIN_FANOUT_GIB  BIT(0)
@@ -15561,6 +15561,7 @@ int32_t isp_core_create_aisp(struct t41_tuning_data *tuning)
     int32_t ret = private_misc_register(&tuning->misc);
     if (ret != 0) {
         isp_printf(2, "[%s %d] Failed to register misc device\n", "isp_core_create_aisp", 2400);
+        tuning->misc.fops = NULL;	/* openimp #2146: not registered, isp_core_delete_aisp leaves it alone */
         return ret;
     }
 
@@ -15574,7 +15575,8 @@ int32_t isp_core_delete_aisp(struct t41_tuning_data *tuning)
 {
     void *buffer;
 
-    misc_deregister(&tuning->misc);
+    if (tuning->misc.fops)
+        misc_deregister(&tuning->misc);
 
     buffer = tuning->buffer;
     if (buffer) {
@@ -19154,8 +19156,11 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
                iteration, node, buffer, buffer->node.next,
                buffer->state);
         ret = __enqueue_in_driver((uintptr_t)buffer);
-        if (ret)
+        if (ret) {
+            /* openimp #2147: take back the buffers already handed over, else the next STREAMON queues them twice */
+            __vb2_queue_cancel((void *)&ch->queue_type);
             return ret;
+        }
         node = buffer->node.next;
         iteration++;
     }
@@ -19199,8 +19204,10 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
                "t41: streamon deferred video-link=%d ret=%d graph=%p\n",
                t41_deferred_video_link, link_ret,
                (void *)t41_video_stream_owner);
-        if (link_ret)
+        if (link_ret) {
+            tx_isp_t41_frame_channel_streamoff(channel);	/* openimp #2147: no stream without its link */
             return link_ret;
+        }
         t41_deferred_video_link = -1;
     }
     return 0;
@@ -24186,6 +24193,14 @@ int64_t tx_isp_create_graph_and_nodes(uintptr_t ispdev)
                         misc_dereg(undo_subdev + 0x0c);
                     }
                 }
+                /* openimp #2146: no node is left, so tx_isp_subdev_deinit must not deregister one (list_del on NULL) */
+                for (undo = 0; undo < count; undo++) {
+                    uintptr_t undo_pdev = *(uint32_t *)(pdev_table + (undo * 8));
+                    uintptr_t undo_subdev = undo_pdev ? get_drvdata(undo_pdev) : 0;
+
+                    if (undo_subdev && (uint32_t)undo_subdev < (uint32_t)-4095)
+                        *(uint32_t *)((char *)undo_subdev + 0x34) = 0;
+                }
 
                 return -2;
             }
@@ -25931,6 +25946,14 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
      * 0x305b0 has no busy test at all: it overwrites and leaks). */
     if (*sensor_info_slot || *params_slot)
         return -EBUSY;
+    /*
+     * openimp #2158 B2-04: the tuning file buffer (m_bin +64) and the scaler state serve both channels.  Stock
+     * 0x1fed0 reads the second file over the banks the first channel runs on, with the size of the second.
+     */
+    if (((uint32_t *)(void *)tparamsP_storage)[channel ^ 1]) {
+        isp_printf(2, "tisp_init: channel%u runs, a second sensor is not supported\n", channel ^ 1);
+        return -EBUSY;
+    }
 
     memset((void *)&mscaler, 0, sizeof(mscaler_storage));
     /* stock keeps masks, OSD and draw units in mscaler: cleared with it (#2502) */
@@ -50999,6 +51022,15 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
             }
             if (!thread || IS_ERR(thread)) {
                 isp_printf(2, "ispcore_core_ops_init: firmware thread start failed\n");
+                /* openimp #2146: undo tisp_init like the off path, state 2 never gets there: the next start had -EBUSY */
+                *(uint32_t *)(core + 556) = 0;
+                if (t41_safe_tisp_teardown <= 0) {
+                    tisp_process_deinit(vinum);
+                    if (*(uint32_t *)(core + 296) < 3)
+                        tisp_disable_tuning();
+                    tisp_deinit(vinum);
+                }
+                memset(core + 736 + vinum * 132, 0, 132);
                 return -EINVAL;
             }
         }

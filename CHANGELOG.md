@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T41: error paths of STREAMON, probe and core init leave nothing half done (openimp #2146, #2147, #2158)
+- STREAMON: a buffer the scaler refuses in the middle of the list now gives all buffers back (`__vb2_queue_cancel`); the
+  next STREAMON queued the first ones twice. A failed deferred link stops the stream again.
+- A failed start of the ISP firmware thread undoes `tisp_init`; before, every later start ended with -EBUSY until reboot.
+- A misc device that could not be registered is no longer deregistered (oops at unload, stock has the same fault).
+- A second sensor channel is refused with -EBUSY instead of loading its tuning file over the live banks of the first.
+- Proof: `t41_error_paths_2146_check` (4 source mutants) with `model_t41_error_paths_2146.py`, 900 cases, 0 mismatches,
+  old code 603; `t41_bin_loader_2158_check` 300 cases, 0 mismatches, old code 85.
+
 ## 2026-12-27: T41: the black level follows the gain, dark pictures no longer keep the black level of the stream start (openimp #2156)
 - Stock `tisp_long_tgain_update` (tx-isp-t41.ko 0x1d8e8) works out the black level again on every gain change: BLC unless
   bypass bit 0 (`tisp_blc_again_update` 0x36610), GIB unless bit 5 (`tisp_gib_a_gain_update` 0x334d0). Ours had the

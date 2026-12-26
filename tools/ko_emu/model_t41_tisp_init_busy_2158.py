@@ -3,6 +3,7 @@
 
 tisp_init refuses a second init with -EBUSY before it touches the live state (openimp #2158 B2-11): our object in
 Unicorn, channel 0/1, tsbin / tparamsP slot of that channel set or clear, mscaler and tisp_par_info pre-filled.
+The other channel's tparamsP set is busy too (B2-04: one tuning file buffer for both).
 Busy: -EBUSY (-16), mscaler and the channel's par block unchanged.  Free: the run reaches the first allocation
 (private_vmalloc, stubbed: stops) with mscaler cleared and par = the 160-byte config (stock order of 0x305b0).
 """
@@ -15,7 +16,7 @@ M = 0xffffffff; KVA = 0x81000000; KSZ = 0x1000
 
 class Side:
     def __init__(self, path):
-        hle = {n: lambda e: 0 for n in ("t41_note", "printk", "__private_spin_lock_irqsave", "private_spin_unlock_irqrestore")}
+        hle = {n: lambda e: 0 for n in ("t41_note", "printk", "isp_printf", "__private_spin_lock_irqsave", "private_spin_unlock_irqrestore")}
         self.e = e = KoEmu(path, hle=hle, max_insns=200_000); e._regions = lambda: []
         e.uc.mem_map(KVA & 0x1fffffff, KSZ)
         for n in hle:
@@ -34,6 +35,7 @@ def gen(rnd, mslen):
     ts = [rnd.choice([0, KVA + 0x800]) for _ in range(2)]; tp = [rnd.choice([0, KVA + 0x900]) for _ in range(2)]
     if busy and not (ts[ch] or tp[ch]): ts[ch] = KVA + 0x800
     if not busy: ts[ch] = tp[ch] = 0
+    busy = busy or bool(tp[ch ^ 1])
     cfg = bytearray(rnd.randbytes(KSZ)); cfg[13:45] = b"sensorx\0".ljust(32, b"\0")
     return {"ch": ch, "busy": busy, "ts": ts, "tp": tp, "cfg": bytes(cfg), "ms": rnd.randbytes(mslen) , "par": rnd.randbytes(320)}
 

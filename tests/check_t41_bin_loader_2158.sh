@@ -14,6 +14,8 @@ src() {
 	awk '/^    if \(\*sensor_info_slot \|\| \*params_slot\)$/{b=1; next} b==1&&/^        return -EBUSY;$/{b=2; next}
 	     /memset\(\(void \*\)&mscaler, 0, sizeof\(mscaler_storage\)\);/{print (b==2 ? "ok" : "late"); exit}' "$T/i.c" | grep -qx ok ||
 		{ echo "check_t41_bin_loader_2158: tisp_init -EBUSY test must come before the mscaler / par writes"; return 1; }
+	awk '/tparamsP_storage\)\[channel \^ 1\]\) \{$/{b=1} b&&/^        return -EBUSY;$/{b=2} /memset\(\(void \*\)&mscaler, 0/{print (b==2 ? "ok" : "late"); exit}' "$T/i.c" | grep -qx ok ||
+		{ echo "check_t41_bin_loader_2158: a second channel must be refused before the shared file buffer is reused"; return 1; }
 	grep -q '^        night_offset < T41_BIN_BANK_MIN || declared_size - night_offset < T41_BIN_BANK_MIN) {$' "$1" ||
 		{ echo "check_t41_bin_loader_2158: tiziano_load_parameters bank minimum (T41_BIN_BANK_MIN)"; return 1; }
 	return 0
@@ -21,7 +23,7 @@ src() {
 src "$f" || exit 1
 if [ $mut = 1 ]; then
 	k=0
-	for e in 's/^    if (\*sensor_info_slot || \*params_slot)$/    if (*sensor_info_slot \&\& *params_slot)/' \
+	for e in 's/tparamsP_storage)\[channel ^ 1\]) {$/tparamsP_storage)[channel]) {/' 's/^    if (\*sensor_info_slot || \*params_slot)$/    if (*sensor_info_slot \&\& *params_slot)/' \
 		 '/^    if (\*sensor_info_slot || \*params_slot)$/,/return -EBUSY;/d' \
 		 's/night_offset < T41_BIN_BANK_MIN || declared_size - night_offset < T41_BIN_BANK_MIN) {$/night_offset < T41_BIN_BANK_MIN) {/'; do
 		sed "$e" "$f" > "$T/m.c"
