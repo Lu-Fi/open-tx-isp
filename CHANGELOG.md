@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T41 isp-w02 snapraw gets its buffer address, count and format (openimp #1658)
+
+- `vic_mdma_enable` ignored its three stack arguments: the lift kept them as zeroed locals, so the capture was
+  programmed with buffer address 0 (0x318 and the plane ring), buffer count 0 and format 0, and two of the plane
+  sums were scaled by 4. The vendor reads them at `tx-isp-t41.ko` 0x3750..0x375c (`lw 16(sp)`, `lw 20(sp)`,
+  `lbu 24(sp)`). Now the register program of the T40 twin. Oracle `oracle_t41_mdma_enable.py` against the vendor
+  module: 300 of 300 cases differed before, 0 of 2000 now; 4 input mutants die.
+
 ## 2026-12-26: T41 REQBUFS indexes the new buffers from the count after the free (openimp #2143)
 
 - `t41_frame_channel_reqbufs_clean` kept the buffer count read before `__vb2_queue_free()` as index base: a second
