@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 SET_FMT refuses a wrong frame type, field or colorspace (openimp #2125)
+- Like stock `frame_channel_vidioc_set_fmt` (tx-isp-t40.ko 0xe404): type != 1, a field other than 0 / 4 or a colorspace
+  other than 8 give `-EINVAL` before anything is programmed (before: accepted and rewritten). SET_FMT and GET_FMT return
+  field 4 / colorspace 8 like stock (were 1 / 3), so a format that was read back is accepted again. OpenIMP sends 1 / 4 / 8.
+- Guard `t40_set_fmt_2125_check`, 6 mutants.
+
 ## 2026-12-26: T40 TOP control words follow the bank: bit 8 switches the DMSC, bit 13 the MDNS (openimp #2126)
 - TOP 0x40 bit 13 (MDNS bypass) was set and cleared with our DMSC chain and the DMSC flag (bank byte 8) was never read. Now
   like stock `tisp_main_init` (tx-isp-t40.ko 0x1e2f8). 0x6c comes from the day bank's 24 flags at +0x40 at the block init;

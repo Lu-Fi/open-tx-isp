@@ -4313,6 +4313,12 @@ CHECK_TARGETS += t40_awb_irq_record_2238_check
 t40_awb_irq_record_2238_check:
 	sh ./check_t40_awb_irq_record_2238.sh --mutate
 
+# T40 SET_FMT type / field / colorspace checks like stock frame_channel_vidioc_set_fmt (openimp #2125)
+.PHONY: t40_set_fmt_2125_check
+CHECK_TARGETS += t40_set_fmt_2125_check
+t40_set_fmt_2125_check:
+	sh ./check_t40_set_fmt_2125.sh --mutate ../driver/t40
+
 # T40 TOP 0x40 bits 8 (DMSC) / 13 (MDNS) and 0x6c from the bank flags like stock tisp_main_init (openimp #2126)
 .PHONY: t40_top_gates_2126_check
 CHECK_TARGETS += t40_top_gates_2126_check
