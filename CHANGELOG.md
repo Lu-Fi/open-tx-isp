@@ -128,6 +128,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 /dev/tisp node is removed again, second create no longer writes through a wild pointer (openimp #2196)
+- `tisp_code_create_tuning_node` never stored the class it created, so `tisp_code_destroy_tuning_node` left `/sys/class/tisp`
+  and the device behind; stock (tx-isp-t40.ko 0x188bc) keeps it in `cls`. A second create without a destroy (`major != 0`)
+  wrote the device number through an uninitialised pointer; it is a local dev_t like stock (sp+24) now.
+- `tisp_process_init`: the message of the (unreachable) failure branch has its stock text and arguments.
+- Guard `t40_tisp_node_2196_check`: the real bodies on a chrdev / class model, 4 mutants.
+
 ## 2026-12-26: T40 VIC interrupt mask, MIPI start and raw capture routing documented (openimp #2124)
 - No code change. The MIPI start writes the same registers in the same order as stock since #1701
   (`oracle_t40_vic_start.py --mipi`); its own steps, the interrupt sources that stay masked (`isp-w02` error counters 0) and
