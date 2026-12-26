@@ -72,6 +72,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32 /proc/jz/sensor: min_fps and max_fps, empty files for unknown values (openimp #2083)
+- `sensorN/min_fps` and `max_fps` were missing on the T32. The vendor sinfo_show (tx-isp-t32.ko 0x1400..0x141c) prints them
+  from the words +0x384 / +0x388 of the sensor object.
+- A width, height or rate word of 0 printed "0"; the vendor prints nothing (0x138c, 0x13bc). Same on T32 / T33 now.
+- Guard `tests/check_t32_sinfo_2083.sh`: 5 mutants. Other SoCs are unchanged.
+
 ## 2026-12-26: T33 AE minimum EV and exposure list like its own module, wrong T32/T33 comments (openimp #2181, #2186)
 - T33: at the minimum exposure the driver counted "limited" frames as the T32 module does and then held the AE target. The
   T33 module clears the counter there (tx-isp-t33.ko 0x2c1b8 -> 0x2c074, 0x2c264; T32 module 0x2c774 counts).
