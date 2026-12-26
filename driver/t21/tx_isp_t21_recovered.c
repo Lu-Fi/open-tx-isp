@@ -13760,9 +13760,9 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 		return ret;
 	case 0x800456d1:
 		T21_STOP_TRACE("ioctl DESTROY_LINKS");
-		tx_isp_video_link_destroy_isra_1(base);
-		T21_STOP_TRACE("ioctl DESTROY_LINKS done");
-		return 0;
+		ret = tx_isp_video_link_destroy_isra_1(base);
+		T21_STOP_TRACE("ioctl DESTROY_LINKS ret=%d", ret);
+		return ret;
 	case 0x800456d2:
 		pr_debug("tx-isp-t21: ioctl link stream on\n");
 		return tx_isp_video_link_stream(base, 1);
