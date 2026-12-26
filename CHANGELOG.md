@@ -115,6 +115,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Another sensor, size or frame rate starts from the bin (with the fast approach).
 - Guard `t23_ae_session_keep_2529_check` (host model, 12 mutants). Device T23 .30, sc1a4t: mean luma of the first
   60 pictures 122..126 from the first picture on (before: 126, 16 x 16, up to 231, 112).
+## 2026-12-27: T10/T20 channel nodes, gamma proc write and sensor deselect in a safe order (openimp #1959, #1951)
+- `isp_core_frame_channel_init` sets `core->chans`, the FIFOs and the locks before the first /dev/video node is
+  registered; an open right after the registration used a NULL `core->chans`. A failed set-up clears the pointer.
+- `/proc/jz/isp/isp_gamma` refuses a write (-EPERM) while the ISP is stopped, as the de-hilight control already did.
+- Deselecting the sensor waits for the ISP IRQ thread (`synchronize_irq`): the thread may still sleep in an I2C write to
+  the sensor that the close path frees next.
+- A second opener does not stop the live stream on T10/T20: the video-in node counts its openers, the frame channel and
+  tuning nodes return -EBUSY (checked for the T30 fault of openimp #2064 / #1927).
+- Guard `t20_core_open_race_1959_check` (7 mutants die).
+
 ## 2026-12-27: T10/T20 firmware: seven rarely used branches equal the stock module (openimp #1957)
 - Misaligned 16 / 32-bit register writes are dropped (0x16f08, 0x16f28), masked sequence writes of 5 or more bytes are
   skipped (0x17c44), the calibration revision SET returns 2 (0x19ab0), the 32-bit iridix table writes the low halfword

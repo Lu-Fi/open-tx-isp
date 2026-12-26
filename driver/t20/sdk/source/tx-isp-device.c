@@ -11,6 +11,7 @@
 #include <linux/gpio.h>
 
 #include "tx-isp-device.h"
+#include <linux/interrupt.h>
 #include "tx-isp-interrupt.h"
 #include "tx-isp-debug.h"
 #include "tx-isp-vic.h"
@@ -328,6 +329,10 @@ static void tx_isp_v4l2_dev_notify(struct v4l2_subdev *sd, unsigned int notifica
 			break;
 		case TX_ISP_NOTIFY_SYNC_VIDEO_IN:
 			notify->ret = tx_isp_notify_sync_video_in(ispdev, notify->value);
+			/* #1951: the sensor is out of the pipeline; an ISP IRQ thread that
+			 * picked it up may still sleep in its I2C write, the caller frees it next */
+			if (!notify->value && ispdev->irq_dev)
+				synchronize_irq(ispdev->irq_dev->irq);
 			break;
 		case TX_ISP_NOTIFY_ENABLE_IRQ:
 			ispdev->irq_dev->enable_irq(ispdev->irq_dev, notify->value);
