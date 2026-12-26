@@ -14009,15 +14009,6 @@ static int regtrace_t23_sensor_registered;
 #define REGTRACE_T23_ATTR_MIPI_HCROP_DIFF 0x44U
 #define REGTRACE_T23_ATTR_MIPI_VCOMP 0x48U
 #define REGTRACE_T23_ATTR_MIPI_HCOMP 0x4cU
-/* u16 mipi_sc crop starts (stock tx_isp_vic_start: 0x110..0x11c, 0x104/0x108) */
-#define REGTRACE_T23_ATTR_MIPI_SC_50 0x50U
-#define REGTRACE_T23_ATTR_MIPI_SC_52 0x52U
-#define REGTRACE_T23_ATTR_MIPI_SC_54 0x54U
-#define REGTRACE_T23_ATTR_MIPI_SC_56 0x56U
-#define REGTRACE_T23_ATTR_MIPI_SC_58 0x58U
-#define REGTRACE_T23_ATTR_MIPI_SC_5A 0x5aU
-#define REGTRACE_T23_ATTR_MIPI_SC_5C 0x5cU
-#define REGTRACE_T23_ATTR_MIPI_SC_5E 0x5eU
 #define REGTRACE_T23_ATTR_MIPI_LINE_SYNC_MODE 0x60U
 #define REGTRACE_T23_ATTR_MIPI_WORK_START 0x64U
 #define REGTRACE_T23_ATTR_MIPI_DATA_TYPE_EN 0x68U
@@ -16119,6 +16110,50 @@ static int regtrace_t23_sensor_allocate_exposure(uint32_t integration,
     return *gain_q16 ? 0 : -ERANGE;
 }
 
+static int regtrace_t23_sensor_read_u8(uint16_t reg, uint8_t *value)
+{
+    struct i2c_msg msgs[2];
+    uint8_t addr[2];
+    int ret;
+
+    if (!value || !regtrace_t23_sensor_client ||
+        !regtrace_t23_sensor_client->adapter)
+        return -ENODEV;
+
+    addr[0] = reg >> 8;
+    addr[1] = reg & 0xffU;
+    memset(msgs, 0, sizeof(msgs));
+    msgs[0].addr = regtrace_t23_sensor_client->addr;
+    msgs[0].len = sizeof(addr);
+    msgs[0].buf = addr;
+    msgs[1].addr = regtrace_t23_sensor_client->addr;
+    msgs[1].flags = I2C_M_RD;
+    msgs[1].len = 1;
+    msgs[1].buf = value;
+    ret = private_i2c_transfer(regtrace_t23_sensor_client->adapter, msgs, 2);
+    return ret == 2 ? 0 : (ret < 0 ? ret : -EIO);
+}
+
+static int regtrace_t23_sensor_write_u8(uint16_t reg, uint8_t value)
+{
+    struct i2c_msg msg;
+    uint8_t data[3];
+    int ret;
+
+    if (!regtrace_t23_sensor_client || !regtrace_t23_sensor_client->adapter)
+        return -ENODEV;
+
+    data[0] = reg >> 8;
+    data[1] = reg & 0xffU;
+    data[2] = value;
+    memset(&msg, 0, sizeof(msg));
+    msg.addr = regtrace_t23_sensor_client->addr;
+    msg.len = sizeof(data);
+    msg.buf = data;
+    ret = private_i2c_transfer(regtrace_t23_sensor_client->adapter, &msg, 1);
+    return ret == 1 ? 0 : (ret < 0 ? ret : -EIO);
+}
+
 static int regtrace_t23_source_resolve_sensor_config(void);
 static uint32_t regtrace_t23_ae_hlil_stream_packed(void);
 
@@ -16683,15 +16718,12 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
 
     frame_mode = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_FRAME_MODE);
     sensor_mode = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_SENSOR_MODE);
-    /* stock: 0 / 1 / 2, any other mode is logged and 0x1ac/0x1a8 stay (#2092) */
     if (frame_mode == 1)
         frame_mode_reg = 0x4140;
     else if (frame_mode == 2)
         frame_mode_reg = 0x4240;
-    else if (frame_mode == 0)
-        frame_mode_reg = 0x4440;
     else
-        frame_mode_reg = 0;
+        frame_mode_reg = 0x4440;
 
     if (regtrace_t23_source_csi_stream && regtrace_t23_csi_sd)
         regtrace_t23_csi_core_ops_init_repaired(
@@ -16716,20 +16748,14 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_FID_MODE) << 2) |
         sensor_mode;
     writel(format_control, base + 0x10c);
-    /* stock tx_isp_vic_start (8237acb1 0x424-0x46c): u16 mipi_sc fields (#2092) */
     writel((image_width << 16) |
-           regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_50),
+           regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_HCROP_DIFF),
            base + 0x110);
-    writel(regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_54), base + 0x114);
-    writel(regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_58), base + 0x118);
-    writel(regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_5C), base + 0x11c);
-    if (frame_mode_reg) {
-        writel(frame_mode_reg, base + 0x1ac);
-        writel(frame_mode_reg, base + 0x1a8);
-    } else {
-        printk(KERN_WARNING "t23: VIC start unsupported frame mode %u reason=%s\n",
-               frame_mode, reason ? reason : "?");
-    }
+    writel(0, base + 0x114);
+    writel(0, base + 0x118);
+    writel(0, base + 0x11c);
+    writel(frame_mode_reg, base + 0x1ac);
+    writel(frame_mode_reg, base + 0x1a8);
     writel(0x10, base + 0x1b0);
     wmb();
 
@@ -16750,15 +16776,9 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
     if (ret)
         return ret;
 
-    /* stock 0x520-0x550 (#2092) */
-    writel((regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_56) << 16) |
-           regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_52), base + 0x104);
-    writel((regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_5E) << 16) |
-           regtrace_t23_get_le16(attr + REGTRACE_T23_ATTR_MIPI_SC_5A), base + 0x108);
-    /* open delta (device-tested, START_STOP doc): 0x10 = 1 for OTHER_MIPI;
-     * SONY_MIPI keeps the stock 0x20000 written above (#2092) */
-    if (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_MODE) != 1)
-        writel(1, base + 0x10);
+    writel(0, base + 0x104);
+    writel(0, base + 0x108);
+    writel(1, base + 0x10);
     writel(1, base + 0x0);
     wmb();
 
@@ -17230,14 +17250,11 @@ static int regtrace_t23_validate_iq(const unsigned char *data, size_t size,
 static DEFINE_MUTEX(regtrace_t23_bank_mutex);
 static uintptr_t regtrace_t23_bank_retired_day;
 static uintptr_t regtrace_t23_bank_retired_night;
-static uintptr_t t23_awb_zw_bank[2];    /* banks with user AWB zone weights, 0 = none (#2097) */
 
 static void regtrace_t23_source_parameter_banks_free(void)
 {
     mutex_lock(&regtrace_t23_bank_mutex);
     regtrace_t23_source_active_bank = NULL;
-    t23_awb_zw_bank[0] = t23_awb_zw_bank[1] = 0;
-    regtrace_t23_source_awb_hlil_tuning_loaded = false;	/* read again from the new banks (#2097) */
     if (regtrace_t23_bank_retired_night) {
         private_vfree((void *)regtrace_t23_bank_retired_night);
         regtrace_t23_bank_retired_night = 0;
@@ -17401,7 +17418,6 @@ static int regtrace_t23_read_tuning_data(loff_t offset, void *data, size_t size)
 #include "tx_isp_t23_mdns_writers.inc"
 #include "tx_isp_t23_ydns_tuning.inc"
 #include "tx_isp_t23_sharpen_layout.inc"
-#include "tx_isp_t23_iq_lock.h"
 #include "tx_isp_t23_awb_x.h"	/* AWB study #1133 B / C (line-neutral, default off) */
 static int regtrace_t23_source_awb_hlil_load_tuning(void)
 {
@@ -18688,79 +18704,6 @@ static void regtrace_t23_ccm_user_apply(void)
     }
 }
 
-/*
- * SetAwbZoneWeight writes the day and night bank, as stock.  Stock reads the
- * bin again in tisp_init, so the weights end with the session; the banks here
- * stay, so the bin's own weights are kept aside and put back (#2097).
- */
-#define T23_AWB_ZW_BANK_OFF (REGTRACE_T23_AWB_ZONE_MESH_OFFSET - T23_IQ_HEADER_SIZE)
-static uint32_t t23_awb_zw_bin[2][225];
-
-static void t23_awb_zw_keep(void)
-{
-    unsigned int i;
-
-    mutex_lock(&regtrace_t23_bank_mutex);
-    for (i = 0; i < 2U; i++) {
-        uintptr_t bank = i ? tparams_night : tparams_day;
-
-        if (!bank || t23_awb_zw_bank[i] == bank)
-            continue;
-        memcpy(t23_awb_zw_bin[i], (void *)(bank + T23_AWB_ZW_BANK_OFF), sizeof(t23_awb_zw_bin[i]));
-        t23_awb_zw_bank[i] = bank;
-    }
-    mutex_unlock(&regtrace_t23_bank_mutex);
-}
-
-static void t23_awb_zw_restore(void)
-{
-    unsigned int i;
-
-    mutex_lock(&regtrace_t23_bank_mutex);
-    for (i = 0; i < 2U; i++) {
-        uintptr_t bank = i ? tparams_night : tparams_day;
-
-        if (bank && t23_awb_zw_bank[i] == bank)
-            memcpy((void *)(bank + T23_AWB_ZW_BANK_OFF), t23_awb_zw_bin[i], sizeof(t23_awb_zw_bin[i]));
-        t23_awb_zw_bank[i] = 0;
-    }
-    mutex_unlock(&regtrace_t23_bank_mutex);
-}
-
-/*
- * The AWB tables of the active bank.  Stock copies them unchecked; a night or
- * custom bank that does not pass the load check runs with the day tables.
- */
-static int regtrace_t23_source_awb_load_bank(void)
-{
-    const unsigned char *bank = regtrace_t23_source_active_bank;
-    int ret = regtrace_t23_source_awb_hlil_load_tuning();
-
-    if (!ret || !bank || !tparams_day || bank == (const unsigned char *)tparams_day)
-        return ret;
-    printk(KERN_WARNING "t23: AWB tables of this bank rejected ret=%d, day tables used\n", ret);
-    regtrace_t23_source_active_bank = (const unsigned char *)tparams_day;
-    ret = regtrace_t23_source_awb_hlil_load_tuning();
-    regtrace_t23_source_active_bank = bank;
-    return ret;
-}
-
-/*
- * Stock tiziano_awb_dn_params_refresh (0x203cc): first_frame = 1 and
- * tiziano_awb_params_refresh, every AWB table from the new bank (openimp
- * #2097).  The callers pause the AWB work.
- */
-static void regtrace_t23_source_awb_refresh_bank(void)
-{
-    if (!regtrace_t23_source_awb_hlil || !regtrace_t23_source_awb_hlil_tuning_loaded)
-        return;     /* the next stream start loads them */
-    regtrace_t23_source_awb_hlil_tuning_loaded = false;
-    if (regtrace_t23_source_awb_load_bank())
-        return;
-    regtrace_t23_awb_hlil_history_count = 0;
-    regtrace_t23_awb_tol_valid = false;
-}
-
 static int regtrace_t23_source_ccm_select_bank(const void *bank)
 {
     const unsigned char *previous = regtrace_t23_source_active_bank;
@@ -18781,7 +18724,6 @@ static int regtrace_t23_source_ccm_select_bank(const void *bank)
             regtrace_t23_source_ccm_runtime_ct,
             regtrace_t23_ae_ev_q10());
     if (!ret) {
-        regtrace_t23_source_awb_refresh_bank();
         /* stock tiziano_awb_dn_params_refresh: cluster / trend objects */
         regtrace_t23_awb_api_load_bank();
         t23x_rec_awb_dn_refresh();	/* replaced there as well (#1358) */
@@ -19617,7 +19559,7 @@ static int regtrace_t23_source_core_set_stream_unlocked(int enable,
         return ret;
     }
     if (regtrace_t23_source_awb_hlil) {
-        ret = regtrace_t23_source_awb_load_bank();
+        ret = regtrace_t23_source_awb_hlil_load_tuning();
         if (ret) {
             printk(KERN_ERR
                    "t23: AWB profile load failed ret=%d\n",
@@ -20268,7 +20210,7 @@ out:
     spin_unlock(&t23_osd_lock);
 }
 
-/* The MSCA lost its registers: send the shown blocks again with the next frame. */
+/* Channel 0 start: send the shown pictures again with the next frame. */
 static void t23_osd_restart(void)
 {
     unsigned long flags;
@@ -20276,17 +20218,6 @@ static void t23_osd_restart(void)
     spin_lock_irqsave(&t23_osd_lock, flags);
     t23_osd_mark_enabled(mscaler);
     t23_mask_mark_enabled(mscaler);
-    t23_draw_mark_enabled(mscaler);
-    spin_unlock_irqrestore(&t23_osd_lock, flags);
-}
-
-static void t23_osd_session_open(void)
-{
-    unsigned long flags;
-
-    spin_lock_irqsave(&t23_osd_lock, flags);
-    t23_osd_session(mscaler);
-    t23_mask_word = 0;
     spin_unlock_irqrestore(&t23_osd_lock, flags);
 }
 /* tx_isp_t23_tuning_ext.inc */
@@ -20626,13 +20557,9 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         memset(regtrace_tx_isp_private, 0, sizeof(regtrace_tx_isp_private));
         /* new IMP session: OEM tisp_init BCSH defaults (kept across streams) */
         regtrace_t23_bcsh_user_defaults();
-        /* ... and the AWB tables of the bin, not the last session's zone weights (#2097) */
-        t23_awb_zw_restore();
-        regtrace_t23_source_awb_hlil_tuning_loaded = false;
         /* new IMP session: stock tisp_init runs tiziano_ae_init (#1014) */
         t23_aelift_session_open();
         t23x_rec_session_open();	/* #1358 */
-        t23_osd_session_open();	/* masks / ISP OSD / draw blocks of an ended process (#2502) */
         /* new IMP session: stock initialises the sensor again (#1014) */
         if (regtrace_t23_sensor_session_reinit && regtrace_t23_source_ae_oem)
             regtrace_t23_sensor_session_pending = true;
@@ -20920,13 +20847,10 @@ static void t23_algo_ae_apply(const uint32_t *in)
 		uint8_t *ctrl = regtrace_t23_source_ae_oem ? oem_tisp_ae_ctrls : tisp_ae_ctrls;
 		uint32_t w[4] = { gain_q16, 0x400, actual_it, isp_gain };
 
-		mutex_lock(&t23_aelift_mutex);
 		memcpy(ctrl + 0x04, w, sizeof(w));
-		mutex_unlock(&t23_aelift_mutex);
 	}
 	ev = t23_algo_q10_mul(t23_algo_q10_mul(actual_it << 10, gain_q16), isp_gain);
 	tgain = t23_algo_q10_mul(gain_q16, isp_gain);
-	t23_iq_lock();	/* the AWB work and the controls write the same blocks (#2100) */
 	if (ev != t23_algo_ae_ev) {
 		t23_algo_ae_ev = ev;
 		t23_aelift_ev_event(ev, 0);	/* stock event 6 */
@@ -20935,7 +20859,6 @@ static void t23_algo_ae_apply(const uint32_t *in)
 		t23_algo_ae_tgain = tgain;
 		regtrace_t23_source_apply_total_gain_value(tgain << 6, 0, false, false);	/* event 4 */
 	}
-	t23_iq_unlock();
 }
 
 static long t23_algo_get(struct completion *comp, bool on, const char *what)
@@ -21018,52 +20941,6 @@ static int t23_algo_ioctl(unsigned int cmd, unsigned long arg, long *ret)
 	return 0;
 }
 
-/* IMPISPFrameDrop record: the 12-byte user layout shared with the T31 twin. */
-struct tisp_frame_drop_user {
-	uint32_t enable;
-	uint8_t lsize;
-	uint8_t pad[3];
-	uint32_t fmark;
-};
-
-int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
-			    const struct tisp_frame_drop_user *drop);
-static __attribute__((noipa)) int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
-							  struct tisp_frame_drop_user *drop);
-/*
- * IMP_ISP_SetFrameDrop / GetFrameDrop: stock tx_isp_unlocked_ioctl
- * (tx-isp-t23.ko 0x11fd0 / 0x12088), one 12-byte record per output, every
- * output is tried and the last result returned.  Before, both fell through to
- * the stub: 0, nothing dropped, the user's record not filled (openimp #2090).
- * Not stock: without a running ISP clock -ENODEV; output 0 in direct mode
- * (the IVDC takes it, the MSCA drops nothing) refuses a drop with -EOPNOTSUPP.
- */
-#define T23_VIDIOC_SET_FRAME_DROP 0xc00456e6U
-#define T23_VIDIOC_GET_FRAME_DROP 0xc00456e7U
-static long t23_frame_drop_ioctl(unsigned int cmd, unsigned long arg)
-{
-    struct tisp_frame_drop_user drop[3];
-    bool direct = t23_ivdc_direct_mode != 0;
-    long ret = 0;
-    uint32_t i;
-
-    if (!regtrace_t23_core_clks_enabled)
-        return -ENODEV;
-    memset(drop, 0, sizeof(drop));
-    if (cmd == T23_VIDIOC_SET_FRAME_DROP) {
-        if (copy_from_user(drop, (const void __user *)arg, sizeof(drop)))
-            return -EFAULT;
-        if (direct && drop[0].enable)
-            return -EOPNOTSUPP;
-        for (i = direct; i < 3U; i++)
-            ret = (long)(int32_t)tisp_set_frame_drop(0, i, &drop[i]);
-        return ret;
-    }
-    for (i = direct; i < 3U; i++)
-        (void)tisp_get_frame_drop(0, i, &drop[i]);
-    return copy_to_user((void __user *)arg, drop, sizeof(drop)) ? -EFAULT : 0;
-}
-
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg);
 static void t23_fs_user_unlink(void);
 static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
@@ -21114,9 +20991,6 @@ static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
                                    (uintptr_t)gpio);
         return ret == -515 ? 0 : ret;
     }
-
-    if (cmd == T23_VIDIOC_SET_FRAME_DROP || cmd == T23_VIDIOC_GET_FRAME_DROP)
-        return t23_frame_drop_ioctl(cmd, arg);
 
     if (cmd == REGTRACE_VIDIOC_ENUMINPUT) {
         ret = regtrace_tx_isp_enuminput(arg);
@@ -21271,7 +21145,7 @@ static int regtrace_isp_m0_release(struct inode *inode, struct file *file)
 /*
  * Review2 M1: the tuning ioctls (both isp-m0 dispatchers) and core stream
  * start/stop share one mutex, as stock serialises the tuning node with
- * core_dev->mlock. Order: tuning mutex, IQ update lock (#2100), aelift/adrlift mutexes;
+ * core_dev->mlock. Order: tuning mutex outside the aelift/adrlift mutexes;
  * the framechan stream lock (taken before core set_stream) is never taken
  * under it.
  */
@@ -21281,9 +21155,7 @@ static long regtrace_isp_m0_control(unsigned int cmd, unsigned long arg)
     long ret;
 
     mutex_lock(&regtrace_t23_tuning_mutex);
-    t23_iq_lock();
     ret = regtrace_isp_m0_control_unlocked(cmd, arg);
-    t23_iq_unlock();
     mutex_unlock(&regtrace_t23_tuning_mutex);
     return ret;
 }
@@ -21315,9 +21187,7 @@ static long regtrace_isp_m0_ext_control(unsigned long arg)
         return t23x_switch_bin_prelock(peek.value_or_ptr);
 
     mutex_lock(&regtrace_t23_tuning_mutex);
-    t23_iq_lock();
     ret = regtrace_isp_m0_ext_control_unlocked(arg);
-    t23_iq_unlock();
     mutex_unlock(&regtrace_t23_tuning_mutex);
     return ret;
 }
@@ -22270,9 +22140,6 @@ static void regtrace_t23_ivdc_free_ring(void)
                           regtrace_t23_ivdc_ring_dma);
     regtrace_t23_ivdc_ring_virt = NULL;
     regtrace_t23_ivdc_ring_size = 0;
-    /* #2093: the #800 guard must not take the freed ring for programmed */
-    regtrace_t23_ivdc_ring_n = 0;
-    regtrace_t23_ivdc_ring_paddr = 0;
 }
 
 /* vendor pad event 0x3000007: the DDR ring of channel 0 */
@@ -23826,7 +23693,6 @@ static bool regtrace_t23_isp_block_reset_run(const char *reason)
     t23_msca_d050_staged_valid = false;	/* the reset cleared 0xd050 (#1182) */
     spin_unlock_irqrestore(&regtrace_t23_msca_lock, flags);
     regtrace_t23_isp_block_resets[0]++;
-    t23_osd_restart();	/* the reset cleared the mask / OSD / draw registers (#2460) */
     t23_crumb(T23C_ISP_RESET, d040);
     printk(KERN_WARNING "t23: ISP block reset at session start (%s) d040 0x%x -> 0x%x\n",
            reason ? reason : "?", d040, system_reg_read(0xd040U));
@@ -25140,6 +25006,26 @@ static int32_t tisp_awb_algo_deinit(void);
 static int32_t tisp_set_wdr_output_mode(void);
 static int32_t tisp_get_wdr_output_mode(void);
 static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg);
+
+/* IMPISPFrameDrop record: the 12-byte user layout shared with the T31 twin. */
+struct tisp_frame_drop_user {
+	uint32_t enable;
+	uint8_t lsize;
+	uint8_t pad[3];
+	uint32_t fmark;
+};
+
+/*
+ * Per-channel frame-drop register block. The lift addresses the channel
+ * registers as 32-bit words; `lsize` and `fmark` are the two words this
+ * function programs (the T31 twin names the pair the lsize/fmark registers).
+ */
+struct t23_frame_drop_regs {
+	uint32_t channel_setup[0x120];
+	uint32_t lsize;
+	uint32_t reserved[3];
+	uint32_t fmark;
+};
 
 int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop);
@@ -30115,48 +30001,6 @@ int video_input_cmd_open(struct inode *inode, struct file *file)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004128 origin=fragment_seed original=video_input_cmd_set */
-/*
- * /proc/jz/isp/vin "r sen_reg" / "w sen_reg" (#2096): stock video_input_cmd_set
- * (tx-isp-t23.ko 8237acb1 0x4128) hands {name = sensor sd + 0x8c, size, reg,
- * val} to the sensor's own core op g_register (+0x0c, 0x42c4-0x430c) or
- * s_register (+0x18), so 8- and 16-bit register addresses both work.  The
- * open node did a raw 16-bit-address I2C transfer (a READ wrote register 0x00
- * on 8-bit-address sensors).
- */
-static int regtrace_t23_sensor_dbg_register(bool write, unsigned long long reg,
-                                            unsigned long long *val)
-{
-    struct {
-        char *name;
-        unsigned int size;
-        unsigned long long reg;
-        unsigned long long val;
-    } dbg;
-    uintptr_t sd = (uintptr_t)regtrace_t23_sensor_sd;
-    uintptr_t ops, core_ops, fn;
-    int ret;
-
-    if (!regtrace_t23_valid_ptr(sd))
-        return -ENODEV;
-    ops = *(uint32_t *)(sd + REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET);
-    if (!regtrace_t23_valid_ptr(ops))
-        return -ENODEV;
-    core_ops = *(uint32_t *)(ops + 0);
-    if (!regtrace_t23_valid_ptr(core_ops))
-        return -ENODEV;
-    fn = *(uint32_t *)(core_ops + (write ? 0x18 : 0x0c));
-    if (!regtrace_t23_valid_ptr(fn))
-        return -ENOIOCTLCMD;
-    memset(&dbg, 0, sizeof(dbg));
-    dbg.name = (char *)(sd + 0x8c);
-    dbg.reg = reg;
-    dbg.val = write ? *val : 0;
-    ret = ((int (*)(uintptr_t, void *))fn)(sd, &dbg);
-    if (!ret && !write)
-        *val = dbg.val;
-    return ret;
-}
-
 ssize_t __attribute__((__noinline__, __noclone__))
 video_input_cmd_set(struct file *file, const char __user *buffer,
                     size_t count, loff_t *ppos)
@@ -30167,7 +30011,7 @@ video_input_cmd_set(struct file *file, const char __user *buffer,
     char *end;
     unsigned long address;
     unsigned long value;
-    unsigned long long dbg_value = 0;
+    uint8_t register_value;
     int ret;
 
     (void)file;
@@ -30199,13 +30043,14 @@ video_input_cmd_set(struct file *file, const char __user *buffer,
         while (isspace(*cursor))
             ++cursor;
         address = simple_strtoul(cursor, NULL, 0);
-        ret = regtrace_t23_sensor_dbg_register(false, address, &dbg_value);
+        ret = regtrace_t23_sensor_read_u8((uint16_t)address,
+                                         &register_value);
         if (ret)
             scnprintf(video_input_cmd_buf, sizeof(video_input_cmd_buf),
                       "failed %d\n", ret);
         else
             scnprintf(video_input_cmd_buf, sizeof(video_input_cmd_buf),
-                      "0x%llx\n", dbg_value);
+                      "0x%x\n", register_value);
         ret = count;
     } else if (!strncmp(command, "w sen_reg", 9)) {
         cursor = command + 9;
@@ -30215,8 +30060,8 @@ video_input_cmd_set(struct file *file, const char __user *buffer,
         while (isspace(*end))
             ++end;
         value = simple_strtoul(end, NULL, 0);
-        dbg_value = value;
-        ret = regtrace_t23_sensor_dbg_register(true, address, &dbg_value);
+        ret = regtrace_t23_sensor_write_u8((uint16_t)address,
+                                          (uint8_t)value);
         scnprintf(video_input_cmd_buf, sizeof(video_input_cmd_buf),
                   ret ? "failed %d\n" : "successful\n", ret);
         ret = count;
@@ -61028,7 +60873,6 @@ static int regtrace_t23_lsc_follow_sensor_flip(void)
 static void regtrace_t23_source_algo_pause(void)
 {
     unsigned long flags;
-    bool iq = t23_iq_drop();    /* the works need it to finish */
 
     spin_lock_irqsave(&regtrace_t23_ae_hlil_lock, flags);
     regtrace_t23_ae_hlil_paused = true;
@@ -61039,7 +60883,6 @@ static void regtrace_t23_source_algo_pause(void)
     regtrace_t23_awb_hlil_paused = true;
     spin_unlock_irqrestore(&regtrace_t23_awb_hlil_lock, flags);
     cancel_work_sync(&regtrace_t23_source_awb_hlil_work_item);
-    t23_iq_retake(iq);
 }
 
 static void regtrace_t23_source_algo_resume(void)
@@ -61065,8 +60908,8 @@ static void regtrace_t23_source_algo_resume(void)
  * IQ bank is read again from the new active bank and rewritten; user
  * settings (BCSH values, sinter/temper/DPC/DRC/defog strengths, the sensor
  * flip of the LSC mesh) are applied on top again.  CCM and the AWB colour
- * bias and tables are reloaded by regtrace_t23_source_ccm_select_bank().
- * The HLIL AE keeps its state; AF is not initialised by this driver.  Sharpen is
+ * bias are reloaded by regtrace_t23_source_ccm_select_bank().  AE and AWB
+ * keep their HLIL state; AF is not initialised by this driver.  Sharpen is
  * reloaded and rewritten at its last gain like the OEM
  * tiziano_sharpen_dn_params_refresh.  The gain-driven blocks are then
  * rewritten at the gain in use.
@@ -61160,10 +61003,7 @@ static void regtrace_t23_source_dn_params_refresh(const char *reason)
      * stock AE0 reloads its parameters from the new bank like stock; the
      * HLIL substitute keeps its state. */
     if (regtrace_t23_source_ae_oem && t23_aelift_ready) {
-        bool iq = t23_iq_drop();
-
         flush_work(&t23_aelift_work);
-        t23_iq_retake(iq);
         mutex_lock(&t23_aelift_mutex);
         t23_aelift_set_busy(true);
         T23_AELIFT_CALL(LA_tiziano_ae_dn_params_refresh, 0, 0, 0, 0);
@@ -61468,7 +61308,6 @@ static int regtrace_t23_switch_bin_commit(unsigned char *day,
     smp_wmb();                  /* the new buffers are complete before they are visible */
     ACCESS_ONCE(tparams_day) = (uintptr_t)day;
     ACCESS_ONCE(tparams_night) = (uintptr_t)night;
-    t23_awb_zw_bank[0] = t23_awb_zw_bank[1] = 0;
     if (regtrace_t23_bank_retired_night)
         private_vfree((void *)regtrace_t23_bank_retired_night);
     if (regtrace_t23_bank_retired_day)
@@ -63019,9 +62858,6 @@ static __attribute__((noipa)) int32_t isp_tlib_api_s_awb_zone_weight(uint32_t ch
     if (tparams_night)
         memcpy((void *)(tparams_night + bank_off), src, sizeof(_awb_wght));
     tisp_api_awb_zone_weight_set(channel & 0xffU, src);
-    /* #2098: the live (HLIL) AWB reads its own copy of _awb_wght */
-    BUILD_BUG_ON(sizeof(regtrace_t23_awb_hlil_zone_weight_mesh) != sizeof(_awb_wght));
-    memcpy(regtrace_t23_awb_hlil_zone_weight_mesh, src, sizeof(_awb_wght));
     return 0;
 }
 
@@ -63328,6 +63164,33 @@ static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg)
 	return 0;
 }
 
+/* WHOLE_DRIVER_CANDIDATE fn_000000000006769c origin=fragment_seed original=tisp_set_frame_drop */
+int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
+			    const struct tisp_frame_drop_user *drop)
+{
+	struct t23_frame_drop_regs *regs =
+		(struct t23_frame_drop_regs *)(uintptr_t)((channel + 0xd0) << 8);
+	uint32_t fmark;
+
+	if (drop->enable == 0) {
+		system_reg_write((uint32_t)(uintptr_t)&regs->lsize, 0);
+		fmark = 1;
+	} else {
+		uint8_t lsize = drop->lsize;
+
+		if (lsize >= 0x20) {
+			isp_printf(1, "FPS over 31 in the numerator or denominator!!! Setup failed!!!\n", drop);
+			return -1;
+		}
+
+		system_reg_write((uint32_t)(uintptr_t)&regs->fmark, lsize);
+		fmark = drop->fmark;
+	}
+
+	system_reg_write((uint32_t)(uintptr_t)&regs->fmark, fmark);
+	return 0;
+}
+
 /*
  * T23 per-channel frame-drop register pair.  The T31 twin uses the same
  * lsize/fmark pair, but on T23 the channel block starts at
@@ -63337,27 +63200,6 @@ static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg)
 #define T23_FRAME_DROP_CHANNEL_BASE(channel)  (((channel) + 0xd0U) << 8)
 #define T23_FRAME_DROP_REG_LSIZE              0x120U
 #define T23_FRAME_DROP_REG_FMARK              0x124U
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006769c origin=fragment_seed original=tisp_set_frame_drop */
-/* stock: MSCA channel registers 0xd120 / 0xd124 (+ 0x100 per channel); the lift wrote 0xd480 / 0xd490 (openimp #2090) */
-int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
-			    const struct tisp_frame_drop_user *drop)
-{
-	uint32_t base = T23_FRAME_DROP_CHANNEL_BASE(channel);
-	uint32_t lsize = 0, fmark = 1;
-
-	if (drop->enable != 0) {
-		lsize = drop->lsize;
-		fmark = drop->fmark;
-		if (lsize >= 0x20) {
-			isp_printf(1, "FPS over 31 in the numerator or denominator!!! Setup failed!!!\n", drop);
-			return -1;
-		}
-	}
-	system_reg_write(base + T23_FRAME_DROP_REG_LSIZE, lsize);
-	system_reg_write(base + T23_FRAME_DROP_REG_FMARK, fmark);
-	return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067748 origin=model_output original=tisp_get_frame_drop */
 /**
@@ -65825,15 +65667,6 @@ static int regtrace_t23_sensor_flip_set(uint32_t mode)
     ret = regtrace_t23_call_sensor_ioctl(REGTRACE_TX_ISP_EVENT_SENSOR_VFLIP,
                                          &value);
     t23_crumb(T23C_SENSOR_FLIP_DONE, (u32)ret & 0xffffU);
-    /*
-     * #2102: the SDK set_vflip template of sc3336 / sc2331 / gc2083 /
-     * sc231hai / sc200ai ("int ret = -1; ret += sensor_read(); ret +=
-     * sensor_write();") returns -1 when both I2C accesses succeeded; an I2C
-     * error adds a negative errno (< -1).  -1 is the flip done, not a refusal:
-     * no MSCA fallback (double flip) for it.  Stock ignores the result.
-     */
-    if (ret == -1)
-        ret = 0;
     if (ret)
         return ret;
     regtrace_t23_sensor_flip_mode = (int)(mode & 3U);
@@ -66167,7 +66000,6 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value)
         /* vendor s_ctrl / g_ctrl 0x8000010: the word is the user mesh address */
         if (get)
             return apical_isp_awb_zone_weight_g_attr_isra_115((int32_t *)value);
-        t23_awb_zw_keep();
         return apical_isp_awb_zone_weight_s_attr_isra_68(v);
     case REGTRACE_TISP_CTRL_AWB_WEIGHT:
     case REGTRACE_TISP_CTRL_AWB_HIST:

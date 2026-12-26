@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T10/T20 channel nodes, gamma proc write and sensor deselect in a safe order (openimp #1959, #1951)
+- `isp_core_frame_channel_init` sets `core->chans`, the FIFOs and the locks before the first /dev/video node is
+  registered; an open right after the registration used a NULL `core->chans`. A failed set-up clears the pointer.
+- `/proc/jz/isp/isp_gamma` refuses a write (-EPERM) while the ISP is stopped, as the de-hilight control already did.
+- Deselecting the sensor waits for the ISP IRQ thread (`synchronize_irq`): the thread may still sleep in an I2C write to
+  the sensor that the close path frees next.
+- A second opener does not stop the live stream on T10/T20: the video-in node counts its openers, the frame channel and
+  tuning nodes return -EBUSY (checked for the T30 fault of openimp #2064 / #1927).
+- Guard `t20_core_open_race_1959_check` (7 mutants die).
+
 ## 2026-12-27: T10/T20 firmware: seven rarely used branches equal the stock module (openimp #1957)
 - Misaligned 16 / 32-bit register writes are dropped (0x16f08, 0x16f28), masked sequence writes of 5 or more bytes are
   skipped (0x17c44), the calibration revision SET returns 2 (0x19ab0), the 32-bit iridix table writes the low halfword
