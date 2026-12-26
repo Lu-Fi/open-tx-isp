@@ -31,6 +31,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `tests/check_t32_af_session_2388.sh` (session model on the driver functions, T32 + T33 build, 13 mutants);
   the #1355 / #1358 guards ask for the clear at the new place.
 
+## 2026-12-25: T40 tx_isp_vic_activate_subdev refuses a NULL / IS_ERR subdev (openimp #1850, 9e2756fcd)
+- `tx_isp_vic_activate_subdev` returns -EINVAL for a NULL or IS_ERR subdev as the vendor does (0x1b00..0x1b0c); the
+  lifted code returned 0. Vendor-equal, hand oracle against `tx-isp-t40.ko` (0 mismatches, fails on the code before)
+  and guard `tests/t40_gapfix_1848_oracle.sh`; host-tested only, no device run.
+
 ## 2026-12-25: tests: binary oracle PTRSYM tokens skip untouched GLOBAL / pointer-argument words (openimp #2269)
 - `tools/ko_emu/t33_binoracle.py` turned every compared word inside a PTRSYM object into a token. A GLOBAL gets the
   same random start value on both sides, so a value that falls into one side's object only (the two modules place
