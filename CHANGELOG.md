@@ -72,6 +72,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T40 a short interrupt hold-off no longer kills channel 1 until the module is loaded again (openimp #2498, #2473)
+- A guard from the bring-up time counted the ISP interrupt handler calls per jiffy and at 200 switched the handlers off
+  for good. Jiffies also stand still while the timer CPU has its interrupts off, so a harmless hold-off could trip it
+  ("STORM GUARD tripped", T40 .184 2026-12-26 07:31:47). From then on only a fallback acknowledged the interrupts:
+  channel 1 completed no frame in 402 of 402 starts (finished buffers stayed in the done FIFO, 0x1627c = 0x20200),
+  single starts of channel 0 gave no frame, and the 3A interrupts were not handled.
+- The handlers now always run, as in the vendor (`isp_irq_handle`, tx-isp-t40.ko 0xd690, no limit). A burst is only
+  reported (rate-limited, with interrupt number and status words). The old switch-off is left as bring-up parameter
+  `core_ops_cb_storm_latch`, default off.
+- Guard `tests/check_t40_isr_burst_2498.sh`: the real function with jiffies standing still, red on the old code.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
