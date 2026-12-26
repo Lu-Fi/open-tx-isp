@@ -5120,6 +5120,12 @@ CHECK_TARGETS += t32_sdlife_2175_check
 t32_sdlife_2175_check:
 	CC="$(CC)" sh ./check_t32_sdlife_2175.sh ../driver
 
+# T32/T33 clock error at the open, CSI host slake at the last close, no access to a gated ISP (openimp #2176)
+.PHONY: t32_clkgate_2176_check
+CHECK_TARGETS += t32_clkgate_2176_check
+t32_clkgate_2176_check:
+	CC="$(CC)" sh ./check_t32_clkgate_2176.sh ../driver
+
 # T32/T33 tuning frame-done wait without t32_tc_lock, raw jiffies like the vendor (openimp #2179, host model + mutants)
 t32_fdwait_2179_check:
 	CC="$(CC)" sh ./check_t32_fdwait_2179.sh ../driver

@@ -72,6 +72,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32/T33 CSI host down at the last close, no ISP access without its clock (openimp #2176)
+- The last close of `/dev/tx-isp` left the CSI D-PHY out of shutdown, and the T32 pulsed its reset only once per module
+  load. The vendor puts PHY_SHUTDOWNZ, DPHY_RSTZ and CSI2_RESETN to 0 at the slake (csi_core_ops_init, tx-isp-t32.ko
+  0x7700..0x7764, tx-isp-t33.ko 0x600c..0x6070), and the T32 pulses the reset again at the first stream-on after it
+  (0x79b0). Same here. A plain stream off writes no such register in the vendor module either.
+- T32: module load and unload wrote ISP and VIC registers with the clock off (T33 was fixed before). Now only the
+  software teardown runs there, as on the T33.
+- A clock that does not start fails the open and switches the clocks before it off again. Before it was only a warning
+  and the ISP reset ran on a block without a clock. The vendor module goes on too (docs/BEYOND_VENDOR.md).
+- Guard `tests/check_t32_clkgate_2176.sh`: 11 mutants.
+
 ## 2026-12-26: T32/T33 no use of a freed sensor object, stream ends when the sensor module is removed (openimp #2175)
 - `rmmod` of the sensor module during a stream only dropped the pointers: ISP, IVDC and frame channels kept running, the AE
   could still call into the unloaded module, and the next registration failed because the old I2C client was still there.

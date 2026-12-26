@@ -438,6 +438,7 @@ u32 t32_core_bypass(u32 input);	/* tx_isp_t32_core.c: BYPASS_SENSOR flag (vendor
 u32 t32_core_sensor_data_type(void);	/* tx_isp_t32_core.c: attribute +0x94 (T32 VIC release) */
 void t32_core_lock(void);		/* tx_isp_t32_core.c: core.lock for the flip work (#779) */
 void t32_core_unlock(void);
+void t32_hw_csi_slake(void);		/* tx_isp_t32_hw.c: last close, clocks still on (#2176) */
 int t32_core_flip_ready(void);		/* under core.lock: sensor 0 streams, clocks on (#779) */
 void t33_hw_flip_stop(void);		/* tx_isp_t32_hw.c: under core.lock: drop the flip's VIC hold (#779) */
 void t32_flip_show(struct seq_file *m);	/* tx_isp_t32_hw.c */
