@@ -4313,6 +4313,12 @@ CHECK_TARGETS += t40_awb_irq_record_2238_check
 t40_awb_irq_record_2238_check:
 	sh ./check_t40_awb_irq_record_2238.sh --mutate
 
+# T40 day/night: LSC mesh keeps the sensor orientation, denoisers packed at the live gain (openimp #2129)
+.PHONY: t40_dn_lsc_nr_2129_check
+CHECK_TARGETS += t40_dn_lsc_nr_2129_check
+t40_dn_lsc_nr_2129_check:
+	sh ./check_t40_dn_lsc_nr_2129.sh --mutate ../driver/t40
+
 # T40 spin-lock paths (tools/t40_lockpath.py, register data flow): no lock-held return beyond the stock ko (openimp #1564)
 t40_lockpath_1564_check:
 	sh ./check_t40_lockpath_1564.sh

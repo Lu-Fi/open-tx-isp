@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 day/night switch keeps the lens shading orientation and the denoiser strength (openimp #2129)
+- The switch loaded the LSC tables of the new bank as they are: with the sensor turned (SetHVFLIP modes 4..6) the mesh was
+  unturned from the first switch on (corners shaded wrong). The new tables are turned like stock `tisp_lsc_dn_params_refresh`
+  (tx-isp-t40.ko 0x38350). The mesh now also follows the sensor back (mode 4 -> 0), in modes 7 / 8, and the first flip of a
+  new session is no longer ignored (beyond vendor, docs/BEYOND_VENDOR.md).
+- YSP, SDNS, MDNS and YDNS were packed at gain 1.0 by the switch and waited for the next frame to follow the live gain; they
+  are packed at the live gain at once like stock. After a streamer restart at an unchanged gain (night, gain at its limit)
+  they stayed at gain 1.0 until the gain moved: the block init now forces the replay.
+- Guard `t40_dn_lsc_nr_2129_check`: host run of the real LSC chain, 12 mutants; `t40_lsc_mirror_flip_1408_check` (vendor
+  oracle) unchanged. Corner shading with a turned sensor: light box proof owed.
+
 ## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
 - `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
   (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and
