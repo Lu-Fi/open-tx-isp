@@ -36,7 +36,8 @@ int main(int argc, char **argv)
         CHK(IMP_ISP_Tuning_GetTemperStrength(&v), _r == 0 && v == 100);
         CHK(IMP_ISP_Tuning_SetTemperStrength(128), _r == 0);
         CHK(IMP_ISP_Tuning_SetSceneMode((IMPISPSceneMode)3), _r == 0);
-        CHK(IMP_ISP_Tuning_GetSceneMode(&sm), _r == 0 && (int)sm == 3);
+        /* the stock driver ignores SetSceneMode and reads back 0 (T30X b18/b19, tx_isp_t30_tuning_ctl.h V4L2_CID_SCENE_MODE) */
+        CHK(IMP_ISP_Tuning_GetSceneMode(&sm), _r == 0 && (int)sm == 0);
         CHK(IMP_ISP_Tuning_SetSceneMode((IMPISPSceneMode)0), _r == 0);
         CHK(IMP_ISP_Tuning_SetColorfxMode((IMPISPColorfxMode)1), _r == 0);
         CHK(IMP_ISP_Tuning_GetColorfxMode(&cm), _r == 0 && (int)cm == 1);
