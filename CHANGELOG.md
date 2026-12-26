@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T30 stream-on no longer rewrites the ISP top registers with constants (openimp #2055)
+- `tx_isp_t30_restore_linear_irq_pipeline` is gone. It wrote 0x40 / 0x44 (module bypass bits), 0x80..0x9c (interrupt
+  routing), 0x10 / 0x14 / 0x18 / 0x100 / 0x110 / 0x118 / 0x124 as whole words twice per stream-on. Module switches set
+  before the stream start (customer block of the bin, tuning) were overwritten. Stock `ispcore_video_s_stream`
+  (tx-isp-t30.ko 0xb9ac) has no such writes.
+- The stock flow sets them all since `sensor_sw_init` runs (#2050). QEMU T30 register trace at both former call sites:
+  every word already has its value; only 0x40 differs at the first start (0x33652593 from the sequence, not 0x33242193),
+  and without the helper it reaches 0x33242193 through the channel format and the customer block. Picture 200 either way.
+- Guard `t30_top_words_2055_check` (4 mutants). Camera proof owed (T30: picture, crop, restart, day / night).
+
 ## 2026-12-26: T30 no log lines from the interrupt or per call, no kernel address in the format ioctls (openimp #2073)
 - The bring-up traces in the frame-end interrupt (Iridix, AE every 32nd update, AWB) and the lines per ioctl, per
   sub-device event, per link record and per SET_FORMAT are `pr_debug` now: nothing at the default log level. Errors stay.

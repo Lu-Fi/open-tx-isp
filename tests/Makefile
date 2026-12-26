@@ -5529,3 +5529,9 @@ t30_core_small_2069_check:
 CHECK_TARGETS += t30_quiet_2073_check
 t30_quiet_2073_check:
 	python3 ./check_t30_quiet_2073.py
+
+# openimp #2055: T30 stream-on writes no constant over a whole TOP register
+.PHONY: t30_top_words_2055_check
+CHECK_TARGETS += t30_top_words_2055_check
+t30_top_words_2055_check:
+	python3 ./check_t30_top_words_2055.py
