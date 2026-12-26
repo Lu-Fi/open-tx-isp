@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T10/T20 firmware: seven rarely used branches equal the stock module (openimp #1957)
+- Misaligned 16 / 32-bit register writes are dropped (0x16f08, 0x16f28), masked sequence writes of 5 or more bytes are
+  skipped (0x17c44), the calibration revision SET returns 2 (0x19ab0), the 32-bit iridix table writes the low halfword
+  (0x212f0), the noise profile uses the row count of table 0x51 (0x2e6f8), the sensor FSM returns while its flag is set
+  (0x26c50, ours looped for ever) and event 11 counts down in state 3 (0x26d24).
+- None of them is reached by the shipped tables and controls, so no visible change. `awb_range_high` keeps its signed
+  division (the stock unsigned one is wrong for a falling curve).
+- Guard `t20_fw_latent_1957_check` (6 mutants die).
+
 ## 2026-12-27: T10/T20 firmware does not spin or stop the kernel on a stuck ISP core or a zero exposure (openimp #1964)
 - The two polls of the ISP state bits (0x130 at a sensor mode change, 0x134 at every sensor start) end after 500 ms with
   one warning; stock (0x1a0e0, 0x31090) polls for ever.
