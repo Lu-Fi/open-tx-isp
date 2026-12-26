@@ -128,6 +128,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T30 a second program on /dev/tx-isp no longer stops the picture when the first one closes (openimp #2064, beyond vendor)
+- The open count was only raised when it was already non-zero (stock tx-isp-t30.ko 0x197e8 / 0x19e64), so it stayed 0: every
+  open activated the ISP again and the first close switched off clocks, firmware thread and sensor under the other opener.
+  Now the first open activates, the last close slakes; both run under a mutex. A failed open leaves nothing active.
+- T21, T23, T31, T40 and T32 / T33 already count their openers.
+- Guard `t30_open_count_2064_check`: real open / release on the host, 8 mutants. No camera run.
+
 ## 2026-12-26: T30 calibration file is read at every ISP start, a missing file no longer blocks the ISP (openimp #2056)
 - `tx_isp_t30_load_parameters` returned the manager of the first start until rmmod: runtime edits of the live tables
   survived close and reopen, a replaced `/etc/sensor/<sensor>.bin` or another sensor was ignored. Now every core init reads
