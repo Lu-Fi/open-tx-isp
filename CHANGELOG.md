@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T33 AE minimum EV and exposure list like its own module, wrong T32/T33 comments (openimp #2181, #2186)
+- T33: at the minimum exposure the driver counted "limited" frames as the T32 module does and then held the AE target. The
+  T33 module clears the counter there (tx-isp-t33.ko 0x2c1b8 -> 0x2c074, 0x2c264; T32 module 0x2c774 counts).
+- T33: `SetAeExpList` with enable 0 changed only the enable word, so the AE did not leave the list before its next own
+  update. The T33 module stores the list and restarts the AE for any flag (0x322d4..0x3235c).
+- Comments corrected: which LCE soft path runs (byte 216 of the LCE section), the tag-error skip of the T33 AE, the list of
+  controls that reach the blocks, the fixed-point mask for a shift of 0.
+- Guard `tests/check_t33_aelist_2181.sh`: both builds, 6 mutants. Open in #2181: the manual cases of the list mode.
+
 ## 2026-12-26: T32/T33 a stream restart keeps the values of the last IQ bin (openimp #2442)
 - After a day/night bin load the application's older anti-flicker, AE weight / scene / list and AWB weight / trend / window
   sets were gone, but the next stream off / on brought them back over the new bin. In the vendor modules these words are

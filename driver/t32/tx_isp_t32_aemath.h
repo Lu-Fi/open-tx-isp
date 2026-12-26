@@ -7,8 +7,9 @@
  *   t32_aem_mult2_32  fix_point_mult2_32 0x1db58  = t32_awb_fixmul (tx_isp_t32_awb.h)
  *   t32_aem_mult3_32  fix_point_mult3_32 0x1db9c  mult2_32(mult2_32(a, b), c)
  *   t32_aem_mult2_64  fix_point_mult2_64 0x1d774  the flow of fix_point_mult2 (t32_fixp_mult2), but the fraction
- *                                                  mask is ~0 >> (64 - q) mod 64 also for q = 0: there it is all
- *                                                  ones and the result 4 * a * b (vendor quirk, kept)
+ *                                                  mask is ~0 >> (64 - q) mod 64 also for q = 0: all ones here, the
+ *                                                  low 32 bits in the vendor (__lshrdi3 by 64); the result is
+ *                                                  4 * a * b in both for a, b < 2^32
  *   t32_aem_mult3_64  fix_point_mult3_64 0x1d914  mult2_64(mult2_64(a, b), c)
  *   t32_aem_exp2      tisp_math_exp2     0x1d180  2^(v / 2^in_q) in out_q fraction bits, 33-entry table
  *                                                  t32_data_beea4 (data.c:1996), linear between the entries
