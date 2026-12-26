@@ -21,6 +21,9 @@ Known and intended differences, handled by the harness:
   name with a 19-byte bound; only valid pointers, inputs 0..2 and names up to 12 characters are generated.
 - the two stores through mips_io_port_base (+0x1301206c, +0x13012028; openimp #1727) land in a page the harness
   maps; its content is compared.
+- a failed firmware-thread start (openimp #2146): the vendor returns with tisp_init done; ours undoes it like the off
+  path.  undone() adds exactly that to the vendor result: process_deinit, disable_tuning (+296 < 3), tisp_deinit, thread
+  word 0, sensor block of the input cleared.
 Coverage: every vendor instruction of the function must have run.
 --mutate K (1..7): OUR side gets one changed input the function must honour; every mutant must show mismatches
 (a changed input byte that our side leaves untouched does not count).
@@ -126,6 +129,14 @@ def unmutate(mem0, mem1, outv, outo):
     return bytes(o)
 
 
+def undone(rv, c):
+    """vendor result plus the undo of a failed firmware-thread start (openimp #2146)"""
+    if not rv[2] or rv[2][-1][0] != "kthread_run" or 0 < c["kret"] < 0xfffff001: return rv
+    m = bytearray(rv[3]); v = c["v"]; m[CORE + 556:CORE + 560] = bytes(4); m[CORE + 736 + v * 132:CORE + 868 + v * 132] = bytes(132)
+    tail = [("process_deinit", v)] + ([("disable_tuning",)] if struct.unpack_from("<I", m, CORE + 296)[0] < 3 else []) + [("tisp_deinit", v)]
+    return rv[:2] + (rv[2] + tuple(tail), bytes(m)) + rv[4:]
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
     ap.add_argument("--n", type=int, default=800); ap.add_argument("--seed", type=int, default=41); ap.add_argument("--show", type=int, default=4)
@@ -136,7 +147,7 @@ def main():
         if a.mutate:
             mem = mutated(c, a.mutate)
             if mem is None: continue
-        rv = V.run(c); ro = O.run(c, mem); ran += 1
+        rv = undone(V.run(c), c); ro = O.run(c, mem); ran += 1
         if rv[0] is not None: sys.exit("oracle: the vendor function stopped in case %d: %s" % (n, rv[0]))
         if a.mutate: ro = ro[:3] + (unmutate(c["mem"], mem, rv[3], ro[3]), ro[4])
         if rv != ro:
