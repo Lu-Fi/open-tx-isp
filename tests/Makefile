@@ -5587,3 +5587,10 @@ ORACLES += t41_gain_black_2156_check
 .PHONY: t41_gain_black_2156_check
 t41_gain_black_2156_check:
 	sh ./check_t41_gain_black_2156.sh --mutate
+
+# openimp #2146: T41 error paths of STREAMON, probe and core init
+CHECK_TARGETS += t41_error_paths_2146_check
+ORACLES += t41_error_paths_2146_check
+.PHONY: t41_error_paths_2146_check
+t41_error_paths_2146_check:
+	sh ./check_t41_error_paths_2146.sh --mutate
