@@ -5,7 +5,7 @@ openimp #539: isp_mbus_to_bayer (media-bus code -> depth << 16 | colour order) o
 exhaustively.  REF = the vendor ko or the object built from the lifted code, NEW = the object of this tree.
 Every code 0x4f00..0x54ff plus 500 random 32-bit codes: the return value (v0) and every isp_printf call
 (level, source line a3, stack line, the printed code) must be equal.  --skip LO-HI leaves out a code range where
-NEW differs from REF on purpose (T41 vs the vendor ko: the 0x5200..0x5213 quartet table of our driver).
+NEW differs from REF on purpose (none since openimp #1668: T41 rejects 0x520c..0x5213 like the vendor ko).
 Exit 0 = all equal.  Nothing of the vendor module is stored here.
 """
 import argparse, os, random, struct, sys
