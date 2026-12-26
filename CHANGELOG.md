@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T10/T20 firmware does not spin or stop the kernel on a stuck ISP core or a zero exposure (openimp #1964)
+- The two polls of the ISP state bits (0x130 at a sensor mode change, 0x134 at every sensor start) end after 500 ms with
+  one warning; stock (0x1a0e0, 0x31090) polls for ever.
+- WDR: a sensor callback that returns 0 short lines keeps the last exposure ratio; stock (0x1f334) runs into GCC's divide
+  trap and the kernel stops.
+- The exposure ratio histogram walk ends at bin 0; the result for an empty histogram is the stock one (0x40).
+- Not changed: `general_frame_start` (its enable byte is only ever cleared) and `au_read_histogram` (sharpening mode 0x2e
+  is never set) cannot run, in the stock module either.
+- Guard `t20_fw_bounds_1964_check` (6 mutants die); all scenarios of `tests/t20_fw` give the same trace as before.
+
 ## 2026-12-26: docs/BEYOND_VENDOR.md rows for the T30 / T31 / T23 / T41 / T32 / T33 / T40 review findings (openimp #2040, #2070, #2110, #2163, #1846, #2186, #1884, #2085)
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.

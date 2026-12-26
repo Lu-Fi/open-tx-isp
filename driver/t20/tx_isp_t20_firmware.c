@@ -5778,6 +5778,24 @@ static int32_t system_frame_buffer(void)
 	return 1;
 }
 
+/*
+ * openimp #1964 (beyond vendor): stock polls the ISP state bits [2:0] without a
+ * limit (0x1a0e0, 0x31090); a core that never stops spins the caller for ever.
+ * At most 500 ms, then one warning and on with the setup.
+ */
+static void t20_wait_isp_state_clear(uint32_t reg)
+{
+	uint32_t tries = 50000;
+
+	while (APICAL_READ_32(reg) & 7) {
+		if (tries-- == 0) {
+			printk(KERN_WARNING "tx-isp: ISP state 0x%x still busy after 500 ms\n", reg);
+			return;
+		}
+		udelay(10);
+	}
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001a9ac origin=model_output original=resolution_active_image */
 int32_t resolution_active_image(void *ctx, int32_t value, char direction, int32_t *result)
 {
@@ -5802,9 +5820,7 @@ int32_t resolution_active_image(void *ctx, int32_t value, char direction, int32_
         isp->sensor.sensor_mode = (uint8_t)new_mode;
         val = APICAL_READ_32(0x130);
         APICAL_WRITE_32(0x130, val & 0xfffffff8);
-        do {
-            val = APICAL_READ_32(0x130) & 7;
-        } while (val != 0);
+        t20_wait_isp_state_clear(0x130);
         apical_isp_raise_event(isp, 3);
         apical_init_calibrations(new_mode);
         return 0;
@@ -9915,8 +9931,9 @@ uint32_t cmos_long_exposure_update(struct t20_fsm_cmos *cmos)
 						&dev->sensor.ctrl.param.sensor_ctx);
 
 	short_time = cmos->integration_time;
+	/* #1964: stock has GCC's divide trap here (kernel stop); keep the last ratio */
 	if (short_time == 0)
-		BUG();
+		return 0;
 
 	cmos->exposure_ratio = ((uint32_t)cmos->integration_time_long << 6) / short_time;
 	return short_time;
@@ -16731,7 +16748,10 @@ uint32_t ae_calculate_exposure_ratio(int32_t *ae_words)
 			 * registers by that type */
 			pixels = (void *)(uintptr_t)ae->hist[0xff];
 			while ((uint32_t *)(uintptr_t)threshold >= pixels) {
-				bin -= 1;
+				/* #1964: stop below bin 0 (empty histogram, scale >= 256);
+				 * bin = -1 gives ratio 0 like any lower stock index */
+				if (bin-- == 0)
+					break;
 				pixels = (void *)((uintptr_t)pixels + ae->hist[bin]);
 			}
 		}
@@ -21066,7 +21086,6 @@ static int32_t iir_filter_v3(int32_t ctx, int32_t gmv_x, int32_t gmv_y, int32_t 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000319a0 origin=model_output original=apical_wdr_fs_isp_setup */
 int32_t apical_wdr_fs_isp_setup(int32_t black_level)
 {
-    int32_t *i;
     int32_t v;
     int32_t width_reg;
     int32_t height_reg;
@@ -21080,9 +21099,7 @@ int32_t apical_wdr_fs_isp_setup(int32_t black_level)
 
     APICAL_WRITE_32(0x130, APICAL_READ_32(0x130) & 0xfffffff8);
 
-    do {
-        i = APICAL_READ_32(0x134) & 7;
-    } while (i != 0);
+    t20_wait_isp_state_clear(0x134);
 
     v = APICAL_READ_32(0xa40);
     APICAL_WRITE_32(0xa40, (v & 0xfffffff0) | 5);
