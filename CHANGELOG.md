@@ -128,6 +128,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 VIC interrupt mask, MIPI start and raw capture routing documented (openimp #2124)
+- No code change. The MIPI start writes the same registers in the same order as stock since #1701
+  (`oracle_t40_vic_start.py --mipi`); its own steps, the interrupt sources that stay masked (`isp-w02` error counters 0) and
+  the VIC1 / VIC2 raw capture have rows in docs/BEYOND_VENDOR.md now.
+
 ## 2026-12-26: T40 SET_FMT refuses a wrong frame type, field or colorspace (openimp #2125)
 - Like stock `frame_channel_vidioc_set_fmt` (tx-isp-t40.ko 0xe404): type != 1, a field other than 0 / 4 or a colorspace
   other than 8 give `-EINVAL` before anything is programmed (before: accepted and rewritten). SET_FMT and GET_FMT return
