@@ -37,6 +37,8 @@ ccflags-y += -DTX_ISP_T30_SHARED_FRAME
 ccflags-y += -DTX_ISP_T30_SHARED_IO
 ccflags-y += -DTX_ISP_T30_SHARED_VIDEOBUF
 ccflags-y += -I$(src)/../include
+# The driver includes isp_config_seq.h from external/ingenic-sdk/3.10.14/isp/t30/apical-isp by relative
+# path like driver/t20/sdk (Lu-Fi/openimp#1939); build_local.sh asks for the submodule because of this line.
 # Module size (Lu-Fi/openimp#274).  The recovered unit was lifted against -O0 memory semantics
 # (plain-pointer register polls and write sequences; an early -Os build compiled the VIC start poll
 # into an endless loop and hung QEMU at stream on, docs/SIZE.md); the register accesses are now
