@@ -173,8 +173,10 @@ static int rj_inject(uint32_t lines, uint32_t dtype)
 		lines = h;
 	if (!(dtype & 0xff))
 		dtype |= 0x20;
-	if (w * lines * 2 > rj_size)
-		pr_warn("t41_rawinject: buffer %u < %ux%u x2 bytes\n", rj_size, w, lines);
+	if ((u64)w * lines * 2 > rj_size) {	/* the RDMA would read behind the buffer (openimp #2160) */
+		pr_warn("t41_rawinject: buffer %u < %ux%u x2 bytes, refused\n", rj_size, w, lines);
+		return -EINVAL;
+	}
 	pr_info("t41_rawinject: inject paddr=0x%08x %ux%u lines=%u dtype=0x%x mux=0x%x\n",
 		rj_paddr, w, h, lines, dtype, system_reg_read(0x801a8));
 	if (RP_RW_EN(rp) == 0 && !rj_active) {
