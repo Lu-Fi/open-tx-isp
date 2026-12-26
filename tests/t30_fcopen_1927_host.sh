@@ -28,14 +28,14 @@ struct vb { int magic; };
 struct queue { int type; unsigned int num_buffers; int streaming; struct vb *bufs[4]; };
 struct tx_isp_t30_frame_channel {
 	struct queue queue; unsigned char fmt[0x4c]; int index; struct mutex mlock; int state;
-	struct completion comp; int out_frames; int lost_frames; int owned;
+	struct completion comp; int out_frames; int lost_frames; int owned; struct mutex qlock;
 };
 struct file { void *private_data; };
 static int locks, unlocks, frees, offs, unlocked_state_write;
 static struct tx_isp_t30_frame_channel *the;
 static int last_state;
-static void private_mutex_lock(struct mutex *m) { if (m->held) { puts("double lock"); exit(9); } m->held = 1; locks++; last_state = the->state; }
-static void private_mutex_unlock(struct mutex *m) { if (!m->held) { puts("unlock without lock"); exit(9); } m->held = 0; unlocks++; last_state = the->state; }
+static void private_mutex_lock(struct mutex *m) { if (m->held) { puts("double lock"); exit(9); } m->held = 1; if (m == &the->mlock) locks++; last_state = the->state; }
+static void private_mutex_unlock(struct mutex *m) { if (!m->held) { puts("unlock without lock"); exit(9); } m->held = 0; if (m == &the->mlock) unlocks++; last_state = the->state; }
 static void private_init_completion(struct completion *c) { c->inits++; }
 static int isp_printf(int l, const char *f, ...) { return 0; }
 static void *__vb2_queue_free(void *q_, int n)
@@ -117,7 +117,7 @@ int main(void)
 	r = frame_channel_release(0, &fl, 0);
 	CK(r == 0 && frees == 2 && ch.state == 1 && !ch.owned, "owner close of a slaked channel keeps the queue / state / owner");
 	CK(locks == 2, "release does not read the state under mlock");
-	CK(locks == unlocks && !ch.mlock.held, "mlock not balanced");
+	CK(locks == unlocks && !ch.mlock.held && !ch.qlock.held, "mlock not balanced");
 	return bad;
 }
 M

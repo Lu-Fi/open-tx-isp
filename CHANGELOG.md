@@ -453,6 +453,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: `t41_ae_getters_2152_check` (6 source mutants), `oracle_t41_ae_scene_luma_2152.py` 1500 states vs stock, 0
   mismatches, 105/105 instructions.
 
+## 2026-12-26: T30 frame channel queue has one lock, DQBUF is safe against a stream-off (openimp #2061, beyond vendor)
+- New `qlock` per frame channel (behind the stock struct): REQBUFS, QUERYBUF, QBUF, STREAMON, STREAMOFF, close and the ISP
+  slake change the buffer table one after the other. DQBUF waits without it.
+- DQBUF tests the stream state and the done list again under the locks. Before (as in stock tx-isp-t30.ko 0x184f4), a
+  STREAMOFF or a second DQBUF between the test and the dequeue made `list_del()` run on the list head.
+- REQBUFS frees a partial allocation (leaked on -ENOMEM). A STREAMON that the source refuses takes all buffers back from
+  the source; the next QBUF + STREAMON linked the same entries twice.
+- `/dev/framechanN` is registered after its queue, locks and wait queue exist; the probe unwind skips pads without a node.
+- Guard `t30_frame_queue_2061_check`: real function texts, races through hooks in the lock stubs, 8 + 5 mutants.
+  `t30_fcopen_1927_check` counts only `mlock` (same assertion). No camera run.
+
 ## 2026-12-26: T30 waits without an end are bounded, stream-on failures are reported (openimp #2063, beyond vendor)
 - `tx_isp_vic_start` (MIPI): `VIC_CONTROL` is polled for at most 500 ms, then -ETIMEDOUT (stock tx-isp-t30.ko 0x12c loops
   for ever); `vic_core_s_stream` takes state 4 only after a good start, so a retry really starts the VIC.

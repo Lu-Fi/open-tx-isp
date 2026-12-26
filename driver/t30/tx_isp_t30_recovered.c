@@ -5958,6 +5958,9 @@ struct tx_isp_t30_frame_channel {
 	u32 lost_frames;
 	void *priv;
 	int owned;	/* beyond vendor (openimp #2227): an fd holds the channel */
+	/* beyond vendor (openimp #2061): buffer table and stream state; order qlock -> queue.mlock / spin locks.
+	 * Never held while DQBUF waits. */
+	struct mutex qlock;
 };
 
 struct tx_isp_t30_frame_sources {
@@ -18560,6 +18563,7 @@ int frame_channel_release(struct inode *unused_inode, struct file *file,
 	state = chan->state;
 	owner = chan->owned;
 	private_mutex_unlock(&chan->mlock);
+	private_mutex_lock(&chan->qlock);
 	if (state == TX_ISP_T30_MODULE_RUNNING)
 		__frame_channel_vb2_streamoff(chan, chan->queue.type, log_arg);
 	/*
@@ -18577,6 +18581,7 @@ int frame_channel_release(struct inode *unused_inode, struct file *file,
 		chan->owned = 0;
 		private_mutex_unlock(&chan->mlock);
 	}
+	private_mutex_unlock(&chan->qlock);
 	return 0;
 }
 
@@ -18601,6 +18606,7 @@ int32_t fs_slake_module(void *ctx)
 		struct tx_isp_t30_frame_channel *channel = &channels[i];
 		int *channel_state = &channel->state;
 
+		private_mutex_lock(&channel->qlock);
 		if (*channel_state == 4) {
 			__frame_channel_vb2_streamoff(channel,
 						     channel->queue.type, 0);
@@ -18608,6 +18614,7 @@ int32_t fs_slake_module(void *ctx)
 					 *(int *)((char *)channel + 0x20c));
 		}
 		*channel_state = 1;
+		private_mutex_unlock(&channel->qlock);
 	}
 	fs->state = 1;
 	return 0;
@@ -18637,7 +18644,6 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 	struct tx_isp_t30_frame_sources *fs;
 	struct tx_isp_t30_frame_channel *channels;
 	unsigned int i;
-	unsigned int registered = 0;
 	unsigned int num_channels;
 	int ret;
 
@@ -18692,15 +18698,6 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 		miscdev->minor = MISC_DYNAMIC_MINOR;
 		miscdev->name = name;
 		miscdev->fops = (const struct file_operations *)fs_channel_ops;
-		ret = private_misc_register(miscdev);
-		if (ret < 0) {
-			isp_printf(2, "Failed to register framechan%u!\n",
-				   pad->index);
-			ret = -ENOENT;
-			goto fail_channels;
-		}
-		registered++;
-
 		/* OEM tx-isp-frame-channel.o, tx_isp_fs_probe+0x258. */
 		memset(&channel->queue, 0, 0x210);
 		channel->queue.type = 1;
@@ -18712,11 +18709,21 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 		mutex_init(&channel->queue.mlock);
 		init_waitqueue_head(&channel->queue.done_wq);
 		mutex_init(&channel->mlock);
+		mutex_init(&channel->qlock);
 		private_init_completion(&channel->comp);
 
 		channel->pad = pad;
 		channel->index = pad->index;
 		pad->event = (void *)frame_chan_event;
+
+		/* #2061: the node is public from here on, the OEM registers it before it sets up the queue and locks */
+		ret = private_misc_register(miscdev);
+		if (ret < 0) {
+			isp_printf(2, "Failed to register framechan%u!\n",
+				   pad->index);
+			ret = -ENOENT;
+			goto fail_channels;
+		}
 		channel->state = 1;
 		printk(KERN_INFO "tx-isp: initialized %s (state=1)\n", name);
 	}
@@ -18727,10 +18734,9 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 	return 0;
 
 fail_channels:
-	while (registered) {
-		registered--;
-		misc_deregister(&channels[registered].misc);
-	}
+	while (i--)
+		if (channels[i].state)	/* 0: pad without a node */
+			misc_deregister(&channels[i].misc);
 	kfree(channels);
 fail_subdev:
 	tx_isp_subdev_deinit(sd);
@@ -18823,9 +18829,9 @@ static inline void tx_isp_t30_check_frame_channel_layout(void)
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, comp) != 0x2a8);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, out_frames) != 0x2b4);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, priv) != 0x2bc);
-	/* OEM size 0x2c0 + our owner word (beyond vendor) */
+	/* OEM size 0x2c0 + our owner word and queue lock (beyond vendor) */
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, owned) != 0x2c0);
-	BUILD_BUG_ON(sizeof(struct tx_isp_t30_frame_channel) != 0x2c4);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_frame_channel, qlock) != 0x2c4);
 }
 
 /* Format set/get on a kernel copy of the 0x4c-byte object; the 0x4c and 0x5c
@@ -19076,11 +19082,11 @@ static int tx_isp_t30_frame_reqbufs(struct tx_isp_t30_frame_channel *chan,
 
 	wanted = min_t(unsigned int, request.count, ARRAY_SIZE(queue->bufs));
 	allocated = tx_isp_t30_frame_queue_alloc(queue, wanted);
+	queue->num_buffers = allocated;	/* before the unwind: queue_free drops the last buffers of num_buffers (#2061) */
 	if (allocated != wanted) {
 		tx_isp_t30_frame_queue_free(queue, allocated);
 		return -ENOMEM;
 	}
-	queue->num_buffers = allocated;
 	request.count = allocated;
 
 	ret = tx_isp_send_event_to_remote(chan->pad,
@@ -19176,8 +19182,8 @@ static int tx_isp_t30_frame_qbuf(struct tx_isp_t30_frame_channel *chan,
 	return 0;
 }
 
-static long tx_isp_t30_frame_querybuf(struct tx_isp_t30_frame_channel *chan,
-				      unsigned long arg)
+static int tx_isp_t30_frame_querybuf(struct tx_isp_t30_frame_channel *chan,
+				     unsigned long arg)
 {
 	struct v4l2_buffer buffer;
 	struct tx_isp_t30_fs_queue *queue;
@@ -19212,28 +19218,39 @@ static int tx_isp_t30_frame_dqbuf(struct tx_isp_t30_frame_channel *chan,
 	if (buffer.type != queue->type)
 		return -EINVAL;
 
-	for (;;) {
-		if (!queue->streaming)
-			return -EINVAL;
-		if (!list_empty(&queue->done_list))
-			break;
-		ret = wait_event_interruptible(queue->done_wq,
-			!list_empty(&queue->done_list) || !queue->streaming);
+	do {
 		/* Beyond vendor (user OK 2026-11-12, #365): a pending signal ends
 		 * the wait (-ERESTARTSYS, user space sees EINTR or restarts).
 		 * The vendor loops on it and spins with the signal pending. */
+		ret = wait_event_interruptible(queue->done_wq,
+			!list_empty(&queue->done_list) || !queue->streaming);
 		if (ret)
 			return ret;
-	}
+		/*
+		 * Beyond vendor (openimp #2061): the OEM (0x184f4 ff.) tests the list outside the lock; a STREAMOFF in
+		 * between empties it and list_del() then hits the head.  Test again under both locks.
+		 */
+		mutex_lock(&chan->qlock);
+		vb = NULL;
+		spin_lock_irqsave(&queue->done_lock, flags);
+		if (!queue->streaming) {
+			ret = -EINVAL;
+		} else if (!list_empty(&queue->done_list)) {
+			vb = list_first_entry(&queue->done_list,
+					      struct tx_isp_t30_fs_buffer, done_entry);
+			list_del(&vb->done_entry);
+			queue->done_count--;
+		}
+		spin_unlock_irqrestore(&queue->done_lock, flags);
+		if (vb) {
+			tx_isp_t30_frame_fill_v4l2_buffer(vb, &buffer);
+			vb->state = TX_ISP_T30_FS_DEQUEUED;
+		}
+		mutex_unlock(&chan->qlock);
+		if (ret)
+			return ret;
+	} while (!vb);
 
-	spin_lock_irqsave(&queue->done_lock, flags);
-	vb = list_first_entry(&queue->done_list,
-			      struct tx_isp_t30_fs_buffer, done_entry);
-	list_del(&vb->done_entry);
-	queue->done_count--;
-	spin_unlock_irqrestore(&queue->done_lock, flags);
-	tx_isp_t30_frame_fill_v4l2_buffer(vb, &buffer);
-	vb->state = TX_ISP_T30_FS_DEQUEUED;
 	if (copy_to_user((void __user *)arg, &buffer, sizeof(buffer)))
 		return -ENOMEM;
 	return 0;
@@ -19285,17 +19302,21 @@ static int tx_isp_t30_frame_streamon(struct tx_isp_t30_frame_channel *chan,
 	list_for_each_entry(vb, &queue->queued_list, queued_entry) {
 		ret = tx_isp_t30_frame_enqueue(vb);
 		if (ret)
-			return ret;
+			goto refused;
 	}
 	ret = tx_isp_send_event_to_remote(chan->pad,
 					  TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
-	if (ret && ret != -ENOIOCTLCMD) {
-		tx_isp_t30_frame_queue_cancel(chan);
-		return ret;
-	}
+	if (ret && ret != -ENOIOCTLCMD)
+		goto refused;
 	queue->streaming = 1;
 	chan->state = TX_ISP_T30_MODULE_RUNNING;
 	return 0;
+
+refused:
+	/* #2061: take the buffers back from the source, else the next STREAMON links the same entries again */
+	tx_isp_send_event_to_remote(chan->pad, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, NULL);
+	tx_isp_t30_frame_queue_cancel(chan);
+	return ret;
 }
 
 static int tx_isp_t30_frame_streamoff(struct tx_isp_t30_frame_channel *chan,
@@ -19350,6 +19371,19 @@ static int tx_isp_t30_frame_listen(struct tx_isp_t30_frame_channel *chan,
  * helpers are replaced.  The limit avoids turning a working DQBUF loop into a
  * printk flood once streaming starts.
  */
+static long tx_isp_t30_frame_locked(int (*op)(struct tx_isp_t30_frame_channel *, unsigned long),
+				    struct tx_isp_t30_frame_channel *chan, unsigned long arg)
+{
+	long ret;
+
+	if (IS_ERR_OR_NULL(chan))
+		return -EINVAL;
+	mutex_lock(&chan->qlock);
+	ret = op(chan, arg);
+	mutex_unlock(&chan->qlock);
+	return ret;
+}
+
 static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd,
 					 unsigned long arg)
 {
@@ -19377,22 +19411,22 @@ static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd,
 		ret = tx_isp_t30_frame_channel_get_format_5c(chan, arg);
 		break;
 	case VIDIOC_REQBUFS:
-		ret = tx_isp_t30_frame_reqbufs(chan, arg);
+		ret = tx_isp_t30_frame_locked(tx_isp_t30_frame_reqbufs, chan, arg);
 		break;
 	case VIDIOC_QUERYBUF:
-		ret = tx_isp_t30_frame_querybuf(chan, arg);
+		ret = tx_isp_t30_frame_locked(tx_isp_t30_frame_querybuf, chan, arg);
 		break;
 	case VIDIOC_QBUF:
-		ret = tx_isp_t30_frame_qbuf(chan, arg);
+		ret = tx_isp_t30_frame_locked(tx_isp_t30_frame_qbuf, chan, arg);
 		break;
 	case VIDIOC_DQBUF:
 		ret = tx_isp_t30_frame_dqbuf(chan, arg);
 		break;
 	case VIDIOC_STREAMON:
-		ret = tx_isp_t30_frame_streamon(chan, arg);
+		ret = tx_isp_t30_frame_locked(tx_isp_t30_frame_streamon, chan, arg);
 		break;
 	case VIDIOC_STREAMOFF:
-		ret = tx_isp_t30_frame_streamoff(chan, arg);
+		ret = tx_isp_t30_frame_locked(tx_isp_t30_frame_streamoff, chan, arg);
 		break;
 	case TX_ISP_T30_FRAME_IOCTL_SET_BANKS:
 		ret = tx_isp_t30_frame_set_banks(chan, arg);
