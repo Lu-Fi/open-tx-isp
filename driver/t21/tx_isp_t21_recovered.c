@@ -743,7 +743,7 @@ static uintptr_t async_vf;
 #define T21_VIC_ERR_LOG 1000
 static uint32_t t21_vic_err_frame[T21_VIC_ERR_LOG] __attribute__((section(".bss.t21_vic_err")));
 static uint32_t t21_vic_err_status[T21_VIC_ERR_LOG] __attribute__((section(".bss.t21_vic_err")));
-static int8_t vic_frame_id;
+static uint32_t vic_frame_id;
 static unsigned char __attribute__((aligned(4))) LC20[4] = {
     0x44, 0x61, 0x79, 0x00,
 };
@@ -1292,9 +1292,8 @@ static unsigned char ispmem[432];
 static uint32_t isp_free_list;
 static struct mutex isp_lock;
 static const char LC2[] = "GBRG";
-static uint32_t isp_fifostatus[16];
 static uint32_t isp_lastaddr[16];
-static uintptr_t isp_err3;
+static uint32_t isp_err3;
 static u8 *t21_vin_subdev;
 /* I2C clients the ISP created for sensors whose driver went away while they
  * were registered (see t21_vin_forget_sensor()); reaped outside the remove()
@@ -5375,7 +5374,10 @@ static const char LC56[] = "Failed to activate %s\n";
 static volatile uintptr_t ispcore_sd;
 static const char LC61[] = "ispcore: irq-status %08x\n";
 static const char LC62[] = "retry failed!!!!\n";
-static unsigned char fifostatus[12];
+static uint32_t fifostatus[3];
+/* stock error counters of the core interrupt, 'debug :' line of isp-m0 */
+static uint32_t isp_err, isp_err1, isp_err21, isp_err22, isp_err23;
+static uint32_t isp_overflow, isp_overflow_fstfId, isp_breakfrm;
 typedef int32_t (*t21_irq_callback_t)(void);
 static t21_irq_callback_t irq_func_cb[32];
 
@@ -10787,7 +10789,7 @@ int32_t frame_chan_event(uint32_t *param34, int32_t param35, void *param36)
 		isp_printf(1,
 			   "buf get:0x%08x isp_index = %d, si_status[%d]=0x%08x\n",
 			   event->dma_addr, pad->index, pad->index,
-			   isp_fifostatus[pad->index]);
+			   fifostatus[pad->index]);
 	}
 
 	__private_spin_lock_irqsave((spinlock_t *)&channel->done_count,
@@ -10796,7 +10798,7 @@ int32_t frame_chan_event(uint32_t *param34, int32_t param35, void *param36)
 		isp_printf(1,
 			   "vb is null, buf get:0x%08x lastaddr = 0x%08x idx=%d isp_index = %d, si_status[%d]=0x%08x\n",
 			   event->dma_addr, isp_lastaddr[pad->index], index,
-			   pad->index, pad->index, isp_fifostatus[pad->index]);
+			   pad->index, pad->index, fifostatus[pad->index]);
 		isp_err3++;
 	} else {
 		for (done = 0; done <= index && !list_empty(&channel->queued);
@@ -25574,6 +25576,12 @@ int32_t isp_info_show(struct seq_file *m)
 	if (isp_data)
 		ret += private_seq_printf(m, "Antiflicker : %d\n",
 					  *(int32_t *)(isp_data + 0xefc));
+	/* stock 0x31e6c: irq errors, 0xf8 errors, empty FIFO per channel,
+	 * frames without a buffer, overflows (first frame), broken frames */
+	ret += private_seq_printf(m, "debug : %d,%d,(%d,%d,%d),%d,%d(%u),%d\n",
+				  isp_err, isp_err1, isp_err21, isp_err22,
+				  isp_err23, isp_err3, isp_overflow,
+				  isp_overflow_fstfId, isp_breakfrm);
 
 	return ret;
 }
@@ -26140,8 +26148,20 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 	pr_debug_ratelimited("tx-isp-t21: isp irq status=%08x mask=%08x runtime=%p channels=%p\n",
 			    status, mask, runtime, runtime->channels);
 
-	if (status & T21_ISP_IRQ_ERRORS)
-		pr_debug_ratelimited("tx-isp-t21: isp irq status=%08x\n", status);
+	if (status & T21_ISP_IRQ_ERRORS) {	/* stock 0x3286c..0x32914 */
+		if (printk_ratelimit())	/* stock: every one */
+			isp_printf(1, LC61, status);
+		isp_err++;
+	}
+	if (status & BIT(9)) {
+		if (!isp_overflow_fstfId)
+			isp_overflow_fstfId = vic_frame_id;
+		isp_overflow++;
+	}
+	if (status & BIT(8))
+		isp_breakfrm++;
+	if (status & 0xf8)
+		isp_err1++;
 
 	if (status & T21_ISP_IRQ_RETRY) {
 		u32 control = readl(registers + T21_ISP_CTRL);
@@ -26172,9 +26192,16 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 			continue;
 		fifo_base = T21_ISP_FIFO_BASE(channel);
 		fifo = readl(registers + fifo_base + T21_ISP_FIFO_STATUS);
-		((u32 *)fifostatus)[channel] = fifo;
-		if (fifo & 1)
+		fifostatus[channel] = fifo;
+		if (fifo & 1) {		/* nothing in the FIFO */
+			if (channel == 0)
+				isp_err21++;
+			else if (channel == 1)
+				isp_err22++;
+			else
+				isp_err23++;
 			continue;
+		}
 		pad = t21_isp_valid_ptr(runtime->channels) ?
 			runtime->channels[channel].remote_pad : NULL;
 		if (t21_isp_valid_ptr(pad)) {
