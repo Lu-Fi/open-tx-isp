@@ -258,6 +258,22 @@ static inline void t41_msca_mask_mark_enabled(struct t41_msca_mask_state *s,
 			s->dirty |= 1U << i;
 }
 
+/*
+ * New sensor session: no block is set (stock tisp_init 0x20610 clears its
+ * whole mscaler record, masks included).  A block that was enabled stays
+ * dirty, so size 0 is written at the next output start (openimp #2502).
+ */
+static inline void t41_msca_mask_session(struct t41_msca_mask_state *s)
+{
+	struct t41_msca_mask_entry none = { 0 };
+	unsigned int i;
+
+	t41_msca_mask_mark_enabled(s, (1U << T41_MSCA_OUTPUTS) - 1U);
+	for (i = 0; i < T41_MSCA_OUTPUTS * T41_MSCA_MASK_BLOCKS; ++i)
+		s->block[i] = none;
+	s->global_en = 0;
+}
+
 typedef int (*t41_msca_pair_fn)(void *ctx, unsigned int value,
 				unsigned int reg);
 

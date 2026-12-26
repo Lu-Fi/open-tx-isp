@@ -14,6 +14,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   REQBUFS calls vs stock, 0 mismatches, every branch instruction run; old code 173 of 400 cases differ). Host only,
   no device run.
 
+## 2026-12-26: T41 masks, ISP OSD and draw units end with the sensor session (openimp #2502)
+- The masks a client had set with `IMP_ISP_Tuning_SetMaskBlock` stayed in the picture of the next process. Stock
+  `tisp_init` (tx-isp-t41.ko 0x20610, `memset(mscaler, 0, 2656)`) clears masks, ISP OSD blocks and draw units with the
+  scaler record at every sensor init; ours keeps the three sets outside that record and never cleared them, so an OSD
+  block also kept the address of a picture its owner had freed.
+- `tisp_init` now resets them too (`t41_msca_mask_session`, `t41_osd_session`, `t41_draw_session`). A block that was
+  enabled is written once more as disabled at the next output start / frame, also when the ISP kept its registers.
+- Device T41 .34: a client ends with four masks set, the next one sets none: before all four in its picture, now none.
+- Guard `tests/check_t41_mscaler_session_2502.sh`: the three state headers on a register model, 11 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and

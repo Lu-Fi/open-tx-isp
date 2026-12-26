@@ -200,6 +200,20 @@ static inline int t41_draw_set(struct t41_draw_state *s,
 	return 0;
 }
 
+/* New sensor session: all units off, as stock tisp_init 0x20610; a unit that
+ * was enabled is written once more, disabled (openimp #2502). */
+static inline void t41_draw_session(struct t41_draw_state *s)
+{
+	struct t41_draw_unit none = { 0 };
+	unsigned int n;
+
+	for (n = 0; n < T41_DRAW_UNITS; ++n) {
+		if (s->unit[n].en)
+			s->dirty |= 1U << n;
+		s->unit[n] = none;
+	}
+}
+
 /*
  * tisp_g_draw_block_attr: the stored type, and for types 0..2 the stored
  * fields (the extend for type 1 only).
