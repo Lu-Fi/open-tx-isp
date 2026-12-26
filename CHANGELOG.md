@@ -128,6 +128,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T30 waits without an end are bounded, stream-on failures are reported (openimp #2063, beyond vendor)
+- `tx_isp_vic_start` (MIPI): `VIC_CONTROL` is polled for at most 500 ms, then -ETIMEDOUT (stock tx-isp-t30.ko 0x12c loops
+  for ever); `vic_core_s_stream` takes state 4 only after a good start, so a retry really starts the VIC.
+- Input port mode polls of 0x130 (`resolution_active_image`, stock 0x20a7c) and 0x134 (`apical_wdr_fs_isp_setup`, stock
+  0x36e20): 500 ms limit and an error line.
+- `_GET_LUT_PTR` (stock 0xf3c0) looped for ever on a missing calibration table, also in interrupt context: one warning
+  and a page of zeros.
+- NCU / LDC stream-on without input buffers returns -EINVAL, without ispmem -ENOMEM (stock: 0 and no picture). A source
+  that refuses the stream leaves the NCU / LDC stopped, without a pointer to the freed block (stock LDC stays RUNNING).
+- Kept like the vendor: the LFB open handshake timeout only logs. The switch is done at the next frame end, an error would
+  fail sensors that need more than 500 ms for the first frame.
+- Guard `t30_bounded_waits_2063_check` (real function texts with stuck registers, 9 + 3 mutants). `check_bigI_t30_1213`
+  still runs the full vendor specs and accepts only the listed error-path differences; `t33_binoracle.py --show N` prints
+  more than five mismatches. No camera run.
+
 ## 2026-12-26: T30 a failed sensor registration no longer touches freed memory (openimp #2062, beyond vendor)
 - `subdev_sensor_ops_ioctl` REGISTER_SENSOR: when `g_chip_ident` fails (wrong or dead sensor) the i2c client was
   unregistered, which frees the sensor object in the sensor driver's `remove()`, and then `tx_isp_subdev_deinit()` ran on
