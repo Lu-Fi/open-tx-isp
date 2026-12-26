@@ -50,6 +50,7 @@ typedef uint16_t u16;
 #define T32_LSC_PLANE		0x1200U
 #define T32_LSC_NTABLES		3
 #define T32_LSC_CELLS		1152
+#define T32_LSC_LINE_BYTES	256		/* tisp_lsc_mirror_flip: line buffer, cols * 4 bytes used */
 #define T32_LSC_WORDS		(T32_LSC_CELLS * 3)	/* 3456 */
 #define T32_LSC_BLOCK_BYTES	(T32_LSC_TABLES + T32_LSC_NTABLES * T32_LSC_TABLE_STRIDE)
 
@@ -136,6 +137,19 @@ static inline int t32_lsc_geometry(const u8 *p, struct t32_lsc *s, u32 width, u3
 	s->inv_main = p[114] + 1 < p[115] ? 1024 / (p[115] - p[114]) : 1023;
 	s->inv_wdr = p[63] + 1 < p[64] ? 1024 / (p[64] - p[63]) : 1023;
 	return 0;
+}
+
+/*
+ * The callers' retry: a grid of more than 1152 cells makes tisp_lsc_calc_para_refresh (T32 ko 0x44ee8, branch
+ * 0x45020..0x4507c) set the section's cell size to 80 x 80 and answer -1; the second call then fits (openimp #2185).
+ */
+static inline int t32_lsc_grid(const u8 *p, struct t32_lsc *s, u32 width, u32 height)
+{
+	if (!t32_lsc_geometry(p, s, width, height))
+		return 0;
+	if (p[66] && p[67])	/* a zero cell size is refused (beyond vendor) */
+		((u8 *)p)[66] = ((u8 *)p)[67] = 80;
+	return t32_lsc_geometry(p, s, width, height);
 }
 
 /* tisp_lsc_interp_by_tgain(_s): strength for the total gain (log2, Q16) */
@@ -453,7 +467,7 @@ static inline int t32_lsc_fill_list(const u8 *p, struct t32_lsc *s, const struct
 /* everything for a stream-on list at colour temperature ct and gain 0 */
 static inline int t32_lsc_setup(const u8 *p, struct t32_lsc *s, struct t32_lsc_work *wk, u32 width, u32 height, u32 ct)
 {
-	if (t32_lsc_geometry(p, s, width, height))
+	if (t32_lsc_grid(p, s, width, height))
 		return -1;
 	t32_lsc_gain(p, s, 0);
 	memset(wk, 0, sizeof(*wk));
@@ -560,8 +574,7 @@ static inline int t32_lsc_refresh(struct t32_lsc_ctx *ctx, u8 ch)
 {
 	const u8 *p = ctx->sec;
 
-	if (t32_lsc_geometry(p, &ctx->s, ctx->width, ctx->height) < 0)
-		t32_lsc_geometry(p, &ctx->s, ctx->width, ctx->height);	/* the vendor retries once */
+	t32_lsc_grid(p, &ctx->s, ctx->width, ctx->height);
 	t32_lsc_update(p, &ctx->s, &ctx->wk, ctx->cur->ct, 1);
 	t32_lsc_gain(p, &ctx->s, ctx->cur->tgain);
 	t32_lsc_gain_s(p, &ctx->s, ctx->cur->tgain_s);
@@ -809,7 +822,7 @@ static inline void t32_lsc_write_flip_reg(struct t32_lsc_ctx *ctx, u8 ch)
 static inline void t32_lsc_mesh_flip(u8 *tab, u32 rows, u32 cols, u32 ntab, u32 flip, u32 mirror, u8 *stats,
 				     const struct t32_lsc_xops *ops)
 {
-	u8 buf[256];
+	u8 buf[T32_LSC_LINE_BYTES];
 	u32 cols2 = cols * 2, last = (rows * 2 - 1) * cols2;
 	u32 y, x, t, k;
 

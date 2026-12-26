@@ -5132,6 +5132,12 @@ CHECK_TARGETS += t32_lows_2184_check
 t32_lows_2184_check:
 	CC="$(CC)" sh ./check_t32_lows_2184.sh ../driver
 
+# T32/T33 IQ blocks: failed allocations, LSC 80 x 80 fallback and table count, SetGamma mode 0 (openimp #2185)
+.PHONY: t32_iqlows_2185_check
+CHECK_TARGETS += t32_iqlows_2185_check
+t32_iqlows_2185_check:
+	CC="$(CC)" sh ./check_t32_iqlows_2185.sh ../driver
+
 # T32/T33 tuning frame-done wait without t32_tc_lock, raw jiffies like the vendor (openimp #2179, host model + mutants)
 t32_fdwait_2179_check:
 	CC="$(CC)" sh ./check_t32_fdwait_2179.sh ../driver
