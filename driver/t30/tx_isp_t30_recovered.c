@@ -11840,83 +11840,6 @@ static u32 tx_isp_t30_bayer_pattern(u32 mbus_code, u32 fallback)
 	}
 }
 
-static void tx_isp_t30_restore_linear_irq_pipeline(
-	struct tx_isp_t30_core_video_view *core)
-{
-	u32 width = core->vin.mbus.width;
-	u32 height = core->vin.mbus.height;
-	u32 pattern = tx_isp_t30_bayer_pattern(core->vin.mbus.code,
-					       core->control.pattern);
-	u32 top40, top44, index;
-
-	/* Match isp_config_input_port() to the synchronized sensor mode. */
-	APICAL_WRITE_32(0x100, 0x00100001);
-	APICAL_WRITE_32(0x10, width);
-	APICAL_WRITE_32(0x14, height);
-	APICAL_WRITE_32(0x18, pattern);
-	/*
-	 * load_isp_sequence() carries the profile used to build the module in
-	 * these input-port registers.  The sensor notification is authoritative
-	 * at run time, so keep the active and crop windows in step with it too.
-	 */
-	APICAL_WRITE_32(0x110, width);
-	APICAL_WRITE_32(0x118, width);
-	APICAL_WRITE_32(0x124, height);
-	core->control.input_width = width;
-	core->control.input_height = height;
-	core->control.pattern = pattern;
-	pr_debug("tx-isp-t30: ISP input restored %ux%u code=%08x pattern=%u\n",
-	       width, height, core->vin.mbus.code, pattern);
-
-	/* OEM T30 linear-mode module enables the processing blocks below. */
-	top40 = 0x33242193;
-	top44 = 0x00000c76;
-	/*
-	 * #695: the crop / scaler bypass bits belong to the channel formats
-	 * (vendor ispcore_frame_channel_set_crop.isra.0 0xc0d0..0xc0ec: 0x40 bit 18
-	 * FR crop, bit 24 DS1 crop, 0x44 bit 1 DS2 crop; set_scaler: 0x40 bit 25,
-	 * 0x44 bit 2).  The vendor never rewrites 0x40 / 0x44 as a whole, so a
-	 * crop set before this restore (mscaler stream on sends the ispw / isph
-	 * format upstream) stays active.  The constant above has all of them set
-	 * (bypass): with ispw/isph the FR crop was bypassed again and the core
-	 * wrote full sensor-width lines (1948 px, pitch 1952 on the ABUS T30N).
-	 */
-	if (core->channels && !IS_ERR(core->channels)) {
-		for (index = 0; index < min_t(u32, core->num_channels, 3); index++) {
-			struct tx_isp_t30_frame_image_format *f = &core->channels[index].fmt;
-			u32 crop = index == 0 ? BIT(18) : index == 1 ? BIT(24) : 0;
-
-			if (f->crop_enable) {
-				if (index == 2)
-					top44 &= ~BIT(1);
-				else
-					top40 &= ~crop;
-			}
-			if (f->scaler_enable) {
-				if (index == 1)
-					top40 &= ~BIT(25);
-				else if (index == 2)
-					top44 &= ~BIT(2);
-			}
-		}
-	}
-	APICAL_WRITE_32(0x40, top40);
-	APICAL_WRITE_32(0x44, top44);
-
-	/*
-	 * APICAL source routing: frame end, AE/AWB statistics, FR/DS writers,
-	 * frame start, DS2 writer, and the VIC frame event used by the core.
-	 */
-	APICAL_WRITE_32(0x80, 0x00000017);
-	APICAL_WRITE_32(0x84, 0x000b0000);
-	APICAL_WRITE_32(0x88, 0x000e0009);
-	APICAL_WRITE_32(0x8c, 0x0018000f);
-	APICAL_WRITE_32(0x90, 0x00000000);
-	APICAL_WRITE_32(0x94, 0x00000000);
-	APICAL_WRITE_32(0x98, 0x00320001);
-	APICAL_WRITE_32(0x9c, 0x00000000);
-}
-
 #define TX_ISP_T30_INPUT_PORT_MODE_REQUEST	0x130
 #define TX_ISP_T30_INPUT_PORT_MODE_MASK		0x7
 #define TX_ISP_T30_INPUT_PORT_MODE_RUN		0x1
@@ -12071,7 +11994,6 @@ int64_t ispcore_video_s_stream(uintptr_t ctx, uint32_t value)
 	ret = tx_isp_t30_ispcore_video_start(core);
 	if (ret)
 		return ret;
-	tx_isp_t30_restore_linear_irq_pipeline(core);
 
 	for (index = ARRAY_SIZE(sd->module.submods); index-- > 0;) {
 		submod = sd->module.submods[index];
@@ -12088,8 +12010,6 @@ int64_t ispcore_video_s_stream(uintptr_t ctx, uint32_t value)
 			return ret;
 	}
 
-	/* Child VIN starts the sensor last; retain ISP geometry after that edge. */
-	tx_isp_t30_restore_linear_irq_pipeline(core);
 	tx_isp_t30_start_input_port();
 
 	return 0;
