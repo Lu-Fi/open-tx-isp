@@ -8,6 +8,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-26: T23 exposure time above 4294 lines (openimp #2521, beyond vendor)
+- `driver/t23/tx_isp_t23_ae_oem_glue.inc` `t23_aelift_g_ev_attr`: lines * 1000000 was a 32-bit product, as in stock
+  `tisp_g_ev_attr` (tx-isp-t23.ko 8237acb1 0x66288). GetExpr / GetEVAttr said 4422 us instead of 99866 us at 10 fps in
+  the dark. Now 64 bit; the AE itself does not use the value.
+- Guard `t23_ev_attr_time_2521_check` (1 .. 65535 lines, 2 mutants). Jooan A6M .30 (T23), 10 fps: 4422 -> 99866 us.
+
 ## 2026-12-24: T23 AWB zone weights take effect like stock (openimp #2098)
 - `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the zone weight mesh (`_awb_wght` of
   the bin) was used only in the distance normaliser; stock `Tiziano_Awb_Ct_Detect` weights both means with it:
