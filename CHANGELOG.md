@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T32 runs the vendor's direct register mode only, documented (openimp #1871)
+- `cfgMode` of tx-isp-t32.ko is 0 for one sensor and 1 for more (tisp_rcfg_init 0x1cbe8..0x1cc5c). The open driver serves one
+  sensor, so the index form of the AF and GSM init is not reachable. driver/t32/README.md says so; no code change.
+
 ## 2026-12-26: T32 /proc/jz/sensor: min_fps and max_fps, empty files for unknown values (openimp #2083)
 - `sensorN/min_fps` and `max_fps` were missing on the T32. The vendor sinfo_show (tx-isp-t32.ko 0x1400..0x141c) prints them
   from the words +0x384 / +0x388 of the sensor object.
