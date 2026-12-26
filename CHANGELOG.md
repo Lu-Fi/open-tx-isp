@@ -17,6 +17,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   follow the live AE also after a day/night bin load.
 - Guard `tests/check_t32_af_session_2388.sh` (session model on the driver functions, T32 + T33 build, 13 mutants);
   the #1355 / #1358 guards ask for the clear at the new place.
+## 2026-12-25: T40 tx_isp_vic_activate_subdev refuses a NULL / IS_ERR subdev (openimp #1850, 9e2756fcd)
+- `tx_isp_vic_activate_subdev` returns -EINVAL for a NULL or IS_ERR subdev as the vendor does (0x1b00..0x1b0c); the
+  lifted code returned 0. Vendor-equal, hand oracle against `tx-isp-t40.ko` (0 mismatches, fails on the code before)
+  and guard `tests/t40_gapfix_1848_oracle.sh`; host-tested only, no device run.
 
 ## 2026-12-26: tests: T40 hand state specs for vic_mdma_irq_function0/1/2 (openimp #1657)
 - `tools/ko_emu/hand_t40/vic_mdma_irq_function{0,1,2}.spec`: valid VIC objects (channel records, closed buffer lists,
