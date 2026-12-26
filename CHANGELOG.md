@@ -18,6 +18,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `tests/check_t32_af_session_2388.sh` (session model on the driver functions, T32 + T33 build, 13 mutants);
   the #1355 / #1358 guards ask for the clear at the new place.
 
+## 2026-12-26: tests: T40 hand state specs for vic_mdma_irq_function0/1/2 (openimp #1657)
+- `tools/ko_emu/hand_t40/vic_mdma_irq_function{0,1,2}.spec`: valid VIC objects (channel records, closed buffer lists,
+  busy counts) instead of random words, with the driver lines that guarantee each limit. The stale `$v0` of the stock is
+  not compared (no caller reads it). The lifted handlers fail these specs until their rebuild lands. Test data only.
+
 ## 2026-12-25: tests: binary oracle PTRSYM tokens skip untouched GLOBAL / pointer-argument words (openimp #2269)
 - `tools/ko_emu/t33_binoracle.py` turned every compared word inside a PTRSYM object into a token. A GLOBAL gets the
   same random start value on both sides, so a value that falls into one side's object only (the two modules place
