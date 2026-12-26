@@ -5487,3 +5487,9 @@ t30_sensor_register_2062_check:
 CHECK_TARGETS += t30_bounded_waits_2063_check
 t30_bounded_waits_2063_check:
 	python3 ./t30_bounded_waits_2063_host.py
+
+# openimp #2061: T30 frame channel queue lock, DQBUF against STREAMOFF / REQBUFS, error unwinds
+.PHONY: t30_frame_queue_2061_check
+CHECK_TARGETS += t30_frame_queue_2061_check
+t30_frame_queue_2061_check:
+	python3 ./t30_frame_queue_2061_host.py
