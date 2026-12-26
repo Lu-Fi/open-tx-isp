@@ -4313,6 +4313,12 @@ CHECK_TARGETS += t40_awb_irq_record_2238_check
 t40_awb_irq_record_2238_check:
 	sh ./check_t40_awb_irq_record_2238.sh --mutate
 
+# T40 export list = stock __ksymtab (openimp #2131)
+.PHONY: t40_exports_2131_check
+CHECK_TARGETS += t40_exports_2131_check
+t40_exports_2131_check:
+	sh ./check_t40_exports_2131.sh --mutate ../driver/t40
+
 # T40 no bring-up traces in per-frame paths, OSD message like stock (openimp #2136 #2197 #2461)
 .PHONY: t40_quiet_2136_check
 CHECK_TARGETS += t40_quiet_2136_check

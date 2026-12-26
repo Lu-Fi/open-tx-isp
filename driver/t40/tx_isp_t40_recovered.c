@@ -29281,12 +29281,23 @@ struct clk *private_devm_clk_get(struct device *dev, const char *id)
 /* OEM private_clk_enable (ko 0xb4) */
 int private_clk_enable(struct clk *clk)
 {
-    int ret;
-    ((uintptr_t (*)(uintptr_t, uintptr_t))pr_info)((uintptr_t)("[CLK] Enabling clock (rate=%lu Hz)\n"), (uintptr_t)(clk_get_rate(clk)));
-    ret = clk_enable(clk);
-    if (ret)
-        ((uintptr_t (*)(uintptr_t, uintptr_t))pr_err)((uintptr_t)("[CLK] Failed to enable clock: %d\n"), (uintptr_t)(ret));
-    return ret;
+    return clk_enable(clk);
+}
+
+/* OEM private_clk_get 0x94, private_clk_put 0x114, private_clk_disable 0xc4: for sensor modules only (openimp #2131) */
+struct clk *private_clk_get(struct device *dev, const char *id)
+{
+    return clk_get(dev, id);
+}
+
+void private_clk_put(struct clk *clk)
+{
+    clk_put(clk);
+}
+
+void private_clk_disable(struct clk *clk)
+{
+    clk_disable(clk);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000000d4 origin=fragment_seed original=private_clk_disable_unprepare */
@@ -68793,6 +68804,10 @@ int tx_isp_core_remove(struct platform_device *pdev)
 #ifdef REGTRACE_KERNEL_TREE_BUILD
 EXPORT_SYMBOL(tx_isp_subdev_init);
 EXPORT_SYMBOL(tx_isp_subdev_deinit);
+EXPORT_SYMBOL(private_clk_get);
+EXPORT_SYMBOL(private_clk_put);
+EXPORT_SYMBOL(private_clk_enable);
+EXPORT_SYMBOL(private_clk_disable);
 EXPORT_SYMBOL(private_clk_set_rate);
 EXPORT_SYMBOL(private_clk_get_rate);
 EXPORT_SYMBOL(private_clk_disable_unprepare);
@@ -68811,6 +68826,9 @@ EXPORT_SYMBOL(private_jzgpio_set_func);
 EXPORT_SYMBOL(private_msleep);
 EXPORT_SYMBOL(private_capable);
 EXPORT_SYMBOL(isp_printf);
+EXPORT_SYMBOL(tisp_math_exp2);
+EXPORT_SYMBOL(tisp_log2_fixed_to_fixed);
+EXPORT_SYMBOL(fix_point_div_32);
 #endif
 
 #include "tx_isp_t40_vawb.h"
