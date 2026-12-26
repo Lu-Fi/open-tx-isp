@@ -60,6 +60,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Clearing 0x200 bit 0 or deferring the start again did not help.
 - Guard `tests/check_t41_isp_restart_2497.sh`: the real stop block on a register model, 5 mutants.
 
+## 2026-12-26: T41 no empty buffers after a channel restart, no buffer twice in the MSCA FIFO (openimp #2500)
+- A stream-off leaves one address in the MSCA address FIFO (nothing clears it, as the vendor). The restart queued the
+  same buffers again, so the FIFO level (0xf0170 bits 11:8) grew by one per restart up to its depth of 5. The MSCA then
+  wrote a buffer that was not the oldest queued one, the older one was ended without a picture (two buffers, one done
+  stamp), and the FIFO held buffers their owner still had.
+- `tisp_msca_addr_fifo_write` leaves out an address that is still in the FIFO (`tx_isp_t41_msca_fifo.h`; level read from
+  the hardware), and `frame_chan_event` ends only the finished buffer when the older ones were written after it. A frame
+  the MSCA really dropped is handled as before. Beyond vendor, docs/BEYOND_VENDOR.md.
+- Device T41 .34 (sc5336, 1080p, 2 buffers): before 13 empty buffers in 12 restarts and FIFO level 5, now 0 in 4 x 60
+  restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
+- Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
