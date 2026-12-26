@@ -24635,7 +24635,7 @@ int32_t tisp_g_ev_attr(uintptr_t param127)
 	u32 fps_num = sensor->fps >> 16;
 	u32 fps_den = sensor->fps & 0xffff;
 	u64 gain;
-	u32 scaled;
+	u64 scaled;
 
 	BUILD_BUG_ON(sizeof(struct t21_ae_ctrls_view) != sizeof(tisp_ae_ctrls));
 	BUILD_BUG_ON(offsetof(struct t21_ae_ctrls_view, integration_time) != 0x0c);
@@ -24658,14 +24658,13 @@ int32_t tisp_g_ev_attr(uintptr_t param127)
 	out->ev_log2 = ctrl->ev_q10 ?
 		tisp_log2_fixed_to_fixed(ctrl->ev_q10, 10, 16) : 0;
 
-	/* Stock: lines * 1e6 * den / num / VTS, in 32-bit arithmetic.  It has
-	 * no zero guard; report 0 us until the sensor timing is known. */
+	/* lines * 1e6 * den / num / VTS.  Stock takes the product in 32 bits
+	 * and wraps above 4294 lines (openimp #2531); it has no zero guard
+	 * either: 0 us until the sensor timing is known. */
 	out->expr_us = 0;
 	if (fps_num && fps_den && sensor->total_lines) {
-		scaled = out->integration_time * 1000000U;
-		scaled *= fps_den;
-		scaled /= fps_num;
-		out->expr_us = scaled / sensor->total_lines;
+		scaled = (u64)out->integration_time * 1000000U * fps_den;
+		out->expr_us = (u32)div_u64(scaled, fps_num * sensor->total_lines);
 	}
 
 	out->sensor_again_log2 =
