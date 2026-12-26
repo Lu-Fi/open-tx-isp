@@ -43,7 +43,7 @@ run() {
 		|| { echo "$F: T32/T33 no AE replay after the AE attach"; return 1; }
 	fn "$u" 'void t32_tunctl_ae_attached(void)' | grep -q 't32_tc_face_live(face);' \
 		|| { echo "$F: T32/T33 no face AE replay"; return 1; }
-	fn "$u" 'void t32_tunctl_open(void)' | grep -q 't32_tunblk_open();' \
+	fn "$u" 'void t32_tunctl_session(u32 ch)' | grep -q 't32_tunblk_open(ch);' \
 		|| { echo "$F: T32/T33 a new session keeps the old sets"; return 1; }
 	awk '/^#ifdef TX_ISP_T33$/{t=1} t && $0 == "int t32_tx_os_tisp_ae_face_set(u32 ch, void *buf)" {f=1} f && /t32_tc_face_pend = true;/{ok=1} f && /^}/{exit} END{exit !ok}' "$u" \
 		|| { echo "$F: T33 face AE set is not kept"; return 1; }
@@ -81,7 +81,7 @@ for m in 't32/tx_isp_t32_tunblk.c@ return 0, tb_rec(TBR_AE_SCENE, ch, 0, buf, 40
 	 't32/tx_isp_t32_tunblk.c@		case TBR_AE_EXPR: @		case 99: ' \
 	 't32/tx_isp_t32_tunblk.c@if (READ_ONCE(tb_replayer) == current || !buf)@if (!buf)' \
 	 't32/tx_isp_t32_tunctl.c@	t32_tunblk_replay(true);@	;' \
-	 't32/tx_isp_t32_tunctl.c@	t32_tunblk_open();@	;' \
+	 't32/tx_isp_t32_tunctl.c@	t32_tunblk_open(ch);@	;' \
 	 't32/tx_isp_t32_hw.c@			t32_tunblk_replay(false);	/* AWB sets of this session (#1358) */@			;' \
 	 't32/tx_isp_t32_hw.c@		t32_tunblk_replay(false);	/* AWB sets of this session (#1358) */@		;' \
 	 't23/tx_isp_t23_tuning_ext.inc@		t23x_rec_put_locked(T23X_REC_ATL, true, list, sizeof(list));@' \

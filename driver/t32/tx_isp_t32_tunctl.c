@@ -181,8 +181,9 @@ int t32_tx_os_tisp_g_##name(u32 ch, void *buf)						\
  * 0xac230, openimp #1355).  T33: t33_aec_api_i9j (group 14e-2, ../t33/tx_isp_t33_aec.c,
  * openimp #1357).  Both return -1 while the AE is not attached; this copy keeps the last set.
  * The streamer sets the anti-flicker before stream-on, where the vendor AE (tisp_init) already
- * exists and this AE does not: t32_tunctl_ae_attached replays the set of this tuning session
+ * exists and this AE does not: t32_tunctl_ae_attached replays the set of this sensor session
  * once the AE is attached (T32 t32_stats_init, T33 t33_tisp_init_ae).
+ * Without a set in this session the state is the IQ bin's (openimp #2388, t32_tunctl_session).
  */
 #ifdef TX_ISP_T33
 int t33_aec_api_i9j(u32 ch, u32 which, void *buf);
@@ -194,7 +195,15 @@ static bool t32_tc_af_pend;
 
 int t32_tx_os_tisp_s_antiflick(u32 ch, void *buf)
 {
-	t32_tc_put(t32_tc[ch].antiflick, buf, sizeof(t32_tc[ch].antiflick));
+	u32 w[2];
+
+	/* kept as tisp_ae_api_get_antiflick answers it: mode 0, 2 or 1, no frequency when off */
+	memcpy(w, buf, sizeof(w));
+	if (!w[0])
+		w[1] = 0;
+	else if (w[0] != 2)
+		w[0] = 1;
+	t32_tc_put(t32_tc[ch].antiflick, w, sizeof(w));
 	if (!ch)
 		t32_tc_af_pend = true;
 	t32_tc_af_live(ch, 0, buf);
@@ -205,6 +214,8 @@ int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf)
 {
 	if (!t32_tc_af_live(ch, 1, buf))
 		return 0;
+	if (!ch && !READ_ONCE(t32_tc_af_pend) && !t32_tunblk_bin_antiflick(buf))
+		return 0;	/* nothing set in this session: the bin's words (#2388) */
 	return t32_tc_put(buf, t32_tc[ch].antiflick, sizeof(t32_tc[ch].antiflick));
 }
 
@@ -212,7 +223,7 @@ static bool t32_tc_face_pend;	/* a tisp_ae_face_set of this session (#1358) */
 static int t32_tc_face_live(void *buf);
 
 /*
- * After the AE attach of a stream-on: the AE block sets of this tuning session
+ * After the AE attach of a stream-on: the AE block sets of this sensor session
  * (t32_tunblk_replay, openimp #1358), the face AE and the anti-flicker.
  */
 void t32_tunctl_ae_attached(void)
@@ -909,13 +920,6 @@ void t32_tunctl_open(void)
 	u32 k;
 
 	mutex_lock(&t32_tc_lock);
-	t32_tc_af_pend = false;	/* a new session sets its own anti-flicker (#1355) */
-	t32_tc_face_pend = false;	/* ... face AE and AE / AWB block sets (#1358) */
-	t32_tunblk_open();
-#ifndef TX_ISP_T33
-	for (k = 0; k < T32_TC_CH; k++)	/* the face AWB of a new AWB context is clear (#1359) */
-		memset(t32_tc[k].face_awb, 0, sizeof(t32_tc[k].face_awb));
-#endif
 	for (k = 0; k < T32_TC_CH; k++) {
 		u32 *e = &t32_tc_isp[(16 + 32 * k) / 4];
 
@@ -924,6 +928,33 @@ void t32_tunctl_open(void)
 		e[3] = 0;
 	}
 	mutex_unlock(&t32_tc_lock);
+}
+
+/*
+ * A new sensor session of VI ch (openimp #2388).  The vendor builds the AE / AWB contexts of a VI at S_INPUT on
+ * (ispcore_core_ops_init, tx-isp-t32.ko 71bfc866 0xb4cf4 -> lib_tisp_init 0x24f7c, only when the input was off:
+ * 0xb4d80) from a fresh copy of the IQ bin: tisp_load_parameters fills tparamsP[ch] (0x24dd8), tisp_ae_init sets
+ * the AE tune pointer to tparamsP[ch] + 104 (0x2e4f8..0x2e510; T33 3028d4ac 0x33cd0, + 112), so the anti-flicker
+ * words tune + 2920 / + 2922 / + 1660 are the bin's until a set of this session.  S_INPUT off and the last close
+ * end the session (lib_tisp_deinit 0x226b8 frees tparamsP, 0x228d4).  Opening isp-m0 (isp_core_tunning_open
+ * 0x5eb8) does not touch the AE.  Here the sets were cleared by that open, which libimp does after the stream-on
+ * of EnableSensor: the AE attach replayed the last session's sets first.
+ * Called under core.lock before the stream-on; takes no t32_tc_lock (the tuning calls hold it around core code).
+ */
+void t32_tunctl_session(u32 ch)
+{
+	if (ch >= T32_TC_CH)
+		return;
+	if (!ch) {
+		WRITE_ONCE(t32_tc_af_pend, false);	/* #1355 */
+		WRITE_ONCE(t32_tc_face_pend, false);	/* #1358 */
+	}
+	memset(t32_tc[ch].antiflick, 0, sizeof(t32_tc[ch].antiflick));
+	memset(t32_tc[ch].face_ae, 0, sizeof(t32_tc[ch].face_ae));
+#ifndef TX_ISP_T33
+	memset(t32_tc[ch].face_awb, 0, sizeof(t32_tc[ch].face_awb));	/* a new AWB context is clear (#1359) */
+#endif
+	t32_tunblk_open(ch);
 }
 
 /*

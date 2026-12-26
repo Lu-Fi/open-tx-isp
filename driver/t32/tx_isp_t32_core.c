@@ -1205,6 +1205,7 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 				ret = attr ? t32_hw_input_setup(attr, vi->width, vi->height) : -ENODEV;
 				if (ret)
 					break;
+				t32_tunctl_session((u32)(vi - core.vi));	/* the new AE / AWB contexts start from the bin (#2388) */
 			}
 			vi->input_on = 1;
 			ia.vinum = (s32)((vi->width << 16) | vi->height);
@@ -2290,15 +2291,9 @@ static void t33_info_show(struct seq_file *m)
 	t32_tx_os_tisp_g_hv_flip(0, &fb);
 	for (i = 0; i < 3; i++)
 		seq_printf(m, "ISP FLIP MODE CH%d : %s\n", i, t32_info_flip_text(fb));
-#ifdef TX_ISP_T33
-	t33_aec_api_i9j(0, 1, af);	/* tisp_g_antiflick: mode, frequency */
-	seq_printf(m, "Antiflicker : %s freq: %d\n", af[0] == 0 ? "disable" : af[0] == 2 ? "auto" : "normal",
-		   af[0] ? af[1] : 0);
-#else
-	t32_tx_os_tisp_g_antiflick(0, af);	/* T32 isp_info_base: mode word, frequency byte +4 */
+	t32_tx_os_tisp_g_antiflick(0, af);	/* isp_info_base, the tuning get (#2388): mode word, frequency byte +4 */
 	seq_printf(m, "Antiflicker : %s freq: %d\n", af[0] == 0 ? "disable" : af[0] == 2 ? "auto" : "normal",
 		   af[0] ? ((const u8 *)af)[4] : 0);
-#endif
 	for (i = 0; i < 3; i++)
 		seq_printf(m, "ISP debug CH%d Done: %d\n", i, t32_fs_frames(i));
 

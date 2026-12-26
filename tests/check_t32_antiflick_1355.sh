@@ -9,7 +9,7 @@
 # 2) t32_aec_antiflick runs t32_aea_set_antiflick with the deflicker hook / t32_aea_get_antiflick with
 #    base = tune - (1764 - 1660) (the vendor's tparamsP + 1764 = tune + 1660);
 # 3) the set made before stream-on is replayed after the AE attach (t32_tunctl_ae_attached in t32_stats_init,
-#    outside pf_lock), and a new tuning session (t32_tunctl_open) clears it.
+#    outside pf_lock), and a new sensor session (t32_tunctl_session, #2388) clears it.
 # --mutate: each listed mutation must fail the guard.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t32}
@@ -36,8 +36,8 @@ run() {
 		|| { echo "check_t32_antiflick_1355: no replay after the AE attach"; return 1; }
 	fn "$u" 'void t32_tunctl_ae_attached(void)' | grep -q 't32_tc_af_live(0, 0, af);' \
 		|| { echo "check_t32_antiflick_1355: t32_tunctl_ae_attached does not set the live AE"; return 1; }
-	fn "$u" 'void t32_tunctl_open(void)' | grep -q 't32_tc_af_pend = false;' \
-		|| { echo "check_t32_antiflick_1355: a new tuning session does not clear the pending set"; return 1; }
+	fn "$u" 'void t32_tunctl_session(u32 ch)' | grep -q 'WRITE_ONCE(t32_tc_af_pend, false);' \
+		|| { echo "check_t32_antiflick_1355: a new session does not clear the pending set"; return 1; }
 	return 0
 }
 run "$d" || exit 1
@@ -49,7 +49,7 @@ for m in 'tx_isp_t32_tunctl.c@	t32_tc_af_live(ch, 0, buf);\n	return 0;@	return 0
 	 'tx_isp_t32_tunctl.c@	if (!t32_tc_af_live(ch, 1, buf))\n		return 0;\n@' \
 	 'tx_isp_t32_ae.c@		c.base = c.tune - (T32_AEA_BASE_AF - T32_AEA_T_AFVAL);@		c.base = c.tune;' \
 	 'tx_isp_t32_hw.c@			t32_tunctl_ae_attached();@			;' \
-	 'tx_isp_t32_tunctl.c@	t32_tc_af_pend = false;	/* a new@	/* a new'; do
+	 'tx_isp_t32_tunctl.c@		WRITE_ONCE(t32_tc_af_pend, false);@'; do
 	cp "$d"/tx_isp_t32_tunctl.c "$d"/tx_isp_t32_ae.c "$d"/tx_isp_t32_hw.c "$T/"
 	f=${m%%@*}; r=${m#*@}; from=${r%%@*}; to=${r#*@}
 	python3 -c 'import sys; p, a, b = sys.argv[1:4]; a = a.encode().decode("unicode_escape"); b = b.encode().decode("unicode_escape"); s = open(p).read(); assert a in s, a; open(p, "w").write(s.replace(a, b, 1))' "$T/$f" "$from" "$to" 2>/dev/null \

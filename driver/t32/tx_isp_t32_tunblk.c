@@ -234,12 +234,15 @@ static void tb_rec_face(u32 ch, const void *p0, const void *p1, const void *p2)
 	tb_rec(TBR_AE_FACETUNE, ch, 0, w, sizeof(w));
 }
 
-/* a new tuning session (first isp-m0 open): its sets start from the bin, as the vendor's new session */
-void t32_tunblk_open(void)
+/* a new sensor session of VI ch (t32_tunctl_session): its sets start from the bin, as the vendor's new session */
+void t32_tunblk_open(u32 ch)
 {
+	u32 i;
+
 	mutex_lock(&tb_log_lock);
-	while (tb_log_n)
-		tb_rec_drop(tb_log_n - 1);
+	for (i = tb_log_n; i--; )
+		if (tb_log[i].ch == ch)
+			tb_rec_drop(i);
 	mutex_unlock(&tb_log_lock);
 }
 
@@ -263,6 +266,21 @@ static const u8 *tb_bin_sec(u32 idx, u32 need)
 		return NULL;
 	off = t32_iq_section(bin, bytes, idx, &len);	/* T33_SEC_AE / _AWB are the same indices */
 	return off && len >= need ? bin + off : NULL;
+}
+
+/*
+ * tisp_g_antiflick (T32 0xac230) without the live AE and without a set of this session: the words of the bin's
+ * AE section, where the vendor's tune pointer points after tisp_ae_init (openimp #2388).  -1: no bin.
+ */
+int t32_tunblk_bin_antiflick(void *buf)
+{
+	struct t32_aea_ctx c = { .tune = (u8 *)tb_bin_sec(T32_IQ_SEC_AE, T32_AEA_T_AFMODE + 2) };
+
+	if (!c.tune)
+		return -1;
+	c.base = c.tune - (T32_AEA_BASE_AF - T32_AEA_T_AFVAL);
+	t32_aea_get_antiflick(&c, buf);
+	return 0;
 }
 
 /* the last recorded set of op on ch (tb_log_lock held) */

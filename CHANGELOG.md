@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T32/T33 anti-flicker, face AE and AE / AWB sets no longer leak into the next sensor session (openimp #2388)
+- A client that set no anti-flicker started with the 50 Hz of the streamer before it: the kept sets were cleared at
+  the isp-m0 open (EnableTuning), after the stream-on of EnableSensor had already replayed them; before stream-on the
+  get answered the stale copy. The bin default of the test sensors (gc4653, cv2005) is off, not 50 Hz.
+- Now as the vendor: a sensor session starts at S_INPUT on (`ispcore_core_ops_init` T32 71bfc866 0xb4cf4 ->
+  `lib_tisp_init`, `tisp_load_parameters`), whose AE tune block is the fresh bin copy (`tisp_ae_init` 0x2e4f8:
+  tparamsP + 104; T33 3028d4ac 0x33cd0: + 112). `t32_tunctl_session` drops the VI's kept anti-flicker, face AE, face
+  AWB and AE / AWB block sets there; the get before stream-on answers the bin's words; a set of the session survives
+  stream-off / on and a re-opened tuning device (`isp_core_tunning_open` 0x5eb8 leaves the AE alone).
+- `/proc/jz/isp/isp-m0`: T33 "Antiflicker" uses the tuning get as T32; the "vendor AE antiflicker" en / step words
+  follow the live AE also after a day/night bin load.
+- Guard `tests/check_t32_af_session_2388.sh` (session model on the driver functions, T32 + T33 build, 13 mutants);
+  the #1355 / #1358 guards ask for the clear at the new place.
+
 ## 2026-12-25: tests: binary oracle PTRSYM tokens skip untouched GLOBAL / pointer-argument words (openimp #2269)
 - `tools/ko_emu/t33_binoracle.py` turned every compared word inside a PTRSYM object into a token. A GLOBAL gets the
   same random start value on both sides, so a value that falls into one side's object only (the two modules place

@@ -365,6 +365,13 @@ void t32_aec_kick(void)
 	}
 }
 
+/* the live anti-flicker words for the proc line: after the attach, a set and a day/night refresh (#2388) */
+static void aec_af_stat(void)
+{
+	t32_aec_stats.af_en = t32_st16(aec.b.T, T32_AEA_T_AFEN);
+	t32_aec_stats.af_step = t32_ld32(aec.b.R, T32_AEA_ST_AFSTEP);
+}
+
 /* stream-on, after t32_ae_ctx_init: the blocks stay owned by the caller until t32_aec_detach */
 /* attached since t32_aec_attach, until the next t32_aec_detach (the second detach of a stop is a no-op) */
 static bool aec_attached;
@@ -421,6 +428,7 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 		else
 			WRITE_ONCE(aec_task, t);
 	}
+	aec_af_stat();
 	WRITE_ONCE(aec_ready, !ret);
 	mutex_lock(&aec_sync_lock);
 	aec_sync_S = ret ? NULL : S;
@@ -604,6 +612,7 @@ int t32_aec_dn_refresh(const u8 *sec, u32 len)
 	t32_hw_wr(0x17064, (lum << 1) / 3 << 8 | t32_st16(T, 2776) | 0x110000);
 	t32_ae_clac_deflicker_cfg(&aec.b, &t32_aec_iops);
 	aec.b.R[T32_AEC_R_PAR_TRIG] = 1;
+	aec_af_stat();
 	t32_aec_stats.dn_refreshes++;
 	mutex_unlock(&aec_lock);
 	return 1;
@@ -771,8 +780,7 @@ int t32_aec_antiflick(u32 ch, u32 get, void *buf)
 	} else {
 		t32_aea_set_antiflick(&c, 0, buf, aec_deflicker, NULL);
 		t32_aec_stats.af_sets++;
-		t32_aec_stats.af_en = t32_st16(c.tune, T32_AEA_T_AFEN);
-		t32_aec_stats.af_step = t32_ld32(c.st, T32_AEA_ST_AFSTEP);
+		aec_af_stat();
 	}
 	t32_aec_api_put();
 	return 0;
