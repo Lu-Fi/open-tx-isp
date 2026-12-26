@@ -24,6 +24,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T41 .34: a client ends with four masks set, the next one sets none: before all four in its picture, now none.
 - Guard `tests/check_t41_mscaler_session_2502.sh`: the three state headers on a register model, 11 mutants.
 
+## 2026-12-26: T41 picture again after DisableSensor + EnableSensor (openimp #2497)
+- After a sensor stop and start the VIC counted 30 frames/s, but the ISP core raised no interrupt until the sensor was
+  removed and added again. The stop sets 0x200 bit 0 and waits for idle (0x204), as the vendor; an ISP stopped that way
+  ignores the next IPC trigger until 0x24 bit 2 is pulsed. Stock pulses it after the same stop in `tisp_s_wdr_en`
+  (tx-isp-t41.ko 0x6c8c0-0x6c8e4), but not in `ispcore_video_s_stream` (0x72f28-0x72f60).
+- `ispcore_video_s_stream` now does the pulse after the idle wait (beyond vendor, docs/BEYOND_VENDOR.md).
+- Device T41 .34 (sc5336), sensor off 300 ms, on: before 0 of 2 restarts with a picture (4 runs), now 10 of 10.
+  Clearing 0x200 bit 0 or deferring the start again did not help.
+- Guard `tests/check_t41_isp_restart_2497.sh`: the real stop block on a register model, 5 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
