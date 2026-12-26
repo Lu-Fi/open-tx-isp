@@ -8,8 +8,9 @@ isr  ispcore_interrupt_service_routine (vendor 0x42c1c): random status / mask / 
      mirror, flip and CSC flags, first_into, 0..4 statistics callbacks.  Equal must be: the call log (frame events
      with their four words, the 0x1730 CSC word, tuning event, mirror / flip / top_sel, callbacks in order), the
      register block, the runtime block, first_into and the CSC flag after the call, and the return value.
-     Ours only, left out of the compare: the error counters of the vendor (#1985), the wake of the IRQ thread on
-     status bit 16 (return 2 where the vendor returns 1), the shadow of the FIFO status words; the pointer checks
+     the eight error counters and the FIFO status words (#1985; counters preset at random, vic_frame_id too).
+     Ours only, left out of the compare: the wake of the IRQ thread on status bit 16 (return 2 where the vendor
+     returns 1); the pointer checks
      of ours are not exercised (pads and tables are always present).  The vendor writes 0x1730 itself; ours goes
      through t21_csc_isr_mode (CSC_ATTR clip), logged as the same word.
 fc   frame_channel_unlocked_ioctl (vendor 0x18378), only the commands 0x404c56c4 (get format), 0x800456c5 and
@@ -73,6 +74,8 @@ def side(path, ours):
         else: sys.exit("%s: cannot trap %s" % (path, name))
     return e
 A = side(a.a, False); B = side(a.b, True)
+CNT = ("isp_err", "isp_err1", "isp_err21", "isp_err22", "isp_err23", "isp_overflow", "isp_overflow_fstfId", "isp_breakfrm")
+def cnt(e): return [e.symaddr[c] for c in CNT] + [e.symaddr["fifostatus"] + 4 * i for i in range(3)]
 FLAG = {A: "csc_switch", B: "csc_day_pending"}
 def isr(e, seed):
     rr = random.Random(seed); e.heap_reset()
@@ -96,11 +99,13 @@ def isr(e, seed):
     for i in range(len(CBS)):
         if rr.random() < 0.6: cb[rr.choice((0, 1, 2, 9, 12, 16, 19, 20, 31, rr.randrange(32)))] = e.symaddr[CBS[i]]
     e.write(e.symaddr["irq_func_cb"], P(cb))
+    for x in cnt(e): e.write(x, P([rr.choice((0, 0, rr.getrandbits(32)))]))
+    e.write(e.symaddr["vic_frame_id"], P([rr.getrandbits(32)]))
     W["names"] = {pads[0]: "pad0", pads[1]: "pad1", pads[2]: "pad2", tun: "tun"}; W["rets"] = random.Random(seed ^ 0x5a5a); LOG[:] = []
     e.write(STACK_TOP - 0x2000, b"\xa5" * 0x2000)
     r = e.call("ispcore_interrupt_service_routine", core)
     W["st"] = st
-    return (r.stop, r.v0, list(LOG), bytes(e.read(regs, 0x2800)), bytes(e.read(run, 0x1a0)), U(e.read(e.symaddr["first_into"], 4)), U(e.read(e.symaddr[FLAG[e]], 4)))
+    return (r.stop, r.v0, list(LOG), bytes(e.read(regs, 0x2800)), bytes(e.read(run, 0x1a0)), U(e.read(e.symaddr["first_into"], 4)), U(e.read(e.symaddr[FLAG[e]], 4)), tuple(U(e.read(x, 4))[0] for x in cnt(e)))
 FCC = (0x404c56c4, 0x800456c5, 0xc04c56d6)
 def fc(e, seed):
     rr = random.Random(seed); e.heap_reset()
@@ -131,7 +136,7 @@ for fn, run, sym, need in (("isr", isr, "ispcore_interrupt_service_routine", {"e
         if ra[0] is not None or ra != rb_:
             bad += 1
             if bad <= 3 or a.verbose:
-                what = [n_ for n_, x, y in zip(("stop", "v0", "calls", "block1", "block2", "first_into", "csc flag"), ra, rb_) if x != y]
+                what = [n_ for n_, x, y in zip(("stop", "v0", "calls", "block1", "block2", "first_into", "csc flag", "counters"), ra, rb_) if x != y]
                 print("%s case %d (status/cmd %#x): differs in %s; stop %s/%s v0 %#x/%#x calls %s / %s" % (fn, k, st, what, ra[0], rb_[0], ra[1], rb_[1], str(ra[2])[:260], str(rb_[2])[:260]))
     if not need <= seen: print("oracle_t21_isr_fc %s: callees not reached: %s" % (sym, sorted(need - seen))); rc = 2
     if fn == "fc" and not {(c, 0) for c in FCC} | {(0x800456c5, 0xffffffea), (0xc04c56d6, 0xffffffea), (0x404c56c4, 0xfffffff4)} <= rets:
