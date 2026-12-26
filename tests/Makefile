@@ -5040,6 +5040,12 @@ CHECK_TARGETS += t40_mdma_irq_1657_check
 t40_mdma_irq_1657_check:
 	@. ./oracle_local_defaults.sh; sh ./check_t40_mdma_irq_1657.sh && sh ./check_t40_mdma_irq_1657.sh --mutate
 
+# openimp #1657: T40 shadow-DMA busy paths (osd, mask, sec frame-done work) vs stock, AE / AWB algo close / open vs a model
+.PHONY: t40_busy_algo_1657_check
+CHECK_TARGETS += t40_busy_algo_1657_check
+t40_busy_algo_1657_check:
+	@. ./oracle_local_defaults.sh; sh ./check_t40_busy_algo_1657.sh --mutate
+
 
 # openimp #539 / #1716: T40 ispcore_video_s_stream readable, vendor oracle over all paths (Unicorn)
 CHECK_TARGETS += t40_s_stream_539_oracle
