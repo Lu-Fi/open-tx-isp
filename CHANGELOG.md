@@ -72,6 +72,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32/T33 two frame-done waits on one channel see every frame end (openimp #2483)
+- `IMP_ISP_Tuning_WaitFrameDone` cleared a flag that all callers of the channel share: a caller that entered just after a
+  frame end hid that frame from one already waiting, which then slept up to its timeout. Each caller now waits for a change
+  of the frame counter. The vendor modules share the flag too (tx-isp-t32.ko 0xb1dc, tx-isp-t33.ko 0x9aa8).
+- A timeout above 0x7fffffff was negative for the kernel and returned at once with a kernel message; it is clamped.
+- The unit stays as in the vendor modules: jiffies, 10 ms at HZ 100.
+- Guard `tests/check_t32_fdwait_2179.sh`: the two-caller case is red on the old code, 11 mutants.
+
 ## 2026-12-26: T32/T33 CSI host down at the last close, no ISP access without its clock (openimp #2176)
 - The last close of `/dev/tx-isp` left the CSI D-PHY out of shutdown, and the T32 pulsed its reset only once per module
   load. The vendor puts PHY_SHUTDOWNZ, DPHY_RSTZ and CSI2_RESETN to 0 at the slake (csi_core_ops_init, tx-isp-t32.ko
