@@ -32887,8 +32887,8 @@ int32_t tx_isp_vin_activate_subdev(void *vin_addr)
  * With the default OFF the vendor AWB never ran (t40_vawb_frames=0, picture
  * orange, R/G 1.85 in the A/B against the vendor stack).  Every device run
  * since 10-19 (basement sweeps, 10-20 OEM-gates test) used =1 with 0 oops;
- * the storm guard (core_ops_cb_max_per_jiffy, raised to 200 at profile init)
- * still protects the path.  enable_core_ops_cb=0 restores the old behaviour.
+ * a burst of more than core_ops_cb_max_per_jiffy (200 at profile init) calls
+ * is only reported (openimp #2498).  enable_core_ops_cb=0 restores the old behaviour.
  */
 static bool regtrace_core_ops_cb = true;
 
@@ -38026,12 +38026,17 @@ t40_bringup_param_named(core_ops_cb_last_cb, regtrace_core_ops_cb_last_cb,
  * Both are evaluated BEFORE core_ops_cb_fire_gate, so they protect the path
  * even in its default configuration (core_ops_cb_fire_gate=0):
  *
- *   core_ops_cb_max_per_jiffy   uint, 0644, default 4
- *       Hard storm guard.  At most N handler fires per jiffy; the (N+1)th trips
- *       the guard, prints ONE KERN_ERR, latches core_ops_cb_storm_tripped and
- *       clears enable_core_ops_cb, after which every further fire on this path
- *       is refused without touching a handler.  The board stays up and the
- *       first slot is already identified in the log.  0 disables the guard.
+ *   core_ops_cb_max_per_jiffy   uint, 0644, default 4 (200 in the capture profile)
+ *       More than N handler calls in one jiffy are counted and reported.  The
+ *       handlers keep running, as in stock isp_irq_handle (0xd690), which has
+ *       no limit.  0 disables the count.
+ *
+ *   core_ops_cb_storm_latch     bool, 0644, default 0 (bring-up only)
+ *       1 = the (N+1)th call latches core_ops_cb_storm_tripped and clears
+ *       enable_core_ops_cb; every further call is refused until
+ *       core_ops_cb_storm_reset or a module reload.  Never for normal use:
+ *       jiffies also stand still while the timer CPU has its interrupts off,
+ *       and without the handlers channel 1 gets no frame (openimp #2498).
  *
  *   core_ops_cb_slot_mask       uint, 0644, default 0
  *       Per-slot allow list.  0 = no gating (upstream behaviour).  !=0 = fire
@@ -38073,6 +38078,7 @@ static uint32_t regtrace_core_ops_cb_walk_mask;
 static int32_t  regtrace_core_ops_cb_core_off;
 static uint32_t regtrace_core_ops_cb_storm_reset;
 static uint32_t regtrace_core_ops_cb_storm_tripped;
+static bool regtrace_core_ops_cb_storm_latch;
 static uint32_t regtrace_core_ops_cb_storm_count;
 static uint32_t regtrace_core_ops_cb_jiffy;
 static uint32_t regtrace_core_ops_cb_jiffy_calls;
@@ -38107,6 +38113,8 @@ t40_bringup_param_named(core_ops_cb_core_off, regtrace_core_ops_cb_core_off, int
                    0644);
 t40_bringup_parm_desc(core_ops_cb_core_off,
     "T40-CORE-OPS-CB-BISECT: 1 = never fire the direct core path, so only the 16-slot module walk runs");
+t40_bringup_param_named(core_ops_cb_storm_latch, regtrace_core_ops_cb_storm_latch,
+                   bool, 0644);
 t40_bringup_param_named(core_ops_cb_storm_reset, regtrace_core_ops_cb_storm_reset,
                    uint, 0644);
 t40_bringup_parm_desc(core_ops_cb_storm_reset,
@@ -38180,7 +38188,8 @@ static void regtrace_core_ops_cb_note_first(const char *who, int32_t irq,
 /*
  * True when this fire may proceed.  Refuses (without touching a handler) when
  * the storm latch is set, when the slot is not in the allow list, or when the
- * per-jiffy budget is exhausted - and latches the guard in the last case.
+ * per-jiffy budget is exhausted with core_ops_cb_storm_latch set - and latches
+ * the guard in the last case.
  */
 static bool regtrace_core_ops_cb_bisect_ok(const char *who, int32_t irq,
                                            uintptr_t base, uintptr_t cb)
@@ -38244,13 +38253,24 @@ static bool regtrace_core_ops_cb_bisect_ok(const char *who, int32_t irq,
         }
         if (regtrace_core_ops_cb_jiffy_calls >=
             regtrace_core_ops_cb_max_per_jiffy) {
-            regtrace_core_ops_cb_storm_tripped = 1;
-            regtrace_core_ops_cb_storm_count++;
-            regtrace_core_ops_cb = false;
-            printk(KERN_ERR "t40-core-ops: STORM GUARD tripped, %u handler fire(s) in one jiffy (max %u) - core_ops_cb path disabled, enable_core_ops_cb cleared\n",
-                   regtrace_core_ops_cb_jiffy_calls,
-                   regtrace_core_ops_cb_max_per_jiffy);
-            return false;
+            if (regtrace_core_ops_cb_jiffy_calls ==
+                regtrace_core_ops_cb_max_per_jiffy) {
+                volatile void __iomem *regs = regtrace_core_regs();
+
+                regtrace_core_ops_cb_storm_count++;
+                pr_err_ratelimited("t40-core-ops: more than %u ISP interrupt handler calls in one jiffy (burst %u, irq=%d %s status0=0x%x status1=0x%x)\n",
+                                   regtrace_core_ops_cb_max_per_jiffy,
+                                   regtrace_core_ops_cb_storm_count, irq,
+                                   is_core ? "core" : "walk",
+                                   regs ? readl(regs + 0x40028) : 0,
+                                   regs ? readl(regs + 0x40038) : 0);
+            }
+            if (regtrace_core_ops_cb_storm_latch) {
+                regtrace_core_ops_cb_storm_tripped = 1;
+                regtrace_core_ops_cb = false;
+                printk(KERN_ERR "t40-core-ops: storm latch set, core_ops_cb path disabled, enable_core_ops_cb cleared\n");
+                return false;
+            }
         }
         regtrace_core_ops_cb_jiffy_calls++;
         if (regtrace_core_ops_cb_jiffy_calls >
