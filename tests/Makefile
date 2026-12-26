@@ -6177,3 +6177,8 @@ t31_deflick_1882_check:
 ORACLES += t31_binoracle_deflick
 t31_binoracle_deflick:
 	./t31_binoracle/run.sh deflick
+# openimp #1964: T10/T20 bounded state polls, WDR ratio and exposure ratio walk (beyond vendor)
+.PHONY: t20_fw_bounds_1964_check
+CHECK_TARGETS += t20_fw_bounds_1964_check
+t20_fw_bounds_1964_check:
+	sh ./check_t20_fw_bounds_1964.sh --mutate

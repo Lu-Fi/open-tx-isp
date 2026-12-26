@@ -38,6 +38,7 @@ void t20fw_bug(const char *file, int line) __attribute__((noreturn));
 long long div64_s64(long long, long long);
 unsigned long long div64_u64(unsigned long long, unsigned long long);
 void usleep_range(unsigned long, unsigned long);
+void udelay(unsigned long);
 struct semaphore;
 void sema_init(struct semaphore *sem, int val);
 #include "../../driver/include/tx_isp/tx_isp_math.h"
