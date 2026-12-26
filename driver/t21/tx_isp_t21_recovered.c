@@ -14959,6 +14959,73 @@ int32_t tisp_log2_fixed_to_fixed_64(uint32_t arg0, uint32_t arg1, uint32_t arg2,
  */
 static DEFINE_MUTEX(t21_opmsg_mutex);
 
+typedef int32_t (*t21_param_get_fn_t)(int32_t, int32_t *, int32_t *);
+
+/* the get function of a tuning array id (ranges of tisp_param_operate_process) */
+static t21_param_get_fn_t t21_param_get_fn(uint32_t id)
+{
+	static const struct {
+		uint16_t first, last;
+		t21_param_get_fn_t get;
+	} map[] = {
+		{ 0x000, 0x015, (t21_param_get_fn_t)tisp_ae_param_array_get },
+		{ 0x016, 0x02e, (t21_param_get_fn_t)tisp_awb_param_array_get },
+		{ 0x02f, 0x02f, (t21_param_get_fn_t)tisp_gamma_param_array_get },
+		{ 0x030, 0x045, (t21_param_get_fn_t)tisp_gib_param_array_get },
+		{ 0x046, 0x04e, (t21_param_get_fn_t)tisp_lsc_param_array_get },
+		{ 0x04f, 0x07b, (t21_param_get_fn_t)tisp_dmsc_param_array_get },
+		{ 0x07c, 0x082, (t21_param_get_fn_t)tisp_ccm_param_array_get },
+		{ 0x083, 0x08f, (t21_param_get_fn_t)tisp_sharpen_param_array_get },
+		{ 0x090, 0x0b0, (t21_param_get_fn_t)tisp_dpc_param_array_get },
+		{ 0x0b1, 0x0ce, (t21_param_get_fn_t)tisp_sdns_param_array_get },
+		{ 0x0cf, 0x150, (t21_param_get_fn_t)tisp_mdns_param_array_get },
+		{ 0x151, 0x153, (t21_param_get_fn_t)tisp_clm_param_array_get },
+		{ 0x154, 0x16a, (t21_param_get_fn_t)tisp_defog_param_array_get },
+		{ 0x16b, 0x184, (t21_param_get_fn_t)tisp_adr_param_array_get },
+		{ 0x185, 0x185, (t21_param_get_fn_t)tisp_hldc_param_array_get },
+		{ 0x186, 0x198, (t21_param_get_fn_t)tisp_af_param_array_get },
+	};
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(map); i++)
+		if (id >= map[i].first && id <= map[i].last)
+			return map[i].get;
+	return NULL;
+}
+
+/*
+ * #1988 B-07 (not vendor): may this tuning message reach the driver?  The
+ * tisp_*_param_array_set functions copy the size of their array without
+ * looking at the message length, so a set (type 1) must carry as many bytes
+ * as a get of the same id returns; the get runs into the reply buffer, whose
+ * first words a set answers with as before.  Register offsets (type 2 / 3,
+ * id 2) stay inside the mapped 64 KiB.  Runs under t21_opmsg_mutex.
+ */
+static bool t21_param_msg_ok(int32_t *arg, int len)
+{
+	t21_param_get_fn_t get;
+	int32_t need = 0;
+
+	if (!arg || len < 0x18 || !capable(CAP_NET_ADMIN))
+		return false;
+	if ((arg[0] == 2 || arg[0] == 3) && arg[1] == 2)
+		return !(arg[2] & 3) && (arg[2] & 0x1ffff) < 0x10000;
+	if (arg[0] == 2 && (arg[1] == 0 || arg[1] == 5))
+		return len >= 0x18 + (arg[1] ? 0x1c : 0x40);
+	if (arg[0] != 1)
+		return true;
+	get = t21_param_get_fn(arg[1]);
+	if (!get)
+		return true;	/* refused by the caller with the stock print */
+	get(arg[1], (int32_t *)((char *)(uintptr_t)opmsg + 0x18), &need);
+	if (need > len - 0x18) {
+		isp_printf(2, "tuning set %d: %d of %d bytes\n", arg[1],
+			   len - 0x18, need);
+		return false;
+	}
+	return true;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d350 origin=model_output original=netlink_rcv_msg */
 int netlink_rcv_msg(void *param66)
 {
@@ -14981,7 +15048,8 @@ int netlink_rcv_msg(void *param66)
 		mutex_unlock(&t21_opmsg_mutex);
 		return 0;
 	}
-	ret = event_cb(nlmsg_data(nlh), nlmsg_len(nlh));
+	ret = t21_param_msg_ok(nlmsg_data(nlh), nlmsg_len(nlh)) ?
+		event_cb(nlmsg_data(nlh), nlmsg_len(nlh)) : -1;
 	mutex_unlock(&t21_opmsg_mutex);
 	return ret;
 }
