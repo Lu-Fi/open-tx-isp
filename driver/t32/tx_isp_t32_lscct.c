@@ -178,6 +178,8 @@ void t32_lsc_drv_attach(const u8 *blk, const struct t32_lsc *s, const struct t32
 	if (!cp)
 		return;
 	memcpy(cp, blk, T32_LSC_BLOCK_BYTES);
+	if (cp[116] > T32_LSC_NTABLES)
+		cp[116] = T32_LSC_NTABLES;	/* the copy holds three tables (openimp #2185) */
 	img = (u32 *)CKSEG1ADDR(img_pa);
 	mutex_lock(&lsc_lock);
 	memset(&lc, 0, sizeof(lc));
@@ -266,7 +268,7 @@ int t32_lsc_drv_hvflip(u32 ch, u32 flip, u32 mirror)
 	if (!t32_lsc_drv_on())
 		return 0;
 	mutex_lock(&lsc_lock);
-	if (lsc_on && lc.sec) {
+	if (lsc_on && lc.sec && lc.s.cols <= T32_LSC_LINE_BYTES / 4) {	/* the exchange line of the vendor is 256 bytes */
 		u8 *tab = (u8 *)lc.sec + T32_LSC_TABLES + 2;
 		u32 ntab = lc.sec[116], df, dm, ring = lc.sec[65];
 

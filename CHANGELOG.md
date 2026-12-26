@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T32/T33 IQ blocks with odd bins or without memory (openimp #2185)
+- T32: a bin whose LSC cells are too small for the sensor (more than 1152 grid cells) switched the lens shading off. The
+  vendor falls back to cells of 80 x 80 and keeps it on (tisp_lsc_calc_para_refresh, tx-isp-t32.ko 0x45020..0x4507c).
+  Same here.
+- T32: a bin that names more than three LSC tables made mirror / flip exchange memory behind the copy of the section. The
+  count is cut to three, and a grid wider than the 256-byte exchange line is not mirrored.
+- T32: when the defog weight buffer could not be allocated, the next call wrote through NULL; the statistics
+  configuration did so at once. Both answer an error.
+- T32/T33: `SetGamma` with mode 0 (tuned curve) stopped the gamma strength law for good, like a user curve. It runs again.
+- T33: the CCM starts at the first-frame EV of the vendor (0x4000, fstframe_defaultp) instead of 0.
+- Guard `tests/check_t32_iqlows_2185.sh`: 10 mutants.
+
 ## 2026-12-26: T32/T33 checked memory sizes, selectors and stream-off argument (openimp #2184, #2485)
 - STREAMOFF with a bad pointer stopped every channel and then answered -EFAULT. The argument is read first, as in the
   vendor module (tx_isp_video_s_stream, tx-isp-t32.ko 0x15bb0); a bad one stops nothing.
