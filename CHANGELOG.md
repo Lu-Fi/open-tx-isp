@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 /dev/tisp node is removed again, second create no longer writes through a wild pointer (openimp #2196)
+- `tisp_code_create_tuning_node` never stored the class it created, so `tisp_code_destroy_tuning_node` left `/sys/class/tisp`
+  and the device behind; stock (tx-isp-t40.ko 0x188bc) keeps it in `cls`. A second create without a destroy (`major != 0`)
+  wrote the device number through an uninitialised pointer; it is a local dev_t like stock (sp+24) now.
+- `tisp_process_init`: the message of the (unreachable) failure branch has its stock text and arguments.
+- Guard `t40_tisp_node_2196_check`: the real bodies on a chrdev / class model, 4 mutants.
+
 ## 2026-12-26: T40 VIC interrupt mask, MIPI start and raw capture routing documented (openimp #2124)
 - No code change. The MIPI start writes the same registers in the same order as stock since #1701
   (`oracle_t40_vic_start.py --mipi`); its own steps, the interrupt sources that stay masked (`isp-w02` error counters 0) and

@@ -4313,6 +4313,12 @@ CHECK_TARGETS += t40_awb_irq_record_2238_check
 t40_awb_irq_record_2238_check:
 	sh ./check_t40_awb_irq_record_2238.sh --mutate
 
+# T40 /dev/tisp node: class kept for the destroy, real dev_t for a second create (openimp #2196)
+.PHONY: t40_tisp_node_2196_check
+CHECK_TARGETS += t40_tisp_node_2196_check
+t40_tisp_node_2196_check:
+	sh ./check_t40_tisp_node_2196.sh --mutate ../driver/t40
+
 # T40 SET_FMT type / field / colorspace checks like stock frame_channel_vidioc_set_fmt (openimp #2125)
 .PHONY: t40_set_fmt_2125_check
 CHECK_TARGETS += t40_set_fmt_2125_check
