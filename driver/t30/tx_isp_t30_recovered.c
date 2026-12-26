@@ -14434,7 +14434,7 @@ uint32_t apical_custom_initialization(void)
 
 	/* gain ceilings of the tuning bin: MAX_ISP_DGAIN (41), MAX_SENSOR_AGAIN (37) */
 	ret = apical_command(1, 41, customer[44], 0, &reason);
-	pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", customer[44], (int)ret);
+	pr_debug("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", customer[44], (int)ret);
 	if (ret != 0)
 		isp_printf(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", ret, reason);
 	ret = apical_command(1, 37, customer[45], 0, &reason);
@@ -18248,7 +18248,7 @@ static int tx_isp_t30_mscaler_set_format(
 	tx_isp_t30_mscaler_write(mscaler, base + 0x134, fmt->rate_mask);
 	tx_isp_t30_mscaler_write(mscaler, base + 0x168, format->priv);
 	chan->fmt = *fmt;
-	pr_info("tx-isp-t30: mscaler ch%d format %ux%u size=%u stride=%u\n",
+	pr_debug("tx-isp-t30: mscaler ch%d format %ux%u size=%u stride=%u\n",
 		chan->index, fmt->pix.width, fmt->pix.height,
 		fmt->pix.sizeimage, fmt->pix.bytesperline);
 	return 0;
@@ -18915,7 +18915,7 @@ static long tx_isp_t30_frame_channel_set_format_kern(
 
 	ret = tx_isp_send_event_to_remote(chan->pad,
 					  TX_ISP_FRAME_EVENT_SET_FORMAT, fmt);
-	pr_info("tx-isp-t30: frame%d remote format ret=%ld size=%u pad=%p sink=%p handler=%p\n",
+	pr_debug("tx-isp-t30: frame%d remote format ret=%ld size=%u pad=%p sink=%p handler=%p\n",
 		chan->index, ret, fmt->pix.sizeimage, chan->pad,
 		chan->pad ? chan->pad->link.sink : NULL,
 		chan->pad && chan->pad->link.sink ?
@@ -18957,6 +18957,7 @@ static long tx_isp_t30_frame_channel_set_format(
 	ret = tx_isp_t30_frame_channel_set_format_kern(chan, &fmt);
 	if (ret)
 		return ret;
+	fmt.pix.priv = 0;	/* a kernel address in the OEM too (openimp #2073) */
 	if (copy_to_user((void __user *)arg, &fmt, sizeof(fmt)))
 		return -ENOMEM;
 
@@ -18975,6 +18976,7 @@ static long tx_isp_t30_frame_channel_get_format(
 	ret = tx_isp_t30_frame_channel_get_format_kern(chan, &fmt);
 	if (ret)
 		return ret;
+	fmt.pix.priv = 0;	/* a kernel address in the OEM too (openimp #2073) */
 	if (copy_to_user((void __user *)arg, &fmt, sizeof(fmt)))
 		return -ENOMEM;
 	chan->fmt = fmt;
@@ -19019,6 +19021,7 @@ static long tx_isp_t30_frame_channel_set_format_5c(
 		return ret;
 	memcpy(&narrow, &fmt, sizeof(narrow));
 	tx_isp_t30_fmt4c_to_5c(&narrow, &wire);
+	wire.priv = 0;	/* kernel address, see set_format (openimp #2073) */
 	if (copy_to_user((void __user *)arg, &wire, sizeof(wire)))
 		return -ENOMEM;
 
@@ -19043,6 +19046,7 @@ static long tx_isp_t30_frame_channel_get_format_5c(
 	memset(&wire, 0, sizeof(wire));
 	memcpy(&narrow, &fmt, sizeof(narrow));
 	tx_isp_t30_fmt4c_to_5c(&narrow, &wire);
+	wire.priv = 0;	/* kernel address, see set_format (openimp #2073) */
 	if (copy_to_user((void __user *)arg, &wire, sizeof(wire)))
 		return -ENOMEM;
 	chan->fmt = fmt;
@@ -19502,7 +19506,7 @@ static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd,
 	}
 
 	if (trace <= 64)
-		pr_info("tx-isp-t30: frame%d ioctl cmd=%08x ret=%ld state=%d\n",
+		pr_debug("tx-isp-t30: frame%d ioctl cmd=%08x ret=%ld state=%d\n",
 			chan ? chan->index : -1, cmd, ret,
 			chan ? chan->state : -1);
 	return ret;
@@ -20205,8 +20209,7 @@ static int tx_isp_t30_sensor_ioctl_walk(struct tx_isp_t30_device *ispdev,
 			continue;
 
 		ret = ioctl_fn(sd, event, data);
-		printk(KERN_INFO
-		       "tx-isp: sensor event %#x subdev=%u ret=%d\n",
+		pr_debug("tx-isp: sensor event %#x subdev=%u ret=%d\n",
 		       event, index, ret);
 		if (ret && ret != -ENOIOCTLCMD)
 			return ret;
@@ -20539,7 +20542,7 @@ static long tx_isp_t30_sensor_ioctl(struct file *file, unsigned int cmd,
 	if (copy_from_user(sensor_info, (void __user *)arg, size))
 		return -EFAULT;
 
-	printk(KERN_INFO "tx-isp: ioctl %#x sensor event %#x\n", cmd, event);
+	pr_debug("tx-isp: ioctl %#x sensor event %#x\n", cmd, event);
 	ret = tx_isp_t30_sensor_ioctl_walk(ispdev, event, sensor_info);
 	if (ret)
 		return ret;
@@ -20588,7 +20591,7 @@ static int tx_isp_t30_video_link_setup(struct tx_isp_t30_device *ispdev,
 		enum tx_isp_subdev_link_status status;
 		int ret;
 
-		pr_info("tx-isp-t30: link%u[%u] %s/%u/%u=%p -> %s/%u/%u=%p flags=%08x\n",
+		pr_debug("tx-isp-t30: link%u[%u] %s/%u/%u=%p -> %s/%u/%u=%p flags=%08x\n",
 			link, index,
 			*(char **)(record + TX_ISP_SUBDEV_DESC_NAME_OFFSET),
 			*(u8 *)(record + TX_ISP_SUBDEV_DESC_TYPE_OFFSET),
@@ -20700,7 +20703,7 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd,
 	bool handled;
 	long ret;
 
-	printk(KERN_INFO "tx-isp-t30: ioctl cmd=%#x arg=%#lx\n", cmd, arg);
+	pr_debug("tx-isp-t30: ioctl cmd=%#x arg=%#lx\n", cmd, arg);
 
 	ret = tx_isp_t30_sensor_ioctl(file, cmd, arg, &handled);
 	if (handled)
@@ -28046,14 +28049,14 @@ int32_t color_matrix_initialize(int32_t *ctx)
 	tx_isp_t30_color_matrix_recalculate(ctx, false);
 	color_matrix_write(ctx);
 	mesh_shading_modulate_strength(ctx);
-	pr_info("tx-isp-t30: tuning CCM mode=%u ct=%d d50=%04x/%04x/%04x %04x/%04x/%04x %04x/%04x/%04x\n",
+	pr_debug("tx-isp-t30: tuning CCM mode=%u ct=%d d50=%04x/%04x/%04x %04x/%04x/%04x %04x/%04x/%04x\n",
 		fsm->active_ccm_mode, isp->awb.color_temp,
 		(u16)fsm->ccm_d50[0], (u16)fsm->ccm_d50[1],
 		(u16)fsm->ccm_d50[2], (u16)fsm->ccm_d50[3],
 		(u16)fsm->ccm_d50[4], (u16)fsm->ccm_d50[5],
 		(u16)fsm->ccm_d50[6], (u16)fsm->ccm_d50[7],
 		(u16)fsm->ccm_d50[8]);
-	pr_info("tx-isp-t30: applied CCM %04x/%04x/%04x %04x/%04x/%04x %04x/%04x/%04x\n",
+	pr_debug("tx-isp-t30: applied CCM %04x/%04x/%04x %04x/%04x/%04x %04x/%04x/%04x\n",
 		fsm->output_ccm[0], fsm->output_ccm[1], fsm->output_ccm[2],
 		fsm->output_ccm[3], fsm->output_ccm[4], fsm->output_ccm[5],
 		fsm->output_ccm[6], fsm->output_ccm[7], fsm->output_ccm[8]);
@@ -28088,7 +28091,7 @@ void iridix_fsm_process_interrupt(int32_t *fsm, char irq)
      */
     if (tx_isp_t30_iridix_trace < 48) {
         tx_isp_t30_iridix_trace++;
-        pr_info("tx-isp-t30: iridix trace %u t2=%u ring=%d val=%d prev=%d 3dc=0x%x 3c4=0x%x\n",
+        pr_debug("tx-isp-t30: iridix trace %u t2=%u ring=%d val=%d prev=%d 3dc=0x%x 3c4=0x%x\n",
             tx_isp_t30_iridix_trace, prev_idx == 0,
             *(int32_t *)((char *)cmos + T30_CMOS_RING), exp_prev, exp_cur,
             (unsigned int)strength, APICAL_READ_32(0x3c4) & 0xff);
@@ -28105,7 +28108,7 @@ void iridix_fsm_process_interrupt(int32_t *fsm, char irq)
             u8 *own = (u8 *)(uintptr_t)fsm[0];
             u8 mode = own ? own[T30_ISPC_WDR_MODE] : 0;
 
-            pr_info("tx-isp-t30: iridix in exp=%u min=%u max=%u s41=%u s42=%u s9=%u s40=%u tgt=0x%x 3c4=0x%x\n",
+            pr_debug("tx-isp-t30: iridix in exp=%u min=%u max=%u s41=%u s42=%u s9=%u s40=%u tgt=0x%x 3c4=0x%x\n",
                 own ? *(u32 *)(own + T30_ISPC_EXPO_TARGET) : 0,
                 *(u32 *)(uintptr_t)_GET_UINT_PTR(0xd3),
                 *(u32 *)(uintptr_t)_GET_UINT_PTR(_GET_HDR_TABLE_INDEX(0x24, mode)),
@@ -33015,7 +33018,7 @@ static void tx_isp_t30_simple_ae_update(void)
 	state->ae_updates++;
 	/* #202: every update of the first 40 after an ISP open = AE trace per frame */
 	if (state->ae_updates <= 40 || !(state->ae_updates & 0x1f))
-		pr_info("tx-isp-t30: calibrated AE mean=%u target=%u curve=%u int=%u again=%d isp=%d code=0x%x limits=%u/%u\n",
+		pr_debug("tx-isp-t30: calibrated AE mean=%u target=%u curve=%u int=%u again=%d isp=%d code=0x%x limits=%u/%u\n",
 			mean, target, curve_value, state->integration_time,
 			state->analog_gain_log2,
 			state->isp_digital_gain_log2,
@@ -33785,7 +33788,7 @@ static void tx_isp_t30_awb_apply_calibrated_gains(void)
 			state->gain_11);
 
 	if (!reported) {
-		pr_info("tx_isp_t30_recovered: AWB calibration gains 0x%x/0x%x/0x%x/0x%x\n",
+		pr_debug("tx_isp_t30_recovered: AWB calibration gains 0x%x/0x%x/0x%x/0x%x\n",
 			red, green_red, green_blue, blue);
 		reported = true;
 	}
@@ -33871,7 +33874,7 @@ static void tx_isp_t30_awb_write_gains(struct tx_isp_t30_simple_3a_state *state,
 	state->gain_10 = APICAL_READ_32(0x308) & 0xfff;
 	state->gain_11 = APICAL_READ_32(0x30c) & 0xfff;
 	if (!reported) {
-		pr_info("tx-isp-t30: AWB normalise black level (isp +0xe6) %u, WDR mode %u\n",
+		pr_debug("tx-isp-t30: AWB normalise black level (isp +0xe6) %u, WDR mode %u\n",
 			*(u16 *)(isp + T30_ISPC_BLACK_LEVEL), isp[T30_ISPC_WDR_MODE]);
 		reported = true;
 	}
@@ -34159,7 +34162,7 @@ static void tx_isp_t30_simple_awb_update(int32_t *awb_fsm)
 	tx_isp_t30_awb_light_source(awb_fsm, state->awb_color_temperature);
 	state->awb_updates++;
 	if (state->awb_updates <= 8 || !(state->awb_updates & 0x1f))
-		pr_info("tx-isp-t30: calibrated AWB zones=%u mesh=%u/%u ct=%u scale=%u/%u gain=0x%x/0x%x/0x%x/0x%x\n",
+		pr_debug("tx-isp-t30: calibrated AWB zones=%u mesh=%u/%u ct=%u scale=%u/%u gain=0x%x/0x%x/0x%x/0x%x\n",
 			active_zones, average_rg, average_bg,
 			state->awb_color_temperature,
 			state->awb_red_scale, state->awb_blue_scale,
