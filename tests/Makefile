@@ -5573,3 +5573,10 @@ ORACLES += t41_bin_loader_2158_check
 .PHONY: t41_bin_loader_2158_check
 t41_bin_loader_2158_check:
 	sh ./check_t41_bin_loader_2158.sh --mutate
+
+# openimp #2152: T41 AE getters report the scene luma and the digital gains the vendor AE runs
+CHECK_TARGETS += t41_ae_getters_2152_check
+ORACLES += t41_ae_getters_2152_check
+.PHONY: t41_ae_getters_2152_check
+t41_ae_getters_2152_check:
+	sh ./check_t41_ae_getters_2152.sh --mutate
