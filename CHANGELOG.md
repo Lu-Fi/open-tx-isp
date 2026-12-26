@@ -29,6 +29,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   rewrite) and kept in a local store. `tests/check_t31_memopt_1154.sh` reads the stock default (`isp_memopt` in `.bss`)
   from the vendor module (`T31_OEM_KO`) instead and prints SKIP without it. Host test only, no device change.
 
+## 2026-12-26: tests: vendor proof for the T21 clm set / defog get table entries (openimp #539, #1979, #1989)
+- New `t21_params_539_check`: `tisp_clm_param_array_set` and `tisp_defog_param_array_get` equal the stock module for the
+  accepted ids and for the refused ones (return value and rendered log line); `t21_tuning_ctl_s` refuses the sensor fps
+  word with denominator 0 and hands every id without an arm on. Every single-instruction mutant fails, two that cannot
+  be observed are listed with the reason. No driver change.
+
 ## 2026-12-26: tests: vendor proof for the T21 core / fs / vic probe functions (openimp #539, #2504)
 - New `t21_probes_539_check`: return value, call log and the filled device / channel blocks of `tx_isp_core_probe`,
   `tx_isp_fs_probe` and `tx_isp_vic_probe` equal the stock module, error exits included (`tests/t21probe_*.spec`); every
