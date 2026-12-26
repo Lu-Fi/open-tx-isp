@@ -72,6 +72,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32 runs the vendor's direct register mode only, documented (openimp #1871)
+- `cfgMode` of tx-isp-t32.ko is 0 for one sensor and 1 for more (tisp_rcfg_init 0x1cbe8..0x1cc5c). The open driver serves one
+  sensor, so the index form of the AF and GSM init is not reachable. driver/t32/README.md says so; no code change.
+
 ## 2026-12-26: T32 /proc/jz/sensor: min_fps and max_fps, empty files for unknown values (openimp #2083)
 - `sensorN/min_fps` and `max_fps` were missing on the T32. The vendor sinfo_show (tx-isp-t32.ko 0x1400..0x141c) prints them
   from the words +0x384 / +0x388 of the sensor object.
