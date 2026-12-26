@@ -106,6 +106,22 @@ struct lsc_lit_bank {
 
 static struct lsc_lit_bank lsc_lit_banks[2];
 
+/*
+ * OEM lsc_mirror_en / lsc_flip_en (u8 per bank): orientation the tool LUTs
+ * are in.  Every load of a bank (init, day/night) turns the new tables the same
+ * way, like OEM tisp_lsc_dn_params_refresh 0x38350.  The session end clears them,
+ * the sensor starts unturned (the OEM keeps them and then ignores the first flip
+ * request of the next session, openimp #2129).
+ */
+static uint8_t lsc_lit_mirror_en[2];
+static uint8_t lsc_lit_flip_en[2];
+
+static void regtrace_lsc_lit_session_end(void)
+{
+	memset(lsc_lit_flip_en, 0, sizeof(lsc_lit_flip_en));
+	memset(lsc_lit_mirror_en, 0, sizeof(lsc_lit_mirror_en));
+}
+
 /* OEM valid mesh cell sizes (stack table in tisp_lsc_lut_valid_judge) */
 static const uint8_t lsc_lit_cell_sizes[10] = {
 	0x10, 0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x30, 0x40, 0x50,
@@ -375,6 +391,7 @@ static void lsc_lit_real_write_lut(uint32_t bank)
  * OEM tisp_lsc_init(bank, width, height), data sourced from the live
  * tparamsN tuning blob at +13036 like the OEM memcpy.
  */
+static void lsc_lit_turn_luts(struct lsc_lit_bank *b, uint32_t width, uint32_t height, bool flip, bool mirror);
 static int regtrace_lsc_main_init_lit(uint32_t bank, const uint8_t *nblob,
 				      uint32_t width, uint32_t height)
 {
@@ -423,6 +440,7 @@ static int regtrace_lsc_main_init_lit(uint32_t bank, const uint8_t *nblob,
 		return -EINVAL;
 	}
 
+	lsc_lit_turn_luts(b, width, height, lsc_lit_flip_en[bank], lsc_lit_mirror_en[bank]);
 	lsc_lit_refresh_nodes(b);
 	(void)lsc_lit_interp_by_ct(bank, regtrace_lsc_lit_ct, 1);
 	(void)lsc_lit_interp_by_gain(bank, regtrace_lsc_lit_gain, 1);
@@ -498,13 +516,6 @@ static void __maybe_unused regtrace_lsc_lit_gain_update(uint32_t bank, uint32_t 
 		lsc_lit_write_reg(bank);
 }
 
-/*
- * OEM lsc_mirror_en / lsc_flip_en (u8 per bank): orientation the tool LUTs
- * are in.  Like the OEM, neither init nor lsc_remove clears them.
- */
-static uint8_t lsc_lit_mirror_en[2];
-static uint8_t lsc_lit_flip_en[2];
-
 /* OEM tisp_lsc_upside_down_lut(lut, rows, stride): swap row i with row
  * rows-1-i; a row is stride / 2 cell pairs of 3 words (stride * 6 bytes). */
 static int lsc_lit_upside_down_lut(uint8_t *lut, int32_t rows, int32_t stride)
@@ -546,6 +557,35 @@ static void lsc_lit_lut_mirror_exchange(uint32_t *lut, uint32_t a, uint32_t b,
 	lut[b] = ((va << sb) | keep_b) & 0xffffff;
 }
 
+/* turns the three tool LUTs of a mesh for width x height upside down and / or mirrors them */
+static void lsc_lit_turn_luts(struct lsc_lit_bank *b, uint32_t width, uint32_t height, bool flip, bool mirror)
+{
+	static const uint32_t lut_off[3] = { LSC_LIT_T_LUT0, LSC_LIT_T_LUT1, LSC_LIT_T_LUT2 };
+	int32_t cell_h = lsc_lit_t16(b, LSC_LIT_T_CELL_H), cell_w = lsc_lit_t16(b, LSC_LIT_T_CELL_W);
+	int32_t rows = (int32_t)height / cell_h + 1 + ((int32_t)height % cell_h > 0);
+	int32_t cols = (int32_t)width / cell_w + 1 + ((int32_t)width % cell_w > 0);
+	int32_t stride = (cols + 1) & -2, r, c0, c1, ia, ib;
+	uint32_t i;
+
+	if (flip)
+		for (i = 0; i < 3; i++)
+			lsc_lit_upside_down_lut(b->tool + lut_off[i], rows, stride);
+	if (!mirror)
+		return;
+	for (r = 0; r < rows; r++)
+		for (c0 = 0, c1 = cols - 1; c0 < cols >> 1; c0++, c1--) {
+			ia = (c0 + r * stride) / 2 * 3;
+			ib = (c1 + r * stride) / 2 * 3;
+			for (i = 0; i < 3; i++) {
+				uint32_t *lut = (uint32_t *)(b->tool + lut_off[i]);
+
+				lsc_lit_lut_mirror_exchange(lut, ia, ib, c0 & 1, c1 & 1);
+				lsc_lit_lut_mirror_exchange(lut, ia + 2, ib + 2, c0 & 1, c1 & 1);
+				lsc_lit_lut_mirror_exchange(lut, ia + 1, ib + 1, c0 & 1, c1 & 1);
+			}
+		}
+}
+
 /*
  * OEM tisp_lsc_mirror_flip(bank, width, height, flip, mirror) (b311092b
  * 0x37f1c; tisp_lsc_hvflip tail-calls it): bring the three tool LUTs into the
@@ -558,18 +598,19 @@ static int regtrace_lsc_lit_mirror_flip(uint32_t bank, uint32_t width,
 					uint32_t height, uint32_t flip,
 					uint32_t mirror)
 {
-	static const uint32_t lut_off[3] = {
-		LSC_LIT_T_LUT0, LSC_LIT_T_LUT1, LSC_LIT_T_LUT2,
-	};
 	struct lsc_lit_bank *b;
-	int32_t rows, cols, stride, half, r, c0, c1, ia, ib;
-	uint32_t cell_w, cell_h, status, ct, i;
+	uint32_t cell_w, cell_h, status, ct;
 	uint8_t old_flip, old_mirror;
 	int judge;
 
-	if (bank > 1 || !lsc_lit_banks[bank].alive)
+	if (bank > 1)
 		return -EINVAL;
 	b = &lsc_lit_banks[bank];
+	if (!b->alive) {	/* before the first load: that one turns the tables */
+		lsc_lit_flip_en[bank] = (uint8_t)flip;
+		lsc_lit_mirror_en[bank] = (uint8_t)mirror;
+		return 0;
+	}
 	cell_h = lsc_lit_t16(b, LSC_LIT_T_CELL_H);
 	cell_w = lsc_lit_t16(b, LSC_LIT_T_CELL_W);
 	old_flip = lsc_lit_flip_en[bank];
@@ -588,31 +629,11 @@ static int regtrace_lsc_lit_mirror_flip(uint32_t bank, uint32_t width,
 		isp_printf(2, "%s:%d: layout check failed\n", "tisp_lsc_mirror_flip", 838);
 		return -1;
 	}
-	rows = (int32_t)height / (int32_t)cell_h + 1 + ((int32_t)height % (int32_t)cell_h > 0);
-	cols = (int32_t)width / (int32_t)cell_w + 1 + ((int32_t)width % (int32_t)cell_w > 0);
-	stride = (cols + 1) & -2;
 	lsc_lit_flip_en[bank] = (uint8_t)flip;
 	lsc_lit_mirror_en[bank] = (uint8_t)mirror;
 	if (old_flip == (uint8_t)flip && old_mirror == (uint8_t)mirror)
 		return 0;
-	if (old_flip != (uint8_t)flip)
-		for (i = 0; i < 3; i++)
-			lsc_lit_upside_down_lut(b->tool + lut_off[i], rows, stride);
-	if (old_mirror != (uint8_t)mirror) {
-		half = cols >> 1;
-		for (r = 0; r < rows; r++)
-			for (c0 = 0, c1 = cols - 1; c0 < half; c0++, c1--) {
-				ia = (c0 + r * stride) / 2 * 3;
-				ib = (c1 + r * stride) / 2 * 3;
-				for (i = 0; i < 3; i++) {
-					uint32_t *lut = (uint32_t *)(b->tool + lut_off[i]);
-
-					lsc_lit_lut_mirror_exchange(lut, ia, ib, c0 & 1, c1 & 1);
-					lsc_lit_lut_mirror_exchange(lut, ia + 2, ib + 2, c0 & 1, c1 & 1);
-					lsc_lit_lut_mirror_exchange(lut, ia + 1, ib + 1, c0 & 1, c1 & 1);
-				}
-			}
-	}
+	lsc_lit_turn_luts(b, width, height, old_flip != (uint8_t)flip, old_mirror != (uint8_t)mirror);
 	/* tisp_lsc_tool_to_awdr, interp_by_ct / _by_gain (both get lsc_ct,
 	 * force 1), write_reg; prepare_write_lut = the lit immediate flush */
 	lsc_lit_refresh_nodes(b);

@@ -128,6 +128,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 day/night switch keeps the lens shading orientation and the denoiser strength (openimp #2129)
+- The switch loaded the LSC tables of the new bank as they are: with the sensor turned (SetHVFLIP modes 4..6) the mesh was
+  unturned from the first switch on (corners shaded wrong). The new tables are turned like stock `tisp_lsc_dn_params_refresh`
+  (tx-isp-t40.ko 0x38350). The mesh now also follows the sensor back (mode 4 -> 0), in modes 7 / 8, and the first flip of a
+  new session is no longer ignored (beyond vendor, docs/BEYOND_VENDOR.md).
+- YSP, SDNS, MDNS and YDNS were packed at gain 1.0 by the switch and waited for the next frame to follow the live gain; they
+  are packed at the live gain at once like stock. After a streamer restart at an unchanged gain (night, gain at its limit)
+  they stayed at gain 1.0 until the gain moved: the block init now forces the replay.
+- Guard `t40_dn_lsc_nr_2129_check`: host run of the real LSC chain, 12 mutants; `t40_lsc_mirror_flip_1408_check` (vendor
+  oracle) unchanged. Corner shading with a turned sensor: light box proof owed.
+
 ## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
 - `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
   (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and
