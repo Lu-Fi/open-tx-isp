@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T41: AE getters report the scene luma and the digital gains the AE runs (openimp #2152)
+- GetAeScenceAttr +36 was always 0. It is now stock `tisp_ae_api_get_scene_luma` (tx-isp-t41.ko 0x2ba88, called at
+  0x2bd14): delayed exposure x share of the pixels that are neither black nor white, over the frame luma, as a history of
+  15 calls (`ae_cache` +1200, weights 1..8 / 37).
+- GetAeExprInfo AeDGain / AeIspDGain and the same rows of `/proc/jz/isp/isp-m0` were the constant 1024. They are now the
+  gains the vendor AE applies (`ae_cache` +584 / +588, like stock `api_ae_get_exprinfo_attr` 0x2ab80); ExposureValue
+  includes the ISP digital gain like stock.
+- The exposure list getter keeps the request (`docs/BEYOND_VENDOR.md`).
+- Proof: `t41_ae_getters_2152_check` (6 source mutants), `oracle_t41_ae_scene_luma_2152.py` 1500 states vs stock, 0
+  mismatches, 105/105 instructions.
+
 ## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
 - `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
   (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and
