@@ -7166,6 +7166,9 @@ static unsigned char t40_af_attr[2][76] __attribute__((aligned(4))) T40C2 = {
  * _set_weight); the open build had no AF context, the AF window and filter registers stayed at their reset values. */
 #include "tx_isp_t40_af_hw.h"
 static struct t40_af_hw t40_af_hw0;
+/* #1929: the second sensor's AF context (stock pstSecAfOri / stSecAfOuter); no sensor-1 AF init in this build, so it
+ * stays not ready and tisp_af_set_weight(1, ...) only stores into the sensor-1 banks */
+static struct t40_af_hw t40_af_hw1;
 static bool t40_af_hw_en T40C2 = true;
 module_param_named(t40_af_hw, t40_af_hw_en, bool, 0644);
 MODULE_PARM_DESC(t40_af_hw, "T40: AF window/filter registers from the tuning bank at init and day/night like stock (0 = old: never written)");
@@ -50231,19 +50234,25 @@ char* tisp_af_set_weight(uint32_t vinum, uint32_t weights)
      * pstMainAfOri is a scalar, so ori+0/16/20/28/36 are neighbouring statics (proof p6: Oops in
      * tisp_af_params_refresh, NULL+0xc98).  Store the banks only (GetAfWeight reads them back);
      * the AF refresh below runs through the readable AF context (tx_isp_t40_af_hw.h, #1212). */
+    /* #1929: stock 0x2f3b0 `bnez a0` picks the sensor-1 context (pstSecAfOri / stSecAfOuter) for vinum != 0 and
+     * indexes tparamsN / tparams_day / tparams_night by vinum (0x2f3e4 sll s5,s8,2); the refresh passes vinum & 0xff
+     * as the AF channel (0x2f4d0).  Same here for sensors 0 and 1; vinum > 1 would read past the 2-entry bank tables
+     * in stock and is refused. */
     static const uint32_t off = 0x188b8;
+    struct t40_af_hw *af;
     uintptr_t banks[3];
     int i;
-    if (vinum != 0 || !weights) return NULL;
-    banks[0] = tparamsN[0]; banks[1] = tparams_day; banks[2] = tparams_night;
+    if (vinum > 1 || !weights) return NULL;
+    af = vinum ? &t40_af_hw1 : &t40_af_hw0;
+    banks[0] = tparamsN[vinum]; banks[1] = tparams_day_storage[vinum]; banks[2] = tparams_night_storage[vinum];
     for (i = 0; i < 3; i++) {
         if (!regtrace_is_kernel_ptr((void *)banks[i])) continue;
         memcpy((void *)(banks[i] + off), (const void *)(uintptr_t)weights, 225);
         memcpy((void *)(banks[i] + off + 388), (const void *)(uintptr_t)weights, 225);
     }
-    /* #1212: then OEM tisp_af_params_refresh + tisp_af_set_hardware_param from tparamsN (the weights reach the AF block) */
-    if (t40_af_hw0.ready && regtrace_is_kernel_ptr((void *)banks[0]))
-        t40_af_weight_refresh(&t40_af_hw0, t40_af_inter_ori[0], (const uint8_t *)banks[0], 0, t40_af_hw_wr);
+    /* #1212: then OEM tisp_af_params_refresh + tisp_af_set_hardware_param from tparamsN[vinum] (the weights reach the AF block) */
+    if (af->ready && regtrace_is_kernel_ptr((void *)banks[0]))
+        t40_af_weight_refresh(af, t40_af_inter_ori[vinum], (const uint8_t *)banks[0], vinum, t40_af_hw_wr);
     return NULL;
 }
 

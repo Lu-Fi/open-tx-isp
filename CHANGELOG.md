@@ -161,6 +161,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   lifted code returned 0. Vendor-equal, hand oracle against `tx-isp-t40.ko` (0 mismatches, fails on the code before)
   and guard `tests/t40_gapfix_1848_oracle.sh`; host-tested only, no device run.
 
+## 2026-12-26: tests: T40 hand oracle runs all mutants of tx_vic_enable_irq and the core IRQ enable (openimp #1820)
+- `tools/ko_emu/oracle_t40_ho1224.py`: the 12-mutant sample never hit seven surviving mutants. New model row `virqown` for
+  what only our `tx_vic_enable_irq` has (slot >= 4 refused, NULL / error-pointer VIC base not written, frame ring marks
+  0x73 / 0x74, enable counter); the model of `regtrace_core_irq_oem_enable` compares the pointers it tests. Both functions
+  now run every mutant (26 of 26 in both switch settings, 20 of 20). No exemption list is left. No driver change.
+- Known: `csi_core_ops_init` +28 / +2c survive a full mutant run (operands of an empty asm statement, #2461).
+
 ## 2026-12-26: tests: T40 hand state specs for vic_mdma_irq_function0/1/2 (openimp #1657)
 - `tools/ko_emu/hand_t40/vic_mdma_irq_function{0,1,2}.spec`: valid VIC objects (channel records, closed buffer lists,
   busy counts) instead of random words, with the driver lines that guarantee each limit. The stale `$v0` of the stock is
@@ -321,6 +328,25 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   2/3 (the store to frame_done_cond is not in our object; the list key would also cover the `__wake_up` count).
 - State specs for `tx_isp_csi_activate_subdev` and `tx_isp_vin_activate_subdev` show vendor deviations (openimp #2198,
   #2199, #2200), not fixed here. Host-only, no driver change.
+
+## 2026-12-25: T40 hand oracle harness: no wall-clock hangs on callee loops (openimp #2207)
+
+Host proof only (no camera).
+
+- **#2207 Tzn_Msca_Shd_mask mutants "hung":** two mutants (+0x184, +0xf4) loop over `system_reg_write`; the
+  harness counted each planned callee result by scanning the whole callee log (quadratic), so the 3M instruction
+  cap was never reached and the mutants ran into the wall-clock limit (2 of 6 hung > 25 % rule). Counts are
+  incremental now, and a run whose callee log passes `HO_LOG_CAP` (20000) entries ends with stop
+  "callee log cap"; a stock run reaching the cap aborts the oracle. A mutant killed only by a runaway stop (callee
+  log cap or instruction cap) is listed as "capped" and shares the 25 % budget with "hung" (D7 review). The two
+  Shd_mask mutants are killed by the spec instead: in the mutant comparison a run whose callee log gets one entry
+  longer than the stock log of the same case ends there (stop "callee log longer than stock"; same_log needs equal
+  length, so the result is the same as the full run, only earlier; off with LOOSE / norm). Both mutants make 2 extra
+  register writes after the stock's last one and die at entry 81 of 80 (hung 0, capped 0). Guard: the unmutated
+  function must pass the same comparison. The 25 % rule and the mutant sets are unchanged. Stack fixes on the same
+  branch: `check_t40_fix1224` / `check_t40_rev1224` parse the `killed (hung N)` mutant line of the harness and
+  apply the same 25 % rule; `oracle_t40_rev1224` names its stock-side expectations `stock_model` (the harness
+  key `model` now means a model of our own function).
 
 ## 2026-12-24: T33 bin path ioctls bound sel (openimp #1938, security)
 - `t33_bin_set_path` / `t33_bin_get_path` (`driver/t32/tx_isp_t33_bin.h`, ioctls 0xc004542a / 0xc004542b) used the
@@ -674,6 +700,38 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   `t31_sensor_slot_counts` (latched short gain / digital gain / short time), `t31_sensor_logic` (0 = no LOGIC, A/B).
 - Proof: `t31_sensor_slots_2002_check` (host model against the slot tables read from the stock ko, 20 mutants).
   Not device-tested (needs a WDR sensor; LOGIC adds one work item per frame).
+
+## 2026-12-24: tests: T40 tisp_af_set_weight hand oracle for sensors 0 and 1, allow row back (openimp #1929)
+- Needs the driver fix of #1929 (`tisp_af_set_weight` serves sensor 1 like stock). The sensor-0-only entry is replaced:
+  `afw01` (sensor 0 or 1 against stock, all 102 stock instructions run, mutants) and `afw2` (model: `vinum > 1` refused).
+  The row returns to `tests/hand_oracle_allow.tsv`.
+
+## 2026-12-24: tests: T40 hand oracle mutant wall-clock limit; tisp_af_set_weight row removed (openimp #1820, #1929)
+- `tisp_af_set_weight` leaves `tests/hand_oracle_allow.tsv`: the oracle proves sensor 0 only, and the 4 stock
+  instructions of the sensor-1 context selection are reachable from the user ioctl (ctrl.vinum, #1929). The oracle entry
+  stays as an informational test until sensor 1 is served like stock with 102/102 coverage.
+- `tools/ko_emu/oracle_t40_ho1224.py` mutants: the parent polls the forked child with `WNOHANG` against a wall limit
+  (`MUT_TIMEOUT`, default 60 s), SIGKILLs only that child on expiry and lists the mutant as hung (counted as killed,
+  more than 25 % hung fails the target); `RLIMIT_CPU` in the child as a second belt. `--selftest-hang`: a `b .` mutant
+  without instruction cap must be reported hung. `tests/check_t40_ho1224.sh` runs the selftest, prints the hung total
+  and limits the whole oracle to `HO_TIMEOUT` (7200 s).
+
+## 2026-12-24: tests: T40 hand oracles for the re-validation rows without an automatic proof (openimp #1820)
+- New `tools/ko_emu/oracle_t40_ho1224.py` + `tests/check_t40_ho1224.sh` (`make -C tests t40_ho1224_check`): the stock
+  `tx-isp-t40.ko` against our `-fno-inline` object in Unicorn with valid object graphs (the automatic specs faulted on
+  random pointers), callee log, objects, return value and single-instruction mutants that must all die.
+- Equal to stock: `video_input_cmd_open` (the automatic DEVIATION compared the address of the show function),
+  `__private_spin_lock_irqsave`, `__vb2_queue_cancel`, `ispvic_frame_channel_clearbuf`, `tisp_wdr_paixu_part_0`,
+  `csi_core_ops_init`, `tx_vic_enable_irq` (stock mode; our acknowledge-filter mode against the patched stock result).
+  Rows in `tests/hand_oracle_allow.tsv`. Ours-only `regtrace_core_irq_oem_enable` and `t40_af_hw_wr` run against a model
+  on the compiled object (class MODEL-PROVEN, rows in `tests/model_proof_allow.tsv`).
+- `tisp_af_set_weight` is equal to stock for sensor 0 (bank stores + one refresh event, 98 of 102 stock instructions);
+  ours serves no second sensor (#1929), the guard pins that count.
+- Deviations found (entries stay in the oracle, run with `--only`, not in the guard until fixed): `__vb2_queue_free`
+  never frees the buffer structs and miscounts `num_buffers` (#1914), `csi_video_s_stream` tests the wrong word for the
+  bus type (#1915), `Tzn_Msca_Shd_Sta` drops the busy bit (#1916, with #1852 in `Tzn_Msca_Shd_mask`), log lines and
+  mutex names in `tx_isp_csi_probe` / `isp_core_tuning_init` (#1917, #1849), dead `ispvic_frame_channel_qbuf` (#1883).
+  No driver change here.
 
 ## 2026-12-24: tests: t3x_alias_1453_check skips are visible to the scoped runners (openimp #1890)
 - A missing `T32_OEM_KO` / `T33_OEM_KO` printed "SKIP fresh t32 rows", which the skip pattern of
@@ -1048,6 +1106,12 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
 - Beyond vendor (diagnostic, no such code in the stock module): row in `docs/BEYOND_VENDOR.md`. Host test
   `tests/check_t40_fr_region_1942.sh` (bounds/default, 8 header + 8 source mutants killed). Device proof on the Eufy
   pending (enable with `panic_dump_phys=0xe9f0000`, `dumplog`).
+
+## 2026-12-24: T40: tisp_af_set_weight serves sensor 1 like stock (openimp #1929)
+- `tisp_af_set_weight(1, w)` returned without a store; stock (tx-isp-t40.ko 0x2f3b0 `bnez a0`) selects the sensor-1 AF
+  context and stores into `tparamsN[1]` / `tparams_day[1]` / `tparams_night[1]` (0x2f3e4), then refreshes with channel
+  `vinum & 0xff` (0x2f4d0). Ours now does the same with a second AF context `t40_af_hw1` (not initialised in this
+  build, so sensor 1 gets the bank stores only). `vinum > 1` is refused (stock reads past the bank tables; BEYOND_VENDOR).
 
 ## 2026-12-23: T40: dead lifts ispvic_frame_channel_qbuf and video_input_cmd_set removed; rescue chain of the 2026-12-22 T40 translations (openimp #1883, #539)
 
