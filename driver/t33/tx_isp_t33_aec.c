@@ -260,6 +260,7 @@ void t33_aec_sensor_sync(void)
 	if (!ACCESS_ONCE(ready) || t32_core_sensor_ae_src(&vin, &si))
 		return;
 	t32_ae_sensor_blk(blk, vin, si);
+	t32_core_sensor_put();
 	t32_lib_sync_sensor_attr(&h, sblk, 0, blk);
 	st.syncs++;
 }
@@ -676,6 +677,7 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 		goto out;
 	}
 	t32_ae_sensor_blk(blk, vin, si);
+	t32_core_sensor_put();
 	memset(sblk, 0, sizeof(sblk));
 	t32_lib_sync_sensor_attr(&h, sblk, 0, blk);
 	aec.b.T = kmemdup(sec, T32_AEI_T_BYTES, GFP_KERNEL);
@@ -782,6 +784,7 @@ static void aew_deflicker(u32 ch)
 int t33_aec_tisp_set_fps(u32 ch, u32 fps)
 {
 	const u8 *vin, *attr;
+	bool bad = false;
 	int r = 0;
 
 	if (ch)
@@ -799,7 +802,11 @@ int t33_aec_tisp_set_fps(u32 ch, u32 fps)
 		st.fps_sets++;
 		t32_core_sensor_set_fps(fps);
 	}
-	if (!t32_core_sensor_ae_src(&vin, &attr) && (int)t32_ld32(vin, 72) < 0) {
+	if (!t32_core_sensor_ae_src(&vin, &attr)) {
+		bad = (int)t32_ld32(vin, 72) < 0;
+		t32_core_sensor_put();
+	}
+	if (bad) {
 		st.tisp_fps_bad++;
 		isp_printf(2, "fps get wrong!\n");
 		r = -1;

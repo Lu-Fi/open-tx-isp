@@ -56,19 +56,19 @@ static int __init tx_isp_t32_init(void)
 {
 	int ret;
 
-	ret = tx_isp_t32_core_init();
+	ret = tx_isp_sinfo_init();	/* before the devices: a client may register a sensor at once (#2175) */
 	if (ret)
 		return ret;
-	ret = tx_isp_sinfo_init();
+	ret = tx_isp_t32_core_init();
 	if (ret)
-		tx_isp_t32_core_exit();
+		tx_isp_sinfo_exit();
 	return ret;
 }
 
 static void __exit tx_isp_t32_exit(void)
 {
+	tx_isp_t32_core_exit();	/* releases the sensor through the registry */
 	tx_isp_sinfo_exit();
-	tx_isp_t32_core_exit();
 }
 
 module_init(tx_isp_t32_init);

@@ -870,15 +870,18 @@ static void t32_tc_refresh(u32 ch)
 		t32_tc_snap_src = NULL;
 		memset(t32_tc_sattr, 0, sizeof(t32_tc_sattr));
 		t32_tc_sw = t32_tc_sh = 0;
-	} else if (attr != t32_tc_snap_src) {
-		t32_tc_snap_src = attr;
-		memcpy(t32_tc_sattr, attr, sizeof(t32_tc_sattr));
-		t32_core_sensor_size(&w, &h);
-		t32_tc_sw = w;
-		t32_tc_sh = h;
-		t32_tx_st(core + 376, 8, w);
-		t32_tx_st(core + 376, 12, h);
-		t32_tx_st(core + 376, 16, t32_core_sensor_fps());
+	} else {
+		if (attr != t32_tc_snap_src) {
+			t32_tc_snap_src = attr;
+			memcpy(t32_tc_sattr, attr, sizeof(t32_tc_sattr));
+			t32_core_sensor_size(&w, &h);
+			t32_tc_sw = w;
+			t32_tc_sh = h;
+			t32_tx_st(core + 376, 8, w);
+			t32_tx_st(core + 376, 12, h);
+			t32_tx_st(core + 376, 16, t32_core_sensor_fps());
+		}
+		t32_core_sensor_put();
 	}
 	t32_tx_st(core + 376, 0, T32_TX_A(t32_tc_sattr));
 	(void)in;

@@ -807,6 +807,7 @@ static int ae_sensor_block(u8 *S)
 	if (t32_core_sensor_ae_src(&vin, &si))
 		return -ENODEV;
 	t32_ae_sensor_blk(blk, vin, si);	/* oracle t32_aesns_oracle */
+	t32_core_sensor_put();
 	memset(S, 0, T32_SENSOR_ATTR_COPY);
 	t32_lib_sync_sensor_attr(&h, S, 0, blk);
 	return 0;

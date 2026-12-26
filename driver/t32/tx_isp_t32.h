@@ -40,6 +40,7 @@ int t32_core_sensor_expo(u32 packed);
 int t32_core_sensor_expo_fs(void);	/* sensor attribute expo_fs (+256), -1 without a sensor (openimp #1333) */
 u32 t32_core_sensor_vts(void);
 int t32_core_sensor_ae_src(const u8 **video_in, const u8 **attr);
+void t32_core_sensor_put(void);	/* after a t32_core_sensor_ae_src that returned 0 (#2175) */
 u32 t32_core_sensor_alloc_again(u32 log2_q16, u32 *reg);
 int t32_core_sensor_set_fps(u32 fps);
 
