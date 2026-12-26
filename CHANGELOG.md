@@ -128,6 +128,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 SetCCMAttr: the user matrix alone decides the colours, saturation is applied once (openimp #2130)
+- With a manual matrix the BCSH kept its own colour temperature matrices of the bank on top, and `SatEn` was applied in the
+  CCM and again in the BCSH. Now like stock `tisp_s_ccm_attr` (tx-isp-t40.ko 0x72418), by TOP 0x40: BCSH bypassed (bit 15) ->
+  CCM only; CCM bypassed (bit 9) -> BCSH only; both active -> CCM = user matrix without saturation, BCSH = identity with the
+  user's `SatEn`. GetCCMAttr merges the flag back like 0x72354. The BCSH part also survives the day/night switch.
+- GetAwbAttr returned zeros for the custom gains / CT nodes that were set; they are read back now (stock tattr + 0xc00).
+- Guard `t40_ccm_route_2130_check`: host run of the real bodies over the four bypass states, 11 mutants. Colour chart with
+  SetCCMAttr: light box proof owed.
+
 ## 2026-12-26: T40 day/night switch keeps the lens shading orientation and the denoiser strength (openimp #2129)
 - The switch loaded the LSC tables of the new bank as they are: with the sensor turned (SetHVFLIP modes 4..6) the mesh was
   unturned from the first switch on (corners shaded wrong). The new tables are turned like stock `tisp_lsc_dn_params_refresh`
