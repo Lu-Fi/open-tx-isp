@@ -15689,7 +15689,8 @@ int32_t tiziano_load_parameters(void)
 		goto out_close;
 	}
 
-	header = private_kmalloc((size_t)size64, 0xd0);
+	/* CPU-only: vmalloc, no contiguous 128 KiB (stock kmalloc, #1997) */
+	header = vmalloc((size_t)size64);
 	if (!header) {
 		isp_printf(2, "%s[%d]: Failed to alloc %lld KB buffer!\n",
 			   "tiziano_load_parameters", 696,
@@ -15758,7 +15759,7 @@ int32_t tiziano_load_parameters(void)
 	ret = 0;
 
 out_free:
-	private_kfree(header);
+	vfree(header);
 out_close:
 	filp_close(bin_file, NULL);
 	return ret;
