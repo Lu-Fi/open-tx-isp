@@ -15,7 +15,7 @@ typedef unsigned int u32;
 #define mutex_lock(m) ((void)(m))
 #define mutex_unlock(m) ((void)(m))
 #define isp_printf(l, ...) (prints++)
-struct t32_vi { int input_on, streaming; };
+struct t32_vi { int input_on, streaming, sensor_off_due; };
 struct t32_fchan { int op, streaming; };
 static struct { int lock; struct t32_vi vi[1]; } core;
 static struct t32_fchan fchan[T32_MSCA_CHANNELS];

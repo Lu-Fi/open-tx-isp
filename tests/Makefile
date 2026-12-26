@@ -5100,6 +5100,12 @@ t32_fsfmt_2173_check:
 t32_sstream_2174_check:
 	CC="$(CC)" sh ./check_t32_sstream_2174.sh ../driver
 
+# openimp #2478: T32/T33 STREAMON after a stream off that failed in the sensor (host model of the real functions + mutants)
+.PHONY: t32_streamoff_2478_check
+CHECK_TARGETS += t32_streamoff_2478_check
+t32_streamoff_2478_check:
+	CC="$(CC)" sh ./check_t32_streamoff_2478.sh ../driver
+
 # T32/T33 tuning frame-done wait without t32_tc_lock, raw jiffies like the vendor (openimp #2179, host model + mutants)
 t32_fdwait_2179_check:
 	CC="$(CC)" sh ./check_t32_fdwait_2179.sh ../driver

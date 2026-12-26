@@ -72,6 +72,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32/T33 STREAMON starts again after a stream off that failed in the sensor (openimp #2478)
+- When the sensor answered the stream off with an error (I2C NAK), the ISP was stopped but the driver kept "streaming"
+  set: the next STREAMON returned 0 and no frame came. The state is now cleared on every stream off, as the vendor
+  (tx-isp-t32.ko 0xb9a7c sets the core state before it calls the sensor), and the error still goes to the caller.
+- A sensor that did not stop stays marked: a second STREAMOFF, RELEASE_SENSOR and the last close try it again (vendor: the
+  VIN keeps state 4, 0x4a70). The next STREAMON also sends the sensor its stream on.
+- Guard `tests/check_t32_streamoff_2478.sh` (the real functions on a host model): red on the old code, 7 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
