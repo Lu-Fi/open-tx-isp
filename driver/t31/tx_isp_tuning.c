@@ -62,6 +62,7 @@
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
 #include "tx_isp_t31_ae_step.h"
 #include "tx_isp_t31_sensor_slots.h"
+#include "tx_isp_t31_bypass.h"
 #include "tx_isp_t31_awb_simd.h"
 #include <linux/kdebug.h>
 #include <linux/notifier.h>
@@ -8651,20 +8652,15 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
                 { LIFT_HINT(); return ret; }
             break;
 
-        case 0x8000164:  // ISP_CTRL_BYPASS
-	            /* OEM semantics from apical_isp_core_ops_s_ctrl:
-	             *   value == 1  -> bypass disabled
-	             *   value != 1  -> bypass enabled
-	             *
-	             * Userspace commonly calls set_isp_bypass(1) during normal ISP
-	             * streaming setup, which means "use full ISP pipeline" rather
-	             * than "enable raw bypass".
-	             */
-	            ourISPdev->bypass_enabled = (ctrl->value != 1);
-	            pr_info("Set control: ISP_CTRL_BYPASS value=%d -> bypass_enabled=%d (%s)\n",
-	                    ctrl->value, ourISPdev->bypass_enabled,
-	                    ourISPdev->bypass_enabled ? "OEM bypass enable" : "OEM bypass disable");
+        case 0x8000164: { /* ISP_CTRL_BYPASS, stock 0x65cc: 1 = full pipeline, other = bypass */
+            int bypass = t31_bypass_request(ctrl->value, tx_isp_bypass_graph_on());
+
+            if (bypass != t31_bypass_request(ctrl->value, 1))
+                pr_warn_ratelimited("ISP bypass (value 0x%x) needs isp_bypass_graph=1: ISP processing stays on\n",
+                                    ctrl->value);
+            ourISPdev->bypass_enabled = bypass;
             break;
+        }
 
         case 0x980918: { // ISP_CTRL_ANTIFLICKER — OEM: CSWTCH.84 lookup then tisp_s_antiflick
             /* OEM lookup table CSWTCH.84: 0→0(off), 1→50(50Hz), 2→60(60Hz) */
@@ -8997,6 +8993,9 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         case 0x8000140:  /* (no-op) */
         case 0x8000161:  /* (no-op) */
         case 0x8000163:  /* (no-op) */
+        case 0x8000165:  /* SetFWFreeze and the next ids: stock 0x63e8, no effect */
+        case 0x8000167:
+        case 0x8000168:
         case 0x800016a:  /* (no-op range) */
         case 0x800016b:
         case 0x800016c:

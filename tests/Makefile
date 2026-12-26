@@ -4921,6 +4921,12 @@ CHECK_TARGETS += t41_msca_done_2462_check
 t41_msca_done_2462_check:
 	sh ./check_t41_msca_done_2462.sh --mutate ../driver/t41
 
+# openimp #2517 / #2494: T31 bypass control cannot stop the stream, SetFWFreeze ids answer 0 (real switch arms)
+.PHONY: t31_bypass_2517_check
+CHECK_TARGETS += t31_bypass_2517_check
+t31_bypass_2517_check:
+	sh ./check_t31_bypass_2517.sh --mutate ../driver/t31
+
 # proof_audit.py rates a conf against the vendor module of its own SoC, in the block run and the global run alike (openimp #1885)
 .PHONY: proof_audit_soc_1885_check
 CHECK_TARGETS += proof_audit_soc_1885_check

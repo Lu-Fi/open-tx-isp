@@ -57,6 +57,7 @@
 #include "tx_isp_t31_subdev_resolver.h"
 #include "tx_isp_t31_sensor_policy.h"
 #include "tx_isp_t31_sensor_slots.h"
+#include "tx_isp_t31_bypass.h"
 #include "tx_isp_v4l2.h"
 #include "include/tx_isp_t31_load_stats.h"
 #include "tx_isp_v4l2_sensor.h"
@@ -4008,6 +4009,11 @@ static int isp_bypass_graph;
 module_param(isp_bypass_graph, int, S_IRUGO);
 MODULE_PARM_DESC(isp_bypass_graph,
 		 "Enable the vendor ISP bypass graph (link config 1: raw frames from the VIC on channel 0) (default: 0)");
+
+int tx_isp_bypass_graph_on(void)
+{
+    return isp_bypass_graph != 0;
+}
 
 /* Frame completion for the bypass graph: the VIC bank buffer at phys_addr is
  * done.  Same delivery as an MSCA channel 0 completion. */
