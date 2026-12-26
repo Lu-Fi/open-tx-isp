@@ -17,6 +17,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The empty bit was read by the driver before and after each read on channels 0, 1 and 2.
 - Guard `tests/check_t41_msca_done_2462.sh`: the real ISR block on a FIFO model, red on the old code, 14 mutants.
 
+## 2026-12-26: T31 vendor HLIL out of the tree (openimp #1941)
+- `docs/re/tx-isp-t31.ko_hlil.txt` (full decompile of the vendor T31 module) is removed from the tree (no history
+  rewrite) and kept in a local store. `tests/check_t31_memopt_1154.sh` reads the stock default (`isp_memopt` in `.bss`)
+  from the vendor module (`T31_OEM_KO`) instead and prints SKIP without it. Host test only, no device change.
+
 ## 2026-12-26: T32/T33 anti-flicker, face AE and AE / AWB sets no longer leak into the next sensor session (openimp #2388)
 - A client that set no anti-flicker started with the 50 Hz of the streamer before it: the kept sets were cleared at
   the isp-m0 open (EnableTuning), after the stream-on of EnableSensor had already replayed them; before stream-on the

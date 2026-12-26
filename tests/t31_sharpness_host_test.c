@@ -1,7 +1,7 @@
 /*
  * T31 IMP_ISP_Tuning_SetSharpness mapping (driver/t31/tx_isp_t31_sharpness.h)
  * against values worked out by hand from the OEM tisp_dmsc_sharpness_set
- * (tx-isp-t31.ko 0x263bc, docs/re/tx-isp-t31.ko_hlil.txt) with the curve
+ * (tx-isp-t31.ko 0x263bc, OEM module HLIL, local RE store) with the curve
  * values of the bank built into the OEM driver (sp_d_w 90..40, sp_ud_w 80..40).
  */
 #include <stdint.h>
