@@ -584,10 +584,10 @@ t41_bringup_param_desc(t41_ae_flicker_profile,
 /* Keep module controls out of the recovered image's overlapping BSS.  Only
  * the low six bits are functional; the initialized high bit is a storage
  * sentinel and deliberately selects no block. */
-static unsigned int t41_safe_gain_fanout_mask = 0x80000032U;
+static unsigned int t41_safe_gain_fanout_mask = 0x80000033U;
 t41_bringup_param(t41_safe_gain_fanout_mask, uint, 0644);
 t41_bringup_param_desc(t41_safe_gain_fanout_mask,
-		 "safe total-gain fanout mask: GIB=1 DMSC=2 LSC=4 TMO=8 YDNS=16 SDNS=32");
+		 "safe total-gain fanout mask: BLC/GIB=1 DMSC=2 LSC=4 TMO=8 YDNS=16 SDNS=32");
 static unsigned int t41_safe_ae_integration = ~0U;
 t41_bringup_param(t41_safe_ae_integration, uint, 0444);
 t41_bringup_param_desc(t41_safe_ae_integration,
@@ -27032,7 +27032,12 @@ static int t41_apply_safe_gain_fanout(uint32_t channel, uint32_t gain_q16,
 		/* The recovered public wrappers retain their locally safe
 		 * (gain, force) ABI because damaged init callers pass fewer than the
 		 * stock three arguments.  Supply stock event a2 here explicitly. */
-		gib_ret = (int)tisp_gib_a_gain_update(channel, gain_q16, 0);
+		uint32_t top = *(const uint32_t *)(const void *)top_bypass_global;
+
+		if (!(top & BIT(0)))	/* stock 0x1d940: BLC unless bypassed */
+			(void)tisp_blc_again_update(channel, 0, gain_q16);
+		if (!(top & BIT(5)))	/* stock 0x1db24: GIB unless bypassed */
+			gib_ret = (int)tisp_gib_a_gain_update(channel, gain_q16, 0);
 		if (gib_ret < 0)
 			ret = gib_ret;
 	}
