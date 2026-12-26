@@ -128,6 +128,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 bring-up traces of the AWB and event paths removed (openimp #2197, #2136, #2461)
+- `tisp_awb_gain_reg`, `tisp_awb_main_interrupt_static` and `tisp_event_process` counted and formatted a trace line every
+  64th / 128th call; stock has none. The log itself was quiet already: `t40_printk` drops KERN_INFO unless
+  `t40_runtime_trace=1` (T40 .184, 82 min uptime: 3 lines per stream start / stop, none while streaming).
+- `tisp_s_osd_attr` no longer reports "This mode is not supported!" for every disabled region (stock: only type > 1).
+- `csi_core_ops_init`: the empty asm statement that kept two unused addresses alive is gone.
+- Guard `t40_quiet_2136_check`, 5 mutants; `t40_ho1224_check` and `oracle_t40_osd_attr.py` cover the functions.
+
 ## 2026-12-26: T40 /dev/tisp node is removed again, second create no longer writes through a wild pointer (openimp #2196)
 - `tisp_code_create_tuning_node` never stored the class it created, so `tisp_code_destroy_tuning_node` left `/sys/class/tisp`
   and the device behind; stock (tx-isp-t40.ko 0x188bc) keeps it in `cls`. A second create without a destroy (`major != 0`)
