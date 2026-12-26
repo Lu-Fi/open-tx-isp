@@ -5279,3 +5279,9 @@ t21_fcopen_1927_check:
 CHECK_TARGETS += ho1224_t21_check
 ho1224_t21_check:
 	sh ./check_ho1224_t21.sh --mutate
+
+# openimp #2502: T41 masks, ISP OSD and draw units end with the sensor session (stock tisp_init 0x20610)
+CHECK_TARGETS += t41_mscaler_session_2502_check
+.PHONY: t41_mscaler_session_2502_check
+t41_mscaler_session_2502_check:
+	sh ./check_t41_mscaler_session_2502.sh --mutate

@@ -26734,6 +26734,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     uint32_t i;
     unsigned char load_request[132];
     char *path = (char *)load_request + sizeof(uint32_t);
+    unsigned long msca_flags = 0;
     int ret;
 
     if (channel >= 2 || !cfg)
@@ -26752,6 +26753,13 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     day_slot = (uint32_t *)((char *)&day_night + slot);
 
     memset((void *)&mscaler, 0, sizeof(mscaler_storage));
+    /* stock keeps masks, OSD and draw units in mscaler: cleared with it (#2502) */
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&msca_slock,
+                                (uintptr_t)&msca_flags);
+    t41_msca_mask_session(&t41_msca_mask);
+    t41_osd_session(&t41_osd);
+    t41_draw_session(&t41_draw);
+    private_spin_unlock_irqrestore((void *)(uintptr_t)&msca_slock, msca_flags);
     memset(par, 0, 160);
     memcpy(par, cfg, 160);
     t41_note(
