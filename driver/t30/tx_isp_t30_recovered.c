@@ -9336,6 +9336,9 @@ int subdev_sensor_ops_ioctl(void *file, unsigned int cmd, void *arg)
 				return -22;
 			}
 register_sensor:
+			/* beyond vendor (openimp #2062): SBUS type 2 has no subdev, the OEM (0x260c) reads 0xd8(NULL) */
+			if (!subdev)
+				return -22;
 			{
 				struct t30_sensor_device *sensor = subdev->host_priv;
 				memcpy(&sensor->info, arg, 0x50);
@@ -9362,9 +9365,15 @@ register_sensor:
 					struct i2c_adapter *adap = client->adapter;
 					if (adap)
 						private_i2c_put_adapter(adap);
+					/*
+					 * Beyond vendor (openimp #2062): the sensor driver's
+					 * remove() deinits the subdev and frees the object; the
+					 * OEM calls tx_isp_subdev_deinit() on it once more.
+					 */
 					private_i2c_unregister_device(client);
+				} else {
+					tx_isp_subdev_deinit(subdev);
 				}
-				tx_isp_subdev_deinit(subdev);
 				return -22;
 			}
 		case 0x2000001:	/* release the sensor of that name */

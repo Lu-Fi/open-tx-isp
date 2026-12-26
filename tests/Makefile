@@ -6025,3 +6025,9 @@ t31_session_2534_check:
 t40_dn_ratio_2537_check:
 	sh ./check_t40_dn_ratio_2537.sh --mutate
 CHECK_TARGETS += t40_dn_ratio_2537_check
+
+# openimp #2062: T30 failed sensor registration does not touch the freed subdev, SBUS type 2 is -EINVAL
+.PHONY: t30_sensor_register_2062_check
+CHECK_TARGETS += t30_sensor_register_2062_check
+t30_sensor_register_2062_check:
+	python3 ./t30_sensor_register_2062_host.py
