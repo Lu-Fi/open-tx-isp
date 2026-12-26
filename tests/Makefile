@@ -5505,3 +5505,9 @@ t30_param_reload_2056_check:
 CHECK_TARGETS += t30_open_count_2064_check
 t30_open_count_2064_check:
 	python3 ./t30_open_count_2064_host.py
+
+# openimp #2071: T30 semaphore leak, misc node unregister, activate / kthread error paths
+.PHONY: t30_lifecycle_2071_check
+CHECK_TARGETS += t30_lifecycle_2071_check
+t30_lifecycle_2071_check:
+	python3 ./t30_lifecycle_2071_host.py

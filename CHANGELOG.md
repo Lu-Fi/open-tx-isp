@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T30 lifecycle error paths: no leak per ISP start, no double unregister (openimp #2071)
+- `init_semaphore` allocated a new firmware semaphore at every core init and never freed the old one (stock 0x10850 too);
+  there is one now. An allocation failure left the firmware thread spinning.
+- Misc nodes are unregistered only when they are registered and only once: a failed graph setup unregistered the child nodes
+  in its rollback and again in the child removes, and nodes that were never registered hit a NULL list.
+- `ispcore_activate_module` tests the channel states before it switches the clocks on (stock returns -1 with them on);
+  a failed `kthread_run` switches the firmware interrupts off again.
+- Guard `t30_lifecycle_2071_check`: real function texts on the host, 5 + 3 mutants. No camera run.
+
 ## 2026-12-26: T30 a second program on /dev/tx-isp no longer stops the picture when the first one closes (openimp #2064, beyond vendor)
 - The open count was only raised when it was already non-zero (stock tx-isp-t30.ko 0x197e8 / 0x19e64), so it stayed 0: every
   open activated the ISP again and the first close switched off clocks, firmware thread and sensor under the other opener.

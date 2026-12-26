@@ -13158,13 +13158,7 @@ int32_t ispcore_activate_module(void *subdev)
 	if (core->state != TX_ISP_T30_MODULE_SLAKE)
 		return 0;
 
-	clks = sd->clks;
-	for (i = 0; i < (int32_t)sd->clk_num; i++) {
-		if (private_clk_get_rate(clks[i]) != 0xffff)
-			private_clk_set_rate(clks[i], isp_clk);
-		private_clk_enable(clks[i]);
-	}
-
+	/* before the clocks: the OEM enables them first and returns -1 with them on (openimp #2071) */
 	for (i = 0; i < (int32_t)core->num_channels; i++) {
 		struct tx_isp_t30_core_output_channel *channel =
 			&core->channels[i];
@@ -13179,8 +13173,16 @@ int32_t ispcore_activate_module(void *subdev)
 				   pad ? pad->type : 0);
 			return -1;
 		}
-		channel->state = TX_ISP_T30_MODULE_ACTIVATE;
 	}
+
+	clks = sd->clks;
+	for (i = 0; i < (int32_t)sd->clk_num; i++) {
+		if (private_clk_get_rate(clks[i]) != 0xffff)
+			private_clk_set_rate(clks[i], isp_clk);
+		private_clk_enable(clks[i]);
+	}
+	for (i = 0; i < (int32_t)core->num_channels; i++)
+		core->channels[i].state = TX_ISP_T30_MODULE_ACTIVATE;
 
 	/* Hand the activation to the tuning object before the subdev walk. */
 	tuning = ((struct tx_isp_t30_core_tuning_view *)core)->tuning;
@@ -13681,6 +13683,8 @@ int32_t ispcore_core_ops_init(void *ctx, int32_t value)
 				     "apical_isp_fw_process");
 		if (IS_ERR_OR_NULL(thread)) {
 			isp_printf(2, "%s: kthread_run failed\n", __func__);
+			for (index = 0; index < 16; index++)	/* #2071: no firmware interrupts without the thread */
+				system_program_interrupt_event(index, 0);
 			return -EINVAL;
 		}
 		*(struct task_struct **)((char *)core + 0x198) = thread;
@@ -14523,17 +14527,12 @@ void system_timer_init(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010850 origin=fragment_seed original=init_semaphore */
 int32_t* init_semaphore(uintptr_t ctx)
 {
-    struct semaphore *sem;
+    /* one firmware instance; the OEM allocates a new one per core init and never frees it (openimp #2071) */
+    static struct semaphore sem;
 
-    sem = kmalloc(sizeof(*sem), GFP_KERNEL);
-    if (!sem) {
-        *(struct semaphore **)ctx = NULL;
-        return NULL;
-    }
-
-    sema_init(sem, 1);
-    *(struct semaphore **)ctx = sem;
-    return (int32_t *)sem;
+    sema_init(&sem, 1);
+    *(struct semaphore **)ctx = &sem;
+    return (int32_t *)&sem;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000108a0 origin=fragment_seed original=raise_semaphore */
@@ -21002,6 +21001,18 @@ fail_irq:
 	return ret;
 }
 
+/*
+ * Take a misc device back only when it is registered (openimp #2071): the graph rollback and then the child removes
+ * unregistered the same node twice, and a child whose node was never registered (probe failed before) hit a NULL list.
+ */
+static void tx_isp_t30_misc_unregister(struct miscdevice *misc)
+{
+	if (!misc->list.next || list_empty(&misc->list))
+		return;
+	private_misc_deregister(misc);
+	INIT_LIST_HEAD(&misc->list);
+}
+
 void tx_isp_subdev_deinit(void *subdev)
 {
 	struct tx_isp_t30_subdev *sd = subdev;
@@ -21012,7 +21023,7 @@ void tx_isp_subdev_deinit(void *subdev)
 	if (sd->irqdev.irq)
 		tx_isp_free_irq(&sd->irqdev);
 	if (sd->module.ops)
-		private_misc_deregister(&sd->module.miscdev);
+		tx_isp_t30_misc_unregister(&sd->module.miscdev);
 
 	isp_subdev_release_clks_isra_0(sd);
 	kfree(sd->outpads);
@@ -21119,7 +21130,7 @@ failed_misc_register:
 			continue;
 		module = private_platform_get_drvdata(ispdev->pdevs[index].dev);
 		if (!IS_ERR_OR_NULL(module) && module->ops)
-			private_misc_deregister(&module->miscdev);
+			tx_isp_t30_misc_unregister(&module->miscdev);
 	}
 	return ret;
 }
