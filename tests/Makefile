@@ -5449,3 +5449,9 @@ CHECK_TARGETS += t41_mscaler_session_2502_check
 .PHONY: t41_mscaler_session_2502_check
 t41_mscaler_session_2502_check:
 	sh ./check_t41_mscaler_session_2502.sh --mutate
+
+# openimp #2497: T41 input stop leaves an ISP that restarts (0x24 bit 2 pulse after idle, as stock tisp_s_wdr_en)
+CHECK_TARGETS += t41_isp_restart_2497_check
+.PHONY: t41_isp_restart_2497_check
+t41_isp_restart_2497_check:
+	sh ./check_t41_isp_restart_2497.sh --mutate
