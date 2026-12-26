@@ -17,6 +17,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The empty bit was read by the driver before and after each read on channels 0, 1 and 2.
 - Guard `tests/check_t41_msca_done_2462.sh`: the real ISR block on a FIFO model, red on the old code, 14 mutants.
 
+## 2026-12-26: T30 ISP init sequence from the ingenic-sdk submodule (openimp #1939)
+- `driver/t30/tx_isp_t30_isp_config_seq.h` (byte-identical copy of the SDK `isp_config_seq.h`, vendor
+  confidential header) is removed; the driver includes the file from
+  `external/ingenic-sdk/3.10.14/isp/t30/apical-isp` by relative path like `driver/t20/sdk`. A T30 build now needs the
+  submodule (`git submodule update --init`; `build_local.sh` says so), and the thingino package must link the SDK tree
+  for T30 too (fork branch claude/rb1224-license-t30-sdk), else the build stops at the include. Object code unchanged.
+
 ## 2026-12-26: T31 vendor HLIL out of the tree (openimp #1941)
 - `docs/re/tx-isp-t31.ko_hlil.txt` (full decompile of the vendor T31 module) is removed from the tree (no history
   rewrite) and kept in a local store. `tests/check_t31_memopt_1154.sh` reads the stock default (`isp_memopt` in `.bss`)

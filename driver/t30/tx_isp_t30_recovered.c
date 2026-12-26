@@ -6244,7 +6244,7 @@ static struct tx_isp_t30_frame_channel_format tx_isp_t30_isp_output_fmt[] = {
 	{ "raw", 0, 0, 0 },
 };
 #include "tx_isp_t30_mscaler_coe.h"
-#include "tx_isp_t30_isp_config_seq.h"
+#include "../../external/ingenic-sdk/3.10.14/isp/t30/apical-isp/isp_config_seq.h"
 static const u8 tx_isp_t30_isp_sequence[] = SENSOR_ISP_SEQUENCE_DEFAULT;
 static uintptr_t gb_avg;
 static unsigned char __fw[12240];
@@ -10486,7 +10486,7 @@ static int tx_isp_t30_tuning_set_isp_process(
 
 /*
  * #236 debug trace: registers written ONLY by the ISP init sequence
- * (group 2, tx_isp_t30_isp_config_seq.h), never by driver code, plus the
+ * (group 2, SDK isp_config_seq.h), never by driver code, plus the
  * Temper frame-buffer format 0xa00.  Printed after load_isp_sequence(2)
  * and at IMAGE_TUNING_CID_TEMPER_BUF so one device run shows whether the
  * sequence values reach the hardware (all equal to the sequence) or are
