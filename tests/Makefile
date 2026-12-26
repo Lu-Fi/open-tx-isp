@@ -5059,6 +5059,12 @@ CHECK_TARGETS += t32_streamoff_2478_check
 t32_streamoff_2478_check:
 	CC="$(CC)" sh ./check_t32_streamoff_2478.sh ../driver
 
+# T32/T33 sensor object lifetime, rmmod of a streaming sensor, racing last closes (openimp #2175, threads + mutants)
+.PHONY: t32_sdlife_2175_check
+CHECK_TARGETS += t32_sdlife_2175_check
+t32_sdlife_2175_check:
+	CC="$(CC)" sh ./check_t32_sdlife_2175.sh ../driver
+
 # T32/T33 tuning frame-done wait without t32_tc_lock, raw jiffies like the vendor (openimp #2179, host model + mutants)
 t32_fdwait_2179_check:
 	CC="$(CC)" sh ./check_t32_fdwait_2179.sh ../driver

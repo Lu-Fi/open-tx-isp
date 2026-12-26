@@ -161,6 +161,60 @@ static struct t32_core {
 /* ------------------------------------------------------------------ */
 /* subdevices: the sensor modules call these from their i2c probe     */
 
+/*
+ * openimp #2175: readers outside core.lock (interrupts, the AE works, DQBUF, /proc, the tuning controls) hold a
+ * reference while they follow vi->sd; t32_sd_drop takes the object out of reach and waits for them, so the sensor
+ * driver frees it only afterwards.  A holder never takes core.lock.
+ */
+static DEFINE_SPINLOCK(t32_sd_lock);
+static DECLARE_WAIT_QUEUE_HEAD(t32_sd_wq);
+static unsigned int t32_sd_users;
+
+static void *t32_sd_get(struct t32_vi *vi)
+{
+	unsigned long flags;
+	void *sd;
+
+	spin_lock_irqsave(&t32_sd_lock, flags);
+	sd = vi->registered ? vi->sd : NULL;
+	if (sd)
+		t32_sd_users++;
+	spin_unlock_irqrestore(&t32_sd_lock, flags);
+	return sd;
+}
+
+static void t32_sd_put(void)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&t32_sd_lock, flags);
+	if (!--t32_sd_users)
+		wake_up(&t32_sd_wq);
+	spin_unlock_irqrestore(&t32_sd_lock, flags);
+}
+
+static bool t32_sd_idle(void)
+{
+	unsigned long flags;
+	bool idle;
+
+	spin_lock_irqsave(&t32_sd_lock, flags);
+	idle = !t32_sd_users;
+	spin_unlock_irqrestore(&t32_sd_lock, flags);
+	return idle;
+}
+
+static void t32_sd_drop(struct t32_vi *vi)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&t32_sd_lock, flags);
+	vi->sd = NULL;
+	vi->registered = 0;
+	spin_unlock_irqrestore(&t32_sd_lock, flags);
+	wait_event(t32_sd_wq, t32_sd_idle());
+}
+
 static int t32_subdev_notify(void *module, unsigned int what, void *data)
 {
 	/* module is &sd->module, i.e. sd itself */
@@ -205,38 +259,14 @@ void tx_isp_subdev_deinit(void *sd)
 	 * RELEASE_SENSOR and module exit, which hold the lock.
 	 */
 	for (i = 0; i < T32_MAX_VI; i++)
-		if (core.vi[i].sd == sd) {
-			core.vi[i].sd = NULL;
-			core.vi[i].registered = 0;
-		}
+		if (core.vi[i].sd == sd)
+			t32_sd_drop(&core.vi[i]);
 	if (core.pending_sd == sd)
 		core.pending_sd = NULL;
 	T32_AT(sd, T32_SD_OPS, void *) = NULL;
 	T32_AT(sd, T32_SD_MODULE_NOTIFY, void *) = NULL;
 }
 EXPORT_SYMBOL(tx_isp_subdev_deinit);
-
-/* the sensor module is going away: forget every reference into it */
-void t32_core_sensor_driver_gone(struct i2c_driver *drv)
-{
-	int i, gone = 0;
-
-	mutex_lock(&core.lock);
-	for (i = 0; i < T32_MAX_VI; i++) {
-		struct t32_vi *vi = &core.vi[i];
-
-		if (vi->client && vi->client->dev.driver == &drv->driver) {
-			vi->sd = NULL;
-			vi->registered = 0;
-			vi->streaming = 0;
-			vi->sensor_off_due = 0;
-			gone = 1;
-		}
-	}
-	if (gone)
-		t32_ivdc_unlive();	/* #828: no STREAMOFF will come for this sensor */
-	mutex_unlock(&core.lock);
-}
 
 typedef int (*t32_sd_fn)(void *sd, void *arg);
 
@@ -263,6 +293,7 @@ static void t32_vi_release(struct t32_vi *vi)
 {
 	if (vi->sd && vi->registered)
 		tx_isp_sinfo_sensor_unbind(vi->sd, vi->owner);
+	t32_sd_drop(vi);	/* no reader is left before the i2c remove frees the object (#2175) */
 	if (vi->client)
 		i2c_unregister_device(vi->client);
 	memset(vi, 0, sizeof(*vi));
@@ -384,6 +415,44 @@ static int t32_sensor_stream(struct t32_vi *vi, int on)
 	vi->streaming = on && !ret;
 	vi->sensor_off_due = ret && (!on || vi->sensor_off_due);
 	return ret;
+}
+
+static bool t32_vi_uses(const struct t32_vi *vi, const struct i2c_driver *drv)
+{
+	return vi->client && vi->client->dev.driver == &drv->driver;
+}
+
+/*
+ * The sensor module is going away (its i2c_del_driver follows).  openimp #2175: a running stream ends as with
+ * STREAMOFF + RELEASE_SENSOR while the sensor code is still there; the hardware and the AE / AWB works stop first.
+ */
+void t32_core_sensor_driver_gone(struct i2c_driver *drv)
+{
+	int i, gone = 0;
+
+	mutex_lock(&core.lock);
+	for (i = 0; i < T32_MAX_VI; i++)
+		gone |= t32_vi_uses(&core.vi[i], drv);
+	mutex_unlock(&core.lock);
+	if (!gone)
+		return;
+	t32_fs_stop_streaming();	/* takes f->op: outside core.lock */
+	mutex_lock(&core.lock);
+	for (i = 0; i < T32_MAX_VI; i++) {
+		struct t32_vi *vi = &core.vi[i];
+
+		if (!t32_vi_uses(vi, drv))
+			continue;
+		if (vi->streaming || vi->sensor_off_due)
+			t32_sensor_stream(vi, 0);
+#ifndef TX_ISP_T33
+		if (vi->input_on)
+			t32_ldc_input_off();
+#endif
+		t32_vi_release(vi);
+	}
+	t32_ivdc_unlive();	/* #828: no STREAMOFF will come for this sensor */
+	mutex_unlock(&core.lock);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1814,8 +1883,12 @@ static void t32_isp_soft_reset(void)
 enum { T32_TUN_IDLE = 1, T32_TUN_CLOSED = 2, T32_TUN_OPEN = 3 };
 static int t32_tun_state = T32_TUN_IDLE;
 
+/* one open or close at a time: the last close is decided once, with the channels stopped before (#2175) */
+static DEFINE_MUTEX(t32_open_lock);
+
 static int t32_isp_open(struct inode *inode, struct file *file)
 {
+	mutex_lock(&t32_open_lock);
 	mutex_lock(&core.lock);
 	if (!t32_clk_users++) {
 		t32_srbc_dump("pre-clk");
@@ -1824,6 +1897,7 @@ static int t32_isp_open(struct inode *inode, struct file *file)
 		t32_tun_state = T32_TUN_CLOSED;	/* ispcore_activate_module: tuning event 0x4000000 */
 	}
 	mutex_unlock(&core.lock);
+	mutex_unlock(&t32_open_lock);
 	return 0;
 }
 
@@ -1837,6 +1911,7 @@ static int t32_isp_release(struct inode *inode, struct file *file)
 	 * close; the channels' own fds may close after /dev/tx-isp (kill -9), so stop them first.  t32_fs_* takes
 	 * f->op and may call into core.lock, so this runs before core.lock.
 	 */
+	mutex_lock(&t32_open_lock);
 	mutex_lock(&core.lock);
 	last = t32_clk_users == 1;
 	mutex_unlock(&core.lock);
@@ -1893,6 +1968,7 @@ static int t32_isp_release(struct inode *inode, struct file *file)
 #endif
 	}
 	mutex_unlock(&core.lock);
+	mutex_unlock(&t32_open_lock);
 	return 0;
 }
 
@@ -1948,27 +2024,30 @@ int t32_core_sensor_expo(u32 packed)
 	struct t32_vi *vi = &core.vi[0];
 	struct { s32 vinum, value; } sv = { 0, (s32)packed };
 	int (*ioctl)(void *sd, unsigned int cmd, void *arg);
-	void *ops, *grp;
+	void *sd = t32_sd_get(vi), *ops, *grp;
+	int ret;
 
-	if (!vi->registered || !vi->sd)
+	if (!sd)
 		return -ENODEV;
-	ops = T32_AT(vi->sd, T32_SD_OPS, void *);
+	ops = T32_AT(sd, T32_SD_OPS, void *);
 	grp = ops ? T32_AT(ops, T32_OPS_SENSOR, void *) : NULL;
 	ioctl = grp ? T32_AT(grp, T32_SENSOR_OPS_IOCTL, void *) : NULL;
-	if (!ioctl)
-		return -ENOIOCTLCMD;
-	return ioctl(vi->sd, T32_EVENT_SENSOR_EXPO, &sv);
+	ret = ioctl ? ioctl(sd, T32_EVENT_SENSOR_EXPO, &sv) : -ENOIOCTLCMD;
+	t32_sd_put();
+	return ret;
 }
 
 #ifdef TX_ISP_T33
 /* sensor attribute word expo_fs (+256, vendor "Expo Fs"): 1 = exposure at the frame start, 0 = at the frame done (#1333) */
 int t32_core_sensor_expo_fs(void)
 {
-	struct t32_vi *vi = &core.vi[0];
-	const u8 *vin = vi->registered && vi->sd ? (const u8 *)vi->sd + T32_SENSOR_VIDEO : NULL;
-	const u8 *attr = vin ? *(const u8 *const *)(vin + T32_VIDEO_ATTR) : NULL;
+	void *sd = t32_sd_get(&core.vi[0]);
+	const u8 *attr = sd ? T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, const u8 *) : NULL;
+	int fs = attr ? (int)*(const u32 *)(attr + 0x100) : -1;
 
-	return attr ? (int)*(const u32 *)(attr + 0x100) : -1;
+	if (sd)
+		t32_sd_put();
+	return fs;
 }
 #endif
 
@@ -2035,25 +2114,25 @@ u32 t32_core_bypass(u32 input)
  */
 u32 t32_core_sensor_data_type(void)
 {
-	struct t32_vi *vi = &core.vi[0];
-	void *attr;
+	void *sd = t32_sd_get(&core.vi[0]);
+	void *attr = sd ? T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *) : NULL;
+	u32 v = attr ? T32_AT(attr, T32_ATTR_DATA_TYPE, u32) : 0;
 
-	if (!vi->registered || !vi->sd)
-		return 0;
-	attr = T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *);
-	return attr ? T32_AT(attr, T32_ATTR_DATA_TYPE, u32) : 0;
+	if (sd)
+		t32_sd_put();
+	return v;
 }
 
 /* the sensor's frame length (VTS) from its attributes, 0 when unknown */
 u32 t32_core_sensor_vts(void)
 {
-	struct t32_vi *vi = &core.vi[0];
-	void *attr;
+	void *sd = t32_sd_get(&core.vi[0]);
+	void *attr = sd ? T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *) : NULL;
+	u32 v = attr ? T32_AT(attr, T32_ATTR_TOTAL_HEIGHT, u16) : 0;
 
-	if (!vi->registered || !vi->sd)
-		return 0;
-	attr = T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *);
-	return attr ? T32_AT(attr, T32_ATTR_TOTAL_HEIGHT, u16) : 0;
+	if (sd)
+		t32_sd_put();
+	return v;
 }
 
 /*
@@ -2066,30 +2145,51 @@ u32 t32_core_sensor_alloc_again(u32 log2_q16, u32 *reg)
 {
 	u32 (*cb)(u32 v, u32 shift, u32 *out);
 	const u8 *vin, *attr;
+	u32 r;
 
 	*reg = 0;
 	if (t32_core_sensor_ae_src(&vin, &attr))
 		return 0;
 	cb = T32_AT(attr, 0x11c, void *);
-	return cb ? cb(log2_q16, 16, reg) : 0;
+	r = cb ? cb(log2_q16, 16, reg) : 0;
+	t32_core_sensor_put();
+	return r;
 }
 
 /* tisp_set_ae_sensor_fps -> the sensor entry +212 (TX_ISP_EVENT_SENSOR_FPS) */
 int t32_core_sensor_set_fps(u32 fps)
 {
-	return (int)t32_sensor_fps_set(&core.vi[0], fps);
+	struct t32_vi *vi = &core.vi[0];
+	int ret;
+
+	if (!t32_sd_get(vi))	/* the AE work: no core.lock */
+		return -ENODEV;
+	ret = (int)t32_sensor_fps_set(vi, fps);
+	t32_sd_put();
+	return ret;
 }
 
-/* the sensor's struct tx_isp_video_in (104 B) and its attribute block, the inputs of ispcore_sync_sensor_attr */
+/*
+ * the sensor's struct tx_isp_video_in (104 B) and its attribute block, the inputs of ispcore_sync_sensor_attr;
+ * 0: the caller ends its use with t32_core_sensor_put
+ */
 int t32_core_sensor_ae_src(const u8 **video_in, const u8 **attr)
 {
-	struct t32_vi *vi = &core.vi[0];
+	void *sd = t32_sd_get(&core.vi[0]);
 
-	if (!vi->registered || !vi->sd)
+	if (!sd)
 		return -ENODEV;
-	*video_in = (const u8 *)vi->sd + T32_SENSOR_VIDEO;
-	*attr = T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, const u8 *);
-	return *attr ? 0 : -ENODEV;
+	*video_in = (const u8 *)sd + T32_SENSOR_VIDEO;
+	*attr = T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, const u8 *);
+	if (*attr)
+		return 0;
+	t32_sd_put();
+	return -ENODEV;
+}
+
+void t32_core_sensor_put(void)
+{
+	t32_sd_put();
 }
 
 static long t32_m0_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
@@ -2236,13 +2336,38 @@ static const char *t33_info_bayer(u32 code)
 	return "The format of isp input is RGB or others!";
 }
 
+struct t33_info_sensor { char name[32]; u32 width, height, fps, code, dfboot, hts, vts, expo_fs; };
+
+/* a copy of the sensor's values: /proc may be read while the sensor is released (#2175) */
+static bool t33_info_sensor_get(struct t32_vi *vi, struct t33_info_sensor *s)
+{
+	void *sd = t32_sd_get(vi);
+	const u8 *vin, *attr, *sinfo;
+	const char *name;
+
+	if (!sd)
+		return false;
+	vin = (const u8 *)sd + T32_SENSOR_VIDEO;
+	attr = *(const u8 *const *)(vin + T32_VIDEO_ATTR);
+	sinfo = *(const u8 *const *)(vin + T32_VIDEO_INFO);
+	name = attr ? *(const char *const *)attr : NULL;
+	strlcpy(s->name, name ? name : vi->info.name, sizeof(s->name));
+	s->width = *(const u32 *)(vin + T32_VIDEO_MBUS_WIDTH);
+	s->height = *(const u32 *)(vin + T32_VIDEO_MBUS_HEIGHT);
+	s->fps = *(const u32 *)(vin + T32_VIDEO_FPS);
+	s->code = *(const u32 *)(vin + T32_VIDEO_MBUS_CODE);
+	s->dfboot = sinfo ? *(const u32 *)(sinfo + 0x68) : 0;
+	s->hts = attr ? *(const u16 *)(attr + T32_ATTR_TOTAL_WIDTH) : 0;
+	s->vts = attr ? *(const u16 *)(attr + T32_ATTR_TOTAL_HEIGHT) : 0;
+	s->expo_fs = attr ? *(const u32 *)(attr + 0x100) : 0;
+	t32_sd_put();
+	return true;
+}
+
 static void t33_info_show(struct seq_file *m)
 {
 	struct t32_vi *vi = &core.vi[0];
-	const u8 *vin = vi->registered && vi->sd ? (const u8 *)vi->sd + T32_SENSOR_VIDEO : NULL;
-	const u8 *attr = vin ? *(const u8 *const *)(vin + T32_VIDEO_ATTR) : NULL;
-	const u8 *sinfo = vin ? *(const u8 *const *)(vin + T32_VIDEO_INFO) : NULL;
-	const char *name = attr ? *(const char *const *)attr : NULL;
+	struct t33_info_sensor sn;
 	const u8 *tun;
 	u32 fps, vts, af[4] = { 0 }, i;
 	u8 fb;
@@ -2258,25 +2383,25 @@ static void t33_info_show(struct seq_file *m)
 	if (vi->registered)
 		seq_printf(m, "Sensor%d Name : %s\n", 0, vi->info.name);
 	seq_printf(m, "**************** ISP( %d ) ****************\n", 0);
-	if (!vi->streaming || !vin) {
+	if (!vi->streaming || !t33_info_sensor_get(vi, &sn)) {
 		seq_printf(m, "This ISP( %d ) Don't Wrok\n", 0);	/* vendor text */
 		goto params;
 	}
-	fps = *(const u32 *)(vin + T32_VIDEO_FPS);
-	vts = attr ? *(const u16 *)(attr + T32_ATTR_TOTAL_HEIGHT) : 0;
+	fps = sn.fps;
+	vts = sn.vts;
 	seq_printf(m, "********* Sensor Info *********\n");
-	seq_printf(m, "Sensor Name : %s\n", name ? name : vi->info.name);
-	seq_printf(m, "Sensor OUTPUT Width : %d\n", *(const u32 *)(vin + T32_VIDEO_MBUS_WIDTH));
-	seq_printf(m, "Sensor OUTPUT Height : %d\n", *(const u32 *)(vin + T32_VIDEO_MBUS_HEIGHT));
+	seq_printf(m, "Sensor Name : %s\n", sn.name);
+	seq_printf(m, "Sensor OUTPUT Width : %d\n", sn.width);
+	seq_printf(m, "Sensor OUTPUT Height : %d\n", sn.height);
 	seq_printf(m, "Sensor OUTPUT FPS : %d / %d\n", fps >> 16, fps & 0xffff);
-	seq_printf(m, "Sensor OUTPUT Bayer : %s\n", t33_info_bayer(*(const u32 *)(vin + T32_VIDEO_MBUS_CODE)));
-	seq_printf(m, "Sensor DFBOOT : %d\n", sinfo ? *(const u32 *)(sinfo + 0x68) : 0);
-	seq_printf(m, "Sensor HTS : %d\n", attr ? *(const u16 *)(attr + T32_ATTR_TOTAL_WIDTH) : 0);
+	seq_printf(m, "Sensor OUTPUT Bayer : %s\n", t33_info_bayer(sn.code));
+	seq_printf(m, "Sensor DFBOOT : %d\n", sn.dfboot);
+	seq_printf(m, "Sensor HTS : %d\n", sn.hts);
 	seq_printf(m, "Sensor VTS : %d\n", vts);
 	/* vendor: (1000000 / num * den) / VTS, no zero check; here 0 for a zero rate or VTS */
 	seq_printf(m, "Sensor one line expo time : %dus\n",
 		   (fps >> 16) && vts ? (1000000 / (fps >> 16)) * (fps & 0xffff) / vts : 0);
-	seq_printf(m, "Expo Fs : %d\n", attr ? *(const u32 *)(attr + 0x100) : 0);
+	seq_printf(m, "Expo Fs : %d\n", sn.expo_fs);
 
 	seq_printf(m, "**************** Base Info ****************\n");
 	seq_printf(m, "ISP Runing Mode : %s\n", core.bin_night[0] == 0 ? "day" : core.bin_night[0] == 1 ? "night" : "custom");
@@ -2448,11 +2573,12 @@ u32 t32_core_wdr(u32 vinum) { return vinum < T32_BIN_VIS ? core.bin_wdr[vinum] :
 
 u32 t32_core_sensor_fps(void)
 {
-	struct t32_vi *vi = &core.vi[0];
+	void *sd = t32_sd_get(&core.vi[0]);
+	u32 fps = sd ? T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_FPS, u32) : 0;
 
-	if (!vi->registered || !vi->sd)
-		return 0;
-	return T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_FPS, u32);
+	if (sd)
+		t32_sd_put();
+	return fps;
 }
 
 /* the IQ bin libimp loaded (SET_TIZIANO_PAR): uncached view and the bytes
@@ -2490,10 +2616,12 @@ int t32_core_iq_bin(const u8 **bin, u32 *bytes)
 int t32_core_sensor_mbus(u32 *code)
 {
 	struct t32_vi *vi = &core.vi[0];
+	void *sd = vi->input_on ? t32_sd_get(vi) : NULL;
 
-	if (!vi->registered || !vi->input_on)
+	if (!sd)
 		return -ENODEV;
-	*code = T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_MBUS_CODE, u32);
+	*code = T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_MBUS_CODE, u32);
+	t32_sd_put();
 	return 0;
 }
 
@@ -2501,13 +2629,13 @@ int t32_core_sensor_mbus(u32 *code)
 /* the sensor bus (attribute dbus_type: 1 MIPI, 2 DVP), 0 when unknown: /proc/tisp VIC info (#589) */
 u32 t33_core_sensor_dbus(void)
 {
-	struct t32_vi *vi = &core.vi[0];
-	void *attr;
+	void *sd = t32_sd_get(&core.vi[0]);
+	void *attr = sd ? T32_AT(sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *) : NULL;
+	u32 v = attr ? T32_AT(attr, T32_ATTR_DBUS_TYPE, u32) : 0;
 
-	if (!vi->registered || !vi->sd)
-		return 0;
-	attr = T32_AT(vi->sd, T32_SENSOR_VIDEO + T32_VIDEO_ATTR, void *);
-	return attr ? T32_AT(attr, T32_ATTR_DBUS_TYPE, u32) : 0;
+	if (sd)
+		t32_sd_put();
+	return v;
 }
 #endif
 

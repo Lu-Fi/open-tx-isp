@@ -16,8 +16,8 @@ run() { # <core.c> <tag>; rc 2 = does not build
 	"$T/$2" >"$T/$2.log" 2>&1 || return 1
 }
 run "$c" ok || { echo "$N: FAIL"; head -6 "$T/ok.log" "$T/ok.err" 2>/dev/null; exit 1; }
-# the last close, RELEASE_SENSOR and the module exit stop a sensor whose stream off failed
-[ "$(grep -c 'if (.*streaming || .*sensor_off_due)$' "$c")" = 3 ] || { echo "$N: FAIL (a stop path ignores sensor_off_due)"; exit 1; }
+# the last close, RELEASE_SENSOR, the sensor rmmod (#2175) and the module exit stop a sensor whose stream off failed
+[ "$(grep -c 'if (.*streaming || .*sensor_off_due)$' "$c")" = 4 ] || { echo "$N: FAIL (a stop path ignores sensor_off_due)"; exit 1; }
 n=0
 mut() { # <name> <sed on t32_sensor_stream>
 	n=$((n + 1)); sed "/^static int t32_sensor_stream(/,/^}/{$2

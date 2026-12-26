@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T32/T33 no use of a freed sensor object, stream ends when the sensor module is removed (openimp #2175)
+- `rmmod` of the sensor module during a stream only dropped the pointers: ISP, IVDC and frame channels kept running, the AE
+  could still call into the unloaded module, and the next registration failed because the old I2C client was still there.
+  Now the channels, the stream and the sensor registration end first, as with STREAMOFF + RELEASE_SENSOR.
+- Interrupts, AE work, DQBUF, `/proc/jz/isp/isp-m0` and the tuning controls read the sensor object without a lock while
+  RELEASE_SENSOR or the last close freed it. Readers hold a reference now; the release waits for them.
+- Two closes of `/dev/tx-isp` at the same time could both think that another client is left and stop the clocks with
+  running channels. Open and close are serialised.
+- The sensor registry (`/proc/jz/sensor`) exists before the devices appear (vendor tx_isp_probe, tx-isp-t32.ko 0x1b3c4,
+  registers the device last) and goes after them.
+- Guard `tests/check_t32_sdlife_2175.sh`: the real functions with threads, 8 mutants.
+
 ## 2026-12-26: T32/T33 STREAMON starts again after a stream off that failed in the sensor (openimp #2478)
 - When the sensor answered the stream off with an error (I2C NAK), the ISP was stopped but the driver kept "streaming"
   set: the next STREAMON returned 0 and no frame came. The state is now cleared on every stream off, as the vendor

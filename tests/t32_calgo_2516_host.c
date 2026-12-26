@@ -39,6 +39,7 @@ static void t32_awbc_api_put(void) { }
 static u8 attr_[512], tattr_[65536];
 static u8 *tb_tattr(void) { return tattr_; }
 static int t32_core_sensor_ae_src(const u8 **v, const u8 **a) { *v = attr_; *a = attr_; return 0; }
+static void t32_core_sensor_put(void) { }
 static u32 t32_core_sensor_fps(void) { return 25 << 16 | 1; }
 static u32 t32_core_wdr(u32 ch) { return 1; }
 static int t32_core_sensor_size(u32 *w, u32 *h) { *w = 2560; *h = 1440; return 0; }

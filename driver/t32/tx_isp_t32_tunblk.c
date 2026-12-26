@@ -1321,6 +1321,7 @@ int t33_tb_calgo_ae_info(u32 ch, u8 *info)
 	if (!t32_core_sensor_ae_src(&vin, &attr)) {
 		t32_wr32(info, 1976, t32_st16(attr, 276));	/* hts */
 		t32_wr32(info, 1980, t32_st16(attr, 278));	/* vts */
+		t32_core_sensor_put();
 	}
 	t32_wr32(info, 1984, t32_core_sensor_fps());
 	t32_core_sensor_size(&w, &h);
@@ -1369,6 +1370,7 @@ void t33_tb_calgo_ae_init(u32 ch, u8 *init)
 		t32_wr32(init, 12, t32_aem_exp2(t32_ld32(attr, 184), 16, 10));
 		t32_wr32(init, 16, 1024);
 #endif
+		t32_core_sensor_put();
 	}
 	t32_wr32(init, 100, t32_core_sensor_fps());
 	t32_wr32(init, 104, 1);		/* AeStatis.ae_sta_en */
