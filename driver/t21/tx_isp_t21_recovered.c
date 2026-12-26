@@ -5742,7 +5742,6 @@ struct sk_buff *private_nlmsg_new(size_t payload, gfp_t flags);
 struct nlmsghdr *private_nlmsg_put(struct sk_buff *skb, u32 portid, u32 seq, int type, int payload, int flags);
 int private_netlink_unicast(struct sock *ssk, struct sk_buff *skb, u32 portid, int nonblock);
 struct sock *private_netlink_kernel_create(struct net *net, int unit, struct netlink_kernel_cfg *cfg);
-void private_sock_release(struct socket *sock);
 struct file *private_filp_open(const char *filename, int flags, umode_t mode);
 int private_filp_close(struct file *filp, fl_owner_t id);
 ssize_t private_vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos);
@@ -6332,14 +6331,10 @@ int32_t tiziano_ae_compensation_set(uint32_t a0);
 uint32_t tiziano_ae_s_ev_start(uint32_t arg1);
 int32_t tiziano_ae_s_max_again(int32_t arg1);
 int32_t tiziano_ae_s_max_isp_dgain(int32_t arg1);
-int32_t tiziano_deflicker_expt(int32_t flicker, int32_t packed_fps,
-			       int32_t frame_height, int32_t frame_width,
-			       uintptr_t lut_addr, uint32_t *node_index);
 int32_t tiziano_deflicker_expt_tune(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
 int32_t system_reg_write_ae(int32_t ae_id, int32_t reg, int32_t value);
 int32_t tisp_ae_process_impl(void);
 int32_t tisp_ae_process(void);
-int32_t tiziano_ae_set_hardware_param(void);
 int tiziano_ae_dn_params_refresh(void);
 int32_t tiziano_ae_init(uint32_t arg1, uint32_t arg2, uint32_t arg3);
 int32_t tisp_ae_manual_set(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
@@ -7231,13 +7226,6 @@ struct sock *private_netlink_kernel_create(struct net *net, int unit, struct net
 {
     return netlink_kernel_create(net, unit, cfg);
 }
-
-
-void private_sock_release(struct socket *sock)
-{
-    sock_release(sock);
-}
-
 
 
 
@@ -23770,59 +23758,6 @@ noinline int32_t tisp_ae_g_min(uint32_t *out)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002cf90 origin=model_output original=tiziano_deflicker_expt */
-int32_t tiziano_deflicker_expt(int32_t flicker, int32_t packed_fps,
-			       int32_t frame_height, int32_t frame_width,
-			       uintptr_t lut_addr, uint32_t *node_index)
-{
-	uint32_t *flicker_t = (uint32_t *)_flicker_t;
-	uint32_t *lut = (uint32_t *)lut_addr;
-	uint32_t flicker_period_q16;
-	uint32_t fps_q16;
-	uint32_t height_per_period_q16;
-	uint32_t node_count;
-	uint32_t i;
-
-	if (!lut || !node_index || !flicker || !(packed_fps & 0xffff))
-		return -EINVAL;
-
-	/* Rebuilt from the stock T21 body at 0x2cf90.  The packed FPS and
-	 * frame geometry come from the tuning image; one node represents a
-	 * mains half-cycle in sensor lines. */
-	flicker_t[0] = flicker;
-	flicker_t[1] = packed_fps;
-	flicker_t[2] = frame_height;
-	flicker_t[3] = frame_width;
-
-	fps_q16 = fix_point_div_32(16, packed_fps & 0xffff0000,
-				     packed_fps << 16);
-	flicker_period_q16 = (uint32_t)flicker << 17;
-	if (!fps_q16)
-		return -EINVAL;
-
-	node_count = fix_point_div_32(16, flicker_period_q16,
-					fps_q16) >> 16;
-	if (!node_count)
-		node_count = 1;
-	if (node_count > 120)
-		node_count = 120;
-	*node_index = node_count;
-
-	height_per_period_q16 = fix_point_div_32(16,
-						 (uint32_t)frame_height << 16,
-						 flicker_period_q16);
-	for (i = 1; i <= node_count; i++)
-		lut[i - 1] = (fix_point_mult3_32(16, i << 16,
-						       fps_q16,
-						       height_per_period_q16) +
-			      0x8000) >> 16;
-
-	for (i = node_count; i < 120; i++)
-		lut[i] = lut[node_count - 1];
-	*node_index = node_count - 1;
-	*(uint32_t *)&trig_deflick = 1;
-	return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d154 origin=model_output original=system_reg_write_ae */
 /*
@@ -23925,46 +23860,6 @@ int32_t tisp_ae_process(void)
 	return LIFT_CALL(L_tisp_ae_process, 0, 0, 0, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002d8bc origin=fragment_seed original=tiziano_ae_set_hardware_param */
-int32_t tiziano_ae_set_hardware_param(void)
-{
-	const u32 *params = (const u32 *)_ae_parameter;
-	u32 threshold = params[35];
-	u32 value;
-
-	/* The first 34 words are byte-sized grid fields stored in u32 slots.
-	 * Program them directly from the active tuning image; none of this is
-	 * sensor policy. */
-	{
-		system_reg_write(0x704, (params[3] << 28) |
-			(params[2] << 16) | params[0] | (params[1] << 12));
-		system_reg_write(0x708, (params[7] << 24) |
-			(params[6] << 16) | params[4] | (params[5] << 8));
-		system_reg_write(0x70c, (params[11] << 24) |
-			(params[10] << 16) | params[8] | (params[9] << 8));
-		system_reg_write(0x710, (params[15] << 24) |
-			(params[14] << 16) | params[12] | (params[13] << 8));
-		system_reg_write(0x714, (params[18] << 16) |
-			(params[17] << 8) | params[16]);
-		system_reg_write(0x718, (params[22] << 24) |
-			(params[21] << 16) | params[19] | (params[20] << 8));
-		system_reg_write(0x71c, (params[26] << 24) |
-			(params[25] << 16) | params[23] | (params[24] << 8));
-		system_reg_write(0x720, (params[30] << 24) |
-			(params[29] << 16) | params[27] | (params[28] << 8));
-		system_reg_write(0x724, (params[33] << 16) |
-			(params[32] << 8) | params[31]);
-	}
-
-	/* Stock scales sub-255 thresholds by 2/3 before packing them.  The
-	 * division was the unmatched instruction in the recovered function. */
-	if (threshold < 255)
-		threshold = (threshold * 2) / 3;
-	value = (params[37] << 20) | (params[36] << 16) |
-		(threshold << 8) | params[34];
-	system_reg_write_ae(1, 0x728, value);
-	return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002db2c origin=model_output original=tiziano_ae_dn_params_refresh */
 int tiziano_ae_dn_params_refresh(void)
