@@ -128,6 +128,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 SET_FMT refuses a wrong frame type, field or colorspace (openimp #2125)
+- Like stock `frame_channel_vidioc_set_fmt` (tx-isp-t40.ko 0xe404): type != 1, a field other than 0 / 4 or a colorspace
+  other than 8 give `-EINVAL` before anything is programmed (before: accepted and rewritten). SET_FMT and GET_FMT return
+  field 4 / colorspace 8 like stock (were 1 / 3), so a format that was read back is accepted again. OpenIMP sends 1 / 4 / 8.
+- Guard `t40_set_fmt_2125_check`, 6 mutants.
+
 ## 2026-12-26: T40 TOP control words follow the bank: bit 8 switches the DMSC, bit 13 the MDNS (openimp #2126)
 - TOP 0x40 bit 13 (MDNS bypass) was set and cleared with our DMSC chain and the DMSC flag (bank byte 8) was never read. Now
   like stock `tisp_main_init` (tx-isp-t40.ko 0x1e2f8). 0x6c comes from the day bank's 24 flags at +0x40 at the block init;

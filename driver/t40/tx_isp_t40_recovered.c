@@ -12794,7 +12794,8 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_TISP_BUF_TYPE_VIDEO_CAPTURE 1U
 #define REGTRACE_TISP_MEMORY_USERPTR 2U
 #define REGTRACE_TISP_FIELD_NONE 1U
-#define REGTRACE_TISP_COLORSPACE_REC709 3U
+#define REGTRACE_TISP_FIELD_STOCK 4U       /* frame format, stock 0xe404 (openimp #2125) */
+#define REGTRACE_TISP_COLORSPACE_STOCK 8U
 #define REGTRACE_TISP_PIX_FMT_NV12_POOL 0U
 #define REGTRACE_TISP_PIX_FMT_NV12_ENUM 10U
 #define REGTRACE_TISP_PIX_FMT_NV12_FOURCC 0x3231564eU
@@ -15166,9 +15167,9 @@ static void regtrace_normalize_frame_format(struct regtrace_frame_image_format *
         format->pix.height = regtrace_framechan_default_height(channel);
     }
     format->pix.pixelformat = regtrace_framechan_import_pixfmt(format->pix.pixelformat);
-    format->pix.field = REGTRACE_TISP_FIELD_NONE;
+    format->pix.field = REGTRACE_TISP_FIELD_STOCK;
     if (!format->pix.colorspace) {
-        format->pix.colorspace = REGTRACE_TISP_COLORSPACE_REC709;
+        format->pix.colorspace = REGTRACE_TISP_COLORSPACE_STOCK;
     }
 
     aligned_height = ALIGN(format->pix.height, 16);
@@ -19751,6 +19752,28 @@ static int regtrace_vic_frame_mdma_stream(int channel, int enable)
     return 0;
 }
 
+/* stock frame_channel_vidioc_set_fmt 0xe404: type 1, field 0 (stored as 4) or 4, colorspace 8 (openimp #2125) */
+static long regtrace_framechan_check_format(struct regtrace_frame_image_format *format)
+{
+    const char *what = NULL;
+    int line = 0;
+
+    if (format->type != REGTRACE_TISP_BUF_TYPE_VIDEO_CAPTURE) {
+        what = "[%s %d] The frame type is invalid!\n";
+        line = 285;
+    } else if (format->pix.field && format->pix.field != REGTRACE_TISP_FIELD_STOCK) {
+        what = "[%s %d] The field is invalid!\n";
+        line = 292;
+    } else if (format->pix.colorspace != REGTRACE_TISP_COLORSPACE_STOCK) {
+        what = "[%s %d] The colorspace is invalid!\n";
+        line = 297;
+    }
+    if (!what)
+        return 0;
+    isp_printf(2, what, "frame_channel_vidioc_set_fmt", line);
+    return -EINVAL;
+}
+
 static long regtrace_framechan_format_ioctl(int channel, unsigned int cmd, unsigned long arg)
 {
     struct regtrace_frame_image_format format;
@@ -19761,7 +19784,7 @@ static long regtrace_framechan_format_ioctl(int channel, unsigned int cmd, unsig
 
     if (cmd == REGTRACE_TISP_VIDIOC_SET_FRAME_FORMAT) {
         uint32_t requested_pixelformat;
-        long attr_ret;
+        long attr_ret, ret;
         unsigned char *ctx;
         uint32_t remote;
         long event_ret;
@@ -19769,6 +19792,9 @@ static long regtrace_framechan_format_ioctl(int channel, unsigned int cmd, unsig
         if (copy_from_user(&format, (const void __user *)(uintptr_t)arg, sizeof(format))) {
             return -EFAULT;
         }
+        ret = regtrace_framechan_check_format(&format);
+        if (ret)
+            return ret;
         requested_pixelformat = format.pix.pixelformat;
         regtrace_normalize_frame_format(&format, channel);
         regtrace_framechan_formats[channel] = format;
