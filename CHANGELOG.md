@@ -128,6 +128,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-27: T41: error paths of STREAMON, probe and core init leave nothing half done (openimp #2146, #2147, #2158)
+- STREAMON: a buffer the scaler refuses in the middle of the list now gives all buffers back (`__vb2_queue_cancel`); the
+  next STREAMON queued the first ones twice. A failed deferred link stops the stream again.
+- A failed start of the ISP firmware thread undoes `tisp_init`; before, every later start ended with -EBUSY until reboot.
+- A misc device that could not be registered is no longer deregistered (oops at unload, stock has the same fault).
+- A second sensor channel is refused with -EBUSY instead of loading its tuning file over the live banks of the first.
+- Proof: `t41_error_paths_2146_check` (4 source mutants) with `model_t41_error_paths_2146.py`, 900 cases, 0 mismatches,
+  old code 603; `t41_bin_loader_2158_check` 300 cases, 0 mismatches, old code 85.
+
 ## 2026-12-27: T41: the black level follows the gain, dark pictures no longer keep the black level of the stream start (openimp #2156)
 - Stock `tisp_long_tgain_update` (tx-isp-t41.ko 0x1d8e8) works out the black level again on every gain change: BLC unless
   bypass bit 0 (`tisp_blc_again_update` 0x36610), GIB unless bit 5 (`tisp_gib_a_gain_update` 0x334d0). Ours had the
