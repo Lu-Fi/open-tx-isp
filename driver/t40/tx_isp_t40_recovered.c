@@ -12278,6 +12278,9 @@ static int regtrace_isp_block_init_once(const char *where)
     }
     regtrace_isp_block_init_count++;
     regtrace_isp_block_init_ran = true;
+    /* the block inits pack gain 1.0: the first frame replays the live gain, also an unchanged one (openimp #2129) */
+    WRITE_ONCE(regtrace_dns_ev_applied, 0xffffffffU);
+    WRITE_ONCE(regtrace_ysp_ev_applied, 0xffffffffU);
 
     printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init pre where=%s pi=0x%x nbuf=0x%x blob=0x%x adr=%ux%u\n",
            where ? where : "?", pi, nbuf, blob, adr_width, adr_height);
@@ -19971,6 +19974,7 @@ static void regtrace_t40_core_slake_reset(void)
     /* the reset cleared the block tables (LUTs, gates): the next session must run the block
      * init again, as the OEM does with tisp_init/tisp_main_init on every core init */
     regtrace_isp_block_init_ran = false;
+    regtrace_lsc_lit_session_end();
     regtrace_t40_release_reset_count++;
     regtrace_fr_mark(0xe1U, regtrace_t40_release_reset_last_ack);
 }
@@ -20161,8 +20165,12 @@ static int t40_flip_sensor_reg(struct t40_flip_profile *pf, int set, uint8_t *va
 static int t40_sensor_flip_apply(uint32_t mode);
 /* HVFLIP ioctl (process context): for a sensor with a register profile apply the sensor part right away and drop the
  * pending slot - the frame workers that would deliver it do not run in the production ISR mode. */
+/* mode: bit 0 mirror, bit 1 flip of the sensor read-out; the LSC mesh follows it (openimp #2129: OEM 4 -> 0 kept a mirrored mesh) */
 static void t40_sensor_flip_direct(void *pending, int mode)
 {
+    if (regtrace_enable_lsc_lit)
+        (void)regtrace_lsc_lit_mirror_flip(0, *(uint32_t *)tisp_par_info, *(uint32_t *)(tisp_par_info + 4),
+                                           ((uint32_t)mode >> 1) & 1U, (uint32_t)mode & 1U);
     if (!t40_c2_flip || !t40_flip_profile_get())
         return;
     if (t40_sensor_flip_apply((uint32_t)mode) == 0)
@@ -20857,6 +20865,9 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     uint32_t height = regtrace_sensor_full_height_override;
     int ret = 0;
     int subret;
+    /* gains the denoisers and the sharpening were last packed at (~0: none yet); the block inits below pack gain 1.0,
+     * stock *_dn_params_refresh packs the new bank at the stored gain (openimp #2129) */
+    uint32_t dns_ev = READ_ONCE(regtrace_dns_ev_applied), ysp_ev = READ_ONCE(regtrace_ysp_ev_applied);
 
 #define REGTRACE_T40_DN_STEP(call) do {             \
         subret = (int)(call);                        \
@@ -20958,10 +20969,14 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     }
     if (regtrace_enable_ysp) {
         REGTRACE_T40_DN_STEP(tisp_ysp_main_init());
+        if (ysp_ev != 0xffffffffU)
+            (void)tisp_ysp_par_refresh(0, ysp_ev, 1);
         regtrace_t40_ysp_top_bit(subret);
     }
     if (regtrace_enable_sdns) {
         REGTRACE_T40_DN_STEP(t40_sdns_init());
+        if (dns_ev != 0xffffffffU)
+            t40_sdns_refresh(dns_ev, 1);
         /* OEM tisp_sdns_dn_params_refresh re-applies the module ratio after the bank copy */
         (void)tisp_s_sdns_ratio(0);
     }
@@ -20976,12 +20991,16 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     if (regtrace_enable_mdns) {
         REGTRACE_T40_DN_STEP(
             regtrace_mdns_main_init_lit(width, height));
+        if (!subret && dns_ev != 0xffffffffU)
+            (void)tisp_mdns_par_refresh_lit(0, dns_ev, 1);
         /* OEM tisp_mdns_dn_params_refresh tail-calls tisp_s_mdns_ratio: keep the temper ratio */
         if (!subret)
             (void)regtrace_mdns_ratio_lit();
     }
     if (regtrace_enable_ydns)
         REGTRACE_T40_DN_STEP(tisp_ydns_main_init());
+        if (dns_ev != 0xffffffffU)
+            (void)tisp_ydns_par_refresh(0, dns_ev, 1);
     /*
      * #1212: OEM tisp_day_or_night_s_ctrl (vendor tx-isp-t40.ko 0x711dc..0x711ec) calls tisp_hldc_dn_params_refresh(sensor)
      * (= tiziano_hldc_params_refresh, 32-byte record from the new bank +0x18654, no register write) while TOP bit 20
@@ -35243,8 +35262,8 @@ static int t40_s_ctrl_u8(uint32_t vin, void **tuning, uintptr_t user, int32_t (*
     return 0;
 }
 
-/* OEM tx_isp_hvflip_s_attr (inlined, 0x8000073): modes 0..3 mirror/flip in the ISP, 4..6 also the LSC table,
- * 7..8 the sensor; 4..8 need a sensor that flips (OEM shvflip == 1; open: also a sensor with a register profile,
+/* OEM tx_isp_hvflip_s_attr (inlined, 0x8000073): modes 0..3 mirror/flip in the ISP, 4..6 the sensor, 7..8 both;
+ * the LSC mesh follows the sensor in every mode through t40_sensor_flip_direct (OEM: only 4..6); 4..8 need a sensor that flips (OEM shvflip == 1; open: also a sensor with a register profile,
  * T40-SENSOR-FLIP, which then gets the request directly). */
 static int t40_s_ctrl_hvflip(uint32_t vin, void **tuning, uintptr_t user)
 {
