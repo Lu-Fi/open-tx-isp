@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 bring-up traces of the AWB and event paths removed (openimp #2197, #2136, #2461)
+- `tisp_awb_gain_reg`, `tisp_awb_main_interrupt_static` and `tisp_event_process` counted and formatted a trace line every
+  64th / 128th call; stock has none. The log itself was quiet already: `t40_printk` drops KERN_INFO unless
+  `t40_runtime_trace=1` (T40 .184, 82 min uptime: 3 lines per stream start / stop, none while streaming).
+- `tisp_s_osd_attr` no longer reports "This mode is not supported!" for every disabled region (stock: only type > 1).
+- `csi_core_ops_init`: the empty asm statement that kept two unused addresses alive is gone.
+- Guard `t40_quiet_2136_check`, 5 mutants; `t40_ho1224_check` and `oracle_t40_osd_attr.py` cover the functions.
+
 ## 2026-12-26: T40 /dev/tisp node is removed again, second create no longer writes through a wild pointer (openimp #2196)
 - `tisp_code_create_tuning_node` never stored the class it created, so `tisp_code_destroy_tuning_node` left `/sys/class/tisp`
   and the device behind; stock (tx-isp-t40.ko 0x188bc) keeps it in `cls`. A second create without a destroy (`major != 0`)

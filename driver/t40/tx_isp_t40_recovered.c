@@ -33841,7 +33841,7 @@ int64_t csi_core_ops_init(uintptr_t sd, uintptr_t req)
     uint32_t flags = 0, ifaces;
 
     if (sd == 0 || sd >= (uintptr_t)-4095) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_13, t40_1146_47, 408); });
+        isp_printf(2, t40_1146_13, t40_1146_47, 408);
         return (int64_t)(uint32_t)-22;
     }
     __private_spin_lock_irqsave(sd + 592, (uintptr_t)&flags);
@@ -46731,23 +46731,6 @@ int64_t tisp_event_process(uint32_t channel)
     event = node->event;
     cb_ptr = event < REGTRACE_TISP_EVENT_COUNT ?
         regtrace_tisp_event_cb[channel][event] : NULL;
-    /*
-     * head-to-head trace link #2: which events get dispatched and whether they
-     * find a registered callback. event 1 = AE main process, 14 = AWB main
-     * process. cb=0 means the callback was never registered (init didn't run);
-     * cb!=0 but tisp_awb_gain_reg empty means the callback ran but produced
-     * nothing.
-     */
-    {
-        static uint32_t evp_trace_count;
-
-        if (event == 1U || event == 14U) {
-            evp_trace_count++;
-            if (evp_trace_count <= 24 || (evp_trace_count & 0x7fU) == 0)
-                printk(KERN_INFO "tx_isp_t40_recovered: TRACE event_process ch=%u event=%u cb=0x%x\n",
-                       channel, event, (uint32_t)(uintptr_t)cb_ptr);
-        }
-    }
     cb_ret = 0;
     if (regtrace_vendor_per_frame) {
         regtrace_vendor_per_frame_regs[0] = regtrace_vendor_per_frame_regs[0] + 1;
@@ -50919,21 +50902,6 @@ int32_t tisp_awb_gain_reg(int32_t *gains, int32_t *out)
     int32_t bgain = gains[1];
     int32_t bgain_limited = 0x3fff;
 
-    /*
-     * head-to-head trace: this is the OEM AWB's final gain output (our manual
-     * grayworld path writes 0x4004/0x4008 directly and never calls here, so a
-     * hit here means the OEM AWB algorithm actually ran). Compare rgain/bgain
-     * to stock's converged register values (R=2172/B=2360 @ CT 5048K).
-     */
-    {
-        static uint32_t awb_gain_trace_count;
-
-        awb_gain_trace_count++;
-        if (awb_gain_trace_count <= 16 || (awb_gain_trace_count & 0x3fU) == 0)
-            printk(KERN_INFO "tx_isp_t40_recovered: TRACE awb_gain_reg #%u rgain=%d bgain=%d (stock R=2172 B=2360)\n",
-                   awb_gain_trace_count, rgain, bgain);
-    }
-
     if ((uint32_t)rgain >= 0x4000U)   /* OEM sltiu: unsigned clamp, negative inputs saturate to 0x3fff */
         rgain = 0x3fff;
 
@@ -52230,22 +52198,6 @@ int32_t tisp_awb_main_interrupt_static(void)
     uint32_t addr;
     struct tisp_event_record ev;   /* 48 bytes: stock 0x31b6c a1 = sp+16 (#2238) */
     uint32_t *ctr;
-
-    /*
-     * head-to-head trace link #1: does the AWB stats IRQ even fire? If this is
-     * empty the ISP stats engine is unarmed/not dispatching (the chain dies
-     * before the event push); if it fires but tisp_awb_gain_reg stays empty,
-     * the break is event-14 dispatch -> tisp_awb_main_process.
-     */
-    {
-        static uint32_t awb_irq_trace_count;
-
-        awb_irq_trace_count++;
-        if (awb_irq_trace_count <= 16 || (awb_irq_trace_count & 0x7fU) == 0)
-            printk(KERN_INFO "tx_isp_t40_recovered: TRACE awb_irq #%u pstMainAwbOri0=0x%x gray=%u\n",
-                   awb_irq_trace_count, pstMainAwbOri[0],
-                   regtrace_enable_awb_grayworld ? 1U : 0U);
-    }
 
     if (pstMainAwbOri[0])
         flag = *(uint8_t *)(uintptr_t)(pstMainAwbOri[0] + 94);
@@ -64403,7 +64355,7 @@ int32_t tisp_s_osd_attr(int32_t chn, void *attr)
             void *buf;
 
             if (en != 1 || type >= 2) {
-                if (en != 1 ? type == 0 : 1)
+                if (type >= 2)   /* stock: for an enabled and a disabled region */
                     isp_printf(1, " %s:%d chx:%d, pic_num:%d This mode is not supported!\n", "tisp_s_osd_attr", 965, ch, p);
                 t40_osd_slot_set(chn, ch, p, ent, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
                 continue;
