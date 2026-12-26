@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T41 no empty buffers after a channel restart, no buffer twice in the MSCA FIFO (openimp #2500)
+- A stream-off leaves one address in the MSCA address FIFO (nothing clears it, as the vendor). The restart queued the
+  same buffers again, so the FIFO level (0xf0170 bits 11:8) grew by one per restart up to its depth of 5. The MSCA then
+  wrote a buffer that was not the oldest queued one, the older one was ended without a picture (two buffers, one done
+  stamp), and the FIFO held buffers their owner still had.
+- `tisp_msca_addr_fifo_write` leaves out an address that is still in the FIFO (`tx_isp_t41_msca_fifo.h`; level read from
+  the hardware), and `frame_chan_event` ends only the finished buffer when the older ones were written after it. A frame
+  the MSCA really dropped is handled as before. Beyond vendor, docs/BEYOND_VENDOR.md.
+- Device T41 .34 (sc5336, 1080p, 2 buffers): before 13 empty buffers in 12 restarts and FIFO level 5, now 0 in 4 x 60
+  restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
+- Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and

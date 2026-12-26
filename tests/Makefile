@@ -5279,3 +5279,9 @@ t21_fcopen_1927_check:
 CHECK_TARGETS += ho1224_t21_check
 ho1224_t21_check:
 	sh ./check_ho1224_t21.sh --mutate
+
+# openimp #2500: T41 MSCA address FIFO after a stream-off: no address twice, no buffer ended without a picture
+CHECK_TARGETS += t41_msca_fifo_2500_check
+.PHONY: t41_msca_fifo_2500_check
+t41_msca_fifo_2500_check:
+	sh ./check_t41_msca_fifo_2500.sh --mutate

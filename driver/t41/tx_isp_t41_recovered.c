@@ -42,6 +42,7 @@ bool t41_dfg_ready(void);
 #include "../include/tx_isp/tx_isp_tuning_buf.h"
 #include "tx_isp_t41_msca_shadow.h"
 #include "tx_isp_t41_msca_ctl.h"
+#include "tx_isp_t41_msca_fifo.h"
 #include "tx_isp_t41_osd.h"
 #include "tx_isp_t41_isp_extra.h"
 #include "tx_isp_t41_switchbin.h"
@@ -849,6 +850,9 @@ static unsigned char t41_msca_zoom_req[T41_MSCA_ZOOM_BYTES]
     __attribute__((section(".data")));
 static struct t41_msca_mask_state t41_msca_mask
     __attribute__((section(".data")));
+/* own section: the recovered .data / .bss objects keep their place */
+static struct t41_msca_fifo_log t41_msca_fifo[T41_MSCA_OUTPUTS]
+    __attribute__((section(".data.t41_msca_fifo")));
 /* ISP-drawn OSD (tx_isp_t41_osd.h), written by the per-frame shadow commit */
 static struct t41_osd_state t41_osd __attribute__((section(".data")));
 static unsigned int t41_osd_commits __attribute__((section(".data")));
@@ -18010,6 +18014,20 @@ __fill_tisp_buffer0x14c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* All buffers queued before `match` were given to the MSCA after it. */
+static bool t41_fs_older_due(uint32_t chan_id, const char *head, const char *match, uint32_t dma)
+{
+    const char *node;
+
+    if (chan_id >= T41_MSCA_OUTPUTS)
+        return false;
+    for (node = *(char **)head; node != match + 0x58; node = *(char **)node)
+        if (!t41_msca_fifo_after(&t41_msca_fifo[chan_id], dma,
+                                 *(uint32_t *)(node - 0x58 + 0x34)))
+            return false;
+    return true;
+}
+
 /*
  * Buffer-done handler of a frame channel (stock frame_chan_event 0x109f0,
  * its notes name it frame_channel_buffer_done).  pad: +0 frame source,
@@ -18083,6 +18101,23 @@ int32_t frame_chan_event(uintptr_t pad_addr, uint32_t event_code, uintptr_t desc
         }
         node = *(char **)(buffer + 0x58);
         match_index++;
+    }
+
+    /*
+     * A kept FIFO entry (t41_msca_fifo_put) comes before older buffers whose
+     * frames are still due: only this one is done.  Stock ends the older
+     * buffers without a picture (#2500).
+     */
+    if (match && match_index && t41_fs_older_due(chan_id, pending_head, match, dma)) {
+        char *link = match + 0x58;
+
+        *(char **)(*(char **)link + 4) = *(char **)(link + 4);
+        **(char ***)(link + 4) = *(char **)link;
+        *(char **)link = *(char **)pending_head;
+        *(char **)(link + 4) = pending_head;
+        *(char **)(*(char **)pending_head + 4) = link;
+        *(char **)pending_head = link;
+        match_index = 0;
     }
 
     if (match_index) {
@@ -41835,6 +41870,10 @@ int32_t tisp_msca_addr_fifo_write(uint32_t chn, uint32_t y_addr, uint32_t uv_add
     channel_base = chn << 8;
     t41_msca_last_y[chn] = y_addr;
     t41_msca_last_uv[chn] = uv_addr;
+    /* Left from before a stream-off: the entry serves this buffer (#2500). */
+    if (t41_msca_fifo_put(&t41_msca_fifo[chn], y_addr, uv_addr,
+                          system_reg_read(channel_base + 0x0f0170U)))
+        return 0;
 
     /* Exact H20250310a sequence.  The recovered tail-call version dropped
      * y_addr from the first write and lost the second write entirely, leaving
