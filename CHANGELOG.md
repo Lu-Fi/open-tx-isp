@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T41: selecting sensor input 1 no longer crashes the kernel (openimp #2148)
+- In the stock VIN layout the slots of the second and third active sensor lie on the VIN mutex (+0x120). SENSOR_SET_INPUT
+  with input 1 read the mutex count (1) as a sensor pointer: oops from user space, also without a second sensor. A second
+  sensor would have overwritten the lock. The driver now takes one sensor input, everything above ends with -EINVAL
+  (`docs/BEYOND_VENDOR.md`).
+- Proof: `t41_set_input_2148_check` (2 source mutants), `model_t41_set_input_2148.py` 300 cases, 0 mismatches, old code 97.
+
 ## 2026-12-27: T41: the reported integration limits follow the frame rate (openimp #2150)
 - After SetSensorFPS the AE itself was right: the sensor driver's sync event reaches `tiziano_sync_sensor_attr`, which
   updates the frame rate, frame length, limits and the flicker table. Device T41 .34 (sc5336), dark room, integration
@@ -43,6 +50,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The tuning bins of 47 of the 51 T41 sensors at hand run GIB with a table that depends on the gain (12-bit codes, index = log2 of the
   gain): sc5336 day 260 up to gain 4 and 272 from gain 256, cv4001 200 and 211, night: jxf51 68 and 105, os04d10 255 and 232.
   BLC is bypassed in all but one of them (imx515).
+- Device T41 .34 (sc5336), day bank, manual gain: register 0x8030 at gain 5 / 60 / 130 (with ISP gain) before 260 / 260 /
+  260, now 261 / 268 / 271; night bank 260 / 258 / 258. GetAeExprInfo AeIspDGain there 4230 (4.1x), before 1024.
 - Proof: `t41_gain_black_2156_check` (4 source mutants), `oracle_t41_gain_black_2156.py` 1200 states with five gain steps
   each vs stock, 20016 register writes, 0 mismatches, every instruction of both functions.
 
