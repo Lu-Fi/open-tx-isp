@@ -40,6 +40,16 @@ static inline u32 t32_aev_lsr(u32 v, u32 sh)
  * *s1, *s2.  Returns 1 when the vendor sets its "limited" flag (the caller of
  * tisp_ae_ev_alloc_calc counts it in st[1184]).
  */
+/*
+ * The minimum EV: the T32 counts it as "limited" (T32 ko 0x2c768-0x2c774 -> 0x2c7d4), so that after tune[1620] frames the
+ * long AE holds its target; the T33 does not (T33 ko 0x2c1b8 -> 0x2c070-0x2c074, count cleared at 0x2c264; openimp #2181).
+ */
+#ifdef TX_ISP_T33
+#define T32_AEV_MIN_LIMITED	0
+#else
+#define T32_AEV_MIN_LIMITED	1
+#endif
+
 static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 af_mode, u32 af_period, u32 k50, u32 n, u32 target_lo,
 			       u32 target_hi, u32 m, u32 *ps0, u32 *ps1, u32 *ps2, const struct t32_aev_ops *ops)
 {
@@ -133,7 +143,7 @@ static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 af_mode, u32 
 			gain_c = sC;
 			gain_b = sB;
 			it = amax;
-			flag = 1;
+			flag = T32_AEV_MIN_LIMITED;
 		} else if (hi == 0 && !(it < lo)) {
 			it = t32_aev_lsr(lo, sh) << sx;
 			gain_c = (u32)ops->div64(sh, lo, it);

@@ -980,10 +980,8 @@ static inline void t32_lce_std_hist_transform_simd32(u32 *h, u32 mult, u32 shift
 }
 
 /*
- * Tisp_lce_soft_t41_simd (vendor 0x54ce4): the per frame LCE main path.  tisp_lce_par takes it when the byte at
- * ctx + 10039 is non-zero; that byte is 13..25 on every normal path (written only by tisp_tmo_tmo_size_update),
- * so this is the normal T32 per frame LCE path (the other one, Tisp_lce_soft_simd_v4, is taken only for a huge tile
- * count).  Arguments: par = the parameter block (ctx + 9932), w = the working buffer, mode = ctx + 10288.
+ * Tisp_lce_soft_t41_simd (vendor 0x54ce4): one of the two per frame LCE paths.  tisp_lce_par takes it when byte 216 of the
+ * bin's LCE section is non-zero, else Tisp_lce_soft_simd_v4 below.  Arguments: par = the parameter block (ctx + 9932), w = the working buffer, mode = ctx + 10288.
  *
  * Working buffer layout (byte offsets in w): 0 .. 0x9000 the 576 tile histograms (32 x u16 each, 18 groups of 32 tiles);
  * LCE_A = 100931: the target cdf (20 bytes, the previous result), LCE_A + 21 / + 149 two 128 byte zero areas, + 277 the
@@ -1335,9 +1333,8 @@ static inline void t32_lce_t41(const u8 *par, u8 *w, u32 mode, const struct t32_
 }
 
 /*
- * Tisp_lce_soft_simd_v4 (vendor 0x4db64): the other per frame LCE path.  tisp_lce_par takes it when the byte at
- * ctx + 10039 is 0, which tisp_tmo_tmo_size_update writes only when the tile count product overflows 16 bits
- * (openimp #234); the normal path is Tisp_lce_soft_t41_simd above.  Arguments: par = the parameter block
+ * Tisp_lce_soft_simd_v4 (vendor 0x4db64): the other per frame LCE path.  tisp_lce_par takes it when byte 216 of the bin's
+ * LCE section is 0 (openimp #2186).  Arguments: par = the parameter block
  * (ctx + 9932), w = the working buffer, mode = ctx + 10288 (low byte); band = the four 3 x u16 threshold rows
  * of the vendor's .bss e188c (written by tisp_lce_init), one per quadrant.
  *

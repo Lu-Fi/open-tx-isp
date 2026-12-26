@@ -20,10 +20,9 @@
  * The AE / AWB / statistics ids (attributes, weights, exposure info / list,
  * target, scene, only-read, statistics, statis config, face AE luma / weight,
  * CT trend offset; AE start EV) run on the live AE / AWB blocks in
- * tx_isp_t32_tunblk.c.  Still kept here, not applied to the image blocks:
- * anti-flicker, CSC, CCM, BCSH, mirror / flip, module ratio, face AE / AWB
- * areas, TMO face AE, WDR mode, scaler level; AF statistics answer zeros (no
- * AF block in the driver).  The sensor frame rate (0x08000070) stays in
+ * tx_isp_t32_tunblk.c.  Anti-flicker, face AE, CSC, mirror / flip and the module
+ * control go to the live blocks through the functions below; the copies in
+ * struct t32_tc_attr answer the getters and are replayed after a stream-on.  The sensor frame rate (0x08000070) stays in
  * tx_isp_t32_core.c.
  * Not served here: 0x71 day/night, 0x78 max fps, 0xa5 switch bin (#289); the ISP OSD ids
  * 0x74 / 0xa0 / 0xa1 / 0xa2 go to tx_isp_t32_isposd.c (#336, the ported MSCA OSD path).

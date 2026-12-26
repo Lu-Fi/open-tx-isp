@@ -1526,8 +1526,10 @@ static inline void t32_aea_set_exp_list(const struct t32_aea_ctx *c, u32 dcw, u3
 		return;
 	}
 	t32_wr32(c->tune, T32_AEA_T_EXPEN, flag);
+#ifndef TX_ISP_T33	/* T33 ko 0x322d4-0x3235c: the list is stored and the AE restarted for any flag (openimp #2181) */
 	if (flag != 1)
 		return;
+#endif
 	for (i = 0; i < 16; i++)
 		for (j = 0; j < 4; j++)
 			t32_wr32(c->tune, T32_AEA_T_EXPL + 16 * i + 4 * j, t32_ld32(in, 20 * i + 4 * j));

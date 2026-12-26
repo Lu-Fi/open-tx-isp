@@ -5144,6 +5144,12 @@ CHECK_TARGETS += t32_binload_2442_check
 t32_binload_2442_check:
 	CC="$(CC)" sh ./check_t32_binload_2442.sh ../driver
 
+# T33 AE minimum EV and SetAeExpList like its own module (openimp #2181)
+.PHONY: t33_aelist_2181_check
+CHECK_TARGETS += t33_aelist_2181_check
+t33_aelist_2181_check:
+	CC="$(CC)" sh ./check_t33_aelist_2181.sh ../driver
+
 # T32/T33 tuning frame-done wait without t32_tc_lock, raw jiffies like the vendor (openimp #2179, host model + mutants)
 t32_fdwait_2179_check:
 	CC="$(CC)" sh ./check_t32_fdwait_2179.sh ../driver
