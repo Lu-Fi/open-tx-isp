@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: tests: vendor proof for the T21 clm set / defog get table entries (openimp #539, #1979, #1989)
+- New `t21_params_539_check`: `tisp_clm_param_array_set` and `tisp_defog_param_array_get` equal the stock module for the
+  accepted ids and for the refused ones (return value and rendered log line); `t21_tuning_ctl_s` refuses the sensor fps
+  word with denominator 0 and hands every id without an arm on. Every single-instruction mutant fails, two that cannot
+  be observed are listed with the reason. No driver change.
+
 ## 2026-12-26: tests: vendor proof for the T21 core / fs / vic probe functions (openimp #539, #2504)
 - New `t21_probes_539_check`: return value, call log and the filled device / channel blocks of `tx_isp_core_probe`,
   `tx_isp_fs_probe` and `tx_isp_vic_probe` equal the stock module, error exits included (`tests/t21probe_*.spec`); every

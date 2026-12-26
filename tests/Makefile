@@ -5074,6 +5074,12 @@ CHECK_TARGETS += t21_probes_539_check
 t21_probes_539_check:
 	sh ./check_t21_probes_539.sh --mutate
 
+# openimp #539 / #1979 / #1989: T21 clm set / defog get table entries vs the stock ko, sensor fps word with denominator 0
+.PHONY: t21_params_539_check
+CHECK_TARGETS += t21_params_539_check
+t21_params_539_check:
+	sh ./check_t21_params_539.sh --mutate
+
 .PHONY: check_t21_rev1224
 CHECK_TARGETS += check_t21_rev1224
 check_t21_rev1224:
