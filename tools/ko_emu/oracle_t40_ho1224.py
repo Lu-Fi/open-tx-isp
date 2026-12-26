@@ -9,7 +9,7 @@ ordered callee log, all objects after the call.  Pointers into the module are co
 modules are laid out differently), stack pointers as "stack".
 --mutants K: K single-instruction mutants of OUR function (mutate_insn.py) must make the comparison fail.  A function
 with several rows (one per switch setting, "modes") is mutated once per row, judged over the cases of all its rows: code
-of one setting never runs in the other.  Every survivor is red.
+of one setting never runs in the other.  Every survivor is red.  Rows with "allmut" run every mutant, not a sample of K.
 Coverage: vendor instructions run.  Nothing of the vendor module is stored here.
 Functions that deviate from stock carry their issue number, are left out of the default set and are run with --only
 (the proof for the fix); --list shows both groups.  --loose (triage, exit code 3) leaves printed lines and lock names
@@ -58,7 +58,7 @@ def kptr(a): return HEAP <= a < HEAP + 0x1000000 or a == FP      # what counts a
 
 class Side:
     def __init__(self, path, traps, ours=False):
-        self.e = e = KoEmu(path, max_insns=3_000_000); self.log = []; self.c = None; self.objs = []; self.ours = ours
+        self.e = e = KoEmu(path, max_insns=3_000_000); self.log = []; self.c = None; self.objs = []; self.ours = ours; self.owncalls = ()
         self._cn = (None, 0, {}); self.capped = False; self.ref_len = None; self.longer = False
         e.uc.mem_map(FP, 0x1000); e.stubname[FP] = "fp0"; e.hle["fp0"] = lambda _: self.h_gen("fp0")
         for name in list(e.stubs):                       # every undefined symbol: logged + planned result
@@ -67,14 +67,17 @@ class Side:
             if name in e.symaddr: e.stubname[e.symaddr[name]] = name
             e.hle[name] = (lambda _, n=name: self.h_print(ALIAS.get(n, n), 1 if n == "isp_printf" else 0))
         for name in ONOP:
-            if name in e.symaddr: e.stubname[e.symaddr[name]] = name; e.hle[name] = lambda _: (0, self.g(UC_MIPS_REG_V1))
+            if name in e.symaddr: e.stubname[e.symaddr[name]] = name; e.hle[name] = lambda _, n=name: (self.own(n, 2), (0, self.g(UC_MIPS_REG_V1)))[1]
         for name in traps:                               # module functions answered here (both sides have them)
             if name not in e.symaddr: sys.exit("%s: no symbol %s" % (path, name))
             e.stubname[e.symaddr[name]] = name; e.hle[name] = getattr(self, "h_" + name, None) or (lambda _, n=name: self.h_gen(n))
         e.hle["private_kmalloc"] = self.h_private_kmalloc; e.hle["__kmalloc"] = self.h_private_kmalloc
-        e.hle["regtrace_is_kernel_ptr"] = lambda _: (1 if kptr(self.g(UC_MIPS_REG_A0)) else 0, self.g(UC_MIPS_REG_V1))
+        e.hle["regtrace_is_kernel_ptr"] = lambda _: (self.own("regtrace_is_kernel_ptr", 1), 1 if kptr(self.g(UC_MIPS_REG_A0)) else 0, self.g(UC_MIPS_REG_V1))[1:]
         names = sorted((a, n) for n, a in e.symaddr.items() if a is not None and "@" not in n and not n.startswith(("$", ".L")) and BASE <= a < e.end)
         self.sa = [a for a, _ in names]; self.sn = [n for _, n in names]
+    def own(self, name, n):
+        """a call that only our code makes: logged when the row names it in "own" (model rows), else not compared"""
+        if name in self.owncalls: self.nth(name); self.log.append((name,) + self.a(n))
     def g(self, r): return self.e.get_reg(r)
     def a(self, n): return tuple(self.g(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)[:n])
     def cstr(self, a): return self.e.read(a, 160).split(b"\0")[0].decode("latin1")
@@ -130,7 +133,7 @@ class Side:
     def new(self, data):
         p = self.e.alloc(len(data), data); self.objs.append((p, len(data))); return p
     def run(self, f, c):
-        e = self.e; e.heap_reset(); self.c = c; self.log = []; self.objs = []; self.late = {}
+        e = self.e; e.heap_reset(); self.c = c; self.log = []; self.objs = []; self.late = {}; self.owncalls = f.get("own", ())
         for sym, n in f.get("globals", ()): e.write(e.symaddr[sym], bytes(n))
         if self.ours:
             for sym, data in f.get("ours_set", {}).items():
@@ -366,15 +369,39 @@ def m_oirq(c, pre):
     """-ENODEV without a device, -EINVAL for a slot >= 4; under the slot lock: the enable callback runs once (state 0,
     callback present), state 1 only when it returned 0; its result is the result.  Counters: enabled / skipped"""
     sd, b = pre[0]; b = bytearray(b); idx = c["idx"]; en = sk = 0
-    if c["bad"] is not None: return (-19 & M, (), [bytes(b), u32(0), u32(0)])
-    if idx >= 4: return (-22 & M, (), [bytes(b), u32(0), u32(0)])
-    base = sd + 132; lock = base + 4 * idx; log = [("_raw_spin_lock_irqsave", lock)]; ret = 0
+    if c["bad"] is not None: return (-19 & M, (("regtrace_is_kernel_ptr", c["bad"]),), [bytes(b), u32(0), u32(0)])
+    if idx >= 4: return (-22 & M, (("regtrace_is_kernel_ptr", sd),), [bytes(b), u32(0), u32(0)])
+    base = sd + 132; lock = base + 4 * idx; ret = 0; isp = "regtrace_is_kernel_ptr"      # the tested pointers: table, state word, callback
+    log = [(isp, sd), (isp, base), (isp, base + 24 + 4 * idx), ("_raw_spin_lock_irqsave", lock), (isp, c["cb"])]
     if kptr(c["cb"]) and c["st"] == 0:
         ret = planned(c, "fp0", 0); log.append(("fp0", base, idx))
         if ret == 0: b[156 + 4 * idx:160 + 4 * idx] = u32(1); en = 1
     else: sk = 1
     log.append(("_raw_spin_unlock_irqrestore", lock, planned(c, "_raw_spin_lock_irqsave", 0)))
     return (ret, tuple(log), [bytes(b), u32(en), u32(sk)])
+
+
+def g_virqown(r):
+    c = g_virq(r); c["idx"] = r.choice([0, 1, 2, 3, 4, 4, 5, r.randrange(1 << 31), r.randrange(1 << 31, 1 << 32)])
+    c["base"] = r.choice([None, None, None, 0, 0xfffff001, M]); return c
+def b_virqown(s, c):
+    """b_virq with slots our bound refuses and VIC register bases our guard refuses (NULL, error pointers)"""
+    e = s.e; vsd = s.new(c["vsd"]); regs = s.new(bytes(0x40000)); i = c["idx"]; e.write(vsd + 172, u32(c["cb"]))
+    if i < 4: e.write(regs + (i << 16) + 0x1c0, c["regs"]); e.write(vsd + 156 + 4 * i, u32(c["st"]))
+    e.write(vsd + 232, u32(regs if c["base"] is None else c["base"]))
+    e.write(e.symaddr["dump_vsd"], u32(vsd if c["bad"] is None else c["bad"])); return (i,)
+def m_virqown(c, pre):
+    """what stock does not have: a slot >= 4 is refused before the lock, no register access through a bad VIC base, frame
+    ring marks 0x73 (callback | state) and 0x74 (slot), enable counter + 1.  Mask words are 0 (filter off)"""
+    (vsd, b), (_, g) = pre; b = bytearray(b); g = bytearray(g); i = c["idx"]; n = 0; log = []
+    if c["bad"] is None and i < 4:
+        base = vsd + 132; lock = base + 4 * i; mark = "regtrace_fr_mark"
+        log = [("_raw_spin_lock_irqsave", lock), (mark, 0x73, c["cb"] | (c["st"] != 0))]
+        if c["cb"] and c["st"] == 0:
+            log += [("fp0", base, i), (mark, 0x74, i)]; b[156 + 4 * i:160 + 4 * i] = u32(1); n = 1
+            if c["base"] is None: o = i << 16; g[o + 0x1e8:o + 0x1f0] = bytes(8)
+        log.append(("_raw_spin_unlock_irqrestore", lock, planned(c, "_raw_spin_lock_irqsave", 0)))
+    return (None, tuple(log), [bytes(b), bytes(g), u32(vsd if c["bad"] is None else c["bad"]), u32(n)])
 
 
 def g_afwr(r): return {"reg": r.randrange(1 << 32), "val": r.randrange(1 << 32)}
@@ -394,13 +421,19 @@ FNS = {
     "clr": dict(names=("ispvic_frame_channel_clearbuf",), gen=g_clr, build=b_clr),
     "qbuf": dict(names=("ispvic_frame_channel_qbuf",), gen=g_qbuf, build=b_qbuf, traps=("tx_isp_vic_index_cal",), issue="1883"),
     "paixu": dict(names=("tisp_wdr_paixu.part.0", "tisp_wdr_paixu_part_0"), gen=g_paixu, build=b_paixu, div=8),
+    # with all mutants (--only cinit --mutants 100) +28 / +2c survive: two addresses for an empty asm statement that nothing
+    # reads (openimp #2461, driver); no exemption
     "cinit": dict(names=("csi_core_ops_init",), gen=g_cinit, build=b_cinit),
     "mask": dict(names=("Tzn_Msca_Shd_mask",), gen=g_mask, build=b_mask, traps=("system_reg_read", "system_reg_write"), issue="1852, #1916"),
     # stock tx_vic_enable_irq against ours with our two switches off (skip, acknowledge filter)
     "virq": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),),
-                 ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}, modes=("virqack",)),
+                 ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}, modes=("virqack", "virqown"), allmut=1),
     "virqack": dict(names=("tx_vic_enable_irq",), gen=g_virq, build=b_virq, void=1, globals=(("dump_vsd", 4),), expect=x_virq_ack,
-                    ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}, modes=("virq",)),
+                    ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\1", "t40_vic_fs_irq": b"\1"}, modes=("virq", "virqown"), allmut=1),
+    # our own part of it (slot bound, VIC base guard, frame ring marks, counter); its cases judge the mutants of the two rows above
+    "virqown": dict(names=("tx_vic_enable_irq",), gen=g_virqown, build=b_virqown, model=m_virqown, void=1, nomut=1, own=("regtrace_fr_mark",),
+                    globals=(("dump_vsd", 4), ("regtrace_vic_irq_enable_count", 4)),
+                    ours_set={"regtrace_skip_vic_irq_enable": b"\0", "regtrace_enable_vic_irq_ack_filter": b"\0"}),
     # sensor 0 or 1 (#1929): all 102 stock instructions run.  No result in stock (v0 = a context pointer by accident);
     # NULL weights are not generated (stock faults)
     # mutants are judged over the cases of afw2 (vinum > 1 refusal) as well: the vinum < 2 test decides only there
@@ -409,7 +442,8 @@ FNS = {
     "afw2": dict(names=("tisp_af_set_weight",), gen=g_afw2, build=b_afw2, model=m_afw2, void=1, div=4, nomut=1,
                  traps=("t40_af_weight_refresh", "regtrace_is_kernel_ptr")),
     "oirq": dict(names=("regtrace_core_irq_oem_enable",), gen=g_oirq, build=b_oirq, model=m_oirq, traps=("regtrace_is_kernel_ptr",),
-                 globals=(("regtrace_core_irq_oem_enable_count", 4), ("regtrace_core_irq_oem_skip_count", 4))),
+                 globals=(("regtrace_core_irq_oem_enable_count", 4), ("regtrace_core_irq_oem_skip_count", 4)),
+                 own=("regtrace_is_kernel_ptr",), allmut=1),
     "afwr": dict(names=("t40_af_hw_wr",), gen=g_afwr, build=b_afwr, model=m_afwr, void=1, globals=(("t40_af_hw_writes", 4),), traps=("system_reg_write",)),
     "probe": dict(names=("tx_isp_csi_probe",), gen=g_probe, build=b_probe, globals=(("dump_csd", 4),),
                   traps=("private_kmalloc", "tx_isp_subdev_init", "tx_isp_subdev_deinit", "private_request_mem_region", "private_ioremap"), issue="1849, #1917"),
@@ -544,6 +578,7 @@ def main():
                     c = g["gen"](rg); c["seed"] = a.seed * 100000 + k
                     if g.get("model"): O.run(g, c); ret, log, mem = g["model"](c, O.pre); runs.append((g, c, (None, ret, tuple(log), tuple(mem))))
                     else: runs.append((g, c, V.run(g, c)))
+            runs = [x for k in range(len(sub)) for x in runs[k::len(sub)]]       # rows interleaved: a mutant of any row dies early
             if not all(same(V, O, rv, O.run(g, c)) for g, c, rv in runs): sys.exit("oracle_t40_ho1224 %s: the unmodified function differs in a mutant case" % key)
             def differs():
                 for h, c, rv in runs:
@@ -554,7 +589,7 @@ def main():
                 return False
             if differs():                                # guard: the stock-length stop must never kill the unmutated function
                 print("oracle_t40_ho1224 %s: the unmutated function differs in the mutant comparison (stock-length stop)" % (key + "/" + vn)); rc |= 2
-            killed, nm, alive, hung, capped = mutants(O, on, a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
+            killed, nm, alive, hung, capped = mutants(O, on, None if f.get("allmut") else a.mutants, random.Random(a.seed), differs, f.get("equiv", {}))
             print("oracle_t40_ho1224 %s: mutants %d of %d killed (hung %d%s, capped %d%s); alive: %s" % (key + "/" + vn, killed, nm,
                   len(hung), (": " + " ".join(hung)) if hung else "", len(capped), (": " + " ".join(capped)) if capped else "",
                   " ".join(alive) or "-"))

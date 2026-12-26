@@ -29,6 +29,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `tests/check_t32_af_session_2388.sh` (session model on the driver functions, T32 + T33 build, 13 mutants);
   the #1355 / #1358 guards ask for the clear at the new place.
 
+## 2026-12-26: tests: T40 hand oracle runs all mutants of tx_vic_enable_irq and the core IRQ enable (openimp #1820)
+- `tools/ko_emu/oracle_t40_ho1224.py`: the 12-mutant sample never hit seven surviving mutants. New model row `virqown` for
+  what only our `tx_vic_enable_irq` has (slot >= 4 refused, NULL / error-pointer VIC base not written, frame ring marks
+  0x73 / 0x74, enable counter); the model of `regtrace_core_irq_oem_enable` compares the pointers it tests. Both functions
+  now run every mutant (26 of 26 in both switch settings, 20 of 20). No exemption list is left. No driver change.
+- Known: `csi_core_ops_init` +28 / +2c survive a full mutant run (operands of an empty asm statement, #2461).
+
 ## 2026-12-26: tests: T40 hand state specs for vic_mdma_irq_function0/1/2 (openimp #1657)
 - `tools/ko_emu/hand_t40/vic_mdma_irq_function{0,1,2}.spec`: valid VIC objects (channel records, closed buffer lists,
   busy counts) instead of random words, with the driver lines that guarantee each limit. The stale `$v0` of the stock is

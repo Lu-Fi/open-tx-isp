@@ -5,7 +5,8 @@
 # csi_core_ops_init and tx_vic_enable_irq (stock mode and our acknowledge-filter mode) against the stock tx-isp-t40.ko
 # in Unicorn (tools/ko_emu/oracle_t40_ho1224.py): valid object graphs, callee log, objects, return value, and
 # single-instruction mutants of our functions that must die.  tisp_af_set_weight is compared for sensors 0 and 1 (#1929),
-# its vinum > 1 refusal against a model.  Our own regtrace_core_irq_oem_enable and t40_af_hw_wr
+# its vinum > 1 refusal against a model.  What only our tx_vic_enable_irq has (slot bound, VIC base guard, frame ring marks,
+# counter) runs against a model too; that function and regtrace_core_irq_oem_enable run ALL their mutants, not a sample.  Our own regtrace_core_irq_oem_enable and t40_af_hw_wr
 # (no stock counterpart) run against a model of what they have to do, with the same mutants.  Needs T40_OEM_KO and T40_RECOVERED_NOINL_O; without them
 # the oracle is skipped (an error with T40_ORACLE_STRICT=1).  No temporary files.  A mutant that runs longer than
 # MUT_TIMEOUT (60 s) is killed and listed as hung (counted as killed; more than 25 % hung fails), the whole oracle is
@@ -16,7 +17,7 @@ if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_NOINL_O:-}" ] || ! pyth
 	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
-want=9; wantm=3; wantk=11     # stock-equal entries, model entries, entries with mutants
+want=9; wantm=4; wantk=11     # stock-equal entries, model entries, entries with mutants
 sel=$(timeout -k 10 120 python3 "$H/../tools/ko_emu/oracle_t40_ho1224.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --selftest-hang 2>&1); rc=$?
 echo "$sel" | grep '^oracle_t40_ho1224 selftest'
 [ $rc = 0 ] && echo "$sel" | grep -q "^oracle_t40_ho1224 selftest: 'b .' mutant in .* reported hung" &&
