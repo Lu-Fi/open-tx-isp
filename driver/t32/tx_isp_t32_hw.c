@@ -6343,10 +6343,13 @@ static bool t33_msca_list_start(int ch, u32 w, u32 h, u32 stride, u32 in_w, u32 
  */
 static bool t33_msca_list_stop_begin(int ch)
 {
-	u32 *l = t33_mod_buf(T33_MOD_MSCA), b = 0x1e * (u32)ch;
+	u32 *l, b = 0x1e * (u32)ch;
 
 	t33_msca_direct &= ~(1U << ch);
-	if (!(t33_msca_listed & (1U << ch)) || !l)
+	if (!(t33_msca_listed & (1U << ch)))	/* no list 23 yet: do not allocate its page under the lock (openimp #2184) */
+		return false;
+	l = t33_mod_buf(T33_MOD_MSCA);
+	if (!l)
 		return false;
 	t33_msca_listed &= ~(1U << ch);
 	if (t33_msca_chx_stream_set((u32)ch, 0)) {

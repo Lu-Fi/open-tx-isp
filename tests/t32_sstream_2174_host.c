@@ -19,6 +19,9 @@ struct t32_vi { int input_on, streaming, sensor_off_due; };
 struct t32_fchan { int op, streaming; };
 static struct { int lock; struct t32_vi vi[1]; } core;
 static struct t32_fchan fchan[T32_MSCA_CHANNELS];
+static int bad_ptr;
+struct t32_initarg { int w[2]; };
+#define T32_GET(a, v) ((void)(v), bad_ptr ? -14 : 0)
 static int prints, n_on, n_off, n_chstop, fail_next;
 static int t32_sensor_stream(struct t32_vi *vi, int on)
 {
@@ -74,11 +77,11 @@ int main(void)
 			} else if (op == 3 || op == 4) {
 				ro = t32_ioc_streamon(vi); rv = v_streamon();
 				if (op == 4 && vi->streaming) {	/* stop: ioctl prologue then the gate */
-					t32_ioc_stop_channels(vi, T32_IOC_STREAMOFF);
+					t32_ioc_stop_channels(vi, T32_IOC_STREAMOFF, 0);
 					ro = t32_ioc_streamoff(vi); rv = v_streamoff();
 				}
 			} else {
-				t32_ioc_stop_channels(vi, T32_IOC_STREAMOFF);
+				t32_ioc_stop_channels(vi, T32_IOC_STREAMOFF, 0);
 				ro = t32_ioc_streamoff(vi); rv = v_streamoff();
 			}
 			for (c = 0; c < T32_MSCA_CHANNELS; c++)
@@ -92,12 +95,20 @@ int main(void)
 			}
 		}
 	}
+	/* openimp #2485: a STREAMOFF with a bad pointer answers -EFAULT later and stops nothing; RELEASE_SENSOR takes no block */
+	memset(&core, 0, sizeof(core)); vi->input_on = vi->streaming = 1; fchan[0].streaming = fchan[2].streaming = 1; fchan[1].streaming = 0;
+	bad_ptr = 1; n_chstop = 0;
+	t32_ioc_stop_channels(vi, T32_IOC_STREAMOFF, 0);
+	if (n_chstop || !fchan[0].streaming) { printf("FAIL: STREAMOFF with a bad pointer stopped channels\n"); fails++; }
+	t32_ioc_stop_channels(vi, T32_IOC_RELEASE_SENSOR, 0);
+	if (n_chstop != 2) { printf("FAIL: RELEASE_SENSOR stops %d channels\n", n_chstop); fails++; }
+	bad_ptr = 0;
 	/* other ioctls do not stop channels; a failed sensor stream on keeps the state */
 	memset(&core, 0, sizeof(core)); memset(fchan, 0, sizeof(fchan)); n_chstop = 0;
 	vi->input_on = 1; vi->streaming = 1; fchan[1].streaming = 1;
-	t32_ioc_stop_channels(vi, T32_IOC_OTHER);
+	t32_ioc_stop_channels(vi, T32_IOC_OTHER, 0);
 	if (n_chstop || !fchan[1].streaming) { printf("FAIL: other ioctl stopped a channel\n"); fails++; }
-	t32_ioc_stop_channels(vi, T32_IOC_RELEASE_SENSOR);
+	t32_ioc_stop_channels(vi, T32_IOC_RELEASE_SENSOR, 0);
 	if (n_chstop != 1 || fchan[1].streaming) { printf("FAIL: RELEASE_SENSOR keeps the channel\n"); fails++; }
 	vi->streaming = 0; fail_next = 1;
 	if (t32_ioc_streamon(vi) != -5 || vi->streaming) { printf("FAIL: failed stream on\n"); fails++; }
