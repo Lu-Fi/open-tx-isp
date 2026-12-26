@@ -161,7 +161,7 @@ static u16 t32_tc_line_space;
 static DEFINE_MUTEX(t32_tc_lock);
 
 /* frame done (0x91): per channel counter, flag and wait queue */
-static u32 t32_tc_fd_cnt[T32_TC_CH][2], t32_tc_fd_flag[T32_TC_CH];
+static u32 t32_tc_fd_cnt[T32_TC_CH][2];
 static DECLARE_WAIT_QUEUE_HEAD(t32_tc_fd_wq);
 
 static int t32_tc_put(void *dst, const void *src, u32 n)
@@ -815,14 +815,16 @@ int t32_tx_os_ccm_attr_g_ctrl(u32 ch, u32 arg)
 /*
  * isp_frame_done_wait: wait (jiffies, 0 = none) for the next frame end, count = the channel's frames.  The vendor
  * passes the user word to schedule_timeout as is (T32 ko 0xb1dc, T33 ko 0x9aa8; HZ 100: 10 ms units, openimp #2179).
+ * openimp #2483 (beyond vendor): each caller waits for a change of the frame counter, so callers on one channel do not
+ * clear each other's flag; a word above LONG_MAX waits for the next frame instead of a negative timeout.
  */
 int t32_tx_os_isp_frame_done_wait(u32 ch, u32 wait, void *count)
 {
-	u32 *c = count;
+	u32 *c = count, start = ACCESS_ONCE(t32_tc_fd_cnt[ch][0]);
 
-	t32_tc_fd_flag[ch] = 0;
 	if (wait)
-		wait_event_interruptible_timeout(t32_tc_fd_wq, t32_tc_fd_flag[ch], (long)wait);
+		wait_event_interruptible_timeout(t32_tc_fd_wq, ACCESS_ONCE(t32_tc_fd_cnt[ch][0]) != start,
+						 (long)min(wait, 0x7fffffffU));
 	c[0] = t32_tc_fd_cnt[ch][0];
 	c[1] = t32_tc_fd_cnt[ch][1];
 	return 0;
@@ -835,7 +837,6 @@ void t32_tunctl_frame_done(u32 ch)
 		return;
 	if (!++t32_tc_fd_cnt[ch][0])
 		t32_tc_fd_cnt[ch][1]++;
-	t32_tc_fd_flag[ch] = 1;
 	wake_up_interruptible(&t32_tc_fd_wq);
 }
 
@@ -981,7 +982,7 @@ long t32_tunctl_ctrl(u32 *w, unsigned long arg)
 		 * openimp #2179: the frame-done wait sleeps without t32_tc_lock, so the other tuning controls
 		 * of every client go on (vendor isp_core_tunning_default_ioctl -> tx_isp_core_ops_g_ctrl ->
 		 * isp_frame_done_wait, T32 ko 0xb1dc / T33 0x9aa8: no mutex on this path).  It reads only
-		 * the channel's frame-done counter, flag and wait queue.
+		 * the channel's frame-done counter and wait queue.
 		 */
 		r = t32_tx_core_ops_g_ctrl(ch, T32_TX_A(t32_tc_isp), T32_TX_A(&w[2]));
 		if ((!r || r == -ENOIOCTLCMD) && copy_to_user((void __user *)arg, w, 16))
