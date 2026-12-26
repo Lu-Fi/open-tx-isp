@@ -5801,3 +5801,8 @@ CHECK_TARGETS += t23_idle_clk_2091_check
 t23_dequeue_delay_2108_check:
 	python3 ./t23_pkg3_guard.py 2108 --mutate
 CHECK_TARGETS += t23_dequeue_delay_2108_check
+# openimp #1964: T10/T20 bounded state polls, WDR ratio and exposure ratio walk (beyond vendor)
+.PHONY: t20_fw_bounds_1964_check
+CHECK_TARGETS += t20_fw_bounds_1964_check
+t20_fw_bounds_1964_check:
+	sh ./check_t20_fw_bounds_1964.sh --mutate
