@@ -72,6 +72,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32/T33 no use of a freed sensor object, stream ends when the sensor module is removed (openimp #2175)
+- `rmmod` of the sensor module during a stream only dropped the pointers: ISP, IVDC and frame channels kept running, the AE
+  could still call into the unloaded module, and the next registration failed because the old I2C client was still there.
+  Now the channels, the stream and the sensor registration end first, as with STREAMOFF + RELEASE_SENSOR.
+- Interrupts, AE work, DQBUF, `/proc/jz/isp/isp-m0` and the tuning controls read the sensor object without a lock while
+  RELEASE_SENSOR or the last close freed it. Readers hold a reference now; the release waits for them.
+- Two closes of `/dev/tx-isp` at the same time could both think that another client is left and stop the clocks with
+  running channels. Open and close are serialised.
+- The sensor registry (`/proc/jz/sensor`) exists before the devices appear (vendor tx_isp_probe, tx-isp-t32.ko 0x1b3c4,
+  registers the device last) and goes after them.
+- Guard `tests/check_t32_sdlife_2175.sh`: the real functions with threads, 8 mutants.
+
 ## 2026-12-26: T32/T33 STREAMON starts again after a stream off that failed in the sensor (openimp #2478)
 - When the sensor answered the stream off with an error (I2C NAK), the ISP was stopped but the driver kept "streaming"
   set: the next STREAMON returned 0 and no frame came. The state is now cleared on every stream off, as the vendor

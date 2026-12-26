@@ -497,6 +497,7 @@ void t32_aec_detach(void)
 int t32_aec_tisp_set_fps(u32 ch, u32 fps)
 {
 	const u8 *vin, *attr;
+	bool bad = false;
 	int r = 0;
 
 	if (ch)
@@ -512,7 +513,11 @@ int t32_aec_tisp_set_fps(u32 ch, u32 fps)
 		t32_aec_stats.fps_sets++;
 		t32_core_sensor_set_fps(fps);
 	}
-	if (!t32_core_sensor_ae_src(&vin, &attr) && (int)t32_ld32(vin, 72) < 0) {
+	if (!t32_core_sensor_ae_src(&vin, &attr)) {
+		bad = (int)t32_ld32(vin, 72) < 0;
+		t32_core_sensor_put();
+	}
+	if (bad) {
 		isp_printf(2, "fps get wrong!\n");
 		r = -1;
 	} else {
