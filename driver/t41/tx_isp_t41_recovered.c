@@ -48135,13 +48135,13 @@ out_einval:
     return -22;
 }
 
-/* REQBUFS 0 cleared the output's MSCA address FIFO (H20250310a model).  The
- * Cinnado stock tx-isp-t41.ko never calls tisp_channel_main_fifo_clear().
- * With the input running the clear raises error IRQ 0x20 and the next output
- * restart hard-hangs the SoC (flight recorder 2026-10-19: hang within 3
- * jiffies of the following ch1 enable).  Default 0 = stock: the FIFO is not
- * cleared, the restart queues fresh addresses (10/10 + 5x900p + 5x1080p
- * ch0+ch1 restart cycles clean).  1 restores the clear. */
+/* Buffers of an output are freed: stock (0x705d0) clears its two MSCA address
+ * FIFOs and the two done FIFOs (tisp_channel_main_fifo_clear).  The done half
+ * raised error IRQ 0x20 with the input running and the next output start hung
+ * the SoC (flight recorder 2026-10-19).  Without any clear the address left at
+ * stream-off got the first frame of the next format (openimp #2522), so only
+ * the address FIFOs are cleared; the output is idle here
+ * (tisp_channel_main_stop).  1 = the whole stock clear, for tests. */
 static int t41_msca_freebufs_fifo_clear;
 module_param(t41_msca_freebufs_fifo_clear, int, 0644);
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000070538 origin=model_output original=ispcore_frame_channel_freebufs */
@@ -48163,9 +48163,14 @@ int ispcore_frame_channel_freebufs(struct t41_core_pad *pad) {
                                         (uintptr_t)&flags);
 
             /* stock 0x705bc slti: signed compare (openimp #1459) */
-            if ((int32_t)channel->output_index < 3 &&
-                t41_msca_freebufs_fifo_clear > 0)
-                tisp_channel_main_fifo_clear(channel->index);
+            if ((int32_t)channel->output_index < 3) {
+                if (t41_msca_freebufs_fifo_clear > 0) {
+                    tisp_channel_main_fifo_clear(channel->index);
+                } else {
+                    system_reg_write((channel->index << 8) + 0x0f019cU, 1);
+                    system_reg_write((channel->index << 8) + 0x0f01a0U, 1);
+                }
+            }
 
             private_spin_unlock_irqrestore(&channel->lock, flags);
         }

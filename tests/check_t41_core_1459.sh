@@ -11,12 +11,12 @@ H=$(cd "$(dirname "$0")" && pwd); D=${T41_DIR:-$H/../driver/t41}; f=$D/tx_isp_t4
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 src() {
 	awk '/^int ispcore_frame_channel_freebufs\(struct t41_core_pad \*pad\) \{$/{p=1} p{print} p&&/^}/{exit}' "$1" |
-		grep -q 'if ((int32_t)channel->output_index < 3 &&' || { echo "check_t41_core_1459: freebufs output index compare is not signed (stock slti)"; return 1; }
+		grep -q 'if ((int32_t)channel->output_index < 3) {' || { echo "check_t41_core_1459: freebufs output index compare is not signed (stock slti)"; return 1; }
 	return 0
 }
 src "$f" || exit 1
 if [ $mut = 1 ]; then
-	sed 's/if ((int32_t)channel->output_index < 3 \&\&/if (channel->output_index < 3 \&\&/' "$f" > "$T/m.c"
+	sed 's/if ((int32_t)channel->output_index < 3) {/if (channel->output_index < 3) {/' "$f" > "$T/m.c"
 	cmp -s "$f" "$T/m.c" && { echo "check_t41_core_1459: mutant did not apply"; exit 1; }
 	src "$T/m.c" >/dev/null && { echo "check_t41_core_1459: mutant survived"; exit 1; }
 	echo "check_t41_core_1459: 1/1 source mutants killed"

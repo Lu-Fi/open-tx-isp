@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T41 first picture after a format change goes to a buffer of the new format (openimp #2522)
+
+- A stream-off leaves one address in the MSCA address FIFO of the output. With new buffers it stayed first in the FIFO,
+  and the MSCA wrote the first frame of the new format to the old address, which may belong to something else by then.
+  T41 .34, input running, 2 buffers: 18 of 20 format changes before, 0 after.
+- `ispcore_frame_channel_freebufs` clears the two address FIFOs (0xf019c, 0xf01a0) again when the buffers are freed.
+  Stock tx-isp-t41.ko does it at 0x705d0 with the two done FIFOs (0xf01a4, 0xf01a8); these stay out, because the
+  whole clear hung the SoC at the next output start (2026-10-19). `t41_msca_freebufs_fifo_clear=1` = whole clear.
+- Guard `tests/check_t41_msca_freebufs_2522.sh` with an oracle against the stock function.
+
 ## 2026-12-26: T41 isp-w02 snapraw gets its buffer address, count and format (openimp #1658)
 
 - `vic_mdma_enable` ignored its three stack arguments: the lift kept them as zeroed locals, so the capture was

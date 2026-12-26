@@ -5346,3 +5346,10 @@ t41_unreg_platforms_2146_check:
 CHECK_TARGETS += t41_params_copy_1673_check
 t41_params_copy_1673_check:
 	sh ./check_t41_params_copy_1673.sh --mutate
+
+# openimp #2522: T41 REQBUFS clears the MSCA address FIFOs of the output, not the done FIFOs
+CHECK_TARGETS += t41_msca_freebufs_2522_check
+ORACLES += t41_msca_freebufs_2522_check
+.PHONY: t41_msca_freebufs_2522_check
+t41_msca_freebufs_2522_check:
+	sh ./check_t41_msca_freebufs_2522.sh --mutate
