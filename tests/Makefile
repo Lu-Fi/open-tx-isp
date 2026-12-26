@@ -5095,6 +5095,12 @@ CHECK_TARGETS += t33_aelist_2181_check
 t33_aelist_2181_check:
 	CC="$(CC)" sh ./check_t33_aelist_2181.sh ../driver
 
+# T32 /proc/jz/sensor: min_fps / max_fps, empty files for zero words (openimp #2083)
+.PHONY: t32_sinfo_2083_check
+CHECK_TARGETS += t32_sinfo_2083_check
+t32_sinfo_2083_check:
+	CC="$(CC)" sh ./check_t32_sinfo_2083.sh ../driver
+
 # T32/T33 tuning frame-done wait without t32_tc_lock, raw jiffies like the vendor (openimp #2179, host model + mutants)
 t32_fdwait_2179_check:
 	CC="$(CC)" sh ./check_t32_fdwait_2179.sh ../driver
