@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T31 vendor HLIL out of the tree (openimp #1941)
+- `docs/re/tx-isp-t31.ko_hlil.txt` (full decompile of the vendor T31 module) is removed from the tree (no history
+  rewrite) and kept in a local store. `tests/check_t31_memopt_1154.sh` reads the stock default (`isp_memopt` in `.bss`)
+  from the vendor module (`T31_OEM_KO`) instead and prints SKIP without it. Host test only, no device change.
+
 ## 2026-12-26: T32/T33 anti-flicker, face AE and AE / AWB sets no longer leak into the next sensor session (openimp #2388)
 - A client that set no anti-flicker started with the 50 Hz of the streamer before it: the kept sets were cleared at
   the isp-m0 open (EnableTuning), after the stream-on of EnableSensor had already replayed them; before stream-on the
