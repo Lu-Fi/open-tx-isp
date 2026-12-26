@@ -5493,3 +5493,9 @@ t30_bounded_waits_2063_check:
 CHECK_TARGETS += t30_frame_queue_2061_check
 t30_frame_queue_2061_check:
 	python3 ./t30_frame_queue_2061_host.py
+
+# openimp #2056: T30 calibration file is read at every core init, bad files never touch the live tables
+.PHONY: t30_param_reload_2056_check
+CHECK_TARGETS += t30_param_reload_2056_check
+t30_param_reload_2056_check:
+	python3 ./t30_param_reload_2056_host.py

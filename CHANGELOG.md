@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T30 calibration file is read at every ISP start, a missing file no longer blocks the ISP (openimp #2056)
+- `tx_isp_t30_load_parameters` returned the manager of the first start until rmmod: runtime edits of the live tables
+  survived close and reopen, a replaced `/etc/sensor/<sensor>.bin` or another sensor was ignored. Now every core init reads
+  the file and restores the live tables like stock `load_tx_isp_parameters` (tx-isp-t30.ko 0xf6a4).
+- `ispcore_core_ops_init` goes on without a calibration file on the built-in tables like stock (0xe564, the result is not
+  tested); it returned -EINVAL, so a sensor without a bin had no picture. Tuning still needs the file.
+- A customer block shorter than the two 0xd0-byte parts is refused (stock reads past it); a bad file no longer leaves
+  live tables that point into freed memory.
+- Beyond vendor: an unchanged file keeps the loaded copy, a file that is gone keeps the last good one of the same sensor.
+- Guard `t30_param_reload_2056_check`: real loader on crafted files, 9 mutants. No camera run.
+
 ## 2026-12-26: T30 frame channel queue has one lock, DQBUF is safe against a stream-off (openimp #2061, beyond vendor)
 - New `qlock` per frame channel (behind the stock struct): REQBUFS, QUERYBUF, QBUF, STREAMON, STREAMOFF, close and the ISP
   slake change the buffer table one after the other. DQBUF waits without it.

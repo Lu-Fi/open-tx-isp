@@ -234,7 +234,7 @@ static struct tx_isp_t30_param_manager *tctl_param(void *core)
 static u8 tctl_lut_byte(void *core, u32 daynight, u32 idx)
 {
 	struct tx_isp_t30_param_manager *param = tctl_param(core);
-	struct tx_isp_t30_lookup_table *t = param->isp_param[daynight ? 1 : 0].table[idx];
+	struct tx_isp_t30_lookup_table *t = param ? param->isp_param[daynight ? 1 : 0].table[idx] : NULL;
 
 	return t && t->ptr ? *(u8 *)t->ptr : 0;
 }

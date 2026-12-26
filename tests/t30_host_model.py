@@ -9,7 +9,7 @@ F30 = os.path.join(H, "../driver/t30/tx_isp_t30_recovered.c")
 
 def fn(name, src=F30):
 	t = open(src).read()
-	hits = [m for m in re.finditer(r"^[A-Za-z][^\n;={}]*\b%s\([^;{}]*\)\n\{\n.*?^\}\n" % re.escape(name), t, re.M | re.S)]
+	hits = [m for m in re.finditer(r"^(?:[A-Za-z][^\n;={}]*\*\n|[A-Za-z][^\n;={}]*\b)%s\([^;{}]*\)\n\{\n.*?^\}\n" % re.escape(name), t, re.M | re.S)]
 	if not hits:
 		sys.exit("%s: function %s not found" % (os.path.basename(sys.argv[0]), name))
 	return hits[-1].group(0)
