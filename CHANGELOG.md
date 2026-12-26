@@ -8,6 +8,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-26: T23 IMP_ISP_SetFrameDrop / GetFrameDrop work (openimp #2090, part)
+- `driver/t23/tx_isp_t23_core.c`: the ioctls 0xc00456e6 / 0xc00456e7 fell through to the stub: 0, no frame dropped, the
+  user's record not filled. They reach the three outputs now like stock (tx-isp-t23.ko 8237acb1 0x11fd0 / 0x12088).
+- `tisp_set_frame_drop` wrote 0xd480 / 0xd490 (+ 0x100 per channel); stock 0x6769c writes 0xd120 / 0xd124.
+- Not stock: -ENODEV without a running ISP clock, -EOPNOTSUPP for a drop on output 0 in direct mode.
+- Guard `t23_frame_drop_2090_check` (host model, 8 mutants; binary oracle of setter and getter, 2000 cases equal).
+  Device T23 .30: 15.0 fps, one of two 7.5, one of four 3.7, off 15.0; old module 15.0 in every case.
+
 ## 2026-12-26: T23 live AWB follows the tuning bank (openimp #2097)
 - `driver/t23/tx_isp_t23_core.c`: the live AWB read its tables once per module lifetime. Day/night, custom mode,
   SwitchBin, a new bin and a new session kept the first day bank. Now every bank change reads them again and starts the

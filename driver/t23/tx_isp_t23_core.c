@@ -21038,6 +21038,52 @@ static int t23_algo_ioctl(unsigned int cmd, unsigned long arg, long *ret)
 	return 0;
 }
 
+/* IMPISPFrameDrop record: the 12-byte user layout shared with the T31 twin. */
+struct tisp_frame_drop_user {
+	uint32_t enable;
+	uint8_t lsize;
+	uint8_t pad[3];
+	uint32_t fmark;
+};
+
+int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
+			    const struct tisp_frame_drop_user *drop);
+static __attribute__((noipa)) int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
+							  struct tisp_frame_drop_user *drop);
+/*
+ * IMP_ISP_SetFrameDrop / GetFrameDrop: stock tx_isp_unlocked_ioctl
+ * (tx-isp-t23.ko 0x11fd0 / 0x12088), one 12-byte record per output, every
+ * output is tried and the last result returned.  Before, both fell through to
+ * the stub: 0, nothing dropped, the user's record not filled (openimp #2090).
+ * Not stock: without a running ISP clock -ENODEV; output 0 in direct mode
+ * (the IVDC takes it, the MSCA drops nothing) refuses a drop with -EOPNOTSUPP.
+ */
+#define T23_VIDIOC_SET_FRAME_DROP 0xc00456e6U
+#define T23_VIDIOC_GET_FRAME_DROP 0xc00456e7U
+static long t23_frame_drop_ioctl(unsigned int cmd, unsigned long arg)
+{
+    struct tisp_frame_drop_user drop[3];
+    bool direct = t23_ivdc_direct_mode != 0;
+    long ret = 0;
+    uint32_t i;
+
+    if (!regtrace_t23_core_clks_enabled)
+        return -ENODEV;
+    memset(drop, 0, sizeof(drop));
+    if (cmd == T23_VIDIOC_SET_FRAME_DROP) {
+        if (copy_from_user(drop, (const void __user *)arg, sizeof(drop)))
+            return -EFAULT;
+        if (direct && drop[0].enable)
+            return -EOPNOTSUPP;
+        for (i = direct; i < 3U; i++)
+            ret = (long)(int32_t)tisp_set_frame_drop(0, i, &drop[i]);
+        return ret;
+    }
+    for (i = direct; i < 3U; i++)
+        (void)tisp_get_frame_drop(0, i, &drop[i]);
+    return copy_to_user((void __user *)arg, drop, sizeof(drop)) ? -EFAULT : 0;
+}
+
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg);
 static void t23_fs_user_unlink(void);
 static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
@@ -21088,6 +21134,9 @@ static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
                                    (uintptr_t)gpio);
         return ret == -515 ? 0 : ret;
     }
+
+    if (cmd == T23_VIDIOC_SET_FRAME_DROP || cmd == T23_VIDIOC_GET_FRAME_DROP)
+        return t23_frame_drop_ioctl(cmd, arg);
 
     if (cmd == REGTRACE_VIDIOC_ENUMINPUT) {
         ret = regtrace_tx_isp_enuminput(arg);
@@ -25111,26 +25160,6 @@ static int32_t tisp_awb_algo_deinit(void);
 static int32_t tisp_set_wdr_output_mode(void);
 static int32_t tisp_get_wdr_output_mode(void);
 static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg);
-
-/* IMPISPFrameDrop record: the 12-byte user layout shared with the T31 twin. */
-struct tisp_frame_drop_user {
-	uint32_t enable;
-	uint8_t lsize;
-	uint8_t pad[3];
-	uint32_t fmark;
-};
-
-/*
- * Per-channel frame-drop register block. The lift addresses the channel
- * registers as 32-bit words; `lsize` and `fmark` are the two words this
- * function programs (the T31 twin names the pair the lsize/fmark registers).
- */
-struct t23_frame_drop_regs {
-	uint32_t channel_setup[0x120];
-	uint32_t lsize;
-	uint32_t reserved[3];
-	uint32_t fmark;
-};
 
 int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop);
@@ -63278,33 +63307,6 @@ static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006769c origin=fragment_seed original=tisp_set_frame_drop */
-int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
-			    const struct tisp_frame_drop_user *drop)
-{
-	struct t23_frame_drop_regs *regs =
-		(struct t23_frame_drop_regs *)(uintptr_t)((channel + 0xd0) << 8);
-	uint32_t fmark;
-
-	if (drop->enable == 0) {
-		system_reg_write((uint32_t)(uintptr_t)&regs->lsize, 0);
-		fmark = 1;
-	} else {
-		uint8_t lsize = drop->lsize;
-
-		if (lsize >= 0x20) {
-			isp_printf(1, "FPS over 31 in the numerator or denominator!!! Setup failed!!!\n", drop);
-			return -1;
-		}
-
-		system_reg_write((uint32_t)(uintptr_t)&regs->fmark, lsize);
-		fmark = drop->fmark;
-	}
-
-	system_reg_write((uint32_t)(uintptr_t)&regs->fmark, fmark);
-	return 0;
-}
-
 /*
  * T23 per-channel frame-drop register pair.  The T31 twin uses the same
  * lsize/fmark pair, but on T23 the channel block starts at
@@ -63314,6 +63316,27 @@ int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 #define T23_FRAME_DROP_CHANNEL_BASE(channel)  (((channel) + 0xd0U) << 8)
 #define T23_FRAME_DROP_REG_LSIZE              0x120U
 #define T23_FRAME_DROP_REG_FMARK              0x124U
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000006769c origin=fragment_seed original=tisp_set_frame_drop */
+/* stock: MSCA channel registers 0xd120 / 0xd124 (+ 0x100 per channel); the lift wrote 0xd480 / 0xd490 (openimp #2090) */
+int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
+			    const struct tisp_frame_drop_user *drop)
+{
+	uint32_t base = T23_FRAME_DROP_CHANNEL_BASE(channel);
+	uint32_t lsize = 0, fmark = 1;
+
+	if (drop->enable != 0) {
+		lsize = drop->lsize;
+		fmark = drop->fmark;
+		if (lsize >= 0x20) {
+			isp_printf(1, "FPS over 31 in the numerator or denominator!!! Setup failed!!!\n", drop);
+			return -1;
+		}
+	}
+	system_reg_write(base + T23_FRAME_DROP_REG_LSIZE, lsize);
+	system_reg_write(base + T23_FRAME_DROP_REG_FMARK, fmark);
+	return 0;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067748 origin=model_output original=tisp_get_frame_drop */
 /**
