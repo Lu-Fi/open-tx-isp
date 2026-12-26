@@ -5763,3 +5763,10 @@ ORACLES += t41_bounded_2161_check
 .PHONY: t41_bounded_2161_check
 t41_bounded_2161_check:
 	sh ./check_t41_bounded_2161.sh --mutate
+
+# openimp #2148: T41 sensor input 1 no longer reads the VIN mutex as a sensor
+CHECK_TARGETS += t41_set_input_2148_check
+ORACLES += t41_set_input_2148_check
+.PHONY: t41_set_input_2148_check
+t41_set_input_2148_check:
+	sh ./check_t41_set_input_2148.sh --mutate
