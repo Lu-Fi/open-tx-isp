@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T30 a failed sensor registration no longer touches freed memory (openimp #2062, beyond vendor)
+- `subdev_sensor_ops_ioctl` REGISTER_SENSOR: when `g_chip_ident` fails (wrong or dead sensor) the i2c client was
+  unregistered, which frees the sensor object in the sensor driver's `remove()`, and then `tx_isp_subdev_deinit()` ran on
+  that object (stock tx-isp-t30.ko 0x265c / 0x266c does the same). The second deinit is gone for I2C sensors.
+- SBUS type 2 (no subdev exists) returns -EINVAL instead of reading `host_priv` of a NULL subdev (stock 0x260c).
+- Guard `t30_sensor_register_2062_check`: the real function text on the host, 4 mutants. No camera run.
+
 ## 2026-12-26: T30 tuning controls: 14 more s_ctrl / g_ctrl ids vendor-equal (openimp #1446)
 
 - Missing OEM `apical_isp_core_ops_s_ctrl` arms added (`tx_isp_t30_ctrl_set_arms`): WB preset 0x9a0914 and

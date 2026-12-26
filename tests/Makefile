@@ -5475,3 +5475,9 @@ CHECK_TARGETS += t41_msca_fifo_2500_check
 .PHONY: t41_msca_fifo_2500_check
 t41_msca_fifo_2500_check:
 	sh ./check_t41_msca_fifo_2500.sh --mutate
+
+# openimp #2062: T30 failed sensor registration does not touch the freed subdev, SBUS type 2 is -EINVAL
+.PHONY: t30_sensor_register_2062_check
+CHECK_TARGETS += t30_sensor_register_2062_check
+t30_sensor_register_2062_check:
+	python3 ./t30_sensor_register_2062_host.py
