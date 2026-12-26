@@ -6442,6 +6442,8 @@ int tx_isp_fs_remove(struct platform_device *pdev);
 int tx_isp_remove(struct platform_device *pdev);
 int tx_isp_core_remove(struct platform_device *pdev);
 
+/* Set while the ISP core clocks are gated by ispcore_slake_module. */
+static int t21_isp_clocks_off;
 #include "tx_isp_t21_tuning_ctl.h"
 #include "tx_isp_t21_open.h"
 
@@ -6723,8 +6725,6 @@ static void __init regtrace_patch_relocated_data(void)
 }
 
 
-/* Set while the ISP core clocks are gated by ispcore_slake_module. */
-static int t21_isp_clocks_off;
 /* Stop-path tracing removed (stop_trace parameter); call sites stay as no-ops. */
 #define T21_STOP_TRACE(fmt, ...) do { } while (0)
 
@@ -8833,7 +8833,9 @@ int32_t isp_core_tunning_release(uint32_t param19, uintptr_t param20)
 	if (tuning->buffer)
 		isp_free_buffer((uintptr_t)tuning->buffer);
 	tuning->buffer = NULL;
-	tuning->state = 2;
+	/* core slaked before this close: stay closed until the next activate
+	 * (stock: 2, the node opens with the ISP clocks gated, #1986) */
+	tuning->state = ACCESS_ONCE(t21_isp_clocks_off) ? 1 : 2;
 	return 0;
 }
 
@@ -14667,6 +14669,7 @@ int tx_isp_probe(struct platform_device *pdev)
 	globe_ispdev = (uintptr_t (*)())(uintptr_t)root;
 	result = tx_isp_create_graph_and_nodes(root);
 	if (result) {
+		globe_ispdev = NULL;	/* root is freed below (#1986) */
 		private_proc_remove(root->proc);
 		goto out_deregister;
 	}
@@ -25590,6 +25593,13 @@ int32_t ispcore_activate_module(uintptr_t sd_addr)
 
 		if (channel->state != 1) {
 			isp_printf(2, LC55, i);
+			/* a refused activate leaves nothing on (stock keeps
+			 * the clocks: one enable leaked per open, #1986) */
+			while (i-- > 0)
+				core->channels[i].state = 1;
+			ACCESS_ONCE(t21_isp_clocks_off) = 1;
+			for (i = clk_count; i > 0; i--)
+				private_clk_disable(clks[i - 1]);
 			return -1;
 		}
 		channel->state = 2;

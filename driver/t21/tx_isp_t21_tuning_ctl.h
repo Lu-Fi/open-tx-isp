@@ -535,6 +535,13 @@ static void t21_csc_isr_mode(int night)
 	spin_unlock(&t21_csc_lock);
 }
 
+/* tisp_init has run (it sets the sensor width, which stays after the session)
+ * and the ISP clocks are on (#1986) */
+static bool t21_csc_core_on(void)
+{
+	return ((uint32_t *)tispinfo)[0] && !ACCESS_ONCE(t21_isp_clocks_off);
+}
+
 /* Matrix registers 0x1710..0x1718 from the stored CSC attribute, with the
  * sepia tint while that effect is on.  Takes the lock itself. */
 static void t21_csc_apply_matrix(void)
@@ -545,7 +552,7 @@ static void t21_csc_apply_matrix(void)
 	int i;
 
 	/* tisp_init has not run yet: tisp_init writes preset 0 itself */
-	if (!((uint32_t *)tispinfo)[0])
+	if (!t21_csc_core_on())
 		return;
 	spin_lock_irqsave(&t21_csc_lock, flags);
 	for (i = 0; i < TX_ISP_CSC_WORDS; i++)
@@ -575,8 +582,7 @@ static int t21_csc_set(const void __user *uptr)
 	ret = tx_isp_csc_check(attr);
 	if (ret)
 		return ret;
-	/* tisp_init has not run yet (it sets the sensor width): no core */
-	if (!((uint32_t *)tispinfo)[0])
+	if (!t21_csc_core_on())
 		return -EBUSY;
 	tx_isp_csc_params(attr, p);
 	tx_isp_csc_tiziano_regs(p, reg);
