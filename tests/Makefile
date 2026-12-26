@@ -5186,3 +5186,9 @@ t23_ae_set_fps_2089_check:
 CHECK_TARGETS += t23_sensor_unbind_2088_check
 t23_sensor_unbind_2088_check:
 	sh ./check_t23_sensor_unbind_2088.sh --mutate
+
+# openimp #2518: T23 DQBUF on a channel whose stream went off returns -EINVAL without a dump_stack()
+.PHONY: t23_dqbuf_no_dump_2518_check
+CHECK_TARGETS += t23_dqbuf_no_dump_2518_check
+t23_dqbuf_no_dump_2518_check:
+	sh ./check_t23_dqbuf_no_dump_2518.sh --mutate

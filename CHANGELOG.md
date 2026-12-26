@@ -21,6 +21,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t23_ae_set_fps_2089_check`: host model of the real body against the field table from the stock disassembly,
   31 source mutants die.
 
+## 2026-12-26: T23 no stack dump in the kernel log on a normal channel stop / restart (openimp #2518)
+- Every frame channel stop with a dequeue waiting printed `Streaming off, will not wait for buffers` plus a stack dump
+  (`Call Trace`), 19 in 50 restarts on T23 .30. Nothing was wrong: STREAMOFF ends the wait of the frame thread, the
+  dequeue returns `-EINVAL`. The dump came from `isp_printf`, which calls `dump_stack()` for level 2 and up like the
+  vendor. The message is now level 1: the line stays, the dump is gone (docs/BEYOND_VENDOR.md). Real errors still dump.
+- Device proof T23 .30, 50 restarts with unread pictures: 19 dumps before, 0 after, 0 oops.
+- Guard `t23_dqbuf_no_dump_2518_check`: the real `t23_vfc_dqbuf` and `isp_printf` bodies on the host, red on the old code,
+  4 mutants die.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
