@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T41 picture again after DisableSensor + EnableSensor (openimp #2497)
+- After a sensor stop and start the VIC counted 30 frames/s, but the ISP core raised no interrupt until the sensor was
+  removed and added again. The stop sets 0x200 bit 0 and waits for idle (0x204), as the vendor; an ISP stopped that way
+  ignores the next IPC trigger until 0x24 bit 2 is pulsed. Stock pulses it after the same stop in `tisp_s_wdr_en`
+  (tx-isp-t41.ko 0x6c8c0-0x6c8e4), but not in `ispcore_video_s_stream` (0x72f28-0x72f60).
+- `ispcore_video_s_stream` now does the pulse after the idle wait (beyond vendor, docs/BEYOND_VENDOR.md).
+- Device T41 .34 (sc5336), sensor off 300 ms, on: before 0 of 2 restarts with a picture (4 runs), now 10 of 10.
+  Clearing 0x200 bit 0 or deferring the start again did not help.
+- Guard `tests/check_t41_isp_restart_2497.sh`: the real stop block on a register model, 5 mutants.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and

@@ -51342,6 +51342,19 @@ int32_t ispcore_suspend_module(uintptr_t core)
     return 0;
 }
 
+/*
+ * A stopped ISP (0x200 bit 0, idle in 0x204) takes no frame after the next IPC
+ * trigger until 0x24 bit 2 is pulsed; stock does that after the same stop in
+ * tisp_s_wdr_en (0x6c8c0..0x6c8e4), not in ispcore_video_s_stream (#2497).
+ */
+static void t41_isp_stop_reset(void)
+{
+    uint32_t v = system_reg_read(0x24);
+
+    system_reg_write(0x24, v | 4);
+    system_reg_write(0x24, v & ~4U);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072c98 origin=model_output original=ispcore_video_s_stream */
 int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
 {
@@ -51535,6 +51548,7 @@ int ispcore_video_s_stream(void *sd_arg, int32_t *stream_arg)
                 if (spins == 100000)
                     printk(KERN_WARNING
                            "t41: ispcore stop idle timeout\n");
+                t41_isp_stop_reset();
                 t41_isp_stream_started = -1;
             }
             /* Per-output STREAMOFF leaves the input running. Only this
