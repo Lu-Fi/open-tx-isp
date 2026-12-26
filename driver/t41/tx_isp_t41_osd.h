@@ -212,6 +212,19 @@ static inline void t41_osd_mark_enabled(struct t41_osd_state *s)
 			s->dirty |= 1U << i;
 }
 
+/* New sensor session: attributes and blocks off, as stock tisp_init 0x20610;
+ * a block that was enabled is written once more, disabled (openimp #2502). */
+static inline void t41_osd_session(struct t41_osd_state *s)
+{
+	struct t41_osd_block none = { 0 };
+	unsigned int i;
+
+	t41_osd_mark_enabled(s);
+	for (i = 0; i < T41_OSD_BLOCKS; ++i)
+		s->block[i] = none;
+	s->type = s->order = s->alpha_dis = 0;
+}
+
 static inline unsigned int t41_osd_enable_mask(const struct t41_osd_state *s)
 {
 	unsigned int i, mask = 0;
