@@ -5594,3 +5594,10 @@ ORACLES += t41_error_paths_2146_check
 .PHONY: t41_error_paths_2146_check
 t41_error_paths_2146_check:
 	sh ./check_t41_error_paths_2146.sh --mutate
+
+# openimp #2161: T41 stop, WDR and debug-node waits have an end
+CHECK_TARGETS += t41_bounded_2161_check
+ORACLES += t41_bounded_2161_check
+.PHONY: t41_bounded_2161_check
+t41_bounded_2161_check:
+	sh ./check_t41_bounded_2161.sh --mutate

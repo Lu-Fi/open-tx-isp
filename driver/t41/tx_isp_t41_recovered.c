@@ -11296,9 +11296,9 @@ int32_t isp_csi_show(uintptr_t seq_addr)
         n += m->count;
     }
     if (!r20 && !r24)
-        return n;
+        return 0;
     seq_printf(m, "0x0014 is  0x%08x\n", *(volatile uint32_t *)(*(uintptr_t *)(dev + 0xe8) + 0x14));
-    return n + m->count;
+    return 0;	/* a positive value makes seq_read drop the record (openimp #2160) */
 }
 
 /* What csi_core_ops_init needs of the CSI device (424 bytes). */
@@ -25391,7 +25391,7 @@ int32_t tisp_channel_main_stop(uint32_t channel)
     t41_heapwatch_mark("tisp_channel_main_stop");
     t41_fr(3, 0x10, channel);
     unsigned long flags = 0;
-    unsigned long deadline = jiffies + HZ;
+    unsigned long deadline = jiffies + 2 * HZ;
     uint32_t mask;
     uint32_t active;
 
@@ -25418,14 +25418,16 @@ int32_t tisp_channel_main_stop(uint32_t channel)
         return 0;
 
     /* FIFO reset and VB2 buffer return/free must follow DMA quiescence.
-     * This process-context path holds no spinlock. A stuck engine must
-     * retain its buffers, not time out into freeing live DMA destinations. */
+     * This process-context path holds no spinlock.  A frame that never ends
+     * (sensor gone in the middle of it) writes nothing more: go on after 2 s
+     * like stock 0x1fc54, which does not wait at all, else STREAMOFF and the
+     * module unload hang for good (openimp #2161). */
     t41_fr(3, 0x12, system_reg_read(0x0f00e0U));
     while ((active = system_reg_read(0x0f00e0U)) & mask) {
         if (time_after_eq(jiffies, deadline)) {
-            printk(KERN_ERR "t41: MSCA channel %u still active=%#x; retaining capture buffers\n",
+            printk(KERN_ERR "t41: MSCA channel %u still active=%#x after 2 s, stopped anyway\n",
                    channel, active);
-            deadline = jiffies + HZ;
+            break;
         }
         usleep_range(1000, 2000);
     }
@@ -26593,8 +26595,7 @@ int tisp_event_process(uint32_t channel_id)
     if (!channel->initialized)
         return -EAGAIN;
 
-    wait_ret = wait_for_completion_timeout(&channel->done,
-                                            msecs_to_jiffies(20));
+    wait_ret = wait_for_completion_timeout(&channel->done, 20);	/* jiffies, stock 0x215d4 */
     if (!wait_ret)
         return 0;
 
@@ -45213,8 +45214,14 @@ int32_t tisp_s_wdr_en(uint32_t ch, uint32_t en, uint32_t mode)
 	uint32_t *par_info = (uint32_t *)((char *)T41_WDR_LA(tisp_par_info_storage) + ch * 160 + 120);
 
 	system_reg_write(0x200, system_reg_read(0x200) | 1);		/* 0x6c894..0x6c8a8 */
-	while (!(system_reg_read(0x204) & 1))				/* 0x6c8ac..0x6c8b8 */
-		;
+	/* 0x6c8ac..0x6c8b8; stock polls without an end (openimp #2161) */
+	for (i = 0; !(system_reg_read(0x204) & 1); i++) {
+		if (i == 100000) {
+			printk(KERN_WARNING "t41: WDR switch: no ISP idle\n");
+			break;
+		}
+		cpu_relax();
+	}
 	v = system_reg_read(0x24);					/* 0x6c8c0..0x6c8e4: pulse bit 2 */
 	system_reg_write(0x24, v | 4);
 	system_reg_write(0x24, v & ~4U);
@@ -46512,6 +46519,9 @@ static int t41_raw_check_paddr(const uint32_t *u)
     const uint32_t *par = (const uint32_t *)(void *)tisp_par_info_storage;
     uint32_t frame = (u[1] + 1) * par[0] * par[1];
     int i;
+
+    if (u[1] > 1)	/* 8 / 16 bit; more wraps the size and the check passes (openimp #2161) */
+        return -EINVAL;
 
     for (i = 0; i < 4 && u[3 + i]; i++)
         if (!frame || tx_isp_qbuf_phys_check(u[3 + i], frame)) {
@@ -52800,7 +52810,7 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 			uintptr_t va = (uintptr_t)private_kmalloc(bsize, 0x24000c0);
 
 			dev->snap_vaddr = va;
-			dev->snap_paddr = private_virt_to_phys(va);
+			dev->snap_paddr = va ? private_virt_to_phys(va) : 0;	/* a RAW frame over 4 MiB: NULL (openimp #2160) */
 			isp_printf(0, t41w_m0);
 		} else if (t41_snapraw_mode == 1) {				/* 0x3d00.. */
 			uint32_t pa = isp_malloc_buffer(bsize);
@@ -52969,7 +52979,7 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 		size = (uint32_t)dev->fmt.width * (uint32_t)dev->fmt.height * 3 >> 1;
 		ddev = (struct device *)(void *)sd->dev;
 		if (t41_snapyuv_mode == 0) {
-			va = dma_alloc_coherent(ddev, size, &pa, 0x24000c0);	/* inline: dma_alloc_from_coherent + ops->alloc */
+			va = dma_alloc_coherent(ddev, size, &pa, 0x24000c0 | __GFP_NOWARN);	/* over 4 MiB: refused below */
 			isp_printf(0, t41w_m0);
 		} else if (t41_snapyuv_mode == 1) {
 			pa = isp_malloc_buffer(size);
@@ -52980,7 +52990,7 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 			ret = -1;
 			goto out;
 		}
-		if (!va) {
+		if (!va || !pa) {
 			isp_printf(2, t41w_yalloc, t41w_ivdc_fn, 975);		/* 0xe660 */
 			goto out;
 		}
@@ -52994,18 +53004,19 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 		*(uint32_t *)(regs + 0xbc) = stride << 16 | stride;
 		snap->y_addr = pa;
 		snap->uv_addr = pa + (uint32_t)dev->fmt.width * (uint32_t)dev->fmt.height;
-		for (tries = 100; tries; tries--) {				/* 0xe740.. */
-			if (private_wait_for_completion_interruptible(&dev->done) >= 0) {
-				snprintf(name, sizeof(name), t41w_yfmt, t41_ivdc_dir_buf, t41w_yuv);
-				t41w_save_file(name, va, size);
-				isp_printf(1, t41w_yend);
-				snap->request = 0;
-				break;
-			}
-			msleep(1);
+		/* 0xe740..; stock waits without an end: no IVDC stream -> the writer and every later rmmod hang (openimp #2160) */
+		tries = (int)wait_for_completion_interruptible_timeout(&dev->done, 2 * HZ);
+		if (tries > 0) {
+			snprintf(name, sizeof(name), t41w_yfmt, t41_ivdc_dir_buf, t41w_yuv);
+			t41w_save_file(name, va, size);
+			isp_printf(1, t41w_yend);
+		} else {
+			isp_printf(1, t41w_ytmo);				/* 0xe7a8 */
+			ret = tries ? tries : -ETIMEDOUT;
 		}
-		if (!tries)
-			isp_printf(1, t41w_ytmo);					/* 0xe7a8 */
+		snap->request = 0;
+		if (tries <= 0)
+			private_msleep(100);		/* a frame that just started still writes the buffer */
 		if (t41_snapyuv_mode == 0)
 			dma_free_coherent(ddev, size, va, pa);
 		else
@@ -53088,7 +53099,9 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 		savenum = private_simple_strtoull(buf + 9, NULL, 0);
 		isp_printf(0, t41w_snum, t41w_save_fn, 3389, savenum);
 		size = ((struct t41_save_core *)dev)->width * ((struct t41_save_core *)dev)->height * 3 >> 1;
-		if (size * savenum > 940000000U) {				/* 0x6fcf0 */
+		if (!size)
+			return count;
+		if ((uint64_t)size * savenum > 940000000U) {			/* 0x6fcf0 */
 			isp_printf(0, t41w_hash);
 			isp_printf(0, t41w_smax, 940000000U / size - 1);
 			isp_printf(0, t41w_hash);
@@ -53096,9 +53109,16 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 		}
 		saveflag = 1;							/* the frame thread clears it when the frames are in DDR */
 		total = savenum;
-		while (saveflag)
-			isp_printf(0, t41w_swait, t41w_save_fn, 3455, saveflag);
+		for (k = 0; saveflag; k++) {					/* stock prints in a loop without an end */
+			if (k == 500 || msleep_interruptible(20)) {
+				saveflag = 0;
+				isp_printf(1, t41w_swait, t41w_save_fn, 3455, k);
+				return count;
+			}
+		}
 		va = (uintptr_t)__ioremap(0xc0000000, 940000000, 0x400);
+		if (!va)
+			return count;
 		isp_printf(0, t41w_svaddr, t41w_save_fn, 3458, (uint32_t)va);
 		for (i = 0; (int)i < (int)total; i++) {
 			snprintf(name, sizeof(name), t41w_sfile, i, t41w_nv12);
@@ -53120,6 +53140,8 @@ noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf
 			ae_process_kthread_fd = fs_work_kthread_fd = 0;
 		} else if (ae_kthread_num != 1) {
 			isp_printf(1, t41w_aeerr, t41w_save_fn, 3413, ae_kthread_num);
+		} else if (ae_process_kthread_fd || fs_work_kthread_fd) {
+			;	/* they run: a second pair would leak the first */
 		} else {
 			ae_process_kthread_fd = (uintptr_t)private_kthread_run((int (*)(void *))ae_process_kthread, NULL, t41w_aep);
 			if (!ae_process_kthread_fd || ae_process_kthread_fd >= 0xfffff001U)
