@@ -285,6 +285,7 @@ void t32_ivdc_unlive(void)
 {
 	mutex_lock(&ivdc_mutex);
 	ivdc_live = 0;
+	iv.d98b4 = 0;	/* ivdc_slake_module: a later pad event finds the clocks off (openimp #2184) */
 	mutex_unlock(&ivdc_mutex);
 }
 

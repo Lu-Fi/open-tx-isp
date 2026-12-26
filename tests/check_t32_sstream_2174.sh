@@ -19,7 +19,7 @@ run() { # <core.c> <fs.c> <tag>; rc 2 = does not build
 wire() { # <core.c>: the ioctl calls the gates, the channel stop before core.lock
 	b=$(body "$1" 'static long t32_isp_ioctl(')
 	echo "$b" | grep -q 'ret = t32_ioc_streamon(vi);' && echo "$b" | grep -q 'ret = t32_ioc_streamoff(vi);' &&
-		echo "$b" | grep -n 't32_ioc_stop_channels(vi, cmd);\|mutex_lock(&core.lock);' | head -1 | grep -q t32_ioc_stop_channels
+		echo "$b" | grep -n 't32_ioc_stop_channels(vi, cmd, arg);\|mutex_lock(&core.lock);' | head -1 | grep -q t32_ioc_stop_channels
 }
 c=$D/t32/tx_isp_t32_core.c fs=$D/t32/tx_isp_t32_fs.c
 [ -f "$c" ] && [ -f "$fs" ] || { echo "usage: $0 [driver dir]" >&2; exit 2; }
@@ -48,9 +48,15 @@ mut no-print core '/^static int t32_ioc_streamon(/,/^}/{/isp_printf(2,/d}'
 mut stop-no-channels core '/^static void t32_ioc_stop_channels(/,/^}/s/		t32_fs_stop_streaming();/		(void)0;/'
 mut stop-not-release core '/^static void t32_ioc_stop_channels(/,/^}/s/ \&\& cmd != T32_IOC_RELEASE_SENSOR//'
 mut stop-any-cmd core '/^static void t32_ioc_stop_channels(/,/^}/s/	if (cmd != T32_IOC_STREAMOFF \&\& cmd != T32_IOC_RELEASE_SENSOR)/	if (0)/'
+mut stop-bad-pointer core '/^static void t32_ioc_stop_channels(/,/^}/s/	if (cmd == T32_IOC_STREAMOFF \&\& T32_GET(arg, ia))/	if (0)/'
+mut stop-get-release core '/^static void t32_ioc_stop_channels(/,/^}/s/	if (cmd == T32_IOC_STREAMOFF \&\& T32_GET/	if (T32_GET/'
 mut stop-when-idle core '/^static void t32_ioc_stop_channels(/,/^}/s/	if (on)$/	if (1)/'
 mut fs-all-channels fs '/^void t32_fs_stop_streaming(/,/^}/s/		if (fchan\[c\].streaming)/		if (1)/'
 mut fs-first-only fs '/^void t32_fs_stop_streaming(/,/^}/s/	for (c = 0; c < T32_MSCA_CHANNELS; c++) {/	for (c = 0; c < 1; c++) {/'
 mut wire-on wire '/^static long t32_isp_ioctl(/,/^}/s/ret = t32_ioc_streamon(vi);/ret = t32_sensor_stream(vi, 1);/'
-mut wire-after-lock wire '/^static long t32_isp_ioctl(/,/^}/{/	t32_ioc_stop_channels(vi, cmd);/d;s/	core.ioctls++;/	core.ioctls++;\n	t32_ioc_stop_channels(vi, cmd);/}'
+mut wire-after-lock wire '/^static long t32_isp_ioctl(/,/^}/{/	t32_ioc_stop_channels(vi, cmd, arg);/d;s/	core.ioctls++;/	core.ioctls++;\n	t32_ioc_stop_channels(vi, cmd, arg);/}'
+# openimp #2485: the bin lookup walks the buffer list under its lock in both builds
+grep -q '^#define T32_ALLOC_LOCK()	spin_lock(&t32_alloc_lock)$' "$c" && [ "$(grep -c '^#define T32_ALLOC_LOCK()' "$c")" = 1 ] &&
+	body "$c" 'int t32_core_iq_bin(' | awk '/T32_ALLOC_LOCK\(\)/ {l = 1} /T32_ALLOC_UNLOCK\(\)/ {l = 0} /list_for_each_entry/ && !l {b = 1} /^		return/ && l {b = 1} END {exit b}' ||
+	{ echo "t32_sstream_2174: t32_core_iq_bin walks core.allocs without t32_alloc_lock"; exit 1; }
 echo "t32_sstream_2174: PASS ($n mutants killed)"
