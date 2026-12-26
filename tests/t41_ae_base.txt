@@ -13,3 +13,5 @@ accounted e517e7668 #1501 diagnostic: zero-divisor note carries the source line,
 # from here on: "patch <patch-id> <subject>", written into the commit it books (key: check_t41_ae_base_1548.sh --key <commit>)
 # #2159 t41_ae_algo_hw_set (custom-AE set ioctl only, not on the per-frame AE path): ae_info[ch] / state check before tisp_ae_algo_handle; own model tools/ko_emu/model_t41_ae_algo_set_2159.py
 patch 9b1c6725cc45bb3e902c478e4f5af3a3046c3f18 T41: custom-AE set after the AE de-init returns -EINVAL (openimp #2159)
+# #2152 t41_vae_calc_process mirrors ae_cache +584 / +588 (digital gains) into our own getter state after the vendor AE pass; the AE itself unchanged
+patch 1d0c6827d4945cb5f928be8b4cba06349eb86d10 T41: AE getters report the scene luma and the running digital gains (openimp #2152)

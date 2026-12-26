@@ -2146,6 +2146,7 @@ struct t41_safe_ae_state {
     uint32_t frames;
     uint32_t updates;
     uint32_t last_mean_q8;
+    uint32_t sensor_dgain, isp_dgain; /* linear Q10, 0 = not known yet */
 };
 static struct t41_safe_ae_state t41_safe_ae[2];
 static struct {
@@ -12176,6 +12177,7 @@ static int t41_tuning_copy_ae_expr(unsigned int channel, uintptr_t user_ptr)
     struct tx_isp_tuning_t41_ae_expr_values values;
     struct t41_safe_ae_state *control;
     u8 response[TX_ISP_TUNING_T41_AE_EXPR_BYTES];
+    u32 sensor_dgain, isp_dgain;
     u64 exposure;
     int ret;
 
@@ -12185,7 +12187,9 @@ static int t41_tuning_copy_ae_expr(unsigned int channel, uintptr_t user_ptr)
     if (!control->integration || !control->again)
         return -EAGAIN;
 
-    exposure = (u64)control->integration * control->again / 1024U;
+    sensor_dgain = READ_ONCE(control->sensor_dgain) ?: 1024U;
+    isp_dgain = READ_ONCE(control->isp_dgain) ?: 1024U;
+    exposure = (u64)control->integration * control->again / 1024U * isp_dgain / 1024U;
     memset(&values, 0, sizeof(values));
     values.integration_time = control->integration;
     values.analog_gain_x1024 = control->again;
@@ -12236,6 +12240,9 @@ static int t41_tuning_copy_ae_expr(unsigned int channel, uintptr_t user_ptr)
                                           &values);
     if (ret)
         return ret;
+    /* openimp #2152: the digital gains the AE runs (stock api_ae_get_exprinfo_attr words 8 / 9 = ae_cache +584 / +588) */
+    memcpy(response + 32, &sensor_dgain, 4);
+    memcpy(response + 36, &isp_dgain, 4);
     return private_copy_to_user((void __user *)user_ptr, response,
                                 sizeof(response)) ? -EFAULT : 0;
 }
@@ -12382,6 +12389,42 @@ static void tisp_ae_api_get_luma(uint32_t ch, u8 *out)
     *out = den ? (u8)(sum / den) : 0;
 }
 
+/*
+ * Stock tisp_ae_api_get_scene_luma (0x2ba88): exposure behind the sensor delay x share of the pixels that are neither
+ * black nor white, over the frame luma (grows as the scene gets darker); a history of the last 15 calls, the oldest
+ * eight with the weights 1..8 / 37.
+ */
+static void tisp_ae_api_get_scene_luma(uint32_t ch, u32 *out)
+{
+    const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+    const u8 *bank = (const u8 *)(uintptr_t)info[0];
+    const u32 *hist = (const u32 *)(uintptr_t)info[1];
+    const u8 *st = (const u8 *)hist;
+    u8 *cache = (u8 *)(uintptr_t)*(const u32 *)(const void *)(ae_cache + ch * 4);
+    u32 *past = (u32 *)(void *)(cache + 1200);
+    u32 pos = *(const u16 *)(bank + 1728), delay = *(const u16 *)(bank + 1648);
+    u32 ends = ((hist[0] >> 1) & 0x3fffffff) + (hist[255] & 0x3fffffff);
+    u32 pixels, expo, sum = 0, i;
+    u8 luma;
+
+    pixels = (u32)*(const u16 *)(bank + 1802) * *(const u16 *)(bank + 1806);
+    pixels *= *(const u16 *)(st + 8700);
+    pixels *= *(const u16 *)(st + 8730);
+    expo = fix_point_div_32(pos, (ends < pixels ? pixels - ends : 1) << (pos & 31), pixels << (pos & 31));
+    expo = fix_point_mult2_32(pos, *(const u32 *)(const void *)(cache + (delay + 1) * 8), expo);
+    if (!expo)
+        expo = 1;
+    tisp_ae_api_get_luma(ch, &luma);
+    if (!luma)
+        luma = 1;
+    for (i = 0; i < 14; i++)
+        past[i] = past[i + 1];
+    past[14] = (u32)fix_point_div_32(pos, expo, (u32)luma << (pos & 31)) >> 2;
+    for (i = 0; i < 8; i++)
+        sum += (i + 1) * past[i];
+    *out = sum / 37;
+}
+
 static void t41_vae_scene_get(const u32 *info, u8 *out)
 {
     const u8 *bank = (const u8 *)(uintptr_t)info[0];
@@ -12421,6 +12464,12 @@ static void t41_vae_scene_get(const u32 *info, u8 *out)
 
         tisp_ae_api_get_luma(0, &luma);
         t41_sc_st32(out, 32, luma);	/* stock 0x2bd08 sw v0,32(t5) */
+    }
+    {
+        u32 scene;
+
+        tisp_ae_api_get_scene_luma(0, &scene);
+        t41_sc_st32(out, 36, scene);	/* stock 0x2bd14 */
     }
 }
 
@@ -47494,16 +47543,15 @@ static int t41_isp_status_show(struct seq_file *m, void *unused)
     seq_printf(m, "AeAGain : %d\n", ae->again);
     /* openimp #1243: stock isp_info_show rows (tx-isp-t41.ko md5 10534b89,
      * "AeDGain : %d" .rodata 0x7ea14, "AeIspDGain : %d" 0x7ea24, printed
-     * from IMPISPAEExprInfo +32/+36 right after AeAGain).  The open AE drives
-     * integration time and sensor analog gain only, so both digital gains
-     * are unity, the same values GetAeExprInfo returns. */
-    seq_printf(m, "AeDGain : %d\n", T41_ISP_INFO_UNITY_DGAIN);
-    seq_printf(m, "AeIspDGain : %d\n", T41_ISP_INFO_UNITY_DGAIN);
+     * from IMPISPAEExprInfo +32/+36 right after AeAGain); the values the
+     * vendor AE runs, the same GetAeExprInfo returns (openimp #2152). */
+    seq_printf(m, "AeDGain : %d\n", ae->sensor_dgain ?: T41_ISP_INFO_UNITY_DGAIN);
+    seq_printf(m, "AeIspDGain : %d\n", ae->isp_dgain ?: T41_ISP_INFO_UNITY_DGAIN);
     seq_printf(m, "AeMinIntegrationTime : %d\n", ae->min_integration);
     seq_printf(m, "AeMaxIntegrationTime : %d\n", ae->max_integration);
     seq_printf(m, "AeMaxAGain : %d\n", tx_isp_exp2_u32(
         t41_safe_ae_sensor[0].max_log2_q16, 16, 10));
-    exposure = (u64)ae->integration * ae->again / 1024U;
+    exposure = (u64)ae->integration * ae->again / 1024U * (ae->isp_dgain ?: 1024U) / 1024U;
     seq_printf(m, "TotalGainDb : %d\n", t41_safe_ae_sensor[0].log2_q16);
     seq_printf(m, "ExposureValue : %llu\n", exposure);
     seq_printf(m, "EVLog2 : %d\n", exposure ?

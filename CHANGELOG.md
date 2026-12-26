@@ -128,6 +128,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T41: AE getters report the scene luma and the digital gains the AE runs (openimp #2152)
+- GetAeScenceAttr +36 was always 0. It is now stock `tisp_ae_api_get_scene_luma` (tx-isp-t41.ko 0x2ba88, called at
+  0x2bd14): delayed exposure x share of the pixels that are neither black nor white, over the frame luma, as a history of
+  15 calls (`ae_cache` +1200, weights 1..8 / 37).
+- GetAeExprInfo AeDGain / AeIspDGain and the same rows of `/proc/jz/isp/isp-m0` were the constant 1024. They are now the
+  gains the vendor AE applies (`ae_cache` +584 / +588, like stock `api_ae_get_exprinfo_attr` 0x2ab80); ExposureValue
+  includes the ISP digital gain like stock.
+- The exposure list getter keeps the request (`docs/BEYOND_VENDOR.md`).
+- Proof: `t41_ae_getters_2152_check` (6 source mutants), `oracle_t41_ae_scene_luma_2152.py` 1500 states vs stock, 0
+  mismatches, 105/105 instructions.
+
 ## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
 - `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
   (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and
