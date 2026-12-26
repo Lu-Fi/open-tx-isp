@@ -150,11 +150,13 @@ def main():
         if a.mutants and not bad:
             sub = cases[:150]
             differs = lambda: any(f.get("run", run)(S, f, c) != f["expect"](c) for c in sub)
-            k_ = n_ = 0; alive = []
-            for fn in (f["fn"],) + f.get("mutate", ()):
-                kk, nn, al = H.mutants(S, fn, a.mutants, random.Random(a.seed), differs, {}); k_ += kk; n_ += nn; alive += [fn + x for x in al]
+            k_ = n_ = 0; alive = []; tmo = False
+            for fn in (f["fn"],) + f.get("mutate", ()):     # H.mutants returns (killed, n, alive, hung) since #1820 (#2207)
+                kk, nn, al, hg, cp = H.mutants(S, fn, a.mutants, random.Random(a.seed), differs, {}); k_ += kk; n_ += nn; alive += [fn + x for x in al]
+                if hg or cp: print("model_t40_rev1224 %s: hung %d, capped %d of %d: %s" % (fn, len(hg), len(cp), nn, " ".join(hg + cp)))
+                if (len(hg) + len(cp)) * 4 > nn: tmo = True    # same 25 % runaway rule (hung + capped) as the harness
             print("model_t40_rev1224 %s/%s: mutants %d of %d killed; alive: %s" % (key, f["fn"], k_, n_, " ".join(alive) or "-"))
-            if not k_ or alive: rc |= 2
+            if not k_ or alive or tmo: rc |= 2
     sys.exit(rc)
 
 if __name__ == "__main__":

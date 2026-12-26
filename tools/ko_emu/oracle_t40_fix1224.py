@@ -43,7 +43,7 @@ H.Side.run = run
 def h_fix(name):
     def h(self, _):
         a0, _pad, a2, a3 = self.a(4); s0, s1 = struct.unpack("<2I", self.e.read(self.g(UC_MIPS_REG_SP) + 16, 8))
-        k = sum(1 for x in self.log if x[0] == name); self.log.append((name, a0, a2, a3, s0, s1))
+        k = self.nth(name); self.log.append((name, a0, a2, a3, s0, s1))
         r = random.Random("%d/%s/%d" % (self.c["seed"], name, k))
         return (r.choice([0, 1, 0xffff, r.randrange(1 << 16), r.randrange(1 << 32)]), r.choice([0, 0, r.randrange(1 << 32)]))
     return h
@@ -101,7 +101,7 @@ def b_rel(s, c):
 
 
 MUT_TIMEOUT = int(os.environ.get("MUT_TIMEOUT", "240"))
-def mutants(O, fn, k, rnd, differs, equiv):
+def mutants(O, fn, k, rnd, differs, equiv, tmo=None):
     """H.mutants with a time limit per mutant: a mutant that sends our function into an endless loop (a flipped loop
     branch) kept its child busy for hours on the test runner.  The child dies by SIGALRM after MUT_TIMEOUT s and
     counts as killed (stock returned, the mutant did not); it is named in the "hung" list."""
@@ -115,22 +115,25 @@ def mutants(O, fn, k, rnd, differs, equiv):
     # equivalent by construction, named per function (equiv_words): instructions whose +1 mutant cannot change anything
     words = next((f.get("equiv_words", ()) for f in H.FNS.values() if fn in f["names"]), ())
     ms = [(ad, new) for ad, new in ms if struct.unpack("<I", e.read(ad, 4))[0] not in words]
-    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []
+    rnd.shuffle(ms); ms = ms[:k]; killed = 0; alive = []; hung = []; capped = []
     for ad, new in ms:
         pid = os.fork()
         if pid == 0:
             try:
                 signal.signal(signal.SIGALRM, signal.SIG_DFL); signal.alarm(MUT_TIMEOUT)
-                e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); r = 1 if differs() else 0
+                e.write(ad, struct.pack("<I", new)); e.uc.ctl_remove_cache(ad, ad + 4); H.RUNAWAY[0] = False
+                # 3 = killed only by a runaway (callee log cap / instruction cap): counted with the hung ones (#2207 D7)
+                r = (3 if H.RUNAWAY[0] or getattr(O, "capped", False) or e.stop == "max_insns" else 1) if differs() else 0
             except BaseException:
                 r = 2
             os._exit(r)
         st = os.waitpid(pid, 0)[1]
         if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 1: killed += 1
+        elif os.WIFEXITED(st) and os.WEXITSTATUS(st) == 3: killed += 1; capped.append("+%x" % (ad - a0))
         elif os.WIFSIGNALED(st) and os.WTERMSIG(st) == signal.SIGALRM: killed += 1; hung.append("+%x" % (ad - a0))
         else: alive.append("+%x%s" % (ad - a0, "" if os.WIFEXITED(st) and os.WEXITSTATUS(st) == 0 else "(emulator crash)"))
     if hung: print("oracle_t40_fix1224 %s: %d mutant(s) never returned within %d s (killed): %s" % (fn, len(hung), MUT_TIMEOUT, " ".join(hung)))
-    return killed, len(ms), alive
+    return killed, len(ms), alive, hung, capped   # same 5-tuple as H.mutants (hung = time limit, capped = runaway cap)
 H.mutants = mutants
 
 for k in ("free", "tun", "css", "mask", "probe"): H.FNS[k].pop("issue", None)

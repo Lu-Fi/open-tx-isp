@@ -5485,3 +5485,11 @@ CHECK_TARGETS += t40_fr_region_1942_check
 .PHONY: t40_fr_region_1942_check
 t40_fr_region_1942_check:
 	sh ./check_t40_fr_region_1942.sh --mutate ../driver/t40
+
+# openimp #1820: T40 hand oracles for the reval1224 rows without an automatic proof (stock tx-isp-t40.ko against ours
+# in Unicorn with valid object graphs + instruction mutants; needs T40_OEM_KO and T40_RECOVERED_NOINL_O)
+.PHONY: t40_ho1224_check
+CHECK_TARGETS += t40_ho1224_check
+ORACLES += t40_ho1224_check
+t40_ho1224_check:
+	sh ./check_t40_ho1224.sh
