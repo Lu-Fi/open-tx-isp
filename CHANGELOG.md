@@ -128,6 +128,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T30 a failed sensor registration no longer touches freed memory (openimp #2062, beyond vendor)
+- `subdev_sensor_ops_ioctl` REGISTER_SENSOR: when `g_chip_ident` fails (wrong or dead sensor) the i2c client was
+  unregistered, which frees the sensor object in the sensor driver's `remove()`, and then `tx_isp_subdev_deinit()` ran on
+  that object (stock tx-isp-t30.ko 0x265c / 0x266c does the same). The second deinit is gone for I2C sensors.
+- SBUS type 2 (no subdev exists) returns -EINVAL instead of reading `host_priv` of a NULL subdev (stock 0x260c).
+- Guard `t30_sensor_register_2062_check`: the real function text on the host, 4 mutants. No camera run.
+
 ## 2026-12-26: T30 tuning controls: 14 more s_ctrl / g_ctrl ids vendor-equal (openimp #1446)
 
 - Missing OEM `apical_isp_core_ops_s_ctrl` arms added (`tx_isp_t30_ctrl_set_arms`): WB preset 0x9a0914 and

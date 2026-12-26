@@ -5623,3 +5623,9 @@ t23_vin_sen_reg_2096_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+# openimp #2062: T30 failed sensor registration does not touch the freed subdev, SBUS type 2 is -EINVAL
+.PHONY: t30_sensor_register_2062_check
+CHECK_TARGETS += t30_sensor_register_2062_check
+t30_sensor_register_2062_check:
+	python3 ./t30_sensor_register_2062_host.py
