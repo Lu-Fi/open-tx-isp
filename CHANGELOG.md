@@ -2447,6 +2447,12 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t41_core_probe_1674_check` (12 stock facts, 6 source mutants; oracle when `T41_OEM_KO` and
   `T41_RECOVERED_O` are set). Not device-tested (error paths; the normal path is what every T41 boot runs).
 
+## 2026-12-22: T41 dead-code: tisp_msca_ch_curve_write removed (openimp #539)
+- `tisp_msca_ch_curve_write` (788 lines, stock 0x601a0) had no caller left since `tisp_msca_cfg_shd_ram` was removed (the
+  scaler curves are written by `tx_isp_t41_scaler.c`). `driver/t41/audit/removed_unreachable.tsv` has the row; guard
+  `t41_dead_tails_539h_check` keeps it out (3rd source mutant); `lifted_ptr_scale` baseline and expect-clean list tightened.
+  Layout-pinned compare: only this function missing, every other one SAME, undefined symbols equal.
+
 ## 2026-12-22: T41 dead lifted tails of the mdns ratio and the ivdc ioctl removed (openimp #539)
 
 - `tisp_s_mdns_ratio` and `ivdc_misc_unlocked_ioctl` kept their unreachable machine-lifted bodies (363 and 118 lines)
