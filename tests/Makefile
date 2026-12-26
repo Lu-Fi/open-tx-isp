@@ -5495,3 +5495,9 @@ t23_awb_weights_2099_check:
 CHECK_TARGETS += t23_ev_attr_time_2521_check
 t23_ev_attr_time_2521_check:
 	sh ./check_t23_ev_attr_time_2521.sh --mutate
+
+# openimp #2100: T23 one lock for the EV / gain / CT driven block updates
+.PHONY: t23_iq_lock_2100_check
+CHECK_TARGETS += t23_iq_lock_2100_check
+t23_iq_lock_2100_check:
+	sh ./check_t23_iq_lock_2100.sh --mutate

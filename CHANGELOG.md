@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T23 one lock for the EV / gain / CT block updates (openimp #2100, beyond vendor)
+- New `driver/t23/tx_isp_t23_iq_lock.h`: the AE work, the AWB work, the custom AE ioctl and the tuning controls rewrote
+  CCM, BCSH, CLM, LSC and the gain curves under three different locks or none, on a preemptible kernel. All take
+  `t23_iq_mutex` now. Stock serialises EV and CT in one event thread (`tisp_fw_process` 0x1677c), its ioctls are open.
+- A control that waits for the AE or AWB work (bank switch, day/night refresh) gives the lock up around the wait.
+- The custom AE writes the AE control words under `t23_aelift_mutex`.
+- Guard `t23_iq_lock_2100_check` (host model of the real callers, 10 mutants). Device T23 .30: 200 day/night switches
+  with 12856 rounds of brightness / saturation / contrast from a second thread, no hang, no oops, longest switch 10.6 ms.
+
 ## 2026-12-26: T23 exposure time above 4294 lines (openimp #2521, beyond vendor)
 - `driver/t23/tx_isp_t23_ae_oem_glue.inc` `t23_aelift_g_ev_attr`: lines * 1000000 was a 32-bit product, as in stock
   `tisp_g_ev_attr` (tx-isp-t23.ko 8237acb1 0x66288). GetExpr / GetEVAttr said 4422 us instead of 99866 us at 10 fps in

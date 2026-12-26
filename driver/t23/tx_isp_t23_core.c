@@ -17418,6 +17418,7 @@ static int regtrace_t23_read_tuning_data(loff_t offset, void *data, size_t size)
 #include "tx_isp_t23_mdns_writers.inc"
 #include "tx_isp_t23_ydns_tuning.inc"
 #include "tx_isp_t23_sharpen_layout.inc"
+#include "tx_isp_t23_iq_lock.h"
 #include "tx_isp_t23_awb_x.h"	/* AWB study #1133 B / C (line-neutral, default off) */
 static int regtrace_t23_source_awb_hlil_load_tuning(void)
 {
@@ -20847,10 +20848,13 @@ static void t23_algo_ae_apply(const uint32_t *in)
 		uint8_t *ctrl = regtrace_t23_source_ae_oem ? oem_tisp_ae_ctrls : tisp_ae_ctrls;
 		uint32_t w[4] = { gain_q16, 0x400, actual_it, isp_gain };
 
+		mutex_lock(&t23_aelift_mutex);
 		memcpy(ctrl + 0x04, w, sizeof(w));
+		mutex_unlock(&t23_aelift_mutex);
 	}
 	ev = t23_algo_q10_mul(t23_algo_q10_mul(actual_it << 10, gain_q16), isp_gain);
 	tgain = t23_algo_q10_mul(gain_q16, isp_gain);
+	t23_iq_lock();	/* the AWB work and the controls write the same blocks (#2100) */
 	if (ev != t23_algo_ae_ev) {
 		t23_algo_ae_ev = ev;
 		t23_aelift_ev_event(ev, 0);	/* stock event 6 */
@@ -20859,6 +20863,7 @@ static void t23_algo_ae_apply(const uint32_t *in)
 		t23_algo_ae_tgain = tgain;
 		regtrace_t23_source_apply_total_gain_value(tgain << 6, 0, false, false);	/* event 4 */
 	}
+	t23_iq_unlock();
 }
 
 static long t23_algo_get(struct completion *comp, bool on, const char *what)
@@ -21145,7 +21150,7 @@ static int regtrace_isp_m0_release(struct inode *inode, struct file *file)
 /*
  * Review2 M1: the tuning ioctls (both isp-m0 dispatchers) and core stream
  * start/stop share one mutex, as stock serialises the tuning node with
- * core_dev->mlock. Order: tuning mutex outside the aelift/adrlift mutexes;
+ * core_dev->mlock. Order: tuning mutex, IQ update lock (#2100), aelift/adrlift mutexes;
  * the framechan stream lock (taken before core set_stream) is never taken
  * under it.
  */
@@ -21155,7 +21160,9 @@ static long regtrace_isp_m0_control(unsigned int cmd, unsigned long arg)
     long ret;
 
     mutex_lock(&regtrace_t23_tuning_mutex);
+    t23_iq_lock();
     ret = regtrace_isp_m0_control_unlocked(cmd, arg);
+    t23_iq_unlock();
     mutex_unlock(&regtrace_t23_tuning_mutex);
     return ret;
 }
@@ -21187,7 +21194,9 @@ static long regtrace_isp_m0_ext_control(unsigned long arg)
         return t23x_switch_bin_prelock(peek.value_or_ptr);
 
     mutex_lock(&regtrace_t23_tuning_mutex);
+    t23_iq_lock();
     ret = regtrace_isp_m0_ext_control_unlocked(arg);
+    t23_iq_unlock();
     mutex_unlock(&regtrace_t23_tuning_mutex);
     return ret;
 }
@@ -60876,6 +60885,7 @@ static int regtrace_t23_lsc_follow_sensor_flip(void)
 static void regtrace_t23_source_algo_pause(void)
 {
     unsigned long flags;
+    bool iq = t23_iq_drop();    /* the works need it to finish */
 
     spin_lock_irqsave(&regtrace_t23_ae_hlil_lock, flags);
     regtrace_t23_ae_hlil_paused = true;
@@ -60886,6 +60896,7 @@ static void regtrace_t23_source_algo_pause(void)
     regtrace_t23_awb_hlil_paused = true;
     spin_unlock_irqrestore(&regtrace_t23_awb_hlil_lock, flags);
     cancel_work_sync(&regtrace_t23_source_awb_hlil_work_item);
+    t23_iq_retake(iq);
 }
 
 static void regtrace_t23_source_algo_resume(void)
@@ -61006,7 +61017,10 @@ static void regtrace_t23_source_dn_params_refresh(const char *reason)
      * stock AE0 reloads its parameters from the new bank like stock; the
      * HLIL substitute keeps its state. */
     if (regtrace_t23_source_ae_oem && t23_aelift_ready) {
+        bool iq = t23_iq_drop();
+
         flush_work(&t23_aelift_work);
+        t23_iq_retake(iq);
         mutex_lock(&t23_aelift_mutex);
         t23_aelift_set_busy(true);
         T23_AELIFT_CALL(LA_tiziano_ae_dn_params_refresh, 0, 0, 0, 0);

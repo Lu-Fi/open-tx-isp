@@ -1015,7 +1015,9 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work);
 static void regtrace_t23_source_awb_hlil_work(struct work_struct *work)
 {
     regtrace_t23_text_check("awb_hlil_work-enter", 0);
+    t23_iq_lock();	/* tables and CCM / LSC / BCSH / CLM updates (#2100) */
     regtrace_t23_source_awb_hlil_work_body(work);
+    t23_iq_unlock();
     regtrace_t23_text_check("awb_hlil_work-exit", 0);
 }
 

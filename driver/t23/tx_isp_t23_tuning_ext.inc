@@ -859,7 +859,9 @@ static long t23x_switch_bin_prelock(uint32_t uptr)
 	if (ret)
 		return ret;
 	mutex_lock(&regtrace_t23_tuning_mutex);
+	t23_iq_lock();
 	ret = regtrace_t23_switch_bin_commit(day, night);
+	t23_iq_unlock();
 	mutex_unlock(&regtrace_t23_tuning_mutex);
 	return ret;
 }
