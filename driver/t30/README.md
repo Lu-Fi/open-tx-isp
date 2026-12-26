@@ -229,3 +229,11 @@ The recovery build of that time was deliberately unoptimized and had substantial
 text expansion (the default build is now `-Os`, about the size of the vendor module,
 see `docs/SIZE.md`). Future refactoring should continue replacing raw-layout accesses
 with reviewed types and coherent SDK-backed subsystems.
+
+## V4L2 adapter (`tx_isp_t30_v4l2.c`): experimental, not in the shipped images
+
+`Kbuild` builds the `/dev/videoN` adapter only with `CONFIG_VIDEO_V4L2=y` and `CONFIG_DMA_SHARED_BUFFER=y`; the shipped
+3.10.14 T30 kernels set neither, so no released image contains it (openimp #2076). Do not use it next to a streamer: it
+opens frame channel 0 and switches the whole ISP graph, and its close stops sensor, VIC and core for the private nodes
+too. Known gaps: no owner state shared with `/dev/framechanN`, no `.mmap`, DQBUF waits under the video lock, `O_NONBLOCK`
+is not passed on. These need fixing before a kernel config enables the unit.

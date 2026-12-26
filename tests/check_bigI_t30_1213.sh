@@ -13,16 +13,10 @@
 mut=0; [ "$1" = "--mutate" ] && mut=1
 H=$(cd "$(dirname "$0")" && pwd)
 F30=$H/../driver/t30/tx_isp_t30_recovered.c
+. "$H/t30_fixcheck_lib.sh"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 need() {  # $1 = file, $2 = fixed string
 	grep -qF -- "$2" "$1" || { echo "check_bigI_t30_1213: missing in $(basename "$1"): $2"; return 1; }
-}
-t30_dev() {  # $1 = spec: ERE of the documented deviations (STREAM_ON 0x3000003 error returns -22 / -12 for 0, undo after a refused source)
-	r='return vendor 0 ours (4294967274|4294967284)$'
-	case $1 in
-	t30_ncu_fmt) echo "^MISMATCH ncu_pad_event_handle\\(.*, 0x3000003, .*\\): ($r|pointer arg [0-9]+ byte \\+0x18c vendor [0-9a-f]+ ours 00 )" ;;
-	t30_ldc_pad) echo "^MISMATCH ldc_pad_event_handle\\(.*, 0x3000003, .*\\): ($r|pointer arg [0-9]+ byte \\+0x7 vendor 04 ours 03 )" ;;
-	esac
 }
 run30() {
 	need "$1" 'vsd = kmem_cache_alloc(kmalloc_caches[9], GFP_KERNEL | __GFP_ZERO);' &&
@@ -61,14 +55,8 @@ if ! python3 -c "import unicorn, elftools" 2>/dev/null; then echo "check_bigI_t3
 if [ -r "${T30_OEM_KO:-}" ] && [ -r "${T30_CORE_O:-}" ]; then
 	for s in t30_vic_probe t30_cmos_irq t30_ldc_init t30_ldc_pad t30_msc_off t30_ncu_pad t30_ncu_fmt t30_custom_init t30_custom_init0; do
 		out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal --max-fault-pct 50 2>&1 | tail -1)
-		echo "$out" | grep -q ' 0 mismatches$' && { [ -z "$(t30_dev $s)" ] || { echo "check_bigI_t30_1213: oracle $s: the documented deviation is gone"; exit 1; }; continue; }
-		# openimp #2063 (docs/BEYOND_VENDOR.md): only the listed stream-on error paths may differ, every mismatch is read
-		[ -n "$(t30_dev $s)" ] || { echo "check_bigI_t30_1213: oracle $s FAIL: $out"; exit 1; }
-		python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T30_OEM_KO" "$T30_CORE_O" "$H/bigI_$s.spec" --n "${N:-300}" --faultequal --max-fault-pct 50 --show 1000000 > "$W/dev" 2>&1
-		all=$(grep -c '^MISMATCH' "$W/dev"); sum=$(sed -n 's/^t33_binoracle: .* cases, \([0-9]*\) mismatches$/\1/p' "$W/dev")
-		new=$(grep '^MISMATCH' "$W/dev" | grep -vE "$(t30_dev $s)")
-		[ "$all" = "$sum" ] && [ -z "$new" ] || { echo "check_bigI_t30_1213: oracle $s FAIL ($all of $sum read): $(echo "$new" | head -2)"; exit 1; }
-		echo "check_bigI_t30_1213: $s: $sum documented deviations (#2063), nothing else"
+		echo "$out" | grep -q ' 0 mismatches$' && [ -z "$(t30_dev $s)" ] && continue
+		t30_dev_check bigI_$s "$(t30_dev $s)" || { echo "check_bigI_t30_1213: oracle $s FAIL: $out"; exit 1; }
 	done
 	echo "check_bigI_t30_1213: T30 oracle ok (vendor == ours)"
 else echo "check_bigI_t30_1213: T30 oracle SKIP (T30_OEM_KO / T30_CORE_O missing)"; fi
