@@ -5298,3 +5298,9 @@ CHECK_TARGETS += t41_isp_restart_2497_check
 .PHONY: t41_isp_restart_2497_check
 t41_isp_restart_2497_check:
 	sh ./check_t41_isp_restart_2497.sh --mutate
+
+# openimp #2500: T41 MSCA address FIFO after a stream-off: no address twice, no buffer ended without a picture
+CHECK_TARGETS += t41_msca_fifo_2500_check
+.PHONY: t41_msca_fifo_2500_check
+t41_msca_fifo_2500_check:
+	sh ./check_t41_msca_fifo_2500.sh --mutate
