@@ -5920,3 +5920,10 @@ ORACLES += t41_ae_getters_2152_check
 .PHONY: t41_ae_getters_2152_check
 t41_ae_getters_2152_check:
 	sh ./check_t41_ae_getters_2152.sh --mutate
+
+# openimp #2156: T41 black level (GIB / BLC) follows the total gain
+CHECK_TARGETS += t41_gain_black_2156_check
+ORACLES += t41_gain_black_2156_check
+.PHONY: t41_gain_black_2156_check
+t41_gain_black_2156_check:
+	sh ./check_t41_gain_black_2156.sh --mutate
