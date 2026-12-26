@@ -41,7 +41,7 @@ mut on-no-input-gate core '/^static int t32_ioc_streamon(/,/^}/s/	if (!vi->input
 mut on-restart core '/^static int t32_ioc_streamon(/,/^}/{/	if (vi->streaming)/{N;d}}'
 mut off-no-gate core '/^static int t32_ioc_streamoff(/,/^}/s/	if (!vi->input_on \&\& !vi->streaming) {/	if (0) {/'
 mut off-gate-input-only core '/^static int t32_ioc_streamoff(/,/^}/s/	if (!vi->input_on \&\& !vi->streaming) {/	if (!vi->input_on) {/'
-mut off-always core '/^static int t32_ioc_streamoff(/,/^}/s/return vi->streaming ? t32_sensor_stream(vi, 0) : 0;/return t32_sensor_stream(vi, 0);/'
+mut off-always core '/^static int t32_ioc_streamoff(/,/^}/s/return vi->streaming || vi->sensor_off_due ? t32_sensor_stream(vi, 0) : 0;/return t32_sensor_stream(vi, 0);/'
 mut off-rc core '/^static int t32_ioc_streamoff(/,/^}/{0,/return -1;/s/return -1;/return 0;/}'
 mut on-rc core '/^static int t32_ioc_streamon(/,/^}/{0,/return -1;/s/return -1;/return -22;/}'
 mut no-print core '/^static int t32_ioc_streamon(/,/^}/{/isp_printf(2,/d}'

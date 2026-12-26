@@ -134,6 +134,7 @@ struct t32_vi {
 	int registered;
 	int input_on;			/* S_INPUT enable */
 	int streaming;
+	int sensor_off_due;		/* the sensor's stream off failed: STREAMOFF / the close try it again (#2478) */
 	u32 width, height;
 	u32 isp_mem_pa, isp_mem_size;
 	u32 ipc_mem_pa, ipc_mem_size;
@@ -228,6 +229,7 @@ void t32_core_sensor_driver_gone(struct i2c_driver *drv)
 			vi->sd = NULL;
 			vi->registered = 0;
 			vi->streaming = 0;
+			vi->sensor_off_due = 0;
 			gone = 1;
 		}
 	}
@@ -365,15 +367,22 @@ static int t32_sensor_stream(struct t32_vi *vi, int on)
 		else
 			t32_ivdc_stream(0);
 	} else {
-		t32_hw_stream_off();
-		t32_ivdc_stream(0);
+		if (vi->streaming) {
+			t32_hw_stream_off();
+			t32_ivdc_stream(0);
+		}
 		if (stream)
 			ret = stream(vi->sd, &arg);
 		if (init)
 			init(vi->sd, &arg);
 	}
-	if (!ret)
-		vi->streaming = on;
+	/*
+	 * openimp #2478: the ISP is stopped, so a sensor that fails its stream off does not leave "streaming" set, or
+	 * the next STREAMON returns 0 without a start.  Vendor: the core state is 3 before the sensor call (T32
+	 * 0xb9a7c), only the VIN keeps state 4 on the error (0x4a70), so that a second stream off stops the sensor.
+	 */
+	vi->streaming = on && !ret;
+	vi->sensor_off_due = ret && (!on || vi->sensor_off_due);
 	return ret;
 }
 
@@ -1040,7 +1049,7 @@ static int t32_ioc_streamoff(struct t32_vi *vi)
 		isp_printf(2, "[ %s:%d ] the device hasn't been inited!\n", "ispcore_video_s_stream", T32_SSTREAM_LINE);
 		return -1;
 	}
-	return vi->streaming ? t32_sensor_stream(vi, 0) : 0;
+	return vi->streaming || vi->sensor_off_due ? t32_sensor_stream(vi, 0) : 0;
 }
 
 /*
@@ -1115,7 +1124,7 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 		break;
 	}
 	case T32_IOC_RELEASE_SENSOR:
-		if (vi->streaming)
+		if (vi->streaming || vi->sensor_off_due)
 			t32_sensor_stream(vi, 0);
 		t32_vi_release(vi);
 		break;
@@ -1849,7 +1858,7 @@ static int t32_isp_release(struct inode *inode, struct file *file)
 		for (i = 0; i < T32_MAX_VI; i++) {
 			struct t32_vi *vi = &core.vi[i];
 
-			if (vi->streaming)
+			if (vi->streaming || vi->sensor_off_due)
 				t32_sensor_stream(vi, 0);
 #ifndef TX_ISP_T33
 			if (vi->input_on)
@@ -2643,7 +2652,7 @@ void tx_isp_t32_core_exit(void)
 	t32_fs_stop_all();
 	mutex_lock(&core.lock);
 	for (i = 0; i < T32_MAX_VI; i++) {
-		if (core.vi[i].streaming)
+		if (core.vi[i].streaming || core.vi[i].sensor_off_due)
 			t32_sensor_stream(&core.vi[i], 0);
 		t32_vi_release(&core.vi[i]);
 	}
