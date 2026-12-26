@@ -13357,21 +13357,50 @@ static bool tx_isp_t30_param_range_valid(const u8 *cursor, size_t bytes,
 	return cursor <= end && bytes <= (size_t)(end - cursor);
 }
 
-static void tx_isp_t30_discard_param_manager(void)
+static void tx_isp_t30_free_parameters(struct tx_isp_t30_param_manager *param)
 {
-	struct tx_isp_t30_param_manager *param = tx_isp_t30_param_manager;
-
 	if (!param)
 		return;
-	init_tx_isp_customer_parameter(0);
 	kfree(param->data);
 	kfree(param->fw_data);
 	kfree(param);
+}
+
+static void tx_isp_t30_discard_param_manager(void)
+{
+	if (!tx_isp_t30_param_manager)
+		return;
+	init_tx_isp_customer_parameter(0);
+	tx_isp_t30_free_parameters(tx_isp_t30_param_manager);
 	tx_isp_t30_param_manager = NULL;
 }
 
+/* the live calibration tables = the day tables of the file (OEM 0xfa94 ff., on every core init) */
+static void tx_isp_t30_install_parameters(struct tx_isp_t30_param_manager *param)
+{
+	struct tx_isp_t30_calibrations *live = (struct tx_isp_t30_calibrations *)tmp_isp_param;
+	struct tx_isp_t30_lookup_table *day;
+	size_t used = 0;
+	size_t bytes;
+	u32 index;
+
+	for (index = 0; index < TX_ISP_T30_CALIBRATION_COUNT; index++) {
+		day = param->isp_param[0].table[index];
+		if (!live->table[index] || !day->ptr)
+			continue;
+		bytes = (size_t)day->rows * day->cols * day->width;
+		live->table[index]->ptr = (u8 *)param->fw_data + used;
+		live->table[index]->rows = day->rows;
+		live->table[index]->cols = day->cols;
+		live->table[index]->width = day->width;
+		memcpy(live->table[index]->ptr, day->ptr, bytes);
+		used += bytes;
+	}
+}
+
+/* read and check /etc/sensor/<sensor>.bin; the live tables stay untouched until the whole file is good */
 static struct tx_isp_t30_param_manager *
-tx_isp_t30_load_parameters(void *sensor_attr)
+tx_isp_t30_read_parameters(const char *sensor_name)
 {
 	struct tx_isp_t30_param_manager *param;
 	struct tx_isp_t30_calibrations *defaults;
@@ -13379,7 +13408,6 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 	struct tx_isp_t30_lookup_table *disk_table;
 	struct tx_isp_t30_lookup_table *day;
 	struct tx_isp_t30_lookup_table *night;
-	const char *sensor_name;
 	struct file *file;
 	mm_segment_t old_fs;
 	loff_t pos = 0;
@@ -13399,13 +13427,6 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_param_manager, isp_param) != 0x34);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_param_manager, param_table) != 0x8dc);
 	BUILD_BUG_ON(sizeof(struct tx_isp_t30_param_manager) != 0x22e0);
-	if (!sensor_attr || IS_ERR(sensor_attr))
-		return NULL;
-	sensor_name = *(const char **)sensor_attr;
-	if (!sensor_name || IS_ERR(sensor_name))
-		return NULL;
-	if (tx_isp_t30_param_manager)
-		return tx_isp_t30_param_manager;
 
 	param = kzalloc(sizeof(*param), GFP_KERNEL);
 	if (!param)
@@ -13508,11 +13529,6 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 		day->rows = disk_table->rows;
 		day->cols = disk_table->cols;
 		day->width = disk_table->width;
-		defaults->table[index]->ptr = (u8 *)param->fw_data + fw_used;
-		defaults->table[index]->rows = day->rows;
-		defaults->table[index]->cols = day->cols;
-		defaults->table[index]->width = day->width;
-		memcpy(defaults->table[index]->ptr, day->ptr, table_bytes);
 		fw_used += table_bytes;
 		cursor += sizeof(*disk_table) + table_bytes;
 
@@ -13548,6 +13564,9 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 	param->headers[1] = *disk_header;
 	cursor += sizeof(*disk_header);
 	if (disk_header->size) {
+		/* day and night block; the OEM reads both without a test of the size (openimp #2056) */
+		if (disk_header->size < 2 * 0xd0)
+			goto err_tables;
 		if (tx_isp_t30_param_crc32((u32 *)cursor,
 					     disk_header->size / sizeof(u32)) !=
 		    disk_header->crc)
@@ -13555,8 +13574,6 @@ tx_isp_t30_load_parameters(void *sensor_attr)
 		param->customer_buf = cursor;
 		param->customer = cursor;
 	}
-	tx_isp_t30_param_manager = param;
-	init_tx_isp_customer_parameter((u32)(uintptr_t)param->customer);
 	pr_debug("tx-isp-t30: loaded %s (%u bytes, %u table bytes)\n",
 	       file_name, (u32)file_size, (u32)fw_used);
 	return param;
@@ -13565,13 +13582,54 @@ err_tables:
 	pr_err("tx-isp-t30: calibration %s table layout is invalid\n",
 	       file_name);
 failed_param:
-	kfree(param->data);
-	kfree(param->fw_data);
-	kfree(param);
+	tx_isp_t30_free_parameters(param);
 	return NULL;
 failed_file:
 	filp_close(file, NULL);
 	goto failed_param;
+}
+
+/*
+ * OEM load_tx_isp_parameters (0xf6a4): every core init reads the file again and restores the live tables
+ * (openimp #2056; a cached manager kept runtime table edits and the bin of the first sensor until rmmod).  *slot is
+ * the core's pointer: NULL without a good file, the ISP then runs on the tables it has (built-in ones on the first
+ * start), like the OEM.  Beyond vendor: an unchanged file keeps the manager (tuning calls may hold pointers into it),
+ * and a file that cannot be read any more keeps the last good one of the same sensor.
+ */
+static void tx_isp_t30_load_parameters(void *sensor_attr, struct tx_isp_t30_param_manager **slot)
+{
+	static char loaded_sensor[32];
+	struct tx_isp_t30_param_manager *old = tx_isp_t30_param_manager;
+	struct tx_isp_t30_param_manager *param;
+	const char *sensor_name;
+
+	*slot = NULL;
+	if (!sensor_attr || IS_ERR(sensor_attr))
+		return;
+	sensor_name = *(const char **)sensor_attr;
+	if (!sensor_name || IS_ERR(sensor_name))
+		return;
+
+	param = tx_isp_t30_read_parameters(sensor_name);
+	if (param && old && param->data_size == old->data_size &&
+	    !memcmp(param->data, old->data, old->data_size)) {
+		tx_isp_t30_free_parameters(param);
+		param = old;
+	} else if (!param && old && !strncmp(sensor_name, loaded_sensor, sizeof(loaded_sensor) - 1)) {
+		pr_warn("tx-isp-t30: keeping the last calibration of %s\n", sensor_name);
+		param = old;
+	}
+	if (!param)
+		return;
+
+	tx_isp_t30_install_parameters(param);
+	init_tx_isp_customer_parameter((u32)(uintptr_t)param->customer);
+	*slot = param;
+	strlcpy(loaded_sensor, sensor_name, sizeof(loaded_sensor));
+	if (param != old) {
+		tx_isp_t30_param_manager = param;
+		tx_isp_t30_free_parameters(old);
+	}
 }
 
 /* OEM ispcore_core_ops_init (ko 0xe44c) */
@@ -13614,13 +13672,9 @@ int32_t ispcore_core_ops_init(void *ctx, int32_t value)
 			return -EPERM;
 		}
 
-		tuning->param =
-			tx_isp_t30_load_parameters(
-				*(void **)((char *)core + 0x120));
-		if (!tuning->param) {
-			pr_err("tx-isp-t30: ISP calibration load failed\n");
-			return -EINVAL;
-		}
+		tx_isp_t30_load_parameters(*(void **)((char *)core + 0x120), &tuning->param);
+		if (!tuning->param)
+			pr_err("tx-isp-t30: no calibration file, running with the built-in tables\n");
 		apical_init();
 		system_program_interrupt_event(0xd, 50);
 		thread = kthread_run(isp_fw_process, NULL,
