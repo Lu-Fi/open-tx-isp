@@ -6,11 +6,11 @@ tisp_csc_user_preset	csc_manual	# vendor tisp_set_user_csc stores the 60-byte us
 tiziano_MMatrix	MMatrix	# T31 BCSH RGB->YUV matrix (tiziano_bcsh_Toffset_RGB2YUV argument), oracle triage 2026-12-05
 tiziano_gamma_lut_linear	tiziano_gamma_lut	# T31 linear gamma LUT (gamma_lut_now target), oracle triage 2026-12-05
 data_9a920	bcsh_brightness+0x1	soc=t31	# T31 sharpen gain_old (vendor .data+0x27c60, tiziano_sharpen_dn_params_refresh @0x2cfd0 passes it to tisp_sharpen_all_reg_refresh; openimp #539)
-tisp_gb_blc_offset+0x0	tisp_gb_blc_r	soc=t31	# T31 (openimp #539): our [5][9] GB black-level table = the vendor arrays r/gr/gb/b/ir (tisp_gb_dn_params_refresh @vendor passes each to tisp_simple_intp)
-tisp_gb_blc_offset+0x24	tisp_gb_blc_gr	soc=t31
+tisp_gb_blc_offset+0x0	tisp_gb_blc_ir	soc=t31	# T31 (openimp #2029): our [5][9] GB black-level table = the vendor arrays in memory order ir/b/gb/gr/r (.data 0x27660/0x27684/0x276a8/0x276cc/0x276f0)
+tisp_gb_blc_offset+0x24	tisp_gb_blc_b	soc=t31
 tisp_gb_blc_offset+0x48	tisp_gb_blc_gb	soc=t31
-tisp_gb_blc_offset+0x6c	tisp_gb_blc_b	soc=t31
-tisp_gb_blc_offset+0x90	tisp_gb_blc_ir	soc=t31
+tisp_gb_blc_offset+0x6c	tisp_gb_blc_gr	soc=t31
+tisp_gb_blc_offset+0x90	tisp_gb_blc_r	soc=t31
 data_a0df0	IspAeFlag+0x10	soc=t31	# T31 AE trigger flags = IspAeFlag words (vendor tisp_ae_s_at_list @0x53078..0x5308c, openimp #539)
 data_a0df4	IspAeFlag+0x14	soc=t31	# T31 AE trigger flags = IspAeFlag words (vendor tisp_ae_s_at_list @0x53078..0x5308c, openimp #539)
 data_a0df8	IspAeFlag+0x18	soc=t31	# T31 AE trigger flags = IspAeFlag words (vendor tisp_ae_s_at_list @0x53078..0x5308c, openimp #539)

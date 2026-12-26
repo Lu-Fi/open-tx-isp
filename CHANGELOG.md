@@ -506,6 +506,9 @@ Host proofs only (no camera); device / QEMU proofs owed where named.
   exchanged in every Bayer order. The lists now go to [36, 27, 18, 9, 0].
 - Proof: `t31_gb_blc_2029_check` (bank order and memory order read from the stock ko, 5 mutants). Not device-tested
   (visible only with unequal channel lists, e.g. WDR bins).
+- The binary oracle had the same wrong list order (`tools/ko_emu/specgen_alias.tsv`) and reported the old loader as equal. Order
+  corrected: the old loader is a DEVIATION, the new one equal. `tisp_gb_blc_again_interp` (all 20 Bayer codes, 300 cases, 4/4
+  mutants) shows that every list reaches the vendor's register (openimp #2511).
 
 ## 2026-12-24: T31 DEIR IR update runs (RGB-IR sensors) (openimp #2030)
 - `gib_ir_mode` started {0, 0}, so `tisp_gib_deir_ir_update` never interpolated the DEIR tables. Stock .data:
