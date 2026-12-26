@@ -128,6 +128,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T30 firmware API: AWB range low, register writes, test pattern and histogram like the vendor (openimp #2068)
+- `awb_range_low` (stock tx-isp-t30.ko 0x21ccc) dropped the interpolated R/G value and stored the gain of the lower table
+  point; R/G and B/G are now both interpolated and cut to 16 bits (0x220e8, 0x22110). Low end of the AWB range was too red
+  or too blue between two table points.
+- `register_value` (0x2322c) took its value as `char`: 16- and 32-bit register writes lost the upper bits.
+- `test_pattern` (0x2074c) tests the pattern number (0..3), not the context pointer; any number was written before.
+- `histogram_lum` (0x213d8) enables the ISP interrupts only when the interrupt lock is free.
+- Kept and documented (docs/BEYOND_VENDOR.md): return codes of `sharpening_strength`, `exposure_log2` and
+  `selftest_sensor_interface`, ids 0x80 / 0x81, the first CCM at init, the Iridix statistics bits.
+- Guard `t30_fw_api_2068_check`: vendor oracle, 5000 cases, 0 mismatches, the five old forms fail. No camera run.
+
 ## 2026-12-26: T30 lifecycle error paths: no leak per ISP start, no double unregister (openimp #2071)
 - `init_semaphore` allocated a new firmware semaphore at every core init and never freed the old one (stock 0x10850 too);
   there is one now. An allocation failure left the firmware thread spinning.
