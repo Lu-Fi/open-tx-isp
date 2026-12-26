@@ -806,6 +806,9 @@ the hang twice: output stop, then REQBUFS 0 cleared the output's MSCA address
 FIFO (`tisp_channel_main_fifo_clear`, error IRQ 0x20 right after), and the
 next output enable with the input running froze the SoC within 3 jiffies.
 The 2024 Cinnado stock module never clears that FIFO.
+(Update 2026-12-26, openimp #2522: the H20250310a module does clear it, at
+0x705d0. The two address FIFOs 0xf019c / 0xf01a0 are cleared again, only the
+two done FIFOs 0xf01a4 / 0xf01a8 are left out; no hang.)
 `t41_msca_freebufs_fifo_clear=0` (new default) skips it: ch0 1920x1080 +
 ch1 1280x720 AutoZoom restart (zr0+zr1) 10/10 and 3/3 cycles, ch1 1600x900
 and 1920x1080 5/5 each, 60/60 frames per channel and cycle, ch1 picture
