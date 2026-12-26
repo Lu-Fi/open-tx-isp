@@ -9232,163 +9232,54 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003708 origin=fragment_seed original=vic_mdma_enable */
-int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
+int64_t vic_mdma_enable(uintptr_t vic, uint32_t index, uint32_t unused, uint32_t wdr, uint32_t buf_num, uint32_t buf_phys, uint32_t fmt_arg)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uintptr_t *t5 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* openimp #1658: buf_num / buf_phys / fmt_arg are the vendor's stack arguments (16/20/24(sp), ko 0x3750..0x375c);
+     * the lift read them as zeroed locals.  Same register program as the T40 twin, without the per-input window. */
+    uintptr_t slot = vic + index * 96;                      /* per-input geometry, 96-byte stride */
+    uint32_t width = *(uint32_t *)(slot + 0x114), height = *(uint32_t *)(slot + 0x118);
+    uint32_t fmt = (uint8_t)fmt_arg, num = buf_num, pa = buf_phys;
+    uint32_t line = fmt == 7 ? width : width << 1;
+    uint32_t p = line * height;                             /* one plane */
+    volatile uint32_t *r = (volatile uint32_t *)*(uintptr_t *)(vic + 0xe8);
 
-    v0 = 96;
-    a2 = a1 * (uintptr_t)v0;
-
-    t1 = local_18;
-    t2 = 7;
-    v1 = local_10;
-    t4 = local_14;
-    v0 = a2 + a0;
-    a2 = *(uint32_t *)((char *)v0 + 276);
-    t0 = *(uint32_t *)((char *)v0 + 280);
-
-    v0 = a2 * t0;
-    if (LIFT_LIKELY(t1 != t2)) {
-
-        a2 = a2 << 1;
-        v0 = t0 * a2;
-
+    (void)unused;
+    vic_mdma_ch0_set_buff_index = 4;
+    vic_mdma_ch1_set_buff_index = 4;
+    vic_mdma_bypass_onoff = 1;
+    vic_mdma_ch0_sub_get_num = num;
+    if (wdr)
+        vic_mdma_ch1_sub_get_num = num;
+    r[0x308 / 4] = 1;
+    r[0x304 / 4] = width << 16 | height;
+    r[0x310 / 4] = line;
+    r[0x314 / 4] = line;
+    r[0x318 / 4] = pa;
+    if (wdr) {                                              /* WDR: ch0 even planes, ch1 odd planes */
+        r[0x31c / 4] = pa + 2 * p;
+        r[0x320 / 4] = pa + 4 * p;
+        r[0x324 / 4] = pa + 6 * p;
+        r[0x328 / 4] = pa + 8 * p;
+    } else {
+        r[0x31c / 4] = pa + p;
+        r[0x320 / 4] = pa + 2 * p;
+        r[0x324 / 4] = pa + 3 * p;
+        r[0x328 / 4] = pa + 4 * p;
     }
-    t0 = 4;
-    t2 = (uint32_t *)&vic_mdma_ch0_set_buff_index;
-
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch0_set_buff_index)) = t0;
-    t2 = (uint32_t *)&vic_mdma_ch1_set_buff_index;
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_set_buff_index)) = t0;
-    t0 = (uintptr_t)&vic_mdma_bypass_onoff;
-    t2 = 1;
-    *(uint32_t *)((char *)((char *)&vic_mdma_bypass_onoff)) = t2;
-    t0 = (uintptr_t)&vic_mdma_ch0_sub_get_num;
-
-    *(uint32_t *)((char *)t0 + 0) = v1;
-    if (LIFT_LIKELY(a3 != 0)) {
-
-        t0 = (uintptr_t)&vic_mdma_ch1_sub_get_num;
-
-        *(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num)) = v1;
-
+    r[0x340 / 4] = pa + p;
+    r[0x344 / 4] = pa + 3 * p;
+    r[0x348 / 4] = pa + 5 * p;
+    r[0x34c / 4] = pa + 7 * p;
+    r[0x350 / 4] = pa + 9 * p;
+    if (fmt == 7) {
+        r[0x32c / 4] = pa + p;
+        r[0x330 / 4] = pa + 3 * p;
+        r[0x334 / 4] = pa + 5 * p;
+        r[0x338 / 4] = pa + 7 * p;
+        r[0x33c / 4] = pa + 9 * p;
     }
-    t0 = *(uint32_t *)((char *)a0 + 232);
-    t2 = 1;
-    *(uint32_t *)((char *)t0 + 776) = t2;
-    t0 = 96;
-    t2 = a1 * t0;
-    t0 = (uintptr_t)t2 + a0; /* #1264: t2 is a pointer type, "t2 + a0" scaled a0 by 4 (oops in snapraw with a pool) */
-    a1 = *(uint32_t *)((char *)t0 + 276);
-    t0 = *(uint32_t *)((char *)t0 + 280);
-    t2 = (uintptr_t)v0 + (uintptr_t)t4;
-    a1 = a1 << 16;
-    a1 = a1 | t0;
-    t0 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)t0 + 772) = a1;
-    a1 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a1 + 784) = a2;
-    a1 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a1 + 788) = a2;
-    t5 = *(uint32_t *)((char *)a0 + 232);
-    a2 = (uintptr_t)v0 + (uintptr_t)t2;
-    t0 = v0 + a2;
-    a1 = (uintptr_t)v0 << 1;
-    t3 = v0 + t0;
-    *(uint32_t *)((char *)t5 + 792) = t4;
-
-    if (a3 == 0) { goto vic_mdma_enable0x180; }
-
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 796) = a2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 800) = t3;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    a2 = a1 + (uintptr_t)t3;
-    *(uint32_t *)((char *)a3 + 804) = a2;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    a2 = a2 + a1;
-    *(uint32_t *)((char *)a3 + 808) = a2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-
-vic_mdma_enable0xf8:
-    v0 = (uintptr_t)v0 + (uintptr_t)t3;
-
-    *(uint32_t *)((char *)a2 + 832) = t2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 836) = t0;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 840) = v0;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    a2 = v0 + a1;
-    a1 = a2 + a1;
-    *(uint32_t *)((char *)a3 + 844) = a2;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 848) = a1;
-    a3 = 7;
-
-    if (LIFT_LIKELY(t1 == a3)) {
-
-        a3 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)a3 + 812) = t2;
-        a3 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)a3 + 816) = t0;
-        a3 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)a3 + 820) = v0;
-        v0 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)v0 + 824) = a2;
-        v0 = *(uint32_t *)((char *)a0 + 232);
-        *(uint32_t *)((char *)v0 + 828) = a1;
-
-    }
-    v0 = v1 < 8;
-
-    a0 = *(uint32_t *)((char *)(a0) + 232);
-    if (v0 != 0) { goto vic_mdma_enable0x1a8; }
-
-    v1 = 0x80080020;
-
-vic_mdma_enable0x170:
-    v1 = (uintptr_t)v1 | (uintptr_t)t1;
-
-    *(uint32_t *)((char *)a0 + 768) = v1;
-
-    return (int64_t)v0;
-
-    /* asm: 3884:	00000000 	nop */
-
-vic_mdma_enable0x180:
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 796) = t2;
-    a3 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a3 + 800) = a2;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 804) = t0;
-    a2 = *(uint32_t *)((char *)a0 + 232);
-    *(uint32_t *)((char *)a2 + 808) = t3;
-
-    a2 = *(uint32_t *)((char *)(a0) + 232);
-    goto vic_mdma_enable0xf8;
-
-vic_mdma_enable0x1a8:
-    v0 = 2147483648;
-    v1 = (uintptr_t)v1 << 16;
-    v0 = v0 + 32;
-
-    v1 = (uintptr_t)v1 | (uintptr_t)v0;
-    goto vic_mdma_enable0x170;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    r[0x300 / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000038c4 origin=fragment_seed original=isp_vic_cmd_set */
