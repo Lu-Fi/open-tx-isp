@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T21 driver package: AF metric, exposure time, tuning bin, error paths, error counters (openimp #1972, #1984, #1985, #1986, #1988, #1997, #2531)
+- #1972 The AF statistics interrupt of the stock module runs (`af_interrupt_static` 0x2e1a4 with `tisp_af_get_statistics`
+  and `Tiziano_af_fpga`, new `tx_isp_t21_af.inc` on the T31 AF code): the AF metric was a constant. Same results as the
+  vendor code on random statistics; on the PC420 (.27) one run per frame with a live focus value.
+- #2531 Exposure time in 64 bit: no wrap above 4294 lines (5 fps in the dark: 80000 us).
+- #1997 The tuning bin is read into a vmalloc buffer, no contiguous 128 KiB at every stream start any more.
+- #1986 A refused activate leaves no clock on; no pointer to freed memory after a failed probe; the tuning node and the
+  colour setters do not reach registers while the ISP clocks are off.
+- #1985 The error counters of the stock ISP interrupt and the `debug :` line of /proc/jz/isp/isp-m0; the frame channel
+  messages print the real FIFO status.
+- #1988 Netlink tuning: CAP_NET_ADMIN, array length and register offset are checked.
+- #1984 DESTROY_LINKS returns the result of the link teardown like stock.
+- Guards: `tests/check_t21_pkg1226.sh` (oracle against tx-isp-t21.ko, source and built mutants), counters in
+  `oracle_t21_isr_fc.py`. Beyond-vendor rows in docs/BEYOND_VENDOR.md.
+
 ## 2026-12-26: T23 runtime SetSensorFPS reaches the lifted stock AE, the new frame rate takes effect at once (openimp #2089)
 - `regtrace_t23_sensor_fps_apply` only rebuilt the HLIL ladder after a runtime frame rate change; the lifted stock AE
   (default `source_ae_oem=1`) kept `sensor_ctrl`, `sensor_info` (fps, VTS, HTS, it limits), `tisp_ae_ctrls` it max and

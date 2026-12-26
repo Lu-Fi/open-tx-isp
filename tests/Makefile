@@ -5475,3 +5475,9 @@ CHECK_TARGETS += t41_msca_fifo_2500_check
 .PHONY: t41_msca_fifo_2500_check
 t41_msca_fifo_2500_check:
 	sh ./check_t41_msca_fifo_2500.sh --mutate
+
+# T21 driver package 2026-12-26: openimp #1972 #1984 #1985 #1986 #1988 #1997 #2531
+CHECK_TARGETS += check_t21_pkg1226
+.PHONY: check_t21_pkg1226
+check_t21_pkg1226:
+	sh ./check_t21_pkg1226.sh --mutate
