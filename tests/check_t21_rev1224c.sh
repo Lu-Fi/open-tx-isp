@@ -1,7 +1,7 @@
 #!/bin/sh
 # check_t21_rev1224c.sh [--mutate]   (T21 driver review 2026-12-24: openimp #1973, #1987, #1989)
 #  - #1973: the netlink tuning entries tisp_ae_param_array_get / _set forward to the rewritten twins of the ioctl
-#    path; the second, older tiziano_ae_set_hardware_param / tiziano_deflicker_expt have no caller.  Oracle: the vendor
+#    path; the second, older tiziano_ae_set_hardware_param / tiziano_deflicker_expt are gone.  Oracle: the vendor
 #    functions (tx-isp-t21.ko 0x2d73c / 0x2d8fc) against our GLOBAL entries (oracle_t21_ae_param.py --public).
 #  - #1987: every event block handed to tisp_event_push has 12 words (it reads words 4..11).
 #  - #1989: the "not support" / "can not support" error prints use the vendor's argument order (format, function,
@@ -16,6 +16,8 @@ src() {	# src <dir with the T21 sources>
 	python3 - "$1" <<'PY'
 import re, sys
 d = sys.argv[1]; r = open(d + "/tx_isp_t21_recovered.c").read(); inc = open(d + "/tx_isp_t21_adr_oem.inc").read(); bad = []
+for name in ("tiziano_ae_set_hardware_param", "tiziano_deflicker_expt"):
+    if re.search(r"^(static )?(noinline )?int32_t %s\(" % name, r, re.M): bad.append("second %s in tx_isp_t21_recovered.c" % name)
 for op, args in (("get", r"\(uint32_t\)param_id,\s*\(uint32_t\)\(uintptr_t\)dst, \(uint32_t\)\(uintptr_t\)size_out, 0\)"),
                  ("set", r"\(uint32_t\)param_id,\s*\(uint32_t\)data, \(uint32_t\)\(uintptr_t\)len, 0\)")):
     m = re.search(r"^int32_t tisp_ae_param_array_%s\([^)]*\)\n\{\n(.*?)^\}" % op, r, re.M | re.S)
@@ -47,6 +49,7 @@ if [ $mut = 1 ]; then
 	sm wb_mode_name_as_format tx_isp_t21_recovered.c 's/isp_printf(2, "%s:%d::Can not support this mode!!!\\n", "tisp_s_wb_mode", 959);/isp_printf(2, "tisp_s_wb_mode", "%s:%d::Can not support this mode!!!\\n");/'
 	sm mdns_printk tx_isp_t21_recovered.c 's/isp_printf(2, "%s,%d: mdns not support param id %d\\n", "tisp_mdns_param_array_get", 2392, param_id);/((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)((void *)(uintptr_t)2), (uintptr_t)("%s,%d: mdns not support param id %d\\n"), (uintptr_t)("tisp_mdns_param_array_get"), (uintptr_t)(2392), (uintptr_t)(param_id));/'
 	sm ae_set_own_body tx_isp_t21_recovered.c '/^int32_t tisp_ae_param_array_set(int32_t param_id, int32_t data, int32_t \*len)$/,/^}/{s/^\treturn (int32_t)LIFT_CALL(L_tisp_ae_param_array_set, (uint32_t)param_id,$/\ttrig = 1;\n&/}'
+	sm second_hw_param tx_isp_t21_recovered.c 's/^int32_t tisp_ae_param_array_set(int32_t param_id, int32_t data, int32_t \*len)$/int32_t tiziano_ae_set_hardware_param(void) { return 0; }\n&/'
 fi
 KO=${T21_OEM_KO:-}
 if [ ! -r "$KO" ] || [ ! -r "${T21_RECOVERED_NOINL_O:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
