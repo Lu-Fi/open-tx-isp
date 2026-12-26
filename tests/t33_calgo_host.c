@@ -1,6 +1,6 @@
 /*
- * t33_calgo_host: the T33 custom AE / AWB library ioctls (driver/t32/tx_isp_t32_calgo.c, openimp #805,
- * beyond the vendor) on host shims.  Checks: request checks (cookie, num, busy, not open), the get blocks for
+ * t33_calgo_host: the T33 / T32 custom AE / AWB library ioctls (driver/t32/tx_isp_t32_calgo.c, openimp #805,
+ * T32 #2516: built without TX_ISP_T33) on host shims.  Checks: request checks (cookie, num, busy, not open), the get blocks for
  * the next statistics frame and answers -EAGAIN after the timeout (no busy loop), the info and init blocks
  * land at +8, a result goes to the manual path only with change != 0 (save on the first one), the close
  * restores only after a result and wakes a waiting get (-EINVAL), a signal is passed on, other commands
@@ -63,7 +63,11 @@ int t33_tb_calgo_ae_apply(u32 ch, const u32 *v, u8 *save, bool first)
 	return 0;
 }
 void t33_tb_calgo_ae_restore(u32 ch, const u8 *save) { (void)ch; ae_restore++; CHECK(save[0] == 0x3c && save[40] == 0x3c, "AE restore gets the saved state"); }
-int t33_tb_calgo_awb_info(u32 ch, u8 *info) { (void)ch; awb_info_calls++; memset(info, 0x5a, T33_CALGO_AWB_INFO); return 0; }
+static u32 win_in[2];		/* T32: the brightness window the library asked for, words 4 / 5 of the info */
+static int awb_lib_on;
+void t33_tb_calgo_awb_init(u32 ch, u8 *init) { (void)ch; memset(init, 0, T33_CALGO_AWB_INIT); init[0] = 1; init[12] = 32; }
+void t32_awbc_calgo_open(bool on) { awb_lib_on = on; }
+int t33_tb_calgo_awb_info(u32 ch, u8 *info) { (void)ch; awb_info_calls++; memcpy(win_in, info + 16, 8); memset(info, 0x5a, T33_CALGO_AWB_INFO); return 0; }
 int t33_tb_calgo_awb_apply(u32 ch, u32 r, u32 b, u32 *save, bool first)
 {
 	(void)ch;
@@ -158,7 +162,13 @@ int main(void)
 	CHECK(io(T33_IOC_AWB_ALGO_OPEN, buf) == 0, "AWB open");
 	CHECK(((u8 *)buf)[8] == 1 && ((u8 *)buf)[8 + 12] == 32 && ((u8 *)buf)[8 + T33_CALGO_AWB_INIT] == 0, "AWB init attr");
 	hook_mode = 2;
+	buf[2 + 4] = 11;
+	buf[2 + 5] = 222;
 	CHECK(io(T33_IOC_AWB_ALGO_GET, buf) == 0 && ((u8 *)buf)[8 + T33_CALGO_AWB_INFO - 1] == 0x5a, "AWB get");
+#ifndef TX_ISP_T33
+	CHECK(win_in[0] == 11 && win_in[1] == 222, "AWB get hands over the window %u %u", win_in[0], win_in[1]);
+	CHECK(awb_lib_on == 1, "AWB block knows the open library");
+#endif
 	memset(set, 0, sizeof(set));
 	set[0] = T33_CALGO_COOKIE;
 	set[2] = 1;
@@ -168,6 +178,7 @@ int main(void)
 	set[3] = 500;
 	CHECK(io(T33_IOC_AWB_ALGO_SET, set) == 0 && awb_apply == 1 && awb_apply_first == 1 && last_r == 500 && last_b == 400, "AWB result");
 	CHECK(io(T33_IOC_AWB_ALGO_CLOSE, hdr) == 0 && awb_restore == 1, "AWB close restores");
+	CHECK(awb_lib_on == 0, "AWB block knows the close");
 	/* a dead client: the release of another file leaves the library alone, the opener's release unregisters it */
 	memset(buf, 0, sizeof(buf));
 	buf[0] = T33_CALGO_COOKIE;
@@ -185,6 +196,6 @@ int main(void)
 	if (fails)
 		printf("t33_calgo_host: %d FAIL\n", fails);
 	else
-		printf("t33_calgo_host: ok\n");
+		printf("%s_calgo_host: ok\n", CALGO_TAG + 7);
 	return fails != 0;
 }

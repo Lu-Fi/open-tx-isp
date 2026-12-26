@@ -59,4 +59,6 @@ void t33_tb_calgo_ae_restore(u32 ch, const u8 *save);
 int t33_tb_calgo_awb_info(u32 ch, u8 *info);
 int t33_tb_calgo_awb_apply(u32 ch, u32 r, u32 b, u32 *save, bool first);
 void t33_tb_calgo_awb_restore(u32 ch, const u32 *save);
+void t33_tb_calgo_awb_init(u32 ch, u8 *init);
+void t32_awbc_calgo_open(bool on);
 #endif

@@ -3033,7 +3033,15 @@ t33_bin_sel_1938_check:
 	CC="$(CC)" sh ./check_t33_bin_sel_1938.sh ../driver
 
 t33_calgo_host:
-	$(CC) -O1 -Wall -Wextra -Werror -Wno-unused-function -I. -I../driver/t32 t33_calgo_host.c -o /tmp/t33_calgo_host.$$$$ && /tmp/t33_calgo_host.$$$$; r=$$?; rm -f /tmp/t33_calgo_host.$$$$; exit $$r
+	set -e; t=$$(mktemp -d); trap 'rm -rf "$$t"' EXIT; for d in TX_ISP_T33 TX_ISP_T32_BUILD; do \
+		$(CC) -O1 -Wall -Wextra -Werror -Wno-unused-function -D$$d -I. -I../driver/t32 t33_calgo_host.c -o $$t/h; $$t/h; done
+
+# openimp #2516: the T32 blocks of a custom AE / AWB library (init, statistics, brightness window) against the
+# oracle-checked ports of the vendor tisp_ae_algo_* / tisp_awb_algo_*, and the wiring of the ioctls + mutants
+.PHONY: t32_calgo_2516_check
+CHECK_TARGETS += t32_calgo_2516_check
+t32_calgo_2516_check:
+	CC="$(CC)" sh ./check_t32_calgo_2516.sh ../driver
 
 t33_ivdc_timeout_host:
 	$(CC) -O1 -fno-pie -Wall -Wextra -Werror -Wno-unused-function -I./t32_oracle -I../driver/t32 t33_ivdc_timeout_host.c t32_oracle/env.c -no-pie -o /tmp/t33_ivdc_timeout_host.$$$$ && /tmp/t33_ivdc_timeout_host.$$$$; r=$$?; rm -f /tmp/t33_ivdc_timeout_host.$$$$; exit $$r

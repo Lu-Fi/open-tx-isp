@@ -29,6 +29,7 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops);
 void tx_isp_subdev_deinit(void *sd);
 
 u32 t32_core_sensor_fps(void);
+u32 t32_core_wdr(u32 vinum);
 int t32_core_sensor_size(u32 *w, u32 *h);
 unsigned int t32_core_memopt(void);
 int t32_core_isp_mem(u32 *pa);
@@ -409,7 +410,9 @@ void t33_evq_free(void);
 int t32_core_sensor_ae_src(const u8 **video_in, const u8 **attr);
 u32 t32_core_sensor_alloc_again(u32 log2_q16, u32 *reg);
 int t32_core_sensor_set_fps(u32 fps);
-/* tx_isp_t32_calgo.c: custom AE / AWB libraries (openimp #805, beyond the vendor) */
+void t33_tunblk_hist_bins(u32 ch, u8 *bins);
+#endif
+/* tx_isp_t32_calgo.c: custom AE / AWB libraries (openimp #805: beyond the T33 vendor module; T32 #2516: as the vendor) */
 #include "tx_isp_t33_calgo.h"
 long t33_calgo_ioctl(const void *file, unsigned int cmd, unsigned long arg);
 void t33_calgo_release(const void *file);
@@ -423,9 +426,10 @@ void t33_tb_calgo_ae_restore(u32 ch, const u8 *save);
 int t33_tb_calgo_awb_info(u32 ch, u8 *info);
 int t33_tb_calgo_awb_apply(u32 ch, u32 r, u32 b, u32 *save, bool first);
 void t33_tb_calgo_awb_restore(u32 ch, const u32 *save);
-void t33_tunblk_hist_bins(u32 ch, u8 *bins);
-void t33_awbc_cur_gain(u32 *r, u32 *b);		/* tx_isp_t33_awbc.c */
-#endif
+void t33_tb_calgo_awb_init(u32 ch, u8 *init);
+void t32_awbc_calgo_lum(u32 *th);		/* tx_isp_t32_awbc.c */
+void t32_awbc_calgo_open(bool on);
+void t33_awbc_cur_gain(u32 *r, u32 *b);		/* both AWB drivers */
 /* sensor mirror / flip of 0x73 (tx_isp_core_shvflip; T33 #669, T32 #689) */
 void t33_core_flip_request(u32 ch, u32 mode);	/* tx_isp_t32_hw.c */
 int t32_core_sensor_flip(u32 ch, u32 mode, u32 *frames);	/* tx_isp_t32_core.c: sensor ioctl 0x2000010 */

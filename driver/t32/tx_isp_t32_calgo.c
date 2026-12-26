@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * T33 custom AE / AWB libraries (IMP_ISP_SetAeAlgoFunc / SetAwbAlgoFunc,
- * openimp #805; beyond the vendor, user OK 2026-11-22).
+ * T33 / T32 custom AE / AWB libraries (IMP_ISP_SetAeAlgoFunc / SetAwbAlgoFunc,
+ * openimp #805; on the T33 beyond the vendor, user OK 2026-11-22; T32 #2516).
  *
  * The vendor libimp 2.0.2.1 uses the T40 protocol (cookie 0x013501f4,
  * request { cookie, num, payload }) on /dev/tx-isp:
@@ -17,6 +17,10 @@
  * (ispcore_core_ops_ioctl 0x103680, jump table .rodata +17404 -> 0x103f60)
  * and maps -ENOIOCTLCMD to 0 (0x104124): no algorithm, the get returns at
  * once with zeros, the set has no effect.
+ * The vendor tx-isp-t32.ko runs them (ispcore_core_ops_ioctl 0xbbb80, open /
+ * get / set 0xbc284 / 0xbc384 / 0xbc704, AWB 0xbc520 / 0xbc54c): same sizes,
+ * a get waits 200 jiffies for the frame's completion (0x35bdc, 0x3fd00) and
+ * then fails with -62.  Ours answers -EAGAIN, and one tag / wait for both.
  *
  * Here: the get blocks until the next AE / AWB statistics frame of the live
  * per-frame AE / AWB (t33_calgo_ae_tick / _awb_tick at the end of their
@@ -63,6 +67,12 @@ struct t33_calgo {
 	u32 opens, gets, sets, timeouts;
 };
 
+#ifdef TX_ISP_T33
+#define CALGO_TAG	"tx-isp-t33"
+#else
+#define CALGO_TAG	"tx-isp-t32"
+#endif
+
 static struct t33_calgo ca[2];	/* 0 = AE, 1 = AWB */
 static DEFINE_MUTEX(calgo_lock);
 static bool calgo_ready;
@@ -91,7 +101,7 @@ static void calgo_tick(int k)
 void t33_calgo_ae_tick(void) { calgo_tick(0); }
 void t33_calgo_awb_tick(void) { calgo_tick(1); }
 
-/* { cookie, num }: one sensor on the T33 (num 0) */
+/* { cookie, num }: one sensor (num 0) */
 static int calgo_hdr(unsigned long arg, u32 *hdr)
 {
 	if (copy_from_user(hdr, (void __user *)arg, T33_CALGO_HDR))
@@ -110,10 +120,14 @@ static int calgo_open(int k, const void *file, unsigned long arg)
 	if (ret)
 		return ret;
 	if (k) {
+#ifdef TX_ISP_T33
 		memset(init, 0, sizeof(init));
 		init[0] = 1;		/* IMPISPAWBStatisAttr.awb_sta_en */
 		init[12] = 32;		/* local.node_h / node_v: the 32 x 32 zone grid */
 		init[13] = 32;
+#else
+		t33_tb_calgo_awb_init(0, init);
+#endif
 	} else {
 		t33_tb_calgo_ae_init(0, init);
 	}
@@ -138,9 +152,13 @@ static int calgo_open(int k, const void *file, unsigned long arg)
 	ca[k].owner = file;
 	ca[k].seen = atomic_read(&ca[k].seq);
 	ca[k].opens++;
+#ifndef TX_ISP_T33
+	if (k)
+		t32_awbc_calgo_open(true);
+#endif
 	WRITE_ONCE(ca[k].open, true);
 	mutex_unlock(&calgo_lock);
-	isp_printf(1, "tx-isp-t33: custom %s library open\n", k ? "AWB" : "AE");
+	isp_printf(1, CALGO_TAG ": custom %s library open\n", k ? "AWB" : "AE");
 	return 0;
 }
 
@@ -153,6 +171,10 @@ static void calgo_drop_locked(int k)
 		else
 			t33_tb_calgo_ae_restore(0, ca[k].ae_save);
 	}
+#ifndef TX_ISP_T33
+	if (k)
+		t32_awbc_calgo_open(false);
+#endif
 	WRITE_ONCE(ca[k].open, false);
 	ca[k].owner = NULL;
 	kfree(ca[k].info);
@@ -162,7 +184,7 @@ static void calgo_drop_locked(int k)
 static void calgo_closed(int k, const char *why)
 {
 	wake_up_interruptible_all(&ca[k].wq);
-	isp_printf(1, "tx-isp-t33: custom %s library %s (%u gets, %u sets, %u timeouts)\n",
+	isp_printf(1, CALGO_TAG ": custom %s library %s (%u gets, %u sets, %u timeouts)\n",
 		   k ? "AWB" : "AE", why, ca[k].gets, ca[k].sets, ca[k].timeouts);
 }
 
@@ -212,7 +234,12 @@ static int calgo_get(int k, unsigned long arg)
 	u32 hdr[2];
 	int seen, ret = calgo_hdr(arg, hdr);
 	long w;
+#ifndef TX_ISP_T33
+	u32 win[2] = { 0, 0 };	/* IMPISPAwbInfo.bright_min / bright_max, set by the library in its last handle call */
 
+	if (!ret && k && copy_from_user(win, (u8 __user *)arg + T33_CALGO_HDR + 16, sizeof(win)))
+		ret = -EFAULT;
+#endif
 	if (ret)
 		return ret;
 	mutex_lock(&calgo_lock);
@@ -235,6 +262,10 @@ static int calgo_get(int k, unsigned long arg)
 		ret = -EAGAIN;
 	} else {
 		ca[k].seen = atomic_read(&ca[k].seq);
+#ifndef TX_ISP_T33
+		if (k)
+			memcpy(ca[k].info + 16, win, sizeof(win));
+#endif
 		ret = k ? t33_tb_calgo_awb_info(0, ca[k].info) : t33_tb_calgo_ae_info(0, ca[k].info);
 		if (!ret && copy_to_user((u8 __user *)arg + T33_CALGO_HDR, ca[k].info, calgo_info_len[k]))
 			ret = -EFAULT;
@@ -299,7 +330,7 @@ long t33_calgo_ioctl(const void *file, unsigned int cmd, unsigned long arg)
 
 void t33_calgo_show(struct seq_file *m)
 {
-	seq_printf(m, "t33 custom algo: ae open %d opens %u gets %u sets %u timeouts %u, awb open %d opens %u gets %u sets %u timeouts %u\n",
-		   ca[0].open, ca[0].opens, ca[0].gets, ca[0].sets, ca[0].timeouts,
+	seq_printf(m, "%s custom algo: ae open %d opens %u gets %u sets %u timeouts %u, awb open %d opens %u gets %u sets %u timeouts %u\n",
+		   CALGO_TAG + 7, ca[0].open, ca[0].opens, ca[0].gets, ca[0].sets, ca[0].timeouts,
 		   ca[1].open, ca[1].opens, ca[1].gets, ca[1].sets, ca[1].timeouts);
 }

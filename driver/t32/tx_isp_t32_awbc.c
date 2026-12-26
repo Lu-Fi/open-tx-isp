@@ -51,7 +51,8 @@ static struct t32_awb_init ai;
 static struct t32_awb_ctd *ctd;
 static struct t32_awb_proc proc;
 static u8 *par_copy;
-static struct t32_awb_lumov lumov;	/* the vendor e16c4 words (word 0 = ai.proc_flag) */
+static struct t32_awb_lumov lumov;	/* the vendor e16c4 words (word 0 = a custom AWB library is open, awbc_calgo) */
+static bool awbc_calgo;		/* #2516; survives a stream restart, as the library does */
 static const u8 *stat_bufs;
 static u16 counter;
 static u32 last_ct;
@@ -248,6 +249,7 @@ static void awbc_work_fn(struct work_struct *w)
 	t32_awbc_stats.gain_b = ai.a.hw->gain_b;
 	mutex_unlock(&awbc_lock);
 	t32_ctup_run(proc.ev.ct);	/* event 11: tisp_ct_update */
+	t33_calgo_awb_tick();	/* a custom AWB library (#2516): the statistics of this frame are ready */
 }
 static DECLARE_WORK(awbc_work, awbc_work_fn);
 
@@ -333,7 +335,7 @@ void t32_awbc_tgain(u32 gain)
 
 	mutex_lock(&awbc_lock);
 	if (ready && t32_pp_on(T32_PP_AWB)) {
-		lumov.w[0] = ai.proc_flag;
+		lumov.w[0] = awbc_calgo;
 		n = t32_awb_tgain_apply(&ai.a, &lumov, gain, w);
 		for (i = 0; i < n; i++)
 			t32_hw_wr(w[i].reg, w[i].val);
@@ -387,7 +389,7 @@ static void dn_call(void *priv, u32 id, u32 ch, u32 arg, struct t32_stats_write 
 	t32_awbi_w(w, n, 0x16060, dn_h(p, 2) << 24 | dn_h(p, 66) << 16 | dn_h(p, 64) << 8 | dn_h(p, 62));
 	t32_awbi_w(w, n, 0x16088, 0x01010103 | (u32)p[92] << 12);
 	t32_awbi_w(w, n, 0x160f4, p[106] | p[107] << 8 | p[108] << 16 | (u32)p[109] << 24);
-	lumov.w[0] = ai.proc_flag;
+	lumov.w[0] = awbc_calgo;
 	*n += t32_awb_tgain_apply(a, &lumov, a->st->tgain, w + *n);
 }
 
@@ -439,6 +441,64 @@ bool t32_awbc_api_get(struct t32_awb_ctx *c)
 
 void t32_awbc_api_put(void)
 {
+	mutex_unlock(&awbc_lock);
+}
+
+/*
+ * #2516: the red / blue gain the AWB applies now, as on the T33.  The vendor hands a library the measured gain also
+ * while the library's own result is applied (0x3fd6c: state + 0x1a464).  Caller holds the API lock.
+ */
+void t33_awbc_cur_gain(u32 *r, u32 *b)
+{
+	const struct t32_awb *a = &ai.a;
+
+	if (a->hw->fixed == 1) {
+		*r = a->hw->fixed_r;
+		*b = a->hw->fixed_b;
+	} else if (a->st->mode >= 1 && a->st->mode <= 8) {
+		*r = a->st->man_r;
+		*b = a->st->man_b;
+	} else {
+		*r = a->hw->gain_r;
+		*b = a->hw->gain_b;
+	}
+}
+
+static void awbc_lum_apply(void)
+{
+	struct t32_stats_write w[T32_AWBTG_MAX_WRITES];
+	unsigned int i, n;
+
+	lumov.w[0] = awbc_calgo;
+	n = t32_awb_set_lum_th_freq(&ai.a, &lumov, w);
+	for (i = 0; i < n; i++)
+		t32_hw_wr(w[i].reg, w[i].val);
+}
+
+/*
+ * #2516: the brightness window of a custom AWB library (vendor tisp_awb_algo_getinfo 0x3fd6c, words +0x18 / +0x1c of
+ * the request): a new minimum / maximum goes to tisp_awb_set_lum_th_freq, th gets the window in use { min, max, mid }.
+ * Caller holds the API lock.
+ */
+void t32_awbc_calgo_lum(u32 *th)
+{
+	if (th[0] != lumov.w[1] || th[1] != lumov.w[3]) {
+		lumov.w[1] = th[0];
+		lumov.w[3] = th[1];
+		awbc_lum_apply();
+	}
+	th[0] = lumov.w[1];
+	th[1] = lumov.w[3];
+	th[2] = lumov.w[2];
+}
+
+/* the library opens / closes; the close puts the window of the tuning bin back (the vendor keeps the last one) */
+void t32_awbc_calgo_open(bool on)
+{
+	mutex_lock(&awbc_lock);
+	awbc_calgo = on;
+	if (!on && ready)
+		awbc_lum_apply();
 	mutex_unlock(&awbc_lock);
 }
 

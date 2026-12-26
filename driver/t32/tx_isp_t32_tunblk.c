@@ -1283,10 +1283,12 @@ void t32_info_ae_awb_gib(struct seq_file *m, u32 ch)
 }
 #endif
 
-#ifdef TX_ISP_T33
 /*
- * T33 custom AE / AWB libraries (openimp #805, beyond the vendor: the vendor
- * tx-isp-t33.ko has no algorithm behind core commands 0x1000014..0x100001b).
+ * Custom AE / AWB libraries of the T33 (openimp #805, beyond the vendor: the vendor
+ * tx-isp-t33.ko has no algorithm behind core commands 0x1000014..0x100001b) and
+ * the T32 (#2516: the vendor tx-isp-t32.ko has it, tisp_ae_algo_* 0x3597c.. and
+ * tisp_awb_algo_* 0x3fd00.., reached from ispcore_core_ops_ioctl 0xbbb80; same
+ * blocks to and from libimp).
  * The live AE / AWB blocks give the statistics and the current state, and the
  * library result goes through the blocks' own manual paths: the AE exposure
  * info manual mode (all four values, as tisp_s_ae_exprinfo_attr with AeMode 1)
@@ -1308,7 +1310,14 @@ int t33_tb_calgo_ae_info(u32 ch, u8 *info)
 	t32_aea_get_ae_statis(&c, info);
 	for (k = 0; k < 4; k++)
 		t32_wr32(info, 1940 + 4 * k, t32_ld32(c.st, TB_CA_IT + 4 * k));
+#ifndef TX_ISP_T33
+	for (k = 0; k < 4; k++)		/* short frame of the WDR mode (0x35d70..0x35d8c) */
+		t32_wr32(info, 1956 + 4 * k, t32_ld32(c.st, TB_CA_IT + 16 + 4 * k));
+#endif
 	t32_aec_api_put();
+#ifndef TX_ISP_T33
+	t32_wr32(info, 1972, t32_core_wdr(ch));
+#endif
 	if (!t32_core_sensor_ae_src(&vin, &attr)) {
 		t32_wr32(info, 1976, t32_st16(attr, 276));	/* hts */
 		t32_wr32(info, 1980, t32_st16(attr, 278));	/* vts */
@@ -1334,6 +1343,13 @@ void t33_tb_calgo_ae_init(u32 ch, u8 *init)
 			t32_wr32(init, 4 + 4 * k, t32_ld32(c.st, TB_CA_IT + 4 * k));
 		for (k = 0; k < 8; k++)	/* min / max integration time, again, dgain, ISP dgain */
 			t32_wr32(init, 20 + 4 * k, t32_ld32(c.tune, 448 + 4 * k));
+#ifndef TX_ISP_T33
+		for (k = 0; k < 4; k++)	/* short frame, vendor tisp_ae_algo_init 0x3597c */
+			t32_wr32(init, 52 + 4 * k, t32_ld32(c.st, TB_CA_IT + 16 + 4 * k));
+		for (k = 0; k < 8; k++)
+			t32_wr32(init, 68 + 4 * k, t32_ld32(c.tune, 480 + 4 * k));
+		memcpy(init + 124, c.hist + 1044, 4);
+#endif
 		t32_aec_api_put();
 	} else if (!t32_core_sensor_ae_src(&vin, &attr)) {
 		/* before the first stream (libimp opens in EnableSensor): the limits of the sensor attribute
@@ -1346,12 +1362,28 @@ void t33_tb_calgo_ae_init(u32 ch, u8 *init)
 		t32_wr32(init, 40, t32_aem_exp2(t32_ld32(attr, 160), 16, 10));
 		t32_wr32(init, 44, t32_aem_exp2(t32_ld32(attr, 192), 16, 10));
 		t32_wr32(init, 48, 1024);
+#ifndef TX_ISP_T33
+		/* current values of the sensor attribute, as the vendor's open (0xbc284..0xbc36c) */
+		t32_wr32(init, 4, t32_ld32(attr, 216));
+		t32_wr32(init, 8, t32_aem_exp2(t32_ld32(attr, 152), 16, 10));
+		t32_wr32(init, 12, t32_aem_exp2(t32_ld32(attr, 184), 16, 10));
+		t32_wr32(init, 16, 1024);
+#endif
 	}
 	t32_wr32(init, 100, t32_core_sensor_fps());
 	t32_wr32(init, 104, 1);		/* AeStatis.ae_sta_en */
+#ifndef TX_ISP_T33
+	t32_wr32(init, 108, 1);		/* start_h / start_v */
+	t32_wr32(init, 112, 1);
+#endif
 	init[116] = 15;			/* node_h */
 	init[117] = 15;			/* node_v */
+#ifdef TX_ISP_T33
 	t33_tunblk_hist_bins(ch, init + 124);
+#else
+	if (!init[127])	/* no AE yet: the bounds of the statistics config */
+		memcpy(init + 124, tb_tattr() + ch * 72 + T32_STAT_ATTR + 20, 4);
+#endif
 }
 
 /* the AE manual words of B (12833..12841 = the trigger bytes, 8608..8639 = the values) */
@@ -1385,6 +1417,7 @@ void t33_tb_calgo_ae_restore(u32 ch, const u8 *save)
 	t32_aec_api_put();
 }
 
+#ifdef TX_ISP_T33
 /* IMPISPAwbInfo (12316 B): current gains, global statistics gains, zone statistics */
 int t33_tb_calgo_awb_info(u32 ch, u8 *info)
 {
@@ -1402,6 +1435,48 @@ int t33_tb_calgo_awb_info(u32 ch, u8 *info)
 	t32_wr32(info, 12, g[1]);
 	return 0;
 }
+#else
+/* IMPISPAwbInitAttr (20 B), vendor tisp_awb_algo_init 0x3fe90: the zone grid of the tuning bin, limited statistics */
+void t33_tb_calgo_awb_init(u32 ch, u8 *init)
+{
+	struct t32_awb_ctx c;
+
+	memset(init, 0, T33_CALGO_AWB_INIT);
+	init[0] = 1;
+	init[12] = 32;		/* before the first stream (libimp opens in EnableSensor) */
+	init[13] = 32;
+	init[16] = 1;
+	if (!t32_awbc_api_get(&c))
+		return;
+	t32_wr32(init, 4, t32_st16(c.tune, 3188));
+	t32_wr32(init, 8, t32_st16(c.tune, 3184));
+	init[12] = (u8)t32_st16(c.tune, 3190);
+	init[13] = (u8)t32_st16(c.tune, 3186);
+	t32_awbc_api_put();
+}
+
+/*
+ * IMPISPAwbInfo (12316 B), vendor tisp_awb_algo_getinfo 0x3fd6c: applied gains, global gains, the brightness window
+ * (words 4 / 5 in: the library's minimum / maximum, 0 = tuning bin), zone statistics
+ */
+int t33_tb_calgo_awb_info(u32 ch, u8 *info)
+{
+	u32 th[3] = { t32_ld32(info, 16), t32_ld32(info, 20), 0 }, g[2];
+
+	TB_AWB(c, return -EAGAIN)
+	memset(info, 0, 28);
+	t33_awbc_cur_gain(&g[0], &g[1]);
+	memcpy(info, g, sizeof(g));
+	t32_wr32(info, 8, t32_st16(c.sec, T32_AWB_SEC_A0));
+	t32_wr32(info, 12, t32_st16(c.sec, T32_AWB_SEC_A1));
+	t32_awbc_calgo_lum(th);
+	memcpy(info + 16, th, sizeof(th));
+	/* the raw zone sums R / G / B, not the averages of GetAwbZoneStatis */
+	memcpy(info + 28, c.sec + T32_AWB_SO(T32_AWB_ALG_ZONE_SRC), T32_AWB_ALG_ZONE_BYTES);
+	t32_awbc_api_put();
+	return 0;
+}
+#endif
 
 int t33_tb_calgo_awb_apply(u32 ch, u32 r, u32 b, u32 *save, bool first)
 {
@@ -1421,4 +1496,3 @@ void t33_tb_calgo_awb_restore(u32 ch, const u32 *save)
 	t32_awb_set_mode(&c, save);
 	t32_awbc_api_put();
 }
-#endif
