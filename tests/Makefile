@@ -4789,6 +4789,13 @@ t40_rmmod_slake_1128_check:
 t41_v4l2_k7_1820_check:
 	sh ./check_t41_v4l2_k7_1820.sh --mutate
 
+# openimp #2462: T41 ISP interrupt, MSCA done FIFO read until empty: the real frame-done block on a FIFO model (several
+# frames per interrupt, empty / full FIFO, no empty bit); fails on a single read per interrupt
+.PHONY: t41_msca_done_2462_check
+CHECK_TARGETS += t41_msca_done_2462_check
+t41_msca_done_2462_check:
+	sh ./check_t41_msca_done_2462.sh --mutate ../driver/t41
+
 # proof_audit.py rates a conf against the vendor module of its own SoC, in the block run and the global run alike (openimp #1885)
 .PHONY: proof_audit_soc_1885_check
 CHECK_TARGETS += proof_audit_soc_1885_check
