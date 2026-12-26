@@ -128,6 +128,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T30 core / CSI / mscaler: four small faults fixed, the other differences documented (openimp #2069)
+- `tx_isp_csi_remove` gives the CSI-2 reset its low pulse again (stock tx-isp-t30.ko 0x140..0x15c writes twice; the lift had
+  folded it into one write without an edge).
+- `private_i2c_del_driver` drops the core's sensor attribute only when the leaving driver owns it; unloading any other
+  sensor module stopped the AE of the active sensor.
+- `ispcore_pad_event_handle` answers 0 for a missing or undefined pad on every event like stock; it tested the type only
+  for STREAM_OFF and read through a NULL pad.
+- `mscaler_sync_sensor_attr` no longer unlocks a mutex it never took in its three error exits (stock 0x160f0 does).
+- Guard `t30_core_small_2069_check`: real function texts on the host, 6 mutants. No camera run.
+
 ## 2026-12-26: T30 firmware API: AWB range low, register writes, test pattern and histogram like the vendor (openimp #2068)
 - `awb_range_low` (stock tx-isp-t30.ko 0x21ccc) dropped the interpolated R/G value and stored the gain of the lower table
   point; R/G and B/G are now both interpolated and cut to 16 bits (0x220e8, 0x22110). Low end of the AWB range was too red
