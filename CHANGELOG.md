@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 privacy masks stay in every frame when the scaler is programmed (openimp #2468, #2471)
+- Every scaler programming (channel start / stop, flip, AutoZoom, format) wrote 0 to the mask enable word 0x16014 in the
+  running frame and put the channel enable bits into its shadow register. The masks were missing for the rest of the
+  frame on all channels, sometimes for the whole stream, and the enable bits of removed blocks came back.
+- Only `Tzn_Msca_Shd_mask` writes 0x16014 now, as in the vendor module (tx-isp-t40.ko 0x6cc1c; `Tzn_Msca_cfg_load` 0x6c008
+  never touches it). The bring-up parameter `t40_msca_shadow_write_load_mask` is removed.
+- Guard `tests/check_t40_mask_word_2468.sh`: one writer, and the size of a block depends on its enable byte only.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and
