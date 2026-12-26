@@ -1504,6 +1504,8 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `tisp_set_sensor_integration_time_short` rewritten after the vendor function: it worked on private copies of `_ae_reg.data[3]` / `[4]` and `tisp_ae_ctrls[19]` / `[24]` and gave the sensor an uninitialised register value; its other caller is the WDR branch of `tiziano_ae_init`.
 - Not taken over: `Tiziano_ae1_fpga` (WDR block means; `tisp_ae1_get_statistics` already does that) and the scratch counter `EffectCount1`. Beyond the vendor (bounds only, `docs/BEYOND_VENDOR.md`): history depth limited to 8, equal AE1 curve knots do not divide by zero.
 - Proof (host, oracle-proven, not bit-exact): `tests/t31_binoracle` blocks `p1843ae1` (4 functions vs the vendor tx-isp-t31.ko, 5000 cases equal, 10/10 mutants detected, every reachable vendor branch direction taken) and `p1843imp` (1000 cases equal, 6/6 mutants); the rest of `tx_isp_tuning.o` is unchanged (pinned-layout compare, 807 functions SAME). Linear sensors are not affected. Not yet run on a DOL sensor (`docs/T31_WDR_RECOVERY.md`).
+- The automatic oracle proves `tisp_ae1_process_impl` too (hand spec `tools/ko_emu/hand_t31`, 300 cases, 4/4 mutants): it
+  fills the vendor pointer table `IspAe1WmeanParam`, so the vendor's block means really run (openimp #2511).
 
 ## 2026-12-23: T31: dead second AE1 copy removed from tx_isp_module.c (openimp #1843)
 
