@@ -5523,3 +5523,9 @@ t30_fw_api_2068_check:
 CHECK_TARGETS += t30_core_small_2069_check
 t30_core_small_2069_check:
 	python3 ./t30_core_small_2069_host.py
+
+# openimp #2073: T30 no info prints in the interrupt / per-call paths, no kernel address in the format ioctls
+.PHONY: t30_quiet_2073_check
+CHECK_TARGETS += t30_quiet_2073_check
+t30_quiet_2073_check:
+	python3 ./check_t30_quiet_2073.py

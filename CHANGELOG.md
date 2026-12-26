@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T30 no log lines from the interrupt or per call, no kernel address in the format ioctls (openimp #2073)
+- The bring-up traces in the frame-end interrupt (Iridix, AE every 32nd update, AWB) and the lines per ioctl, per
+  sub-device event, per link record and per SET_FORMAT are `pr_debug` now: nothing at the default log level. Errors stay.
+- `fmt.pix.priv` held the address of the kernel's format table entry in the SET / GET_FORMAT answers (stock too); it is 0.
+- Guard `t30_quiet_2073_check`: call graph from the interrupt handlers and the ioctls, 5 mutants. No camera run.
+
 ## 2026-12-26: T30 core / CSI / mscaler: four small faults fixed, the other differences documented (openimp #2069)
 - `tx_isp_csi_remove` gives the CSI-2 reset its low pulse again (stock tx-isp-t30.ko 0x140..0x15c writes twice; the lift had
   folded it into one write without an edge).
