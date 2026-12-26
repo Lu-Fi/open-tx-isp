@@ -1503,6 +1503,8 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
 - `tisp_ae_algo_init` (open of a custom AE library, ioctl 0x800456dd) filled the `IMPISPAeInitAttr` its own way: sensor limits instead of the AE limits, short-frame words 0, no histogram setup, the rest of the buffer cleared. It now fills it like the vendor: current / minimum / maximum of lines, analog gain and ISP digital gain for the long and the short frame from the AE control table, and the histogram setup (4 bucket edges, 5 bucket sums, 2 node counts) in bytes 112..127; nothing else is touched. The last event values (`ta_custom_ev` etc.) are no longer reset on open (the vendor keeps them).
 - The ioctl then writes the current exposure like the vendor (new `tisp_ae_algo_open_fill`): frame-rate word, lines and analog gain (Q10) of the long and short frame from the sensor attribute, and the ISP digital gain from the hardware register masked to its low 16 bits (before: the whole register word, i.e. two gains in one value).
 - Not device-tested (no custom AE library in the test setups). Proof: `tests/t31_binoracle` blocks `p1878` (600 cases equal, 10/10 mutants) and `p1878o` (the vendor ioctl path, 300 cases equal, 10/10 mutants).
+- Hand spec for the automatic oracle (`tools/ko_emu/hand_t31/tisp_ae_algo_init.spec`): equal now, DEVIATION on the old code;
+  the automatic one ran the vendor `private_kmalloc` on an empty OS function table (openimp #2511).
 
 ## 2026-12-23: T31: tisp_ae_wdr_en switches the AE into WDR mode (openimp #1876)
 
