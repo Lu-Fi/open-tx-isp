@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T23 exposure time above 4294 lines (openimp #2521, beyond vendor)
+- `driver/t23/tx_isp_t23_ae_oem_glue.inc` `t23_aelift_g_ev_attr`: lines * 1000000 was a 32-bit product, as in stock
+  `tisp_g_ev_attr` (tx-isp-t23.ko 8237acb1 0x66288). GetExpr / GetEVAttr said 4422 us instead of 99866 us at 10 fps in
+  the dark. Now 64 bit; the AE itself does not use the value.
+- Guard `t23_ev_attr_time_2521_check` (1 .. 65535 lines, 2 mutants). Jooan A6M .30 (T23), 10 fps: 4422 -> 99866 us.
+
 ## 2026-12-24: T23 AWB zone weights take effect like stock (openimp #2098)
 - `driver/t23/tx_isp_t23_awb_runtime.inc` `regtrace_t23_awb_hlil_calculate`: the zone weight mesh (`_awb_wght` of
   the bin) was used only in the distance normaliser; stock `Tiziano_Awb_Ct_Detect` weights both means with it:

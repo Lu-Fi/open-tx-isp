@@ -5489,3 +5489,9 @@ t23_mdns_con_thres_2101_check:
 CHECK_TARGETS += t23_awb_weights_2099_check
 t23_awb_weights_2099_check:
 	sh ./check_t23_awb_weights_2099.sh --mutate
+
+# openimp #2521: T23 exposure time of GetExpr / GetEVAttr above 4294 lines
+.PHONY: t23_ev_attr_time_2521_check
+CHECK_TARGETS += t23_ev_attr_time_2521_check
+t23_ev_attr_time_2521_check:
+	sh ./check_t23_ev_attr_time_2521.sh --mutate
