@@ -1688,9 +1688,11 @@ static const struct t33_clkp_ops t33_clkp = {
 };
 #endif
 
-static void t32_clks_activate(void)
+/* 0, or the error of the clock that did not start: then none is left on (openimp #2176) */
+static int t32_clks_activate(void)
 {
 	unsigned int i;
+	int ret;
 
 	for (i = 0; i < ARRAY_SIZE(t32_clk_parents); i++) {
 		const struct t32_clk_parent *p = &t32_clk_parents[i];
@@ -1739,9 +1741,16 @@ static void t32_clks_activate(void)
 			continue;
 		if (rate && clk_get_rate(c->clk) != rate && clk_set_rate(c->clk, rate))
 			pr_warn("tx-isp-t32: clock %s rate %lu not set\n", c->name, rate);
-		if (clk_prepare_enable(c->clk))
-			pr_warn("tx-isp-t32: clock %s not enabled\n", c->name);
+		ret = clk_prepare_enable(c->clk);
+		if (ret) {
+			pr_err("tx-isp-t32: clock %s not enabled (%d)\n", c->name, ret);
+			while (i-- > 0)
+				if (t32_clks[i].clk)
+					clk_disable_unprepare(t32_clks[i].clk);
+			return ret;
+		}
 	}
+	return 0;
 }
 
 static void t32_clks_deactivate(void)
@@ -1888,17 +1897,23 @@ static DEFINE_MUTEX(t32_open_lock);
 
 static int t32_isp_open(struct inode *inode, struct file *file)
 {
+	int ret = 0;
+
 	mutex_lock(&t32_open_lock);
 	mutex_lock(&core.lock);
-	if (!t32_clk_users++) {
+	if (!t32_clk_users) {
 		t32_srbc_dump("pre-clk");
-		t32_clks_activate();
+		ret = t32_clks_activate();
+		if (ret)
+			goto out;	/* no register access into a block without its clock */
 		t32_isp_soft_reset();
 		t32_tun_state = T32_TUN_CLOSED;	/* ispcore_activate_module: tuning event 0x4000000 */
 	}
+	t32_clk_users++;
+out:
 	mutex_unlock(&core.lock);
 	mutex_unlock(&t32_open_lock);
-	return 0;
+	return ret;
 }
 
 static int t32_isp_release(struct inode *inode, struct file *file)
@@ -1951,6 +1966,7 @@ static int t32_isp_release(struct inode *inode, struct file *file)
 		t33_hw_lib_deinit();	/* lib_tisp_deinit: tisp_all_reset, LDC mask */
 #endif
 		t32_tun_state = T32_TUN_IDLE;	/* ispcore_slake_module: tuning event 0x4000001 (#1514) */
+		t32_hw_csi_slake();	/* tx_isp_csi_slake_subdev (#2176) */
 		t32_clks_deactivate();
 		t32_ivdc_unlive();	/* #828: last close without STREAMOFF, no stream runs any more */
 		/*

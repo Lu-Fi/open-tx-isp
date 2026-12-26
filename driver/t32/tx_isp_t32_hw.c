@@ -5846,6 +5846,7 @@ static void t32_csi_start(void)
 	const struct t33_mipi_sensor s = { T32_DBUS_MIPI, csi_cfg.clk, 0, (unsigned char)(csi_cfg.lanes_m1 + 1) };
 
 	t33_mipi_phy_stream_on(&t33_mipi_ops, 1, 2, 0, &s);
+	csi_reset_done = 1;
 }
 #else
 /*
@@ -5876,7 +5877,7 @@ static void t32_csi_start(void)
 {
 	int i;
 
-	/* the host is reset once per load (vendor: first stream-on only) */
+	/* the host is reset at the first stream-on after the slake (vendor 0x79b0: user count +0x358 is 0) */
 	if (!csi_reset_done) {
 		writel(0, csi_base + T32_CSI_DPHY_RSTZ);
 		msleep(1);
@@ -5903,6 +5904,21 @@ static void t32_csi_start(void)
 static void t32_csi_stop(void)
 {
 	writel(0, csi_base + 0x10);
+}
+
+/*
+ * The last close: tx_isp_csi_slake_subdev -> csi_core_ops_init(0) (T32 ko 0x7700-0x7764, T33 ko 0x600c-0x6070) puts
+ * PHY_SHUTDOWNZ, DPHY_RSTZ and CSI2_RESETN to 0 when the host was in use; a plain stream-off writes no host register
+ * there (csi_video_s_stream 0x8168).  Clocks still on.  openimp #2176.
+ */
+void t32_hw_csi_slake(void)
+{
+	if (!csi_base || !csi_reset_done)
+		return;
+	writel(0, csi_base + 0x08);
+	writel(0, csi_base + 0x0c);
+	writel(0, csi_base + 0x10);
+	csi_reset_done = 0;
 }
 
 /*
@@ -6254,7 +6270,7 @@ static void t32_hw_msca_load_curves(void)
  */
 static inline bool t32_msca_regs_live(void)
 {
-	return !T32_SOC_LIST_IRQ || t32_core_clk_active();
+	return t32_core_clk_active();
 }
 
 
@@ -6556,20 +6572,11 @@ int t32_hw_init(void)
 	t33_rc_bufinfo[1] = (u32 *)(unsigned long)rcfg_pa;
 #endif
 	/*
-	 * Nothing latched from an earlier load may fire before we are ready.
-	 * T33: the ISP clock is still off here and the vendor module does not
-	 * touch the ISP before the first open; stream-off and module exit
-	 * leave the same state (enables 0, VIC masked).
+	 * No register access here: the ISP clock is still off, and the vendor
+	 * modules do not touch the ISP before the first open (T32: openimp
+	 * #2176).  Stream-off left the interrupt enables 0 and the VIC masked,
+	 * and the first open resets the ISP.
 	 */
-	if (!T32_SOC_LIST_IRQ) {
-		isp_wr(T32_INT_EN, 0);
-		isp_wr(T32_CHDONE_EN, 0);
-		isp_wr(T32_MSCADONE_EN, 0);
-		isp_wr(T32_INT3_EN, 0);
-		isp_wr(T32_INT4_EN, 0);
-		t32_vic_wr(0, T32_VIC_INT_MSK, 0xffffffff);
-		t32_vic_wr(0, T32_VIC_INT_MSK2, 0xffffffff);
-	}
 	ret = request_irq(isp_irq, t32_isp_irq, 0, "isp-m0", &isp_base);
 	if (ret)
 		goto err;
@@ -6612,20 +6619,17 @@ void t32_hw_exit(void)
 	if (!isp_base)
 		return;
 	/*
-	 * T33: rmmod runs after the last close, with the ISP clock gated; the
+	 * rmmod runs after the last close, with the ISP clock gated; the
 	 * vendor module does not touch the ISP there (the streams and engines
 	 * were stopped at stream-off / close).  Register writes into a gated
-	 * block are lost or hang the bus, so only the software teardown runs.
-	 * T32 unchanged.
+	 * block are lost or hang the bus, so only the software teardown runs
+	 * (T32 since openimp #2176).
 	 */
-	regs = !T32_SOC_LIST_IRQ || t32_core_clk_active();
+	regs = t32_core_clk_active();
 	if (regs) {
 		t32_hw_stream_off();
 		for (i = 0; i < T32_MSCA_CHANNELS; i++)
 			t32_hw_msca_stop(i);
-		t32_awbc_detach();	/* the per-frame AWB reads the AWB buffers */
-		t32_ctup_detach();	/* after the AWB: its work runs the ct fan-out */
-		t32_afgsm_exit();	/* tisp_af_deinit */
 		t32_stats_off();	/* no statistics DMA into the buffers freed below */
 		/*
 		 * #919 L6: the VIC is stopped, but a frame already inside the core still finishes and its
@@ -6639,6 +6643,9 @@ void t32_hw_exit(void)
 		free_irq(isp_irq, &isp_base);
 		irqs_requested = 0;
 	}
+	t32_awbc_detach();	/* the per-frame AWB reads the AWB buffers */
+	t32_ctup_detach();	/* after the AWB: its work runs the ct fan-out */
+	t32_afgsm_exit();	/* tisp_af_deinit */
 	cancel_work_sync(&t32_bringup_ae_w);	/* it reads registers and the AE buffer */
 	t32_pf_exit();				/* the per-frame work writes registers */
 	t32_lsc_drv_exit();			/* after the interrupts and the ct / per-frame work */
@@ -6667,7 +6674,7 @@ void t32_hw_exit(void)
 	t33_gr_tmp = NULL;
 #endif
 	if (regs)
-		writel(0, csi_base + 0x0c);	/* CSI host back into reset */
+		t32_hw_csi_slake();
 	csi_reset_done = 0;
 	iounmap(dphy_base);
 	iounmap(csi_base);
