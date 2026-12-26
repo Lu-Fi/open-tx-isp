@@ -1179,6 +1179,11 @@ Findings of the T10 / T20 driver review (`6e1514f1c`); T10 shares the T20 source
   old code: every core case fails; 4 rebuilt mutants die). Host only; device proof owed (rmmod right after stream
   off, no oops).
 
+## 2026-12-26: T41 dead-code: tisp_bcsh_aitp_to_hard and tisp_bcsh_BCS_adjust removed (openimp #2154, #539)
+- Caller-less since `tisp_bcsh_ct_update` rebuilds with `t41_bcsh_update` (#2154). `removed_unreachable.tsv` rows (stock 0x5dd00,
+  0x5d304), ko_selfloops baseline emptied, `t41_bcsh_ct_update_2154_check` keeps both out of the file. Layout-pinned
+  compare: only these two missing, every other function SAME.
+
 ## 2026-12-24: T41 BCSH CT update no longer hangs the event thread (openimp #2154, B-01)
 
 - `tisp_bcsh_ct_update` (event 11 via `tisp_ct_update`, also `tisp_bypass_update`) called

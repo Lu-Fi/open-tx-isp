@@ -639,3 +639,5 @@ tisp_msca_set_mask	0x62b70	100	dead-1222
 tisp_clm_ct_interp	0x64ce4	192	dead-1222
 isp_save_cmd_set	0x6fbd8	437	dead-1222
 __fill_tisp_buffer	0x1089c	102	a
+tisp_bcsh_BCS_adjust	0x5d304	9	dead-1224
+tisp_bcsh_aitp_to_hard	0x5dd00	84	dead-1224

@@ -5416,8 +5416,6 @@ int32_t tisp_bcsh_write_reg(uint32_t a0);
 int32_t tisp_bcsh_fra_down_interrupt(uint32_t a0);
 int64_t tisp_bcsh_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t unused1, uint32_t ct_arg, uint32_t unused3, uint32_t force);
-int64_t tisp_bcsh_BCS_adjust(uint32_t a0);
-int64_t tisp_bcsh_aitp_to_hard(uint32_t a0);
 int32_t tisp_bcsh_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_bcsh_ct_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_bcsh_wdr_en(uint32_t a0, uint32_t a1);
@@ -35212,125 +35210,6 @@ int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t unused1, uint32_t ct_arg
         lo = lo > 0 ? lo + half : lo - half;
         ctx->out[i] = (int16_t)(lo / span);
     }
-    return 0;
-}
-
-/* OEM: tisp_bcsh_BCS_adjust */
-int64_t tisp_bcsh_BCS_adjust(uint32_t unused)
-{
-    /* The reference build of this function is a single self-branch (b 0; nop).
-     * `unused` is the OEM channel argument. */
-    (void)unused;
-
-    for (;;)
-        ;
-}
-
-struct t41_bcsh_src_view {
-    uint8_t pad0[48];
-    uint16_t w48, w50, w52, w54, w56, w58, w60, w62, w64;
-};
-
-struct t41_bcsh_ctx_view {
-    struct t41_bcsh_src_view *src;      /* +0x00 */
-    uint8_t pad0[18];
-    uint16_t w22;
-    uint16_t w24;
-    uint8_t pad1[54];
-    uint16_t w80, w82, w84, w86, w88, w90, w92, w94, w96, w98;
-    uint16_t w100, w102, w104, w106, w108, w110, w112, w114, w116, w118;
-    uint16_t w120, w122, w124, w126, w128, w130, w132;
-    uint8_t pad2[32];
-    uint8_t b166, b167, b168;
-    uint8_t pad3[83];
-    uint8_t b252;
-    uint8_t pad4;
-    uint8_t b254, b255, b256, b257;
-};
-
-/* OEM: tisp_bcsh_aitp_to_hard */
-int64_t tisp_bcsh_aitp_to_hard(uint32_t channel)
-{
-    struct t41_bcsh_ctx_view *c = ((struct t41_bcsh_ctx_view **)&bcsh_info)[channel];
-    struct t41_bcsh_src_view *src = c->src;
-    uint8_t lo = c->b254;
-    uint8_t hi = c->b255;
-    uint8_t b256v, b257v, b252v;
-    uint16_t a, b, t;
-
-    c->w86 = (hi - lo) << 2;
-    b257v = c->b257;
-    b256v = c->b256;
-    c->w80 = lo << 2;
-    c->w82 = 940;
-    c->w88 = lo << 2;
-    c->w90 = 940;
-    b252v = c->b252;
-    c->w98 = (b257v - b256v) << 2;
-    c->w104 = (256 - b252v) << 2;
-    c->w108 = 1024;
-    c->w112 = 1024;
-    c->w92 = b256v << 2;
-    c->w94 = 960;
-    c->w100 = b256v << 2;
-    c->w102 = 960;
-    c->w84 = 0;
-    c->w96 = 0;
-
-    tisp_bcsh_BCS_adjust(channel);
-    /* tisp_bcsh_H_adjust(channel): unreachable after the BCS_adjust loop, function removed (openimp #539) */
-
-    c->b166 = src->w48;
-    a = src->w50;
-    c->w118 = a;
-    b = src->w52;
-    c->w120 = b;
-    if (a < b) {
-        c->w116 = 1024 / (b - a);
-    } else {
-        src->w50 = b;
-        t = c->w118;
-        src->w52 = t;
-        c->w118 = b;
-        t = src->w52;
-        c->w116 = 0;
-        c->w120 = t;
-    }
-
-    c->b167 = src->w54;
-    a = src->w56;
-    c->w124 = a;
-    b = src->w58;
-    c->w126 = b;
-    if (a < b) {
-        c->w122 = 1024 / (b - a);
-    } else {
-        src->w56 = b;
-        t = c->w124;
-        src->w58 = t;
-        c->w124 = b;
-        t = src->w58;
-        c->w122 = 0;
-        c->w126 = t;
-    }
-
-    b = src->w60;
-    a = c->w24;
-    c->b168 = b;
-    b = c->w22;
-    if (b < a) {
-        int div = 1024 / (a - b);
-        c->w130 = b;
-        c->w132 = a;
-        c->w128 = div;
-    } else {
-        c->w130 = a;
-        c->w132 = b;
-        c->w128 = 0;
-    }
-
-    src->w62 = c->w130;
-    src->w64 = c->w132;
     return 0;
 }
 

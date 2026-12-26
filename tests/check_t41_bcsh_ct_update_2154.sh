@@ -9,9 +9,9 @@ mut=0; [ "$1" = "--mutate" ] && mut=1
 H=$(cd "$(dirname "$0")" && pwd); D=${T41_DIR:-$H/../driver/t41}; f=$D/tx_isp_t41_recovered.c
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 src() {
+	grep -q 'tisp_bcsh_aitp_to_hard(\|tisp_bcsh_BCS_adjust(' "$1" && { echo "check_t41_bcsh_ct_update_2154: the self-loop chain aitp_to_hard / BCS_adjust is back"; return 1; }
 	awk '/^int32_t tisp_bcsh_ct_update\(uint32_t channel, uint32_t x, uint32_t ct, uint32_t ct2\)$/{p=1} p{print} p&&/^}/{exit}' "$1" > "$T/fn.c"
 	[ -s "$T/fn.c" ] || { echo "check_t41_bcsh_ct_update_2154: tisp_bcsh_ct_update not found"; return 1; }
-	grep -q 'tisp_bcsh_aitp_to_hard(\|tisp_bcsh_BCS_adjust(' "$T/fn.c" && { echo "check_t41_bcsh_ct_update_2154: the self-loop chain aitp_to_hard / BCS_adjust is back"; return 1; }
 	grep -A1 -q '^    if (info->ccm_manual_en == 1)$' "$T/fn.c" && grep -A1 '^    if (info->ccm_manual_en == 1)$' "$T/fn.c" | grep -q '^        return 1;$' ||
 		{ echo "check_t41_bcsh_ct_update_2154: CCM manual -> 1 (stock 0x5dfac)"; return 1; }
 	grep -A1 '^    ret = tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);' "$T/fn.c" | grep -q '^    if (ret != 0)$' ||
