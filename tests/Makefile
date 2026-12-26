@@ -5507,3 +5507,9 @@ t23_iq_lock_2100_check:
 CHECK_TARGETS += t23_msca_blocks_2460_check
 t23_msca_blocks_2460_check:
 	sh ./check_t23_msca_blocks_2460.sh --mutate
+
+# openimp #2097: T23 live AWB tables follow the bank, the bin and the session
+.PHONY: t23_awb_bank_2097_check
+CHECK_TARGETS += t23_awb_bank_2097_check
+t23_awb_bank_2097_check:
+	sh ./check_t23_awb_bank_2097.sh --mutate

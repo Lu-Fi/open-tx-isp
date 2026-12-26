@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T23 live AWB follows the tuning bank (openimp #2097)
+- `driver/t23/tx_isp_t23_core.c`: the live AWB read its tables once per module lifetime. Day/night, custom mode,
+  SwitchBin, a new bin and a new session kept the first day bank. Now every bank change reads them again and starts the
+  AWB history anew, like stock `tiziano_awb_dn_params_refresh` (tx-isp-t23.ko 0x203cc). Day and night AWB tables differ
+  in all 40 T23 bins at hand.
+- SetAwbZoneWeight writes the day and night bank as stock does; stock reads the bin again for a new session. The
+  weights of the bin are kept aside and come back with the next session, else a streamer inherits the zones of the last.
+- A night or custom bank whose AWB tables do not pass the load check runs with the day tables (stock copies unchecked).
+- Guard `t23_awb_bank_2097_check` (host model, 13 mutants). Device T23 .30, night mode under IR light: gains
+  1728 / 1904 (day tables) -> 2648 / 4436 (night tables), back to the day values in day mode.
+
 ## 2026-12-26: T23 ISP masks, ISP OSD and draw blocks over a sensor restart and a session end (openimp #2460, #2502)
 - `driver/t23/tx_isp_t23_core.c` `regtrace_t23_isp_block_reset_run`: the ISP reset of a sensor start clears the MSCA
   registers. On the vendor frame path (`frame_path=1`, `fast_start=1`) nothing wrote the shown blocks again, on the

@@ -17250,11 +17250,14 @@ static int regtrace_t23_validate_iq(const unsigned char *data, size_t size,
 static DEFINE_MUTEX(regtrace_t23_bank_mutex);
 static uintptr_t regtrace_t23_bank_retired_day;
 static uintptr_t regtrace_t23_bank_retired_night;
+static uintptr_t t23_awb_zw_bank[2];    /* banks with user AWB zone weights, 0 = none (#2097) */
 
 static void regtrace_t23_source_parameter_banks_free(void)
 {
     mutex_lock(&regtrace_t23_bank_mutex);
     regtrace_t23_source_active_bank = NULL;
+    t23_awb_zw_bank[0] = t23_awb_zw_bank[1] = 0;
+    regtrace_t23_source_awb_hlil_tuning_loaded = false;	/* read again from the new banks (#2097) */
     if (regtrace_t23_bank_retired_night) {
         private_vfree((void *)regtrace_t23_bank_retired_night);
         regtrace_t23_bank_retired_night = 0;
@@ -18705,6 +18708,79 @@ static void regtrace_t23_ccm_user_apply(void)
     }
 }
 
+/*
+ * SetAwbZoneWeight writes the day and night bank, as stock.  Stock reads the
+ * bin again in tisp_init, so the weights end with the session; the banks here
+ * stay, so the bin's own weights are kept aside and put back (#2097).
+ */
+#define T23_AWB_ZW_BANK_OFF (REGTRACE_T23_AWB_ZONE_MESH_OFFSET - T23_IQ_HEADER_SIZE)
+static uint32_t t23_awb_zw_bin[2][225];
+
+static void t23_awb_zw_keep(void)
+{
+    unsigned int i;
+
+    mutex_lock(&regtrace_t23_bank_mutex);
+    for (i = 0; i < 2U; i++) {
+        uintptr_t bank = i ? tparams_night : tparams_day;
+
+        if (!bank || t23_awb_zw_bank[i] == bank)
+            continue;
+        memcpy(t23_awb_zw_bin[i], (void *)(bank + T23_AWB_ZW_BANK_OFF), sizeof(t23_awb_zw_bin[i]));
+        t23_awb_zw_bank[i] = bank;
+    }
+    mutex_unlock(&regtrace_t23_bank_mutex);
+}
+
+static void t23_awb_zw_restore(void)
+{
+    unsigned int i;
+
+    mutex_lock(&regtrace_t23_bank_mutex);
+    for (i = 0; i < 2U; i++) {
+        uintptr_t bank = i ? tparams_night : tparams_day;
+
+        if (bank && t23_awb_zw_bank[i] == bank)
+            memcpy((void *)(bank + T23_AWB_ZW_BANK_OFF), t23_awb_zw_bin[i], sizeof(t23_awb_zw_bin[i]));
+        t23_awb_zw_bank[i] = 0;
+    }
+    mutex_unlock(&regtrace_t23_bank_mutex);
+}
+
+/*
+ * The AWB tables of the active bank.  Stock copies them unchecked; a night or
+ * custom bank that does not pass the load check runs with the day tables.
+ */
+static int regtrace_t23_source_awb_load_bank(void)
+{
+    const unsigned char *bank = regtrace_t23_source_active_bank;
+    int ret = regtrace_t23_source_awb_hlil_load_tuning();
+
+    if (!ret || !bank || !tparams_day || bank == (const unsigned char *)tparams_day)
+        return ret;
+    printk(KERN_WARNING "t23: AWB tables of this bank rejected ret=%d, day tables used\n", ret);
+    regtrace_t23_source_active_bank = (const unsigned char *)tparams_day;
+    ret = regtrace_t23_source_awb_hlil_load_tuning();
+    regtrace_t23_source_active_bank = bank;
+    return ret;
+}
+
+/*
+ * Stock tiziano_awb_dn_params_refresh (0x203cc): first_frame = 1 and
+ * tiziano_awb_params_refresh, every AWB table from the new bank (openimp
+ * #2097).  The callers pause the AWB work.
+ */
+static void regtrace_t23_source_awb_refresh_bank(void)
+{
+    if (!regtrace_t23_source_awb_hlil || !regtrace_t23_source_awb_hlil_tuning_loaded)
+        return;     /* the next stream start loads them */
+    regtrace_t23_source_awb_hlil_tuning_loaded = false;
+    if (regtrace_t23_source_awb_load_bank())
+        return;
+    regtrace_t23_awb_hlil_history_count = 0;
+    regtrace_t23_awb_tol_valid = false;
+}
+
 static int regtrace_t23_source_ccm_select_bank(const void *bank)
 {
     const unsigned char *previous = regtrace_t23_source_active_bank;
@@ -18725,6 +18801,7 @@ static int regtrace_t23_source_ccm_select_bank(const void *bank)
             regtrace_t23_source_ccm_runtime_ct,
             regtrace_t23_ae_ev_q10());
     if (!ret) {
+        regtrace_t23_source_awb_refresh_bank();
         /* stock tiziano_awb_dn_params_refresh: cluster / trend objects */
         regtrace_t23_awb_api_load_bank();
         t23x_rec_awb_dn_refresh();	/* replaced there as well (#1358) */
@@ -19560,7 +19637,7 @@ static int regtrace_t23_source_core_set_stream_unlocked(int enable,
         return ret;
     }
     if (regtrace_t23_source_awb_hlil) {
-        ret = regtrace_t23_source_awb_hlil_load_tuning();
+        ret = regtrace_t23_source_awb_load_bank();
         if (ret) {
             printk(KERN_ERR
                    "t23: AWB profile load failed ret=%d\n",
@@ -20569,6 +20646,9 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         memset(regtrace_tx_isp_private, 0, sizeof(regtrace_tx_isp_private));
         /* new IMP session: OEM tisp_init BCSH defaults (kept across streams) */
         regtrace_t23_bcsh_user_defaults();
+        /* ... and the AWB tables of the bin, not the last session's zone weights (#2097) */
+        t23_awb_zw_restore();
+        regtrace_t23_source_awb_hlil_tuning_loaded = false;
         /* new IMP session: stock tisp_init runs tiziano_ae_init (#1014) */
         t23_aelift_session_open();
         t23x_rec_session_open();	/* #1358 */
@@ -60935,8 +61015,8 @@ static void regtrace_t23_source_algo_resume(void)
  * IQ bank is read again from the new active bank and rewritten; user
  * settings (BCSH values, sinter/temper/DPC/DRC/defog strengths, the sensor
  * flip of the LSC mesh) are applied on top again.  CCM and the AWB colour
- * bias are reloaded by regtrace_t23_source_ccm_select_bank().  AE and AWB
- * keep their HLIL state; AF is not initialised by this driver.  Sharpen is
+ * bias and tables are reloaded by regtrace_t23_source_ccm_select_bank().
+ * The HLIL AE keeps its state; AF is not initialised by this driver.  Sharpen is
  * reloaded and rewritten at its last gain like the OEM
  * tiziano_sharpen_dn_params_refresh.  The gain-driven blocks are then
  * rewritten at the gain in use.
@@ -61338,6 +61418,7 @@ static int regtrace_t23_switch_bin_commit(unsigned char *day,
     smp_wmb();                  /* the new buffers are complete before they are visible */
     ACCESS_ONCE(tparams_day) = (uintptr_t)day;
     ACCESS_ONCE(tparams_night) = (uintptr_t)night;
+    t23_awb_zw_bank[0] = t23_awb_zw_bank[1] = 0;
     if (regtrace_t23_bank_retired_night)
         private_vfree((void *)regtrace_t23_bank_retired_night);
     if (regtrace_t23_bank_retired_day)
@@ -66042,6 +66123,7 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value)
         /* vendor s_ctrl / g_ctrl 0x8000010: the word is the user mesh address */
         if (get)
             return apical_isp_awb_zone_weight_g_attr_isra_115((int32_t *)value);
+        t23_awb_zw_keep();
         return apical_isp_awb_zone_weight_s_attr_isra_68(v);
     case REGTRACE_TISP_CTRL_AWB_WEIGHT:
     case REGTRACE_TISP_CTRL_AWB_HIST:
