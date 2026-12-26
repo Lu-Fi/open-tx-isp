@@ -46,6 +46,7 @@
 #include <dt-bindings/clock/ingenic,t31-cgu.h>
 #endif
 #endif
+#include "tx_isp_t31_chan_geom.h"
 #include "tx_isp_t31_fcrop.h"
 #include "tx_isp_t31_linetime.h"
 #include "include/tx_isp_t31_load_stats.h"
@@ -163,121 +164,6 @@ static int ispcore_normalize_channel_format(struct frame_image_format *fmt)
     return 0;
 }
 
-static void ispcore_disable_crop_rect(bool *enable,
-                                      u32 *left,
-                                      u32 *top,
-                                      u32 *width,
-                                      u32 *height)
-{
-    if (enable)
-        *enable = false;
-    if (left)
-        *left = 0;
-    if (top)
-        *top = 0;
-    if (width)
-        *width = 0;
-    if (height)
-        *height = 0;
-}
-
-static void ispcore_sanitize_crop_rect(bool *enable,
-                                       u32 *left,
-                                       u32 *top,
-                                       u32 *width,
-                                       u32 *height,
-                                       u32 full_width,
-                                       u32 full_height)
-{
-    u32 max_width;
-    u32 max_height;
-
-    if (!enable || !left || !top || !width || !height)
-        return;
-
-    if (!*enable) {
-        ispcore_disable_crop_rect(enable, left, top, width, height);
-        return;
-    }
-
-    if (!full_width || !full_height || *left >= full_width || *top >= full_height) {
-        ispcore_disable_crop_rect(enable, left, top, width, height);
-        return;
-    }
-
-    max_width = full_width - *left;
-    max_height = full_height - *top;
-
-    if (*width == 0 || *width > max_width)
-        *width = max_width;
-    if (*height == 0 || *height > max_height)
-        *height = max_height;
-
-    if (*width == 0 || *height == 0) {
-        ispcore_disable_crop_rect(enable, left, top, width, height);
-        return;
-    }
-
-    if (*left == 0 && *top == 0 && *width == full_width && *height == full_height)
-        ispcore_disable_crop_rect(enable, left, top, width, height);
-}
-
-static void ispcore_sanitize_channel_geometry(struct frame_image_format *fmt)
-{
-    u32 source_width;
-    u32 source_height;
-
-    if (!fmt)
-        return;
-
-    if (!fmt->pix.width || !fmt->pix.height) {
-        fmt->scaler_enable = false;
-        fmt->scaler_out_width = 0;
-        fmt->scaler_out_height = 0;
-        ispcore_disable_crop_rect(&fmt->crop_enable,
-                                  &fmt->crop_left,
-                                  &fmt->crop_top,
-                                  &fmt->crop_width,
-                                  &fmt->crop_height);
-        ispcore_disable_crop_rect(&fmt->fcrop_enable,
-                                  &fmt->fcrop_left,
-                                  &fmt->fcrop_top,
-                                  &fmt->fcrop_width,
-                                  &fmt->fcrop_height);
-        return;
-    }
-
-    ispcore_sanitize_crop_rect(&fmt->fcrop_enable,
-                               &fmt->fcrop_left,
-                               &fmt->fcrop_top,
-                               &fmt->fcrop_width,
-                               &fmt->fcrop_height,
-                               fmt->pix.width,
-                               fmt->pix.height);
-
-    source_width = fmt->fcrop_enable ? fmt->fcrop_width : fmt->pix.width;
-    source_height = fmt->fcrop_enable ? fmt->fcrop_height : fmt->pix.height;
-
-    if (!fmt->scaler_enable) {
-        fmt->scaler_out_width = 0;
-        fmt->scaler_out_height = 0;
-    } else if (!fmt->scaler_out_width || !fmt->scaler_out_height ||
-               (fmt->scaler_out_width == source_width &&
-                fmt->scaler_out_height == source_height)) {
-        fmt->scaler_enable = false;
-        fmt->scaler_out_width = 0;
-        fmt->scaler_out_height = 0;
-    }
-
-    ispcore_sanitize_crop_rect(&fmt->crop_enable,
-                               &fmt->crop_left,
-                               &fmt->crop_top,
-                               &fmt->crop_width,
-                               &fmt->crop_height,
-                               fmt->scaler_enable ? fmt->scaler_out_width : source_width,
-                               fmt->scaler_enable ? fmt->scaler_out_height : source_height);
-}
-
 static void ispcore_frame_format_to_attr_words(const struct frame_image_format *fmt,
                                                u32 attr_words[0x34 / sizeof(u32)])
 {
@@ -298,6 +184,26 @@ static void ispcore_frame_format_to_attr_words(const struct frame_image_format *
     attr_words[10] = fmt->fcrop_top;
     attr_words[11] = fmt->fcrop_width;
     attr_words[12] = fmt->fcrop_height;
+}
+
+static void ispcore_attr_words_to_frame_format(struct frame_image_format *fmt,
+                                               const u32 a[0x34 / sizeof(u32)])
+{
+    fmt->scaler_enable = a[0] != 0;
+    fmt->scaler_out_width = a[1];
+    fmt->scaler_out_height = a[2];
+    fmt->crop_enable = a[3] != 0;
+    fmt->crop_left = a[4];
+    fmt->crop_top = a[5];
+    fmt->crop_width = a[6];
+    fmt->crop_height = a[7];
+#ifndef TX_ISP_VENDOR_TREE /* its front crop words are not a request, see SET_FORMAT */
+    fmt->fcrop_enable = a[8] != 0;
+    fmt->fcrop_left = a[9];
+    fmt->fcrop_top = a[10];
+    fmt->fcrop_width = a[11];
+    fmt->fcrop_height = a[12];
+#endif
 }
 
 static int ispcore_msca_out_fmt_from_pixelformat(u32 pixelformat, u32 *out_fmt)
@@ -3890,25 +3796,46 @@ static int ispcore_pad_event_handle(int32_t* pad_ctx, int32_t ev_id, void* ev_da
                 break;
             }
 
-            ispcore_sanitize_channel_geometry(format);
-
-            /* Some stock-compatible libimp builds describe the requested
-             * channel size only in pix.width/pix.height and leave the
-             * explicit scaler fields clear.  The OEM T31 pipeline still
-             * treats a channel smaller than the active sensor as a scaled
-             * MSCA output.  Resolve that legacy form while format state is
-             * being established; QBUF must remain address-only. */
+            /* The format goes back to libimp as programmed: it places the
+             * privacy masks with the scaler and crop words. */
             sensor_width = tisp_channel_sensor_width(isp_dev);
             sensor_height = tisp_channel_sensor_height(isp_dev);
-            if (!format->scaler_enable &&
-                !format->crop_enable && !format->fcrop_enable &&
-                format->pix.width && format->pix.height &&
-                sensor_width && sensor_height &&
-                (format->pix.width != sensor_width ||
-                 format->pix.height != sensor_height)) {
-                format->scaler_enable = true;
-                format->scaler_out_width = format->pix.width;
-                format->scaler_out_height = format->pix.height;
+            if (format->pix.width && format->pix.height &&
+                sensor_width && sensor_height) {
+                u32 in_width = sensor_width;
+                u32 in_height = sensor_height;
+
+                /* the window of channel 0 is the input of every channel */
+                if (dispatch->channel_id != 0 && !t31_fcrop.en &&
+                    tisp_channel_attr_word(ds0_attr, 8) &&
+                    !format->fcrop_enable) {
+                    in_width = tisp_channel_attr_word(ds0_attr, 11);
+                    in_height = tisp_channel_attr_word(ds0_attr, 12);
+                }
+                ispcore_frame_format_to_attr_words(format, attr_words);
+#ifdef TX_ISP_VENDOR_TREE
+                attr_words[8] = 0;
+#endif
+                if (t31_chan_geometry(attr_words, format->pix.width,
+                                      format->pix.height, in_width, in_height,
+                                      fcrop_upscale_pct) ||
+                    (attr_words[8] &&
+                     tisp_fcrop_fits_channels(attr_words[11], attr_words[12]))) {
+                    pr_err("T31: ch%u format refused: %ux%u from %ux%u, scaler %u/%ux%u crop %u/%u,%u %ux%u fcrop %u/%u,%u %ux%u\n",
+                           dispatch->channel_id,
+                           format->pix.width, format->pix.height,
+                           in_width, in_height,
+                           format->scaler_enable,
+                           format->scaler_out_width, format->scaler_out_height,
+                           format->crop_enable,
+                           format->crop_left, format->crop_top,
+                           format->crop_width, format->crop_height,
+                           format->fcrop_enable,
+                           format->fcrop_left, format->fcrop_top,
+                           format->fcrop_width, format->fcrop_height);
+                    break;
+                }
+                ispcore_attr_words_to_frame_format(format, attr_words);
             }
 
             pr_info("T31 SET_FORMAT: ch=%u sensor=%ux%u output=%ux%u scaler=%u/%ux%u crop=%u/%u,%u %ux%u fcrop=%u/%u,%u %ux%u\n",

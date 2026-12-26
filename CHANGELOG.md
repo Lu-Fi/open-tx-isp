@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T31 crop windows are cut from the sensor picture (openimp #2490)
+- `SET_FORMAT` cut the front crop, and a crop without a scaler, against the size of the output picture: a 1280x720 front
+  crop at 640,360 became 640x360 in a 1280x720 buffer (line salad), with a scaler it was dropped, and a 640x352 crop
+  showed the whole sensor picture squeezed. The windows are now measured like the vendor (tx-isp-t31.ko 0x156cc,
+  0x157dc): sensor -> front crop -> scaler -> crop (`driver/t31/tx_isp_t31_chan_geom.h`). Channels 1 and 2 are cut from
+  the front crop of channel 0, as in the stock.
+- A window outside its frame, an output larger than the buffer and a front crop enlarged beyond 2.0x are refused with
+  -EINVAL before a register is written (docs/BEYOND_VENDOR.md). A crop over the whole frame is still no crop (#528).
+- Device proof T31X (sc4336p 2560x1440, runtime module): front crop with and without a scaler, crop, crop + scaler and all
+  three together show the asked window (offset 0 px against the full picture) with the privacy masks in place; a window
+  outside the sensor is refused and the next stream starts.
+- Guard `tests/check_t31_chan_geom_2490.sh`: the real SET_FORMAT arm on the host, red on the old code, 17 mutants.
+
 ## 2026-12-26: T31 SetISPProcess no longer stops the stream, SetFWFreeze answers 0 (openimp #2517, #2494)
 - Tuning control 0x8000164 with any value but 1 set the bypass flag on a running pipeline. With it the core interrupt
   handler returns early and QBUF drops the buffers, so no frame came until a reboot. The stock does the same (0x65f8,

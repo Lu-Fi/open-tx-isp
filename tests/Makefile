@@ -4919,6 +4919,12 @@ CHECK_TARGETS += t31_bypass_2517_check
 t31_bypass_2517_check:
 	sh ./check_t31_bypass_2517.sh --mutate ../driver/t31
 
+# openimp #2490: T31 SET_FORMAT windows measured sensor -> front crop -> scaler -> crop (real SET_FORMAT arm)
+.PHONY: t31_chan_geom_2490_check
+CHECK_TARGETS += t31_chan_geom_2490_check
+t31_chan_geom_2490_check:
+	sh ./check_t31_chan_geom_2490.sh --mutate ../driver/t31
+
 # proof_audit.py rates a conf against the vendor module of its own SoC, in the block run and the global run alike (openimp #1885)
 .PHONY: proof_audit_soc_1885_check
 CHECK_TARGETS += proof_audit_soc_1885_check
