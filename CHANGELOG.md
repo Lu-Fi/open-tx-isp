@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 TOP control words follow the bank: bit 8 switches the DMSC, bit 13 the MDNS (openimp #2126)
+- TOP 0x40 bit 13 (MDNS bypass) was set and cleared with our DMSC chain and the DMSC flag (bank byte 8) was never read. Now
+  like stock `tisp_main_init` (tx-isp-t40.ko 0x1e2f8). 0x6c comes from the day bank's 24 flags at +0x40 at the block init;
+  the day/night switch does not write it, like stock 0x718a8.
+- No picture change with the shipped tuning files: in all 38 T40 bins both flags are 0 in both banks and the day 0x6c is the
+  former constant 0x00030024. TOP 0x48 stays 0x8fffffff: that is what the register reads back after the stock write of
+  0xffffffff (T40 .184).
+- Guard `t40_top_gates_2126_check`: the real bodies on 400 random banks, 8 mutants.
+
 ## 2026-12-26: T40 SetCCMAttr: the user matrix alone decides the colours, saturation is applied once (openimp #2130)
 - With a manual matrix the BCSH kept its own colour temperature matrices of the bank on top, and `SatEn` was applied in the
   CCM and again in the BCSH. Now like stock `tisp_s_ccm_attr` (tx-isp-t40.ko 0x72418), by TOP 0x40: BCSH bypassed (bit 15) ->

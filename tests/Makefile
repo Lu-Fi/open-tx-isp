@@ -4313,6 +4313,12 @@ CHECK_TARGETS += t40_awb_irq_record_2238_check
 t40_awb_irq_record_2238_check:
 	sh ./check_t40_awb_irq_record_2238.sh --mutate
 
+# T40 TOP 0x40 bits 8 (DMSC) / 13 (MDNS) and 0x6c from the bank flags like stock tisp_main_init (openimp #2126)
+.PHONY: t40_top_gates_2126_check
+CHECK_TARGETS += t40_top_gates_2126_check
+t40_top_gates_2126_check:
+	sh ./check_t40_top_gates_2126.sh --mutate ../driver/t40
+
 # T40 Set/GetCCMAttr routing CCM / BCSH like stock tisp_s_ccm_attr (openimp #2130)
 .PHONY: t40_ccm_route_2130_check
 CHECK_TARGETS += t40_ccm_route_2130_check

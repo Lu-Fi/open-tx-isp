@@ -11332,9 +11332,8 @@ static bool regtrace_t40_gates_day_blc_on(void)
 t40_bringup_param_named(t40_gates_offset_now, regtrace_t40_gates_offset_now, uint, 0444);
 /*
  * Second OEM word: 0x6c = 24 bits from the bank's bytes at gate offset
- * +0x40 (linear +0x40, WDR +0x60).  main_init writes the fixed 0x30024
- * (sc830ai day linear); the night bank wants 0xd9000f, but a day/night
- * switch only rewrote 0x40.  t40_gates_reg6c=1 (needs
+ * +0x40 (linear +0x40, WDR +0x60).  The block init writes the day bank's
+ * word like stock (0x30024 in all 38 known bins); t40_gates_reg6c=1 (needs
  * t40_gates_oem_offset=1) commits the bank's value at block init and on
  * every day/night refresh.  Default 0.
  */
@@ -11347,12 +11346,33 @@ t40_bringup_param_named(t40_gates_reg6c_value, regtrace_t40_gates_reg6c_value, u
 static unsigned int regtrace_t40_gates_reg6c_writes;
 t40_bringup_param_named(t40_gates_reg6c_writes, regtrace_t40_gates_reg6c_writes, uint, 0444);
 
-static void regtrace_t40_gates_commit_reg6c(void)
+/* TOP 0x6c: 24 bypass flags at bank +0x40 (WDR +0x60).  Stock tisp_main_init 0x1e2f8 packs them from the day bank, the
+ * day/night switch does not write the word (openimp #2126); t40_gates_reg6c=1 follows the active bank instead. */
+static uint32_t regtrace_t40_gates_reg6c_pack(uint32_t nbuf, uint32_t gate_off)
 {
-    if (!regtrace_t40_gates_oem_offset || !regtrace_t40_gates_reg6c)
+    const uint8_t *f6c = (const uint8_t *)(uintptr_t)(nbuf + gate_off + 0x40U);
+    uint32_t v6c = 0;
+    unsigned int i;
+
+    for (i = 0; i < 24; i++)
+        if (f6c[i])
+            v6c |= BIT(i);
+    return v6c;
+}
+
+static void regtrace_t40_gates_commit_reg6c(bool init)
+{
+    uint32_t v = regtrace_t40_gates_reg6c_value;
+
+    if (!regtrace_t40_gates_oem_offset)
         return;
-    if (!system_reg_write(0x6cU, regtrace_t40_gates_reg6c_value)) {
-        regtrace_tisp_main_init_last_reg6c = regtrace_t40_gates_reg6c_value;
+    if (!regtrace_t40_gates_reg6c) {
+        if (!init || !tparams_day)
+            return;
+        v = regtrace_t40_gates_reg6c_pack((uint32_t)tparams_day, regtrace_t40_gates_offset_now);
+    }
+    if (!system_reg_write(0x6cU, v)) {
+        regtrace_tisp_main_init_last_reg6c = v;
         regtrace_t40_gates_reg6c_writes++;
     }
 }
@@ -11421,15 +11441,7 @@ static void regtrace_t40_apply_raw_tuning_gates(uint32_t nbuf)
 
     regtrace_t40_tuning_top_flags_now = packed;
     regtrace_t40_gates_offset_now = gate_off;
-    {
-        const uint8_t *f6c = (const uint8_t *)(uintptr_t)(nbuf + gate_off + 0x40U);
-        uint32_t v6c = 0;
-
-        for (i = 0; i < 24; i++)
-            if (f6c[i])
-                v6c |= BIT(i);
-        regtrace_t40_gates_reg6c_value = v6c;
-    }
+    regtrace_t40_gates_reg6c_value = regtrace_t40_gates_reg6c_pack(nbuf, gate_off);
     regtrace_t40_tuning_blc_bypass_now = flags[0] ? 1U : 0U;
     regtrace_t40_tuning_lsc_bypass_now = flags[1] ? 1U : 0U;
     regtrace_t40_tuning_gib_bypass_now = flags[5] ? 1U : 0U;
@@ -11536,7 +11548,10 @@ static void regtrace_t40_apply_raw_tuning_gates(uint32_t nbuf)
         (regtrace_t40_quality_profile >= 2U ||
          (regtrace_t40_dmsc_follow &&
           (READ_ONCE(regtrace_running_mode) || regtrace_t40_dmsc_day_follow))) &&
-        !regtrace_disable_dmsc_lit && !flags[13];
+        !regtrace_disable_dmsc_lit && !flags[8];
+    /* TOP bit 13 is the MDNS, bit 8 the DMSC (stock tisp_main_init 0x1e2f8: & 0x100 tisp_dmsc_main_init, & 0x2000
+     * tisp_mdns_main_init, openimp #2126) */
+    regtrace_enable_mdns = regtrace_t40_quality_profile >= 1U && !flags[13];
 
     if (regtrace_enable_soft_gamma)
         regtrace_t40_quality_top40_final &= ~BIT(10);
@@ -11562,7 +11577,11 @@ static void regtrace_t40_apply_raw_tuning_gates(uint32_t nbuf)
         regtrace_t40_quality_top40_final &= ~BIT(19);
     else
         regtrace_t40_quality_top40_final |= BIT(19);
-    if (regtrace_enable_dmsc_lit)
+    if (flags[8])   /* without the chain (t40_dmsc_follow=0) the static DMSC block stays on */
+        regtrace_t40_quality_top40_final |= BIT(8);
+    else
+        regtrace_t40_quality_top40_final &= ~BIT(8);
+    if (regtrace_enable_mdns)
         regtrace_t40_quality_top40_final &= ~BIT(13);
     else
         regtrace_t40_quality_top40_final |= BIT(13);
@@ -11595,8 +11614,10 @@ static void regtrace_t40_apply_raw_tuning_gates(uint32_t nbuf)
             regtrace_enable_sdns = false;
         if (regtrace_t40_force_bypass & BIT(19))
             regtrace_enable_cdns = false;
-        if (regtrace_t40_force_bypass & BIT(13))
+        if (regtrace_t40_force_bypass & BIT(8))
             regtrace_enable_dmsc_lit = false;
+        if (regtrace_t40_force_bypass & BIT(13))
+            regtrace_enable_mdns = false;
     }
 
     printk(KERN_INFO
@@ -12625,7 +12646,7 @@ static int regtrace_isp_block_init_once(const char *where)
                "tx_isp_t40_recovered: isp-block-init top40 commit value=0x%08x ret=%d\n",
                regtrace_t40_quality_top40_final, top_ret);
     }
-    regtrace_t40_gates_commit_reg6c();
+    regtrace_t40_gates_commit_reg6c(true);
 
     if (regtrace_isp_block_init_ae_ret)
         return regtrace_isp_block_init_ae_ret;
@@ -21091,7 +21112,7 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     subret = system_reg_write(0x40U, regtrace_t40_quality_top40_final);
     if (subret && !ret)
         ret = subret;
-    regtrace_t40_gates_commit_reg6c();
+    regtrace_t40_gates_commit_reg6c(false);
     (void)t40_clm_hw_refresh(0);
 
     printk(KERN_INFO
