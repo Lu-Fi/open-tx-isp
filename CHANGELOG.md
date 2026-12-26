@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T40 SetCCMAttr: the user matrix alone decides the colours, saturation is applied once (openimp #2130)
+- With a manual matrix the BCSH kept its own colour temperature matrices of the bank on top, and `SatEn` was applied in the
+  CCM and again in the BCSH. Now like stock `tisp_s_ccm_attr` (tx-isp-t40.ko 0x72418), by TOP 0x40: BCSH bypassed (bit 15) ->
+  CCM only; CCM bypassed (bit 9) -> BCSH only; both active -> CCM = user matrix without saturation, BCSH = identity with the
+  user's `SatEn`. GetCCMAttr merges the flag back like 0x72354. The BCSH part also survives the day/night switch.
+- GetAwbAttr returned zeros for the custom gains / CT nodes that were set; they are read back now (stock tattr + 0xc00).
+- Guard `t40_ccm_route_2130_check`: host run of the real bodies over the four bypass states, 11 mutants. Colour chart with
+  SetCCMAttr: light box proof owed.
+
 ## 2026-12-26: T40 day/night switch keeps the lens shading orientation and the denoiser strength (openimp #2129)
 - The switch loaded the LSC tables of the new bank as they are: with the sensor turned (SetHVFLIP modes 4..6) the mesh was
   unturned from the first switch on (corners shaded wrong). The new tables are turned like stock `tisp_lsc_dn_params_refresh`

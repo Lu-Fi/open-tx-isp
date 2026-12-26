@@ -4313,6 +4313,12 @@ CHECK_TARGETS += t40_awb_irq_record_2238_check
 t40_awb_irq_record_2238_check:
 	sh ./check_t40_awb_irq_record_2238.sh --mutate
 
+# T40 Set/GetCCMAttr routing CCM / BCSH like stock tisp_s_ccm_attr (openimp #2130)
+.PHONY: t40_ccm_route_2130_check
+CHECK_TARGETS += t40_ccm_route_2130_check
+t40_ccm_route_2130_check:
+	sh ./check_t40_ccm_route_2130.sh --mutate ../driver/t40
+
 # T40 day/night: LSC mesh keeps the sensor orientation, denoisers packed at the live gain (openimp #2129)
 .PHONY: t40_dn_lsc_nr_2129_check
 CHECK_TARGETS += t40_dn_lsc_nr_2129_check

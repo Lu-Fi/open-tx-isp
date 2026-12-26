@@ -11038,21 +11038,34 @@ static noinline int t40_csc_attr_get_user(uint32_t vinum, uintptr_t user)
  * the busy byte (*ctx[2]) is set, tisp_ccm_params_refresh re-seeds the CT matrices and
  * tisp_ccm_ev_ct_update applies them.  The lift stored the 40 bytes over a 4-byte int and
  * read them back from address 0.  Needs the literal CCM chain (quality profile >= 1, enable_ccm).
- * Vendor differences (1.3.1, checked 2026-10-25): OEM tisp_ccm_params_refresh copies only 4 bytes of the manual
- * matrix per CT matrix (only R->R takes effect on the vendor stack; the lit copy here copies 36), and the wrapper
- * tisp_s_ccm_attr 0x718f8 clears SatEn for the CCM and passes {ManualEn, SatEn, identity} to tisp_bcsh_set_attr
- * when neither CCM (TOP bit 9) nor BCSH (bit 15) is bypassed.  Here SatEn stays with the CCM, BCSH is untouched.
+ * Routing like OEM tisp_s_ccm_attr 0x72418 / tisp_g_ccm_attr 0x72354 (openimp #2130), TOP 0x40: BCSH bypassed (bit 15) ->
+ * CCM only; CCM bypassed (bit 9) -> BCSH only; both active -> the CCM gets the user matrix with SatEn = 0, the BCSH
+ * {ManualEn, SatEn, identity}: one saturation step, no bank colour matrix on top of the user's.
+ * Vendor difference: OEM tisp_ccm_params_refresh copies only 4 bytes of the manual matrix per CT matrix (only R->R takes
+ * effect on the vendor stack; the lit copy here copies 36).
  */
 /* regtrace_is_kernel_ptr() demands 4-byte alignment; ctx[16]/ctx[17] point at u8 flags (inter+0xb0/+0xb1), so check the range only */
 static uint8_t t40_ccm_ctrl[40] T40C2;
 static struct mutex t40_ccm_attr_lock T40C2 = __MUTEX_INITIALIZER(t40_ccm_attr_lock);
-static int t40_ccm_attr_set(uint32_t vinum, const uint8_t *buf)
+static uint8_t t40_bcsh_ctrl[40] T40C2;   /* OEM bcsh_main_ctrl */
+/* OEM tisp_bcsh_set_attr 0x6b050; a BCSH that does not run yet takes the attribute at its init */
+static void t40_ccm_attr_to_bcsh(const uint8_t *buf)
+{
+    mutex_lock(&regtrace_t40_running_mode_lock);
+    memcpy(t40_bcsh_ctrl, buf, sizeof(t40_bcsh_ctrl));
+    t40_bcsh.in[BI_USER_CCM_EN] = buf[0];
+    t40_bcsh.in[BI_USER_CCM_B] = buf[1];
+    memcpy(&t40_bcsh.in[BI_USER_CCM], buf + 4, 36);
+    if (regtrace_enable_bcsh && t40_bcsh.ready && tparamsN[0])
+        t40_bcsh_set_csc(t40_bcsh.in[BI_CSC_MODE]);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
+}
+/* OEM tisp_ccm_set_attr 0x6fb5c; t40_ccm_attr_lock held */
+static int t40_ccm_attr_to_ccm(const uint8_t *buf)
 {
     uint32_t *ctx = pstMainCcmOri_lit;
     uint8_t *busy;
 
-    if (vinum != 0)
-        return -EINVAL;
     if (!regtrace_enable_ccm || !stMainCcmOuter_lit || !tparamsN[0] ||
         (uint32_t)ctx[2] < 0x80000000U ||
         (uint32_t)ctx[16] < 0x80000000U ||
@@ -11062,7 +11075,6 @@ static int t40_ccm_attr_set(uint32_t vinum, const uint8_t *buf)
                regtrace_enable_ccm, (unsigned long)stMainCcmOuter_lit, (unsigned long)tparamsN[0], ctx[2], ctx[16], ctx[17], ctx[18]);
         return -EAGAIN;
     }
-    mutex_lock(&t40_ccm_attr_lock);
     memcpy(t40_ccm_ctrl, buf, sizeof(t40_ccm_ctrl));
     *(uint8_t *)(uintptr_t)ctx[16] = buf[0] ? 1 : 0;
     *(uint8_t *)(uintptr_t)ctx[17] = buf[1] ? 1 : 0;
@@ -11072,16 +11084,46 @@ static int t40_ccm_attr_set(uint32_t vinum, const uint8_t *buf)
     t40_ccm_params_refresh((uintptr_t)ctx, stMainCcmOuter_lit, (uintptr_t)tparamsN[0] + 0x10528U);
     t40_ccm_ev_ct_update((uintptr_t)ctx, 0);
     *busy = 0;
-    mutex_unlock(&t40_ccm_attr_lock);
     return 0;
+}
+
+static int t40_ccm_attr_set(uint32_t vinum, const uint8_t *buf)
+{
+    uint32_t attr[10], top;
+    int ret = 0;
+
+    if (vinum != 0)
+        return -EINVAL;
+    mutex_lock(&t40_ccm_attr_lock);
+    top = (uint32_t)system_reg_read(0x40U);
+    memcpy(attr, buf, sizeof(attr));
+    if (!(top & (BIT(15) | BIT(9))))
+        ((uint8_t *)attr)[1] = 0;
+    if ((top & BIT(15)) || !(top & BIT(9)))
+        ret = t40_ccm_attr_to_ccm((const uint8_t *)attr);
+    if (!ret && !(top & BIT(15))) {
+        if (!(top & BIT(9))) {
+            ((uint8_t *)attr)[1] = buf[1] != 0;
+            memset(&attr[1], 0, 36);
+            attr[1] = attr[5] = attr[9] = 1024U;
+        }
+        t40_ccm_attr_to_bcsh((const uint8_t *)attr);
+    }
+    mutex_unlock(&t40_ccm_attr_lock);
+    return ret;
 }
 
 static int t40_ccm_attr_get(uint32_t vinum, uint8_t *buf)
 {
+    uint32_t top;
+
     if (vinum != 0)
         return -EINVAL;
     mutex_lock(&t40_ccm_attr_lock);
-    memcpy(buf, t40_ccm_ctrl, sizeof(t40_ccm_ctrl));
+    top = (uint32_t)system_reg_read(0x40U);
+    memcpy(buf, (top & (BIT(15) | BIT(9))) == BIT(9) ? t40_bcsh_ctrl : t40_ccm_ctrl, sizeof(t40_ccm_ctrl));
+    if (!(top & (BIT(15) | BIT(9))) && t40_bcsh_ctrl[1] == 1)
+        buf[1] = 1;
     mutex_unlock(&t40_ccm_attr_lock);
     return 0;
 }
@@ -21366,6 +21408,7 @@ static int t40_awb_algo_manual;   /* #65: the custom AWB library set manual gain
  * ({mode, rgain, bgain}); restored at unregister.  The vendor leaves the library's last gains in manual mode after the
  * unregister (tisp_awb_algo_deinit_internal only clears tawb_custom_en): the application's own setting is restored here. */
 static uint32_t t40_awb_algo_saved[3];
+static struct regtrace_t40_awb_custom_wire t40_awb_set_custom T40C2;   /* OEM tisp_tattr + 0xc00: only read back (openimp #2130) */
 struct regtrace_t40_awb_attr_wire {
     uint32_t mode;
     struct regtrace_t40_awb_gain_wire gain;
@@ -21399,6 +21442,7 @@ static void regtrace_t40_awb_attr_snapshot(
         if (ctp >= 0x80000000U && ctp < 0xfffff000U && !(ctp & 3U))
             attr->ct = READ_ONCE(*(const uint32_t *)(uintptr_t)ctp);
     }
+    attr->custom = t40_awb_set_custom;
     attr->start_enabled = READ_ONCE(t40_awb_set_start_en);
     if (attr->start_enabled == 1U) {
         attr->start.rgain = READ_ONCE(t40_awb_set_start[0]);
@@ -21467,6 +21511,7 @@ static int regtrace_t40_tuning_set_awb_attr(uintptr_t user_ptr)
      * dropped the frozen CT and the start gains.  Apply them like OEM tisp_s_awb_attr does
      * (awb_frz == 1 -> tisp_awb_set_ct(+16), awb_start_en == 1 -> tisp_awb_set_start(+68); both
      * skip an AWB context the vendor chain has not set up) and remember them for GetAwbAttr. */
+    t40_awb_set_custom = attr.custom;
     WRITE_ONCE(t40_awb_set_ct, attr.ct);
     WRITE_ONCE(t40_awb_set_start_en, attr.start_enabled);
     WRITE_ONCE(t40_awb_set_start[0], attr.start.rgain);
@@ -64733,6 +64778,7 @@ int32_t tisp_s_awb_attr(uint32_t channel, uintptr_t attr_addr)
     (void)tisp_awb_set_mode((int32_t)vinum, (int32_t *)(void *)attr);
     if (vinum == 0 && attr) {
         /* H2: remember ct / start for GetAwbAttr (regtrace_t40_awb_attr_snapshot) */
+        t40_awb_set_custom = attr->custom;
         WRITE_ONCE(t40_awb_set_ct, attr->ct);
         WRITE_ONCE(t40_awb_set_start_en, attr->start_enabled);
         WRITE_ONCE(t40_awb_set_start[0], attr->start.rgain);
