@@ -355,6 +355,9 @@ done:
 static int t41_native_awb_deinit(unsigned int channel)
 {
     struct t41_awb_runtime *s;
+#ifdef __KERNEL__
+    unsigned char *dump;
+#endif
     if (channel) return -EINVAL;
     /* The parent must stop the ISP before releasing its DMA allocation.
      * Draining software alone cannot stop the hardware DMA master. */
@@ -372,10 +375,14 @@ static int t41_native_awb_deinit(unsigned int channel)
     /* As the OEM: 0x1804c is not cleared (0 = one buffer, not off). */
     if (s) { private_kfree(s->dma); vfree(s); }
 #ifdef __KERNEL__
-    if (t41_awb_dump_buf) { remove_proc_entry("t41_awb_dump",NULL); vfree(t41_awb_dump_buf); t41_awb_dump_buf=NULL; }
+    dump=t41_awb_dump_buf; t41_awb_dump_buf=NULL;
 #endif
     t41_native_awb_error=-ENODEV;
     mutex_unlock(&t41_native_awb_lock);
+#ifdef __KERNEL__
+    /* outside the mutex: remove_proc_entry waits for a reader, the reader for the mutex (openimp #2161) */
+    if (dump) { remove_proc_entry("t41_awb_dump",NULL); vfree(dump); }
+#endif
     return 0;
 }
 

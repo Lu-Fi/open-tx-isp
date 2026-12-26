@@ -6,9 +6,11 @@
  * instruction sequence for two inputs (addresses in the comments):
  *   A: vinum 0, enable 1, bayer 0x30001 (code 1, bits 17:16 = 3), day bank
  *   B: vinum 1, enable 0, bayer 7 (RGB-IR pattern), night bank, deir_en[0] = 1
+ * Not stock (openimp #2161): the idle poll of 0x204 ends after 100000 reads with a warning (case D).
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
 
@@ -33,7 +35,21 @@ static void tr(const char *f, ...)
 	vsnprintf(trace + n, sizeof(trace) - n, f, ap);
 	va_end(ap);
 }
-static int32_t system_reg_read(int32_t r) { return (int32_t)(r == 0x204 ? 1 : regs[r / 4]); }
+/* 0x204 bit 0 = ISP idle: set from read number idle_at on, 0 = never */
+static uint32_t idle_at = 1, polls;
+static int32_t system_reg_read(int32_t r)
+{
+	if (r != 0x204)
+		return (int32_t)regs[r / 4];
+	if (++polls > 1000000) {
+		printf("0x204 polled without an end\n");
+		exit(1);
+	}
+	return idle_at && polls >= idle_at;
+}
+#define KERN_WARNING "<4>"
+#define printk(...) tr(__VA_ARGS__)
+#define cpu_relax() ((void)0)
 static int32_t system_reg_write(uint32_t r, uint32_t v) { regs[r / 4] = v; tr("w%x=%x;", r, v); return 0; }
 static int isp_printf(int l, const char *f, ...)
 {
@@ -147,6 +163,18 @@ int main(void)
 		printf("C: bayer 25 must not be written\n");
 		bad = 1;
 	}
-	printf("t41_wdr_en_host: %s (#1137 tisp_s_wdr_en vs stock 0x6c850 traces A/B/C)\n", bad ? "FAIL" : "ok");
+
+	/* case D (openimp #2161): idle on read 100000 is still waited for without a warning; idle that never comes ends after
+	 * 100001 reads with one warning, and the switch goes on with the 0x24 pulse */
+	for (i = 0; i < 2; i++) {
+		idle_at = i ? 0 : 100000; polls = 0; regs[0x24 / 4] = 0x10; trace[0] = 0;
+		tisp_s_wdr_en(0, 0, 1);
+		if (polls != (i ? 100001u : 100000u) || !strstr(trace, i ?
+		    ";<4>t41: WDR switch: no ISP idle\nw24=14;w24=10;p0:" : ";w24=14;w24=10;p0:") || (!i && strstr(trace, "no ISP idle"))) {
+			printf("D%d: idle poll, %u reads: %.120s\n", i, polls, trace);
+			bad = 1;
+		}
+	}
+	printf("t41_wdr_en_host: %s (#1137 tisp_s_wdr_en vs stock 0x6c850 traces A/B/C, #2161 bounded poll)\n", bad ? "FAIL" : "ok");
 	return bad;
 }

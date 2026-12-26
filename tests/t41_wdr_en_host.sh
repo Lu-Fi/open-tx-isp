@@ -1,6 +1,6 @@
 #!/bin/sh
 # t41_wdr_en_host.sh [--mutate]: openimp #1137 host check of the readable T41 tisp_s_wdr_en against the stock
-# tx-isp-t41.ko (md5 4bf4e6fb) traces in t41_wdr_en_host.c; --mutate: three one-token changes must fail.
+# tx-isp-t41.ko (md5 4bf4e6fb) traces in t41_wdr_en_host.c; --mutate: five one-token changes must fail.
 H=$(cd "$(dirname "$0")" && pwd); SRC=$H/../driver/t41/tx_isp_t41_recovered.c
 CC=${HOSTCC:-cc}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 extract() { # $1 source $2 header: from the T41_WDR_LA guard to the end of tisp_s_wdr_en
@@ -24,7 +24,8 @@ sys.exit(0 if ok else 1)
 PY
 [ "$1" = "--mutate" ] || exit 0
 n=0
-for m in 'en, 1, (int32_t)dnw_b\[1\]|en, 1, (int32_t)dnw_b[3]' 'top \&= ~8U;|top \&= ~4U;' '(int32_t)mode >> 8) \& 0x300)|(int32_t)mode >> 9) \& 0x300)'; do
+for m in 'en, 1, (int32_t)dnw_b\[1\]|en, 1, (int32_t)dnw_b[3]' 'top \&= ~8U;|top \&= ~4U;' '(int32_t)mode >> 8) \& 0x300)|(int32_t)mode >> 9) \& 0x300)' \
+	'if (i == 100000) {|if (i == 1000) {' 'for (i = 0; !(system_reg_read(0x204) \& 1); i++) {|for (i = 0; !(system_reg_read(0x204) \& 1);) {'; do
 	n=$((n + 1)); sed "s|$m|" "$SRC" > "$W/m.c" || { echo "t41_wdr_en_host: mutation $n sed error"; exit 1; }; cmp -s "$SRC" "$W/m.c" && { echo "t41_wdr_en_host: mutation $n did not apply"; exit 1; }
 	run "$W/m.c" > /dev/null && { echo "t41_wdr_en_host: mutation $n not detected"; exit 1; }
 done
