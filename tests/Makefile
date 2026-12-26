@@ -5501,3 +5501,9 @@ t23_ev_attr_time_2521_check:
 CHECK_TARGETS += t23_iq_lock_2100_check
 t23_iq_lock_2100_check:
 	sh ./check_t23_iq_lock_2100.sh --mutate
+
+# openimp #2460, #2502: T23 ISP masks / OSD / draw blocks after an ISP reset and in a new session
+.PHONY: t23_msca_blocks_2460_check
+CHECK_TARGETS += t23_msca_blocks_2460_check
+t23_msca_blocks_2460_check:
+	sh ./check_t23_msca_blocks_2460.sh --mutate

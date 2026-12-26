@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T23 ISP masks, ISP OSD and draw blocks over a sensor restart and a session end (openimp #2460, #2502)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_isp_block_reset_run`: the ISP reset of a sensor start clears the MSCA
+  registers. On the vendor frame path (`frame_path=1`, `fast_start=1`) nothing wrote the shown blocks again, on the
+  default path the draw blocks were lost. All shown blocks are marked after the reset (beyond vendor, stock loses them).
+- `regtrace_tx_isp_open`: a new ISP session starts without the blocks of the last one. With `frame_path=0` the mask and
+  the OSD picture of an ended process came back in the next one (its picture memory may be in use for something else).
+- Guard `t23_msca_blocks_2460_check` (register model, 12 mutants). Device T23 .30, blocks set past the library: old
+  module `frame_path=1` all three gone after DisableSensor + EnableSensor, `frame_path=0` draw block gone and mask +
+  OSD picture in the next process; new module all three stay on both paths, next process clean.
+
 ## 2026-12-26: T23 one lock for the EV / gain / CT block updates (openimp #2100, beyond vendor)
 - New `driver/t23/tx_isp_t23_iq_lock.h`: the AE work, the AWB work, the custom AE ioctl and the tuning controls rewrote
   CCM, BCSH, CLM, LSC and the gain curves under three different locks or none, on a preemptible kernel. All take
