@@ -2535,6 +2535,7 @@ static int isp_core_frame_channel_init(struct tx_isp_core_device *core)
 	struct frame_channel_attribute *attr;
 	frame_chan_vdev_t *video;
 	int ret = ISP_SUCCESS;
+	int i;
 
 	chans = (struct tx_isp_frame_channel *)kzalloc(sizeof(*chans) * ISP_MAX_OUTPUT_VIDEOS, GFP_KERNEL);
 	if (!chans) {
@@ -2542,6 +2543,13 @@ static int isp_core_frame_channel_init(struct tx_isp_core_device *core)
 		ret = -ENOMEM;
 		goto exit;
 	}
+	/* #1959: a registered node can be opened at once; its open uses core->chans, fifo and slock */
+	for (i = 0; i < ISP_MAX_OUTPUT_VIDEOS; i++) {
+		init_buffer_fifo(&(chans[i].fifo));
+		spin_lock_init(&(chans[i].slock));
+	}
+	atomic_set(&core->chan_state, TX_ISP_STATE_START);
+	core->chans = chans;
 #if TX_ISP_EXIST_FR_CHANNEL
 	/* init FR channel */
 	video = &(chans[ISP_FR_VIDEO_CHANNEL].video);
@@ -2560,8 +2568,6 @@ static int isp_core_frame_channel_init(struct tx_isp_core_device *core)
 	attr->min_height = 128;
 	attr->step_width = 8;
 	attr->step_height = 8;
-	init_buffer_fifo(&(chans[ISP_FR_VIDEO_CHANNEL].fifo));
-	spin_lock_init(&(chans[ISP_FR_VIDEO_CHANNEL].slock));
 #endif
 	/* init DS1 channel */
 	video = &(chans[ISP_DS1_VIDEO_CHANNEL].video);
@@ -2580,8 +2586,6 @@ static int isp_core_frame_channel_init(struct tx_isp_core_device *core)
 	attr->min_height = 128;
 	attr->step_width = 8;
 	attr->step_height = 8;
-	init_buffer_fifo(&(chans[ISP_DS1_VIDEO_CHANNEL].fifo));
-	spin_lock_init(&(chans[ISP_DS1_VIDEO_CHANNEL].slock));
 
 #if TX_ISP_EXIST_DS2_CHANNEL
 	/* init DS2 channel */
@@ -2601,11 +2605,7 @@ static int isp_core_frame_channel_init(struct tx_isp_core_device *core)
 	attr->min_height = 128;
 	attr->step_width = 8;
 	attr->step_height = 8;
-	init_buffer_fifo(&(chans[ISP_DS2_VIDEO_CHANNEL].fifo));
-	spin_lock_init(&(chans[ISP_DS2_VIDEO_CHANNEL].slock));
 #endif
-	atomic_set(&core->chan_state, TX_ISP_STATE_START);
-	core->chans = chans;
 	return ISP_SUCCESS;
 
 #if TX_ISP_EXIST_DS2_CHANNEL
@@ -2619,6 +2619,8 @@ err_ds1_channel:
 #if TX_ISP_EXIST_FR_CHANNEL
 err_fr_channel:
 #endif
+	core->chans = NULL;
+	atomic_set(&core->chan_state, TX_ISP_STATE_STOP);
 exit:
 	kfree(chans);
 	return ret;
@@ -3218,6 +3220,8 @@ static int dump_isp_gamma_open(struct inode *inode, struct file *file)
 
 static ssize_t isp_gamma_put(struct file *file, const char __user *buffer, size_t count, loff_t *f_pos)
 {
+	struct seq_file *m = file->private_data;
+	struct tx_isp_core_device *core = m->private;
 	int i = 0;
 	int ret = 0;
 	uint16_t gamma[129] = {0};
@@ -3227,6 +3231,9 @@ static ssize_t isp_gamma_put(struct file *file, const char __user *buffer, size_
 
 	char *buf;
 
+	/* #1959: the firmware tables and the ISP clock exist from init to deinit only */
+	if (atomic_read(&core->state) < TX_ISP_STATE_START)
+		return -EPERM;
 	/* Every command fits a page; do not let a write size the allocation. */
 	if (count > PAGE_SIZE)
 		return -EINVAL;

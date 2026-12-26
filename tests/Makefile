@@ -6188,3 +6188,9 @@ t20_fw_bounds_1964_check:
 CHECK_TARGETS += t20_fw_latent_1957_check
 t20_fw_latent_1957_check:
 	sh ./check_t20_fw_latent_1957.sh --mutate
+
+# openimp #1959 #1951: T10/T20 channel nodes, gamma proc write and sensor deselect order (beyond vendor)
+.PHONY: t20_core_open_race_1959_check
+CHECK_TARGETS += t20_core_open_race_1959_check
+t20_core_open_race_1959_check:
+	sh ./check_t20_core_open_race_1959.sh --mutate
