@@ -135,11 +135,14 @@ then `0xe100 = (pairs - 1) << 4 | 1`. Helpers and register map:
 Beyond stock: the enable word follows the stored slots (stock only ORs bits
 in, so a hidden picture kept its bit), a busy shadow port (`0xe100` /
 `0xe00c` bit 1, or the MSCA curve loader writing the same port) defers the
-update to the next frame, and a channel 0 start sends the shown pictures
-again. Parameters: `isp_osd` (0644, default 1; 0 stores the requests
+update to the next frame, and the ISP reset of a sensor start (both frame
+paths) and a channel 0 start (`frame_path=0`) send the shown pictures, masks
+and draw blocks again (openimp #2460). All three end with the ISP session: the
+first open of `/dev/tx-isp` clears them (#2502; stock keeps the table, its
+ISP reset clears only the registers). Parameters: `isp_osd` (0644, default 1; 0 stores the requests
 without writing the MSCA), `osd_commits` and `osd_busy_skips` (0444).
 The draw blocks (`SetDrawBlock`, stock `tisp_msca_api_set_line`) and the
-mask blocks (`tisp_msca_api_set_mask`) are still stored only.
+mask blocks (`tisp_msca_api_set_mask`) go out in the same update.
 
 Beyond stock (stability guard): `SetOSDBlock` with enable = 1 and an odd
 picture width returns `-EINVAL` and stores nothing (stock takes it). With

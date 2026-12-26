@@ -8,6 +8,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
 
+## 2026-12-26: T23 ISP masks, ISP OSD and draw blocks over a sensor restart and a session end (openimp #2460, #2502)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_isp_block_reset_run`: the ISP reset of a sensor start clears the MSCA
+  registers. On the vendor frame path (`frame_path=1`, `fast_start=1`) nothing wrote the shown blocks again, on the
+  default path the draw blocks were lost. All shown blocks are marked after the reset (beyond vendor, stock loses them).
+- `regtrace_tx_isp_open`: a new ISP session starts without the blocks of the last one. With `frame_path=0` the mask and
+  the OSD picture of an ended process came back in the next one (its picture memory may be in use for something else).
+- Guard `t23_msca_blocks_2460_check` (register model, 12 mutants). Device T23 .30, blocks set past the library: old
+  module `frame_path=1` all three gone after DisableSensor + EnableSensor, `frame_path=0` draw block gone and mask +
+  OSD picture in the next process; new module all three stay on both paths, next process clean.
+
 ## 2026-12-26: T23 one lock for the EV / gain / CT block updates (openimp #2100, beyond vendor)
 - New `driver/t23/tx_isp_t23_iq_lock.h`: the AE work, the AWB work, the custom AE ioctl and the tuning controls rewrote
   CCM, BCSH, CLM, LSC and the gain curves under three different locks or none, on a preemptible kernel. All take

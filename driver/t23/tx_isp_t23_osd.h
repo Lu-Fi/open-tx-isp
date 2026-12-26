@@ -331,6 +331,40 @@ static inline unsigned int t23_draw_dirty(const uint8_t *m)
 	return t23_osd_rd32(m + T23_DRAW_DIRTY_OFF) & ((1U << T23_DRAW_BLOCKS) - 1U);
 }
 
+/* Output start: an ISP reset cleared the draw registers.  Byte +4 = shown. */
+static inline void t23_draw_mark_enabled(uint8_t *m)
+{
+	unsigned int n, mask = 0;
+
+	for (n = 0; n < T23_DRAW_BLOCKS; ++n)
+		if (m[T23_DRAW_OFF + T23_DRAW_STRIDE * n + 4U])
+			mask |= 1U << n;
+	if (mask)
+		t23_osd_wr32(m + T23_DRAW_DIRTY_OFF,
+			     t23_osd_rd32(m + T23_DRAW_DIRTY_OFF) | mask);
+}
+
+/*
+ * New ISP session: no picture, mask or draw block of the last one (openimp
+ * #2502).  Stock keeps them in mscaler and loses them only on screen, with the
+ * ISP reset.  A block that was shown is written once more, switched off.
+ */
+static inline void t23_osd_session(uint8_t *m)
+{
+	unsigned int n;
+
+	t23_osd_mark_enabled(m);
+	t23_mask_mark_enabled(m);
+	t23_draw_mark_enabled(m);
+	for (n = 0; n < T23_OSD_BLOCKS * T23_OSD_BLOCK_STRIDE; ++n)
+		m[T23_OSD_BLOCK_OFF + n] = 0;
+	for (n = 0; n < T23_MASK_CHANNELS * T23_MASK_PER_CHANNEL * T23_MASK_STRIDE; ++n)
+		m[T23_MASK_OFF + n] = 0;
+	for (n = 0; n < T23_DRAW_BLOCKS * T23_DRAW_STRIDE; ++n)
+		m[T23_DRAW_OFF + n] = 0;
+	m[T23_OSD_TYPE_OFF] = m[T23_OSD_ORDER_OFF] = m[T23_OSD_ALPHA_OFF] = 0;
+}
+
 static inline int t23_draw_emit(uint8_t *m, t23_osd_pair_fn write, void *ctx)
 {
 	unsigned int dirty = t23_draw_dirty(m), n;

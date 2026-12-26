@@ -20211,7 +20211,7 @@ out:
     spin_unlock(&t23_osd_lock);
 }
 
-/* Channel 0 start: send the shown pictures again with the next frame. */
+/* The MSCA lost its registers: send the shown blocks again with the next frame. */
 static void t23_osd_restart(void)
 {
     unsigned long flags;
@@ -20219,6 +20219,17 @@ static void t23_osd_restart(void)
     spin_lock_irqsave(&t23_osd_lock, flags);
     t23_osd_mark_enabled(mscaler);
     t23_mask_mark_enabled(mscaler);
+    t23_draw_mark_enabled(mscaler);
+    spin_unlock_irqrestore(&t23_osd_lock, flags);
+}
+
+static void t23_osd_session_open(void)
+{
+    unsigned long flags;
+
+    spin_lock_irqsave(&t23_osd_lock, flags);
+    t23_osd_session(mscaler);
+    t23_mask_word = 0;
     spin_unlock_irqrestore(&t23_osd_lock, flags);
 }
 /* tx_isp_t23_tuning_ext.inc */
@@ -20561,6 +20572,7 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         /* new IMP session: stock tisp_init runs tiziano_ae_init (#1014) */
         t23_aelift_session_open();
         t23x_rec_session_open();	/* #1358 */
+        t23_osd_session_open();	/* masks / ISP OSD / draw blocks of an ended process (#2502) */
         /* new IMP session: stock initialises the sensor again (#1014) */
         if (regtrace_t23_sensor_session_reinit && regtrace_t23_source_ae_oem)
             regtrace_t23_sensor_session_pending = true;
@@ -23705,6 +23717,7 @@ static bool regtrace_t23_isp_block_reset_run(const char *reason)
     t23_msca_d050_staged_valid = false;	/* the reset cleared 0xd050 (#1182) */
     spin_unlock_irqrestore(&regtrace_t23_msca_lock, flags);
     regtrace_t23_isp_block_resets[0]++;
+    t23_osd_restart();	/* the reset cleared the mask / OSD / draw registers (#2460) */
     t23_crumb(T23C_ISP_RESET, d040);
     printk(KERN_WARNING "t23: ISP block reset at session start (%s) d040 0x%x -> 0x%x\n",
            reason ? reason : "?", d040, system_reg_read(0xd040U));
