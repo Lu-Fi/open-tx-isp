@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T32 custom AE / AWB libraries work with the open module (openimp #2516)
+- `IMP_ISP_SetAeAlgoFunc` / `SetAwbAlgoFunc` answered -1 / ENOTSUP on the T32: only the T33 build served the library ioctls
+  (0xc004541b..0xc004541e, 0xc0045423..0xc0045426). `tx_isp_t32_calgo.c` is now part of both modules, with a tick at the
+  end of the T32 AE and AWB frame. A result goes through the AE / AWB manual mode, the close or the end of the client
+  puts the state before the first result back.
+- The blocks a T32 library gets are those of the vendor (tx-isp-t32.ko `tisp_ae_algo_init` 0x3597c, `_getinfo` 0x35c44,
+  `tisp_awb_algo_init` 0x3fe90, `_getinfo` 0x3fd6c): short frame values and WDR mode, the raw AWB zone sums, and the
+  brightness window (`bright_min` / `bright_max`) the library sets. Differences: driver/t32/README.md.
+- Device proof T32 PRJ007 (gc4653, module and libimp loaded at run time), `customalgo_t32` twice: 648 AE and 648 AWB handle
+  calls each, 0 timeouts. AE: integration time 1492 -> 248 lines gives luma 113 -> 47, analog gain 2048 -> 8192 gives 158. AWB:
+  red x2 / blue x0.5 gives U/V 174/189, the opposite 212/121, start 202/150. Notify and close reach the library.
+- Guard `tests/check_t32_calgo_2516.sh`: the real functions against the oracle-checked vendor ports on random blocks,
+  17 mutants; `t33_calgo_host` runs the ioctl layer for both SoCs.
+
 ## 2026-12-26: T41 full frame rate again after an interrupt hold-off, MSCA done FIFO read until empty (openimp #2462)
 - When the ISP interrupt was held off for 120-150 ms, several finished frames shared one status bit, but the interrupt
   read one entry of the done FIFO. The rest stayed queued, every later interrupt returned the previous buffer, and

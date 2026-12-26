@@ -503,6 +503,21 @@ queues them once). The ISP vertical flip is refused in direct mode (ported
 116-byte format on every channel (ported `frame_channel_vidioc_get_fmt` /
 `set_fmt`). Direct modes 2..4 (several sensors) are refused at load (mode 0).
 
+## Custom AE / AWB libraries (openimp #2516)
+
+`IMP_ISP_SetAeAlgoFunc` / `IMP_ISP_SetAwbAlgoFunc` work on the T32 as with the vendor module
+(`tx_isp_t32_calgo.c`, shared with the T33; module parameter `t33_calgo_wait_ms`). The blocks a library gets are
+those of the vendor `tisp_ae_algo_init` 0x3597c, `tisp_ae_algo_getinfo` 0x35c44, `tisp_awb_algo_init` 0x3fe90 and
+`tisp_awb_algo_getinfo` 0x3fd6c, including the raw zone sums and the brightness window (`bright_min` / `bright_max`
+of `IMPISPAwbInfo`, written by the library in its handle call, 0 = tuning bin). Different from the vendor:
+- A get without a new statistics frame answers EAGAIN after 500 ms (vendor: ETIME after 200 jiffies).
+- A result goes through the AE / AWB manual mode, the AE and AWB keep running on the statistics. The close, also that
+  of a killed client, puts the state before the first result back. The vendor writes the sensor directly
+  (`tisp_ae_algo_handle` 0x35dbc) and leaves the manual AWB mode on after the close.
+- `cur_r_gain` / `cur_b_gain` are the applied gains also while a result of the library is in use (vendor: the measured ones).
+- The WDR short frame values of a result are not used.
+- Sensor 0 only. Counters: the `t32 custom algo:` line of /proc/jz/isp/isp-m0.
+
 ## Sensor flip ABI for sensor ports (openimp #898)
 
 `TX_ISP_EVENT_SENSOR_HVFLIP` (0x2000010, `tx_isp_core_shvflip` after the

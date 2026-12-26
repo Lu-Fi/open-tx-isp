@@ -332,6 +332,7 @@ static void aec_frame(void)
 	t32_aec_stats.tgain = aec_tgain;
 	aec_expo_update();	/* normally already queued by the setter */
 	mutex_unlock(&aec_lock);
+	t33_calgo_ae_tick();	/* a custom AE library (#2516): the statistics of this frame are ready */
 }
 
 static bool aec_kick_pend;

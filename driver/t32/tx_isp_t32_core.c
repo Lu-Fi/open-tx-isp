@@ -1077,8 +1077,7 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 			isp_printf(ret ? 1 : 0, "tx-isp-t32: ioctl %#x -> %ld\n", cmd, ret);
 		return ret;
 	}
-#ifdef TX_ISP_T33
-	/* custom AE / AWB library (openimp #805): the get waits for a statistics frame, outside the core lock */
+	/* custom AE / AWB library (openimp #805, T32 #2516): the get waits for a statistics frame, outside the core lock */
 	ret = t33_calgo_ioctl(file, cmd, arg);
 	if (ret != -ENOIOCTLCMD) {
 		if (t32_trace || (ret && ret != -EAGAIN))
@@ -1086,7 +1085,6 @@ static long t32_isp_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 		return ret;
 	}
 	ret = 0;
-#endif
 	t32_ioc_stop_channels(vi, cmd);
 	mutex_lock(&core.lock);
 	core.ioctls++;
@@ -1824,9 +1822,7 @@ static int t32_isp_release(struct inode *inode, struct file *file)
 {
 	int i, last;
 
-#ifdef TX_ISP_T33
 	t33_calgo_release(file);	/* #805: a library its dead client left open */
-#endif
 	/*
 	 * #806: the vendor ispcore_slake_module (T33 0x112018) puts every frame channel to state 1 on the last
 	 * close; the channels' own fds may close after /dev/tx-isp (kill -9), so stop them first.  t32_fs_* takes
@@ -2433,8 +2429,13 @@ static int t32_proc_show(struct seq_file *m, void *v)
 	t32_snapldc_show(m);
 	t32_ivdc_show(m);
 	t33_info_show(m);	/* #659, T32 #1345 */
+#ifndef TX_ISP_T33
+	t33_calgo_show(m);	/* #2516 */
+#endif
 	return 0;
 }
+
+u32 t32_core_wdr(u32 vinum) { return vinum < T32_BIN_VIS ? core.bin_wdr[vinum] : 0; }	/* WDR mode of the input */
 
 u32 t32_core_sensor_fps(void)
 {
