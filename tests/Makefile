@@ -5513,3 +5513,9 @@ t23_msca_blocks_2460_check:
 CHECK_TARGETS += t23_awb_bank_2097_check
 t23_awb_bank_2097_check:
 	sh ./check_t23_awb_bank_2097.sh --mutate
+
+# openimp #2090: T23 SetFrameDrop / GetFrameDrop reach the MSCA, stock registers
+.PHONY: t23_frame_drop_2090_check
+CHECK_TARGETS += t23_frame_drop_2090_check
+t23_frame_drop_2090_check:
+	sh ./check_t23_frame_drop_2090.sh --mutate
