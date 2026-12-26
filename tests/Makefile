@@ -5623,3 +5623,9 @@ t23_vin_sen_reg_2096_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+# T21 driver package 2026-12-26: openimp #1972 #1984 #1985 #1986 #1988 #1997 #2531
+CHECK_TARGETS += check_t21_pkg1226
+.PHONY: check_t21_pkg1226
+check_t21_pkg1226:
+	sh ./check_t21_pkg1226.sh --mutate

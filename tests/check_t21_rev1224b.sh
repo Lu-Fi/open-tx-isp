@@ -80,7 +80,7 @@ mutant() { n=$((n + 1)); ( mutant1 "$@" ) > "$W/r.$n" 2>&1 & j=$((j + 1)); [ $j 
 I='/^int32_t ispcore_interrupt_service_routine(uintptr_t param146)$/,/^}/'
 mutant isr work_on_every_channel "${I}s/^\t\tif (channel == 0)\$/\t\tif (1)/"
 mutant isr work_on_every_irq "${I}s/^\tfor (channel = 0; channel < 3; channel++) {\$/\tt21_core_isr_frame_done(runtime);\n&/"
-mutant isr work_with_empty_fifo "${I}{/^\t\tif (fifo & 1)\$/{n;s/^\t\t\tcontinue;\$/\t\t\t{ if (channel == 0) t21_core_isr_frame_done(runtime); continue; }/}}"
+mutant isr work_with_empty_fifo "${I}{/^\t\t\t\tisp_err23++;\$/{n;s/^\t\t\tcontinue;\$/\t\t\t{ if (channel == 0) t21_core_isr_frame_done(runtime); continue; }/}}"
 mutant isr work_on_channel_1 "${I}s/^\t\tif (channel == 0)\$/\t\tif (channel == 1)/"
 G='/^static void t21_core_isr_frame_done(struct t21_ispcore_irq_view \*runtime)$/,/^}/'
 mutant isr mirror_value "${G}s/tisp_mirror_enable(runtime->hflip != 0);/tisp_mirror_enable(runtime->vflip != 0);/"

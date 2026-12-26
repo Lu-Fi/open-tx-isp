@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: T21 driver package: AF metric, exposure time, tuning bin, error paths, error counters (openimp #1972, #1984, #1985, #1986, #1988, #1997, #2531)
+- #1972 The AF statistics interrupt of the stock module runs (`af_interrupt_static` 0x2e1a4 with `tisp_af_get_statistics`
+  and `Tiziano_af_fpga`, new `tx_isp_t21_af.inc` on the T31 AF code): the AF metric was a constant. Same results as the
+  vendor code on random statistics; on the PC420 (.27) one run per frame with a live focus value.
+- #2531 Exposure time in 64 bit: no wrap above 4294 lines (5 fps in the dark: 80000 us).
+- #1997 The tuning bin is read into a vmalloc buffer, no contiguous 128 KiB at every stream start any more.
+- #1986 A refused activate leaves no clock on; no pointer to freed memory after a failed probe; the tuning node and the
+  colour setters do not reach registers while the ISP clocks are off.
+- #1985 The error counters of the stock ISP interrupt and the `debug :` line of /proc/jz/isp/isp-m0; the frame channel
+  messages print the real FIFO status.
+- #1988 Netlink tuning: CAP_NET_ADMIN, array length and register offset are checked.
+- #1984 DESTROY_LINKS returns the result of the link teardown like stock.
+- Guards: `tests/check_t21_pkg1226.sh` (oracle against tx-isp-t21.ko, source and built mutants), counters in
+  `oracle_t21_isr_fc.py`. Beyond-vendor rows in docs/BEYOND_VENDOR.md.
+- `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
+  the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
+
 ## 2026-12-26: docs/BEYOND_VENDOR.md rows for the T30 / T31 / T23 / T41 / T32 / T33 / T40 review findings (openimp #2040, #2070, #2110, #2163, #1846, #2186, #1884, #2085)
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
