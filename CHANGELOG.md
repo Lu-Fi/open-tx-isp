@@ -2447,6 +2447,17 @@ The pipe-park phantom VIC reference (#1207) made RELEASE_SENSOR see an active st
 - Guard `t41_core_probe_1674_check` (12 stock facts, 6 source mutants; oracle when `T41_OEM_KO` and
   `T41_RECOVERED_O` are set). Not device-tested (error paths; the normal path is what every T41 boot runs).
 
+## 2026-12-22: T41 dead lifted tails of the mdns ratio and the ivdc ioctl removed (openimp #539)
+
+- `tisp_s_mdns_ratio` and `ivdc_misc_unlocked_ioctl` kept their unreachable machine-lifted bodies (363 and 118 lines)
+  behind the hand-written code that always returns. Both tails are gone. No behaviour change.
+- Proof: layout-pinned, normalised compare: `ivdc_misc_unlocked_ioctl` SAME, undefined symbols equal.
+  `tisp_s_mdns_ratio` is the one function with other code (135 instructions before and after, other registers and operand
+  order): self-oracle `tools/ko_emu/selfcmp_t41_mdns_ratio.py` (Unicorn, old object vs new object; return value,
+  tisp_mdns_refresh call, every byte of the data region): 3000 cases, 0 mismatches, all instructions of both builds
+  executed; a behaviour mutant (default strength 127) differs in 28 of 600 cases.
+- Guard `t41_dead_tails_539h_check` (no lifted label / goto in the two functions; 2 source mutants).
+
 ## 2026-12-22: T41 tisp_params_copy readable, linear flag back (openimp #1673, #539)
 
 - The machine-lifted `tisp_params_copy` (stock `tx-isp-t41.ko` 0x1df2c, 990 lines) read its fifth argument, the

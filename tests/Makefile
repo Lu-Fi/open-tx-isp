@@ -5033,3 +5033,10 @@ t41_vic_start_1659_check:
 # openimp #1745: T41 mipi_phy_stream_on compares the channel state signed and computes the settle time like stock; oracle with T41_OEM_KO + T41_NOINL_O
 t41_mipi_on_1745_check:
 	sh ./check_t41_mipi_on_1745.sh --mutate
+
+# openimp #539 (fableH 2026-12-22): T41 dead lifted tails of tisp_s_mdns_ratio / ivdc_misc_unlocked_ioctl stay
+# out (source guard + mutations)
+.PHONY: t41_dead_tails_539h_check
+CHECK_TARGETS += t41_dead_tails_539h_check
+t41_dead_tails_539h_check:
+	sh ./check_t41_dead_tails_539h.sh --mutate
