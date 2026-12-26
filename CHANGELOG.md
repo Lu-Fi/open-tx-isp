@@ -128,6 +128,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 exports the seven missing stock symbols for third-party sensor modules (openimp #2131)
+- `private_clk_get`, `_put`, `_enable`, `_disable`, `tisp_math_exp2`, `tisp_log2_fixed_to_fixed` and `fix_point_div_32`; a
+  sensor module built against the stock ABI failed to load with "Unknown symbol". `private_clk_enable` is the plain
+  `clk_enable` call of stock (0xb4), without log lines. `tx_isp_init` / `tx_isp_exit` stay private (docs/BEYOND_VENDOR.md).
+- Guard `t40_exports_2131_check`: 27 names, each removal is seen.
+
 ## 2026-12-26: T40 bring-up traces of the AWB and event paths removed (openimp #2197, #2136, #2461)
 - `tisp_awb_gain_reg`, `tisp_awb_main_interrupt_static` and `tisp_event_process` counted and formatted a trace line every
   64th / 128th call; stock has none. The log itself was quiet already: `t40_printk` drops KERN_INFO unless
