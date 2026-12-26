@@ -21,6 +21,8 @@ Known and intended differences, handled by the harness:
   idle after at most 3 reads;
 - ours runs with its deferred-start switches off and no ISP started (t41_defer_sensor_start, t41_defer_isp_start,
   t41_isp_stream_started = 0, no sensor size in tisp_par_info), the state in which it does what the vendor does;
+- ours pulses bit 2 of register 0x24 after the idle wait of a stop (openimp #2497, docs/BEYOND_VENDOR.md): exactly
+  one read and the two writes, directly after the last idle read, are required (with_pulse), nothing else is allowed;
 - the vendor takes the core spinlock around the state check (trapped, not logged).
 Coverage: all vendor instructions of the function must have run.
 --mutate K (1..6): OUR side gets a changed input or callee answer the function must honour; every mutant must show
@@ -63,6 +65,7 @@ class Side:
         if name == "system_reg_read":
             if a0 == 0x204: self.polls += 1; self.log.append(("read", a0)); return 1 if self.polls > self.c["idle"] else 0
             if a0 == 0x200: self.log.append(("read", a0)); return self.c["r200"]
+            if a0 == 0x24: self.log.append(("read", a0)); return r24(self.c)
             return 0x5a5a0000 | a0 & 0xffff                      # debug reads of our notes
         if name == "cb":
             k = self.ncb; self.ncb += 1; self.log.append((name, a0, a1) + struct.unpack("<2I", e.read(a1, 8))); r = self.c["rets"]; return r[k % len(r)]
@@ -77,6 +80,17 @@ class Side:
         e.write(KVA, mem or c["mem"])
         r = e.call(FN, KVA + SD, KVA + ARG)
         return (r.stop, e.get_reg(UC_MIPS_REG_V0), tuple(self.log), e.read(KVA, KSZ))
+
+
+def r24(c): return (c["r200"] * 0x9e3779b1 ^ 0x24) & M
+
+
+def with_pulse(log, c):
+    """The vendor log plus the #2497 pulse that ours must do after the last idle read of a stop."""
+    k = max((i for i, x in enumerate(log) if x == ("read", 0x204)), default=None)
+    if k is None: return log
+    v = r24(c)
+    return log[:k + 1] + (("read", 0x24), ("system_reg_write", 0x24, v | 4), ("system_reg_write", 0x24, v & ~4 & M)) + log[k + 1:]
 
 
 def gen(rnd, n):
@@ -133,6 +147,8 @@ def main():
             if mu is None: continue
             mem, rets = mu
         rv = V.run(c); ro = O.run(c, mem, rets); ran += 1
+        if ("read", 0x24) in rv[2]: sys.exit("oracle: the vendor reads 0x24 here, the #2497 row is wrong")
+        rv = rv[:2] + (with_pulse(rv[2], c),) + rv[3:]
         if a.mutate: rv = rv[:-1] + (delta(c["mem"], rv[-1]),); ro = ro[:-1] + (delta(mem or c["mem"], ro[-1]),)
         if rv[0] is not None: sys.exit("oracle: the vendor function stopped in case %d: %s" % (n, rv[0]))
         if rv != ro:
