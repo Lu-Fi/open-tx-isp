@@ -44569,28 +44569,25 @@ int tisp_code_tuning_ioctl(int arg1, int arg2, int arg3)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001882c origin=model_output original=tisp_code_create_tuning_node */
 int32_t tisp_code_create_tuning_node(void)
 {
-    uint32_t saved_major = major;
-    uint32_t *devno;
-    
-    if (saved_major == 0) {
+    dev_t devno;
+
+    if (major == 0) {
         alloc_chrdev_region(&devno, 0, 1, "tisp");
         major = (uintptr_t)devno >> T40_DEVNO_MAJOR_SHIFT;
-    } else {
-        uint32_t dev = saved_major << T40_DEVNO_MAJOR_SHIFT;
-        devno[0] = dev;
-        register_chrdev_region(dev, 1, "tisp");
+    } else {   /* second create without a destroy (openimp #2196) */
+        devno = (dev_t)major << T40_DEVNO_MAJOR_SHIFT;
+        register_chrdev_region(devno, 1, "tisp");
     }
-    
+
     cdev_init(&tisp_cdev, &tisp_fops);
     cdev_add(&tisp_cdev, devno, 1);
-    
-    struct class *dev_class = __class_create(&__this_module, "tisp", 0);
-    uint32_t new_major = major;
-    device_create(dev_class, NULL, new_major << T40_DEVNO_MAJOR_SHIFT, NULL, "tisp");
-    
+    cls = __class_create(&__this_module, "tisp", 0);   /* stock keeps it for the destroy (openimp #2196) */
+    if (IS_ERR(cls))
+        cls = NULL;
+    else
+        device_create(cls, NULL, major << T40_DEVNO_MAJOR_SHIFT, NULL, "tisp");
     tispPollValue = 0;
     __init_waitqueue_head(&dumpQueue, "&dumpQueue", 0);
-    
     return 0;
 }
 
@@ -44783,33 +44780,12 @@ int32_t tisp_stream_on(uintptr_t attr_addr)
 /* OEM tisp_process_init (ko 0x1c830) */
 int32_t tisp_process_init(void)
 {
-    int32_t *result;
-    char const *rodata_ptr;
-    char const *lc1_ptr;
-    
-    result = tisp_code_create_tuning_node();
-    
-    if (result != 0) {
-        /* Reference .rodata and $LC1 symbols via inline assembly to preserve relocations */
-        __asm__ volatile (
-            "lui %0, %%hi(.rodata)\n\t"
-            "addiu %0, %0, %%lo(.rodata)\n\t"
-            : "=r" (rodata_ptr)
-            :
-            :
-        );
-        __asm__ volatile (
-            "lui %0, %%hi($LC1)\n\t"
-            "addiu %0, %0, %%lo($LC1)\n\t"
-            : "=r" (lc1_ptr)
-            :
-            :
-        );
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(rodata_ptr), (uintptr_t)(lc1_ptr), (uintptr_t)(1169));
-        return 2;
-    }
-    
-    return result;
+    int32_t result = tisp_code_create_tuning_node();   /* always 0, in stock too */
+
+    if (result)
+        return isp_printf(2, "[%s %d] [[ %s:%d ]] tisp_code_create_node error %d\n", "tisp_process_init", 1169,
+                          "tisp_process_init", 1169, result);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c890 origin=fragment_seed original=tisp_process_deinit */
