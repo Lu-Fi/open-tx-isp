@@ -128,6 +128,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-26: T40 TOP control words follow the bank: bit 8 switches the DMSC, bit 13 the MDNS (openimp #2126)
+- TOP 0x40 bit 13 (MDNS bypass) was set and cleared with our DMSC chain and the DMSC flag (bank byte 8) was never read. Now
+  like stock `tisp_main_init` (tx-isp-t40.ko 0x1e2f8). 0x6c comes from the day bank's 24 flags at +0x40 at the block init;
+  the day/night switch does not write it, like stock 0x718a8.
+- No picture change with the shipped tuning files: in all 38 T40 bins both flags are 0 in both banks and the day 0x6c is the
+  former constant 0x00030024. TOP 0x48 stays 0x8fffffff: that is what the register reads back after the stock write of
+  0xffffffff (T40 .184).
+- Guard `t40_top_gates_2126_check`: the real bodies on 400 random banks, 8 mutants.
+
 ## 2026-12-26: T40 SetCCMAttr: the user matrix alone decides the colours, saturation is applied once (openimp #2130)
 - With a manual matrix the BCSH kept its own colour temperature matrices of the bank on top, and `SatEn` was applied in the
   CCM and again in the BCSH. Now like stock `tisp_s_ccm_attr` (tx-isp-t40.ko 0x72418), by TOP 0x40: BCSH bypassed (bit 15) ->
