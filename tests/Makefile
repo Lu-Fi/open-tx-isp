@@ -5481,3 +5481,9 @@ t41_msca_fifo_2500_check:
 CHECK_TARGETS += t30_sensor_register_2062_check
 t30_sensor_register_2062_check:
 	python3 ./t30_sensor_register_2062_host.py
+
+# openimp #2063: T30 busy waits are bounded, NCU / LDC stream-on without buffers is an error
+.PHONY: t30_bounded_waits_2063_check
+CHECK_TARGETS += t30_bounded_waits_2063_check
+t30_bounded_waits_2063_check:
+	python3 ./t30_bounded_waits_2063_host.py

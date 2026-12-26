@@ -915,6 +915,7 @@ def main():
     ap.add_argument('--cov', action='store_true', help='alias of --cover for every function of the spec')
     ap.add_argument('--max-insns', type=int, default=20_000_000, help='instruction budget per call (a longer run counts as a stop)')
     ap.add_argument('--stop-first', action='store_true', help='stop at the first mismatch (mutant detection)')
+    ap.add_argument('--show', type=int, default=5, help='mismatches printed per function (the count and the exit code do not change)')
     ap.add_argument('--report', default=None, help='write per-function JSON (mismatch kinds, observability, branch coverage of the vendor function)')
     a = ap.parse_args()
     rep = {}
@@ -1154,7 +1155,7 @@ def main():
             nf += 1; bad += 1; st['kinds'][kind] = st['kinds'].get(kind, 0) + 1
             if a.stop_first:
                 print('MISMATCH %s: %s' % (vfn, diff)); print('t33_binoracle: stopped at first mismatch'); return 1
-            if nf <= 5:
+            if nf <= a.show:
                 shown = ['%#x' % v if k in ('v', 'v64') else '<%d B>' % len(v if k in ('p', 'b') else (v[0] if k == 'n' else v[1][0])) for k, v in args]
                 print('MISMATCH %s(%s): %s' % (vfn, ', '.join(shown), diff))
         print('%s: %d cases, %d mismatches' % (vfn, a.n + len(fixed), nf))
