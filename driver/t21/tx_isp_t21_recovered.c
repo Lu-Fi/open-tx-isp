@@ -24127,6 +24127,8 @@ int32_t tiziano_af_set_regs(void)
     return 0;
 }
 
+#include "tx_isp_t21_af.inc"
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f900 origin=fragment_seed original=tiziano_af_init */
 int32_t tiziano_af_init(uint32_t param116, uint32_t param117)
 {
@@ -24139,8 +24141,7 @@ int32_t tiziano_af_init(uint32_t param116, uint32_t param117)
 	IspAfStaticParam[12] = param117;
 	IspAfStaticParam[13] = param116;
 	tiziano_af_set_regs();
-	/* Fixed-focus sensors do not need AF feedback, and the recovered AF DMA
-	 * parser is not safe enough to register in hard-IRQ context yet. */
+	system_irq_func_set(19, af_interrupt_static);
 
 	memset(&af_attr, 0, sizeof(af_attr));
 	af_attr.enable = 1;
@@ -24189,9 +24190,7 @@ int32_t tisp_af_get_attr(uintptr_t param119)
 	 * tisp_af_set_attr_refresh() spreads back.  The recovered body read
 	 * them from sinfo_root - 30272/-30284, isp_clk + 81408 bytes and
 	 * tparams + 0x40d0/0x4520/0x454c (wild reads past the statics).
-	 * Word 1 is the OEM AFParam_Fv_Alt, written only by Tiziano_af_fpga,
-	 * which this driver does not run (no AF statistics parser): 0, as in
-	 * the OEM module before its first AF frame.
+	 * Word 1 is the OEM AFParam_Fv_Alt of the last AF frame.
 	 */
 	struct t21_af_attr_view *out = (struct t21_af_attr_view *)param119;
 	const uint32_t *tilt = (const uint32_t *)AFParam_Tilt;
@@ -24205,7 +24204,7 @@ int32_t tisp_af_get_attr(uintptr_t param119)
 	if (!out)
 		return -EINVAL;
 	out->metric = t21_af_fv();
-	out->metric_alt = 0;
+	out->metric_alt = t21_af_fv_alt >> (af_attr.shift & 31);
 	out->enable = af_attr.enable;
 	out->shift = af_attr.shift;
 	out->tilt_hi = tilt[2];
