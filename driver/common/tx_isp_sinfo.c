@@ -255,6 +255,37 @@ static int tx_isp_sinfo_s32_at(const void *base, unsigned int offset)
  * placeholders printed for unknown wiring (1, 0, -1) are suppressed so the
  * vendor view can fall back to the sensor module's own sensor_info instead.
  */
+#ifdef TX_ISP_SINFO_ZERO_EMPTY
+/* The vendor prints nothing for a size or rate word of 0 (tx-isp-t32.ko sinfo_show 0x1388-0x141c, openimp #2083). */
+static bool tx_isp_sinfo_zero_word(const struct tx_isp_sinfo_slot *slot,
+				   enum tx_isp_sinfo_key key)
+{
+	const struct tx_isp_sinfo_config *c = &tx_isp_sinfo_config;
+	unsigned int offset;
+
+	switch (key) {
+	case TX_ISP_SINFO_WIDTH:
+		offset = c->width_offset;
+		break;
+	case TX_ISP_SINFO_HEIGHT:
+		offset = c->height_offset;
+		break;
+	case TX_ISP_SINFO_FPS:
+		offset = c->fps_offset;
+		break;
+	case TX_ISP_SINFO_MIN_FPS:
+		offset = c->min_fps_offset;
+		break;
+	case TX_ISP_SINFO_MAX_FPS:
+		offset = c->max_fps_offset;
+		break;
+	default:
+		return false;
+	}
+	return slot->subdev && !tx_isp_sinfo_u32_at(slot->subdev, offset);
+}
+#endif
+
 static void tx_isp_sinfo_show_key(struct seq_file *m,
 				  struct tx_isp_sinfo_slot *slot,
 				  enum tx_isp_sinfo_key selected_key,
@@ -277,6 +308,10 @@ static void tx_isp_sinfo_show_key(struct seq_file *m,
 
 	if (!slot->used)
 		return;
+#ifdef TX_ISP_SINFO_ZERO_EMPTY
+	if (tx_isp_sinfo_zero_word(slot, selected_key))
+		return;
+#endif
 
 	client = NULL;
 	attr = NULL;

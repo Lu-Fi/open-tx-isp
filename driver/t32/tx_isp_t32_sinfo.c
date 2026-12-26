@@ -20,7 +20,14 @@
 #include "tx_isp_t32_abi.h"
 
 static const struct tx_isp_sinfo_config tx_isp_sinfo_config = {
+#ifdef TX_ISP_T33
 	.flags = TX_ISP_SINFO_REGINFO_WIRING,
+#else
+	/* tx-isp-t32.ko sinfo_show 0x140c / 0x141c: struct tx_isp_video_in +0x48 / +0x4c (the T33 module has no such files) */
+	.flags = TX_ISP_SINFO_REGINFO_WIRING | TX_ISP_SINFO_FPS_RANGE,
+	.min_fps_offset = T32_SENSOR_VIDEO + 0x48,
+	.max_fps_offset = T32_SENSOR_VIDEO + 0x4c,
+#endif
 	.client_offset = T32_SD_DEV_PRIV,
 	.attr_offset = T32_SENSOR_VIDEO + T32_VIDEO_ATTR,
 	.width_offset = T32_SENSOR_VIDEO + T32_VIDEO_MBUS_WIDTH,
@@ -47,6 +54,7 @@ static const struct tx_isp_sinfo_config tx_isp_sinfo_config = {
  * streamer's auto-detect pick the wrong clock).
  */
 #define TX_ISP_SINFO_NO_MCLK_DEFAULT
+#define TX_ISP_SINFO_ZERO_EMPTY
 #include "../common/tx_isp_sinfo.c"
 
 #include "tx_isp_t32.h"
