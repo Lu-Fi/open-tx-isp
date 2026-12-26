@@ -942,6 +942,15 @@ void t32_tunctl_open(void)
 	mutex_unlock(&t32_tc_lock);
 }
 
+void t32_tunctl_bin_loaded(u32 ch)
+{
+	if (ch >= T32_TC_CH)
+		return;
+	if (!ch)
+		WRITE_ONCE(t32_tc_af_pend, 0);	/* the anti-flicker words are in the AE section */
+	t32_tunblk_bin_loaded(ch);
+}
+
 /*
  * A new sensor session of VI ch (openimp #2388).  The vendor builds the AE / AWB contexts of a VI at S_INPUT on
  * (ispcore_core_ops_init, tx-isp-t32.ko 71bfc866 0xb4cf4 -> lib_tisp_init 0x24f7c, only when the input was off:

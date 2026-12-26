@@ -72,6 +72,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   restarts (1978 frames) and level 1 at every stop; ten sensor restarts and a second channel on / off also 0.
 - Guard `tests/check_t41_msca_fifo_2500.sh`: FIFO model over 60 restarts with 2-4 buffers, 14 mutants.
 
+## 2026-12-26: T32/T33 a stream restart keeps the values of the last IQ bin (openimp #2442)
+- After a day/night bin load the application's older anti-flicker, AE weight / scene / list and AWB weight / trend / window
+  sets were gone, but the next stream off / on brought them back over the new bin. In the vendor modules these words are
+  the parsed bin itself (tparamsP + 104 for the AE, tx-isp-t32.ko 0x2e4f8, + 3392 for the AWB, 0x3cc30; tx-isp-t33.ko
+  0x33cd0, 0x38f98), so the new bin stays. A bin load now drops the kept copies.
+- Sets outside the bin stay as before: AWB mode, freeze and face, exposure values, face AE, histogram bounds.
+- Guard `tests/check_t32_binload_2442.sh`: 7 mutants.
+
 ## 2026-12-26: T32/T33 IQ blocks with odd bins or without memory (openimp #2185)
 - T32: a bin whose LSC cells are too small for the sensor (more than 1152 grid cells) switched the lens shading off. The
   vendor falls back to cells of 80 x 80 and keeps it on (tisp_lsc_calc_para_refresh, tx-isp-t32.ko 0x45020..0x4507c).
