@@ -128,6 +128,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device T23 .30 (sc1a4t, sensor result forced to -1 in a test build): old module, split flip V and H+V = picture not
   flipped; new module all four states right, split and whole, and after a stream restart.
 
+## 2026-12-27: T41: the black level follows the gain, dark pictures no longer keep the black level of the stream start (openimp #2156)
+- Stock `tisp_long_tgain_update` (tx-isp-t41.ko 0x1d8e8) works out the black level again on every gain change: BLC unless
+  bypass bit 0 (`tisp_blc_again_update` 0x36610), GIB unless bit 5 (`tisp_gib_a_gain_update` 0x334d0). Ours had the
+  update switched off by default (`t41_safe_gain_fanout_mask` bit 0), so the GIB registers 0x8030.. stayed at the gain
+  of the stream start until the next day/night switch.
+- All 54 T41 sensor bins at hand run GIB with a table that depends on the gain, for example sc4336p 3731 at gain 1 and
+  2998 at gain 1024 (16 = one 8-bit step), sc5239 404 and 1845. BLC is bypassed in all of them.
+- Proof: `t41_gain_black_2156_check` (4 source mutants), `oracle_t41_gain_black_2156.py` 1200 states with five gain steps
+  each vs stock, 20016 register writes, 0 mismatches, every instruction of both functions.
+
 ## 2026-12-26: T41: AE getters report the scene luma and the digital gains the AE runs (openimp #2152)
 - GetAeScenceAttr +36 was always 0. It is now stock `tisp_ae_api_get_scene_luma` (tx-isp-t41.ko 0x2ba88, called at
   0x2bd14): delayed exposure x share of the pixels that are neither black nor white, over the frame luma, as a history of
