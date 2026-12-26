@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-26: tests: T40 MDMA hand specs in the guard, ho1224 mutants over both modes (openimp #1657, #1820)
+- `tests/check_t40_mdma_irq_1657.sh` also runs the three `vic_mdma_irq_function*` hand state specs of the merge oracle;
+  with `--mutate` the built mutant (bank address copy dropped) must fail each of them.
+- `tools/ko_emu/oracle_t40_ho1224.py` (landed with the T40 chain) judges every `tx_vic_enable_irq` mutant over the
+  cases of both acknowledge-filter settings. Tests only, no driver change.
+
 ## 2026-12-26: T32/T33 anti-flicker, face AE and AE / AWB sets no longer leak into the next sensor session (openimp #2388)
 - A client that set no anti-flicker started with the 50 Hz of the streamer before it: the kept sets were cleared at
   the isp-m0 open (EnableTuning), after the stream-on of EnableSensor had already replayed them; before stream-on the
