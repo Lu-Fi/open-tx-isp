@@ -193,6 +193,9 @@ def expect(c, v):
         if log[i][0] == "dma_cache_sync" and i and log[i - 1][0] == "filp_open": log[i - 1], log[i] = log[i], log[i - 1]
         i += 1
     cmdbuf = c["km"][0]
+    # snapraw mode 0, frame allocation failed (openimp #2160): the vendor converts NULL (a wild 0x80000000 on the chip,
+    # 0 in this harness) and arms the MDMA with it; ours takes 0 = no buffer without the conversion
+    log[:] = [x for x in log if x != ("virt_to_phys", 0)]
     if cmdbuf and ("kfree", cmdbuf) not in log and ("kmalloc", c["count"] + 1, 0x24000c0) in log[:1]: log.append(("kfree", cmdbuf))
     exhausted = sum(1 for x in v["wres"] if x & 0x80000000) >= 600 and bool(v["wres"][-1] & 0x80000000)   # the 600 tries are shared by both WDR passes
     armed = exhausted or any(x == 0 for x in v["wres"])

@@ -116,6 +116,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `t23_ae_session_keep_2529_check` (host model, 12 mutants). Device T23 .30, sc1a4t: mean luma of the first
   60 pictures 122..126 from the first picture on (before: 126, 16 x 16, up to 231, 112).
 
+## 2026-12-27: tests: T41 AE base guard keyed by patch-id, WDR host test follows the bounded poll (openimp #2159, #2161)
+- `tests/check_t41_ae_base_1548.sh`: a booking `patch <patch-id> <subject>` in `tests/t41_ae_base.txt` names the change of
+  the AE files itself, so it survives a cherry-pick and sits in the commit it books. Hash bookings are checked as before;
+  4 new self-test mutants (foreign commit, other subject, other code, no AE change).
+- `tests/t41_wdr_en_host.c`: stubs for the warning and `cpu_relax`, new case D: idle on read 100000 gives no warning, idle
+  that never comes ends after 100001 reads with one warning. 5 mutants die.
+
 ## 2026-12-26: docs/BEYOND_VENDOR.md rows for the T30 / T31 / T23 / T41 / T32 / T33 / T40 review findings (openimp #2040, #2070, #2110, #2163, #1846, #2186, #1884, #2085)
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.
