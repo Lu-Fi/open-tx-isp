@@ -27,6 +27,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 default parent clock of cgu_isp / cgu_vpu is mpll like stock (openimp #2095)
+- `driver/t23/tx_isp_t23_core.c`: `clk_name` and `clka_name` default to "mpll" (stock .data 0x10 / 0x14). Before, a load
+  without the parameters kept the parent of the boot loader. T23 .30: same clock tree with and without (already MPLL).
+
 ## 2026-12-27: T23 bounds in the interrupt, SET_FMT with queued buffers, flip records per session (openimp #2107)
 - `driver/t23/tx_isp_t23_core.c`: the done FIFO drains of the vendor core ISR stop after 64 entries, the overflow
   exception waits at most 1 ms (stock: both without an end, in the hard interrupt).

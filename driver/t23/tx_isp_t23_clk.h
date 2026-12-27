@@ -15,10 +15,10 @@
  *     else "The %s was not found!"; clk_set_parent(clk_get(0, clk),
  *     clk_get(0, parent)), "Failed to modify the parent clock." on error
  *
- * Differences (better than the vendor): an unset clk_name / clka_name skips
- * the parent change (the vendor string compare dereferences the NULL
- * pointer), a rate of 0 is not applied, and the clock references taken for
- * the parent change are put back.
+ * Defaults of both names: "mpll", as in the stock .data (openimp #2095).
+ * Better than the vendor: an empty name skips the parent change, a rate of 0
+ * is not applied, and the clock references taken for the parent change are
+ * put back.
  */
 #ifndef TX_ISP_T23_CLK_H
 #define TX_ISP_T23_CLK_H
