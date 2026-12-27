@@ -5641,3 +5641,9 @@ start_exposure_2533_check:
 t21_builtin_bank_2536_check:
 	sh ./check_t21_builtin_bank_2536.sh --mutate
 CHECK_TARGETS += t21_builtin_bank_2536_check
+
+# openimp #2542: T21 SET_FMT refuses a picture larger than its buffer
+.PHONY: t21_fmt_fits_2542_check
+CHECK_TARGETS += t21_fmt_fits_2542_check
+t21_fmt_fits_2542_check:
+	sh ./check_t21_fmt_fits_2542.sh --mutate
