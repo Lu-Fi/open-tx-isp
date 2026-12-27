@@ -9,7 +9,9 @@ helpers it calls (MUTATE) must all make a case differ.
        source window (stock ispcore_pad_event_handle 0x79490..0x794a8 / 0x7861c, tisp_channel_main_attr_set 0x1d450);
        beyond vendor, without scaler and without crop a pix size other than the source scales to pix; the post-scale
        crop (state +28..+34, stock 0x1d46c..0x1d488) is clamped to the scaler output (stock clamps later in
-       Tzn_Msca_cfg_load and takes the height from crop_x, 0x6c784) and off when it starts outside it.
+       Tzn_Msca_cfg_load and takes the height from crop_x, 0x6c784) and off when it starts outside it.  Beyond vendor
+       (#2541): a crop window (without crop: a scaler output) wider than pix or higher than pix rounded up to 16 lines
+       does not fit the buffer sized from pix: -EINVAL, state unchanged.
   open regtrace_tx_isp_open (#2119): like stock tx_isp_open (0x10f00..0x10f18: a non-zero open count only counts up)
        only the first opener builds the shared context; later opens refresh the slot pointers only.
   busy t40_framechan_reqbufs_busy (#2122): REQBUFS on a streaming channel is -EBUSY like stock frame_channel_reqbufs
@@ -21,6 +23,24 @@ import oracle_t40_fix1224  # noqa: F401  (mutant time limit)
 import oracle_t40_ho1224 as H
 
 M16 = 0xffff
+def out_fmt(full, fmt):
+    """picture of a frame format: None (no size) or ((source l, t, w, h), (scaler w, h), (crop l, t, w, h))"""
+    u = lambda o: struct.unpack_from("<I", fmt, o)[0]; b = lambda o: fmt[o]
+    fw, fh = full; sl = stp = 0; sw, sh = fw, fh
+    if b(92) and u(104) and u(108) and (u(100) + u(104)) & H.M <= fw and (u(96) + u(108)) & H.M <= fh:
+        sl, stp, sw, sh = u(100), u(96), u(104), u(108)
+    crop_on = b(52) and u(64) and u(68)
+    pw, ph = u(4), u(8)
+    if b(72) or (not crop_on and ((pw and pw != sw) or (ph and ph != sh))):
+        tw = u(76) or pw or sw; th = u(80) or ph or sh
+    else:
+        tw, th = sw, sh
+    if crop_on and u(60) < tw and u(56) < th:
+        cl, ct = u(60), u(56); cw = min(u(64), tw - cl); chh = min(u(68), th - ct)
+    else:
+        cl = ct = 0; cw, chh = tw, th
+    return (sl, stp, sw, sh), (tw, th), (cl, ct, cw, chh)
+
 def g_fmt(r):
     full = r.choice([(1920, 1080), (2560, 1440), (3840, 2160), (r.randrange(0, 4000), r.randrange(0, 2200))])
     if r.random() < 0.05: full = (0, r.randrange(100))
@@ -43,27 +63,20 @@ def g_fmt(r):
         x = r.choice([0, tw - 1, tw, tw + 1, r.randrange(0, tw + 2)]) if tw else 0
         y = r.choice([0, th - 1, th, th + 1, r.randrange(0, th + 2)]) if th else 0
         w(60, x); w(56, y); w(64, r.choice([tw - x, tw - x + 1, tw - x - 1])); w(68, r.choice([th - y, th - y + 1, th - y - 1]))
+    # the buffer at and around the size of the picture (#2541): equal, one short, the 16-line round-up and one past it
+    if r.random() < 0.7:
+        _, _, (_, _, ow, oh) = out_fmt(full, f)
+        w(4, max(0, ow + r.choice([0, 0, 0, 0, 1, -1, 64]))); w(8, max(0, r.choice([oh, oh, oh, oh - 1, oh - 15, oh - 16, oh & ~15, (oh & ~15) - 1, (oh & ~15) + 1])))
     return {"ch": r.choice([0, 1, 2, 2, 3, -1]), "full": full, "fmt": bytes(f), "st": r.randbytes(0x744)}
 
 def x_fmt(c):
     """expected (return value, mscaler_s0 bytes)"""
-    ch = c["ch"]; st = bytearray(c["st"]); u = lambda o: struct.unpack_from("<I", c["fmt"], o)[0]; b = lambda o: c["fmt"][o]
+    ch = c["ch"]; st = bytearray(c["st"]); u = lambda o: struct.unpack_from("<I", c["fmt"], o)[0]
     if ch < 0 or ch >= 3: return (-22 & H.M, bytes(st), 0, ())
-    fw, fh = c["full"]; sl = stp = 0; sw, sh = fw, fh
-    if b(92) and u(104) and u(108) and (u(100) + u(104)) & H.M <= fw and (u(96) + u(108)) & H.M <= fh:
-        sl, stp, sw, sh = u(100), u(96), u(104), u(108)
-    crop_on = b(52) and u(64) and u(68)
-    pw, ph = u(4), u(8)
-    if b(72) or (not crop_on and ((pw and pw != sw) or (ph and ph != sh))):
-        tw = u(76) or pw or sw; th = u(80) or ph or sh
-    else:
-        tw, th = sw, sh
+    fw, fh = c["full"]
+    (sl, stp, sw, sh), (tw, th), (cl, ct, cw, chh) = out_fmt(c["full"], c["fmt"])
     az = (("az", sl, stp, sw, sh),)
-    if not tw or not th: return (-22 & H.M, bytes(st), 0, az)
-    if crop_on and u(60) < tw and u(56) < th:
-        cl, ct = u(60), u(56); cw = min(u(64), tw - cl); chh = min(u(68), th - ct)
-    else:
-        cl = ct = 0; cw, chh = tw, th
+    if not tw or not th or cw > u(4) or chh > (u(8) + 15) & ~15: return (-22 & H.M, bytes(st), 0, az)
     p16 = lambda o, v: struct.pack_into("<H", st, o, v & M16)
     p16(0, fw); p16(2, fh); q = ch * 616; st[q + 8] = 1
     for o, v in ((10, th), (12, tw), (20, sl), (22, stp), (24, sw), (26, sh), (28, cl), (30, ct), (32, cw), (34, chh)): p16(q + o, v)
@@ -113,7 +126,7 @@ def run_busy(S, f, c):
 
 FNS = {"fmt": dict(fn="regtrace_t40_msca_state_update_channel", gen=g_fmt, expect=x_fmt,
                    traps=("regtrace_sensor_dimensions", "t40_az_override"),
-                   mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on")),
+                   mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on", "regtrace_t40_msca_geometry", "regtrace_t40_msca_fits")),
        "open": dict(fn="regtrace_tx_isp_open", gen=g_open, expect=x_open, run=run_open, logprint=1,
                     traps=("regtrace_prepare_tx_isp_context", "regtrace_sync_tx_isp_slots")),
        "busy": dict(fn="t40_framechan_reqbufs_busy", gen=g_busy, expect=x_busy, run=run_busy, traps=())}

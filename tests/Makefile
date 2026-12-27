@@ -4360,6 +4360,11 @@ t40_tisp_node_2196_check:
 	sh ./check_t40_tisp_node_2196.sh --mutate ../driver/t40
 
 # T40 SET_FMT type / field / colorspace checks like stock frame_channel_vidioc_set_fmt (openimp #2125)
+.PHONY: t40_fmt_fits_2541_check
+CHECK_TARGETS += t40_fmt_fits_2541_check
+t40_fmt_fits_2541_check:
+	sh ./check_t40_fmt_fits_2541.sh --mutate ../driver/t40
+
 .PHONY: t40_set_fmt_2125_check
 CHECK_TARGETS += t40_set_fmt_2125_check
 t40_set_fmt_2125_check:
