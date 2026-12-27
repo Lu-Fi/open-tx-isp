@@ -6123,3 +6123,9 @@ CHECK_TARGETS += t41_dn_ratio_2538_check
 CHECK_TARGETS += t41_fmt_fits_2542_check
 t41_fmt_fits_2542_check:
 	sh ./check_t41_fmt_fits_2542.sh --mutate
+
+# openimp #2542: T32 / T33 SET_FORMAT refuses a picture larger than pix
+.PHONY: t32_fmt_fits_2542_check
+CHECK_TARGETS += t32_fmt_fits_2542_check
+t32_fmt_fits_2542_check:
+	sh ./check_t32_fmt_fits_2542.sh --mutate

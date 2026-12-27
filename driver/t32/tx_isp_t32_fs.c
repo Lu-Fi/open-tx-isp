@@ -215,14 +215,10 @@ int t32_fs_crop(int ch, u32 *pos, u32 *size)
  * channel ch, for tisp_msca_t33_channel_attr_set / T32 lib_tisp_msca_channel_attr_set (#730): a[0..2] scaler enable / out size (else the front crop size),
  * a[3..7] crop enable / left / top / size (else 0, 0, the scaler size), a[8..12] front crop enable / left / top /
  * size (else 0, 0, the sensor size in_w x in_h).  Returns 0 for a channel out of range.
+ * Beyond vendor (openimp #2542): a format without any window is scaled to pix, a crop is cut at the scaler output.
  */
-int t32_fs_msca_attr(int ch, u32 in_w, u32 in_h, u32 *a)
+static void t32_fs_fmt_attr(const u8 *f, u32 in_w, u32 in_h, u32 *a)
 {
-	const u8 *f;
-
-	if (ch < 0 || ch >= T32_MSCA_CHANNELS)
-		return 0;
-	f = fchan[ch].vch + T32_FCH_FMT;
 	a[8] = t32_g_rd32(f, 23 * 4) & 0xff;
 	a[9] = a[8] ? t32_g_rd32(f, 25 * 4) : 0;
 	a[10] = a[8] ? t32_g_rd32(f, 24 * 4) : 0;
@@ -232,11 +228,44 @@ int t32_fs_msca_attr(int ch, u32 in_w, u32 in_h, u32 *a)
 	a[1] = a[0] ? t32_g_rd32(f, 19 * 4) : a[11];
 	a[2] = a[0] ? t32_g_rd32(f, 20 * 4) : a[12];
 	a[3] = t32_g_rd32(f, 13 * 4) & 0xff;
+	if (!a[8] && !a[0] && !a[3] && t32_g_rd32(f, 4) <= in_w && t32_g_rd32(f, 8) <= in_h &&
+	    (t32_g_rd32(f, 4) != in_w || t32_g_rd32(f, 8) != in_h)) {
+		a[0] = 1;
+		a[1] = t32_g_rd32(f, 4);
+		a[2] = t32_g_rd32(f, 8);
+	}
 	a[4] = a[3] ? t32_g_rd32(f, 15 * 4) : 0;
 	a[5] = a[3] ? t32_g_rd32(f, 14 * 4) : 0;
 	a[6] = a[3] ? t32_g_rd32(f, 16 * 4) : a[1];
 	a[7] = a[3] ? t32_g_rd32(f, 17 * 4) : a[2];
+	a[6] = min(a[6], a[1] - min(a[4], a[1]));
+	a[7] = min(a[7], a[2] - min(a[5], a[2]));
+}
+
+int t32_fs_msca_attr(int ch, u32 in_w, u32 in_h, u32 *a)
+{
+	if (ch < 0 || ch >= T32_MSCA_CHANNELS)
+		return 0;
+	t32_fs_fmt_attr(fchan[ch].vch + T32_FCH_FMT, in_w, in_h, a);
 	return 1;
+}
+
+/*
+ * #2542: a picture larger than pix (or none: a crop outside the scaler output) is refused at SET_FMT.  The channel
+ * start would leave it to the direct way: T32 scales to the buffer, T33 delivers no frames.
+ */
+static bool t32_fs_fmt_fits(const u8 *f)
+{
+	u32 in_w, in_h, a[13];
+
+	if (t32_core_sensor_size(&in_w, &in_h))
+		return true;	/* no sensor yet */
+	t32_fs_fmt_attr(f, in_w, in_h, a);
+	if (a[6] && a[7] && a[6] <= t32_g_rd32(f, 4) && a[7] <= t32_g_rd32(f, 8))
+		return true;
+	isp_printf(2, "tx-isp-t32: output %ux%u does not fit the picture %ux%u\n", a[6], a[7],
+		   t32_g_rd32(f, 4), t32_g_rd32(f, 8));
+	return false;
 }
 
 /* IVDC frame start of sensor ch (its interrupt): the next queued buffer is done */
@@ -458,6 +487,8 @@ static int t32_fs_remote_event(u32 ch, u32 cmd, u8 *data)
 	if (ch >= T32_MSCA_CHANNELS)
 		return 0;
 	if (cmd == T32_EV_SET_FMT) {
+		if (!t32_fs_fmt_fits(data))
+			return -EINVAL;
 		if (t32_ivdc_direct(ch)) {
 			r = t32_ivdc_set_fmt(data);
 			if (r)
