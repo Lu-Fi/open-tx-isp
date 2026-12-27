@@ -6135,3 +6135,10 @@ t32_fmt_fits_2542_check:
 CHECK_TARGETS += t3x_ratio_2539_check
 t3x_ratio_2539_check:
 	sh ./check_t3x_ratio_2539.sh --mutate
+
+# openimp #2009: T31 VIC probe error path does not free the VIC object ourISPdev->vic_dev points to
+.PHONY: t31_vic_probe_2009_check
+CHECK_TARGETS += t31_vic_probe_2009_check
+t31_vic_probe_2009_check:
+	sh ./check_t31_vic_probe_2009.sh
+	sh ./check_t31_vic_probe_2009.sh --mutate

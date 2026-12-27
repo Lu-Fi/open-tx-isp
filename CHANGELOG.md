@@ -33,6 +33,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
   Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
 
+## 2026-12-27: T31 VIC probe error no longer frees the published VIC object (openimp #2009)
+- On a `tx_isp_subdev_init` failure `tx_isp_vic_probe` freed `vic_dev`, but `ourISPdev->vic_dev` (set by
+  `tx_isp_create_vic_device`) kept the pointer: use after free in ISRs / ioctls, then a second free and an iounmap
+  of freed memory in `tx_isp_exit`. The object stays with its owner; `tx_isp_exit` unmaps and frees it once.
+- Proof: `t31_vic_probe_2009_check` (source rules, 3 mutants); 3.10 build. Error path only (IRQ / memory region
+  busy, ioremap or pad allocation failure): not device-tested.
+
 ## 2026-12-27: T31 AE, gamma and white balance sets end with the session (openimp #2534)
 
 - Gamma curve, AE weights, antiflicker and gain limits that a process had set stayed until the module was reloaded: the
