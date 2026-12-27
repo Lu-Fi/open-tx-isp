@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 SET_FMT refuses a picture larger than its buffer (openimp #2541)
+- `driver/t40/tx_isp_t40_recovered.c`: with a crop set and the scaler off the MSCA wrote the crop window, or the whole
+  source for a crop that starts outside it, into a buffer sized from pix. Example: pix 1280x720 with a crop 0,0 1920x1080
+  (since #2116; before, that case was scaled to pix). A scaler output larger than pix did the same. SET_FMT now answers
+  -EINVAL and keeps the format as it was, as T31 does (#2490); the channel state is refused as well when the sensor size
+  was not known at SET_FMT (docs/BEYOND_VENDOR.md).
+- Device proof T40XP (sc830ai 3840x2160, runtime module): pix 1920x1080 with a 3840x2160 crop, a crop outside the source and
+  a scaler output larger than pix are refused; a crop, scaler + crop, scaler and pix alone then stream.
+- Guards: `tests/check_t40_fmt_fits_2541.sh` (the real SET_FMT handler, red on the old code, 9 mutants) and the `fmt` row of
+  `tools/ko_emu/model_t40_rev1224.py` with buffers at and around the picture size.
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module
