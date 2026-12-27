@@ -17840,6 +17840,8 @@ int frame_channel_open(struct inode *inode, struct file *file)
     return 0;
 }
 
+static bool t41_core_fmt_fits(uint32_t ch, const struct tx_isp_frame_format_wire *f);
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000104e4 origin=fragment_seed original=frame_channel_vidioc_set_fmt */
 #line 29131
 int frame_channel_vidioc_set_fmt(void *channel_ptr, struct v4l2_format *user_format)
@@ -17900,6 +17902,11 @@ int frame_channel_vidioc_set_fmt(void *channel_ptr, struct v4l2_format *user_for
                    format.words[TX_ISP_FRAME_FORMAT_WORD_HEIGHT],
                    t41_msca_ch1_max_w, t41_msca_ch1_max_h,
                    t41_msca_cfg_update);
+            result = -EINVAL;
+            goto epilogue;
+        }
+        /* #2542: before the pad event, the IVDC programs its geometry ahead of the core */
+        if (!t41_core_fmt_fits(ch, (const struct tx_isp_frame_format_wire *)(const void *)&format)) {
             result = -EINVAL;
             goto epilogue;
         }
@@ -49792,6 +49799,49 @@ int32_t ispcore_frame_channel_s_fmt_isra_2(uintptr_t channel_addr, uintptr_t for
 }
 
 /*
+ * openimp #2542: the picture that tisp_msca_chx_cfg_load() makes of a format (crop, else scaler output, else front
+ * crop / sensor size; 16-bit fields, a crop is cut at the scaler output) against the buffer sized from pix
+ * (ispcore_frame_channel_s_fmt: NV12 / NV21 lines rounded up to 16).  true = fits, or the sensor size is not known yet.
+ */
+static bool t41_msca_fmt_fits(const struct tx_isp_frame_format_wire *f, uint32_t sensor_w, uint32_t sensor_h)
+{
+    uint32_t max_h = f->pix.pixelformat < 2 ? ALIGN(f->pix.height, 16) : f->pix.height;
+    uint32_t w = f->fcrop_enable ? f->fcrop_width : sensor_w;
+    uint32_t h = f->fcrop_enable ? f->fcrop_height : sensor_h;
+
+    if (f->scaler_enable) {
+        w = f->scaler_out_width;
+        h = f->scaler_out_height;
+    }
+    w &= 0xffffU;
+    h &= 0xffffU;
+    if (!w || !h)
+        return true;
+    if (f->crop_enable) {
+        uint32_t x = f->crop_left & 0xffffU, y = f->crop_top & 0xffffU;
+        uint32_t cw = f->crop_width & 0xffffU, ch = f->crop_height & 0xffffU;
+
+        w = !cw || x + cw > w ? w - min(x, w) : cw;
+        h = !ch || y + ch > h ? h - min(y, h) : ch;
+    }
+    if (w && h && w <= f->pix.width && h <= max_h)
+        return true;
+    printk(KERN_ERR "t41: output %ux%u does not fit the picture %ux%u\n", w, h, f->pix.width, f->pix.height);
+    return false;
+}
+
+/* the same for frame channel ch (its MSCA output) and the sensor size the core has now */
+static bool t41_core_fmt_fits(uint32_t ch, const struct tx_isp_frame_format_wire *f)
+{
+    struct t41_sync_subdev *sd = (struct t41_sync_subdev *)(uintptr_t)ispcore_sd;
+    struct t41_sync_core *core = t41_kernel_data_ptr(sd) ? sd->dev_priv : NULL;
+
+    if (!t41_kernel_data_ptr(core) || ch >= 3)
+        return true;
+    return t41_msca_fmt_fits(f, core->video[0].vi_max_width, core->video[0].vi_max_height);
+}
+
+/*
  * Use explicit objects for the two stack temporaries in the OEM routine.
  * The decompiler represented the 52-byte main-channel attributes as thirteen
  * separate locals and then emitted memset(&first_local, 0, 52).  C does not
@@ -49827,6 +49877,9 @@ int64_t ispcore_frame_channel_set_fmt(uintptr_t pad_addr,
 
     channel_number = channel->output_index;
     group = channel_number / 3;
+    if (channel_number < 3 &&
+        !t41_msca_fmt_fits(&format->base, core->video[group].vi_max_width, core->video[group].vi_max_height))
+        return -EINVAL;
 
     if (format->flip_enable) {
         switch (direct_mode) {

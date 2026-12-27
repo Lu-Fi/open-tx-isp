@@ -5776,3 +5776,9 @@ t41_set_input_2148_check:
 t41_dn_ratio_2538_check:
 	sh ./check_t41_dn_ratio_2538.sh --mutate
 CHECK_TARGETS += t41_dn_ratio_2538_check
+
+# openimp #2542: T41 SET_FMT refuses a picture larger than its buffer
+.PHONY: t41_fmt_fits_2542_check
+CHECK_TARGETS += t41_fmt_fits_2542_check
+t41_fmt_fits_2542_check:
+	sh ./check_t41_fmt_fits_2542.sh --mutate
