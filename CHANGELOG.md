@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 default parent clock of cgu_isp / cgu_vpu is mpll like stock (openimp #2095)
+- `driver/t23/tx_isp_t23_core.c`: `clk_name` and `clka_name` default to "mpll" (stock .data 0x10 / 0x14). Before, a load
+  without the parameters kept the parent of the boot loader. T23 .30: same clock tree with and without (already MPLL).
+
 ## 2026-12-27: T23 bounds in the interrupt, SET_FMT with queued buffers, flip records per session (openimp #2107)
 - `driver/t23/tx_isp_t23_core.c`: the done FIFO drains of the vendor core ISR stop after 64 entries, the overflow
   exception waits at most 1 ms (stock: both without an end, in the hard interrupt).

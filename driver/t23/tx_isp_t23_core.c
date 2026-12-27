@@ -920,11 +920,11 @@ static int isp_clk = 153000000;
 module_param(isp_clk, int, 0);
 MODULE_PARM_DESC(isp_clk, "isp clock freq");
 
-static char * clka_name;
+static char * clka_name = "mpll";	/* stock .data 0x10 / 0x14 (openimp #2095) */
 module_param(clka_name, charp, 0);
 MODULE_PARM_DESC(clka_name, "select the axi bus parent clock");
 
-static char * clk_name;
+static char * clk_name = "mpll";
 module_param(clk_name, charp, 0);
 MODULE_PARM_DESC(clk_name, "select the isp parent clock");
 
