@@ -33,6 +33,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
   Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
 
+## 2026-12-27: T31 five small deviations follow the stock module again (openimp #1203)
+
+- No effect in normal use; there was no proof that ours was better:
+  - `tisp_dpc_set_par_cfg` only sets the parameters (each set refreshes the registers), no extra refresh of its own;
+  - `tisp_gamma_wdr_en`, `tisp_sdns_wdr_en` and `tisp_lsc_wdr_en` keep the raw argument;
+  - `tisp_lsc_set_par_cfg` answers 0 for an unknown mode; `tisp_netlink_init` returns -1 on failure.
+- Test: oracle block `bv1203` (1800 cases, 6 mutants).
+
 ## 2026-12-27: T31 a failed ISP probe is undone and noticed (openimp #2009)
 
 - When the probe of the VIC, VIN, frame-source or core device failed (busy register window, no memory), the driver kept

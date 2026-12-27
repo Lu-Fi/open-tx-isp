@@ -2724,7 +2724,6 @@ static uint32_t data_9ab00 = 0x80;     /* OEM default MDNS ratio */
 static uint32_t mdns_last_refresh_key = 0xffffffff;
 static int mdns_bulk_loading;
 static int mdns_hw_enabled = 0;        /* Set to 1 when MDNS HW registers are written and bypass cleared */
-static int dpc_params_received = 0;    /* Deferred init: set to 1 when libimp sends real DPC tuning params */
 static uint32_t mdns_frame_width = 0;
 static uint32_t mdns_frame_height = 0;
 static uint32_t mdns_wdr_en = 0;
@@ -14856,10 +14855,7 @@ int tisp_lsc_set_par_cfg(int mode, void *in_buf)
     } else if (mode == 3) {
         if (tisp_lsc_param_array_set(0x5b, p, &sz) != 0) return -EINVAL;
         total += sz;
-    } else {
-        pr_err("tisp_lsc_set_par_cfg: invalid mode %d\n", mode);
-        return -EINVAL;
-    }
+    }   /* another mode does nothing and returns 0, stock 0x12de0 (openimp #1203) */
     pr_debug("tisp_lsc_set_par_cfg: mode=%d total=%d\n", mode, total);
     return 0;
 }
@@ -14881,20 +14877,11 @@ int tisp_dpc_set_par_cfg(void *in_buf)
     int total = 0;
     int sz = 0;
     char *p = (char *)in_buf;
-    pr_info("tisp_dpc_set_par_cfg: CALLED (dpc_params_received=%d)\n", dpc_params_received);
     for (int i = 0xe6; i < 0x105; ++i) {
         if (tisp_dpc_param_array_set(i, p, &sz) != 0) return -EINVAL;
         p += sz; total += sz;
     }
-    pr_info("tisp_dpc_set_par_cfg: total=%d\n", total);
-
-    /* Deferred init: first time libimp sends real DPC params, do initial HW write */
-    if (!dpc_params_received) {
-        dpc_params_received = 1;
-        tisp_dpc_par_refresh(0x10000, 0x10000, 1);  /* OEM EXACT */
-        pr_info("tisp_dpc_set_par_cfg: deferred DPC activation -- params received, block enabled\n");
-    }
-
+    pr_debug("tisp_dpc_set_par_cfg: total=%d\n", total);
     return 0;
 }
 /* OEM EXACT: tisp_gib_set_par_cfg at 0x130d8 — just iterates param_array_set.
@@ -24921,14 +24908,10 @@ int tisp_dpc_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_write
     return 0;
 }
 
-/* tiziano_dpc_init - Deferred initialization sequence.
- * Loads DPC parameter arrays into memory but does NOT write HW registers.
- * HW register writes are deferred until libimp sends real tuning params
- * via tisp_dpc_set_par_cfg, preventing zero-config register writes to
- * DPC registers (0x2800-0x2898) that stall the ISP during streaming. */
+/* tiziano_dpc_init - select the DPC lists, load them from the bank and write the registers */
 int tiziano_dpc_init(void)
 {
-    pr_info("tiziano_dpc_init: Initializing DPC processing (deferred)\n");
+    pr_info("tiziano_dpc_init: Initializing DPC processing\n");
 
     /* Select parameter arrays based on WDR mode */
     if (dpc_wdr_en != 0) {
@@ -24953,7 +24936,6 @@ int tiziano_dpc_init(void)
      * OEM calls tisp_dpc_par_refresh(0x10000, 0x10000, 1) directly in
      * tiziano_dpc_init — no deferral. Without this, DPC is never enabled
      * and dead/hot pixels degrade image sharpness. */
-    dpc_params_received = 1;
     tisp_dpc_par_refresh(0x10000, 0x10000, 1);
 
     pr_info("tiziano_dpc_init: DPC HW programmed from tuning binary (OEM-exact)\n");
@@ -27662,7 +27644,7 @@ int tisp_dpc_wdr_en(int enable)
 
 int tisp_lsc_wdr_en(int enable)
 {
-    lsc_wdr_en = enable ? 1 : 0;
+    lsc_wdr_en = enable;    /* raw like stock 0x22f84 (openimp #1203) */
     data_9a420 = lsc_wdr_en ? lsc_mesh_str_wdr : lsc_mesh_str;
     lsc_force_update = 1;
     pr_info("tisp_lsc_wdr_en: %s LSC WDR mode\n", enable ? "Enable" : "Disable");
@@ -27671,7 +27653,7 @@ int tisp_lsc_wdr_en(int enable)
 
 int tisp_gamma_wdr_en(int enable)
 {
-	gamma_wdr_en = enable ? 1 : 0;
+	gamma_wdr_en = enable;	/* raw like stock 0x21418 (openimp #1203) */
 	tiziano_gamma_lut_now = gamma_wdr_en ? tiziano_gamma_lut_wdr : tiziano_gamma_lut_linear;
     pr_info("tisp_gamma_wdr_en: %s Gamma WDR mode\n", enable ? "Enable" : "Disable");
     return 0;
@@ -27875,7 +27857,7 @@ int tisp_ae_wdr_en(int enable)
 int tisp_sdns_wdr_en(int enable)
 {
     pr_info("tisp_sdns_wdr_en: %s SDNS WDR mode\n", enable ? "Enable" : "Disable");
-    sdns_wdr_en = enable ? 1 : 0;
+    sdns_wdr_en = enable;   /* raw like stock 0x317b8 (openimp #1203) */
 
     if (sdns_wdr_en) {
         tisp_sdns_select_now_wdr();

@@ -6156,3 +6156,9 @@ CHECK_TARGETS += t31_probe_undo_2009_check
 t31_probe_undo_2009_check:
 	sh ./check_t31_probe_undo_2009.sh
 	sh ./check_t31_probe_undo_2009.sh --mutate
+
+# openimp #1203: DPC / LSC parameter sets and the three WDR flags follow the stock again
+.PHONY: t31_binoracle_bv1203
+ORACLES += t31_binoracle_bv1203
+t31_binoracle_bv1203:
+	./t31_binoracle/run.sh bv1203

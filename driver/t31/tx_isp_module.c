@@ -1123,7 +1123,7 @@ int tisp_netlink_init(void)
     if (tisp_nl_sock)
         return 0;
     if (!private_netlink_kernel_create(&init_net, NETLINK_TISP, &cfg))
-        return -ENOMEM;
+        return -1;      /* stock 0x1192c (openimp #1203) */
     pr_info("tisp netlink: initialized (proto=%u)\n", NETLINK_TISP);
     return 0;
 }
