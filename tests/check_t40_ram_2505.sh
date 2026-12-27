@@ -5,7 +5,7 @@
 # (t40_data_bounds.py); with T40_OEM_KO + T40_RECOVERED_NOINL_O the eight corrected functions run against stock
 # (tools/ko_emu/oracle_t40_ram_2505.py).
 H=$(cd "$(dirname "$0")" && pwd)
-SRC=${SRC:-$H/../driver/t40/tx_isp_t40_recovered.c}
+SRC=$H/../driver/t40/tx_isp_t40_recovered.c
 guard() {
 	python3 - "$1" <<'P'
 import re, sys
