@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 night: defog of cells brighter than anything seen by day like stock (openimp #1931)
+- The stock defog caches air light and transmission per luma value and does not drop the bright ones at the day/night switch, so
+  at night a luma >= 180 keeps the day value (transmission 0) only if a day frame contained it. `t40_defog_air_day` /
+  `t40_defog_trans_day` used the day bank for all of them. An IR hot spot (Eufy sc830ai: 25 of 180 cells with luma >= 238) got
+  transmission 0 instead of the night value 36..40. Light box, picture level against stock: cells >= 238 +0.8 -> +0.1, cells
+  180..237 +0.8 -> +0.2 grey levels. The shadow ratio of openimp #1931 does not change with this.
+- Now the day bank is used up to the highest value the day frames contained, the active bank above it. A stream that starts at
+  night (no day frame) is unchanged.
+- Guard `t40_defog_seen_1931_check`: 12 frozen stock sequences on generated banks (12 of 12 differed before), 7 mutants;
+  `tools/ko_emu/diff_defog_dn.py --seen` for the live oracle.
+
 ## 2026-12-27: T40 day/night switch applies the colour matrix block of the new bank (openimp #1931)
 - The switch loaded the CCM section of the new bank but did not raise the "apply now" byte of the parameter record, as stock
   `tisp_ccm_dn_params_refresh` (tx-isp-t40.ko 0x704e0, bytes set at 0x70538 / cleared at 0x70598) does. So the matrix and the
