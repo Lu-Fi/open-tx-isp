@@ -5744,6 +5744,11 @@ t40_ae_session_2533_check:
 	python3 t40_ae_session_2533.py --mutate
 CHECK_TARGETS += t40_ae_session_2533_check
 
+.PHONY: t40_no_bin_2540_check
+t40_no_bin_2540_check:
+	sh ./check_t40_no_bin_2540.sh --mutate
+CHECK_TARGETS += t40_no_bin_2540_check
+
 .PHONY: t40_session_clear_2534_check
 t40_session_clear_2534_check:
 	sh ./check_t40_session_clear_2534.sh --mutate

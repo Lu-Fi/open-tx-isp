@@ -62,6 +62,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Without a tuning bin all ADR arrays were read 0x34 bytes too early (the tone-mapping base curve fell instead of rising).
 - Tests: oracle blocks `adrstr` / `adrstrw`, `t31_adr_builtin_2014_check`. Not measured on a camera yet.
 
+## 2026-12-27: T40 refuses the sensor when its tuning bin is missing (openimp #2540)
+- `driver/t40/tx_isp_t40_recovered.c`: without a usable `/etc/sensor/<sensor>-t40.bin` every call returned 0 and all pictures
+  were black. S_INPUT now returns -1 and the log names the file, so `IMP_ISP_AddSensor` fails as on stock (tx-isp-t40.ko
+  0x1e494..0x1e4d0, 0x7a514) and T41. The file is checked before the sensor is touched; nothing stays half open.
+- T40XP .184 with an empty file mounted over the bin: AddSensor fails, "no usable tuning bin file /etc/sensor/sc830ai-t40.bin";
+  the next start with the file is normal.
+- Guard: `tests/check_t40_no_bin_2540.sh`, 10 mutants.
+
 ## 2026-12-27: T40 a session starts with the exposure of the last one (openimp #2533, beyond vendor)
 - `driver/t40/tx_isp_t40_ae_keep.h`: the AE state outlives a streamer session, but the sensor starts with its mode table. The
   AE took those pictures for its own exposure and stepped away from a right value, and the ADR curve started from zero with its
