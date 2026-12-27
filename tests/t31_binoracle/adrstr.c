@@ -9,12 +9,9 @@
 #include <errno.h>
 typedef uint32_t u32;
 #define pr_err(...) do { } while (0)
-#define __aligned(n) __attribute__((aligned(n)))
 #include "../../driver/t31/tx_isp_t31_adr.h"
 #include "../../driver/t31/tx_isp_t31_adr.c"
 void *tparams_active, *tparams_day;
-int tuning_bin_loaded;
-static const uint8_t oem_adr_refresh_blob[4] __aligned(4);
 uint32_t adr_wdr_en, ev_changed, adr_ratio, histSub_4096_diff[8];
 uint32_t param_adr_centre_w_dis_array_tmp[31];
 uint32_t param_adr_weight_20_lut_array_tmp[32];
