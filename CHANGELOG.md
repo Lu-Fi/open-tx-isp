@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T31 mode switches at the frame end, frame buffers without stale cache lines, kernel 7 cache cost (openimp #2008, #2007, #2012, #2034, #2035, #2036, #2037)
+
+- Day/night switches and the Bayer change of a flip are applied between two frames, not in the middle of one.
+- A program that reads frames through the cached mapping no longer gets cache lines of an older frame.
+- Kernel 7: the statistics reads sync their own pages instead of flushing the whole cache about 10 times per frame.
+- In the dark the AWB luminance threshold follows the ISP digital gain as in the stock module.
+- `GetDefogStrength` answers as the stock module does, so the vendor libimp reads the right value too.
+- Tests: `t31_isr_cache_2008_check`, `t31_awb_fpga_oracle` (digital gain).
+
 ## 2026-12-27: T31 refuses damaged tuning bins; vendor control commands over netlink (openimp #2013, #2005, #2028)
 
 - A tuning bin of another driver version or with a wrong checksum is refused with a message instead of being used; a

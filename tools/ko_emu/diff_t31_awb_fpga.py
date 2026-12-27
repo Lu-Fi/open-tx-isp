@@ -15,7 +15,8 @@ algorithm switches (tisp_s_awb_algo 1 / 0 / 2 / 3: the global CT-detect mesh, op
 flag in the last word of _light_src, so a refresh reloads it from the bin).
 --cluster 1 turns the cluster mode on (_awb_cluster[0]) and clears the vendor's four scratch arrays before every frame:
 ours works frame-local, the stock lets histogram, seeds and counts of older frames in (openimp #2028, docs/BEYOND_VENDOR.md).
-The AE mean of the 0xb038 luminance threshold is stubbed on both sides (statistics are injected).
+The AE mean of the 0xb038 luminance threshold is stubbed on both sides (statistics are injected); the ISP digital gain it
+is normalised with changes per scene (openimp #2037).
 Exit 0 = every frame equal, 1 = a mismatch (first ones printed).
 Nothing of the vendor module is stored here: point it at your own copy.
 """
@@ -37,6 +38,9 @@ NOP = ("printk", "isp_printf", "private_complete", "complete", "schedule_work", 
        "_raw_spin_unlock_irqrestore")
 
 
+DG = [0x400]          # ISP digital gain of the scene (10 bit)
+
+
 def div64(e):
     n = A(e, UC_MIPS_REG_A0) | A(e, UC_MIPS_REG_A1) << 32; d = A(e, UC_MIPS_REG_A2) | A(e, UC_MIPS_REG_A3) << 32
     q = n // d if d else 0
@@ -48,9 +52,9 @@ def mkemu(path, defined_as_stub):
     hle = {"system_reg_write_awb": lambda e: rec.append((A(e, UC_MIPS_REG_A1), A(e, UC_MIPS_REG_A2))) or 0,
            "system_reg_write": lambda e: rec.append((A(e, UC_MIPS_REG_A0), A(e, UC_MIPS_REG_A1))) or 0,
            "system_reg_read": lambda e: 0, "div64_u64": div64,
-           # AE mean of the 0xb038 threshold (both sides): mean 128, digital gain 1.0
-           "tisp_ae_mean_update": lambda e: (e.write(A(e, UC_MIPS_REG_A0), struct.pack("<I", 128)),
-                                             e.write(A(e, UC_MIPS_REG_A1), struct.pack("<I", 0x400)), 0)[2],
+           # AE mean of the 0xb038 threshold: zone mean 128, ISP digital gain DG[0] (ours reads it from _ae_reg[2])
+           "tisp_ae_mean_update": lambda e: (e.write(A(e, UC_MIPS_REG_A0), struct.pack("<I", (128 << 10) // DG[0])),
+                                             e.write(A(e, UC_MIPS_REG_A1), struct.pack("<I", DG[0])), 0)[2],
            "tisp_ae_get_y_zone_sum": lambda e: (e.write(A(e, UC_MIPS_REG_A0), struct.pack("<Q", 128 * 225)),
                                                 e.write(A(e, UC_MIPS_REG_A1), struct.pack("<I", 225)), 0)[2]}
     for n in NOP:
@@ -137,6 +141,7 @@ for binpath in a.bins:
     for n in range(a.n):
         rg, bg = rnd.uniform(0.4, 1.6), rnd.uniform(0.3, 1.5); ev = rnd.choice(evs)
         st = scene(rnd, th, rg, bg, empty=(n % 9 == 8))
+        DG[0] = (0x400, 0x5a0, 0x1000, 0x3fff)[n % 4]; w32(O, "_ae_reg", r32(O, "_ae_reg", 2) + [DG[0]])   # openimp #2037
         if n % 4 == 2 or n % 4 == 3:                         # AWB algorithm: global (1) for a scene, then back (0 / 2), 3 = refused
             alg = 1 if n % 4 == 2 else rnd.choice([0, 2, 3])
             ra = [e.call("tisp_s_awb_algo", alg).v0 for e in (V, O)]
