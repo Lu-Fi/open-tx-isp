@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 a failed device probe is undone and refuses the load (openimp #2106)
+- `driver/t23/tx_isp_t23_core.c`: a CSI, VIC, core or frame source probe that failed after `tx_isp_subdev_init` freed
+  the device with its interrupt still requested (dev_id in freed memory), and kept clocks, pads and the register window;
+  now `regtrace_t23_probe_unwind`. The frame source left channel 0 registered (stock does, too).
+- insmod fails when one of the devices did not probe (before: it loaded, and a stream "started" without input), and when
+  a device node name is taken (before: "already exists", success). rmmod removes /proc/jz/isp before the devices it reads.
+
 ## 2026-12-27: T23 /dev/framechanN answers GET_FMT and QUERYBUF, refuses unknown commands (openimp #2090, part)
 - `driver/t23/tx_isp_t23_core.c`, default frame path: GET_FMT returned 0 and wrote nothing, QUERYBUF did not fill the
   record, any unknown command returned 0. GET_FMT gives the format of the last SET_FMT, QUERYBUF the queued address and
