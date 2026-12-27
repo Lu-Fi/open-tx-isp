@@ -7,17 +7,6 @@ dead: compiled out (lifted tail after a readable return) | frame_channel_unlocke
 dead: compiled out (lifted tail after a readable return) | isp_frame_done_wait | private_atomic_set | 1/2
 dead: compiled out (lifted tail after a readable return) | isp_frame_done_wait | private_atomic_set | 1/2
 dead: compiled out (lifted tail after a readable return) | isp_frame_done_wait | private_wait_event_interruptible_timeout | 1/3
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
-dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
 dead: compiled out (lifted tail after a readable return) | tisp_blc_ae_write_dgain | tisp_max | 2/4
 dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | system_reg_write | 1/2
 dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | system_reg_write | 1/2
@@ -41,14 +30,12 @@ dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_fil
 dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter25 | 1/3
 dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter25 | 2/3
 dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter9 | 1/3
-dead: not reachable from a module root | api_ae_get_exprinfo_attr | tisp_log2_fixed_to_fixed | 1/3
 dead: not reachable from a module root | fix_point_mult3 | fix_point_mult2 | 1/6
 dead: not reachable from a module root | fix_point_mult3_64 | fix_point_mult2_64 | 1/6
 dead: not reachable from a module root | frame_chan_event_legacy | private_spin_unlock_irqrestore | 1/2
 dead: not reachable from a module root | isp_core_tunning_default_ioctl_isra_80 | tx_isp_core_ops_g_ctrl | 1/4
 dead: not reachable from a module root | isp_core_tunning_default_ioctl_isra_80 | tx_isp_core_ops_s_ctrl | 1/3
 dead: not reachable from a module root | isp_core_tunning_unlocked_ioctl_body | isp_core_tunning_default_ioctl_isra_80 | 1/2
-dead: not reachable from a module root | isp_save_cmd_set | private_copy_from_user | 1/3
 dead: not reachable from a module root | isp_vic_cmd_set | vic_mdma_enable | 3/7
 dead: not reachable from a module root | ispint_adr_64 | fix_point_div | 1/6
 dead: not reachable from a module root | ispint_adr_64 | fix_point_div | 1/6
@@ -126,23 +113,6 @@ dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_mul
 dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_mult2_32 | 2/3
 dead: not reachable from a module root | tisp_awb_long_alogrithm | tisp_awb_sat_weight | 4/7
 dead: not reachable from a module root | tisp_awb_process | tisp_awb_long_par_update | 1/2
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 1/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 1/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 3/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 3/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
-dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
 dead: not reachable from a module root | tisp_bcsh_H_adjust | tisp_bcsh_itp | 3/5
 dead: not reachable from a module root | tisp_bcsh_H_adjust | tisp_bcsh_itp | 4/5
 dead: not reachable from a module root | tisp_bcsh_api_set_ccm | tisp_bcsh_interp_by_ct | 1/4
@@ -170,51 +140,29 @@ dead: not reachable from a module root | tisp_defog_update_trans_k | tisp_defog_
 dead: not reachable from a module root | tisp_defog_write_reg_para2 | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_dmsc_dn_params_refresh | tisp_dmsc_all_reg_refresh | 1/2
 dead: not reachable from a module root | tisp_g_Gamma | tisp_gamma_get_attr | 1/3
-dead: not reachable from a module root | tisp_g_ae_exprinfo_attr | api_ae_get_exprinfo_attr | 1/2
 dead: not reachable from a module root | tisp_g_ae_scence_attr | tisp_ae_api_get_scene_par | 1/2
 dead: not reachable from a module root | tisp_g_ae_statis_attr | api_ae_get_hist_bin | 1/2
 dead: not reachable from a module root | tisp_g_ae_statis_attr | api_ae_get_y_zone | 1/2
 dead: not reachable from a module root | tisp_g_ae_weight_attr | api_ae_get_weight | 1/2
 dead: not reachable from a module root | tisp_g_af_metric_attr | tisp_af_api_get_metric | 1/4
-dead: not reachable from a module root | tisp_g_awb_attr | tisp_awb_get_attr | 1/2
 dead: not reachable from a module root | tisp_g_awb_ct_trend_offset | tisp_awb_api_get_ct_trend_offset | 1/2
-dead: not reachable from a module root | tisp_g_awb_global_statis_attr | tisp_awb_get_global_statis | 1/2
 dead: not reachable from a module root | tisp_g_awb_statis_attr | tisp_awb_get_zone | 1/2
 dead: not reachable from a module root | tisp_g_awb_weight_attr | tisp_awb_get_weight | 1/2
 dead: not reachable from a module root | tisp_g_ccm_attr | tisp_ccm_api_get | 1/2
 dead: not reachable from a module root | tisp_g_mdns_ai_par | tisp_mdns_api_ai_par_push | 1/2
 dead: not reachable from a module root | tisp_gamma_param_array_set | tisp_gamma_interp_by_ev | 1/5
 dead: not reachable from a module root | tisp_gamma_set_attr | tisp_gamma_interp_by_ev | 1/5
-dead: not reachable from a module root | tisp_get_antiflicker_step | api_ae_get_antiflicker_step | 1/3
-dead: not reachable from a module root | tisp_lce_clr_ram | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_lce_clr_ram | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_lce_get_show_data | lce_compress_data | 1/3
 dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
 dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
 dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
 dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
 dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_msca_crop_api | tisp_msca_curve_calc | 1/4
 dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 1/3
 dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 1/3
 dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 1/3
 dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 2/3
-dead: not reachable from a module root | tisp_msca_init_chx_cfg | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_curve_calc | 2/4
 dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_curve_calc | 2/4
 dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_curve_calc | 2/4
@@ -224,7 +172,6 @@ dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_par
 dead: not reachable from a module root | tisp_msca_scaling_algorithm | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_msca_set_line | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_msca_set_line | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_msca_set_mask | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_reg_map_set | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_reg_map_set | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_reg_map_set | tisp_bypass_update | 1/2
@@ -233,8 +180,6 @@ dead: not reachable from a module root | tisp_s_ae_exprinfo_attr | api_ae_set_ex
 dead: not reachable from a module root | tisp_s_ae_scence_attr | tisp_ae_api_set_scene_par | 1/2
 dead: not reachable from a module root | tisp_s_ae_weight_attr | api_ae_set_weight | 1/2
 dead: not reachable from a module root | tisp_s_autozoom_control | tisp_msca_crop_api | 1/2
-dead: not reachable from a module root | tisp_s_awb_attr | tisp_awb_set_mode | 1/2
-dead: not reachable from a module root | tisp_s_awb_weight_attr | tisp_awb_set_weight | 1/2
 dead: not reachable from a module root | tisp_s_ccm_attr | tisp_bcsh_api_set_ccm | 1/2
 dead: not reachable from a module root | tisp_s_ccm_attr | tisp_ccm_api_set | 1/2
 dead: not reachable from a module root | tisp_s_ccm_attr | tisp_ccm_api_set | 1/2
@@ -247,7 +192,6 @@ dead: not reachable from a module root | tisp_s_wdr_en | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_s_wdr_en | tisp_params_copy | 1/5
 dead: not reachable from a module root | tisp_set_scaler_level_control_set | system_reg_write | 1/2
 dead: not reachable from a module root | tisp_set_scaler_level_control_set | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_switch_bin | tisp_core_switch_bin | 1/2
 dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
 dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
 dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
@@ -260,9 +204,6 @@ dead: not reachable from a module root | tisp_vic_ctrl_ioctl | vic_mdma_enable |
 dead: not reachable from a module root | tisp_vic_mmap | private_remap_pfn_range | 4/5
 dead: not reachable from a module root | tisp_vic_mmap | private_remap_pfn_range | 4/5
 dead: not reachable from a module root | tisp_vic_mmap | private_remap_pfn_range | 4/5
-dead: not reachable from a module root | tisp_ysp_intp_reg_refresh | tisp_ysp_intp | 1/2
-dead: not reachable from a module root | tisp_ysp_noref_reg_cfg | system_reg_write | 1/2
-dead: not reachable from a module root | tisp_ysp_ref_reg_cfg | system_reg_write | 1/2
 dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 1/5
 dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 1/5
 dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
@@ -359,10 +300,6 @@ dead: not reachable from a module root | tx_isp_set_default_bin_path_isra_16 | p
 dead: not reachable from a module root | tx_isp_tmo_g_curve_isra_72 | tisp_g_tmo_curve | 1/2
 dead: not reachable from a module root | tx_isp_tmo_s_curve_isra_34 | private_copy_from_user | 1/3
 dead: not reachable from a module root | tx_isp_tmo_s_curve_isra_34 | tisp_s_tmo_curve | 1/2
-dead: not reachable from a module root | video_input_cmd_set | private_simple_strtoull | 1/3
-dead: not reachable from a module root | video_input_cmd_set | private_simple_strtoull | 1/3
-dead: not reachable from a module root | video_input_cmd_set | t41_unresolved_jalr | 1/3
-dead: not reachable from a module root | video_input_cmd_set | t41_unresolved_jalr | 2/3
 dispatch: lifted generic tail; the command is answered first by t41_ioctl_frame_drop | tx_isp_unlocked_ioctl | tisp_get_frame_drop | 1/3
 dispatch: lifted generic tail; the command is answered first by t41_ioctl_frame_drop | tx_isp_unlocked_ioctl | tisp_set_frame_drop | 1/3
 harmless: stock isp_mbus_to_bayer.isra.1 (0x70704) reads only a0 | ispcore_s_wdr_en | isp_mbus_to_bayer_isra_1 | 1/3
