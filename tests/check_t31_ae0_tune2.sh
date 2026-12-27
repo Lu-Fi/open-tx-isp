@@ -5,7 +5,7 @@
 # oracles ae0tune / aesp1126 / flk1161 apply to their old trees.  --mutate: every source mutation must be detected.
 # Needs T31_OEM_KO, T31_CC (else T33_CC / T40_CC), python3 unicorn + pyelftools; SKIP without (error with
 # T40_ORACLE_STRICT=1).
-AE0_SETS="split pin"
+AE0_SETS="scene split pin"
 n=check_t31_ae0_tune2; mut=0; [ "$1" = "--mutate" ] && mut=1
 H=$(cd "$(dirname "$0")" && pwd); R=$H/..; CC=${T31_CC:-${T33_CC:-${T40_CC:-}}}
 if [ ! -s "${T31_OEM_KO:-}" ] || [ ! -x "$CC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
@@ -51,6 +51,13 @@ ae0_tune2_init|t->ag = ae_exp_th.data[5];|t->ag = t->one;
 ae0_tune2_init|t->dg = ae_exp_th.data[7];|t->dg = t->one;
 ae0_tune2_init|t->max_dg = ae_exp_th.data[3];|t->max_dg = ae_exp_th.data[2];
 ae0_tune2_split_deflicker|            entry_q = _deflick_lut.data[idx] << qm;|            entry_q = fix_point_div_32(prec, _deflick_lut.data[idx] << qm, cur_it_q ? cur_it_q : 1);
+ae0_tune2_scene|if (scene[2] >= ae_hist_bright_sum)|if (scene[2] > ae_hist_bright_sum)
+ae0_tune2_scene|if (scene[4] >= ae_hist_dark_sum)|if (scene[4] > ae_hist_dark_sum)
+ae0_tune2_scene|if (fix_point_mult2_32(prec, roui_q, th[3]) < roi_q)|if (fix_point_mult2_32(prec, roui_q, th[3]) >= roi_q)
+ae0_tune2_scene|roi >= 0x29)|roi > 0x29)
+ae0_tune2_scene|roui >= 0x29;|roui > 0x29;
+ae0_tune2|    if (t.converging == 0 && t.stable != 1)|    if (t.converging == 0)
+ae0_tune2|    t.cnt = s4_2_flag ? |    t.cnt = !s4_2_flag ? 
 MUT
 	echo "$n: $k mutations detected"
 fi

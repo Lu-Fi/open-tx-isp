@@ -4221,8 +4221,6 @@ static uint32_t s4_2_flag = 0;          /* OEM: $s4_2, gain adjustment in-progre
 /* OEM Tiziano_ae0_fpga histogram partial sums for scene detection (arg29-34) */
 static uint32_t ae_hist_dark_sum = 0;   /* OEM: var_7c = sum of bins 0..threshold */
 static uint32_t ae_hist_bright_sum = 0; /* OEM: var_84 = sum of bins threshold+1..255 */
-static uint32_t ae_scene_wmean = 0;     /* OEM: var_70 = normalized wmean */
-static uint32_t ae_scene_total = 0;     /* OEM: var_74 = total normalized brightness */
 
 static uint32_t scene_luma_weight = 0x24;
 
@@ -5313,9 +5311,6 @@ struct ae0_tune {
     uint32_t cnt;                   /* new stable-frame counter (_ae_stat[4]) */
 };
 
-/* Where Phase H goes on: keep the scene mode, detect it (Phase I), or nothing more (counter already set). */
-enum ae0_gain_next { AE0_GAIN_HOLD, AE0_GAIN_SCENE, AE0_GAIN_DONE };
-
 static uint32_t ae0_stable_cnt_inc(uint32_t n)
 {
     return n < 0xff ? n + 1 : n;
@@ -5670,7 +5665,7 @@ static void ae0_tune2_new_ev(struct ae0_tune *t, uint32_t ev_ratio)
 
 /* Phase H, mode 1 (OEM 0x50b4c): IT at least the reference IT tisp_ae_ctrls[3] (max_it at most, written back), then AG,
  * then DG up to their limits. */
-static enum ae0_gain_next ae0_tune2_gains_ref_it(struct ae0_tune *t)
+static void ae0_tune2_gains_ref_it(struct ae0_tune *t)
 {
     uint32_t prec = t->prec, ref_it = tisp_ae_ctrls[3], it_q, need;
 
@@ -5682,24 +5677,19 @@ static enum ae0_gain_next ae0_tune2_gains_ref_it(struct ae0_tune *t)
 
     /* bright enough at the minimum gains: the pinned IT stays (OEM 0x51044), the picture gets too bright */
     if (fix_point_mult3_32(prec, it_q, t->ag, t->dg) >= t->new_ev)
-        return AE0_GAIN_HOLD;
+        return;
 
     if (it_q == 0)
         it_q = 1;
     need = fix_point_div_32(prec, t->new_ev, it_q);
     if (fix_point_mult2_32(prec, t->max_ag, t->dg) >= need) {
         t->ag = fix_point_div_32(prec, t->new_ev, fix_point_mult2_32(prec, it_q, t->dg));
-        return AE0_GAIN_SCENE;
+        return;
     }
     need = fix_point_div_32(prec, t->new_ev, fix_point_mult2_32(prec, it_q, t->max_ag));
     t->dg = need < t->max_dg ? need : t->max_dg;
     t->ag = t->max_ag;
-    if (t->converging == 0) {
-        s4_2_flag = 1;      /* AG at its limit, still adjusting */
-        return AE0_GAIN_SCENE;
-    }
-    t->cnt = ae0_stable_cnt_inc(t->stable_cnt);
-    return AE0_GAIN_DONE;
+    s4_2_flag = 1;          /* AG at its limit */
 }
 
 /* Phase H, mode 0 without anti-flicker nodes: the longest IT first, then AG, then DG; below that whole lines,
@@ -5809,7 +5799,7 @@ static void ae0_tune2_split_deflicker(const struct ae0_tune *t, uint32_t need, u
 }
 
 /* Phase H, mode 0 (OEM 0x50bf8): multiply the minimum tuple by IT / AG / DG ratios that reach the new EV. */
-static enum ae0_gain_next ae0_tune2_gains_split(struct ae0_tune *t)
+static void ae0_tune2_gains_split(struct ae0_tune *t)
 {
     uint32_t prec = t->prec, qm = t->qm;
     uint32_t gain = fix_point_mult2_32(prec, t->ag, t->dg);
@@ -5820,7 +5810,7 @@ static enum ae0_gain_next ae0_tune2_gains_split(struct ae0_tune *t)
     /* OEM mode-0 Phase H exits directly to the converged path
      * here; it does not apply an extra local IT-reduction step. */
     if (fix_point_mult2_32(prec, cur_it_q, gain) >= t->new_ev)
-        return AE0_GAIN_HOLD;
+        return;
 
     if (gain == 0)
         gain = 1;
@@ -5840,37 +5830,32 @@ static enum ae0_gain_next ae0_tune2_gains_split(struct ae0_tune *t)
         t->it = 1;
     t->ag = fix_point_mult2_32(prec, ag_r, t->ag);
     t->dg = fix_point_mult2_32(prec, dg_r, t->dg);
-    return t->converging == 0 && t->stable != 1 ? AE0_GAIN_SCENE : AE0_GAIN_HOLD;
 }
 
-/* Phase I (OEM 0x510a8): scene mode from the histogram sums and the scene luma / total, thresholds
- * ae_scene_mode_th[0..3]; unchanged when the dark (over-exposed) or bright (under-exposed) sum does not lead. */
+/* Phase I (OEM 0x510f4..0x511d0): scene mode from the two ROI-weighted zone means (weights _scene_roi_weight and
+ * _scene_roui_weight), thresholds ae_scene_mode_th[0..3].  Over-exposed: only with more than _scene_para[2] pixels in
+ * the bright tail; under-exposed: more than _scene_para[4] in the dark tail; else the mode stays. */
 static void ae0_tune2_scene(struct ae0_tune *t)
 {
-    const uint32_t *th = ae_scene_mode_th.data;
+    const uint32_t *th = ae_scene_mode_th.data, *scene = tiziano_ae0_scene_config();
     uint32_t prec = t->prec;
-    uint32_t wm_q = ae_scene_wmean << t->qm, tot_q = ae_scene_total << t->qm;
+    uint32_t roi = ae0_wm2_b_ratio, roui = ae0_wm2_r_ratio;
+    uint32_t roi_q = roi << t->qm, roui_q = roui << t->qm;
 
     if (t->luma >= t->target) {
-        if (ae_hist_bright_sum >= ae_hist_dark_sum)
+        if (scene[2] >= ae_hist_bright_sum)
             return;
-        if (fix_point_mult2_32(prec, tot_q, th[3]) >= wm_q)
+        if (fix_point_mult2_32(prec, roui_q, th[3]) < roi_q)
             t->scene_mode = 2;
-        else if (fix_point_mult2_32(prec, wm_q, th[1]) < tot_q)
-            t->scene_mode = 0;
         else
-            t->scene_mode = 1;
+            t->scene_mode = fix_point_mult2_32(prec, roi_q, th[1]) < roui_q;
     } else {
-        bool bright;
-
-        if (ae_hist_dark_sum >= ae_hist_bright_sum)
+        if (scene[4] >= ae_hist_dark_sum)
             return;
-        bright = fix_point_mult2_32(prec, tot_q, th[2]) < wm_q;
-        if (bright)
+        if (fix_point_mult2_32(prec, roui_q, th[2]) < roi_q && roi >= 0x29)
             t->scene_mode = 2;
-        if (!bright || ae_scene_wmean < 0x29)
-            t->scene_mode = (fix_point_mult2_32(prec, wm_q, th[0]) < tot_q &&
-                             ae_scene_total >= 0x29) ? 1 : 0;
+        else
+            t->scene_mode = fix_point_mult2_32(prec, roi_q, th[0]) < roui_q && roui >= 0x29;
     }
 }
 
@@ -5949,8 +5934,6 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
 
     /* Phase H, I (OEM EXACT from 0x50b4c) */
     if (t.ev != t.new_ev || data_a0df8 != 0 || data_a0dfc == 0) {
-        enum ae0_gain_next next;
-
         data_a0dfc = 1;
         data_a0df8 = 0;
         /* Stock ae0_tune2 (tx-isp-t31.ko b5ba5fa8 0x51500-0x51530, 0x518d0):
@@ -5961,25 +5944,25 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
          * left the AE splitting freely: the sensor got the pinned IT but
          * the gains of the free split (gain stuck at 1x). */
         if (tisp_ae_ctrls[13] == 1) {
-            next = ae0_tune2_gains_ref_it(&t);
+            ae0_tune2_gains_ref_it(&t);
         } else if (tisp_ae_ctrls[13] == 0) {
-            next = ae0_tune2_gains_split(&t);
+            ae0_tune2_gains_split(&t);
         } else {
             /* OEM: unknown mode -> zero all (NOT restore current) */
             t.it = t.ag = t.dg = 0;
-            next = AE0_GAIN_SCENE;
+            s4_2_flag = 0;
         }
-        if (next == AE0_GAIN_SCENE)
-            ae0_tune2_scene(&t);
-        if (next != AE0_GAIN_DONE)
-            t.cnt = s4_2_flag ? ae0_stable_cnt_inc(t.stable_cnt) : 0;
     } else {
         /* EV unchanged and no change flags: keep the current tuple */
         t.it = t.cur_it;
         t.ag = t.cur_ag;
         t.dg = t.cur_dg;
-        t.cnt = 0;
+        s4_2_flag = 0;
     }
+    /* every way out of Phase H meets here (OEM 0x50fdc, 0x510e8, 0x51210, 0x512c4) */
+    if (t.converging == 0 && t.stable != 1)
+        ae0_tune2_scene(&t);
+    t.cnt = s4_2_flag ? ae0_stable_cnt_inc(t.stable_cnt) : 0;
     _ae_stat.data[3] = t.scene_mode;
 
     /* Phase J (OEM EXACT): stable after _exp_parameter[1] adjusting frames as well */
@@ -6358,8 +6341,6 @@ static int tiziano_ae0_fpga_run(void)
         }
 
         solver_wmean = ae_wmean;
-        ae_scene_wmean = solver_wmean;
-        ae_scene_total = total_wt;
         ae0_tune2(solver_wmean, q, solver_wmean,
                   &new_it, &new_ag, &new_dg);
     }
