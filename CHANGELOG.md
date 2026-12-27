@@ -27,6 +27,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 a failed device probe is undone and refuses the load (openimp #2106)
+- `driver/t23/tx_isp_t23_core.c`: a CSI, VIC, core or frame source probe that failed after `tx_isp_subdev_init` freed
+  the device with its interrupt still requested (dev_id in freed memory), and kept clocks, pads and the register window;
+  now `regtrace_t23_probe_unwind`. The frame source left channel 0 registered (stock does, too).
+- insmod fails when one of the devices did not probe (before: it loaded, and a stream "started" without input), and when
+  a device node name is taken (before: "already exists", success). rmmod removes /proc/jz/isp before the devices it reads.
+
 ## 2026-12-27: T23 /dev/framechanN answers GET_FMT and QUERYBUF, refuses unknown commands (openimp #2090, part)
 - `driver/t23/tx_isp_t23_core.c`, default frame path: GET_FMT returned 0 and wrote nothing, QUERYBUF did not fill the
   record, any unknown command returned 0. GET_FMT gives the format of the last SET_FMT, QUERYBUF the queued address and

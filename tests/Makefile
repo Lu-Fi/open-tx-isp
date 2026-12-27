@@ -5733,3 +5733,9 @@ CHECK_TARGETS += t23_framechan_answers_2090_check
 t23_framechan_answers_2090_check:
 	sh ./check_t23_framechan_answers_2090.sh
 	sh ./check_t23_framechan_answers_2090.sh --mutate
+
+# openimp #2106: T23 probe unwind, refused load, exit order
+.PHONY: t23_probe_unwind_2106_check
+t23_probe_unwind_2106_check:
+	python3 ./t23_pkg3_guard.py 2106 --mutate
+CHECK_TARGETS += t23_probe_unwind_2106_check

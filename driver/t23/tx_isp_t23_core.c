@@ -21266,10 +21266,6 @@ static int regtrace_register_tx_isp_miscdev(void)
         return 0;
 
     ret = misc_register(&regtrace_tx_isp_miscdev);
-    if (ret == -EBUSY || ret == -EEXIST) {
-        printk(KERN_INFO "t23: /dev/tx-isp already exists\n");
-        return 0;
-    }
     if (ret) {
         printk(KERN_ERR "t23: failed to create /dev/tx-isp: %d\n", ret);
         return ret;
@@ -21420,10 +21416,6 @@ static int regtrace_register_isp_m0_miscdev(void)
         return 0;
 
     ret = misc_register(&regtrace_isp_m0_miscdev);
-    if (ret == -EBUSY || ret == -EEXIST) {
-        printk(KERN_INFO "t23: /dev/isp-m0 already exists\n");
-        return 0;
-    }
     if (ret) {
         printk(KERN_ERR "t23: failed to create /dev/isp-m0: %d\n", ret);
         return ret;
@@ -21540,10 +21532,6 @@ static int regtrace_register_misc_ivdc(void)
         return 0;
 
     ret = misc_register(&regtrace_misc_ivdc_dev);
-    if (ret == -EBUSY || ret == -EEXIST) {
-        printk(KERN_INFO "t23: /dev/misc-ivdc already exists\n");
-        return 0;
-    }
     if (ret) {
         printk(KERN_ERR "t23: failed to create /dev/misc-ivdc: %d\n", ret);
         return ret;
@@ -24481,10 +24469,6 @@ static int regtrace_register_framechans(void)
         if (regtrace_framechan_registered[i])
             continue;
         ret = misc_register(&regtrace_framechan_devs[i]);
-        if (ret == -EBUSY || ret == -EEXIST) {
-            printk(KERN_INFO "t23: /dev/framechan%d already exists\n", i);
-            continue;
-        }
         if (ret) {
             printk(KERN_ERR "t23: failed to create /dev/framechan%d: %d\n",
                    i, ret);
@@ -25488,6 +25472,25 @@ static int regtrace_t23_probe_vin_safe(struct platform_device *pdev)
 /* CSI device size (stock probe kmalloc 0x14c); mlock lives at +0x130 */
 #define T23_CSI_DEV_SIZE 332
 
+static void regtrace_t23_release_subdev_safe(struct platform_device *pdev,
+                                             unsigned char *sd,
+                                             bool release_irq,
+                                             bool release_mem,
+                                             bool *clks_enabled);
+
+/*
+ * openimp #2106: undo a probe that failed after tx_isp_subdev_init().  The interrupt keeps the
+ * device as dev_id, so it has to go before the kfree; clocks, pads and the register window (only
+ * when this probe mapped it) with it.  The interrupt word is 0 until the request succeeded.
+ */
+static void regtrace_t23_probe_unwind(struct platform_device *pdev, unsigned char *sd)
+{
+    bool mapped = *(uint32_t *)(sd + 184) != 0;
+    bool irq = *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_IRQDEV_OFFSET) != 0;
+
+    regtrace_t23_release_subdev_safe(pdev, sd, irq, mapped, NULL);
+}
+
 static int regtrace_t23_probe_csi_safe(struct platform_device *pdev)
 {
     unsigned char *csi = private_kmalloc(T23_CSI_DEV_SIZE, GFP_KERNEL);
@@ -25502,10 +25505,10 @@ static int regtrace_t23_probe_csi_safe(struct platform_device *pdev)
         goto fail;
     ret = regtrace_t23_map_mem(pdev, csi, 0, 184, 0);
     if (ret)
-        goto fail;
+        goto fail_sd;
     ret = regtrace_t23_map_csi_phy(csi);
     if (ret)
-        goto fail;
+        goto fail_sd;
     *(uint32_t *)(csi + 52) = (uint32_t)(uintptr_t)&isp_csi_fops;
     *(uint32_t *)(csi + 212) = (uint32_t)(uintptr_t)csi;
     t23_proc_sd[0] = csi;          /* openimp #1103: /proc/jz/isp/isp-w01 */
@@ -25520,6 +25523,8 @@ static int regtrace_t23_probe_csi_safe(struct platform_device *pdev)
            (void *)(uintptr_t)*(uint32_t *)(csi + 320));
     return 0;
 
+fail_sd:
+    regtrace_t23_probe_unwind(pdev, csi);
 fail:
     private_kfree(csi);
     return ret;
@@ -25603,10 +25608,10 @@ static int regtrace_t23_probe_vic_safe(struct platform_device *pdev)
     regtrace_t23_vic_quiesce_pdev(pdev);
     ret = regtrace_t23_request_irq(pdev, (unsigned char *)vic);
     if (ret)
-        goto fail;
+        goto fail_sd;
     ret = regtrace_t23_map_mem(pdev, (unsigned char *)vic, 0, 184, 0);
     if (ret)
-        goto fail;
+        goto fail_sd;
     vic->debug_ops = &isp_vic_frd_fops;
     vic->dev_priv = vic;
     vic->state = 1;
@@ -25621,6 +25626,8 @@ static int regtrace_t23_probe_vic_safe(struct platform_device *pdev)
     printk(KERN_INFO "t23: safe probe vic sd=%p base=%p\n", vic, vic->base);
     return 0;
 
+fail_sd:
+    regtrace_t23_probe_unwind(pdev, (unsigned char *)vic);
 fail:
     private_kfree(vic);
     return ret;
@@ -25695,10 +25702,10 @@ static int regtrace_t23_probe_core_safe(struct platform_device *pdev)
         goto fail;
     ret = regtrace_t23_request_irq(pdev, (unsigned char *)core);
     if (ret)
-        goto fail;
+        goto fail_sd;
     ret = regtrace_t23_map_mem(pdev, (unsigned char *)core, 0, 184, 0);
     if (ret)
-        goto fail;
+        goto fail_sd;
 
     num_channels = core->num_outpads;
     core->count = num_channels;
@@ -25706,7 +25713,7 @@ static int regtrace_t23_probe_core_safe(struct platform_device *pdev)
         channels = private_kmalloc(num_channels * sizeof(*channels), GFP_KERNEL);
         if (!channels) {
             ret = -ENOMEM;
-            goto fail;
+            goto fail_sd;
         }
         memset(channels, 0, num_channels * sizeof(*channels));
         outpads = core->outpads;
@@ -25754,8 +25761,9 @@ static int regtrace_t23_probe_core_safe(struct platform_device *pdev)
            core, core->base, num_channels);
     return 0;
 
+fail_sd:
+    regtrace_t23_probe_unwind(pdev, (unsigned char *)core);
 fail:
-    private_kfree(channels);
     private_kfree(core);
     return ret;
 }
@@ -35340,7 +35348,7 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 	uintptr_t fs, chan, pad;
 	int32_t i, ret;
 
-	fs = (uintptr_t)private_kmalloc(0xe8, 0xd0);
+	fs = (uintptr_t)private_kmalloc(0xe8, GFP_KERNEL);
 	if (fs == 0) {
 		isp_printf(2, t23_pf_53);
 		return -12;
@@ -35355,7 +35363,11 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 	}
 	FC32(fs, 0xe0) = *(uint16_t *)((char *)fs + FS_PAD_COUNT);
 	if (FC32(fs, 0xe0) != 0) {
-		FC32(fs, 0xdc) = (uintptr_t)private_kmalloc(FC32(fs, 0xe0) * 0x2ec, 0xd0);
+		FC32(fs, 0xdc) = (uintptr_t)private_kmalloc(FC32(fs, 0xe0) * 0x2ec, GFP_KERNEL);
+		if (FC32(fs, 0xdc) == 0) {	/* stock clears the NULL block */
+			ret = -12;
+			goto free_sd;
+		}
 		memset((void *)FC32(fs, 0xdc), 0, FC32(fs, 0xe0) * 0x2ec);
 		for (i = 0; i < FCS32(fs, 0xe0); i++) {
 			chan = FC32(fs, 0xdc) + i * 0x2ec;
@@ -35411,9 +35423,15 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
 	FC32(fs, 0xd4) = fs;
 	return 0;
 
-err_unwind:
-	while (--i > 0)
-		tx_isp_frame_chan_deinit((struct tx_isp_frame_channel *)(FC32(fs, 0xdc) + i * 0x2ec));
+err_unwind:	/* stock leaves channel 0 registered in freed memory (openimp #2106) */
+	while (--i >= 0) {
+		chan = FC32(fs, 0xdc) + i * 0x2ec;
+		if (FC32(chan, 0x2d0) != 0)
+			tx_isp_frame_chan_deinit((struct tx_isp_frame_channel *)chan);
+	}
+	private_kfree((void *)FC32(fs, 0xdc));
+free_sd:
+	regtrace_t23_probe_unwind(pdev, (unsigned char *)fs);
 free_fs:
 	private_kfree((void *)fs);
 	return ret;
@@ -65303,6 +65321,23 @@ int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 	return ret;
 }
 
+#ifdef REGTRACE_KERNEL_TREE_BUILD
+/* a stream without its input or core "starts" and never delivers: refuse the load instead (openimp #2106) */
+static int regtrace_t23_children_bound(void)
+{
+    const char *miss = !regtrace_t23_vin_sd ? "vin" : !regtrace_t23_csi_sd ? "csi" :
+                       !regtrace_t23_vic_sd ? "vic" : !regtrace_t23_core_sd ? "core" :
+                       !regtrace_t23_ivdc_sd ? "ivdc" : NULL;
+
+    if (!miss && !(t23_frame_path ? (uintptr_t)t23_vfp_fs_sd : (uintptr_t)regtrace_t23_fs_sd))
+        miss = "fs";
+    if (!miss)
+        return 0;
+    printk(KERN_ERR "t23: the %s device did not probe, not loading\n", miss);
+    return -ENODEV;
+}
+#endif
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bf40 origin=fragment_seed original=init_module */
 int32_t __init init_module(void)
 {
@@ -65354,7 +65389,11 @@ int32_t __init init_module(void)
         tx_isp_sinfo_exit();
         return ret;
     }
-    ret = regtrace_register_tx_isp_miscdev();
+    /* a child probe that failed does not fail its registration (openimp #2106) */
+    if (regtrace_enable_real_platforms && regtrace_enable_child_platforms)
+        ret = regtrace_t23_children_bound();
+    if (ret == 0)
+        ret = regtrace_register_tx_isp_miscdev();
     if (ret == 0)
         ret = regtrace_register_isp_m0_miscdev();
     if (ret == 0)
@@ -65366,8 +65405,8 @@ int32_t __init init_module(void)
         regtrace_unregister_misc_ivdc();
         regtrace_unregister_isp_m0_miscdev();
         regtrace_unregister_tx_isp_miscdev();
-        regtrace_unregister_real_platforms();
         regtrace_t23_vin_proc_exit();
+        regtrace_unregister_real_platforms();
         tx_isp_sinfo_exit();
         return ret;
     }
@@ -65423,6 +65462,8 @@ void cleanup_module(void)
     mutex_lock(&regtrace_t23_snapraw_lock);
     regtrace_t23_snapraw_buffer_free();
     mutex_unlock(&regtrace_t23_snapraw_lock);
+    /* the /proc/jz/isp nodes read the subdevices: they go first (openimp #2106) */
+    regtrace_t23_vin_proc_exit();
     regtrace_unregister_real_platforms();
     cancel_work_sync(&regtrace_t23_source_ae_hlil_work_item);
     cancel_work_sync(&regtrace_t23_source_awb_hlil_work_item);
@@ -65436,7 +65477,6 @@ void cleanup_module(void)
     regtrace_t23_source_parameter_banks_free();
     regtrace_t23_core_dma_free();
     t23_aelift_free();
-    regtrace_t23_vin_proc_exit();
     tx_isp_sinfo_exit();
     return;
 #endif
