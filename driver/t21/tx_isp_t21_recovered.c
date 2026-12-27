@@ -25793,6 +25793,31 @@ struct t21_pad_gfmt_desc_view {
 	u32 size_only;
 };
 
+/* openimp #2542: SET_FORMAT's channel attribute, false when its picture (attr[6] x attr[7], what 0x242c + ch * 0x100
+ * gets) is larger than the NV12 buffer sized from width x height (rounded up to 16 lines). */
+static bool t21_fmt_attr(const struct t21_frame_format_view *format, u32 sensor_width, u32 sensor_height, u32 *attr)
+{
+	u32 out_width = format->scaler_enable ? format->scaler_width : sensor_width;
+	u32 out_height = format->scaler_enable ? format->scaler_height : sensor_height;
+
+	attr[0] = 1;
+	attr[1] = out_width;
+	attr[2] = out_height;
+	attr[3] = 1;
+	if (format->crop_enable) {
+		attr[4] = format->crop_left;
+		attr[5] = format->crop_top;
+		attr[6] = format->crop_width;
+		attr[7] = format->crop_height;
+	} else {
+		attr[4] = 0;
+		attr[5] = 0;
+		attr[6] = out_width;
+		attr[7] = out_height;
+	}
+	return attr[6] <= format->width && attr[7] <= ALIGN(format->height, 16);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032ad4 origin=model_output original=ispcore_pad_event_handle */
 int32_t ispcore_pad_event_handle(int32_t *param143, int32_t param144, void *param145)
 {
@@ -25837,10 +25862,6 @@ int32_t ispcore_pad_event_handle(int32_t *param143, int32_t param144, void *para
 		struct t21_ispcore_subdev_view *owner;
 		struct t21_ispcore_state_view *core;
 		const struct t21_isp_output_fmt *output = NULL;
-		u32 sensor_width;
-		u32 sensor_height;
-		u32 out_width;
-		u32 out_height;
 		u32 attr[8];
 		u32 i;
 
@@ -25874,6 +25895,12 @@ int32_t ispcore_pad_event_handle(int32_t *param143, int32_t param144, void *para
 			return -EINVAL;
 		}
 
+		if (!t21_fmt_attr(format, core->sensor_width, core->sensor_height, attr)) {
+			printk(KERN_ERR "tx-isp-t21: chan%d output %ux%u does not fit the picture %ux%u\n",
+			       pad->index, attr[6], attr[7], format->width, format->height);
+			return -EINVAL;
+		}
+
 		format->bytesperline = format->width * output->depth / 8;
 		format->sizeimage = format->bytesperline *
 			((format->pixelformat == 0x3132564e ||
@@ -25881,28 +25908,6 @@ int32_t ispcore_pad_event_handle(int32_t *param143, int32_t param144, void *para
 			 ALIGN(format->height, 16) : format->height);
 		format->format_private = (u32)(uintptr_t)output;
 		channel->line_width = format->width * (output->depth >> 3);
-
-		sensor_width = core->sensor_width;
-		sensor_height = core->sensor_height;
-		out_width = format->scaler_enable ?
-			format->scaler_width : sensor_width;
-		out_height = format->scaler_enable ?
-			format->scaler_height : sensor_height;
-		attr[0] = 1;
-		attr[1] = out_width;
-		attr[2] = out_height;
-		attr[3] = 1;
-		if (format->crop_enable) {
-			attr[4] = format->crop_left;
-			attr[5] = format->crop_top;
-			attr[6] = format->crop_width;
-			attr[7] = format->crop_height;
-		} else {
-			attr[4] = 0;
-			attr[5] = 0;
-			attr[6] = out_width;
-			attr[7] = out_height;
-		}
 
 		result = tisp_channel_attr_set(pad->index, attr);
 		if (result)
