@@ -2388,6 +2388,21 @@ L_480d8:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
+/*
+ * Delay-line depth.  The lines hold 10 (ev0 / ad0_cache, slot depth + 1 is
+ * written) and 9 slots (ag0 / dg0_cache, slot depth is used).  The stock code
+ * takes the tuning-bin word as it is (vendor 0x4ab88, 0x4ac84, 0x4ad78);
+ * here a value outside 0..8 is bounded (beyond vendor, openimp #1704).
+ */
+#define T23_AE_DELAY_MAX	8
+
+static inline int32_t t23_ae_delay_depth(int32_t depth)
+{
+	if (depth < 0)
+		return 0;
+	return depth > T23_AE_DELAY_MAX ? T23_AE_DELAY_MAX : depth;
+}
+
 static noinline uint64_t LA_tisp_ae0_process_impl(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
 {
 	/* large stock frame: static (single caller context, not reentrant) */
@@ -2530,7 +2545,7 @@ L_4ab28:
 	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_a0 + (uint32_t)-3964));
 	{ uint64_t q_ = LA_tisp_set_ae0_ag(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
 	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)16824));
+	r_v0 = (uint32_t)t23_ae_delay_depth((int32_t)*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)16824));	/* openimp #1704 */
 	r_t0 = (uint32_t)(0x14030000u);
 	r_t1 = (uint32_t)(0x14030000u);
 	r_s0 = (uint32_t)(0x19020000u);
