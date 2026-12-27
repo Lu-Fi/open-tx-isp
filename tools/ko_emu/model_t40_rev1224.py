@@ -13,7 +13,8 @@ helpers it calls (MUTATE) must all make a case differ.
        (#2541): a crop window (without crop: a scaler output) wider than pix or higher than pix rounded up to 16 lines
        does not fit the buffer sized from pix: -EINVAL, state unchanged.
   open regtrace_tx_isp_open (#2119): like stock tx_isp_open (0x10f00..0x10f18: a non-zero open count only counts up)
-       only the first opener builds the shared context; later opens refresh the slot pointers only.
+       only the first opener builds the shared context; later opens refresh the slot pointers only; under the lock that
+       the last release holds for its teardown (#2544).
   busy t40_framechan_reqbufs_busy (#2122): REQBUFS on a streaming channel is -EBUSY like stock frame_channel_reqbufs
        0xe7f0 (lbu 580(s0) & 1 -> -16); the guard tests the call in regtrace_framechan_repair_reqbufs.
 """
@@ -103,7 +104,7 @@ def g_open(r):
 def x_open(c):
     n = (c["cnt"] + 1) & H.M
     line = "tx_isp_t40_recovered: open /dev/tx-isp pid=%d comm=%s\n" % (c["pid"], c["comm"].decode())
-    return (0, n, (("regtrace_prepare_tx_isp_context",) if n == 1 else ("regtrace_sync_tx_isp_slots",)) + (line,), c["file"])
+    return (0, n, ("mutex_lock", "regtrace_prepare_tx_isp_context" if n == 1 else "regtrace_sync_tx_isp_slots", "mutex_unlock", line), c["file"])
 def run_open(S, f, c):
     e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
     e.write(e.symaddr[OPEN_CNT], struct.pack("<I", c["cnt"])); ctx = e.symaddr["regtrace_tx_isp_context"]
