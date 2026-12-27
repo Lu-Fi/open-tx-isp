@@ -16237,6 +16237,8 @@ static int regtrace_t23_wait_vic_idle(void __iomem *base, const char *reason)
 
 static uint32_t regtrace_t23_csi_rate_sel(uint32_t clk)
 {
+    if (clk < 80U)
+        return 11;    /* stock 0x543c..0x54ec: outside the table, also a sensor driver without a rate */
     if (clk < 110U)
         return 0;
     if (clk < 150U)
