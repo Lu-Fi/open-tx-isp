@@ -54,7 +54,7 @@ struct t23_bp_ring {
 
 static inline void t23_bp_init(struct t23_bp_ring *r)
 {
-	u8 i;
+	unsigned int i;
 
 	for (i = 0; i < sizeof(*r); i++)
 		((u8 *)r)[i] = 0;
