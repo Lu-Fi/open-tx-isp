@@ -21,6 +21,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The 4 KB scratch and the cache of `lift_xlate` go with that function, which the shipped module does not use.
 - Tests: `t21_ram_2505_check` (7 mutants); `build_local.sh` refuses a default T21 module above 647,000 bytes.
 
+## 2026-12-27: two unreachable T23 AWB functions equal to stock (openimp #2505)
+- `tiziano_awb_init` and `JZ_Isp_Get_Awb_Statistics` (stock 0x20418, 0x1e2ec) are not in the shipped module: nothing calls the first,
+  the second only through `awb_interrupt_static`, which the first registers. Both carried lift errors: the first cleared 28 bytes
+  of the lens shading table instead of the white balance state, read the freeze flag there, passed the wrong gain tables and took
+  the zone counts from the words it had just written; the
+  second scaled three of the five table offsets by 4 and never reset the frame counter at 50.
+- They use the stock objects now. `lsc_a_lut` (8,188 bytes) has no user left and is gone from the driver and the dead-data list.
+- Test: `t23_hand_2505_oracle` (hand specs against stock; the old forms must fail).
+
 ## 2026-12-27: T23 module keeps 59 KB less RAM (openimp #2505)
 
 - RAM kept after loading 943,382 -> 883,846 bytes (stock 855,317), `.bss` 418,724 -> 373,448. The linker drops functions without

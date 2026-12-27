@@ -4,7 +4,6 @@
 # the object has no relocation against the word (the address is loaded and never used).
 # A new name here needs the same proof plus the vendor target (file:line + .bss offset) in the issue.
 JZ_Isp_Awb dead
-JZ_Isp_Get_Awb_Statistics dead
 Tiziano_ae0_fpga dead
 Tiziano_af_fpga dead
 Tiziano_awb_fpga dead

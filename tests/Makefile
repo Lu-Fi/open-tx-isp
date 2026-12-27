@@ -4015,6 +4015,13 @@ CHECK_TARGETS += t23_ram_2505_check
 t23_ram_2505_check:
 	sh ./check_t23_ram_2505.sh --mutate
 
+# openimp #2505: T23 hand state specs of the two unreachable AWB functions vs the vendor ko
+.PHONY: t23_hand_2505_oracle
+CHECK_TARGETS += t23_hand_2505_oracle
+ORACLES += t23_hand_2505_oracle
+t23_hand_2505_oracle:
+	sh ./t23_hand_2505_oracle.sh --mutate
+
 # openimp #1670: ko_emu without a Python hook per instruction gives the same Result / data / relocated image as the
 # exact path (random stock-module calls: returns, stub stops, faults, the cap, NOP stubs); fast-path mutants must fail
 ko_emu_fast_1670_check:

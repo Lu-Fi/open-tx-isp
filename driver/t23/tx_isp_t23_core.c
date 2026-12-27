@@ -12418,7 +12418,6 @@ static uintptr_t awb_ct_manual;
 static uintptr_t ModeFlag;
 static uintptr_t awb_first;
 static unsigned char tisp_wb_zone_attr[676];
-static unsigned char lsc_a_lut[8188];
 static unsigned char jump_table_6d860[40];
 static uintptr_t lsc_gain_curr;
 static uintptr_t last_status_mirror_en;
@@ -36947,124 +36946,26 @@ JZ_Isp_Awb_Awbg2reg0xec:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e2ec origin=fragment_seed original=JZ_Isp_Get_Awb_Statistics */
 static uint32_t JZ_Isp_Get_Awb_Statistics(uintptr_t ctx, uint32_t value)
 {
-    uint32_t loc_4 = 0;
-    uint32_t loc_8 = 0;
-    uint32_t loc_c = 0;
-    uint32_t *direction = 0;
-    uintptr_t *result = 0;
-    uint32_t *sv0 = 0;
-    uint32_t *sv1 = 0;
-    uintptr_t *sv2 = 0;
-    uint32_t *tmp0 = 0;
-    uint32_t tmp1 = 0;
-    uint32_t tmp2 = 0;
-    uint32_t *tmp3 = 0;
-    uint32_t *tmp4 = 0;
-    uint32_t tmp5 = 0;
-    uint32_t *tmp6 = 0;
-    uint32_t tmp7 = 0;
-    uint32_t tmp8 = 0;
-    uint32_t tmp9 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
+    /* stock 0x1e2ec: value = zones per row << 28 | rows << 12 | ..; four words per zone, the tables have 15 columns */
+    uint32_t cols = value >> 28;
+    uint32_t rows = (value & 0xf000) >> 12;
+    const uint32_t *stat = (const uint32_t *)ctx;
+    uint32_t row, col, num;
 
-    tmp1 = value >> 28;
-    value = value & 61440;
-    value = value >> 12;
-    val0 = 60;
-    value = value * (uintptr_t)val0;
-    tmp3 = (uint32_t *)&awb_array_r;
-    tmp4 = 2031616;
+    for (row = 0; row < rows; row++) {
+        for (col = 0; col < cols; col++, stat += 4) {
+            uint32_t i = 15 * row + col;
 
-    loc_8 = sv1;
-    tmp5 = (uintptr_t)&awb_array_g;
-    tmp6 = (uintptr_t *)&awb_array_b;
-    tmp7 = 2147418112;
-    tmp8 = (uintptr_t)&awb_array_ir;
-    tmp9 = 983040;
-    sv1 = (int32_t *)&awb_array_p;
-    loc_4 = sv0;
-    loc_c = sv2;
-    sv0 = tmp1 << 4;
-    tmp0 = 0;
-    tmp1 = tmp1 << 2;
-    tmp4 = (uintptr_t)tmp4 | 65535;
-    tmp7 = tmp7 | 64512;
-    tmp9 = tmp9 | 65535;
-
-JZ_Isp_Get_Awb_Statistics0x70:
-    val0 = ctx;
-    if (tmp0 == value) { goto JZ_Isp_Get_Awb_Statistics0x120; }
-
-    tmp2 = 0;
-
-JZ_Isp_Get_Awb_Statistics0x7c:
-    val1 = tmp0 + tmp2;
-    if (tmp2 == tmp1) { goto JZ_Isp_Get_Awb_Statistics0x114; }
-
-    direction = *(uint32_t *)((char *)val0 + 0);
-    result = tmp3 + val1;
-    direction = (uintptr_t)direction & (uintptr_t)tmp4;
-    *(uint32_t *)((char *)result + 0) = direction;
-    direction = *(uint32_t *)((char *)val0 + 4);
-    sv2 = tmp5 + val1;
-    direction = (uintptr_t)direction & 1023;
-    result = (uintptr_t)direction << 11;
-    direction = *(uint32_t *)((char *)val0 + 0);
-    tmp2 = tmp2 + 4;
-    direction = (uintptr_t)direction >> 21;
-    direction = (uintptr_t)result | (uintptr_t)direction;
-    *(uint32_t *)((char *)sv2 + 0) = direction;
-    direction = *(uint32_t *)((char *)val0 + 4);
-    result = tmp6 + val1;
-    direction = (uintptr_t)direction & tmp7;
-    direction = (uintptr_t)direction >> 10;
-    *(uint32_t *)((char *)result + 0) = direction;
-    direction = *(uint32_t *)((char *)val0 + 8);
-    sv2 = tmp8 + val1;
-    direction = (uintptr_t)direction & tmp9;
-    result = (uintptr_t)direction << 1;
-    direction = *(uint32_t *)((char *)val0 + 4);
-    val1 = sv1 + val1;
-    direction = (uintptr_t)direction >> 31;
-    direction = (uintptr_t)result | (uintptr_t)direction;
-    *(uint32_t *)((char *)sv2 + 0) = direction;
-    direction = *(uint32_t *)((char *)val0 + 12);
-    val0 = val0 + 16;
-    direction = (uintptr_t)direction & 1;
-
-    result = (uintptr_t)direction << 12;
-
-    direction = *(uint32_t *)((char *)val0 + -8);
-    direction = (uintptr_t)direction >> 20;
-    direction = (uintptr_t)result | (uintptr_t)direction;
-
-    *(uint32_t *)((char *)val1 + 0) = direction;
-    goto JZ_Isp_Get_Awb_Statistics0x7c;
-
-JZ_Isp_Get_Awb_Statistics0x114:
-    ctx = ctx + (uintptr_t)sv0;
-
-    tmp0 = tmp0 + 60;
-    goto JZ_Isp_Get_Awb_Statistics0x70;
-
-JZ_Isp_Get_Awb_Statistics0x120:
-    val1 = (uintptr_t)&ivdc_threshold_line;
-
-    val0 = *(uint16_t *)((char *)((char *)&awb_num));
-    ctx = 50;
-    val0 = val0 + 1;
-    val0 = (uintptr_t)val0 & 65535;
-
-    /* asm: 1e420:	50440002 	beql	val0,ctx,1e42c <JZ_Isp_Get_Awb_Statistics+0x140> */
-
-    *(uint16_t *)((char *)((char *)&awb_num)) = 0;
-    *(uint16_t *)((char *)((char *)&awb_num)) = val0;
-    sv2 = loc_c;
-    sv1 = loc_8;
-    sv0 = loc_4;
-
-    return (uint32_t)val0;
+            ((uint32_t *)(void *)awb_array_r)[i] = stat[0] & 0x1fffff;
+            ((uint32_t *)(void *)awb_array_g)[i] = (stat[1] & 0x3ff) << 11 | stat[0] >> 21;
+            ((uint32_t *)(void *)awb_array_b)[i] = (stat[1] & 0x7ffffc00) >> 10;
+            ((uint32_t *)(void *)awb_array_ir)[i] = (stat[2] & 0xfffff) << 1 | stat[1] >> 31;
+            ((uint32_t *)(void *)awb_array_p)[i] = (stat[3] & 1) << 12 | stat[2] >> 20;
+        }
+    }
+    num = (awb_num + 1) & 0xffff;
+    awb_num = num == 50 ? 0 : num;
+    return num;
 }
 
 /*
@@ -38304,94 +38205,24 @@ int32_t tiziano_awb_dn_params_refresh(void)
     return 0;
 }
 
-/*
- * Head of the OEM .bss WB state as the stock init sees it: the 28-byte
- * attribute block starts at this base, and the freeze flag is its second
- * word.  Kept as an overlay on the recovered lsc LUT extent so the stock
- * address arithmetic is preserved.
- */
-struct t23_awb_init_state {
-    uint8_t reserved[0x1a94];
-    uint32_t wb_attr_mode;   /* first word of the 28-byte WB block */
-    uint32_t awb_frz;        /* freeze flag checked by the init */
-    uint8_t wb_attr_tail[20];
-};
-
-/* The _awb_parameter head handed to Tiziano_awb_set_gain. */
-struct t23_awb_parameter_head {
-    uint32_t point_pos;      /* word 0 */
-    uint8_t reserved[0x1c];
-    uint32_t mf_para[6];     /* words 8..13 */
-};
-
-/* Sliding views of one zone-array entry: the width walk reads/writes
- * the count/cell word three words in, the height walk four bytes and
- * eighteen words in. */
-struct t23_awb_width_walk {
-    uint32_t pad[3];
-    uint32_t cell;
-};
-
-struct t23_awb_height_walk {
-    uint32_t pad0;
-    uint32_t divisor;
-    uint32_t pad[16];
-    uint32_t cell;
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020418 origin=fragment_seed original=tiziano_awb_init */
 int32_t tiziano_awb_init(uint32_t height, uint32_t width)
 {
-    uint32_t i = 0;
-    uint32_t half;
-    uint32_t divisor;
-    uintptr_t entry;
+    uint32_t *par = (uint32_t *)(void *)_awb_parameter;   /* [1] rows, [3] zones per row, [4..] widths, [19..] heights */
+    uint32_t i;
 
-    BUILD_BUG_ON(offsetof(struct t23_awb_init_state, awb_frz) != 0x1a98);
-    BUILD_BUG_ON(offsetof(struct t23_awb_parameter_head, mf_para) != 0x20);
-    BUILD_BUG_ON(offsetof(struct t23_awb_width_walk, cell) != 12);
-    BUILD_BUG_ON(offsetof(struct t23_awb_height_walk, divisor) != 4);
-    BUILD_BUG_ON(offsetof(struct t23_awb_height_walk, cell) != 72);
-
-    memset(&((struct t23_awb_init_state *)(void *)lsc_a_lut)->wb_attr_mode,
-           0, 28);
-
+    awb_first = 0;
+    memset(tisp_wb_attr, 0, 28);
     tiziano_awb_params_refresh();
+    for (i = 0; i < par[3]; i++)
+        par[4 + i] = (width >> 1) / par[3];
+    for (i = 0; i < par[1]; i++)
+        par[19 + i] = (height >> 1) / par[1];
 
-    /* Cell widths: the stock loop walks the zone array with a moving
-     * divisor, so the pointer step and the re-read stay as in the OEM. */
-    entry = (uintptr_t)(void *)_awb_parameter;
-    half = width >> 1;
-
-    while (1) {
-        divisor = ((struct t23_awb_width_walk *)(void *)entry)->cell;
-        if (i >= divisor)
-            break;
-        entry += 4;
-        ((struct t23_awb_width_walk *)(void *)entry)->cell = half / divisor;
-        i++;
-    }
-
-    /* Cell heights: same walk over the row-count word. */
-    half = height >> 1;
-    i = 0;
-    entry = (uintptr_t)(void *)_awb_parameter;
-
-    while (1) {
-        divisor = ((struct t23_awb_height_walk *)(void *)entry)->divisor;
-        if (i >= divisor)
-            break;
-        entry += 4;
-        ((struct t23_awb_height_walk *)(void *)entry)->cell = half / divisor;
-        i++;
-    }
-
-    if (((struct t23_awb_init_state *)(void *)lsc_a_lut)->awb_frz == 0) {
+    if (READ_ONCE(awb_frz) == 0) {   /* nothing in this driver sets it: a plain read is folded to 0 */
         tiziano_awb_set_hardware_param();
-        Tiziano_awb_set_gain(
-            ((struct t23_awb_parameter_head *)(void *)_awb_parameter)->mf_para,
-            ((struct t23_awb_parameter_head *)(void *)_awb_parameter)->point_pos,
-            &((struct t23_awb_parameter_head *)(void *)_awb_parameter)->mf_para[1]);
+        Tiziano_awb_set_gain(_awb_mf_para, *(const uint32_t *)(const void *)_AwbPointPos,
+                             (const uint32_t *)(const void *)_wb_static);
     }
 
     tisp_event_set_cb(0, 9, (void *)(uintptr_t)JZ_Isp_Awb);
