@@ -12584,7 +12584,7 @@ int64_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t direct
 	struct tx_isp_t30_core_output_channel *chan;
 
 	/* the OEM tests the pad type before its event switch (openimp #2069) */
-	if (!pad || !pad->type)
+	if (!pad->type)
 		return 0;
 	switch (value) {
 	case TX_ISP_FRAME_EVENT_GET_FORMAT:
