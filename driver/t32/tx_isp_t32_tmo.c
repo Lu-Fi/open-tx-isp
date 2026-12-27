@@ -232,6 +232,24 @@ static void dn_hook(void *cb, int id, int ch)
 	}
 }
 
+static void ratio_ramy(void *cb, int ch)
+{
+	(void)cb;
+	t32_tmob_ramy(ch);	/* vi1 / vi0 by t32_tmob.d03a0 */
+}
+
+/* DRC ratio (openimp #2539): runs tisp_tmo_api_strength_ctrl; the record keeps it over a day / night switch */
+void t32_tmo_ratio(u32 r)
+{
+	unsigned long f;
+
+	spin_lock_irqsave(&tmo_lock, f);
+	if (tmo_on && t32_tmob.e35e0[0] && t32_pp_on(T32_PP_TMO))
+		t32_tmo_api_strength_ctrl((u16 *)(t32_tmob_rb(0) + 54), T32_TMOB_PTR(t32_tmob_rw(0)[0]), t32_tmob.d03a0, r,
+					  ratio_ramy, ratio_ramy, NULL, 0);
+	spin_unlock_irqrestore(&tmo_lock, f);
+}
+
 int t32_tmo_dn_refresh(const u8 *bin, u32 bytes)
 {
 	struct t32_tmo_set_env e;

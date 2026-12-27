@@ -42,6 +42,8 @@
  */
 #include "tx_isp_t32_defogcw.h"
 #include "tx_isp_t32_defogs.h"
+#include "tx_isp_t32_api_dfg.h"
+#include "tx_isp_t32_misc.h"
 
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -71,6 +73,7 @@ static DEFINE_MUTEX(defog_mutex);	/* the state: par, ev_update, dn refresh, atta
 static bool defog_on;
 static u32 defog_pend;
 static struct t32_defog_chan defog_c;
+static u8 defog_base[45];		/* the bin's five transmission tables (section + 610), source of the ratio */
 static u8 *defog_sec;			/* the copy of the defog section (vendor tparamsP + 0x8204) */
 static struct t32_front_write defog_w[T32_DEFOGD_MAX_WRITES];
 
@@ -242,6 +245,7 @@ int t32_defog_attach(const u8 *bin, u32 bytes, u32 width, u32 height)
 		return -ENOMEM;
 	}
 	mutex_lock(&defog_mutex);
+	memcpy(defog_base, defog_sec + T32_DFG_P_TABLES, sizeof(defog_base));
 	memset(&defog_c, 0, sizeof(defog_c));
 	defog_c.ops = &drv_ops;
 	defog_c.shadow = t32_data_d03a0[0] == 1;
@@ -289,6 +293,7 @@ int t32_defog_dn_refresh(const u8 *bin, u32 bytes, u32 value)
 	mutex_lock(&defog_mutex);
 	if (READ_ONCE(defog_on) && defog_sec && defog_c.ctx) {
 		memcpy(defog_sec, bin + off, T32_DEFOG_SEC_BYTES);
+		memcpy(defog_base, defog_sec + T32_DFG_P_TABLES, sizeof(defog_base));
 		t32_defog_dn_params_refresh(&defog_c, 0, value, defog_w, &n);
 		defog_flush(n);
 		t32_defog_stats.dns++;
@@ -296,6 +301,29 @@ int t32_defog_dn_refresh(const u8 *bin, u32 bytes, u32 value)
 	}
 	mutex_unlock(&defog_mutex);
 	return done;
+}
+
+static void ratio_interp(u32 ch, u32 ev, const u8 *thr, const u8 *ta, const u8 *tb, const u8 *tc, const u8 *td,
+			 const u8 *te, u8 *out)
+{
+	(void)ch;
+	t32_defog_interp_trans_k(defog_c.ctx, ev, thr, ta, tb, tc, td, te, out);
+}
+
+static int ratio_cmp(const u8 *a, const u8 *b, u32 n) { return t32_dfg_array_cmp(a, b, (s32)n); }
+
+static const struct t32_api_dfg_ops ratio_ops = { t32_defog_strength_itp, ratio_interp, ratio_cmp };
+
+/* defog ratio (openimp #2539): runs tisp_s_defog_ratio, the tables, then the strengths the next tisp_defog_par uses */
+void t32_defog_ratio(u32 r)
+{
+	const u8 c[8] = { 1, 0, 0, 0, (u8)r };	/* slot 4 of the ratio cache */
+
+	mutex_lock(&defog_mutex);
+	if (READ_ONCE(defog_on) && defog_c.ctx && t32_pp_on(T32_PP_DEFOG))
+		t32_s_defog_ratio(&ratio_ops, defog_c.ctx->sec, defog_c.ctx->par->b, defog_c.ctx->ev, c - 1092,
+				  defog_base - T32_DFG_TUNE_TABLES, 0);
+	mutex_unlock(&defog_mutex);
 }
 
 void t32_defog_show(struct seq_file *m)

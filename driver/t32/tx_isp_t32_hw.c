@@ -1033,6 +1033,7 @@ static u8 t33_defog_sec[T33_DEFOG_SEC_BYTES];
 #ifdef TX_ISP_T33
 static u8 *t33_defog_weight;		/* defog_weight[0] of tisp_defog_init (vmalloc) */
 static void t33_g15_defog_init(u32 width, u32 height);	/* tisp_defog_init (group 15, below) */
+static void t33_ratio_replay(const u8 *bin, u32 bytes);	/* module ratios (#2539, below) */
 extern u32 t33_g15_runs[3];
 static u32 t33_swg_defog_blk[14];		/* defog_info[0] (below) */
 static void t33_dpf_stop(void);			/* per-frame defog (#878, below) */
@@ -2058,6 +2059,8 @@ u32 t33_module_control_get(u32 ch)
 
 #include "tx_isp_t33_intp2.h"
 #include "tx_isp_t33_r13A.h"
+#include "tx_isp_t32_tmocurve.h"
+#include "tx_isp_t33_ratio.h"
 #include "tx_isp_t33_tmoR.h"
 #include "tx_isp_t33_tmoSW.h"
 #include "tx_isp_t33_tmoQ.h"
@@ -2069,8 +2072,8 @@ u32 t33_module_control_get(u32 ch)
  * Callees: tisp_tmo_tmo_size_update / _modechange_stat_refresh (tmoP), func_bin_para_update /
  * func_tmo_ic_para_update / tisp_tmo_s2s3_ddrV_init (tmoA), tisp_{ev,bv}_intp_{uint8,int8,uint16}_t (blk, intp,
  * intp2), tisp_tmo_tmo_lumcurve_ev_interp / _satcurve_ev_interp / _ramY_vi0_reg_refresh / _ramV_vi0_reg_refresh /
- * _rcfg_reg_num_disV (r13A).  tisp_tmo_drc_ctrl (not ported) returns at once while the u16 at 10840 is not 1
- * (vendor e055c; the init zeroes it, DRC never on in this driver): counted when it is.  The V table buffer
+ * _rcfg_reg_num_disV (r13A).  tisp_tmo_drc_ctrl returns at once while the u16 at 10840 is not 1 (vendor e055c;
+ * the init zeroes it, a module ratio sets it, openimp #2539).  The V table buffer
  * (kmalloc 6000) = t33_tmo_pages (KSEG0, + 0x80000000 = its physical address as the vendor computes it).
  * tisp_t33_tmo_rcfg_reg_num: the vendor sets 1701 before the register and its reg_init writes it as the
  * length; the driver's list page holds 1024 words, so the register keeps the short layout and disV sets the
@@ -2097,18 +2100,23 @@ static u8 t33_swg_tmo_sec[T33_TMO_SEC_BYTES], t33_swg_tmo_refresh;	/* tparamsP +
 static u8 *t33_g16_tmo_info[4] = { (u8 *)t33_swg_tmo_info }, *t33_g16_tmo_tp[4];
 static u8 t33_g16_tmo_par[928];		/* stIspInitPar of channel 0 + the sensor size */
 static u16 t33_g16_tmo_regnum;		/* tisp_t33_tmo_rcfg_reg_num as tisp_tmo_init sets it (1701) */
-u32 t33_g16_runs[4];			/* tmo init, irq mismatches, DRC on (drc_ctrl not ported), bad slots */
+u32 t33_g16_runs[4];			/* tmo init, irq mismatches, drc_ctrl with DRC on, bad slots */
+
+static void t33_g16_tmo_lum(u32 ch);
 
 static const u8 *t33_g16_curve_x(void)
 {
 	return (const u8 *)t33_tmo_curve_x;	/* LE u16 like the vendor's .data (MIPS el) */
 }
 
-/* tisp_tmo_drc_ctrl: returns at once with the u16 at 10840 != 1 (vendor e055c) */
+/* tisp_tmo_drc_ctrl (vendor 0xe052c, tx_isp_t33_ratio.h; openimp #2539) */
 static void t33_g16_tmo_drc(u32 ch)
 {
-	t33_g16_runs[2] += ((u16 *)t33_swg_tmo_info)[10840 / 2] == 1;
-	(void)ch;
+	if (((u16 *)t33_swg_tmo_info)[T33_TMO_DRC_ON / 2] != 1)
+		return;
+	t33_g16_tmo_lum(ch);
+	t33_tmo_drc_curve((u8 *)t33_swg_tmo_info, t32_tmo_tab_d89a0, t32_tmo_tab_c0544);
+	t33_g16_runs[2]++;
 }
 
 /* tisp_reg_write_t33 on list 8 at init: the slot of the page (no length check, as the vendor) or the register */
@@ -4471,6 +4479,9 @@ static void t33_tisp_init(const u8 *bin, u32 bytes)
 		if (t33_mod_built & (1ULL << T33_MOD_LSC))	/* tisp_lsc_init on lsc_para (tx_isp_t33_bst.h) */
 			t33_lsc_attach(sec, tab, tb, height, width, T33_INIT_GAIN, T33_CCM_INIT_CT);
 	}
+	mutex_lock(&t33_gr_lock);
+	t33_ratio_replay(bin, bytes);
+	mutex_unlock(&t33_gr_lock);
 }
 
 /*
@@ -5278,6 +5289,137 @@ static noinline_for_stack void t33_sw_space(const u8 *bin, u32 bytes, u32 width,
 	}
 }
 
+/*
+ * Module ratios (openimp #2539): tisp_s_mdns_ratio / tisp_s_dpc_ratio / tisp_s_defog_ratio and
+ * tisp_tmo_api_strength_ctrl on the live blocks (tx_isp_t33_ratio.h).  Beyond vendor: the rows are scaled from the
+ * bin's own rows (stock scales DPC and defog in place, twice = twice as much), 128 gives the bin's rows back, and a
+ * ratio survives a new stream and a day / night bin switch.
+ */
+static u8 t33_ratio[T32_RATIO_SLOTS] = { 128, 128, 128, 128, 128 };
+static u8 t33_ratio_dpc[2 * T33_RATIO_DPC_ROWS * T33_RATIO_KNOTS], t33_ratio_defog[T33_RATIO_DEFOG_BYTES];
+u32 t33_ratio_runs;
+
+/* the DPC and defog rows of the bin that was just copied into the sections */
+static void t33_ratio_base(const u8 *bin, u32 bytes)
+{
+	unsigned int k;
+	u32 off, len;
+
+	off = t32_iq_section(bin, bytes, T33_SEC_DPC, &len);
+	for (k = 0; off && len == T33_DPC_SEC_BYTES && k < T33_RATIO_DPC_ROWS; k++)
+		memcpy(t33_ratio_dpc + 2 * T33_RATIO_KNOTS * k, bin + off + t33_ratio_dpc_off[k], 2 * T33_RATIO_KNOTS);
+	off = t32_iq_section(bin, bytes, T33_SEC_DEFOG, &len);
+	if (off && len == T33_DEFOG_SEC_BYTES)
+		memcpy(t33_ratio_defog, bin + off + T33_RATIO_DEFOG_OFF, sizeof(t33_ratio_defog));
+}
+
+static void t33_ratio_defog_set(u32 r)
+{
+	u8 *s = t33_defog_sec, *t = s + T33_RATIO_DEFOG_OFF, old[5];
+	unsigned int k;
+	u32 ev = t33_swg_defog_blk[T33_DPF_I_EV];
+
+	t33_defog_ratio_tables(t, t33_ratio_defog, r);
+	if (s[594])
+		return;
+	memcpy(old, s + 260, sizeof(old));
+	memcpy(s + 4, &ev, 4);
+	t33_dpf_interp_trans_k(s, ev, t33_swg_defog_blk[T33_DPF_I_EV2], s + 8, t, t + 9, t + 18, t + 27, t + 36, s + 260);
+	if (!memcmp(old, s + 260, sizeof(old)))
+		return;
+	for (k = 0; k < 256; k++)
+		t33_dpf_p.b[3178 + k] &= 0xf;
+}
+
+static void t33_ratio_apply(unsigned int slot)
+{
+	const u8 *g[T33_RATIO_MDNS_ROWS];
+	unsigned long flags;
+	u32 r = t33_ratio[slot];
+	unsigned int k;
+
+	switch (slot) {
+	case T32_RATIO_MDNS:
+		if (!t33_mdnsg_info[0] || !(t33_mod_built & (1ULL << T33_MOD_MDNS)))
+			return;
+		for (k = 0; k < T33_RATIO_MDNS_ROWS; k++)
+			g[k] = t33_swg_mdns_g[k];
+		local_irq_save(flags);
+		if (r != 128)
+			t33_mdns_ratio_rows(t33_mdns_sec, g, r);
+		else
+			for (k = 0; k < T33_RATIO_MDNS_ROWS; k++)
+				memcpy(t33_mdns_sec + t33_ratio_mdns_off[k], g[k], T33_RATIO_KNOTS);
+		t33_mdnsg_par_refresh(0, t33_mdns_v[2181], 0);	/* the last gain, no gate */
+		local_irq_restore(flags);
+		break;
+	case T32_RATIO_TMO:
+		if (!t33_tmo_live())
+			return;
+		local_irq_save(flags);
+		((u16 *)t33_swg_tmo_info)[T33_TMO_DRC_ON / 2] = 1;
+		((u16 *)t33_swg_tmo_info)[T33_TMO_DRC_ON / 2 + 1] = (u16)r;
+		t33_g16_tmo_ramy(0);
+		t33_tmo_fd_refresh = 1;		/* tispTmoRefresh: irq 42 starts list 8 */
+		local_irq_restore(flags);
+		break;
+	case T32_RATIO_DPC:
+		if (!(t33_mod_built & (1ULL << T33_MOD_DPC)) || !t33_dpc_v[T33_DPC_SEC_WORD])
+			return;
+		t33_bst_hold(T33_BST_DPC);
+		local_irq_save(flags);
+		if (r != 128)
+			t33_dpc_ratio_rows(t33_dpc_sec, t33_ratio_dpc, r);
+		else
+			for (k = 0; k < T33_RATIO_DPC_ROWS; k++)
+				memcpy(t33_dpc_sec + t33_ratio_dpc_off[k], t33_ratio_dpc + 2 * T33_RATIO_KNOTS * k,
+				       2 * T33_RATIO_KNOTS);
+		t33_dpc_l_gain_update(0, t33_dpc_v[T33_DPC_GAIN_WORD]);
+		local_irq_restore(flags);
+		break;
+	case T32_RATIO_DEFOG:
+		if (!t33_dpf_active())
+			return;
+		local_irq_save(flags);
+		t33_ratio_defog_set(r);
+		local_irq_restore(flags);
+		break;
+	default:	/* the vendor has no sinter ratio on the T33 */
+		return;
+	}
+	t33_ratio_runs++;
+}
+
+/* after the blocks were built from a bin (stream start, day / night switch): t33_gr_lock held */
+static void t33_ratio_replay(const u8 *bin, u32 bytes)
+{
+	unsigned int k;
+
+	t33_ratio_base(bin, bytes);
+	for (k = 0; k < T32_RATIO_SLOTS; k++)
+		if (t33_ratio[k] != 128)
+			t33_ratio_apply(k);
+}
+
+void t32_ratio_set(unsigned int slot, u32 r)
+{
+	if (slot >= T32_RATIO_SLOTS)
+		return;
+	mutex_lock(&t33_gr_lock);
+	t33_ratio[slot] = (u8)r;
+	t33_ratio_apply(slot);
+	mutex_unlock(&t33_gr_lock);
+}
+
+/* a new sensor session starts from the bin (t32_tunctl_session, no locks) */
+void t32_ratio_reset(void)
+{
+	unsigned int k;
+
+	for (k = 0; k < T32_RATIO_SLOTS; k++)
+		WRITE_ONCE(t33_ratio[k], 128);
+}
+
 void t33_refresh_para(u32 mode)
 {
 	const u8 *bin;
@@ -5313,6 +5455,7 @@ void t33_refresh_para(u32 mode)
 	t33_sw_space(bin, bytes, width, height);
 	t33_sw_lce(bin, bytes);
 	sw |= t33_swg_rdns(bin, bytes);		/* tisp_rdns_switch_para */
+	t33_ratio_replay(bin, bytes);		/* the user's module ratios (#2539, beyond vendor) */
 	/*
 	 * a gain block whose section is missing at the current gain, its gate
 	 * open; the switched ones keep their own gain and gate as in the vendor

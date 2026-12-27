@@ -9,6 +9,7 @@ t32	ae_mult3_64	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	ae_sensor_block	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	ae_sensor_trig	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	ae_warn	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	aec_af_stat	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	aec_deflicker	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	aec_ev_work_fn	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	aec_expo_update	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -26,6 +27,7 @@ t32	aec_zone4	NOVENDOR	no vendor function of this name (our glue / infrastructur
 t32	afg_work_fn	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	awbc_diag_rec	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	awbc_free	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	awbc_lum_apply	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	awbc_mx_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	awbc_mxu_begin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	awbc_mxu_end	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -34,6 +36,15 @@ t32	awbc_work_fn	NOVENDOR	no vendor function of this name (our glue / infrastruc
 t32	blk_ev_work_fn	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	blk_mx_check	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	blk_mx_selftest	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_close	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_closed	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_drop_locked	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_hdr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_init_once	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	calgo_tick	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	ch_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	ch_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	ct_bcsh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -169,6 +180,11 @@ t32	pf_free_locked	NOVENDOR	no vendor function of this name (our glue / infrastr
 t32	pf_gain	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	pf_lce_strength	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	pf_lsc	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	pf_ratio_apply	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	pf_ratio_dpc_interp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	pf_ratio_dpc_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	pf_ratio_mdns	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	pf_ratio_sdns	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	pf_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	pf_reg_read	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	pf_work_fn	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -194,6 +210,9 @@ t32	private_i2c_transfer	private_i2c_transfer	exact	-
 t32	private_jzgpio_set_func	private_jzgpio_set_func	exact	-
 t32	private_mdelay	private_mdelay	exact	-
 t32	private_msleep	private_msleep	exact	-
+t32	ratio_cmp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	ratio_interp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	ratio_ramy	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	system_reg_read	system_reg_read	exact	-
 t32	system_reg_write	system_reg_write	exact	-
 t32	t23_msca_fits	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -202,6 +221,7 @@ t32	t23_msca_geom_reason	NOVENDOR	no vendor function of this name (our glue / in
 t32	t32_aa_rd32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_aa_wr32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_ac_rd32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_add_sensor_chose	add_sensor_chose	prefix	-
 t32	t32_adr_faceae_curve_adjust	tisp_adr_faceae_curve_adjust	tisp	sig: ours 4, vendor 1
 t32	t32_adr_faceae_refresh	tisp_adr_faceae_refresh	tisp	-
 t32	t32_ae_ai_interrupt_static	tisp_ae_ai_interrupt_static	tisp	-
@@ -467,6 +487,9 @@ t32	t32_aps_draw_block	NOVENDOR	no vendor function of this name (our glue / infr
 t32	t32_aps_get32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_aps_osd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_aps_put32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ar_rd16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ar_rd32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ar_wr16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_as_cpy	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_as_le32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_as_rd32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -603,6 +626,8 @@ t32	t32_awbc_api_get	NOVENDOR	no vendor function of this name (our glue / infras
 t32	t32_awbc_api_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_awbc_api_set_gain	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_awbc_attach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_awbc_calgo_lum	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_awbc_calgo_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_awbc_ct	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_awbc_detach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_awbc_dn_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -787,6 +812,7 @@ t32	t32_clm_wake_up	tisp_clm_wake_up	tisp	-
 t32	t32_clm_zone_code	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_bin_switch	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_binsw	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_core_bypass	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_clk_active	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_flip_ready	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_in_size	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -804,12 +830,14 @@ t32	t32_core_sensor_expo_fs	NOVENDOR	no vendor function of this name (our glue /
 t32	t32_core_sensor_flip	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_sensor_fps	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_sensor_mbus	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_core_sensor_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_sensor_set_fps	sensor_set_fps	modprefix	sig: ours 1, vendor 2
 t32	t32_core_sensor_size	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_sensor_vts	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_core_tuning_deinit	tisp_core_tuning_deinit	tisp	-
 t32	t32_core_tuning_init	tisp_core_tuning_init	tisp	sig: ours 3, vendor 0
 t32	t32_core_unlock	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_core_wdr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_csc_api_get	tisp_csc_api_get	tisp	-
 t32	t32_csc_api_image_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_csc_api_set	tisp_csc_api_set	tisp	-
@@ -877,6 +905,7 @@ t32	t32_defog_api_get_strength	tisp_defog_api_get_strength	tisp	-
 t32	t32_defog_api_set_strength	tisp_defog_api_set_strength	tisp	-
 t32	t32_defog_attach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_defog_attached	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_defog_bank_index	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_defog_count_weight	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_defog_count_weight35abc	NOVENDOR	ambiguous: our defog_count_weight35abc is defined under the vendor name too (rule prefix)	-
 t32	t32_defog_cp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -905,6 +934,7 @@ t32	t32_defog_par	tisp_defog_par	tisp	-
 t32	t32_defog_param_array_get	tisp_defog_param_array_get	tisp	-
 t32	t32_defog_param_array_set	tisp_defog_param_array_set	tisp	-
 t32	t32_defog_park	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_defog_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_defog_refresh_tail	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_defog_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_defog_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -922,6 +952,7 @@ t32	t32_defog_write_lut	NOVENDOR	no vendor function of this name (our glue / inf
 t32	t32_defog_write_reg_para1	NOVENDOR	ambiguous: our tisp_defog_write_reg_para1 is defined under the vendor name too (rule tisp)	-
 t32	t32_defog_write_reg_para2	NOVENDOR	ambiguous: our tisp_defog_write_reg_para2 is defined under the vendor name too (rule tisp)	-
 t32	t32_defog_write_reg_para3	NOVENDOR	ambiguous: our tisp_defog_write_reg_para3 is defined under the vendor name too (rule tisp)	-
+t32	t32_dfg_array_cmp	dfg_array_cmp	prefix	-
 t32	t32_dfs_mask	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_dfs_rd32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_dfs_sdiv	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1025,6 +1056,8 @@ t32	t32_fs_deregister	NOVENDOR	no vendor function of this name (our glue / infra
 t32	t32_fs_done_irq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_dqbuf	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_exit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fs_fmt_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fs_fmt_fits	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_frames	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_ioctl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1041,12 +1074,17 @@ t32	t32_fs_show	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	t32_fs_slake_module	fs_slake_module	prefix	-
 t32	t32_fs_snap_pause	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_stop_all	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fs_stop_streaming	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_streamoff	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_streamoff_locked	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_streamon	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_streamon_locked	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_suspend_module	fs_suspend_module	prefix	-
 t32	t32_fs_valid	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fsfmt_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fsfmt_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fsfmt_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_fsfmt_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_func_isp_reset	tisp_func_isp_reset	tisp	-
 t32	t32_func_ldc_dma_cfg	tisp_func_ldc_dma_cfg	tisp	-
 t32	t32_func_ldc_dma_stride	tisp_func_ldc_dma_stride	tisp	-
@@ -1059,7 +1097,7 @@ t32	t32_g_ae_weight_attr	tisp_g_ae_weight_attr	tisp	-
 t32	t32_g_af_metric_attr	NOVENDOR	ambiguous: 2 of ours map to tisp_g_af_metric_attr (rule tisp); t32_tx_os_tisp_g_af_metric_attr maps by the stronger rule prefix	-
 t32	t32_g_af_statis_attr	NOVENDOR	ambiguous: 2 of ours map to tisp_g_af_statis_attr (rule tisp); t32_tx_os_tisp_g_af_statis_attr maps by the stronger rule prefix	-
 t32	t32_g_af_weight_attr	tisp_g_af_weight_attr	tisp	-
-t32	t32_g_antiflick	NOVENDOR	ambiguous: 2 of ours map to tisp_g_antiflick (rule tisp); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
+t32	t32_g_antiflick	NOVENDOR	ambiguous: 3 of ours map to tisp_g_antiflick (rule tisp); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
 t32	t32_g_at_list	tisp_g_at_list	tisp	-
 t32	t32_g_autozoom_control	tisp_g_autozoom_control	tisp	-
 t32	t32_g_awb_attr	tisp_g_awb_attr	tisp	-
@@ -1184,6 +1222,7 @@ t32	t32_hw_ae_zones	NOVENDOR	no vendor function of this name (our glue / infrast
 t32	t32_hw_awb_bufs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_hw_csc_get_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_hw_csc_set_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_hw_csi_slake	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_hw_exit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_hw_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_hw_input_setup	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1208,13 +1247,20 @@ t32	t32_info_ae_expo	NOVENDOR	no vendor function of this name (our glue / infras
 t32	t32_info_ae_list	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_info_bayer_name	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_info_divu	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_info_flip_text	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_info_isp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_intp_ack_word	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_intp_count	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_intp_u16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_intp_u8	NOVENDOR	ambiguous: 3 of ours map to tisp_simple_intp_uint8 (rule named)	-
+t32	t32_ioc_stop_channels	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ioc_streamoff	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ioc_streamon	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ipc_mem_need	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ipc_mem_ok	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_iq_payload	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_iq_section	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_is_string_assigned	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_isp_info_ae	isp_info_ae	prefix	-
 t32	t32_isp_info_awb	isp_info_awb	prefix	-
 t32	t32_isp_info_base	isp_info_base	prefix	-
@@ -1521,6 +1567,7 @@ t32	t32_lsc_fill_list	NOVENDOR	no vendor function of this name (our glue / infra
 t32	t32_lsc_gain	NOVENDOR	ambiguous: our tisp_lsc_interp_by_tgain is defined under the vendor name too (rule named)	-
 t32	t32_lsc_gain_s	tisp_lsc_interp_by_tgain_s	named	-
 t32	t32_lsc_geometry	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_lsc_grid	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_lsc_hvflip	NOVENDOR	ambiguous: 4 of ours map to tisp_lsc_hvflip (rule tisp); t32_tx_os_tisp_lsc_hvflip maps by the stronger rule prefix	-
 t32	t32_lsc_hyst_lower	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_lsc_img_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1592,6 +1639,7 @@ t32	t32_mdns_param_array_get	tisp_mdns_param_array_get	tisp	-
 t32	t32_mdns_param_array_set	tisp_mdns_param_array_set	tisp	-
 t32	t32_mdns_put_dif	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_mdns_put_smp15	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_mdns_ratio_one	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_mdns_recip	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_mdns_refresh	tisp_mdns_refresh	tisp	-
 t32	t32_mdns_reg_trig	tisp_mdns_reg_trig	tisp	-
@@ -1607,6 +1655,7 @@ t32	t32_mdns_udiv	NOVENDOR	no vendor function of this name (our glue / infrastru
 t32	t32_mdns_wake_up	tisp_mdns_wake_up	tisp	-
 t32	t32_mdns_wdr_en	tisp_mdns_wdr_en	tisp	-
 t32	t32_mdns_widen	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_module_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_ms_sr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_ms_sw	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_ms_tr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1730,6 +1779,8 @@ t32	t32_pf_stop	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	t32_pp_on	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_proc_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_proc_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ratio_reset	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_ratio_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_rcfg_add	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_rcfg_add_port	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_rcfg_cmd_count	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1777,6 +1828,7 @@ t32	t32_rdns_reg_trig	tisp_rdns_reg_trig	tisp	-
 t32	t32_rdns_rows_ok	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_rdns_wake_up	tisp_rdns_wake_up	tisp	-
 t32	t32_register_sensor	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_release_sensor_setting	release_sensor_setting	prefix	-
 t32	t32_release_slots	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_s_ae_explist	tisp_s_ae_explist	tisp	-
 t32	t32_s_ae_exprinfo_attr	tisp_s_ae_exprinfo_attr	tisp	sig: ours 4, vendor 2
@@ -1793,6 +1845,8 @@ t32	t32_s_awb_weight_attr	tisp_s_awb_weight_attr	tisp	-
 t32	t32_s_ccm_attr	NOVENDOR	ambiguous: 4 of ours map to tisp_s_ccm_attr (rule tisp); t32_tx_os_tisp_s_ccm_attr maps by the stronger rule prefix	-
 t32	t32_s_coefft_wb	tisp_s_coefft_wb	tisp	-
 t32	t32_s_csccr_mode	tisp_s_csccr_mode	tisp	-
+t32	t32_s_defog_ratio	tisp_s_defog_ratio	tisp	-
+t32	t32_s_dpc_ratio	tisp_s_dpc_ratio	tisp	-
 t32	t32_s_draw_block_attr	tisp_s_draw_block_attr	tisp	-
 t32	t32_s_ev_list	tisp_s_ev_list	tisp	-
 t32	t32_s_face_ae_weiget	NOVENDOR	ambiguous: 2 of ours map to tisp_s_face_ae_weiget (rule tisp); t32_tx_os_tisp_s_face_ae_weiget maps by the stronger rule prefix	-
@@ -1800,6 +1854,7 @@ t32	t32_s_fcrop_control	tisp_s_fcrop_control	tisp	-
 t32	t32_s_gamma	NOVENDOR	ambiguous: 2 of ours map to tisp_s_Gamma (rule norm)	-
 t32	t32_s_gib_blc	tisp_s_gib_blc	tisp	-
 t32	t32_s_hv_flip	NOVENDOR	ambiguous: 2 of ours map to tisp_s_hv_flip (rule tisp); t32_tx_os_tisp_s_hv_flip maps by the stronger rule prefix	-
+t32	t32_s_mdns_ratio	tisp_s_mdns_ratio	tisp	-
 t32	t32_s_mdns_riscv_en	tisp_s_mdns_riscvEn	named	-
 t32	t32_s_module_control	NOVENDOR	ambiguous: 3 of ours map to tisp_s_module_control (rule tisp); t32_tx_os_tisp_s_module_control maps by the stronger rule prefix	-
 t32	t32_s_module_ratio_attr	tisp_s_module_ratio_attr	tisp	-
@@ -1810,10 +1865,15 @@ t32	t32_s_raw_row_control	tisp_s_raw_row_control	tisp	-
 t32	t32_s_raw_rw_control	tisp_s_raw_rw_control	tisp	-
 t32	t32_s_raw_rw_control_internal	tisp_s_raw_rw_control_internal	tisp	-
 t32	t32_s_raw_rw_handler	tisp_s_raw_rw_handler	tisp	-
+t32	t32_s_sdns_ratio	tisp_s_sdns_ratio	tisp	-
 t32	t32_s_statis_config_attr	tisp_s_statis_config_attr	tisp	-
 t32	t32_s_tmo_curve	tisp_s_tmo_curve	tisp	-
 t32	t32_s_tmo_faceae	NOVENDOR	ambiguous: 2 of ours map to tisp_s_tmo_faceae (rule tisp); t32_tx_os_tisp_s_tmo_faceae maps by the stronger rule prefix	-
+t32	t32_sd_drop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_sd_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_sd_idle	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_sd_op	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_sd_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_sdns_all_reg_refresh	tisp_sdns_all_reg_refresh	tisp	-
 t32	t32_sdns_deinit	tisp_sdns_deinit	tisp	-
 t32	t32_sdns_dn_params_refresh	tisp_sdns_dn_params_refresh	tisp	-
@@ -1854,6 +1914,8 @@ t32	t32_set_wdr_output_mode	NOVENDOR	ambiguous: 2 of ours map to tisp_set_wdr_ou
 t32	t32_sharpness_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_short_ev_update	tisp_short_ev_update	tisp	-
 t32	t32_short_tgain_update	tisp_short_tgain_update	tisp	-
+t32	t32_simple_intp	tisp_simple_intp	tisp	-
+t32	t32_simple_intp_u32	tisp_simple_intp_uint32	named	-
 t32	t32_snap_ioctl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_snap_isp_irq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_snap_mdma	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1863,6 +1925,8 @@ t32	t32_snapldc_exit	NOVENDOR	no vendor function of this name (our glue / infras
 t32	t32_snapldc_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_snapldc_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_srbc_dump	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_srbc_reset_pulse	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_srbc_wait	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_st16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_st_bytes4	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_stats_add	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -1880,15 +1944,30 @@ t32	t32_tc_mdns_start	NOVENDOR	no vendor function of this name (our glue / infra
 t32	t32_tc_mdns_trig	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_out	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_r_defog	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_r_dpc	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_r_mdns	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_r_sdns	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_r_tmo	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tc_ratio_default	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_served	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_sys_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_sys_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tc_zero	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tisp_bin_data_process	tisp_bin_data_process	prefix	-
+t32	t32_tisp_channel_main_fifo_clear	tisp_channel_main_fifo_clear	prefix	-
+t32	t32_tisp_channel_main_stop	tisp_channel_main_stop	prefix	-
 t32	t32_tisp_flush	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tisp_init	lib_tisp_init	norm	sig: ours 0, vendor 2..4
+t32	t32_tisp_max	tisp_max	prefix	-
+t32	t32_tisp_min	tisp_min	prefix	-
+t32	t32_tisp_process_init	tisp_process_init	prefix	-
+t32	t32_tisp_rdma_fra_down_interrupt	tisp_rdma_fra_down_interrupt	prefix	-
 t32	t32_tisp_reg_lut_read	tisp_reg_lut_read	prefix	-
 t32	t32_tisp_reg_read	tisp_reg_read	prefix	-
+t32	t32_tisp_wdma_fra_down_interrupt	tisp_wdma_fra_down_interrupt	prefix	-
 t32	t32_tmo_absfun	tisp_tmo_tmo_absfun	named	-
 t32	t32_tmo_adr_5x5_init	tisp_tmo_adr_5x5_init	tisp	-
 t32	t32_tmo_adr_5x5_out	tisp_tmo_adr_5x5_out	tisp	-
@@ -1973,6 +2052,7 @@ t32	t32_tmo_ramY_vi1_reg_refresh	tisp_tmo_ramY_vi1_reg_refresh	tisp	-
 t32	t32_tmo_ram_tail	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmo_ramv_words	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmo_ramy_reg_read	tisp_tmo_ramY_reg_read	norm	-
+t32	t32_tmo_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmo_rd32	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmo_reg_read	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tmo_satcurve_ev_interp	tisp_tmo_tmo_satcurve_ev_interp	suffix	sig: ours 5, vendor 1
@@ -2057,14 +2137,18 @@ t32	t32_tp_put32	NOVENDOR	no vendor function of this name (our glue / infrastruc
 t32	t32_tp_put_fields	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunblk_awb_face_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunblk_awb_face_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tunblk_bin_antiflick	NOVENDOR	ambiguous: 3 of ours map to tisp_g_antiflick (rule named); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
+t32	t32_tunblk_bin_loaded	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunblk_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunblk_replay	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunctl_ae_attached	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunctl_ae_start	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tunctl_bin_loaded	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunctl_ctrl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunctl_frame_done	isp_frame_done_wakeup	named	-
 t32	t32_tunctl_msca_frame_done	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tunctl_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_tunctl_session	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_af_weight_g_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_af_weight_s_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_arg_in	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2165,6 +2249,7 @@ t32	t32_tx_os_tisp_g_face_ae_weiget	tisp_g_face_ae_weiget	prefix	-
 t32	t32_tx_os_tisp_g_gamma	NOVENDOR	ambiguous: 2 of ours map to tisp_g_Gamma (rule norm)	-
 t32	t32_tx_os_tisp_g_hv_flip	tisp_g_hv_flip	prefix	-
 t32	t32_tx_os_tisp_g_module_control	tisp_g_module_control	prefix	-
+t32	t32_tx_os_tisp_g_module_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_os_tisp_g_statis_config	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_os_tisp_get_csc_attr	tisp_get_csc_attr	prefix	-
 t32	t32_tx_os_tisp_get_fps	tisp_get_fps	prefix	-
@@ -2180,6 +2265,7 @@ t32	t32_tx_os_tisp_s_face_ae_weiget	tisp_s_face_ae_weiget	prefix	-
 t32	t32_tx_os_tisp_s_gamma	NOVENDOR	ambiguous: 2 of ours map to tisp_s_Gamma (rule norm)	-
 t32	t32_tx_os_tisp_s_hv_flip	tisp_s_hv_flip	prefix	-
 t32	t32_tx_os_tisp_s_module_control	tisp_s_module_control	prefix	-
+t32	t32_tx_os_tisp_s_module_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_os_tisp_s_statis_config	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_os_tisp_s_tmo_faceae	tisp_s_tmo_faceae	prefix	-
 t32	t32_tx_os_tisp_set_brightness	tisp_set_brightness	prefix	-
@@ -2228,8 +2314,10 @@ t32	t32_tx_video_walk	NOVENDOR	no vendor function of this name (our glue / infra
 t32	t32_tx_wb	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_wh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_tx_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_u3bw	u3bw	prefix	-
 t32	t32_uncached	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_vi_release	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t32_vi_uses	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_vic_count	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_vic_err_restart	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_vic_input_seq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2352,6 +2440,7 @@ t32	t33_awb_weight_g_attr	NOVENDOR	no vendor function of this name (our glue / i
 t32	t33_awb_weight_s_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_awb_zone_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_awb_zones	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_awbc_cur_gain	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_awbg_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_awbm_blk	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_awbm_face_pos	NOVENDOR	ambiguous: 2 of ours map to tisp_awb_face_pos (rule suffix); t32_awb_face_pos maps by the stronger rule tisp	-
@@ -2453,6 +2542,11 @@ t32	t33_bv_intp_s8	NOVENDOR	no vendor function of this name (our glue / infrastr
 t32	t33_bv_intp_u16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_bv_intp_u8	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_cac_para_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_calgo_ae_tick	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_calgo_awb_tick	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_calgo_ioctl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_calgo_release	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_calgo_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_api_set_glue	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_attach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ccm_attr_g_ctrl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2532,12 +2626,15 @@ t32	t33_core_flip_request	NOVENDOR	no vendor function of this name (our glue / i
 t32	t33_core_sensor_dbus	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_api_get	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_api_get (rule tisp); t32_csc_api_get maps by the stronger rule tisp	-
 t32	t33_csc_api_set	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_api_set (rule tisp); t32_csc_api_set maps by the stronger rule tisp	-
+t32	t33_csc_coef	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_fra_down	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_fra_down_interrupt	tisp_csc_fra_down_interrupt	tisp	sig: ours 5, vendor 0
 t32	t33_csc_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_init_slots	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_le16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_para_refresh_by_mode	tisp_csc_para_refresh_by_mode	tisp	-
+t32	t33_csc_post	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_csc_pre	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_rbm	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_reg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_csc_round	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2575,6 +2672,7 @@ t32	t33_defog_para1	NOVENDOR	no vendor function of this name (our glue / infrast
 t32	t33_defog_para2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_para3	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_defog_ratio_tables	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_scale7	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_scratch_bytes	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_defog_switch_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2610,11 +2708,14 @@ t32	t33_dpc_l_gain_update_i9h	NOVENDOR	no vendor function of this name (our glue
 t32	t33_dpc_pair12	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_para_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_dpc_ratio_rows	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_dpc_regs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_store	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_switch	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_v18	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_v19	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_v34	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_dpc_wl_w	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpc_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpf_active	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_dpf_ev	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2731,6 +2832,7 @@ t32	t33_g_csccr_mode	NOVENDOR	ambiguous: 2 of ours map to tisp_g_csccr_mode (rul
 t32	t33_g_module_control	NOVENDOR	ambiguous: 3 of ours map to tisp_g_module_control (rule tisp); t32_tx_os_tisp_g_module_control maps by the stronger rule prefix	-
 t32	t33_gamma_attach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_gamma_curve	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_gamma_ev_pt	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_gamma_ev_upd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_gamma_ev_update	NOVENDOR	ambiguous: 3 of ours map to tisp_gamma_ev_update (rule tisp); t32_gamma_ev_update maps by the stronger rule tisp	-
 t32	t33_gamma_fd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2782,6 +2884,7 @@ t32	t33_iabs	NOVENDOR	no vendor function of this name (our glue / infrastructure
 t32	t33_info_ae_awb	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_info_bayer	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_info_list	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_info_sensor_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_info_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_info_tuning	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_intp_u16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -2936,6 +3039,8 @@ t32	t33_mdns_par_refresh	NOVENDOR	ambiguous: 3 of ours map to tisp_mdns_par_refr
 t32	t33_mdns_para	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_mdns_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_mdns_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_mdns_ratio_one	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_mdns_ratio_rows	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_mdns_ref_2d_ef	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_mdns_ref_flat	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_mdns_ref_p1p2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3007,8 +3112,14 @@ t32	t33_r11e_w16	NOVENDOR	no vendor function of this name (our glue / infrastruc
 t32	t33_r13a_lum_off	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_r13a_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_r13a_sat_off	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ratio_apply	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ratio_base	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ratio_defog_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ratio_g_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ratio_rd16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ratio_replay	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_ratio_s_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_ratio_wr16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_rc5_fill	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_rc_alloc	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_rc_free	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3195,6 +3306,7 @@ t32	t33_tb_calgo_ae_init	NOVENDOR	no vendor function of this name (our glue / in
 t32	t33_tb_calgo_ae_restore	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tb_calgo_awb_apply	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tb_calgo_awb_info	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	t33_tb_calgo_awb_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tb_calgo_awb_restore	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tc_attr_pr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tc_copy_from	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3244,6 +3356,7 @@ t32	t33_tmo_bin_para	NOVENDOR	no vendor function of this name (our glue / infras
 t32	t33_tmo_curve_pick	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_ddrv_pack	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_deinit	NOVENDOR	ambiguous: 2 of ours map to tisp_tmo_deinit (rule tisp); t32_tmo_deinit maps by the stronger rule tisp	-
+t32	t33_tmo_drc_curve	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_ev_update	NOVENDOR	ambiguous: 3 of ours map to tisp_tmo_ev_update (rule tisp); t32_tmo_ev_update maps by the stronger rule tisp	-
 t32	t33_tmo_fd42	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t33_tmo_fd_nop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3401,6 +3514,7 @@ t32	tb_rec	NOVENDOR	no vendor function of this name (our glue / infrastructure, 
 t32	tb_rec_drop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tb_rec_face	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tb_rec_full	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	tb_rec_in_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tb_rec_last	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tb_s_ae_explist	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tb_s_ae_exprinfo_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3522,6 +3636,7 @@ t32	tx_isp_gamma_plus_curve	NOVENDOR	ambiguous: 2 of ours map to tisp_gamma_stre
 t32	tx_isp_gamma_plus_ev	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_gamma_plus_fix	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_gamma_plus_lut	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	tx_isp_gamma_plus_resume	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_gamma_plus_strength	NOVENDOR	ambiguous: 2 of ours map to tisp_gamma_interp_by_ev (rule named); t32_gamma_interp_ev maps by the stronger rule named	-
 t32	tx_isp_sinfo_count_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_sinfo_count_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3558,6 +3673,7 @@ t32	tx_isp_sinfo_vendor_streq	NOVENDOR	no vendor function of this name (our glue
 t32	tx_isp_sinfo_vendor_value	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_sinfo_vendor_version_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_sinfo_vendor_version_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t32	tx_isp_sinfo_zero_word	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	tx_isp_subdev_deinit	tx_isp_subdev_deinit	exact	-
 t32	tx_isp_subdev_init	tx_isp_subdev_init	exact	sig: ours 3, vendor 2
 t32	tx_isp_t32_core_exit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -3566,6 +3682,7 @@ t32	tx_isp_t32_exit	NOVENDOR	ambiguous: 2 of ours map to tx_isp_exit (rule norm)
 t32	tx_isp_t32_init	tx_isp_init	norm	-
 t33	aec_buf_cached	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	aec_ev_flush	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	aec_expo_event	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	aec_expo_queue	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	aec_expo_work_fn	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	aec_free	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4178,18 +4295,22 @@ t33	t32_clm_deinit	tisp_clm_deinit	tisp	-
 t33	t32_clm_dn_params_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_init	NOVENDOR	ambiguous: 2 of ours map to tisp_clm_init (rule tisp); t33_clm_init maps by the stronger rule tisp	-
 t33	t32_clm_itp	NOVENDOR	ambiguous: 2 of ours map to tisp_clm_itp (rule tisp); t33_clm_itp maps by the stronger rule tisp	-
+t33	t32_clm_lim6	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_lut	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_param_array_get	tisp_clm_param_array_get	tisp	-
 t33	t32_clm_param_array_set	tisp_clm_param_array_set	tisp	-
 t33	t32_clm_q16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_clm_refresh_by_csc	NOVENDOR	ambiguous: 2 of ours map to tisp_clm_refresh_by_csc (rule tisp); t33_clm_refresh_by_csc maps by the stronger rule tisp	-
 t33	t32_clm_regs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_s16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_sat_limits	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_clm_sat_limits_m	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_clm_wake_up	tisp_clm_wake_up	tisp	-
 t33	t32_clm_zone_code	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_bin_switch	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_binsw	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_core_bypass	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_clk_active	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_flip_ready	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_in_size	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4207,14 +4328,20 @@ t33	t32_core_sensor_expo_fs	NOVENDOR	no vendor function of this name (our glue /
 t33	t32_core_sensor_flip	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_sensor_fps	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_sensor_mbus	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_core_sensor_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_sensor_set_fps	sensor_set_fps	modprefix	sig: ours 1, vendor 2
 t33	t32_core_sensor_size	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_sensor_vts	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_core_tuning_deinit	tisp_core_tuning_deinit	tisp	-
 t33	t32_core_tuning_init	tisp_core_tuning_init	tisp	sig: ours 3, vendor 0
 t33	t32_core_unlock	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_core_wdr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_csc_api_get	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_api_get (rule tisp); t33_csc_api_get maps by the stronger rule tisp	-
+t33	t32_csc_api_image_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_csc_api_set	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_api_set (rule tisp); t33_csc_api_set maps by the stronger rule tisp	-
 t33	t32_csc_copy	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_csc_ctx_setup	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_init (rule named); t32_csc_init maps by the stronger rule tisp	-
+t33	t32_csc_ctx_start	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_csc_deinit	tisp_csc_deinit	tisp	-
 t33	t32_csc_get_full_range	tisp_csc_get_full_range	tisp	-
 t33	t32_csc_init	tisp_csc_init	tisp	-
@@ -4389,6 +4516,8 @@ t33	t32_fs_deregister	NOVENDOR	no vendor function of this name (our glue / infra
 t33	t32_fs_done_irq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_dqbuf	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_exit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fs_fmt_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fs_fmt_fits	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_frames	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_ioctl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4405,12 +4534,17 @@ t33	t32_fs_show	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t33	t32_fs_slake_module	fs_slake_module	prefix	sig: ours 2, vendor 1
 t33	t32_fs_snap_pause	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_stop_all	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fs_stop_streaming	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_streamoff	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_streamoff_locked	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_streamon	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_streamon_locked	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_suspend_module	fs_suspend_module	prefix	-
 t33	t32_fs_valid	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fsfmt_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fsfmt_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fsfmt_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_fsfmt_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_func_isp_reset	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_func_ldc_dma_cfg	tisp_func_ldc_t33_dma_cfg	norm	-
 t33	t32_func_ldc_dma_stride	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4423,7 +4557,7 @@ t33	t32_g_ae_weight_attr	tisp_g_ae_weight_attr	tisp	-
 t33	t32_g_af_metric_attr	NOVENDOR	ambiguous: 2 of ours map to tisp_g_af_metric_attr (rule tisp); t32_tx_os_tisp_g_af_metric_attr maps by the stronger rule prefix	-
 t33	t32_g_af_statis_attr	NOVENDOR	ambiguous: 2 of ours map to tisp_g_af_statis_attr (rule tisp); t32_tx_os_tisp_g_af_statis_attr maps by the stronger rule prefix	-
 t33	t32_g_af_weight_attr	tisp_g_af_weight_attr	tisp	-
-t33	t32_g_antiflick	NOVENDOR	ambiguous: 3 of ours map to tisp_g_antiflick (rule tisp); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
+t33	t32_g_antiflick	NOVENDOR	ambiguous: 4 of ours map to tisp_g_antiflick (rule tisp); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
 t33	t32_g_at_list	tisp_g_at_list	tisp	-
 t33	t32_g_autozoom_control	tisp_g_autozoom_control	tisp	-
 t33	t32_g_awb_attr	tisp_g_awb_attr	tisp	-
@@ -4535,6 +4669,9 @@ t33	t32_gib_write_reg	NOVENDOR	no vendor function of this name (our glue / infra
 t33	t32_gib_write_reg_mode	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_hw_ae_zones	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_hw_awb_bufs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_hw_csc_get_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_hw_csc_set_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_hw_csi_slake	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_hw_exit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_hw_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_hw_input_setup	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4559,9 +4696,15 @@ t33	t32_info_ae_expo	NOVENDOR	no vendor function of this name (our glue / infras
 t33	t32_info_ae_list	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_info_bayer_name	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_info_divu	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_info_flip_text	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_info_isp	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_intp_u16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_intp_u8	NOVENDOR	ambiguous: 3 of ours map to tisp_simple_intp_uint8 (rule named)	-
+t33	t32_ioc_stop_channels	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_ioc_streamoff	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_ioc_streamon	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_ipc_mem_need	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_ipc_mem_ok	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_iq_payload	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_iq_section	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_isp_info_ae	isp_info_ae	prefix	-
@@ -4821,6 +4964,7 @@ t33	t32_lsc_fill_list	NOVENDOR	no vendor function of this name (our glue / infra
 t33	t32_lsc_gain	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_lsc_gain_s	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_lsc_geometry	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_lsc_grid	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_lsc_hvflip	NOVENDOR	ambiguous: 3 of ours map to tisp_lsc_hvflip (rule tisp); t32_tx_os_tisp_lsc_hvflip maps by the stronger rule prefix	-
 t33	t32_lsc_hyst_lower	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_lsc_img_write	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4996,6 +5140,8 @@ t33	t32_pf_stop	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t33	t32_pp_on	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_proc_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_proc_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_ratio_reset	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_ratio_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_rcfg_add	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_rcfg_add_port	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_rcfg_cmd_count	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5064,7 +5210,11 @@ t33	t32_s_raw_rw_handler	tisp_s_raw_rw_handler	tisp	-
 t33	t32_s_statis_config_attr	tisp_s_statis_config_attr	tisp	-
 t33	t32_s_tmo_curve	tisp_s_tmo_curve	tisp	-
 t33	t32_s_tmo_faceae	NOVENDOR	ambiguous: 2 of ours map to tisp_s_tmo_faceae (rule tisp); t32_tx_os_tisp_s_tmo_faceae maps by the stronger rule prefix	-
+t33	t32_sd_drop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_sd_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_sd_idle	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_sd_op	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_sd_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_sdns_all_reg_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_sdns_deinit	tisp_sdns_deinit	tisp	-
 t33	t32_sdns_dn_params_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5111,6 +5261,8 @@ t33	t32_snapldc_exit	NOVENDOR	no vendor function of this name (our glue / infras
 t33	t32_snapldc_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_snapldc_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_srbc_dump	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_srbc_reset_pulse	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_srbc_wait	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_st16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_st_bytes4	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_stats_add	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5128,6 +5280,13 @@ t33	t32_tc_mdns_start	NOVENDOR	no vendor function of this name (our glue / infra
 t33	t32_tc_mdns_trig	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tc_out	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tc_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_r_defog	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_r_dpc	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_r_mdns	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_r_sdns	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_r_tmo	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tc_ratio_default	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tc_refresh	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tc_served	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tc_sys_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5163,14 +5322,18 @@ t33	t32_tp_put32	NOVENDOR	no vendor function of this name (our glue / infrastruc
 t33	t32_tp_put_fields	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunblk_awb_face_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunblk_awb_face_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tunblk_bin_antiflick	NOVENDOR	ambiguous: 4 of ours map to tisp_g_antiflick (rule named); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
+t33	t32_tunblk_bin_loaded	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunblk_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunblk_replay	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunctl_ae_attached	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunctl_ae_start	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tunctl_bin_loaded	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunctl_ctrl	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunctl_frame_done	isp_frame_done_wakeup	named	-
 t33	t32_tunctl_msca_frame_done	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tunctl_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_tunctl_session	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tx_af_weight_g_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tx_af_weight_s_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tx_arg_in	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5272,6 +5435,7 @@ t33	t32_tx_os_tisp_g_face_ae_weiget	tisp_g_face_ae_weiget	prefix	-
 t33	t32_tx_os_tisp_g_gamma	NOVENDOR	ambiguous: 3 of ours map to tisp_g_Gamma (rule norm); t33_tisp_g_gamma maps by the stronger rule norm	-
 t33	t32_tx_os_tisp_g_hv_flip	tisp_g_hv_flip	prefix	-
 t33	t32_tx_os_tisp_g_module_control	tisp_g_module_control	prefix	-
+t33	t32_tx_os_tisp_g_module_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tx_os_tisp_g_mscaler_mask_block_attr_nl	tisp_g_mscaler_mask_block_attr	prefix	-
 t33	t32_tx_os_tisp_g_osd_attr_nl	tisp_g_osd_attr	prefix	-
 t33	t32_tx_os_tisp_g_osd_block_attr_nl	tisp_g_osd_block_attr	prefix	-
@@ -5291,6 +5455,7 @@ t33	t32_tx_os_tisp_s_face_ae_weiget	tisp_s_face_ae_weiget	prefix	-
 t33	t32_tx_os_tisp_s_gamma	NOVENDOR	ambiguous: 3 of ours map to tisp_s_Gamma (rule norm); t33_tisp_s_gamma maps by the stronger rule norm	-
 t33	t32_tx_os_tisp_s_hv_flip	tisp_s_hv_flip	prefix	-
 t33	t32_tx_os_tisp_s_module_control	tisp_s_module_control	prefix	-
+t33	t32_tx_os_tisp_s_module_ratio	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_tx_os_tisp_s_mscaler_mask_block_attr_nl	tisp_s_mscaler_mask_block_attr	prefix	-
 t33	t32_tx_os_tisp_s_osd_attr_nl	tisp_s_osd_attr	prefix	-
 t33	t32_tx_os_tisp_s_osd_block_attr_nl	tisp_s_osd_block_attr	prefix	-
@@ -5344,6 +5509,7 @@ t33	t32_tx_wh	NOVENDOR	no vendor function of this name (our glue / infrastructur
 t33	t32_tx_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_uncached	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_vi_release	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t32_vi_uses	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_vic_count	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_vic_err_restart	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_vic_input_seq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5741,12 +5907,15 @@ t33	t33_core_flip_request	NOVENDOR	no vendor function of this name (our glue / i
 t33	t33_core_sensor_dbus	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_api_get	tisp_csc_api_get	tisp	-
 t33	t33_csc_api_set	tisp_csc_api_set	tisp	-
+t33	t33_csc_coef	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_fra_down	NOVENDOR	ambiguous: 2 of ours map to tisp_csc_fra_down_interrupt (rule named); t33_csc_fra_down_interrupt maps by the stronger rule tisp	-
 t33	t33_csc_fra_down_interrupt	tisp_csc_fra_down_interrupt	tisp	-
 t33	t33_csc_get	NOVENDOR	ambiguous: our tisp_csc_get is defined under the vendor name too (rule tisp)	-
 t33	t33_csc_init_slots	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_le16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_para_refresh_by_mode	tisp_csc_para_refresh_by_mode	tisp	-
+t33	t33_csc_post	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_csc_pre	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_rbm	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_reg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_csc_round	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5784,6 +5953,7 @@ t33	t33_defog_para1	NOVENDOR	no vendor function of this name (our glue / infrast
 t33	t33_defog_para2	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_para3	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_defog_ratio_tables	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_scale7	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_scratch_bytes	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_defog_switch_para	tisp_defog_switch_para	tisp	sig: ours 2, vendor 1
@@ -5819,11 +5989,14 @@ t33	t33_dpc_l_gain_update_i9h	NOVENDOR	ambiguous: 3 of ours map to tisp_dpc_l_ga
 t33	t33_dpc_pair12	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_para	NOVENDOR	ambiguous: our func_dpc_para_update is defined under the vendor name too (rule named)	-
 t33	t33_dpc_para_v	NOVENDOR	ambiguous: our func_dpc_para_update is defined under the vendor name too (rule named)	-
+t33	t33_dpc_ratio_rows	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_dpc_regs	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_store	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_switch	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_v18	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_v19	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_v34	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_dpc_wl_w	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpc_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpf_active	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_dpf_ev	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5856,6 +6029,10 @@ t33	t33_evlast_tgain	NOVENDOR	no vendor function of this name (our glue / infras
 t33	t33_evq_free	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_evq_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_evq_queue	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_expoq_event	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_expoq_first	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_expoq_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_expoq_take	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_fd_print	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_fd_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_fd_wr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5928,7 +6105,7 @@ t33	t33_g16_tmo_allocfail	NOVENDOR	no vendor function of this name (our glue / i
 t33	t33_g16_tmo_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_g16_tmo_ddrv	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_g16_tmo_disv	NOVENDOR	ambiguous: 2 of ours map to tisp_tmo_rcfg_reg_num_disV (rule named); t33_tmo_rcfg_reg_num_disV maps by the stronger rule tisp	-
-t33	t33_g16_tmo_drc	tisp_tmo_drc_ctrl	named	-
+t33	t33_g16_tmo_drc	tisp_tmo_drc_ctrl	lead	-
 t33	t33_g16_tmo_ic	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_g16_tmo_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_g16_tmo_irq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -5948,7 +6125,7 @@ t33	t33_g16_tmop_copy	NOVENDOR	no vendor function of this name (our glue / infra
 t33	t33_g16_tmop_rd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_g16_tmop_soft	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_g16_tmop_sync	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t33	t33_g_antiflick	NOVENDOR	ambiguous: 3 of ours map to tisp_g_antiflick (rule tisp); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
+t33	t33_g_antiflick	NOVENDOR	ambiguous: 4 of ours map to tisp_g_antiflick (rule tisp); t32_tx_os_tisp_g_antiflick maps by the stronger rule prefix	-
 t33	t33_g_awb_ct_trend_offset	NOVENDOR	ambiguous: 3 of ours map to tisp_g_awb_ct_trend_offset (rule tisp); t32_tx_os_tisp_g_awb_ct_trend_offset maps by the stronger rule prefix	-
 t33	t33_g_awb_global_statis_attr	NOVENDOR	ambiguous: 3 of ours map to tisp_g_awb_global_statis_attr (rule tisp); t32_tx_os_tisp_g_awb_global_statis_attr maps by the stronger rule prefix	-
 t33	t33_g_awb_statis_attr	NOVENDOR	ambiguous: 3 of ours map to tisp_g_awb_statis_attr (rule tisp); t32_tx_os_tisp_g_awb_statis_attr maps by the stronger rule prefix	-
@@ -5956,6 +6133,7 @@ t33	t33_g_csccr_mode	tisp_g_csccr_mode	tisp	-
 t33	t33_g_module_control	NOVENDOR	ambiguous: 3 of ours map to tisp_g_module_control (rule tisp); t32_tx_os_tisp_g_module_control maps by the stronger rule prefix	-
 t33	t33_gamma_attach	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_gamma_curve	NOVENDOR	ambiguous: 3 of ours map to tisp_gamma_update_curve (rule named); t32_gamma_update_curve maps by the stronger rule tisp	-
+t33	t33_gamma_ev_pt	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_gamma_ev_upd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_gamma_ev_update	tisp_gamma_ev_update	tisp	-
 t33	t33_gamma_fd	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6007,6 +6185,7 @@ t33	t33_iabs	NOVENDOR	no vendor function of this name (our glue / infrastructure
 t33	t33_info_ae_awb	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_info_bayer	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_info_list	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_info_sensor_get	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_info_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_info_tuning	NOVENDOR	ambiguous: 2 of ours map to tisp_get_tuning (rule named); t32_get_tuning maps by the stronger rule tisp	-
 t33	t33_intp_u16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6133,7 +6312,9 @@ t33	t33_mask_get_out	NOVENDOR	no vendor function of this name (our glue / infras
 t33	t33_mask_set_out	NOVENDOR	ambiguous: 3 of ours map to tisp_msca_t33_api_set_mask_out_cfg (rule named); t32_msca_api_set_mask_out_cfg maps by the stronger rule norm	-
 t33	t33_mask_set_reg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_math_exp2	tisp_math_exp2	tisp	-
+t33	t33_mc_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_mc_h	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_mc_pair	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_mc_par	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_mc_w	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_mdns_2d_ef	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6176,6 +6357,8 @@ t33	t33_mdns_par_refresh	tisp_mdns_par_refresh	tisp	sig: ours 10, vendor 2
 t33	t33_mdns_para	func_mdns_para_update	named	-
 t33	t33_mdns_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_mdns_put16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_mdns_ratio_one	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_mdns_ratio_rows	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_mdns_ref_2d_ef	func_ref_2d_ef_para_update	named	-
 t33	t33_mdns_ref_flat	func_ref_flat_para_update	named	-
 t33	t33_mdns_ref_p1p2	func_ref_p1p2_para_update	named	-
@@ -6238,6 +6421,7 @@ t33	t33_msca_bit	NOVENDOR	no vendor function of this name (our glue / infrastruc
 t33	t33_msca_ch_curve_write_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_channel_attr_set	tisp_msca_t33_channel_attr_set	suffix	sig: ours 4, vendor 2
 t33	t33_msca_channel_start	lib_tisp_msca_channel_start	norm	-
+t33	t33_msca_chreg	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_chx_cfg_load_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_chx_en	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_chx_en_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6245,6 +6429,7 @@ t33	t33_msca_chx_start	NOVENDOR	no vendor function of this name (our glue / infr
 t33	t33_msca_chx_stream	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_chx_stream_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_coef	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_msca_cset_calc	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_ctrl_reg_write_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_curve_calc_v	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_msca_cword	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6335,8 +6520,14 @@ t33	t33_r13a_lum_off	NOVENDOR	no vendor function of this name (our glue / infras
 t33	t33_r13a_put	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_r13a_sat_off	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ratio	tisp_ratio	tisp	sig: ours 3, vendor 2
+t33	t33_ratio_apply	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ratio_base	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ratio_defog_set	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ratio_g_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ratio_rd16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ratio_replay	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_ratio_s_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_ratio_wr16	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_rc5_fill	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_rc_alloc	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_rc_free	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6531,6 +6722,7 @@ t33	t33_tb_calgo_ae_init	NOVENDOR	no vendor function of this name (our glue / in
 t33	t33_tb_calgo_ae_restore	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tb_calgo_awb_apply	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tb_calgo_awb_info	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	t33_tb_calgo_awb_init	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tb_calgo_awb_restore	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tc_attr_pr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tc_copy_from	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6596,6 +6788,7 @@ t33	t33_tmo_bin_para	func_bin_para_update	named	-
 t33	t33_tmo_curve_pick	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_ddrv_pack	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_deinit	tisp_tmo_deinit	tisp	-
+t33	t33_tmo_drc_curve	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_ev_update	tisp_tmo_ev_update	tisp	-
 t33	t33_tmo_fd42	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t33_tmo_fd_nop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6753,6 +6946,7 @@ t33	tb_rec	NOVENDOR	no vendor function of this name (our glue / infrastructure, 
 t33	tb_rec_drop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tb_rec_face	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tb_rec_full	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	tb_rec_in_bin	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tb_rec_last	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tb_s_ae_explist	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tb_s_ae_exprinfo_attr	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6875,6 +7069,7 @@ t33	tx_isp_gamma_plus_curve	NOVENDOR	ambiguous: 3 of ours map to tisp_gamma_stre
 t33	tx_isp_gamma_plus_ev	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_gamma_plus_fix	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_gamma_plus_lut	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	tx_isp_gamma_plus_resume	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_gamma_plus_strength	NOVENDOR	ambiguous: 3 of ours map to tisp_gamma_interp_by_ev (rule named); t33_gv_interp maps by the stronger rule named	-
 t33	tx_isp_sinfo_count_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_sinfo_count_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -6911,6 +7106,7 @@ t33	tx_isp_sinfo_vendor_streq	NOVENDOR	no vendor function of this name (our glue
 t33	tx_isp_sinfo_vendor_value	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_sinfo_vendor_version_open	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_sinfo_vendor_version_show	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
+t33	tx_isp_sinfo_zero_word	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	tx_isp_subdev_deinit	tx_isp_subdev_deinit	exact	-
 t33	tx_isp_subdev_init	tx_isp_subdev_init	exact	sig: ours 3, vendor 2
 t33	tx_isp_t32_core_exit	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
