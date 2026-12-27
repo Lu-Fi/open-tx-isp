@@ -1521,6 +1521,57 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
         }
     }
 
+    /* *** CHANNEL 0/1/2 FRAME COMPLETION PROCESSING ***
+     * Pass FIFO pop Y address via event data so frame_chan_event can
+     * match the completed buffer for correct DQBUF delivery. */
+    {
+        extern struct frame_channel_device frame_channels[];
+        extern int frame_chan_event(void *priv, int event, void *data);
+        int drain_count;
+        u32 fifo_stat_ch0;
+
+        u32 evt[4];  /* event data: [0]=0, [1]=0, [2]=y_addr, [3]=0 */
+
+        /* CH0 drain */
+        drain_count = 0;
+        fifo_stat_ch0 = readl(isp_regs + ISP_REG_997C);
+        while (drain_count < 8 && (fifo_stat_ch0 & 1) == 0) {
+            evt[0] = 0; evt[1] = 0; evt[3] = 0;
+            evt[2] = readl(isp_regs + ISP_REG_9974); /* pop FIFO = Y addr */
+            frame_chan_event(&frame_channels[0], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
+            drain_count++;
+            fifo_stat_ch0 = readl(isp_regs + ISP_REG_997C);
+        }
+
+        if (drain_count > 0 && isp_dev)
+            isp_dev->frame_count += drain_count;
+        drained_total += drain_count;
+
+        /* CH1 drain */
+        drain_count = 0;
+        while (drain_count < 8 && (readl(isp_regs + ISP_REG_9A7C) & 1) == 0) {
+            evt[0] = 0; evt[1] = 0; evt[3] = 0;
+            evt[2] = readl(isp_regs + ISP_REG_9A74);
+            frame_chan_event(&frame_channels[1], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
+            drain_count++;
+        }
+        drained_total += drain_count;
+        /* CH2 drain */
+        drain_count = 0;
+        while (drain_count < 8 && (readl(isp_regs + ISP_REG_9B7C) & 1) == 0) {
+            evt[0] = 0; evt[1] = 0; evt[3] = 0;
+            evt[2] = readl(isp_regs + ISP_REG_9B74);
+            frame_chan_event(&frame_channels[2], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
+            drain_count++;
+        }
+        drained_total += drain_count;
+    }
+
+    /* Stock (0x79cc0): the day/night apply, the Bayer write and the first top
+     * select run only for status bit 0 (channel 0 frame done), after its
+     * drain (openimp #2008).  Ours also without a running channel 0, so a
+     * switch does not wait for it. */
+    if ((interrupt_status & 1) || !frame_channels[0].state.streaming) {
     /* OEM 0x69a34-0x69aec: Day/night transition handler.
      * RUNNING_MODE writes the requested mode into tuning[0x40a4] and queues
      * dn_pending=1; the ISR takes it at the next interrupt (drop counters,
@@ -1575,8 +1626,6 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
      * Both are one-shot: they fire on the first interrupt and are then
      * inhibited by their respective guard variables.
      */
-    /* One-shot bayer write and top_sel — must fire on first interrupt,
-     * not gated by bit 0x1 which may not fire reliably yet. */
 	    /* OEM 0x69b30-0x69b54: with video.shvflip == 1 a sensor whose
 	     * Bayer order changes on a flip sets video.mbus_change together
 	     * with the new mbus code and notifies SYNC_SENSOR_ATTR; the next
@@ -1604,52 +1653,7 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
     }
 
 
-    /* *** CHANNEL 0/1/2 FRAME COMPLETION PROCESSING ***
-     * Pass FIFO pop Y address via event data so frame_chan_event can
-     * match the completed buffer for correct DQBUF delivery. */
-    {
-        extern struct frame_channel_device frame_channels[];
-        extern int frame_chan_event(void *priv, int event, void *data);
-        int drain_count;
-        u32 fifo_stat_ch0;
-
-        u32 evt[4];  /* event data: [0]=0, [1]=0, [2]=y_addr, [3]=0 */
-
-        /* CH0 drain */
-        drain_count = 0;
-        fifo_stat_ch0 = readl(isp_regs + ISP_REG_997C);
-        while (drain_count < 8 && (fifo_stat_ch0 & 1) == 0) {
-            evt[0] = 0; evt[1] = 0; evt[3] = 0;
-            evt[2] = readl(isp_regs + ISP_REG_9974); /* pop FIFO = Y addr */
-            frame_chan_event(&frame_channels[0], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
-            drain_count++;
-            fifo_stat_ch0 = readl(isp_regs + ISP_REG_997C);
-        }
-
-        if (drain_count > 0 && isp_dev)
-            isp_dev->frame_count += drain_count;
-        drained_total += drain_count;
-
-        /* CH1 drain */
-        drain_count = 0;
-        while (drain_count < 8 && (readl(isp_regs + ISP_REG_9A7C) & 1) == 0) {
-            evt[0] = 0; evt[1] = 0; evt[3] = 0;
-            evt[2] = readl(isp_regs + ISP_REG_9A74);
-            frame_chan_event(&frame_channels[1], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
-            drain_count++;
-        }
-        drained_total += drain_count;
-        /* CH2 drain */
-        drain_count = 0;
-        while (drain_count < 8 && (readl(isp_regs + ISP_REG_9B7C) & 1) == 0) {
-            evt[0] = 0; evt[1] = 0; evt[3] = 0;
-            evt[2] = readl(isp_regs + ISP_REG_9B74);
-            frame_chan_event(&frame_channels[2], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
-            drain_count++;
-        }
-        drained_total += drain_count;
     }
-
 #ifdef DEBUG
     /* Periodic diagnostic — raw interrupt_status (no |= 1 contamination).
      * Review2 L4: compiled only with DEBUG; with no_printk the readl()
@@ -5255,15 +5259,18 @@ void private_dma_cache_sync(struct device *dev, void *vaddr, size_t size, enum d
         return;
     }
 
-    /* Use the standard Linux DMA cache sync function that's available in kernel 3.10 */
-    /* This matches the reference implementation in external/ingenic-sdk/3.10/avpu/t31/avpu_main.c */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
     dma_cache_sync(dev, vaddr, size, direction);
 #else
-    __flush_cache_all();
+    /* same range sync as 3.10's dma_cache_sync (openimp #2012); the callers
+     * pass no device like the stock, so use the ISP's */
+    if (!dev && ourISPdev)
+        dev = ourISPdev->dev;
+    if (dev && KSEGX(vaddr) == KSEG0)
+        dma_sync_single_for_device(dev, virt_to_phys(vaddr), size, direction);
+    else
+        __flush_cache_all();
 #endif
-
-    pr_debug("private_dma_cache_sync: Cache sync completed using dma_cache_sync\n");
 }
 /* Review2 L14: internal, not exported (collides with other vendor modules). */
 

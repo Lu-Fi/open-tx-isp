@@ -4998,6 +4998,15 @@ static long frame_channel_ioctl_locked(struct file *file, unsigned int cmd,
             }
         }
 
+        /* Stock __buf_prepare (0x1bdfc): drop the CPU's cache lines of the
+         * buffer, or a reader of the cached rmem mapping gets parts of the
+         * frame before (openimp #2007). */
+        if (file->f_op && dma_buffer.y_dma && dma_buffer.layout.sizeimage &&
+            (u64)dma_buffer.y_dma + dma_buffer.layout.sizeimage <= 0x20000000)
+            private_dma_cache_sync(NULL, phys_to_virt(dma_buffer.y_dma),
+                                   dma_buffer.layout.sizeimage,
+                                   DMA_FROM_DEVICE);
+
         if (frame_channel_track_buffer(fcd, &buffer) == 0) {
             unsigned long buffer_flags;
 
