@@ -45,6 +45,9 @@ struct { uint32_t data[4]; } ae_scene_mode_th_wdr;
 struct { uint32_t data[6]; } ae_comp_param_wdr;
 struct { uint32_t data[10]; } ae_extra_at_list_wdr;
 struct { uint32_t data[10]; } ae1_comp_ev_list;
+extern int tiziano_deflicker_expt(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t *);
+struct { uint32_t data[120]; } _deflick_lut;
+struct { uint32_t data[1]; } _nodes_num;
 #include "t31_extract.h"
 int bo_get(int id, void *out, int *sz) { return tisp_ae_param_array_get(id, out, sz); }
 int bo_set(int id, void *in, int *sz) { return tisp_ae_param_array_set(id, in, sz); }

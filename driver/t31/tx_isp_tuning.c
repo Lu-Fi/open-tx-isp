@@ -2696,7 +2696,6 @@ static uint32_t sdns_ave_base_values[9] = {0x80, 0x90, 0xa0, 0xb0, 0xc0, 0xd0, 0
 
 /* MDNS (Motion Denoising) Variables */
 static uint32_t data_9ab00 = 0x80;     /* OEM default MDNS ratio */
-static uint32_t data_9a9d0 = 0x10000;  /* OEM current MDNS interpolation key */
 static uint32_t mdns_last_refresh_key = 0xffffffff;
 static int mdns_bulk_loading;
 static int mdns_hw_enabled = 0;        /* Set to 1 when MDNS HW registers are written and bypass cleared */
@@ -9423,10 +9422,7 @@ extern uint32_t lsc_mesh_scale;
 extern uint32_t data_9a424;
 extern uint32_t lsc_mesh_size[2];
 extern uint32_t lsc_mean_en;
-static uint32_t data_9a400;
-static uint32_t data_9a404;
-static uint32_t data_9a408;
-static uint32_t data_9a40c;
+static uint32_t lsc_ct_points[4];
 uint32_t data_9a414;
 uint32_t data_9a418;
 static uint32_t lsc_last_mode;
@@ -10451,8 +10447,8 @@ int tisp_lsc_param_array_get(int param_id, void *out_buf, int *size_buf)
             source_ptr = &lsc_mesh_size;
             data_size = 8;
             break;
-        case 0x58:  /* data_9a400..data_9a40c */
-            source_ptr = &data_9a400;
+        case 0x58:  /* lsc_ct_points[0]..lsc_ct_points[3] */
+            source_ptr = &lsc_ct_points[0];
             data_size = 0x10;
             break;
         case 0x59:  /* lsc_a_lut */
@@ -11664,6 +11660,16 @@ static const uint32_t block_sizen_2560_tbl[19] = {0x000,0x08f,0x11e,0x1ad,0x23c,
 static const uint32_t block_sizen_2592_tbl[19] = {0x000,0x090,0x120,0x1b0,0x240,0x2d0,0x360,0x3f0,0x480,0x510,0x5a0,0x630,0x6c0,0x750,0x7e0,0x870,0x900,0x990,0xa20};
 
 
+/* equal blocks, the first dim % n are one pixel larger (stock tiziano_defog_init) */
+static void tisp_defog_split(uint32_t *b, uint32_t dim, uint32_t n)
+{
+    uint32_t i;
+
+    b[0] = 0;
+    for (i = 1; i <= n; i++)
+        b[i] = b[i - 1] + dim / n + (i <= dim % n);
+}
+
 static void tisp_defog_build_boundaries(void)
 {
     /* Y-axis (rows) */
@@ -11680,12 +11686,7 @@ static void tisp_defog_build_boundaries(void)
     } else if (defog_frame_h == 1944) {
         memcpy(defog_block_sizem_work, block_sizem_1944_tbl, sizeof(block_sizem_1944_tbl));
     } else {
-        /* Uniform fallback: 10 rows */
-        for (int i = 0; i < 11; ++i) {
-            u64 tmp = (u64)defog_frame_h * i;
-            do_div(tmp, 10);
-            defog_block_sizem_work[i] = (uint32_t)tmp;
-        }
+        tisp_defog_split(defog_block_sizem_work, defog_frame_h, 10);
     }
 
     /* X-axis (cols) */
@@ -11700,12 +11701,7 @@ static void tisp_defog_build_boundaries(void)
     } else if (defog_frame_w == 2592) {
         memcpy(defog_block_sizen_work, block_sizen_2592_tbl, sizeof(block_sizen_2592_tbl));
     } else {
-        /* Uniform fallback: 18 cols */
-        for (int i = 0; i < 19; ++i) {
-            u64 tmp = (u64)defog_frame_w * i;
-            do_div(tmp, 18);
-            defog_block_sizen_work[i] = (uint32_t)tmp;
-        }
+        tisp_defog_split(defog_block_sizen_work, defog_frame_w, 18);
     }
 }
 
@@ -12800,6 +12796,24 @@ int tisp_mdns_param_array_get(int param_id, void *out_buf, int *size_buf)
     return 0;
 }
 
+/* the five lists SetMDNSRatio scales have a working copy the registers are
+ * computed from: a new list of the selected bank goes there too (#2039) */
+static void tisp_mdns_param_live(const void *list, const void *in, u32 len)
+{
+    static const struct { const u32 *list[2]; u32 *live; } tab[] = {
+        { { mdns_y_sad_ave_thres_array, mdns_y_sad_ave_thres_wdr_array }, mdns_y_sad_ave_thres_array_active },
+        { { mdns_y_sta_ave_thres_array, mdns_y_sta_ave_thres_wdr_array }, mdns_y_sta_ave_thres_array_active },
+        { { mdns_y_sad_ass_thres_array, mdns_y_sad_ass_thres_wdr_array }, mdns_y_sad_ass_thres_array_active },
+        { { mdns_y_sta_ass_thres_array, mdns_y_sta_ass_thres_wdr_array }, mdns_y_sta_ass_thres_array_active },
+        { { mdns_y_ref_wei_b_min_array, mdns_y_ref_wei_b_min_wdr_array }, mdns_y_ref_wei_b_min_array_active },
+    };
+    int i;
+
+    for (i = 0; i < ARRAY_SIZE(tab); i++)
+        if (list == tab[i].list[!!mdns_wdr_en])
+            memcpy(tab[i].live, in, len);
+}
+
 int tisp_mdns_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     const struct tisp_mdns_par *e;
@@ -12808,12 +12822,13 @@ int tisp_mdns_param_array_set(int param_id, void *in_buf, int *size_buf)
     if (!in_buf || !size_buf) return -EINVAL;
     e = &tisp_mdns_par_tbl[param_id - 0x180];
     memcpy(e->p, in_buf, e->len);
+    tisp_mdns_param_live(e->p, in_buf, e->len);
     *size_buf = e->len;
     if (mdns_bulk_loading)
         return 0;
     switch (param_id) {
     case 0x190:     /* stock: the last id of a block refreshes (0x190 also the top functions) */
-        tisp_mdns_all_reg_refresh(data_9a9d0);
+        tisp_mdns_all_reg_refresh(mdns_last_refresh_key);
         tisp_mdns_top_func_refresh();
         tisp_mdns_reg_trigger();
         break;
@@ -12821,7 +12836,7 @@ int tisp_mdns_param_array_set(int param_id, void *in_buf, int *size_buf)
     case 0x27c:
     case 0x2cf:     /* 0x2cf / 0x355: ours also after the chroma blocks */
     case 0x355:
-        tisp_mdns_all_reg_refresh(data_9a9d0);
+        tisp_mdns_all_reg_refresh(mdns_last_refresh_key);
         tisp_mdns_reg_trigger();
         break;
     }
@@ -13999,7 +14014,10 @@ int tisp_awb_param_array_set(int param_id, void *in_buf, int *size_buf)
         case 0x3b: dst = _ls_w_lut;                   sz = 0x808; break;
     }
 
-    memcpy(dst, in_buf, sz);
+    /* stock 0x29ea4: the live gains and the colour temperature are read
+     * only, a set reports their size (openimp #2039) */
+    if (param_id != 0x28 && param_id != 0x2a && param_id != 0x2b)
+        memcpy(dst, in_buf, sz);
     *size_buf = sz;
     if (param_id == 0x23)
         tiziano_awb_refresh_hw_shadow_from_params("param_set");
@@ -14660,7 +14678,7 @@ int tisp_lsc_param_array_set(int param_id, void *in_buf, int *size_buf)
         case 0x55:  dest_ptr = &lsc_mesh_scale; data_size = 4; break;
         case 0x56:  dest_ptr = &data_9a414; data_size = 4; break;
         case 0x57:  dest_ptr = &lsc_mesh_size; data_size = 8; break;
-        case 0x58:  dest_ptr = &data_9a400; data_size = 0x10; break;
+        case 0x58:  dest_ptr = &lsc_ct_points[0]; data_size = 0x10; break;
         case 0x59:  dest_ptr = &lsc_a_lut; data_size = 0x1ffc; break;
         case 0x5a:  dest_ptr = &lsc_t_lut; data_size = 0x1ffc; break;
         case 0x5b:  dest_ptr = &lsc_d_lut; data_size = 0x1ffc; break;
@@ -15024,7 +15042,19 @@ int tisp_sdns_set_par_cfg(void *in_buf)
     return 0;
 }
 
-int tisp_af_set_par_cfg(void *in_buf) { return 0; }
+int tisp_af_set_par_cfg(void *in_buf)
+{
+	uint8_t *p = in_buf;
+	int id, size = 0;
+
+	if (!p)
+		return -EINVAL;
+	for (id = 0x3ad; id < 0x3c0; id++) {
+		tisp_af_param_array_set(id, p, &size);
+		p += size;
+	}
+	return 0;
+}
 int tisp_hldc_set_par_cfg(void *in_buf)
 {
     int temp_size = 0;
@@ -16034,6 +16064,11 @@ int tisp_ae_param_array_set(int param_type, void *buffer, int *size)
         break;
     default:
         memcpy(dest_ptr, buffer, data_size);
+        if (param_type == 0xb)          /* stock: rebuild the anti-flicker table */
+            tiziano_deflicker_expt(_flicker_t.data[0], _flicker_t.data[1],
+                                   _flicker_t.data[2], _flicker_t.data[3],
+                                   _deflick_lut.data,
+                                   (uint32_t *)&_nodes_num.data[0]);
     }
     *size = data_size;
     data_a0df0 = 1;
@@ -20330,10 +20365,8 @@ static uint32_t lsc_mode = 0;          /* 0=A, 1=A/T, 2=T, 3=T/D, 4=D */
  * neutral seed so that crossing an illuminant boundary re-arms the LSC LUT
  * after the ISP pipeline has started. */
 static uint32_t lsc_ct_curr = 0x1388;  /* Live CT provided by AWB */
-static uint32_t data_9a400 = 0x1900;   /* A/T boundary CT */
-static uint32_t data_9a404 = 0x3500;   /* T upper boundary CT */
-static uint32_t data_9a408 = 0x6500;   /* D lower boundary CT */
-static uint32_t data_9a40c = 0x7500;   /* D upper boundary CT */
+/* A/T boundary, T upper, D lower, D upper colour temperature; param id 0x58 */
+static uint32_t lsc_ct_points[4] = { 0x1900, 0x3500, 0x6500, 0x7500 };
 uint32_t data_9a414 = 0x3500;          /* LSC reg 0x3804 high-half parameter */
 uint32_t data_9a418 = 2047;            /* LSC LUT word count */
 uint32_t data_9a428 = 289;      /* 17x17 = 289 points */
@@ -20374,10 +20407,10 @@ void tiziano_lsc_params_refresh(void)
         memcpy(&lsc_mesh_scale, &tuning->mesh_scale, 4);
         memcpy(&data_9a414, &tuning->reg_3804_hi, 4);
         memcpy(lsc_mesh_size, tuning->mesh_size, 8);
-        memcpy(&data_9a400, &tuning->ct_a, 4);
-        memcpy(&data_9a404, &tuning->ct_t, 4);
-        memcpy(&data_9a408, &tuning->ct_d, 4);
-        memcpy(&data_9a40c, &tuning->ct_dmax, 4);
+        memcpy(&lsc_ct_points[0], &tuning->ct_a, 4);
+        memcpy(&lsc_ct_points[1], &tuning->ct_t, 4);
+        memcpy(&lsc_ct_points[2], &tuning->ct_d, 4);
+        memcpy(&lsc_ct_points[3], &tuning->ct_dmax, 4);
         memcpy(lsc_a_lut, tuning->a_lut, sizeof(lsc_a_lut));
         memcpy(lsc_t_lut, tuning->t_lut, sizeof(lsc_t_lut));
         memcpy(lsc_d_lut, tuning->d_lut, sizeof(lsc_d_lut));
@@ -20391,7 +20424,7 @@ void tiziano_lsc_params_refresh(void)
             "lut_count=%u mesh_scale=%u mesh_size=%u mean_en=%u reg_3804_hi=%u "
             "ct={%u,%u,%u,%u}\n",
             data_9a418, lsc_mesh_scale, lsc_mesh_size[0], lsc_mean_en,
-            data_9a414, data_9a400, data_9a404, data_9a408, data_9a40c);
+            data_9a414, lsc_ct_points[0], lsc_ct_points[1], lsc_ct_points[2], lsc_ct_points[3]);
     } else {
         pr_debug("tiziano_lsc_params_refresh: using built-in LSC defaults\n");
     }
@@ -20415,12 +20448,12 @@ static int tisp_lsc_judge_ct_update_flag(void)
     if (lsc_ct_update_flag != 1) {
         uint32_t ct = lsc_ct_curr;
 
-        if (data_9a400 >= ct) {
+        if (lsc_ct_points[0] >= ct) {
             lsc_mode = 0;
-        } else if (data_9a404 < ct) {
-            if (data_9a408 >= ct)
+        } else if (lsc_ct_points[1] < ct) {
+            if (lsc_ct_points[2] >= ct)
                 lsc_mode = 2;
-            else if (data_9a40c < ct)
+            else if (lsc_ct_points[3] < ct)
                 lsc_mode = 4;
             else
                 lsc_mode = 3;
@@ -20505,8 +20538,8 @@ int tisp_lsc_write_lut_datas(void)
              * multiplying it by this Q12 weight.  An unsigned weight promotes
              * a negative lane delta to u32 and clamps the result to 0xfff,
              * producing the regular green LSC cells seen on T31. */
-            int32_t weight = (int32_t)(((lsc_ct_curr - data_9a400) << 12) /
-                                       (data_9a404 - data_9a400));
+            int32_t weight = (int32_t)(((lsc_ct_curr - lsc_ct_points[0]) << 12) /
+                                       (lsc_ct_points[1] - lsc_ct_points[0]));
 
             for (int i = 0; i < lsc_lut_count; i++) {
                 uint32_t a_val = lsc_a_lut[i];
@@ -20536,8 +20569,8 @@ int tisp_lsc_write_lut_datas(void)
             if (mode != 3) {
                 memcpy(&lsc_final_lut, &lsc_d_lut, sizeof(lsc_final_lut));
             } else {
-                int32_t weight = (int32_t)(((lsc_ct_curr - data_9a408) << 12) /
-                                           (data_9a40c - data_9a408));
+                int32_t weight = (int32_t)(((lsc_ct_curr - lsc_ct_points[2]) << 12) /
+                                           (lsc_ct_points[3] - lsc_ct_points[2]));
 
                 for (int i = 0; i < lsc_lut_count; i++) {
                     uint32_t t_val = lsc_t_lut[i];
@@ -24163,7 +24196,6 @@ int tiziano_mdns_init(uint32_t width, uint32_t height)
 	if (data_9ab00 == 0)
 		data_9ab00 = 0x80;
 
-	data_9a9d0 = 0x10000;
 	mdns_last_refresh_key = 0xffffffff;
 
 	tiziano_mdns_params_refresh();
@@ -25295,7 +25327,6 @@ static uint32_t data_af158 = 0;      /* Width parameter */
 static uint32_t data_af15c = 0;      /* Height parameter */
 static uint32_t width_def = 0;       /* Default width */
 static uint32_t height_def = 0;      /* Default height */
-static uint32_t data_ace54 = 0;      /* ADR calculation result */
 uint32_t param_adr_tool_control_array[0x38/4] = {0}; /* ADR control */
 
 /* OEM EXACT: tiziano_adr_gamma_refresh — inverse gamma lookup for ADR tone mapping.
@@ -26144,9 +26175,9 @@ int tiziano_adr_init(uint32_t width, uint32_t height)
     height_calc = (height_div + 1) >> 1;
 
     if (width_calc >= height_calc) {
-        data_ace54 = (height_calc * 3 + 1) >> 1;
+        param_adr_tool_control_array[1] = (height_calc * 3 + 1) >> 1;
     } else {
-        data_ace54 = (width_calc * 3 + 1) >> 1;
+        param_adr_tool_control_array[1] = (width_calc * 3 + 1) >> 1;
     }
 
     /* OEM EXACT: Copy resolution-specific ADR weight LUTs into working arrays.
@@ -26370,14 +26401,6 @@ int tiziano_bcsh_init(void)
     memset(bcsh_attr_blob, 0, sizeof(bcsh_attr_blob));
     bcsh_ctrl = 0;
     bcsh_ctrl_aux = 0;
-    s_bcsh_mjpeg_mode = 0;
-    s_bcsh_mjpeg_y_range_low = 0;
-    s_bcsh_fixed_contrast = 0;
-    bcsh_hue_user = 0x80;
-    bcsh_hue_scaled = 0x3c;
-    bcsh_brightness_user = 0x80;
-    bcsh_contrast_user = 0x80;
-    bcsh_saturation_user = 0x80;
     tiziano_bcsh_params_refresh();
     tiziano_bcsh_Tccm_Comp2Orig();
     memcpy(tisp_BCSH_as32CCMMatrix, tisp_BCSH_as32CCMMatrix_d,
@@ -26930,10 +26953,11 @@ static int defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
 		return -EINVAL;
 
 	/* OEM HLIL uses the generic distance bases at 0x6d0a4 and 0x6d104:
-	 * ((width * height + 0x3f4) / 0x7e9 * data_9cd44 + 0x32) / 0x64.
-	 * data_9cd44 is 100, so this is a rounded block-area factor based on the
-	 * nominal 18x10 defog grid. */
-	block_scale = ((((width * height) + 0x3f4) / 0x7e9) * 100 + 0x32) / 0x64;
+	 * ((width * height + 0x3f4) / 0x7e9 * defog_rgbra_list[1] + 0x32) / 0x64,
+	 * a rounded block-area factor of the nominal 18x10 defog grid with the
+	 * percentage of the tuning bank (100 without a bank). */
+	block_scale = le32_at(defog_rgbra_list + 4) ? : 100;
+	block_scale = ((((width * height) + 0x3f4) / 0x7e9) * block_scale + 0x32) / 0x64;
 
 	for (i = 0; i < ARRAY_SIZE(cent3_base); i++)
 		le32_put(param_defog_cent3_w_dis_array_tmp, i,
@@ -29016,28 +29040,6 @@ static int tiziano_adr_5x5_param_distance(int32_t cx, int32_t cy,
     return 0;
 }
 
-/* Integer square root for the ADR 5x5 geometry scaler. */
-static uint32_t tisp_isqrt_u64(uint64_t val)
-{
-    uint64_t res = 0;
-    uint64_t bit = 1ULL << 62;
-
-    while (bit > val)
-        bit >>= 2;
-
-    while (bit != 0) {
-        if (val >= res + bit) {
-            val -= res + bit;
-            res = (res >> 1) + bit;
-        } else {
-            res >>= 1;
-        }
-        bit >>= 2;
-    }
-
-    return (uint32_t)res;
-}
-
 /* OEM: tiziano_adr_5x5_param — ADR 5x5 spatial weight computation.
  * OEM at 0x4acd8. Complex spatial weighting for ADR tone mapping.
  * Computes weight LUTs from image geometry and distance tables. */
@@ -29080,9 +29082,8 @@ static int tiziano_adr_5x5_param(void)
     row_far = row_step + row_mid;
     col_far = col_step + col_mid;
 
-    /* OEM scales the base center-distance table by a geometry-derived radius. */
-    scale = tisp_isqrt_u64((uint64_t)row_mid * row_mid +
-                           (uint64_t)col_mid * col_mid) / 3;
+    /* stock 0x4b768: the radius tiziano_adr_init left in the tool control word */
+    scale = param_adr_tool_control_array[1];
     scale_sq = scale * scale;
     for (i = 0; i < ARRAY_SIZE(oem_adr_centre_w_dis_base); i++) {
         uint64_t scaled = (uint64_t)oem_adr_centre_w_dis_base[i] * scale_sq + 0x20000;
@@ -30321,8 +30322,6 @@ static void tisp_mdns_intp(uint32_t interp_key)
     int hi = (int32_t)interp_key >> 16;
     int lo = interp_key & 0xffff;
 
-    data_9a9d0 = interp_key;
-
     /* ---- Y-channel 3D: SAD/STA ---- */
     INTP(mdns_y_sad_win_opt_intp, mdns_y_sad_win_opt_array);
     INTP_NULL(mdns_y_sad_ave_thres_intp, mdns_y_sad_ave_thres_array_now);
@@ -30872,7 +30871,6 @@ static int tisp_mdns_par_refresh(uint32_t interp_key, uint32_t threshold)
 
     if (mdns_last_refresh_key == 0xffffffff) {
         mdns_last_refresh_key = interp_key;
-        data_9a9d0 = interp_key;
         tisp_mdns_all_reg_refresh(interp_key);
         tisp_mdns_top_func_refresh();
         tisp_mdns_reg_trigger();
@@ -30885,7 +30883,6 @@ static int tisp_mdns_par_refresh(uint32_t interp_key, uint32_t threshold)
 
     if (diff >= threshold) {
         mdns_last_refresh_key = interp_key;
-        data_9a9d0 = interp_key;
         tisp_mdns_intp_reg_refresh(interp_key);
         tisp_mdns_reg_trigger();
     }

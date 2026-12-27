@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T31 tuning tool sets, frame sizes without a table, picture controls after a sensor restart (openimp #2039, #2038)
+
+- Hue, brightness, contrast and saturation set by the user survive a new ISP init (another sensor or sensor mode).
+- ADR and defog block weights and borders of frame sizes without their own table (for example 2880x1620) equal the stock
+  module's.
+- Tuning tool: a complete AWB block no longer overwrites the live gains and the colour temperature; AF blocks are stored
+  (they were ignored); a new anti-flicker parameter rebuilds the exposure table at once; MDNS threshold lists take effect.
+- MDNS refresh after a tuning set uses the stock's single gain key; ours kept a second one that differed (0x10000 instead
+  of -1) until the first exposure update after an init.
+- Tests: oracle blocks `awbpa`, `afsp`, `genres`, `defogsz` (new), `aepa`, `mdnspa` (extended), `t31_bcsh_init_2038_check`,
+  hand spec `tisp_mdns_param_array_set`.
+
 ## 2026-12-27: T31 DMSC tuning parameters take effect (openimp #2026)
 
 - Writing a DMSC (demosaic / sharpness) parameter with the tuning tool, over netlink or by ioctl changed nothing for 51 of
