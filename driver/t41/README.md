@@ -1402,6 +1402,13 @@ reachable in this driver but are real features are kept (issues #1364, #1370).
   all three header strings to `st_tisp_com_par` + 0 (stock +64/+80/+96). Port it together with
   `tisp_code_tuning_ioctl` and a ko_emu oracle on the 212-byte reply if the tuning-tool path is wanted.
   Row class `dead-1779`; guard `tests/check_t41_dead_lift.sh --mutate`.
+- 2026-12-27, openimp #2162 / #2169: 102 more lifted functions (4694 source lines) that neither the default nor the all-options
+  build reaches: helpers of blocks that run native code now (AWB attr / statistics getters, ADR, LCE, the
+  `*_intp` / `*_reg_cfg` steps of DMSC / SDNS / YDNS / YSP / CDNS / MDNS, BCSH write chain, MSCA normalise / mask / OSD),
+  the lifted `/proc` command handlers (`t41_*_cmd_set` are live) and unused `private_*` wrappers.  Kept although nothing
+  calls them: the register-form `vae_*` entries (oracles), `fix_point_*` (#1846), functions of open issues (#2161;
+  `tisp_g_module_control` for #2390), `tiziano_adr_gamma_refresh` and `tisp_bypass_update` (oracle #1685).  Row class `dead-2162`.
+  Module (gc-sections on): text 670721 -> 666653, bss 39360 -> 38832, file 871984 -> 867496 bytes.
 - 2026-12-13, openimp #1415: the lifted vendor AWB colour-temperature chain behind
   `tisp_awb_long_alogrithm` (stock 0x30898): `tisp_awb_ct_detect`,
   `Tiziano_Awb_Ct_Detect_GrayWorld(_mode)`, `Tiziano_Awb_Ct_Cal`, `ISPAWBInterpolation1/2`,
