@@ -14,22 +14,6 @@
 
 extern s32 isp_printf(u32 level, const char *fmt, ...);
 
-int fix_point_add_32(u32 point_pos, u32 left, u32 right)
-{
-	(void)point_pos;
-	return (int)tx_isp_fixadd_u32(left, right);
-}
-
-int fix_point_sub_32(int point_pos, int left, int right)
-{
-	(void)point_pos;
-	if ((u32)left < (u32)right)
-		isp_printf(2, "error: do not support negative number\n",
-			   right);
-
-	return (int)tx_isp_fixsub_u32((u32)left, (u32)right);
-}
-
 u64 fix_point_add(u32 point_pos, u64 left, u64 right)
 {
 	(void)point_pos;
@@ -44,27 +28,6 @@ u64 fix_point_sub(u32 point_pos, u64 left, u64 right)
 			   (u32)left);
 
 	return tx_isp_fixsub_u64(left, right);
-}
-
-u64 fix_point_add_64(u32 point_pos, u64 left, u64 right)
-{
-	(void)point_pos;
-	return tx_isp_fixadd_u64(left, right);
-}
-
-u64 fix_point_sub_64(u32 point_pos, u64 left, u64 right)
-{
-	(void)point_pos;
-	if (left < right)
-		isp_printf(2, "error: do not support negative number\n",
-			   (u32)left);
-
-	return tx_isp_fixsub_u64(left, right);
-}
-
-s64 tisp_round_int64(s64 value, s32 precision)
-{
-	return tx_isp_round_s64(value, (u32)precision);
 }
 
 int fix_point_mult2_32(int point_pos, int first, int second)
