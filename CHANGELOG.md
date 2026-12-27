@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T41 keeps the temper, DRC, DPC and defog strength across a day/night switch (openimp #2538)
+- `driver/t41/tx_isp_t41_recovered.c`: a strength set with SetModule_Ratio was gone after the first day/night switch
+  while the getter still reported it (stock too; only sinter stayed). The bank worker applies temper, DRC and DPC again on
+  the new bank, the AE frame worker defog. T41NQ .34, DRC 255: picture mean 112 before and 105 after day -> night -> day,
+  now 112 and 111.
+
 ## 2026-12-27: tests: T41 AE base guard keyed by patch-id, WDR host test follows the bounded poll (openimp #2159, #2161)
 - `tests/check_t41_ae_base_1548.sh`: a booking `patch <patch-id> <subject>` in `tests/t41_ae_base.txt` names the change of
   the AE files itself, so it survives a cherry-pick and sits in the commit it books. Hash bookings are checked as before;

@@ -5770,3 +5770,9 @@ ORACLES += t41_set_input_2148_check
 .PHONY: t41_set_input_2148_check
 t41_set_input_2148_check:
 	sh ./check_t41_set_input_2148.sh --mutate
+
+# openimp #2538: the strengths of SetModule_Ratio stay across a day/night switch (T41)
+.PHONY: t41_dn_ratio_2538_check
+t41_dn_ratio_2538_check:
+	sh ./check_t41_dn_ratio_2538.sh --mutate
+CHECK_TARGETS += t41_dn_ratio_2538_check
