@@ -24222,6 +24222,39 @@ static long regtrace_framechan_ioctl(struct file *file, unsigned int cmd, unsign
     return ret;
 }
 
+#define T23_FRAMECHAN_GET_FMT   0x407056c4U
+#define T23_FRAMECHAN_SET_BANKS 0x800456c5U
+
+/* stock frame_channel_vidioc_get_fmt 0xe7f0: the format of the last SET_FMT (openimp #2090) */
+static long regtrace_framechan_get_fmt(int channel, unsigned long arg)
+{
+    struct regtrace_t23_frame_image_format format;
+
+    if (!arg || channel < 0 || channel >= REGTRACE_FRAMECHAN_COUNT)
+        return -EINVAL;
+    format = regtrace_t23_framechan_formats[channel];
+    format.type = REGTRACE_TISP_BUF_TYPE_VIDEO_CAPTURE;
+    return copy_to_user((void __user *)(uintptr_t)arg, &format, sizeof(format)) ? -EFAULT : 0;
+}
+
+/* the queued address and the frame size of one buffer (openimp #2090) */
+static long regtrace_framechan_querybuf(int channel, unsigned long arg)
+{
+    uint32_t words[TX_ISP_FRAME_WORD_COUNT];
+    uint32_t index;
+
+    if (!arg || channel < 0 || channel >= REGTRACE_FRAMECHAN_COUNT)
+        return -EINVAL;
+    if (copy_from_user(words, (const void __user *)(uintptr_t)arg, sizeof(words)))
+        return -EFAULT;
+    index = words[TX_ISP_FRAME_WORD_INDEX];
+    if (index >= REGTRACE_FRAMECHAN_QBUF_SLOTS)
+        return -EINVAL;
+    words[TX_ISP_FRAME_WORD_DMA] = ACCESS_ONCE(regtrace_framechan_qbuf_userptr[channel][index]);
+    words[TX_ISP_FRAME_WORD_LENGTH] = regtrace_t23_framechan_formats[channel].pix.sizeimage;
+    return copy_to_user((void __user *)(uintptr_t)arg, words, sizeof(words)) ? -EFAULT : 0;
+}
+
 static long regtrace_framechan_ioctl_body(struct file *file, unsigned int cmd,
                                            unsigned long arg)
 {
@@ -24332,9 +24365,12 @@ static long regtrace_framechan_ioctl_body(struct file *file, unsigned int cmd,
         break;
     }
     case REGTRACE_FRAMECHAN_QUERYBUF:
-        if (regtrace_t23_log_framechan_payloads)
-            printk(KERN_INFO "t23: framechan%d querybuf arg=0x%lx ret=0\n",
-                   channel, arg);
+        ret = regtrace_framechan_querybuf(channel, arg);
+        break;
+    case T23_FRAMECHAN_GET_FMT:
+        ret = regtrace_framechan_get_fmt(channel, arg);
+        break;
+    case T23_FRAMECHAN_SET_BANKS:   /* the bank count follows the queued buffers here */
         break;
     case REGTRACE_FRAMECHAN_DQBUF:
         ret = regtrace_framechan_repair_dqbuf(
@@ -24370,8 +24406,9 @@ static long regtrace_framechan_ioctl_body(struct file *file, unsigned int cmd,
         ret = regtrace_framechan_wait_frame(channel, arg);
         break;
     default:
-        printk(KERN_INFO "t23: framechan%d ioctl cmd=0x%x arg=0x%lx ret=0 pid=%d comm=%s\n",
-               channel, cmd, arg, current->pid, current->comm);
+        ret = -ENOIOCTLCMD;     /* stock 0xe904 (openimp #2090) */
+        printk_ratelimited(KERN_INFO "t23: framechan%d unknown ioctl cmd=0x%x pid=%d comm=%s\n",
+                           channel, cmd, current->pid, current->comm);
         break;
     }
 

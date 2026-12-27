@@ -27,6 +27,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 /dev/framechanN answers GET_FMT and QUERYBUF, refuses unknown commands (openimp #2090, part)
+- `driver/t23/tx_isp_t23_core.c`, default frame path: GET_FMT returned 0 and wrote nothing, QUERYBUF did not fill the
+  record, any unknown command returned 0. GET_FMT gives the format of the last SET_FMT, QUERYBUF the queued address and
+  the frame size, an unknown command gives -ENOIOCTLCMD (user space: ENOTTY) like stock 0xe904.
+- Unknown commands on /dev/tx-isp stay 0: stock does the same (tx-isp-t23.ko 8237acb1 0x12134).
+- Guard `t23_framechan_answers_2090_check` (host model, 6 mutants).
+
 ## 2026-12-27: T23 vendor frame path has the guards of the default path (openimp #2094), VIN activate takes its mutex (#2199)
 - `driver/t23/tx_isp_t23_core.c`, `frame_path=1` (forced by `fast_start=1`): QBUF outside rmem is refused (the ISP wrote to
   any physical address user space gave it); a scaler or crop the MSCA stalls on is refused in SET_FMT; GET_FMT does not
