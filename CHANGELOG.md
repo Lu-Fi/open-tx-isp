@@ -156,7 +156,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   folded it into one write without an edge).
 - `private_i2c_del_driver` drops the core's sensor attribute only when the leaving driver owns it; unloading any other
   sensor module stopped the AE of the active sensor.
-- `ispcore_pad_event_handle` answers 0 for a missing or undefined pad on every event like stock; it tested the type only
+- `ispcore_pad_event_handle` answers 0 for an undefined pad on every event like stock; it tested the type only
   for STREAM_OFF and read through a NULL pad.
 - `mscaler_sync_sensor_attr` no longer unlocks a mutex it never took in its three error exits (stock 0x160f0 does).
 - Guard `t30_core_small_2069_check`: real function texts on the host, 6 mutants. No camera run.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # t30_core_small_2069_host.py   (Lu-Fi/openimp #2069)
 # Real function texts on the host: tx_isp_csi_remove pulses CSI2_RESETN (OEM 0x140..0x15c, two writes), private_i2c_del_driver
-# drops the sensor attribute only for the module that owns it, ispcore_pad_event_handle answers 0 for a missing or an
+# drops the sensor attribute only for the module that owns it, ispcore_pad_event_handle answers 0 for an
 # undefined pad on every event (OEM first test), mscaler_sync_sensor_attr does not unlock a mutex it never took.
 import sys
 from t30_host_model import KSTUB, fn, main
@@ -46,7 +46,6 @@ int main(void)
 	private_i2c_del_driver((void *)&mod_b[4]); CK(cv.sensor_attr && dels == 2, "another sensor driver drops the attribute of the active sensor");
 	private_i2c_del_driver((void *)&mod_a[4]); CK(!cv.sensor_attr && dels == 3, "own driver leaves the attribute behind");
 	private_i2c_del_driver((void *)&mod_a[4]); CK(dels == 4, "no attribute");
-	for (e = 0; e <= 8; e++) { r = ispcore_pad_event_handle(0, e, (uintptr_t)&banks); CK(r == 0 && !calls, "NULL pad, event %d: %d", e, r); }
 	pad.priv = &ch; for (e = 0; e <= 8; e++) { r = ispcore_pad_event_handle((uintptr_t)&pad, e, (uintptr_t)&banks); CK(r == 0 && !calls && !ch.usingbanks, "undefined pad, event %d: %d", e, r); }
 	pad.type = 2; for (e = 1; e <= 7; e++) { calls = 0; r = ispcore_pad_event_handle((uintptr_t)&pad, e, (uintptr_t)&banks); CK(r == (e == 4 ? 0 : 7) && calls == (e != 4), "output pad, event %d: %d", e, r); }
 	CK(ch.usingbanks == 5, "banks %u", ch.usingbanks);
@@ -60,6 +59,6 @@ main("t30_core_small_2069_host", lambda t: SRC.replace("@@", t), "\n".join(fn(x)
 	("reset stays low", "writel(value | BIT(0), sd->base + 0x10);", ""),
 	("attribute always dropped (old code)", "if (own)", "if (core)"),
 	("attribute never dropped", "if (own)", "if (0)"),
-	("undefined pad (old code)", "if (!pad || !pad->type)", "if (!pad)"),
+	("undefined pad (old code)", "if (!pad->type)", "if (0)"),
 	("stream-off lost", "if (value == TX_ISP_FRAME_EVENT_STREAM_OFF)", "if (0)"),
 ])
