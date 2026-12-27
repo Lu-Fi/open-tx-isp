@@ -17,6 +17,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Scene luma uses the bin words `_ae_parameter[38]` / `[39]`, the brightest histogram bin and the 15-frame history of stock.
 - Test: `t31_ae0_tune2_check` with any minimum exposure, `t31_binoracle_scluma`.
 
+## 2026-12-28: T31 AE scene mode detection like stock (openimp #2016)
+- The mode that picks the red / blue weights of the AE metering compares the two region-weighted zone means and starts only
+  with enough very bright or very dark pixels (`_scene_para[2]` / `[4]`); the over-exposed branch was inverted. It runs on
+  every way out of the split while the AE is moving. Matters for tuning bins whose `_scene_para[0]` is neither 0 nor 1.
+- Test: `t31_ae0_tune2_check` compares the whole solver state with stock `ae0_tune2`, all phase H / I instructions run.
+
 ## 2026-12-28: T31 pinned integration time holds in bright scenes (openimp #2019)
 - With a manual integration time (SetExpr, SetAeAttr) and a scene brighter than that time at 1x gain, the AE shortened the
   time and never went back. It now stays, as in stock `ae0_tune2` (0x51044..0x51048); the picture gets too bright instead.

@@ -53,7 +53,9 @@ uint32_t ae0_req_ag, ae0_req_dg, data_c46d0;
 uint32_t ae_wdr_mode, ae_hist_scale_enable, ae_hist_bins[256], ae0_scaled_ev[10], ae0_scaled_at[10];
 uint32_t ae0_ev_fifo[16], IspAeFlag, ftune_wmeans_state, ae_ev_init_en, ae_ev_init_strict;
 uint32_t data_a0df4, data_a0df8, data_a0dfc, _ae_ev, s4_2_flag;
-uint32_t ae_scene_wmean, ae_scene_total, ae_hist_bright_sum, ae_hist_dark_sum;
+uint32_t ae0_wm2_b_ratio, ae0_wm2_r_ratio, ae_hist_bright_sum, ae_hist_dark_sum;
+struct scene_para { uint32_t data[11]; } _scene_para;
+static const uint32_t *tiziano_ae0_scene_config(void) { return _scene_para.data; }
 unsigned int ae_fifo_depth_override;
 int32_t ae0_wm2_ratios[2];
 int isp_ae_log;
