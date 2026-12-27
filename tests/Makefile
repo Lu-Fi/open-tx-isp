@@ -4003,6 +4003,12 @@ t23_lift_1539_check:
 t23_deep_oracle_1491_check:
 	sh ./check_t23_deep_oracle_1491.sh --mutate
 
+# openimp #2505: T21 module RAM: lift scratch in its own section, flicker detector state only once a switch was set
+.PHONY: t21_ram_2505_check
+CHECK_TARGETS += t21_ram_2505_check
+t21_ram_2505_check:
+	sh ./check_t21_ram_2505.sh --mutate
+
 # openimp #1670: ko_emu without a Python hook per instruction gives the same Result / data / relocated image as the
 # exact path (random stock-module calls: returns, stub stops, faults, the cap, NOP stubs); fast-path mutants must fail
 ko_emu_fast_1670_check:

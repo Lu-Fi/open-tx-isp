@@ -657,8 +657,9 @@ static const struct lift_va { uint32_t va, size; uintptr_t ours; } lift_vamap[] 
  * re-validated against the table (the entry must be the last object starting
  * at or below va and va must lie within it), so a stale or racing slot can
  * only cause a miss. */
-static uint16_t lift_xlate_cache[64];
-static uint8_t lift_xlate_scratch[4096] __aligned(8);
+/* own section: goes with lift_xlate when every address is a constant (openimp #2505) */
+static uint16_t lift_xlate_cache[64] __attribute__((section(".bss.dead_lift_xlate")));
+static uint8_t lift_xlate_scratch[4096] __aligned(8) __attribute__((section(".bss.dead_lift_xlate")));
 static uint32_t lift_xlate(uint32_t va)
 {
 	int lo = 0, hi = ARRAY_SIZE(lift_vamap) - 1, best = -1;
