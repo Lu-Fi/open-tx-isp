@@ -66,7 +66,6 @@ static unsigned char data_9870c[64] T23_DEAD_BSS(data_9870c);
 static unsigned char data_986ec[64] T23_DEAD_BSS(data_986ec);
 static unsigned char data_98684[64] T23_DEAD_BSS(data_98684);
 static unsigned char tisp_wb_zone_attr[676] T23_DEAD_BSS(tisp_wb_zone_attr);
-static unsigned char lsc_a_lut[8188] T23_DEAD_BSS(lsc_a_lut);
 static uint32_t t23_awb_rg_hist[15] T23_DEAD_DATA(t23_awb_rg_hist);
 static uint32_t t23_awb_bg_hist[15] T23_DEAD_DATA(t23_awb_bg_hist);
 static uint32_t t23_awb_ct_hist[15] T23_DEAD_DATA(t23_awb_ct_hist);

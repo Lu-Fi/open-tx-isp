@@ -21,7 +21,7 @@ for t, n, k, sec, m in re.findall(r'^static (unsigned char|uint32_t) (\w+)\[(\d+
     if n != m: fail('%s is in the section of %s' % (n, m))
     size += int(k) * (4 if t == 'uint32_t' else 1)
     if not re.search(r'^static [^;=\n]*\b%s\[[^\]]*\]\s*[;=]' % n, core, re.M): fail(n + ' is no longer in the driver, take it off the list')
-if size != 33672: fail('%d bytes in the list, 33672 expected' % size)
+if size != 25484: fail('%d bytes in the list, 25484 expected' % size)
 for k, sec in (('BSS', 'bss'), ('DATA', 'data'), ('RODATA', 'rodata')):
     if '\n#define T23_DEAD_%s(n) __attribute__((section(".%s.dead_" #n)))\n' % (k, sec) not in inc: fail('T23_DEAD_%s section' % k)
 if '} t[] T23_DEAD_RODATA(af_params) = {' not in core: fail('the AF table keeps its targets')
@@ -94,7 +94,7 @@ if [ "${1:-}" = --mutate ]; then
 	done <<'M'
 tx_isp_t23_core.c /tx_isp_t23_dead_data.inc/d
 tx_isp_t23_core.c s/ T23_DEAD_RODATA(af_params)//
-tx_isp_t23_dead_data.inc /T23_DEAD_BSS(lsc_a_lut)/d
+tx_isp_t23_dead_data.inc /T23_DEAD_BSS(awb_array_r)/d
 tx_isp_t23_dead_data.inc s/T23_DEAD_BSS(adr_hist)/T23_DEAD_BSS(zone_rgbg)/
 tx_isp_t23_dead_data.inc s/"\.bss\.dead_" #n/".bss.dead"/
 tx_isp_t23_mode.c s/refresh_plan T23_MODE_DEAD/refresh_plan/

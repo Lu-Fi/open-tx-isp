@@ -13,7 +13,6 @@ t23 ae0_weight_mean2 17 dead
 t23 fix_point_mult2_64 3 dead
 t23 tiziano_defog_init 2 dead
 t23 JZ_Isp_Awb_Awbg2reg 1 dead
-t23 JZ_Isp_Get_Awb_Statistics 1 dead
 t23 __attribute__ 1 dead (not emitted: unused static)
 t23 tisp_ae0_ctrls_update 4 dead
 t23 tisp_ae0_get_hist 5 dead
