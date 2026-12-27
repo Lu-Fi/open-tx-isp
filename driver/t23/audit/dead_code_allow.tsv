@@ -1,0 +1,2 @@
+# function<TAB>reason: reviewed DIFFs of the layout-pinned dead-code proof (mergeq pinned mode, openimp #1556)
+lut	three static tables are called lut (128, 256, 128 bytes); one 128-byte table goes with its removed function, the compare then pairs another one; the kept two have the same size and content in both objects (md5 3b7c5f16, d7fe58fe; reviewed 2026-12-27)
