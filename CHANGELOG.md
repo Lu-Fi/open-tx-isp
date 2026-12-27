@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 streams again after a restart (openimp #2558)
+- The first stream after a restart gave no frames ("VIC MIPI unlock timeout reg0=0x2"): the CSI interface type (CSI +0x0c)
+  was never written. The direct stream path kept its open-stream count at +0x264 of the CSI device, a word the probe sets to 1
+  since #1849, as stock does (0x83d4). It now counts in the stock words +0x27c / +0x280 (csi_phy_start 0x8a04, 0x8940) and
+  leaves the sensor event payload at +0x264 alone.
+- A register once written survives rmmod, so a module swap on a camera that had streamed before did not show the fault.
+- Test: `t40_csi_first_start_2558_check`, probe -> start -> stop -> start on one device block against the stock module.
+
 ## 2026-12-27: raw register and tuning dumps left the tree (openimp #2501)
 
 - `docs/extracted/` (raw dumps of the stock T40 module's register and tuning banks, two function extracts) is removed; the
