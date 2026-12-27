@@ -8084,9 +8084,16 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             }
 
             case 0x8000039:  // Defog Strength - Binary Ninja: tisp_get_defog_strength
+            {
+                uint8_t strength;
+
+                /* stock 0x18da4: one byte to the user pointer (openimp #2034) */
                 tisp_get_defog_strength(&val);
-                ctrl->value = val & 0xff;
+                strength = val;
+                if (copy_to_user((void __user *)(unsigned long)ctrl->value, &strength, 1))
+                    ret = -EFAULT;
                 break;
+            }
 
             case 0x8000062:  // DPC Strength - Binary Ninja: tisp_g_dpc_strength
                 tisp_g_dpc_strength(&val);
@@ -19509,9 +19516,10 @@ static int tisp_ae_mean_update(uint32_t *mean, int32_t *scale)
 	if (ret)
 		return ret;
 
-	*mean = div_u64(sum + (n >> 1), n);
-	if (*scale == 0)
-		*scale = 0x400;
+	/* stock 0x52a50: the mean before the ISP digital gain, the gain comes
+	 * back as the scale, so the caller's cap grows with it (openimp #2037) */
+	*scale = _ae_reg.data[2] ? _ae_reg.data[2] : 0x400;
+	*mean = (uint32_t)div_u64((sum + (n >> 1)) << 10, n) / *scale;
 
 	return 0;
 }
@@ -29330,7 +29338,7 @@ int tisp_code_create_tuning_node(void)
         pr_info("tisp_code_create_tuning_node: Device already created, ensuring compat node exists\n");
         if (tuning_class && !tisp_compat_created) {
             tuning_devno_tisp = MKDEV(tuning_major, MINOR(tuning_devno) + 1);
-            if (device_create(tuning_class, NULL, tuning_devno_tisp, NULL, "tisp") == NULL) {
+            if (IS_ERR_OR_NULL(device_create(tuning_class, NULL, tuning_devno_tisp, NULL, "tisp"))) {
                 pr_warn("tisp_code_create_tuning_node: Could not create /dev/tisp on second pass\n");
             } else {
                 tisp_compat_created = true;
@@ -29368,7 +29376,7 @@ int tisp_code_create_tuning_node(void)
     ret = cdev_add(&tuning_cdev, tuning_devno, 2);
     if (ret < 0) {
         pr_err("tisp_code_create_tuning_node: Failed to add cdev: %d\n", ret);
-        unregister_chrdev_region(tuning_devno, 1);
+        unregister_chrdev_region(tuning_devno, 2);
         return ret;
     }
 
@@ -29381,15 +29389,17 @@ int tisp_code_create_tuning_node(void)
     if (IS_ERR(tuning_class)) {
         ret = PTR_ERR(tuning_class);
         pr_err("tisp_code_create_tuning_node: Failed to create class: %d\n", ret);
+        tuning_class = NULL;    /* destroy tests it */
         cdev_del(&tuning_cdev);
-        unregister_chrdev_region(tuning_devno, 1);
+        unregister_chrdev_region(tuning_devno, 2);
         return ret;
     }
 
     /* Binary Ninja: device_create(tuning_class, 0, tuning_devno, 0, "isp-m0") */
-    if (device_create(tuning_class, NULL, tuning_devno, NULL, "isp-m0") == NULL) {
+    if (IS_ERR_OR_NULL(device_create(tuning_class, NULL, tuning_devno, NULL, "isp-m0"))) {
         pr_err("tisp_code_create_tuning_node: Failed to create device /dev/isp-m0\n");
         class_destroy(tuning_class);
+        tuning_class = NULL;
         cdev_del(&tuning_cdev);
         unregister_chrdev_region(tuning_devno, 2);
         return -EFAULT;
@@ -29397,7 +29407,7 @@ int tisp_code_create_tuning_node(void)
 
     /* Create second minor for compatibility node /dev/tisp */
     tuning_devno_tisp = MKDEV(tuning_major, MINOR(tuning_devno) + 1);
-    if (device_create(tuning_class, NULL, tuning_devno_tisp, NULL, "tisp") == NULL) {
+    if (IS_ERR_OR_NULL(device_create(tuning_class, NULL, tuning_devno_tisp, NULL, "tisp"))) {
         pr_warn("tisp_code_create_tuning_node: Failed to create compatibility node /dev/tisp (continuing)\n");
     } else {
         tisp_compat_created = true;

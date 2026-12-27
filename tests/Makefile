@@ -5998,3 +5998,8 @@ t31_binoracle_defogsz:
 CHECK_TARGETS += t31_bin_header_2013_check
 t31_bin_header_2013_check:
 	sh ./check_t31_bin_header_2013.sh --mutate
+
+.PHONY: t31_isr_cache_2008_check
+CHECK_TARGETS += t31_isr_cache_2008_check
+t31_isr_cache_2008_check:
+	sh ./check_t31_isr_cache_2008.sh --mutate
