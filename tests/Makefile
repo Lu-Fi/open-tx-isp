@@ -5759,3 +5759,9 @@ CHECK_TARGETS += t23_idle_clk_2091_check
 t23_dequeue_delay_2108_check:
 	python3 ./t23_pkg3_guard.py 2108 --mutate
 CHECK_TARGETS += t23_dequeue_delay_2108_check
+
+# openimp #2537: the DRC / DPC strength of SetModule_Ratio stays across a day/night switch (T40)
+.PHONY: t40_dn_ratio_2537_check
+t40_dn_ratio_2537_check:
+	sh ./check_t40_dn_ratio_2537.sh --mutate
+CHECK_TARGETS += t40_dn_ratio_2537_check

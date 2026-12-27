@@ -20991,6 +20991,14 @@ module_param(t40_dn_hldc_calls, uint, 0444);
 static uint t40_dn_hldc_sum;	/* byte sum of the 32-byte HLDC record after the last refresh (device proof) */
 module_param(t40_dn_hldc_sum, uint, 0444);
 
+/* ratio of one SetModule_Ratio entry (0 sdns, 1 mdns, 2 drc, 3 dpc, 4 defog) as the getter reports it, 128 = none */
+static uint32_t t40_module_ratio_user(unsigned int entry)
+{
+    const uint8_t *t = (const uint8_t *)(uintptr_t)tisp_tattr;
+
+    return t && *(const uint32_t *)(const void *)(t + 832 + 8 * entry) ? t[836 + 8 * entry] : 128U;
+}
+
 static int regtrace_t40_refresh_daynight_pipeline(void)
 {
     uint32_t nbuf = *(uint32_t *)((char *)&tparamsN);
@@ -21153,15 +21161,22 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
         t40_dn_hldc_calls++;
     }
     /* OEM tisp_day_or_night_s_ctrl also refreshes ADR from the new bank */
-    if (regtrace_t40_adr_active)
+    if (regtrace_t40_adr_active) {
         REGTRACE_T40_DN_STEP(t40_adr_dn_refresh());
+        /* beyond vendor (openimp #2537): stock keeps the sinter, temper and defog ratio here, not DRC and DPC */
+        if (t40_module_ratio_user(2) != 128U)
+            REGTRACE_T40_DN_STEP(t40_adr_drc_ratio());
+    }
     /* ... and defog (tisp_defog_dn_params_refresh(sensor, width, height)) */
     if (regtrace_t40_defog_active)
         REGTRACE_T40_DN_STEP(t40_defog_dn_refresh(width, height));
     if (regtrace_t40_lce_active)
         REGTRACE_T40_DN_STEP(t40_lce_dn_refresh());
-    if (regtrace_t40_dpc_active)
+    if (regtrace_t40_dpc_active) {
         REGTRACE_T40_DN_STEP(t40_dpc_dn_refresh());
+        if (t40_module_ratio_user(3) != 128U)
+            REGTRACE_T40_DN_STEP(tisp_s_dpc_ratio(0));      /* #2537 */
+    }
     /* OEM tisp_clm_dn_params_refresh(0): new bank parameters, LUT rebuilt for the current CT and armed; written below
      * after the TOP word (OEM tisp_hardware_reg_refresh writes it while CLM is not bypassed) */
     if (regtrace_t40_clm) {
