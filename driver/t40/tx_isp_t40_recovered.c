@@ -50347,13 +50347,14 @@ int32_t tisp_af_set_attr(uint32_t bank, uint32_t attr_addr)
     /* OEM tisp_af_set_attr (1.3.1 ko 0x2f254): store the 76-byte attribute, fold it into the window / filter words
      * (tisp_af_set_attr_refresh), write the AF registers, mark "set from the API" (kept across day/night).  #1212: the
      * lift took the context at &pstMainAfOri + 15212 words (past the 168-byte object) and wrote through it. */
-    uint8_t *attr_buf = t40_af_attr[bank ? 1 : 0];
+    uint32_t sec = bank ? 1 : 0;
+    struct t40_af_hw *af = sec ? &t40_af_hw1 : &t40_af_hw0;   /* #2505: stock 0x2f2f4 picks the sensor-1 context for bank != 0 */
+    uint8_t *attr_buf = t40_af_attr[sec];
 
     memcpy(attr_buf, (const void *)(uintptr_t)attr_addr, sizeof(t40_af_attr[0]));
-    if (bank == 0 && t40_af_hw0.ready)
-        t40_af_set_attr(&t40_af_hw0, t40_af_inter_ori[0], attr_buf, 0, t40_af_hw_wr);
-    else
-        t40_af_inter_ori[bank ? 1 : 0][T40_AF_IN_API] = 1;
+    if (af->ready)
+        t40_af_set_attr(af, t40_af_inter_ori[sec], attr_buf, bank & 0xffU, t40_af_hw_wr);
+    t40_af_inter_ori[sec][T40_AF_IN_API] = 1;
     return 0;
 }
 

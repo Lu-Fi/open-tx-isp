@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 AF attribute of sensor 1 programs the AF block; seven exact oracle specs (openimp #2505)
+- `tisp_af_set_attr` uses the sensor-1 context for a channel other than 0 like stock (0x2f2f4) and writes its AF registers when that
+  context is initialised. Before, only the "set from the API" flag was stored. Nothing initialises the sensor-1 context today, so
+  a one-sensor camera behaves as before.
+- Hand specs (`tools/ko_emu/hand_t40`) for `system_reg_set_ae_trig`, `tisp_af_set_attr`, `tisp_awb_params_refresh`,
+  `tisp_lce_curve_init_default`, `tisp_adr_param_array_get` and `tisp_gsm_{main,sec}_long_process_api`: the generated specs used
+  random words as pointers or compared leftovers of trapped 64-bit helpers. All seven are equal to stock, every stock branch runs.
+  Four of them leave `tests/hand_oracle_allow.tsv`.
+- Test: `t40_hand_2505_oracle` (the old `tisp_af_set_attr` must fail).
+
 ## 2026-12-27: T40 module needs less RAM than the stock module (openimp #2505, #1932)
 - Loaded size 1,086,819 -> 742,155 bytes, stock 759,977 (same sum; `.modinfo` is not kept by the loader). `.bss` 393,840 -> 62,064.
 - The surplus was .bss: 16 and 64 KB stand-ins of the lift for objects of a few bytes. They have the stock size now (`tparamsN`
