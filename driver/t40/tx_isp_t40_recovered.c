@@ -32588,96 +32588,45 @@ struct t40_vic_event_dev {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005fe8 origin=fragment_seed original=vic_sensor_ops_ioctl */
 int32_t vic_sensor_ops_ioctl(void *sd_addr, int32_t cmd, int32_t *arg)
 {
-    void *vic_dev;
-    void *dispatch_dev;
-    int32_t *dispatch_arg;
-    int32_t (*dispatch)(void *dev, int32_t *arg);
-    uint32_t index;
-    void *reg;
-
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    if (sd_addr != NULL && (uintptr_t)sd_addr < 0xfffff001) {
-        uintptr_t trace_vic = ((struct t40_vic_event_subdev *)sd_addr)->vic.addr;
-
-        if (trace_vic != 0 && trace_vic < 0xfffff001UL &&
-            (cmd == 0x200000c || cmd == 0x200000f)) {
-            uint32_t idx = arg ? (uint32_t)arg[1] : 0;
-
-            if (idx >= REGTRACE_MAX_IRQS_PER_DEVICE)
-                idx = 0;
-
-            printk("tx_isp_t40_recovered: vic_sensor_ops_ioctl start cmd=0x%x idx=%u vic=%p\n",
-                   cmd, idx, (void *)trace_vic);
-            return (int32_t)tx_isp_vic_start(trace_vic, idx);
-        }
-    }
-#endif
+    struct t40_vic_event_dev *vic;
+    uint32_t *ctrl;
 
     if (sd_addr == NULL || (uintptr_t)sd_addr >= 0xfffff001)
         return 0;
+    vic = ((struct t40_vic_event_subdev *)sd_addr)->vic.dev;
+    if (vic == NULL || (uintptr_t)vic >= 0xfffff001)
+        return 0;
 
-    vic_dev = ((struct t40_vic_event_subdev *)sd_addr)->vic.dev;
+    switch (cmd) {
+    case 0x200000c: /* SENSOR_WDR: start the VIC of the request */
+        return (int32_t)tx_isp_vic_start((uintptr_t)vic, (uint32_t)arg[1]);
 
-    if (vic_dev != NULL && (uintptr_t)vic_dev < 0xfffff001 &&
-        (uint32_t)(cmd - 0x200000c) < 0xe) {
-        switch (cmd) {
-            case 0x200000c: /* SENSOR_WDR: start with the request index */
-                dispatch_arg = arg + 1;
-                dispatch_dev = vic_dev;
-                dispatch = (int32_t (*)(void *, int32_t *))tx_isp_vic_start;
-                goto dispatch_call;
+    case 0x200000e: /* SENSOR_PREPARE_CHANGE, stock 0x60dc: VIC register 0 = 0x10 (#2123: the lift overwrote the pointer) */
+        *(uint32_t *)vic->reg_base = 0x10;
+        break;
 
-            case 0x200000e: /* SENSOR_PREPARE_CHANGE */
-                /* The OEM stores the control value into the register-base
-                 * slot itself instead of writing it to the mapped window. */
-                ((struct t40_vic_event_dev *)vic_dev)->reg_base = (void *)0x10;
-                break;
+    case 0x200000f: /* SENSOR_FINISH_CHANGE, stock 0x6100..0x612c: both VICs */
+        tx_isp_vic_start((uintptr_t)vic, 0);
+        return (int32_t)tx_isp_vic_start((uintptr_t)vic, 1);
 
-            case 0x200000f: /* SENSOR_FINISH_CHANGE */
-                tx_isp_vic_start((uintptr_t)vic_dev, 0);
-                dispatch_arg = (int32_t *)0x6070;
-                dispatch_dev = vic_dev;
-                dispatch = (int32_t (*)(void *, int32_t *))tx_isp_vic_start;
-                goto dispatch_call;
+    case 0x2000013: /* SENSOR_WDR_STOP: reset the channel control word */
+        ctrl = (uint32_t *)((uintptr_t)vic->reg_base + ((uint32_t)arg[1] << 16));
+        *(volatile uint32_t *)ctrl = 0;
+        *(volatile uint32_t *)ctrl = 4;
+        break;
 
-            case 0x2000013: /* SENSOR_WDR_STOP: reset the channel control word */
-                reg = ((struct t40_vic_event_dev *)vic_dev)->reg_base;
-                *(int32_t *)((uintptr_t)reg + ((int32_t)arg[1] << 16)) = 0;
-                *(int32_t *)((uintptr_t)reg + ((int32_t)arg[1] << 16)) = 4;
-                break;
+    case 0x2000017: /* copy the request block into the device */
+        memcpy(vic->config, arg, sizeof(vic->config));
+        break;
 
-            case 0x2000017: /* copy the request block into the device */
-                memcpy(((struct t40_vic_event_dev *)vic_dev)->config, arg,
-                       sizeof(((struct t40_vic_event_dev *)vic_dev)->config));
-                break;
+    case 0x2000018: /* store the request word at the mapped VIC index */
+        vic->request_word[tx_isp_vic_index_cal((uintptr_t)vic, (uint32_t)arg[1])] = (uint32_t)arg[0];
+        break;
 
-            case 0x2000018: /* store the request word at the mapped VIC index */
-                index = (uint32_t)tx_isp_vic_index_cal((uintptr_t)vic_dev,
-                                                       (uint32_t)arg[1]) +
-                        offsetof(struct t40_vic_event_dev, request_word) / sizeof(uint32_t);
-                *(int32_t *)((uintptr_t)vic_dev + (index << 2)) = *arg;
-                break;
-
-            case 0x2000019: /* hand the raw-frame request to the VIC */
-                dispatch_arg = arg;
-                dispatch_dev = vic_dev;
-                dispatch = (int32_t (*)(void *, int32_t *))ispvic_frame_get_raw;
-                goto dispatch_call;
-
-            default:
-                break;
-        }
+    case 0x2000019: /* hand the raw-frame request to the VIC */
+        return (int32_t)ispvic_frame_get_raw((uintptr_t)vic, (uintptr_t)arg);
     }
 
-    return 0;
-
-    /* Start, restart and raw-frame all tail-call one of the two handlers;
-     * the OEM shares a single indirect call site for them. */
-dispatch_call:
-    if (dispatch == (int32_t (*)(void *, int32_t *))tx_isp_vic_start)
-        return (int32_t)tx_isp_vic_start((uintptr_t)dispatch_dev, (uint32_t)(uintptr_t)dispatch_arg);
-    else if (dispatch == (int32_t (*)(void *, int32_t *))ispvic_frame_get_raw)
-        return (int32_t)ispvic_frame_get_raw((uintptr_t)dispatch_dev, (uintptr_t)dispatch_arg);
     return 0;
 }
 
@@ -33406,49 +33355,36 @@ int32_t subdev_sensor_ops_release_all_sensor(void *sd)
 	struct t40_rel_list_head *node, *prev, *next;
 	struct t40_rel_sensor_entry *entry;
 	struct t40_rel_i2c_client_view *client;
-	void *adapter;
-	int32_t sbus_type;
-	/* Both call targets are NULL in the compiled baseline (jalr through zero). */
-	int32_t (*put_adapter)(void *) = NULL;
-	int32_t (*unregister_device)(void) = NULL;
 
 	if (sd == NULL)
 		return -22;
 
 	if (vin->unknown_138 == 1) {
-		/* OEM line constant */
-		isp_printf(2, "[%s %d] [ %s:%d ] the devnode does't have been opened.\n", "subdev_sensor_ops_release_all_sensor", 39065, "subdev_sensor_ops_release_all_sensor", 39065);
+		isp_printf(2, "[%s %d] [ %s:%d ] the devnode does't have been opened.\n", "subdev_sensor_ops_release_all_sensor", 229, "subdev_sensor_ops_release_all_sensor", 229);
 		return -1;
 	}
 
-	do {
-		node = vin->sensors.next;
-		while (1) {
-			if (node == &vin->sensors)
-				return 0;
-			/* list_del(): unlink the node, poison with 0x100 / 0x200 */
-			prev = node->prev;
-			next = node->next;
-			next->prev = prev;
-			prev->next = next;
-			node->next = (struct t40_rel_list_head *)0x100;
-			node->prev = (struct t40_rel_list_head *)0x200;
-			entry = (struct t40_rel_sensor_entry *)((char *)node - 0x14);
-			sbus_type = entry->sbus_type;
-			if (sbus_type != 1)
-				break;
+	while ((node = vin->sensors.next) != &vin->sensors) {
+		/* list_del(): unlink the node, poison with 0x100 / 0x200 */
+		prev = node->prev;
+		next = node->next;
+		next->prev = prev;
+		prev->next = next;
+		node->next = (struct t40_rel_list_head *)0x100;
+		node->prev = (struct t40_rel_list_head *)0x200;
+		entry = (struct t40_rel_sensor_entry *)((char *)node - 0x14);
+		if (entry->sbus_type == 1) {
+			/* stock 0x7448..0x7464; the lift called two NULL pointers here (openimp #2123) */
 			client = entry->client;
-			adapter = client->adapter;
-			if (adapter != NULL)
-				put_adapter(adapter);
-			unregister_device();
-			node = vin->sensors.next;
+			if (client->adapter != NULL)
+				private_i2c_put_adapter(client->adapter);
+			private_i2c_unregister_device((uintptr_t)client);
+		} else if (entry->sbus_type != 2) {
+			isp_printf(2, "[%s %d] [ %s:%d ] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_all_sensor", 244, "subdev_sensor_ops_release_all_sensor", 244);
+			return -22;
 		}
-	} while (sbus_type == 2);
-
-	/* OEM line constant */
-	isp_printf(2, "[%s %d] [ %s:%d ] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_all_sensor", 39109, "subdev_sensor_ops_release_all_sensor", 39109);
-	return -22;
+	}
+	return 0;
 }
 
 /* OEM tx_isp_vin_slake_subdev (b311092b 0x74b8, openimp #539): drop one user of the video-in subdev (count +324).
@@ -34358,51 +34294,16 @@ struct t40_csi_ioctl_device {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009038 origin=fragment_seed original=csi_sensor_ops_ioctl */
 int32_t csi_sensor_ops_ioctl(uintptr_t csi_dev, uint32_t cmd, uintptr_t arg)
 {
-    uint32_t *event = 0;
-    uintptr_t *copy_fn = 0;
-    uintptr_t *arg_block = 0;
+    if (csi_dev == 0 || csi_dev >= 0xfffff001U)
+        return 0;
 
-    if (csi_dev == 0)
-        goto invalid;
+    if (cmd == 0x200000cU)          /* start the MIPI PHY for the channel passed in arg[1] */
+        csi_phy_start(csi_dev, ((const uint32_t *)arg)[1]);
+    else if (cmd == 0x2000017U)     /* cache the 24-byte argument block in the CSI device */
+        memcpy(((struct t40_csi_ioctl_device *)csi_dev)->payload, (const void *)arg,
+               sizeof(((struct t40_csi_ioctl_device *)csi_dev)->payload));
 
-    arg_block = (uintptr_t *)(csi_dev < -4095);
-
-    if (arg_block == 0)
-        goto invalid;
-
-    arg_block = (uintptr_t *)arg;
-    arg = 33554432;
-    event = (uint32_t *)(arg + 12);
-
-    /* 0x200000c: start the MIPI PHY for the channel passed in arg[1]. */
-    if (cmd == (uint32_t)event)
-        goto phy_start;
-
-    arg = arg + 23;
-
-    copy_fn = (uintptr_t *)&memcpy;
-    /* 0x2000017: cache the 24-byte argument block in the CSI device. */
-    if (cmd == (uint32_t)arg)
-        goto copy_payload;
-
-    return (int32_t)copy_fn;
-
-success:
-    copy_fn = 0;
-    return (int32_t)copy_fn;
-
-phy_start:
-    copy_fn = (uintptr_t *)csi_phy_start(csi_dev, *(uint32_t *)((char *)arg_block + 4));
-    goto success;
-
-copy_payload:
-    copy_fn = (uintptr_t *)memcpy(((struct t40_csi_ioctl_device *)csi_dev)->payload,
-                                  arg_block, sizeof(((struct t40_csi_ioctl_device *)csi_dev)->payload));
-    goto success;
-
-invalid:
-    copy_fn = 0;
-    return 0;
+    return 0;   /* also for every other command (stock 0x9104; openimp #2123: the lift returned &memcpy) */
 }
 
 /* CSI device slot used by the activate and slake paths: the per-channel
@@ -34512,74 +34413,33 @@ int tx_isp_csi_slake_subdev(void *sd_addr)
 {
     struct t40_csi_slake_subdev *sd = sd_addr;
     struct t40_csi_slake_dev *csi_dev;
-    int *state;
-    int stream_arg = 0;
-    int *handlep;
-    int clk_num;
+    struct t40_csi_stream_cmd off = { 0, 0 };
+    int32_t irq_flags = 0;
     int i;
-    void *clks;
-    int first = 0;
-    /* The OEM reaches its two stream hooks relative to isp_printf; the lift
-     * keeps that encoding (targets: csi_video_s_stream and csi_core_ops_init
-     * in the vendor address space). */
-    void (*stop_stream)(void *, int *) =
-        (void (*)(void *, int *))((unsigned long)(uintptr_t)&isp_printf000 - 28188);
-    void (*disable_core)(void *, int *) =
-        (void (*)(void *, int *))((unsigned long)(uintptr_t)&isp_printf000 - 31524);
 
-    if (sd_addr == NULL)
-        goto invalid;
-
-    if ((unsigned long)sd_addr >= 0xfffff001UL)
-        goto invalid;
-
+    if (sd == NULL || (unsigned long)sd >= 0xfffff001UL)
+        return -22;
     csi_dev = sd->csi_dev;
-    if (csi_dev == NULL)
-        goto invalid;
+    if (csi_dev == NULL || (unsigned long)csi_dev >= 0xfffff001UL)
+        return -22;
 
-    if ((unsigned long)csi_dev >= 0xfffff001UL)
-        goto invalid;
-
-    state = csi_dev->state;
-
-    while (1) {
-        int value = *state;
-
-        if (value == 4) {
-            stop_stream(sd, &stream_arg);
-            value = *state;
-        }
-
-        if (value == 3)
-            disable_core(sd, &stream_arg);
-
-        if (*state == 2)
-            *state = 1;
-
-        state++;
-
-        if (first != 0)
-            break;
-
-        first = 1;
+    /* stock 0x9420..0x94bc: streaming (4) -> stream off, initialised (3) -> core off, each with {0, channel}, then
+     * 2 -> 1 under the state lock (openimp #2123: the lift jumped to isp_printf - 28188 / - 31524) */
+    for (i = 0; i < 2; i++) {
+        off.channel = i;
+        if (csi_dev->state[i] == 4)
+            csi_video_s_stream(sd, &off);
+        if (csi_dev->state[i] == 3)
+            csi_core_ops_init((uintptr_t)sd, (uintptr_t)&off);
+        __private_spin_lock_irqsave((char *)csi_dev + T40_CSI_STREAM_LOCK_OFFSET, &irq_flags);
+        if (csi_dev->state[i] == 2)
+            csi_dev->state[i] = 1;
+        private_spin_unlock_irqrestore((uintptr_t)((char *)csi_dev + T40_CSI_STREAM_LOCK_OFFSET), (uintptr_t)irq_flags);
     }
 
-    clks = sd->clks;
-
-    if (clks != NULL && (unsigned long)clks < 0xfffff001UL) {
-        clk_num = sd->clk_num;
-        i = clk_num - 1;
-        handlep = (int *)((uintptr_t)clks + (clk_num << 2));
-
-        while (1) {
-            handlep = handlep - 1;
-
-            if (i < 0)
-                break;
-
-            i = i - 1;
-            private_clk_disable_unprepare(*handlep);
-        }
+    if (sd->clks != NULL && (unsigned long)sd->clks < 0xfffff001UL) {
+        for (i = sd->clk_num - 1; i >= 0; i--)
+            private_clk_disable_unprepare(((int *)sd->clks)[i]);
     }
 
     if (regtrace_csi_clks_enabled) {
@@ -34589,9 +34449,6 @@ int tx_isp_csi_slake_subdev(void *sd_addr)
     }
 
     return 0;
-
-invalid:
-    return -22;
 }
 
 /* OEM dump_csi_reg (tx-isp-t40.ko 0x19e88): print the CSI controller registers +0x00..+0x34 of regs[0] (csi+0xe8),
@@ -65644,11 +65501,15 @@ int32_t ispcore_irq_thread_handle(void)
  * chain's sensor-ops slot itself (it does not load release_all_sensor out of
  * the sensor-ops table), so that slot is typed as the callback here.
  */
+struct t40_release_sensor_ops {
+    int32_t (*release_all_sensor)(void *sd);    /* +0x00 */
+};
+
 struct t40_release_ops_chain {
     void *core_ops;
     void *video_ops;
     void *pad_ops;
-    int32_t (*sensor_release)(void);
+    struct t40_release_sensor_ops *sensor;      /* +0x0c */
 };
 
 struct t40_release_remote {
@@ -65661,56 +65522,24 @@ struct t40_release_core {
     struct t40_release_remote *remote[16];
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075a58 origin=model_output original=ispcore_sensor_ops_release_all_sensor */
+/* OEM ispcore_sensor_ops_release_all_sensor (0x75ae8): release_all_sensor(subdev) of every subdev in the 16 slots;
+ * no handler (-515) is skipped, the first other error ends the walk (openimp #2123: the lift called the ops table). */
 int32_t ispcore_sensor_ops_release_all_sensor(void *core_arg)
 {
     struct t40_release_core *core = core_arg;
-    struct t40_release_remote **slot = core->remote;
-    struct t40_release_remote **end = core->remote + ARRAY_SIZE(core->remote);
-    int32_t *result = 0;
+    unsigned int i;
+    int32_t ret;
 
-    while (1) {
-        struct t40_release_remote *remote = *slot;
+    for (i = 0; i < ARRAY_SIZE(core->remote); i++) {
+        struct t40_release_remote *remote = core->remote[i];
 
-        if (remote == NULL) {
-            result = -ENOIOCTLCMD;
-        } else {
-            uintptr_t ops = (uintptr_t)remote->ops;
-            int32_t (**release_slot)(void) =
-                (int32_t (**)(void))((char *)ops +
-                                     offsetof(struct t40_release_ops_chain, sensor_release));
-
-            if (release_slot == NULL) {
-                result = -ENOIOCTLCMD;
-            } else {
-                int32_t (*release)(void) = *release_slot;
-
-                if (release == NULL) {
-                    result = -ENOIOCTLCMD;
-                } else {
-                    result = release();
-
-                    if (result != 0) {
-                        if (result != -ENOIOCTLCMD) {
-                            break;
-                        }
-                        result = -ENOIOCTLCMD;
-                    }
-                }
-            }
-        }
-
-        slot++;
-
-        if (slot == end) {
-            if (result == -ENOIOCTLCMD) {
-                return 0;
-            }
-            break;
-        }
+        if (remote == NULL || remote->ops->sensor == NULL || remote->ops->sensor->release_all_sensor == NULL)
+            continue;
+        ret = remote->ops->sensor->release_all_sensor(remote);
+        if (ret != 0 && ret != -ENOIOCTLCMD)
+            return ret;
     }
-
-    return result;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000075af0 origin=fragment_seed original=ispcore_sensor_ops_ioctl */
