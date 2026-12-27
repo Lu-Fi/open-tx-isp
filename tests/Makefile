@@ -5547,6 +5547,13 @@ ORACLES += t31_binoracle_aeit
 t31_binoracle_aeit:
 	./t31_binoracle/run.sh aeit
 
+# openimp #2017: scene luma with the bin words _ae_parameter[38] / [39] against the stock 0x54d34
+.PHONY: t31_binoracle_scluma
+CHECK_TARGETS += t31_binoracle_scluma
+ORACLES += t31_binoracle_scluma
+t31_binoracle_scluma:
+	./t31_binoracle/run.sh scluma
+
 # openimp #1924: the parallel block runner of t33_binoracle_blocks loses no result (fake runner, no oracle inputs)
 .PHONY: t33_par_blocks_check
 CHECK_TARGETS += t33_par_blocks_check

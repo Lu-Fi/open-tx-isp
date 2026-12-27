@@ -10,6 +10,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A manual exposure written by the tuning tool takes effect. AE freeze before the first frame keeps that frame's exposure.
 - Test: `t31_binoracle_aeit` against stock 0x4e640, `t31_ae_ctrls_check`.
 
+## 2026-12-28: T31 AE starts from the real minimum exposure (openimp #2017)
+- The AE split began at 1 line / 1.0 / 1.0 instead of the minimum of tuning bin, sensor and `tisp_ae_s_min`
+  (`ae_exp_th[4]`, `[5]`, `[7]`): in bright scenes it asked for times below the sensor minimum and the gain fell below 1.0.
+- The walk back over the anti-flicker nodes divides by the minimum time once, not at every node.
+- Scene luma uses the bin words `_ae_parameter[38]` / `[39]`, the brightest histogram bin and the 15-frame history of stock.
+- Test: `t31_ae0_tune2_check` with any minimum exposure, `t31_binoracle_scluma`.
+
 ## 2026-12-28: T31 pinned integration time holds in bright scenes (openimp #2019)
 - With a manual integration time (SetExpr, SetAeAttr) and a scene brighter than that time at 1x gain, the AE shortened the
   time and never went back. It now stays, as in stock `ae0_tune2` (0x51044..0x51048); the picture gets too bright instead.
