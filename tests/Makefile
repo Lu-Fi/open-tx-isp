@@ -5339,6 +5339,13 @@ ORACLES += t40_ram_2505_check
 t40_ram_2505_check:
 	sh ./check_t40_ram_2505.sh --mutate
 
+# openimp #2505: T40 hand state specs of seven functions the generated specs cannot compare, vs the vendor ko
+.PHONY: t40_hand_2505_oracle
+CHECK_TARGETS += t40_hand_2505_oracle
+ORACLES += t40_hand_2505_oracle
+t40_hand_2505_oracle:
+	sh ./t40_hand_2505_oracle.sh --mutate
+
 .PHONY: t40_wdr_regs_539_host
 CHECK_TARGETS += t40_wdr_regs_539_host
 ORACLES += t40_wdr_regs_539_oracle
