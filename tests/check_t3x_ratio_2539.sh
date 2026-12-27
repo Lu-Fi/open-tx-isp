@@ -38,7 +38,10 @@ check() {	# $1 = the driver directory
 		{ echo "$n: the ratio glue is not called everywhere"; return 1; }
 }
 check "$D" || exit 1
-if [ -r "${T33_OEM_KO:-}" ] && python3 -c "import unicorn, elftools" 2> /dev/null; then
+if [ -n "${T32_OEM_KO:-}" ] && [ "${T33_OEM_KO:-}" = "$T32_OEM_KO" ]; then
+	# the merge oracle's T32 pass hands the T32 module over in both variables; the T33 part runs in its T33 pass
+	echo "$n: T33 vendor part left to the T33 pass (T33_OEM_KO is the T32 module)"
+elif [ -r "${T33_OEM_KO:-}" ] && python3 -c "import unicorn, elftools" 2> /dev/null; then
 	python3 "$H/t33_ratio_2539_oracle.py" "$T33_OEM_KO" "$D" || exit 1
 else
 	echo "$n: vendor part SKIP (T33_OEM_KO / python3 unicorn+pyelftools missing)"
