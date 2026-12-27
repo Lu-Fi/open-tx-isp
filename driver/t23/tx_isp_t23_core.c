@@ -67,6 +67,7 @@
 #include <linux/mutex.h>
 #include "../include/tx_isp/tx_isp_tuning_buf.h"
 #include <linux/workqueue.h>
+#include "tx_isp_t23_dead_data.inc"
 #include <linux/wait.h>
 #include <linux/kthread.h>
 #include <net/addrconf.h>
@@ -52467,7 +52468,7 @@ int32_t tiziano_af_params_refresh(void)
         unsigned char *dst;
         uint32_t src;
         uint32_t len;
-    } t[] = {
+    } t[] T23_DEAD_RODATA(af_params) = {
         { data_98848, 0x27c74, 144 },   /* stAFParam_Zone */
         { data_98814, 0x27d04, 52 },    /* stAFParam_ThresEnable */
         { data_98800, 0x27d38, 20 },    /* stAFParam_FIR0_V */

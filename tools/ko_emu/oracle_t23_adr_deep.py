@@ -79,7 +79,11 @@ a = ap.parse_args()
 REDRAW = [int(x) for x in str(a.redraw).split(",")]
 ARGS, TPS, PTRS, CTRL = FUNCS[a.func]
 ROFF = {r: o for r, o, _, _ in RANGES}; size = {r: n for r, _, n, _ in RANGES}
-V = KoEmu(a.vendor, max_insns=int(os.environ.get("VMAX", 4_000_000))); O = KoEmu(a.ours, max_insns=int(os.environ.get("OMAX", 8_000_000)))
+# kmalloc_caches: a table of its own, word i = the cache of 1 << i bytes (openimp #2505)
+CACHES = 0x6ff00000
+class KmEmu(KoEmu):
+    def _stub(self, name): return CACHES if name == "kmalloc_caches" else KoEmu._stub(self, name)
+V = KmEmu(a.vendor, max_insns=int(os.environ.get("VMAX", 4_000_000))); O = KmEmu(a.ours, max_insns=int(os.environ.get("OMAX", 8_000_000)))
 for e in (V, O): e.gp = e.alloc(8192, bytes(8192), align=8192)
 secidx = {s.name: i for i, s in enumerate(V.elf.iter_sections())}
 base = {id(V): {r: V.secbase[secidx["." + r]] + off for r, off, _, _ in RANGES},
@@ -151,6 +155,18 @@ for e in (V, O):
                 v = f(); e.set_reg(UC_MIPS_REG_V0, v); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
             e.uc.hook_add(UC_HOOK_CODE, h, None, ad, ad)
         else: e.hle[name] = f
+SLAB = {"alloc": 0, "past": 0, "ours": 0}; BLK = {}
+def kmalloc_class(e):
+    i = (e.get_reg(UC_MIPS_REG_A0) - CACHES - 0x100) // 16
+    if not 5 <= i < 14: raise SystemExit("kmem_cache_alloc: not a kmalloc cache (%#x)" % e.get_reg(UC_MIPS_REG_A0))
+    if e is O: SLAB["ours"] += 1         # the fixed pool did not serve it
+    p = e.alloc((1 << i) + 64, bytes(1 << i) + b"\xa5" * 64)
+    if e is V: BLK[p] = 1 << i; SLAB["alloc"] += 1
+    return p
+def kfree_check(e):
+    p = e.get_reg(UC_MIPS_REG_A0); n = BLK.pop(p, None)
+    if n and e.read(p + n, 64) != b"\xa5" * 64: SLAB["past"] += 1
+    return 0
 def valloc(e):
     n = e.get_reg(UC_MIPS_REG_A0)
     if n == 0 or n > (1 << 20): return 0
@@ -162,8 +178,11 @@ for e in (V, O):
     for nm in ("vmalloc", "private_vmalloc", "kmalloc", "__kmalloc", "private_kmalloc"): e.hle[nm] = valloc
     for nm in ("vfree", "private_vfree", "kfree", "private_kfree"): e.hle[nm] = lambda e: 0
     # #1491: stock tisp_defog_soft_process takes its seven scratch buffers with kmem_cache_alloc(kmalloc_caches[7..10])
-    # (128..1024 bytes; ours: a fixed pool, t23_adrlift_slab_alloc): a fresh zeroed 1024-byte block per call
-    e.hle["kmem_cache_alloc"] = lambda e: e.alloc(1024, bytes(1024))
+    # (128..1024 bytes; ours: a fixed pool, t23_adrlift_slab_alloc): a fresh zeroed block of the class with a guard
+    # behind it that kfree checks (#2505: our pool has exactly these classes, so nothing may write past one)
+    e.uc.mem_map(CACHES, 0x1000); e.write(CACHES, struct.pack("<14I", *[CACHES + 0x100 + 16 * i for i in range(14)]))
+    e.hle["kmem_cache_alloc"] = kmalloc_class
+V.hle["kfree"] = kfree_check
 # openimp #1391 (beyond vendor, user OK 2026-12-12): our subsection clamps its histogram bin index to 0..511, the stock
 # does not.  The four stock bin loads (subsection 0x2a780 / 0x2a8b8 / 0x2aa1c / 0x2aa20) flag a state whose index
 # leaves the 512 bins; such a state is counted as "clamp" and not compared (outside the vendor-defined domain).
@@ -347,6 +366,7 @@ if os.environ.get("COVMAP"):      # never-run vendor ranges (module .text offset
         if _rr and x == _rr[-1][1] + 4: _rr[-1][1] = x
         else: _rr.append([x, x])
     print("never run:", " ".join("%x-%x" % (b + _o, c + _o) for b, c in _rr))
+print("slab: %d stock blocks, %d written past their class; %d of ours not served by the pool" % (SLAB["alloc"], SLAB["past"], SLAB["ours"]))
 print("oracle_t23_adr_deep %s: %d cases, %d mismatches; vendor insns run %d/%d; never run: %s; coverage %s; stops %s" % (
       a.func, a.n, bad, len(SEEN), VSIZE // 4, " ".join("%x" % (x - FN[id(V)] + V.symaddr[a.func] - V.secbase[secidx[".text"]]) for x in miss[:10]) or "-",
       " ".join("%s:%d" % kv for kv in sorted(cv.items())), stops or "-"))
@@ -358,4 +378,5 @@ MINC = int(os.environ.get("MIN_COMPARED", (a.n + 1) // 2))
 if cv.get("compared", 0) < MINC:
     print("oracle_t23_adr_deep %s: only %d of %d states compared (MIN_COMPARED=%d): harness blind" % (a.func, cv.get("compared", 0),
           a.n, MINC)); sys.exit(1)
+if SLAB["past"] or SLAB["ours"]: sys.exit(1)
 sys.exit(1 if bad else 0)

@@ -179,6 +179,18 @@ Compare `.data` + `.bss` with stock, not `.bss` alone: the tuning banks are
 in `.bss` here and in `.data` there. What is left above stock: `.rodata` and
 strings 17 KB, data of functions stock does not have 13 KB.
 
+## Data of dropped functions (T23, Lu-Fi/openimp#2505)
+
+`--gc-sections` works per section. Functions have one each, data has not
+(`-fsection-anchors` needs the common `.bss` / `.data` / `.rodata`; without
+anchors `.text` grows by 10 KB). So data of a dropped function stays, and a
+table of function pointers in `.rodata` keeps the functions as well. Such
+objects get a section of their own: `driver/t23/tx_isp_t23_dead_data.inc`.
+To find candidates build with `-fdata-sections -fno-section-anchors` and
+read the `--print-gc-sections` output of the link. T23 2026-12-27: RAM kept
+after loading 943,382 -> 883,846 bytes, stock 855,317;
+`tests/check_t23_ram_budget.sh` (run by `build_local.sh`) holds the limit.
+
 ## Dead ISR chain and event queues (T23, Lu-Fi/openimp#224)
 
 The hand-written `isp_irq_handle` dispatches the core status bits itself and
