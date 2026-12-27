@@ -6162,3 +6162,10 @@ t31_probe_undo_2009_check:
 ORACLES += t31_binoracle_bv1203
 t31_binoracle_bv1203:
 	./t31_binoracle/run.sh bv1203
+
+# openimp #1203: T31 full MDNS parameter block: one refresh at the end with the temper strength (stock loses it)
+.PHONY: t31_mdns_bulk_1203_check
+CHECK_TARGETS += t31_mdns_bulk_1203_check
+t31_mdns_bulk_1203_check:
+	sh ./check_t31_mdns_bulk_1203.sh
+	sh ./check_t31_mdns_bulk_1203.sh --mutate

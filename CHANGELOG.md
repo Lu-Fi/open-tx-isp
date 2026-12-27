@@ -33,6 +33,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
   Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
 
+## 2026-12-27: T31 a full MDNS parameter block keeps the temper strength: proven better than the stock (openimp #1203)
+
+- No code change. The stock module loses the user's strength when a tuning tool writes a full block, and loses the block
+  at the next strength set; ours keeps both. Rows with the measurements in docs/BEYOND_VENDOR.md, also for
+  `tisp_s_ae_it_max(0)` (stock: picture mean 121 -> 35) and the event id check.
+- Test: `t31_mdns_bulk_1203_check` (5 mutants; runs the stock module when it is available).
+
 ## 2026-12-27: T31 five small deviations follow the stock module again (openimp #1203)
 
 - No effect in normal use; there was no proof that ours was better:
