@@ -57,7 +57,9 @@ T23_REFRESH_ADAPTER(tiziano_ydns_dn_params_refresh)
 
 #define T23_REFRESH_STEP(name) { t23_refresh_##name }
 
-static const struct tx_isp_callback_step t23_mode_refresh_steps[] = {
+/* nothing calls the profile: in a section of its own the table does not keep the 17 refreshes (openimp #2505) */
+#define T23_MODE_DEAD __attribute__((section(".rodata.dead_mode")))
+static const struct tx_isp_callback_step t23_mode_refresh_steps[] T23_MODE_DEAD = {
 	T23_REFRESH_STEP(tiziano_defog_dn_params_refresh),
 	T23_REFRESH_STEP(tiziano_ae_dn_params_refresh),
 	T23_REFRESH_STEP(tiziano_awb_dn_params_refresh),
@@ -77,7 +79,7 @@ static const struct tx_isp_callback_step t23_mode_refresh_steps[] = {
 	T23_REFRESH_STEP(tiziano_ydns_dn_params_refresh),
 };
 
-static const struct tx_isp_callback_plan t23_mode_refresh_plan = {
+static const struct tx_isp_callback_plan t23_mode_refresh_plan T23_MODE_DEAD = {
 	.steps = t23_mode_refresh_steps,
 	.count = sizeof(t23_mode_refresh_steps) /
 		 sizeof(t23_mode_refresh_steps[0]),

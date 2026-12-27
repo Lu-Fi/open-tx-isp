@@ -21,6 +21,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The 4 KB scratch and the cache of `lift_xlate` go with that function, which the shipped module does not use.
 - Tests: `t21_ram_2505_check` (7 mutants); `build_local.sh` refuses a default T21 module above 647,000 bytes.
 
+## 2026-12-27: T23 module keeps 59 KB less RAM (openimp #2505)
+
+- RAM kept after loading 943,382 -> 883,846 bytes (stock 855,317), `.bss` 418,724 -> 373,448. The linker drops functions without
+  a caller, but not their data: with section anchors the whole unit has one `.bss` and one `.data`. The 63 objects that only such
+  functions use (33.7 KB, e.g. `lsc_a_lut`, `_ls_w_lut`, `adr_hist`) are in sections of their own now (`tx_isp_t23_dead_data.inc`)
+  and go with them. Two tables did the same to 8.7 KB of lifted code (day / night profile in `tx_isp_t23_mode.c`, AF parameters).
+- The scratch pool of the defog run has the seven slab classes of stock (3,328 instead of 8,192 bytes).
+- The 12 KB state of the flicker detector (`ae_flicker_detect`, `antiflicker_auto`, both off by default) is allocated when one
+  of the switches is set for the first time; the write fails with ENOMEM when there is no memory.
+- No change in any other function. Not the T40 case: T23 has no oversized stand-ins; what is left above stock are functions
+  stock does not have (session values, AE replay, AWB states).
+- Tests: `t23_ram_2505_check` (14 mutants), the defog oracle checks the class of every scratch block (none written past its end),
+  `build_local.sh` refuses a default T23 module above 888,000 bytes.
+
 ## 2026-12-27: raw register and tuning dumps left the tree (openimp #2501)
 
 - `docs/extracted/` (raw dumps of the stock T40 module's register and tuning banks, two function extracts) is removed; the
