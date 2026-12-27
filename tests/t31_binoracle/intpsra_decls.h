@@ -1,7 +1,7 @@
 /* generated for tests/t31_binoracle/intpsra.c (openimp #1770): dummy state of the six extracted gain interpolators;
  * tisp_simple_intp is trapped, so only the gain split and the call order are compared.  Regenerate from the
  * undeclared names of a -fsyntax-only build (assigned names: scalars, *_now: pointers, others: curves). */
-uint32_t ctr_eh_thres_intp, ctr_el_thres_intp, ctr_md_thres_intp, ctr_stren_intp, data_9a9d0, dpc_d_m1_dthres_intp;
+uint32_t ctr_eh_thres_intp, ctr_el_thres_intp, ctr_md_thres_intp, ctr_stren_intp, dpc_d_m1_dthres_intp;
 uint32_t dpc_d_m1_fthres_intp, dpc_d_m2_hthres_intp, dpc_d_m2_level_intp, dpc_d_m2_lthres_intp, dpc_d_m2_p0_d1_thres_intp, dpc_d_m2_p0_d2_thres_intp;
 uint32_t dpc_d_m2_p1_d1_thres_intp, dpc_d_m2_p1_d2_thres_intp, dpc_d_m2_p2_d1_thres_intp, dpc_d_m2_p2_d2_thres_intp, dpc_d_m2_p3_d1_thres_intp, dpc_d_m2_p3_d2_thres_intp;
 uint32_t dpc_d_m3_dthres_intp, dpc_d_m3_fthres_intp, mdns_c_ass_thr_adj_seg_intp, mdns_c_ass_thr_adj_value0_intp, mdns_c_ass_thr_adj_value1_intp, mdns_c_ass_thr_adj_value2_intp;
