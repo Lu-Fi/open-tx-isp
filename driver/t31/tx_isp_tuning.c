@@ -3943,15 +3943,13 @@ static uint32_t IspAeFlag = 1;     /* AE initial convergence flag — OEM sets t
 /* OEM analog/digital gain state for tisp_set_ae0_ag */
 static uint32_t ag_new = 0x400;    /* Current analog gain (Q10) */
 static uint32_t dg_new = 0x400;    /* Current digital gain (Q10) */
-static uint32_t data_c46a0 = 0x400; /* Cached applied sensor analog gain */
-static uint32_t data_c46a4 = 0x400; /* Cached applied sensor digital gain */
-static uint32_t data_c46ac = 0x400; /* Cached ISP compensation digital gain */
+/* The applied exposure is tisp_ae_ctrls[1..4] (sensor analog gain, sensor digital gain, IT in lines, ISP digital gain),
+ * the one storage of the stock module (0x4e694, 0x519a0, 0x519c8, 0x51a20; openimp #1879); 0 until the first frame. */
 static uint32_t ae0_req_ag = 0x400;  /* Carried AE-requested analog gain */
 static uint32_t ae0_req_dg = 0x400;  /* Carried AE-requested digital gain */
 
 /* OEM gain register/limit references */
 static uint32_t ae_requested_ag = 0x400; /* Last REQUESTED AG (before sensor quantization) */
-static uint32_t data_c46a8 = 0x400; /* Max integration time (tuning param) */
 /* OEM data_c46b0 / data_c46bc are fields of the AE control object (0xc469c): tisp_ae_ctrls[5] = max analog gain and [8] = max ISP
  * digital gain, filled from the IQ bin ae_exp_th at AE init and by SetMaxAgain / SetMaxIspDgain (openimp #551). */
 static uint32_t data_c4714 = 0; /* Minimum integration time */
@@ -4117,10 +4115,8 @@ static inline uint32_t tisp_ae_gain_floor(uint32_t v)
  * short-frame (WDR) fields follow the same pattern through words 24, 16,
  * 17, 26 and 37 and are only stored.  The converging flag is cleared.
  *
- * The stock AE reads the held tuple straight from the control object.
- * This driver's hold path (tisp_set_sensor_integration_time and
- * tisp_set_ae0_ag) applies data_c46a8/c46a0/c46a4/c46ac instead, so the
- * accepted values are copied there too.  A gain flag without full manual
+ * The hold path (tisp_set_sensor_integration_time and tisp_set_ae0_ag)
+ * applies the held tuple straight from here.  A gain flag without full manual
  * holds the other gains at their current values, since this AE holds all
  * gains together.  Previously only ctrls[0] was set, which froze AE at the
  * old values without applying anything (B13). */
@@ -4132,31 +4128,19 @@ static int tisp_ae_manual_set(const uint32_t *w)
 		tisp_ae_ctrls[2] = tisp_ae_gain_floor(w[2]);
 		tisp_ae_ctrls[3] = w[3];
 		tisp_ae_ctrls[4] = tisp_ae_gain_floor(w[4]);
-		data_c46a8 = tisp_ae_ctrls[3];
-		data_c46a0 = tisp_ae_ctrls[1];
-		data_c46a4 = tisp_ae_ctrls[2];
-		data_c46ac = tisp_ae_ctrls[4];
 	} else {
 		tisp_ae_ctrls[13] = w[13];
-		if (w[13]) {
+		if (w[13])
 			tisp_ae_ctrls[3] = w[3];
-			data_c46a8 = w[3];
-		}
 		tisp_ae_ctrls[14] = w[14];
-		if (w[14]) {
+		if (w[14])
 			tisp_ae_ctrls[1] = tisp_ae_gain_floor(w[1]);
-			data_c46a0 = tisp_ae_ctrls[1];
-		}
 		tisp_ae_ctrls[15] = w[15];
-		if (w[15]) {
+		if (w[15])
 			tisp_ae_ctrls[4] = tisp_ae_gain_floor(w[4]);
-			data_c46ac = tisp_ae_ctrls[4];
-		}
 		tisp_ae_ctrls[36] = w[36];
-		if (w[36]) {
+		if (w[36])
 			tisp_ae_ctrls[2] = tisp_ae_gain_floor(w[2]);
-			data_c46a4 = tisp_ae_ctrls[2];
-		}
 	}
 
 	/* Short (WDR) frame: stored only; AE1 is not implemented here. */
@@ -4203,7 +4187,7 @@ static int tisp_set_ae_freeze(uint32_t mode)
 
 	ae_freeze = mode;
 	pr_info("AE_FREEZE: mode=%u it=%u ag=0x%x sdg=0x%x isp_dg=0x%x\n",
-		mode, data_c46a8, data_c46a0, data_c46a4, data_c46ac);
+		mode, tisp_ae_ctrls[3], tisp_ae_ctrls[1], tisp_ae_ctrls[2], tisp_ae_ctrls[4]);
 	return 0;
 }
 
@@ -5368,9 +5352,9 @@ static void ae0_tune2_init(struct ae0_tune *t, uint32_t wmean, uint32_t sample)
         t->cur_dg = 0x400;
     }
     if (t->cur_ag == 0)
-        t->cur_ag = data_c46a0 ? data_c46a0 : 0x400;
+        t->cur_ag = tisp_ae_ctrls[1] ? tisp_ae_ctrls[1] : 0x400;
     if (t->cur_dg == 0)
-        t->cur_dg = data_c46ac ? data_c46ac : 0x400;
+        t->cur_dg = tisp_ae_ctrls[4] ? tisp_ae_ctrls[4] : 0x400;
 
     /* OEM arg21-26: deflicker-limited max IT, max AG / DG */
     t->max_it = tisp_ae_effective_max_it();
@@ -5686,15 +5670,15 @@ static void ae0_tune2_new_ev(struct ae0_tune *t, uint32_t ev_ratio)
     }
 }
 
-/* Phase H, mode 1 (OEM 0x50b4c): IT at least the reference IT data_c46a8 (max_it at most, written back), then AG,
+/* Phase H, mode 1 (OEM 0x50b4c): IT at least the reference IT tisp_ae_ctrls[3] (max_it at most, written back), then AG,
  * then DG up to their limits. */
 static enum ae0_gain_next ae0_tune2_gains_ref_it(struct ae0_tune *t)
 {
-    uint32_t prec = t->prec, ref_it = data_c46a8, it_q, need;
+    uint32_t prec = t->prec, ref_it = tisp_ae_ctrls[3], it_q, need;
 
     if (t->it < ref_it)
         t->it = ref_it < t->max_it ? ref_it : t->max_it;
-    data_c46a8 = t->it;
+    tisp_ae_ctrls[3] = t->it;
     it_q = t->it << t->qm;
     s4_2_flag = 0;
 
@@ -6047,9 +6031,9 @@ static void tisp_set_ae0_ag(uint32_t ag, uint32_t dg)
      * skipped in data_b2f04 instead. */
 
     /* OEM: Handle tisp_ae_ctrls override */
-    if (tisp_ae_gain_hold_active()) {
-        ag = data_c46a0;
-        dg = fix_point_mult2_32(q, data_c46a4, data_c46ac);
+    if (tisp_ae_gain_hold_active() && (tisp_ae_ctrls[0] != 0 || tisp_ae_ctrls[1] != 0)) {     /* a freeze before the first frame keeps that frame */
+        ag = tisp_ae_ctrls[1];
+        dg = fix_point_mult2_32(q, tisp_ae_ctrls[2], tisp_ae_ctrls[4]);
     }
 
     if (ag == 0)
@@ -6060,12 +6044,12 @@ static void tisp_set_ae0_ag(uint32_t ag, uint32_t dg)
     /* Step 1: Set analog gain — sensor clips to real max, returns actual */
     actual_ag = tisp_set_sensor_analog_gain(ag);
     ag_new = actual_ag;
-    data_c46a0 = actual_ag;
+    tisp_ae_ctrls[1] = actual_ag;
 
     /* Step 2: Set digital gain — sensor clips, returns actual */
     actual_dg = tisp_set_sensor_digital_gain_short(dg);
     dg_new = actual_dg;
-    data_c46a4 = actual_dg;
+    tisp_ae_ctrls[2] = actual_dg;
 
     /* Step 3: Compute compensation digital gain.
      * If sensor couldn't provide full AG, push overflow into DG.
@@ -6091,7 +6075,7 @@ static void tisp_set_ae0_ag(uint32_t ag, uint32_t dg)
 
     /* Store the compensated digital gain */
     dg_new = dg_comp;
-    data_c46ac = dg_comp;
+    tisp_ae_ctrls[4] = dg_comp;
     ae0_req_ag = ag;
     ae0_req_dg = dg;
 
@@ -6291,8 +6275,8 @@ static int tiziano_ae0_fpga_run(void)
     /* Preserve the BSS-zeroed live IT on the first frame.  ae0_tune2 emits a
      * safe one-line first result, then increases EV through the generated
      * anti-flicker nodes. */
-    if (new_ag == 0) new_ag = data_c46a0 ? data_c46a0 : 0x400;
-    if (new_dg == 0) new_dg = data_c46ac ? data_c46ac : 0x400;
+    if (new_ag == 0) new_ag = tisp_ae_ctrls[1] ? tisp_ae_ctrls[1] : 0x400;
+    if (new_dg == 0) new_dg = tisp_ae_ctrls[4] ? tisp_ae_ctrls[4] : 0x400;
 
     /* OEM arg27 is the measured post-histogram scene luma (var_54 in HLIL).
      * ae0_tune2 keeps a FIFO of measured luma, compares its weighted average
@@ -7299,7 +7283,7 @@ static int tisp_g_ev_attr(uint32_t *ev_buffer, struct isp_tuning_data *tuning)
 	if (!total_height)
 		total_height = 1;
 
-	ev_buffer[0] = data_c46a8;
+	ev_buffer[0] = tisp_ae_ctrls[3];
 	ev_buffer[1] = data_c46c0 >> 10;
 	/*
 	 * OEM data_a2e34 is the packed fps rational and data_a2e46 is the
@@ -7311,18 +7295,18 @@ static int tisp_g_ev_attr(uint32_t *ev_buffer, struct isp_tuning_data *tuning)
 	ev_buffer[3] = tisp_log2_fixed_to_fixed(data_c46c0, 10, 16);
 
 	/* Applied gains, followed by their combined linear Q10 gain. */
-	ev_buffer[4] = tisp_log2_fixed_to_fixed(data_c46a0, 10, 5);
-	ev_buffer[5] = tisp_log2_fixed_to_fixed(data_c46ac, 10, 5);
+	ev_buffer[4] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[1], 10, 5);
+	ev_buffer[5] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[4], 10, 5);
 	/* OEM: zx.d(data_c46c4:2.w), the integer part of the Q16 log2 total
 	 * gain ("ISP Tgain DB"); the low half is only the fraction */
 	ev_buffer[6] = data_c46c4 >> 16;
-	total = fix_point_mult2_32(10, data_c46a0, data_c46ac);
+	total = fix_point_mult2_32(10, tisp_ae_ctrls[1], tisp_ae_ctrls[4]);
 	ev_buffer[7] = total >> 2;
 
 	/* Advertised limits and live sensor digital gain. */
 	ev_buffer[8] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[5] + 4, 10, 5);
 	ev_buffer[9] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[8] + 4, 10, 5);
-	ev_buffer[10] = tisp_log2_fixed_to_fixed(data_c46a4, 10, 5);
+	ev_buffer[10] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[2], 10, 5);
 	/* OEM: log2 of data_c46b4, the AE0 sensor digital gain limit (Q10),
 	 * which this driver keeps in tisp_ae_ctrls[6] */
 	ev_buffer[11] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[6] ?
@@ -32294,14 +32278,14 @@ int tisp_ae_algo_handle(void *attr)
     if (alloc_it && alloc_it != it)
         ag = fix_point_div_32(10, fix_point_mult2_32(10, ag, it << 10), alloc_it << 10);
     data_b2ef4(alloc_it, 0);
-    data_c46a8 = alloc_it;
+    tisp_ae_ctrls[3] = alloc_it;
     _ae_reg.data[0] = alloc_it;
     log2v = data_b2ee0(tisp_log2_fixed_to_fixed(ag << 6, 0x10, 0x10), &sensor_ag);
     ag_act = tisp_math_exp2(log2v, 0x10, 0x10) >> 6;
     if (!ag_act)
         ag_act = 0x400;
     data_b2f04((uint32_t)(uint16_t)sensor_ag, 0);
-    data_c46a4 = 0x400;
+    tisp_ae_ctrls[2] = 0x400;
     isp_dg = fix_point_mult2_32(10, in[7] ? in[7] : 0x400,
                                 fix_point_div_32(10, fix_point_mult2_32(10, in[5] ? in[5] : 0x400,
                                                                         in[6] ? in[6] : 0x400),
@@ -32309,7 +32293,7 @@ int tisp_ae_algo_handle(void *attr)
     isp_dg &= 0xffff;
     system_reg_write_ae(3, 0x1030, (isp_dg << 16) | isp_dg);
     system_reg_write_ae(3, 0x1034, (isp_dg << 16) | isp_dg);
-    data_c46ac = isp_dg;
+    tisp_ae_ctrls[4] = isp_dg;
     ev = fix_point_mult2_32(10, fix_point_mult3_32(10, alloc_it << 10, ag_act, 0x400), isp_dg);
     tg = fix_point_mult3_32(10, ag_act, 0x400, isp_dg);
     if (ev != ta_custom_ev) {
@@ -32336,7 +32320,7 @@ int tisp_ae_algo_handle(void *attr)
         e.event_id = 5;
         e.args[0] = tisp_log2_fixed_to_fixed(ag_act << 6, 0x10, 0x10);
         tisp_event_push(&e);
-        data_c46a0 = ag_act;
+        tisp_ae_ctrls[1] = ag_act;
         data_c46c8 = e.args[0];
         ta_custom_again = ag_act;
     }
@@ -32429,11 +32413,11 @@ int tx_isp_get_ae_algo_handle(void __user *arg)
 
     /* ISP core state */
     info->wdr_mode = ae_wdr_mode;
-    info->dg_low = (uint16_t)data_c46a4;
-    info->dg_high = (uint16_t)data_c46ac;
-    info->it_max = data_c46a8;
+    info->dg_low = (uint16_t)tisp_ae_ctrls[2];
+    info->dg_high = (uint16_t)tisp_ae_ctrls[4];
+    info->it_max = tisp_ae_ctrls[3];
     info->it = _ae_reg.data[0];
-    info->again = data_c46a0;
+    info->again = tisp_ae_ctrls[1];
 
 #line 33611
     /* OEM: copy entire 0x7d8 bytes to userspace */
@@ -32727,17 +32711,18 @@ static void tisp_set_sensor_integration_time(uint32_t time)
     pr_debug("tisp_set_sensor_integration_time: Setting integration time to %u\n", time);
 
     /* OEM EXACT (0x4e5f0): Branch on tisp_ae_ctrls[0], NOT WDR mode.
-     * When ctrls[0] != 0: use cached IT (data_c46a8), update cache+AG
+     * When ctrls[0] != 0: use the held IT ctrls[3], update it
      * When ctrls[0] == 0: use requested IT, adjust AG if clipped */
     /* Stock 0x4ef2c-0x4ef58 tests ctrls[0] (full manual) only: with the IT
      * pin alone (ctrls[13]) the AE itself keeps the IT (ref-IT split) and
      * its result is written.  The freeze flags are this driver's own. */
-    if (tisp_ae_ctrls[0] != 0 || ae_freeze != 0 || ae_freeze_integration != 0) {
+    if (tisp_ae_ctrls[0] != 0 ||
+        (tisp_ae_ctrls[3] != 0 && (ae_freeze != 0 || ae_freeze_integration != 0))) {
         /* AE ctrl active: use cached IT value */
         void *sensor_token = NULL;
-        int32_t allocated_time = data_b2eec(data_c46a8, &sensor_token);
+        int32_t allocated_time = data_b2eec(tisp_ae_ctrls[3], &sensor_token);
         _ae_reg.data[0] = allocated_time;
-        data_c46a8 = allocated_time;
+        tisp_ae_ctrls[3] = allocated_time;
         /* OEM: set_integration_time with allocated value */
         data_b2ef4(allocated_time, 0);
     } else {
@@ -32757,7 +32742,7 @@ static void tisp_set_sensor_integration_time(uint32_t time)
 
         /* OEM: set_integration_time, then cache */
         data_b2ef4(allocated_time, 0);
-        data_c46a8 = _ae_reg.data[0];
+        tisp_ae_ctrls[3] = _ae_reg.data[0];
     }
 }
 
