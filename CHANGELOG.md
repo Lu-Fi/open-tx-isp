@@ -38,6 +38,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   now `regtrace_t23_probe_unwind`. The frame source left channel 0 registered (stock does, too).
 - insmod fails when one of the devices did not probe (before: it loaded, and a stream "started" without input), and when
   a device node name is taken (before: "already exists", success). rmmod removes /proc/jz/isp before the devices it reads.
+- `tests/t23_fs_probe_fail_2106.py` runs the frame source probe with a node that cannot be registered on channel 0, 1 and 2:
+  no node, memory, clock reference or pad is left (16 mutants).
 
 ## 2026-12-27: T23 /dev/framechanN answers GET_FMT and QUERYBUF, refuses unknown commands (openimp #2090, part)
 - `driver/t23/tx_isp_t23_core.c`, default frame path: GET_FMT returned 0 and wrote nothing, QUERYBUF did not fill the
