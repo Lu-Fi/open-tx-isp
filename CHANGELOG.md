@@ -59,6 +59,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   batch, red under `T41_ORACLE_STRICT` / `T40_ORACLE_STRICT`). A real mismatch or coverage miss still fails (user OK
   2026-12-24). Guard `t41_wdr_bins_1826_check`.
 
+## 2026-12-27: T40 module needs less RAM than the stock module (openimp #2505, #1932)
+- Loaded size 1,086,819 -> 742,155 bytes, stock 759,977 (same sum; `.modinfo` is not kept by the loader). `.bss` 393,840 -> 62,064.
+- The surplus was .bss: 16 and 64 KB stand-ins of the lift for objects of a few bytes. They have the stock size now (`tparamsN`
+  2 pointers, `csi_cmd_buf` / `vic_cmd_buf` 32 bytes, module object 308 bytes, `isp_csi_fops` one table, two counters / flag
+  words) or are gone (`__bss_start`, `data_a80a4`, a 20,000 byte array in `tisp_wdr_frame_out`). Stock allocates none of them at
+  run time, so this is a real saving.
+- Eight functions that no default path reaches computed addresses outside their objects, which the stand-ins caught:
+  `tisp_ccm_get_attr`, `tisp_ccm_set_attr`, `tisp_bcsh_set_attr`, `tisp_bcsh_csc_attr`, `tisp_dpc_params_refresh`,
+  `tisp_wdr_params_tool_refresh`, `tisp_wdr_frame_out` (also wrong registers) and `tisp_awb_sec_sel_en`. They are equal to stock now
+  (0x7064c, 0x7067c, 0x6b050, 0x6b178, 0x4416c, 0x41184, 0x42018, 0x34db4).
+- `t40_csc_unsafe` (use the lifted CSC / CCM code, debug only) exists in `TX_ISP_T40_BRINGUP_PARAMS=y` builds only: 12 KB less.
+- Test: `t40_ram_2505_check` (sizes, 11 mutants; no address outside its object; Unicorn against stock, every stock instruction
+  run). `build_local.sh` refuses a default T40 module above the stock size.
+
 ## 2026-12-27: T40 streams again after a restart (openimp #2558)
 - The first stream after a restart gave no frames ("VIC MIPI unlock timeout reg0=0x2"): the CSI interface type (CSI +0x0c)
   was never written. The direct stream path kept its open-stream count at +0x264 of the CSI device, a word the probe sets to 1

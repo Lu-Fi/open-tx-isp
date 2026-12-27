@@ -99,10 +99,11 @@ reads can block while streaming, `tools/t40_safe_qbuf_dump_probe.sh` already
 skips it); `=y` brings back the register dump, `echo exit N` and `echo dumplog`.
 Stripped module 1557 -> 1445 KB, xz 431 -> 404 KB (.text 1023 -> 987 KB,
 .rodata + strings 135 -> 103 KB, .modinfo + __param 37 -> 16 KB).
-Open: .bss is 987 KB of RAM (about 50 zeroed 16 KB and four 64 KB command
-buffers `vic_err`, `vic_cmd_buf`, `csi_cmd_buf`, `tparamsN`) and the 60 KB
-`stMainAwbInterOri` table; not touched, they need a use audit with the
-picture chains (RAM only, no file size). Already `-Os`, `--gc-sections`,
+The zeroed 16 KB and 64 KB .bss stand-ins are gone since 2026-12-27
+(openimp #2505): .bss 393,840 -> 62,064, loaded module 1,086,819 -> 742,155
+bytes, stock 759,977. `tests/check_t40_ram_budget.sh` (run by
+`build_local.sh`) keeps a default build at or below stock. The 60 KB
+`stMainAwbInterOri` table stays, stock has it too (twice). Already `-Os`, `--gc-sections`,
 section anchors on.
 
 2026-11-01 (Lu-Fi/openimp#85, steps A to C of the remaining-chains plan):
