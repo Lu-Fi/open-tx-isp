@@ -5711,3 +5711,28 @@ t31_binoracle_adrstrw:
 ORACLES += t31_binoracle_dmscpa
 t31_binoracle_dmscpa:
 	./t31_binoracle/run.sh dmscpa
+
+.PHONY: t31_binoracle_awbpa
+ORACLES += t31_binoracle_awbpa
+t31_binoracle_awbpa:
+	./t31_binoracle/run.sh awbpa
+
+.PHONY: t31_binoracle_afsp
+ORACLES += t31_binoracle_afsp
+t31_binoracle_afsp:
+	./t31_binoracle/run.sh afsp
+
+.PHONY: t31_bcsh_init_2038_check
+CHECK_TARGETS += t31_bcsh_init_2038_check
+t31_bcsh_init_2038_check:
+	sh ./check_t31_bcsh_init_2038.sh --mutate
+
+.PHONY: t31_binoracle_genres
+ORACLES += t31_binoracle_genres
+t31_binoracle_genres:
+	./t31_binoracle/run.sh genres
+
+.PHONY: t31_binoracle_defogsz
+ORACLES += t31_binoracle_defogsz
+t31_binoracle_defogsz:
+	./t31_binoracle/run.sh defogsz
