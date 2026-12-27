@@ -14873,6 +14873,8 @@ static long regtrace_tx_isp_get_input_ioctl(unsigned long arg)
     return 0;
 }
 
+static int t40_tuning_bin_check(void);
+
 static long regtrace_tx_isp_set_input_ioctl(unsigned long arg)
 {
     struct regtrace_tx_isp_initarg init;
@@ -14886,6 +14888,9 @@ static long regtrace_tx_isp_set_input_ioctl(unsigned long arg)
         return -EFAULT;
     }
     requested = init;
+    ret = t40_tuning_bin_check();   /* #2540 */
+    if (ret)
+        return ret;
 
     regtrace_active_sensor_input = 0;
     init.enable = 0;
@@ -45638,6 +45643,44 @@ static ssize_t regtrace_tiziano_read_file(const char *path, void *buf,
     return ret;
 }
 
+/* a complete tuning bin: header and both banks */
+static bool t40_tuning_bin_valid(const uint8_t *bin, ssize_t nread)
+{
+    uint32_t len;
+
+    if (nread < (ssize_t)(REGTRACE_TISP_BIN_HEADER_BYTES + REGTRACE_TISP_PARAM_BYTES * 2U))
+        return false;
+    len = regtrace_get_u32_unaligned(bin + 16);
+    return !strncmp((const char *)bin, "4.01", 4) && !strncmp((const char *)bin + 8, "header0", 7) &&
+           len >= REGTRACE_TISP_PARAM_BYTES * 2U && (size_t)nread - REGTRACE_TISP_BIN_HEADER_BYTES >= len;
+}
+
+/*
+ * openimp #2540: stock runs the core init inside S_INPUT; without a tuning file tisp_main_init (tx-isp-t40.ko
+ * 0x1e494..0x1e4d0) prints "no bin file on the system!!!" and ispcore_core_ops_init (0x7a514) returns -1, so AddSensor
+ * fails.  Here the TISP starts with the first channel; the file is checked at S_INPUT, before the sensor is touched.
+ */
+static int t40_tuning_bin_check(void)
+{
+    const char *path = regtrace_t40_resolve_bin_path();
+    uint8_t *bin;
+    ssize_t nread;
+    int ret = 0;
+
+    if (!regtrace_enable_tiziano_param_load)
+        return 0;
+    bin = vzalloc(REGTRACE_TISP_BIN_MAX_BYTES);
+    if (!bin)
+        return -ENOMEM;
+    nread = regtrace_tiziano_read_file(path, bin, REGTRACE_TISP_BIN_MAX_BYTES);
+    if (!t40_tuning_bin_valid(bin, nread)) {
+        isp_printf(2, "no usable tuning bin file %s (%d)\n", path, (int)nread);
+        ret = -1;
+    }
+    t40_vfree(bin);
+    return ret;
+}
+
 static uint32_t regtrace_tiziano_load_parameters_safe(uint32_t channel,
                                                       uintptr_t status_ptr,
                                                       uintptr_t path_arg)
@@ -45695,10 +45738,7 @@ static uint32_t regtrace_tiziano_load_parameters_safe(uint32_t channel,
     regtrace_tiziano_param_load_payload_len = payload_len;
     regtrace_tiziano_param_load_checksum = regtrace_get_u32_unaligned(bin + 20);
 
-    if (strncmp((const char *)bin, "4.01", 4) != 0 ||
-        strncmp((const char *)bin + 8, "header0", 7) != 0 ||
-        payload_len < payload_expected ||
-        (size_t)nread < REGTRACE_TISP_BIN_HEADER_BYTES + payload_len) {
+    if (!t40_tuning_bin_valid(bin, nread)) {
         ret = -EINVAL;
         goto out_free;
     }
