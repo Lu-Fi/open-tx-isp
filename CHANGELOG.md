@@ -115,6 +115,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Another sensor, size or frame rate starts from the bin (with the fast approach).
 - Guard `t23_ae_session_keep_2529_check` (host model, 12 mutants). Device T23 .30, sc1a4t: mean luma of the first
   60 pictures 122..126 from the first picture on (before: 126, 16 x 16, up to 231, 112).
+## 2026-12-27: T21 gives a normal picture without a tuning bin (openimp #2536)
+- `driver/t21/tx_isp_t21_recovered.c`: the day and night tables that are built into the stock module were zero in ours, so
+  a sensor without a tuning file, or with a damaged one, ran on empty tables. They are now part of the module (13 KB packed,
+  freed after load) and stay in place until a good file replaces them, like stock.
+
 ## 2026-12-27: T10/T20: opening a frame channel node before the first sensor start no longer oopses (openimp #2532)
 - `cat /dev/video1` (or any tool) after the module load and before the first S_INPUT crashed and rebooted the camera: the
   open resets crop and scaler through the firmware, whose crop FSM has no ISP pointer yet (`_update_ds`, stock 0x21920
