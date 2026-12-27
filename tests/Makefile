@@ -5706,3 +5706,8 @@ t31_binoracle_adrstr:
 ORACLES += t31_binoracle_adrstrw
 t31_binoracle_adrstrw:
 	./t31_binoracle/run.sh adrstrw
+
+.PHONY: t31_binoracle_dmscpa
+ORACLES += t31_binoracle_dmscpa
+t31_binoracle_dmscpa:
+	./t31_binoracle/run.sh dmscpa

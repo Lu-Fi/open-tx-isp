@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T31 DMSC tuning parameters take effect (openimp #2026)
+
+- Writing a DMSC (demosaic / sharpness) parameter with the tuning tool, over netlink or by ioctl changed nothing for 51 of
+  the 74 ids: the value went into a copy the registers are not computed from. Sets now go to the working curves and the
+  registers are refreshed at once; reads return the working curves. As in the stock module.
+- Test: oracle block `dmscpa` over the whole id range.
+
 ## 2026-12-27: T31 ADR / DRC strength survives the day/night switch; ADR without a tuning bin (openimp #2023, #2014 part)
 
 - The strength set with IMP_ISP_Tuning_SetDRC_Strength was dropped at every day/night switch, at ADR init and after a

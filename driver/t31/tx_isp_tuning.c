@@ -2119,21 +2119,10 @@ static int tisp_ae_scene_level(int level)
 static uint8_t tispPollValue;
 static wait_queue_head_t dumpQueue;  /* OEM: poll wait queue for /dev/isp-m0 day/night events */
 static bool tuning_bin_loaded = false;
-static void *dmsc_sp_d_w_stren_wdr_array = NULL;
 #define TISP_DMSC_PARAM_FIRST 0x5f
 #define TISP_DMSC_PARAM_COUNT 0x4a
 #define TISP_DMSC_PARAM_MAX_SIZE 0x58
 static uint8_t tisp_dmsc_param_store[TISP_DMSC_PARAM_COUNT][TISP_DMSC_PARAM_MAX_SIZE];
-static const uint16_t tisp_dmsc_param_sizes[TISP_DMSC_PARAM_COUNT] = {
-	0x40, 0x20, 0x20, 0x20, 0x40, 0x58, 0x58, 0x58, 0x58, 0x04,
-	0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x10,
-	0x24, 0x24, 0x24, 0x24, 0x10, 0x24, 0x10, 0x24, 0x24, 0x24,
-	0x24, 0x24, 0x24, 0x24, 0x24, 0x2c, 0x24, 0x24, 0x24, 0x24,
-	0x24, 0x24, 0x24, 0x24, 0x24, 0x34, 0x28, 0x24, 0x08, 0x24,
-	0x24, 0x08, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x28,
-	0x08, 0x14, 0x24, 0x24, 0x24, 0x24, 0x08, 0x24, 0x24, 0x24,
-	0x24, 0x24, 0x24, 0x0c,
-};
 static void *sensor_info_ptr = NULL;
 static uint32_t data_b2e1c; /* Sensor height from the active sensor-info blob */
 static uint32_t data_b2e54;
@@ -14021,63 +14010,8 @@ int tisp_awb_param_array_set(int param_id, void *in_buf, int *size_buf)
 
 /* Implementation of the next batch of parameter functions */
 
-static int tisp_dmsc_param_array_info(int param_id, void **buf, int *size)
-{
-	int idx;
-
-	if (!buf || !size)
-		return -EINVAL;
-
-	idx = param_id - TISP_DMSC_PARAM_FIRST;
-	if ((unsigned int)idx >= TISP_DMSC_PARAM_COUNT) {
-		pr_err("tisp_dmsc_param_array_info: Invalid parameter ID 0x%x\n", param_id);
-		return -1;
-	}
-
-	*buf = tisp_dmsc_param_store[idx];
-	*size = tisp_dmsc_param_sizes[idx];
-	return 0;
-}
-
-int tisp_dmsc_param_array_get(int param_id, void *out_buf, int *size_buf)
-{
-	void *src = NULL;
-	int len = 0;
-	int ret;
-
-	if (!out_buf || !size_buf)
-		return -EINVAL;
-
-	ret = tisp_dmsc_param_array_info(param_id, &src, &len);
-	if (ret)
-		return ret;
-
-	memcpy(out_buf, src, len);
-	*size_buf = len;
-	return 0;
-}
-
-int tisp_dmsc_param_array_set(int param_id, void *in_buf, int *size_buf)
-{
-	void *dst = NULL;
-	int len = 0;
-	int ret;
-
-	if (!in_buf || !size_buf)
-		return -EINVAL;
-
-	ret = tisp_dmsc_param_array_info(param_id, &dst, &len);
-	if (ret)
-		return ret;
-
-	memcpy(dst, in_buf, len);
-	*size_buf = len;
-
-	if (param_id == 0xa4)
-		dmsc_sp_d_w_stren_wdr_array = dst;
-
-	return 0;
-}
+int tisp_dmsc_param_array_get(int param_id, void *out_buf, int *size_buf);
+int tisp_dmsc_param_array_set(int param_id, void *in_buf, int *size_buf);
 
 /* tisp_dmsc_get_par_cfg - Binary Ninja EXACT implementation */
 int tisp_dmsc_get_par_cfg(void *out_buf, void *size_buf)
@@ -21626,6 +21560,123 @@ static u32 dmsc_sp_d_ns_thres_val;
 static u32 dmsc_sp_ud_ns_thres_val;
 
 static int tisp_dmsc_all_reg_refresh(u32 gain);
+
+/* byte size of the DMSC parameter ids 0x5f..0xa8 */
+static const uint16_t tisp_dmsc_param_sizes[TISP_DMSC_PARAM_COUNT] = {
+	0x40, 0x20, 0x20, 0x20, 0x40, 0x58, 0x58, 0x58, 0x58, 0x04,
+	0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x10,
+	0x24, 0x24, 0x24, 0x24, 0x10, 0x24, 0x10, 0x24, 0x24, 0x24,
+	0x24, 0x24, 0x24, 0x24, 0x24, 0x2c, 0x24, 0x24, 0x24, 0x24,
+	0x24, 0x24, 0x24, 0x24, 0x24, 0x34, 0x28, 0x24, 0x08, 0x24,
+	0x24, 0x08, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x24, 0x28,
+	0x08, 0x14, 0x24, 0x24, 0x24, 0x24, 0x08, 0x24, 0x24, 0x24,
+	0x24, 0x24, 0x24, 0x0c,
+};
+
+/* Working copy of a DMSC parameter id: the curves and the output word the
+ * registers are computed from; NULL = tisp_dmsc_param_store itself.  For the
+ * curves the store keeps the bank values that SetSharpness scales. */
+static u32 *const tisp_dmsc_param_live[TISP_DMSC_PARAM_COUNT] = {
+	[0x68 - TISP_DMSC_PARAM_FIRST] = &dmsc_out_opt_word,
+	[0x69 - TISP_DMSC_PARAM_FIRST] = dmsc_hv_thres_1_curve,
+	[0x6a - TISP_DMSC_PARAM_FIRST] = dmsc_hv_stren_curve,
+	[0x6b - TISP_DMSC_PARAM_FIRST] = dmsc_aa_thres_1_curve,
+	[0x6c - TISP_DMSC_PARAM_FIRST] = dmsc_aa_stren_curve,
+	[0x6d - TISP_DMSC_PARAM_FIRST] = dmsc_hvaa_thres_1_curve,
+	[0x6e - TISP_DMSC_PARAM_FIRST] = dmsc_hvaa_stren_curve,
+	[0x70 - TISP_DMSC_PARAM_FIRST] = dmsc_uu_thres_curve,
+	[0x71 - TISP_DMSC_PARAM_FIRST] = dmsc_uu_stren_curve,
+	[0x73 - TISP_DMSC_PARAM_FIRST] = dmsc_alias_stren_curve,
+	[0x74 - TISP_DMSC_PARAM_FIRST] = dmsc_alias_thres_1_curve,
+	[0x75 - TISP_DMSC_PARAM_FIRST] = dmsc_alias_thres_2_curve,
+	[0x76 - TISP_DMSC_PARAM_FIRST] = dmsc_alias_dir_thres_curve,
+	[0x78 - TISP_DMSC_PARAM_FIRST] = dmsc_nor_alias_thres_curve,
+	[0x7a - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_w_stren_curve,
+	[0x7b - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_b_stren_curve,
+	[0x7c - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_brig_thres_curve,
+	[0x7d - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_dark_thres_curve,
+	[0x7e - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_v2_win5_thres_curve,
+	[0x7f - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_flat_stren_curve,
+	[0x80 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_flat_thres_curve,
+	[0x81 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_oe_stren_curve,
+	[0x83 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_w_stren_curve,
+	[0x84 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_b_stren_curve,
+	[0x85 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_brig_thres_curve,
+	[0x86 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_dark_thres_curve,
+	[0x87 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_std_stren_curve,
+	[0x88 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_std_thres_curve,
+	[0x89 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_flat_thres_curve,
+	[0x8a - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_flat_stren_curve,
+	[0x8b - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_oe_stren_curve,
+	[0x8e - TISP_DMSC_PARAM_FIRST] = dmsc_sp_alias_thres_curve,
+	[0x90 - TISP_DMSC_PARAM_FIRST] = dmsc_rgb_dir_thres_curve,
+	[0x91 - TISP_DMSC_PARAM_FIRST] = dmsc_rgb_alias_stren_curve,
+	[0x93 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_alias_stren_curve,
+	[0x94 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_t1_thres_curve,
+	[0x95 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_t1_stren_curve,
+	[0x96 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_t2_stren_curve,
+	[0x97 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_t3_stren_curve,
+	[0x98 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_lum_stren_curve,
+	[0x99 - TISP_DMSC_PARAM_FIRST] = dmsc_fc_lum_thres_curve,
+	[0x9d - TISP_DMSC_PARAM_FIRST] = dmsc_deir_fusion_thres_curve,
+	[0x9e - TISP_DMSC_PARAM_FIRST] = dmsc_deir_fusion_stren_curve,
+	[0x9f - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_ns_thres_curve,
+	[0xa0 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_ns_thres_curve,
+	[0xa2 - TISP_DMSC_PARAM_FIRST] = dmsc_uu_thres_wdr_curve,
+	[0xa3 - TISP_DMSC_PARAM_FIRST] = dmsc_uu_stren_wdr_curve,
+	[0xa4 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_w_stren_wdr_curve,
+	[0xa5 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_d_b_stren_wdr_curve,
+	[0xa6 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_w_stren_wdr_curve,
+	[0xa7 - TISP_DMSC_PARAM_FIRST] = dmsc_sp_ud_b_stren_wdr_curve,
+};
+
+static void *tisp_dmsc_param_ptr(int param_id, int *size)
+{
+	unsigned int idx = param_id - TISP_DMSC_PARAM_FIRST;
+
+	if (idx >= TISP_DMSC_PARAM_COUNT) {
+		pr_err("tisp_dmsc_param: invalid parameter id 0x%x\n", param_id);
+		return NULL;
+	}
+
+	*size = tisp_dmsc_param_sizes[idx];
+	return tisp_dmsc_param_live[idx] ? (void *)tisp_dmsc_param_live[idx] :
+		(void *)tisp_dmsc_param_store[idx];
+}
+
+int tisp_dmsc_param_array_get(int param_id, void *out_buf, int *size_buf)
+{
+	void *src;
+
+	if (!out_buf || !size_buf)
+		return -EINVAL;
+
+	src = tisp_dmsc_param_ptr(param_id, size_buf);
+	if (!src)
+		return -1;
+
+	memcpy(out_buf, src, *size_buf);
+	return 0;
+}
+
+/* stock 0x268a8: store into the working array, then refresh the registers
+ * (openimp #2026); before the first gain the first refresh does it. */
+int tisp_dmsc_param_array_set(int param_id, void *in_buf, int *size_buf)
+{
+	void *dst;
+
+	if (!in_buf || !size_buf)
+		return -EINVAL;
+
+	dst = tisp_dmsc_param_ptr(param_id, size_buf);
+	if (!dst)
+		return -1;
+
+	memcpy(dst, in_buf, *size_buf);
+	if (dmsc_gain_last != 0xffffffff)
+		tisp_dmsc_all_reg_refresh(dmsc_gain_last);
+	return 0;
+}
 
 /*
  * Compatibility symbol retained for older in-tree consumers.  Register
