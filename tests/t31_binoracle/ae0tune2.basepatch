@@ -1,5 +1,17 @@
 --- a/driver/t31/tx_isp_tuning.c
 +++ b/driver/t31/tx_isp_tuning.c
+@@ -5646,9 +5646,9 @@
+         t->cur_dg = 0x400;
+     }
+     if (t->cur_ag == 0)
+-        t->cur_ag = data_c46a0 ? data_c46a0 : 0x400;
++        t->cur_ag = tisp_ae_ctrls[1] ? tisp_ae_ctrls[1] : 0x400;
+     if (t->cur_dg == 0)
+-        t->cur_dg = data_c46ac ? data_c46ac : 0x400;
++        t->cur_dg = tisp_ae_ctrls[4] ? tisp_ae_ctrls[4] : 0x400;
+ 
+     /* OEM arg21-26: deflicker-limited max IT, max AG / DG */
+     t->max_it = tisp_ae_effective_max_it();
 @@ -5764,27 +5764,22 @@
          ae0_ev_fifo[i - 1] = ae0_ev_fifo[i];
      ae0_ev_fifo[14] = t->sample;
@@ -40,7 +52,22 @@
      }
      return luma ? luma : 1;
  }
-@@ -5948,19 +5943,9 @@
+@@ -5936,31 +5931,21 @@
+     }
+ }
+ 
+-/* Phase H, mode 1 (OEM 0x50b4c): IT at least the reference IT data_c46a8 (max_it at most, written back), then AG,
++/* Phase H, mode 1 (OEM 0x50b4c): IT at least the reference IT tisp_ae_ctrls[3] (max_it at most, written back), then AG,
+  * then DG up to their limits. */
+ static enum ae0_gain_next ae0_tune2_gains_ref_it(struct ae0_tune *t)
+ {
+-    uint32_t prec = t->prec, ref_it = data_c46a8, it_q, need;
++    uint32_t prec = t->prec, ref_it = tisp_ae_ctrls[3], it_q, need;
+ 
+     if (t->it < ref_it)
+         t->it = ref_it < t->max_it ? ref_it : t->max_it;
+-    data_c46a8 = t->it;
++    tisp_ae_ctrls[3] = t->it;
      it_q = t->it << t->qm;
      s4_2_flag = 0;
  
