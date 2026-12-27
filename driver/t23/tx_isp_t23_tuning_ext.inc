@@ -72,7 +72,7 @@ static void t23x_aelift_weight_flags_locked(void)
 	flags[7] = 0;
 }
 
-/* a 900-byte block in the active bank and the day and night banks */
+/* a block in the active bank and the day and night banks; the caller did t23_sess_keep() */
 static void t23x_tparams_put(unsigned int off, const void *src, size_t n)
 {
 	memcpy(tparams + off, src, n);
@@ -97,6 +97,7 @@ static long t23x_ae_weight_set(bool roi, uint32_t uptr)
 		return -ENOMEM;
 	ret = t23x_weight_expand(in, w);
 	if (!ret) {
+		t23_sess_keep();	/* #2530 */
 		mutex_lock(&t23_aelift_mutex);
 		if (roi) {
 			uint32_t *roui = w + T23X_ZONES;
@@ -526,6 +527,7 @@ static long t23x_awb_zone_weight(bool get, uint32_t uptr)
 	} else {
 		ret = regtrace_t23_copy_in(w, uptr, 900);
 		if (!ret) {
+			t23_sess_keep();	/* #2530 */
 			t23x_tparams_put(T23X_TP_AWB_ZONE_WEIGHT, w, 900);
 			memcpy(regtrace_t23_awb_hlil_zone_weight_mesh, w, 900);
 		}
@@ -1007,6 +1009,7 @@ static long t23x_gamma(bool get, uint32_t uptr)
 	if (t23x_gamma_valid(lut))
 		return -EINVAL;
 	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);	/* #1163: a user curve stops the EV law */
+	t23_sess_keep();	/* #2530 */
 	t23x_tparams_put(T23X_TP_GAMMA, lut, sizeof(lut));
 	memcpy(tiziano_gamma_lut, lut, sizeof(lut));
 	if (regtrace_t23_source_gamma_tuning_init && regtrace_t23_core_started)

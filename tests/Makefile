@@ -5709,3 +5709,9 @@ CHECK_TARGETS += t23_ae_depth_1704_check
 t23_ae_depth_1704_check:
 	sh ./check_t23_ae_depth_1704.sh
 	sh ./check_t23_ae_depth_1704.sh --mutate
+
+.PHONY: t23_session_bank_2530_check
+CHECK_TARGETS += t23_session_bank_2530_check
+t23_session_bank_2530_check:
+	sh ./check_t23_session_bank_2530.sh
+	sh ./check_t23_session_bank_2530.sh --mutate
