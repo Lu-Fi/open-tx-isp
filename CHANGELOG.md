@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 CSI rate code below 80 MHz like stock (openimp #2107)
+- `driver/t23/tx_isp_t23_core.c` `regtrace_t23_csi_rate_sel`: a sensor driver without a MIPI rate (clk 0) got code 0
+  (80..110 MHz); stock 0x543c gives 11 for everything outside its table.
+
 ## 2026-12-27: T23 isp_ch0_pre_dequeue_time / isp_ch1_dequeue_delay_time sleep the given time (openimp #2108)
 - `driver/t23/tx_isp_t23_core.c` (frame_path=1 with one of the parameters set): both works slept for whatever the stack
   held, uninterruptible, and channel 0 sent a 12-byte record where 28 bytes are read. Times and record as in stock

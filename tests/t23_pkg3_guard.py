@@ -103,8 +103,18 @@ static uint32_t r28, last_w800;
 static int32_t system_reg_read(uint32_t a) { if (++reads > 100000) { printf("endless poll\n"); exit(1); } return a == 0x28 ? r28 : 0; }
 static int32_t system_reg_write(uint32_t a, uint32_t v) { if (a == 2048) last_w800 = v; return 0; }
 @exception_handle@
+@regtrace_t23_csi_rate_sel@
 int main(void)
 {
+	/* stock csi_core_ops_init 0x5438..0x54ec: first value past each step, result */
+	static const uint32_t rate[][2] = { { 80, 11 }, { 110, 0 }, { 150, 1 }, { 200, 2 }, { 250, 3 }, { 300, 4 }, { 400, 5 }, { 500, 6 }, { 600, 7 }, { 700, 8 }, { 800, 9 }, { 1000, 10 }, { 3000, 11 } };
+	uint32_t c, k = 0;
+
+	for (c = 0; c < 3000; c++) {
+		while (c >= rate[k][0]) k++;
+		OK(regtrace_t23_csi_rate_sel(c) == rate[k][1]);
+		if (bad) return 1;
+	}
 	regtrace_framechan_qbuf_queued[1][3] = true; regtrace_framechan_qbuf_len[1][3] = 353280;
 	regtrace_framechan_qbuf_len[1][4] = 10;
 	OK(!regtrace_framechan_queued_too_small(1, 353280));
@@ -279,7 +289,7 @@ MUT = {
              ('        ret = regtrace_t23_children_bound();\n', '        ret = 0;\n'), ('!regtrace_t23_ivdc_sd ? "ivdc" : NULL', 'NULL'),
              ('(t23_frame_path ? (uintptr_t)t23_vfp_fs_sd : (uintptr_t)regtrace_t23_fs_sd)', 'regtrace_t23_fs_sd'),
              ('    regtrace_t23_vin_proc_exit();\n    regtrace_unregister_real_platforms();\n', '    regtrace_unregister_real_platforms();\n    regtrace_t23_vin_proc_exit();\n')],
-    '2107': [('regtrace_framechan_qbuf_len[channel][i] < sizeimage)', 'regtrace_framechan_qbuf_len[channel][i] <= sizeimage)'),
+    '2107': [('    if (clk < 80U)\n        return 11;', '    if (clk < 80U)\n        return 0;'), ('regtrace_framechan_qbuf_len[channel][i] < sizeimage)', 'regtrace_framechan_qbuf_len[channel][i] <= sizeimage)'),
              ('        if (regtrace_framechan_qbuf_queued[channel][i] &&\n            regtrace_framechan_qbuf_len', '        if (true &&\n            regtrace_framechan_qbuf_len'),
              ('    if (regtrace_framechan_queued_too_small(channel, format->pix.sizeimage))\n        return -EBUSY;\n', ''),
              ('tries < 1000 && !(system_reg_read(0x28) & 1)', '!(system_reg_read(0x28) & 1)'), ('tries < 1000 && !(system', 'tries < 1000 && (system'),
