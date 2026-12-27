@@ -16425,8 +16425,13 @@ void tx_isp_t20_ae_curve_hold_reset(void)
 	t20_ae_curve_held.valid = 0;
 }
 
+static bool t20_ae_new_session;	/* openimp #2533 */
+static unsigned int t20_ae_hold;
+
 static void t20_compact_ae_reset(void)
 {
+	t20_ae_new_session = true;
+	t20_ae_hold = 0;
 	ae_irq_trace_count = 0;
 	simple_exposure_log2 = -1;
 	t20_ae_curve_held.valid = 0;
@@ -16875,6 +16880,54 @@ static int32_t set_integrator_ae(void *ae, int32_t unused, int32_t integrator_a,
  * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_firmware.c).
  */
 #include "../common/tx_isp_ae_speed_apical.h"
+/*
+ * openimp #2533 (beyond vendor): a new session goes on from the exposure of the last one.  Stock: apical_init clears the
+ * AE FSM (AE_fsm_clear) in every core init, so the integrator starts at exposure 1 and the picture stays black for half a
+ * second in a dim scene.  Here the first ae_calculate_exposure of a session presets the integrator (as the stock
+ * set_integrator_ae does) with the last exposure of the same sensor mode, and waits until the sensor delivers it.
+ * ae_session_keep=0: stock start.
+ */
+#define T20_AE_HOLD	4U	/* frames until a new exposure shows in the histogram */
+static unsigned int t20_ae_session_keep = 1;
+module_param_named(ae_session_keep, t20_ae_session_keep, uint, 0644);
+MODULE_PARM_DESC(ae_session_keep, "1: a new session goes on from the last exposure (openimp #2533; default), 0: stock start");
+static struct {
+	int32_t exposure_log2;
+	uint32_t key[3];	/* active size, lines per second, maximum analog gain */
+} t20_ae_last;
+
+static void t20_ae_session_key(const struct t20_isp_ctx *isp, uint32_t *key)
+{
+	const struct t20_sensor_param *p = &isp->sensor.ctrl.param;
+
+	key[0] = (uint32_t)p->active.width << 16 | p->active.height;
+	key[1] = p->lines_per_second;
+	key[2] = (uint32_t)p->again_log2_max;
+}
+
+/* the first exposure of a session: preset the integrator; returns the AE step of this frame */
+static int32_t t20_ae_session_start(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t step)
+{
+	uint32_t key[3];
+	int64_t acc;
+
+	if (t20_ae_new_session) {
+		t20_ae_new_session = false;
+		t20_ae_session_key(ae->hdr.isp, key);
+		if (t20_ae_session_keep && t20_ae_last.exposure_log2 > 0 && !(ae->integrator_a | ae->integrator_b) &&
+		    !memcmp(key, t20_ae_last.key, sizeof(key))) {
+			acc = (int64_t)t20_ae_last.exposure_log2 * pi_coeff;
+			ae->integrator_a = (int32_t)acc;
+			ae->integrator_b = (int32_t)(acc >> 32);
+			t20_ae_hold = T20_AE_HOLD;
+		}
+	}
+	if (!t20_ae_hold)
+		return step;
+	t20_ae_hold--;
+	return 0;
+}
+
 static int t20_ae_speed;
 module_param_named(ae_speed, t20_ae_speed, int, 0644);
 MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed: 0 = vendor (default), 1 = clipped pictures fall faster, 2 = fast, 3 = custom (ae_speed_dn / ae_speed_boost), other values (also 4) = 0; beyond vendor");
@@ -16935,13 +16988,16 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 		int32_t isp_dgain_log2 = isp->cmos.isp_dgain_hw_max_log2;
 		int32_t max_inttime_word = APICAL_READ_32(0x40114); /* OEM: ext max_integration_time word (vendor 0x2b348) */
 		int32_t max_inttime_log2 = log2_fixed_to_fixed((uint32_t)max_inttime_word >> 0x10, 0, 0x10);
-		int32_t corr_lo = ae->integrator_a;
-		int32_t corr_hi = ae->integrator_b;
+		int32_t corr_lo;
+		int32_t corr_hi;
 		int32_t lut_sign;
 		/* openimp #1188 oimp_ae_plus: fall-only step boost, ae_speed 0 = vendor step */
 		int32_t ae_step = tx_isp_ae_apical_step(t20_ae_speed, t20_ae_speed_custom[0], t20_ae_speed_custom[1],
 			ae->target_log2, ae->hist, ae->hist_total, pi_coeff, &t20_ae_apical);
 
+		ae_step = t20_ae_session_start(ae, pi_coeff, ae_step);	/* openimp #2533 */
+		corr_lo = ae->integrator_a;
+		corr_hi = ae->integrator_b;
 		lut_sign = pi_coeff >> 31;
 
 		if ((corr_lo | corr_hi) == 0) {
@@ -16995,6 +17051,8 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 			quotient = 0;
 
 		exposure_log2 = quotient;
+		t20_ae_last.exposure_log2 = exposure_log2;
+		t20_ae_session_key(isp, t20_ae_last.key);
 		stab.global_manual_exposure_time = math_exp2(quotient, 0x10, 6);
 	} else {
 		int32_t manual_log2 = log2_fixed_to_fixed(stab.global_manual_exposure_time, 6, 0x10);

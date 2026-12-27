@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T32, T33, T20, T10 a stream start goes on from the last exposure (openimp #2533)
+
+- Every streamer start showed 7 black, then 16 to 18 overexposed pictures on the T32, 13 black ones on the T20 and 40
+  dark ones on the T33 (dark room): the AE starts from a fixed short exposure (T32: start EV of the tuning bin, T33: 16 lines at 1x, T20: AE state
+  cleared), as in the stock modules, while the first pictures come from the sensor's mode table.
+- Beyond vendor: the second and every later start goes on from the exposure of the last one (same picture size, rate and
+  bin / sensor mode), sends it to the sensor at once and lets the AE wait until the pictures show it.
+  `ae_session_keep=0` gives the stock start. The first start after insmod is the stock one.
+- Second start, mean luma: T32 gc4653 0 .. 251 .. 118 before, 92 from picture 3 and 99 .. 112 from picture 5 now; T20
+  jxf23 right from picture 3 (before 33); T33L cv2005 (dark room) no dark picture, right from picture 12 (before 52). T10 uses the T20 code.
+- Test: `start_exposure_2533_check` (host runs, 35 mutants).
+
 ## 2026-12-26: docs/BEYOND_VENDOR.md rows for the T30 / T31 / T23 / T41 / T32 / T33 / T40 review findings (openimp #2040, #2070, #2110, #2163, #1846, #2186, #1884, #2085)
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.

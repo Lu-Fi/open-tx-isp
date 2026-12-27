@@ -55,6 +55,9 @@ static struct t32_aec aec;
 static DEFINE_MUTEX(aec_lock);
 static bool aec_ready;
 static u32 aec_it, aec_ag, aec_sent;
+static u32 aec_last_expo;	/* the last word the sensor took (#2533) */
+#define T32_AEC_HOLD	3U	/* frames until a new exposure shows in the statistics */
+static unsigned int aec_hold;
 static u32 aec_tgain;
 static bool aec_tgain_valid;
 static u32 aec_last_tg;		/* vendor tisp_long_tgain_update's last low gain word */
@@ -262,9 +265,10 @@ static int aec_fs_thread(void *d)
 		spin_unlock_irqrestore(&aec_fs_lock, fl);
 		if (!pend)
 			continue;
-		if (!t32_core_sensor_expo(v))
+		if (!t32_core_sensor_expo(v)) {
 			t32_aec_stats.expo_sets++;
-		else
+			aec_last_expo = v;
+		} else
 			t32_aec_stats.expo_fail++;
 	}
 	return 0;
@@ -296,6 +300,11 @@ static void aec_frame(void)
 
 	mutex_lock(&aec_lock);
 	if (!aec_ready || !t32_pp_on(T32_PP_AE)) {
+		mutex_unlock(&aec_lock);
+		return;
+	}
+	if (aec_hold) {		/* #2533: the statistics are of the sensor's mode table */
+		aec_hold--;
 		mutex_unlock(&aec_lock);
 		return;
 	}
@@ -377,7 +386,7 @@ static void aec_af_stat(void)
 /* attached since t32_aec_attach, until the next t32_aec_detach (the second detach of a stop is a no-op) */
 static bool aec_attached;
 
-int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
+int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep)
 {
 	int ret = 0;
 
@@ -404,6 +413,7 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 	aec_it = aec_ag = 0;
 	aec_wsel[0] = aec_wsel[1] = 0;
 	aec_sent = ~0U;
+	aec_hold = 0;
 	aec_tgain_valid = false;
 	aec_last_tg = 0;
 	memset(&t32_aec_stats, 0, sizeof(t32_aec_stats));
@@ -418,6 +428,13 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 			ret = PTR_ERR(t);
 		else
 			WRITE_ONCE(aec_fs_task, t);
+	}
+	if (!ret && keep && aec_last_expo) {	/* #2533: the last exposure with the first frame start */
+		aec_it = aec_last_expo & 0xffff;
+		aec_ag = aec_last_expo >> 16;
+		aec_sent = aec_last_expo;
+		aec_hold = T32_AEC_HOLD;
+		aec_fs_queue(aec_last_expo);
 	}
 	if (!ret && !aec_task) {
 		struct task_struct *t;

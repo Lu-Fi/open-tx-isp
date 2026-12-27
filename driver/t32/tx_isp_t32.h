@@ -110,7 +110,7 @@ struct t32_aec_drv_stats {
 #endif
 };
 extern struct t32_aec_drv_stats t32_aec_stats;
-int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones);
+int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep);
 int t32_aec_tisp_set_fps(u32 ch, u32 fps);	/* tisp_set_fps on the live AE (openimp #716) */
 void t32_aec_detach(void);
 void t32_aec_sensor_sync(const u8 *vin);	/* ispcore_sync_sensor_attr on the live AE (openimp #724) */

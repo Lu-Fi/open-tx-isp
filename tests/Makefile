@@ -5623,3 +5623,9 @@ t23_vin_sen_reg_2096_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+# openimp #2533: T32 / T33 / T20 / T10 a stream start goes on from the last exposure
+.PHONY: start_exposure_2533_check
+CHECK_TARGETS += start_exposure_2533_check
+start_exposure_2533_check:
+	python3 ./start_exposure_2533.py --mutate
