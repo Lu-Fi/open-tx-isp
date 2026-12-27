@@ -5752,3 +5752,9 @@ t23_idle_clk_2091_check:
 	python3 ./t23_pkg3_guard.py 2091 --mutate
 	if [ -r "$${T23_OEM_KO:-}" ] && [ -r "$${T23_CORE_O:-}" ]; then python3 ../tools/ko_emu/t33_binoracle.py "$$T23_OEM_KO" "$$T23_CORE_O" ../tools/ko_emu/hand_t23/ivdc_slake_module.spec --n 300 | tail -1 | grep ' 0 mismatches'; fi
 CHECK_TARGETS += t23_idle_clk_2091_check
+
+# openimp #2108: T23 dequeue delay works
+.PHONY: t23_dequeue_delay_2108_check
+t23_dequeue_delay_2108_check:
+	python3 ./t23_pkg3_guard.py 2108 --mutate
+CHECK_TARGETS += t23_dequeue_delay_2108_check

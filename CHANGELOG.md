@@ -27,6 +27,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 isp_ch0_pre_dequeue_time / isp_ch1_dequeue_delay_time sleep the given time (openimp #2108)
+- `driver/t23/tx_isp_t23_core.c` (frame_path=1 with one of the parameters set): both works slept for whatever the stack
+  held, uninterruptible, and channel 0 sent a 12-byte record where 28 bytes are read. Times and record as in stock
+  0x6843c / 0x684fc.
+
 ## 2026-12-27: T23 ISP clocks go off when /dev/tx-isp is closed (openimp #2091, #2386)
 - `driver/t23/tx_isp_t23_core.c`: ISP, CSI, VIC and IVDC clocks stayed on from the first stream until rmmod. The last
   close of /dev/tx-isp switches them off, last to first, like the stock slake hooks behind `tx_isp_release`; the next
