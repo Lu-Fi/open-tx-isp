@@ -1,6 +1,8 @@
 #include <linux/module.h>
 #include <linux/workqueue.h>
 #include "tx_isp_t31_binhdr.h"
+#include "tx_isp_t31_bankpack.h"
+#include "tx_isp_tuning_builtin_bank.inc"
 #include "tx_isp_t31_regs.h"
 #include <linux/platform_device.h>
 #include <linux/of.h>
@@ -2476,6 +2478,21 @@ static int tisp_load_single_bin_file(const char *path, int is_custom)
 
 	vfree(file_buf);
 	return ret;
+}
+
+/* No (valid) tuning bin: day and night run the bank that is built into the
+ * stock module (openimp #2014; stock: day only). */
+static int tisp_load_builtin_bank(void)
+{
+	if (t31_bank_unpack(t31_builtin_bank, sizeof(t31_builtin_bank),
+			    tparams_day, TISP_PARAM_BLOCK_SIZE)) {
+		pr_err("tisp_load_builtin_bank: damaged\n");
+		return -EINVAL;
+	}
+	memcpy(tparams_night, tparams_day, TISP_PARAM_BLOCK_SIZE);
+	tisp_capture_loaded_ae_at_lists();
+	tuning_bin_loaded = true;
+	return 0;
 }
 
 static int tiziano_load_parameters(const char *param_name)
@@ -6902,11 +6919,14 @@ int tisp_init(void *sensor_info_arg, char *param_name)
 		return ret;
 
 	ret = tiziano_load_parameters(param_name);
-	if (ret)
-		pr_warn("tisp_init: no valid tuning bin loaded for '%s' (%d)\n",
+	if (ret) {
+		pr_warn("tisp_init: no valid tuning bin for '%s' (%d), using the built-in tuning\n",
 			param_name ? param_name : "", ret);
-	else
-		tisp_set_active_param_block(tparams_day, "day");
+		ret = tisp_load_builtin_bank();
+		if (ret)
+			return ret;
+	}
+	tisp_set_active_param_block(tparams_day, "day");
 
     /* Binary Ninja: system_reg_write(4, $v0_4 << 0x10 | arg1[1]) - Basic ISP config */
     system_reg_write(0x4, (tisp_si_width(&sensor_params) << 16) |
@@ -25297,7 +25317,6 @@ uint32_t param_adr_weight_21_lut_array[32]; /* Final Weight LUT 21 */
 /* OEM resolution-specific ADR LUT data (extracted from OEM tx-isp-t31.ko)
  * Each resolution has 6 arrays: centre_w_dis[31] + 5 weight LUTs[32] */
 #include "tx_isp_tuning_adr_luts.inc"
-#include "tx_isp_tuning_adr_defaults.inc"
 /* Additional ADR arrays required by BN mappings */
 uint32_t param_adr_para_array[0x20/4] = {0};
 uint32_t param_adr_ctc_kneepoint_array[0x44/4] = {0};
@@ -25438,7 +25457,6 @@ static int tiziano_adr_gamma_refresh(void)
 
 /* ADR tuning-block offsets derived from OEM addresses relative to the active
  * tparams base at 0x84b10 (for example 0x95ddc -> 0x112cc). */
-#define ADR_TBIN_OFF_BUILTIN          0x11018 /* start of oem_adr_refresh_blob */
 #define ADR_TBIN_OFF_W20_LUT          0x1104c
 #define ADR_TBIN_OFF_W02_LUT          0x110cc
 #define ADR_TBIN_OFF_W12_LUT          0x1114c
@@ -25484,15 +25502,9 @@ static int tiziano_adr_gamma_refresh(void)
 #define ADR_TBIN_OFF_BLP2_LIST_WDR    0x11bac
 #define ADR_TBIN_OFF_BLP2_LIST        0x11bd0
 
-/* bank the ADR arrays are read from; without a tuning bin the slice
- * 0x11018..0x11bf4 of the stock module's built-in bank (openimp #2014) */
 static const uint8_t *tisp_adr_bank(void)
 {
-	const uint8_t *bank = (const uint8_t *)(tparams_active ? tparams_active : tparams_day);
-
-	if (bank && tuning_bin_loaded)
-		return bank;
-	return (const uint8_t *)((uintptr_t)oem_adr_refresh_blob - ADR_TBIN_OFF_BUILTIN);
+	return (const uint8_t *)(tparams_active ? tparams_active : tparams_day);
 }
 
 int tiziano_adr_params_refresh(void)
@@ -25500,6 +25512,9 @@ int tiziano_adr_params_refresh(void)
     const uint8_t *src = tisp_adr_bank();
     uint32_t tool_ctl_local[0x38 / 4];
     int i;
+
+    if (!src)
+        return -1;
 
     /* stock: the 8 main ADR words come from the bank like the other
      * 42 arrays (memcpy from tparams + 0x221ec; openimp #2022) */
@@ -31177,12 +31192,14 @@ int tisp_s_adr_str_internal(int strength)
 {
 	/* stock 0x4ce7c: scale the lists of the active bank into the live
 	 * lists, so tiziano_adr_params_init() keeps them (openimp #2023) */
-	const uint8_t *bank = tisp_adr_bank() +
-		(adr_wdr_en ? ADR_TBIN_OFF_MAPB1_LIST_WDR : ADR_TBIN_OFF_MAPB1_LIST);
+	const uint8_t *bank = tisp_adr_bank();
 	const uint32_t *source[TX_ISP_T31_ADR_MAP_CHANNELS];
 	uint32_t *output[TX_ISP_T31_ADR_MAP_CHANNELS];
 	int ret, i;
 
+	if (!bank)
+		return -EINVAL;
+	bank += adr_wdr_en ? ADR_TBIN_OFF_MAPB1_LIST_WDR : ADR_TBIN_OFF_MAPB1_LIST;
 	output[0] = adr_wdr_en ? adr_mapb1_list_wdr : adr_mapb1_list;
 	output[1] = adr_wdr_en ? adr_mapb2_list_wdr : adr_mapb2_list;
 	output[2] = adr_wdr_en ? adr_mapb3_list_wdr : adr_mapb3_list;
