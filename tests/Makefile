@@ -6108,3 +6108,8 @@ t30_top_words_2055_check:
 t23_fs_prime_2547_check:
 	sh ./t23_fs_prime_2547_host.sh --mutate
 CHECK_TARGETS += t23_fs_prime_2547_check
+# openimp #2538: the strengths of SetModule_Ratio stay across a day/night switch (T41)
+.PHONY: t41_dn_ratio_2538_check
+t41_dn_ratio_2538_check:
+	sh ./check_t41_dn_ratio_2538.sh --mutate
+CHECK_TARGETS += t41_dn_ratio_2538_check

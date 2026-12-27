@@ -250,6 +250,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Another sensor, size or frame rate starts from the bin (with the fast approach).
 - Guard `t23_ae_session_keep_2529_check` (host model, 12 mutants). Device T23 .30, sc1a4t: mean luma of the first
   60 pictures 122..126 from the first picture on (before: 126, 16 x 16, up to 231, 112).
+## 2026-12-27: T41 keeps the temper, DRC, DPC and defog strength across a day/night switch (openimp #2538)
+- `driver/t41/tx_isp_t41_recovered.c`: a strength set with SetModule_Ratio was gone after the first day/night switch
+  while the getter still reported it (stock too; only sinter stayed). The bank worker applies temper, DRC and DPC again on
+  the new bank, the AE frame worker defog. T41NQ .34, DRC 255: picture mean 112 before and 105 after day -> night -> day,
+  now 112 and 111.
 
 ## 2026-12-27: tests: T41 AE base guard keyed by patch-id, WDR host test follows the bounded poll (openimp #2159, #2161)
 - `tests/check_t41_ae_base_1548.sh`: a booking `patch <patch-id> <subject>` in `tests/t41_ae_base.txt` names the change of
