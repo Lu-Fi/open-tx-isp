@@ -14240,7 +14240,7 @@ module_param_named(crumb_phys, regtrace_t23_crumb_phys, uint, 0444);
  * 0: no scratch area, no parking (behaviour before, debug).
  */
 static bool regtrace_t23_msca_scratch = true;
-module_param_named(msca_scratch, regtrace_t23_msca_scratch, bool, 0644);
+module_param_named(msca_scratch, regtrace_t23_msca_scratch, bool, 0444);
 MODULE_PARM_DESC(msca_scratch,
                  "1 (default): STREAMOFF parks a kept MSCA output on a scratch area in the ISP buffer; 0 off (debug)");
 static unsigned int regtrace_t23_scratch_phys;
@@ -20660,6 +20660,8 @@ static void t23_bypass_reset(void);
 
 static void regtrace_t23_txisp_last_close(void);
 
+static void regtrace_t23_flip_session_open(void);
+
 static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
 {
     (void)inode;
@@ -20681,6 +20683,7 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         /* new IMP session: stock initialises the sensor again (#1014) */
         if (regtrace_t23_sensor_session_reinit && regtrace_t23_source_ae_oem)
             regtrace_t23_sensor_session_pending = true;
+        regtrace_t23_flip_session_open();
     }
     if (!t23_fs_kfile(file))    /* the fast-start prime session does not pin the sensor (#1199 M2) */
         regtrace_t23_pin_sensor_owner();
@@ -21857,6 +21860,25 @@ static int regtrace_t23_msca_fcrop_check(uint32_t top, uint32_t left,
     return 0;
 }
 
+/*
+ * openimp #2107: QBUF checks a buffer against the format of that moment.  A larger format while
+ * buffers are queued would let the MSCA write past their end.
+ */
+static bool regtrace_framechan_queued_too_small(int channel, uint32_t sizeimage)
+{
+    unsigned long flags;
+    bool small = false;
+    int i;
+
+    spin_lock_irqsave(&regtrace_framechan_done_lock, flags);
+    for (i = 0; i < REGTRACE_FRAMECHAN_QBUF_SLOTS; i++)
+        if (regtrace_framechan_qbuf_queued[channel][i] &&
+            regtrace_framechan_qbuf_len[channel][i] < sizeimage)
+            small = true;
+    spin_unlock_irqrestore(&regtrace_framechan_done_lock, flags);
+    return small;
+}
+
 static int regtrace_t23_program_msca_format(
     int channel, struct regtrace_t23_frame_image_format *format)
 {
@@ -21897,6 +21919,8 @@ static int regtrace_t23_program_msca_format(
         format->pix.bytesperline = layout.stride;
         format->pix.sizeimage = layout.sizeimage;
     }
+    if (regtrace_framechan_queued_too_small(channel, format->pix.sizeimage))
+        return -EBUSY;
 
     implicit_scaler = target_width != full_width || target_height != full_height;
     memset(attr, 0, sizeof(attr));
@@ -23455,7 +23479,7 @@ static int32_t tisp_channel_main_fifo_clear(int32_t channel);
  * cam-B hang combination; debug only.
  */
 static bool regtrace_t23_msca_fifo_rearm;
-module_param_named(msca_fifo_rearm, regtrace_t23_msca_fifo_rearm, bool, 0644);
+module_param_named(msca_fifo_rearm, regtrace_t23_msca_fifo_rearm, bool, 0444);
 MODULE_PARM_DESC(msca_fifo_rearm,
                  "1: clear and refill a stopped channel's MSCA address FIFO at STREAMON (default 0 = stock, debug)");
 
@@ -38266,7 +38290,7 @@ int32_t tisp_msca_ch_curve_write_ctrl(uint32_t path)
     int ret;
 
     busy = ((system_reg_read(0xe100U) >> 1) & 1U) |
-           ((system_reg_read(0xe00cU) >> 1) & 1U);
+           (system_reg_read(0xe00cU) >> 1);	/* stock 0x19890: any bit above 0 */
     if (busy) {
         printk(KERN_WARNING "t23: T23 MSCA curve loader busy path=%u status=0x%x\n",
                path, busy);
@@ -64763,14 +64787,14 @@ int32_t system_reg_read(uint32_t ctx)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a6c0 origin=model_output original=exception_handle */
 int32_t exception_handle(void) {
-    int32_t r;
+    int32_t r, tries;
 
     r = system_reg_read(0x24);
     system_reg_write(0x24, r | 1);
 
-    do {
-        r = system_reg_read(0x28);
-    } while ((r & 1) == 0);
+    /* stock polls without an end; this runs in the hard interrupt (openimp #2107) */
+    for (tries = 0; tries < 1000 && !(system_reg_read(0x28) & 1); tries++)
+        udelay(1);
 
     r = system_reg_read(0x20);
     system_reg_write(0x20, r | 4);
@@ -65150,11 +65174,13 @@ int32_t mbus_to_bayer_write(uint32_t ctx)
  * The event record is zeroed first (vendor: uninitialised stack words in the IVDC events).
  */
 #define ISR_REGS(sd)	FC32(sd, 0xb8)
+/* stock drains until the empty bit; a read of all zero would never end in the interrupt (openimp #2107) */
+#define T23_ISR_FIFO_MAX	64
 
 int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 {
 	uintptr_t core = FC32(sd, 0xd4), fsd, tun, r;
-	uint32_t st, ev[7] = { 0 }, i, uv;
+	uint32_t st, ev[7] = { 0 }, i, uv, n;
 	int32_t ret, rr, (*cb)(uint32_t);
 
 	st = FC32(ISR_REGS(sd), 0xb4);
@@ -65226,7 +65252,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 	if (st & 1) {
 		isp_ch0_frm_done++;
 		fsd = FC32(core, 0x154);
-		for (r = ISR_REGS(sd); !(FC32(r, 0xd13c) & 1); r = ISR_REGS(sd)) {
+		for (r = ISR_REGS(sd), n = T23_ISR_FIFO_MAX; n && !(FC32(r, 0xd13c) & 1); r = ISR_REGS(sd), n--) {
 			ev[5] = 0;
 			uv = FC32(r, 0xd158);		/* FIFO pop: read once */
 			ev[4] = uv & 7;
@@ -65283,7 +65309,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 	if (st & 2) {
 		isp_ch1_frm_done++;
 		fsd = FC32(core, 0x154);
-		for (r = ISR_REGS(sd); !(FC32(r, 0xd23c) & 1); r = ISR_REGS(sd)) {
+		for (r = ISR_REGS(sd), n = T23_ISR_FIFO_MAX; n && !(FC32(r, 0xd23c) & 1); r = ISR_REGS(sd), n--) {
 			ev[5] = 0;
 			uv = FC32(r, 0xd258);		/* FIFO pop: read once */
 			ev[4] = uv & 7;
@@ -65300,7 +65326,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 	if (st & 4) {
 		fsd = FC32(core, 0x154);
 		isp_ch2_frm_done++;
-		for (r = ISR_REGS(sd); !(FC32(r, 0xd33c) & 1); r = ISR_REGS(sd)) {
+		for (r = ISR_REGS(sd), n = T23_ISR_FIFO_MAX; n && !(FC32(r, 0xd33c) & 1); r = ISR_REGS(sd), n--) {
 			ev[5] = 0;
 			uv = FC32(r, 0xd358);		/* FIFO pop: read once */
 			ev[4] = uv & 7;
@@ -66083,6 +66109,21 @@ static void regtrace_t23_flip_route(uint32_t mode, bool split)
     /* the MSCA does the rest: picture V = sensor V (held) ^ MSCA V = request V */
     msca = mode ^ (regtrace_t23_hvflip_sensor_v ? 2U : 0U);
     regtrace_t23_isp_flip_apply(msca);
+}
+
+/*
+ * openimp #2107: a flip ends with the session.  The block reset of the first STREAMON clears 0xd050
+ * and the sensor is initialised again, only our records of the last application's flip stayed: they
+ * sent its sensor V flip again and were merged into the next H or V request.
+ */
+static void regtrace_t23_flip_session_open(void)
+{
+    regtrace_t23_hvflip_request = 0;
+    regtrace_t23_isp_flip_mode = 0;
+    if (regtrace_t23_sensor_session_reinit) {
+        regtrace_t23_sensor_flip_mode = -1;
+        regtrace_t23_hvflip_sensor_v = false;
+    }
 }
 
 /*

@@ -27,6 +27,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 bounds in the interrupt, SET_FMT with queued buffers, flip records per session (openimp #2107)
+- `driver/t23/tx_isp_t23_core.c`: the done FIFO drains of the vendor core ISR stop after 64 entries, the overflow
+  exception waits at most 1 ms (stock: both without an end, in the hard interrupt).
+- SET_FMT returns -EBUSY when a queued buffer is smaller than the new format (the MSCA wrote past its end).
+- The flip records start new with each session: the sensor V flip of the last application was sent again.
+- The curve loader waits for every bit above 0 of 0xe00c (stock 0x19890). `msca_scratch` and `msca_fifo_rearm` are
+  read-only after the load (0444).
+
 ## 2026-12-27: T23 a failed device probe is undone and refuses the load (openimp #2106)
 - `driver/t23/tx_isp_t23_core.c`: a CSI, VIC, core or frame source probe that failed after `tx_isp_subdev_init` freed
   the device with its interrupt still requested (dev_id in freed memory), and kept clocks, pads and the register window;
