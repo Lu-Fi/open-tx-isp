@@ -30,5 +30,12 @@ w=$(awk '/^static void tiziano_ae0_select_wrapper_inputs\(/{f=1; b=""} f{b=b $0 
 printf '%s\n' "$w" | grep -q '\*awb_cfg = (void \*)&_exp_parameter;' && printf '%s\n' "$w" | grep -q '\*corr_cfg = (void \*)&_ae_stat;' ||
 	no "ae0_weight_mean2 arg12/arg13 must be _exp_parameter / &_ae_stat (vendor tiziano_ae_para_addr block)"
 printf '%s\n' "$w" | grep -vE '^ *(/?\*)' | grep -qE '_scene_para|ae_scene_mode_th' && no "ae0_weight_mean2 correction gate must not read _scene_para / ae_scene_mode_th"
+# openimp #1879: the applied exposure has one storage, tisp_ae_ctrls[1..4] (vendor 0x4e694, 0x519a0, 0x519c8, 0x51a20);
+# with copies GetAeAttr, tisp_get_ae_info and SetExpr read the last manual values
+grep -qE '\bdata_c46(a0|a4|a8|ac)\b' "$F" && no "copies of tisp_ae_ctrls[1..4] are back"
+b=$(awk '/^static void tisp_set_ae0_ag\(uint32_t ag, uint32_t dg\)$/{f=1} f{print} f&&/^}/{exit}' "$F")
+for w in 'tisp_ae_ctrls\[1\] = actual_ag;' 'tisp_ae_ctrls\[2\] = actual_dg;' 'tisp_ae_ctrls\[4\] = dg_comp;'; do
+	printf '%s\n' "$b" | grep -q "$w" || no "tisp_set_ae0_ag must store: $w"
+done
 [ $fail = 0 ] && echo "check_t31_ae_ctrls: ok"
 exit $fail
