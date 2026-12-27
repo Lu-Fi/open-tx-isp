@@ -19,6 +19,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `csi_sensor_ops_ioctl` returns 0 for unknown commands instead of the address of memcpy.
 - Test: `t40_rev1224_check`, five new oracle rows, equal to the stock module with every stock instruction run.
 
+## 2026-12-27: T23 without 317 dead lifted functions (openimp #2112, #1925)
+
+- 8433 source lines that no build of the module reaches are gone; the picture path does not change (every other function
+  compiles to the same code). The module keeps its size: the compiler and linker already dropped this code.
+- List and restore note: `driver/t23/audit/removed_dead_1227.tsv`, `driver/t23/README.md`.
+
 ## 2026-12-27: T40 frame channel tracks all 64 buffers, STREAMOFF on an idle channel is refused (openimp #2122)
 - REQBUFS and QBUF accepted up to 64 buffers, but the done path knew only the first 8 and its ring held 16: buffers from 8 up
   went to the scaler and never came back. Table and ring now hold 64, the stock limit (`frame_channel_reqbufs`, 0x40).
