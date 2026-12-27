@@ -46,7 +46,7 @@ Forensic ground truth (same-scene stock references):
 - Night scene: `logs/20260610-stock-night-scene-forensic/` (frames + two
   full core dumps `0x13300000+0x0..0x13100` 10s apart for volatility
   masking) vs `logs/20260610-recovered-night-scene-forensic/`.
-- Day state bank dumps: `docs/extracted/bank{0,1,5}-{ours,stock}-day.bin`.
+- Day state bank dumps: `bank{0,1,5}-{ours,stock}-day.bin` (kept locally, not in the tree).
 - Block map: 0x2000 GIB-ish, 0x4000/0x5000 WBG apply banks, 0x9000 LSC,
   0xa000 LCE/defog, 0xb000 CCM, 0xc000 CLM unit, 0xF000 MDNS, 0x11000 BCSH,
   0x12000 CLM ctrl/trig, 0x13000 YSP, 0x16000 MSCA.
@@ -1625,7 +1625,7 @@ model_output (verify before trusting).
 New tool `tools/regcfg_extract.py`: symbolic MIPS extractor for the
 Tiziano reg_cfg-style functions (anchor loads, pointer arithmetic, packed
 field expressions, system_reg_write emission). Extracted register maps in
-docs/extracted/: noref complete (32 writes, no control flow), ref has 81
+local extracts (not in the tree): noref complete (32 writes, no control flow), ref has 81
 writes extracted but contains slt/movn/movz min-max clamp ladders that
 need emulator-grade branch handling in the extractor before the C can be
 assembled. That plus YDNS-pattern glue is the remaining sharpening work.
@@ -1773,7 +1773,7 @@ What it took, in dependency order:
 
 Debug helpers that made this possible: /sys params mdns_dbg_init_ret /
 mdns_dbg_reg68 (log-rotation-proof breadcrumbs), tools/phys_memwrite32.c,
-and full-unit dumps in docs/extracted/mdns-unit-oem.bin + top-oem.bin
+and full-unit dumps in mdns-unit-oem.bin + top-oem.bin
 (stock top40/0x20 values, AE/AF stats DMA window at 0x6010-0x601c).
 
 Stock-boot top40 also says bits 4/7/11/15/17/18/21 are active on OEM and
@@ -1795,7 +1795,7 @@ near-neutral: a whitewash feedback loop that overshoots to purple). UV
 window env-tunable (UV_LO/UV_HI; 0/255 freezes gains).
 
 Structural finding (full-bank /dev/mem diffs, converged day state, ours
-vs stock — docs/extracted/bank{0,1,5}-{ours,stock}-day.bin): WB gains and
+vs stock — local dumps bank{0,1,5}-{ours,stock}-day.bin): WB gains and
 the CCM matrix (0xb004-0xb014) are nearly IDENTICAL to stock, yet no WB
 point renders both surfaces correctly — the character delta lives in the
 blocks our shim never initializes (enable_tisp_main_init_color_inits=0,

@@ -10247,7 +10247,7 @@ module_param_named(ae_sensor_apply_max_again_index, regtrace_ae_sensor_apply_max
  */
 /*
  * Static BCSH config snapshotted from a converged stock day-mode boot
- * (full-bank /dev/mem diff, docs/extracted/bank1-stock-day.bin). Our BCSH
+ * (full-bank /dev/mem diff, local dump). Our BCSH
  * unit (0x11000) was gated active (top40 bit12) but never initialized, so
  * it sat at reset defaults (identity clamps) and the image rendered
  * desaturated vs stock. 0x11018-0x11020 is the saturation matrix in .10
