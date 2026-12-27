@@ -19,6 +19,8 @@ cat > "$t/main.c" <<'EOT'
 #define printk(...) ((void)0)
 static unsigned int sensor_mount_flip, regtrace_t23_hvflip_request, isp, sens, refuse, shv;
 static int regtrace_t23_sensor_flip_mode = -1;
+static bool regtrace_t23_sensor_session_reinit = true;	/* #2107 session open, checked by t23_pkg3_guard.py */
+static uint32_t regtrace_t23_isp_flip_mode;
 static int regtrace_t23_sensor_flip_set(uint32_t m) { if (refuse) return -22; sens = m & 3U; regtrace_t23_sensor_flip_mode = (int)(m & 3U); return 0; }
 static void regtrace_t23_isp_flip_apply(uint32_t m) { isp = m & 3U; }
 static bool regtrace_t23_sensor_shvflip(void) { return shv; }
