@@ -9,6 +9,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `docs/extracted/` (raw dumps of the stock T40 module's register and tuning banks, two function extracts) is removed; the
   measured values stay in `docs/T40_TUNING_HURDLES.md`. No code change, no test used the files.
 
+## 2026-12-27: T40 sensor release, CSI slake and VIC / CSI sensor events like stock (openimp #2123)
+- `subdev_sensor_ops_release_all_sensor` called two NULL pointers as soon as an I2C sensor was on the video-in list; it now
+  puts the adapter and unregisters the client (stock 0x7448). `ispcore_sensor_ops_release_all_sensor` jumped into the
+  sensor-ops table instead of calling its first entry (0x75b54).
+- `tx_isp_csi_slake_subdev` called two addresses computed from `isp_printf` when a CSI was still streaming or initialised; it
+  now runs the stream off and the core off of that channel and changes the state under the lock (0x9420..0x94bc).
+- `vic_sensor_ops_ioctl` 0x200000e overwrote the register pointer instead of writing register 0, 0x200000f starts both VICs;
+  `csi_sensor_ops_ioctl` returns 0 for unknown commands instead of the address of memcpy.
+- Test: `t40_rev1224_check`, five new oracle rows, equal to the stock module with every stock instruction run.
+
 ## 2026-12-27: T40 frame channel tracks all 64 buffers, STREAMOFF on an idle channel is refused (openimp #2122)
 - REQBUFS and QBUF accepted up to 64 buffers, but the done path knew only the first 8 and its ring held 16: buffers from 8 up
   went to the scaler and never came back. Table and ring now hold 64, the stock limit (`frame_channel_reqbufs`, 0x40).

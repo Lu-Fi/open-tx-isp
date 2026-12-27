@@ -9,6 +9,11 @@ ordered callee log with rendered log lines, all objects; --mutants K single-inst
            that the default MSCA programming now uses as well)
   explist  tisp_ae_api_get_exp_list (#2118: the ladder is the pointer at ctx + 348, stock 0x2ce8c)
   vin      vin_s_stream (#2123: stream mode at attr + 0x13c, video ops at ops + 4, stock 0x64e4)
+  vinrel   subdev_sensor_ops_release_all_sensor (#2123: puts the adapter, unregisters the i2c client, stock 0x7368)
+  corerel  ispcore_sensor_ops_release_all_sensor (#2123: first entry of the sensor-ops table, with the subdev, stock 0x75ae8)
+  csislake tx_isp_csi_slake_subdev (#2123: stream off / core off with {0, channel}, state lock, stock 0x9370)
+  csiioctl csi_sensor_ops_ioctl (#2123: 0 for an unknown command, stock 0x90c8)
+  vicioctl vic_sensor_ops_ioctl (#2123: 0x200000e writes VIC register 0, 0x200000f starts both VICs, stock 0x6078)
 Nothing of the vendor module is stored here.
 """
 import os, random, sys
@@ -102,7 +107,7 @@ H.Side.__init__ = side_init
 
 # vin_s_stream: VIN device (sensor[3] +0x11c, state[3] +0x138, input_num +0x148), sensors (ops +0xfc, attr +0x304),
 # ops {core, video}, core fsync +0xc, video s_stream +0; callbacks answer 0 / error codes from the case seed.
-H.RV["fp0"] = [0, 0, 0, -22 & H.M, 5]
+H.RV["fp0"] = [0, 0, 0, -515 & H.M, -22 & H.M, 5]
 def h_fp0(self, _):
     """callback: logged with both arguments as the harness compares them, plus whether the second one is word aligned
     (the fsync value slot is a stack word: a misaligned slot pointer would be the same 'stack' value otherwise)"""
@@ -157,15 +162,83 @@ def b_vin(s, c):
     struct.pack_into("<I", vin, 0x148, c["n"])
     return (s.new(bytes(vin)), s.new(struct.pack("<2I", c["en"] & H.M, c["vinum"])))
 
+# --- release / slake / ioctl legs (#2123)
+BADP = [None] * 12 + [0, 0xfffff001, H.M]
+def g_vinrel(r):
+    k = r.choice([0, 1, 1, 2, 3])
+    return {"sd": r.randbytes(0x200), "st": r.choice([1, 2, 2, 3, 4, r.randrange(1 << 32)]), "null": r.random() < 0.05,
+            "n": [(r.randbytes(0x80), r.choice([1, 1, 1, 1, 2, 2, 0, 3, r.randrange(1 << 32)]), r.choice([0, 1, 1, r.randrange(1, 1 << 30) * 4]), r.randbytes(0x40)) for _ in range(k)]}
+def b_vinrel(s, c):
+    sd = s.new(c["sd"]); s.e.write(sd + 312, H.u32(c["st"])); ent = []
+    for blob, bus, ad, cl in c["n"]:
+        client = s.new(cl); s.e.write(client + 24, H.u32(ad)); p = s.new(blob); s.e.write(p, H.u32(client)); s.e.write(p + 0x3c, H.u32(bus)); ent.append(p)
+    H.lst(s, sd + 0x114, ent, 0x14); return (0 if c["null"] else sd,)
+def g_corerel(r):
+    return {"core": r.randbytes(0x100), "sl": [r.choice(["none", "none", "nosens", "nofn", "fn", "fn"]) for _ in range(16)], "blob": r.randbytes(0x110)}
+def b_corerel(s, c):
+    core = s.new(c["core"])
+    for i, k in enumerate(c["sl"]):
+        if k == "none": s.e.write(core + 60 + 4 * i, H.u32(0)); continue
+        tab = 0 if k == "nosens" else s.new(H.u32(H.FP if k == "fn" else 0, 0x1234, 0x5678)); rem = s.new(c["blob"])
+        s.e.write(rem + 252, H.u32(s.new(H.u32(0, 0, 0, tab)))); s.e.write(core + 60 + 4 * i, H.u32(rem))
+    return (core,)
+def g_csislake(r):
+    return {"sd": r.randbytes(0x400), "st": [r.choice([1, 2, 2, 3, 3, 4, 4, r.randrange(1 << 32)]) for _ in range(2)], "after": [r.choice([None, 3, 2]) for _ in range(4)],
+            "clk": [r.randrange(1, 1 << 32) for _ in range(5)], "nclk": r.choice([0, 1, 2, 3, 5]), "clks": r.choice([None] * 8 + [0, 0xfffff001]), "bad": r.choice(BADP), "badd": r.choice(BADP)}
+def b_csislake(s, c):
+    e = s.e; sd = s.new(c["sd"]); dev = s.new(c["sd"][::-1]); s.slake = dev
+    e.write(sd + 268, H.u32(dev if c["badd"] is None else c["badd"])); e.write(dev + 564, H.u32(*c["st"]))
+    e.write(sd + 244, H.u32(s.new(H.u32(*c["clk"])) if c["clks"] is None else c["clks"], c["nclk"]))
+    if s.ours: e.write(e.symaddr["regtrace_csi_clks_enabled"], H.u32(0))
+    return (sd if c["bad"] is None else c["bad"],)
+def h_csi_off(name, base):
+    """stream off / core off: logged with the request words and both states; may move the state on like the real one"""
+    def h(self, _):
+        self.plan(name); sd, req = self.a(2); en, ch = struct.unpack("<2I", self.e.read(req, 8)); self.log.append((name, sd, en, ch))
+        new = self.c["after"][base + ch] if ch < 2 else None
+        if new is not None: self.e.write(self.slake + 564 + 4 * ch, H.u32(new))
+        return (0, self.g(H.UC_MIPS_REG_V1))
+    return h
+H.Side.h_csi_video_s_stream = h_csi_off("csi_video_s_stream", 0)
+H.Side.h_csi_core_ops_init = h_csi_off("csi_core_ops_init", 2)
+H.NARGS.update({"private_i2c_put_adapter": 1, "private_i2c_unregister_device": 1, "private_clk_disable_unprepare": 1, "tx_isp_vic_start": 2, "ispvic_frame_get_raw": 2,
+                "private_spin_unlock_irqrestore": 2})
+def h_plock(self, _):
+    """the saved flags go through the pointer in a1 and must come back in the unlock"""
+    v = self.plan("__private_spin_lock_irqsave"); lock, fl = self.a(2); self.log.append(("__private_spin_lock_irqsave", lock))
+    self.e.write(fl, H.u32(v)); return (0, self.g(H.UC_MIPS_REG_V1))
+setattr(H.Side, "h___private_spin_lock_irqsave", h_plock)
+H.RV["__private_spin_lock_irqsave"] = [0, 1, 0x2000ff01, 0x14001401]
+H.RV.update({"tx_isp_vic_start": [0, 0, H.M, 7], "ispvic_frame_get_raw": [0, H.M, 5]})
+def g_csiioctl(r):
+    return {"sd": r.randbytes(0x300), "arg": r.randbytes(32), "cmd": r.choice([0x200000c, 0x200000c, 0x2000017, 0x2000017, 0x200000d, 0x2000016, 0x2000018, 0, r.randrange(1 << 32)]), "bad": r.choice(BADP)}
+def b_csiioctl(s, c): return (s.new(c["sd"]) if c["bad"] is None else c["bad"], c["cmd"], s.new(c["arg"]))
+def g_vicioctl(r):
+    return {"sd": r.randbytes(0x200), "vic": r.randbytes(0x400), "arg": r.randbytes(32), "ch": r.choice([0, 1, 2, 3]), "bad": r.choice(BADP), "badv": r.choice(BADP),
+            "cmd": r.choice([0x200000c, 0x200000e, 0x200000f, 0x2000013, 0x2000017, 0x2000018, 0x2000019, r.randrange(0x200000a, 0x200001c), r.randrange(1 << 32)]), "regs": r.randbytes(64)}
+def b_vicioctl(s, c):
+    e = s.e; vic = s.new(c["vic"]); regs = s.new(bytes(0x40000)); sd = s.new(c["sd"]); arg = s.new(c["arg"])
+    for i in range(4): e.write(regs + (i << 16), c["regs"])
+    e.write(vic + 232, H.u32(regs)); e.write(sd + 268, H.u32(vic if c["badv"] is None else c["badv"])); e.write(arg + 4, H.u32(c["ch"]))
+    return (sd if c["bad"] is None else c["bad"], c["cmd"], arg)
+
 H.FNS.update({
     "settle": dict(names=("settle_time_cal",), gen=g_settle, build=lambda s, c: (c["clk"],)),
     "cfgload": dict(names=("Tzn_Msca_cfg_load",), gen=g_cfgload, build=b_cfgload, traps=("system_reg_write",),
                     globals=(("mscaler_s0", STATE), ("mscaler_s1", STATE)), div=2),
     "explist": dict(names=("tisp_ae_api_get_exp_list",), gen=g_explist, build=b_explist, stock_model=m_explist),
-    # equiv_words: li a0,9 is the id of our flight-recorder mark (regtrace_fr_mark, not part of any comparison)
+    # corerel equiv_words: addiu s0,s0,-4 undoes a delay slot in a register that the epilogue restores
+    # vin equiv_words: li a0,9 is the id of our flight-recorder mark (regtrace_fr_mark, not part of any comparison)
     "vin": dict(names=("vin_s_stream",), gen=g_vin, build=b_vin, equiv_words=(0x24040009,), stock_model=m_vin),
+    "vinrel": dict(names=("subdev_sensor_ops_release_all_sensor",), gen=g_vinrel, build=b_vinrel, traps=("private_i2c_put_adapter", "private_i2c_unregister_device")),
+    "corerel": dict(names=("ispcore_sensor_ops_release_all_sensor",), gen=g_corerel, build=b_corerel,
+                    equiv_words=(0x2610fffc,)),
+    "csislake": dict(names=("tx_isp_csi_slake_subdev",), gen=g_csislake, build=b_csislake,
+                     traps=("csi_video_s_stream", "csi_core_ops_init", "__private_spin_lock_irqsave", "private_spin_unlock_irqrestore", "private_clk_disable_unprepare")),
+    "csiioctl": dict(names=("csi_sensor_ops_ioctl",), gen=g_csiioctl, build=b_csiioctl, traps=("csi_phy_start",)),
+    "vicioctl": dict(names=("vic_sensor_ops_ioctl",), gen=g_vicioctl, build=b_vicioctl, traps=("tx_isp_vic_start", "tx_isp_vic_index_cal", "ispvic_frame_get_raw")),
 })
-MINE = "settle,cfgload,explist,vin"
+MINE = "settle,cfgload,explist,vin,vinrel,corerel,csislake,csiioctl,vicioctl"
 
 # our helpers that a compared function calls: their mutants must die in the same comparison
 MUTATE_TOO = {"Tzn_Msca_cfg_load": ("t40_msca_crop_words",), "vin_s_stream": ("t40_vin_call_s_stream", "t40_vin_call_fsync")}
