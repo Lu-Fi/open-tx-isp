@@ -89,7 +89,7 @@ def case(i):
     mn = [1, 0x400, 0x400] if a.set == "pin" else [ch([1, 2, 4, rr(1, 40)]), ch([0x400, 0x400, rr(0x400, 0x900)]), ch([0x400, 0x400, rr(0x400, 0x600)])]
     pin = ch([1, rr(1, 60), rr(1, 2400), mx[0], mx[0] + 1])
     it = ch([pin, rr(1, mx[0] + 1), rr(1, 30)]); cur = [max(1, min(it, mx[0])), ch([0x400, 0x400, rr(0x400, mx[1] + 1)]), ch([0x400, 0x400, rr(0x400, mx[2] + 1)]), 0, 0, 0]
-    node = ch([rr(20, 400), 225, 281, rr(1, 20)]); nn = max(1, min(30, mx[0] // node))
+    node = ch([rr(20, 400), 225, 281, rr(1, 20)]); nn = max(1, min(30, mx[0] // node + ch([0, 0, 1, 3, 6])))      # nodes above the max IT: the walk-back runs
     ctrls = [rr(1, 1 << 16) for _ in range(38)]
     ctrls[0] = 0; ctrls[3] = pin; ctrls[5] = mx[1]; ctrls[7] = mx[0]; ctrls[8] = mx[2]; ctrls[30], ctrls[28], ctrls[31] = mn[0], mn[1], mn[2]
     ctrls[13] = 1 if a.set == "pin" else ch([0, 0, 0, 1, 1, 2])
@@ -118,7 +118,7 @@ for i in range(a.n):
         if bad <= 3 and not a.quiet:
             print("MISMATCH case %d split %u flag %u stable %u it %u pin %u max %s min %s defl %s" % (i, c["ctrls"][13], c["flag"], c["stat"][1], c["cur"][0], c["ctrls"][3], c["max"], c["min"], c["defl"]))
             for k in d: print("  %-6s stock %s ours %s" % (k, v.get(k, v.get("stop")), o.get(k, o.get("stop"))))
-# not reachable: walk-back below the second node ends at 1 only for long node lists; the pin set never takes the free split
+# the pin set never takes the free split
 want = set(range(H0, H1, 4)) - {off for off in range(H0, H1, 4) if r32(V, FN + off) == 0}
 if a.set == "pin": want -= set(range(0xb50, 0xee8)) | set(range(0xfe0, 0xfec)) | set(range(0x1198, 0x11a4))
 miss = sorted(want - ran)

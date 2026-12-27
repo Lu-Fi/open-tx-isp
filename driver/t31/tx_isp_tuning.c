@@ -3952,8 +3952,6 @@ static uint32_t ae0_req_dg = 0x400;  /* Carried AE-requested digital gain */
 static uint32_t ae_requested_ag = 0x400; /* Last REQUESTED AG (before sensor quantization) */
 /* OEM data_c46b0 / data_c46bc are fields of the AE control object (0xc469c): tisp_ae_ctrls[5] = max analog gain and [8] = max ISP
  * digital gain, filled from the IQ bin ae_exp_th at AE init and by SetMaxAgain / SetMaxIspDgain (openimp #551). */
-static uint32_t data_c4714 = 0; /* Minimum integration time */
-static uint32_t data_c470c = 0; /* Minimum analog gain */
 
 /* OEM event data caches */
 static uint32_t data_c46c0 = 0;    /* Last pushed EV (event 7) */
@@ -4214,7 +4212,7 @@ static uint32_t ae0_scaled_ev[10];
 static uint32_t ae0_scaled_at[10];
 
 /* OEM scene luma tracking */
-static uint32_t scene_luma_old[8];
+static uint32_t scene_luma_old[15] = { 0x80 };
 static uint32_t scene_luma_wmean = 0;
 
 /* OEM ae0_tune2 gain distribution state (Phase G) */
@@ -5358,15 +5356,15 @@ static void ae0_tune2_init(struct ae0_tune *t, uint32_t wmean, uint32_t sample)
 
     /* OEM arg21-26: deflicker-limited max IT, max AG / DG */
     t->max_it = tisp_ae_effective_max_it();
-    t->max_ag = tisp_ae_ctrls[5] ? tisp_ae_ctrls[5] : ae_exp_th.data[1];
-    t->max_dg = tisp_ae_ctrls[8] ? tisp_ae_ctrls[8] : ae_exp_th.data[2];
+    t->max_ag = ae_exp_th.data[1];
+    t->max_dg = ae_exp_th.data[3];
 
-    /* The OEM arg28/29/31 pointers are the configured minimum IT/AG/DG of
-     * the IspAeExp pointer table: Phase H distributes every new EV from
+    /* The OEM arg28/29/31 pointers are the reconciled minimum IT/AG/DG
+     * ae_exp_th[4] / [5] / [7] (bin, sensor, tisp_ae_s_min): Phase H distributes every new EV from
      * that minimum tuple, not from the current one. */
-    t->it = data_c4714 ? data_c4714 : 1;
-    t->ag = data_c470c ? data_c470c : t->one;
-    t->dg = t->one;
+    t->it = ae_exp_th.data[4];
+    t->ag = ae_exp_th.data[5];
+    t->dg = ae_exp_th.data[7];
 
     t->ev = fix_point_mult3_32(t->prec, t->cur_ag, t->cur_dg, t->cur_it << t->qm);
 }
@@ -5754,20 +5752,16 @@ static void ae0_tune2_split_deflicker(const struct ae0_tune *t, uint32_t need, u
 
     if (need >= first_q) {
         uint32_t idx = _nodes_num.data[0], fi = 1, found_q, ag_need;
+        uint32_t entry_q = fix_point_div_32(prec, _deflick_lut.data[idx] << qm, cur_it_q ? cur_it_q : 1);
 
-        /* Walk back from the last valid mains-cycle node until
-         * it is reachable from the current integration time. */
-        while (idx > 0) {
-            uint32_t entry_q = fix_point_div_32(prec, _deflick_lut.data[idx] << qm,
-                                                cur_it_q ? cur_it_q : 1);
-
-            if ((0x14 << qm) + *it_q >= entry_q)
-                break;
-            idx--;
-            if (idx == 0) {
+        /* Walk back from the last valid mains-cycle node until it is within reach of the
+         * max IT; only the first compare is relative to the minimum IT (OEM 0x50ea0..0x50f00). */
+        while (idx > 0 && (0x14 << qm) + *it_q < entry_q) {
+            if (--idx == 0) {
                 idx = 1;
                 break;
             }
+            entry_q = _deflick_lut.data[idx] << qm;
         }
         /* Select the largest complete anti-flicker node below
          * the requested exposure, exactly as the OEM loop does. */
@@ -31954,18 +31948,12 @@ EXPORT_SYMBOL(tiziano_ae_dn_params_refresh);
 /* ========== Missing AE functions — OEM EXACT implementations ========== */
 
 /* OEM EXACT: tisp_ae_g_scene_luma (0x54ce4) — compute weighted scene luma.
- * OEM BSS: data_a0dd0=ae_stat_weight_h (init 0x400), data_a0dd4=ae_stat_max (init 0xfff)
- *          data_c4f94=ae_custom_frame_cnt, data_a2e0c=sensor_total_width
- * These are internal AE state updated during processing. */
-static uint32_t ae_stat_weight_h = 0x400;   /* OEM: data_a0dd0 */
-static uint32_t ae_stat_max_val = 0xfff;    /* OEM: data_a0dd4 */
-static uint32_t ae_custom_frame_cnt = 0;    /* OEM: data_c4f94 */
-
+ * Share of the pixels outside the darkest and the brightest bin times the EV of the frame, over the mean luma; weighted
+ * mean of the oldest 8 of 15 values. */
 int tisp_ae_g_scene_luma(uint32_t *out)
 {
     uint32_t pp = _AePointPos.data[0];
     uint32_t qm = pp & 31;
-    /* OEM: total_pixels = sensor_total_width * sensor_total_height / 4 */
     uint32_t total_pixels;
     uint32_t hist_contrib;
     uint32_t remainder;
@@ -31974,13 +31962,12 @@ int tisp_ae_g_scene_luma(uint32_t *out)
     uint32_t luma_ev;
     int i;
 
-    total_pixels = width_def * height_def / 4;
+    total_pixels = tisp_si_width(&sensor_info) * tisp_si_height(&sensor_info) / 4;
     if (total_pixels == 0) total_pixels = 1;
 
-    /* OEM: hist_contrib = (ae_stat_weight_h * tisp_ae_hist[0]) / 4 +
-     *                     (ae_custom_frame_cnt * ae_stat_max_val) / 4 */
-    hist_contrib = (ae_stat_weight_h * ((uint32_t *)tisp_ae_hist)[0]) / 4 +
-                   (ae_custom_frame_cnt * ae_stat_max_val) / 4;
+    /* pixels in the darkest and the brightest bin (0x54d60..0x54d8c): bin words _ae_parameter[38] / [39] per count */
+    hist_contrib = ((_ae_parameter.data[38] * ((uint32_t *)tisp_ae_hist)[0]) >> 2) +
+                   ((_ae_parameter.data[39] * ((uint32_t *)tisp_ae_hist)[255]) >> 2);
 
     remainder = (total_pixels > hist_contrib) ? (total_pixels - hist_contrib) : 1;
 
@@ -31994,11 +31981,11 @@ int tisp_ae_g_scene_luma(uint32_t *out)
     if (luma_val == 0) luma_val = 1;
 
     /* Shift history left by 1 */
-    for (i = 0; i < 7; i++)
+    for (i = 0; i < 14; i++)
         scene_luma_old[i] = scene_luma_old[i + 1];
 
-    /* OEM: scene_luma_old[7] = div(luma_ev_result, luma_val << q) >> 2 */
-    scene_luma_old[7] = fix_point_div_32(pp, luma_ev,
+    /* OEM: scene_luma_old[14] = div(luma_ev_result, luma_val << q) >> 2 */
+    scene_luma_old[14] = fix_point_div_32(pp, luma_ev,
                             (uint32_t)luma_val << qm) >> 2;
 
     /* Weighted mean: sum(i * scene_luma_old[i-1]) for i=1..8, then / 36 */
@@ -32083,18 +32070,15 @@ int tisp_ae_s_min(uint32_t it_min, uint32_t ag_min, uint32_t it_short_min, uint3
      * and skipped, the call still succeeds.  Accepted values go into the AE
      * control object (ctrls[30] IT, ctrls[28] again, ctrls[33]/[32] for the
      * WDR short frame) and reach ae_exp_th.data[4]/[5] on the next
-     * tisp_ae0_ctrls_update().  This driver's AE solver takes its minimum
-     * tuple from data_c4714/data_c470c, so keep those in step. */
+     * tisp_ae0_ctrls_update(), where the AE solver takes its minimum tuple. */
     if (it_min != 0 && it_min <= ae_exp_th.data[0]) {
         tisp_ae_ctrls[30] = it_min;
-        data_c4714 = it_min;
     } else {
         pr_warn("tisp_ae_s_min: it_min %u out of range (max %u)\n",
                 it_min, ae_exp_th.data[0]);
     }
     if (ag_min >= 0x400 && ag_min <= ae_exp_th.data[1]) {
         tisp_ae_ctrls[28] = ag_min;
-        data_c470c = ag_min;
     } else {
         pr_warn("tisp_ae_s_min: ag_min %u out of range (max %u)\n",
                 ag_min, ae_exp_th.data[1]);
