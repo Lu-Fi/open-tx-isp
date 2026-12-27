@@ -15469,6 +15469,43 @@ static void regtrace_t23_enable_subdev_clks(const char *name,
     *enabled = true;
 }
 
+/*
+ * openimp #2091: clocks off at the last close of /dev/tx-isp, last to first, like the stock slake
+ * hooks behind tx_isp_release.  The flags are what every late register access checks; the next
+ * STREAMON switches the clocks on again as after the load.
+ */
+static bool t23_idle_clk_gate = true;
+module_param_named(idle_clk_gate, t23_idle_clk_gate, bool, 0644);
+MODULE_PARM_DESC(idle_clk_gate, "ISP, CSI, VIC and IVDC clocks off while /dev/tx-isp is closed (default 1 = stock)");
+
+static void regtrace_t23_disable_subdev_clks(unsigned char *sd, bool *enabled)
+{
+    uint32_t *clks;
+    uint32_t n;
+
+    if (!sd || !*enabled)
+        return;
+    clks = (uint32_t *)(uintptr_t)*(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET);
+    n = *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_NUM_OFFSET);
+    *enabled = false;
+    while (n--) {
+        struct clk *clk = (struct clk *)(uintptr_t)clks[n];
+
+        if (clk && !IS_ERR(clk))
+            private_clk_disable(clk);
+    }
+}
+
+static void regtrace_t23_disable_stream_clks(void)
+{
+    if (!t23_idle_clk_gate)
+        return;
+    regtrace_t23_disable_subdev_clks(regtrace_t23_ivdc_sd, &regtrace_t23_ivdc_clks_enabled);
+    regtrace_t23_disable_subdev_clks(regtrace_t23_vic_sd, &regtrace_t23_vic_clks_enabled);
+    regtrace_t23_disable_subdev_clks(regtrace_t23_csi_sd, &regtrace_t23_csi_clks_enabled);
+    regtrace_t23_disable_subdev_clks(regtrace_t23_core_sd, &regtrace_t23_core_clks_enabled);
+}
+
 static void regtrace_t23_enable_stream_clks(void)
 {
     regtrace_t23_enable_subdev_clks("core", regtrace_t23_core_sd,
@@ -23971,6 +24008,24 @@ static void regtrace_t23_txisp_last_close(void)
     t23_bp_flag = false;
     if (regtrace_t23_txisp_streaming && !regtrace_framechan_stream_mask)
         regtrace_t23_txisp_stream_locked(0, "tx-isp-last-close");
+    mutex_unlock(&regtrace_framechan_stream_lock);
+    if (!t23_idle_clk_gate)
+        return;
+    /*
+     * openimp #2091: the interrupts are off, so nothing queues new AE / AWB / ADR work; let the
+     * queued work finish before the clocks go.  A STREAMON that came in meanwhile keeps them.
+     */
+    cancel_work_sync(&regtrace_t23_source_ae_hlil_work_item);
+    cancel_work_sync(&regtrace_t23_source_awb_hlil_work_item);
+    if (t23_frame_path)
+        cancel_work_sync((struct work_struct *)fs_work);
+    mutex_lock(&regtrace_framechan_stream_lock);
+    if (!regtrace_framechan_stream_mask && !regtrace_t23_txisp_streaming && !t23_bp_streaming &&
+        !regtrace_t23_vic_streaming && !regtrace_t23_core_started) {
+        t23_aelift_sync();
+        t23_adrlift_sync();
+        regtrace_t23_disable_stream_clks();
+    }
     mutex_unlock(&regtrace_framechan_stream_lock);
 }
 
@@ -33585,60 +33640,53 @@ struct t23_ivdc_subdev {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c524 origin=fragment_seed original=ivdc_slake_module */
-/*
- * Sleep hook of the IVDC sub-device.  The lifted fragment only validates the
- * sub-device and its private state; the OEM clock/power-down tail follows an
- * unconditional return in the fragment and is not part of this unit, so the
- * hook reports success once the private state is present.
- */
+/* Sleep hook of the IVDC sub-device: state 1, clocks off from the last to the first (stock 0xc524, openimp #2386). */
 int32_t ivdc_slake_module(uintptr_t arg)
 {
     struct t23_ivdc_subdev *sd = (struct t23_ivdc_subdev *)arg;
     struct t23_ivdc_priv *priv = NULL;
+    unsigned long flags = 0;
+    int i;
 
     BUILD_BUG_ON(offsetof(struct t23_ivdc_subdev, priv) != 0xd4);
 
-    if (sd != NULL)
+    if (sd != NULL && arg < 0xfffff001U)
         priv = sd->priv;
+    if (priv == NULL || (uintptr_t)priv >= 0xfffff001U)
+        return -EINVAL;
+    if (priv->state == 1)
+        return 0;
+    if ((int32_t)priv->state >= 3)
+        ivdc_core_ops_init(arg, 0, 0);
 
-    return priv != NULL ? 0 : -EINVAL;
+    __private_spin_lock_irqsave(&priv->lock, &flags);
+    priv->state = 1;
+    for (i = (int)sd->clk_num - 1; i >= 0; i--)
+        private_clk_disable(sd->clocks[i]);
+    private_spin_unlock_irqrestore(&priv->lock, flags);
+    return 0;
 }
 
-/*
- * Activate the IVDC module: latch "active" in its private state and enable
- * every clock collected by the sub-device.  The OEM loop walks the clock
- * pointer array byte-wise, so the byte offset (not the element index) is
- * compared with the stored clock count; keep that detail bit-exact.
- */
+/* Activate the IVDC module out of state 1: state 2, every clock on (stock 0xc620). */
 int ivdc_activate_module(struct t23_ivdc_subdev *sd)
 {
     struct t23_ivdc_priv *priv = NULL;
+    unsigned long flags = 0;
+    uint32_t i;
 
     if (sd != NULL && (uintptr_t)sd < 0xfffff001U)
         priv = sd->priv;
+    if (priv == NULL || (uintptr_t)priv >= 0xfffff001U)
+        return -EINVAL;
+    if (priv->state != 1)
+        return 0;
 
-    unsigned long flags = 0;
-    int result = -EINVAL;
-
-    if (priv != NULL && (uintptr_t)priv < 0xfffff001U) {
-        struct clk **clocks;
-        uint32_t clk_offset;
-
-        result = 0;
-
-        __private_spin_lock_irqsave(&priv->lock, &flags);
-        priv->state = 2;
-
-        clocks = sd->clocks;
-        clk_offset = 0;
-        while (clk_offset < sd->clk_num) {
-            private_clk_enable(*(struct clk **)((char *)clocks + clk_offset));
-            clk_offset += sizeof(uint32_t);
-        }
-
-        private_spin_unlock_irqrestore(&priv->lock, flags);
-    }
-    return result;
+    __private_spin_lock_irqsave(&priv->lock, &flags);
+    priv->state = 2;
+    for (i = 0; i < sd->clk_num; i++)
+        private_clk_enable(sd->clocks[i]);
+    private_spin_unlock_irqrestore(&priv->lock, flags);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cdcc origin=fragment_seed original=ivdc_enable_irq */
