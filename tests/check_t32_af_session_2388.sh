@@ -57,7 +57,7 @@ run() {
 		&& { echo "$F: T33 /proc reads the AE past the tuning get"; return 1; }
 	awk '/^static int t32_proc_show\(/{p=1} p&&/t33_info_show\(m\);/{ok=1} p&&/^}/{exit} END{exit !ok}' "$c" \
 		|| { echo "$F: t32_proc_show does not print the info block"; return 1; }
-	for x in 'int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)' 'int t32_aec_antiflick(u32 ch, u32 get, void *buf)' \
+	for x in 'int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep)' 'int t32_aec_antiflick(u32 ch, u32 get, void *buf)' \
 		'int t32_aec_dn_refresh(const u8 *sec, u32 len)'; do
 		fn "$a" "$x" | grep -q '^	*aec_af_stat();' || { echo "$F: the AE counters line is not refreshed: $x"; return 1; }
 	done
