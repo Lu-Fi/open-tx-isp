@@ -5715,3 +5715,9 @@ CHECK_TARGETS += t23_session_bank_2530_check
 t23_session_bank_2530_check:
 	sh ./check_t23_session_bank_2530.sh
 	sh ./check_t23_session_bank_2530.sh --mutate
+
+.PHONY: t23_iq_lows_2109_check
+CHECK_TARGETS += t23_iq_lows_2109_check
+t23_iq_lows_2109_check:
+	sh ./check_t23_iq_lows_2109.sh
+	sh ./check_t23_iq_lows_2109.sh --mutate

@@ -27,6 +27,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 colour / shading / WaitFrame lows of the driver review (openimp #2109, part)
+- AWB: every colour temperature reaches CCM, LSC, BCSH and CLM as in stock `tisp_ct_update` (tx-isp-t23.ko 8237acb1 0x1619c);
+  CCM ignored CTs outside 1500..10000 K and refused a start or bank change there, BCSH below 2000 K.
+- CCM: the blend divides exactly like `tiziano_ct_ccm_interpolation` 0x22cf4 (300 vendor results, before up to 4 / 1024
+  off), and registers 0x5018 / 0x501c / 0x5020 follow a bank change (0x22ae0 with ccm_real = 1).
+- LSC: the gain flag is cleared after a LUT write (0x21d00); the strength followed a gain change one call late.
+- WaitFrame: each waiter waits for a frame after its own start; two threads could take each other's wake-up (stock too).
+- GetEVAttr / GetExpr: 0 us instead of a division by 0 while no frame rate is known (stock divides).
+- Guard `t23_iq_lows_2109_check` (host model + vendor results, 12 mutants).
+
 ## 2026-12-27: T23 AE weights, AE ROI, gamma, antiflicker and gain limits end with the session (openimp #2530)
 - `driver/t23/tx_isp_t23_core.c`: the setters write the day and night bank as stock does, but stock reads the bin again in
   every `tisp_init` (`tiziano_load_parameters`, tx-isp-t23.ko 8237acb1 0x17130), our banks stay. A restarted streamer ran

@@ -1505,6 +1505,10 @@ static noinline __used uint32_t t23_aelift_g_ev_attr(uint32_t *w)
 	/* 64 bit: stock 0x66288 (mul) wraps above 4294 lines (openimp #2521) */
 	num = (uint64_t)w[0] * 1000000U * (fps & 0xffffU);
 	stk[4] = (fps >> 16) * vts;
+	if (!stk[4]) {	/* no rate yet: 0 us, stock divides by 0 (openimp #2109) */
+		num = 0;
+		stk[4] = 1;
+	}
 	stk[5] = 0;
 	w[4] = (uint32_t)LA_fix_point_div_64(0, 0, (uint32_t)num,
 					     (uint32_t)(num >> 32),

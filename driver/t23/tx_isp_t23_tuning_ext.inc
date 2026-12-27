@@ -1021,14 +1021,15 @@ static long t23x_gamma(bool get, uint32_t uptr)
 
 /*
  * Stock isp_frame_done_wait / isp_frame_done_wakeup: the core frame-done
- * interrupt (status bit 0) counts frames and wakes the waiters; a waiter
- * clears the condition and waits for the next frame-done, the timeout is
- * passed to the scheduler as is (jiffies).
+ * interrupt (status bit 0) counts frames and wakes the waiters; the timeout
+ * is passed to the scheduler as is (jiffies).  Stock clears one common
+ * condition word, so a second waiter could take the wake-up of the first;
+ * here every waiter waits for a count above its own start (openimp #2109).
  */
 static DECLARE_WAIT_QUEUE_HEAD(t23x_frame_wq);
 static DEFINE_SPINLOCK(t23x_frame_lock);
 static uint64_t t23x_frame_cnt;
-static int t23x_frame_cond;
+static uint32_t t23x_frame_seq;	/* low word of t23x_frame_cnt */
 
 static void t23x_frame_done_wakeup(void)
 {
@@ -1036,7 +1037,7 @@ static void t23x_frame_done_wakeup(void)
 
 	spin_lock_irqsave(&t23x_frame_lock, flags);
 	t23x_frame_cnt++;
-	t23x_frame_cond = 1;
+	t23x_frame_seq = (uint32_t)t23x_frame_cnt;
 	spin_unlock_irqrestore(&t23x_frame_lock, flags);
 	wake_up_interruptible(&t23x_frame_wq);
 }
@@ -1045,6 +1046,7 @@ static long t23x_wait_frame(uint32_t uptr)
 {
 	uint32_t blk[T23X_WAIT_FRAME_BYTES / 4U];
 	unsigned long flags;
+	uint32_t start;
 	uint64_t cnt;
 	long wret;
 	long ret;
@@ -1053,19 +1055,17 @@ static long t23x_wait_frame(uint32_t uptr)
 	ret = regtrace_t23_copy_in(blk, uptr, sizeof(blk));
 	if (ret)
 		return ret;
-	spin_lock_irqsave(&t23x_frame_lock, flags);
-	t23x_frame_cond = 0;
-	spin_unlock_irqrestore(&t23x_frame_lock, flags);
+	start = ACCESS_ONCE(t23x_frame_seq);
 	/* a value beyond LONG_MAX (negative as long) would make the
 	 * scheduler complain; it waits without a limit instead */
 	wret = wait_event_interruptible_timeout(t23x_frame_wq,
-						ACCESS_ONCE(t23x_frame_cond),
+						ACCESS_ONCE(t23x_frame_seq) != start,
 						blk[0] > (uint32_t)LONG_MAX ?
 						MAX_SCHEDULE_TIMEOUT :
 						(long)blk[0]);
 	spin_lock_irqsave(&t23x_frame_lock, flags);
 	cnt = t23x_frame_cnt;
-	cond = t23x_frame_cond;
+	cond = (uint32_t)cnt != start;
 	spin_unlock_irqrestore(&t23x_frame_lock, flags);
 	ret = t23x_wait_frame_result(wret, cond);
 	memcpy(&blk[2], &cnt, sizeof(cnt));
