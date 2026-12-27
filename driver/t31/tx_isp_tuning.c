@@ -2495,6 +2495,8 @@ static int tisp_load_builtin_bank(void)
 	return 0;
 }
 
+static bool t31_sess_kept;	/* the banks hold sets of this session (#2534) */
+
 static int tiziano_load_parameters(const char *param_name)
 {
 	char std_path[64];
@@ -2507,6 +2509,7 @@ static int tiziano_load_parameters(const char *param_name)
 	/* tisp_init has just zeroed the day / night banks: until this load succeeds they hold no tuning
 	 * (a failed re-load must not leave the flag of an earlier load, openimp #2014) */
 	tuning_bin_loaded = false;
+	t31_sess_kept = false;
 	default_path = tx_isp_get_default_bin_path();
 	if (param_name && param_name[0] == '/')
 		std_bin_path = param_name;
@@ -7454,6 +7457,68 @@ static int tisp_day_or_night_s_ctrl(uint32_t mode)
 	return ret;
 }
 
+/*
+ * openimp #2534: AE, gamma and white balance sets end with the session.  Stock runs tisp_init (bin read again, AE, AWB
+ * and gamma init) in every core init; here the core stays initialised between sessions, so the ranges that the setters
+ * write into the banks are kept aside at the first set of a session and put back at the first open of the next one.
+ */
+static const struct { u16 off, len; } t31_sess_range[] = {
+	{ TPARAMS_OFF_DEFLICKER_PARA, 0x24 },	/* _deflicker_para, _flicker_t */
+	{ TPARAMS_OFF_AE_ZONE_WEIGHT, 3 * 0x384 },	/* zone, roui and roi weights */
+	{ 0x10e8, 0x10 },	/* AWB start gains (tiziano_s_awb_start) */
+	{ 0x2844, 0x102 },	/* linear gamma curve */
+};
+#define T31_SESS_BYTES (0x24 + 3 * 0x384 + 0x10 + 0x102)
+static u8 t31_sess_bin[2][T31_SESS_BYTES];
+static int t31_sess_freeze;	/* ae_freeze is a module parameter as well */
+
+static void t31_sess_copy(u8 *bank, u8 *keep, bool restore)
+{
+	unsigned int i;
+
+	for (i = 0; bank && i < ARRAY_SIZE(t31_sess_range); i++) {
+		memcpy(restore ? bank + t31_sess_range[i].off : keep,
+		       restore ? keep : bank + t31_sess_range[i].off,
+		       t31_sess_range[i].len);
+		keep += t31_sess_range[i].len;
+	}
+}
+
+/* before every set of apical_isp_core_ops_s_ctrl */
+static void t31_sess_keep(u32 cid)
+{
+	switch (cid) {
+	case 0x980918:		/* antiflicker */
+	case 0x8000004:		/* white balance */
+	case 0x800000a:		/* AWB start gains */
+	case 0x8000023:		/* AE compensation */
+	case 0x8000024:		/* AE ROI */
+	case 0x8000025:		/* manual exposure */
+	case 0x8000028:		/* max. analog gain */
+	case 0x8000029:		/* max. ISP digital gain */
+	case 0x800002a:		/* highlight depress */
+	case 0x800002b:		/* gamma */
+	case 0x800002d:		/* AE zone weight */
+	case 0x800002f:		/* AE minimum */
+	case 0x8000032:		/* max. integration time */
+	case 0x8000034:		/* AE freeze */
+	case 0x8000035:		/* AE attributes */
+	case 0x8000037:		/* backlight compensation */
+	case 0x8000038:		/* AE target list */
+		break;
+	default:
+		return;
+	}
+	mutex_lock(&tisp_bank_switch_lock);
+	if (!t31_sess_kept && tuning_bin_loaded && tparams_day && tparams_night) {
+		t31_sess_copy(tparams_day, t31_sess_bin[0], false);
+		t31_sess_copy(tparams_night, t31_sess_bin[1], false);
+		t31_sess_freeze = ae_freeze;
+		t31_sess_kept = true;
+	}
+	mutex_unlock(&tisp_bank_switch_lock);
+}
+
 /* Additional tuning event definitions not yet in tx_libimp.h */
 #ifndef ISP_TUNING_EVENT_FRAME_DONE
 #define ISP_TUNING_EVENT_FRAME_DONE 0x4000004
@@ -8636,6 +8701,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
     /* Called for every tuning write (timps' AE supervisor polls through
      * this path), so keep it out of the default kernel log. */
     pr_debug("Set control: cmd=0x%x value=%d\n", ctrl->cmd, ctrl->value);
+    t31_sess_keep(ctrl->cmd);
 
     switch (ctrl->cmd) {
         case 0x980900:  // Brightness
@@ -33503,6 +33569,38 @@ int tisp_deinit(void)
     return 0;
 }
 EXPORT_SYMBOL(tisp_deinit);
+
+/*
+ * openimp #2534: first open of /dev/tx-isp.  If the last session changed the AE, gamma or white balance: the bin's
+ * tables into the banks, the control objects as after the stock init (tiziano_ae_init and tiziano_awb_init clear
+ * tisp_ae_ctrls and tisp_wb_attr), then the day / night path loads the current bank, tables and registers.
+ */
+void tisp_session_open(void)
+{
+	struct isp_tuning_data *tuning = ourISPdev ? ourISPdev->tuning_data : NULL;
+
+	mutex_lock(&tisp_bank_switch_lock);
+	if (t31_sess_kept) {
+		t31_sess_copy(tparams_day, t31_sess_bin[0], true);
+		t31_sess_copy(tparams_night, t31_sess_bin[1], true);
+		t31_sess_kept = false;
+		tisp_ae_backlight_requested = TX_ISP_T31_AE_SCENE_UNSET;
+		tisp_ae_highlight_requested = TX_ISP_T31_AE_SCENE_UNSET;
+		t31_flicker_hz = 50;
+		ae_comp_x = 0x80;
+		ae_freeze = t31_sess_freeze;
+		memset(tisp_ae_ctrls, 0, sizeof(tisp_ae_ctrls));
+		memset(tisp_wb_attr, 0, sizeof(tisp_wb_attr));
+		if (tuning) {
+			tuning->antiflicker = 0;
+			tuning->ae_comp = 0;
+			tuning->max_again = 0x400;
+			tuning->max_dgain = 0x400;
+		}
+		tisp_day_or_night_s_ctrl_locked(ourISPdev->day_night ? 1 : 0);
+	}
+	mutex_unlock(&tisp_bank_switch_lock);
+}
 
 /* openimp #1161 oimp_flicker_plus: detector on the ae0_weight_mean2 zone means (observer) and the AUTO gate; out of
  * line at the end of the file so the vendor-path functions and their data keep their layout */
