@@ -20084,6 +20084,51 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
     return 0;
 }
 
+/*
+ * openimp #2534: the AE and gamma sets of an application end with its session.  Stock tisp_main_init (once per
+ * core init of the next session) reads the AE block from the bin again (tisp_ae_params_refresh) and
+ * the AE objects start from it; our own copies live as long as the module, so they are reset here.
+ */
+static void t40_ae_session_clear(void)
+{
+    static const struct t40_ae_scence neutral = {
+        .hlc_en = T40_AE_SC_DISABLE, .blc_en = T40_AE_SC_DISABLE,
+        .comp = T40_AE_COMP_NEUTRAL, .start_en = T40_AE_SC_DISABLE,
+    };
+    unsigned long flags;
+
+    spin_lock_irqsave(&t40_ae_api_lock, flags);
+    t40_ae_sc = neutral;
+    memset(&t40_ae_ex, 0, sizeof(t40_ae_ex));
+    t40_ae_ex_manual_it_lines = 0;
+    t40_ae_ex_manual_again_idx = 0;
+    t40_ae_ex_min_again_idx = 0;
+    regtrace_ae_user_max_it = 0;
+    regtrace_ae_user_max_again_x1024 = 0;
+    regtrace_ae_user_max_isp_dgain_x1024 = 0;
+    t40_ae_weight_on = false;
+    t40_ae_weight_attr_set = false;
+    memset(t40_ae_face, 0, sizeof(t40_ae_face));
+    t40_ae_speed[0] = T40_AE_SPEED_NEUTRAL;
+    t40_ae_speed[1] = T40_AE_SPEED_NEUTRAL;
+    WRITE_ONCE(t40_ae_af_req_set, false);
+    WRITE_ONCE(t40_ae_af_req_set_n, false);
+    t40_antiflick_pending_valid = false;
+    spin_unlock_irqrestore(&t40_ae_api_lock, flags);
+
+    mutex_lock(&t40_gamma_user_mutex);
+    t40_gamma_user_mode = 0;    /* the bin curve again (stock: tisp_gamma_init reads the bin) */
+    mutex_unlock(&t40_gamma_user_mutex);
+
+    /* a manual white balance ends too (stock: tisp_awb_init); gains given as module parameters stay */
+    if (READ_ONCE(regtrace_awb_control_mode) == 1U) {
+        WRITE_ONCE(regtrace_awb_control_mode, 0U);
+        WRITE_ONCE(regtrace_awb_manual_rgain, 0U);
+        WRITE_ONCE(regtrace_awb_manual_bgain, 0U);
+    }
+    WRITE_ONCE(regtrace_awb_control_frozen, false);
+}
+
 static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
 {
     (void)inode;
@@ -20094,6 +20139,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
         atomic_set(&regtrace_tx_isp_open_count, 0);
         regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
         t40_pset_clear();   /* #1360: sets of a session without stream on end with it (vendor: next core init) */
+        t40_ae_session_clear();   /* #2534 */
         /*
          * openimp #1210: an ISP H/V flip ends with the session.  Vendor tx-isp-t40.ko 1.3.1
          * tisp_main_init (0x1e2f8, once per core init of the next session) calls Tzn_Msca_init_cfg
