@@ -1126,3 +1126,14 @@ List: `audit/removed_dead_1221.tsv`. `tx_isp_vic_start` is `noinline` so the #14
 `tisp_awb_get_ct_trend` and its only caller `tisp_g_awb_ct_trend` (stock 0x20a70 / 0x665a4) had no caller: the AWB CT
 trend get of `apical_isp_core_ops_g_ctrl` runs through `t23x_awb_trend_get` (`tx_isp_t23_tuning_ext.h`), which copies
 the six words like the stock. The lifted copy loop stepped 16 bytes and never ended. List: `audit/removed_dead_1224.tsv`.
+
+## Removed dead lifted code, round 5 (2026-12-27, openimp #2112, #1925)
+
+317 machine-lifted functions (6915 lines, 8433 with the macros and views only they used) of `tx_isp_t23_core.c`,
+`tx_isp_t23_af.inc` and `tx_isp_t23_math.c` that no build variant reaches: the unlinked stock AE / AWB / CCM / AF / IQ get
+and set handlers, `*_param_array_get/set`, the four MDNS `*_param_cfg` bodies (#1925), the SDNS `*_cfg` writers (the live
+ones are in `tx_isp_t23_sdns_writers.inc`), remove / link callbacks and `private_*` wrappers. List: `audit/removed_dead_1227.tsv`.
+The module does not shrink (gc-sections and the compiler dropped them before; text 579341 -> 579409 from one changed
+inline decision, data / bss equal); the gain is a core source of 58,368 instead of 66,733 lines. Kept although unreferenced: ADR / defog (#1508), `*_wdr_en` (#2117), `apical_isp_gamma_s_attr`,
+`tisp_lsc_hvflip`, `apical_isp_sensor_hvflip_update` (own work, round 1), functions a guard or oracle cuts out of the
+source, and `__divdi3` / `__moddi3`.
