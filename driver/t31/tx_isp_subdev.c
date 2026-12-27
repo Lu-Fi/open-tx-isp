@@ -730,7 +730,7 @@ int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq
 		irq_info->irq = 0;
 		irq_info->handler = NULL;
 		irq_info->data = NULL;
-		return -EBUSY;
+		return -4;	/* stock 0xa2e4 */
 	}
 
 	irq_info->irq = irq_num;
@@ -765,6 +765,22 @@ void tx_isp_free_irq(struct tx_isp_irq_info *irq_info)
     irq_info->data = NULL;
 
     pr_info("tx_isp_free_irq: IRQ freed\n");
+}
+
+/* A probe that fails frees its object: take back what tx_isp_subdev_init()
+ * published (openimp #2009).  The VIC object stays, tx_isp_exit() owns it. */
+void tx_isp_subdev_unpublish(struct tx_isp_subdev *sd)
+{
+	int i;
+
+	if (!ourISPdev || !sd)
+		return;
+	for (i = 0; i < ISP_MAX_SUBDEVS; i++)
+		if (ourISPdev->subdevs[i] == sd)
+			ourISPdev->subdevs[i] = NULL;
+	if (ourISPdev->vin_dev &&
+	    sd == &((struct tx_isp_vin_device *)ourISPdev->vin_dev)->sd)
+		ourISPdev->vin_dev = NULL;
 }
 
 /* tx_isp_subdev_init - EXACT Binary Ninja reference with safe struct member access */
@@ -874,12 +890,15 @@ int tx_isp_subdev_init(struct platform_device *pdev, struct tx_isp_subdev *sd,
 						goto cleanup_irq;
 					irq_owner = irq_dst;
 					sd->irqdev.irq = irq_dst->irq;
+				} else if (platform_get_irq(pdev, 0) >= 0) {
+					/* no object that lives as long as the IRQ: a dev_id on
+					 * the stack would dangle (openimp #2009) */
+					pr_err("tx_isp_subdev_init: %s has an IRQ but no owner\n",
+					       dev_name_str);
+					ret = -EINVAL;
+					goto cleanup_irq;
 				} else {
-					struct tx_isp_irq_info irq_tmp = {0};
-					ret = tx_isp_request_irq(pdev, &irq_tmp);
-					if (ret != 0)
-						goto cleanup_irq;
-					sd->irqdev.irq = irq_tmp.irq;
+					sd->irqdev.irq = 0;
 				}
 			}
         } else {
@@ -1008,6 +1027,7 @@ cleanup_irq:
     if (irq_owner && irq_owner->irq > 0)
         tx_isp_free_irq(irq_owner);
     sd->irqdev.irq = 0;
+    tx_isp_subdev_unpublish(sd);
     tx_isp_module_deinit(sd);
     return ret;
 }
@@ -1198,7 +1218,7 @@ err_unregister_csi:
     return ret;
 }
 
-void __exit tx_isp_subdev_platform_exit(void)
+void tx_isp_subdev_platform_exit(void)	/* also the error path of tx_isp_init */
 {
     extern struct platform_driver tx_isp_fs_platform_driver;
     pr_info("*** TX ISP SUBDEV PLATFORM DRIVERS UNREGISTRATION ***\n");

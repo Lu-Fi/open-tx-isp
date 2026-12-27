@@ -6149,3 +6149,10 @@ CHECK_TARGETS += t31_wdr_state_1813_check
 t31_wdr_state_1813_check:
 	sh ./check_t31_wdr_state_1813.sh ../driver/t31
 	sh ./check_t31_wdr_state_1813.sh ../driver/t31 --mutate
+
+# openimp #2009 (A14, A16): T31 probe error paths take back what they published, tx_isp_init notices a failed core probe
+.PHONY: t31_probe_undo_2009_check
+CHECK_TARGETS += t31_probe_undo_2009_check
+t31_probe_undo_2009_check:
+	sh ./check_t31_probe_undo_2009.sh
+	sh ./check_t31_probe_undo_2009.sh --mutate

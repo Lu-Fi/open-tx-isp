@@ -1043,7 +1043,7 @@ long subdev_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *a
 EXPORT_SYMBOL(subdev_sensor_ops_ioctl);
 
 int __init tx_isp_subdev_platform_init(void);
-void __exit tx_isp_subdev_platform_exit(void);
+void tx_isp_subdev_platform_exit(void);
 void tx_isp_remove_proc_entries(void);
 int tx_isp_create_vic_device(struct tx_isp_dev *isp_dev);
 void isp_process_frame_statistics(struct tx_isp_dev *dev);
@@ -6872,6 +6872,9 @@ static struct miscdevice tx_isp_miscdev = {
 };
 
 // Main initialization function - REFACTORED to use new subdevice management system
+static bool subdev_drivers_up;	/* tx_isp_subdev_platform_init() succeeded */
+static void tx_isp_exit(void);
+
 static int tx_isp_init(void)
 {
     int ret;
@@ -7115,6 +7118,24 @@ static int tx_isp_init(void)
     }
     pr_info("*** SUBDEV PLATFORM DRIVERS INITIALIZED - CSI/VIC/VIN/CORE DRIVERS REGISTERED ***\n");
 
+    subdev_drivers_up = true;
+    /* A failed probe is no error of platform_driver_register(): look at the drvdata every probe sets last.
+     * Without the core nothing works, the others are reported (openimp #2009). */
+    {
+        struct platform_device *probed[] = {
+            &tx_isp_csi_platform_device, &tx_isp_vic_platform_device, &tx_isp_vin_platform_device,
+            &tx_isp_fs_platform_device, &tx_isp_core_platform_device,
+        };
+        int k;
+
+        for (k = 0; k < ARRAY_SIZE(probed); k++)
+            if (!platform_get_drvdata(probed[k]))
+                pr_err("tx_isp_init: probe of %s failed\n", probed[k]->name);
+        if (!platform_get_drvdata(&tx_isp_core_platform_device)) {
+            ret = -ENODEV;
+            goto err_cleanup_platforms;
+        }
+    }
     /* *** CSI device already created before platform device registration - skip duplicate init *** */
     pr_info("*** CSI device already initialized at line 4922 - skipping duplicate init ***\n");
 
@@ -7302,15 +7323,10 @@ static int tx_isp_init(void)
     return 0;
 
 err_cleanup_platforms:
-    tx_isp_remove_proc_entries();
-    tx_isp_cleanup_subdev_graph(ourISPdev);
+    /* every object exists by now: the module exit is the one teardown (drivers, IRQs, device nodes; openimp #2009) */
+    tx_isp_exit();
+    return ret;
 
-    /* Clean up in reverse order */
-    platform_device_unregister(&tx_isp_core_platform_device);
-    platform_device_unregister(&tx_isp_fs_platform_device);
-    platform_device_unregister(&tx_isp_vin_platform_device);
-    platform_device_unregister(&tx_isp_vic_platform_device);
-    platform_device_unregister(&tx_isp_csi_platform_device);
 err_cleanup_base:
     cleanup_i2c_infrastructure(ourISPdev);
     misc_deregister(&tx_isp_miscdev);
@@ -7318,6 +7334,10 @@ err_cleanup_base:
     platform_device_unregister(&tx_isp_platform_device);
 
 err_free_dev:
+    kfree(ourISPdev->vic_dev);
+    kfree(ourISPdev->csi_dev);
+    kfree(csi_attr_cache_owned);
+    csi_attr_cache_owned = NULL;
     kfree(ourISPdev);
     ourISPdev = NULL;
     tx_isp_clk_aliases_unregister();
@@ -7469,7 +7489,9 @@ static void tx_isp_exit(void)
         pr_info("*** PLATFORM SUBDEVICES UNREGISTERED ***\n");
 
         /* *** CRITICAL: Cleanup subdev platform drivers *** */
-        tx_isp_subdev_platform_exit();
+        if (subdev_drivers_up)
+            tx_isp_subdev_platform_exit();
+        subdev_drivers_up = false;
         pr_info("*** SUBDEV PLATFORM DRIVERS CLEANED UP ***\n");
 
         /* Now free the VIC object created by tx_isp_create_vic_device(). */

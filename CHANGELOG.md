@@ -33,6 +33,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
   Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
 
+## 2026-12-27: T31 a failed ISP probe is undone and noticed (openimp #2009)
+
+- When the probe of the VIC, VIN, frame-source or core device failed (busy register window, no memory), the driver kept
+  pointers to freed objects: the next `rmmod` or the next device access crashed the kernel. Each probe takes back what it
+  published and frees its IRQ, workqueue, pads and register window; a frame-source buffer is no longer freed twice.
+- `insmod` answers -ENODEV when the core probe failed, instead of loading a driver without a core. A late load error now
+  unregisters the platform drivers and device nodes, too; they stayed behind and pointed into the unloaded module.
+- Test: `t31_probe_undo_2009_check` (12 mutants). QEMU T31 with seven injected probe errors, each followed by rmmod and a
+  normal load: the old driver crashed in three (VIC, VIN, frame source), the new one in none.
+
 ## 2026-12-27: T31: tisp_init gets the WDR ioctl state, streamoff clears it like stock (openimp #1813)
 
 - `driver/t31/tx_isp_core.c` `tisp_fill_sensor_info_blob`: sensor info word 0x17 is now `isp_dev->wdr_mode` (core+0x17c, set by the #1783 WDR ioctls) like stock tx-isp-t31.ko (86b9235f) `ispcore_core_ops_init` 0x69088/0x6908c, not the sensor's `wdr_cache` (a WDR buffer size). A WDR mode chosen before stream start now reaches `tisp_init`.

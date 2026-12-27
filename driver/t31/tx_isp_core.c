@@ -4202,7 +4202,34 @@ struct tx_isp_subdev_ops core_subdev_ops = {
 };
 EXPORT_SYMBOL(core_subdev_ops);
 
-/* tx_isp_core_probe - SAFE implementation using proper struct member access */
+/* A failed probe gets no remove call: undo its steps here (openimp #2009).
+ * Every step is skipped when it was not reached. */
+void isp_core_tuning_deinit(void *core_dev);
+void tx_isp_free_irq(struct tx_isp_irq_info *irq_info);
+
+static void tx_isp_core_probe_undo(struct platform_device *pdev, struct tx_isp_dev *isp_dev)
+{
+    platform_set_drvdata(pdev, NULL);
+    if (isp_dev->tuning_data) {
+        isp_core_tuning_deinit(isp_dev);
+        isp_dev->tuning_data = NULL;
+        isp_dev->tuning_enabled = 0;
+    }
+    if (isp_dev->sd_irq_info.irq > 0)
+        tx_isp_free_irq(&isp_dev->sd_irq_info);
+    isp_dev->sd.irqdev.irq = 0;
+    tx_isp_subdev_deinit(&isp_dev->sd);
+    tx_isp_subdev_unpublish(&isp_dev->sd);
+    if (fs_workqueue) {
+        cancel_work_sync(&fs_work);
+        destroy_workqueue(fs_workqueue);
+        fs_workqueue = NULL;
+    }
+    kfree(isp_dev->subdev_list);
+    isp_dev->subdev_list = NULL;
+    isp_dev->subdev_count = 0;
+}
+
 int tx_isp_core_probe(struct platform_device *pdev)
 {
     struct tx_isp_dev *isp_dev;
@@ -4260,8 +4287,7 @@ int tx_isp_core_probe(struct platform_device *pdev)
     isp_dev->subdev_list = kzalloc(sizeof(platform_devices), GFP_KERNEL);
     if (!isp_dev->subdev_list) {
         pr_err("Failed to allocate subdev_list\n");
-        kfree(isp_dev);
-        return -ENOMEM;
+        return -ENOMEM;     /* isp_dev is ourISPdev, tx_isp_init frees it */
     }
     memcpy(isp_dev->subdev_list, platform_devices, sizeof(platform_devices));
 
@@ -4293,7 +4319,8 @@ int tx_isp_core_probe(struct platform_device *pdev)
     fs_workqueue = create_singlethread_workqueue("isp_frame_sync");
     if (!fs_workqueue) {
         pr_err("*** tx_isp_core_probe: CRITICAL - Failed to create frame sync workqueue ***\n");
-        return -ENOMEM;
+        result = -ENOMEM;
+        goto err_undo;
     }
     pr_info("*** tx_isp_core_probe: Frame sync workqueue created successfully at %p ***\n", fs_workqueue);
 
@@ -4455,11 +4482,12 @@ int tx_isp_core_probe(struct platform_device *pdev)
                         pr_info("***   - Tuning device: %p ***\n", tuning_dev);
                     } else {
                         pr_err("*** tx_isp_core_probe: Tuning init FAILED even with mapped registers ***\n");
-                        return -ENOMEM;
+                        result = -ENOMEM;
+                        goto err_undo;
                     }
                 } else {
                     pr_err("*** tx_isp_core_probe: Failed to initialize ISP memory mappings: %d ***\n", result);
-                    return result;
+                    goto err_undo;
                 }
 
                 /* CRITICAL: Create VIN device AFTER memory mappings are available */
@@ -4467,7 +4495,7 @@ int tx_isp_core_probe(struct platform_device *pdev)
                 result = tx_isp_create_vin_device(isp_dev);
                 if (result != 0) {
                     pr_err("*** tx_isp_core_probe: Failed to create VIN device: %d ***\n", result);
-                    return result;
+                    goto err_undo;
                 } else {
                     pr_info("*** tx_isp_core_probe: VIN device created successfully ***\n");
                 }
@@ -4528,7 +4556,10 @@ int tx_isp_core_probe(struct platform_device *pdev)
      * adopts the global ourISPdev (tx_isp_init allocates it, tx_isp_exit frees
      * it), so freeing it left ourISPdev dangling with isp-m0's IRQ dev_id
      * inside it: the IRQ was never freed and tx_isp_exit freed it twice. */
-    return -ENOMEM;
+    result = -ENOMEM;
+err_undo:
+    tx_isp_core_probe_undo(pdev, isp_dev);
+    return result;
 }
 
 

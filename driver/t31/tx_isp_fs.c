@@ -336,7 +336,6 @@ int tx_isp_fs_probe(struct platform_device *pdev)
     if (!fs_dev->channel_configs) {
         pr_err("Failed to allocate channel configs buffer\n");
         ret = -ENOMEM;
-        kfree(channels_buffer);
         goto error_cleanup;
     }
 
@@ -443,6 +442,8 @@ error_cleanup:
     if (fs_dev && fs_dev->channel_configs) {
         kfree(fs_dev->channel_configs);
     }
+    tx_isp_subdev_deinit(&fs_dev->subdev);
+    tx_isp_subdev_unpublish(&fs_dev->subdev);
     kfree(fs_dev);
     return ret;
 
