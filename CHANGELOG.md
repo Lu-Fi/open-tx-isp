@@ -33,6 +33,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
   Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
 
+## 2026-12-27: T31: tisp_init gets the WDR ioctl state, streamoff clears it like stock (openimp #1813)
+
+- `driver/t31/tx_isp_core.c` `tisp_fill_sensor_info_blob`: sensor info word 0x17 is now `isp_dev->wdr_mode` (core+0x17c, set by the #1783 WDR ioctls) like stock tx-isp-t31.ko (86b9235f) `ispcore_core_ops_init` 0x69088/0x6908c, not the sensor's `wdr_cache` (a WDR buffer size). A WDR mode chosen before stream start now reaches `tisp_init`.
+- `ispcore_frame_channel_streamoff`: after `tisp_channel_stop` of a running channel it clears the sensor attribute `again` (+156), `integration_time` (+172) and `wdr_mode` like stock 0x66df4/0x66df8/0x66dfc (offsets pinned with BUILD_BUG_ON). Like stock this happens on the stop of every channel; the next AE run sets the two exposure words again. Not taken over: the stock memset of the 112-byte channel attribute block (0x66dec), our channel config is kept for the restart.
+- Guard: `tests/check_t31_wdr_state_1813.sh` (host build of streamoff with stubs for states 0..5 and without attribute, word 0x17 source check, optional stock pin with `T31_VENDOR_KO`); fails on the old code, 6 mutants caught. Needs #1783 (WDR ioctls). Host only; QEMU/device row owed (WDR enable before EnableSensor -> 0x804 = 0x10 at stream start).
+
 ## 2026-12-27: T31 DVP 8-bit Bayer on the low pins gets VIC input format 0; mbus 0x3015..0x30ff refused (openimp #2011)
 - `vic_dvp_classify` gave mbus 0x3001 / 0x3002 the format bits 0xc0000 on the low 8 pins; the stock (objdump
   0x8b0-0x8b8, 0x938-0x944) writes 0 there and 0x100000 on the high pins. mbus 0x3015..0x30ff returned success with
