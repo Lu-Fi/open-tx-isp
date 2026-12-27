@@ -1,4 +1,6 @@
-/* verbatim from origin/next tx_isp_vic_start (before the de-lift), wrapped as a function */
+/* from origin/next tx_isp_vic_start (before the de-lift), wrapped as a function; two places corrected to the
+ * stock tx-isp-t31.ko (openimp #2011): mbus 0x3001 / 0x3002 enter the 8-bit path with format 0 (objdump 0x8b0-0x8b8,
+ * 0x938-0x944), mbus 0x3015..0x30ff is unsupported (0x8f4-0x900 -> 0x9f8) */
 static int old_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, unsigned mbus_code, unsigned *out)
 {
     unsigned vic_input_fmt = 0;
@@ -20,7 +22,7 @@ static int old_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, unsigned mbus_cod
             } else if (mbus_code >= 0x3010 && mbus_code < 0x3013) {
                 /* 12-bit Bayer → special format */
                 goto dvp_special;
-            } else if (mbus_code >= 0x3110) {
+            } else {
                 goto dvp_fmt_unsupported;
             }
         } else if (mbus_code >= 0x300e && mbus_code < 0x3010) {
@@ -37,7 +39,6 @@ static int old_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, unsigned mbus_cod
             goto dvp_10bit_native;
         } else if (mbus_code >= 0x3001 && mbus_code < 0x3003) {
             /* 8-bit Bayer interleaved (2x8) */
-            vic_input_fmt = 0xc0000;
             goto dvp_8bit_interleaved;
         } else if (mbus_code == 0x2011 ||
                    (mbus_code >= 0x2002 && mbus_code < 0x2006)) {
