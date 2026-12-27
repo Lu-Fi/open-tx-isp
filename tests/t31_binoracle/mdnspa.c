@@ -482,6 +482,38 @@ int mdns_bulk_loading;
 int tisp_mdns_all_reg_refresh(uint32_t interp_key);
 int tisp_mdns_top_func_refresh(void);
 int tisp_mdns_reg_trigger(void);
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+uint32_t mdns_wdr_en;
+uint32_t mdns_y_sad_ave_thres_array_active[9], mdns_y_sta_ave_thres_array_active[9];
+uint32_t mdns_y_sad_ass_thres_array_active[9], mdns_y_sta_ass_thres_array_active[9];
+uint32_t mdns_y_ref_wei_b_min_array_active[9];
 #include "t31_extract.h"
 int bo_get(int id, void *out, int *sz) { return tisp_mdns_param_array_get(id, out, sz); }
-int bo_set(int id, void *in, int *sz) { return tisp_mdns_param_array_set(id, in, sz); }
+/* The stock registers read the five ratio lists themselves, ours a working copy: the wrappers give the selected bank's
+ * lists the content of that copy after the call, so a set that misses the copy shows (openimp #2039). */
+static void live(int wdr, int save)
+{
+	static uint32_t *const l[5][3] = {
+		{ mdns_y_sad_ave_thres_array_active, mdns_y_sad_ave_thres_array, mdns_y_sad_ave_thres_wdr_array },
+		{ mdns_y_sta_ave_thres_array_active, mdns_y_sta_ave_thres_array, mdns_y_sta_ave_thres_wdr_array },
+		{ mdns_y_sad_ass_thres_array_active, mdns_y_sad_ass_thres_array, mdns_y_sad_ass_thres_wdr_array },
+		{ mdns_y_sta_ass_thres_array_active, mdns_y_sta_ass_thres_array, mdns_y_sta_ass_thres_wdr_array },
+		{ mdns_y_ref_wei_b_min_array_active, mdns_y_ref_wei_b_min_array, mdns_y_ref_wei_b_min_wdr_array },
+	};
+	int i;
+
+	for (i = 0; i < 5; i++)
+		memcpy(l[i][save ? 1 + wdr : 0], l[i][save ? 0 : 1 + wdr], 36);
+}
+static int set(int wdr, int id, void *in, int *sz)
+{
+	int r;
+
+	mdns_wdr_en = wdr;
+	live(wdr, 0);
+	r = tisp_mdns_param_array_set(id, in, sz);
+	live(wdr, 1);
+	return r;
+}
+int bo_set(int id, void *in, int *sz) { return set(0, id, in, sz); }
+int bo_setw(int id, void *in, int *sz) { return set(1, id, in, sz); }
