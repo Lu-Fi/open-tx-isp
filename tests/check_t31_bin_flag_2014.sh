@@ -28,5 +28,7 @@ echo "$f" | awk '
 /tuning_bin_loaded = true;/ { if (!load) bad = 1; set++ }
 END { exit !(clr == 1 && load == 1 && set == 1 && !bad) }' ||
 	{ echo "$n: FAIL tuning_bin_loaded must be cleared before the load and set once after it"; exit 1; }
-[ "$(grep -c 'tuning_bin_loaded = true;' "$t")" = 1 ] || { echo "$n: FAIL tuning_bin_loaded is set outside tiziano_load_parameters"; exit 1; }
+# the only other place that sets it: the built-in bank (tisp_load_builtin_bank, check_t31_builtin_bank_2014.sh)
+[ "$(sed '/^static int tisp_load_builtin_bank(void)$/,/^}/d' "$t" | grep -c 'tuning_bin_loaded = true;')" = 1 ] ||
+	{ echo "$n: FAIL tuning_bin_loaded is set outside tiziano_load_parameters"; exit 1; }
 echo "$n: OK"

@@ -5692,10 +5692,10 @@ t40_session_clear_2534_check:
 	sh ./check_t40_session_clear_2534.sh --mutate
 CHECK_TARGETS += t40_session_clear_2534_check
 
-.PHONY: t31_adr_builtin_2014_check
-CHECK_TARGETS += t31_adr_builtin_2014_check
-t31_adr_builtin_2014_check:
-	python3 ./check_t31_adr_builtin_2014.py --mutate
+.PHONY: t31_builtin_bank_2014_check
+CHECK_TARGETS += t31_builtin_bank_2014_check
+t31_builtin_bank_2014_check:
+	sh ./check_t31_builtin_bank_2014.sh --mutate
 
 .PHONY: t31_binoracle_adrstr
 ORACLES += t31_binoracle_adrstr
