@@ -98,7 +98,9 @@ streamer runs, the next session writes the mode table, 0x3e00..0x3e02 =
 0x0095a0) and nothing writes the previous exposure back (`tiziano_ae_init`
 0x49b08 sends `_ae_result` to the sensor only with `ta_custom_en == 1`).  The
 first frames run at the table exposure, the AE dips and climbs again.  This
-driver does the same (`sensor_session_reinit=1`); stream restarts inside a
+driver initialises the sensor again too (`sensor_session_reinit=1`), but goes
+on from the last session's exposure (`ae_session_keep=1`, beyond vendor, openimp
+#2529; 0 = the vendor dip); stream restarts inside a
 session keep the sensor and its exposure (the lifted AE state is kept, see
 `t23_aelift_start`).  Device check: sample the sensor exposure registers and
 the isp-m0 IT/gain around a streamer restart on both stacks; both now run
@@ -423,7 +425,8 @@ The defaults are the release set; the switches are debug escape hatches.
 | `msca_releases` | (0444) | outputs released at a session start |
 | `isp_block_reset` | 1 | vendor ISP block stop/ack/soft reset at each tx-isp session start (#800); 0: session release with FIFO clear (debug) |
 | `isp_block_resets` | (0444) | block resets done, ack timeouts, skipped |
-| `sensor_session_reinit` | 1 | new IMP session (first /dev/tx-isp open): sensor init again (chip ident + mode table) and no exposure replay after the stream on, like stock (#1014); 0 keep the sensor and its exposure (debug) |
+| `ae_session_keep` | 1 | new IMP session: the AE and the sensor start from the last session's exposure, fast approach (#2529); 0 = vendor start from the bin (1 line) |
+| `sensor_session_reinit` | 1 | new IMP session (first /dev/tx-isp open): sensor init again (chip ident + mode table) like stock (#1014); 0 keep the sensor and its exposure (debug) |
 | `sensor_session_reinits` | (0444) | sensor inits done for a new session |
 | `chan_stop_keep_input` | 1 | 0: input stops with the last channel (before; hangs with `msca_fifo_rearm=1`) |
 | `msca_fifo_rearm` | 0 | 1: clear and refill the FIFO at STREAMON (1911bb83, debug) |

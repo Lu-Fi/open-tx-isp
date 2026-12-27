@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 a new streamer session starts from the last exposure (openimp #2529)
+- `driver/t23/tx_isp_t23_ae_oem_glue.inc`: the second streamer start showed 15 black pictures, then 20 overexposed ones,
+  and was right after about 45 (2.7 s at 15 fps). Stock has the same sequence: `tiziano_ae_params_refresh` (tx-isp-t23.ko
+  8237acb1 0x487bc) reloads `_ae_result` (1 line), and `IspAeFlag[0]`, the fast approach, is 1 only after insmod and a
+  day/night switch. Beyond vendor: the AE and the sensor go on from the exposure of the last session and the fast
+  approach is on. `ae_session_keep=0` gives the vendor start.
+- Another sensor, size or frame rate starts from the bin (with the fast approach).
+- Guard `t23_ae_session_keep_2529_check` (host model, 12 mutants). Device T23 .30, sc1a4t: mean luma of the first
+  60 pictures 122..126 from the first picture on (before: 126, 16 x 16, up to 231, 112).
+
 ## 2026-12-26: docs/BEYOND_VENDOR.md rows for the T30 / T31 / T23 / T41 / T32 / T33 / T40 review findings (openimp #2040, #2070, #2110, #2163, #1846, #2186, #1884, #2085)
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.
 - Rows marked OPEN are gaps against the vendor, not decisions: T30 / T23 module parameter permission 0 (vendor 0444), six T23 exports missing, T41 log2 loop on a precision of 2^31 or more; their issues stay open for the code fix.

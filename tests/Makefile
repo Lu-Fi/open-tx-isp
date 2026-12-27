@@ -5623,3 +5623,9 @@ t23_vin_sen_reg_2096_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+.PHONY: t23_ae_session_keep_2529_check
+CHECK_TARGETS += t23_ae_session_keep_2529_check
+t23_ae_session_keep_2529_check:
+	sh ./check_t23_ae_session_keep_2529.sh
+	sh ./check_t23_ae_session_keep_2529.sh --mutate
