@@ -607,13 +607,10 @@ tx_isp_region_allocator_test: tx_isp_region_allocator_test.c \
 		../driver/common/tx_isp_region_allocator.c
 
 tx_isp_exposure_test: tx_isp_exposure_test.c \
-		../driver/t31/tx_isp_t31_exposure.c \
-		../driver/t31/tx_isp_t31_exposure.h \
 		../driver/common/tx_isp_exposure.c \
 		../driver/include/tx_isp/tx_isp_exposure.h
 	$(CC) $(CFLAGS) -I../driver/include -o $@ \
-		tx_isp_exposure_test.c ../driver/common/tx_isp_exposure.c \
-		../driver/t31/tx_isp_t31_exposure.c
+		tx_isp_exposure_test.c ../driver/common/tx_isp_exposure.c
 
 tx_isp_t31_adr_test: tx_isp_t31_adr_test.c \
 		../driver/t31/tx_isp_t31_adr.c \
@@ -6169,3 +6166,14 @@ CHECK_TARGETS += t31_mdns_bulk_1203_check
 t31_mdns_bulk_1203_check:
 	sh ./check_t31_mdns_bulk_1203.sh
 	sh ./check_t31_mdns_bulk_1203.sh --mutate
+
+# openimp #1882: T31 anti-flicker node table: stock values, empty table where the stock traps
+.PHONY: t31_deflick_1882_check
+CHECK_TARGETS += t31_deflick_1882_check
+t31_deflick_1882_check:
+	sh ./check_t31_deflick_1882.sh
+	sh ./check_t31_deflick_1882.sh --mutate
+.PHONY: t31_binoracle_deflick
+ORACLES += t31_binoracle_deflick
+t31_binoracle_deflick:
+	./t31_binoracle/run.sh deflick

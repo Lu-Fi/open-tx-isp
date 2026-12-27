@@ -40,8 +40,6 @@ just cosmetic:
   allocator's OEM stride.
 - Target assertions also pin the declared 8-byte endpoint, 20-byte graph-link
   configuration, and 8-byte configuration-set envelope to the common wire ABI.
-- `tx_isp_t31_exposure.c` adapts the shared exposure library to the T31
-  deflicker LUT's fixed 120-word, repeated-tail ABI.
 - `tx_isp_sinfo.c` supplies the T31 adapter for the shared sensor registry.
 - `tx_isp_fixpt.c`, `tx_isp_ae_zone.c`, and `tx_isp_frame_done.c` isolate
   arithmetic, AE-zone, and frame-sync behavior from the large tuning unit.

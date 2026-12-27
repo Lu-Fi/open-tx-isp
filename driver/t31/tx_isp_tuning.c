@@ -69,7 +69,6 @@
 #include "tx_isp_t31_awb_simd.h"
 #include <linux/kdebug.h>
 #include <linux/notifier.h>
-#include "tx_isp_t31_exposure.h"
 #include "tx_isp_t31_adr.h"
 #include "tx_isp_t31_mdns.h"
 #include "tx_isp_t31_sensor_policy.h"
@@ -31556,67 +31555,43 @@ int ae1_interrupt_hist(void)
 }
 EXPORT_SYMBOL(ae1_interrupt_hist);
 
-/* Build the OEM anti-flicker exposure-node table in sensor lines. */
-int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3, uint32_t param4, uint32_t *lut_array, uint32_t *nodes_count)
+/* Anti-flicker exposure-node table in sensor lines (stock 0x530c0, openimp #1882): node i is i mains half-cycles,
+ * rounded per node; the last node fills the table, its index is published. */
+int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t fps, uint32_t total_height, uint32_t total_width,
+			   uint32_t *lut, uint32_t *nodes_num)
 {
-    uint32_t fps_num, fps_den;
-    uint32_t total_height = param3;
-    uint32_t step, last_index;
-    uint64_t line_rate;
-    int ret;
+	uint32_t fps_num, fps_den, rate, lines, n, i;
 
-    if (!lut_array || !nodes_count) {
-        pr_err("tiziano_deflicker_expt: NULL pointer parameters\n");
-        return -EINVAL;
-    }
+	_flicker_t.data[0] = flicker_t;
+	_flicker_t.data[1] = fps;
+	_flicker_t.data[2] = total_height;
+	_flicker_t.data[3] = total_width;
+	data_a0df8 = 1;		/* IspAeFlag[6], stock 0x53250 */
 
-    /* The vendor keeps all four arguments in _flicker_t[0..3] here; in
-     * this driver the frame timing ([1..3]) is stored by the callers that
-     * have it from the sensor (AE init, WDR switch, day / night refresh;
-     * openimp #1882). */
-    _flicker_t.data[0] = flicker_t;
+	tisp_sensor_split_raw_fps(fps, &fps_num, &fps_den);
+	ae_flicker_mains = 0;	/* input of the #1161 AUTO blind-rate guard */
+	rate = flicker_t << 17;	/* half-cycles per second, Q16 */
+	/* stock divides by all three and traps on 0 (docs/BEYOND_VENDOR.md): no table then */
+	if (!rate || !fps_num || !fps_den) {
+		memset(lut, 0, 120 * sizeof(*lut));
+		*nodes_num = 0;
+		return 0;
+	}
+	if (flicker_t == 50 || flicker_t == 60) {
+		ae_flicker_fps_num = fps_num;
+		ae_flicker_fps_den = fps_den;
+		ae_flicker_mains = flicker_t;
+	}
 
-    memset(lut_array, 0, 0x1e0);
-    ae_flicker_mains = 0;   /* review 2 F2 (#1161): AUTO blind-rate guard input */
-    if ((flicker_t != 50 && flicker_t != 60) || !total_height) {
-        *nodes_count = 0;
-        return 0;
-    }
-
-    tisp_sensor_split_raw_fps(tisp_si_fps(&sensor_info), &fps_num, &fps_den);
-    if (!fps_num || !fps_den) {
-        *nodes_count = 0;
-        return -EINVAL;
-    }
-    ae_flicker_fps_num = fps_num;
-    ae_flicker_fps_den = fps_den;
-    ae_flicker_mains = flicker_t;
-
-    /* A node is one mains half-cycle.  For SC2336 at 1440 total lines and
-     * 25 fps this yields the probed OEM 60 Hz sequence 300/600/900/1200. */
-    line_rate = (uint64_t)total_height * fps_num;
-    do_div(line_rate, fps_den);
-    step = ((uint32_t)line_rate + flicker_t) / (flicker_t * 2);
-    if (!step) {
-        *nodes_count = 0;
-        return -EINVAL;
-    }
-
-    ret = tx_isp_t31_flicker_lut_build(
-        step, total_height, lut_array, TX_ISP_T31_FLICKER_LUT_ENTRIES,
-        &last_index);
-    if (ret) {
-        *nodes_count = 0;
-        return ret;
-    }
-
-    /* OEM publishes the last valid index rather than an element count. */
-    *nodes_count = last_index;
-    pr_info("T31_DEFLICK: hz=%u line_token=0x%x total=%ux%u step=%u "
-            "last_idx=%u last=%u\n",
-            flicker_t, param2, param4, param3, step,
-            *nodes_count, lut_array[*nodes_count]);
-    return 0;
+	fps = t31_vendor_fixdiv_u32(16, fps_num << 16, fps_den << 16);
+	n = clamp_t(uint32_t, t31_vendor_fixdiv_u32(16, rate, fps) >> 16, 1, 120);
+	lines = t31_vendor_fixdiv_u32(16, total_height << 16, rate);
+	for (i = 0; i < n; i++)
+		lut[i] = (t31_vendor_fixmul3_u32(16, (i + 1) << 16, fps, lines) + 0x8000) >> 16;
+	for (; i < 120; i++)
+		lut[i] = lut[n - 1];
+	*nodes_num = n - 1;
+	return 0;
 }
 EXPORT_SYMBOL(tiziano_deflicker_expt);
 

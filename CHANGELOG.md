@@ -33,6 +33,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `make -C tests kbuild_always_2032_check` (`tests/check_kbuild_always_2032.sh`): every `always += X` of a driver
   Kbuild needs `always-y += X` and the other way round; 4 mutants (one twin removed in the T31 or T40 Kbuild) caught.
 
+## 2026-12-27: T31 anti-flicker exposure steps equal the stock module's (openimp #1882)
+
+- The steps of the exposure table are rounded one by one like in the stock module; ours used multiples of one rounded
+  step (1125 lines, 25 fps, 50 Hz: 281, 562, 843, 1124 instead of 281, 563, 844, 1125). Other mains rates than 50 / 60
+  Hz give the stock's table, too, instead of an empty one. The frame timing is kept with the table.
+- The adapter `tx_isp_t31_exposure.c` has no user any more and is gone.
+- Tests: oracle block `deflick` (1576 cases, 10 mutants), `t31_deflick_1882_check` (4 mutants). T31X: exposure and picture
+  unchanged at 50 Hz, 1500 lines at 60 Hz and 15 fps.
+
 ## 2026-12-27: T31 a full MDNS parameter block keeps the temper strength: proven better than the stock (openimp #1203)
 
 - No code change. The stock module loses the user's strength when a tuning tool writes a full block, and loses the block
