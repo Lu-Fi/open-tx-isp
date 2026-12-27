@@ -13,8 +13,8 @@ check() {
 	body=$(awk '/^static int regtrace_t40_refresh_daynight_pipeline\(void\)$/{p=1} p{print} p&&/^}/{exit}' "$1")
 	[ -n "$body" ] || { echo "check_t40_dn_gib_1198: pipeline function not found"; return 1; }
 	echo "$body" | grep -q 'REGTRACE_T40_DN_STEP(tisp_gib_dn_params_refresh(0));' || { echo "check_t40_dn_gib_1198: bank switch does not refresh GIB"; return 1; }
-	# order: TOP write before GIB, GIB before the AWB refresh
-	t=$(echo "$body" | grep -n 'system_reg_write(0x40U, regtrace_t40_quality_top40_final)' | head -1 | cut -d: -f1)
+	# order: TOP write before GIB, GIB before the AWB refresh (t40_dn_top_write returns when the word is written, check_t40_dn_top_fd_1931.sh)
+	t=$(echo "$body" | grep -n 't40_dn_top_write(regtrace_t40_quality_top40_final)' | head -1 | cut -d: -f1)
 	g=$(echo "$body" | grep -n 'tisp_gib_dn_params_refresh(0)' | head -1 | cut -d: -f1)
 	a=$(echo "$body" | grep -n 'tisp_awb_dn_params_refresh(0)' | head -1 | cut -d: -f1)
 	[ -n "$t" ] && [ -n "$a" ] && [ "$t" -lt "$g" ] && [ "$g" -lt "$a" ] || { echo "check_t40_dn_gib_1198: order TOP < GIB < AWB violated ($t/$g/$a)"; return 1; }

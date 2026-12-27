@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 day/night switch writes the bypass word at frame done like stock (openimp #1931)
+- Stock switches the bank from the frame-done interrupt (`ispcore_irqstatus_func` 0x798c4, event 0x4000003,
+  `tisp_day_or_night_s_ctrl` 0x719dc). The driver wrote TOP 0x40 from the ioctl, so units that the night bank bypasses stopped
+  in the middle of a frame: status words 0x1120 = 0x20000, 0xf418 = 0x8288, 0xf42c = 0x4048, 0xf804 = 1 and 0x14454 = 1 for the
+  whole night, 0 on stock. Now the frame-done handler writes the word (at once when no frame ends within 200 ms) and all five
+  read 0. `t40_dn_top_fd=0` gives the old behaviour.
+- No visible change; the shadow ratio of openimp #1931 does not move.
+- Guard `t40_dn_top_fd_1931_check`, 8 mutants. `check_t40_dn_gib_1198.sh` looks for the new name of the TOP write, same order rule.
 ## 2026-12-27: T40 night picture is grey through the CSC like stock (openimp #2565)
 - Stock clips the chroma to 128 in the CSC at night (0xd030 = 0xff008080, `ispcore_irqstatus_func` 0x79950, day value one
   frame after the bank 0x7990c, night start `tisp_main_init` 0x1f20c) and leaves the BCSH at the colour strength of the bank.
