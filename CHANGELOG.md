@@ -27,6 +27,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 AE delay-line depth is bounded, static AE debug page (openimp #1704, beyond vendor)
+- `driver/t23/tx_isp_t23_ae_oem.inc`: `_exp_parameter[10]` of the tuning bin is loop count and slot index of the AE delay
+  lines; stock (tx-isp-t23.ko 0x4ab88, 0x4ac84, 0x4ad78) takes it unchecked, a value above 8 writes past the arrays.
+  It is held in 0..8 now; the bins in use have 0..2, no change for them.
+- `tx_isp_t23_ae_oem_glue.inc`: the page of `tiziano_ae_init` is static: stock only logs a failed kmalloc and clears NULL.
+- Guard `t23_ae_depth_1704_check` (host model, 5 mutants).
+
 ## 2026-12-27: T23 a new streamer session starts from the last exposure (openimp #2529)
 - `driver/t23/tx_isp_t23_ae_oem_glue.inc`: the second streamer start showed 15 black pictures, then 20 overexposed ones,
   and was right after about 45 (2.7 s at 15 fps). Stock has the same sequence: `tiziano_ae_params_refresh` (tx-isp-t23.ko
