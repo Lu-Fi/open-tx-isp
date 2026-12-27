@@ -469,8 +469,101 @@ static int tctl_table_get(void *tuning, void *core, int32_t value)
 	return 0;
 }
 
+/*
+ * openimp #2546 (beyond vendor): SetSinterStrength, SetTemperStrength and SetDPStrength read a table of the bank, scale
+ * column 1 of its (gain, value) rows by a percentage and write it into the live table.  The day/night reload puts the
+ * bank tables back (stock too), so the strength was gone.  The percentage is taken from the written table and applied to
+ * the new bank; any other table edit has no counterpart in the other bank and ends at the switch as on stock.
+ */
+static struct { u32 id, index; s32 percent; } tctl_ratio[] = {	/* percent 100 = the bank's own table */
+	{ TCTL_CAL_TEMPER_STRENGTH, TCTL_TBL_TEMPER_STRENGTH, 100 },
+	{ TCTL_CAL_SINTER_STRENGTH_LIN, TCTL_TBL_SINTER_STRENGTH_LIN, 100 },
+	{ TCTL_CAL_DP_SLOPE_LINEAR, TCTL_TBL_DP_SLOPE_LINEAR, 100 },
+};
+
+static u32 tctl_cell(const void *p, u32 i, u32 width)
+{
+	return width == 1 ? ((const u8 *)p)[i] : width == 2 ? ((const u16 *)p)[i] : ((const u32 *)p)[i];
+}
+
+/* the smallest p with user = base * p / 100 in every row (rounded down as the library does), 100 = no such table */
+static s32 tctl_ratio_of(const struct tx_isp_t30_lookup_table *t, const void *user, u32 size)
+{
+	u32 lo = 0, hi = 0xffffffff, r, b, u, l, h;
+
+	if (!t || !t->ptr || t->cols != 2 || size != (u32)t->rows * 2 * t->width || t->width > 2)
+		return 100;
+	for (r = 0; r < t->rows; r++) {
+		if (tctl_cell(user, 2 * r, t->width) != tctl_cell(t->ptr, 2 * r, t->width))
+			return 100;
+		b = tctl_cell(t->ptr, 2 * r + 1, t->width);
+		u = tctl_cell(user, 2 * r + 1, t->width);
+		if (!b) {
+			if (u)
+				return 100;
+			continue;
+		}
+		l = (100 * u + b - 1) / b;
+		h = (100 * (u + 1) + b - 1) / b - 1;
+		lo = max(lo, l);
+		hi = min(hi, h);
+	}
+	if (lo > hi || hi == 0xffffffff)
+		return 100;
+	return lo;
+}
+
+static void tctl_ratio_learn(void *tuning, void *core, u32 id, const void *user, u32 size)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(tctl_ratio); i++)
+		if (tctl_ratio[i].id == id)
+			tctl_ratio[i].percent = tctl_ratio_of(tctl_table(tuning, core, tctl_ratio[i].index), user, size);
+}
+
+/* after the bank tables went live: the user's strength on them */
+static void tctl_ratio_replay(struct tx_isp_t30_lookup_table **tbl)
+{
+	unsigned int i;
+	u32 r, v, size, ret;
+	void *buf;
+
+	for (i = 0; i < ARRAY_SIZE(tctl_ratio); i++) {
+		const struct tx_isp_t30_lookup_table *t = tbl[tctl_ratio[i].index];
+		u32 p = tctl_ratio[i].percent;
+
+		if (p == 100 || !t || !t->ptr || t->cols != 2 || !t->width || t->width > 2)
+			continue;
+		size = (u32)t->rows * 2 * t->width;
+		buf = kzalloc(size, GFP_ATOMIC);	/* the reload runs from the frame-end interrupt */
+		if (!buf)
+			continue;
+		memcpy(buf, t->ptr, size);
+		for (r = 0; r < t->rows; r++) {
+			v = (u32)((u64)tctl_cell(t->ptr, 2 * r + 1, t->width) * p >> 2) / 25;
+			if (t->width == 1)
+				((u8 *)buf)[2 * r + 1] = min(v, 0xffU);
+			else
+				((u16 *)buf)[2 * r + 1] = min(v, 0xffffU);
+		}
+		ret = 0;
+		apical_api_calibration(tctl_ratio[i].id, TCTL_DIR_SET, (uintptr_t)buf, size, (uintptr_t)&ret);
+		kfree(buf);
+	}
+}
+
+/* core init: the live tables are the bank's again, a new session starts without the old one's strength */
+static void tctl_ratio_reset(void)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(tctl_ratio); i++)
+		tctl_ratio[i].percent = 100;
+}
+
 /* IMAGE_TUNING_CID_ISP_TABLE_ATTR set: write a calibration table back */
-static int tctl_table_set(void *core, int32_t value)
+static int tctl_table_set(void *tuning, void *core, int32_t value)
 {
 	struct tctl_table_info info;
 	u32 size, ret = 0;
@@ -497,6 +590,8 @@ static int tctl_table_set(void *core, int32_t value)
 	apical_api_calibration(info.id, 0, (uintptr_t)data, size, (uintptr_t)&ret);
 	if (ret)
 		pr_err("%s,%d, ret = %u\n", __func__, __LINE__, ret);
+	else
+		tctl_ratio_learn(tuning, core, info.id, data, size);
 	kfree(data);
 	return 0;
 }
@@ -776,6 +871,7 @@ static void tx_isp_t30_daynight_reload(void *tuning,
 				       (u32)t->rows * t->cols * t->width,
 				       (uintptr_t)&ret);
 	}
+	tctl_ratio_replay(tbl);	/* openimp #2546 */
 
 	for (i = 0; i < 4; i++)
 		tctl_dn_field(tctl_dn_regs[i][1], tctl_dn_regs[i][2],
@@ -1384,7 +1480,7 @@ static int tx_isp_t30_tuning_ctl_set(void *tuning, void *core,
 		return 0;
 	}
 	case 0x08000161:	/* ISP_TABLE_ATTR */
-		return tctl_table_set(core, c->value);
+		return tctl_table_set(tuning, core, c->value);
 	case 0x080000a6:	/* CSC_ATTR, beyond vendor */
 		return tctl_csc_set(tuning, core, c->value);
 	case 0x08000168: {	/* DRC mode: OEM s_ctrl 0x7b90 */

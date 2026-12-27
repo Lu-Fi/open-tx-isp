@@ -212,6 +212,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/t41_wdr_en_host.c`: stubs for the warning and `cpu_relax`, new case D: idle on read 100000 gives no warning, idle
   that never comes ends after 100001 reads with one warning. 5 mutants die.
 
+## 2026-12-27: T30 keeps the sinter, temper and DP strength across a day/night switch (openimp #2546, beyond vendor)
+- `driver/t30/tx_isp_t30_tuning_ctl.h`: SetSinterStrength, SetTemperStrength and SetDPStrength write a scaled table of the
+  day bank; the switch puts the bank tables back (stock too), so the strength was gone. The driver now takes the percentage from
+  the written table and applies it to the new bank. The library still reads the bank's own table, so a second set does not add
+  up. Other table edits end at the switch as before, and a new session starts without the old strength.
+- Guard: `tests/t30_dn_strength_2546.py`, 19 mutants. Host proof only, no T30 camera.
 
 ## 2026-12-26: docs/BEYOND_VENDOR.md rows for the T30 / T31 / T23 / T41 / T32 / T33 / T40 review findings (openimp #2040, #2070, #2110, #2163, #1846, #2186, #1884, #2085)
 - 37 new rows: T31 (20: interrupt enable word, DQBUF non-blocking / poll, QBUF / SET_BUF rmem guard, exposure de-dup, frame-done tick, IRQ gate, no slake at last close, ungated ISR block, bounded waits, WDR runtime, debug parameters, init / AE / AWB / AF details), T30 (5), T23 (4), T41 (6), T32 / T33 (2), T40 (1), common QBUF guard (1). Documentation only, no driver change.

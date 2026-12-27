@@ -20,6 +20,7 @@ static struct tx_isp_t30_param_manager *tx_isp_t30_param_manager;
 static char tmp_isp_param[sizeof(struct tx_isp_t30_calibrations)];
 static const u32 tx_isp_t30_param_crc_table[8] = { 0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f, 0xe963a535, 0x9e6495a3 };
 static int live, opens; static unsigned customer;
+static void tctl_ratio_reset(void) {}	/* openimp #2546 */
 static void *kmalloc(size_t n, int g) { live++; return malloc(n); }
 static void *kzalloc(size_t n, int g) { live++; return calloc(1, n); }
 static void kfree(void *p) { if (p) { live--; free(p); } }
