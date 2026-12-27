@@ -1067,7 +1067,11 @@ stamped. Before, words 5/6 stayed 0. OpenIMP stamps frames in user space and doe
   second tx-isp s_stream is skipped and a link setup with the active config returns 0 (vendor).
 - Size: `init_vw` / `init_vh` / `nrvbs` module parameters, else the vendor cmdline words `init_vw=` `init_vh=`
   `nrvbs=`, else the sensor size and 2 buffers (the vendor default 1920x1080 assumes a 1080p sensor).  They must
-  match the streamer's channel 0 (the first set_fmt is ignored like in the vendor).
+  match the streamer's channel 0 for the fast start to be kept.
+- A first client that does not fit the prime (openimp #2547, beyond vendor): the first user set_fmt / reqbufs is read
+  before it is ignored.  Another size, crop, scaler output or buffer count stops the kernel's channel 0
+  (dmesg `fast_start: ... differs from the prime ..., kernel channel 0 stopped`) and the client sets the channel up
+  itself; the ISP and the sensor keep running.  The vendor ignores the setup unread: QBUF -EINVAL, stalled stream.
 - `fs_chn0_paddr` / `fs_ncu_size` (read-only) report the primed layout; OpenIMP (T23) reserves the rmem head and
   adopts the primed buffers as its channel 0 pool (RVBMPool0).
 - dmesg (KERN_NOTICE): `fast_start: ch0 WxH xN primed at ... , T ms after load` and `first ch0 frame T ms after load`.

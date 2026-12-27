@@ -223,6 +223,83 @@ static void t23_fs_user_unlink(void)
 	mutex_unlock(&t23_fs_lock);
 }
 
+/*
+ * openimp #2547 (beyond vendor): the vendor ignores the first user setup of the primed channel unread, so the
+ * first client with another picture or buffer count kept the kernel's queue and got QBUF -EINVAL.  The setup
+ * that would be ignored is looked at first; if it does not fit the prime, the kernel's channel 0 stops and the
+ * user's call sets the channel up like any later client's.  The ISP and the kernel session keep running.
+ */
+static int t23_fs_first(int slot, uintptr_t chan)
+{
+	return t23_fs_primed && !t23_fs_kmode && !FC_BAD(chan) && FC32(chan, 0x2c0) == 0 && !t23_fs_cnt[slot][0];
+}
+
+/* struct frame_image_format words: does the user's format give the picture the kernel queue already holds? */
+static int t23_fs_fmt_fits(const uint32_t *f)
+{
+	uint32_t w = frame_channel_width, h = frame_channel_height;
+
+	if (f[1] != w || f[2] != h || f[3] != 0x3231564e)
+		return 0;
+	if ((f[18] & 0xff) ? f[19] != w || f[20] != h :		/* scaler off: the sensor size */
+	    regtrace_t23_source_sensor_width != w || regtrace_t23_source_sensor_height != h)
+		return 0;
+	if ((f[13] & 0xff) && (f[14] || f[15] || f[16] != w || f[17] != h))
+		return 0;
+	return !(f[23] & 0xff);					/* front crop */
+}
+
+/* stop the kernel's channel 0 and open it again for the user (whose own open was ignored) */
+static int t23_fs_drop(const char *why)
+{
+	int ret = 0;
+
+	mutex_lock(&t23_fs_lock);
+	if (t23_fs_primed) {
+		printk(KERN_NOTICE "t23: fast_start: %s differs from the prime (%dx%d x%d), kernel channel 0 stopped\n",
+		       why, frame_channel_width, frame_channel_height, frame_channel_nrvbs);
+		t23_fs_primed = 0;
+		frame_channel_release(NULL, &t23_fs_kf_ch0);
+		t23_fs_ch0_open = 0;		/* the channel is the user's now */
+		ret = frame_channel_open(NULL, &t23_fs_kf_ch0);
+	}
+	mutex_unlock(&t23_fs_lock);
+	return ret;
+}
+
+/* first user SET_FMT; a channel the user already closed once (not running) has nothing left to adopt */
+static int t23_fs_check_fmt(uintptr_t chan, unsigned long arg)
+{
+	uint32_t f[28];
+
+	if (!t23_fs_first(1, chan) || private_copy_from_user(f, (const void __user *)arg, sizeof(f)))
+		return 0;
+	if (FC32(chan, 0x2d0) == T23_MODULE_RUNNING && t23_fs_fmt_fits(f))
+		return 0;
+	return t23_fs_drop("channel 0 format");
+}
+
+/* first user REQBUFS: another buffer count; the ignored SET_FMT (it fitted) is made up for */
+static int t23_fs_check_count(uintptr_t chan, unsigned long arg)
+{
+	uint32_t f[28], count;
+	mm_segment_t old_fs;
+	int ret;
+
+	if (!t23_fs_first(2, chan) || private_copy_from_user(&count, (const void __user *)arg, sizeof(count)) ||
+	    count == (uint32_t)frame_channel_nrvbs)
+		return 0;
+	memcpy(f, FCP(chan, 0x23c), sizeof(f));
+	ret = t23_fs_drop("channel 0 buffer count");
+	if (ret)
+		return ret;
+	old_fs = get_fs();
+	set_fs(KERNEL_DS);
+	ret = frame_channel_vidioc_set_fmt(chan, (uint32_t)(uintptr_t)f);
+	set_fs(old_fs);
+	return ret;
+}
+
 static void t23_fs_cmdline(void)
 {
 	struct file *file;
@@ -405,7 +482,7 @@ out:
 	complete_all(&t23_fs_done);
 	if (t23_fs_primed) {
 		/* first done frame of the primed queue (frame_chan_event counts +0x224) */
-		while (!FC32(chan, 0x224) && !kthread_should_stop() && time_before(jiffies, t0 + 15 * HZ))
+		while (t23_fs_primed && !FC32(chan, 0x224) && !kthread_should_stop() && time_before(jiffies, t0 + 15 * HZ))
 			msleep(1);
 		if (FC32(chan, 0x224))
 			printk(KERN_NOTICE "t23: fast_start: first ch0 frame %u ms after load\n",

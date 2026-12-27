@@ -6085,3 +6085,9 @@ t30_quiet_2073_check:
 CHECK_TARGETS += t30_top_words_2055_check
 t30_top_words_2055_check:
 	python3 ./check_t30_top_words_2055.py
+
+# openimp #2547: T23 fast_start, a first client that does not fit the primed channel 0 gets its own queue
+.PHONY: t23_fs_prime_2547_check
+t23_fs_prime_2547_check:
+	sh ./t23_fs_prime_2547_host.sh --mutate
+CHECK_TARGETS += t23_fs_prime_2547_check

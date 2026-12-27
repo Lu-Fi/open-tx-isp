@@ -13323,6 +13323,8 @@ static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd, un
 static int t23_fast_start;
 static int frame_channel_nrvbs;
 static int t23_fs_ignore(int slot, uintptr_t chan, int limit);
+static int t23_fs_check_fmt(uintptr_t chan, unsigned long arg);
+static int t23_fs_check_count(uintptr_t chan, unsigned long arg);
 static int t23_fs_sstream_skip(void);
 static void t23_fs_start(void);
 static void t23_fs_stop(void);
@@ -34673,6 +34675,9 @@ static int32_t frame_channel_vidioc_set_fmt(uintptr_t chan, uint32_t arg)
 
 	if (FC_BAD(chan))
 		return -EINVAL;
+	ret = t23_fs_check_fmt(chan, arg);	/* another picture than the prime: stop it (openimp #2547) */
+	if (ret)
+		return ret;
 	if (t23_fs_ignore(1, chan, 1))		/* ZRT 0xf674 */
 		return 0;
 	if (private_copy_from_user(f, (const void __user *)(uintptr_t)arg, 0x70)) {
@@ -34869,6 +34874,9 @@ static __always_inline long t23_vfc_reqbufs(uintptr_t chan, unsigned long arg)
 	long ret;
 	const char *msg;
 
+	ret = t23_fs_check_count(chan, arg);	/* another count than the prime (openimp #2547) */
+	if (ret)
+		return ret;
 	if (t23_fs_ignore(2, chan, 1))		/* ZRT frame_channel_reqbufs */
 		return 0;
 	if (FC_BAD(arg))

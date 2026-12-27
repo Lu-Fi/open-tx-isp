@@ -85,6 +85,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `tests/check_t40_open_race_2544.sh`: an open at every step of the release, red on the old code, 6 mutants. The race
   itself was not provoked on a camera (host-tested).
 
+## 2026-12-27: T23 fast start: a first client with another channel 0 gets its own queue (openimp #2547)
+- `driver/t23/tx_isp_t23_fast_start.inc`: with `fast_start=1` the first user SET_FMT / REQBUFS on the primed channel 0
+  were ignored unread, like in the vendor module. A first client with another size, crop, scaler output or buffer count
+  got QBUF -EINVAL and stalled. The driver now compares them with the prime; if they do not fit, it stops the kernel's
+  channel 0 and the client sets the channel up itself. A client that fits keeps the running queue (fast start).
+- Beyond-vendor row in docs/BEYOND_VENDOR.md. Guard: `tests/t23_fs_prime_2547_host.sh` (19 mutants). Device: T23 .30.
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module
