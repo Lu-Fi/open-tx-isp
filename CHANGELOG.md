@@ -62,6 +62,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Without a tuning bin all ADR arrays were read 0x34 bytes too early (the tone-mapping base curve fell instead of rising).
 - Tests: oracle blocks `adrstr` / `adrstrw`, `t31_adr_builtin_2014_check`. Not measured on a camera yet.
 
+## 2026-12-27: T40 keeps the DRC and DPC strength across a day/night switch (openimp #2537)
+- `driver/t40/tx_isp_t40_recovered.c`: a DRC or DPC strength set with SetModule_Ratio was gone after the first day/night
+  switch while the getter still reported it (stock too). It is applied again on the new bank, as sinter, temper and defog
+  already are. T40XP .184, DRC 255: picture mean 100 before and 84 after day -> night -> day, now 100 and 101.
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module

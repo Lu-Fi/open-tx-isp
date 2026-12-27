@@ -6009,3 +6009,9 @@ t31_isr_cache_2008_check:
 CHECK_TARGETS += t31_session_2534_check
 t31_session_2534_check:
 	python3 ./t31_session_2534.py --mutate
+
+# openimp #2537: the DRC / DPC strength of SetModule_Ratio stays across a day/night switch (T40)
+.PHONY: t40_dn_ratio_2537_check
+t40_dn_ratio_2537_check:
+	sh ./check_t40_dn_ratio_2537.sh --mutate
+CHECK_TARGETS += t40_dn_ratio_2537_check
