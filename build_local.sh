@@ -110,6 +110,13 @@ if [ "$GOAL" = modules ]; then
 	if [ -f "$ko" ]; then
 		"$HERE/tests/check_isp_exports.sh" "${SOC:-t31}" "$ko" "${CROSS}readelf" ||
 			{ echo "ko export check FAILED"; exit 1; }
+		# T23 RAM budget of the shipped build only (the option builds carry debug code), openimp #2505
+		if [ "${SOC:-t31}" = t23 ]; then
+			case "${TX_ISP_T23_TRACE:-n}${TX_ISP_T23_BRINGUP_PARAMS:-n}${TX_ISP_LOAD_STATS:-n}${TX_ISP_GC:-y}" in nnny)
+				"$HERE/tests/check_t23_ram_budget.sh" "$ko" "${CROSS}readelf" ||
+					{ echo "ko RAM budget check FAILED"; exit 1; } ;;
+			esac
+		fi
 		# T40/T41 only for now (the other SoCs' lifts were not swept for self loops yet)
 		case "${SOC:-t31}" in t40|t41)
 			"$HERE/tests/check_ko_selfloops.sh" "${CROSS}objdump" "$ko" ||

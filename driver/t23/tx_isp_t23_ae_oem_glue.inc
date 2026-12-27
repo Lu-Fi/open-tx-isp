@@ -1354,10 +1354,31 @@ static int t23_ae_flicker_detect OIMP_FLK_BSS;
 static int t23_antiflicker_auto OIMP_FLK_BSS;
 static unsigned int t23_ae_flicker_para[4] OIMP_FLK_DATA = TX_ISP_FLK_PARA_INIT;
 static unsigned int t23_antiflicker_auto_hold OIMP_FLK_DATA = TX_ISP_FLK_AUTO_HOLD;
-static struct tx_isp_flicker t23_flk OIMP_FLK_BSS;
-module_param_named(ae_flicker_detect, t23_ae_flicker_detect, int, 0644);
+static struct { uint32_t on, flag, figure, raised; } t23_flk OIMP_FLK_BSS;	/* what the parameters show */
+static struct tx_isp_flicker *t23_flk_st OIMP_FLK_BSS;	/* 12 KB, from the first time a switch is set (openimp #2505) */
+/* the AE run must not allocate: the state exists before a switch is on */
+static int t23_flk_switch_set(const char *val, const struct kernel_param *kp)
+{
+	int v, ret = kstrtoint(val, 0, &v);
+
+	if (ret)
+		return ret;
+	if (v && !t23_flk_st) {
+		struct tx_isp_flicker *st = vzalloc(sizeof(*st));
+
+		if (!st)
+			return -ENOMEM;
+		smp_wmb();
+		ACCESS_ONCE(t23_flk_st) = st;
+	}
+	return param_set_int(val, kp);
+}
+static const struct kernel_param_ops t23_flk_switch_ops = { .set = t23_flk_switch_set, .get = param_get_int };
+module_param_cb(ae_flicker_detect, &t23_flk_switch_ops, &t23_ae_flicker_detect, 0644);
+__MODULE_PARM_TYPE(ae_flicker_detect, "int");
 MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = run the T41 mains-flicker detector on the AE zone means (observer only), 0 = off (vendor)");
-module_param_named(antiflicker_auto, t23_antiflicker_auto, int, 0644);
+module_param_cb(antiflicker_auto, &t23_flk_switch_ops, &t23_antiflicker_auto, 0644);
+__MODULE_PARM_TYPE(antiflicker_auto, "int");
 MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor");
 module_param_named(ae_flicker_thr, t23_ae_flicker_para[0], uint, 0644);
 MODULE_PARM_DESC(ae_flicker_thr, "oimp_flicker_plus: figure threshold (T41 vendor 20)");
@@ -1383,14 +1404,19 @@ static noinline void t23_flicker_ae_run(void)
 {
 	uint32_t *para = (uint32_t *)oem__deflicker_para, saved = 0, n;
 	int on = ACCESS_ONCE(t23_ae_flicker_detect) || ACCESS_ONCE(t23_antiflicker_auto);
-	int ovr = tx_isp_flicker_auto_pre(&t23_flk, ACCESS_ONCE(t23_antiflicker_auto), para, &saved);
+	struct tx_isp_flicker *st = t23_flk_st;	/* set before a switch was */
+	int ovr = tx_isp_flicker_auto_pre(st, ACCESS_ONCE(t23_antiflicker_auto), para, &saved);
 
 	T23_AELIFT_CALL(LA_tisp_ae0_process, 0, 0, 0, 0);
 	tx_isp_flicker_auto_post(ovr, para, saved);
 	n = (uint32_t)*(const uint16_t *)(oem__ae_parameter + 4) * *(const uint16_t *)(oem__ae_parameter + 12);
 	BUILD_BUG_ON(sizeof(oem_IspAeStatic) < T23_FLK_ZONE_OFF + 900U);
-	tx_isp_flicker_frame(&t23_flk, t23_ae_flicker_para, (const uint32_t *)(oem_IspAeStatic + T23_FLK_ZONE_OFF), n, on,
+	tx_isp_flicker_frame(st, t23_ae_flicker_para, (const uint32_t *)(oem_IspAeStatic + T23_FLK_ZONE_OFF), n, on,
 			     ACCESS_ONCE(t23_antiflicker_auto_hold));
+	t23_flk.on = st->on;
+	t23_flk.flag = st->flag;
+	t23_flk.figure = st->figure;
+	t23_flk.raised = st->raised;
 }
 
 static void t23_aelift_work_fn(struct work_struct *work)
@@ -1471,6 +1497,7 @@ static void t23_aelift_sync(void)
 /* module exit, after t23_aelift_sync */
 static void t23_aelift_free(void)
 {
+	vfree(t23_flk_st);
 	t23_aelift_buf = NULL;
 	kfree(t23_aelift_saved);
 	t23_aelift_saved = NULL;
