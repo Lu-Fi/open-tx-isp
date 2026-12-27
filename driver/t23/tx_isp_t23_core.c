@@ -29924,17 +29924,16 @@ int vin_s_stream(struct tx_isp_subdev *sd, int enable)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003bcc origin=fragment_seed original=tx_isp_vin_activate_subdev */
 /*
  * V4L2 internal activate: refcount the VIN and bring a slaked VIN (state 1)
- * back to active (state 2).  The recovered body passes no lock object, so the
- * wrappers below compile away; the null argument is kept to match it.
+ * back to active (state 2) under the VIN mutex (stock 0x3bd8: vin + 232; openimp #2199).
  */
 int32_t tx_isp_vin_activate_subdev(struct t23_vin_device *vin)
 {
-	private_mutex_lock(NULL);
+	private_mutex_lock((struct mutex *)vin->mlock);
 
 	if (vin->state == 1)
 		vin->state = 2;
 
-	private_mutex_unlock(NULL);
+	private_mutex_unlock((struct mutex *)vin->mlock);
 
 	vin->refcnt++;
 
@@ -34628,6 +34627,7 @@ static int32_t frame_channel_vidioc_get_fmt(struct t23_frame_channel_abi *chan,
     if (chan == NULL || (uint32_t)(uintptr_t)chan >= 0xfffff001u)
         return -EINVAL;
 
+    memset(&format, 0, sizeof(format));	/* the remote fills a part; stock copies the rest of its stack out (openimp #2094) */
     ret = tx_isp_send_event_to_remote(chan->pad, TX_ISP_FRAME_EVENT_GET_FORMAT,
                                       &format);
     if (ret != 0 && ret != T23_ENOIOCTLCMD) {
@@ -34812,6 +34812,8 @@ static __always_inline long t23_vfc_reqbufs(uintptr_t chan, unsigned long arg)
 	    t23_ivdc_direct_mode != 0)
 		*(uint32_t *)g_banks_sum = got;
 	if (got < n) {
+		/* counted first: stock frees records below 0 and keeps num_buffers = -got (openimp #2094) */
+		FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, num_buffers)) += got;
 		__vb2_queue_free(q, got);
 		isp_printf(2, "Can't allocation %d buffers!\n", n);
 		return -ENOMEM;
@@ -34912,6 +34914,14 @@ static __always_inline long t23_vfc_qbuf(uintptr_t chan, unsigned long arg)
 		return -EINVAL;
 	}
 	index = FCS32(chan, 0x2c0);
+	/* only user space queues here: inside rmem like on the default path; channel 0 has no buffer of its own in direct
+	 * mode (beyond vendor, openimp #2094) */
+	if ((index != 0 || t23_ivdc_direct_mode == 0) && tx_isp_qbuf_phys_check(b[0xd], b[0xe])) {
+		int bad = tx_isp_qbuf_reject("tx-isp-t23", index, b[0], b[0xd], b[0xe], regtrace_t23_qbuf_guard);
+
+		if (bad)
+			return bad;
+	}
 	FC32(vb, 0x34) = b[0xd];
 	FC32(vb, 0x38) = b[0xe];
 	FC32(vb, 0x10) = b[4];
@@ -64392,6 +64402,14 @@ static int32_t ispcore_pad_event_handle(uintptr_t ctx, uint32_t value, uintptr_t
 		attr[10] = FC32(direction, 0x60);
 		attr[11] = FC32(direction, 0x68);
 		attr[12] = FC32(direction, 0x6c);
+		/* an upscale or over-crop stalls the MSCA for good: refused like on the default path, which knows the sensor
+		 * size at this point (beyond vendor, openimp #2094) */
+		if (regtrace_t23_source_sensor_width && regtrace_t23_source_sensor_height) {
+			int bad = regtrace_t23_msca_attr_check(FC8(ctx, 4), attr, FC32(direction, 4), FC32(direction, 8));
+
+			if (bad)
+				return bad;
+		}
 		if ((int32_t)tisp_channel_main_attr_set(FC8(ctx, 4), (uintptr_t)attr) == 0) {
 			memcpy((void *)chan, (void *)direction, 0x70);
 			return 0;

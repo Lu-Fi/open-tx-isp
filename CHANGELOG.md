@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 vendor frame path has the guards of the default path (openimp #2094), VIN activate takes its mutex (#2199)
+- `driver/t23/tx_isp_t23_core.c`, `frame_path=1` (forced by `fast_start=1`): QBUF outside rmem is refused (the ISP wrote to
+  any physical address user space gave it); a scaler or crop the MSCA stalls on is refused in SET_FMT; GET_FMT does not
+  copy kernel stack bytes; a short REQBUFS frees its records instead of leaking them with a negative count.
+- `tx_isp_vin_activate_subdev` locked nothing (`private_mutex_lock(NULL)`); stock 0x3bd8 locks vin + 232.
+- Guard `t23_vfp_guards_2094_check` (6 mutants), `t23_vfp_oracle` 27 functions equal. Device T23 .30, `frame_path=1`:
+  QBUF at 0x100000 -EINVAL (before: accepted), SET_FMT 2560x1440 on 1280x720 -EINVAL, channel 0 keeps streaming.
+
 ## 2026-12-27: T23 colour / shading / WaitFrame lows of the driver review (openimp #2109, part)
 - AWB: every colour temperature reaches CCM, LSC, BCSH and CLM as in stock `tisp_ct_update` (tx-isp-t23.ko 8237acb1 0x1619c);
   CCM ignored CTs outside 1500..10000 K and refused a start or bank change there, BCSH below 2000 K.

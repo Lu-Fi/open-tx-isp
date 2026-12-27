@@ -5647,3 +5647,9 @@ CHECK_TARGETS += t23_iq_lows_2109_check
 t23_iq_lows_2109_check:
 	sh ./check_t23_iq_lows_2109.sh
 	sh ./check_t23_iq_lows_2109.sh --mutate
+
+.PHONY: t23_vfp_guards_2094_check
+CHECK_TARGETS += t23_vfp_guards_2094_check
+t23_vfp_guards_2094_check:
+	sh ./check_t23_vfp_guards_2094.sh
+	sh ./check_t23_vfp_guards_2094.sh --mutate
