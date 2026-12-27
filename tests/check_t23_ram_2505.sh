@@ -5,7 +5,7 @@
 # set (both default to off).  With T23_KBUILD_CMD the object is built and every such
 # object must be in its section.  The pool against stock: check_t23_deep_oracle_1491.sh; the loaded size: check_t23_ram_budget.sh.
 H=$(cd "$(dirname "$0")" && pwd)
-D=${D:-$H/../driver/t23}
+D=$H/../driver/t23
 guard() {
 	python3 - "$1" <<'P' && host "$1/tx_isp_t23_ae_oem_glue.inc"
 import re, sys
