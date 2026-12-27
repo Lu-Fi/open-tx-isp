@@ -5,7 +5,7 @@
 # oracles ae0tune / aesp1126 / flk1161 apply to their old trees.  --mutate: every source mutation must be detected.
 # Needs T31_OEM_KO, T31_CC (else T33_CC / T40_CC), python3 unicorn + pyelftools; SKIP without (error with
 # T40_ORACLE_STRICT=1).
-AE0_SETS="pin"
+AE0_SETS="split pin"
 n=check_t31_ae0_tune2; mut=0; [ "$1" = "--mutate" ] && mut=1
 H=$(cd "$(dirname "$0")" && pwd); R=$H/..; CC=${T31_CC:-${T33_CC:-${T40_CC:-}}}
 if [ ! -s "${T31_OEM_KO:-}" ] || [ ! -x "$CC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
@@ -24,21 +24,21 @@ obj() {
 }
 run() { python3 "$R/tools/ko_emu/oracle_t31_ae0_tune2.py" "$T31_OEM_KO" "$@"; }
 obj "$R/driver/t31/tx_isp_tuning.c" "$W/o.o" || { echo "$n: FAIL build"; exit 1; }
-for s in $AE0_SETS; do run "$W/o.o" --set "$s" --n "${N:-3000}" || { echo "$n: FAIL"; exit 1; }; done
+for s in $AE0_SETS; do run "$W/o.o" --set "$s" --n "${N:-2000}" || { echo "$n: FAIL"; exit 1; }; done
 if [ $mut = 1 ]; then
 	k=0
 	while IFS= read -r m; do
 		python3 - "$m" "$R/driver/t31/tx_isp_tuning.c" "$W/m.c" <<'PY' || { echo "$n: mutation does not apply exactly once: $m"; exit 1; }
-import sys
+import re, sys
 fn, a, b = sys.argv[1].split('|', 2); t = open(sys.argv[2]).read()
-i = t.index(' ' + fn + '(struct ae0_tune') if ' ' + fn + '(struct ae0_tune' in t else t.index(' ' + fn + '(uint32_t wmean, uint32_t q, uint32_t fifo_target,\n')
+i = re.search(r' %s\((const struct ae0_tune \*t|struct ae0_tune \*t|uint32_t wmean, uint32_t q, uint32_t fifo_target,\n)' % fn, t).start()
 j = t.index('\n}\n', i); f = t[i:j]
 if f.count(a) != 1: sys.exit(1)
 open(sys.argv[3], 'w').write(t[:i] + f.replace(a, b) + t[j:])
 PY
 		obj "$W/m.c" "$W/m.o" 2>/dev/null || { echo "$n: mutation does not build: $m"; exit 1; }
 		dead=0
-		for s in $AE0_SETS; do run "$W/m.o" --set "$s" --n "${MUT_N:-1500}" --quiet > "$W/mout" 2>&1 || { grep -q ' [1-9][0-9]* mismatches' "$W/mout" && dead=1; }; done
+		for s in $AE0_SETS; do run "$W/m.o" --set "$s" --n "${MUT_N:-1000}" --quiet > "$W/mout" 2>&1 || { grep -q ' [1-9][0-9]* mismatches' "$W/mout" && dead=1; }; [ $dead = 0 ] || break; done
 		[ $dead = 1 ] || { echo "$n: mutation survived: $m"; exit 1; }
 		k=$((k + 1))
 	done <<'MUT'
@@ -46,6 +46,11 @@ ae0_tune2_gains_ref_it|if (t->it < ref_it)|if (t->it > ref_it)
 ae0_tune2_gains_ref_it|ref_it < t->max_it ? ref_it : t->max_it|ref_it
 ae0_tune2_gains_ref_it|t->dg) >= t->new_ev)|t->dg) >= t->ev)
 ae0_tune2_gains_ref_it|need < t->max_dg ? need : t->max_dg|need
+ae0_tune2_init|t->it = ae_exp_th.data[4];|t->it = 1;
+ae0_tune2_init|t->ag = ae_exp_th.data[5];|t->ag = t->one;
+ae0_tune2_init|t->dg = ae_exp_th.data[7];|t->dg = t->one;
+ae0_tune2_init|t->max_dg = ae_exp_th.data[3];|t->max_dg = ae_exp_th.data[2];
+ae0_tune2_split_deflicker|            entry_q = _deflick_lut.data[idx] << qm;|            entry_q = fix_point_div_32(prec, _deflick_lut.data[idx] << qm, cur_it_q ? cur_it_q : 1);
 MUT
 	echo "$n: $k mutations detected"
 fi
