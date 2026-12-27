@@ -5751,3 +5751,9 @@ t31_bin_header_2013_check:
 CHECK_TARGETS += t31_isr_cache_2008_check
 t31_isr_cache_2008_check:
 	sh ./check_t31_isr_cache_2008.sh --mutate
+
+# openimp #2534: T31 AE, gamma and white balance sets end with the session
+.PHONY: t31_session_2534_check
+CHECK_TARGETS += t31_session_2534_check
+t31_session_2534_check:
+	python3 ./t31_session_2534.py --mutate

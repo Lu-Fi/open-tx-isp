@@ -6735,6 +6735,8 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned 
     return ret;
 }
 
+extern void tisp_session_open(void);
+
 // Simple open handler following reference pattern
 int tx_isp_open(struct inode *inode, struct file *file)
 {
@@ -6765,6 +6767,7 @@ int tx_isp_open(struct inode *inode, struct file *file)
     isp->refcnt = 1;
     isp->is_open = true;
     file->private_data = isp;
+    tisp_session_open();    /* #2534 */
     mutex_unlock(&tx_isp_open_mutex);
 
     pr_info("ISP opened successfully (refcnt=1)\n");
