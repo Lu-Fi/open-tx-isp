@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T31 pinned integration time holds in bright scenes (openimp #2019)
+- With a manual integration time (SetExpr, SetAeAttr) and a scene brighter than that time at 1x gain, the AE shortened the
+  time and never went back. It now stays, as in stock `ae0_tune2` (0x51044..0x51048); the picture gets too bright instead.
+- Test: `t31_ae0_tune2_check`, the whole stock `ae0_tune2` against ours in Unicorn (openimp #2044). It is also the proof of
+  the changes the self oracles `ae0tune`, `aesp1126` and `flk1161` apply to their old trees. Device proof: see the issue.
+
 ## 2026-12-27: T40 streams again after a restart (openimp #2558)
 - The first stream after a restart gave no frames ("VIC MIPI unlock timeout reg0=0x2"): the CSI interface type (CSI +0x0c)
   was never written. The direct stream path kept its open-stream count at +0x264 of the CSI device, a word the probe sets to 1
