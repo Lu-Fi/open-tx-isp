@@ -44,6 +44,7 @@ static struct i2c_client *regtrace_t23_sensor_client;
 static struct i2c_driver *regtrace_t23_sensor_driver;
 static bool regtrace_t23_sensor_identified, regtrace_t23_sensor_initialized, regtrace_t23_sensor_streaming;
 static bool regtrace_t23_source_sensor_configured;
+static uint32_t t23_aelift_last[2];
 static unsigned char *regtrace_t23_csi_sd, *regtrace_t23_vic_sd, *regtrace_t23_core_sd;
 static int seeded;
 static void regtrace_t23_set_sensor_owner(struct module *o) { (void)o; }

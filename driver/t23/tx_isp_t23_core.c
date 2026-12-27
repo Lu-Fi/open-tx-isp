@@ -14402,6 +14402,7 @@ static bool t23_algo_awb_on;
 static DECLARE_COMPLETION(t23_algo_ae_comp);
 static DECLARE_COMPLETION(t23_algo_awb_comp);
 static uint32_t t23_aelift_stream_packed(void);  /* ditto */
+static uint32_t t23_aelift_last[2];	/* #2529: integration time / again code of the last session, 0 = none */
 static bool regtrace_t23_source_adr_oem = true; /* tx_isp_t23_adr_oem_glue.inc */
 static void t23_adrlift_halt(void);
 static void t23_adrlift_irq(uint32_t status);
@@ -15848,6 +15849,7 @@ static void regtrace_t23_seed_sensor_caches(const char *reason)
 static void regtrace_t23_drop_sensor_caches(void)
 {
     regtrace_t23_source_sensor_configured = false;
+    memset(t23_aelift_last, 0, sizeof(t23_aelift_last));	/* #2529: another sensor's exposure */
     if (regtrace_t23_csi_sd)
         *(uint32_t *)(regtrace_t23_csi_sd +
                       REGTRACE_T23_CSI_ATTR_PTR_OFFSET) = 0;

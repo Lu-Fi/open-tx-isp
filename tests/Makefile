@@ -5697,3 +5697,9 @@ CHECK_TARGETS += check_t21_pkg1226
 .PHONY: check_t21_pkg1226
 check_t21_pkg1226:
 	sh ./check_t21_pkg1226.sh --mutate
+
+.PHONY: t23_ae_session_keep_2529_check
+CHECK_TARGETS += t23_ae_session_keep_2529_check
+t23_ae_session_keep_2529_check:
+	sh ./check_t23_ae_session_keep_2529.sh
+	sh ./check_t23_ae_session_keep_2529.sh --mutate

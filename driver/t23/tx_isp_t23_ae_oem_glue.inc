@@ -803,9 +803,35 @@ module_param_named(tgain_keep, t23_tgain_keep, uint, 0644);
 MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across streamer sessions (openimp #1462; default 0)");
 static bool t23_aelift_new_session;
 
+/*
+ * openimp #2529 (beyond vendor): stock tiziano_ae_init reloads _ae_result (1 line), _ae_wm_q and _ae_stat from the bin
+ * (tiziano_ae_params_refresh, vendor 0x487bc) while IspAeFlag[0], the one-shot fast approach, is 1 only after insmod
+ * and a day/night switch.  A second session thus turns the sensor dark and waits until the 15 frame luma history has
+ * forgotten the mode-table pictures (40 pictures until the right one).  Default: a new session goes on from the
+ * exposure the last one ended with and approaches the target like the first start after insmod.
+ */
+static unsigned int t23_ae_session_keep = 1;
+module_param_named(ae_session_keep, t23_ae_session_keep, uint, 0644);
+MODULE_PARM_DESC(ae_session_keep, "1: a new streamer session starts from the exposure of the last one (openimp #2529; default), 0: vendor start from the bin");
+
+/* after the init of a new session; carry = the last _ae_result (it, again, dgain long / short) or NULL */
+static void t23_aelift_session_keep(const uint32_t *carry)
+{
+	((uint32_t *)(void *)oem_IspAeFlag)[0] = 1;	/* stock fast approach (ae0_tune2: ftune_wmeans) */
+	if (!carry)
+		return;
+	memcpy(oem__ae_result, carry, sizeof(oem__ae_result));
+	t23_aelift_it = t23_aelift_last[0];	/* sent after the stream on (t23_aelift_stream_packed) */
+	t23_aelift_again = t23_aelift_last[1];
+}
+
 static void t23_aelift_session_open(void)
 {
 	t23_aelift_new_session = true;
+	if (t23_aelift_it && t23_aelift_again) {	/* #2529 */
+		t23_aelift_last[0] = t23_aelift_it;
+		t23_aelift_last[1] = t23_aelift_again;
+	}
 	/* #1014: the sensor gets its mode table again; as stock nothing sends
 	 * the previous session's exposure after the stream on
 	 * (t23_aelift_stream_packed = 0 until the AE writes one) */
@@ -865,8 +891,9 @@ static void t23_aelift_start(void)
 	uint32_t height = regtrace_t23_source_sensor_height;
 	uint32_t it = t23_aelift_it, again = t23_aelift_again;
 	struct regtrace_t23_ev_info evi = { 0 };
+	uint32_t carry[ARRAY_SIZE(oem__ae_result) / 4];
 	unsigned long flags;
-	bool resume, fresh;
+	bool resume, fresh, same;
 	int ret;
 
 	if (!regtrace_t23_source_ae_oem)
@@ -876,11 +903,13 @@ static void t23_aelift_start(void)
 	if (!t23_aelift_saved)
 		t23_aelift_saved = kmalloc(T23_AELIFT_STATE_BYTES, GFP_KERNEL);
 	fresh = t23_aelift_new_session;	/* first start after the first open of a session (#749) */
+	same = t23_aelift_inited &&
+	       width == t23_aelift_init_w && height == t23_aelift_init_h &&
+	       fps == t23_aelift_init_fps;
 	resume = !t23_aelift_new_session &&
-		 t23_aelift_inited && t23_aelift_saved && it && again &&
-		 width == t23_aelift_init_w && height == t23_aelift_init_h &&
-		 fps == t23_aelift_init_fps;
+		 same && t23_aelift_saved && it && again;
 	mutex_lock(&t23_aelift_mutex);
+	memcpy(carry, oem__ae_result, sizeof(carry));
 	if (resume)
 		t23_aelift_state_copy(true);
 	ret = t23_aelift_init(width, height, fps);
@@ -893,6 +922,8 @@ static void t23_aelift_start(void)
 	}
 	if (!ret && resume)
 		t23_aelift_state_copy(false);
+	if (!ret && fresh && t23_ae_session_keep)
+		t23_aelift_session_keep(same && t23_aelift_last[0] && t23_aelift_last[1] && carry[0] ? carry : NULL);
 	/* #1462: a fresh start rebuilt the gain blocks at their init gain; the first gain / EV event must reach them */
 	if (!ret && !resume && !t23_tgain_keep) {
 		memset(oem_total_gain_old, 0xff, sizeof(oem_total_gain_old));
