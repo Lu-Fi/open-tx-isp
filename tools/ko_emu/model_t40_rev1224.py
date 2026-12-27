@@ -17,6 +17,11 @@ helpers it calls (MUTATE) must all make a case differ.
        the last release holds for its teardown (#2544).
   busy t40_framechan_reqbufs_busy (#2122): REQBUFS on a streaming channel is -EBUSY like stock frame_channel_reqbufs
        0xe7f0 (lbu 580(s0) & 1 -> -16); the guard tests the call in regtrace_framechan_repair_reqbufs.
+  soff t40_framechan_streamoff_idle (#2122): STREAMOFF on a channel that does not stream is -EINVAL like stock
+       __frame_channel_vb2_streamoff 0xf5cc (lbu 580(a0) & 1); the guard tests the call in the stream ioctl.
+  ring regtrace_framechan_record_qbuf, regtrace_framechan_index_for_phys, regtrace_irq_frame_done_queue_push and
+       regtrace_framechan_repair_dqbuf_event in turn (#2122): 1..64 buffers queued, some or all of them done before the
+       first DQBUF: every one comes back once, in order, with its index and address (stock: table of 0x40 at +0x118).
 """
 import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -125,14 +130,65 @@ def run_busy(S, f, c):
     if r.stop is not None: return ("stop", r.stop)
     return (S.g(H.UC_MIPS_REG_V0) & 0xff,)
 
+def x_soff(c): return (0 if c["ctx"][0x244] & 1 else 1,)
+
+def g_ring(r):
+    n = r.choice([1, 3, 8, 9, 12, 16, 17, 33, 63, 64, 64]); ix = list(range(n)); r.shuffle(ix); base = 0x04000000 + 0x1000 * r.randrange(4096)
+    return {"ch": r.randrange(3), "n": n, "order": ix[:r.choice([n, n, n, r.randrange(1, n + 1)])], "phys": [base + 0x100000 * i for i in range(n)], "len": 0x1000 * r.randrange(1, 200)}
+def x_ring(c): return tuple((0, i, c["phys"][i]) for i in c["order"]) + ((-61 & H.M,),)
+def h_copy_user(S):
+    """inline copy_{from,to}_user: (to, from, n), bytes left come back in a2, v0 / v1 stay"""
+    e = S.e; to, frm, n = S.a(3); e.write(to, e.read(frm, n)); e.set_reg(H.UC_MIPS_REG_A2, 0)
+    return (S.g(H.UC_MIPS_REG_V0), S.g(H.UC_MIPS_REG_V1))
+def ring_mutants(S, differs):
+    """the limits of the fix: every 'below 64' test and every 'mod 64' of the ring functions put back to 8 / 16 must show;
+    left out: code that no case runs (a break there changes nothing: the overflow leg) and the clamp test of the count (above 64)"""
+    e = S.e; k = n = 0; alive = []
+    for fn in f_ring:
+        a = e.symaddr[fn]; size = next(s["st_size"] for s in e.elf.get_section_by_name(".symtab").iter_symbols() if s.name == fn)
+        for o in range(0, size, 4):
+            w = H.r32(e.read(a + o, 4)); op, imm = w >> 26, w & 0xffff
+            m = 8 if op == 0x0b and imm == 0x40 else 0xf if op == 0x0c and imm == 0x3f else None
+            if m is None: continue
+            def put(v): e.write(a + o, struct.pack("<I", v)); e.uc.ctl_remove_cache(a + o, a + o + 4)
+            put(0x0d); ran = differs(); put(w & 0xffff0000 | m)
+            if not ran: put(w); continue
+            n += 1
+            if differs(): k += 1
+            else: alive.append("%s+%x" % (fn, o))
+            put(w)
+    return k, n, alive
+f_ring = ("regtrace_framechan_record_qbuf", "regtrace_framechan_index_for_phys", "regtrace_irq_frame_done_queue_push",
+          "regtrace_irq_frame_done_queue_pop_ts", "regtrace_framechan_repair_dqbuf_event")
+def run_ring(S, f, c):
+    e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}; ch = c["ch"]; A = e.symaddr
+    e.gp = S.new(bytes(0x80))               # current_thread_info: preempt_count 0
+    for k in ("head", "tail", "count"): e.write(A["regtrace_irq_frame_done_queue_" + k], bytes(16))
+    e.write(A["regtrace_framechan_qbuf_count"], bytes(16)); arg = S.new(bytes(0x80)); out = []
+    def call(fn, *a):
+        r = e.call(fn, *a)
+        if r.stop is not None: raise RuntimeError(r.stop)
+        return S.g(H.UC_MIPS_REG_V0)
+    try:
+        for i in range(c["n"]): call("regtrace_framechan_record_qbuf", ch, i, c["phys"][i], c["len"])
+        for i in c["order"]: call("regtrace_irq_frame_done_queue_push", ch, c["phys"][i], 0, call("regtrace_framechan_index_for_phys", ch, c["phys"][i]))
+        for _ in range(len(c["order"]) + 1):
+            e.write(arg, bytes(0x80)); v = call(f["fn"], ch, arg, 0)
+            out.append((v,) if v else (v, H.r32(e.read(arg, 4)), H.r32(e.read(arg + 52, 4))))
+    except RuntimeError as x: return ("stop", str(x))
+    return tuple(out)
+
 FNS = {"fmt": dict(fn="regtrace_t40_msca_state_update_channel", gen=g_fmt, expect=x_fmt,
                    traps=("regtrace_sensor_dimensions", "t40_az_override"),
                    mutate=("regtrace_t40_msca_target", "regtrace_t40_msca_crop_on", "regtrace_t40_msca_geometry", "regtrace_t40_msca_fits")),
        "open": dict(fn="regtrace_tx_isp_open", gen=g_open, expect=x_open, run=run_open, logprint=1,
                     traps=("regtrace_prepare_tx_isp_context", "regtrace_sync_tx_isp_slots")),
-       "busy": dict(fn="t40_framechan_reqbufs_busy", gen=g_busy, expect=x_busy, run=run_busy, traps=())}
+       "busy": dict(fn="t40_framechan_reqbufs_busy", gen=g_busy, expect=x_busy, run=run_busy, traps=()),
+       "soff": dict(fn="t40_framechan_streamoff_idle", gen=g_busy, expect=x_soff, run=run_busy, traps=()),
+       "ring": dict(fn="regtrace_framechan_repair_dqbuf_event", gen=g_ring, expect=x_ring, run=run_ring, n=40, sub=12, mutants=ring_mutants,
+                    traps=("regtrace_get_framechan_format", "regtrace_fill_tisp_buffer_words", "regtrace_framechan_uv_offset", "regtrace_frame_stamp", "regtrace_framechan_dma_sync_phys"))}
 
-MINE = "fmt,open,busy"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
+MINE = "fmt,open,busy,soff,ring"          # the model rows of the fixes in this tree (check_t40_rev1224.sh counts them)
 CNT = "regtrace_t40_msca_state_update_count"
 def run(S, f, c):
     e = S.e; e.heap_reset(); S.c = c; S.log = []; S.objs = []; S.late = {}
@@ -151,21 +207,24 @@ def main():
         if f.get("logprint"): S.ours = False          # our own trace line is the thing compared here
         S.e.hle["regtrace_sensor_dimensions"] = lambda _, S=S: h_dims(S, _)
         S.e.hle["t40_az_override"] = lambda _, S=S: h_az(S, _)
+        S.e.hle["__copy_user"] = lambda _, S=S: h_copy_user(S)
         for p in ("printk", "t40_printk"):          # our own trace line only (its arguments are the state written)
             if p in S.e.hle and not f.get("logprint"): S.e.hle[p] = lambda _, S=S: (0, S.g(H.UC_MIPS_REG_V1))
         rnd = random.Random(a.seed); cases = []; bad = 0
-        for k in range(a.n):
+        n = min(a.n, f.get("n", a.n))
+        for k in range(n):
             c = f["gen"](rnd); c["seed"] = a.seed * 100000 + k; cases.append(c)
             got = f.get("run", run)(S, f, c); want = f["expect"](c)
             if got != want:
                 bad += 1
                 if bad <= 3: print("%s case %d differs: got %s want %s" % (f["fn"], k, str(got[:2])[:80], str(want[:2])[:80]))
-        print("model_t40_rev1224 %s/%s: %d cases, %d mismatches" % (key, f["fn"], a.n, bad)); rc |= 1 if bad else 0
+        print("model_t40_rev1224 %s/%s: %d cases, %d mismatches" % (key, f["fn"], n, bad)); rc |= 1 if bad else 0
         if a.mutants and not bad:
-            sub = cases[:150]
+            sub = cases[:f.get("sub", 150)]
             differs = lambda: any(f.get("run", run)(S, f, c) != f["expect"](c) for c in sub)
             k_ = n_ = 0; alive = []; tmo = False
-            for fn in (f["fn"],) + f.get("mutate", ()):     # H.mutants returns (killed, n, alive, hung) since #1820 (#2207)
+            if "mutants" in f: k_, n_, alive = f["mutants"](S, differs)
+            for fn in () if "mutants" in f else (f["fn"],) + f.get("mutate", ()):     # H.mutants returns (killed, n, alive, hung) since #1820 (#2207)
                 kk, nn, al, hg, cp = H.mutants(S, fn, a.mutants, random.Random(a.seed), differs, {}); k_ += kk; n_ += nn; alive += [fn + x for x in al]
                 if hg or cp: print("model_t40_rev1224 %s: hung %d, capped %d of %d: %s" % (fn, len(hg), len(cp), nn, " ".join(hg + cp)))
                 if (len(hg) + len(cp)) * 4 > nn: tmo = True    # same 25 % runaway rule (hung + capped) as the harness
