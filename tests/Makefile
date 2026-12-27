@@ -5685,3 +5685,9 @@ CHECK_TARGETS += t40_ho1224_check
 ORACLES += t40_ho1224_check
 t40_ho1224_check:
 	sh ./check_t40_ho1224.sh
+
+# openimp #2534: the AE, gamma and AWB sets of an ended application end with its session (T40)
+.PHONY: t40_session_clear_2534_check
+t40_session_clear_2534_check:
+	sh ./check_t40_session_clear_2534.sh --mutate
+CHECK_TARGETS += t40_session_clear_2534_check
