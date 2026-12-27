@@ -8483,7 +8483,8 @@ static uint regtrace_t40_nv12_height_align = 0;
  * buffers of exactly width*ALIGN(height,16)*3/2 (qlen 0x2fd000 / 0x56400).  The w*h offset
  * shifted chroma by 8 lines (green strip at the bottom, colour fringes on ch1).
  * 0 = auto: 16-line alignment when the queued buffer holds it, otherwise w*h (old libimp). */
-static uint32_t regtrace_framechan_qbuf_len[4][8];
+#define REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX 64  /* every buffer REQBUFS accepts, stock clamp 0x40 (#2122) */
+static uint32_t regtrace_framechan_qbuf_len[4][REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX];
 static uint32_t regtrace_t40_nv12_align_for(int channel, uint32_t width, uint32_t height)
 {
     unsigned int i;
@@ -8492,7 +8493,7 @@ static uint32_t regtrace_t40_nv12_align_for(int channel, uint32_t width, uint32_
         return regtrace_t40_nv12_height_align;
     if (channel < 0 || channel >= 4)
         return 1U;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX; i++) {
         uint32_t len = regtrace_framechan_qbuf_len[channel][i];
 
         if (len)
@@ -12723,7 +12724,6 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_FRAMECHAN_STATE_READY 3
 #define REGTRACE_FRAMECHAN_STATE_STREAMING 4
 #define REGTRACE_FRAMECHAN_FRAMEBUF_SIZE 0x88
-#define REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX 8
 #define REGTRACE_FRAMECHAN_QBUF_SAMPLE_SLOTS 2
 #define REGTRACE_FRAMECHAN_REPAIRED_BUFFER_MAX 64
 #define REGTRACE_FRAMECHAN_BUFFER_STATE_QUEUED 3
@@ -12732,7 +12732,7 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_FRAMECHAN_SHADOW_STATE_QUEUED 1
 #define REGTRACE_FRAMECHAN_SHADOW_STATE_ACTIVE 3
 #define REGTRACE_FRAMECHAN_SHADOW_STATE_DONE 4
-#define REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX 16
+#define REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX REGTRACE_FRAMECHAN_REPAIRED_BUFFER_MAX  /* all buffers may be done (#2122) */
 #define REGTRACE_FRAMECHAN_STREAMING_FLAG_OFFSET 0x244
 #define REGTRACE_FRAMECHAN_REAL_STRIDE 0x384
 #define REGTRACE_FS_CHANNELS_OFFSET 0x114
@@ -26269,6 +26269,13 @@ static long regtrace_framechan_repair_dqbuf_event(int channel,
     return ret;
 }
 
+/* Stock __frame_channel_vb2_streamoff 0xf5cc: STREAMOFF on a channel that does not stream is -EINVAL and touches
+ * nothing (lbu 580(a0) & 1); #2122: ours ran the whole stop and took down the counts of the other channels. */
+static noinline bool t40_framechan_streamoff_idle(const unsigned char *ctx)
+{
+    return !(*(const uint8_t *)(ctx + REGTRACE_FRAMECHAN_STREAMING_FLAG_OFFSET) & 1U);
+}
+
 static long regtrace_framechan_oem_event_stream_ioctl(int channel,
                                                       unsigned int cmd,
                                                       unsigned long arg)
@@ -26293,6 +26300,8 @@ static long regtrace_framechan_oem_event_stream_ioctl(int channel,
 
     if (type != *(uint32_t *)(ctx + REGTRACE_FRAMECHAN_VB2_QUEUE_OFFSET) ||
         type != REGTRACE_TISP_BUF_TYPE_VIDEO_CAPTURE)
+        return -EINVAL;
+    if (!enable && t40_framechan_streamoff_idle(ctx))
         return -EINVAL;
 
     regtrace_ensure_oem_links();
@@ -27156,14 +27165,12 @@ static long regtrace_framechan_ioctl(struct file *file, unsigned int cmd, unsign
     return ret;
 }
 
+/* stock fs_channel_ops has no poll handler: always ready (#2122: ours answered "never ready") */
 static unsigned int regtrace_framechan_poll(struct file *file, poll_table *wait)
 {
-    int channel = regtrace_framechan_index(file);
-
+    (void)file;
     (void)wait;
-    printk(KERN_INFO "tx_isp_t40_recovered: framechan%d poll pid=%d comm=%s\n",
-           channel, current->pid, current->comm);
-    return 0;
+    return POLLIN | POLLOUT | POLLRDNORM | POLLWRNORM;
 }
 
 static int regtrace_framechan_mmap(struct file *file, struct vm_area_struct *vma)

@@ -19,6 +19,10 @@ done <<'LIST'
 1@tisp_ae_api_get_exp_list reads the ladder at &ctx[87] instead of through the pointer (#2118)@    uint32_t *ladder = (uint32_t *)(uintptr_t)ctx[87];
 1@a later open of /dev/tx-isp wipes the shared context again (#2119)@    if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1)
 1@REQBUFS on a streaming frame channel frees the buffer structs under the stream (#2122)@    if (t40_framechan_reqbufs_busy(ctx)) {
+1@STREAMOFF on an idle frame channel runs the whole stop (#2122)@    if (!enable && t40_framechan_streamoff_idle(ctx))
+1@fewer buffers tracked than REQBUFS accepts (#2122)@#define REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX 64
+1@the done ring holds fewer entries than there are buffers (#2122)@#define REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX REGTRACE_FRAMECHAN_REPAIRED_BUFFER_MAX
+1@poll() on a frame channel answers never ready (#2122)@    return POLLIN | POLLOUT | POLLRDNORM | POLLWRNORM;
 1@vin_s_stream reads the stream mode past the sensor attribute (+0x4f0, stock +0x13c) (#2123)@    uint8_t reserved_000[0x13c];
 1@vin_s_stream takes the video ops from ops + 0x10 (stock ops + 4) (#2123)@    struct t40_vin_stream_video_ops *video;     /* +0x04
 LIST

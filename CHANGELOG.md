@@ -9,6 +9,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `docs/extracted/` (raw dumps of the stock T40 module's register and tuning banks, two function extracts) is removed; the
   measured values stay in `docs/T40_TUNING_HURDLES.md`. No code change, no test used the files.
 
+## 2026-12-27: T40 frame channel tracks all 64 buffers, STREAMOFF on an idle channel is refused (openimp #2122)
+- REQBUFS and QBUF accepted up to 64 buffers, but the done path knew only the first 8 and its ring held 16: buffers from 8 up
+  went to the scaler and never came back. Table and ring now hold 64, the stock limit (`frame_channel_reqbufs`, 0x40).
+- STREAMOFF on a channel that does not stream returns -EINVAL and touches nothing, like stock (0xf5cc). It ran the whole stop
+  and took down the use counts of the other channels.
+- poll() on a frame channel answers "ready" as stock does (no poll handler there); it answered "never ready".
+- Test: `t40_rev1224_check`, model rows `ring` (1..64 buffers, red on the old code) and `soff`.
+
 ## 2026-12-27: T40 libgcc build guard runs in kernel 7.x builds; guard for the always / always-y twins (openimp #2032)
 - `driver/t40/Kbuild` now sets `always-y += tx-isp-t40.libgcc` next to `always +=` (5.x+ kbuild ignores plain `always`),
   so the libgcc import check (#1166) also runs in 7.x builds (the T31 Kbuild got the same twins in part 1).
