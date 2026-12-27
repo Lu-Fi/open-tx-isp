@@ -37,6 +37,7 @@ fi
 PY=${T41_UC_PY:-python3}
 if [ ! -r "${T41_OEM_KO:-}" ] || [ ! -r "${T41_NOINL_O:-}" ] || ! "$PY" -c "import unicorn, elftools" 2>/dev/null; then
 	echo "check_t41_reqbufs_2143: source ok, oracle SKIP (T41_OEM_KO / T41_NOINL_O / python3 unicorn+pyelftools)"
+	[ -z "${T40_ORACLE_STRICT:-}${T41_ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
 out=$("$PY" "$H/../tools/ko_emu/oracle_t41_reqbufs_2143.py" "$T41_OEM_KO" "$T41_NOINL_O" --n "${N:-400}" 2>&1 | tail -1)
