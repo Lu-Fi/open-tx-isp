@@ -267,34 +267,3 @@ static long t23_af_zone_get(uint32_t uptr)
 	spin_unlock_irqrestore(&t23_af_lock, flags);
 	return regtrace_t23_copy_out(uptr, out, sizeof(out));
 }
-
-/*
- * tisp_af_param_array_get/_set: the 19 arrays as one 1508-byte block in
- * stock order (the tuning-bin layout).  Set stores them and runs
- * tiziano_af_set_hardware_param (only with the core running).
- */
-static int t23_af_param_array_get(void *out, size_t size)
-{
-	unsigned long flags;
-
-	if (size < sizeof(t23_af))
-		return -EINVAL;
-	spin_lock_irqsave(&t23_af_lock, flags);
-	memcpy(out, &t23_af, sizeof(t23_af));
-	spin_unlock_irqrestore(&t23_af_lock, flags);
-	return 0;
-}
-
-static int t23_af_param_array_set(const void *in, size_t size)
-{
-	unsigned long flags;
-
-	if (size < sizeof(t23_af))
-		return -EINVAL;
-	spin_lock_irqsave(&t23_af_lock, flags);
-	memcpy(&t23_af, in, sizeof(t23_af));
-	if (t23_af_ready)
-		t23_af_hw_write_locked();
-	spin_unlock_irqrestore(&t23_af_lock, flags);
-	return 0;
-}
