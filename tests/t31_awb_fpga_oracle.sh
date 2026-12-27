@@ -60,4 +60,12 @@ for m in 's/^\t\tif (awb_algo_mode == 1)$/\t\tif (awb_algo_mode == 7)/' \
 	python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/m.o" "$BD"/*.bin --n ${N:-24} --frames 16 > /dev/null \
 		&& { echo "t31_awb_fpga_oracle: FAIL (mutation not detected: $m)"; exit 1; }
 done
-echo "t31_awb_fpga_oracle: ok (stock == ours on all bins, 4 mutations detected)"
+# openimp #2028 (B5-01): cluster mode is frame-local: equal to the stock with its scratch arrays cleared before every frame;
+# a histogram that survives the frame must be caught.
+clu() { python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$1" "$(ls "$BD"/*.bin | head -1)" --n 9 --frames 6 --cluster 1; }
+clu "$W/ok.o" > "$W/o.txt" || { head -4 "$W/o.txt"; echo "t31_awb_fpga_oracle: FAIL cluster mode"; exit 1; }
+sed '/^\tmemset(Cluster_rgbg_index_num, 0, sizeof(Cluster_rgbg_index_num));$/d' "$ROOT/driver/t31/tx_isp_tuning.c" > "$W/m/driver/t31/tx_isp_tuning.c"
+cmp -s "$ROOT/driver/t31/tx_isp_tuning.c" "$W/m/driver/t31/tx_isp_tuning.c" && { echo "t31_awb_fpga_oracle: FAIL (cluster mutation did not apply)"; exit 1; }
+build "$W/m" "$W/m.o" || { echo "t31_awb_fpga_oracle: FAIL cluster mutation build"; exit 1; }
+clu "$W/m.o" > /dev/null && { echo "t31_awb_fpga_oracle: FAIL (cluster mutation not detected)"; exit 1; }
+echo "t31_awb_fpga_oracle: ok (stock == ours on all bins, 5 mutations detected)"

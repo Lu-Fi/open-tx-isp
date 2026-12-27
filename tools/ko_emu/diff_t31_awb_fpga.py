@@ -13,6 +13,8 @@ random grey (R/G, B/G), coloured zones, zones without green and with pixels arou
 0 / 1 / 2..8 / 9, awb_moa), "no white zone" frames (all zones empty), day/night refreshes (first_frame) and AWB
 algorithm switches (tisp_s_awb_algo 1 / 0 / 2 / 3: the global CT-detect mesh, openimp #2018; the stock keeps the
 flag in the last word of _light_src, so a refresh reloads it from the bin).
+--cluster 1 turns the cluster mode on (_awb_cluster[0]) and clears the vendor's four scratch arrays before every frame:
+ours works frame-local, the stock lets histogram, seeds and counts of older frames in (openimp #2028, docs/BEYOND_VENDOR.md).
 The AE mean of the 0xb038 luminance threshold is stubbed on both sides (statistics are injected).
 Exit 0 = every frame equal, 1 = a mismatch (first ones printed).
 Nothing of the vendor module is stored here: point it at your own copy.
@@ -25,7 +27,8 @@ from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, U
 ap = argparse.ArgumentParser()
 ap.add_argument("oem"); ap.add_argument("our"); ap.add_argument("bins", nargs="+")
 ap.add_argument("--n", type=int, default=40); ap.add_argument("--frames", type=int, default=16)
-ap.add_argument("--seed", type=int, default=1); ap.add_argument("--impl", type=int, default=0, help="our t31_awb_impl (0 reference C, 1 fast C)")
+ap.add_argument("--seed", type=int, default=1); ap.add_argument("--cluster", type=int, default=0, help="1: cluster mode on, vendor scratch cleared per frame; 2: not cleared")
+ap.add_argument("--impl", type=int, default=0, help="our t31_awb_impl (0 reference C, 1 fast C)")
 a = ap.parse_args()
 A = lambda e, r: e.get_reg(r)
 NOP = ("printk", "isp_printf", "private_complete", "complete", "schedule_work", "tisp_event_push", "tisp_event_push.isra.0",
@@ -102,6 +105,14 @@ def run_frame(e, st, ev):
     return (tuple(w), e.last.get(0x1804), e.last.get(0x1808), r32(e, "_awb_ct", 1)[0], tuple(r32(e, "_awb_mf_para", 6)))
 
 
+CLUSTER = (("Cluster_rgbg_index_num", 196), ("Cluster_rgbg_index_max", 36), ("Cluster_rgbg_value1", 180), ("Cluster_rgbg_value2", 240))
+
+
+def cluster_on(V, O):
+    w = [1] + r32(V, "_awb_cluster", 10)[1:]
+    w32(V, "_awb_cluster", w); w32(O, "_awb_cluster_head", w[:3]); w32(O, "_awb_cluster_tail", w[3:])
+
+
 def scene(rnd, th, rg, bg, empty=False):
     R, G, B, P = [], [], [], []
     for _ in range(225):
@@ -145,6 +156,10 @@ for binpath in a.bins:
             if f == a.frames // 2 and n % 5 == 3:            # day/night parameter refresh (stock: first_frame = 1)
                 for e in (V, O):
                     e.call("tiziano_awb_dn_params_refresh"); e.rec.clear()
+            if a.cluster:
+                cluster_on(V, O)
+                for sym, k in CLUSTER if a.cluster == 1 else ():
+                    w32(V, sym, [0] * k)
             rv, ro = run_frame(V, st, ev), run_frame(O, st, ev); frames += 1
             if rv != ro:
                 bad += 1
