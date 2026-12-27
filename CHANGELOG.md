@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T31 refuses damaged tuning bins; vendor control commands over netlink (openimp #2013, #2005, #2028)
+
+- A tuning bin of another driver version or with a wrong checksum is refused with a message instead of being used; a
+  damaged custom bin no longer leaves an all-zero custom bank that custom mode accepts.
+- Netlink tuning protocol: control set / get (brightness, contrast, saturation, sharpness, white balance, day/night, crop,
+  WDR, highlight) work like in the stock module; before, such a message overwrote a whole tuning block.
+- Tests: `t31_bin_header_2013_check`, oracle block `p2005` (types 2 and 3), `t31_awb_fpga_oracle` (cluster mode).
+
 ## 2026-12-27: T31 tuning tool sets, frame sizes without a table, picture controls after a sensor restart (openimp #2039, #2038)
 
 - Hue, brightness, contrast and saturation set by the user survive a new ISP init (another sensor or sensor mode).

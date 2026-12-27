@@ -5993,3 +5993,8 @@ t31_binoracle_genres:
 ORACLES += t31_binoracle_defogsz
 t31_binoracle_defogsz:
 	./t31_binoracle/run.sh defogsz
+
+.PHONY: t31_bin_header_2013_check
+CHECK_TARGETS += t31_bin_header_2013_check
+t31_bin_header_2013_check:
+	sh ./check_t31_bin_header_2013.sh --mutate
