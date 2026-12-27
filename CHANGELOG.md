@@ -78,6 +78,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guards: `tests/check_t40_fmt_fits_2541.sh` (the real SET_FMT handler, red on the old code, 9 mutants) and the `fmt` row of
   `tools/ko_emu/model_t40_rev1224.py` with buffers at and around the picture size.
 
+## 2026-12-27: T40 no open of /dev/tx-isp is lost during the last release (openimp #2544)
+- `driver/t40/tx_isp_t40_recovered.c`: the last release set the open counter to 0 after it had counted down (since #2119).
+  An open between the two was forgotten, and the next one built the shared context again under the running session. Open
+  and release now hold one mutex, so an open also waits until the teardown of the old session is done.
+- Guard `tests/check_t40_open_race_2544.sh`: an open at every step of the release, red on the old code, 6 mutants. The race
+  itself was not provoked on a camera (host-tested).
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module

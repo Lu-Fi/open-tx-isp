@@ -20072,6 +20072,7 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
 static void regtrace_t40_msca_snap(uint32_t tag);
 static void regtrace_t40_pipe_session_end(void);
 static atomic_t regtrace_tx_isp_open_count = ATOMIC_INIT(0);
+static DEFINE_MUTEX(regtrace_tx_isp_open_lock);    /* #2544: an open waits for the teardown of the last release */
 static bool regtrace_t40_release_reset = true;
 static uint regtrace_t40_release_reset_count;
 static uint regtrace_t40_release_reset_last_ack;   /* polls until 0x204 bit0, 0xffffffff = timeout */
@@ -20111,10 +20112,12 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
     (void)inode;
     /* #2119: like stock tx_isp_open (G 0x20f00: a non-zero open count only counts up) only the first opener builds
      * the shared context; a later open must not wipe it under a running ioctl of the first one (slot 0 NULL) */
+    mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1)
         regtrace_prepare_tx_isp_context();
     else
         regtrace_sync_tx_isp_slots();
+    mutex_unlock(&regtrace_tx_isp_open_lock);
     if (file) {
         file->private_data = regtrace_tx_isp_context + 0x0c;
     }
@@ -20173,6 +20176,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     if (file) {
         file->private_data = NULL;
     }
+    mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
         regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
@@ -20193,6 +20197,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
             (regtrace_msca_ch_en == 0 || regtrace_msca_ch_en == ~0U))
             regtrace_t40_core_slake_reset();
     }
+    mutex_unlock(&regtrace_tx_isp_open_lock);
     printk(KERN_INFO "tx_isp_t40_recovered: release /dev/tx-isp pid=%d comm=%s\n", current->pid, current->comm);
     return 0;
 }
