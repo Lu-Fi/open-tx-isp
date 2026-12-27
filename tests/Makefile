@@ -5623,3 +5623,18 @@ t23_vin_sen_reg_2096_check:
 CHECK_TARGETS += t40_rev1224_check
 t40_rev1224_check:
 	sh ./check_t40_rev1224.sh
+
+.PHONY: t31_adr_builtin_2014_check
+CHECK_TARGETS += t31_adr_builtin_2014_check
+t31_adr_builtin_2014_check:
+	python3 ./check_t31_adr_builtin_2014.py --mutate
+
+.PHONY: t31_binoracle_adrstr
+ORACLES += t31_binoracle_adrstr
+t31_binoracle_adrstr:
+	./t31_binoracle/run.sh adrstr
+
+.PHONY: t31_binoracle_adrstrw
+ORACLES += t31_binoracle_adrstrw
+t31_binoracle_adrstrw:
+	./t31_binoracle/run.sh adrstrw
