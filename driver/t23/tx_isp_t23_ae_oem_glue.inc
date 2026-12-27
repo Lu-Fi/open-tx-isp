@@ -805,6 +805,8 @@ static unsigned int t23_tgain_keep;
 module_param_named(tgain_keep, t23_tgain_keep, uint, 0644);
 MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across streamer sessions (openimp #1462; default 0)");
 static bool t23_aelift_new_session;
+static bool t23_aelift_flicker_pend;	/* a set while the lift was not running (#1357) */
+static uint32_t t23_aelift_max_set[4];	/* value + 1 per slot, 0 = unset */
 
 /*
  * openimp #2529 (beyond vendor): stock tiziano_ae_init reloads _ae_result (1 line), _ae_wm_q and _ae_stat from the bin
@@ -835,6 +837,10 @@ static void t23_aelift_session_open(void)
 		t23_aelift_last[0] = t23_aelift_it;
 		t23_aelift_last[1] = t23_aelift_again;
 	}
+	/* #2530: the maximum gains and the antiflicker mode of an ended session (stock reads the bin again) */
+	memset(t23_aelift_max_set, 0, sizeof(t23_aelift_max_set));
+	regtrace_t23_ae_flicker_mode = 0;
+	t23_aelift_flicker_pend = false;
 	/* #1014: the sensor gets its mode table again; as stock nothing sends
 	 * the previous session's exposure after the stream on
 	 * (t23_aelift_stream_packed = 0 until the AE writes one) */
@@ -884,8 +890,6 @@ static void t23_aelift_state_copy(bool save)
 static void t23_aelift_s_max_gain_locked(unsigned int slot,
 					 unsigned int flag_off, uint32_t value);
 static int t23_aelift_s_antiflick_locked(uint32_t hz);
-static bool t23_aelift_flicker_pend;	/* a set while the lift was not running (#1357) */
-static uint32_t t23_aelift_max_set[4];	/* value + 1 per slot, 0 = unset */
 
 static void t23_aelift_start(void)
 {

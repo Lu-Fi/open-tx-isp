@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 AE weights, AE ROI, gamma, antiflicker and gain limits end with the session (openimp #2530)
+- `driver/t23/tx_isp_t23_core.c`: the setters write the day and night bank as stock does, but stock reads the bin again in
+  every `tisp_init` (`tiziano_load_parameters`, tx-isp-t23.ko 8237acb1 0x17130), our banks stay. A restarted streamer ran
+  with the values of an ended process. The first set of a session keeps the ranges of the bin aside, the first open of
+  the next session puts them back into both banks and the working copy (before: AWB zone weights only, #2097).
+- The antiflicker mode and the maximum gains were replayed into a new session as well; they start from the bin now.
+- Guard `t23_session_bank_2530_check` (host model, 14 mutants). Device T23 .30: after a process with a black-crush
+  gamma, one-zone AE weight, 50 Hz and maximum again 32 the next one read the same values (mean luma 24); now it reads
+  the bin (1591 3011 3980, weight 1, off, 191) and the picture is normal (128).
+
 ## 2026-12-27: T23 AE delay-line depth is bounded, static AE debug page (openimp #1704, beyond vendor)
 - `driver/t23/tx_isp_t23_ae_oem.inc`: `_exp_parameter[10]` of the tuning bin is loop count and slot index of the AE delay
   lines; stock (tx-isp-t23.ko 0x4ab88, 0x4ac84, 0x4ad78) takes it unchecked, a value above 8 writes past the arrays.

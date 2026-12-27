@@ -17232,13 +17232,14 @@ static int regtrace_t23_validate_iq(const unsigned char *data, size_t size,
 static DEFINE_MUTEX(regtrace_t23_bank_mutex);
 static uintptr_t regtrace_t23_bank_retired_day;
 static uintptr_t regtrace_t23_bank_retired_night;
-static uintptr_t t23_awb_zw_bank[2];    /* banks with user AWB zone weights, 0 = none (#2097) */
+static uintptr_t t23_sess_bank[2];      /* banks with values set in this session, 0 = none (#2097, #2530) */
+static void t23_sess_keep(void);
 
 static void regtrace_t23_source_parameter_banks_free(void)
 {
     mutex_lock(&regtrace_t23_bank_mutex);
     regtrace_t23_source_active_bank = NULL;
-    t23_awb_zw_bank[0] = t23_awb_zw_bank[1] = 0;
+    t23_sess_bank[0] = t23_sess_bank[1] = 0;
     regtrace_t23_source_awb_hlil_tuning_loaded = false;	/* read again from the new banks (#2097) */
     if (regtrace_t23_bank_retired_night) {
         private_vfree((void *)regtrace_t23_bank_retired_night);
@@ -18691,14 +18692,35 @@ static void regtrace_t23_ccm_user_apply(void)
 }
 
 /*
- * SetAwbZoneWeight writes the day and night bank, as stock.  Stock reads the
- * bin again in tisp_init, so the weights end with the session; the banks here
- * stay, so the bin's own weights are kept aside and put back (#2097).
+ * Setters that write into the tuning banks, as stock: SetAwbZoneWeight, SetAeWeight / AE_SetROI, SetAntiFlickerAttr,
+ * SetGamma.  Stock reads the bin again in tisp_init (tiziano_load_parameters 0x17130), so the values end with the
+ * session; the banks here stay, so the ranges of the bin are kept aside at the first set of a session and put back
+ * when the next one starts (#2097, #2530).
  */
-#define T23_AWB_ZW_BANK_OFF (REGTRACE_T23_AWB_ZONE_MESH_OFFSET - T23_IQ_HEADER_SIZE)
-static uint32_t t23_awb_zw_bin[2][225];
+static const struct { uint16_t off, len; } t23_sess_range[] = {
+    { 584, 36 },        /* _deflicker_para, _flicker_t */
+    { 840, 2700 },      /* _ae_zone_weight, _scene_roui_weight, _scene_roi_weight */
+    { 0x1934, 900 },    /* _awb_wght */
+    { 0x2898, 258 },    /* tiziano_gamma_lut */
+};
+#define T23_SESS_BYTES (36 + 2700 + 900 + 258)
+static uint8_t t23_sess_bin[2][T23_SESS_BYTES];
 
-static void t23_awb_zw_keep(void)
+static void t23_sess_copy(uint8_t *bank, uint8_t *keep, bool restore)
+{
+    unsigned int i;
+
+    for (i = 0; i < ARRAY_SIZE(t23_sess_range); i++) {
+        if (restore)
+            memcpy(bank + t23_sess_range[i].off, keep, t23_sess_range[i].len);
+        else
+            memcpy(keep, bank + t23_sess_range[i].off, t23_sess_range[i].len);
+        keep += t23_sess_range[i].len;
+    }
+}
+
+/* before every such set; not under t23_aelift_mutex (a day/night switch takes it inside the bank mutex) */
+static void t23_sess_keep(void)
 {
     unsigned int i;
 
@@ -18706,26 +18728,36 @@ static void t23_awb_zw_keep(void)
     for (i = 0; i < 2U; i++) {
         uintptr_t bank = i ? tparams_night : tparams_day;
 
-        if (!bank || t23_awb_zw_bank[i] == bank)
+        if (!bank || t23_sess_bank[i] == bank)
             continue;
-        memcpy(t23_awb_zw_bin[i], (void *)(bank + T23_AWB_ZW_BANK_OFF), sizeof(t23_awb_zw_bin[i]));
-        t23_awb_zw_bank[i] = bank;
+        t23_sess_copy((uint8_t *)bank, t23_sess_bin[i], false);
+        t23_sess_bank[i] = bank;
     }
     mutex_unlock(&regtrace_t23_bank_mutex);
 }
 
-static void t23_awb_zw_restore(void)
+/* first open of a new session */
+static void t23_sess_restore(void)
 {
+    const uint8_t *active;
+    bool any = false;
     unsigned int i;
 
     mutex_lock(&regtrace_t23_bank_mutex);
     for (i = 0; i < 2U; i++) {
         uintptr_t bank = i ? tparams_night : tparams_day;
 
-        if (bank && t23_awb_zw_bank[i] == bank)
-            memcpy((void *)(bank + T23_AWB_ZW_BANK_OFF), t23_awb_zw_bin[i], sizeof(t23_awb_zw_bin[i]));
-        t23_awb_zw_bank[i] = 0;
+        if (bank && t23_sess_bank[i] == bank) {
+            t23_sess_copy((uint8_t *)bank, t23_sess_bin[i], true);
+            any = true;
+        }
+        t23_sess_bank[i] = 0;
     }
+    /* the setters write the working copy too: the AE and gamma start read it */
+    active = regtrace_t23_source_active_bank;
+    for (i = 0; any && active && i < ARRAY_SIZE(t23_sess_range); i++)
+        memcpy(tparams + T23_TPARAMS_ACTIVE_OFFSET + t23_sess_range[i].off,
+               active + t23_sess_range[i].off, t23_sess_range[i].len);
     mutex_unlock(&regtrace_t23_bank_mutex);
 }
 
@@ -20628,8 +20660,8 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         memset(regtrace_tx_isp_private, 0, sizeof(regtrace_tx_isp_private));
         /* new IMP session: OEM tisp_init BCSH defaults (kept across streams) */
         regtrace_t23_bcsh_user_defaults();
-        /* ... and the AWB tables of the bin, not the last session's zone weights (#2097) */
-        t23_awb_zw_restore();
+        /* ... and the tables of the bin, not what the last session set (#2097, #2530) */
+        t23_sess_restore();
         regtrace_t23_source_awb_hlil_tuning_loaded = false;
         /* new IMP session: stock tisp_init runs tiziano_ae_init (#1014) */
         t23_aelift_session_open();
@@ -61470,7 +61502,7 @@ static int regtrace_t23_switch_bin_commit(unsigned char *day,
     smp_wmb();                  /* the new buffers are complete before they are visible */
     ACCESS_ONCE(tparams_day) = (uintptr_t)day;
     ACCESS_ONCE(tparams_night) = (uintptr_t)night;
-    t23_awb_zw_bank[0] = t23_awb_zw_bank[1] = 0;
+    t23_sess_bank[0] = t23_sess_bank[1] = 0;
     if (regtrace_t23_bank_retired_night)
         private_vfree((void *)regtrace_t23_bank_retired_night);
     if (regtrace_t23_bank_retired_day)
@@ -66169,7 +66201,7 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value)
         /* vendor s_ctrl / g_ctrl 0x8000010: the word is the user mesh address */
         if (get)
             return apical_isp_awb_zone_weight_g_attr_isra_115((int32_t *)value);
-        t23_awb_zw_keep();
+        t23_sess_keep();
         return apical_isp_awb_zone_weight_s_attr_isra_68(v);
     case REGTRACE_TISP_CTRL_AWB_WEIGHT:
     case REGTRACE_TISP_CTRL_AWB_HIST:
@@ -66382,6 +66414,7 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value)
             /* lifted stock AE: stock tisp_s_antiflick on its copies */
             static const uint32_t hz_of_mode[3] = { 0, 50U, 60U };
 
+            t23_sess_keep();	/* #2530 */
             ret = t23_aelift_s_antiflick(hz_of_mode[v]);
             if (!ret)
                 regtrace_t23_ae_flicker_mode = v;
