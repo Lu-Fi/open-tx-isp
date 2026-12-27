@@ -81,32 +81,34 @@ int32_t tisp_gamma_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
  * path, no slab traffic per defog event.  One defog run at a time (the work
  * item, under t23_adrlift_mutex; the emulator calls it directly).  Slab
  * memory is not zeroed either; the lifted code clears what it reads.
- * Anything the pool cannot serve (larger class, pool exhausted) still goes
- * to the slab, as stock.
+ * The slots are the seven classes of one run (0x35b7c..0x35c28: 256, 512,
+ * 1024, 1024, 128, 128, 256), smallest first (openimp #2505).  Anything the
+ * pool cannot serve (larger class, pool exhausted) still goes to the slab,
+ * as stock.
  */
-#define T23_ADRLIFT_SCRATCH_N	8U
-#define T23_ADRLIFT_SCRATCH_SZ	1024U
-static uint8_t t23_adrlift_scratch[T23_ADRLIFT_SCRATCH_N][T23_ADRLIFT_SCRATCH_SZ]
-	__aligned(32);
+static const uint16_t t23_adrlift_scratch_end[7] = { 128, 256, 512, 768, 1280, 2304, 3328 };
+static uint8_t t23_adrlift_scratch[3328] __aligned(32);
 static uint32_t t23_adrlift_scratch_used;
 
 static noinline void *t23_adrlift_slab_alloc(struct kmem_cache *cache, gfp_t gfp)
 {
-	unsigned int i;
+	unsigned int i, at = 0, need = 1024;
 
 	if (cache) {
 		for (i = 0; i <= KMALLOC_SHIFT_HIGH; i++)
 			if (kmalloc_caches[i] == cache)
 				break;
-		if (i > KMALLOC_SHIFT_HIGH ||
-		    kmalloc_size(i) > (int)T23_ADRLIFT_SCRATCH_SZ)
+		if (i > KMALLOC_SHIFT_HIGH || kmalloc_size(i) > 1024)
 			return kmem_cache_alloc(cache, gfp);
+		need = kmalloc_size(i);
 	}
-	for (i = 0; i < T23_ADRLIFT_SCRATCH_N; i++) {
-		if (!(t23_adrlift_scratch_used & BIT(i))) {
+	for (i = 0; i < ARRAY_SIZE(t23_adrlift_scratch_end); i++) {
+		if (!(t23_adrlift_scratch_used & BIT(i)) &&
+		    t23_adrlift_scratch_end[i] - at >= need) {
 			t23_adrlift_scratch_used |= BIT(i);
-			return t23_adrlift_scratch[i];
+			return t23_adrlift_scratch + at;
 		}
+		at = t23_adrlift_scratch_end[i];
 	}
 	WARN_ONCE(1, "adrlift: defog scratch pool exhausted\n");
 	return cache ? kmem_cache_alloc(cache, gfp) : NULL;
@@ -115,9 +117,12 @@ static noinline void *t23_adrlift_slab_alloc(struct kmem_cache *cache, gfp_t gfp
 static noinline void t23_adrlift_slab_free(const void *p)
 {
 	uintptr_t off = (uintptr_t)p - (uintptr_t)t23_adrlift_scratch;
+	unsigned int i;
 
 	if (off < sizeof(t23_adrlift_scratch)) {
-		t23_adrlift_scratch_used &= ~BIT(off / T23_ADRLIFT_SCRATCH_SZ);
+		for (i = 0; off >= t23_adrlift_scratch_end[i]; i++)
+			;
+		t23_adrlift_scratch_used &= ~BIT(i);
 		return;
 	}
 	kfree(p);
