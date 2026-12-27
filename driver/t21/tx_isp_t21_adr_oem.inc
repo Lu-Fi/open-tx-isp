@@ -109,8 +109,8 @@ static uint64_t L_tisp_ae_ctrls_update(uint32_t, uint32_t, uint32_t, uint32_t, u
 static uint64_t L_tisp_ae_process_impl(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_tiziano_ae_set_hardware_param(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_tisp_set_sensor_integration_time(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-static noinline uint64_t L_tisp_set_sensor_analog_gain(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-static uint64_t L_system_reg_write_ae(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static noinline __attribute__((noclone)) uint64_t L_tisp_set_sensor_analog_gain(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);	/* noclone: the oracles trap it by name */
+static __attribute__((noclone)) uint64_t L_system_reg_write_ae(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_fix_point_mult3_32(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static noinline uint64_t L_tisp_math_exp2(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_tiziano_deflicker_expt(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);

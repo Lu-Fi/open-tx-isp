@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T21 a session starts with the exposure of the last one (openimp #2533, beyond vendor)
+- `driver/t21/tx_isp_t21_ae_keep.h`: the AE took its start exposure from the bin in every session (stock too): dark, then
+  overexposed pictures. From the second session on it goes on from the last automatic exposure of the same picture size and
+  line rate, the sensor gets it at the init, the blocks get its gain events, and the AE waits 4 frames. If the light came on since then (mean at least 3x the
+  target) it takes the start exposure of the bin.
+- PC420 .27, start after a stopped streamer, mean luma: 0 17 40 85 150 155 160 156 .. 97, within 5 % at picture 52..64
+  (2.1..2.6 s); now 0 17 139 86 91 94 94 95, within 5 % at picture 3..5 (0.12..0.2 s). `ae_session_keep=0` is the stock start.
+- Guard: `tests/t21_ae_session_2533.py`, 34 mutants. A light change between two sessions was not run on the camera.
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module

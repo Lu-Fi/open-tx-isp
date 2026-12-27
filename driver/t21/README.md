@@ -143,6 +143,8 @@ exact 30-symbol OEM export surface.
   the registry recorded one balanced driver add/delete, both proc trees were
   removed, and the camera completed a clean reboot into its stock module stack.
 
+- Session start (openimp #2533, beyond vendor): `ae_session_keep` (0644; default 1) starts the AE and the sensor with the last
+  session's exposure (`tx_isp_t21_ae_keep.h`); 0 = the bin's start exposure, as stock.
 - AE fall speed switch (openimp #1104, beyond vendor, default off):
   `/sys/module/tx_isp_t21/parameters/ae_speed` (0 = bin, 1 = T40-equal, 2 = fast,
   3 = custom `ae_speed_dn/_dnk/_min/_boost/_hist`, 4 = runs as 1:

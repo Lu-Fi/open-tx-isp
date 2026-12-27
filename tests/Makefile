@@ -5838,6 +5838,11 @@ t21_builtin_bank_2536_check:
 CHECK_TARGETS += t21_builtin_bank_2536_check
 
 # openimp #2542: T21 SET_FMT refuses a picture larger than its buffer
+.PHONY: t21_ae_session_2533_check
+CHECK_TARGETS += t21_ae_session_2533_check
+t21_ae_session_2533_check:
+	python3 t21_ae_session_2533.py --mutate
+
 .PHONY: t21_fmt_fits_2542_check
 CHECK_TARGETS += t21_fmt_fits_2542_check
 t21_fmt_fits_2542_check:
