@@ -42,36 +42,18 @@ t23 ae0_tune2 var 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t
 t23 ae0_weight_mean2 off 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 ae0_weight_mean2 step 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 ae0_weight_mean2 var 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 ae1_weight_mean2 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_ae_zone_weight_s_attr_isra_45 ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_ae_zone_weight_s_attr_isra_45 loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_ae_zone_weight_s_attr_isra_45 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_ae_zone_weight_s_attr_isra_45 var 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_af_hist_s_attr_isra_48 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_af_weight_s_attr_isra_49 ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_af_weight_s_attr_isra_49 loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_af_weight_s_attr_isra_49 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_af_weight_s_attr_isra_49 var 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_gamma_g_attr_isra_79 ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_gamma_g_attr_isra_79 loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_gamma_g_attr_isra_79 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 crc32 step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 dump_vic_reg step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 find_new_buffer step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 fix_point_mult2_64 var 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 frame_chan_event off 9 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 frame_chan_event step 18 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 func_zone_ct_weight var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_core_cmd_set step 4 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 isp_core_tuning_init off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 isp_core_tuning_init step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_framesource_show ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_framesource_show loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_framesource_show off 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_framesource_show step 9 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_info_show_isra_1 step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 isp_mem_init off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 isp_subdev_release_clks step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_vic_cmd_set ctr 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_vic_cmd_set loop 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 isp_vic_cmd_set off 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -91,8 +73,6 @@ t23 ispcore_pad_event_handle loop 7 dead #189 T23 pass 5: not linked - no symbol
 t23 ispcore_pad_event_handle off 6 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 ispcore_pad_event_handle step 12 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 ispcore_pad_event_handle var 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 ivdc_disable_irq step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 ivdc_enable_irq off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 ivdc_pad_event_handle off 7 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 ivdc_pad_event_handle postret 1 shim hand-written tail call / dispatcher in front of the old lifted body (the lifted rest never runs, no delay slot lost at runtime)
 t23 ivdc_pad_event_handle step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -108,8 +88,6 @@ t23 private_math_exp2 step 2 dead #189 T23 pass 5: not linked - no symbol in the
 t23 private_math_exp2 var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 proc_ivdc_writel off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 proc_ivdc_writel step 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 sensor_init step 22 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 sub_68e08 step 6 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 subdev_sensor_ops_set_input off 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 subdev_sensor_ops_set_input step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_adr_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -128,33 +106,21 @@ t23 tisp_ae0_process_impl step 14 dead #189 T23 pass 5: not linked - no symbol i
 t23 tisp_ae0_process_impl var 12 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ae1_expt off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ae1_expt var 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_ae1_get_hist step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_ae1_get_statistics step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ae_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_af_get_attr off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_af_get_attr step 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_af_get_statistics step 4 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_api_mdns_share_mem_en argc 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_bcsh_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ccm_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_ccm_set_attr step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_csccr_para_refresh_by_mode var 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_csccr_update_para step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_csccr_update_para var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_defog_wdr_en step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_dmsc_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_dpc_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_g_draw_block_attr var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_gib_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_init unal 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_lsc_judge_ct_update_flag off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_lsc_judge_ct_update_flag step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_lsc_param_array_set off 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_mdns_get_malloc_cfg step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_mdns_get_malloc_cfg var 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_mdns_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_mdns_y_3d_param_cfg step 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_mdns_y_3d_param_cfg var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_msca_api_set_mask argc 1 dead #189 T23 pass 5: dead - replaced by tx_isp_t23_osd.h / tuning_ext.h (host tested); the lifted chain runs only through ispcore_irq_thread_handle
 t23 tisp_msca_api_set_mask ctr 1 dead #189 T23 pass 5: dead - replaced by tx_isp_t23_osd.h / tuning_ext.h (host tested); the lifted chain runs only through ispcore_irq_thread_handle
 t23 tisp_msca_api_set_mask loop 2 dead #189 T23 pass 5: dead - replaced by tx_isp_t23_osd.h / tuning_ext.h (host tested); the lifted chain runs only through ispcore_irq_thread_handle
@@ -165,18 +131,12 @@ t23 tisp_msca_api_set_osd off 1 dead #189 T23 pass 5: dead - replaced by tx_isp_
 t23 tisp_msca_api_set_osd step 7 dead #189 T23 pass 5: dead - replaced by tx_isp_t23_osd.h (host tested); the lifted chain runs only through ispcore_irq_thread_handle
 t23 tisp_msca_deinit step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_msca_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_msca_scaling_algorithm argc 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_s_ae_at_list step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_ae_it_max step 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_s_ctrl shim; ae_runtime.inc handles AE_IT_MAX
-t23 tisp_s_af_attr step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_s_af_weight step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_mdns_ratio ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_mdns_ratio loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_mdns_ratio step 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_osd_block_attr var 17 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_sdns_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_set_ae1_ag step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_set_ae_freeze step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_sharpen_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_vic_ctrl_ioctl loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_vic_ctrl_ioctl off 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -188,7 +148,6 @@ t23 tiziano_adr_algorithm step 2 dead #189 T23 pass 5: not linked - no symbol in
 t23 tiziano_adr_get_data step 2 dead #189 T23 pass 5: dead - ADR runs the exact lift LD_tiziano_adr_get_data while source_adr_oem=1 (default)
 t23 tiziano_ae_para_addr step 9 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tiziano_ae_params_refresh step 4 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tiziano_af_init off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tiziano_af_set_hardware_param step 8 dead #189 T23 pass 5: dead - AF runs tx_isp_t23_af.inc (host tested) while source_af=1 (default); the lifted body only with source_af=0
 t23 tiziano_ccm_init off 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tiziano_deflicker_expt step 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -207,8 +166,6 @@ t23 tx_isp_csi_activate_subdev off 1 dead #189 T23 pass 5: dead - internal ops s
 t23 tx_isp_fs_probe off 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_fs_probe step 4 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_ivdc_probe off 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tx_isp_release off 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tx_isp_release step 6 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_unregister_platforms step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_vic_probe off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_vic_probe step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -216,7 +173,6 @@ t23 tx_isp_video_link_destroy_isra_9 loop 3 dead #189 T23 pass 5: not linked - n
 t23 tx_isp_video_link_destroy_isra_9 step 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_video_link_destroy_isra_9 var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tx_isp_vin_slake_subdev step 1 dead #189 T23 pass 5: dead - internal ops slot only, no dispatcher; vendor 1.3.0 compared
-t23 vic_mdma_enable var 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 vic_sensor_ops_ioctl ctr 1 dead #189 T23 pass 5: dead - sensor ops slot only; the lifted body returns -ENOSYS for every event (vendor calls tx_isp_vic_start for 0x200000c/f); VIC start is done by the hand-written vic stream path
 t23 vic_sensor_ops_ioctl loop 1 dead #189 T23 pass 5: dead - sensor ops slot only; the lifted body returns -ENOSYS for every event (vendor calls tx_isp_vic_start for 0x200000c/f); VIC start is done by the hand-written vic stream path
 t23 vic_sensor_ops_ioctl step 4 dead #189 T23 pass 5: dead - sensor ops slot only; the lifted body returns -ENOSYS for every event (vendor calls tx_isp_vic_start for 0x200000c/f); VIC start is done by the hand-written vic stream path
