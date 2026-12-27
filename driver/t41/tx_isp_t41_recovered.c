@@ -15185,6 +15185,49 @@ module_param(t41_dn_bank_ret, int, 0444);
 static void t41_dn_bank_workfn(struct work_struct *work);
 static DECLARE_WORK(t41_dn_bank_work, t41_dn_bank_workfn);
 
+/*
+ * Beyond vendor (openimp #2538): the strengths of SetModule_Ratio stay across a day/night switch.  Stock (and the bank
+ * worker below) replaces the scaled values with the new bank's and keeps reporting the user value.
+ */
+static u8 t41_ratio_user(unsigned int unit)
+{
+	const u8 *t = (const u8 *)(uintptr_t)tisp_tattr;
+
+	return t && *(const u32 *)(const void *)(t + 184 + unit * 8) ? t[188 + unit * 8] : T41_DPC_RATIO_NEUTRAL;
+}
+
+static int t41_dn_ratio_reapply(void)
+{
+	unsigned int n = 0;
+	int ret = 0, r;
+	u8 v;
+
+	/* bounded: the holder may be waiting for this worker to end */
+	while (!mutex_trylock(&t41_tuning_mutex)) {
+		if (++n > 100)
+			return -EBUSY;
+		msleep(5);
+	}
+	mutex_lock(&t41_tuning_open_mutex);	/* the last close frees tisp_tattr */
+	v = t41_ratio_user(TX_ISP_TUNING_T41_RATIO_DRC);
+	if (v != T41_DPC_RATIO_NEUTRAL)
+		ret = t41_drc_ratio_apply(v);
+	v = t41_ratio_user(TX_ISP_TUNING_T41_RATIO_DPC);
+	if (v != T41_DPC_RATIO_NEUTRAL) {
+		r = t41_dpc_ratio_apply(v);
+		if (!ret)
+			ret = r;
+	}
+	if (t41_ratio_user(TX_ISP_TUNING_T41_RATIO_TEMPER) != T41_DPC_RATIO_NEUTRAL && t41_mdns_buf_info[0].paddr) {
+		r = tisp_s_mdns_ratio(0);
+		if (!ret && r < 0)
+			ret = r;
+	}
+	mutex_unlock(&t41_tuning_open_mutex);
+	mutex_unlock(&t41_tuning_mutex);
+	return ret;
+}
+
 static void t41_dn_bank_workfn(struct work_struct *work)
 {
 	uint32_t mode = READ_ONCE(t41_dn_bank_mode) & 1;
@@ -15278,6 +15321,9 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 	mutex_unlock(&t41_tmo_map_lock);
 	T41_DN_STEP(16, t41_tmo_refresh(0, NULL));
 #undef T41_DN_STEP
+	r = t41_dn_ratio_reapply();	/* #2538 */
+	if (r && !ret)
+		ret = r;
 	/* #1364: stock runs api_ae_dn_par_refresh and tisp_defog_dn_params_refresh
 	 * in the same event thread as the AE and defog frame work; ours hands
 	 * them to the AE frame worker (t41_vae_dn_poll), like #1259 */
@@ -45616,12 +45662,19 @@ static void t41_vae_antiflick_read(const u32 *info, u32 *mode, u32 *freq)
  */
 static unsigned int t41_dn_frame_count;
 module_param(t41_dn_frame_count, uint, 0444);
+static bool t41_dn_defog_ratio;	/* AE frame worker only */
 static void t41_vae_dn_poll(unsigned char *cache)
 {
 	const uint32_t *par = (const uint32_t *)(const void *)tisp_par_info_storage;
 	u32 frame[8] __aligned(8) = { 0 };
 	u32 p;
 
+	if (t41_dn_defog_ratio && mutex_trylock(&t41_tuning_open_mutex)) {
+		t41_dn_defog_ratio = false;
+		if (t41_ratio_user(TX_ISP_TUNING_T41_RATIO_DEFOG) != T41_DPC_RATIO_NEUTRAL)
+			(void)t41_dfg_ratio_apply();
+		mutex_unlock(&t41_tuning_open_mutex);
+	}
 	if (!READ_ONCE(t41_dn_frame_pending))
 		return;
 	p = xchg(&t41_dn_frame_pending, 0);
@@ -45631,6 +45684,7 @@ static void t41_vae_dn_poll(unsigned char *cache)
 	vae_tisp_ae_clac_deflicker_cfg(0, 0, 0, 0, (u32)(uintptr_t)frame);
 	cache[1281] = 1;
 	t41_dfg_dn_params_refresh(0, p & 1, par[0], par[1]);
+	t41_dn_defog_ratio = true;	/* the user's defog strength goes on top with the next frame (#2538) */
 	t41_dn_frame_count++;
 }
 
