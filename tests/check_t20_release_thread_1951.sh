@@ -5,7 +5,7 @@
 set -e
 d=$(cd "$(dirname "$0")" && pwd)
 SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
-SEN=$d/../driver/t20/sdk/source/apical-isp/sensor_drv.c
+SEN=$d/../driver/t20/tx_isp_t20_sensor_ctrl.c
 CC=${HOSTCC:-cc}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^void release_tx_isp_core_device\(/{f=1} f{print} f&&/^}/{exit}' "$SRC" > "$w/fn.c"

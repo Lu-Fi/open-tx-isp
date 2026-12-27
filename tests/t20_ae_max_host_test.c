@@ -1,7 +1,7 @@
 /* Host test: T20/T10 reachable analog gain cap and ISP digital gain fill
  * (tx_isp_t20_ae_max.h).
  * The isp-m0 "MAX SENSOR analog gain" must be min(sensor max, SetMaxAgain
- * ceiling), the same limit sensor_drv.c clamps the AE to. */
+ * ceiling), the same limit tx_isp_t20_sensor_ctrl.c clamps the AE to. */
 #include <stdio.h>
 #include <stdint.h>
 
@@ -94,7 +94,7 @@ static int32_t oem_alloc_request(uint32_t stab29, int32_t request)
 	return max_gain;
 }
 
-/* The compact AE (sensor_drv.c allocate_gain): sensor clamp, then the
+/* The compact AE (tx_isp_t20_sensor_ctrl.c allocate_gain): sensor clamp, then the
  * SetMaxAgain ceiling, unconditionally since #238. */
 static int32_t compact_request(int32_t want, uint32_t sensor_max,
 			       uint32_t stab29)
