@@ -59,6 +59,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   batch, red under `T41_ORACLE_STRICT` / `T40_ORACLE_STRICT`). A real mismatch or coverage miss still fails (user OK
   2026-12-24). Guard `t41_wdr_bins_1826_check`.
 
+## 2026-12-27: T40 AF attribute of sensor 1 programs the AF block; seven exact oracle specs (openimp #2505)
+- `tisp_af_set_attr` uses the sensor-1 context for a channel other than 0 like stock (0x2f2f4) and writes its AF registers when that
+  context is initialised. Before, only the "set from the API" flag was stored. Nothing initialises the sensor-1 context today, so
+  a one-sensor camera behaves as before.
+- Hand specs (`tools/ko_emu/hand_t40`) for `system_reg_set_ae_trig`, `tisp_af_set_attr`, `tisp_awb_params_refresh`,
+  `tisp_lce_curve_init_default`, `tisp_adr_param_array_get` and `tisp_gsm_{main,sec}_long_process_api`: the generated specs used
+  random words as pointers or compared leftovers of trapped 64-bit helpers. All seven are equal to stock, every stock branch runs.
+  Four of them leave `tests/hand_oracle_allow.tsv`.
+- Test: `t40_hand_2505_oracle` (the old `tisp_af_set_attr` must fail).
+
 ## 2026-12-27: T40 module needs less RAM than the stock module (openimp #2505, #1932)
 - Loaded size 1,086,819 -> 742,155 bytes, stock 759,977 (same sum; `.modinfo` is not kept by the loader). `.bss` 393,840 -> 62,064.
 - The surplus was .bss: 16 and 64 KB stand-ins of the lift for objects of a few bytes. They have the stock size now (`tparamsN`
