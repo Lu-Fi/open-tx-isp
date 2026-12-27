@@ -409,7 +409,7 @@ static unsigned char __attribute__((aligned(4))) csi_subdev_ops[20] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 
 };
-static unsigned char isp_csi_fops[16384];
+static struct file_operations isp_csi_fops;
 static void *dump_csd;
 /* T40-AGG52-FD: OEM frame_done_cnt / vic_frame_done_cnt are u64[2] (isp_frame_done_wakeup 0xc0dc
  * indexes them with ch << 3); the lift declared one u32 (the ch 0 increment wrote 8 bytes into
@@ -574,7 +574,6 @@ static uintptr_t regtrace_ashldi3(uintptr_t value, ...)
 }
 #define __ashldi3 regtrace_ashldi3
 
-unsigned char regtrace_bss_start[0x4400] __asm__("__bss_start");   /* T40-BSS-SHRINK: only &__bss_start + 17328 (8 bytes, tisp_lce_get_debug) is used (was 0x20000) */
 
 __asm__(
     ".data\n"
@@ -644,9 +643,9 @@ static struct platform_device tx_isp_vin_platform_device;
 static struct platform_device tx_isp_fs_platform_device;
 
 static unsigned char video_input_cmd_buf[0x200] __attribute__((used));   /* asm la users; T40-BSS-SHRINK: only constant offsets <= 0x16c are used (was 0x10000) */
-static unsigned char csi_cmd_buf[0x10000] __attribute__((used));   /* asm la user (t40_isp_csi_cmd_set) */
-static uintptr_t vic_err[0x4000];   /* #189: no longer the VIC counter block (that is vic_irq_cnt).  Only tisp_af_{main,sec}_tg_update still read a stray word at +0x50 (#140 AF anchor, never written: the compiler folds it to 0 and emits no object) */
-static unsigned char vic_cmd_buf[0x10000];
+static unsigned char csi_cmd_buf[32] __attribute__((used));   /* asm la user (t40_isp_csi_cmd_set); stock size, longer writes use kmalloc */
+static uintptr_t vic_err[75];   /* #189: no longer the VIC counter block (that is vic_irq_cnt).  Only tisp_af_{main,sec}_tg_update still read a stray word at +0x50 (#140 AF anchor, never written: the compiler folds it to 0 and emits no object) */
+static unsigned char vic_cmd_buf[32] __attribute__((aligned(4)));   /* stock size */
 static uintptr_t _tisp_jump_table[4];   /* T40-BSS-SHRINK: unreferenced lifter placeholder (was [0x4000]) */
 static uintptr_t jump_table_7e1c0[0x4000];
 static uintptr_t jump_table_7f0b4[0x4000];
@@ -765,6 +764,7 @@ static uintptr_t bss_data1;
 static uintptr_t bss_data2;
 static uintptr_t ccm_main_ctrl_storage[10] __attribute__((aligned(4)));   /* #1375: vendor object size 40 */
 #define ccm_main_ctrl (ccm_main_ctrl_storage[0])
+static uintptr_t ccm_sec_ctrl[10] __attribute__((aligned(4)));   /* vendor object size 40 */
 static uintptr_t clm_wlut_flag_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
 #define clm_wlut_flag (clm_wlut_flag_storage[0])
 static uintptr_t count_adr_test_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
@@ -1186,7 +1186,7 @@ static unsigned char tispinfo[REGTRACE_TISP_INFO_SIZE] __attribute__((aligned(4)
 static uint32_t tiziano_enable_storage[3] __attribute__((aligned(4)));   /* #1375: vendor object size 12 */
 #define tiziano_enable (tiziano_enable_storage[0])
 #define REGTRACE_T40_TUNING_BANK_BYTES 0x18ff4U
-static uintptr_t tparamsN[0x4000];
+static uintptr_t tparamsN[2];
 static uint32_t tparams_day_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
 #define tparams_day (tparams_day_storage[0])
 static uint32_t tparams_night_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
@@ -1481,10 +1481,8 @@ static unsigned char data_a8368[16384];
 static uintptr_t data_a836c;
 static uintptr_t data_a847c;
 static uint8_t main_face_en_cnt;
-static unsigned char data_a80a4[16384] __attribute__((used));   /* unreferenced stand-ins: kept, the .bss layout is
-                                                                  * load-bearing (inline-asm .bss+N sites, #86) */
 static unsigned char data_a82a4[16384];
-static unsigned char data_a84b8[16384];                          /* [0..1]: OEM .bss+16696 custom AWB algorithm registered, per sensor */
+static unsigned char data_a84b8[8] __attribute__((aligned(4)));                       /* [0..1]: OEM .bss+16696 custom AWB algorithm registered, per sensor */
 #define awb_algo_enable ((int32_t *)data_a84b8)
 static unsigned char data_a8500[16384];
 static unsigned char data_a8504[16384];
@@ -1624,7 +1622,7 @@ static inline uint32_t _setRightPart32(uint32_t val)
 {
     return val;
 }
-static unsigned char data_a8698[16384];
+static unsigned char data_a8698[2];   /* stock .bss+17192: one LUT write counter per sensor */
 static unsigned char __attribute__((aligned(4))) static_hdr_gamma[260] = {
     0x00, 0x00, 0x90, 0x00, 0x20, 0x01, 0x9c, 0x01, 0x0e, 0x02, 0x71, 0x02, 0xca, 0x02, 0x1c, 0x03, 
     0x67, 0x03, 0xad, 0x03, 0xef, 0x03, 0x2e, 0x04, 0x69, 0x04, 0xa2, 0x04, 0xd8, 0x04, 0x0d, 0x05, 
@@ -2914,7 +2912,7 @@ static unsigned char __attribute__((aligned(4))) tx_isp_core_pads[16] = {
 static unsigned char __attribute__((aligned(4))) snapraw_mode[4] = {
     0x02, 0x00, 0x00, 0x00, 
 };
-static unsigned char g_abs_b436c[16384];
+static unsigned char g_abs_b436c[4];
 static int32_t awb_num;
 /* Recovered initialized object stMainAwbInterOri: full 60328 byte(s) from OEM .data+0x1d3d8. */
 static unsigned char __attribute__((aligned(4))) stMainAwbInterOri[60328] = {
@@ -7302,9 +7300,13 @@ static void t40_vtrack_free_all(void)
 /* bisect switches for the no-frames hunt (2026-10-24): 1 = also do the OEM-lift stray store of the CSC standard */
 static unsigned int t40_c2_flip T40C2 = 0;   /* 1 = sensor flip hooks on (experimental: sc830ai frames unchanged, may freeze; vendor ignores sensor flip modes) */
 module_param(t40_c2_flip, uint, 0644);
-static unsigned int t40_csc_unsafe;  /* 1: allow the broken lifted CSC and CCM get/set (debug only) */
+#if defined(TX_ISP_T40_BRINGUP_PARAMS) || defined(TX_ISP_T40_CSC_LIFT)
+static unsigned int t40_csc_unsafe;  /* 1: use the lifted CSC and CCM get/set (debug only) */
 module_param(t40_csc_unsafe, uint, 0644);
-MODULE_PARM_DESC(t40_csc_unsafe, "allow the lifted OEM CSC get/set (stack/bss overflow, debug only)");
+MODULE_PARM_DESC(t40_csc_unsafe, "use the lifted OEM CSC and CCM get/set (debug only)");
+#else
+enum { t40_csc_unsafe = 0 };         /* the lifted path is not built in (12 KB, openimp #2505) */
+#endif
 static unsigned int regtrace_t40_antiflick_hz;      /* 0 = bin default (60 Hz), 50/60 = set after AE init like the vendor app does */
 module_param_named(t40_antiflick_hz, regtrace_t40_antiflick_hz, uint, 0644);
 static uint32_t t40_antiflick_pending[2];        /* SetAntiFlickerAttr received before the AE context exists (timps start order) */
@@ -7802,7 +7804,7 @@ int32_t tisp_ccm_main_ct_update(uint32_t a0);
 int64_t tisp_ccm_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_ccm_param_array_set(uint32_t a0, uint32_t a1);
 int64_t tisp_ccm_wdr_en(uint32_t a0, uint32_t a1);
-int32_t tisp_ccm_get_attr(int32_t arg1);
+void *tisp_ccm_get_attr(int32_t sec, void *dst);
 char* tisp_ccm_set_attr(uint32_t a0, uint32_t a1);
 int32_t tisp_gsm_main_init(void);
 int32_t tisp_gsm_sec_init(void);
@@ -12694,7 +12696,7 @@ static void regtrace_isp_block_init_retry(const char *where)
     (void)schedule_work(&regtrace_isp_block_init_work);
 }
 
-#define REGTRACE_TX_ISP_CONTEXT_SIZE 0x4000
+#define REGTRACE_TX_ISP_CONTEXT_SIZE (0x0c + 308)   /* the module object starts at +0x0c; stock tx_isp_probe allocates 308 bytes for it */
 #define REGTRACE_FRAMECHAN_CONTEXT_SIZE 0x400
 #define REGTRACE_FRAMECHAN_VB2_QUEUE_OFFSET 0x2c
 #define REGTRACE_FRAMECHAN_FRAMEBUF_SIZE_OFFSET 0x40
@@ -52728,13 +52730,6 @@ void* tisp_awb_main_sel_en(uint32_t sel)
     return inter;
 }
 
-/* OEM secondary-inter pointer slot.  The lift anchors this store at stSecAwbInter;
- * the machine code pins the 16692-byte displacement, so keep the slot view. */
-struct t40_awb_sec_sel_slot {
-    uint8_t reserved_000[16692];
-    uint32_t inter;
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034d24 origin=fragment_seed original=tisp_awb_sec_sel_en */
 void* tisp_awb_sec_sel_en(uint32_t enable)
 {
@@ -52744,8 +52739,7 @@ void* tisp_awb_sec_sel_en(uint32_t enable)
     if (!stSecAwbInter) {
         inter = (uint8_t *)(uintptr_t)
             ((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(60328);
-        ((struct t40_awb_sec_sel_slot *)(void *)&stSecAwbInter)->inter =
-            (uint32_t)(uintptr_t)inter;
+        stSecAwbInter = (uintptr_t)inter;
         memcpy(inter, stMainAwbInterOri, 60328); /* #140: OEM stSecAwbInterOri (SDK 1.3.1 .data+0xe810) is byte-identical to stMainAwbInterOri; the lift passed &sclk_name */
     }
 
@@ -54145,22 +54139,13 @@ int32_t tisp_wdr_main_process(void)
     return 0;
 }
 
-/* Tuning banks start with a pointer to the bank data; the WDR tool
- * parameter section lives a fixed distance into that data.  The OEM walks
- * the banks with the stride below, so only the first word of a bank is
- * named here. */
-#define T40_WDR_BANK_STRIDE 0x40000U
+/* WDR tool parameter section inside the tuning bank of a sensor */
 #define T40_WDR_TOOL_PARA_OFFSET 9292U
 #define T40_WDR_TOOL_PARA_BYTES 2668U
-struct t40_wdr_tuning_bank {
-    uint32_t data;
-    uint8_t reserved[T40_WDR_BANK_STRIDE - sizeof(uint32_t)];
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000410f4 origin=fragment_seed original=tisp_wdr_params_tool_refresh */
 int64_t tisp_wdr_params_tool_refresh(uint32_t channel)
 {
-    const struct t40_wdr_tuning_bank *banks;
     uintptr_t tool;
 
     if (channel == 0)
@@ -54168,9 +54153,8 @@ int64_t tisp_wdr_params_tool_refresh(uint32_t channel)
     else
         tool = seco_wdr_tool_para;
 
-    banks = (const struct t40_wdr_tuning_bank *)(const void *)tparamsN;
     memcpy((void *)tool,
-           (const void *)((uintptr_t)banks[channel].data + T40_WDR_TOOL_PARA_OFFSET),
+           (const void *)(tparamsN[channel] + T40_WDR_TOOL_PARA_OFFSET),
            T40_WDR_TOOL_PARA_BYTES);
 
     return 0;
@@ -54455,48 +54439,14 @@ int32_t tisp_wdr_main_interrupt_static(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000041f88 origin=model_output original=tisp_wdr_frame_out */
-/* WDR channel slots in the OEM .bss parameter window.  Channel 0 selects the
- * main slot, any other channel the secondary slot; each slot's register-visible
- * enable block starts with the deghost and statistics enable bytes.  The WDR
- * output-select register lives in register window 12 of the selected channel. */
-enum {
-    T40_WDR_MAIN_SLOT_OFFSET = 17060,
-    T40_WDR_SECO_SLOT_OFFSET = 17064,
-    T40_WDR_SLOT_ENABLE_OFFSET = 1313,
-    T40_WDR_WINDOW_SHIFT = 11,
-    T40_WDR_WINDOW_INDEX = 12,
-    T40_WDR_OUTSEL_BYTE_OFFSET = 6160,
-};
-
-struct t40_wdr_frame_slot {
-    uint8_t reserved[T40_WDR_SLOT_ENABLE_OFFSET];
-    uint8_t deghost_en;
-    uint8_t stat_en;
-};
-
 int32_t tisp_wdr_frame_out(int32_t channel)
 {
-    uint8_t *slot_base;
-    uintptr_t reg_addr;
-    struct t40_wdr_frame_slot *slot;
-    int32_t (*reg_write)(int32_t, int32_t);
-    /* OEM parameter-window placeholder: keeps the .bss layout stable. */
-    static char bss_data[20000] __attribute__((section(".bss")));
+    /* stock 0x42018: the enable bytes are read after the first write */
+    const uint8_t *tool = (const uint8_t *)(channel ? seco_wdr_tool_para : main_wdr_tool_para);
+    const uint32_t base = (uint32_t)(channel + 12) << 11;
 
-    if (channel == 0)
-        slot_base = (uint8_t *)&bss_data[T40_WDR_MAIN_SLOT_OFFSET];
-    else
-        slot_base = (uint8_t *)&bss_data[T40_WDR_SECO_SLOT_OFFSET];
-
-    reg_addr = ((uintptr_t)(channel + T40_WDR_WINDOW_INDEX) << T40_WDR_WINDOW_SHIFT) +
-               T40_WDR_OUTSEL_BYTE_OFFSET;
-    slot = (struct t40_wdr_frame_slot *)slot_base;
-
-    /* Call through a pointer to keep the OEM tail-call sequence. */
-    reg_write = system_reg_write;
-    return reg_write(reg_addr,
-                     (((uint32_t)slot->stat_en << 4) & 0x10) |
-                     ((uint32_t)slot->deghost_en & 1));
+    system_reg_write(base + 64, 1);
+    return system_reg_write(base + 1540, ((tool[1314] << 4) & 0x10) | (tool[1313] & 1));
 }
 
 /* WDR tool-parameter block (2668 bytes copied by tisp_wdr_params_tool_refresh):
@@ -55154,7 +55104,6 @@ int32_t tisp_dpc_refresh(uint32_t bank, uint32_t gain_val)
 int64_t tisp_dpc_params_refresh(uint32_t vinum)
 {
     uintptr_t dpc_block;
-    const uint8_t *bank;
     uint32_t bank_word;
 
     /* T40-DPC-DISARM (#166): the OEM unit blocks (main_dpc / sec_dpc) are allocated by tisp_dpc_main_init / sec_init only; the
@@ -55164,15 +55113,7 @@ int64_t tisp_dpc_params_refresh(uint32_t vinum)
 
     dpc_block = vinum ? sec_dpc : main_dpc;
 
-    /*
-     * OEM anchor: the source is the 1074-byte DPC section of the tuning bank
-     * whose head word sits in the per-sensor slot of tparamsN.  The lifted
-     * tparamsN is exactly one 64 KiB tuning bank, while the OEM walks whole
-     * bank-sized units per sensor index (four array strides), so the scale has
-     * to stay four arrays wide to keep the OEM addresses.
-     */
-    bank = (const uint8_t *)&tparamsN + ((uintptr_t)vinum << 2) * sizeof(tparamsN);
-    bank_word = *(const uint32_t *)bank;
+    bank_word = tparamsN[vinum];   /* stock 0x4418c: sll 2 */
 
     memcpy((void *)dpc_block,
            (const void *)(uintptr_t)(bank_word + T40_DPC_PAR_OFFSET),
@@ -61581,12 +61522,11 @@ struct t40_bcsh_set_view {
     uint8_t *saturation_en;
 };
 
-/* The attribute buffer.  The OEM copies the 36-byte matrix from word 4 of
- * this buffer (not from byte 4 as the user API lays it out). */
+/* The 40-byte attribute buffer, matrix from byte 4 (stock: addiu a1,s1,4). */
 struct t40_bcsh_attr {
     uint8_t manual_en;
     uint8_t saturation_en;
-    uint8_t reserved_002[0x0e];
+    uint8_t reserved_002[2];
     uint32_t matrix[9];
 };
 
@@ -61600,14 +61540,12 @@ char *tisp_bcsh_set_attr(uint32_t vinum, uint32_t attr_addr)
     uint8_t *busy;
 
     if (vinum == 0) {
-        ctx = (struct t40_bcsh_set_view *)((char *)&pstMainBcshOri +
-                                           18528 * sizeof(uintptr_t));
+        ctx = (struct t40_bcsh_set_view *)&pstMainBcshOri;
         attr = (struct t40_bcsh_attr *)&bcsh_main_ctrl;
         outer = stMainBcshOuter;
     } else {
-        ctx = (struct t40_bcsh_set_view *)((char *)&pstSecBcshOri +
-                                           18240 * sizeof(uintptr_t));
-        attr = (struct t40_bcsh_attr *)((uintptr_t *)&bcsh_sec_ctrl + 18832);
+        ctx = (struct t40_bcsh_set_view *)&pstSecBcshOri;
+        attr = (struct t40_bcsh_attr *)&bcsh_sec_ctrl;
         outer = stSecBcshOuter;
     }
 
@@ -61618,8 +61556,7 @@ char *tisp_bcsh_set_attr(uint32_t vinum, uint32_t attr_addr)
     memcpy(ctx->matrix, attr->matrix, 36);
 
     *ctx->busy = 1;
-    /* OEM keeps the per-channel tuning-array stride in this address. */
-    tuning = *(uint32_t *)((char *)&tparamsN + ((uintptr_t)vinum << 18));
+    tuning = tparamsN[vinum];
     (void)tisp_bcsh_params_refresh((void *)ctx, (void *)outer,
                                    (int32_t)(tuning + 0x11e38));
     (void)tisp_bcsh_ev_update((uintptr_t)ctx, vinum & 0xff);
@@ -61651,8 +61588,7 @@ char *tisp_bcsh_csc_attr(uint32_t vinum, uintptr_t attr)
         ctx = (struct t40_bcsh_csc_view *)&pstMainBcshOri;
         outer = stMainBcshOuter;
     } else {
-        ctx = (struct t40_bcsh_csc_view *)((char *)&pstSecBcshOri +
-                                           18240 * sizeof(uintptr_t));
+        ctx = (struct t40_bcsh_csc_view *)&pstSecBcshOri;
         outer = stSecBcshOuter;
     }
 
@@ -61660,7 +61596,7 @@ char *tisp_bcsh_csc_attr(uint32_t vinum, uintptr_t attr)
     *ctx->gamut = (uint8_t)*(uint32_t *)(uintptr_t)attr;
     *ctx->busy = 1;
 
-    tuning = *(uint32_t *)((char *)&tparamsN + ((uintptr_t)vinum << 18));
+    tuning = tparamsN[vinum];
     (void)tisp_bcsh_params_refresh((void *)ctx, (void *)outer,
                                    (int32_t)(tuning + 0x11e38));
     (void)tisp_bcsh_ev_update((uintptr_t)ctx, vinum & 0xff);
@@ -63216,23 +63152,9 @@ int64_t tisp_ccm_ev_ct_update(uintptr_t ctx_addr, uint32_t sec, uintptr_t a2_unu
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000705bc origin=model_output original=tisp_ccm_get_attr */
-int32_t tisp_ccm_get_attr(int32_t sec) {
-    void *src;
-    int32_t *result;
-    void (*memcpy_fn)(void *, const void *, size_t);
-    
-    if (sec != 0) {
-        src = (void *)&_bss + 19192;
-        memcpy_fn = memcpy;
-        memcpy_fn((void *)0, src, 40);
-        return result;
-    } else {
-        result = (int32_t *)0;
-        src = (void *)&_bss + 19232;
-        memcpy_fn = memcpy;
-        memcpy_fn((void *)0, src, 40);
-        return result;
-    }
+void *tisp_ccm_get_attr(int32_t sec, void *dst)
+{
+    return memcpy(dst, sec ? (void *)&ccm_sec_ctrl : (void *)&ccm_main_ctrl, 40);
 }
 
 /* Named view of the CCM context words that tisp_ccm_set_attr touches: the
@@ -63247,12 +63169,11 @@ struct t40_ccm_set_view {
     void *matrix;            /* +0x48: 36-byte user matrix */
 };
 
-/* The attribute buffer.  The OEM copies the 36-byte matrix from word 4 of
- * this buffer (not from byte 4 as the user API lays it out). */
+/* The 40-byte attribute buffer, matrix from byte 4 (stock: addiu a1,s1,4). */
 struct t40_ccm_attr {
     uint8_t manual_en;
     uint8_t saturation_en;
-    uint8_t reserved_002[0x0e];
+    uint8_t reserved_002[2];
     uint32_t matrix[9];
 };
 
@@ -63266,14 +63187,12 @@ char *tisp_ccm_set_attr(uint32_t vinum, uint32_t attr_addr)
     uint8_t *busy;
 
     if (vinum == 0) {
-        ctx = (struct t40_ccm_set_view *)((char *)&pstMainCcmOri +
-                                          19080 * sizeof(uintptr_t));
+        ctx = (struct t40_ccm_set_view *)&pstMainCcmOri;
         attr = (struct t40_ccm_attr *)&ccm_main_ctrl;
         outer = stMainCcmOuter;
     } else {
-        ctx = (struct t40_ccm_set_view *)((char *)&pstSecCcmOri +
-                                          18976 * sizeof(uintptr_t));
-        attr = (struct t40_ccm_attr *)((uintptr_t *)&isp_memopt + 19192);
+        ctx = (struct t40_ccm_set_view *)&pstSecCcmOri;
+        attr = (struct t40_ccm_attr *)&ccm_sec_ctrl;
         outer = stSecCcmOuter;
     }
 
@@ -63284,8 +63203,7 @@ char *tisp_ccm_set_attr(uint32_t vinum, uint32_t attr_addr)
     memcpy(ctx->matrix, attr->matrix, 36);
 
     *ctx->inter = 1;
-    /* OEM keeps the per-channel tuning-array stride in this address. */
-    tuning = *(uint32_t *)((char *)&tparamsN + ((uintptr_t)vinum << 18));
+    tuning = tparamsN[vinum];
     (void)tisp_ccm_params_refresh((void *)ctx, (void *)outer,
                                   (int32_t)(tuning + 0x10528));
     ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_ev_ct_update)(
