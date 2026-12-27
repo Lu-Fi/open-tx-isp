@@ -163,7 +163,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - REQBUFS frees a partial allocation (leaked on -ENOMEM). A STREAMON that the source refuses takes all buffers back from
   the source; the next QBUF + STREAMON linked the same entries twice.
 - `/dev/framechanN` is registered after its queue, locks and wait queue exist; the probe unwind skips pads without a node.
-- Guard `t30_frame_queue_2061_check`: real function texts, races through hooks in the lock stubs, 8 + 5 mutants.
+- Guard `t30_frame_queue_2061_check`: real function texts, races through hooks in the lock stubs, 12 + 5 mutants. It also executes the
+  REQBUFS format copy (stock 0x18a1c: type 0x40 <- 0x234, 32 bytes chan+68 <- chan+568); `check_t40_t30_jalr.sh` follows the locked call.
   `t30_fcopen_1927_check` counts only `mlock` (same assertion). No camera run.
 
 ## 2026-12-26: T30 waits without an end are bounded, stream-on failures are reported (openimp #2063, beyond vendor)
