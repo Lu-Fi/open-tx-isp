@@ -5738,6 +5738,7 @@ t23_framechan_answers_2090_check:
 .PHONY: t23_probe_unwind_2106_check
 t23_probe_unwind_2106_check:
 	python3 ./t23_pkg3_guard.py 2106 --mutate
+	python3 ./t23_fs_probe_fail_2106.py --mutate
 CHECK_TARGETS += t23_probe_unwind_2106_check
 
 # openimp #2107: T23 ISR bounds, SET_FMT with queued buffers, flip records per session
