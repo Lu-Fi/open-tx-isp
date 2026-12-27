@@ -11421,7 +11421,7 @@ static void regtrace_t40_ysp_top_bit(int init_ret)
  * end did not help (7/15), re-triggering the AWB1 gains (0x5000) or
  * rewriting every differing ISP register did not heal it.  With AWB1 left
  * active through the night 0 of 30 day returns were bad (stock / earlier
- * test kos: about 50 %).  Night stays monochrome (BCSH saturation 0); the
+ * test kos: about 50 %).  Night stays monochrome (CSC chroma clip); the
  * lit night luma was unchanged (122.1 vs 122.2).
  * t40_dn_keep_awb1=0 follows the night bank flag again.
  *
@@ -20711,8 +20711,7 @@ static int regtrace_isp_m0_set_saturation(uint8_t saturation)
     mutex_lock(&regtrace_t40_running_mode_lock);
     regtrace_bcsh_saturation = saturation;
     if (t40_bcsh.ready)
-        ret = regtrace_isp_m0_apply_saturation(
-            READ_ONCE(regtrace_running_mode) ? 0U : saturation);
+        ret = regtrace_isp_m0_apply_saturation(saturation);
     mutex_unlock(&regtrace_t40_running_mode_lock);
     return ret;
 }
@@ -21173,7 +21172,6 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
             REGTRACE_T40_DN_STEP(regtrace_isp_m0_apply_hue(
                 min_t(uint32_t, regtrace_bcsh_hue, 255U)));
             REGTRACE_T40_DN_STEP(regtrace_isp_m0_apply_saturation(
-                READ_ONCE(regtrace_running_mode) ? 0U :
                 min_t(uint32_t, regtrace_bcsh_saturation, 255U)));
         }
     }
@@ -21277,6 +21275,26 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     return ret;
 }
 
+/*
+ * Grey night picture like stock (openimp #2565): the CSC clips the chroma to 128 (0xd030), the BCSH block keeps the
+ * colour strength of the night bank.  tuning + 32 = running mode and csc_switch are the words of ispcore_irqstatus_func
+ * (stock 0x798c4): the clip goes out before the bank switch (0x79950), the day value one frame after it (0x7990c).
+ */
+#define T40_CSC_D030_DAY   0xff00ff00U
+#define T40_CSC_D030_NIGHT 0xff008080U
+static void t40_dn_csc_request(uint32_t mode)
+{
+    char *core = (char *)(uintptr_t)ispcore_sd;
+    char *tuning = regtrace_is_kernel_ptr(core) ? (char *)(uintptr_t)*(uint32_t *)(core + 992) : NULL;
+
+    if (regtrace_is_kernel_ptr(tuning))
+        *(uint32_t *)(tuning + 32) = mode;
+    if (mode || !regtrace_is_kernel_ptr(tuning))
+        (void)system_reg_write(0xd030, mode ? T40_CSC_D030_NIGHT : T40_CSC_D030_DAY);
+    (void)system_reg_write(0xd000, 0xffffffffU);
+    csc_switch = 1;
+}
+
 static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
 {
     uint32_t previous;
@@ -21310,17 +21328,19 @@ static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
      * ISP block. T40 carries the same two 0x18ff4-byte banks. */
     WRITE_ONCE(regtrace_running_mode, mode);
     WRITE_ONCE(day_night, mode);
+    if (mode)
+        t40_dn_csc_request(mode);
     if (!memchr_inv(selected, 0, REGTRACE_T40_TUNING_BANK_BYTES)) {
         /* No calibrated day/night bank is loaded (sc830ai has none yet, the
          * banks are the vzalloc'ed zero buffers).  Copying a zero bank and
          * re-running every block initializer from it blacks the picture out
          * (luma 0) once the stream is live, e.g. timps' running_mode apply.
          * Keep the live pipeline and only follow the mode where it is
-         * independent of the bank: night = no colour. */
+         * independent of the bank: night = no colour (CSC clamp). */
         ret = 0;
         if (regtrace_enable_bcsh && t40_bcsh.ready)
             ret = regtrace_isp_m0_apply_saturation(
-                mode ? 0U : min_t(uint32_t, regtrace_bcsh_saturation, 255U));
+                min_t(uint32_t, regtrace_bcsh_saturation, 255U));
         printk(KERN_INFO
                "tx_isp_t40_recovered: running mode bank empty, pipeline kept (mode=%s)\n",
                mode ? "night" : "day");
@@ -21328,6 +21348,8 @@ static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
         memcpy(active, selected, REGTRACE_T40_TUNING_BANK_BYTES);
         ret = regtrace_t40_refresh_daynight_pipeline();
     }
+    if (!mode)
+        t40_dn_csc_request(mode);
 
     if (!mode && (!READ_ONCE(t40_vawb_live) || READ_ONCE(regtrace_awb_control_mode) == 1U)) {   /* vendor AWB sets the gains itself */
         uint32_t rgain = regtrace_day_awb_rgain;
@@ -36789,8 +36811,7 @@ static void regtrace_frame_done_tuning_follow(void)
 
             sat_applied = sat;
             sat_mode_applied = mode;
-            sat_ret = regtrace_isp_m0_apply_saturation(
-                mode ? 0U : (uint8_t)sat);
+            sat_ret = regtrace_isp_m0_apply_saturation((uint8_t)sat);
             printk(KERN_INFO
                    "tx_isp_t40_recovered: bcsh saturation updated to %u/128 ret=%d\n",
                    sat, sat_ret);
@@ -46056,6 +46077,10 @@ int64_t tisp_main_init(uintptr_t a0, uint32_t a1)
             subret = regtrace_tisp_main_init_yuv_input_csc_version(0, mode);
             if (subret && !ret)
                 ret = subret;
+        }
+        if (READ_ONCE(regtrace_running_mode) == 1U) {   /* stock tisp_main_init 0x1f1f0: night at start (openimp #2565) */
+            (void)regtrace_core_write(0xd030, T40_CSC_D030_NIGHT);
+            (void)regtrace_core_write(0xd000, 0xffffffffU);
         }
         subret = regtrace_core_write(0x40, reg40);
         if (subret && !ret)
@@ -66427,8 +66452,6 @@ int32_t system_reg_write(uint32_t reg, uint32_t value)
  * done) and the main_fd_work on CPU 2.  The OEM calls tuning->ops[+128](tuning, event, &zero); here the guarded
  * regtrace_t40_tuning_event_call (#agg52).
  */
-#define T40_CSC_D030_DAY   0xff00ff00U
-#define T40_CSC_D030_NIGHT 0xff008080U
 int32_t ispcore_irqstatus_func(uintptr_t a0)
 {
     char *core = (char *)a0;

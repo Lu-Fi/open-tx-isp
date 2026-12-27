@@ -856,7 +856,7 @@ ISP digital gain is 1x there. `SetModule_Ratio` defog -> literal `tisp_s_defog_r
 ## Day/night TOP bit 6 (AWB1, 2026-10-25, `t40_dn_keep_awb1`)
 - The night bank bypasses AWB1 (TOP bit 6). Re-enabling it on a running pipe broke the day colour in about half of the
   night->day switches (grey, green/magenta hues; registers unchanged, healed only by a later TOP change). Default 1
-  keeps AWB1 at the day-bank state at night; night stays monochrome through BCSH saturation 0. 0 = follow the bank.
+  keeps AWB1 at the day-bank state at night; night stays monochrome through the CSC chroma clip 0xd030 like stock (openimp #2565). 0 = follow the bank.
 - #332 (2026-11-14, user decision): default 0 = AWB1 follows the bank like the vendor (night TOP 0x7FD9004D). The day
   return is handled like `tisp_day_or_night_s_ctrl`: TOP is written before the block refreshes and the AWB refresh
   runs on the new TOP word (`t40_dn_top_first`, default 1). Box: 0 of 6 bad night->day returns on both stacks.

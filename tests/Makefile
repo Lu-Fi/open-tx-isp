@@ -6076,6 +6076,12 @@ t40_lsc_dn_2564_check:
 	sh ./check_t40_lsc_dn_2564.sh --mutate
 CHECK_TARGETS += t40_lsc_dn_2564_check
 
+# openimp #2565: T40 night picture grey by the CSC chroma clip like stock
+.PHONY: t40_dn_csc_2565_check
+t40_dn_csc_2565_check:
+	sh ./check_t40_dn_csc_2565.sh --mutate
+CHECK_TARGETS += t40_dn_csc_2565_check
+
 # openimp #2062: T30 failed sensor registration does not touch the freed subdev, SBUS type 2 is -EINVAL
 .PHONY: t30_sensor_register_2062_check
 CHECK_TARGETS += t30_sensor_register_2062_check
