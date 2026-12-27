@@ -250,6 +250,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Another sensor, size or frame rate starts from the bin (with the fast approach).
 - Guard `t23_ae_session_keep_2529_check` (host model, 12 mutants). Device T23 .30, sc1a4t: mean luma of the first
   60 pictures 122..126 from the first picture on (before: 126, 16 x 16, up to 231, 112).
+## 2026-12-27: T41 SET_FMT refuses a picture larger than its buffer (openimp #2542)
+- `driver/t41/tx_isp_t41_recovered.c`: the MSCA writes the crop, else the scaler output, else the front crop / sensor size,
+  while the buffer is sized from pix. pix 1280x720 with a crop 0,0 1920x1080, or pix below the sensor size without the
+  scaler, wrote past the buffer. SET_FMT now answers -EINVAL and keeps the format as it was, before the IVDC or the core
+  is touched; a format replayed to the core later passes the same test (docs/BEYOND_VENDOR.md).
+- Device proof T41NQ .34 (sc5336 2880x1620, runtime module): five such formats refused, crop, scaler + crop and scaler alone
+  deliver 40 of 40 frames.
+- Guard: `tests/check_t41_fmt_fits_2542.sh` (the real ioctl, core handler and attribute setter, 200000 random formats
+  against the size the hardware gets, 12 mutants).
+
 ## 2026-12-27: T41 keeps the temper, DRC, DPC and defog strength across a day/night switch (openimp #2538)
 - `driver/t41/tx_isp_t41_recovered.c`: a strength set with SetModule_Ratio was gone after the first day/night switch
   while the getter still reported it (stock too; only sinter stayed). The bank worker applies temper, DRC and DPC again on
