@@ -13547,6 +13547,7 @@ static void tx_isp_t30_load_parameters(void *sensor_attr, struct tx_isp_t30_para
 		return;
 
 	tx_isp_t30_install_parameters(param);
+	tctl_ratio_reset();	/* openimp #2546 */
 	init_tx_isp_customer_parameter((u32)(uintptr_t)param->customer);
 	*slot = param;
 	strlcpy(loaded_sensor, sensor_name, sizeof(loaded_sensor));
