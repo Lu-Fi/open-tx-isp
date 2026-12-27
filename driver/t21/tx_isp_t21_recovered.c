@@ -5349,9 +5349,9 @@ static unsigned char __attribute__((aligned(4))) AFParam_Tilt[20] = {
 static unsigned char __attribute__((aligned(4))) AFParam_PointPos[8] = {
     0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
-/* First 0x6640 bytes filled from tparams_prefix_init at init, see tparams. */
+/* Filled at init: tparams_prefix_init, then t21_builtin_bank_load(). */
 static unsigned char __attribute__((aligned(4))) tparams_day[0x15380];
-/* First 0x6640 bytes filled from tparams_prefix_init at init, see tparams. */
+/* Filled at init: tparams_prefix_init, then t21_builtin_bank_load(). */
 static unsigned char __attribute__((aligned(4))) tparams_night[0x15380];
 static uintptr_t (*flicker_hz)();
 static unsigned char custom_eff[0x1e8];
@@ -6688,6 +6688,35 @@ static void __init t21_tparams_link_directory(unsigned char *obj)
 	}
 }
 
+#include "../common/tx_isp_bankpack.h"
+#include "tx_isp_t21_builtin_bank.inc"
+
+#define T21_TP_TABLES		0x6640	/* the tables behind the directory */
+#define T21_TP_TABLES_SIZE	0xed40
+
+/*
+ * Day and night tables of the stock module's .data (tparams_day 0x15dd0,
+ * tparams_night 0x2b150): what the ISP runs on until a tuning bin is loaded
+ * (openimp #2536).  The packed block holds day, then night ^ day.
+ */
+static void __init t21_builtin_bank_load(void)
+{
+	u8 *buf = vmalloc(2 * T21_TP_TABLES_SIZE);
+	unsigned int i;
+
+	if (!buf || tx_isp_bank_unpack(t21_builtin_bank, sizeof(t21_builtin_bank),
+				       buf, 2 * T21_TP_TABLES_SIZE)) {
+		pr_warn("tx-isp-t21: no built-in tuning\n");
+	} else {
+		for (i = 0; i < T21_TP_TABLES_SIZE; i++)
+			buf[T21_TP_TABLES_SIZE + i] ^= buf[i];
+		memcpy(tparams_day + T21_TP_TABLES, buf, T21_TP_TABLES_SIZE);
+		memcpy(tparams_night + T21_TP_TABLES, buf + T21_TP_TABLES_SIZE,
+		       T21_TP_TABLES_SIZE);
+	}
+	vfree(buf);
+}
+
 /* WHOLE_DRIVER_RELOCATED_DATA_PATCHES */
 static void __init regtrace_patch_relocated_data(void)
 {
@@ -6697,6 +6726,7 @@ static void __init regtrace_patch_relocated_data(void)
     t21_tparams_link_directory(tparams);
     t21_tparams_link_directory(tparams_day);
     t21_tparams_link_directory(tparams_night);
+    t21_builtin_bank_load();
     /* Recover the platform binding graph from the stock module's .data. */
     tx_isp_driver.probe = tx_isp_probe;
     tx_isp_driver.remove = tx_isp_remove;

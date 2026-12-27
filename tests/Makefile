@@ -5759,3 +5759,9 @@ CHECK_TARGETS += t23_idle_clk_2091_check
 t23_dequeue_delay_2108_check:
 	python3 ./t23_pkg3_guard.py 2108 --mutate
 CHECK_TARGETS += t23_dequeue_delay_2108_check
+
+# openimp #2536: the stock's built-in day / night tuning tables are in place before a tuning bin is loaded (T21)
+.PHONY: t21_builtin_bank_2536_check
+t21_builtin_bank_2536_check:
+	sh ./check_t21_builtin_bank_2536.sh --mutate
+CHECK_TARGETS += t21_builtin_bank_2536_check
