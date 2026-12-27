@@ -67,6 +67,7 @@
 #include "tx_isp_t32_gamma.h"
 #include "tx_isp_t32_gamma_plus.h"
 #include "tx_isp_t32_iq.h"
+#include "tx_isp_t32_api_ratio.h"
 
 /*
  * Vendor t32_data_d03a0: 1 = registers go into the shadow image / register
@@ -146,6 +147,132 @@ static void pf_flush(int n)
 	for (i = 0; i < n; i++)
 		t32_hw_wr(pf_w[i].reg, pf_w[i].val);
 	t32_pf_stats.writes += n;
+}
+
+/*
+ * Module ratios of this sensor session (openimp #2539): tisp_s_sdns_ratio / tisp_s_mdns_ratio / tisp_s_dpc_ratio
+ * (tx_isp_t32_api_ratio.h, oracle t32_apiratio) on the live contexts, TMO and defog in their own files.
+ * Beyond vendor: the scaled rows always start from the bin's rows, so a second set does not build on the first
+ * (stock DPC above 128 adds to the current values), 128 gives back the bin's rows unchanged, and a ratio survives a
+ * new stream and a day / night bin switch (stock loads the new rows unscaled).
+ */
+static u8 pf_ratio[T32_RATIO_SLOTS] = { 128, 128, 128, 128, 128 };
+
+/* section offsets of the five MDNS rows in pf.mdns.dn order (t32_mdns_dn_params_refresh) */
+static const u16 pf_mdns_row[5] = { 0x13d, 0x1a0, 0x1e2, 0x494, 0x45d };
+
+static int pf_ratio_sdns(u32 ch, u32 gain)
+{
+	pf_flush(t32_sdns_refresh(&pf.sdns, (u8)ch, gain, pf_w));
+	return 0;
+}
+
+static int pf_ratio_mdns(u32 ch, u32 gain)
+{
+	(void)ch;
+	if (gain != (u32)-1)	/* before the first refresh of a stream: the rows are enough */
+		pf_flush(t32_mdns_refresh(&pf.mdns, gain, pf_w));
+	return 0;
+}
+
+static int pf_ratio_dpc_interp(u32 ch, u32 is_short)
+{
+	(void)ch;
+	t32_dpc_gain_interp(&pf.dpc, (int)is_short);
+	return 0;
+}
+
+static int pf_ratio_dpc_write(u32 ch)
+{
+	unsigned int n = 0;
+
+	(void)ch;
+	t32_dpc_write_reg(&pf.dpc, 0, pf_w, &n);
+	pf_flush((int)n);
+	return 0;
+}
+
+static const struct t32_api_ratio_ops pf_ratio_ops = {
+	pf_ratio_sdns, pf_ratio_mdns, pf_ratio_dpc_interp, pf_ratio_dpc_write,
+};
+
+/* pf_lock held, contexts attached */
+static void pf_ratio_apply(unsigned int slot)
+{
+	u8 c[8 * T32_RATIO_SLOTS] = { 0 }, blk[0x10 + 5 * 44], cx[20];
+	const u8 *attr = c - 1060;	/* the ratio cache as the setters address it (channel 0) */
+	u32 r = pf_ratio[slot];
+	unsigned int k;
+
+	c[8 * slot] = 1;
+	c[8 * slot + 4] = (u8)r;
+	switch (slot) {
+	case T32_RATIO_SDNS:
+		if (!pf.have[T32_PP_SDNS] || !t32_pp_on(T32_PP_SDNS))
+			break;
+		pf.sdns.ratio = r;
+		if (pf.sdns.gain == (u32)-1)
+			break;
+		memcpy(cx + 8, &pf.sdns.gain, 4);	/* the vendor context: gain +8, ratio +16 */
+		t32_s_sdns_ratio(&pf_ratio_ops, attr, cx, 0);
+		break;
+	case T32_RATIO_MDNS:
+		if (!pf.have[T32_PP_MDNS] || !t32_pp_on(T32_PP_MDNS))
+			break;
+		if (r == 128) {
+			for (k = 0; k < 5; k++)
+				memcpy(pf.mdns.sec + pf_mdns_row[k], pf.mdns.dn[k], 11);
+			pf_ratio_mdns(0, pf.mdns.gain);
+			break;
+		}
+		for (k = 0; k < 5; k++)		/* the vendor keeps the rows in the other order */
+			memcpy(blk + 0x10 + 44 * k, pf.mdns.dn[4 - k], 44);
+		memcpy(cx + 8, &pf.mdns.gain, 4);
+		t32_s_mdns_ratio(&pf_ratio_ops, attr, pf.mdns.sec - 0x875c, blk, cx, 0);
+		break;
+	case T32_RATIO_TMO:
+		t32_tmo_ratio(r);
+		break;
+	case T32_RATIO_DPC:
+		if (!pf.have[T32_PP_DPC] || !t32_pp_on(T32_PP_DPC))
+			break;
+		memcpy(pf.dpc.tbl, pf.dpc.sec + 6, 22);
+		memcpy(pf.dpc.tbl + 22, pf.dpc.sec + 270, 22);
+		memcpy(pf.dpc.tbl + 44, pf.dpc.sec + 28, 22);
+		memcpy(pf.dpc.tbl + 66, pf.dpc.sec + 292, 22);
+		if (r != 128) {
+			t32_s_dpc_ratio(&pf_ratio_ops, attr, pf.dpc.sec - 0x59c0, pf.dpc.tbl - 24, 0);
+			break;
+		}
+		pf_ratio_dpc_interp(0, 0);
+		pf_ratio_dpc_interp(0, 1);
+		pf_ratio_dpc_write(0);
+		break;
+	case T32_RATIO_DEFOG:
+		t32_defog_ratio(r);
+		break;
+	}
+}
+
+/* ratio of one module, channel 0; without a stream the value waits for the next one */
+void t32_ratio_set(unsigned int slot, u32 r)
+{
+	if (slot >= T32_RATIO_SLOTS)
+		return;
+	mutex_lock(&pf_lock);
+	pf_ratio[slot] = (u8)r;
+	if (pf_w && pf.ready)
+		pf_ratio_apply(slot);
+	mutex_unlock(&pf_lock);
+}
+
+/* a new sensor session starts from the bin (t32_tunctl_session, no locks) */
+void t32_ratio_reset(void)
+{
+	unsigned int k;
+
+	for (k = 0; k < T32_RATIO_SLOTS; k++)
+		WRITE_ONCE(pf_ratio[k], 128);
 }
 
 /* ---- the hooks of the ported tisp_long_tgain_update ---- */
@@ -585,6 +712,8 @@ void t32_pf_attach(enum t32_pp blk, u8 *sec)
  */
 void t32_pf_attach_mdns(u8 *sec, u8 *val, u32 width, u32 height, u32 memopt)
 {
+	unsigned int k;
+
 	if (!sec || !val) {
 		kfree(sec);
 		kfree(val);
@@ -597,6 +726,8 @@ void t32_pf_attach_mdns(u8 *sec, u8 *val, u32 width, u32 height, u32 memopt)
 	pf.mdns.width = width;
 	pf.mdns.height = height;
 	pf.mdns.memopt = memopt;
+	for (k = 0; k < 5; k++)		/* tisp_mdns_init keeps the bin's rows for tisp_s_mdns_ratio */
+		memcpy(pf.mdns.dn[k], sec + pf_mdns_row[k], 11);
 	pf.have[T32_PP_MDNS] = true;
 	mutex_unlock(&pf_lock);
 }
@@ -869,6 +1000,8 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 /* end of the stream-on init: the per-frame runs may start */
 void t32_pf_start(void)
 {
+	unsigned int k;
+
 	mutex_lock(&pf_lock);
 	/*
 	 * openimp #1454 (beyond vendor): the blocks were just built at the init gain 0x10000, so no AE gain counts as
@@ -876,6 +1009,9 @@ void t32_pf_start(void)
 	 */
 	pf.last_tgain[0] = T32_PF_TGAIN_NONE;
 	pf.ready = true;
+	for (k = 0; pf_w && k < T32_RATIO_SLOTS; k++)
+		if (pf_ratio[k] != 128)
+			pf_ratio_apply(k);
 	mutex_unlock(&pf_lock);
 }
 
@@ -927,6 +1063,8 @@ int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode, enum t32_pf_dn_stage s
 	/* tisp_dpc_dn_params_refresh(ch, mode): wide 0 with this front end (t32_dpc_init) */
 	PF_DN(T32_PP_DPC, T32_SEC_DPC, T32_DPC_SEC_BYTES,
 	      (os = pf.dpc.sec, pf_flush(t32_dpc_dn_params_refresh(&pf.dpc, 0, ns - 0x59c0, 0, mode, pf_w)), os));
+	if (pf_ratio[T32_RATIO_DPC] != 128)
+		pf_ratio_apply(T32_RATIO_DPC);
 	/* tisp_gib_dn_params_refresh: the vendor's section is the tparamsP one bin_data_parse rewrote */
 	if (pf.have[T32_PP_GIB] && (os = pf_dn_sec(bin, bytes, T32_SEC_GIB, T32_GIB_SEC_BYTES))) {
 		memcpy(pf.gib.sec, os, T32_GIB_SEC_BYTES);
@@ -980,6 +1118,8 @@ yuv:
 	/* tisp_mdns_dn_params_refresh(ch, mode): section at tuning base + 0x875c, dn rows, all regs, trigger */
 	PF_DN(T32_PP_MDNS, T32_SEC_MDNS, T32_MDNS_SEC_BYTES,
 	      (os = pf.mdns.sec, pf_flush(t32_mdns_dn_params_refresh(&pf.mdns, 0, ns - 0x875c, mode, pf_w)), os));
+	if (pf_ratio[T32_RATIO_MDNS] != 128)
+		pf_ratio_apply(T32_RATIO_MDNS);
 	PF_DN(T32_PP_YDNS, T32_SEC_YDNS, T32_YDNS_SEC_BYTES,
 	      (os = pf.ydns.sec, pf_flush(t32_ydns_dn_params_refresh(&pf.ydns, 0, ns - T32_YDNS_SEC_OFF, pf_w)), os));
 	PF_DN(T32_PP_SDNS, T32_SEC_SDNS, T32_SDNS_SEC_BYTES,
@@ -988,6 +1128,8 @@ yuv:
 	      (os = pf.cdns.sec, pf_flush(t32_cdns_dn_params_refresh(&pf.cdns, 0, ns - 0xcfa0, pf_w)), os));
 	/* tisp_defog_dn_params_refresh(ch, mode) on the new section (tx_isp_t32_defogd.c, #854) */
 	done += t32_defog_dn_refresh(bin, bytes, mode);
+	if (pf_ratio[T32_RATIO_DEFOG] != 128)
+		pf_ratio_apply(T32_RATIO_DEFOG);
 	/*
 	 * tisp_lce_dn_params_refresh (vendor 0x694b0): state word 0 = tuning base + 0x8494 (the section
 	 * tisp_bin_data_parse rewrote in place: here the new section over the stream's copy), mode byte

@@ -6129,3 +6129,9 @@ t41_fmt_fits_2542_check:
 CHECK_TARGETS += t32_fmt_fits_2542_check
 t32_fmt_fits_2542_check:
 	sh ./check_t32_fmt_fits_2542.sh --mutate
+
+# openimp #2539: T32 / T33 SetModule_Ratio reaches the live blocks
+.PHONY: t3x_ratio_2539_check
+CHECK_TARGETS += t3x_ratio_2539_check
+t3x_ratio_2539_check:
+	sh ./check_t3x_ratio_2539.sh --mutate

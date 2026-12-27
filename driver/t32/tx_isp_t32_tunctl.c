@@ -49,6 +49,8 @@
 #include "tx_isp_t32_txsctrl.h"
 #include "tx_isp_t32_txgctrl.h"
 #include "tx_isp_t32_tunpre.h"
+#include "tx_isp_t32_api_attr.h"
+#include "tx_isp_t32_api_get.h"
 #ifndef TX_ISP_T33
 #include "tx_isp_t32_api_ctl.h"
 #include "tx_isp_t32_msca_api.h"
@@ -246,7 +248,52 @@ T32_TC_PAIR(coefft_wb, coefft_wb)
 #ifndef TX_ISP_T33
 T32_TC_PAIR(mscaler_mask_block_attr, mask)
 #endif
-T32_TC_PAIR(module_ratio, ratio)
+
+/*
+ * tisp_s_module_ratio_attr / tisp_g_module_ratio_attr (openimp #2539): the five { mode, ratio } pairs of the channel's
+ * cache, and the block setters of the live channel 0.  The T33 vendor has no sinter setter: the value is only kept.
+ */
+#define T32_TC_RATIO(ch)	(t32_tc[ch].ratio - 1060 - ((ch) << 7))	/* as the vendor addresses the cache */
+
+static int t32_tc_ratio(u32 ch, unsigned int slot, u32 r)
+{
+	if (!ch)
+		t32_ratio_set(slot, r);
+	return 0;
+}
+
+static int t32_tc_r_sdns(u32 ch, u32 r) { return t32_tc_ratio(ch, T32_RATIO_SDNS, r); }
+static int t32_tc_r_mdns(u32 ch, u32 r) { return t32_tc_ratio(ch, T32_RATIO_MDNS, r); }
+static int t32_tc_r_tmo(u32 ch, u32 r) { return t32_tc_ratio(ch, T32_RATIO_TMO, r); }
+static int t32_tc_r_dpc(u32 ch, u32 r) { return t32_tc_ratio(ch, T32_RATIO_DPC, r); }
+static int t32_tc_r_defog(u32 ch, u32 r) { return t32_tc_ratio(ch, T32_RATIO_DEFOG, r); }
+
+static const struct t32_api_attr_ops t32_tc_ratio_ops = {
+	.sdns_ratio = t32_tc_r_sdns, .mdns_ratio = t32_tc_r_mdns, .tmo_api_strength_ctrl = t32_tc_r_tmo,
+	.dpc_ratio = t32_tc_r_dpc, .defog_ratio = t32_tc_r_defog,
+};
+
+int t32_tx_os_tisp_s_module_ratio(u32 ch, void *buf)
+{
+	return t32_s_module_ratio_attr(&t32_tc_ratio_ops, T32_TC_RATIO(ch), ch, buf);
+}
+
+int t32_tx_os_tisp_g_module_ratio(u32 ch, void *buf)
+{
+	return t32_g_module_ratio_attr(ch, buf, T32_TC_RATIO(ch));
+}
+
+/* tisp_enable_tuning: every module at mode 0, ratio 128 */
+static void t32_tc_ratio_default(u32 ch)
+{
+	unsigned int k;
+
+	memset(t32_tc[ch].ratio, 0, sizeof(t32_tc[ch].ratio));
+	for (k = 0; k < sizeof(t32_tc[ch].ratio); k += 8)
+		t32_tc[ch].ratio[k + 4] = 128;
+	if (!ch)
+		t32_ratio_reset();
+}
 #ifndef TX_ISP_T33
 T32_TC_PAIR(osd_attr, osd)
 #endif
@@ -969,6 +1016,7 @@ void t32_tunctl_session(u32 ch)
 		WRITE_ONCE(t32_tc_af_pend, false);	/* #1355 */
 		WRITE_ONCE(t32_tc_face_pend, false);	/* #1358 */
 	}
+	t32_tc_ratio_default(ch);
 	memset(t32_tc[ch].antiflick, 0, sizeof(t32_tc[ch].antiflick));
 	memset(t32_tc[ch].face_ae, 0, sizeof(t32_tc[ch].face_ae));
 #ifndef TX_ISP_T33

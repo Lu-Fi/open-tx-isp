@@ -231,6 +231,12 @@ void t32_pf_set_sharpness(u32 ch, u32 level);	/* tisp_set_sharpness (openimp #71
 void t32_pf_lce_top_change_state(u32 ch);	/* tisp_lce_top_change_state (openimp #717) */
 struct t32_front_write;
 int t32_pf_attach_gamma(const u8 *sec, const u8 *lut, u32 lutbytes, struct t32_front_write *w);	/* tisp_gamma_init, state kept (#717) */
+/* module ratios (openimp #2539), the slots of tisp_s_module_ratio_attr; 128 = the tuning */
+enum { T32_RATIO_SDNS, T32_RATIO_MDNS, T32_RATIO_TMO, T32_RATIO_DPC, T32_RATIO_DEFOG, T32_RATIO_SLOTS };
+void t32_ratio_set(unsigned int slot, u32 r);	/* T32 tx_isp_t32_tisp.c, T33 tx_isp_t32_hw.c */
+void t32_ratio_reset(void);
+void t32_tmo_ratio(u32 r);
+void t32_defog_ratio(u32 r);
 void t32_pf_gamma_ev(u32 ch, u32 lo, u32 hi);	/* tisp_gamma_ev_update (#1341) */
 int t32_pf_gamma_api_set(u32 ch, const u8 *api, const u8 *const preset[3]);	/* tisp_gamma_api_set (#717) */
 int t32_pf_gamma_api_get(u32 ch, u8 *buf);	/* tisp_gamma_api_get (#717) */

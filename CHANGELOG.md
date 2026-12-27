@@ -138,6 +138,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   channel 0 and the client sets the channel up itself. A client that fits keeps the running queue (fast start).
 - Beyond-vendor row in docs/BEYOND_VENDOR.md. Guard: `tests/t23_fs_prime_2547_host.sh` (19 mutants). Device: T23 .30.
 
+## 2026-12-27: T32 / T33 SetModule_Ratio works on the picture (openimp #2539)
+- Sinter, temper, DRC, DPC and defog strength were only stored. They now run the vendor's block setters on the live blocks:
+  T32 `tx_isp_t32_api_attr.h` / `_api_ratio.h` / `_api_dfg.h` / `t32_tmo_api_strength_ctrl` (all ported before, without a
+  caller), T33 the new `driver/t32/tx_isp_t33_ratio.h` (tisp_s_mdns_ratio, tisp_s_dpc_ratio, tisp_s_defog_ratio,
+  tisp_tmo_drc_ctrl). The T33 vendor has no sinter setter: the value is stored and reported, nothing else.
+- GetModule_Ratio starts at mode 0, ratio 128 as the vendor's tisp_enable_tuning (was 0 / 0); a new sensor session starts
+  there again.
+- Beyond vendor (docs/BEYOND_VENDOR.md): the values stay across a day / night switch and a stream restart, a second value
+  does not build on the first, 128 is exactly the bin.
+- Device proof (runtime module): T32 .136 sinter 0x1304c 0x030 / 0x630 / 0xf30 at 0 / 128 / 255, temper 0 frame noise 0.41 ->
+  4.56, DRC mean 100 / 112 / 164, DPC 0x205c 0x3e80005 / 0x640064 / 0x504a7. T33L .122 temper 0xd188 0x69ff00 / 0x69ff30 /
+  0x69ff7f, frame noise 0.55 -> 9.36, DRC mean 33 / 36 / 104, DPC 0x205c likewise. All kept over day -> night -> day; off
+  gives the bin's values back.
+- Guards: `tests/check_t3x_ratio_2539.sh` (real glue, 17 mutants), `tests/t33_ratio_2539_oracle.py` (vendor T33 module).
+
 ## 2026-12-27: T32 / T33 SET_FORMAT refuses a picture larger than pix (openimp #2542)
 - `driver/t32/tx_isp_t32_fs.c`: a crop, scaler or front crop output larger than pix is answered with -EINVAL and the format
   stays as it was. The buffer was never at risk here (the channel start programs the size of the queued buffer, T32 scaled

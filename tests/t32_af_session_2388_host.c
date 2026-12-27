@@ -45,6 +45,7 @@ static int t32_tc_face_live(void *b) { (void)b; return 0; }
 static void deflicker(void *p, u32 ch) { (void)p; (void)ch; }
 /* the block log is not part of the model; the old code called it without a channel */
 #define t32_tunblk_open(...)	((void)0)
+#define t32_tc_ratio_default(...)	((void)0)	/* #2539: the module ratio cache, check_t3x_ratio_2539.sh */
 
 static int t32_tc_af_live(u32 ch, u32 get, void *buf);
 #include "cut.inc"
