@@ -572,6 +572,7 @@ against a thingino T32 kernel 4.4.94 tree. Host tests:
 
 | Name | Default | Meaning |
 |---|---|---|
+| `ae_session_keep` | 1 | a stream start goes on from the last exposure (openimp #2533, beyond vendor; T33, T20, T10 too); 0 = stock start |
 | `print_level` | 1 | `isp_printf` threshold (0 info, 1 warning, 2 error) |
 | `isp_memopt` | 1500 | MDNS memory ratio in 1/1000 (<= 1000 uncompressed, max 2000) |
 | `driver_soc`, `driver_version` | `PRJ007`, `20251107a` | answered to `DRIVER_VERSION`; must match libimp |

@@ -52,6 +52,7 @@
 #include <linux/delay.h>
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_aespeed.h"
+#include "tx_isp_t32_aekeep.h"
 #include "tx_isp_t32_flkplus.h"
 #include "tx_isp_t33_aeint.h"
 #include "tx_isp_t33_aemisc.h"
@@ -88,6 +89,13 @@ static u8 aec_wsel[2];			/* vendor e1570[ch]: the two AE weight selectors */
 static unsigned int aec_api_busy;	/* tuning API calls on the blocks (t32_aec_api_get .. _put) */
 static DECLARE_WAIT_QUEUE_HEAD(aec_api_wq);
 static u32 aec_it, aec_ag, aec_sent;
+static unsigned int ae_session_keep = 1;
+module_param(ae_session_keep, uint, 0644);
+MODULE_PARM_DESC(ae_session_keep, "1: a stream start goes on from the last exposure (openimp #2533; default), 0: stock start");
+#define T33_AEC_HOLD	5U	/* frames until a new exposure shows in the statistics */
+static struct t32_ae_keep aec_last;	/* tx_isp_t32_aekeep.h */
+static u32 aec_last_expo;	/* its sensor word */
+static unsigned int aec_hold;
 static struct t33_evlast evl = T33_EVLAST_VENDOR_INIT;	/* tgain_old / ev_last; invalidated at attach (openimp #1454) */
 
 /* ---- the vendor module statics of the AE (channel 0 in use) ---- */
@@ -397,6 +405,10 @@ int t33_aec_malloc_info(u32 *list, unsigned long stat, unsigned long hist)
 
 static void aec_free(void)
 {
+	if (aec.b.R && aec_sent != ~0U) {	/* #2533 */
+		t32_ae_keep_save(&aec_last, aec.b.R);
+		aec_last_expo = aec_sent;
+	}
 	ae_init_flag[0] = 0;	/* the vendor keeps its block: nothing may reach the freed one */
 	ae_cache[0] = NULL;
 	stAeInfo[0] = ae_contexts[0] = 0;
@@ -514,6 +526,10 @@ static void aec_work_fn(struct work_struct *w)
 	mutex_lock(&aec_lock);
 	if (!ready)
 		goto out;
+	if (aec_hold) {		/* #2533: the statistics are of the sensor's mode table */
+		aec_hold--;
+		goto out;
+	}
 	/* system irq 4: tisp_ae_interrupt_static -> tisp_normal_ae_interrupt_hist (long EV alloc, histogram index) */
 	t32_aec_bind(&aec);
 	aec.n = 0;
@@ -659,6 +675,7 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 		&fliker_info[0], &fliker_para[0], &stAeStatBuff[0], &stAeHistBuff[0], &stAeInfo[0], (u32 *)&ae_cache[0],
 		&ae_contexts[0], &ae_init_flag[0], ae_cache_default,
 	};
+	bool keep;
 	int ret = 0;
 
 	t33_aec_detach();
@@ -715,6 +732,9 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	t32_wr32(aew_start, 932, T33_AE_FST_AG);
 	t32_wr32(aew_start, 936, T33_AE_FST_DG);
 	t32_wr32(aew_start, 940, T33_AE_FST_IT);
+	keep = t32_ae_keep_take(&aec_last, width, height, t32_core_sensor_fps(), sec, ae_session_keep);
+	if (keep)
+		t33_ae_keep_load(&aec_last, aew_start);
 	aew_in_init = true;
 	aew_init_rc = -ENODEV;
 	t33_normal_ae_init(0, aew_blk, out_a, (u8 *)t33_ae_hw_par, &io, &aw_ops4);	/* tisp_normal_ae_init */
@@ -747,6 +767,15 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	aec_it = aec_ag = 0;
 	aec_sent = ~0U;
 	aec_wsel[0] = aec_wsel[1] = 0;
+	aec_hold = 0;
+	if (keep) {
+		aec_it = aec_last_expo & 0xffff;
+		aec_ag = aec_last_expo >> 16;
+		aec_sent = aec_last_expo;
+		aec_hold = T33_AEC_HOLD;
+		aec_expo_queue(aec_sent, 0);
+		t33_dg_list_set(t32_ae_pair(t32_ld32(aec.b.R, 588)));
+	}
 out:
 	if (ret)
 		aec_free();
