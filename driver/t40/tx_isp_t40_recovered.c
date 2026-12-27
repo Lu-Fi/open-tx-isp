@@ -17940,62 +17940,92 @@ static void regtrace_t40_msca_out_crop(uint32_t ch, int active, uint32_t target_
     t40_msca_crop_words(q, ch, pos, size);
 }
 
-static int regtrace_t40_msca_state_update_channel(
-    int channel, const struct regtrace_frame_image_format *format,
-    const char *reason)
-{
-    unsigned char *state;
+/* MSCA windows of a channel: front crop (source), scaler output (target), post-scale crop = the picture in the buffer */
+struct t40_msca_geometry {
     uint32_t full_width;
     uint32_t full_height;
+    uint32_t source_left;
+    uint32_t source_top;
     uint32_t source_width;
     uint32_t source_height;
-    uint32_t source_left = 0;
-    uint32_t source_top = 0;
     uint32_t target_width;
     uint32_t target_height;
-    uint32_t crop_left = 0;
-    uint32_t crop_top = 0;
+    uint32_t crop_left;
+    uint32_t crop_top;
     uint32_t crop_width;
     uint32_t crop_height;
+};
 
+static int regtrace_t40_msca_geometry(int channel,
+                                      const struct regtrace_frame_image_format *format,
+                                      struct t40_msca_geometry *g)
+{
     if (channel < 0 || channel >= 3 || !format)
         return -EINVAL;
 
-    regtrace_sensor_dimensions((uint32_t)channel, &full_width, &full_height);
-    source_width = full_width;
-    source_height = full_height;
+    g->source_left = 0;
+    g->source_top = 0;
+    g->crop_left = 0;
+    g->crop_top = 0;
+    regtrace_sensor_dimensions((uint32_t)channel, &g->full_width, &g->full_height);
+    g->source_width = g->full_width;
+    g->source_height = g->full_height;
 
     if (format->fcrop_enable && format->fcrop_width && format->fcrop_height &&
-        format->fcrop_left + format->fcrop_width <= full_width &&
-        format->fcrop_top + format->fcrop_height <= full_height) {
-        source_left = format->fcrop_left;
-        source_top = format->fcrop_top;
-        source_width = format->fcrop_width;
-        source_height = format->fcrop_height;
+        format->fcrop_left + format->fcrop_width <= g->full_width &&
+        format->fcrop_top + format->fcrop_height <= g->full_height) {
+        g->source_left = format->fcrop_left;
+        g->source_top = format->fcrop_top;
+        g->source_width = format->fcrop_width;
+        g->source_height = format->fcrop_height;
     }
-    t40_az_override(channel, full_width, full_height, &source_left,
-                    &source_top, &source_width, &source_height);
+    t40_az_override(channel, g->full_width, g->full_height, &g->source_left,
+                    &g->source_top, &g->source_width, &g->source_height);
 
-    regtrace_t40_msca_target(format, source_width, source_height,
-                             &target_width, &target_height);
+    regtrace_t40_msca_target(format, g->source_width, g->source_height,
+                             &g->target_width, &g->target_height);
 
-    if (!target_width || !target_height)
+    if (!g->target_width || !g->target_height)
         return -EINVAL;
 
     /* #2116: a window that does not fit is clamped to the scaler output here (stock clamps in Tzn_Msca_cfg_load and
      * takes the height from crop_x, 0x6c784); one that starts outside it is off */
-    if (regtrace_t40_msca_crop_on(format) && format->crop_left < target_width &&
-        format->crop_top < target_height) {
-        crop_left = format->crop_left;
-        crop_top = format->crop_top;
-        crop_width = format->crop_width < target_width - crop_left ?
-                     format->crop_width : target_width - crop_left;
-        crop_height = format->crop_height < target_height - crop_top ?
-                      format->crop_height : target_height - crop_top;
+    if (regtrace_t40_msca_crop_on(format) && format->crop_left < g->target_width &&
+        format->crop_top < g->target_height) {
+        g->crop_left = format->crop_left;
+        g->crop_top = format->crop_top;
+        g->crop_width = format->crop_width < g->target_width - g->crop_left ?
+                        format->crop_width : g->target_width - g->crop_left;
+        g->crop_height = format->crop_height < g->target_height - g->crop_top ?
+                         format->crop_height : g->target_height - g->crop_top;
     } else {
-        crop_width = target_width;
-        crop_height = target_height;
+        g->crop_width = g->target_width;
+        g->crop_height = g->target_height;
     }
+    return 0;
+}
+
+/* #2541: the buffer is sized from pix (width x height rounded up to 16 lines); a larger picture would run past it */
+static bool regtrace_t40_msca_fits(const struct regtrace_frame_image_format *format,
+                                   const struct t40_msca_geometry *g)
+{
+    return g->crop_width <= format->pix.width &&
+           g->crop_height <= ALIGN(format->pix.height, 16);
+}
+
+static int regtrace_t40_msca_state_update_channel(
+    int channel, const struct regtrace_frame_image_format *format,
+    const char *reason)
+{
+    struct t40_msca_geometry g;
+    unsigned char *state;
+    int ret;
+
+    ret = regtrace_t40_msca_geometry(channel, format, &g);
+    if (ret)
+        return ret;
+    if (!regtrace_t40_msca_fits(format, &g))
+        return -EINVAL;
 
     /*
      * Tzn_Msca_cfg_load checks every channel's fcrop against the image size at
@@ -18003,36 +18033,36 @@ static int regtrace_t40_msca_state_update_channel(
      * Tzn_Msca_init_cfg (tisp_main_init) sets it from the sensor size, but here
      * set-fmt can run before that seed, so the header was still 0.
      */
-    regtrace_t40_msca_state_put16((unsigned char *)mscaler_s0, 0, full_width);
-    regtrace_t40_msca_state_put16((unsigned char *)mscaler_s0, 2, full_height);
+    regtrace_t40_msca_state_put16((unsigned char *)mscaler_s0, 0, g.full_width);
+    regtrace_t40_msca_state_put16((unsigned char *)mscaler_s0, 2, g.full_height);
 
     state = (unsigned char *)mscaler_s0 + channel * 616U;
     state[8] = 1;
-    regtrace_t40_msca_state_put16(state, 10, target_height);
-    regtrace_t40_msca_state_put16(state, 12, target_width);
-    regtrace_t40_msca_state_put16(state, 20, source_left);
-    regtrace_t40_msca_state_put16(state, 22, source_top);
-    regtrace_t40_msca_state_put16(state, 24, source_width);
-    regtrace_t40_msca_state_put16(state, 26, source_height);
-    regtrace_t40_msca_state_put16(state, 28, crop_left);
-    regtrace_t40_msca_state_put16(state, 30, crop_top);
-    regtrace_t40_msca_state_put16(state, 32, crop_width);
-    regtrace_t40_msca_state_put16(state, 34, crop_height);
+    regtrace_t40_msca_state_put16(state, 10, g.target_height);
+    regtrace_t40_msca_state_put16(state, 12, g.target_width);
+    regtrace_t40_msca_state_put16(state, 20, g.source_left);
+    regtrace_t40_msca_state_put16(state, 22, g.source_top);
+    regtrace_t40_msca_state_put16(state, 24, g.source_width);
+    regtrace_t40_msca_state_put16(state, 26, g.source_height);
+    regtrace_t40_msca_state_put16(state, 28, g.crop_left);
+    regtrace_t40_msca_state_put16(state, 30, g.crop_top);
+    regtrace_t40_msca_state_put16(state, 32, g.crop_width);
+    regtrace_t40_msca_state_put16(state, 34, g.crop_height);
 
     regtrace_t40_msca_state_update_count++;
     regtrace_t40_msca_state_update_last_channel = (uint32_t)channel;
     regtrace_t40_msca_state_update_last_target =
-        (target_width << 16) | target_height;
+        (g.target_width << 16) | g.target_height;
     regtrace_t40_msca_state_update_last_source =
-        (source_width << 16) | source_height;
+        (g.source_width << 16) | g.source_height;
     regtrace_t40_msca_state_update_last_crop =
-        (crop_width << 16) | crop_height;
+        (g.crop_width << 16) | g.crop_height;
 
     printk(KERN_INFO "tx_isp_t40_recovered: MSCA state ch=%d reason=%s target=%ux%u source=%ux%u+%u+%u crop=%ux%u+%u+%u\n",
            channel, reason ? reason : "unknown",
-           target_width, target_height, source_width, source_height,
-           source_left, source_top, crop_width, crop_height,
-           crop_left, crop_top);
+           g.target_width, g.target_height, g.source_width, g.source_height,
+           g.source_left, g.source_top, g.crop_width, g.crop_height,
+           g.crop_left, g.crop_top);
     return 0;
 }
 
@@ -19783,6 +19813,7 @@ static long regtrace_framechan_format_ioctl(int channel, unsigned int cmd, unsig
     }
 
     if (cmd == REGTRACE_TISP_VIDIOC_SET_FRAME_FORMAT) {
+        struct t40_msca_geometry geometry;
         uint32_t requested_pixelformat;
         long attr_ret, ret;
         unsigned char *ctx;
@@ -19797,6 +19828,13 @@ static long regtrace_framechan_format_ioctl(int channel, unsigned int cmd, unsig
             return ret;
         requested_pixelformat = format.pix.pixelformat;
         regtrace_normalize_frame_format(&format, channel);
+        if (!regtrace_t40_msca_geometry(channel, &format, &geometry) &&
+            !regtrace_t40_msca_fits(&format, &geometry)) {
+            printk(KERN_ERR "tx_isp_t40_recovered: framechan%d output %ux%u is larger than the picture %ux%u\n",
+                   channel, geometry.crop_width, geometry.crop_height,
+                   format.pix.width, format.pix.height);
+            return -EINVAL;
+        }
         regtrace_framechan_formats[channel] = format;
         regtrace_framechan_format_ready[channel] = 1;
         regtrace_seed_framechan_context_format(channel, &format);
