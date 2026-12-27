@@ -27,6 +27,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 ISP clocks go off when /dev/tx-isp is closed (openimp #2091, #2386)
+- `driver/t23/tx_isp_t23_core.c`: ISP, CSI, VIC and IVDC clocks stayed on from the first stream until rmmod. The last
+  close of /dev/tx-isp switches them off, last to first, like the stock slake hooks behind `tx_isp_release`; the next
+  STREAMON switches them on again. `idle_clk_gate=0` keeps them on.
+- `ivdc_slake_module` was a stub and `ivdc_activate_module` ignored the state: both equal stock 0xc524 / 0xc620 now
+  (12000 oracle cases). No caller today, the hooks are in the ops table.
+
 ## 2026-12-27: T23 default parent clock of cgu_isp / cgu_vpu is mpll like stock (openimp #2095)
 - `driver/t23/tx_isp_t23_core.c`: `clk_name` and `clka_name` default to "mpll" (stock .data 0x10 / 0x14). Before, a load
   without the parameters kept the parent of the boot loader. T23 .30: same clock tree with and without (already MPLL).

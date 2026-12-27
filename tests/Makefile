@@ -5745,3 +5745,10 @@ CHECK_TARGETS += t23_probe_unwind_2106_check
 t23_lows_2107_check:
 	python3 ./t23_pkg3_guard.py 2107 --mutate
 CHECK_TARGETS += t23_lows_2107_check
+
+# openimp #2091 / #2386 / #2095: T23 clocks off after the last close, IVDC hooks, clock defaults (oracle with T23_OEM_KO + T23_CORE_O)
+.PHONY: t23_idle_clk_2091_check
+t23_idle_clk_2091_check:
+	python3 ./t23_pkg3_guard.py 2091 --mutate
+	if [ -r "$${T23_OEM_KO:-}" ] && [ -r "$${T23_CORE_O:-}" ]; then python3 ../tools/ko_emu/t33_binoracle.py "$$T23_OEM_KO" "$$T23_CORE_O" ../tools/ko_emu/hand_t23/ivdc_slake_module.spec --n 300 | tail -1 | grep ' 0 mismatches'; fi
+CHECK_TARGETS += t23_idle_clk_2091_check
