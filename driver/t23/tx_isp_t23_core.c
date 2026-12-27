@@ -18445,10 +18445,13 @@ static int32_t regtrace_t23_ccm_signed14(uint32_t value)
     return value >= 0x2000U ? (int32_t)value - 0x4000 : (int32_t)value;
 }
 
+/* stock tiziano_ct_ccm_interpolation 0x22cf4: exact division, truncated towards low (openimp #2109) */
 static int32_t regtrace_t23_ccm_blend(int32_t low, int32_t high,
-                                     uint32_t weight)
+                                     uint32_t dist, uint32_t span)
 {
-    return low + (int32_t)(((int64_t)(high - low) * weight) >> 12);
+    if (high >= low)
+        return low + (int32_t)((uint32_t)(high - low) * dist / span);
+    return low - (int32_t)((uint32_t)(low - high) * dist / span);
 }
 
 static __always_inline uint32_t
@@ -18457,7 +18460,8 @@ regtrace_t23_ccm_interpolate(uint32_t ct, int32_t *out)
     const uint32_t *points = regtrace_t23_ccm_profile_ct;
     const uint32_t *low;
     const uint32_t *high;
-    uint32_t weight = 0;
+    uint32_t dist = 0;
+    uint32_t span = 1;
     uint32_t region;
     unsigned int i;
 
@@ -18467,8 +18471,8 @@ regtrace_t23_ccm_interpolate(uint32_t ct, int32_t *out)
     } else if (ct < points[1] - 200U) {
         low = regtrace_t23_ccm_profile_a;
         high = regtrace_t23_ccm_profile_t;
-        weight = ((ct - points[0] - 200U) << 12) /
-                 (points[1] - points[0] - 400U);
+        dist = ct - points[0] - 200U;
+        span = points[1] - points[0] - 400U;
         region = 1;
     } else if (ct <= points[1] + 200U) {
         low = high = regtrace_t23_ccm_profile_t;
@@ -18476,8 +18480,8 @@ regtrace_t23_ccm_interpolate(uint32_t ct, int32_t *out)
     } else if (ct < points[2] - 200U) {
         low = regtrace_t23_ccm_profile_t;
         high = regtrace_t23_ccm_profile_d;
-        weight = ((ct - points[1] - 200U) << 12) /
-                 (points[2] - points[1] - 400U);
+        dist = ct - points[1] - 200U;
+        span = points[2] - points[1] - 400U;
         region = 3;
     } else if (ct <= points[2] + 200U) {
         low = high = regtrace_t23_ccm_profile_d;
@@ -18485,8 +18489,8 @@ regtrace_t23_ccm_interpolate(uint32_t ct, int32_t *out)
     } else if (ct < points[3] - 200U) {
         low = regtrace_t23_ccm_profile_d;
         high = regtrace_t23_ccm_profile_d2;
-        weight = ((ct - points[2] - 200U) << 12) /
-                 (points[3] - points[2] - 400U);
+        dist = ct - points[2] - 200U;
+        span = points[3] - points[2] - 400U;
         region = 5;
     } else {
         low = high = regtrace_t23_ccm_profile_d2;
@@ -18498,7 +18502,7 @@ regtrace_t23_ccm_interpolate(uint32_t ct, int32_t *out)
         int32_t high_value = regtrace_t23_ccm_signed14(high[i]);
 
         out[i] = low == high ? low_value :
-            regtrace_t23_ccm_blend(low_value, high_value, weight);
+            regtrace_t23_ccm_blend(low_value, high_value, dist, span);
     }
     return region;
 }
@@ -18543,10 +18547,35 @@ static uint32_t regtrace_t23_absdiff_u32(uint32_t a, uint32_t b)
     return a > b ? a - b : b - a;
 }
 
+/* stock tiziano_ccm_lut_parameter 0x22ae0 with ccm_real = 1: the _ccm_dp_cfg words */
+static void regtrace_t23_ccm_write_dp(void)
+{
+    uint32_t dp_step;
+    uint32_t dp_difference;
+
+    dp_difference = regtrace_t23_ccm_profile_dp[1] >=
+                    regtrace_t23_ccm_profile_dp[2] ?
+        regtrace_t23_ccm_profile_dp[1] - regtrace_t23_ccm_profile_dp[2] :
+        regtrace_t23_ccm_profile_dp[2] - regtrace_t23_ccm_profile_dp[1];
+    dp_step = dp_difference ? 0x20U / dp_difference : 1U;
+    system_reg_write(0x5018U,
+        (regtrace_t23_ccm_profile_dp[1] << 16) |
+        (regtrace_t23_ccm_profile_dp[0] << 12) |
+        regtrace_t23_ccm_profile_dp[2]);
+    system_reg_write(0x501cU, dp_step);
+    system_reg_write(0x5020U,
+        (regtrace_t23_ccm_profile_dp[4] << 16) |
+        regtrace_t23_ccm_profile_dp[3]);
+}
+
 /* stock jz_isp_ccm with ccm_real = 1 (init, bank switch, SetCCMAttr) */
 static int regtrace_t23_source_ccm_commit(uint32_t ct, uint32_t ev_q10)
 {
-    return regtrace_t23_source_ccm_commit_gated(ct, ev_q10, true);
+    int ret = regtrace_t23_source_ccm_commit_gated(ct, ev_q10, true);
+
+    if (!ret)
+        regtrace_t23_ccm_write_dp();	/* the new bank's words too, not only at the start (openimp #2109) */
+    return ret;
 }
 
 /* stock tisp_ccm_ev_update */
@@ -18575,8 +18604,6 @@ static int regtrace_t23_source_ccm_commit_gated(uint32_t ct, uint32_t ev_q10,
     uint32_t region;
     unsigned int i;
 
-    if (ct < 1500U || ct > 10000U)
-        return -EINVAL;
     region = regtrace_t23_ccm_interpolate(ct, matrix);
     if (real || regtrace_t23_source_ccm_last_ev == 0xffffffffU ||
         regtrace_t23_absdiff_u32(ev_q10 >> 10,
@@ -18614,8 +18641,6 @@ static void regtrace_t23_defog_strength_apply(void);
 
 static int regtrace_t23_source_ccm_write_tuning_startup(void)
 {
-    uint32_t dp_step;
-    uint32_t dp_difference;
     int ret;
 
     ret = regtrace_t23_source_ccm_load_tuning();
@@ -18629,20 +18654,6 @@ static int regtrace_t23_source_ccm_write_tuning_startup(void)
         return ret;
     /* stock tiziano_ccm_init: DAT_000c8fe8 = _ev >> 10 */
     regtrace_t23_source_ccm_last_ev = regtrace_t23_ae_ev_q10() >> 10;
-
-    dp_difference = regtrace_t23_ccm_profile_dp[1] >=
-                    regtrace_t23_ccm_profile_dp[2] ?
-        regtrace_t23_ccm_profile_dp[1] - regtrace_t23_ccm_profile_dp[2] :
-        regtrace_t23_ccm_profile_dp[2] - regtrace_t23_ccm_profile_dp[1];
-    dp_step = dp_difference ? 0x20U / dp_difference : 1U;
-    system_reg_write(0x5018U,
-        (regtrace_t23_ccm_profile_dp[1] << 16) |
-        (regtrace_t23_ccm_profile_dp[0] << 12) |
-        regtrace_t23_ccm_profile_dp[2]);
-    system_reg_write(0x501cU, dp_step);
-    system_reg_write(0x5020U,
-        (regtrace_t23_ccm_profile_dp[4] << 16) |
-        regtrace_t23_ccm_profile_dp[3]);
 
     printk(KERN_WARNING
            "t23: source CCM profile CT%u startup committed\n",
@@ -42294,6 +42305,7 @@ int32_t tisp_lsc_write_lut_datas(void)
     }
     system_reg_write(0x2800cU, 0);
     regtrace_t23_source_lsc_update_pending = false;
+    lsc_gain_update_flag = 0;	/* stock 0x21d00: judged again on the next call (openimp #2109) */
     if (by_gain)
         regtrace_t23_source_lsc_gain_events++;
     spin_unlock_irqrestore(&regtrace_t23_lsc_lut_lock, flags);

@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 colour / shading / WaitFrame lows of the driver review (openimp #2109, part)
+- AWB: every colour temperature reaches CCM, LSC, BCSH and CLM as in stock `tisp_ct_update` (tx-isp-t23.ko 8237acb1 0x1619c);
+  CCM ignored CTs outside 1500..10000 K and refused a start or bank change there, BCSH below 2000 K.
+- CCM: the blend divides exactly like `tiziano_ct_ccm_interpolation` 0x22cf4 (300 vendor results, before up to 4 / 1024
+  off), and registers 0x5018 / 0x501c / 0x5020 follow a bank change (0x22ae0 with ccm_real = 1).
+- LSC: the gain flag is cleared after a LUT write (0x21d00); the strength followed a gain change one call late.
+- WaitFrame: each waiter waits for a frame after its own start; two threads could take each other's wake-up (stock too).
+- GetEVAttr / GetExpr: 0 us instead of a division by 0 while no frame rate is known (stock divides).
+- Guard `t23_iq_lows_2109_check` (host model + vendor results, 12 mutants).
+
 ## 2026-12-27: T23 AE weights, AE ROI, gamma, antiflicker and gain limits end with the session (openimp #2530)
 - `driver/t23/tx_isp_t23_core.c`: the setters write the day and night bank as stock does, but stock reads the bin again in
   every `tisp_init` (`tiziano_load_parameters`, tx-isp-t23.ko 8237acb1 0x17130), our banks stay. A restarted streamer ran

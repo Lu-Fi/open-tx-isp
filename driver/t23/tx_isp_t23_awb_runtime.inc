@@ -1135,9 +1135,9 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
         regtrace_t23_source_awb_hlil_rg = result.rg;
         regtrace_t23_source_awb_hlil_bg = result.bg;
         regtrace_t23_source_awb_hlil_ct = result.ct;
+        /* stock tisp_ct_update 0x1619c hands every CT on, no range gate (openimp #2109) */
         if (regtrace_t23_source_ccm_events &&
-            regtrace_t23_source_ccm_tuning_init &&
-            result.ct >= 1500U && result.ct <= 10000U) {
+            regtrace_t23_source_ccm_tuning_init) {
             uint32_t delta = regtrace_t23_source_ccm_last_ct >= result.ct ?
                 regtrace_t23_source_ccm_last_ct - result.ct :
                 result.ct - regtrace_t23_source_ccm_last_ct;
@@ -1149,8 +1149,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
         }
         if (regtrace_t23_source_lsc_events &&
             regtrace_t23_source_lsc_tuning_init &&
-            regtrace_t23_source_lsc_tables_initialized &&
-            result.ct <= 10000U) {
+            regtrace_t23_source_lsc_tables_initialized) {
             /*
              * #1047: no lower bound (was ct >= lsc_ct_points[0]): at 3000 K
              * lamps the AWB reads 2770..2815 K, below p0 = 2850, and the LUT
@@ -1167,8 +1166,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
                 }
             }
         }
-        if (regtrace_t23_source_bcsh_events &&
-            result.ct >= 2000U && result.ct <= 10000U) {
+        if (regtrace_t23_source_bcsh_events) {
             uint32_t delta = regtrace_t23_source_bcsh_last_ct >= result.ct ?
                 regtrace_t23_source_bcsh_last_ct - result.ct :
                 result.ct - regtrace_t23_source_bcsh_last_ct;
@@ -1180,8 +1178,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
             }
         }
         if (regtrace_t23_source_clm_events &&
-            regtrace_t23_source_clm_tuning_init &&
-            result.ct >= 1000U && result.ct <= 10000U)
+            regtrace_t23_source_clm_tuning_init)
             tisp_clm_ct_update(0, result.ct);
         if (!ACCESS_ONCE(awb_frz) &&
             ((gain_rg > regtrace_t23_source_awb_last_rgain ?
