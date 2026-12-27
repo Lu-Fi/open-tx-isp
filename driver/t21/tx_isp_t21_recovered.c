@@ -23925,11 +23925,32 @@ static int t21_ae_flicker_detect OIMP_FLK_BSS;
 static int t21_antiflicker_auto OIMP_FLK_BSS;
 static unsigned int t21_ae_flicker_para[4] OIMP_FLK_DATA = TX_ISP_FLK_PARA_INIT;
 static unsigned int t21_antiflicker_auto_hold OIMP_FLK_DATA = TX_ISP_FLK_AUTO_HOLD;
-static struct tx_isp_flicker t21_flk OIMP_FLK_BSS;
+static struct { uint32_t on, flag, figure, raised; } t21_flk OIMP_FLK_BSS;	/* what the parameters show */
+static struct tx_isp_flicker *t21_flk_st OIMP_FLK_BSS;	/* 12 KB, from the first time a switch is set (openimp #2505) */
 static noinline int32_t t21_flicker_ae_run(void);
-module_param_named(ae_flicker_detect, t21_ae_flicker_detect, int, 0644);
+/* the AE run must not allocate: the state exists before a switch is on */
+static int t21_flk_switch_set(const char *val, const struct kernel_param *kp)
+{
+	int v, ret = kstrtoint(val, 0, &v);
+
+	if (ret)
+		return ret;
+	if (v && !t21_flk_st) {
+		struct tx_isp_flicker *st = vzalloc(sizeof(*st));
+
+		if (!st)
+			return -ENOMEM;
+		smp_wmb();
+		ACCESS_ONCE(t21_flk_st) = st;
+	}
+	return param_set_int(val, kp);
+}
+static const struct kernel_param_ops t21_flk_switch_ops = { .set = t21_flk_switch_set, .get = param_get_int };
+module_param_cb(ae_flicker_detect, &t21_flk_switch_ops, &t21_ae_flicker_detect, 0644);
+__MODULE_PARM_TYPE(ae_flicker_detect, "int");
 MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = run the T41 mains-flicker detector on the AE zone means (observer only), 0 = off (vendor)");
-module_param_named(antiflicker_auto, t21_antiflicker_auto, int, 0644);
+module_param_cb(antiflicker_auto, &t21_flk_switch_ops, &t21_antiflicker_auto, 0644);
+__MODULE_PARM_TYPE(antiflicker_auto, "int");
 MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor");
 module_param_named(ae_flicker_thr, t21_ae_flicker_para[0], uint, 0644);
 MODULE_PARM_DESC(ae_flicker_thr, "oimp_flicker_plus: figure threshold (T41 vendor 20)");
@@ -27261,6 +27282,7 @@ void cleanup_module(void)
 	tx_isp_exit();
 	t21_tisp_stats_free();
 	t21_free_watch_flush();
+	vfree(t21_flk_st);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000345bc origin=model_output original=tx_isp_vic_remove */
@@ -27402,12 +27424,17 @@ static noinline int32_t t21_flicker_ae_run(void)
 {
 	uint32_t *para = (uint32_t *)_deflicker_para, saved = 0;
 	int on = ACCESS_ONCE(t21_ae_flicker_detect) || ACCESS_ONCE(t21_antiflicker_auto);
-	int ovr = tx_isp_flicker_auto_pre(&t21_flk, ACCESS_ONCE(t21_antiflicker_auto), para, &saved);
+	struct tx_isp_flicker *st = t21_flk_st;	/* set before a switch was */
+	int ovr = tx_isp_flicker_auto_pre(st, ACCESS_ONCE(t21_antiflicker_auto), para, &saved);
 	int32_t ret = LIFT_CALL(L_tisp_ae_process, 0, 0, 0, 0);
 
 	tx_isp_flicker_auto_post(ovr, para, saved);
-	tx_isp_flicker_frame(&t21_flk, t21_ae_flicker_para, (const uint32_t *)y_zone_last,
+	tx_isp_flicker_frame(st, t21_ae_flicker_para, (const uint32_t *)y_zone_last,
 			     ((uint32_t *)_ae_parameter)[1] * ((uint32_t *)_ae_parameter)[3], on,
 			     ACCESS_ONCE(t21_antiflicker_auto_hold));
+	t21_flk.on = st->on;
+	t21_flk.flag = st->flag;
+	t21_flk.figure = st->figure;
+	t21_flk.raised = st->raised;
 	return ret;
 }
