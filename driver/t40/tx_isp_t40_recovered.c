@@ -12848,8 +12848,7 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_CSI_REG1_OFFSET 0xecU
 #define REGTRACE_CSI_MIPI_PHY_OFFSET 0x240U
 #define REGTRACE_CSI_DECOMPILER_MIPI_PHY_OFFSET 0x258U
-#define REGTRACE_CSI_STREAM_COUNT_OFFSET 0x264U
-#define REGTRACE_CSI_MIPI_COUNT_OFFSET 0x268U
+/* stock counters; +0x264..+0x27b is the sensor event payload, its first word is 1 after the probe (#2558) */
 #define REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET 0x27cU
 #define REGTRACE_CSI_DECOMPILER_MIPI_COUNT_OFFSET 0x280U
 #define REGTRACE_CSI_PHYS_REG0 0x10054000U
@@ -23864,10 +23863,8 @@ static long regtrace_t40_csi_stream_direct(uintptr_t csi_dev, uint32_t channel,
         writel(0, regs + 0x10);
         regtrace_csi_put_state(csi_dev, channel, 3);
         stream_count = regtrace_get_u32(csi_dev,
-                                        REGTRACE_CSI_STREAM_COUNT_OFFSET);
+                                        REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET);
         if (stream_count) {
-            regtrace_put_u32(csi_dev, REGTRACE_CSI_STREAM_COUNT_OFFSET,
-                             stream_count - 1);
             regtrace_put_u32(csi_dev,
                              REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET,
                              stream_count - 1);
@@ -23883,12 +23880,10 @@ static long regtrace_t40_csi_stream_direct(uintptr_t csi_dev, uint32_t channel,
     mipi_count = regtrace_csi_active_mipi_count(csi_dev);
     if (!mipi_count)
         mipi_count = 1;
-    regtrace_put_u32(csi_dev, REGTRACE_CSI_MIPI_COUNT_OFFSET, mipi_count);
     regtrace_put_u32(csi_dev, REGTRACE_CSI_DECOMPILER_MIPI_COUNT_OFFSET,
                      mipi_count);
 
     if (stage_limit == 1) {
-        regtrace_put_u32(csi_dev, REGTRACE_CSI_STREAM_COUNT_OFFSET, 1);
         regtrace_put_u32(csi_dev,
                          REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET, 1);
         regtrace_csi_put_state(csi_dev, channel, 4);
@@ -23899,14 +23894,14 @@ static long regtrace_t40_csi_stream_direct(uintptr_t csi_dev, uint32_t channel,
     }
 
     regtrace_fr_mark(0x62, (irqs_disabled() ? 1U : 0U) | (in_atomic() ? 2U : 0U) | ((uint32_t)preempt_count() << 8));
-    stream_count = regtrace_get_u32(csi_dev, REGTRACE_CSI_STREAM_COUNT_OFFSET);
+    /* stock csi_phy_start 0x8a04: the first stream (+0x27c == 0) sets the interface type; without it the VIC never unlocks */
+    stream_count = regtrace_get_u32(csi_dev, REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET);
     if (!stream_count) {
         regtrace_fr_mark(0x63, 0x0c);
         writel(0, regs0 + 0x0c);
         private_msleep(1);
         writel(interface_type, regs0 + 0x0c);
         private_msleep(1);
-        regtrace_put_u32(csi_dev, REGTRACE_CSI_STREAM_COUNT_OFFSET, 1);
         regtrace_put_u32(csi_dev, REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET,
                          1);
     }
@@ -29060,14 +29055,12 @@ static int regtrace_debug_proc_show(struct seq_file *m, void *v)
 
         if (regtrace_is_kernel_ptr((void *)csi_dev)) {
             seq_printf(m,
-                       "csi dev=%p state=%u/%u old_state=%u/%u count=%u/%u old_count=%u/%u phy=%p old_phy=%p\n",
+                       "csi dev=%p state=%u/%u old_state=%u/%u count=%u/%u phy=%p old_phy=%p\n",
                        (void *)csi_dev,
                        regtrace_get_u32(csi_dev, regtrace_csi_state_offset(0)),
                        regtrace_get_u32(csi_dev, regtrace_csi_state_offset(1)),
                        regtrace_get_u32(csi_dev, regtrace_csi_decompiler_state_offset(0)),
                        regtrace_get_u32(csi_dev, regtrace_csi_decompiler_state_offset(1)),
-                       regtrace_get_u32(csi_dev, REGTRACE_CSI_STREAM_COUNT_OFFSET),
-                       regtrace_get_u32(csi_dev, REGTRACE_CSI_MIPI_COUNT_OFFSET),
                        regtrace_get_u32(csi_dev,
                                         REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET),
                        regtrace_get_u32(csi_dev,

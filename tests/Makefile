@@ -5394,6 +5394,13 @@ CHECK_TARGETS += t40_vin_probe_1752_check
 t40_vin_probe_1752_check:
 	sh ./check_t40_vin_probe_1752.sh --mutate
 
+# openimp #2558: the first T40 stream after a restart sets the CSI interface type (source guard + mutations; probe ->
+# start -> stop -> start vs the stock module when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_csi_first_start_2558_check
+CHECK_TARGETS += t40_csi_first_start_2558_check
+t40_csi_first_start_2558_check:
+	sh ./check_t40_csi_first_start_2558.sh --mutate
+
 # openimp #1760 / #539: T40 subdev_sensor_ops_set_input readable and stock-equal (select with an active sensor, NULL
 # arguments; source guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
 .PHONY: t40_set_input_1760_check
