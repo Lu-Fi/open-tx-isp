@@ -124,6 +124,11 @@ if [ "$GOAL" = modules ]; then
 				{ echo "ko NULL-base access check FAILED"; exit 1; }
 			"$HERE/tests/check_t40_tisp_par_gate.sh" "$ko" "${TX_ISP_T40_TISP_PAR:-n}" ||
 				{ echo "ko tisp_par gate check FAILED"; exit 1; }
+			# RAM budget of the shipped build only (the option builds carry the debug code), openimp #2505
+			case "${TX_ISP_T40_TISP_PAR:-n}${TX_ISP_T40_BRINGUP_PARAMS:-n}${TX_ISP_T40_DEBUG_PROC:-n}${TX_ISP_LOAD_STATS:-n}${TX_ISP_T40_O0:-n}${TX_ISP_GC:-y}" in nnnnny)
+				"$HERE/tests/check_t40_ram_budget.sh" "$ko" "${CROSS}readelf" ||
+					{ echo "ko RAM budget check FAILED"; exit 1; } ;;
+			esac
 		fi
 	fi
 fi

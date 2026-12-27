@@ -1,13 +1,15 @@
 #!/bin/sh
-# t40_recovered_o.sh [--noinline] OUT.o: (SRC=<file> builds that copy, e.g. a mutant) build the oracle inputs from THIS tree's driver/t40/tx_isp_t40_recovered.c with
+# t40_recovered_o.sh [--noinline|--datasections] OUT.o: (SRC=<file> builds that copy, e.g. a mutant) build the oracle inputs from THIS tree's driver/t40/tx_isp_t40_recovered.c with
 # the Kbuild flags of a thingino build: T40_RECOVERED_O (plain), or with --noinline T40_RECOVERED_NOINL_O (plus -fno-inline
 # and no IPA return/argument propagation: every callee stays a real call with its own result, so the dispatcher oracles
-# can trap it).  Needs T40_KBUILD_CMD = the Kbuild command file
+# can trap it; TX_ISP_T40_CSC_LIFT keeps the lifted CSC / CCM path in for them).  Needs T40_KBUILD_CMD = the Kbuild command file
 # driver/t40/.tx_isp_t40_recovered.o.cmd of any thingino T40 build (kernel tree + toolchain still present); the kernel
 # tree is taken from T40_KDIR, else from the */build/linux-* path in that file.  openimp #539.
 set -e
 NOINL=
-[ "$1" = --noinline ] && { NOINL="-fno-inline -fno-ipa-cp -fno-ipa-vrp -fno-ipa-bit-cp -fno-ipa-pure-const -fno-ipa-ra -fno-ipa-icf -fno-ipa-sra -fno-ipa-modref"; shift; }
+[ "$1" = --noinline ] && { NOINL="-DTX_ISP_T40_CSC_LIFT -fno-inline -fno-ipa-cp -fno-ipa-vrp -fno-ipa-bit-cp -fno-ipa-pure-const -fno-ipa-ra -fno-ipa-icf -fno-ipa-sra -fno-ipa-modref"; shift; }
+# one section per object, no anchors: every relocation names its object (tests/t40_ram_2505.sh)
+[ "$1" = --datasections ] && { NOINL="-DTX_ISP_T40_CSC_LIFT -fdata-sections -fno-section-anchors"; shift; }
 OUT=${1:?OUT.o}
 case "$OUT" in /*) ;; *) OUT=$(pwd)/$OUT ;; esac
 H=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$H/.." && pwd)

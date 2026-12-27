@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 module needs less RAM than the stock module (openimp #2505, #1932)
+- Loaded size 1,086,819 -> 742,155 bytes, stock 759,977 (same sum; `.modinfo` is not kept by the loader). `.bss` 393,840 -> 62,064.
+- The surplus was .bss: 16 and 64 KB stand-ins of the lift for objects of a few bytes. They have the stock size now (`tparamsN`
+  2 pointers, `csi_cmd_buf` / `vic_cmd_buf` 32 bytes, module object 308 bytes, `isp_csi_fops` one table, two counters / flag
+  words) or are gone (`__bss_start`, `data_a80a4`, a 20,000 byte array in `tisp_wdr_frame_out`). Stock allocates none of them at
+  run time, so this is a real saving.
+- Eight functions that no default path reaches computed addresses outside their objects, which the stand-ins caught:
+  `tisp_ccm_get_attr`, `tisp_ccm_set_attr`, `tisp_bcsh_set_attr`, `tisp_bcsh_csc_attr`, `tisp_dpc_params_refresh`,
+  `tisp_wdr_params_tool_refresh`, `tisp_wdr_frame_out` (also wrong registers) and `tisp_awb_sec_sel_en`. They are equal to stock now
+  (0x7064c, 0x7067c, 0x6b050, 0x6b178, 0x4416c, 0x41184, 0x42018, 0x34db4).
+- `t40_csc_unsafe` (use the lifted CSC / CCM code, debug only) exists in `TX_ISP_T40_BRINGUP_PARAMS=y` builds only: 12 KB less.
+- Test: `t40_ram_2505_check` (sizes, 11 mutants; no address outside its object; Unicorn against stock, every stock instruction
+  run). `build_local.sh` refuses a default T40 module above the stock size.
+
 ## 2026-12-27: T40 streams again after a restart (openimp #2558)
 - The first stream after a restart gave no frames ("VIC MIPI unlock timeout reg0=0x2"): the CSI interface type (CSI +0x0c)
   was never written. The direct stream path kept its open-stream count at +0x264 of the CSI device, a word the probe sets to 1
