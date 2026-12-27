@@ -2003,6 +2003,11 @@ t31_binoracle_p533b:
 t31_binoracle_sdnspa:
 	./t31_binoracle/run.sh sdnspa
 
+.PHONY: t31_adr_builtin_2014_check
+CHECK_TARGETS += t31_adr_builtin_2014_check
+t31_adr_builtin_2014_check:
+	python3 ./check_t31_adr_builtin_2014.py --mutate
+
 # T31 MDNS parameter ids 0x180..0x356 (openimp #1789): "mdnspa" tisp_mdns_param_array_get / _set
 t31_binoracle_mdnspa:
 	./t31_binoracle/run.sh mdnspa
@@ -5759,3 +5764,13 @@ CHECK_TARGETS += t23_idle_clk_2091_check
 t23_dequeue_delay_2108_check:
 	python3 ./t23_pkg3_guard.py 2108 --mutate
 CHECK_TARGETS += t23_dequeue_delay_2108_check
+
+.PHONY: t31_binoracle_adrstr
+ORACLES += t31_binoracle_adrstr
+t31_binoracle_adrstr:
+	./t31_binoracle/run.sh adrstr
+
+.PHONY: t31_binoracle_adrstrw
+ORACLES += t31_binoracle_adrstrw
+t31_binoracle_adrstrw:
+	./t31_binoracle/run.sh adrstrw
