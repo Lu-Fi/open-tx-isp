@@ -102,6 +102,7 @@ struct lsc_lit_bank {
 	uint8_t zone; /* CT zone 0..4 */
 	uint8_t wdr;
 	bool alive;
+	bool loaded;			/* last_ct / last_gain are valid */
 };
 
 static struct lsc_lit_bank lsc_lit_banks[2];
@@ -396,7 +397,7 @@ static int regtrace_lsc_main_init_lit(uint32_t bank, const uint8_t *nblob,
 				      uint32_t width, uint32_t height)
 {
 	struct lsc_lit_bank *b = &lsc_lit_banks[bank];
-	uint32_t words;
+	uint32_t words, ct = regtrace_lsc_lit_ct, gain = regtrace_lsc_lit_gain;
 	int judge;
 
 	if (bank > 1 || !nblob)
@@ -442,16 +443,23 @@ static int regtrace_lsc_main_init_lit(uint32_t bank, const uint8_t *nblob,
 
 	lsc_lit_turn_luts(b, width, height, lsc_lit_flip_en[bank], lsc_lit_mirror_en[bank]);
 	lsc_lit_refresh_nodes(b);
-	(void)lsc_lit_interp_by_ct(bank, regtrace_lsc_lit_ct, 1);
-	(void)lsc_lit_interp_by_gain(bank, regtrace_lsc_lit_gain, 1);
+	/* a new bank (day/night) is interpolated at the stored CT and gain, stock tisp_lsc_dn_params_refresh
+	 * 0x3847c / 0x384a4 (lsc_ct, lsc_gain): the CT event only comes after a CT change (openimp #2564) */
+	if (b->loaded) {
+		ct = b->last_ct;
+		gain = b->last_gain;
+	}
+	(void)lsc_lit_interp_by_ct(bank, ct, 1);
+	(void)lsc_lit_interp_by_gain(bank, gain, 1);
+	b->loaded = true;
 	lsc_lit_write_reg(bank);
 	lsc_lit_real_write_lut(bank);
-	regtrace_lsc_lit_ct_now = regtrace_lsc_lit_ct;
+	regtrace_lsc_lit_ct_now = ct;
 
 	printk(KERN_INFO "tx_isp_t40_recovered: lsc-lit init bank=%u %ux%u words=%u nodes=%u ct=%u zone=%u bp=[%u %u %u %u]\n",
 	       bank, width, height, words,
 	       *(uint16_t *)(b->real + LSC_LIT_R_NODES),
-	       regtrace_lsc_lit_ct, b->zone,
+	       ct, b->zone,
 	       *(const uint16_t *)(b->tool + LSC_LIT_T_CT_NODES),
 	       *(const uint16_t *)(b->tool + LSC_LIT_T_CT_NODES + 2),
 	       *(const uint16_t *)(b->tool + LSC_LIT_T_CT_NODES + 4),

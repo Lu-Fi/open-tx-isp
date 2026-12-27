@@ -688,8 +688,8 @@ static void t40_vawb_ct_follow(void)
 
 static void t40_vawb_ct_follow_ct(u32 ct)
 {
-
-	if (ct < 1500U || ct > 15000U || READ_ONCE(regtrace_running_mode))
+	/* by day and by night like stock tisp_ct_update 0x1c398, the TOP bits decide (openimp #2564) */
+	if (ct < 1500U || ct > 15000U)
 		return;
 	t40_vawb_ct = ct;
 	t40_ct_update(ct, 0, t40_ct_fnum);

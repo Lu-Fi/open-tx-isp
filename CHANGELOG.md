@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T40 day/night switch keeps the colour temperature of the lens shading like stock (openimp #2564)
+- The mesh of the new bank was built at a fixed 5000 K. Now at the stored colour temperature and gain, stock
+  `tisp_lsc_dn_params_refresh` 0x38350 (`lsc_ct`, `lsc_gain`). Eufy sc830ai, 3000 K lamp on, night bank: stock keeps
+  `lsc_ct` 3060, the driver now 3086 (the day value of its session).
+- CCM, LSC and BCSH follow the colour temperature at night too, stock `tisp_ct_update` 0x1c398 has no mode test. In the dark
+  with IR the stock AWB reports 5000 K, so that mesh was and is equal; register 0x302c is a status word, not the mesh.
+- Guard `t40_lsc_dn_2564_check`: 32 frozen stock switches (0 of 32 equal before), 7 mutants;
+  `tools/ko_emu/oracle_t40_lsc_dn_2564.py`.
 ## 2026-12-27: T40 module needs less RAM than the stock module (openimp #2505, #1932)
 - Loaded size 1,086,819 -> 742,155 bytes, stock 759,977 (same sum; `.modinfo` is not kept by the loader). `.bss` 393,840 -> 62,064.
 - The surplus was .bss: 16 and 64 KB stand-ins of the lift for objects of a few bytes. They have the stock size now (`tparamsN`
