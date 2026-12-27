@@ -5739,6 +5739,11 @@ t40_ho1224_check:
 	sh ./check_t40_ho1224.sh
 
 # openimp #2534: the AE, gamma and AWB sets of an ended application end with its session (T40)
+.PHONY: t40_ae_session_2533_check
+t40_ae_session_2533_check:
+	python3 t40_ae_session_2533.py --mutate
+CHECK_TARGETS += t40_ae_session_2533_check
+
 .PHONY: t40_session_clear_2534_check
 t40_session_clear_2534_check:
 	sh ./check_t40_session_clear_2534.sh --mutate

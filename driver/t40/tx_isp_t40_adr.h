@@ -700,6 +700,9 @@ static uint32_t t40_adr_ev_top T40C2, t40_adr_ev T40C2, t40_adr_tgain_top T40C2,
 static uint32_t t40_adr_width T40C2, t40_adr_height T40C2, t40_adr_frames T40C2;
 static uint32_t t40_adr_wdr T40C2;		/* OEM wdr_en_adr: nothing sets it on this driver */
 static DEFINE_MUTEX(t40_adr_lock);
+/* openimp #2533: ADR passes left without the curve rate limit after a session start, and the choice for this pass */
+static uint32_t t40_adr_tone_left __attribute__((section(".t40aek")));
+static bool t40_adr_tone_now __attribute__((section(".t40aek")));
 
 #ifdef TX_ISP_LOAD_STATS
 /*
@@ -1276,8 +1279,8 @@ static void t40_adr_fpga(struct t40_adr_ctx *c, const struct t40_adr_fpga_in *f)
 	t40_adr_sorted_tab = NULL;
 	t40_adr_sorted_xs[0] = t40_adr_sorted_xs[1] = NULL;
 
-	/* rate limit against the last frame */
-	if (f->f35[0] != 1) {
+	/* rate limit against the last frame; not while a session starts (openimp #2533) */
+	if (f->f35[0] != 1 || t40_adr_tone_now) {
 		memcpy(c->map_y_old, f->hp5, sizeof(c->map_y_old));
 	} else {
 		int32_t lim = f->f35[1] < 513 ? f->f35[1] : 512;
@@ -1546,6 +1549,7 @@ static int32_t t40_adr_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 	if (t40_adr_tgain_changed == 1)	/* OEM tiziano_adr_tgain_func: nothing uses the gain yet */
 		t40_adr_tgain_changed = 0;
 	ADR_PROF_T(prof_now);
+	t40_adr_tone_now = t40_ae_keep_tone(&t40_adr_tone_left, !t40_aek.hold && t40_ae_tune_st.stable == 1U);
 	t40_adr_algorithm(c);
 	ADR_PROF_ADD(2, prof_now);
 	ADR_PROF_T(prof_now);

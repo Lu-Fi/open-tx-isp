@@ -62,6 +62,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Without a tuning bin all ADR arrays were read 0x34 bytes too early (the tone-mapping base curve fell instead of rising).
 - Tests: oracle blocks `adrstr` / `adrstrw`, `t31_adr_builtin_2014_check`. Not measured on a camera yet.
 
+## 2026-12-27: T40 a session starts with the exposure of the last one (openimp #2533, beyond vendor)
+- `driver/t40/tx_isp_t40_ae_keep.h`: the AE state outlives a streamer session, but the sensor starts with its mode table. The
+  AE took those pictures for its own exposure and stepped away from a right value, and the ADR curve started from zero with its
+  rate limit. Now the sensor gets the AE's exposure at the stream on, the AE waits 4 frames, and the curve follows at once
+  while the AE settles. After a session with a far too bright exposure (light came on) the AE restarts from the start value.
+- T40XP .184, start after a stopped streamer, mean luma: 167 143 143 39 37 36 37 .. 62 (picture 45) .. 82, within 5 % at
+  picture 85 (4.2 s); now 167 61 74 76 77 78 79 .. 85, within 5 % at picture 8 (0.4 s). `ae_session_keep=0` is the old start.
+- Guard: `tests/t40_ae_session_2533.py`, host run of the header and the call order, 34 mutants.
+
 ## 2026-12-27: T40 keeps the DRC and DPC strength across a day/night switch (openimp #2537)
 - `driver/t40/tx_isp_t40_recovered.c`: a DRC or DPC strength set with SetModule_Ratio was gone after the first day/night
   switch while the getter still reported it (stock too). It is applied again on the new bank, as sinter, temper and defog

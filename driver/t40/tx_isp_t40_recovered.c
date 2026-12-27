@@ -170,6 +170,12 @@ MODULE_PARM_DESC(isp_dual_buf, "isp dual buff");
 #define TX_ISP_AE_SPEED_RO __attribute__((section(".t40aesro")))
 #include "../common/tx_isp_ae_speed.h"
 #define T40AES __attribute__((section(".t40aes")))
+#include "tx_isp_t40_ae_keep.h"   /* openimp #2533 */
+static struct t40_ae_keep t40_aek __attribute__((section(".t40aek")));
+static uint32_t t40_aek_resend __attribute__((section(".t40aek")));   /* the sensor lost the forced exposure: send it again */
+static bool t40_ae_session_keep __attribute__((section(".t40aekd"))) = true;
+module_param_named(ae_session_keep, t40_ae_session_keep, bool, 0644);
+MODULE_PARM_DESC(ae_session_keep, "1: a new session starts with the exposure of the last one (openimp #2533; default), 0: with the sensor's mode table");
 static int t40_ae_speed_mode T40AES;
 static unsigned int t40_ae_speed_custom[5] T40AES;
 static struct tx_isp_ae_speed_state t40_ae_speed_st T40AES;
@@ -22190,10 +22196,11 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
          */
         static uint32_t forced_applied[4];
 
-        if (forced == forced_applied[channel]) {
+        if (forced == forced_applied[channel] && !t40_aek_resend) {
             regtrace_ae_sensor_apply_skip_clean_count[channel]++;
             return 0;
         }
+        t40_aek_resend = 0;
         forced_applied[channel] = forced;
         packed = forced;
         dirty = 1;
@@ -25019,8 +25026,46 @@ static void regtrace_t40_pipe_session_end(void)
     regtrace_sensor_core_initialized = 0;   /* #1818: next session runs the sensor core init again */
 }
 
+/*
+ * openimp #2533: session start after the block init, before the sensor streams.  Stock tisp_ae_main_init seeds the AE from
+ * stMainAeInterOri / the bin at every core init; here the AE goes on, so its exposure goes to the sensor (t40_ae_session_send).
+ * Not with a manual or frozen AE of the application: that one acts at once.
+ */
+static bool t40_ae_session_prepare(void)
+{
+    const uint32_t *pi = (const uint32_t *)(const void *)tisp_par_info;
+    bool keep, on;
+
+    mutex_lock(&t40_ae_pass_mutex);
+    on = READ_ONCE(t40_ae_session_keep) && regtrace_enable_ae_sensor_apply && READ_ONCE(ta_custom_en[0]) != 1 &&
+         !t40_ae_ex.freeze && !t40_ae_ex.it_manual && !t40_ae_ex.again_manual && !t40_ae_ex.ispdgain_manual;
+    keep = t40_ae_keep_start(&t40_aek, pi[0], pi[1], regtrace_t40_lines_per_s(), READ_ONCE(t40_ae_hw_hist_irqs), on);
+    WRITE_ONCE(t40_adr_tone_left, on ? T40_AEK_TONE : 0U);
+    if (on) {
+        t40_ae_tune_on = false;   /* the next step is an OEM refresh: metered luma, no old history */
+        t40_ae_tune_st.stable = 0;
+        t40_ae_dg_ring_on = false;
+        t40_ae_sq.n = 0;
+    }
+    mutex_unlock(&t40_ae_pass_mutex);
+    return keep;
+}
+
+/* the sensor streams and has written its mode table: now the AE's exposure, and its share in the GIB */
+static void t40_ae_session_send(void)
+{
+    mutex_lock(&t40_ae_pass_mutex);
+    t40_aek_resend = 1;
+    regtrace_ae_sensor_apply_force_packed = (regtrace_ae_soft_cur_again << 16) | (regtrace_ae_soft_cur_it & 0xffffU);
+    regtrace_ae_sensor_apply_maybe(0, "session");
+    if (regtrace_t40_ae_isp_dgain_apply() == 0)
+        system_reg_set_ae_trig(3, 0);
+    mutex_unlock(&t40_ae_pass_mutex);
+}
+
 static int regtrace_core_event_stream(void *pad_arg, int enable)
 {
+    bool ae_keep = false;
     int __maybe_unused __fr = regtrace_fr_mark(0x06, (uint32_t)enable);
     unsigned char *pad = pad_arg;
     unsigned char *channel_data = regtrace_core_event_channel_data(pad_arg);
@@ -25044,6 +25089,8 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
                 ret = subret;
             if (channel == 0 && subret >= 0)
                 regtrace_t40_tisp_booted = true;
+            if (channel == 0)
+                ae_keep = t40_ae_session_prepare();
         }
         t40_pset_replay("streamon");   /* #1360: the sets made before this block init */
 
@@ -25092,6 +25139,8 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
         subret = regtrace_framechan_call_vic_stream(channel, 1);
         if (subret < 0 && !ret)
             ret = subret;
+        if (ae_keep)
+            t40_ae_session_send();
 
         regtrace_fr_mark(0x46, channel);
         subret = regtrace_vic_frame_mdma_stream(channel, 1);
@@ -51717,7 +51766,8 @@ ae_meter:
     /* #65: with a custom AE library registered the vendor skips its own exposure allocation
      * (tisp_ae_main_process: ev_alloc only when ta_custom_en == 0); the library's result ioctl
      * (tisp_ae_algo_handle) drives the sensor instead. */
-    if (regtrace_enable_ae_sensor_apply && READ_ONCE(ta_custom_en[0]) != 1) {
+    if (regtrace_enable_ae_sensor_apply && READ_ONCE(ta_custom_en[0]) != 1 &&
+        !t40_ae_keep_wait(&t40_aek, READ_ONCE(t40_ae_hw_hist_irqs))) {   /* #2533: pictures of the sensor's mode table */
         uint32_t it = regtrace_ae_soft_cur_it;
         uint32_t again = regtrace_ae_soft_cur_again;
         uint32_t max_again = regtrace_t40_ae_max_again_index();
@@ -51877,10 +51927,20 @@ ae_meter:
                 /* #483: the gain the sensor applies (its alloc_again floor, cached), like the vendor's EV bookkeeping */
                 uint32_t agq = tx_isp_exp2_u32(trade_gain(again), 16, 10);
                 uint32_t ev0 = t40_aet_ev_q10(it, agq ? agq : 1024U, dgain), ev1;
+                int judge = it_fixed || ag_fixed || dg_fixed ? T40_AEK_STEP :   /* #2533 */
+                            t40_ae_keep_judge(&t40_aek, t40_ae_oem_diag[1], t40_ae_oem_diag[3], &it, &again, &dgain);
 
+                t40_aek.ran = 1;
                 t40_ae_speed_update(&f3a_bank);   /* openimp #1104, default off */
-                ev1 = t40_aet_tune2(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag[1],
-                                    f3a_band);
+                ev1 = judge == T40_AEK_RESTART ? ev0 :
+                      t40_aet_tune2(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag[1], f3a_band);
+                if (judge == T40_AEK_JUMP)
+                    ev1 = max_t(uint32_t, (uint32_t)div64_u64((uint64_t)ev0 * t40_ae_oem_diag[3], t40_ae_oem_diag[1]), 1024U);
+                if (judge == T40_AEK_RESTART) {
+                    changed = true;
+                    dgain_changed = true;
+                    dg_fill = true;
+                }
                 t40_ae_tune_st.refresh = 0;   /* OEM: cleared by tisp_ae_main_long_ev_alloc after the step */
                 speed = READ_ONCE(t40_ae_speed[ev1 > ev0 ? 1 : 0]);
                 if (ev1 != ev0 && speed != T40_AE_SPEED_NEUTRAL) {   /* SetAeSpeed: scale the step (open API) */
