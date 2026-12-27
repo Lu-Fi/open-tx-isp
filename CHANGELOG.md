@@ -216,6 +216,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device proof T32 .136 and T33L .122 (runtime module): 40 of 40 frames for five valid formats, two refused.
 - Guard: `tests/check_t32_fmt_fits_2542.sh` (real event, geometry and channel start, 200000 random formats, 13 mutants).
 
+## 2026-12-27: T21 a session starts with the exposure of the last one (openimp #2533, beyond vendor)
+- `driver/t21/tx_isp_t21_ae_keep.h`: the AE took its start exposure from the bin in every session (stock too): dark, then
+  overexposed pictures. From the second session on it goes on from the last automatic exposure of the same picture size and
+  line rate, the sensor gets it at the init, the blocks get its gain events, and the AE waits 4 frames. If the light came on since then (mean at least 3x the
+  target) it takes the start exposure of the bin.
+- PC420 .27, start after a stopped streamer, mean luma: 0 17 40 85 150 155 160 156 .. 97, within 5 % at picture 52..64
+  (2.1..2.6 s); now 0 17 139 86 91 94 94 95, within 5 % at picture 3..5 (0.12..0.2 s). `ae_session_keep=0` is the stock start.
+- Guard: `tests/t21_ae_session_2533.py`, 34 mutants. A light change between two sessions was not run on the camera.
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module

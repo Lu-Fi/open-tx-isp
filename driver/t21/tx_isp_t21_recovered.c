@@ -23948,8 +23948,114 @@ MODULE_PARM_DESC(ae_flicker_figure, "oimp_flicker_plus: last detector figure, co
 module_param_named(ae_flicker_raised, t21_flk.raised, uint, 0444);
 MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (read only)");
 
+/*
+ * openimp #2533 (beyond vendor): stock tiziano_ae_init (0x2d2a8) takes the start exposure _ae_result from the bin
+ * (tiziano_ae_params_refresh, 0x2c398) in every session: dark, then overexposed pictures.  Default: from the second
+ * session on the AE and the sensor start with the last exposure of the same sensor mode.
+ */
+#include "tx_isp_t21_ae_keep.h"
+static struct t21_ae_keep t21_aek;
+static unsigned int t21_ae_session_keep = 1;
+module_param_named(ae_session_keep, t21_ae_session_keep, uint, 0644);
+MODULE_PARM_DESC(ae_session_keep, "1: a new session starts with the exposure of the last one (openimp #2533; default), 0: stock start from the bin");
+
+/* _ae_result to the sensor and the ISP digital gain, as tiziano_ae_init does */
+static void t21_ae_result_send(void)
+{
+	const u32 *res = (const u32 *)(const void *)_ae_result;
+	u32 q = ((const u32 *)(const void *)_AePointPos)[0] & 31;
+
+	LIFT_CALL(L_tisp_set_sensor_integration_time, res[2], 0, 0, 0);
+	LIFT_CALL(L_tisp_set_sensor_analog_gain, res[3], 0, 0, 0);
+	LIFT_CALL(L_system_reg_write_ae, 2, 1032, res[1] << 16 | res[1], 0);
+	LIFT_CALL(L_system_reg_write_ae, 2, 1036, res[1] << 16 | res[1], 0);
+	((struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls)->ev_q10 =
+		(u32)LIFT_CALL(L_fix_point_mult3_32, q, res[2] << q, res[3], res[1]);
+	*(u32 *)(void *)trig_cal = 0;	/* the next step allocates again */
+}
+
+static void t21_ae_session_start(u32 height, u32 width)
+{
+	const struct t21_sensor_bridge_runtime *core = (const void *)(uintptr_t)g_ispcore;
+	const u32 *exp = (const u32 *)(const void *)_exp_parameter;
+	u32 lps = 0;
+
+	if (core && core->sensor && (core->fps & 0xffff))
+		lps = core->sensor->total_height * (core->fps >> 16) / (core->fps & 0xffff);
+	if (!t21_ae_keep_start(&t21_aek, width, height, lps, ACCESS_ONCE(t21_ae_session_keep) != 0))
+		return;
+	t21_ae_keep_load(&t21_aek, (u32 *)(void *)_ae_result, exp[2], exp[3], exp[4]);
+	t21_ae_result_send();
+}
+
+static void t21_ae_push(u32 id, u32 value)
+{
+	u32 ev[12] = { 0 };	/* tisp_event_push: id word 2, arguments words 4..11 */
+
+	ev[2] = id;
+	ev[4] = value;
+	tisp_event_push(ev);
+}
+
+/*
+ * The block inits pack gain 1.0; the gain events of the AE run bring the denoise, black level and defect pixel values
+ * of the real gain.  First waiting run: the same events (stock tisp_ae_process_impl 0x2c8e4) for the kept exposure,
+ * else the first pictures of a dim scene are speckled.
+ */
+static void t21_ae_session_events(void)
+{
+	const u32 *res = (const u32 *)(const void *)_ae_result;
+	struct t21_ae_ctrls_view *ctrls = (struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls;
+	u32 q = ((const u32 *)(const void *)_AePointPos)[0];
+
+	t21_ae_push(6, ctrls->ev_q10);
+	total_gain_old = (u32)LIFT_CALL(L_fix_point_mult2_32, q, res[3], res[1], 0) << 6;
+	ctrls->total_gain_log2 = (u32)LIFT_CALL(L_tisp_log2_fixed_to_fixed, total_gain_old, 16, 16, 0);
+	t21_ae_push(4, ctrls->total_gain_log2);
+	again_old = res[3] << 6;
+	ctrls->again_log2 = (u32)LIFT_CALL(L_tisp_log2_fixed_to_fixed, again_old, 16, 16, 0);
+	t21_ae_push(5, ctrls->again_log2);
+}
+
+/* after an AE run: remember an automatic exposure, leave a far too bright one */
+static void t21_ae_session_step(void)
+{
+	const u32 *ctrls = (const u32 *)(const void *)tisp_ae_ctrls;
+	u32 start[4];
+
+	if (ctrls[0] || ctrls[13]) {
+		t21_aek.judge = 0;
+		return;
+	}
+	memcpy(start, tparams + 29572, sizeof(start));
+	if (t21_ae_keep_judge(&t21_aek, ((const u32 *)(const void *)_ae_wm_q)[14], ((const u32 *)(const void *)_ae_stat)[0],
+			      (const u32 *)(const void *)_ae_result, start)) {
+		memcpy(_ae_result, start, sizeof(start));
+		ftune = 1;
+		t21_ae_result_send();
+	}
+	memcpy(t21_aek.res, _ae_result, sizeof(t21_aek.res));
+}
+
+static int32_t t21_ae_process_run(void);
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d884 origin=model_output original=tisp_ae_process */
 int32_t tisp_ae_process(void)
+{
+	const u32 *ctrls = (const u32 *)(const void *)tisp_ae_ctrls;
+	int32_t ret;
+
+	if (!ctrls[0] && !ctrls[13] && t21_ae_keep_wait(&t21_aek)) {
+		if (t21_aek.hold == T21_AEK_HOLD - 1)
+			t21_ae_session_events();
+		return 0;
+	}
+	ret = t21_ae_process_run();
+	t21_ae_session_step();
+	return ret;
+}
+
+static int32_t t21_ae_process_run(void)
 {
 	int mode = ACCESS_ONCE(t21_ae_speed);
 
@@ -23982,7 +24088,11 @@ struct t21_ae_result_record {
 
 int32_t tiziano_ae_init(uint32_t param113, uint32_t param114, uint32_t param115)
 {
-	return LIFT_CALL(L_tiziano_ae_init, param113, param114, param115, 0);
+	int32_t ret = LIFT_CALL(L_tiziano_ae_init, param113, param114, param115, 0);
+
+	if (!ret)
+		t21_ae_session_start(param113, param114);	/* openimp #2533 */
+	return ret;
 }
 
 /* First two words of sensor_info (struct t21_tisp_sensor_info): the active
