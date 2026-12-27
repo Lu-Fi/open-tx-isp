@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T31 gives a picture without a tuning bin (openimp #2014)
+
+- A camera whose sensor has no tuning file, or a damaged one, showed nothing: the ISP delivered no frame. It now runs with
+  the tuning that is built into the stock module, like the stock does, in day and night mode.
+- Test: `t31_builtin_bank_2014_check`; checked on a T31X with the file hidden and with one damaged byte.
+
 ## 2026-12-27: T31 mode switches at the frame end, frame buffers without stale cache lines, kernel 7 cache cost (openimp #2008, #2007, #2012, #2034, #2035, #2036, #2037)
 
 - Day/night switches and the Bayer change of a flip are applied between two frames, not in the middle of one.
