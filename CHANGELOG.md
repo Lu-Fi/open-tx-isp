@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 /dev/framechanN answers GET_FMT and QUERYBUF, refuses unknown commands (openimp #2090, part)
+- `driver/t23/tx_isp_t23_core.c`, default frame path: GET_FMT returned 0 and wrote nothing, QUERYBUF did not fill the
+  record, any unknown command returned 0. GET_FMT gives the format of the last SET_FMT, QUERYBUF the queued address and
+  the frame size, an unknown command gives -ENOIOCTLCMD (user space: ENOTTY) like stock 0xe904.
+- Unknown commands on /dev/tx-isp stay 0: stock does the same (tx-isp-t23.ko 8237acb1 0x12134).
+- Guard `t23_framechan_answers_2090_check` (host model, 6 mutants).
+
 ## 2026-12-27: T23 vendor frame path has the guards of the default path (openimp #2094), VIN activate takes its mutex (#2199)
 - `driver/t23/tx_isp_t23_core.c`, `frame_path=1` (forced by `fast_start=1`): QBUF outside rmem is refused (the ISP wrote to
   any physical address user space gave it); a scaler or crop the MSCA stalls on is refused in SET_FMT; GET_FMT does not

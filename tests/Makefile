@@ -5653,3 +5653,9 @@ CHECK_TARGETS += t23_vfp_guards_2094_check
 t23_vfp_guards_2094_check:
 	sh ./check_t23_vfp_guards_2094.sh
 	sh ./check_t23_vfp_guards_2094.sh --mutate
+
+.PHONY: t23_framechan_answers_2090_check
+CHECK_TARGETS += t23_framechan_answers_2090_check
+t23_framechan_answers_2090_check:
+	sh ./check_t23_framechan_answers_2090.sh
+	sh ./check_t23_framechan_answers_2090.sh --mutate
