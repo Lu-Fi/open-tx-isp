@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T31 AE, gamma and white balance sets end with the session (openimp #2534)
+
+- Gamma curve, AE weights, antiflicker and gain limits that a process had set stayed until the module was reloaded: the
+  next streamer ran with a black crush (mean 13 instead of 102 on a T31X). The first open of a session puts the values of
+  the tuning bin back; the stock driver reads the bin again at every start. AE compensation, manual exposure, AE freeze,
+  backlight and highlight levels and manual white balance end with the session, too.
+- Test: `t31_session_2534_check` (host run, 40 mutants).
+
 ## 2026-12-27: T31 gives a picture without a tuning bin (openimp #2014)
 
 - A camera whose sensor has no tuning file, or a damaged one, showed nothing: the ISP delivered no frame. It now runs with
