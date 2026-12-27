@@ -27,6 +27,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/hand_t21/tiziano_af_init.spec`: the automatic spec compared the raw callback address in interrupt slot 19;
   the hand spec checks that the slot holds `af_interrupt_static` (without the registration: a deviation).
 
+## 2026-12-27: T23 vendor frame path has the guards of the default path (openimp #2094), VIN activate takes its mutex (#2199)
+- `driver/t23/tx_isp_t23_core.c`, `frame_path=1` (forced by `fast_start=1`): QBUF outside rmem is refused (the ISP wrote to
+  any physical address user space gave it); a scaler or crop the MSCA stalls on is refused in SET_FMT; GET_FMT does not
+  copy kernel stack bytes; a short REQBUFS frees its records instead of leaking them with a negative count.
+- `tx_isp_vin_activate_subdev` locked nothing (`private_mutex_lock(NULL)`); stock 0x3bd8 locks vin + 232.
+- Guard `t23_vfp_guards_2094_check` (6 mutants), `t23_vfp_oracle` 27 functions equal. Device T23 .30, `frame_path=1`:
+  QBUF at 0x100000 -EINVAL (before: accepted), SET_FMT 2560x1440 on 1280x720 -EINVAL, channel 0 keeps streaming.
+
 ## 2026-12-27: T23 colour / shading / WaitFrame lows of the driver review (openimp #2109, part)
 - AWB: every colour temperature reaches CCM, LSC, BCSH and CLM as in stock `tisp_ct_update` (tx-isp-t23.ko 8237acb1 0x1619c);
   CCM ignored CTs outside 1500..10000 K and refused a start or bank change there, BCSH below 2000 K.
