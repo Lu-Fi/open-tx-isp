@@ -10,6 +10,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the new bank, the AE frame worker defog. T41NQ .34, DRC 255: picture mean 112 before and 105 after day -> night -> day,
   now 112 and 111.
 
+## 2026-12-27: tests: a skipped T41 REQBUFS oracle is red in the strict run (openimp #2484)
+- `tests/check_t41_reqbufs_2143.sh` answered 0 for a skipped oracle although `T40_ORACLE_STRICT` (the gate) or
+  `T41_ORACLE_STRICT` was set.
+
 ## 2026-12-27: tests: T41 AE base guard keyed by patch-id, WDR host test follows the bounded poll (openimp #2159, #2161)
 - `tests/check_t41_ae_base_1548.sh`: a booking `patch <patch-id> <subject>` in `tests/t41_ae_base.txt` names the change of
   the AE files itself, so it survives a cherry-pick and sits in the commit it books. Hash bookings are checked as before;
