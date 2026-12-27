@@ -5801,3 +5801,9 @@ CHECK_TARGETS += t23_idle_clk_2091_check
 t23_dequeue_delay_2108_check:
 	python3 ./t23_pkg3_guard.py 2108 --mutate
 CHECK_TARGETS += t23_dequeue_delay_2108_check
+
+# openimp #2547: T23 fast_start, a first client that does not fit the primed channel 0 gets its own queue
+.PHONY: t23_fs_prime_2547_check
+t23_fs_prime_2547_check:
+	sh ./t23_fs_prime_2547_host.sh --mutate
+CHECK_TARGETS += t23_fs_prime_2547_check

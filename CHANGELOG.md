@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T23 fast start: a first client with another channel 0 gets its own queue (openimp #2547)
+- `driver/t23/tx_isp_t23_fast_start.inc`: with `fast_start=1` the first user SET_FMT / REQBUFS on the primed channel 0
+  were ignored unread, like in the vendor module. A first client with another size, crop, scaler output or buffer count
+  got QBUF -EINVAL and stalled. The driver now compares them with the prime; if they do not fit, it stops the kernel's
+  channel 0 and the client sets the channel up itself. A client that fits keeps the running queue (fast start).
+- Beyond-vendor row in docs/BEYOND_VENDOR.md. Guard: `tests/t23_fs_prime_2547_host.sh` (19 mutants). Device: T23 .30.
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module
