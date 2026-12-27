@@ -45,6 +45,9 @@ K(tiziano_adr_read_data) K(tiziano_adr_soft_para_refresh) K(tiziano_adr_stat_cal
 K(tiziano_adr_wal_para_refresh)
 #include "lit/adr_lit.inc"
 #define div64_u64(a, b) ((uint64_t)(a) / (uint64_t)(b))
+/* openimp #2533: AE session state; no session start here, so the curve rate limit is always on as in the OEM */
+#include "../../../driver/t40/tx_isp_t40_ae_keep.h"
+static struct t40_ae_keep t40_aek; static struct { uint32_t stable; } t40_ae_tune_st;
 #include "../../../driver/t40/tx_isp_t40_adr.h"
 
 static uint32_t ux = 77;
