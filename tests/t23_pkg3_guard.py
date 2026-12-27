@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""t23_pkg3_guard.py 2106|2107|2091 [--mutate] [driver/t23]
+"""t23_pkg3_guard.py 2106|2107|2091|2108 [--mutate] [driver/t23]
 
 Host runs of functions taken out of tx_isp_t23_core.c (openimp #2106 probe unwind, #2107 bounds and
-session state, #2091 idle clocks), plus order checks in init / exit / last close.
+session state, #2091 idle clocks, #2108 dequeue
+delay works), plus order checks in init / exit / last close.
 --mutate: every listed change of the source has to fail.
 """
 import os
@@ -123,6 +124,46 @@ int main(void)
 }
 '''
 
+H2108 = r'''
+#define TASK_UNINTERRUPTIBLE 2
+#define HRTIMER_MODE_REL 1
+#define TX_ISP_FRAME_EVENT_BUFFER_DONE 0x3000006
+typedef int64_t ktime_t;
+static ktime_t ktime_set(long s, unsigned long ns) { return s * 1000000000LL + ns; }
+struct t23_isp_channel { uint8_t r0[0x78]; uint32_t pad; uint8_t r1[0xc4 - 0x7c]; };
+struct t23_isp_core { uint8_t r0[0xd4]; uint32_t self; uint8_t r1[0x154 - 0xd8]; uint32_t channels; uint8_t r2[64]; };
+static struct t23_isp_core core;
+static struct t23_isp_channel chans[3];
+static uint32_t ispcore_sd;
+static int isp_ch0_pre_dequeue_time, isp_ch1_dequeue_delay_time, state;
+static unsigned char ch1_buf[28] = { 7 };
+static ktime_t slept;
+static int32_t rec[7];
+static uintptr_t to;
+static void private_set_current_state(int s) { state = s; }
+static int private_schedule_hrtimeout(ktime_t *t, int m) { slept = m == 1 && state == 2 ? *t : -1; return 0; }
+#define schedule_hrtimeout private_schedule_hrtimeout
+static int tx_isp_send_event_to_remote(void *p, uint32_t ev, void *a) { to = (uintptr_t)p; if (ev == 0x3000006) memcpy(rec, a, sizeof(rec)); return 5; }
+@isp_pre_frame_dequeue@
+@isp_ch1_frame_dequeue_delay@
+int main(void)
+{
+	static const int32_t want[7] = { 0, 0, 0, 0, 0, 1, 0x4380000 };
+
+	ispcore_sd = core.self = (uint32_t)(uintptr_t)&core;
+	core.channels = (uint32_t)(uintptr_t)chans;
+	chans[0].pad = 0x100; chans[1].pad = 0x200;
+	*(uint16_t *)((char *)&core + 296) = 1080;
+	memset(rec, 0xee, sizeof(rec));
+	isp_ch0_pre_dequeue_time = 8; isp_pre_frame_dequeue();
+	OK(slept == 8000000 && to == 0x100 && !memcmp(rec, want, sizeof(rec)));
+	isp_ch0_pre_dequeue_time = 2005; isp_pre_frame_dequeue(); OK(slept == 2005000000LL);
+	isp_ch1_dequeue_delay_time = 12; isp_ch1_frame_dequeue_delay();
+	OK(slept == 12000000 && to == 0x200 && !memcmp(rec, ch1_buf, sizeof(rec)));
+	return bad;
+}
+'''
+
 H2091 = r'''
 #define REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET 0xbc
 #define REGTRACE_TX_ISP_MODULE_CLK_NUM_OFFSET 0xc0
@@ -224,7 +265,13 @@ def check_2091(src):
     return None
 
 
+def check_2108(src):
+    return None
+
+
 MUT = {
+    '2108': [('(isp_ch0_pre_dequeue_time % 1000) * 1000000', '0'), ('isp_ch0_pre_dequeue_time / 1000,', '0,'), ('{ 0, 0, 0, 0, 0, 1, 0 };', '{ 0, 0, 0, 0, 0, 0, 0 };'),
+             ('*(uint16_t *)((char *)self + 296) << 16', '*(uint16_t *)((char *)self + 296)'), ('(isp_ch1_dequeue_delay_time % 1000) * 1000000', '0')],
     '2106': [('= *(uint32_t *)(sd + 184) != 0;', '= true;'), ('IRQDEV_OFFSET) != 0;', 'IRQDEV_OFFSET) == 0;'),
              ('    regtrace_t23_probe_unwind(pdev, csi);\n', ''), ('    regtrace_t23_probe_unwind(pdev, (unsigned char *)vic);\n', ''),
              ('    regtrace_t23_probe_unwind(pdev, (unsigned char *)core);\n', ''), ('while (--i >= 0) {', 'while (--i > 0) {'),
@@ -250,8 +297,8 @@ MUT = {
              ('        t23_aelift_sync();\n        t23_adrlift_sync();\n        regtrace_t23_disable', '        regtrace_t23_disable'),
              ('static char * clka_name = "mpll";', 'static char * clka_name;'), ('static char * clk_name = "mpll";', 'static char * clk_name;')],
 }
-HOST = {'2106': H2106, '2107': H2107, '2091': H2091}
-SRC = {'2106': check_2106, '2107': check_2107, '2091': check_2091}
+HOST = {'2108': H2108, '2106': H2106, '2107': H2107, '2091': H2091}
+SRC = {'2108': check_2108, '2106': check_2106, '2107': check_2107, '2091': check_2091}
 
 
 def run(which, src, tmp):

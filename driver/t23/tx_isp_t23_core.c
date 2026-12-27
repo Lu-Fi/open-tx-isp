@@ -63987,7 +63987,9 @@ int32_t isp_pre_frame_dequeue(void)
     struct t23_isp_core *core = (struct t23_isp_core *)(uintptr_t)ispcore_sd;
     struct t23_isp_core *self;
     struct t23_isp_channel *channels;
-    uint32_t deadline_words[2]; /* ktime_t storage; 4-byte aligned as lifted */
+    ktime_t delay = ktime_set(isp_ch0_pre_dequeue_time / 1000,
+                              (isp_ch0_pre_dequeue_time % 1000) * 1000000);
+    int32_t event_args[7] = { 0, 0, 0, 0, 0, 1, 0 };    /* 0x1c-byte record: [5] pre-dequeue, [6] line position */
 
     BUILD_BUG_ON(offsetof(struct t23_isp_core, self) != 0xd4);
     BUILD_BUG_ON(offsetof(struct t23_isp_core, channels) != 0x154);
@@ -63995,13 +63997,12 @@ int32_t isp_pre_frame_dequeue(void)
 
     self = (struct t23_isp_core *)(uintptr_t)core->self;
 
-    /* The lifted ktime_set() call had no effect and no emitted code; the
-     * deadline object stays untouched, exactly as in the stock object. */
+    /* stock 0x68458..0x684a8: sleep isp_ch0_pre_dequeue_time ms (openimp #2108) */
     private_set_current_state(TASK_UNINTERRUPTIBLE);
-    private_schedule_hrtimeout((ktime_t *)deadline_words, HRTIMER_MODE_REL);
+    private_schedule_hrtimeout(&delay, HRTIMER_MODE_REL);
 
     channels = (struct t23_isp_channel *)(uintptr_t)self->channels;
-    int32_t event_args[3] = {0, 0, 0};
+    event_args[6] = (int32_t)((uint32_t)*(uint16_t *)((char *)self + 296) << 16);    /* stock 0x684b4 */
     return tx_isp_send_event_to_remote((void *)channels[0].pad,
                                        TX_ISP_FRAME_EVENT_BUFFER_DONE,
                                        event_args);
@@ -64011,7 +64012,8 @@ int32_t isp_pre_frame_dequeue(void)
 int32_t isp_ch1_frame_dequeue_delay(void)
 {
     struct t23_isp_channel *channels;
-    uint32_t deadline = 0;
+    ktime_t delay = ktime_set(isp_ch1_dequeue_delay_time / 1000,
+                              (isp_ch1_dequeue_delay_time % 1000) * 1000000);
     uintptr_t core = 0;
 
     BUILD_BUG_ON(offsetof(struct t23_isp_core, self) != 0xd4);
@@ -64022,9 +64024,9 @@ int32_t isp_ch1_frame_dequeue_delay(void)
     core = *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&ispcore_sd))) +
                          offsetof(struct t23_isp_core, self));
 
-    /* The OEM's ktime_set() deadline result was discarded; it stays zero. */
+    /* stock 0x68518..0x68564: sleep isp_ch1_dequeue_delay_time ms */
     private_set_current_state(TASK_UNINTERRUPTIBLE);
-    schedule_hrtimeout((ktime_t *)&deadline, HRTIMER_MODE_REL);
+    schedule_hrtimeout(&delay, HRTIMER_MODE_REL);
 
     channels = (struct t23_isp_channel *)((struct t23_isp_core *)core)->channels;
     tx_isp_send_event_to_remote((void *)channels[1].pad,
