@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-27: T32 / T33 SET_FORMAT refuses a picture larger than pix (openimp #2542)
+- `driver/t32/tx_isp_t32_fs.c`: a crop, scaler or front crop output larger than pix is answered with -EINVAL and the format
+  stays as it was. The buffer was never at risk here (the channel start programs the size of the queued buffer, T32 scaled
+  the whole picture to it), but on T33 such a channel got no frames at all.
+- pix alone (no scaler, smaller than the sensor) is now scaled to pix by the vendor start; on T33 it had no frames before.
+  A crop is cut at the scaler output, so the sensor size as crop next to a scaler starts the vendor way too.
+- Device proof T32 .136 and T33L .122 (runtime module): 40 of 40 frames for five valid formats, two refused.
+- Guard: `tests/check_t32_fmt_fits_2542.sh` (real event, geometry and channel start, 200000 random formats, 13 mutants).
+
 ## 2026-12-27: T40 AE, gamma and white balance sets end with the session (openimp #2534)
 - `driver/t40/tx_isp_t40_recovered.c`: SetAeWeight, SetAntiFlickerAttr, SetAeExprInfo (manual exposure, limits), the AE
   scene / face / speed sets, a user gamma curve and a manual white balance of an ended process stayed until the module

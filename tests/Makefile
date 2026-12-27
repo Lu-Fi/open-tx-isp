@@ -5801,3 +5801,9 @@ CHECK_TARGETS += t23_idle_clk_2091_check
 t23_dequeue_delay_2108_check:
 	python3 ./t23_pkg3_guard.py 2108 --mutate
 CHECK_TARGETS += t23_dequeue_delay_2108_check
+
+# openimp #2542: T32 / T33 SET_FORMAT refuses a picture larger than pix
+.PHONY: t32_fmt_fits_2542_check
+CHECK_TARGETS += t32_fmt_fits_2542_check
+t32_fmt_fits_2542_check:
+	sh ./check_t32_fmt_fits_2542.sh --mutate
