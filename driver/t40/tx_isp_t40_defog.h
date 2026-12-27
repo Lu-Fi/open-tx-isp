@@ -115,6 +115,9 @@ struct t40_dfg_ctx {
 	int16_t dy[T40_DFG_CELLS];		/* luma change against the last frame */
 	uint8_t motion[T40_DFG_CELLS];		/* motion weight (255 = moving) */
 	uint8_t wdr_sel;			/* tables chosen at the last bank load */
+	uint8_t day_bank;			/* the loaded bank is the day bank */
+	uint8_t day_seen;			/* a frame was processed with the day bank */
+	uint8_t top_air, top_trans;		/* highest value looked up with the day bank (openimp #1931) */
 };
 
 static struct t40_dfg_ctx *t40_dfg T40C2;
@@ -148,7 +151,8 @@ MODULE_PARM_DESC(t40_defog_motion_var, "defog: 1 (default) motion weighting uses
  * vendor init(day) -> frames -> dn refresh(night) on the .184 night statistics: air light mean 101.0 against 79.5
  * with the night curve, the vendor's darker night picture).  Here the switch is applied before the defog init, so
  * the curve is taken from the day bank explicitly - deterministic, without the OEM's history dependence.
- * 0 = curve of the active bank (night curve at night). */
+ * openimp #1931: only up to the highest value the day frames contained; brighter ones were never cached by day, the OEM
+ * computes them with the night curve.  0 = curve of the active bank (night curve at night). */
 static bool t40_defog_air_day T40C2 = true;
 module_param(t40_defog_air_day, bool, 0644);
 MODULE_PARM_DESC(t40_defog_air_day, "defog: 1 (default, OEM-equal) air light curve + output range from the day bank in both modes, 0 = from the active bank");
@@ -161,6 +165,8 @@ MODULE_PARM_DESC(t40_defog_air_day, "defog: 1 (default, OEM-equal) air light cur
  * cells at night, which is the stronger contrast of the vendor night picture (Unicorn: tools/ko_emu/diff_defog_dn.py
  * --trans 1).  Here luma >= 180 takes the day-bank levels (at the EV current when the value is first computed, kept
  * across EV, strength and day/night changes like the OEM), without the OEM's history dependence.
+ * openimp #1931: only up to the highest luma the day frames contained.  A brighter cell (IR hot spot, .184: luma >= 238)
+ * was never cached by day and gets the night levels (36..40) on the OEM.
  * 0 = transmission of the active bank for every luma (t40_defog_trans_reset_all / t40_defog_dn_cache_reset rules). */
 static bool t40_defog_trans_day T40C2 = true;
 module_param(t40_defog_trans_day, bool, 0644);
@@ -463,17 +469,35 @@ static void t40_dfg_max3(uint8_t *io)
 	memcpy(io, tmp, sizeof(tmp));
 }
 
-/* air light curve by value, cached per value */
-static uint8_t t40_dfg_curve(struct t40_dfg_soft *s, uint32_t v)
+/* highest value served from the day bank: what the day frames contained (openimp #1931); without a day frame (stream
+ * started at night) every value, as the OEM starts in the day bank */
+static inline uint32_t t40_dfg_day_top(const struct t40_dfg_ctx *c, uint8_t top)
 {
-	uint32_t a, x;
+	return c->day_bank || !c->day_seen ? 255 : top;
+}
+
+/* air light curve by value, cached per value */
+static uint8_t t40_dfg_curve(struct t40_dfg_ctx *c, uint32_t v)
+{
+	struct t40_dfg_soft *s = &c->soft;
+	uint8_t lo = s->ctl[2], hi = s->ctl[3];
+	uint32_t a, b, x;
 
 	if (s->flags[v] & 1)
 		return s->cache_curve[v];
 	a = s->curve[v >> 4];
-	x = a + ((int32_t)((s->curve[(v >> 4) + 1] - a) * (v & 15) + 8) >> 4);
-	x = x * (uint32_t)(s->ctl[3] - s->ctl[2]) + 127;
-	x = (x * 257 + ((uint32_t)s->ctl[2] << 16)) >> 16 & 0xff;
+	b = s->curve[(v >> 4) + 1];
+	if (c->day_bank && v > c->top_air)
+		c->top_air = v;
+	if (t40_defog_air_day && v > t40_dfg_day_top(c, c->top_air)) {	/* not seen by day: active bank */
+		a = c->tool[DFG_T_CURVE + (v >> 4)];
+		b = c->tool[DFG_T_CURVE + (v >> 4) + 1];
+		lo = c->tool[DFG_T_CTL + 2];
+		hi = c->tool[DFG_T_CTL + 3];
+	}
+	x = a + ((int32_t)((b - a) * (v & 15) + 8) >> 4);
+	x = x * (uint32_t)(hi - lo) + 127;
+	x = (x * 257 + ((uint32_t)lo << 16)) >> 16 & 0xff;
 	s->cache_curve[v] = x;
 	s->flags[v]++;
 	return x;
@@ -504,7 +528,10 @@ static uint8_t t40_dfg_trans(struct t40_dfg_ctx *c, const uint8_t *tool, int32_t
 
 	if (s->flags[y] & 0x10)
 		return s->cache_trans[y];
-	if (t40_defog_trans_day && y >= (int32_t)T40_DFG_CELLS && tparams_day) {
+	if (c->day_bank && y > c->top_trans)
+		c->top_trans = y;
+	if (t40_defog_trans_day && y >= (int32_t)T40_DFG_CELLS && y <= (int32_t)t40_dfg_day_top(c, c->top_trans) &&
+	    tparams_day) {
 		const uint8_t *d = (const uint8_t *)(uintptr_t)tparams_day + T40_DFG_TOOL_OFFSET;
 
 		t40_dfg_day_levels(c, d, dl5);
@@ -584,6 +611,7 @@ static void t40_dfg_soft(struct t40_dfg_ctx *c)
 	int sh = 31 - s->prec;
 	unsigned int r, cc, i, k;
 
+	c->day_seen |= c->day_bank;
 	for (r = 0; r < T40_DFG_ROWS; r++)
 		for (cc = 0; cc < T40_DFG_COLS; cc++) {
 			int32_t rc = (int32_t)s->recip[(r < s->rem_h ? 0 : 2) + (cc < s->rem_w ? 0 : 1)];
@@ -611,10 +639,10 @@ static void t40_dfg_soft(struct t40_dfg_ctx *c)
 				continue;
 			}
 			if (s->ctl[1]) {
-				s->out[0][k] = s->out[1][k] = s->out[2][k] = t40_dfg_curve(s, y);
+				s->out[0][k] = s->out[1][k] = s->out[2][k] = t40_dfg_curve(c, y);
 			} else {
 				for (i = 0; i < 3; i++)
-					s->out[i][k] = t40_dfg_curve(s, v[i]);
+					s->out[i][k] = t40_dfg_curve(c, v[i]);
 			}
 			s->out[3][k] = t40_dfg_trans(c, c->tool, y);
 		}
@@ -792,6 +820,15 @@ static int32_t t40_dfg_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 	return 0;
 }
 
+/* bank loaded into c->tool = day bank (compared by content: tparamsN is a copy); the weights are not part of it */
+static void t40_dfg_note_bank(struct t40_dfg_ctx *c)
+{
+	const uint8_t *n = (const uint8_t *)(uintptr_t)tparamsN[0], *d = (const uint8_t *)(uintptr_t)tparams_day;
+
+	c->wdr_sel = t40_dfg_wdr == 1;
+	c->day_bank = d && !memcmp(n + T40_DFG_TOOL_OFFSET, d + T40_DFG_TOOL_OFFSET, DFG_T_W24);
+}
+
 /* registers + soft state from the parameter block (common tail of init and the day/night refresh) */
 static void t40_dfg_apply(struct t40_dfg_ctx *c)
 {
@@ -847,7 +884,7 @@ static int t40_defog_init(uint32_t width, uint32_t height)
 	system_reg_write(0xc004, 3);
 
 	memcpy(c->tool, (const uint8_t *)(uintptr_t)tparamsN[0] + T40_DFG_TOOL_OFFSET, T40_DFG_TOOL_BYTES);
-	c->wdr_sel = t40_dfg_wdr == 1;
+	t40_dfg_note_bank(c);
 	t40_dfg_zoomk = c->tool[DFG_T_ZOOMK];
 	/* the bank weights fit only the resolution they were made for */
 	if (t40_dfg_zoomk != 0x80 || t40_dfg_u16(c->tool, DFG_T_WH) != width ||
@@ -926,7 +963,7 @@ static int t40_defog_dn_refresh(uint32_t width, uint32_t height)
 		return 0;
 	memcpy(keep, c->tool + DFG_T_W24, sizeof(keep));
 	memcpy(c->tool, (const uint8_t *)(uintptr_t)tparamsN[0] + T40_DFG_TOOL_OFFSET, T40_DFG_TOOL_BYTES);
-	c->wdr_sel = t40_dfg_wdr == 1;
+	t40_dfg_note_bank(c);
 	if (t40_dfg_zoomk != c->tool[DFG_T_ZOOMK]) {
 		t40_dfg_zoomk = c->tool[DFG_T_ZOOMK];
 		/* OEM: no failure path; on -ENOMEM the bank weights stay */
@@ -938,8 +975,10 @@ static int t40_defog_dn_refresh(uint32_t width, uint32_t height)
 	if (t40_defog_dn_cache_reset) {	/* the cached values belong to the old bank's curves */
 		unsigned int i;
 
-		for (i = 0; i < 256; i++)	/* t40_defog_trans_day: day transmission of luma >= 180 stays */
-			c->soft.flags[i] &= t40_defog_trans_day && i >= T40_DFG_CELLS ? 0x10 : 0;
+		/* t40_defog_trans_day: the day transmission of luma >= 180 stays */
+		for (i = 0; i < 256; i++)
+			c->soft.flags[i] &= t40_defog_trans_day && i >= T40_DFG_CELLS &&
+					    (!c->day_seen || i <= c->top_trans) ? 0x10 : 0;
 	}
 	t40_dfg_apply(c);
 	return t40_defog_ratio_apply(c);
