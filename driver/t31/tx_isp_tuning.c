@@ -1970,10 +1970,6 @@ static uint32_t *adr_mapb1_list_now = NULL;
 static uint32_t *adr_mapb2_list_now = NULL;
 static uint32_t *adr_mapb3_list_now = NULL;
 static uint32_t *adr_mapb4_list_now = NULL;
-static uint32_t adr_mapb1_list_work[TX_ISP_T31_ADR_MAP_POINTS];
-static uint32_t adr_mapb2_list_work[TX_ISP_T31_ADR_MAP_POINTS];
-static uint32_t adr_mapb3_list_work[TX_ISP_T31_ADR_MAP_POINTS];
-static uint32_t adr_mapb4_list_work[TX_ISP_T31_ADR_MAP_POINTS];
 static uint32_t *adr_ev_list_now = NULL;
 static uint32_t *adr_map_mode_now = NULL;
 static uint32_t *adr_block_light_now = NULL;
@@ -25341,11 +25337,11 @@ static int tiziano_adr_gamma_refresh(void)
  * OEM address: 0x4d074
  * Reloads ADR data from the active tuning block at the same offsets the OEM
  * module uses after tisp_day_or_night_s_ctrl copies day/night params into the
- * live buffer. The recovered static payload remains as a fallback when no
- * tuning blob has been loaded yet. */
+ * live buffer. */
 
 /* ADR tuning-block offsets derived from OEM addresses relative to the active
  * tparams base at 0x84b10 (for example 0x95ddc -> 0x112cc). */
+#define ADR_TBIN_OFF_BUILTIN          0x11018 /* start of oem_adr_refresh_blob */
 #define ADR_TBIN_OFF_W20_LUT          0x1104c
 #define ADR_TBIN_OFF_W02_LUT          0x110cc
 #define ADR_TBIN_OFF_W12_LUT          0x1114c
@@ -25391,107 +25387,63 @@ static int tiziano_adr_gamma_refresh(void)
 #define ADR_TBIN_OFF_BLP2_LIST_WDR    0x11bac
 #define ADR_TBIN_OFF_BLP2_LIST        0x11bd0
 
+/* bank the ADR arrays are read from; without a tuning bin the slice
+ * 0x11018..0x11bf4 of the stock module's built-in bank (openimp #2014) */
+static const uint8_t *tisp_adr_bank(void)
+{
+	const uint8_t *bank = (const uint8_t *)(tparams_active ? tparams_active : tparams_day);
+
+	if (bank && tuning_bin_loaded)
+		return bank;
+	return (const uint8_t *)((uintptr_t)oem_adr_refresh_blob - ADR_TBIN_OFF_BUILTIN);
+}
+
 int tiziano_adr_params_refresh(void)
 {
-    const uint8_t *blob = oem_adr_refresh_blob;
-    const uint8_t *params = (const uint8_t *)(tparams_active ? tparams_active : tparams_day);
-    const uint8_t *src = (params && tuning_bin_loaded) ? params : NULL;
+    const uint8_t *src = tisp_adr_bank();
     uint32_t tool_ctl_local[0x38 / 4];
     int i;
 
-    memcpy(param_adr_para_array, oem_param_adr_para_array, sizeof(oem_param_adr_para_array));
-
-    if (src) {
-        /* stock: the 8 main ADR words come from the bank like the other
-         * 42 arrays (memcpy from tparams + 0x221ec; openimp #2022) */
-        memcpy(param_adr_para_array, src + ADR_TBIN_OFF_PARA, 0x20);
-        memcpy(param_adr_ctc_kneepoint_array, src + ADR_TBIN_OFF_CTC_KP, 0x44);
-        memcpy(param_adr_min_kneepoint_array, src + ADR_TBIN_OFF_MIN_KP, 0x5c);
-        memcpy(param_adr_map_kneepoint_array, src + ADR_TBIN_OFF_MAP_KP, 0x5c);
-        memcpy(param_adr_coc_kneepoint_y1_array, src + ADR_TBIN_OFF_COC_Y1, 0x30);
-        memcpy(param_adr_coc_kneepoint_y2_array, src + ADR_TBIN_OFF_COC_Y2, 0x30);
-        memcpy(param_adr_coc_kneepoint_y3_array, src + ADR_TBIN_OFF_COC_Y3, 0x30);
-        memcpy(param_adr_coc_kneepoint_y4_array, src + ADR_TBIN_OFF_COC_Y4, 0x30);
-        memcpy(param_adr_coc_kneepoint_y5_array, src + ADR_TBIN_OFF_COC_Y5, 0x30);
-        memcpy(param_adr_coc_adjust_array, src + ADR_TBIN_OFF_COC_ADJ, 0x38);
-        memcpy(param_adr_stat_block_hist_diff_array, src + ADR_TBIN_OFF_HIST_DIFF, 0x10);
-        memcpy(adr_tm_base_lut, src + ADR_TBIN_OFF_TM_BASE, 0x24);
-        memcpy(param_adr_gam_x_array, src + ADR_TBIN_OFF_GAM_X, 0x102);
-        memcpy(param_adr_gam_y_array, src + ADR_TBIN_OFF_GAM_Y, 0x102);
-        memcpy(adr_ctc_map2cut_y, src + ADR_TBIN_OFF_CTC_MAP2CUT, 0x24);
-        memcpy(adr_light_end, src + ADR_TBIN_OFF_LIGHT_END, 0x74);
-        memcpy(adr_block_light, src + ADR_TBIN_OFF_BLOCK_LIGHT, 0x3c);
-        memcpy(adr_map_mode, src + ADR_TBIN_OFF_MAP_MODE, 0x2c);
-        memcpy(histSub_4096_diff, src + ADR_TBIN_OFF_HISTSUB_DIFF, 0x20);
-        memcpy(tool_ctl_local, src + ADR_TBIN_OFF_TOOL_CTL, 0x38);
-        memcpy(adr_ev_list, src + ADR_TBIN_OFF_EV_LIST, 0x24);
-        memcpy(adr_ligb_list, src + ADR_TBIN_OFF_LIGB_LIST, 0x24);
-        memcpy(adr_mapb1_list, src + ADR_TBIN_OFF_MAPB1_LIST, 0x24);
-        memcpy(adr_mapb2_list, src + ADR_TBIN_OFF_MAPB2_LIST, 0x24);
-        memcpy(adr_mapb3_list, src + ADR_TBIN_OFF_MAPB3_LIST, 0x24);
-        memcpy(adr_mapb4_list, src + ADR_TBIN_OFF_MAPB4_LIST, 0x24);
-        memcpy(adr_blp2_list, src + ADR_TBIN_OFF_BLP2_LIST, 0x24);
-        memcpy(adr_ev_list_wdr, src + ADR_TBIN_OFF_EV_LIST_WDR, 0x24);
-        memcpy(adr_ligb_list_wdr, src + ADR_TBIN_OFF_LIGB_LIST_WDR, 0x24);
-        memcpy(adr_mapb1_list_wdr, src + ADR_TBIN_OFF_MAPB1_LIST_WDR, 0x24);
-        memcpy(adr_mapb2_list_wdr, src + ADR_TBIN_OFF_MAPB2_LIST_WDR, 0x24);
-        memcpy(adr_mapb3_list_wdr, src + ADR_TBIN_OFF_MAPB3_LIST_WDR, 0x24);
-        memcpy(adr_mapb4_list_wdr, src + ADR_TBIN_OFF_MAPB4_LIST_WDR, 0x24);
-        memcpy(adr_blp2_list_wdr, src + ADR_TBIN_OFF_BLP2_LIST_WDR, 0x24);
-        memcpy(adr_ctc_map2cut_y_wdr, src + ADR_TBIN_OFF_CTC_MAP2CUT_WDR, 0x24);
-        memcpy(adr_light_end_wdr, src + ADR_TBIN_OFF_LIGHT_END_WDR, 0x74);
-        memcpy(adr_block_light_wdr, src + ADR_TBIN_OFF_BLOCK_LIGHT_WDR, 0x3c);
-        memcpy(adr_map_mode_wdr, src + ADR_TBIN_OFF_MAP_MODE_WDR, 0x2c);
-    } else {
-        /* Fallback for early init before the tuning blob is loaded. */
-        memcpy(param_adr_ctc_kneepoint_array,
-               oem_param_adr_ctc_kneepoint_array,
-               sizeof(oem_param_adr_ctc_kneepoint_array));
-        memcpy(param_adr_min_kneepoint_array,
-               oem_param_adr_min_kneepoint_array,
-               sizeof(oem_param_adr_min_kneepoint_array));
-        memcpy(param_adr_map_kneepoint_array,
-               oem_param_adr_map_kneepoint_array,
-               sizeof(oem_param_adr_map_kneepoint_array));
-        memcpy(param_adr_coc_kneepoint_y1_array, blob + ADR_BLOB_OFF_COC_Y1, 0x30);
-        memcpy(param_adr_coc_kneepoint_y2_array, blob + ADR_BLOB_OFF_COC_Y2, 0x30);
-        memcpy(param_adr_coc_kneepoint_y3_array, blob + ADR_BLOB_OFF_COC_Y3, 0x30);
-        memcpy(param_adr_coc_kneepoint_y4_array, blob + ADR_BLOB_OFF_COC_Y4, 0x30);
-        memcpy(param_adr_coc_kneepoint_y5_array, blob + ADR_BLOB_OFF_COC_Y5, 0x30);
-        memcpy(param_adr_coc_adjust_array, blob + ADR_BLOB_OFF_COC_ADJ, 0x38);
-        memcpy(param_adr_stat_block_hist_diff_array, blob + ADR_BLOB_OFF_HIST_DIFF, 0x10);
-        memcpy(adr_tm_base_lut, blob + ADR_BLOB_OFF_TM_BASE, 0x24);
-        memcpy(param_adr_gam_x_array,
-               oem_param_adr_gam_x_array,
-               sizeof(oem_param_adr_gam_x_array));
-        memcpy(param_adr_gam_y_array,
-               oem_param_adr_gam_y_array,
-               sizeof(oem_param_adr_gam_y_array));
-        memcpy(adr_ctc_map2cut_y, blob + ADR_BLOB_OFF_CTC_MAP2CUT, 0x24);
-        memcpy(adr_light_end, oem_adr_light_end, sizeof(oem_adr_light_end));
-        memcpy(adr_block_light, oem_adr_block_light, sizeof(oem_adr_block_light));
-        memcpy(adr_map_mode, oem_adr_map_mode, sizeof(oem_adr_map_mode));
-        memcpy(histSub_4096_diff, blob + ADR_BLOB_OFF_HISTSUB_DIFF, 0x20);
-        memcpy(tool_ctl_local, blob + ADR_BLOB_OFF_TOOL_CTL, 0x38);
-        memcpy(adr_ev_list, oem_adr_ev_list, sizeof(oem_adr_ev_list));
-        memcpy(adr_ligb_list, oem_adr_ligb_list, sizeof(oem_adr_ligb_list));
-        memcpy(adr_mapb1_list, oem_adr_mapb1_list, sizeof(oem_adr_mapb1_list));
-        memcpy(adr_mapb2_list, oem_adr_mapb2_list, sizeof(oem_adr_mapb2_list));
-        memcpy(adr_mapb3_list, oem_adr_mapb3_list, sizeof(oem_adr_mapb3_list));
-        memcpy(adr_mapb4_list, oem_adr_mapb4_list, sizeof(oem_adr_mapb4_list));
-        memcpy(adr_blp2_list, oem_adr_blp2_list, sizeof(oem_adr_blp2_list));
-        memcpy(adr_ev_list_wdr, blob + ADR_BLOB_OFF_EV_LIST_WDR, 0x24);
-        memcpy(adr_ligb_list_wdr, blob + ADR_BLOB_OFF_LIGB_LIST_WDR, 0x24);
-        memcpy(adr_mapb1_list_wdr, blob + ADR_BLOB_OFF_MAPB1_LIST_WDR, 0x24);
-        memcpy(adr_mapb2_list_wdr, blob + ADR_BLOB_OFF_MAPB2_LIST_WDR, 0x24);
-        memcpy(adr_mapb3_list_wdr, blob + ADR_BLOB_OFF_MAPB3_LIST_WDR, 0x24);
-        memcpy(adr_mapb4_list_wdr, blob + ADR_BLOB_OFF_MAPB4_LIST_WDR, 0x24);
-        memcpy(adr_blp2_list_wdr, blob + ADR_BLOB_OFF_BLP2_LIST_WDR, 0x24);
-        memcpy(adr_ctc_map2cut_y_wdr, blob + ADR_BLOB_OFF_CTC_MAP2CUT_WDR, 0x24);
-        memcpy(adr_light_end_wdr, blob + ADR_BLOB_OFF_LIGHT_END_WDR, 0x74);
-        memcpy(adr_block_light_wdr, blob + ADR_BLOB_OFF_BLOCK_LIGHT_WDR, 0x3c);
-        memcpy(adr_map_mode_wdr, blob + ADR_BLOB_OFF_MAP_MODE_WDR, 0x2c);
-    }
+    /* stock: the 8 main ADR words come from the bank like the other
+     * 42 arrays (memcpy from tparams + 0x221ec; openimp #2022) */
+    memcpy(param_adr_para_array, src + ADR_TBIN_OFF_PARA, 0x20);
+    memcpy(param_adr_ctc_kneepoint_array, src + ADR_TBIN_OFF_CTC_KP, 0x44);
+    memcpy(param_adr_min_kneepoint_array, src + ADR_TBIN_OFF_MIN_KP, 0x5c);
+    memcpy(param_adr_map_kneepoint_array, src + ADR_TBIN_OFF_MAP_KP, 0x5c);
+    memcpy(param_adr_coc_kneepoint_y1_array, src + ADR_TBIN_OFF_COC_Y1, 0x30);
+    memcpy(param_adr_coc_kneepoint_y2_array, src + ADR_TBIN_OFF_COC_Y2, 0x30);
+    memcpy(param_adr_coc_kneepoint_y3_array, src + ADR_TBIN_OFF_COC_Y3, 0x30);
+    memcpy(param_adr_coc_kneepoint_y4_array, src + ADR_TBIN_OFF_COC_Y4, 0x30);
+    memcpy(param_adr_coc_kneepoint_y5_array, src + ADR_TBIN_OFF_COC_Y5, 0x30);
+    memcpy(param_adr_coc_adjust_array, src + ADR_TBIN_OFF_COC_ADJ, 0x38);
+    memcpy(param_adr_stat_block_hist_diff_array, src + ADR_TBIN_OFF_HIST_DIFF, 0x10);
+    memcpy(adr_tm_base_lut, src + ADR_TBIN_OFF_TM_BASE, 0x24);
+    memcpy(param_adr_gam_x_array, src + ADR_TBIN_OFF_GAM_X, 0x102);
+    memcpy(param_adr_gam_y_array, src + ADR_TBIN_OFF_GAM_Y, 0x102);
+    memcpy(adr_ctc_map2cut_y, src + ADR_TBIN_OFF_CTC_MAP2CUT, 0x24);
+    memcpy(adr_light_end, src + ADR_TBIN_OFF_LIGHT_END, 0x74);
+    memcpy(adr_block_light, src + ADR_TBIN_OFF_BLOCK_LIGHT, 0x3c);
+    memcpy(adr_map_mode, src + ADR_TBIN_OFF_MAP_MODE, 0x2c);
+    memcpy(histSub_4096_diff, src + ADR_TBIN_OFF_HISTSUB_DIFF, 0x20);
+    memcpy(tool_ctl_local, src + ADR_TBIN_OFF_TOOL_CTL, 0x38);
+    memcpy(adr_ev_list, src + ADR_TBIN_OFF_EV_LIST, 0x24);
+    memcpy(adr_ligb_list, src + ADR_TBIN_OFF_LIGB_LIST, 0x24);
+    memcpy(adr_mapb1_list, src + ADR_TBIN_OFF_MAPB1_LIST, 0x24);
+    memcpy(adr_mapb2_list, src + ADR_TBIN_OFF_MAPB2_LIST, 0x24);
+    memcpy(adr_mapb3_list, src + ADR_TBIN_OFF_MAPB3_LIST, 0x24);
+    memcpy(adr_mapb4_list, src + ADR_TBIN_OFF_MAPB4_LIST, 0x24);
+    memcpy(adr_blp2_list, src + ADR_TBIN_OFF_BLP2_LIST, 0x24);
+    memcpy(adr_ev_list_wdr, src + ADR_TBIN_OFF_EV_LIST_WDR, 0x24);
+    memcpy(adr_ligb_list_wdr, src + ADR_TBIN_OFF_LIGB_LIST_WDR, 0x24);
+    memcpy(adr_mapb1_list_wdr, src + ADR_TBIN_OFF_MAPB1_LIST_WDR, 0x24);
+    memcpy(adr_mapb2_list_wdr, src + ADR_TBIN_OFF_MAPB2_LIST_WDR, 0x24);
+    memcpy(adr_mapb3_list_wdr, src + ADR_TBIN_OFF_MAPB3_LIST_WDR, 0x24);
+    memcpy(adr_mapb4_list_wdr, src + ADR_TBIN_OFF_MAPB4_LIST_WDR, 0x24);
+    memcpy(adr_blp2_list_wdr, src + ADR_TBIN_OFF_BLP2_LIST_WDR, 0x24);
+    memcpy(adr_ctc_map2cut_y_wdr, src + ADR_TBIN_OFF_CTC_MAP2CUT_WDR, 0x24);
+    memcpy(adr_light_end_wdr, src + ADR_TBIN_OFF_LIGHT_END_WDR, 0x74);
+    memcpy(adr_block_light_wdr, src + ADR_TBIN_OFF_BLOCK_LIGHT_WDR, 0x3c);
+    memcpy(adr_map_mode_wdr, src + ADR_TBIN_OFF_MAP_MODE_WDR, 0x2c);
 
     for (i = 0; i < 0xe; i++) {
         if (i != 1)
@@ -25499,21 +25451,12 @@ int tiziano_adr_params_refresh(void)
     }
 
     if (param_adr_tool_control_array[0] == 1) {
-        if (src) {
-            memcpy(param_adr_weight_20_lut_array, src + ADR_TBIN_OFF_W20_LUT, 0x80);
-            memcpy(param_adr_weight_02_lut_array, src + ADR_TBIN_OFF_W02_LUT, 0x80);
-            memcpy(param_adr_weight_12_lut_array, src + ADR_TBIN_OFF_W12_LUT, 0x80);
-            memcpy(param_adr_weight_22_lut_array, src + ADR_TBIN_OFF_W22_LUT, 0x80);
-            memcpy(param_adr_weight_21_lut_array, src + ADR_TBIN_OFF_W21_LUT, 0x80);
-            memcpy(param_adr_centre_w_dis_array, src + ADR_TBIN_OFF_CENTRE_WDIS, 0x7c);
-        } else {
-            memcpy(param_adr_weight_20_lut_array, blob + ADR_BLOB_OFF_W20_LUT, 0x80);
-            memcpy(param_adr_weight_02_lut_array, blob + ADR_BLOB_OFF_W02_LUT, 0x80);
-            memcpy(param_adr_weight_12_lut_array, blob + ADR_BLOB_OFF_W12_LUT, 0x80);
-            memcpy(param_adr_weight_22_lut_array, blob + ADR_BLOB_OFF_W22_LUT, 0x80);
-            memcpy(param_adr_weight_21_lut_array, blob + ADR_BLOB_OFF_W21_LUT, 0x80);
-            memcpy(param_adr_centre_w_dis_array, blob + ADR_BLOB_OFF_CENTRE_WDIS, 0x7c);
-        }
+        memcpy(param_adr_weight_20_lut_array, src + ADR_TBIN_OFF_W20_LUT, 0x80);
+        memcpy(param_adr_weight_02_lut_array, src + ADR_TBIN_OFF_W02_LUT, 0x80);
+        memcpy(param_adr_weight_12_lut_array, src + ADR_TBIN_OFF_W12_LUT, 0x80);
+        memcpy(param_adr_weight_22_lut_array, src + ADR_TBIN_OFF_W22_LUT, 0x80);
+        memcpy(param_adr_weight_21_lut_array, src + ADR_TBIN_OFF_W21_LUT, 0x80);
+        memcpy(param_adr_centre_w_dis_array, src + ADR_TBIN_OFF_CENTRE_WDIS, 0x7c);
     } else if (param_adr_tool_control_array[0] == 0) {
         memcpy(param_adr_weight_20_lut_array, param_adr_weight_20_lut_array_tmp, 0x80);
         memcpy(param_adr_weight_02_lut_array, param_adr_weight_02_lut_array_tmp, 0x80);
@@ -31143,40 +31086,30 @@ int tisp_g_BacklightComp(uint32_t *out)
 /* tisp_s_adr_str_internal - ADR strength internal control */
 int tisp_s_adr_str_internal(int strength)
 {
-    const uint32_t *source[TX_ISP_T31_ADR_MAP_CHANNELS];
-    uint32_t *output[TX_ISP_T31_ADR_MAP_CHANNELS] = {
-        adr_mapb1_list_work,
-        adr_mapb2_list_work,
-        adr_mapb3_list_work,
-        adr_mapb4_list_work,
-    };
-    int ret;
+	/* stock 0x4ce7c: scale the lists of the active bank into the live
+	 * lists, so tiziano_adr_params_init() keeps them (openimp #2023) */
+	const uint8_t *bank = tisp_adr_bank() +
+		(adr_wdr_en ? ADR_TBIN_OFF_MAPB1_LIST_WDR : ADR_TBIN_OFF_MAPB1_LIST);
+	const uint32_t *source[TX_ISP_T31_ADR_MAP_CHANNELS];
+	uint32_t *output[TX_ISP_T31_ADR_MAP_CHANNELS];
+	int ret, i;
 
-    if (adr_wdr_en != 0) {
-        source[0] = adr_mapb1_list_wdr;
-        source[1] = adr_mapb2_list_wdr;
-        source[2] = adr_mapb3_list_wdr;
-        source[3] = adr_mapb4_list_wdr;
-    } else {
-        source[0] = adr_mapb1_list;
-        source[1] = adr_mapb2_list;
-        source[2] = adr_mapb3_list;
-        source[3] = adr_mapb4_list;
-    }
+	output[0] = adr_wdr_en ? adr_mapb1_list_wdr : adr_mapb1_list;
+	output[1] = adr_wdr_en ? adr_mapb2_list_wdr : adr_mapb2_list;
+	output[2] = adr_wdr_en ? adr_mapb3_list_wdr : adr_mapb3_list;
+	output[3] = adr_wdr_en ? adr_mapb4_list_wdr : adr_mapb4_list;
+	for (i = 0; i < TX_ISP_T31_ADR_MAP_CHANNELS; i++)
+		source[i] = (const uint32_t *)(bank + i * 0x24);
 
-    ret = tx_isp_t31_adr_scale_mapb(strength, histSub_4096_diff,
-                                    source, output);
-    if (ret)
-        return ret;
+	ret = tx_isp_t31_adr_scale_mapb(strength, histSub_4096_diff,
+					source, output);
+	if (ret)
+		return ret;
 
-    adr_ratio = strength;
-    tiziano_adr_params_init();
-    adr_mapb1_list_now = adr_mapb1_list_work;
-    adr_mapb2_list_now = adr_mapb2_list_work;
-    adr_mapb3_list_now = adr_mapb3_list_work;
-    adr_mapb4_list_now = adr_mapb4_list_work;
-    ev_changed = 1;
-    return 0;
+	adr_ratio = strength;
+	tiziano_adr_params_init();
+	ev_changed = 1;
+	return 0;
 }
 EXPORT_SYMBOL(tisp_s_adr_str_internal);
 
