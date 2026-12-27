@@ -362,6 +362,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   up. Other table edits end at the switch as before, and a new session starts without the old strength.
 - Guard: `tests/t30_dn_strength_2546.py`, 19 mutants. Host proof only, no T30 camera.
 
+
+## 2026-12-27: T21 SET_FORMAT refuses a picture larger than its buffer (openimp #2542)
+- `driver/t21/tx_isp_t21_recovered.c`: the channel writes the crop, else the scaler output, else the sensor size, while the
+  buffer is sized from pix. pix 1280x720 with a crop 0,0 1920x1080, or pix below the sensor size without the scaler,
+  wrote past the buffer. SET_FORMAT now answers -EINVAL before any register write and keeps the format as it was
+  (docs/BEYOND_VENDOR.md).
+- Device proof T21N .27 (jxf23, runtime module): four such formats refused; crop, scaler + crop, scaler alone and the full
+  picture deliver 40 of 40 frames.
+- Guard: `tests/check_t21_fmt_fits_2542.sh` (the real event case and register writer, 200000 random formats against the
+  size the hardware gets, 8 mutants).
+
 ## 2026-12-27: T21 gives a normal picture without a tuning bin (openimp #2536)
 - `driver/t21/tx_isp_t21_recovered.c`: the day and night tables that are built into the stock module were zero in ours, so
   a sensor without a tuning file, or with a damaged one, ran on empty tables. They are now part of the module (13 KB packed,
