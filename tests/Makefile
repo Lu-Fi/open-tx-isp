@@ -5824,3 +5824,9 @@ t20_core_open_race_1959_check:
 CHECK_TARGETS += t20_chan_open_early_2532_check
 t20_chan_open_early_2532_check:
 	sh ./check_t20_chan_open_early_2532.sh --mutate
+
+# openimp #2533: T32 / T33 / T20 / T10 a stream start goes on from the last exposure
+.PHONY: start_exposure_2533_check
+CHECK_TARGETS += start_exposure_2533_check
+start_exposure_2533_check:
+	python3 ./start_exposure_2533.py --mutate

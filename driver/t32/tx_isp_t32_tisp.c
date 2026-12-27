@@ -57,6 +57,7 @@
 #include "tx_isp_t32_decmp.h"
 #include "tx_isp_t32_rdnstab.h"
 #include "tx_isp_t32_aeinit.h"
+#include "tx_isp_t32_aekeep.h"
 #include "tx_isp_t32_aemath.h"
 #include "tx_isp_t32_fixp.h"
 #include "tx_isp_t32_libwrap.h"
@@ -788,9 +789,16 @@ static struct {
 	bool ready;
 } ae;
 
+static unsigned int ae_session_keep = 1;
+module_param(ae_session_keep, uint, 0644);
+MODULE_PARM_DESC(ae_session_keep, "1: a stream start goes on from the last exposure (openimp #2533; default), 0: stock start from the bin");
+static struct t32_ae_keep ae_last;	/* tx_isp_t32_aekeep.h */
+
 static void ae_free(void)
 {
 	t32_aec_detach();	/* the per-frame AE stops using the blocks first; a no-op when the caller detached outside pf_lock (#1352) */
+	if (ae.ready)
+		t32_ae_keep_save(&ae_last, ae.b.R);
 	kfree(ae.b.ctx); kfree(ae.b.T); kfree(ae.b.B); kfree(ae.b.R); kfree(ae.b.D); kfree(ae.b.C);
 	memset(&ae, 0, sizeof(ae));
 }
@@ -827,6 +835,7 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 {
 	struct t32_stats_write w[8];
 	u8 info[64] = { 0 };
+	bool keep;
 	int n, i;
 
 	t32_aec_detach();	/* outside pf_lock (#1352); ae_free below then only frees the blocks */
@@ -848,6 +857,9 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 		return -ENOMEM;
 	}
 	t32_ae_state_tmpl(ae.b.R);
+	keep = t32_ae_keep_take(&ae_last, width, height, t32_core_sensor_fps(), sec, ae_session_keep);
+	if (keep)
+		t32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);
 	t32_wr32(info, 0, width);
 	t32_wr32(info, 4, height);
 	t32_wr32(info, 12, t32_core_sensor_fps());
@@ -860,7 +872,7 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 	for (i = 0; i < n; i++)
 		t32_hw_wr(w[i].reg, w[i].val);
 	ae.ready = true;
-	if (t32_aec_attach(&ae.b, ae.S, t32_hw_ae_zones()))	/* per-frame AE: tx_isp_t32_ae.c */
+	if (t32_aec_attach(&ae.b, ae.S, t32_hw_ae_zones(), keep))	/* per-frame AE: tx_isp_t32_ae.c */
 		isp_printf(2, "tx-isp-t32: vendor AE per-frame chain not started\n");
 	mutex_unlock(&pf_lock);
 	return 0;
