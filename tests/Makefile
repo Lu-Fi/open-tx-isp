@@ -5635,3 +5635,9 @@ t20_chan_open_early_2532_check:
 CHECK_TARGETS += start_exposure_2533_check
 start_exposure_2533_check:
 	python3 ./start_exposure_2533.py --mutate
+
+# openimp #2536: the stock's built-in day / night tuning tables are in place before a tuning bin is loaded (T21)
+.PHONY: t21_builtin_bank_2536_check
+t21_builtin_bank_2536_check:
+	sh ./check_t21_builtin_bank_2536.sh --mutate
+CHECK_TARGETS += t21_builtin_bank_2536_check
