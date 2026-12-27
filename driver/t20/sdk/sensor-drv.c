@@ -1,2 +1,2 @@
 #include "tx-isp-core-local.h"
-#include "source/apical-isp/sensor_drv.c"
+#include "../tx_isp_t20_sensor_ctrl.c"

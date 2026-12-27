@@ -63,7 +63,7 @@ check() {
 		/complete_all\(&vdev->comp\)|reinit_completion\(&vdev->comp\)/{if(!k)bad=1} END{exit bad}' $FC ||
 		{ echo "FAIL 1599: LISTEN_BUF wake-up outside TX_ISP_T20_K7"; f=1; }
 	# #1602 the core pointer follows every core probe on 7.x (glue rebind re-probes the core)
-	SD=$D/sdk/source/apical-isp/sensor_drv.c
+	SD=$D/tx_isp_t20_sensor_ctrl.c
 	# (#1951: the assignment is unconditional for both kernels now = outside every #if; the 7.x-only form still passes)
 	body $SD apical_sensor_early_init | awk '/^#ifdef TX_ISP_T20_K7/{k=1} /^#if/{d++} /^#else/{k=0} /^#endif/{d--; k=0} (k || d == 0) && /^\tispcore = core;/{ok=1} END{exit !ok}' ||
 		{ echo "FAIL 1602: 7.x keeps the first (maybe freed) core in ispcore"; f=1; }
@@ -105,5 +105,5 @@ mutant sdk/source/tx-isp-frame-channel.c '/reinit_completion(&vdev->comp);/d' "s
 mutant sdk/source/tx-isp-frame-channel.c 's/READ_ONCE(vdev->comp.done) == UINT_MAX/0/' "wake-up seen as a frame"
 mutant sdk/source/tx-isp-frame-channel.c '/^#ifdef TX_ISP_T20_K7$/{N;s|^#ifdef TX_ISP_T20_K7\n\t/\* wake a LISTEN_BUF waiter|#if 1\n\t/* wake a LISTEN_BUF waiter|}' "wake-up in the 3.10 build"
 mutant Kbuild '/^CFLAGS_REMOVE_sdk\/platform.o += -w$/d' "platform unit with -w"
-mutant sdk/source/apical-isp/sensor_drv.c 's/^\tispcore = core;$/\tif(!ispcore)\n\t\tispcore = core;/' "ispcore set once"
+mutant tx_isp_t20_sensor_ctrl.c 's/^\tispcore = core;$/\tif(!ispcore)\n\t\tispcore = core;/' "ispcore set once"
 echo "check_t20_k7_review_1597: OK ($n mutants killed)"

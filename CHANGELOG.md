@@ -216,6 +216,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device proof T32 .136 and T33L .122 (runtime module): 40 of 40 frames for five valid formats, two refused.
 - Guard: `tests/check_t32_fmt_fits_2542.sh` (real event, geometry and channel start, 200000 random formats, 13 mutants).
 
+## 2026-12-27: T10 / T20 sensor callbacks are our own GPL file (openimp #1940)
+- `driver/t20/tx_isp_t20_sensor_ctrl.c` (GPL-2.0) replaces the modified vendor file `driver/t20/sdk/source/apical-isp/sensor_drv.c`,
+  the last file of the tree with a confidential header. The 18 sensor callbacks and `sensor_init` are written new from the
+  behaviour of the stock modules; the compact AE, the register re-arm and the other parts of our own moved unchanged.
+- No change of behaviour: `tests/t20_sensor_ctrl_1940.py` runs stock tx-isp-t20.ko, stock tx-isp-t10.ko and our object on the same
+  states (19 functions, 200 states each, 28 mutants die).
 ## 2026-12-27: T21 a session starts with the exposure of the last one (openimp #2533, beyond vendor)
 - `driver/t21/tx_isp_t21_ae_keep.h`: the AE took its start exposure from the bin in every session (stock too): dark, then
   overexposed pictures. From the second session on it goes on from the last automatic exposure of the same picture size and

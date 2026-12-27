@@ -6223,3 +6223,10 @@ t21_ae_session_2533_check:
 CHECK_TARGETS += t21_fmt_fits_2542_check
 t21_fmt_fits_2542_check:
 	sh ./check_t21_fmt_fits_2542.sh --mutate
+
+# openimp #1940: T10/T20 sensor callbacks (driver/t20/tx_isp_t20_sensor_ctrl.c) against the frozen stock results, and the
+# stock modules themselves with T20_OEM_KO / T10_OEM_KO (needs T10_CC, else SKIP)
+.PHONY: t20_sensor_ctrl_1940_check
+CHECK_TARGETS += t20_sensor_ctrl_1940_check
+t20_sensor_ctrl_1940_check:
+	python3 ./t20_sensor_ctrl_1940.py --mutate
