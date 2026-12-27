@@ -62,9 +62,11 @@ if not m or m.group(1).count('private_spin_unlock_irqrestore((uintptr_t)(dev + 2
     print('t40 ispcore_core_ops_init 0x190: expected the unlock jalr (OEM 0x7ac68) and no isp_printf'); bad=1
 if not re.search(r'\nint64_t tx_isp_vic_start\(uintptr_t a0, uint32_t a1\)\n\{\n(?:(?!\n\}\n).)*\n    return ret;\n\}\n',s40,re.S):
     print('t40 tx_isp_vic_start: must end with the stock status (OEM move v0,s1; readable C since #1699)'); bad=1
-# 4 (readable since #1665): the OEM 0x4fc REQBUFS tail lives in tx_isp_t30_frame_reqbufs (the dispatcher takes REQBUFS)
+# 4 (readable since #1665): the OEM 0x4fc REQBUFS tail lives in tx_isp_t30_frame_reqbufs (the dispatcher takes REQBUFS;
+#    since #2061 through tx_isp_t30_frame_locked = qlock around op(chan, arg); the copy itself is executed in t30_frame_queue_2061_host.py)
 m=re.search(r'\nstatic int tx_isp_t30_frame_reqbufs\([^)]*\)\n\{\n(.*?)\n\}\n',s30,re.S)
-d=re.search(r'case VIDIOC_REQBUFS:\n\s*ret = tx_isp_t30_frame_reqbufs\(chan, arg\);',s30)
+d=re.search(r'case VIDIOC_REQBUFS:\n\s*ret = tx_isp_t30_frame_locked\(tx_isp_t30_frame_reqbufs, chan, arg\);',s30) and \
+  re.search(r'\nstatic long tx_isp_t30_frame_locked\([^{]*\)\n\{\n(?:(?!\n\}\n).)*\n\tret = op\(chan, arg\);\n(?:(?!\n\}\n).)*\n\treturn ret;\n\}\n',s30,re.S)
 if not m or not d or 'isp_printf' in m.group(1) or not re.search(r'queue->format\.type = chan->fmt\.type;\n\s*memcpy\(&queue->format\.fmt, &chan->fmt\.pix, sizeof\(chan->fmt\.pix\)\);\n\s*return 0;$',m.group(1)):
     print('t30 frame_channel_unlocked_ioctl 0x4fc: expected memcpy(chan+68, chan+568, 32) (OEM 0x144 jalr v0) in tx_isp_t30_frame_reqbufs'); bad=1
 sys.exit(bad)
@@ -80,7 +82,8 @@ for fm in "$f40|s/^        private_spin_unlock_irqrestore((uintptr_t)(dev + 276)
 	  "$f40|s/v0 = (uintptr_t \*)(uintptr_t)isp_printf(1, (const char \*)(uintptr_t)a1);/v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);/" \
 	  "$f30|s/memcpy(\&queue->format.fmt, \&chan->fmt.pix, sizeof(chan->fmt.pix));/isp_printf((uintptr_t)\&queue->format.fmt);/" \
 	  "$f30|/^static int tx_isp_t30_frame_reqbufs(/,/^}/s/memcpy(\&queue->format.fmt, \&chan->fmt.pix, sizeof(chan->fmt.pix));//" \
-	  "$f30|s/ret = tx_isp_t30_frame_reqbufs(chan, arg);/ret = frame_channel_unlocked_ioctl_raw(filp, cmd, arg);/"; do
+	  "$f30|s/ret = tx_isp_t30_frame_locked(tx_isp_t30_frame_reqbufs, chan, arg);/ret = frame_channel_unlocked_ioctl_raw(filp, cmd, arg);/" \
+	  "$f30|/^static long tx_isp_t30_frame_locked(/,/^}/s/ret = op(chan, arg);/ret = 0;/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}; cp "$f40" "$tmp/t40.c"; cp "$f30" "$tmp/t30.c"
 	case $src in *t40*) sed "$m" "$f40" > "$tmp/t40.c";; *) sed "$m" "$f30" > "$tmp/t30.c";; esac
 	cmp -s "$f40" "$tmp/t40.c" && cmp -s "$f30" "$tmp/t30.c" && { echo "check_t40_t30_jalr: mutation $n did not apply"; exit 1; }

@@ -23,7 +23,8 @@ enum v4l2_buf_type { CAP = 1 }; enum v4l2_memory { UP = 2 };
 #define V4L2_BUF_FLAG_TIMESTAMP_MASK 0xe000
 struct v4l2_buffer { u32 index, type, bytesused, flags, field; struct { long tv_sec, tv_usec; } timestamp; int timecode; u32 sequence, memory; union { u32 offset; unsigned long userptr; } m; u32 length, reserved2, reserved; };
 struct v4l2_requestbuffers { u32 count, type, memory; };
-struct pix { u32 width, height, sizeimage; }; struct v4l2_format { u32 type; union { struct pix pix; } fmt; };
+struct pix { u32 width, height, w2[3], sizeimage, w6[2]; };	/* 32 bytes like v4l2_pix_format */
+ struct v4l2_format { u32 type; union { struct pix pix; u8 raw[200]; } fmt; };
 enum { TX_ISP_T30_FS_DEQUEUED, TX_ISP_T30_FS_PREPARED, TX_ISP_T30_FS_QUEUED, TX_ISP_T30_FS_ACTIVE, TX_ISP_T30_FS_DONE, TX_ISP_T30_FS_ERROR };
 enum { TX_ISP_T30_MODULE_INIT = 3, TX_ISP_T30_MODULE_RUNNING };
 enum { TX_ISP_T30_FRAME_EVENT_SET_BANKS = 1, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, TX_ISP_FRAME_EVENT_STREAM_ON, TX_ISP_FRAME_EVENT_STREAM_OFF, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER };
@@ -73,8 +74,13 @@ int main(void)
 	INIT_LIST_HEAD(&ch.queue.queued_list); INIT_LIST_HEAD(&ch.queue.done_list);
 	alloc_fail = 2; r = tx_isp_t30_frame_locked(tx_isp_t30_frame_reqbufs, &ch, (unsigned long)&rb);
 	CK(r == -ENOMEM && frees == 2 && !ch.queue.num_buffers && !ch.queue.bufs[0], "partial allocation: r %d freed %d of 2", r, frees);
+	/* OEM REQBUFS tail (0x18a1c..): type, then memcpy(chan+68, chan+568, 32) and no byte more; only after a good REQBUFS */
+	CK(!ch.queue.format.type && !ch.queue.format.fmt.raw[0], "failed REQBUFS copied the format");
+	ch.fmt.type = 0x51; for (int i = 0; i < 32; i++) ((u8 *)&ch.fmt.pix)[i] = 0x60 + i;
+	memset(ch.queue.format.fmt.raw, 0xee, 200);
 	alloc_fail = -1; rb.count = 4; r = tx_isp_t30_frame_locked(tx_isp_t30_frame_reqbufs, &ch, (unsigned long)&rb);
 	CK(r == 0 && ch.queue.num_buffers == 4 && rb.count == 4, "reqbufs: r %d", r);
+	CK(sizeof(struct pix) == 32 && ch.queue.format.type == 0x51 && !memcmp(ch.queue.format.fmt.raw, &ch.fmt.pix, 32) && ch.queue.format.fmt.raw[32] == 0xee, "REQBUFS format copy");
 	/* a refused buffer / stream: the source has to give everything back */
 	queue_all(); refuse_at = 2; r = tx_isp_t30_frame_locked(tx_isp_t30_frame_streamon, &ch, (unsigned long)&type);
 	CK(r == -5 && !ch.queue.streaming && ch.state == 3 && !fifo, "refused buffer: r %d, %d buffers left in the source", r, fifo);
@@ -121,6 +127,10 @@ for a in ((disp.replace("tx_isp_t30_frame_locked(tx_isp_t30_frame_reqbufs, chan,
 	if src_ok(*a):
 		sys.exit(N + ": source mutant survived")
 main(N, lambda t: SRC.replace("@@", t), "\n".join(fn(x) for x in NAMES), [
+	("no format copy", "memcpy(&queue->format.fmt, &chan->fmt.pix, sizeof(chan->fmt.pix));", ""),
+	("short format copy", "sizeof(chan->fmt.pix));", "sizeof(chan->fmt.pix) - 4);"),
+	("format type lost", "queue->format.type = chan->fmt.type;", ""),
+	("locked helper drops the call", "ret = op(chan, arg);", "ret = 0;"),
 	("partial allocation kept", "queue->num_buffers = allocated;", "if (allocated == wanted) queue->num_buffers = allocated;"),
 	("no second list test (OEM)", "} else if (!list_empty(&queue->done_list)) {", "} else {"),
 	("stream state not tested again", "if (!queue->streaming) {\n\t\t\tret = -EINVAL;\n\t\t} else ", ""),
