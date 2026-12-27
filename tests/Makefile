@@ -5505,12 +5505,21 @@ ho1224_t21_check:
 	sh ./check_ho1224_t21.sh --mutate
 
 # openimp #1928: T31 ae0_tune2 luma phase against the stock instructions (tx-isp-t31.ko 0x50de8, 0x50e34..0x50eec) in
-# Unicorn with source mutations; the vendor proof of ae0luma.basepatch of the ae0tune / aesp1126 / flk1161 self oracles
+# Unicorn with source mutations; the vendor proof of the luma part of ae0tune2.basepatch of the ae0tune / aesp1126 / flk1161 self oracles
 .PHONY: t31_ae0_luma_check
 CHECK_TARGETS += t31_ae0_luma_check
 ORACLES += t31_ae0_luma_check
 t31_ae0_luma_check:
 	sh ./check_t31_ae0_luma.sh --mutate
+
+# openimp #2019, #2017, #2016: the whole stock ae0_tune2 (47 arguments) against ours in Unicorn with source mutations; the
+# proof of the other parts of ae0tune2.basepatch
+.PHONY: t31_ae0_tune2_check t31_ae0_basepatch_proof
+CHECK_TARGETS += t31_ae0_tune2_check
+ORACLES += t31_ae0_tune2_check
+t31_ae0_tune2_check:
+	sh ./check_t31_ae0_tune2.sh --mutate
+t31_ae0_basepatch_proof: t31_ae0_luma_check t31_ae0_tune2_check
 
 # openimp #1924: the parallel block runner of t33_binoracle_blocks loses no result (fake runner, no oracle inputs)
 .PHONY: t33_par_blocks_check

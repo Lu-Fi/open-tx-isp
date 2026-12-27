@@ -5698,19 +5698,9 @@ static enum ae0_gain_next ae0_tune2_gains_ref_it(struct ae0_tune *t)
     it_q = t->it << t->qm;
     s4_2_flag = 0;
 
-    if (fix_point_mult3_32(prec, it_q, t->ag, t->dg) >= t->new_ev) {
-        /* bright enough already: a darker EV shortens the IT */
-        if (t->new_ev < t->ev) {
-            uint32_t gain = fix_point_mult2_32(prec, t->ag, t->dg);
-
-            if (gain > 0) {
-                t->it = fix_point_div_32(prec, t->new_ev, gain) >> t->qm;
-                if (t->it == 0)
-                    t->it = 1;
-            }
-        }
+    /* bright enough at the minimum gains: the pinned IT stays (OEM 0x51044), the picture gets too bright */
+    if (fix_point_mult3_32(prec, it_q, t->ag, t->dg) >= t->new_ev)
         return AE0_GAIN_HOLD;
-    }
 
     if (it_q == 0)
         it_q = 1;

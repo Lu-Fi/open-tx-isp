@@ -2,7 +2,7 @@
 # check_t31_ae0_luma.sh [--mutate]   (openimp #1928)
 # T31 ae0_tune2 luma phase (driver/t31/tx_isp_tuning.c ae0_tune2_luma) against the instructions of the stock
 # tx-isp-t31.ko ae0_tune2 (0x50de8, 0x50e34..0x50eec) in Unicorn: tools/ko_emu/oracle_t31_ae0_luma.py.  Proves the
-# two deltas the T31 self oracles (ae0tune, aesp1126, flk1161) apply to their old trees with ae0luma.basepatch:
+# two deltas the T31 self oracles (ae0tune, aesp1126, flk1161) apply to their old trees with ae0tune2.basepatch:
 # no FIFO fill on the first frame (#1473) and the FIFO mean on a first frame that is already stable (#1928).
 # --mutate: every source mutation of ae0_tune2_luma must be detected ("depth > 16" is not listed: equivalent, the extra
 # word 15 - 16 = -1 has weight 0).
