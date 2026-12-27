@@ -171,6 +171,14 @@ The kernel log lines start with `t23: ` and `t41: ` (`pr_fmt` for the
 `tx_isp_t23_recovered: `, `tx_isp_t41_recovered: `, `tx_isp_t41: ` and
 `tx-isp-t41: `. The T23 trace filter matches the new prefix.
 
+## T21 module RAM (Lu-Fi/openimp#2505)
+
+2026-12-27: RAM kept after loading 659,183 -> 642,783 bytes, stock 615,741;
+`tests/check_t21_ram_budget.sh` (run by `build_local.sh`) holds the limit.
+Compare `.data` + `.bss` with stock, not `.bss` alone: the tuning banks are
+in `.bss` here and in `.data` there. What is left above stock: `.rodata` and
+strings 17 KB, data of functions stock does not have 13 KB.
+
 ## Dead ISR chain and event queues (T23, Lu-Fi/openimp#224)
 
 The hand-written `isp_irq_handle` dispatches the core status bits itself and

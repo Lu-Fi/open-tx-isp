@@ -11,6 +11,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   leaves the sensor event payload at +0x264 alone.
 - A register once written survives rmmod, so a module swap on a camera that had streamed before did not show the fault.
 - Test: `t40_csi_first_start_2558_check`, probe -> start -> stop -> start on one device block against the stock module.
+## 2026-12-27: T21 module keeps 16 KB less RAM (openimp #2505)
+
+- RAM kept after loading 659,183 -> 642,783 bytes (stock 615,741), `.bss` 393,004 -> 376,448. Most of our larger `.bss` is
+  only a different place: stock has the tuning banks in `.data` (283,632 bytes, ours 21,062). `.data` + `.bss` together: 397,510
+  bytes, stock 384,016.
+- The 12 KB state of the flicker detector (`ae_flicker_detect`, `antiflicker_auto`, both off by default) is allocated when one
+  of the switches is set for the first time; the write fails with ENOMEM when there is no memory.
+- The 4 KB scratch and the cache of `lift_xlate` go with that function, which the shipped module does not use.
+- Tests: `t21_ram_2505_check` (7 mutants); `build_local.sh` refuses a default T21 module above 647,000 bytes.
 
 ## 2026-12-27: raw register and tuning dumps left the tree (openimp #2501)
 
