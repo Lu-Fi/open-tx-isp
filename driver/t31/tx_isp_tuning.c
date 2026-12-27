@@ -1,5 +1,6 @@
 #include <linux/module.h>
 #include <linux/workqueue.h>
+#include "tx_isp_t31_binhdr.h"
 #include "tx_isp_t31_regs.h"
 #include <linux/platform_device.h>
 #include <linux/of.h>
@@ -343,6 +344,7 @@ struct tisp_awb_cluster_attr {
 int tisp_s_awb_cluster(struct tisp_awb_cluster_attr attr);
 int tisp_s_awb_ct_trend(void *ct_trend_in);
 int tisp_s_Hilightdepress(int depress_level);
+int tisp_s_fcrop_control(int32_t ch, int32_t off_lo, int32_t off_hi, int32_t crop_w, int32_t crop_h);
 int apical_isp_gamma_s_attr(void __user *uptr);
 int tisp_s_BacklightComp(int comp_level);
 int tisp_s_adr_enable(int enable);
@@ -2424,6 +2426,7 @@ static int tisp_read_file_into_buffer(const char *path, void **out_buf, int *out
 static int tisp_load_single_bin_file(const char *path, int is_custom)
 {
 	void *file_buf;
+	const char *bad;
 	int file_size;
 	int ret;
 
@@ -2441,35 +2444,37 @@ static int tisp_load_single_bin_file(const char *path, int is_custom)
 		return ret;
 	}
 
+	bad = t31_tuning_bin_bad(file_buf, file_size);
+	if (!bad && file_size < TISP_PARAM_HEADER_SIZE +
+	    TISP_PARAM_BLOCK_SIZE * (is_custom ? 1 : 2))
+		bad = "short file";
+	if (bad) {
+		pr_err("tisp_load_single_bin_file: %s refused: %s\n", path, bad);
+		vfree(file_buf);
+		return -EINVAL;
+	}
+
 	if (is_custom) {
 		ret = tisp_alloc_param_block(&tparams_cust, "cust params");
-		if (!ret && file_size >= TISP_PARAM_HEADER_SIZE + TISP_PARAM_BLOCK_SIZE)
+		if (!ret)
 			memcpy(tparams_cust,
 			       (u8 *)file_buf + TISP_PARAM_HEADER_SIZE,
 			       TISP_PARAM_BLOCK_SIZE);
-		else if (!ret)
-			ret = -EINVAL;
 	} else {
-		if (file_size < TISP_PARAM_HEADER_SIZE + (TISP_PARAM_BLOCK_SIZE * 2)) {
-			ret = -EINVAL;
-		} else {
-			memcpy(tparams_day,
-			       (u8 *)file_buf + TISP_PARAM_HEADER_SIZE,
-			       TISP_PARAM_BLOCK_SIZE);
-			memcpy(tparams_night,
-			       (u8 *)file_buf + TISP_PARAM_NIGHT_OFFSET,
-			       TISP_PARAM_BLOCK_SIZE);
-			/* Any sensor-specific AE target tables must come from the
-			 * just-loaded runtime day/night tuning blocks, not from
-			 * offline blob inspection or hardcoded defaults. */
-			tisp_capture_loaded_ae_at_lists();
-			ret = 0;
-		}
+		memcpy(tparams_day,
+		       (u8 *)file_buf + TISP_PARAM_HEADER_SIZE,
+		       TISP_PARAM_BLOCK_SIZE);
+		memcpy(tparams_night,
+		       (u8 *)file_buf + TISP_PARAM_NIGHT_OFFSET,
+		       TISP_PARAM_BLOCK_SIZE);
+		/* Any sensor-specific AE target tables must come from the
+		 * just-loaded runtime day/night tuning blocks, not from
+		 * offline blob inspection or hardcoded defaults. */
+		tisp_capture_loaded_ae_at_lists();
+		ret = 0;
 	}
 
 	vfree(file_buf);
-	if (ret)
-		pr_warn("tisp_load_single_bin_file: invalid tuning blob %s\n", path);
 	return ret;
 }
 
@@ -27998,12 +28003,80 @@ extern int tisp_netlink_init(void);
 extern int tisp_netlink_event_set_cb(void *cb);
 extern int netlink_send_msg(const void *data, size_t len);
 
+/* Control set of the tuning tool (message type 2): value in word 2 or a block
+ * at word 6.  Not taken over from the stock (docs/BEYOND_VENDOR.md, openimp
+ * #2005): 1 / 2 raw register writes, 0xb AE limits, 0xd AE histogram; they are
+ * refused like an unknown id. */
+static int tisp_param_ctrl_set(const int *req, int *reply)
+{
+    const int *w = &req[6];
+
+    switch (req[1]) {
+    case 0x0:  tisp_ae_manual_set((const uint32_t *)w); break;
+    case 0x3:  tisp_day_or_night_s_ctrl(req[2] == 1); break;
+    case 0x5:  tisp_s_wb_attr(w[0], w[1], w[2], w[3], w[4], w[5]); break;
+    case 0x6:  tisp_set_saturation(req[2] & 0xff); break;
+    case 0x7:  tisp_dmsc_sharpness_set(req[2] & 0xff); break;
+    case 0x8:  tisp_set_contrast(req[2] & 0xff); break;
+    case 0x9:  tisp_set_brightness(req[2] & 0xff); break;
+    case 0xa:  tisp_s_fcrop_control(w[0], w[1], w[2], w[3], w[4]); break;
+    case 0xc:  tisp_s_Hilightdepress(req[2]); break;
+    case 0x10: tisp_s_wdr_en(req[2]); break;
+    default:
+        pr_err_ratelimited("tisp_param: unsupported control set %d\n", req[1]);
+        reply[5] = 1;
+    }
+    return 0x18;
+}
+
+/* Control get (message type 3): value in word 3 or a block at word 6 of the
+ * reply; returns the reply length, 0 = no reply.  The stock's 0xd (AE
+ * histogram) copies its kernel stack instead of the histogram: refused. */
+static int tisp_param_ctrl_get(const int *req, int *reply)
+{
+    uint32_t v = 0;
+
+    switch (req[1]) {
+    case 0x0:
+        memcpy(&reply[6], tisp_ae_ctrls, 0x98);
+        return 0xb0;
+    case 0x1:
+        reply[2] = system_reg_read(0xc);
+        return 0x18;
+    case 0x2:
+        v = system_reg_read(req[2] & 0x1ffff);
+        break;
+    case 0x3:
+        v = tisp_day_or_night_g_ctrl() == 1;
+        break;
+    case 0x4:
+        memcpy(&reply[6], &sensor_info, 0x60);
+        return 0x78;
+    case 0x5:
+        memset(&reply[6], 0, 0x1c);
+        tisp_g_wb_attr(&reply[6]);
+        return 0x34;
+    case 0xc:
+        tisp_g_Hilightdepress(&v);
+        break;
+    case 0x10:
+        tisp_g_wdr_en(&v);
+        break;
+    default:
+        pr_err_ratelimited("tisp_param: unsupported control get %d\n", req[1]);
+        reply[5] = 1;
+        return 0;
+    }
+    reply[3] = v;
+    return 0x18;
+}
+
 /* tisp_param_operate_process (vendor 0x119fc) - netlink callback (proto 23) of the tuning tool.
  * Message words: [0] type (0 = array get, 1 = array set), [1] parameter id, [2] size, [3], [4]; the
  * array data starts at word 6 (+0x18) of the request (set) and of the reply (get).  The handler gets
  * its own size word: 0 for a get (a refused id answers with the bare header), word [2] for a set.
  * Returns -1 without a reply for an unknown type or id, else 0.
- * Types 2 / 3 are still this driver's *_par_cfg commands, not the vendor's control set / get. */
+ * Type 2 / 3 = control set / get by id (tisp_param_ctrl_set / _get). */
 static int tisp_param_operate_process_locked(const void *data, size_t len)
 {
     int *req = (int *)data;
@@ -28134,67 +28207,19 @@ static int tisp_param_operate_process_locked(const void *data, size_t len)
         reply_len = 0x18;
         opmsg_p = (int *)tisp_opmsg;
 
-    } else if (msg_type == 2) {
-        /* SET_PAR_CFG: dispatch by param_id to set_par_cfg handlers */
-        opmsg_p[0] = msg_type;
-        opmsg_p[1] = param_id;
-        opmsg_p[2] = req[2];
-        opmsg_p[3] = req[3];
-        opmsg_p[4] = req[4];
+    } else if (msg_type == 2 || msg_type == 3) {
+        /* control set (2) / get (3); header first, word 5 = 1: refused */
+        memcpy(opmsg_p, req, 5 * sizeof(int));
         opmsg_p[5] = 0;
-
-        pr_info("tisp_param_operate_process: set_par_cfg type=%d\n", param_id);
-
-        switch (param_id) {
-        case 1:  tisp_blc_set_par_cfg(&req[3]); break;
-        case 2:  tisp_lsc_set_par_cfg(req[2], &req[3]); break;
-        case 3:  tisp_wdr_set_par_cfg(&req[3]); break;
-        case 4:  tisp_dpc_set_par_cfg(&req[3]); break;
-        case 5:  tisp_gib_set_par_cfg(&req[3]); break;
-        case 6:  tisp_rdns_set_par_cfg(&req[3]); break;
-        case 7:  tisp_adr_set_par_cfg(&req[3]); break;
-        case 8:  tisp_dmsc_set_par_cfg(&req[3]); break;
-        case 9:  tisp_ccm_set_par_cfg(&req[3]); break;
-        case 0xa: tisp_gamma_set_par_cfg(&req[3]); break;
-        case 0xb: tisp_defog_set_par_cfg(&req[3]); break;
-        case 0xc: tisp_mdns_set_par_cfg(&req[3]); break;
-        case 0xd: tisp_ydns_set_par_cfg(&req[3]); break;
-        case 0xe: tisp_bcsh_set_par_cfg(&req[3]); break;
-        case 0xf: tisp_clm_set_par_cfg(&req[3]); break;
-        case 0x10: tisp_ysp_set_par_cfg(&req[3]); break;
-        default:
-            pr_err("%s,%d: unsupport set_par_cfg type %d\n", __func__, __LINE__, param_id);
-            return 0;
-        }
-        reply_len = 0x18;
-
-    } else if (msg_type == 3) {
-        /* GET_PAR_CFG */
-        opmsg_p[0] = msg_type;
-        opmsg_p[1] = param_id;
-        opmsg_p[2] = req[2];
-        opmsg_p[3] = req[3];
-        opmsg_p[4] = req[4];
-        opmsg_p[5] = 0;
-
-        switch (param_id) {
-        case 1:  tisp_blc_get_par_cfg(&opmsg_p[5], &req[2]); break;
-        case 8:  tisp_dmsc_get_par_cfg(&opmsg_p[5], &req[2]); break;
-        case 0xc: tisp_mdns_get_par_cfg(&opmsg_p[5], &req[2]); break;
-        default:
-            pr_err("%s,%d: unsupport get_par_cfg type %d\n", __func__, __LINE__, param_id);
-            return 0;
-        }
-        reply_len = req[2] + 0x18;
+        reply_len = msg_type == 2 ? tisp_param_ctrl_set(req, opmsg_p) :
+                                    tisp_param_ctrl_get(req, opmsg_p);
+        if (!reply_len)
+            return 0;   /* stock: no reply to an unknown get */
 
     } else {
         pr_err("%s,%d: unsupport msg type\n", __func__, __LINE__);
         return -1;	/* type: no reply */
     }
-
-    /* type 3: req[2] is caller-controlled when a handler rejects the id. */
-    if (reply_len < 0 || reply_len > TISP_OPMSG_SIZE)
-        return 0;
 
     /* Send reply via netlink */
     netlink_send_msg(tisp_opmsg, reply_len);
