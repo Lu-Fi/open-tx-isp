@@ -27,6 +27,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/check_t41_irq_disable_2597.sh`, 8 mutants. T41 .34, DEBUG_ATOMIC_SLEEP kernel: 0 messages over 20 streamer restarts, 20 kill -9
   with two RTSP clients and 40 forced Helix timeouts (49 and 78 before).
 
+## 2026-12-28: T21 fixed-point helpers of the OEM layer have their own vendor oracle (openimp #1921)
+
+- `L_fix_point_mult2_32`, `L_fix_point_mult3_32` and `L_fix_point_div_32` against stock: 6000 cases, 0 mismatches
+  (`tools/ko_emu/hand_t21/oem_fxmath_1921.spec`). No driver change.
+
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
 - The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its
