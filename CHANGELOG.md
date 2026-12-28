@@ -69,6 +69,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Four of them leave `tests/hand_oracle_allow.tsv`.
 - Test: `t40_hand_2505_oracle` (the old `tisp_af_set_attr` must fail).
 
+## 2026-12-27: T40 night picture is grey through the CSC like stock (openimp #2565)
+- Stock clips the chroma to 128 in the CSC at night (0xd030 = 0xff008080, `ispcore_irqstatus_func` 0x79950, day value one
+  frame after the bank 0x7990c, night start `tisp_main_init` 0x1f20c) and leaves the BCSH at the colour strength of the bank.
+  The driver set the BCSH saturation to 0 instead. 0xd030, 0x11064, 0x1106c and 0x11070 equal stock now; U and V stay 128.
+- No visible change; the shadow ratio of openimp #1931 does not move.
+- Guard `t40_dn_csc_2565_check` (host run of the switch and the frame-done handler), 8 mutants.
+## 2026-12-27: T40 day/night switch keeps the colour temperature of the lens shading like stock (openimp #2564)
+- The mesh of the new bank was built at a fixed 5000 K. Now at the stored colour temperature and gain, stock
+  `tisp_lsc_dn_params_refresh` 0x38350 (`lsc_ct`, `lsc_gain`). Eufy sc830ai, 3000 K lamp on, night bank: stock keeps
+  `lsc_ct` 3060, the driver now 3086 (the day value of its session).
+- CCM, LSC and BCSH follow the colour temperature at night too, stock `tisp_ct_update` 0x1c398 has no mode test. In the dark
+  with IR the stock AWB reports 5000 K, so that mesh was and is equal; register 0x302c is a status word, not the mesh.
+- Guard `t40_lsc_dn_2564_check`: 32 frozen stock switches (0 of 32 equal before), 7 mutants;
+  `tools/ko_emu/oracle_t40_lsc_dn_2564.py`.
 ## 2026-12-27: T40 module needs less RAM than the stock module (openimp #2505, #1932)
 - Loaded size 1,086,819 -> 742,155 bytes, stock 759,977 (same sum; `.modinfo` is not kept by the loader). `.bss` 393,840 -> 62,064.
 - The surplus was .bss: 16 and 64 KB stand-ins of the lift for objects of a few bytes. They have the stock size now (`tparamsN`
