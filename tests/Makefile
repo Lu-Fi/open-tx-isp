@@ -6496,3 +6496,9 @@ t31_ipu_osd_2084_check:
 CHECK_TARGETS += t20_switches_1958_check
 t20_switches_1958_check:
 	sh ./check_t20_switches_1958.sh --mutate
+
+# openimp #2082: T32 / T33 i2c bus number in /proc/jz/sensor
+.PHONY: t32_sinfo_adapter_2082_check
+CHECK_TARGETS += t32_sinfo_adapter_2082_check
+t32_sinfo_adapter_2082_check:
+	sh ./check_t32_sinfo_adapter_2082.sh --mutate

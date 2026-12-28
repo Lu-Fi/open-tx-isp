@@ -146,6 +146,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T32/T33 show the real i2c bus number of the sensor (openimp #2082)
+
+- `/proc/jz/sensor/sensorN/i2c_adapter` applied an offset of the sensor object to the i2c adapter; it reads
+  `client->adapter->nr` now, as stock `sinfo_show`. Guard: `tests/check_t32_sinfo_adapter_2082.sh`. Camera check owed.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer

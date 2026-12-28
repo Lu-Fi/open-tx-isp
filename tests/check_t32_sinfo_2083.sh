@@ -11,9 +11,11 @@ run() { # <common sinfo.c> <t32 sinfo.c> <tag>
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include "tx_isp/tx_isp_sinfo.h"
 #define T32_SD_KADJ 0
 struct tx_isp_sinfo_slot { void *subdev; };
+struct i2c_adapter { char head[0x1f0]; int nr; };	/* stand-in for <linux/i2c.h> (openimp #2082) */
 static unsigned int tx_isp_sinfo_u32_at(const void *p, unsigned int o) { return *(const unsigned int *)((const char *)p + o); }
 H
 	grep -E '^#define T32_(SD_|SENSOR_|VIDEO_)' "$D/t32/tx_isp_t32_abi.h" | grep -v '^#define T32_SD_KADJ'
@@ -36,6 +38,7 @@ int main(void)
 	bad += tx_isp_sinfo_zero_word(&s, TX_ISP_SINFO_STATUS);
 	bad += tx_isp_sinfo_config.flags != (TX_ISP_SINFO_REGINFO_WIRING | TX_ISP_SINFO_FPS_RANGE);
 	bad += tx_isp_sinfo_config_check(&tx_isp_sinfo_config, tx_isp_sinfo_config.flags) != TX_ISP_SINFO_CONFIG_OK;
+	bad += tx_isp_sinfo_config.adapter_nr_offset != offsetof(struct i2c_adapter, nr);
 	printf("%d bad\n", bad); return !!bad;
 }
 H
