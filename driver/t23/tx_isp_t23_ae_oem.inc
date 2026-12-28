@@ -4187,6 +4187,26 @@ static uint32_t t23_ae_dfk_nodes(uint32_t nodes)
 	return nodes == 0 ? 1 : nodes > T23_AE_DFK_LUT_WORDS - 1 ? T23_AE_DFK_LUT_WORDS - 1 : nodes;
 }
 
+#include "../common/tx_isp_ae_start.h"
+#define T23_AES_WAIT	3U	/* AE runs until a new exposure shows in the statistics */
+#define T23_AES_CLIP	640U	/* mean (10 bit) of a clipped picture; a white scene reaches about 740 */
+static struct tx_isp_ae_start t23_ae_start;	/* armed by t23_aelift_session_keep */
+
+/* true: *ev_new is the exposure of this run, the stock step law does not run */
+static bool t23_ae_start_ev(uint32_t q, uint32_t mean, uint32_t target, uint64_t ev, uint64_t ev_long, uint64_t *ev_new)
+{
+	uint32_t num = 1, den = 1;
+	int act;
+
+	act = tx_isp_ae_start_step(&t23_ae_start, mean, target, T23_AES_CLIP, ev >= ev_long, T23_AES_WAIT, &num, &den);
+	if (act == TX_ISP_AES_LAW)
+		return false;
+	*ev_new = ev;
+	if (act == TX_ISP_AES_SCALE)
+		*ev_new = max(t23_fp_mult2_64(q, ev, T23_DIV(q, num << (q & 31), den << (q & 31))), (uint64_t)1 << (q & 31));
+	return true;
+}
+
 /*
  * OEM ae0_tune2 (vendor tx-isp-t23.ko 0x457e0, 6140 bytes), rewritten from
  * the vendor code (openimp #539, oracle-proven, not bit-exact).  One AE step,
@@ -4324,6 +4344,14 @@ static noinline uint64_t LA_ae0_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a
 	}
 	ratio = T23_DIV(q, target << sh, mean << sh);
 	ev_mul = t23_fp_mult2_64(q, ev_old, ratio);
+
+	/* openimp #2593 (beyond vendor): the first runs of a session that kept the last exposure */
+	if (t23_ae_start.armed && t23_ae_start_ev(q, wmean, target, ev_old, (uint64_t)it_max << sh, &ev_new)) {
+		stat[0] = target;
+		stat[1] = 0;
+		stable = 0;
+		goto split;
+	}
 
 	/* stable / unstable hysteresis */
 	if (stat1 == 1) {

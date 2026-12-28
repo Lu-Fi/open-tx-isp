@@ -425,7 +425,7 @@ The defaults are the release set; the switches are debug escape hatches.
 | `msca_releases` | (0444) | outputs released at a session start |
 | `isp_block_reset` | 1 | vendor ISP block stop/ack/soft reset at each tx-isp session start (#800); 0: session release with FIFO clear (debug) |
 | `isp_block_resets` | (0444) | block resets done, ack timeouts, skipped |
-| `ae_session_keep` | 1 | new IMP session: the AE and the sensor start from the last session's exposure, fast approach (#2529); 0 = vendor start from the bin (1 line) |
+| `ae_session_keep` | 1 | new IMP session: the AE and the sensor start from the last session's exposure, fast approach (#2529); after a dark -> light change the first runs scale the exposure by target / mean (#2593); 0 = vendor start from the bin (1 line) |
 | `sensor_session_reinit` | 1 | new IMP session (first /dev/tx-isp open): sensor init again (chip ident + mode table) like stock (#1014); 0 keep the sensor and its exposure (debug) |
 | `sensor_session_reinits` | (0444) | sensor inits done for a new session |
 | `chan_stop_keep_input` | 1 | 0: input stops with the last channel (before; hangs with `msca_fifo_rearm=1`) |

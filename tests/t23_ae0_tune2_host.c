@@ -98,7 +98,9 @@ static uint64_t t23_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_
 	return 0;
 }
 static void t23_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo) { (void)qm; (void)hi; (void)lo; }
-#include "t23_ae0_tune2.inc"
+#include <stdbool.h>
+#define max(a, b) ((a) > (b) ? (a) : (b))
+#include "t23_ae0_tune2.inc"	/* t23_ae_start stays disarmed here: the stock law (openimp #2593) */
 static ucontext_t uc_main, uc_fn;
 static uint64_t ret;
 static void tramp(void)
