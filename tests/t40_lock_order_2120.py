@@ -83,7 +83,7 @@ check('regtrace_tx_isp_open' not in seen and 'regtrace_tx_isp_release' not in se
 # 2. the stream state is only touched under the pipeline lock
 entry = sorted(f for f in body if f.endswith('_excl') and PIPE_LOCK in word[f])
 locked = [f[:-5] for f in entry]
-check(len(entry) == 6, 'locking entries: %s' % entry)
+check(len(entry) == 7, 'locking entries: %s' % entry)
 for f, e in zip(locked, entry):
     b = body[e]
     check(callers[f] == {e}, '%s is called without the lock by %s' % (f, sorted(callers[f] - {e})))
@@ -101,6 +101,10 @@ writers = sorted(f for f, b in body.items() if write.search(b))
 check(len(writers) >= 6, 'only %d writers of the stream state found' % len(writers))
 for f in writers:
     check(held(f), '%s changes the stream state without the pipeline lock (from %s)' % (f, sorted(callers[f])))
+# #2576: a flip reprograms all outputs; only the interrupt (tuning event) does it without the lock
+flip = sorted(f for f in callers['tisp_hv_flip_enable'] if not held(f))
+check(len(callers['tisp_hv_flip_enable']) >= 2 and len(flip) == 1 and flip[0] in reach('ispcore_interrupt_service_routine'),
+      'flip without the pipeline lock from process context: %s' % flip)
 rel = body['regtrace_tx_isp_release']
 check(0 <= rel.find('t40_pipe_lock()') < rel.find('regtrace_t40_pipe_session_end()') < rel.find('regtrace_t40_core_slake_reset()')
       < rel.find('t40_pipe_unlock()'), 'the last close stops and resets the pipeline without the lock')

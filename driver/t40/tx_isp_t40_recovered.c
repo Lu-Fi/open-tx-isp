@@ -35658,6 +35658,17 @@ static int t40_s_ctrl_hvflip(uint32_t vin, void **tuning, uintptr_t user)
     return 0;
 }
 
+/* #2576: a flip programs all scaler outputs, never in the middle of a channel start or stop */
+static int t40_s_ctrl_hvflip_excl(uint32_t vin, void **tuning, uintptr_t user)
+{
+    int ret;
+
+    t40_pipe_lock();
+    ret = t40_s_ctrl_hvflip(vin, tuning, user);
+    t40_pipe_unlock();
+    return ret;
+}
+
 /* OEM sensor fps set (inlined, 0x8000070): sensor ioctl 0x200000a {vin, fps} through core + 0x80, then the ISP */
 static int t40_s_ctrl_fps(uint32_t vin, void **tuning, uint32_t fps)
 {
@@ -35837,7 +35848,7 @@ int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
         tisp_s_module_control(vin, buf[0]);
         return 0;
     case 0x8000073:
-        return t40_s_ctrl_hvflip(vin, tuning, user);
+        return t40_s_ctrl_hvflip_excl(vin, tuning, user);
     case 0x8000074:
         return tx_isp_mask_s_attr_isra_9(vin, (uintptr_t)tuning[0], user);
     case 0x8000077:
