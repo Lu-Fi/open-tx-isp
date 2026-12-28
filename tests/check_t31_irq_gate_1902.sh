@@ -4,7 +4,8 @@
 # cut out of driver/t31/tx_isp_subdev.c and run against a model of the kernel line state (actions, depth,
 # IRQ_NOAUTOEN on the first action, "Unbalanced enable" count).  Freeing one holder of a shared line must
 # keep the gate state of the remaining holder; the last free must release the table slot.
-# --mutate: three mutants of the fix must fail the model.
+# openimp #2035 A13: the line is masked without waiting (VIC lock held) and in one step with the gate state.
+# --mutate: five mutants must fail the model.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t31}
 f=$d/tx_isp_subdev.c
@@ -26,8 +27,9 @@ typedef struct { int v; } atomic_t;
 #define atomic_set(a, x) ((a)->v = (x))
 static int atomic_xchg(atomic_t *a, int x) { int o = a->v; a->v = x; return o; }
 #define DEFINE_SPINLOCK(l) int l
-#define spin_lock_irqsave(l, f) ((void)(l), (f) = 0)
-#define spin_unlock_irqrestore(l, f) ((void)(l), (void)(f))
+static int held, badline;	/* spinlocks held; line changes that are not one step with the state (#2035) */
+#define spin_lock_irqsave(l, f) ((void)(l), (f) = 0, held++)
+#define spin_unlock_irqrestore(l, f) ((void)(l), (void)(f), held--)
 #define pr_info(...) ((void)0)
 #define pr_err(...) ((void)0)
 #define isp_printf(...) ((void)0)
@@ -49,8 +51,10 @@ static int request_threaded_irq(int irq, irqreturn_t (*h)(int, void *), void *th
 	return 0;
 }
 static void free_irq(int irq, void *dev) { (void)dev; L[irq].actions--; }	/* depth stays */
-static void enable_irq(int irq) { if (!L[irq].depth) unbalanced++; else L[irq].depth--; }
-static void disable_irq(int irq) { L[irq].depth++; }
+static void enable_irq(int irq) { badline += !held; if (!L[irq].depth) unbalanced++; else L[irq].depth--; }
+static int sleeps;		/* disable_irq() waits for the handler: not under a spinlock (#2035 A13) */
+static void disable_irq(int irq) { sleeps += held > 0; badline += !held; L[irq].depth++; }
+static void disable_irq_nosync(int irq) { badline += !held; L[irq].depth++; }
 static struct irq_data *irq_get_irq_data(int irq) { L[irq].d.line = irq; return &L[irq].d; }
 static bool irqd_irq_disabled(struct irq_data *d) { return L[d->line].depth > 0; }
 M
@@ -90,6 +94,14 @@ int main(void)
 		EXPECT(L[i].depth == 0, "line unmasked");
 		tx_isp_free_irq(&c);
 	}
+	/* 5: like tx_vic_disable_irq, under the VIC lock */
+	pc.irq = 38;
+	tx_isp_request_irq(&pc, &c);
+	t31_irq_gate_enable(38);
+	badline = 0; held++; t31_irq_gate_disable(38); held--;
+	EXPECT(L[38].depth == 1 && !sleeps, "no disable_irq() under a spinlock");
+	t31_irq_gate_enable(38); t31_irq_gate_disable(38); tx_isp_free_irq(&c);
+	EXPECT(!badline, "state and line change in one step under the gate lock");
 	EXPECT(!unbalanced, "no unbalanced enable (slot released by the last free)");
 	return fails ? 1 : 0;
 }
@@ -111,17 +123,19 @@ build "$f" real; rc=$?
 [ $rc = 0 ] || { echo "$n: FAIL (model rc=$rc)"; exit 1; }
 if [ $mut = 1 ]; then
 	m=0
-	for k in 1 2 3; do
+	for k in 1 2 3 4 5; do
 		case $k in
 		1) sed 's/t31_irq_gate\[i\]\.holders++;/;/' "$f" > "$t/m.c";;			# never counts: old forget
 		2) sed 's/if (!t31_irq_gate\[i\]\.holders) {/if (0) {/' "$f" > "$t/m.c";;	# slot never released
 		3) sed 's/t31_irq_gate\[i\]\.holders--;/t31_irq_gate[i].holders = 0;/' "$f" > "$t/m.c";;	# first free forgets
+		4) sed 's/disable_irq_nosync(irq);/disable_irq(irq);/' "$f" > "$t/m.c";;	# waits under the lock
+		5) sed '/^static void t31_irq_gate_set/,/^}/{/spin_\(un\)\?lock/d}' "$f" > "$t/m.c";;	# not one step
 		esac
 		cmp -s "$f" "$t/m.c" && { echo "$n: mutant $k did not apply"; exit 1; }
 		if build "$t/m.c" mut$k > /dev/null; then echo "$n: mutant $k survived"; m=1; fi
 	done
 	[ $m = 0 ] || exit 1
-	echo "$n: ok (model 4 sequences, 3/3 mutants die)"
+	echo "$n: ok (model 5 sequences, 5/5 mutants die)"
 else
 	echo "$n: ok"
 fi

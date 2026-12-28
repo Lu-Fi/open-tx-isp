@@ -9677,6 +9677,7 @@ int isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, void __
     int ret = 0;
     uint8_t magic = (cmd >> 8) & 0xff;
     static bool auto_init_done = false;  /* CRITICAL: Prevent repeated auto-initialization */
+    static DEFINE_MUTEX(auto_init_lock);
 
     /* CRITICAL: Binary Ninja reference implementation - proper device structure retrieval */
     /* Reference: $s0 = *(*(*(arg1 + 0x70) + 0xc8) + 0x1bc) */
@@ -9692,6 +9693,7 @@ int isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, void __
 
     /* CRITICAL: Auto-initialize tuning for V4L2 controls ONLY ONCE to prevent init/release cycle */
     if (magic == 0x56 && ourISPdev->tuning_enabled != 3 && !auto_init_done) {
+        mutex_lock(&auto_init_lock);    /* two first callers (openimp #2035 B-13) */
         pr_info("isp_core_tunning_unlocked_ioctl: Auto-initializing tuning for V4L2 control (one-time)\n");
 
         /* Initialize tuning_data if not already initialized */
@@ -9700,6 +9702,7 @@ int isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, void __
             ourISPdev->tuning_data = isp_core_tuning_init(dev);
             if (!dev->tuning_data) {
                 pr_err("isp_core_tunning_unlocked_ioctl: Failed to allocate tuning data\n");
+                mutex_unlock(&auto_init_lock);
                 return -ENOMEM;
             }
             pr_info("isp_core_tunning_unlocked_ioctl: Tuning data allocated at %p\n", ourISPdev->tuning_data);
@@ -9712,6 +9715,7 @@ int isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, void __
         ourISPdev->tuning_enabled = 3;
         auto_init_done = true;
         pr_info("isp_core_tunning_unlocked_ioctl: ISP tuning auto-enabled for V4L2 controls (permanent)\n");
+        mutex_unlock(&auto_init_lock);
     }
 
     /* CRITICAL: Check tuning enabled for tuning commands only */
