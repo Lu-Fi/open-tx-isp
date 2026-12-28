@@ -67435,9 +67435,11 @@ t40_bringup_param_named(irq_func_cb_log_count, regtrace_irq_func_cb_log_count, u
  * isr_tail_poll=1  reinstate the OEM tail test: leave the drain leg for the
  *                  retry head (label 0x54c == OEM 0x7b220) as soon as either
  *                  FIFO bit is set.  Default 0 = current behaviour.
- * isr_spin_budget  max drain iterations per ISR call, both legs together,
- *                  before the ISR gives up and returns (0 = unbounded;
- *                  default 20000).  A healthy drain needs tens of iterations;
+ * isr_spin_budget  max drain iterations per frame-done leg (0 = unbounded;
+ *                  default 8).  The FIFO is a ring of five entries: a healthy
+ *                  drain needs one iteration per finished frame, about 4 us
+ *                  each (T40XP, openimp #2121; 20000 kept the CPU in the hard
+ *                  IRQ for 40 ms and more);
  *                  the bound turns a stuck FIFO into one kmsg line (+ one fr2
  *                  event when the flight-recorder chain is in the tree)
  *                  instead of a watchdog reset.  The fr2 calls are compiled in
@@ -67447,9 +67449,9 @@ t40_bringup_param_named(irq_func_cb_log_count, regtrace_irq_func_cb_log_count, u
  */
 static bool regtrace_isr_tail_poll;
 t40_bringup_param_named(isr_tail_poll, regtrace_isr_tail_poll, bool, 0644);
-static uint32_t regtrace_isr_spin_budget = 20000;
+static uint32_t regtrace_isr_spin_budget = 8;
 t40_bringup_param_named(isr_spin_budget, regtrace_isr_spin_budget, uint, 0644);
-t40_bringup_parm_desc(isr_spin_budget, "max FIFO drain rounds per core ISR call (default 20000; 0 = unbounded spin in the hard IRQ, vendor-equal, debug only)");
+t40_bringup_parm_desc(isr_spin_budget, "max FIFO drain rounds per frame-done of output 0 (default 8; 0 = unbounded spin in the hard IRQ, vendor-equal, debug only)");
 static uint32_t regtrace_isr_tail_poll_count;
 t40_bringup_param_named(isr_tail_poll_count, regtrace_isr_tail_poll_count, uint, 0444);
 static uint32_t regtrace_isr_spin_bail_count;
@@ -67622,7 +67624,7 @@ static void t40_isr_pop_shared(const struct t40_isr_chan *head, const struct t40
 /*
  * Frame done of output 0 of a sensor: wait until the MSCA FIFO reports ready (bit 0 of 0x1617c / 0x1717c), popping
  * one address pair per round, then hand the frame over.  Stock spins without a bound; ours gives up after
- * isr_spin_budget rounds (both sensors together) and, with isr_tail_poll, leaves as soon as either FIFO is ready.
+ * isr_spin_budget rounds, and the caller goes on with the 3A and status work of the interrupt (#2121).  With isr_tail_poll it leaves as soon as either FIFO is ready.
  */
 static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned int sensor,
                                 uint32_t *y, uint32_t *uv, uint32_t *spin)
@@ -67679,6 +67681,9 @@ static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned
             if (sensor == 0 && regtrace_isr_diag_isr <= 4)
                 regtrace_isr_diag_dump("bailA", sd, win, *spin, (uintptr_t)tbl, (uintptr_t)ent, (uintptr_t)src,
                                        group, channel);
+            head->pending--;        /* the frame is dropped, not left for the next interrupt */
+            if (head->users >= 2)
+                ent->pending--;
             return T40_ISR_LEG_BAIL;
         }
         if (sensor == 0)
@@ -67864,7 +67869,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     struct t40_isr_chan *tbl;
     uint32_t status0, status1, err, wake;
     uint32_t y = 0, uv = 0;         /* the last popped address pair, shared by all outputs */
-    uint32_t spin = 0;              /* T40-ISR-TAIL-POLL: rounds of the two FIFO wait loops */
+    uint32_t spin = 0;              /* T40-ISR-TAIL-POLL: rounds of a FIFO wait loop */
     int leg;
 
     /*
@@ -67960,8 +67965,8 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             *measure = 3;
         }
         t40_isr_frame_use_start(a0, 0);
-        if (t40_isr_output0_done(a0, tbl, 0, &y, &uv, &spin) == T40_ISR_LEG_BAIL)
-            return 1;
+        /* #2121: also after a bail: both status words are acknowledged, nothing would run their 3A handlers later */
+        t40_isr_output0_done(a0, tbl, 0, &y, &uv, &spin);
 primary_ack:
         ispcore_irqstatus_func(st);     /* OEM 0x7b220 */
     }
@@ -68000,9 +68005,8 @@ primary_ack:
     if (status1 & 1) {
         isp_ch0_frm_done_storage[1]++;
         t40_isr_frame_use_start(a0, 3);
+        spin = 0;
         leg = t40_isr_output0_done(a0, tbl, 1, &y, &uv, &spin);
-        if (leg == T40_ISR_LEG_BAIL)
-            return 1;
         if (leg == T40_ISR_LEG_RETRY)
             goto primary_ack;           /* isr_tail_poll: back to the first acknowledge, as the OEM tail test */
         ispcore_irqstatusSec_func(st);
