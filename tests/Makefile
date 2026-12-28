@@ -5875,6 +5875,12 @@ t23_framechan_answers_2090_check:
 	sh ./check_t23_framechan_answers_2090.sh
 	sh ./check_t23_framechan_answers_2090.sh --mutate
 
+.PHONY: t23_node_answers_2090_check
+CHECK_TARGETS += t23_node_answers_2090_check
+t23_node_answers_2090_check:
+	sh ./check_t23_node_answers_2090.sh
+	sh ./check_t23_node_answers_2090.sh --mutate
+
 # openimp #2106: T23 probe unwind, refused load, exit order
 .PHONY: t23_probe_unwind_2106_check
 t23_probe_unwind_2106_check:
