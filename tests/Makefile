@@ -6127,6 +6127,16 @@ t40_lce_flag3_1931_check:
 	sh ./check_t40_lce_flag3_1931.sh --mutate
 CHECK_TARGETS += t40_lce_flag3_1931_check
 
+# openimp #2570: T40 manual white balance through the AWB context (setter / getter source guard) and GetAwbAttr vs the vendor ko
+.PHONY: t40_mwb_2570_check t40_awb_get_attr_2570_oracle
+t40_mwb_2570_check:
+	sh ./check_t40_mwb_2570.sh --mutate
+CHECK_TARGETS += t40_mwb_2570_check
+ORACLES += t40_awb_get_attr_2570_oracle
+CHECK_TARGETS += t40_awb_get_attr_2570_oracle
+t40_awb_get_attr_2570_oracle:
+	sh ./t40_awb_get_attr_2570_oracle.sh --mutate
+
 # openimp #2564: T40 LSC mesh of a day/night switch at the stored CT and gain (frozen stock output)
 .PHONY: t40_lsc_dn_2564_check
 t40_lsc_dn_2564_check:
