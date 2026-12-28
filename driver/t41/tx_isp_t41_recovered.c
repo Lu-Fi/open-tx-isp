@@ -4892,6 +4892,7 @@ int32_t isp_irq_handle(int32_t arg1, void* arg2);
 int32_t isp_irq_thread_handle(int32_t arg1, void *arg2);
 int32_t tx_isp_enable_irq(uintptr_t irq_ctrl, uint32_t slot);
 int32_t tx_isp_disable_irq(uintptr_t irq_ctrl, uint32_t slot);
+static void t41_irq_slot_sync(uintptr_t irq_ctrl, uint32_t slot);
 int32_t tx_isp_request_irq(uintptr_t a0, uintptr_t a1);
 void tx_isp_free_irq(uintptr_t irq_ctrl);
 int32_t ivdc_video_s_stream(void);
@@ -8804,6 +8805,8 @@ void *tx_vic_disable_irq(int32_t channel)
     }
     private_spin_unlock_irqrestore(vic +
             (int)offsetof(struct t41_vic_irq_gate, lock) + channel * 4, flags);
+    if (!ret)
+        t41_irq_slot_sync((uintptr_t)gate->lock, channel);
     t41_trace_printk(KERN_WARNING
            "t41: VIC irq disable ch=%d vic=%p irq=%u callback=%p ret=%d state=%u\n",
            channel, vic, gate->irq[channel],
@@ -15291,6 +15294,8 @@ int32_t tx_isp_enable_irq(uintptr_t irq_ctrl, uint32_t slot)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d750 origin=fragment_seed original=tx_isp_disable_irq */
+/* #2597 beyond vendor: every caller holds a spinlock with irqs off, and stock 0xd790 -> 0x840 disable_irq() may
+ * sleep there.  Mask only; the callers wait with t41_irq_slot_sync() after the unlock. */
 int32_t tx_isp_disable_irq(uintptr_t irq_ctrl, uint32_t slot)
 {
     struct t41_irq_slots *slots;
@@ -15304,8 +15309,17 @@ int32_t tx_isp_disable_irq(uintptr_t irq_ctrl, uint32_t slot)
     if (!irq)
         return -EINVAL;
 
-    private_disable_irq(irq);
+    disable_irq_nosync(irq);
     return 0;
+}
+
+/* #2597: the wait part of disable_irq(), after the caller dropped its lock. */
+static void t41_irq_slot_sync(uintptr_t irq_ctrl, uint32_t slot)
+{
+    unsigned int irq = ((struct t41_irq_slots *)(irq_ctrl + T41_IRQ_SLOT_IRQ_OFF))->irq[slot];
+
+    if (irq)
+        synchronize_irq(irq);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d76c origin=fragment_seed original=tx_isp_request_irq */
@@ -15884,12 +15898,13 @@ int32_t ivdc_activate_module(struct t41_ivdc_irq_sd *sd)
 	__private_spin_lock_irqsave((uint32_t)(uintptr_t)&ivdc->lock,
 		(uintptr_t)&flags);
 	ivdc->state = 2;
+	private_spin_unlock_irqrestore(&ivdc->lock, flags);
+	/* #2597 beyond vendor: clk_prepare() takes a mutex, not under the lock (as in the CSI) */
 	clocks = sd->clocks;
 	count = sd->clk_num;
 	if (clocks && !IS_ERR(clocks))
 		for (i = 0; i < count; ++i)
 			private_clk_prepare_enable((uint32_t)(uintptr_t)clocks[i]);
-	private_spin_unlock_irqrestore(&ivdc->lock, flags);
 	return 0;
 }
 
@@ -16315,13 +16330,17 @@ int32_t ivdc_slake_module(uintptr_t sd_addr)
 	 * open-coded ivdc_disable_irq, so no new call edge moves the unit's string pool */
 	{
 		struct t41_ivdc_irq_sd *isd = (void *)sd_addr;
+		int masked = 0;
 
 		__private_spin_lock_irqsave((uintptr_t)((char *)ivdc + 0x1bc), (uintptr_t)&flags);
 		if (isd->irqdev.disable_irq && isd->irqdev.enabled == 1) {
 			isd->irqdev.disable_irq(&isd->irqdev, 0);
 			isd->irqdev.enabled = 0;
+			masked = 1;
 		}
 		private_spin_unlock_irqrestore((char *)ivdc + 0x1bc, flags);
+		if (masked)
+			t41_irq_slot_sync((uintptr_t)&isd->irqdev, 0);
 		flags = 0;
 	}
 	t41_ivdc_quiesce(ivdc, "slake");	/* #1261 B, beyond vendor */
@@ -16331,11 +16350,11 @@ int32_t ivdc_slake_module(uintptr_t sd_addr)
 	__private_spin_lock_irqsave((uintptr_t)((char *)ivdc + 0x1bc),
 				     (uintptr_t)&flags);
 	*(uint32_t *)((char *)ivdc + 0x1b0) = 1;
-	clks = *(void ***)((char *)sd_addr + 0xf4);
+	private_spin_unlock_irqrestore((char *)ivdc + 0x1bc, flags);
+	clks = *(void ***)((char *)sd_addr + 0xf4);	/* outside the lock: clk_unprepare() takes a mutex (#2597) */
 	count = *(int32_t *)((char *)sd_addr + 0xf8);
 	while (--count >= 0)
 		private_clk_disable_unprepare(clks[count]);
-	private_spin_unlock_irqrestore((char *)ivdc + 0x1bc, flags);
 
 	return 0;
 }
@@ -16370,6 +16389,8 @@ int32_t ivdc_disable_irq(void *subdev)
     struct t41_ivdc_irq_priv *priv = sd->priv;
     uint32_t lock_addr = (uint32_t)(uintptr_t)&priv->lock;
     unsigned long flags = 0;
+    int masked = 0;
+    int32_t ret;
 
     __private_spin_lock_irqsave(lock_addr, (uintptr_t)&flags);
     /*
@@ -16381,8 +16402,12 @@ int32_t ivdc_disable_irq(void *subdev)
     if (sd->irqdev.disable_irq && sd->irqdev.enabled == 1) {
         sd->irqdev.disable_irq(&sd->irqdev, 0);
         sd->irqdev.enabled = 0;
+        masked = 1;
     }
-    return private_spin_unlock_irqrestore((void *)(uintptr_t)lock_addr, flags);
+    ret = private_spin_unlock_irqrestore((void *)(uintptr_t)lock_addr, flags);
+    if (masked)
+        t41_irq_slot_sync((uintptr_t)&sd->irqdev, 0);
+    return ret;
 }
 #line 24953
 
@@ -45994,6 +46019,7 @@ int32_t isp_interrupts_disable(uintptr_t subdev_addr, uint32_t vinum)
         (struct t41_subdev_irq_view *)(uintptr_t)subdev_addr;
     char *regs;
     unsigned long flags = 0;
+    int masked = 0;
     void (*disable_cb)(void *, unsigned int);
 
     if (!t41_kernel_data_ptr(subdev))
@@ -46020,8 +46046,11 @@ int32_t isp_interrupts_disable(uintptr_t subdev_addr, uint32_t vinum)
         subdev->irqdev.irq_enabled[0] == 1) {
         disable_cb(&subdev->irqdev, 0);
         subdev->irqdev.irq_enabled[0] = 0;
+        masked = 1;
     }
     private_spin_unlock_irqrestore(&subdev->irqdev, flags);
+    if (masked)
+        t41_irq_slot_sync((uintptr_t)&subdev->irqdev, 0);
     t41_note(
            "t41: ISP interrupts disabled subdev=%p vinum=%u callback=%p state=%u\n",
            subdev, vinum, disable_cb, subdev->irqdev.irq_enabled[0]);

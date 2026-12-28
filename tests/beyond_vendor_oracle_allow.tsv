@@ -11,3 +11,9 @@ t21	tx_isp_enable_irq	#1969	check_t21_rev1224b
 t21	tx_isp_disable_irq	#1969	check_t21_rev1224b
 t21	tisp_event_push	#1976	check_t21_rev1224b
 t30	validate_motion_vectors	#2226	t30_dis_mv_bound_2226_check
+t41	tx_isp_disable_irq	#2597	t41_irq_disable_2597_check
+t41	tx_vic_disable_irq	#2597	t41_irq_disable_2597_check
+t41	isp_interrupts_disable	#2597	t41_irq_disable_2597_check
+t41	ivdc_disable_irq	#2597	t41_irq_disable_2597_check
+t41	ivdc_slake_module	#2597	t41_irq_disable_2597_check
+t41	ivdc_activate_module	#2597	t41_irq_disable_2597_check

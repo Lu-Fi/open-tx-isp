@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T41 waits for a running interrupt handler outside the spinlock (openimp #2597)
+
+- `tx_isp_disable_irq` was called with a spinlock held and interrupts off, and `disable_irq()` may sleep: a kernel with
+  DEBUG_ATOMIC_SLEEP printed "BUG: sleeping function called from invalid context" at every stream stop. Stock does the
+  same (0x338c, 0x72a24, 0xf1dc). No handler of the driver wakes its irq thread or takes these locks, so it was a
+  message, not a deadlock.
+- The line is now masked with `disable_irq_nosync` under the lock and `synchronize_irq` follows after the unlock, in all
+  four places. The IVDC clocks are switched outside the IVDC lock (`clk_prepare` takes a mutex).
+- Guard: `tests/check_t41_irq_disable_2597.sh`, 8 mutants. DEVICELINE
+
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
 - The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its
