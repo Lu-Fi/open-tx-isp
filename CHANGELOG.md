@@ -128,6 +128,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T40 failed STREAMON is taken back (openimp #2122)
+- A STREAMON that failed in one stage kept the use counts of core interrupt, VIC and CSI and its output bit, although STREAMOFF is
+  refused on such a channel: the pipeline never stopped again, or was parked half started and the next STREAMON answered success. The
+  start is now taken back; a channel that already streams goes on.
+- The bring-up switch `core_isr_oem_frame_event` (4-byte event descriptor where stock has 32 bytes) is gone. That was the open rest
+  of #2122.
+- Test: `t40_pipe_park_1207_host.sh` with failing starts (red before). Host proof only.
+
 ## 2026-12-28: T40 WDR block setter at the stock offsets (openimp #1758)
 - `/dev/tisp` SET 0x03 (WDR block, `tisp_wdr_param_array_set_intel`): 88 copies went to four times the stock offset and the deghost
   flag to an address far behind its variable. Rewritten with the byte offsets of the stock module (0x4285c); without WDR blocks it
