@@ -6399,3 +6399,9 @@ t41_antiflick_keep_2579_check:
 CHECK_TARGETS += t41_wdr_ev_2156_check
 t41_wdr_ev_2156_check:
 	sh ./check_t41_wdr_ev_2156.sh --mutate
+
+# openimp #2597 (beyond vendor): no disable_irq / synchronize_irq / clk_prepare with a spinlock held (T41)
+.PHONY: t41_irq_disable_2597_check
+CHECK_TARGETS += t41_irq_disable_2597_check
+t41_irq_disable_2597_check:
+	sh ./check_t41_irq_disable_2597.sh --mutate
