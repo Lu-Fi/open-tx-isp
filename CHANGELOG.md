@@ -11,6 +11,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   init list. Beyond the vendor list. Device: PRJ007 module, all four flip modes and a start after mirror + flip with right colours.
 - Test: `check_t32_gc4653_window.sh` replays the start after each flip mode, red on the old source, 7 mutants.
 
+## 2026-12-28: T31 digital gain pinned before the first frame is kept (openimp #2580)
+- SetAeAttr with only the ISP or the sensor digital gain pinned, before the first frame: frame 1 overwrote the pin with the AE result and
+  the gain hold then kept that value (since #1879). The pin now applies from frame 1; gains without a value take that frame's result.
+- Test: `t31_dgain_pin_2580_check` (red before, 6 mutants). Host proof only.
+
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
 - Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both

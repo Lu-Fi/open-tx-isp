@@ -6008,9 +6008,12 @@ static void tisp_set_ae0_ag(uint32_t ag, uint32_t dg)
      * skipped in data_b2f04 instead. */
 
     /* OEM: Handle tisp_ae_ctrls override */
-    if (tisp_ae_gain_hold_active() && (tisp_ae_ctrls[0] != 0 || tisp_ae_ctrls[1] != 0)) {     /* a freeze before the first frame keeps that frame */
+    if (tisp_ae_ctrls[0] != 0) {
         ag = tisp_ae_ctrls[1];
         dg = fix_point_mult2_32(q, tisp_ae_ctrls[2], tisp_ae_ctrls[4]);
+    } else if (tisp_ae_gain_hold_active()) {    /* a word still 0 (before the first frame) takes this frame's gain */
+        ag = tisp_ae_ctrls[1] ? tisp_ae_ctrls[1] : ag;
+        dg = fix_point_mult2_32(q, tisp_ae_ctrls[2] ? tisp_ae_ctrls[2] : one_q, tisp_ae_ctrls[4] ? tisp_ae_ctrls[4] : dg);
     }
 
     if (ag == 0)
