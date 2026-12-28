@@ -1113,6 +1113,10 @@ stream runs.
   frame path not ported, #1431 / #1384), and the lifted body differed from stock in three places, so a later port must
   start from the stock function, not from git history. The proc write handler in use is `t40_video_input_cmd_set`
   (#1103). Rows in `audit/removed_unreachable.tsv` (class `dead-1223`).
+- 2026-12-28, openimp #1467: `tisp_awb_main_sel_en` removed (class `dead-1228`).  The vendor `tisp_main_init` calls it
+  with 0; ours allocates `stMainAwbInter` in `regtrace_awb_main_inter_alloc`, and the byte it sets (13586) has no reader in
+  the vendor ko (only the two `sb` at 0x34b24 / 0x34e08).  The second-sensor chain (`tisp_ae_sec_init`, `tisp_gsm_sec_*`) stays:
+  live vendor caller, named by guards.
 - 2026-12-22, openimp #1693: the WDR register refresh functions `tisp_wdr_default_reg_refresh`,
   `tisp_wdr_direct_reg_refresh`, `tisp_wdr_softout_reg_refresh` and the tuning getter `tisp_wdr_param_array_get` are
   readable C from the stock functions (b311092b 0x3e228 / 0x3e618 / 0x3e98c / 0x42340).  Still not reachable (WDR mode is
