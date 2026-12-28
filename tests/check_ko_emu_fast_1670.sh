@@ -16,7 +16,12 @@ P=../tools/ko_emu/ko_emu.py
 grep -q 'UC_HOOK_BLOCK, self._on_block' $P && grep -q 'def _relocate_rel' $P || { echo "check_ko_emu_fast_1670: FAIL fast path missing"; exit 1; }
 rc=0; L=$(mktemp "${TMPDIR:-/tmp}/koemu.XXXXXX")
 for c in 3000 200000; do
-	python3 ./ko_emu_fast_1670.py $KOS --fns 40 --cases 3 --cap $c > $L 2>&1 || rc=1; tail -4 $L
+	python3 ./ko_emu_fast_1670.py $KOS --fns 40 --cases 3 --cap $c > $L 2>&1; r=$?
+	[ $r = 0 ] || rc=1
+	# #2377: rc >= 128 = the python process died on a signal (unicorn SIGSEGV after a fetch fault in the exact per-insn
+	# mode on the T31 merge-oracle module 86b9235f), not a verdict of the comparison: say so
+	[ $r -lt 128 ] || echo "check_ko_emu_fast_1670: FAIL unicorn/harness crashed (signal $((r - 128)), not a comparison result; openimp #2377)"
+	tail -4 $L
 done
 rm -f $L
 [ $rc = 0 ] || { echo "check_ko_emu_fast_1670: FAIL"; exit 1; }

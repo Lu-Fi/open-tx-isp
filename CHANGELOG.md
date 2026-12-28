@@ -29,6 +29,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `t31_ae0_tune2_check`, the whole stock `ae0_tune2` against ours in Unicorn (openimp #2044). It is also the proof of
   the changes the self oracles `ae0tune`, `aesp1126` and `flk1161` apply to their old trees. Device proof: see the issue.
 
+## 2026-12-28: tests: ko_emu_fast_1670_check names a crashing unicorn as a crash, not a verdict (openimp #2377)
+- With the T31 merge-oracle module 86b9235f the exact (per-instruction hook) emulator dies with SIGSEGV after a
+  UC_ERR_FETCH_UNMAPPED call (minimal case: `tisp_set_fps(0x7fffffff, 0x60000100, 64, 255, 0x60000100, 0x2b74be26)` then
+  `tisp_dmsc_param_array_get(0x60000000, 1, 0, 0x60000000, 1000, 0x7fffffff)`, cap 3000). The check still fails (it must
+  stay red until the emulator is fixed) but now prints "unicorn/harness crashed (signal N ...)".
+
 ## 2026-12-28: tests: harness sed patches of t41_dfg_host / flicker_plus_oracle / t41_vae_diff must apply (openimp #1886)
 - Each script now stops with "FAIL ... patch did not apply (source text changed)" when one of its text patches of the
   driver headers matches nothing. t41_dfg_host found a dead one at once: its `dfg.h` range-test sed has matched nothing
