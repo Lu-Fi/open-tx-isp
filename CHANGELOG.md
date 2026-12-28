@@ -33,6 +33,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the scaler cache no longer leave a half-done state behind.
 - Guard: `tests/check_t41_lows_2161.sh`, 12 mutants.
 
+## 2026-12-28: T41 debug nodes and IVDC line buffer (openimp #2160)
+
+- IVDC: a wrong `direct_mode` is refused before the line buffer is taken, and a second REQBUFS frees the first buffer.
+  Stock (0xf61c) loses the buffer in both cases.
+- `/proc/jz/isp` commands: the text ends where the caller ended it, arguments are no longer read from the last command or
+  from the heap behind it.
+- RAW inject tool: one lock for the buffer, the proc entries go before the buffer. The heap census is for root only, reads
+  nothing while the input is stopped and leaves the LCE RAM ports alone.
+- Guard: `tests/check_t41_lows_2160.sh`, 7 mutants; the pad event and vic command oracles know the differences.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

@@ -6542,6 +6542,12 @@ ORACLES += t40_user_ctrl_2132_check
 t40_user_ctrl_2132_check:
 	sh ./check_t40_user_ctrl_2132.sh --mutate
 
+# openimp #2160: T41 proc command text, IVDC line buffer, RAW inject lock, heap census gate
+.PHONY: t41_lows_2160_check
+CHECK_TARGETS += t41_lows_2160_check
+t41_lows_2160_check:
+	sh ./check_t41_lows_2160.sh --mutate
+
 # openimp #2161: T41 TOP bypass lock, module control order, ratios, AF settings, AE statistics lock
 .PHONY: t41_lows_2161_check
 CHECK_TARGETS += t41_lows_2161_check

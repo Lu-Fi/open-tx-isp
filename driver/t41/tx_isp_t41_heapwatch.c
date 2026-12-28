@@ -87,6 +87,14 @@ static void t41_hw_print_ring(void)
 }
 
 int32_t system_reg_read(int32_t arg1);
+extern bool t41_isp_regs_live(void);
+
+/* Read ports that move on when read: MSCA completion FIFO, LCE histogram RAM. */
+static bool t41_hw_read_port(u32 r)
+{
+	return (r >= 0xf0100 && r < 0xf0400 && ((r & 0xff) == 0x74 || (r & 0xff) == 0x8c)) ||
+	       r == 0x501c8 || r == 0x501d8 || r == 0x50208 || r == 0x50218;
+}
 
 /* Which ISP register still points near the hit?  Only blocks the driver
  * itself programs are scanned. */
@@ -105,9 +113,7 @@ static void t41_hw_scan_regs(const void *hit)
 		for (r = win[w].start; r < win[w].end; r += 4) {
 			u32 v;
 
-			/* MSCA completion FIFO pops are destructive reads. */
-			if (r >= 0xf0100 && r < 0xf0400 &&
-			    ((r & 0xff) == 0x74 || (r & 0xff) == 0x8c))
+			if (t41_hw_read_port(r))
 				continue;
 			v = (u32)system_reg_read((int32_t)r);
 			u32 pv = v & 0x1fffffffU;
@@ -138,8 +144,7 @@ static void t41_hw_dma_census(const char *where)
 		for (r = pages[pg]; r < pages[pg] + 0x1000; r += 4) {
 			u32 v, pv;
 
-			if (r >= 0xf0100 && r < 0xf0400 &&
-			    ((r & 0xff) == 0x74 || (r & 0xff) == 0x8c))
+			if (t41_hw_read_port(r))
 				continue;
 			v = (u32)system_reg_read((int32_t)r);
 			pv = v & 0x1fffffffU;
@@ -390,11 +395,13 @@ void t41_heapwatch_stop(void)
 static int t41_hw_census_get(char *buf, const struct kernel_param *kp)
 {
 	(void)kp;
+	if (!t41_isp_regs_live())	/* clocks may be off (openimp #2160) */
+		return scnprintf(buf, PAGE_SIZE, "input stopped\n");
 	t41_hw_dma_census("read");
 	return scnprintf(buf, PAGE_SIZE, "see dmesg\n");
 }
 static const struct kernel_param_ops t41_hw_census_ops = {
 	.get = t41_hw_census_get,
 };
-module_param_cb(t41_heap_census, &t41_hw_census_ops, NULL, 0444);
+module_param_cb(t41_heap_census, &t41_hw_census_ops, NULL, 0400);
 
