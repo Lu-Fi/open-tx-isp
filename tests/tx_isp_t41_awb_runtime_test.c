@@ -115,6 +115,7 @@ int main(void)
 {
     unsigned int config[2]={480,480},i,n,values[7]={0},pm[110],*cursor=pm;
     struct t41_awb_runtime *s;
+    const void *dma;
     unsigned char freeze=1,parameters[T41_AWB_PARAM_BYTES];
     assert((uintptr_t)calibration<=UINT32_MAX); /* Compile host harness -no-pie. */
     tparamsP_storage[0]=(uintptr_t)calibration; fixture();
@@ -126,6 +127,7 @@ int main(void)
     fail_alloc=0; t41_awb_gain_put16(calibration+0x978+0xc6e,0);
     assert(t41_native_awb_init(0,config)==-EINVAL && !allocations && !writes);
     fixture(); assert(!t41_native_awb_init(0,config)); s=t41_native_awb_object(0);
+    dma=s->dma;
     assert(s && allocations==2 && t41_awb_ready[0] && t41_native_awb_init(0,config)==-EBUSY);
     assert(s->info[0]==(uint32_t)(uintptr_t)s->saved.p && s->info[1]==(uint32_t)(uintptr_t)s->saved.s);
     assert(!memcmp(saved_calibration,calibration,sizeof(calibration)));
@@ -226,10 +228,12 @@ int main(void)
         unsigned int a=i<47 ? 0x18004+i*4 : i<51 ? 0x4004+(i-47)*4 : 0x5004+(i-51)*4;
         assert(pm[i*2]==a && pm[i*2+1]==registers[a/4]);
     }
-    assert(!t41_native_awb_deinit(0) && !allocations && !awb_info[0] && !t41_awb_ready[0]);
+    /* the DMA block stays for the next init (openimp #2169) */
+    assert(!t41_native_awb_deinit(0) && allocations==1 && t41_awb_dma_keep==dma && !awb_info[0] && !t41_awb_ready[0]);
     assert(!tpm_cb_storage[3] && !tpm_cb_storage[4] && !tpm_cb_storage[5]);
-    assert(!t41_native_awb_deinit(0) && !allocations);
-    assert(!t41_native_awb_init(0,config) && !t41_native_awb_deinit(0));
+    assert(!t41_native_awb_deinit(0) && allocations==1);
+    allocation_calls=0; assert(!t41_native_awb_init(0,config) && allocation_calls==1 && t41_native_awb_object(0)->dma==dma && !t41_native_awb_deinit(0));
+    private_kfree(t41_awb_dma_keep);
     assert(!locks && !spins && !allocations);
     puts("T41 AWB adapter: private calibration, frame publication, controls, IRQ drain, PM and failure unwinding PASS");
     return 0;

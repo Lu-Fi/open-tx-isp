@@ -33,6 +33,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   start counted as failed, a failed one as good. The four branches are readable C now; MIPI is unchanged.
 - Oracle against the stock function, guard `tests/check_t41_vic_start_1659.sh`. No board with such a sensor here.
 
+## 2026-12-28: T41 module needs less memory: lab tools only on request, one AWB DMA block (openimp #2169)
+
+- Heap watch, proc entry watch, RAW inject and the AWB statistics dump are only built with `TX_ISP_T41_DEBUG_TOOLS=y`.
+  Default module: text 673213 -> 659385, bss 38864 -> 35648 bytes. `tools/rawchart` needs the option.
+- The 128 KiB AWB DMA block is taken once and kept until rmmod. Stock takes it again at every start (order 5) and frees
+  it while the block address is still in the register.
+- The TMO map workspaces go back when the stream ends, not only at rmmod.
+- Guard: `tests/check_t41_debug_tools_2169.sh`, 6 mutants.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

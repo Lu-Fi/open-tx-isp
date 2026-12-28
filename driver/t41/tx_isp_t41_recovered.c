@@ -40213,6 +40213,11 @@ int32_t tisp_tmo_deinit(uint32_t chan_id)
     callbacks[60 / 4] = 0;
     callbacks[64 / 4] = 0;
     callbacks[68 / 4] = 0;
+    /* the map workspaces come back with the next frame of the next stream (openimp #2169) */
+    vfree(t41_tmo_map_ws);
+    t41_tmo_map_ws = NULL;
+    vfree(t41_tmo_mxu3_ws);
+    t41_tmo_mxu3_ws = NULL;
     mutex_unlock(&t41_tmo_map_lock);
     return 0;
 }
@@ -47116,6 +47121,8 @@ void cleanup_module(void)
 	vfree(t41_tmo_mxu3_ws);
 	t41_tmo_mxu3_ws = NULL;
 	cancel_work_sync(&t41_dn_bank_work);
+	private_kfree(t41_awb_dma_keep);
+	t41_awb_dma_keep = NULL;
 	t41_heapwatch_step("exit:works");
 	t41_heapwatch_stop();
 }
