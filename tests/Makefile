@@ -3557,6 +3557,7 @@ t32_ydns_thr_1321_check:
 
 t32_gc4653_port_check:
 	sh ./check_t32_gc4653_port.sh ../sensor-src/t32/gc4653.c
+	sh ./check_t32_gc4653_window.sh ../sensor-src/t32/gc4653.c --mutate
 
 # T32 isp-m0 vendor ISP INFO Ae / AWB / GIB items for the light-box sampler (openimp #1345)
 t32_ispinfo_1345_check:

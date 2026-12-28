@@ -705,6 +705,27 @@ static int sensor_write_array(struct tx_isp_subdev *sd, struct regval_list *vals
 	return 0;
 }
 
+/*
+ * Window start of the unflipped picture, the values of gc4653_flip_win[0].  The soft reset at the head of
+ * the init lists (0x03fe 0xf0) leaves 0x0347 and 0x0a73 alone and the vendor lists do not write them: after
+ * a mirror session the next start read from row 3 instead of 2, one Bayer row off (magenta picture), also
+ * across a camera restart on boards without a sensor reset line.  Not in the vendor sensor module.
+ */
+static struct regval_list gc4653_window_normal[] = {
+	{0x0101, 0x00},
+	{0x0a73, 0x60},
+	{0x0347, 0x02},
+	{0x0352, 0x08},
+	{0x0354, 0x08},
+	{SENSOR_REG_END, 0x00},
+};
+
+static int sensor_write_init(struct tx_isp_subdev *sd, struct regval_list *regs) {
+	int ret = sensor_write_array(sd, regs);
+
+	return ret ? ret : sensor_write_array(sd, gc4653_window_normal);
+}
+
 static int sensor_reset(struct tx_isp_subdev *sd, struct tx_isp_initarg *init) {
 	return 0;
 }
@@ -863,7 +884,7 @@ static int sensor_s_stream(struct tx_isp_subdev *sd, struct tx_isp_initarg *init
 
 	if (init->enable) {
 		if (sensor->video.state == TX_ISP_MODULE_DEINIT) {
-			ret = sensor_write_array(sd, wsize->regs);
+			ret = sensor_write_init(sd, wsize->regs);
 			if (ret)
 				return ret;
 			sensor->video.state = TX_ISP_MODULE_INIT;
@@ -1159,7 +1180,7 @@ static int sensor_set_wdr(struct tx_isp_subdev *sd, int wdr_en) {
 	private_gpio_direction_output(reset_gpio, 1);
 	private_msleep(1);
 
-	ret += sensor_write_array(sd, wsize->regs);
+	ret += sensor_write_init(sd, wsize->regs);
 	ret += sensor_write_array(sd, sensor_stream_on);
 
 	return 0;
