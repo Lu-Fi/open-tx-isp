@@ -20,7 +20,7 @@ done <<'LIST'
 2@frame_channel_open / frame_channel_release do not free the queue at its base (#1914, #1758)@    __vb2_queue_free(channel->vb2_queue, channel->buffer_count);
 1@__vb2_queue_free does not subtract the release count (#1914)@    queue->num_buffers -= (uint32_t)release_count;    /* stock 0xdd34: subu a1,a1,s4 */
 0@frame_channel_release frees the queue at +176 (#1758)@__vb2_queue_free(channel->vb2_queue + 132
-0@frame_channel_reqbufs calls __vb2_queue_free with one argument (#1914)@(uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_free)(s4);
+0@a one-argument __vb2_queue_free call is back (#1914)@(uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_free)(s4);
 1@csi_video_s_stream does not read the bus type through the attribute pointer (#1915)@    if (*(int32_t *)((char *)T40_CSI_CH_ATTR(sd, channel) + REGTRACE_CSI_CH_ACTIVE_OFFSET) != 1)
 1@Tzn_Msca_Shd_Sta does not return the busy bit (#1916)@    return system_reg_read(MSCA_SHADOW_STATUS_REG) & 0x100;
 3@a busy return of a Shd writer keeps the state lock (#1916, #1782)@SHD dma is busy, write reg value is err\n"
