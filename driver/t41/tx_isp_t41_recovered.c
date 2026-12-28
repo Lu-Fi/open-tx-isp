@@ -2176,7 +2176,7 @@ static uint32_t af_buf_info[2], af_info[2];
 static uint32_t pst_awb_ct_detect[2], awb_info[2];
 static uint32_t bcsh_info;
 static uint32_t blc_info[2];
-static uint32_t cdns_info, chx_shd_flags, clk_cnt_39069;
+static uint32_t cdns_info, chx_shd_flags __attribute__((used)), clk_cnt_39069;	/* written like stock (0x63420), never read (openimp #1865) */
 static uint32_t cls, csc_switch, csc_version_now, ctl_table, defog_info, deghost_en, diffLast2Later;
 static uint32_t dmsc_debug_flags, dpc_info[2], dmsc_info[2], dump_csd;
 /* openimp #1165: stock u64 [2] each (.bss 0x3ee8 / 0x3ef8), [2 * ch] = low word; own section keeps the .bss layout */
