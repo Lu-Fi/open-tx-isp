@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T10/T20 bring-up switches are no longer writable, dead lifted code removed (openimp #1958)
+
+- `t20_irq_allow_mask`, `t20_frame_end_stage`, `t20_fsm_irq_allow_mask`, `t20_fsm_event_allow_mask`, `t20_cmos_irq_stage`
+  and `t20_simple_awb_static_only` sat in the interrupt and event path; one sysfs write stopped the frames or left a
+  sensor group open. They are constants now and parameters only with `TX_ISP_TRACE=y`. The 3.10 kernel refuses a
+  module load with an unknown parameter: remove them from an own `/etc/modules.d` file (our images never set them).
+- 19 lifted functions without a caller and 935 lines under `#if 0` are gone (1465 lines, module bytes unchanged). The
+  others of the list are pinned by the vendor oracles and stay; the compiler leaves them out of the module.
+- Guard: `tests/check_t20_switches_1958.sh`, 6 mutants. T20 module 2024 bytes smaller. The camera check is owed.
+
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
 - The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its

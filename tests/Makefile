@@ -6459,3 +6459,9 @@ t41_antiflick_keep_2579_check:
 CHECK_TARGETS += t41_wdr_ev_2156_check
 t41_wdr_ev_2156_check:
 	sh ./check_t41_wdr_ev_2156.sh --mutate
+
+# openimp #1958: T10/T20 bring-up switches are no parameters in a release build
+.PHONY: t20_switches_1958_check
+CHECK_TARGETS += t20_switches_1958_check
+t20_switches_1958_check:
+	sh ./check_t20_switches_1958.sh --mutate
