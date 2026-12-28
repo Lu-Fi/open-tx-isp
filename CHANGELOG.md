@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: tests: a guard script that no Makefile target / build script / test names fails the check (openimp #1918)
+- New `tests_wired_1918_check` (`tests/check_tests_wired_1918.py --mutate`): every `tests/*.sh|py` must be named by
+  the Makefile, a `*.mk`, `build_local.sh`, `.github` or another test; the only exception (`mutant_audit.sh`, a manual
+  tool) is listed with its reason and a stale entry fails too. The four guards named in the issue were wired earlier
+  (t41_fs_pm_1472, t23/t32 dqbuf_signal, t40_rmmod_slake); this keeps a new one from being forgotten.
+
 ## 2026-12-28: tests: a skipped check fails under a strict flag in make check / check-par; two exit-0 skips closed (openimp #2484)
 - `make check` and `make check-par` now exit 1 when any item skipped and `T40_ORACLE_STRICT`, `T41_ORACLE_STRICT` or
   `ORACLE_STRICT` is set (message "FAILED (strict, openimp #2484)" with the skipped names); without the flag the run is
