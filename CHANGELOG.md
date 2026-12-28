@@ -176,6 +176,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A restart after SetSensorFPS to a lower rate sent the last integration time (gc4653: up to 4492 lines) into the shorter frame of the
   start rate (1500 lines), and the AE took it for the exposure of the first picture. Lines and EV are now limited to the new session.
 - Test: `start_exposure_2533` (red before, 10 more mutants). Host proof only.
+## 2026-12-28: T20 T10 session start after the light came on (openimp #2591, beyond vendor)
+- A session that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene moves the exposure by the whole AE error in
+  the first frames (`driver/common/tx_isp_ae_start.h`), then the stock integrator runs. Wyze .107, kept exposure 3.7 stops too bright:
+  7 pictures more than 1.6 x too bright instead of 18, within 10 % at 21 instead of 34.
+- Test: `start_exposure_2533_check` (closed loop of the real `ae_calculate_exposure`, 1 to 9 stops). T10 host proof and build only.
 
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
