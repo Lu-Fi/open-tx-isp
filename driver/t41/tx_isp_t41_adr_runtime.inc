@@ -47,18 +47,15 @@ static struct t41_adr_runtime *t41_adr_object(void)
 
 static int t41_adr_restore_locked(void)
 {
-    uint32_t *top = (uint32_t *)(void *)top_bypass_global;
     if (t41_adr_bypass < 0) return t41_top_restore_bypass(BIT(7));
     if (t41_adr_bypass > 1) return -EINVAL;
-    *top = (*top & ~BIT(7)) | (t41_adr_bypass ? BIT(7) : 0);
-    system_reg_write(0x40, *top);
+    t41_top_rmw(BIT(7), t41_adr_bypass ? BIT(7) : 0);
     return 0;
 }
 
 static void t41_adr_hold_locked(struct t41_adr_runtime *s)
 {
-    ((uint32_t *)(void *)top_bypass_global)[0] |= BIT(7);
-    system_reg_write(0x40, ((uint32_t *)(void *)top_bypass_global)[0]);
+    t41_top_rmw(0, BIT(7));
     s->restore_top = 1;
 }
 

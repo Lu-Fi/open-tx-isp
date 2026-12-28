@@ -2596,13 +2596,13 @@ static void t41ae_api_long_process(u32 ch)
 	unsigned long flags;
 	u32 total, sum = 0, i, k;
 
-	local_irq_save(flags);
+	spin_lock_irqsave(&t41_ae_last_lock, flags);
 	memcpy(ae_api_tmp_storage, st, 900);
-	local_irq_restore(flags);
+	spin_unlock_irqrestore(&t41_ae_last_lock, flags);
 	memcpy(cur->hist, st->hist, sizeof(cur->hist));
-	local_irq_save(flags);
+	spin_lock_irqsave(&t41_ae_last_lock, flags);
 	memcpy((u8 *)cur + offsetof(struct t41_vae_hist_api, thr), (const u8 *)last + offsetof(struct t41_vae_hist_api, thr), 8);
-	local_irq_restore(flags);
+	spin_unlock_irqrestore(&t41_ae_last_lock, flags);
 
 	for (k = 0; k < 5; k++)
 		cur->band[k] = 0;
@@ -2626,7 +2626,7 @@ static void t41ae_api_long_process(u32 ch)
 		cur->band[0] = 65535 - cur->band[4] - (cur->band[1] + cur->band[2] + cur->band[3]);
 	}
 
-	local_irq_save(flags);
+	spin_lock_irqsave(&t41_ae_last_lock, flags);
 	memcpy(last->hist, cur->hist, sizeof(last->hist));
 	for (i = 1; i < 256; i++) {
 		last->hist[i] <<= 2;
@@ -2634,7 +2634,7 @@ static void t41ae_api_long_process(u32 ch)
 	}
 	last->hist[0] = (u32)st->stat_w * st->stat_h - sum;
 	memcpy(last->band, cur->band, sizeof(last->band));
-	local_irq_restore(flags);
+	spin_unlock_irqrestore(&t41_ae_last_lock, flags);
 }
 
 /*
