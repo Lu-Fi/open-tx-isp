@@ -20274,9 +20274,9 @@ static int regtrace_isp_m0_apply_hue(uint8_t hue)
     if (!t40_bcsh.ready)
         return -ENODEV;
 
-    /* Match OEM tisp_bcsh_s_hue: map 0..255 onto 0..120 degrees, mark
-     * the CT transform dirty, update it, retain the unscaled user value. */
-    degrees = ((uint32_t)hue * 120U + 255U) >> 8;
+    /* Match OEM tisp_bcsh_s_hue (0x6af78): map 0..255 onto 1..120 degrees (0 gives 1: the signed division of -1 is 0),
+     * mark the CT transform dirty, update it, retain the unscaled user value. */
+    degrees = (uint32_t)(((int32_t)hue * 120 - 1) / 256 + 1);
     degrees = min_t(uint32_t, degrees, 120U);
     t40_bcsh.in[BI_BUSY] = 1U;
     t40_bcsh.in[BI_HUE] = (uint8_t)degrees;
@@ -61041,38 +61041,50 @@ int32_t tisp_set_fps(uint32_t channel, uint32_t fps)
     return 0;
 }
 
+/* Stock tisp_set_{saturation,contrast,sharpness,brightness,bcsh_hue} (e48557c2 0x7223c ..) keep the user byte in the
+ * attribute block as well: three bytes per control, one per input. */
+static void t40_tattr_ctrl(uint32_t channel, uint32_t off, uint32_t value)
+{
+    uint8_t *t = (uint8_t *)(uintptr_t)tisp_tattr;
+
+    if (t && channel < 3U)
+        t[off + channel] = (uint8_t)value;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000720f4 origin=fragment_seed original=tisp_set_brightness */
 int32_t tisp_set_brightness(uint32_t channel, uint32_t value)
 {
-    /* the control the tuning ioctl uses; input 1 is not supported (#2132) */
-    return channel ? 0 : regtrace_isp_m0_set_brightness((uint8_t)value);
+    int32_t ret = channel ? 0 : regtrace_isp_m0_set_brightness((uint8_t)value);   /* input 1 is not supported (#2132) */
+
+    t40_tattr_ctrl(channel, 9U, value);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072150 origin=fragment_seed original=tisp_set_sharpness */
 int32_t tisp_set_sharpness(uint32_t channel, uint32_t value)
 {
-    /* the control the tuning ioctl uses; input 1 is not supported (#2132) */
-    return channel ? 0 : regtrace_isp_m0_set_sharpness((uint8_t)value);
+    int32_t ret = channel ? 0 : regtrace_isp_m0_set_sharpness((uint8_t)value);   /* input 1 is not supported (#2132) */
+
+    t40_tattr_ctrl(channel, 6U, value);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000721ac origin=fragment_seed original=tisp_set_saturation */
-/*
- * Saturation set-control entry point (twin: t31 tisp_set_saturation).
- * The recovered T40 image is only a call into tisp_bcsh_saturation; that
- * helper loops forever in the lifted unit, so the attribute store and the
- * zero return written after it are unreachable in the compiled image.
- */
 int32_t tisp_set_saturation(uint32_t channel, uint32_t value)
 {
-    /* the control the tuning ioctl uses; input 1 is not supported (#2132) */
-    return channel ? 0 : regtrace_isp_m0_set_saturation((uint8_t)value);
+    int32_t ret = channel ? 0 : regtrace_isp_m0_set_saturation((uint8_t)value);   /* input 1 is not supported (#2132) */
+
+    t40_tattr_ctrl(channel, 0U, value);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072204 origin=fragment_seed original=tisp_set_contrast */
 int32_t tisp_set_contrast(uint32_t channel, uint32_t value)
 {
-    /* the control the tuning ioctl uses; input 1 is not supported (#2132) */
-    return channel ? 0 : regtrace_isp_m0_set_contrast((uint8_t)value);
+    int32_t ret = channel ? 0 : regtrace_isp_m0_set_contrast((uint8_t)value);   /* input 1 is not supported (#2132) */
+
+    t40_tattr_ctrl(channel, 3U, value);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072260 origin=fragment_seed original=tisp_set_csc_attr */
@@ -61270,8 +61282,10 @@ struct t40_isp_channel_par {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072b08 origin=fragment_seed original=tisp_set_bcsh_hue */
 int32_t tisp_set_bcsh_hue(uint32_t channel, uint32_t value)
 {
-    /* the control the tuning ioctl uses; input 1 is not supported (#2132) */
-    return channel ? 0 : regtrace_isp_m0_set_hue((uint8_t)value);
+    int32_t ret = channel ? 0 : regtrace_isp_m0_set_hue((uint8_t)value);   /* input 1 is not supported (#2132) */
+
+    t40_tattr_ctrl(channel, 12U, value);
+    return ret;
 }
 
 /* Pointer-table tail of an AE context (pst{Main,Sec}AeOri) carrying the

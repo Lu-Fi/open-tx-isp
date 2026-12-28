@@ -11,6 +11,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   premerge guardscan reported ANCHOR/FUNC. The duplicate was not run by anything (it already failed on the T21 notify
   text); it is removed. The real guard `.sh` has none of the three names and still kills its 3 mutants.
 
+## 2026-12-28: T40 picture controls keep their attribute byte, hue 0 like stock (openimp #2132)
+
+- `tisp_set_saturation`, `_contrast`, `_sharpness`, `_brightness` and `_bcsh_hue` store the user byte in the tuning attribute block
+  (offsets 0, 3, 6, 9, 12 + input) as the stock module does; the store was missing. No visible effect, nothing reads the bytes yet.
+- Hue 0 turned the colours by 0 degrees, stock turns by 1 (signed division, 0x6af78). All other values were equal.
+- Hand specs with valid blocks for these controls, the WDR block setter (#1758) and the GIB gain update (#2133): equal to stock.
+  The automatic specs ran them on NULL blocks. Three rows in docs/BEYOND_VENDOR.md.
+- Test: `check_t40_user_ctrl_2132.sh` (red before, 5 mutants). Host proof only.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

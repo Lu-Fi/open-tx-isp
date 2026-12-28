@@ -6535,3 +6535,9 @@ ORACLES += t40_dev1906_check
 .PHONY: t40_dev1906_check
 t40_dev1906_check:
 	sh ./check_t40_dev1906.sh --mutate
+
+CHECK_TARGETS += t40_user_ctrl_2132_check
+ORACLES += t40_user_ctrl_2132_check
+.PHONY: t40_user_ctrl_2132_check
+t40_user_ctrl_2132_check:
+	sh ./check_t40_user_ctrl_2132.sh --mutate
