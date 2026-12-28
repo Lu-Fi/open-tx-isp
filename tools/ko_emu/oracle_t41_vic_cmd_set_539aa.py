@@ -197,6 +197,9 @@ def expect(c, v):
     # 0 in this harness) and arms the MDMA with it; ours takes 0 = no buffer without the conversion
     log[:] = [x for x in log if x != ("virt_to_phys", 0)]
     if cmdbuf and ("kfree", cmdbuf) not in log and ("kmalloc", c["count"] + 1, 0x24000c0) in log[:1]: log.append(("kfree", cmdbuf))
+    # openimp #2160: the second argument of "snapraw N" starts at the end of the text when nothing follows (the vendor reads on)
+    pos = [n for n, x in enumerate(log) if x[0] == "simple_strtoull"]
+    if len(pos) > 1 and c["count"] < 33 and log[pos[1]][1] > ("CMD", c["count"]): log[pos[1]] = ("simple_strtoull", ("CMD", c["count"])) + log[pos[1]][2:]
     exhausted = sum(1 for x in v["wres"] if x & 0x80000000) >= 600 and bool(v["wres"][-1] & 0x80000000)   # the 600 tries are shared by both WDR passes
     armed = exhausted or any(x == 0 for x in v["wres"])
     return log, armed, exhausted
@@ -214,6 +217,10 @@ def main():
             co = mutated(c, a.mutate, rnd)
             if co is None: continue
         v, o = V.run(c), O.run(co); ran += 1
+        # openimp #2160 (beyond vendor): the command text ends at count, the vendor keeps what lies behind it
+        if not c["cfu"] and any(x[0] == "copy_from_user" for x in v["log"]):
+            if c["count"] < 33: v["st"] = v["st"][:68 + c["count"]] + bytes(33 - c["count"])
+            elif c["km"][0]: v["mem"] = v["mem"][:CMDH + c["count"]] + b"\0" + v["mem"][CMDH + c["count"] + 1:]
         if v["stop"] is not None: sys.exit("oracle: the vendor function stopped in case %d (%r): %s" % (n, c["text"][:20], v["stop"]))
         log, armed, exhausted = expect(c, v); d = []
         stats["leakfix"] += len(log) > len(v["log"]); stats["armed"] += armed; stats["frames"] += sum(1 for x in log if x[0] == "vfs_write")
@@ -234,7 +241,7 @@ def main():
             om[r3] = v["mem"][r3]; om[r8] = v["mem"][r8]
         if bytes(om) != v["mem"]:
             offs = sorted({i & ~3 for i in range(KSZ) if om[i] != v["mem"][i]}); k("mem"); d.append("%d words differ, first +%#x" % (len(offs), offs[0]))
-        if v["st"] != o["st"]: d.append("mode / dir / command buffer differ"); k("static")
+        if v["st"] != o["st"]: d.append("mode / dir / command buffer differ: %s %s" % (v["st"][64:].hex(), o["st"][64:].hex())); k("static")
         if o["byp"] != (0 if exhausted else v["byp"]): d.append("bypass flag vendor %#x ours %#x" % (v["byp"], o["byp"])); k("bypass")
         if len(o["own"]) != armed or any(x[1] != 100 for x in o["own"]): d.append("#1308: msleep calls %d, expected %d" % (len(o["own"]), armed)); k("disarm")
         elif armed and any(x[0] not in ("tisp_mdns_addr_free", "kfree", "isp_free_buffer") for x in o["log"][o["own"][0][0]:]): d.append("#1308: stop not last before the frees"); k("disarm")

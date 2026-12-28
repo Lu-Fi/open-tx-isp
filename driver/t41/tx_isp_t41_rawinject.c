@@ -32,6 +32,7 @@
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/kernel.h>
+#include <linux/mutex.h>
 
 extern int32_t isp_malloc_buffer(int32_t size);
 extern int isp_free_buffer(int32_t addr);
@@ -60,6 +61,7 @@ static uint32_t rj_size;
 static void __iomem *rj_virt;
 static int rj_active;
 static int rj_frames;
+static DEFINE_MUTEX(rj_lock);	/* buffer and inject state (openimp #2160) */
 
 static int rj_alloc(uint32_t bytes)
 {
@@ -233,10 +235,10 @@ static ssize_t rj_ctl_write(struct file *f, const char __user *ub, size_t n, lof
 	if (copy_from_user(cmd, ub, n))
 		return -EFAULT;
 	cmd[n] = 0;
+	if (mutex_lock_interruptible(&rj_lock))
+		return -ERESTARTSYS;
 	if (!strncmp(cmd, "alloc", 5)) {
-		if (sscanf(cmd + 5, "%u", &a) != 1)
-			return -EINVAL;
-		ret = rj_alloc(a);
+		ret = sscanf(cmd + 5, "%u", &a) == 1 ? rj_alloc(a) : -EINVAL;
 	} else if (!strncmp(cmd, "inject", 6)) {
 		sscanf(cmd + 6, "%u %u", &a, &b);
 		ret = rj_inject(a, b);
@@ -247,8 +249,9 @@ static ssize_t rj_ctl_write(struct file *f, const char __user *ub, size_t n, lof
 			rj_stop();
 		rj_free();
 	} else {
-		return -EINVAL;
+		ret = -EINVAL;
 	}
+	mutex_unlock(&rj_lock);
 	return ret ? ret : n;
 }
 
@@ -274,7 +277,7 @@ static const struct file_operations rj_ctl_fops = {
 	.release = single_release,
 };
 
-static ssize_t rj_buf_write(struct file *f, const char __user *ub, size_t n, loff_t *pos)
+static ssize_t rj_buf_put(struct file *f, const char __user *ub, size_t n, loff_t *pos)
 {
 	size_t off = *pos;
 	char *tmp;
@@ -303,7 +306,7 @@ static ssize_t rj_buf_write(struct file *f, const char __user *ub, size_t n, lof
 	return done;
 }
 
-static ssize_t rj_buf_read(struct file *f, char __user *ub, size_t n, loff_t *pos)
+static ssize_t rj_buf_get(struct file *f, char __user *ub, size_t n, loff_t *pos)
 {
 	size_t off = *pos;
 	char *tmp;
@@ -332,6 +335,28 @@ static ssize_t rj_buf_read(struct file *f, char __user *ub, size_t n, loff_t *po
 	return done;
 }
 
+static ssize_t rj_buf_write(struct file *f, const char __user *ub, size_t n, loff_t *pos)
+{
+	ssize_t ret;
+
+	if (mutex_lock_interruptible(&rj_lock))
+		return -ERESTARTSYS;
+	ret = rj_buf_put(f, ub, n, pos);
+	mutex_unlock(&rj_lock);
+	return ret;
+}
+
+static ssize_t rj_buf_read(struct file *f, char __user *ub, size_t n, loff_t *pos)
+{
+	ssize_t ret;
+
+	if (mutex_lock_interruptible(&rj_lock))
+		return -ERESTARTSYS;
+	ret = rj_buf_get(f, ub, n, pos);
+	mutex_unlock(&rj_lock);
+	return ret;
+}
+
 static const struct file_operations rj_buf_fops = {
 	.owner = THIS_MODULE,
 	.read = rj_buf_read,
@@ -353,12 +378,13 @@ int t41_rawinject_init(void)
 
 void t41_rawinject_exit(void)
 {
-	if (rj_active)
-		rj_stop();
-	rj_free();
+	/* the entries first: they wait for a reader or writer that is still inside */
 	if (rj_ctl_pde)
 		remove_proc_entry("t41_rawinject", NULL);
 	if (rj_buf_pde)
 		remove_proc_entry("t41_rawbuf", NULL);
 	rj_ctl_pde = rj_buf_pde = NULL;
+	if (rj_active)
+		rj_stop();
+	rj_free();
 }
