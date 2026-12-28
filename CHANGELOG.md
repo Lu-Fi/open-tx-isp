@@ -67,6 +67,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `check_t40_lce_flag3_1931.sh` (host run of the C chain against the literal OEM chain, the literal side gets zero statistics
   for that event; flag-3 work copy zero, centres 15 / 15; four mutants die). Before the change the check is red.
 
+## 2026-12-28: T40 core interrupt always runs its 3A handlers, also when the done FIFO never reports empty (openimp #2121)
+- After `isr_spin_budget` reads the ISR returned at once: the status words were already acknowledged, so the frame-done work and the
+  AE / AWB / AF / ADR handlers of that interrupt were lost. Stock (0x7b32c) always runs them. Now only the frame is dropped.
+- The bound is 8 reads per sensor instead of 20000 for both (40 ms and more in the hard interrupt). Measured on the T40XP: one read takes
+  one entry, the FIFO is a ring of five, a healthy interrupt needs 1, after a 200 ms stall 2 reads, 8 us at most.
+- The other half of the issue, the storm guard that switched the core ISR off for good, was fixed with openimp #2498.
+- Test: `t40_core_isr_2121_check` runs the real ISR on a FIFO model, 7 mutants.
+
 ## 2026-12-27: T40 AF attribute of sensor 1 programs the AF block; seven exact oracle specs (openimp #2505)
 - `tisp_af_set_attr` uses the sensor-1 context for a channel other than 0 like stock (0x2f2f4) and writes its AF registers when that
   context is initialised. Before, only the "set from the API" flag was stored. Nothing initialises the sensor-1 context today, so
