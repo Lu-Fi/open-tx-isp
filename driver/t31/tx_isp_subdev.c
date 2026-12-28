@@ -160,34 +160,35 @@ out:
 	return ret;
 }
 
-void t31_irq_gate_disable(int irq)
+/* openimp #2035 A13: state and line change in one step under the gate lock, so two callers cannot leave them different.
+ * _nosync: the VIC caller holds vic->lock (stock 0x11a10 calls disable_irq() there).  One CPU, and the lines have no
+ * thread function: no handler can run while this code does, there is nothing to wait for. */
+static void t31_irq_gate_set(int irq, int mask)
 {
+	unsigned long flags;
 	atomic_t *m;
 
 	if (irq <= 0)
 		return;
 	m = t31_irq_gate_get(irq);
-	if (!m) {
-		disable_irq(irq);	/* table full: legacy behaviour */
-		return;
+	spin_lock_irqsave(&t31_irq_gate_lock, flags);
+	if (!m || atomic_xchg(m, mask) != mask) {	/* !m: table full, legacy behaviour */
+		if (mask)
+			disable_irq_nosync(irq);
+		else
+			enable_irq(irq);
 	}
-	if (atomic_xchg(m, 1) == 0)
-		disable_irq(irq);
+	spin_unlock_irqrestore(&t31_irq_gate_lock, flags);
+}
+
+void t31_irq_gate_disable(int irq)
+{
+	t31_irq_gate_set(irq, 1);
 }
 
 void t31_irq_gate_enable(int irq)
 {
-	atomic_t *m;
-
-	if (irq <= 0)
-		return;
-	m = t31_irq_gate_get(irq);
-	if (!m) {
-		enable_irq(irq);	/* table full: legacy behaviour */
-		return;
-	}
-	if (atomic_xchg(m, 0) == 1)
-		enable_irq(irq);
+	t31_irq_gate_set(irq, 0);
 }
 
 /* openimp #1812: the line was requested with IRQ_NOAUTOEN (kernel depth 1):
