@@ -515,7 +515,7 @@ Fix direction (real driver work, not a knob sweep). The MSCA channel-output
 path already exists in the recovered driver but is gated/unused in this profile:
 `REGTRACE_T40_MSCA_Y_FIFO_CTRL_REG 0x16170`, `..._READ_REG 0x16174`,
 `..._UV_FIFO_CTRL_REG 0x16188`, the `0x16100/0x160a4/0x16180` programming, and
-the `enable_t40_msca_shadow_fifo_program` / `enable_t40_msca_*` family. The work
+the `enable_t40_msca_*` family. The work
 is to drive the MSCA Y/UV output FIFO into the framechan qbufs the way stock
 does (mirror `core+0x16170/0x16174/0x16180/0x16188/0x16198` + per-frame addr
 rearm) and stop forcing the VIC MDMA ring -- then re-validate luma geometry with

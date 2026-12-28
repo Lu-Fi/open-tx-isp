@@ -1,8 +1,10 @@
 #!/bin/sh
-# check_t40_msca_off_image_2576.sh [--mutate] [driver/t40]   (openimp #2576)
+# check_t40_msca_off_image_2576.sh [--mutate] [driver/t40]   (openimp #2576, #2595)
 # T40: every scaler output, on or off, is programmed with the window its ratio and scale bits belong to.  An output that
 # was off got the whole picture with the ratio of its zoom window; restarts of channel 1 with AutoZoom then froze the SoC.
-# Runs the driver's cfg program and its command list on a register model.  --mutate: every mutant must fail.
+# #2595: the geometry goes out by direct writes only, as in stock Tzn_Msca_cfg_load; the driver sent it a second time through
+# the command list of the privacy masks (0x50320 / 0x50324, start 0x50420) with a wrong length and no busy check.
+# Runs the driver's cfg program on a register model.  --mutate: every mutant must fail.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 H=$(cd "$(dirname "$0")" && pwd); f=${1:-$H/../driver/t40}/tx_isp_t40_recovered.c; N=check_t40_msca_off_image_2576
 [ -r "$f" ] || { echo "$N: $f not readable"; exit 1; }
@@ -12,8 +14,6 @@ fn() { awk -v h="$2" '!p&&index($0,h)==1{b="";p=1} p==1{b=b $0 "\n"; if(/;$/){p=
 run() { # source: 0 = passes
 	{
 		fn "$1" 'static uint32_t regtrace_msca_ratio(uint32_t source'
-		fn "$1" 'static int regtrace_t40_msca_shadow_pair('
-		fn "$1" 'static int regtrace_t40_msca_shadow_fifo_program('
 		fn "$1" 'static int regtrace_t40_msca_cfg_program('
 	} > "$t/fn.inc"
 	${CC:-cc} -std=gnu11 -Wall -Wno-unused -DFN_FILE="\"$t/fn.inc\"" -o "$t/h" "$H/t40_msca_off_image_2576_host.c" > "$t/cc.log" 2>&1 || { echo "$N: host build failed"; grep -m5 error "$t/cc.log"; return 1; }
@@ -31,9 +31,9 @@ while read -r m; do
 done <<'EOF'
 s/regtrace_core_write(0x160a0U + ch \* 8U, (source_left << 16) | source_top)/regtrace_core_write(0x160a0U + ch * 8U, active ? (source_left << 16) | source_top : 0)/
 s/regtrace_core_write(0x160a4U + ch \* 8U, (source_width << 16) | source_height)/regtrace_core_write(0x160a4U + ch * 8U, active ? (source_width << 16) | source_height : (full_width << 16) | full_height)/
-s/^        ret = regtrace_t40_msca_shadow_pair((source_left << 16) | source_top,/        ret = regtrace_t40_msca_shadow_pair(active ? (source_left << 16) | source_top : 0,/
-s/^        ret = regtrace_t40_msca_shadow_pair((source_width << 16) | source_height,/        ret = regtrace_t40_msca_shadow_pair(active ? (source_width << 16) | source_height : (full_width << 16) | full_height,/
 s/^        if (source_width > crop_width)$/        if (active \&\& source_width > crop_width)/
 s/^        if (source_height > crop_height)$/        if (active \&\& source_height > crop_height)/
+s/^    ret = regtrace_core_write(REGTRACE_T40_MSCA_CFG_LOAD_REG, 1);/    regtrace_core_write(0x50320U, 0x101U);\n&/
+s/^    ret = regtrace_core_write(REGTRACE_T40_MSCA_CFG_LOAD_REG, 1);/    regtrace_core_write(0x50420U, 0x24000001U);\n&/
 EOF
 echo "$N: $k mutants die"
