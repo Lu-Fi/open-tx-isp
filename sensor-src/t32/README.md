@@ -19,4 +19,7 @@ Vendor-equal since openimp #923 / #924 (Tassadar SDK PRJ007 gc4653.c, identical 
   1600 * 1500 * 30 and hts = 0x0342[3:0] 0x0343 (.text 0x1168-0x12a0), 1..30 fps. Before, the port ran the T40-derived
   timing (27 MHz requested = 26.67 MHz from mpll 800, MIPI 648, 25 fps, 3000 x 1920): VTS 1920 / IT max 1912 at 25 fps
   instead of the vendor's 1800 / 1792. The WDR (DOL) mode keeps the SDK values (the vendor ko has no WDR list).
-Guard: `tests/check_t32_gc4653_port.sh`.
+- window of the unflipped picture written after the init list (openimp #2577, not in the vendor ko): the soft reset keeps
+  0x0347 / 0x0a73 from an earlier mirrored session.
+
+Guards: `tests/check_t32_gc4653_port.sh`, `tests/check_t32_gc4653_window.sh`.
