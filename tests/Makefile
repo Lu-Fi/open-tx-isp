@@ -6542,6 +6542,12 @@ ORACLES += t40_user_ctrl_2132_check
 t40_user_ctrl_2132_check:
 	sh ./check_t40_user_ctrl_2132.sh --mutate
 
+# openimp #2169: T41 lab tools behind TX_ISP_T41_DEBUG_TOOLS, AWB DMA block once per load, TMO workspaces freed
+.PHONY: t41_debug_tools_2169_check
+CHECK_TARGETS += t41_debug_tools_2169_check
+t41_debug_tools_2169_check:
+	sh ./check_t41_debug_tools_2169.sh --mutate
+
 # openimp #1659: T41 tx_isp_vic_start DVP / BT branches like stock (oracle when T41_OEM_KO and T41_RECOVERED_O are set)
 .PHONY: t41_vic_start_1659_check
 CHECK_TARGETS += t41_vic_start_1659_check

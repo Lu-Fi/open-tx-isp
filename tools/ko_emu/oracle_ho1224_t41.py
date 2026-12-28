@@ -19,7 +19,7 @@ PART tmodeinit tisp_tmo_deinit(channel) (stock 0x6aa08): frees statYOut, statYSu
                block and the 336 bytes of tpm_cb.  channel is 0 or 1 (tmo_info has two slots; a larger one reads the
                next .bss object in the stock module and is skipped by ours, openimp #1457).
                Ours only, checked against this list on our side: t41_heapwatch_mark, t41_tmo_stream_stop() first,
-               everything under t41_tmo_map_lock, t41_tmo_state.ready and t41_tmo_map_trigger = -1, and
+               two vfree (map workspaces, openimp #2169), everything under t41_tmo_map_lock, t41_tmo_state.ready and t41_tmo_map_trigger = -1, and
                system_reg_write(0x1e020, 0) (statistics DMA off) before the members of a set info block are freed.
 Exit 0 = equal on all cases, 1 = mismatch, 2 = setup error.  Nothing of the vendor module is stored here.
 """
@@ -168,7 +168,7 @@ def part_tmodeinit(V, O, a):
                 oth = [(t[0], t[1], t[2]) if t[0] == 'system_reg_write' else (t[0], t[1]) if t[0].startswith('mutex') else (t[0],)
                        for t in S.ev if t[0] != 'private_kfree']
                 want = [('t41_heapwatch_mark',), ('t41_tmo_stream_stop',), ('mutex_lock', lock)] + \
-                       ([('system_reg_write', 0x1e020, 0)] if pin[ch] else []) + [('mutex_unlock', lock)]
+                       ([('system_reg_write', 0x1e020, 0)] if pin[ch] else []) + [('vfree',), ('vfree',), ('mutex_unlock', lock)]	# map workspaces (openimp #2169)
                 names = [t[0] for t in S.ev]
                 if sorted(oth, key=str) != sorted(want, key=str): extra = 'our own calls %s, want %s' % (oth, want)
                 elif names.index('t41_tmo_stream_stop') > names.index('mutex_lock') or names[-1] != 'mutex_unlock' or \
