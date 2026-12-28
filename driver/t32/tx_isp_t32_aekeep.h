@@ -40,6 +40,26 @@ static inline bool t32_ae_keep_take(struct t32_ae_keep *k, u32 width, u32 height
 	return same;
 }
 
+/*
+ * openimp #2582: the last session may have run at a lower rate (SetSensorFPS) and end with more lines than the frame of
+ * this one has.  Lines and EV go down together: the AE takes them for the exposure of the first picture.
+ */
+static inline void t32_ae_keep_fit(struct t32_ae_keep *k, u32 max_it)
+{
+	u32 it = t32_ld32(k->R, 576);
+
+	if (!max_it || it <= max_it)
+		return;
+	t32_wr64(k->R, 0, div_u64(t32_ld64(k->R, 0), it) * max_it);
+	t32_wr32(k->R, 576, max_it);
+}
+
+/* the sensor word (lines | again << 16) of the last session, with the same limit */
+static inline u32 t32_ae_keep_expo(u32 expo, u32 max_it)
+{
+	return max_it && (expo & 0xffff) > max_it ? (expo & 0xffff0000U) | max_it : expo;
+}
+
 /* T32: the state block and the tuning copy before t32_ae_ctx_init */
 static inline void t32_ae_keep_load(const struct t32_ae_keep *k, u8 *R, u8 *T)
 {

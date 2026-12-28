@@ -430,6 +430,7 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep
 			WRITE_ONCE(aec_fs_task, t);
 	}
 	if (!ret && keep && aec_last_expo) {	/* #2533: the last exposure with the first frame start */
+		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));
 		aec_it = aec_last_expo & 0xffff;
 		aec_ag = aec_last_expo >> 16;
 		aec_sent = aec_last_expo;
