@@ -1,4 +1,4 @@
-/* T40 BCSH literal chain on the host: day -> night (saturation 0) -> day must give the boot-day registers.
+/* T40 BCSH literal chain on the host: day -> night -> day must give the boot-day registers.
  * Build/run: ./run.sh sc830ai-t40.bin [ev]
  * The literal code keeps stack/heap addresses in uint32_t: heap and the worker stack live below 4 GiB. */
 #define _GNU_SOURCE
@@ -158,7 +158,7 @@ static int run(int argc, char **argv)
     for (o = 0; o < 0x100; o += 4)
         nz += boot[o / 4] != 0;
     for (cyc = 1; cyc <= 3; cyc++) {
-        init_bank(1, 0);
+        init_bank(1, 128);
         if (cyc == 1)
             for (o = 0; o < 0x100; o += 4)
                 night_diff += regs[(0x11000 + o) / 4] != boot[o / 4];
@@ -170,7 +170,7 @@ static int run(int argc, char **argv)
             }
     }
     /* guard against a vacuous pass: the chain must have written the day
-     * registers, and the night bank with saturation 0 must change them */
+     * registers, and the night bank must change them */
     printf("BCSH day after day->night->day x3 (EV %u): %u words differ from the boot day "
            "(%u boot words non-zero, %u differ at night) -> %s\n",
            regtrace_bcsh_ev, diff, nz, night_diff, diff || !nz || !night_diff ? "FAIL" : "PASS");
