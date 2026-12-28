@@ -26,7 +26,10 @@ K(tisp_lce_curve_init_default) K(tisp_lce_deinit) K(tisp_lce_dn_params_refresh) 
 K(tisp_lce_main_interrupt_static) K(tisp_lce_main_process) K(tisp_lce_seco_interrupt_static) K(tisp_lce_seco_process)
 K(tisp_lce_tgain_interp_strength) K(tisp_lce_tgain_update) K(tisp_lce_tool_to_awdr) K(tisp_lce_write_all_reg)
 #include "lit/lce_lit.inc"
-#include "../../../driver/t40/tx_isp_t40_lce.h"
+#ifndef LCE_H
+#define LCE_H "../../../driver/t40/tx_isp_t40_lce.h"
+#endif
+#include LCE_H
 
 /* statistics source: the RAM data ports return a deterministic stream */
 static uint32_t st_status, st_seed, st_mode, st_area;
@@ -105,6 +108,7 @@ static unsigned cmp_state(const char *tag)
     return bad;
 }
 
+static unsigned f3_frames, f3_bad, f3_c15;
 enum { S_INIT, S_FRAME, S_GAIN, S_DN, S_WDR, S_CLEAN };
 static unsigned step(int what, uint32_t a, uint32_t b, uint8_t *bank, const char *tag)
 {
@@ -115,7 +119,15 @@ static unsigned step(int what, uint32_t a, uint32_t b, uint8_t *bank, const char
     st_x = st_seed; st_hist_idx = st_sum_idx = 0; ev0 = ev_pushed;
     switch (what) {
     case S_INIT: regtrace_lce_init_lit(a, b); break;
-    case S_FRAME: if (irq_cb[8]) { ((int32_t (*)(void))irq_cb[8])(); if (ev_pushed != ev0 && ev_cb[0][16]) ((int32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))ev_cb[0][16])(0, 0, 0, 0, 0); } break;
+    case S_FRAME: if (irq_cb[8]) { ((int32_t (*)(void))irq_cb[8])(); if (ev_pushed != ev0 && ev_cb[0][16]) {
+            /* #1931 deviation from the OEM main_process: the frame after a day/night switch (flag 3) runs on empty statistics,
+             * so the literal side gets zero statistics for that one event and its statistics buffers back afterwards */
+            uint8_t *lh = (uint8_t *)(uintptr_t)*(uint32_t *)lcelit_lce_stat_ram_hist0, *lsy = (uint8_t *)(uintptr_t)*(uint32_t *)lcelit_lce_stat_ram_sumy0;
+            uint8_t sh[5760], ss[180]; int f3 = (*(uint32_t *)lcelit_lce_data_refresh_flag & 0xff) == 3;
+            if (f3) { memcpy(sh, lh, 5760); memcpy(ss, lsy, 180); memset(lh, 0, 5760); memset(lsy, 0, 180); }
+            ((int32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))ev_cb[0][16])(0, 0, 0, 0, 0);
+            if (f3) { memcpy(lh, sh, 5760); memcpy(lsy, ss, 180); }
+        } } break;
     case S_GAIN: regtrace_lce_tgain_update_lit(a); break;
     case S_DN: regtrace_lce_dn_refresh_lit(); break;
     case S_WDR: if (!regtrace_t40_lce_lit_active) break;
@@ -134,7 +146,16 @@ static unsigned step(int what, uint32_t a, uint32_t b, uint8_t *bank, const char
     st_x = st_seed; st_hist_idx = st_sum_idx = 0; ev0 = ev_pushed;
     switch (what) {
     case S_INIT: t40_lce_init(a, b); break;
-    case S_FRAME: if (irq_cb[8]) { ((int32_t (*)(void))irq_cb[8])(); if (ev_pushed != ev0 && ev_cb[0][16]) ((int32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))ev_cb[0][16])(0, 0, 0, 0, 0); } break;
+    case S_FRAME: if (irq_cb[8]) { ((int32_t (*)(void))irq_cb[8])(); if (ev_pushed != ev0 && ev_cb[0][16]) {
+            int f3 = t40_lce && (t40_lce_refresh & 0xff) == 3;
+            ((int32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))ev_cb[0][16])(0, 0, 0, 0, 0);
+            if (f3) {	/* the flag-3 frame runs on empty statistics (stock, #1931): work copy zero, centres 15 / 15 on a plain bank */
+                const uint8_t *w = (const uint8_t *)&t40_lce->work; unsigned q, z = 1, c15 = w[14997] == 15;
+                for (q = 0; q < 5940; q++) z &= w[q] == 0;
+                for (q = 0; q < 32; q++) c15 &= w[14932 + q] == 15;
+                f3_frames++; f3_c15 += c15; if (!z) { f3_bad++; if (f3_bad < 4) printf("  %s: flag-3 frame ran on real statistics\n", tag); }
+            }
+        } } break;
     case S_GAIN: t40_lce_tgain_update(a); break;
     case S_DN: t40_lce_dn_refresh(); break;
     case S_WDR: if (!regtrace_t40_lce_active) break;
@@ -281,5 +302,7 @@ static int chain_main(int argc, char **argv)
         total += bad;
     }
     printf("lce: %d bins, %u steps, %lu register writes compared, %u differences, %u bins stopped at undefined OEM behaviour\n", argc - 1, nsteps, nwr, total, degenerate);
+    printf("lce flag-3 frames: %u, on real statistics: %u, centres 15 / 15: %u\n", f3_frames, f3_bad, f3_c15);
+    if (!f3_frames || f3_bad || !f3_c15) { printf("lce: flag-3 guard FAIL\n"); return 1; }
     return total != 0;
 }

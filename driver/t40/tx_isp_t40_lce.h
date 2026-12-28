@@ -853,8 +853,14 @@ static int32_t t40_lce_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 			t40_lce_refresh = 4;
 		}
 	}
-	memcpy(c->work.hist, c->stat_hist, sizeof(c->stat_hist));
-	memcpy(c->work.sumy, c->stat_sumy, sizeof(c->stat_sumy));
+	if ((t40_lce_refresh & 0xff) == 3) {
+		/* first frame after a day/night switch: stock starts from empty statistics (cleared RAM), centres 15 (#1931) */
+		memset(c->work.hist, 0, sizeof(c->work.hist));
+		memset(c->work.sumy, 0, sizeof(c->work.sumy));
+	} else {
+		memcpy(c->work.hist, c->stat_hist, sizeof(c->stat_hist));
+		memcpy(c->work.sumy, c->stat_sumy, sizeof(c->stat_sumy));
+	}
 	t40_lce_soft(c, t40_lce_refresh & 0xff);
 	t40_lce_refresh = 0;
 	t40_lce_write_lut(c);

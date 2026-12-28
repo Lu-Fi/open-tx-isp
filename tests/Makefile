@@ -6121,6 +6121,12 @@ t40_defog_seen_1931_check:
 	sh ./check_t40_defog_seen_1931.sh --mutate
 CHECK_TARGETS += t40_defog_seen_1931_check
 
+# openimp #1931: T40 LCE, the frame after a day/night switch runs on empty statistics like stock (centres 15)
+.PHONY: t40_lce_flag3_1931_check
+t40_lce_flag3_1931_check:
+	sh ./check_t40_lce_flag3_1931.sh --mutate
+CHECK_TARGETS += t40_lce_flag3_1931_check
+
 # openimp #2565: T40 night picture grey by the CSC chroma clip like stock
 .PHONY: t40_dn_csc_2565_check
 t40_dn_csc_2565_check:
