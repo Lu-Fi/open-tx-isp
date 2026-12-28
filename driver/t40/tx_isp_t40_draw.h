@@ -271,7 +271,7 @@ static inline void t40_msca_init_state(u8 *state, u32 width, u32 height)
 {
 	unsigned off;
 
-	memset(state, 0, 1860);
+	memset(state, 0, 1856);	/* stock clears 1860: the last word is the spinlock (#2120), it is zero from the start */
 	t40_dr_w16(state + 0, (u16)width);
 	t40_dr_w16(state + 2, (u16)height);
 	for (off = 10; off != 1858; off += 616) {
