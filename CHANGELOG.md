@@ -80,6 +80,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 colour matrix: one lock for SetCCMAttr, day/night and colour temperature (openimp #2120)
+- SetCCMAttr, the day/night switch and the colour temperature / EV follow of the AWB thread recomputed the same colour matrix record
+  at the same time; a manual matrix could be overwritten with a mix of old and new values. All of them hold `t40_ccm_state_lock`
+  now, the innermost lock (stock has none here: docs/BEYOND_VENDOR.md).
+- Test: `check_t40_lock_order_2120.sh` finds every recompute without the lock (red before, 23 mutants). Host proof only.
+
 ## 2026-12-28: T40 scaler geometry by direct writes only (openimp #2595)
 - The scaler programmer sent the whole geometry a second time through the command list of the privacy masks (0x50320 / 0x50324):
   44 register pairs with a length of 37, started without asking whether a mask or OSD list was running. Stock `Tzn_Msca_cfg_load`
