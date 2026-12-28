@@ -27,6 +27,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   nothing while the input is stopped and leaves the LCE RAM ports alone.
 - Guard: `tests/check_t41_lows_2160.sh`, 7 mutants; the pad event and vic command oracles know the differences.
 
+## 2026-12-28: T41 start of DVP / BT601 / BT656 / BT1120 sensors returns the right result (openimp #1659)
+
+- `tx_isp_vic_start` (stock 0x151c) returned a sensor attribute word instead of 0 and 0 instead of -1: a working DVP / BT
+  start counted as failed, a failed one as good. The four branches are readable C now; MIPI is unchanged.
+- Oracle against the stock function, guard `tests/check_t41_vic_start_1659.sh`. No board with such a sensor here.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

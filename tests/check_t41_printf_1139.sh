@@ -64,7 +64,9 @@ for m in re.finditer(r'\bisp_printf\)?\s*\(',src):
     fm=re.search(r'\b(t41_1139_\d+)\b',a[1]) if len(a)>1 else None
     if fm and fm.group(1) in S and len(a)-2<specs(S[fm.group(1)]): bad.append('%d %s: %d args < %d conversions'%(ln,fm.group(1),len(a)-2,specs(S[fm.group(1)])))
 def sname(s): return next((k for k,v in S.items() if v==s),None)
-spot=[('tx_isp_vic_start',[r'isp_printf\(0, %s, %s, 666, local_10\)'%(sname(r'[ %s:%d ] VIC_CTRL : %08x\n'),sname('tx_isp_vic_start'))]),
+# tx_isp_vic_start is readable C since #1659: literal format, func[] and the register read back (stock lw v0,0(v0))
+spot=[('tx_isp_vic_start',[r'static const char func\[\] = "tx_isp_vic_start";',
+                           r'isp_printf\(0, "\[ %s:%d \] VIC_CTRL : %08x\\n", func, 666, readl\(\(void __iomem \*\)dev->regs\)\);']),
       ('ivdc_misc_unlocked_ioctl',[r'a1 = \(uintptr_t\)%s; a2 = \(uintptr_t\)%s; a3 = 1110;'%(sname(r'[%s %d] Set direct_mode err! Failed to copy form user\n'),sname('ivdc_misc_unlocked_ioctl'))]),
       ('tisp_process_deinit',[r'isp_printf\(2, %s, %s, 612, %s, 612, ret\)'%(sname(r'[%s %d] [[ %s:%d ]] tisp_event_exit error %d\n'),sname('tisp_process_deinit'),sname('tisp_process_deinit'))])]
 for fn,pats in spot:
