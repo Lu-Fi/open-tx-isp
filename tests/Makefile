@@ -6341,3 +6341,10 @@ ORACLES += t32_fsfmt_2173_check
 CHECK_TARGETS += tests_wired_1918_check
 tests_wired_1918_check:
 	python3 ./check_tests_wired_1918.py --mutate
+
+# openimp #2591 (beyond vendor): T31 kept exposure in a much brighter scene, closed loop of the real ae0_tune2
+.PHONY: t31_ae_lightstep_2591_check
+CHECK_TARGETS += t31_ae_lightstep_2591_check
+t31_ae_lightstep_2591_check:
+	sh ./t31_ae_lightstep_2591_check.sh
+	sh ./t31_ae_lightstep_2591_check.sh --mutate
