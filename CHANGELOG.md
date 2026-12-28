@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T23 parameters readable, six more exports, i2c bus number in /proc (openimp #2110, #2082)
+
+- Ten module parameters had permission 0; all 14 stock parameters are 0444 now, as in the stock `__param` table.
+- `private_jzgpio_set_func`, `private_math_exp2`, `private_log2_int_to_fixed`, `private_log2_fixed_to_fixed`,
+  `tisp_math_exp2` and `tisp_log2_fixed_to_fixed` are exported, so a foreign sensor module that uses them loads.
+- `/proc/jz/sensor/sensorN/i2c_adapter` read offset 0x190 (kernel 4.4) of the adapter; on 3.10 `nr` is at 0xe0.
+- Guard: `tests/t23_abi_2110.py`, 6 mutants. Host proof; the camera check is owed.
+
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
 - The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its
