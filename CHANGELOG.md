@@ -13,6 +13,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `check_t40_lce_flag3_1931.sh` (host run of the C chain against the literal OEM chain, the literal side gets zero statistics
   for that event; flag-3 work copy zero, centres 15 / 15; four mutants die). Before the change the check is red.
 
+## 2026-12-28: T40 `tisp_gamma_deinit` equals stock, exact oracle spec (openimp #2573)
+- The deviation came from the generated spec: it passes channels from 2 on, where both sides read the next object behind their
+  two-entry table. With channel 0 / 1 and buffers present or missing, 300 cases are equal and all 12 vendor branches run. No code change.
+
 ## 2026-12-28: T40 keeps no memory after rmmod and none per streamer restart (openimp #2127, #2561)
 - `tisp_deinit` is skipped in the open driver, but the AE init allocated its two flicker tables (10880 bytes) at every streamer start.
   Six starts left 66 KB. The tables and the HLDC record are kept or freed now.
