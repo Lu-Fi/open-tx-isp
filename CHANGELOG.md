@@ -801,6 +801,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `/proc/jz/sensor/sensorN/i2c_adapter` applied an offset of the sensor object to the i2c adapter; it reads
   `client->adapter->nr` now, as stock `sinfo_show`. Guard: `tests/check_t32_sinfo_adapter_2082.sh`. Camera check owed.
 
+## 2026-12-28: T33 AWB long section names and comments agree with T32 (openimp #1880)
+- `driver/t32/tx_isp_t33_awbL.h`: `T33_AWBL_P_LG_P3312` is `T33_AWBL_P_LG_RESTART` (`th_restart`), the comments of LG_CNT_A / RESTART / SMALL say what `t32_awb_lg_apply` does (1 = transition running, 0 = settled). Names and comments only; the `awbL` oracle mutation line follows the rename.
+
 ## 2026-12-28: T32 / T33 beyond-vendor rows for the LCE leftovers (openimp #2186)
 - docs/BEYOND_VENDOR.md: three rows with file:line and vendor addresses: T32 LCE t41 threshold modulo 32 and zero b ramp (B10-03), the live par[] read against the vendor's frame snapshot (B10-04, OPEN), the T33 LCE identity curve at start (B7b-01). Docs only.
 
