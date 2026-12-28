@@ -11,6 +11,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t32/README.md`: table of the T32 binary oracles run against 71bfc866 (22 green, 26 red, every red block explained or listed as a finding),
   the four open points kept on purpose, and the interface-version note for vendor halves with the camera's libimp 1.0.5.
 
+## 2026-12-28: T23 defog strength before the first stream no longer reads a bad address (openimp #2562, #1413)
+- The 20 load-time pointers of the stock ADR / defog data are set in `init_module` now. Their only caller was
+  `tx_isp_init`, which the shipped module does not contain, so the words held raw offsets until the first stream start and
+  SetDefog_Strength before it read address 0x32cbc (stock refuses the call then: `isp-m0` answers -1 before the stream).
+- Test: `check_t23_blob_rel_1413` follows the path from `init_module` (red on the old code, 5 mutants).
+
 ## 2026-12-28: T31 exposure read back is the running exposure (openimp #1879)
 - GetAeAttr, the tuning tool and SetExpr read `tisp_ae_ctrls[1..4]`, but the AE stored the applied integration time and gains
   in four other variables: the values read were the last manual ones, 0 after start. There is one storage now, as in stock.
