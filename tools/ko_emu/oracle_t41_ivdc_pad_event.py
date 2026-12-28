@@ -27,6 +27,7 @@ M = 0xffffffff; FN = "ivdc_pad_event_handle"; OPS_ALLOC = HEAP + HEAP_SZ - 0x100
 TRAPS = ("tx_isp_send_event_to_remote", "ivdc_enable_irq", "ivdc_disable_irq", "isp_printf", "private_dma_free_coherent")
 GLOBALS = ("ivdc_threshold_line", "ivdc_mem_line", "direct_mode", "ivdc_mem_paddr")
 CONV = re.compile(rb"%[-0-9.l]*([a-zA-Z])")
+BUF_VADDR, BUF_PADDR, BUF_SIZE = 496, 500, 504
 SZ = {"pad": 36, "sd": 0x120, "ivdc": 0x200, "ivdc2": 0x200, "regs": 0x200, "data": 0x80, "dev": 0x130, "ops": 16, "kops": 16}
 
 
@@ -77,6 +78,7 @@ class Side:
         w("ops", 0, OPS_ALLOC if c["devalloc"] else 0); w("kops", 0, OPS_ALLOC if c["kalloc"] else 0)
         e.write(self.kops_slot, struct.pack("<I", b["kops"]))
         for n in GLOBALS: e.write(e.symaddr[n], struct.pack("<I", c[n]))
+        self.before = {k: e.read(b[k], n) for k, n in SZ.items()}
         r = e.call(FN, b["pad"], c["event"], b["data"])
         return (r.stop, None if r.stop else e.get_reg(UC_MIPS_REG_V0), tuple(self.log)) + tuple(e.read(b[k], n) for k, n in SZ.items()) + \
                tuple(struct.unpack("<I", e.read(e.symaddr[n], 4))[0] for n in GLOBALS) + (e.get_reg(UC_MIPS_REG_SP),)
@@ -108,6 +110,19 @@ def gen(rnd):
 
 def compare(V, O, c):
     rv = V.run(c); ro = O.run(c)
+    if c["event"] == 0x3000007 and c["pad"][5]:
+        # beyond vendor (openimp #2160): a wrong direct_mode is refused before the buffer is taken, a buffer of an
+        # earlier REQBUFS is freed first
+        blk = "ivdc2" if c["split"] else "ivdc"; iv = c[blk]; sm = c["direct_mode"]
+        width, = struct.unpack_from("<I", iv, 320); va, = struct.unpack_from("<I", iv, BUF_VADDR)
+        if width <= 3072 and not 1 <= sm <= 4:
+            same = all(ro[NAMES.index(k)] == O.before[k] for k in SZ)
+            ok = ro[0] is None and ro[1] == M - 21 and same and [x[0] for x in ro[2]] == ["isp_printf"] and rv[1] in (M - 21, M - 11)
+            return ([] if ok else ["ret"]), rv, ro
+        if va and not c["ivdc_mem_paddr"]:
+            pre = ("dma_free", O.b["dev"], struct.unpack_from("<I", iv, BUF_SIZE)[0], va, struct.unpack_from("<I", iv, BUF_PADDR)[0])
+            if not ro[2] or ro[2][0] != pre: return ["calls"], rv, ro
+            ro = ro[:2] + (ro[2][1:],) + ro[3:]
     if rv[0] is not None: sys.exit("oracle: the vendor function stopped: %s (event %#x)" % (rv[0], c["event"]))
     return [NAMES[i] for i in range(len(rv)) if rv[i] != ro[i]], rv, ro
 
