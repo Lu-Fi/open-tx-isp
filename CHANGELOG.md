@@ -103,6 +103,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T31 another picture size, WDR mode or sensor without a module reload (openimp #2599)
+- The core stays initialised between sessions, so a sensor with another picture size gave no frame at all until `tx_isp` was reloaded.
+  The core is now initialised again, before the sensor starts, when the picture size, the WDR mode or the sensor (tuning bin) changed.
+  A restart with the same sensor runs no init, as before. WDR tables go back to linear, night mode is kept.
+- T31X .21: 2560x1440 -> 1920x1080 -> other Bayer order -> back, right picture each time; 20 restarts with sensor changes and kills, 0 oops.
+- Test: `t31_core_reinit_2599_check` (16 mutants).
+
+## 2026-12-28: T31 small driver faults (openimp #2035, #2084, #2191, #1203)
+- IRQ gate: state and line change in one step, no `disable_irq` under a spinlock (`t31_irq_gate_1902_check`, 5 mutants).
+- First V4L2 control call: two callers at once no longer allocate the tuning state twice.
+- Kernel-7 IPU driver: OSD regions outside the frame are refused, no unbind while `/dev/ipu` is open (`t31_ipu_osd_2084_check`, 7 mutants).
+- Docs: sensor release at the last close instead of the slake, T21 range checks.
+
 ## 2026-12-28: T31 session start after the light came on (openimp #2591, beyond vendor)
 - The core and the AE state live on between two sessions, so a session starts from the last exposure. In a much brighter scene the first
   AE runs now scale the exposure by target / mean (`driver/common/tx_isp_ae_start.h`), then the stock step law runs. Cam .21, simulated
