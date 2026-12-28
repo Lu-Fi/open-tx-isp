@@ -11,6 +11,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first AE runs of a session write the exposure to the sensor even if it is unchanged (before: at once only after a change).
 - Test: `t31_ae_lightstep_2591_check` (closed loop of the real `ae0_tune2`, 11 mutants).
 
+## 2026-12-28: T40 table tracking documented as beyond vendor (openimp #2571)
+- docs/BEYOND_VENDOR.md: the LSC / gamma / CLM tables follow colour temperature and bank, stock writes them once at init. Kept (user decision 2026-12-28). Docs only.
+
 ## 2026-12-28: T31 ISP activated once, never slaked: documented, kept (openimp #2006)
 - Docs only: `docs/BEYOND_VENDOR.md` row. Stock slakes the ISP at the last close and re-inits at the next open; ours keeps
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
