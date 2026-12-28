@@ -9,6 +9,8 @@
 #    stream-on, tuning open, sets in the vendor order against one tune block per session;
 # 2) S_INPUT on calls t32_tunctl_session only for an input that was off, before the stream-on; the session clears
 #    the block sets of its channel (t32_tunblk_open) and the face AE too;
+#    The plain copies of the BCSH / CSCCR / MSCA sets are cleared as well: lib_tisp_init allocates their contexts anew
+#    and lib_tisp_deinit frees them (openimp #2442);
 # 3) the /proc line of T32 and T33 uses the tuning get, the AE counters line follows the live words.
 # --mutate: each listed mutation must fail the guard.
 F=check_t32_af_session_2388
@@ -79,6 +81,10 @@ for m in 't32/tx_isp_t32_tunctl.c@		WRITE_ONCE(t32_tc_af_pend, false);	/* #1355 
 	't32/tx_isp_t32_tunblk.c@	c.base = c.tune - (T32_AEA_BASE_AF - T32_AEA_T_AFVAL);\n	t32_aea_get@	c.base = c.tune;\n	t32_aea_get' \
 	't32/tx_isp_t32_tunctl.c@		WRITE_ONCE(t32_tc_face_pend, false);@		;' \
 	't32/tx_isp_t32_tunctl.c@	t32_tunblk_open(ch);@	;' \
+	't32/tx_isp_t32_tunctl.c@	memset(t32_tc[ch].coefft_wb, 0, sizeof(t32_tc[ch].coefft_wb));@	;' \
+	't32/tx_isp_t32_tunctl.c@	memset(t32_tc[ch].csccr, 0, sizeof(t32_tc[ch].csccr));@	;' \
+	't32/tx_isp_t32_tunctl.c@	memset(t32_tc[ch].osd_block, 0, sizeof(t32_tc[ch].osd_block));@	;' \
+	't32/tx_isp_t32_tunctl.c@	memset(t32_tc[ch].draw, 0, sizeof(t32_tc[ch].draw));@	;' \
 	't32/tx_isp_t32_core.c@				t32_tunctl_session((u32)(vi - core.vi));@				;' \
 	't32/tx_isp_t32_tunblk.c@		if (tb_log[i].ch == ch)\n			tb_rec_drop(i);@		;' \
 	't32/tx_isp_t32_ae.c@	aec_af_stat();\n	WRITE_ONCE(aec_ready@	WRITE_ONCE(aec_ready' \
@@ -95,4 +101,4 @@ open(p, "w").write(s.replace(a, b, 1))' "$T/d/$f" "$from" "$to" 2>/dev/null || {
 	grep -q 'does not build' "$T/out" && { echo "$F: mutant does not build: $from"; exit 1; }
 	n=$((n + 1))
 done
-echo "$F: --mutate ok ($n/13)"
+echo "$F: --mutate ok ($n/17)"

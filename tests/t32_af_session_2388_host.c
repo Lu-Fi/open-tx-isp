@@ -31,7 +31,9 @@ static void t32_wr32(u8 *p, u32 o, u32 v) { memcpy(p + o, &v, 4); }
 static void t32_wr16(u8 *p, u32 o, u32 v) { u16 h = (u16)v; memcpy(p + o, &h, 2); }
 
 struct t32_aea_ctx { u8 *tune, *st; const u8 *base; };
-struct t32_tc_attr { u8 antiflick[8], face_ae[24], face_awb[24]; };
+struct t32_tc_attr {
+	u8 antiflick[8], face_ae[24], face_awb[24], coefft_wb[8], csccr[12], mask[24], osd[32], osd_block[20], draw[36];
+};
 static struct t32_tc_attr t32_tc[T32_TC_CH];
 static u32 t32_tc_isp[64];
 
@@ -107,9 +109,34 @@ static void new_bin(u32 en, u32 mode, u32 hz)
 	t32_wr32(bin, T32_AEA_T_AFVAL, hz);
 }
 
+/* the plain copies of the BCSH / CSCCR / MSCA sets end with the session, those of the other inputs stay (openimp #2442) */
+static void copies(void)
+{
+	struct t32_tc_attr *a = &t32_tc[1];
+	u8 z[sizeof(*a)] = { 0 };
+	unsigned int bad;
+
+	memset(t32_tc, 0xff, sizeof(t32_tc));
+	SESSION(1);
+	bad = memcmp(a->coefft_wb, z, sizeof(a->coefft_wb)) || memcmp(a->csccr, z, sizeof(a->csccr));
+#ifndef TX_ISP_T33
+	bad |= memcmp(a->mask, z, sizeof(a->mask)) || memcmp(a->osd, z, sizeof(a->osd)) ||
+	       memcmp(a->osd_block, z, sizeof(a->osd_block)) || memcmp(a->draw, z, sizeof(a->draw));
+#endif
+	bad |= t32_tc[0].coefft_wb[0] != 0xff || t32_tc[2].draw[0] != 0xff;
+	checks++;
+	if (bad) {
+		errs++;
+		printf("  a new session keeps the plain copies of the old one\n");
+	}
+	memset(t32_tc, 0, sizeof(t32_tc));
+}
+
 int main(void)
 {
 	u32 i, k, n;
+
+	copies();
 
 	/* the issue: a streamer that sets 50 Hz, then three clients that set nothing (gc4653 bin: off) */
 	new_bin(0, 0, 50);
