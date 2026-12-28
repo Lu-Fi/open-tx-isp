@@ -12,7 +12,9 @@ src() {
 	[ -n "$b" ] || { echo "check_t41_dn_1675: tisp_day_or_night_event not found"; return 1; }
 	echo "$b" | grep -q 'T41_REGW(0xf0000 + 2284, 0);' && echo "$b" | grep -q 'T41_REGW(0xf0000 + 16, 1);' ||
 		{ echo "check_t41_dn_1675: fixed CSC-CR branch does not write 0xf08ec / 0xf0010 like stock"; return 1; }
-	echo "$b" | grep -q 'uintptr_t \*s2' && { echo "check_t41_dn_1675: word-pointer register base is back (lift #1675)"; return 1; }
+	# the lift kept the register base in a word pointer named after its register (uintptr_t *s2 = 0; s2 = 0xf0000), so
+	# "+ 2284" became + 9136: no such pointer may come back, whatever its register
+	echo "$b" | grep -qE '(uintptr_t|uint32_t|unsigned int|u32) \*[astv][0-9]( |;|=|,)' && { echo "check_t41_dn_1675: word-pointer register base is back (lift #1675)"; return 1; }
 	return 0
 }
 src "$f" || exit 1
@@ -20,7 +22,11 @@ if [ $mut = 1 ]; then
 	sed 's/T41_REGW(0xf0000 + 2284, 0);/T41_REGW(0xf0000 + 2284 * 4, 0);/' "$f" > "$T/m.c"
 	cmp -s "$f" "$T/m.c" && { echo "check_t41_dn_1675: mutant did not apply"; exit 1; }
 	src "$T/m.c" >/dev/null && { echo "check_t41_dn_1675: mutant survived"; exit 1; }
-	echo "check_t41_dn_1675: 1/1 source mutants killed"
+	# the lifted form next to the right writes: only the word-pointer test can see it
+	sed '/^int32_t tisp_day_or_night_event(uint32_t ch, /,/^}/s/^\( *\)T41_REGW(0xf0000 + 2284, 0);/\1uintptr_t *s2 = 0; s2 = (uintptr_t *)0xf0000;\n\1system_reg_write(s2 + 2284, 0);\n&/' "$f" > "$T/m.c"
+	cmp -s "$f" "$T/m.c" && { echo "check_t41_dn_1675: mutant 2 did not apply"; exit 1; }
+	src "$T/m.c" | grep -q 'word-pointer register base is back' || { echo "check_t41_dn_1675: mutant 2 survived"; exit 1; }
+	echo "check_t41_dn_1675: 2/2 source mutants killed"
 fi
 if [ ! -r "${T41_OEM_KO:-}" ] || [ ! -r "${T41_RECOVERED_O:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "check_t41_dn_1675: source ok, oracle SKIP (T41_OEM_KO / T41_RECOVERED_O / python3 unicorn+pyelftools)"

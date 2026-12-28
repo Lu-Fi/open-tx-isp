@@ -193,7 +193,7 @@ static void tmo_curve(void)
 	assert(t41_tmo_curve_set(tmo, sizeof(tmo) - 1, req) == -1);
 }
 
-/* stock tisp_s_statis_config_attr: AE 24 @0, AWB 20 @24, AF 28 @44 */
+/* stock 0x6dc24: AE 24 @0, AWB 20 @24, AF 28 @44 */
 static void statis_config(void)
 {
 	unsigned char req[T41_STATIS_CONFIG_BYTES], rec[T41_STATIS_CONFIG_BYTES], loc[10];
@@ -260,7 +260,7 @@ static void face_req(unsigned char *r, unsigned int en, unsigned int l,
 	put32(r + 12, rt); put32(r + 16, b); put32(r + 20, tg);
 }
 
-/* issue 90: Set/GetFaceAe (stock tisp_ae_sepc_area / tisp_ae_api_get_faceae) */
+/* issue 90: Set/GetFaceAe (stock 0x2c968 / 0x2c900) */
 static void face_ae(void)
 {
 	unsigned char req[T41_FACE_AE_BYTES], out[T41_FACE_AE_BYTES];

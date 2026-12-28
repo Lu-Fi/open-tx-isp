@@ -3,7 +3,7 @@
 # Source guard for the custom AE algorithm library path (IMP_ISP_SetAeAlgoFunc on T41): the stock dispatcher serves 0xc004541b..0xc004541e
 # (get handle / set handle / open / close, ONE channel); the AWB ioctls 0xc0045423..26 and the second-sensor handle 0xc0045420 do not exist in the
 # stock T41 module and must keep answering -ENOTTY; the AWB ioctls 0xc0045423..26 are served as an extra beyond the vendor since #195
-# (check_t41_custom_awb.sh).  tisp_ae_algo_{init,handle,deinit_internal} are the translated chain (vae_*), the library is woken by the
+# (check_t41_custom_awb.sh).  vae_tisp_ae_algo_{init,handle,deinit_internal} are the translated chain, the library is woken by the
 # complete(ae_algo_comp) at the end of the translated tisp_ae_calc_process (vae_ta_custom_en), the close frees the info block once.
 d=${1:-$(dirname "$0")/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
@@ -15,8 +15,8 @@ grep -q 'a1 >= 0xc004541bU && a1 <= 0xc004541eU' "$f" && grep -q 'regtrace_ret =
 grep -q '0xc0045420' "$f" && { echo "check_t41_custom_ae: the second-sensor handle 0xc0045420 does not exist in the stock T41 module (-ENOTTY), do not route it"; fail=1; }
 # the entries live in the generated file or, once rewritten into readable C (openimp #539), in tx_isp_t41_ae_c.inc
 c=$d/tx_isp_t41_ae_c.inc
-for n in tisp_ae_algo_init tisp_ae_algo_handle tisp_ae_algo_deinit_internal; do
-	cat "$g" "$c" 2>/dev/null | grep -q "^u64 noinline vae_$n(" || { echo "check_t41_custom_ae: the translated $n is missing from tx_isp_t41_vae_gen.inc / tx_isp_t41_ae_c.inc"; fail=1; }
+for n in vae_tisp_ae_algo_init vae_tisp_ae_algo_handle vae_tisp_ae_algo_deinit_internal; do
+	cat "$g" "$c" 2>/dev/null | grep -q "^u64 noinline $n(" || { echo "check_t41_custom_ae: the translated $n is missing from tx_isp_t41_vae_gen.inc / tx_isp_t41_ae_c.inc"; fail=1; }
 done
 grep -q "'ta_custom_en': 'vae_ta_custom_en'" $(dirname "$0")/../tools/t41_vae/asm2c.py || { echo "check_t41_custom_ae: ta_custom_en must map to vae_ta_custom_en (the flag vae_tisp_ae_calc_process reads)"; fail=1; }
 grep -q 'vae_tisp_ae_algo_init(ch, 1, (u32)(uintptr_t)u' "$v" || { echo "check_t41_custom_ae: open must run the translated tisp_ae_algo_init(ch, 1, ...)"; fail=1; }
