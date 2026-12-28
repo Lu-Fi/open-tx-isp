@@ -130,8 +130,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   register value; mode 9 reads back as 0) and the "start" gains from the AWB context (`tisp_awb_get_attr` 0x341c8), the custom block,
   frozen and start flag from the tuning cache that `tisp_s_awb_attr` fills. Kept on purpose: a manual gain of 0 or above 0x3fff is
   refused with -ERANGE (stock would write 0x3fff garbage); sensor 1 has no second AWB context here.
-- Test: `t40_awb_get_attr_2570_oracle` (hand spec against the vendor ko, 600 cases equal, red before: 600 of 600 differ, 3 mutants die)
-  and `check_t40_mwb_2570` (setter / library-result source guard, 6 mutants die).
+- `tisp_awb_set_mode`, `tisp_awb_get_mode` and `tisp_awb_set_frz` demanded word-aligned pointers for the mode byte, update flag and
+  u16 gain pair; the state pointers of the chain are not word aligned, so every call was refused (-1) and nothing was stored. They now
+  check the range only. On the .184 camera the manual pair 0x100/0x100, 0x180/0x120, 0x200/0x200 gives 0x3fc/0x3fc, 0x5fc/0x47c,
+  0x7fc/0x7fc in both stacks by day at 5000 K and 3000 K, and 265 / 634 gives 0x420 / 0x9e4 at night like stock.
+- Test: `t40_awb_get_attr_2570_oracle` (hand specs against the vendor ko: GetAwbAttr 600 cases and `tisp_awb_set_mode` with unaligned state
+  pointers 600 cases equal; red before; 4 mutants die) and `check_t40_mwb_2570` (setter / library-result source guard, 6 mutants die).
 
 ## 2026-12-28: T40 LCE, the frame after a day/night switch runs on empty statistics like stock (openimp #1931)
 - Stock clears both LCE statistics RAMs in `tisp_lce_dn_params_refresh` (0x5cad4 in the vendor ko, refresh flag 3) and the next

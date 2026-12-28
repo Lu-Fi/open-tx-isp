@@ -52598,8 +52598,8 @@ int32_t tisp_awb_get_mode(int32_t channel, int32_t attr_out)
     const uint16_t *pair_b = (const uint16_t *)(uintptr_t)ori->pair_b;
     const uint16_t *pair_c = (const uint16_t *)(uintptr_t)ori->pair_c;
 
-    if (!attr_out || !regtrace_is_kernel_ptr(mode) || !regtrace_is_kernel_ptr(gains) ||
-        !regtrace_is_kernel_ptr(pair_b) || !regtrace_is_kernel_ptr(pair_c))
+    if (!attr_out || !regtrace_is_kernel_ptr_any(mode) || !regtrace_is_kernel_ptr_any(gains) ||
+        !regtrace_is_kernel_ptr_any(pair_b) || !regtrace_is_kernel_ptr_any(pair_c))   /* #2570: byte / u16 pointers */
         return -1;
     attr->mode = *mode;
     attr->gains[0] = gains[0]; attr->gains[1] = gains[1];
@@ -52762,7 +52762,8 @@ int32_t tisp_awb_set_mode(int32_t awb_bank, int32_t *mode_attr)
         attr[1] = (uint32_t)fix_point_mult2_32(10, (int32_t)ref[0], k[mode - 2][0]);
         attr[2] = (uint32_t)fix_point_mult2_32(10, (int32_t)ref[1], k[mode - 2][1]);
     }
-    if (!regtrace_is_kernel_ptr(mode_p) || !regtrace_is_kernel_ptr(gain_p) || !regtrace_is_kernel_ptr(upd_p))
+    /* #2570: byte / halfword pointers into the AWB state need not be word aligned (the word-aligned check refused every call) */
+    if (!regtrace_is_kernel_ptr_any(mode_p) || !regtrace_is_kernel_ptr_any(gain_p) || !regtrace_is_kernel_ptr_any(upd_p))
         return -1;
     *mode_p = (uint8_t)attr[0];
     gain_p[0] = (uint16_t)attr[1];
@@ -52785,7 +52786,7 @@ char *tisp_awb_set_frz(int32_t bank, char frz)
     if (!regtrace_is_kernel_ptr(ori))
         return NULL;
     result = (char *)(uintptr_t)words->frz_ptr;
-    if (!regtrace_is_kernel_ptr(result))
+    if (!regtrace_is_kernel_ptr_any(result))   /* #2570: a byte pointer, no word alignment */
         return NULL;
     *result = frz;
     return result;
