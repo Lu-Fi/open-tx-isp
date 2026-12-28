@@ -212,6 +212,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The driver keeps the request for the sensor session and writes it into each new AE section before the flicker table is built.
 - Test: `t32_antiflick_keep_2596_check` (both builds, 7 mutants).
 
+## 2026-12-28: T32 T33 stream start after the light came on (openimp #2591, beyond vendor)
+- A stream that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene scales the exposure by target / mean in
+  the first AE runs (`driver/common/tx_isp_ae_start.h`), then the stock step law runs. T33 .122 had 41 white pictures (1.4 s).
+- The wait for the first pictures (3 / 5 runs) is part of it: the AE runs, but keeps the exposure.
+- Test: `t3x_ae_lightstep_2591_check` (closed loop of the real tune functions, 17 mutants). Device: T33 in the dark only, light step owed.
+
 ## 2026-12-28: T32 T33 kept exposure fits the frame of the new session (openimp #2582)
 - A restart after SetSensorFPS to a lower rate sent the last integration time (gc4653: up to 4492 lines) into the shorter frame of the
   start rate (1500 lines), and the AE took it for the exposure of the first picture. Lines and EV are now limited to the new session.
