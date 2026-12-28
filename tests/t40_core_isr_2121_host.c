@@ -102,6 +102,9 @@ static uint32_t regtrace_irq_func_cb_stride_mismatch_count;
 /* the driver calls irq_func_cb[slot] as a pointer; here a slot number stands for it */
 #define T40_HOST_CALL(slot) (cbs[slot]++, 1)
 #include "isr.inc"
+#ifndef T40_MSCA_DONE_MAX	/* a driver before #2464 */
+static unsigned int t40_msca_done_merged[3];
+#endif
 
 static struct t40_isr_chan *tbl_;
 static uintptr_t dev_;
