@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 no longer freezes on channel restarts with a changing AutoZoom window (openimp #2576)
+- Both CPUs of the T40 stopped within seconds (watchdog reset) when channel 1 was switched off and on while `SetAutoZoom` changed the
+  window. The scaler programmer gave an output that was off the whole picture as its window, but kept the ratio of its zoom window, and
+  left out its scale bits. Now every output gets the window, ratio and scale bits that belong together, on or off.
+- Camera .184, 45 s runs with about 1800 restarts of channel 1: old module froze in every run with zoom, new module in none; the
+  same test build with only this change switched off froze, switched on it did not. A restart is as fast as before.
+- Not needed and not added: waiting for an empty address FIFO at the stream stop.
+- Test: `t40_msca_off_image_2576_check` (register model, 32 on / off and zoom cases; red before, 6 mutants die).
+
 ## 2026-12-28: T40 flip and channel start / stop take the same lock (openimp #2576)
 - `IMP_ISP_Tuning_SetHVFLIP` reprogrammed all scaler outputs without the pipeline lock that AutoZoom and the stream start / stop take,
   so a flip could load a half-changed channel state. It takes the lock now (`t40_s_ctrl_hvflip_excl`). Found while looking for the
