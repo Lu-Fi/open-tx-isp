@@ -6372,3 +6372,9 @@ t41_fr_region_1946_check:
 CHECK_TARGETS += t41_antiflick_keep_2579_check
 t41_antiflick_keep_2579_check:
 	sh ./check_t41_antiflick_keep_2579.sh --mutate
+
+# openimp #2156: the T41 WDR blocks get exposure and short gain from the vendor AE; start-frame counters in the AE cache
+.PHONY: t41_wdr_ev_2156_check
+CHECK_TARGETS += t41_wdr_ev_2156_check
+t41_wdr_ev_2156_check:
+	sh ./check_t41_wdr_ev_2156.sh --mutate

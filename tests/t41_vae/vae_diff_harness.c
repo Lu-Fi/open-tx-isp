@@ -51,6 +51,8 @@ static int system_reg_write(u32 a, u32 v)
 	return 0;
 }
 static int tisp_event_push(u32 a, u32 b) { harness_nevt++; return 0; }
+static uint32_t top_bypass_global[2] = { 8, 8 };	/* linear mode: the WDR block is bypassed (openimp #2156) */
+static int32_t tisp_wdr_long_ev_update(uint32_t c, uint32_t u, uint32_t lo, uint32_t hi) { return 0; }
 static bool t41_dfg_event(u32 ch, u32 id, u32 ev) { return false; }
 static u32 harness_ok(u32 a, u32 align);
 static u64 harness_dispatch(u32 tg, u32 a0, u32 a1, u32 a2, u32 a3, u32 sp);
