@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 debug option TISP_PAR links again (openimp #2578)
+- The debug option `TX_ISP_T40_TISP_PAR=y` did not link: its `/dev/tisp` dispatch named 18 parameter block functions that were
+  removed with the stock blocks they served. Those ids now answer "Have no this ID"; the option build passes all its checks.
+- Test: `check_t40_tisp_par_defs_2578.py` (red before).
+
 ## 2026-12-28: T40 no bring-up sensor values in live paths (openimp #2135)
 - STREAMON without a registered sensor is refused (-EINVAL); it started VIC, CSI and scaler with a made-up gc4653 attribute.
 - A gc4653 registered with GPIO 0 no longer gets the reset pin of the bring-up board (bring-up build only), the input name is no

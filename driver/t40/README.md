@@ -1014,7 +1014,8 @@ registers (window-limited since #139). They are not part of the release module: 
 the two commands fail with `-EFAULT`. For the apitest case `tisppar_t40` and for bisecting build a debug module with
 `make ... TX_ISP_T40_TISP_PAR=y` and load it with `t40_tisp_par=1` (read-only parameter, every call also needs `CAP_SYS_RAWIO`).
 `build_local.sh` fails a default build that still carries the parameter (`tests/check_t40_tisp_par_gate.sh`). Never ship the debug
-module in a firmware image.
+module in a firmware image. The blocks AF, BCSH, BLC, CCM, CLM, DMSC, gamma, LSC and MDNS have no parameter block functions here any more
+(their C state replaced the stock blocks): their ids answer "Have no this ID" (openimp #2578).
 
 ## HLDC set path (2026-11-13, openimp #432)
 
