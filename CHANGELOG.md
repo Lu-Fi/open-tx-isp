@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 flip and channel start / stop take the same lock (openimp #2576)
+- `IMP_ISP_Tuning_SetHVFLIP` reprogrammed all scaler outputs without the pipeline lock that AutoZoom and the stream start / stop take,
+  so a flip could load a half-changed channel state. It takes the lock now (`t40_s_ctrl_hvflip_excl`). Found while looking for the
+  freeze of #2576; not shown to be its cause.
+- Test: `t40_lock_order_2120_check` covers the flip (red before; 18 mutants die).
+
 ## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
 - `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
   units; stock (`tisp_s_awb_attr` 0x84ca0 -> `tisp_awb_set_mode` stores mode and the u16 pair, the next AWB pass runs
