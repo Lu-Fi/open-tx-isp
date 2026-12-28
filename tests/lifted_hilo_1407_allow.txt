@@ -18,4 +18,3 @@ t23 tisp_ae0_ctrls_update 4 dead
 t23 tisp_ae0_get_hist 5 dead
 t23 tisp_ae0_process_impl 2 dead
 t23 tiziano_defog_algorithm 3 dead
-t23 vic_core_ops_ioctl_1 1 dead (not emitted: unused static)

@@ -46,7 +46,6 @@ tisp_msca_set_omi_api dead
 tisp_s_defog_str_internal dead
 tisp_set_ae0_ag dead
 tisp_vic_ctrl_ioctl dead
-tisp_vic_mmap dead
 tiziano_awb_params_refresh noderef
 tiziano_ccm_init dead
 tiziano_csccr_init dead

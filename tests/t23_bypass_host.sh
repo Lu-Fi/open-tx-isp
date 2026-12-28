@@ -24,7 +24,11 @@ mut pending-count 's/^\treturn r->busy_n;$/\treturn r->free_n;/'
 mut start-streaming 's/^\tr->streaming = 1;$/\t(void)0;/'
 mut start-empty 's/^\tif (!r->busy_n)$/\tif (0)/'
 mut done-only-head 's/if (addr == cur)/if (1)/'
-mut done-no-lost-irq 's/if (!r->busy_n) {/if (0) {/'
+# a done address of a later loaded bank (an interrupt was lost) must end every bank up to it, not count as unknown
+mut done-no-lost-irq 's/^\t\tfor (i = 0; i < r->busy_n; i++)$/\t\tfor (i = 0; i < 1; i++)/'
+# an address no bank holds delivers nothing (openimp #2107)
+mut done-unknown-delivers 's/^\t\tif (i == r->busy_n) {$/\t\tif (0) {/'
+mut done-unknown-uncounted 's/^\t\t\tr->bad_addr++;$/\t\t\t(void)0;/'
 mut done-not-streaming 's/if (!r->streaming || !r->busy_n)/if (!r->busy_n)/'
 mut done-stale-ignored 's/if (r->bank_addr\[r->free_q\[i\]\] == cur) {/if (0) {/'
 mut done-no-refill 's/while (r->free_n \&\& r->q_n \&\& nl < T23_BP_BANKS)/while (0)/'
