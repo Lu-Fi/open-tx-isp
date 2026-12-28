@@ -6465,3 +6465,9 @@ t41_wdr_ev_2156_check:
 CHECK_TARGETS += t41_irq_disable_2597_check
 t41_irq_disable_2597_check:
 	sh ./check_t41_irq_disable_2597.sh --mutate
+
+# openimp #2161: T41 TOP bypass lock, module control order, ratios, AF settings, AE statistics lock
+.PHONY: t41_lows_2161_check
+CHECK_TARGETS += t41_lows_2161_check
+t41_lows_2161_check:
+	sh ./check_t41_lows_2161.sh --mutate

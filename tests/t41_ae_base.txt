@@ -21,3 +21,5 @@ patch 17736075479e88b253d42a0da5250dc83340e0b2 T41: stop, WDR and debug-node wai
 patch 874fa61909181bf3b01d7618f1e40146fb92ea41 T41: fix_point_div_32 with a zero divisor follows the XBurst2 divu (openimp #1860, #1501)
 # #2156 vae_x_tisp_event_push forwards events 8 / 10 and gives the long EV to the WDR block; the AE itself unchanged
 patch 157e1c8f770a2738d05019db3fdf27e2586d5b0c T41: the WDR blocks get the exposure and the short gain from the AE, start-frame counters in the AE cache (openimp #2156)
+# #2161 the histogram reply takes t41_ae_last_lock instead of interrupts off; same data, the AE itself unchanged
+patch ecbf4e06cdd21c0c856cdfbf1f94e8f6f5e3b1e0 T41: TOP bypass word under one lock, module ratios with an undo, AF part of SetStatisConfig, statistics lock (openimp #2161)

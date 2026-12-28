@@ -32,6 +32,8 @@ static void system_reg_write(unsigned int a,unsigned int v)
     else assert(a==0x40 || a==0x314 || a==0x3100 || (a>=0x3000 && a<=0x3020));
 }
 static uint32_t system_reg_read(unsigned int a) { assert(a>=0x3000 && a<0x3100); return a^0x1234; }
+static uint32_t t41_top_rmw(uint32_t clear, uint32_t set)
+{ top_bypass_global[0]=(top_bypass_global[0]&~clear)|set; system_reg_write(0x40,top_bypass_global[0]); return top_bypass_global[0]; }
 static int t41_top_restore_bypass(unsigned int mask)
 { if(fail_restore) return -EINVAL; top_bypass_global[0]&=~mask; system_reg_write(0x40,top_bypass_global[0]); return 0; }
 static void system_irq_func_set(unsigned int c,unsigned int n,unsigned int callback)
