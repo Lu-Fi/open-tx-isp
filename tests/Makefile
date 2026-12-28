@@ -6447,3 +6447,9 @@ t41_fix_div32_1860_check:
 CHECK_TARGETS += t41_fr_region_1946_check
 t41_fr_region_1946_check:
 	sh ./check_t41_fr_region_1946.sh --mutate
+
+# openimp #2579: the anti-flicker request stays across a day/night switch and a sensor restart (T41)
+.PHONY: t41_antiflick_keep_2579_check
+CHECK_TARGETS += t41_antiflick_keep_2579_check
+t41_antiflick_keep_2579_check:
+	sh ./check_t41_antiflick_keep_2579.sh --mutate
