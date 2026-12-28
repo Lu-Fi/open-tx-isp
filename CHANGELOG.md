@@ -42,6 +42,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The TMO map workspaces go back when the stream ends, not only at rmmod.
 - Guard: `tests/check_t41_debug_tools_2169.sh`, 6 mutants.
 
+## 2026-12-28: T41 keeps the stock scaler flag store when dead code goes (openimp #1865)
+
+- `chx_shd_flags` is only written (stock 0x63420). GCC drops such a variable and its stores with the last dead reader; it
+  is marked `used` now. `tools/datasym.sh` lists variables that vanish that way.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
