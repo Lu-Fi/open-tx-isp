@@ -4016,6 +4016,7 @@ t21_ram_2505_check:
 # openimp #2505: T23 module RAM: data of functions without a caller is dropped with them, scratch pool of the stock classes
 .PHONY: t23_ram_2505_check
 CHECK_TARGETS += t23_ram_2505_check
+ORACLES += t23_ram_2505_check
 t23_ram_2505_check:
 	sh ./check_t23_ram_2505.sh --mutate
 
