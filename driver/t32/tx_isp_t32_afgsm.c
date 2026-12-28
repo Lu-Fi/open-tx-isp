@@ -196,7 +196,8 @@ void t32_afgsm_attach_af(const u8 *bin, u32 bytes, u32 width, u32 height)
 	    !g->af.dma[0] || !g->af.dma[0]->buf) {
 		isp_printf(2, "tx-isp-t32: AF init: no memory\n");
 		kfree(w);
-		return;	/* not live; the next attach frees what was allocated */
+		t32_af_deinit(&g->af, 0);	/* never live: the detach does not free it (openimp #2185) */
+		return;
 	}
 	flush(w, n);
 	kfree(w);

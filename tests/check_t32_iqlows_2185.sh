@@ -16,6 +16,9 @@ run() { # <driver dir> <tag>; rc 2 = does not build
 		/lc.sec = cp;/ {exit !(c && c < NR)}' || return 1
 	body "$1/t32/tx_isp_t32_lscct.c" 'int t32_lsc_drv_hvflip(' | grep -q 'lc.s.cols <= T32_LSC_LINE_BYTES / 4' || return 1
 	grep -q '^	if (t32_lsc_grid(p, s, width, height))$' "$1/t32/tx_isp_t32_lsc.h" && grep -q '^	t32_lsc_grid(p, &ctx->s,' "$1/t32/tx_isp_t32_lsc.h" || return 1
+	# a failed AF init is freed at once, a T33 AE without statistics buffers is reported
+	body "$1/t32/tx_isp_t32_afgsm.c" 'void t32_afgsm_attach_af(' | awk '/AF init: no memory/ {e = 1} e && /t32_af_deinit\(&g->af, 0\);/ {f = 1} e && /return;/ {exit !f}' || return 1
+	body "$1/t32/tx_isp_t32_hw.c" 'static noinline_for_stack void t33_tisp_init_ae(' | tr -d '\n\t' | grep -q 'if (!t33_ae_stat_pages || !t33_ae_hist_pages ||    t33_aec_attach(.*isp_printf(1, "tx-isp-t33: per-frame AE not started.n");else' || return 1
 	for f in "tx_isp_t32_tisp.c|int t32_pf_gamma_api_set(" "tx_isp_t32_hw.c|int t33_tisp_s_gamma("; do
 		body "$1/t32/${f%|*}" "${f#*|}" | awk '/^\t+if \(/ {i = 1} /plus_fix\(/ {if (!i) exit 1; f = 1} f && /^\t+else$/ {e = 1} e && /plus_resume\(/ {ok = 1} END {exit !ok}' || return 1
 	done
@@ -39,4 +42,6 @@ mut line t32/tx_isp_t32_lscct.c 's/ && lc.s.cols <= T32_LSC_LINE_BYTES \/ 4//'
 mut no-resume common/tx_isp_gamma_plus.h '/plus_resume(/,/^}/s/fixed = 0/fixed = 1/'
 mut gamma-t32 t32/tx_isp_t32_tisp.c '/plus_resume(/d'
 mut gamma-t33 t32/tx_isp_t32_hw.c '/plus_resume(/d'
+mut af-leak t32/tx_isp_t32_afgsm.c '/^void t32_afgsm_attach_af/,/^}/{/t32_af_deinit/d}'
+mut ae-silent t32/tx_isp_t32_hw.c 's/^	if (!t33_ae_stat_pages || !t33_ae_hist_pages ||$/	if (t33_ae_stat_pages \&\& t33_ae_hist_pages \&\&/'
 echo "$N: PASS ($n mutants killed)"
