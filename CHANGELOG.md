@@ -66,6 +66,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   SetDefog_Strength before it read address 0x32cbc (stock refuses the call then: `isp-m0` answers -1 before the stream).
 - Test: `check_t23_blob_rel_1413` follows the path from `init_module` (red on the old code, 5 mutants).
 
+## 2026-12-28: T40 SET_FMT size check knows packed formats (openimp #2589)
+- A picture of up to 15 lines more than the buffer passed for every format, but only the NV12 buffer is rounded up to 16 lines: with a packed
+  format the ISP would write behind the buffer. Now refused with -EINVAL; NV12 as before.
+- Test: `t40_fmt_fits_2541_check` with YUYV cases (red before). Host proof only.
+
 ## 2026-12-28: T40 kept exposure fits the frame of the new session (openimp #2582)
 - A restart after SetSensorFPS to a lower rate sent the last integration time into the shorter frame of the start rate, and the AE took it
   for the exposure of the first picture. The lines are now limited to the integration time limit of the new session.

@@ -28,9 +28,10 @@ if [ $mut = 1 ]; then
 	m 's/^        if (!regtrace_t40_msca_geometry(channel, &format, &geometry) &&/        if (regtrace_t40_msca_geometry(channel, \&format, \&geometry) ||/'
 	m 's/^    return g->crop_width <= format->pix.width &&/    return/'
 	m 's/^    return g->crop_width <= format->pix.width &&/    return g->crop_width < format->pix.width \&\&/'
-	m 's/^           g->crop_height <= ALIGN(format->pix.height, 16);/           1;/'
-	m 's/^           g->crop_height <= ALIGN(format->pix.height, 16);/           g->crop_height <= format->pix.height;/'
-	m 's/^           g->crop_height <= ALIGN(format->pix.height, 16);/           g->crop_height <= ALIGN(format->pix.height + 1, 16);/'
+	m 's/ && g->crop_height <= lines;/;/'
+	m 's/ && g->crop_height <= lines;/ \&\& g->crop_height <= format->pix.height;/'
+	m 's/ && g->crop_height <= lines;/ \&\& g->crop_height <= ALIGN(format->pix.height, 16);/'
+	m 's/ && g->crop_height <= lines;/ \&\& g->crop_height <= ALIGN(format->pix.height + 1, 16);/'
 	m 's/^        g->crop_width = g->target_width;/        g->crop_width = 0;/'
 	m 's/^        g->source_width = format->fcrop_width;//'
 	[ $k = $t ] || exit 1
