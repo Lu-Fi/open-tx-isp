@@ -74,6 +74,29 @@ int main(void)
 '''
 
 
+C_SEND = r'''
+#include <stdint.h>
+#include <stdio.h>
+#define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
+#define mutex_lock(m) do { } while (0)
+#define mutex_unlock(m) do { } while (0)
+static unsigned int regtrace_ae_soft_cur_it, regtrace_ae_soft_cur_again = 27, t40_aek_resend, regtrace_ae_sensor_apply_force_packed, sent, limit;
+static uint32_t regtrace_t40_ae_max_it(void) { return limit; }
+static void regtrace_ae_sensor_apply_maybe(int ch, const char *why) { (void)ch; (void)why; sent = regtrace_ae_sensor_apply_force_packed; }
+static int regtrace_t40_ae_isp_dgain_apply(void) { return 1; }
+static void system_reg_set_ae_trig(int a, int b) { (void)a; (void)b; }
+@CODE@
+static int one(unsigned int it, unsigned int max, unsigned int want)
+{
+	regtrace_ae_soft_cur_it = it; limit = max; t40_ae_session_send();
+	if (sent == (27U << 16 | want) && regtrace_ae_soft_cur_it == want && t40_aek_resend) return 0;
+	printf("send: %u lines, limit %u: sensor 0x%x, AE %u, want %u\n", it, max, sent, regtrace_ae_soft_cur_it, want);
+	return 1;
+}
+int main(void) { return one(6700, 2241, 2241) | one(2241, 2241, 2241) | one(500, 2241, 500); }	/* openimp #2582 */
+'''
+
+
 def func(s, name):
     m = re.search(r'^static [^\n;]*\b%s\([^;{]*\)\n\{.*?^\}\n' % name, s, re.M | re.S)
     if not m:
@@ -106,6 +129,15 @@ def run(src, tmp):
                   't40_adr_algorithm(c);'))
     if e:
         return e
+    p = os.path.join(tmp, 's')
+    with open(p + '.c', 'w') as f:
+        f.write(C_SEND.replace('@CODE@', func(r, 't40_ae_session_send')))
+    q = subprocess.run([os.environ.get('CC', 'gcc'), '-std=gnu99', '-w', '-o', p, p + '.c'], capture_output=True, text=True)
+    if q.returncode:
+        return 'compile: ' + q.stderr[:1200]
+    q = subprocess.run([p], capture_output=True, text=True, timeout=60)
+    if q.returncode:
+        return q.stdout or 'rc %d' % q.returncode
     p = os.path.join(tmp, 'h')
     with open(os.path.join(tmp, 'tx_isp_t40_ae_keep.h'), 'w') as f:
         f.write(src[H])
@@ -126,6 +158,7 @@ MUT = [(H, a, b) for a, b in (
     ('	k->judge = 0;\n', ''), ('luma / 3U', 'luma / 2U'), ('luma - luma / 5U', 'luma'), ('!judge || !target ||', '!judge ||'), ('!*again && *dgain', '*dgain'), (' && *dgain <= 1024U', ''),
     ('	if (*it > T40_AEK_START_IT)\n', ''), ('	*again = 0;\n', ''), ('	*dgain = 1024U;\n', ''), ('	k->judge = 2;\n', ''), ('	k->hold = T40_AEK_HOLD;\n	k->passes = 0;\n	if (judge', '	if (judge'),
     ('settled && *left', '*left'), ('#define T40_AEK_TONE_TAIL	3U', '#define T40_AEK_TONE_TAIL	9U'))] + [
+    (R, '    regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());\n', ''),
     (R, '    t40_aek_resend = 1;\n', ''), (R, ' && !t40_aek_resend) {', ') {'), (R, '        if (ae_keep)\n            t40_ae_session_send();\n', ''),
     (R, '                t40_aek.ran = 1;\n', ''), (R, '        t40_ae_tune_st.stable = 0;\n', ''), (A, ' || t40_adr_tone_now) {', ') {')]
 

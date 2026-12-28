@@ -25242,6 +25242,8 @@ static bool t40_ae_session_prepare(void)
 static void t40_ae_session_send(void)
 {
     mutex_lock(&t40_ae_pass_mutex);
+    /* openimp #2582: the last session may have run at a lower rate; its lines do not fit the frame of this one */
+    regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());
     t40_aek_resend = 1;
     regtrace_ae_sensor_apply_force_packed = (regtrace_ae_soft_cur_again << 16) | (regtrace_ae_soft_cur_it & 0xffffU);
     regtrace_ae_sensor_apply_maybe(0, "session");

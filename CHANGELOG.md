@@ -66,6 +66,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   SetDefog_Strength before it read address 0x32cbc (stock refuses the call then: `isp-m0` answers -1 before the stream).
 - Test: `check_t23_blob_rel_1413` follows the path from `init_module` (red on the old code, 5 mutants).
 
+## 2026-12-28: T40 kept exposure fits the frame of the new session (openimp #2582)
+- A restart after SetSensorFPS to a lower rate sent the last integration time into the shorter frame of the start rate, and the AE took it
+  for the exposure of the first picture. The lines are now limited to the integration time limit of the new session.
+- Test: `t40_ae_session_2533` runs `t40_ae_session_send` (red before). Host proof only.
+
 ## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
 - `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
   units; stock (`tisp_s_awb_attr` 0x84ca0 -> `tisp_awb_set_mode` stores mode and the u16 pair, the next AWB pass runs
