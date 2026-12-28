@@ -224,6 +224,55 @@ static inline unsigned int t41_af_hw_param(uint8_t *params, uint8_t *ws,
 	return n;
 }
 
+/*
+ * AF part of SetStatisConfig (req = 28 bytes {u32 en, u32 start_h, u32 start_v, u8 node_h, u8 node_v, u16 pad, u8 shift, u8 pad,
+ * u16 delta, theta, hilight, alpha, belta}): stock tisp_s_statis_config_attr 0x6dd50..0x6dda8 builds the 24-byte
+ * attribute, tisp_af_api_set_attr stores it into the parameter block.  Beyond stock (openimp #2161): a zone grid that
+ * does not fit is refused before anything changes, and a new grid is also written to the registers (stock keeps the
+ * grid of the stream start there and sorts the statistics by the new one).  Returns 0 / -1.
+ */
+static inline int t41_af_attr_set(uint8_t *params, uint8_t *ws, uint8_t attr[24], const uint8_t *req, uint32_t width,
+				  uint32_t height)
+{
+	static const uint8_t grid[4] = { T41_AF_P_XSTART, T41_AF_P_YSTART, T41_AF_P_NX, T41_AF_P_NY };
+	uint32_t old[4], new[4], i, moved = 0;
+
+	new[0] = t41_af_rd32(req, 4);
+	new[1] = t41_af_rd32(req, 8);
+	new[2] = req[12];
+	new[3] = req[13];
+	if (new[0] > 0xffU || new[1] > 0xffU)
+		return -1;
+	for (i = 0; i < 4; i++) {
+		old[i] = t41_af_rd16(params, grid[i]);
+		t41_af_wr16(params, grid[i], new[i]);
+		moved |= old[i] ^ new[i];
+	}
+	if (!t41_af_geometry_ok(params, width, height)) {
+		for (i = 0; i < 4; i++)
+			t41_af_wr16(params, grid[i], old[i]);
+		return -1;
+	}
+	if (moved)
+		ws[T41_AF_WS_HW_DONE] = 0;
+	attr[8] = req[0];
+	attr[9] = req[16];		/* metric shift */
+	for (i = 10; i < 18; i++)	/* delta, theta, hilight, alpha */
+		attr[i] = req[8 + i];
+	attr[18] = (uint8_t)new[0];
+	attr[19] = (uint8_t)new[1];
+	attr[20] = req[12];
+	attr[21] = req[13];
+	attr[22] = req[26];
+	attr[23] = req[27];
+	t41_af_wr16(params, 0x1d8, t41_af_rd16(attr, 10));
+	t41_af_wr16(params, 0x1da, t41_af_rd16(attr, 12));
+	params[0x202] = attr[14];
+	t41_af_wr16(params, 0x1d4, t41_af_rd16(attr, 16));
+	t41_af_wr16(params, 0x1d6, t41_af_rd16(attr, 22));
+	return 0;
+}
+
 /* OEM CSWTCH.12: DMA row length in 8-byte units for 1..15 zones per row. */
 static const uint8_t t41_af_row_units[15] = {
 	3, 5, 7, 9, 11, 13, 15, 17, 20, 22, 24, 26, 28, 30, 32,

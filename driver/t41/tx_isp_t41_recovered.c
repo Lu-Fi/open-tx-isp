@@ -2155,6 +2155,8 @@ static uint32_t adr_info[2], adr_tg_f_top, adr_tgain_changed, adr_tgain_top, ae_
 static unsigned char adr_mlock_storage[32] __attribute__((aligned(4)));
 static uint32_t ae_buf_info[2];
 static unsigned char slock_hist_storage[8] __attribute__((aligned(4)));
+/* tisp_ae_hist_last between the AE thread and the ioctls: two CPUs, interrupts off is not enough (openimp #2161) */
+static DEFINE_SPINLOCK(t41_ae_last_lock);
 struct t41_safe_ae_state {
     uint32_t integration;
     uint32_t again; /* linear Q10, never a sensor register code */
@@ -2281,23 +2283,48 @@ static unsigned char top_bypass_global[8];
 /* User module-control overrides (bit set in mask = value is forced). */
 static uint32_t t41_modctl_mask, t41_modctl_value;
 
+/*
+ * The TOP bypass word (shadow + reg 0x40) and the overrides are changed from the ioctls, the event workers and the
+ * ISP interrupt (day/night) on two CPUs: one lock for every read-modify-write (openimp #2161; stock has none).
+ */
+static DEFINE_SPINLOCK(t41_top_lock);
+
+static uint32_t t41_top_rmw(uint32_t clear, uint32_t set)
+{
+	uint32_t *bypass = &((uint32_t *)(void *)top_bypass_global)[0];
+	unsigned long flags;
+	uint32_t word;
+
+	spin_lock_irqsave(&t41_top_lock, flags);
+	word = (*bypass & ~clear) | set;
+	*bypass = word;
+	system_reg_write(0x40, word);
+	spin_unlock_irqrestore(&t41_top_lock, flags);
+	return word;
+}
+
 static int t41_top_restore_bypass(uint32_t mask)
 {
+	unsigned long flags;
 	uint32_t *bypass = &((uint32_t *)(void *)top_bypass_global)[0];
 	const uint8_t *params = (const uint8_t *)(uintptr_t)
 		((uint32_t *)(void *)tparamsP_storage)[0];
-	if (!params || tx_isp_top_restore(params + 4, 32, mask, bypass))
+	spin_lock_irqsave(&t41_top_lock, flags);
+	if (!params || tx_isp_top_restore(params + 4, 32, mask, bypass)) {
+		spin_unlock_irqrestore(&t41_top_lock, flags);
 		return -EINVAL;
+	}
 	/* IMP_ISP_Tuning_SetModuleControl overrides outlive the calibration
 	 * restore of the module's own refresh path. */
 	*bypass = (*bypass & ~t41_modctl_mask) | (t41_modctl_value & t41_modctl_mask);
 	system_reg_write(0x40, *bypass);
+	spin_unlock_irqrestore(&t41_top_lock, flags);
 	return 0;
 }
 
 static int t41_apply_flicker_profile(bool enable)
 {
-	uint32_t *bypass = &((uint32_t *)(void *)top_bypass_global)[0];
+	uint32_t word = READ_ONCE(((uint32_t *)(void *)top_bypass_global)[0]);
 	const uint8_t *params = (const uint8_t *)(uintptr_t)
 		((uint32_t *)(void *)tparamsP_storage)[0];
 	int ret;
@@ -2309,14 +2336,16 @@ static int t41_apply_flicker_profile(bool enable)
 	ret = tx_isp_t41_flicker_profile_apply(
 		0, enable, t41_ae_flicker_gib_gain_q10,
 		t41_color_green_correction_q10,
-		t41_color_blue_correction_q10, params[4 + 9], bypass);
+		t41_color_blue_correction_q10, params[4 + 9], &word);
+	if (!ret)	/* the profile owns the CCM bit only */
+		word = t41_top_rmw(BIT(9), word & BIT(9));
 	t41_trace_printk(KERN_WARNING
 	       "t41: flicker image profile %s "
 	       "gib=%#x correction=%#x/%#x bypass=%#x ret=%d\n",
 	       enable ? "enabled" : "disabled",
 	       t41_ae_flicker_gib_gain_q10,
 	       t41_color_green_correction_q10,
-	       t41_color_blue_correction_q10, *bypass, ret);
+	       t41_color_blue_correction_q10, word, ret);
 	return ret;
 }
 
@@ -12095,7 +12124,8 @@ static int t41_tuning_module_control(unsigned int channel, unsigned int is_get,
     const uint8_t *params = (const uint8_t *)(uintptr_t)
         ((uint32_t *)(void *)tparamsP_storage)[0];
     uint32_t key, top, mask, value, old;
-    int ret;
+    unsigned long flags;
+    int ret = 0, r;
 
     if (channel != 0 || is_get > 1 || !user_ptr)
         return -EINVAL;
@@ -12109,7 +12139,7 @@ static int t41_tuning_module_control(unsigned int channel, unsigned int is_get,
     if (private_copy_from_user(&key, (void __user *)user_ptr, sizeof(key)))
         return -EFAULT;
     mutex_lock(&t41_modctl_lock);
-    old = *bypass;
+    old = READ_ONCE(*bypass);
     if (t41_modctl_plan(old, key, params ? params + 4 : NULL,
                         t41_modctl_mask, t41_modctl_value,
                         &top, &mask, &value)) {
@@ -12122,15 +12152,23 @@ static int t41_tuning_module_control(unsigned int channel, unsigned int is_get,
         mutex_unlock(&t41_modctl_lock);
         return -EOPNOTSUPP;
     }
+    /* stock 0x6c254..0x6c290: MDNS start and LCE state before the TOP word (openimp #2161) */
+    if ((old ^ top) & BIT(13))
+        (void)tisp_mdns_start(0);
+    if ((old ^ top) & (BIT(7) | BIT(21)))
+        ret = (int)tisp_lce_top_change_state(0);
+    /* only the bits the caller changes: the day/night interrupt may have moved another one meanwhile */
+    spin_lock_irqsave(&t41_top_lock, flags);
     t41_modctl_mask = mask;
     t41_modctl_value = value;
-    *bypass = top;
-    system_reg_write(0x40, top);
-    ret = 0;
-    if ((old ^ top) & BIT(13))
-        ret = tisp_mdns_reg_trig(0);
-    if (!ret && ((old ^ top) & (BIT(7) | BIT(21))))
-        ret = (int)tisp_lce_top_change_state(0);
+    *bypass = (*bypass & ~(old ^ top)) | (top & (old ^ top));
+    system_reg_write(0x40, *bypass);
+    spin_unlock_irqrestore(&t41_top_lock, flags);
+    if ((old ^ top) & BIT(13)) {
+        r = tisp_mdns_reg_trig(0);
+        if (ret >= 0)
+            ret = r;
+    }
     mutex_unlock(&t41_modctl_lock);
     t41_note("t41: module control %#x -> %#x ret=%d\n",
            old & T41_MODCTL_KEY_MASK, top & T41_MODCTL_KEY_MASK, ret);
@@ -12184,6 +12222,11 @@ static int t41_dpc_ratio_apply(unsigned int ratio)
     return ret ? -EINVAL : 0;
 }
 
+static void t41_ratio_undo(u8 *tuning, const u8 *last, unsigned int unit)
+{
+    memcpy(tuning + 184 + unit * 8, last + unit * 8, 8);
+}
+
 static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
                                    uintptr_t user_ptr)
 {
@@ -12193,7 +12236,8 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
     unsigned int i, pending = 0;
     u8 dpc_ratio, drc_ratio;
     bool dpc_changed, drc_changed;
-    int ret;
+    u8 last[TX_ISP_TUNING_T41_RATIO_MODULES * 8];
+    int ret, err = 0;
 
     if (channel != 0 || !user_ptr)
         return -EINVAL;
@@ -12251,6 +12295,9 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
             !t41_mdns_info_checked(0) || !t41_mdns_buf_info[0].paddr)
             return -EOPNOTSUPP;
     }
+    /* A module that refuses its strength gets its old entry back, so Get tells the truth and a retry runs; the other
+     * modules are still served (openimp #2161). */
+    memcpy(last, tuning + 184, sizeof(last));
     for (i = 0; i <= TX_ISP_TUNING_T41_RATIO_TEMPER; i++) {
         u32 *en = (u32 *)(void *)(tuning + 184 + i * 8);
         u8 ratio = units[i].en ? (u8)units[i].ratio : 128;
@@ -12266,16 +12313,20 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
             units[TX_ISP_TUNING_T41_RATIO_DRC].en;
         tuning[188 + TX_ISP_TUNING_T41_RATIO_DRC * 8] = drc_ratio;
         ret = t41_drc_ratio_apply(drc_ratio);
-        if (ret < 0)
-            return ret;
+        if (ret < 0) {
+            t41_ratio_undo(tuning, last, TX_ISP_TUNING_T41_RATIO_DRC);
+            err = ret;
+        }
     }
     if (dpc_changed) {
         *(u32 *)(void *)(tuning + 184 + TX_ISP_TUNING_T41_RATIO_DPC * 8) =
             units[TX_ISP_TUNING_T41_RATIO_DPC].en;
         tuning[188 + TX_ISP_TUNING_T41_RATIO_DPC * 8] = dpc_ratio;
         ret = t41_dpc_ratio_apply(dpc_ratio);
-        if (ret < 0)
-            return ret;
+        if (ret < 0) {
+            t41_ratio_undo(tuning, last, TX_ISP_TUNING_T41_RATIO_DPC);
+            err = ret;
+        }
     }
     if (t41_dfg_ready()) {
         const struct tx_isp_tuning_t41_ratio_unit *dfg =
@@ -12288,12 +12339,14 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
             *dfg_en = dfg->en;
             tuning[188 + TX_ISP_TUNING_T41_RATIO_DEFOG * 8] = dfg_ratio;
             ret = t41_dfg_ratio_apply();
-            if (ret < 0)
-                return ret;
+            if (ret < 0) {
+                t41_ratio_undo(tuning, last, TX_ISP_TUNING_T41_RATIO_DEFOG);
+                err = ret;
+            }
         }
     }
     if (!pending)
-        return 0;
+        return err;
     t41_note(
            "t41: module ratio sinter=%u/%u temper=%u/%u\n",
            units[0].en, units[0].ratio, units[1].en, units[1].ratio);
@@ -12301,16 +12354,24 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
      * tisp_s_mdns_ratio reads the strength from tuning+192/196). */
     if (pending & BIT(TX_ISP_TUNING_T41_RATIO_TEMPER)) {
         ret = tisp_s_mdns_ratio(0);
-        if (ret < 0)
-            return ret;
+        if (ret < 0) {
+            t41_ratio_undo(tuning, last, TX_ISP_TUNING_T41_RATIO_TEMPER);
+            err = ret;
+        }
     }
     WRITE_ONCE(t41_ratio_sinter,
                *(u32 *)(void *)(tuning + 184) ? tuning[188] : 128);
     pending &= BIT(TX_ISP_TUNING_T41_RATIO_SINTER);
     if (!pending)
-        return 0;
-    if (t41_safe_ae_controller <= 0)
-        return t41_module_ratio_apply(0, pending);
+        return err;
+    if (t41_safe_ae_controller <= 0) {
+        ret = t41_module_ratio_apply(0, pending);
+        if (ret < 0) {
+            t41_ratio_undo(tuning, last, TX_ISP_TUNING_T41_RATIO_SINTER);
+            err = ret;
+        }
+        return err;
+    }
     /* Applied by the AE event thread, serialised with the gain fanout. */
     smp_wmb();
     {
@@ -12321,7 +12382,7 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
             cur = cmpxchg(&t41_ratio_pending, old, old | pending);
         } while (cur != old);
     }
-    return 0;
+    return err;
 }
 
 #include "tx_isp_t41_af_runtime.inc"
@@ -12399,17 +12460,16 @@ static int t41_ae_stats_to(unsigned int channel, void *kdst, uintptr_t user_ptr)
      * frame: tisp_ae_hist_last (256 bins x4, bin 0 = width x height minus
      * the rest, the 5-bin histogram over the histThresh limits scaled to
      * 65535) and the 15x15 zone Y of the AE state (tisp_ae_weight_mean).
-     * The vendor AE updates both with interrupts off (single core); copy
-     * them the same way.  Without the vendor AE the raw hardware histogram
+     * The vendor AE updates the histogram under t41_ae_last_lock.  Without the vendor AE the raw hardware histogram
      * path below (fixed fifths, mean zones) remains.
      */
     if (t41_vendor_ae > 0 && channel < ARRAY_SIZE(t41_vae_hist_frames) &&
         READ_ONCE(t41_vae_hist_frames[channel])) {
-        local_irq_save(flags);
+        spin_lock_irqsave(&t41_ae_last_lock, flags);
         ret = t41_ae_stats_reply(response,
             tisp_ae_hist_last + channel * T41_AE_HIST_LAST_BYTES,
             (const unsigned char *)state, T41_AE_STATE_BYTES);
-        local_irq_restore(flags);
+        spin_unlock_irqrestore(&t41_ae_last_lock, flags);
         if (!ret && kdst)
             memcpy(kdst, response, TX_ISP_TUNING_T41_AE_STATS_BYTES);
         else if (!ret && private_copy_to_user((void __user *)user_ptr, response,
@@ -13484,10 +13544,15 @@ static int t41_tuning_statis_config(unsigned int channel, unsigned int is_get,
 
         /* stock api_ae_set_hist_bin: the four limits the vendor AE's
          * 5-bin histogram uses from the next frame */
-        local_irq_save(flags);
+        spin_lock_irqsave(&t41_ae_last_lock, flags);
         memcpy(tisp_ae_hist_last + channel * T41_AE_HIST_LAST_BYTES +
                T41_AE_HIST_LAST_THRESH, req + T41_STATIS_AE + 20, 4);
-        local_irq_restore(flags);
+        spin_unlock_irqrestore(&t41_ae_last_lock, flags);
+    }
+    if (parts & 4) {	/* stock 0x6dd50..0x6ddb4: tisp_af_api_set_attr */
+        ret = t41_af_set_attr(req + T41_STATIS_AF);
+        if (ret)
+            return ret;
     }
     t41_statis_config_store(attrs + 568, req);
     return 0;
@@ -14459,11 +14524,14 @@ static void t41_dn_apply_top(uint32_t mode)
 	const uint8_t *night = (const uint8_t *)(uintptr_t)tparams_night;
 	const uint8_t *sel = mode ? night : day;
 	uint32_t *bypass = &((uint32_t *)(void *)top_bypass_global)[0];
-	uint32_t word = *bypass, i;
+	unsigned long flags;
+	uint32_t word, i;
 
 	if (!READ_ONCE(t41_dn_top) || !t41_kernel_data_ptr((void *)day) ||
 	    !t41_kernel_data_ptr((void *)night))
 		return;
+	spin_lock_irqsave(&t41_top_lock, flags);
+	word = *bypass;
 	for (i = 0; i < 26; i++) {
 		if ((day[4 + i] & 1) == (night[4 + i] & 1))
 			continue;
@@ -14476,6 +14544,7 @@ static void t41_dn_apply_top(uint32_t mode)
 	word = (word & ~t41_modctl_mask) | (t41_modctl_value & t41_modctl_mask);
 	*bypass = word;
 	system_reg_write(0x40, word);
+	spin_unlock_irqrestore(&t41_top_lock, flags);
 	t41_dn_top_last = word;
 }
 
@@ -14668,10 +14737,13 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 	T41_DN_STEP(13, tisp_sdns_dn_params_refresh(0));
 	T41_DN_STEP(14, tisp_lce_dn_params_refresh(0));
 	T41_DN_STEP(15, tisp_dpc_dn_params_refresh(0, mode));
-	T41_DN_STEP(17, tisp_blc_dn_params_refresh(0));
-	/* #1198: stock event order: GIB black level of the new bank (night
-	 * clears the GIB day/night byte), then the bank's CSC-CR range */
-	T41_DN_STEP(19, tisp_gib_dn_params_refresh(0, mode));
+	/* stock 0x6bba8..0x6be5c: BLC in a WDR mode, else GIB (openimp #2161) */
+	if (((const struct t41_isp_channel_par *)(const void *)tisp_par_info_storage)->wdr_en == 1)
+		T41_DN_STEP(17, tisp_blc_dn_params_refresh(0));
+	else
+		/* #1198: GIB black level of the new bank (night clears the GIB
+		 * day/night byte), then the bank's CSC-CR range */
+		T41_DN_STEP(19, tisp_gib_dn_params_refresh(0, mode));
 	if (m & BIT(18))
 		t41_csccr_select_bank((const unsigned char *)(uintptr_t)tparamsP);
 	mutex_unlock(&t41_tmo_map_lock);
@@ -20978,7 +21050,6 @@ static void t41_apply_stock_tmo_profile(void)
     struct t41_tmo_profile_ctx *info;
     struct t41_tmo_profile_runtime *runtime;
     uint16_t *shadow;
-    uint32_t *bypass;
     bool shadow_valid;
     unsigned int i;
 
@@ -21043,9 +21114,7 @@ static void t41_apply_stock_tmo_profile(void)
      * unrelated diagnostic transaction washed the frame and led to this bit
      * being held in bypass.  Curve-only live A/B testing preserves frame/IRQ
      * delivery and restores the missing stock-like midtone lift. */
-    bypass = &((uint32_t *)(void *)top_bypass_global)[0];
-    *bypass &= ~BIT(22);
-    system_reg_write(0x40, *bypass);
+    t41_top_rmw(BIT(22), 0);
     t41_note(
            "t41: stock TMO runtime profile applied "
            "curve=%u ev=%#x gain=%#x statYOut=%#x controls=%#x/%#x/%#x shadow=%s\n",
@@ -21059,10 +21128,7 @@ static void t41_apply_stock_tmo_profile(void)
 
 static void t41_hold_tmo_bypass(void)
 {
-    uint32_t *bypass = &((uint32_t *)(void *)top_bypass_global)[0];
-
-    *bypass |= BIT(22);
-    system_reg_write(0x40, *bypass);
+    t41_top_rmw(0, BIT(22));
 }
 
 static void t41_apply_stock_cdns_profile(void)
@@ -26358,8 +26424,10 @@ int64_t tisp_ae_interrupt_hist(uint32_t chan_id)
 		private_complete(&ae_process_comp);
 		return 2;
 	}
-	event[2] = 1;
-	tisp_event_push(chan_id, (uintptr_t)event);
+	if (ae_kthread_num == 0) {	/* stock 0x22618: any other value does nothing */
+		event[2] = 1;
+		tisp_event_push(chan_id, (uintptr_t)event);
+	}
 	return 2;
 }
 
@@ -26442,7 +26510,6 @@ static int t41_apply_safe_ev_fanout(uint32_t channel, uint32_t ev,
 	uint8_t *tmo;
 	uint8_t *runtime;
 	uint16_t *curve;
-	uint32_t *bypass;
 	int gamma_ret = 0;
 	int tmo_ret = 0;
 	int ret = 0;
@@ -26500,9 +26567,7 @@ static int t41_apply_safe_ev_fanout(uint32_t channel, uint32_t ev,
 				 * are all valid together.  Update the software shadow as
 				 * well as TOP so the next frame event cannot immediately
 				 * restore the safety bypass. */
-				bypass = &((uint32_t *)(void *)top_bypass_global)[channel];
-				*bypass &= ~BIT(22);
-				system_reg_write((channel + 16) << 2, *bypass);
+				t41_top_rmw(BIT(22), 0);
 			}
 		}
 		if (tmo_ret < 0 && !ret)
@@ -30220,6 +30285,8 @@ int32_t tisp_gib_init(uint32_t channel, const struct t41_isp_init_config *config
     params = (uint8_t *)(uintptr_t)((uint32_t *)(void *)tparamsP_storage)[channel];
     if (!params)
         return -EINVAL;
+    if (gib_info[channel])	/* like dpc / dmsc / gamma: a second init would leak the first (openimp #2161) */
+        return -EBUSY;
 
     info = private_kmalloc(sizeof(*info), 0x024000c0);
     if (!info)
@@ -32376,8 +32443,12 @@ int32_t tisp_dmsc_init(uint32_t vinum)
         *(uint32_t *)(void *)(info + 16) = 128;
 
         ret = tisp_dmsc_refresh(vinum, 0x10000U);
-        if (ret)
+        if (ret) {
+            private_vfree(runtime);
+            private_kfree(info);
+            dmsc_info[vinum] = 0;
             return ret;
+        }
         system_reg_write(0x344, 0x20220702);
         callbacks[96 / 4] =
             (uint32_t)(uintptr_t)tisp_dmsc_pm_get_regsize;
@@ -33018,8 +33089,7 @@ int64_t tisp_lce_init(uint32_t a0, uintptr_t a1)
         *(uint32_t *)a1, *(uint32_t *)(a1 + 4), words);
     if (!ret) ret = t41_lce_calibrate_locked(state);
     if (ret) { private_vfree(state); mutex_unlock(&t41_lce_lock); return -EINVAL; }
-    ((uint32_t *)(void *)top_bypass_global)[0] |= BIT(21);
-    system_reg_write(0x40, ((uint32_t *)(void *)top_bypass_global)[0]);
+    t41_top_rmw(0, BIT(21));
     for (i = 0; i < ARRAY_SIZE(words); ++i) system_reg_write(words[i].address, words[i].value);
     t41_lce_identity(state);
     t41_lce_write_locked(state);
@@ -33653,7 +33723,6 @@ int64_t tisp_defog_init(uint32_t channel, uintptr_t config_addr)
         uint32_t lut, trans;                            /* +0x34, +0x38 */
     } *info;
     uint8_t *params;
-    uint32_t *bypass;
     uint32_t width;
     uint32_t height;
     int ret = -ENOMEM;
@@ -33714,9 +33783,7 @@ int64_t tisp_defog_init(uint32_t channel, uintptr_t config_addr)
     info->strength = params[65536 + 15052 + 461];
 
     /* Do not expose Defog to EV/DN/IRQ paths until its helpers are repaired. */
-    bypass = &((uint32_t *)(void *)top_bypass_global)[channel];
-    *bypass |= BIT(11);
-    system_reg_write((channel + 16) << 2, *bypass);
+    t41_top_rmw(0, BIT(11));
     t41_note(
            "t41: defog-init safe bypass channel=%u %ux%u\n",
            channel, width, height);
@@ -34204,7 +34271,6 @@ int32_t tisp_mdns_init(uint32_t channel, uintptr_t init_addr)
     struct t41_mdns_info_view *info;
     uint8_t *runtime;
     uint8_t *params;
-    uint32_t *bypass;
     uint32_t width;
     uint32_t height;
     int ret = -ENOMEM;
@@ -34246,9 +34312,7 @@ int32_t tisp_mdns_init(uint32_t channel, uintptr_t init_addr)
     private_raw_mutex_init(&info->lock, "mdns_mlock", NULL);
     memset(&t41_mdns_buf_info[channel], 0, sizeof(t41_mdns_buf_info[channel]));
 
-    bypass = &((uint32_t *)(void *)top_bypass_global)[channel];
-    *bypass |= BIT(13);
-    system_reg_write((channel + 16) << 2, *bypass);
+    t41_top_rmw(0, BIT(13));
     ret = t41_mdns_refresh_checked(channel, 0x10000U);
     if (ret)
         goto fail;
@@ -37504,7 +37568,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t ctx, uint32_t channel, uintptr_t desc_ad
                 return 0;
             }
             t41_msca_live[channel] = cfg;
-            t41_msca_live_valid[channel] = true;
+            t41_msca_live_valid[channel] = false;	/* true only after the curves are in (openimp #2161) */
         }
     }
 
@@ -37548,6 +37612,8 @@ int32_t tisp_msca_chx_cfg_load(uint32_t ctx, uint32_t channel, uintptr_t desc_ad
 		if (curve_ret)
 			return curve_ret;
 	}
+    if (desc[0] & 1U)
+        t41_msca_live_valid[channel] = true;
 
     curve_bounds = ((*(uint32_t *)(channel_params + 4) << 16) &
                     0x03ff0000U) |

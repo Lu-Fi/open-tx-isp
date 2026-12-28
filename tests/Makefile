@@ -6484,3 +6484,9 @@ t31_core_reinit_2599_check:
 CHECK_TARGETS += t31_ipu_osd_2084_check
 t31_ipu_osd_2084_check:
 	sh ./check_t31_ipu_osd_2084.sh --mutate
+
+# openimp #2161: T41 TOP bypass lock, module control order, ratios, AF settings, AE statistics lock
+.PHONY: t41_lows_2161_check
+CHECK_TARGETS += t41_lows_2161_check
+t41_lows_2161_check:
+	sh ./check_t41_lows_2161.sh --mutate
