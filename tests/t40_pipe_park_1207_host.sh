@@ -14,6 +14,7 @@ ext() { awk -v n="$1" '$0 ~ "^static void "n"\\(" && $0 !~ /;$/ {on=1} on{print}
 t=$(mktemp -d) || exit 2
 trap 'rm -rf "$t"' EXIT
 { ext regtrace_t40_pipe_park_ref; ext regtrace_t40_pipe_unpark_ref; ext regtrace_t40_pipe_session_end; } > "$t/fns.c"
+awk '/^static int regtrace_core_event_stream_excl\(/{on=1} on{print} on&&/^}/{exit}' "$f" > "$t/excl.c"
 [ "$(grep -c '^static void regtrace_t40_pipe_' "$t/fns.c")" = 3 ] || { echo "t40_pipe_park_1207: park functions not found"; exit 1; }
 cat > "$t/main.c" <<'EOC'
 #include <stdio.h>
@@ -46,6 +47,19 @@ static uint regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count;
 /* the stream event: on = enable helpers then unpark; off = park then disable helpers (driver order) */
 static void on(int ch) { regtrace_core_irq_stream(ch, 1); regtrace_framechan_call_csi_stream(ch, 1); regtrace_framechan_call_vic_stream(ch, 1); regtrace_t40_pipe_unpark_ref(ch); }
 static void off(int ch) { regtrace_t40_pipe_park_ref(ch); regtrace_core_irq_stream(ch, 0); regtrace_framechan_call_vic_stream(ch, 0); regtrace_framechan_call_csi_stream(ch, 0); }
+/* #2122: a STREAMON whose VIC stage fails: the driver runs the other stages, so all references are taken */
+#include <errno.h>
+#define ENOIOCTLCMD 515
+static int fail_ret;
+static void t40_pipe_lock(void) { }
+static void t40_pipe_unlock(void) { }
+static int regtrace_core_event_stream(void *pad, int en)
+{
+    int ch = (int)(intptr_t)pad;
+    if (en) { on(ch); regtrace_t40_tisp_booted = true; return fail_ret; }
+    off(ch); return 0;
+}
+#include "excl.c"
 static int bad;
 static void expect(const char *what, int ok) { if (!ok) { printf("FAIL %s\n", what); bad++; } }
 static int all(int v) { return hw_on[0] == v && hw_on[1] == v && hw_on[2] == v; }
@@ -75,6 +89,18 @@ int main(void)
     regtrace_t40_pipe_park = false;
     on(0); off(0);
     expect("t40_pipe_park=0: last channel off stops the pipeline (old behaviour)", all(0) && stops(3) && !regtrace_t40_pipe_parked[0]);
+    regtrace_t40_pipe_park = true;
+#define CNT(n) (regtrace_vinum_vic_refcnt[0] == (n) && regtrace_vinum_csi_refcnt[0] == (n) && regtrace_core_irq_stream_refcnt[0] == (n))
+    fail_ret = -EIO;
+    expect("a failed first start returns its error", regtrace_core_event_stream_excl((void *)0, 1) == -EIO);
+    expect("a failed first start leaves nothing running or parked", all(0) && CNT(0) && !regtrace_t40_pipe_parked[0] && !regtrace_t40_tisp_booted);
+    fail_ret = 0;
+    expect("the next start works", regtrace_core_event_stream_excl((void *)1, 1) == 0 && all(1) && CNT(1));
+    fail_ret = -EIO;
+    expect("a failed second start leaves the running channel alone", regtrace_core_event_stream_excl((void *)0, 1) == -EIO && all(1) && CNT(1) &&
+           regtrace_t40_tisp_booted && !regtrace_t40_pipe_parked[0]);
+    fail_ret = -ENOIOCTLCMD;
+    expect("no handler counts as started", regtrace_core_event_stream_excl((void *)0, 1) == -ENOIOCTLCMD && CNT(2));
     printf("t40_pipe_park_1207: %s (park %u unpark %u)\n", bad ? "FAIL" : "OK", regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count);
     return bad != 0;
 }

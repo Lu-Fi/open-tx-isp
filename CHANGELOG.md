@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 failed STREAMON is taken back (openimp #2122)
+- A STREAMON that failed in one stage kept the use counts of core interrupt, VIC and CSI and its output bit, although STREAMOFF is
+  refused on such a channel: the pipeline never stopped again, or was parked half started and the next STREAMON answered success. The
+  start is now taken back; a channel that already streams goes on.
+- The bring-up switch `core_isr_oem_frame_event` (4-byte event descriptor where stock has 32 bytes) is gone. That was the open rest
+  of #2122.
+- Test: `t40_pipe_park_1207_host.sh` with failing starts (red before). Host proof only.
+
 ## 2026-12-28: T40 WDR block setter at the stock offsets (openimp #1758)
 - `/dev/tisp` SET 0x03 (WDR block, `tisp_wdr_param_array_set_intel`): 88 copies went to four times the stock offset and the deghost
   flag to an address far behind its variable. Rewritten with the byte offsets of the stock module (0x4285c); without WDR blocks it
