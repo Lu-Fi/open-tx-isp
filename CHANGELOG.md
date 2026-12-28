@@ -120,6 +120,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t41_wdr_fusion_1407_oracle.sh` prints `SKIP (T41_BINS tuning bins missing)` (INFRA in the gates, HOLD in the
   batch, red under `T41_ORACLE_STRICT` / `T40_ORACLE_STRICT`). A real mismatch or coverage miss still fails (user OK
   2026-12-24). Guard `t41_wdr_bins_1826_check`.
+## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
+- `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
+  units; stock (`tisp_s_awb_attr` 0x84ca0 -> `tisp_awb_set_mode` stores mode and the u16 pair, the next AWB pass runs
+  `tisp_awb_set_gain` 0x30ff8: gain * 4 - 1024 + zone offset) ends at a quarter-sized register. With the translated AWB chain live the
+  setter now calls `tisp_s_awb_attr` (modes 0..9 accepted like stock, the manual range check stays) and no longer holds the AWB pass;
+  the custom AWB library result (`tisp_awb_algo_handle`) takes the same route. Without the chain the old raw path is kept.
+- GetAwbAttr is the stock `tisp_g_awb_attr` (0x84d9c) with the chain live: mode, the stored gain pair (auto reads the pair, not the
+  register value; mode 9 reads back as 0) and the "start" gains from the AWB context (`tisp_awb_get_attr` 0x341c8), the custom block,
+  frozen and start flag from the tuning cache that `tisp_s_awb_attr` fills. Kept on purpose: a manual gain of 0 or above 0x3fff is
+  refused with -ERANGE (stock would write 0x3fff garbage); sensor 1 has no second AWB context here.
+- Test: `t40_awb_get_attr_2570_oracle` (hand spec against the vendor ko, 600 cases equal, red before: 600 of 600 differ, 3 mutants die)
+  and `check_t40_mwb_2570` (setter / library-result source guard, 6 mutants die).
+
 ## 2026-12-28: T40 LCE, the frame after a day/night switch runs on empty statistics like stock (openimp #1931)
 - Stock clears both LCE statistics RAMs in `tisp_lce_dn_params_refresh` (0x5cad4 in the vendor ko, refresh flag 3) and the next
   `tisp_lce_main_process` copies the cleared statistics, so the first soft step starts from the median of an empty histogram:
