@@ -16,6 +16,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the gain hold then kept that value (since #1879). The pin now applies from frame 1; gains without a value take that frame's result.
 - Test: `t31_dgain_pin_2580_check` (red before, 6 mutants). Host proof only.
 
+## 2026-12-28: T21 SET_FMT size check knows packed formats (openimp #2589)
+- A picture of up to 15 lines more than the buffer passed for YUYV and the other packed formats (only NV12 / NV21 buffers are rounded up
+  to 16 lines): the ISP would write behind the buffer. Now refused with -EINVAL; NV12 as before.
+- Test: `t21_fmt_fits_2542_check` with NV21 and YUYV cases (red before). Host proof only.
+
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
 - Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both
