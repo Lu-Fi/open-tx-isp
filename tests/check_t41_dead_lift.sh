@@ -33,7 +33,16 @@ DEAD='tisp_awb_long_alogrithm tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld
  tx_isp_module_ratio_g_attr_isra_60 tx_isp_module_ratio_s_attr_isra_10
  tx_isp_set_ae_algo_open_isra_23 tx_isp_set_default_bin_path_isra_16 tx_isp_switch_bin_isra_78
  tx_isp_tmo_g_curve_isra_72 tx_isp_tmo_s_curve_isra_34
- tisp_comn_param_array_get'
+ tisp_comn_param_array_get
+ api_ae_set_hist_bin dfg_array_cmp tisp_adr_param_array_get tisp_ae_algo_deinit_internal tisp_ae_algo_handle
+ tisp_ae_algo_init tisp_ae_api_get_faceae tisp_ae_face_get tisp_ae_get_bv tisp_ae_sepc_area tisp_ae_sort_H2L
+ tisp_af_api_set_attr tisp_af_set_hardware_param tisp_awb_set_statis_localtion tisp_bcsh_api_get_hue
+ tisp_blc_ae_write_dgain tisp_clm_ct_interp tisp_clm_itp tisp_defog_api_get_strength
+ tisp_defog_api_set_strength tisp_defog_dn_params_refresh tisp_defog_get_data tisp_defog_interp_trans_k
+ tisp_defog_interrupt_static tisp_defog_max_filter tisp_defog_param_array_get tisp_defog_pm_get_regsize
+ tisp_defog_pm_resume tisp_defog_pm_suspend tisp_defog_update_trans_k tisp_defog_write_reg_para1
+ tisp_defog_write_reg_para3 tisp_g_ae_bv tisp_g_module_control tisp_gsm_api_set tisp_lce_clr_ram_part_0
+ tisp_msca_ch_curve_write tisp_s_module_control tisp_s_statis_config_attr tisp_tmo_interplate'
 re=$(echo $DEAD | sed 's/ /|/g')
 run() {  # $1 = driver dir
 	if cat "$1"/*.c "$1"/*.h 2>/dev/null |
