@@ -5867,6 +5867,7 @@ static void ae0_tune2_scene(struct ae0_tune *t)
 #define T31_AES_WAIT	4U	/* the same after a step */
 #define T31_AES_CLIP	190U	/* mean (8 bit) of a clipped picture */
 static struct tx_isp_ae_start t31_ae_start;
+static uint32_t t31_expo_it = ~0u, t31_expo_ag = ~0u;	/* last exposure sent to the sensor */
 
 static bool ae0_tune2_start(struct ae0_tune *t)
 {
@@ -33083,15 +33084,14 @@ static int data_b2f04(uint32_t param, int flag)
              * sensor that reset its registers (stream restart) gets the
              * current exposure back within about a second; the first runs of
              * a session write at once (openimp #2591). */
-            static uint32_t last_it = ~0u, last_ag = ~0u;
             static unsigned int unchanged;
             uint32_t it = ourISPdev->sensor->attr.integration_time;
 
-            if (it == last_it && param == last_ag && !t31_ae_start.armed && ++unchanged < 32)
+            if (it == t31_expo_it && param == t31_expo_ag && !t31_ae_start.armed && ++unchanged < 32)
                 return 0;
             unchanged = 0;
-            last_it = it;
-            last_ag = param;
+            t31_expo_it = it;
+            t31_expo_ag = param;
         }
         /* Queue deferred I2C write to sensor hardware.
          * Both IT and AG attributes are set by the time AG is written,
@@ -33530,6 +33530,21 @@ void tisp_session_open(void)
 	}
 	if (_ae_reg.data[0])	/* #2591: the AE ran, its exposure lives on */
 		tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);
+	mutex_unlock(&tisp_bank_switch_lock);
+}
+
+/* openimp #2599: after a second tisp_init.  It loaded the day bank and the AE starts from the bin like stock: no exposure
+ * of the last session to hold.  A night mode that was on is queued again, the first interrupt starts the switch as after
+ * SetISPRunningMode (switched here, before the AE ran, the picture stays about 25 % darker). */
+void tisp_init_again(void)
+{
+	mutex_lock(&tisp_bank_switch_lock);
+	t31_ae_start.armed = 0;
+	t31_expo_it = ~0u;	/* the first exposure goes to the sensor at once */
+	if (ourISPdev->day_night) {
+		ourISPdev->day_night = 0;
+		ourISPdev->dn_pending = TX_ISP_DAYNIGHT_SWITCH;
+	}
 	mutex_unlock(&tisp_bank_switch_lock);
 }
 
