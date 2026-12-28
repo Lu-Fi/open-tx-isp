@@ -1,5 +1,4 @@
 tx-isp-t41-objs := tx_isp_t41_recovered.o \
-		   tx_isp_t41_heapwatch.o \
 		   tx_isp_t41_daynight.o \
 		   tx_isp_t41_math.o \
 		   tx_isp_t41_sinfo.o \
@@ -12,10 +11,17 @@ tx-isp-t41-objs := tx_isp_t41_recovered.o \
 		   tx_isp_t41_tuning_abi.o \
 		   tx_isp_t41_sensor_pin.o \
 		   tx_isp_t41_sensor_client.o \
-		   tx_isp_t41_procwatch.o \
 		   tx_isp_t41_tmo_mxu3.o \
-		   tx_isp_t41_rawinject.o \
 		   tx_isp_t41_procops.o
+# Lab tools (openimp #2169): heap / proc entry watch, RAW inject (/proc/t41_rawinject, tools/rawchart), AWB statistics
+# dump (/proc/t41_awb_dump, replay capture).  Off in release builds: make ... TX_ISP_T41_DEBUG_TOOLS=y
+TX_ISP_T41_DEBUG_TOOLS ?= n
+ifeq ($(TX_ISP_T41_DEBUG_TOOLS),y)
+tx-isp-t41-objs += tx_isp_t41_heapwatch.o tx_isp_t41_procwatch.o tx_isp_t41_rawinject.o
+ccflags-y += -DTX_ISP_T41_DEBUG_TOOLS
+else
+tx-isp-t41-objs += tx_isp_t41_dbgtools_off.o
+endif
 ifneq ($(filter y m,$(CONFIG_VIDEOBUF2_DMA_CONTIG)),)
 tx-isp-t41-$(CONFIG_TX_ISP_T41_V4L2) += \
 					tx_isp_t41_video_queue.o \

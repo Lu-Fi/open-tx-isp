@@ -1113,6 +1113,9 @@ ISP-device ioctls (all follow the 1.2.5 `tx_isp_unlocked_ioctl`,
 
 ## Known issues (2026-10-10)
 
+The watch parameters, `/proc/t41_rawinject` and `/proc/t41_awb_dump` named below need a module built with
+`TX_ISP_T41_DEBUG_TOOLS=y` (since 2026-12-28).
+
 - **Heap overwrite across module reloads.** `rmmod tx_isp_t41` sometimes
   oopses in `module_param_sysfs_remove()`: one entry of the module's
   kmalloc'd param attribute array (always index 113, offset 0x1c4 of a

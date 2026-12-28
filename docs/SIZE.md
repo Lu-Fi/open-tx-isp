@@ -74,6 +74,8 @@ settings always stay. Passing a removed parameter to `insmod` only logs
 
 - T23: `TX_ISP_T23_BRINGUP_PARAMS=y` builds them in; default: left out
   (115 parameters).
+- T41: `TX_ISP_T41_DEBUG_TOOLS=y` builds the lab tools (heap / proc watch, RAW inject, AWB dump); default: left
+  out since 2026-12-28 (14 KB text, 3 KB bss; openimp #2169).
 - T41: `TX_ISP_T41_BRINGUP_PARAMS=n` (default since 2026-10-24) leaves them out
   (83 parameters, 41 KB of module file, 15 KB xz and 34 KB of RAM);
   `=y` builds them in (diagnostic scripts such as tools/rawchart/t41_isr_stages.sh

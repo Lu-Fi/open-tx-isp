@@ -299,6 +299,10 @@ failed:
 done:
     mutex_unlock(&t41_native_awb_lock);
 }
+/* Kept from the first init to the module exit: stock takes 128 KiB (order 5) again at every init, which fails on a
+ * fragmented 29 MiB board, and gives the block back while 0x1803c still points to it (openimp #2169). */
+static void *t41_awb_dma_keep;
+
 static int t41_native_awb_init(unsigned int channel, const uint32_t *config)
 {
     struct t41_awb_runtime *s;
@@ -318,7 +322,8 @@ static int t41_native_awb_init(unsigned int channel, const uint32_t *config)
         t41_awb_hardware(&s->candidate,1,words,&n)) goto free_state;
     buffers=t41_awb_buffers(&s->candidate);
     if (t41_awb_gain_words(&buffers,words+n,&m)) goto free_state;
-    s->dma=private_kmalloc(131072,0x024000c0);
+    if (!t41_awb_dma_keep) t41_awb_dma_keep=private_kmalloc(131072,0x024000c0);
+    s->dma=t41_awb_dma_keep;
     if (!s->dma) { ret=-ENOMEM; goto free_state; }
     memset(s->dma,0,131072);
     dma_cache_sync(NULL,s->dma,131072,DMA_BIDIRECTIONAL);
@@ -338,7 +343,7 @@ static int t41_native_awb_init(unsigned int channel, const uint32_t *config)
     t41_native_awb_frames=t41_native_awb_dropped=0;
     WRITE_ONCE(t41_native_awb_zone_stamp,0);
     smp_store_release(&t41_awb_ready[0],1);
-#ifdef __KERNEL__
+#if defined(__KERNEL__) && defined(TX_ISP_T41_DEBUG_TOOLS)
     if (!t41_awb_dump_buf) {
         t41_awb_dump_buf=vzalloc(T41_AWB_DUMP_BYTES);
         if (t41_awb_dump_buf) proc_create("t41_awb_dump",0444,NULL,(const struct file_operations *)t41_proc_ops(&t41_awb_dump_fops));
@@ -373,7 +378,7 @@ static int t41_native_awb_deinit(unsigned int channel)
     ((uint32_t *)(void *)tpm_cb_storage)[4]=0;
     ((uint32_t *)(void *)tpm_cb_storage)[5]=0;
     /* As the OEM: 0x1804c is not cleared (0 = one buffer, not off). */
-    if (s) { private_kfree(s->dma); vfree(s); }
+    if (s) vfree(s);
 #ifdef __KERNEL__
     dump=t41_awb_dump_buf; t41_awb_dump_buf=NULL;
 #endif
