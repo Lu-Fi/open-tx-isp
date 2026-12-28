@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 LCE and defog clean-up waits for running handlers (openimp #2127)
+- LCE and defog clean-up (session start, rmmod) freed the block context while its statistics interrupt or its event handler could
+  still run on the other CPU. It now waits for both, as the ADR clean-up already did for the interrupt; the ADR event handler no
+  longer works on a context that was taken away while it waited for the lock. That was the open rest of #2127.
+- Test: `check_t40_unload_2127.sh` with LCE and defog (red before, 20 mutants). Host proof only.
+
 ## 2026-12-28: T40 colour matrix: one lock for SetCCMAttr, day/night and colour temperature (openimp #2120)
 - SetCCMAttr, the day/night switch and the colour temperature / EV follow of the AWB thread recomputed the same colour matrix record
   at the same time; a manual matrix could be overwritten with a mix of old and new values. All of them hold `t40_ccm_state_lock`
