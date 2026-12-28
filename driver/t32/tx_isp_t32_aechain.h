@@ -306,7 +306,9 @@ static inline void t32_aec_par_update_trig(struct t32_aec *a, u32 ch)
 	t32_ae_sensor_par_ctrls_update(&a->b, a->S, &t32_aec_iops);
 	t32_ae_par_calc(&a->b, &t32_aec_iops);
 	t32_ae_clac_deflicker_cfg(&a->b, &t32_aec_iops);
+#ifndef TX_ISP_T33	/* the T33 trigger (0x2ea64) has no frame rate step (openimp #2181) */
 	t32_aec_set_fps(ch & 0xff);
+#endif
 }
 
 static void t32_aec_cp_trig(u32 ch) { t32_aec_par_update_trig(t32_aec_cur, ch); }

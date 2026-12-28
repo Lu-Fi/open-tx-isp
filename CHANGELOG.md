@@ -38,6 +38,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
 - Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
 
+## 2026-12-28: T33 AE split with given values like its own module (openimp #2181)
+- With a given exposure or digital gain the T33 checks the range against the value applied last (R + 576 / + 588), not the running one,
+  and does not change the sensor frame rate; the AE trigger (0x2ea64) has no frame rate step either. The T32 is unchanged.
+- Kept better than stock: with only the digital gain given, the T33 module writes that gain to the analog gain as well.
+- Test: new oracle blocks `aevlist` and `aevcalc` against tx-isp-t33.ko (4200 cases each, 0 mismatches): exposure list and plain split.
+
 ## 2026-12-28: T32 T33 plain tuning copies end with the sensor session (openimp #2442)
 - The get of the BCSH offset, CSCCR, OSD, OSD block, draw and mask settings answered the values of the last sensor session. A new
   session starts clear, as stock: `lib_tisp_init` allocates these contexts and `lib_tisp_deinit` frees them.
