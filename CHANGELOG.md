@@ -120,6 +120,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t41_wdr_fusion_1407_oracle.sh` prints `SKIP (T41_BINS tuning bins missing)` (INFRA in the gates, HOLD in the
   batch, red under `T41_ORACLE_STRICT` / `T40_ORACLE_STRICT`). A real mismatch or coverage miss still fails (user OK
   2026-12-24). Guard `t41_wdr_bins_1826_check`.
+## 2026-12-28: T40 LCE, the frame after a day/night switch runs on empty statistics like stock (openimp #1931)
+- Stock clears both LCE statistics RAMs in `tisp_lce_dn_params_refresh` (0x5cad4 in the vendor ko, refresh flag 3) and the next
+  `tisp_lce_main_process` copies the cleared statistics, so the first soft step starts from the median of an empty histogram:
+  global centre 15 and all 32 local centres 15 (8 of 8 switches on the Eufy). We copied the last real frame, so the jump landed on
+  0 (night switch in the dark, 4 of 4) or 16-19 (settled picture). `t40_lce_process` now uses zero histogram and sums for the
+  flag-3 frame.
+- Test: `check_t40_lce_flag3_1931.sh` (host run of the C chain against the literal OEM chain, the literal side gets zero statistics
+  for that event; flag-3 work copy zero, centres 15 / 15; four mutants die). Before the change the check is red.
 
 ## 2026-12-27: T40 AF attribute of sensor 1 programs the AF block; seven exact oracle specs (openimp #2505)
 - `tisp_af_set_attr` uses the sensor-1 context for a channel other than 0 like stock (0x2f2f4) and writes its AF registers when that
