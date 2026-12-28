@@ -5464,6 +5464,11 @@ t40_set_input_1760_check:
 
 # openimp #539: T40 Tzn_Msca_addr_fifo_write / _read and tisp_g_draw_attr on typed scaler state, stock-equal (source
 # guard + mutations; Unicorn oracle when T40_OEM_KO and T40_RECOVERED_NOINL_O are set)
+.PHONY: t40_msca_quiesce_2576_check
+CHECK_TARGETS += t40_msca_quiesce_2576_check
+t40_msca_quiesce_2576_check:
+	sh ./check_t40_msca_quiesce_2576.sh --mutate
+
 .PHONY: t40_msca_fifo_539_check
 CHECK_TARGETS += t40_msca_fifo_539_check
 t40_msca_fifo_539_check:

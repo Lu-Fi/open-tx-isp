@@ -8129,6 +8129,21 @@ static void regtrace_setup_platform_bus_data(void)
                                   regtrace_tx_isp_parent_remove);
 }
 
+#define REGTRACE_PHYS_DRAM_TOP 0x10000000U
+static int regtrace_t40_boot_rmem(uint32_t *base, uint32_t *size);
+static uint32_t t40_msca_rmem_base, t40_msca_rmem_size;    /* set at module init, size 0: unknown */
+
+/* May a scaler output write len bytes at phys? */
+static bool t40_msca_target_ok(uint32_t phys, uint32_t len)
+{
+    if (!phys || phys >= REGTRACE_PHYS_DRAM_TOP || len > REGTRACE_PHYS_DRAM_TOP - phys)
+        return false;
+    if (!t40_msca_rmem_size)
+        return true;
+    phys -= t40_msca_rmem_base;     /* below rmem: wraps to a large value */
+    return phys < t40_msca_rmem_size && len <= t40_msca_rmem_size - phys;
+}
+
 static int regtrace_register_platform_driver_slot(unsigned int slot,
                                                   struct platform_driver *drv)
 {
@@ -8201,6 +8216,8 @@ static int regtrace_register_real_platforms(void)
     if (ret)
         goto fail;
 
+    if (regtrace_t40_boot_rmem(&t40_msca_rmem_base, &t40_msca_rmem_size))
+        t40_msca_rmem_size = 0;     /* only the DRAM check is left (#2576) */
     ret = platform_driver_register(&regtrace_tx_isp_platform_driver);
     if (ret)
         goto fail;
@@ -17041,6 +17058,73 @@ static uint32_t regtrace_t40_msca_work_en_hw_value(uint32_t active_mask)
     return active_mask;
 }
 
+/*
+ * openimp #2576: a scaler output must never start a frame without a buffer address, it would write to address 0.
+ * Under t40_msca_lock(0): outputs with an address queued since the last FIFO clear, and outputs whose work_en bit
+ * waits for the first address.
+ */
+static uint32_t t40_msca_filled;
+static uint32_t t40_msca_held;
+static uint32_t t40_msca_frame_starts;      /* frame starts of sensor 0, counted before the interrupt is acknowledged */
+static unsigned int t40_msca_quiesce_timeouts;
+module_param_named(t40_msca_quiesce_timeouts, t40_msca_quiesce_timeouts, uint, 0444);
+#define T40_MSCA_QUIESCE_MS 200U
+
+/* First buffer address of an output is in the FIFO: a held output may start.  Caller holds t40_msca_lock(0). */
+static void t40_msca_address_queued(uint32_t channel)
+{
+    uint32_t bit = 1U << channel, work_en = 0;
+
+    t40_msca_filled |= bit;
+    if (!(t40_msca_held & bit))
+        return;
+    t40_msca_held &= ~bit;
+    regtrace_core_read(REGTRACE_T40_MSCA_WORK_EN_REG, &work_en);
+    regtrace_core_write(REGTRACE_T40_MSCA_WORK_EN_REG, work_en | bit);
+}
+
+/* The address FIFO of an output is about to be cleared. */
+static void t40_msca_addresses_dropped(uint32_t channel)
+{
+    unsigned long flags;
+
+    spin_lock_irqsave(t40_msca_lock(0), flags);
+    t40_msca_filled &= ~(1U << channel);
+    spin_unlock_irqrestore(t40_msca_lock(0), flags);
+}
+
+/* Output off, then wait (bounded) until the frame it may be writing is over.  Process context, sensor still running. */
+static void t40_msca_output_quiesce(int channel)
+{
+    uint32_t bit, work_en = 0, status = 0, from;
+    unsigned long flags, end;
+
+    if (channel < 0 || channel >= 3)
+        return;
+    bit = 1U << channel;
+    spin_lock_irqsave(t40_msca_lock(0), flags);
+    t40_msca_held &= ~bit;
+    regtrace_core_read(REGTRACE_T40_MSCA_WORK_EN_REG, &work_en);
+    if (work_en & bit)
+        regtrace_core_write(REGTRACE_T40_MSCA_WORK_EN_REG, work_en & ~bit);
+    spin_unlock_irqrestore(t40_msca_lock(0), flags);
+    if (!(work_en & bit))
+        return;
+    /* a frame start that is still pending came before the write: that frame runs with the output on */
+    regtrace_core_read(0x40028, &status);
+    from = READ_ONCE(t40_msca_frame_starts);
+    if (status & 0x2000)
+        from++;
+    end = jiffies + msecs_to_jiffies(T40_MSCA_QUIESCE_MS);
+    while ((int32_t)(READ_ONCE(t40_msca_frame_starts) - from) <= 0) {
+        if (time_after(jiffies, end)) {
+            t40_msca_quiesce_timeouts++;
+            break;
+        }
+        usleep_range(1000, 2000);
+    }
+}
+
 static int regtrace_t40_msca_write_work_en(uint32_t active_mask,
                                            const char *reason)
 {
@@ -17051,6 +17135,8 @@ static int regtrace_t40_msca_write_work_en(uint32_t active_mask,
 
     hw_value = regtrace_t40_msca_work_en_hw_value(active_mask);
     spin_lock_irqsave(t40_msca_lock(0), flags);     /* #2120: the ISR changes this register too (t40_isr_frame_use_tick) */
+    t40_msca_held = hw_value & 7U & ~t40_msca_filled;       /* #2576 */
+    hw_value &= ~t40_msca_held;
     ret = regtrace_core_write(REGTRACE_T40_MSCA_WORK_EN_REG, hw_value);
     regtrace_core_read(REGTRACE_T40_MSCA_WORK_EN_REG, &readback);
     spin_unlock_irqrestore(t40_msca_lock(0), flags);
@@ -19069,7 +19155,6 @@ static uint32_t regtrace_untag_phys(uint32_t phys)
  * the check stays board-independent (stats/scratch buffers in low DRAM stay
  * valid) -- excluding MMIO is what prevents the freeze.
  */
-#define REGTRACE_PHYS_DRAM_TOP 0x10000000U
 static bool regtrace_phys_is_dram(uint32_t phys)
 {
     phys = regtrace_untag_phys(phys);
@@ -19558,6 +19643,8 @@ static int regtrace_core_program_qbuf(int channel, uint32_t phys,
     ret = tx_isp_dma_range_validate(dma_buffer.y_dma,
                                     dma_buffer.layout.sizeimage,
                                     REGTRACE_PHYS_DRAM_TOP);
+    if (!ret && !t40_msca_target_ok(dma_buffer.y_dma, dma_buffer.layout.sizeimage))
+        ret = -EINVAL;
     if (ret) {
         pr_err_ratelimited("tx_isp_t40_recovered: MSCA ch%d rejected DMA [0x%08x..0x%08llx) ret=%d\n",
                            channel, dma_buffer.y_dma,
@@ -25401,6 +25488,7 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
                 REGTRACE_FRAMECHAN_STATE_STREAMING;
     } else {
         regtrace_t40_pipe_park_ref(channel);
+        t40_msca_output_quiesce(channel);       /* #2576: while the sensor and the core still run */
         regtrace_fr_mark(0x20, channel);
         regtrace_core_first_frame_regs(0);
         regtrace_tisp_stream_regs(0, channel);
@@ -25493,6 +25581,8 @@ static int regtrace_core_event_clear(void *pad_arg)
     }
 
     if (regtrace_fr_big) regtrace_fr_mark(0xc0U + (uint32_t)channel, ((uint32_t)tisp_index << 8) | tisp_id);
+    if (channel < 3)
+        t40_msca_addresses_dropped((uint32_t)channel);
     if (tisp_index >= 0 && tisp_index < 3)
         tisp_channel_main_fifo_clear(tisp_id);
     else if (tisp_index >= 3 && tisp_index < 6)
@@ -62708,6 +62798,7 @@ int64_t Tzn_Msca_addr_fifo_write(uint32_t group, uint32_t channel, uint32_t y_ph
     uint32_t adjust;
     uint32_t y;
     uint32_t uv;
+    unsigned long flags;
     int ret;
     static unsigned int log_count;
 
@@ -62718,18 +62809,16 @@ int64_t Tzn_Msca_addr_fifo_write(uint32_t group, uint32_t channel, uint32_t y_ph
      * Never hand the scaler a DMA target outside DRAM. y_phys/uv_phys are the
      * buffer Y/UV phys; a FIFO underrun or a corrupt qbuf can produce an MMIO-range
      * address, and the engine DMA-writing a frame there freezes the AHB bus
-     * with no oops (the silent hard-lockup). y_phys==0 is the legitimate
-     * disable/priming case and is left alone; only a nonzero out-of-DRAM
-     * target is dropped. Legit rmem buffers (< 0x10000000) always pass.
+     * with no oops (the silent hard-lockup).  An address below rmem, 0
+     * included, is kernel memory (#2576).  Legit rmem buffers always pass.
      */
-    if ((y_phys && !regtrace_phys_is_dram(y_phys)) ||
-        (uv_phys && !regtrace_phys_is_dram(uv_phys))) {
+    if (!t40_msca_target_ok(y_phys, 1) || !t40_msca_target_ok(uv_phys, 1)) {
         static unsigned int oob_log;
 
         if (channel < 4)
             regtrace_msca_fifo_oob_drop_count[channel]++;
         if (oob_log < 8) {
-            printk(KERN_WARNING "tx_isp_t40_recovered: MSCA fifo-write dropped out-of-DRAM target group=%u ch=%u y=0x%x uv=0x%x\n",
+            printk(KERN_WARNING "tx_isp_t40_recovered: MSCA fifo-write dropped target outside rmem group=%u ch=%u y=0x%x uv=0x%x\n",
                    group, channel, y_phys, uv_phys);
             oob_log++;
         }
@@ -62771,9 +62860,13 @@ int64_t Tzn_Msca_addr_fifo_write(uint32_t group, uint32_t channel, uint32_t y_ph
         if (ret)
             goto record;
     }
+	spin_lock_irqsave(t40_msca_lock(group), flags);
 	ret = regtrace_core_write(REGTRACE_T40_MSCA_Y_FIFO_WRITE_REG + bank, y);
 	if (!ret)
 		ret = regtrace_core_write(REGTRACE_T40_MSCA_UV_FIFO_WRITE_REG + bank, uv);
+	if (!ret && group == 0)
+		t40_msca_address_queued(channel);
+	spin_unlock_irqrestore(t40_msca_lock(group), flags);
 	if (!ret && channel < 4)
 		regtrace_msca_fifo_depth[channel]++;
 	if (regtrace_fr_big) regtrace_fr_mark(0xa0U + channel + (group << 3), y);
@@ -68217,6 +68310,8 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     }
 
     status0 = readl(win + 0x40028);
+    if (status0 & 0x2000)
+        t40_msca_frame_starts++;    /* #2576: before the acknowledge, see t40_msca_output_quiesce */
     writel(status0, win + 0x40024);
     status1 = readl(win + 0x40038);
     writel(status1, win + 0x40034);

@@ -77,6 +77,7 @@ static void regtrace_isr_diag_sample(uintptr_t w, uint32_t i, uint32_t t, uint32
 #define regtrace_isr_diag_dump(...) ((void)0)
 
 static uint32_t regtrace_isr_diag_isr, regtrace_isr_diag_n, regtrace_isr_tail_poll_count, regtrace_isr_spin_bail_count;
+static uint32_t t40_msca_frame_starts;
 static uint32_t regtrace_core_leg_a_iter_count, regtrace_core_leg_b_iter_count, tmp_addr = 0x111, tmp_addr_uv = 0x222;
 static bool regtrace_isr_tail_poll, regtrace_isr_oem_state_load, regtrace_enable_isp_3a_diag, regtrace_fr_big;
 static bool regtrace_t40_isr_ch1_direct = true;
