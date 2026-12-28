@@ -38,6 +38,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
 - Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
 
+## 2026-12-28: T32 T33 stream start after the light came on (openimp #2591, beyond vendor)
+- A stream that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene scales the exposure by target / mean in
+  the first AE runs (`driver/common/tx_isp_ae_start.h`), then the stock step law runs. T33 .122 had 41 white pictures (1.4 s).
+- The wait for the first pictures (3 / 5 runs) is part of it: the AE runs, but keeps the exposure.
+- Test: `t3x_ae_lightstep_2591_check` (closed loop of the real tune functions, 17 mutants). Device: T33 in the dark only, light step owed.
+
 ## 2026-12-28: T32 T33 kept exposure fits the frame of the new session (openimp #2582)
 - A restart after SetSensorFPS to a lower rate sent the last integration time (gc4653: up to 4492 lines) into the shorter frame of the
   start rate (1500 lines), and the AE took it for the exposure of the first picture. Lines and EV are now limited to the new session.

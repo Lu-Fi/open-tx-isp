@@ -288,6 +288,11 @@ static inline u32 t32_aeu_result(const u8 *T, const u8 *B, const u8 *w, u32 sh, 
 	return o->ev->mult2_32(sh, w0 << sx, t32_st16(T, 2934)) < (w1 << sx);
 }
 
+/* openimp #2591 (beyond vendor): the first runs of a kept exposure (tx_isp_t32_aestart.h); empty = vendor */
+#include "../common/tx_isp_ae_start.h"
+#ifndef T32_AE_START
+#define T32_AE_START(ch, R, sh, X, mean, target, num, den) TX_ISP_AES_LAW
+#endif
 static inline u32 t32_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u32 total, const u8 *p,
 			      const u8 *w, const struct t32_aeu_ops *o)
 {
@@ -326,6 +331,14 @@ static inline u32 t32_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u
 	}
 	t32_wr16(B, 8572, total);
 	cur = t32_st16(B, 8570);
+	i = T32_AE_START(ch, R, sh, X, total, cur, &up, &r);
+	if (i == TX_ISP_AES_HOLD && *eflag == 1)
+		goto tail;
+	if (i != TX_ISP_AES_LAW) {	/* the first run always allocates: R + 576 .. are the history */
+		tgt = cur;
+		W = i == TX_ISP_AES_SCALE ? o->ev->div64(sh2, up, r) : one;
+		goto apply;
+	}
 	if (t32_st16(B, 8568) != 0 && R[1285] == 0)
 		goto tail;
 	if (!(total < cur - t32_st16(T, 2866)) && !(cur + t32_st16(T, 2868) < total) && R[1285] == 0) {
@@ -353,6 +366,7 @@ static inline u32 t32_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u
 		W = U;
 	else if (Lo < W && W < one)
 		W = Lo;
+apply:
 	N = o->ev->mult2_64(sh2, W, t32_aeu_shl(X, sh)) >> (sh & 63);
 	nR = t32_ld32(R, 1540);
 	for (i = 0; i < 29; i++)

@@ -42,6 +42,7 @@
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_aespeed.h"
 #include "tx_isp_t32_aekeep.h"
+#include "tx_isp_t32_aestart.h"
 #include "tx_isp_t32_flkplus.h"
 #include "tx_isp_t32_aechain.h"
 #include "tx_isp_t32_libwrap.h"
@@ -58,7 +59,6 @@ static bool aec_ready;
 static u32 aec_it, aec_ag, aec_sent;
 static u32 aec_last_expo;	/* the last word the sensor took (#2533) */
 #define T32_AEC_HOLD	3U	/* frames until a new exposure shows in the statistics */
-static unsigned int aec_hold;
 static u32 aec_tgain;
 static bool aec_tgain_valid;
 static u32 aec_last_tg;		/* vendor tisp_long_tgain_update's last low gain word */
@@ -304,11 +304,6 @@ static void aec_frame(void)
 		mutex_unlock(&aec_lock);
 		return;
 	}
-	if (aec_hold) {		/* #2533: the statistics are of the sensor's mode table */
-		aec_hold--;
-		mutex_unlock(&aec_lock);
-		return;
-	}
 	/*
 	 * tisp_ae_interrupt_hist (vendor tx-isp-t32.ko 0x2ab70, system irq 5): the histogram buffer
 	 * 0x1708c & 3 (2 KiB each behind the four zone buffers) unpacked by tisp_ae_get_hist (0x2a9e4)
@@ -414,7 +409,7 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep
 	aec_it = aec_ag = 0;
 	aec_wsel[0] = aec_wsel[1] = 0;
 	aec_sent = ~0U;
-	aec_hold = 0;
+	t32_aes.armed = 0;
 	aec_tgain_valid = false;
 	aec_last_tg = 0;
 	memset(&t32_aec_stats, 0, sizeof(t32_aec_stats));
@@ -435,7 +430,8 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep
 		aec_it = aec_last_expo & 0xffff;
 		aec_ag = aec_last_expo >> 16;
 		aec_sent = aec_last_expo;
-		aec_hold = T32_AEC_HOLD;
+		t32_aes_wait = T32_AEC_HOLD;
+		tx_isp_ae_start_arm(&t32_aes, T32_AEC_HOLD);	/* the statistics are of the sensor's mode table (#2533) */
 		aec_fs_queue(aec_last_expo);
 	}
 	if (!ret && !aec_task) {
