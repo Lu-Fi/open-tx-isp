@@ -5045,6 +5045,11 @@ CHECK_TARGETS += t40_core_isr_2121_check
 t40_core_isr_2121_check:
 	sh ./check_t40_core_isr_2121.sh --mutate ../driver/t40
 
+.PHONY: t40_lock_order_2120_check
+CHECK_TARGETS += t40_lock_order_2120_check
+t40_lock_order_2120_check:
+	sh ./check_t40_lock_order_2120.sh --mutate ../driver/t40
+
 .PHONY: t40_isr_burst_2498_check
 CHECK_TARGETS += t40_isr_burst_2498_check
 t40_isr_burst_2498_check:
