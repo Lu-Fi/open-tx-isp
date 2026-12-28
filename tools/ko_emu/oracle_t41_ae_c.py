@@ -1218,7 +1218,12 @@ if __name__ == '__main__':
         bad, done = part_alloc(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.hist:
         ve = AT.Vend(a.ko).e; ve.hle['__private_spin_lock_irqsave'] = lambda em: 0; ve.hle['private_spin_unlock_irqrestore'] = lambda em: 0
+        held = [0, 0]                                       # t41_ae_last_lock (openimp #2161): taken and given back
+        def lock(em): held[0] += 1; return 0
+        def unlock(em): held[1] += 1; return 0
+        for em in (eo, eb): em.hle['_raw_spin_lock_irqsave'] = lock; em.hle['_raw_spin_unlock_irqrestore'] = unlock
         bad, done = part_hist(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
+        if held[0] != held[1]: print('hist: lock taken %d times, given back %d times' % tuple(held)); rc = 1
     if a.defects:
         rc |= bool(part_defects(a, eo, eb))
     if a.lst:
