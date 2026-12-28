@@ -93,6 +93,7 @@ class Side:
         for k in ("inter", "outer", "show", "finfo", "fpara", "lock", "lockh"): e.write(A[k], c["junk"])
         e.write(A["bank"], u32(c["bank"]))
         if self.ours:
+            for k in ("finfo", "fpara"): e.write(A[k], u32(0))      # openimp #2127: ours keeps the two tables; 0 = first session
             if "regtrace_t40_ae_diag" in e.symaddr: e.write(e.symaddr["regtrace_t40_ae_diag"], u32(0))    # a constant 0 outside bring-up builds
             e.write(e.symaddr["t40_ae_ev_live"], b"\0")
         r = e.call(self.fn, c["w"], c["h"]); v0 = self.g(UC_MIPS_REG_V0) if r.stop is None else None
@@ -155,6 +156,11 @@ def main():
     for k in range(a.n):
         c = gen(rnd); rv, ownv = V.run(c); ro, owno = O.run(c); stores += V.cache_store; fails += rv[0] is not None
         rv = norm(rv, 1); ro = norm(ro, 0)
+        if c["fail"] >= 0 and not O.old:        # openimp #2127, on purpose: ours reports a failed allocation before it stores through 0
+            if ro[0] is not None or ro[1] != 0xfffffff4 or any("irq_func_set" in str(x[0]) for x in ro[2]) or \
+               V.nalloc <= c["fail"]:
+                bad += 1; print("MISMATCH case %d fail=%d: ours stop %s v0 %s" % (k, c["fail"], ro[0], ro[1]))
+            continue
         if rv != ro or ownv or owno:
             bad += 1
             if bad <= 3:
