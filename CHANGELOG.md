@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
+- Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
+- Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both
+  modules (`tests/t32_ref/ident_945.txt`) or have their own proof on 71bfc866 (`tests/t32_ref/stock_proven.txt`); red on the old texts, 4 mutants.
+- `driver/t32/README.md`: table of the T32 binary oracles run against 71bfc866 (22 green, 26 red, every red block explained or listed as a finding),
+  the four open points kept on purpose, and the interface-version note for vendor halves with the camera's libimp 1.0.5.
+
 ## 2026-12-28: T31 exposure read back is the running exposure (openimp #1879)
 - GetAeAttr, the tuning tool and SetExpr read `tisp_ae_ctrls[1..4]`, but the AE stored the applied integration time and gains
   in four other variables: the values read were the last manual ones, 0 after start. There is one storage now, as in stock.
