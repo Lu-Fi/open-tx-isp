@@ -6142,6 +6142,12 @@ t40_ccm_dn_1931_check:
 	sh ./check_t40_ccm_dn_1931.sh --mutate
 CHECK_TARGETS += t40_ccm_dn_1931_check
 
+# openimp #1931: T40 defog at night, day-bank values only for the lumas the day frames contained (frozen stock output)
+.PHONY: t40_defog_seen_1931_check
+t40_defog_seen_1931_check:
+	sh ./check_t40_defog_seen_1931.sh --mutate
+CHECK_TARGETS += t40_defog_seen_1931_check
+
 # openimp #2062: T30 failed sensor registration does not touch the freed subdev, SBUS type 2 is -EINVAL
 .PHONY: t30_sensor_register_2062_check
 CHECK_TARGETS += t30_sensor_register_2062_check
