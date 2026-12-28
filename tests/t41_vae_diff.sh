@@ -34,9 +34,10 @@ prep() { # $1 = out prefix, stdin: header, $2: inc
 	# #1480: the per-frame functions use the direct accessors vd_*; the random states of this fuzz harness fault
 	# thousands of times per seed, so here vd_* go through the guard again (same code otherwise)
 	echo '#endif' >> $1.top.h
-	grep -q harness_ok $1.top.h
+	grep -q harness_ok $1.top.h && grep -q harness_dispatch $1.top.h && grep -q 'tg < 0x1000U' $1.top.h && grep -q 'section(".vdata")' $1.top.h || { echo "t41_vae_diff: FAIL harness patch of $1.top.h did not apply (source text changed)"; exit 1; }
 	! grep -q '^#define vd_[a-z]*(a, .*\*(' $1.top.h || { echo "t41_vae_diff: vd_* still direct in $1.top.h (fuzz states would segfault)"; exit 1; }
 	sed -e 's/u32 sp = (u32)(uintptr_t)vframe;/memset(vframe, 0x5a, sizeof vframe); u32 sp = (u32)(uintptr_t)vframe;/' -e 's/^static const u8 vae_rodata\(\[[0-9]*\]\) __aligned(8)/static u8 vae_rodata\1 __aligned(8) __attribute__((section(".vdata")))/' $2 > $1.gen.inc
+	grep -q "memset(vframe, 0x5a" $1.gen.inc && grep -q "^static u8 vae_rodata.*section" $1.gen.inc || { echo "t41_vae_diff: FAIL gen.inc patch did not apply (source text changed)"; exit 1; }
 	# openimp #539: functions rewritten into readable C (tools/t41_vae/c_functions.txt, driver/t41/tx_isp_t41_ae_c.inc)
 	# dereference real pointers and cannot run on the garbage states of this harness.  Both sides get the same
 	# deterministic stub for them (harness_cstub), so the comparison covers the functions still in register form;
