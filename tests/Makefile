@@ -5050,6 +5050,11 @@ CHECK_TARGETS += t40_lock_order_2120_check
 t40_lock_order_2120_check:
 	sh ./check_t40_lock_order_2120.sh --mutate ../driver/t40
 
+.PHONY: t40_msca_off_image_2576_check
+CHECK_TARGETS += t40_msca_off_image_2576_check
+t40_msca_off_image_2576_check:
+	sh ./check_t40_msca_off_image_2576.sh --mutate ../driver/t40
+
 .PHONY: t40_unload_2127_check
 CHECK_TARGETS += t40_unload_2127_check
 t40_unload_2127_check:

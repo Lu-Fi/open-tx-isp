@@ -13,6 +13,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A restart after SetSensorFPS to a lower rate sent the last integration time into the shorter frame of the start rate, and the AE took it
   for the exposure of the first picture. The lines are now limited to the integration time limit of the new session.
 - Test: `t40_ae_session_2533` runs `t40_ae_session_send` (red before). Host proof only.
+## 2026-12-28: T40 no longer freezes on channel restarts with a changing AutoZoom window (openimp #2576)
+- Both CPUs of the T40 stopped within seconds (watchdog reset) when channel 1 was switched off and on while `SetAutoZoom` changed the
+  window. The scaler programmer gave an output that was off the whole picture as its window, but kept the ratio of its zoom window, and
+  left out its scale bits. Now every output gets the window, ratio and scale bits that belong together, on or off.
+- Camera .184, 45 s runs with about 1800 restarts of channel 1: old module froze in every run with zoom, new module in none; the
+  same test build with only this change switched off froze, switched on it did not. A restart is as fast as before.
+- Not needed and not added: waiting for an empty address FIFO at the stream stop.
+- Test: `t40_msca_off_image_2576_check` (register model, 32 on / off and zoom cases; red before, 6 mutants die).
+
 ## 2026-12-28: T40 flip and channel start / stop take the same lock (openimp #2576)
 - `IMP_ISP_Tuning_SetHVFLIP` reprogrammed all scaler outputs without the pipeline lock that AutoZoom and the stream start / stop take,
   so a flip could load a half-changed channel state. It takes the lock now (`t40_s_ctrl_hvflip_excl`). Found while looking for the
