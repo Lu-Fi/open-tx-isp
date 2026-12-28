@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 `tisp_gamma_deinit` equals stock, exact oracle spec (openimp #2573)
+- The deviation came from the generated spec: it passes channels from 2 on, where both sides read the next object behind their
+  two-entry table. With channel 0 / 1 and buffers present or missing, 300 cases are equal and all 12 vendor branches run. No code change.
+
 ## 2026-12-28: T40 keeps no memory after rmmod and none per streamer restart (openimp #2127, #2561)
 - `tisp_deinit` is skipped in the open driver, but the AE init allocated its two flicker tables (10880 bytes) at every streamer start.
   Six starts left 66 KB. The tables and the HLDC record are kept or freed now.
