@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T23 sub-device tables hold the stock bodies (openimp #2108)
+
+- `vic_core_ops_ioctl`, `tx_isp_vin_init`, `tx_isp_vin_reset` and `ispcore_sensor_ops_release_all_sensor` missed one pointer
+  level: they called a word of the ops table, or nothing, and passed no sub-device. The VIN table had the VIC ioctl.
+  `tx_isp_vin_slake_subdev` counted down by 4 and never ran its teardown, the raw pipe `clearbuf` returned for every
+  valid pointer. Nothing reaches these bodies on the default path; all equal stock now.
+- Removed: `tisp_vic_mmap` and `csi_set_on_lanes` (no caller) and the two empty `tx_vic_*_irq` stubs.
+- Oracle: `tools/ko_emu/hand_t23/vin_vic_ops_2108.spec`, `tx_isp_vin_slake_2108.spec`, 0 mismatches in 2200 cases. Host test
+  `tests/t23_ops_2108.py`, 7 mutants. The camera check is owed.
+
 ## 2026-12-28: T23 guards and stream-state lows, second part (openimp #2107)
 
 - `/dev/misc-ivdc`: the direct mode no longer changes while something streams or on the vendor frame path, and the ring
