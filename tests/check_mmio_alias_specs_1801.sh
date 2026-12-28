@@ -15,6 +15,7 @@ root, hd = sys.argv[1], sys.argv[2]; bad = []
 ALLOW = {("t23", "regtrace_t23_isp_block_reset_run"): "T23 session reset, no vendor-named oracle target (source guard check_t23_isp_block_reset.sh)",
          ("t31", "t31_awb_selftest_workfn"): "own self test, no vendor function",
          ("t41", "t41_proc_ivdc_writel"): "own proc handler, vendor proc_ivdc_writel host-tested (check_t41_procfs_1103.sh)",
+         ("t41", "t41_ivdc_reset_finish"): "own recovery (#2598), no vendor function; SRBC has its own page in oracle_t41_ivdc_init.py",
          ("t31", "?"): "tx_isp_reset.c: unused #define TX_ISP_RESET_REG, no code reads it",
          ("t23", "t23_msca_d050_write"): "the literal sits in a comment of the function",
          ("t30", "tx_isp_vic_start"): "0xb30b0000 = ISP/mscaler block, not the CPM window"}
