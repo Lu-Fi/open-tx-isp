@@ -1051,7 +1051,6 @@ t32	t32_fs_chan	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t32	t32_fs_complete_module	fs_complete_module	prefix	-
 t32	t32_fs_copy_from_user	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_copy_to_user	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t32	t32_fs_crop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_deregister	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_done_irq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t32	t32_fs_dqbuf	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
@@ -4511,7 +4510,6 @@ t33	t32_fs_chan	NOVENDOR	no vendor function of this name (our glue / infrastruct
 t33	t32_fs_complete_module	fs_complete_module	prefix	-
 t33	t32_fs_copy_from_user	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_copy_to_user	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
-t33	t32_fs_crop	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_deregister	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_done_irq	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
 t33	t32_fs_dqbuf	NOVENDOR	no vendor function of this name (our glue / infrastructure, or inlined by the vendor)	-
