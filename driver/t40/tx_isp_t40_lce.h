@@ -868,6 +868,22 @@ static int32_t t40_lce_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 	return 0;
 }
 
+#ifndef T40_STAT_IRQ_SYNC	/* #2127: a host build has one thread */
+#define T40_STAT_IRQ_SYNC()	do { } while (0)
+#define T40_STAT_EVENT_LOCK()	do { } while (0)
+#define T40_STAT_EVENT_UNLOCK()	do { } while (0)
+#endif
+/* the clean-up waits for this handler before it frees the context */
+static int32_t t40_lce_event(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
+{
+	int32_t ret;
+
+	T40_STAT_EVENT_LOCK();
+	ret = t40_lce_process(ev0, ev1, ev2, ev3, ev4);
+	T40_STAT_EVENT_UNLOCK();
+	return ret;
+}
+
 static void t40_lce_load_bank(struct t40_lce_ctx *c)
 {
 	memcpy(c->tool, (const uint8_t *)(uintptr_t)tparamsN[0] + T40_LCE_TOOL_OFFSET, T40_LCE_TOOL_BYTES);
@@ -928,7 +944,7 @@ static int t40_lce_init(uint32_t width, uint32_t height)
 	t40_lce_clear_ram(0x501c0);
 	t40_lce_clear_ram(0x501d0);
 	system_irq_func_set(8, (int32_t)(uintptr_t)t40_lce_isr);
-	tisp_event_set_cb(0, 0x10, (int32_t)(uintptr_t)t40_lce_process);
+	tisp_event_set_cb(0, 0x10, (int32_t)(uintptr_t)t40_lce_event);
 	ret = 0;
 out:
 	regtrace_t40_lce_active = !ret;
@@ -973,8 +989,11 @@ static void t40_lce_cleanup(void)
 		return;
 	regtrace_t40_lce_active = false;
 	system_irq_func_set(8, 0);
+	T40_STAT_IRQ_SYNC();
 	tisp_event_set_cb(0, 0x10, 0);
+	T40_STAT_EVENT_LOCK();
 	t40_lce = NULL;
+	T40_STAT_EVENT_UNLOCK();
 	vfree(c);
 	/* OEM tisp_slake_all -> tisp_lce_remove: the next session starts clean.
 	 * The literal chain kept the frame counter here, so its next init left

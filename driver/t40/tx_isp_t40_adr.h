@@ -1537,6 +1537,10 @@ static int32_t t40_adr_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 	if (!c)
 		return 0;
 	mutex_lock(&t40_adr_lock);
+	if (c != t40_adr) {	/* #2127: the clean-up was first */
+		mutex_unlock(&t40_adr_lock);
+		return 0;
+	}
 	ADR_PROF_T(prof_start);
 	if (t40_adr_frames < 0x10000)
 		t40_adr_frames++;
