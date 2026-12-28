@@ -6375,3 +6375,9 @@ ORACLES += t32_fsfmt_2173_check
 CHECK_TARGETS += tests_wired_1918_check
 tests_wired_1918_check:
 	python3 ./check_tests_wired_1918.py --mutate
+
+# openimp #2082: T32 / T33 i2c bus number in /proc/jz/sensor
+.PHONY: t32_sinfo_adapter_2082_check
+CHECK_TARGETS += t32_sinfo_adapter_2082_check
+t32_sinfo_adapter_2082_check:
+	sh ./check_t32_sinfo_adapter_2082.sh --mutate
