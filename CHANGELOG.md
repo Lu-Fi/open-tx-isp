@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 returns to the full frame rate after an interrupt stall (openimp #2464)
+- When the ISP interrupt is held off for longer than a frame, several finished frames share one status bit. Channels 1 and 2 read one
+  entry per interrupt, so one buffer stayed out of use until the stream ended. Channel 0 read all entries but delivered only the last
+  one: the other buffers never came back to the application. Now every entry is delivered, at most 8 per interrupt.
+- T40XP, 2 buffers, one 60 ms hold-off, old module: main 20 -> 16 fps, sub 20 -> 15 fps for the rest of the run.
+- Beyond vendor for channels 1 and 2 (stock reads one entry); for channel 0 the effect is that of the stock `frame_chan_event`.
+- Read-only counter `t40_msca_done_merged` (frames beyond the first of an interrupt, per output).
+- Test: `t40_core_isr_2121_check`, 0 to 5 frames per interrupt on all six outputs, 17 mutants with #2121.
+
 ## 2026-12-28: T40 core interrupt always runs its 3A handlers, also when the done FIFO never reports empty (openimp #2121)
 - After `isr_spin_budget` reads the ISR returned at once: the status words were already acknowledged, so the frame-done work and the
   AE / AWB / AF / ADR handlers of that interrupt were lost. Stock (0x7b32c) always runs them. Now only the frame is dropped.
