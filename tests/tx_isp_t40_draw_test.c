@@ -190,9 +190,11 @@ int main(void)
 			p[7] = 1920; p[8] = 1080; p[1] = 1920; p[0] = 1080; p[0xb] = 1920; p[0xc] = 1080;
 		}
 		t40_msca_init_state(got, 1920, 1080);
-		assert(!memcmp(got, oem, 1860));
-		for (i2 = 1860; i2 < sizeof got; i2++)
-			assert(got[i2] == 0xee);                        /* nothing behind the state */
+		assert(!memcmp(got, oem, 1856));
+		/* the spinlock word (+1856) may be held when the state is set up again: it must stay as it is (#2120);
+		 * stock clears it */
+		for (i2 = 1856; i2 < sizeof got; i2++)
+			assert(got[i2] == 0xee);
 		assert(t40_dr_u16(got + 0) == 1920 && t40_dr_u16(got + 2) == 1080);
 		assert(t40_dr_u16(got + 10 + 616 + 16) == 1080 && t40_dr_u16(got + 10 + 2 * 616 + 22) == 1920);
 	}
