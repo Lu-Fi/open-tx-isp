@@ -9,7 +9,7 @@ d=$(cd "$(dirname "$0")" && pwd)
 SRC=$d/../driver/t20/sdk/source/apical-isp/tx-isp-core.c
 N=check_t20_streamon_lock_2230
 CC=${HOSTCC:-cc}
-command -v "$CC" >/dev/null 2>&1 || { echo "$N: SKIP (no cc)"; exit 0; }
+command -v "$CC" >/dev/null 2>&1 || { echo "$N: FAIL (no C compiler: the check cannot run)"; exit 1; }
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 awk '/^static int isp_core_frame_channel_streamon_locked\(/{f=1} /^static int isp_core_frame_channel_queue_buffer\(/{f=0} f' "$SRC" > "$w/fn.c"
 grep -q '^static int isp_core_frame_channel_streamon(struct tx_isp_core_device \*core, int value)$' "$w/fn.c" ||

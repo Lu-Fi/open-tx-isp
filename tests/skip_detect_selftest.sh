@@ -43,5 +43,23 @@ for rule in check check-par; do
 		if [ "$got" != "$e" ]; then echo "skip_detect_selftest: $rule $n is '$got', want '$e'"; bad=1; fi
 	done
 done
+# #2484: with a strict flag set, a skipped item makes the run fail; without it the same run is green
+# (own sub dir with only the green and the skipping item, so no failing item hides the verdict)
+w0=$w; w=$w0/strict; mkdir "$w" && cp -p "$src/Makefile" "$src/check_par_one.sh" "$w/" || exit 1
+[ -e "$src/skip_detect.sh" ] && cp -p "$src/skip_detect.sh" "$w/"
+[ -e "$src/check_par_order.sh" ] && cp -p "$src/check_par_order.sh" "$w/"
+mk_test sk_paren_test 0 "case a: $S (no vendor ko)"; mk_test ok_test 0 "3 cases ok"
+mk_tg sk_paren_tg 0 "case a: $S (no vendor ko)"; mk_tg ok_tg 0 "3 cases ok"
+for rule in check check-par; do
+	for sv in "" ORACLE_STRICT=1 T40_ORACLE_STRICT=1 T41_ORACLE_STRICT=1; do
+		env -u MAKEFLAGS -u MAKELEVEL ${sv:+$sv} make --no-print-directory -C "$w" "$rule" \
+			TESTS="sk_paren_test ok_test" CHECK_TARGETS="sk_paren_tg ok_tg" TARGET_TESTS= SERIAL_TESTS= > "$w/s.log" 2>&1
+		rc=$?
+		if [ -z "$sv" ] && [ $rc -ne 0 ]; then echo "skip_detect_selftest: $rule without strict rc $rc, want 0"; bad=1; fi
+		if [ -n "$sv" ] && { [ $rc -eq 0 ] || ! grep -q 'FAILED (strict' "$w/s.log"; }; then
+			echo "skip_detect_selftest: $rule $sv rc $rc, a skip must fail"; bad=1
+		fi
+	done
+done
 if [ $bad -ne 0 ]; then echo "skip_detect_selftest: FAILED"; exit 1; fi
 echo "skip_detect_selftest: ok (check + check-par: $want)"

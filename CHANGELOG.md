@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: tests: a skipped check fails under a strict flag in make check / check-par; two exit-0 skips closed (openimp #2484)
+- `make check` and `make check-par` now exit 1 when any item skipped and `T40_ORACLE_STRICT`, `T41_ORACLE_STRICT` or
+  `ORACLE_STRICT` is set (message "FAILED (strict, openimp #2484)" with the skipped names); without the flag the run is
+  unchanged (skips are listed, never counted as passed). `skip_detect_selftest` covers both rules and all three flags.
+- `check_t20_streamon_lock_2230.sh` without a C compiler fails instead of "SKIP, exit 0"; `check_t32_fsfmt_2173.sh`
+  honours `T41_ORACLE_STRICT` / `ORACLE_STRICT` too and `t32_fsfmt_2173_check` is on the strict `ORACLES` list.
+
 ## 2026-12-28: tests: missing T41 SDK tuning bins are a missing oracle input, not a coverage FAIL (openimp #1826)
 - `oracle_t41_wdr_fusion_1407.py` without any tuning bin in `--bins` exits 75 before reading a ko; the wrapper
   `tests/t41_wdr_fusion_1407_oracle.sh` prints `SKIP (T41_BINS tuning bins missing)` (INFRA in the gates, HOLD in the
