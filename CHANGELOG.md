@@ -67,6 +67,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `check_t40_lce_flag3_1931.sh` (host run of the C chain against the literal OEM chain, the literal side gets zero statistics
   for that event; flag-3 work copy zero, centres 15 / 15; four mutants die). Before the change the check is red.
 
+## 2026-12-28: T40 stream start / stop and MSCA programming run under one lock each (openimp #2120)
+- `t40_pipe_mutex`: STREAMON / STREAMOFF of all channels, SET_FMT, AutoZoom, the end of a session, the sensor release and the late
+  block init. Before, two channels could change the stream counts and the channel mask at the same time. The owner may take the lock
+  again, because a stream start replays application settings that take it too.
+- The MSCA state spinlock of the stock driver (mscaler + 0x740) now covers the geometry, the shadow FIFO and the work-enable register;
+  the frame-done interrupt of the other CPU writes them as well. The state init no longer clears a lock that may be held.
+- The hardware AE histogram and zones are copied under a spinlock the AE interrupts take; `local_irq_save` did not stop the other CPU.
+- Not changed: the CCM follow of the frame work against SetCCMAttr (low, needs the colour code that is being worked on).
+- Lock order: comment at `t40_pipe_mutex`. Test `t40_lock_order_2120_check` derives it from the call graph of the source, 16 mutants.
+  QEMU: 3 x 40 s with two channels restarting in parallel plus flip and zoom, about 200 restarts per channel each, no hang.
+
 ## 2026-12-28: T40 returns to the full frame rate after an interrupt stall (openimp #2464)
 - When the ISP interrupt is held off for longer than a frame, several finished frames share one status bit. Channels 1 and 2 read one
   entry per interrupt, so one buffer stayed out of use until the stream ended. Channel 0 read all entries but delivered only the last

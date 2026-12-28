@@ -8817,6 +8817,52 @@ static spinlock_t t40_ae_api_lock T40C2 = __SPIN_LOCK_UNLOCKED(t40_ae_api_lock);
  * done).  The OEM spin lock at mscaler + 0x740 is a no-op in this driver (private_spin_* stubs), so the swap of an
  * image and the emitter's read shared no lock. */
 static spinlock_t t40_osd_slot_lock T40C2 = __SPIN_LOCK_UNLOCKED(t40_osd_slot_lock);
+
+/*
+ * openimp #2120: owner locks of the stream path.
+ *
+ * t40_pipe_mutex: sensor pipeline of all frame channels - the vinum stream counts (core IRQ, VIC, CSI), the parked flag,
+ *   the CSI clocks, regtrace_msca_ch_en and the AutoZoom windows.  Process context only.  The owner may take it again:
+ *   the stream start replays application sets (t40_pset_replay), which take it like a direct call.
+ * t40_msca_lock(): the stock MSCA state spinlock (mscaler + 0x740) - MSCA geometry, shadow FIFO and work enable; the
+ *   frame-done interrupt programs them too (flip, OSD, mask, line), so IRQs are off while it is held.
+ * t40_ae_hw_lock: the hardware statistics the AE interrupts unpack (stock keeps the ISR and its readers apart with
+ *   main_slock / main_slock_hist).
+ *
+ * Order: regtrace_tx_isp_open_lock -> t40_pipe_mutex -> t40_pset_replay_lock, regtrace_t40_running_mode_lock,
+ * t40_ae_pass_mutex, t40_ccm_attr_lock, ... -> spinlocks.  Nothing may take t40_pipe_mutex while it
+ * holds one of the locks right of it (tests/check_t40_lock_order_2120.sh).
+ */
+static struct mutex t40_pipe_mutex T40C2 = __MUTEX_INITIALIZER(t40_pipe_mutex);
+static struct task_struct *t40_pipe_owner T40C2;
+static unsigned int t40_pipe_depth T40C2;
+static spinlock_t t40_ae_hw_lock T40C2 = __SPIN_LOCK_UNLOCKED(t40_ae_hw_lock);
+
+static void t40_pipe_lock(void)
+{
+    if (READ_ONCE(t40_pipe_owner) == current) {
+        t40_pipe_depth++;
+        return;
+    }
+    mutex_lock(&t40_pipe_mutex);
+    WRITE_ONCE(t40_pipe_owner, current);
+}
+
+static void t40_pipe_unlock(void)
+{
+    if (t40_pipe_depth) {
+        t40_pipe_depth--;
+        return;
+    }
+    WRITE_ONCE(t40_pipe_owner, NULL);
+    mutex_unlock(&t40_pipe_mutex);
+}
+
+#define T40_MSCA_LOCK_OFFSET 0x740U
+static spinlock_t *t40_msca_lock(unsigned int sensor)
+{
+    return (spinlock_t *)(void *)((char *)(sensor ? (void *)mscaler_s1 : (void *)mscaler_s0) + T40_MSCA_LOCK_OFFSET);
+}
 static struct t40_ae_scence t40_ae_sc T40C2 = {
     .hlc_en = T40_AE_SC_DISABLE, .blc_en = T40_AE_SC_DISABLE,
     .comp = T40_AE_COMP_NEUTRAL, .start_en = T40_AE_SC_DISABLE,
@@ -12681,8 +12727,10 @@ static void t40_pset_replay(const char *where);
 static void regtrace_isp_block_init_workfn(struct work_struct *work)
 {
     (void)work;
+    t40_pipe_lock();    /* #2120: the replay below reaches the MSCA sets; take it before t40_pset_replay_lock */
     (void)regtrace_isp_block_init_once("frame-done-work");
     t40_pset_replay("frame-done-work");   /* #1360: a block init that waited for the tuning blob */
+    t40_pipe_unlock();
 }
 
 static DECLARE_WORK(regtrace_isp_block_init_work,
@@ -16996,11 +17044,14 @@ static int regtrace_t40_msca_write_work_en(uint32_t active_mask,
 {
     uint32_t hw_value;
     uint32_t readback = 0;
+    unsigned long flags;
     int ret;
 
     hw_value = regtrace_t40_msca_work_en_hw_value(active_mask);
+    spin_lock_irqsave(t40_msca_lock(0), flags);     /* #2120: the ISR changes this register too (t40_isr_frame_use_tick) */
     ret = regtrace_core_write(REGTRACE_T40_MSCA_WORK_EN_REG, hw_value);
     regtrace_core_read(REGTRACE_T40_MSCA_WORK_EN_REG, &readback);
+    spin_unlock_irqrestore(t40_msca_lock(0), flags);
 
     regtrace_t40_msca_work_en_last_active = active_mask;
     regtrace_t40_msca_work_en_last_hw = hw_value;
@@ -18241,17 +18292,21 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
     uint32_t active_mask = 0;
     uint32_t base;
     uint32_t ch;
+    unsigned long flags;
     int active;
     int ret;
 
     if (!regtrace_enable_t40_msca_cfg_program)
         return 0;
-    if (regtrace_msca_ch_en != ~0U)
-        active_mask = regtrace_msca_ch_en & 0x7U;
 
     regtrace_sensor_dimensions(0, &full_width, &full_height);
     if (!full_width || !full_height)
         return -EINVAL;
+
+    /* #2120: also called from the frame-done interrupt (flip); the sensor size above may read a file, so it stays outside */
+    spin_lock_irqsave(t40_msca_lock(0), flags);
+    if (regtrace_msca_ch_en != ~0U)
+        active_mask = regtrace_msca_ch_en & 0x7U;
     regtrace_t40_msca_cfg_last_full_width = full_width;
     regtrace_t40_msca_cfg_last_full_height = full_height;
 
@@ -18577,6 +18632,7 @@ out:
     regtrace_t40_msca_cfg_program_last_work = active_mask;
     regtrace_t40_msca_cfg_program_last_cfg = scale_bits;
     regtrace_t40_msca_cfg_program_last_ret = ret;
+    spin_unlock_irqrestore(t40_msca_lock(0), flags);
     printk(KERN_INFO "tx_isp_t40_recovered: T40 MSCA cfg program ch=%d reason=%s active=0x%x scale=0x%x r1602c=0x%x clear_load=%u late_full=%u late_coeff=%u ret=%d\n",
            trigger_channel, reason ? reason : "unknown", active_mask,
            scale_bits, regtrace_t40_msca_cfg_1602c_value,
@@ -18733,6 +18789,17 @@ static int regtrace_core_program_channel_attr(
            crop_top, format->scaler_enable ? 1U : 0U, implicit_scaler,
            channel_base);
     return 0;
+}
+
+static int regtrace_core_program_channel_attr_excl(
+    int channel, const struct regtrace_frame_image_format *format)
+{
+    int ret;
+
+    t40_pipe_lock();
+    ret = regtrace_core_program_channel_attr(channel, format);
+    t40_pipe_unlock();
+    return ret;
 }
 
 static int regtrace_core_channel_stream(int channel, int enable)
@@ -19862,7 +19929,7 @@ static long regtrace_framechan_format_ioctl(int channel, unsigned int cmd, unsig
         regtrace_framechan_formats[channel] = format;
         regtrace_framechan_format_ready[channel] = 1;
         regtrace_seed_framechan_context_format(channel, &format);
-        attr_ret = regtrace_core_program_channel_attr(channel, &format);
+        attr_ret = regtrace_core_program_channel_attr_excl(channel, &format);
         if (attr_ret) {
             printk(KERN_WARNING "tx_isp_t40_recovered: framechan%d MSCA attr failed ret=%ld\n",
                    channel, attr_ret);
@@ -19975,6 +20042,16 @@ static long regtrace_tx_isp_sensor_release_ioctl(unsigned long arg)
     regtrace_t40_pipe_session_end();
     regtrace_t40_drop_sensor_client("release sensor");
     return 0;
+}
+
+static long regtrace_tx_isp_sensor_release_ioctl_excl(unsigned long arg)
+{
+    long ret;
+
+    t40_pipe_lock();
+    ret = regtrace_tx_isp_sensor_release_ioctl(arg);
+    t40_pipe_unlock();
+    return ret;
 }
 
 static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
@@ -20203,6 +20280,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
+        t40_pipe_lock();
         regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
         t40_pset_clear();   /* #1360: sets of a session without stream on end with it (vendor: next core init) */
         t40_ae_session_clear();   /* #2534 */
@@ -20220,6 +20298,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
         if (regtrace_t40_release_reset &&
             (regtrace_msca_ch_en == 0 || regtrace_msca_ch_en == ~0U))
             regtrace_t40_core_slake_reset();
+        t40_pipe_unlock();
     }
     mutex_unlock(&regtrace_tx_isp_open_lock);
     printk(KERN_INFO "tx_isp_t40_recovered: release /dev/tx-isp pid=%d comm=%s\n", current->pid, current->comm);
@@ -20494,7 +20573,7 @@ static long regtrace_tx_isp_ioctl(struct file *file, unsigned int cmd, unsigned 
         return ret;
     }
     if (cmd == 0x80645406) {   /* #1430: RELEASE_SENSOR */
-        ret = regtrace_tx_isp_sensor_release_ioctl(arg);
+        ret = regtrace_tx_isp_sensor_release_ioctl_excl(arg);
         printk(KERN_INFO "tx_isp_t40_recovered: tx-isp ioctl cmd=0x%x ret=%ld\n", cmd, ret);
         return ret;
     }
@@ -21529,7 +21608,7 @@ static int regtrace_t40_tuning_copy_ae_stats(uintptr_t user_ptr)
         return -EAGAIN;
     }
 
-    local_irq_save(flags);   /* the OEM hist lock (main_slock_hist) is a no-op here; keep the ISR off */
+    spin_lock_irqsave(&t40_ae_hw_lock, flags);
     memcpy(thr, tisp_ae_main_hist_last + 1044, sizeof(thr));
     if (hw_hist) {
         const uint32_t *hb = (const uint32_t *)(uintptr_t)*(const uint32_t *)(ori + 104);
@@ -21538,7 +21617,7 @@ static int regtrace_t40_tuning_copy_ae_stats(uintptr_t user_ptr)
         for (i = 0; i < T40_AE_BINS; i++)
             raw[i] = hb[i] & 0x1fffffU;
     }
-    local_irq_restore(flags);
+    spin_unlock_irqrestore(&t40_ae_hw_lock, flags);
 
     spin_lock_irqsave(&t40_ae_api_lock, flags);
     n = t40_ae_fhist_n;
@@ -21555,12 +21634,12 @@ static int regtrace_t40_tuning_copy_ae_stats(uintptr_t user_ptr)
     if (hw_zone) {
         const uint16_t *tbl = (const uint16_t *)(uintptr_t)*(const uint32_t *)(ori + 284);
 
-        local_irq_save(flags);
+        spin_lock_irqsave(&t40_ae_hw_lock, flags);
         t40_ae_hw_zones((const uint32_t *)(uintptr_t)*(const uint32_t *)(ori + 80),
                         (const uint32_t *)(uintptr_t)*(const uint32_t *)(ori + 84),
                         (const uint32_t *)(uintptr_t)*(const uint32_t *)(ori + 88),
                         tbl + 19, tbl + 4, tbl[1], tbl[3], zones);
-        local_irq_restore(flags);
+        spin_unlock_irqrestore(&t40_ae_hw_lock, flags);
     }
     if (hw_hist)
         t40_ae_hist_scale(raw, 4U, 1U, w * h, hist);
@@ -25338,6 +25417,16 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
     return ret;
 }
 
+static int regtrace_core_event_stream_excl(void *pad_arg, int enable)
+{
+    int ret;
+
+    t40_pipe_lock();
+    ret = regtrace_core_event_stream(pad_arg, enable);
+    t40_pipe_unlock();
+    return ret;
+}
+
 static int regtrace_core_event_clear(void *pad_arg)
 {
     unsigned char *channel_data = regtrace_core_event_channel_data(pad_arg);
@@ -25410,12 +25499,12 @@ static int regtrace_ispcore_pad_event_handle(void *pad_arg, uint32_t event,
     case REGTRACE_TX_ISP_EVENT_FRAME_SET_FMT:
         if (channel >= 0 && channel < 4 &&
             regtrace_is_kernel_ptr(data))
-            return regtrace_core_program_channel_attr(channel, data);
+            return regtrace_core_program_channel_attr_excl(channel, data);
         return -EINVAL;
     case REGTRACE_TX_ISP_EVENT_FRAME_STREAMON:
-        return regtrace_core_event_stream(pad_arg, 1);
+        return regtrace_core_event_stream_excl(pad_arg, 1);
     case REGTRACE_TX_ISP_EVENT_FRAME_STREAMOFF:
-        return regtrace_core_event_stream(pad_arg, 0);
+        return regtrace_core_event_stream_excl(pad_arg, 0);
     case REGTRACE_TX_ISP_EVENT_FRAME_QBUF:
         return regtrace_core_event_qbuf(channel, data);
     case REGTRACE_TX_ISP_EVENT_FRAME_DONE:
@@ -25627,6 +25716,16 @@ static long regtrace_framechan_stream_ioctl(int channel, unsigned int cmd, unsig
             printk(KERN_INFO "tx_isp_t40_recovered: framechan%d VIC MDMA streamon ret=%ld\n",
                    channel, mdma_ret);
     }
+    return ret;
+}
+
+static long regtrace_framechan_stream_ioctl_excl(int channel, unsigned int cmd, unsigned long arg)
+{
+    long ret;
+
+    t40_pipe_lock();
+    ret = regtrace_framechan_stream_ioctl(channel, cmd, arg);
+    t40_pipe_unlock();
     return ret;
 }
 
@@ -26496,6 +26595,18 @@ static long regtrace_framechan_oem_event_stream_ioctl(int channel,
     return ret;
 }
 
+static long regtrace_framechan_oem_event_stream_ioctl_excl(int channel,
+                                                      unsigned int cmd,
+                                                      unsigned long arg)
+{
+    long ret;
+
+    t40_pipe_lock();
+    ret = regtrace_framechan_oem_event_stream_ioctl(channel, cmd, arg);
+    t40_pipe_unlock();
+    return ret;
+}
+
 static long regtrace_framechan_private_ioctl(int channel, unsigned int cmd, unsigned long arg)
 {
     uint32_t value = 0;
@@ -26512,7 +26623,7 @@ static long regtrace_framechan_private_ioctl(int channel, unsigned int cmd, unsi
         return regtrace_framechan_buffer_ioctl(channel, cmd, arg);
     case REGTRACE_TISP_VIDIOC_STREAMON:
     case REGTRACE_TISP_VIDIOC_STREAMOFF:
-        return regtrace_framechan_stream_ioctl(channel, cmd, arg);
+        return regtrace_framechan_stream_ioctl_excl(channel, cmd, arg);
     case REGTRACE_TISP_VIDIOC_WAIT_FRAME:
         return regtrace_framechan_wait_ioctl(channel, arg);
     case REGTRACE_TISP_VIDIOC_SET_BANKS:
@@ -27092,7 +27203,7 @@ static long regtrace_framechan_ioctl(struct file *file, unsigned int cmd, unsign
             used_oem_private = 1;
             if (cmd == REGTRACE_TISP_VIDIOC_STREAMON ||
                 cmd == REGTRACE_TISP_VIDIOC_STREAMOFF) {
-                ret = regtrace_framechan_oem_event_stream_ioctl(channel, cmd, arg);
+                ret = regtrace_framechan_oem_event_stream_ioctl_excl(channel, cmd, arg);
             } else {
                 /* QUERYBUF, QBUF, SET_BANKS: clean OEM handlers (#145 item 2) */
                 used_clean_oem = 1;
@@ -35380,6 +35491,16 @@ static int t40_az_set(uint32_t vinum, const void __user *uptr)
     return 0;
 }
 
+static int t40_az_set_excl(uint32_t vinum, const void __user *uptr)
+{
+    int ret;
+
+    t40_pipe_lock();
+    ret = t40_az_set(vinum, uptr);
+    t40_pipe_unlock();
+    return ret;
+}
+
 static int t40_az_get(uint32_t vinum, void __user *uptr)
 {
     uint32_t req[15];
@@ -35681,7 +35802,7 @@ int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
         /* AutoZoom SET: the recovered tisp_s_autozoom_control lost the &mscaler_s0 relocation and scales
          * byte offsets by 4 (oops, Eufy 10-18); the open MSCA path (regtrace) does not read the window
          * either.  Refused until a real implementation exists; libimp returns -1. */
-        return t40_az_set(vin, (const void __user *)user);
+        return t40_az_set_excl(vin, (const void __user *)user);
     case 0x8000080:
         /* T40-CCM-SET: the lifted tisp_ccm_set_attr memcpys 40 bytes into the 4-byte ccm_main_ctrl; use the
          * literal-state implementation (t40_ccm_attr_set) unless t40_csc_unsafe asks for the lift */
@@ -45365,11 +45486,12 @@ uint32_t tiziano_load_parameters(uint32_t sensor, uintptr_t dst, uintptr_t src)
 static void regtrace_t40_msca_state_seed(void *state, uint32_t width,
                                          uint32_t height)
 {
-    unsigned char *base = state;
+    unsigned long flags;
 
-    t40_msca_init_state(base, width, height);
-
-    private_spin_lock_init((uintptr_t)base + 1856);
+    /* #2120: under the lock and without a new lock word: the frame-done interrupt of the other CPU may hold it */
+    spin_lock_irqsave(t40_msca_lock(state == (void *)mscaler_s1), flags);
+    t40_msca_init_state(state, width, height);
+    spin_unlock_irqrestore(t40_msca_lock(state == (void *)mscaler_s1), flags);
 }
 
 static int regtrace_tisp_main_init_msca_oem_order(uint32_t width,
@@ -49258,7 +49380,9 @@ int32_t tisp_ae_main_interrupt_static(void)
         return 1;   /* tispinfo stats DMA not seeded (enable_tisp_main_init_tispinfo_dma) */
 
     dma_cache_sync(NULL, (void *)ptr, 4096, DMA_BIDIRECTIONAL);   /* OEM 0x24c90: private_dma_cache_sync(0, ptr, 4096, 0) */
+    spin_lock(&t40_ae_hw_lock);     /* #2120: the readers may run on the other CPU */
     tisp_ae_get_statistics((uintptr_t)ptr, (uintptr_t)&pstMainAeOri); /* OEM 0x24cac: a1 = .bss+15280 = pstMainAeOri */
+    spin_unlock(&t40_ae_hw_lock);
     t40_ae_hw_zone_irqs++;   /* T40-AE-API: GetAeStatistics takes the hardware zones while they run */
     WRITE_ONCE(t40_ae_hw_zone_jif, (uint32_t)jiffies);
 
@@ -49341,7 +49465,9 @@ int32_t tisp_ae_main_interrupt_hist(void)
 
     ((int32_t (*)(uintptr_t, void *, size_t, int))(uintptr_t)private_dma_cache_sync)
         (0, (void *)hist_buffer, 2048, 0);
+    spin_lock(&t40_ae_hw_lock);     /* #2120 */
     tisp_ae_get_hist(hist_buffer, (uintptr_t)&pstMainAeOri); /* OEM 0x24e58: a1 = pstMainAeOri */
+    spin_unlock(&t40_ae_hw_lock);
     t40_ae_hw_hist_irqs++;   /* T40-AE-API */
     WRITE_ONCE(t40_ae_hw_hist_jif, (uint32_t)jiffies);
 
@@ -51659,7 +51785,7 @@ ae_meter:
                     rowh[k] = tbl[19 + k];
                 }
                 npix = (uint32_t)colw[0] * rowh[0] * cols * rows;   /* OEM tisp_ae_long_alogrithm */
-                local_irq_save(iflags);   /* the AE statistics ISR rewrites them (GetAeStatistics does the same) */
+                spin_lock_irqsave(&t40_ae_hw_lock, iflags);   /* the AE statistics ISR rewrites them (GetAeStatistics does the same) */
                 for (j = 0; j < 5U; j++) {
                     const uint32_t *src = (const uint32_t *)(uintptr_t)*(const uint32_t *)(ori + off[j]);
 
@@ -51671,7 +51797,7 @@ ae_meter:
                     for (k = 0; k < T40_AE_BINS; k++)
                         hs[k] = hb[k] & 0x1fffffU;
                 }
-                local_irq_restore(iflags);
+                spin_unlock_irqrestore(&t40_ae_hw_lock, iflags);
                 for (z = 0; z < T40_AE_ZONES; z++)
                     wz[z] = t40_ae_weight_on ? f3a_weight[z] : b->w[z];
             } else {
@@ -63719,6 +63845,7 @@ int32_t tisp_hv_flip_enable(uint32_t msca, uint32_t mask)
 {
     struct t40_msca_state *state;
     uint16_t mode;
+    uint32_t cfg;
 
     if (msca > 1)
         return -EINVAL;
@@ -63751,11 +63878,12 @@ int32_t tisp_hv_flip_enable(uint32_t msca, uint32_t mask)
      * and 4..6 of MSCA 0x1602c.  Its recovered body still has lost call
      * arguments, so commit through the validated T40 MSCA programmer.
      */
-    regtrace_t40_msca_cfg_1602c_value &= ~0x77U;
+    cfg = regtrace_t40_msca_cfg_1602c_value & ~0x77U;
     if (mode & 0x001U)
-        regtrace_t40_msca_cfg_1602c_value |= 0x07U;
+        cfg |= 0x07U;
     if (mode & 0x100U)
-        regtrace_t40_msca_cfg_1602c_value |= 0x70U;
+        cfg |= 0x70U;
+    regtrace_t40_msca_cfg_1602c_value = cfg;    /* #2120: one store, another CPU may program the MSCA from it now */
     return regtrace_t40_msca_cfg_program(-1, "hvflip");
 }
 
@@ -67653,9 +67781,11 @@ static void t40_isr_frame_use_tick(uintptr_t sd, unsigned int sensor)
 {
     void __iomem *ctrl = t40_isr_win(sd) + (sensor ? 0x17008 : 0x16008);
     uint8_t *tmp = frame_use_num_tmp + 3 * sensor, *use = frame_use_num + 3 * sensor;
-    uint32_t word = readl(ctrl);
+    uint32_t word;
     uint32_t ch;
 
+    spin_lock(t40_msca_lock(sensor));   /* #2120: stream start / stop on the other CPU writes the same enable bits */
+    word = readl(ctrl);
     for (ch = 0; ch < 3; ch++) {
         if (!tmp[ch] || --tmp[ch])
             continue;
@@ -67665,6 +67795,7 @@ static void t40_isr_frame_use_tick(uintptr_t sd, unsigned int sensor)
         }
     }
     writel(word, ctrl);
+    spin_unlock(t40_msca_lock(sensor));
 }
 
 /* frame done on a channel with a frame-use limit: stop the channel and start the countdown */
@@ -67674,7 +67805,9 @@ static void t40_isr_frame_use_start(uintptr_t sd, unsigned int ch)
 
     if (frame_use_num[ch] == 0)
         return;
+    spin_lock(t40_msca_lock(ch >= 3));
     writel(readl(ctrl) & ~(1U << (ch % 3)), ctrl);
+    spin_unlock(t40_msca_lock(ch >= 3));
     frame_use_num_tmp[ch] = frame_use_num[ch];
 }
 

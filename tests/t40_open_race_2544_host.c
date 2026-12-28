@@ -52,6 +52,10 @@ static void atomic_set(atomic_t *a, int v) { a->counter = v; step(); }
 static void regtrace_prepare_tx_isp_context(void) { wiped++; }
 static void regtrace_sync_tx_isp_slots(void) { }
 static void down(void) { torn |= opened; step(); }     /* teardown after the new session began */
+/* #2120: the teardown runs under the pipeline lock, taken after the open lock */
+static int pipe_held;
+#define t40_pipe_lock() ((void)pipe_held++)
+#define t40_pipe_unlock() ((void)pipe_held--)
 #define regtrace_t40_pipe_session_end down
 #define t40_pset_clear down
 #define t40_ae_session_clear down
