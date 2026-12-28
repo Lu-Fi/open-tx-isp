@@ -894,46 +894,46 @@ static struct device *t23_ivdc_dev;     /* the probed IVDC device (ring allocati
 static DEFINE_SPINLOCK(t23_top1c_lock);
 
 static int isp_day_night_switch_drop_frame_num;
-module_param(isp_day_night_switch_drop_frame_num, int, 0);
+module_param(isp_day_night_switch_drop_frame_num, int, 0444);
 MODULE_PARM_DESC(isp_day_night_switch_drop_frame_num, "isp day night switch drop frame number");
 
 static int isp_ch1_dequeue_delay_time;
-module_param(isp_ch1_dequeue_delay_time, int, 0);
+module_param(isp_ch1_dequeue_delay_time, int, 0444);
 MODULE_PARM_DESC(isp_ch1_dequeue_delay_time, "isp pre dequeue time, unit ms");
 
 static int isp_ch0_pre_dequeue_valid_lines = 900;
-module_param(isp_ch0_pre_dequeue_valid_lines, int, 0);
+module_param(isp_ch0_pre_dequeue_valid_lines, int, 0444);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_valid_lines, "isp pre dequeue valid lines");
 
 static int isp_ch0_pre_dequeue_interrupt_process;
-module_param(isp_ch0_pre_dequeue_interrupt_process, int, 0);
+module_param(isp_ch0_pre_dequeue_interrupt_process, int, 0444);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_interrupt_process, "isp pre dequeue interrupt process");
 
 static int isp_ch0_pre_dequeue_time;
-module_param(isp_ch0_pre_dequeue_time, int, 0);
+module_param(isp_ch0_pre_dequeue_time, int, 0444);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_time, "isp pre dequeue time, unit ms");
 
 static int isp_clka = 416000000;
-module_param(isp_clka, int, 0);
+module_param(isp_clka, int, 0444);
 MODULE_PARM_DESC(isp_clka, "isp aclock freq");
 
 static int isp_clk = 153000000;
-module_param(isp_clk, int, 0);
+module_param(isp_clk, int, 0444);
 MODULE_PARM_DESC(isp_clk, "isp clock freq");
 
 static char * clka_name = "mpll";	/* stock .data 0x10 / 0x14 (openimp #2095) */
-module_param(clka_name, charp, 0);
+module_param(clka_name, charp, 0444);
 MODULE_PARM_DESC(clka_name, "select the axi bus parent clock");
 
 static char * clk_name = "mpll";
-module_param(clk_name, charp, 0);
+module_param(clk_name, charp, 0444);
 MODULE_PARM_DESC(clk_name, "select the isp parent clock");
 
 module_param(t23_runtime_trace, int, 0644);
 MODULE_PARM_DESC(t23_runtime_trace, "enable T23 informational driver logging (KERN_INFO and allow-listed progress notes), default 0");
 
 static int print_level = 1;
-module_param(print_level, int, 0);
+module_param(print_level, int, 0444);
 MODULE_PARM_DESC(print_level, "isp print level");
 
 /* WHOLE_DRIVER_PLATFORM_DERIVATION
@@ -13036,7 +13036,7 @@ int32_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2);
 static long isp_core_tunning_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
 static void isp_frame_done_wakeup(void);
 struct t23_tuning_data;
-static uint32_t private_math_exp2(uint32_t value, char input_precision, char output_precision);
+uint32_t private_math_exp2(uint32_t value, char input_precision, char output_precision);
 int private_clk_enable(struct clk *clk);
 void private_clk_disable(struct clk *clk);
 void private_clk_put(struct clk *clk);
@@ -13049,7 +13049,9 @@ int private_i2c_add_driver(struct i2c_driver *driver);
 int private_gpio_request(unsigned int gpio, const char *label);
 void private_gpio_free(unsigned int gpio);
 int private_gpio_direction_output(unsigned int gpio, int value);
-static int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func, unsigned long pins);
+int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func, unsigned long pins);
+int32_t private_log2_int_to_fixed(uint32_t value, char precision, char output_shift);
+int32_t private_log2_fixed_to_fixed(uint32_t value, int32_t input_precision, char output_precision);
 void private_msleep(unsigned int msecs);
 bool private_capable(int cap);
 int32_t private_driver_get_interface(void);
@@ -24362,11 +24364,18 @@ EXPORT_SYMBOL(private_i2c_add_driver);
 EXPORT_SYMBOL(private_gpio_request);
 EXPORT_SYMBOL(private_gpio_free);
 EXPORT_SYMBOL(private_gpio_direction_output);
+EXPORT_SYMBOL(private_jzgpio_set_func);
 EXPORT_SYMBOL(private_msleep);
 EXPORT_SYMBOL(private_capable);
 EXPORT_SYMBOL(private_driver_get_interface);
 EXPORT_SYMBOL(tx_isp_subdev_init);
 EXPORT_SYMBOL(tx_isp_subdev_deinit);
+/* stock exports its fixed-point helpers too (openimp #2110); private_log2_*: tx_isp_t23_math.c */
+EXPORT_SYMBOL(private_math_exp2);
+EXPORT_SYMBOL(private_log2_int_to_fixed);
+EXPORT_SYMBOL(private_log2_fixed_to_fixed);
+EXPORT_SYMBOL(tisp_math_exp2);
+EXPORT_SYMBOL(tisp_log2_fixed_to_fixed);
 
 int32_t tx_isp_create_graph_and_nodes(uintptr_t a0);
 uint32_t tisp_math_exp2(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -30914,8 +30923,8 @@ struct t23_tuning_data {
  * bits.  Same adapter as the T21 sibling; the Q30 table and the linear
  * interpolation live in tx_isp_exp2_u32().
  */
-static uint32_t private_math_exp2(uint32_t value, char input_precision,
-                                  char output_precision)
+uint32_t private_math_exp2(uint32_t value, char input_precision,
+                           char output_precision)
 {
     return tx_isp_exp2_u32(value, (uint8_t)input_precision,
                            (uint8_t)output_precision);
@@ -31006,7 +31015,7 @@ int private_gpio_direction_output(unsigned int gpio, int value)
 }
 
 
-static int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func, unsigned long pins)
+int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func, unsigned long pins)
 {
     return jzgpio_set_func(port, func, pins);
 }
