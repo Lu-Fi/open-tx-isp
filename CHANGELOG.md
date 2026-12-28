@@ -27,6 +27,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/check_t41_irq_disable_2597.sh`, 8 mutants. T41 .34, DEBUG_ATOMIC_SLEEP kernel: 0 messages over 20 streamer restarts, 20 kill -9
   with two RTSP clients and 40 forced Helix timeouts (49 and 78 before).
 
+## 2026-12-28: T23 sub-device tables hold the stock bodies (openimp #2108)
+
+- `vic_core_ops_ioctl`, `tx_isp_vin_init`, `tx_isp_vin_reset` and `ispcore_sensor_ops_release_all_sensor` missed one pointer
+  level: they called a word of the ops table, or nothing, and passed no sub-device. The VIN table had the VIC ioctl.
+  `tx_isp_vin_slake_subdev` counted down by 4 and never ran its teardown, the raw pipe `clearbuf` returned for every
+  valid pointer. Nothing reaches these bodies on the default path; all equal stock now.
+- Removed: `tisp_vic_mmap` and `csi_set_on_lanes` (no caller) and the two empty `tx_vic_*_irq` stubs.
+- Oracle: `tools/ko_emu/hand_t23/vin_vic_ops_2108.spec`, `tx_isp_vin_slake_2108.spec`, 0 mismatches in 2200 cases. Host test
+  `tests/t23_ops_2108.py`, 7 mutants. The camera check is owed.
+
 ## 2026-12-28: T23 guards and stream-state lows, second part (openimp #2107)
 
 - `/dev/misc-ivdc`: the direct mode no longer changes while something streams or on the vendor frame path, and the ring
