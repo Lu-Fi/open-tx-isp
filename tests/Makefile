@@ -5072,6 +5072,11 @@ CHECK_TARGETS += t40_bringup_2135_check
 t40_bringup_2135_check:
 	sh ./check_t40_bringup_2135.sh ../driver/t40
 
+.PHONY: t40_tisp_par_defs_2578_check
+CHECK_TARGETS += t40_tisp_par_defs_2578_check
+t40_tisp_par_defs_2578_check:
+	python3 ./check_t40_tisp_par_defs_2578.py ../driver/t40
+
 .PHONY: t40_unload_2127_check
 CHECK_TARGETS += t40_unload_2127_check
 t40_unload_2127_check:
