@@ -128,6 +128,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T40 unreachable lifted code removed (openimp #2132)
+- 49 lifted functions without a caller in any build are gone (about 2100 lines): the raw GET_FMT / REQBUFS / VIC command bodies, the
+  short-exposure and sensor digital-gain setters, the second-sensor init, deinit and interrupt bodies (two of them stored into VIC
+  DMA state), `tisp_yuv_input_set_csc_version`, `tiziano_save_to_local`, `tiziano_parse_regs` and
+  `private_wait_event_interruptible` (4-byte wait entry). `tisp_bcsh_saturation` was an endless loop behind control 0x8000094.
+- The stock names of brightness, contrast, saturation, hue and sharpness (`tisp_set_*`) did nothing or looped; they now reach the setters the tuning
+  ioctl uses.
+- List: driver/t40/audit/removed_unreachable.tsv. Proof: no reference in the default, bring-up and debug build; every symbol of the
+  shipped module except `tisp_bcsh_saturation` is still there; the print and pointer lists of the guards are adjusted.
+
 ## 2026-12-28: T40 debug option TISP_PAR links again (openimp #2578)
 - The debug option `TX_ISP_T40_TISP_PAR=y` did not link: its `/dev/tisp` dispatch named 18 parameter block functions that were
   removed with the stock blocks they served. Those ids now answer "Have no this ID"; the option build passes all its checks.
