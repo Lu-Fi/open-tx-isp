@@ -80,6 +80,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 debug option TISP_PAR links again (openimp #2578)
+- The debug option `TX_ISP_T40_TISP_PAR=y` did not link: its `/dev/tisp` dispatch named 18 parameter block functions that were
+  removed with the stock blocks they served. Those ids now answer "Have no this ID"; the option build passes all its checks.
+- Test: `check_t40_tisp_par_defs_2578.py` (red before).
+
 ## 2026-12-28: T40 no bring-up sensor values in live paths (openimp #2135)
 - STREAMON without a registered sensor is refused (-EINVAL); it started VIC, CSI and scaler with a made-up gc4653 attribute.
 - A gc4653 registered with GPIO 0 no longer gets the reset pin of the bring-up board (bring-up build only), the input name is no
