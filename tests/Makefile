@@ -6485,3 +6485,10 @@ t41_wdr_ev_2156_check:
 CHECK_TARGETS += t41_irq_disable_2597_check
 t41_irq_disable_2597_check:
 	sh ./check_t41_irq_disable_2597.sh --mutate
+
+# openimp #1906: T40 functions whose automatic oracle said DEVIATION, on a valid state against the stock module
+CHECK_TARGETS += t40_dev1906_check
+ORACLES += t40_dev1906_check
+.PHONY: t40_dev1906_check
+t40_dev1906_check:
+	sh ./check_t40_dev1906.sh --mutate
