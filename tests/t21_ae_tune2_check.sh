@@ -18,7 +18,7 @@ d = s.index('/* o32 calls of the 64-bit fixed-point helpers')
 e = s.index('static uint64_t L_ae_tune2(uint32_t exp_va, uint32_t ev_list_va, uint32_t unused, uint32_t at_list_va, uint32_t stack_va)\n{', d)
 open(sys.argv[2], 'w').write(s[d:s.index('\n}\n', e) + 3])
 PY
-	gcc -O1 -w -no-pie -I$T -o $T/h t21_ae_tune2_host.c -lz
+	gcc -O1 -w -no-pie -I$T -I../driver/t21 -o $T/h t21_ae_tune2_host.c -lz
 	$T/h < $T/cases.txt > $T/got.txt
 	cmp -s $T/got.txt t21_ae_tune2_vendor.crc || { echo "FAIL: T21 ae_tune2 differs from the vendor ($(diff $T/got.txt t21_ae_tune2_vendor.crc | grep -c '^<') states)"; return 1; }
 	echo "t21_ae_tune2: PASS ($(wc -l < t21_ae_tune2_vendor.crc) states)"

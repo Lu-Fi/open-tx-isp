@@ -96,7 +96,8 @@ static uint64_t t21_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_
 }
 static void t21_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo) { (void)qm; (void)hi; (void)lo; }
 static int32_t tisp_event_push(void *p) { const uint32_t *w = p; char t[64]; snprintf(t, sizeof t, "ev:%u:%u:%u", w[2], w[4], w[5]); addlog(t); return 0; }
-#include "t21_ae_tune2.inc"
+#include <stdbool.h>
+#include "t21_ae_tune2.inc"	/* t21_ae_start stays disarmed here: the stock law (openimp #2591) */
 static ucontext_t uc_main, uc_fn;
 static uint32_t ret;
 static void tramp(void)

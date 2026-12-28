@@ -16,6 +16,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the gain hold then kept that value (since #1879). The pin now applies from frame 1; gains without a value take that frame's result.
 - Test: `t31_dgain_pin_2580_check` (red before, 6 mutants). Host proof only.
 
+## 2026-12-28: T21 session start after the light came on (openimp #2591, beyond vendor)
+- A session that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene scales the exposure by target / mean in
+  the first AE runs (`driver/common/tx_isp_ae_start.h`). Before, it went back to the start exposure of the bin after 5 white pictures,
+  and the stock law swung for 13 more. PC420 .27, infrared lamp on between two sessions: within 10 % at picture 9 instead of 21.
+- Test: `t21_ae_lightstep_2591_check` (closed loop of the real `ae_tune2`, 11 mutants), `t21_ae_session_2533_check` adapted.
+
 ## 2026-12-28: T21 SET_FMT size check knows packed formats (openimp #2589)
 - A picture of up to 15 lines more than the buffer passed for YUYV and the other packed formats (only NV12 / NV21 buffers are rounded up
   to 16 lines): the ISP would write behind the buffer. Now refused with -EINVAL; NV12 as before.
