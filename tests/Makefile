@@ -6571,3 +6571,9 @@ t41_lows_2160_check:
 CHECK_TARGETS += t41_lows_2161_check
 t41_lows_2161_check:
 	sh ./check_t41_lows_2161.sh --mutate
+
+# openimp #2082: T32 / T33 i2c bus number in /proc/jz/sensor
+.PHONY: t32_sinfo_adapter_2082_check
+CHECK_TARGETS += t32_sinfo_adapter_2082_check
+t32_sinfo_adapter_2082_check:
+	sh ./check_t32_sinfo_adapter_2082.sh --mutate

@@ -320,6 +320,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   parameters (`enable_t40_msca_shadow_fifo_program` and seven bring-up parameters) are gone.
 - Test: `check_t40_msca_off_image_2576.sh` fails on any write to the list (red before, 6 mutants). Host proof only.
 
+## 2026-12-28: T32/T33 show the real i2c bus number of the sensor (openimp #2082)
+
+- `/proc/jz/sensor/sensorN/i2c_adapter` applied an offset of the sensor object to the i2c adapter; it reads
+  `client->adapter->nr` now, as stock `sinfo_show`. Guard: `tests/check_t32_sinfo_adapter_2082.sh`. Camera check owed.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer
