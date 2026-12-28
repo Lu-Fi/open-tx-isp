@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: tests: ko_emu_fast_1670_check names a crashing unicorn as a crash, not a verdict (openimp #2377)
+- With the T31 merge-oracle module 86b9235f the exact (per-instruction hook) emulator dies with SIGSEGV after a
+  UC_ERR_FETCH_UNMAPPED call (minimal case: `tisp_set_fps(0x7fffffff, 0x60000100, 64, 255, 0x60000100, 0x2b74be26)` then
+  `tisp_dmsc_param_array_get(0x60000000, 1, 0, 0x60000000, 1000, 0x7fffffff)`, cap 3000). The check still fails (it must
+  stay red until the emulator is fixed) but now prints "unicorn/harness crashed (signal N ...)".
+
 ## 2026-12-28: tests: harness sed patches of t41_dfg_host / flicker_plus_oracle / t41_vae_diff must apply (openimp #1886)
 - Each script now stops with "FAIL ... patch did not apply (source text changed)" when one of its text patches of the
   driver headers matches nothing. t41_dfg_host found a dead one at once: its `dfg.h` range-test sed has matched nothing
