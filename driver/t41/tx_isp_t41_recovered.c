@@ -4905,7 +4905,7 @@ uint32_t aisp_core_tunning_unlocked_ioctl(uintptr_t file, uint32_t cmd, uint32_t
 int64_t isp_core_tunning_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t isp_frame_done_wakeup(uint32_t a0);
 struct t41_tuning_event_arg;
-int32_t isp_module_frame_done_wakeup(int32_t event_arg);
+void isp_module_frame_done_wakeup(int32_t event_arg);
 struct t41_tuning_data;
 int64_t isp_core_tuning_event(struct t41_tuning_data *tuning, uint32_t event,
                               uintptr_t event_arg);
@@ -14882,7 +14882,7 @@ enum t41_frame_done_source {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c928 origin=model_output original=isp_module_frame_done_wakeup */
-int32_t isp_module_frame_done_wakeup(int32_t event_arg)
+void isp_module_frame_done_wakeup(int32_t event_arg)	/* stock 0xc968: no result */
 {
     const struct t41_tuning_event_arg *arg =
         (const struct t41_tuning_event_arg *)(uintptr_t)event_arg;
@@ -14891,7 +14891,7 @@ int32_t isp_module_frame_done_wakeup(int32_t event_arg)
     memcpy(&source, &arg->source, sizeof(source));
 
     if (source != T41_FRAME_DONE_SOURCE_MDNS)
-        return T41_FRAME_DONE_SOURCE_MDNS;
+        return;
 
     frame_done_cond_mdns = 1;
     __wake_up(&frame_done_wq_mdns, 3, 1, 0);
@@ -15023,7 +15023,8 @@ int64_t isp_core_tuning_event(struct t41_tuning_data *tuning, uint32_t event,
         return 0;
 
     case T41_TUNING_EVENT_CORE_MODULE_FRAME_DONE:
-        return isp_module_frame_done_wakeup((int32_t)event_arg);
+        isp_module_frame_done_wakeup((int32_t)event_arg);
+        return 0;
 
     default:
         return 0;
@@ -16661,6 +16662,17 @@ int ivdc_pad_event_handle(int32_t *pad_word, int event, void *data)
         uint32_t width, stride, mode, lines, half;
 
         ivdc = pad->ivdc;
+        /* before the buffer is taken: stock prints this after it and keeps the buffer (openimp #2160) */
+        if ((uint32_t)ivdc->fmt.width <= 3072 && (uint32_t)direct_mode - 1 > 3) {
+            isp_printf(2, "[%s %d] [%s %d] Error!!! direct_mode = %d is invalid\n",
+                       "ivdc_frame_channel_reqbufs", 689,
+                       "ivdc_frame_channel_reqbufs", 689, direct_mode);
+            return -EINVAL;
+        }
+        if (ivdc->buf_vaddr != 0 && ivdc_mem_paddr == 0) {	/* REQBUFS again without FREEBUFS: stock loses the first */
+            private_dma_free_coherent(sd->dev, ivdc->buf_size, ivdc->buf_vaddr, ivdc->buf_paddr);
+            ivdc->buf_vaddr = 0;
+        }
         T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
         if (ivdc_mem_paddr != 0) {
             ivdc->buf_paddr = ivdc_mem_paddr;
@@ -16694,15 +16706,9 @@ int ivdc_pad_event_handle(int32_t *pad_word, int event, void *data)
         } else if (mode == 3) {
             regs[0x28 / 4] = (0x48000U / stride) << 16;
             regs[0x2c / 4] = 0;
-        } else if (mode == 4) {
+        } else {	/* 4 */
             regs[0x28 / 4] = 0;
             regs[0x2c / 4] = 0;
-        } else {
-            /* stock: error print, -EINVAL, the buffer stays allocated */
-            isp_printf(2, "[%s %d] [%s %d] Error!!! direct_mode = %d is invalid\n",
-                       "ivdc_frame_channel_reqbufs", 689,
-                       "ivdc_frame_channel_reqbufs", 689, mode);
-            return -EINVAL;
         }
         lines = ivdc_mem_line;
         half = (uint32_t)((int32_t)lines / 2);
@@ -21657,6 +21663,12 @@ uint32_t t41_rawinject_par(unsigned int idx)
 }
 
 /* RAW inject: OEM raw-DMA state block (NULL until tisp_raw_init ran). */
+/* The input runs: the ISP registers may be read (heap census). */
+bool t41_isp_regs_live(void)
+{
+    return t41_isp_stream_started == 1;
+}
+
 uint32_t t41_rawinject_rpars(void)
 {
     return rpars;
@@ -48081,7 +48093,8 @@ noinline ssize_t t41_video_input_cmd_set(struct file *file, const char __user *u
 	}
 	memset(&dbg, 0, sizeof(dbg));
 	if (!strncmp(buf, t41w_r_sen, strlen(t41w_r_sen))) {		/* 0x5f90..0x5fdc */
-		for (p = buf + strlen(t41w_r_sen) + 1; *p == ' '; p++)	/* 0x5fe4..0x6000, 0x60c0 */
+		p = buf + strlen(t41w_r_sen);				/* 0x5fe4..0x6000, 0x60c0 */
+		for (p += *p != 0; *p == ' '; p++)			/* never past the end of the text (openimp #2160) */
 			;
 		reg = private_simple_strtoull(p, NULL, 0);
 		memcpy(dbg.name, (void *)(sns + 0xb4), sizeof(dbg.name));	/* 0x6018..0x6030 */
@@ -48095,10 +48108,11 @@ noinline ssize_t t41_video_input_cmd_set(struct file *file, const char __user *u
 		private_seq_printf(m, t41w_rd, reg, val);				/* 0x6070..0x6090 */
 		sprintf(t41_vin_cmd_text, t41w_rd_ok, reg, val);		/* 0x6094..0x60b4 */
 	} else if (!strncmp(buf, t41w_w_sen, 9)) {			/* 0x6100..0x6138 */
-		for (p = buf + strlen(t41w_w_sen) + 1; *p == ' '; p++)	/* 0x6140..0x615c, 0x6248 */
+		p = buf + strlen(t41w_w_sen);				/* 0x6140..0x615c, 0x6248 */
+		for (p += *p != 0; *p == ' '; p++)
 			;
 		reg = private_simple_strtoull(p, &end, 0);
-		val = private_simple_strtoull(end + 1, NULL, 0);			/* 0x6174..0x6184 */
+		val = private_simple_strtoull(end + (*end != 0), NULL, 0);	/* 0x6174..0x6184 */
 		private_seq_printf(m, t41w_wr, reg, val);				/* 0x6194..0x61ac */
 		memcpy(dbg.name, (void *)(sns + 0xb4), sizeof(dbg.name));
 		dbg.reg = reg;
@@ -48305,6 +48319,13 @@ static noinline void t41_snap_mdma_disarm(uintptr_t vic)
 	msleep(100);
 }
 
+/* The text ends at `count`: stock leaves the rest of the last command (33 byte buffer) or of the heap block behind it and
+ * reads arguments from there (openimp #2160). */
+static void t41w_cmd_end(char *buf, size_t count, int small)
+{
+	memset(buf + count, 0, small ? 33 - count : 1);
+}
+
 noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	struct seq_file *m = file->private_data;
@@ -48331,11 +48352,12 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 		ret = -EFAULT;
 		goto out;
 	}
+	t41w_cmd_end(buf, count, small);
 	dev = (struct t41_vic_snap_dev *)vic;
 	attr = dev->attr;
 	if (t41w_cmd(buf, t41w_c_snapraw, 7)) {					/* 0x3a30 */
 		vinum = private_simple_strtoull(buf + 8, &end, 0);		/* 0x3a5c.. */
-		num = private_simple_strtoull(end + 1, NULL, 0);
+		num = private_simple_strtoull(end + (*end != 0), NULL, 0);
 		if (num < 2 || count == 8)
 			num = 1;
 		if (vinum) {
@@ -48533,6 +48555,7 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 		isp_printf(2, t41w_ivcp, t41w_ivdc_fn, 901, t41w_ivdc_fn, 901);	/* 0xe248..0xe268 */
 		goto out;
 	}
+	t41w_cmd_end(buf, count, small);
 	if (t41w_cmd(buf, t41w_c_snapyuv, 7)) {					/* 0xe290 */
 		isp_printf(0, t41w_wait);
 		*(volatile uint32_t *)0xb0000028 &= ~0x4000;			/* CPM CLKGR1: IVDC clock on (0xe2d8..) */
