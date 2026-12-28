@@ -9262,9 +9262,6 @@ static bool regtrace_enable_msca_cfg_load_pulse;
 static bool regtrace_enable_t40_msca_cfg_program;
 static bool regtrace_skip_legacy_msca_attr;
 static bool regtrace_enable_t40_msca_scaler_level_control;
-static bool regtrace_enable_t40_msca_shadow_commit;
-static bool regtrace_enable_t40_msca_shadow_fifo_program;
-static bool regtrace_enable_t40_msca_shadow_kick_834;
 static bool regtrace_enable_t40_msca_oem_cfg_load;
 static bool regtrace_enable_t40_msca_cfg_after_video;
 static bool regtrace_enable_t40_msca_cfg_on_set_fmt;
@@ -9431,9 +9428,6 @@ static uint regtrace_tisp_ipc_1000_delay_ms;
  * nibble = phase); only used when the sensor published no Bayer mBus format. */
 static uint regtrace_core_bayer_reg8_value = 0x10002;
 static uint regtrace_core_start_mode_804_value = 0x10;
-static uint regtrace_t40_msca_shadow_cmd_mask = 0x3;
-static uint regtrace_t40_msca_shadow_kick_reg = 0x50420;
-static uint regtrace_t40_msca_shadow_kick_value = 0x24000001;
 static uint regtrace_t40_msca_work_cfg_override = 0xffffffffU;
 static uint regtrace_t40_msca_work_en_dma_mask = 0xf0000U;
 static uint regtrace_t40_msca_cfg_1602c_value = 0x7400;
@@ -9716,9 +9710,6 @@ t40_bringup_param_named(enable_msca_cfg_load_pulse, regtrace_enable_msca_cfg_loa
 t40_bringup_param_named(enable_t40_msca_cfg_program, regtrace_enable_t40_msca_cfg_program, bool, 0644);
 t40_bringup_param_named(skip_legacy_msca_attr, regtrace_skip_legacy_msca_attr, bool, 0644);
 t40_bringup_param_named(enable_t40_msca_scaler_level_control, regtrace_enable_t40_msca_scaler_level_control, bool, 0644);
-t40_bringup_param_named(enable_t40_msca_shadow_commit, regtrace_enable_t40_msca_shadow_commit, bool, 0644);
-module_param_named(enable_t40_msca_shadow_fifo_program, regtrace_enable_t40_msca_shadow_fifo_program, bool, 0644);
-t40_bringup_param_named(enable_t40_msca_shadow_kick_834, regtrace_enable_t40_msca_shadow_kick_834, bool, 0644);
 t40_bringup_param_named(enable_t40_msca_oem_cfg_load, regtrace_enable_t40_msca_oem_cfg_load, bool, 0644);
 t40_bringup_param_named(enable_t40_msca_cfg_after_video, regtrace_enable_t40_msca_cfg_after_video, bool, 0644);
 t40_bringup_param_named(enable_t40_msca_cfg_on_set_fmt, regtrace_enable_t40_msca_cfg_on_set_fmt, bool, 0644);
@@ -9828,9 +9819,6 @@ module_param_named(framechan_neutral_uv_value, regtrace_framechan_neutral_uv_val
 t40_bringup_param_named(tisp_ipc_1000_delay_ms, regtrace_tisp_ipc_1000_delay_ms, uint, 0644);
 module_param_named(core_bayer_reg8_value, regtrace_core_bayer_reg8_value, uint, 0644);
 t40_bringup_param_named(core_start_mode_804_value, regtrace_core_start_mode_804_value, uint, 0644);
-t40_bringup_param_named(t40_msca_shadow_cmd_mask, regtrace_t40_msca_shadow_cmd_mask, uint, 0644);
-t40_bringup_param_named(t40_msca_shadow_kick_reg, regtrace_t40_msca_shadow_kick_reg, uint, 0644);
-t40_bringup_param_named(t40_msca_shadow_kick_value, regtrace_t40_msca_shadow_kick_value, uint, 0644);
 t40_bringup_param_named(t40_msca_work_cfg_override, regtrace_t40_msca_work_cfg_override, uint, 0644);
 t40_bringup_param_named(t40_msca_work_en_dma_mask, regtrace_t40_msca_work_en_dma_mask, uint, 0644);
 t40_bringup_param_named(t40_msca_cfg_1602c_value, regtrace_t40_msca_cfg_1602c_value, uint, 0644);
@@ -9839,20 +9827,15 @@ t40_bringup_param_named(t40_msca_coeff_override, regtrace_t40_msca_coeff_overrid
  * t40_msca_oem_coeffs=1   the bring-up profile no longer forces the late
  *                         coefficient rewrite (0x40080 for every downscale);
  *                         the coefficients stay as Tzn_Msca_cfg_load wrote them.
- * t40_msca_oem_1602c=1    the shadow program and the MSCA attr path no longer
+ * t40_msca_oem_1602c=1    the scaler program and the MSCA attr path no longer
  *                         overwrite 0x1602c with the fixed t40_msca_cfg_1602c_value
  *                         (0x7400: clears the per-channel flags bits 0-2/4-6,
  *                         sets "ch2 >= 641"); cfg_load's computed value stays.
- * t40_msca_ch1_kick=1     ch1 stream-on with ch0 not enabled issues the 0x834
- *                         shadow kick and the line kick (experimental: no OEM
- *                         evidence that the OEM kicks differently for ch1-only).
- * msca_kick834_count/_last_value (read-only) count every 0x834/line kick. */
+ */
 static bool regtrace_t40_msca_oem_coeffs;
 t40_bringup_param_named(t40_msca_oem_coeffs, regtrace_t40_msca_oem_coeffs, bool, 0644);
 static bool regtrace_t40_msca_oem_1602c;
 t40_bringup_param_named(t40_msca_oem_1602c, regtrace_t40_msca_oem_1602c, bool, 0644);
-static bool regtrace_t40_msca_ch1_kick;
-t40_bringup_param_named(t40_msca_ch1_kick, regtrace_t40_msca_ch1_kick, bool, 0644);
 module_param_named(t40_profile_no_direct_addr_source, regtrace_t40_profile_no_direct_addr_source, uint, 0644);
 t40_bringup_param_named(t40_msca_fifo_ch0_y_ctrl, regtrace_t40_msca_fifo_ch0_y_ctrl, uint, 0644);
 t40_bringup_param_named(t40_msca_fifo_ch0_uv_ctrl, regtrace_t40_msca_fifo_ch0_uv_ctrl, uint, 0644);
@@ -12930,18 +12913,6 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_T40_MSCA_UV_FIFO_READ_REG 0x1618cU
 #define REGTRACE_T40_MSCA_Y_FIFO_STATUS_REG 0x1617cU
 #define REGTRACE_T40_MSCA_CH_BANK_STRIDE 0x100U
-#define REGTRACE_T40_MSCA_SHADOW_CMD_REG 0x50320U
-#define REGTRACE_T40_MSCA_SHADOW_FIFO_REG 0x50324U
-#define REGTRACE_T40_MSCA_SHADOW_STATUS_REG 0x50420U
-#define REGTRACE_T40_MSCA_SHADOW_KICK_REG 0x50420U
-#define REGTRACE_T40_MSCA_SHADOW_KICK_VALUE 0x24000001U
-/* OEM Tzn_Msca_Shd_line_chx @0x6d258: line commit kick = 0x50000 + 0x420 (was 0x834) */
-#define REGTRACE_T40_MSCA_SHADOW_LINE_KICK_REG 0x50420U
-#define REGTRACE_T40_MSCA_SHADOW_LINE_KICK_VALUE 0x3f000001U
-#define REGTRACE_T40_MSCA_SHADOW_CMD_BEGIN 0x101U
-#define REGTRACE_T40_MSCA_SHADOW_CMD_MASK_COMMIT 0x250102U
-#define REGTRACE_T40_MSCA_SHADOW_CMD_LINE_COMMIT 0x400102U
-#define REGTRACE_T40_MSCA_SHADOW_CMD_OSD_COMMIT 0x102U
 #define REGTRACE_T40_CORE_OPS_INIT_DONE_REG 0x1700cU
 #define REGTRACE_AE_SENSOR_SLOT_STRIDE 72U
 #define REGTRACE_AE_SENSOR_AGAIN_DIRTY_OFFSET 768U
@@ -13680,25 +13651,6 @@ static uint32_t regtrace_t40_msca_scaler_level_last_value1;
 static uint32_t regtrace_t40_msca_scaler_level_last_work_cfg;
 static uint32_t regtrace_t40_msca_scaler_level_last_work_en;
 static long regtrace_t40_msca_scaler_level_last_ret;
-static uint32_t regtrace_t40_msca_shadow_commit_count;
-static uint32_t regtrace_t40_msca_shadow_commit_last_mask;
-static uint32_t regtrace_t40_msca_shadow_commit_last_cmd;
-static uint32_t regtrace_t40_msca_shadow_commit_last_status;
-static long regtrace_t40_msca_shadow_commit_last_ret;
-static uint32_t regtrace_t40_msca_shadow_fifo_count;
-static uint32_t regtrace_t40_msca_shadow_fifo_last_pairs;
-static uint32_t regtrace_t40_msca_shadow_fifo_last_status_before;
-static uint32_t regtrace_t40_msca_shadow_fifo_last_status_after;
-static uint32_t regtrace_t40_msca_shadow_fifo_last_cmd;
-static long regtrace_t40_msca_shadow_fifo_last_ret;
-static uint32_t regtrace_t40_msca_shadow_kick_834_count;
-static uint32_t regtrace_t40_msca_shadow_kick_834_last_reg;
-static uint32_t regtrace_t40_msca_shadow_kick_834_last_value;
-t40_bringup_param_named(msca_kick834_count, regtrace_t40_msca_shadow_kick_834_count, uint, 0444);
-t40_bringup_param_named(msca_kick834_last_value, regtrace_t40_msca_shadow_kick_834_last_value, uint, 0444);
-static uint32_t regtrace_t40_msca_shadow_kick_834_last_before;
-static uint32_t regtrace_t40_msca_shadow_kick_834_last_after;
-static long regtrace_t40_msca_shadow_kick_834_last_ret;
 static uint32_t regtrace_core_event_tisp_boot_count;
 static uint32_t regtrace_core_event_tisp_boot_last_channel;
 static uint32_t regtrace_core_event_tisp_boot_last_tisp_id;
@@ -16884,152 +16836,6 @@ static int regtrace_tisp_top_regs_final_reapply(int channel,
     return regtrace_tisp_main_init_scalar_reapply(channel, reason, true);
 }
 
-static int regtrace_t40_msca_shadow_kick_write(const char *reason,
-                                               uint32_t reg,
-                                               uint32_t value)
-{
-    uint32_t before = 0;
-    uint32_t after = 0;
-    int ret;
-
-    if (!regtrace_enable_t40_msca_shadow_kick_834)
-        return 0;
-
-    regtrace_core_read(reg, &before);
-    ret = regtrace_core_write(reg, value);
-    regtrace_core_read(reg, &after);
-
-    regtrace_t40_msca_shadow_kick_834_count++;
-    regtrace_t40_msca_shadow_kick_834_last_reg = reg;
-    regtrace_t40_msca_shadow_kick_834_last_value = value;
-    regtrace_t40_msca_shadow_kick_834_last_before = before;
-    regtrace_t40_msca_shadow_kick_834_last_after = after;
-    regtrace_t40_msca_shadow_kick_834_last_ret = ret;
-    printk(KERN_INFO "tx_isp_t40_recovered: T40 MSCA shadow kick reason=%s reg=0x%x value=0x%x 0x%x->0x%x ret=%d\n",
-           reason ? reason : "unknown", reg, value, before, after, ret);
-    return ret;
-}
-
-static int regtrace_t40_msca_shadow_kick_834(const char *reason)
-{
-    uint32_t reg = regtrace_t40_msca_shadow_kick_reg ?
-        regtrace_t40_msca_shadow_kick_reg : REGTRACE_T40_MSCA_SHADOW_KICK_REG;
-    uint32_t value = regtrace_t40_msca_shadow_kick_value ?
-        regtrace_t40_msca_shadow_kick_value : REGTRACE_T40_MSCA_SHADOW_KICK_VALUE;
-
-    return regtrace_t40_msca_shadow_kick_write(reason, reg, value);
-}
-
-static int regtrace_t40_msca_shadow_kick_line(const char *reason)
-{
-    return regtrace_t40_msca_shadow_kick_write(
-        reason,
-        REGTRACE_T40_MSCA_SHADOW_LINE_KICK_REG,
-        REGTRACE_T40_MSCA_SHADOW_LINE_KICK_VALUE);
-}
-
-static int regtrace_t40_msca_shadow_commit(const char *reason)
-{
-    uint32_t mask;
-    uint32_t status = 0;
-    bool did_mask = false;
-    bool did_line = false;
-    int ret = 0;
-    int subret;
-
-    if (!regtrace_enable_t40_msca_shadow_commit)
-        return 0;
-
-    mask = regtrace_t40_msca_shadow_cmd_mask;
-    if (!mask)
-        mask = 0x3;
-
-    if (mask & 0x1U) {
-        subret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_CMD_REG,
-                                     REGTRACE_T40_MSCA_SHADOW_CMD_BEGIN);
-        if (subret && !ret)
-            ret = subret;
-        regtrace_t40_msca_shadow_commit_last_cmd =
-            REGTRACE_T40_MSCA_SHADOW_CMD_BEGIN;
-    }
-
-    if (mask & 0x2U) {
-        subret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_CMD_REG,
-                                     REGTRACE_T40_MSCA_SHADOW_CMD_MASK_COMMIT);
-        if (subret && !ret)
-            ret = subret;
-        regtrace_t40_msca_shadow_commit_last_cmd =
-            REGTRACE_T40_MSCA_SHADOW_CMD_MASK_COMMIT;
-        did_mask = true;
-    }
-
-    if (mask & 0x4U) {
-        subret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_CMD_REG,
-                                     REGTRACE_T40_MSCA_SHADOW_CMD_LINE_COMMIT);
-        if (subret && !ret)
-            ret = subret;
-        regtrace_t40_msca_shadow_commit_last_cmd =
-            REGTRACE_T40_MSCA_SHADOW_CMD_LINE_COMMIT;
-        did_line = true;
-    }
-
-    if (mask & 0x8U) {
-        subret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_CMD_REG,
-                                     REGTRACE_T40_MSCA_SHADOW_CMD_OSD_COMMIT);
-        if (subret && !ret)
-            ret = subret;
-        regtrace_t40_msca_shadow_commit_last_cmd =
-            REGTRACE_T40_MSCA_SHADOW_CMD_OSD_COMMIT;
-    }
-
-    regtrace_core_read(REGTRACE_T40_MSCA_SHADOW_CMD_REG, &status);
-    if (!ret && did_mask)
-        ret = regtrace_t40_msca_shadow_kick_834(reason);
-    if (!ret && did_line)
-        ret = regtrace_t40_msca_shadow_kick_line(reason);
-    regtrace_t40_msca_shadow_commit_count++;
-    regtrace_t40_msca_shadow_commit_last_mask = mask;
-    regtrace_t40_msca_shadow_commit_last_status = status;
-    regtrace_t40_msca_shadow_commit_last_ret = ret;
-    printk(KERN_INFO "tx_isp_t40_recovered: T40 MSCA shadow commit reason=%s mask=0x%x last_cmd=0x%x status=0x%x ret=%d\n",
-           reason ? reason : "unknown", mask,
-           regtrace_t40_msca_shadow_commit_last_cmd, status, ret);
-    return ret;
-}
-
-static bool regtrace_t40_msca_cfg_direct;
-t40_bringup_param_named(t40_msca_cfg_direct, regtrace_t40_msca_cfg_direct, bool, 0644);
-static uint32_t regtrace_t40_msca_cfg_direct_count;
-t40_bringup_param_named(msca_cfg_direct_count, regtrace_t40_msca_cfg_direct_count, uint, 0444);
-static int regtrace_t40_msca_cfg_direct_last_ret;
-t40_bringup_param_named(msca_cfg_direct_last_ret, regtrace_t40_msca_cfg_direct_last_ret, int, 0444);
-
-static int regtrace_t40_msca_shadow_pair(uint32_t value, uint32_t addr,
-                                         uint32_t *pairs)
-{
-    int ret;
-
-    ret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_FIFO_REG, value);
-    if (ret)
-        return ret;
-    ret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_FIFO_REG, addr);
-    if (ret)
-        return ret;
-    if (regtrace_t40_msca_cfg_direct) {
-        /* T40-MSCA-CFG-DIRECT: the OEM (Tzn_Msca_cfg_load 0x6c998) does not use a shadow
-         * FIFO at all - it performs system_reg_write(0x16xxx + (group<<12), value) for every
-         * one of the 22 settings (Qwen §6.1/§6.2).  Mirror every queued pair with the same
-         * direct write, so the channel config reaches the MSCA on the core path too. */
-        ret = regtrace_core_write(addr, value);
-        regtrace_t40_msca_cfg_direct_last_ret = ret;
-        regtrace_t40_msca_cfg_direct_count++;
-        if (ret)
-            return ret;
-    }
-    if (pairs)
-        (*pairs)++;
-    return 0;
-}
 
 static uint32_t regtrace_t40_msca_work_en_hw_value(uint32_t active_mask)
 {
@@ -17106,245 +16912,6 @@ static void regtrace_t40_msca_target(const struct regtrace_frame_image_format *f
         *target_width = source_width;
         *target_height = source_height;
     }
-}
-
-static void regtrace_t40_msca_out_crop(uint32_t ch, int active, uint32_t target_width,
-                                       uint32_t target_height, uint32_t *pos,
-                                       uint32_t *size, uint32_t *stride_width);
-
-static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
-                                                 const char *reason,
-                                                 uint32_t full_width,
-                                                 uint32_t full_height,
-                                                 uint32_t active_mask,
-                                                 uint32_t scale_bits)
-{
-    struct regtrace_frame_image_format format;
-    uint32_t source_width;
-    uint32_t source_height;
-    uint32_t source_left;
-    uint32_t source_top;
-    uint32_t target_width;
-    uint32_t target_height;
-    uint32_t crop_width;
-    uint32_t crop_height;
-    uint32_t crop_pos;
-    uint32_t crop_size;
-    uint32_t crop_stride_w;
-    uint32_t hratio;
-    uint32_t stride;
-    int partner;
-    uint32_t vratio;
-    uint32_t status_before = 0;
-    uint32_t status_after = 0;
-    uint32_t pairs = 0;
-    uint32_t base;
-    uint32_t ch;
-    int active;
-    int ret = 0;
-
-    if (!regtrace_enable_t40_msca_shadow_fifo_program)
-        return 0;
-
-    regtrace_core_read(REGTRACE_T40_MSCA_SHADOW_STATUS_REG, &status_before);
-
-    if (regtrace_t40_msca_cfg_direct) {
-        /* OEM write #1: the CFG_LOAD pulse starts with 0x16010 = 0 (testimage 6c9a8/6c9d0). */
-        ret = regtrace_core_write(REGTRACE_T40_MSCA_CFG_LOAD_REG, 0U);
-        regtrace_t40_msca_cfg_direct_last_ret = ret;
-        if (ret)
-            goto out;
-    }
-
-    ret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_CMD_REG,
-                              REGTRACE_T40_MSCA_SHADOW_CMD_BEGIN);
-    if (ret)
-        goto out;
-
-    ret = regtrace_t40_msca_shadow_pair(0, 0x16080U, &pairs);
-    if (ret)
-        goto out;
-    ret = regtrace_t40_msca_shadow_pair((full_width << 16) | full_height,
-                                        0x16084U, &pairs);
-    if (ret)
-        goto out;
-    ret = regtrace_t40_msca_shadow_pair(
-        regtrace_t40_msca_work_en_hw_value(active_mask), 0x16008U, &pairs);
-    if (ret)
-        goto out;
-    /* 0x16014 is the privacy mask enable word: only Tzn_Msca_Shd_mask writes it, as in stock (openimp #2468) */
-    if (regtrace_t40_msca_work_cfg_override != 0xffffffffU)
-        scale_bits = regtrace_t40_msca_work_cfg_override;
-
-    ret = regtrace_t40_msca_shadow_pair(scale_bits, REGTRACE_T40_MSCA_WORK_CFG_REG,
-                                        &pairs);
-    if (ret)
-        goto out;
-    if (!regtrace_t40_msca_oem_1602c) {
-        ret = regtrace_t40_msca_shadow_pair(regtrace_t40_msca_cfg_1602c_value,
-                                            0x1602cU, &pairs);
-        if (ret)
-            goto out;
-    }
-
-    for (ch = 0; ch < 3; ch++) {
-        regtrace_get_framechan_format((int)ch, &format);
-        source_width = full_width;
-        source_height = full_height;
-        source_left = 0;
-        source_top = 0;
-
-        if (format.fcrop_enable && format.fcrop_width && format.fcrop_height &&
-            format.fcrop_left + format.fcrop_width <= full_width &&
-            format.fcrop_top + format.fcrop_height <= full_height) {
-            source_left = format.fcrop_left;
-            source_top = format.fcrop_top;
-            source_width = format.fcrop_width;
-            source_height = format.fcrop_height;
-        }
-        t40_az_override((int)ch, full_width, full_height, &source_left,
-                        &source_top, &source_width, &source_height);
-
-        regtrace_t40_msca_target(&format, source_width, source_height,
-                                 &target_width, &target_height);
-
-        if (!target_width || !target_height) {
-            target_width = full_width;
-            target_height = full_height;
-        }
-
-        crop_width = target_width;
-        crop_height = target_height;
-        active = !!(active_mask & (1U << ch));
-        base = 0x16100U + ch * REGTRACE_T40_MSCA_CH_BANK_STRIDE;
-        hratio = regtrace_msca_ratio(source_width, crop_width);
-        vratio = regtrace_msca_ratio(source_height, crop_height);
-        regtrace_t40_msca_out_crop(ch, active, crop_width, crop_height,
-                                   &crop_pos, &crop_size, &crop_stride_w);
-
-        ret = regtrace_t40_msca_shadow_pair((source_left << 16) | source_top,
-                                            0x160a0U + ch * 8U, &pairs);   /* #2576: on or off */
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair((source_width << 16) | source_height,
-                                            0x160a4U + ch * 8U, &pairs);
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair((crop_width << 16) | crop_height,
-                                            base, &pairs);
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair((hratio << 16) | (vratio & 0xffff),
-                                            base + 4, &pairs);
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair(crop_pos, base + 0x28, &pairs);
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair(crop_size, base + 0x2c, &pairs);
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair(
-            regtrace_t40_msca_oem_aux68(ch), base + 0x68, &pairs);
-        if (ret)
-            goto out;
-        stride = regtrace_t40_msca_oem_stride_s6(0, (const unsigned char *)mscaler_s0,
-                                                 ch, crop_stride_w, &partner, false);
-        if (partner >= 0) {
-            ret = regtrace_t40_msca_shadow_pair(
-                stride, regtrace_t40_msca_partner_reg(partner, 0x80),
-                &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(
-                stride, regtrace_t40_msca_partner_reg(partner, 0x98),
-                &pairs);
-            if (ret)
-                goto out;
-        }
-        ret = regtrace_t40_msca_shadow_pair(
-            regtrace_t40_msca_oem_stride_reg((const unsigned char *)mscaler_s0, ch,
-                                             stride), base + 0x80, &pairs);
-        if (ret)
-            goto out;
-        ret = regtrace_t40_msca_shadow_pair(
-            regtrace_t40_msca_oem_stride_reg((const unsigned char *)mscaler_s0, ch,
-                                             stride), base + 0x98, &pairs);
-        if (ret)
-            goto out;
-
-        if (regtrace_t40_msca_rewrite_coeffs_late && active) {
-            ret = regtrace_t40_msca_shadow_pair(regtrace_t40_msca_coeff_override,
-                                                base + 0xc0, &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(regtrace_t40_msca_coeff_override,
-                                                base + 0xc4, &pairs);
-        } else if (source_height > crop_height) {
-            ret = regtrace_t40_msca_shadow_pair(0x40080, base + 0xc0,
-                                                &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(0x40080, base + 0xc4,
-                                                &pairs);
-        } else {
-            ret = regtrace_t40_msca_shadow_pair(0x200, base + 0xc0, &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(0, base + 0xc4, &pairs);
-        }
-        if (ret)
-            goto out;
-
-        if (regtrace_t40_msca_rewrite_coeffs_late && active) {
-            ret = regtrace_t40_msca_shadow_pair(regtrace_t40_msca_coeff_override,
-                                                base + 0xc8, &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(regtrace_t40_msca_coeff_override,
-                                                base + 0xcc, &pairs);
-        } else if (source_width > crop_width) {
-            ret = regtrace_t40_msca_shadow_pair(0x40080, base + 0xc8,
-                                                &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(0x40080, base + 0xcc,
-                                                &pairs);
-        } else {
-            ret = regtrace_t40_msca_shadow_pair(0x200, base + 0xc8, &pairs);
-            if (ret)
-                goto out;
-            ret = regtrace_t40_msca_shadow_pair(0, base + 0xcc, &pairs);
-        }
-        if (ret)
-            goto out;
-    }
-
-    ret = regtrace_core_write(REGTRACE_T40_MSCA_SHADOW_CMD_REG,
-                              REGTRACE_T40_MSCA_SHADOW_CMD_MASK_COMMIT);
-    regtrace_t40_msca_shadow_fifo_last_cmd =
-        REGTRACE_T40_MSCA_SHADOW_CMD_MASK_COMMIT;
-    if (!ret)
-        ret = regtrace_t40_msca_shadow_kick_834(reason);
-
-    if (regtrace_t40_msca_cfg_direct) {
-        /* OEM write #22: the CFG_LOAD tail call sets 0x16010 = 1 (testimage 6d164/6d194/
-         * 6d198) - this is what makes the hardware latch the block just written. */
-        ret = regtrace_core_write(REGTRACE_T40_MSCA_CFG_LOAD_REG, 1U);
-        regtrace_t40_msca_cfg_direct_last_ret = ret;
-    }
-
-out:
-    regtrace_core_read(REGTRACE_T40_MSCA_SHADOW_STATUS_REG, &status_after);
-    regtrace_t40_msca_shadow_fifo_count++;
-    regtrace_t40_msca_shadow_fifo_last_pairs = pairs;
-    regtrace_t40_msca_shadow_fifo_last_status_before = status_before;
-    regtrace_t40_msca_shadow_fifo_last_status_after = status_after;
-    regtrace_t40_msca_shadow_fifo_last_ret = ret;
-    printk(KERN_INFO "tx_isp_t40_recovered: T40 MSCA shadow FIFO ch=%d reason=%s active=0x%x scale=0x%x pairs=%u status=0x%x->0x%x ret=%d\n",
-           trigger_channel, reason ? reason : "unknown", active_mask,
-           scale_bits, pairs, status_before, status_after, ret);
-    return ret;
 }
 
 static const char *regtrace_sensor_dim_source_name(uint32_t source)
@@ -18572,15 +18139,10 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
                 goto out;
         }
     }
+    /* #2595: direct writes only, as stock Tzn_Msca_cfg_load; the command list 0x50320 belongs to masks, OSD and lines */
     ret = regtrace_core_write(REGTRACE_T40_MSCA_CFG_LOAD_REG, 1);
     if (!ret && regtrace_t40_msca_clear_load_after_program)
         ret = regtrace_core_write(REGTRACE_T40_MSCA_CFG_LOAD_REG, 0);
-    if (!ret)
-        ret = regtrace_t40_msca_shadow_fifo_program(trigger_channel, reason,
-                                                    full_width, full_height,
-                                                    active_mask, scale_bits);
-    if (!ret)
-        ret = regtrace_t40_msca_shadow_commit(reason);
     if (!ret && regtrace_enable_t40_msca_oem_cfg_load) {
         int32_t oem_ret;
 
@@ -18884,12 +18446,6 @@ static int regtrace_core_channel_stream(int channel, int enable)
             ret = regtrace_t40_msca_cfg_program(channel, "stream");
         if (!ret)
             ret = regtrace_msca_cfg_load_pulse(channel, "stream");
-    }
-    if (!ret && regtrace_t40_msca_ch1_kick && channel == 1 &&
-        !(regtrace_msca_ch_en & 1U)) {
-        ret = regtrace_t40_msca_shadow_kick_834("ch1-only stream");
-        if (!ret)
-            ret = regtrace_t40_msca_shadow_kick_line("ch1-only stream");
     }
     if (!ret && regtrace_t40_msca_fifo_ctrl_on_set_fmt) {
         ret = regtrace_t40_msca_program_fifo_ctrl(0, (uint32_t)channel);
@@ -27665,13 +27221,11 @@ static void regtrace_debug_proc_show_core_regs(struct seq_file *m)
                readl(regs + REGTRACE_T40_MSCA_WORK_CFG_REG),
                readl(regs + 0x1602c));
     seq_printf(m,
-               "core_t40_shadow r834=0x%x r50320=0x%x r50324=0x%x r50420=0x%x kick_reg=0x%x kick_value=0x%x\n",
+               "core_t40_shadow r834=0x%x r50320=0x%x r50324=0x%x r50420=0x%x\n",
                readl(regs + 0x834),
-               readl(regs + REGTRACE_T40_MSCA_SHADOW_CMD_REG),
-               readl(regs + REGTRACE_T40_MSCA_SHADOW_FIFO_REG),
-               readl(regs + REGTRACE_T40_MSCA_SHADOW_STATUS_REG),
-               regtrace_t40_msca_shadow_kick_reg,
-               regtrace_t40_msca_shadow_kick_value);
+               readl(regs + 0x50320),
+               readl(regs + 0x50324),
+               readl(regs + 0x50420));
     seq_printf(m,
                "core_t40_msca_window r16064=0x%x r16080=0x%x r16084=0x%x ch0=0x%x/0x%x ch1=0x%x/0x%x ch2=0x%x/0x%x\n",
                readl(regs + 0x16064), readl(regs + 0x16080),
@@ -28253,35 +27807,6 @@ static int regtrace_debug_proc_show(struct seq_file *m, void *v)
                regtrace_t40_msca_cfg_read_finish_ratio[2],
                regtrace_t40_msca_cfg_read_finish_size[2],
                regtrace_t40_msca_cfg_read_finish_window[2]);
-    seq_printf(m,
-               "t40_msca_shadow_commit_param=%u mask_param=0x%x count=%u last_mask=0x%x last_cmd=0x%x last_status=0x%x last_ret=%ld\n",
-               regtrace_enable_t40_msca_shadow_commit ? 1U : 0U,
-               regtrace_t40_msca_shadow_cmd_mask,
-               regtrace_t40_msca_shadow_commit_count,
-               regtrace_t40_msca_shadow_commit_last_mask,
-               regtrace_t40_msca_shadow_commit_last_cmd,
-               regtrace_t40_msca_shadow_commit_last_status,
-               regtrace_t40_msca_shadow_commit_last_ret);
-    seq_printf(m,
-               "t40_msca_shadow_fifo_param=%u count=%u last_pairs=%u last_status=0x%x/0x%x last_cmd=0x%x last_ret=%ld\n",
-               regtrace_enable_t40_msca_shadow_fifo_program ? 1U : 0U,
-               regtrace_t40_msca_shadow_fifo_count,
-               regtrace_t40_msca_shadow_fifo_last_pairs,
-               regtrace_t40_msca_shadow_fifo_last_status_before,
-               regtrace_t40_msca_shadow_fifo_last_status_after,
-               regtrace_t40_msca_shadow_fifo_last_cmd,
-               regtrace_t40_msca_shadow_fifo_last_ret);
-    seq_printf(m,
-               "t40_msca_shadow_kick834_param=%u reg_param=0x%x value_param=0x%x count=%u last_reg=0x%x last_value=0x%x last=0x%x/0x%x last_ret=%ld\n",
-               regtrace_enable_t40_msca_shadow_kick_834 ? 1U : 0U,
-               regtrace_t40_msca_shadow_kick_reg,
-               regtrace_t40_msca_shadow_kick_value,
-               regtrace_t40_msca_shadow_kick_834_count,
-               regtrace_t40_msca_shadow_kick_834_last_reg,
-               regtrace_t40_msca_shadow_kick_834_last_value,
-               regtrace_t40_msca_shadow_kick_834_last_before,
-               regtrace_t40_msca_shadow_kick_834_last_after,
-               regtrace_t40_msca_shadow_kick_834_last_ret);
     seq_printf(m,
                "core_event_tisp_boot init_param=%u process_param=%u stream_on_param=%u event_threads_param=%u state2_param=%u oemseq_param=%u state3_param=%u state4_param=%u gate1700c_param=%u count=%u last_ch=%u tisp_id=%u %ux%u code=0x%x path=%p gate=%u init_ret=%ld stream_ret=%ld state2_count=%u state2_last=%u/%u->%u oemseq_count=%u state3_count=%u wrote=%u skipped=%u state3_last=%u/%u->%u state4_count=%u wrote=%u skipped=%u state4_last=%u/%u->%u process_count=%u process_ret=%ld gate_ret=%ld stream_status=%u/%ld,%u/%ld,%u/%ld,%u/%ld clear_skip_failed=%u,%u,%u,%u clear_skip_invalid=%u\n",
                regtrace_enable_core_event_tisp_main_init ? 1U : 0U,
@@ -68461,8 +67986,6 @@ static void regtrace_apply_t40_bringup_profile(void)
     regtrace_t40_msca_work_cfg_override = 0xffffffffU;
     regtrace_t40_msca_cfg_1602c_value = 0x7400;
     regtrace_t40_msca_clear_load_after_program = false;
-    regtrace_enable_t40_msca_shadow_fifo_program = true;
-    regtrace_enable_t40_msca_shadow_kick_834 = true;
     regtrace_t40_msca_rewrite_full_size_late = true;
     regtrace_t40_msca_rewrite_coeffs_late = !regtrace_t40_msca_oem_coeffs;
     regtrace_t40_msca_coeff_override = 0x40080;

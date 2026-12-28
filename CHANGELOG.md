@@ -128,6 +128,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T40 scaler geometry by direct writes only (openimp #2595)
+- The scaler programmer sent the whole geometry a second time through the command list of the privacy masks (0x50320 / 0x50324):
+  44 register pairs with a length of 37, started without asking whether a mask or OSD list was running. Stock `Tzn_Msca_cfg_load`
+  0x6c008 writes the geometry with direct register writes only; ours does the same now. The kick and commit helpers and their
+  parameters (`enable_t40_msca_shadow_fifo_program` and seven bring-up parameters) are gone.
+- Test: `check_t40_msca_off_image_2576.sh` fails on any write to the list (red before, 6 mutants). Host proof only.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer
