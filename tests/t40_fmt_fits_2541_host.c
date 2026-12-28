@@ -30,6 +30,7 @@ static int copy_from_user(void *d, const void *s, size_t n) { memcpy(d, s, n); r
 static int copy_to_user(void *d, const void *s, size_t n) { memcpy(d, s, n); return 0; }
 static void regtrace_seed_framechan_context_format(int c, void *f) { calls++; }
 static long regtrace_core_program_channel_attr(int c, void *f) { calls++; return 0; }
+#define regtrace_core_program_channel_attr_excl regtrace_core_program_channel_attr
 static unsigned char *regtrace_bind_framechan_context(int c) { return NULL; }
 static long tx_isp_send_event_to_remote(void *r, unsigned e, void *f) { calls++; return 0; }
 static void regtrace_get_framechan_format(int c, struct regtrace_frame_image_format *f) { *f = regtrace_framechan_formats[c]; }
