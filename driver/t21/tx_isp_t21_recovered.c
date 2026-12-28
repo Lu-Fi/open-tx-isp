@@ -15883,8 +15883,54 @@ static const size_t t21_tisp_stats_size[5] = {
 	0x6000, 0x4000, 0x2000, 0x4000, 0x4000
 };
 
+#include "tx_isp_t21_stats_guard.h"
+static bool t21_stats_guard;
+module_param_named(stats_guard, t21_stats_guard, bool, 0444);
+MODULE_PARM_DESC(stats_guard, "1: diagnostic guard pages around the ISP statistics buffers (openimp #1083), default 0");
+module_param_named(stats_guard_hits, t21_sg_hits, uint, 0444);
+module_param_named(stats_guard_checks, t21_sg_checks, uint, 0444);
+static DEFINE_SPINLOCK(t21_sg_lock);
+
+static void t21_sg_run(int full, const char *who)
+{
+	unsigned long flags;
+
+	if (!t21_stats_guard)
+		return;
+	spin_lock_irqsave(&t21_sg_lock, flags);
+	t21_sg_check(full, who);
+	spin_unlock_irqrestore(&t21_sg_lock, flags);
+}
+
+static void t21_sg_second(struct work_struct *work);
+static DECLARE_DELAYED_WORK(t21_sg_work, t21_sg_second);
+static void t21_sg_second(struct work_struct *work)
+{
+	t21_sg_run(1, "work");
+	schedule_delayed_work(&t21_sg_work, HZ);
+}
+
+static void *t21_sg_alloc(unsigned int index)
+{
+	size_t size = t21_tisp_stats_size[index];
+	char *mem = alloc_pages_exact(size + 2 * T21_SG_PAGE, GFP_KERNEL | __GFP_ZERO);
+	unsigned long flags;
+
+	if (!mem)
+		return NULL;
+	dma_cache_sync(NULL, mem, size + 2 * T21_SG_PAGE, DMA_BIDIRECTIONAL);
+	spin_lock_irqsave(&t21_sg_lock, flags);
+	t21_sg_arm(index, (volatile uint32_t *)CKSEG1ADDR(mem), size);
+	spin_unlock_irqrestore(&t21_sg_lock, flags);
+	pr_info("tx-isp-t21: stats guard buf%u %p+0x%zx\n", index + 1, mem + T21_SG_PAGE, size);
+	schedule_delayed_work(&t21_sg_work, HZ);
+	return mem + T21_SG_PAGE;
+}
+
 static void *t21_tisp_stats_buffer(unsigned int index)
 {
+	if (!t21_tisp_stats[index] && t21_stats_guard)
+		t21_tisp_stats[index] = t21_sg_alloc(index);
 	/* alloc_pages_exact: physically contiguous like kmalloc, but the
 	 * 24 KiB AE buffer no longer occupies a whole order-3 block (32 KiB). */
 	if (!t21_tisp_stats[index])
@@ -15899,6 +15945,8 @@ static void t21_tisp_stats_free(void)
 {
 	unsigned int i;
 
+	if (t21_stats_guard)
+		cancel_delayed_work_sync(&t21_sg_work);
 	if (!t21_tisp_stats_quiesced) {
 		/* The hardware may still DMA into them: leaking ~88 KB is
 		 * better than letting statistics land in reused memory. */
@@ -15906,7 +15954,10 @@ static void t21_tisp_stats_free(void)
 		return;
 	}
 	for (i = 0; i < ARRAY_SIZE(t21_tisp_stats); i++) {
-		if (t21_tisp_stats[i])
+		if (t21_tisp_stats[i] && t21_stats_guard)
+			free_pages_exact((char *)t21_tisp_stats[i] - T21_SG_PAGE,
+					 t21_tisp_stats_size[i] + 2 * T21_SG_PAGE);
+		else if (t21_tisp_stats[i])
 			free_pages_exact(t21_tisp_stats[i], t21_tisp_stats_size[i]);
 		t21_tisp_stats[i] = NULL;
 	}
@@ -23840,6 +23891,7 @@ int32_t ae_interrupt_hist(void)
 	uint32_t base = *(uint32_t *)(tispinfo + 0x18);
 	uint32_t event[12] = { 0 };
 
+	t21_sg_run(0, "hist irq");
 	if (!base)
 		return IRQ_HANDLED;
 

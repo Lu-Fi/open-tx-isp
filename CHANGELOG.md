@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T21 guard pages around the ISP statistics buffers (openimp #1083, diagnostic)
+
+- `stats_guard=1` (module parameter, default 0) puts a page with a pattern in front of and behind each of the five
+  statistics DMA buffers. The words next to a buffer are compared in the AE histogram interrupt, both pages once a
+  second. A changed word is logged with address, value and buffer; `stats_guard_hits` / `stats_guard_checks` count.
+- Reason: the unplanned T21 resets look like a store into a kernel stack, and since 2a08ee3ee the pages behind the AE
+  buffer go back to the page allocator (stock keeps 8 KB of slack there). The option shows if the engines write past.
+- Without the option nothing changes. With it: 10 more pages. A test store behind the AE buffer on a T21 was reported by
+  the next interrupt. Guard: `tests/check_t21_stats_guard_1083.sh`, 6 mutants.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
