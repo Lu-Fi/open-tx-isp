@@ -6484,3 +6484,9 @@ t31_core_reinit_2599_check:
 CHECK_TARGETS += t31_ipu_osd_2084_check
 t31_ipu_osd_2084_check:
 	sh ./check_t31_ipu_osd_2084.sh --mutate
+
+# openimp #1958: T10/T20 bring-up switches are no parameters in a release build
+.PHONY: t20_switches_1958_check
+CHECK_TARGETS += t20_switches_1958_check
+t20_switches_1958_check:
+	sh ./check_t20_switches_1958.sh --mutate

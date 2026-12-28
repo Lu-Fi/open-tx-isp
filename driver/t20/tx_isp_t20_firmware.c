@@ -695,18 +695,30 @@ MODULE_PARM_DESC(t20_trace_events, "trace T20 firmware event dispatch");
 /* T20FW bring-up progress lines (stream start, mesh/WDR reload): the vendor
  * prints none; compiled out with TX_ISP_NO_TRACE, else behind t20_trace_events. */
 #define t20fw_trace(...) do { if (t20_trace_events) printk(KERN_INFO __VA_ARGS__); } while (0)
+#ifdef TX_ISP_NO_TRACE
+#define t20_fsm_irq_allow_mask 0xffU	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
+#else
 static unsigned int t20_fsm_irq_allow_mask = 0xff;
 module_param(t20_fsm_irq_allow_mask, uint, 0644);
 MODULE_PARM_DESC(t20_fsm_irq_allow_mask,
 	"temporary T20 bring-up mask for firmware IRQ consumers");
+#endif
+#ifdef TX_ISP_NO_TRACE
+#define t20_fsm_event_allow_mask 0x3fffU	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
+#else
 static unsigned int t20_fsm_event_allow_mask = 0x3fff;
 module_param(t20_fsm_event_allow_mask, uint, 0644);
 MODULE_PARM_DESC(t20_fsm_event_allow_mask,
 	"temporary T20 bring-up mask for queued firmware event consumers");
+#endif
+#ifdef TX_ISP_NO_TRACE
+#define t20_cmos_irq_stage 9U	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
+#else
 static unsigned int t20_cmos_irq_stage = 9;
 module_param(t20_cmos_irq_stage, uint, 0644);
 MODULE_PARM_DESC(t20_cmos_irq_stage,
 	"temporary T20 bring-up limit for the CMOS frame-start path");
+#endif
 static unsigned int t20_cmos_trace_count;
 /*
  * t20_simple_ae / t20_simple_awb / t20_park_fw_after_first_pass are load-time
@@ -775,10 +787,14 @@ bool tx_isp_t20_fw_may_park(void)
 	return t20_simple_ae && t20_simple_awb;
 }
 
+#ifdef TX_ISP_NO_TRACE
+#define t20_simple_awb_static_only false	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
+#else
 static bool t20_simple_awb_static_only;
 module_param(t20_simple_awb_static_only, bool, 0644);
 MODULE_PARM_DESC(t20_simple_awb_static_only,
 	"hold the four active IQ static-WB gains for bounded AWB diagnostics");
+#endif
 /* Read-only controller telemetry for bounded device-side AE experiments. */
 static unsigned int t20_ae_last_mean;
 module_param(t20_ae_last_mean, uint, 0444);
