@@ -120,6 +120,7 @@ int main(void)
 		used = 4096;
 		used += i * 40000;
 		CHECK(tisp_ae_main_init(3840, 2160) == 0, "AE init");
+		tisp_hldc_main_deinit();        /* as the caller regtrace_isp_block_init_once does (checked in the script) */
 		tisp_hldc_main_init();
 		CHECK(count('k') == 3, "a session leaves its flicker tables or HLDC record behind");
 		CHECK(fliker_para && ((uint32_t *)fliker_para)[3] == 5 && ((uint32_t *)fliker_para)[0] == 30, "flicker parameters");
