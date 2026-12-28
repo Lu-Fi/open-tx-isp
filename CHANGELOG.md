@@ -58,6 +58,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The TMO map workspaces go back when the stream ends, not only at rmmod.
 - Guard: `tests/check_t41_debug_tools_2169.sh`, 6 mutants.
 
+## 2026-12-28: T32 / T33: the headers no module compiles are listed as test-only (openimp #2183)
+- 195 headers (35011 lines) in `driver/t32` are not included by any driver `.c`; all are named by host tests / oracles, so none is removed. List: `driver/t32/audit/test_only_headers_1228.tsv`, README section. Docs only; the uncalled functions and the biased pointers of the issue stay open.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
