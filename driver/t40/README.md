@@ -860,6 +860,7 @@ ISP digital gain is 1x there. `SetModule_Ratio` defog -> literal `tisp_s_defog_r
 - #332 (2026-11-14, user decision): default 0 = AWB1 follows the bank like the vendor (night TOP 0x7FD9004D). The day
   return is handled like `tisp_day_or_night_s_ctrl`: TOP is written before the block refreshes and the AWB refresh
   runs on the new TOP word (`t40_dn_top_first`, default 1). Box: 0 of 6 bad night->day returns on both stacks.
+  The word is written at frame done like stock (`t40_dn_top_fd`, default 1, openimp #1931); 0 = at once.
 
 ## Tuning controls and guards of the lifted bodies (2026-10-24, evening)
 
