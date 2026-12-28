@@ -989,8 +989,10 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 	}
 	t32_ae_state_tmpl(ae.b.R);
 	keep = t32_ae_keep_take(&ae_last, width, height, t32_core_sensor_fps(), sec, ae_session_keep);
-	if (keep)
+	if (keep) {
+		t32_ae_keep_fit(&ae_last, t32_ld32(ae.S, 72));
 		t32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);
+	}
 	t32_wr32(info, 0, width);
 	t32_wr32(info, 4, height);
 	t32_wr32(info, 12, t32_core_sensor_fps());

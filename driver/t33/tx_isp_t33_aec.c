@@ -733,8 +733,10 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	t32_wr32(aew_start, 936, T33_AE_FST_DG);
 	t32_wr32(aew_start, 940, T33_AE_FST_IT);
 	keep = t32_ae_keep_take(&aec_last, width, height, t32_core_sensor_fps(), sec, ae_session_keep);
-	if (keep)
+	if (keep) {
+		t32_ae_keep_fit(&aec_last, t32_ld32(sblk, 72));
 		t33_ae_keep_load(&aec_last, aew_start);
+	}
 	aew_in_init = true;
 	aew_init_rc = -ENODEV;
 	t33_normal_ae_init(0, aew_blk, out_a, (u8 *)t33_ae_hw_par, &io, &aw_ops4);	/* tisp_normal_ae_init */
@@ -769,6 +771,7 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	aec_wsel[0] = aec_wsel[1] = 0;
 	aec_hold = 0;
 	if (keep) {
+		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));
 		aec_it = aec_last_expo & 0xffff;
 		aec_ag = aec_last_expo >> 16;
 		aec_sent = aec_last_expo;
