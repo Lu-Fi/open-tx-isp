@@ -570,7 +570,7 @@ different result. Table of the red blocks (first mismatch, and whether the analy
 |---|---|---|---|
 | t32-afinit | tisp_af_init | `private_kmalloc(0x4000,0xd0)` vs `0x24000c0` (3.10 vs 4.4 GFP flags), AF buffer address form | layout (IMM class) |
 | t32-afirq | tisp_af_interrupt_static, tisp_af_malloc_cfg | statistics block byte +0xe12 `0c` vs `2c` (300/300) | AF metric width, see below |
-| t32-aevlist | tisp_ae_ev_list_alloc_calc | output byte `40` vs `05` (795/2100) | **no**, see finding below |
+| t32-aevlist | tisp_ae_ev_list_alloc_calc | output byte `40` vs `05` (795/2100) | yes, #2574: layout of the oracle state plus one manual-exposure difference, see below |
 | t32-blkmisc | tisp_awb_deinit, tisp_vic_mdma_enable, tisp_ae_algo_init | `tisp_awb_deinit` frees `awb_buf_info`, stock does not | yes: custom AE/AWB hooks, wdr print only in the SDK firmware |
 | t32-ccmarr, t32-ccmset | tisp_ccm_init, tisp_ccm_param_array_set | struct word +4 of the parameter block | layout (`li 1445 => 1448`, same code) |
 | t32-clmcsc, t32-clminit | tisp_clm_refresh_by_csc, tisp_clm_init | struct word +8 of `clm_info` | layout (same code) |
@@ -592,8 +592,13 @@ The four open points of #1869, settled from the stock binary (A = 3de22982, B = 
 | layout of the AE list calls | `tisp_ae_set_ev_list`: A `li 120`, B `li 60`; `tisp_ae_set_at_list`: A `li 30` at +1664, B `li 60` at +1604 | no T32 block; kocmp lists the immediates | kept: layout of the interface version, see the note below |
 | width of the AF metric | A 0x37d04 `ext t2,t2,0x0,0x14` (20 bits, `tx_isp_t32_af.h:345`); B has another mask form (`lui t9,0xf` 0x34154, `and` 0x342c8) | `t32-afirq` red 300/300 | kept: no AF lens on this camera; bright-scene metric values can differ |
 
-The red block `t32-aevlist` (`tisp_ae_ev_list_alloc_calc`, 5468 B in A, 5480 B in B, similarity 0.64) is not covered by the
-analysis; it decides how the exposure and gain are split. Tracked as an open finding in openimp #2574.
+`tisp_ae_ev_list_alloc_calc` (`t32-aevlist`, openimp #2574, kept on purpose): in automatic mode both modules run the same code;
+the red cases come from the oracle state, which has the step table at the 3de22982 offset (+0x6a0 / +0x6a4 per entry, stock
++0x684 / +0x688). With the table at both offsets and the manual values fed as the applied values (cache +0x240 / +0x24c) the
+block runs 0 of 4200 cases red in automatic mode and 39 of 4200 (manual selectors only) against 71bfc866. The one real
+difference is the manual integration time / gain: the SDK firmware clamps the stored value to [min, max] in the same call (ours,
+`tx_isp_t32_aev.h:784`), the stock compares the limits with the value applied in the previous frame and hands out an
+out-of-range value for one frame. Kept: the SDK firmware form never gives the sensor an out-of-range value.
 
 ### Vendor halves with the camera's libimp 1.0.5 on our module
 
