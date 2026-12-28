@@ -110,6 +110,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first AE runs of a session write the exposure to the sensor even if it is unchanged (before: at once only after a change).
 - Test: `t31_ae_lightstep_2591_check` (closed loop of the real `ae0_tune2`, 11 mutants).
 
+## 2026-12-28: T31 ISP activated once, never slaked: documented, kept (openimp #2006)
+- Docs only: `docs/BEYOND_VENDOR.md` row. Stock slakes the ISP at the last close and re-inits at the next open; ours keeps
+  clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
+  WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer
