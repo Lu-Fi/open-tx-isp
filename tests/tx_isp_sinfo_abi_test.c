@@ -21,7 +21,7 @@ static const struct tx_isp_sinfo_config t23_config = {
 	.width_offset = 0x23c,
 	.height_offset = 0x240,
 	.fps_offset = 0x27c,
-	.adapter_nr_offset = 0x190,
+	.adapter_nr_offset = 0x0e0,
 	.attr_name_offset = 0,
 	.attr_chip_id_offset = 4,
 };
