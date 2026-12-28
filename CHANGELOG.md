@@ -11,6 +11,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t32/README.md`: table of the T32 binary oracles run against 71bfc866 (22 green, 26 red, every red block explained or listed as a finding),
   the four open points kept on purpose, and the interface-version note for vendor halves with the camera's libimp 1.0.5.
 
+## 2026-12-28: T23 user sharpness is part of the demosaic curves like stock (openimp #2109)
+- SetSharpness scales the five strength curves of the tuning bank, as stock `tisp_dmsc_sharpness_set` (0x54c44). Before, three
+  registers were patched after every gain step: each step latched the tuned sharpness first and the user value one write
+  later, the rounding was off by one, and a stream start ran on the tuned value until the first gain step.
+- Kept and documented in docs/BEYOND_VENDOR.md: AWB start sequence, day/night refresh order.
+- Test: `check_t23_sharpness_2109` (9 mutants), oracle specs `tisp_dmsc_sharpness_set`, `tiziano_dmsc_params_refresh`.
+
 ## 2026-12-28: T23 device nodes: sensor name, input, default bin path, unknown commands (openimp #2090)
 - AddSensor / DelSensor with a name no loaded sensor driver has is refused by the driver (-EINVAL); before, the driver
   counted the sensor as added. S_INPUT selects the sensor and G_INPUT answers the selection, -1 without one.

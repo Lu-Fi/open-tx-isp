@@ -18888,9 +18888,6 @@ static int regtrace_t23_source_apply_total_gain_value(uint32_t gain_q16,
     regtrace_t23_dmsc_gain_q16 = gain_q16;
     regtrace_t23_tgain_log2 = tgain;
     tparams[0x3934] = regtrace_t23_source_dmsc_sharpness & 0xffU;
-    if (regtrace_t23_source_dmsc_tuning_init &&
-        regtrace_t23_source_dmsc_sharpness != 0x80U)
-        tisp_dmsc_sharpness_set(regtrace_t23_source_dmsc_sharpness, 0);
 
     /* curve position: entry index + fraction/65536, clamped at entry 8 */
     index = min(tgain >> 16, 8U);
@@ -52929,52 +52926,34 @@ static int32_t tisp_dmsc_refresh(int32_t gain)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000054c44 origin=fragment_seed original=tisp_dmsc_sharpness_set */
+/*
+ * User sharpness: the five strength curves are scaled from the active bank (128 = as tuned, above it towards 600 / 800),
+ * so every later gain step interpolates scaled values and latches the block once (openimp #2109 B2-08).
+ */
 int tisp_dmsc_sharpness_set(uint32_t obj, uint32_t val)
 {
+    static const struct { unsigned char *curve; uint16_t offset, top; } curves[5] = {
+        { dmsc_sp_d_w_sp_stren_array, 0x530, 600 }, { dmsc_sp_d_b_sp_stren_array, 0x554, 600 },
+        { dmsc_sp_ud_w_sp_stren_array, 0x708, 600 }, { dmsc_sp_ud_b_sp_stren_array, 0x72c, 600 },
+        { dmsc_uu_stren_array, 0x20c, 800 },
+    };
+    const unsigned char *bank = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_DMSC_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
     uint32_t sharpness = obj & 0xffU;
-    uint32_t gain_index = regtrace_t23_tgain_log2 >> 16;
-    uint32_t gain_fraction = regtrace_t23_tgain_log2 & 0xffffU;
-    uint32_t sp_d_w;
-    uint32_t sp_d_b;
-    uint32_t sp_ud_w;
-    uint32_t sp_ud_b;
-    uint32_t uu_stren;
-    uint32_t value;
+    unsigned int c, i;
 
     (void)val;
-    sp_d_w = tisp_simple_intp(gain_index, gain_fraction,
-                              (void *)dmsc_sp_d_w_sp_stren_array);
-    sp_d_b = tisp_simple_intp(gain_index, gain_fraction,
-                              (void *)dmsc_sp_d_b_sp_stren_array);
-    sp_ud_w = tisp_simple_intp(gain_index, gain_fraction,
-                               (void *)dmsc_sp_ud_w_sp_stren_array);
-    sp_ud_b = tisp_simple_intp(gain_index, gain_fraction,
-                               (void *)dmsc_sp_ud_b_sp_stren_array);
-    uu_stren = tisp_simple_intp(gain_index, gain_fraction,
-                                (void *)dmsc_uu_stren_array);
-
-    if (sharpness >= 0x81U) {
-        uint32_t scale = sharpness - 0x80U;
-
-        sp_d_w += ((0x258U - sp_d_w) * scale) >> 7;
-        sp_d_b += ((0x258U - sp_d_b) * scale) >> 7;
-        sp_ud_w += ((0x258U - sp_ud_w) * scale) >> 7;
-        sp_ud_b += ((0x258U - sp_ud_b) * scale) >> 7;
-        uu_stren += ((0x320U - uu_stren) * scale) >> 7;
-    } else {
-        sp_d_w = (sharpness * sp_d_w) >> 7;
-        sp_d_b = (sharpness * sp_d_b) >> 7;
-        sp_ud_w = (sharpness * sp_ud_w) >> 7;
-        sp_ud_b = (sharpness * sp_ud_b) >> 7;
-        uu_stren = (sharpness * uu_stren) >> 7;
-    }
-
-    value = system_reg_read(0x4808U);
-    system_reg_write(0x4808U, (value & ~0x1ffffU) | (uu_stren & 0x1ffffU));
-    system_reg_write(0x4848U, (sp_d_w << 16) | (sp_d_b & 0xffffU));
-    system_reg_write(0x4860U, (sp_ud_w << 16) | (sp_ud_b & 0xffffU));
     regtrace_t23_source_dmsc_sharpness = sharpness;
-    return system_reg_write(0x499cU, 1U);
+    for (c = 0; c < ARRAY_SIZE(curves); c++) {
+        const uint32_t *in = (const uint32_t *)(const void *)(bank + curves[c].offset);
+        uint32_t *out = (uint32_t *)(void *)curves[c].curve;
+
+        for (i = 0; i < 9; i++)
+            out[i] = sharpness > 0x80U ?
+                in[i] + (((curves[c].top - in[i]) * (sharpness - 0x80U)) >> 7) :
+                (sharpness * in[i]) >> 7;
+    }
+    return tisp_dmsc_all_reg_refresh(regtrace_t23_dmsc_gain_old);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000054d94 origin=fragment_seed original=tiziano_dmsc_params_refresh */
@@ -52984,16 +52963,14 @@ int32_t tiziano_dmsc_params_refresh(void)
      * read (openimp #1398). */
     const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
         (REGTRACE_T23_DMSC_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
-    uint32_t sharpness;
 
 #define REGTRACE_T23_DMSC_COPY_FIELD(name, offset, size) \
     memcpy(&(name), params + (offset), (size));
     REGTRACE_T23_DMSC_TUNING_FIELDS(REGTRACE_T23_DMSC_COPY_FIELD)
 #undef REGTRACE_T23_DMSC_COPY_FIELD
 
-    sharpness = regtrace_t23_source_dmsc_sharpness;
-    if (sharpness != 0x80U)
-        tisp_dmsc_sharpness_set(sharpness, 0);
+    if (regtrace_t23_source_dmsc_sharpness != 0x80U)
+        tisp_dmsc_sharpness_set(regtrace_t23_source_dmsc_sharpness, 0);
     return 0;
 }
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000564a4 origin=fragment_seed original=tiziano_dmsc_dn_params_refresh */

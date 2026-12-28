@@ -1,5 +1,5 @@
 tiziano_dmsc_params_refresh tiziano_dmsc_params_refresh v0 
-CALLS tisp_dmsc_sharpness_set:2
+CALLS tisp_dmsc_sharpness_set:1
 KEEPV1
 GLOBAL dmsc_out_opt dmsc_out_opt 4
 GLOBAL dmsc_awb_gain_array dmsc_awb_gain_array 12
@@ -245,3 +245,4 @@ GLOBAL dmsc_b_gain_11_array dmsc_b_gain_11_array 36
 GLOBAL dmsc_b_gain_12_array dmsc_b_gain_12_array 36
 GLOBAL dmsc_b_gain_13_array dmsc_b_gain_13_array 36
 GLOBAL tparams+0x1c298 tparams+0x1c298 0x2098
+GLOBAL .data+0x34934 regtrace_t23_source_dmsc_sharpness 1
