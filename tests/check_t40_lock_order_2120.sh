@@ -45,6 +45,11 @@ tx_isp_t40_recovered.c@/^static void t40_pipe_unlock(/,/^}/s/^    WRITE_ONCE(.*/
 tx_isp_t40_recovered.c@/^static void t40_pipe_lock(/,/^}/s/^    mutex_lock(.*//
 tx_isp_t40_recovered.c@s/^        return t40_s_ctrl_hvflip_excl(vin, tuning, user);/        return t40_s_ctrl_hvflip(vin, tuning, user);/
 tx_isp_t40_recovered.c@/^static int t40_s_ctrl_hvflip_excl(/,/^}/s/^    t40_pipe_lock();$//
+tx_isp_t40_vawb.h@/^static void t40_ct_ccm(/,/^}/s/^	mutex_lock(.*//
+tx_isp_t40_vawb.h@/^static void t40_main_long_ev_update(/,/^}/{/t40_ccm_state_lock/d}
+tx_isp_t40_recovered.c@/^static int t40_ccm_attr_to_ccm(/,/^}/{/t40_ccm_state_lock/d}
+tx_isp_t40_recovered.c@/^static int t40_ccm_attr_to_ccm(/,/^}/s/^    mutex_unlock(.*//
+tx_isp_t40_recovered.c@/^static int32_t t40_ccm_dn_params_refresh(/,/^}/{/t40_ccm_state_lock/d}
 tx_isp_t40_draw.h@s/memset(state, 0, 1856)/memset(state, 0, 1860)/
 EOF
 echo "check_t40_lock_order_2120: $k/$k mutations killed"

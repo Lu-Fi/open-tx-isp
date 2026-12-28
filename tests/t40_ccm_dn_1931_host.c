@@ -15,6 +15,10 @@
 static uint32_t tparamsN, pstMainCcmOri_lit[26];
 static uintptr_t stMainCcmOuter_lit;
 static char out[1024];
+struct mutex { int n; };
+static struct mutex t40_ccm_state_lock;
+#define mutex_lock(m) ((m)->n++ ? abort() : (void)0)
+#define mutex_unlock(m) ((m)->n--)
 static uintptr_t private_vmalloc(uintptr_t n) { (void)n; return 0; }
 static void t40_ccm_reg_write(uint32_t reg, uint32_t val) { sprintf(out + strlen(out), " %x=%x", reg, val); }
 #include "pre.h"
