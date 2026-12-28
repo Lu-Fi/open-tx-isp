@@ -1811,6 +1811,9 @@ static int t40_adr_drc_ratio(void)
 }
 
 /* module exit / session end: unhook IRQ 9 and event 2, free the state */
+#ifndef T40_ADR_IRQ_SYNC	/* #2127: the module waits for a running statistics handler; a host build has none */
+#define T40_ADR_IRQ_SYNC()	do { } while (0)
+#endif
 static void t40_adr_cleanup(void)
 {
 	struct t40_adr_ctx *c = t40_adr;
@@ -1819,6 +1822,7 @@ static void t40_adr_cleanup(void)
 		return;
 	regtrace_t40_adr_active = false;
 	system_irq_func_set(9, 0);
+	T40_ADR_IRQ_SYNC();
 	tisp_event_set_cb(0, 2, 0);
 	mutex_lock(&t40_adr_lock);
 	t40_adr = NULL;
