@@ -1,7 +1,8 @@
 #!/bin/sh
 # check_t32_fmt_fits_2542.sh [--mutate] [driver/t32]   (openimp #2542)
 # T32 / T33: SET_FMT refuses a crop, scaler or front crop output larger than pix and changes nothing then; pix alone is
-# scaled to pix; every start programs exactly the queued buffer's size.  Real driver functions on the host.
+# scaled to pix; every start programs exactly the queued buffer's size, the direct start also the crop and front
+# crop of the format (openimp #2455).  Real driver functions on the host.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 n=check_t32_fmt_fits_2542
 H=$(cd "$(dirname "$0")" && pwd); D=${1:-$H/../driver/t32}
@@ -31,6 +32,14 @@ if [ $mut = 1 ]; then
 	m hw 's/^	    a\[7\] != h || stride </	    stride </'
 	m hw 's/ || a\[6\] != w || a\[7\] != h ||$/ ||/'
 	m hw 's/^	ch_wr(ch, T32_MSCA_CROP_SIZE, size);/	ch_wr(ch, T32_MSCA_CROP_SIZE, in_w << 16 | in_h);/'
+	# the direct start, openimp #2455
+	m hw 's/^	ch_wr(ch, T32_MSCA_CTRL, front_pos);/	ch_wr(ch, T32_MSCA_CTRL, 0);/'
+	m hw 's/^	ch_wr(ch, T32_MSCA_CROP_POS, crop_pos);/	ch_wr(ch, T32_MSCA_CROP_POS, 0);/'
+	m hw 's/^	ch_wr(ch, T32_MSCA_SCL_SIZE, t32_msca_size_word(out_w, out_h));/	ch_wr(ch, T32_MSCA_SCL_SIZE, size);/'
+	m hw 's/^		in_w = a\[11\];/		;/'
+	m hw 's/t32_msca_step(in_h, out_h)/t32_msca_step(in_h, h)/'
+	m hw 's/^	curve_geom\[ch\].w = out_w;/	curve_geom[ch].w = w;/'
+	m hw 's/^		front = a\[8\];/		;/'
 	m fs 's/^		if (!t32_fs_fmt_fits(data))/		if (0)/'
 	m fs 's/^	if (a\[6\] && a\[7\] && a\[6\] <= t32_g_rd32(f, 4) && /	if (a[6] \&\& a[7] \&\& /'
 	m fs 's/ && a\[7\] <= t32_g_rd32(f, 8))$/)/'

@@ -137,6 +137,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
 - Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
 
+## 2026-12-28: T32 T33 direct channel start applies crop and front crop (openimp #2455)
+- A channel started without the vendor MSCA state showed the whole field of view when its format had a crop or front crop. The start
+  now writes the front crop, scaler output and crop of the format. The unused `t32_fs_crop` is gone.
+- Test: `check_t32_fmt_fits_2542.sh` (7 more mutants). Host proof only.
+
 ## 2026-12-28: T33 AE split with given values like its own module (openimp #2181)
 - With a given exposure or digital gain the T33 checks the range against the value applied last (R + 576 / + 588), not the running one,
   and does not change the sensor frame rate; the AE trigger (0x2ea64) has no frame rate step either. The T32 is unchanged.

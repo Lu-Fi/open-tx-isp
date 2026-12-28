@@ -192,25 +192,6 @@ static void t32_fs_push_locked(struct t32_fchan *f, int i)
 }
 
 /*
- * The channel's input crop from its vendor format (SET_FRAME_FORMAT words
- * 13..17: enable, top, left, width, height): MSCA crop position
- * left << 16 | top and size width << 16 | height (T33 list 23).
- */
-int t32_fs_crop(int ch, u32 *pos, u32 *size)
-{
-	const u8 *fmt;
-
-	if (ch < 0 || ch >= T32_MSCA_CHANNELS)
-		return 0;
-	fmt = fchan[ch].vch + T32_FCH_FMT;
-	if (!t32_g_rd32(fmt, 13 * 4))
-		return 0;
-	*pos = (t32_g_rd32(fmt, 15 * 4) & 0xffff) << 16 | (t32_g_rd32(fmt, 14 * 4) & 0xffff);
-	*size = (t32_g_rd32(fmt, 16 * 4) & 0xffff) << 16 | (t32_g_rd32(fmt, 17 * 4) & 0xffff);
-	return 1;
-}
-
-/*
  * The channel attribute of the vendor's S_FMT (ispcore_pad_event_handle 0x3000002) from the stored format of
  * channel ch, for tisp_msca_t33_channel_attr_set / T32 lib_tisp_msca_channel_attr_set (#730): a[0..2] scaler enable / out size (else the front crop size),
  * a[3..7] crop enable / left / top / size (else 0, 0, the scaler size), a[8..12] front crop enable / left / top /

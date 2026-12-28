@@ -31,14 +31,15 @@ static void t32_fsfmt_get(const u8 *st, u32 b, u8 *d) { }
 static u32 t32_core_bypass(u32 i) { return 0; }
 static struct { u32 in_w, in_h, w, h; bool on; } curve_geom[3];
 static u32 pic_w, pic_h, starts, vendor, fail_vendor, joint;
-static void ch_wr(int c, u32 r, u32 v) { if (r == T32_MSCA_CROP_SIZE) { pic_w = v >> 16; pic_h = v & 0xffff; starts++; } }
+static u32 reg[64], step_n, step[4];
+static void ch_wr(int c, u32 r, u32 v) { reg[r / 4] = v; if (r == T32_MSCA_CROP_SIZE) { pic_w = v >> 16; pic_h = v & 0xffff; starts++; } }
 static u32 isp_rd(u32 r) { return 0; }
 static void isp_wr(u32 r, u32 v) { }
 static void t32_isposd_msca_start(u32 w, u32 h) { }
 static unsigned long t32_isposd_ram_lock(void) { return 0; }
 static void t32_isposd_ram_unlock(unsigned long f) { }
 static void t32_hw_msca_load_curves(void) { }
-static u32 t32_msca_step(u32 a, u32 b) { return 0; }
+static u32 t32_msca_step(u32 a, u32 b) { step[step_n & 3] = a << 16 | b; return step_n++; }
 static int start(u32 ch, const u32 *a) { if (fail_vendor) return -1; pic_w = a[6]; pic_h = a[7]; starts++; vendor++; return 0; }
 #ifdef TX_ISP_T33
 #define T33_MOD_MSCA 0
@@ -53,6 +54,24 @@ static u32 t32_msca_listed, t32_msca_vendor_starts, t32_msca_direct_starts;
 static int t32_isposd_msca_chx_start(u32 ch, const u32 *a, u32 s) { return start(ch, a); }
 #endif
 #include "body.inc"
+
+/* the direct start programs the front crop, the scaler output and the crop of the format (openimp #2455) */
+static int direct_bad(int ch, u32 w, u32 h, const u32 *crop, const u32 *scl, const u32 *fcrop)
+{
+	u32 iw = fcrop[0] ? fcrop[3] : sen_w, ih = fcrop[0] ? fcrop[4] : sen_h, ow, oh;
+
+	ow = scl[0] ? scl[1] : crop[0] || fcrop[0] ? iw : w;
+	oh = scl[0] ? scl[2] : crop[0] || fcrop[0] ? ih : h;
+	if (reg[T32_MSCA_CTRL / 4] != (fcrop[0] ? fcrop[2] << 16 | fcrop[1] : 0) || reg[T32_MSCA_SCL_SIZE / 4] != (ow << 16 | oh) ||
+	    reg[T32_MSCA_CROP_POS / 4] != (crop[0] ? crop[2] << 16 | crop[1] : 0) || step_n != 2 || step[0] != (iw << 16 | ow) ||
+	    step[1] != (ih << 16 | oh) || curve_geom[ch].in_w != iw || curve_geom[ch].in_h != ih || curve_geom[ch].w != ow || curve_geom[ch].h != oh)
+		return 1;
+#ifdef TX_ISP_T33
+	return reg[0x70 / 4] != (fcrop[0] ? iw : T32_MSCA_PARAM0_DEFAULT);
+#else
+	return reg[0x78 / 4] != iw;
+#endif
+}
 
 static u32 rnd(u32 a, u32 b) { return a + (u32)rand() % (b - a + 1); }
 
@@ -84,10 +103,11 @@ static int run(const char *what, u32 w, u32 h, const u32 *crop, const u32 *scl, 
 #ifdef TX_ISP_T33
 	t33_msca_direct = 0;
 #endif
-	starts = vendor = pic_w = pic_h = 0;
+	starts = vendor = pic_w = pic_h = step_n = 0;
 	t32_hw_msca_start(ch, w, h, ((w + 15) & ~15u) + (rand() & 1) * 64, sen_w, sen_h);
 	if (starts != 1 || pic_w != w || pic_h != h) { printf("FAIL %s: buffer %ux%u, %u starts, picture %ux%u\n", what, w, h, starts, pic_w, pic_h); return 1; }
 	if (vendor != (equal && !fail_vendor) || (!want && !vendor)) { printf("FAIL %s: vendor start %u\n", what, vendor); return 1; }
+	if (equal && !vendor && direct_bad(ch, w, h, crop, scl, fcrop)) { printf("FAIL %s: direct start of ch%d ignores a window\n", what, ch); return 1; }
 	return 0;
 }
 
