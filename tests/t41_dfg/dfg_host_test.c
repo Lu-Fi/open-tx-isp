@@ -77,6 +77,8 @@ static int ev_cb[2][19];
 static int tisp_event_set_cb(int ch, int ev, int fn) { ev_cb[ch][ev] = fn; return 0; }
 static u32 nevent3, nevent6;
 static long tisp_event_push(u32 ch, u32 ev) { return 0; }
+static uint32_t top_bypass_global[2] = { 8, 8 };	/* linear mode: the WDR block is bypassed (openimp #2156) */
+static int32_t tisp_wdr_long_ev_update(uint32_t c, uint32_t u, uint32_t lo, uint32_t hi) { return 0; }
 static u8 tuning[1024] __aligned(16);
 static u32 tisp_get_tuning(void) { return (u32)(uintptr_t)tuning; }
 static unsigned char tparamsP_storage[8] __aligned(4);

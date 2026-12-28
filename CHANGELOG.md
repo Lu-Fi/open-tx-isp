@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
+
+- The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its
+  black level and DPC gain from the start. 8 and 10 now reach their stock handlers, the long exposure goes to
+  `tisp_wdr_long_ev_update` unless the WDR block is bypassed (stock 0x1dc14, 0x1dda4, 0x1db44). Linear modes unchanged.
+- `tisp_ae_init` wrote the two start-frame counters into the AE state block; stock (0x2904c, 0x2905c) has them in the AE
+  cache, so the first frames never reported the start exposure.
+- No camera here runs a WDR sensor mode on the T41: host proof only. T41 .34 linear: picture unchanged.
+- Guard: `tests/check_t41_wdr_ev_2156.sh`, 8 mutants.
+
 ## 2026-12-28: T41 keeps the anti-flicker setting across a day/night switch and a sensor restart (openimp #2579)
 
 - timps sets 50 Hz at every start, but `/proc/jz/isp/isp-m0` read `Antiflicker : disable freq: 0` and the AE used any
