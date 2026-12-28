@@ -73,6 +73,19 @@ s32 tisp_log2_fixed_to_fixed(u32 value, u32 input_precision,
 					  (u8)output_precision);
 }
 
+/* stock 0xa080 / 0xa130: the same bodies as tisp_log2_* (0x13e0c / 0x13f10), exported for sensor modules (openimp #2110) */
+s32 private_log2_int_to_fixed(u32 value, char precision, char output_shift)
+{
+	return tisp_log2_int_to_fixed(value, precision, output_shift);
+}
+
+s32 private_log2_fixed_to_fixed(u32 value, s32 input_precision,
+				char output_precision)
+{
+	return tisp_log2_fixed_to_fixed(value, (u32)input_precision,
+					(u8)output_precision);
+}
+
 s32 tisp_log2_int_to_fixed_64(u32 value_low, u32 value_high,
 			      char precision, char output_shift)
 {

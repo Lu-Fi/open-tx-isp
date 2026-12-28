@@ -6465,3 +6465,9 @@ t41_wdr_ev_2156_check:
 CHECK_TARGETS += t41_irq_disable_2597_check
 t41_irq_disable_2597_check:
 	sh ./check_t41_irq_disable_2597.sh --mutate
+
+# openimp #2110 / #2082: T23 parameter permissions, exports and the i2c bus number as in the stock module
+.PHONY: t23_abi_2110_check
+CHECK_TARGETS += t23_abi_2110_check
+t23_abi_2110_check:
+	python3 ./t23_abi_2110.py --mutate
