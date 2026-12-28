@@ -801,7 +801,7 @@ ch1 SET_FMT gate 1280x720 (`t41_msca_ch1_max_w/h`); the old behaviour is
 
 
 Update 2026-10-19 (cause found, branch `claude/t41-restart-reload`): an
-uncached flight recorder at the nmem end (`t41_fr_phys=0x7ff7000`) caught
+uncached flight recorder at the nmem end (`t41_fr_phys=0x7ff7000`; since #1946 only a window inside rmem= is taken) caught
 the hang twice: output stop, then REQBUFS 0 cleared the output's MSCA address
 FIFO (`tisp_channel_main_fifo_clear`, error IRQ 0x20 right after), and the
 next output enable with the input running froze the SoC within 3 jiffies.

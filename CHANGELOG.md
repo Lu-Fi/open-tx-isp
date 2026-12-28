@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T41 flight recorder only writes into rmem= (openimp #1946)
+
+- `t41_fr_phys` (diagnostic, off by default) was checked against 512 MB only: a wrong address was cleared and written on
+  every ISP interrupt. Now it takes only a page aligned 64 KiB window inside the `rmem=` region of the command line
+  (`tx_isp_qbuf_phys_check`); anything else is logged and the recorder stays off, the module still loads.
+- T41 .34 (rmem=64M@0x3800000): 0x7ff7000 at insmod, 0x3000000, 0x7ff0000 and 0x7ff0800 refused, 0x4000000 taken.
+- Guard: `tests/check_t41_fr_region_1946.sh`, 8 mutants.
+
 ## 2026-12-23: T41 AE fixed-point divide with a zero divisor like the vendor on the XBurst2 (openimp #1860, #1501)
 
 - `t41ae_fix_div_32_at` (stock `fix_point_div_32`, 0x174e0) returned `1 << (pos - 1)` for a zero divisor. The stock
