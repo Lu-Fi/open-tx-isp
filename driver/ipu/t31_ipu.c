@@ -575,6 +575,13 @@ static int _ipu_set_osd_chx_route(struct jz_ipu *ipu, struct ipu_param *ip, int 
 			printk("ipu: osd fmt err fmt = %d\n", fmt);
 			return -1;
 	}
+	/* openimp #2084 (beyond vendor): nothing left of the region after the clip.  The vendor code wraps srcw / srch below 0
+	 * or takes the 100x100 below, both blend outside the frame. */
+	if (posx >= ip->bg_w || srcw >= ip->bg_w || !srcw ||
+	    posy >= ip->bg_h || srch >= ip->bg_h || !srch) {
+		printk("ipu: osd ch %d outside the %ux%u frame: %u,%u\n", ch, ip->bg_w, ip->bg_h, posx, posy);
+		return -EINVAL;
+	}
 	IPU_DEBUG("ipu: ch = %d, isrgb=%d, posx=%d, posy=%d, srcw=%d, srch=%d, para=%d\n",
 			ch, isrgb, posx, posy, srcw, srch, para);
 	if (isrgb == 1) {
@@ -1365,6 +1372,8 @@ static struct platform_driver jz_ipu_driver = {
 	.driver = {
 		.name = "jz-ipu",
 		.of_match_table = jz_ipu_of_match,
+		/* openimp #2084: remove frees the state an open /dev/ipu still uses; rmmod waits for the last close */
+		.suppress_bind_attrs = true,
 	},
 };
 
