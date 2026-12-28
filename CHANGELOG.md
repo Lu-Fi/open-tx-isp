@@ -80,6 +80,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 no bring-up sensor values in live paths (openimp #2135)
+- STREAMON without a registered sensor is refused (-EINVAL); it started VIC, CSI and scaler with a made-up gc4653 attribute.
+- A gc4653 registered with GPIO 0 no longer gets the reset pin of the bring-up board (bring-up build only), the input name is no
+  longer made up, and exposure / gain delays of 0 reach the AE descriptor like in stock (they became 2).
+- docs/BEYOND_VENDOR.md: row for the sensor words that keep a usable value.
+- Test: `check_t40_bringup_2135.sh`, `t40_pipe_park_1207_host.sh` (red before). Host proof only.
+
 ## 2026-12-28: T40 ISP block findings of the driver review (openimp #2133)
 - Sharpness above 128 rounded down where stock divides towards zero (0x47f54): one step off for tables above the target value.
 - The AE read the tuning bank, and the frame-done follow rebuilt noise and sharpening blocks, while a day/night switch copied that
