@@ -16076,6 +16076,28 @@ static int t41_ivdc_reset_wait(volatile uint32_t *regs)
 	return 0;
 }
 
+/*
+ * Beyond vendor: a reset that does not finish (0x00 stays 1) survives a clock-off and a module reload.  Pulse the
+ * IVDC reset of the CPM (SRBC bit 19, as stock T32 / T33 do on a mode change) and reset once more.
+ */
+#define T41_SRBC_IVDC_RST	(1U << 19)
+
+static int t41_ivdc_reset_finish(volatile uint32_t *regs)
+{
+	volatile uint32_t *srbc = (volatile uint32_t *)(uintptr_t)0xb00000c4U;	/* CPM SRBC */
+	int ret = t41_ivdc_reset_wait(regs);
+
+	if (!ret)
+		return 0;
+	*srbc |= T41_SRBC_IVDC_RST;
+	private_msleep(1);
+	*srbc &= ~T41_SRBC_IVDC_RST;
+	regs[0] = 1;
+	ret = t41_ivdc_reset_wait(regs);
+	printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms, CPM reset and retry: %d\n", ret);
+	return ret;
+}
+
 static bool t41_ivdc_started;	/* direct-mode init done in this load */
 
 static void t41_ivdc_quiesce(void *priv, const char *why)
@@ -16095,7 +16117,7 @@ static void t41_ivdc_quiesce(void *priv, const char *why)
 	st = regs[0x44 / 4];
 	regs[0x40 / 4] = 0;
 	regs[0] = 3;
-	ret = t41_ivdc_reset_wait(regs);
+	ret = t41_ivdc_reset_finish(regs);
 	regs[0x40 / 4] = 0;		/* the reset may restore the mask */
 	regs[0x54 / 4] = regs[0x44 / 4];	/* W1C, as the ISR (stock 0xc9f8) */
 	printk(KERN_INFO "t41: ivdc quiesce (%s): status %#x -> %#x mask %#x reset %d\n",
@@ -16157,8 +16179,8 @@ int64_t ivdc_core_ops_init(uintptr_t sd, uintptr_t arg)
         regs->mode = 0;
     regs->reset = 1;
     regs = (volatile struct t41_ivdc_init_regs *)ivdc->regs;
-    if (t41_ivdc_reset_wait((volatile uint32_t *)regs)) {
-        printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms (0x00=%#x 0x5c=%#x), direct mode not started\n",
+    if (t41_ivdc_reset_finish((volatile uint32_t *)regs)) {
+        printk(KERN_WARNING "t41: ivdc: reset not done after the retry (0x00=%#x 0x5c=%#x), direct mode not started\n",
                regs->reset, regs->mode);
         t41_ivdc_started = true;	/* #1318 R2: reset left asserted, slake/remove must quiesce */
         return -EIO;

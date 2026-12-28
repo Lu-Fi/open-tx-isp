@@ -10,12 +10,15 @@ at least one pass).  isp_printf is trapped on both sides.
 Compared: return value, prints (level, format text, decoded arguments), subdev, IVDC device, register window, the
 enable argument, direct_mode and both control words.
 Ours beyond the vendor, checked on our side only: t41_ivdc_started is set after a direct-mode start, and a reset bit
-that never clears ends after 2000 spins with -EIO (the vendor loops forever), state unchanged, memory mode bit
-cleared before the reset (#1262).  The stack pointer must be back; ours returns int64_t (high word = sign).
+that never clears gets one pulse of CPM SRBC bit 19 with a sleep in between and a second block reset (#2598).  If that
+frees it, the start ends like a good one; if not, -EIO after 2 x 2000 spins (the vendor loops forever), state unchanged,
+memory mode bit cleared before the reset (#1262).  SRBC ends as it began and no other case sleeps.  The stack pointer must be back; ours returns int64_t (high word = sign).
 --mutate K: K single-instruction mutants of OUR function must each fail.  Nothing of the vendor module is stored here.
 """
 import argparse, os, random, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ko_emu
+ko_emu.BASE = 0x20000000               # the module image away from the CPM page (0x10000000)
 from ko_emu import KoEmu
 from mutate_insn import mutate_run, report
 from unicorn import UC_HOOK_CODE
@@ -23,6 +26,7 @@ from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, U
 
 M = 0xffffffff; FN = "ivdc_core_ops_init"; CONV = re.compile(rb"%[-0-9.l]*([a-zA-Z])")
 SZ = {"sd": 0x120, "priv": 0x1c0, "regs": 0x100, "arg": 16}
+SRBC = 0x100000c4; IVDC_RST = 1 << 19
 CTRL = (0x133f0030, 0x13300100)         # KSEG1 0xb33f0030 / 0xb3300100
 
 
@@ -32,9 +36,10 @@ class Side:
         for n in (FN, "direct_mode", "isp_printf"):
             if n not in e.symaddr: sys.exit("%s: no symbol %s" % (path, n))
         e.stubname[e.symaddr["isp_printf"]] = "isp_printf"; e.hle["isp_printf"] = self.h_isp_printf
-        e.hle["printk"] = lambda e: 0
+        e.hle["printk"] = self.h_printk
         for n in ("__udelay", "__const_udelay", "__delay", "__ndelay"): e.hle[n] = self.h_udelay
-        for a in CTRL: e.uc.mem_map(a & ~0xfff, 0x1000)
+        e.hle["msleep"] = self.h_msleep
+        for a in CTRL + (SRBC,): e.uc.mem_map(a & ~0xfff, 0x1000)
         self.started = e.symaddr.get("t41_ivdc_started")
         if loop_head is not None: e.uc.hook_add(UC_HOOK_CODE, self.on_loop, None, e.symaddr[FN] + loop_head, e.symaddr[FN] + loop_head)
     def a(self, i): return self.e.get_reg((UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)[i])
@@ -51,13 +56,19 @@ class Side:
         self.passes += 1
         if self.passes >= self.c["spins"]: self.clear()
         return 0
+    def h_printk(self, e):
+        f = self.cstr(self.a(0)); self.lines.append(f); return 0
+    def h_msleep(self, e):                      # ours: inside the CPM reset pulse
+        v = struct.unpack("<I", e.read(SRBC, 4))[0]; self.pulses.append((self.a(0), v, self.passes))
+        if self.c["hang"] == "freed" and v & IVDC_RST: self.clear(); self.passes = 0; self.c = dict(self.c, spins=3)
+        return 0
     def h_isp_printf(self, e):
         f = self.cstr(self.a(1)); raw = [self.a(2), self.a(3)]
         args = [self.cstr(v) if t == b"s" else v for t, v in zip(CONV.findall(f if isinstance(f, bytes) else b""), raw)]
         self.log.append((self.a(0), f, tuple(args))); return self.c["junk"]
 
     def run(self, c):
-        e = self.e; e.heap_reset(); self.c = c; self.log = []; self.passes = 0
+        e = self.e; e.heap_reset(); self.c = c; self.log = []; self.passes = 0; self.pulses = []; self.lines = []
         b = self.b = {k: e.alloc(n) for k, n in SZ.items()}
         for k in SZ: e.write(b[k], c[k])
         priv = {"ok": b["priv"], "null": 0, "err": c["errptr"]}[c["priv_kind"]]
@@ -65,6 +76,7 @@ class Side:
         e.write(b["priv"] + 432, struct.pack("<I", c["state"])); e.write(b["arg"], struct.pack("<I", c["enable"]))
         e.write(e.symaddr["direct_mode"], struct.pack("<I", c["direct_mode"]))
         for a in CTRL: e.write(a, struct.pack("<I", c["junk"]))
+        e.write(SRBC, struct.pack("<I", c["srbc"]))
         if self.started: e.write(self.started, b"\0")
         sd = {"ok": b["sd"], "null": 0, "err": c["errptr"]}[c["sd_kind"]]
         r = e.call(FN, sd, b["arg"])
@@ -82,7 +94,7 @@ def gen(rnd):
     c = {k: rnd.randbytes(n) for k, n in SZ.items()}
     c.update(sd_kind=ch(["ok"] * 12 + ["null", "err"]), priv_kind=ch(["ok"] * 12 + ["null", "err"]), errptr=ch([0xfffff001, M, 0xfffffff4, 0xfffff800]),
              state=ch([0, 1, 2, 2, 3, 3, 4, r32()]), enable=ch([0, 0, 1, 1, 1, 2, r32()]), direct_mode=ch([0, 0, 1, 1, 5, M, r32()]),
-             spins=ch([1, 1, 2, 3, 7, 40, 1999]), junk=r32(), hang=False)
+             spins=ch([1, 1, 2, 3, 7, 40, 1999]), junk=r32(), hang=False, srbc=r32() & ~IVDC_RST)
     return c
 
 
@@ -92,7 +104,15 @@ def expect_started(c):
 
 def check(V, O, c):
     """list of differing fields, for one case"""
-    ro = O.run(c)
+    ro = O.run(c); srbc = struct.unpack("<I", O.e.read(SRBC, 4))[0]
+    want = [(1, c["srbc"] | IVDC_RST, 2000)] if c["hang"] else []
+    if O.pulses != want or srbc != c["srbc"]: return ["CPM pulses %s srbc %#x, want %s srbc %#x" % (O.pulses, srbc, want, c["srbc"])]
+    lines = [b"\x014t41: ivdc: reset not done after 20 ms, CPM reset and retry: %d\n"] if c["hang"] else []
+    if c["hang"] == "dead": lines.append(b"\x014t41: ivdc: reset not done after the retry (0x00=%#x 0x5c=%#x), direct mode not started\n")
+    if O.lines != lines: return ["kernel log %s" % (O.lines,)]
+    if c["hang"] == "freed":
+        if O.passes != 3: return ["freed: %d passes after the pulse, want 3 (second block reset)" % O.passes]
+        c = dict(c, hang=False, spins=3)        # from here on like a good start of the vendor
     if c["hang"]:                               # ours only: the reset bit never clears
         old = struct.unpack("<I", c["regs"][0x5c:0x60])[0]; w = lambda off: struct.unpack("<I", ro[5][off:off + 4])[0]
         ok = ro[0] is None and ro[1] == (-5 & M) and O.hi == M and O.flag == 1 and struct.unpack("<I", ro[4][432:436])[0] == c["state"] and \
@@ -116,7 +136,7 @@ def main():
     seen = set(); V.e.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: seen.add(ad), None, VA, VA + size - 1)
     cases = [gen(rnd) for _ in range(a.n)]
     for i in range(0, len(cases), 23):
-        if expect_started(cases[i]): cases[i]["hang"] = True; cases[i]["spins"] = 1 << 30
+        if expect_started(cases[i]): cases[i]["hang"] = "freed" if i // 23 % 2 else "dead"; cases[i]["spins"] = 1 << 30
     bad = 0
     for n, c in enumerate(cases):
         d = check(V, O, c)
@@ -124,8 +144,8 @@ def main():
             bad += 1
             if bad <= 6: print("case %d sd=%s priv=%s enable=%#x state=%#x mode=%#x spins=%d differs: %s" % (n, c["sd_kind"], c["priv_kind"], c["enable"], c["state"], c["direct_mode"], c["spins"], d))
     miss = sorted(set(range(VA, VA + size, 4)) - seen)
-    print("oracle_t41_ivdc_init: %d cases (%d never-clearing resets, ours only), %d mismatches; vendor insns run %d/%d; never run: %s" % (a.n,
-          sum(c["hang"] for c in cases), bad, len(seen), size // 4, " ".join("+%x" % (x - VA) for x in miss[:16]) or "-"))
+    print("oracle_t41_ivdc_init: %d cases (%d stuck resets, ours only, %d freed by the CPM), %d mismatches; vendor insns run %d/%d; never run: %s" % (a.n,
+          sum(c["hang"] is not False for c in cases), sum(c["hang"] == "freed" for c in cases), bad, len(seen), size // 4, " ".join("+%x" % (x - VA) for x in miss[:16]) or "-"))
     if bad: sys.exit(1)
     if a.mutate:
         if not report(FN, mutate_run(O.e, FN, a.mutate, rnd, lambda: any(check(V, O, c) for c in cases[:600]))): sys.exit(2)

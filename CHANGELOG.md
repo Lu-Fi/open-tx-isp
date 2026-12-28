@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
+
+- With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
+  long memory-mode session, or after a Helix timeout. The start failed with -EIO until the camera was rebooted.
+- After the 20 ms the driver now pulses the IVDC reset of the CPM (SRBC bit 19, as stock T32 / T33 do) and resets the
+  block once more, at the start and before the clocks go off. Stock T41 waits for ever (0xee50..0xeeb0).
+- T41 .34: the stuck reset came up at the first direct-mode start after 20 streamer restarts + 20 kill -9, three times
+  out of three. Twice without the fix it stayed; with it the start went on by itself (100 / 100 frames). 40 forced Helix
+  timeouts with a restart after each: 40 x 100 / 100 frames. None of these 40 hit the stuck reset, so that way into the
+  fault (2 of 40 in the lab run before) is covered by the same recovery but was not seen again.
+- Guard: `tests/check_t41_ivdc_reset_1262.sh` with a stuck, a dead and a good block.
+
 ## 2026-12-28: T41 waits for a running interrupt handler outside the spinlock (openimp #2597)
 
 - `tx_isp_disable_irq` was called with a spinlock held and interrupts off, and `disable_irq()` may sleep: a kernel with
@@ -12,7 +24,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   message, not a deadlock.
 - The line is now masked with `disable_irq_nosync` under the lock and `synchronize_irq` follows after the unlock, in all
   four places. The IVDC clocks are switched outside the IVDC lock (`clk_prepare` takes a mutex).
-- Guard: `tests/check_t41_irq_disable_2597.sh`, 8 mutants. DEVICELINE
+- Guard: `tests/check_t41_irq_disable_2597.sh`, 8 mutants. T41 .34, DEBUG_ATOMIC_SLEEP kernel: 0 messages over 20 streamer restarts, 20 kill -9
+  with two RTSP clients and 40 forced Helix timeouts (49 and 78 before).
 
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
