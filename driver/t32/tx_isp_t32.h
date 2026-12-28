@@ -47,6 +47,7 @@ int t32_core_sensor_set_fps(u32 fps);
 /* tx_isp_t32_tunctl.c: isp-m0 tuning controls, AE start EV */
 long t32_tunctl_ctrl(u32 *w, unsigned long arg);
 void t32_tunctl_open(void);	/* isp_core_tunning_open: channel entries reset (#1317) */
+bool t32_tunctl_antiflick(void *af);	/* the request of this session (#2596) */
 void t32_tunctl_bin_loaded(u32 ch);	/* SET_TIZIANO_PAR: the sets the bin replaces are dropped (#2442) */
 void t32_tunctl_session(u32 ch);	/* S_INPUT on: the AE / AWB sets start from the bin (#2388) */
 long t32_tunctl_ae_start(unsigned int cmd, unsigned long arg);
@@ -321,7 +322,6 @@ void t32_fs_stop_streaming(void);	/* the streaming channels only (ISP STREAMOFF,
 void t32_fs_done_irq(u32 done);
 void t32_fs_show(struct seq_file *m);
 int t32_fs_ivdc_frame(u32 ch);
-int t32_fs_crop(int ch, u32 *pos, u32 *size);
 void t32_fs_snap_pause(int restart);
 
 /* tx_isp_t32_snapldc.c: RAW snapshot, online LDC requests, /dev/offline_ldc (openimp #491) */
