@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T31 session start after the light came on (openimp #2591, beyond vendor)
+- The core and the AE state live on between two sessions, so a session starts from the last exposure. In a much brighter scene the first
+  AE runs now scale the exposure by target / mean (`driver/common/tx_isp_ae_start.h`), then the stock step law runs. Cam .21, simulated
+  jump: 4 pictures more than 1.6 x too bright instead of 9, within 10 % at 11 instead of 18.
+- The first AE runs of a session write the exposure to the sensor even if it is unchanged (before: at once only after a change).
+- Test: `t31_ae_lightstep_2591_check` (closed loop of the real `ae0_tune2`, 11 mutants).
+
 ## 2026-12-28: T31 digital gain pinned before the first frame is kept (openimp #2580)
 - SetAeAttr with only the ISP or the sensor digital gain pinned, before the first frame: frame 1 overwrote the pin with the AE result and
   the gain hold then kept that value (since #1879). The pin now applies from frame 1; gains without a value take that frame's result.
