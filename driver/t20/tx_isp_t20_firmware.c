@@ -15083,13 +15083,14 @@ void tx_isp_t20_ae_curve_hold_reset(void)
 	t20_ae_curve_held.valid = 0;
 }
 
+#include "../common/tx_isp_ae_start.h"
 static bool t20_ae_new_session;	/* openimp #2533 */
-static unsigned int t20_ae_hold;
+static struct tx_isp_ae_start t20_ae_start;	/* #2591 */
 
 static void t20_compact_ae_reset(void)
 {
 	t20_ae_new_session = true;
-	t20_ae_hold = 0;
+	t20_ae_start.armed = 0;
 	ae_irq_trace_count = 0;
 	simple_exposure_log2 = -1;
 	t20_ae_curve_held.valid = 0;
@@ -15548,7 +15549,8 @@ static int32_t set_integrator_ae(void *ae, int32_t unused, int32_t integrator_a,
  * set_integrator_ae does) with the last exposure of the same sensor mode, and waits until the sensor delivers it.
  * ae_session_keep=0: stock start.
  */
-#define T20_AE_HOLD	4U	/* frames until a new exposure shows in the histogram */
+#define T20_AE_HOLD	4U	/* session start: frames until the kept exposure shows in the histogram */
+#define T20_AES_WAIT	3U	/* the same after a step (.107: the third frame) */
 static unsigned int t20_ae_session_keep = 1;
 module_param_named(ae_session_keep, t20_ae_session_keep, uint, 0644);
 MODULE_PARM_DESC(ae_session_keep, "1: a new session goes on from the last exposure (openimp #2533; default), 0: stock start");
@@ -15566,27 +15568,51 @@ static void t20_ae_session_key(const struct t20_isp_ctx *isp, uint32_t *key)
 	key[2] = (uint32_t)p->again_log2_max;
 }
 
-/* the first exposure of a session: preset the integrator; returns the AE step of this frame */
-static int32_t t20_ae_session_start(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t step)
+/* the integrator as the stock set_integrator_ae: the exposure of this frame */
+static void t20_ae_preset(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t exposure_log2)
 {
-	uint32_t key[3];
-	int64_t acc;
+	int64_t acc = (int64_t)exposure_log2 * pi_coeff;
+
+	ae->integrator_a = (int32_t)acc;
+	ae->integrator_b = (int32_t)(acc >> 32);
+}
+
+/*
+ * The first exposures of a session; returns the AE step of this frame.  step = log2(target / mean), Q16.  openimp #2591: the
+ * stock integrator takes step / pi_coeff per frame and the step of a clipped picture is about 1 stop: a night exposure in a
+ * lit room stayed white for more than 20 frames.  Here the exposure moves by the whole step (../common/tx_isp_ae_start.h).
+ */
+static int32_t t20_ae_session_start(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t step, int32_t max_it_log2)
+{
+	uint32_t key[3], i, top = 0, num, den;
+	int32_t e, lim = 3 << 16;
+	bool clip;
 
 	if (t20_ae_new_session) {
 		t20_ae_new_session = false;
 		t20_ae_session_key(ae->hdr.isp, key);
 		if (t20_ae_session_keep && t20_ae_last.exposure_log2 > 0 && !(ae->integrator_a | ae->integrator_b) &&
 		    !memcmp(key, t20_ae_last.key, sizeof(key))) {
-			acc = (int64_t)t20_ae_last.exposure_log2 * pi_coeff;
-			ae->integrator_a = (int32_t)acc;
-			ae->integrator_b = (int32_t)(acc >> 32);
-			t20_ae_hold = T20_AE_HOLD;
+			t20_ae_preset(ae, pi_coeff, t20_ae_last.exposure_log2);
+			tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);
 		}
 	}
-	if (!t20_ae_hold)
+	if (!t20_ae_start.armed)
 		return step;
-	t20_ae_hold--;
-	return 0;
+	for (i = 256 - TX_ISP_AE_APICAL_TOP_BINS; i < 256; i++)
+		top += ae->hist[i];
+	clip = top > ae->hist_total / 2;
+	e = step < -(7 << 16) ? -(7 << 16) : step > lim ? lim : step;
+	switch (tx_isp_ae_start_step(&t20_ae_start, math_exp2((7 << 16) - e, 16, 0), 128, ~0U,
+				     t20_ae_last.exposure_log2 >= max_it_log2, T20_AES_WAIT, &num, &den)) {
+	case TX_ISP_AES_SCALE:
+		e += t20_ae_last.exposure_log2 - (clip ? 1 << 16 : 0);	/* clip: TX_ISP_AES_CLIP = 2 */
+		t20_ae_preset(ae, pi_coeff, e > 1 ? e : 1);
+		return 0;
+	case TX_ISP_AES_HOLD:
+		return 0;
+	}
+	return step;
 }
 
 static int t20_ae_speed;
@@ -15656,7 +15682,7 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 		int32_t ae_step = tx_isp_ae_apical_step(t20_ae_speed, t20_ae_speed_custom[0], t20_ae_speed_custom[1],
 			ae->target_log2, ae->hist, ae->hist_total, pi_coeff, &t20_ae_apical);
 
-		ae_step = t20_ae_session_start(ae, pi_coeff, ae_step);	/* openimp #2533 */
+		ae_step = t20_ae_session_start(ae, pi_coeff, ae_step, max_inttime_log2);	/* openimp #2533 */
 		corr_lo = ae->integrator_a;
 		corr_hi = ae->integrator_b;
 		lut_sign = pi_coeff >> 31;
