@@ -6504,3 +6504,10 @@ t31_core_reinit_2599_check:
 CHECK_TARGETS += t31_ipu_osd_2084_check
 t31_ipu_osd_2084_check:
 	sh ./check_t31_ipu_osd_2084.sh --mutate
+
+# openimp #1906: T40 functions whose automatic oracle said DEVIATION, on a valid state against the stock module
+CHECK_TARGETS += t40_dev1906_check
+ORACLES += t40_dev1906_check
+.PHONY: t40_dev1906_check
+t40_dev1906_check:
+	sh ./check_t40_dev1906.sh --mutate
