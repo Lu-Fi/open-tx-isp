@@ -1,3 +1,1 @@
 # lifted_ptr_x4_1753_check.py baseline: <tag> <function> x4 <count> <status> [note]
-t41 tisp_ae_algo_init x4 1 unreach
-t41 tisp_defog_update_trans_k x4 2 unreach
