@@ -6307,6 +6307,13 @@ t20_sensor_ctrl_1940_check:
 	python3 ./t20_sensor_ctrl_1940.py --mutate
 
 
+# openimp #2580: a T31 gain pinned before the first frame reaches frame 1 and stays
+.PHONY: t31_dgain_pin_2580_check
+CHECK_TARGETS += t31_dgain_pin_2580_check
+t31_dgain_pin_2580_check:
+	sh ./check_t31_dgain_pin_2580.sh ../driver/t31
+	sh ./check_t31_dgain_pin_2580.sh ../driver/t31 --mutate
+
 # openimp #1826: no SDK tuning bins = missing oracle input (rc 75 -> SKIP), never a coverage FAIL
 .PHONY: t41_wdr_bins_1826_check
 CHECK_TARGETS += t41_wdr_bins_1826_check
