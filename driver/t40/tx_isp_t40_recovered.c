@@ -10872,6 +10872,18 @@ static int32_t regtrace_ccm_main_init_lit(void)
     return 0;
 }
 
+/*
+ * OEM tisp_ccm_dn_params_refresh 0x704e0: byte 0 of the parameter record is 1 while the new bank is applied
+ * (sb 0x70538 .. 0x70598).  Only then t40_ccm_ev_ct_update re-reads saturation and matrix of the new bank and
+ * t40_ccm_lut_parameter writes the luma blend 0xb018 / 0xb01c / 0xb020 (openimp #1931).
+ */
+static int32_t t40_ccm_dn_params_refresh(void)
+{
+    if (stMainCcmOuter_lit && pstMainCcmOri_lit[2])
+        *(uint8_t *)(uintptr_t)pstMainCcmOri_lit[2] = 1;
+    return regtrace_ccm_main_init_lit();
+}
+
 /* OEM tisp_ccm_main_ct_update, expressed against the self-contained literal
  * state.  pstMainCcmOri_lit[6]/[7]/[8] are current CT, last-applied CT, and
  * the update threshold respectively.  Calling the literal ev/ct chain writes
@@ -21146,7 +21158,7 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     if (regtrace_enable_soft_gamma)
         regtrace_soft_gamma_write();
     if (regtrace_enable_ccm) {
-        REGTRACE_T40_DN_STEP(regtrace_ccm_main_init_lit());
+        REGTRACE_T40_DN_STEP(t40_ccm_dn_params_refresh());
         if (!subret)
             regtrace_ccm_main_ct_update_lit(regtrace_ccm_ct, true);
     }

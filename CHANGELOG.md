@@ -82,6 +82,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t40_csc_unsafe` (use the lifted CSC / CCM code, debug only) exists in `TX_ISP_T40_BRINGUP_PARAMS=y` builds only: 12 KB less.
 - Test: `t40_ram_2505_check` (sizes, 11 mutants; no address outside its object; Unicorn against stock, every stock instruction
   run). `build_local.sh` refuses a default T40 module above the stock size.
+## 2026-12-27: T40 day/night switch applies the colour matrix block of the new bank (openimp #1931)
+- The switch loaded the CCM section of the new bank but did not raise the "apply now" byte of the parameter record, as stock
+  `tisp_ccm_dn_params_refresh` (tx-isp-t40.ko 0x704e0, bytes set at 0x70538 / cleared at 0x70598) does. So the matrix and the
+  saturation of the old bank stayed until the colour temperature moved, and after a streamer restart the luma blend registers
+  0xb018 / 0xb01c / 0xb020 stayed at their reset values (0 / 0 / 0x10000100, stock 0x21004 / 0x10 / 0x0fff00ff by day).
+- Guard `t40_ccm_dn_1931_check`: host run of the real functions against 40 frozen stock register sequences
+  (`tools/ko_emu/oracle_t40_ccm_dn_1931.py`); 40 of 40 differed before, 5 mutants.
 
 ## 2026-12-27: T40 streams again after a restart (openimp #2558)
 - The first stream after a restart gave no frames ("VIC MIPI unlock timeout reg0=0x2"): the CSI interface type (CSI +0x0c)
