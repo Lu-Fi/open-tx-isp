@@ -6542,6 +6542,12 @@ ORACLES += t40_user_ctrl_2132_check
 t40_user_ctrl_2132_check:
 	sh ./check_t40_user_ctrl_2132.sh --mutate
 
+# openimp #1659: T41 tx_isp_vic_start DVP / BT branches like stock (oracle when T41_OEM_KO and T41_RECOVERED_O are set)
+.PHONY: t41_vic_start_1659_check
+CHECK_TARGETS += t41_vic_start_1659_check
+t41_vic_start_1659_check:
+	sh ./check_t41_vic_start_1659.sh --mutate
+
 # openimp #2160: T41 proc command text, IVDC line buffer, RAW inject lock, heap census gate
 .PHONY: t41_lows_2160_check
 CHECK_TARGETS += t41_lows_2160_check
