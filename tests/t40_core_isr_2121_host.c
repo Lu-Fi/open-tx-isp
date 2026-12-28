@@ -99,6 +99,12 @@ static uint32_t regtrace_irq_func_cb_last_frame_secondary_mask, regtrace_irq_fun
 static uint32_t regtrace_irq_func_cb_last_frame_slots2, regtrace_irq_func_cb_log_count = 8, regtrace_irq_func_cb_oob_count;
 static uint32_t regtrace_irq_func_cb_stride_mismatch_count;
 
+/* #2120: the enable bits of the outputs are changed under the MSCA state lock */
+static int lock_depth, lock_bad;
+static int t40_msca_lock(unsigned int sensor) { return (int)sensor; }
+#define spin_lock(l) ((void)(l), lock_bad |= lock_depth++)
+#define spin_unlock(l) ((void)(l), lock_bad |= --lock_depth)
+
 /* the driver calls irq_func_cb[slot] as a pointer; here a slot number stands for it */
 #define T40_HOST_CALL(slot) (cbs[slot]++, 1)
 #include "isr.inc"
@@ -168,5 +174,6 @@ int main(void)
 		return 2;
 	}
 	cases();
+	check(!lock_depth && !lock_bad, "MSCA state lock not balanced in the interrupt");
 	return bad;
 }
