@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T20 T10 session start after the light came on (openimp #2591, beyond vendor)
+- A session that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene moves the exposure by the whole AE error in
+  the first frames (`driver/common/tx_isp_ae_start.h`), then the stock integrator runs. Wyze .107, kept exposure 3.7 stops too bright:
+  7 pictures more than 1.6 x too bright instead of 18, within 10 % at 21 instead of 34.
+- Test: `start_exposure_2533_check` (closed loop of the real `ae_calculate_exposure`, 1 to 9 stops). T10 host proof and build only.
+
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
 - Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both
