@@ -66,6 +66,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   SetDefog_Strength before it read address 0x32cbc (stock refuses the call then: `isp-m0` answers -1 before the stream).
 - Test: `check_t23_blob_rel_1413` follows the path from `init_module` (red on the old code, 5 mutants).
 
+## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
+- `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
+  units; stock (`tisp_s_awb_attr` 0x84ca0 -> `tisp_awb_set_mode` stores mode and the u16 pair, the next AWB pass runs
+  `tisp_awb_set_gain` 0x30ff8: gain * 4 - 1024 + zone offset) ends at a quarter-sized register. With the translated AWB chain live the
+  setter now calls `tisp_s_awb_attr` (modes 0..9 accepted like stock, the manual range check stays) and no longer holds the AWB pass;
+  the custom AWB library result (`tisp_awb_algo_handle`) takes the same route. Without the chain the old raw path is kept.
+- GetAwbAttr is the stock `tisp_g_awb_attr` (0x84d9c) with the chain live: mode, the stored gain pair (auto reads the pair, not the
+  register value; mode 9 reads back as 0) and the "start" gains from the AWB context (`tisp_awb_get_attr` 0x341c8), the custom block,
+  frozen and start flag from the tuning cache that `tisp_s_awb_attr` fills. Kept on purpose: a manual gain of 0 or above 0x3fff is
+  refused with -ERANGE (stock would write 0x3fff garbage); sensor 1 has no second AWB context here.
+- `tisp_awb_set_mode`, `tisp_awb_get_mode` and `tisp_awb_set_frz` demanded word-aligned pointers for the mode byte, update flag and
+  u16 gain pair; the state pointers of the chain are not word aligned, so every call was refused (-1) and nothing was stored. They now
+  check the range only. On the .184 camera the manual pair 0x100/0x100, 0x180/0x120, 0x200/0x200 gives 0x3fc/0x3fc, 0x5fc/0x47c,
+  0x7fc/0x7fc in both stacks by day at 5000 K and 3000 K, and 265 / 634 gives 0x420 / 0x9e4 at night like stock.
+- Test: `t40_awb_get_attr_2570_oracle` (hand specs against the vendor ko: GetAwbAttr 600 cases and `tisp_awb_set_mode` with unaligned state
+  pointers 600 cases equal; red before; 4 mutants die) and `check_t40_mwb_2570` (setter / library-result source guard, 6 mutants die).
+
 ## 2026-12-28: T31 exposure read back is the running exposure (openimp #1879)
 - GetAeAttr, the tuning tool and SetExpr read `tisp_ae_ctrls[1..4]`, but the AE stored the applied integration time and gains
   in four other variables: the values read were the last manual ones, 0 after start. There is one storage now, as in stock.
@@ -120,22 +137,6 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tests/t41_wdr_fusion_1407_oracle.sh` prints `SKIP (T41_BINS tuning bins missing)` (INFRA in the gates, HOLD in the
   batch, red under `T41_ORACLE_STRICT` / `T40_ORACLE_STRICT`). A real mismatch or coverage miss still fails (user OK
   2026-12-24). Guard `t41_wdr_bins_1826_check`.
-## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
-- `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
-  units; stock (`tisp_s_awb_attr` 0x84ca0 -> `tisp_awb_set_mode` stores mode and the u16 pair, the next AWB pass runs
-  `tisp_awb_set_gain` 0x30ff8: gain * 4 - 1024 + zone offset) ends at a quarter-sized register. With the translated AWB chain live the
-  setter now calls `tisp_s_awb_attr` (modes 0..9 accepted like stock, the manual range check stays) and no longer holds the AWB pass;
-  the custom AWB library result (`tisp_awb_algo_handle`) takes the same route. Without the chain the old raw path is kept.
-- GetAwbAttr is the stock `tisp_g_awb_attr` (0x84d9c) with the chain live: mode, the stored gain pair (auto reads the pair, not the
-  register value; mode 9 reads back as 0) and the "start" gains from the AWB context (`tisp_awb_get_attr` 0x341c8), the custom block,
-  frozen and start flag from the tuning cache that `tisp_s_awb_attr` fills. Kept on purpose: a manual gain of 0 or above 0x3fff is
-  refused with -ERANGE (stock would write 0x3fff garbage); sensor 1 has no second AWB context here.
-- `tisp_awb_set_mode`, `tisp_awb_get_mode` and `tisp_awb_set_frz` demanded word-aligned pointers for the mode byte, update flag and
-  u16 gain pair; the state pointers of the chain are not word aligned, so every call was refused (-1) and nothing was stored. They now
-  check the range only. On the .184 camera the manual pair 0x100/0x100, 0x180/0x120, 0x200/0x200 gives 0x3fc/0x3fc, 0x5fc/0x47c,
-  0x7fc/0x7fc in both stacks by day at 5000 K and 3000 K, and 265 / 634 gives 0x420 / 0x9e4 at night like stock.
-- Test: `t40_awb_get_attr_2570_oracle` (hand specs against the vendor ko: GetAwbAttr 600 cases and `tisp_awb_set_mode` with unaligned state
-  pointers 600 cases equal; red before; 4 mutants die) and `check_t40_mwb_2570` (setter / library-result source guard, 6 mutants die).
 
 ## 2026-12-28: T40 LCE, the frame after a day/night switch runs on empty statistics like stock (openimp #1931)
 - Stock clears both LCE statistics RAMs in `tisp_lce_dn_params_refresh` (0x5cad4 in the vendor ko, refresh flag 3) and the next
