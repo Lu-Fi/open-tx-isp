@@ -462,7 +462,7 @@ fail_stream:
 	tx_isp_video_queue_stream_off(&video->capture_queue);
 	spin_unlock_irqrestore(&video->queue_lock, flags);
 fail:
-	tx_isp_t40_v4l2_return_buffers(video, VB2_BUF_STATE_ERROR);
+	tx_isp_t40_v4l2_return_buffers(video, VB2_BUF_STATE_QUEUED);	/* what vb2 asks for after a failed start */
 	return ret;
 }
 
@@ -670,6 +670,9 @@ static int tx_isp_t40_v4l2_release(struct file *file)
 	struct tx_isp_t40_v4l2 *video = video_drvdata(file);
 	int ret;
 
+	/* a second opener that only asked for the capabilities does not stop the owner's capture */
+	if (video->vb2_queue.owner && video->vb2_queue.owner != file->private_data)
+		return vb2_fop_release(file);
 	/* Linux 4.4's vb2_fop_release() normally calls stop_streaming(), but make
 	 * that ownership transition explicit for abrupt daemon disconnects. */
 	if (vb2_is_streaming(&video->vb2_queue))

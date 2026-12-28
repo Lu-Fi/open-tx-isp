@@ -22,7 +22,7 @@ run() {
 	echo "$io" | grep -B1 -A2 'if (pset)$' | grep -q 'return 0;' || { echo "$F: T40 early set before the tuning object still -ENODEV"; return 1; }
 	w=$(awk '/^static bool t40_pset_wanted\(/ {p=1} p{print} p&&/^}/{exit}' "$c")
 	echo "$w" | grep -q 'c->dir == 0' || { echo "$F: T40 records getters"; return 1; }
-	echo "$w" | grep -q '!READ_ONCE(regtrace_isp_block_init_ran)' || { echo "$F: T40 records after the block init"; return 1; }
+	echo "$w" | grep -q '!READ_ONCE(t40_pset_live)' || { echo "$F: T40 records after the block init"; return 1; }
 	echo "$w" | grep -q 'READ_ONCE(t40_pset_replayer) != current' || { echo "$F: T40 replay records its own sets"; return 1; }
 	r=$(awk '/^static void t40_pset_replay\(const char \*where\)$/ {p=1} p{print} p&&/^}/{exit}' "$c")
 	echo "$r" | grep -q 'set_fs(KERNEL_DS);' || { echo "$F: T40 replay without KERNEL_DS (copy_from_user of the kept payload)"; return 1; }
@@ -60,12 +60,12 @@ echo "$F: ok (T40 early sets kept + replayed after the block init; T31/T21/T30/T
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 n=0
 for m in 't40/tx_isp_t40_recovered.c@    if (pset)
-        t40_pset_record(&ctrl);@    if (pset)
+        pset = t40_pset_record(&ctrl);@    if (pset)
         ;' \
 	 't40/tx_isp_t40_recovered.c@        if (pset)
             return 0;@        if (0)
             return 0;' \
-	 't40/tx_isp_t40_recovered.c@           !READ_ONCE(regtrace_isp_block_init_ran) &&@' \
+	 't40/tx_isp_t40_recovered.c@           !READ_ONCE(t40_pset_live) &&@' \
 	 't40/tx_isp_t40_recovered.c@ &&
            READ_ONCE(t40_pset_replayer) != current;@;' \
 	 't40/tx_isp_t40_recovered.c@        set_fs(KERNEL_DS);@        ;' \
