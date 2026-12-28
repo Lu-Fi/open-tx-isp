@@ -31,8 +31,7 @@ static const uint8_t *t41_lsc_calibration(void)
 }
 static void t41_native_lsc_hold(void)
 {
-    uint32_t *top = (uint32_t *)(void *)top_bypass_global;
-    *top |= BIT(1); system_reg_write(0x40, *top);
+    t41_top_rmw(0, BIT(1));
 }
 static int t41_native_lsc_emit(struct t41_lsc_runtime *s, const struct t41_lsc_frame_state *f,
         unsigned int mode, int upload)
