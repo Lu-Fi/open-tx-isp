@@ -6294,3 +6294,9 @@ t41_wdr_bins_1826_check:
 
 # openimp #2484: the T32 format oracle belongs to the strict list (check-oracles): a skip there is red
 ORACLES += t32_fsfmt_2173_check
+
+# openimp #1918: every tests/ script is run by something (a new unwired check fails here)
+.PHONY: tests_wired_1918_check
+CHECK_TARGETS += tests_wired_1918_check
+tests_wired_1918_check:
+	python3 ./check_tests_wired_1918.py --mutate

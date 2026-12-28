@@ -29,6 +29,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `t31_ae0_tune2_check`, the whole stock `ae0_tune2` against ours in Unicorn (openimp #2044). It is also the proof of
   the changes the self oracles `ae0tune`, `aesp1126` and `flk1161` apply to their old trees. Device proof: see the issue.
 
+## 2026-12-28: tests: a guard script that no Makefile target / build script / test names fails the check (openimp #1918)
+- New `tests_wired_1918_check` (`tests/check_tests_wired_1918.py --mutate`): every `tests/*.sh|py` must be named by
+  the Makefile, a `*.mk`, `build_local.sh`, `.github` or another test; the only exception (`mutant_audit.sh`, a manual
+  tool) is listed with its reason and a stale entry fails too. The four guards named in the issue were wired earlier
+  (t41_fs_pm_1472, t23/t32 dqbuf_signal, t40_rmmod_slake); this keeps a new one from being forgotten.
+
 ## 2026-12-28: tests: a skipped check fails under a strict flag in make check / check-par; two exit-0 skips closed (openimp #2484)
 - `make check` and `make check-par` now exit 1 when any item skipped and `T40_ORACLE_STRICT`, `T41_ORACLE_STRICT` or
   `ORACLE_STRICT` is set (message "FAILED (strict, openimp #2484)" with the skipped names); without the flag the run is
