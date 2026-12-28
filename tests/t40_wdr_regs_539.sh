@@ -1,6 +1,6 @@
 #!/bin/sh
 # t40_wdr_regs_539.sh [--mutate]: host guard for tisp_wdr_default_reg_refresh / tisp_wdr_direct_reg_refresh /
-# tisp_wdr_softout_reg_refresh / tisp_wdr_param_array_get in driver/t40/tx_isp_t40_recovered.c (openimp #539 / #1693) against frozen vendor results
+# tisp_wdr_softout_reg_refresh / tisp_wdr_param_array_get / _set in driver/t40/tx_isp_t40_recovered.c (openimp #539 / #1693) against frozen vendor results
 # (t40_wdr_regs_539/expected.txt, tools/gen_t40_wdr_regs_539.py).  --mutate: source mutants must each fail.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
@@ -9,9 +9,10 @@ trap 'rm -rf "$T"' EXIT
 CC=${CC:-cc}
 SRC="$H/../driver/t40/tx_isp_t40_recovered.c"
 awk '/^\/\* Pack two 12-bit halfwords at p\+off/ {f=1} f {print} f && /^int32_t tisp_wdr_softout_reg_refresh\(uint32_t chan\)$/ {g=1} g && /^}/ {exit}' "$SRC" > "$T/t40_wdr_regs.c"
-awk '/^\/\* OEM tisp_wdr_param_array_get \(b311092b 0x42340/ {f=1} f {print} f && /^}/ {exit}' "$SRC" > "$T/t40_wdr_get.c"
+awk '/^\/\* \{ tool offset, used offset, bytes \}/ {f=1} f {print} f && /^int32_t tisp_wdr_param_array_set\(/ {g=1} g && /^}/ {exit}' "$SRC" > "$T/t40_wdr_get.c"
 grep -q '^int32_t tisp_wdr_softout_reg_refresh(uint32_t chan)$' "$T/t40_wdr_regs.c" || { echo "t40_wdr_regs_539: functions not found"; exit 1; }
 grep -q '^int32_t tisp_wdr_param_array_get(uint32_t chan, uint32_t dst, uintptr_t len_out)$' "$T/t40_wdr_get.c" || { echo "t40_wdr_regs_539: getter not found"; exit 1; }
+grep -q '^int32_t tisp_wdr_param_array_set(uint32_t vinum, uint32_t src)$' "$T/t40_wdr_get.c" || { echo "t40_wdr_regs_539: setter not found"; exit 1; }
 $CC -O1 -Wall -Wextra -Werror -I"$T" -o "$T/host" "$H/t40_wdr_regs_539/host.c"
 "$T/host" "$H/t40_wdr_regs_539/expected.txt"
 [ "${1:-}" = --mutate ] || exit 0
@@ -48,6 +49,12 @@ get_row2|s/{ 2644, 13956, 24 },/{ 2644, 13956, 23 },/
 get_w56|s/(tool + 56) = \*(const uint32_t \*)(const void \*)(used + 12);/(tool + 56) = *(const uint32_t *)(const void *)(used + 16);/
 get_len|s/\*(uint32_t \*)len_out = 2668;/*(uint32_t *)len_out = 2664;/
 get_out|s/memcpy((void \*)(uintptr_t)dst, tool, 2668);/memcpy((void *)(uintptr_t)dst, tool, 2667);/
+set_deg|s/^    \*((uint8_t \*)&deghost_en + chan) = tool\[1313\];$/    *((uint8_t *)\&deghost_en) = tool[1313];/
+set_flag|s/^    if (tool\[1313\] == 1)$/    if (tool[1313] != 1)/
+set_row|s/{ 1160, 1144, 16 },/{ 1160, 1144, 64 },/
+set_40|s/^    \*(uint32_t \*)(void \*)(used + 40) = .*//
+set_curves|s/memcpy(used + 13064, tool + 1680, 660);/memcpy(used + 13064, tool + 1680, 594);/
+set_regs|s/^    tisp_wdr_direct_reg_refresh(chan);$//
 so_mask9|s/t40_wso_curve(page + 1452, used + 12300, 16, 0x1ff);/t40_wso_curve(page + 1452, used + 12300, 16, 0xfff);/
 M
 echo "t40_wdr_regs_539: $n mutants killed"

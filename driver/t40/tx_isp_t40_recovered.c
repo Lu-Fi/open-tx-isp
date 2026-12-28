@@ -7568,7 +7568,7 @@ int32_t tisp_wdr_frame_out(int32_t arg1);
 int32_t tisp_wdr_main_deinit(void);
 int32_t tisp_wdr_seco_deinit(void);
 int32_t tisp_wdr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-int32_t tisp_wdr_param_array_set_intel(uint32_t a0, uint32_t a1);
+int32_t tisp_wdr_param_array_set_intel(uint32_t chan, uint32_t src);
 int32_t tisp_wdr_param_array_set(uint32_t vinum, uint32_t src);
 int32_t tisp_wdr_process_init(void);
 int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1);
@@ -54337,29 +54337,30 @@ int32_t tisp_wdr_seco_deinit(void)
     return 0;
 }
 
+/* { tool offset, used offset, bytes }: live values kept in both blocks */
+static const struct { uint16_t tool, used, len; } t40_wdr_par_map[] = {
+    { 1176, 12474, 8 }, { 1184, 12482, 6 }, { 1190, 12488, 12 }, { 1202, 12500, 8 }, { 1210, 12508, 10 },
+    { 1220, 12518, 10 }, { 1230, 12528, 14 }, { 1244, 12542, 14 }, { 1258, 12556, 5 }, { 1264, 12562, 8 },
+    { 1272, 12570, 12 }, { 1284, 12582, 18 }, { 1302, 12600, 10 }, { 1312, 12610, 3 }, { 1316, 12628, 8 },
+    { 1324, 12636, 6 }, { 1330, 12642, 6 }, { 1336, 12648, 6 }, { 1342, 12654, 6 }, { 1348, 12660, 6 },
+    { 1354, 12666, 6 }, { 1360, 12672, 6 }, { 1366, 12678, 6 }, { 1372, 12684, 6 }, { 1378, 12690, 8 },
+    { 1386, 12698, 8 }, { 1394, 12706, 8 }, { 1402, 12714, 12 }, { 1414, 12726, 10 }, { 1424, 12736, 12 },
+    { 1436, 12748, 10 }, { 2520, 12758, 10 }, { 2530, 12768, 10 }, { 1446, 13016, 8 }, { 1454, 13024, 3 },
+    { 1458, 13028, 6 }, { 1464, 12778, 24 }, { 1488, 12802, 24 }, { 1512, 12826, 24 }, { 1536, 12850, 24 },
+    { 1560, 12874, 24 }, { 1584, 12898, 24 }, { 1608, 12922, 12 }, { 1620, 12934, 12 }, { 2560, 12946, 20 },
+    { 2580, 12966, 20 }, { 1632, 12986, 10 }, { 1642, 12996, 10 }, { 1652, 13008, 8 }, { 2600, 13034, 10 },
+    { 1660, 13044, 8 }, { 1668, 13052, 12 }, { 2340, 13724, 8 }, { 2348, 13732, 8 }, { 2356, 13740, 12 },
+    { 2368, 13752, 12 }, { 2540, 13764, 10 }, { 2550, 13774, 10 }, { 2380, 13784, 20 }, { 2400, 13804, 20 },
+    { 2420, 13824, 20 }, { 2440, 13844, 20 }, { 2460, 13864, 20 }, { 2480, 13884, 20 }, { 2500, 13904, 20 },
+    { 2612, 13924, 24 }, { 2636, 13948, 6 }, { 2644, 13956, 24 },
+};
+
 /* OEM tisp_wdr_param_array_get (b311092b 0x42340, 0x51c bytes; openimp #539 / #1693): tuning GET id 0x3.  Copy the
  * live values of the used (runtime) block back into the tool block of the channel (main for 0, second sensor
  * otherwise), then hand out the whole tool block (2668 bytes).  With deghost on (tool+1313 == 1) the deghost
  * outputs used+40 / +68 and the 27-point curve used+764 go back too. */
 int32_t tisp_wdr_param_array_get(uint32_t chan, uint32_t dst, uintptr_t len_out)
 {
-    /* { tool offset, used offset, bytes } */
-    static const struct { uint16_t tool, used, len; } back[] = {
-        { 1176, 12474, 8 }, { 1184, 12482, 6 }, { 1190, 12488, 12 }, { 1202, 12500, 8 }, { 1210, 12508, 10 },
-        { 1220, 12518, 10 }, { 1230, 12528, 14 }, { 1244, 12542, 14 }, { 1258, 12556, 5 }, { 1264, 12562, 8 },
-        { 1272, 12570, 12 }, { 1284, 12582, 18 }, { 1302, 12600, 10 }, { 1312, 12610, 3 }, { 1316, 12628, 8 },
-        { 1324, 12636, 6 }, { 1330, 12642, 6 }, { 1336, 12648, 6 }, { 1342, 12654, 6 }, { 1348, 12660, 6 },
-        { 1354, 12666, 6 }, { 1360, 12672, 6 }, { 1366, 12678, 6 }, { 1372, 12684, 6 }, { 1378, 12690, 8 },
-        { 1386, 12698, 8 }, { 1394, 12706, 8 }, { 1402, 12714, 12 }, { 1414, 12726, 10 }, { 1424, 12736, 12 },
-        { 1436, 12748, 10 }, { 2520, 12758, 10 }, { 2530, 12768, 10 }, { 1446, 13016, 8 }, { 1454, 13024, 3 },
-        { 1458, 13028, 6 }, { 1464, 12778, 24 }, { 1488, 12802, 24 }, { 1512, 12826, 24 }, { 1536, 12850, 24 },
-        { 1560, 12874, 24 }, { 1584, 12898, 24 }, { 1608, 12922, 12 }, { 1620, 12934, 12 }, { 2560, 12946, 20 },
-        { 2580, 12966, 20 }, { 1632, 12986, 10 }, { 1642, 12996, 10 }, { 1652, 13008, 8 }, { 2600, 13034, 10 },
-        { 1660, 13044, 8 }, { 1668, 13052, 12 }, { 2340, 13724, 8 }, { 2348, 13732, 8 }, { 2356, 13740, 12 },
-        { 2368, 13752, 12 }, { 2540, 13764, 10 }, { 2550, 13774, 10 }, { 2380, 13784, 20 }, { 2400, 13804, 20 },
-        { 2420, 13824, 20 }, { 2440, 13844, 20 }, { 2460, 13864, 20 }, { 2480, 13884, 20 }, { 2500, 13904, 20 },
-        { 2612, 13924, 24 }, { 2636, 13948, 6 }, { 2644, 13956, 24 },
-    };
     uint8_t *tool, *used;
     unsigned int i;
 
@@ -54381,250 +54382,47 @@ int32_t tisp_wdr_param_array_get(uint32_t chan, uint32_t dst, uintptr_t len_out)
     }
     *(uint32_t *)(void *)(tool + 56) = *(const uint32_t *)(const void *)(used + 12);
     *(uint32_t *)(void *)(tool + 60) = *(const uint32_t *)(const void *)(used + 16);
-    for (i = 0; i < ARRAY_SIZE(back); i++)
-        memcpy(tool + back[i].tool, used + back[i].used, back[i].len);
+    for (i = 0; i < ARRAY_SIZE(t40_wdr_par_map); i++)
+        memcpy(tool + t40_wdr_par_map[i].tool, used + t40_wdr_par_map[i].used, t40_wdr_par_map[i].len);
     memcpy((void *)(uintptr_t)dst, tool, 2668);
     *(uint32_t *)len_out = 2668;
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000427cc origin=fragment_seed original=tisp_wdr_param_array_set_intel */
-int32_t tisp_wdr_param_array_set_intel(uint32_t a0, uint32_t a1)
+/* OEM tisp_wdr_param_array_set_intel (e48557c2 0x4285c; openimp #1758): tuning SET id 0x3.  Take the tool block of the
+ * channel, copy its live values into the used block and write the direct registers.  The offsets are bytes; the lift
+ * scaled 88 of them by four. */
+int32_t tisp_wdr_param_array_set_intel(uint32_t chan, uint32_t src)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s3 = a0;
-    if (a0 == 0) { goto tisp_wdr_param_array_set_intel0x628; }
-
-    v0 = (uintptr_t *)&isp_memopt;
-    s0 = *(uint32_t *)((char *)((char *)&seco_wdr_tool_para));
-    v0 = (uintptr_t *)&isp_memopt;
-    s1 = *(uint32_t *)((char *)((char *)&seco_wdr_used_para));
-
-tisp_wdr_param_array_set_intel0x30:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a1, 2668);
-
-    v1 = *(uint8_t *)((char *)s0 + 1313);
-    v0 = (uintptr_t *)&isp_memopt;
-    v0 = v0 + 16932;
-    v0 = (uintptr_t)s3 + (uintptr_t)v0;
-    *(uint8_t *)((char *)v0 + 0) = v1;
-    v0 = 1;
-
-    a1 = s0 + 92;
-    if (LIFT_LIKELY(v1 == v0)) {
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 48), (void *)(uintptr_t)a1, 10);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 58), (void *)(uintptr_t)(s0 + 102), 12);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 70), (void *)(uintptr_t)(s0 + 114), 12);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 100), (void *)(uintptr_t)(s0 + 144), 32);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 132), (void *)(uintptr_t)(s0 + 176), 16);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 928), (void *)(uintptr_t)(s0 + 944), 54);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 982), (void *)(uintptr_t)(s0 + 998), 54);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1036), (void *)(uintptr_t)(s0 + 1052), 54);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1090), (void *)(uintptr_t)(s0 + 1106), 54);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1144), (void *)(uintptr_t)(s0 + 1160), 16);
-
-    }
-    *(uint32_t *)((char *)s1 + 12) = (*(uint32_t *)((char *)(s0) + 56));
-    *(uint32_t *)((char *)s1 + 16) = (*(uint32_t *)((char *)(s0) + 60));
-    *(uint32_t *)((char *)s1 + 40) = (*(uint32_t *)((char *)(s0) + 84));
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12474), (void *)(uintptr_t)(s0 + 1176), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12482), (void *)(uintptr_t)(s0 + 1184), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12488), (void *)(uintptr_t)(s0 + 1190), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12500), (void *)(uintptr_t)(s0 + 1202), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12508), (void *)(uintptr_t)(s0 + 1210), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12518), (void *)(uintptr_t)(s0 + 1220), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12528), (void *)(uintptr_t)(s0 + 1230), 14);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12542), (void *)(uintptr_t)(s0 + 1244), 14);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12556), (void *)(uintptr_t)(s0 + 1258), 5);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12562), (void *)(uintptr_t)(s0 + 1264), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12570), (void *)(uintptr_t)(s0 + 1272), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12582), (void *)(uintptr_t)(s0 + 1284), 18);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12600), (void *)(uintptr_t)(s0 + 1302), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12610), (void *)(uintptr_t)(s0 + 1312), 3);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12628), (void *)(uintptr_t)(s0 + 1316), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12636), (void *)(uintptr_t)(s0 + 1324), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12642), (void *)(uintptr_t)(s0 + 1330), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12648), (void *)(uintptr_t)(s0 + 1336), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12654), (void *)(uintptr_t)(s0 + 1342), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12660), (void *)(uintptr_t)(s0 + 1348), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12666), (void *)(uintptr_t)(s0 + 1354), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12672), (void *)(uintptr_t)(s0 + 1360), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12678), (void *)(uintptr_t)(s0 + 1366), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12684), (void *)(uintptr_t)(s0 + 1372), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12690), (void *)(uintptr_t)(s0 + 1378), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12698), (void *)(uintptr_t)(s0 + 1386), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12706), (void *)(uintptr_t)(s0 + 1394), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12714), (void *)(uintptr_t)(s0 + 1402), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12726), (void *)(uintptr_t)(s0 + 1414), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12736), (void *)(uintptr_t)(s0 + 1424), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12748), (void *)(uintptr_t)(s0 + 1436), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12758), (void *)(uintptr_t)(s0 + 2520), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12768), (void *)(uintptr_t)(s0 + 2530), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13016), (void *)(uintptr_t)(s0 + 1446), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13024), (void *)(uintptr_t)(s0 + 1454), 3);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13028), (void *)(uintptr_t)(s0 + 1458), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12778), (void *)(uintptr_t)(s0 + 1464), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12802), (void *)(uintptr_t)(s0 + 1488), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12826), (void *)(uintptr_t)(s0 + 1512), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12850), (void *)(uintptr_t)(s0 + 1536), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12874), (void *)(uintptr_t)(s0 + 1560), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12898), (void *)(uintptr_t)(s0 + 1584), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12922), (void *)(uintptr_t)(s0 + 1608), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12934), (void *)(uintptr_t)(s0 + 1620), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12946), (void *)(uintptr_t)(s0 + 2560), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12966), (void *)(uintptr_t)(s0 + 2580), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12986), (void *)(uintptr_t)(s0 + 1632), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 12996), (void *)(uintptr_t)(s0 + 1642), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13008), (void *)(uintptr_t)(s0 + 1652), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13064), (void *)(uintptr_t)(s0 + 1680), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13130), (void *)(uintptr_t)(s0 + 1746), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13196), (void *)(uintptr_t)(s0 + 1812), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13262), (void *)(uintptr_t)(s0 + 1878), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13328), (void *)(uintptr_t)(s0 + 1944), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13394), (void *)(uintptr_t)(s0 + 2010), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13460), (void *)(uintptr_t)(s0 + 2076), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13526), (void *)(uintptr_t)(s0 + 2142), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13592), (void *)(uintptr_t)(s0 + 2208), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13658), (void *)(uintptr_t)(s0 + 2274), 66);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13034), (void *)(uintptr_t)(s0 + 2600), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13724), (void *)(uintptr_t)(s0 + 2340), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13732), (void *)(uintptr_t)(s0 + 2348), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13044), (void *)(uintptr_t)(s0 + 1660), 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13052), (void *)(uintptr_t)(s0 + 1668), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13740), (void *)(uintptr_t)(s0 + 2356), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13752), (void *)(uintptr_t)(s0 + 2368), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13764), (void *)(uintptr_t)(s0 + 2540), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13774), (void *)(uintptr_t)(s0 + 2550), 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13784), (void *)(uintptr_t)(s0 + 2380), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13804), (void *)(uintptr_t)(s0 + 2400), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13824), (void *)(uintptr_t)(s0 + 2420), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13844), (void *)(uintptr_t)(s0 + 2440), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13864), (void *)(uintptr_t)(s0 + 2460), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13884), (void *)(uintptr_t)(s0 + 2480), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13904), (void *)(uintptr_t)(s0 + 2500), 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13924), (void *)(uintptr_t)(s0 + 2612), 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13948), (void *)(uintptr_t)(s0 + 2636), 6);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 13956), (void *)(uintptr_t)(s0 + 2644), 24);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_direct_reg_refresh)(s3);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_wdr_param_array_set_intel0x628:
-    v0 = (uintptr_t *)&isp_memopt;
-
-    s0 = *(uint32_t *)((char *)((char *)&main_wdr_tool_para));
-    v0 = (uintptr_t *)&isp_memopt;
-
-    s1 = *(uint32_t *)((char *)((char *)&main_wdr_used_para));
-    goto tisp_wdr_param_array_set_intel0x30;
-
+    static const struct { uint16_t tool, used, len; } deghost[] = {     /* only with deghost on (tool + 1313 == 1) */
+        { 92, 48, 10 }, { 102, 58, 12 }, { 114, 70, 12 }, { 144, 100, 32 }, { 176, 132, 16 }, { 944, 928, 54 },
+        { 998, 982, 54 }, { 1052, 1036, 54 }, { 1106, 1090, 54 }, { 1160, 1144, 16 },
+    };
+    uint8_t *tool = (uint8_t *)(chan ? seco_wdr_tool_para : main_wdr_tool_para);
+    uint8_t *used = (uint8_t *)(chan ? seco_wdr_used_para : main_wdr_used_para);
+    unsigned int i;
+
+    if (!tool || !used)         /* never allocated in this driver, see the getter; stock writes through NULL */
+        return -ENODEV;
+    memcpy(tool, (const void *)(uintptr_t)src, 2668);
+    *((uint8_t *)&deghost_en + chan) = tool[1313];
+    if (tool[1313] == 1)
+        for (i = 0; i < ARRAY_SIZE(deghost); i++)
+            memcpy(used + deghost[i].used, tool + deghost[i].tool, deghost[i].len);
+    *(uint32_t *)(void *)(used + 12) = *(const uint32_t *)(const void *)(tool + 56);
+    *(uint32_t *)(void *)(used + 16) = *(const uint32_t *)(const void *)(tool + 60);
+    *(uint32_t *)(void *)(used + 40) = *(const uint32_t *)(const void *)(tool + 84);
+    for (i = 0; i < ARRAY_SIZE(t40_wdr_par_map); i++)
+        memcpy(used + t40_wdr_par_map[i].used, tool + t40_wdr_par_map[i].tool, t40_wdr_par_map[i].len);
+    memcpy(used + 13064, tool + 1680, 660);     /* ten curves of 66 bytes */
+    tisp_wdr_direct_reg_refresh(chan);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042e08 origin=fragment_seed original=tisp_wdr_param_array_set */
 int32_t tisp_wdr_param_array_set(uint32_t vinum, uint32_t src)
 {
-    uintptr_t *result;
-
-    /* OEM wrapper: forward the vendor parameter block and discard the result. */
-    result = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_param_array_set_intel)(vinum, (uintptr_t)src);
-    result = 0;
-
+    (void)tisp_wdr_param_array_set_intel(vinum, src);   /* stock 0x42e98 drops the result */
     return 0;
 }
 

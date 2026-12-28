@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 WDR block setter at the stock offsets (openimp #1758)
+- `/dev/tisp` SET 0x03 (WDR block, `tisp_wdr_param_array_set_intel`): 88 copies went to four times the stock offset and the deghost
+  flag to an address far behind its variable. Rewritten with the byte offsets of the stock module (0x4285c); without WDR blocks it
+  returns an error instead of writing through NULL. The command is only reachable in a debug build. That was the last site of the
+  class: the T40 / T41 lists of the scanners carry no open or pending entry any more.
+- Test: `t40_wdr_regs_539.sh` runs the setter against 600 frozen results of the stock function (red before, 6 new mutants).
+
 ## 2026-12-28: T40 LCE and defog clean-up waits for running handlers (openimp #2127)
 - LCE and defog clean-up (session start, rmmod) freed the block context while its statistics interrupt or its event handler could
   still run on the other CPU. It now waits for both, as the ADR clean-up already did for the interrupt; the ADR event handler no
