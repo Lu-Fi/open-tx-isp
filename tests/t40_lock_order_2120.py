@@ -140,6 +140,28 @@ for f, n in (('tisp_ae_main_interrupt_static', 1), ('tisp_ae_main_interrupt_hist
           len(re.findall(r'spin_unlock(?:_irqrestore)?\(&t40_ae_hw_lock', b)) == n, '%s: AE statistics lock' % f)
 check(not re.search(r'local_irq_save[^}]{0,200}(?:t40_ae_hw_zones|T40_AE_BINS)', text, re.S), 'AE statistics copied with local_irq_save only')
 
+# 6. the CCM record: every recompute under its own innermost lock
+LOCK, UNLOCK = 'mutex_lock(&t40_ccm_state_lock)', 'mutex_unlock(&t40_ccm_state_lock)'
+work = re.compile(r'\b(?:t40_ccm_params_refresh|t40_ccm_ev_ct_update|t40_ccm_main_ct_update|t40_ccm_main_ev_update|regtrace_ccm_main_init_lit)\(')
+inner = {'t40_ccm_main_ct_update', 't40_ccm_main_ev_update', 'regtrace_ccm_main_init_lit'}      # called with the lock held
+users = sorted(f for f, b in body.items() if work.search(b) and f not in inner)
+check(len(users) >= 6, 'only %d users of the CCM record found' % len(users))
+for f in users:
+    part, held_now = re.split(r'(mutex_(?:un)?lock\(&t40_ccm_state_lock\))', body[f]), False
+    for p in part:
+        if p in (LOCK, UNLOCK):
+            check(held_now == (p == UNLOCK), '%s: CCM record lock not paired' % f)
+            held_now = p == LOCK
+        elif held_now:
+            check('return' not in re.findall(r'\w+', p), '%s leaves with the CCM record lock held' % f)
+            for g in {w for w in re.findall(r'\w+', p) if w in body}:
+                seen = reach(g)
+                bad = [x for x in seen if 'mutex_lock' in word[x]]
+                check(not bad, 'under the CCM record lock: %s' % (path(seen, bad[0]) if bad else ''))
+        else:
+            check(not work.search(p), '%s recomputes the CCM record without its lock' % f)
+    check(not held_now, '%s ends with the CCM record lock held' % f)
+
 if err:
     print('\n'.join(err))
     sys.exit(1)
