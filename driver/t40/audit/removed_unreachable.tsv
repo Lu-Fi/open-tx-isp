@@ -258,3 +258,4 @@ isp_info_show_isra_4	0x76df4	937	dead-1222	dead in every variant; only caller is
 isp_core_debug_show	0x77ce4	65	dead-1222	class b decided "replaced" (#1384: dump_isp_info_open uses t40_isp_status_show), dead in every variant
 ispvic_frame_channel_qbuf	0xd80 (b311092b)	112	dead-1223	no relocation in our object; tx_isp_subdev_pipo stores 0 in request word 0 (PIPO path not ported, #1431); lifted body differed from stock in 3 places (#1883)
 video_input_cmd_set	0x6cfc (b311092b)	304	dead-1223	no relocation in our object; the proc .write is the hand-written t40_video_input_cmd_set (#1103, #1883)
+tisp_awb_main_sel_en	0x34a40	12	dead-1228	replaced: vendor tisp_main_init calls it with 0; ours allocates stMainAwbInter in regtrace_awb_main_inter_alloc and byte 13586 is write-only in the vendor ko (openimp #1467)

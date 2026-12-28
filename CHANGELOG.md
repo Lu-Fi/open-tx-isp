@@ -255,6 +255,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T40 table tracking documented as beyond vendor (openimp #2571)
 - docs/BEYOND_VENDOR.md: the LSC / gamma / CLM tables follow colour temperature and bank, stock writes them once at init. Kept (user decision 2026-12-28). Docs only.
 
+## 2026-12-28: T40 dead-code: remove the replaced tisp_awb_main_sel_en (openimp #1467)
+- The vendor `tisp_main_init` calls it with 0 (0x34ad0); ours allocates `stMainAwbInter` in `regtrace_awb_main_inter_alloc` and byte 13586 has no reader. 13 lines out of `tx_isp_t40_recovered.c`, row in `driver/t40/audit/removed_unreachable.tsv`. Layout-pinned compare: only this function differs.
+
 ## 2026-12-28: T40 SET_FMT size check knows packed formats (openimp #2589)
 - A picture of up to 15 lines more than the buffer passed for every format, but only the NV12 buffer is rounded up to 16 lines: with a packed
   format the ISP would write behind the buffer. Now refused with -EINVAL; NV12 as before.
