@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 scaler geometry by direct writes only (openimp #2595)
+- The scaler programmer sent the whole geometry a second time through the command list of the privacy masks (0x50320 / 0x50324):
+  44 register pairs with a length of 37, started without asking whether a mask or OSD list was running. Stock `Tzn_Msca_cfg_load`
+  0x6c008 writes the geometry with direct register writes only; ours does the same now. The kick and commit helpers and their
+  parameters (`enable_t40_msca_shadow_fifo_program` and seven bring-up parameters) are gone.
+- Test: `check_t40_msca_off_image_2576.sh` fails on any write to the list (red before, 6 mutants). Host proof only.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer

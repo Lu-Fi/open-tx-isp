@@ -40,8 +40,8 @@ if [ $mut = 1 ]; then
 		check "$T/m.c" > "$T/out" && { echo "mutant $n alive: $s"; exit 1; }
 	done <<-'M'
 	s/^    regtrace_core_read(0x16014, /    regtrace_core_write(0x16014, 0);\n&/
-	s/^    ret = regtrace_t40_msca_shadow_pair(scale_bits,/    ret = regtrace_t40_msca_shadow_pair(active_mask, 0x16014U, \&pairs);\n&/
-	s/^    ret = regtrace_t40_msca_shadow_pair(scale_bits,/    ret = regtrace_t40_msca_shadow_pair(active_mask,\n        0x16014U, \&pairs);\n&/
+	s/^    ret = regtrace_core_write(REGTRACE_T40_MSCA_WORK_CFG_REG, scale_bits);/    ret = regtrace_core_write(0x16014U, active_mask);\n&/
+	s/^    ret = regtrace_core_write(REGTRACE_T40_MSCA_WORK_CFG_REG, scale_bits);/    ret = regtrace_core_write(\n        0x16014U, active_mask);\n&/
 	s/channel_base + 0x16014/channel_base + 0x16018/
 	s/\*(uint8_t \*)((char \*)unit + 0x24)/*(uint32_t *)((char *)unit + 0x24)/
 	M
