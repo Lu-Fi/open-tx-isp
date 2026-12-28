@@ -5042,6 +5042,11 @@ t31_chan_geom_2490_check:
 	sh ./check_t31_chan_geom_2490.sh --mutate ../driver/t31
 
 # T40: a burst of ISP interrupt handler calls in one jiffy must not switch the handlers off for good (openimp #2498)
+.PHONY: t40_core_isr_2121_check
+CHECK_TARGETS += t40_core_isr_2121_check
+t40_core_isr_2121_check:
+	sh ./check_t40_core_isr_2121.sh --mutate ../driver/t40
+
 .PHONY: t40_isr_burst_2498_check
 CHECK_TARGETS += t40_isr_burst_2498_check
 t40_isr_burst_2498_check:

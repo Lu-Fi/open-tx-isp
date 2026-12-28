@@ -20,7 +20,7 @@ src() {
 1@pre-dequeue time is not tested signed > 0 (stock 0x7b3a0 blez)@    if ((status0 & 0x2000) && isp_ch0_pre_dequeue_time > 0) {
 1@shared-frame link is not divided signed (stock div)@    Tzn_Msca_addr_fifo_read((index / 3) & 255, (index % 3) & 255, (uintptr_t)y, (uintptr_t)uv);    /* stock: signed div */
 1@shared-frame index is not a signed int@    int32_t index;
-2@a spin-budget bail does not return 1@            return 1;
+0@a spin-budget bail leaves the ISR before the 3A handlers, stock never does (#2121)@            return 1;
 1@status word 0 is not acknowledged at +0x40024@    writel(status0, win + 0x40024);
 1@status word 1 is not acknowledged at +0x40034@    writel(status1, win + 0x40034);
 1@error word is not acknowledged at +0x40064@        writel(err, win + 0x40064);     /* OEM 0x7be04: error acknowledge */
@@ -48,7 +48,7 @@ while read -r m; do
 done <<'MUT'
 s/    if ((status0 \& 0x2000) \&\& isp_ch0_pre_dequeue_time > 0) {/    if ((status0 \& 0x2000) \&\& isp_ch0_pre_dequeue_time != 0) {/
 s/^    int32_t index;$/    uint32_t index;/
-s/^            return 1;$/            return 0;/
+s/^        t40_isr_output0_done(a0, tbl, 0, \&y, \&uv, \&spin);$/&\n            return 1;/
 s/    wake \&= 0x2000000;/    wake \&= 0x1000000;/
 s/            if (irq_func_cb\[i + 42\] == 0) {/            if (irq_func_cb[i + 41] == 0) {/
 s/    int32_t result = 1, ret;/    int32_t result = 0, ret;/
