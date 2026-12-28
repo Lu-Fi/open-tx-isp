@@ -53,6 +53,7 @@
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_aespeed.h"
 #include "tx_isp_t32_aekeep.h"
+#include "tx_isp_t32_aestart.h"
 #include "tx_isp_t32_flkplus.h"
 #include "tx_isp_t33_aeint.h"
 #include "tx_isp_t33_aemisc.h"
@@ -95,7 +96,6 @@ MODULE_PARM_DESC(ae_session_keep, "1: a stream start goes on from the last expos
 #define T33_AEC_HOLD	5U	/* frames until a new exposure shows in the statistics */
 static struct t32_ae_keep aec_last;	/* tx_isp_t32_aekeep.h */
 static u32 aec_last_expo;	/* its sensor word */
-static unsigned int aec_hold;
 static struct t33_evlast evl = T33_EVLAST_VENDOR_INIT;	/* tgain_old / ev_last; invalidated at attach (openimp #1454) */
 
 /* ---- the vendor module statics of the AE (channel 0 in use) ---- */
@@ -526,10 +526,6 @@ static void aec_work_fn(struct work_struct *w)
 	mutex_lock(&aec_lock);
 	if (!ready)
 		goto out;
-	if (aec_hold) {		/* #2533: the statistics are of the sensor's mode table */
-		aec_hold--;
-		goto out;
-	}
 	/* system irq 4: tisp_ae_interrupt_static -> tisp_normal_ae_interrupt_hist (long EV alloc, histogram index) */
 	t32_aec_bind(&aec);
 	aec.n = 0;
@@ -769,13 +765,14 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	aec_it = aec_ag = 0;
 	aec_sent = ~0U;
 	aec_wsel[0] = aec_wsel[1] = 0;
-	aec_hold = 0;
+	t32_aes.armed = 0;
 	if (keep) {
 		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));
 		aec_it = aec_last_expo & 0xffff;
 		aec_ag = aec_last_expo >> 16;
 		aec_sent = aec_last_expo;
-		aec_hold = T33_AEC_HOLD;
+		t32_aes_wait = T33_AEC_HOLD;
+		tx_isp_ae_start_arm(&t32_aes, T33_AEC_HOLD);	/* the statistics are of the sensor's mode table (#2533) */
 		aec_expo_queue(aec_sent, 0);
 		t33_dg_list_set(t32_ae_pair(t32_ld32(aec.b.R, 588)));
 	}
