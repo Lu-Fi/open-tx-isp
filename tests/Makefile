@@ -6294,6 +6294,13 @@ CHECK_TARGETS += t21_ae_session_2533_check
 t21_ae_session_2533_check:
 	python3 t21_ae_session_2533.py --mutate
 
+# openimp #2591 (beyond vendor): T21 kept exposure in a much brighter scene, closed loop of the real ae_tune2
+.PHONY: t21_ae_lightstep_2591_check
+CHECK_TARGETS += t21_ae_lightstep_2591_check
+t21_ae_lightstep_2591_check:
+	sh ./t21_ae_lightstep_2591_check.sh
+	sh ./t21_ae_lightstep_2591_check.sh --mutate
+
 .PHONY: t21_fmt_fits_2542_check
 CHECK_TARGETS += t21_fmt_fits_2542_check
 t21_fmt_fits_2542_check:

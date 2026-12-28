@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T21 session start after the light came on (openimp #2591, beyond vendor)
+- A session that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene scales the exposure by target / mean in
+  the first AE runs (`driver/common/tx_isp_ae_start.h`). Before, it went back to the start exposure of the bin after 5 white pictures,
+  and the stock law swung for 13 more. PC420 .27, infrared lamp on between two sessions: within 10 % at picture 9 instead of 21.
+- Test: `t21_ae_lightstep_2591_check` (closed loop of the real `ae_tune2`, 11 mutants), `t21_ae_session_2533_check` adapted.
+
 ## 2026-12-28: T21 SET_FMT size check knows packed formats (openimp #2589)
 - A picture of up to 15 lines more than the buffer passed for YUYV and the other packed formats (only NV12 / NV21 buffers are rounded up
   to 16 lines): the ISP would write behind the buffer. Now refused with -EINVAL; NV12 as before.

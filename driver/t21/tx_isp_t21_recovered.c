@@ -23976,6 +23976,7 @@ MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (rea
  */
 #include "tx_isp_t21_ae_keep.h"
 static struct t21_ae_keep t21_aek;
+static bool t21_ae_start_first;	/* the first AE run of a kept exposure */
 static unsigned int t21_ae_session_keep = 1;
 module_param_named(ae_session_keep, t21_ae_session_keep, uint, 0644);
 MODULE_PARM_DESC(ae_session_keep, "1: a new session starts with the exposure of the last one (openimp #2533; default), 0: stock start from the bin");
@@ -24003,10 +24004,14 @@ static void t21_ae_session_start(u32 height, u32 width)
 
 	if (core && core->sensor && (core->fps & 0xffff))
 		lps = core->sensor->total_height * (core->fps >> 16) / (core->fps & 0xffff);
+	t21_ae_start.armed = 0;
+	t21_ae_start_first = false;
 	if (!t21_ae_keep_start(&t21_aek, width, height, lps, ACCESS_ONCE(t21_ae_session_keep) != 0))
 		return;
 	t21_ae_keep_load(&t21_aek, (u32 *)(void *)_ae_result, exp[2], exp[3], exp[4]);
 	t21_ae_result_send();
+	tx_isp_ae_start_arm(&t21_ae_start, T21_AEK_HOLD);
+	t21_ae_start_first = true;
 }
 
 static void t21_ae_push(u32 id, u32 value)
@@ -24020,7 +24025,7 @@ static void t21_ae_push(u32 id, u32 value)
 
 /*
  * The block inits pack gain 1.0; the gain events of the AE run bring the denoise, black level and defect pixel values
- * of the real gain.  First waiting run: the same events (stock tisp_ae_process_impl 0x2c8e4) for the kept exposure,
+ * of the real gain.  First run: the same events (stock tisp_ae_process_impl 0x2c8e4) for the kept exposure,
  * else the first pictures of a dim scene are speckled.
  */
 static void t21_ae_session_events(void)
@@ -24038,24 +24043,13 @@ static void t21_ae_session_events(void)
 	t21_ae_push(5, ctrls->again_log2);
 }
 
-/* after an AE run: remember an automatic exposure, leave a far too bright one */
+/* after an AE run: remember an automatic exposure */
 static void t21_ae_session_step(void)
 {
 	const u32 *ctrls = (const u32 *)(const void *)tisp_ae_ctrls;
-	u32 start[4];
 
-	if (ctrls[0] || ctrls[13]) {
-		t21_aek.judge = 0;
-		return;
-	}
-	memcpy(start, tparams + 29572, sizeof(start));
-	if (t21_ae_keep_judge(&t21_aek, ((const u32 *)(const void *)_ae_wm_q)[14], ((const u32 *)(const void *)_ae_stat)[0],
-			      (const u32 *)(const void *)_ae_result, start)) {
-		memcpy(_ae_result, start, sizeof(start));
-		ftune = 1;
-		t21_ae_result_send();
-	}
-	memcpy(t21_aek.res, _ae_result, sizeof(t21_aek.res));
+	if (!ctrls[0] && !ctrls[13])
+		memcpy(t21_aek.res, _ae_result, sizeof(t21_aek.res));
 }
 
 static int32_t t21_ae_process_run(void);
@@ -24066,11 +24060,11 @@ int32_t tisp_ae_process(void)
 	const u32 *ctrls = (const u32 *)(const void *)tisp_ae_ctrls;
 	int32_t ret;
 
-	if (!ctrls[0] && !ctrls[13] && t21_ae_keep_wait(&t21_aek)) {
-		if (t21_aek.hold == T21_AEK_HOLD - 1)
-			t21_ae_session_events();
-		return 0;
-	}
+	if (ctrls[0] || ctrls[13])
+		t21_ae_start.armed = 0;
+	else if (t21_ae_start_first)
+		t21_ae_session_events();
+	t21_ae_start_first = false;
 	ret = t21_ae_process_run();
 	t21_ae_session_step();
 	return ret;

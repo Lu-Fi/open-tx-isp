@@ -5427,6 +5427,28 @@ static uint64_t t21_fp_div_64(uint32_t q, uint64_t x, uint64_t y)
 	return L_fix_point_div_64(q, 0, (uint32_t)x, (uint32_t)(x >> 32), T21_VA(stk));
 }
 
+#include "../common/tx_isp_ae_start.h"
+#define T21_AES_WAIT	3U	/* AE runs until a new exposure shows in the statistics */
+#define T21_AES_CLIP	190U	/* mean (8 bit) of a clipped picture; .27: linear at 164 */
+static struct tx_isp_ae_start t21_ae_start;	/* armed by t21_ae_session_start */
+
+/* openimp #2591 (beyond vendor), true: *ev_new is the exposure of this run, the stock step law does not run */
+static bool t21_ae_start_ev(uint32_t q, uint32_t mean, uint32_t target, uint32_t ev, uint32_t ev_long, uint32_t *ev_new)
+{
+	uint32_t num = 1, den = 1, sh = q & 31;
+	int act = tx_isp_ae_start_step(&t21_ae_start, mean, target, T21_AES_CLIP, ev >= ev_long, T21_AES_WAIT, &num, &den);
+
+	if (act == TX_ISP_AES_LAW)
+		return false;
+	*ev_new = ev;
+	if (act == TX_ISP_AES_SCALE) {
+		*ev_new = (uint32_t)L_fix_point_mult2_32(q, ev, (uint32_t)L_fix_point_div_32(q, num << sh, den << sh, 0, 0), 0, 0);
+		if (*ev_new < 1U << sh)
+			*ev_new = 1U << sh;
+	}
+	return true;
+}
+
 /*
  * OEM ae_tune2 (vendor tx-isp-t21.ko 0x2a880), rewritten from the vendor
  * code (openimp #539, oracle-proven, not bit-exact).  One AE step, called
@@ -5569,7 +5591,11 @@ static uint64_t L_ae_tune2(uint32_t exp_va, uint32_t ev_list_va, uint32_t unused
 	hold = 0;
 	stable = 0;
 	ev_new = ev_old;
-	if (stat1 == 1) {
+	if (t21_ae_start.armed && t21_ae_start_ev(q, wmean, target, ev_old, exp[2] << sh, &ev_new)) {	/* #2591 */
+		stat[0] = target;
+		stat[1] = 0;
+		hold = 1;
+	} else if (stat1 == 1) {
 		if (ratio < tol[0] && tol[1] < ratio) {
 			stat[2] = wmean;
 			stable = 1;
