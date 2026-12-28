@@ -66,6 +66,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `chx_shd_flags` is only written (stock 0x63420). GCC drops such a variable and its stores with the last dead reader; it
   is marked `used` now. `tools/datasym.sh` lists variables that vanish that way.
 
+## 2026-12-28: T41 dead lifted code removed, second part (openimp #2162, #1758)
+
+- 41 functions that nothing can reach are gone (3575 lines), among them the ones with the last address slips of #1758 and
+  the wrong lift of the module control (it wrote a constant TOP word). The live functions compile to the same code.
+- Module: text 659385 -> 659213, bss 35648 -> 35224 bytes; the linker already dropped most of it.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

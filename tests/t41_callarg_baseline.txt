@@ -33,19 +33,6 @@ argc ispint_adr_64 fix_point_div 1/6
 argc ispint_adr_64 fix_point_div 1/6
 argc ivdc_core_ops_ioctl t41_unresolved_jalr 1/3
 argc table_intp fix_point_intp 1/5
-argc tisp_ae_algo_handle fix_point_mult2_32 2/3
-argc tisp_ae_algo_handle fix_point_mult2_32 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
-argc tisp_ae_algo_handle tisp_blc_ae_write_dgain 2/5
-argc tisp_ae_algo_handle tisp_blc_ae_write_dgain 4/5
-argc tisp_ae_algo_handle tisp_gib_ae_write_dgain 2/5
 argc tisp_ae_api_get_scene_luma fix_point_div_32 2/3
 argc tisp_ae_api_set_scene_par tisp_event_push 1/2
 argc tisp_ae_ev_alloc_calc fix_point_div_32 1/3
@@ -76,13 +63,7 @@ argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult3_64 1/8
-argc tisp_ae_face_get tisp_ae_api_get_faceae 1/2
-argc tisp_ae_get_bv fix_point_mult3 1/8
-argc tisp_ae_sepc_area tisp_ae_roi_point 1/5
 argc tisp_af_alogrithm fix_point_mult2_32 1/3
-argc tisp_af_set_hardware_param system_reg_write 1/2
-argc tisp_af_set_hardware_param system_reg_write 1/2
-argc tisp_af_set_hardware_param system_reg_write_af 1/4
 argc tisp_awb_ct_detect ISPAWBInterpolation1 1/7
 argc tisp_awb_ct_detect ISPAWBInterpolation1 1/7
 argc tisp_awb_ct_detect ISPAWBInterpolation1 1/7
@@ -122,7 +103,6 @@ argc tisp_bcsh_refresh_by_csc tisp_bcsh_interp_by_ev 1/5
 argc tisp_bcsh_refresh_by_csc tisp_csc_api_get 1/2
 argc tisp_bcsh_wdr_en tisp_bcsh_interp_by_ct 1/4
 argc tisp_bcsh_wdr_en tisp_bcsh_interp_by_ev 1/5
-argc tisp_blc_ae_write_dgain tisp_max 2/4
 argc tisp_blc_again_update tisp_blc_ag_interp 1/2
 argc tisp_ccm_api_set tisp_ccm_interp_by_ev 1/5
 argc tisp_ccm_ct_update tisp_ccm_interp_by_ct 1/3
@@ -144,15 +124,12 @@ argc tisp_code_tuning_ioctl tisp_blc_param_array_get 1/3
 argc tisp_code_tuning_ioctl tisp_blc_param_array_set 1/2
 argc tisp_comn_param_array_set system_reg_write 1/2
 argc tisp_core_switch_bin tiziano_load_parameters 1/3
-argc tisp_defog_dn_params_refresh defog_count_weight35abc 3/10
-argc tisp_defog_dn_params_refresh tisp_defog_interp_trans_k 4/8
 argc tisp_defog_init defog_count_weight35abc 2/10
 argc tisp_defog_init private_kmalloc 1/2
 argc tisp_defog_init system_reg_write 1/2
 argc tisp_defog_init tisp_defog_interp_trans_k 4/8
 argc tisp_defog_param_array_set defog_count_weight35abc 4/10
 argc tisp_defog_param_array_set tisp_defog_interp_trans_k 4/8
-argc tisp_defog_update_trans_k tisp_defog_interp_trans_k 2/8
 argc tisp_defog_write_reg_para2 system_reg_write 1/2
 argc tisp_dmsc_dn_params_refresh tisp_dmsc_all_reg_refresh 1/2
 argc tisp_event_exit tisp_event_push 1/2
@@ -216,7 +193,6 @@ argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
 argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
 argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
 argc tisp_s_defog_ratio tisp_defog_interp_trans_k 4/8
-argc tisp_s_statis_config_attr tisp_af_api_set_attr 1/2
 argc tisp_s_tmo_faceae tisp_tmo_faceae_refresh 1/7
 argc tisp_sdns_refresh tisp_sdns_par_refresh 1/3
 argc tisp_set_brightness tisp_bcsh_api_set_brightness 1/2
@@ -366,14 +342,10 @@ scaled tisp_awb_set_gain system_reg_write s2 + 4112
 scaled tisp_awb_set_gain system_reg_write s2 + 8
 scaled tisp_day_or_night_event system_reg_write s2 + 16
 scaled tisp_day_or_night_event system_reg_write s2 + 2284
-scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 644
-scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 680
-scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 689
 scaled tisp_defog_param_array_set defog_count_weight35abc s0 + 4
 scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 644
 scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 680
 scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 689
-scaled tisp_defog_update_trans_k tisp_defog_interp_trans_k s0 + 644
 scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1018
 scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1040
 scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1062
@@ -488,7 +460,6 @@ scaled tisp_reg_map_set system_reg_write s1 + 2284
 scaled tisp_s_defog_ratio tisp_defog_interp_trans_k s6 + 644
 scaled tisp_s_defog_ratio tisp_defog_interp_trans_k s6 + 680
 scaled tisp_s_defog_ratio tisp_defog_interp_trans_k s6 + 689
-scaled tisp_s_statis_config_attr tisp_awb_set_statis_localtion s0 + 28
 scaled tisp_top_write_bypass system_reg_write s1 + 2284
 scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
 scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
