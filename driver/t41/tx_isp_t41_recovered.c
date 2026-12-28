@@ -882,14 +882,39 @@ static bool t41_msca_live_valid[3];
 
 /*
  * Flight recorder (diagnostic, default off): t41_fr_phys = physical address
- * of a 64 KiB rmem area the streamer does not use (the rmem tail).  Header
+ * of a 64 KiB rmem area the streamer does not use (the rmem tail); a window
+ * outside the rmem= region is refused (#1946).  Header
  * "TF411FR1" + last sequence at +8, a 2048-entry ring of {seq,
  * jiffies << 8 | id, a, b} at +0x40, written uncached so it survives a
  * watchdog reset.  Marks: id 1 MSCA/top register write (reg, value), 2 ISP
  * interrupt (status0, status2), 3 output steps (code, ch).
  */
-static unsigned int t41_fr_phys;
-module_param(t41_fr_phys, uint, 0644);
+static unsigned int t41_fr_phys;	/* only ever 0 or a checked window */
+/* the 64 KiB window lies page aligned in the known rmem= region and below 512 MB (KSEG1) */
+static bool t41_fr_window_ok(u32 phys)
+{
+	return !(phys & 0xfffU) && phys <= 0x20000000U - 0x10000U &&
+	       !tx_isp_qbuf_phys_check(phys, 0x10000U) && READ_ONCE(tx_isp_rmem_window.state) == 1;
+}
+static int t41_fr_set_phys(const char *val, const struct kernel_param *kp)
+{
+	unsigned int phys;
+	int ret = kstrtouint(val, 0, &phys);
+
+	if (ret)
+		return ret;
+	WRITE_ONCE(t41_fr_phys, 0U);
+	if (!phys)
+		return 0;
+	if (!t41_fr_window_ok(phys)) {	/* a wrong diagnostic address must not keep the module from loading */
+		printk(KERN_WARNING "t41: t41_fr_phys %#x is not a 64 KiB window in rmem=, recorder off\n", phys);
+		return 0;
+	}
+	WRITE_ONCE(t41_fr_phys, phys);
+	return 0;
+}
+static const struct kernel_param_ops t41_fr_phys_ops = { .set = t41_fr_set_phys, .get = param_get_uint };
+module_param_cb(t41_fr_phys, &t41_fr_phys_ops, &t41_fr_phys, 0644);
 struct t41_fr_entry { uint32_t seq, jif_id, a, b; };
 #define T41_FR_ENTRIES 2048U
 static uint32_t t41_fr_seq;
@@ -900,7 +925,7 @@ static void t41_fr(uint32_t id, uint32_t a, uint32_t b)
 	struct t41_fr_entry *e;
 	uint32_t seq;
 
-	if (!phys || phys >= 0x20000000U - 0x10000U)
+	if (!phys)
 		return;
 	hdr = (volatile uint32_t *)KSEG1ADDR(phys);
 	seq = ++t41_fr_seq;

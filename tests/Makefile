@@ -6360,3 +6360,9 @@ ORACLES += t41_fix_div32_1860_check
 .PHONY: t41_fix_div32_1860_check
 t41_fix_div32_1860_check:
 	sh ./check_t41_fix_div32_1860.sh --mutate
+
+# openimp #1946 (diagnostic): the T41 flight recorder only writes into a checked window of rmem=
+.PHONY: t41_fr_region_1946_check
+CHECK_TARGETS += t41_fr_region_1946_check
+t41_fr_region_1946_check:
+	sh ./check_t41_fr_region_1946.sh --mutate
