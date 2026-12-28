@@ -35,6 +35,7 @@ module_param_named(af_bad_index, t41_af_bad_index, uint, 0444);
 static DEFINE_SPINLOCK(t41_af_lock);
 static uint8_t *t41_af_params;		/* tparamsP + 0x17be8 */
 static uint8_t *t41_af_ws;		/* af_info[0]->workspace */
+static uint32_t t41_af_width, t41_af_height;	/* geometry the block was armed with */
 static uint8_t *t41_af_ring;		/* af_buf_info[0]->buffer, 4 x 4 KB */
 /* OEM af_par_attr defaults (.data, 24 bytes per channel); [9] = metric shift. */
 static uint8_t t41_af_par_attr[24] __attribute__((section(".data"))) = {
@@ -129,6 +130,8 @@ static int t41_af_start(uint32_t channel, uint8_t *info)
 	for (i = 0; i < n; i++)
 		system_reg_write(regs[i][0], regs[i][1]);
 	system_reg_write(0x308, 0x20220722);	/* OEM tisp_af_init */
+	t41_af_width = width;
+	t41_af_height = height;
 	t41_af_params = params;
 	t41_af_ws = ws;
 	t41_af_ring = ring;
@@ -142,6 +145,30 @@ static int t41_af_start(uint32_t channel, uint8_t *info)
 	       t41_af_rd16(params, T41_AF_P_XSTART),
 	       t41_af_rd16(params, T41_AF_P_YSTART), n);
 	return 0;
+}
+
+/*
+ * AF part of SetStatisConfig (stock tisp_af_api_set_attr 0x2e7a8).  With t41_af=0 the block is off: the request is only
+ * kept in the tuning attributes, as before.
+ */
+static int t41_af_set_attr(const unsigned char *req)
+{
+	uint32_t regs[T41_AF_MAX_REGS][2];
+	unsigned int i, n;
+	unsigned long flags;
+	int ret = 0;
+
+	spin_lock_irqsave(&t41_af_lock, flags);
+	if (t41_af_live) {
+		ret = t41_af_attr_set(t41_af_params, t41_af_ws, t41_af_par_attr, req, t41_af_width, t41_af_height);
+		if (!ret) {
+			n = t41_af_hw_param(t41_af_params, t41_af_ws, t41_af_width, t41_af_height, regs);
+			for (i = 0; i < n; i++)
+				system_reg_write(regs[i][0], regs[i][1]);
+		}
+	}
+	spin_unlock_irqrestore(&t41_af_lock, flags);
+	return ret ? -EINVAL : 0;
 }
 
 /* Disarm before the buffers are freed (tisp_deinit / tisp_af_deinit). */

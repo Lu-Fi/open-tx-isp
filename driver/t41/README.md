@@ -1299,8 +1299,9 @@ The modules can be loaded, unloaded and exercised without a camera in the `ingen
 With the vendor AE running (`t41_vendor_ae=1`, the default) the AE tuning calls use the vendor AE's own data:
 
 - `GetAeStatistics`: `tisp_ae_hist_last` (256 bins x4 with bin 0 the remainder of width x height, 5-bin histogram over
-  histThresh) and the zone Y of AE state +7648, copied with interrupts off like the vendor AE writes them.
+  histThresh) and the zone Y of AE state +7648, copied under `t41_ae_last_lock` (#2161).
 - `SetStatisConfig` with the AE part enabled: histThresh to `tisp_ae_hist_last` +1044 (used from the next frame).
+  The AF part goes to the AF block when it runs (`t41_af=1`), else it is only stored.
 - `Set/GetFaceAe`, `Set/GetAeExpList`: stock layouts and stores (`tx_isp_t41_tuning_ctl.h`, host test
   `tests/tx_isp_t41_tuning_ctl_test.c`); the face window is programmed through `tisp_ae_roi_point`.
 - The ROI-window statistics (0x19060..0x19074, stock IRQ 61) are copied to AE state +7448.. in `t41_vae_calc_process`

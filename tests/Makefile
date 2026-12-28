@@ -6541,3 +6541,9 @@ ORACLES += t40_user_ctrl_2132_check
 .PHONY: t40_user_ctrl_2132_check
 t40_user_ctrl_2132_check:
 	sh ./check_t40_user_ctrl_2132.sh --mutate
+
+# openimp #2161: T41 TOP bypass lock, module control order, ratios, AF settings, AE statistics lock
+.PHONY: t41_lows_2161_check
+CHECK_TARGETS += t41_lows_2161_check
+t41_lows_2161_check:
+	sh ./check_t41_lows_2161.sh --mutate

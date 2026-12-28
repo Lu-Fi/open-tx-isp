@@ -20,6 +20,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The automatic specs ran them on NULL blocks. Three rows in docs/BEYOND_VENDOR.md.
 - Test: `check_t40_user_ctrl_2132.sh` (red before, 5 mutants). Host proof only.
 
+## 2026-12-28: T41 tuning: small faults of the module control, ratios, AE statistics and AF settings (openimp #2161)
+
+- The TOP bypass word was changed from ioctls, workers and the ISP interrupt without a common lock: a day/night switch in
+  the middle of `SetModuleControl` was lost. One spinlock now covers every change, `SetModuleControl` only touches the bits
+  it was asked for, and it starts MDNS and moves the LCE state before the TOP write like stock (0x6c20c).
+- `SetModule_Ratio`: a module that refuses its strength gets its old entry back and the others are still served. Before,
+  Get reported a strength that was never set and a retry did nothing.
+- `SetStatisConfig` hands the AF part to the AF block when it runs (`t41_af=1`; stock 0x6dd50, 0x2e7a8).
+- The AE histogram reply is protected with a spinlock; the T41 has two CPUs, interrupts off was not enough.
+- Day/night runs either the BLC or the GIB refresh like stock (0x6bba8), not both. Start-up error paths of DMSC, GIB and
+  the scaler cache no longer leave a half-done state behind.
+- Guard: `tests/check_t41_lows_2161.sh`, 12 mutants.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
