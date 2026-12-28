@@ -186,6 +186,14 @@ static inline int t23_bp_done(struct t23_bp_ring *r, u32 cur,
 				r->stale++;
 				return 0;
 			}
+		/* an address no bank holds: no buffer is known to be filled, all stay loaded (openimp #2107) */
+		for (i = 0; i < r->busy_n; i++)
+			if (r->bank_addr[r->busy_q[i]] == cur)
+				break;
+		if (i == r->busy_n) {
+			r->bad_addr++;
+			return 0;
+		}
 	}
 	for (;;) {
 		u8 bank = t23_bp_busy_pop(r);
@@ -197,10 +205,8 @@ static inline int t23_bp_done(struct t23_bp_ring *r, u32 cur,
 		t23_bp_free_push(r, bank);
 		if (addr == cur)
 			break;
-		if (!r->busy_n) {
-			r->bad_addr++;
+		if (!r->busy_n)
 			break;
-		}
 	}
 	while (r->free_n && r->q_n && nl < T23_BP_BANKS)
 		t23_bp_load_bank(r, t23_bp_queue_pop(r), &loads[nl++]);

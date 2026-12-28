@@ -14771,6 +14771,9 @@ static unsigned char *regtrace_t23_fs_sd;
 static unsigned char *regtrace_t23_ivdc_sd;
 static struct device *regtrace_t23_vic_dma_device;
 static DEFINE_MUTEX(regtrace_t23_snapraw_lock);
+static struct mutex regtrace_framechan_stream_lock;	/* defined with the frame channels */
+static uint32_t regtrace_framechan_stream_mask;
+static bool t23_bp_graph;
 static DECLARE_COMPLETION(regtrace_t23_snapraw_done);
 static bool regtrace_t23_snapraw_active;
 static void *regtrace_t23_snapraw_buffer;
@@ -14849,7 +14852,8 @@ static int regtrace_t23_snapraw_buffer_alloc(void)
 
     if (phys) {
         if (!IS_ALIGNED(phys, PAGE_SIZE) ||
-            phys + size < (size_t)phys || phys + size > UINT_MAX) {
+            phys + size < (size_t)phys ||
+            pfn_valid(PFN_DOWN(phys)) || pfn_valid(PFN_DOWN(phys + size - 1))) {    /* kernel memory (openimp #2107) */
             printk(KERN_ERR
                    "t23: invalid snapraw physical region 0x%x+%u\n",
                    phys, (unsigned int)size);
@@ -15084,6 +15088,8 @@ static int regtrace_t23_snapraw_one(unsigned int index)
     capture_bank1 = readl(base + 0x31c);
     capture_ch1_bank0 = readl(base + 0x340);
     regtrace_t23_snapraw_restore_registers(base, &saved);
+    if (!completed)
+        msleep(100);    /* a frame the engine was writing ends before the buffer goes away */
 
     for (i = 0; i < frame_size; i++) {
         unsigned int value = regtrace_t23_snapraw_buffer_is_iomem ?
@@ -15191,13 +15197,21 @@ static ssize_t regtrace_t23_vic_proc_write(struct file *file,
         return -ERANGE;
 
     mutex_lock(&regtrace_t23_snapraw_lock);
-    ret = regtrace_t23_snapraw_buffer_alloc();
+    /* the VIC clocks stay on and the bypass graph (same VIC DMA) stays away for the capture (openimp #2107) */
+    mutex_lock(&regtrace_framechan_stream_lock);
+    if (t23_bp_graph)
+        ret = -EBUSY;
+    else if (!regtrace_t23_vic_streaming)
+        ret = -EAGAIN;
+    else
+        ret = regtrace_t23_snapraw_buffer_alloc();
     if (!ret && !regtrace_t23_snapraw_buffer)
         ret = -ENOMEM;
     for (i = 0; !ret && i < frames; i++)
         ret = regtrace_t23_snapraw_one(i);
     /* Lazy: the buffer only lives for one capture transaction. */
     regtrace_t23_snapraw_buffer_free();
+    mutex_unlock(&regtrace_framechan_stream_lock);
     mutex_unlock(&regtrace_t23_snapraw_lock);
     return ret ? ret : (ssize_t)input_count;
 }
@@ -21286,6 +21300,27 @@ static void regtrace_ivdc_misc_print(const char *msg)
     printk(KERN_ERR "t23: misc-ivdc: %s", msg);
 }
 
+/*
+ * openimp #2107 (beyond vendor): the direct mode changes only while nothing streams and never on the vendor
+ * frame path (init_module refuses that pair too); the ring base must lie in rmem= like every QBUF address.
+ * Stream lock held.  0 = hand the command to the stock code.
+ */
+static long t23_ivdc_misc_check(unsigned int cmd, unsigned long arg)
+{
+    unsigned int val;
+
+    if ((cmd != T23_IVDC_IOC_SET_DIRECT && cmd != T23_IVDC_IOC_SET_PADDR) ||
+        copy_from_user(&val, (void __user *)arg, sizeof(val)))
+        return 0;
+    if (cmd == T23_IVDC_IOC_SET_PADDR)
+        return val && tx_isp_qbuf_phys_check(val, PAGE_SIZE) ? -EINVAL : 0;
+    if (val == (unsigned int)t23_ivdc_direct_mode)
+        return 0;
+    if (regtrace_framechan_stream_mask || regtrace_t23_vic_streaming)
+        return -EBUSY;
+    return val && t23_frame_path ? -EINVAL : 0;
+}
+
 /* /dev/misc-ivdc as the vendor's ivdc_misc_unlocked_ioctl (tx_isp_t23_ivdc_misc.h,
  * openimp #767): direct_mode / ivdc_mem_line / ivdc_mem_paddr and the reader mode word */
 static long regtrace_misc_ivdc_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
@@ -21305,7 +21340,14 @@ static long regtrace_misc_ivdc_ioctl(struct file *file, unsigned int cmd, unsign
 
     if (file && !file->private_data)
         file->private_data = regtrace_misc_ivdc_private;
-    ret = t23_ivdc_misc_ioctl(&st, &ops, cmd, arg);
+    mutex_lock(&regtrace_framechan_stream_lock);
+    ret = t23_ivdc_misc_check(cmd, arg);
+    if (!ret)
+        ret = t23_ivdc_misc_ioctl(&st, &ops, cmd, arg);
+    if (!ret && cmd == T23_IVDC_IOC_SET_DIRECT)    /* no scratch area in the direct mode, as in init_module */
+        regtrace_t23_msca_scratch = t23_scratch_enabled(regtrace_t23_msca_scratch,
+                                                        t23_ivdc_direct_mode);
+    mutex_unlock(&regtrace_framechan_stream_lock);
     printk(KERN_NOTICE "t23: misc-ivdc ioctl cmd=0x%x arg=0x%lx ret=%ld pid=%d comm=%s\n",
            cmd, arg, ret, current->pid, current->comm);
     return ret;
@@ -21977,9 +22019,12 @@ static void regtrace_t23_ivdc_core_init(void)
         writel(0x30U, base + 0x88);
         udelay(1);
     }
-    if (readl(base + 0x0) & 1U)
+    if (readl(base + 0x0) & 1U) {
+        /* stock polls without an end; the state stays, so the next format or stream start tries again (openimp #2107) */
         printk(KERN_WARNING "t23: IVDC init did not finish (0x0 = 0x%x)\n",
                readl(base + 0x0));
+        return;
+    }
     printk(KERN_NOTICE "t23: Ivdc init! direct_mode is %d\n", t23_ivdc_direct_mode);
     regtrace_t23_ivdc_state = 3;
 }
@@ -22712,6 +22757,7 @@ static int t23_bypass_stream_on(struct file *file, int channel)
     unsigned long flags;
     uint32_t w, h, pending;
     uint8_t count, i;
+    bool input_ran;
     int ret = 0;
 
     if (channel != 0)
@@ -22726,7 +22772,8 @@ static int t23_bypass_stream_on(struct file *file, int channel)
     base = t23_bp_vic_base();
     if (!base)
         return -ENODEV;
-    if (!regtrace_t23_vic_streaming)
+    input_ran = regtrace_t23_vic_streaming;
+    if (!input_ran)
         regtrace_t23_source_input_stream(1, "bypass-streamon");
     if (!regtrace_t23_vic_streaming) {
         regtrace_t23_source_input_stream(0, "bypass-streamon-failed");
@@ -22776,7 +22823,8 @@ static int t23_bypass_stream_on(struct file *file, int channel)
     return 0;
 fail:
     regtrace_framechan_set_streaming(0, false);
-    regtrace_t23_source_input_stream(0, "bypass-streamon-failed");
+    if (!input_ran)
+        regtrace_t23_source_input_stream(0, "bypass-streamon-failed");
     return ret;
 }
 
@@ -23359,7 +23407,7 @@ static unsigned int regtrace_framechan_unpark(int channel)
 {
     struct tx_isp_nv12_buffer buffer;
     unsigned long flags;
-    unsigned int pushed = 0;
+    unsigned int pushed = 0, lost = 0;
     int i;
 
     if (channel < 0 || channel >= 3)
@@ -23380,16 +23428,21 @@ static unsigned int regtrace_framechan_unpark(int channel)
                 regtrace_framechan_qbuf_userptr[channel][i],
                 regtrace_framechan_qbuf_len[channel][i], &buffer)) {
             regtrace_framechan_qbuf_queued[channel][i] = false;
+            lost++;
             continue;
         }
         if (regtrace_t23_msca_fifo_push(channel, buffer.y_dma,
                                         buffer.uv_dma)) {
             regtrace_framechan_qbuf_queued[channel][i] = false;
+            lost++;
             continue;
         }
         pushed++;
     }
     spin_unlock_irqrestore(&regtrace_framechan_done_lock, flags);
+    if (lost)
+        printk(KERN_WARNING "t23: framechan%d unparked, %u held buffers refused by the MSCA FIFO\n",
+               channel, lost);
     if (pushed)
         printk(KERN_INFO "t23: framechan%d unparked, %u held buffers queued\n",
                channel, pushed);
@@ -23513,8 +23566,10 @@ static void regtrace_t23_msca_release_stale(const char *reason)
         system_reg_write(0xd040U, system_reg_read(0xd040U) & ~bit);
         regtrace_t23_msca_kept &= ~bit;
         regtrace_t23_msca_live_valid[channel] = false;
+        spin_lock(&regtrace_framechan_done_lock);    /* every other writer of the two masks holds it (openimp #2107) */
         regtrace_t23_msca_parked &= ~bit;
         regtrace_t23_scratch_pending &= ~bit;
+        spin_unlock(&regtrace_framechan_done_lock);
         while (dropped < REGTRACE_FRAMECHAN_DONE_SLOTS &&
                !(system_reg_read(fifo_base + 0x13cU) & 1U)) {
             (void)system_reg_read(fifo_base + 0x138U);
@@ -31773,6 +31828,10 @@ int32_t tx_isp_disable_irq(uintptr_t irq_info)
 }
 
 /* Recovered field layout of the opaque struct tx_isp_irq_info placeholder. */
+/* The stock layouts keep locks on words with another use (irq_info +0, channel +0x224 and +0x2c4): right only
+ * while a spinlock_t is empty, as on the UP kernel without lock debugging (openimp #2107). */
+_Static_assert(sizeof(spinlock_t) == 0, "T23: spinlock_t overlaps other fields");
+
 struct t23_irq_info_fields {
     int32_t irq;
     void *handler;

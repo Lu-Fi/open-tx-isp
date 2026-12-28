@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T23 guards and stream-state lows, second part (openimp #2107)
+
+- `/dev/misc-ivdc`: the direct mode no longer changes while something streams or on the vendor frame path, and the ring
+  address must lie in `rmem=`. An IVDC init that does not finish is tried again (stock polls without an end).
+- `snapraw` waits for a running input, is refused in the bypass graph (same VIC DMA) and keeps its buffer until a late
+  frame has ended; `snapraw_phys_addr` must not name kernel memory.
+- Bypass graph: a done interrupt with an address no bank holds delivers nothing (every loaded buffer went out unwritten
+  before); a failed STREAMON leaves an input alone that was already running.
+- Scratch-area masks: one lock for all writers; buffers the MSCA refuses after a STREAMOFF are reported.
+- The build stops when `spinlock_t` has a size (lock debugging): the stock layouts share lock words with other fields.
+- Guard: `tests/t23_lows2_2107.py` (9 mutants), `tests/tx_isp_t23_bypass_test.c`. Host proof; the camera check is owed.
+
 ## 2026-12-28: T23 parameters readable, six more exports, i2c bus number in /proc (openimp #2110, #2082)
 
 - Ten module parameters had permission 0; all 14 stock parameters are 0444 now, as in the stock `__param` table.
