@@ -64,6 +64,14 @@ int main(void)
 	t33_ae_keep_load(&k, a);
 	OK(t32_ld64(a, 920) == 0x123456789abcull && t32_ld32(a, 932) == 4096 && t32_ld32(a, 936) == 2048 && t32_ld32(a, 940) == 1500);
 	OK(t32_ld32(a, 928) == 0x5a5a5a5a && t32_ld32(a, 944) == 0x5a5a5a5a);
+	/* openimp #2582: a session at 10 fps ended with 4400 lines, the new one has 1492 */
+	t32_wr64(R, 0, 4400ull << 22); t32_wr32(R, 576, 4400); t32_ae_keep_save(&k, R);
+	t32_ae_keep_fit(&k, 0); OK(t32_ld32(k.R, 576) == 4400);			/* limit unknown */
+	t32_ae_keep_fit(&k, 4400); OK(t32_ld32(k.R, 576) == 4400 && t32_ld64(k.R, 0) == 4400ull << 22);
+	t32_ae_keep_fit(&k, 1492); OK(t32_ld32(k.R, 576) == 1492 && t32_ld64(k.R, 0) == 1492ull << 22);
+	OK(t32_ld32(k.R, 580) == 4096 && t32_ld32(k.R, 588) == 2048);
+	OK(t32_ae_keep_expo(0x1b1130, 1492) == (0x1b0000 | 1492));
+	OK(t32_ae_keep_expo(0x1b1130, 0x1130) == 0x1b1130 && t32_ae_keep_expo(0x1b1130, 0) == 0x1b1130);
 	return bad;
 }
 '''
@@ -168,17 +176,18 @@ def build_run(tmp, name, code, inc, opt=()):
 
 
 def run(src, repo, tmp):
-    e = (order('T32 free', func(src[T32T], 'ae_free'), 't32_aec_detach();', 'if (ae.ready)', 't32_ae_keep_save(&ae_last, ae.b.R);', 'kfree(ae.b.ctx)')
+    e = (order('T32 include', src[T32A], '#include "tx_isp_t32_aekeep.h"')
+         or order('T32 free', func(src[T32T], 'ae_free'), 't32_aec_detach();', 'if (ae.ready)', 't32_ae_keep_save(&ae_last, ae.b.R);', 'kfree(ae.b.ctx)')
          or order('T32 attach', func(src[T32T], 't32_pf_attach_ae'), 'ae_free();', 'kmemdup(sec', 't32_ae_state_tmpl(ae.b.R);', 't32_ae_keep_take(&ae_last,',
-                  'if (keep)', 't32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);', 't32_ae_ctx_init(', 't32_aec_attach(&ae.b, ae.S, t32_hw_ae_zones(), keep)')
+                  'if (keep)', 't32_ae_keep_fit(&ae_last, t32_ld32(ae.S, 72));', 't32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);', 't32_ae_ctx_init(', 't32_aec_attach(&ae.b, ae.S, t32_hw_ae_zones(), keep)')
          or order('T32 sensor', func(src[T32A], 't32_aec_attach'), 'aec_sent = ~0U;', 'aec_hold = 0;', 'kthread_run(aec_fs_thread', 'if (!ret && keep && aec_last_expo)',
-                  'aec_sent = aec_last_expo;', 'aec_hold = T32_AEC_HOLD;', 'aec_fs_queue(aec_last_expo);', 'kthread_run(aec_thread')
+                  'aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));', 'aec_it = aec_last_expo & 0xffff;', 'aec_sent = aec_last_expo;', 'aec_hold = T32_AEC_HOLD;', 'aec_fs_queue(aec_last_expo);', 'kthread_run(aec_thread')
          or order('T32 frame', func(src[T32A], 'aec_frame'), 'if (aec_hold) {', 'aec_hold--;', 'mutex_unlock(&aec_lock);', 'return;', 't32_aec_irq(&aec);')
          or order('T32 sent', func(src[T32A], 'aec_fs_thread'), 'if (!t32_core_sensor_expo(v)) {', 'aec_last_expo = v;')
          or order('T33 free', func(src[T33A], 'aec_free'), 'if (aec.b.R && aec_sent != ~0U)', 't32_ae_keep_save(&aec_last, aec.b.R);', 'aec_last_expo = aec_sent;', 'kfree(')
          or order('T33 attach', func(src[T33A], 't33_aec_attach'), 't33_aec_detach();', 'T33_AE_FST_IT', 't32_ae_keep_take(&aec_last,', 'if (keep)',
-                  't33_ae_keep_load(&aec_last, aew_start);', 't33_normal_ae_init(', 'aec_hold = 0;', 'if (keep) {', 'aec_sent = aec_last_expo;',
-                  'aec_hold = T33_AEC_HOLD;', 'aec_expo_queue(aec_sent, 0);', 't33_dg_list_set(', 'out:')
+                  't32_ae_keep_fit(&aec_last, t32_ld32(sblk, 72));', 't33_ae_keep_load(&aec_last, aew_start);', 't33_normal_ae_init(', 'aec_hold = 0;', 'if (keep) {', 'aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));',
+                  'aec_it = aec_last_expo & 0xffff;', 'aec_sent = aec_last_expo;', 'aec_hold = T33_AEC_HOLD;', 'aec_expo_queue(aec_sent, 0);', 't33_dg_list_set(', 'out:')
          or order('T33 frame', func(src[T33A], 'aec_work_fn'), 'if (aec_hold) {', 'aec_hold--;', 'goto out;', 't33_ae_int_hist(')
          or order('T20 init', func(src[T20F], 'apical_init'), 't20_compact_ae_reset();', 'apical_fw_init('))
     if e:
@@ -206,9 +215,14 @@ MUT = [
     (T32H, 'memcmp(key, k->key, sizeof(key))', 'memcmp(key, k->key, 8)'), (T32H, 'memcmp(key, k->key, sizeof(key))', 'memcmp(key, k->key, 16)'),
     (T32H, 't32_ld64(k->R, 0) >> 10);\n}\n\n/* T33', 't32_ld64(k->R, 0));\n}\n\n/* T33'), (T32H, '#define T32_AEK_BYTES		608', '#define T32_AEK_BYTES		640'),
     (T32H, 't32_wr32(a, 940, t32_ld32(k->R, 576));', 't32_wr32(a, 940, t32_ld32(k->R, 580));'), (T32H, '	t32_wr32(a, 936, t32_ld32(k->R, 588));\n', ''),
-    (T32T, '	if (keep)\n		t32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);\n', ''), (T32T, '	if (ae.ready)\n		t32_ae_keep_save(&ae_last, ae.b.R);\n', ''),
-    (T32A, '		aec_fs_queue(aec_last_expo);\n', ''), (T32A, '		aec_hold = T32_AEC_HOLD;\n', ''), (T32A, '			aec_last_expo = v;\n', ''), (T32A, '		aec_hold--;\n', ''),
-    (T33A, '		aec_expo_queue(aec_sent, 0);\n', ''), (T33A, '		aec_hold = T33_AEC_HOLD;\n', ''), (T33A, '		t33_ae_keep_load(&aec_last, aew_start);\n', '		;\n'),
+    (T32T, '		t32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);\n', ''), (T32T, '	if (ae.ready)\n		t32_ae_keep_save(&ae_last, ae.b.R);\n', ''),
+    (T32A, '#include "tx_isp_t32_aekeep.h"\n', ''), (T32A, '		aec_fs_queue(aec_last_expo);\n', ''), (T32A, '		aec_hold = T32_AEC_HOLD;\n', ''), (T32A, '			aec_last_expo = v;\n', ''), (T32A, '		aec_hold--;\n', ''),
+    (T33A, '		aec_expo_queue(aec_sent, 0);\n', ''), (T33A, '		aec_hold = T33_AEC_HOLD;\n', ''), (T33A, '		t33_ae_keep_load(&aec_last, aew_start);\n', ''),
+    (T32H, '	t32_wr64(k->R, 0, div_u64(t32_ld64(k->R, 0), it) * max_it);\n', ''), (T32H, '	t32_wr32(k->R, 576, max_it);\n', ''), (T32H, '!max_it || it <= max_it', 'it <= max_it'),
+    (T32H, 'max_it && (expo & 0xffff) > max_it', '(expo & 0xffff) > max_it'), (T32H, '(expo & 0xffff0000U) | max_it', 'max_it'),
+    (T32T, '		t32_ae_keep_fit(&ae_last, t32_ld32(ae.S, 72));\n', ''), (T33A, '		t32_ae_keep_fit(&aec_last, t32_ld32(sblk, 72));\n', ''),
+    (T32A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));\n', ''),
+    (T33A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));\n', ''),
     (T33A, '		aec_last_expo = aec_sent;\n', ''), (T33A, '		aec_hold--;\n', ''),
     (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '			t20_ae_hold = T20_AE_HOLD;\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	3U'),
     (T20F, '	t20_ae_hold--;\n	return 0;', '	t20_ae_hold--;\n	return step;'), (T20F, 't20_ae_session_keep && t20_ae_last.exposure_log2 > 0', 't20_ae_last.exposure_log2 > 0'),

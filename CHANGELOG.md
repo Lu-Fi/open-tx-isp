@@ -38,6 +38,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
 - Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
 
+## 2026-12-28: T32 T33 kept exposure fits the frame of the new session (openimp #2582)
+- A restart after SetSensorFPS to a lower rate sent the last integration time (gc4653: up to 4492 lines) into the shorter frame of the
+  start rate (1500 lines), and the AE took it for the exposure of the first picture. Lines and EV are now limited to the new session.
+- Test: `start_exposure_2533` (red before, 10 more mutants). Host proof only.
+
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
 - Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both
