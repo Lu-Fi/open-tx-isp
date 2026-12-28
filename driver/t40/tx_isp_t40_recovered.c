@@ -8829,7 +8829,7 @@ static spinlock_t t40_osd_slot_lock T40C2 = __SPIN_LOCK_UNLOCKED(t40_osd_slot_lo
  *   main_slock / main_slock_hist).
  *
  * Order: regtrace_tx_isp_open_lock -> t40_pipe_mutex -> t40_pset_replay_lock, regtrace_t40_running_mode_lock,
- * t40_ae_pass_mutex, t40_ccm_attr_lock, ... -> spinlocks.  Nothing may take t40_pipe_mutex while it
+ * t40_ae_pass_mutex, t40_ccm_attr_lock, ... -> t40_ccm_state_lock -> spinlocks.  Nothing may take t40_pipe_mutex while it
  * holds one of the locks right of it (tests/check_t40_lock_order_2120.sh).
  */
 static struct mutex t40_pipe_mutex T40C2 = __MUTEX_INITIALIZER(t40_pipe_mutex);
@@ -10751,6 +10751,9 @@ static void t40_core_irq_sync(void);
 static uint32_t pstMainCcmOri_lit[26];
 static uintptr_t stMainCcmOuter_lit;
 static uintptr_t stSecCcmOuter_lit;
+/* #2120: innermost lock of the CCM record above: SetCCMAttr, the day/night switch and the CT / EV follow of the AWB thread
+ * recompute the matrix in it.  Nothing is locked under it. */
+static struct mutex t40_ccm_state_lock T40C2 = __MUTEX_INITIALIZER(t40_ccm_state_lock);
 /* OEM .data+0x2d07c, 228 bytes, no relocations */
 static unsigned char __attribute__((aligned(4))) bcsh_inter_default_oem[808] = {   /* OEM .data+0x2cd54..0x2d07c: tisp_bcsh_params_transmit source blob (0x6b1b4), read from the Eufy ko */
     0xfe, 0x3f, 0x00, 0x00, 0x05, 0x09, 0x00, 0x00, 0x5f, 0x01, 0x00, 0x00, 0xfe, 0x3f, 0x00, 0x00,
@@ -10872,7 +10875,7 @@ static inline void t40_ccm_reg_write(uint32_t reg, uint32_t val) { (void)system_
 
 static int32_t regtrace_ccm_main_init_lit(void)
 {
-    /* OEM tisp_ccm_main_init 0x6ffd8 */
+    /* OEM tisp_ccm_main_init 0x6ffd8; t40_ccm_state_lock held */
     void *outer;
     uint32_t nbuf = *(uint32_t *)((char *)&tparamsN);
     uint8_t *flag;
@@ -10907,9 +10910,14 @@ static int32_t regtrace_ccm_main_init_lit(void)
  */
 static int32_t t40_ccm_dn_params_refresh(void)
 {
+    int32_t ret;
+
+    mutex_lock(&t40_ccm_state_lock);
     if (stMainCcmOuter_lit && pstMainCcmOri_lit[2])
         *(uint8_t *)(uintptr_t)pstMainCcmOri_lit[2] = 1;
-    return regtrace_ccm_main_init_lit();
+    ret = regtrace_ccm_main_init_lit();
+    mutex_unlock(&t40_ccm_state_lock);
+    return ret;
 }
 
 /* OEM tisp_ccm_main_ct_update, expressed against the self-contained literal
@@ -10931,6 +10939,7 @@ static void regtrace_ccm_main_ct_update_lit(uint32_t ct, bool force)
         ct = 1500U;
     if (ct > 15000U)
         ct = 15000U;
+    mutex_lock(&t40_ccm_state_lock);
     current_ev = (uint32_t *)(uintptr_t)pstMainCcmOri_lit[3];
     last_ev = (uint32_t *)(uintptr_t)pstMainCcmOri_lit[4];
     ev_threshold = (uint32_t *)(uintptr_t)pstMainCcmOri_lit[5];
@@ -10947,6 +10956,7 @@ static void regtrace_ccm_main_ct_update_lit(uint32_t ct, bool force)
         *last_ev = regtrace_ccm_ev;
         *last = (uint16_t)ct;
     }
+    mutex_unlock(&t40_ccm_state_lock);
     regtrace_ccm_ev_now = regtrace_ccm_ev;
     regtrace_ccm_ct_now = ct;
 }
@@ -11125,6 +11135,7 @@ static int t40_ccm_attr_to_ccm(const uint8_t *buf)
         return -EAGAIN;
     }
     memcpy(t40_ccm_ctrl, buf, sizeof(t40_ccm_ctrl));
+    mutex_lock(&t40_ccm_state_lock);
     *(uint8_t *)(uintptr_t)ctx[16] = buf[0] ? 1 : 0;
     *(uint8_t *)(uintptr_t)ctx[17] = buf[1] ? 1 : 0;
     memcpy((void *)(uintptr_t)ctx[18], buf + 4, 36);
@@ -11133,6 +11144,7 @@ static int t40_ccm_attr_to_ccm(const uint8_t *buf)
     t40_ccm_params_refresh((uintptr_t)ctx, stMainCcmOuter_lit, (uintptr_t)tparamsN[0] + 0x10528U);
     t40_ccm_ev_ct_update((uintptr_t)ctx, 0);
     *busy = 0;
+    mutex_unlock(&t40_ccm_state_lock);
     return 0;
 }
 
@@ -12646,8 +12658,11 @@ static int regtrace_isp_block_init_once(const char *where)
     }
 
     if (regtrace_enable_ccm) {
-        int ccm_ret = (int)regtrace_ccm_main_init_lit();
+        int ccm_ret;
 
+        mutex_lock(&t40_ccm_state_lock);
+        ccm_ret = (int)regtrace_ccm_main_init_lit();
+        mutex_unlock(&t40_ccm_state_lock);
         if (!ccm_ret)
             regtrace_ccm_main_ct_update_lit(regtrace_ccm_ct, true);
         printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init ccm ret=%d\n",
