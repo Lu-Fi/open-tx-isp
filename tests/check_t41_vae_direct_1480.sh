@@ -31,11 +31,13 @@ GUARD = re.compile(r'\bvae_(lw|lhu|lh|lbu|lb|sw|sh|sb)\(')
 SENS = ['sensor_alloc_analog_gain', 'sensor_alloc_analog_gain_short', 'sensor_alloc_digital_gain', 'sensor_alloc_integration_time',
         'sensor_alloc_integration_time_short', 'sensor_end_changes', 'sensor_set_analog_gain', 'sensor_set_analog_gain_short',
         'sensor_set_digital_gain', 'sensor_set_integration_time', 'sensor_set_integration_time_short', 'sensor_start_changes']
-HOT = {'vae': ['tisp_ae_algo_handle', 'tisp_ae_tune', 'tisp_ae_weight_mean'],
-       'dfg': ['Tiziano_defog_soft', 'tisp_defog_write_reg_para1', 'tisp_defog_write_reg_para2']}
+# the C symbols that run in the driver; the lists and the bodies are keyed with the stock name (without vae_)
+def stock(*n): return [x[len('vae_'):] for x in n]
+HOT = {'vae': stock('vae_tisp_ae_algo_handle', 'vae_tisp_ae_tune', 'vae_tisp_ae_weight_mean'),
+       'dfg': stock('vae_Tiziano_defog_soft', 'vae_tisp_defog_write_reg_para1', 'vae_tisp_defog_write_reg_para2')}
 bad = []
-for tag, inc, lst, roots in (('vae', vae, lae, ['tisp_ae_calc_process', 'tisp_ae_algo_handle'] + SENS),
-                             ('dfg', dfg, ldf, ['tisp_defog_process', 'tisp_defog_interrupt_static', 'tisp_defog_ev_update'])):
+for tag, inc, lst, roots in (('vae', vae, lae, stock('vae_tisp_ae_calc_process', 'vae_tisp_ae_algo_handle') + SENS),
+                             ('dfg', dfg, ldf, stock('vae_tisp_defog_process', 'vae_tisp_defog_interrupt_static', 'vae_tisp_defog_ev_update'))):
     src = open(inc).read() + open(aec if tag == 'vae' else dfc).read()
     typed = {m.group(1): m.group(2) for m in re.finditer(r'^static [^\n(]*\b(t41(?:ae|dfg)_\w+)\([^)]*\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
     bodies = {m.group(1): m.group(2) for m in re.finditer(r'^u64 noinline vae_(\w+)\(u32 \w+, u32 \w+, u32 \w+, u32 \w+, u32 csp\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
@@ -121,6 +123,9 @@ for m in "a:/^static void t41ae_ev_list_alloc_calc(u32 ch, u64 ev, u32 \*out_it,
 	 "l:/^tisp_ae_tune\$/d" \
 	 "f:/^tisp_ae_weight_mean\$/d" \
 	 "L:/^tisp_defog_write_reg_para2\$/d" \
+	 "L:/^tisp_defog_write_reg_para1\$/d" \
+	 "L:/^tisp_defog_interrupt_static\$/d" \
+	 "D:s/^u64 noinline vae_tisp_defog_interrupt_static(/u64 noinline vae_gone(/" \
 	 "h:s/^#define vd_lw(a, pc)  .*/#define vd_lw(a, pc)  vae_lw(a, pc)/"; do
 	w=${m%%:*}; e=${m#*:}
 	cp $D/tx_isp_t41_vae_gen.inc $W/v.inc; cp $D/tx_isp_t41_dfg_gen.inc $W/d.inc; cp $D/tx_isp_t41_vae.h $W/v.h
