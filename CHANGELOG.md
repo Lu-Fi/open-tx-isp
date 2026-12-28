@@ -106,6 +106,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T32/T33 show the real i2c bus number of the sensor (openimp #2082)
+
+- `/proc/jz/sensor/sensorN/i2c_adapter` applied an offset of the sensor object to the i2c adapter; it reads
+  `client->adapter->nr` now, as stock `sinfo_show`. Guard: `tests/check_t32_sinfo_adapter_2082.sh`. Camera check owed.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer
