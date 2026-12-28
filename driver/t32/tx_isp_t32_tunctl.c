@@ -992,9 +992,20 @@ void t32_tunctl_bin_loaded(u32 ch)
 {
 	if (ch >= T32_TC_CH)
 		return;
-	if (!ch)
-		WRITE_ONCE(t32_tc_af_pend, 0);	/* the anti-flicker words are in the AE section */
 	t32_tunblk_bin_loaded(ch);
+}
+
+/*
+ * The anti-flicker request of this sensor session, for the AE section of a new bin (openimp #2596, beyond vendor).
+ * Its words (tune + 2920 / + 2922 / + 1660) are in the bin the day / night switch replaces, so the vendor loses the
+ * setting there.  Called with the AE lock held: a set in between follows on the live AE.
+ */
+bool t32_tunctl_antiflick(void *af)
+{
+	if (!READ_ONCE(t32_tc_af_pend))
+		return false;
+	memcpy(af, t32_tc[0].antiflick, sizeof(t32_tc[0].antiflick));
+	return true;
 }
 
 /*

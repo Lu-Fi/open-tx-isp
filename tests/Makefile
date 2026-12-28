@@ -5316,6 +5316,12 @@ CHECK_TARGETS += t32_binload_2442_check
 t32_binload_2442_check:
 	CC="$(CC)" sh ./check_t32_binload_2442.sh ../driver
 
+# T32/T33 the anti-flicker setting stays over a day / night bank switch (openimp #2596)
+.PHONY: t32_antiflick_keep_2596_check
+CHECK_TARGETS += t32_antiflick_keep_2596_check
+t32_antiflick_keep_2596_check:
+	CC="$(CC)" sh ./check_t32_antiflick_keep_2596.sh ../driver
+
 # T33 AE minimum EV and SetAeExpList like its own module (openimp #2181)
 .PHONY: t33_aelist_2181_check
 CHECK_TARGETS += t33_aelist_2181_check

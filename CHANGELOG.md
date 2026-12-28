@@ -351,6 +351,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
 - Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
 
+## 2026-12-28: T32 T33 keep the anti-flicker setting across a day/night switch (openimp #2596, beyond vendor)
+- The 50 Hz setting of the streamer was lost with every `SetISPRunningMode` (T32: already with the bin load right after the
+  start): the new bin's AE section replaces the words of `tisp_s_antiflick` (T + 2920 / + 2922 / + 1660). Stock has the same flaw.
+- The driver keeps the request for the sensor session and writes it into each new AE section before the flicker table is built.
+- Test: `t32_antiflick_keep_2596_check` (both builds, 7 mutants).
+
 ## 2026-12-28: T32 T33 kept exposure fits the frame of the new session (openimp #2582)
 - A restart after SetSensorFPS to a lower rate sent the last integration time (gc4653: up to 4492 lines) into the shorter frame of the
   start rate (1500 lines), and the AE took it for the exposure of the first picture. Lines and EV are now limited to the new session.
