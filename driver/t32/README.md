@@ -620,6 +620,13 @@ Online LDC at ISP init (openimp #751): as the vendor 2.2.0 when libimp sets LDC 
 `IMP_ISP_AddSensor` (`tx_isp_t32_snapldc.c`: attribute `0xc00454ba`, IPC memory + 2 * (Y + UV),
 LDC block 0x13040000 and WDMA / RDMA at `SET_ISP_IPC_MEM`); QEMU only, no picture proof (no T32 camera).
 
+## Headers no module compiles (openimp #2183)
+
+195 headers / includes in this directory (35011 lines) are not included by any `.c` file of the driver, directly or through another
+header. Every one of them is named by a host test, oracle or tool (`git grep`), so none is deleted: they are test-only (oracle
+ports of the vendor functions, the live code has its own form). The list with line counts and the first file naming each header
+is `audit/test_only_headers_1228.tsv` (script, 2026-12-28); a new header that no `.c` and no test names is dead code.
+
 ## Build
 
 ```sh
