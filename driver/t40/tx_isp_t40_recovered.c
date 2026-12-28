@@ -9465,6 +9465,7 @@ static uint regtrace_tisp_main_init_csc_version_value = 2;
 static char *regtrace_t40_tuning_bin_path = "";
 static char regtrace_t40_sensor_reg_name[32];
 static char regtrace_t40_user_bin_path[64];
+#define T40_CORE_BIN_PATH 0x554    /* core device: char path[2][64], step 68 */
 static char regtrace_t40_bin_path_buf[96];
 static const char *regtrace_t40_resolve_bin_path(void)
 {
@@ -13002,6 +13003,9 @@ static DEFINE_MUTEX(t40_pset_lock);
 static struct t40_pset t40_pset_log[T40_PSET_N];
 static u32 t40_pset_n;
 static struct task_struct *t40_pset_replayer;
+/* #2134: this session's block init is done and its kept sets are applied: from now on a set acts at once.  Until then it is
+ * kept, also while the block init runs (it would overwrite the set). */
+static bool t40_pset_live;
 static unsigned int t40_pset_rec_count, t40_pset_replay_count, t40_pset_replay_fail;
 /* read-only counters (the KERN_INFO lines are compiled out of the release build) */
 module_param_named(pset_recorded, t40_pset_rec_count, uint, 0444);
@@ -13014,7 +13018,7 @@ static bool t40_pset_wanted(const struct regtrace_isp_m0_tuning_ctrl *c)
     return c->dir == 0 && c->id != 0x08000026U &&
            c->id != TX_ISP_TUNING_CMD_T41_RUNNING_MODE &&
            c->id != TX_ISP_TUNING_CMD_T41_SENSOR_FPS &&
-           !READ_ONCE(regtrace_isp_block_init_ran) &&
+           !READ_ONCE(t40_pset_live) &&
            READ_ONCE(t40_pset_replayer) != current;
 }
 
@@ -13026,13 +13030,13 @@ static void t40_pset_drop(u32 i)
 }
 
 /* keep one set of the window; the value word is a user pointer for the struct sets, else a scalar */
-static void t40_pset_record(const struct regtrace_isp_m0_tuning_ctrl *c)
+static bool t40_pset_record(const struct regtrace_isp_m0_tuning_ctrl *c)
 {
     u8 *d = kmalloc(T40_PSET_MAX, GFP_KERNEL);
     u32 len = 0, i;
 
     if (!d)
-        return;
+        return true;
     if (c->value) {
         unsigned long left = copy_from_user(d, (const void __user *)(uintptr_t)(uint32_t)c->value, T40_PSET_MAX);
 
@@ -13043,6 +13047,11 @@ static void t40_pset_record(const struct regtrace_isp_m0_tuning_ctrl *c)
         d = NULL;
     }
     mutex_lock(&t40_pset_lock);
+    if (READ_ONCE(t40_pset_live)) {     /* the replay ended meanwhile: the caller applies it like any later set */
+        mutex_unlock(&t40_pset_lock);
+        kfree(d);
+        return false;
+    }
     if (t40_pset_n == T40_PSET_N) {
         /* full: the oldest set that a later set of the same control follows, else the oldest */
         for (i = 0; i < t40_pset_n; i++) {
@@ -13063,6 +13072,7 @@ static void t40_pset_record(const struct regtrace_isp_m0_tuning_ctrl *c)
     t40_pset_n++;
     t40_pset_rec_count++;
     mutex_unlock(&t40_pset_lock);
+    return true;
 }
 
 static void t40_pset_clear(void)
@@ -13099,7 +13109,7 @@ static int t40_pset_get(const struct regtrace_isp_m0_tuning_ctrl *c, long *ret)
     u8 *buf;
     int found = 0;
 
-    if (c->dir != 1 || !sz || READ_ONCE(regtrace_isp_block_init_ran) || READ_ONCE(t40_pset_replayer) == current)
+    if (c->dir != 1 || !sz || READ_ONCE(t40_pset_live) || READ_ONCE(t40_pset_replayer) == current)
         return 0;
     buf = kmalloc(sz, GFP_KERNEL);
     if (!buf)
@@ -13130,10 +13140,13 @@ static void t40_pset_replay(const char *where)
     if (!READ_ONCE(regtrace_isp_block_init_ran))
         return;
     mutex_lock(&t40_pset_replay_lock);
+again:
     mutex_lock(&t40_pset_lock);
     n = t40_pset_n;
     memcpy(log, t40_pset_log, n * sizeof(log[0]));
     t40_pset_n = 0;
+    if (!n)
+        WRITE_ONCE(t40_pset_live, true);
     mutex_unlock(&t40_pset_lock);
     for (i = 0; i < n; i++) {
         struct regtrace_isp_m0_tuning_ctrl k = log[i].c;
@@ -13155,6 +13168,8 @@ static void t40_pset_replay(const char *where)
                where, log[i].c.id, log[i].c.vinum, log[i].len, ret);
         kfree(log[i].d);
     }
+    if (n)
+        goto again;     /* sets that came meanwhile */
     mutex_unlock(&t40_pset_replay_lock);
 }
 
@@ -13244,6 +13259,7 @@ static void *t40_isp_proc_sd[3] T40C3;                  /* VIN, CSI, FS subdev (
 static struct proc_dir_entry *t40_isp_proc_pe[3] T40C3;
 static void t40_isp_proc_more_create(void);
 static void t40_isp_proc_more_remove(void);
+static void t40_isp_proc_core_remove(void);
 static void *regtrace_sensor_subdev;
 static void *regtrace_sensor_ops;
 static struct i2c_client *regtrace_sensor_client;
@@ -19775,6 +19791,7 @@ static void regtrace_t40_core_slake_reset(void)
     /* the reset cleared the block tables (LUTs, gates): the next session must run the block
      * init again, as the OEM does with tisp_init/tisp_main_init on every core init */
     regtrace_isp_block_init_ran = false;
+    WRITE_ONCE(t40_pset_live, false);
     regtrace_lsc_lit_session_end();
     regtrace_t40_release_reset_count++;
     regtrace_fr_mark(0xe1U, regtrace_t40_release_reset_last_ack);
@@ -20165,11 +20182,17 @@ static long regtrace_tx_isp_ioctl(struct file *file, unsigned int cmd, unsigned 
         ret = 0;
         if (copy_from_user(&bp, (const void __user *)(uintptr_t)arg, sizeof(bp)))
             ret = -EFAULT;
-        else if (bp.vinum != 0)
+        else if (bp.vinum < 0 || bp.vinum > 1)
             ret = -EINVAL;
         else {
+            uintptr_t core = regtrace_resolve_core_dev();
+
             bp.path[sizeof(bp.path) - 1] = '\0';
-            strlcpy(regtrace_t40_user_bin_path, bp.path, sizeof(regtrace_t40_user_bin_path));
+            if (bp.vinum == 0)
+                strlcpy(regtrace_t40_user_bin_path, bp.path, sizeof(regtrace_t40_user_bin_path));
+            /* #2134: stock 0x12398 keeps it in the core device, where 0xc004542b and SwitchBin without a name read it */
+            if (regtrace_is_kernel_ptr((void *)core))
+                memcpy((char *)core + T40_CORE_BIN_PATH + 68 * bp.vinum, bp.path, sizeof(bp.path));
         }
         printk(KERN_INFO "tx_isp_t40_recovered: tx-isp ioctl cmd=0x%x set default bin path=%s ret=%ld\n",
                cmd, regtrace_t40_resolve_bin_path(), ret);
@@ -21482,7 +21505,7 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
 
     pset = t40_pset_wanted(&ctrl);   /* #1360: a set before the session's block init is kept */
     if (pset)
-        t40_pset_record(&ctrl);
+        pset = t40_pset_record(&ctrl);
     else if (t40_pset_get(&ctrl, &ret))   /* #1360: and read back by a get of the same window */
         return ret;
     core = regtrace_resolve_core_dev();
@@ -21496,7 +21519,7 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
                 return -EFAULT;
             t40_antiflick_pending[0] = af[0];
             t40_antiflick_pending[1] = af[1];
-            t40_antiflick_pending_a2 = 0;
+            t40_antiflick_pending_a2 = READ_ONCE(regtrace_running_mode) ? 1U : 0U;
             t40_antiflick_pending_valid = true;
             printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick mode=%u freq=%u cached before tuning init (applied at AE init)\n",
                    af[0], af[1] & 0xffU);
@@ -21923,6 +21946,7 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
     long ret;
     static unsigned int log_count[4];
     static unsigned int skip_log_count[4];
+    static uint32_t forced_applied[4];
 
     if (!regtrace_enable_ae_sensor_apply)
         return 0;
@@ -21955,8 +21979,6 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
          * ioctl every frame-done is a 25Hz I2C storm (integration regs plus
          * the 9-register gain LUT) that eventually wedges the bus/sensor.
          */
-        static uint32_t forced_applied[4];
-
         if (forced == forced_applied[channel] && !t40_aek_resend) {
             regtrace_ae_sensor_apply_skip_clean_count[channel]++;
             return 0;
@@ -22036,6 +22058,8 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
     payload[1] = packed;
     ret = regtrace_sensor_call_sensor_ioctl(REGTRACE_TX_ISP_EVENT_SENSOR_EXPO,
                                             payload);
+    if (forced && ret)
+        forced_applied[channel] = 0;    /* #2134: the sensor did not take it: send it again */
     t40_ae_ft_add('S', packed, reason && !strcmp(reason, "fd-work"), (uint32_t)channel, (uint32_t)ret, 0);
     regtrace_ae_sensor_apply_count[channel]++;
     regtrace_ae_sensor_apply_last_ret[channel] = ret;
@@ -29071,11 +29095,7 @@ static int regtrace_register_one_misc(struct miscdevice *misc, int *registered)
     }
 
     ret = misc_register(misc);
-    if (ret == -EBUSY || ret == -EEXIST) {
-        printk(KERN_INFO "tx_isp_t40_recovered: /dev/%s already exists, leaving it in place\n", misc->name);
-        return 0;
-    }
-    if (ret) {
+    if (ret) {      /* also when another ISP module owns the name: this one must not stay loaded without its nodes (#2134) */
         printk(KERN_ERR "tx_isp_t40_recovered: failed to create /dev/%s: %d\n", misc->name, ret);
         return ret;
     }
@@ -34770,7 +34790,7 @@ uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2)
         return ret;
     }
     if (!req.given)
-        sprintf(req.path, (const char *)(dev + 1364 + a0 * 68), 0);
+        sprintf(req.path, (const char *)(dev + T40_CORE_BIN_PATH + a0 * 68), 0);
     if (*(uint32_t *)(dev + 296 + a0 * 4) != 4) {
         isp_printf(2, t40_1138_18, t40_1138_17, 1193, t40_1138_17, 1193);
         return 0;
@@ -35267,7 +35287,7 @@ static int t40_s_ctrl_day_night(uint32_t vin, void **tuning, uintptr_t user)
  * control is copied from user space into one frame block (largest 0x5c bytes) and handed to its tisp_* setter; a
  * failed copy is logged with the OEM function name and line and its byte count returned.  Unknown ids: -1.
  * Open differences (kept from the former body, each documented at its helper):
- *  - 0x8000077 autozoom refused (t40_az_set), 0x8000080 CCM / 0x8000096 CSC through the literal-state
+ *  - 0x8000077 autozoom has its own implementation (t40_az_set), 0x8000080 CCM / 0x8000096 CSC through the literal-state
  *    implementations unless t40_csc_unsafe=1, 0x8000014 face AWB stored per channel (OEM setter empty);
  *  - channel 0: 0x8000024 AE scene, 0x8000035 face AE and 0x800009a AE speed drive the frame AE (T40-AE-API);
  *  - 0x8000054 WDR output mode is a stored flag (T40-WDR-OUTMODE-SHADOW), 0x80000a2 sets the OSD counter only
@@ -35340,7 +35360,8 @@ int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
         ret = copy_from_user(buf, (const void __user *)user, 8);
         if (ret)
             return T40_CFU_ERR("tx_isp_flicker_s_attr", 0x222, ret);
-        ret = (int)tisp_s_antiflick(vin, (uintptr_t)buf, T40_TCTL_U32(tuning, vin, 0x20));
+        ret = (int)tisp_s_antiflick(vin, (uintptr_t)buf,
+                                    vin ? T40_TCTL_U32(tuning, vin, 0x20) : READ_ONCE(regtrace_running_mode) ? 1U : 0U);
         if (ret)
             isp_printf(1, "[ %s:%d ] set control failed!!!\n", "tx_isp_flicker_s_attr", 0x226);
         return ret;
@@ -39247,7 +39268,7 @@ noinline ssize_t t40_video_input_cmd_set(struct file *file, const char __user *u
         seq_printf(m, "don't have active sensor, please set sensor firstly!\n");
         return 0;   /* OEM */
     }
-    buf = kzalloc(count + 1, GFP_KERNEL);
+    buf = kzalloc(count + 2, GFP_KERNEL);   /* + 2: "r sen_reg" without a register is read from buf + 10 (#2134) */
     if (!buf)
         return -ENOMEM;
     if (copy_from_user(buf, ubuf, count)) {
@@ -39606,6 +39627,21 @@ static void t40_isp_proc_more_remove(void)
             proc_remove(t40_isp_proc_pe[i]);
             t40_isp_proc_pe[i] = NULL;
         }
+    }
+}
+
+/* /proc/jz/isp/isp-m0 points at the core object and the module's fops: before the object goes (remove, failed probe #2134) */
+static void t40_isp_proc_core_remove(void)
+{
+    t40_isp_proc_vic_remove();
+    t40_isp_proc_more_remove();
+    if (t40_isp_proc_m0) {
+        proc_remove(t40_isp_proc_m0);
+        t40_isp_proc_m0 = NULL;
+    }
+    if (t40_isp_proc_dir_rm) {
+        proc_remove(t40_isp_proc_dir_rm);
+        t40_isp_proc_dir_rm = NULL;
     }
 }
 
@@ -40427,6 +40463,7 @@ label_f2b8:
         var_38_1 = *(uint8_t *)((char *)s5_1 + 2);
         isp_printf(2, "[%s %d] Failed to init isp module(%d.%d)\n", "tx_isp_fs_probe", 51249, 0, 0);   /* OEM line constant */
         result = -ENOMEM;
+        fs_isp_ch0_pdtime = 0;
         private_kfree(v0);
     }
 
@@ -42088,9 +42125,8 @@ int32_t tx_isp_video_s_stream(void *link_arg, int32_t user_addr)
         return -EFAULT;
     }
 
-    /* The lifted slot counter stepped in bytes and compared the byte offset
-     * with 16, so it visits the four 4-byte slots at byte offsets 0..12.  Keep
-     * that exact arithmetic (bit-exact with the lifted OEM slot loop). */
+    /* Stock 0x11704 walks all 16 slots.  Here slot 15 is the sensor, whose stream belongs to STREAMON / STREAMOFF of the
+     * frame channels, so only slots 0..3 are asked (docs/BEYOND_VENDOR.md, openimp #2134). */
     for (slot_offset = 0; slot_offset != 16; slot_offset += 4) {
         struct t40_video_stream_subdev *sd =
             *(struct t40_video_stream_subdev **)((char *)link_arg +
@@ -42111,7 +42147,7 @@ int32_t tx_isp_video_s_stream(void *link_arg, int32_t user_addr)
             char *unwind;
 
             isp_printf(2, "[%s %d] s_stream error\n", "?", 53812);
-            unwind = (char *)link_arg + (slot_offset << 2);
+            unwind = (char *)link_arg + slot_offset;
             initarg[0] = 0;   /* OEM: initarg.enable = 0 for the unwind */
             while (unwind != (char *)link_arg) {
                 struct t40_video_stream_subdev *prev;
@@ -43150,7 +43186,7 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
             return 0;
         }
         core = *(uint32_t *)(*(uint32_t *)(dev + 0x30) + 0x10c);
-        sprintf((char *)&req[1], (const char *)(core + 0x554 + 68 * req[0]));
+        sprintf((char *)&req[1], (const char *)(core + T40_CORE_BIN_PATH + 68 * req[0]));
         if (private_copy_to_user(arg, (int32_t)(uintptr_t)req, 68) != 0) {
             T40_IOC_ERR(T40_IOC_COPY_TO, "tx_isp_get_default_bin_path", 0x736);
             return -EFAULT;
@@ -45345,7 +45381,9 @@ static uint32_t regtrace_tiziano_load_parameters_safe(uint32_t channel,
     uint32_t payload_len;
     int ret = 0;
 
-    (void)path_arg;
+    /* #2134: SwitchBin names the file: { given, char name[64] }; stock tiziano_load_parameters opens name */
+    if (path_arg && ((const char *)path_arg)[4])
+        path = (const char *)path_arg + 4;
 
     regtrace_tiziano_param_load_count++;
     regtrace_tiziano_param_load_ret = 0;
@@ -45396,14 +45434,18 @@ static uint32_t regtrace_tiziano_load_parameters_safe(uint32_t channel,
         goto out_free;
     }
 
+    mutex_lock(&regtrace_t40_running_mode_lock);
     memcpy(regtrace_tisp_param_day_buf, bin + REGTRACE_TISP_BIN_HEADER_BYTES,
            REGTRACE_TISP_PARAM_BYTES);
     memcpy(regtrace_tisp_param_night_buf,
            bin + REGTRACE_TISP_BIN_HEADER_BYTES + REGTRACE_TISP_PARAM_BYTES,
            REGTRACE_TISP_PARAM_BYTES);
     memset(regtrace_tisp_param_status_buf, 0xff, REGTRACE_TISP_STATUS_BYTES);
-    memcpy(regtrace_tisp_param_n_buf, regtrace_tisp_param_day_buf,
-           REGTRACE_TISP_PARAM_BYTES);
+    /* a running stream keeps its bank: the day/night event of SwitchBin copies the one of the current mode (stock 0x1dad8) */
+    if (!path_arg)
+        memcpy(regtrace_tisp_param_n_buf, regtrace_tisp_param_day_buf,
+               REGTRACE_TISP_PARAM_BYTES);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
 
     memset(regtrace_tisp_param_tsbin_buf, 0, REGTRACE_TISP_TSBIN_BYTES);
     strlcpy(regtrace_tisp_param_tsbin_buf, "4.01", 8);
@@ -45980,8 +46022,7 @@ int64_t tisp_sec_init(uintptr_t sec_ctx, uint32_t sec_arg)
  * The lift declared the two mask words as never-assigned pointers (var_14[0] = 0: kernel oops on every
  * SwitchBin), read the status pointer itself instead of the status word and had the branches inverted.
  * Deviation: the open loader (regtrace_tiziano_load_parameters_safe) has no per-bin module masks; it
- * marks every module in the status block, so the masks are taken from the status words it wrote.  It
- * also loads the configured bin path, not attr->name (gap of the open loader, see the README). */
+ * marks every module in the status block, so the masks are taken from the status words it wrote. */
 uint32_t tisp_core_switch_bin(int32_t bank, int32_t *bin_attr)
 {
     const uint32_t *st;
@@ -66872,6 +66913,7 @@ int tx_isp_core_probe(struct platform_device *pdev)
     return 0;
 
 deinit:
+    t40_isp_proc_core_remove();
     tx_isp_subdev_deinit(core);
     ret = -EINVAL;
 free_core:
@@ -68092,9 +68134,8 @@ int32_t tx_isp_t40_core_init(void)
             return 0;
         }
 
-        if (ret && bootstrap_ret)
-            return ret;
-        return bootstrap_ret;
+        regtrace_panic_dump_unregister();
+        return ret;
     }
 }
 
@@ -68318,6 +68359,7 @@ int tx_isp_fs_remove(struct platform_device *pdev)
     state->channel_count = 0;
     tx_isp_subdev_deinit((uintptr_t)fs);
     private_platform_set_drvdata(pdev, NULL);
+    fs_isp_ch0_pdtime = 0;
     private_kfree(state);
     return 0;
 }
@@ -68393,17 +68435,7 @@ int tx_isp_core_remove(struct platform_device *pdev)
     }
     regtrace_fr_mark(0x97, 0);
 
-    /* /proc/jz/isp/isp-m0 points at this object and the module's fops */
-    t40_isp_proc_vic_remove();
-    t40_isp_proc_more_remove();
-    if (t40_isp_proc_m0) {
-        proc_remove(t40_isp_proc_m0);
-        t40_isp_proc_m0 = NULL;
-    }
-    if (t40_isp_proc_dir_rm) {
-        proc_remove(t40_isp_proc_dir_rm);
-        t40_isp_proc_dir_rm = NULL;
-    }
+    t40_isp_proc_core_remove();
 
     sd_obj = drv_obj;
     /* OEM: kfree(core->chans (+0x274, n * 216 bytes from the probe)); the lift freed NULL */
