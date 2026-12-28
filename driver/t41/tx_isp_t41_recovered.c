@@ -14522,6 +14522,8 @@ static int t41_dn_bank = 0x3fffff;
 module_param(t41_dn_bank, int, 0644);
 MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib, 20 ae + defog at the next AE frame, 21 hldc); 0 = off");
 static u32 t41_dn_frame_pending;	/* BIT(31) | mode: AE + defog part, AE frame worker */
+static u32 t41_vae_antiflick_user;	/* last SetAntiFlickerAttr: BIT(31) | mode | frequency << 8, 0 = none */
+static u32 t41_vae_antiflick_pending;	/* the AE frame worker writes it to the AE bank with its next frame */
 static unsigned int t41_clm;
 static void t41_clm_frame(unsigned int ct);
 static unsigned int t41_dn_bank_mode;
@@ -14617,6 +14619,9 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 		ret = tisp_params_copy(0, bank, global_wdr_en, 0,
 				       ((unsigned char *)&dnw)[mode ? 3 : 1]);
 		memcpy(dst, keep, sizeof(keep));
+		/* the copy also replaced the anti-flicker words (#2579) */
+		if (READ_ONCE(t41_vae_antiflick_user))
+			WRITE_ONCE(t41_vae_antiflick_pending, 1);
 		{
 			/* #1425 L1: stock 0x6bb0c..0x6bb68: POS word from bytes 36..67 of
 			 * the copied bank, latched for the next frame (reg 0x6c) when the
@@ -25285,6 +25290,8 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     }
     t41_note(
            "t41: tisp-core load exit ret=0\n");
+    if (READ_ONCE(t41_vae_antiflick_user))	/* fresh banks: the request goes on top again (#2579) */
+        WRITE_ONCE(t41_vae_antiflick_pending, 1);
 
     params = *params_slot;
     t41_note(
@@ -41370,6 +41377,7 @@ void tisp_disable_tuning(void)
 	if (tisp_tattr) {
 		private_vfree((const void *)(uintptr_t)tisp_tattr);
 		tisp_tattr = 0;
+		WRITE_ONCE(t41_vae_antiflick_user, 0);
 	}
 }
 
@@ -41678,9 +41686,10 @@ int32_t tisp_s_wdr_en(uint32_t ch, uint32_t en, uint32_t mode)
  * lines on sc5336 at 50 Hz) and a comp change (start-EV re-seed, stock too) dipped to a few lines.
  * The request is applied by the AE frame worker at its next frame (no race with a running
  * tisp_ae_tune); until then Get reports the request.
+ * Beyond vendor (#2579): the request stays across a day/night switch and a sensor restart, until the
+ * last close of the tuning node.  Stock loses it, the bank copy replaces the words.
  */
 u64 vae_tisp_ae_clac_deflicker_cfg(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
-static u32 t41_vae_antiflick_pending;	/* BIT(31) | mode | frequency << 8 */
 /* T41-VAE-ANTIFLICK-BEGIN */
 static void t41_vae_antiflick_apply(u32 *info, unsigned char *cache, u32 mode, u32 freq)
 {
@@ -41755,9 +41764,9 @@ static void t41_vae_antiflick_poll(u32 *info, unsigned char *cache)
 {
 	u32 p;
 
-	if (!READ_ONCE(t41_vae_antiflick_pending))
+	if (!READ_ONCE(t41_vae_antiflick_pending) || !xchg(&t41_vae_antiflick_pending, 0))
 		return;
-	p = xchg(&t41_vae_antiflick_pending, 0);
+	p = READ_ONCE(t41_vae_antiflick_user);
 	if (p & BIT(31))
 		t41_vae_antiflick_apply(info, cache, p & 0xffU, (p >> 8) & 0xffU);
 }
@@ -41774,7 +41783,7 @@ int32_t tisp_g_antiflick(uint32_t channel, uintptr_t out_attr)
         u32 *info = (u32 *)(uintptr_t)ae_info[0];
         u32 mode = 0, freq = 0;
 
-        request = READ_ONCE(t41_vae_antiflick_pending);
+        request = READ_ONCE(t41_vae_antiflick_pending) ? READ_ONCE(t41_vae_antiflick_user) : 0;
         if (request & BIT(31)) {
             mode = request & 0xffU;
             freq = (request >> 8) & 0xffU;
@@ -41814,8 +41823,10 @@ int32_t tisp_s_antiflick(uint32_t channel, uintptr_t in_attr)
         (attr->mode && attr->frequency != 50 && attr->frequency != 60))
         return -EINVAL;
     if (t41_vendor_ae > 0) {		/* openimp #1259: stock 0x2b798, applied by the AE frame worker */
-        WRITE_ONCE(t41_vae_antiflick_pending,
+        WRITE_ONCE(t41_vae_antiflick_user,
                    BIT(31) | attr->mode | (attr->mode ? (u32)attr->frequency << 8 : 0));
+        smp_wmb();
+        WRITE_ONCE(t41_vae_antiflick_pending, 1);
         return 0;
     }
     if (t41_safe_ae_controller <= 0)

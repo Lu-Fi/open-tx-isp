@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T41 keeps the anti-flicker setting across a day/night switch and a sensor restart (openimp #2579)
+
+- timps sets 50 Hz at every start, but `/proc/jz/isp/isp-m0` read `Antiflicker : disable freq: 0` and the AE used any
+  integration time. The setting reached the AE bank and was wiped by the parameter bank copy that follows
+  `SetISPRunningMode` (also at the start). Stock has the same flaw (`tisp_day_or_night_event` 0x6ba10 copies over the
+  words of `tisp_ae_api_set_antiflick` 0x2b798), so this is beyond vendor.
+- The driver keeps the request until the last close of the tuning node and writes it to every new bank.
+- T41 .34 (sc5336, 30 fps, 540 lines per 10 ms): integration time 1792 lines before, 540 / 1620 now, also after the
+  switch to night; picture unchanged otherwise.
+- Guard: `tests/check_t41_antiflick_keep_2579.sh`, 8 mutants.
+
 ## 2026-12-28: T41 flight recorder only writes into rmem= (openimp #1946)
 
 - `t41_fr_phys` (diagnostic, off by default) was checked against 512 MB only: a wrong address was cleared and written on
