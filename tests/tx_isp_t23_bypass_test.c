@@ -77,15 +77,17 @@ int main(void)
 	CHECK(r.busy_n == 1 && r.free_n == 4);
 	CHECK(r.bad_addr == 0 && r.delivered == 2);
 
-	/* done with an address no bank holds: the head is still completed once
-	 * per loop pass, the rest is counted as bad; no buffer is lost */
+	/* done with an address no bank holds: nothing is delivered, the
+	 * buffers stay loaded and the next known address ends them (#2107) */
 	init_rings(&r);
 	for (i = 0; i < 2; i++)
 		t23_bp_qbuf(&r, A(i), &ld);
 	t23_bp_start(&r);
 	n = t23_bp_done(&r, 0xdeadbee8U, out, 8, lds, &nl);
-	CHECK(n == 2 && out[0] == A(0) && out[1] == A(1));
-	CHECK(r.bad_addr == 1 && r.busy_n == 0 && r.free_n == 5);
+	CHECK(n == 0 && nl == 0);
+	CHECK(r.bad_addr == 1 && r.busy_n == 2 && r.free_n == 3);
+	n = t23_bp_done(&r, A(0), out, 8, lds, &nl);
+	CHECK(n == 1 && out[0] == A(0) && r.busy_n == 1);
 
 	/* more buffers than banks: the rest waits and is loaded as banks free up */
 	init_rings(&r);

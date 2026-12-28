@@ -6496,3 +6496,9 @@ t20_switches_1958_check:
 CHECK_TARGETS += t23_abi_2110_check
 t23_abi_2110_check:
 	python3 ./t23_abi_2110.py --mutate
+
+# openimp #2107: T23 misc-ivdc checks, IVDC init timeout, snapraw exclusion, held buffers, lock sizes
+.PHONY: t23_lows2_2107_check
+CHECK_TARGETS += t23_lows2_2107_check
+t23_lows2_2107_check:
+	python3 ./t23_lows2_2107.py --mutate
