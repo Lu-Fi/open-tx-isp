@@ -15884,7 +15884,7 @@ static const size_t t21_tisp_stats_size[5] = {
 };
 
 #include "tx_isp_t21_stats_guard.h"
-static bool t21_stats_guard;
+static bool t21_stats_guard = true; /* image 0120 only, never merge */
 module_param_named(stats_guard, t21_stats_guard, bool, 0444);
 MODULE_PARM_DESC(stats_guard, "1: diagnostic guard pages around the ISP statistics buffers (openimp #1083), default 0");
 module_param_named(stats_guard_hits, t21_sg_hits, uint, 0444);
