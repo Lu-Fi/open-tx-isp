@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 picture controls keep their attribute byte, hue 0 like stock (openimp #2132)
+
+- `tisp_set_saturation`, `_contrast`, `_sharpness`, `_brightness` and `_bcsh_hue` store the user byte in the tuning attribute block
+  (offsets 0, 3, 6, 9, 12 + input) as the stock module does; the store was missing. No visible effect, nothing reads the bytes yet.
+- Hue 0 turned the colours by 0 degrees, stock turns by 1 (signed division, 0x6af78). All other values were equal.
+- Hand specs with valid blocks for these controls, the WDR block setter (#1758) and the GIB gain update (#2133): equal to stock.
+  The automatic specs ran them on NULL blocks. Three rows in docs/BEYOND_VENDOR.md.
+- Test: `check_t40_user_ctrl_2132.sh` (red before, 5 mutants). Host proof only.
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
