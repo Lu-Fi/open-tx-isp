@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0
 """gen_t40_wdr_regs_539.py --vendor-ko <stock tx-isp-t40.ko> --host-bin <tests/t40_wdr_regs_539 host> [--cases 600]
 openimp #539 / #1693: runs the unmodified vendor tisp_wdr_default_reg_refresh / tisp_wdr_direct_reg_refresh /
-tisp_wdr_softout_reg_refresh / tisp_wdr_param_array_get (b311092b 0x3e228 / 0x3e618 / 0x3e98c / 0x42340) in Unicorn on the records `host --emit N` writes,
+tisp_wdr_softout_reg_refresh / tisp_wdr_param_array_get / _set (b311092b 0x3e228 / 0x3e618 / 0x3e98c / 0x42340 / 0x42e98) in Unicorn on the records `host --emit N` writes,
 for channel 0 and 1 on one state, system_reg_write trapped and logged like tests/t40_wdr_regs_539/host.c, and stores
 per case the FNV-1a 64 hash of the outputs in tests/t40_wdr_regs_539/expected.txt.  No vendor bytes go into the file."""
 import argparse, os, struct, subprocess, sys
@@ -34,7 +34,7 @@ def hook(uc, addr, size, ud):
 w = e.symaddr["system_reg_write"]
 e.uc.hook_add(UC_HOOK_CODE, hook, begin=w, end=w)
 FNS = ("tisp_wdr_default_reg_refresh", "tisp_wdr_direct_reg_refresh", "tisp_wdr_softout_reg_refresh",
-       "tisp_wdr_param_array_get")
+       "tisp_wdr_param_array_get", "tisp_wdr_param_array_set")
 dst, lenp = e.alloc(TOOL + 16), e.alloc(16)
 
 out = []
@@ -47,6 +47,9 @@ for k in range(a.cases):
         for chan in (0, 1):
             del log[:]
             e.write(dst, b"\xa5" * (TOOL + 16)); e.write(lenp, b"\x5a" * 4)
+            if fi == 4:     # setter: the other channel's bytes, deghost on or off, as in host.c
+                s = bytearray(e.read(blk[chan ^ 1] + TOOL, TOOL)); s[1313] = r[2 * BLK + chan] & 1
+                e.write(dst, bytes(s))
             res = e.call(fn, chan, dst, lenp)
             if res.stop or e.unmapped: sys.exit("case %d %s(%d): vendor stopped %s %s" % (k, fn, chan, res.stop, e.unmapped))
             parts = [struct.pack("<II", res.v0 if fi >= 2 else 0, len(log)), b"".join(struct.pack("<II", *x) for x in log),

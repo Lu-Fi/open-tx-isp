@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * t40_wdr_regs_539 host guard: tisp_wdr_default_reg_refresh, tisp_wdr_direct_reg_refresh,
- * tisp_wdr_softout_reg_refresh and tisp_wdr_param_array_get of driver/t40/tx_isp_t40_recovered.c (openimp #539 / #1693,
+ * tisp_wdr_softout_reg_refresh and tisp_wdr_param_array_get / _set of driver/t40/tx_isp_t40_recovered.c (openimp #539 / #1693,
  * extracted into t40_wdr_regs.c / t40_wdr_get.c by the test script) against frozen vendor results.
- * expected.txt: per case the FNV-1a 64 hash of the vendor outputs of the eight calls (four functions, channel 0
+ * expected.txt: per case the FNV-1a 64 hash of the vendor outputs of the ten calls (five functions, channel 0
  * and 1, in that order on one state): register write log, the four blocks, deghost_en, wdr_lce_para, the
  * soft-out / getter return value, the getter's destination and length word.  Made by
  * tools/gen_t40_wdr_regs_539.py from the records `host --emit N` writes (vendor tx-isp-t40.ko b311092b
- * 0x3e228 / 0x3e618 / 0x3e98c / 0x42340 in Unicorn, system_reg_write trapped like here).
+ * 0x3e228 / 0x3e618 / 0x3e98c / 0x42340 / 0x42e98 in Unicorn, system_reg_write trapped like here).
  * Usage: host [EXPECTED]   |   host --emit N > records
  */
 #include <errno.h>
@@ -138,7 +138,7 @@ static uint64_t run(struct rec *r)
 	memcpy(&deghost_en, r->deg, 4);
 	memcpy(wdr_lce_para, r->lce, 12);
 	h = 0xcbf29ce484222325ULL;
-	for (fn = 0; fn < 4; fn++) {
+	for (fn = 0; fn < 5; fn++) {
 		for (chan = 0; chan < 2; chan++) {
 			int32_t ret = 0;
 
@@ -149,7 +149,11 @@ static uint64_t run(struct rec *r)
 				(void)tisp_wdr_direct_reg_refresh(chan);
 			else if (fn == 2)
 				ret = tisp_wdr_softout_reg_refresh(chan);
-			else {
+			else if (fn == 4) {	/* setter: the other channel's bytes, deghost on or off */
+				memcpy(dst, r->blk[chan ^ 1] + TOOL, TOOL);
+				dst[1313] = r->deg[chan] & 1;
+				ret = tisp_wdr_param_array_set(chan, (uint32_t)(uintptr_t)dst);
+			} else {
 				memset(dst, 0xa5, TOOL + 16);
 				len = 0x5a5a5a5a;
 				ret = tisp_wdr_param_array_get(chan, (uint32_t)(uintptr_t)dst, (uintptr_t)&len);

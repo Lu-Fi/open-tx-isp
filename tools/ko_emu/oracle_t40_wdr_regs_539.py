@@ -27,7 +27,8 @@ ap.add_argument("--n", type=int, default=1500); ap.add_argument("--seed", type=i
 a = ap.parse_args()
 
 FNS = (("tisp_wdr_default_reg_refresh", 0x3e228, 0x3f0), ("tisp_wdr_direct_reg_refresh", 0x3e618, 0x374),
-       ("tisp_wdr_softout_reg_refresh", 0x3e98c, 0x25f0), ("tisp_wdr_param_array_get", 0x42340, 0x51c))
+       ("tisp_wdr_softout_reg_refresh", 0x3e98c, 0x25f0), ("tisp_wdr_param_array_get", 0x42340, 0x51c),
+       ("tisp_wdr_param_array_set_intel", 0x4285c, 0x63c))
 TOOL, USED = 2668, 13980
 PTRS = ("main_wdr_tool_para", "main_wdr_used_para", "seco_wdr_tool_para", "seco_wdr_used_para")
 SIZES = (TOOL, USED, TOOL, USED)
@@ -88,6 +89,7 @@ def run(e, fi, chan, case):
     for p, b in zip(e.blk, blocks): e.write(p, b)
     e.write(e.addr("deghost_en"), dg); e.write(e.addr("wdr_lce_para"), lce)
     e.write(e.dst, b"\xa5" * (TOOL + 16)); e.write(e.lenp, b"\x5a" * 16)
+    if fi == 4: e.write(e.dst, blocks[3 - 2 * chan][:1313] + bytes([dg[chan] & 1]) + blocks[3 - 2 * chan][1314:TOOL])   # setter: the other channel's bytes
     r = e.call(FNS[fi][0], chan, e.dst, e.lenp)
     if r.stop or e.unmapped:
         u = e.unmapped; e.unmapped = None
