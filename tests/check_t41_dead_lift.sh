@@ -53,6 +53,9 @@ run() {  # $1 = driver dir
 	return 0
 }
 run "$d" || exit 1
+# openimp #1865: stock stores 0 to chx_shd_flags at every scaler start (0x63420) and never reads it; without "used" GCC
+# drops the variable and the stores as soon as the last dead reader is removed
+grep -q 'chx_shd_flags __attribute__((used))' "$d/tx_isp_t41_recovered.c" || { echo "check_t41_dead_lift: chx_shd_flags is not marked used (#1865)"; exit 1; }
 if [ $mut = 1 ]; then
 	m=0; n=0
 	mutant() {  # $1 = name, stdin = sed script applied to tx_isp_t41_recovered.c
