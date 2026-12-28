@@ -8601,7 +8601,15 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
     active1 = raw1 & ~readl(regs + 0x1ec);
     writel(active0, regs + 0x1f0);
     writel(active1, regs + 0x1f4);
-    if ((active0 & 0x10) && t41_vic_frame_sync_work > 0) {
+    if ((active0 & 0x10) && ae_kthread_num == 1) {
+        /* stock 0x5440..0x547c: isp-m0 "ae_kthread 1", the FIFO worker does the frame start (openimp #1906) */
+        if (*(uint8_t *)&ae_process_end_flag == 1) {
+            private_complete((struct completion *)&fs_work_comp);
+            *(uint8_t *)&ae_process_end_flag = 0;
+        } else {
+            *(uint8_t *)&vic_start_flag = 1;
+        }
+    } else if ((active0 & 0x10) && !ae_kthread_num && t41_vic_frame_sync_work > 0) {
         /* Review2 L11: stock queue_work_on(2) is WORK_CPU_UNBOUND only
          * with NR_CPUS=2; queue_work() is that on any kernel. */
         int queued = queue_work(system_wq,
@@ -8679,17 +8687,15 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
                *(uint32_t *)(vic + 0x1d4),
                *(uint32_t *)(vic + 0x1d8),
                *(uint32_t *)(vic + 0x1dc));
-    /* MDMA done (ISP bypass): VIC status 1 bits 0/1 are the frame
-     * channel DMA completions, OEM isp_vic_interrupt_service_routine. */
-    if (isp_bypass_graph && dump_vsd == (uint32_t)(uintptr_t)vic) {
-        if (active1 & 0x1) {
-            ++*(uint32_t *)(vic + 0x1e0);
-            vic_mdma_irq_function((uintptr_t)vic, 0, 0);
-        }
-        if (active1 & 0x2) {
-            ++*(uint32_t *)(vic + 0x1e4);
-            vic_mdma_irq_function((uintptr_t)vic, 0, 1);
-        }
+    /* MDMA done: VIC status 1 bits 0/1, for the ISP bypass banks and for isp-w02 snapraw (stock 0x5344..0x53a0
+     * has no condition; the function returns at once when neither is active; openimp #1906). */
+    if (active1 & 0x1) {
+        ++*(uint32_t *)(vic + 0x1e0);
+        vic_mdma_irq_function((uintptr_t)vic, 0, 0);
+    }
+    if (active1 & 0x2) {
+        ++*(uint32_t *)(vic + 0x1e4);
+        vic_mdma_irq_function((uintptr_t)vic, 0, 1);
     }
     /* openimp #1112: stock 0x3ef8 counts "dma chid ovf" (VIC status 1 bit 3) in vic_err[10] */
     if (active1 & 0x8)
@@ -30745,10 +30751,10 @@ int64_t tisp_gamma_interp_by_ev(uint32_t channel, uint32_t unused,
 	if (!t41_kernel_data_ptr(info) || !t41_kernel_data_ptr(params))
 		return -EINVAL;
 
-	if (t41_gamma_strength(params, T41_GAMMA_PARAM_BYTES, ev, high_ev, &strength))
-		return -EINVAL;
 	ctx = (struct t41_gamma_info *)(void *)info;
 	ctx->ev = ev;
+	if (t41_gamma_strength(params, T41_GAMMA_PARAM_BYTES, ev, high_ev, &strength))
+		return 2;	/* stock 0x42b28: two equal knots, no change (openimp #1906) */
 	if (ctx->strength == strength && !force)
 		return 1;
 	ctx->strength = strength;
@@ -39851,7 +39857,7 @@ int64_t ae_process_kthread(void)
             *(uint8_t *)&vic_start_flag = 0;
             private_complete((struct completion *)&fs_work_comp);
         } else {
-            /* Only the OEM ISR consumes this; the compiled ISR drops it. */
+            /* consumed by the frame start step of the VIC interrupt */
             *(uint8_t *)&ae_process_end_flag = 1;
         }
     }
