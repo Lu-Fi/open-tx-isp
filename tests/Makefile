@@ -5062,6 +5062,11 @@ CHECK_TARGETS += t40_abi_2134_check
 t40_abi_2134_check:
 	sh ./check_t40_abi_2134.sh --mutate ../driver/t40
 
+.PHONY: t40_blocks_2133_check
+CHECK_TARGETS += t40_blocks_2133_check
+t40_blocks_2133_check:
+	sh ./check_t40_blocks_2133.sh --mutate ../driver/t40
+
 .PHONY: t40_unload_2127_check
 CHECK_TARGETS += t40_unload_2127_check
 t40_unload_2127_check:

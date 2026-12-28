@@ -980,6 +980,30 @@ static void t40_lce_tgain_update(uint32_t tgain)
 	t40_lce_gain_strengths(t40_lce);
 }
 
+/* OEM tisp_lce_top_change_state 0x4bb70 (SetModuleControl toggles TOP bit 21 or 7): start from the identity curves when tool word 2
+ * is 1, else only ask for a refresh */
+static void t40_lce_top_change(void)
+{
+	T40_STAT_EVENT_LOCK();
+	if (regtrace_t40_lce_active && t40_lce) {
+		uint32_t start;
+
+		memcpy(&start, t40_lce->tool + 8, 4);
+		if (start == 1)
+			t40_lce_identity(t40_lce);
+		t40_lce_refresh = start == 1 ? 3 : 4;
+	}
+	T40_STAT_EVENT_UNLOCK();
+}
+
+/* OEM lce_debug[2]: interrupts without statistics, interrupts with both RAMs full */
+static void t40_lce_debug_get(void *dst)
+{
+	uint32_t n[2] = { t40_lce_idle_irqs, t40_lce_dual_irqs };
+
+	memcpy(dst, n, 8);
+}
+
 /* module exit / session end: unhook IRQ 8 and event 0x10, free the state */
 static void t40_lce_cleanup(void)
 {
