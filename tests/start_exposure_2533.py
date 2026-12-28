@@ -87,6 +87,7 @@ int memcmp(const void *a, const void *b, size_t n) { const volatile uint8_t *p =
 static void put(const char *s) { int n = 0, r; while (s[n]) n++; __asm__ volatile("int $0x80" : "=a"(r) : "0"(4), "b"(1), "c"(s), "d"(n) : "memory"); }
 #define module_param_named(a, b, c, d)
 #define MODULE_PARM_DESC(a, b)
+#define TX_ISP_AE_APICAL_TOP_BINS 8
 #define __packed __attribute__((packed))
 #include "tx_isp_t20_fsm.h"
 #define OK(c) do { if (!(c)) { put(#c "\n"); bad = 1; } } while (0)
@@ -96,7 +97,7 @@ static int32_t pi[2] = { 100, 40 }, bank;
 #define _GET_UINT_PTR(i) ((uintptr_t)&pi[bank])
 #define APICAL_READ_32(r) (1500u << 16)
 static int32_t log2_fixed_to_fixed(uint32_t v, int a, int b) { int n = 0; (void)a; (void)b; while (v >>= 1) n++; return n << 16; }
-static uint32_t math_exp2(uint32_t v, int a, int b) { (void)a; (void)b; return v; }
+static uint32_t math_exp2(uint32_t v, int a, int b) { uint32_t f = (1u << a) + (v & ((1u << a) - 1)); int n = (int)(v >> a) + b - a; return n < 0 ? f >> -n : f << n; }
 static int64_t div64_s64(int64_t a, int64_t b) { return (int64_t)((long double)a / b); }
 static int32_t t20_ae_speed_custom[2];
 static struct { int x; } t20_ae_apical;
@@ -126,7 +127,7 @@ int main(void)
 	session(); bank = 1;		/* another tuning bank: the exposure counts, not the integrator */
 	e = frame(-900000); OK(e >= last - 1 && e <= last);		/* the picture of the mode table does not move it */
 	for (i = 1; i < 4; i++) { e = frame(-900000); OK(e >= last - 1 && e <= last); }
-	e = frame(-40000); OK(e >= last - 2001 && e <= last - 1999);	/* then the AE runs */
+	e = frame(-30000); OK(e >= last - 1501 && e <= last - 1499);	/* then the AE runs */
 	last = e;
 	session(); ae.integrator_a = 40 * 777; e = frame(0); OK(e == 777);	/* a preset of the integrator (API) wins */
 	for (i = 0; i < 50; i++) last = frame(100000);
@@ -140,6 +141,33 @@ int main(void)
 	}
 	stab.global_manual_exposure = 1; stab.global_manual_exposure_time = 1; frame(0); stab.global_manual_exposure = 0;
 	last = t20_ae_last.exposure_log2; OK(last == 400);		/* a manual exposure is not kept */
+	/* openimp #2591: a night exposure in a lit scene; error = log2(target / mean), clipped 2.5 stops above the target, seen 3 frames late */
+	{
+		static const int32_t over[4] = { 7 << 16, 9 << 16, 1 << 16, 3 << 16 };
+		int32_t d[4], err, white, good;
+		int k;
+
+		p->again_log2_max = 8 << 16;
+
+		t20_ae_session_key(&ctx, t20_ae_last.key);
+		for (k = 0; k < 4; k++) {
+			t20_ae_last.exposure_log2 = 20 << 16;
+			t20_ae_session_key(&ctx, t20_ae_last.key);
+			session(); ae.integrator_a = ae.integrator_b = 0;
+			d[0] = d[1] = d[2] = d[3] = 20 << 16;
+			for (i = 0, white = 0, good = 0; i < 60; i++) {
+				err = (20 << 16) - over[k] - d[0];
+				ae.hist_total = 1000; ae.hist[255] = err < -(5 << 15) ? 900 : 0;
+				if (err < -(5 << 15)) { err = -(5 << 15); white++; }
+				OK(err < 3 << 15);			/* never darker than 1.5 stops below */
+				if (err > 1 << 14 || err < -(1 << 14)) good = i + 1;
+				d[0] = d[1]; d[1] = d[2]; d[2] = frame(err);
+			}
+			ae.hist[255] = 0;
+			OK(white <= (k == 1 ? 12 : k == 2 ? 0 : 8)); OK(good <= (k == 1 ? 16 : 12)); OK(k != 2 || t20_ae_start.cuts == 1);
+			OK(!t20_ae_start.armed);
+		}
+	}
 	t20_ae_session_keep = 0; session(); OK(frame(4000) == 200); OK(frame(4000) == 300);
 	return bad;
 }
@@ -200,10 +228,10 @@ def run(src, repo, tmp):
         return e
     t = src[T20F]
     m = re.search(r'^#define T20_AE_HOLD.*?^static int t20_ae_speed;\n', t, re.M | re.S)
-    reset = ''.join(re.findall(r'^\t(t20_ae_new_session = [^\n]*|t20_ae_hold = [^\n]*)\n', func(t, 't20_compact_ae_reset'), re.M))
+    reset = ''.join(re.findall(r'^\t(t20_ae_new_session = [^\n]*|t20_ae_start.armed = [^\n]*)\n', func(t, 't20_compact_ae_reset'), re.M))
     if not m:
         return 'T20: session block not found'
-    code = 'static bool t20_ae_new_session;\nstatic unsigned int t20_ae_hold;\n' + m.group(0) + func(t, 'ae_calculate_exposure')
+    code = '#include "../common/tx_isp_ae_start.h"\nstatic bool t20_ae_new_session;\nstatic struct tx_isp_ae_start t20_ae_start;\n' + m.group(0) + func(t, 'ae_calculate_exposure')
     return build_run(tmp, 't20', C20.replace('@CODE@', code).replace('@RESET@', reset), [os.path.join(repo, 'driver/t20')], M32)
 
 
@@ -222,12 +250,15 @@ MUT = [
     (T32A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));\n', ''),
     (T33A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));\n', ''),
     (T33A, '		aec_last_expo = aec_sent;\n', ''),
-    (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '			t20_ae_hold = T20_AE_HOLD;\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	3U'),
-    (T20F, '	t20_ae_hold--;\n	return 0;', '	t20_ae_hold--;\n	return step;'), (T20F, 't20_ae_session_keep && t20_ae_last.exposure_log2 > 0', 't20_ae_last.exposure_log2 > 0'),
+    (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '			tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	2U'),
+    (T20F, '	case TX_ISP_AES_HOLD:\n		return 0;', '	case TX_ISP_AES_HOLD:\n		return step;'), (T20F, '#define T20_AES_WAIT	3U', '#define T20_AES_WAIT	1U'),
+    (T20F, '- (clip ? 1 << 16 : 0);', '- (clip ? 4 << 16 : 0);'), (T20F, 'step > lim ? lim : step;', '0;'), (T20F, '	if (!t20_ae_start.armed)\n		return step;\n', '	return step;\n'),
+    (T20F, 't20_ae_last.exposure_log2 >= max_it_log2, T20', '0, T20'),
+    (T20F, 't20_ae_session_keep && t20_ae_last.exposure_log2 > 0', 't20_ae_last.exposure_log2 > 0'),
     (T20F, ' && !(ae->integrator_a | ae->integrator_b) &&', ' &&'), (T20F, '		t20_ae_new_session = false;\n', ''),
     (T20F, '<< 16 | p->active.height;', '<< 16;'), (T20F, 'key[0] = (uint32_t)p->active.width << 16 |', 'key[0] ='), (T20F, '	key[1] = p->lines_per_second;', '	key[1] = 0;'),
     (T20F, '	key[2] = (uint32_t)p->again_log2_max;', '	key[2] = 0;'), (T20F, '		t20_ae_last.exposure_log2 = exposure_log2;\n', ''),
-    (T20F, '			ae->integrator_b = (int32_t)(acc >> 32);\n', '			ae->integrator_b = 1;\n'),
+    (T20F, '	ae->integrator_b = (int32_t)(acc >> 32);\n', '	ae->integrator_b = 1;\n'),
 ]
 
 
