@@ -1,5 +1,5 @@
 /* Frozen reference for tests/flicker_plus_oracle.sh: the register-form translation of the T41 vendor
- * tisp_ae_fliker_detect + tisp_ae_sort_H2L (and the vendor .rodata) as the asm2c generator last wrote it (open-tx-isp
+ * flicker detector and its sort helper (vae_tisp_ae_fliker_detect, vae_tisp_ae_sort_H2L; and the vendor .rodata) as the asm2c generator last wrote it (open-tx-isp
  * c3c84b766, driver/t41/tx_isp_t41_vae_gen.inc).  The driver now carries these two as readable C
  * (tx_isp_t41_ae_c.inc, proven against the vendor module by tools/ko_emu/oracle_t41_ae_c.py --flick); this copy only
  * serves the host comparison of driver/common/tx_isp_flicker.h.  Do not edit. */
