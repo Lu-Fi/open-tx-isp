@@ -859,9 +859,16 @@ int t33_aec_tisp_set_fps(u32 ch, u32 fps)
  */
 void t33_aec_switch_sec(const u8 *sec, u32 len)
 {
+	u32 af[2];
+
 	mutex_lock(&aec_lock);
-	if (ready && len >= T32_AEI_T_BYTES)
+	if (ready && len >= T32_AEI_T_BYTES) {
 		memcpy(aec.b.T, sec, T32_AEI_T_BYTES);
+		if (t32_tunctl_antiflick(af) && ae_cache[0]) {	/* the user's setting stays (openimp #2596, beyond vendor) */
+			t32_aec_bind(&aec);
+			t33_ae_set_antiflick((u8 *const *)stAeInfo, (u8 *const *)ae_cache, 0, (const u8 *)af, aew_deflicker);
+		}
+	}
 	mutex_unlock(&aec_lock);
 }
 

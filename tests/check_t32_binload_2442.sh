@@ -2,6 +2,7 @@
 # check_t32_binload_2442.sh [driver dir]   (Lu-Fi/openimp #2442)
 # T32 / T33: an IQ bin load (SET_TIZIANO_PAR) ends the sets that live in the vendor's tune blocks, which are the parsed
 # bin (tx-isp-t32.ko 0x2e4f8 / 0x3cc30, tx-isp-t33.ko 0x33cd0 / 0x38f98); a stream restart does not replay them.
+# The anti-flicker request is the exception, it stays (openimp #2596, check_t32_antiflick_keep_2596.sh).
 # Real functions on the host; every mutant must fail.
 D=${1:-$(dirname "$0")/../driver}/t32; N=t32_binload_2442
 CC=${CC:-cc}; HOST=$(dirname "$0")/t32_binload_2442_host.c
@@ -31,7 +32,6 @@ mut keep-weight tunblk 's/^	case TBR_AE_WEIGHT: case TBR_AE_SCENE:/	case TBR_AE_
 mut keep-awb tunblk 's/^	case TBR_AWB_WEIGHT: case TBR_AWB_CTTREND:/	case TBR_AWB_CTTREND:/'
 mut drop-all tunblk 's/ && tb_rec_in_bin(tb_log\[i\].op)//'
 mut any-input tunblk '/^void t32_tunblk_bin_loaded/,/^}/s/tb_log\[i\].ch == ch && //'
-mut keep-flicker tunctl '/^void t32_tunctl_bin_loaded/,/^}/s/WRITE_ONCE(t32_tc_af_pend, 0)/(void)0/'
-mut flicker-any tunctl '/^void t32_tunctl_bin_loaded/,/^}/s/	if (!ch)/	if (1)/'
+mut drop-flicker tunctl '/^void t32_tunctl_bin_loaded/,/^}/s/^	t32_tunblk_bin_loaded(ch);/	t32_tc_af_pend = false; t32_tunblk_bin_loaded(ch);/'
 mut not-called core '/t32_tunctl_bin_loaded(par->vinum);/d'
 echo "$N: PASS ($n mutants killed)"

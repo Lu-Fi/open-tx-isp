@@ -45,7 +45,7 @@ int main(void)
 	CHECK(t32_tc_af_pend, "a bin of input 1 ended the anti-flicker of input 0");
 	for (i = 0; i < 15; i++) CHECK(has(want[i].op, 0), "a bin of input 1 ended a set of input 0");
 	t32_tunctl_bin_loaded(0);
-	CHECK(!t32_tc_af_pend, "anti-flicker kept over a bin load");
+	CHECK(t32_tc_af_pend, "a bin load ended the anti-flicker request (openimp #2596)");
 	for (i = 0; i < 15; i++) CHECK(has(want[i].op, 0) == !want[i].bin && has(want[i].op, 1) == !want[i].bin, want[i].n);
 	/* a set after the bin load counts again */
 	tb_rec(TBR_AE_WEIGHT, 0, 0, d, sizeof(d)); CHECK(has(TBR_AE_WEIGHT, 0), "set after the bin load");
