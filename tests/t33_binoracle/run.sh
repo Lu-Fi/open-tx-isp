@@ -24,6 +24,7 @@ printf '%s\n' "$FUNCS" > "$W/spec"
 PY="python3 $H/../../tools/ko_emu/t33_binoracle.py"
 "$H/build_emu.sh" "$CC" "$H/$SRC" "$W/ok.o" || { echo "t33_binoracle $B: FAIL build"; exit 1; }
 $PY "$KO" "$W/ok.o" "$W/spec" --n "${N:-2000}" || { echo "t33_binoracle $B: FAIL"; exit 1; }
+mkdir -p "$W/common"; cp "$H"/../../driver/common/*.h "$W/common/"	# ../common of the mutated header copy
 NM=0; NF=0; i=0
 printf '%s\n' "$MUTATIONS" | grep . > "$W/muts" || true
 while IFS= read -r m; do
