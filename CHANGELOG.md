@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 stream start / stop and MSCA programming run under one lock each (openimp #2120)
+- `t40_pipe_mutex`: STREAMON / STREAMOFF of all channels, SET_FMT, AutoZoom, the end of a session, the sensor release and the late
+  block init. Before, two channels could change the stream counts and the channel mask at the same time. The owner may take the lock
+  again, because a stream start replays application settings that take it too.
+- The MSCA state spinlock of the stock driver (mscaler + 0x740) now covers the geometry, the shadow FIFO and the work-enable register;
+  the frame-done interrupt of the other CPU writes them as well. The state init no longer clears a lock that may be held.
+- The hardware AE histogram and zones are copied under a spinlock the AE interrupts take; `local_irq_save` did not stop the other CPU.
+- Not changed: the CCM follow of the frame work against SetCCMAttr (low, needs the colour code that is being worked on).
+- Lock order: comment at `t40_pipe_mutex`. Test `t40_lock_order_2120_check` derives it from the call graph of the source, 16 mutants.
+  QEMU: 3 x 40 s with two channels restarting in parallel plus flip and zoom, about 200 restarts per channel each, no hang.
+
 ## 2026-12-28: T40 returns to the full frame rate after an interrupt stall (openimp #2464)
 - When the ISP interrupt is held off for longer than a frame, several finished frames share one status bit. Channels 1 and 2 read one
   entry per interrupt, so one buffer stayed out of use until the stream ended. Channel 0 read all entries but delivered only the last
