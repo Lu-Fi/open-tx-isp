@@ -67693,8 +67693,39 @@ static void t40_isr_pop_shared(const struct t40_isr_chan *head, const struct t40
 }
 
 /*
+ * openimp #2464: an interrupt held off for longer than a frame finds several finished frames behind one status bit.
+ * Read the done FIFO of the output (a ring of five) until bit 0 of its state word says empty and deliver every entry.
+ * Stock reads one entry here (0x7b978, 0x7ba80): the rest stays queued, every later interrupt returns an older buffer,
+ * and that buffer is out of use until the stream ends.
+ */
+#define T40_MSCA_DONE_MAX   8U
+static unsigned int t40_msca_done_merged[3];
+module_param_array(t40_msca_done_merged, uint, NULL, 0444);
+MODULE_PARM_DESC(t40_msca_done_merged, "finished frames beyond the first of an interrupt, per output (read-only)");
+
+static void t40_isr_drain(uintptr_t sd, uint32_t group, uint32_t channel, uint32_t pad, uint32_t *y, uint32_t *uv)
+{
+    void __iomem *state = t40_isr_win(sd) + 0x1617c + (group << 12) + channel * 0x100;
+    unsigned int n;
+
+    for (n = 0; n < T40_MSCA_DONE_MAX && !(readl(state) & 1); n++) {
+        uint32_t desc = 0;
+
+        *y = 0;
+        *uv = 0;
+        Tzn_Msca_addr_fifo_read(group, channel, (uintptr_t)y, (uintptr_t)uv);
+        if (*y)
+            regtrace_core_isr_frame_done(pad, group, channel, *y, *uv, &desc);
+    }
+    if (n > 1)
+        t40_msca_done_merged[channel] += n - 1;
+}
+
+/*
  * Frame done of output 0 of a sensor: wait until the MSCA FIFO reports ready (bit 0 of 0x1617c / 0x1717c), popping
- * one address pair per round, then hand the frame over.  Stock spins without a bound; ours gives up after
+ * one address pair per round, and hand every frame over.  Stock sends one event with the last address, on which its
+ * frame_chan_event (0xec08) also completes all buffers queued before it; our done queue takes one buffer per event, so
+ * the others were lost for the stream (#2464).  Stock spins without a bound; ours gives up after
  * isr_spin_budget rounds, and the caller goes on with the 3A and status work of the interrupt (#2121).  With isr_tail_poll it leaves as soon as either FIFO is ready.
  */
 static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned int sensor,
@@ -67705,6 +67736,7 @@ static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned
     uint32_t ready = sensor ? 0x717c : 0x617c;
     uint32_t group, channel;
     uint32_t desc = 0;
+    unsigned int n = 0;
 
     head->pending++;
     if (head->pending == 0)
@@ -67730,6 +67762,9 @@ static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned
         }
         if (sensor == 0)
             regtrace_isr_diag_sample(win, *spin + 1, 'P', *y, *uv);
+        regtrace_core_isr_frame_done(src->pad, group, channel, *y, *uv, &desc);     /* OEM 0x7c1c4 / 0x7c518: event 0x3000006 */
+        if (n++)
+            t40_msca_done_merged[0]++;
         if (regtrace_isr_tail_poll) {
             uint32_t fifo_a = readl((void __iomem *)(win + 0x617c)) & 1U;    /* OEM 0x7b9d8 */
             uint32_t fifo_b = readl((void __iomem *)(win + 0x717c)) & 1U;    /* OEM 0x7b9e8 */
@@ -67766,7 +67801,6 @@ static int t40_isr_output0_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned
         regtrace_isr_diag_sample(win, 0, 'X', *y, *uv);
         regtrace_isr_diag_dump("doneA", sd, win, *spin, (uintptr_t)tbl, (uintptr_t)ent, (uintptr_t)src, group, channel);
     }
-    regtrace_core_isr_frame_done(src->pad, group, channel, *y, *uv, &desc);     /* OEM 0x7c1c4 / 0x7c518: event 0x3000006 */
     head->pending--;
     if (head->users >= 2)
         ent->pending--;
@@ -67790,22 +67824,23 @@ static void t40_isr_output1_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigne
     src = head->own_frame ? head : ent;
     group = src->fifo / 3;
     channel = src->fifo % 3;
-    t40_isr_pop_shared(head, ent, y, uv);
-    Tzn_Msca_addr_fifo_read(group, channel, (uintptr_t)y, (uintptr_t)uv);
-    regtrace_core_isr_frame_done(src->pad, group, channel, *y, *uv, &desc);     /* OEM 0x7c364 / 0x7c6b0 */
+    if (head->users < 2) {
+        t40_isr_drain(sd, group, channel, src->pad, y, uv);
+    } else {
+        t40_isr_pop_shared(head, ent, y, uv);
+        Tzn_Msca_addr_fifo_read(group, channel, (uintptr_t)y, (uintptr_t)uv);
+        regtrace_core_isr_frame_done(src->pad, group, channel, *y, *uv, &desc);     /* OEM 0x7c364 / 0x7c6b0 */
+    }
     head->pending--;
     if (head->users >= 2)
         ent->pending--;
 }
 
-/* Frame done of output 2 of a sensor: no schedule, pop and deliver. */
+/* Frame done of output 2 of a sensor: no schedule, pop and deliver (OEM 0x7c418 / 0x7c764). */
 static void t40_isr_output2_done(uintptr_t sd, struct t40_isr_chan *tbl, unsigned int sensor, uint32_t *y, uint32_t *uv)
 {
-    uint32_t desc = 0;
-
     t40_isr_frame_use_start(sd, 3 * sensor + 2);
-    Tzn_Msca_addr_fifo_read(sensor, 2, (uintptr_t)y, (uintptr_t)uv);
-    regtrace_core_isr_frame_done(tbl[3 * sensor + 2].pad, sensor, 2, *y, *uv, &desc);   /* OEM 0x7c418 / 0x7c764 */
+    t40_isr_drain(sd, sensor, 2, tbl[3 * sensor + 2].pad, y, uv);
 }
 
 /* frame start of a sensor: the two time stamps of the vblank measurement, then the frame counter */
@@ -68054,18 +68089,14 @@ primary_ack:
              * T40-ISR-CH1 (Eufy OEM 0x7b270..0x7b308): pop output 1 and deliver it like output 2.  The schedule
              * of t40_isr_output1_done is never filled by the open driver, so output 1 was never popped.
              */
-            uint32_t desc = 0;
-
             regtrace_t40_isr_ch1_irq++;
             if (regtrace_fr_big)
                 regtrace_fr_mark(0xa3U, status0);
             y = 0;
             uv = 0;
-            Tzn_Msca_addr_fifo_read(0, 1, (uintptr_t)&y, (uintptr_t)&uv);
-            if (y) {
+            t40_isr_drain(a0, 0, 1, 0, &y, &uv);
+            if (y)
                 regtrace_t40_isr_ch1_pop++;
-                regtrace_core_isr_frame_done(0, 0, 1, y, uv, &desc);
-            }
         } else {
             t40_isr_output1_done(a0, tbl, 0, &y, &uv);
         }
