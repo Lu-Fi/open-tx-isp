@@ -20,14 +20,24 @@ int main(void)
 	assert(curve[128]==4095);
 	assert(!t41_gamma_curve(p,T41_GAMMA_PARAM_BYTES,255,curve));
 	for(i=0;i<128;++i) assert(curve[i]==t41_tmo_le16(p+0x12c+i*2));
-	memcpy(saved,curve,sizeof(curve));
+	/* samples above 12 bits, equal and falling knots like stock 0x429bc / 0x42aa0 (openimp #1906) */
 	p[0x12d]=0x10;
-	assert(t41_gamma_curve(p,T41_GAMMA_PARAM_BYTES,1,curve));
-	assert(t41_gamma_curve(p,T41_GAMMA_PARAM_BYTES,256,curve));
-	assert(!memcmp(saved,curve,sizeof(curve)));
+	assert(!t41_gamma_curve(p,T41_GAMMA_PARAM_BYTES,255,curve) && curve[0]==t41_tmo_le16(p+0x12c) && curve[0]>4095);
+	memcpy(saved,curve,sizeof(curve));
+	assert(t41_gamma_curve(p,T41_GAMMA_PARAM_BYTES-1,1,curve) && !memcmp(saved,curve,sizeof(curve)));
 	put32(p+0x108,100); strength=77;
-	assert(t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES,0,0,&strength) && strength==77);
-	assert(t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES-1,0,0,&strength) && strength==77);
-	puts("T41 gamma: unaligned calibration, EV endpoints, interpolation and fail-closed validation passed");
+	assert(!t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES,0,0,&strength) && !strength);
+	put32(p+0x104,200); put32(p+0x108,200); put32(p+0x10c,300); strength=77;
+	assert(!t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES,250,0,&strength) && strength==30);
+	put32(p+0x104,300); put32(p+0x108,300); put32(p+0x10c,300); put32(p+0x100,300); strength=77;
+	assert(!t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES,299,0,&strength) && !strength);
+	put32(p+0x104,10); put32(p+0x108,10); put32(p+0x10c,5); put32(p+0x110,20); strength=77;
+	assert(!t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES,12,0,&strength) && strength==49);
+	assert(t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES-1,0,0,&strength) && strength==49);
+	/* a bin without a gamma section: strength 0, linear ramp, not a black LUT */
+	memset(p,0,T41_GAMMA_PARAM_BYTES);
+	assert(!t41_gamma_strength(p,T41_GAMMA_PARAM_BYTES,0,0,&strength) && !strength);
+	assert(!t41_gamma_curve(p,T41_GAMMA_PARAM_BYTES,strength,curve) && curve[1]==32 && curve[127]==127*32);
+	puts("T41 gamma: unaligned calibration, EV endpoints, interpolation and stock handling of odd tables passed");
 	return 0;
 }

@@ -6489,3 +6489,10 @@ t41_lows_2160_check:
 CHECK_TARGETS += t41_lows_2161_check
 t41_lows_2161_check:
 	sh ./check_t41_lows_2161.sh --mutate
+
+# openimp #1906: T41 functions whose automatic oracle said DEVIATION, on a valid state against the stock module
+CHECK_TARGETS += t41_dev1906_check
+ORACLES += t41_dev1906_check
+.PHONY: t41_dev1906_check
+t41_dev1906_check:
+	sh ./check_t41_dev1906.sh --mutate
