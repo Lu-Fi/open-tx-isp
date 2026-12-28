@@ -803,7 +803,9 @@ check:
 	fi; \
 	for p in $$allpass; do case " $$skip " in *" $$p "*) echo "ORACLE-RES $$p skip";; *) echo "ORACLE-RES $$p ran";; esac; done; \
 	for p in $$fail; do echo "ORACLE-RES $$(echo $$p | sed 's/(.*//') fail"; done; \
-	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
+	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi; \
+	if [ $$ns -ne 0 ] && [ -n "$${T40_ORACLE_STRICT:-}$${T41_ORACLE_STRICT:-}$${ORACLE_STRICT:-}" ]; then \
+		echo "FAILED (strict, openimp #2484): $$ns skipped items did not run:$$skip" | fold -s -w 100; exit 1; fi
 
 # check-par: same tests/targets/summary as `check`, run CHECK_JOBS at a time (default 8).  Per-item output is kept in
 # a temp dir and printed in the same stable order as `check`.  SERIAL_TESTS (tests/targets that must not overlap
@@ -857,7 +859,9 @@ check-par:
 	for i in $$items; do n=$${i#*:}; echo "$$(cat $$d/$$n.dur 2>/dev/null || echo 0) $$n"; done | sort -k1,1rn -k2 > $$d/all.dur; \
 	sed 's/^/CHECK-DUR /' $$d/all.dur; \
 	if [ -n "$(CHECK_DURATIONS_OUT)" ]; then cp $$d/all.dur "$(CHECK_DURATIONS_OUT)"; fi; \
-	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi
+	if [ $$nf -ne 0 ]; then echo "FAILED:$$fail" | fold -s -w 100; exit 1; fi; \
+	if [ $$ns -ne 0 ] && [ -n "$${T40_ORACLE_STRICT:-}$${T41_ORACLE_STRICT:-}$${ORACLE_STRICT:-}" ]; then \
+		echo "FAILED (strict, openimp #2484): $$ns skipped items did not run:$$skip" | fold -s -w 100; exit 1; fi
 
 .PHONY: skip_detect_selftest
 skip_detect_selftest:
@@ -6287,3 +6291,6 @@ t20_sensor_ctrl_1940_check:
 CHECK_TARGETS += t41_wdr_bins_1826_check
 t41_wdr_bins_1826_check:
 	sh ./t41_wdr_bins_1826_check.sh
+
+# openimp #2484: the T32 format oracle belongs to the strict list (check-oracles): a skip there is red
+ORACLES += t32_fsfmt_2173_check

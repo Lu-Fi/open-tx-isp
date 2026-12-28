@@ -15,7 +15,7 @@ kos=
 for k in "${T32_OEM_KO:-}" "${T33_OEM_KO:-}"; do [ -r "$k" ] && kos="$kos $k"; done
 if [ -z "$kos" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "t32_fsfmt_2173: SKIP (T32_OEM_KO / T33_OEM_KO / python3 unicorn+pyelftools missing)"
-	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
+	[ -z "${T40_ORACLE_STRICT:-}${T41_ORACLE_STRICT:-}${ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
 T=$(mktemp -d /tmp/t32fsfmt.XXXXXX) || exit 1

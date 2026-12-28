@@ -29,6 +29,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `t31_ae0_tune2_check`, the whole stock `ae0_tune2` against ours in Unicorn (openimp #2044). It is also the proof of
   the changes the self oracles `ae0tune`, `aesp1126` and `flk1161` apply to their old trees. Device proof: see the issue.
 
+## 2026-12-28: tests: a skipped check fails under a strict flag in make check / check-par; two exit-0 skips closed (openimp #2484)
+- `make check` and `make check-par` now exit 1 when any item skipped and `T40_ORACLE_STRICT`, `T41_ORACLE_STRICT` or
+  `ORACLE_STRICT` is set (message "FAILED (strict, openimp #2484)" with the skipped names); without the flag the run is
+  unchanged (skips are listed, never counted as passed). `skip_detect_selftest` covers both rules and all three flags.
+- `check_t20_streamon_lock_2230.sh` without a C compiler fails instead of "SKIP, exit 0"; `check_t32_fsfmt_2173.sh`
+  honours `T41_ORACLE_STRICT` / `ORACLE_STRICT` too and `t32_fsfmt_2173_check` is on the strict `ORACLES` list.
+
 ## 2026-12-28: tests: missing T41 SDK tuning bins are a missing oracle input, not a coverage FAIL (openimp #1826)
 - `oracle_t41_wdr_fusion_1407.py` without any tuning bin in `--bins` exits 75 before reading a ko; the wrapper
   `tests/t41_wdr_fusion_1407_oracle.sh` prints `SKIP (T41_BINS tuning bins missing)` (INFRA in the gates, HOLD in the
