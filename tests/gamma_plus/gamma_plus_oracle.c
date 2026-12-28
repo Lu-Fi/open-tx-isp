@@ -55,6 +55,11 @@ int main(void)
 		a = b = 0xdeadbeef;
 		ra = t41_gamma_strength(blk, sizeof(blk), ev, hi, &a);
 		rb = tx_isp_gamma_plus_strength(k, s, ev, hi, &b);
+		for (i = 1; i < 10 && k[i] > k[i - 1]; ++i) ;
+		if (i < 10) {	/* knots that do not rise: T41 stock uses them as they are (openimp #1906), the common core refuses them */
+			CHECK(!ra && rb == -1 && b == 0xdeadbeef, "bad knots n=%u ret %d/%d", n, ra, rb);
+			continue;
+		}
 		CHECK(ra == rb && a == b, "strength n=%u ev=%u ret %d/%d val %u/%u", n, ev, ra, rb, a, b);
 		cases++;
 	}
@@ -76,6 +81,11 @@ int main(void)
 		memset(o41, 0xa5, sizeof(o41)); memset(oup, 0x5a, sizeof(oup));
 		ra = t41_gamma_curve(blk, sizeof(blk), st, o41);
 		rb = tx_isp_gamma_plus_curve(c16, 0, st, oup);
+		/* a sample above 12 bits: T41 stock takes it as it is (openimp #1906), the common core refuses it */
+		if ((n % 97) == 0) {
+			CHECK(!ra && rb == -1 && tx_isp_gamma_plus_curve(c32, 1, st, oup) == -1, "invalid sample n=%u", n);
+			continue;
+		}
 		CHECK(ra == rb && (ra || !memcmp(o41, oup, sizeof(o41))), "curve16 n=%u st=%u", n, st);
 		memset(oup, 0x5a, sizeof(oup));
 		rc = tx_isp_gamma_plus_curve(c32, 1, st, oup);

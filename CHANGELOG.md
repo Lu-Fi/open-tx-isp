@@ -20,6 +20,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The automatic specs ran them on NULL blocks. Three rows in docs/BEYOND_VENDOR.md.
 - Test: `check_t40_user_ctrl_2132.sh` (red before, 5 mutants). Host proof only.
 
+## 2026-12-28: T41: snapraw sees its frame, AE threads get the frame start, odd gamma tables like stock (openimp #1906)
+
+- The VIC MDMA done interrupt (status 1 bits 0 / 1) was only served with `isp_bypass_graph=1`. `snapraw` of
+  /proc/jz/isp/isp-w02 therefore always waited its 20 jiffies, stopped the engine by force and never got more than the
+  first 5 frame slots. Now like stock (tx-isp-t41.ko a7149dfe 0x5344). The time-out path stays.
+- `ae_kthread 1` of /proc/jz/isp/isp-m0: the VIC frame start woke the normal frame work instead of the AE / frame threads,
+  so both ran. Now the stock handshake (0x5440..0x547c); any value but 0 and 1 does nothing.
+- Gamma: a tuning block with knots that do not rise or samples above 12 bits was refused, which left the RGB LUT at zero
+  (black picture). A real bin does this: `imx515.bin` has no sections, stock then runs a linear ramp. Now the tables are
+  used as they are, like stock (0x42aa0, 0x429bc).
+- Oracle `oracle_t41_dev1906.py` runs 12 functions of the list on a valid state against stock: BLC, GIB, gamma, HLDC, MDNS,
+  WDR and LCE init, WDR buffers, DPC gain, CLM resume, VIC interrupt, bypass update; 56 sensor bins x 4 banks, 0
+  mismatches. Host proof only, not run on a camera.
+
 ## 2026-12-28: T41 tuning: small faults of the module control, ratios, AE statistics and AF settings (openimp #2161)
 
 - The TOP bypass word was changed from ioctls, workers and the ISP interrupt without a common lock: a day/night switch in
