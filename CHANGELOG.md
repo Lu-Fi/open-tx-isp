@@ -29,6 +29,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `t31_ae0_tune2_check`, the whole stock `ae0_tune2` against ours in Unicorn (openimp #2044). It is also the proof of
   the changes the self oracles `ae0tune`, `aesp1126` and `flk1161` apply to their old trees. Device proof: see the issue.
 
+## 2026-12-28: tests: harness sed patches of t41_dfg_host / flicker_plus_oracle / t41_vae_diff must apply (openimp #1886)
+- Each script now stops with "FAIL ... patch did not apply (source text changed)" when one of its text patches of the
+  driver headers matches nothing. t41_dfg_host found a dead one at once: its `dfg.h` range-test sed has matched nothing
+  since the variable was renamed (the test never needed it); the dead expression is gone, `dfg_bss` is still checked.
+
 ## 2026-12-28: tests: a guard script that no Makefile target / build script / test names fails the check (openimp #1918)
 - New `tests_wired_1918_check` (`tests/check_tests_wired_1918.py --mutate`): every `tests/*.sh|py` must be named by
   the Makefile, a `*.mk`, `build_local.sh`, `.github` or another test; the only exception (`mutant_audit.sh`, a manual
