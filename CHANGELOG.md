@@ -82,6 +82,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t40_csc_unsafe` (use the lifted CSC / CCM code, debug only) exists in `TX_ISP_T40_BRINGUP_PARAMS=y` builds only: 12 KB less.
 - Test: `t40_ram_2505_check` (sizes, 11 mutants; no address outside its object; Unicorn against stock, every stock instruction
   run). `build_local.sh` refuses a default T40 module above the stock size.
+## 2026-12-27: T40 night: defog of cells brighter than anything seen by day like stock (openimp #1931)
+- The stock defog caches air light and transmission per luma value and does not drop the bright ones at the day/night switch, so
+  at night a luma >= 180 keeps the day value (transmission 0) only if a day frame contained it. `t40_defog_air_day` /
+  `t40_defog_trans_day` used the day bank for all of them. An IR hot spot (Eufy sc830ai: 25 of 180 cells with luma >= 238) got
+  transmission 0 instead of the night value 36..40. Light box, picture level against stock: cells >= 238 +0.8 -> +0.1, cells
+  180..237 +0.8 -> +0.2 grey levels. The shadow ratio of openimp #1931 does not change with this.
+- Now the day bank is used up to the highest value the day frames contained, the active bank above it. A stream that starts at
+  night (no day frame) is unchanged.
+- Guard `t40_defog_seen_1931_check`: 12 frozen stock sequences on generated banks (12 of 12 differed before), 7 mutants;
+  `tools/ko_emu/diff_defog_dn.py --seen` for the live oracle.
+
 ## 2026-12-27: T40 day/night switch applies the colour matrix block of the new bank (openimp #1931)
 - The switch loaded the CCM section of the new bank but did not raise the "apply now" byte of the parameter record, as stock
   `tisp_ccm_dn_params_refresh` (tx-isp-t40.ko 0x704e0, bytes set at 0x70538 / cleared at 0x70598) does. So the matrix and the
