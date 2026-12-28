@@ -1,7 +1,7 @@
 /*
  * T41 AF block (issue #179): driver/t41/tx_isp_t41_af.h against an oracle
  * transcribed literally from the Ghidra decompile of the OEM 1.2.5 module
- * (tisp_af_set_hardware_param, tisp_af_get_statistics, tisp_af_alogrithm,
+ * (register setup 0x2d0e0, tisp_af_get_statistics, tisp_af_alogrithm,
  * tisp_af_api_get_metric, fix_point_mult2_32), with the decompiler's byte
  * offsets kept as they are.  Shapes the asm confirmed: unaligned u32 loads
  * (lwl/lwr), lhu u16 loads, unsigned divisions.  Random parameter blocks,
