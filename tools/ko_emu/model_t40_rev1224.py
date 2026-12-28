@@ -29,6 +29,7 @@ import oracle_t40_fix1224  # noqa: F401  (mutant time limit)
 import oracle_t40_ho1224 as H
 
 M16 = 0xffff
+NV12 = (0, 10, 0x3231564e)      # pool value, enum value, fourcc
 def out_fmt(full, fmt):
     """picture of a frame format: None (no size) or ((source l, t, w, h), (scaler w, h), (crop l, t, w, h))"""
     u = lambda o: struct.unpack_from("<I", fmt, o)[0]; b = lambda o: fmt[o]
@@ -73,6 +74,7 @@ def g_fmt(r):
     if r.random() < 0.7:
         _, _, (_, _, ow, oh) = out_fmt(full, f)
         w(4, max(0, ow + r.choice([0, 0, 0, 0, 1, -1, 64]))); w(8, max(0, r.choice([oh, oh, oh, oh - 1, oh - 15, oh - 16, oh & ~15, (oh & ~15) - 1, (oh & ~15) + 1])))
+    w(12, r.choice([*NV12, NV12[2], 0x3132564e, 0x56595559, 0x33424752, r.randrange(1 << 32)]))   # NV12, NV21, YUYV, RGB3, any
     return {"ch": r.choice([0, 1, 2, 2, 3, -1]), "full": full, "fmt": bytes(f), "st": r.randbytes(0x744)}
 
 def x_fmt(c):
@@ -82,7 +84,8 @@ def x_fmt(c):
     fw, fh = c["full"]
     (sl, stp, sw, sh), (tw, th), (cl, ct, cw, chh) = out_fmt(c["full"], c["fmt"])
     az = (("az", sl, stp, sw, sh),)
-    if not tw or not th or cw > u(4) or chh > (u(8) + 15) & ~15: return (-22 & H.M, bytes(st), 0, az)
+    lines = (u(8) + 15) & ~15 & H.M if u(12) in NV12 else u(8)        # only the NV12 buffer is rounded up (#2589)
+    if not tw or not th or cw > u(4) or chh > lines: return (-22 & H.M, bytes(st), 0, az)
     p16 = lambda o, v: struct.pack_into("<H", st, o, v & M16)
     p16(0, fw); p16(2, fh); q = ch * 616; st[q + 8] = 1
     for o, v in ((10, th), (12, tw), (20, sl), (22, stp), (24, sw), (26, sh), (28, cl), (30, ct), (32, cw), (34, chh)): p16(q + o, v)
