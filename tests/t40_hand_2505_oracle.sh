@@ -28,6 +28,7 @@ run tisp_lce_curve_init_default 6/6
 # that the driver calls sets sec_adr_paras, so this object has no such symbol
 run tisp_gsm_main_long_process_api 14/14
 run tisp_gsm_sec_long_process_api 14/14
+run tisp_gamma_deinit 12/12	# openimp #2573
 [ $bad = 0 ] || exit 1
 if [ "${1:-}" = --mutate ] && [ -r "${T40_KBUILD_CMD:-}" ]; then
 	T=$(mktemp -d) || exit 1
@@ -38,6 +39,11 @@ if [ "${1:-}" = --mutate ] && [ -r "${T40_KBUILD_CMD:-}" ]; then
 	SRC="$T/m.c" sh "$H/t40_recovered_o.sh" --noinline "$T/m.o" || { echo "t40_hand_2505_oracle: mutant does not build"; exit 1; }
 	one tisp_af_set_attr "$T/m.o" >"$T/out"
 	grep -q '^t33_binoracle: [0-9]* cases, [1-9]' "$T/out" || { echo "t40_hand_2505_oracle: mutant survived"; exit 1; }
-	echo "t40_hand_2505_oracle: 1/1 mutants killed"
+	sed '/^int32_t tisp_gamma_deinit(uint32_t channel)$/,/^}/s/^    t40_gamma_ctx_tab\[channel\] = 0;$//' "$SRC" >"$T/m.c"
+	cmp -s "$SRC" "$T/m.c" && { echo "t40_hand_2505_oracle: mutant changes nothing"; exit 1; }
+	SRC="$T/m.c" sh "$H/t40_recovered_o.sh" --noinline "$T/m.o" || { echo "t40_hand_2505_oracle: mutant does not build"; exit 1; }
+	one tisp_gamma_deinit "$T/m.o" >"$T/out"
+	grep -q '^t33_binoracle: [0-9]* cases, [1-9]' "$T/out" || { echo "t40_hand_2505_oracle: mutant survived"; exit 1; }
+	echo "t40_hand_2505_oracle: 2/2 mutants killed"
 fi
 echo "t40_hand_2505_oracle: ok"
