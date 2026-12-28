@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """t40_data_bounds.py OBJ.o: OBJ.o is built with one section per data object (t40_recovered_o.sh --datasections).  Every
 HI16 / LO16 address in the code must stay inside the object it names (openimp #2505: the lift reached stock .bss
-offsets through unrelated symbols, which only the oversized stand-ins caught).  Three functions that nothing calls and
+offsets through unrelated symbols, which only the oversized stand-ins caught).  Two functions that nothing calls and
 the linker drops are listed with their exact addresses; a new or changed one fails."""
 import re, struct, sys
 from elftools.elf.elffile import ELFFile
 
-DEAD = {("isp_memopt", 16180, "tisp_awb_param_array_set"), ("isp_memopt", 67728, "tisp_wdr_param_array_set_intel"),
+DEAD = {("isp_memopt", 16180, "tisp_awb_param_array_set"),
         ("lce_frm_num_storage", 17296, "tisp_lce_tool_to_awdr"), ("lce_wdr_en_storage", 69216, "tisp_lce_tool_to_awdr")}
 WIDTH = {0x23: 4, 0x2b: 4, 0x21: 2, 0x25: 2, 0x29: 2, 0x20: 1, 0x24: 1, 0x28: 1}
 
