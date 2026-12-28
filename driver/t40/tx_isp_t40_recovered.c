@@ -10755,6 +10755,8 @@ static bool regtrace_t40_dmsc_day_valid;
 #define T40_CLM_FREE(p)  kfree(p)
 #include "tx_isp_t40_clm.h"
 static int32_t t40_clm_ct_update(uint32_t bank, uint32_t ct, uint64_t fnum);
+static void t40_core_irq_sync(void);
+#define T40_ADR_IRQ_SYNC()  t40_core_irq_sync()
 #include "tx_isp_t40_adr.h"
 #include "tx_isp_t40_defog.h"
 #include "tx_isp_t40_lce.h"
@@ -39030,6 +39032,13 @@ static void tx_isp_irq_slot_sync(uintptr_t dev, uint32_t irq_index)
         synchronize_irq(irq);
 }
 
+/* openimp #2127: a handler taken out of irq_func_cb[] may still run on the other CPU; wait before its context is freed */
+static void t40_core_irq_sync(void)
+{
+    if (regtrace_is_kernel_ptr(regtrace_core_subdev))
+        tx_isp_irq_slot_sync((uintptr_t)regtrace_core_subdev + REGTRACE_IRQ_TABLE_SUBDEV_OFF, 0);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d7ac origin=fragment_seed original=tx_isp_request_irq */
 int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_base)
 {
@@ -47714,6 +47723,8 @@ int32_t tisp_ae_main_deinit(void)
 
     private_kfree((void *)fliker_info);
     private_kfree((void *)fliker_para);
+    fliker_info = 0;
+    fliker_para = 0;
 
     T40_VFREE_WORD(stMainAeInter);
     T40_VFREE_WORD(stMainAeOuter);
@@ -49142,7 +49153,6 @@ int64_t tisp_ae_main_init(uint32_t width, uint32_t height)
     struct t40_ae_ori_words *ctx = (struct t40_ae_ori_words *)&pstMainAeOri;
     uint16_t *frame_size;
     uint32_t *para;
-    void *info;
 
     t40_ae_ctrls_auto(tisp_ae_main_ctrls_storage);   /* #749 */
     t40_ae_ctrls_auto(tisp_ae_sec_ctrls_storage);
@@ -49155,6 +49165,8 @@ int64_t tisp_ae_main_init(uint32_t width, uint32_t height)
     stMainAeInter = t40_vmalloc(T40_AE_INTER_BYTES);
     stMainAeOuter = t40_vmalloc(T40_AE_OUTER_BYTES);
     aeShowPar = t40_vmalloc(T40_AE_SHOWPAR_BYTES);
+    if (!stMainAeInter || !stMainAeOuter || !aeShowPar)
+        return -ENOMEM;
     memset((void *)(uintptr_t)stMainAeOuter, 0, 4);
     memcpy((void *)(uintptr_t)stMainAeInter, stMainAeInterOri, T40_AE_INTER_BYTES);
     memset((void *)(uintptr_t)aeShowPar, 0, T40_AE_SHOWPAR_BYTES);
@@ -49164,11 +49176,17 @@ int64_t tisp_ae_main_init(uint32_t width, uint32_t height)
     frame_size = (uint16_t *)(uintptr_t)ctx->frame_size;   /* OEM reads the word again */
     frame_size[1] = height;
 
-    info = private_kmalloc(T40_FLIKER_INFO_BYTES, GFP_KERNEL);
-    fliker_info = (uintptr_t)info;
-    memset(info, 0, T40_FLIKER_INFO_BYTES);
-    para = private_kmalloc(16, GFP_KERNEL);
-    fliker_para = (uintptr_t)para;
+    /* #2127: every session comes here and tisp_deinit is skipped, so the two tables are kept (stock frees them there) */
+    if (!fliker_info)
+        fliker_info = (uintptr_t)private_kmalloc(T40_FLIKER_INFO_BYTES, GFP_KERNEL);
+    if (!fliker_info)
+        return -ENOMEM;
+    memset((void *)fliker_info, 0, T40_FLIKER_INFO_BYTES);
+    if (!fliker_para)
+        fliker_para = (uintptr_t)private_kmalloc(16, GFP_KERNEL);
+    para = (uint32_t *)fliker_para;
+    if (!para)
+        return -ENOMEM;
     para[3] = 5;
     para[2] = 14;
     para[0] = 30;
@@ -51477,9 +51495,9 @@ static uint32_t regtrace_t40_ae_af_step(bool *normal)
     return t40_ae_af_lines(regtrace_t40_lines_per_s(), freq);
 }
 
+static void __iomem *regtrace_frame_3a_win;     /* 32 MiB window on the frame buffers, kept between frames */
 static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_phys, bool ae_only)
 {
-    static void __iomem *win;
     static uint32_t win_base;
     const uint8_t *yp;
     const uint8_t *uvp;
@@ -51524,9 +51542,9 @@ static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_p
         highlight_permille = regtrace_frame_3a_last_highlight_permille;
         t40_ae_only_runs++;
         /* #412b trace: output Y of this frame on a sparse grid (the full grid only runs on the 3A samples) */
-        if (READ_ONCE(t40_ae_ftrace) && win && y_phys >= win_base &&
+        if (READ_ONCE(t40_ae_ftrace) && regtrace_frame_3a_win && y_phys >= win_base &&
             (uint64_t)(y_phys - win_base) + y_size <= 0x02000000ULL && width >= 64U && height >= 36U) {
-            const uint8_t *yq = (const uint8_t *)win + (y_phys - win_base);
+            const uint8_t *yq = (const uint8_t *)regtrace_frame_3a_win + (y_phys - win_base);
             uint32_t ys = 0, n = 0;
 
             for (row = height / 36U; row < height; row += height / 18U)
@@ -51541,7 +51559,7 @@ static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_p
 
     /* Native NV12 may straddle a fixed 32-MiB alignment boundary. */
     if (regtrace_frame_3a_slide_window &&
-        (!win || y_phys < win_base || uv_phys < win_base ||
+        (!regtrace_frame_3a_win || y_phys < win_base || uv_phys < win_base ||
          (uint64_t)(y_phys - win_base) + y_size > 0x02000000ULL ||
          (uint64_t)(uv_phys - win_base) + uv_size > 0x02000000ULL)) {
         uint32_t base = min_t(uint32_t, y_phys, uv_phys) & ~0xfffU;
@@ -51551,20 +51569,20 @@ static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_p
             regtrace_frame_3a_window_misses++;
             return;
         }
-        if (win)
-            iounmap(win);
+        if (regtrace_frame_3a_win)
+            iounmap(regtrace_frame_3a_win);
         win_base = base;
-        win = ioremap(win_base, 0x02000000U);
-        if (!win) {
+        regtrace_frame_3a_win = ioremap(win_base, 0x02000000U);
+        if (!regtrace_frame_3a_win) {
             regtrace_frame_3a_window_misses++;
             return;
         }
     }
 
-    if (!win) {
+    if (!regtrace_frame_3a_win) {
         win_base = y_phys & ~0x01ffffffU;
-        win = ioremap(win_base, 0x02000000U);
-        if (!win)
+        regtrace_frame_3a_win = ioremap(win_base, 0x02000000U);
+        if (!regtrace_frame_3a_win)
             return;
     }
     if (y_phys < win_base || uv_phys < win_base ||
@@ -51574,8 +51592,8 @@ static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_p
         return;
     }
 
-    yp = (const uint8_t *)win + (y_phys - win_base);
-    uvp = (const uint8_t *)win + (uv_phys - win_base);
+    yp = (const uint8_t *)regtrace_frame_3a_win + (y_phys - win_base);
+    uvp = (const uint8_t *)regtrace_frame_3a_win + (uv_phys - win_base);
 
     /* T40-AE-API: the same grid also gives the 15x15 zone means and a 256-bin histogram
      * (GetAeStatistics, AE weights / HLC / BLC / face metering) of whichever channel the AE
@@ -61902,8 +61920,10 @@ void tisp_hldc_main_deinit(void)
 /* OEM 0x6b6a0: called from tisp_main_init when tparams_status bit 20 (HLDC enabled in the bin) is set */
 int32_t tisp_hldc_main_init(void)
 {
-    void *p = private_kmalloc(32, GFP_KERNEL);   /* OEM flags 0x24000c0 = GFP_KERNEL on 4.4 */
+    void *p;
 
+    tisp_hldc_main_deinit();    /* #2127: the record of the last session (stock: tisp_deinit) */
+    p = private_kmalloc(32, GFP_KERNEL);   /* OEM flags 0x24000c0 = GFP_KERNEL on 4.4 */
     main_hldc_para = (uintptr_t)p;
     if (!p) {
         isp_printf(2, "%s[%d]: kmalloc hldc para failed\n", "tisp_hldc_main_init", 107);
@@ -68731,9 +68751,27 @@ static int regtrace_core_exit_steps(int upto, int from_proc)
     return 0;
 }
 
+/* openimp #2127: what stock frees in tisp_deinit (0x1cbc8) and the open code keeps for the life of the module.  The
+ * works, the event threads and the interrupts are gone here (exit steps 2, 3 and 15). */
+static void t40_exit_free_kept(void)
+{
+    private_kfree((void *)fliker_info);
+    private_kfree((void *)fliker_para);
+    fliker_info = 0;
+    fliker_para = 0;
+    tisp_hldc_main_deinit();
+    tisp_gib_deinit(0);
+    if (regtrace_frame_3a_win)
+        iounmap(regtrace_frame_3a_win);
+    regtrace_frame_3a_win = NULL;
+    vfree(t40_ae_ft_ring);
+    t40_ae_ft_ring = NULL;
+}
+
 void tx_isp_t40_core_exit(void)
 {
     regtrace_core_exit_steps(REGTRACE_EXIT_STEPS, 0);
+    t40_exit_free_kept();
     /* The sensor i2c client created by SENSOR_REGISTER was never destroyed: after a reload the
      * next register failed with -EBUSY and only worked because the reloaded sensor module bound
      * the stale client.  The sensor modules are gone by now (they depend on this module). */
