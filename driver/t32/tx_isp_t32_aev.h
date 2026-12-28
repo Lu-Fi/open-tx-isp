@@ -235,6 +235,30 @@ static inline u32 t32_aev_clamp(u8 *buf, u32 off, u32 nv, u32 floor)
 }
 
 /*
+ * A given exposure or second gain while another part is still automatic.  T32: the running value, clamped.  T33
+ * (tx-isp-t33.ko 3028d4ac 0x2b3b4 / 0x2c3e0; openimp #2181): it is limited when the value applied last (st[576] /
+ * st[588]) is out of the range, the running value itself is not tested.
+ */
+#define T32_AEV_ST_LAST_IT	576U
+#define T32_AEV_ST_LAST_DG	588U
+
+static inline u32 t32_aev_given(u8 *buf, const u8 *st, u32 off, u32 last_off, u32 max, u32 min)
+{
+#ifdef TX_ISP_T33
+	u32 last = t32_ld32(st, last_off);
+
+	if (!(max < last) && !(last < min))
+		return t32_ld32(buf, off);
+	t32_wr32(buf, off, max < last ? max : min);
+	return max < last ? max : min;
+#else
+	(void)st;
+	(void)last_off;
+	return t32_aev_clamp(buf, off, max, min);
+#endif
+}
+
+/*
  * tisp_ae_ev_alloc_calc: like tisp_ae_api_ev_alloc_calc, but with the
  * st[1276/1277/1279] selector (st[1284] == 1 forces case 7) choosing which of
  * the three allocations are taken from the running clamps in buf (8608, 8612,
@@ -261,7 +285,7 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 ta
 		sel = 0;
 	switch (sel) {
 	case 1:
-		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
+		it = t32_aev_given(buf, st, 8608, T32_AEV_ST_LAST_IT, sE, sA) << sx;
 		aux = 1U << sx;
 		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, it);
 		xlo = (u32)xx;
@@ -320,7 +344,7 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 ta
 		*o_c = ops->mult2_32(sh, gain_c, sC);
 		break;
 	case 3:
-		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
+		it = t32_aev_given(buf, st, 8608, T32_AEV_ST_LAST_IT, sE, sA) << sx;
 		gain_c = t32_aev_clamp(buf, 8612, sD, sB);
 		p = ops->mult2_64(sh, it, gain_c);
 		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, p);
@@ -335,7 +359,7 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 ta
 		*o_c = ops->mult2_32(sh, aux, sC);
 		break;
 	case 4:
-		gain_c = t32_aev_clamp(buf, 8620, sF, sC);
+		gain_c = t32_aev_given(buf, st, 8620, T32_AEV_ST_LAST_DG, sF, sC);
 		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, gain_c);
 		xlo = (u32)xx;
 		xf = (xx >> 32) != 0;
@@ -356,8 +380,8 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 ta
 		*o_c = gain_c;
 		break;
 	case 5:
-		it = t32_aev_clamp(buf, 8608, sE, sA) << sx;
-		gain_c = t32_aev_clamp(buf, 8620, sF, sC);
+		it = t32_aev_given(buf, st, 8608, T32_AEV_ST_LAST_IT, sE, sA) << sx;
+		gain_c = t32_aev_given(buf, st, 8620, T32_AEV_ST_LAST_DG, sF, sC);
 		p = ops->mult2_64(sh, it, gain_c);
 		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, p);
 		aux = sD;
@@ -372,7 +396,7 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 ta
 		break;
 	case 6:
 		gain_b = t32_aev_clamp(buf, 8612, sD, sB);
-		gain_c = t32_aev_clamp(buf, 8620, sF, sC);
+		gain_c = t32_aev_given(buf, st, 8620, T32_AEV_ST_LAST_DG, sF, sC);
 		p = ops->mult2_64(sh, gain_b, gain_c);
 		xx = ops->div64(sh, (t32_u64)target_hi << 32 | target_lo, p);
 		aux = sA << sx;
@@ -507,6 +531,7 @@ struct t32_aev_alloc {
 	u32 g2_min, g2_max;	/* st[620] / st[636]: range of the second gain */
 	u32 gmin_prod;		/* both minimum gains multiplied */
 	u32 g1_span, g2_span;	/* maximum / minimum of the first / second gain */
+	u32 all;		/* exposure and both gains are given */
 	t32_u64 x;		/* the target a3:a2 */
 	u32 it;			/* exposure << sx */
 	u32 g1, g2;		/* the two gains */
@@ -528,10 +553,15 @@ static inline t32_u64 t32_aev_xdiv(const struct t32_aev_alloc *a, u32 d)
 	return a->ops->div64(a->sh, a->x, (t32_u64)d);
 }
 
-/* the stored exposure with the frame rate decision, clamped (buf[8608]) */
+/* the stored exposure (T32: with the frame rate decision), clamped (buf[8608]) */
 static inline u32 t32_aev_alloc_exp(const struct t32_aev_alloc *a)
 {
+#ifdef TX_ISP_T33
+	return (a->all ? t32_aev_clamp(a->buf, T32_AEV_BUF_EXP, a->fps.nv, a->it_min) :
+		t32_aev_given(a->buf, a->st, T32_AEV_BUF_EXP, T32_AEV_ST_LAST_IT, a->fps.nv, a->it_min)) << a->sx;
+#else
 	return t32_aev_exp_clamp(a->tune, a->buf, &a->fps, a->it_min, a->sx, a->ops);
+#endif
 }
 
 /* the running first / second gain of the buffer (buf[8612] / buf[8620]), clamped */
@@ -542,7 +572,9 @@ static inline u32 t32_aev_alloc_g1(const struct t32_aev_alloc *a)
 
 static inline u32 t32_aev_alloc_g2(const struct t32_aev_alloc *a)
 {
-	return t32_aev_clamp(a->buf, 8620, a->g2_max, a->g2_min);
+	if (a->all)
+		return t32_aev_clamp(a->buf, 8620, a->g2_max, a->g2_min);
+	return t32_aev_given(a->buf, a->st, 8620, T32_AEV_ST_LAST_DG, a->g2_max, a->g2_min);
 }
 
 /* q limited to lo .. hi (a quotient above 32 bits is above hi) */
@@ -582,7 +614,7 @@ static inline void t32_aev_alloc_gains(struct t32_aev_alloc *a)
 /*
  * Selectors 2, 4 and 6, one or both gains are given (2: the first, 4: the second, 6: both): the target over the
  * given gain(s) is the exposure e (<< sx), as far as it lies between the minimum exposure times the minimum
- * gains and the maximum exposure nv; inside that range the frame rate follows e.  Below the range the
+ * gains and the maximum exposure nv; inside that range the frame rate follows e (T32 only).  Below the range the
  * exposure is the minimum.  Above it the exposure is the maximum and the free gain takes the rest, limited to
  * the ratio of its range (maximum / minimum).  The vendor's selector 2 gives a free second gain of 1.0 below
  * the range and target / exposure inside it; selector 4 gives the minimum first gain in both.
@@ -620,7 +652,9 @@ static inline void t32_aev_alloc_exposure(struct t32_aev_alloc *a, u32 sel)
 			a->g1 = rest;
 		return;
 	}
+#ifndef TX_ISP_T33	/* the T33 changes the frame rate only from the list (t32_aev_list_between) */
 	t32_aev_fps_adjust(a->tune, &a->fps, e, a->ops);
+#endif
 	a->it = t32_aev_lsr(e, a->sh) << a->sx;
 	if (sel == 2)
 		a->g2 = t32_aev_div64_lo(a->ops, a->sh, e, a->it);
@@ -806,6 +840,7 @@ static inline void t32_aev_list_alloc_calc(const u8 *ctune, u8 *buf, u8 *st, u32
 	a.g1_span = t32_aev_div(&a, a.g1_max, a.g1_min);
 	if (st[1284] == 1)
 		sel = 7;
+	a.all = sel == 7;
 	switch (sel) {
 	case 1:
 		t32_aev_alloc_gains(&a);
