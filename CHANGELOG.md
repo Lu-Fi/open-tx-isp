@@ -11,6 +11,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t32/README.md`: table of the T32 binary oracles run against 71bfc866 (22 green, 26 red, every red block explained or listed as a finding),
   the four open points kept on purpose, and the interface-version note for vendor halves with the camera's libimp 1.0.5.
 
+## 2026-12-28: T23 device nodes: sensor name, input, default bin path, unknown commands (openimp #2090)
+- AddSensor / DelSensor with a name no loaded sensor driver has is refused by the driver (-EINVAL); before, the driver
+  counted the sensor as added. S_INPUT selects the sensor and G_INPUT answers the selection, -1 without one.
+- GetDefaultBinPath returns the path that was set (empty before) instead of stack bytes. As in stock nothing loads it.
+- `/dev/isp-m0` answers an unknown command with ENOTTY instead of 0; SET_FMT of a frame channel refuses a wrong buffer type,
+  field or colour space like stock.
+- Test: `check_t23_node_answers_2090`, 18 mutants. Kept differences: docs/BEYOND_VENDOR.md.
+
 ## 2026-12-28: T23 defog strength before the first stream no longer reads a bad address (openimp #2562, #1413)
 - The 20 load-time pointers of the stock ADR / defog data are set in `init_module` now. Their only caller was
   `tx_isp_init`, which the shipped module does not contain, so the words held raw offsets until the first stream start and

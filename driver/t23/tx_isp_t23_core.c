@@ -13173,6 +13173,7 @@ static int32_t frame_channel_vidioc_get_fmt(struct t23_frame_channel_abi *chan,
                                             void __user *arg);
 static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
 /* openimp #1173 stage 3 fast start (tx_isp_t23_fast_start.inc) */
+static int t23_fs_kmode;
 static int t23_fast_start;
 static int frame_channel_nrvbs;
 static int t23_fs_ignore(int slot, uintptr_t chan, int limit);
@@ -13797,9 +13798,13 @@ static int regtrace_tx_isp_misc_registered;
  * AddSensor() failed with "Sensor is runing".
  */
 static int regtrace_t23_sensor_registered;
+static int t23_sensor_input = -1;	/* S_INPUT choice, what G_INPUT answers (openimp #2090) */
 
 #define REGTRACE_VIDIOC_ENUMINPUT 0xc050561aU
 #define REGTRACE_VIDIOC_GET_SENSOR_INPUT 0x40045626U
+#define T23_VIDIOC_S_INPUT 0xc0045627U
+#define T23_SET_DEFAULT_BIN_PATH 0xc00456c7U
+#define T23_GET_DEFAULT_BIN_PATH 0xc00456c8U
 #define REGTRACE_T23_REGISTER_SENSOR 0x805056c1U
 #define REGTRACE_T23_REGISTER_SENSOR_ALT 0x805456c1U
 #define REGTRACE_T23_DEL_SENSOR 0x805056c2U
@@ -19919,12 +19924,75 @@ static long regtrace_tx_isp_setbuf(unsigned long arg)
 
 static long regtrace_tx_isp_get_sensor_input(unsigned long arg)
 {
-    u32 input = regtrace_t23_sensor_registered ? 0U : 0xffffffffU;
+    u32 input = regtrace_t23_sensor_registered ? (u32)t23_sensor_input : 0xffffffffU;
 
     if (!arg)
         return -EINVAL;
     if (copy_to_user((void __user *)arg, &input, sizeof(input)))
         return -EFAULT;
+    return 0;
+}
+
+/*
+ * openimp #2090: REGISTER_SENSOR / DEL_SENSOR read the name (first 32 bytes) of the user's sensor record.  A name no
+ * loaded sensor driver has is -EINVAL like stock (tx-isp-t23.ko 0x4e08..0x4f74); so is deleting the selected sensor
+ * (0x4f48) or one that is not registered.  The i2c client comes from the sensor module here, not from the record.
+ */
+static long t23_sensor_record_ioctl(bool add, unsigned long arg)
+{
+    char name[32], drv[32];
+    unsigned int i;
+
+    if (!t23_fs_kmode) {    /* the kernel prime sends an empty record */
+        if (copy_from_user(name, (const void __user *)arg, sizeof(name)))
+            return -EFAULT;
+        name[sizeof(name) - 1] = '\0';
+        for (i = 0; ; i++) {
+            if (tx_isp_sinfo_get_driver(i, drv, sizeof(drv), NULL)) {
+                printk(KERN_ERR "t23: no sensor driver \"%s\"\n", name);
+                return -EINVAL;
+            }
+            if (!strcmp(name, drv))
+                break;
+        }
+        if (!add && (!regtrace_t23_sensor_registered || t23_sensor_input != -1))
+            return -EINVAL;
+    }
+    regtrace_t23_sensor_registered = add;
+    t23_sensor_input = add && t23_fs_kmode ? 0 : -1;
+    return 0;
+}
+
+/*
+ * S_INPUT (stock subdev_sensor_ops_set_input 0x3cdc): -1 = none, else the index of a registered sensor, -EINVAL if there
+ * is none (0x3e2c).  Stock also writes width << 16 | height over the caller's index (0x3ed0); libimp goes on using it.
+ */
+static long t23_sensor_input_ioctl(unsigned long arg)
+{
+    char drv[32];
+    int input;
+
+    if (copy_from_user(&input, (const void __user *)arg, sizeof(input)))
+        return -EFAULT;
+    if (input != -1 && (!regtrace_t23_sensor_registered ||
+                        tx_isp_sinfo_get_driver(input, drv, sizeof(drv), NULL)))
+        return -EINVAL;
+    t23_sensor_input = input;
+    return 0;
+}
+
+/* default bin path: stock keeps 64 bytes and gives them back (0x11f34, 0x11f84), nothing in the module reads them */
+static long t23_bin_path_ioctl(bool set, unsigned long arg)
+{
+    static char path[64];
+    char buf[64];
+
+    if (!set)
+        return copy_to_user((void __user *)arg, path, sizeof(path)) ? -EFAULT : 0;
+    if (copy_from_user(buf, (const void __user *)arg, sizeof(buf)))
+        return -EFAULT;
+    buf[sizeof(buf) - 1] = '\0';
+    memcpy(path, buf, sizeof(path));
     return 0;
 }
 
@@ -20943,16 +21011,18 @@ static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
         regtrace_t23_txisp_stream(0, "tx-isp-streamoff");
 
     if (cmd == REGTRACE_T23_REGISTER_SENSOR ||
-        cmd == REGTRACE_T23_REGISTER_SENSOR_ALT) {
-        regtrace_t23_sensor_registered = 1;
-        return 0;
-    }
+        cmd == REGTRACE_T23_REGISTER_SENSOR_ALT)
+        return t23_sensor_record_ioctl(true, arg);
 
     if (cmd == REGTRACE_T23_DEL_SENSOR ||
-        cmd == REGTRACE_T23_DEL_SENSOR_ALT) {
-        regtrace_t23_sensor_registered = 0;
-        return 0;
-    }
+        cmd == REGTRACE_T23_DEL_SENSOR_ALT)
+        return t23_sensor_record_ioctl(false, arg);
+
+    if (cmd == T23_VIDIOC_S_INPUT)
+        return t23_sensor_input_ioctl(arg);
+
+    if (cmd == T23_SET_DEFAULT_BIN_PATH || cmd == T23_GET_DEFAULT_BIN_PATH)
+        return t23_bin_path_ioctl(cmd == T23_SET_DEFAULT_BIN_PATH, arg);
 
     if (cmd == 0x8038564fU || cmd == 0xc0385650U)
         return regtrace_t23_sensor_register_ioctl(cmd, arg);
@@ -21120,9 +21190,10 @@ static long regtrace_isp_m0_ioctl_body(struct file *file, unsigned int cmd,
     if (cmd == REGTRACE_ISP_M0_EXT_CONTROL)
         return regtrace_isp_m0_ext_control(arg);
 
-    ret = 0;
-    printk(KERN_INFO "t23: isp-m0 ioctl cmd=0x%x arg=0x%lx ret=%ld pid=%d comm=%s\n",
-           cmd, arg, ret, current->pid, current->comm);
+    /* stock reads any other number as the 12-byte extended control (0x9b20): refused here (openimp #2090) */
+    ret = -ENOIOCTLCMD;
+    printk_ratelimited(KERN_INFO "t23: isp-m0 unknown ioctl cmd=0x%x pid=%d comm=%s\n",
+                       cmd, current->pid, current->comm);
     return ret;
 }
 
@@ -24033,6 +24104,12 @@ static long regtrace_framechan_ioctl_body(struct file *file, unsigned int cmd,
                                    (const void __user *)(uintptr_t)arg,
                                    sizeof(format))) {
             ret = -EFAULT;
+            break;
+        }
+        /* stock 0xe8fc..: capture, field 0 or interlaced, sRGB; 1 is the field this path hands back (openimp #2090) */
+        if (format.type != 1 || format.pix.field > 4 || !(BIT(format.pix.field) & 0x13U) ||
+            format.pix.colorspace != 8) {
+            ret = -EINVAL;
             break;
         }
         if (ACCESS_ONCE(t23_bp_graph))
