@@ -1760,12 +1760,13 @@ static int t40_adr_param_set(const void *in)
 	return 0;
 }
 
-/* OEM tisp_main_long_ev_update -> tisp_adr_ev_update: ev = IT x gain (Q10), kept >> 10 */
+/* OEM tisp_main_long_ev_update -> tisp_adr_ev_update 0x53c4c: ev = IT x gain (Q10), kept >> 10; the caller drops an unchanged EV.
+ * No compare here, as in stock: after a bank switch the first change of any size interpolates the new knees (#2133). */
 static void t40_adr_ev_update(uint64_t ev_q10)
 {
 	uint32_t ev = (uint32_t)(ev_q10 >> 32) << 22 | (uint32_t)ev_q10 >> 10;
 
-	if (!regtrace_t40_adr_active || t40_adr_ev_top == ev)
+	if (!regtrace_t40_adr_active)
 		return;
 	t40_adr_ev_changed = 1;
 	t40_adr_ev_top = ev;

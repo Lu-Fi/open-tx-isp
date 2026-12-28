@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 ISP block findings of the driver review (openimp #2133)
+- Sharpness above 128 rounded down where stock divides towards zero (0x47f54): one step off for tables above the target value.
+- The AE read the tuning bank, and the frame-done follow rebuilt noise and sharpening blocks, while a day/night switch copied that
+  bank. Both skip that frame now. The switch of SetModuleControl restarts the LCE convergence as in stock (0x4bb70), the ADR takes
+  every EV change (0x53c4c), the LCE debug counters are returned, a refused lens shading mesh leaves its block bypassed, setting the
+  AWB statistics position before the AWB init no longer writes through NULL, the GIB gain update answers like stock.
+- `isr_oem_hw_refresh` is a load-time switch of the bring-up build only: in a running module it sent nine gamma and lens shading calls
+  to contexts that are never allocated. The shipped module is 6 KB smaller.
+- docs/BEYOND_VENDOR.md: rows for the gamma and lens shading checks.
+- Test: `check_t40_blocks_2133.sh` (red before, 8 mutants), register comparison of ADR and LCE against the stock code unchanged.
+  Host proof only.
+
 ## 2026-12-28: T40 tuning sets, SwitchBin and other ioctl findings (openimp #2134)
 - Tuning sets that arrive while the block init of a session runs (or while the kept sets are replayed) are kept and applied after it.
   Before, the init wrote over them.
