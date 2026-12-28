@@ -295,8 +295,6 @@ t40 tisp_wdr_main_process loop 1 unreach
 t40 tisp_wdr_main_process step 2 unreach
 t40 tisp_wdr_paixu step 2 unreach
 t40 tisp_wdr_param_array_get step 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
-t40 tisp_wdr_param_array_set_intel off 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
-t40 tisp_wdr_param_array_set_intel step 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
 t40 tisp_wdr_params_used_refresh off 1 unreach
 t40 tisp_wdr_sec_short_ev_update step 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
 t40 tisp_wdr_sec_short_tgain_update step 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
