@@ -37,7 +37,43 @@ static void cases_2121(void)
 	}
 }
 
+/* openimp #2464: n finished frames behind one status bit, on every output of both sensors */
+static void cases_2464(void)
+{
+	int g, c, n, i, ok;
+
+	for (g = 0; g < 2; g++)
+		for (c = 0; c < 3; c++)
+			for (n = 0; n <= 5; n++) {
+				uint32_t merged = t40_msca_done_merged[c];
+
+				reset();
+				push(g, c, n);
+				irq(g ? 0 : 1U << c, g ? 1U << c : 0);
+				ok = nev == n && reads[g][c] == n;
+				for (i = 0; i < nev; i++)
+					ok &= ev_y[i] == entry[g][c][i][0] && ev_uv[i] == entry[g][c][i][1] && ev_ch[i] == 3U * g + c;
+				if (!ok)
+					printf("sensor %d output %d, %d frames: %d delivered, %d reads\n", g, c, n, nev, reads[g][c]);
+				check(ok, "every finished frame is delivered once and in order");
+				check(t40_msca_done_merged[c] - merged == (n ? n - 1U : 0), "merged frames counted");
+				/* the next frame comes back with its own interrupt */
+				nev = 0;
+				push(g, c, 1);
+				irq(g ? 0 : 1U << c, g ? 1U << c : 0);
+				check(nev == 1 && ev_y[0] == entry[g][c][n][0], "the frame after a stall is delivered by its own interrupt");
+			}
+	for (g = 0; g < 2; g++)
+		for (c = 1; c < 3; c++) {
+			reset();
+			stuck = 1;
+			irq(g ? 0 : 1U << c, g ? 1U << c : 0);
+			check(reads[g][c] >= 5 && reads[g][c] <= 16, "stuck FIFO: bounded reads on outputs 1 and 2");
+		}
+}
+
 static void cases(void)
 {
 	cases_2121();
+	cases_2464();
 }
