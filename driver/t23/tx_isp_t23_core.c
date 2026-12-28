@@ -14236,6 +14236,8 @@ static bool t23_algo_awb_on;
 static DECLARE_COMPLETION(t23_algo_ae_comp);
 static DECLARE_COMPLETION(t23_algo_awb_comp);
 static uint32_t t23_aelift_stream_packed(void);  /* ditto */
+static bool t23_aelift_start_pending(void);  /* ditto */
+static unsigned int t23_aelift_frame_ms(void);  /* ditto */
 static uint32_t t23_aelift_last[2];	/* #2529: integration time / again code of the last session, 0 = none */
 static bool regtrace_t23_source_adr_oem = true; /* tx_isp_t23_adr_oem_glue.inc */
 static void t23_adrlift_halt(void);
@@ -16045,6 +16047,9 @@ static int regtrace_t23_call_sensor_stream(int enable, const char *reason)
                 regtrace_t23_ae_hlil_resume ?
                 "source-ae-resume-after-stream" :
                 "source-ae-bootstrap-after-stream");
+        /* #2593: the first picture of the sensor has the exposure of the mode table: the VIC starts with the next */
+        if (enable && !ret && t23_aelift_start_pending())
+            msleep(t23_aelift_frame_ms());
     }
     printk(KERN_WARNING "t23: sensor stream %s ret=%d reason=%s\n",
            enable ? "on" : "off", ret, reason ? reason : "?");

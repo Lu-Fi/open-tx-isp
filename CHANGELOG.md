@@ -9,6 +9,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   registration to the closing process. Open and release now hold one mutex (inside `t23_fs_lock`, outside the stream lock).
 - Test: `t23_open_race_2587_check` (red before, 7 mutants). Host proof only.
 
+## 2026-12-28: T23 session start after the light came on, first picture (openimp #2593, beyond vendor)
+- A session that keeps the last exposure (`ae_session_keep`) and finds a much brighter scene scales the exposure by target / mean in
+  the first AE runs (`driver/common/tx_isp_ae_start.h`); the stock step law (at most 15 % per run) needed 38 pictures of 200 or more at 400 x, now 7.
+- The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
+- Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
+
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
 - Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both

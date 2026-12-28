@@ -5846,6 +5846,13 @@ t23_ae_session_keep_2529_check:
 	sh ./check_t23_ae_session_keep_2529.sh
 	sh ./check_t23_ae_session_keep_2529.sh --mutate
 
+# openimp #2593 (beyond vendor): T23 kept exposure in a much brighter scene, closed loop of the real ae0_tune2
+.PHONY: t23_ae_lightstep_2593_check
+CHECK_TARGETS += t23_ae_lightstep_2593_check
+t23_ae_lightstep_2593_check:
+	sh ./t23_ae_lightstep_2593_check.sh
+	sh ./t23_ae_lightstep_2593_check.sh --mutate
+
 .PHONY: t23_ae_depth_1704_check
 CHECK_TARGETS += t23_ae_depth_1704_check
 t23_ae_depth_1704_check:

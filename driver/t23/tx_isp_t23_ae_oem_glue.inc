@@ -825,6 +825,7 @@ static void t23_aelift_session_keep(const uint32_t *carry)
 	((uint32_t *)(void *)oem_IspAeFlag)[0] = 1;	/* stock fast approach (ae0_tune2: ftune_wmeans) */
 	if (!carry)
 		return;
+	tx_isp_ae_start_arm(&t23_ae_start, T23_AES_WAIT);	/* #2593: the light may have come on */
 	memcpy(oem__ae_result, carry, sizeof(oem__ae_result));
 	t23_aelift_it = t23_aelift_last[0];	/* sent after the stream on (t23_aelift_stream_packed) */
 	t23_aelift_again = t23_aelift_last[1];
@@ -1188,6 +1189,20 @@ static int t23_aelift_s_antiflick(uint32_t hz)
 	t23_aelift_set_busy(false);
 	mutex_unlock(&t23_aelift_mutex);
 	return ret;
+}
+
+/* the sensor runs with the kept exposure of the last session and the AE did not step yet (#2593) */
+static bool t23_aelift_start_pending(void)
+{
+	return regtrace_t23_source_ae_oem && t23_ae_start.armed && t23_aelift_stream_packed();
+}
+
+/* one sensor frame, at most 100 ms */
+static unsigned int t23_aelift_frame_ms(void)
+{
+	uint32_t fps = t23_aelift_init_fps;	/* num << 16 | den */
+
+	return fps >> 16 ? min(1000U * (fps & 0xffffU) / (fps >> 16), 100U) : 0;
 }
 
 /* Sensor stream on: the exposure the lifted AE set last (0 = none yet). */
