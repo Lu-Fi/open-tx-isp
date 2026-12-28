@@ -128,6 +128,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T40 no bring-up sensor values in live paths (openimp #2135)
+- STREAMON without a registered sensor is refused (-EINVAL); it started VIC, CSI and scaler with a made-up gc4653 attribute.
+- A gc4653 registered with GPIO 0 no longer gets the reset pin of the bring-up board (bring-up build only), the input name is no
+  longer made up, and exposure / gain delays of 0 reach the AE descriptor like in stock (they became 2).
+- docs/BEYOND_VENDOR.md: row for the sensor words that keep a usable value.
+- Test: `check_t40_bringup_2135.sh`, `t40_pipe_park_1207_host.sh` (red before). Host proof only.
+
 ## 2026-12-28: T40 ISP block findings of the driver review (openimp #2133)
 - Sharpness above 128 rounded down where stock divides towards zero (0x47f54): one step off for tables above the target value.
 - The AE read the tuning bank, and the frame-done follow rebuilt noise and sharpening blocks, while a day/night switch copied that
