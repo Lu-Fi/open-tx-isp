@@ -26,6 +26,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A failed allocation in the AE init is reported (-ENOMEM) instead of written through; the ADR context is freed only after a running
   statistics handler has ended. The same wait for LCE and defog is left for later (that code is being worked on).
 - Test: `t40_unload_2127_check`, 12 mutants; the AE init oracle still equals stock.
+- Merge oracle: `tisp_hldc_main_init` is stock again (the free of the last record stays in its caller, as before this change);
+  `tisp_ae_main_deinit` has a hand spec (`tools/ko_emu/hand_t40`): same calls and arguments as stock, the two flicker pointers are
+  0 afterwards where stock leaves them stale (`GLOBAL ... c:OFF` in `t33_binoracle.py`: equal only if ours is 0 and stock keeps the word).
+- Checked against tx-isp-t40.ko (0x223c8 / 0x6b6a0): stock has no allocation check in `tisp_ae_main_init`, so the -ENOMEM return is
+  a deliberate difference, tested as such in `oracle_t40_ae_main_init_539.py`.
 
 ## 2026-12-28: T40 stream start / stop and MSCA programming run under one lock each (openimp #2120)
 - `t40_pipe_mutex`: STREAMON / STREAMOFF of all channels, SET_FMT, AutoZoom, the end of a session, the sensor release and the late

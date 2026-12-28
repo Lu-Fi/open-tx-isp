@@ -102,14 +102,16 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 digest of the compared words as they are at the call (a node state between two list
                                 operations, e.g. the POISON words while a handler runs; openimp #2376)
   More than four argument words go to the stack (o32).
-  GLOBAL VSYM[+OFF] OSYM[+OFF] SIZE [w:OFF:V1,V2,..] [p:OFF:N]
+  GLOBAL VSYM[+OFF] OSYM[+OFF] SIZE [w:OFF:V1,V2,..] [p:OFF:N] [c:OFF]
                                 (line) a module global of SIZE bytes: same random content before every call
                                 on both sides, compared after.  Optional w:OFF:V1,V2,.. (several allowed): the LE
                                 u32 at byte OFF is one of V1,V2,.. (random choice) instead of random, so mode
                                 words / flags take their meaningful values.  p:OFF:N (several allowed): the LE u32 at
                                 byte OFF is a pointer to N random bytes (allocated per case, same address on both
                                 sides, compared after the call like the pointer arguments): for info structs that
-                                point at parameter blocks
+                                point at parameter blocks.  c:OFF (several allowed): ours clears the u32 at OFF to 0 while
+                                the vendor leaves its start value (a pointer that stays behind after its free): equal
+                                only then, any other result of either side is a mismatch (openimp #2127)
                                 q:OFF:N[:z][:bB=V1,V2..][:@O2=N2]..  (several allowed): like p:, z = zero bytes instead
                                 of random (large list pages); bB=..: byte B of the block one of the values (flags);
                                 @O2=N2[/B=V1,V2..]: the LE u32 at byte O2 of the block points to N2 random bytes (nested, compared; /B=..: byte B of the nested block one of the values; /pOFF=R1,R2..: the LE u32 at byte OFF of the nested block points R bytes into that block, one of the values: self pointers such as blc_para's channel pointers; /xOFF=HEX1,HEX2..: the bytes of the nested block from OFF on are one of the hex rows, fields that only make sense together such as a mode and its matrix);
@@ -275,6 +277,7 @@ def parse(path):
             continue
         if t[0] == 'GLOBAL':
             gl.append((t[1], t[2], int(t[3], 0), [(w.split(':')[0], int(w.split(':')[1], 0), w.split(':', 2)[2]) if w.startswith('q:') else
+                                                  ('c', int(w.split(':')[1], 0), [0]) if w.startswith('c:') else
                                                   (w.split(':')[0], int(w.split(':')[1], 0), [int(x, 0) for x in w.split(':')[2].split(',')]) for w in t[4:]]))
         elif t[0] == 'CALLS':
             for x in t[1:]:
@@ -1062,6 +1065,8 @@ def main():
             for (vs, os_, sz, ws) in gl:
                 gb = bytearray(rnd.getrandbits(8) for _ in range(sz))
                 for kind, off, vals in ws:
+                    if kind == 'c':     # c:OFF, an output rule only: the random start value stays
+                        continue
                     if kind == 'q':
                         f = vals.split(':'); n = int(f[0], 0); z = 'z' in f[1:]
                         pd = bytearray(n) if z else bytearray(rnd.getrandbits(8) for _ in range(n)); sub = []
@@ -1113,6 +1118,18 @@ def main():
             for sn, sv in seto.items():
                 if sn in our.symaddr: our.uc.mem_write(our.symaddr[sn], struct.pack('<I', sv & M32))
             ru = run_one(our, ofn, args, gi, [(o, sz) for _, o, sz, _w in gl], gpo)
+            if any(k_ == 'c' for g_ in gl for k_, _o, _v in g_[3]) and not (ro[4] or ru[4]):
+                # GLOBAL ... c:OFF (openimp #2127): ours clears the word at OFF where the vendor leaves its start value (a freed
+                # pointer that stays behind).  Equal only if ours is 0 and the vendor kept the start word; anything else differs.
+                g3, r3 = list(ro[3]), list(ru[3])
+                for k_, g_ in enumerate(gl):
+                    for kind_, off_, _v in g_[3]:
+                        if kind_ != 'c':
+                            continue
+                        iw, vw, ow = gi[k_][off_:off_ + 4], g3[k_][off_:off_ + 4], r3[k_][off_:off_ + 4]
+                        nw = vw if (ow == bytes(4) and vw == iw) else bytes(x ^ 0xff for x in vw)
+                        r3[k_] = r3[k_][:off_] + nw + r3[k_][off_ + 4:]
+                ru = ru[:3] + (r3,) + ru[4:]
             total += 1; st['cases'] += 1; st['rets'].add(ret_of(ret, ro[0], ro[1]))
             st['with_calls'] += bool(ro[5])
             pin = [v + bytes(16) for k, v in args if k == 'p']
