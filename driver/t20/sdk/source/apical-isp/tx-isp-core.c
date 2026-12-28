@@ -133,14 +133,22 @@ extern int isp_runtime_trace;
 #endif
 static unsigned int t20_irq_trace_count;
 static unsigned int t20_irq_context_guard_count;
+#ifdef TX_ISP_NO_TRACE
+#define t20_irq_allow_mask 0xffffU	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
+#else
 static unsigned int t20_irq_allow_mask = 0xffff;
 module_param(t20_irq_allow_mask, uint, 0644);
 MODULE_PARM_DESC(t20_irq_allow_mask,
 	"temporary T20 bring-up mask for ISP-core interrupt dispatch");
+#endif
+#ifdef TX_ISP_NO_TRACE
+#define t20_frame_end_stage 9U	/* bring-up switch, a parameter only with TX_ISP_TRACE=y */
+#else
 static unsigned int t20_frame_end_stage = 9;
 module_param(t20_frame_end_stage, uint, 0644);
 MODULE_PARM_DESC(t20_frame_end_stage,
 	"temporary T20 bring-up stage gate for frame-end IRQ processing");
+#endif
 //static int interrupt_line[APICAL_IRQ_COUNT] = {0};
 static struct v4l2_subdev *use_to_intc_sd = NULL;
 

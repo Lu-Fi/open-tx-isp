@@ -27,6 +27,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/check_t41_irq_disable_2597.sh`, 8 mutants. T41 .34, DEBUG_ATOMIC_SLEEP kernel: 0 messages over 20 streamer restarts, 20 kill -9
   with two RTSP clients and 40 forced Helix timeouts (49 and 78 before).
 
+## 2026-12-28: T10/T20 bring-up switches are no longer writable, dead lifted code removed (openimp #1958)
+
+- `t20_irq_allow_mask`, `t20_frame_end_stage`, `t20_fsm_irq_allow_mask`, `t20_fsm_event_allow_mask`, `t20_cmos_irq_stage`
+  and `t20_simple_awb_static_only` sat in the interrupt and event path; one sysfs write stopped the frames or left a
+  sensor group open. They are constants now and parameters only with `TX_ISP_TRACE=y`. The 3.10 kernel refuses a
+  module load with an unknown parameter: remove them from an own `/etc/modules.d` file (our images never set them).
+- 19 lifted functions without a caller and 935 lines under `#if 0` are gone (1465 lines, module bytes unchanged). The
+  others of the list are pinned by the vendor oracles and stay; the compiler leaves them out of the module.
+- Guard: `tests/check_t20_switches_1958.sh`, 6 mutants. T20 module 2024 bytes smaller. The camera check is owed.
+
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
 - The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its
