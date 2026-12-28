@@ -605,10 +605,12 @@ static u32 aec_zone3(const u8 *B, u32 o)
 	return t32_st16(B, o + 4) << 16 | t32_st16(B, o + 2) << 8 | t32_st16(B, o);
 }
 
+static void aec_deflicker(void *priv, u32 ch);
+
 int t32_aec_dn_refresh(const u8 *sec, u32 len)
 {
 	const u8 *T, *B;
-	u32 lum;
+	u32 lum, af[2];
 
 	if (!sec || len < T32_AEI_T_BYTES)
 		return 0;
@@ -618,6 +620,11 @@ int t32_aec_dn_refresh(const u8 *sec, u32 len)
 		return 0;
 	}
 	memcpy(aec.b.T, sec, T32_AEI_T_BYTES);
+	if (t32_tunctl_antiflick(af)) {		/* the user's setting stays (openimp #2596, beyond vendor) */
+		struct t32_aea_ctx c = { .tune = aec.b.T, .buf = aec.b.B, .st = aec.b.R };
+
+		t32_aea_set_antiflick(&c, 0, (const u8 *)af, aec_deflicker, NULL);
+	}
 	T = aec.b.T;
 	B = aec.b.B;
 	t32_ae_zone_sizes(&aec.b);
