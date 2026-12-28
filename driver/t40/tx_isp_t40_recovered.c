@@ -21065,6 +21065,41 @@ static uint32_t t40_module_ratio_user(unsigned int entry)
     return t && *(const uint32_t *)(const void *)(t + 832 + 8 * entry) ? t[836 + 8 * entry] : 128U;
 }
 
+/*
+ * The TOP bypass word of a day/night switch goes out at frame done like stock (ispcore_irqstatus_func 0x798c4 -> event
+ * 0x4000003 -> tisp_day_or_night_s_ctrl 0x719dc): a unit bypassed in the middle of a frame stops there (openimp #1931).
+ * The switch runs in process context here, so the frame-done handler writes the word; no frame within 200 ms = direct.
+ */
+static uint32_t t40_top_fd_val;
+static uint32_t t40_top_fd_req;
+static bool t40_dn_top_fd = true;
+module_param(t40_dn_top_fd, bool, 0644);
+MODULE_PARM_DESC(t40_dn_top_fd, "1 (default): a day/night switch writes the TOP bypass word at frame done like stock; 0: at once");
+
+static void t40_top_fd_irq(void)
+{
+    if (cmpxchg(&t40_top_fd_req, 1U, 0U) == 1U)
+        (void)system_reg_write(0x40U, t40_top_fd_val);
+}
+
+static int t40_dn_top_write(uint32_t top)
+{
+    unsigned int i;
+
+    if (!READ_ONCE(t40_dn_top_fd) || !isp_ch0_frm_done_storage[0])
+        return system_reg_write(0x40U, top);
+    if ((uint32_t)system_reg_read(0x40U) == top)
+        return 0;
+    t40_top_fd_val = top;
+    smp_wmb();
+    WRITE_ONCE(t40_top_fd_req, 1U);
+    for (i = 0; i < 100U && READ_ONCE(t40_top_fd_req); i++)
+        usleep_range(2000, 2500);
+    if (cmpxchg(&t40_top_fd_req, 1U, 0U) == 1U)
+        return system_reg_write(0x40U, top);
+    return 0;
+}
+
 static int regtrace_t40_refresh_daynight_pipeline(void)
 {
     uint32_t nbuf = *(uint32_t *)((char *)&tparamsN);
@@ -21115,7 +21150,7 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     /* #332: vendor order - the new TOP word goes out before the AWB refresh, and the refresh test uses the NEW word */
     if (READ_ONCE(t40_dn_top_first)) {
         regtrace_tisp_main_init_top40_value = regtrace_t40_quality_top40_final;   /* watchdog shadow first */
-        REGTRACE_T40_DN_STEP(system_reg_write(0x40U, regtrace_t40_quality_top40_final));
+        REGTRACE_T40_DN_STEP(t40_dn_top_write(regtrace_t40_quality_top40_final));
     }
     /*
      * openimp #1198 (cross-SoC of the T41 fix): OEM tisp_day_or_night_s_ctrl (vendor tx-isp-t40.ko 0x70fd8..0x70fec,
@@ -21261,7 +21296,7 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
      * it first, otherwise it immediately restores the previous mode's mask. */
     regtrace_tisp_main_init_top40_value =
         regtrace_t40_quality_top40_final;
-    subret = system_reg_write(0x40U, regtrace_t40_quality_top40_final);
+    subret = t40_dn_top_write(regtrace_t40_quality_top40_final);
     if (subret && !ret)
         ret = subret;
     regtrace_t40_gates_commit_reg6c(false);
@@ -66467,6 +66502,7 @@ int32_t ispcore_irqstatus_func(uintptr_t a0)
         (void)system_reg_write(0xd000, 0xffffffffU);
         csc_switch = 0;
     }
+    t40_top_fd_irq();
     mode = *(uint32_t *)(core + 720);
     if (mode == 1) {
         if (*(uint32_t *)(*(char **)(core + 992) + 32) == 1)
