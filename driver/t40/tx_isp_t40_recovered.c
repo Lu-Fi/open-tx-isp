@@ -9269,7 +9269,6 @@ static bool regtrace_enable_t40_msca_shadow_kick_834;
 static bool regtrace_enable_t40_msca_oem_cfg_load;
 static bool regtrace_enable_t40_msca_cfg_after_video;
 static bool regtrace_enable_t40_msca_cfg_on_set_fmt;
-static bool regtrace_t40_msca_scale_active_only = true;
 static bool regtrace_t40_msca_late_work_en = true;
 static bool regtrace_t40_isr_ch1_direct = true;
 module_param_named(t40_isr_ch1_direct, regtrace_t40_isr_ch1_direct, bool, 0644);
@@ -9724,7 +9723,6 @@ t40_bringup_param_named(enable_t40_msca_shadow_kick_834, regtrace_enable_t40_msc
 t40_bringup_param_named(enable_t40_msca_oem_cfg_load, regtrace_enable_t40_msca_oem_cfg_load, bool, 0644);
 t40_bringup_param_named(enable_t40_msca_cfg_after_video, regtrace_enable_t40_msca_cfg_after_video, bool, 0644);
 t40_bringup_param_named(enable_t40_msca_cfg_on_set_fmt, regtrace_enable_t40_msca_cfg_on_set_fmt, bool, 0644);
-t40_bringup_param_named(t40_msca_scale_active_only, regtrace_t40_msca_scale_active_only, bool, 0644);
 t40_bringup_param_named(t40_msca_clear_load_after_program, regtrace_t40_msca_clear_load_after_program, bool, 0644);
 t40_bringup_param_named(t40_msca_rewrite_full_size_late, regtrace_t40_msca_rewrite_full_size_late, bool, 0644);
 t40_bringup_param_named(t40_msca_rewrite_coeffs_late, regtrace_t40_msca_rewrite_coeffs_late, bool, 0644);
@@ -17225,15 +17223,12 @@ static int regtrace_t40_msca_shadow_fifo_program(int trigger_channel,
         regtrace_t40_msca_out_crop(ch, active, crop_width, crop_height,
                                    &crop_pos, &crop_size, &crop_stride_w);
 
-        ret = regtrace_t40_msca_shadow_pair(
-            active ? ((source_left << 16) | source_top) : 0,
-            0x160a0U + ch * 8U, &pairs);
+        ret = regtrace_t40_msca_shadow_pair((source_left << 16) | source_top,
+                                            0x160a0U + ch * 8U, &pairs);   /* #2576: on or off */
         if (ret)
             goto out;
-        ret = regtrace_t40_msca_shadow_pair(
-            active ? ((source_width << 16) | source_height) :
-                     ((full_width << 16) | full_height),
-            0x160a4U + ch * 8U, &pairs);
+        ret = regtrace_t40_msca_shadow_pair((source_width << 16) | source_height,
+                                            0x160a4U + ch * 8U, &pairs);
         if (ret)
             goto out;
         ret = regtrace_t40_msca_shadow_pair((crop_width << 16) | crop_height,
@@ -18365,13 +18360,12 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         regtrace_t40_msca_out_crop(ch, active, crop_width, crop_height,
                                    &crop_pos, &crop_size, &crop_stride_w);
 
-        ret = regtrace_core_write(0x160a0U + ch * 8U,
-                                  active ? ((source_left << 16) | source_top) : 0);
+        /* #2576: an output that is off gets the window its ratio belongs to as well.  The whole picture with the ratio
+         * of a zoom window stood here, and the first frame after a start froze both CPUs. */
+        ret = regtrace_core_write(0x160a0U + ch * 8U, (source_left << 16) | source_top);
         if (ret)
             goto out;
-        ret = regtrace_core_write(0x160a4U + ch * 8U,
-                                  active ? ((source_width << 16) | source_height) :
-                                  ((full_width << 16) | full_height));
+        ret = regtrace_core_write(0x160a4U + ch * 8U, (source_width << 16) | source_height);
         if (ret)
             goto out;
 
@@ -18379,8 +18373,7 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         vratio = regtrace_msca_ratio(source_height, crop_height);
         regtrace_t40_msca_cfg_last_source_width[ch] = source_width;
         regtrace_t40_msca_cfg_last_source_height[ch] = source_height;
-        regtrace_t40_msca_cfg_last_source_pos[ch] =
-            active ? ((source_left << 16) | source_top) : 0;
+        regtrace_t40_msca_cfg_last_source_pos[ch] = (source_left << 16) | source_top;
         regtrace_t40_msca_cfg_last_target_width[ch] = crop_width;
         regtrace_t40_msca_cfg_last_target_height[ch] = crop_height;
         regtrace_t40_msca_cfg_last_ratio[ch] =
@@ -18429,11 +18422,10 @@ static int regtrace_t40_msca_cfg_program(int trigger_channel,
         if (ret)
             goto out;
 
-        if ((!regtrace_t40_msca_scale_active_only || active) &&
-            source_width > crop_width)
+        /* scale bits of all outputs, as in stock Tzn_Msca_cfg_load 0x7c998 */
+        if (source_width > crop_width)
             scale_bits |= 1U << ch;
-        if ((!regtrace_t40_msca_scale_active_only || active) &&
-            source_height > crop_height)
+        if (source_height > crop_height)
             scale_bits |= 1U << (ch + 3U);
 
         if (source_height > crop_height) {
@@ -28156,7 +28148,7 @@ static int regtrace_debug_proc_show(struct seq_file *m, void *v)
                regtrace_msca_cfg_load_last_channel,
                regtrace_msca_cfg_load_last_ret);
     seq_printf(m,
-               "t40_msca_cfg_program_param=%u set_fmt_param=%u count=%u set_fmt_count=%u set_fmt_last_ch=%u set_fmt_ret=%ld last_work=0x%x last_cfg=0x%x full=%ux%u cfg_override=0x%x cfg1602c=0x%x active_only=%u clear_load=%u late_full=%u late_coeff=%u coeff=0x%x finish_load_mask=0x%x finish_work_cfg=0x%x finish_cfg1602c=0x%x last_ret=%ld\n",
+               "t40_msca_cfg_program_param=%u set_fmt_param=%u count=%u set_fmt_count=%u set_fmt_last_ch=%u set_fmt_ret=%ld last_work=0x%x last_cfg=0x%x full=%ux%u cfg_override=0x%x cfg1602c=0x%x clear_load=%u late_full=%u late_coeff=%u coeff=0x%x finish_load_mask=0x%x finish_work_cfg=0x%x finish_cfg1602c=0x%x last_ret=%ld\n",
                regtrace_enable_t40_msca_cfg_program ? 1U : 0U,
                regtrace_enable_t40_msca_cfg_on_set_fmt ? 1U : 0U,
                regtrace_t40_msca_cfg_program_count,
@@ -28169,7 +28161,6 @@ static int regtrace_debug_proc_show(struct seq_file *m, void *v)
                regtrace_t40_msca_cfg_last_full_height,
                regtrace_t40_msca_work_cfg_override,
                regtrace_t40_msca_cfg_1602c_value,
-               regtrace_t40_msca_scale_active_only ? 1U : 0U,
                regtrace_t40_msca_clear_load_after_program ? 1U : 0U,
                regtrace_t40_msca_rewrite_full_size_late ? 1U : 0U,
                regtrace_t40_msca_rewrite_coeffs_late ? 1U : 0U,
