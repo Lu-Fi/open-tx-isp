@@ -59,6 +59,8 @@ static int regtrace_core_event_stream(void *pad, int en)
     if (en) { on(ch); regtrace_t40_tisp_booted = true; return fail_ret; }
     off(ch); return 0;
 }
+static bool have_sensor = true;
+static bool t40_sensor_attr_bound(void) { return have_sensor; }
 #include "excl.c"
 static int bad;
 static void expect(const char *what, int ok) { if (!ok) { printf("FAIL %s\n", what); bad++; } }
@@ -99,6 +101,9 @@ int main(void)
     fail_ret = -EIO;
     expect("a failed second start leaves the running channel alone", regtrace_core_event_stream_excl((void *)0, 1) == -EIO && all(1) && CNT(1) &&
            regtrace_t40_tisp_booted && !regtrace_t40_pipe_parked[0]);
+    fail_ret = 0; have_sensor = false;
+    expect("no sensor, no start, and the running channel keeps its references", regtrace_core_event_stream_excl((void *)0, 1) == -EINVAL && all(1) && CNT(1));
+    have_sensor = true;
     fail_ret = -ENOIOCTLCMD;
     expect("no handler counts as started", regtrace_core_event_stream_excl((void *)0, 1) == -ENOIOCTLCMD && CNT(2));
     printf("t40_pipe_park_1207: %s (park %u unpark %u)\n", bad ? "FAIL" : "OK", regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count);
