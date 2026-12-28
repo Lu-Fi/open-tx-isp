@@ -85,6 +85,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `check_t40_lce_flag3_1931.sh` (host run of the C chain against the literal OEM chain, the literal side gets zero statistics
   for that event; flag-3 work copy zero, centres 15 / 15; four mutants die). Before the change the check is red.
 
+## 2026-12-28: T40 returns to the full frame rate after an interrupt stall (openimp #2464)
+- When the ISP interrupt is held off for longer than a frame, several finished frames share one status bit. Channels 1 and 2 read one
+  entry per interrupt, so one buffer stayed out of use until the stream ended. Channel 0 read all entries but delivered only the last
+  one: the other buffers never came back to the application. Now every entry is delivered, at most 8 per interrupt.
+- T40XP, 2 buffers, one 60 ms hold-off, old module: main 20 -> 16 fps, sub 20 -> 15 fps for the rest of the run.
+- Beyond vendor for channels 1 and 2 (stock reads one entry); for channel 0 the effect is that of the stock `frame_chan_event`.
+- Read-only counter `t40_msca_done_merged` (frames beyond the first of an interrupt, per output).
+- Test: `t40_core_isr_2121_check`, 0 to 5 frames per interrupt on all six outputs, 17 mutants with #2121.
+
 ## 2026-12-28: T40 core interrupt always runs its 3A handlers, also when the done FIFO never reports empty (openimp #2121)
 - After `isr_spin_budget` reads the ISR returned at once: the status words were already acknowledged, so the frame-done work and the
   AE / AWB / AF / ADR handlers of that interrupt were lost. Stock (0x7b32c) always runs them. Now only the frame is dropped.
