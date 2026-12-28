@@ -25032,6 +25032,13 @@ static int regtrace_core_event_stream_excl(void *pad_arg, int enable)
 
     t40_pipe_lock();
     ret = regtrace_core_event_stream(pad_arg, enable);
+    if (enable && ret < 0 && ret != -ENOIOCTLCMD) {
+        /* #2122: every stage has taken its reference, also after a failed one.  Take the start back, and stop the sensor if
+         * nothing else streams: a parked half-started pipeline would let the next STREAMON succeed without pictures. */
+        (void)regtrace_core_event_stream(pad_arg, 0);
+        if (regtrace_t40_pipe_parked[0] || regtrace_t40_pipe_parked[1])
+            regtrace_t40_pipe_session_end();
+    }
     t40_pipe_unlock();
     return ret;
 }
@@ -26144,6 +26151,8 @@ static long regtrace_framechan_oem_event_stream_ioctl(int channel,
                 REGTRACE_FRAMECHAN_STATE_STREAMING;
             ret = 0;
         } else {
+            if (!use_remote_stream)
+                (void)regtrace_core_channel_stream(channel, 0);     /* #2122: the output mask bit too */
             __vb2_queue_cancel(ctx + REGTRACE_FRAMECHAN_VB2_QUEUE_OFFSET);
         }
     } else {
@@ -67096,14 +67105,10 @@ static uint32_t regtrace_isr_diag_isr;
 static bool regtrace_isr_drain_diag;
 t40_bringup_param_named(isr_drain_diag, regtrace_isr_drain_diag, bool, 0644);
 
-/* T40-ISR-FRAME-DELIVER (fable): the lifted frame_chan_event (OEM 0xf598) is unusable - every
- * list/lock/wait access in it is a pointer-stepped offset (s0+540/556/568/744, s1+8, s2-88 ...)
- * and the lock/wake helpers are stubs; delivering the real 0x3000006 to it hangs the camera
- * (FBL3-1928).  Hand the popped frame to the driver's own done queue instead - the queue
- * DQBUF reads (regtrace_irq_frame_done_send, LOCAL mode, same as the VIC/normal path) - and
- * keep the OEM event behind core_isr_oem_frame_event (default off). */
-static bool regtrace_core_isr_oem_frame_event;
-t40_bringup_param_named(core_isr_oem_frame_event, regtrace_core_isr_oem_frame_event, bool, 0644);
+/* T40-ISR-FRAME-DELIVER: the popped frame goes to the driver's own done queue, which DQBUF reads
+ * (regtrace_irq_frame_done_send, LOCAL mode, same as the VIC path), not as event 0x3000006 to frame_chan_event as in
+ * stock: that works on the stock buffer lists, which this driver does not fill.  The bring-up switch that sent the event
+ * with a 4-byte descriptor (stock: 0x20 bytes) is gone (openimp #2122). */
 static uint32_t regtrace_core_isr_frame_deliver_count;
 module_param_named(core_isr_frame_deliver_count, regtrace_core_isr_frame_deliver_count, uint, 0444);
 static long regtrace_core_isr_frame_deliver_last_ret;
@@ -67119,8 +67124,6 @@ static int32_t regtrace_core_isr_frame_done(uintptr_t pad, uint32_t group, uint3
         ret = regtrace_irq_frame_done_send((int)ch, 0x40U, 0, y, uv, 0xffffffffU, false);
     regtrace_core_isr_frame_deliver_count++;
     regtrace_core_isr_frame_deliver_last_ret = ret;
-    if (regtrace_core_isr_oem_frame_event)
-        return tx_isp_send_event_to_remote((void *)pad, 0x3000006U, desc);
     return (int32_t)ret;
 }
 

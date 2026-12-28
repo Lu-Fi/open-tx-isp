@@ -43,7 +43,7 @@ QUIET = {"printk": 0, "t40_printk": 0, "___ratelimit": 1, "__ratelimit": 1, "reg
 SKIPOBJ = {"regtrace_irq_func_cb_stride_mismatch_count", "regtrace_irq_func_cb_last_frame_calls", "regtrace_irq_func_cb_last_frame_slots0",
            "regtrace_irq_func_cb_last_frame_slots1", "regtrace_irq_func_cb_last_frame_slots2"}
 OPTS = ["regtrace_t40_isr_ch1_direct", "regtrace_isr_tail_poll", "regtrace_isr_spin_budget", "regtrace_fr_big",
-        "regtrace_isr_oem_state_load", "regtrace_enable_isp_3a_diag", "regtrace_isr_drain_diag", "regtrace_core_isr_oem_frame_event"]
+        "regtrace_isr_oem_state_load", "regtrace_enable_isp_3a_diag", "regtrace_isr_drain_diag"]
 
 
 class Side:
@@ -152,7 +152,7 @@ def gen(rnd, wide):
             "regtrace_t40_isr_ch1_direct": bytes([ch([1, 1, 0])]), "regtrace_isr_tail_poll": bytes([ch([0, 0, 0, 1])]),
             "regtrace_isr_spin_budget": w(budget), "regtrace_fr_big": bytes([ch([0, 0, 1])]), "regtrace_isr_oem_state_load": w(ch([0, 0, 1])),
             "regtrace_enable_isp_3a_diag": bytes([ch([0, 0, 1])]), "regtrace_isr_drain_diag": bytes([ch([0, 1])]),
-            "regtrace_core_isr_oem_frame_event": bytes([ch([0, 0, 1])]), "regtrace_irq_func_cb_log_count": w(ch([0, 7, 8, 9])),
+            "regtrace_irq_func_cb_log_count": w(ch([0, 7, 8, 9])),
             "regtrace_3a_isr_count": w(ch([0, 3, 4, 9])), "regtrace_isr_oem_state_load_count": w(ch([0, 3, 4, 9]))}
     for n in ("adr_static_tmp_storage", "defog_static_tmp_storage", "lce_static_tmp_storage", "ae_static_tmp_storage", "ae_hist_tmp_storage",
               "awb_static_tmp_storage", "isp_err", "isp_overflow", "isp_breakfrm"):

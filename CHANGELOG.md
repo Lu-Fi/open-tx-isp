@@ -103,6 +103,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 failed STREAMON is taken back (openimp #2122)
+- A STREAMON that failed in one stage kept the use counts of core interrupt, VIC and CSI and its output bit, although STREAMOFF is
+  refused on such a channel: the pipeline never stopped again, or was parked half started and the next STREAMON answered success. The
+  start is now taken back; a channel that already streams goes on.
+- The bring-up switch `core_isr_oem_frame_event` (4-byte event descriptor where stock has 32 bytes) is gone. That was the open rest
+  of #2122.
+- Test: `t40_pipe_park_1207_host.sh` with failing starts (red before). Host proof only.
+
 ## 2026-12-28: T40 WDR block setter at the stock offsets (openimp #1758)
 - `/dev/tisp` SET 0x03 (WDR block, `tisp_wdr_param_array_set_intel`): 88 copies went to four times the stock offset and the deghost
   flag to an address far behind its variable. Rewritten with the byte offsets of the stock module (0x4285c); without WDR blocks it
