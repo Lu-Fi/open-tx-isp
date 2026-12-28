@@ -31,7 +31,7 @@ n=check_irq_noautoen_1812_$soc
 case $soc in
 t41) f=$d/tx_isp_t41_recovered.c
 	sig='int32_t tx_isp_request_irq(uintptr_t pdev_addr, uintptr_t irq_info_addr)'
-	req='private_request_threaded_irq('; dis='private_disable_irq(irq);'
+	req='private_request_threaded_irq('; dis='disable_irq_nosync(irq);'
 	isr='if (!t41_kernel_data_ptr(regs))'; isrn=1;;
 t23) f=$d/tx_isp_t23_core.c
 	sig='int tx_isp_request_irq(struct platform_device *pdev, struct tx_isp_irq_info *irq_info)'
