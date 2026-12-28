@@ -80,6 +80,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 scaler geometry by direct writes only (openimp #2595)
+- The scaler programmer sent the whole geometry a second time through the command list of the privacy masks (0x50320 / 0x50324):
+  44 register pairs with a length of 37, started without asking whether a mask or OSD list was running. Stock `Tzn_Msca_cfg_load`
+  0x6c008 writes the geometry with direct register writes only; ours does the same now. The kick and commit helpers and their
+  parameters (`enable_t40_msca_shadow_fifo_program` and seven bring-up parameters) are gone.
+- Test: `check_t40_msca_off_image_2576.sh` fails on any write to the list (red before, 6 mutants). Host proof only.
+
 ## 2026-12-28: T32 gc4653 starts with the window of the unflipped picture (openimp #2577)
 - After a mirrored session the next start without flip gave a magenta picture, also after a camera restart: the sensor's soft
   reset keeps the row start 0x0347 (3 = mirrored, 2 = normal) and the init list does not write it, so the picture was one Bayer
