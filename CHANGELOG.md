@@ -79,6 +79,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `/proc/jz/sensor/sensorN/i2c_adapter` read offset 0x190 (kernel 4.4) of the adapter; on 3.10 `nr` is at 0xe0.
 - Guard: `tests/t23_abi_2110.py`, 6 mutants. Host proof; the camera check is owed.
 
+## 2026-12-28: T40: functions of the never-proven list like stock (openimp #1906)
+
+- `tisp_bcsh_ct_update` did not write the CT colour matrix (0x11024.. / 0x11124..), its last call was missing (stock
+  tx-isp-t40.ko b311092b 0x6a7c0). Only the lifted CCM / CSC setters use it (`t40_csc_unsafe=1`, bring-up build).
+- `tisp_reg_map_set` returns 0 after an MDNS start (0x17d34), it returned the value of the trigger call.
+- WDR, not called by our driver yet: `tisp_wdr_main_interrupt_static` returns 1 (0x42004); `tisp_wdr_main_init` has its
+  three divisions, the remainder without pointer scaling and the irq 11 / event 15 hooks again (0x43144..0x432cc).
+- Oracle `oracle_t40_dev1906.py` runs 11 functions of the list on a valid state against stock, 0 mismatches. Host proof
+  only, not run on a camera.
+
 ## 2026-12-28: T41 WDR blocks get the exposure and the short gain from the AE (openimp #2156)
 
 - The driver dropped the AE events 6, 8 and 10. `tisp_wdr_process` ran with exposure 0, and the short frame kept its

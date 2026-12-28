@@ -6528,3 +6528,10 @@ t23_lows2_2107_check:
 CHECK_TARGETS += t23_ops_2108_check
 t23_ops_2108_check:
 	python3 ./t23_ops_2108.py --mutate
+
+# openimp #1906: T40 functions whose automatic oracle said DEVIATION, on a valid state against the stock module
+CHECK_TARGETS += t40_dev1906_check
+ORACLES += t40_dev1906_check
+.PHONY: t40_dev1906_check
+t40_dev1906_check:
+	sh ./check_t40_dev1906.sh --mutate

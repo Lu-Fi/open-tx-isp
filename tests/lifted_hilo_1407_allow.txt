@@ -4,7 +4,6 @@
 # The count must match exactly: a function that lost sites must be tightened or removed here (stale entries fail).
 # 2026-12-20 (#1407): no live T40/T41 function is left; 56 stale entries dropped (lifted T40 ADR removed #539).
 t40 tisp_ae_main_mean_update 2 dead
-t40 tisp_wdr_main_init 3 dead
 t23 JZ_Isp_Awb 20 dead
 t23 Tiziano_ae0_fpga 5 dead
 t23 ae0_tune2 38 dead

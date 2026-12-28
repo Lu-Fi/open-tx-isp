@@ -29682,7 +29682,7 @@ int32_t private_wake_up_all(void *wq)
 static struct lock_class_key t40_wq_key;
 void private_init_waitqueue_head(wait_queue_head_t *q)
 {
-    __init_waitqueue_head(q, "private_init_waitqueue_head", &t40_wq_key);
+    __init_waitqueue_head(q, "q", &t40_wq_key);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000006ec origin=model_output original=private_misc_register */
@@ -42287,9 +42287,9 @@ int64_t tisp_reg_map_set(uint32_t a0, uint32_t a1)
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_14, local_10);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_reg_trig)(s1);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_reg_trig)(s1);
 
-    return (int64_t)v0;
+    return 0;	/* stock 0x17d34 (openimp #1906) */
 
 tisp_reg_map_set0xbc:
 
@@ -52340,7 +52340,7 @@ int32_t tisp_wdr_main_interrupt_static(void)
     event.event_id = 15;
     tisp_event_push(0, (uintptr_t)&event);
 
-    return 0;
+    return 1;	/* stock 0x42004 (openimp #1906) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000041f88 origin=model_output original=tisp_wdr_frame_out */
@@ -52566,7 +52566,6 @@ int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1)
     uint32_t *s3 = 0;
     uintptr_t t0 = 0;
     uint32_t *t1 = 0;
-    uint32_t t9 = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -52605,12 +52604,9 @@ int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1)
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_params_tool_refresh)(0);
 
-    v0 = s2 - 1;
-    a0 = 15;
-
-    /* asm: 430b4:	0044001b 	divu	zero,v0,a0 */
-
-    v1 = s3 - 1;
+    /* the lift lost the divisions, the irq hook and the event hook (stock 0x43144..0x432cc, openimp #1906) */
+    v0 = (uintptr_t *)(((uintptr_t)s2 - 1) / 15);
+    v1 = (uintptr_t *)(((uintptr_t)s3 - 1) / 15);
 
     a1 = *(uint32_t *)((char *)((char *)&main_wdr_used_para));
     a3 = *(uint32_t *)((char *)((char *)&main_wdr_tool_para));
@@ -52618,17 +52614,13 @@ int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1)
     t0 = (uintptr_t)&sclk_name;
     s0 = (uintptr_t *)&isp_memopt;
     s1 = (uintptr_t *)&d_width_wdr_main;
-    v0 = v0 + 1;
-    v0 = (uintptr_t)v0 & 65535;
-
-    /* asm: 430e0:	0064001b 	divu	zero,v1,a0 */
+    v0 = (uintptr_t *)(((uintptr_t)v0 + 1) & 65535);
 
     a0 = (uintptr_t)s2 & 65535;
 
     *(uint16_t *)((char *)a3 + 1306) = v0;
     *(uint16_t *)((char *)((char *)&d_height_wdr_main)) = v0;
-    v1 = v1 + 1;
-    v1 = (uintptr_t)v1 & 65535;
+    v1 = (uintptr_t *)(((uintptr_t)v1 + 1) & 65535);
     *(uint16_t *)((char *)a3 + 1308) = v1;
     *(uint16_t *)((char *)a1 + 12614) = a0;
     *(uint16_t *)((char *)a1 + 12616) = a2;
@@ -52643,7 +52635,7 @@ int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1)
     a0 = a0 - t0;
     t0 = (uintptr_t)v1 * (uintptr_t)a3;
     a0 = a0 & 65535;
-    a2 = a2 - t0;
+    a2 = (uint32_t *)((uintptr_t)a2 - t0);
     a2 = (uintptr_t)a2 & 65535;
     a3 = (uintptr_t)v0 * (uintptr_t)a2;
     *(uint16_t *)((char *)a1 + 12618) = a3;
@@ -52655,7 +52647,7 @@ int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1)
     a0 = (uintptr_t)s2 * (uintptr_t)s3;
     *(uint16_t *)((char *)a1 + 12624) = v0;
 
-    *(uint16_t *)((char *)a1 + 12626) = (a0 + 5000);
+    *(uint16_t *)((char *)a1 + 12626) = (a0 + 5000) / 10000;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_params_used_refresh)(0);
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_default_reg_refresh)(0);
@@ -52668,18 +52660,8 @@ int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1)
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_frame_out)(0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_main_interrupt_static)(11, &tisp_wdr_main_interrupt_static);
-
-    a2 = (uint32_t *)&tisp_wdr_main_process;
-    t9 = (uintptr_t)&tisp_event_set_cb;
-    a1 = 15;
-    a0 = 0;
-
-    /* asm: 43238:	03200408 	jr.hb	t9 */
-
-    /* asm: 4323c:	27bd0030 	addiu	sp,sp,48 */
-
-    return 0;
+    system_irq_func_set(11, tisp_wdr_main_interrupt_static);
+    return tisp_event_set_cb(0, 15, (uintptr_t)tisp_wdr_main_process);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043468 origin=model_output original=tisp_wdr_process_deinit */
@@ -58845,24 +58827,29 @@ int32_t tisp_bcsh_Tccm_RGB2YUV(uintptr_t table)
     return 0;
 }
 
+/* Stock tisp_bcsh_ct_set_parameter 0x6a634: the 3x3 CT matrix (context word 10) as six words, 0x11024.. main /
+ * 0x11124.. second sensor. */
+int32_t tisp_bcsh_ct_set_parameter(void *bcsh, int32_t sec)
+{
+    const uint32_t *m = (const uint32_t *)(uintptr_t)((const uint32_t *)bcsh)[10];
+    uint32_t reg = sec ? 0x11124 : 0x11024, row;
+
+    for (row = 0; row < 3; row++, m += 3, reg += 8) {
+        system_reg_write(reg, m[1] << 16 | m[0]);
+        system_reg_write(reg + 4, m[2]);
+    }
+    return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a6d8 origin=fragment_seed original=tisp_bcsh_ct_update */
+/* Only reached with t40_csc_unsafe=1 (bring-up build).  The last call was missing, so a CCM / CSC set through that
+ * path never wrote the CT matrix registers (stock 0x6a7c0, openimp #189, #1906). */
 int32_t tisp_bcsh_ct_update(uintptr_t bcsh, uint32_t ct)
 {
-    int32_t rgb2yuv;
-
     tisp_bcsh_Tccm_Comp2Orig(bcsh);
     tisp_bcsh_ct_interpolation((void *)bcsh);
-    rgb2yuv = tisp_bcsh_Tccm_RGB2YUV(bcsh);
-
-    /*
-     * #189: the OEM ends with the tail call
-     * tisp_bcsh_ct_set_parameter(bcsh, ct); the lift dropped the `jr.hb t9`
-     * and returns 0 instead (dead path, see lifted_ptr_scale_baseline.txt).
-     * The empty asm keeps the last helper a normal call (the OEM has no
-     * sibling call here) and emits no instruction.
-     */
-    __asm__ __volatile__("" : : "r"(rgb2yuv));
-    return 0;
+    tisp_bcsh_Tccm_RGB2YUV(bcsh);
+    return tisp_bcsh_ct_set_parameter((void *)bcsh, ct);
 }
 
 
