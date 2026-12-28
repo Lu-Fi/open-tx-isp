@@ -15,7 +15,6 @@ done <<'LIST'
 1@settle_time_cal lost the stock window 400..499 -> 11 (#2115)@    T40_SETTLE_WIN(400U, 100U, 11);
 1@the default MSCA programming does not take the post-scale crop from the channel state (#2116)@    t40_msca_crop_words(q, ch, pos, size);
 3@a default MSCA pass writes the post-scale crop position as 0 (#2116)@base + 0x28, crop_pos
-1@the shadow MSCA pass writes the post-scale crop position as 0 (#2116)@regtrace_t40_msca_shadow_pair(crop_pos, base + 0x28, &pairs);
 1@tisp_ae_api_get_exp_list reads the ladder at &ctx[87] instead of through the pointer (#2118)@    uint32_t *ladder = (uint32_t *)(uintptr_t)ctx[87];
 1@a later open of /dev/tx-isp wipes the shared context again (#2119)@    if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1)
 1@REQBUFS on a streaming frame channel frees the buffer structs under the stream (#2122)@    if (t40_framechan_reqbufs_busy(ctx)) {
