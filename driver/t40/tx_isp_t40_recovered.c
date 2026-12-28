@@ -10737,6 +10737,11 @@ static bool regtrace_t40_dmsc_day_valid;
 static int32_t t40_clm_ct_update(uint32_t bank, uint32_t ct, uint64_t fnum);
 static void t40_core_irq_sync(void);
 #define T40_ADR_IRQ_SYNC()  t40_core_irq_sync()
+/* #2127: LCE and defog, held by their event handlers and by the clean-up that takes the context away */
+static DEFINE_MUTEX(t40_stat_event_lock);
+#define T40_STAT_IRQ_SYNC()     t40_core_irq_sync()
+#define T40_STAT_EVENT_LOCK()   mutex_lock(&t40_stat_event_lock)
+#define T40_STAT_EVENT_UNLOCK() mutex_unlock(&t40_stat_event_lock)
 #include "tx_isp_t40_adr.h"
 #include "tx_isp_t40_defog.h"
 #include "tx_isp_t40_lce.h"

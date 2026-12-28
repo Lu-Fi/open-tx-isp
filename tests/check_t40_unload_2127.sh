@@ -19,6 +19,17 @@ run() { # driver directory
 		fn "$r" 'static void t40_exit_free_kept(void)'
 		fn "$1/tx_isp_t40_adr.h" 'static void t40_adr_cleanup(void)'
 	} > "$T/unload.inc"
+	{
+		fn "$1/tx_isp_t40_lce.h" 'static void t40_lce_cleanup(void)'
+		fn "$1/tx_isp_t40_defog.h" 'static int t40_defog_cleanup_state(void)'
+		fn "$1/tx_isp_t40_lce.h" 'static int32_t t40_lce_event(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)'
+		fn "$1/tx_isp_t40_defog.h" 'static int32_t t40_dfg_event(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)'
+	} > "$T/stat.inc"
+	for e in lce dfg; do grep -q "^static int32_t t40_${e}_event" "$T/stat.inc" || echo "#define t40_${e}_event t40_lce_process" >> "$T/stat.inc"; done
+	grep -q 'set_cb(0, 0x10, (int32_t)(uintptr_t)t40_lce_event)' "$1/tx_isp_t40_lce.h" && grep -q 'set_cb(0, 4, (int32_t)(uintptr_t)t40_dfg_event)' "$1/tx_isp_t40_defog.h" ||
+		{ echo "FAIL: an LCE or defog event handler runs without the lock the clean-up waits for"; return 1; }
+	awk '/^static int32_t t40_adr_process\(/ { p = 1 } p && /mutex_lock\(/ { a = NR } p && /c != t40_adr/ { b = NR } p && /^}/ { exit !(a && b == a + 1) }' "$1/tx_isp_t40_adr.h" ||
+		{ echo "FAIL: the ADR event handler uses a context that the clean-up took away"; return 1; }
 	grep -q '^static void t40_exit_free_kept' "$T/unload.inc" || echo 'static void t40_exit_free_kept(void) { }' >> "$T/unload.inc"
 	awk '/^void tx_isp_t40_core_exit\(void\)$/ { p = 1 } p && /regtrace_core_exit_steps\(/ { a = NR } p && /t40_exit_free_kept\(\);/ { b = NR } p && /^}/ { exit !(a && b > a) }' "$r" ||
 		{ echo "FAIL: the module exit does not free the kept memory after the exit steps"; return 1; }
@@ -31,7 +42,7 @@ run "$d" || { echo "check_t40_unload_2127: FAIL"; exit 1; }
 [ $mut = 1 ] || { echo "check_t40_unload_2127: ok"; exit 0; }
 k=0
 while IFS='@' read -r file m; do
-	rm -rf "$T/m"; mkdir "$T/m"; cp "$d/tx_isp_t40_recovered.c" "$d/tx_isp_t40_adr.h" "$T/m/"
+	rm -rf "$T/m"; mkdir "$T/m"; cp "$d/tx_isp_t40_recovered.c" "$d/tx_isp_t40_adr.h" "$d/tx_isp_t40_lce.h" "$d/tx_isp_t40_defog.h" "$T/m/"
 	sed "$m" "$d/$file" > "$T/m/$file"
 	cmp -s "$d/$file" "$T/m/$file" && { echo "mutation does not apply: $m"; exit 1; }
 	# 139: the store through NULL that the check prevents
@@ -51,5 +62,13 @@ tx_isp_t40_recovered.c@/^static void t40_exit_free_kept(/,/^}/s/^    fliker_info
 tx_isp_t40_recovered.c@/^static void t40_exit_free_kept(/,/^}/s/^    vfree(.*//
 tx_isp_t40_recovered.c@/^void tx_isp_t40_core_exit(/,/^}/s/^    t40_exit_free_kept();//
 tx_isp_t40_adr.h@/^static void t40_adr_cleanup(void)$/,/^}/s/^	T40_ADR_IRQ_SYNC();//
+tx_isp_t40_adr.h@s/^	if (c != t40_adr) {.*/	if (0) {/
+tx_isp_t40_lce.h@/^static void t40_lce_cleanup(void)$/,/^}/s/^	T40_STAT_IRQ_SYNC();//
+tx_isp_t40_lce.h@/^static void t40_lce_cleanup(void)$/,/^}/s/^	T40_STAT_EVENT_LOCK();//
+tx_isp_t40_lce.h@/^static int32_t t40_lce_event(/,/^}/s/^	T40_STAT_EVENT_LOCK();//
+tx_isp_t40_lce.h@s/(uintptr_t)t40_lce_event)/(uintptr_t)t40_lce_process)/
+tx_isp_t40_defog.h@/^static int t40_defog_cleanup_state(void)$/,/^}/s/^	T40_STAT_IRQ_SYNC();//
+tx_isp_t40_defog.h@/^static int t40_defog_cleanup_state(void)$/,/^}/s/^	T40_STAT_EVENT_LOCK();//
+tx_isp_t40_defog.h@/^static int32_t t40_dfg_event(/,/^}/s/^	T40_STAT_EVENT_UNLOCK();//
 EOF
 echo "check_t40_unload_2127: $k/$k mutations killed"

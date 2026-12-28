@@ -846,6 +846,22 @@ static void t40_dfg_apply(struct t40_dfg_ctx *c)
 
 static int t40_defog_cleanup_state(void);
 
+#ifndef T40_STAT_IRQ_SYNC	/* #2127: a host build has one thread */
+#define T40_STAT_IRQ_SYNC()	do { } while (0)
+#define T40_STAT_EVENT_LOCK()	do { } while (0)
+#define T40_STAT_EVENT_UNLOCK()	do { } while (0)
+#endif
+/* the clean-up waits for this handler before it frees the context */
+static int32_t t40_dfg_event(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
+{
+	int32_t ret;
+
+	T40_STAT_EVENT_LOCK();
+	ret = t40_dfg_process(ev0, ev1, ev2, ev3, ev4);
+	T40_STAT_EVENT_UNLOCK();
+	return ret;
+}
+
 /* OEM tisp_main_init -> tisp_defog_init(sensor 0, width, height) */
 static int t40_defog_init(uint32_t width, uint32_t height)
 {
@@ -899,7 +915,7 @@ static int t40_defog_init(uint32_t width, uint32_t height)
 	/* OEM: the init takes the EV of sensor 0 (same here) */
 	t40_dfg_apply(c);
 	system_irq_func_set(10, (int32_t)(uintptr_t)t40_dfg_isr);
-	tisp_event_set_cb(0, 4, (int32_t)(uintptr_t)t40_dfg_process);
+	tisp_event_set_cb(0, 4, (int32_t)(uintptr_t)t40_dfg_event);
 	ret = 0;
 	goto out;
 fail:
@@ -1002,8 +1018,11 @@ static int t40_defog_cleanup_state(void)
 
 	regtrace_t40_defog_active = false;
 	system_irq_func_set(10, 0);
+	T40_STAT_IRQ_SYNC();
 	tisp_event_set_cb(0, 4, 0);
+	T40_STAT_EVENT_LOCK();
 	t40_dfg = NULL;
+	T40_STAT_EVENT_UNLOCK();
 	vfree(c);
 	return 0;
 }

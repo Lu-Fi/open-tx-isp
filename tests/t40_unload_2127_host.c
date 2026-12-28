@@ -99,12 +99,36 @@ struct t40_adr_ctx { int x; };
 static struct t40_adr_ctx adr_ctx, *t40_adr = &adr_ctx;
 static bool regtrace_t40_adr_active;
 static int step, step_out, step_sync, step_free;
-static int system_irq_func_set(int i, int32_t h) { if (i == 9 && !h) step_out = ++step; return 0; }
-static int tisp_event_set_cb(int c, int e, int32_t h) { return 0; }
+static int irq_no = 9, step_cb, step_lock, held;
+static int system_irq_func_set(int i, int32_t h) { if (i == irq_no && !h) step_out = ++step; return 0; }
+static int tisp_event_set_cb(int c, int e, int32_t h) { if (!h) step_cb = ++step; return 0; }
 static void t40_core_irq_sync(void) { step_sync = ++step; }
 #define T40_ADR_IRQ_SYNC() t40_core_irq_sync()
 static void t40_adr_free(struct t40_adr_ctx *c) { step_free = ++step; }
+/* LCE and defog: the same, and "wait for a running event handler" */
+struct t40_lce_ctx { int x; };
+struct t40_dfg_ctx { int x; };
+static struct t40_lce_ctx lce_ctx, *t40_lce;
+static struct t40_dfg_ctx dfg_ctx, *t40_dfg;
+static bool regtrace_t40_lce_active, regtrace_t40_defog_active;
+static uint32_t t40_lce_wdr_on, t40_lce_frames, t40_lce_refresh, t40_lce_tgain, t40_lce_wdr_duan;
+#define T40_STAT_IRQ_SYNC() t40_core_irq_sync()
+#define T40_STAT_EVENT_LOCK() (held++, step_lock = ++step)
+#define T40_STAT_EVENT_UNLOCK() (held--)
+static int handler_held, handler_runs;
+static int32_t t40_lce_process(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) { handler_runs++; handler_held += held == 1; return a + e; }
+#define t40_dfg_process t40_lce_process
+#undef vfree
+#define vfree(p) ((void)(p), step_free = ++step)
+#include "stat.inc"
+#undef vfree
+#define vfree(p) put(p, 'v')
 #include "unload.inc"
+
+static int order_ok(void)
+{
+	return step_out && step_out < step_sync && step_sync < step_cb && step_cb < step_lock && step_lock < step_free && !held;
+}
 
 int main(void)
 {
@@ -145,5 +169,19 @@ int main(void)
 	regtrace_t40_adr_active = true;
 	t40_adr_cleanup();
 	CHECK(step_out && step_out < step_sync && step_sync < step_free && !t40_adr, "ADR context freed under a running handler");
+	irq_no = 8;
+	t40_lce = &lce_ctx;
+	regtrace_t40_lce_active = true;
+	step = step_out = step_sync = step_cb = step_lock = step_free = 0;
+	t40_lce_cleanup();
+	CHECK(order_ok() && !t40_lce, "LCE context freed under a running handler");
+	irq_no = 10;
+	t40_dfg = &dfg_ctx;
+	regtrace_t40_defog_active = true;
+	step = step_out = step_sync = step_cb = step_lock = step_free = 0;
+	t40_defog_cleanup_state();
+	CHECK(order_ok() && !t40_dfg, "defog context freed under a running handler");
+	CHECK(t40_lce_event(1, 0, 0, 0, 2) == 3 && t40_dfg_event(3, 0, 0, 0, 4) == 7 && handler_runs == 2 && handler_held == 2 && !held,
+	      "event handler without the lock the clean-up waits for");
 	return bad;
 }
