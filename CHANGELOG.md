@@ -177,6 +177,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The first picture of a kept session had the exposure of the sensor's mode table (198 for 137): the VIC starts one frame later.
 - Test: `t23_ae_lightstep_2593_check` (closed loop of the real `ae0_tune2`; the stock law alone fails it, 11 mutants).
 
+## 2026-12-28: T32 T33 plain tuning copies end with the sensor session (openimp #2442)
+- The get of the BCSH offset, CSCCR, OSD, OSD block, draw and mask settings answered the values of the last sensor session. A new
+  session starts clear, as stock: `lib_tisp_init` allocates these contexts and `lib_tisp_deinit` frees them.
+- Test: `t32_af_session_2388_check` (4 more mutants).
+
 ## 2026-12-28: T32 T33 keep the anti-flicker setting across a day/night switch (openimp #2596, beyond vendor)
 - The 50 Hz setting of the streamer was lost with every `SetISPRunningMode` (T32: already with the bin load right after the
   start): the new bin's AE section replaces the words of `tisp_s_antiflick` (T + 2920 / + 2922 / + 1660). Stock has the same flaw.

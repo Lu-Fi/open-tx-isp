@@ -1030,7 +1030,14 @@ void t32_tunctl_session(u32 ch)
 	t32_tc_ratio_default(ch);
 	memset(t32_tc[ch].antiflick, 0, sizeof(t32_tc[ch].antiflick));
 	memset(t32_tc[ch].face_ae, 0, sizeof(t32_tc[ch].face_ae));
+	/* the vendor's BCSH / CSCCR / MSCA contexts are new too: lib_tisp_init allocates, lib_tisp_deinit frees them (#2442) */
+	memset(t32_tc[ch].coefft_wb, 0, sizeof(t32_tc[ch].coefft_wb));
+	memset(t32_tc[ch].csccr, 0, sizeof(t32_tc[ch].csccr));
 #ifndef TX_ISP_T33
+	memset(t32_tc[ch].mask, 0, sizeof(t32_tc[ch].mask));
+	memset(t32_tc[ch].osd, 0, sizeof(t32_tc[ch].osd));
+	memset(t32_tc[ch].osd_block, 0, sizeof(t32_tc[ch].osd_block));
+	memset(t32_tc[ch].draw, 0, sizeof(t32_tc[ch].draw));
 	memset(t32_tc[ch].face_awb, 0, sizeof(t32_tc[ch].face_awb));	/* a new AWB context is clear (#1359) */
 #endif
 	t32_tunblk_open(ch);
