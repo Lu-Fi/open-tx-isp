@@ -11,6 +11,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   init list. Beyond the vendor list. Device: PRJ007 module, all four flip modes and a start after mirror + flip with right colours.
 - Test: `check_t32_gc4653_window.sh` replays the start after each flip mode, red on the old source, 7 mutants.
 
+## 2026-12-28: T23 no session set-up during the last release (openimp #2587)
+- An open of /dev/tx-isp that came while the last close was still tearing down lost its sensor pin, its front crop and its algorithm
+  registration to the closing process. Open and release now hold one mutex (inside `t23_fs_lock`, outside the stream lock).
+- Test: `t23_open_race_2587_check` (red before, 7 mutants). Host proof only.
+
 ## 2026-12-28: T32 reference module wording and stock-claim guard (openimp #1869)
 - Texts: 3de22982 = "SDK firmware" (newer vendor build, reference of the T32 oracles), 71bfc866 = "stock of the camera". No behaviour change, no driver code.
 - Guard `t32_ref_claims_1869_check`: "shipped" / "stock of the camera" in T32 texts only for the 945 functions that are identical in both

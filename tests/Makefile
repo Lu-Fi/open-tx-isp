@@ -6320,6 +6320,12 @@ t20_sensor_ctrl_1940_check:
 	python3 ./t20_sensor_ctrl_1940.py --mutate
 
 
+# openimp #2587: an open of /dev/tx-isp waits for the teardown of the last release
+.PHONY: t23_open_race_2587_check
+CHECK_TARGETS += t23_open_race_2587_check
+t23_open_race_2587_check:
+	sh ./check_t23_open_race_2587.sh --mutate
+
 # openimp #1826: no SDK tuning bins = missing oracle input (rc 75 -> SKIP), never a coverage FAIL
 .PHONY: t41_wdr_bins_1826_check
 CHECK_TARGETS += t41_wdr_bins_1826_check

@@ -20455,10 +20455,15 @@ static void regtrace_t23_txisp_last_close(void);
 
 static void regtrace_t23_flip_session_open(void);
 
+/* openimp #2587: an open waits for the teardown of the last release.  Taken inside t23_fs_lock (prime and its close) and
+ * outside regtrace_framechan_stream_lock; nothing under it takes t23_fs_lock. */
+static DEFINE_MUTEX(regtrace_tx_isp_open_lock);
+
 static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
 {
     (void)inode;
     t23_fs_wait_prime(file);    /* fast start: a user open waits for the kernel prime (#1173) */
+    mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1) {
         /* openimp #1173 frame_path=1: vendor tx_isp_open activates the frame source */
         if (t23_frame_path && t23_vfp_fs_sd)
@@ -20480,6 +20485,7 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
     }
     if (!t23_fs_kfile(file))    /* the fast-start prime session does not pin the sensor (#1199 M2) */
         regtrace_t23_pin_sensor_owner();
+    mutex_unlock(&regtrace_tx_isp_open_lock);
     if (file)
         file->private_data = regtrace_tx_isp_private;
     printk(KERN_INFO "t23: open /dev/tx-isp pid=%d comm=%s\n",
@@ -20496,6 +20502,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     (void)inode;
     if (file)
         file->private_data = NULL;
+    mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_dec_and_test(&regtrace_tx_isp_open_count)) {
         /* openimp #1173 frame_path=1: vendor tx_isp_release slakes the frame source */
         if (t23_frame_path && t23_vfp_fs_sd)
@@ -20511,6 +20518,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
         /* After the teardown: the sensor is no longer in use. */
         tx_isp_sensor_unpin_all(&regtrace_t23_sensor_pins);
     }
+    mutex_unlock(&regtrace_tx_isp_open_lock);
     printk(KERN_INFO "t23: release /dev/tx-isp pid=%d comm=%s\n",
            current->pid, current->comm);
     t23_fs_after_release(file);    /* fast start: the last user left, close the kernel session too */
