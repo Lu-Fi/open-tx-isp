@@ -80,6 +80,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 tuning sets, SwitchBin and other ioctl findings (openimp #2134)
+- Tuning sets that arrive while the block init of a session runs (or while the kept sets are replayed) are kept and applied after it.
+  Before, the init wrote over them.
+- SwitchBin loads the file it names; it reloaded the configured one. The bank in use stays until the day/night event copies the one of
+  the current mode (before: always the day bank), under the running-mode lock. GetDefaultBinPath returns what SetDefaultBinPath set.
+- SetAntiFlicker goes to the bank of the running mode; at night it was lost at the next day/night switch.
+- A second ISP module (nodes exist) fails to load instead of staying loaded without nodes; a failed core probe takes its /proc files
+  along; an exposure the sensor refused is sent again; `sen_reg` without a register no longer reads past its buffer; the unwind of
+  VIDEO_S_STREAM stops the slots it started. V4L2 option (not built here): a second opener no longer stops the owner's capture.
+- docs/BEYOND_VENDOR.md: six rows for the answers that stay different.
+- Test: `check_t40_abi_2134.sh` (red before, 8 mutants). Host proof only.
+
 ## 2026-12-28: T40 failed STREAMON is taken back (openimp #2122)
 - A STREAMON that failed in one stage kept the use counts of core interrupt, VIC and CSI and its output bit, although STREAMOFF is
   refused on such a channel: the pipeline never stopped again, or was parked half started and the next STREAMON answered success. The
