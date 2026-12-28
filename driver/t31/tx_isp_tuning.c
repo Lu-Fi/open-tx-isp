@@ -5859,6 +5859,38 @@ static void ae0_tune2_scene(struct ae0_tune *t)
     }
 }
 
+/* openimp #2591 (beyond vendor): the first runs of a session.  Stock starts every session from the bin's tuple; here the
+ * core and the AE state live on, so the AE goes on from the exposure of the last session (tisp_session_open arms this).
+ * true: t->new_ev is the exposure of this run, the stock step law does not run. */
+#include "../common/tx_isp_ae_start.h"
+#define T31_AES_HOLD	6U	/* session start: AE runs until the kept exposure shows in the statistics */
+#define T31_AES_WAIT	4U	/* the same after a step */
+#define T31_AES_CLIP	190U	/* mean (8 bit) of a clipped picture */
+static struct tx_isp_ae_start t31_ae_start;
+
+static bool ae0_tune2_start(struct ae0_tune *t)
+{
+    uint32_t num = 1, den = 1;
+    int act;
+
+    if (!t31_ae_start.armed)
+        return false;
+    act = tx_isp_ae_start_step(&t31_ae_start, t->sample, t->target, T31_AES_CLIP, t->ev >= t->max_it << t->qm,
+                               T31_AES_WAIT, &num, &den);
+    if (act == TX_ISP_AES_LAW)
+        return false;
+    t->new_ev = t->ev;
+    if (act == TX_ISP_AES_SCALE) {
+        t->new_ev = fix_point_mult2_32(t->prec, t->ev, fix_point_div_32(t->prec, num << t->qm, den << t->qm));
+        if (t->new_ev < t->one)
+            t->new_ev = t->one;
+    }
+    t->converging = 0;
+    _ae_stat.data[0] = t->target;
+    _ae_stat.data[1] = 0;
+    return true;
+}
+
 /* wmean: weighted mean luma (trace only); q: unused (the precision is _AePointPos[0]); fifo_target: measured
  * luma of this frame (OEM arg27); exp_out / ag_out / dg_out: the new IT / AG / DG (AG, DG at least 1.0).
  * Returns 1 when _ae_stat says stable (converged), else 0. */
@@ -5911,7 +5943,9 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
         ev_ratio = fix_point_mult2_32(t.prec, t.ev, t.ratio);
         ae_speed_raw_luma = raw_luma = raw;
     }
-    if (hold_luma != t.luma) {
+    if (ae0_tune2_start(&t)) {
+        go = false;
+    } else if (hold_luma != t.luma) {
         uint32_t law_luma = t.luma, law_ratio = t.ratio;
 
         /* review 2 S1 (#1156): leave the stable state on the mean (ratio of the hold luma), enter it on the newest luma
@@ -33047,12 +33081,13 @@ static int data_b2f04(uint32_t param, int flag)
             /* Skip the worker wakeup (an I2C write of the same values) when
              * IT and AG are unchanged. Still write every 32nd frame, so a
              * sensor that reset its registers (stream restart) gets the
-             * current exposure back within about a second. */
+             * current exposure back within about a second; the first runs of
+             * a session write at once (openimp #2591). */
             static uint32_t last_it = ~0u, last_ag = ~0u;
             static unsigned int unchanged;
             uint32_t it = ourISPdev->sensor->attr.integration_time;
 
-            if (it == last_it && param == last_ag && ++unchanged < 32)
+            if (it == last_it && param == last_ag && !t31_ae_start.armed && ++unchanged < 32)
                 return 0;
             unchanged = 0;
             last_it = it;
@@ -33493,6 +33528,8 @@ void tisp_session_open(void)
 		}
 		tisp_day_or_night_s_ctrl_locked(ourISPdev->day_night ? 1 : 0);
 	}
+	if (_ae_reg.data[0])	/* #2591: the AE ran, its exposure lives on */
+		tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);
 	mutex_unlock(&tisp_bank_switch_lock);
 }
 
