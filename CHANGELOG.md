@@ -128,6 +128,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T40 WDR block setter at the stock offsets (openimp #1758)
+- `/dev/tisp` SET 0x03 (WDR block, `tisp_wdr_param_array_set_intel`): 88 copies went to four times the stock offset and the deghost
+  flag to an address far behind its variable. Rewritten with the byte offsets of the stock module (0x4285c); without WDR blocks it
+  returns an error instead of writing through NULL. The command is only reachable in a debug build. That was the last site of the
+  class: the T40 / T41 lists of the scanners carry no open or pending entry any more.
+- Test: `t40_wdr_regs_539.sh` runs the setter against 600 frozen results of the stock function (red before, 6 new mutants).
+
 ## 2026-12-28: T40 LCE and defog clean-up waits for running handlers (openimp #2127)
 - LCE and defog clean-up (session start, rmmod) freed the block context while its statistics interrupt or its event handler could
   still run on the other CPU. It now waits for both, as the ADR clean-up already did for the interrupt; the ADR event handler no
