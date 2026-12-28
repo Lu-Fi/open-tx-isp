@@ -75,6 +75,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - A restart after SetSensorFPS to a lower rate sent the last integration time into the shorter frame of the start rate, and the AE took it
   for the exposure of the first picture. The lines are now limited to the integration time limit of the new session.
 - Test: `t40_ae_session_2533` runs `t40_ae_session_send` (red before). Host proof only.
+## 2026-12-28: T40 flip and channel start / stop take the same lock (openimp #2576)
+- `IMP_ISP_Tuning_SetHVFLIP` reprogrammed all scaler outputs without the pipeline lock that AutoZoom and the stream start / stop take,
+  so a flip could load a half-changed channel state. It takes the lock now (`t40_s_ctrl_hvflip_excl`). Found while looking for the
+  freeze of #2576; not shown to be its cause.
+- Test: `t40_lock_order_2120_check` covers the flip (red before; 18 mutants die).
 
 ## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
 - `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
