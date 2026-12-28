@@ -1153,8 +1153,6 @@ static const char LC6[] = "get %s failed!\n";
 static const char LC7[] = "The %s was not found!\n";
 static const char LC8[] = "Failed to modify the parent clock.\n";
 static const char LC9[] = "BGGR";
-static const char csi_fmt[] __attribute__((section(".rodata"))) = "%s:----------> lane num: %d\n";
-static const char csi_name[] __attribute__((section(".rodata"))) = "csi_set_on_lanes";
 static const char LC11[] = "GRBG";
 static const char LC13[] = "BIGR";
 static const char LC15[] = "GBRI";
@@ -1320,8 +1318,6 @@ static const char t23_pf_128[] __attribute__((section(".rodata.t23_pf"))) = "isp
 static const char t23_pf_129[] __attribute__((section(".rodata.t23_pf"))) = "func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d\n";
 static const char t23_pf_130[] __attribute__((section(".rodata.t23_pf"))) = "width is %d, height is %d, imagesize is %d\n, snap num is %d, buf size is %d";
 static const char t23_pf_131[] __attribute__((section(".rodata.t23_pf"))) = "count is %d\n";
-static const char t23_pf_132[] __attribute__((section(".rodata.t23_pf"))) = "tisp_vic_mmap";
-static const char t23_pf_133[] __attribute__((section(".rodata.t23_pf"))) = "[%s, %d]: ispmem paddr is  0x%08x\n";
 static const char t23_pf_134[] __attribute__((section(".rodata.t23_pf"))) = "Failed to allocate vic device\n";
 static uintptr_t isp_day_night_switch_drop_frame_cnt T23VFP;	/* bytes 0..2: per channel (vendor: 3 bytes) */
 static uintptr_t isp_err3 T23VFP;
@@ -12970,12 +12966,9 @@ struct list_head *pop_buffer_fifo(struct list_head *fifo_head);
 static int32_t tx_isp_vic_start(void* arg1);
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3);
 int32_t ispvic_frame_channel_clearbuf(void *arg1);
-static int32_t tisp_vic_mmap(uint32_t a0, uintptr_t a1);
 int tx_isp_vic_activate_subdev(struct tx_isp_subdev *sd);
 int32_t vic_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg);
 int vic_sensor_ops_sync_sensor_attr(void *arg1, void *arg2, void *arg3);
-static void tx_vic_enable_irq(void);
-static void tx_vic_disable_irq(struct tx_isp_vic_device *vic_dev);
 int32_t vic_core_s_stream(struct tx_isp_subdev *sd, int32_t enable);
 int32_t vic_core_ops_init(struct tx_isp_subdev *sd, int enable);
 int tx_isp_vic_slake_subdev(struct tx_isp_subdev *sd);
@@ -12987,15 +12980,14 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1);
 int64_t tx_isp_subdev_pipo(uintptr_t a0, uintptr_t a1);
 int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t vic_core_ops_ioctl_1(uintptr_t a0, uint32_t a1, uint32_t a2) __asm__("vic_core_ops_ioctl");
 #endif
-static int32_t vic_core_ops_ioctl_1(uintptr_t a0, uint32_t a1, uint32_t a2);
 int vin_s_stream(struct tx_isp_subdev *sd, int enable);
 struct t23_vin_device;
+static int32_t t23_vin_core_ops_ioctl(struct t23_vin_device *vin, uint32_t event, int32_t on);
 int32_t tx_isp_vin_activate_subdev(struct t23_vin_device *vin);
 int32_t tx_isp_vin_init(void *vin_ptr, int32_t enable);
 static int32_t subdev_sensor_ops_set_input(void *sd, int32_t *input);
-int32_t tx_isp_vin_reset(void *sd);
+int32_t tx_isp_vin_reset(void *sd, int32_t on);
 int video_input_cmd_open(struct inode *inode, struct file *file);
 ssize_t video_input_cmd_set(struct file *file, const char __user *buffer,
                             size_t count, loff_t *ppos);
@@ -13011,7 +13003,6 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1);
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd);
 int csi_video_s_stream(struct tx_isp_subdev *sd, int enable);
 int tx_isp_csi_slake_subdev(void *sd);
-static int32_t csi_set_on_lanes(void *arg1, char arg2);
 static int32_t isp_core_tunning_release(uint32_t a0, uintptr_t a1);
 static int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file_ptr);
 int32_t apical_isp_sensor_hvflip_update(uintptr_t core_private, uint32_t mode);
@@ -15874,18 +15865,20 @@ static int regtrace_t23_call_sensor_core_init(const char *reason)
  * third slot is the sensor ioctl handler (release and sync occupy 0 and 1).
  */
 struct t23_subdev_sensor_ops {
-    void *release_all_sensor;            /* sensor_ops[0] */
-    int (*sync_sensor_attr)(void *arg);  /* sensor_ops[1] */
+    int32_t (*release_all_sensor)(void *sd);  /* sensor_ops[0] */
+    int (*sync_sensor_attr)(void *sd, void *arg);  /* sensor_ops[1] */
     int (*ioctl)(void *sd, unsigned int event, void *value); /* sensor_ops[2] */
 };
 
-/*
- * The stock wrapper calls the second word of the ops table as the sub-device
- * init handler; it does not follow the core-ops pointer in the first word.
- */
+struct t23_subdev_core_ops {
+    void *g_chip_ident;                  /* core_ops[0] */
+    int32_t (*init)(void *sd, int32_t on);  /* core_ops[1] */
+    int32_t (*reset)(void *sd, int32_t on); /* core_ops[2] */
+};
+
 struct t23_subdev_ops_table {
-    void *core;                          /* 0x00 */
-    int (*init)(int32_t value);          /* 0x04 */
+    const struct t23_subdev_core_ops *core; /* 0x00 */
+    void *video;                         /* 0x04 */
     void *pad;                           /* 0x08 */
     struct t23_subdev_sensor_ops *sensor; /* 0x0c */
 };
@@ -16573,11 +16566,9 @@ static int regtrace_t23_vic_core_s_stream_repaired(void *sd,
     }
 
     if (state != 4) {
-        tx_vic_disable_irq((struct tx_isp_vic_device *)vic);
         ret = regtrace_t23_vic_start_repaired((unsigned char *)vic, reason);
         if (!ret)
             vic->state = 4;
-        tx_vic_enable_irq();
     }
 
     printk(KERN_WARNING "t23: VIC stream on ret=%d state=%u vic=%p reason=%s\n",
@@ -26179,7 +26170,7 @@ static void __init regtrace_patch_relocated_data(void)
     *(const void **)((char *)vin_subdev_video_ops + 0x0) = (const void *)&vin_s_stream;
     *(const void **)((char *)vin_subdev_core_ops + 0x4) = (const void *)&tx_isp_vin_init;
     *(const void **)((char *)vin_subdev_core_ops + 0x8) = (const void *)&tx_isp_vin_reset;
-    *(const void **)((char *)vin_subdev_core_ops + 0x1c) = (const void *)&vic_core_ops_ioctl;
+    *(const void **)((char *)vin_subdev_core_ops + 0x1c) = (const void *)&t23_vin_core_ops_ioctl;
     *(const void **)((char *)vin_subdev_internal_ops + 0x0) = (const void *)&tx_isp_vin_activate_subdev;
     *(const void **)((char *)vin_subdev_internal_ops + 0x4) = (const void *)&tx_isp_vin_slake_subdev;
     *(const void **)((char *)csi_subdev_ops + 0x0) = (const void *)&csi_core_ops;
@@ -28268,7 +28259,7 @@ int ispvic_frame_channel_qbuf(void *ctx, int value, int **direction)
  * keeps that scaled word slot; the VIC view starts at the free-list head.
  */
 struct t23_vic_clear_owner {
-	uintptr_t reserved_000[0xd4];
+	uint8_t reserved_000[0xd4];
 	void *vic_dev;
 };
 
@@ -28291,7 +28282,7 @@ int32_t ispvic_frame_channel_clearbuf(void *ctx)
 	if (!ctx)
 		return 0;
 
-	if ((uintptr_t)ctx < 0xfffff001UL)
+	if ((uintptr_t)ctx >= 0xfffff001UL)
 		return 0;
 
 	owner = (struct t23_vic_clear_owner *)ctx;
@@ -28325,91 +28316,6 @@ int32_t ispvic_frame_channel_clearbuf(void *ctx)
 	return 0;
 }
 
-
-/* Unknown-purpose word/byte views; offsets taken from the OEM accesses only. */
-struct tisp_vic_mmap_vma {
-    uint32_t vm_start;      /* +0x00 */
-    uint32_t vm_end;        /* +0x04 */
-    uint8_t pad_08[28];
-    uint32_t page_prot;     /* +0x24 */
-};
-
-struct tisp_vic_mmap_base {
-    uint8_t pad_00[180];
-    uint32_t word_b4;       /* +0xb4 */
-    uint32_t word_b8;       /* +0xb8 */
-};
-
-struct tisp_vic_mmap_cfg {
-    uint8_t pad_00[8];
-    uint32_t buf_size;      /* +0x08 */
-    uint8_t pad_0c[14];
-    uint8_t byte_1a;        /* +0x1a */
-    uint8_t byte_1b;        /* +0x1b */
-    uint8_t pad_1c[2];
-    uint8_t byte_1e;        /* +0x1e */
-};
-
-/* OEM: tisp_vic_mmap */
-static int32_t tisp_vic_mmap(uint32_t unused, uintptr_t vma_addr)
-{
-    struct tisp_vic_mmap_vma *vma = (struct tisp_vic_mmap_vma *)vma_addr;
-    struct tisp_vic_mmap_base *base = (struct tisp_vic_mmap_base *)&ivdc_threshold_line;
-    struct tisp_vic_mmap_cfg *cfg =
-        (struct tisp_vic_mmap_cfg *)((char *)&ivdc_threshold_line + 736);
-    uint32_t size = vma->vm_end - vma->vm_start;
-    uint8_t byte_1a;
-
-    (void)unused; /* OEM first argument, not used */
-
-    /* release the previous buffer */
-    if (cfg->byte_1b == 0) {
-        if (vaddr != 0) {
-            cfg->byte_1e = 0;
-            kfree((void *)vaddr);
-            base->word_b4 = 0;
-        }
-    } else {
-        isp_free_buffer(*(uint32_t *)&st_vic_save_par);
-        *(uint32_t *)&st_vic_save_par = 0;
-    }
-
-    byte_1a = cfg->byte_1a;
-    if (byte_1a == 0) {
-        void *buf = private_kmalloc(cfg->buf_size, 208);
-
-        base->word_b4 = (uint32_t)(uintptr_t)buf;
-        if (buf == 0) {
-            isp_printf(1, (const char *)0);
-            return 0;
-        }
-
-        base->word_b8 = (uint32_t)(uintptr_t)buf + 0x80000000u;
-        remap_pfn_range((void *)vma_addr, vma->vm_start,
-                        ((uintptr_t)buf + 0x80000000u) >> 12, size,
-                        __pgprot(vma->page_prot));
-        cfg->byte_1b = 0;
-        isp_printf(2, (const char *)&LC25);
-        return 0;
-    } else {
-        uint32_t buf = isp_malloc_buffer(cfg->buf_size);
-
-        base->word_b8 = buf;
-        { __asm__ volatile("" : : "r"(&LC26)); isp_printf(1, t23_pf_133, t23_pf_132, 1659, buf); }
-
-        if (remap_pfn_range((void *)vma_addr, vma->vm_start,
-                            (*(uint32_t *)&st_vic_save_par) >> 12, size,
-                            __pgprot(vma->page_prot)) != 0) {
-            isp_printf(2, (const char *)&LC25);
-            return 0;
-        }
-
-        cfg->byte_1b = byte_1a;
-        cfg->byte_1e = 1;
-    }
-
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001398 origin=fragment_seed original=tx_isp_vic_activate_subdev */
 int tx_isp_vic_activate_subdev(struct tx_isp_subdev *sd)
@@ -28545,31 +28451,6 @@ struct t23_vic_device_view {
     void __iomem *regs;
 };
 
-/*
- * Dump the VIC register window used by the VIC error watcher: walk the first
- * dump-sized block of words and print offset/value pairs.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000170c origin=fragment_seed original=check_vic_error */
-/*
- * Debug helper: endlessly dump the VIC register window, exactly like the
- * vendor check_vic_error() in tx-isp-vic.c.  It has no caller (a debugger
- * enters it); the recovered body's extra load of a lost .bss word has no
- * vendor identity, so only the register dump remains.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001738 origin=fragment_seed original=tx_vic_enable_irq */
-static void tx_vic_enable_irq(void)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000017e0 origin=fragment_seed original=tx_vic_disable_irq */
-static void tx_vic_disable_irq(struct tx_isp_vic_device *vic_dev)
-{
-    /* one-off compile triage stub for malformed recovered body */
-    return;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001894 origin=fragment_seed original=vic_core_s_stream */
 int32_t vic_core_s_stream(struct tx_isp_subdev *sd, int32_t enable)
 {
@@ -28620,7 +28501,6 @@ int32_t vic_core_ops_init(struct tx_isp_subdev *sd, int enable)
     if (state == target)
         goto done;
 
-    tx_vic_enable_irq();
     *(uint32_t *)((char *)vic +
         offsetof(struct t23_vic_slake_device_view, state)) =
         (uint32_t)(uintptr_t)target;
@@ -28632,7 +28512,6 @@ disable:
     if (state == target)
         goto done;
 
-    tx_vic_disable_irq(vic);
     *(uint32_t *)((char *)vic +
         offsetof(struct t23_vic_slake_device_view, state)) =
         (uint32_t)(uintptr_t)target;
@@ -29358,7 +29237,8 @@ int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
     int ret;
 
     BUILD_BUG_ON(offsetof(struct t23_subdev_ops_table, core) != 0x00);
-    BUILD_BUG_ON(offsetof(struct t23_subdev_ops_table, init) != 0x04);
+    BUILD_BUG_ON(offsetof(struct t23_subdev_core_ops, init) != 0x04);
+    BUILD_BUG_ON(offsetof(struct t23_subdev_core_ops, reset) != 0x08);
     BUILD_BUG_ON(offsetof(struct t23_subdev_ops_table, sensor) != 0x0c);
     BUILD_BUG_ON(offsetof(struct t23_subdev_sensor_ops, sync_sensor_attr) != 0x04);
     BUILD_BUG_ON(offsetof(struct t23_subdev_view, ops) !=
@@ -29370,16 +29250,16 @@ int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
         ops = subdev->ops;
         if (!ops->sensor || !ops->sensor->sync_sensor_attr)
             return 0;
-        ret = ops->sensor->sync_sensor_attr(arg);
+        ret = ops->sensor->sync_sensor_attr(sd, arg);
     } else if (cmd == T23_VIC_EVENT_PIPO) {
         ret = tx_isp_subdev_pipo(sd, arg);
     } else if (cmd == T23_VIC_EVENT_SUBDEV_INIT) {
         if (!sd)
             return -ENODEV;
         ops = subdev->ops;
-        if (!ops || !ops->init)
+        if (!ops->core || !ops->core->init)
             return 0;
-        ret = ops->init(*(int32_t *)arg);
+        ret = ops->core->init(sd, *(int32_t *)arg);
     } else {
         return 0;
     }
@@ -29391,46 +29271,20 @@ int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003ac0 origin=fragment_seed original=vic_core_ops_ioctl */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t vic_core_ops_ioctl_1(uintptr_t a0, uint32_t a1, uint32_t a2) __asm__("vic_core_ops_ioctl");
 #endif
-static int32_t vic_core_ops_ioctl_1(uintptr_t ctx, uint32_t value, uint32_t direction)
+/* VIN core ioctl (stock 0x3ac0, there a second static vic_core_ops_ioctl): event 0x1000000 = init of the active sensor */
+static int32_t t23_vin_core_ops_ioctl(struct t23_vin_device *vin, uint32_t event, int32_t on)
 {
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+    struct t23_subdev_view *sensor;
+    int32_t ret;
 
-    val0 = 16777216;
-
-    if (LIFT_LIKELY(value == val0)) {
-
-        ctx = *(uint32_t *)((char *)ctx + 228);
-
-        if (ctx == 0) { goto vic_core_ops_ioctl0x5c; }
-
-        val0 = *(uint32_t *)((char *)ctx + 196);
-        val0 = *(uint32_t *)((char *)val0 + 0);
-
-        if (val0 == 0) { goto vic_core_ops_ioctl0x5c; }
-
-        val0 = *(uint32_t *)((char *)val0 + 4);
-
-        if (val0 == 0) { goto vic_core_ops_ioctl0x5c; }
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(ctx);
-
-        val1 = -515;
-
-        /* asm: 3b08:	50430001 	beql	val0,val1,3b10 <vic_core_ops_ioctl+0x50> */
-
-        val0 = 0;
-
-        return (int32_t)val0;
-
-    }
-vic_core_ops_ioctl0x5c:
-
-    val0 = 0;
-
-    return 0;
+    if (event != T23_VIC_EVENT_SUBDEV_INIT)
+        return 0;
+    sensor = vin->active;
+    if (!sensor || !sensor->ops->core || !sensor->ops->core->init)
+        return 0;
+    ret = sensor->ops->core->init(sensor, on);
+    return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
 /* OEM: vin_s_stream */
@@ -29493,61 +29347,24 @@ int32_t tx_isp_vin_activate_subdev(struct t23_vin_device *vin)
 	return 0;
 }
 
-/*
- * A sensor module embeds the OEM subdev at offset zero.  The recovered
- * core-init call resolves the sensor's ops pointer and then the init
- * callback from it; this view keeps that two-load shape (the lift folds
- * the stock tx_isp_subdev_call's intermediate core pointer away).
- */
-struct t23_sensor_core_ops {
-	void *g_chip_ident;			/* 0x00 */
-	int32_t (*init)(void *sd, int32_t on);	/* 0x04 */
-};
-
-struct t23_sensor_view {
-	uint8_t sd_prefix[0xc4];
-	const struct t23_sensor_core_ops *ops;	/* subdev ops */
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003c40 origin=model_output original=tx_isp_vin_init */
 int32_t tx_isp_vin_init(void *vin_ptr, int32_t enable)
 {
 	struct t23_vin_device *vin = vin_ptr;
-	struct t23_sensor_view *sensor = vin->active;
-	const struct t23_sensor_core_ops *ops;
-	int32_t (*init_fn)(void);
-	int32_t *result;
+	struct t23_subdev_view *sensor = vin->active;
+	int32_t ret = 0;
 
 	if (sensor == NULL) {
 		isp_printf(1, "[%d] Don't have active sensor!\n", 0x16b);
-		result = (int32_t *)(uintptr_t)-1;
-	} else {
-		ops = sensor->ops;
-
-		if (ops == NULL) {
-			result = NULL;
-		} else {
-			/* the lift calls the entry without an argument list; the
-			 * stock (sd, on) words are still in a0/a1 on this path */
-			init_fn = (int32_t (*)(void))ops->init;
-
-			if (init_fn == NULL) {
-				result = NULL;
-			} else {
-				result = (int32_t *)(uintptr_t)init_fn();
-
-				if (result == (int32_t *)(uintptr_t)-ENOIOCTLCMD)
-					result = NULL;
-			}
-		}
+		ret = -1;
+	} else if (sensor->ops->core && sensor->ops->core->init) {
+		ret = sensor->ops->core->init(sensor, enable);
+		if (ret == -ENOIOCTLCMD)
+			ret = 0;
 	}
 
-	if (enable != 0)
-		vin->state = 3;
-	else
-		vin->state = 2;
-
-	return result;
+	vin->state = enable ? 3 : 2;
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003cdc origin=fragment_seed original=subdev_sensor_ops_set_input */
@@ -29647,17 +29464,21 @@ static int32_t subdev_sensor_ops_set_input(void *sd, int32_t *input)
  * the reference object keeps only the guard below.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003f28 origin=model_output original=tx_isp_vin_reset */
-int32_t tx_isp_vin_reset(void *sd)
+int32_t tx_isp_vin_reset(void *sd, int32_t on)
 {
 	struct t23_vin_device *vin = (struct t23_vin_device *)sd;
-	void *sensor = vin->active;
+	struct t23_subdev_view *sensor = vin->active;
+	int32_t ret;
 
-	if (sensor == 0) {
+	if (sensor == NULL) {
 		isp_printf(1, "[%d] Don't have active sensor!\n", 0x17f);
 		return -1;
 	}
 
-	return 0;
+	if (!sensor->ops->core || !sensor->ops->core->reset)
+		return 0;
+	ret = sensor->ops->core->reset(sensor, on);
+	return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000040e0 origin=fragment_seed original=video_input_cmd_open */
@@ -29885,10 +29706,9 @@ int tx_isp_vin_slake_subdev(uintptr_t subdev_addr)
     struct t23_vin_device *vin =
         (struct t23_vin_device *)(uintptr_t)subdev_addr;
 
-    if (vin->refcnt == 0)
-        return 0;
-
-    vin->refcnt -= sizeof(uint32_t);
+    /* stock 0x4798: a count of 0 runs the teardown too */
+    if (vin->refcnt != 0)
+        vin->refcnt--;
     if (vin->refcnt != 0)
         return 0;
 
@@ -29897,6 +29717,12 @@ int tx_isp_vin_slake_subdev(uintptr_t subdev_addr)
 
     if (vin->state == T23_VIN_INIT)
         tx_isp_vin_init(vin, 0);
+
+    if (vin->active) {
+        int32_t none = -1;
+
+        subdev_sensor_ops_set_input(vin, &none);
+    }
 
     if (!list_empty(&vin->sensors))
         subdev_sensor_ops_release_all_sensor(vin);
@@ -30457,34 +30283,6 @@ struct t23_csi_lane_control {
     uint8_t reserved_000[4];
     int32_t value;
 };
-
-struct t23_csi_lane_merge {
-    uint8_t reserved_000[1];
-    int32_t value;
-} __attribute__((packed));
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005be4 origin=model_output original=csi_set_on_lanes */
-static int32_t csi_set_on_lanes(void *ctx, char value)
-{
-    struct t23_csi_device_view *csi = ctx;
-    struct t23_csi_lane_control *control =
-        (struct t23_csi_lane_control *)csi->regs;
-    struct t23_csi_lane_merge *merge =
-        (struct t23_csi_lane_merge *)csi->regs;
-    uint8_t lane = (uint8_t)value;
-    int32_t lane_num = (lane - 1) & 3;
-    int32_t cur;
-
-    BUILD_BUG_ON(offsetof(struct t23_csi_lane_control, value) != 4);
-    BUILD_BUG_ON(offsetof(struct t23_csi_lane_merge, value) != 1);
-
-    isp_printf(0, csi_fmt, csi_name, lane_num);
-
-    cur = control->value;
-    merge->value = (cur & 0xfffffffc) | lane_num;
-
-    return 0;
-}
 
 /*
  * Dereference chain behind file->private_data of the /dev/isp-m0 tuning
@@ -31912,7 +31710,7 @@ int32_t ivdc_core_ops_ioctl(uintptr_t ctx, uint32_t value, uint32_t direction)
         return -ENODEV;
 
     ops = subdev->ops;
-    core_ops = ops->core;
+    core_ops = (struct t23_core_ops_table *)ops->core;
     if (!core_ops)
         return 0;
     val0 = core_ops->ioctl;
@@ -55536,16 +55334,6 @@ int32_t tisp_msca_Shd_ctrl(char ctx)
 	return fn(ctx, mscaler);
 }
 
-/* First ops slot of a subdev: release() is called without arguments. */
-struct t23_ispcore_subdev_ops {
-	sensor_op_func_t release;		/* +0x00 */
-};
-
-struct t23_ispcore_subdev {
-	unsigned char pad[0xc4];
-	struct t23_ispcore_subdev_ops *ops;	/* +0xc4 */
-};
-
 struct t23_ispcore_device {
 	unsigned char pad[0x38];
 	struct t23_ispcore_subdev *subdev[16];	/* +0x38..+0x77 */
@@ -55555,52 +55343,23 @@ struct t23_ispcore_device {
 int32_t ispcore_sensor_ops_release_all_sensor(void *core_data)
 {
 	struct t23_ispcore_device *core = core_data;
-	struct t23_ispcore_subdev **slot = core->subdev;
-	struct t23_ispcore_subdev **end = core->subdev + 16;
-	int32_t *result = 0;
-	const int32_t ERR_CODE = T23_ENOIOCTLCMD;
+	int32_t ret = 0;
+	int i;
 
-	while (1) {
-		struct t23_ispcore_subdev *subdev = *slot;
+	for (i = 0; i < 16; i++) {
+		struct t23_subdev_view *sd = (struct t23_subdev_view *)core->subdev[i];
 
-		if (subdev == NULL) {
-			slot++;
-		} else {
-			struct t23_ispcore_subdev_ops *ops = subdev->ops;
-
-			if (ops != NULL) {
-				int32_t *release = (int32_t *)(uintptr_t)ops->release;
-
-				if (release != NULL) {
-					sensor_op_func_t func = (sensor_op_func_t)(uintptr_t)release;
-
-					result = func();
-					if (result == 0) {
-						slot++;
-					} else if (result == ERR_CODE) {
-						result = ERR_CODE;
-						slot++;
-					} else {
-						break;
-					}
-				} else {
-					result = ERR_CODE;
-					slot++;
-				}
-			} else {
-				result = ERR_CODE;
-				slot++;
-			}
+		if (!sd)
+			continue;
+		if (!sd->ops->sensor || !sd->ops->sensor->release_all_sensor) {
+			ret = -ENOIOCTLCMD;
+			continue;
 		}
-
-		if (slot == end) {
-			if (result == ERR_CODE)
-				return 0;
-			break;
-		}
+		ret = sd->ops->sensor->release_all_sensor(sd);
+		if (ret && ret != -ENOIOCTLCMD)
+			return ret;
 	}
-
-	return result;
+	return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
 /*
