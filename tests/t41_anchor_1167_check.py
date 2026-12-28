@@ -190,10 +190,10 @@ def main():
           % (sum(got.values()), len(got), sum(base.values())))
     if not mutate:
         return 0
-    # mutation 1: a new anchor access in a compiled function (tisp_bcsh_api_get_hue, a plain bcsh_info reader)
-    m = re.search(r'int32_t tisp_bcsh_api_get_hue\([^)]*\)\n\{\n', text)
+    # mutation 1: a new anchor access in a compiled function (tisp_bypass_update)
+    m = re.search(r'int32_t tisp_bypass_update\([^)]*\)\n\{\n', text)
     if not m:
-        print('FAIL t41_anchor_1167: mutation anchor tisp_bcsh_api_get_hue not found')
+        print('FAIL t41_anchor_1167: mutation anchor tisp_bypass_update not found')
         return 1
     inj = '    *(uint32_t *)((char *)&ivdc_threshold_line + 16216) = 0;\n'
     if check(text[:m.end()] + inj + text[m.end():], base, quiet=True)[0]:
