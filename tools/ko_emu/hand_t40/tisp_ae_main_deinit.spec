@@ -8,6 +8,6 @@ CALLS private_kfree:1 private_vfree:0
 KEEPV1
 GLOBAL fliker_info fliker_info 4 c:0
 GLOBAL fliker_para fliker_para 4 c:0
-GLOBAL stMainAeInter stMainAeInter 4
-GLOBAL stMainAeOuter stMainAeOuter 4
-GLOBAL aeShowPar aeShowPar 4
+GLOBAL stMainAeInter stMainAeInter 4 w:0:0,0x1000
+GLOBAL stMainAeOuter stMainAeOuter 4 w:0:0,0x2000
+GLOBAL aeShowPar aeShowPar_storage 4 w:0:0,0x3000
