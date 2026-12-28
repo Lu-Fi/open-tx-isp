@@ -21651,15 +21651,30 @@ struct regtrace_t40_awb_attr_wire {
     struct regtrace_t40_awb_gain_wire start;
 };
 
+/* #2570: the vendor AWB context values GetAwbAttr reads (tisp_awb_get_attr 0x341c8): mode byte, the u16 manual gain pair
+ * (256 = 1.0) and the convergence state's current gains.  False while the translated chain does not own the context. */
+static bool t40_awb_live_words(uint32_t *mode, uint32_t gain[2], uint32_t cur[2]);
+
 static void regtrace_t40_awb_attr_snapshot(
     struct regtrace_t40_awb_attr_wire *attr)
 {
+    uint32_t lmode, lgain[2], lcur[2];
+    bool live = READ_ONCE(t40_vawb_live) && t40_awb_live_words(&lmode, lgain, lcur);
+
     memset(attr, 0, sizeof(*attr));
     attr->mode = READ_ONCE(regtrace_awb_control_mode);
     attr->gain.rgain = READ_ONCE(regtrace_awb_grayworld_last_rgain);
     attr->gain.bgain = READ_ONCE(regtrace_awb_grayworld_last_bgain);
     attr->frozen = READ_ONCE(regtrace_awb_control_frozen) ? 1U : 0U;
     attr->start = attr->gain;
+    if (live) {
+        /* stock: mode 9 reads back as 0 with no gains, else the stored mode and gain pair; start = the current gains */
+        attr->mode = lmode == 9U ? 0U : lmode;
+        attr->gain.rgain = lmode == 9U ? 0U : lgain[0];
+        attr->gain.bgain = lmode == 9U ? 0U : lgain[1];
+        attr->start.rgain = lcur[0];
+        attr->start.bgain = lcur[1];
+    }
     /* H2: ct and start gains as last set through tisp_s_awb_attr (OEM keeps them in the AWB
      * context and the tuning attr block); before any set: ct 0, start = current gains */
     attr->ct = READ_ONCE(t40_awb_set_ct);
@@ -21676,7 +21691,7 @@ static void regtrace_t40_awb_attr_snapshot(
     }
     attr->custom = t40_awb_set_custom;
     attr->start_enabled = READ_ONCE(t40_awb_set_start_en);
-    if (attr->start_enabled == 1U) {
+    if (attr->start_enabled == 1U && !live) {
         attr->start.rgain = READ_ONCE(t40_awb_set_start[0]);
         attr->start.bgain = READ_ONCE(t40_awb_set_start[1]);
     }
@@ -21691,6 +21706,8 @@ static int regtrace_t40_tuning_get_awb_attr(uintptr_t user_ptr)
         return -EINVAL;
 
     regtrace_t40_awb_attr_snapshot(&attr);
+    if (READ_ONCE(t40_vawb_live))
+        (void)tisp_g_awb_attr(0, (uintptr_t)&attr);   /* #2570: the stock getter (custom block / frozen / start flag from the cache) */
 
     return copy_to_user((void __user *)user_ptr, &attr, sizeof(attr)) ?
         -EFAULT : 0;
@@ -21701,6 +21718,7 @@ static int regtrace_t40_tuning_set_awb_attr(uintptr_t user_ptr)
     struct regtrace_t40_awb_attr_wire attr;
     uint32_t rgain;
     uint32_t bgain;
+    bool live;
 
     BUILD_BUG_ON(sizeof(attr) != 76U);
     if (!user_ptr)
@@ -21708,9 +21726,9 @@ static int regtrace_t40_tuning_set_awb_attr(uintptr_t user_ptr)
     if (copy_from_user(&attr, (const void __user *)user_ptr, sizeof(attr)))
         return -EFAULT;
 
-    /* Raptor and OpenIMP currently expose auto and manual.  Scene presets
-     * require calibrated T40 policy tables and must not be guessed here. */
-    if (attr.mode > 1U)
+    live = READ_ONCE(t40_vawb_live);
+    /* Without the translated chain (no AWB context) only auto and manual exist; with it the stock modes 0..9 are accepted. */
+    if (attr.mode > (live ? 9U : 1U))
         return -EOPNOTSUPP;
 
     rgain = attr.gain.rgain;
@@ -21720,6 +21738,23 @@ static int regtrace_t40_tuning_set_awb_attr(uintptr_t user_ptr)
         return -ERANGE;
 
     mutex_lock(&regtrace_t40_running_mode_lock);
+    if (live) {
+        /* #2570: stock tisp_s_awb_attr (0x84ca0): the mode and the u16 gain pair go into the AWB context and the next AWB pass
+         * (tisp_awb_set_gain: gain * 4 - 1024 + zone offset) writes the registers, also while a manual mode is set.  The
+         * control plane below wrote the gain raw into 0x4004.. and stopped the AWB pass. */
+        WRITE_ONCE(regtrace_awb_control_mode, 0U);
+        WRITE_ONCE(regtrace_awb_manual_rgain, 0U);
+        WRITE_ONCE(regtrace_awb_manual_bgain, 0U);
+        WRITE_ONCE(regtrace_awb_control_frozen, attr.frozen != 0U);
+        if (attr.mode == 1U) {
+            WRITE_ONCE(regtrace_awb_grayworld_last_rgain, rgain);
+            WRITE_ONCE(regtrace_awb_grayworld_last_bgain, bgain);
+        }
+        t40_awb_set_custom = attr.custom;
+        (void)tisp_s_awb_attr(0, (uintptr_t)&attr);
+        mutex_unlock(&regtrace_t40_running_mode_lock);
+        return 0;
+    }
     if (READ_ONCE(t40_awb_algo_manual)) {
         /* M4: a custom AWB library holds the gains: the application's newest setting is what comes back at unregister */
         t40_awb_algo_saved[0] = attr.mode;
@@ -50785,6 +50820,26 @@ struct t40_awb_ori_words {
     uint32_t zone_tab[3];    /* +500 */
 };
 
+static bool t40_awb_live_words(uint32_t *mode, uint32_t gain[2], uint32_t cur[2])
+{
+    const struct t40_awb_ori_words *ori = (const struct t40_awb_ori_words *)pstMainAwbOri;
+    const uint8_t *mp;
+    const uint16_t *gp;
+    const uint32_t *cs;
+
+    mp = (const uint8_t *)(uintptr_t)ori->mode_ptr;
+    gp = (const uint16_t *)(uintptr_t)ori->gain_ptr;
+    cs = (const uint32_t *)(uintptr_t)ori->conv_state;
+    if (!regtrace_is_kernel_ptr_any(mp) || !regtrace_is_kernel_ptr_any(gp) || !regtrace_is_kernel_ptr(cs))
+        return false;
+    *mode = *mp;
+    gain[0] = gp[0];
+    gain[1] = gp[1];
+    cur[0] = cs[4];
+    cur[1] = cs[5];
+    return true;
+}
+
 int32_t tisp_awb_set_regional_threshold(uintptr_t ctx_addr, uint32_t bank_arg)
 {
     /*
@@ -52896,7 +52951,9 @@ int32_t tisp_awb_algo_handle(uint32_t sensor, uintptr_t res_addr)
         /* #65: the white balance of this driver is its own control plane (manual mode + gains -> WBG, the path of
          * IMP_ISP_Tuning_SetAwbAttr); the OEM AWB context set by tisp_s_awb_attr is not what drives the picture.  Zero gains are
          * ignored, gains are limited like SetAwbAttr (<= 0x3fff). */
-        if (sensor == 0 && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
+        /* #2570: with the translated chain the call above is all stock does (the gain pair is in 256 = 1.0 units, tisp_awb_set_gain
+         * scales it); the raw register write below is for the case without an AWB context */
+        if (sensor == 0 && !READ_ONCE(t40_vawb_live) && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
             mutex_lock(&regtrace_t40_running_mode_lock);
             if (!READ_ONCE(t40_awb_algo_manual)) {   /* M4: first result: remember the application's white balance */
                 t40_awb_algo_saved[0] = READ_ONCE(regtrace_awb_control_mode);
@@ -64844,7 +64901,18 @@ int32_t tisp_s_awb_attr(uint32_t channel, uintptr_t attr_addr)
 /* OEM tisp_g_awb_attr (ko 0x7437c) */
 int32_t tisp_g_awb_attr(uint32_t vinum, uintptr_t buf)
 {
-    return (int32_t)tisp_awb_get_attr(vinum, buf);
+    int32_t ret = (int32_t)tisp_awb_get_attr(vinum, buf);
+    const struct t40_awb_tuning_public *tuning = (const struct t40_awb_tuning_public *)(uintptr_t)tisp_tattr;
+    uint32_t *w = (uint32_t *)buf;
+
+    /* #2570: stock copies the custom block (words 5..15), the frozen flag (word 3) and the start flag (word 16) from the
+     * tuning attribute cache that tisp_s_awb_attr filled (0x84d9c) */
+    if (ret || vinum >= 2U || !READ_ONCE(t40_vawb_live) || !regtrace_is_kernel_ptr(tuning))
+        return ret;
+    memcpy(&w[5], tuning->policy[vinum], sizeof(tuning->policy[0]));
+    w[16] = tuning->channel[vinum].start;
+    w[3] = tuning->channel[vinum].freeze;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074408 origin=fragment_seed original=tisp_g_awb_statis_attr */
