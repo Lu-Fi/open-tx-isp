@@ -22,6 +22,8 @@ run() { # driver directory
 	grep -q '^static void t40_exit_free_kept' "$T/unload.inc" || echo 'static void t40_exit_free_kept(void) { }' >> "$T/unload.inc"
 	awk '/^void tx_isp_t40_core_exit\(void\)$/ { p = 1 } p && /regtrace_core_exit_steps\(/ { a = NR } p && /t40_exit_free_kept\(\);/ { b = NR } p && /^}/ { exit !(a && b > a) }' "$r" ||
 		{ echo "FAIL: the module exit does not free the kept memory after the exit steps"; return 1; }
+	awk '/^static int regtrace_isp_block_init_once\(/ { p = 1 } p && /tisp_hldc_main_deinit\(\);/ { a = NR } p && /tisp_hldc_main_init\(\)/ { b = NR } p && /^}/ { exit !(a && b > a) }' "$r" ||
+		{ echo "FAIL: the block init does not free the HLDC record of the last session before tisp_hldc_main_init"; return 1; }
 	${HOSTCC:-cc} -O1 -w -fno-strict-aliasing -I"$T" -o "$T/host" "$h/t40_unload_2127_host.c" 2> "$T/err" || { head -5 "$T/err"; return 3; }
 	timeout 20 "$T/host"
 }
@@ -42,7 +44,7 @@ tx_isp_t40_recovered.c@s/^    if (!fliker_para)$/    if (1)/
 tx_isp_t40_recovered.c@/^    if (!fliker_info)$/{N;s/if (!fliker_info)\n        return/if (0)\n        return/}
 tx_isp_t40_recovered.c@/^    if (!para)$/d
 tx_isp_t40_recovered.c@s/^    if (!stMainAeInter || /    if (/
-tx_isp_t40_recovered.c@s/^    tisp_hldc_main_deinit();    \/\* #2127.*//
+tx_isp_t40_recovered.c@/^static int regtrace_isp_block_init_once(/,/^}/s/^    tisp_hldc_main_deinit();    \/\* #2127.*//
 tx_isp_t40_recovered.c@/^static void t40_exit_free_kept(/,/^}/s/^    tisp_gib_deinit(0);//
 tx_isp_t40_recovered.c@/^static void t40_exit_free_kept(/,/^}/s/^        iounmap(.*/        ;/
 tx_isp_t40_recovered.c@/^static void t40_exit_free_kept(/,/^}/s/^    fliker_info = 0;//

@@ -12595,7 +12595,7 @@ static int regtrace_isp_block_init_once(const char *where)
 
     /* OEM tisp_main_init 0x1ee74..0x1ee90: tisp_hldc_main_init() only when tparams_status bit 20 (HLDC on in the
      * bin); without it the HLDC record stays NULL and SetHLDCAttr only stores the attribute (#432) */
-    tisp_hldc_main_deinit();
+    tisp_hldc_main_deinit();    /* #2127: the record of the last session (stock frees it in tisp_deinit, skipped here) */
     if (tparams_status && (*(uint32_t *)(uintptr_t)tparams_status & (1U << 20))) {
         int hldc_ret = (int)tisp_hldc_main_init();
 
@@ -61848,10 +61848,8 @@ void tisp_hldc_main_deinit(void)
 /* OEM 0x6b6a0: called from tisp_main_init when tparams_status bit 20 (HLDC enabled in the bin) is set */
 int32_t tisp_hldc_main_init(void)
 {
-    void *p;
+    void *p = private_kmalloc(32, GFP_KERNEL);   /* OEM flags 0x24000c0 = GFP_KERNEL on 4.4 */
 
-    tisp_hldc_main_deinit();    /* #2127: the record of the last session (stock: tisp_deinit) */
-    p = private_kmalloc(32, GFP_KERNEL);   /* OEM flags 0x24000c0 = GFP_KERNEL on 4.4 */
     main_hldc_para = (uintptr_t)p;
     if (!p) {
         isp_printf(2, "%s[%d]: kmalloc hldc para failed\n", "tisp_hldc_main_init", 107);
