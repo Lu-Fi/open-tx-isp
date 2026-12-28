@@ -17,9 +17,9 @@ def body(name):
 init = body('ivdc_core_ops_init'); slake = body('ivdc_slake_module'); rm = body('tx_isp_ivdc_remove')
 c = [
  ('bounded reset wait', re.search(r'n >= T41_IVDC_RESET_SPINS\)\s*return -ETIMEDOUT;', body('t41_ivdc_reset_wait'))),
- ('init uses bounded wait + -EIO', re.search(r'if \(t41_ivdc_reset_wait\(\(volatile uint32_t \*\)regs\)\) \{.*?return -EIO;', init, re.S)),
+ ('init uses bounded wait + -EIO', re.search(r'if \(t41_ivdc_reset_finish\(\(volatile uint32_t \*\)regs\)\) \{.*?return -EIO;', init, re.S)),
  ('init clears 0x5c bit 0 before the reset', re.search(r'if \(regs->mode & 1U\)\s*regs->mode = 0;\s*regs->reset = 1;', init)),
- ('quiesce masks IRQs, resets, acks', re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0\] = 3;\s*ret = t41_ivdc_reset_wait\(regs\);\s*regs\[0x40 / 4\] = 0;[^\n]*\n\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_quiesce'))),
+ ('quiesce masks IRQs, resets, acks', re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0\] = 3;\s*ret = t41_ivdc_reset_finish\(regs\);\s*regs\[0x40 / 4\] = 0;[^\n]*\n\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_quiesce'))),
  ('init marks the IVDC started', 't41_ivdc_started = true;' in init),
  ('slake quiesces before clock-off', re.search(r't41_ivdc_quiesce\(ivdc, \"slake\"\);.*private_clk_disable_unprepare', slake, re.S)),
  ('remove quiesces', 't41_ivdc_quiesce(ivdc, "remove");' in rm),
@@ -45,8 +45,16 @@ import re, sys
 s = open(sys.argv[1]).read()
 m = re.search(r'\nstatic int t41_ivdc_reset_wait\(volatile uint32_t \*regs\)\n\{.*?\n\}\n', s, re.S)
 d = re.search(r'#define T41_IVDC_RESET_SPINS [^\n]*', s)
-if not m or not d: sys.exit(1)
+f = re.search(r'\nstatic int t41_ivdc_reset_finish\(volatile uint32_t \*regs\)\n\{.*?\n\}\n', s, re.S)
+b = re.search(r'#define T41_SRBC_IVDC_RST[^\n]*', s)
+if not m or not d or not f or not b: print('t41_ivdc_reset_1262: function missing'); sys.exit(1)
 open(sys.argv[2], 'w').write('#include <stdint.h>\n#include <stdio.h>\n#define ETIMEDOUT 110\nstatic volatile uint32_t fake[0x100];\nstatic unsigned int clear_after, calls;\nstatic void udelay(unsigned int us){(void)us; if (++calls == clear_after) fake[0] &= ~1U;}\n' + d.group(0) + '\n' + m.group(0) + '''
+#define KERN_WARNING
+#define printk(...) do { } while (0)
+static volatile uint32_t cpm_srbc; static int cures, pulses;
+#define T41_CPM_SRBC (&cpm_srbc)
+static void private_msleep(unsigned int ms){ if (ms && cpm_srbc == (0x80000U | 0x100U)) { pulses++; if (cures) { fake[0] = 0x100; clear_after = calls + 3; } } }
+''' + b.group(0) + f.group(0) + '''
 int main(void){
  int r;
  fake[0]=1; clear_after=0; calls=0; r=t41_ivdc_reset_wait(fake);
@@ -56,6 +64,12 @@ int main(void){
  if (r != 0 || calls != 5) { printf("clearing reset: r=%d calls=%u\\n", r, calls); return 1; }
  fake[0]=0; calls=0; r=t41_ivdc_reset_wait(fake);
  if (r != 0 || calls != 0) { printf("idle: r=%d calls=%u\\n", r, calls); return 1; }
+ cpm_srbc=0x100; fake[0]=1; clear_after=5; calls=0; r=t41_ivdc_reset_finish(fake);
+ if (r != 0 || pulses) { printf("good reset: r=%d pulses=%d\\n", r, pulses); return 1; }
+ fake[0]=1; clear_after=0; calls=0; cures=1; r=t41_ivdc_reset_finish(fake);	/* stuck until the CPM pulse (#2597 lab) */
+ if (r != 0 || pulses != 1 || cpm_srbc != 0x100 || fake[0] || calls != T41_IVDC_RESET_SPINS + 3) { printf("stuck, CPM reset: r=%d pulses=%d srbc=%#x calls=%u\\n", r, pulses, cpm_srbc, calls); return 1; }
+ fake[0]=1; clear_after=0; calls=0; cures=0; pulses=0; r=t41_ivdc_reset_finish(fake);
+ if (r != -ETIMEDOUT || pulses != 1 || cpm_srbc != 0x100) { printf("dead block: r=%d pulses=%d\\n", r, pulses); return 1; }
  return 0; }
 ''')
 PY
@@ -115,4 +129,11 @@ if [ $MUT = 1 ]; then
   cmp -s "$F" "$T" && { echo "t41_ivdc_reset_1262: #1338 re-spin mutation did not apply"; rm -f "$T"; exit 1; }
   if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: #1338 re-spin mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: #1338 re-spin mutation caught"
+  # the CPM reset after a stuck block reset: no pulse, pulse never released, no second reset, wrong bit
+  for m in 's/^\t\*srbc |= T41_SRBC_IVDC_RST;//' 's/^\t\*srbc &= ~T41_SRBC_IVDC_RST;//' '/^\t\*srbc &= ~T41_SRBC_IVDC_RST;/{n;d}' 's/^\(#define T41_SRBC_IVDC_RST.*\)19)/\118)/'; do
+    T=$(mktemp); sed "$m" "$F" > "$T"
+    cmp -s "$F" "$T" && { echo "t41_ivdc_reset_1262: CPM mutation did not apply: $m"; rm -f "$T"; exit 1; }
+    if host "$T" >/dev/null 2>&1; then echo "t41_ivdc_reset_1262: CPM mutation NOT caught: $m"; rm -f "$T"; exit 1; fi
+    rm -f "$T"
+  done; echo "t41_ivdc_reset_1262: 4 CPM reset mutations caught"
 fi
