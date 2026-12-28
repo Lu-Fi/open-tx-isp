@@ -123,5 +123,6 @@ P
 	[ $rc = 0 ] || { echo "check_t23_ram_2505: FAIL (object)"; exit 1; }
 else
 	echo "check_t23_ram_2505: object part SKIP (T23_KBUILD_CMD / python3 pyelftools missing)"
+	[ -z "${T40_ORACLE_STRICT:-}${T23_ORACLE_STRICT:-}" ] || exit 1	# openimp #2589
 fi
 echo "check_t23_ram_2505: ok"
