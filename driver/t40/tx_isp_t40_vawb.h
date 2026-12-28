@@ -567,7 +567,9 @@ static void t40_ct_ccm(u32 ct)
 	    !pstMainCcmOri_lit[7] || !pstMainCcmOri_lit[8])
 		return;
 	regtrace_ccm_ct = ct;	/* the EV re-interpolation in the frame-done block uses it */
+	mutex_lock(&t40_ccm_state_lock);
 	t40_ccm_main_ct_update((uintptr_t)pstMainCcmOri_lit, ct);
+	mutex_unlock(&t40_ccm_state_lock);
 	regtrace_ccm_ct_now = ct;
 }
 static int t40_ct_lsc_interp(u32 bank, u32 ct)
@@ -628,7 +630,9 @@ static void t40_main_long_ev_update(u64 ev)
 	if (!(top & 0x200U) && regtrace_t40_ev_follow && regtrace_enable_ccm && regtrace_ccm_ct_track &&
 	    stMainCcmOuter_lit && pstMainCcmOri_lit[3] && pstMainCcmOri_lit[4] && pstMainCcmOri_lit[5]) {
 		regtrace_ccm_ev = e;	/* read by the CT re-init path (regtrace_ccm_main_ct_update_lit) */
+		mutex_lock(&t40_ccm_state_lock);
 		t40_ccm_main_ev_update((uintptr_t)pstMainCcmOri_lit, lo, hi);
+		mutex_unlock(&t40_ccm_state_lock);
 		regtrace_ccm_ev_now = e;
 	}
 	if (!(top & 0x80U))

@@ -180,6 +180,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   clocks and the ISP state from insmod to rmmod (idle power, kernel-7 enable counts). A sensor swap to another size, bayer or
   WDR without reloading `tx_isp` is not followed (code read, issue openimp #2599).
 
+## 2026-12-28: T40 colour matrix: one lock for SetCCMAttr, day/night and colour temperature (openimp #2120)
+- SetCCMAttr, the day/night switch and the colour temperature / EV follow of the AWB thread recomputed the same colour matrix record
+  at the same time; a manual matrix could be overwritten with a mix of old and new values. All of them hold `t40_ccm_state_lock`
+  now, the innermost lock (stock has none here: docs/BEYOND_VENDOR.md).
+- Test: `check_t40_lock_order_2120.sh` finds every recompute without the lock (red before, 23 mutants). Host proof only.
+
 ## 2026-12-28: T40 scaler geometry by direct writes only (openimp #2595)
 - The scaler programmer sent the whole geometry a second time through the command list of the privacy masks (0x50320 / 0x50324):
   44 register pairs with a length of 37, started without asking whether a mask or OSD list was running. Stock `Tzn_Msca_cfg_load`
