@@ -891,9 +891,8 @@ ISP digital gain is 1x there. `SetModule_Ratio` defog -> literal `tisp_s_defog_r
   slot), LEAK/ZERO (copy to user space from a never-written slot), ARITY (call through a cast with fewer arguments than
   the prototype: the callee reads stale registers), with the call depth from the control/tuning ioctl handlers.
 - Fixed with it: tuning-node AE manual set (0x20007405) with `tisp_ae_{main,sec}_manual_set`, Get/SetFrameDrop,
-  SwitchBin, `/dev/tisp` release. SwitchBin still reloads the configured bin, not `bname` (the open loader takes no
-  path), and does not re-initialise the pipeline top (the lifted `tisp_tstp_main_init` oopses when run a second
-  time; follow-up).
+  SwitchBin, `/dev/tisp` release. SwitchBin loads the file it names (openimp #2134); without a name the path of
+  SetDefaultBinPath.
 
 ## Testing in QEMU
 

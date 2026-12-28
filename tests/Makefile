@@ -5057,6 +5057,11 @@ CHECK_TARGETS += t40_msca_off_image_2576_check
 t40_msca_off_image_2576_check:
 	sh ./check_t40_msca_off_image_2576.sh --mutate ../driver/t40
 
+.PHONY: t40_abi_2134_check
+CHECK_TARGETS += t40_abi_2134_check
+t40_abi_2134_check:
+	sh ./check_t40_abi_2134.sh --mutate ../driver/t40
+
 .PHONY: t40_unload_2127_check
 CHECK_TARGETS += t40_unload_2127_check
 t40_unload_2127_check:
