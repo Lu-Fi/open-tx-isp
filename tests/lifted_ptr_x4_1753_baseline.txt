@@ -1,6 +1,3 @@
 # lifted_ptr_x4_1753_check.py baseline: <tag> <function> x4 <count> <status> [note]
-t40 frame_channel_reqbufs x4 2 unreach
-t40 frame_channel_vidioc_get_fmt x4 1 unreach
-t40 isp_vic_cmd_set x4 4 dead #1758: no caller; the proc .write is the hand-written t40_isp_vic_cmd_set (#1103)
 t41 tisp_ae_algo_init x4 1 unreach
 t41 tisp_defog_update_trans_k x4 2 unreach
