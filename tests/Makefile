@@ -6369,6 +6369,13 @@ CHECK_TARGETS += start_exposure_2533_check
 start_exposure_2533_check:
 	python3 ./start_exposure_2533.py --mutate
 
+# openimp #2591 (beyond vendor): T32 / T33 kept exposure in a much brighter scene, closed loop of the real tune functions
+.PHONY: t3x_ae_lightstep_2591_check
+CHECK_TARGETS += t3x_ae_lightstep_2591_check
+t3x_ae_lightstep_2591_check:
+	sh ./t3x_ae_lightstep_2591_check.sh
+	sh ./t3x_ae_lightstep_2591_check.sh --mutate
+
 # openimp #2536: the stock's built-in day / night tuning tables are in place before a tuning bin is loaded (T21)
 .PHONY: t21_builtin_bank_2536_check
 t21_builtin_bank_2536_check:
