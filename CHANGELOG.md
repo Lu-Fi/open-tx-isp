@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T23 dead-code: remove 14 more lifted functions without a caller (openimp #2112)
+- Unused statics left after the 2026-12-27 round (VIC / CSI error dumps, the VIN probe, IVDC probe, platform unregister, the one-line `private_*` seq / proc wrappers, `subsection_light`, `tisp_dmsc_refresh`, `sensor_set_analog_gain` and `tisp_s_awb_algo`): about 220 lines out of `tx_isp_t23_core.c`, baseline rows dropped, list in `driver/t23/audit/removed_dead_1228.tsv`. The other 106 functions the object reachability still lists dead are named by oracles, emulators or guards (ADR / defog / AE lift, tuning ABI tests) and stay.
+
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
