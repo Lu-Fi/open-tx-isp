@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 SET_FMT size check knows packed formats (openimp #2589)
+- A picture of up to 15 lines more than the buffer passed for every format, but only the NV12 buffer is rounded up to 16 lines: with a packed
+  format the ISP would write behind the buffer. Now refused with -EINVAL; NV12 as before.
+- Test: `t40_fmt_fits_2541_check` with YUYV cases (red before). Host proof only.
+
 ## 2026-12-28: T40 kept exposure fits the frame of the new session (openimp #2582)
 - A restart after SetSensorFPS to a lower rate sent the last integration time into the shorter frame of the start rate, and the AE took it
   for the exposure of the first picture. The lines are now limited to the integration time limit of the new session.

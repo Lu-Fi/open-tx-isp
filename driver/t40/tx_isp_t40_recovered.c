@@ -18086,8 +18086,11 @@ static int regtrace_t40_msca_geometry(int channel,
 static bool regtrace_t40_msca_fits(const struct regtrace_frame_image_format *format,
                                    const struct t40_msca_geometry *g)
 {
-    return g->crop_width <= format->pix.width &&
-           g->crop_height <= ALIGN(format->pix.height, 16);
+    /* openimp #2589: only the NV12 buffer is rounded up to 16 lines */
+    uint32_t lines = regtrace_framechan_is_nv12_pixfmt(format->pix.pixelformat) ?
+                     ALIGN(format->pix.height, 16) : format->pix.height;
+
+    return g->crop_width <= format->pix.width && g->crop_height <= lines;
 }
 
 static int regtrace_t40_msca_state_update_channel(

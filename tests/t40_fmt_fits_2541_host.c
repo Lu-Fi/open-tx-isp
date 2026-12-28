@@ -37,6 +37,7 @@ static void regtrace_get_framechan_format(int c, struct regtrace_frame_image_for
 #include "body.inc"
 
 static int bad;
+static uint32_t pixfmt;
 struct win { uint32_t l, t, w, h; };
 
 static void set(const char *what, int ch, uint32_t pw, uint32_t ph, struct win crop, uint32_t sw, uint32_t sh,
@@ -45,7 +46,7 @@ static void set(const char *what, int ch, uint32_t pw, uint32_t ph, struct win c
 	struct regtrace_frame_image_format f = { .type = 1 }, before, sent;
 	long r;
 
-	f.pix.width = pw; f.pix.height = ph; f.pix.colorspace = 8;
+	f.pix.width = pw; f.pix.height = ph; f.pix.colorspace = 8; f.pix.pixelformat = pixfmt;
 	f.crop_enable = crop.w != 0; f.crop_left = crop.l; f.crop_top = crop.t; f.crop_width = crop.w; f.crop_height = crop.h;
 	f.scaler_enable = sw != 0; f.scaler_out_width = sw; f.scaler_out_height = sh;
 	f.fcrop_enable = fcrop.w != 0; f.fcrop_left = fcrop.l; f.fcrop_top = fcrop.t; f.fcrop_width = fcrop.w; f.fcrop_height = fcrop.h;
@@ -76,6 +77,11 @@ int main(void)
 	set("front crop of buffer size and full crop", 0, 1280, 720, (struct win){ 0, 0, 1920, 1080 }, 0, 0, (struct win){ 320, 180, 1280, 720 }, 0);
 	set("crop in the 16-line round-up", 0, 1920, 1072 + 1, (struct win){ 0, 0, 1920, 1088 }, 0, 0, no, 0);
 	set("channel 3", 3, 640, 360, (struct win){ 0, 0, 1920, 1080 }, 0, 0, no, 0);
+	pixfmt = 0x56595559;	/* openimp #2589: a packed buffer is not rounded */
+	set("YUYV full picture", 0, 1920, 1080, no, 0, 0, no, 0);
+	set("YUYV crop one line too high", 0, 1920, 1073, (struct win){ 0, 0, 1920, 1074 }, 0, 0, no, -EINVAL);
+	set("YUYV crop in the round-up", 0, 1920, 1073, (struct win){ 0, 0, 1920, 1080 }, 0, 0, no, -EINVAL);
+	pixfmt = 0;
 	/* larger than the buffer */
 	set("crop larger than pix", 0, 1280, 720, (struct win){ 0, 0, 1920, 1080 }, 0, 0, no, -EINVAL);
 	set("crop wider than pix", 0, 1280, 1080, (struct win){ 0, 0, 1281, 1080 }, 0, 0, no, -EINVAL);
