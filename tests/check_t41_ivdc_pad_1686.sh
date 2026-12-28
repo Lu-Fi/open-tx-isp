@@ -36,7 +36,7 @@ src() {
 1@init: direct mode does not select 5@*(volatile uint32_t *)(uintptr_t)T41_IVDC_DIRECT_WORD = 5;
 1@init: direct mode does not end with mode 0x41100@->mode = 0x41100;
 1@init: start does not skip state 3@if (ivdc->state == 3)
-1@init: bounded reset wait is gone (#1262)@if (t41_ivdc_reset_wait((volatile uint32_t *)regs)) {
+1@init: bounded reset wait is gone (#1262)@if (t41_ivdc_reset_finish((volatile uint32_t *)regs)) {
 2@init: t41_ivdc_started is not set on both direct-mode exits (#1261 B, #1318 R2)@t41_ivdc_started = true;
 LIST
 	[ "$(printf '%s\n' "$body" | grep -c 'goto \|pad->enabled\|arg1\[5\]')" = 0 ] || { echo "check_t41_ivdc_pad_1686: lifted goto / link flag test is back"; r=1; }
