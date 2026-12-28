@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 keeps no memory after rmmod and none per streamer restart (openimp #2127, #2561)
+- `tisp_deinit` is skipped in the open driver, but the AE init allocated its two flicker tables (10880 bytes) at every streamer start.
+  Six starts left 66 KB. The tables and the HLDC record are kept or freed now.
+- `rmmod` frees the flicker tables, the GIB tables, the HLDC record, the AE trace ring and the 32 MiB window of the frame-3A pass.
+  Counted with a debug build that logs every allocation (QEMU, 5 streamer restarts, then rmmod): 16 left before, 0 now.
+  The AE / AWB buffers named in the issue were already freed by the area tracker.
+- A failed allocation in the AE init is reported (-ENOMEM) instead of written through; the ADR context is freed only after a running
+  statistics handler has ended. The same wait for LCE and defog is left for later (that code is being worked on).
+- Test: `t40_unload_2127_check`, 12 mutants; the AE init oracle still equals stock.
+
 ## 2026-12-28: T40 stream start / stop and MSCA programming run under one lock each (openimp #2120)
 - `t40_pipe_mutex`: STREAMON / STREAMOFF of all channels, SET_FMT, AutoZoom, the end of a session, the sensor release and the late
   block init. Before, two channels could change the stream counts and the channel mask at the same time. The owner may take the lock
