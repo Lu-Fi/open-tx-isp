@@ -835,7 +835,6 @@ static uintptr_t isp_err;
 static uintptr_t isp_overflow;
 static uintptr_t lce_data_refresh_flag_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
 #define lce_data_refresh_flag (lce_data_refresh_flag_storage[0])
-static uintptr_t lce_debug[2];   /* OEM .bss+17296: 8-byte LCE debug block (word 0 = interrupt count), copied by tisp_lce_get_debug */
 static uintptr_t lce_frm_num_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
 #define lce_frm_num (lce_frm_num_storage[0])
 static uintptr_t lce_lines_storage[16] __attribute__((aligned(4)));   /* #1375: vendor object size 64 */
@@ -12552,6 +12551,8 @@ static int regtrace_isp_block_init_once(const char *where)
                                              lsc_width, lsc_height);
         printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init lsc-lit ret=%d\n",
                lsc_ret);
+        if (lsc_ret)    /* #2133: no usable mesh: the block stays bypassed */
+            regtrace_t40_quality_top40_final |= BIT(1);
         /*
          * WBG gains are not a calibrated colour-temperature measurement.
          * Keep the sensor IQ's 5000 K LSC reference until the repaired AWB
@@ -20631,7 +20632,7 @@ static int regtrace_t40_apply_dmsc_sharpness(uint8_t sharpness)
             if (sharpness <= 128U) {
                 value = (value * sharpness) >> 7;
             } else {
-                value += ((target - value) * (sharpness - 128U)) >> 7;
+                value += (int32_t)((target - value) * (sharpness - 128U)) / 128;     /* stock 0x47f54: signed div */
             }
             *dst = (uint16_t)value;
         }
@@ -36476,6 +36477,10 @@ t40_bringup_param_named(frame_3a_work_busy, regtrace_frame_3a_work_busy, uint, 0
  */
 static void regtrace_frame_done_tuning_follow(void)
 {
+    /* #2133: a day/night switch rebuilds the same blocks from the bank it copies.  It asks for a replay, so the next frame
+     * catches up; waiting here would hold up the frame-done work. */
+    if (!mutex_trylock(&regtrace_t40_running_mode_lock))
+        return;
     /* userspace 3A: retune DNS and independently retune YSP sharpening. */
     if (regtrace_enable_ydns || regtrace_enable_ysp || regtrace_enable_mdns ||
         regtrace_enable_sdns || regtrace_enable_cdns) {
@@ -36591,6 +36596,7 @@ static void regtrace_frame_done_tuning_follow(void)
                    sat, sat_ret);
         }
     }
+    mutex_unlock(&regtrace_t40_running_mode_lock);
 }
 
 /* #82: the sensor part that is due at this frame-done (t40_ae_sq_due) becomes the forced EXPO value */
@@ -37538,9 +37544,15 @@ static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
  *
  * Default off: enable with isr_oem_hw_refresh=1 and read back the counters.
  */
+/* #2133: the writer contexts behind it are never allocated, so it cannot be switched on in a running module; the oracle build
+ * (TX_ISP_T40_CSC_LIFT) sets it */
+#if defined(TX_ISP_T40_BRINGUP_PARAMS) || defined(TX_ISP_T40_CSC_LIFT)
 static int regtrace_isr_oem_hw_refresh;
-module_param_named(isr_oem_hw_refresh, regtrace_isr_oem_hw_refresh, int, 0644);
-MODULE_PARM_DESC(isr_oem_hw_refresh,
+#else
+#define regtrace_isr_oem_hw_refresh 0
+#endif
+t40_bringup_param_named(isr_oem_hw_refresh, regtrace_isr_oem_hw_refresh, int, 0444);
+t40_bringup_parm_desc(isr_oem_hw_refresh,
     "core IRQ frame-done: call tisp_hardware_reg_refresh() (OEM 0x7b138). default 0");
 static uint32_t regtrace_isr_oem_hw_refresh_count;
 t40_bringup_param_named(isr_oem_hw_refresh_count, regtrace_isr_oem_hw_refresh_count, uint, 0444);
@@ -51097,6 +51109,24 @@ static uint32_t f3a_lc[2][T40_AE_ZONES] T40C2;     /* dark / bright band counts 
 static uint32_t f3a_lhist[T40_AE_BINS] T40C2;
 static uint8_t f3a_ginv[256] T40C2;
 static struct t40_aet_bank f3a_bank T40C2;
+static uint16_t f3a_gamma[129] T40C2;       /* the gamma curve of the same bank */
+/* The AE block and the gamma curve of the bank in use, 0 = usable.  While a day/night switch copies the bank the last parse
+ * stands (#2133): a pass could see half of each. */
+static int t40_f3a_bank_parse(void)
+{
+    static int last = -1;
+    const uint8_t *bank;
+    unsigned int k;
+
+    if (!mutex_trylock(&regtrace_t40_running_mode_lock))
+        return last;
+    bank = (const uint8_t *)(uintptr_t)tparamsN[0];
+    last = bank ? t40_aet_parse(bank, &f3a_bank) : -1;
+    for (k = 0; !last && k < 129U; k++)
+        f3a_gamma[k] = (uint16_t)(bank[T40_GAMMA_BIN_OFF + 2U * k] | bank[T40_GAMMA_BIN_OFF + 2U * k + 1U] << 8);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
+    return last;
+}
 
 /*
  * openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h,
@@ -51186,8 +51216,7 @@ static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_p
      * the last sample stand), the OEM metering on the hardware AE statistics and the AE step, no AWB.
      */
     if (ae_only) {
-        oem = READ_ONCE(t40_ae_target_oem) && tparamsN[0] &&
-              !t40_aet_parse((const uint8_t *)(uintptr_t)tparamsN[0], &f3a_bank);
+        oem = READ_ONCE(t40_ae_target_oem) && !t40_f3a_bank_parse();
         if (!oem) {
             WRITE_ONCE(t40_ae_oem_live, false);   /* #82: hands the step back to the frame-3A sample */
             return;
@@ -51255,16 +51284,9 @@ static void regtrace_frame_3a_sample(int channel, uint32_t y_phys, uint32_t uv_p
      * (GetAeStatistics, AE weights / HLC / BLC / face metering) of whichever channel the AE
      * samples (ch1 while ch0 idles: timps on the Eufy). */
     /* #84: OEM target / metering inputs (live tuning bank, its gamma curve inverted) */
-    oem = READ_ONCE(t40_ae_target_oem) && tparamsN[0] &&
-          !t40_aet_parse((const uint8_t *)(uintptr_t)tparamsN[0], &f3a_bank);
+    oem = READ_ONCE(t40_ae_target_oem) && !t40_f3a_bank_parse();
     if (oem) {
-        const uint8_t *gs = (const uint8_t *)(uintptr_t)tparamsN[0] + T40_GAMMA_BIN_OFF;
-        uint16_t g[129];
-        uint32_t k;
-
-        for (k = 0; k < 129U; k++)
-            g[k] = (uint16_t)(gs[2U * k] | gs[2U * k + 1U] << 8);
-        oem = !t40_aet_ginv_build(g, f3a_ginv);
+        oem = !t40_aet_ginv_build(f3a_gamma, f3a_ginv);
         band_lo = f3a_bank.zone[34];
         band_hi = READ_ONCE(t40_ae_hi_thr) ? READ_ONCE(t40_ae_hi_thr) : f3a_bank.zone[35];
         memset(f3a_ls, 0, sizeof(f3a_ls));
@@ -52583,6 +52605,8 @@ char* tisp_awb_set_statis_localtion(uint32_t channel, uintptr_t req_buf)
         ctx = pstSecAwbOri;
         cfg = t40_awb_statis_cfg(ctx);
     }
+    if (!regtrace_is_kernel_ptr(cfg) || !regtrace_is_kernel_ptr_any((void *)(uintptr_t)ctx[100]))
+        return NULL;    /* before the AWB init; stock writes through NULL (#2133) */
     cfg[0] = (uint16_t)*(const uint32_t *)(req + 4);                         /* start_v */
     t40_awb_statis_cfg(ctx)[1] = (uint16_t)req[9];                           /* node_v */
     t40_awb_statis_cfg(ctx)[2] = (uint16_t)*(const uint32_t *)req;           /* start_h */
@@ -53079,7 +53103,7 @@ int32_t tisp_gib_a_gian_update(uint32_t s, uint32_t gain)
 	t40_gib_again_calls++;
 
 	if (ret)
-		return ret;
+		return ret == 1;	/* stock 0x36558: interp == 1; -1 (no parameter blocks) is ours */
 	tisp_gib_blc_value_to_self_gain(s);
 	tisp_gib_write_reg(s, 3);
 	return 0;
@@ -56804,22 +56828,10 @@ int32_t tisp_lce_curve_init_default(uint32_t a0)
  * tail call and looped back into the main branch, an endless loop for a ready main tool (openimp #1375). */
 int64_t tisp_lce_top_change_state(uint32_t channel)
 {
-    const uint32_t *tool = (const uint32_t *)(uintptr_t)(channel ? lce_seco_tool_para : lce_main_tool_para);
-    uintptr_t *flag = &lce_data_refresh_flag_storage[channel];
-
-    /* T40-LCE-TOP-GUARD: the tool_para block exists only once the LCE module is initialised
-     * (t40_lce_on); without it every SetModuleControl faulted here (BadVA 8, Eufy agg43d 2026-10-24). */
-    if (!tool)
-        return 0;
-    if (tool[2] == 1U) {
-        *flag = 3;
-        /* the curve reset writes into the save block: skip it while that block is not allocated */
-        if (!(channel ? lce_seco_save_para : lce_main_save_para))
-            return 0;
-        return tisp_lce_curve_init_default(channel);
-    }
-    *flag = 4;
-    return ((int64_t)4 << 32) | (uint32_t)(uintptr_t)flag;
+    /* stock 0x4bb70: the LCE was bypassed: restart its convergence (one sensor here) */
+    if (channel == 0)
+        t40_lce_top_change();
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004be3c origin=fragment_seed original=tisp_lce_tool_to_awdr */
@@ -57409,11 +57421,9 @@ int32_t tisp_lce_param_array_set(uint32_t bank, uint32_t src_addr)
 /* OEM tisp_lce_get_debug (ko 0x4da38) */
 int32_t tisp_lce_get_debug(void *dst)
 {
-    /* OEM 0x4dd38: memcpy(dst = a0, &lce_debug (.bss+17296, the LCE interrupt counter that
-     * tisp_lce_main_interrupt_static increments), 8).  The lift had lost the argument and
-     * copied 8 bytes from NULL into a placeholder instead. */
+    /* stock 0x4dac8: the two words lce_debug[] that the LCE interrupt counts */
     if (dst)
-        memcpy(dst, &lce_debug, 8);
+        t40_lce_debug_get(dst);
     return 0;
 }
 

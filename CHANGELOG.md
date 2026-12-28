@@ -103,6 +103,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 
+## 2026-12-28: T40 ISP block findings of the driver review (openimp #2133)
+- Sharpness above 128 rounded down where stock divides towards zero (0x47f54): one step off for tables above the target value.
+- The AE read the tuning bank, and the frame-done follow rebuilt noise and sharpening blocks, while a day/night switch copied that
+  bank. Both skip that frame now. The switch of SetModuleControl restarts the LCE convergence as in stock (0x4bb70), the ADR takes
+  every EV change (0x53c4c), the LCE debug counters are returned, a refused lens shading mesh leaves its block bypassed, setting the
+  AWB statistics position before the AWB init no longer writes through NULL, the GIB gain update answers like stock.
+- `isr_oem_hw_refresh` is a load-time switch of the bring-up build only: in a running module it sent nine gamma and lens shading calls
+  to contexts that are never allocated. The shipped module is 6 KB smaller.
+- docs/BEYOND_VENDOR.md: rows for the gamma and lens shading checks.
+- Test: `check_t40_blocks_2133.sh` (red before, 8 mutants), register comparison of ADR and LCE against the stock code unchanged.
+  Host proof only.
+
 ## 2026-12-28: T40 tuning sets, SwitchBin and other ioctl findings (openimp #2134)
 - Tuning sets that arrive while the block init of a session runs (or while the kept sets are replayed) are kept and applied after it.
   Before, the init wrote over them.
