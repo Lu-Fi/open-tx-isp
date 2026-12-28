@@ -1,0 +1,17 @@
+# Removed dead lifted T23 code, 2026-12-28 (openimp #2112). Columns: function, stock tx-isp-t23.ko address (- = not a stock name), removed lines.
+# No caller in the default or the all-options build (unused statics by -Wunused-function, then livecount reachability of the object: no function reachable from the module roots is named by a test, oracle or tool).
+# Restore: git show <commit>^:driver/t23/tx_isp_t23_core.c (the #2112 dead-code commit of 2026-12-28).
+check_vic_error	-	5
+tx_isp_vin_probe	-	43
+check_csi_error	-	29
+tx_isp_ivdc_probe	-	16
+sensor_set_analog_gain	-	31
+tx_isp_unregister_platforms	-	12
+subsection_light	-	22
+tisp_dmsc_refresh	-	6
+dump_vic_reg	-	17
+dump_csi_reg	-	6
+tisp_s_awb_algo	-	5
+private_seq_lseek	-	1
+private_single_release	-	1
+private_proc_remove	-	1

@@ -74,6 +74,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   lock call, so the write order is compared): old code 122/800 mismatches, new code 0/800, 8 mutants die. Guard
   `t41_mipi_on_1745_check` (source + oracle with `T41_OEM_KO` / `T41_NOINL_O`). Not device-tested.
 
+## 2026-12-28: T23 dead-code: remove 14 more lifted functions without a caller (openimp #2112)
+- Unused statics left after the 2026-12-27 round (VIC / CSI error dumps, the VIN probe, IVDC probe, platform unregister, the one-line `private_*` seq / proc wrappers, `subsection_light`, `tisp_dmsc_refresh`, `sensor_set_analog_gain` and `tisp_s_awb_algo`): about 220 lines out of `tx_isp_t23_core.c`, baseline rows dropped, list in `driver/t23/audit/removed_dead_1228.tsv`. The other 106 functions the object reachability still lists dead are named by oracles, emulators or guards (ADR / defog / AE lift, tuning ABI tests) and stay.
+
 ## 2026-12-28: T23 beyond-vendor rows for the AF grid clamp and the front crop disable (openimp #2110)
 - docs/BEYOND_VENDOR.md: two rows with file:line and the vendor addresses: AF grid 15 x 15 and bank index < 4 (B4-07), front crop disable gives the full window back. The IQ-bin, MDNS / distance sum, parameter permission and export rows were already there; permissions 0 and the six missing exports stay OPEN (code change). Docs only.
 

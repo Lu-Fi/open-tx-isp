@@ -11,8 +11,6 @@ Tiziano_awb_set_gain dead
 __frame_channel_vb2_streamoff dead
 ae0_tune2 dead
 ae0_weight_mean2 dead
-check_csi_error dead
-check_vic_error dead
 find_new_buffer dead
 frame_chan_event dead
 isp_vic_cmd_set dead
@@ -27,7 +25,6 @@ printf_func0 dead
 proc_ivdc_writel dead
 regtrace_t23_recovered_sdns_ratio dead
 sensor_fps_control dead
-sensor_set_analog_gain dead
 tisp_adr_ev_update noderef
 tisp_adr_param_array_set dead
 tisp_ae0_ctrls_update dead
