@@ -25926,11 +25926,12 @@ struct t21_pad_gfmt_desc_view {
 };
 
 /* openimp #2542: SET_FORMAT's channel attribute, false when its picture (attr[6] x attr[7], what 0x242c + ch * 0x100
- * gets) is larger than the NV12 buffer sized from width x height (rounded up to 16 lines). */
+ * gets) is larger than the buffer sized from width x height (NV12 / NV21: rounded up to 16 lines, #2589). */
 static bool t21_fmt_attr(const struct t21_frame_format_view *format, u32 sensor_width, u32 sensor_height, u32 *attr)
 {
 	u32 out_width = format->scaler_enable ? format->scaler_width : sensor_width;
 	u32 out_height = format->scaler_enable ? format->scaler_height : sensor_height;
+	bool nv = format->pixelformat == 0x3132564e || format->pixelformat == 0x3231564e;
 
 	attr[0] = 1;
 	attr[1] = out_width;
@@ -25947,7 +25948,7 @@ static bool t21_fmt_attr(const struct t21_frame_format_view *format, u32 sensor_
 		attr[6] = out_width;
 		attr[7] = out_height;
 	}
-	return attr[6] <= format->width && attr[7] <= ALIGN(format->height, 16);
+	return attr[6] <= format->width && attr[7] <= (nv ? ALIGN(format->height, 16) : format->height);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032ad4 origin=model_output original=ispcore_pad_event_handle */
