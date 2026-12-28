@@ -355,6 +355,7 @@ int ispcore_core_ops_init(struct tx_isp_subdev *sd, int enable);
 
 /* Global flag to prevent multiple tisp_init calls */
 static bool tisp_initialized = false;
+static char tisp_init_name[32];	/* sensor (tuning bin) of the last tisp_init (#2599) */
 
 static u32 tisp_raw_fps_from_sensor(struct tx_isp_dev *isp_dev,
                                     struct tx_isp_sensor_attribute *sensor_attr)
@@ -2481,6 +2482,31 @@ static u32 tisp_channel_sensor_height(struct tx_isp_dev *isp_dev)
  * Address: 0x789dc
  * CRITICAL FIX: Uses VIC state, not core state, and matches exact Binary Ninja sequence
  */
+/* BEGIN tx_isp_core_init_stale (openimp #2599, host test extracts this block) */
+/*
+ * The core stays initialised between sessions (#2006), stock runs tisp_init in each.  True when the last tisp_init was
+ * for another picture size, WDR mode or tuning bin than the attached sensor needs now: the caller deinits and inits the
+ * core again.  The Bayer order is not part of it, the first interrupt of each stream writes it (mbus_to_bayer_write).
+ */
+bool tx_isp_core_init_stale(struct tx_isp_dev *isp_dev)
+{
+	u32 width, height, init_width;
+	bool wdr, hw_wdr;
+
+	if (!tisp_initialized || isp_dev->state != 3 || !isp_dev->sensor ||
+	    tx_isp_sensor_active_dimensions(isp_dev->sensor, &width, &height))
+		return false;
+	memcpy(&init_width, tispinfo, sizeof(init_width));
+	/* 0x804: 0x1c / 0x1e linear, 0x10 / 0x12 WDR; tisp_s_wdr_en changes it during a stream.  WDR on is only followed for
+	 * a WDR sensor: a linear one gives no picture in WDR mode. */
+	hw_wdr = !(system_reg_read(0x804) & 0xc);
+	wdr = isp_dev->wdr_mode && (hw_wdr || (isp_dev->sensor->video.attr &&
+	      isp_dev->sensor->video.attr->data_type != TX_SENSOR_DATA_TYPE_LINEAR));
+	return width != init_width || height != data_b2f34 || wdr != hw_wdr ||
+	       strncmp(tisp_init_name, isp_dev->sensor_name, sizeof(tisp_init_name) - 1);
+}
+/* END tx_isp_core_init_stale */
+
 int ispcore_core_ops_init(struct tx_isp_subdev *sd, int on)
 {
     struct tx_isp_dev *isp_dev;
@@ -2675,6 +2701,7 @@ int ispcore_core_ops_init(struct tx_isp_subdev *sd, int on)
                 }
 
                 tisp_initialized = true;
+                strlcpy(tisp_init_name, isp_dev->sensor_name, sizeof(tisp_init_name));
                 pr_info("*** ispcore_core_ops_init: tisp_init completed successfully ***\n");
             } else {
                 pr_info("*** ispcore_core_ops_init: tisp_init already completed - skipping duplicate init ***\n");

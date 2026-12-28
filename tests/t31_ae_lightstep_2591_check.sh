@@ -19,7 +19,7 @@ run() {	# 0 pass, 1 fail, 3 no build
 	[ -n "$1" ] && return 0
 	awk '/^void tisp_session_open\(void\)$/{p=1} p{print} p&&/^}/{exit}' $D/tx_isp_tuning.c | grep -A1 'if (_ae_reg.data\[0\])' |
 		grep -q 'tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);' || { echo "tisp_session_open does not arm it"; return 1; }
-	grep -q 'param == last_ag && !t31_ae_start.armed && ++unchanged < 32' $D/tx_isp_tuning.c || { echo "the kept exposure is not sent"; return 1; }
+	grep -q 'param == t31_expo_ag && !t31_ae_start.armed && ++unchanged < 32' $D/tx_isp_tuning.c || { echo "the kept exposure is not sent"; return 1; }
 }
 fresh
 if [ "$1" != "--mutate" ]; then

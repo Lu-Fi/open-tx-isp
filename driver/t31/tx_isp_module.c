@@ -1918,6 +1918,10 @@ static int __submit_buffer_to_msca(int channel, u32 phys_addr);
 int tx_isp_core_wait_quiet(u32 frame_ms);
 
 #line 1799
+static bool tx_isp_uapi_sensor_streaming; /* STREAMON 0x80045612 */
+static bool tx_isp_uapi_links_streaming;  /* ENABLE_LINKS 0x800456d2 */
+bool tx_isp_core_init_stale(struct tx_isp_dev *isp_dev);
+void tisp_init_again(void);
 static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev);
 void __iomem *tx_isp_get_vic_primary_regs(void);
 extern int tx_isp_tuning_notify(struct tx_isp_dev *dev, uint32_t event);
@@ -3254,6 +3258,7 @@ static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev)
     struct tx_isp_vic_device *vic_dev;
     struct tx_isp_subdev *csi_sd;
     struct tx_isp_subdev *core_sd;
+    bool again = false;
     int ret;
 
     if (!isp_dev)
@@ -3265,7 +3270,10 @@ static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev)
         return 0;
     }
 
-    if (isp_dev->state >= 3) {
+    /* openimp #2599: active, and the core was initialised for this sensor mode; or a stream runs */
+    if (isp_dev->state >= 3 &&
+        (tx_isp_uapi_sensor_streaming || tx_isp_uapi_links_streaming ||
+         isp_dev->vin_state == TX_ISP_MODULE_RUNNING || !tx_isp_core_init_stale(isp_dev))) {
         pr_info("*** tx_isp_ispcore_activate_module_complete: ISP already active (state=%d) ***\n",
                 isp_dev->state);
         return 0;
@@ -3275,6 +3283,15 @@ static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev)
     if (!core_sd) {
         pr_warn("*** tx_isp_ispcore_activate_module_complete: core subdev unavailable - deferring bring-up ***\n");
         return 0;
+    }
+
+    if (isp_dev->state == 3) {
+        pr_notice("tx-isp: sensor %s %ux%u wdr=%d needs a new core init\n", isp_dev->sensor_name,
+                  isp_dev->sensor_width, isp_dev->sensor_height, isp_dev->wdr_mode);
+        if (!(system_reg_read(0x804) & 0xc))
+            tisp_s_wdr_en(0);   /* tisp_init sets the WDR tables of the blocks, never the linear ones */
+        ispcore_core_ops_init(core_sd, 0);      /* state 2; the clocks stay on */
+        again = true;
     }
 
     if (isp_dev->state == 1) {
@@ -3315,6 +3332,9 @@ static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev)
                 ret);
         return ret;
     }
+
+    if (again)
+        tisp_init_again();
 
     /* Re-resolve csi_sd in case it was NULL earlier but set during core init */
     if (!csi_sd)
@@ -5869,8 +5889,6 @@ static int tx_isp_sensor_release(struct tx_isp_dev *isp_dev,
  * can run during the teardown (it runs on the last close, and open waits
  * for it under tx_isp_open_mutex).
  */
-static bool tx_isp_uapi_sensor_streaming; /* STREAMON 0x80045612 */
-static bool tx_isp_uapi_links_streaming;  /* ENABLE_LINKS 0x800456d2 */
 
 /* Serialises open, release and the last-close teardown of /dev/tx-isp. */
 static DEFINE_MUTEX(tx_isp_open_mutex);

@@ -6466,3 +6466,9 @@ CHECK_TARGETS += t31_ae_lightstep_2591_check
 t31_ae_lightstep_2591_check:
 	sh ./t31_ae_lightstep_2591_check.sh
 	sh ./t31_ae_lightstep_2591_check.sh --mutate
+
+# openimp #2599: T31 core init again for a new picture size, WDR mode or sensor (host run + mutants)
+.PHONY: t31_core_reinit_2599_check
+CHECK_TARGETS += t31_core_reinit_2599_check
+t31_core_reinit_2599_check:
+	sh ./check_t31_core_reinit_2599.sh --mutate
