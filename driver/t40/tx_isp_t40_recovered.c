@@ -14779,6 +14779,7 @@ static void regtrace_seed_sensor_register_info(const struct regtrace_tx_isp_sens
         strlcpy(seeded.name, seeded.i2c.type, sizeof(seeded.name));
     }
 
+#ifdef TX_ISP_T40_BRINGUP_PARAMS     /* first bring-up board; the register ioctl carries the GPIOs as in stock (#2135) */
     if (!strncmp(seeded.name, "gc4653", 6) || !strncmp(seeded.i2c.type, "gc4653", 6)) {
         if (seeded.rst_gpio == 0) {
             seeded.rst_gpio = REGTRACE_GPIO_PC(27);
@@ -14796,6 +14797,7 @@ static void regtrace_seed_sensor_register_info(const struct regtrace_tx_isp_sens
             seeded.mclk = 1;
         }
     }
+#endif
 
     memcpy((char *)regtrace_sensor_subdev + REGTRACE_TX_ISP_SENSOR_INFO_OFFSET,
            &seeded, sizeof(seeded));
@@ -14884,7 +14886,7 @@ static long regtrace_tx_isp_enum_input_ioctl(unsigned long arg)
                                                              REGTRACE_TX_ISP_SENSOR_INFO_OFFSET))->name,
             sizeof(input.name));
     if (!input.name[0]) {
-        strlcpy((char *)input.name, "gc4653", sizeof(input.name));
+        strlcpy((char *)input.name, "none", sizeof(input.name));
     }
     input.index = 0;
     input.type = REGTRACE_V4L2_INPUT_TYPE_CAMERA;
@@ -24311,14 +24313,14 @@ static void regtrace_tisp_desc_oem_fill(uint32_t *desc, uint32_t channel,
     regtrace_put_u16((uintptr_t)raw, 0x48,
                      regtrace_attr_u16_or(attr, 0xb8, max_it_native));
     regtrace_put_u16((uintptr_t)raw, 0x4a,
-                     regtrace_attr_u16_or(attr, 0xba, 2));
+                     regtrace_attr_u16_or(attr, 0xba, 0));
     regtrace_put_u16((uintptr_t)raw, 0x4c,
-                     regtrace_attr_u16_or(attr, 0xbc, 2));
+                     regtrace_attr_u16_or(attr, 0xbc, 0));
     regtrace_put_u16((uintptr_t)raw, 0x4e,
-                     regtrace_attr_u16_or(attr, 0xbe, 2));
+                     regtrace_attr_u16_or(attr, 0xbe, 0));
     regtrace_put_u16((uintptr_t)raw, 0x50, one_line);
     regtrace_put_u16((uintptr_t)raw, 0x52,
-                     regtrace_attr_u16_or(attr, 0x10c, 1));
+                     regtrace_attr_u16_or(attr, 0x10c, 0));
     regtrace_put_u16((uintptr_t)raw, 0x54,
                      regtrace_attr_u16_or(attr, 0x10e, 0));
     regtrace_put_u32((uintptr_t)raw, 0x58,
@@ -25051,13 +25053,22 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
     return ret;
 }
 
+/* a registered sensor with its attribute: without one VIC, CSI and scaler have no geometry */
+static bool t40_sensor_attr_bound(void)
+{
+    uintptr_t sd = (uintptr_t)regtrace_sensor_subdev;
+
+    return regtrace_is_kernel_ptr((void *)sd) && regtrace_is_kernel_ptr((void *)(uintptr_t)regtrace_get_u32(sd, 0x304));
+}
+
 static int regtrace_core_event_stream_excl(void *pad_arg, int enable)
 {
     int ret;
 
     t40_pipe_lock();
-    ret = regtrace_core_event_stream(pad_arg, enable);
-    if (enable && ret < 0 && ret != -ENOIOCTLCMD) {
+    if (enable && !t40_sensor_attr_bound())
+        ret = -EINVAL;      /* #2135: as stock ("Can not support ..."); a made-up gc4653 attribute started here before */
+    else if ((ret = regtrace_core_event_stream(pad_arg, enable)) < 0 && enable && ret != -ENOIOCTLCMD) {
         /* #2122: every stage has taken its reference, also after a failed one.  Take the start back, and stop the sensor if
          * nothing else streams: a parked half-started pipeline would let the next STREAMON succeed without pictures. */
         (void)regtrace_core_event_stream(pad_arg, 0);

@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 no bring-up sensor values in live paths (openimp #2135)
+- STREAMON without a registered sensor is refused (-EINVAL); it started VIC, CSI and scaler with a made-up gc4653 attribute.
+- A gc4653 registered with GPIO 0 no longer gets the reset pin of the bring-up board (bring-up build only), the input name is no
+  longer made up, and exposure / gain delays of 0 reach the AE descriptor like in stock (they became 2).
+- docs/BEYOND_VENDOR.md: row for the sensor words that keep a usable value.
+- Test: `check_t40_bringup_2135.sh`, `t40_pipe_park_1207_host.sh` (red before). Host proof only.
+
 ## 2026-12-28: T40 ISP block findings of the driver review (openimp #2133)
 - Sharpness above 128 rounded down where stock divides towards zero (0x47f54): one step off for tables above the target value.
 - The AE read the tuning bank, and the frame-done follow rebuilt noise and sharpening blocks, while a day/night switch copied that
