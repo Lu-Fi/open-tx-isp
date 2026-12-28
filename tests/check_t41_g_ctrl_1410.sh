@@ -11,11 +11,12 @@
 #    isp_core_tunning_default_ioctl(_isra_80) in driver/t41/*.c,
 #  - isp_core_tunning_unlocked_ioctl_body ends right after its -ENOTTY gate,
 #  - no function outside the known-dead list calls a 2+ argument getter
-#    (tisp_g_* / tisp_get_* / tisp_ae_face_get / tisp_awb_face_get /
-#    tisp_ae_get_fps / tisp_g_ae_bv) through a 1-argument cast,
+#    (tisp_g_* / tisp_get_* / tisp_ae_*get* / tisp_awb_*get*) through a
+#    1-argument cast,
 #  - with T41_RECOVERED_O (built tx_isp_t41_recovered.o) and NM: neither
 #    symbol is defined or referenced in the object.
-# --mutate: a revived g_ctrl, code after the gate or a new 1-arg getter call must fail.
+# --mutate: a revived g_ctrl, code after the gate or a new 1-arg getter call must fail, each with its own message
+# (before openimp #2162 all three died on a comment: grep names no file when the mutant directory holds one .c file).
 # Exit 0 = ok, 1 = violation.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t41}
@@ -26,7 +27,7 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 DEAD=''
 run() {  # $1 = driver dir
 	r=$1/tx_isp_t41_recovered.c
-	if grep -nE '\b(tx_isp_core_ops_g_ctrl|isp_core_tunning_default_ioctl(_isra_80)?)[[:space:]]*\(' "$1"/*.c |
+	if grep -HnE '\b(tx_isp_core_ops_g_ctrl|isp_core_tunning_default_ioctl(_isra_80)?)[[:space:]]*\(' "$1"/*.c |
 		grep -vE '^[^:]+:[0-9]+:[[:space:]]*(/?\*|//)' | grep -q .; then
 		echo "check_t41_g_ctrl_1410: lifted tx_isp_core_ops_g_ctrl / isp_core_tunning_default_ioctl is back"; return 1
 	fi
@@ -43,7 +44,7 @@ run() {  # $1 = driver dir
 			P[nm] = (s == "void" || s == "") ? 0 : split(s, x, ",")
 		}
 		/^[a-zA-Z_].*\)[ ]*\{?$/ && !/;[ ]*$/ {fn = $0; sub(/\(.*/, "", fn); sub(/.*[ *]/, "", fn)}
-		match($0, /\(\(uintptr_t \(\*\)\(uintptr_t\)\)\(uintptr_t\)(tisp_g_[A-Za-z0-9_]+|tisp_get_[A-Za-z0-9_]+|tisp_ae_face_get|tisp_awb_face_get|tisp_ae_get_fps)\)\(/) {
+		match($0, /\(\(uintptr_t \(\*\)\(uintptr_t\)\)\(uintptr_t\)(tisp_g_[A-Za-z0-9_]+|tisp_get_[A-Za-z0-9_]+|tisp_a(e|wb)_[A-Za-z0-9_]*get[A-Za-z0-9_]*)\)\(/) {
 			c = substr($0, RSTART, RLENGTH); sub(/^.*\(uintptr_t\)/, "", c); sub(/\)\($/, "", c)
 			L[++k] = c; F[k] = fn; N[k] = NR
 		}
@@ -59,20 +60,22 @@ run() {  # $1 = driver dir
 run "$d" || exit 1
 if [ $mut = 1 ]; then
 	m=0
-	mutant() {  # $1 = name, stdin = sed script applied to tx_isp_t41_recovered.c
+	mutant() {  # $1 = name, $2 = text of the expected message, stdin = sed script applied to tx_isp_t41_recovered.c
 		rm -rf "$W/d"; mkdir "$W/d"; sed -f /dev/stdin "$f" > "$W/d/tx_isp_t41_recovered.c"
-		if run "$W/d" > /dev/null; then echo "check_t41_g_ctrl_1410: mutant '$1' survived"; m=1; fi
+		cmp -s "$f" "$W/d/tx_isp_t41_recovered.c" && { echo "check_t41_g_ctrl_1410: mutant '$1' did not apply"; m=1; return; }
+		if run "$W/d" > "$W/msg"; then echo "check_t41_g_ctrl_1410: mutant '$1' survived"; m=1
+		elif ! grep -qF -- "$2" "$W/msg"; then echo "check_t41_g_ctrl_1410: mutant '$1' died for another reason: $(head -1 "$W/msg")"; m=1; fi
 	}
-	mutant revive <<'EOF'
+	mutant revive 'lifted tx_isp_core_ops_g_ctrl' <<'EOF'
 /^static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, uint32_t a2);$/a\
 int64_t tx_isp_core_ops_g_ctrl(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3) { return -1; }
 EOF
-	mutant tail <<'EOF'
+	mutant tail 'code after the isp-m0' <<'EOF'
 /^    return -ENOTTY;$/a\
     cmd_code = 0;
 EOF
-	mutant onearg <<'EOF'
-0,/^    return -ENOTTY;$/s/^    return -ENOTTY;$/    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_bv)(cmd_code);\n    return -ENOTTY;/
+	mutant onearg 'calls tisp_ae_get_fps (2 args) with one argument' <<'EOF'
+0,/^    return -ENOTTY;$/s/^    return -ENOTTY;$/    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_get_fps)(cmd_code);\n    return -ENOTTY;/
 EOF
 	[ $m = 0 ] || exit 1
 	echo "check_t41_g_ctrl_1410: ok (3/3 mutants killed)"
