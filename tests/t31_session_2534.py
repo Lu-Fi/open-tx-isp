@@ -32,6 +32,10 @@ static bool tuning_bin_loaded, t31_sess_kept;
 static void *tparams_day, *tparams_night;
 static int tisp_ae_backlight_requested = -1, tisp_ae_highlight_requested = -1, ae_freeze;
 static u32 t31_flicker_hz = 50, tisp_ae_ctrls[38], tisp_wb_attr[7];
+#include "tx_isp_ae_start.h"	/* openimp #2591: the open arms the start law when the AE has run */
+#define T31_AES_HOLD 6U
+static struct tx_isp_ae_start t31_ae_start;
+static struct { u32 data[1]; } _ae_reg;
 static u8 ae_comp_x = 0x80, day[BANK], night[BANK], bin[2][BANK];
 static int tisp_day_or_night_s_ctrl_locked(u32 m)
 {
@@ -88,9 +92,14 @@ int main(void)
 		OK(!tun.antiflicker && !tun.ae_comp && tun.max_again == 0x400 && tun.max_dgain == 0x400); OK(tun.brightness == 33);
 		tisp_session_open(); OK(calls == 1);
 	}
+	OK(!t31_ae_start.armed);	/* the AE has not run yet */
+	_ae_reg.data[0] = 1; tisp_session_open(); OK(calls == 1); OK(t31_ae_start.armed && t31_ae_start.wait == T31_AES_HOLD);
 	return bad;
 }
 '''
+
+
+COMMON = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver', 'common')
 
 
 def func(s, name):
@@ -122,7 +131,7 @@ def run(t, m, tmp):
     p = os.path.join(tmp, 'm.c')
     with open(p, 'w') as f:
         f.write(HEAD + blk.group(0) + func(t, 't31_sess_copy') + func(t, 't31_sess_keep') + func(t, 'tisp_session_open') + MAIN)
-    r = subprocess.run([os.environ.get('CC', 'gcc'), '-std=gnu99', '-O1', '-w', '-o', p[:-2], p], capture_output=True, text=True)
+    r = subprocess.run([os.environ.get('CC', 'gcc'), '-std=gnu99', '-O1', '-w', '-I', COMMON, '-o', p[:-2], p], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('t31_session_2534: compile failed\n' + r.stderr[:1500])
     r = subprocess.run([p[:-2]], capture_output=True, text=True, timeout=60)
@@ -140,6 +149,7 @@ MUT = [('	{ TPARAMS_OFF_DEFLICKER_PARA, 0x24 },', '	{ TPARAMS_OFF_DEFLICKER_PARA
        ('		memset(tisp_ae_ctrls, 0, sizeof(tisp_ae_ctrls));\n		memset(tisp_wb_attr', '		memset(tisp_wb_attr'),
        ('		memset(tisp_wb_attr, 0, sizeof(tisp_wb_attr));\n', ''), ('			tuning->antiflicker = 0;\n			tuning->ae_comp', '			tuning->ae_comp'),
        ('s_ctrl_locked(ourISPdev->day_night ? 1 : 0)', 's_ctrl_locked(0)'), ('    t31_sess_keep(ctrl->cmd);\n', ''),
+       ('	if (_ae_reg.data[0])	/* #2591', '	if (1)	/* #2591'), ('		tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);\n', '		;\n'),
        ('	t31_sess_kept = false;\n	default_path', '	default_path')] + \
       [('	case %s:	' % c, '	case 0x%d:	' % (77 + i)) for i, c in enumerate(
           ('0x980918', '0x8000004', '0x800000a', '0x8000023', '0x8000024', '0x8000025', '0x8000028', '0x8000029', '0x800002a', '0x800002b',
