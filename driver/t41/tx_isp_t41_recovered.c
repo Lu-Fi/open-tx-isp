@@ -27538,8 +27538,9 @@ int64_t tisp_ae_init(uint32_t channel, uintptr_t par)
                       (half_height + margin_height) & 0xffff);
     system_reg_set_ae_trig();
 
-    state[1664] = *(uint32_t *)(info[0] + 1648) + 1;
-    state[1665] = *(uint32_t *)(info[0] + 1648) + 1;
+    /* start_frames / start_frames_short: in the AE cache, not in the state block (stock 0x2904c, openimp #2156) */
+    ((uint8_t *)cache)[1664] = *(uint32_t *)(info[0] + 1648) + 1;
+    ((uint8_t *)cache)[1665] = *(uint32_t *)(info[0] + 1648) + 1;
     ret = tisp_ae_clac_deflicker_cfg(channel);
     if (ret)
         goto free_ae_info;

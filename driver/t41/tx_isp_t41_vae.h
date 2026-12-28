@@ -238,6 +238,14 @@ static u64 vae_x_tisp_event_push(u32 x0, u32 x1, u32 x2, u32 x3, u32 csp)
 	if (t41_dfg_event(x0, id, x1))
 		return (u32)tisp_event_push(x0, x1);
 
+	/* The WDR fusion and deghost take their exposure from the events 6 and 10, the short frame its black level and
+	 * DPC gain from event 8 (openimp #2156; stock 0x1dc14, 0x1dda4, 0x1db44).  8 and 10 go to their stock handlers;
+	 * of the event 6 list only the WDR part runs here, t41_vae_colour_ev_update and the TMO worker do the rest. */
+	if (id == 8 || id == 10)
+		return (u32)tisp_event_push(x0, x1);
+	if (id == 6 && x0 < 2 && !(((uint32_t *)(void *)top_bypass_global)[x0] & 8U))
+		tisp_wdr_long_ev_update(x0, 0, vae_lw(x1 + 16, 5), vae_lw(x1 + 20, 5));
+
 	vae_events_seen |= id < 32 ? BIT(id) : BIT(31);
 	if (id < 32 && (t41_vae_events & BIT(id)))
 		return (u32)tisp_event_push(x0, x1);
