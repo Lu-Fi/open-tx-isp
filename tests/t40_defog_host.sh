@@ -26,7 +26,7 @@ PY
 done <<'MUT'
 y = (19 * v[0] + 38 * v[1] + 7 * v[2]) >> 6;@y = (19 * v[0] + 38 * v[1] + 7 * v[2] + 32) >> 6;
 int32_t rnd = (rc >> (30 - s->prec)) & 1@int32_t rnd = (rc >> (31 - s->prec)) & 1
-x = (x * 257 + ((uint32_t)s->ctl[2] << 16)) >> 16 & 0xff;@x = (x * 256 + ((uint32_t)s->ctl[2] << 16)) >> 16 & 0xff;
+x = (x * 257 + ((uint32_t)lo << 16)) >> 16 & 0xff;@x = (x * 256 + ((uint32_t)lo << 16)) >> 16 & 0xff;
 v = lv[j] + ((y - kn[j]) * dl + (dk >> 1)) / dk;@v = lv[j] + ((y - kn[j]) * dl) / dk;
 if (s->flags[y] & 0x10)@if (s->flags[y] & 0x11)
 s->out[3][k] = ((256 - c->motion[k]) * s->out[3][k]) >> 8;@s->out[3][k] = ((255 - c->motion[k]) * s->out[3][k]) >> 8;
@@ -50,6 +50,30 @@ if [ -r "${T40_TUNING_BIN:-}" ]; then
 		if python3 "$P" "$T40_OEM_KO" "$T40_TUNING_BIN" "$W/dn" --n 2 --trans 1 --ev 2000 --trans-day 0 > /dev/null; then
 			echo "t40_defog_host: trans_day=0 NOT detected by the day/night oracle"; fail=1
 		fi
+		# openimp #1931: lumas the day frames did not contain take air light and transmission of the night bank
+		python3 "$P" "$T40_OEM_KO" "$T40_TUNING_BIN" "$W/dn" --n ${N_DN:-6} --trans 1 --ev 2000 --seen 185 || fail=1
+		while IFS='@' read -r a b; do
+			python3 - "$a" "$b" "$f" "$W/m.h" <<'PY' || { echo "t40_defog_host: mutation text not found: $a"; fail=1; continue; }
+import sys
+a, b, src, dst = sys.argv[1:5]; t = open(src).read()
+if a not in t: sys.exit(1)
+open(dst, "w").write(t.replace(a, b, 1))
+PY
+			nmut=$((nmut + 1))
+			cc -O1 -w -DDEFOG_H="\"$W/m.h\"" -o "$W/dnm" "$H/t40_defog/dn_harness.c" || { fail=1; continue; }
+			if timeout 60 python3 "$P" "$T40_OEM_KO" "$T40_TUNING_BIN" "$W/dnm" --n 2 --trans 1 --ev 2000 --seen 185 > /dev/null; then
+				echo "t40_defog_host: mutation NOT detected: $a => $b"; fail=1
+			else
+				nm=$((nm + 1))
+			fi
+		done <<'MUT'
+return c->day_bank || !c->day_seen ? 255 : top;@return 255;
+return c->day_bank || !c->day_seen ? 255 : top;@return c->day_bank || !c->day_seen ? 255 : 180;
+if (t40_defog_air_day && v > t40_dfg_day_top(c, c->top_air))@if (0)
+c->day_seen |= c->day_bank;@;
+hi = c->tool[DFG_T_CTL + 3];@;
+		c->top_trans = y;@		;
+MUT
 	else
 		fail=1
 	fi
