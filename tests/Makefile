@@ -2059,8 +2059,8 @@ t32_binoracle_csc:
 	T33_OEM_KO="$(T32_OEM_KO)" N=$${N:-1000} MUT_N=$${MUT_N:-300} ./t33_binoracle/run.sh t32-csc
 
 # T32 CLM side of tisp_set_csc_attr (openimp #1808): tisp_clm_write_csc_para / _write_reg (mode 6 limits, signed
-# division) / tisp_clm_refresh_by_csc vs driver/t32/tx_isp_t32_clm.h; clmcsc71 on the shipped module 71bfc866
-# (T32_SHIP_KO, its tisp_csc_api_get = the API image).  SKIP without the module / T33_CC.
+# division) / tisp_clm_refresh_by_csc vs driver/t32/tx_isp_t32_clm.h (SDK firmware module 3de22982);
+# clmcsc71 on the stock of the camera, 71bfc866 (T32_SHIP_KO, its tisp_csc_api_get = the API image).  SKIP without the module / T33_CC.
 .PHONY: t32_binoracle_clmcsc t32_binoracle_clmcsc71
 ORACLES += t32_binoracle_clmcsc t32_binoracle_clmcsc71
 t32_binoracle_clmcsc:
@@ -5303,6 +5303,12 @@ t40_handoracle_1223_oracle:
 	sh ./t40_handoracle_1223_oracle.sh
 
 # T32 reference oracles: a strict exit for a missing input prints a SKIP line (openimp #1937; sweeps tell skip from fail by it)
+# openimp #1869: "shipped" / "stock of the camera" in T32 texts only for functions identical in 3de22982 and 71bfc866 (t32_ref/) or proven on 71bfc866
+.PHONY: t32_ref_claims_1869_check
+CHECK_TARGETS += t32_ref_claims_1869_check
+t32_ref_claims_1869_check:
+	sh ./check_t32_ref_claims_1869.sh ..
+
 .PHONY: t32_skip_marker_1937_check
 CHECK_TARGETS += t32_skip_marker_1937_check
 t32_skip_marker_1937_check:

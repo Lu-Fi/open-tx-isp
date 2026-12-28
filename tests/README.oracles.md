@@ -63,7 +63,7 @@ text must move the mutation lines with it (in reference mode `run.sh` would repo
 of its own) close the other half, also without the reference C: a mutation that applies but no longer compiles (its replacement
 names a variable the driver renamed) is a `NOBUILD` line; `-fsyntax-only`, so a warning that needs the optimiser is still left
 to `run.sh` ("mutation does not build").
-Reference fixes for the production module: `fix_csc_api_get.sh` (bcsh, bcshf: tx-isp-t32.ko 71bfc866 `tisp_csc_api_get`
+Reference fixes for the stock of the camera: `fix_csc_api_get.sh` (bcsh, bcshf: tx-isp-t32.ko 71bfc866 `tisp_csc_api_get`
 always copies the CSC API image, openimp #1805).
 
 Reference = Matt Davis' mechanical MIPS-to-C recovery of the vendor T32 module (opensensor/open-tx-isp PR #15, branch
@@ -254,7 +254,7 @@ not part of this repository); a function counts as vendor-proven only with a non
 verdict PROVEN. A mutation never lands in `BUILD_BUG_ON` / `static_assert` lines or `case` labels (they only fail to build).
 
 Since 2026-12-05 every SoC driver runs this way (T10/T20 generated + hand blocks; T21, T23, T30, T31, T32, T33, T40, T41
-auto; vendor modules: SDK-built tx-isp-<soc>.ko, T32/T33 the stock modules). Harness rules that remove address and ABI
+auto; vendor modules: SDK-built tx-isp-<soc>.ko, T32 the SDK firmware module 3de22982 (a newer vendor build; the stock of the camera is 71bfc866), T33 the stock module). Harness rules that remove address and ABI
 artefacts (triage 2026-12-05):
 - symtok: a return value, call argument, global word or pointer-argument word that points to the same offset of the
   same-named data object (names mapped through `specgen_alias.tsv`) or to the same string compares equal although the

@@ -548,6 +548,62 @@ This driver serves one sensor (`T32_MAX_VI` 1, `driver/t32/tx_isp_t32_core.c`), 
 state, and the AF, GSM, LCE and CLM init ports have only the address form. The oracle blocks `t32-afirq`, `t32-lceinit`
 and `t32-clminit` pin `cfgMode` to 0 for the same reason. A second sensor needs the index form first.
 
+## Reference module and the camera's stock module (openimp #1869)
+
+Two vendor modules are used for T32. Naming in all texts: **3de22982** = "SDK firmware" (vendor firmware H20260618a, built
+2026-06-23, kernel 4.4.94; newer than the stock, interface tag 20251107a; the reference of the binary oracles and of this
+driver), **71bfc866** = "stock of the camera" (H20250902a-20260205a, kernel 3.10.14, interface tag 20241022a; the module in
+the PRJ007 camera's flash). Decision: the driver stays on 3de22982; 945 of 1607 functions are identical in both (relocations
+masked, `tests/t32_ref/ident_945.txt`), among them all per-frame picture arithmetic. A text may say "same as the shipped
+module" / "stock of the camera" only for those functions or for a function with its own proof on 71bfc866
+(`tests/t32_ref/stock_proven.txt`, guard `t32_ref_claims_1869_check`). Analysis: openimp #1869.
+
+### Differences to the camera's stock module, kept on purpose
+
+The T32 binary oracles (`t32_binoracle_*`, 48 blocks, N=300 per function) were run once with 71bfc866 instead of 3de22982
+(own copy of the environment). 3de22982: all green except `t32-clmcsc71` (a 71bfc866-only block). 71bfc866: 22 blocks green (among them `t32-clmcsc71`),
+26 red (17 with a result mismatch, 9 not comparable). A red block is the oracle model (our C with the 3de22982 data layout) against the stock
+function, so most red blocks are layout (kernel struct offsets, kernel call flags, renamed or absent static symbols), not a
+different result. Table of the red blocks (first mismatch, and whether the analysis `REPORT.md` of #1869 explains it):
+
+| block | function(s) | first mismatch on 71bfc866 | explained |
+|---|---|---|---|
+| t32-afinit | tisp_af_init | `private_kmalloc(0x4000,0xd0)` vs `0x24000c0` (3.10 vs 4.4 GFP flags), AF buffer address form | layout (IMM class) |
+| t32-afirq | tisp_af_interrupt_static, tisp_af_malloc_cfg | statistics block byte +0xe12 `0c` vs `2c` (300/300) | AF metric width, see below |
+| t32-aevlist | tisp_ae_ev_list_alloc_calc | output byte `40` vs `05` (795/2100) | **no**, see finding below |
+| t32-blkmisc | tisp_awb_deinit, tisp_vic_mdma_enable, tisp_ae_algo_init | `tisp_awb_deinit` frees `awb_buf_info`, stock does not | yes: custom AE/AWB hooks, wdr print only in the SDK firmware |
+| t32-ccmarr, t32-ccmset | tisp_ccm_init, tisp_ccm_param_array_set | struct word +4 of the parameter block | layout (`li 1445 => 1448`, same code) |
+| t32-clmcsc, t32-clminit | tisp_clm_refresh_by_csc, tisp_clm_init | struct word +8 of `clm_info` | layout (same code) |
+| t32-csc | tisp_csc_update_para, tisp_csc_api_get/_set | CSC para byte +0x24 | yes: item "CSC" (the driver already uses the stock form of `tisp_csc_api_get`, #1808) |
+| t32-dispatch | tisp_ct_update, tisp_short_ev_update | stock reads register 0x40 first | yes: forced first update and per-channel state in the SDK firmware |
+| t32-dnctl, t32-dnref | tisp_day_or_night_s_ctrl, _par_refresh | global `tparams` word +8, pointer arguments of `tisp_defog_dn_params_refresh` | layout / addresses; day-night gamma step: yes |
+| t32-lcem, t32-lcepar | tisp_lce_wdr_en, tisp_lce_par | struct byte +0x10, lock address | layout (same code, WDR/LCE offsets) |
+| t32-ldcdma | tisp_func_ldc_dma_cfg | `system_reg_write(0x20060,...)` | yes: stock has the full online LDC, SDK firmware stubs it |
+| t32-subdev | tx_isp_subdev_init / _deinit | kernel struct byte +0x30 | yes: kernel wrappers (3.10 vs 4.4) |
+| t32-topipc | tisp_top_ipc_set_mem_cfg | ours also writes 0x10c4 / 0x10c8 = 0x71c | yes: ipc memory exists only in the SDK firmware |
+| t32-deinit, t32-event, t32-lceinit, t32-lceirq, t32-lcetcs, t32-longupd, t32-lscmf, t32-privk, t32-subdevuw | (not comparable) | global / call not found on the stock side (`lceBuffInfo`, `event_empty`, `ev_last`, `tisp_lsc_write_all_reg`, `clk_prepare`); `t32-subdevuw`: the stock function does not finish in the emulation (25 min limit) | yes: renamed or absent static symbols, LSC writers and kernel wrappers |
+
+The four open points of #1869, settled from the stock binary (A = 3de22982, B = 71bfc866), all **kept as in the SDK firmware**:
+
+| point | A / B | oracle | decision |
+|---|---|---|---|
+| `tisp_ae_get_bv` | A 0x34ebc 908 B walks 15 list entries, B 0x31e30 804 B only the ends | no binary block covers it (only the reference C of the SDK firmware) | kept: the BV read-back value can differ from stock, the exposure itself does not depend on it |
+| colour temperature in `tisp_s_awb_attr` | A 0xb19a4 sets it always, B 0xac590 only when attr word 3 == 1 | no binary block (reference C only) | kept: a SetAwbAttr with a CT field can differ from stock |
+| layout of the AE list calls | `tisp_ae_set_ev_list`: A `li 120`, B `li 60`; `tisp_ae_set_at_list`: A `li 30` at +1664, B `li 60` at +1604 | no T32 block; kocmp lists the immediates | kept: layout of the interface version, see the note below |
+| width of the AF metric | A 0x37d04 `ext t2,t2,0x0,0x14` (20 bits, `tx_isp_t32_af.h:345`); B has another mask form (`lui t9,0xf` 0x34154, `and` 0x342c8) | `t32-afirq` red 300/300 | kept: no AF lens on this camera; bright-scene metric values can differ |
+
+The red block `t32-aevlist` (`tisp_ae_ev_list_alloc_calc`, 5468 B in A, 5480 B in B, similarity 0.64) is not covered by the
+analysis; it decides how the exposure and gain are split. Tracked as an open finding in openimp #2574.
+
+### Vendor halves with the camera's libimp 1.0.5 on our module
+
+The camera's libimp 1.0.5 (afe092fb) carries the interface tag 20241022a (= 71bfc866); our module follows 3de22982
+(20251107a). A comparison whose vendor half runs libimp 1.0.5 on **our** module therefore mixes two interface versions. Not
+comparable there: the AE list calls (`set_ev_list` 120 vs 60 bytes, `set_at_list` 30 bytes at +1664 vs 60 bytes at +1604),
+the colour temperature field of `SetAwbAttr`, the AF statistics block (width and the statis config fields +0x2c..+0x46) and
+the manual white balance gain read-back (value vs 0x10000/value). A valid vendor half needs 71bfc866 with libimp 1.0.5, or
+the row is marked "not comparable".
+
 ## Not yet (S4+)
 
 No tisp/3A, no IQ bin parsing (the bin's physical address is kept), no

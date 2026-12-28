@@ -1,0 +1,3 @@
+# Functions that differ between 3de22982 and 71bfc866 but are proven against the stock module 71bfc866 itself.
+# name  proof
+tisp_csc_api_get	t32_binoracle_clmcsc71 (T32_SHIP_KO), openimp #1808

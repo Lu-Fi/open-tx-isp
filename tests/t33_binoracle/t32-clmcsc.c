@@ -7,8 +7,8 @@
  * division, c == 1.0 excluded: beyond vendor, tests/t32_clm_mode6_1808.c).
  * clm_info[ch] in the vendor layout: +0 section 20 pointer, +4 mode word, +8 RGB -> YCbCr matrix (nine s32),
  * +52 YCbCr -> RGB matrix, +3252 / +3254 ratio 0 / 1, +3256 / +3258 shift 0 / 1 (u16).  Register stores go
- * through tisp_reg_write (recorded as calls, in order).  The _img wrappers: tisp_csc_api_get of the shipped
- * module (71bfc866, t32_csc_api_image_get; block t32-clmcsc71).
+ * through tisp_reg_write (recorded as calls, in order).  The _img wrappers:
+ * tisp_csc_api_get of the stock of the camera (71bfc866, t32_csc_api_image_get; block t32-clmcsc71).
  */
 #include <stdint.h>
 #include <string.h>
@@ -101,7 +101,7 @@ int bo_tisp_clm_refresh_by_csc(u32 ch)
 	return bo_store(ch, v, n);
 }
 
-/* the shipped module (block t32-clmcsc71): tisp_csc_api_get = the API image (t32_csc_api_image_get) */
+/* the stock of the camera (block t32-clmcsc71): tisp_csc_api_get = the API image (t32_csc_api_image_get) */
 int bo_tisp_clm_refresh_by_csc_img(u32 ch)
 {
 	u8 *v = clm_info[ch & 0xff];
