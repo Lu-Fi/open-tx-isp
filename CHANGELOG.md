@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-28: T40 kept exposure fits the frame of the new session (openimp #2582)
+- A restart after SetSensorFPS to a lower rate sent the last integration time into the shorter frame of the start rate, and the AE took it
+  for the exposure of the first picture. The lines are now limited to the integration time limit of the new session.
+- Test: `t40_ae_session_2533` runs `t40_ae_session_send` (red before). Host proof only.
+
 ## 2026-12-28: T40 manual white balance goes through the AWB context like stock (openimp #2570)
 - `IMP_ISP_Tuning_SetAwbAttr` on T40 wrote the gain raw into 0x4004.. / 0x5004.. and stopped the AWB pass. The API gain is in 256 = 1.0
   units; stock (`tisp_s_awb_attr` 0x84ca0 -> `tisp_awb_set_mode` stores mode and the u16 pair, the next AWB pass runs
