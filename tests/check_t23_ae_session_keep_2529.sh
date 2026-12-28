@@ -33,6 +33,9 @@ model() {	# model <glue.inc>
 #define GFP_KERNEL 0
 #define kmalloc(n, f) malloc(n)
 #define T23_AELIFT_CALL(...) ((void)0)
+#include "../common/tx_isp_ae_start.h"
+#define T23_AES_WAIT 3U
+static struct tx_isp_ae_start t23_ae_start;
 struct regtrace_t23_ev_info { uint32_t line_us; };
 static uint8_t oem__ae_result[24], oem_IspAeFlag[44], oem_total_gain_old[4], oem_again_old[4], oem_tisp_ae_ctrls[176];
 static uint32_t regtrace_t23_source_sensor_width = 1280, regtrace_t23_source_sensor_height = 720, held_fps = 0x10019;
@@ -77,12 +80,14 @@ int main(void)
 {
 	/* after insmod nothing is carried */
 	t23_aelift_session_open(); t23_aelift_start(); ck("first", 1, 1, 1024, 1024, 0, 0);
+	if (t23_ae_start.armed) { printf("armed without a kept exposure (#2593)\n"); bad = 1; }
 	run_ae(2994, 1632, 1025, 200);
 	/* a stream restart inside the session resumes, no fast approach */
 	t23_aelift_start(); ck("restart", 0, 2994, 1632, 1025, 2994, 200);
 	run_ae(2994, 1632, 1025, 200);
 	/* new session: last exposure for the AE and the sensor, fast approach */
 	t23_aelift_session_open(); t23_aelift_start(); ck("second", 1, 2994, 1632, 1025, 2994, 200);
+	if (!t23_ae_start.armed || t23_ae_start.wait != 3) { printf("light step not armed (#2593)\n"); bad = 1; }
 	if (res[3] != 7) { printf("short words not carried\n"); bad = 1; }
 	/* a tool that opens and closes the node between two streamers does not lose it */
 	run_ae(500, 1024, 1024, 128);
@@ -102,7 +107,7 @@ int main(void)
 	return bad;
 }
 EOF
-	"$CC" -w -O1 -o "$W/m" "$W/m.c" 2> "$W/cc.log" || { head -5 "$W/cc.log"; return 3; }
+	"$CC" -w -O1 -I"$D" -o "$W/m" "$W/m.c" 2> "$W/cc.log" || { head -5 "$W/cc.log"; return 3; }
 	"$W/m"
 }
 
@@ -126,10 +131,11 @@ m no-sensor-it 's/t23_aelift_it = t23_aelift_last\[0\];/(void)0;/'
 m no-sensor-again 's/t23_aelift_again = t23_aelift_last\[1\];/(void)0;/'
 m tool-open-drops 's/if (t23_aelift_it \&\& t23_aelift_again) {	\/\* #2529 \*\//{/'
 m late-carry 's/^	memcpy(carry, oem__ae_result, sizeof(carry));$//; s/^	if (!ret \&\& fresh \&\& t23_ae_session_keep)$/	memcpy(carry, oem__ae_result, sizeof(carry));\n&/'
+m not-armed '/tx_isp_ae_start_arm(/d'
 m any-fps 's/^	       fps == t23_aelift_init_fps;/	       1;/'
 m every-start 's/if (!ret \&\& fresh \&\& t23_ae_session_keep)/if (!ret \&\& t23_ae_session_keep)/'
 m failed-init 's/if (!ret \&\& fresh \&\& t23_ae_session_keep)/if (fresh \&\& t23_ae_session_keep)/'
 m param-dead 's/if (!ret \&\& fresh \&\& t23_ae_session_keep)/if (!ret \&\& fresh)/'
 sed '/memset(t23_aelift_last, 0/d' "$C" > "$W/c.c"
 guard "$W/c.c" && { echo "$N: mutation 'unbind' NOT caught"; bad=1; }
-[ $bad -eq 0 ] && echo "$N: 12 mutations caught"; exit $bad
+[ $bad -eq 0 ] && echo "$N: 13 mutations caught"; exit $bad

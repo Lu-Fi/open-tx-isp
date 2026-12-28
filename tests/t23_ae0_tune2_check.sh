@@ -19,7 +19,7 @@ d = s.index('/* o32 calls of the 64-bit fixed-point helpers: q in a0, x in a2:a3
 e = s.index('static noinline uint64_t LA_ae0_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)\n{', d)
 open(sys.argv[2], 'w').write(s[d:s.index('\n}\n', e) + 3])
 PY
-	gcc -O1 -w -no-pie -I$T -o $T/h t23_ae0_tune2_host.c -lz
+	gcc -O1 -w -no-pie -I$T -I../driver/t23 -o $T/h t23_ae0_tune2_host.c -lz
 	$T/h < $T/cases.txt > $T/got.txt
 	cmp -s $T/got.txt t23_ae0_tune2_vendor.crc || { echo "FAIL: T23 ae0_tune2 differs from the vendor ($(diff $T/got.txt t23_ae0_tune2_vendor.crc | grep -c '^<') states)"; return 1; }
 	# openimp #1389 (beyond vendor): _nodes_num read through the clamp, clamp 1..119 for the 120-word _deflick_lut
