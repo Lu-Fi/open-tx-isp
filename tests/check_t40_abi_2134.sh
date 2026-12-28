@@ -22,7 +22,7 @@ run() { # source
 	has 'int tx_isp_fs_remove(' 'fs_isp_ch0_pdtime = 0;' 'pointer into the freed frame source object'
 	has 'noinline ssize_t t40_video_input_cmd_set(' 'kzalloc(count + 2, GFP_KERNEL)' 'sen_reg without a register reads past the buffer'
 	fn "$r" 'static int regtrace_register_one_misc(' | grep -q EBUSY && { echo "FAIL: the module loads without its nodes next to another ISP module"; b=1; }
-	grep -A1 'tisp_s_antiflick(vin, (uintptr_t)buf,' "$r" | grep -q regtrace_running_mode || { echo "FAIL: the antiflicker set does not go to the bank of the running mode"; b=1; }
+	fn "$r" 'static long regtrace_isp_m0_default_tuning_ioctl(' | grep -q '\*(uint32_t \*)(tuning + 0x20) = READ_ONCE(regtrace_running_mode)' || { echo "FAIL: the antiflicker set does not go to the bank of the running mode"; b=1; }
 	{
 		fn "$r" 'static bool t40_pset_wanted('
 		fn "$r" 'static void t40_pset_record('; fn "$r" 'static bool t40_pset_record('
