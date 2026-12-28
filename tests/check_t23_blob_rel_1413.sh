@@ -4,10 +4,11 @@
 # Stock tx-isp-t23.ko initialises 20 words of the ADR/defog OEM .data blob through .rel.data (the ADR *_now and
 # defog *_now pointers); our byte image (oemd_blob_data_2c120) holds only the raw addends.
 # t23_adrlift_blob_relocate (tx_isp_t23_adr_oem_glue.inc) writes the real addresses once at module init
-# (tx_isp_init).  Guard:
+# (init_module).  Guard:
 #  - the relocation table holds exactly the 20 frozen {stock word, target} pairs below (from the stock
 #    .rel.data; with T23_OEM_KO set they are re-read from the vendor module and must match),
-#  - tx_isp_init calls t23_adrlift_blob_relocate before anything else.
+#  - the active branch of init_module calls t23_adrlift_blob_relocate before it registers anything; it used to be
+#    called by tx_isp_init, which the shipped module does not contain (openimp #2562).
 # tools/ko_emu/oracle_t23_adr_deep.py uses the driver's relocation instead of its own fix-up and checks every
 # vendor .rel.data word of the blob.  --mutate: a dropped call or a changed / missing entry must fail.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
@@ -42,10 +43,11 @@ run() {  # $1 = driver dir
 		grep -oE '\{ 0x[0-9a-f]+, 0x[0-9a-f]+ \}' | sed -E 's/\{ 0x([0-9a-f]+), 0x([0-9a-f]+) \}/\1:\2/')
 	[ "$(echo $have)" = "$(echo $WANT)" ] ||
 		{ echo "check_t23_blob_rel_1413: relocation table differs from the stock .rel.data list"; return 1; }
-	awk '/^int32_t tx_isp_init\(void\)$/ {p=1; next} p && /^}/ {exit}
-		p && /^    [a-z]/ && !/^    (int32_t|uint32_t) / {print; exit}' "$1/tx_isp_t23_core.c" |
+	awk '/^int32_t __init init_module\(void\)$/ {p=1; next} p && /^}/ {exit}
+		p && /return|_register|_init\(/ && !/^    regtrace_framechan_done_init/ {exit}
+		p && /^#/ && !/^#ifdef REGTRACE_KERNEL_TREE_BUILD$/ {exit} p' "$1/tx_isp_t23_core.c" |
 		grep -q '^    t23_adrlift_blob_relocate();' ||
-		{ echo "check_t23_blob_rel_1413: tx_isp_init does not relocate the OEM blob first"; return 1; }
+		{ echo "check_t23_blob_rel_1413: init_module does not relocate the OEM blob before the first registration"; return 1; }
 	return 0
 }
 run "$d" || exit 1
@@ -57,6 +59,8 @@ if [ $mut = 1 ]; then
 		if run "$W/d" > /dev/null; then echo "check_t23_blob_rel_1413: mutant '$1' survived"; m=1; fi
 	}
 	mutant nocall tx_isp_t23_core.c 's/^    t23_adrlift_blob_relocate();.*$/    ;/'
+	mutant deadcaller tx_isp_t23_core.c '/^    t23_adrlift_blob_relocate();/d; s/^    interface = private_driver_get_interface();/    t23_adrlift_blob_relocate();\n&/'
+	mutant late tx_isp_t23_core.c '/^    t23_adrlift_blob_relocate();/d; s/^    ret = regtrace_register_real_platforms();/&\n    t23_adrlift_blob_relocate();/'
 	mutant entry tx_isp_t23_adr_oem_glue.inc 's/{ 0x2f8b0, 0x32cbc }/{ 0x2f8b0, 0x32cc0 }/'
 	mutant missing tx_isp_t23_adr_oem_glue.inc 's/{ 0x2f8d0, 0x14008 },//'
 	[ $m = 0 ] || exit 1

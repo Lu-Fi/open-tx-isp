@@ -34701,7 +34701,6 @@ int32_t tx_isp_init(void)
     int32_t interface;
     int32_t status;
 
-    t23_adrlift_blob_relocate();	/* OEM .rel.data of the ADR/defog blob (openimp #1413) */
     interface = private_driver_get_interface();
     if (interface != 0) {
         isp_printf(1, "Failed to insmod isp driver!\n", interface);
@@ -57122,6 +57121,7 @@ int32_t __init init_module(void)
     regtrace_t23_msca_scratch = t23_scratch_enabled(regtrace_t23_msca_scratch,
                                                     t23_ivdc_direct_mode);
     regtrace_patch_relocated_data();
+    t23_adrlift_blob_relocate();    /* before any node: SetDefog_Strength reads the words (openimp #1413, #2562) */
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     regtrace_framechan_done_init();
     ret = tx_isp_sinfo_init();
