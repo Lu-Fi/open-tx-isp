@@ -6614,9 +6614,18 @@ void t32_hw_msca_stop_end(int ch)
 		t32_msca_fifo_clear(ch);
 }
 
+/*
+ * The windows of the stored format in the direct start (openimp #2455), the registers as the vendor writes them:
+ * +0x00 front crop position, +0x78 (T33 +0x70) its width, +0x04 the scaler output, +0x08 / +0x0c the crop
+ * (T32 tisp_msca_init_chx_cfg, tx_isp_t32_msca_curve.h; T33 tisp_msca_t33_ctrl_reg_write, tx_isp_t33_mscacur.h).
+ * A format that does not describe the buffer: the whole input scaled to the buffer's size.
+ */
 void t32_hw_msca_start(int ch, u32 w, u32 h, u32 stride, u32 in_w, u32 in_h)
 {
-	u32 size = t32_msca_size_word(w, h);
+	u32 size = t32_msca_size_word(w, h), a[13], out_w = w, out_h = h, crop_pos = 0, front_pos = 0;
+#ifdef TX_ISP_T33
+	u32 front = 0;
+#endif
 	unsigned long fl;
 
 #ifdef TX_ISP_T33
@@ -6627,13 +6636,24 @@ void t32_hw_msca_start(int ch, u32 w, u32 h, u32 stride, u32 in_w, u32 in_h)
 		return;
 #endif
 
-	curve_geom[ch].in_w = in_w;
-	curve_geom[ch].in_h = in_h;
-	curve_geom[ch].w = w;
-	curve_geom[ch].h = h;
-	curve_geom[ch].on = true;
 	if (ch == 0)
 		t32_isposd_msca_start(in_w, in_h);	/* ISP OSD picture size, RAM flag (#336) */
+	if (t32_fs_msca_attr(ch, in_w, in_h, a) && a[1] && a[2] && a[6] == w && a[7] == h) {
+		out_w = a[1];
+		out_h = a[2];
+		crop_pos = a[4] << 16 | (a[5] & 0xffff);
+		front_pos = a[9] << 16 | (a[10] & 0xffff);
+		in_w = a[11];
+		in_h = a[12];
+#ifdef TX_ISP_T33
+		front = a[8];
+#endif
+	}
+	curve_geom[ch].in_w = in_w;
+	curve_geom[ch].in_h = in_h;
+	curve_geom[ch].w = out_w;
+	curve_geom[ch].h = out_h;
+	curve_geom[ch].on = true;
 	ch_wr(ch, T32_MSCA_Y_STRIDE, stride);
 	ch_wr(ch, T32_MSCA_UV_STRIDE, stride);
 	isp_wr(T32_MSCA_CH_EN2, 0);
@@ -6641,19 +6661,23 @@ void t32_hw_msca_start(int ch, u32 w, u32 h, u32 stride, u32 in_w, u32 in_h)
 	fl = t32_isposd_ram_lock();	/* the shadow-RAM port is shared with the OSD commit */
 	t32_hw_msca_load_curves();
 	t32_isposd_ram_unlock(fl);
-	ch_wr(ch, T32_MSCA_CTRL, 0);
-	ch_wr(ch, T32_MSCA_SCL_SIZE, size);
+	ch_wr(ch, T32_MSCA_CTRL, front_pos);
+	ch_wr(ch, T32_MSCA_SCL_SIZE, t32_msca_size_word(out_w, out_h));
 #ifdef TX_ISP_T33
 	ch_wr(ch, T32_MSCA_PARAM2, T32_MSCA_PARAM2_DEFAULT);
 #else
 	ch_wr(ch, T32_MSCA_PARAM2, in_w);	/* the MSCA input width (vendor tisp_msca_init / init_chx_cfg, #735) */
 #endif
-	ch_wr(ch, T32_MSCA_CROP_POS, 0);
+	ch_wr(ch, T32_MSCA_CROP_POS, crop_pos);
 	ch_wr(ch, T32_MSCA_CROP_SIZE, size);
+#ifdef TX_ISP_T33
+	ch_wr(ch, T32_MSCA_PARAM0, front ? in_w : T32_MSCA_PARAM0_DEFAULT);
+#else
 	ch_wr(ch, T32_MSCA_PARAM0, T32_MSCA_PARAM0_DEFAULT);
+#endif
 	ch_wr(ch, T32_MSCA_PARAM1, T32_MSCA_PARAM1_DEFAULT);
-	ch_wr(ch, T32_MSCA_STEP_H, t32_msca_step(in_w, w));
-	ch_wr(ch, T32_MSCA_STEP_V, t32_msca_step(in_h, h));
+	ch_wr(ch, T32_MSCA_STEP_H, t32_msca_step(in_w, out_w));
+	ch_wr(ch, T32_MSCA_STEP_V, t32_msca_step(in_h, out_h));
 	ch_wr(ch, T32_MSCA_FILTER_SEL, T32_MSCA_FILTER_SEL_DEFAULT(ch));
 	ch_wr(ch, T32_MSCA_FILTER_SEL, 0);
 	isp_wr(T32_MSCA_UPDATE, 1);
