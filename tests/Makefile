@@ -6465,3 +6465,10 @@ t41_wdr_ev_2156_check:
 CHECK_TARGETS += t41_irq_disable_2597_check
 t41_irq_disable_2597_check:
 	sh ./check_t41_irq_disable_2597.sh --mutate
+
+# openimp #2591 (beyond vendor): T31 kept exposure in a much brighter scene, closed loop of the real ae0_tune2
+.PHONY: t31_ae_lightstep_2591_check
+CHECK_TARGETS += t31_ae_lightstep_2591_check
+t31_ae_lightstep_2591_check:
+	sh ./t31_ae_lightstep_2591_check.sh
+	sh ./t31_ae_lightstep_2591_check.sh --mutate
