@@ -37,7 +37,7 @@ struct t33_awbL_ops {
  */
 enum {
 	T33_AWBL_P_SAT_THR = 4,
-	T33_AWBL_P_LG_CNT_A = 8,	/* change state of the gains (0 = settled) */
+	T33_AWBL_P_LG_CNT_A = 8,	/* 1 while a gain transition runs, 0 = settled (no transition) */
 	T33_AWBL_P_LG_CNT_B = 12,	/* frames since the last big change */
 	T33_AWBL_P_LG_GR = 16,		/* current red / blue gain */
 	T33_AWBL_P_LG_GB = 20,
@@ -53,8 +53,8 @@ enum {
 	T33_AWBL_P_FP_SHIFT = 3306,
 	T33_AWBL_P_OUT_SHIFT = 3308,
 	T33_AWBL_P_LG_WIN = 3310,	/* smoothing window over the last 15 detections */
-	T33_AWBL_P_LG_P3312 = 3312,	/* gain change above which the new gains are taken while LG_CNT_A is not 0 */
-	T33_AWBL_P_LG_SMALL = 3314,	/* gain change up to which LG_CNT_A stays 0 */
+	T33_AWBL_P_LG_RESTART = 3312,	/* in a transition (LG_CNT_A != 0): gain change above which it restarts with the new gains */
+	T33_AWBL_P_LG_SMALL = 3314,	/* settled (LG_CNT_A == 0): gain change up to which it stays settled, above it a transition starts */
 	T33_AWBL_P_LG_STILL = 3316,	/* change of the zone means below which the picture is still */
 	T33_AWBL_P_SAT_MODE = 3438,
 };
@@ -261,7 +261,7 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 	const u32 lim = t33_aL_r32(par, T33_AWBL_P_SAT_THR), cnt_a = t33_aL_r32(par, T33_AWBL_P_LG_CNT_A), cnt_b = t33_aL_r32(par, T33_AWBL_P_LG_CNT_B);
 	const u32 gr0 = t33_aL_r32(par, T33_AWBL_P_LG_GR), gb0 = t33_aL_r32(par, T33_AWBL_P_LG_GB);
 	const u32 wr0 = t33_aL_r32(par, T33_AWBL_P_WB_R), wb0 = t33_aL_r32(par, T33_AWBL_P_WB_B);
-	const u32 th_p3312 = t33_aL_r16(par, T33_AWBL_P_LG_P3312), th_small = t33_aL_r16(par, T33_AWBL_P_LG_SMALL), th_still = t33_aL_r16(par, T33_AWBL_P_LG_STILL);
+	const u32 th_restart = t33_aL_r16(par, T33_AWBL_P_LG_RESTART), th_small = t33_aL_r16(par, T33_AWBL_P_LG_SMALL), th_still = t33_aL_r16(par, T33_AWBL_P_LG_STILL);
 	const u32 one = 1U << (sh & 31), shl = (sh - 10) & 31;
 	const u32 area = (t33_aL_r16(par, T33_AWBL_P_LG_DIM_A) * t33_aL_r16(par, T33_AWBL_P_LG_DIM_B)) & 0xffff;
 	const u8 *data = buf + num * 29696U, *zb, *z;
@@ -540,7 +540,7 @@ static inline void t33_awbL_long(const struct t33_awbL_ops *o, u8 *d, u8 *par, u
 		t33_aL_w32(par, T33_AWBL_P_WB_B, (u32)((int)(g2 - gb0) / (int)win) + wb0);
 		return;
 	}
-	if (th_p3312 < sum && flag[0] != 1) {
+	if (th_restart < sum && flag[0] != 1) {
 		t33_aL_w32(par, T33_AWBL_P_LG_GR, g1);
 		t33_aL_w32(par, T33_AWBL_P_LG_GB, g2);
 		t33_aL_w32(par, T33_AWBL_P_LG_CNT_A, 1);
