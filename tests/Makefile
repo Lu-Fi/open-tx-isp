@@ -6597,3 +6597,8 @@ CHECK_TARGETS += specgen_sites_2192_check
 specgen_sites_2192_check:
 	python3 ./specgen_sites_2192_check.py
 	python3 ./specgen_sites_2192_check.py --mutate >/dev/null
+
+.PHONY: trace_2086_check
+CHECK_TARGETS += trace_2086_check
+trace_2086_check:
+	sh ./check_trace_2086.sh --mutate
