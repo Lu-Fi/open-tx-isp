@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T20 / T10: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
+
+- A new session had two dark pictures: the first with the mode table of the sensor, the next with 0 lines from the empty
+  exposure ring. The last exposure (lines, gains, ISP digital gain) now goes into the ring and to the sensor before the
+  sensor starts to stream.
+- After a night exposure (more than 8 x the longest integration time) and a pause of more than 5 s a session starts with the
+  longest integration time at gain 1; the third statistics choose the exposure, the kept one if the picture is black.
+- T10 .31, luma of the first pictures: restart in a lit room 99 72 72 71 71 (before 12 1 73 73 74), in the dark after 2 s
+  4 4 4 4 (same), after 30 s 0 0 4 4; IR filter opened after 30 s 37 37 36 37 77 79 (before 8 7 219 220 220 220 220 219 215
+  98), after 2 s 12 9 and 7 white pictures as before (accepted for short pauses).
+- Test: `start_exposure_2533_check` (67 mutants).
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
