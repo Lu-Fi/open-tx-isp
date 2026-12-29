@@ -82,6 +82,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
 - Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
 
+## 2026-12-29: T31 the colour matrix ends with the session (openimp #2607)
+
+- A CSC set by an application (`SetCsc_Attr`) stayed until the module was reloaded, because the T31 core stays initialised
+  between sessions; the next session had e.g. limited range pictures under a full range stream header. The first open of a
+  session goes back to preset 0; stock does it in `tisp_init` (tx-isp-t31.ko 0x16394) at every start.
+- Test: `t31_session_2534_check` (44 mutants, red on the old code).
+
 ## 2026-12-29: tests: the stock module confirms the T31 WDR state rules (openimp #1813)
 
 - `t31_wdr_state_1813_check` also runs the two stock functions (tx-isp-t31.ko): the sensor information of `tisp_init` carries

@@ -33488,6 +33488,7 @@ EXPORT_SYMBOL(tisp_deinit);
  * openimp #2534: first open of /dev/tx-isp.  If the last session changed the AE, gamma or white balance: the bin's
  * tables into the banks, the control objects as after the stock init (tiziano_ae_init and tiziano_awb_init clear
  * tisp_ae_ctrls and tisp_wb_attr), then the day / night path loads the current bank, tables and registers.
+ * openimp #2607: the colour matrix as well, stock tisp_init (0x16394) calls tisp_set_csc_version(0) in every core init.
  */
 void tisp_session_open(void)
 {
@@ -33513,6 +33514,8 @@ void tisp_session_open(void)
 		}
 		tisp_day_or_night_s_ctrl_locked(ourISPdev->day_night ? 1 : 0);
 	}
+	if (tisp_csc_version_now)
+		tisp_set_csc_version(0);
 	if (_ae_reg.data[0])	/* #2591: the AE ran, its exposure lives on */
 		tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);
 	mutex_unlock(&tisp_bank_switch_lock);
