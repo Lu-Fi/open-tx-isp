@@ -170,6 +170,7 @@ void t32_ctup_run(u32 ct);
 void t32_ctup_bcsh_set(u32 ch, u32 which, u8 v);	/* tisp_set_{brightness,contrast,saturation,hue} (#716) */
 void t32_ctup_csc_refresh(u32 ch, const u8 *ap);	/* tisp_bcsh / clm_refresh_by_csc (#1808) */
 int t32_hw_csc_set_attr(u32 ch, const void *buf);	/* tx_isp_t32_hw.c: tisp_set_csc_attr, T32 (#1808) */
+u32 t32_hw_csc_mode(void);
 int t32_hw_csc_get_attr(u32 ch, void *buf);		/* tisp_get_csc_attr, T32 (#1808) */
 struct t32_awb_ctx;
 bool t32_awbc_api_get(struct t32_awb_ctx *c);
@@ -378,6 +379,7 @@ void t32_ivdc_show(struct seq_file *m);
 const u8 *t33_info_tuning(void);			/* #659 */
 u32 t33_hw_flip_mode(void);				/* #659 */
 u32 t32_fs_frames(int ch);				/* #659: tx_isp_t32_fs.c */
+void t32_isp_err_show(struct seq_file *m);		/* error rows of the ISP info page */
 void t32_info_ae_awb_gib(struct seq_file *m, u32 ch);	/* #1345: T32 Ae / AWB / GIB items, tx_isp_t32_tunblk.c */
 int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf);	/* tx_isp_t32_tunctl.c */
 int t32_tx_os_tisp_g_hv_flip(u32 ch, void *flags);	/* tx_isp_t32_tunctl.c: tisp_g_hv_flip (MSCA mirror / flip, #1909) */
