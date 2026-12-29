@@ -15,6 +15,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: T32 T33 buffers and lists of the 3A / IQ blocks (openimp #2185)
+- T32: the TMO gets all its buffers before its init runs; without memory it stays off with a log line (stock and ours wrote
+  through a NULL pointer). Each reader of `awb_diag_ring` has its own copy. The largest write list of every block is checked at
+  compile time.
+- T33: the LSC colour temperature tables are the block's own copy. A mirror / flip wrote into the driver's copy of the tuning
+  bin, which goes away with a later bin and would start a new session with flipped tables.
+- T33: the AWB register list is not started while its last DMA runs, as stock (0x38558); the `dn_vis` observer leaves the weighted
+  zone sums in place for the tuning getters.
+- Test: `t32_iqmem_2185_check` (15 mutants).
+
 ## 2026-12-29: T32 T33 ISP error status, cut RAW snapshot, CSC mode of a frame (openimp #2184)
 - The ISP error interrupts are counted and shown in the ISP info page as stock does ("isp0 debug", overflow, breakfrm); each status
   bit is logged once per stream-on (stock: one line per interrupt).

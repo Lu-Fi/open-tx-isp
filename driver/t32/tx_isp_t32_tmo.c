@@ -45,8 +45,59 @@ static bool tmo_on;
 static u8 *tmo_ctx;			/* the copy of the TMO section */
 static u8 *tmo_gamma;			/* the first gamma record (258 bytes) */
 
-static void *drv_vm(u32 size) { return vmalloc(size); }
-static void *drv_km(u32 size, u32 flags) { (void)flags; return kmalloc(size, GFP_KERNEL); }
+/*
+ * Every buffer of tisp_tmo_init is allocated before it runs: the init writes through its pointers unchecked, as the
+ * vendor's (openimp #2185, beyond vendor).  vm: vmalloc, else kmalloc.
+ */
+static struct tmo_buf { u32 size; bool vm; void *p; } tmo_pre[] = {
+	{ 64, true }, { 1176, true }, { 0x8530, true }, { 402, true }, { 20, true }, { 12, true }, { 20, true },
+	{ 0x10000 }, { 15040 }, { 20 }, { 800 }, { 1140 }, { 10056 },
+};
+
+static void tmo_pre_free(void)
+{
+	u32 i;
+
+	for (i = 0; i < ARRAY_SIZE(tmo_pre); i++) {
+		if (tmo_pre[i].vm)
+			vfree(tmo_pre[i].p);
+		else
+			kfree(tmo_pre[i].p);
+		tmo_pre[i].p = NULL;
+	}
+}
+
+static bool tmo_pre_alloc(void)
+{
+	u32 i;
+
+	for (i = 0; i < ARRAY_SIZE(tmo_pre); i++) {
+		tmo_pre[i].p = tmo_pre[i].vm ? vmalloc(tmo_pre[i].size) : kmalloc(tmo_pre[i].size, GFP_KERNEL);
+		if (!tmo_pre[i].p) {
+			tmo_pre_free();
+			return false;
+		}
+	}
+	return true;
+}
+
+static void *tmo_pre_take(u32 size, bool vm)
+{
+	void *p;
+	u32 i;
+
+	for (i = 0; i < ARRAY_SIZE(tmo_pre); i++) {
+		if (tmo_pre[i].p && tmo_pre[i].size == size && tmo_pre[i].vm == vm) {
+			p = tmo_pre[i].p;
+			tmo_pre[i].p = NULL;
+			return p;
+		}
+	}
+	return NULL;
+}
+
+static void *drv_vm(u32 size) { return tmo_pre_take(size, true); }
+static void *drv_km(u32 size, u32 flags) { (void)flags; return tmo_pre_take(size, false); }
 static void drv_vf(void *p) { vfree(p); }
 static void drv_kf(void *p) { kfree(p); }
 static u32 drv_rd(u32 reg) { return t32_hw_rd(reg); }
@@ -151,7 +202,13 @@ void t32_tmo_attach(const u8 *bin, u32 bytes, u32 width, u32 height)
 		t32_tmob.d03a0 = 0;
 	}
 	drv_bits[0] = drv_bits[1] = NULL;
+	if (!tmo_pre_alloc()) {
+		isp_printf(1, "tx-isp-t32: no memory for the TMO, it stays off\n");
+		t32_tmo_detach();
+		return;
+	}
 	t32_tmob_init(0, info, tmo_ctx, tmo_gamma);
+	tmo_pre_free();		/* nothing left when the sizes match */
 	if (!t32_tmob.e35e0[0] || !t32_tmob.e35b0[0] || !((u32 *)(uintptr_t)t32_tmob.e35d0[0])[1]) {
 		isp_printf(1, "tx-isp-t32: TMO init without its buffers\n");
 		tmo_on = true;		/* deinit frees what was allocated */
