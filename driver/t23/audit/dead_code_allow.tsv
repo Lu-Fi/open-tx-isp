@@ -1,2 +1,3 @@
 # function<TAB>reason: reviewed DIFFs of the layout-pinned dead-code proof (mergeq pinned mode, openimp #1556)
 lut	three static tables are called lut (128, 256, 128 bytes); one 128-byte table goes with its removed function, the compare then pairs another one; the kept two have the same size and content in both objects (md5 3b7c5f16, d7fe58fe; reviewed 2026-12-27)
+LD_dispatch	eight branches removed (#2505): the addresses of the ADR / defog parameter array get / set, WDR switch and strength read functions are formed nowhere in the lifted code and are not in liftd_vamap, so no lifted call reaches them (commit text)
