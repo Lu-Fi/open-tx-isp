@@ -19,9 +19,14 @@ C = r'''
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
 #define min(a, b) ((a) < (b) ? (a) : (b))
 #define ACCESS_ONCE(x) (x)
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+#define HZ 100
+#define T21_AES_PROBE 2U
+static unsigned long jiffies = 1000;
 #include "tx_isp_t21_ae_keep.h"
 struct t21_ae_ctrls_view { u32 manual_mode, r[8], ev_q10, total_gain_log2, again_log2, s, it_manual, t[2]; };
-struct sens { u16 total_height; }; struct t21_sensor_bridge_runtime { struct sens *sensor; u32 fps; };
+struct sens { u16 total_height; }; struct t21_sensor_update { u32 pending, value; };
+struct t21_sensor_bridge_runtime { struct sens *sensor; u32 fps, analog_gain_pending, w[7]; };
 static struct sens sens = { 1125 }; static struct t21_sensor_bridge_runtime core = { &sens, 25 << 16 | 1 }, *g_ispcore = &core;
 static u8 _ae_result[16] __attribute__((aligned(4))), tisp_ae_ctrls[64] __attribute__((aligned(4))), _exp_parameter[44] __attribute__((aligned(4))), _AePointPos[8] __attribute__((aligned(4))) = { 10 },
 	trig_cal[4] __attribute__((aligned(4))), _ae_wm_q[60] __attribute__((aligned(4))), _ae_stat[20] __attribute__((aligned(4))), tparams[40000];
@@ -38,9 +43,11 @@ static int tisp_event_push(u32 *ev) { evs = evs << 4 | ev[2]; evv[ev[2]] = ev[4]
 static u64 L_fix_point_mult2_32(u32 q, u32 a, u32 b, u32 c, u32 d) { return (u64)a * b >> q; }
 static u64 L_tisp_log2_fixed_to_fixed(u32 v, u32 a, u32 b, u32 c, u32 d) { return v + a * b; }
 static u32 next[4], mean, target;
+static u32 sentc, sentv[8]; static int32_t t21_sensor_forward_ioctl(void *a, int32_t c, void *v) { sentc = sentc << 4 | (c & 15); sentv[c & 7] = *(u32 *)v; return a ? 0 : -1; }
 static int32_t t21_ae_process_run(void) { runs++; memcpy(_ae_result, next, 16); ((u32 *)_ae_wm_q)[14] = mean; ((u32 *)_ae_stat)[0] = target; ftune = 0; ((u32 *)trig_cal)[0] = 1; return 7; }
 @CODE@
 #define RES ((u32 *)_ae_result)
+#define UPD ((struct t21_sensor_update *)&core.analog_gain_pending)
 #define CT ((u32 *)tisp_ae_ctrls)
 #define OK(c) do { if (!(c)) { printf("line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
 static void step(u32 dg, u32 it, u32 ag, u32 m, u32 t) { next[1] = dg; next[2] = it; next[3] = ag; mean = m; target = t; tisp_ae_process(); }
@@ -88,6 +95,20 @@ int main(void)
 		tiziano_ae_init(1080, 1920, 1); OK(ARMED); CT[i] = 1; runs = evs = 0; step(2000, 7, 9000, 255, 60);
 		OK(runs == 1 && RES[2] == 7 && !t21_ae_start.armed && !t21_ae_start_first && !evs); tiziano_ae_init(1080, 1920, 1); OK(kept(1200, 500, 4096));
 	}
+	/* openimp #2591: a night exposure; stream-off, pause, init, stream-on */
+	for (i = 0; i < 6; i++) {
+		static const struct { unsigned long t0, pause; int keep; } c[] = { { 1000, 200, 1 }, { 1000, 500, 1 }, { 1000, 501, 0 }, { 1000, 3000, 0 }, { -100UL, 200, 1 }, { -100UL, 3000, 0 } };
+
+		jiffies = c[i].t0; t21_ae_session_stream(&sens, 1); step(4096, 1000, 16 << 10, 60, 60);
+		t21_ae_session_stream(&sens, 0); jiffies += c[i].pause; t21_ae_session_stream(&sens, 0);
+		tiziano_ae_init(1080, 1920, 1);
+		OK(ARMED && (c[i].keep ? kept(4096, 1000, 16 << 10) : kept(1024, 1121, 2048)));
+		OK(t21_ae_start.probe == (c[i].keep ? 0 : 2242) && t21_ae_start.brief == (c[i].keep ? 2242 : 0) && t21_ae_start.kept == 64000);
+		sentc = 0;
+		UPD[0] = (struct t21_sensor_update){ 1, 11 }; UPD[2] = (struct t21_sensor_update){ 1, 13 }; UPD[3] = (struct t21_sensor_update){ 1, 14 };
+		t21_ae_session_stream(&sens, 1); OK(sentc == 0x652 && sentv[6] == 11 && sentv[5] == 13 && sentv[2] == 14 && !UPD[0].pending && !UPD[2].pending && !UPD[3].pending);
+		UPD[0].pending = 1; t21_ae_session_stream(&sens, 1); OK(sentc == 0x652); UPD[0].pending = 0;	/* only once per session */
+	}
 	return bad;
 }
 '''
@@ -102,8 +123,8 @@ def func(s, name):
 
 def run(src, tmp):
     repo_ = REPO
-    code = '#include "tx_isp_ae_start.h"\nstatic struct tx_isp_ae_start t21_ae_start;\nstatic struct t21_ae_keep t21_aek;\nstatic bool t21_ae_start_first;\n' + '\n'.join(func(src[R], n) for n in (
-        't21_ae_result_send', 't21_ae_session_start', 't21_ae_push', 't21_ae_session_events', 't21_ae_session_step', 'tisp_ae_process', 'tiziano_ae_init'))
+    code = '#include "tx_isp_ae_start.h"\nstatic struct tx_isp_ae_start t21_ae_start;\nstatic struct t21_ae_keep t21_aek;\nstatic bool t21_ae_start_first, t21_ae_start_send;\n' + '\n'.join(func(src[R], n) for n in (
+        't21_ae_result_send', 't21_ae_session_start', 't21_ae_session_stream', 't21_ae_push', 't21_ae_session_events', 't21_ae_session_step', 'tisp_ae_process', 'tiziano_ae_init'))
     p = os.path.join(tmp, 'h')
     with open(os.path.join(tmp, 'tx_isp_t21_ae_keep.h'), 'w') as f:
         f.write(src[H])
@@ -122,11 +143,13 @@ MUT = [(H, a, b) for a, b in (
     ('min(k->res[1], max_dg)', 'k->res[1]'), ('min(k->res[2], max_it)', 'k->res[2]'), ('min(k->res[3], max_ag)', 'k->res[3]'), ('#define T21_AEK_HOLD	4U', '#define T21_AEK_HOLD	3U'))] + [
     (R, a, b) for a, b in (
     ('	LIFT_CALL(L_tisp_set_sensor_analog_gain, res[3], 0, 0, 0);\n', ''), ('	*(u32 *)(void *)trig_cal = 0;	/* the next', '	/* the next'), ('	((struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls)->ev_q10 =\n', '	(void)\n'),
-    ('core && core->sensor && (core->fps & 0xffff)', 'core && core->sensor'), ('	t21_ae_result_send();\n	tx_isp_ae_start_arm', '	tx_isp_ae_start_arm'), ('	if (!ctrls[0] && !ctrls[13])\n		memcpy', '	if (!ctrls[0])\n		memcpy'),
+    ('core && core->sensor && (core->fps & 0xffff)', 'core && core->sensor'), ('	t21_ae_result_send();\n	t21_ae_start_first = true;', '	t21_ae_start_first = true;'), ('	if (!ctrls[0] && !ctrls[13])\n		memcpy', '	if (!ctrls[0])\n		memcpy'),
     ('	if (ctrls[0] || ctrls[13])\n		t21_ae_start.armed', '	if (ctrls[0])\n		t21_ae_start.armed'), ('	tx_isp_ae_start_arm(&t21_ae_start, T21_AEK_HOLD);\n', ''), ('	t21_ae_start_first = true;\n', ''),
-    ('	t21_ae_start.armed = 0;\n	t21_ae_start_first = false;\n	if', '	if'),
+    ('	t21_ae_start.armed = 0;\n	t21_ae_start_first = false;\n	tx_isp_ae_start_on', '	tx_isp_ae_start_on'),
     ('	if (!ret)\n		t21_ae_session_start', '	t21_ae_session_start'), ('	t21_ae_session_step();\n	return ret;', '	return ret;'), ('		t21_ae_session_events();\n', '		;\n'), ('else if (t21_ae_start_first)', 'else'),
-    ('	total_gain_old = (u32)LIFT', '	u32 z_ = (u32)LIFT'), ('	again_old = res[3] << 6;\n', ''))]
+    ('	total_gain_old = (u32)LIFT', '	u32 z_ = (u32)LIFT'), ('	again_old = res[3] << 6;\n', ''),
+    ('	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);\n', ''), ('		tx_isp_ae_start_off(&t21_ae_start, jiffies);\n		return;', '		return;'), ('		res[1] = 1 << q;	/*', '		/*'),
+    ('		res[2] = exp[2];\n', ''), ('		res[3] = T21_AES_PROBE << q;\n', ''), ('	t21_ae_start_send = false;\n', ''), ('	t21_ae_start_send = true;\n', ''), ('		u[i].pending = 0;\n', ''), ('res[2] << q, res[3], res[1]) >> q))', 'res[2] << q, res[3], res[1])))'))]
 
 
 def main():

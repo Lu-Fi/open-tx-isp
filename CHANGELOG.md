@@ -11,6 +11,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   premerge guardscan reported ANCHOR/FUNC. The duplicate was not run by anything (it already failed on the T21 notify
   text); it is removed. The real guard `.sh` has none of the three names and still kills its 3 mutants.
 
+## 2026-12-29: T21: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
+
+- The kept exposure of a new session waited for the first frame interrupt: two pictures had the mode table of the sensor.
+  It now goes out before the stream-on.
+- After a night exposure and a pause of more than 5 s the session starts with the longest lines at gain 2 and the third
+  statistics choose the exposure (the first picture of the sensor is black). Up to 5 s (streamer restart) the exact exposure
+  is kept; if the light came on in between and the picture is white all over, the first cut goes to the short exposure.
+- .24, luma of the first pictures: IR filter opened after 2 s 19 169 197 187 87 83 89 (before 19 23 169 184 186 87
+  80), after 7 s 8 106 119 44 48 83 79 (before 19 23 169 171 174 88 80); dark restart after 2 s 0 14 15 19 17 (before
+  0 0 13 15). Known: the pictures 2 and 3 of a lit session are still 1.5 x too bright (ISP start, as before).
+- Tests: `t21_ae_session_2533.py` (37 mutants), `t21_ae_lightstep_2591_check` (15 mutants).
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
