@@ -45,6 +45,7 @@ static u64 L_tisp_log2_fixed_to_fixed(u32 v, u32 a, u32 b, u32 c, u32 d) { retur
 static u32 next[4], mean, target;
 static u32 sentc, sentv[8]; static int32_t t21_sensor_forward_ioctl(void *a, int32_t c, void *v) { sentc = sentc << 4 | (c & 15); sentv[c & 7] = *(u32 *)v; return a ? 0 : -1; }
 static int32_t t21_ae_process_run(void) { runs++; memcpy(_ae_result, next, 16); ((u32 *)_ae_wm_q)[14] = mean; ((u32 *)_ae_stat)[0] = target; ftune = 0; ((u32 *)trig_cal)[0] = 1; return 7; }
+static int adrs, adrw; static void t21_adr_regs(void) { adrw++; } static u32 L_tisp_adr_process(u32 a, u32 b, u32 c, u32 d, u32 e) { adrs++; return 0; }
 @CODE@
 #define RES ((u32 *)_ae_result)
 #define UPD ((struct t21_sensor_update *)&core.analog_gain_pending)
@@ -104,10 +105,12 @@ int main(void)
 		tiziano_ae_init(1080, 1920, 1);
 		OK(ARMED && (c[i].keep ? kept(4096, 1000, 16 << 10) : kept(1024, 1121, 2048)));
 		OK(t21_ae_start.probe == (c[i].keep ? 0 : 2242) && t21_ae_start.brief == (c[i].keep ? 2242 : 0) && t21_ae_start.kept == 64000);
-		sentc = 0;
+		sentc = adrw = 0;
 		UPD[0] = (struct t21_sensor_update){ 1, 11 }; UPD[2] = (struct t21_sensor_update){ 1, 13 }; UPD[3] = (struct t21_sensor_update){ 1, 14 };
 		t21_ae_session_stream(&sens, 1); OK(sentc == 0x652 && sentv[6] == 11 && sentv[5] == 13 && sentv[2] == 14 && !UPD[0].pending && !UPD[2].pending && !UPD[3].pending);
+		adrs = 0; tisp_adr_process(); tisp_adr_process(); OK(!adrs); tisp_adr_process(); OK(adrs == 1 && adrw == 1);	/* #2605: not the statistics of the black picture */
 		UPD[0].pending = 1; t21_ae_session_stream(&sens, 1); OK(sentc == 0x652); UPD[0].pending = 0;	/* only once per session */
+		tisp_adr_process(); OK(adrs == 2);
 	}
 	return bad;
 }
@@ -123,8 +126,8 @@ def func(s, name):
 
 def run(src, tmp):
     repo_ = REPO
-    code = '#include "tx_isp_ae_start.h"\nstatic struct tx_isp_ae_start t21_ae_start;\nstatic struct t21_ae_keep t21_aek;\nstatic bool t21_ae_start_first, t21_ae_start_send;\n' + '\n'.join(func(src[R], n) for n in (
-        't21_ae_result_send', 't21_ae_session_start', 't21_ae_session_stream', 't21_ae_push', 't21_ae_session_events', 't21_ae_session_step', 'tisp_ae_process', 'tiziano_ae_init'))
+    code = '#include "tx_isp_ae_start.h"\nstatic struct tx_isp_ae_start t21_ae_start;\nstatic struct t21_ae_keep t21_aek;\nstatic bool t21_ae_start_first, t21_ae_start_send;\nstatic u32 t21_adr_skip;\n' + re.search(r'^#define T21_ADR_SKIP.*\n', src[R], re.M).group(0) + '\n'.join(func(src[R], n) for n in (
+        't21_ae_result_send', 't21_ae_session_start', 't21_ae_session_stream', 't21_ae_push', 't21_ae_session_events', 't21_ae_session_step', 'tisp_ae_process', 'tiziano_ae_init', 'tisp_adr_process'))
     p = os.path.join(tmp, 'h')
     with open(os.path.join(tmp, 'tx_isp_t21_ae_keep.h'), 'w') as f:
         f.write(src[H])
@@ -149,7 +152,7 @@ MUT = [(H, a, b) for a, b in (
     ('	if (!ret)\n		t21_ae_session_start', '	t21_ae_session_start'), ('	t21_ae_session_step();\n	return ret;', '	return ret;'), ('		t21_ae_session_events();\n', '		;\n'), ('else if (t21_ae_start_first)', 'else'),
     ('	total_gain_old = (u32)LIFT', '	u32 z_ = (u32)LIFT'), ('	again_old = res[3] << 6;\n', ''),
     ('	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);\n', ''), ('		tx_isp_ae_start_off(&t21_ae_start, jiffies);\n		return;', '		return;'), ('		res[1] = 1 << q;	/*', '		/*'),
-    ('		res[2] = exp[2];\n', ''), ('		res[3] = T21_AES_PROBE << q;\n', ''), ('	t21_ae_start_send = false;\n', ''), ('	t21_ae_start_send = true;\n', ''), ('		u[i].pending = 0;\n', ''), ('res[2] << q, res[3], res[1]) >> q))', 'res[2] << q, res[3], res[1])))'))]
+    ('		res[2] = exp[2];\n', ''), ('		res[3] = T21_AES_PROBE << q;\n', ''), ('	t21_ae_start_send = false;\n', ''), ('	t21_ae_start_send = true;\n', ''), ('		u[i].pending = 0;\n', ''), ('#define T21_ADR_SKIP	2U', '#define T21_ADR_SKIP	1U'), ('#define T21_ADR_SKIP	2U', '#define T21_ADR_SKIP	3U'), ('		t21_adr_skip--;\n', ''), ('	t21_adr_skip = T21_ADR_SKIP;\n', ''), ('	t21_adr_regs();		/*', '	/*'), ('res[2] << q, res[3], res[1]) >> q))', 'res[2] << q, res[3], res[1])))'))]
 
 
 def main():

@@ -721,17 +721,8 @@ static __always_inline uint32_t t21_lift_call6(uint64_t (*fn)(uint32_t, uint32_t
 	return (uint32_t)fn(x0, x1, x2, x3, (uint32_t)(uintptr_t)stk);
 }
 
-/*
- * OEM tisp_adr_process (vendor tx-isp-t21.ko 0x275e8), rewritten from the
- * vendor code (openimp #539, oracle-proven with oracle_t21_adr_deep.py, not
- * bit-exact): run the ADR algorithm, then write the curve registers in the
- * stock order - 20 map curves (11 words each: five y pairs, then the last
- * y) at 0xa80.., the min curve at 0xdc8.., the CTC knees at 0xd10, the CTC
- * mux at 0xda0, the 32 contrast weights at 0xd20.. and the CT parameters
- * at 0xda8.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000275e8 origin=oracle_rewrite original=tisp_adr_process */
-static uint64_t L_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
+/* the tone curves of the last ADR run into the registers */
+static void t21_adr_regs(void)
 {
 	const uint32_t *mky = (const uint32_t *)(const void *)min_kneepoint_y;
 	const uint32_t *ckx = (const uint32_t *)(const void *)ctc_kneepoint_x;
@@ -740,7 +731,6 @@ static uint64_t L_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32
 	const uint32_t *ct = (const uint32_t *)(const void *)param_adr_ct_par_array;
 	uint32_t i, j;
 
-	L_tiziano_adr_algorithm(p0, p1, p2, p3, caller_sp);	/* ignores its frame argument */
 	for (i = 0; i < 20; i++) {
 		const uint32_t *row = (const uint32_t *)(const void *)map_kneepoint_y + 11 * i;
 
@@ -758,6 +748,22 @@ static uint64_t L_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32
 	for (j = 0; j < 32; j++)
 		system_reg_write(0xd20 + 4 * j, cwd[j]);
 	system_reg_write(0xda8, ct[2] << 16 | ct[1] << 8 | ct[0]);
+}
+
+/*
+ * OEM tisp_adr_process (vendor tx-isp-t21.ko 0x275e8), rewritten from the
+ * vendor code (openimp #539, oracle-proven with oracle_t21_adr_deep.py, not
+ * bit-exact): run the ADR algorithm, then write the curve registers in the
+ * stock order - 20 map curves (11 words each: five y pairs, then the last
+ * y) at 0xa80.., the min curve at 0xdc8.., the CTC knees at 0xd10, the CTC
+ * mux at 0xda0, the 32 contrast weights at 0xd20.. and the CT parameters
+ * at 0xda8.
+ */
+/* WHOLE_DRIVER_CANDIDATE fn_00000000000275e8 origin=oracle_rewrite original=tisp_adr_process */
+static uint64_t L_tisp_adr_process(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t caller_sp)
+{
+	L_tiziano_adr_algorithm(p0, p1, p2, p3, caller_sp);	/* ignores its frame argument */
+	t21_adr_regs();
 	return 0;
 }
 
