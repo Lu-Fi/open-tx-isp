@@ -21,6 +21,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   a profile with other points was ignored before.
 - Vendor oracle: 600 cases, 0 mismatches (112 before). Guard: `tests/t23_msca_slope_1911.py` (7 mutants, two of them the old constants).
 
+
 ## 2026-12-29: T23 module parameters that do harm at run time are read only (openimp #2107)
 
 - All parameters that could be written under `/sys/module/tx_isp_t23/parameters` were checked (73; the stock module has
@@ -33,6 +34,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   could stop the kernel in the interrupt.
 - Guard: `tests/t23_param_modes_2107.py` (15 mutants, red on the old code); a new writable parameter fails it until it
   is reviewed.
+
 
 
 ## 2026-12-29: T23 dead-code: the unused stock tuning node and seven more functions (openimp #2108)
