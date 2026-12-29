@@ -14,12 +14,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/check_t23_ram_2505.sh` (2 new mutants).
 
 
+
 ## 2026-12-29: T23 scaler curve words are worked out as stock (openimp #1911)
 
 - `tisp_msca_para_calc` wrote slope 0 and shift 8 as constants. Stock (0x1886c..0x188f4) works them out from the four
   curve words of the profile. The 44 different T23 profiles we have with this block all give 0 and 8, so no picture changes;
   a profile with other points was ignored before.
 - Vendor oracle: 600 cases, 0 mismatches (112 before). Guard: `tests/t23_msca_slope_1911.py` (7 mutants, two of them the old constants).
+
 
 
 ## 2026-12-29: T23 module parameters that do harm at run time are read only (openimp #2107)
