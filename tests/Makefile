@@ -5016,9 +5016,10 @@ t40_rmmod_slake_1128_check:
 	sh ./check_t40_rmmod_slake.sh --mutate ../driver/t40
 
 # openimp #1820 / #1604: 7.x recipe + model proof for the T41 V4L2 sensor bridge (no stock counterpart, the 4.4 oracle
-# tree cannot compile the unit).  Needs T41_V4L2_KBUILD_CMD (a .o.cmd of a 7.x open-tx-isp build); NOT in CHECK_TARGETS
-# until tools/oracle_env.sh exports it (the target would only print its SKIP line in the gate).
+# tree cannot compile the unit).  Needs T41_V4L2_KBUILD_CMD (a .o.cmd of a 7.x open-tx-isp build; tools/oracle_env.sh
+# exports the pinned one, kcmd-pin.tsv row t41v4l2k7); without it the target prints its SKIP line.
 .PHONY: t41_v4l2_k7_1820_check
+CHECK_TARGETS += t41_v4l2_k7_1820_check
 t41_v4l2_k7_1820_check:
 	sh ./check_t41_v4l2_k7_1820.sh --mutate
 
