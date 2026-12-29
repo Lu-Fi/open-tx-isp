@@ -4395,6 +4395,11 @@ CHECK_TARGETS += t40_fmt_fits_2541_check
 t40_fmt_fits_2541_check:
 	sh ./check_t40_fmt_fits_2541.sh --mutate ../driver/t40
 
+.PHONY: t40_open_slots_2119_check
+CHECK_TARGETS += t40_open_slots_2119_check
+t40_open_slots_2119_check:
+	sh ./check_t40_open_slots_2119.sh --mutate ../driver/t40
+
 .PHONY: t40_open_race_2544_check
 CHECK_TARGETS += t40_open_race_2544_check
 t40_open_race_2544_check:
