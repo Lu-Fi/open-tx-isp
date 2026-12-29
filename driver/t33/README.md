@@ -152,3 +152,14 @@ default 500 ms, then EAGAIN), the info carries the live statistics and exposure
 / gains, and a result (change != 0) sets the AE exposure info manual mode or the
 AWB manual mode; the close restores the previous state. Counters: the
 `t33 custom algo:` line of /proc/jz/isp/isp-m0.
+
+## Which vendor module a T33 address belongs to
+
+| Reference | Where it is used | How to recognise it |
+|---|---|---|
+| `tx-isp-t33.ko` md5 `3028d4ac` (stock flash of the T33L board) | **the reference** for new work: the oracles (`tests/t33_binoracle`) and comments that name `3028d4ac` or "T33 ko" | function addresses as in `objdump` of the file |
+| the module of the Ghidra project (`H20260309a-0310a`) | older comments, addresses `0x10000` and more above those of `3028d4ac` | named "Ghidra" or "recovered C" |
+| SDK 2.1.0 (`PRJ008`) | clock rates, the bounded wait for the register list at stream-on | named "SDK 2.1.0" / "PRJ008" |
+
+A register sequence is checked with `objdump`, not with the decompiled C: the decompiler merged two writes of the T32
+soft reset (0x17810) into one. (openimp #2184)

@@ -10,7 +10,7 @@
  * done FIFO and moves the matching buffer to the done list; LISTEN_BUF waits
  * for one and DQBUF hands it back.  Answers and flags as the vendor driver
  * gives them (S0 r10/r12): QBUF flags 0x2002, DQBUF flags 0x2004, timestamp,
- * fps word (num << 16 | den) at 15, state 2 at 20.
+ * fps word (num << 16 | den) at 15, CSC mode at 20.
  *
  * GET / SET_FRAME_FORMAT copy the vendor's 116-byte format (ported
  * frame_channel_vidioc_get_fmt / set_fmt, tx_isp_t32_fch.h; the size field
@@ -336,7 +336,7 @@ static int t32_fs_dqbuf(struct t32_fchan *f, u32 *w)
 	w[2] = 0;
 	w[3] = T32_BUF_FLAG_TS_MONO | T32_BUF_FLAG_DONE;
 	w[15] = t32_core_sensor_fps();
-	w[20] = 2;
+	w[20] = t32_hw_csc_mode() & 0xf;
 	w[22] = t32_dq_frame_type(f->direct);	/* 3 = IVDC in direct mode (vendor; libimp then encodes from the IVDC, #414) */
 	return 0;
 }

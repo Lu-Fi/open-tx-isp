@@ -91,6 +91,8 @@ static void wake_up_interruptible(wait_queue_head_t *w)
 	w->wakes++; ev(E_WAKE, f->ch, 0, 0);
 }
 static u32 sensor_fps = 0x190001;
+#define CSC_MODE 5
+static u32 t32_hw_csc_mode(void) { return 0x100 | CSC_MODE; }
 static u32 t32_core_sensor_fps(void) { return sensor_fps; }
 
 /* user copies with fault injection: the n-th copy fails */
@@ -340,7 +342,7 @@ static void test_dqbuf(int rounds)
 		} else {
 			memcpy(e, m.buf[i].w, sizeof(e));
 			e[0] = i; e[2] = 0; e[3] = 0x2004; e[5] = (u32)m.buf[i].ts.tv_sec; e[6] = (u32)m.buf[i].ts.tv_usec;
-			e[11] = m.buf[i].seq; e[15] = sensor_fps; e[20] = 2; e[22] = m.direct ? 3 : 0;
+			e[11] = m.buf[i].seq; e[15] = sensor_fps; e[20] = CSC_MODE; e[22] = m.direct ? 3 : 0;
 			m.done_rd = (m.done_rd + 1) % T32_FS_MAX_BUFS; m.done_n--;
 			m.buf[i].state = m.direct && m.streaming ? BUF_HW : BUF_IDLE;
 			requeued += m.buf[i].state == BUF_HW;
@@ -458,7 +460,7 @@ static void test_ioctl_rest(int rounds)
 			ret = do_ioctl(f, T32_IOC_FS_DQBUF, w);
 			if (cfu_fail) CHECK(ret == -EFAULT && chan_eq(f, &m), "dqbuf ioctl r%d read fault", r);
 			else if (ctu_fail) CHECK(ret == -EFAULT && f->done_n == m.done_n - 1, "dqbuf ioctl r%d write fault", r);
-			else CHECK(ret == 0 && w[0] == (u32)m.done[m.done_rd] && w[3] == 0x2004 && w[20] == 2 && f->done_n == m.done_n - 1, "dqbuf ioctl r%d ret %ld", r, ret);
+			else CHECK(ret == 0 && w[0] == (u32)m.done[m.done_rd] && w[3] == 0x2004 && w[20] == CSC_MODE && f->done_n == m.done_n - 1, "dqbuf ioctl r%d ret %ld", r, ret);
 			break;
 		case 4:	/* DQBUF with nothing done */
 			f->done_n = 0; m = *f;

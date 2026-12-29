@@ -68,6 +68,7 @@
 #include <linux/io.h>
 #include <linux/interrupt.h>
 #include <linux/completion.h>
+#include <linux/delay.h>
 #include <linux/mutex.h>
 #include <linux/seq_file.h>
 #include <linux/version.h>
@@ -109,6 +110,7 @@ struct t32_snap_req {
 static struct {
 	struct t32_snap_req req;
 	int armed;		/* T33: WDMA done completes; T32: capture on */
+	int busy;		/* T32: the MDMA has a frame to write */
 	int wdma_vinum;		/* T33: frame end that writes the address, -1 none */
 	u32 x, n;		/* T32: frames programmed / done */
 	u32 stride;		/* T32: lib_tisp_vic_set_par's stride (kept across calls) */
@@ -194,12 +196,15 @@ static void t32_snap_mdma(u32 vic, u32 type, u32 addr)
 	t32_hw_wr(base + T32_VIC_MDMA_ADDR2, addr);
 	if (type == 1)
 		return;
+	snap.busy = 1;
 	t32_hw_wr(base + T32_VIC_MDMA_CTRL, type == 0 ? 0x80010001 : type == 2 ? 0x80010008 : 0x80010000);
 }
 
 /* VIC interrupt of VIC ch: sta bit 4 = frame start, sta2 bit 0 = MDMA done */
 void t32_snap_vic_irq(u32 ch, u32 sta, u32 sta2)
 {
+	if (sta2 & 1)
+		snap.busy = 0;		/* before a frame start in the same interrupt */
 	if (!snap.armed)
 		return;
 	if (sta & 0x10) {
@@ -224,6 +229,7 @@ void t32_snap_vic_irq(u32 ch, u32 sta, u32 sta2)
 static long t32_snap_raw(const u32 *req)
 {
 	long r;
+	int i;
 
 	isp_printf(1, "Driver vinum = %d, raw_type = %d, wdr_rawmode = %d, paddr = 0x%08x, snap_cnt = %d, frame_size = %d\n",
 		   req[0], req[2], req[3], req[5], req[1], req[4]);
@@ -247,6 +253,12 @@ static long t32_snap_raw(const u32 *req)
 		r = 0;
 	}
 	snap.armed = 0;
+	/*
+	 * Beyond vendor (openimp #2184): after a signal or a timeout the VIC still writes the frame it was given.  The
+	 * caller may free its buffer when this returns, so wait for that frame (at most 200 ms, a stopped sensor).
+	 */
+	for (i = 0; i < 20 && ACCESS_ONCE(snap.busy); i++)
+		msleep(10);
 	return r;
 }
 #endif
