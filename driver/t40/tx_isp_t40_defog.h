@@ -121,6 +121,11 @@ struct t40_dfg_ctx {
 };
 
 static struct t40_dfg_ctx *t40_dfg T40C2;
+#ifndef T40_STAT_IRQ_SYNC	/* #2127: a host build has one thread */
+#define T40_STAT_IRQ_SYNC()	do { } while (0)
+#define T40_STAT_EVENT_LOCK()	do { } while (0)
+#define T40_STAT_EVENT_UNLOCK()	do { } while (0)
+#endif
 /* OEM .data/.bss words that outlive init (defog_ev starts at 99, the strength at 128) */
 static uint32_t t40_dfg_ev T40C2 = 0x63;
 static uint32_t t40_dfg_frames T40C2;
@@ -384,7 +389,7 @@ static void t40_dfg_write_table(const struct t40_dfg_soft *s)
  * transmission entries (flags bit 4).  Unlocked snapshot: a line can mix two frames. */
 static int t40_defog_dump_get(char *buf, const struct kernel_param *kp)
 {
-	const struct t40_dfg_ctx *c = t40_dfg;
+	const struct t40_dfg_ctx *c;
 	static const char hx[] = "0123456789abcdef";
 	static const char tag[4] = { 'y', 't', 'm', 'a' };
 	const uint8_t *rows[4];
@@ -392,8 +397,12 @@ static int t40_defog_dump_get(char *buf, const struct kernel_param *kp)
 	int n;
 
 	(void)kp;
-	if (!c)
+	T40_STAT_EVENT_LOCK();
+	c = t40_dfg;
+	if (!c) {
+		T40_STAT_EVENT_UNLOCK();
 		return scnprintf(buf, PAGE_SIZE, "off\n");
+	}
 	for (i = 0; i < 256; i++)
 		nc += !!(c->soft.flags[i] & 0x10);
 	n = scnprintf(buf, PAGE_SIZE, "ev %u lv %u %u %u %u %u ctl", t40_dfg_ev, c->tool[DFG_T_CUR],
@@ -411,6 +420,7 @@ static int t40_defog_dump_get(char *buf, const struct kernel_param *kp)
 		}
 		buf[n++] = '\n';
 	}
+	T40_STAT_EVENT_UNLOCK();
 	buf[n] = 0;
 	return n;
 }
@@ -846,12 +856,7 @@ static void t40_dfg_apply(struct t40_dfg_ctx *c)
 
 static int t40_defog_cleanup_state(void);
 
-#ifndef T40_STAT_IRQ_SYNC	/* #2127: a host build has one thread */
-#define T40_STAT_IRQ_SYNC()	do { } while (0)
-#define T40_STAT_EVENT_LOCK()	do { } while (0)
-#define T40_STAT_EVENT_UNLOCK()	do { } while (0)
-#endif
-/* the clean-up waits for this handler before it frees the context */
+/* every user of the context outside the block init holds this lock; the clean-up takes the pointer away under it */
 static int32_t t40_dfg_event(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
 {
 	int32_t ret;
@@ -964,19 +969,26 @@ static int t40_defog_ratio_apply(struct t40_dfg_ctx *c)
 
 static int t40_defog_ratio(void)
 {
-	if (!regtrace_t40_defog_active || !t40_dfg || !tparamsN[0])
-		return -ENODEV;
-	return t40_defog_ratio_apply(t40_dfg);
+	int ret = -ENODEV;
+
+	T40_STAT_EVENT_LOCK();
+	if (regtrace_t40_defog_active && t40_dfg && tparamsN[0])
+		ret = t40_defog_ratio_apply(t40_dfg);
+	T40_STAT_EVENT_UNLOCK();
+	return ret;
 }
 
 /* OEM tisp_day_or_night_s_ctrl -> tisp_defog_dn_params_refresh(sensor, width, height) */
 static int t40_defog_dn_refresh(uint32_t width, uint32_t height)
 {
-	struct t40_dfg_ctx *c = t40_dfg;
+	struct t40_dfg_ctx *c;
 	uint8_t keep[DFG_T_WEIGHTS_END - DFG_T_W24];
+	int ret = 0;
 
+	T40_STAT_EVENT_LOCK();
+	c = t40_dfg;
 	if (!regtrace_t40_defog_active || !c || !tparamsN[0])
-		return 0;
+		goto out;
 	memcpy(keep, c->tool + DFG_T_W24, sizeof(keep));
 	memcpy(c->tool, (const uint8_t *)(uintptr_t)tparamsN[0] + T40_DFG_TOOL_OFFSET, T40_DFG_TOOL_BYTES);
 	t40_dfg_note_bank(c);
@@ -997,7 +1009,10 @@ static int t40_defog_dn_refresh(uint32_t width, uint32_t height)
 					    (!c->day_seen || i <= c->top_trans) ? 0x10 : 0;
 	}
 	t40_dfg_apply(c);
-	return t40_defog_ratio_apply(c);
+	ret = t40_defog_ratio_apply(c);
+out:
+	T40_STAT_EVENT_UNLOCK();
+	return ret;
 }
 
 /* OEM tisp_main_long_ev_update -> tisp_defog_ev_update(sensor, -, ev_lo, ev_hi): ev = IT x gain (Q10), kept >> 10 */
@@ -1005,10 +1020,14 @@ static void t40_defog_ev_update(uint64_t ev_q10)
 {
 	uint32_t ev = (uint32_t)(ev_q10 >> 32) << 22 | (uint32_t)ev_q10 >> 10;
 
-	if (!regtrace_t40_defog_active || !t40_dfg || ev == t40_dfg_ev)
+	if (!regtrace_t40_defog_active || ev == t40_dfg_ev)
 		return;
-	t40_dfg_ev = ev;
-	t40_dfg_update_levels(t40_dfg);
+	T40_STAT_EVENT_LOCK();	/* a second stream start may have taken the context away */
+	if (regtrace_t40_defog_active && t40_dfg) {
+		t40_dfg_ev = ev;
+		t40_dfg_update_levels(t40_dfg);
+	}
+	T40_STAT_EVENT_UNLOCK();
 }
 
 /* unhook IRQ 10 / event 4, free the state (module exit, re-init) */

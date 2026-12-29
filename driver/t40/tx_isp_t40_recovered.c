@@ -7301,6 +7301,7 @@ static bool regtrace_t40_awb_ctd;   /* T40-AWB-CTD: run the lifted tisp_awb_ct_d
 module_param_named(t40_awb_ctd, regtrace_t40_awb_ctd, bool, 0644);
 static unsigned int regtrace_t40_awb_proc_stages = 0xffU;   /* T40-AWB-STAGES bisect: 1 par_update 2 spec_calculate 4 alogrithm 8 set_gain 16 event13 */
 t40_bringup_param_named(t40_awb_proc_stages, regtrace_t40_awb_proc_stages, uint, 0644);
+static int regtrace_t40_running_mode_apply(uint32_t mode);
 static int regtrace_t40_tuning_set_running_mode(uint32_t mode);
 static uint32_t t40_aex_mean;                    /* AEX log: mean at tune2 entry */
 int32_t fix_point_mult2_32(int32_t arg1, int32_t arg2, int32_t arg3);
@@ -8759,6 +8760,10 @@ static spinlock_t t40_osd_slot_lock T40C2 = __SPIN_LOCK_UNLOCKED(t40_osd_slot_lo
  * Order: regtrace_tx_isp_open_lock -> t40_pipe_mutex -> t40_pset_replay_lock, regtrace_t40_running_mode_lock,
  * t40_ae_pass_mutex, t40_ccm_attr_lock, ... -> t40_ccm_state_lock -> spinlocks.  Nothing may take t40_pipe_mutex while it
  * holds one of the locks right of it (tests/check_t40_lock_order_2120.sh).
+ *
+ * regtrace_t40_running_mode_lock: the active bank and the blocks built from it - held by a day/night switch and by the whole
+ *   block init, which frees and rebuilds the contexts.  An AE pass and the frame-done follow only try it.
+ * t40_stat_event_lock, t40_adr_lock: innermost, from the look at the LCE / defog / ADR context to the last access.
  */
 static struct mutex t40_pipe_mutex T40C2 = __MUTEX_INITIALIZER(t40_pipe_mutex);
 static struct task_struct *t40_pipe_owner T40C2;
@@ -12380,7 +12385,7 @@ static int regtrace_isp_block_init_once(const char *where)
     if (t40_runmode_pending_valid) {   /* T40-RUNMODE-DEFER: apply the running mode timps set before the tuning context existed */
         int rm_ret;
         t40_runmode_pending_valid = false;
-        rm_ret = regtrace_t40_tuning_set_running_mode(t40_runmode_pending);
+        rm_ret = regtrace_t40_running_mode_apply(t40_runmode_pending);
         printk(KERN_INFO "tx_isp_t40_recovered: running_mode=%u applied at AE init ret=%d\n", t40_runmode_pending, rm_ret);
     }
     printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init after-ae where=%s ae_ret=%d\n",
@@ -12655,13 +12660,25 @@ static int regtrace_isp_block_init_once(const char *where)
     return regtrace_isp_block_init_adr_ret;
 }
 
+/* A day/night switch refreshes the same blocks from the same bank, and the init frees their old contexts: one after the
+ * other. */
+static int regtrace_isp_block_init_sync(const char *where)
+{
+    int ret;
+
+    mutex_lock(&regtrace_t40_running_mode_lock);
+    ret = regtrace_isp_block_init_once(where);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
+    return ret;
+}
+
 static void t40_pset_replay(const char *where);
 
 static void regtrace_isp_block_init_workfn(struct work_struct *work)
 {
     (void)work;
     t40_pipe_lock();    /* #2120: the replay below reaches the MSCA sets; take it before t40_pset_replay_lock */
-    (void)regtrace_isp_block_init_once("frame-done-work");
+    (void)regtrace_isp_block_init_sync("frame-done-work");
     t40_pset_replay("frame-done-work");   /* #1360: a block init that waited for the tuning blob */
     t40_pipe_unlock();
 }
@@ -20936,7 +20953,8 @@ static void t40_dn_csc_request(uint32_t mode)
     csc_switch = 1;
 }
 
-static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
+/* with regtrace_t40_running_mode_lock held: the block init applies a waiting mode while it holds the lock */
+static int regtrace_t40_running_mode_apply(uint32_t mode)
 {
     uint32_t previous;
     void *active;
@@ -20946,18 +20964,13 @@ static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
     if (mode > 1U)
         return -EINVAL;
 
-    mutex_lock(&regtrace_t40_running_mode_lock);
     previous = READ_ONCE(regtrace_running_mode);
-    if (mode == previous) {
-        mutex_unlock(&regtrace_t40_running_mode_lock);
+    if (mode == previous)
         return 0;
-    }
     active = (void *)(uintptr_t)tparamsN[0];
     selected = (void *)(uintptr_t)(mode ? tparams_night : tparams_day);
-    if (!selected || !active) {
-        mutex_unlock(&regtrace_t40_running_mode_lock);
+    if (!selected || !active)
         return -ENODEV;
-    }
     if (mode && !previous) {
         regtrace_day_awb_rgain =
             READ_ONCE(regtrace_awb_grayworld_last_rgain);
@@ -21011,12 +21024,21 @@ static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
            "tx_isp_t40_recovered: running mode %s->%s day-wb=0x%x/0x%x ret=%d\n",
            previous ? "night" : "day", mode ? "night" : "day",
            regtrace_day_awb_rgain, regtrace_day_awb_bgain, ret);
-    mutex_unlock(&regtrace_t40_running_mode_lock);
     /* The mode is applied at this point.  The block initializers return a
      * positive status (1) on success paths; the ioctl must report only real
      * errors, otherwise libimp/timps log "SetISPRunningMode failed (rc=1)"
      * for every successful day/night switch. */
     return ret > 0 ? 0 : ret;
+}
+
+static int regtrace_t40_tuning_set_running_mode(uint32_t mode)
+{
+    int ret;
+
+    mutex_lock(&regtrace_t40_running_mode_lock);
+    ret = regtrace_t40_running_mode_apply(mode);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
+    return ret;
 }
 
 /* T40-AE-API: GetAeExprInfo in the vendor T40 1.3.1 layout (220 bytes; the T41 1.2 packer used
@@ -44105,7 +44127,7 @@ int64_t tisp_main_init(uintptr_t a0, uint32_t a1)
             ret = subret;
     }
 
-    subret = regtrace_isp_block_init_once("tisp_main_init");
+    subret = regtrace_isp_block_init_sync("tisp_main_init");
     if (subret && subret != -ENOENT && !ret)
         ret = subret;
 
@@ -55362,12 +55384,17 @@ int64_t tisp_lce_get_show_data(uintptr_t lce_ctx, uintptr_t unused)
 int32_t tisp_lce_param_array_get(uint32_t bank, uint32_t dst_addr, uintptr_t len_addr)
 {
     /* OEM 0x4ce50: get_show_data(awdr, save); memcpy(dst, tool, 984); *len = 984 (see tisp_lce_get_show_data) */
-    struct t40_lce_ctx *c = t40_lce;
+    struct t40_lce_ctx *c;
 
-    if (bank != 0 || !c || !dst_addr)
+    T40_STAT_EVENT_LOCK();
+    c = t40_lce;
+    if (bank != 0 || !c || !dst_addr) {
+        T40_STAT_EVENT_UNLOCK();
         return -1;
+    }
     tisp_lce_get_show_data((uintptr_t)c, 0);
     memcpy((void *)(uintptr_t)dst_addr, c->tool, T40_LCE_TOOL_BYTES);
+    T40_STAT_EVENT_UNLOCK();
     if (len_addr)
         *(uint32_t *)len_addr = T40_LCE_TOOL_BYTES;
     return 0;
@@ -55379,14 +55406,19 @@ int32_t tisp_lce_param_array_set(uint32_t bank, uint32_t src_addr)
     /* #agg54: OEM 0x4cef0 on the C LCE state: memcpy(tool, src, 984); tool_to_awdr + awdr_to_used
      * (t40_lce_load_params); lce_data_refresh_flag = used+112 ? 2 : 4; tisp_lce_draw_lines (debug
      * overlay, not in the C LCE).  The lifted body copied into lce_main_tool_para (0 = NULL). */
-    struct t40_lce_ctx *c = t40_lce;
+    struct t40_lce_ctx *c;
+    int32_t ret = -1;
 
-    if (bank != 0 || !c || !src_addr)
-        return -1;
-    memcpy(c->tool, (const void *)(uintptr_t)src_addr, T40_LCE_TOOL_BYTES);
-    t40_lce_load_params(c);
-    t40_lce_refresh = *(const uint32_t *)((const uint8_t *)&c->par + 112) ? 2 : 4;
-    return 0;
+    T40_STAT_EVENT_LOCK();
+    c = t40_lce;
+    if (bank == 0 && c && src_addr) {
+        memcpy(c->tool, (const void *)(uintptr_t)src_addr, T40_LCE_TOOL_BYTES);
+        t40_lce_load_params(c);
+        t40_lce_refresh = *(const uint32_t *)((const uint8_t *)&c->par + 112) ? 2 : 4;
+        ret = 0;
+    }
+    T40_STAT_EVENT_UNLOCK();
+    return ret;
 }
 
 /* OEM tisp_lce_get_debug (ko 0x4da38) */
@@ -55743,11 +55775,16 @@ int32_t tisp_defog_deinit(uint32_t sec)
  */
 int32_t tisp_defog_param_array_get(int32_t vinum, int32_t out_buf, int32_t *size_buf)
 {
-    if (vinum != 0 || !out_buf || !size_buf || !regtrace_t40_defog_active || !t40_dfg)
-        return -1;
-    memcpy((void *)(uintptr_t)out_buf, t40_dfg->tool, T40_DFG_TOOL_BYTES);
-    *size_buf = T40_DFG_TOOL_BYTES;
-    return 0;
+    int32_t ret = -1;
+
+    T40_STAT_EVENT_LOCK();
+    if (vinum == 0 && out_buf && size_buf && regtrace_t40_defog_active && t40_dfg) {
+        memcpy((void *)(uintptr_t)out_buf, t40_dfg->tool, T40_DFG_TOOL_BYTES);
+        *size_buf = T40_DFG_TOOL_BYTES;
+        ret = 0;
+    }
+    T40_STAT_EVENT_UNLOCK();
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005281c origin=fragment_seed original=tisp_defog_param_array_set */
