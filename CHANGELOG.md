@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T31: parameter sets of the tuning tool take effect like stock (openimp #1911)
+
+- YDNS: after the last list of the block (id 0x3f4) stock writes the YDNS registers (tx-isp-t31.ko 0x5897c). Ours stored
+  the lists only, so a change showed when the gain moved next, not at once.
+- Sharpen: every set refreshes with the last gain + 0x200 (0x2d6a8), ours used the last gain itself.
+- BCSH id 0x3cc stores one word (0x2b780), ours five and so the live limits of the last update.
+- Only the tuning tool uses these paths; the picture of a normal stream does not change.
+- Tests: `t31_binoracle_pa1911` (BCSH / sharpen / YDNS get and set over all ids, `tisp_s_wb_mode`, against the stock module,
+  12 mutants); `t31_intp_pairs_1911_check` (all 523 interpolated values read the list the stock reads, 4 mutants).
+
 ## 2026-12-29: T31: TX_ISP_T31_EXPORT_ALL=y builds again (openimp #2604)
 
 - The option turns every `EXPORT_SYMBOL` of the driver on. 74 of them named functions that are gone: 48 stopped the build,
