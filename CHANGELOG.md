@@ -184,6 +184,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: T41 anti-flicker over a sensor restart, until the last close (openimp #2608)
+
+- The core init that ends a sensor session also dropped the request of `SetAntiFlickerAttr`, so anti-flicker was off after a
+  sensor off / on with the tuning node open; a value set after that reached the next application. Only the last close of
+  /dev/isp-m0 drops the request now, as docs/BEYOND_VENDOR.md says. Test: `t41_antiflick_keep_2579_check` runs the
+  sequences off / on, close / open, day / night, two handles, slake (11 mutants, red on the old code).
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
