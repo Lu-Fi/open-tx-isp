@@ -23,7 +23,7 @@ if [ "$2" = --mutate ]; then
 		w=$(mktemp -d)
 		sed "$m" "$t" > "$w/tx_isp_core.c"
 		cmp -s "$t" "$w/tx_isp_core.c" && { echo "check_t31_wdr_state_1813: mutation did not apply: $m"; rm -rf "$w"; exit 1; }
-		if T31_VENDOR_KO= sh "$0" "$w" >/dev/null 2>&1; then echo "check_t31_wdr_state_1813: mutant not caught: $m"; rm -rf "$w"; exit 1; fi
+		if T31_VENDOR_KO= T31_OEM_KO= sh "$0" "$w" >/dev/null 2>&1; then echo "check_t31_wdr_state_1813: mutant not caught: $m"; rm -rf "$w"; exit 1; fi
 		rm -rf "$w"; n=$((n + 1))
 	done
 	echo "check_t31_wdr_state_1813: $n mutants caught"; exit 0
@@ -89,5 +89,12 @@ if [ -n "$T31_VENDOR_KO" ]; then
 	$OD -d --no-show-raw-insn --start-address=0x66df4 --stop-address=0x66e00 "$T31_VENDOR_KO" |
 		grep -c -E 'sw	zero,(156|172)\(s3\)|sw	zero,380\(s0\)' | grep -qx 3 ||
 		{ echo "check_t31_wdr_state_1813: stock 0x66df4 pin failed"; exit 1; }
+fi
+# the expected values above are what the stock code does: both stock functions run in Unicorn (T31_OEM_KO)
+if [ -r "${T31_OEM_KO:-}" ] && python3 -c "import unicorn, elftools" 2>/dev/null; then
+	python3 "$(dirname "$0")/../tools/ko_emu/oracle_t31_wdr_state_1813.py" "$T31_OEM_KO" ||
+		{ echo "check_t31_wdr_state_1813: the stock module does something else"; exit 1; }
+else
+	echo "check_t31_wdr_state_1813: SKIP stock run (T31_OEM_KO / python3 unicorn+pyelftools missing)"
 fi
 echo "check_t31_wdr_state_1813: ok"
