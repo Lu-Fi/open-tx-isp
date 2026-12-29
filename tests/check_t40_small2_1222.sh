@@ -66,4 +66,5 @@ if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_NOINL_O:-}" ] || ! pyth
 fi
 out=$(python3 "$H/../tools/ko_emu/oracle_t40_small2_1222.py" "$T40_OEM_KO" "$T40_RECOVERED_NOINL_O" --n "${N:-400}" 2>&1)
 [ "$(echo "$out" | grep -c ' 0 mismatches; vendor insns run')" = 5 ] || { echo "$out" | tail -6; echo "check_t40_small2_1222: oracle FAIL"; exit 1; }
+echo "$out" | grep -q "hand spec tx_isp_switch_bin (#2610): 400 cases, 0 wrong" || { echo "$out" | tail -2; echo "check_t40_small2_1222: hand spec FAIL"; exit 1; }
 echo "check_t40_small2_1222: oracle ok (stock == ours, five functions)"
