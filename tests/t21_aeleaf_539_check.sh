@@ -46,20 +46,20 @@ need = {
    "if (limit < it0 + d_it)", "d_it = limit - it0;", "if (limit < *gain + d_gain)", "d_gain = limit - *gain;",
    "*it = (uint32_t)L_fix_point_div_32(q, (uint32_t)L_fix_point_mult3_32(q, f, d_it, d_it, 0), step, d_it, 0) + it0;",
    "g = *gain;", "new_gain = (uint32_t)r + g;"),
- "static uint64_t t21_g_weight(uint32_t af, uint32_t id, uint32_t dst, uint32_t a3, const char *fmt, uint32_t name_off, uint32_t line)\n{": (
+ "static uint64_t t21_g_weight(uint32_t af, uint32_t id, uint32_t dst, uint32_t a3, const char *fmt, const char *name, uint32_t line)\n{": (
    "L_tisp_af_param_array_get(id, dst, T21_VA(&frame[4]), a3, T21_VA(frame));",
    "L_tisp_ae_param_array_get(id, dst, T21_VA(&frame[4]), a3, T21_VA(frame));", "if (frame[4] == 900)",
-   "isp_printf(2, fmt, (const char *)(oem_rodata + name_off), line);"),
+   "isp_printf(2, fmt, name, line);"),
  "static uint64_t t21_s_weight(uint32_t af, uint32_t id, uint32_t blk_off, uint32_t src, uint32_t a3)\n{": (
    "frame[4] = 900;", "memcpy(&tparams[blk_off], (const void *)(uintptr_t)src, 900);",
    "r = L_tisp_af_param_array_set(id, src, T21_VA(&frame[4]), a3, T21_VA(frame));",
    "r = L_tisp_ae_param_array_set(id, src, T21_VA(&frame[4]), a3, T21_VA(frame));"),
  "static uint64_t L_tisp_g_af_weight(uint32_t dst, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)\n{": (
-   "return t21_g_weight(1, 408, dst, a3, oem_str_2280, 6760, 564);",),
+   "return t21_g_weight(1, 408, dst, a3, oem_str_2280, \"tisp_g_af_weight\", 564);",),
  "static uint64_t L_tisp_g_aezone_weight(uint32_t dst, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)\n{": (
-   "return t21_g_weight(0, 16, dst, a3, oem_str_2258, 6736, 539);",),
+   "return t21_g_weight(0, 16, dst, a3, oem_str_2258, \"tisp_g_aezone_weight\", 539);",),
  "static uint64_t L_tisp_g_aeroi_weight(uint32_t dst, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)\n{": (
-   "return t21_g_weight(0, 18, dst, a3, oem_str_2238, 6716, 514);",),
+   "return t21_g_weight(0, 18, dst, a3, oem_str_2238, \"tisp_g_aeroi_weight\", 514);",),
  "static uint64_t L_tisp_s_af_weight(uint32_t src, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)\n{": (
    "return t21_s_weight(1, 408, 86012, src, a3);",),
  "static uint64_t L_tisp_s_aezone_weight(uint32_t src, uint32_t unused_a1, uint32_t unused_a2, uint32_t a3, uint32_t unused_csp)\n{": (
