@@ -4198,6 +4198,10 @@ static bool t23_ae_start_ev(uint32_t q, uint32_t mean, uint32_t target, uint64_t
 	uint32_t num = 1, den = 1;
 	int act;
 
+	if (t23_ae_start.probe) {	/* the first statistics of a short start */
+		*ev_new = (uint64_t)tx_isp_ae_start_judge(&t23_ae_start, mean, target, T23_AES_CLIP, T23_AES_WAIT) << (q & 31);
+		return true;
+	}
 	act = tx_isp_ae_start_step(&t23_ae_start, mean, target, T23_AES_CLIP, ev >= ev_long, T23_AES_WAIT, &num, &den);
 	if (act == TX_ISP_AES_LAW)
 		return false;
