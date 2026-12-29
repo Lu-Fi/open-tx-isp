@@ -5,6 +5,11 @@ Newest first, grouped by date. Everything listed was device-tested on the SoC na
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
 
+## 2026-12-29: T33 shortest exposure 0 of a sensor becomes 1 line (openimp #2181)
+- As stock (0x2ad4c..0x2ad60). cv2005 has 1 in its data, so nothing changes there. The T32 has no such rule.
+- `antiflicker_auto` has no effect while an exposure list is on: documented.
+- Test: `t33_aelist_2181_check` (9 mutants).
+
 ## 2026-12-29: /proc/jz/sensor: unknown sizes read as empty files on every SoC (openimp #2083)
 - `width`, `height`, `fps`, `min_fps` and `max_fps` print nothing for a word of 0, as the stock `sinfo_show` (T32 0x1388..0x141c); so far
   only on T32 / T33. The vendor view then falls back to the values of the sensor module.
