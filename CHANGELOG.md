@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T40 refused lens shading mesh stays bypassed over a day/night switch (openimp #2612)
+
+- A tuning bank whose mesh does not fit the picture was bypassed at the stream start only; the first day/night switch started the
+  block without a mesh. The bypass (TOP bit 1) stays now until a bank with a usable mesh is loaded.
+- A refused table no longer reaches the state that the per-frame gain and colour-temperature follow work on.
+- Test: `check_t40_lsc_refused_2612.sh` (red before, 8 mutants). Host proof only; the shipped sc830ai bin is not affected.
+
 ## 2026-12-29: T40 LCE, defog and ADR context are not freed under a running user (openimp #2611)
 
 - A second stream start frees and rebuilds these contexts. The day/night refresh, the AE gain and exposure updates, the module ratio

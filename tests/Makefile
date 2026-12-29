@@ -6597,3 +6597,9 @@ t41_dev1906_check:
 CHECK_TARGETS += t40_bin_path_2610_check
 t40_bin_path_2610_check:
 	sh ./check_t40_bin_path_2610.sh --mutate ../driver/t40
+
+# openimp #2612: T40 lens shading stays bypassed over a day/night switch without a usable mesh
+.PHONY: t40_lsc_refused_2612_check
+CHECK_TARGETS += t40_lsc_refused_2612_check
+t40_lsc_refused_2612_check:
+	sh ./check_t40_lsc_refused_2612.sh --mutate ../driver/t40
