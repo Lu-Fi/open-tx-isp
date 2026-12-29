@@ -196,6 +196,23 @@ for ptr, lock, unlock, own, least in (
                 seen = reach(g)
                 bad = [x for x in seen if re.search(r'\bmutex_(?:try)?lock|T40_STAT_EVENT_LOCK', body[x])]
                 check(not bad, 'under the lock of %s: %s' % (ptr, path(seen, bad[0]) if bad else ''))
+# the HLDC record (#2613): same rule; the three helpers run under the caller's lock, the day/night step only reads and is kept
+# apart from the init by the running-mode lock (rule 8), the /dev/tisp table only holds the address
+hldc = {'t40_hldc_para', 'tisp_hldc_con_par_cfg', 'tisp_hldc_par_refresh', 'tiziano_hldc_params_refresh'}
+rec = re.compile(r'\b(?:main_hldc_para|sec_hldc_para|%s)\b' % '|'.join(sorted(hldc)))
+users = sorted(f for f in body if rec.search(body[f]) and f not in hldc | {'t40_tisp_par_block', 'regtrace_t40_refresh_daynight_pipeline'})
+check(len(users) == 6, 'users of the HLDC record: %s' % users)
+for f in users:
+    for p, now in regions(f, 'mutex_lock(&t40_hldc_lock)', 'mutex_unlock(&t40_hldc_lock)'):
+        check(now or not rec.search(p), '%s uses the HLDC record without its lock' % f)
+        check(not now or 'return' not in re.findall(r'\w+', p), '%s leaves with the HLDC lock held' % f)
+        for g in {w for w in re.findall(r'\w+', p) if now and w in body}:
+            seen = reach(g)
+            bad = [x for x in seen if re.search(r'\bmutex_(?:try)?lock|T40_STAT_EVENT_LOCK|kmalloc', body[x])]
+            check(not bad, 'under the HLDC lock: %s' % (path(seen, bad[0]) if bad else ''))
+for f in ('tisp_hldc_set_attr', 'tisp_hldc_param_array_get', 'tisp_hldc_param_array_set'):
+    check(re.search(r'if \(!para\) \{\s*(?:isp_printf[^;]*;\s*)?mutex_unlock\(&t40_hldc_lock\);\s*return', body[f]),
+          '%s works on a record that is not there' % f)
 for f, g in (('t40_lce_event', 't40_lce_process'), ('t40_dfg_event', 't40_dfg_process')):
     check(callers[g] == {f} and all(now or g not in p for p, now in regions(f, 'T40_STAT_EVENT_LOCK()', 'T40_STAT_EVENT_UNLOCK()')),
           '%s runs without the lock' % g)
