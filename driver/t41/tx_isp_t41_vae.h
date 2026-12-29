@@ -353,7 +353,7 @@ static void t41_vae_colour_ev_update(u32 channel, const unsigned char *st)
 
 	if (!t41_vae_colour_ev || channel >= 2)
 		return;
-	if (lo == vae_ev_last_lo[channel] && hi == vae_ev_last_hi[channel])
+	if (!(channel == 0 && t41_gate_take(T41_GATE_CEV)) && lo == vae_ev_last_lo[channel] && hi == vae_ev_last_hi[channel])
 		return;					/* 0x1dc14: ev_last / hi compare */
 	vae_ev_last_lo[channel] = lo;
 	vae_ev_last_hi[channel] = hi;
