@@ -30,6 +30,9 @@ run tisp_gsm_main_long_process_api 14/14
 run tisp_gsm_sec_long_process_api 14/14
 run tisp_gamma_deinit 12/12	# openimp #2573
 run tisp_ae_main_deinit 6/6	# openimp #2127: ours also clears the two flicker pointers (GLOBAL c:0)
+run tisp_hldc_main_init 2/2	# openimp #2613: ours holds t40_hldc_lock, the specs name the differences
+run tisp_hldc_param_array_get 1/2	# sensor 1 has no init in ours
+run tisp_hldc_param_array_set 1/2
 [ $bad = 0 ] || exit 1
 if [ "${1:-}" = --mutate ] && [ -r "${T40_KBUILD_CMD:-}" ]; then
 	T=$(mktemp -d) || exit 1
@@ -55,6 +58,17 @@ if [ "${1:-}" = --mutate ] && [ -r "${T40_KBUILD_CMD:-}" ]; then
 	SRC="$T/m.c" sh "$H/t40_recovered_o.sh" --noinline "$T/m.o" || { echo "t40_hand_2505_oracle: mutant does not build"; exit 1; }
 	one tisp_ae_main_deinit "$T/m.o" >"$T/out"
 	grep -q '^t33_binoracle: [0-9]* cases, [1-9]' "$T/out" || { echo "t40_hand_2505_oracle: mutant survived"; exit 1; }
-	echo "t40_hand_2505_oracle: 4/4 mutants killed"
+	hldc() { # function, sed script
+		sed "/^int[0-9]*_t $1(.*)\$/,/^}/$2" "$SRC0" >"$T/m.c"
+		cmp -s "$SRC0" "$T/m.c" && { echo "t40_hand_2505_oracle: mutant changes nothing"; exit 1; }
+		SRC="$T/m.c" sh "$H/t40_recovered_o.sh" --noinline "$T/m.o" || { echo "t40_hand_2505_oracle: mutant does not build"; exit 1; }
+		one "$1" "$T/m.o" >"$T/out"
+		grep -q '^t33_binoracle: [0-9]* cases, [1-9]' "$T/out" || { echo "t40_hand_2505_oracle: mutant survived ($1)"; exit 1; }
+	}
+	SRC0=$H/../driver/t40/tx_isp_t40_recovered.c
+	hldc tisp_hldc_main_init 's/^    main_hldc_para = (uintptr_t)p;$//'
+	hldc tisp_hldc_param_array_get 's/sizeof(\*para));$/28);/'
+	hldc tisp_hldc_param_array_set 's/ + 68U, 3);$/ + 68U, 1);/'
+	echo "t40_hand_2505_oracle: 7/7 mutants killed"
 fi
 echo "t40_hand_2505_oracle: ok"
