@@ -19,9 +19,11 @@ run() {	# run [old]: 0 = pass on both SoCs, 1 = fail, 3 = no build
 		END{exit !(a&&a<b&&b<c)}' || { echo "the exposure is not sent before the ISP starts"; return 1; }
 	for f in t32/tx_isp_t32_ae.c t33/tx_isp_t33_aec.c; do
 		grep -A1 '^	if (!keep)$' $D/$f | grep -q '^		t32_aes.armed = 0;$' && grep -q 'v = t32_ae_start_expo(' $D/$f &&
-			grep -q 'if (v && !t32_core_sensor_expo(v))' $D/$f && grep -q 't32_core_sensor_alloc_again(0, &again);' $D/$f &&
+			grep -A1 '^	if (v)$' $D/$f | grep -q 'usleep_range(us, us + 1000);' && grep -q 'if (v && !t32_core_sensor_expo(v))' $D/$f && grep -q 't32_core_sensor_alloc_again(0, &again);' $D/$f &&
+			grep -q 'tx_isp_ae_start_off(&t32_aes, jiffies);' $D/$f && grep -q 'T3[23]_AEC_HOLD, jiffies, HZ);' $D/$f &&
 			grep -q '^#include "tx_isp_t32_aestart.h"$' $D/$f || { echo "$f: not wired"; return 1; }
 	done
+	grep -A1 '^		if (vi->streaming) {$' $D/t32/tx_isp_t32_core.c | grep -q '^			t32_ae_session_off();' || { echo "the stream-off is not noted"; return 1; }
 	grep -q 't32_aec_start_expo(&ae_last, width, height);' $D/t32/tx_isp_t32_tisp.c || { echo "T32: not called"; return 1; }
 	# the digital gain registers of the last stream
 	[ $(grep -c 't32_hw_wr(T32_AE_REG_[AB], t32_ae_pair(t32_ld32(b->R, 588)));' $D/t32/tx_isp_t32_ae.c) = 2 ] ||
@@ -43,6 +45,18 @@ m() {	# m <file> <sed>
 	n=$((n + 1))
 }
 C=common/tx_isp_ae_start.h; A=t32/tx_isp_t32_aestart.h
+pause_mutants() {	# the pause rule (common header)
+	m $C 's/s->quick = .*/s->quick = 1;/'
+	m $C 's/s->quick = .*/s->quick = 0;/'
+	m $C 's/now - s->off <= (unsigned long)/(long)now <= (long)s->off + (long)/'
+	m $C 's/now - s->off <= (unsigned long)/now <= s->off + (unsigned long)/'
+	m $C 's/now - s->off <= (unsigned long)TX_ISP_AES_PAUSE/now - s->off < (unsigned long)TX_ISP_AES_PAUSE/'
+	m $C 's/s->quick = s->off_valid \&\& /s->quick = /'
+	m $C 's/^	if (!s->live)$/	if (0)/'
+	m $C 's/if (s->brief \&\& /if (0 \&\& /'
+	m $C 's/^	s->brief = 0;$//'
+	m $C 's/ \&\& mean - mean \/ 8 >= clip//'
+}
 m $C 's/if (!s->armed)/if (1)/'
 m $C 's/\*num = target;/*num = mean;/'
 m $C 's/s->wait = wait;$/s->wait = 0;/'
@@ -72,4 +86,9 @@ m $A 's/for (i = 208; i < 368; i += 4)/for (i = 208; i < 288; i += 4)/'
 m $A 's/k->key\[0\] != width/0/'
 m $A 's/return max_it | again << 16;/return expo;/'
 m $A 's/^	t32_aes.armed = 0;$//'
+m t32/tx_isp_t32_core.c '/^			t32_ae_session_off();/d'
+m $A '/^	tx_isp_ae_start_on(/d'
+m $A 's/ \* (fps \& 0xffff) : 0;/ : 0;/'
+m t33/tx_isp_t33_aec.c '/^		usleep_range(us, us + 1000);$/d'
+pause_mutants
 echo "$N: $n mutations killed"
