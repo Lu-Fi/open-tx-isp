@@ -184,6 +184,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: T41 CPM SRBC changes with the interrupts off (openimp #2609)
+
+- `private_reset_tx_isp_module` and the IVDC reset retry change bits of CPM SRBC, a register the USB PHY and VPU drivers use
+  as well. A preemption between the read and the write could undo a bit of the other driver. Each change is now one
+  step with the interrupts off; the written values are those of stock. Test: `check_t41_ivdc_reset_1262.sh` (7 mutants).
+
 ## 2026-12-29: T41 anti-flicker over a sensor restart, until the last close (openimp #2608)
 
 - The core init that ends a sensor session also dropped the request of `SetAntiFlickerAttr`, so anti-flicker was off after a

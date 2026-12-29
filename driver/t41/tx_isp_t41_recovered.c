@@ -15541,6 +15541,19 @@ static int t41_ivdc_reset_wait(volatile uint32_t *regs)
 	return 0;
 }
 
+/* One read-modify-write of CPM SRBC with the interrupts off (openimp #2609): the USB PHY and VPU drivers change their
+ * bits in the same register, an old value written back would undo them. */
+static DEFINE_SPINLOCK(t41_srbc_lock);
+
+static void t41_srbc_change(volatile uint32_t *srbc, uint32_t clear, uint32_t set)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&t41_srbc_lock, flags);
+	*srbc = (*srbc & ~clear) | set;
+	spin_unlock_irqrestore(&t41_srbc_lock, flags);
+}
+
 /*
  * Beyond vendor: a reset that does not finish (0x00 stays 1) survives a clock-off and a module reload.  Pulse the
  * IVDC reset of the CPM (SRBC bit 19, as stock T32 / T33 do on a mode change) and reset once more.
@@ -15554,9 +15567,9 @@ static int t41_ivdc_reset_finish(volatile uint32_t *regs)
 
 	if (!ret)
 		return 0;
-	*srbc |= T41_SRBC_IVDC_RST;
+	t41_srbc_change(srbc, 0, T41_SRBC_IVDC_RST);
 	private_msleep(1);
-	*srbc &= ~T41_SRBC_IVDC_RST;
+	t41_srbc_change(srbc, T41_SRBC_IVDC_RST, 0);
 	regs[0] = 1;
 	ret = t41_ivdc_reset_wait(regs);
 	printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms, CPM reset and retry: %d\n", ret);
@@ -22535,22 +22548,17 @@ int32_t private_reset_tx_isp_module(uint32_t skip)
 {
 	volatile uint32_t *reset_reg =
 		(volatile uint32_t *)(uintptr_t)0xb00000c4U;
-	uint32_t value;
 	int timeout = 500;
 
 	if (skip)
 		return 0;
 
-	value = *reset_reg;
-	*reset_reg = value | 0x00200000U;
+	t41_srbc_change(reset_reg, 0, 0x00200000U);
 
 	while (timeout--) {
-		value = *reset_reg;
-		if (value & 0x00100000U) {
-			value = *reset_reg;
-			*reset_reg = (value & 0xffdfffffU) | 0x00400000U;
-			value = *reset_reg;
-			*reset_reg = value & 0xffbfffffU;
+		if (*reset_reg & 0x00100000U) {
+			t41_srbc_change(reset_reg, 0x00200000U, 0x00400000U);
+			t41_srbc_change(reset_reg, 0x00400000U, 0);
 			return 0;
 		}
 		private_msleep(2);

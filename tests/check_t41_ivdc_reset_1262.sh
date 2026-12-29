@@ -47,13 +47,21 @@ m = re.search(r'\nstatic int t41_ivdc_reset_wait\(volatile uint32_t \*regs\)\n\{
 d = re.search(r'#define T41_IVDC_RESET_SPINS [^\n]*', s)
 f = re.search(r'\nstatic int t41_ivdc_reset_finish\(volatile uint32_t \*regs\)\n\{.*?\n\}\n', s, re.S)
 b = re.search(r'#define T41_SRBC_IVDC_RST[^\n]*', s)
-if not m or not d or not f or not b: print('t41_ivdc_reset_1262: function missing'); sys.exit(1)
+g = re.search(r'\nstatic void t41_srbc_change\(volatile uint32_t \*srbc, uint32_t clear, uint32_t set\)\n\{.*?\n\}\n', s, re.S)	# openimp #2609
+p = re.search(r'\nint32_t private_reset_tx_isp_module\(uint32_t skip\)\n\{.*?\n\}\n', s, re.S)
+if not m or not d or not f or not b or not p: print('t41_ivdc_reset_1262: function missing'); sys.exit(1)
+if not g or re.search(r'^\s*\*(srbc|reset_reg)\s*[|&]?=[^=]', f.group(0) + p.group(0), re.M): print('t41_ivdc_reset_1262: CPM SRBC changed outside t41_srbc_change'); sys.exit(1)
 open(sys.argv[2], 'w').write('#include <stdint.h>\n#include <stdio.h>\n#define ETIMEDOUT 110\nstatic volatile uint32_t fake[0x100];\nstatic unsigned int clear_after, calls;\nstatic void udelay(unsigned int us){(void)us; if (++calls == clear_after) fake[0] &= ~1U;}\n' + d.group(0) + '\n' + m.group(0) + '''
 #define KERN_WARNING
 #define printk(...) do { } while (0)
 static volatile uint32_t cpm_srbc; static int cures, pulses;
-static void private_msleep(unsigned int ms){ if (ms && cpm_srbc == (0x80000U | 0x100U)) { pulses++; if (cures) { fake[0] = 0x100; clear_after = calls + 3; } } }
-''' + b.group(0) + f.group(0).replace('0xb00000c4U', '&cpm_srbc') + '''
+/* another driver flips its bit 3 right before and after the interrupts are off */
+static int locked, t41_srbc_lock, reset_polls; static uint32_t other;
+#define foreign() (other ^= 8, cpm_srbc ^= 8)
+#define spin_lock_irqsave(l, f) (foreign(), (void)(l), (f) = 1, locked++)
+#define spin_unlock_irqrestore(l, f) ((void)(l), (void)(f), locked--, foreign())
+static void private_msleep(unsigned int ms){ if (ms == 2 && ++reset_polls == 3) cpm_srbc |= 0x100000U; if (ms == 1 && cpm_srbc == (0x80000U | 0x100U)) { pulses++; if (cures) { fake[0] = 0x100; clear_after = calls + 3; } } }
+''' + b.group(0) + g.group(0) + (f.group(0) + p.group(0)).replace('0xb00000c4U', '&cpm_srbc') + '''
 int main(void){
  int r;
  fake[0]=1; clear_after=0; calls=0; r=t41_ivdc_reset_wait(fake);
@@ -66,9 +74,14 @@ int main(void){
  cpm_srbc=0x100; fake[0]=1; clear_after=5; calls=0; r=t41_ivdc_reset_finish(fake);
  if (r != 0 || pulses) { printf("good reset: r=%d pulses=%d\\n", r, pulses); return 1; }
  fake[0]=1; clear_after=0; calls=0; cures=1; r=t41_ivdc_reset_finish(fake);	/* stuck until the CPM pulse (#2597 lab) */
- if (r != 0 || pulses != 1 || cpm_srbc != 0x100 || fake[0] || calls != T41_IVDC_RESET_SPINS + 3) { printf("stuck, CPM reset: r=%d pulses=%d srbc=%#x calls=%u\\n", r, pulses, cpm_srbc, calls); return 1; }
+ if (r != 0 || pulses != 1 || cpm_srbc != 0x100 || other || locked || fake[0] || calls != T41_IVDC_RESET_SPINS + 3) { printf("stuck, CPM reset: r=%d pulses=%d srbc=%#x calls=%u\\n", r, pulses, cpm_srbc, calls); return 1; }
  fake[0]=1; clear_after=0; calls=0; cures=0; pulses=0; r=t41_ivdc_reset_finish(fake);
  if (r != -ETIMEDOUT || pulses != 1 || cpm_srbc != 0x100) { printf("dead block: r=%d pulses=%d\\n", r, pulses); return 1; }
+ cpm_srbc=0x40; other=0; reset_polls=0;	/* stop request, ack, reset pulse: every write keeps the foreign bits */
+ if (private_reset_tx_isp_module(1) || cpm_srbc != 0x40) { printf("skip\\n"); return 1; }
+ if (private_reset_tx_isp_module(0) || reset_polls != 3 || cpm_srbc != (0x100040U | other) || locked) { printf("isp reset: srbc=%#x other=%#x polls=%d\\n", cpm_srbc, other, reset_polls); return 1; }
+ cpm_srbc=0x40; other=0; reset_polls=1000;
+ if (private_reset_tx_isp_module(0) != -1 || cpm_srbc != (0x200040U | other)) { printf("isp reset timeout: srbc=%#x\\n", cpm_srbc); return 1; }
  return 0; }
 ''')
 PY
@@ -129,10 +142,11 @@ if [ $MUT = 1 ]; then
   if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: #1338 re-spin mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: #1338 re-spin mutation caught"
   # the CPM reset after a stuck block reset: no pulse, pulse never released, no second reset, wrong bit
-  for m in 's/^\t\*srbc |= T41_SRBC_IVDC_RST;//' 's/^\t\*srbc &= ~T41_SRBC_IVDC_RST;//' '/^\t\*srbc &= ~T41_SRBC_IVDC_RST;/{n;d}' 's/^\(#define T41_SRBC_IVDC_RST.*\)19)/\118)/'; do
+  for m in 's/^\tt41_srbc_change(srbc, 0, T41_SRBC_IVDC_RST);//' 's/^\tt41_srbc_change(srbc, T41_SRBC_IVDC_RST, 0);//' '/^\tt41_srbc_change(srbc, T41_SRBC_IVDC_RST, 0);/{n;d}' 's/^\tspin_lock_irqsave(&t41_srbc_lock, flags);/\tflags = 0;/' \
+    's/^\tt41_srbc_change(reset_reg, 0, 0x00200000U);//' 's/^\t\t\tt41_srbc_change(reset_reg, 0x00200000U, 0x00400000U);/\t\t\tt41_srbc_change(reset_reg, 0, 0x00400000U);/' 's/^\t\t\tt41_srbc_change(reset_reg, 0x00400000U, 0);//' 's/^\(#define T41_SRBC_IVDC_RST.*\)19)/\118)/'; do
     T=$(mktemp); sed "$m" "$F" > "$T"
     cmp -s "$F" "$T" && { echo "t41_ivdc_reset_1262: CPM mutation did not apply: $m"; rm -f "$T"; exit 1; }
     if host "$T" >/dev/null 2>&1; then echo "t41_ivdc_reset_1262: CPM mutation NOT caught: $m"; rm -f "$T"; exit 1; fi
     rm -f "$T"
-  done; echo "t41_ivdc_reset_1262: 4 CPM reset mutations caught"
+  done; echo "t41_ivdc_reset_1262: 7 CPM reset mutations caught"
 fi
