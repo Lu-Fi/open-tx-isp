@@ -84,6 +84,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
 - Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
 
+## 2026-12-29: T21: pictures 2 and 3 of a session are not too bright any more (openimp #2605, beyond vendor)
+
+- The first picture of the sensor after its stream-on is black. The ADR (local tone mapping) computed its curves from the
+  statistics of that picture, so the next two pictures were 1.5 x too bright. A session that goes on from the last exposure
+  writes the curves of the last ADR run again and leaves out the first two runs. Found with `adr_bypass=1` (no peak).
+- .24, luma of the first pictures: restart in a lit room 4 90 93 99 98 98 (before 1 155 163 93 102 102), in the dark
+  1 14 16 16 16 (before 0 14 15 19 17).
+- Test: `t21_ae_session_2533.py` (42 mutants).
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed

@@ -36,8 +36,10 @@ fb = fb[:fb.index("\n}\n", fb.index("L_Tiziano_defog_fpga(uint32_t a0"))]
 if re.search(r"L_dispatch(_adr|_fx)?\(", fb): bad.append("L_Tiziano_defog_fpga / its helpers call through a dispatcher")
 for t in ("L_fix_point_div_32(10,", "L_fix_point_mult2_32(10,", "L_fix_point_add_32(10,"):
     if t not in fb: bad.append("L_Tiziano_defog_fpga without a direct %s call" % t)
-# readable L_tisp_adr_process (openimp #539): direct system_reg_write calls
-b = s[s.index("static uint64_t L_tisp_adr_process(uint32_t p0"):]; b = b[:b.index("\n}\n")]
+# readable L_tisp_adr_process (openimp #539) with t21_adr_regs (#2605): direct system_reg_write calls
+p = s[s.index("static uint64_t L_tisp_adr_process(uint32_t p0"):]; p = p[:p.index("\n}\n")]
+b = s[s.index("static void t21_adr_regs(void)\n{"):]; b = p + b[:b.index("\n}\n")]
+if "\tt21_adr_regs();" not in p: bad.append("L_tisp_adr_process does not write its registers")
 if re.search(r"L_dispatch(_adr|_fx)?\(", b): bad.append("L_tisp_adr_process calls through a dispatcher")
 if b.count("system_reg_write(") < 10: bad.append("L_tisp_adr_process lost its direct system_reg_write calls")
 d = body("L_dispatch_adr")
@@ -52,7 +54,7 @@ if [ "${1:-}" = "--mutate" ]; then
 	T=$(mktemp -d); trap 'rm -rf $T' EXIT; k=0
 	for e in 's/^\t\tL_subsection((uint32_t)(uintptr_t)knee_tab\[i\],/\t\tL_dispatch((uint32_t)(uintptr_t)\&L_subsection, (uint32_t)(uintptr_t)knee_tab[i],/' 's/return (int32_t)L_fix_point_div_32(10, /return (int32_t)L_dispatch((uint32_t)(uintptr_t)\&L_fix_point_div_32, 10, /' \
 		's/\tsystem_reg_write(0xda8, /\tL_dispatch((uint32_t)(uintptr_t)\&system_reg_write, 0xda8, /' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
-		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)caller_sp;$/\tstatic int32_t dist[512];\n&/'; do
+		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)caller_sp;$/\tstatic int32_t dist[512];\n&/' 's/^\tt21_adr_regs();$//'; do
 		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
 		cmp -s "$SRC" $T/m.inc && { echo "check_t21_adr_dispatch_1482: mutation $k not applied"; exit 1; }
 		if guard $T/m.inc 2>/dev/null; then echo "check_t21_adr_dispatch_1482: FAIL (mutant $k survived)"; exit 1; fi
