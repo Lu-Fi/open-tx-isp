@@ -10739,6 +10739,7 @@ int32_t aisp_core_debug_show(void *sfile)
 static struct mutex t41_tuning_open_mutex __attribute__((section(".data..t41_h1"))) =
 	__MUTEX_INITIALIZER(t41_tuning_open_mutex);
 static unsigned int t41_tuning_open_count __attribute__((section(".data..t41_h1")));
+static u32 t41_vae_antiflick_user;	/* last SetAntiFlickerAttr: BIT(31) | mode | frequency << 8, 0 = none */
 
 static char *t41_tuning_core_state(uintptr_t file)
 {
@@ -10774,6 +10775,8 @@ int32_t isp_core_tunning_release(uint32_t node, uintptr_t filp)
 		tisp_disable_tuning();
 		*(uint32_t *)(void *)(tun + 148) = 2;
 	}
+	if (!t41_tuning_open_count)	/* here only: a sensor restart runs tisp_disable_tuning() too (openimp #2608) */
+		WRITE_ONCE(t41_vae_antiflick_user, 0);
 	mutex_unlock(&t41_tuning_open_mutex);
 	return 0;
 }
@@ -13984,7 +13987,6 @@ static int t41_dn_bank = 0x3fffff;
 module_param(t41_dn_bank, int, 0644);
 MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib, 20 ae + defog at the next AE frame, 21 hldc); 0 = off");
 static u32 t41_dn_frame_pending;	/* BIT(31) | mode: AE + defog part, AE frame worker */
-static u32 t41_vae_antiflick_user;	/* last SetAntiFlickerAttr: BIT(31) | mode | frequency << 8, 0 = none */
 static u32 t41_vae_antiflick_pending;	/* the AE frame worker writes it to the AE bank with its next frame */
 static unsigned int t41_clm;
 static void t41_clm_frame(unsigned int ct);
@@ -37855,7 +37857,6 @@ void tisp_disable_tuning(void)
 	if (tisp_tattr) {
 		private_vfree((const void *)(uintptr_t)tisp_tattr);
 		tisp_tattr = 0;
-		WRITE_ONCE(t41_vae_antiflick_user, 0);
 	}
 }
 
