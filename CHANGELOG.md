@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T32 / T33: a restart within 5 s keeps the exact exposure (openimp #2591, beyond vendor)
+
+- The short start after a night exposure is only for a pause of more than 5 s between two streams (jiffies of the
+  stream-off, wrap safe). A streamer restart in an unchanged dark room had 4 (T32) or 5 (T33) black pictures, now none.
+- The ISP starts one picture after the exposure word went to the sensor (33 ms at 30 fps): depending on the phase the first
+  picture still had the sensor's mode table (black in a dark room).
+- If the light came on within the short pause and the picture is white all over, the first cut goes straight to the short
+  exposure.
+- T32 .136, luma of the first pictures: dark restart after 2 s 57 52 50 49 50 (end 55), after 30 s 0 0 0 0 21 55; IR filter
+  opened within 2 s: 253 253 254 254 **50 47 51 55 88** (end 106; before 7 bright pictures and a dip). T33 .122, dark restart
+  after 2 s: 37 33 37 37 37 (end 40).
+- Test: `t3x_ae_lightstep_2591_check` (pauses, limit, jiffies wrap; 44 mutants).
+
 ## 2026-12-29: T32 / T33 stream start: right exposure at once, no overshoot (openimp #2591, beyond vendor)
 
 - The sensor writes its mode table right before its stream-on, the kept exposure went out only with the first frame start

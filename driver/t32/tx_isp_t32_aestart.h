@@ -31,16 +31,18 @@ static inline int t32_ae_start(u32 ch, const u8 *R, u32 sh, t32_u64 X, u32 mean,
 /*
  * The sensor just got its mode table and streams, the ISP does not run yet: the sensor word (lines | again << 16) this
  * stream starts with, 0 = none.  expo = the last word, max_it = the longest integration time, again = the sensor's word
- * for gain 1 (the first picture may still have the mode table, which is close to that).  After a night exposure the kept state becomes the short start, the first AE run decides.
+ * for gain 1.  After a night exposure and more
+ * than 5 s without a stream (now, hz) the kept state becomes the short start, the first AE run decides.
  * The stream-on init takes the state (t32_ae_keep_take); it disarms this if the IQ bin is another one.
  */
 static inline u32 t32_ae_start_expo(struct t32_ae_keep *k, u32 width, u32 height, u32 fps, u32 max_it, u32 expo,
-				    u32 again, u32 wait)
+				    u32 again, u32 wait, unsigned long now, u32 hz)
 {
 	t32_u64 ev;
 	u32 i;
 
 	t32_aes.armed = 0;
+	tx_isp_ae_start_on(&t32_aes, now, hz);
 	if (!k->valid || !expo || k->key[0] != width || k->key[1] != height || k->key[2] != fps)
 		return 0;
 	t32_ae_keep_fit(k, max_it);
@@ -57,6 +59,17 @@ static inline u32 t32_ae_start_expo(struct t32_ae_keep *k, u32 width, u32 height
 	t32_wr32(k->R, 580, 1 << 10);
 	t32_wr32(k->R, 588, 1 << 10);
 	return max_it | again << 16;
+}
+
+/*
+ * The word reaches the sensor while it takes the first picture of its mode table: the ISP starts one picture later (us).
+ * fps: pictures << 16 | seconds.
+ */
+static inline u32 t32_ae_start_frame_us(u32 fps)
+{
+	u32 us = fps >> 16 ? 1000000U / (fps >> 16) * (fps & 0xffff) : 0;
+
+	return us > 200000 ? 200000 : us;
 }
 
 #endif /* TX_ISP_T32_AESTART_H */

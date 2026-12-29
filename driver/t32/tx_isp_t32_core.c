@@ -401,6 +401,7 @@ static int t32_sensor_stream(struct t32_vi *vi, int on)
 			t32_ivdc_stream(0);
 	} else {
 		if (vi->streaming) {
+			t32_ae_session_off();	/* #2591 */
 			t32_hw_stream_off();
 			t32_ivdc_stream(0);
 		}
