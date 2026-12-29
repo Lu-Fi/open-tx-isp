@@ -1,0 +1,14 @@
+# Removed dead lifted T23 code, 2026-12-29 (openimp #2108, finding B-08). Columns: function, stock tx-isp-t23.ko 8237acb1 address (- = not a stock name).
+# In neither the default nor the all-options module (nm); only reached from a file_operations table no node uses, or not at all.
+# Restore: git show <commit>^:driver/t23/tx_isp_t23_core.c (the #2108 dead-code commit of 2026-12-29).
+isp_core_tunning_release	0x5c60
+isp_core_tunning_open	0x5ce4
+isp_core_tunning_unlocked_ioctl	0x9a40
+tisp_enable_tuning	0x64bd0
+tisp_s_defog_enable	0x6730c
+tisp_set_defog_strength	0x67568
+tisp_get_defog_strength	-
+tisp_hldc_quadratic_func	0x4389c
+t23_af_table_word	-
+t23_lsc_word	-
+sign_extend_byte	-
