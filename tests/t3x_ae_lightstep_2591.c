@@ -25,6 +25,20 @@ static u8 T[4096], B[16384], R[4096], P[4096], w[64];
 static int bad;
 static double ev(void) { return t32_ld32(R, 576) * (t32_ld32(R, 580) / 1024.0) * (t32_ld32(R, 588) / 1024.0); }
 static void hist(void) { t32_wr32(B, 7616, t32_ld32(R, 576)); t32_wr32(B, 7620, t32_ld32(R, 580)); t32_wr32(B, 7628, t32_ld32(R, 588)); }
+/* a stream start as the driver does it: the kept state, t32_ae_start_expo before the ISP runs; the sensor word it returns */
+static struct t32_ae_keep K;
+static u32 start(u32 it, u32 ag, u32 dg, u32 max_it)
+{
+	int i;
+
+	memset(&K, 0, sizeof(K));
+	K.valid = true; K.key[0] = 2560; K.key[1] = 1440; K.key[2] = 30;
+	for (i = 0; i < 10; i++)
+		t32_wr64(K.R, 8 * i, ((u64)it * ag * dg >> 20) << 10);
+	for (i = 0; i < 10; i++) { t32_wr32(K.R, 248 + 4 * i, (u64)ag * dg >> 10); t32_wr32(K.R, 288 + 4 * i, dg); t32_wr32(K.R, 328 + 4 * i, ag); }
+	t32_wr32(K.R, 576, it); t32_wr32(K.R, 580, ag); t32_wr32(K.R, 588, dg);
+	return t32_ae_start_expo(&K, 2560, 1440, 30, max_it, it | 77 << 16, 5, WAIT);
+}
 static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, int old, int max_white, int max_settle)
 {
 	double d[16];
@@ -44,10 +58,17 @@ static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, int old, 
 	t32_wr32(R, 576, it); t32_wr32(R, 580, ag); t32_wr32(R, 588, dg);
 	hist();
 	t32_wr32(R, 576, 0); t32_wr32(R, 580, 0); t32_wr32(R, 588, 0);	/* as after the init: the first run allocates */
-	t32_aes.armed = 0;
-	t32_aes_wait = WAIT;
-	if (!old)
-		tx_isp_ae_start_arm(&t32_aes, WAIT);
+	i = start(it, ag, dg, 1310);
+	if (old) {
+		t32_aes.armed = 0;
+	} else {
+		it = t32_ld32(K.R, 576); ag = t32_ld32(K.R, 580); dg = t32_ld32(K.R, 588);
+		if (!i || (i & 0xffff) != it || i >> 16 != (t32_aes.probe ? 5 : 77)) {
+			printf("FAIL: %s: sensor word %#x\n", n, i);
+			bad = 1;
+		}
+		t32_wr32(B, 7616, it); t32_wr32(B, 7620, ag); t32_wr32(B, 7628, dg);
+	}
 	for (i = 0; i <= LAT; i++)
 		d[i] = it * (ag / 1024.0) * (dg / 1024.0);
 	for (i = 1; i <= 120; i++) {
@@ -75,6 +96,26 @@ static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, int old, 
 		bad = 1;
 	}
 }
+/* the state behind the short start, and the starts that have none */
+static void words(void)
+{
+	u32 v, num, den, i;
+
+	v = start(1310, 32768, 8192, 1300);
+	if (v != (1300 | 5 << 16) || t32_aes.probe != 1300 || t32_aes.kept != 1300 * 256)
+		bad = 1, printf("FAIL: night: word %#x probe %u kept %u\n", v, t32_aes.probe, t32_aes.kept);
+	for (i = 0; i < 10; i++)
+		if (t32_ld64(K.R, 8 * i) != 1300 << 10 || t32_ld32(K.R, 248 + 4 * i) != 1024 || t32_ld32(K.R, 288 + 4 * i) != 1024 || t32_ld32(K.R, 328 + 4 * i) != 1024)
+			bad = 1, printf("FAIL: delay line %u\n", i);
+	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 256 || den != 1300)
+		bad = 1, printf("FAIL: still dark: %u / %u\n", num, den);
+	K.valid = false;
+	if (t32_ae_start_expo(&K, 2560, 1440, 30, 1310, 5, 5, WAIT) || t32_aes.armed)
+		bad = 1, printf("FAIL: no kept exposure\n");
+	start(1310, 32768, 8192, 1310);
+	if (t32_ae_start_expo(&K, 1920, 1440, 30, 1310, 5, 5, WAIT) || t32_aes.armed)
+		bad = 1, printf("FAIL: other picture size\n");
+}
 int main(int argc, char **argv)
 {
 	int old = argc > 1;
@@ -83,6 +124,10 @@ int main(int argc, char **argv)
 	scene("same scene", 1000, 1024, 1024, 1000, old, 0, 1);
 	scene("2 x brighter", 1000, 1024, 1024, 500, old, 0, 2 * LAT + 3);
 	scene("12 x brighter", 1310, 4096, 1024, 437, old, 2 * LAT + 1, 2 * LAT + 3);
-	scene("380 x brighter", 1310, 32768, 8192, 884, old, 4 * LAT, 5 * LAT + 3);
+	scene("380 x brighter", 1310, 32768, 8192, 884, old, 0, LAT + 3);
+	scene("100 x brighter", 1310, 32768, 8192, 3300, old, 0, LAT + 3);
+	scene("2000 x brighter", 1310, 32768, 8192, 160, old, 2 * LAT + 2, 3 * LAT + 3);
+	if (!old)
+		words();
 	return bad;
 }

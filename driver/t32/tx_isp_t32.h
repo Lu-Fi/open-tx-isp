@@ -193,6 +193,10 @@ void t32_pf_attach_gib(u8 *sec, u32 bayer);
 struct t32_front_write;
 int t32_pf_attach_rdns(u8 *sec, struct t32_front_write *w);
 int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height);
+struct t32_ae_keep;
+void t32_ae_session_expo(u32 width, u32 height);	/* T32: tx_isp_t32_tisp.c, T33: tx_isp_t33_aec.c */
+u32 t32_aec_start_expo(struct t32_ae_keep *k, u32 width, u32 height);
+u32 t32_core_sensor_max_it(void);
 struct t32_lsc;
 void t32_pf_attach_lsc(const u8 *sec, const struct t32_lsc *s, u32 width, u32 height, u32 bayer, u32 ct);
 void t32_pf_attach_lce(const u8 *sec, u32 width, u32 height);
