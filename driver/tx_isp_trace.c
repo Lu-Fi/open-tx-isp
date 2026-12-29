@@ -12,6 +12,10 @@
 #include <linux/mutex.h>
 #include <linux/math64.h>
 #include <linux/kthread.h>
+#include <linux/sched.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
+#include <linux/sched/task.h>
+#endif
 #include <linux/ktime.h>
 
 #ifndef READ_ONCE
@@ -861,12 +865,16 @@ static void trace_write(const char *fmt, ...)
 	mm_segment_t old_fs;
 #endif
 
-	if (!trace_file)
-		return;
-
 	va_start(args, fmt);
 	len = vsnprintf(buf, sizeof(buf), fmt, args);
 	va_end(args);
+
+	if (!trace_file) {
+		/* no trace file: the promised pr_info fallback (openimp #2086) */
+		if (len > 0)
+			pr_info("isp-trace: %s", buf);
+		return;
+	}
 
 	if (len > 0 && len < sizeof(buf)) {
 		mutex_lock(&trace_file_mutex);
@@ -1143,6 +1151,9 @@ static int __init isp_trace_init(void)
 			pr_warn("isp-trace: failed to start T31 fast reset probe: %ld\n",
 				PTR_ERR(t31_fast_reset_task));
 			t31_fast_reset_task = NULL;
+		} else {
+			/* the thread ends by itself after 4 s: keep its task_struct for kthread_stop() (openimp #2086) */
+			get_task_struct(t31_fast_reset_task);
 		}
 	}
 
@@ -1161,6 +1172,7 @@ static void __exit isp_trace_exit(void)
 	tracing_active = false;
 	if (t31_fast_reset_task) {
 		kthread_stop(t31_fast_reset_task);
+		put_task_struct(t31_fast_reset_task);
 		t31_fast_reset_task = NULL;
 	}
 	cancel_delayed_work_sync(&trace_work);
