@@ -112,6 +112,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The file name handed to SwitchBin always ends within its 64 bytes.
 - Test: `check_t40_bin_path_2610.sh` (red before, 6 mutants) and `user_format_scan.py`. Host proof only.
 
+## 2026-12-29: T40 the colour matrix ends with the session (openimp #2607)
+
+- The BCSH block converts channel 0, and its gamut was the one the last application had set, also in the next session: limited
+  range pictures under a full range stream header. `tisp_main_init` starts with BT.709 full again like stock (0x1e6e0), and
+  the getter reports it (it said 0 = BT.601 before the first set). A set still stays over a day / night switch.
+- Test: `t40_csc_session_2607_check` (host run, 7 mutants). Host proof only.
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
