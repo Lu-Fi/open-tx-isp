@@ -12,6 +12,7 @@ check() {	# $1 = hw.c, $2 = fs.c
 	{ cat "$D"/tx_isp_t32*.h "$1" | grep -E '^#define[[:space:]]+T32_MSCA_[A-Z0-9_]+(\(ch\))?[[:space:]]+[^[:space:]]*[^\\]*$' | sort -u; fn "$D/tx_isp_t32_msca.h" 'static inline u32 t32_msca_size_word('
 	  } > "$W/msca.inc"
 	{ for p in 'static void t32_fs_fmt_attr(' 'int t32_fs_msca_attr(' 'static bool t32_fs_fmt_fits(' 'static int t32_fs_remote_event('; do fn "$2" "$p"; done
+	  fn "$1" 'static bool t32_msca_buf_attr('
 	  echo '#ifdef TX_ISP_T33'; fn "$1" 'static bool t33_msca_list_start('; echo '#else'; fn "$1" 'static bool t32_msca_live_start('; echo '#endif'
 	  fn "$1" 'void t32_hw_msca_start('; } > "$W/body.inc"
 	for v in "" -DTX_ISP_T33; do
@@ -28,9 +29,12 @@ if [ $mut = 1 ]; then
 		cmp -s "$hw" "$W/hw.c" && cmp -s "$fs" "$W/fs.c" && { echo "$n: mutant $t changes nothing: $2"; return; }
 		check "$W/hw.c" "$W/fs.c" > /dev/null 2>&1; [ $? = 1 ] && k=$((k + 1)) || echo "$n: mutant $t survived: $2"
 	}
-	m hw 's/!t32_fs_msca_attr(ch, in_w, in_h, a) || a\[6\] != w ||$/!t32_fs_msca_attr(ch, in_w, in_h, a) ||/'
-	m hw 's/^	    a\[7\] != h || stride </	    stride </'
-	m hw 's/ || a\[6\] != w || a\[7\] != h ||$/ ||/'
+	m hw 's/^	if (a\[6\] == w && a\[7\] == h)$/	if (a[7] == h)/'
+	m hw 's/^	if (a\[6\] == w && a\[7\] == h)$/	if (a[6] == w)/'
+	m hw '/^static bool t32_msca_buf_attr/,/^}/s/^	memset(a, 0,.*/	return false;/'
+	m hw '/^static bool t32_msca_buf_attr/,/^}/s/^	memset(a, 0,.*//'
+	m hw '/^static bool t32_msca_buf_attr/,/^}/s/^	a\[0\] = 1;//'
+	m hw '/^static bool t32_msca_buf_attr/,/^}/s/^	return w <= in_w.*/	return true;/'
 	m hw 's/^	ch_wr(ch, T32_MSCA_CROP_SIZE, size);/	ch_wr(ch, T32_MSCA_CROP_SIZE, in_w << 16 | in_h);/'
 	# the direct start, openimp #2455
 	m hw 's/^	ch_wr(ch, T32_MSCA_CTRL, front_pos);/	ch_wr(ch, T32_MSCA_CTRL, 0);/'

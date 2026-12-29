@@ -5,6 +5,14 @@ Newest first, grouped by date. Everything listed was device-tested on the SoC na
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
 
+## 2026-12-29: T32 T33 a format smaller than its buffer starts on the vendor's scaler path (openimp #2455)
+- A stored format that describes a smaller picture than the buffer used the direct channel start. On the T33 that start delivers
+  no frames at all, and it moved every later channel to the same path. Now the whole sensor picture is scaled to the buffer on
+  the vendor path; if the direct start is still needed on the T33, a log line says so.
+- Device: T33 cv2005, channel 1 such a format, channel 2 with crop / front crop / both: no frames before, all three correct now.
+  T32 gc4653 with the direct start forced: crop, front crop and both show the right section.
+- Test: `check_t32_fmt_fits_2542.sh` (23 mutants).
+
 ## 2026-12-29: T23 scaler curve words are worked out as stock (openimp #1911)
 
 - `tisp_msca_para_calc` wrote slope 0 and shift 8 as constants. Stock (0x1886c..0x188f4) works them out from the four
