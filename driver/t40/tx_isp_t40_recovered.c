@@ -33829,9 +33829,10 @@ int32_t tx_isp_statis_config_s_attr_isra_19(uint32_t vinum, uint32_t user_ptr)
 
 /* Stock tx_isp_switch_bin (ko 0x9f98, .isra.22, 82 insns), the tuning-file switch ioctl of input a0.  The caller
  * hands 68 bytes { given, path[64] }; given == 0 takes the stored path of the input (device + 1364 + 68 * input;
- * stock uses it as the sprintf format).  Only an input in state 4 (device + 296) is switched; the result of
- * tisp_switch_bin is returned and the input is marked as switched (device + 720).  A copy error returns the copy
- * result, an input that is not running returns 0 after its error line. */
+ * stock uses it as the sprintf format, here it is copied: a '%' in the path must not be expanded onto this stack).
+ * Only an input in state 4 (device + 296) is switched; the result of tisp_switch_bin is returned and the input is
+ * marked as switched (device + 720).  A copy error returns the copy result, an input that is not running returns 0
+ * after its error line. */
 uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2)
 {
     uint8_t *dev = *(uint8_t **)(a1 + 268);
@@ -33847,7 +33848,8 @@ uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2)
         return ret;
     }
     if (!req.given)
-        sprintf(req.path, (const char *)(dev + T40_CORE_BIN_PATH + a0 * 68), 0);
+        strlcpy(req.path, (const char *)(dev + T40_CORE_BIN_PATH + a0 * 68), sizeof(req.path));
+    req.path[sizeof(req.path) - 1] = '\0';    /* the caller's name is opened as a file */
     if (*(uint32_t *)(dev + 296 + a0 * 4) != 4) {
         isp_printf(2, t40_1138_18, t40_1138_17, 1193, t40_1138_17, 1193);
         return 0;
@@ -41448,7 +41450,8 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
             return 0;
         }
         core = *(uint32_t *)(*(uint32_t *)(dev + 0x30) + 0x10c);
-        sprintf((char *)&req[1], (const char *)(core + T40_CORE_BIN_PATH + 68 * req[0]));
+        /* stock uses the stored path as the sprintf format; the caller chose that path */
+        strlcpy((char *)&req[1], (const char *)(core + T40_CORE_BIN_PATH + 68 * req[0]), 64);
         if (private_copy_to_user(arg, (int32_t)(uintptr_t)req, 68) != 0) {
             T40_IOC_ERR(T40_IOC_COPY_TO, "tx_isp_get_default_bin_path", 0x736);
             return -EFAULT;
