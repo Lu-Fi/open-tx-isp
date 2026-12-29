@@ -15,6 +15,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: T32 T33 ISP error status, cut RAW snapshot, CSC mode of a frame (openimp #2184)
+- The ISP error interrupts are counted and shown in the ISP info page as stock does ("isp0 debug", overflow, breakfrm); each status
+  bit is logged once per stream-on (stock: one line per interrupt).
+- T32: a RAW snapshot that ends early (signal, timeout) returns after the VIC has finished its frame. Before, up to 2.4 MB were
+  still written into a buffer the caller could already have freed (gc4653: 2 of 16 cut calls, now 0 of 32).
+- DQBUF word 20 is the CSC mode of the frame, as stock; it was a fixed 2.
+- Documented: which vendor module the T33 code follows, and what stays as in stock.
+- Test: `t32_lows_2184_check` (21 mutants, 10 new).
+
 ## 2026-12-29: T32 T33 a format smaller than its buffer starts on the vendor's scaler path (openimp #2455)
 - A stored format that describes a smaller picture than the buffer used the direct channel start. On the T33 that start delivers
   no frames at all, and it moved every later channel to the same path. Now the whole sensor picture is scaled to the buffer on

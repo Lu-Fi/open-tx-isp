@@ -293,6 +293,40 @@ static void t32_vic_count(u32 sta0, u32 sta1)
 }
 #endif
 
+/*
+ * Error status 0x30068 (ispcore_interrupt_service_routine, T32 0xb7988, T33 0xfeab4): all, overflow (bit 5) and
+ * broken frame (bit 4) counters since the module load.  Stock prints one line per interrupt; here a bit is reported
+ * once per stream-on; a lone 0x8000 is left out on the T32.  The core reset behind it is for several sensors only.
+ */
+static u32 t32_isp_errs[3], t32_isp_err_seen;
+#ifdef TX_ISP_T33
+#define T32_ERR_QUIET	0	/* prints every one */
+#else
+#define T32_ERR_QUIET	0x8000
+#endif
+
+static void t32_isp_err_count(u32 err)
+{
+	t32_isp_errs[0]++;
+	t32_isp_errs[1] += !!(err & 0x20);
+	t32_isp_errs[2] += !!(err & 0x10);
+	if ((err & ~t32_isp_err_seen) && err != T32_ERR_QUIET)
+		isp_printf(1, "ispcore: irq-status unusual 0x%08x\n", err);
+	t32_isp_err_seen |= err;
+}
+
+/* isp_info_err (T32 0xb405c, T33 0xfb41c): nothing without an error */
+void t32_isp_err_show(struct seq_file *m)
+{
+	if (!t32_isp_errs[0])
+		return;
+	seq_printf(m, "isp%d debug : %d\n", 0, t32_isp_errs[0]);
+	if (t32_isp_errs[1])
+		seq_printf(m, "isp%d debug overflow : %d\n", 0, t32_isp_errs[1]);
+	if (t32_isp_errs[2])
+		seq_printf(m, "isp%d debug breakfrm : %d\n", 0, t32_isp_errs[2]);
+}
+
 static irqreturn_t t32_isp_irq(int irq, void *dev)
 {
 	u32 sta, done, sta2, msca, sta3, sta4, sta5 = 0;
@@ -330,6 +364,8 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	if (sta2)		/* vendor: error status acknowledged, then the TMO overflow process (#1498) */
 		t33_tmo_overflow();
 #endif
+	if (sta2)
+		t32_isp_err_count(sta2);
 	isp_wr(T32_MSCADONE_CLR, msca);
 	isp_wr(T32_INT3_CLR, sta3);
 	if (T32_SOC_LIST_IRQ)
@@ -1610,6 +1646,16 @@ int t32_hw_csc_get_attr(u32 ch, void *buf)
 	return r;
 }
 #endif
+
+/* tisp_csc_get_full_range (T32 0x8ef60, T33 0xdc268): the CSC mode of the frames, DQBUF flags word (#2184) */
+u32 t32_hw_csc_mode(void)
+{
+#ifdef TX_ISP_T33
+	return csc_para[0] ? t32_front_le32(t33_csc_full + 36) : 0;
+#else
+	return t32_csc_live ? t32_front_le32(t32_csc_full + 36) : 0;
+#endif
+}
 
 static void t32_front_init(void)
 {
@@ -6250,6 +6296,7 @@ void t32_hw_stream_on(void)
 #endif
 	t32_csi_start();
 	t32_hw_stats.stream_ons++;
+	t32_isp_err_seen = 0;
 #ifndef TX_ISP_T33
 	memset(t32_irq_or, 0, sizeof(t32_irq_or));	/* #897: per stream-on */
 	memset(t32_vic_or, 0, sizeof(t32_vic_or));
