@@ -111,6 +111,8 @@ int main(void)
 		adrs = 0; tisp_adr_process(); tisp_adr_process(); OK(!adrs); tisp_adr_process(); OK(adrs == 1 && adrw == 1);	/* #2605: not the statistics of the black picture */
 		UPD[0].pending = 1; t21_ae_session_stream(&sens, 1); OK(sentc == 0x652); UPD[0].pending = 0;	/* only once per session */
 		tisp_adr_process(); OK(adrs == 2);
+		tiziano_ae_init(1080, 1920, 1); t21_ae_session_stream(&sens, 1); tisp_adr_process(); OK(adrs == 2);	/* ends after one ADR run */
+		t21_ae_session_keep = 0; tiziano_ae_init(1080, 1920, 1); OK(BIN); tisp_adr_process(); OK(adrs == 3); t21_ae_session_keep = 1;	/* a stock start: none left out */
 	}
 	return bad;
 }
@@ -152,7 +154,7 @@ MUT = [(H, a, b) for a, b in (
     ('	if (!ret)\n		t21_ae_session_start', '	t21_ae_session_start'), ('	t21_ae_session_step();\n	return ret;', '	return ret;'), ('		t21_ae_session_events();\n', '		;\n'), ('else if (t21_ae_start_first)', 'else'),
     ('	total_gain_old = (u32)LIFT', '	u32 z_ = (u32)LIFT'), ('	again_old = res[3] << 6;\n', ''),
     ('	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);\n', ''), ('		tx_isp_ae_start_off(&t21_ae_start, jiffies);\n		return;', '		return;'), ('		res[1] = 1 << q;	/*', '		/*'),
-    ('		res[2] = exp[2];\n', ''), ('		res[3] = T21_AES_PROBE << q;\n', ''), ('	t21_ae_start_send = false;\n', ''), ('	t21_ae_start_send = true;\n', ''), ('		u[i].pending = 0;\n', ''), ('#define T21_ADR_SKIP	2U', '#define T21_ADR_SKIP	1U'), ('#define T21_ADR_SKIP	2U', '#define T21_ADR_SKIP	3U'), ('		t21_adr_skip--;\n', ''), ('	t21_adr_skip = T21_ADR_SKIP;\n', ''), ('	t21_adr_regs();		/*', '	/*'), ('res[2] << q, res[3], res[1]) >> q))', 'res[2] << q, res[3], res[1])))'))]
+    ('		res[2] = exp[2];\n', ''), ('		res[3] = T21_AES_PROBE << q;\n', ''), ('	t21_ae_start_send = false;\n', ''), ('	t21_ae_start_send = true;\n', ''), ('		u[i].pending = 0;\n', ''), ('#define T21_ADR_SKIP	2U', '#define T21_ADR_SKIP	1U'), ('#define T21_ADR_SKIP	2U', '#define T21_ADR_SKIP	3U'), ('		t21_adr_skip--;\n', ''), ('	t21_adr_skip = T21_ADR_SKIP;\n', ''), ('	t21_adr_skip = 0;	/*', '	/*'), ('	t21_adr_regs();		/*', '	/*'), ('res[2] << q, res[3], res[1]) >> q))', 'res[2] << q, res[3], res[1])))'))]
 
 
 def main():

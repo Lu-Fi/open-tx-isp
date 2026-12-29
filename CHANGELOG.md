@@ -119,6 +119,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the getter reports it (it said 0 = BT.601 before the first set). A set still stays over a day / night switch.
 - Test: `t40_csc_session_2607_check` (host run, 7 mutants). Host proof only.
 
+## 2026-12-29: T21: the ADR of a kept session is proven against stock, no left-out run in a later session (openimp #2605)
+
+- A kept session that ended before its second ADR run left the counter set; the next session left out ADR runs although it
+  started like stock (another sensor mode, `ae_session_keep=0`). The counter is cleared at every session start.
+- `tests/t21_adr_start_2605_check.sh` compares the driver entry with the stock module (all callees run): the two left-out
+  runs write no register and change no word, every later run is equal to stock `tisp_adr_process` (0x275c8), and the curves
+  written before the stream-on are the 163 register writes of the last run. 7 mutants.
+- `tools/ko_emu/hand_t21/tisp_adr_process.spec` replaces the generated spec, which ran into its time limit or met a random counter.
+
 ## 2026-12-29: T21: a white balance mode outside 0..9 ends like stock (openimp #1203)
 
 - `tisp_s_wb_mode` returned -EINVAL for a mode of 10 and up. Stock (0x10cd0) prints the message, keeps the settings, sets
@@ -201,6 +210,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   it while the block address is still in the register.
 - The TMO map workspaces go back when the stream ends, not only at rmmod.
 - Guard: `tests/check_t41_debug_tools_2169.sh`, 6 mutants.
+
 ## 2026-12-29: T21: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
 
 - The kept exposure of a new session waited for the first frame interrupt: two pictures had the mode table of the sensor.
