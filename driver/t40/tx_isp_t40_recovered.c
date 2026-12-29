@@ -12691,14 +12691,37 @@ static int regtrace_isp_block_init_once(const char *where)
     return regtrace_isp_block_init_adr_ret;
 }
 
+/*
+ * openimp #2621 (beyond vendor): the block init builds ADR with the bank defaults, DPC at gain 0x10000 and LCE at gain 0.
+ * Stock keeps its last-value gates too, but seeds the AE again at every core init, so gain and EV always move.  Our AE
+ * keeps its exposure (#2533): hand both out once per block init.  tgain_keep=1 keeps the stock gates.
+ */
+static bool t40_tgain_keep;
+module_param_named(tgain_keep, t40_tgain_keep, bool, 0644);
+MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across sessions (openimp #2621; default 0)");
+static uint32_t t40_ev_stale;           /* taken by t40_main_long_ev_update */
+static void t40_session_gates_open(void)
+{
+    if (t40_tgain_keep)
+        return;
+    mutex_lock(&t40_ae_pass_mutex);     /* the gain fan-out belongs to the AE pass */
+    regtrace_gc4653_tuning_again_update(regtrace_ae_soft_cur_again);
+    mutex_unlock(&t40_ae_pass_mutex);
+    WRITE_ONCE(t40_ev_stale, 1U);       /* the next AWB pass runs the EV fan-out */
+}
+
 /* A day/night switch refreshes the same blocks from the same bank, and the init frees their old contexts: one after the
  * other. */
 static int regtrace_isp_block_init_sync(const char *where)
 {
+    bool ran;
     int ret;
 
     mutex_lock(&regtrace_t40_running_mode_lock);
+    ran = regtrace_isp_block_init_ran;
     ret = regtrace_isp_block_init_once(where);
+    if (!ran && regtrace_isp_block_init_ran)
+        t40_session_gates_open();
     mutex_unlock(&regtrace_t40_running_mode_lock);
     return ret;
 }
