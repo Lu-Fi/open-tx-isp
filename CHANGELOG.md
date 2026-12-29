@@ -119,6 +119,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the getter reports it (it said 0 = BT.601 before the first set). A set still stays over a day / night switch.
 - Test: `t40_csc_session_2607_check` (host run, 7 mutants). Host proof only.
 
+## 2026-12-29: T21: a white balance mode outside 0..9 ends like stock (openimp #1203)
+
+- `tisp_s_wb_mode` returned -EINVAL for a mode of 10 and up. Stock (0x10cd0) prints the message, keeps the settings, sets
+  `awb_moa` (the gains are written once more) and returns 0; the caller drops the return value, so nothing else changes.
+- Test: `check_t21_rev1224` runs every mode against the stock module (`t21pa_wbmode.spec`, 602 cases, before 192 mismatches).
+
 ## 2026-12-29: T21: pictures 2 and 3 of a session are not too bright any more (openimp #2605, beyond vendor)
 
 - The first picture of the sensor after its stream-on is black. The ADR (local tone mapping) computed its curves from the

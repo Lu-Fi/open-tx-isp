@@ -16859,8 +16859,9 @@ int32_t tisp_s_wb_mode(int32_t mode, int32_t val1, int32_t val2)
 
     BUILD_BUG_ON(sizeof(struct t21_wb_internal_view) != 0x1c);
     if ((u32)mode >= 10) {
+	/* stock 0x10cd0: message only, the settings stay, awb_moa is set and 0 returned (openimp #1203) */
 	isp_printf(2, "%s:%d::Can not support this mode!!!\n", "tisp_s_wb_mode", 959);
-	return -EINVAL;
+	goto out;
     }
 
     ACCESS_ONCE(tisp_wb_attr.mode) = mode;
