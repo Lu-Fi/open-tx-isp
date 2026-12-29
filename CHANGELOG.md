@@ -84,6 +84,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
 - Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
 
+## 2026-12-29: T40 LCE, defog and ADR context are not freed under a running user (openimp #2611)
+
+- A second stream start frees and rebuilds these contexts. The day/night refresh, the AE gain and exposure updates, the module ratio
+  controls and the tuning getters used them without the lock of the clean-up. All hold it now.
+- The block init and a day/night switch exclude each other (running-mode lock); a running mode that waited is applied inside the init.
+- Test: `check_t40_lock_order_2120.sh` rules 7 and 8 (red before, 16 new mutants). Found by reading, no crash seen; host proof only.
+
 ## 2026-12-29: T40 default bin path is copied, not used as a format (openimp #2610)
 
 - GetDefaultBinPath and SwitchBin without a name passed the application's path to `sprintf` as the format; a path with `%200d` wrote

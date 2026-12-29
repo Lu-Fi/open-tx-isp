@@ -1636,11 +1636,13 @@ out:
 /* OEM tisp_day_or_night_s_ctrl -> tisp_adr_dn_params_refresh(sensor 0) */
 static int t40_adr_dn_refresh(void)
 {
-	struct t40_adr_ctx *c = t40_adr;
+	struct t40_adr_ctx *c;
 	int16_t *wh;
 
+	mutex_lock(&t40_adr_lock);
+	c = t40_adr;
 	if (!regtrace_t40_adr_active || !c || !tparamsN[0])
-		return 0;
+		goto out;
 	t40_adr_refresh(c);
 	wh = ADR_F16(c, 13);
 	if (wh[0] != (int32_t)t40_adr_width || wh[1] != (int32_t)t40_adr_height) {
@@ -1661,6 +1663,8 @@ static int t40_adr_dn_refresh(void)
 	t40_adr_write_5x5(c);
 	t40_adr_write_ctl(c);
 	t40_adr_write_curves(c);
+out:
+	mutex_unlock(&t40_adr_lock);
 	return 0;
 }
 
@@ -1789,15 +1793,19 @@ static int t40_adr_drc_ratio(void)
 {
 	static const uint8_t tab[7] = { 12, 13, 14, 15, 16, 17, 8 };
 	static const int16_t lim[7] = { 400, 500, 600, 600, 600, 600, 7000 };
-	struct t40_adr_ctx *c = t40_adr;
+	struct t40_adr_ctx *c;
 	const uint8_t *bank = (const uint8_t *)(uintptr_t)tparamsN[0];
 	uint8_t *tune = (uint8_t *)(uintptr_t)tisp_get_tuning();
 	const uint16_t *wo = t40_adr_wdr ? t40_adr_wal_wdr : t40_adr_wal_lin;
 	uint32_t s = 128;
 	int t, i;
 
-	if (!regtrace_t40_adr_active || !c || !bank)
+	mutex_lock(&t40_adr_lock);
+	c = t40_adr;
+	if (!regtrace_t40_adr_active || !c || !bank) {
+		mutex_unlock(&t40_adr_lock);
 		return -ENODEV;
+	}
 	if (tune && *(uint32_t *)(tune + 848))
 		s = tune[852];
 	for (i = 0; i < 11; i++)
@@ -1812,6 +1820,7 @@ static int t40_adr_drc_ratio(void)
 		}
 	t40_adr_ev_changed = 1;
 	/* OEM: tiziano_adr_top_para_refresh, the top table points at the same parameters */
+	mutex_unlock(&t40_adr_lock);
 	return 0;
 }
 
