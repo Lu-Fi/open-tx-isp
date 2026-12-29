@@ -12,6 +12,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the exact exposure as before; `ae_session_keep=0` is the stock start.
 - Test: `t40_ae_session_2533.py`, 54 mutants, with a closed loop over five light levels. Host proof only, no camera run yet.
 
+## 2026-12-29: the T21 module keeps 14 KB less RAM (openimp #2505)
+
+- 12 KB: a copy of the stock `.rodata` and the address map of the lifted code stayed in the module for two tables, three names and
+  three addresses. The tables stand alone with the stock words, the addresses are our objects.
+- 1.5 KB: `tx_isp_t21_recovered.c` compiles its own `static inline` functions as plain static ones (`tx_isp_plain_inline.h`).
+- RAM kept after loading: 643,731 -> 630,206 bytes, stock 615,725. `build_local.sh` refuses a default T21 module above 634,000 bytes
+  (before 647,000).
+- Test: `t21_ram_2505_check` (17 mutants, red before). Host proof only.
+
 ## 2026-12-29: the T23 module keeps 10 KB less RAM (openimp #2505)
 
 - `tx_isp_t23_core.c` compiles its own `static inline` functions as plain static ones (`tx_isp_plain_inline.h`, as on T41). Kernels

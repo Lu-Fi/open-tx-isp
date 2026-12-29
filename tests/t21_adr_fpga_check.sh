@@ -17,10 +17,8 @@ import sys
 s = open(sys.argv[1]).read()
 def cut(start, fn=None):
     a = s.index(start); return s[a:s.index('\n}\n', s.index(fn, a) if fn else a) + 3]
-def line(start):
-    a = s.index(start); return s[a:s.index('\n', a) + 1]
 open(sys.argv[2], 'w').write('\n'.join([
-    line('static const uint8_t oem_rodata['),
+    s[s.index('static const uint32_t t21_pow2_tab['):s.index('};', s.index('static const uint32_t t21_pow2_tab[')) + 3],
     cut('static __always_inline uint32_t t21_lift_call5('),
     cut('static uint64_t L_tisp_math_exp2(uint32_t x, uint32_t q_in'),
     cut('static uint64_t L_fix_point_div_32(uint32_t q, uint32_t a'),

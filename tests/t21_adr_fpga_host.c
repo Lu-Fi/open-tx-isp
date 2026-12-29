@@ -16,8 +16,6 @@
 #define noinline __attribute__((noinline))
 #define __aligned(x) __attribute__((aligned(x)))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
-/* stock .rodata VA (0xc000000 + offset, lift_vamap) -> oem_rodata; tisp_math_exp2 reads its power table that way */
-#define LIFT_XLATE(va) ((uint32_t)(va) - 0xc000000u < 6976u ? (uint32_t)(uintptr_t)oem_rodata + ((uint32_t)(va) - 0xc000000u) : (uint32_t)(va))
 static void __ashldi3(void) { }	/* only the addresses of these two are taken by the lifted helpers */
 static void __lshrdi3(void) { }
 static uint64_t L_fix_point_div_32(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
