@@ -25,3 +25,5 @@ patch 157e1c8f770a2738d05019db3fdf27e2586d5b0c T41: the WDR blocks get the expos
 patch ecbf4e06cdd21c0c856cdfbf1f94e8f6f5e3b1e0 T41: TOP bypass word under one lock, module ratios with an undo, AF part of SetStatisConfig, statistics lock (openimp #2161)
 # #2505 the 2^(i/32) table stands alone instead of an offset into the vendor .rodata copy, the zero words of ta_custom_again_short are a compare with 0; same values, the AE itself unchanged (oracle_t41_ae_c.py --leaf --meter --algo)
 patch 630d3a88bd4d5b009f539677aa0d2ca336cf4010 T41: four small tables instead of two copies of the vendor .rodata (openimp #2505)
+# #2621 the EV gate of the CCM / BCSH follow-up in tx_isp_t41_vae.h opens at a session start; the AE itself unchanged
+patch 501f404776090625fd8801b21a0c66727d406c00 T41 / T33: three last-value gates open again at a session start (openimp #2621)
