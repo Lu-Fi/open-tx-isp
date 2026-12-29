@@ -22,6 +22,7 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 from unicorn import Uc, UC_ARCH_MIPS, UC_MODE_MIPS32, UC_MODE_LITTLE_ENDIAN, UC_HOOK_MEM_WRITE, UC_HOOK_CODE, UC_HOOK_BLOCK, UC_HOOK_MEM_READ_UNMAPPED, UC_HOOK_MEM_WRITE_UNMAPPED, UcError
 from unicorn.mips_const import *
+from unicorn.unicorn_const import UC_ERR_FETCH_UNMAPPED
 
 R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_PC16 = 2, 4, 5, 6, 10
 Result = namedtuple("Result", "v0 v1 writes insns stop")
@@ -50,7 +51,7 @@ DEFAULT_HLE = {
 }
 
 class KoEmu:
-    def __init__(self, path, hle=None, max_insns=5_000_000, hooks=True, exact_insns=None, count_insns=True):
+    def __init__(self, path, hle=None, max_insns=5_000_000, hooks=True, exact_insns=None, count_insns=True, fresh_after_fetch=False):
         self.f = open(path, "rb"); self.elf = ELFFile(self.f)
         self.uc = Uc(UC_ARCH_MIPS, UC_MODE_MIPS32 | UC_MODE_LITTLE_ENDIAN)
         self.hle = dict(DEFAULT_HLE); self.hle.update(hle or {})            # undefined symbol name -> python callable(emu) -> v0
@@ -72,17 +73,30 @@ class KoEmu:
         # (PC not at the return sentinel, no stop), else 0.
         self.exact_insns = exact_insns; self._fast = hooks and not exact_insns; self._count = count_insns or not self._fast
         self._blk = None; self._hooked = set()
-        if hooks:
+        self._hooks = hooks; self.fresh_after_fetch = fresh_after_fetch; self._add_hooks()
+        self.unmapped = None
+        # pristine CPU context: a run that faults in a branch delay slot leaves the branch pending; without a restore the
+        # next emu_start runs one instruction as that delay slot and jumps to the old target (openimp #1825)
+        self._ctx0 = self.uc.context_save()
+
+    def _add_hooks(self):
+        if self._hooks:
             if self._fast:
                 if self._count: self.uc.hook_add(UC_HOOK_BLOCK, self._on_block)
                 self.uc.hook_add(UC_HOOK_CODE, self._on_code, None, STUB, STUB + pg(0x10 * (len(self.stubs) + 2)) - 1)
             else:
                 self.uc.hook_add(UC_HOOK_CODE, self._on_code)
             self.uc.hook_add(UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, self._on_unmapped)
-        self.unmapped = None
-        # pristine CPU context: a run that faults in a branch delay slot leaves the branch pending; without a restore the
-        # next emu_start runs one instruction as that delay slot and jumps to the old target (openimp #1825)
-        self._ctx0 = self.uc.context_save()
+
+    def _fresh_uc(self):
+        # openimp #2377: after a UC_ERR_FETCH_UNMAPPED Unicorn 2.1.4 can segfault in tcg_gen_code on the next emu_start
+        # (T31 vendor module 86b9235f, fast and exact mode).  Opt-in (fresh_after_fetch), because it drops hooks a caller added to self.uc.  Move the memory into a new Uc; the CPU context of every
+        # call is restored from the pristine one anyway.
+        mem = [(b, e + 1 - b, pm, bytes(self.uc.mem_read(b, e + 1 - b))) for b, e, pm in self.uc.mem_regions()]
+        self.uc = Uc(UC_ARCH_MIPS, UC_MODE_MIPS32 | UC_MODE_LITTLE_ENDIAN)
+        for b, n, pm, data in mem:
+            self.uc.mem_map(b, n, pm); self.uc.mem_write(b, data)
+        self._hooked = set(); self._add_hooks(); self._ctx0 = self.uc.context_save()
 
     # ---- loading ----
     def _layout(self):
@@ -256,6 +270,8 @@ class KoEmu:
             self.uc.emu_start(pc, sentinel, count=self.max_insns)
         except UcError as ex:
             self.stop = self.stop or str(ex)
+            fetch_fault = ex.errno == UC_ERR_FETCH_UNMAPPED
+        else: fetch_fault = False
         if self._fast:
             epc = self.get_reg(UC_MIPS_REG_PC)
             if epc == sentinel: pass
@@ -269,7 +285,9 @@ class KoEmu:
                     while j < n and old[j] != new[j]: j += 1
                     self.writes.append((a + i, j - i, int.from_bytes(new[i:j], "little"))); i = j
                 else: i += 1
-        return Result(self.get_reg(UC_MIPS_REG_V0), self.get_reg(UC_MIPS_REG_V1), list(self.writes), self.insns, self.stop)
+        res = Result(self.get_reg(UC_MIPS_REG_V0), self.get_reg(UC_MIPS_REG_V1), list(self.writes), self.insns, self.stop)
+        if fetch_fault and self.fresh_after_fetch: self._fresh_uc()    # opt-in: a new Uc drops foreign hooks added to self.uc
+        return res
 
 if __name__ == "__main__":
     e = KoEmu(sys.argv[1]); fn = sys.argv[2]; a = [int(x, 0) for x in sys.argv[3:]]
