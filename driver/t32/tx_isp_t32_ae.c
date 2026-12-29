@@ -382,6 +382,21 @@ static void aec_af_stat(void)
 /* attached since t32_aec_attach, until the next t32_aec_detach (the second detach of a stop is a no-op) */
 static bool aec_attached;
 
+/* before the stream-on init (t32_ae_session_expo): the exposure of this stream, to the sensor at once (openimp #2591) */
+u32 t32_aec_start_expo(struct t32_ae_keep *k, u32 width, u32 height)
+{
+	u32 again, v;
+
+	t32_core_sensor_alloc_again(0, &again);	/* log2: gain 1 */
+	mutex_lock(&aec_lock);
+	v = t32_ae_start_expo(k, width, height, t32_core_sensor_fps(), t32_core_sensor_max_it(), aec_last_expo, again & 0xffff,
+			      T32_AEC_HOLD);
+	if (v && !t32_core_sensor_expo(v))
+		aec_last_expo = v;
+	mutex_unlock(&aec_lock);
+	return v;
+}
+
 int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep)
 {
 	int ret = 0;
@@ -409,7 +424,8 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep
 	aec_it = aec_ag = 0;
 	aec_wsel[0] = aec_wsel[1] = 0;
 	aec_sent = ~0U;
-	t32_aes.armed = 0;
+	if (!keep)
+		t32_aes.armed = 0;
 	aec_tgain_valid = false;
 	aec_last_tg = 0;
 	memset(&t32_aec_stats, 0, sizeof(t32_aec_stats));
@@ -430,8 +446,10 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones, bool keep
 		aec_it = aec_last_expo & 0xffff;
 		aec_ag = aec_last_expo >> 16;
 		aec_sent = aec_last_expo;
-		t32_aes_wait = T32_AEC_HOLD;
-		tx_isp_ae_start_arm(&t32_aes, T32_AEC_HOLD);	/* the statistics are of the sensor's mode table (#2533) */
+		/* its digital gain too: the registers still have the one of the last stream (openimp #2591) */
+		t32_hw_wr(T32_AE_REG_A, t32_ae_pair(t32_ld32(b->R, 588)));
+		t32_hw_wr(T32_AE_REG_B, t32_ae_pair(t32_ld32(b->R, 588)));
+		t32_hw_wr(T32_AE_REG_E, 0xffffffffU);
 		aec_fs_queue(aec_last_expo);
 	}
 	if (!ret && !aec_task) {

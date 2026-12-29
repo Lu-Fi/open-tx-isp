@@ -8,6 +8,7 @@
  */
 #include "../common/tx_isp_ae_start.h"
 #include "tx_isp_t32_stats.h"
+#include "tx_isp_t32_aekeep.h"
 
 #define T32_AES_CLIP	160U	/* mean (8 bit) of a clipped picture */
 static struct tx_isp_ae_start t32_aes;
@@ -17,9 +18,45 @@ static inline int t32_ae_start(u32 ch, const u8 *R, u32 sh, t32_u64 X, u32 mean,
 {
 	if (ch)
 		return TX_ISP_AES_LAW;
+	if (t32_aes.probe) {	/* the first statistics of a short start: num / den = the exposure for this scene */
+		*den = t32_aes.probe;
+		*num = tx_isp_ae_start_judge(&t32_aes, mean, target, T32_AES_CLIP, t32_aes_wait);
+		return TX_ISP_AES_SCALE;
+	}
 	return tx_isp_ae_start_step(&t32_aes, mean, target, T32_AES_CLIP, X >= (t32_u64)t32_ld32(R, 624) << (sh & 31),
 				    t32_aes_wait, num, den);
 }
 #define T32_AE_START t32_ae_start
+
+/*
+ * The sensor just got its mode table and streams, the ISP does not run yet: the sensor word (lines | again << 16) this
+ * stream starts with, 0 = none.  expo = the last word, max_it = the longest integration time, again = the sensor's word
+ * for gain 1 (the first picture may still have the mode table, which is close to that).  After a night exposure the kept state becomes the short start, the first AE run decides.
+ * The stream-on init takes the state (t32_ae_keep_take); it disarms this if the IQ bin is another one.
+ */
+static inline u32 t32_ae_start_expo(struct t32_ae_keep *k, u32 width, u32 height, u32 fps, u32 max_it, u32 expo,
+				    u32 again, u32 wait)
+{
+	t32_u64 ev;
+	u32 i;
+
+	t32_aes.armed = 0;
+	if (!k->valid || !expo || k->key[0] != width || k->key[1] != height || k->key[2] != fps)
+		return 0;
+	t32_ae_keep_fit(k, max_it);
+	t32_aes_wait = wait;
+	tx_isp_ae_start_arm(&t32_aes, wait);
+	ev = t32_ld64(k->R, 0) >> 10;
+	if (ev >> 32 || !tx_isp_ae_start_probe(&t32_aes, max_it, 1, (u32)ev))
+		return t32_ae_keep_expo(expo, max_it);
+	for (i = 0; i < 10; i++)	/* long EV, then integration time, total / digital / analog gain of the last runs */
+		t32_wr64(k->R, 8 * i, (t32_u64)t32_aes.probe << 10);
+	for (i = 208; i < 368; i += 4)
+		t32_wr32(k->R, i, 1 << 10);
+	t32_wr32(k->R, 576, max_it);
+	t32_wr32(k->R, 580, 1 << 10);
+	t32_wr32(k->R, 588, 1 << 10);
+	return max_it | again << 16;
+}
 
 #endif /* TX_ISP_T32_AESTART_H */

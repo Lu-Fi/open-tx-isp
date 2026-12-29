@@ -181,12 +181,12 @@ def run(src, repo, tmp):
          or order('T32 attach', func(src[T32T], 't32_pf_attach_ae'), 'ae_free();', 'kmemdup(sec', 't32_ae_state_tmpl(ae.b.R);', 't32_ae_keep_take(&ae_last,',
                   'if (keep)', 't32_ae_keep_fit(&ae_last, t32_ld32(ae.S, 72));', 't32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);', 't32_ae_ctx_init(', 't32_aec_attach(&ae.b, ae.S, t32_hw_ae_zones(), keep)')
          or order('T32 sensor', func(src[T32A], 't32_aec_attach'), 'aec_sent = ~0U;', 't32_aes.armed = 0;', 'kthread_run(aec_fs_thread', 'if (!ret && keep && aec_last_expo)',
-                  'aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));', 'aec_it = aec_last_expo & 0xffff;', 'aec_sent = aec_last_expo;', 'tx_isp_ae_start_arm(&t32_aes, T32_AEC_HOLD);', 'aec_fs_queue(aec_last_expo);', 'kthread_run(aec_thread')
+                  'aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));', 'aec_it = aec_last_expo & 0xffff;', 'aec_sent = aec_last_expo;', 'aec_fs_queue(aec_last_expo);', 'kthread_run(aec_thread')
          or order('T32 sent', func(src[T32A], 'aec_fs_thread'), 'if (!t32_core_sensor_expo(v)) {', 'aec_last_expo = v;')
          or order('T33 free', func(src[T33A], 'aec_free'), 'if (aec.b.R && aec_sent != ~0U)', 't32_ae_keep_save(&aec_last, aec.b.R);', 'aec_last_expo = aec_sent;', 'kfree(')
          or order('T33 attach', func(src[T33A], 't33_aec_attach'), 't33_aec_detach();', 'T33_AE_FST_IT', 't32_ae_keep_take(&aec_last,', 'if (keep)',
                   't32_ae_keep_fit(&aec_last, t32_ld32(sblk, 72));', 't33_ae_keep_load(&aec_last, aew_start);', 't33_normal_ae_init(', 't32_aes.armed = 0;', 'if (keep) {', 'aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));',
-                  'aec_it = aec_last_expo & 0xffff;', 'aec_sent = aec_last_expo;', 'tx_isp_ae_start_arm(&t32_aes, T33_AEC_HOLD);', 'aec_expo_queue(aec_sent, 0);', 't33_dg_list_set(', 'out:')
+                  'aec_it = aec_last_expo & 0xffff;', 'aec_sent = aec_last_expo;', 'aec_expo_queue(aec_sent, 0);', 't33_dg_list_set(', 'out:')
          or order('T20 init', func(src[T20F], 'apical_init'), 't20_compact_ae_reset();', 'apical_fw_init('))
     if e:
         return e
@@ -214,8 +214,8 @@ MUT = [
     (T32H, 't32_ld64(k->R, 0) >> 10);\n}\n\n/* T33', 't32_ld64(k->R, 0));\n}\n\n/* T33'), (T32H, '#define T32_AEK_BYTES		608', '#define T32_AEK_BYTES		640'),
     (T32H, 't32_wr32(a, 940, t32_ld32(k->R, 576));', 't32_wr32(a, 940, t32_ld32(k->R, 580));'), (T32H, '	t32_wr32(a, 936, t32_ld32(k->R, 588));\n', ''),
     (T32T, '		t32_ae_keep_load(&ae_last, ae.b.R, ae.b.T);\n', ''), (T32T, '	if (ae.ready)\n		t32_ae_keep_save(&ae_last, ae.b.R);\n', ''),
-    (T32A, '#include "tx_isp_t32_aekeep.h"\n', ''), (T32A, '		aec_fs_queue(aec_last_expo);\n', ''), (T32A, '		tx_isp_ae_start_arm(&t32_aes, T32_AEC_HOLD);', ''), (T32A, '			aec_last_expo = v;\n', ''),
-    (T33A, '		aec_expo_queue(aec_sent, 0);\n', ''), (T33A, '		tx_isp_ae_start_arm(&t32_aes, T33_AEC_HOLD);', ''), (T33A, '		t33_ae_keep_load(&aec_last, aew_start);\n', ''),
+    (T32A, '#include "tx_isp_t32_aekeep.h"\n', ''), (T32A, '		aec_fs_queue(aec_last_expo);\n', ''), (T32A, '			aec_last_expo = v;\n', ''),
+    (T33A, '		aec_expo_queue(aec_sent, 0);\n', ''), (T33A, '		t33_ae_keep_load(&aec_last, aew_start);\n', ''),
     (T32H, '	t32_wr64(k->R, 0, div_u64(t32_ld64(k->R, 0), it) * max_it);\n', ''), (T32H, '	t32_wr32(k->R, 576, max_it);\n', ''), (T32H, '!max_it || it <= max_it', 'it <= max_it'),
     (T32H, 'max_it && (expo & 0xffff) > max_it', '(expo & 0xffff) > max_it'), (T32H, '(expo & 0xffff0000U) | max_it', 'max_it'),
     (T32T, '		t32_ae_keep_fit(&ae_last, t32_ld32(ae.S, 72));\n', ''), (T33A, '		t32_ae_keep_fit(&aec_last, t32_ld32(sblk, 72));\n', ''),
