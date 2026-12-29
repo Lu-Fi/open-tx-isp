@@ -46,4 +46,7 @@ m s.h 's/#define TX_ISP_AES_CLIP	2U/#define TX_ISP_AES_CLIP	400U/'
 m o.inc 's/T23_AES_CLIP	640U/T23_AES_CLIP	100U/'
 m o.inc 's/T23_AES_WAIT	3U/T23_AES_WAIT	1U/'
 m o.inc 's/if (act == TX_ISP_AES_SCALE)/if (0)/'
+m o.inc 's/if (t23_ae_start.probe) {/if (0) {/'
+m o.inc 's/T23_AES_CLIP, T23_AES_WAIT) << (q & 31);/T23_AES_CLIP, T23_AES_WAIT);/'
+m s.h 's/if (s->brief \&\& /if (0 \&\& /'
 echo "$N: $n mutations killed"

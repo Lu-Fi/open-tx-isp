@@ -819,9 +819,25 @@ static unsigned int t23_ae_session_keep = 1;
 module_param_named(ae_session_keep, t23_ae_session_keep, uint, 0644);
 MODULE_PARM_DESC(ae_session_keep, "1: a new streamer session starts from the exposure of the last one (openimp #2529; default), 0: vendor start from the bin");
 
+/* the sensor stops: the pause until the next session decides how that one starts (#2591) */
+static void t23_aelift_stream_off(void)
+{
+	tx_isp_ae_start_off(&t23_ae_start, jiffies);
+}
+
+/* the longest integration time of this sensor mode */
+static uint32_t t23_aelift_max_it(void)
+{
+	return *(const uint16_t *)(const void *)(oem_sensor_info + 0x4c);
+}
+
 /* after the init of a new session; carry = the last _ae_result (it, again, dgain long / short) or NULL */
 static void t23_aelift_session_keep(const uint32_t *carry)
 {
+	uint32_t q = ((const uint32_t *)(const void *)oem__AePointPos)[0] & 31, *res = (uint32_t *)(void *)oem__ae_result;
+	uint32_t max_it = t23_aelift_max_it();
+	uint16_t code = 0;
+
 	((uint32_t *)(void *)oem_IspAeFlag)[0] = 1;	/* stock fast approach (ae0_tune2: ftune_wmeans) */
 	if (!carry)
 		return;
@@ -829,6 +845,14 @@ static void t23_aelift_session_keep(const uint32_t *carry)
 	memcpy(oem__ae_result, carry, sizeof(oem__ae_result));
 	t23_aelift_it = t23_aelift_last[0];	/* sent after the stream on (t23_aelift_stream_packed) */
 	t23_aelift_again = t23_aelift_last[1];
+	/* #2591: a night exposure after a long pause: the longest lines at gain 1, the first AE run decides */
+	if (tx_isp_ae_start_probe(&t23_ae_start, max_it, 1, (uint32_t)((((uint64_t)carry[0] * carry[1] >> q) * carry[2]) >> q))) {
+		t23_aelift_alloc_again(0, &code, 0, 0);
+		res[0] = max_it;
+		res[1] = res[2] = 1U << q;
+		t23_aelift_it = max_it;
+		t23_aelift_again = code;
+	}
 }
 
 static void t23_aelift_session_open(void)
@@ -906,6 +930,7 @@ static void t23_aelift_start(void)
 
 	if (!regtrace_t23_source_ae_oem)
 		return;
+	tx_isp_ae_start_on(&t23_ae_start, jiffies, HZ);
 	/* no AE run of the previous stream is left over */
 	flush_work(&t23_aelift_work);
 	if (!t23_aelift_saved)

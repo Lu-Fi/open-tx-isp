@@ -42,6 +42,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Vendor oracle: 1500 cases, 0 mismatches. Guard: `tests/t23_sensor_ops_2108.py` (12 mutants, red on the old code).
 - README: what `/proc/jz/isp` does not offer compared with stock, and what `frame_path=1` leaves out around a flip.
 
+## 2026-12-29: T23: a night exposure is not used after a long pause (openimp #2591, beyond vendor)
+
+- After a night exposure (more than 8 x the longest integration time) and a pause of more than 5 s a session starts with
+  the longest integration time at gain 1; the first statistics choose the exposure, the kept one if the room is still dark.
+  Up to 5 s (streamer restart) the exact exposure is kept, as before.
+- .23, lit room, last session ended with a set exposure of 2394 lines x 16 x 2, luma of the first pictures after 30 s:
+  133 164 163 100 101 103 (before 251 254 254 190 193 192 192 111 111). After 2 s as before (3 white pictures, accepted).
+  A dark room was not available on the camera; this case is in the closed loop test only.
+- Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
+
 ## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
 
 - `tisp_ae_wdr_en` had the two sensor halfwords swapped: the lines of the frame (sensor_info + 0x4a) and the line length
