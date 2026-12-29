@@ -42,6 +42,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Vendor oracle: 1500 cases, 0 mismatches. Guard: `tests/t23_sensor_ops_2108.py` (12 mutants, red on the old code).
 - README: what `/proc/jz/isp` does not offer compared with stock, and what `frame_path=1` leaves out around a flip.
 
+## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
+
+- `tisp_ae_wdr_en` had the two sensor halfwords swapped: the lines of the frame (sensor_info + 0x4a) and the line length
+  (+ 0x48).  The anti-flicker table would have been built for the wrong line time.  Stock: 0x49ca4 / 0x49cac.
+- Its request words went into the tuning tables (tparams + 0x32bc) instead of `IspAeFlag` (stock .data 0x342bc), and the
+  WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
+- Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
