@@ -361,10 +361,6 @@ static inline void regtrace_raw_spin_unlock_irqrestore(raw_spinlock_t *regtrace_
 #ifndef mfc0
 #define mfc0(reg) ({ int __regtrace_mfc0_value; __asm__ volatile ("mfc0 %0, $" str(reg) : "=r"(__regtrace_mfc0_value)); __regtrace_mfc0_value; })
 #endif
-static inline unsigned int regtrace_mips_rdhwr(unsigned int reg) { unsigned int value = 0; if (reg == 4) { __asm__ volatile ("rdhwr %0, $4" : "=r"(value)); } return value; }
-#ifndef __builtin_mips_rdhwr
-#define __builtin_mips_rdhwr(reg) regtrace_mips_rdhwr(reg)
-#endif
 #ifndef REGTRACE_SYNC_IOB
 #if defined(__mips__)
 #define REGTRACE_SYNC_IOB() __asm__ volatile ("lui $3,0xa000\n\tsync\n\tlw $0,0($3)" ::: "memory", "$3")
