@@ -5268,6 +5268,13 @@ static uint32_t t21_ae_frame_count;
 static int adr_bypass;
 module_param(adr_bypass, int, 0644);
 MODULE_PARM_DESC(adr_bypass, "T21: force TOP bypass bit 4 (ADR) off (diagnostic, default 0)");
+/*
+ * openimp #2605 (beyond vendor): the first picture of the sensor after its stream-on is black.  Its statistics gave a tone
+ * curve for a black scene, pictures 2 and 3 were 1.5 x too bright.  A session that goes on from the last exposure keeps the
+ * tone curve of the last one as well until the statistics of the third picture.
+ */
+#define T21_ADR_SKIP	2U
+static u32 t21_adr_skip;	/* ADR runs left out */
 
 static inline uint32_t t21_top_bypass_fix(uint32_t v)
 {
@@ -23054,6 +23061,10 @@ int32_t tiziano_adr_interrupt_static(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027ea8 origin=model_output original=tisp_adr_process */
 int32_t tisp_adr_process(void)
 {
+	if (t21_adr_skip) {
+		t21_adr_skip--;
+		return 0;
+	}
 	return (int32_t)LIFT_CALL(L_tisp_adr_process, 0, 0, 0, 0);
 }
 
@@ -24047,6 +24058,8 @@ static void t21_ae_session_stream(void *sensor, int32_t enable)
 	if (!t21_ae_start_send || !core)
 		return;
 	t21_ae_start_send = false;
+	t21_adr_skip = T21_ADR_SKIP;
+	t21_adr_regs();		/* openimp #2605: tiziano_adr_init wrote the start values of the bin */
 	u = (struct t21_sensor_update *)&core->analog_gain_pending;
 	for (i = 0; i < ARRAY_SIZE(cmd); i++) {
 		if (!u[i].pending)
