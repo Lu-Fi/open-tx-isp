@@ -6408,7 +6408,6 @@ static noinline void t23_gamma_plus_ev(uint32_t ev, uint32_t aux_ev)
 static DECLARE_WAIT_QUEUE_HEAD(dumpQueue);
 static uintptr_t tispPollValue;
 static unsigned char tisp_ae_ctrls[176];
-static struct file_operations tisp_fops;
 static unsigned char __attribute__((aligned(4))) tiziano_gib_deirm_blc_b_linear[36] = {
     0xfd, 0x00, 0x00, 0x00, 0xfe, 0x00, 0x00, 0x00, 0xfe, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 
     0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 
@@ -11907,7 +11906,6 @@ static unsigned char mdns_y_sta_ave_thres_array[36];
 static unsigned char mdns_y_sta_ave_thres_wdr_array[36];
 static unsigned char mdns_y_sta_motion_thres_array[36];
 static unsigned char mdns_y_sta_motion_thres_wdr_array[36];
-static uintptr_t tisp_tattr;
 static uintptr_t cust_mode;
 static unsigned char day_night[16];
 static unsigned char __attribute__((aligned(4))) flicker_hz[16] = {
@@ -11915,10 +11913,6 @@ static unsigned char __attribute__((aligned(4))) flicker_hz[16] = {
 };
 static unsigned char data_abb7c[16384];
 static unsigned char data_abb96[16384];
-static inline int32_t sign_extend_byte(uint8_t b)
-{
-	return (int8_t)b;
-}
 static const char fmt[] __attribute__((section(".rodata"))) = "[%s %d] %d %d %d %d %d\n";
 typedef int32_t (*sensor_op_func_t)();
 static uintptr_t ispcore_sd;
@@ -13003,8 +12997,6 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1);
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd);
 int csi_video_s_stream(struct tx_isp_subdev *sd, int enable);
 int tx_isp_csi_slake_subdev(void *sd);
-static int32_t isp_core_tunning_release(uint32_t a0, uintptr_t a1);
-static int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file_ptr);
 int32_t apical_isp_sensor_hvflip_update(uintptr_t core_private, uint32_t mode);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t apical_isp_gamma_s_attr_isra_32(uint32_t a0) __asm__("apical_isp_gamma_s_attr.isra.32");
@@ -13024,7 +13016,6 @@ static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg) __a
 #endif
 static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg);
 int32_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2);
-static long isp_core_tunning_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
 static void isp_frame_done_wakeup(void);
 struct t23_tuning_data;
 uint32_t private_math_exp2(uint32_t value, char input_precision, char output_precision);
@@ -24735,11 +24726,6 @@ int32_t tisp_hldc_par_refresh_part_1(void) __asm__("tisp_hldc_par_refresh.part.1
 int32_t tisp_hldc_par_refresh_part_1(void);
 int32_t tisp_hldc_con_par_cfg(void);
 static int32_t tisp_hldc_para_validity_judge(int32_t k1, int32_t k2);
-static int32_t tisp_hldc_quadratic_func(int32_t unsigned_x_coeff,
-                                        int32_t signed_x_coeff,
-                                        int32_t square_coeff,
-                                        int32_t square_scale,
-                                        int32_t x_a, int32_t x_b);
 static void tisp_set_sensor_integration_time(uint32_t arg1);
 static uint32_t tisp_set_sensor_analog_gain(int32_t gain_q6);
 static uint32_t tisp_set_sensor_digital_gain_short(uint32_t arg1);
@@ -24824,7 +24810,6 @@ void tiziano_mdns_dn_params_refresh(void);
 int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2);
 int32_t tisp_api_mdns_y_filter_get(int32_t unused_pipe, uint32_t *enabled_out);
 int32_t tisp_api_mdns_y_filter_set(int32_t unused_pipe, const uint32_t *enabled_in);
-static int32_t tisp_enable_tuning(void);
 int64_t tisp_day_or_night_s_ctrl(uintptr_t slot, uint32_t mode);
 int32_t tisp_cust_mode_s_ctrl(uint32_t arg1, uint32_t arg2);
 uint32_t tisp_cust_mode_g_ctrl(void);
@@ -24859,9 +24844,6 @@ static int32_t isp_tlib_api_g_awb_zone_weight(uint32_t a0, uint32_t a1);
 int32_t tisp_s_ae_it_max(void);
 static int32_t tisp_g_ae_it_max(uint32_t unused0, uintptr_t it_max_out);
 static int tisp_s_adr_enable(int adr_ctx, int enable);
-static int tisp_s_defog_enable(int defog_ctx, int enable);
-static int32_t tisp_set_defog_strength(uint32_t unused0, uintptr_t strength);
-static int32_t tisp_get_defog_strength(uint32_t context, uintptr_t unused1);
 
 int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop);
@@ -27613,12 +27595,6 @@ static void __init regtrace_patch_relocated_data(void)
     *(const void **)((char *)pre_frame_dequeue + 0xc) = (const void *)&isp_pre_frame_dequeue;
 }
 
-static struct file_operations isp_core_tunning_fops = {
-    .owner = THIS_MODULE,
-    .unlocked_ioctl = (long (*)(struct file *, unsigned int, unsigned long))isp_core_tunning_unlocked_ioctl,
-    .open = (int (*)(struct inode *, struct file *))isp_core_tunning_open,
-    .release = (int (*)(struct inode *, struct file *))isp_core_tunning_release,
-};
 static struct file_operations ivdc_misc_fops = {
     .owner = THIS_MODULE,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))ivdc_misc_read,
@@ -30276,88 +30252,6 @@ struct t23_csi_lane_control {
     int32_t value;
 };
 
-/*
- * Dereference chain behind file->private_data of the /dev/isp-m0 tuning
- * node: private object -> core object -> OEM tuning state object.
- */
-struct t23_tuning_file_private_view {
-	u8 pad_core[0xc8];
-	void *core;
-};
-
-struct t23_tuning_core_view {
-	u8 pad_tuning[0x1c0];
-	void *tuning;
-};
-
-/* OEM tuning state, fields touched by the open/release handlers. */
-struct t23_tuning_open_view {
-	u8 pad_buffer[0x40b0];
-	void *buffer;
-	u8 pad_state[0x14];
-	int state;
-};
-
-/* OEM tuning state as used by the /dev/isp-m0 open/release handlers. */
-enum t23_tuning_open_state {
-	T23_TUNING_INITIALIZED = 2,
-	T23_TUNING_ACTIVE = 3,
-};
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005c60 origin=fragment_seed original=isp_core_tunning_release */
-static int32_t isp_core_tunning_release(uint32_t inode, uintptr_t file_ptr)
-{
-	struct file *file = (struct file *)file_ptr;
-	struct t23_tuning_file_private_view *private = file->private_data;
-	struct t23_tuning_core_view *core = private->core;
-	struct t23_tuning_open_view *tuning = core->tuning;
-
-	BUILD_BUG_ON(offsetof(struct t23_tuning_file_private_view, core) != 0xc8);
-	BUILD_BUG_ON(offsetof(struct t23_tuning_core_view, tuning) != 0x1c0);
-	BUILD_BUG_ON(offsetof(struct t23_tuning_open_view, buffer) != 0x40b0);
-	BUILD_BUG_ON(offsetof(struct t23_tuning_open_view, state) != 0x40c8);
-
-	(void)inode;
-	isp_printf(0, "##### %s %d #####\n", "isp_core_tunning_release", 3111);
-
-	if (tuning->state == T23_TUNING_INITIALIZED)
-		return 0;
-
-	if (tuning->buffer != NULL) {
-		tuning->state = T23_TUNING_INITIALIZED;
-		isp_free_buffer(tuning->buffer);
-		tuning->state = T23_TUNING_INITIALIZED;
-	} else {
-		tuning->state = T23_TUNING_INITIALIZED;
-	}
-
-	return 0;
-}
-
-static int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file_ptr)
-{
-	struct file *file = (struct file *)file_ptr;
-	struct t23_tuning_file_private_view *private = file->private_data;
-	struct t23_tuning_core_view *core = private->core;
-	struct t23_tuning_open_view *tuning = core->tuning;
-	int state = tuning->state;
-
-	BUILD_BUG_ON(offsetof(struct t23_tuning_file_private_view, core) != 0xc8);
-	BUILD_BUG_ON(offsetof(struct t23_tuning_core_view, tuning) != 0x1c0);
-	BUILD_BUG_ON(offsetof(struct t23_tuning_open_view, buffer) != 0x40b0);
-	BUILD_BUG_ON(offsetof(struct t23_tuning_open_view, state) != 0x40c8);
-
-	(void)inode;
-	if (state != T23_TUNING_INITIALIZED)
-		return 0;
-
-	tisp_enable_tuning();
-	tuning->state = T23_TUNING_ACTIVE;
-	tuning->buffer = NULL;
-
-	return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005d3c origin=fragment_seed original=apical_isp_sensor_hvflip_update */
 /*
  * View of the T23 core-private sensor image used by the flip path: the
@@ -30695,20 +30589,6 @@ int32_t apical_isp_core_ops_g_ctrl(uintptr_t sd_addr, uintptr_t arg_addr, uint32
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000009a40 origin=fragment_seed original=isp_core_tunning_unlocked_ioctl */
-static long isp_core_tunning_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
-{
-    (void)filp;
-
-    if (cmd == REGTRACE_ISP_M0_EXT_CONTROL)
-        return regtrace_isp_m0_ext_control(arg);
-    if (cmd == REGTRACE_ISP_M0_SET_CONTROL ||
-        cmd == REGTRACE_ISP_M0_GET_CONTROL)
-        return regtrace_isp_m0_control(cmd, arg);
-
-    return 0;
-}
-
 /* Frame-done bookkeeping: a 64-bit counter kept as two 32-bit halves (MIPS32
  * has no 64-bit atomic), plus the condition flag the waiter polls. */
 struct frame_done_counter {
@@ -30932,7 +30812,6 @@ static ssize_t private_vfs_read(struct file *file, char __user *buf, size_t coun
 }
 
 
-
 mm_segment_t private_get_fs(void)
 {
     return get_fs();
@@ -30955,8 +30834,6 @@ static void private_getrawmonotonic(struct timespec *ts)
 {
     getrawmonotonic(ts);
 }
-
-
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000aab0 origin=fragment_seed original=find_new_buffer */
@@ -31103,9 +30980,6 @@ static int32_t isp_free_buffer(int32_t addr)
     private_mutex_unlock(&pool->lock);
     return 0;
 }
-
-
-
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b124 origin=model_output original=sub_b124 */
@@ -38435,14 +38309,6 @@ int32_t tiziano_lsc_init(uint32_t ctx, uint32_t value)
     return tisp_lsc_write_lut_datas();
 }
 
-/* Read a native word out of the byte-array LSC settings. */
-static inline uint32_t t23_lsc_word(const void *p)
-{
-    uint32_t word;
-
-    memcpy(&word, p, sizeof(word));
-    return word;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000220a8 origin=fragment_seed original=tisp_lsc_upside_down_lut */
 int tisp_lsc_upside_down_lut(uint32_t *lut, int rows, int cols_padded)
@@ -47419,46 +47285,6 @@ static int32_t tisp_hldc_para_validity_judge(int32_t k1, int32_t k2)
     return (-k1 * 3 + k2 * 5 + 0x400) >= 1 ? 1 : -1;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004389c origin=model_output original=tisp_hldc_quadratic_func */
-/*
- * HLDC quadratic helper.  curve_x is the product of the two curve inputs; its
- * square is split into the Q32 word and the two bits above it, combined with
- * the four coefficients through signed and unsigned 64-bit products, and the
- * high/low words are folded back into one value (the 256 constant is part of
- * the low-word correction).  origin=model_output: the OEM function is a
- * 35-instruction inline HI/LO sequence and the recovered 3-instruction stub
- * did not reproduce it; this helper has no caller in the unit.
- */
-static int32_t tisp_hldc_quadratic_func(int32_t unsigned_x_coeff,
-                                       int32_t signed_x_coeff,
-                                       int32_t square_coeff,
-                                       int32_t square_scale,
-                                       int32_t x_a, int32_t x_b)
-{
-    int32_t curve_x = (int32_t)((uint32_t)x_a * (uint32_t)x_b);
-    int64_t square = (int64_t)curve_x * curve_x;
-    uint32_t square_word = (uint32_t)((uint64_t)square >> 30);
-    int32_t square_top = (int32_t)((uint64_t)square >> 62);
-    int64_t square_acc = (int64_t)square_scale * (int32_t)square_word +
-                         (int64_t)square_top * square_coeff;
-    uint64_t square_prod = (uint64_t)square_word * (uint32_t)square_coeff;
-    int32_t x_negative = (uint32_t)curve_x >> 31;
-    int64_t x_acc = (int64_t)signed_x_coeff * curve_x +
-                    (int64_t)x_negative * unsigned_x_coeff;
-    uint64_t x_prod = (uint64_t)(uint32_t)curve_x *
-                      (uint32_t)unsigned_x_coeff;
-    uint32_t square_high = (uint32_t)square_acc +
-                           (uint32_t)(square_prod >> 32);
-    uint32_t middle = (uint32_t)x_acc + (uint32_t)(x_prod >> 32);
-    uint32_t negated_low = 0U - (uint32_t)x_prod;
-    uint32_t borrow = negated_low != 0U;
-    uint32_t low_sum = (uint32_t)square_prod + negated_low;
-    uint32_t carry = low_sum < (uint32_t)square_prod;
-    uint32_t result = 256U - middle - borrow;
-
-    result += square_high + carry;
-    return (int32_t)result;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043eb0 origin=fragment_seed original=tisp_set_sensor_integration_time */
 /* Long-exposure AE control words used by the integration-time setter. */
@@ -52165,14 +51991,6 @@ void tiziano_af_set_hardware_param(void)
 #undef Z
 }
 
-/*
- * One 32-bit stAFParam_* table word (the recovered tables are byte arrays).
- */
-static inline uint32_t t23_af_table_word(const unsigned char *table,
-					 unsigned int index)
-{
-	return regtrace_t23_get_le32(table + 4 * index);
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004ddcc origin=model_output original=tisp_af_set_attr_refresh */
 static int32_t tisp_af_set_attr_refresh(void)
@@ -53563,14 +53381,6 @@ struct t23_mdns_buff_entry {
 
 static struct t23_mdns_buff_entry mdns_buff[2]
     __attribute__((section(".bss.t23_mdns_buff")));
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064bd0 origin=model_output original=tisp_enable_tuning */
-static int32_t tisp_enable_tuning(void)
-{
-	private_vmalloc(0x64);
-	tisp_tattr = 0;
-	return 0;
-}
 
 /*
  * Sensor flip as last requested through the sensor-flip controls (bit 0
@@ -55100,64 +54910,6 @@ static int tisp_s_adr_enable(int adr_ctx, int enable)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006730c origin=model_output original=tisp_s_defog_enable */
-/*
- * tisp_s_defog_enable - toggle the OEM defog block (register 0xc bit 11).
- * `enable` 1 clears bypass and re-initialises the block, 0 sets bypass, any
- * other value is reported as an error.  `defog_ctx` is forwarded to the init.
- */
-static int tisp_s_defog_enable(int defog_ctx, int enable)
-{
-	uint32_t reg = system_reg_read(0xc);
-	int current_enable = ((reg >> 11) ^ 1) & 1;
-
-	if (current_enable == enable)
-		return 0;
-
-	if (enable == 1) {
-		system_reg_write(0xc, reg & ~0x800U);
-		tiziano_defog_init(defog_ctx, regtrace_t23_get_le32(sensor_info),
-				   regtrace_t23_get_le32(sensor_info + 4));
-		return 0;
-	}
-
-	if (enable != 0) {
-		isp_printf(2, "defog enable error!!! mode is %d\n", enable);
-		return -1;
-	}
-
-	system_reg_write(0xc, reg | 0x800U);
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067550 origin=model_output original=tisp_get_ae_state */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067568 origin=fragment_seed original=tisp_set_defog_strength */
-/*
- * SetDefogStrength trampoline: the stock wrapper forwards both ABI words to
- * tisp_s_defog_str_internal() and reports success.  `unused0` is the context
- * word the stock caller passes as 0 (and the target ignores); `strength` is
- * the caller's one-byte defog strength.
- */
-static int32_t tisp_set_defog_strength(uint32_t unused0, uintptr_t strength)
-{
-    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_defog_str_internal)(unused0, strength);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067590 origin=fragment_seed original=tisp_get_defog_strength */
-/*
- * GetDefogStrength trampoline: `context` is forwarded to
- * tisp_g_defog_str_internal() as in the stock ABI (the recovered call site
- * passes 0).  `unused1` is the caller's value pointer; the lifted body does
- * not reference it, and making it explicit changes the inlined code in
- * apical_isp_core_ops_g_ctrl(), so the indirect one-argument call is kept.
- * Always returns 0.
- */
-static int32_t tisp_get_defog_strength(uint32_t context, uintptr_t unused1)
-{
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_defog_str_internal)(context);
-    return 0;
-}
 
 /*
  * T23 per-channel frame-drop register pair.  The T31 twin uses the same
