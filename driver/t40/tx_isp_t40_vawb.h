@@ -620,7 +620,7 @@ static void t40_main_long_ev_update(u64 ev)
 {
 	u32 lo = (u32)ev, hi = (u32)(ev >> 32), e = hi << 22 | lo >> 10, top;
 
-	if (ev == t40_ev_last)
+	if (!xchg(&t40_ev_stale, 0U) && ev == t40_ev_last)
 		return;
 	top = (u32)system_reg_read(0x40U);
 	if (!(top & 0x400U))
