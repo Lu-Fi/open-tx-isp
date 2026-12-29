@@ -238,6 +238,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-29: test and tool faults (openimp #2600, #2377, #2207, #2192, #2086, #1820)
 
+- #2086 (lab tool `tx_isp_trace.ko`): the `t31_front_only` probe thread ends by itself after 4 s and `kthread_stop()` in
+  exit then used a freed task_struct; the task is now kept with get_task_struct/put_task_struct. `trace_write()` without a
+  trace file now prints through pr_info (it said so and wrote nothing). Not done: holding the module that owns the raw
+  address parameters (item 2 of the issue). Source guard `check_trace_2086.sh` (3 mutants); the module itself was not built here.
 - #2192: `specgen.sites()` searched a copy whose string literals were shortened to `""`, so every site after a string on
   the same line was applied at a column too far left (wrong, unbuildable or ValueError mutants). The copy is now
   same-length (string contents blanked). `tests/specgen_sites_2192_check.py`: red with the old masking (--mutate).
