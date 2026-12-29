@@ -2402,6 +2402,7 @@ static uint32_t stgain_last[2];	/* Review2 M4 */
 #define T41_GATE_STG	BIT(1)
 #define T41_GATE_EV	BIT(2)
 #define T41_GATE_SEV	BIT(3)
+#define T41_GATE_CEV	BIT(4)	/* t41_vae_colour_ev_update (openimp #2621) */
 static unsigned int t41_tgain_keep;
 module_param_named(tgain_keep, t41_tgain_keep, uint, 0644);
 MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across streams (openimp #1462; default 0)");
@@ -24835,6 +24836,11 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     /* #1462: the blocks hold init values now, the first AE gain / EV event of the stream must reach them */
     if (!t41_tgain_keep)
         WRITE_ONCE(t41_gate_stale, T41_GATE_TG | T41_GATE_STG | T41_GATE_EV | T41_GATE_SEV);
+    /* openimp #2621: the fan-out that runs (t41_vae_calc_process) has gates of its own */
+    if (!t41_tgain_keep && channel == 0) {
+        WRITE_ONCE(t41_safe_gain_last_q16, ~0U);
+        set_bit(__ffs(T41_GATE_CEV), &t41_gate_stale);
+    }
 
     /* Match the working T40 lifecycle: commit the static DMSC correction
      * after all tuning blocks are initialized, while the pipeline is still
