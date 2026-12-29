@@ -236,6 +236,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   /dev/isp-m0 drops the request now, as docs/BEYOND_VENDOR.md says. Test: `t41_antiflick_keep_2579_check` runs the
   sequences off / on, close / open, day / night, two handles, slake (11 mutants, red on the old code).
 
+## 2026-12-29: test and tool faults (openimp #2600, #2377, #2207, #2192, #2086, #1820)
+
+- #2600: `t40_bcsh_dn_host` with the default SDK bin gc2053.bin (equal day and night BCSH words) used to end with
+  '0 differ at night -> FAIL'. main.c now returns 77 for a bin without a night difference; run.sh then tries c4390.bin /
+  gc4653.bin (banks differ; there a missing night difference stays a FAIL). An explicitly given bin is never skipped.
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
