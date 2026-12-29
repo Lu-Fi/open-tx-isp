@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tests"))
 from ko_emu import KoEmu
 from unicorn import UC_HOOK_CODE
-from unicorn.mips_const import UC_MIPS_REG_0
+from unicorn.mips_const import UC_MIPS_REG_0, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2
 from t23_defog_soft_cases import cases as gen_cases, FIELDS, OUT
 
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours")
@@ -23,7 +23,20 @@ ap.add_argument("--n", type=int, default=400); ap.add_argument("--seed", type=in
 ap.add_argument("--first", type=int, default=0); ap.add_argument("--count", type=int, default=0)
 ap.add_argument("--freeze", default=None); ap.add_argument("--show", type=int, default=3)
 a = ap.parse_args()
-V = KoEmu(a.vendor, max_insns=4_000_000); O = KoEmu(a.ours, max_insns=8_000_000)
+def _memset(e):
+    p, c, n = (e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2))
+    e.write(p, bytes([c & 0xff]) * n); return p
+
+
+# kmalloc_caches: a table of its own, word i = the cache of 1 << i bytes; the glue takes the slot size from it (openimp #2505)
+CACHES = 0x6ff00000
+class KmEmu(KoEmu):
+    def _stub(self, name): return CACHES if name == "kmalloc_caches" else KoEmu._stub(self, name)
+
+
+V = KmEmu(a.vendor, max_insns=4_000_000); O = KmEmu(a.ours, max_insns=8_000_000, hle={"memset": _memset})
+for e in (V, O):
+    e.uc.mem_map(CACHES, 0x1000); e.write(CACHES, struct.pack("<14I", *[CACHES + 0x100 + 16 * i for i in range(14)]))
 for e, fn in ((V, "tisp_defog_soft_process"), (O, "LD_tisp_defog_soft_process")):
     if fn not in e.symaddr: sys.exit("%s: no symbol %s" % (e.f.name, fn))
     e.hle["kmem_cache_alloc"] = lambda e: e.alloc(1024, bytes(1024))
