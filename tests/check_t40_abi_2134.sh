@@ -17,7 +17,7 @@ run() { # source
 	r=$1; b=0
 	has 'static long regtrace_tx_isp_ioctl(' 'memcpy((char *)core + T40_CORE_BIN_PATH + 68 * bp.vinum, bp.path' 'SetDefaultBinPath is not stored where GetDefaultBinPath reads'
 	has 'int32_t tx_isp_video_s_stream(' 'unwind = (char *)link_arg + slot_offset;' 'a failed VIDEO_S_STREAM stops other slots than the started ones'
-	has 'static int regtrace_ae_sensor_apply_maybe(' 'forced_applied[channel] = 0;' 'an exposure the sensor refused is not sent again'
+	has 'static int regtrace_ae_sensor_apply_maybe(' '++refused[channel] > 3' 'an exposure the sensor refused is not sent again'
 	has 'int tx_isp_core_probe(' 't40_isp_proc_core_remove();' 'a failed core probe leaves /proc files on the freed object'
 	has 'int tx_isp_fs_remove(' 'fs_isp_ch0_pdtime = 0;' 'pointer into the freed frame source object'
 	has 'noinline ssize_t t40_video_input_cmd_set(' 'kzalloc(count + 2, GFP_KERNEL)' 'sen_reg without a register reads past the buffer'

@@ -21921,6 +21921,7 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
     static unsigned int log_count[4];
     static unsigned int skip_log_count[4];
     static uint32_t forced_applied[4];
+    static uint8_t refused[4], waited[4];
 
     if (!regtrace_enable_ae_sensor_apply)
         return 0;
@@ -21952,8 +21953,11 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
          * Only push a forced value when it changes: re-sending the EXPO
          * ioctl every frame-done is a 25Hz I2C storm (integration regs plus
          * the 9-register gain LUT) that eventually wedges the bus/sensor.
+         * A value the sensor refused is sent again (#2134): three times at once, then on every 32nd call.
          */
-        if (forced == forced_applied[channel] && !t40_aek_resend) {
+        if (forced != forced_applied[channel] || t40_aek_resend) {
+            refused[channel] = 0;
+        } else if (!refused[channel] || (refused[channel] > 3 && (++waited[channel] & 31U))) {
             regtrace_ae_sensor_apply_skip_clean_count[channel]++;
             return 0;
         }
@@ -22023,6 +22027,7 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
      */
     /* #505: the AE's exposure goes to the frame-start worker on an expo_fs sensor (vendor), not to the sensor now */
     if (forced && channel == 0 && t40_expo_fs_route(packed)) {
+        refused[channel] = 0;
         regtrace_ae_sensor_apply_count[channel]++;
         regtrace_ae_sensor_apply_last_ret[channel] = 0;
         return 0;
@@ -22032,8 +22037,12 @@ static int regtrace_ae_sensor_apply_maybe(int channel, const char *reason)
     payload[1] = packed;
     ret = regtrace_sensor_call_sensor_ioctl(REGTRACE_TX_ISP_EVENT_SENSOR_EXPO,
                                             payload);
-    if (forced && ret)
-        forced_applied[channel] = 0;    /* #2134: the sensor did not take it: send it again */
+    if (!forced || !ret) {
+        refused[channel] = 0;
+    } else if (++refused[channel] > 3) {
+        refused[channel] = 4;
+        waited[channel] = 0;
+    }
     t40_ae_ft_add('S', packed, reason && !strcmp(reason, "fd-work"), (uint32_t)channel, (uint32_t)ret, 0);
     regtrace_ae_sensor_apply_count[channel]++;
     regtrace_ae_sensor_apply_last_ret[channel] = ret;
@@ -50285,8 +50294,10 @@ int64_t tisp_awb_main_process(void)
 {
     if (!READ_ONCE(t40_vawb_live))
         return 0;
-    /* manual WB / frozen (IMPISPWBAttr): keep the gains the control plane wrote */
-    if (READ_ONCE(regtrace_awb_control_mode) == 1U || READ_ONCE(regtrace_awb_control_frozen)) {
+    /* manual gains written without an AWB context (before the chain ran): keep them.  A frozen white balance runs the pass
+     * like stock: tisp_awb_set_gain (0x310ac) looks at the freeze flag of the context and leaves the gain registers alone, and
+     * the exposure still reaches gamma, CCM, ADR, defog and BCSH, which take it from this pass. */
+    if (READ_ONCE(regtrace_awb_control_mode) == 1U) {
         /* #65: a custom AWB library must keep being served while the gains are held (its own manual result sets this mode):
          * the vendor completes awb_algo_comp after every AWB step, otherwise the library's get-handle ioctl sleeps for good */
         if (READ_ONCE(awb_algo_enable[0]) == 1)
@@ -65810,6 +65821,8 @@ int tx_isp_t40_v4l2_sensor_fps(unsigned int *numerator,
     return 0;
 }
 
+void tx_isp_t40_core_exit(void);
+
 int32_t tx_isp_t40_core_init(void)
 {
     regtrace_patch_relocated_data();
@@ -65821,13 +65834,14 @@ int32_t tx_isp_t40_core_init(void)
 
         regtrace_panic_dump_register();
 
+        if (!ret && bootstrap_ret) {    /* another module owns a device name: no node is left, a loaded module would be dead */
+            tx_isp_t40_core_exit();
+            return bootstrap_ret;
+        }
         if (!ret) {
             int v4l2_ret = tx_isp_t40_v4l2_init(
                 &tx_isp_platform_device.dev);
 
-            if (bootstrap_ret)
-                printk(KERN_WARNING "tx_isp_t40_recovered: bootstrap nodes returned %d after real platform registration\n",
-                       bootstrap_ret);
             if (v4l2_ret)
                 printk(KERN_WARNING "tx_isp_t40_recovered: V4L2 adapter registration failed: %d\n",
                        v4l2_ret);
