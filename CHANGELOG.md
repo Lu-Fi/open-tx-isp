@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T20 / T10: the first picture of a session is not too bright or green (openimp #2606, beyond vendor)
+
+- The iridix strength, white balance gains and colour matrix are written from the first frame start on, too late for the
+  first picture: it had the values of the core init (strength 0x46, gains 1.0). A session that goes on with the last
+  exposure now writes the last ones before the stream-on. The AWB takes its red / blue result with them, because its
+  statistics are taken behind the gains; its filter goes on after a pause of up to 5 s only.
+- T10 .31, 20 restarts in an unchanged room: first picture 68 to 71 of 72 (before 97 to 99 of 71), no black picture.
+- Test: `start_exposure_2533_check` (82 mutants). Not run on a T20 camera.
+
 ## 2026-12-29: T20 / T10: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
 
 - A new session had two dark pictures: the first with the mode table of the sensor, the next with 0 lines from the empty
