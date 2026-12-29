@@ -6508,3 +6508,9 @@ t23_lows2_2107_check:
 CHECK_TARGETS += t23_ops_2108_check
 t23_ops_2108_check:
 	python3 ./t23_ops_2108.py --mutate
+
+# openimp #2108: T23 attribute sync with NULL, VIC slake mutex, sensor client, enum input (oracle as above)
+.PHONY: t23_sensor_ops_2108_check
+CHECK_TARGETS += t23_sensor_ops_2108_check
+t23_sensor_ops_2108_check:
+	python3 ./t23_sensor_ops_2108.py --mutate
