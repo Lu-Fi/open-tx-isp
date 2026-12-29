@@ -11,7 +11,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   Up to 5 s (streamer restart) the exact exposure is kept, as before.
 - .23, lit room, last session ended with a set exposure of 2394 lines x 16 x 2, luma of the first pictures after 30 s:
   133 164 163 100 101 103 (before 251 254 254 190 193 192 192 111 111). After 2 s as before (3 white pictures, accepted).
-  A dark room was not available on the camera; this case is in the closed loop test only.
+  Dark room (IR lamp off, IR filter in), restart after 2 s 26 25 26 27 41 40 (before 25 22 25 24 37 37), after 30 s 23 16 18
+  35 46 45; IR lamp on after 30 s 141 203 202 111 112.
 - Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
 
 ## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
