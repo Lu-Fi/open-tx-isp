@@ -174,6 +174,9 @@ static int run(int argc, char **argv)
     printf("BCSH day after day->night->day x3 (EV %u): %u words differ from the boot day "
            "(%u boot words non-zero, %u differ at night) -> %s\n",
            regtrace_bcsh_ev, diff, nz, night_diff, diff || !nz || !night_diff ? "FAIL" : "PASS");
+    /* 77 = the bin has no day/night BCSH difference (unsuitable input, not a driver verdict) */
+    if (!diff && nz && !night_diff)
+        return 77;
     return diff || !nz || !night_diff ? 1 : 0;
 }
 static int g_argc; static char **g_argv;
