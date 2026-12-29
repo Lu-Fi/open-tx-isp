@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T31 a failed second core init is made up for, tuning auto-init runs once (openimp #2609)
+
+- When the second core init for another sensor mode (openimp #2599) failed, the next try ran `tisp_init` but not
+  `tisp_init_again`: day bank loaded, night mode still reported, exposure latch of the old session. The flag now stays set
+  until `tisp_init_again` ran. Test: `t31_core_reinit_2599_check` (18 mutants, red on the old code).
+- The one-time tuning auto-init tests its flag again under the lock. Test: `t31_auto_init_2609_check`.
+
 ## 2026-12-29: T31 the colour matrix ends with the session (openimp #2607)
 
 - A CSC set by an application (`SetCsc_Attr`) stayed until the module was reloaded, because the T31 core stays initialised
