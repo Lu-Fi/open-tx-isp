@@ -658,6 +658,22 @@ void t33_aec_detach(void)
 	mutex_unlock(&aec_lock);
 }
 
+/* the sensor streams, the ISP does not run yet (t32_sensor_stream): its first exposure (openimp #2591) */
+void t32_ae_session_expo(u32 width, u32 height)
+{
+	u32 again, v;
+
+	if (!ae_session_keep)
+		return;
+	t32_core_sensor_alloc_again(0, &again);	/* log2: gain 1 */
+	mutex_lock(&aec_lock);
+	v = t32_ae_start_expo(&aec_last, width, height, t32_core_sensor_fps(), t32_core_sensor_max_it(), aec_last_expo,
+			      again & 0xffff, T33_AEC_HOLD);
+	if (v && !t32_core_sensor_expo(v))
+		aec_last_expo = v;
+	mutex_unlock(&aec_lock);
+}
+
 /*
  * stream-on, after the AE lists: sec = the IQ bin AE section (T32 layout,
  * 3288 B), zb / hb = the four zone and four histogram buffers (uncached).
@@ -765,14 +781,13 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	aec_it = aec_ag = 0;
 	aec_sent = ~0U;
 	aec_wsel[0] = aec_wsel[1] = 0;
-	t32_aes.armed = 0;
+	if (!keep)
+		t32_aes.armed = 0;
 	if (keep) {
 		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));
 		aec_it = aec_last_expo & 0xffff;
 		aec_ag = aec_last_expo >> 16;
 		aec_sent = aec_last_expo;
-		t32_aes_wait = T33_AEC_HOLD;
-		tx_isp_ae_start_arm(&t32_aes, T33_AEC_HOLD);	/* the statistics are of the sensor's mode table (#2533) */
 		aec_expo_queue(aec_sent, 0);
 		t33_dg_list_set(t32_ae_pair(t32_ld32(aec.b.R, 588)));
 	}

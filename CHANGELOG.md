@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T32 / T33 stream start: right exposure at once, no overshoot (openimp #2591, beyond vendor)
+
+- The sensor writes its mode table right before its stream-on, the kept exposure went out only with the first frame start
+  of the ISP: two pictures with the exposure of the mode table at every start. It is now sent before the ISP starts.
+- A night exposure (more than 8 x the longest integration time) is held back: the stream starts with gain 1, and its first
+  statistics tell which exposure fits; a room that is still dark gets the kept one with the first AE run (its first 4
+  pictures on T32, 5 on T33 are black, before 2 and none; `ae_session_keep=0`: about 25).
+- T32: the digital gain registers and the delay lines still had the values of the last stream, so the first statistics
+  were up to 4 x too bright and the following steps overshot.
+- T32 .136, real light step (IR filter closed, then open), luma: before 121 **252 253 254 245 245 245** 99 97 101 105 80
+  81 85 ... 106, now 55 55 56 56 89 100 101 102 ... 109. Same light: before 65 65 86 85 92, now 87 88 88 87 94 ... 108.
+- T33 .122: dark room only (no lamp there); the light step is proven on the host.
+- Test: `t3x_ae_lightstep_2591_check` (also the start itself, 30 mutants), `start_exposure_2533_check` adapted.
+
 ## 2026-12-28: T32 / T33: the headers no module compiles are listed as test-only (openimp #2183)
 - 195 headers (35011 lines) in `driver/t32` are not included by any driver `.c`; all are named by host tests / oracles, so none is removed. List: `driver/t32/audit/test_only_headers_1228.tsv`, README section. Docs only; the uncalled functions and the biased pointers of the issue stay open.
 

@@ -955,6 +955,16 @@ static int ae_sensor_block(u8 *S)
 	return 0;
 }
 
+/* the sensor streams, the ISP does not run yet (t32_sensor_stream): its first exposure (openimp #2591) */
+void t32_ae_session_expo(u32 width, u32 height)
+{
+	if (!ae_session_keep)
+		return;
+	mutex_lock(&pf_lock);
+	t32_aec_start_expo(&ae_last, width, height);
+	mutex_unlock(&pf_lock);
+}
+
 /*
  * Stream-on, after the AE statistics init: the AE context as tisp_ae_init
  * leaves it (t32_ae_ctx_init, oracle t32_aeinit_oracle) from a copy of the

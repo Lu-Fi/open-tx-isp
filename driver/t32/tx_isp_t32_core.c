@@ -393,8 +393,10 @@ static int t32_sensor_stream(struct t32_vi *vi, int on)
 			ret = init(vi->sd, &arg);
 		if (!ret && stream)
 			ret = stream(vi->sd, &arg);
-		if (!ret)
+		if (!ret) {
+			t32_ae_session_expo(vi->width, vi->height);	/* #2591 */
 			t32_hw_stream_on();
+		}
 		else
 			t32_ivdc_stream(0);
 	} else {
@@ -2059,6 +2061,19 @@ static long t32_sensor_fps_set(struct t32_vi *vi, u32 fps)
 
 /* sensor exposure (TX_ISP_EVENT_SENSOR_EXPO, T32 0x02000017): value =
  * analog gain index << 16 | integration time in lines, as tisp hands it */
+/* the longest integration time of the sensor's mode (word 224 of its attribute block, t32_ae_sensor_blk) */
+u32 t32_core_sensor_max_it(void)
+{
+	const u8 *vin, *attr;
+	u32 v;
+
+	if (t32_core_sensor_ae_src(&vin, &attr))
+		return 0;
+	v = *(const u32 *)(attr + 224);
+	t32_core_sensor_put();
+	return v;
+}
+
 int t32_core_sensor_expo(u32 packed)
 {
 	struct t32_vi *vi = &core.vi[0];
