@@ -4,6 +4,71 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+
+## 2026-12-29: T23 scaler curve words are worked out as stock (openimp #1911)
+
+- `tisp_msca_para_calc` wrote slope 0 and shift 8 as constants. Stock (0x1886c..0x188f4) works them out from the four
+  curve words of the profile. The 44 different T23 profiles we have with this block all give 0 and 8, so no picture changes;
+  a profile with other points was ignored before.
+- Vendor oracle: 600 cases, 0 mismatches (112 before). Guard: `tests/t23_msca_slope_1911.py` (7 mutants, two of them the old constants).
+
+## 2026-12-29: T23 module parameters that do harm at run time are read only (openimp #2107)
+
+- All parameters that could be written under `/sys/module/tx_isp_t23/parameters` were checked (73; the stock module has
+  none). Eight are load time only now. `source_core_tuning_path`: the kernel frees the old string while a profile load
+  may read it. `isp_block_reset`: 0 between two sessions leaves addresses of the old session in the output FIFOs.
+  `chan_stop_drain`: 0 releases buffers the hardware still writes. `crumb_addr`: a physical address the driver writes
+  to. `msca_rel_origin` and the three `source_*_tuning_init` / `_stats_init` switches describe what the start set up.
+- `chan_stop_drain`: at most 100 (1 s). The wait holds the stream lock; a large value with a stalled input never ended.
+- `source_ae_hlil_interval` and `source_awb_hlil_interval` are read once: a 0 written between the test and the division
+  could stop the kernel in the interrupt.
+- Guard: `tests/t23_param_modes_2107.py` (15 mutants, red on the old code); a new writable parameter fails it until it
+  is reviewed.
+
+## 2026-12-29: T23 dead-code: the unused stock tuning node and seven more functions (openimp #2108)
+
+- `isp_core_tunning_open` / `_release` / `_unlocked_ioctl`, `tisp_enable_tuning` (would have leaked 100 bytes per open),
+  their unused operations table and seven more statics without a caller. None was in the module. List:
+  `driver/t23/audit/removed_dead_1229.tsv`.
+
+## 2026-12-29: T23 sensor list, attribute sync and slake as stock (openimp #2108)
+
+- The sensor list is walked under its mutex when a client asks for an input (stock 0x4978). Our ENUMINPUT
+  ioctl answers from its own data and does not call this function, so nothing changes for a client today.
+- A sync without an attribute clears the attribute copy of the VIC and CSI device and returns 0 (stock 0x1604, 0x56c4);
+  ours returned -ENODEV and kept the old copy. The VIC slake changes its state under the device mutex (stock 0x1a08).
+- A sensor driver without an owning module (built into the kernel) is accepted (stock 0x48a8). The empty
+  `request_module("")` is gone; the stock call with the bare sensor name is not taken over (BEYOND_VENDOR).
+- The core and IVDC sub-devices hold the operations of their /proc nodes at +0x34 instead of two clock names.
+- Vendor oracle: 1500 cases, 0 mismatches. Guard: `tests/t23_sensor_ops_2108.py` (12 mutants, red on the old code).
+- README: what `/proc/jz/isp` does not offer compared with stock, and what `frame_path=1` leaves out around a flip.
+
+## 2026-12-29: T23: a night exposure is not used after a long pause (openimp #2591, beyond vendor)
+
+- After a night exposure (more than 8 x the longest integration time) and a pause of more than 5 s a session starts with
+  the longest integration time at gain 1; the first statistics choose the exposure, the kept one if the room is still dark.
+  Up to 5 s (streamer restart) the exact exposure is kept, as before.
+- .23, lit room, last session ended with a set exposure of 2394 lines x 16 x 2, luma of the first pictures after 30 s:
+  133 164 163 100 101 103 (before 251 254 254 190 193 192 192 111 111). After 2 s as before (3 white pictures, accepted).
+  Dark room (IR lamp off, IR filter in), restart after 2 s 26 25 26 27 41 40 (before 25 22 25 24 37 37), after 30 s 23 16 18
+  35 46 45; IR lamp on after 30 s 141 203 202 111 112.
+- Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
+
+## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
+
+- `tisp_ae_wdr_en` had the two sensor halfwords swapped: the lines of the frame (sensor_info + 0x4a) and the line length
+  (+ 0x48).  The anti-flicker table would have been built for the wrong line time.  Stock: 0x49ca4 / 0x49cac.
+- Its request words went into the tuning tables (tparams + 0x32bc) instead of `IspAeFlag` (stock .data 0x342bc), and the
+  WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
+- Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
+
+## 2026-12-29: T31: TX_ISP_T31_EXPORT_ALL=y builds again (openimp #2604)
+
+- The option turns every `EXPORT_SYMBOL` of the driver on. 74 of them named functions that are gone: 48 stopped the build,
+  26 left an undefined symbol in the module. They are removed; no other build changes (the export list is a whitelist there).
+- `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
+- Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed

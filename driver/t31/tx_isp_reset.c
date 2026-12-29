@@ -29,5 +29,3 @@
  * 
  * Returns the current value of the reset control register for debugging
  */
-#line 56
-EXPORT_SYMBOL_GPL(tx_isp_check_reset_status);

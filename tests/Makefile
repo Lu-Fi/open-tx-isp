@@ -6506,6 +6506,12 @@ t31_ae_lightstep_2591_check:
 	sh ./t31_ae_lightstep_2591_check.sh
 	sh ./t31_ae_lightstep_2591_check.sh --mutate
 
+# openimp #2604: every EXPORT_SYMBOL of driver/t31 names a function that exists (TX_ISP_T31_EXPORT_ALL=y builds)
+.PHONY: t31_exports_2604_check
+CHECK_TARGETS += t31_exports_2604_check
+t31_exports_2604_check:
+	python3 ./t31_exports_2604.py --mutate
+
 # openimp #2599: T31 core init again for a new picture size, WDR mode or sensor (host run + mutants)
 .PHONY: t31_core_reinit_2599_check
 CHECK_TARGETS += t31_core_reinit_2599_check

@@ -2576,15 +2576,9 @@ const TX_ISP_PROC_OPS isp_vic_frd_fops_wrapper = {
 
 /* Implementation of the open/release functions */
 /* Implementation of the open/release functions */
-#line 3220
-EXPORT_SYMBOL(vic_chardev_open);
-
-#line 3234
-EXPORT_SYMBOL(vic_chardev_release);
 
 
-#line 3251
-EXPORT_SYMBOL(vic_chardev_ioctl);
+
 
 struct tx_isp_vic_device *dump_vsd = NULL;
 static void *test_addr = NULL;
@@ -3074,11 +3068,6 @@ static struct platform_driver tx_isp_vic_platform_driver = {
 /* VIC platform device registration functions */
 #line 3759
 /* Export symbols for use by other parts of the driver */
-EXPORT_SYMBOL(tx_isp_vic_stop);
-EXPORT_SYMBOL(tx_isp_vic_set_buffer);
-EXPORT_SYMBOL(tx_isp_vic_wait_frame_done);
 EXPORT_SYMBOL(vic_core_s_stream);  /* CRITICAL: Export the missing function */
 
 /* Export VIC platform init/exit for main module */
-EXPORT_SYMBOL(tx_isp_vic_platform_init);
-EXPORT_SYMBOL(tx_isp_vic_platform_exit);

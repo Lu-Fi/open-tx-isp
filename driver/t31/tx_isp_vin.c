@@ -634,4 +634,3 @@ EXPORT_SYMBOL(tx_isp_vin_init);
 EXPORT_SYMBOL(tx_isp_vin_activate_subdev);
 
 /* Export VIN interrupt processing function for ISP core */
-EXPORT_SYMBOL(tx_isp_vin_process_interrupts);
