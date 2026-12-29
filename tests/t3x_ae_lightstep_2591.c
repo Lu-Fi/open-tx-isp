@@ -27,6 +27,15 @@ static double ev(void) { return t32_ld32(R, 576) * (t32_ld32(R, 580) / 1024.0) *
 static void hist(void) { t32_wr32(B, 7616, t32_ld32(R, 576)); t32_wr32(B, 7620, t32_ld32(R, 580)); t32_wr32(B, 7628, t32_ld32(R, 588)); }
 /* a stream start as the driver does it: the kept state, t32_ae_start_expo before the ISP runs; the sensor word it returns */
 static struct t32_ae_keep K;
+static unsigned long jiffies = 1000, pause_j;	/* HZ 100 */
+#define LONG 501UL
+static u32 stream(u32 w, u32 max_it, u32 expo)	/* stream-off, pause, stream-on */
+{
+	t32_aes.live = 1;
+	tx_isp_ae_start_off(&t32_aes, jiffies);
+	jiffies += pause_j;
+	return t32_ae_start_expo(&K, w, 1440, 30, max_it, expo, 5, WAIT, jiffies, 100);
+}
 static u32 start(u32 it, u32 ag, u32 dg, u32 max_it)
 {
 	int i;
@@ -37,9 +46,9 @@ static u32 start(u32 it, u32 ag, u32 dg, u32 max_it)
 		t32_wr64(K.R, 8 * i, ((u64)it * ag * dg >> 20) << 10);
 	for (i = 0; i < 10; i++) { t32_wr32(K.R, 248 + 4 * i, (u64)ag * dg >> 10); t32_wr32(K.R, 288 + 4 * i, dg); t32_wr32(K.R, 328 + 4 * i, ag); }
 	t32_wr32(K.R, 576, it); t32_wr32(K.R, 580, ag); t32_wr32(K.R, 588, dg);
-	return t32_ae_start_expo(&K, 2560, 1440, 30, max_it, it | 77 << 16, 5, WAIT);
+	return stream(2560, max_it, it | 77 << 16);
 }
-static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, int old, int max_white, int max_settle)
+static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, unsigned long pause, int old, int max_white, int max_settle)
 {
 	double d[16];
 	int i, k, white = 0, dark = 0, settle = 0;
@@ -58,6 +67,7 @@ static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, int old, 
 	t32_wr32(R, 576, it); t32_wr32(R, 580, ag); t32_wr32(R, 588, dg);
 	hist();
 	t32_wr32(R, 576, 0); t32_wr32(R, 580, 0); t32_wr32(R, 588, 0);	/* as after the init: the first run allocates */
+	pause_j = pause;
 	i = start(it, ag, dg, 1310);
 	if (old) {
 		t32_aes.armed = 0;
@@ -101,6 +111,7 @@ static void words(void)
 {
 	u32 v, num, den, i;
 
+	pause_j = LONG;
 	v = start(1310, 32768, 8192, 1300);
 	if (v != (1300 | 5 << 16) || t32_aes.probe != 1300 || t32_aes.kept != 1300 * 256)
 		bad = 1, printf("FAIL: night: word %#x probe %u kept %u\n", v, t32_aes.probe, t32_aes.kept);
@@ -110,24 +121,64 @@ static void words(void)
 	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 256 || den != 1300)
 		bad = 1, printf("FAIL: still dark: %u / %u\n", num, den);
 	K.valid = false;
-	if (t32_ae_start_expo(&K, 2560, 1440, 30, 1310, 5, 5, WAIT) || t32_aes.armed)
+	if (stream(2560, 1310, 5) || t32_aes.armed)
 		bad = 1, printf("FAIL: no kept exposure\n");
 	start(1310, 32768, 8192, 1310);
-	if (t32_ae_start_expo(&K, 1920, 1440, 30, 1310, 5, 5, WAIT) || t32_aes.armed)
+	if (stream(1920, 1310, 5) || t32_aes.armed)
 		bad = 1, printf("FAIL: other picture size\n");
+}
+/* the pause rule: up to 5 s exactly the kept state and sensor word; also when jiffies wraps in the pause */
+static void pauses(void)
+{
+	static const struct { unsigned long t0, pause; int keep; } c[] = {
+		{ 1000, 0, 1 }, { 1000, 200, 1 }, { 1000, 500, 1 }, { 1000, 501, 0 }, { 1000, 3000, 0 }, { -100UL, 200, 1 }, { -100UL, 3000, 0 },
+		{ -300UL, 200, 1 }, { (~0UL >> 1) - 300, 200, 1 }, { (~0UL >> 1) - 300, 3000, 0 },
+	};
+	u32 i, v;
+
+	for (i = 0; i < sizeof(c) / sizeof(c[0]); i++) {
+		jiffies = c[i].t0; pause_j = c[i].pause;
+		v = start(1310, 32768, 8192, 1310);
+		if (v != (c[i].keep ? 1310 | 77 << 16 : 1310 | 5 << 16) || t32_ld32(K.R, 580) != (c[i].keep ? 32768 : 1024) ||
+		    !t32_aes.probe != c[i].keep || !t32_aes.brief == c[i].keep)
+			bad = 1, printf("FAIL: pause %lu: word %#x probe %u brief %u\n", c[i].pause, v, t32_aes.probe, t32_aes.brief);
+	}
+	if (t32_ae_start_frame_us(30 << 16 | 1) != 33333 || t32_ae_start_frame_us(25 << 16 | 2) != 80000 || t32_ae_start_frame_us(0) ||
+	    t32_ae_start_frame_us(1 << 16 | 1) != 200000)
+		bad = 1, printf("FAIL: time of a picture\n");
+	/* a second stream-off does not shorten the pause; no stream-off seen: unknown = long */
+	pause_j = 200; start(1310, 32768, 8192, 1310);
+	tx_isp_ae_start_off(&t32_aes, jiffies); jiffies += 3000; tx_isp_ae_start_off(&t32_aes, jiffies);
+	v = t32_ae_start_expo(&K, 2560, 1440, 30, 1310, 1310 | 77 << 16, 5, WAIT, jiffies, 100);
+	if (v != (1310 | 5 << 16))
+		bad = 1, printf("FAIL: second stream-off: %#x\n", v);
+	start(1310, 32768, 8192, 1310);
+	v = t32_ae_start_expo(&K, 2560, 1440, 30, 1310, 1310 | 77 << 16, 5, WAIT, jiffies, 100);
+	if (v != (1310 | 5 << 16))
+		bad = 1, printf("FAIL: unknown pause: %#x\n", v);
+	start(1310, 32768, 8192, 1310); start(1310, 4096, 1024, 1310);
+	if (t32_aes.brief)
+		bad = 1, printf("FAIL: old short exposure kept\n");
 }
 int main(int argc, char **argv)
 {
 	int old = argc > 1;
 
 	(void)argv; (void)w;
-	scene("same scene", 1000, 1024, 1024, 1000, old, 0, 1);
-	scene("2 x brighter", 1000, 1024, 1024, 500, old, 0, 2 * LAT + 3);
-	scene("12 x brighter", 1310, 4096, 1024, 437, old, 2 * LAT + 1, 2 * LAT + 3);
-	scene("380 x brighter", 1310, 32768, 8192, 884, old, 0, LAT + 3);
-	scene("100 x brighter", 1310, 32768, 8192, 3300, old, 0, LAT + 3);
-	scene("2000 x brighter", 1310, 32768, 8192, 160, old, 2 * LAT + 2, 3 * LAT + 3);
+	scene("same scene", 1000, 1024, 1024, 1000, LONG, old, 0, 1);
+	scene("2 x brighter", 1000, 1024, 1024, 500, LONG, old, 0, 2 * LAT + 3);
+	scene("12 x brighter", 1310, 4096, 1024, 437, LONG, old, 2 * LAT + 1, 2 * LAT + 3);
+	scene("380 x brighter", 1310, 32768, 8192, 884, LONG, old, 0, LAT + 3);
+	scene("100 x brighter", 1310, 32768, 8192, 3300, LONG, old, 0, LAT + 3);
+	scene("2000 x brighter", 1310, 32768, 8192, 160, LONG, old, 2 * LAT + 2, 3 * LAT + 3);
+	scene("same, 2 s", 1000, 1024, 1024, 1000, 200, old, 0, 1);
+	scene("night, 2 s", 1310, 32768, 8192, 1310 * 256, 200, old, 0, 1);
+	scene("12 x, 2 s", 1310, 4096, 1024, 437, 200, old, 2 * LAT + 1, 2 * LAT + 3);
+	scene("3 x, 2 s", 1310, 32768, 8192, 120000, 200, old, LAT + 1, 2 * LAT + 3);
+	scene("380 x, 2 s", 1310, 32768, 8192, 884, 200, old, LAT + 1, 2 * LAT + 3);
+	scene("100 x, 2 s", 1310, 32768, 8192, 3300, 200, old, LAT + 1, 2 * LAT + 3);
+	scene("2000 x, 2 s", 1310, 32768, 8192, 160, 200, old, 3 * LAT + 3, 4 * LAT + 4);
 	if (!old)
-		words();
+		words(), pauses();
 	return bad;
 }
