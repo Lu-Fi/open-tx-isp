@@ -814,14 +814,8 @@ void tisp_top_sel(void)
 }
 
 /* Core subdev operations implementations */
-#line 951
-EXPORT_SYMBOL(tx_isp_core_start);
 
-#line 974
-EXPORT_SYMBOL(tx_isp_core_stop);
 
-#line 1014
-EXPORT_SYMBOL(tx_isp_core_set_format);
 
 /*
  * ispcore_core_ops_ioctl - stock tx-isp-t31.ko 0x6690c (openimp #1763).
@@ -1751,12 +1745,8 @@ void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan)
 EXPORT_SYMBOL_GPL(tx_isp_frame_chan_deinit);
 
 /* isp_pre_frame_dequeue - Optional pre-dequeue delay (channel-aware) */
-#line 1929
-EXPORT_SYMBOL_GPL(isp_pre_frame_dequeue);
 
 /* isp_ch1_frame_dequeue_delay - Optional delay path for channel 1 */
-#line 1938
-EXPORT_SYMBOL_GPL(isp_ch1_frame_dequeue_delay);
 
 
 /* Initialize memory mappings for ISP subsystems */
@@ -4370,8 +4360,6 @@ int tx_isp_core_probe(struct platform_device *pdev)
     /* sd.lock removed for ABI - no longer needed */
 
     pr_info("*** tx_isp_core_probe: Core subdev initialized with ops=%p ***\n", &core_subdev_ops);
-    pr_info("***   - Core ops: start=%p, stop=%p, set_format=%p ***\n",
-            tx_isp_core_start, tx_isp_core_stop, tx_isp_core_set_format);
     pr_info("*** tx_isp_core_probe: core_subdev_ops.core=%p ***\n", core_subdev_ops.core);
     if (core_subdev_ops.core) {
         pr_info("*** tx_isp_core_probe: core_subdev_ops.core->init=%p (ispcore_core_ops_init) ***\n",
@@ -4828,35 +4816,15 @@ void private_platform_set_drvdata(struct platform_device *pdev, void *data)
 }
 EXPORT_SYMBOL(private_platform_set_drvdata);
 
-#line 4896
-EXPORT_SYMBOL(private_raw_mutex_init);
 
-#line 4902
-EXPORT_SYMBOL(private_mutex_init);
 
-#line 4908
-EXPORT_SYMBOL(private_free_irq);
 
-#line 4914
-EXPORT_SYMBOL(private_platform_get_drvdata);
 
-#line 4921
-EXPORT_SYMBOL(private_platform_get_resource);
 
-#line 4927
-EXPORT_SYMBOL(private_platform_get_irq);
 
-#line 4934
-EXPORT_SYMBOL(private_request_mem_region);
 
-#line 4940
-EXPORT_SYMBOL(private_release_mem_region);
 
-#line 4946
-EXPORT_SYMBOL(private_ioremap);
 
-#line 4952
-EXPORT_SYMBOL(private_iounmap);
 
 
 
@@ -5318,8 +5286,6 @@ int tiziano_sync_sensor_attr(const struct tisp_sensor_info_blob *attr)
 EXPORT_SYMBOL(tiziano_sync_sensor_attr);
 
 /* private_dma_sync_single_for_device - EXACT Binary Ninja implementation with correct signature */
-#line 5420
-EXPORT_SYMBOL(private_dma_sync_single_for_device);
 
 /* private_dma_cache_sync - Fixed implementation using standard Linux DMA API */
 void private_dma_cache_sync(struct device *dev, void *vaddr, size_t size, enum dma_data_direction direction)
@@ -5407,22 +5373,16 @@ static int isp_info_show(struct seq_file *m, void *v)
 #line 5513
 /* OEM: dump_isp_info_open — proc open for ISP info dump.
  * Uses single_open_size with isp_core_debug_show and 0x2000 buffer. */
-#line 5519
-EXPORT_SYMBOL(dump_isp_info_open);
 
 /* OEM: isp_csi_show — proc show for CSI state.
  * Reads CSI registers 0x20, 0x24, 0x14 and prints non-zero values. */
 #line 5556
 /* OEM: dump_isp_csi_open — proc open for CSI dump.
  * Uses single_open_size with isp_csi_show and 0x400 buffer. */
-#line 5562
-EXPORT_SYMBOL(dump_isp_csi_open);
 
 /* OEM: dump_msca_regs — dump MSCA register state.
  * In the OEM binary this is a pure function that just returns (no-op).
  * The MSCA registers are read through other paths. */
-#line 5571
-EXPORT_SYMBOL(dump_msca_regs);
 
 /* OEM: video_input_cmd_show — proc show for VIN state.
  * Displays the result of the last video_input_cmd_set operation.

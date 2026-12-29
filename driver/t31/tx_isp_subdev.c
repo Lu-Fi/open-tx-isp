@@ -1098,16 +1098,12 @@ EXPORT_SYMBOL(tx_isp_subdev_deinit);
 
 
 /* Auto-linking function to connect subdevices to global ISP device */
-#line 1334
-EXPORT_SYMBOL(tx_isp_subdev_auto_link);
 
 /**
  * tx_isp_reg_set - EXACT Binary Ninja MCP implementation
  * Address: 0x1f580
  * Sets register bits in a specific range for a subdevice
  */
-#line 1366
-EXPORT_SYMBOL(tx_isp_reg_set);
 
 /* tx_isp_module_notify_handler - Handle module notification events */
 int tx_isp_module_notify_handler(struct tx_isp_module *module, unsigned int cmd, void *arg)
