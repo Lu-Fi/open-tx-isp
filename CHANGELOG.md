@@ -6,6 +6,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-29: test and tool faults (openimp #2600, #2377, #2207, #2192, #2086, #1820)
 
+- #2192: `specgen.sites()` searched a copy whose string literals were shortened to `""`, so every site after a string on
+  the same line was applied at a column too far left (wrong, unbuildable or ValueError mutants). The copy is now
+  same-length (string contents blanked). `tests/specgen_sites_2192_check.py`: red with the old masking (--mutate).
 - #2377: `ko_emu_fast_1670_check` segfaulted on the T31 merge-oracle module 86b9235f: after a call that ended in
   UC_ERR_FETCH_UNMAPPED, Unicorn 2.1.4 crashes in tcg_gen_code on the next emu_start (fast and exact mode). KoEmu has an
   opt-in `fresh_after_fetch`: the memory moves into a new Uc after such a fault. Only the harness sets it (oracles that

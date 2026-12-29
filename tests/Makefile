@@ -6591,3 +6591,9 @@ ORACLES += t41_dev1906_check
 .PHONY: t41_dev1906_check
 t41_dev1906_check:
 	sh ./check_t41_dev1906.sh --mutate
+
+.PHONY: specgen_sites_2192_check
+CHECK_TARGETS += specgen_sites_2192_check
+specgen_sites_2192_check:
+	python3 ./specgen_sites_2192_check.py
+	python3 ./specgen_sites_2192_check.py --mutate >/dev/null
