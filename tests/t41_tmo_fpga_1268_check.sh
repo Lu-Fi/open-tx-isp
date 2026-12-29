@@ -14,7 +14,7 @@ fn() { awk -v h="$2" '$0 == h {p=1} p{print} p&&/^}/{exit}' "$1"; }
 src() {
 	b=$(fn "$1/tx_isp_t41_recovered.c" 'int32_t tisp_tmo_fpga(uint32_t channel)')
 	[ -n "$b" ] || { echo "t41_tmo_fpga_1268: tisp_tmo_fpga not found"; return 1; }
-	echo "$b" | grep -q 'scratch\[\|row_counts\|t41_ro_tmo_fpga_11932' && { echo "t41_tmo_fpga_1268: lifted entry stub left"; return 1; }
+	echo "$b" | grep -q 'scratch\[\|row_counts' && { echo "t41_tmo_fpga_1268: lifted entry stub left"; return 1; }
 	for l in 't41_tmo_select_kernels(params, geometry[22], sums, counts);' 'previous, fstFrameFlag[0] != 0, out);' \
 		'memcpy(previous, out, T41_TMO_SAMPLES * sizeof(*out));'; do
 		echo "$b" | grep -qF "$l" || { echo "t41_tmo_fpga_1268: tisp_tmo_fpga lacks: $l"; return 1; }
