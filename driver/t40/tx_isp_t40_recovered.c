@@ -11427,6 +11427,17 @@ static void regtrace_t40_clm_top_bit(const uint8_t *flags)
         regtrace_t40_quality_top40_final &= ~BIT(16);
 }
 
+/* #2612: the last mesh offered to the lens shading block was refused.  The gates below clear TOP bit 1 from the bank flag alone, so
+ * a day/night switch would start the block without a mesh. */
+static bool t40_lsc_mesh_bad T40C2;
+static void t40_lsc_top_bit(void)
+{
+    if (t40_lsc_mesh_bad || (regtrace_t40_force_bypass & BIT(1)))
+        regtrace_t40_quality_top40_final |= BIT(1);
+    else
+        regtrace_t40_quality_top40_final &= ~BIT(1);
+}
+
 static void regtrace_t40_apply_raw_tuning_gates(uint32_t nbuf)
 {
     uint32_t gate_off = (regtrace_t40_gates_oem_offset &&
@@ -12485,8 +12496,8 @@ static int regtrace_isp_block_init_once(const char *where)
                                              lsc_width, lsc_height);
         printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init lsc-lit ret=%d\n",
                lsc_ret);
-        if (lsc_ret)    /* #2133: no usable mesh: the block stays bypassed */
-            regtrace_t40_quality_top40_final |= BIT(1);
+        t40_lsc_mesh_bad = lsc_ret != 0;    /* #2133: no usable mesh: the block stays bypassed */
+        t40_lsc_top_bit();
         /*
          * WBG gains are not a calibrated colour-temperature measurement.
          * Keep the sensor IQ's 5000 K LSC reference until the repaired AWB
@@ -20800,10 +20811,15 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
                           t40_af_hw_wr);
         t40_af_dn_calls++;
     }
-    if (regtrace_enable_lsc_lit &&
-        regtrace_t40_lsc_bank_matches(nbuf, width, height))
-        REGTRACE_T40_DN_STEP(regtrace_lsc_main_init_lit(
-            0, (const uint8_t *)(uintptr_t)nbuf, width, height));
+    if (regtrace_enable_lsc_lit) {
+        /* a bank whose mesh does not fit keeps the mesh in use, or the bypass when there is none (#2612) */
+        if (regtrace_t40_lsc_bank_matches(nbuf, width, height)) {
+            REGTRACE_T40_DN_STEP(regtrace_lsc_main_init_lit(
+                0, (const uint8_t *)(uintptr_t)nbuf, width, height));
+            t40_lsc_mesh_bad = subret != 0;
+        }
+        t40_lsc_top_bit();
+    }
     if (regtrace_t40_quality_profile < 2U)
         regtrace_t40_dmsc_day_shadow_switch(regtrace_enable_dmsc_lit);
     if (regtrace_enable_dmsc_lit) {
