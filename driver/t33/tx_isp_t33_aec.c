@@ -658,20 +658,28 @@ void t33_aec_detach(void)
 	mutex_unlock(&aec_lock);
 }
 
+/* the sensor stops: the pause until the next stream decides how that one starts (openimp #2591) */
+void t32_ae_session_off(void)
+{
+	tx_isp_ae_start_off(&t32_aes, jiffies);
+}
+
 /* the sensor streams, the ISP does not run yet (t32_sensor_stream): its first exposure (openimp #2591) */
 void t32_ae_session_expo(u32 width, u32 height)
 {
-	u32 again, v;
+	u32 again, v, fps = t32_core_sensor_fps(), us = t32_ae_start_frame_us(fps);
 
 	if (!ae_session_keep)
 		return;
 	t32_core_sensor_alloc_again(0, &again);	/* log2: gain 1 */
 	mutex_lock(&aec_lock);
-	v = t32_ae_start_expo(&aec_last, width, height, t32_core_sensor_fps(), t32_core_sensor_max_it(), aec_last_expo,
-			      again & 0xffff, T33_AEC_HOLD);
+	v = t32_ae_start_expo(&aec_last, width, height, fps, t32_core_sensor_max_it(), aec_last_expo,
+			      again & 0xffff, T33_AEC_HOLD, jiffies, HZ);
 	if (v && !t32_core_sensor_expo(v))
 		aec_last_expo = v;
 	mutex_unlock(&aec_lock);
+	if (v)
+		usleep_range(us, us + 1000);
 }
 
 /*
