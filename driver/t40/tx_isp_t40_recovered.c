@@ -65842,7 +65842,7 @@ int tx_isp_t40_v4l2_sensor_fps(unsigned int *numerator,
     return 0;
 }
 
-void tx_isp_t40_core_exit(void);
+extern void tx_isp_t40_core_exit(void);
 
 int32_t tx_isp_t40_core_init(void)
 {
