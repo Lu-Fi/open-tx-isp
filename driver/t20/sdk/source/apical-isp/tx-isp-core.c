@@ -934,7 +934,7 @@ static long isp_core_set_clk(struct tx_isp_core_device *core, int state)
 extern void tx_isp_t20_simple_awb_thread(void);
 extern void tx_isp_t20_simple_awb_thread_reset(void);
 #if !ISP_HAS_CONNECTION_DEBUG
-void apical_cmd_process(void);	/* as apical_cmd_interface.h */
+int32_t apical_cmd_process(void);	/* tx_isp_t20_firmware.c */
 #endif
 
 static int isp_fw_process(void *data)
