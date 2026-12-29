@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T23 fast start tells the library when refused buffers are free (openimp #2548)
+
+- With `fast_start=1` a first client of another size gets its own queue (#2547), but the 2.7 MB the kernel had prepared stayed
+  reserved: nobody told the library that the ISP had left them. The output stays on after a stop, as in the vendor module, and
+  goes on writing the last address of its queue.
+- `fs_chn0_paddr` reads 0 now once a channel 0 frame has ended outside the refused buffers, before that frame is handed out. The
+  address queue keeps its order, so nothing primed is left in it at that point. While the primed buffers are in use, the value stays.
+- Needs the matching OpenIMP to free the memory; an older library ignores the change. Default (`fast_start=0`) unchanged.
+- Test: `t23_fs_prime_2547_host.sh` with the channel 0 part of the interrupt (red before, 11 new mutants).
+
 ## 2026-12-29: T10/T20 per-file section flags also work on 7.x (openimp #1958)
 
 - The five `-fdata-sections` lines of `driver/t10/Kbuild` and `driver/t20/Kbuild` named the objects by the base name. Kernel 7.x
