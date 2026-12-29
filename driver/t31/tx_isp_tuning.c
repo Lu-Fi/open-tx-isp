@@ -290,7 +290,9 @@ int tisp_gib_bypass_active(void)
 EXPORT_SYMBOL(tisp_gib_bypass_active);
 
 /* Forward declarations for functions used before definition */
-static int tisp_sharpen_all_reg_refresh(void);
+static int tisp_sharpen_all_reg_refresh(uint32_t gain);
+static int tisp_ydns_all_reg_refresh(uint32_t gain);
+static uint32_t data_9a920, ydns_gain_old;   /* gain of the last sharpen / YDNS refresh */
 int tisp_ccm_ct_update(void);
 int tisp_ccm_ev_update(void);
 static int tiziano_awb_set_hardware_param(void);
@@ -12997,6 +12999,9 @@ int tisp_ydns_param_array_set(int param_id, void *in_buf, int *size_buf)
     }
     memcpy(dst, in_buf, len);
     *size_buf = len;
+    /* stock 0x5897c: the last id of the block refreshes with gain_old + 0x200 (openimp #1911) */
+    if (param_id == 0x3f4)
+        tisp_ydns_all_reg_refresh(ydns_gain_old + 0x200);
     return 0;
 }
 
@@ -13079,7 +13084,8 @@ int tisp_bcsh_param_array_set(int param_id, void *in_buf, int *size_buf)
     case 0x3c9: memcpy(bcsh_SmaxListS, in_buf, (size = 0x24)); break;
     case 0x3ca: memcpy(bcsh_SminListM, in_buf, (size = 0x24)); break;
     case 0x3cb: memcpy(bcsh_SmaxListM, in_buf, (size = 0x24)); break;
-    case 0x3cc: size = 0x14; memcpy(&bcsh_C[0], in_buf, size); break;
+    /* stock 0x2b780: only the first word; [1..4] are the live limits of the last update (openimp #1911) */
+    case 0x3cc: size = 0x14; memcpy(&bcsh_C[0], in_buf, sizeof(bcsh_C[0])); break;
     case 0x3cd: memcpy(bcsh_Cxl,       in_buf, (size = 0x24)); break;
     case 0x3ce: memcpy(bcsh_Cxh,       in_buf, (size = 0x24)); break;
     case 0x3cf: memcpy(bcsh_Cyl,       in_buf, (size = 0x24)); break;
@@ -13300,8 +13306,8 @@ static int tisp_sharpen_param_array_set(int param_id, void *in_buf, int *size_bu
 
     memcpy(dst, in_buf, len);
     *size_buf = len;
-    /* OEM: triggers full register refresh after any array set */
-    tisp_sharpen_all_reg_refresh();
+    /* stock 0x2d6a8: every id refreshes with gain_old + 0x200 (openimp #1911) */
+    tisp_sharpen_all_reg_refresh(data_9a920 + 0x200);
     return 0;
 }
 
@@ -22774,9 +22780,9 @@ static int tisp_y_sp_uu_fl_sl_cfg(void)
 }
 
 /* OEM EXACT: tisp_sharpen_all_reg_refresh — full register write, called on first use */
-static int tisp_sharpen_all_reg_refresh(void)
+static int tisp_sharpen_all_reg_refresh(uint32_t gain)
 {
-    tisp_sharpen_intp(data_9a920);
+    tisp_sharpen_intp(gain);
     tisp_y_sp_sl_exp_cfg();
     tisp_y_sp_std_scope_cfg();
     tisp_y_sp_uu_cfg();
@@ -22814,7 +22820,7 @@ int tisp_sharpen_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_w
         }
     } else {
         data_9a920 = ev_value;
-        tisp_sharpen_all_reg_refresh();
+        tisp_sharpen_all_reg_refresh(ev_value);
     }
     if (enable_write == 1)
         system_reg_write(0x7090, 1);
@@ -22876,7 +22882,7 @@ int tisp_sharpen_refresh(uint32_t ev_value)
 void tiziano_sharpen_dn_params_refresh(void)
 {
     tiziano_sharpen_params_refresh();
-    tisp_sharpen_all_reg_refresh();
+    tisp_sharpen_all_reg_refresh(data_9a920);
 }
 
 /* SDNS parameter arrays - moved to top of file to avoid forward reference issues */
