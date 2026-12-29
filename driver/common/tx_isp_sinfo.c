@@ -255,14 +255,19 @@ static int tx_isp_sinfo_s32_at(const void *base, unsigned int offset)
  * placeholders printed for unknown wiring (1, 0, -1) are suppressed so the
  * vendor view can fall back to the sensor module's own sensor_info instead.
  */
-#ifdef TX_ISP_SINFO_ZERO_EMPTY
 /* The vendor prints nothing for a size or rate word of 0 (tx-isp-t32.ko sinfo_show 0x1388-0x141c, openimp #2083). */
 static bool tx_isp_sinfo_zero_word(const struct tx_isp_sinfo_slot *slot,
 				   enum tx_isp_sinfo_key key)
 {
 	const struct tx_isp_sinfo_config *c = &tx_isp_sinfo_config;
+	unsigned int config_flags = TX_ISP_SINFO_CONFIG_FLAGS;	/* T41: decided at run time */
 	unsigned int offset;
 
+	if (config_flags & TX_ISP_SINFO_STATIC_METADATA)
+		return false;	/* the values are constants, no offsets */
+	if ((key == TX_ISP_SINFO_MIN_FPS || key == TX_ISP_SINFO_MAX_FPS) &&
+	    !(config_flags & TX_ISP_SINFO_FPS_RANGE))
+		return false;
 	switch (key) {
 	case TX_ISP_SINFO_WIDTH:
 		offset = c->width_offset;
@@ -284,7 +289,6 @@ static bool tx_isp_sinfo_zero_word(const struct tx_isp_sinfo_slot *slot,
 	}
 	return slot->subdev && !tx_isp_sinfo_u32_at(slot->subdev, offset);
 }
-#endif
 
 static void tx_isp_sinfo_show_key(struct seq_file *m,
 				  struct tx_isp_sinfo_slot *slot,
@@ -308,10 +312,8 @@ static void tx_isp_sinfo_show_key(struct seq_file *m,
 
 	if (!slot->used)
 		return;
-#ifdef TX_ISP_SINFO_ZERO_EMPTY
 	if (tx_isp_sinfo_zero_word(slot, selected_key))
 		return;
-#endif
 
 	client = NULL;
 	attr = NULL;
@@ -983,14 +985,6 @@ static void tx_isp_sinfo_vendor_files_create(struct proc_dir_entry *dir,
 #else
 		ctx = &slot->files[key];
 #endif
-		/*
-		 * Reloading the module (or publishing twice) left the old entry in
-		 * place: proc_create_data() then warns "proc_dir_entry '%s' already
-		 * registered" (fs/proc/generic.c). Removing a stale entry first makes
-		 * the publish idempotent, which the comment above already promises.
-		 */
-		/* remove_proc_entry() warns when absent; subtree variant is silent */
-		remove_proc_subtree(tx_isp_sinfo_vendor_files[n].name, dir);
 		proc_create_data(tx_isp_sinfo_vendor_files[n].name, 0444, dir,
 				 version ? &tx_isp_sinfo_vendor_version_fops :
 					   &tx_isp_sinfo_vendor_fops, ctx);
@@ -1018,7 +1012,16 @@ static void tx_isp_sinfo_vendor_publish(struct tx_isp_sinfo_slot *slot,
 	name = slot->drv ? slot->drv->driver.name : NULL;
 	if (name && name[0] && !vs->alias[index][0]) {
 		struct proc_dir_entry *dir;
+		unsigned int i;
 
+		/*
+		 * Two sensors of one model: the directory of the first stays.  No
+		 * subtree is removed here, show() takes the lock held by the caller.
+		 */
+		for (i = 0; i < ARRAY_SIZE(vs->alias); ++i)
+			if (!strncmp(vs->alias[i], name,
+				     sizeof(vs->alias[i]) - 1))
+				return;
 		strlcpy(vs->alias[index], name, sizeof(vs->alias[index]));
 		dir = proc_mkdir(vs->alias[index], tx_isp_sinfo_root);
 		if (dir)
