@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T23 dead-code: the unused stock tuning node and seven more functions (openimp #2108)
+
+- `isp_core_tunning_open` / `_release` / `_unlocked_ioctl`, `tisp_enable_tuning` (would have leaked 100 bytes per open),
+  their unused operations table and seven more statics without a caller. None was in the module. List:
+  `driver/t23/audit/removed_dead_1229.tsv`.
+
 ## 2026-12-29: T23 sensor list, attribute sync and slake as stock (openimp #2108)
 
 - The sensor list is walked under its mutex when a client asks for an input (stock 0x4978): a register or release of
