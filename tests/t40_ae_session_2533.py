@@ -15,6 +15,7 @@ C = r'''
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
+static inline uint64_t div64_u64(uint64_t a, uint64_t b) { return a / b; }
 #include "tx_isp_t40_ae_keep.h"
 #define OK(c) do { if (!(c)) { printf("line %d: %s\n", __LINE__, #c); bad = 1; } } while (0)
 static struct t40_ae_keep k;
@@ -64,6 +65,57 @@ int main(void)
 	k.judge = 1; it = 900; ag = 1; OK(t40_ae_keep_judge(&k, 200, 60, &it, &ag, &dg) == T40_AEK_RESTART && it == 900 && !ag);
 	k.judge = 1; dg = 1025; OK(t40_ae_keep_judge(&k, 200, 60, &it, &ag, &dg) == T40_AEK_RESTART && dg == 1024);
 
+	/* openimp #2591: a night exposure waits for the first statistics after a long or unknown pause */
+#define NIGHT(l, g) ((uint32_t)(l) * (g) << 10)
+	for (i = 0; i < 2; i++) {			/* the second round over the jiffies wrap */
+		unsigned long off = i ? -100UL : 5000UL;
+
+		k.off = off; k.off_valid = true; k.judge = 1;
+		OK(!t40_ae_keep_night(&k, off + 500, 100, 1919, NIGHT(2241, 64)) && k.judge == 1 && !k.off_valid);
+		k.off = off; k.off_valid = true;
+		OK(t40_ae_keep_night(&k, off + 501, 100, 1919, NIGHT(2241, 64)) && k.judge == 3 && k.kept == NIGHT(2241, 64));
+		k.off = -100UL; k.off_valid = true; OK(!t40_ae_keep_night(&k, -50UL, 100, 1919, NIGHT(2241, 64)));
+		k.judge = 1;
+		OK(t40_ae_keep_night(&k, off + 400, 100, 1919, NIGHT(2241, 64)));	/* no stream-off seen */
+	}
+	k.judge = 1;
+	OK(!t40_ae_keep_night(&k, 0, 100, 1919, NIGHT(1919, 8)) && k.judge == 1);	/* not a night exposure */
+	OK(t40_ae_keep_night(&k, 0, 100, 1919, NIGHT(1920, 8)));
+	OK(!t40_ae_keep_night(&k, 0, 100, 0, NIGHT(1920, 8)));
+	k.judge = 3; k.hold = 0; k.passes = 9; it = 1919; ag = 0; dg = 1024;
+	OK(t40_ae_keep_judge(&k, 3, 60, &it, &ag, &dg) == T40_AEK_DAWN && k.hold == 4 && !k.passes && k.judge == 2 && it == 1919);
+	k.kept = NIGHT(2241, 64);
+	OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 0, 60) == k.kept);		/* black, or no target: what was held back */
+	k.kept = NIGHT(2241, 200); OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 1, 60) == k.kept); k.kept = NIGHT(2241, 64);
+	OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 9, 0) == k.kept);
+	OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 60, 60) == NIGHT(1919, 1));	/* room light */
+	OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 240, 60) == NIGHT(1919, 1) / 4);
+	OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 2, 60) == NIGHT(1919, 30));
+	k.kept = NIGHT(1919, 45); OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 2, 60) == k.kept);	/* nearly as dark: the exact one */
+	k.kept = NIGHT(1919, 46); OK(t40_ae_keep_night_ev(&k, NIGHT(1919, 1), 2, 60) == NIGHT(1919, 30));
+	OK(t40_ae_keep_night_ev(&k, 2048, 250, 60) == 1024);
+	/* closed loop, 8 bit statistics: right after two steps, never white longer than the two waits */
+	for (i = 0; i < 5; i++) {
+		static const uint32_t scene[5] = { 24000, 60000, 400000, 3000, 440 };	/* luma x 2^20 per line at gain 1 */
+		uint32_t ev = NIGHT(1919, 1), luma, j, bright = 0;
+
+		k.judge = 3; k.kept = NIGHT(2241, 64);
+		for (j = 0; j < 8; j++) {
+			uint64_t l = (uint64_t)(ev >> 10) * scene[i] >> 20;
+
+			luma = l > 255 ? 255 : (uint32_t)l;
+			bright += luma > 100;
+			it = 1919; ag = 0; dg = 1024;
+			switch (t40_ae_keep_judge(&k, luma, 60, &it, &ag, &dg)) {
+			case T40_AEK_DAWN: ev = t40_ae_keep_night_ev(&k, ev, luma, 60); break;
+			case T40_AEK_JUMP: ev = (uint64_t)ev * 60 / luma; break;
+			default: j = 8;
+			}
+		}
+		luma = (uint64_t)(ev >> 10) * scene[i] >> 20;
+		if (luma < 45 || luma > 75 || bright > 2) { printf("scene %u: luma %u, %u bright\n", scene[i], luma, bright); bad = 1; }
+	}
+
 	/* tone curve: free while the AE settles, 3 passes after it, at most 60 */
 	left = T40_AEK_TONE; for (n = 0; t40_ae_keep_tone(&left, false); n++) ; OK(n == 60);
 	left = T40_AEK_TONE; for (i = 0; i < 10; i++) t40_ae_keep_tone(&left, false);
@@ -80,6 +132,17 @@ C_SEND = r'''
 #define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
 #define mutex_lock(m) do { } while (0)
 #define mutex_unlock(m) do { } while (0)
+#include <stdbool.h>
+static inline uint64_t div64_u64(uint64_t a, uint64_t b) { return a / b; }
+#include "tx_isp_t40_ae_keep.h"
+#define HZ 100
+#define WRITE_ONCE(x, v) ((x) = (v))
+static struct t40_ae_keep t40_aek;
+static unsigned long jiffies = 1000;
+static uint32_t regtrace_ae_isp_dgain_cur = 2048, gain = 1024;
+static uint32_t regtrace_t40_again_log2_gain(uint32_t i) { return i; }
+static uint32_t tx_isp_exp2_u32(uint32_t v, int a, int b) { (void)a; (void)b; return v ? gain : 1024; }
+static uint32_t t40_aet_ev_q10(uint32_t it, uint32_t a, uint32_t d) { return (uint64_t)it * a * d >> 10; }
 static unsigned int regtrace_ae_soft_cur_it, regtrace_ae_soft_cur_again = 27, t40_aek_resend, regtrace_ae_sensor_apply_force_packed, sent, limit;
 static uint32_t regtrace_t40_ae_max_it(void) { return limit; }
 static void regtrace_ae_sensor_apply_maybe(int ch, const char *why) { (void)ch; (void)why; sent = regtrace_ae_sensor_apply_force_packed; }
@@ -93,7 +156,21 @@ static int one(unsigned int it, unsigned int max, unsigned int want)
 	printf("send: %u lines, limit %u: sensor 0x%x, AE %u, want %u\n", it, max, sent, regtrace_ae_soft_cur_it, want);
 	return 1;
 }
-int main(void) { return one(6700, 2241, 2241) | one(2241, 2241, 2241) | one(500, 2241, 500); }	/* openimp #2582 */
+static int night(unsigned int max, unsigned int want)	/* openimp #2591 */
+{
+	regtrace_ae_soft_cur_it = 2241; regtrace_ae_soft_cur_again = 27; regtrace_ae_isp_dgain_cur = 2048; gain = 16384; limit = max; t40_ae_session_send();
+	if (sent == want && regtrace_ae_soft_cur_it == want && !regtrace_ae_soft_cur_again && regtrace_ae_isp_dgain_cur == 1024 && t40_aek.judge == 3) return 0;
+	printf("night: sensor 0x%x\n", sent);
+	return 1;
+}
+int main(void)
+{
+	int r = one(6700, 2241, 2241) | one(2241, 2241, 2241) | one(500, 2241, 500);	/* openimp #2582 */
+
+	r |= night(2241, 1919) | night(1500, 1500);
+	t40_aek.off = 990; t40_aek.off_valid = true; regtrace_ae_soft_cur_again = 27;
+	return r | one(2241, 2241, 2241);	/* short pause */
+}
 '''
 
 
@@ -120,19 +197,25 @@ def run(src, tmp):
                'if (on) {', 't40_ae_tune_on = false;', 't40_ae_tune_st.stable = 0;', 'mutex_unlock(', 'return keep;')
          or order('send', func(r, 't40_ae_session_send'), 't40_aek_resend = 1;', 'force_packed = (regtrace_ae_soft_cur_again << 16)',
                   'regtrace_ae_sensor_apply_maybe(0, "session");', 'regtrace_t40_ae_isp_dgain_apply()')
+         or order('send night', func(r, 't40_ae_session_send'), 't40_ae_keep_night(&t40_aek, jiffies, HZ, lines,', 'regtrace_ae_sensor_apply_maybe(')
+         or order('off', func(r, 'regtrace_core_event_stream'), '} else {\n        regtrace_t40_pipe_park_ref(channel);\n        if (channel == 0)\n            t40_ae_keep_off();')
+         or order('off mark', func(r, 't40_ae_keep_off'), 't40_aek.off = jiffies;', 't40_aek.off_valid = true;')
+         or order('parked off', func(r, 'regtrace_t40_pipe_session_end'), 'if (!vinum)\n            t40_ae_keep_off();', 'regtrace_framechan_call_vic_stream(channel, 0);')
          or order('resend', func(r, 'regtrace_ae_sensor_apply_maybe'), 'forced != forced_applied[channel] || t40_aek_resend', 't40_aek_resend = 0;')
          or order('stream', func(r, 'regtrace_core_event_stream'), 'regtrace_core_event_tisp_bootstrap(', 'if (channel == 0)\n                ae_keep = t40_ae_session_prepare();',
                   'regtrace_framechan_call_vic_stream(channel, 1);', 'if (ae_keep)\n            t40_ae_session_send();', '} else {')
          or order('pass', r, 'READ_ONCE(ta_custom_en[0]) != 1 &&\n        !t40_ae_keep_wait(&t40_aek,', 't40_ae_keep_judge(&t40_aek,', 't40_aek.ran = 1;',
-                  'if (judge == T40_AEK_JUMP)', 'if (judge == T40_AEK_RESTART) {', 'changed = true;', 'dgain_changed = true;')
+                  'if (judge == T40_AEK_DAWN)\n                    ev1 = t40_ae_keep_night_ev(&t40_aek, ev0, t40_ae_oem_diag[1], t40_ae_oem_diag[3]);', 'if (judge == T40_AEK_JUMP)', 'if (judge == T40_AEK_RESTART) {', 'changed = true;', 'dgain_changed = true;')
          or order('ADR', src[A], 'if (f->f35[0] != 1 || t40_adr_tone_now) {', 't40_adr_tone_now = t40_ae_keep_tone(&t40_adr_tone_left, !t40_aek.hold && t40_ae_tune_st.stable == 1U);',
                   't40_adr_algorithm(c);'))
     if e:
         return e
+    with open(os.path.join(tmp, 'tx_isp_t40_ae_keep.h'), 'w') as f:
+        f.write(src[H])
     p = os.path.join(tmp, 's')
     with open(p + '.c', 'w') as f:
         f.write(C_SEND.replace('@CODE@', func(r, 't40_ae_session_send')))
-    q = subprocess.run([os.environ.get('CC', 'gcc'), '-std=gnu99', '-w', '-o', p, p + '.c'], capture_output=True, text=True)
+    q = subprocess.run([os.environ.get('CC', 'gcc'), '-std=gnu99', '-w', '-I' + tmp, '-o', p, p + '.c'], capture_output=True, text=True)
     if q.returncode:
         return 'compile: ' + q.stderr[:1200]
     q = subprocess.run([p], capture_output=True, text=True, timeout=60)
@@ -157,8 +240,13 @@ MUT = [(H, a, b) for a, b in (
     ('#define T40_AEK_HOLD	4U', '#define T40_AEK_HOLD	3U'), ('++k->passes >=', 'k->passes >='), ('		k->irqs = irqs;\n		k->hold--;', '		k->hold--;'),
     ('	k->judge = 0;\n', ''), ('luma / 3U', 'luma / 2U'), ('luma - luma / 5U', 'luma'), ('!judge || !target ||', '!judge ||'), ('!*again && *dgain', '*dgain'), (' && *dgain <= 1024U', ''),
     ('	if (*it > T40_AEK_START_IT)\n', ''), ('	*again = 0;\n', ''), ('	*dgain = 1024U;\n', ''), ('	k->judge = 2;\n', ''), ('	k->hold = T40_AEK_HOLD;\n	k->passes = 0;\n	if (judge', '	if (judge'),
-    ('settled && *left', '*left'), ('#define T40_AEK_TONE_TAIL	3U', '#define T40_AEK_TONE_TAIL	9U'))] + [
+    ('settled && *left', '*left'),
+    ('k->off_valid && now', 'now'), ('	k->off_valid = false;\n', ''), ('now - k->off <= T40', 'now <= k->off + T40'), ('T40_AEK_PAUSE	5UL', 'T40_AEK_PAUSE	6UL'), ('#define T40_AEK_NIGHT	8U', '#define T40_AEK_NIGHT	9U'),
+    ('quick || !lines', 'quick'), ('	k->judge = 3;\n', ''), ('	k->kept = ev;\n', ''), ('luma <= 1U ||', '!luma ||'), ('need + need / 2U >=', 'need >='), ('need > 1024U ? (uint32_t)need : 1024U', 'need'),
+    ('		k->judge = 2;	/* still', '		/* still'), ('		k->hold = T40_AEK_HOLD;\n		k->passes = 0;\n		k->judge', '		k->judge'), ('#define T40_AEK_TONE_TAIL	3U', '#define T40_AEK_TONE_TAIL	9U'))] + [
     (R, '    regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());\n', ''),
+    (R, '        regtrace_ae_soft_cur_it = lines;\n', ''), (R, '        regtrace_ae_soft_cur_again = 0;\n        WRITE', '        WRITE'), (R, '    t40_aek.off_valid = true;\n', ''), (R, '        if (!vinum)\n            t40_ae_keep_off();\n', ''),
+    (R, '    lines = min_t(uint32_t, T40_AEK_START_IT, regtrace_t40_ae_max_it());', '    lines = T40_AEK_START_IT;'), (R, '                if (judge == T40_AEK_DAWN)\n', ''),
     (R, '    t40_aek_resend = 1;\n', ''), (R, ' || t40_aek_resend) {', ') {'), (R, '        if (ae_keep)\n            t40_ae_session_send();\n', ''),
     (R, '                t40_aek.ran = 1;\n', ''), (R, '        t40_ae_tune_st.stable = 0;\n', ''), (A, ' || t40_adr_tone_now) {', ') {')]
 

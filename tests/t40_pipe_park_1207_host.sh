@@ -26,6 +26,8 @@ typedef unsigned int uint;
 static int regtrace_core_irq_stream_refcnt[2], regtrace_vinum_vic_refcnt[2], regtrace_vinum_csi_refcnt[2];
 static int hw_on[3], hw_starts[3], hw_stops[3];
 static int regtrace_channel_vinum(int ch) { return ch < 3 ? 0 : 1; }
+static int keep_off;
+static void t40_ae_keep_off(void) { keep_off++; }	/* openimp #2591: the sensor of vinum 0 stops */
 static int regtrace_fr_mark(uint32_t id, uint32_t aux) { (void)id; (void)aux; return 0; }
 static int model(int k, int *rc, int ch, int en)
 {
@@ -84,8 +86,9 @@ int main(void)
     regtrace_t40_pipe_session_end();
     expect("session end stops the parked pipeline once", all(0) && stops(1) && regtrace_vinum_vic_refcnt[0] == 0 && regtrace_vinum_csi_refcnt[0] == 0 && regtrace_core_irq_stream_refcnt[0] == 0);
     expect("session end clears the boot flag", !regtrace_t40_tisp_booted);
+    expect("the AE pause starts when the parked sensor stops", keep_off == 1);
     regtrace_t40_pipe_session_end();
-    expect("second session end is a no-op", stops(1));
+    expect("second session end is a no-op", stops(1) && keep_off == 1);
     on(0); expect("next session starts fresh", all(1) && starts(2));
     off(0); regtrace_t40_pipe_session_end();
     regtrace_t40_pipe_park = false;
