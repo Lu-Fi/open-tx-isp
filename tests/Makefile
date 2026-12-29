@@ -6673,3 +6673,9 @@ t23_sensor_ops_2108_check:
 CHECK_TARGETS += t23_ae_wdr_vts_1911_check
 t23_ae_wdr_vts_1911_check:
 	sh ./check_t23_ae_wdr_vts_1911.sh --mutate
+
+.PHONY: specgen_sites_2192_check
+CHECK_TARGETS += specgen_sites_2192_check
+specgen_sites_2192_check:
+	python3 ./specgen_sites_2192_check.py
+	python3 ./specgen_sites_2192_check.py --mutate >/dev/null
