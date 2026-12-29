@@ -1,7 +1,8 @@
 #!/bin/sh
 # check_t40_lock_order_2120.sh [--mutate] [driver/t40]   (Lu-Fi/openimp #2120)
 # The T40 stream start / stop, the MSCA programming, and the AE statistics copy run under one lock each,
-# and no path takes them the other way round.  Part 1 reads the call graph of the source (t40_lock_order_2120.py), part 2
+# and no path takes them the other way round.  The LCE, defog and ADR contexts, which a second stream start frees, are only
+# used under the lock their clean-up takes, and the block init and a day/night switch exclude each other (#2611).  Part 1 reads the call graph of the source (t40_lock_order_2120.py), part 2
 # runs the owner-aware pipeline lock of the driver with real threads.  Stock: ispcore_video_s_stream and
 # csi_video_s_stream (tx-isp-t40.ko) change the stream state under a spinlock, Tzn_Msca_Shd_* use mscaler + 0x740.
 mut=0; [ "$1" = --mutate ] && { mut=1; shift; }
@@ -51,5 +52,21 @@ tx_isp_t40_recovered.c@/^static int t40_ccm_attr_to_ccm(/,/^}/{/t40_ccm_state_lo
 tx_isp_t40_recovered.c@/^static int t40_ccm_attr_to_ccm(/,/^}/s/^    mutex_unlock(.*//
 tx_isp_t40_recovered.c@/^static int32_t t40_ccm_dn_params_refresh(/,/^}/{/t40_ccm_state_lock/d}
 tx_isp_t40_draw.h@s/memset(state, 0, 1856)/memset(state, 0, 1860)/
+tx_isp_t40_lce.h@/^static int t40_lce_dn_refresh(/,/^}/{/T40_STAT_EVENT_/d}
+tx_isp_t40_lce.h@/^static void t40_lce_tgain_update(/,/^}/{/T40_STAT_EVENT_/d}
+tx_isp_t40_lce.h@/^static void t40_lce_tgain_update(/,/^}/{/T40_STAT_EVENT_UNLOCK/d}
+tx_isp_t40_lce.h@/^static int t40_lce_dn_refresh(/,/^}/s/^		t40_lce_refresh = 3;/&t40_lce_tgain_update(0);/
+tx_isp_t40_defog.h@/^static int t40_defog_dn_refresh(/,/^}/s/^		goto out;/		return 0;/
+tx_isp_t40_defog.h@/^static int t40_defog_dn_refresh(/,/^}/s/^	ret = t40_defog_ratio_apply(c);/	ret = t40_defog_ratio();/
+tx_isp_t40_defog.h@/^static void t40_defog_ev_update(/,/^}/{/T40_STAT_EVENT_/d}
+tx_isp_t40_defog.h@/^static int t40_defog_ratio(void)/,/^}/{/T40_STAT_EVENT_/d}
+tx_isp_t40_adr.h@/^static int t40_adr_drc_ratio(/,/^}/{/mutex_/d}
+tx_isp_t40_adr.h@/^static int t40_adr_dn_refresh(/,/^}/s/^		goto out;/		return 0;/
+tx_isp_t40_recovered.c@/^int32_t tisp_lce_param_array_get(/,/^}/{/T40_STAT_EVENT_/d}
+tx_isp_t40_recovered.c@/^int32_t tisp_defog_param_array_get(/,/^}/{/T40_STAT_EVENT_/d}
+tx_isp_t40_recovered.c@/^static int regtrace_isp_block_init_sync(/,/^}/{/mutex_/d}
+tx_isp_t40_recovered.c@s/^    subret = regtrace_isp_block_init_sync(/    subret = regtrace_isp_block_init_once(/
+tx_isp_t40_recovered.c@s/^        rm_ret = regtrace_t40_running_mode_apply(/        rm_ret = regtrace_t40_tuning_set_running_mode(/
+tx_isp_t40_recovered.c@/^static int t40_f3a_bank_parse(/,/^}/s/^    if (!mutex_trylock(&regtrace_t40_running_mode_lock))$/    mutex_lock(\&regtrace_t40_running_mode_lock); if (0)/
 EOF
 echo "check_t40_lock_order_2120: $k/$k mutations killed"
