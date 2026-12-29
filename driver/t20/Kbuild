@@ -132,15 +132,20 @@ LDFLAGS_MODULE += --gc-sections --undefined=init_module --undefined=cleanup_modu
 	-T $(abspath $(src)/../tx_isp_merge.lds)
 # Units whose only unused data are the format strings of functions the GC
 # already drops (register dumps, I2C/sensor-reset helpers, log level table):
-# per-object data sections (CFLAGS_<basename>.o: kbuild keys per-file flags
-# by the base name, not the sdk/ path) let the GC drop those strings too.
+# per-object data sections (3.10 kbuild keys per-file flags
+# by the base name, 7.x by the path below $(obj): both keys, openimp #1958) let the GC drop those strings too.
 # Not module-wide: -fdata-sections disables -fsection-anchors and grows
 # .text/.rel.text elsewhere.  Same set as driver/t10/Kbuild.
 CFLAGS_tx-isp-vic.o += -fdata-sections
+CFLAGS_sdk/tx-isp-vic.o += -fdata-sections
 CFLAGS_tx-isp-csi.o += -fdata-sections
+CFLAGS_sdk/tx-isp-csi.o += -fdata-sections
 CFLAGS_system-isp-io.o += -fdata-sections
+CFLAGS_sdk/system-isp-io.o += -fdata-sections
 CFLAGS_system-i2c.o += -fdata-sections
+CFLAGS_sdk/system-i2c.o += -fdata-sections
 CFLAGS_log.o += -fdata-sections
+CFLAGS_sdk/log.o += -fdata-sections
 endif
 
 # Not linked: sdk/system-chardev.o (Apical control-tool char device).

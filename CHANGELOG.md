@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T10/T20 per-file section flags also work on 7.x (openimp #1958)
+
+- The five `-fdata-sections` lines of `driver/t10/Kbuild` and `driver/t20/Kbuild` named the objects by the base name. Kernel 7.x
+  looks for the path below the module directory (`sdk/...`), so they did nothing there. Both names are set now.
+- T20 on 7.x: 48 bytes smaller. The 3.10 modules of T10 and T20 are identical to before.
+- `tx-isp-core.c` declares `apical_cmd_process` with the type of its definition (no code change).
+- Guard: `tests/check_t20_switches_1958.sh` (10 new mutants).
+
 ## 2026-12-29: the T23 module keeps 9 KB less RAM (openimp #2505)
 
 - Eight lifted ADR / defog functions (parameter array get / set, WDR switch, strength read) stayed in the module although nothing
