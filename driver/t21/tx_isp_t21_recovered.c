@@ -15,7 +15,15 @@
 #include <linux/fs.h>
 #include <linux/cdev.h>
 #define TX_LS_STORAGE
+#include <linux/types.h>
+#include <linux/errno.h>
+#include <linux/string.h>
+#include <linux/math64.h>
+#include <linux/compiler.h>
+#include <linux/bitops.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "tx_isp_t21_load_stats.h"
+#pragma pop_macro("inline")
 #include <linux/mm.h>
 #include <linux/poll.h>
 #include <linux/device.h>
@@ -63,6 +71,7 @@
 #endif
 #include <asm/uaccess.h>
 
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "../include/tx_isp/tx_isp_sinfo.h"
 #include "../include/tx_isp/tx_isp_guard.h"
 #include "../include/tx_isp/tx_isp_lift_hint.h"

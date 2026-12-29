@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: the T21 module keeps 14 KB less RAM (openimp #2505)
+
+- 12 KB: a copy of the stock `.rodata` and the address map of the lifted code stayed in the module for two tables, three names and
+  three addresses. The tables stand alone with the stock words, the addresses are our objects.
+- 1.5 KB: `tx_isp_t21_recovered.c` compiles its own `static inline` functions as plain static ones (`tx_isp_plain_inline.h`).
+- RAM kept after loading: 643,731 -> 630,206 bytes, stock 615,725. `build_local.sh` refuses a default T21 module above 634,000 bytes
+  (before 647,000).
+- Test: `t21_ram_2505_check` (17 mutants, red before). Host proof only.
+
 ## 2026-12-29: the T23 module keeps 10 KB less RAM (openimp #2505)
 
 - `tx_isp_t23_core.c` compiles its own `static inline` functions as plain static ones (`tx_isp_plain_inline.h`, as on T41). Kernels
