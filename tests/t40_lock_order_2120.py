@@ -75,7 +75,7 @@ for f, locks in sorted(holders.items()):
 check(callers['t40_pset_replay'] == {'regtrace_core_event_stream', 'regtrace_isp_block_init_workfn'},
       't40_pset_replay has another caller: %s' % sorted(callers['t40_pset_replay']))
 w = body['regtrace_isp_block_init_workfn']
-check(0 <= w.find('t40_pipe_lock()') < w.find('regtrace_isp_block_init_once(') < w.find('t40_pset_replay(') < w.find('t40_pipe_unlock()'),
+check(0 <= w.find('t40_pipe_lock()') < w.find('regtrace_isp_block_init_sync(') < w.find('t40_pset_replay(') < w.find('t40_pipe_unlock()'),
       'the block-init work replays the sets without the pipeline lock')
 seen = reach('regtrace_core_event_stream')
 check('regtrace_tx_isp_open' not in seen and 'regtrace_tx_isp_release' not in seen, 'a stream start reaches regtrace_tx_isp_open_lock')
@@ -161,6 +161,82 @@ for f in users:
         else:
             check(not work.search(p), '%s recomputes the CCM record without its lock' % f)
     check(not held_now, '%s ends with the CCM record lock held' % f)
+
+# 7. the LCE, defog and ADR contexts (#2611): a second stream start frees them.  Everybody but the init, the clean-up and the
+# interrupt (the clean-up waits for it) looks at the pointer and uses the context under one innermost lock.
+def regions(f, lock, unlock):
+    """(text, held) parts of the body, in text order; after an early unlock + return the rest is held"""
+    now, out = False, []
+    b = re.sub(re.escape(unlock) + r';\s*return\b[^;]*;(?=\s*\S)', ' ', body[f])
+    for p in re.split('(%s|%s)' % (re.escape(lock), re.escape(unlock)), b):
+        if p == lock:
+            check(not now, '%s takes %s twice' % (f, lock))
+            now = True
+        elif p == unlock:
+            check(now, '%s: %s without the lock' % (f, unlock))
+            now = False
+        else:
+            out.append((p, now))
+    check(not now, '%s ends with %s held' % (f, lock))
+    return out
+
+for ptr, lock, unlock, own, least in (
+        ('t40_lce', 'T40_STAT_EVENT_LOCK()', 'T40_STAT_EVENT_UNLOCK()', {'t40_lce_init', 't40_lce_isr', 't40_lce_process', 't40_lce_cleanup'}, 5),
+        ('t40_dfg', 'T40_STAT_EVENT_LOCK()', 'T40_STAT_EVENT_UNLOCK()',
+         {'t40_defog_init', 't40_dfg_isr', 't40_dfg_process', 't40_defog_cleanup_state'}, 5),
+        ('t40_adr', 'mutex_lock(&t40_adr_lock)', 'mutex_unlock(&t40_adr_lock)',
+         {'t40_adr_init', 't40_adr_isr', 't40_adr_process', 't40_adr_cleanup', 't40_tisp_par_absent'}, 4)):
+    users = sorted(f for f in body if ptr in word[f] and f not in own)
+    check(len(users) >= least, 'only %d users of %s found' % (len(users), ptr))
+    for f in users:
+        for p, now in regions(f, lock, unlock):
+            check(now or not re.search(r'\b%s\b' % ptr, p), '%s uses %s without the lock its clean-up takes' % (f, ptr))
+            check(not now or 'return' not in re.findall(r'\w+', p), '%s leaves with the lock of %s held' % (f, ptr))
+            for g in {w for w in re.findall(r'\w+', p) if now and w in body}:
+                seen = reach(g)
+                bad = [x for x in seen if re.search(r'\bmutex_(?:try)?lock|T40_STAT_EVENT_LOCK', body[x])]
+                check(not bad, 'under the lock of %s: %s' % (ptr, path(seen, bad[0]) if bad else ''))
+for f, g in (('t40_lce_event', 't40_lce_process'), ('t40_dfg_event', 't40_dfg_process')):
+    check(callers[g] == {f} and all(now or g not in p for p, now in regions(f, 'T40_STAT_EVENT_LOCK()', 'T40_STAT_EVENT_UNLOCK()')),
+          '%s runs without the lock' % g)
+
+# 8. the running-mode lock: the block init (frees and rebuilds the blocks) and every bank switch hold it, once
+RM = '&regtrace_t40_running_mode_lock'
+RML, RMU = 'mutex_lock(%s)' % RM, 'mutex_unlock(%s)' % RM
+def rm_held(g, up=()):
+    """every call of g is made with the running-mode lock held"""
+    if not callers[g]:
+        return False
+    for f in callers[g] - set(up):
+        if all(now or not re.search(r'\b%s\b' % g, p) for p, now in regions(f, RML, RMU)):
+            continue
+        if RM in word_locks[f] or not rm_held(f, up + (g,)):
+            return False
+    return True
+word_locks = {f: set(re.findall(r'\bmutex_(?:try)?lock\s*\(\s*([^,)]+)', b)) for f, b in body.items()}
+for g in ('regtrace_isp_block_init_once', 'regtrace_t40_running_mode_apply', 'regtrace_t40_refresh_daynight_pipeline'):
+    check(g in body and rm_held(g), '%s runs without the running-mode lock (from %s)' % (g, sorted(callers[g])))
+waits = {f for f, b in body.items() if RML in b}
+check(len(waits) >= 10, 'only %d functions wait for the running-mode lock' % len(waits))
+inside = set()
+for f in sorted(f for f in body if RM in word_locks[f]):
+    text_held = body[f] if 'mutex_trylock(' + RM in body[f] else ' '.join(p for p, now in regions(f, RML, RMU) if now)
+    for g in {w for w in re.findall(r'\w+', text_held) if w in body and w != f}:
+        seen = reach(g)
+        bad = sorted(waits & set(seen))
+        check(not bad, '%s holds the running-mode lock and waits for it: %s' % (f, path(seen, bad[0]) if bad else ''))
+        for x in seen:
+            inside |= word_locks[x]
+# what is taken under it is never held by somebody who waits for it (an AE pass and the frame-done follow only try it)
+check('&t40_ae_pass_mutex' in inside, 'the block init does not reach the AE pass lock')
+for f in sorted(f for f in body if word_locks[f] & (inside - {RM})):
+    for lock in sorted(word_locks[f] & (inside - {RM})):
+        lock = lock.strip()
+        for p, now in regions(f, 'mutex_lock(%s)' % lock, 'mutex_unlock(%s)' % lock) if 'mutex_lock(%s)' % lock in body[f] else ():
+            for g in {w for w in re.findall(r'\w+', p) if now and w in body and w != f}:
+                seen = reach(g)
+                bad = sorted(waits & set(seen))
+                check(not bad, '%s holds %s and waits for the running-mode lock: %s' % (f, lock, path(seen, bad[0]) if bad else ''))
 
 if err:
     print('\n'.join(err))

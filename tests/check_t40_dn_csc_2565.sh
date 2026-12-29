@@ -8,6 +8,7 @@ W=$(mktemp -d) || exit 2; trap 'rm -rf "$W"' EXIT
 fn() { awk -v n="$2" 'index($0, n) == 1 && !/;$/ {p=1} p{print} p&&/^}/{exit}' "$1"; }
 check() {
 	{ grep '^#define T40_CSC_D030_' "$1"; fn "$1" 'static void t40_dn_csc_request('; fn "$1" 'int32_t ispcore_irqstatus_func('
+	  fn "$1" 'static int regtrace_t40_running_mode_apply('
 	  fn "$1" 'static int regtrace_t40_tuning_set_running_mode('; } > "$W/fn.h"
 	${CC:-cc} -w -O1 -fno-strict-aliasing -no-pie -fno-pie -I"$W" -o "$W/t" "$H/t40_dn_csc_2565_host.c" 2> "$W/err" || { head -3 "$W/err"; return 1; }
 	timeout 60 "$W/t" || return 1

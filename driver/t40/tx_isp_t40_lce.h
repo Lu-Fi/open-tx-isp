@@ -873,7 +873,8 @@ static int32_t t40_lce_process(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_
 #define T40_STAT_EVENT_LOCK()	do { } while (0)
 #define T40_STAT_EVENT_UNLOCK()	do { } while (0)
 #endif
-/* the clean-up waits for this handler before it frees the context */
+/* Every user of the context outside the block init holds this lock from the look at the pointer to the last access; the
+ * clean-up takes the pointer away under it and frees the context after. */
 static int32_t t40_lce_event(uint32_t ev0, uint32_t ev1, uint32_t ev2, uint32_t ev3, uint32_t ev4)
 {
 	int32_t ret;
@@ -957,27 +958,31 @@ out:
 /* OEM tisp_day_or_night_s_ctrl -> tisp_lce_dn_params_refresh */
 static int t40_lce_dn_refresh(void)
 {
-	struct t40_lce_ctx *c = t40_lce;
-
-	if (!regtrace_t40_lce_active || !c || !tparamsN[0])
-		return 0;
-	t40_lce_load_bank(c);
-	t40_lce_clear_ram(0x501c0);
-	t40_lce_clear_ram(0x501d0);
-	t40_lce_identity(c);
-	t40_lce_refresh = 3;
+	T40_STAT_EVENT_LOCK();
+	if (regtrace_t40_lce_active && t40_lce && tparamsN[0]) {
+		t40_lce_load_bank(t40_lce);
+		t40_lce_clear_ram(0x501c0);
+		t40_lce_clear_ram(0x501d0);
+		t40_lce_identity(t40_lce);
+		t40_lce_refresh = 3;
+	}
+	T40_STAT_EVENT_UNLOCK();
 	return 0;
 }
 
 /* OEM tisp_main_long_tgain_update -> tisp_lce_tgain_update(sensor, tgain 16.16 log2) */
 static void t40_lce_tgain_update(uint32_t tgain)
 {
-	if (!regtrace_t40_lce_active || !t40_lce)
+	if (!regtrace_t40_lce_active)
 		return;
 	if ((int32_t)((int32_t)tgain < (int32_t)t40_lce_tgain ? t40_lce_tgain - tgain : tgain - t40_lce_tgain) >> 7 <= 0)
 		return;
-	t40_lce_tgain = tgain;
-	t40_lce_gain_strengths(t40_lce);
+	T40_STAT_EVENT_LOCK();	/* a second stream start may have taken the context away */
+	if (regtrace_t40_lce_active && t40_lce) {
+		t40_lce_tgain = tgain;
+		t40_lce_gain_strengths(t40_lce);
+	}
+	T40_STAT_EVENT_UNLOCK();
 }
 
 /* OEM tisp_lce_top_change_state 0x4bb70 (SetModuleControl toggles TOP bit 21 or 7): start from the identity curves when tool word 2
