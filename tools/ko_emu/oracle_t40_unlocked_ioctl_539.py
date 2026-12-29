@@ -54,6 +54,7 @@ SPEC = {"tisp_ae_algo_deinit": (1, {}, {}), "tisp_awb_algo_init": (3, {}, {}), "
         "get_isp_memopt": (0, {}, {}), "private_kfree": (1, {}, {}), "tx_isp_video_link_stream": (2, {}, {}),
         "tx_isp_video_s_stream": (2, {}, {}), "tx_isp_sensor_register_sensor": (2, {}, {}), "subdev_video_destroy_link": (1, {}, {}),
         "kmem_cache_alloc": (0, {}, {}), "__init_waitqueue_head": (1, {}, {}), "sprintf": (2, {}, {}),
+        "strlcpy": (3, {}, {}),     # ours for the stock sprintf(dst, stored bin path) (openimp #2610)
         "tx_isp_driver_version": (1, {}, {}), "tx_isp_get_ae_algo_handle": (2, {}, {}), "tx_isp_get_ae_algo_handle_sec": (2, {}, {}),
         "tx_isp_set_ae_algo_open": (2, {}, {}), "tx_isp_video_link_destroy": (2, {}, {}),
         "mutex_lock": (1, {}, {}), "mutex_unlock": (1, {}, {}), "private_mutex_lock": (1, {}, {}), "private_mutex_unlock": (1, {}, {}),
@@ -103,6 +104,10 @@ def setup(path, stock):
         nargs, dump, out = SPEC[name]
         def f(e):
             args = [A(i) for i in range(nargs)]
+            if name == "strlcpy":       # the bounded copy, logged like the stock sprintf of the same text; the path field has 64 bytes
+                s = cstr(args[1]).encode("latin1"); e.write(args[0], s[:args[2] - 1] + b"\0")
+                e.log.append(("sprintf", norm(args[0]), norm(args[1])) if args[2] == 64 else ("strlcpy", args[2]))
+                e.log.append(("sprintf-fmt", s + b"\0")); return len(s)
             rec = [name] + [norm(x) for x in args]
             for i, n in dump.items(): rec.append(e.read(args[i], n))
             if name not in QUIET: e.log.append(tuple(rec))
