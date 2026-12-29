@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T32: the first exposure of a session cannot deadlock with a running AE (openimp #2591)
+
+- `t32_ae_session_expo` took `pf_lock`, then `aec_lock`; the AE event work takes them the other way round. After a normal
+  stream stop the AE is detached and the work is gone. It now detaches the AE before it takes `pf_lock`, like the stop,
+  reset and attach paths (#1352), so no path into the stream start depends on that any more. Both locks are mutexes: the
+  sensor access over I2C may sleep there. T33 takes only `aec_lock`.
+- Tests: `t32_pf_aec_lock_1352_check` (session start as fifth path, 5 mutants), `t32_streamoff_2478_check` (the harness knows
+  the session calls and checks their order).
+
 ## 2026-12-29: T32 / T33: a restart within 5 s keeps the exact exposure (openimp #2591, beyond vendor)
 
 - The short start after a night exposure is only for a pause of more than 5 s between two streams (jiffies of the

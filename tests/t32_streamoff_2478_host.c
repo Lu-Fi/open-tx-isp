@@ -10,7 +10,7 @@ typedef int (*t32_sd_fn)(void *sd, void *arg);
 #define T32_VIDEO_S_STREAM 1
 #define T32_SSTREAM_LINE 0
 #define isp_printf(l, ...) ((void)0)
-struct t32_vi { void *sd; int registered, input_on, streaming, sensor_off_due; };
+struct t32_vi { void *sd; int registered, input_on, streaming, sensor_off_due; unsigned int width, height; };
 static int isp, ivdc, sensor;			/* running? */
 static int fail, on_calls, off_calls, hw_off, bad;
 static int s_stream(void *sd, void *arg)
@@ -25,6 +25,9 @@ static int s_stream(void *sd, void *arg)
 static int s_init(void *sd, void *arg) { return 0; }
 static t32_sd_fn t32_sd_op(void *sd, int ops, int op) { return ops == T32_OPS_VIDEO ? s_stream : s_init; }
 static int t32_ivdc_stream(int on) { ivdc = on; return 0; }
+/* #2591: the first exposure goes to a streaming sensor, the ISP does not run yet; the pause starts before the stream off */
+static void t32_ae_session_expo(unsigned int w, unsigned int h) { (void)w; (void)h; if (!sensor || isp) bad++; }
+static void t32_ae_session_off(void) { if (!isp) bad++; }
 static void t32_hw_stream_on(void) { if (!sensor || !ivdc) bad++; isp = 1; }
 static void t32_hw_stream_off(void) { hw_off++; if (!isp) bad++; isp = 0; }
 #include "bodies.h"
