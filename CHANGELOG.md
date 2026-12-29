@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T21: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
+
+- The kept exposure of a new session waited for the first frame interrupt: two pictures had the mode table of the sensor.
+  It now goes out before the stream-on.
+- After a night exposure and a pause of more than 5 s the session starts with the longest lines at gain 2 and the third
+  statistics choose the exposure (the first picture of the sensor is black). Up to 5 s (streamer restart) the exact exposure
+  is kept; if the light came on in between and the picture is white all over, the first cut goes to the short exposure.
+- .24, luma of the first pictures: IR filter opened after 2 s 19 169 197 187 87 83 89 (before 19 23 169 184 186 87
+  80), after 7 s 8 106 119 44 48 83 79 (before 19 23 169 171 174 88 80); dark restart after 2 s 0 14 15 19 17 (before
+  0 0 13 15). Known: the pictures 2 and 3 of a lit session are still 1.5 x too bright (ISP start, as before).
+- Tests: `t21_ae_session_2533.py` (37 mutants), `t21_ae_lightstep_2591_check` (15 mutants).
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

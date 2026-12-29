@@ -5429,6 +5429,8 @@ static uint64_t t21_fp_div_64(uint32_t q, uint64_t x, uint64_t y)
 
 #include "../common/tx_isp_ae_start.h"
 #define T21_AES_WAIT	3U	/* AE runs until a new exposure shows in the statistics */
+#define T21_AES_FIRST	2U	/* wait counter of the run that judges a short start (starts at T21_AEK_HOLD = 4) */
+#define T21_AES_PROBE	2U	/* gain of the short start after a night exposure */
 #define T21_AES_CLIP	190U	/* mean (8 bit) of a clipped picture; .27: linear at 164 */
 static struct tx_isp_ae_start t21_ae_start;	/* armed by t21_ae_session_start */
 
@@ -5436,7 +5438,18 @@ static struct tx_isp_ae_start t21_ae_start;	/* armed by t21_ae_session_start */
 static bool t21_ae_start_ev(uint32_t q, uint32_t mean, uint32_t target, uint32_t ev, uint32_t ev_long, uint32_t *ev_new)
 {
 	uint32_t num = 1, den = 1, sh = q & 31;
-	int act = tx_isp_ae_start_step(&t21_ae_start, mean, target, T21_AES_CLIP, ev >= ev_long, T21_AES_WAIT, &num, &den);
+	int act;
+
+	if (t21_ae_start.probe) {	/* a short start: the first picture of the sensor is black, the third one counts */
+		if (t21_ae_start.wait > T21_AES_FIRST) {
+			t21_ae_start.wait--;
+			*ev_new = ev;
+			return true;
+		}
+		*ev_new = tx_isp_ae_start_judge(&t21_ae_start, mean, target, T21_AES_CLIP, T21_AES_WAIT) << sh;
+		return true;
+	}
+	act = tx_isp_ae_start_step(&t21_ae_start, mean, target, T21_AES_CLIP, ev >= ev_long, T21_AES_WAIT, &num, &den);
 
 	if (act == TX_ISP_AES_LAW)
 		return false;

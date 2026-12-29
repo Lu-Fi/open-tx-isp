@@ -7940,6 +7940,8 @@ int32_t vic_core_ops_ioctl_1(void *param2, int32_t param3, int32_t *param4)
     return vic_core_ops_ioctl_dispatch(param2, param3, param4);
 }
 
+static void t21_ae_session_stream(void *sensor, int32_t enable);
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002904 origin=model_output original=vin_s_stream */
 int32_t vin_s_stream(void *param5, int32_t param6)
 {
@@ -7968,6 +7970,7 @@ int32_t vin_s_stream(void *param5, int32_t param6)
         if (!param6)
             T21_STOP_TRACE("vin: sensor %p s_stream(0) fn=%pS", sensor,
                            video->s_stream);
+        t21_ae_session_stream(sensor, param6);	/* openimp #2591 */
         state = video->s_stream(sensor, param6);
         if (!param6)
             T21_STOP_TRACE("vin: sensor s_stream(0) ret=%d", state);
@@ -23977,6 +23980,7 @@ MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (rea
 #include "tx_isp_t21_ae_keep.h"
 static struct t21_ae_keep t21_aek;
 static bool t21_ae_start_first;	/* the first AE run of a kept exposure */
+static bool t21_ae_start_send;	/* the sensor gets it before its stream-on */
 static unsigned int t21_ae_session_keep = 1;
 module_param_named(ae_session_keep, t21_ae_session_keep, uint, 0644);
 MODULE_PARM_DESC(ae_session_keep, "1: a new session starts with the exposure of the last one (openimp #2533; default), 0: stock start from the bin");
@@ -24000,18 +24004,57 @@ static void t21_ae_session_start(u32 height, u32 width)
 {
 	const struct t21_sensor_bridge_runtime *core = (const void *)(uintptr_t)g_ispcore;
 	const u32 *exp = (const u32 *)(const void *)_exp_parameter;
-	u32 lps = 0;
+	u32 *res = (u32 *)(void *)_ae_result;
+	u32 lps = 0, q;
 
 	if (core && core->sensor && (core->fps & 0xffff))
 		lps = core->sensor->total_height * (core->fps >> 16) / (core->fps & 0xffff);
 	t21_ae_start.armed = 0;
 	t21_ae_start_first = false;
+	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);
 	if (!t21_ae_keep_start(&t21_aek, width, height, lps, ACCESS_ONCE(t21_ae_session_keep) != 0))
 		return;
-	t21_ae_keep_load(&t21_aek, (u32 *)(void *)_ae_result, exp[2], exp[3], exp[4]);
-	t21_ae_result_send();
+	t21_ae_keep_load(&t21_aek, res, exp[2], exp[3], exp[4]);
 	tx_isp_ae_start_arm(&t21_ae_start, T21_AEK_HOLD);
+	q = ((const u32 *)(const void *)_AePointPos)[0] & 31;
+	if (tx_isp_ae_start_probe(&t21_ae_start, exp[2], T21_AES_PROBE,
+				  (u32)LIFT_CALL(L_fix_point_mult3_32, q, res[2] << q, res[3], res[1]) >> q)) {
+		res[1] = 1 << q;	/* a night exposure after a long pause: the first AE run decides (openimp #2591) */
+		res[2] = exp[2];
+		res[3] = T21_AES_PROBE << q;
+	}
+	t21_ae_result_send();
 	t21_ae_start_first = true;
+	t21_ae_start_send = true;
+}
+
+/*
+ * openimp #2591 (beyond vendor): the sensor got its mode table and is about to stream.  The queued exposure of this session
+ * goes out now, not with the first frame interrupt (the first pictures had the exposure of the mode table).
+ */
+static void t21_ae_session_stream(void *sensor, int32_t enable)
+{
+	static const u32 cmd[] = { 0x2000006, 0x2000007, 0x2000005, 0x2000012 };	/* as ispcore_irq_thread_handle */
+	struct t21_sensor_bridge_runtime *core = (void *)(uintptr_t)g_ispcore;
+	struct t21_sensor_update *u;
+	int32_t v;
+	u32 i;
+
+	if (!enable) {
+		tx_isp_ae_start_off(&t21_ae_start, jiffies);
+		return;
+	}
+	if (!t21_ae_start_send || !core)
+		return;
+	t21_ae_start_send = false;
+	u = (struct t21_sensor_update *)&core->analog_gain_pending;
+	for (i = 0; i < ARRAY_SIZE(cmd); i++) {
+		if (!u[i].pending)
+			continue;
+		u[i].pending = 0;
+		v = u[i].value;
+		t21_sensor_forward_ioctl(sensor, cmd[i], &v);
+	}
 }
 
 static void t21_ae_push(u32 id, u32 value)
