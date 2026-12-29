@@ -382,18 +382,26 @@ static void aec_af_stat(void)
 /* attached since t32_aec_attach, until the next t32_aec_detach (the second detach of a stop is a no-op) */
 static bool aec_attached;
 
+/* the sensor stops: the pause until the next stream decides how that one starts (openimp #2591) */
+void t32_ae_session_off(void)
+{
+	tx_isp_ae_start_off(&t32_aes, jiffies);
+}
+
 /* before the stream-on init (t32_ae_session_expo): the exposure of this stream, to the sensor at once (openimp #2591) */
 u32 t32_aec_start_expo(struct t32_ae_keep *k, u32 width, u32 height)
 {
-	u32 again, v;
+	u32 again, v, fps = t32_core_sensor_fps(), us = t32_ae_start_frame_us(fps);
 
 	t32_core_sensor_alloc_again(0, &again);	/* log2: gain 1 */
 	mutex_lock(&aec_lock);
-	v = t32_ae_start_expo(k, width, height, t32_core_sensor_fps(), t32_core_sensor_max_it(), aec_last_expo, again & 0xffff,
-			      T32_AEC_HOLD);
+	v = t32_ae_start_expo(k, width, height, fps, t32_core_sensor_max_it(), aec_last_expo, again & 0xffff,
+			      T32_AEC_HOLD, jiffies, HZ);
 	if (v && !t32_core_sensor_expo(v))
 		aec_last_expo = v;
 	mutex_unlock(&aec_lock);
+	if (v)
+		usleep_range(us, us + 1000);
 	return v;
 }
 

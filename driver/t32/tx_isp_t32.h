@@ -195,6 +195,7 @@ int t32_pf_attach_rdns(u8 *sec, struct t32_front_write *w);
 int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height);
 struct t32_ae_keep;
 void t32_ae_session_expo(u32 width, u32 height);	/* T32: tx_isp_t32_tisp.c, T33: tx_isp_t33_aec.c */
+void t32_ae_session_off(void);	/* tx_isp_t32_ae.c, tx_isp_t33_aec.c */
 u32 t32_aec_start_expo(struct t32_ae_keep *k, u32 width, u32 height);
 u32 t32_core_sensor_max_it(void);
 struct t32_lsc;
