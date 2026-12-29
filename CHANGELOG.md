@@ -84,6 +84,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
 - Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
 
+## 2026-12-29: T40 HLDC record has a lock (openimp #2613, point 4)
+
+- A second stream start frees and allocates the 32-byte HLDC record (#2127). `SetHLDCAttr`, the record set and get of the tuning
+  tool and the day/night refresh used it without a lock and could write into freed memory; two of them at once could mix their
+  coefficients. All of them hold one innermost mutex now, from the look at the pointer to the last register write.
+- Record set and get without a record (HLDC off in the tuning bin) return -1; stock goes through the NULL pointer.
+- Test: rule for the HLDC record in `t40_lock_order_2120.py` (red before, 10 new mutants). Host proof only, the race was not
+  reproduced.
+
 ## 2026-12-29: T40 frozen white balance, load without device nodes, refused exposure (openimp #2613)
 
 - With a frozen white balance gamma, CCM, ADR, defog and BCSH follow the exposure again, like stock; only the gains stand still.
