@@ -193,6 +193,10 @@ To find candidates build with `-fdata-sections -fno-section-anchors` and
 read the `--print-gc-sections` output of the link. T23 2026-12-27: RAM kept
 after loading 943,382 -> 883,846 bytes, stock 855,317;
 `tests/check_t23_ram_budget.sh` (run by `build_local.sh`) holds the limit.
+2026-12-29: 879,462 bytes. A function pointer table that only a dropped function
+uses keeps all its targets when it sits in the common `.rodata`: such a table
+needs `T23_DEAD_RODATA`. The `-fdata-sections` build does not show this case,
+compare the functions of the shipped module with it.
 
 ## Dead ISR chain and event queues (T23, Lu-Fi/openimp#224)
 
