@@ -615,7 +615,8 @@ def lit_mutant(old):
 
 
 def sites(line):
-    code = re.sub(r'"(\\.|[^"\\])*"', '""', line)
+    # same-length mask (openimp #2192): the offsets are applied to the ORIGINAL line, so string contents become blanks
+    code = re.sub(r'"(\\.|[^"\\])*"', lambda m: '"' + ' ' * (len(m.group(0)) - 2) + '"', line)
     code = code.split('//')[0]
     if code.strip().startswith(('*', '/*', '#')) or re.search(r'\bBUILD_BUG_ON\b|\b_?[Ss]tatic_assert\b|^\s*case\b', code):
         return []      # layout asserts and case labels: a mutant there only fails to build (T21 run 2026-11-30)
