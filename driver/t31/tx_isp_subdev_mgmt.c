@@ -483,7 +483,5 @@ int tx_isp_vic_device_deinit(struct tx_isp_dev *isp)
 }
 
 /* Export symbols for use by other modules */
-EXPORT_SYMBOL(tx_isp_subdev_register);
-EXPORT_SYMBOL(tx_isp_subdev_unregister);
 EXPORT_SYMBOL(tx_isp_create_subdev_graph);
 EXPORT_SYMBOL(tx_isp_cleanup_subdev_graph);
