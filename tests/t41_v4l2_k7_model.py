@@ -21,15 +21,16 @@ Exit 0 = model holds (and K > 0 with --mutate), 1 = difference, 2 = SKIP (no uni
 import os, struct, sys
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'ko_emu'))
-    from ko_emu import KoEmu
+    from ko_emu import KoEmu, STACK_TOP
     from mutate_insn import sites
     from unicorn import UC_HOOK_CODE
     from elftools.elf.relocation import RelocationSection
-    from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2
+    from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_SP
 except Exception as ex:
     print("t41_v4l2_k7_model: SKIP (%s)" % ex); sys.exit(2)
 
 FN = 'tx_isp_t41_v4l2_sensor_get'
+LOCAL_CALLEES = ('t41_v4l2_sensor_free',)    # module functions the modelled paths call (not inlined)
 CIDS = [0x00980911, 0x009e0903, 0x009e0902, 0x009e0901, 0x00980914, 0x00980915, 0x009f0901, 0x009f0902]
 #       EXPOSURE    ANALOGUE_GAIN HBLANK    VBLANK      HFLIP       VFLIP       LINK_FREQ   PIXEL_RATE
 T = []; X = []; ST = {}     # T: layout-independent calls (the model); X: every argument / stored byte (mutant detection)
@@ -86,7 +87,9 @@ def h_kstrto(e):
     e.write(a(e, 2), struct.pack('<I', v & 0xffffffff)); return 0
 
 
-def h_find(e): T.append(('ctrl_find', a(e, 1))); X.append(('cf', a(e, 0))); return 0
+def h_find(e):
+    T.append(('ctrl_find', a(e, 1))); X.append(('cf', a(e, 0)))
+    return e.alloc(0x100, b'\0' * 0x100) if a(e, 1) in ST['found'] else 0
 
 
 def h_deverr(e):
@@ -114,20 +117,36 @@ CASES = [
     ('controls missing, no gc name', 1, 'sc5336', 0, 1,
      ('null', [L, RM, FE, ('kzalloc', True), ('strscpy', True, True)] + [('ctrl_find', c) for c in CIDS] +
       [('dev_err',), ('kfree', True), U], 0)),
+    # #1820: only the first control is missing: its test is the one that refuses (the all-missing cases cannot tell a
+    # mutated first test from the following ones)
+    ('first control missing', 1, 'gc5603', 0, 1,
+     ('null', [L, RM, FE, ('kzalloc', True), ('strscpy', True, True)] + [('ctrl_find', c) for c in CIDS] +
+      [('dev_err',), ('kfree', True), U], 0), CIDS[1:]),
 ]
 
 
 def run(e):
     out = []; fine = []
-    for name, adap, sn, active, hit, _ in CASES:
+    a0 = e.symaddr[FN]; sz = [x for x in e.elf.get_section_by_name('.symtab').iter_symbols() if x.name == FN][0]['st_size']
+    tx = [(b, b + e.elf.get_section(i)['sh_size']) for i, b in e.secbase.items() if e.elf.get_section(i)['sh_flags'] & 4]   # SHF_EXECINSTR
+    syms = {x.name: x for x in e.elf.get_section_by_name('.symtab').iter_symbols()}
+    callee = [(e.symaddr[n], e.symaddr[n] + syms[n]['st_size']) for n in LOCAL_CALLEES]    # real calls of the function
+    lo, hi = min(b for b, _ in tx), max(x for _, x in tx)
+    for name, adap, sn, active, hit, *_ in CASES:
+        found = set(_[1]) if len(_) > 1 else set()
         e.heap_reset(); del T[:]; del X[:]; ST.clear()
         ST['adap'] = e.alloc(0x800, b'\0' * 0x800); ST['client'] = e.alloc(0x800, b'\0' * 0x800)
-        ST['vsd'] = e.alloc(0x800, b'\0' * 0x800); ST['hit'] = hit
+        ST['vsd'] = e.alloc(0x800, b'\0' * 0x800); ST['hit'] = hit; ST['found'] = found
         ST['name'] = e.alloc(32, (sn or '').encode() + b'\0' * 8)
         act = e.symaddr['t41_v4l2_active_sensor']; e.write(act, struct.pack('<I', active))
-        r = e.call(FN, ST['adap'] if adap else 0, ST['name'] if sn is not None else 0)
+        ran = set(); uc0 = e.uc; hk = uc0.hook_add(UC_HOOK_CODE, lambda uc, ad, sz_, ud: ran.add(ad), None, lo, hi)
+        r = e.call(FN, ST['adap'] if adap else 0, ST['name'] if sn is not None else 0); uc0.hook_del(hk)    # e.uc may be a new one after a fetch fault
+        # #1820: the stack is balanced at the return and no instruction outside the function ran (a branch that falls
+        # through into the next section of the object must not look like an equal result)
+        outside = sorted(x for x in ran if any(b <= x < t for b, t in tx) and not a0 <= x < a0 + sz and not any(b <= x < t for b, t in callee))
+        spok = e.get_reg(UC_MIPS_REG_SP) == STACK_TOP - 0x1000
         kind = 'stop:%s' % r.stop if r.stop else ('null' if r.v0 == 0 else 'active' if r.v0 == active else '%#x' % r.v0)
-        out.append((kind, list(T), w32(e, act))); fine.append((r.v0, list(X)))
+        out.append((kind, list(T), w32(e, act))); fine.append((r.v0, list(X), spok, tuple(outside)))
     return out, fine
 
 
@@ -138,10 +157,13 @@ def main():
     obj = [x for x in sys.argv[1:] if not x.startswith('--')]
     if len(obj) != 1:
         print(__doc__, file=sys.stderr); return 1
-    e = KoEmu(obj[0], hle=HLE)
+    e = KoEmu(obj[0], hle=HLE, fresh_after_fetch=True)    # #2377: a fetch fault must not crash the next run
     if FN not in e.symaddr:
         print("t41_v4l2_k7_model: FAIL (%s not in the object)" % FN); return 1
     want = [c[5] for c in CASES]; base = run(e); got = base[0]; bad = 0
+    for c, f in zip(CASES, base[1]):
+        if not f[2] or f[3]:
+            bad += 1; print("t41_v4l2_k7_model: DIFF %s: stack balanced %s, instructions outside the function %r" % (c[0], f[2], f[3]))
     for c, g, w in zip(CASES, got, want):
         if tuple(g) != tuple(w):
             bad += 1; print("t41_v4l2_k7_model: DIFF %s\n  model  %r\n  object %r" % (c[0], w, g))
