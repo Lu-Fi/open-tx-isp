@@ -75,6 +75,9 @@ static void ct_flush(int n)
 {
 	int i;
 
+	/* the blocks do not know the size of ct_w: their largest lists fit (openimp #2185) */
+	BUILD_BUG_ON(T32_CLM_MAX_WRITES > T32_CTUP_MAX_WRITES || T32_CCM_MAX_WRITES > T32_CTUP_MAX_WRITES ||
+		     T32_BCSH_MAX_WRITES > T32_CTUP_MAX_WRITES);
 	if (n <= 0)
 		return;
 	if (n > T32_CTUP_MAX_WRITES) {

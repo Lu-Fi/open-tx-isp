@@ -25,6 +25,7 @@ MODULE_PARM_DESC(awb_recover_fired, "oimp_awb_plus: T33: times awb_recover resta
 #else
 #include <linux/spinlock.h>
 #include <linux/kernel.h>
+#include <linux/slab.h>
 module_param(awb_sat_weight, uint, 0644);
 MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T32: AWB saturation weighting of the zones (0 = tuning bin word = vendor, default, see awb_sat_bin; beyond vendor: 1 = min/max, 2 = min/mean on RAW colour, 3 = min/max, 4 = min/mean in white-balanced space, 5 = no weighting)");
 /* the bin's own word 3438 (what OFF means on this sensor; PRJ007 gc4653: 2 = min/mean, so awb_sat_weight=2 is a no-op there) */
@@ -66,13 +67,15 @@ static int t32_awb_diag_get(char *buf, const struct kernel_param *kp)
 	unsigned long fl;
 	unsigned int i, n, pos;
 	int len = 0;
-	static struct t32_awb_diagrec cp[T32_AWB_DIAG_N];
+	struct t32_awb_diagrec *cp = kmalloc(sizeof(t32_awb_diag_ring), GFP_KERNEL);	/* each reader its own */
 
 	(void)kp;
+	if (!cp)
+		return -ENOMEM;
 	spin_lock_irqsave(&t32_awb_diag_lock, fl);
 	n = t32_awb_diag_n;
 	pos = t32_awb_diag_pos;
-	memcpy(cp, t32_awb_diag_ring, sizeof(cp));
+	memcpy(cp, t32_awb_diag_ring, sizeof(t32_awb_diag_ring));
 	spin_unlock_irqrestore(&t32_awb_diag_lock, fl);
 	for (i = 0; i < n && len < PAGE_SIZE - 100; i++) {
 		const struct t32_awb_diagrec *r = &cp[(pos + T32_AWB_DIAG_N - n + i) % T32_AWB_DIAG_N];
@@ -81,6 +84,7 @@ static int t32_awb_diag_get(char *buf, const struct kernel_param *kp)
 				 r->frame, r->rc, r->path, r->valid0, r->d, r->gr, r->gb, r->wb_r, r->wb_b, r->cnt, r->have,
 				 r->calm, r->ringeq, r->avg_r, r->avg_b, r->ct, r->gain_r, r->gain_b);
 	}
+	kfree(cp);
 	return len;
 }
 

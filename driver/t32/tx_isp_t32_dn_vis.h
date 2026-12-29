@@ -33,16 +33,12 @@ static inline void t32_awb_dn_vis(const struct t32_awb *a)
  * differs from its head (the vendor drops it too) and a grid over 32 x 32 are skipped.  Device .122 (cv2005, 15 x 15
  * zones of 64 x 36 quads, lamps 3000 K 88 %): 215 / 219 valid zones, figure 142 (white) / 291 (all quads).
  */
-static inline void t33_awb_dn_vis(struct t32_awb *a, const u8 *bank, unsigned int sel)
+/* the zone arrays from the bank: sel 2 the unweighted sums, else the weighted ones (what the algorithm fills in) */
+static inline void t33_awb_dn_vis_fill(struct t32_awb_state *st, const u8 *bank, u32 rows, u32 cols, unsigned int sel)
 {
-	struct t32_awb_state *st = a->st;
-	u32 rows = a->par->zones_h, cols = a->par->zones_w, r, c, th;
 	struct t33_awb_zone zn;
+	u32 r, c;
 
-	if (!rows || !cols || rows > T33_AWB_GRID_MAX || cols > T33_AWB_GRID_MAX)
-		return;
-	if (t33_st_le16(bank) != t33_st_le16(bank + t33_awb_tag_off(rows, cols)))
-		return;
 	for (r = 0; r < rows; r++) {
 		for (c = 0; c < cols; c++) {
 			u32 z = r * 32 + c;
@@ -63,12 +59,26 @@ static inline void t33_awb_dn_vis(struct t32_awb *a, const u8 *bank, unsigned in
 		for (; c < 32; c++)
 			st->g0_w[r * 32 + c] = 0;
 	}
+}
+
+static inline void t33_awb_dn_vis(struct t32_awb *a, const u8 *bank, unsigned int sel)
+{
+	struct t32_awb_state *st = a->st;
+	u32 rows = a->par->zones_h, cols = a->par->zones_w, th;
+
+	if (!rows || !cols || rows > T33_AWB_GRID_MAX || cols > T33_AWB_GRID_MAX)
+		return;
+	if (t33_st_le16(bank) != t33_st_le16(bank + t33_awb_tag_off(rows, cols)))
+		return;
+	t33_awb_dn_vis_fill(st, bank, rows, cols, sel);
 	/* a zone counts with more quads than the vendor's own zone test asks for (par word 4, t33_awbL_long "lim < wn")
 	 * and than 1 / 16 of the zone (lg_dim_a x lg_dim_b quads): a dark frame's few noise quads are no colour */
 	th = ((a->par->lg_dim_a * a->par->lg_dim_b) & 0xffff) >> 4;
 	if (th < a->par->sat_thr)
 		th = a->par->sat_thr;
 	tx_isp_dn_vis_mod_frame(st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, th, rows * 32);
+	if (sel == 2)	/* the tuning getters read these arrays (openimp #2185) */
+		t33_awb_dn_vis_fill(st, bank, rows, cols, 1);
 }
 #endif
 

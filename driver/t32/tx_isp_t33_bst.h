@@ -367,6 +367,28 @@ static u8 t33_lsc_sec[T33_LSC_SEC_BYTES];	/* tparamsP[0] + 17488 */
 static u8 t33_lsc_refresh;			/* tispLscRefresh */
 static u32 t33_lsc_count[4];			/* lsc_count */
 static const u8 *t33_lsc_tab;			/* stLutInfo[0] + 0x14: the CT tables */
+static u8 *t33_lsc_own;				/* their copy: a flip writes into them (openimp #2185) */
+
+/*
+ * The CT tables belong to the block, as in the vendor's tparams copy: the IQ bin copy is freed with a later bin and
+ * a new start from the same copy has to find them unflipped.  *old is freed once nobody reads it.  Without memory
+ * the tables stay in the bin copy.
+ */
+static const u8 *t33_lsc_tab_own(const u8 *tab, u32 bytes, u8 **old)
+{
+	u8 *p = vmalloc(bytes);
+
+	*old = t33_lsc_own;
+	t33_lsc_own = p;
+	return p ? memcpy(p, tab, bytes) : tab;
+}
+
+static void t33_lsc_tab_free(void)
+{
+	vfree(t33_lsc_own);
+	t33_lsc_own = NULL;
+	t33_lsc_tab = NULL;
+}
 u32 t33_lsc_runs[3];				/* init, switches, frame dones with a refresh */
 u32 t33_lsc_flips;				/* tisp_lsc_mirror_flip runs (t33_lsc_hvflip, openimp #727) */
 static u8 t33_lsc_mf;				/* orientation the live tables carry: bit 0 flip, 1 mirror (#728) */
@@ -389,10 +411,13 @@ static void t33_lsc_write_reg(u32 ch, u32 mode)
 static void t33_lsc_attach(const u8 *sec, const u8 *tab, u32 tabbytes, u32 h, u32 w, u32 gain, u32 ct)
 {
 	unsigned long flags;
+	u8 *old = NULL;
 	int rc;
 
 	if (!t33_lsc_pages)
 		return;
+	if (sec[0x94] && sec[0x94] <= 8 && tabbytes >= sec[0x94] * T33_LSC_TABLE_BYTES)
+		tab = t33_lsc_tab_own(tab, sec[0x94] * T33_LSC_TABLE_BYTES, &old);
 	local_irq_save(flags);
 	lsc_para[0] = NULL;
 	t33_lsc_refresh = 0;
@@ -409,6 +434,7 @@ static void t33_lsc_attach(const u8 *sec, const u8 *tab, u32 tabbytes, u32 h, u3
 		tisp_reg_write_t33(0, 6, t33_bst_cfg_mode ? 1 : 0x5010, 1);
 	}
 	local_irq_restore(flags);
+	vfree(old);
 	if (rc)
 		isp_printf(1, "tx-isp-t33: LSC tables do not fit, block not attached\n");
 	else
