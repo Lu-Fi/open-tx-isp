@@ -6559,3 +6559,9 @@ t40_user_ctrl_2132_check:
 CHECK_TARGETS += t23_sensor_ops_2108_check
 t23_sensor_ops_2108_check:
 	python3 ./t23_sensor_ops_2108.py --mutate
+
+# openimp #1911: T23 WDR switch, deflicker table from the lines, not the line length (real function + mutants)
+.PHONY: t23_ae_wdr_vts_1911_check
+CHECK_TARGETS += t23_ae_wdr_vts_1911_check
+t23_ae_wdr_vts_1911_check:
+	sh ./check_t23_ae_wdr_vts_1911.sh --mutate
