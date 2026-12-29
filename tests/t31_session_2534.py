@@ -37,6 +37,8 @@ static u32 t31_flicker_hz = 50, tisp_ae_ctrls[38], tisp_wb_attr[7];
 static struct tx_isp_ae_start t31_ae_start;
 static struct { u32 data[1]; } _ae_reg;
 static u8 ae_comp_x = 0x80, day[BANK], night[BANK], bin[2][BANK];
+static uint32_t tisp_csc_version_now; static int csc_calls;	/* openimp #2607 */
+static int tisp_set_csc_version(int v) { OK(locked); csc_calls++; tisp_csc_version_now = v; return 1; }
 static int tisp_day_or_night_s_ctrl_locked(u32 m)
 {
 	unsigned int i;
@@ -94,6 +96,13 @@ int main(void)
 	}
 	OK(!t31_ae_start.armed);	/* the AE has not run yet */
 	_ae_reg.data[0] = 1; tisp_session_open(); OK(calls == 1); OK(t31_ae_start.armed && t31_ae_start.wait == T31_AES_HOLD);
+	/* openimp #2607: the colour matrix goes back to preset 0 with the session, alone (no AE / gamma set) and only when set */
+	OK(!csc_calls);
+	for (i = 1; i <= 4; i++) {
+		tisp_csc_version_now = i; csc_calls = calls = 0;
+		tisp_session_open(); OK(csc_calls == 1 && !tisp_csc_version_now && !calls && !locked);
+		tisp_session_open(); OK(csc_calls == 1);
+	}
 	return bad;
 }
 '''
@@ -150,6 +159,7 @@ MUT = [('	{ TPARAMS_OFF_DEFLICKER_PARA, 0x24 },', '	{ TPARAMS_OFF_DEFLICKER_PARA
        ('		memset(tisp_wb_attr, 0, sizeof(tisp_wb_attr));\n', ''), ('			tuning->antiflicker = 0;\n			tuning->ae_comp', '			tuning->ae_comp'),
        ('s_ctrl_locked(ourISPdev->day_night ? 1 : 0)', 's_ctrl_locked(0)'), ('    t31_sess_keep(ctrl->cmd);\n', ''),
        ('	if (_ae_reg.data[0])	/* #2591', '	if (1)	/* #2591'), ('		tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);\n', '		;\n'),
+       ('	if (tisp_csc_version_now)\n		tisp_set_csc_version(0);\n', ''), ('	if (tisp_csc_version_now)\n', ''),
        ('	t31_sess_kept = false;\n	default_path', '	default_path')] + \
       [('	case %s:	' % c, '	case 0x%d:	' % (77 + i)) for i, c in enumerate(
           ('0x980918', '0x8000004', '0x800000a', '0x8000023', '0x8000024', '0x8000025', '0x8000028', '0x8000029', '0x800002a', '0x800002b',
