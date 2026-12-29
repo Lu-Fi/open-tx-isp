@@ -6484,3 +6484,9 @@ t31_core_reinit_2599_check:
 CHECK_TARGETS += t31_ipu_osd_2084_check
 t31_ipu_osd_2084_check:
 	sh ./check_t31_ipu_osd_2084.sh --mutate
+
+# openimp #1911: T23 WDR switch, deflicker table from the lines, not the line length (real function + mutants)
+.PHONY: t23_ae_wdr_vts_1911_check
+CHECK_TARGETS += t23_ae_wdr_vts_1911_check
+t23_ae_wdr_vts_1911_check:
+	sh ./check_t23_ae_wdr_vts_1911.sh --mutate
