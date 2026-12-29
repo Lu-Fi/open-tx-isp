@@ -751,6 +751,8 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 }
 
 static irqreturn_t isp_irq_thread_handle_body(int this_irq, void *dev);
+static void isp_core_send_sensor_regs(struct tx_isp_core_device *core);
+extern bool t20_ae_session_stream(int on);	/* openimp #2591 */
 
 irqreturn_t isp_irq_thread_handle(int this_irq, void *dev)
 {
@@ -763,17 +765,22 @@ irqreturn_t isp_irq_thread_handle(int this_irq, void *dev)
 
 static irqreturn_t isp_irq_thread_handle_body(int this_irq, void *dev)
 {
-	static unsigned int t20_i2c_thread_trace_count;
 	tx_isp_device_t *ispdev = (tx_isp_device_t *)dev;
 	struct tx_isp_media_pipeline *p = &ispdev->pipeline;
-	struct tx_isp_core_device *core = NULL;
-	struct v4l2_subdev *sd = NULL;
+	struct v4l2_subdev *sd = p->subdevs[TX_ISP_CORE_GRP_IDX];
+
+	isp_core_send_sensor_regs(v4l2_get_subdevdata(sd));
+	return IRQ_HANDLED;
+}
+
+/* the queued time and gains go to the sensor */
+static void isp_core_send_sensor_regs(struct tx_isp_core_device *core)
+{
+	static unsigned int t20_i2c_thread_trace_count;
 	struct isp_private_ioctl ioctl;
 	struct tx_isp_notify_argument arg;
 	int i = 0;
 
-	sd = p->subdevs[TX_ISP_CORE_GRP_IDX];
-	core = v4l2_get_subdevdata(sd);
 	if (core) {
 		if (isp_runtime_trace && t20_i2c_thread_trace_count < 24 &&
 		    (core->i2c_msgs[0].flag || core->i2c_msgs[1].flag ||
@@ -804,7 +811,7 @@ static irqreturn_t isp_irq_thread_handle_body(int this_irq, void *dev)
 			}
 			ioctl.value = core->i2c_msgs[i].value;
 			arg.value = (int)&ioctl;
-			tx_isp_sd_notify(sd, TX_ISP_NOTIFY_PRIVATE_IOCTL, &arg);
+			tx_isp_sd_notify(&core->sd, TX_ISP_NOTIFY_PRIVATE_IOCTL, &arg);
 			if (isp_runtime_trace && t20_i2c_thread_trace_count < 24)
 				printk(KERN_INFO
 				       "T20I2C apply n=%u slot=%d cmd=%u value=%d ret=%d\n",
@@ -813,7 +820,6 @@ static irqreturn_t isp_irq_thread_handle_body(int this_irq, void *dev)
 			t20_i2c_thread_trace_count++;
 		}
 	}
-	return IRQ_HANDLED;
 }
 
 /*
@@ -2492,6 +2498,9 @@ static int isp_core_video_s_stream(struct v4l2_subdev *sd, int enable)
 		/* streamon */
 		if (atomic_read(&core->state) == TX_ISP_STATE_START) {
 			ret = isp_core_video_streamon(core);
+			/* openimp #2591: the kept exposure, before the stream-on of the sensor (the last subdev) */
+			if (ret == ISP_SUCCESS && t20_ae_session_stream(1))
+				isp_core_send_sensor_regs(core);
 		}
 	} else {
 		/* streamoff */
@@ -2516,6 +2525,7 @@ static int isp_core_video_s_stream(struct v4l2_subdev *sd, int enable)
 				status = apical_command(api.type, api.id, api.value, api.dir, &reason);
 				if (status == ISP_SUCCESS) {
 					atomic_set(&core->state, TX_ISP_STATE_START);
+					t20_ae_session_stream(0);
 				} else {
 					v4l2_err(v4l2_dev, "%s[%d] status = %d, reason = %d!\n",
 							__func__,__LINE__, status, ret);

@@ -17,11 +17,19 @@
 
 #define TX_ISP_AES_CUTS	6U	/* scale steps per session start at most */
 #define TX_ISP_AES_CLIP	2U	/* extra factor for a clipped mean */
+#define TX_ISP_AES_PAUSE	5U	/* s: a session after a longer pause does not trust a night exposure */
 
 struct tx_isp_ae_start {
 	unsigned int armed;
 	unsigned int wait;	/* runs until the statistics show the last exposure */
 	unsigned int cuts;
+	unsigned int probe;	/* the session started with this exposure, 0 = with the kept one */
+	unsigned int kept;	/* and this is the kept one (lines x gain) */
+	unsigned long off;	/* jiffies of the last stream-off */
+	unsigned int live;	/* the sensor streams */
+	unsigned int off_valid;
+	unsigned int quick;	/* this session follows the last one after a short pause */
+	unsigned int brief;	/* and kept a night exposure: the short one in case the picture is white */
 };
 
 enum { TX_ISP_AES_LAW, TX_ISP_AES_HOLD, TX_ISP_AES_SCALE };
@@ -31,6 +39,70 @@ static inline void tx_isp_ae_start_arm(struct tx_isp_ae_start *s, unsigned int w
 	s->armed = 1;
 	s->wait = wait;
 	s->cuts = 0;
+	s->probe = 0;
+	s->brief = 0;
+}
+
+/*
+ * The sensor stops / starts to stream (now: jiffies).  A restart after a short pause most likely finds the same room: it
+ * keeps the exact exposure, dark or lit.  Without a stream-off seen the pause counts as long.
+ */
+static inline void tx_isp_ae_start_off(struct tx_isp_ae_start *s, unsigned long now)
+{
+	if (!s->live)
+		return;
+	s->live = 0;
+	s->off = now;
+	s->off_valid = 1;
+}
+
+static inline void tx_isp_ae_start_on(struct tx_isp_ae_start *s, unsigned long now, unsigned int hz)
+{
+	s->quick = s->off_valid && now - s->off <= (unsigned long)TX_ISP_AES_PAUSE * hz;
+	s->off_valid = 0;
+	s->live = 1;
+}
+
+/*
+ * A night exposure (more than TX_ISP_AES_NIGHT x the longest integration time at gain 1) is not sent at the session
+ * start after a longer pause: every picture until the first correction arrives would be white if the light came on, and a
+ * clipped mean does not tell how far to go.  The session starts with lines x gain (1 or 2); its first statistics tell
+ * which one fits.  After a short pause that exposure is only noted: the first cut goes to it if the picture is white
+ * all over (tx_isp_ae_start_step).
+ */
+#define TX_ISP_AES_NIGHT	8U
+
+static inline int tx_isp_ae_start_probe(struct tx_isp_ae_start *s, unsigned int lines, unsigned int gain,
+					unsigned int kept)
+{
+	if (!s->armed || s->cuts || !lines || kept / TX_ISP_AES_NIGHT <= lines)
+		return 0;
+	s->kept = kept;
+	if (s->quick) {
+		s->brief = lines * gain;
+		return 0;
+	}
+	s->probe = lines * gain;
+	return 1;
+}
+
+/* First AE run after a probe start: the exposure for this scene (lines x gain), the kept one if the room is still dark. */
+static inline unsigned int tx_isp_ae_start_judge(struct tx_isp_ae_start *s, unsigned int mean, unsigned int target,
+						 unsigned int clip, unsigned int wait)
+{
+	unsigned int ev;
+
+	if (!mean)
+		mean = 1;
+	ev = s->probe * target / (mean >= clip ? mean * TX_ISP_AES_CLIP : mean);
+	s->probe = 0;
+	s->wait = wait;
+	s->cuts = 1;
+	if (!target || mean == 1 || ev + ev / 2 >= s->kept) {	/* 1: black, tells nothing more */
+		s->cuts = TX_ISP_AES_CUTS;	/* no further step: the stock law goes on from it */
+		return s->kept;
+	}
+	return ev ? ev : 1;
 }
 
 /*
@@ -59,9 +131,13 @@ static inline int tx_isp_ae_start_step(struct tx_isp_ae_start *s, unsigned int m
 	}
 	*num = target;
 	*den = mean;
-	if (mean >= clip)
+	if (mean >= clip) {
 		*den *= TX_ISP_AES_CLIP;
-	else if (mean < target / 8)
+		if (s->brief && !s->cuts && mean - mean / 8 >= clip && s->kept / *den * target > s->brief) {
+			*num = s->brief;
+			*den = s->kept;
+		}
+	} else if (mean < target / 8)
 		*den = target / 8;
 	s->cuts++;
 	s->wait = wait;
