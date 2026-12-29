@@ -82,6 +82,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
 - Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
 
+## 2026-12-29: docs: T31 limited range CSC gives white 245 like stock (openimp #2615)
+
+- Documentation only. Registers 0x6010 .. 0x6030 and the luma histogram of a saturated area are the same with the stock
+  module and libimp 1.1.6 on a T31X; Y leaves the ISP about 1.047 times the CSC value on both. `driver/t31/README.md`.
+
 ## 2026-12-29: T31 a failed second core init is made up for, tuning auto-init runs once (openimp #2609)
 
 - When the second core init for another sensor mode (openimp #2599) failed, the next try ran `tisp_init` but not

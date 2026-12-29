@@ -258,6 +258,23 @@ pixels across 241 nonzero bins and a frame-responsive weighted mean.
 `tisp_ae_g_luma` retains the per-zone AE weighted mean as a defensive fallback
 only when the histogram-derived value is zero.
 
+## Limited range CSC: white is 245, black 17 (vendor-equal)
+
+`IMP_ISP_Tuning_SetCsc_Attr` with a limited preset (1, 3) gives a saturated white of 245 in the picture, not 235
+(openimp #2615). The stock module does the same: T31X / sc4336p, the same client and scene on this driver and on the stock
+module + libimp 1.1.6, one run after the other:
+
+| preset | 0x6010 / 0x6020 / 0x6030 (both) | white, this driver | white, stock |
+|---|---|---|---|
+| 0 / 2 (full) | 07596532 / 04ab70da, 8000, ff00ff00 | 255 | 255 |
+| 1 / 3 (limited) | 06480d06 / 03f9ccba, 8010, eb10f010 | 245 | 245 |
+
+The matrix and the clamp (`0x6030`, high half = Y) work as written; the Y output is then about 1.047 times the CSC value,
+the offset included: with a user preset a clamp of 0x80 gives 134, an offset of 0x40 moves white by 67. The factor is the
+same at 2560x1440 (no scaling), 1920x1080 and 1280x720, and stays with every module of `SetModuleControl` bypassed one by one
+(SP, YDNS, BCSH and SDNS also together). Its source is not known. By calculation (not tried) an application gets 16 .. 235 with a user preset
+(mode 4), the matrix and the offset divided by 1.047. Only this sensor was measured.
+
 ## Front crop (`IMP_ISP_Tuning_SetFrontCrop`)
 
 A window is accepted when every running channel's scaler output is at most 2.0x the window per axis (module parameter `fcrop_upscale_pct`, default and maximum 100; the vendor enlarges without a check, the T31X MSCA hung at 2.5x). Larger enlargements are refused with -EINVAL and a log line, windows are dropped at the last ISP close and when a larger main stream starts. `fcrop_upscale_pct=0` refuses every upscale. Device-tested on the T31L (2.0x, 1.5x) and the T31X (2.0x). Logic: `tx_isp_t31_fcrop.h`, host test `tests/tx_isp_t31_fcrop_test.c`.
