@@ -6415,6 +6415,13 @@ t21_ae_lightstep_2591_check:
 	sh ./t21_ae_lightstep_2591_check.sh
 	sh ./t21_ae_lightstep_2591_check.sh --mutate
 
+# openimp #2605 (beyond vendor): T21 ADR over the start of a kept session, against the stock module
+.PHONY: t21_adr_start_2605_check
+CHECK_TARGETS += t21_adr_start_2605_check
+t21_adr_start_2605_check:
+	sh ./t21_adr_start_2605_check.sh
+	sh ./t21_adr_start_2605_check.sh --mutate
+
 .PHONY: t21_fmt_fits_2542_check
 CHECK_TARGETS += t21_fmt_fits_2542_check
 t21_fmt_fits_2542_check:
