@@ -396,11 +396,31 @@ static int regtrace_lsc_main_init_lit(uint32_t bank, const uint8_t *nblob,
 				      uint32_t width, uint32_t height)
 {
 	struct lsc_lit_bank *b = &lsc_lit_banks[bank];
-	uint32_t words;
-	int judge;
+	const uint8_t *tool = nblob + LSC_LIT_TOOL_OFFSET;
+	uint32_t words, cell_w, cell_h, count;
 
 	if (bank > 1 || !nblob)
 		return -EINVAL;
+
+	/* checked before it is taken over: the gain and colour-temperature follow run on b->tool in every frame, also while
+	 * the block is bypassed, and trust its word count */
+	words = *(const uint16_t *)(tool + LSC_LIT_T_WORDS);
+	if (!words || words > LSC_LIT_MAX_WORDS || (words % 3)) {
+		printk(KERN_WARNING "tx_isp_t40_recovered: lsc-lit bad lut word count %u\n",
+		       words);
+		return -EINVAL;
+	}
+
+	cell_w = *(const uint16_t *)(tool + LSC_LIT_T_CELL_W);
+	cell_h = *(const uint16_t *)(tool + LSC_LIT_T_CELL_H);
+	count = *(const uint16_t *)(tool + LSC_LIT_T_COUNT);
+	if (lsc_lit_valid_judge(height, width, cell_h, cell_w, count) < 0) {
+		/* OEM only warns and continues; refuse instead of writing a
+		 * wrong-geometry mesh. */
+		printk(KERN_WARNING "tx_isp_t40_recovered: lsc-lit layout judge failed (%ux%u cells %ux%u count %u)\n",
+		       width, height, cell_w, cell_h, count);
+		return -EINVAL;
+	}
 
 	if (!b->alive) {
 		spin_lock_init(&b->lock);
@@ -416,29 +436,7 @@ static int regtrace_lsc_main_init_lit(uint32_t bank, const uint8_t *nblob,
 		b->alive = true;
 	}
 
-	memcpy(b->tool, nblob + LSC_LIT_TOOL_OFFSET, LSC_LIT_TOOL_BYTES);
-
-	words = lsc_lit_t16(b, LSC_LIT_T_WORDS);
-	if (!words || words > LSC_LIT_MAX_WORDS || (words % 3)) {
-		printk(KERN_WARNING "tx_isp_t40_recovered: lsc-lit bad lut word count %u\n",
-		       words);
-		return -EINVAL;
-	}
-
-	judge = lsc_lit_valid_judge(height, width,
-				    lsc_lit_t16(b, LSC_LIT_T_CELL_H),
-				    lsc_lit_t16(b, LSC_LIT_T_CELL_W),
-				    lsc_lit_t16(b, LSC_LIT_T_COUNT));
-	if (judge < 0) {
-		/* OEM only warns and continues; refuse instead of writing a
-		 * wrong-geometry mesh. */
-		printk(KERN_WARNING "tx_isp_t40_recovered: lsc-lit layout judge failed (%ux%u cells %ux%u count %u)\n",
-		       width, height,
-		       lsc_lit_t16(b, LSC_LIT_T_CELL_W),
-		       lsc_lit_t16(b, LSC_LIT_T_CELL_H),
-		       lsc_lit_t16(b, LSC_LIT_T_COUNT));
-		return -EINVAL;
-	}
+	memcpy(b->tool, tool, LSC_LIT_TOOL_BYTES);
 
 	lsc_lit_turn_luts(b, width, height, lsc_lit_flip_en[bank], lsc_lit_mirror_en[bank]);
 	lsc_lit_refresh_nodes(b);

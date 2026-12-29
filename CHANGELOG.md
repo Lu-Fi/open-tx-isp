@@ -84,6 +84,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
 - Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
 
+## 2026-12-29: T40 refused lens shading mesh stays bypassed over a day/night switch (openimp #2612)
+
+- A tuning bank whose mesh does not fit the picture was bypassed at the stream start only; the first day/night switch started the
+  block without a mesh. The bypass (TOP bit 1) stays now until a bank with a usable mesh is loaded.
+- A refused table no longer reaches the state that the per-frame gain and colour-temperature follow work on.
+- Test: `check_t40_lsc_refused_2612.sh` (red before, 8 mutants). Host proof only; the shipped sc830ai bin is not affected.
+
 ## 2026-12-29: T40 LCE, defog and ADR context are not freed under a running user (openimp #2611)
 
 - A second stream start frees and rebuilds these contexts. The day/night refresh, the AE gain and exposure updates, the module ratio
