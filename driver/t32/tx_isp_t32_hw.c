@@ -6427,6 +6427,27 @@ static inline bool t32_msca_regs_live(void)
  * the filter select pulse, the update and the enable.  in_w x in_h is the
  * MSCA input (the sensor picture).
  */
+int t32_fs_msca_attr(int ch, u32 in_w, u32 in_h, u32 *a);	/* tx_isp_t32_fs.c */
+
+/*
+ * The attribute for a buffer of w x h.  A stored format that describes another picture: the whole sensor picture
+ * scaled to the buffer, on the vendor path too (openimp #2455: the direct start of the T33 delivers no frames).
+ */
+static bool t32_msca_buf_attr(int ch, u32 w, u32 h, u32 in_w, u32 in_h, u32 *a)
+{
+	if (!t32_fs_msca_attr(ch, in_w, in_h, a))
+		return false;
+	if (a[6] == w && a[7] == h)
+		return true;
+	memset(a, 0, 13 * sizeof(*a));
+	a[0] = 1;
+	a[1] = a[6] = w;
+	a[2] = a[7] = h;
+	a[11] = in_w;
+	a[12] = in_h;
+	return w <= in_w && h <= in_h;
+}
+
 #ifdef TX_ISP_T33
 /* channels started on the direct path since the last stream-on (no list 23 runs then) */
 static u32 t33_msca_direct, t33_msca_listed;
@@ -6436,8 +6457,8 @@ static u32 t33_msca_direct, t33_msca_listed;
  * tx_isp_t33_osd.c (t33_msca_chx_start): channel_attr_set with the S_FMT attribute of the stored format
  * (t32_fs_msca_attr), tisp_msca_t33_chx_cfg_load (scaling_algorithm, curve_calc, ch_curve_write,
  * ctrl_reg_write: sizes, steps, curves, 0xf0128, strides, chx_en, the list 23 trigger), chx_stream_on and
- * chx_en.  The direct (T32) way only without list 23 / the attribute block, or when the output the vendor
- * attribute describes is not the buffer's (w x h, stride = the one tisp_msca_t33_ctrl_reg_write writes:
+ * chx_en.  The direct (T32) way only without list 23 / the attribute block, for a buffer larger than the sensor
+ * picture or a line shorter than the vendor's (stride = the one tisp_msca_t33_ctrl_reg_write writes:
  * 0x1000 for channel 0 while top 0x100 reads 5 (IVDC direct mode), else the 16-aligned width).  #680: in
  * direct mode channel 0 (stride 0x1000) went direct and took channel 1 with it; the next list 23 run (an ISP
  * OSD / mask / draw request) then wrote the list's idle channel words (0xf0040 = 0, channel 1 at the input
@@ -6460,11 +6481,12 @@ static bool t33_msca_list_start(int ch, u32 w, u32 h, u32 stride, u32 in_w, u32 
 	u32 *l = (t33_mod_built & (1ULL << T33_MOD_MSCA)) ? t33_mod_buf(T33_MOD_MSCA) : NULL, a[13];
 	int r;
 
-	if (!l || t33_msca_direct || l[0] < 0x12d || !t32_fs_msca_attr(ch, in_w, in_h, a) || a[6] != w ||
-	    a[7] != h || stride < t33_msca_stride((u32)ch, a[6], ch == 0 ? isp_rd(0x100) : 0) ||
+	if (!l || t33_msca_direct || l[0] < 0x12d || !t32_msca_buf_attr(ch, w, h, in_w, in_h, a) ||
+	    stride < t33_msca_stride((u32)ch, a[6], ch == 0 ? isp_rd(0x100) : 0) ||
 	    (r = t33_msca_chx_start((u32)ch, a)) < 0) {
 		t33_msca_direct |= 1U << ch;
 		t33_msca_direct_starts++;
+		isp_printf(2, "tx-isp-t33: channel %d (%ux%u, line %u) not on the MSCA list, no frames\n", ch, w, h, stride);
 		return false;
 	}
 	t33_msca_listed |= 1U << ch;
@@ -6514,10 +6536,9 @@ static bool t33_msca_list_stop_begin(int ch)
  * openimp #730: the vendor T32 channel start (ispcore_pad_event_handle 0x3000002 / 0x3000003 of
  * tx-isp-t32.ko: lib_tisp_msca_channel_attr_set, tisp_msca_channel_start -> tisp_msca_chx_cfg_load,
  * lib_tisp_msca_chx_stream_on, lib_tisp_api_set_msca_dma_stride) on the live MSCA state of
- * tx_isp_t32_isposd.c.  The direct start below only without that state (no section 25 in the bin) or when the
- * output the S_FMT attribute describes is not the buffer's.
+ * tx_isp_t32_isposd.c.  The direct start below only without that state (no section 25 in the bin) or for a buffer
+ * larger than the sensor picture.
  */
-int t32_fs_msca_attr(int ch, u32 in_w, u32 in_h, u32 *a);	/* tx_isp_t32_fs.c */
 static u32 t32_msca_listed;			/* channels started on the vendor path */
 u32 t32_msca_vendor_starts, t32_msca_direct_starts;
 
@@ -6525,7 +6546,7 @@ static bool t32_msca_live_start(int ch, u32 w, u32 h, u32 stride, u32 in_w, u32 
 {
 	u32 a[13];
 
-	if (!t32_fs_msca_attr(ch, in_w, in_h, a) || a[6] != w || a[7] != h ||
+	if (!t32_msca_buf_attr(ch, w, h, in_w, in_h, a) ||
 	    t32_isposd_msca_chx_start((u32)ch, a, stride)) {
 		t32_msca_direct_starts++;
 		return false;

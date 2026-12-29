@@ -15,6 +15,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: T32 T33 a format smaller than its buffer starts on the vendor's scaler path (openimp #2455)
+- A stored format that describes a smaller picture than the buffer used the direct channel start. On the T33 that start delivers
+  no frames at all, and it moved every later channel to the same path. Now the whole sensor picture is scaled to the buffer on
+  the vendor path; if the direct start is still needed on the T33, a log line says so.
+- Device: T33 cv2005, channel 1 such a format, channel 2 with crop / front crop / both: no frames before, all three correct now.
+  T32 gc4653 with the direct start forced: crop, front crop and both show the right section.
+- Test: `check_t32_fmt_fits_2542.sh` (23 mutants).
+
 ## 2026-12-29: T23 scaler curve words are worked out as stock (openimp #1911)
 
 - `tisp_msca_para_calc` wrote slope 0 and shift 8 as constants. Stock (0x1886c..0x188f4) works them out from the four

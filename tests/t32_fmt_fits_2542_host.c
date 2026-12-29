@@ -40,7 +40,8 @@ static unsigned long t32_isposd_ram_lock(void) { return 0; }
 static void t32_isposd_ram_unlock(unsigned long f) { }
 static void t32_hw_msca_load_curves(void) { }
 static u32 t32_msca_step(u32 a, u32 b) { step[step_n & 3] = a << 16 | b; return step_n++; }
-static int start(u32 ch, const u32 *a) { if (fail_vendor) return -1; pic_w = a[6]; pic_h = a[7]; starts++; vendor++; return 0; }
+static u32 got[13];
+static int start(u32 ch, const u32 *a) { if (fail_vendor) return -1; memcpy(got, a, sizeof(got)); pic_w = a[6]; pic_h = a[7]; starts++; vendor++; return 0; }
 #ifdef TX_ISP_T33
 #define T33_MOD_MSCA 0
 static u64 t33_mod_built = 1;
@@ -106,7 +107,10 @@ static int run(const char *what, u32 w, u32 h, const u32 *crop, const u32 *scl, 
 	starts = vendor = pic_w = pic_h = step_n = 0;
 	t32_hw_msca_start(ch, w, h, ((w + 15) & ~15u) + (rand() & 1) * 64, sen_w, sen_h);
 	if (starts != 1 || pic_w != w || pic_h != h) { printf("FAIL %s: buffer %ux%u, %u starts, picture %ux%u\n", what, w, h, starts, pic_w, pic_h); return 1; }
-	if (vendor != (equal && !fail_vendor) || (!want && !vendor)) { printf("FAIL %s: vendor start %u\n", what, vendor); return 1; }
+	if (vendor != ((equal || (w <= sen_w && h <= sen_h)) && !fail_vendor) || (!want && !vendor)) { printf("FAIL %s: vendor start %u\n", what, vendor); return 1; }
+	/* a format for another picture: the whole sensor picture scaled to the buffer, on the vendor path (#2455) */
+	if (!equal && vendor && (got[0] != 1 || got[1] != w || got[2] != h || got[3] || got[4] || got[5] || got[8] || got[9] || got[10] ||
+				 got[11] != sen_w || got[12] != sen_h)) { printf("FAIL %s: attribute of a smaller picture\n", what); return 1; }
 	if (equal && !vendor && direct_bad(ch, w, h, crop, scl, fcrop)) { printf("FAIL %s: direct start of ch%d ignores a window\n", what, ch); return 1; }
 	return 0;
 }
