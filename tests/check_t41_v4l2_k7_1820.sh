@@ -16,7 +16,7 @@ if [ ! -r "$C" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	exit 0
 fi
 L=$(head -1 "$C" | sed -e 's/^[a-z]*cmd_[^:]*:= //' -e 's# -Wp,-MM*D,[^ ]*##' -e 's# -c -o .*##' \
-	-e 's# -DTX_ISP_T[0-9A-Z_]*##g' -e 's# -DCONFIG_SOC_T[0-9A-Z]*##g')
+	-e 's# -DTX_ISP_T[0-9A-Z_]*##g' -e 's# -DCONFIG_SOC_T[0-9A-Z]*##g' -e 's# -include [^ ]*tx_isp_t[0-9]*_k7\.h##')
 K=$(echo "$L" | grep -o '/[^ ]*/build/linux-[^/ ]*' | head -1)
 [ -d "$K" ] && [ -r "$K/include/media/v4l2-fwnode.h" ] || { echo "$F: FAIL (kernel tree '$K' of $C has no media/v4l2-fwnode.h)"; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
