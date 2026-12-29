@@ -5,6 +5,11 @@
 /* Target kernel arch/ABI: mips32r2 32bit */
 /* Module vermagic: 4.4.94 SMP preempt mod_unload MIPS32_R2 32BIT  */
 #define pr_fmt(fmt) "t41: " fmt
+#include <linux/types.h>
+#include <linux/errno.h>
+#include <linux/string.h>
+#include <linux/math64.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "../include/tx_isp/tx_isp_subdev_abi.h"
 #include "../include/tx_isp/tx_isp_sinfo.h"
 #include "../include/tx_isp/tx_isp_daynight.h"
@@ -24,8 +29,10 @@
 #include "tx_isp_t41_vic_bypass.h"
 #include "tx_isp_t41_tmo_map.h"
 #include "tx_isp_t41_tmo_mxu3.h"
+#pragma pop_macro("inline")
 #include <linux/random.h>
 #include <linux/version.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "tx_isp_t41_ccm.h"
 bool t41_dfg_ready(void);
 #define T41_MODCTL_DEFOG_MAY_RUN() t41_dfg_ready()
@@ -65,8 +72,11 @@ bool t41_dfg_ready(void);
 #include "tx_isp_t41_adr.h"
 #include "tx_isp_t41_subdev.h"
 #include "tx_isp_t41_v4l2.h"
+#pragma pop_macro("inline")
 #include <linux/ratelimit.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "../include/tx_isp/tx_isp_guard.h"
+#pragma pop_macro("inline")
 /*
  * Bring-up trace notes (VIC/VIN state, flicker profile, TMO bypass) were
  * KERN_WARNING progress lines.  Release builds (TX_ISP_T41_TRACE unset/n in
@@ -131,6 +141,7 @@ bool t41_dfg_ready(void);
 #endif
 #endif
 #include <asm/uaccess.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #ifndef __regtrace_stringify
 #define __regtrace_stringify_1(x) #x
 #define __regtrace_stringify(x) __regtrace_stringify_1(x)
