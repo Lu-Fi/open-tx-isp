@@ -24792,6 +24792,13 @@ static void regtrace_t40_pipe_unpark_ref(int channel)
 }
 
 /* session end (last close of /dev/tx-isp): stop a parked pipeline like the old last-channel stream off */
+/* #2591: the sensor stops, the pause until the next session starts */
+static void t40_ae_keep_off(void)
+{
+    t40_aek.off = jiffies;
+    t40_aek.off_valid = true;
+}
+
 static void regtrace_t40_pipe_session_end(void)
 {
     int vinum;
@@ -24803,6 +24810,8 @@ static void regtrace_t40_pipe_session_end(void)
             continue;
         regtrace_t40_pipe_parked[vinum] = false;
         regtrace_fr_mark(0xeaU, (uint32_t)vinum);
+        if (!vinum)
+            t40_ae_keep_off();
         regtrace_core_first_frame_regs(0);
         regtrace_framechan_call_vic_stream(channel, 0);
         regtrace_core_irq_stream(channel, 0);   /* #1729: after sensor + VIC off, vendor ispcore_video_s_stream order */
@@ -24843,9 +24852,19 @@ static bool t40_ae_session_prepare(void)
 /* the sensor streams and has written its mode table: now the AE's exposure, and its share in the GIB */
 static void t40_ae_session_send(void)
 {
+    uint32_t ag, lines;
+
     mutex_lock(&t40_ae_pass_mutex);
     /* openimp #2582: the last session may have run at a lower rate; its lines do not fit the frame of this one */
     regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());
+    lines = min_t(uint32_t, T40_AEK_START_IT, regtrace_t40_ae_max_it());
+    ag = tx_isp_exp2_u32(regtrace_t40_again_log2_gain(regtrace_ae_soft_cur_again), 16, 10);
+    if (t40_ae_keep_night(&t40_aek, jiffies, HZ, lines,   /* #2591: a night exposure after a long pause */
+                          t40_aet_ev_q10(regtrace_ae_soft_cur_it, ag ? ag : 1024U, regtrace_ae_isp_dgain_cur))) {
+        regtrace_ae_soft_cur_it = lines;
+        regtrace_ae_soft_cur_again = 0;
+        WRITE_ONCE(regtrace_ae_isp_dgain_cur, 1024U);
+    }
     t40_aek_resend = 1;
     regtrace_ae_sensor_apply_force_packed = (regtrace_ae_soft_cur_again << 16) | (regtrace_ae_soft_cur_it & 0xffffU);
     regtrace_ae_sensor_apply_maybe(0, "session");
@@ -25005,6 +25024,8 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
                 REGTRACE_FRAMECHAN_STATE_STREAMING;
     } else {
         regtrace_t40_pipe_park_ref(channel);
+        if (channel == 0)
+            t40_ae_keep_off();
         regtrace_fr_mark(0x20, channel);
         regtrace_core_first_frame_regs(0);
         regtrace_tisp_stream_regs(0, channel);
@@ -49821,6 +49842,8 @@ ae_meter:
                 t40_ae_speed_update(&f3a_bank);   /* openimp #1104, default off */
                 ev1 = judge == T40_AEK_RESTART ? ev0 :
                       t40_aet_tune2(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag[1], f3a_band);
+                if (judge == T40_AEK_DAWN)
+                    ev1 = t40_ae_keep_night_ev(&t40_aek, ev0, t40_ae_oem_diag[1], t40_ae_oem_diag[3]);
                 if (judge == T40_AEK_JUMP)
                     ev1 = max_t(uint32_t, (uint32_t)div64_u64((uint64_t)ev0 * t40_ae_oem_diag[3], t40_ae_oem_diag[1]), 1024U);
                 if (judge == T40_AEK_RESTART) {
