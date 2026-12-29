@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T31 session start: right exposure from the first picture (openimp #2591, beyond vendor)
+
+- The mode table of the sensor was in effect for the first four pictures, and the first AE run sent the exposure of a dark
+  room into a lit one: up to 12 far too bright pictures, because the scaling of 2026-12-28 had to wait for them and a
+  clipped mean does not tell the distance.
+- The exposure of a session now goes to the sensor before its stream-on. A night exposure (more than 8 x the longest
+  integration time) is held back: the session starts with 2 x, and its first statistics tell which exposure fits; a room
+  that is still dark gets the kept one with the first AE run, as before. A manual or frozen exposure is sent unchanged.
+- .21, real light step (IR filter closed, then open), luma of the first pictures: before 111 115 114 114 **224 242 243
+  192** 136 131 ..., now 92 90 88 94 91 91 ... Same light: before 64 66 72 72 104 106 99, now 96 99 98 98.
+- Test: `t31_ae_lightstep_2591_check` (now with the real `tisp_session_expo`, 23 mutants).
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a
