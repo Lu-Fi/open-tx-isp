@@ -1923,6 +1923,7 @@ static bool tx_isp_uapi_links_streaming;  /* ENABLE_LINKS 0x800456d2 */
 bool tx_isp_core_init_stale(struct tx_isp_dev *isp_dev);
 void tisp_init_again(void);
 bool tisp_session_expo(void);
+void tisp_session_off(void);
 static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev);
 void __iomem *tx_isp_get_vic_primary_regs(void);
 extern int tx_isp_tuning_notify(struct tx_isp_dev *dev, uint32_t event);
@@ -8346,6 +8347,8 @@ static int sensor_subdev_video_s_stream(struct tx_isp_subdev *sd, int enable)
                 tx_isp_t31_expo_flush();
                 flush_work(&sensor_expo_work);
             }
+        } else {
+            tisp_session_off();
         }
         ret = stored_sensor_ops.original_ops->video->s_stream(stored_sensor_ops.sensor_sd, enable);
 

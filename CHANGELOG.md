@@ -169,6 +169,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   184 185 183 181 179 179 170 58), after 2 s 3 1 and 7 white pictures as before.
 - Test: `start_exposure_2533_check` (69 mutants).
 
+## 2026-12-29: T31: a restart within 5 s keeps the exact exposure (openimp #2591, beyond vendor)
+
+- The short start after a night exposure is only for a pause of more than 5 s between two sessions (jiffies of the
+  stream-off, wrap safe). A streamer restart in an unchanged room, dark or lit, has the right brightness from the first
+  picture.
+- If the light came on within the short pause and the picture is white all over, the first cut goes straight to the short
+  exposure instead of 1 / 8 (one white phase instead of two in a much brighter room).
+- .21, luma of the first pictures, dark room: restart after 2 s 23 25 25 25 25 (end 26), after 30 s 3 10 12 12 18 20; IR filter
+  opened within the pause: 2 s 241 243 242 187 **93 86 93** (end 100), 30 s 92 90 89 97 95 (end 100).
+- Test: `t31_ae_lightstep_2591_check` (pauses, limit, jiffies wrap; 35 mutants).
+
 ## 2026-12-29: T31 session start: right exposure from the first picture (openimp #2591, beyond vendor)
 
 - The mode table of the sensor was in effect for the first four pictures, and the first AE run sent the exposure of a dark

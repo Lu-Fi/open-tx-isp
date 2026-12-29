@@ -14,7 +14,7 @@ fresh() {
 }
 run() {	# 0 pass, 1 fail, 3 no build
 	python3 t31_binoracle/extract.py $D/tx_isp_tuning.c $D/t31_extract.h tisp_ae_target_ex '^^/\*\sae0_tune2\s^ae0_tune2' &&
-		python3 t31_binoracle/extract.py $D/tx_isp_tuning.c $D/t31_expo.h tisp_session_expo || return 3
+		python3 t31_binoracle/extract.py $D/tx_isp_tuning.c $D/t31_expo.h tisp_session_expo tisp_session_off || return 3
 	gcc -O1 -std=gnu99 -w -I$D -It31_binoracle -o $T/h t31_ae_lightstep_2591.c 2> $T/cc.log || { head -5 $T/cc.log; return 3; }
 	timeout 60 $T/h $1 || return 1
 	[ -n "$1" ] && return 0
@@ -23,8 +23,8 @@ run() {	# 0 pass, 1 fail, 3 no build
 	grep -q 'param == t31_expo_ag && !t31_ae_start.armed && ++unchanged < 32' $D/tx_isp_tuning.c || { echo "the kept exposure is not sent"; return 1; }
 	# sent after the mode table (core init) and before the stream-on
 	awk '/^static int sensor_subdev_video_s_stream\(.*enable\)$/{p=1} p{print} p&&/^}/{exit}' $D/tx_isp_module.c |
-		awk '/if \(tisp_session_expo\(\)\)/{a=NR} /tx_isp_t31_expo_flush\(\);/{b=NR} /flush_work\(&sensor_expo_work\);/{c=NR} /video->s_stream\(stored/{d=NR}
-		END{exit !(a&&a<b&&b<c&&c<d)}' || { echo "the session exposure is not sent before the stream-on"; return 1; }
+		awk '/if \(tisp_session_expo\(\)\)/{a=NR} /tx_isp_t31_expo_flush\(\);/{b=NR} /flush_work\(&sensor_expo_work\);/{c=NR} /^        } else {$/{e=NR} /^            tisp_session_off\(\);$/{f=NR} /video->s_stream\(stored/{d=NR}
+		END{exit !(a&&a<b&&b<c&&c<e&&f==e+1&&f<d)}' || { echo "the session exposure is not sent before the stream-on, or the stream-off is not noted"; return 1; }
 }
 fresh
 if [ "$1" != "--mutate" ]; then
@@ -42,6 +42,19 @@ m() {	# m <file> <sed>
 	n=$((n + 1))
 }
 C=common/tx_isp_ae_start.h; A=t31/tx_isp_tuning.c
+pause_mutants() {	# the pause rule (common header)
+	m $C 's/s->quick = .*/s->quick = 1;/'
+	m $C 's/s->quick = .*/s->quick = 0;/'
+	m $C 's/now - s->off <= (unsigned long)/(long)now <= (long)s->off + (long)/'
+	m $C 's/now - s->off <= (unsigned long)/now <= s->off + (unsigned long)/'
+	m $C 's/now - s->off <= (unsigned long)TX_ISP_AES_PAUSE/now - s->off < (unsigned long)TX_ISP_AES_PAUSE/'
+	m $C 's/s->quick = s->off_valid \&\& /s->quick = /'
+	m $C 's/^	if (!s->live)$/	if (0)/'
+	m $C 's/if (s->brief \&\& /if (0 \&\& /'
+	m $C 's/^	s->brief = 0;$//'
+	m $C 's/ \&\& mean - mean \/ 8 >= clip//'
+	m $C 's/ \&\& s->kept \/ \*den \* target > s->brief//'
+}
 m $C 's/if (!s->armed)/if (1)/'
 m $C 's/\*num = target;/*num = mean;/'
 m $C 's/s->wait = wait;$/s->wait = 0;/'
@@ -65,4 +78,6 @@ m $A 's/^		data_a0e04 = 1;		.*//'
 m $A 's/t31_ae_dg_regs(q, _ae_reg.data\[2\]);/;/'
 m t31/tx_isp_module.c 's/if (tisp_session_expo()) {/if (0) {/'
 m t31/tx_isp_module.c 's/^                flush_work(&sensor_expo_work);$/;/'
+m t31/tx_isp_module.c 's/^            tisp_session_off();$/;/'
+pause_mutants
 echo "$N: $n mutations killed"
