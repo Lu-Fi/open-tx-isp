@@ -15,6 +15,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: T33 shortest exposure 0 of a sensor becomes 1 line (openimp #2181)
+- As stock (0x2ad4c..0x2ad60). cv2005 has 1 in its data, so nothing changes there. The T32 has no such rule.
+- `antiflicker_auto` has no effect while an exposure list is on: documented.
+- Test: `t33_aelist_2181_check` (9 mutants).
+
 ## 2026-12-29: /proc/jz/sensor: unknown sizes read as empty files on every SoC (openimp #2083)
 - `width`, `height`, `fps`, `min_fps` and `max_fps` print nothing for a word of 0, as the stock `sinfo_show` (T32 0x1388..0x141c); so far
   only on T32 / T33. The vendor view then falls back to the values of the sensor module.
