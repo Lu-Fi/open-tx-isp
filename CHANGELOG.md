@@ -62,6 +62,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
 - Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
 
+## 2026-12-29: tests: the stock module confirms the T31 WDR state rules (openimp #1813)
+
+- `t31_wdr_state_1813_check` also runs the two stock functions (tx-isp-t31.ko): the sensor information of `tisp_init` carries
+  core+0x17c in word 0x17, and only the stop of a running channel clears it (with attribute words +156 / +172).
+
 ## 2026-12-29: T31: parameter sets of the tuning tool take effect like stock (openimp #1911)
 
 - YDNS: after the last list of the block (id 0x3f4) stock writes the YDNS registers (tx-isp-t31.ko 0x5897c). Ours stored
