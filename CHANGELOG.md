@@ -34,6 +34,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/t23_param_modes_2107.py` (15 mutants, red on the old code); a new writable parameter fails it until it
   is reviewed.
 
+
 ## 2026-12-29: T23 dead-code: the unused stock tuning node and seven more functions (openimp #2108)
 
 - `isp_core_tunning_open` / `_release` / `_unlocked_ioctl`, `tisp_enable_tuning` (would have leaked 100 bytes per open),
@@ -44,6 +45,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - The sensor list is walked under its mutex when a client asks for an input (stock 0x4978). Our ENUMINPUT
   ioctl answers from its own data and does not call this function, so nothing changes for a client today.
+
 
 ## 2026-12-29: T23 sensor list, attribute sync and slake as stock (openimp #2108)
 

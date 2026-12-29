@@ -3929,7 +3929,7 @@ ORACLES += t40_notify_539_oracle
 t40_notify_539_oracle:
 	sh ./t40_notify_539_oracle.sh
 
-# openimp #539 / #1787: T40 isp_core_tunning_open readable rewrite equals the vendor except the kept return 0 (Unicorn)
+# openimp #539 / #1787: T40 the tunning-open function, readable rewrite equals the vendor except the kept return 0 (Unicorn)
 ORACLES += t40_tunning_open_539_oracle
 .PHONY: t40_tunning_open_539_oracle
 t40_tunning_open_539_oracle:
