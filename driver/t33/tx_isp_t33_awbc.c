@@ -475,6 +475,8 @@ int t33_awbc_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *buf
 	counter = 0;
 	if (!t33_tgain_keep)
 		t33_evlast_reset(&evl);	/* the AWB block is rebuilt at its init gain / EV */
+	if (!t33_tgain_keep)
+		ct_last = 0;		/* CCM, BCSH and CLM are back at their init CT (openimp #2621); 0 is no CT */
 	stat = (u32 *)(unsigned long)stAwbStatBuff[0];
 	if (len < sizeof(struct t32_awb_par) || !bufs || !stat || !stat[1]) {
 		ret = -EINVAL;
