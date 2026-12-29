@@ -6512,6 +6512,12 @@ CHECK_TARGETS += t31_core_reinit_2599_check
 t31_core_reinit_2599_check:
 	sh ./check_t31_core_reinit_2599.sh --mutate
 
+# openimp #2607: T40 CSC of an application ends with the session, BCSH block and getter
+.PHONY: t40_csc_session_2607_check
+CHECK_TARGETS += t40_csc_session_2607_check
+t40_csc_session_2607_check:
+	sh ./check_t40_csc_session_2607.sh --mutate
+
 # openimp #2084: T31 kernel-7 IPU driver, OSD window inside the frame, no unbind (host model + mutants)
 .PHONY: t31_ipu_osd_2084_check
 CHECK_TARGETS += t31_ipu_osd_2084_check
