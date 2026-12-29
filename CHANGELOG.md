@@ -84,6 +84,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
 - Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
 
+## 2026-12-29: T40 frozen white balance, load without device nodes, refused exposure (openimp #2613)
+
+- With a frozen white balance gamma, CCM, ADR, defog and BCSH follow the exposure again, like stock; only the gains stand still.
+- The module load fails and is undone when a device name is taken. Before, the module stayed loaded without any node.
+- An exposure the sensor refuses is sent again three times, then on every 32nd call instead of on every call.
+- Test: `check_t40_review_2613.sh` (red before, 10 mutants). Host proof only.
+
 ## 2026-12-29: T40 refused lens shading mesh stays bypassed over a day/night switch (openimp #2612)
 
 - A tuning bank whose mesh does not fit the picture was bypassed at the stream start only; the first day/night switch started the

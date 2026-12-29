@@ -120,7 +120,7 @@ def run(src, tmp):
                'if (on) {', 't40_ae_tune_on = false;', 't40_ae_tune_st.stable = 0;', 'mutex_unlock(', 'return keep;')
          or order('send', func(r, 't40_ae_session_send'), 't40_aek_resend = 1;', 'force_packed = (regtrace_ae_soft_cur_again << 16)',
                   'regtrace_ae_sensor_apply_maybe(0, "session");', 'regtrace_t40_ae_isp_dgain_apply()')
-         or order('resend', func(r, 'regtrace_ae_sensor_apply_maybe'), 'forced == forced_applied[channel] && !t40_aek_resend', 't40_aek_resend = 0;')
+         or order('resend', func(r, 'regtrace_ae_sensor_apply_maybe'), 'forced != forced_applied[channel] || t40_aek_resend', 't40_aek_resend = 0;')
          or order('stream', func(r, 'regtrace_core_event_stream'), 'regtrace_core_event_tisp_bootstrap(', 'if (channel == 0)\n                ae_keep = t40_ae_session_prepare();',
                   'regtrace_framechan_call_vic_stream(channel, 1);', 'if (ae_keep)\n            t40_ae_session_send();', '} else {')
          or order('pass', r, 'READ_ONCE(ta_custom_en[0]) != 1 &&\n        !t40_ae_keep_wait(&t40_aek,', 't40_ae_keep_judge(&t40_aek,', 't40_aek.ran = 1;',
@@ -159,7 +159,7 @@ MUT = [(H, a, b) for a, b in (
     ('	if (*it > T40_AEK_START_IT)\n', ''), ('	*again = 0;\n', ''), ('	*dgain = 1024U;\n', ''), ('	k->judge = 2;\n', ''), ('	k->hold = T40_AEK_HOLD;\n	k->passes = 0;\n	if (judge', '	if (judge'),
     ('settled && *left', '*left'), ('#define T40_AEK_TONE_TAIL	3U', '#define T40_AEK_TONE_TAIL	9U'))] + [
     (R, '    regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());\n', ''),
-    (R, '    t40_aek_resend = 1;\n', ''), (R, ' && !t40_aek_resend) {', ') {'), (R, '        if (ae_keep)\n            t40_ae_session_send();\n', ''),
+    (R, '    t40_aek_resend = 1;\n', ''), (R, ' || t40_aek_resend) {', ') {'), (R, '        if (ae_keep)\n            t40_ae_session_send();\n', ''),
     (R, '                t40_aek.ran = 1;\n', ''), (R, '        t40_ae_tune_st.stable = 0;\n', ''), (A, ' || t40_adr_tone_now) {', ') {')]
 
 
