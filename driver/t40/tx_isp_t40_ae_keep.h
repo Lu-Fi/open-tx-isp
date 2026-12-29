@@ -17,7 +17,10 @@ struct t40_ae_keep {
 	uint32_t w, h, lps;	/* picture size, sensor lines per second at the last session start */
 	uint32_t ran;		/* the AE stepped in this session */
 	uint32_t hold, irqs, passes;
-	uint32_t judge;		/* 1: the first step after the hold checks for a much brighter scene, 2: after the restart */
+	uint32_t judge;		/* 1: the first step after the hold checks for a much brighter scene, 2: after the restart, 3: night start */
+	uint32_t kept;		/* night start: the EV (Q10) that was held back */
+	unsigned long off;	/* jiffies of the last stream-off */
+	bool off_valid;
 };
 
 /* Session start: true = same sensor mode as the last session and its AE ran.  Remembers the new mode. */
@@ -35,6 +38,37 @@ static inline bool t40_ae_keep_start(struct t40_ae_keep *k, uint32_t w, uint32_t
 	k->irqs = irqs;
 	k->passes = 0;
 	return on && same;
+}
+
+/*
+ * openimp #2591, as on the other SoCs: a night exposure (ev, Q10, more than T40_AEK_NIGHT x lines at gain 1) is not sent after a
+ * pause of more than T40_AEK_PAUSE s, the light may be on by now.  True: start with lines at gain 1, the first statistics tell
+ * which exposure fits (t40_ae_keep_night_ev).  A shorter pause most likely finds the same room and keeps the exact exposure.
+ */
+#define T40_AEK_PAUSE	5UL
+#define T40_AEK_NIGHT	8U
+static inline bool t40_ae_keep_night(struct t40_ae_keep *k, unsigned long now, unsigned long hz, uint32_t lines, uint32_t ev)
+{
+	bool quick = k->off_valid && now - k->off <= T40_AEK_PAUSE * hz;
+
+	k->off_valid = false;
+	if (quick || !lines || (ev >> 10) / T40_AEK_NIGHT <= lines)
+		return false;
+	k->judge = 3;
+	k->kept = ev;
+	return true;
+}
+
+/* The exposure after a night start: for this scene, or the one held back if the room is still (nearly) as dark. */
+static inline uint32_t t40_ae_keep_night_ev(const struct t40_ae_keep *k, uint32_t ev0, uint32_t luma, uint32_t target)
+{
+	uint64_t need = (uint64_t)ev0 * target;	/* EV x luma */
+
+	/* a black picture tells nothing more */
+	if (luma <= 1U || !target || need + need / 2U >= (uint64_t)k->kept * luma)
+		return k->kept;
+	need = div64_u64(need, luma);
+	return need > 1024U ? (uint32_t)need : 1024U;
 }
 
 /* One AE pass: true = wait.  Without statistics interrupts the pass count ends the hold. */
@@ -56,13 +90,19 @@ static inline bool t40_ae_keep_wait(struct t40_ae_keep *k, uint32_t irqs)
  * exposure): the step law needs seconds from a night exposure, so take the start exposure (T40_AEK_RESTART), wait again and
  * then go straight to the exposure of the target (T40_AEK_JUMP); both wait for their pictures.
  */
-enum { T40_AEK_STEP, T40_AEK_RESTART, T40_AEK_JUMP };
+enum { T40_AEK_STEP, T40_AEK_RESTART, T40_AEK_JUMP, T40_AEK_DAWN };	/* DAWN: t40_ae_keep_night_ev() */
 static inline int t40_ae_keep_judge(struct t40_ae_keep *k, uint32_t luma, uint32_t target, uint32_t *it, uint32_t *again,
 				    uint32_t *dgain)
 {
 	uint32_t judge = k->judge;
 
 	k->judge = 0;
+	if (judge == 3U) {
+		k->hold = T40_AEK_HOLD;
+		k->passes = 0;
+		k->judge = 2;	/* still too bright (clipped before): once more */
+		return T40_AEK_DAWN;
+	}
 	if (!judge || !target || (judge == 2U ? luma - luma / 5U : luma / 3U) < target)
 		return T40_AEK_STEP;
 	k->hold = T40_AEK_HOLD;
