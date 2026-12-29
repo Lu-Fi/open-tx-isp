@@ -67,6 +67,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
 
 
+
+  A dark room was not available on the camera; this case is in the closed loop test only.
+- Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
+
 ## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
 
 - `tisp_ae_wdr_en` had the two sensor halfwords swapped: the lines of the frame (sensor_info + 0x4a) and the line length
