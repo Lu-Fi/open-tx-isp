@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: docs: T31 limited range CSC gives white 245 like stock (openimp #2615)
+
+- Documentation only. Registers 0x6010 .. 0x6030 and the luma histogram of a saturated area are the same with the stock
+  module and libimp 1.1.6 on a T31X; Y leaves the ISP about 1.047 times the CSC value on both. `driver/t31/README.md`.
+
 ## 2026-12-29: T31 a failed second core init is made up for, tuning auto-init runs once (openimp #2609)
 
 - When the second core init for another sensor mode (openimp #2599) failed, the next try ran `tisp_init` but not
