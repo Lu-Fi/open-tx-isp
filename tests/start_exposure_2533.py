@@ -99,6 +99,10 @@ static int32_t pi[2] = { 100, 40 }, bank;
 static int32_t log2_fixed_to_fixed(uint32_t v, int a, int b) { int n = 0; (void)a; (void)b; while (v >>= 1) n++; return n << 16; }
 static uint32_t math_exp2(uint32_t v, int a, int b) { uint32_t f = (1u << a) + (v & ((1u << a) - 1)); int n = (int)(v >> a) + b - a; return n < 0 ? f >> -n : f << n; }
 static int64_t div64_s64(int64_t a, int64_t b) { return (int64_t)((long double)a / b); }
+#define HZ 100
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+#define min(a, b) ((a) < (b) ? (a) : (b))
+static unsigned long jiffies = (unsigned long)-150;	/* wraps in the first pause */
 static int32_t t20_ae_speed_custom[2];
 static struct { int x; } t20_ae_apical;
 #define tx_isp_ae_apical_step(sp, c0, c1, target, hist, total, pi, st) (target)
@@ -106,22 +110,49 @@ static void t20_gamma_plus_hook(int32_t e, int m) { (void)e; (void)m; }
 static uint32_t ae_calculate_exposure_ratio(int32_t *a) { (void)a; return 0x40; }
 static int32_t sent;
 static int32_t cmos_set_exposure_target(void *c, int32_t e, int32_t r) { (void)c; (void)r; sent = e; return 0; }
+static struct t20_fw_outer fw_;
+#define __fw (&fw_)
 @CODE@
 static struct t20_fsm_ae ae;
-static struct t20_isp_ctx ctx;
+#define ctx (fw_.isp[0])
+/* the sensor callbacks: at most 1499 lines, gain code = gain / 2048 + 3 */
+static int32_t reg_it, reg_ag, reg_dg;
+static void s_it(struct t20_sbus *b, uint16_t v, struct t20_sensor_param *p) { (void)b; (void)p; reg_it = v; }
+static void s_ag(struct t20_sbus *b, uint32_t v, struct t20_sensor_context *c) { (void)b; (void)c; reg_ag = v; }
+static void s_dg(struct t20_sbus *b, uint32_t v, struct t20_sensor_context *c) { (void)b; (void)c; reg_dg = v; }
+static void a_it(uint16_t *v, struct t20_sensor_context *c) { (void)c; if (*v > 1499) *v = 1499; }
+static int32_t a_ag(int32_t g, struct t20_sensor_context *c) { c->again = g / 2048 + 3; return g; }
+static unsigned long pause_ = 200; static bool sent_;
 static int32_t frame(int32_t err) { ae.target_log2 = err; ae_calculate_exposure((int32_t *)&ae); return sent; }
+/* the split of the AE exposure as the cmos FSM leaves it */
+static void split(int32_t it, int32_t ag, int32_t dg)
+{
+	struct t20_exposure_set *s = &ctx.cmos.next;
+
+	memset(s, 0, sizeof(*s)); s->exposure_log2 = t20_ae_last.exposure_log2 + 1000; s->integration_time = it; s->again_reg = ag; s->dgain_reg = dg; s->isp_dgain = 4242;
+}
 static void session(void)	/* apical_init: t20_compact_ae_reset, AE_fsm_clear */
-{ @RESET@ memset(ae.clear_10, 0, sizeof(ae.clear_10)); }
+{
+	if (!ctx.cmos.next.integration_time)
+		split(700, 5, 6);
+	t20_ae_session_stream(0);
+	jiffies += pause_; @RESET@ memset(ae.clear_10, 0, sizeof(ae.clear_10));
+	memset(&ctx.cmos, 0, sizeof(ctx.cmos)); ctx.cmos.isp_dgain_hw_max_log2 = 4 << 16; reg_it = reg_ag = reg_dg = -1;
+	sent_ = t20_ae_session_stream(1);
+}
 int main(void)
 {
 	struct t20_sensor_param *p = &ctx.sensor.ctrl.param;
 	int bad = 0, i;
 	int32_t e, last;
 
+	ctx.sensor.ctrl.set_integration_time = s_it; ctx.sensor.ctrl.set_analog_gain = s_ag; ctx.sensor.ctrl.set_digital_gain = s_dg;
+	ctx.sensor.ctrl.alloc_integration_time = a_it; ctx.sensor.ctrl.alloc_analog_gain = a_ag;
+
 	ae.hdr.isp = (void *)&ctx;
 	p->active.width = 1920; p->active.height = 1080; p->lines_per_second = 28125; p->again_log2_max = 5 << 16;
 	ctx.cmos.isp_dgain_hw_max_log2 = 4 << 16;
-	session(); e = frame(200000); OK(e == 2 * 200000 / 100);	/* first start: the stock integrator from 0 (sum and step) */
+	session(); OK(!sent_); e = frame(200000); OK(e == 2 * 200000 / 100);	/* first start: the stock integrator from 0 (sum and step) */
 	for (i = 0; i < 300; i++) last = frame(200000);
 	OK(last > 500000);
 	session(); bank = 1;		/* another tuning bank: the exposure counts, not the integrator */
@@ -153,7 +184,7 @@ int main(void)
 		for (k = 0; k < 4; k++) {
 			t20_ae_last.exposure_log2 = 20 << 16;
 			t20_ae_session_key(&ctx, t20_ae_last.key);
-			session(); ae.integrator_a = ae.integrator_b = 0;
+			split(1499, 9, 0); session(); ae.integrator_a = ae.integrator_b = 0;
 			d[0] = d[1] = d[2] = d[3] = 20 << 16;
 			for (i = 0, white = 0, good = 0; i < 60; i++) {
 				err = (20 << 16) - over[k] - d[0];
@@ -168,7 +199,37 @@ int main(void)
 			OK(!t20_ae_start.armed);
 		}
 	}
-	t20_ae_session_keep = 0; session(); OK(frame(4000) == 200); OK(frame(4000) == 300);
+	/* the kept exposure reaches the sensor and the exposure ring before the stream-on; after a pause of more than 5 s not a night one */
+	p->again_log2_max = 8 << 16;
+	for (i = 0; i < 7; i++) {
+		static const struct { int32_t ev; unsigned long pause; int probe; int32_t first; } c[] = { { 18 << 16, 500, 0, 0 }, { 18 << 16, 501, 1, 3 << 16 },
+			{ 18 << 16, 3000, 1, 6 << 16 }, { 18 << 16, 3000, 1, -(2 << 16) }, { 13 << 16, 3000, 0, 0 }, { 10 << 16, 3000, 0, 0 }, { 18 << 16, 3000, 1, 1 << 16 } };
+		struct t20_exposure_set *h = ctx.cmos.history;
+		int k;
+
+		t20_ae_last.exposure_log2 = c[i].ev; t20_ae_session_key(&ctx, t20_ae_last.key); pause_ = c[i].pause;
+		split(777, 55, 66); session(); OK(sent_);
+		if (!c[i].probe) {
+			OK(reg_it == 777 && reg_ag == 55 && reg_dg == 66 && ctx.cmos.next.isp_dgain == 4242 && !t20_ae_start.probe);
+			for (k = 0; k < 8; k++) OK(h[k].integration_time == 777 && h[k].isp_dgain == 4242);
+			e = frame(0); OK(e == c[i].ev);
+			continue;
+		}
+		OK(reg_it == 1499 && reg_ag == 3 && reg_dg == 0 && ctx.cmos.next.isp_dgain == 0 && ctx.cmos.next.exposure_ratio == 0x40 && t20_ae_start.probe == 1499);
+		for (k = 0; k < 8; k++) OK(h[k].integration_time == 1499 && h[k].again_reg == 3);
+		last = log2_fixed_to_fixed(1499, 0, 16); OK(ctx.cmos.next.exposure_log2 == last);
+		if (c[i].first < 0) { ae.hist_total = 1000; ae.hist[255] = 900; }
+		for (k = 0; k < 2; k++) { e = frame(c[i].first); OK(e == last); }
+		e = frame(c[i].first); ae.hist[255] = 0;	/* the third statistics decide; log2 of the test ends in whole stops */
+		OK(c[i].first == 6 << 16 ? e == 18 << 16 : c[i].first < 0 ? e == last - (3 << 16) : e == last + c[i].first);
+	}
+	/* a manual gain or time: the AE splits the exposure, nothing is sent; another rate: the stock start */
+	pause_ = 200; t20_ae_last.exposure_log2 = 13 << 16; split(777, 55, 66); ctx.cmos.next.exposure_log2 += 1 << 16; session();
+	OK(!sent_ && reg_it == -1); e = frame(0); OK(e == 13 << 16);
+	split(777, 55, 66); p->lines_per_second++; session(); OK(!sent_ && reg_it == -1); e = frame(4000); OK(e == 200); p->lines_per_second--;
+	/* a restart of the stream inside a session is left alone */
+	frame(4000); split(777, 55, 66); t20_ae_session_stream(0); reg_it = -1; OK(!t20_ae_session_stream(1) && reg_it == -1);
+	frame(4000); t20_ae_session_keep = 0; session(); OK(!sent_); OK(frame(4000) == 200); OK(frame(4000) == 300);
 	return bad;
 }
 void _start(void) { int r; __asm__ volatile("andl $-16, %esp"); r = main(); for (;;) __asm__ volatile("int $0x80" : : "a"(1), "b"(r)); }
@@ -252,15 +313,21 @@ MUT = [
     (T32A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));\n', ''),
     (T33A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));\n', ''),
     (T33A, '		aec_last_expo = aec_sent;\n', ''), (T33A, '		aec_hold--;\n', ''),
-    (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '			tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	2U'),
+    (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '	tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	2U'),
     (T20F, '	case TX_ISP_AES_HOLD:\n		return 0;', '	case TX_ISP_AES_HOLD:\n		return step;'), (T20F, '#define T20_AES_WAIT	3U', '#define T20_AES_WAIT	1U'),
     (T20F, '- (clip ? 1 << 16 : 0);', '- (clip ? 4 << 16 : 0);'), (T20F, 'step > lim ? lim : step;', '0;'), (T20F, '	if (!t20_ae_start.armed)\n		return step;\n', '	return step;\n'),
     (T20F, 't20_ae_last.exposure_log2 >= max_it_log2, T20', '0, T20'),
-    (T20F, 't20_ae_session_keep && t20_ae_last.exposure_log2 > 0', 't20_ae_last.exposure_log2 > 0'),
-    (T20F, ' && !(ae->integrator_a | ae->integrator_b) &&', ' &&'), (T20F, '		t20_ae_new_session = false;\n', ''),
+    (T20F, '!t20_ae_session_keep || ', ''),
+    (T20F, '(ae->integrator_a | ae->integrator_b) || memcmp', 'memcmp'), (T20F, '		t20_ae_new_session = false;\n', ''),
     (T20F, '<< 16 | p->active.height;', '<< 16;'), (T20F, 'key[0] = (uint32_t)p->active.width << 16 |', 'key[0] ='), (T20F, '	key[1] = p->lines_per_second;', '	key[1] = 0;'),
     (T20F, '	key[2] = (uint32_t)p->again_log2_max;', '	key[2] = 0;'), (T20F, '		t20_ae_last.exposure_log2 = exposure_log2;\n', ''),
     (T20F, '	ae->integrator_b = (int32_t)(acc >> 32);\n', '	ae->integrator_b = 1;\n'),
+    (T20F, '		tx_isp_ae_start_off(&t20_ae_start, jiffies);\n', ''), (T20F, '	tx_isp_ae_start_on(&t20_ae_start, jiffies, HZ);\n', ''), (T20F, '		t20_ae_last.set = isp->cmos.next;\n', ''),
+    (T20F, 'if (!t20_ae_new_session || !t20_ae', 'if (!t20_ae'), (T20F, '	if (!t20_ae_new_session || !t20_ae_session_keep || t20_ae_last.exposure_log2 <= 0 || !set.integration_time ||\n	    memcmp(key, t20_ae_last.key, sizeof(key)))\n', '	if (!t20_ae_new_session || !t20_ae_session_keep || t20_ae_last.exposure_log2 <= 0)\n'),
+    (T20F, 'diff < -(1 << 15) || diff > 1 << 15', '0'), (T20F, '		isp->cmos.history[i] = set;\n', '		;\n'), (T20F, '	isp->cmos.next = set;\n', ''),
+    (T20F, '	c->set_integration_time(&c->sbus, set.integration_time, &c->param);\n', ''), (T20F, '	c->set_analog_gain(&c->sbus, set.again_reg, &c->param.sensor_ctx);\n', ''), (T20F, '	c->set_digital_gain(&c->sbus, set.dgain_reg, &c->param.sensor_ctx);\n', ''),
+    (T20F, 'set.exposure_log2 = t20_ae_first = t20_ae_log2(lines);', 'set.exposure_log2 = t20_ae_log2(lines);'), (T20F, '		set.integration_time = lines;\n', ''), (T20F, '		memset(&set, 0, sizeof(set));\n', ''),
+    (T20F, '#define T20_AES_FIRST	2U', '#define T20_AES_FIRST	3U'), (T20F, 'step > 5 << 16 ? 7 << 16 : step', 'step > 7 << 16 ? 7 << 16 : step'), (T20F, '(7 << 16) - e + (clip ? 1 << 16 : 0), 16, 0), 128, ~0U, T20_AES_WAIT)', '(7 << 16) - e, 16, 0), 128, ~0U, T20_AES_WAIT)'),
 ]
 
 
