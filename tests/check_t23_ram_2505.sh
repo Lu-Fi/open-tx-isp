@@ -7,6 +7,7 @@
 H=$(cd "$(dirname "$0")" && pwd)
 D=$H/../driver/t23
 guard() {
+	python3 "$H/plain_inline_regions.py" "$1/tx_isp_t23_core.c" || return 1	# a static inline is a plain static function
 	python3 - "$1" <<'P' && host "$1/tx_isp_t23_ae_oem_glue.inc"
 import re, sys
 d = sys.argv[1] + '/'; bad = 0
@@ -111,6 +112,9 @@ tx_isp_t23_ae_oem_glue.inc s/if (v \&\& !t23_flk_st) {/if (v) {/
 tx_isp_t23_ae_oem_glue.inc /^static int t23_flk_switch_set/,/^}/s/if (!st)/if (0)/
 tx_isp_t23_ae_oem_glue.inc s/module_param_cb(antiflicker_auto, &t23_flk_switch_ops, &\(\w*\), 0644)/module_param_named(antiflicker_auto, \1, int, 0644)/
 tx_isp_t23_ae_oem_glue.inc s/^\tvfree(t23_flk_st);//
+tx_isp_t23_core.c \,^#include "../include/tx_isp/tx_isp_plain_inline.h",d
+tx_isp_t23_core.c /^#include <linux.workqueue.h>/d;/^#pragma pop_macro/d
+tx_isp_t23_core.c /^#include <linux.bitops.h>/d
 M
 	echo "check_t23_ram_2505: $n mutants killed"
 fi

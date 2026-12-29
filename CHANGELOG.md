@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: the T23 module keeps 10 KB less RAM (openimp #2505)
+
+- `tx_isp_t23_core.c` compiles its own `static inline` functions as plain static ones (`tx_isp_plain_inline.h`, as on T41). Kernels
+  before 5.4 define `inline` as always_inline, so a helper was in the module once per caller. The inline functions of the kernel
+  headers stay as they were. No source of a function changes.
+- RAM kept after loading: 879,730 -> 869,170 bytes. Stock keeps 855,317 and allocates 13,696 more for the AE statistics
+  (`tiziano_ae_init`), which are in `.bss` here: the same size within 200 bytes.
+- `build_local.sh` refuses a default T23 module above 874,000 bytes (before 888,000).
+- Test: `t23_ram_2505_check` (19 mutants), region rule in `plain_inline_regions.py`. Host proof only.
+
 ## 2026-12-29: T40 the first open of /dev/tx-isp leaves the subdev slots alone (openimp #2119)
 
 - The first open cleared the whole shared context and filled the slot table again. `tx_isp_notify` walks that table for a sensor or
