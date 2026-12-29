@@ -238,6 +238,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-29: test and tool faults (openimp #2600, #2377, #2207, #2192, #2086, #1820)
 
+- #1820: `t41_v4l2_k7_1820_check` strips the SoC-only `-include tx_isp_t<NN>_k7.h` of the build recipe (a T20 7.4 recipe now
+  compiles the T41 bridge) and is in CHECK_TARGETS. The three alive mutants +170 (epilogue stack restore), +2a0 (first
+  control test) and +534 (error exit that fell through into the next function of the object, equal only by layout) are
+  killed: the model checks a balanced stack and that no instruction outside the function ran (callee
+  `t41_v4l2_sensor_free` allowed), and a new case with only the first control missing. 53 of 53 modelled-path mutants die
+  (the harness uses `fresh_after_fetch`, #2377). The recipe is pinned in tools/oracle-builders/kcmd-pin.tsv.
+  Still missing from the issue: the T30 SDK source (`t30_sdk_oracle`), nothing changed there.
 - #2086 (lab tool `tx_isp_trace.ko`): the `t31_front_only` probe thread ends by itself after 4 s and `kthread_stop()` in
   exit then used a freed task_struct; the task is now kept with get_task_struct/put_task_struct. `trace_write()` without a
   trace file now prints through pr_info (it said so and wrote nothing). Not done: holding the module that owns the raw
