@@ -16,7 +16,7 @@
 
 /* Default 1 since 2026-10-24: the diamond lattice at every block corner came
  * from constant tables read out of the vendor-AE rodata image (1056 B off);
- * with its own dfg_rodata the defog registers equal the vendor dump (.32,
+ * with the tables of its own module the defog registers equal the vendor dump (.32,
  * gc5603 2880x1620).  1 = OEM defog chain (translated), 0 = block kept in
  * bypass (needs a boot-time param). */
 static unsigned int t41_defog = 1;
