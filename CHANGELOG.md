@@ -112,6 +112,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   184 185 183 181 179 179 170 58), after 2 s 3 1 and 7 white pictures as before.
 - Test: `start_exposure_2533_check` (69 mutants).
 
+## 2026-12-29: T31 session start: right exposure from the first picture (openimp #2591, beyond vendor)
+
+- The mode table of the sensor was in effect for the first four pictures, and the first AE run sent the exposure of a dark
+  room into a lit one: up to 12 far too bright pictures, because the scaling of 2026-12-28 had to wait for them and a
+  clipped mean does not tell the distance.
+- The exposure of a session now goes to the sensor before its stream-on. A night exposure (more than 8 x the longest
+  integration time) is held back: the session starts with 2 x, and its first statistics tell which exposure fits; a room
+  that is still dark gets the kept one with the first AE run, as before. A manual or frozen exposure is sent unchanged.
+- .21, real light step (IR filter closed, then open), luma of the first pictures: before 111 115 114 114 **224 242 243
+  192** 136 131 ..., now 92 90 88 94 91 91 ... Same light: before 64 66 72 72 104 106 99, now 96 99 98 98.
+- Test: `t31_ae_lightstep_2591_check` (now with the real `tisp_session_expo`, 23 mutants).
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

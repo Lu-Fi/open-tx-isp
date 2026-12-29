@@ -5865,6 +5865,7 @@ static void ae0_tune2_scene(struct ae0_tune *t)
 #include "../common/tx_isp_ae_start.h"
 #define T31_AES_HOLD	6U	/* session start: AE runs until the kept exposure shows in the statistics */
 #define T31_AES_WAIT	4U	/* the same after a step */
+#define T31_AES_PROBE	2U	/* gain of the short start after a night exposure */
 #define T31_AES_CLIP	190U	/* mean (8 bit) of a clipped picture */
 static struct tx_isp_ae_start t31_ae_start;
 static uint32_t t31_expo_it = ~0u, t31_expo_ag = ~0u;	/* last exposure sent to the sensor */
@@ -5876,6 +5877,13 @@ static bool ae0_tune2_start(struct ae0_tune *t)
 
     if (!t31_ae_start.armed)
         return false;
+    if (t31_ae_start.probe) {
+        t->new_ev = tx_isp_ae_start_judge(&t31_ae_start, t->sample, t->target, T31_AES_CLIP, T31_AES_WAIT) << t->qm;
+        t->converging = 0;
+        _ae_stat.data[0] = t->target;
+        _ae_stat.data[1] = 0;
+        return true;
+    }
     act = tx_isp_ae_start_step(&t31_ae_start, t->sample, t->target, T31_AES_CLIP, t->ev >= t->max_it << t->qm,
                                T31_AES_WAIT, &num, &den);
     if (act == TX_ISP_AES_LAW)
@@ -6025,6 +6033,22 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
  * This ensures that when the sensor clips the requested analog gain (e.g.,
  * GC2053 max ~16x vs requested 64x), the excess is compensated via ISP
  * digital gain so total system gain stays consistent. */
+/* digital gain into the ISP: 0x1030 / 0x1034 (linear), 0x1000 / 0x1004 (WDR) */
+static void t31_ae_dg_regs(uint32_t q, uint32_t dg)
+{
+    uint32_t dg_regs[2] = { 0x04000400, 0x04000400 };
+    uint32_t linear_pair[2] = { 1u << q, 1u << q };
+
+    JZ_Isp_Ae_Dg2reg(q, dg_regs, dg, linear_pair);
+    if (ae_wdr_mode == 0) {
+        system_reg_write_ae(3, 0x1030, dg_regs[0]);
+        system_reg_write_ae(3, 0x1034, dg_regs[1]);
+    } else if (ae_wdr_mode == 1) {
+        system_reg_write_ae(3, 0x1000, dg_regs[0]);
+        system_reg_write_ae(3, 0x1004, dg_regs[1]);
+    }
+}
+
 static void tisp_set_ae0_ag(uint32_t ag, uint32_t dg)
 {
     uint32_t q = _AePointPos.data[0] & 31;
@@ -6501,21 +6525,7 @@ static int tiziano_ae0_fpga_run(void)
      * then writes to 0x1030/0x1034 (normal) or 0x1000/0x1004 (WDR).
      * var_38/var_34 = output regs, var_40/var_3c = linear gain pair.
      * OEM inits var_38=var_34=0x4000400, var_40=var_3c=one_q at function top. */
-    {
-        uint32_t dg_val = dg0_cache[EffectFrame < 15 ? EffectFrame : 0];
-        uint32_t dg_regs[2] = { 0x04000400, 0x04000400 };
-        uint32_t linear_pair[2] = { 1u << q, 1u << q };
-
-        JZ_Isp_Ae_Dg2reg(q, dg_regs, dg_val, linear_pair);
-
-        if (ae_wdr_mode == 0) {
-            system_reg_write_ae(3, 0x1030, dg_regs[0]);
-            system_reg_write_ae(3, 0x1034, dg_regs[1]);
-        } else if (ae_wdr_mode == 1) {
-            system_reg_write_ae(3, 0x1000, dg_regs[0]);
-            system_reg_write_ae(3, 0x1004, dg_regs[1]);
-        }
-    }
+    t31_ae_dg_regs(q, dg0_cache[EffectFrame < 15 ? EffectFrame : 0]);
 
     /* OEM EXACT: tisp_ae_g_scene_luma called after DG register writes,
      * before event push. Updates scene_luma temporal filter. */
@@ -33535,6 +33545,34 @@ void tisp_session_open(void)
 	if (_ae_reg.data[0])	/* #2591: the AE ran, its exposure lives on */
 		tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);
 	mutex_unlock(&tisp_bank_switch_lock);
+}
+
+/*
+ * openimp #2591 (beyond vendor): before the stream-on of the sensor, its mode table is written.  The exposure this session
+ * starts with goes to the sensor now, not with the first AE run (the first four pictures had the exposure of the mode
+ * table).  After a night exposure that is a short one, the first AE run decides (tx_isp_ae_start_judge).
+ * true: an exposure is latched, the caller sends it.
+ */
+bool tisp_session_expo(void)
+{
+	uint32_t q = _AePointPos.data[0] & 31, it = _ae_reg.data[0], ag = ae0_req_ag, dg = ae0_req_dg, max;
+
+	if (!it || !ag || !dg || !q || ta_custom_en || !ourISPdev || !ourISPdev->sensor)
+		return false;
+	max = ourISPdev->sensor->attr.max_integration_time;
+	if (!max || max > it)
+		max = it;
+	if (!tisp_ae_manual_active() &&
+	    tx_isp_ae_start_probe(&t31_ae_start, max, T31_AES_PROBE, fix_point_mult3_32(q, ag, dg, it << q) >> q)) {
+		it = max;
+		ag = T31_AES_PROBE << q;
+		dg = 1u << q;
+		data_a0e04 = 1;		/* the delay lines start with it */
+	}
+	tisp_set_sensor_integration_time(it);
+	tisp_set_ae0_ag(ag, dg);
+	t31_ae_dg_regs(q, _ae_reg.data[2]);
+	return true;
 }
 
 /* openimp #2599: after a second tisp_init.  It loaded the day bank and the AE starts from the bin like stock: no exposure

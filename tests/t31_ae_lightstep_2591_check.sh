@@ -7,19 +7,24 @@ T=$(mktemp -d) || exit 2; trap 'rm -rf $T' EXIT
 D=$T/driver/t31
 fresh() {
 	rm -rf $T/driver; mkdir -p $D/linux $D/include
-	cp -r ../driver/include ../driver/common $T/driver/; cp ../driver/t31/*.h ../driver/t31/tx_isp_tuning.c $D/; cp ../driver/t31/include/*.h $D/include/
+	cp -r ../driver/include ../driver/common $T/driver/; cp ../driver/t31/*.h ../driver/t31/tx_isp_tuning.c ../driver/t31/tx_isp_module.c $D/; cp ../driver/t31/include/*.h $D/include/
 	printf '%s\n' '#include <stdint.h>' 'typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;' \
 		'typedef int32_t s32; typedef int64_t s64;' > $D/linux/types.h
 	printf '%s\n' 'static inline u64 div64_u64(u64 a, u64 b) { return a / b; }' > $D/linux/math64.h
 }
 run() {	# 0 pass, 1 fail, 3 no build
-	python3 t31_binoracle/extract.py $D/tx_isp_tuning.c $D/t31_extract.h tisp_ae_target_ex '^^/\*\sae0_tune2\s^ae0_tune2' || return 3
+	python3 t31_binoracle/extract.py $D/tx_isp_tuning.c $D/t31_extract.h tisp_ae_target_ex '^^/\*\sae0_tune2\s^ae0_tune2' &&
+		python3 t31_binoracle/extract.py $D/tx_isp_tuning.c $D/t31_expo.h tisp_session_expo || return 3
 	gcc -O1 -std=gnu99 -w -I$D -It31_binoracle -o $T/h t31_ae_lightstep_2591.c 2> $T/cc.log || { head -5 $T/cc.log; return 3; }
 	timeout 60 $T/h $1 || return 1
 	[ -n "$1" ] && return 0
 	awk '/^void tisp_session_open\(void\)$/{p=1} p{print} p&&/^}/{exit}' $D/tx_isp_tuning.c | grep -A1 'if (_ae_reg.data\[0\])' |
 		grep -q 'tx_isp_ae_start_arm(&t31_ae_start, T31_AES_HOLD);' || { echo "tisp_session_open does not arm it"; return 1; }
 	grep -q 'param == t31_expo_ag && !t31_ae_start.armed && ++unchanged < 32' $D/tx_isp_tuning.c || { echo "the kept exposure is not sent"; return 1; }
+	# sent after the mode table (core init) and before the stream-on
+	awk '/^static int sensor_subdev_video_s_stream\(.*enable\)$/{p=1} p{print} p&&/^}/{exit}' $D/tx_isp_module.c |
+		awk '/if \(tisp_session_expo\(\)\)/{a=NR} /tx_isp_t31_expo_flush\(\);/{b=NR} /flush_work\(&sensor_expo_work\);/{c=NR} /video->s_stream\(stored/{d=NR}
+		END{exit !(a&&a<b&&b<c&&c<d)}' || { echo "the session exposure is not sent before the stream-on"; return 1; }
 }
 fresh
 if [ "$1" != "--mutate" ]; then
@@ -27,6 +32,7 @@ if [ "$1" != "--mutate" ]; then
 	run old > $T/old && { echo "$N: FAIL (the stock law passes too)"; exit 1; }
 	grep '^64' $T/old; echo "$N: OK"; exit 0
 fi
+run > /dev/null || { echo "$N: FAIL (base)"; exit 1; }
 n=0
 m() {	# m <file> <sed>
 	fresh; cp $T/driver/$1 $T/before; sed "$2" $T/before > $T/driver/$1
@@ -47,4 +53,16 @@ m $A 's/#define T31_AES_WAIT	4U/#define T31_AES_WAIT	1U/'
 m $A 's/if (act == TX_ISP_AES_SCALE) {/if (0) {/'
 m $A '/tx_isp_ae_start_arm(&t31_ae_start/d'
 m $A 's/ \&\& !t31_ae_start.armed \&\& ++unchanged/ \&\& ++unchanged/'
+m $C 's/if (!s->armed || s->cuts || !lines || kept \/ TX_ISP_AES_NIGHT <= lines)/if (1)/'
+m $C 's/#define TX_ISP_AES_NIGHT	8U/#define TX_ISP_AES_NIGHT	80U/'
+m $C 's/ev = s->probe \* target/ev = s->probe * 4 * target/'
+m $C 's/if (!target || mean == 1 || ev + ev \/ 2 >= s->kept) {/if (0) {/'
+m $C 's/return s->kept;/return ev;/'
+m $C 's/s->probe = 0;$/;/'
+m $A 's/if (!tisp_ae_manual_active() \&\&$/if (/'
+m $A 's/if (!max || max > it)/if (1)/'
+m $A 's/^		data_a0e04 = 1;		.*//'
+m $A 's/t31_ae_dg_regs(q, _ae_reg.data\[2\]);/;/'
+m t31/tx_isp_module.c 's/if (tisp_session_expo()) {/if (0) {/'
+m t31/tx_isp_module.c 's/^                flush_work(&sensor_expo_work);$/;/'
 echo "$N: $n mutations killed"
