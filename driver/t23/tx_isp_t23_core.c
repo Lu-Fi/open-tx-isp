@@ -25381,7 +25381,7 @@ static int regtrace_t23_probe_core_safe(struct platform_device *pdev)
     core->table = channels;
     core->self = core;
     core->state = 1;
-    core->debug_ops = (const struct file_operations *)&sclk_name;
+    core->debug_ops = &regtrace_t23_isp_m0_proc_fops;
     ispcore_sd = (uintptr_t)core;
     regtrace_t23_core_sd = (unsigned char *)core;
     sensor_early_init((uint32_t)(uintptr_t)core);
@@ -25546,7 +25546,7 @@ static int regtrace_t23_probe_ivdc_safe(struct platform_device *pdev)
     if (ret)
         goto fail_sd;    /* #919 L1: clocks / pads of tx_isp_subdev_init; no region of ours */
     regtrace_t23_ivdc_quiesce(sd, "probe");
-    *(uint32_t *)(sd + 52) = (uint32_t)(uintptr_t)&sclk_name;
+    *(uint32_t *)(sd + 52) = (uint32_t)(uintptr_t)&regtrace_t23_ivdc_proc_fops;
     *(uint32_t *)(sd + 212) = (uint32_t)(uintptr_t)sd;
     *(uint32_t *)(ivdc + 376) = (uint32_t)(uintptr_t)pdev->dev.platform_data;
     regtrace_t23_ivdc_sd = sd;
@@ -28403,6 +28403,9 @@ int32_t vic_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg)
  * the full sensor-attribute pointer it stores in vic_dev->sensor_attr_ptr
  * (the small cached copy lives earlier in the device).
  */
+#define T23_SENSOR_ATTR_COPY		0xdc	/* VIC and CSI device: sensor attribute copy */
+#define T23_SENSOR_ATTR_COPY_SIZE	0x50
+
 struct t23_vic_sensor_attr_view {
 	uint8_t reserved_000[0xdc];
 	uint32_t width;
@@ -28429,7 +28432,12 @@ int vic_sensor_ops_sync_sensor_attr(void *ctx, void *value, void *direction)
 		return -22;
 	}
 
-	if (!value || regtrace_t23_sensor_mbus(
+	if (!value) {
+		/* stock 0x1668: no attribute = the copy is cleared */
+		memset((char *)vic + T23_SENSOR_ATTR_COPY, 0, T23_SENSOR_ATTR_COPY_SIZE);
+		return 0;
+	}
+	if (regtrace_t23_sensor_mbus(
 		&regtrace_t23_source_sensor_width,
 		&regtrace_t23_source_sensor_height,
 		&regtrace_t23_source_sensor_mbus_code))
@@ -28466,6 +28474,8 @@ int32_t vic_core_s_stream(struct tx_isp_subdev *sd, int32_t enable)
 struct t23_vic_slake_device_view {
     uint8_t pad_0[0x12c];
     int state;
+    uint8_t pad_130[0x134 - 0x130];
+    uint8_t mlock[0x0c];                    /* 0x134: set up by the probe */
 };
 
 struct t23_vic_slake_subdev_view {
@@ -28538,6 +28548,7 @@ int tx_isp_vic_slake_subdev(struct tx_isp_subdev *sd)
     BUILD_BUG_ON(offsetof(struct t23_vic_slake_subdev_view, dev_priv) !=
                  TX_ISP_ABI_LEGACY_SUBDEV_PRIVATE0);
     BUILD_BUG_ON(offsetof(struct t23_vic_slake_device_view, state) != 0x12c);
+    BUILD_BUG_ON(offsetof(struct t23_vic_slake_device_view, mlock) != 0x134);
 
     if (sd == NULL)
         goto out;
@@ -28558,8 +28569,10 @@ int tx_isp_vic_slake_subdev(struct tx_isp_subdev *sd)
         if (state == 3)
             vic_core_ops_init(sd, 0);
 
+        private_mutex_lock((struct mutex *)vic->mlock);
         if (vic->state == 2)
             vic->state = 1;
+        private_mutex_unlock((struct mutex *)vic->mlock);
 
         return 0;
     }
@@ -29738,45 +29751,42 @@ int tx_isp_vin_slake_subdev(uintptr_t subdev_addr)
     return 0;
 }
 
-/* OEM: isp_i2c_new_subdev_board */
+/*
+ * isp_i2c_new_subdev_board (stock 0x48a8): create the I2C client of the sensor
+ * and return the sub-device its driver stored, or 0.  Not taken over: stock
+ * first runs modprobe with the bare sensor name; the sensor modules are named
+ * sensor_<name>_t23, so that never loads one (docs/BEYOND_VENDOR.md).
+ */
 int32_t isp_i2c_new_subdev_board(uint32_t adapter, uintptr_t board_info, uint32_t unused)
 {
+    const struct i2c_board_info *board = (const struct i2c_board_info *)board_info;
     struct i2c_client *client;
+    struct module *owner;
     uintptr_t driver;
-    uintptr_t owner;
-    int32_t *clientdata;
+    void *subdev = NULL;
 
-    private_request_module(false, "");
+    (void)unused;
+    if (*(uint16_t *)((char *)board_info + 22) == 0)    /* board->addr */
+        return 0;
+    client = private_i2c_new_device((struct i2c_adapter *)(uintptr_t)adapter, board);
+    if (client == NULL)
+        return 0;
 
-    if (*(uint16_t *)((char *)board_info + 22) != 0) {
-        client = private_i2c_new_device((struct i2c_adapter *)adapter,
-                                        (const struct i2c_board_info *)board_info);
-        if (client != 0) {
-            driver = *(uintptr_t *)((char *)client + 28);
-            if (driver != 0) {
-                owner = *(uintptr_t *)((char *)driver + 44);
-                if (owner != 0) {
-                    if (private_try_module_get((struct module *)owner) != 0) {
-                        clientdata = (int32_t *)private_i2c_get_clientdata(client);
-                        driver = *(uintptr_t *)((char *)client + 28);
-                        owner = *(uintptr_t *)((char *)driver + 44);
-                        /* Keep the sensor module loaded until the last close of
-                         * /dev/tx-isp (regtrace_tx_isp_release). */
-                        if (clientdata != 0 &&
-                            !tx_isp_sensor_pin(&regtrace_t23_sensor_pins,
-                                               (struct module *)owner))
-                            clientdata = 0;
-                        private_module_put((struct module *)owner);
-                        if (clientdata != 0)
-                            return (int32_t)(uintptr_t)clientdata;
-                    }
-                }
-            }
-            private_i2c_unregister_device(client);
+    driver = *(uintptr_t *)((char *)client + 28);
+    if (driver != 0) {
+        owner = *(struct module **)(driver + 44);       /* NULL: sensor driver built in */
+        if (private_try_module_get(owner)) {
+            subdev = private_i2c_get_clientdata(client);
+            /* Keep the sensor module loaded until the last close of
+             * /dev/tx-isp (regtrace_tx_isp_release). */
+            if (subdev != NULL && !tx_isp_sensor_pin(&regtrace_t23_sensor_pins, owner))
+                subdev = NULL;
+            private_module_put(owner);
         }
     }
-
-    return 0;
+    if (subdev == NULL)
+        private_i2c_unregister_device(client);
+    return (int32_t)(uintptr_t)subdev;
 }
 
 /*
@@ -29795,6 +29805,8 @@ struct t23_registered_sensor {
 struct t23_sensor_subdev {
     uint8_t reserved_000[0xdc];
     struct list_head sensors;           /* +0xdc */
+    uint8_t reserved_0e4[0xe8 - 0xe4];
+    uint8_t lock[4];                    /* +0xe8: struct mutex of the list */
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004978 origin=fragment_seed original=subdev_sensor_ops_enum_input */
@@ -29802,54 +29814,31 @@ int32_t subdev_sensor_ops_enum_input(void *ctx, int32_t *value)
 {
     struct t23_sensor_subdev *sd = ctx;
     struct t23_registered_sensor *sensor;
-    int32_t *index_out = value;
+    uint32_t count = 0;
+    int32_t ret = -EINVAL;
+    int i;
 
-    if (sd == NULL || index_out == NULL)
+    if (sd == NULL || value == NULL)
         return -EINVAL;
 
-    int32_t *cursor = 0;
-    uint8_t *dst;
-    uint8_t *src;
-    int32_t *remaining;
-    uint8_t ch;
-
-    sensor = (struct t23_registered_sensor *)((char *)sd->sensors.next -
-             offsetof(struct t23_registered_sensor, list));
-
-    for (;;) {
-        if (&sensor->list == &sd->sensors)
-            break;
-
-        sensor->index = (uint32_t)(uintptr_t)cursor;
-        cursor = (int32_t *)(uintptr_t)((uintptr_t)cursor + 1);
-
-        if (cursor - 1 == *index_out) {
-            src = (uint8_t *)sensor->name;
-            index_out[9] = sensor->type;
-            remaining = (int32_t *)0x20;
-            dst = (uint8_t *)&index_out[1];
-
-            do {
-                ch = *src;
-                *dst = ch;
-                dst++;
-                src++;
-                remaining = (int32_t *)(uintptr_t)((uintptr_t)remaining - 1);
-                if (ch == 0)
-                    break;
-            } while (remaining != 0);
-
-            break;
+    BUILD_BUG_ON(offsetof(struct t23_sensor_subdev, lock) != 0xe8);
+    /* A register or release of another client changes the list (stock 0x49b4). */
+    private_mutex_lock((struct mutex *)sd->lock);
+    list_for_each_entry(sensor, &sd->sensors, list) {
+        sensor->index = count;
+        if (count++ != (uint32_t)value[0])
+            continue;
+        value[9] = sensor->type;
+        for (i = 0; i < 0x20; i++) {
+            ((char *)&value[1])[i] = sensor->name[i];
+            if (sensor->name[i] == 0)
+                break;
         }
-
-        sensor = (struct t23_registered_sensor *)((char *)sensor->list.next -
-                 offsetof(struct t23_registered_sensor, list));
+        ret = 0;
+        break;
     }
-
-    if (sensor->index == (uint32_t)(uintptr_t)*index_out)
-        return 0;
-
-    return -EINVAL;
+    private_mutex_unlock((struct mutex *)sd->lock);
+    return ret;
 }
 
 /* #1118: refusal text for SBUS type 2 (own section, unit layout unchanged) */
@@ -30124,8 +30113,11 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_addr, uint32_t attr_addr)
 		return -22;
 	}
 
-	if (!attr)
-		return -ENODEV;
+	if (!attr) {
+		/* stock 0x5714: no attribute = the copy is cleared */
+		memset((char *)csi + T23_SENSOR_ATTR_COPY, 0, T23_SENSOR_ATTR_COPY_SIZE);
+		return 0;
+	}
 
 	memcpy(csi->sensor_attr, attr, sizeof(csi->sensor_attr));
 	csi->dbus_type = regtrace_t23_get_le32(

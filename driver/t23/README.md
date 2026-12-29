@@ -1086,6 +1086,15 @@ stamped. Before, words 5/6 stayed 0. OpenIMP stamps frames in user space and doe
   - user opens of `/dev/tx-isp` and `/dev/framechan*` wait for the prime from module load on (12 s bound); a user
     that times out stops the prime, and the prime never starts under an open user session.
 
+Not taken over with `frame_path=1` (openimp #2108): the stock IRQ thread hides about three frames around a
+sensor flip and sends the event 0x2000015 (sensor logic) for every frame.  Here the frames around a flip are
+delivered, and the event is not sent; every sensor driver of the vendor SDK that handles it returns 0.
+
+## /proc/jz/isp compared with stock (openimp #2108)
+
+- `isp-w02`: the stock raw capture by ioctl and mmap does not exist (ENOTTY).  Use `echo snapraw > isp-w02`.
+- `isp-ivdc`, `isp-m0`: read only, no command by `echo`.
+
 ## Removed dead lifted code (2026-12-14, openimp #539)
 
 The lifted `apical_isp_core_ops_s_ctrl` / `g_ctrl` are only called for the seven image controls
