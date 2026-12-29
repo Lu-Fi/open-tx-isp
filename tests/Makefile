@@ -6696,8 +6696,10 @@ CHECK_TARGETS += trace_2086_check
 trace_2086_check:
 	sh ./check_trace_2086.sh --mutate
 
-# openimp #2621: a second session on the exposure of the first one, every rebuilt block still gets gain and EV once
-.PHONY: t40_ev_session_2621_check
-CHECK_TARGETS += t40_ev_session_2621_check
+# openimp #2621: a second session on the exposure of the first one, every rebuilt block still gets gain, EV and CT once
+.PHONY: t40_ev_session_2621_check session_gates_2621_check
+CHECK_TARGETS += t40_ev_session_2621_check session_gates_2621_check
 t40_ev_session_2621_check:
 	sh ./check_t40_ev_session_2621.sh --mutate ../driver/t40
+session_gates_2621_check:
+	sh ./check_session_gates_2621.sh --mutate ../driver
