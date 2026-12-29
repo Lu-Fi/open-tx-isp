@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""start_exposure_2533.py [--mutate] [repo]   (openimp #2533, beyond vendor)
+"""start_exposure_2533.py [--mutate] [repo]   (openimp #2533, #2606, beyond vendor)
 
 A stream / session start goes on from the last exposure on T32, T33 and T20 / T10.  Host runs of the driver's code:
 tx_isp_t32_aekeep.h as it is, the T20 session start with ae_calculate_exposure taken out of tx_isp_t20_firmware.c; the
@@ -95,7 +95,15 @@ static struct { uint32_t global_manual_exposure, global_manual_exposure_time; } 
 static int32_t pi[2] = { 100, 40 }, bank;
 #define _GET_HDR_TABLE_INDEX(a, b) (0)
 #define _GET_UINT_PTR(i) ((uintptr_t)&pi[bank])
-#define APICAL_READ_32(r) (1500u << 16)
+static uint32_t reg[0x200];	/* the look registers; the others read as the frame length */
+static int look(uint32_t r) { return r == 0x3c4 || (r >= 0x300 && r <= 0x30c) || (r >= 0x480 && r <= 0x4a0); }
+#define APICAL_READ_32(r) (look(r) ? reg[(r) / 4] : 1500u << 16)
+#define APICAL_WRITE_32(r, v) (reg[(r) / 4] = (v))
+static uint8_t avg_frames_ = 8;
+#define _GET_UCHAR_PTR(i) ((uintptr_t)&avg_frames_)
+static uint32_t t20_simple_awb_red_q8, t20_simple_awb_blue_q8, t20_simple_awb_red_target_sum, t20_simple_awb_blue_target_sum;
+static uint16_t t20_simple_awb_gain_00, t20_simple_awb_gain_01, t20_simple_awb_gain_10, t20_simple_awb_gain_11;
+static bool t20_simple_awb_initialized;
 static int32_t log2_fixed_to_fixed(uint32_t v, int a, int b) { int n = 0; (void)a; (void)b; while (v >>= 1) n++; return n << 16; }
 static uint32_t math_exp2(uint32_t v, int a, int b) { uint32_t f = (1u << a) + (v & ((1u << a) - 1)); int n = (int)(v >> a) + b - a; return n < 0 ? f >> -n : f << n; }
 static int64_t div64_s64(int64_t a, int64_t b) { return (int64_t)((long double)a / b); }
@@ -138,7 +146,27 @@ static void session(void)	/* apical_init: t20_compact_ae_reset, AE_fsm_clear */
 	t20_ae_session_stream(0);
 	jiffies += pause_; @RESET@ memset(ae.clear_10, 0, sizeof(ae.clear_10));
 	memset(&ctx.cmos, 0, sizeof(ctx.cmos)); ctx.cmos.isp_dgain_hw_max_log2 = 4 << 16; reg_it = reg_ag = reg_dg = -1;
+	/* openimp #2606: iridix_fsm_clear, the AWB reset and the register defaults of the core init */
+	ctx.iridix.strength_q8 = 0x80; ctx.iridix.strength_acc = 0x400; memset(ctx.awb.wb_log2, 0, sizeof(ctx.awb.wb_log2)); memset(reg, 0, sizeof(reg));
+	reg[0x3c4 / 4] = 0x46; t20_simple_awb_red_q8 = t20_simple_awb_blue_q8 = t20_simple_awb_gain_00 = t20_simple_awb_gain_01 = 0x100;
+	t20_simple_awb_gain_10 = t20_simple_awb_gain_11 = 0x100; t20_simple_awb_red_target_sum = t20_simple_awb_blue_target_sum = 0; t20_simple_awb_initialized = false;
 	sent_ = t20_ae_session_stream(1);
+}
+/* the end of a session: tone mapping 6, white balance, colour matrix */
+static void look_end(bool wb)
+{
+	uint32_t i;
+
+	ctx.iridix.strength_q8 = 0x680; for (i = 0; i < 4; i++) ctx.awb.wb_log2[i] = 0x81000 + i;
+	for (i = 0; i < 0x200; i++) reg[i] = 0x1000 + i;
+	t20_simple_awb_red_q8 = 0x1a5; t20_simple_awb_blue_q8 = 0x204; t20_simple_awb_red_target_sum = 0x1a50; t20_simple_awb_blue_target_sum = 0x2040; t20_simple_awb_initialized = wb;
+}
+static int look_kept(void)	/* 1: every register as at the end, 0: none, -1: some */
+{
+	uint32_t i, n = 0, all = 0;
+
+	for (i = 0; i < 0x200; i++) if (look(i * 4)) { all++; n += reg[i] == 0x1000 + i; }
+	return n == all ? 1 : n ? -1 : 0;
 }
 int main(void)
 {
@@ -223,6 +251,21 @@ int main(void)
 		for (k = 0; k < 2; k++) { e = frame(c[i].first); OK(e == last); }
 		e = frame(c[i].first); ae.hist[255] = 0;	/* the third statistics decide; log2 of the test ends in whole stops */
 		OK(c[i].first == 6 << 16 ? e == 18 << 16 : c[i].first < 0 ? e == last - (3 << 16) : e == last + c[i].first);
+	}
+	/* openimp #2606: the first picture has the tone mapping, white balance and colour matrix of the last one */
+	for (i = 0; i < 6; i++) {	/* 0 short pause, 1 longer one, 2 compact AWB never ran, 3 night probe, 4 another rate, 5 manual exposure */
+		t20_ae_last.exposure_log2 = i == 3 ? 18 << 16 : 13 << 16; t20_ae_session_key(&ctx, t20_ae_last.key);
+		pause_ = i == 1 || i == 3 ? 3000 : 200; split(777, 55, 66); look_end(i != 2);
+		if (i == 4) p->lines_per_second++;
+		if (i == 5) ctx.cmos.next.exposure_log2 += 1 << 16;
+		session();
+		if (i == 4) p->lines_per_second--;
+		OK(look_kept() == (i < 3)); OK(ctx.iridix.strength_q8 == (i < 3 ? 0x680 : 0x80)); OK(ctx.iridix.strength_acc == (i < 3 ? 0x680 * 8 : 0x400));
+		OK(ctx.awb.wb_log2[0] == (i < 3 ? 0x81000 : 0) && ctx.awb.wb_log2[3] == (i < 3 ? 0x81003 : 0));
+		OK(t20_simple_awb_initialized == (i < 2)); OK(t20_simple_awb_gain_00 == (i < 2 ? 0xc0 : 0x100) && t20_simple_awb_gain_01 == (i < 2 ? 0xc1 : 0x100));
+		OK(t20_simple_awb_gain_10 == (i < 2 ? 0xc2 : 0x100) && t20_simple_awb_gain_11 == (i < 2 ? 0xc3 : 0x100));
+		OK(t20_simple_awb_red_q8 == (i < 2 ? 0x1a5 : 0x100) && t20_simple_awb_blue_q8 == (i < 2 ? 0x204 : 0x100));	/* the statistics are behind the gains */
+		OK(t20_simple_awb_red_target_sum == (i ? 0 : 0x1a50) && t20_simple_awb_blue_target_sum == (i ? 0 : 0x2040));	/* longer pause: the filter starts again */
 	}
 	/* a manual gain or time: the AE splits the exposure, nothing is sent; another rate: the stock start */
 	pause_ = 200; t20_ae_last.exposure_log2 = 13 << 16; split(777, 55, 66); ctx.cmos.next.exposure_log2 += 1 << 16; session();
@@ -314,6 +357,11 @@ MUT = [
     (T32A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(S, 72));\n', ''),
     (T33A, '		aec_last_expo = t32_ae_keep_expo(aec_last_expo, t32_ld32(sblk, 72));\n', ''),
     (T33A, '		aec_last_expo = aec_sent;\n', ''), (T33A, '		aec_hold--;\n', ''),
+    (T20F, '		t20_ae_look(isp, true);\n', ''), (T20F, '		t20_ae_look(isp, false);\n', ''), (T20F, '		iridix->strength_q8 = t20_ae_last.iridix_q8;\n', ''),
+    (T20F, 't20_ae_last.iridix_q8 * *(uint8_t *)_GET_UCHAR_PTR(0x107)', 't20_ae_last.iridix_q8'), (T20F, '	0x3c4,						/* iridix', '	0x300,						/* iridix'),
+    (T20F, '	0x480, 0x484, 0x488,', '	0x300, 0x484, 0x488,'), (T20F, '			t20_simple_awb_initialized = true;\n', ''), (T20F, '		if (t20_ae_last.wb) {', '		if (1) {'),
+    (T20F, '			t20_simple_awb_red_q8 = t20_ae_last.red_q8;\n', ''), (T20F, '			t20_simple_awb_blue_q8 = t20_ae_last.blue_q8;\n', ''), (T20F, '			if (t20_ae_start.quick) {', '			if (1) {'),
+    (T20F, 't20_simple_awb_gain_11 = t20_ae_last.look[4]', 't20_simple_awb_gain_11 = t20_ae_last.look[3]'), (T20F, '		memcpy(isp->awb.wb_log2, t20_ae_last.wb_log2, sizeof(t20_ae_last.wb_log2));\n', ''),
     (T20F, '	t20_ae_new_session = true;\n', ''), (T20F, '	tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);\n', ''), (T20F, '#define T20_AE_HOLD	4U', '#define T20_AE_HOLD	2U'),
     (T20F, '	case TX_ISP_AES_HOLD:\n		return 0;', '	case TX_ISP_AES_HOLD:\n		return step;'), (T20F, '#define T20_AES_WAIT	3U', '#define T20_AES_WAIT	1U'),
     (T20F, '- (clip ? 1 << 16 : 0);', '- (clip ? 4 << 16 : 0);'), (T20F, 'step > lim ? lim : step;', '0;'), (T20F, '	if (!t20_ae_start.armed)\n		return step;\n', '	return step;\n'),
