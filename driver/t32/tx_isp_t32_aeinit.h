@@ -181,6 +181,13 @@ static inline void t32_aei_limit(u8 *T, u8 *R, const u8 *B, u32 k, u32 tmin, u32
 }
 
 /* tisp_ae_sensor_par_ctrls_update (0x2aee8), long frame; S = the dd2d4 entry */
+/* the shortest exposure of the sensor: a 0 becomes 1 line on the T33 (T33 ko 0x2ad4c .. 0x2ad60), not on the T32 */
+#ifdef TX_ISP_T33
+#define T32_AEI_IT_MIN(v)	((v) ? (v) : 1U)
+#else
+#define T32_AEI_IT_MIN(v)	(v)
+#endif
+
 static inline void t32_ae_sensor_par_ctrls_update(const struct t32_ae_blk *b, const u8 *S,
 						  const struct t32_ae_init_ops *o)
 {
@@ -193,7 +200,7 @@ static inline void t32_ae_sensor_par_ctrls_update(const struct t32_ae_blk *b, co
 
 	if (t32_ld32(T, T32_AET_MODE) == 1)
 		itmax = t32_ld32(S, 72);
-	t32_wr32(B, T32_AEB_SNS, t32_ld32(S, 68));
+	t32_wr32(B, T32_AEB_SNS, T32_AEI_IT_MIN(t32_ld32(S, 68)));
 	t32_wr32(B, T32_AEB_SNS + 4, 1024);
 	t32_wr32(B, T32_AEB_SNS + 8, 1024);
 	t32_wr32(B, T32_AEB_SNS + 12, 1024);

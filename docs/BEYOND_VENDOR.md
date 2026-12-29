@@ -228,6 +228,7 @@ and document). Reachable only with a broken or hostile tuning bin / picture size
 | MDNS without its reference buffer (memopt bits 4..7 of the stock module parameter, `tisp_mdns_func_en` 0x82c4c) is not offered | T32 | stock drops the mode bits 16 / 17 of 0xd024 with it | none: the parameter value is refused by nothing and changes nothing; the buffer is always allocated | openimp #2185 (B4-02) |
 | T33 AWB long algorithm: the smoothing divisor `window - count` gets 0 or negative when a new bin shortens the window during a smoothing run (`t33_awbL`) | T33 | the same (0x3ab4c, 0x3ab70, no trap) | one wrong white balance step; not seen | openimp #2185 (B4-01) |
 | `tisp_ccm_write_reg` modes 1, 2 and 3 are not ported apart from mode 2, which stores everything | T33 | writes parts of the matrix list in those modes, but every stock caller passes 0 | none | openimp #2185 (B7-03) |
+| `antiflicker_auto` (our own switch) has no effect while `SetAeExpList` is on: the list gives the exposures | T32, T33 | stock has no such switch | banding with a list whose exposures do not fit the mains frequency | openimp #2181 (B8-04) |
 
 ## OIMP Plus: codename of the beyond-vendor 3A switches
 

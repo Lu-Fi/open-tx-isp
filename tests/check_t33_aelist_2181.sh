@@ -13,6 +13,12 @@ run() { # <t32 dir> <tag>; rc 2 = does not build
 		$CC -O1 -w $b -I"$1" "$HOST" -o "$T/$2" 2>"$T/$2.err" || return 2
 		timeout 10 "$T/$2" >"$T/$2.log" 2>&1 || return 1
 	done
+	# the shortest exposure 0 (B5-03): 1 line on the T33
+	for v in 0:0 1:1; do
+		{ grep -B1 -A4 '^#define T32_AEI_IT_MIN(v)	((v)' "$1/tx_isp_t32_aeinit.h"; echo 'int main(void) { return !(T32_AEI_IT_MIN(0U) == WANT && T32_AEI_IT_MIN(7U) == 7); }'; } >"$T/it.c"
+		$CC -w -DWANT=${v%:*} $([ $v = 1:1 ] && echo -DTX_ISP_T33) "$T/it.c" -o "$T/it" 2>/dev/null && "$T/it" || return 1
+	done
+	grep -q '^	t32_wr32(B, T32_AEB_SNS, T32_AEI_IT_MIN(t32_ld32(S, 68)));' "$1/tx_isp_t32_aeinit.h" || return 1
 	awk '/^static bool tb_rec_full\(/ {on = 1} on && /^#ifndef TX_ISP_T33/ {g = 1} on && /TBR_AE_EXPLIST/ {exit !g}' "$1/tx_isp_t32_tunblk.c"
 }
 run "$D/t32" ok || { echo "$N: FAIL"; head -6 "$T/ok.log" "$T/ok.err" 2>/dev/null; exit 1; }
@@ -24,6 +30,9 @@ mut() { # <name> <file> <sed>
 	run "$T/d/t32" "m$n"; r=$?
 	[ $r = 1 ] || { echo "$N: mutant $1 survived or does not build (rc $r)"; exit 1; }
 }
+mut it-min-zero tx_isp_t32_aeinit.h 's/((v) ? (v) : 1U)/(v)/'
+mut it-min-t32 tx_isp_t32_aeinit.h 's/^\(#define T32_AEI_IT_MIN(v)	\)(v)$/\1((v) ? (v) : 1U)/'
+mut it-min-unused tx_isp_t32_aeinit.h 's/T32_AEI_IT_MIN(t32_ld32(S, 68))/t32_ld32(S, 68)/'
 mut t33-limited tx_isp_t32_aev.h 's/^\(#define T32_AEV_MIN_LIMITED	\)0/\11/'
 mut t32-not-limited tx_isp_t32_aev.h 's/^\(#define T32_AEV_MIN_LIMITED	\)1/\10/'
 mut min-gain tx_isp_t32_aev.h '/^static inline u32 t32_aev_core/,/^}/s/^			gain_c = sC;/			gain_c = 2 * sC;/'
