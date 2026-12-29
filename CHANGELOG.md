@@ -96,7 +96,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T10 .31, luma of the first pictures: restart in a lit room 99 72 72 71 71 (before 12 1 73 73 74), in the dark after 2 s
   4 4 4 4 (same), after 30 s 0 0 4 4; IR filter opened after 30 s 37 37 36 37 77 79 (before 8 7 219 220 220 220 220 219 215
   98), after 2 s 12 9 and 7 white pictures as before (accepted for short pauses).
-- Test: `start_exposure_2533_check` (67 mutants).
+- One of four starts had a black picture (openimp #2606): a cmos event before the first AE run split the start exposure of
+  `cmos_fsm_clear` (4 lines) and queued it. It splits the kept exposure now. T10 .31: 0 of 20 restarts, before 2 of 8. Open:
+  the first picture is often 1.4 x too bright.
+- T20 .107: lit restart 55 48 48 48 (before 5 1 67 70 61), IR filter opened after 30 s 20 21 23 23 91 95 84 83 55 (before 5 1
+  184 185 183 181 179 179 170 58), after 2 s 3 1 and 7 white pictures as before.
+- Test: `start_exposure_2533_check` (69 mutants).
 
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
