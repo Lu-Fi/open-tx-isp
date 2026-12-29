@@ -86,6 +86,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the wrong lift of the module control (it wrote a constant TOP word). The live functions compile to the same code.
 - Module: text 659385 -> 659213, bss 35648 -> 35224 bytes; the linker already dropped most of it.
 
+## 2026-12-29: T20 / T10: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
+
+- A new session had two dark pictures: the first with the mode table of the sensor, the next with 0 lines from the empty
+  exposure ring. The last exposure (lines, gains, ISP digital gain) now goes into the ring and to the sensor before the
+  sensor starts to stream.
+- After a night exposure (more than 8 x the longest integration time) and a pause of more than 5 s a session starts with the
+  longest integration time at gain 1; the third statistics choose the exposure, the kept one if the picture is black.
+- T10 .31, luma of the first pictures: restart in a lit room 99 72 72 71 71 (before 12 1 73 73 74), in the dark after 2 s
+  4 4 4 4 (same), after 30 s 0 0 4 4; IR filter opened after 30 s 37 37 36 37 77 79 (before 8 7 219 220 220 220 220 219 215
+  98), after 2 s 12 9 and 7 white pictures as before (accepted for short pauses).
+- Test: `start_exposure_2533_check` (67 mutants).
+
 ## 2026-12-28: T41 frees a stuck IVDC without a reboot (openimp #2598)
 
 - With `direct_mode=1` the block reset of the IVDC sometimes never finished ("reset not done after 20 ms"): after a

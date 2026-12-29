@@ -11,6 +11,7 @@
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/kernel.h>
+#include <linux/jiffies.h>
 #include <linux/init.h>
 #include <linux/types.h>
 #include <linux/fs.h>
@@ -15551,13 +15552,16 @@ static int32_t set_integrator_ae(void *ae, int32_t unused, int32_t integrator_a,
  */
 #define T20_AE_HOLD	4U	/* session start: frames until the kept exposure shows in the histogram */
 #define T20_AES_WAIT	3U	/* the same after a step (.107: the third frame) */
+#define T20_AES_FIRST	2U	/* openimp #2591: wait counter of the run that judges a short start */
 static unsigned int t20_ae_session_keep = 1;
 module_param_named(ae_session_keep, t20_ae_session_keep, uint, 0644);
 MODULE_PARM_DESC(ae_session_keep, "1: a new session goes on from the last exposure (openimp #2533; default), 0: stock start");
 static struct {
 	int32_t exposure_log2;
 	uint32_t key[3];	/* active size, lines per second, maximum analog gain */
+	struct t20_exposure_set set;	/* its time and gains, taken at the stream-off */
 } t20_ae_last;
+static int32_t t20_ae_first;	/* the session starts with this exposure */
 
 static void t20_ae_session_key(const struct t20_isp_ctx *isp, uint32_t *key)
 {
@@ -15577,6 +15581,61 @@ static void t20_ae_preset(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t expos
 	ae->integrator_b = (int32_t)(acc >> 32);
 }
 
+/* log2 (Q16) of the exposure lines x gain */
+static int32_t t20_ae_log2(uint32_t ev)
+{
+	return log2_fixed_to_fixed(ev, 0, 16);
+}
+
+/*
+ * openimp #2591 (beyond vendor): the core starts / stops to stream, the sensor follows.  The first pictures of a session had
+ * the exposure of the sensor's mode table, then the empty exposure ring.  The kept exposure goes into the ring and to the
+ * sensor registers here; true: the caller sends them.  After a night exposure and a long pause: the longest integration
+ * time at gain 1, the first statistics decide (../common/tx_isp_ae_start.h).
+ */
+bool t20_ae_session_stream(int on)
+{
+	struct t20_isp_ctx *isp = ((struct t20_fw_outer *)(void *)__fw)->isp;
+	struct t20_sensor_control *c = &isp->sensor.ctrl;
+	struct t20_exposure_set set = t20_ae_last.set;
+	uint16_t lines = 0xffff;
+	uint32_t key[3], i;
+	int32_t diff;
+
+	if (!on) {
+		tx_isp_ae_start_off(&t20_ae_start, jiffies);
+		t20_ae_last.set = isp->cmos.next;
+		return false;
+	}
+	tx_isp_ae_start_on(&t20_ae_start, jiffies, HZ);
+	t20_ae_session_key(isp, key);
+	diff = set.exposure_log2 - t20_ae_last.exposure_log2;
+	if (!t20_ae_new_session || !t20_ae_session_keep || t20_ae_last.exposure_log2 <= 0 || !set.integration_time ||
+	    memcmp(key, t20_ae_last.key, sizeof(key)))
+		return false;
+	t20_ae_first = t20_ae_last.exposure_log2;
+	tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);
+	c->alloc_integration_time(&lines, &c->param.sensor_ctx);	/* the longest one */
+	if (tx_isp_ae_start_probe(&t20_ae_start, lines, 1, math_exp2(t20_ae_first, 16, 0))) {
+		memset(&set, 0, sizeof(set));
+		set.again_log2 = c->alloc_analog_gain(0, &c->param.sensor_ctx);
+		set.again_reg = c->param.sensor_ctx.again;
+		set.dgain_reg = c->param.sensor_ctx.dgain;
+		set.integration_time = lines;
+		set.exposure_ratio = 0x40;
+		set.exposure_log2 = t20_ae_first = t20_ae_log2(lines);
+	} else if (diff < -(1 << 15) || diff > 1 << 15) {
+		return false;	/* a manual time or gain: the AE splits the exposure again */
+	}
+	isp->cmos.next = set;
+	for (i = 0; i < ARRAY_SIZE(isp->cmos.history); i++)
+		isp->cmos.history[i] = set;
+	c->set_integration_time(&c->sbus, set.integration_time, &c->param);
+	c->set_analog_gain(&c->sbus, set.again_reg, &c->param.sensor_ctx);
+	c->set_digital_gain(&c->sbus, set.dgain_reg, &c->param.sensor_ctx);
+	return true;
+}
+
 /*
  * The first exposures of a session; returns the AE step of this frame.  step = log2(target / mean), Q16.  openimp #2591: the
  * stock integrator takes step / pi_coeff per frame and the step of a clipped picture is about 1 stop: a night exposure in a
@@ -15584,26 +15643,36 @@ static void t20_ae_preset(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t expos
  */
 static int32_t t20_ae_session_start(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t step, int32_t max_it_log2)
 {
-	uint32_t key[3], i, top = 0, num, den;
+	uint32_t key[3], i, top = 0, num, den, ev;
 	int32_t e, lim = 3 << 16;
 	bool clip;
 
 	if (t20_ae_new_session) {
 		t20_ae_new_session = false;
 		t20_ae_session_key(ae->hdr.isp, key);
-		if (t20_ae_session_keep && t20_ae_last.exposure_log2 > 0 && !(ae->integrator_a | ae->integrator_b) &&
-		    !memcmp(key, t20_ae_last.key, sizeof(key))) {
-			t20_ae_preset(ae, pi_coeff, t20_ae_last.exposure_log2);
-			tx_isp_ae_start_arm(&t20_ae_start, T20_AE_HOLD);
-		}
+		if ((ae->integrator_a | ae->integrator_b) || memcmp(key, t20_ae_last.key, sizeof(key)))
+			t20_ae_start.armed = 0;		/* a preset (API) wins */
+		if (t20_ae_start.armed)
+			t20_ae_preset(ae, pi_coeff, t20_ae_first);
 	}
 	if (!t20_ae_start.armed)
 		return step;
 	for (i = 256 - TX_ISP_AE_APICAL_TOP_BINS; i < 256; i++)
 		top += ae->hist[i];
 	clip = top > ae->hist_total / 2;
+	if (t20_ae_start.probe) {
+		if (t20_ae_start.wait > T20_AES_FIRST) {
+			t20_ae_start.wait--;
+			return 0;
+		}
+		/* the step of a black picture is about 5.8 stops (.31): the room is still dark, take the kept exposure */
+		e = step < -(7 << 16) ? -(7 << 16) : step > 5 << 16 ? 7 << 16 : step;
+		ev = tx_isp_ae_start_judge(&t20_ae_start, math_exp2((7 << 16) - e + (clip ? 1 << 16 : 0), 16, 0), 128, ~0U, T20_AES_WAIT);
+		t20_ae_preset(ae, pi_coeff, t20_ae_log2(ev));
+		return 0;
+	}
 	e = step < -(7 << 16) ? -(7 << 16) : step > lim ? lim : step;
-	switch (tx_isp_ae_start_step(&t20_ae_start, math_exp2((7 << 16) - e, 16, 0), 128, ~0U,
+	switch (tx_isp_ae_start_step(&t20_ae_start, math_exp2((7 << 16) - e + (clip ? 1 << 16 : 0), 16, 0), 128, ~0U,
 				     t20_ae_last.exposure_log2 >= max_it_log2, T20_AES_WAIT, &num, &den)) {
 	case TX_ISP_AES_SCALE:
 		e += t20_ae_last.exposure_log2 - (clip ? 1 << 16 : 0);	/* clip: TX_ISP_AES_CLIP = 2 */
