@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: the T23 module keeps 9 KB less RAM (openimp #2505)
+
+- Eight lifted ADR / defog functions (parameter array get / set, WDR switch, strength read) stayed in the module although nothing
+  calls them. Two places held them: call branches in `LD_dispatch` for targets no lifted call has, and the call table of the
+  emulator entry, which shared `.rodata` with live data. The branches are gone, the table has a section of its own.
+- RAM kept after loading 888,422 -> 879,462 bytes (limit 888,000, unchanged). `LD_dispatch` lost the eight
+  compares; elsewhere only offsets into the shorter `.rodata` changed (all by the 80 bytes of the table). The emulator check needs a module built with `TX_ISP_GC=n`, as before.
+- Guard: `tests/check_t23_ram_2505.sh` (2 new mutants).
+
 
 
 ## 2026-12-29: T23 scaler curve words are worked out as stock (openimp #1911)
