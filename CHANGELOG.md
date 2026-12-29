@@ -20,6 +20,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The automatic specs ran them on NULL blocks. Three rows in docs/BEYOND_VENDOR.md.
 - Test: `check_t40_user_ctrl_2132.sh` (red before, 5 mutants). Host proof only.
 
+## 2026-12-29: T20 / T10: the first picture of a session is not too bright or green (openimp #2606, beyond vendor)
+
+- The iridix strength, white balance gains and colour matrix are written from the first frame start on, too late for the
+  first picture: it had the values of the core init (strength 0x46, gains 1.0). A session that goes on with the last
+  exposure now writes the last ones before the stream-on. The AWB takes its red / blue result with them, because its
+  statistics are taken behind the gains; its filter goes on after a pause of up to 5 s only.
+- T10 .31, 20 restarts in an unchanged room: first picture 68 to 71 of 72 (before 97 to 99 of 71), no black picture.
+- Test: `start_exposure_2533_check` (82 mutants). Not run on a T20 camera.
+
 ## 2026-12-29: T20 / T10: the kept exposure reaches the sensor before its first picture (openimp #2591, beyond vendor)
 
 - A new session had two dark pictures: the first with the mode table of the sensor, the next with 0 lines from the empty
