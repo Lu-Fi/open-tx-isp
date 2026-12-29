@@ -5,6 +5,13 @@
 /* Target kernel arch/ABI: mips32 32bit */
 /* Module vermagic: 3.10.14__isvp_pike_1.0__ preempt mod_unload MIPS32_R1 32BIT  */
 #define pr_fmt(fmt) "t23: " fmt
+#include <linux/types.h>
+#include <linux/errno.h>
+#include <linux/string.h>
+#include <linux/math64.h>
+#include <linux/compiler.h>
+#include <linux/bitops.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "../include/tx_isp/tx_isp_subdev_abi.h"
 #include "../include/tx_isp/tx_isp_math.h"
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
@@ -26,6 +33,7 @@
 #define TX_LS_STORAGE
 #include "include/tx_isp_t23_load_stats.h"
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+#pragma pop_macro("inline")
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/kernel.h>
@@ -65,9 +73,13 @@
 #include <linux/list.h>
 #include <linux/spinlock.h>
 #include <linux/mutex.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "../include/tx_isp/tx_isp_tuning_buf.h"
+#pragma pop_macro("inline")
 #include <linux/workqueue.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 #include "tx_isp_t23_dead_data.inc"
+#pragma pop_macro("inline")
 #include <linux/wait.h>
 #include <linux/kthread.h>
 #include <net/addrconf.h>
@@ -78,6 +90,7 @@
 #endif
 #endif
 #include <asm/uaccess.h>
+#include "../include/tx_isp/tx_isp_plain_inline.h"
 
 /*
  * Informational output switch. Module parameter t23_runtime_trace
