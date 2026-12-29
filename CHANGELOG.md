@@ -32,8 +32,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-29: T23 sensor list, attribute sync and slake as stock (openimp #2108)
 
-- The sensor list is walked under its mutex when a client asks for an input (stock 0x4978): a register or release of
-  another client at the same time could make the walk follow a freed entry.
+- The sensor list is walked under its mutex when a client asks for an input (stock 0x4978). Our ENUMINPUT
+  ioctl answers from its own data and does not call this function, so nothing changes for a client today.
 - A sync without an attribute clears the attribute copy of the VIC and CSI device and returns 0 (stock 0x1604, 0x56c4);
   ours returned -ENODEV and kept the old copy. The VIC slake changes its state under the device mutex (stock 0x1a08).
 - A sensor driver without an owning module (built into the kernel) is accepted (stock 0x48a8). The empty
