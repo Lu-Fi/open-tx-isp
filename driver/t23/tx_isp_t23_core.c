@@ -13161,6 +13161,7 @@ static void t23_fs_after_release(struct file *file);
 static void t23_fs_wait_prime(struct file *file);
 static int t23_fs_kfile(struct file *file);
 static void t23_fs_sensor_going(void);
+static void t23_fs_ch0_frame(uint32_t y, uint32_t uv);
 static int32_t check_state(void *arg1);
 static void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan);
 static int tx_isp_fs_probe(struct platform_device *pdev);
@@ -56439,6 +56440,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 				FC32(r, FC32(fsd, 0x70) * 0x100 + 0xd130) = ev[2];
 				FC32(ISR_REGS(sd), FC32(fsd, 0x70) * 0x100 + 0xd150) = ev[3];
 			} else {
+				t23_fs_ch0_frame(ev[2], ev[3]);		/* openimp #2548 */
 				tx_isp_send_event_to_remote((void *)FC32(fsd, 0x78), 0x3000006, ev);
 			}
 		}
