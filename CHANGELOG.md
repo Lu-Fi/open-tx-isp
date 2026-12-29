@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: the T41 module keeps 139 KB less RAM (openimp #2505)
+
+- Kernels before 5.4 define `inline` as always_inline. The helpers of the AWB, ADR, LCE, AF, MDNS and other headers were in the
+  module once per caller; the AWB worker alone had 84 KB. `tx_isp_t41_recovered.c` compiles its own `static inline` functions as
+  plain static ones now (`tx_isp_plain_inline.h`), the compiler decides. The inline functions of the kernel headers stay as they
+  were. 107 KB.
+- Two copies of the vendor's `.rodata` (30.5 KB) were embedded for four small tables. The tables stand alone now, with the same
+  words (306 bytes). 30 KB.
+- Data without a user removed (1 KB).
+- RAM kept after loading: 708,454 -> 569,018 bytes, stock 568,189.
+- `build_local.sh` refuses a default T41 module above 580,000 bytes (`tests/check_t41_ram_budget.sh`).
+- Test: `t41_ram_2505_check` (10 mutants).
+
 ## 2026-12-29: T23 fast start tells the library when refused buffers are free (openimp #2548)
 
 - With `fast_start=1` a first client of another size gets its own queue (#2547), but the 2.7 MB the kernel had prepared stayed
