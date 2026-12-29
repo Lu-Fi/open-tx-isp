@@ -4483,8 +4483,6 @@ EXPORT_SYMBOL(tx_isp_get_vic_primary_regs);
  * Completion ownership comes from the MSCA address FIFO in the core ISR.
  * This hook may wake control-path waiters, but it must not manufacture a
  * completed slot without the FIFO's physical address. */
-#line 4387
-EXPORT_SYMBOL(tx_isp_hardware_frame_done_handler);
 
 /* Frame channel implementations removed - handled by FS probe instead */
 
@@ -8835,8 +8833,6 @@ static int tx_isp_probe(struct platform_device *pdev)
  * standard kernel memory allocation (vmalloc/dma_alloc) instead, so this
  * is a compatibility stub that initializes the structure but does not
  * set up a custom allocator. */
-#line 9217
-EXPORT_SYMBOL(isp_mem_init);
 
 /* OEM: isp_subdev_release_clks — release ISP subdev clocks.
  * Iterates the subdev's clk array, calls clk_put on each, then kfrees the array
@@ -8881,7 +8877,6 @@ EXPORT_SYMBOL(tx_isp_fs_platform_device);
 EXPORT_SYMBOL(tx_isp_core_platform_device);
 
 /* Export frame channel wakeup function for tuning system */
-EXPORT_SYMBOL(tx_isp_wakeup_frame_channels);
 
 module_init(tx_isp_init);
 module_exit(tx_isp_exit);

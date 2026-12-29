@@ -62,21 +62,15 @@ static uint8_t gpio_info[20] = {0xff}; /* GPIO configuration array */
  * tx_isp_vic_start_streaming - Start VIC streaming with proper initialization
  * This function addresses the "control limit err" by ensuring proper VIC setup
  */
-#line 124
-EXPORT_SYMBOL(tx_isp_vic_start_streaming);
 
 /**
  * tx_isp_vic_stop_streaming - Stop VIC streaming
  */
-#line 162
-EXPORT_SYMBOL(tx_isp_vic_stop_streaming);
 
 /**
  * tx_isp_mipi_phy_status_check - Check MIPI PHY lane status
  * This function provides the missing MIPI lane debugging capability
  */
-#line 236
-EXPORT_SYMBOL(tx_isp_mipi_phy_status_check);
 
 /* VIC register-bank offsets read by the debug dump below. */
 #define VIC_DBG_CTRL       0x00
@@ -94,11 +88,7 @@ EXPORT_SYMBOL(tx_isp_mipi_phy_status_check);
 /**
  * tx_isp_vic_register_dump - Dump VIC registers for debugging
  */
-#line 279
-EXPORT_SYMBOL(tx_isp_vic_register_dump);
 
 /**
  * tx_isp_debug_frame_capture_status - Check frame capture status
  */
-#line 334
-EXPORT_SYMBOL(tx_isp_debug_frame_capture_status);

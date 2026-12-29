@@ -61,6 +61,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
 - Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
 
+## 2026-12-29: T31: TX_ISP_T31_EXPORT_ALL=y builds again (openimp #2604)
+
+- The option turns every `EXPORT_SYMBOL` of the driver on. 74 of them named functions that are gone: 48 stopped the build,
+  26 left an undefined symbol in the module. They are removed; no other build changes (the export list is a whitelist there).
+- `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
+- Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
