@@ -15560,7 +15560,18 @@ static struct {
 	int32_t exposure_log2;
 	uint32_t key[3];	/* active size, lines per second, maximum analog gain */
 	struct t20_exposure_set set;	/* its time and gains, taken at the stream-off */
+	uint32_t look[14];	/* t20_ae_look_reg[] at the stream-off */
+	int32_t wb_log2[4];	/* the frame start writes the gains from here (t20_simple_awb=0) */
+	uint16_t iridix_q8;
+	bool wb;		/* or from the gains of the compact AWB: look[1..4], with its red / blue result */
+	uint32_t red_q8, blue_q8, red_sum, blue_sum;
 } t20_ae_last;
+/* openimp #2606: written from the first frame start on, so the first picture had their init values */
+static const uint16_t t20_ae_look_reg[14] = {
+	0x3c4,						/* iridix strength */
+	0x300, 0x304, 0x308, 0x30c,			/* white balance */
+	0x480, 0x484, 0x488, 0x48c, 0x490, 0x494, 0x498, 0x49c, 0x4a0,	/* colour matrix */
+};
 static int32_t t20_ae_first;	/* the session starts with this exposure */
 
 static void t20_ae_session_key(const struct t20_isp_ctx *isp, uint32_t *key)
@@ -15579,6 +15590,49 @@ static void t20_ae_preset(struct t20_fsm_ae *ae, int32_t pi_coeff, int32_t expos
 
 	ae->integrator_a = (int32_t)acc;
 	ae->integrator_b = (int32_t)(acc >> 32);
+}
+
+/*
+ * openimp #2606 (beyond vendor): the first picture has the local tone mapping, white balance and colour matrix of the last
+ * session (stock: strength 0x46, gains 1.0 and the default matrix: 1.4 x too bright, green).
+ */
+static void t20_ae_look(struct t20_isp_ctx *isp, bool save)
+{
+	struct t20_fsm_iridix *iridix = &isp->iridix;
+	uint32_t i;
+
+	if (save) {
+		t20_ae_last.wb = t20_simple_awb_initialized;
+		t20_ae_last.red_q8 = t20_simple_awb_red_q8;
+		t20_ae_last.blue_q8 = t20_simple_awb_blue_q8;
+		t20_ae_last.red_sum = t20_simple_awb_red_target_sum;
+		t20_ae_last.blue_sum = t20_simple_awb_blue_target_sum;
+		t20_ae_last.iridix_q8 = iridix->strength_q8;
+		memcpy(t20_ae_last.wb_log2, isp->awb.wb_log2, sizeof(t20_ae_last.wb_log2));
+	} else {
+		if (t20_ae_last.wb) {	/* the statistics are taken behind these gains */
+			t20_simple_awb_red_q8 = t20_ae_last.red_q8;
+			t20_simple_awb_blue_q8 = t20_ae_last.blue_q8;
+			if (t20_ae_start.quick) {	/* after a longer pause the first statistics fill the filter */
+				t20_simple_awb_red_target_sum = t20_ae_last.red_sum;
+				t20_simple_awb_blue_target_sum = t20_ae_last.blue_sum;
+			}
+			t20_simple_awb_gain_00 = t20_ae_last.look[1] & 0xfff;
+			t20_simple_awb_gain_01 = t20_ae_last.look[2] & 0xfff;
+			t20_simple_awb_gain_10 = t20_ae_last.look[3] & 0xfff;
+			t20_simple_awb_gain_11 = t20_ae_last.look[4] & 0xfff;
+			t20_simple_awb_initialized = true;
+		}
+		memcpy(isp->awb.wb_log2, t20_ae_last.wb_log2, sizeof(t20_ae_last.wb_log2));
+		iridix->strength_q8 = t20_ae_last.iridix_q8;
+		iridix->strength_acc = t20_ae_last.iridix_q8 * *(uint8_t *)_GET_UCHAR_PTR(0x107);
+	}
+	for (i = 0; i < ARRAY_SIZE(t20_ae_look_reg); i++) {
+		if (save)
+			t20_ae_last.look[i] = APICAL_READ_32(t20_ae_look_reg[i]);
+		else
+			APICAL_WRITE_32(t20_ae_look_reg[i], t20_ae_last.look[i]);
+	}
 }
 
 /* log2 (Q16) of the exposure lines x gain */
@@ -15605,6 +15659,7 @@ bool t20_ae_session_stream(int on)
 	if (!on) {
 		tx_isp_ae_start_off(&t20_ae_start, jiffies);
 		t20_ae_last.set = isp->cmos.next;
+		t20_ae_look(isp, true);
 		return false;
 	}
 	tx_isp_ae_start_on(&t20_ae_start, jiffies, HZ);
@@ -15626,6 +15681,8 @@ bool t20_ae_session_stream(int on)
 		set.exposure_log2 = t20_ae_first = t20_ae_log2(lines);
 	} else if (diff < -(1 << 15) || diff > 1 << 15) {
 		return false;	/* a manual time or gain: the AE splits the exposure again */
+	} else {
+		t20_ae_look(isp, false);
 	}
 	/*
 	 * openimp #2606: a cmos event before the first AE run splits the exposure again: this one, not exposure 2.0 of
