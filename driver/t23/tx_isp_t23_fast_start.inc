@@ -50,7 +50,7 @@ module_param_named(nrvbs, frame_channel_nrvbs, int, 0444);
 MODULE_PARM_DESC(nrvbs, "fast_start channel 0 buffers (else cmdline nrvbs=, else 2)");
 static uint t23_fs_chn0_paddr;
 module_param_named(fs_chn0_paddr, t23_fs_chn0_paddr, uint, 0444);
-MODULE_PARM_DESC(fs_chn0_paddr, "fast_start: physical address of the primed channel 0 buffers (0 = not primed)");
+MODULE_PARM_DESC(fs_chn0_paddr, "fast_start: physical address of the primed channel 0 buffers (0 = not primed, or refused and no longer written)");
 static uint t23_fs_ncu_size;
 module_param_named(fs_ncu_size, t23_fs_ncu_size, uint, 0444);
 MODULE_PARM_DESC(fs_ncu_size, "fast_start: size of the kernel NCU (MDNS) buffer at the rmem head");
@@ -64,6 +64,7 @@ int frame_channel2_width, frame_channel2_height, frame_channel2_nrvbs;
 int fs1_zbuffer_type, fs2_zbuffer_type;
 
 static int t23_fs_primed;		/* ch0 queue owned by the kernel prime: ignore-first-time active */
+static uint32_t t23_fs_refused_end;	/* end of refused primed buffers the MSCA may still write, 0 = none (#2548) */
 static int t23_fs_kmode;		/* K_MODE: the kernel prime is calling the handlers */
 static int t23_fs_sstream_armed;	/* vendor tx_isp_video_s_stream .bss+1968: the prime did s_stream (#1199 M1) */
 static int t23_fs_abandon;		/* a user open gave up waiting: the prime must not start any more (#1199 L4) */
@@ -249,6 +250,22 @@ static int t23_fs_fmt_fits(const uint32_t *f)
 	return !(f[23] & 0xff);					/* front crop */
 }
 
+/*
+ * openimp #2548: a refused prime leaves the MSCA output on (as stock), and with an empty address FIFO it goes on
+ * writing the last primed buffer.  The FIFO keeps its order: the first finished channel 0 frame outside the primed
+ * range shows that every primed address has been used up.  From then on fs_chn0_paddr reads 0 and the library may
+ * give the range to somebody else.  Core interrupt, before the frame is handed out.
+ */
+static void t23_fs_ch0_frame(uint32_t y, uint32_t uv)
+{
+	uint32_t a = t23_fs_chn0_paddr, e = t23_fs_refused_end;
+
+	if (!e || !y || (y >= a && y < e) || (uv >= a && uv < e))
+		return;
+	t23_fs_refused_end = 0;
+	t23_fs_chn0_paddr = 0;
+}
+
 /* stop the kernel's channel 0 and open it again for the user (whose own open was ignored) */
 static int t23_fs_drop(const char *why)
 {
@@ -261,6 +278,8 @@ static int t23_fs_drop(const char *why)
 		t23_fs_primed = 0;
 		frame_channel_release(NULL, &t23_fs_kf_ch0);
 		t23_fs_ch0_open = 0;		/* the channel is the user's now */
+		t23_fs_refused_end = t23_fs_chn0_paddr + frame_channel_nrvbs *
+			(frame_channel_width * ((frame_channel_height + 0xf) & ~0xfU) * 3 / 2);
 		ret = frame_channel_open(NULL, &t23_fs_kf_ch0);
 	}
 	mutex_unlock(&t23_fs_lock);
