@@ -33550,13 +33550,15 @@ void tisp_session_open(void)
 /*
  * openimp #2591 (beyond vendor): before the stream-on of the sensor, its mode table is written.  The exposure this session
  * starts with goes to the sensor now, not with the first AE run (the first four pictures had the exposure of the mode
- * table).  After a night exposure that is a short one, the first AE run decides (tx_isp_ae_start_judge).
+ * table).  After a night exposure and a pause of more than 5 s that is a short one, the first AE run decides
+ * (tx_isp_ae_start_judge).
  * true: an exposure is latched, the caller sends it.
  */
 bool tisp_session_expo(void)
 {
 	uint32_t q = _AePointPos.data[0] & 31, it = _ae_reg.data[0], ag = ae0_req_ag, dg = ae0_req_dg, max;
 
+	tx_isp_ae_start_on(&t31_ae_start, jiffies, HZ);
 	if (!it || !ag || !dg || !q || ta_custom_en || !ourISPdev || !ourISPdev->sensor)
 		return false;
 	max = ourISPdev->sensor->attr.max_integration_time;
@@ -33573,6 +33575,11 @@ bool tisp_session_expo(void)
 	tisp_set_ae0_ag(ag, dg);
 	t31_ae_dg_regs(q, _ae_reg.data[2]);
 	return true;
+}
+
+void tisp_session_off(void)
+{
+	tx_isp_ae_start_off(&t31_ae_start, jiffies);
 }
 
 /* openimp #2599: after a second tisp_init.  It loaded the day bank and the AE starts from the bin like stock: no exposure
