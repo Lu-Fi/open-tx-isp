@@ -2379,8 +2379,8 @@ extern struct proc_dir_entry *jz_proc_mkdir(char *s);
  * 12 gib, 7 err); the Ae / AWB / GIB items are the oracle-checked printers of tx_isp_t32_info.h
  * (isp_info_ae 0xb36e8 with the AeShort* lines, isp_info_awb 0xb35c0, isp_info_gib 0xb3498 with the GIB
  * Short lines) on the tuning getters.  Not printed on T32 either: the antiflicker step list, "ISP bin Info"
- * (the bin paths are libimp state on this stack, the open module has no lib_tisp_get_bin_path data) and
- * "isp0 debug" (isp_info_err prints only non-zero error counters, which the open module does not keep).
+ * (the bin paths are libimp state on this stack, the open module has no lib_tisp_get_bin_path data).
+ * "isp0 debug" (isp_info_err, both SoCs) is printed after the GIB item when the ISP reported an error (#2184).
  * The T32 vendor has no chans / msca debug rows in the Debug Parameters part.
  */
 static const char *t33_info_bayer(u32 code)
@@ -2497,6 +2497,7 @@ static void t33_info_show(struct seq_file *m)
 	seq_printf(m, "GIB B  : %d\n", blc[4]);
 	seq_printf(m, "GIB IR : %d\n", blc[5]);
 #endif
+	t32_isp_err_show(m);
 params:
 	seq_printf(m, "********* Debug Parameters *********\n");
 	seq_printf(m, "Vinum:%d\n", 0);

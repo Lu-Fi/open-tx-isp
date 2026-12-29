@@ -70,7 +70,7 @@ mut dq_stamp_outside '/^static int t32_fs_dqbuf/,/^}/{/^\tw\[5\] = b->ts.tv_sec;
 mut dq_seq_outside '/^static int t32_fs_dqbuf/,/^}/{/^\tw\[11\] = b->seq;$/d;s/^\tw\[0\] = i;$/\tw[0] = i;\n\tw[11] = b->seq;/}'
 mut dq_requeue 's/b->state = f->direct \&\& f->streaming ? BUF_HW : BUF_IDLE;/b->state = f->direct ? BUF_HW : BUF_IDLE;/'
 mut dq_flags '/^static int t32_fs_dqbuf/,/^}/s/T32_BUF_FLAG_TS_MONO | T32_BUF_FLAG_DONE/T32_BUF_FLAG_TS_MONO | T32_BUF_FLAG_QUEUED/'
-mut dq_state_word '/^static int t32_fs_dqbuf/,/^}/s/w\[20\] = 2;/w[20] = 1;/'
+mut dq_state_word '/^static int t32_fs_dqbuf/,/^}/s/^	w\[20\] = .*;/	w[20] = 1;/'
 mut dq_wrap '/^static int t32_fs_dqbuf/,/^}/s/f->done_rd = (f->done_rd + 1) % T32_FS_MAX_BUFS;/f->done_rd = f->done_rd + 1;/'
 mut dq_empty '/^static int t32_fs_dqbuf/,/^}/s/return -EAGAIN;/return 0;/'
 mut dq_fps '/^static int t32_fs_dqbuf/,/^}/s/w\[15\] = t32_core_sensor_fps();/w[14] = t32_core_sensor_fps();/'
