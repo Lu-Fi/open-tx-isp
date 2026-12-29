@@ -238,6 +238,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-29: test and tool faults (openimp #2600, #2377, #2207, #2192, #2086, #1820)
 
+- #2377: `ko_emu_fast_1670_check` segfaulted on the T31 merge-oracle module 86b9235f: after a call that ended in
+  UC_ERR_FETCH_UNMAPPED, Unicorn 2.1.4 crashes in tcg_gen_code on the next emu_start (fast and exact mode). KoEmu has an
+  opt-in `fresh_after_fetch`: the memory moves into a new Uc after such a fault. Only the harness sets it (oracles that
+  add their own hooks to `KoEmu.uc` are unchanged). Check green on 86b9235f, T23, T30, 6/6 mutants killed.
 - #2600: `t40_bcsh_dn_host` with the default SDK bin gc2053.bin (equal day and night BCSH words) used to end with
   '0 differ at night -> FAIL'. main.c now returns 77 for a bin without a night difference; run.sh then tries c4390.bin /
   gc4653.bin (banks differ; there a missing night difference stays a FAIL). An explicitly given bin is never skipped.

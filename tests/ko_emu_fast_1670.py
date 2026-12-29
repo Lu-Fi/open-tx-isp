@@ -19,7 +19,7 @@ ap.add_argument("--seed", type=int, default=1670); ap.add_argument("--cap", type
 a = ap.parse_args()
 bad = tot = 0; kinds = {}
 for ko in a.ko:
-    X = KoEmu(ko, max_insns=a.cap, exact_insns=True); F = KoEmu(ko, max_insns=a.cap, exact_insns=False)
+    X = KoEmu(ko, max_insns=a.cap, exact_insns=True, fresh_after_fetch=True); F = KoEmu(ko, max_insns=a.cap, exact_insns=False, fresh_after_fetch=True)
     assert X._fast is False and F._fast is True
     import ko_emu as K
     if X.read(K.BASE, X.end - K.BASE) != F.read(K.BASE, F.end - K.BASE) or X.stubs != F.stubs or X.symaddr != F.symaddr:
