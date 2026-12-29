@@ -15,6 +15,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 
 
+## 2026-12-29: /proc/jz/sensor: unknown sizes read as empty files on every SoC (openimp #2083)
+- `width`, `height`, `fps`, `min_fps` and `max_fps` print nothing for a word of 0, as the stock `sinfo_show` (T32 0x1388..0x141c); so far
+  only on T32 / T33. The vendor view then falls back to the values of the sensor module.
+- Two sensors of one model: the second no longer creates the same directory again (kernel warning). No directory is removed
+  under the lock that a reader takes.
+- Test: `t32_sinfo_2083_check` (10 mutants).
+
 ## 2026-12-29: T32 T33 buffers and lists of the 3A / IQ blocks (openimp #2185)
 - T32: the TMO gets all its buffers before its init runs; without memory it stays off with a log line (stock and ours wrote
   through a NULL pointer). Each reader of `awb_diag_ring` has its own copy. The largest write list of every block is checked at
