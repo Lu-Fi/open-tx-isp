@@ -94,7 +94,6 @@ static int tisp_defog_wdr_en(u32 c, u32 e) { return 0; }
 static u32 harness_ok(u32 a, u32 align) { return a >= 0x10000 && a < 0x80000000U && !(a & align); }
 static u32 t41_vae_events_unused;
 #include VAE_TOP
-#include "rodata.h"
 #include "tx_isp_t41_dfg.h"
 
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s (faults=%u addr=%#x)\n", __FILE__, __LINE__, #c, vae_faults, vae_fault_addr); return 1; } } while (0)

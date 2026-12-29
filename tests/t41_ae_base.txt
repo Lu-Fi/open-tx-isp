@@ -23,3 +23,5 @@ patch 874fa61909181bf3b01d7618f1e40146fb92ea41 T41: fix_point_div_32 with a zero
 patch 157e1c8f770a2738d05019db3fdf27e2586d5b0c T41: the WDR blocks get the exposure and the short gain from the AE, start-frame counters in the AE cache (openimp #2156)
 # #2161 the histogram reply takes t41_ae_last_lock instead of interrupts off; same data, the AE itself unchanged
 patch ecbf4e06cdd21c0c856cdfbf1f94e8f6f5e3b1e0 T41: TOP bypass word under one lock, module ratios with an undo, AF part of SetStatisConfig, statistics lock (openimp #2161)
+# #2505 the 2^(i/32) table stands alone instead of an offset into the vendor .rodata copy, the zero words of ta_custom_again_short are a compare with 0; same values, the AE itself unchanged (oracle_t41_ae_c.py --leaf --meter --algo)
+patch 630d3a88bd4d5b009f539677aa0d2ca336cf4010 T41: four small tables instead of two copies of the vendor .rodata (openimp #2505)

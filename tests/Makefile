@@ -5418,6 +5418,11 @@ t40_sensor_ioctl_1712_oracle:
 
 # openimp #2505: T40 module RAM at or below stock: stand-in objects at stock size, no address outside its object
 # (source guard + mutations; data bounds with T40_KBUILD_CMD; Unicorn oracle with T40_OEM_KO + T40_RECOVERED_NOINL_O)
+.PHONY: t41_ram_2505_check
+CHECK_TARGETS += t41_ram_2505_check
+t41_ram_2505_check:
+	sh ./check_t41_ram_2505.sh --mutate
+
 .PHONY: t40_ram_2505_check
 CHECK_TARGETS += t40_ram_2505_check
 ORACLES += t40_ram_2505_check

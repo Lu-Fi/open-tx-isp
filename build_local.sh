@@ -133,6 +133,13 @@ if [ "$GOAL" = modules ]; then
 			"$HERE/tests/check_ko_zerobase.sh" "${CROSS}objdump" "$ko" ||
 				{ echo "ko NULL-base access check FAILED"; exit 1; } ;;
 		esac
+		# T41 RAM budget of the shipped build only (the option builds carry debug code), openimp #2505
+		if [ "${SOC:-t31}" = t41 ]; then
+			case "${TX_ISP_T41_DEBUG_TOOLS:-n}${TX_ISP_T41_TRACE:-n}${TX_ISP_T41_BRINGUP_PARAMS:-n}${TX_ISP_T41_TMO_SELFTEST:-n}${CONFIG_TX_ISP_T41_V4L2:-n}${TX_ISP_LOAD_STATS:-n}${TX_ISP_GC:-y}" in nnnnnny)
+				"$HERE/tests/check_t41_ram_budget.sh" "$ko" "${CROSS}readelf" ||
+					{ echo "ko RAM budget check FAILED"; exit 1; } ;;
+			esac
+		fi
 		if [ "${SOC:-t31}" = t40 ]; then
 			"$HERE/tests/check_ko_zerobase.sh" "${CROSS}objdump" "$ko" ||
 				{ echo "ko NULL-base access check FAILED"; exit 1; }
