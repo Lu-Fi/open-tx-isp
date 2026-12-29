@@ -6565,3 +6565,9 @@ t41_lows_2160_check:
 CHECK_TARGETS += t41_lows_2161_check
 t41_lows_2161_check:
 	sh ./check_t41_lows_2161.sh --mutate
+
+# openimp #2610: T40 default bin path and SwitchBin name are copied, never a format; formats are constants
+.PHONY: t40_bin_path_2610_check
+CHECK_TARGETS += t40_bin_path_2610_check
+t40_bin_path_2610_check:
+	sh ./check_t40_bin_path_2610.sh --mutate ../driver/t40
