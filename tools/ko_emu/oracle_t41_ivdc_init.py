@@ -39,6 +39,8 @@ class Side:
         e.hle["printk"] = self.h_printk
         for n in ("__udelay", "__const_udelay", "__delay", "__ndelay"): e.hle[n] = self.h_udelay
         e.hle["msleep"] = self.h_msleep
+        # openimp #2609: each SRBC change holds a spinlock with the interrupts off; the pulse sleeps outside of it
+        e.hle["_raw_spin_lock_irqsave"] = lambda e: self.lock(1); e.hle["_raw_spin_unlock_irqrestore"] = lambda e: self.lock(-1)
         for a in CTRL + (SRBC,): e.uc.mem_map(a & ~0xfff, 0x1000)
         self.started = e.symaddr.get("t41_ivdc_started")
         if loop_head is not None: e.uc.hook_add(UC_HOOK_CODE, self.on_loop, None, e.symaddr[FN] + loop_head, e.symaddr[FN] + loop_head)
@@ -58,8 +60,13 @@ class Side:
         return 0
     def h_printk(self, e):
         f = self.cstr(self.a(0)); self.lines.append(f); return 0
+    def lock(self, d):
+        self.depth += d
+        if self.depth not in (0, 1): self.lines.append(b"spinlock depth %d" % self.depth)
+        return 0
     def h_msleep(self, e):                      # ours: inside the CPM reset pulse
         v = struct.unpack("<I", e.read(SRBC, 4))[0]; self.pulses.append((self.a(0), v, self.passes))
+        if self.depth: self.lines.append(b"msleep under a spinlock")
         if self.c["hang"] == "freed" and v & IVDC_RST: self.clear(); self.passes = 0; self.c = dict(self.c, spins=3)
         return 0
     def h_isp_printf(self, e):
@@ -68,7 +75,7 @@ class Side:
         self.log.append((self.a(0), f, tuple(args))); return self.c["junk"]
 
     def run(self, c):
-        e = self.e; e.heap_reset(); self.c = c; self.log = []; self.passes = 0; self.pulses = []; self.lines = []
+        e = self.e; e.heap_reset(); self.c = c; self.log = []; self.passes = 0; self.pulses = []; self.lines = []; self.depth = 0
         b = self.b = {k: e.alloc(n) for k, n in SZ.items()}
         for k in SZ: e.write(b[k], c[k])
         priv = {"ok": b["priv"], "null": 0, "err": c["errptr"]}[c["priv_kind"]]
