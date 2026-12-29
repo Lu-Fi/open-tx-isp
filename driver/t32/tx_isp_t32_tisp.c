@@ -598,6 +598,12 @@ void t32_pf_reset(void)
 	pf_free_locked();
 	BUILD_BUG_ON(T32_MDNS_MAX_WRITES > T32_PF_MAX_WRITES);
 	BUILD_BUG_ON(T32_SHARP_MAX_WRITES > T32_PF_MAX_WRITES);
+	/* the blocks do not know the size of pf_w: their largest lists fit (openimp #2185) */
+	BUILD_BUG_ON(T32_GAMMA_MAX_WRITES > T32_PF_MAX_WRITES || T32_DMSC_MAX_WRITES > T32_PF_MAX_WRITES ||
+		     T32_DPC_MAX_WRITES > T32_PF_MAX_WRITES || T32_GIB_MAX_WRITES > T32_PF_MAX_WRITES ||
+		     T32_YSP_MAX_WRITES > T32_PF_MAX_WRITES || T32_RDNS_MAX_WRITES > T32_PF_MAX_WRITES ||
+		     T32_CDNS_WRITES > T32_PF_MAX_WRITES || T32_YDNS_WRITES > T32_PF_MAX_WRITES ||
+		     T32_SDNS_WRITES > T32_PF_MAX_WRITES);
 	if (!pf_w)
 		pf_w = kmalloc_array(T32_PF_MAX_WRITES, sizeof(*pf_w), GFP_KERNEL);
 	mutex_unlock(&pf_lock);

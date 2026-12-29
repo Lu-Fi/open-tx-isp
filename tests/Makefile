@@ -5310,6 +5310,12 @@ CHECK_TARGETS += t32_iqlows_2185_check
 t32_iqlows_2185_check:
 	CC="$(CC)" sh ./check_t32_iqlows_2185.sh ../driver
 
+# T32/T33 IQ blocks: buffers of the TMO, own LSC tables, AWB observer, write list sizes (openimp #2185)
+.PHONY: t32_iqmem_2185_check
+CHECK_TARGETS += t32_iqmem_2185_check
+t32_iqmem_2185_check:
+	CC="$(CC)" sh ./check_t32_iqmem_2185.sh ../driver
+
 # T32/T33 an IQ bin load ends the AE / AWB sets that live in the bin (openimp #2442)
 .PHONY: t32_binload_2442_check
 CHECK_TARGETS += t32_binload_2442_check

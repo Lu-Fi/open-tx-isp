@@ -216,6 +216,7 @@ static u32 t33_swg_tmo_info[T33_TMOINFO_BYTES / 4];
 static u8 t33_tmo_fd_refresh, t33_tmo_fd_mulsensor;	/* tispTmoRefresh, mulsensornum (frame done) */
 
 static void t33_bst_irq(u32 msca);	/* tx_isp_t33_bst.h: the blocks' frame-done handlers */
+static void t33_lsc_tab_free(void);	/* tx_isp_t33_bst.h */
 static void t33_csccr_fd(u32 msca);	/* tx_isp_t33_bst.h: CSCCR frame done (irq 57) */
 static void t33_csc_fra_down(const u32 *init);	/* system irq 48: tisp_csc_fra_down_interrupt */
 static void t33_ccm_fd(void);			/* system irq 45: tisp_ccm_irq_frame_done (tx_isp_t33_ccmv.h) */
@@ -420,8 +421,8 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		t32_hw_stats.awb_irqs++;
 #ifdef TX_ISP_T33
 		t33_awbc_kick();
-		/* tisp_awb_interrupt_static: tispAwbRefresh == 1 -> list 29 (no DMA state check) */
-		if (t33_awb_refresh) {
+		/* tisp_awb_interrupt_static: list 29; while its DMA runs the request stays for the next frame (0x38558, #2185) */
+		if (t33_awb_refresh && !tisp_rcfg_get_dma_state(T33_MOD_AWB)) {
 			t33_awb_refresh = false;
 			t33_list_wb(1U << T33_MOD_AWB, 0);
 			isp_wr(T33_RCFG_TRIG, 1U << T33_MOD_AWB);
@@ -1113,6 +1114,7 @@ static void t33_mod_free(void)
 	vfree(t33_app_lsc.lut);
 	memset(&t33_app_lsc, 0, sizeof(t33_app_lsc));
 	t33_app_lsc_n = 0;
+	t33_lsc_tab_free();
 #endif
 
 	if (t33_lsc_pages)
@@ -5069,8 +5071,7 @@ static int tisp_lsc_write_reg(u32 idx, u32 mode)
 /*
  * tisp_lsc_hvflip (vendor 0xf9c18, tuning id 0x73 after the sensor mirror / flip, openimp #727) ->
  * tisp_lsc_mirror_flip (0x3feb0, tx_isp_t33_lscmf.h, oracle block t33-lscmf) on the live lsc_para[0] and its CT
- * tables (t33_lsc_tab = stLutInfo[0] + 0x14: the driver's IQ bin copy or the appended-table copy, both kept until
- * the next bin): the tables flipped in place, then interp_by_ct / func_lsc_para_update / write_reg (list 6 slots,
+ * tables (t33_lsc_tab = stLutInfo[0] + 0x14, the block's own copy t33_lsc_tab_own): the tables flipped in place, then interp_by_ct / func_lsc_para_update / write_reg (list 6 slots,
  * tispLscRefresh: the LSC frame done starts the list) and the vendor's message.  The vendor takes no lock; here
  * the interrupts are off around it as around tisp_lsc_switch_para (the frame done reads lsc_para).  Always 0.
  */
@@ -5214,8 +5215,9 @@ static noinline_for_stack void t33_sw_tone(const u8 *bin, u32 bytes, u32 width, 
 		unsigned long flags;
 
 		if (sec[0x94] && sec[0x94] <= 8 && tb >= sec[0x94] * T33_LSC_TABLE_BYTES) {
-			u8 mf;
+			u8 mf, *old;
 
+			tab = t33_lsc_tab_own(tab, sec[0x94] * T33_LSC_TABLE_BYTES, &old);
 			local_irq_save(flags);
 			mf = t33_lsc_mf;	/* orientation of the old tables = the sensor's (#1463) */
 			memcpy(t33_lsc_sec, sec, sizeof(t33_lsc_sec));	/* the bin parse into tparamsP */
@@ -5224,6 +5226,7 @@ static noinline_for_stack void t33_sw_tone(const u8 *bin, u32 bytes, u32 width, 
 			t33_swg_tp8[0] = t33_lsc_sec - T33_TP_OFF_LSC;
 			t33_lsc_switch_para(0, t33_swg_tp8, lsc_para);
 			local_irq_restore(flags);
+			vfree(old);
 			if (mf && !t33_lsc_sw_keep)
 				t33_lsc_hvflip(0, mf & 1U, (mf >> 1) & 1U);
 			t33_lsc_runs[1]++;
@@ -6519,7 +6522,6 @@ static u32 t33_msca_direct, t33_msca_listed;
  * 0x140 for 960-stride buffers).  Only a NARROWER stride (the vendor's pitch would overrun the buffer) keeps
  * the direct fallback.  Before, the wider stride went direct and the joint channels got no frames (#680).
  */
-int t32_fs_msca_attr(int ch, u32 in_w, u32 in_h, u32 *a);	/* tx_isp_t32_fs.c */
 int t33_msca_chx_start(u32 ch, const u32 *a);			/* tx_isp_t33_osd.c */
 void t33_msca_dma_stride(u32 ch, u32 stride);			/* tx_isp_t33_osd.c */
 
