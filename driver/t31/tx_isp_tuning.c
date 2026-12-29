@@ -2618,8 +2618,6 @@ MODULE_PARM_DESC(t31_runtime_trace, "enable T31 runtime informational logging");
  * during streaming, potentially glitching GIB/MDNS block activation. */
 
 /* Passthrough — OEM doesn't filter bypass */
-#line 2626
-EXPORT_SYMBOL(tisp_enforce_block_whitelist);
 
 /* wdr_and: the WDR keep mask of the caller.  The stock tisp_init (0x16434) and tisp_s_wdr_en (0x64908) use
  * 0xa1ffdf76 (blocks 7 and 13 forced on), the day/night and custom-mode paths (0x62460, 0x627c4) 0xa1fffff6. */
@@ -10289,8 +10287,6 @@ long tisp_code_tuning_ioctl(struct file *file, unsigned int cmd, unsigned long a
 EXPORT_SYMBOL(tisp_code_tuning_ioctl);
 
 /* tisp_code_tuning_release - EXACT Binary Ninja reference implementation */
-#line 10258
-EXPORT_SYMBOL(tisp_code_tuning_release);
 
 /* apical_isp_ae_g_roi.isra.77 - get the 15x15 AE ROI weight map as one byte per zone. */
 int apical_isp_ae_g_roi(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl)
@@ -14822,7 +14818,6 @@ int tisp_wdr_param_array_set(int param_id, void *in_buf, int *size_buf)
     return t31_wdr_param_set(param_id, in_buf, size_buf);
 }
 
-EXPORT_SYMBOL(tisp_g_af_zone);
 
 
 int tisp_blc_set_par_cfg(void *in_buf)
@@ -21803,8 +21798,6 @@ int tisp_dmsc_param_array_set(int param_id, void *in_buf, int *size_buf)
  * CFA routing belongs to the ISP input path.  Rewriting its low bits from the
  * media-bus format selects diagnostic edge/noise outputs (SC2336 stock=0).
  */
-#line 21927
-EXPORT_SYMBOL(tisp_dmsc_reprogram_sensor_cfa);
 
 static inline int dmsc_param_idx(int param_id)
 {
@@ -24310,8 +24303,6 @@ int tiziano_mdns_init(uint32_t width, uint32_t height)
  * register block has been written with valid frame buffer addresses.
  * This completes the deferred MDNS enable that tiziano_mdns_init() skipped.
  */
-#line 24504
-EXPORT_SYMBOL(tisp_mdns_enable_after_dma);
 
 /* OEM EXACT: tiziano_mdns_dn_params_refresh — Day/Night transition handler.
  * Called during day/night mode switch to reload MDNS params from the new
@@ -27168,13 +27159,9 @@ static int defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
  * Returns 1 while the first 35000 calls are still allowed to print, else 0.
  * first_stat/last_stat are the stat-block range the OEM dump walks; this
  * recovered unit only keeps the rate limiter. */
-#line 27944
-EXPORT_SYMBOL(printf_func0);
 
 /* OEM: printf_func1 — AE1 statistics debug print (rate-limited).
  * Same as printf_func0 but for AE engine 1. */
-#line 27962
-EXPORT_SYMBOL(printf_func1);
 
 /* OEM EXACT: tisp_ydns_intp — interpolate all YDNS arrays based on gain */
 static void tisp_ydns_intp(uint32_t gain)
@@ -27918,8 +27905,6 @@ int tisp_event_init(void)
 }
 
 /* ISP event processing for frame events */
-#line 28667
-EXPORT_SYMBOL(isp_trigger_event);
 
 /* tisp_event_process - OEM-matched: wait for event, dispatch callback */
 /* OEM EXACT: tisp_event_process — wait for an event, dequeue, dispatch callback.
@@ -28049,16 +28034,10 @@ int tisp_event_process_thread(void *data)
 EXPORT_SYMBOL(tisp_event_process_thread);
 
 /* Setup ISP interrupt handling */
-#line 28824
-EXPORT_SYMBOL(isp_setup_irq_handling);
 
 /* Cleanup ISP interrupt handling */
-#line 28864
-EXPORT_SYMBOL(isp_cleanup_irq_handling);
 
 /* tisp_event_cleanup - Clean up event processing thread and resources */
-#line 28880
-EXPORT_SYMBOL(tisp_event_cleanup);
 
 /**************** Parameter operation init (align with BN) ****************/
 static void *tisp_opmsg = NULL;
@@ -28657,8 +28636,6 @@ int tisp_ae_ir_update(uint32_t ir_val)
 }
 
 /* tiziano_init_all_pipeline_components - Complete ISP pipeline initialization */
-#line 29525
-EXPORT_SYMBOL(tiziano_init_all_pipeline_components);
 
 /* ============================================================
  * OEM-exact Day/Night _dn_ wrapper functions.
@@ -29283,9 +29260,6 @@ EXPORT_SYMBOL(tisp_sdns_wdr_en);
 EXPORT_SYMBOL(tisp_bcsh_wdr_en);
 EXPORT_SYMBOL(tisp_defog_wdr_en);
 EXPORT_SYMBOL(tisp_defog_set_frame_geometry);
-EXPORT_SYMBOL(tisp_defog_update_block_stats);
-EXPORT_SYMBOL(tisp_defog_register_stats_provider);
-EXPORT_SYMBOL(tisp_defog_on_frame);
 
 EXPORT_SYMBOL(tisp_sharpen_wdr_en);
 EXPORT_SYMBOL(tisp_event_set_cb);
@@ -29323,14 +29297,10 @@ EXPORT_SYMBOL(tiziano_wdr_soft_para_out);
  * Validates ISP state (must be initialized), enables tuning,
  * clears frame_done counters, and resets the tuning buffer pointer.
  * OEM offset 0x40c4 holds a state variable: 2=initialized, 3=tuning active. */
-#line 30252
-EXPORT_SYMBOL(isp_core_tunning_open);
 
 /* OEM: isp_core_tunning_release — release handler for /dev/isp-m0 tuning device.
  * Transitions state back to initialized. If a tuning buffer was allocated,
  * it is freed first. */
-#line 30264
-EXPORT_SYMBOL(isp_core_tunning_release);
 
 /* OEM isp_tunning_read (0x1273c): read handler of /dev/isp-m0.  A non-blocking file or no pending
  * value returns -EAGAIN (stock: both give -11; it never blocks).  Otherwise the pending value (one
@@ -31262,12 +31232,8 @@ int tisp_s_adr_str_internal(int strength)
 EXPORT_SYMBOL(tisp_s_adr_str_internal);
 
 /* tisp_s_ae_at_list - AE auto-target list control */
-#line 32207
-EXPORT_SYMBOL(tisp_s_ae_at_list);
 
 /* tisp_s_ae_attr - AE attribute control */
-#line 32249
-EXPORT_SYMBOL(tisp_s_ae_attr);
 
 /* tisp_s_ae_hist - SetAeHist (0x800002e).
  *
@@ -33240,7 +33206,6 @@ int tisp_gib_param_array_set(int param_id, void *in_buf, int *size_buf)
 /* Export the ones needed across translation units */
 EXPORT_SYMBOL(tisp_lsc_param_array_set);
 EXPORT_SYMBOL(tisp_wdr_param_array_set);
-EXPORT_SYMBOL(tisp_wdr_param_array_set_extended);
 EXPORT_SYMBOL(tisp_gib_param_array_set);
 
 

@@ -238,11 +238,7 @@ static int tx_isp_proc_fs_show(struct seq_file *m, void *v)
     return 0;
 }
 
-#line 246
-EXPORT_SYMBOL_GPL(isp_framesource_show);
 
-#line 252
-EXPORT_SYMBOL_GPL(dump_isp_framesource_open);
 
 
 static ssize_t tx_isp_proc_fs_write(struct file *file, const char __user *buffer,

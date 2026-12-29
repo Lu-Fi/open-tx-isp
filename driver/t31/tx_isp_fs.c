@@ -552,5 +552,3 @@ struct platform_driver tx_isp_fs_platform_driver = {
 #line 574
 /* Export symbols */
 EXPORT_SYMBOL(tx_isp_fs_probe);
-EXPORT_SYMBOL(tx_isp_fs_platform_init);
-EXPORT_SYMBOL(tx_isp_fs_platform_exit);
