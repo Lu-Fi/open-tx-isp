@@ -35173,6 +35173,34 @@ int32_t tisp_event_push(uint32_t channel, const void *event)
     return -ENODEV;
 }
 
+/*
+ * Slope of the scaler curve between the points (REG70_LOW, REG74_LOW) and (REG70_HIGH, REG74_MID) of the profile, rounded,
+ * as value * 2^shift with the largest shift 1..8 that keeps it within -128..128 (stock 0x1886c..0x188f4).  Every known T23
+ * profile has the points (150, 128) and (450, 128): slope 0, shift 8.
+ */
+static void regtrace_t23_msca_curve_slope(const unsigned char *params, uint32_t *slope, uint32_t *shift)
+{
+    uint32_t range = (regtrace_t23_get_le32(params + T23_MSCA_PARA_REG70_HIGH) -
+                      regtrace_t23_get_le32(params + T23_MSCA_PARA_REG70_LOW)) & 0xffffU;
+    uint32_t low = regtrace_t23_get_le32(params + T23_MSCA_PARA_REG74_LOW);
+    uint32_t high = regtrace_t23_get_le32(params + T23_MSCA_PARA_REG74_MID);
+    uint32_t value;
+    uint32_t bits;
+
+    for (bits = 8; bits; bits--) {
+        value = (high - low) * (1U << bits);
+        value = high < low ? value - (range >> 1) : value + (range >> 1);
+        value = range ? value / range : 0;      /* divu, also for a falling curve (stock 0x188cc) */
+        if (value + 128U < 257U) {
+            *slope = value;
+            *shift = bits;
+            return;
+        }
+    }
+    *slope = 0;
+    *shift = 8;
+}
+
 /* Source-equivalent bounded form of T23 0x187f4. */
 int32_t tisp_msca_para_calc(uint32_t unused, uint32_t channel,
                             uintptr_t cfg_ptr)
@@ -35183,6 +35211,8 @@ int32_t tisp_msca_para_calc(uint32_t unused, uint32_t channel,
     uint32_t source_height;
     uint32_t target_width;
     uint32_t target_height;
+    uint32_t phase;
+    uint32_t shift;
 
     (void)unused;
     channel &= 0xffU;
@@ -35205,9 +35235,9 @@ int32_t tisp_msca_para_calc(uint32_t unused, uint32_t channel,
     if (!source_width || !source_height || !target_width || !target_height)
         return -EINVAL;
 
-    /* The initialized T23 kernel tables select phase 0 and eight taps. */
-    regtrace_t23_put_le32(params + T23_MSCA_PARA_PHASE, 0);
-    regtrace_t23_put_le32(params + T23_MSCA_PARA_TAPS, 8);
+    regtrace_t23_msca_curve_slope(params, &phase, &shift);
+    regtrace_t23_put_le32(params + T23_MSCA_PARA_PHASE, phase);
+    regtrace_t23_put_le32(params + T23_MSCA_PARA_TAPS, shift);
     regtrace_t23_put_le32(params + T23_MSCA_PARA_STEP_WIDTH,
                           (source_width << 14) / target_width);
     regtrace_t23_put_le32(params + T23_MSCA_PARA_STEP_HEIGHT,
