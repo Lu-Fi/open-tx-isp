@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T23: a night exposure is not used after a long pause (openimp #2591, beyond vendor)
+
+- After a night exposure (more than 8 x the longest integration time) and a pause of more than 5 s a session starts with
+  the longest integration time at gain 1; the first statistics choose the exposure, the kept one if the room is still dark.
+  Up to 5 s (streamer restart) the exact exposure is kept, as before.
+- .23, lit room, last session ended with a set exposure of 2394 lines x 16 x 2, luma of the first pictures after 30 s:
+  133 164 163 100 101 103 (before 251 254 254 190 193 192 192 111 111). After 2 s as before (3 white pictures, accepted).
+  A dark room was not available on the camera; this case is in the closed loop test only.
+- Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
+
 ## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
 
 - `tisp_ae_wdr_en` had the two sensor halfwords swapped: the lines of the frame (sensor_info + 0x4a) and the line length
