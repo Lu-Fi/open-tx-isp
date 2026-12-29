@@ -960,6 +960,7 @@ void t32_ae_session_expo(u32 width, u32 height)
 {
 	if (!ae_session_keep)
 		return;
+	t32_aec_detach();	/* outside pf_lock (#1352): the AE events take aec_lock, then pf_lock */
 	mutex_lock(&pf_lock);
 	t32_aec_start_expo(&ae_last, width, height);
 	mutex_unlock(&pf_lock);
