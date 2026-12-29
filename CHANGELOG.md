@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T23 module parameters that do harm at run time are read only (openimp #2107)
+
+- All parameters that could be written under `/sys/module/tx_isp_t23/parameters` were checked (73; the stock module has
+  none). Eight are load time only now. `source_core_tuning_path`: the kernel frees the old string while a profile load
+  may read it. `isp_block_reset`: 0 between two sessions leaves addresses of the old session in the output FIFOs.
+  `chan_stop_drain`: 0 releases buffers the hardware still writes. `crumb_addr`: a physical address the driver writes
+  to. `msca_rel_origin` and the three `source_*_tuning_init` / `_stats_init` switches describe what the start set up.
+- `chan_stop_drain`: at most 100 (1 s). The wait holds the stream lock; a large value with a stalled input never ended.
+- `source_ae_hlil_interval` and `source_awb_hlil_interval` are read once: a 0 written between the test and the division
+  could stop the kernel in the interrupt.
+- Guard: `tests/t23_param_modes_2107.py` (15 mutants, red on the old code); a new writable parameter fails it until it
+  is reviewed.
+
 ## 2026-12-29: T23 dead-code: the unused stock tuning node and seven more functions (openimp #2108)
 
 - `isp_core_tunning_open` / `_release` / `_unlocked_ioctl`, `tisp_enable_tuning` (would have leaked 100 bytes per open),
