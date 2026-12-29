@@ -14032,7 +14032,7 @@ module_param_named(crumbs, regtrace_t23_crumbs, int, 0644);
 MODULE_PARM_DESC(crumbs,
                  "hang step markers: 0 off (default), 1 rmem page after the MDNS buffer, 2 page at crumb_addr");
 static unsigned int regtrace_t23_crumb_addr;
-module_param_named(crumb_addr, regtrace_t23_crumb_addr, uint, 0644);
+module_param_named(crumb_addr, regtrace_t23_crumb_addr, uint, 0444);
 MODULE_PARM_DESC(crumb_addr, "crumbs=2: physical address of the crumb page (outside kernel RAM)");
 static unsigned int regtrace_t23_crumb_phys;
 module_param_named(crumb_phys, regtrace_t23_crumb_phys, uint, 0444);
@@ -14582,7 +14582,7 @@ t23_bringup_param_named(source_lsc_event_count,
 t23_bringup_param_named(source_lsc_gain_events,
                    regtrace_t23_source_lsc_gain_events, uint, 0444);
 module_param_named(source_ae_stats_init,
-                   regtrace_t23_source_ae_stats_init, bool, 0644);
+                   regtrace_t23_source_ae_stats_init, bool, 0444);
 t23_bringup_param_named(source_ae_stats_irqs,
                    regtrace_t23_source_ae_stats_irqs, uint, 0444);
 t23_bringup_param_named(source_ae_stats_snapshots,
@@ -14682,7 +14682,7 @@ t23_bringup_param_named(source_bcsh_ct_events,
 t23_bringup_param_named(source_bcsh_ct_region,
                    bcsh_ct_part_now, uint, 0444);
 module_param_named(source_ccm_tuning_init,
-                   regtrace_t23_source_ccm_tuning_init, bool, 0644);
+                   regtrace_t23_source_ccm_tuning_init, bool, 0444);
 t23_bringup_param_named(source_ccm_events,
                    regtrace_t23_source_ccm_events, bool, 0644);
 t23_bringup_param_named(source_ccm_runtime_ct,
@@ -14692,7 +14692,7 @@ t23_bringup_param_named(source_ccm_event_count,
 t23_bringup_param_named(source_dmsc_tuning_init,
                    regtrace_t23_source_dmsc_tuning_init, bool, 0644);
 module_param_named(source_sharpen_tuning_init,
-                   regtrace_t23_source_sharpen_tuning_init, bool, 0644);
+                   regtrace_t23_source_sharpen_tuning_init, bool, 0444);
 t23_bringup_param_named(source_dmsc_sharpness,
                    regtrace_t23_source_dmsc_sharpness, uint, 0644);
 t23_bringup_param_named(source_bcsh_tuning_init,
@@ -14718,7 +14718,7 @@ t23_bringup_param_named(source_bcsh_neutral,
 t23_bringup_param_named(source_csccr_init,
                    regtrace_t23_source_csccr_init, bool, 0644);
 module_param_named(source_core_tuning_path,
-                   regtrace_t23_source_core_tuning_path, charp, 0644);
+                   regtrace_t23_source_core_tuning_path, charp, 0444);
 MODULE_PARM_DESC(source_core_tuning_path,
                  "IQ file override; unset selects /etc/sensor/<sensor>-t23.bin");
 module_param_named(source_core_bayer, regtrace_t23_source_core_bayer, uint, 0644);
@@ -18018,7 +18018,7 @@ static void regtrace_t23_source_ae_stats_irq(uint32_t status,
  */
 static bool regtrace_t23_awb_snapshot_unused(uint32_t snapshot)
 {
-    uint32_t interval = regtrace_t23_source_awb_hlil_interval;
+    uint32_t interval = ACCESS_ONCE(regtrace_t23_source_awb_hlil_interval);	/* writable: one read, 0 = every snapshot */
 
     if (snapshot <= 8U)
         return false;
@@ -23579,6 +23579,7 @@ static void regtrace_t23_msca_release_stale(const char *reason)
  * Stream lock held.
  */
 static uint regtrace_t23_chan_stop_drain;
+#define T23_CHAN_STOP_DRAIN_MAX 100U	/* 1 s: the stream lock is held while waiting */
 
 static void regtrace_t23_scratch_settle(const char *reason)
 {
@@ -23588,7 +23589,7 @@ static void regtrace_t23_scratch_settle(const char *reason)
         return;
     for (i = 0; ACCESS_ONCE(regtrace_t23_scratch_pending) &&
                 regtrace_t23_vic_streaming &&
-                i < regtrace_t23_chan_stop_drain; i++)
+                i < min(regtrace_t23_chan_stop_drain, T23_CHAN_STOP_DRAIN_MAX); i++)
         private_msleep(10);
     if (i > regtrace_t23_scratch_settle_ticks_max)
         regtrace_t23_scratch_settle_ticks_max = i;
@@ -23645,7 +23646,7 @@ static void t23_msca_d050_write(uint32_t value)
  * isp_block_reset=0 restores the release with the FIFO clear (debug).
  */
 static bool regtrace_t23_isp_block_reset = true;
-module_param_named(isp_block_reset, regtrace_t23_isp_block_reset, bool, 0644);
+module_param_named(isp_block_reset, regtrace_t23_isp_block_reset, bool, 0444);
 MODULE_PARM_DESC(isp_block_reset,
                  "1 (default, stock): ISP block stop/ack/soft reset before each core start; 0 release kept outputs with a FIFO clear (debug, #800)");
 static uint regtrace_t23_isp_block_resets[3];
@@ -23840,9 +23841,9 @@ static void regtrace_t23_txisp_last_close(void)
  * stop paths; the ISR needs neither it nor the caller.  0: no wait (debug).
  */
 static uint regtrace_t23_chan_stop_drain = 21;
-module_param_named(chan_stop_drain, regtrace_t23_chan_stop_drain, uint, 0644);
+module_param_named(chan_stop_drain, regtrace_t23_chan_stop_drain, uint, 0444);
 MODULE_PARM_DESC(chan_stop_drain,
-                 "STREAMOFF: wait up to N x 10 ms for the channel's queued buffers to complete (default 21 = stock, 0 off)");
+                 "STREAMOFF: wait up to N x 10 ms for the channel's queued buffers to complete (default 21 = stock, 0 off, at most 100)");
 static uint regtrace_t23_chan_drain_timeouts;
 module_param_named(chan_drain_timeouts, regtrace_t23_chan_drain_timeouts, uint, 0444);
 MODULE_PARM_DESC(chan_drain_timeouts, "STREAMOFF drain waits that ended with buffers still queued (read only)");
@@ -23881,7 +23882,7 @@ static void regtrace_framechan_drain_wait(int channel)
         return;
     n = regtrace_framechan_hw_queued(channel);
     left = n;
-    for (i = 0; left && i < regtrace_t23_chan_stop_drain; i++) {
+    for (i = 0; left && i < min(regtrace_t23_chan_stop_drain, T23_CHAN_STOP_DRAIN_MAX); i++) {
         private_msleep(10);
         left = regtrace_framechan_hw_queued(channel);
     }
@@ -35221,7 +35222,7 @@ int32_t tisp_msca_para_calc(uint32_t unused, uint32_t channel,
  * origin (base + 0x00) is relative to it.
  */
 static bool regtrace_t23_msca_rel_origin = true;
-module_param_named(msca_rel_origin, regtrace_t23_msca_rel_origin, bool, 0644);
+module_param_named(msca_rel_origin, regtrace_t23_msca_rel_origin, bool, 0444);
 MODULE_PARM_DESC(msca_rel_origin, "write the channel window origin relative to the global MSCA window");
 
 static void regtrace_t23_msca_global_origin(uint32_t *left, uint32_t *top)

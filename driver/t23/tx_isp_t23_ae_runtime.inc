@@ -507,7 +507,7 @@ static void regtrace_t23_source_ae_hlil_capture(uint32_t luma,
                                                uint32_t snapshot)
 {
     unsigned long flags;
-    uint32_t interval = regtrace_t23_source_ae_hlil_interval;
+    uint32_t interval = ACCESS_ONCE(regtrace_t23_source_ae_hlil_interval);	/* writable: one read, 0 = every snapshot */
 
     if (!regtrace_t23_source_ae_hlil)
         return;
