@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: one picture level after every streamer restart (openimp #2621)
+
+- T40: with the kept exposure (#2533) a new session often starts on the EV the last one ended with. The EV gate then stayed closed
+  until the AE made a step, the new ADR context kept the defaults of the bin and the picture was about 4 Y brighter (118.4 instead
+  of 114.5 in the box run). DPC and LCE had the same gap with the gain. Now one gain and one EV pass follow each block init.
+  `tgain_keep=1` keeps the stock gates.
+- T41: #1462 opened the stock gates; the gates of the fan-out that really runs (gain, and EV for CCM / BCSH) stayed closed. Fixed.
+- T33: the colour temperature gate of the AWB work outlived the session, CCM / BCSH / CLM could stay at their init value. Fixed.
+- T21, T23, T31, T32 are covered already; T10, T20, T30 have no such gates.
+- Guards: `t40_ev_session_2621_check` (two sessions with the real ADR / DPC / LCE code, 11 mutants), `session_gates_2621_check`
+  (T41, T33, 7 mutants). Host proof only; the device proof on T40 is pending.
+
 ## 2026-12-29: T23 fast start tells the library when refused buffers are free (openimp #2548)
 
 - With `fast_start=1` a first client of another size gets its own queue (#2547), but the 2.7 MB the kernel had prepared stayed
