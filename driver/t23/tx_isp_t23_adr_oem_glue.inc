@@ -414,7 +414,7 @@ static noinline __used uint32_t t23_adrlift_emu_rings(uint32_t av, uint32_t ap,
 static noinline __used uint32_t t23_adrlift_emu_call(uint32_t which, uint32_t ctx,
 						     uint32_t value, uint32_t direction)
 {
-	static uint64_t (*const fns[])(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) = {
+	static uint64_t (*const fns[])(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) T23_DEAD_RODATA(adr_emu) = {
 		LD_tiziano_adr_init, LD_tiziano_defog_init,
 		LD_tiziano_adr_interrupt_static, LD_tiziano_defog_interrupt_static,
 		LD_tisp_adr_process, LD_tisp_defog_process,
