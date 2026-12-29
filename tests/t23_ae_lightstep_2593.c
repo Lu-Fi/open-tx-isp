@@ -25,6 +25,7 @@ static uint32_t run1(uint32_t wmean)
 /* EV of the block in lines at gain 1 */
 static double ev(void) { return blk[RES][0] * (blk[RES][1] / 1024.0) * (blk[RES][2] / 1024.0); }
 static int bad;
+static int pause_s;	/* #2591: 1 = session after a short pause, 2 = after a long one, 0 = kept exposure only */
 static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double lines, int old, int max_white, int max_settle)
 {
 	static const uint32_t step[5] = { 154, 51, 4, 1024, 512 }, tol[4] = { 1126, 922, 4, 4 };
@@ -41,6 +42,10 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 	memset(&t23_ae_start, 0, sizeof(t23_ae_start));
 	if (!old)
 		tx_isp_ae_start_arm(&t23_ae_start, T23_AES_WAIT);
+	t23_ae_start.quick = pause_s == 1;
+	if (!old && pause_s && tx_isp_ae_start_probe(&t23_ae_start, 2994, 1, it * (ag >> 10) * (dg >> 10))) {
+		blk[RES][0] = 2994; blk[RES][1] = blk[RES][2] = 1024;
+	}
 	d[0] = d[1] = d[2] = ev();
 	for (i = 1; i <= 90; i++) {
 		uint32_t mean;
@@ -48,7 +53,7 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 		e = d[0] / lines * target;	/* what the exposure of three pictures ago gives */
 		mean = e > 740 ? 740 : e < 1 ? 1 : (uint32_t)e;
 		white += mean >= CLIPPED;
-		dark += mean < target / 3;
+		dark += mean < target / 3 && !(pause_s == 2 && i <= 3);	/* the short start is dark until its statistics */
 		if (mean > target * 5 / 4 || mean < target * 4 / 5)
 			settle = i;
 		d[0] = d[1]; d[1] = d[2];
@@ -72,5 +77,11 @@ int main(int argc, char **argv)
 	scene("380 x brighter", 2994, 32768, 4096, 1000, old, 8, 18);
 	scene("3000 x brighter", 2994, 32768, 4096, 128, old, 8, 13);
 	scene("250 x brighter", 2994, 32768, 4096, 1500, old, 4, 13);
+	pause_s = 1;
+	scene("still dark, 2 s", 2994, 32768, 4096, 2994 * 128, old, 0, 1);
+	scene("400 x, 2 s", 2994, 32768, 4096, 998, old, 4, 14);
+	pause_s = 2;
+	scene("400 x, 30 s", 2994, 32768, 4096, 998, old, 0, 8);
+	scene("20 x, 30 s", 2994, 32768, 4096, 19000, old, 0, 8);
 	return bad;
 }
