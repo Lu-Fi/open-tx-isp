@@ -585,11 +585,21 @@ static u64 t41ae_lib_div_64(u64 a, u64 b)
 	return a;
 }
 
+/* 2^(i/32) in 2.30 fixed point (vendor __pow2_lut) */
+static const u32 t41ae_pow2_tab[33] = {
+	0x40000000, 0x4166c34c, 0x42d561b4, 0x444c0740, 0x45cae0f2, 0x47521cc6,
+	0x48e1e9ba, 0x4a7a77d4, 0x4c1bf829, 0x4dc69cdd, 0x4f7a9930, 0x51382182,
+	0x52ff6b55, 0x54d0ad5a, 0x56ac1f75, 0x5891fac1, 0x5a82799a, 0x5c7dd7a4,
+	0x5e8451d0, 0x60962665, 0x62b39509, 0x64dcdec3, 0x6712460b, 0x69540ec9,
+	0x6ba27e65, 0x6dfddbcc, 0x70666f76, 0x72dc8374, 0x75606374, 0x77f25cce,
+	0x7a92be8b, 0x7d41d96e, 0x80000000,
+};
+
 /* 2^val scaled to out_shift bits, val with frac_bits fraction bits (vendor tisp_math_exp2): table of 2^(i/32)
  * in 2.30 fixed point, linear between entries */
 static u32 t41ae_math_exp2(u32 val, u32 frac_bits, u32 out_shift)
 {
-	const u32 *pow2 = (const u32 *)(const void *)(vae_rodata + 6216);
+	const u32 *pow2 = t41ae_pow2_tab;
 	u32 frac = val & ((1U << (frac_bits & 31)) - 1);
 	u32 down = 30 - out_shift - (val >> (frac_bits & 31));
 	u32 r;
@@ -2014,7 +2024,7 @@ static void t41ae_algo_handle(u32 ch, const struct t41_vae_custom_expo *in)
 		vae_ta_custom_tgain_short[ch] = tgain_short;
 		st->evt_tgain_short = log_gain;
 	}
-	if (((const u32 *)(const void *)(vae_rodata + 7228))[ch] != again_short) {	/* vendor ta_custom_again_short */
+	if (again_short != 0) {	/* vendor: != ta_custom_again_short[ch], read-only zeros */
 		log_gain = t41ae_custom_log_gain(again_short);
 		t41ae_push_event(ch, 9, log_gain);
 		vae_ta_custom_again[ch] = again_short;

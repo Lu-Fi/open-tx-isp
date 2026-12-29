@@ -16,6 +16,5 @@ grep -q harness_ok $W/top.h && grep -q 'tg < 0x10000U' $W/top.h || { echo "t41_d
 sed -e 's/^static u32 dfg_bss\[64\] __aligned(8);/u32 dfg_bss[64] __aligned(8);/' $REPO/driver/t41/tx_isp_t41_dfg.h > $W/tx_isp_t41_dfg.h
 grep -q '^u32 dfg_bss\[64\]' $W/tx_isp_t41_dfg.h || { echo "t41_dfg_host: FAIL harness patch of dfg.h did not apply (source text changed)"; exit 1; }
 cp $REPO/driver/t41/tx_isp_t41_dfg_gen.inc $REPO/driver/t41/tx_isp_t41_dfg_c.inc $REPO/driver/t41/tx_isp_t41_dfg_rodata.inc $W/
-grep '^static const u8 vae_rodata' $REPO/driver/t41/tx_isp_t41_vae_gen.inc > $W/rodata.h
 gcc -O1 -g0 -falign-functions=16 -no-pie -fno-pie -w -fno-strict-aliasing -I$W -DVAE_TOP="\"$W/top.h\"" $HERE/t41_dfg/dfg_host_test.c -o $W/t
 setarch -R $W/t "$BIN"
