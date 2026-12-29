@@ -379,11 +379,6 @@ static void t41dfg_wei_interpcot(u32 n, const u8 *idx, const u8 *val, u8 *out)
 	}
 }
 
-static inline u32 t41dfg_rd16(const u8 *p)
-{
-	return p[0] | (u32)p[1] << 8;
-}
-
 /* first entry of the rising 63-entry distance table that is above d gives ring 63 - entry; none: the map keeps its 0 */
 static inline void t41dfg_ring(const u16 *dist, u32 d, u8 *ring)
 {
@@ -421,7 +416,6 @@ static inline void t41dfg_cap_table(u16 *tab, u32 last, u32 top)
  */
 static void t41dfg_count_weight35abc(u32 height, u32 width, u32 zoomk, u16 *wei24, u16 *wei31, u8 *const curve[5])
 {
-	const u8 *base24 = dfg_rodata + 8144, *base63 = dfg_rodata + 8192;
 	u32 zh = (height + 5) / 10, zw = (width + 9) / 18, n = zh * zw;
 	u32 scale = (((height * width + 2025 / 2) / 2025) * zoomk + (1 << 6)) >> 7, i, r, c;	/* area in 45 x 45 units, Q7 zoom */
 	u16 dist[63];
@@ -429,9 +423,9 @@ static void t41dfg_count_weight35abc(u32 height, u32 width, u32 zoomk, u16 *wei2
 	bool failed = false;
 
 	for (i = 0; i < 24; i++)
-		wei24[i] = (u16)((t41dfg_rd16(base24 + 2 * i) * scale + (1 << 13)) >> 14);
+		wei24[i] = (u16)((t41dfg_wei24_base[i] * scale + (1 << 13)) >> 14);
 	for (i = 0; i < 63; i++)
-		dist[i] = (u16)((t41dfg_rd16(base63 + 2 * i) * scale + (1 << 12)) >> 13);
+		dist[i] = (u16)((t41dfg_ring_base[i] * scale + (1 << 12)) >> 13);
 	for (i = 0; i < 31; i++)
 		wei31[i] = dist[2 * i + 1];
 	if (wei24[23] >> 13)
