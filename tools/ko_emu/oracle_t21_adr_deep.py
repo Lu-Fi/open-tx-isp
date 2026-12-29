@@ -24,6 +24,13 @@ Coverage: vendor instructions executed per function of COVER.  Nothing of the ve
 Debug (env): ORACLE_TRACE=1 (stop pc per side), COVMAP=1 (never-run vendor ranges), DUMPO=name:word:count,
 ONLY=n,.. (FUNC only in these states, same random stream), PRINT_FN=f,g (callee entry arguments), STATS=a,b (other statistics objects), COVOUT=file,
 PROF=N (top N functions by instructions per equal state, both sides; openimp #1482).
+--session (openimp #2605, tisp_adr_process only): ours is the driver's entry tisp_adr_process with t21_adr_skip = 2, as
+after the stream-on of a kept session.  Calls 1 and 2 must do nothing but count down (no trapped call, no object word, no
+other word of our .data / .bss), call 3 is compared with stock like FUNC, call 4 (stock: its second call) again, and
+t21_adr_regs must then repeat the register writes of the stock run (the last 163 of its call log) and change no word.
+--scene: the per-frame ADR statistics look like those of a picture (tiziano_adr_get_data: 512-bin histogram with one to three
+peaks, 20 blocks with a mean and five bins) and every other object starts with its load-time content, not random words.
+MIN_COMPARED=N: fewer than N equal states fail (blind run).
 """
 import argparse, os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +72,10 @@ ap.add_argument("--bin", default=None, help="T21 sensor tuning bin: tparams 0x66
 ap.add_argument("--perturb", type=int, default=16, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
 ap.add_argument("--redraw", type=int, default=16, help="after the prep: re-draw a non-pointer word with probability 1/REDRAW")
 ap.add_argument("--src", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../driver/t21/tx_isp_t21_adr_oem.inc"))
+ap.add_argument("--session", action="store_true", help="tisp_adr_process: the driver entry over the start of a kept session (#2605)")
+ap.add_argument("--scene", action="store_true", help="ADR statistics of a plausible picture (#2605)")
 a = ap.parse_args()
+if a.session and a.func != "tisp_adr_process": sys.exit("oracle: --session is for tisp_adr_process")
 PREPF, STATS, CTRL, COVER = FUNCS[a.func]
 V = KoEmu(a.vendor, max_insns=int(os.environ.get("VMAX", 6_000_000))); O = KoEmu(a.ours, max_insns=int(os.environ.get("OMAX", 12_000_000)))
 for e in (V, O): e.gp = e.alloc(8192, bytes(8192), align=8192)
@@ -246,6 +256,27 @@ for _nm in ("memcpy", "memset"):
         V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: _umark(V.get_reg(UC_MIPS_REG_A0), V.get_reg(UC_MIPS_REG_A2)),
                       None, V.stubs[_nm], V.stubs[_nm])
 stk = O.alloc(64, bytes(64))
+NREGS = 20 * 6 + 5 + 1 + 2 + 2 + 32 + 1      # stock 0x27624..0x27780: the register writes of tisp_adr_process itself
+if a.session:
+    for _s in ("tisp_adr_process", "t21_adr_regs", "t21_adr_skip"):
+        if _s not in O.symaddr: sys.exit("oracle: our object has no %s" % _s)
+    OSEC = [(O.secbase[i], s["sh_size"], s.name) for i, s in enumerate(O.elf.iter_sections())
+            if i in O.secbase and s["sh_size"] and re.match(r"\.(data|bss)", s.name)] if isinstance(O.secbase, dict) else \
+           [(O.secbase[i], s["sh_size"], s.name) for i, s in enumerate(O.elf.iter_sections())
+            if O.secbase[i] and s["sh_size"] and re.match(r"\.(data|bss)", s.name)]
+def osnap(): return {b: O.read(b, n_) for b, n_, _ in OSEC}
+def skipw(v=None):
+    if v is not None: O.write(O.symaddr["t21_adr_skip"], struct.pack("<I", v))
+    return struct.unpack("<I", O.read(O.symaddr["t21_adr_skip"], 4))[0]
+def quiet(fn, left, what):
+    """a call of ours that may change nothing but t21_adr_skip (-> LEFT); returns (faults, its call log)"""
+    k = skipw(); s0 = osnap(); LOG[id(O)] = []; r = O.call(fn); lg = LOG[id(O)]; f = []
+    if r.stop: f.append("%s: stop %s" % (what, r.stop))
+    if skipw() != left: f.append("%s: t21_adr_skip %d -> %d" % (what, k, skipw()))
+    c = skipw(); skipw(k); s1 = osnap(); skipw(c)
+    f += ["%s: %s changed" % (what, nm) for b, _, nm in OSEC if s0[b] != s1[b]]
+    return f, lg
+SES = [0, 0, 0]       # quiet calls, fourth calls, register repeats
 MARK = {id(e): e.heap_ptr for e in (V, O)}
 X = [a.seed or 1]
 def nx():
@@ -270,10 +301,16 @@ if os.environ.get("PROF"):
     import collections
     from emu_prof import Prof, funcs
     PROF = {id(e): Prof(e, funcs(p, e)) for e, p in ((V, a.vendor), (O, a.ours))}; PSUM = {id(V): collections.Counter(), id(O): collections.Counter()}
+LOAD = {}
+if a.scene:
+    for o in OBJ:
+        LOAD[o[0]] = v_ = rd(V, o); w2 = rd(O, o)
+        if any(x != y for x, y in zip(v_, w2)): print("scene: load-time content of %s differs (%d words)" % (o[0], sum(x != y for x, y in zip(v_, w2))))
 TPW = TPO[3] // 4; TPB = TP_BIN // 4
 for n in range(a.n):
     DIV0[0] = False; OOB[0] = False; KNOT[0] = False; UNIF[0] = False; RD[0] = nx()
     img = {o[0]: [word() for _ in range(o[3] // 4)] for o in OBJ}
+    if a.scene: img = {o[0]: list(LOAD[o[0]]) for o in OBJ}
     tp = img["tparams"]
     if BINW:
         for i, w in enumerate(BINW):
@@ -310,6 +347,15 @@ for n in range(a.n):
             elif o in STATS or nx() % a.redraw == 0: ws.append(word())
             else: ws.append(wv)
         st[o[0]] = ws
+    if a.scene:
+        px = w_ * h_ // 4; pk = [(8 + nx() % 496, 2 + nx() % 90) for _ in range(1 + nx() % 3)]
+        raw = [sum(max(0, 1000 - 1000 * abs(i - c) // (3 * d)) for c, d in pk) + nx() % 8 for i in range(512)]
+        st["adr_hist"] = [min(0xfff, x * 0xffff // (sum(raw) or 1)) for x in raw]      # 12-bit bins
+        st["tisp_adr_ev_now"][0] = 1024 << nx() % 12
+        for b in range(20):
+            sh_ = [1 + nx() % 1000 for _ in range(5)]
+            st["adr_block_hist"][5 * b:5 * b + 5] = [x * 255 // sum(sh_) for x in sh_]      # 8-bit bins
+            st["adr_block_y"][b] = nx() % 256 * (px // 20) & 0xffffff
     for nm, nv in (("adr_ev_list", "tisp_adr_ev_now"), ("defog_ev_list", "tisp_defog_ev_now")):
         if n % 4 == 2 and nm in st and nv in st:     # every 4th state: a sorted EV list with an equal knot pair, EV near it
             ev_ = sorted(nx() >> (nx() % 24) for _ in range(9)); j_ = 1 + nx() % 8; ev_[j_] = ev_[j_ - 1]
@@ -329,7 +375,15 @@ for n in range(a.n):
             from ko_emu import STACK_TOP
             e.write(STACK_TOP - 0x9000, bytes([int(os.environ["STACKFILL"], 0)]) * 0x8000)
         if PROF: PROF[id(e)].c.clear()
-        r_ = e.call(a.func) if e is V else e.call("L_" + a.func, 0, 0, 0, 0, stack_args=(stk,))
+        sf = []
+        if a.session and e is O:
+            skipw(2)
+            for k_ in (1, 0):
+                f_, lg_ = quiet(a.func, k_, "call %d" % (2 - k_)); sf += f_; SES[0] += 1
+                if lg_: sf.append("call %d: %d trapped calls" % (2 - k_, len(lg_)))
+            LOG[id(O)] = []
+        if a.session: r_ = e.call(a.func)
+        else: r_ = e.call(a.func) if e is V else e.call("L_" + a.func, 0, 0, 0, 0, stack_args=(stk,))
         if PROF: PCUR[id(e)] = collections.Counter(PROF[id(e)].c)
         out = {o[0]: rd(e, o) for o in OBJ}
         res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, [x for x in LOG[id(e)] if x[0] not in NOCMP], r_.insns))
@@ -340,6 +394,10 @@ for n in range(a.n):
             pc = e.get_reg(UC_MIPS_REG_PC); fa = max((x for x in CODE[id(e)] if x <= pc), default=0)
             print("case %d %s: %d insns, stop %s, %d calls, pc %s+%#x" % (n, "VO"[e is O], r_.insns, r_.stop, len(LOG[id(e)]),
                   CODE[id(e)].get(fa, "?"), pc - fa), flush=True)
+    if sf:
+        bad += 1; cv["session-diff"] = cv.get("session-diff", 0) + 1
+        if bad <= a.show: print("case %d session: %s" % (n, "; ".join(sf[:6])))
+        continue
     key = "mode" if n % 4 else "rndsize"; cv[key] = cv.get(key, 0) + 1
     for k in (0, 1):
         if res[k][0] is not None: stops["%s:%s" % ("VO"[k], res[k][0])] = stops.get("%s:%s" % ("VO"[k], res[k][0]), 0) + 1
@@ -365,6 +423,19 @@ for n in range(a.n):
                   n, w_, h_, res[0][0], res[1][0], len(lv), len(lo), j, lv[j] if j < len(lv) else "-",
                   lo[j] if j < len(lo) else "-", len(d), "; ".join(d[:8])))
     else:
+        if a.session and res[0][0] is None:
+            f_, lg_ = quiet("t21_adr_regs", 0, "t21_adr_regs"); SES[2] += 1
+            if len(lg_) != NREGS or lg_ != res[0][2][-NREGS:]: f_.append("t21_adr_regs: %d writes, not those of the stock run" % len(lg_))
+            for e in (V, O): LOG[id(e)] = []
+            r4 = [e.call(a.func) for e in (V, O)]; SES[1] += 1      # the next picture
+            if not (DIV0[0] or OOB[0] or KNOT[0]):
+                l4 = [[x for x in LOG[id(e)] if x[0] not in NOCMP] for e in (V, O)]
+                if r4[0].stop or r4[1].stop or l4[0] != l4[1] or any(norm(V, x) != norm(O, y) for o in OBJ if o[0] != "tparams"
+                        for x, y in zip(rd(V, o), rd(O, o)) if x != y): f_.append("call 4 differs from stock")
+            if f_:
+                bad += 1; cv["session-diff"] = cv.get("session-diff", 0) + 1
+                if bad <= a.show: print("case %d session: %s" % (n, "; ".join(f_[:6])))
+                continue
         cv["equal"] = cv.get("equal", 0) + 1
         INS[0] += res[0][3]; INS[1] += res[1][3]     # openimp #1482: cost of the equal cases
         if PROF: PSUM[id(V)].update(PCUR[id(V)]); PSUM[id(O)].update(PCUR[id(O)])
@@ -387,4 +458,7 @@ print("oracle_t21_adr_deep %s: %d cases, %d mismatches; vendor insns run %s; cov
       a.func, a.n, bad, ", ".join(cov), " ".join("%s:%d" % kv for kv in sorted(cv.items())), stops or "-"))
 if os.environ.get("COVOUT"):      # executed vendor instruction addresses (module .text offsets), for merging shards
     open(os.environ["COVOUT"], "w").write("".join("%x\n" % (x - V.secbase[secidx[".text"]]) for x in sorted(SEEN)))
+if a.session: print("session: %d left-out calls, %d register repeats (%d writes each), %d next pictures" % (SES[0], SES[2], NREGS, SES[1]))
+if cv.get("equal", 0) < int(os.environ.get("MIN_COMPARED", 0)):
+    print("oracle_t21_adr_deep: blind run, only %d states compared" % cv.get("equal", 0)); sys.exit(1)
 sys.exit(1 if bad else 0)

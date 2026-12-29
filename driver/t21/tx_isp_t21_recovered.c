@@ -24024,6 +24024,7 @@ static void t21_ae_session_start(u32 height, u32 width)
 	t21_ae_start.armed = 0;
 	t21_ae_start_first = false;
 	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);
+	t21_adr_skip = 0;	/* a session that ended before its second ADR run leaves none for this one */
 	if (!t21_ae_keep_start(&t21_aek, width, height, lps, ACCESS_ONCE(t21_ae_session_keep) != 0))
 		return;
 	t21_ae_keep_load(&t21_aek, res, exp[2], exp[3], exp[4]);
