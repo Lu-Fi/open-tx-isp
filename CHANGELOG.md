@@ -5,6 +5,13 @@ Newest first, grouped by date. Everything listed was device-tested on the SoC na
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
 
+## 2026-12-29: /proc/jz/sensor: unknown sizes read as empty files on every SoC (openimp #2083)
+- `width`, `height`, `fps`, `min_fps` and `max_fps` print nothing for a word of 0, as the stock `sinfo_show` (T32 0x1388..0x141c); so far
+  only on T32 / T33. The vendor view then falls back to the values of the sensor module.
+- Two sensors of one model: the second no longer creates the same directory again (kernel warning). No directory is removed
+  under the lock that a reader takes.
+- Test: `t32_sinfo_2083_check` (10 mutants).
+
 ## 2026-12-29: T32 T33 buffers and lists of the 3A / IQ blocks (openimp #2185)
 - T32: the TMO gets all its buffers before its init runs; without memory it stays off with a log line (stock and ours wrote
   through a NULL pointer). Each reader of `awb_diag_ring` has its own copy. The largest write list of every block is checked at
