@@ -35,7 +35,8 @@ In a thingino build add it to the ISP module parameters:
 The channel size comes from `init_vw` / `init_vh` / `nrvbs` (module parameters, else the vendor bootargs
 `init_vw=` `init_vh=` `nrvbs=`, else the sensor size and 2 buffers). It must equal the size of the application's
 channel 0 (for example 1280x720 on a 720p sensor); a different size is not adopted and the application falls back
-to its own buffers (the reserved region stays unused, an error line names the mismatch).
+to its own buffers (an error line names the mismatch). The reserved region is freed behind the first channel 0 frame:
+the module sets `fs_chn0_paddr` to 0 when the ISP has left it (openimp #2548; older libraries keep it reserved).
 
 Needs an `rmem=` region on the kernel command line, like any T23 setup.
 
