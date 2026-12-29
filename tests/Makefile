@@ -6536,6 +6536,12 @@ CHECK_TARGETS += t23_lows2_2107_check
 t23_lows2_2107_check:
 	python3 ./t23_lows2_2107.py --mutate
 
+# openimp #2107: T23 parameters writable at run time are the reviewed ones; drain wait has an end
+.PHONY: t23_param_modes_2107_check
+CHECK_TARGETS += t23_param_modes_2107_check
+t23_param_modes_2107_check:
+	python3 ./t23_param_modes_2107.py --mutate
+
 # openimp #2108: T23 VIN / VIC / core table bodies as stock (oracle with T23_OEM_KO + T23_CORE_O)
 .PHONY: t23_ops_2108_check
 CHECK_TARGETS += t23_ops_2108_check
