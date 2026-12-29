@@ -123,10 +123,6 @@ extern uintptr_t __ashldi3();
 #ifndef mfc0
 #define mfc0(reg) ({ int __regtrace_mfc0_value; __asm__ volatile ("mfc0 %0, $" str(reg) : "=r"(__regtrace_mfc0_value)); __regtrace_mfc0_value; })
 #endif
-static inline u32 regtrace_mips_rdhwr(unsigned int reg) { u32 value = 0; if (reg == 4) { __asm__ volatile ("rdhwr %0, $4" : "=r"(value)); } return value; }
-#ifndef __builtin_mips_rdhwr
-#define __builtin_mips_rdhwr(reg) regtrace_mips_rdhwr(reg)
-#endif
 static inline void regtrace_write_c0_hwrena(u32 value) { mtc0(value, c0_hwrena); }
 static inline void regtrace_write_c0_status(u32 value) { mtc0(value, c0_status); }
 static inline u32 regtrace_read_c0_status(void) { return (u32)mfc0(c0_status); }
@@ -229,10 +225,6 @@ typedef void *void_iomem_ptr;
 #endif
 #ifndef mfc0
 #define mfc0(reg) ({ int __regtrace_mfc0_value; __asm__ volatile ("mfc0 %0, $" str(reg) : "=r"(__regtrace_mfc0_value)); __regtrace_mfc0_value; })
-#endif
-static inline unsigned int regtrace_mips_rdhwr(unsigned int reg) { unsigned int value = 0; if (reg == 4) { __asm__ volatile ("rdhwr %0, $4" : "=r"(value)); } return value; }
-#ifndef __builtin_mips_rdhwr
-#define __builtin_mips_rdhwr(reg) regtrace_mips_rdhwr(reg)
 #endif
 #ifndef REGTRACE_SYNC_IOB
 #if defined(__mips__)

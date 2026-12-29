@@ -69,19 +69,6 @@ extern int jzgpio_set_func(int port, int func, unsigned long pins, ...);
 })
 #endif
 
-static inline u32 regtrace_mips_rdhwr(unsigned int reg)
-{
-	u32 value = 0;
-
-	if (reg == 4)
-		__asm__ volatile ("rdhwr %0, $4" : "=r"(value));
-	return value;
-}
-
-#ifndef __builtin_mips_rdhwr
-#define __builtin_mips_rdhwr(reg) regtrace_mips_rdhwr(reg)
-#endif
-
 static inline void regtrace_write_c0_hwrena(u32 value)
 {
 	mtc0(value, c0_hwrena);
