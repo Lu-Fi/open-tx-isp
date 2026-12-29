@@ -41,12 +41,14 @@ static int ispcore_activate_module(struct tx_isp_dev *i) { strcat(L, "A"); i->st
 static int tx_isp_core_prepare_prestream(struct tx_isp_dev *i, const char *o) { (void)i; (void)o; strcat(L, "p"); return 0; }
 static int csi_core_ops_init(struct tx_isp_subdev *s, int on) { (void)s; strcat(L, on ? "c" : "?"); return 0; }
 static void tisp_init_again(void) { strcat(L, "g"); }
+static int fail_init;	/* openimp #2609 */
 static int ispcore_core_ops_init(struct tx_isp_subdev *s, int on)
 {
 	(void)s;
 	strcat(L, on ? "I" : "D");
 	if (!on) { dev.state = 2; tisp_initialized = false; return 0; }
 	if (dev.state != 2 || tisp_initialized) return -EINVAL;
+	if (fail_init) { fail_init--; return -12; }
 	memcpy(tispinfo, &dev.sensor->w, 4); data_b2f34 = dev.sensor->h; r804 = dev.wdr_mode ? 0x10 : 0x1c;
 	strcpy(tisp_init_name, dev.sensor_name); tisp_initialized = true; dev.state = 3;
 	return 0;
@@ -86,6 +88,11 @@ int main(void)
 	if (tx_isp_core_init_stale(&dev)) { printf("  FAIL stale in state 4\n"); fails++; }
 #endif
 	dev.state = 3;
+	a.w = 1280; fail_init = 2;	/* the second init fails: the retry still has to run tisp_init_again */
+	for (st = 0; st < 2; st++)
+		if (tx_isp_ispcore_activate_module_complete(&dev) != -12 || strchr(L, 'g')) { printf("  FAIL failed init %d: '%s'\n", st, L); fails++; }
+	run("pIgc", "retry after a failed second init"); run("", "after the retry");
+	dev.state = 1; tisp_initialized = false; run("ApIc", "first init again: no old flag");
 	a.w = 0; run("", "no geometry"); a.w = 2560;
 	run("DpIgc", "stopped"); run("", "after stop");
 	return fails != 0;
@@ -117,7 +124,7 @@ for m in 'core|s/return width != init_width ||/return/' 'core|s/ height != data_
 	'core|s/hw_wdr = !(system_reg_read(0x804) \& 0xc);/hw_wdr = false;/' \
 	'module|s/(tx_isp_uapi_sensor_streaming || tx_isp/(tx_isp/' 'module|s/ tx_isp_uapi_links_streaming ||$//' \
 	'module|s/isp_dev->vin_state == TX_ISP_MODULE_RUNNING || !tx/!tx/' 'module|s/^        ispcore_core_ops_init(core_sd, 0); .*//' \
-	'module|s/^        tisp_init_again();/        ;/' 'core|/^                strlcpy(tisp_init_name/d' 'tuning|s/^	t31_expo_it = ~0u;.*//'; do
+	'module|s/^        tisp_init_again();/        ;/' 'module|s/^    static bool again;.*/    bool again = false;/' 'module|s/^        again = false;$//' 'core|/^                strlcpy(tisp_init_name/d' 'tuning|s/^	t31_expo_it = ~0u;.*//'; do
 	k=$((k + 1)); rm -rf "$t/m"; mkdir "$t/m"; cp "$d/tx_isp_core.c" "$d/tx_isp_module.c" "$d/tx_isp_tuning.c" "$t/m/"
 	g=tx_isp_${m%%|*}.c; sed "${m#*|}" "$d/$g" > "$t/m/$g"
 	cmp -s "$d/$g" "$t/m/$g" && { echo "$n: mutant $k did not apply"; exit 1; }

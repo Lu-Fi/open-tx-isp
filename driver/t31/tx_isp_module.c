@@ -3260,7 +3260,7 @@ static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev)
     struct tx_isp_vic_device *vic_dev;
     struct tx_isp_subdev *csi_sd;
     struct tx_isp_subdev *core_sd;
-    bool again = false;
+    static bool again;      /* stays set until tisp_init_again() ran: this init may fail (openimp #2609) */
     int ret;
 
     if (!isp_dev)
@@ -3335,8 +3335,10 @@ static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev)
         return ret;
     }
 
-    if (again)
+    if (again) {
         tisp_init_again();
+        again = false;
+    }
 
     /* Re-resolve csi_sd in case it was NULL earlier but set during core init */
     if (!csi_sd)
