@@ -27,7 +27,7 @@ need = {
    "xy = t21_fix_point_mult2_64(q, (uint64_t)x_hi << 32 | x_lo, (uint64_t)arg[5] << 32 | arg[4]);",
    "return t21_fix_point_mult2_64(q, xy, (uint64_t)arg[7] << 32 | arg[6]);"),
  "static uint64_t L_tisp_math_exp2(uint32_t x, uint32_t q_in, uint32_t out_shift_in, uint32_t unused_a3, uint32_t unused_csp)\n{": (
-   "const uint32_t *tab = (const uint32_t *)(oem_rodata + 1632);", "uint32_t q = q_in & 0xff, out_shift = out_shift_in & 0xff;",
+   "const uint32_t *tab = t21_pow2_tab;", "uint32_t q = q_in & 0xff, out_shift = out_shift_in & 0xff;",
    "shift = 30 - (x >> (q & 31)) - out_shift;", "if (q < 6) {", "idx = frac << ((5 - q) & 31);",
    "val = lo + (uint32_t)((uint64_t)(tab[idx + 1] - lo) * (frac & ((1u << (sh & 31)) - 1)) >> (sh & 63));",
    "return (uint64_t)30 << 32 | val >> (shift & 31);"),

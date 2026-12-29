@@ -21,8 +21,6 @@ static unsigned char _ccm_d_parameter[36] __attribute__((aligned(4))), _ccm_t_pa
 static unsigned char _ccm_a_parameter[36] __attribute__((aligned(4)));
 static unsigned char cm_in[72] __attribute__((aligned(4))), s_in[72] __attribute__((aligned(4)));
 static uint32_t src[9], dst[9];
-#define T21_OEM_VA_CCM_PARAMETER 0x1900c96cu
-#define LIFT_XLATE(va) ((va) == T21_OEM_VA_CCM_PARAMETER ? (uint32_t)(uintptr_t)ccm_parameter : 0)
 static __always_inline uint32_t t21_ccm_absdiff(uint32_t a, uint32_t b) { return a < b ? b - a : a - b; }
 #include "t21_ccm_leaf.inc"
 static char out[8192];

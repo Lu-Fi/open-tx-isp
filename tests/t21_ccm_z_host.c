@@ -25,8 +25,6 @@ static uint32_t ptr_handle(void *p)
 	return i;
 }
 #define T21_CCM_PTR(p) ptr_handle((void *)(p))
-#define T21_OEM_VA_CCM_PARAMETER 0x1900c96cu
-#define LIFT_XLATE(va) ((va) == T21_OEM_VA_CCM_PARAMETER ? ptr_handle(ccm_parameter) : 0)
 static char log_[4096];
 static unsigned long cs[64];
 static int nconv;

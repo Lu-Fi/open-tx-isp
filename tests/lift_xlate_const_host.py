@@ -22,7 +22,7 @@ ROW = re.compile(r'^\t\{ (0x[0-9a-f]+)u, (\d+)u, \(uintptr_t\)[(\w)]*?&?(\w+)( \
 
 def gen(name, inc, hdr):
     s = open(inc).read()
-    a = s.index('static const struct lift_va { uint32_t va, size; uintptr_t ours; } lift_vamap[] = {')
+    a = s.index('static const struct lift_va { uint32_t va, size; uintptr_t ours; } lift_vamap[] ')
     b = s.index('\n};\n', a)
     rows = []
     for ln in s[a:b].split('\n')[1:]:

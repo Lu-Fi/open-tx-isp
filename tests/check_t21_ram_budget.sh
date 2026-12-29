@@ -1,11 +1,11 @@
 #!/bin/sh
 # check_t21_ram_budget.sh <tx-isp-t21.ko> <readelf>   (openimp #2505)
 #
-# RAM the loaded module keeps (every SHF_ALLOC section but .modinfo and .init*, which the loader frees): at most 647000
-# bytes (642783 on 2026-12-27; stock 615741 by the same sum, the rest are functions stock does not have).  A jump of some 10 KB
+# RAM the loaded module keeps (every SHF_ALLOC section but .modinfo and .init*, which the loader frees): at most 634000
+# bytes (630206 on 2026-12-29; stock 615725 by the same sum, the rest are functions stock does not have).  A jump of some 10 KB
 # is mostly data that only dead functions use: see docs/SIZE.md.  Exit 0 = ok, 1 = too big, 2 = usage.
 [ $# -eq 2 ] && [ -f "$1" ] || { echo "usage: $0 <module.ko> <readelf>" >&2; exit 2; }
-MAX=647000
+MAX=634000
 sum=0
 for h in $("$2" -SW "$1" | sed 's/^ *\[ *[0-9]*\] *//' | awk '$2 ~ /^(PROGBITS|NOBITS|NOTE|MIPS_)/ && $7 ~ /A/ && $1 != ".modinfo" && $1 !~ /^\.init/ { print $5 }'); do
 	sum=$((sum + 0x$h))
