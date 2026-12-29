@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T40 the first open of /dev/tx-isp leaves the subdev slots alone (openimp #2119)
+
+- The first open cleared the whole shared context and filled the slot table again. `tx_isp_notify` walks that table for a sensor or
+  a frame channel, which need no open of `/dev/tx-isp`, and could find it empty for a moment and drop the event. The open clears the
+  rest of the context only. Stock `tx_isp_open` (0x10f34..0x10f3c) clears three words and no slot.
+- Test: `check_t40_open_slots_2119.sh` (red before, 4 mutants). Host proof only.
+
 ## 2026-12-29: the T41 module keeps 139 KB less RAM (openimp #2505)
 
 - Kernels before 5.4 define `inline` as always_inline. The helpers of the AWB, ADR, LCE, AF, MDNS and other headers were in the
