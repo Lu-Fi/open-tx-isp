@@ -25,6 +25,9 @@ if size != 25484: fail('%d bytes in the list, 25484 expected' % size)
 for k, sec in (('BSS', 'bss'), ('DATA', 'data'), ('RODATA', 'rodata')):
     if '\n#define T23_DEAD_%s(n) __attribute__((section(".%s.dead_" #n)))\n' % (k, sec) not in inc: fail('T23_DEAD_%s section' % k)
 if '} t[] T23_DEAD_RODATA(af_params) = {' not in core: fail('the AF table keeps its targets')
+if ' T23_DEAD_RODATA(adr_emu) = {\n\t\tLD_tiziano_adr_init' not in glue: fail('the emulator call table keeps the ADR / defog functions')
+for f in 'adr_param_array_get adr_param_array_set adr_wdr_en g_adr_str_internal defog_param_array_get defog_param_array_set defog_wdr_en g_defog_str_internal'.split():
+    if '&LD_tisp_%s)' % f in rd('tx_isp_t23_adr_oem.inc'): fail('LD_dispatch keeps LD_tisp_%s, no lifted call has it as target' % f)
 if mode.count('[] T23_MODE_DEAD = {') != 1 or mode.count(' T23_MODE_DEAD = {') != 2 or '#define T23_MODE_DEAD __attribute__((section(".rodata.dead_mode")))' not in mode:
     fail('the mode profile table keeps the lifted refreshes')
 m = re.search(r't23_adrlift_scratch_end\[7\] = \{([^}]*)\};\nstatic uint8_t t23_adrlift_scratch\[(\d+)\] __aligned\(32\);', glue)
@@ -86,7 +89,7 @@ if [ "${1:-}" = --mutate ]; then
 	n=0
 	while read -r f m; do
 		[ -n "$f" ] || continue
-		cp "$D/tx_isp_t23_dead_data.inc" "$D/tx_isp_t23_core.c" "$D/tx_isp_t23_adr_oem_glue.inc" "$D/tx_isp_t23_mode.c" "$D/tx_isp_t23_ae_oem_glue.inc" "$T/"
+		cp "$D/tx_isp_t23_dead_data.inc" "$D/tx_isp_t23_core.c" "$D/tx_isp_t23_adr_oem_glue.inc" "$D/tx_isp_t23_mode.c" "$D/tx_isp_t23_ae_oem_glue.inc" "$D/tx_isp_t23_adr_oem.inc" "$T/"
 		sed -i "$m" "$T/$f"
 		cmp -s "$D/$f" "$T/$f" && { echo "check_t23_ram_2505: mutant changes nothing: $m"; exit 1; }
 		guard "$T" >/dev/null 2>&1 && { echo "check_t23_ram_2505: mutant survived: $m"; exit 1; }
@@ -97,6 +100,8 @@ tx_isp_t23_core.c s/ T23_DEAD_RODATA(af_params)//
 tx_isp_t23_dead_data.inc /T23_DEAD_BSS(awb_array_r)/d
 tx_isp_t23_dead_data.inc s/T23_DEAD_BSS(adr_hist)/T23_DEAD_BSS(zone_rgbg)/
 tx_isp_t23_dead_data.inc s/"\.bss\.dead_" #n/".bss.dead"/
+tx_isp_t23_adr_oem_glue.inc s/ T23_DEAD_RODATA(adr_emu)//
+tx_isp_t23_adr_oem.inc s/^\tif (func == (uint32_t)(uintptr_t)&LD_tisp_s_adr_str_internal) .*/&\n\tif (func == (uint32_t)(uintptr_t)\&LD_tisp_adr_wdr_en) return 0;/
 tx_isp_t23_mode.c s/refresh_plan T23_MODE_DEAD/refresh_plan/
 tx_isp_t23_adr_oem_glue.inc s/{ 128, 256, 512, 768, 1280, 2304, 3328 }/{ 128, 256, 384, 768, 1280, 2304, 3328 }/
 tx_isp_t23_adr_oem_glue.inc s/scratch\[3328\]/scratch[3200]/
