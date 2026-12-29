@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T23 scaler curve words are worked out as stock (openimp #1911)
+
+- `tisp_msca_para_calc` wrote slope 0 and shift 8 as constants. Stock (0x1886c..0x188f4) works them out from the four
+  curve words of the profile. The 44 different T23 profiles we have with this block all give 0 and 8, so no picture changes;
+  a profile with other points was ignored before.
+- Vendor oracle: 600 cases, 0 mismatches (112 before). Guard: `tests/t23_msca_slope_1911.py` (7 mutants, two of them the old constants).
+
 ## 2026-12-29: T23 module parameters that do harm at run time are read only (openimp #2107)
 
 - All parameters that could be written under `/sys/module/tx_isp_t23/parameters` were checked (73; the stock module has
