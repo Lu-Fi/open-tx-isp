@@ -209,6 +209,7 @@ int main(void)
 
 		t20_ae_last.exposure_log2 = c[i].ev; t20_ae_session_key(&ctx, t20_ae_last.key); pause_ = c[i].pause;
 		split(777, 55, 66); session(); OK(sent_);
+		OK(ctx.cmos.integration_time == ctx.cmos.next.integration_time && ctx.cmos.exposure_log2 == t20_ae_first && ctx.cmos.exposure_log2 == (c[i].probe ? log2_fixed_to_fixed(1499, 0, 16) : c[i].ev));	/* #2606 */
 		if (!c[i].probe) {
 			OK(reg_it == 777 && reg_ag == 55 && reg_dg == 66 && ctx.cmos.next.isp_dgain == 4242 && !t20_ae_start.probe);
 			for (k = 0; k < 8; k++) OK(h[k].integration_time == 777 && h[k].isp_dgain == 4242);
@@ -322,7 +323,7 @@ MUT = [
     (T20F, '	ae->integrator_b = (int32_t)(acc >> 32);\n', '	ae->integrator_b = 1;\n'),
     (T20F, '		tx_isp_ae_start_off(&t20_ae_start, jiffies);\n', ''), (T20F, '	tx_isp_ae_start_on(&t20_ae_start, jiffies, HZ);\n', ''), (T20F, '		t20_ae_last.set = isp->cmos.next;\n', ''),
     (T20F, 'if (!t20_ae_new_session || !t20_ae', 'if (!t20_ae'), (T20F, '	if (!t20_ae_new_session || !t20_ae_session_keep || t20_ae_last.exposure_log2 <= 0 || !set.integration_time ||\n	    memcmp(key, t20_ae_last.key, sizeof(key)))\n', '	if (!t20_ae_new_session || !t20_ae_session_keep || t20_ae_last.exposure_log2 <= 0)\n'),
-    (T20F, 'diff < -(1 << 15) || diff > 1 << 15', '0'), (T20F, '		isp->cmos.history[i] = set;\n', '		;\n'), (T20F, '	isp->cmos.next = set;\n', ''),
+    (T20F, 'diff < -(1 << 15) || diff > 1 << 15', '0'), (T20F, '		isp->cmos.history[i] = set;\n', '		;\n'), (T20F, '	isp->cmos.next = set;\n', ''), (T20F, '	isp->cmos.exposure_log2 = t20_ae_first;\n', ''), (T20F, '	isp->cmos.integration_time = set.integration_time;\n', ''),
     (T20F, '	c->set_integration_time(&c->sbus, set.integration_time, &c->param);\n', ''), (T20F, '	c->set_analog_gain(&c->sbus, set.again_reg, &c->param.sensor_ctx);\n', ''), (T20F, '	c->set_digital_gain(&c->sbus, set.dgain_reg, &c->param.sensor_ctx);\n', ''),
     (T20F, 'set.exposure_log2 = t20_ae_first = t20_ae_log2(lines);', 'set.exposure_log2 = t20_ae_log2(lines);'), (T20F, '		set.integration_time = lines;\n', ''), (T20F, '		memset(&set, 0, sizeof(set));\n', ''),
     (T20F, '#define T20_AES_FIRST	2U', '#define T20_AES_FIRST	3U'), (T20F, 'step > 5 << 16 ? 7 << 16 : step', 'step > 7 << 16 ? 7 << 16 : step'), (T20F, '(7 << 16) - e + (clip ? 1 << 16 : 0), 16, 0), 128, ~0U, T20_AES_WAIT)', '(7 << 16) - e, 16, 0), 128, ~0U, T20_AES_WAIT)'),
