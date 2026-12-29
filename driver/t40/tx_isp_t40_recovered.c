@@ -12792,6 +12792,7 @@ static void regtrace_isp_block_init_retry(const char *where)
  * 0x10, so SLOT0 is the ispcore subdev (the lifted ioctl reads *(slot0+232) regs, *(slot0+268) core priv). The
  * external sensor has no OEM slot (the VIN owns it); it keeps the last free one so the slot loops still reach it. */
 #define REGTRACE_TX_ISP_SUBDEV_SLOT_SENSOR (REGTRACE_TX_ISP_SUBDEV_SLOT0 + 15 * 4)
+#define REGTRACE_TX_ISP_SUBDEV_SLOTS_END (REGTRACE_TX_ISP_SUBDEV_SLOT0 + 16 * 4)
 #define REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET TX_ISP_ABI_T40_SUBDEV_OPS_OFFSET
 #define REGTRACE_TX_ISP_SENSOR_INFO_OFFSET 0x128
 #define REGTRACE_TX_ISP_VIDEO_WIDTH_OFFSET 0x00
@@ -14345,9 +14346,13 @@ static void regtrace_sync_tx_isp_slots(void)
         (uint32_t)(uintptr_t)regtrace_sensor_subdev;
 }
 
+/* First open of /dev/tx-isp.  The slot table stays readable: tx_isp_notify walks it for a sensor or a frame channel that
+ * has no open of /dev/tx-isp.  Stock tx_isp_open clears three words (0x10f34..0x10f3c) and never a slot (openimp #2119). */
 static void regtrace_prepare_tx_isp_context(void)
 {
-    memset(regtrace_tx_isp_context, 0, sizeof(regtrace_tx_isp_context));
+    memset(regtrace_tx_isp_context, 0, REGTRACE_TX_ISP_SUBDEV_SLOT0);
+    memset(regtrace_tx_isp_context + REGTRACE_TX_ISP_SUBDEV_SLOTS_END, 0,
+           sizeof(regtrace_tx_isp_context) - REGTRACE_TX_ISP_SUBDEV_SLOTS_END);
     memset(regtrace_tx_isp_file_shadow, 0, sizeof(regtrace_tx_isp_file_shadow));
     *(uint32_t *)(regtrace_tx_isp_file_shadow + 0x88) = (uint32_t)(uintptr_t)(regtrace_tx_isp_context + 0x0c);
     regtrace_sync_tx_isp_slots();
