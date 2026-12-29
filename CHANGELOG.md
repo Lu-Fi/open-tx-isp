@@ -84,6 +84,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `TX_ISP_T31_TRACE=y` had three undefined symbols as well (a probe message with the addresses of functions that are gone).
 - Test: `t31_exports_2604_check` (every exported name has a definition in the driver).
 
+## 2026-12-29: T40 default bin path is copied, not used as a format (openimp #2610)
+
+- GetDefaultBinPath and SwitchBin without a name passed the application's path to `sprintf` as the format; a path with `%200d` wrote
+  over the kernel stack. Stock does the same, but the slot was only filled since #2134. Both copy with a bound now.
+- The file name handed to SwitchBin always ends within its 64 bytes.
+- Test: `check_t40_bin_path_2610.sh` (red before, 6 mutants) and `user_format_scan.py`. Host proof only.
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
