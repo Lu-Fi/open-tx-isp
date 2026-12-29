@@ -14206,6 +14206,7 @@ static bool t23_algo_awb_on;
 static DECLARE_COMPLETION(t23_algo_ae_comp);
 static DECLARE_COMPLETION(t23_algo_awb_comp);
 static uint32_t t23_aelift_stream_packed(void);  /* ditto */
+static void t23_aelift_stream_off(void);
 static bool t23_aelift_start_pending(void);  /* ditto */
 static unsigned int t23_aelift_frame_ms(void);  /* ditto */
 static uint32_t t23_aelift_last[2];	/* #2529: integration time / again code of the last session, 0 = none */
@@ -16014,6 +16015,8 @@ static int regtrace_t23_call_sensor_stream(int enable, const char *reason)
         uint32_t packed;
 
         regtrace_t23_sensor_streaming = enable ? true : false;
+        if (!enable)
+            t23_aelift_stream_off();	/* #2591 */
         if (enable)
             regtrace_t23_sensor_flip_resync();	/* #829: the core init reset the sensor flip */
         if (enable)

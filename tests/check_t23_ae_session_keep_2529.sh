@@ -17,6 +17,10 @@ guard() {	# another sensor must not get this sensor's exposure
 	body "$1" 'static void regtrace_t23_drop_sensor_caches(void)' | grep -q 'memset(t23_aelift_last, 0, sizeof(t23_aelift_last));'
 }
 
+offguard() {	# the pause starts when the sensor stops (#2591)
+	body "$1" 'static int regtrace_t23_call_sensor_stream(' | grep -A1 'if (!enable)' | grep -q '^            t23_aelift_stream_off();'
+}
+
 model() {	# model <glue.inc>
 	cat > "$W/m.c" <<'EOF'
 #include <stdint.h>
@@ -35,7 +39,11 @@ model() {	# model <glue.inc>
 #define T23_AELIFT_CALL(...) ((void)0)
 #include "../common/tx_isp_ae_start.h"
 #define T23_AES_WAIT 3U
+#define HZ 100
+static unsigned long jiffies = (unsigned long)-150;	/* wraps in the first pause */
 static struct tx_isp_ae_start t23_ae_start;
+static uint8_t oem__AePointPos[8] = { 10 }, oem_sensor_info[156];
+static uint32_t t23_aelift_alloc_again(uint32_t gain, uint16_t *code, uint32_t a, uint32_t b) { (void)a; (void)b; *code = gain ? 99 : 7; return 0; }
 struct regtrace_t23_ev_info { uint32_t line_us; };
 static uint8_t oem__ae_result[24], oem_IspAeFlag[44], oem_total_gain_old[4], oem_again_old[4], oem_tisp_ae_ctrls[176];
 static uint32_t regtrace_t23_source_sensor_width = 1280, regtrace_t23_source_sensor_height = 720, held_fps = 0x10019;
@@ -61,7 +69,7 @@ static int t23_aelift_s_antiflick_locked(uint32_t h) { (void)h; return 0; }
 static void t23x_rec_ae_replay_locked(uint32_t l) { (void)l; }
 EOF
 	grep '^static unsigned int t23_ae_session_keep' "$1" >> "$W/m.c"
-	for f in 'static void t23_aelift_session_keep(' 'static void t23_aelift_session_open(void)' 'static void t23_aelift_start(void)'; do
+	for f in 'static void t23_aelift_stream_off(void)' 'static uint32_t t23_aelift_max_it(void)' 'static void t23_aelift_session_keep(' 'static void t23_aelift_session_open(void)' 'static void t23_aelift_start(void)'; do
 		body "$1" "$f" >> "$W/m.c"
 	done
 	cat >> "$W/m.c" <<'EOF'
@@ -76,6 +84,7 @@ static void ck(const char *n, uint32_t f0, uint32_t it, uint32_t ag, uint32_t dg
 }
 static void run_ae(uint32_t it, uint32_t ag, uint32_t dg, uint32_t code)
 { flag[0] = 0; res[0] = it; res[1] = ag; res[2] = dg; res[3] = 7; t23_aelift_it = it; t23_aelift_again = code; }
+static void pause_(unsigned long t) { t23_aelift_stream_off(); jiffies += t; t23_aelift_session_open(); t23_aelift_start(); }
 int main(void)
 {
 	/* after insmod nothing is carried */
@@ -92,6 +101,15 @@ int main(void)
 	/* a tool that opens and closes the node between two streamers does not lose it */
 	run_ae(500, 1024, 1024, 128);
 	t23_aelift_session_open(); t23_aelift_session_open(); t23_aelift_start(); ck("tool open", 1, 500, 1024, 1024, 500, 128);
+	/* #2591: a night exposure is exact after a pause up to 5 s, the longest lines at gain 1 after a longer one */
+	oem_sensor_info[0x4c] = 2994 & 0xff; oem_sensor_info[0x4d] = 2994 >> 8;
+	run_ae(2994, 8192, 2048, 300); pause_(500); ck("night, 5 s", 1, 2994, 8192, 2048, 2994, 300);
+	if (t23_ae_start.probe || t23_ae_start.brief != 2994) { printf("5 s: probe %u brief %u\n", t23_ae_start.probe, t23_ae_start.brief); bad = 1; }
+	run_ae(2900, 8192, 2048, 300); pause_(501); ck("night, more than 5 s", 1, 2994, 1024, 1024, 2994, 7);
+	if (t23_ae_start.probe != 2994 || t23_ae_start.kept != 2900 * 16) { printf("long: probe %u kept %u\n", t23_ae_start.probe, t23_ae_start.kept); bad = 1; }
+	run_ae(1500, 8192, 1024, 300); pause_(3000); ck("evening, 30 s", 1, 1500, 8192, 1024, 1500, 300);
+	run_ae(2994, 8192, 2048, 300); t23_aelift_session_open(); t23_ae_start.off_valid = 0; t23_ae_start.live = 0; t23_aelift_start();
+	ck("no stream-off seen", 1, 2994, 1024, 1024, 2994, 7);
 	/* another frame rate: line units differ, start from the bin */
 	run_ae(500, 1024, 1024, 128); held_fps = 0x1000f;
 	t23_aelift_session_open(); t23_aelift_start(); ck("other fps", 1, 1, 1024, 1024, 0, 0);
@@ -113,6 +131,7 @@ EOF
 
 if [ $mut -eq 0 ]; then
 	guard "$C" || { echo "$N: FAIL (sensor unbind keeps the last exposure)"; exit 1; }
+	offguard "$C" || { echo "$N: FAIL (the stream-off is not seen)"; exit 1; }
 	model "$G" || { echo "$N: FAIL"; exit 1; }
 	echo "$N: OK"; exit 0
 fi
@@ -136,6 +155,16 @@ m any-fps 's/^	       fps == t23_aelift_init_fps;/	       1;/'
 m every-start 's/if (!ret \&\& fresh \&\& t23_ae_session_keep)/if (!ret \&\& t23_ae_session_keep)/'
 m failed-init 's/if (!ret \&\& fresh \&\& t23_ae_session_keep)/if (fresh \&\& t23_ae_session_keep)/'
 m param-dead 's/if (!ret \&\& fresh \&\& t23_ae_session_keep)/if (!ret \&\& fresh)/'
+m no-on '/tx_isp_ae_start_on(&t23_ae_start, jiffies, HZ);/d'
+m no-off '/tx_isp_ae_start_off(&t23_ae_start, jiffies);/d'
+m probe-word 's/oem_sensor_info + 0x4c/oem_sensor_info + 0x4a/'
+m probe-no-code 's/^		t23_aelift_again = code;$//'
+m probe-no-it 's/^		t23_aelift_it = max_it;$//'
+m probe-no-result 's/^		res\[0\] = max_it;$//'
+m probe-no-gain 's/^		res\[1\] = res\[2\] = 1U << q;$//'
+m kept-no-dgain 's/ \* carry\[2\]) >> q)/) )/'
+sed '/^            t23_aelift_stream_off();/d' "$C" > "$W/c.c"
+offguard "$C" && ! offguard "$W/c.c" || { echo "$N: stream-off call not guarded"; bad=1; }
 sed '/memset(t23_aelift_last, 0/d' "$C" > "$W/c.c"
 guard "$W/c.c" && { echo "$N: mutation 'unbind' NOT caught"; bad=1; }
-[ $bad -eq 0 ] && echo "$N: 13 mutations caught"; exit $bad
+[ $bad -eq 0 ] && echo "$N: 22 mutations caught"; exit $bad
