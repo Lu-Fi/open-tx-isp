@@ -82,6 +82,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   WDR flag to 3476 bytes before `ivdc_threshold_line` instead of `ae_wdr_en` (stock .bss 0x1f26c).
 - Nothing calls the function in this driver yet, so no picture changes.  Test: `t23_ae_wdr_vts_1911_check` (5 mutants).
 
+## 2026-12-29: T31 a failed second core init is made up for, tuning auto-init runs once (openimp #2609)
+
+- When the second core init for another sensor mode (openimp #2599) failed, the next try ran `tisp_init` but not
+  `tisp_init_again`: day bank loaded, night mode still reported, exposure latch of the old session. The flag now stays set
+  until `tisp_init_again` ran. Test: `t31_core_reinit_2599_check` (18 mutants, red on the old code).
+- The one-time tuning auto-init tests its flag again under the lock. Test: `t31_auto_init_2609_check`.
+
 ## 2026-12-29: T31 the colour matrix ends with the session (openimp #2607)
 
 - A CSC set by an application (`SetCsc_Attr`) stayed until the module was reloaded, because the T31 core stays initialised
