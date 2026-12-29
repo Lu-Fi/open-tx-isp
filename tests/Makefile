@@ -6342,6 +6342,15 @@ ORACLES += t31_binoracle_bv1203
 t31_binoracle_bv1203:
 	./t31_binoracle/run.sh bv1203
 
+# openimp #1911: BCSH / sharpen / YDNS parameter ids and tisp_s_wb_mode against the stock module, and the list every
+# gain interpolator value is read from
+.PHONY: t31_binoracle_pa1911 t31_intp_pairs_1911_check
+ORACLES += t31_binoracle_pa1911 t31_intp_pairs_1911_check
+t31_binoracle_pa1911:
+	./t31_binoracle/run.sh pa1911
+t31_intp_pairs_1911_check:
+	sh ./check_t31_intp_pairs_1911.sh --mutate
+
 # openimp #1203: T31 full MDNS parameter block: one refresh at the end with the temper strength (stock loses it)
 .PHONY: t31_mdns_bulk_1203_check
 CHECK_TARGETS += t31_mdns_bulk_1203_check
