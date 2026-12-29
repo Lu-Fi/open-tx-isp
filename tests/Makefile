@@ -6577,3 +6577,9 @@ t40_bin_path_2610_check:
 CHECK_TARGETS += t40_lsc_refused_2612_check
 t40_lsc_refused_2612_check:
 	sh ./check_t40_lsc_refused_2612.sh --mutate ../driver/t40
+
+# openimp #2613: T40 frozen AWB pass, load without device nodes, resend of a refused exposure
+.PHONY: t40_review_2613_check
+CHECK_TARGETS += t40_review_2613_check
+t40_review_2613_check:
+	sh ./check_t40_review_2613.sh --mutate ../driver/t40

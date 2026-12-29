@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T40 frozen white balance, load without device nodes, refused exposure (openimp #2613)
+
+- With a frozen white balance gamma, CCM, ADR, defog and BCSH follow the exposure again, like stock; only the gains stand still.
+- The module load fails and is undone when a device name is taken. Before, the module stayed loaded without any node.
+- An exposure the sensor refuses is sent again three times, then on every 32nd call instead of on every call.
+- Test: `check_t40_review_2613.sh` (red before, 10 mutants). Host proof only.
+
 ## 2026-12-29: T40 refused lens shading mesh stays bypassed over a day/night switch (openimp #2612)
 
 - A tuning bank whose mesh does not fit the picture was bypassed at the stream start only; the first day/night switch started the
