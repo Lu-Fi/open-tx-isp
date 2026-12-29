@@ -3,6 +3,8 @@
 # Vendor tx-isp-t21.ko against our object in Unicorn:
 #  - tisp_sdns_param_array_set, every id (tests/t21pa_sdns.spec): id 0xce refreshes with the SDNS gain key (#1974)
 #  - tisp_clm_param_array_get, every id (tests/t21pa_clm.spec): id 0x153 copies the shift word itself (#1975)
+#  - tisp_s_wb_mode, every mode and wrong ones (tests/t21pa_wbmode.spec): a mode of 10 and up returns 0 and sets
+#    awb_moa like stock (#1203)
 #  - isp_core_tunning_unlocked_ioctl (tools/ko_emu/oracle_t21_tun_ioctl.py): no id is answered without the
 #    dispatcher, -515 is 0, only a get copies back (#1971); ours only: sensor fps word with denominator 0 is
 #    refused (#1979, beyond vendor)
@@ -29,7 +31,7 @@ tab() {	# tab <spec> <object> <cases>: 0 = equal, 1 = mismatches, 2 = did not ru
 	python3 "$BO" "$KO" "$2" "$H/t21pa_$1.spec" --n "$3" > "$W/t.$$" 2>&1; out=$(tail -1 "$W/t.$$")
 	case "$out" in *" 0 mismatches") return 0 ;; *" mismatches") return 1 ;; *) return 2 ;; esac
 }
-for s in sdns clm; do
+for s in sdns clm wbmode; do
 	tab $s "$T21_RECOVERED_O" "${N_T21:-600}" || { echo "$N: FAILED (oracle $s: $out)"; exit 1; }
 	echo "$N: $s ok ($out)"
 done
@@ -46,17 +48,17 @@ if [ $brc = 3 ]; then
 fi
 [ $brc = 0 ] || { tail -3 "$W/probe.log"; echo "$N --mutate: FAILED (the tree does not build)"; exit 1; }
 k=0; n=0; j=0; J=${HO_JOBS:-4}
-mutant1() {	# <kind: sdns|clm|tun|fps> <label> <file below driver/t21> <sed script>
+mutant1() {	# <kind: sdns|clm|wbmode|tun|fps> <label> <file below driver/t21> <sed script>
 	M=$W/j$n/m; mkdir -p "$M/driver/t21"
 	for e in "$R"/*; do [ "$(basename "$e")" = driver ] || ln -s "$e" "$M/"; done
 	for e in "$R"/driver/*; do [ "$(basename "$e")" = t21 ] || ln -s "$e" "$M/driver/"; done
 	cp -a "$R/driver/t21/." "$M/driver/t21/"
 	sed -i "$4" "$M/driver/t21/$3"
 	if cmp -s "$M/driver/t21/$3" "$R/driver/t21/$3"; then echo "$N: mutation $2 did not change $3"; return; fi
-	case $1 in sdns | clm) fl= ;; *) fl=--noinline ;; esac
+	case $1 in sdns | clm | wbmode) fl= ;; *) fl=--noinline ;; esac
 	sh "$B" $fl "$M" "$M.o" > "$M.log" 2>&1 || { echo "$N: mutation $2 does not build"; tail -3 "$M.log"; return; }
 	case $1 in
-	sdns | clm)
+	sdns | clm | wbmode)
 		python3 "$BO" "$KO" "$M.o" "$H/t21pa_$1.spec" --n 300 > "$M.out" 2>&1; out=$(tail -1 "$M.out")
 		case "$out" in *" 0 mismatches") ;; *[1-9]*" mismatches") echo "$N: mutation $2 killed ($out)"; return ;; esac ;;
 	tun | fps)
@@ -74,6 +76,10 @@ mutant sdns sdns_key_roi_weight $U 's/\t\ttisp_sdns_all_reg_refresh(sdns_gain_ol
 mutant sdns sdns_last_size $U 's/\t\tmemcpy(&sdns_c_flu_npv_array, (void \*)src, 64);/\t\tmemcpy(\&sdns_c_flu_npv_array, (void *)src, 60);/'
 mutant clm clm_shift_source $U 's/        src = &tiziano_clm_lut_shift;/        src = tiziano_clm_h_lut;/'
 mutant clm clm_shift_len $U '/        src = &tiziano_clm_lut_shift;/{n;s/len = 4;/len = 8;/}'
+WB='/^int32_t tisp_s_wb_mode(int32_t mode, int32_t val1, int32_t val2)$/,/^}/'
+mutant wbmode wb_wrong_mode_einval $U "${WB}s/^\tgoto out;/\treturn -EINVAL;/"
+mutant wbmode wb_wrong_mode_stored $U "${WB}{s/^    if ((u32)mode >= 10) {/    if ((u32)mode >= 11) {/}"
+mutant wbmode wb_moa_not_set $U "${WB}s/^    awb_moa = 1;/    awb_moa = 0;/"
 S='/^static long isp_core_tunning_unlocked_ioctl(struct file \*file, unsigned int cmd,$/,/^}/'
 mutant tun zone_answered_here $U "${S}s/\t\tif (buf\[0\]) {/\t\tif (buf[0] \&\& buf[1] == 0x08000030) {\n\t\t\tret = 0;\n\t\t} else if (buf[0]) {/"
 mutant tun restart_code_kept $U "${S}s/\tif (ret == -515)/\tif (ret == -516)/"
