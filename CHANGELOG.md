@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T23 sensor list, attribute sync and slake as stock (openimp #2108)
+
+- The sensor list is walked under its mutex when a client asks for an input (stock 0x4978): a register or release of
+  another client at the same time could make the walk follow a freed entry.
+- A sync without an attribute clears the attribute copy of the VIC and CSI device and returns 0 (stock 0x1604, 0x56c4);
+  ours returned -ENODEV and kept the old copy. The VIC slake changes its state under the device mutex (stock 0x1a08).
+- A sensor driver without an owning module (built into the kernel) is accepted (stock 0x48a8). The empty
+  `request_module("")` is gone; the stock call with the bare sensor name is not taken over (BEYOND_VENDOR).
+- The core and IVDC sub-devices hold the operations of their /proc nodes at +0x34 instead of two clock names.
+- Vendor oracle: 1500 cases, 0 mismatches. Guard: `tests/t23_sensor_ops_2108.py` (12 mutants, red on the old code).
+- README: what `/proc/jz/isp` does not offer compared with stock, and what `frame_path=1` leaves out around a flip.
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
