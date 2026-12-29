@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T40 a night exposure is not used after a long pause (openimp #2533, #2591, beyond vendor)
+
+- A session starts with the exposure of the last one. After a night exposure (more than 8 x the start lines at gain 1) and a pause
+  of more than 5 s the light may be on by now: the session starts with the start lines at gain 1, the first statistics choose the
+  exposure, and the exact old one comes back if the room is still dark. The same rule as on T10 to T33. A pause of up to 5 s keeps
+  the exact exposure as before; `ae_session_keep=0` is the stock start.
+- Test: `t40_ae_session_2533.py`, 54 mutants, with a closed loop over five light levels. Host proof only, no camera run yet.
+
 ## 2026-12-29: the T21 module keeps 14 KB less RAM (openimp #2505)
 
 - 12 KB: a copy of the stock `.rodata` and the address map of the lifted code stayed in the module for two tables, three names and
