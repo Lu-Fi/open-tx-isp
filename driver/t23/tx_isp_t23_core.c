@@ -51070,7 +51070,7 @@ int32_t tiziano_ae_init_exp_th(void)
 }
 
 /*
- * The eleven AE request words of the active tuning bank.  Word 7 is the
+ * The eleven AE request words (IspAeFlag).  Word 7 is the
  * reload request that t23_ae_bank_flags names, word 8 selects the WDR
  * parameter bank (read by tiziano_ae_para_addr); words 2 and 3 are left
  * untouched and the stock body raises the other update requests.
@@ -51101,12 +51101,12 @@ struct t23_flicker_sensor {
     uint8_t reserved_000[0x30];
     uint32_t packed_fps;		/* 0x30 */
     uint8_t reserved_034[0x48 - 0x34];
-    uint16_t frame_height;		/* 0x48 */
-    uint16_t frame_width;		/* 0x4a */
+    uint16_t frame_width;		/* 0x48: line length */
+    uint16_t frame_height;		/* 0x4a: lines (VTS) */
 };
 
 /*
- * OEM AE WDR enable: raise the tuning-bank update requests, store the WDR
+ * OEM AE WDR enable: raise the AE update requests, store the WDR
  * mode in both flag words, publish the current sensor timing and geometry as
  * the deflicker context, rebuild the exposure table and reload the AE
  * hardware parameters for both channels.
@@ -51115,25 +51115,23 @@ struct t23_flicker_sensor {
 static int tisp_ae_wdr_en(int enable)
 {
     struct t23_ae_wdr_request *request =
-        (struct t23_ae_wdr_request *)((char *)tparams + 0x32bc);
+        (struct t23_ae_wdr_request *)(void *)IspAeFlag;	/* stock .data 0x342bc */
     struct t23_flicker_ctx *flicker =
         (struct t23_flicker_ctx *)(void *)_flicker_t;
     const struct t23_flicker_sensor *sensor =
         (const struct t23_flicker_sensor *)(const void *)sensor_info;
-    uint32_t *wdr_mode_word =
-        (uint32_t *)((char *)&ivdc_threshold_line - 3476);
     uint32_t packed_fps, frame_height, frame_width;
 
-    BUILD_BUG_ON(sizeof(*request) != 0x2cU);
+    BUILD_BUG_ON(sizeof(*request) != sizeof(IspAeFlag));
     BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, flicker_hz) != 0x00);
     BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, packed_fps) != 0x04);
     BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, frame_height) != 0x08);
     BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, frame_width) != 0x0c);
     BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, packed_fps) != 0x30);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_height) != 0x48);
-    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_width) != 0x4a);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_width) != 0x48);	/* 0x49ca4: a3, ctx + 12 */
+    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_height) != 0x4a);	/* 0x49cac: a2, ctx + 8 */
 
-    regtrace_t23_ae_wdr_en = enable ? 1U : 0U;
+    regtrace_t23_ae_wdr_en = (uint32_t)enable;	/* stock ae_wdr_en, .bss 0x1f26c */
 
     request->request[0] = 1;
     request->request[1] = 1;
@@ -51144,7 +51142,6 @@ static int tisp_ae_wdr_en(int enable)
     request->request[9] = 1;
     request->request[10] = 1;
     request->request[T23_AE_REQ_RELOAD] = 0;
-    *wdr_mode_word = (uint32_t)enable;
 
     packed_fps = sensor->packed_fps;
     frame_height = sensor->frame_height;
