@@ -69,7 +69,7 @@ Defaults of `tx-isp-t23.ko` in the release candidate. The switches are `0644` mo
 | `msca_restart_skip` | 1 | No MSCA reload on STREAMON of a still-enabled output with unchanged geometry |
 | `msca_session_release` | 1 | An ISP STREAMON with the input stopped switches off MSCA outputs left enabled and clears their FIFOs |
 | `msca_scratch` | 1 | STREAMOFF parks a kept MSCA output on a scratch area at the tail of the ISP buffer (900 KiB at 720p), QBUFs of a parked channel are held until STREAMON, the input waits until the scratch address was consumed. Read-only counters `msca_scratch_parks`, `_frames`, `_deferred`, `_skips`, `_settle_timeouts`, `_settle_ticks_max`. 0 = off (first thing to try if a stop/start hangs) |
-| `chan_stop_drain` | 21 | STREAMOFF waits up to N x 10 ms until the channel's queued buffers have left the hardware (stock: 21); 0 = no wait. Counters `chan_drain_waits`, `chan_drain_timeouts`, `chan_drain_ticks_max` |
+| `chan_stop_drain` | 21 (read-only, load time) | STREAMOFF waits up to N (at most 100) x 10 ms until the channel's queued buffers have left the hardware (stock: 21); 0 = no wait. Counters `chan_drain_waits`, `chan_drain_timeouts`, `chan_drain_ticks_max` |
 | `qbuf_cache_inv` | 1 | QBUF invalidates the buffer's cache lines before its addresses reach the FIFO (as stock); 0 = off (debug) |
 | `source_af` | 1 (read-only) | AF statistics chain of the stock module: AF block, AF interrupt and the AF getters/setters. 0 = AF off and the controls unrouted. No measurable CPU or interrupt cost |
 | `source_ae_oem` | 1 (read-only) | Lifted vendor AE (default since 2026-10-03) |
