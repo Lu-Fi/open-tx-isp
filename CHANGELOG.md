@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T40 HLDC record has a lock (openimp #2613, point 4)
+
+- A second stream start frees and allocates the 32-byte HLDC record (#2127). `SetHLDCAttr`, the record set and get of the tuning
+  tool and the day/night refresh used it without a lock and could write into freed memory; two of them at once could mix their
+  coefficients. All of them hold one innermost mutex now, from the look at the pointer to the last register write.
+- Record set and get without a record (HLDC off in the tuning bin) return -1; stock goes through the NULL pointer.
+- Test: rule for the HLDC record in `t40_lock_order_2120.py` (red before, 10 new mutants). Host proof only, the race was not
+  reproduced.
+
 ## 2026-12-29: T40 frozen white balance, load without device nodes, refused exposure (openimp #2613)
 
 - With a frozen white balance gamma, CCM, ADR, defog and BCSH follow the exposure again, like stock; only the gains stand still.
