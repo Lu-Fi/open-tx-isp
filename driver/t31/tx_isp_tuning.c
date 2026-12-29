@@ -9722,7 +9722,8 @@ int isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, void __
         pr_info("*** BINARY NINJA REFERENCE: Skipping auto-initialization - no hardware reset during tuning setup ***\n");
 
         /* Enable tuning and mark auto-init as done */
-        ourISPdev->tuning_enabled = 3;
+        if (!auto_init_done)            /* the other one may have done it meanwhile (openimp #2609) */
+            ourISPdev->tuning_enabled = 3;
         auto_init_done = true;
         pr_info("isp_core_tunning_unlocked_ioctl: ISP tuning auto-enabled for V4L2 controls (permanent)\n");
         mutex_unlock(&auto_init_lock);
