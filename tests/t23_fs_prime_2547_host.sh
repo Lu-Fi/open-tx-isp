@@ -4,6 +4,8 @@
 # zeratul_ignore_first_time).  A first client with another picture or buffer count must get its own queue (it got
 # QBUF -EINVAL), a client that fits the prime must keep the running one.  Host model around the real driver text
 # (open / set_fmt / reqbufs / qbuf / streamon / release and the fast-start glue) on a fake ISP pad.
+# #2548: fs_chn0_paddr keeps the refused range until the output has left it (first finished frame elsewhere, seen by
+# the channel 0 part of the core interrupt before the frame is handed out), then reads 0.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t23}; c=$d/tx_isp_t23_core.c; i=$d/tx_isp_t23_fast_start.inc
 CC=${HOSTCC:-cc}
@@ -30,8 +32,15 @@ gen() { # core, inc
 		'static __always_inline long t23_vfc_reqbufs(' 'static __always_inline long t23_vfc_qbuf(' 'static __always_inline long t23_vfc_streamon('; do
 		blk "$1" "$f"
 	done
-	for f in 'static int t23_fs_first(' 'static int t23_fs_fmt_fits(' 'static int t23_fs_drop(' \
+	grep -q '^static void t23_fs_ch0_frame(uint32_t y, uint32_t uv)$' "$2" ||
+		echo 'static void t23_fs_ch0_frame(uint32_t y, uint32_t uv) { (void)y; (void)uv; }'
+	for f in 'static void t23_fs_ch0_frame(' 'static int t23_fs_first(' 'static int t23_fs_fmt_fits(' 'static int t23_fs_drop(' \
 		'static int t23_fs_check_fmt(' 'static int t23_fs_check_count('; do blk "$2" "$f"; done
+	# the channel 0 part of the core interrupt, on a model of the done FIFO
+	echo 'static void isr_ch0(uintptr_t sd, uintptr_t fsd) { uint32_t ev[7] = { 0 }, uv, n; uintptr_t r;'
+	awk '/^int32_t ispcore_interrupt_service_routine\(uintptr_t sd\)$/{p=1} p&&/0xd13c/{q=1} q{print} q&&/^\t\t}$/{exit}' "$1" |
+		sed 's/FC32(r, /HWR(/g; s/ISR_REGS(sd)/0/g'
+	echo '}'
 }
 cat > "$t/head.c" <<'M'
 #include <stdio.h>
@@ -93,11 +102,27 @@ int frame_channel1_width, frame_channel1_height, frame_channel1_nrvbs;
 int frame_channel2_width, frame_channel2_height, frame_channel2_nrvbs, fs1_zbuffer_type, fs2_zbuffer_type;
 static unsigned regtrace_t23_source_sensor_width = 1280, regtrace_t23_source_sensor_height = 720;
 static int t23_fs_primed, t23_fs_kmode, t23_fs_cnt[6][3], t23_fs_ch0_open;
+static uint32_t t23_fs_chn0_paddr, t23_fs_refused_end;
+#define T23_ISR_FIFO_MAX 64
 static struct file t23_fs_kf_ch0;
 static void t23_fs_wait_prime(struct file *f) { (void)f; }
 static void __fill_v4l2_buffer(void *s, void *d) { (void)s; (void)d; }
 /* the ISP side of the pad */
 static struct { int on, starts, stops, fmts; uint32_t fmt[28], addr[16]; int n; } hw;
+static struct { uint32_t y[8], uv[8]; int n, rd; } done;	/* the UV read pops the entry */
+static uint32_t dummy_reg, at_frame, got_y; static int frames;
+static uint32_t *hwr(uint32_t o)
+{
+	static uint32_t v;
+	switch (o) {
+	case 0xd13c: v = done.rd == done.n; break;
+	case 0xd158: v = done.uv[done.rd++]; break;
+	case 0xd138: v = done.y[done.rd - 1]; break;
+	default: return &dummy_reg;
+	}
+	return &v;
+}
+#define HWR(o) (*hwr(o))
 static int tx_isp_send_event_to_remote(void *pad, uint32_t ev, void *p)
 {
 	uint32_t *f = p;
@@ -107,6 +132,7 @@ static int tx_isp_send_event_to_remote(void *pad, uint32_t ev, void *p)
 		f[5] = f[1]; f[6] = f[1] * ((f[2] + 15) & ~15u) * 3 / 2; memcpy(hw.fmt, f, 0x70); hw.fmts++; break;
 	case 0x3000003: hw.on = 1; hw.starts++; break;
 	case 0x3000004: hw.on = 0; hw.n = 0; hw.stops++; break;
+	case 0x3000006: frames++; got_y = f[2]; at_frame = t23_fs_chn0_paddr; break;
 	case 0x3000005: hw.addr[hw.n++ & 15] = FC32X(p, 8); break;
 	}
 	return 0;
@@ -148,7 +174,7 @@ static void prime(void)
 	r = frame_channel_open(0, &t23_fs_kf_ch0); t23_fs_ch0_open = 1;
 	r |= sf(fmt(1280, 720, 1280, 720)); r |= req(2);
 	for (i = 0; i < 2; i++) r |= qb(i, PA + i * PSZ, PSZ);
-	r |= son(); t23_fs_kmode = 0; seg = 0; t23_fs_primed = 1;
+	r |= son(); t23_fs_kmode = 0; seg = 0; t23_fs_primed = 1; t23_fs_chn0_paddr = PA;
 	CK(!r && hw.on && hw.n == 2, "the model does not prime");
 }
 /* one library start: open, SET_FMT, REQBUFS, QBUF, STREAMON; 1 = the user's queue runs, 2 = the prime runs */
@@ -162,6 +188,15 @@ static int client(uint32_t *f, int n, uint32_t len)
 	if (hw.n == n && hw.addr[0] == a) return 1;
 	return hw.addr[0] == PA && hw.addr[1] == PA + PSZ && hw.n == 2 ? 2 : 0;
 }
+/* one finished frame: the interrupt, then what the library reads behind the frame it gets */
+static uint32_t frame(uint32_t y, uint32_t uv)
+{
+	static uint32_t fsd[0x80 / 4];
+	int n = frames;
+	done.y[0] = y; done.uv[0] = uv; done.n = 1; done.rd = 0; isr_ch0(0, (uintptr_t)fsd);
+	CK(frames == n + 1 && got_y == y, "frame lost"); return at_frame;
+}
+#define UV(w, h) ((w) * (((h) + 15u) & ~15u))
 static void run(void)
 {
 	uint32_t *f; int r;
@@ -187,6 +222,24 @@ static void run(void)
 	case 12: r = client(fmt(1264, 720, 0, 0), 2, 1264 * 720 * 3 / 2); CK(r == 1, "narrower buffer without a crop"); break;
 	case 13: CK(t23_fs_first(1, CH) == 1, "the first setup is not seen");
 		chan_mem[0x2c0 / 4] = 1; CK(!t23_fs_first(1, CH), "channel 1 taken for the primed one"); break;
+	case 14: /* refused format: the range is the ISP's until a frame ends in the user's buffer */
+		CK(frame(PA, PA + UV(1280, 720)) == PA && frame(PA + PSZ, PA + PSZ + UV(1280, 720)) == PA, "value lost while primed");
+		r = client(fmt(640, 360, 1280, 720), 2, 353280); CK(r == 1 && t23_fs_chn0_paddr == PA, "value gone at the drop");
+		CK(frame(PA, PA + UV(1280, 720)) == PA && frame(PA + PSZ, PA + PSZ + UV(1280, 720)) == PA, "first / last prime buffer taken for free");
+		CK(frame(0, 0) == PA, "an empty FIFO word taken for a frame");
+		CK(frame(0x3700000u, PA + PSZ) == PA, "UV still in the prime");
+		CK(frame(PA, 0x3700000u) == PA, "Y still in the prime");
+		CK(frame(0x3700000u, 0x3700000u + UV(640, 360)) == 0, "value kept, or cleared after the frame was handed out");
+		CK(frame(PA, PA + UV(1280, 720)) == 0 && frame(0x3700000u + 353280u, 0x3800000u) == 0, "value came back"); break;
+	case 15: /* refused count: same; the frame right behind the last primed byte is not the prime's */
+		r = client(fmt(1280, 720, 1280, 720), 3, PSZ); CK(r == 1 && t23_fs_chn0_paddr == PA, "count: value gone at the drop");
+		CK(frame(PA + 2 * PSZ - 8, PA + 2 * PSZ - 8) == PA, "count: end of the prime"); CK(frame(PA + 2 * PSZ, PA + 3 * PSZ) == 0, "count: value kept"); break;
+	case 16: /* adopted prime: the value stays, whatever finishes */
+		r = client(fmt(1280, 720, 1280, 720), 2, PSZ); CK(r == 2, "adopt"); frame(PA, PA + UV(1280, 720));
+		CK(frame(0x3700000u, 0x3800000u) == PA, "value of an adopted prime cleared"); break;
+	case 17: /* height not a multiple of 16: the range has the aligned one */
+		frame_channel_height = 360; frame_channel_width = 640; r = client(fmt(1280, 720, 1280, 720), 2, PSZ); CK(r == 1, "360 line prime");
+		CK(frame(PA + 2 * 353280u - 8, PA + 2 * 353280u - 8) == PA, "aligned height"); CK(frame(0x3700000u, 0x3800000u) == 0, "360: value kept"); break;
 	}
 	CK(!badcopy, "kernel copy without KERNEL_DS"); CK(!t23_fs_lock.held && !seg, "lock / segment left");
 	rcv = bad;
@@ -198,9 +251,9 @@ int main(int c, char **v)
 	return rcv ? 1 : 0;
 }
 M
-grep -q '^static int t23_fs_first(' "$i" && n=13 || n=12
+grep -q '^static int t23_fs_first(' "$i" && n=17 || n=12
 run() { # core, inc
-	{ cat "$t/head.c"; gen "$1" "$2"; cat "$t/main.c"; } | if [ $n = 12 ]; then sed '/^	case 13:/,/taken for the primed/d'; else cat; fi > "$t/h.c"
+	{ cat "$t/head.c"; gen "$1" "$2"; cat "$t/main.c"; } | if [ $n = 12 ]; then sed '/^	case 13:/,/360: value kept/d'; else cat; fi > "$t/h.c"
 	"$CC" -no-pie -std=gnu11 -O1 -w -o "$t/h" "$t/h.c" 2> "$t/err" || { head -5 "$t/err"; echo "build failed"; return 2; }
 	r=0; k=0
 	while [ $k -le $n ]; do timeout 10 "$t/h" $k || r=1; k=$((k + 1)); done
@@ -237,6 +290,17 @@ no_replay|i|s/ret = frame_channel_vidioc_set_fmt(chan, .*$/ret = 0;/
 no_ds|i|/buffer count/,/^}/s/set_fs(KERNEL_DS);//
 any_time|i|s/ && !t23_fs_cnt\[slot\]\[0\];/;/
 any_chan|i|s/ && FC32(chan, 0x2c0) == 0 && !t23/ \&\& !t23/
+isr_no_call|c|s/^.*t23_fs_ch0_frame(ev\[2\], ev\[3\]);.*$//
+isr_late|c|/t23_fs_ch0_frame(ev/{N;s/^\(.*\)\n\(.*\)$/\2\n\1/}
+left_early|i|s/^\t\tt23_fs_refused_end = t23_fs_chn0_paddr +/\t\tt23_fs_chn0_paddr = 0; t23_fs_refused_end = t23_fs_chn0_paddr +/
+left_adopted|i|s/if (!e || !y ||/if (!y ||/
+left_zero|i|s/if (!e || !y ||/if (!e ||/
+left_from|i|s/(y >= a && y < e)/(y > a \&\& y < e)/
+left_to|i|s/(y >= a && y < e)/(y >= a \&\& y <= e)/
+left_uv|i|s/ || (uv >= a && uv < e))/)/
+left_never|i|s/^\tt23_fs_chn0_paddr = 0;$//
+left_one|i|s/t23_fs_chn0_paddr + frame_channel_nrvbs \*/t23_fs_chn0_paddr + 1 */
+left_align|i|/fs_refused_end = t23/,/;/s/((frame_channel_height + 0xf) & ~0xfU)/frame_channel_height/
 MUT
 [ $k2 = $m ] || { echo "t23_fs_prime_2547_host --mutate: FAILED ($k2 of $m)"; exit 1; }
 echo "t23_fs_prime_2547_host --mutate: $k2/$m mutations killed"
