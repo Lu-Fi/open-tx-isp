@@ -59139,6 +59139,10 @@ char *tisp_bcsh_csc_attr(uint32_t vinum, uintptr_t attr)
 static const uint16_t t40_hldc_k1_tab[9] = { 0, 0, 0, 0, 0, 130, 270, 360, 500 };
 static const uint16_t t40_hldc_k2_tab[9] = { 500, 380, 260, 125, 0, 0, 0, 30, 100 };
 
+/* #2613: a second stream start frees and allocates the record.  Everybody takes this innermost lock before the look at the
+ * pointer and keeps it to the last access; tisp_hldc_con_par_cfg, _par_refresh and tiziano_hldc_params_refresh expect it. */
+static DEFINE_MUTEX(t40_hldc_lock);
+
 static uint8_t *t40_hldc_para(uint32_t vin)
 {
     return (uint8_t *)(vin ? sec_hldc_para : main_hldc_para);
@@ -59199,10 +59203,12 @@ int32_t tisp_hldc_par_refresh(uint32_t bank, uint32_t trig)
 /* OEM 0x6b738 */
 void tisp_hldc_main_deinit(void)
 {
+    mutex_lock(&t40_hldc_lock);
     if (main_hldc_para) {
         private_kfree((void *)main_hldc_para);
         main_hldc_para = 0;
     }
+    mutex_unlock(&t40_hldc_lock);
 }
 
 /* OEM 0x6b6a0: called from tisp_main_init when tparams_status bit 20 (HLDC enabled in the bin) is set */
@@ -59210,14 +59216,16 @@ int32_t tisp_hldc_main_init(void)
 {
     void *p = private_kmalloc(32, GFP_KERNEL);   /* OEM flags 0x24000c0 = GFP_KERNEL on 4.4 */
 
-    main_hldc_para = (uintptr_t)p;
     if (!p) {
         isp_printf(2, "%s[%d]: kmalloc hldc para failed\n", "tisp_hldc_main_init", 107);
-        return -1;
+        return -1;      /* the caller's deinit left the pointer NULL */
     }
     memset(p, 0, 32);
+    mutex_lock(&t40_hldc_lock);
+    main_hldc_para = (uintptr_t)p;
     tiziano_hldc_params_refresh(0);
     tisp_hldc_par_refresh(0, 1);
+    mutex_unlock(&t40_hldc_lock);
     return 0;
 }
 
@@ -59291,7 +59299,7 @@ int32_t tisp_hldc_set_attr(uint32_t vin, uintptr_t attr_raw)
     const struct t40_hldc_attr *attr = (const struct t40_hldc_attr *)attr_raw;
     int16_t k1 = 0, k2 = 0, w, h, cw, ch;
     int full[4] = { 0 }, half[4] = { 0 };
-    struct t40_hldc_record *para = (struct t40_hldc_record *)t40_hldc_para(vin);
+    struct t40_hldc_record *para;
     int32_t ret;
     uint16_t coef[12];
     unsigned k;
@@ -59302,15 +59310,18 @@ int32_t tisp_hldc_set_attr(uint32_t vin, uintptr_t attr_raw)
         isp_printf(1, "%s[%d]: hldc strength %d gives an invalid k pair\n", "tisp_hldc_set_attr", 297, attr->strength);
         return ret;
     }
-    memcpy(vin ? (void *)sec_hldc_attr_para : (void *)main_hldc_attr_para, attr, sizeof(*attr));
     memcpy(&w, &attr->width, 2); memcpy(&h, &attr->height, 2);
     memcpy(&cw, &attr->center_x, 2); memcpy(&ch, &attr->center_y, 2);
     tisp_hldc_calc_para((uint16_t)k1, (uint16_t)k2, w, h, cw, ch, full);
     tisp_hldc_calc_para((uint16_t)k1, (uint16_t)k2, w / 2, h / 2, cw / 2, ch / 2, half);
+    mutex_lock(&t40_hldc_lock);
+    memcpy(vin ? (void *)sec_hldc_attr_para : (void *)main_hldc_attr_para, attr, sizeof(*attr));
+    para = (struct t40_hldc_record *)t40_hldc_para(vin);
     if (!para) {
         /* beyond the OEM (which stores through the NULL record and oopses): HLDC is off in the bin, the
          * block was never initialised; keep the attribute for Get, touch no register */
         isp_printf(1, "%s: HLDC not initialised (off in the tuning bin), attribute stored only\n", "tisp_hldc_set_attr");
+        mutex_unlock(&t40_hldc_lock);
         return ret;
     }
     coef[0] = (uint16_t)k1; coef[1] = (uint16_t)k2; coef[2] = (uint16_t)k1; coef[3] = (uint16_t)k2;
@@ -59319,6 +59330,7 @@ int32_t tisp_hldc_set_attr(uint32_t vin, uintptr_t attr_raw)
     for (k = 0; k < 12; k++)
         memcpy(&para->coef[k], &coef[k], 2);
     tisp_hldc_par_refresh(vin, 1);
+    mutex_unlock(&t40_hldc_lock);
     return ret;
 }
 
@@ -59350,7 +59362,9 @@ int32_t tisp_hldc_dn_params_refresh(uint32_t vin)
      * __LINE__ constants used by later functions do not shift.
      *
      */
+    mutex_lock(&t40_hldc_lock);
     tiziano_hldc_params_refresh((int32_t)vin);
+    mutex_unlock(&t40_hldc_lock);
     return 0;
 }
 
@@ -59363,13 +59377,19 @@ int64_t tisp_hldc_param_array_get(uint32_t vin, uint32_t out_buf, uintptr_t size
 {
     struct t40_hldc_record *para;
 
+    mutex_lock(&t40_hldc_lock);
     /* sensor 0 (main) is the usual caller: keep its record on the straight-line path */
     if (__builtin_expect(vin == 0, 1))
         para = (struct t40_hldc_record *)(uintptr_t)main_hldc_para;
     else
         para = (struct t40_hldc_record *)(uintptr_t)sec_hldc_para;
 
+    if (!para) {        /* no record (stock reads through NULL) */
+        mutex_unlock(&t40_hldc_lock);
+        return -1;
+    }
     memcpy((void *)(uintptr_t)out_buf, para, sizeof(*para));
+    mutex_unlock(&t40_hldc_lock);
     *(uint32_t *)size_buf = sizeof(*para);
     return 0;
 }
@@ -59379,6 +59399,7 @@ int32_t tisp_hldc_param_array_set(uint32_t vin, uint32_t in_buf)
 {
     uint8_t *para;
 
+    mutex_lock(&t40_hldc_lock);
     /*
      * Sensor 0 (main) is the usual caller: the expect hint keeps its record
      * selection as the straight-line path, matching the OEM block layout.
@@ -59388,10 +59409,15 @@ int32_t tisp_hldc_param_array_set(uint32_t vin, uint32_t in_buf)
     else
         para = (uint8_t *)sec_hldc_para;
 
+    if (!para) {        /* no record (stock writes through NULL) */
+        mutex_unlock(&t40_hldc_lock);
+        return -1;
+    }
     memcpy(para, (const void *)(uintptr_t)in_buf, 32);
     /* tisp_hldc_par_refresh(vin, 1): configure the block, then latch it */
     tisp_hldc_con_par_cfg(vin);
     system_reg_write(T40_HLDC_REG(vin) + 68U, 3);
+    mutex_unlock(&t40_hldc_lock);
     return 0;
 }
 
