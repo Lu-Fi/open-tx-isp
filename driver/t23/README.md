@@ -423,18 +423,23 @@ The defaults are the release set; the switches are debug escape hatches.
 | `msca_restart_skip` | 1 | 0: reload on every STREAMON (stock) |
 | `msca_session_release` | 1 | 0: no release of left-enabled outputs at tx-isp STREAMON (d28a0177) |
 | `msca_releases` | (0444) | outputs released at a session start |
-| `isp_block_reset` | 1 | vendor ISP block stop/ack/soft reset at each tx-isp session start (#800); 0: session release with FIFO clear (debug) |
+| `isp_block_reset` | 1 (0444) | vendor ISP block stop/ack/soft reset at each tx-isp session start (#800); 0: session release with FIFO clear (debug) |
 | `isp_block_resets` | (0444) | block resets done, ack timeouts, skipped |
 | `ae_session_keep` | 1 | new IMP session: the AE and the sensor start from the last session's exposure, fast approach (#2529); after a dark -> light change the first runs scale the exposure by target / mean (#2593); 0 = vendor start from the bin (1 line) |
 | `sensor_session_reinit` | 1 | new IMP session (first /dev/tx-isp open): sensor init again (chip ident + mode table) like stock (#1014); 0 keep the sensor and its exposure (debug) |
 | `sensor_session_reinits` | (0444) | sensor inits done for a new session |
 | `chan_stop_keep_input` | 1 | 0: input stops with the last channel (before; hangs with `msca_fifo_rearm=1`) |
 | `msca_fifo_rearm` | 0 | 1: clear and refill the FIFO at STREAMON (1911bb83, debug) |
-| `chan_stop_drain` | 21 | STREAMOFF drain wait in 10 ms steps (stock), 0 off |
+| `chan_stop_drain` | 21 (0444) | STREAMOFF drain wait in 10 ms steps (stock), 0 off, at most 100 used |
 | `chan_drain_waits` / `chan_drain_timeouts` / `chan_drain_ticks_max` | (0444) | drain statistics |
 | `qbuf_cache_inv` | 1 | cache invalidate at QBUF (stock), 0 off |
 | `crumbs` | 0 | step markers: 1 rmem page behind the MDNS buffer, 2 page at `crumb_addr` |
-| `crumb_addr` / `crumb_phys` | 0 / (0444) | crumbs=2 page / page in use |
+| `crumb_addr` / `crumb_phys` | 0 (0444) / (0444) | crumbs=2 page / page in use |
+
+Load time only since 2026-12-29 (openimp #2107), because a write while streaming or between two sessions does harm:
+`source_core_tuning_path`, `isp_block_reset`, `chan_stop_drain`, `crumb_addr`, `msca_rel_origin`, `source_ae_stats_init`,
+`source_ccm_tuning_init`, `source_sharpen_tuning_init`. The reviewed list of the writable ones is in
+`tests/t23_param_modes_2107.py`; none of them exists in the stock module, whose 14 parameters are all 0444.
 
 ### Crumbs (debug only)
 
