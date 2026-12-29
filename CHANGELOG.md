@@ -151,6 +151,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The TMO map workspaces go back when the stream ends, not only at rmmod.
 - Guard: `tests/check_t41_debug_tools_2169.sh`, 6 mutants.
 
+## 2026-12-29: T32: the first exposure of a session cannot deadlock with a running AE (openimp #2591)
+
+- `t32_ae_session_expo` took `pf_lock`, then `aec_lock`; the AE event work takes them the other way round. After a normal
+  stream stop the AE is detached and the work is gone. It now detaches the AE before it takes `pf_lock`, like the stop,
+  reset and attach paths (#1352), so no path into the stream start depends on that any more. Both locks are mutexes: the
+  sensor access over I2C may sleep there. T33 takes only `aec_lock`.
+- Tests: `t32_pf_aec_lock_1352_check` (session start as fifth path, 5 mutants), `t32_streamoff_2478_check` (the harness knows
+  the session calls and checks their order).
+
 ## 2026-12-29: T32 / T33: a restart within 5 s keeps the exact exposure (openimp #2591, beyond vendor)
 
 - The short start after a night exposure is only for a pause of more than 5 s between two streams (jiffies of the
