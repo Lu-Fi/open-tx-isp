@@ -15627,6 +15627,12 @@ bool t20_ae_session_stream(int on)
 	} else if (diff < -(1 << 15) || diff > 1 << 15) {
 		return false;	/* a manual time or gain: the AE splits the exposure again */
 	}
+	/*
+	 * openimp #2606: a cmos event before the first AE run splits the exposure again: this one, not exposure 2.0 of
+	 * cmos_fsm_clear, and with these lines, not the 4 lines of its split (a black picture in one of four starts)
+	 */
+	isp->cmos.exposure_log2 = t20_ae_first;
+	isp->cmos.integration_time = set.integration_time;
 	isp->cmos.next = set;
 	for (i = 0; i < ARRAY_SIZE(isp->cmos.history); i++)
 		isp->cmos.history[i] = set;
