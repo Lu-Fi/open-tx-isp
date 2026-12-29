@@ -68,6 +68,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   35 46 45; IR lamp on after 30 s 141 203 202 111 112.
 - Tests: `check_t23_ae_session_keep_2529` (22 mutants), `t23_ae_lightstep_2593_check` (14 mutants).
 
+
 ## 2026-12-29: T23 WDR switch: three wrong addresses (openimp #1911)
 
 - `tisp_ae_wdr_en` had the two sensor halfwords swapped: the lines of the frame (sensor_info + 0x4a) and the line length
@@ -156,6 +157,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - .24, luma of the first pictures: restart in a lit room 4 90 93 99 98 98 (before 1 155 163 93 102 102), in the dark
   1 14 16 16 16 (before 0 14 15 19 17).
 - Test: `t21_ae_session_2533.py` (42 mutants).
+
 
 
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
