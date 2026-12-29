@@ -45,6 +45,9 @@ run() {  # $1 = recovered.c, $2 = ctrl_blocks.h
 run "$F30" "$FB" || exit 1
 # a register read trap returning only 0 hides every read-modify-write mask (2026-12-14: a 0xffff0000 mask mutant survived)
 for s in t30_ctrl_s t30_ctrl_g t30_ctrl_blocks; do need "$H/$s.spec" 'CALLS APICAL_READ_32:1=0xffffffff,' || exit 1; done
+# openimp #1446: the arms that only the harness could not reach stay in the specs
+for i in 0x8000001 0x8000025 0x800002a; do need "$H/t30_ctrl_g.spec" "8:0=$i" || exit 1; done
+need "$H/t30_ctrl_s.spec" "8:0=0x800002b" || exit 1
 echo "check_t30_ctrl_1214: source ok"
 if [ $mut = 1 ]; then
 	m=0; n=0

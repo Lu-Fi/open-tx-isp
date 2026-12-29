@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T30: the last four tuning controls run against the stock module (openimp #1446, tests only)
+
+- `t30_ctrl_g.spec` runs GET 0x8000001 (CWF shift), 0x8000025 (exposure) and 0x800002a (highlight), `t30_ctrl_s.spec` SET
+  0x800002b (gamma) against tx-isp-t30.ko: 0 mismatches. They were listed as different because the test had no tables, no
+  sensor attributes and no `apical_api_calibration`.
+- `apical_api_calibration` answers 5 before a sensor exists; now in `docs/BEYOND_VENDOR.md`.
+
 ## 2026-12-28: T23 guard follow-up for the removed lifted functions (openimp #2108)
 
 - `tests/check_t21_t23_jalr` (no `.sh`) was a stale duplicate of `check_t21_t23_jalr.sh` and still listed
