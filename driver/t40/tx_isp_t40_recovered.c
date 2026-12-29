@@ -10943,6 +10943,15 @@ static __always_inline void t40_csc_write_user(uint32_t vinum, const uint8_t *bu
  * FULL vs LIMITED identical).  Only vinum 0 has a literal BCSH state; the gamut is also kept for the BCSH
  * re-init on day/night (vendor keeps it in the ctx, its DN refresh does not re-run tisp_bcsh_init(2)).
  */
+static int32_t t40_csc_user T40C2 = -1;	/* gamut an application set in this session, -1 = none (openimp #2607) */
+
+static uint32_t t40_csc_bcsh_mode(void)
+{
+    int32_t user = READ_ONCE(t40_csc_user);
+
+    return user >= 0 ? (uint32_t)user : regtrace_bcsh_mode;
+}
+
 static int t40_csc_bcsh_apply(uint32_t vinum, uint32_t gamut)
 {
     uint32_t nbuf = (uint32_t)tparamsN[0];
@@ -10951,7 +10960,7 @@ static int t40_csc_bcsh_apply(uint32_t vinum, uint32_t gamut)
     if (vinum != 0)
         return 0;
     mutex_lock(&regtrace_t40_running_mode_lock);
-    regtrace_bcsh_mode = gamut & 0xffU;
+    WRITE_ONCE(t40_csc_user, (int32_t)(gamut & 0xffU));
     if (!regtrace_enable_bcsh || !t40_bcsh.ready || !nbuf) {
         ret = -ENODEV;   /* stored, applied by the next BCSH init */
         goto out;
@@ -10988,6 +10997,17 @@ out:
         isp_printf(1, "%s: gamut %u csc ok, bcsh ret=%d\n", "tisp_set_csc_attr", std, bret);
     }
     return ret;
+}
+
+/* tisp_main_init: stock runs tisp_set_csc_version(0, 2) (0x1e6e0) and builds the BCSH block anew, so the gamut of the last
+ * session ends here and the getter reports the start standard (openimp #2607) */
+static void t40_csc_session_start(uint32_t standard)
+{
+    mutex_lock(&t40_csc_attr_lock);
+    memset(t40_csc_state[0], 0, sizeof(t40_csc_state[0]));
+    *(uint32_t *)t40_csc_state[0] = standard;
+    WRITE_ONCE(t40_csc_user, -1);
+    mutex_unlock(&t40_csc_attr_lock);
 }
 
 static int t40_csc_attr_get(uint32_t vinum, uint8_t *buf)
@@ -12508,7 +12528,7 @@ static int regtrace_isp_block_init_once(const char *where)
     }
 
     if (regtrace_enable_bcsh) {
-        int bcsh_ret = t40_bcsh_init(regtrace_bcsh_mode);
+        int bcsh_ret = t40_bcsh_init(t40_csc_bcsh_mode());
 
         printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init bcsh ret=%d\n",
                bcsh_ret);
@@ -20837,7 +20857,7 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     }
     if (regtrace_enable_bcsh) {
         REGTRACE_T40_DN_STEP(
-            t40_bcsh_init(regtrace_bcsh_mode));
+            t40_bcsh_init(t40_csc_bcsh_mode()));
         if (!subret) {
             REGTRACE_T40_DN_STEP(regtrace_isp_m0_apply_brightness(
                 min_t(uint32_t, regtrace_bcsh_brightness, 255U)));
@@ -44152,6 +44172,7 @@ int64_t tisp_main_init(uintptr_t a0, uint32_t a1)
             ret = subret;
     }
 
+    t40_csc_session_start(regtrace_tisp_main_init_csc_version_value);
     subret = regtrace_isp_block_init_sync("tisp_main_init");
     if (subret && subret != -ENOENT && !ret)
         ret = subret;
