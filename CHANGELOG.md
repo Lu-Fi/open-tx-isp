@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-29: T31 the colour matrix ends with the session (openimp #2607)
+
+- A CSC set by an application (`SetCsc_Attr`) stayed until the module was reloaded, because the T31 core stays initialised
+  between sessions; the next session had e.g. limited range pictures under a full range stream header. The first open of a
+  session goes back to preset 0; stock does it in `tisp_init` (tx-isp-t31.ko 0x16394) at every start.
+- Test: `t31_session_2534_check` (44 mutants, red on the old code).
+
 ## 2026-12-29: tests: the stock module confirms the T31 WDR state rules (openimp #1813)
 
 - `t31_wdr_state_1813_check` also runs the two stock functions (tx-isp-t31.ko): the sensor information of `tisp_init` carries
