@@ -54,7 +54,6 @@ static const struct tx_isp_sinfo_config tx_isp_sinfo_config = {
  * streamer's auto-detect pick the wrong clock).
  */
 #define TX_ISP_SINFO_NO_MCLK_DEFAULT
-#define TX_ISP_SINFO_ZERO_EMPTY
 #include "../common/tx_isp_sinfo.c"
 
 #include "tx_isp_t32.h"
