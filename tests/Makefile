@@ -6540,6 +6540,12 @@ CHECK_TARGETS += t40_csc_session_2607_check
 t40_csc_session_2607_check:
 	sh ./check_t40_csc_session_2607.sh --mutate
 
+# openimp #2609: two first callers of the T31 tuning node, the second does not enable the tuning again
+.PHONY: t31_auto_init_2609_check
+CHECK_TARGETS += t31_auto_init_2609_check
+t31_auto_init_2609_check:
+	sh ./check_t31_auto_init_2609.sh --mutate
+
 # openimp #2084: T31 kernel-7 IPU driver, OSD window inside the frame, no unbind (host model + mutants)
 .PHONY: t31_ipu_osd_2084_check
 CHECK_TARGETS += t31_ipu_osd_2084_check
