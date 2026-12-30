@@ -88,6 +88,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   on and off; the UV writer kept the state and the bank addresses of the session before. Both follow the buffers now, UV first, as
   in the stock driver. Only the direct graph is affected, not the default one. Host test with mutants; no camera run yet.
 
+## 2026-12-30: T40 lens shading runs only with a mesh of this session (openimp #2631)
+
+- The first TOP word of a day / night switch started the block although the mesh of the bank had been refused, and a start bank without
+  lens shading left the next bank unchecked. The block now stays bypassed until a mesh is loaded.
+
 ## 2026-12-30: T40 the stream header no longer names the colour matrix of the last session (openimp #2607)
 
 - The colour standard goes back to the start value at the last close, not only at the first stream-on. The library asks for it before

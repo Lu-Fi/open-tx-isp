@@ -87,15 +87,19 @@ static void frames(void)
 		regtrace_lsc_lit_ct_update(0, 2500 + 1200 * i);
 	}
 }
+static bool mesh;	/* a mesh of this session is loaded */
 static void switch_to(uint8_t *bank)
 {
 	gate(bank);
+	/* this word goes out before the mesh of the bank is loaded */
+	if (!mesh)
+		CHECK(BYPASSED(), "the word written first at a day/night switch starts the block without a mesh");
 	(void)dn_switch(P(bank), W, H);
 	frames();
 }
 static void start(uint8_t *bank)
 {
-	gate(bank);
+	start_gate(bank);
 	block_init(P(bank));
 	frames();
 }
@@ -128,6 +132,7 @@ int main(void)
 	switch_to(small);
 	CHECK(BYPASSED(), "the switch back starts the lens shading without a mesh");
 	switch_to(night);
+	mesh = true;
 	CHECK(!BYPASSED(), "a usable mesh does not end the bypass");
 	switch_to(small);			/* keeps the night mesh, as before */
 	CHECK(!BYPASSED(), "a bank that does not fit drops the mesh in use");
@@ -137,6 +142,7 @@ int main(void)
 	CHECK(!BYPASSED(), "the block does not come back after a bank that switches it off");
 	switch_to(words);
 	CHECK(BYPASSED(), "a damaged mesh is used");
+	mesh = false;
 	switch_to(good);
 	CHECK(!BYPASSED(), "a usable mesh does not end the bypass");
 	start(small);				/* streamer restart with another bin */
@@ -145,6 +151,12 @@ int main(void)
 	CHECK(BYPASSED(), "a day/night switch starts the lens shading without a mesh");
 	start(good);
 	CHECK(!BYPASSED(), "a restart keeps the bypass of the last session");
+	mesh = false;
+	start(off);				/* the start bank switches the block off, the other one has a mesh that does not fit */
+	switch_to(small);
+	CHECK(BYPASSED(), "the first bank with lens shading starts the block without a mesh");
+	switch_to(good);
+	CHECK(!BYPASSED(), "a usable mesh does not end the bypass");
 	regtrace_t40_force_bypass |= BIT(1);
 	regtrace_t40_quality_top40_final |= BIT(1);
 	block_init(P(good));

@@ -18,7 +18,7 @@ run() { # driver directory
 		grep -B1 '^}' "$T/follow" | grep -q 'mutex_unlock(' || { echo "FAIL: the frame-done follow runs against a day/night switch"; b=1; }
 	grep -q 't40_aet_parse(.*tparamsN' "$r" && { echo "FAIL: the AE parses the bank in use without the lock"; b=1; }
 	fn "$r" 'char* tisp_awb_set_statis_localtion(' | grep -q '^        return NULL;' || { echo "FAIL: AWB statistics position without an AWB context"; b=1; }
-	grep -A1 '^        t40_lsc_mesh_bad = lsc_ret != 0;' "$r" | grep -q '^        t40_lsc_top_bit();' || { echo "FAIL: lens shading runs without a usable mesh"; b=1; }
+	grep -A1 '^        t40_lsc_mesh_ok = lsc_ret == 0;' "$r" | grep -q '^        t40_lsc_top_bit();' || { echo "FAIL: lens shading runs without a usable mesh"; b=1; }
 	{
 		fn "$r" 'static int regtrace_t40_apply_dmsc_sharpness('
 		fn "$r" 'int32_t tisp_gib_a_gian_update('
