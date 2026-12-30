@@ -31,6 +31,7 @@ if [ $mut = 1 ]; then
 fi
 if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_O:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "check_t40_mod_einval_1682: source ok, oracle SKIP (T40_OEM_KO / T40_RECOVERED_O / python3 unicorn+pyelftools)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
 out=$(python3 "$H/../tools/ko_emu/oracle_t40_mod_einval_1682.py" "$T40_OEM_KO" "$T40_RECOVERED_O" 2>&1 | tail -1)

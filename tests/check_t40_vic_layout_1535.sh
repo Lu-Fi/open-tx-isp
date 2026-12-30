@@ -66,6 +66,7 @@ if [ -r "${T40_OEM_KO:-}" ] && [ -x "$OD" ]; then
 	echo "stock probe stores confirmed"
 else
 	echo "stock probe re-read: SKIP (T40_OEM_KO / objdump missing)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 fi
 if [ $mut = 1 ]; then
 	t=$(mktemp); n=0; k=0
