@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T40: no YDNS write at a day/night switch with the block switched off (openimp #2638)
+
+- Missing braces: the refresh ran although the bring-up parameter had switched YDNS off. The default configuration does not change.
+
 ## 2026-12-30: T40: a session also ends when /dev/tx-isp closes before the last frame channel (openimp #2636)
 
 - The core reset of the last close was skipped while a frame channel streamed (other process, or a killed streamer whose /dev/tx-isp has
