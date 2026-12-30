@@ -148,9 +148,10 @@ C_SEND = r'''
 #include <stdint.h>
 #include <stdio.h>
 #define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
-#define mutex_lock(m) do { } while (0)
-#define mutex_unlock(m) do { } while (0)
 #include <stdbool.h>
+static int regtrace_t40_running_mode_lock, t40_ae_pass_mutex, locks_bad;
+static void mutex_lock(int *l) { if (*l || (l == &regtrace_t40_running_mode_lock && t40_ae_pass_mutex)) locks_bad = 1; *l = 1; }
+static void mutex_unlock(int *l) { if (!*l) locks_bad = 1; *l = 0; }
 static inline uint64_t div64_u64(uint64_t a, uint64_t b) { return a / b; }
 #include "tx_isp_t40_ae_keep.h"
 #define HZ 100
@@ -166,18 +167,24 @@ static uint32_t regtrace_t40_ae_max_it(void) { return limit; }
 static void regtrace_ae_sensor_apply_maybe(int ch, const char *why) { (void)ch; (void)why; sent = regtrace_ae_sensor_apply_force_packed; }
 static int regtrace_t40_ae_isp_dgain_apply(void) { return 1; }
 static void system_reg_set_ae_trig(int a, int b) { (void)a; (void)b; }
+static unsigned int fan_n, fan_gain, fan_dgain;	/* openimp #2637: what DPC, LCE, ADR, GIB and the noise tables get */
+static void regtrace_gc4653_tuning_again_update(uint32_t a)
+{
+	fan_n++; fan_gain = a; fan_dgain = regtrace_ae_isp_dgain_cur;
+	if (!regtrace_t40_running_mode_lock || !t40_ae_pass_mutex) locks_bad = 1;
+}
 @CODE@
 static int one(unsigned int it, unsigned int max, unsigned int want)
 {
-	regtrace_ae_soft_cur_it = it; limit = max; t40_ae_session_send();
-	if (sent == (27U << 16 | want) && regtrace_ae_soft_cur_it == want && t40_aek_resend) return 0;
+	fan_n = 0; regtrace_ae_soft_cur_it = it; limit = max; t40_ae_session_send();
+	if (!fan_n && sent == (27U << 16 | want) && regtrace_ae_soft_cur_it == want && t40_aek_resend) return 0;
 	printf("send: %u lines, limit %u: sensor 0x%x, AE %u, want %u\n", it, max, sent, regtrace_ae_soft_cur_it, want);
 	return 1;
 }
 static int night(unsigned int max, unsigned int want)	/* openimp #2591 */
 {
-	regtrace_ae_soft_cur_it = 2241; regtrace_ae_soft_cur_again = 27; regtrace_ae_isp_dgain_cur = 2048; gain = 16384; limit = max; t40_ae_session_send();
-	if (sent == want && regtrace_ae_soft_cur_it == want && !regtrace_ae_soft_cur_again && regtrace_ae_isp_dgain_cur == 1024 && t40_aek.judge == 3) return 0;
+	regtrace_ae_soft_cur_it = 2241; regtrace_ae_soft_cur_again = 27; regtrace_ae_isp_dgain_cur = 2048; gain = 16384; limit = max; fan_n = 0; t40_ae_session_send();
+	if (fan_n == 1 && !fan_gain && fan_dgain == 1024 && sent == want && regtrace_ae_soft_cur_it == want && !regtrace_ae_soft_cur_again && regtrace_ae_isp_dgain_cur == 1024 && t40_aek.judge == 3) return 0;
 	printf("night: sensor 0x%x\n", sent);
 	return 1;
 }
@@ -187,7 +194,8 @@ int main(void)
 
 	r |= night(2241, 1919) | night(1500, 1500);
 	t40_aek.off = 990; t40_aek.off_valid = true; regtrace_ae_soft_cur_again = 27;
-	return r | one(2241, 2241, 2241);	/* short pause */
+	r |= one(2241, 2241, 2241);	/* short pause */
+	return r | locks_bad | regtrace_t40_running_mode_lock | t40_ae_pass_mutex;
 }
 '''
 
@@ -265,6 +273,8 @@ MUT = [(H, a, b) for a, b in (
     (R, '    regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());\n', ''),
     (R, '        regtrace_ae_soft_cur_it = lines;\n', ''), (R, '        regtrace_ae_soft_cur_again = 0;\n        WRITE', '        WRITE'), (R, '    t40_aek.off_valid = true;\n', ''), (R, '        if (!vinum)\n            t40_ae_keep_off();\n', ''),
     (R, '    lines = min_t(uint32_t, T40_AEK_START_IT, regtrace_t40_ae_max_it());', '    lines = T40_AEK_START_IT;'), (R, '                if (judge == T40_AEK_DAWN)\n', ''),
+    (R, '        regtrace_gc4653_tuning_again_update(0);     /* #2637', '        /* #2637'), (R, '        regtrace_gc4653_tuning_again_update(0);     /* #2637', '        regtrace_gc4653_tuning_again_update(27);     /* #2637'),
+    (R, '    mutex_lock(&regtrace_t40_running_mode_lock);   /* the fan-out uses', '    /* the fan-out uses'),
     (R, '    t40_aek_resend = 1;\n', ''), (R, ' || t40_aek_resend) {', ') {'), (R, '        if (ae_keep)\n            t40_ae_session_send();\n', ''),
     (R, '                t40_aek.ran = 1;\n', ''), (R, '        t40_ae_tune_st.stable = 0;\n', ''), (A, ' || t40_adr_tone_now) {', ') {')]
 
