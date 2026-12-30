@@ -62,7 +62,7 @@ int isp_printf(unsigned int level, const char *fmt, ...);
 #define T32_CPM_IVDC_RST	0x80000U
 
 struct t32_ivdc_os {
-	volatile u8 *cpm;			/* 0xb0000000 */
+	void (*srbc_change)(u32 clear, u32 set);	/* 0xb00000c4, stock: plain read, change, write */
 	void (*lock)(u8 *lock, u32 *flags);	/* __private_spin_lock_irqsave */
 	void (*unlock)(u8 *lock, u32 flags);	/* private_spin_unlock_irqrestore */
 	void (*clka)(void);			/* get_isp_clka */
@@ -132,9 +132,9 @@ static inline int t32_ivdc_reset_wait(struct t32_ivdc *d, const u8 *priv)
 /* the IVDC reset pulse in the CPM clock gate (vendor: on a mode change) */
 static inline void t32_ivdc_cpm_reset(struct t32_ivdc *d)
 {
-	*(volatile u32 *)(d->os->cpm + T32_CPM_CLKGATE) |= T32_CPM_IVDC_RST;
+	d->os->srbc_change(0, T32_CPM_IVDC_RST);
 	d->os->msleep(1);
-	*(volatile u32 *)(d->os->cpm + T32_CPM_CLKGATE) &= ~T32_CPM_IVDC_RST;
+	d->os->srbc_change(T32_CPM_IVDC_RST, 0);
 }
 
 /* ---- empty callbacks ---- */

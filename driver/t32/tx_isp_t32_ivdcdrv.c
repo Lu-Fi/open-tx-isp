@@ -50,7 +50,6 @@
 
 #define T32_IVDC_PHYS		0x13100000U
 #define T32_IVDC_MAP		0x1000U
-#define T32_CPM_PHYS		0x10000000U
 
 static void __iomem *ivdc_base;
 
@@ -133,7 +132,6 @@ MODULE_PARM_DESC(ivdc_irq, "Linux IRQ of the IVDC (INTC 57)");
 static u8 ivdc_sd[0x120] __aligned(4);
 static u8 ivdc_priv[512] __aligned(4);	/* registers +284, format +328, state +444, lock / mutex +456 */
 static u8 ivdc_pad[T32_IVP_PAD_BYTES] __aligned(4);
-static void __iomem *cpm_base;
 static DEFINE_SPINLOCK(ivdc_lock);
 static DEFINE_MUTEX(ivdc_mutex);
 static int ivdc_irq_ok;
@@ -157,7 +155,8 @@ static void ivdc_os_udelay(u32 us) { udelay(us); }
 static void ivdc_os_nop(void) { }
 static void ivdc_os_clk_off(u32 clk) { }
 
-static struct t32_ivdc_os ivdc_os = {	/* .cpm at init */
+static struct t32_ivdc_os ivdc_os = {
+	.srbc_change = t32_srbc_change,
 	.lock = ivdc_os_lock,
 	.unlock = ivdc_os_unlock,
 	.clka = ivdc_os_nop,
@@ -379,12 +378,10 @@ int t32_ivdc_init(void)
 	}
 	t32_tx_link_mode = iv.mode;
 	ivdc_base = ioremap(T32_IVDC_PHYS, T32_IVDC_MAP);
-	cpm_base = ioremap(T32_CPM_PHYS, 0x100);
-	if (!ivdc_base || !cpm_base) {
+	if (!ivdc_base) {
 		ret = -ENOMEM;
 		goto err;
 	}
-	ivdc_os.cpm = (volatile u8 *)cpm_base;
 	iv.os = &ivdc_os;
 	iv.started_mode = iv.mode;	/* probe: d9894 = d9014 */
 	iv.info_priv = ivdc_priv;
@@ -407,11 +404,9 @@ int t32_ivdc_init(void)
 	return 0;
 err:
 	isp_printf(2, "tx-isp-t32: IVDC init failed (%d)\n", ret);
-	if (cpm_base)
-		iounmap(cpm_base);
 	if (ivdc_base)
 		iounmap(ivdc_base);
-	cpm_base = ivdc_base = NULL;
+	ivdc_base = NULL;
 	return ret;
 }
 
@@ -426,7 +421,6 @@ void t32_ivdc_exit(void)
 		free_irq(ivdc_irq, ivdc_sd);
 		ivdc_irq_ok = 0;
 	}
-	iounmap(cpm_base);
 	iounmap(ivdc_base);
-	cpm_base = ivdc_base = NULL;
+	ivdc_base = NULL;
 }

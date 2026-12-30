@@ -16,16 +16,21 @@ static int srbc_debug, zeratul_open, ack_after, polls;
 static char tr[4096]; static int ntr;
 static void ev(const char *f, u32 v) { ntr += snprintf(tr + ntr, sizeof(tr) - ntr > 0 ? sizeof(tr) - ntr : 0, f, v); }
 /* bit 20 (stop ack) reads as 1 once bit 21 was polled ack_after times; ack_after < 0: never */
+static int locked, rmw, plain;	/* openimp #2635: the driver changes SRBC only with the interrupts off, read and write */
+#define DEFINE_SPINLOCK(l) int l
+#define spin_lock_irqsave(l, f) ((void)(l), (f) = 0, locked++, rmw = 0)
+#define spin_unlock_irqrestore(l, f) ((void)(l), (void)(f), locked--)
 static u32 readl(const void *a)
 {
 	(void)a;
+	rmw = locked;
 	if (srbc_reg & (1u << 21)) {
 		if (ack_after >= 0 && polls++ >= ack_after)
 			return srbc_reg | (1u << 20);
 	}
 	return srbc_reg;
 }
-static void writel(u32 v, void *a) { (void)a; ev("W%x ", v); srbc_reg = v & ~(1u << 20); polls = 0; }
+static void writel(u32 v, void *a) { (void)a; plain += !locked || !rmw; ev("W%x ", v); srbc_reg = v & ~(1u << 20); polls = 0; }
 static void msleep(u32 ms) { ev("M%u ", ms); }
 static void udelay(u32 us) { ev("U%u ", us); }
 static void t32_srbc_dump(const char *t) { (void)t; }
@@ -72,7 +77,8 @@ int main(void)
 				vendor_reset();
 				strcpy(ref, tr);
 				srbc_reg = pre[p]; polls = 0; ntr = 0; tr[0] = 0;
-				t32_isp_soft_reset();
+				plain = 0; t32_isp_soft_reset();
+				if (plain || locked) { printf("FAIL: %d SRBC changes with the interrupts on\n", plain); fails++; }
 				if (strcmp(ref, tr)) {
 					printf("FAIL: z %d ack %d pre %#x\n vendor %.200s\n driver %.200s\n", z, acks[i], pre[p], ref, tr);
 					fails++;

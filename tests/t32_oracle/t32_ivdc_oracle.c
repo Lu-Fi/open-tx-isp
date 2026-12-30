@@ -94,8 +94,14 @@ static void udelay_common(u32 us)
 		t32_g_wr32(busy_reg, 0, 0);
 }
 static void o_udelay(u32 us) { udelay_common(us); }
+static void o_srbc(u32 clear, u32 set)
+{
+	volatile u32 *r = (volatile u32 *)(uintptr_t)(0xb0000000u + T32_CPM_CLKGATE);
+
+	*r = (*r & ~clear) | set;
+}
 static const struct t32_ivdc_os os = {
-	.cpm = (volatile u8 *)(uintptr_t)0xb0000000u,
+	.srbc_change = o_srbc,
 	.lock = o_lock, .unlock = o_unlock, .clka = o_clka, .clkv = o_clkv,
 	.clk_disable_unprepare = o_clkdis, .msleep = o_msleep, .udelay = o_udelay,
 };
