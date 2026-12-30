@@ -41,6 +41,7 @@ if [ $mut = 1 ]; then
 fi
 if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_O:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "check_t40_lsc_mirror_flip_1408: oracle SKIP (T40_OEM_KO / T40_RECOVERED_O / python3 unicorn+pyelftools missing)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 	exit 0
 fi
 out=$(python3 "$H/../tools/ko_emu/t33_binoracle.py" "$T40_OEM_KO" "$T40_RECOVERED_O" "$H/t40_lsc_mirror_flip_1408.spec" --n "${N:-300}" 2>&1 | tail -1)

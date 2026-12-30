@@ -14,7 +14,7 @@ grep -A3 'if (\*(int32_t \*)(core + (req\[1\] + 74) \* 4) < 3) {' "$H/../driver/
 grep -q 'buf_num, uint32_t buf_phys, uint32_t fmt_arg)$' "$H/../driver/t41/tx_isp_t41_recovered.c" ||
 	{ echo "t4x_delift_539d_oracle: FAIL (T41 vic_mdma_enable must take its buffer count / address / format arguments)"; exit 1; }
 if ! python3 -c "import unicorn, elftools" 2>/dev/null; then
-	echo "t4x_delift_539d_oracle: source ok, oracle SKIP (python3 unicorn+pyelftools missing)"; exit 0
+	echo "t4x_delift_539d_oracle: source ok, oracle SKIP (python3 unicorn+pyelftools missing)"; [ -z "${T40_ORACLE_STRICT:-}" ] || exit 1; exit 0
 fi
 if [ -r "${T40_OEM_KO:-}" ] && [ -r "${T40_RECOVERED_O:-}" ]; then
 	python3 "$K/oracle_mbus_to_bayer.py" "$T40_OEM_KO" "$T40_RECOVERED_O" || rc=1
@@ -26,6 +26,7 @@ if [ -r "${T40_OEM_KO:-}" ] && [ -r "${T40_RECOVERED_O:-}" ]; then
 	done
 else
 	echo "t4x_delift_539d_oracle: T40 SKIP (T40_OEM_KO / T40_RECOVERED_O)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 fi
 if [ -r "${T41_OEM_KO:-}" ] && [ -r "${T41_RECOVERED_O:-}" ]; then
 	python3 "$K/oracle_mbus_to_bayer.py" "$T41_OEM_KO" "$T41_RECOVERED_O" || rc=1
@@ -36,6 +37,7 @@ if [ -r "${T41_OEM_KO:-}" ] && [ -r "${T41_RECOVERED_O:-}" ]; then
 	done
 else
 	echo "t4x_delift_539d_oracle: T41 SKIP (T41_OEM_KO / T41_RECOVERED_O)"
+	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1
 fi
 [ $rc = 0 ] && echo "t4x_delift_539d_oracle: ok" || echo "t4x_delift_539d_oracle: FAIL"
 exit $rc
