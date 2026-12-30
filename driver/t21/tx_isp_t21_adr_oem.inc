@@ -1247,9 +1247,7 @@ static uint64_t L_tiziano_ae_compensation_set(uint32_t p0, uint32_t p1, uint32_t
 {
 	(void)p1; (void)p2; (void)p3; (void)caller_sp;
 	ae_compensation = p0;
-	trig = 1;
-	force_trig = 1;
-	t21_ae_comp_refresh();
+	t21_ae_comp_refresh();	/* trig, force_trig */
 	return 0;
 }
 
