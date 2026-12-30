@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T30 the direct NV12 writer switches Y and UV together (openimp #2626)
+
+- A core output channel linked without the LFB block in NV12 / NV21 has a Y and a UV writer. The driver switched only the Y writer
+  on and off; the UV writer kept the state and the bank addresses of the session before. Both follow the buffers now, UV first, as
+  in the stock driver. Only the direct graph is affected, not the default one. Host test with mutants; no camera run yet.
+
 ## 2026-12-29: T40 a night exposure is not used after a long pause (openimp #2533, #2591, beyond vendor)
 
 - A session starts with the exposure of the last one. After a night exposure (more than 8 x the start lines at gain 1) and a pause

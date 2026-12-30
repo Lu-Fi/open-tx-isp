@@ -4723,6 +4723,11 @@ t30_dis_2058_check:
 	sh ./check_t30_dis_2058.sh --mutate
 
 # openimp #1927: T30 second open of a busy frame channel is -EBUSY, the owner's close frees it (beyond vendor)
+.PHONY: t30_direct_uv_2626_check
+CHECK_TARGETS += t30_direct_uv_2626_check
+t30_direct_uv_2626_check:
+	sh ./t30_direct_uv_2626_host.sh --mutate
+
 .PHONY: t30_fcopen_1927_check
 CHECK_TARGETS += t30_fcopen_1927_check
 t30_fcopen_1927_check:

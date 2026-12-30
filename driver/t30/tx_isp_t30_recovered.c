@@ -12232,6 +12232,9 @@ static int tx_isp_t30_ispcore_config_dma(
 	return 0;
 }
 
+static void tx_isp_t30_core_dma_transfer(struct tx_isp_t30_core_output_channel *chan,
+					 int on);
+
 static int tx_isp_t30_ispcore_stream_on(struct tx_isp_t30_subdev_pad *pad)
 {
 	struct tx_isp_t30_core_output_channel *chan;
@@ -12316,9 +12319,10 @@ static int tx_isp_t30_ispcore_stream_on(struct tx_isp_t30_subdev_pad *pad)
 			 * Direct writer: frame_write_cancel until the IRQ path has
 			 * real bank addresses (the LFB session before left it on,
 			 * banks at the LFB defaults).  The SDK has this write
-			 * commented out; dma_state 0 matches it.
+			 * commented out; dma_state 0 matches it.  UV writer of
+			 * NV12/NV21 as well.
 			 */
-			APICAL_WRITE_32(base + 0x24, 0x03);
+			tx_isp_t30_core_dma_transfer(chan, 0);
 		primary = APICAL_READ_32(base) | BIT(9);
 		APICAL_WRITE_32(base, primary);
 		APICAL_WRITE_32(base + 0x1c,
@@ -12716,8 +12720,8 @@ static void tx_isp_t30_core_direct_enable(struct tx_isp_t30_core_output_channel 
 
 	if (chan->bank_flag[next] ^ chan->dma_state) {
 		chan->dma_state = chan->bank_flag[next];
-		/* axi_port_enable 1; frame_write_cancel 0 (on) / 1 (off) */
-		APICAL_WRITE_32(base + 0x24, chan->dma_state ? 0x02 : 0x03);
+		/* OEM 0xd8f0 / 0xde60: NV12/NV21 switch the UV writer too */
+		tx_isp_t30_core_dma_transfer(chan, chan->dma_state);
 	}
 }
 
