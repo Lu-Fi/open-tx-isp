@@ -27,6 +27,7 @@ static inline int t32_ae_start(u32 ch, const u8 *R, u32 sh, t32_u64 X, u32 mean,
 				    t32_aes_wait, num, den);
 }
 #define T32_AE_START t32_ae_start
+#define T32_AE_START_ON(ch) (!(ch) && t32_aes.armed)
 
 /*
  * The sensor just got its mode table and streams, the ISP does not run yet: the sensor word (lines | again << 16) this
