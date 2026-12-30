@@ -18,7 +18,8 @@ model() { # <inc>
 call() { # <source>
 	b=$(awk '/^static int regtrace_tx_isp_release\(struct inode \*inode, struct file \*file\)$/{p=1} p{print} p&&/^}/{exit}' "$1")
 	l=$(echo "$b" | grep -n 'atomic_dec_return(&regtrace_tx_isp_open_count) <= 0' | head -1 | cut -d: -f1)
-	c=$(echo "$b" | grep -n '^        t40_ae_session_clear();' | head -1 | cut -d: -f1)
+	c=$(echo "$b" | grep -n '^        t40_session_end();' | head -1 | cut -d: -f1)
+	awk '/^static void t40_session_end\(void\)$/{p=1} p{print} p&&/^}/{exit}' "$1" | grep -q '^    t40_ae_session_clear();' || return 1
 	[ -n "$l" ] && [ -n "$c" ] && [ "$l" -lt "$c" ]
 }
 extract > "$tmp/ok.inc"
@@ -34,7 +35,7 @@ if [ $mut = 1 ]; then
 		n=$((n + 1))
 	done
 	[ $n -ge 21 ] || { echo "check_t40_session_clear_2534: only $n mutants"; exit 1; }
-	sed 's/^        t40_ae_session_clear();/        ;/' "$f" > "$tmp/c.c"
+	sed 's/^    t40_ae_session_clear();/    ;/' "$f" > "$tmp/c.c"
 	call "$tmp/c.c" && { echo "check_t40_session_clear_2534: removed call not detected"; exit 1; }
 	echo "check_t40_session_clear_2534: $((n + 1)) mutants killed"
 fi

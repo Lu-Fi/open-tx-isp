@@ -19925,6 +19925,55 @@ static void t40_ae_session_clear(void)
     WRITE_ONCE(regtrace_awb_control_frozen, false);
 }
 
+/*
+ * openimp #2636: the last close of /dev/tx-isp can come while a frame channel still streams (the channel belongs to another
+ * process, or a killed streamer whose /dev/tx-isp has a higher descriptor than its channel: Linux 4.4 releases the files of
+ * a dead task from the highest descriptor down).  Stock tx_isp_release (0x224ec) slakes the core all the same; here the
+ * stream keeps running and the session ends when the last such channel is closed.
+ */
+static bool t40_session_end_owed;       /* under regtrace_tx_isp_open_lock */
+
+static bool t40_no_channel_streams(void)
+{
+    return regtrace_msca_ch_en == 0 || regtrace_msca_ch_en == ~0U;
+}
+
+/* the end of an application session, under regtrace_tx_isp_open_lock */
+static void t40_session_end(void)
+{
+    t40_pipe_lock();
+    regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
+    t40_pset_clear();   /* #1360: sets of a session without stream on end with it (vendor: next core init) */
+    t40_ae_session_clear();   /* #2534 */
+    t40_csc_session_start(regtrace_tisp_main_init_csc_version_value);
+    /*
+     * openimp #1210: an ISP H/V flip ends with the session.  Vendor tx-isp-t40.ko 1.3.1
+     * tisp_main_init (0x1e2f8, once per core init of the next session) calls Tzn_Msca_init_cfg
+     * (0x6bef4), which memsets the 1860-byte mscaler_s0 state (hv_flip 0), so the next
+     * Tzn_Msca_cfg_load writes an unflipped 0x1602c.  The open path keeps the flip in the
+     * 0x1602c shadow value (tisp_hv_flip_enable) and its TISP bootstrap runs at the first ch0
+     * stream on, after an application's SetHVFLIP, so the flip bits (0..2 H, 4..6 V) are
+     * cleared here at the last close instead.  Device A/B (Eufy T40XP): vendor and open both
+     * start the next session unflipped; a flip set before stream on still applies.
+     */
+    regtrace_t40_msca_cfg_1602c_value &= ~0x77U;
+    if (regtrace_t40_release_reset && t40_no_channel_streams())
+        regtrace_t40_core_slake_reset();
+    t40_session_end_owed = !t40_no_channel_streams();
+    t40_pipe_unlock();
+}
+
+/* a frame channel was closed: end the session its /dev/tx-isp could not end */
+static void t40_session_end_late(void)
+{
+    mutex_lock(&regtrace_tx_isp_open_lock);
+    t40_pipe_lock();
+    if (t40_session_end_owed && atomic_read(&regtrace_tx_isp_open_count) == 0 && t40_no_channel_streams())
+        t40_session_end();
+    t40_pipe_unlock();
+    mutex_unlock(&regtrace_tx_isp_open_lock);
+}
+
 static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
 {
     (void)inode;
@@ -19934,26 +19983,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
-        t40_pipe_lock();
-        regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
-        t40_pset_clear();   /* #1360: sets of a session without stream on end with it (vendor: next core init) */
-        t40_ae_session_clear();   /* #2534 */
-        t40_csc_session_start(regtrace_tisp_main_init_csc_version_value);
-        /*
-         * openimp #1210: an ISP H/V flip ends with the session.  Vendor tx-isp-t40.ko 1.3.1
-         * tisp_main_init (0x1e2f8, once per core init of the next session) calls Tzn_Msca_init_cfg
-         * (0x6bef4), which memsets the 1860-byte mscaler_s0 state (hv_flip 0), so the next
-         * Tzn_Msca_cfg_load writes an unflipped 0x1602c.  The open path keeps the flip in the
-         * 0x1602c shadow value (tisp_hv_flip_enable) and its TISP bootstrap runs at the first ch0
-         * stream on, after an application's SetHVFLIP, so the flip bits (0..2 H, 4..6 V) are
-         * cleared here at the last close instead.  Device A/B (Eufy T40XP): vendor and open both
-         * start the next session unflipped; a flip set before stream on still applies.
-         */
-        regtrace_t40_msca_cfg_1602c_value &= ~0x77U;
-        if (regtrace_t40_release_reset &&
-            (regtrace_msca_ch_en == 0 || regtrace_msca_ch_en == ~0U))
-            regtrace_t40_core_slake_reset();
-        t40_pipe_unlock();
+        t40_session_end();
     }
     mutex_unlock(&regtrace_tx_isp_open_lock);
     printk(KERN_INFO "tx_isp_t40_recovered: release /dev/tx-isp pid=%d comm=%s\n", current->pid, current->comm);
@@ -26507,6 +26537,7 @@ static int regtrace_framechan_release(struct inode *inode, struct file *file)
 
     (void)inode;
     regtrace_framechan_release_owned(channel, file);
+    t40_session_end_late();     /* #2636 */
     if (file) {
         file->private_data = NULL;
     }

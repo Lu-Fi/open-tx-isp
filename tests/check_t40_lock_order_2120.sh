@@ -33,7 +33,7 @@ done <<'EOF'
 tx_isp_t40_recovered.c@/^static int regtrace_core_event_stream_excl(/,/^}/s/^    t40_pipe_lock();$//
 tx_isp_t40_recovered.c@s/^        return regtrace_core_event_stream_excl(pad_arg, 0);/        return regtrace_core_event_stream(pad_arg, 0);/
 tx_isp_t40_recovered.c@/^static void regtrace_isp_block_init_workfn(/,/^}/s/^    t40_pipe_lock();.*//
-tx_isp_t40_recovered.c@/^static int regtrace_tx_isp_release(/,/^}/s/^        t40_pipe_lock();//
+tx_isp_t40_recovered.c@/^static void t40_session_end(/,/^}/s/^    t40_pipe_lock();//
 tx_isp_t40_recovered.c@/^static int t40_ccm_attr_set(/,/^}/s/^    mutex_lock(&t40_ccm_attr_lock);/&t40_az_set_excl(0, NULL);/
 tx_isp_t40_recovered.c@/^static int regtrace_t40_msca_cfg_program(int trigger_channel,$/,/^}/s/^    spin_lock_irqsave(t40_msca_lock(0), flags);//
 tx_isp_t40_recovered.c@/^static int regtrace_t40_msca_cfg_program(int trigger_channel,$/,/^}/s/^        goto out;$/        return ret;/

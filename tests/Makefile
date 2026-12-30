@@ -6742,3 +6742,9 @@ t40_ev_session_2621_check:
 	sh ./check_t40_ev_session_2621.sh --mutate ../driver/t40
 session_gates_2621_check:
 	sh ./check_session_gates_2621.sh --mutate ../driver
+
+# openimp #2636: /dev/tx-isp and the frame channels released in every order: the session ends exactly once
+.PHONY: t40_session_end_2636_check
+CHECK_TARGETS += t40_session_end_2636_check
+t40_session_end_2636_check:
+	sh ./check_t40_session_end_2636.sh --mutate ../driver/t40

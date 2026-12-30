@@ -15,7 +15,8 @@ check() {
 	body=$(awk '/^static int regtrace_tx_isp_release\(struct inode \*inode, struct file \*file\)$/{p=1} p{print} p&&/^}/{exit}' "$1")
 	[ -n "$body" ] || { echo "check_t40_flip_session_1210: release function not found"; return 1; }
 	l=$(echo "$body" | grep -n 'atomic_dec_return(&regtrace_tx_isp_open_count) <= 0' | head -1 | cut -d: -f1)
-	c=$(echo "$body" | grep -n 'regtrace_t40_msca_cfg_1602c_value &= ~0x77U;' | head -1 | cut -d: -f1)
+	c=$(echo "$body" | grep -n '^        t40_session_end();' | head -1 | cut -d: -f1)
+	awk '/^static void t40_session_end\(void\)$/{p=1} p{print} p&&/^}/{exit}' "$1" | grep -q 'regtrace_t40_msca_cfg_1602c_value &= ~0x77U;' || c=
 	[ -n "$l" ] && [ -n "$c" ] && [ "$l" -lt "$c" ] || { echo "check_t40_flip_session_1210: flip bits not cleared at the last close ($l/$c)"; return 1; }
 	b=$(awk '/^static int regtrace_tisp_main_init_msca_oem_order\(uint32_t width,$/{p=1} p{print} p&&/^}/{exit}' "$1")
 	echo "$b" | grep -q 'regtrace_t40_msca_cfg_1602c_value &= ~0x77U;' && { echo "check_t40_flip_session_1210: flip cleared in the stream-on bootstrap (drops a flip set before stream on)"; return 1; }
