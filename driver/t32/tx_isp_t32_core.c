@@ -29,6 +29,7 @@
 #include <linux/platform_device.h>
 #include <linux/clk.h>
 #include <linux/delay.h>
+#include <linux/spinlock.h>
 
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_abi.h"
@@ -1838,21 +1839,37 @@ static void t32_srbc_wait(void)
 }
 
 /*
+ * openimp #2635 (stock: plain): one change of SRBC with the interrupts off, as on the T41.  The USB PHY and VPU drivers of
+ * the kernel change their bits in the same register, an old value written back would undo them; there is no lock for it.
+ */
+static DEFINE_SPINLOCK(t32_srbc_lock);
+
+void t32_srbc_change(u32 clear, u32 set)
+{
+	void __iomem *srbc = (void __iomem *)CKSEG1ADDR(0x100000c4);
+	unsigned long flags;
+
+	spin_lock_irqsave(&t32_srbc_lock, flags);
+	writel((readl(srbc) & ~clear) | set, srbc);
+	spin_unlock_irqrestore(&t32_srbc_lock, flags);
+}
+
+/*
  * The soft reset after the stop ack.  T32 ko 0x17810-0x1783c: stop released and reset set in one write, reset
  * cleared in the next.  T33 ko 0x164f8-0x1658c (openimp #2178): reset set with the stop still held, wait, reset
  * cleared, wait, then the stop released.
  */
-static void t32_srbc_reset_pulse(void __iomem *srbc)
+static void t32_srbc_reset_pulse(void)
 {
 #ifdef TX_ISP_T33
-	writel(readl(srbc) | (1u << 22), srbc);
+	t32_srbc_change(0, 1u << 22);
 	t32_srbc_wait();
-	writel(readl(srbc) & ~(1u << 22), srbc);
+	t32_srbc_change(1u << 22, 0);
 	t32_srbc_wait();
-	writel(readl(srbc) & ~(1u << 21), srbc);
+	t32_srbc_change(1u << 21, 0);
 #else
-	writel((readl(srbc) & ~(1u << 21)) | (1u << 22), srbc);
-	writel(readl(srbc) & ~(1u << 22), srbc);
+	t32_srbc_change(1u << 21, 1u << 22);
+	t32_srbc_change(1u << 22, 0);
 #endif
 }
 
@@ -1862,13 +1879,13 @@ static void t32_isp_soft_reset(void)
 	int tries;
 
 	t32_srbc_dump("pre-reset");
-	writel(readl(srbc) | (1u << 21), srbc);
+	t32_srbc_change(0, 1u << 21);
 	for (tries = 500; tries; tries--) {
 		if (readl(srbc) & (1u << 20)) {
 			if (srbc_debug)
 				pr_info("tx-isp-t32: #625 stop ack after %d polls, srbc %08x\n",
 					500 - tries, readl(srbc));
-			t32_srbc_reset_pulse(srbc);
+			t32_srbc_reset_pulse();
 			return;
 		}
 		t32_srbc_wait();
@@ -1888,23 +1905,23 @@ static void t32_isp_soft_reset(void)
 	 * back; the second stop request is then acknowledged at once and the
 	 * normal reset follows.  The vendor returns -1 here and never streams.
 	 */
-	writel(readl(srbc) | (1u << 22), srbc);
+	t32_srbc_change(0, 1u << 22);
 	msleep(2);
-	writel(readl(srbc) & ~(1u << 22), srbc);
+	t32_srbc_change(1u << 22, 0);
 	msleep(2);
-	writel(readl(srbc) & ~(1u << 21), srbc);
+	t32_srbc_change(1u << 21, 0);
 	msleep(2);
-	writel(readl(srbc) | (1u << 21), srbc);
+	t32_srbc_change(0, 1u << 21);
 	for (tries = 500; tries; tries--) {
 		if (readl(srbc) & (1u << 20)) {
-			t32_srbc_reset_pulse(srbc);
+			t32_srbc_reset_pulse();
 			pr_warn("tx-isp-t32: ISP stop acknowledged after a held reset pulse (#544)\n");
 			return;
 		}
 		t32_srbc_wait();
 	}
 #endif
-	writel(readl(srbc) & ~(1u << 21), srbc);
+	t32_srbc_change(1u << 21, 0);
 	pr_warn("tx-isp-t32: ISP stop (SRBC bit 20) not acknowledged\n");
 }
 
