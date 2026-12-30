@@ -104,7 +104,6 @@ t23 tisp_ae0_process_impl var 12 dead #189 T23 pass 5: not linked - no symbol in
 t23 tisp_ae1_expt off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ae1_expt var 5 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ae_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_af_get_statistics step 4 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_bcsh_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_ccm_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_csccr_para_refresh_by_mode var 2 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
