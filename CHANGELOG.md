@@ -12,6 +12,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Fixed on the way: with the vendor AE the exposure history moved two steps per frame, once in the CMOS state machine and once in the ring step
   that belongs to the compact AE. A sensor with different delays for time and gain got them in the wrong frames. Now one step per frame.
 - `simple_awb=1` needs `simple_3a=1`; this was so before, the parameter text says it now.
+- Docs: the BEYOND_VENDOR row of the direct NV12 writer has the numbers from the camera, also under memory load; the path stays (openimp #2060).
 - Tests: `t30_ae_default_2052_check` (default, one ring step per frame, no compact state in the vendor path).
 
 ## 2026-12-31: T32: the stock load parameter streamoff_mode exists (openimp #2649)
