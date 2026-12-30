@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T40 the white balance starts from the defaults in every session (openimp #2621)
+
+- The AWB working block (60328 bytes) stayed from session to session. Stock frees it at the session end (`tisp_awb_main_deinit`
+  0x2fc08) and copies its defaults into a new one at the next core init (0x31298). Camera .184, 3000 K, 20 to 24 streamer restarts:
+  stock 2999 to 3014 K in every session, open 3046 K in the first and 2829 to 2886 K in all later ones, with a brightness step
+  of 3 Y after the first restart.
+- Test: `t40_awb_session_2621_check`, red on the old code, 4 mutants.
+
 ## 2026-12-30: T40 the anti-flicker setting reaches the ISP in every session (openimp #2625)
 
 - From the second session after a module load `/proc/jz/isp/isp-m0` showed `auto freq: 60` with the 375-line nodes although the
