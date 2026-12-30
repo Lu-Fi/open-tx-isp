@@ -82,7 +82,7 @@ static int one(u8 *par, u8 *w, u32 mode)
 	memset(oc_bss, 0, sizeof(oc_bss));
 	t32o_call((t32o_fn)(void (*)(void))Tisp_lce_soft_t41_simd, 0, T32O_PTR(pr), T32O_PTR(wr), mode, 0);
 	memset(&st, 0, sizeof(st));
-	st.par = po; st.w = wo; st.mode = mode; st.ops = &ops;
+	memcpy(st.par, po, sizeof(st.par)); st.w = wo; st.mode = mode; st.ops = &ops;
 	port_phase(&st);
 	compared++;
 	if (memcmp(pr, par, PSZ))

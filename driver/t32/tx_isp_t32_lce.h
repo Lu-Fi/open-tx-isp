@@ -1095,8 +1095,9 @@ struct t32_lce_t41_scr {
 	u16 tid[8];		/* e1d64: tile index */
 };
 
+#define T32_LCE_T41_PAR	344U	/* bytes of the parameter block */
 struct t32_lce_t41_st {
-	const u8 *par;
+	u8 par[T32_LCE_T41_PAR];	/* this frame's parameters: a gain step can rewrite the block meanwhile */
 	u8 *w;
 	u32 mode;
 	const struct t32_lce_t41_ops *ops;
@@ -1316,11 +1317,11 @@ static inline void t32_lce_t41(const u8 *par, u8 *w, u32 mode, const struct t32_
 	u32 row, grp;
 
 	memset(&st, 0, sizeof(st));
-	st.par = par;
+	memcpy(st.par, par, sizeof(st.par));
 	st.w = w;
 	st.mode = mode;
 	st.ops = ops;
-	t32_lce_t41_blk1(par, w, mode, ops);
+	t32_lce_t41_blk1(st.par, w, mode, ops);
 	t32_lce_t41_blk2(&st);
 	for (row = 0; row < 18; row++)
 		for (grp = 0; grp < 32; grp += 8) {
