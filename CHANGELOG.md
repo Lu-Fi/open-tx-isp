@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: tests: two T21 guards follow the new AE code (openimp #2629, #2630)
+
+- `t21_oem_small_539_check` read a variable that #2629 removed. It compares the AE target with the vendor function as before, and now
+  also with a brightness or AeComp value set (the vendor target, scaled).
+- `t21_ae_session_2533_check`: the mutant fits the new line of #2630, and a kept start that ends before its stream-on is a test case now.
+
 ## 2026-12-30: T40: the short night start hands its gain to the image blocks (openimp #2637)
 
 - After a long pause a night exposure starts short at gain 1 (#2591), but DPC, LCE, ADR, black level, noise reduction and sharpening kept

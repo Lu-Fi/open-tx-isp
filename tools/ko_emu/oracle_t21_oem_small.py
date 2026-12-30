@@ -5,7 +5,8 @@ openimp #539 (de-lift translator tr-fableF-1222): small vendor functions of tx-i
 OEM-layer rewrites (OUR_T21_O = a build of tx_isp_t21_recovered.c) in Unicorn, same random state on both sides:
   log2     tisp_log2_int_to_fixed (0xc6d4)          L_tisp_log2_int_to_fixed: v0 for (val, precision, out_precision)
   target   tisp_ae_target (0x2a750)                 L_tisp_ae_target with the brightness compensation neutral (128):
-                                                    v0 for (ev, 10 EV points, 10 targets, q)
+                                                    v0 for (ev, 10 EV points, 10 targets, q); once more with a random
+                                                    brightness / AeComp: the vendor v0 scaled (beyond vendor)
   adrget   tiziano_adr_get_data (0x26cd8)           L_tiziano_adr_get_data: adr_hist / adr_block_hist / adr_block_y
   adrirq   tiziano_adr_interrupt_static (0x26e20)   L_...: register read, cache sync and event log + the ADR objects
   defogirq tiziano_defog_interrupt_static (0x24bb8) L_...: the same with the six defog statistics objects
@@ -164,6 +165,11 @@ def c_log2(rnd, n):
     rv = V.call("tisp_log2_int_to_fixed", val, p, o, rnd.getrandbits(32)); ro = O.call("L_tisp_log2_int_to_fixed", val, p, o, 0, stack_args=(ARG[id(O)],))
     return (rv.stop, rv.v0), (ro.stop, ro.v0), "val=%#x p=%#x o=%#x" % (val, p, o)
 
+def comp_scale(target, br, us):
+    """beyond vendor: brightness x AeComp / 128 on the vendor target, 128 = the vendor value itself"""
+    c = min((br * us + 64) // 128, 255)
+    return target if c == 128 or not target else min(max((target * max(c, 16) + 64) // 128, 1), 255)
+
 def c_target(rnd, n):
     q = rnd.choice((0, 8, 10, 10, 10, 16, rnd.randrange(32)))
     k = rnd.randrange(8); bits = rnd.choice((8, 12, 16, 20)) if q < 12 else rnd.choice((4, 8, 12))
@@ -188,8 +194,12 @@ def c_target(rnd, n):
     for e in (V, O): e.write(ARG[id(e)], struct.pack("<20I", *(ev + at)))
     rv = V.call("tisp_ae_target", cur, ARG[id(V)], ARG[id(V)] + 40, q)
     ro = O.call("L_tisp_ae_target", cur, ARG[id(O)], ARG[id(O)] + 40, q, stack_args=(ARG[id(O)] + 96,))
-    raw = struct.unpack("<I", O.read(O.addr("t21_ae_raw_target"), 4))[0]
-    return (rv.stop, rv.v0, rv.v0), (ro.stop, ro.v0, raw), "cur=%#x q=%d ev=%s at=%s" % (cur, q, ev, at)
+    # the same call with a brightness / AeComp set: ours is the vendor target, scaled (tx_isp_t21_ae_comp.h)
+    br, us = rnd.choice(((128, rnd.randrange(256)), (rnd.randrange(256), 128), (rnd.randrange(256), rnd.randrange(256))))
+    words(O, "ae_compensation", [br]); words(O, "t21_ae_comp_user", [us])
+    rc = O.call("L_tisp_ae_target", cur, ARG[id(O)], ARG[id(O)] + 40, q, stack_args=(ARG[id(O)] + 96,))
+    words(O, "ae_compensation", [128]); words(O, "t21_ae_comp_user", [128])
+    return (rv.stop, rv.v0, rv.stop, comp_scale(rv.v0, br, us)), (ro.stop, ro.v0, rc.stop, rc.v0), "cur=%#x q=%d ev=%s at=%s comp=%d/%d" % (cur, q, ev, at, br, us)
 
 def stat_case(rnd, lst):
     fill(rnd, lst); d = rnd.randbytes(0x4000)
