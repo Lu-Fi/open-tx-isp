@@ -7290,6 +7290,7 @@ static uint32_t t40_runmode_pending;             /* SetISPRunningMode (CID 0x800
 static bool t40_runmode_pending_valid;
 /* T40 AWB: the OEM chain as C (tx_isp_t40_awb_*.inc, tx_isp_t40_vawb.h).  Set when its init succeeded: it owns pstMainAwbOri. */
 static bool t40_vawb_live;   /* the translated chain owns pstMainAwbOri (set by its init) */
+static uint32_t t40_awb_applied;   /* #2644: R gain << 16 | B gain of the last register write of tisp_awb_set_gain, 256 = 1.0 (0 = none yet) */
 static int t40_vawb_main_init(uint32_t a0, uint32_t a1);
 static void t40_vawb_cleanup(void);
 static void t40_vawb_get_statistics(uintptr_t addr);
@@ -40785,6 +40786,21 @@ static uintptr_t t40_ae_algo_attr(uintptr_t core, uint32_t ch)
 
 static uint32_t t40_ae_sensor_again_log2(uint32_t idx);   /* M3, below tisp_ae_algo_handle */
 
+/* #2644: gains a custom AWB library is told.  Stock gives the stored manual pair, which is stale while the algorithm runs;
+ * with the translated chain these are the gains of its last register write, else those of the open control plane. */
+static void t40_awb_info_gains(uint32_t *rg, uint32_t *bg)
+{
+    uint32_t applied = READ_ONCE(t40_awb_applied);
+
+    if (!READ_ONCE(t40_vawb_live)) {
+        *rg = READ_ONCE(regtrace_awb_grayworld_last_rgain);
+        *bg = READ_ONCE(regtrace_awb_grayworld_last_bgain);
+    } else if (applied) {
+        *rg = applied >> 16;
+        *bg = applied & 0xffffU;
+    }
+}
+
 /* H1 (review 2026-11-03): custom AE / AWB library state.  The OEM get-handle ioctls wait for the statistics completion, then
  * use *_info_mine[idx] unchecked, while the close ioctl frees that block: a GET without an open library, a GET interrupted by a
  * signal (the wait result was ignored) or a GET that returns after the close dereferenced NULL + 8 or a freed block, and the
@@ -40921,10 +40937,10 @@ static int32_t t40_get_awb_algo_handle(uint32_t user, uint32_t idx)
     memcpy(info + 28, &gs[1], 4);
     tisp_g_awb_statis_attr(idx, (uintptr_t)(info + 32));
     if (idx == 0) {
-        /* #65: the gains the library is told about are the live ones (IMPISPAwbInfo.cur_r_gain / cur_b_gain); the OEM AWB
-         * context words are not what drives the picture in this driver */
-        uint32_t rg = READ_ONCE(regtrace_awb_grayworld_last_rgain), bg = READ_ONCE(regtrace_awb_grayworld_last_bgain);
+        /* #65 / #2644: IMPISPAwbInfo.cur_r_gain / cur_b_gain are the gains in use */
+        uint32_t rg = attr[1], bg = attr[2];
 
+        t40_awb_info_gains(&rg, &bg);
         memcpy(info + 8, &rg, 4);
         memcpy(info + 12, &bg, 4);
     }

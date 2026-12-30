@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T40: a custom AWB library is told the gains in use (openimp #2644)
+
+- With the translated AWB chain the AWB info carried the start-up constants 1440 / 1638 in every frame, so a library that works on
+  "current gain x factor" never converged and could not go back to its start. It carries the gains of the last register write now
+  (256 = 1.0, the unit of the result), and the stored manual pair as stock before the first AWB pass.
+- `check_t40_awb_info_2644` (red before, 8 mutants). Not device-tested yet.
+
 ## 2026-12-30: tests: two T21 guards follow the new AE code (openimp #2629, #2630)
 
 - `t21_oem_small_539_check` read a variable that #2629 removed. It compares the AE target with the vendor function as before, and now

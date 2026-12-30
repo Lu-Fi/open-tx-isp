@@ -187,6 +187,8 @@ static void t40_ag_tgain_update(u32 sensor, u32 pos)
 	t40_ag_lum_th_freq(ctx, ch);
 }
 
+static u32 t40_awb_applied;	/* also declared in tx_isp_t40_recovered.c, read by t40_awb_info_gains() */
+
 /* OEM tisp_awb_set_gain: algorithm gains -> hardware gain registers of channel ch (0 / 1) */
 static void t40_ag_set_gain(const u32 *ctx, u32 ch)
 {
@@ -195,7 +197,7 @@ static void t40_ag_set_gain(const u32 *ctx, u32 ch)
 	u16 *hist;
 	u32 *pair;
 	u32 prec, shift, rnd, gr, gb, mode, ct, last, diff, z0, z1;
-	u32 out[2];
+	u32 out[2], used;
 
 	if (unlikely(!t40_ag_ctx_ok(ctx))) { vawb_fault_note((u32)(uintptr_t)ctx, 200832U); return; }
 	prec_p = T40_AG_P16(3); prec = prec_p[0]; shift = prec_p[1];
@@ -228,6 +230,8 @@ static void t40_ag_set_gain(const u32 *ctx, u32 ch)
 		gr = (ov[0] + 64U) * gr >> 6;
 		gb = (ov[1] + 64U) * gb >> 6;
 	}
+
+	used = (gr < 0xffff ? gr : 0xffff) << 16 | (gb < 0xffff ? gb : 0xffff);
 
 	/* colour temperature zone: hot / mid / cold gain offset pair, re-selected after a 200 K move or when forced */
 	ct = *T40_AG_P32(7);
@@ -264,6 +268,8 @@ static void t40_ag_set_gain(const u32 *ctx, u32 ch)
 		system_reg_write(base + 8, out[0]);
 		system_reg_write(base + 12, out[1]);
 		t40_ag_trig(3, ch);
+		if (!ch)
+			t40_awb_applied = used;
 	}
 	*T40_AG_P8(118) = 0;
 }

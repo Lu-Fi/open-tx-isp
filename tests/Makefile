@@ -6688,6 +6688,12 @@ CHECK_TARGETS += t40_lsc_refused_2612_check
 t40_lsc_refused_2612_check:
 	sh ./check_t40_lsc_refused_2612.sh --mutate ../driver/t40
 
+# openimp #2644: T40 gains in the AWB info of a custom library
+.PHONY: t40_awb_info_2644_check
+CHECK_TARGETS += t40_awb_info_2644_check
+t40_awb_info_2644_check:
+	sh ./check_t40_awb_info_2644.sh --mutate ../driver/t40
+
 # openimp #2613: T40 frozen AWB pass, load without device nodes, resend of a refused exposure
 .PHONY: t40_review_2613_check
 CHECK_TARGETS += t40_review_2613_check
