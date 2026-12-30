@@ -46,6 +46,7 @@ static u32 start(u32 it, u32 ag, u32 dg, u32 max_it)
 		t32_wr64(K.R, 8 * i, ((u64)it * ag * dg >> 20) << 10);
 	for (i = 0; i < 10; i++) { t32_wr32(K.R, 248 + 4 * i, (u64)ag * dg >> 10); t32_wr32(K.R, 288 + 4 * i, dg); t32_wr32(K.R, 328 + 4 * i, ag); }
 	t32_wr32(K.R, 576, it); t32_wr32(K.R, 580, ag); t32_wr32(K.R, 588, dg);
+	t32_aes.probe = 0;	/* the last session was judged */
 	return stream(2560, max_it, it | 77 << 16);
 }
 static void scene(const char *n, u32 it, u32 ag, u32 dg, double lines, unsigned long pause, int old, int max_white, int max_settle)
@@ -120,6 +121,19 @@ static void words(void)
 			bad = 1, printf("FAIL: delay line %u\n", i);
 	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 256 || den != 1300)
 		bad = 1, printf("FAIL: still dark: %u / %u\n", num, den);
+	/* the short start ends before its first statistics, restarts 2 s later: short again, the exposure held back is not lost */
+	v = start(1310, 32768, 8192, 1300);
+	pause_j = 200;
+	for (i = 0; i < 2; i++) {
+		v = stream(2560, 1300, v);
+		if (v != (1300 | 5 << 16) || t32_aes.probe != 1300 || t32_aes.kept != 1300 * 256)
+			bad = 1, printf("FAIL: restart of a short start: word %#x probe %u kept %u\n", v, t32_aes.probe, t32_aes.kept);
+	}
+	if (t32_ae_start(0, R, 10, 1300 << 10, 1, 40, &num, &den) != TX_ISP_AES_SCALE || num != 1300 * 256 || den != 1300)
+		bad = 1, printf("FAIL: restart, still dark: %u / %u\n", num, den);
+	if (stream(2560, 1300, 1300 | 9 << 16) != (1300 | 9 << 16) || t32_aes.probe)
+		bad = 1, printf("FAIL: restart after the judged one\n");
+	pause_j = LONG;
 	K.valid = false;
 	if (stream(2560, 1310, 5) || t32_aes.armed)
 		bad = 1, printf("FAIL: no kept exposure\n");

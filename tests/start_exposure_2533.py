@@ -252,6 +252,20 @@ int main(void)
 		e = frame(c[i].first); ae.hist[255] = 0;	/* the third statistics decide; log2 of the test ends in whole stops */
 		OK(c[i].first == 6 << 16 ? e == 18 << 16 : c[i].first < 0 ? e == last - (3 << 16) : e == last + c[i].first);
 	}
+	/* a night start that ends before its first statistics, then restarts within 5 s: the room is still dark */
+	for (i = 0; i < 6; i++) {	/* i % 3 AE runs in the ended session, i / 3 + 1 of them */
+		int k, n;
+
+		t20_ae_last.exposure_log2 = 18 << 16; t20_ae_session_key(&ctx, t20_ae_last.key); pause_ = 3000; memset(ae.hist, 0, sizeof(ae.hist)); ae.hist_total = 1000;
+		split(777, 55, 66); session(); pause_ = 200;
+		for (n = 0; n <= i / 3; n++) {
+			for (k = 0; k < i % 3; k++) frame(6 << 16);
+			session(); OK(sent_ && reg_it == 1499 && t20_ae_start.probe == 1499);
+		}
+		for (k = 0; k < 3; k++) e = frame(6 << 16);
+		OK(e == 18 << 16);
+		split(1499, 9, 0); session(); OK(sent_ && !t20_ae_start.probe && t20_ae_first == 18 << 16);
+	}
 	/* openimp #2627: a new target (half a stop up) or a manual exposure set before one of the first runs, in constant light */
 	for (i = 1; i <= 24; i++) {
 		int32_t d[4], night = i > 8 && i <= 16, manual = i > 16;

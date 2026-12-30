@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: the night exposure survives a session that ends during its short start (openimp #2630, #2632, beyond vendor)
+
+- T10 / T20, T21, T23, T31, T32, T33: after a pause of more than 5 s a dark room starts with a short exposure and the first statistics
+  decide. When the streamer stopped before that and restarted within 5 s, the short exposure counted as the last one and the picture
+  climbed from dark to its level with the slow stock law. The next session now starts short again and still knows the exposure held back.
+- T21 / T23: a fresh session clears the start state of one that was ended early (two tone mapping runs left out, a hold without a kept
+  exposure).
+- Tests: the start tests of all these SoCs. Host proof only, no camera run yet. T40 has own code and is not part of this.
+
 ## 2026-12-30: T32 the tone mapping keeps one set of parameters per frame (openimp #2186)
 
 - `t32_lce_t41` copies its parameter block at entry, so a gain step that arrives while the 72 tile groups run counts from the next frame.

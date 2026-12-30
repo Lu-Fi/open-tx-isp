@@ -936,6 +936,8 @@ static void t23_aelift_start(void)
 	if (!t23_aelift_saved)
 		t23_aelift_saved = kmalloc(T23_AELIFT_STATE_BYTES, GFP_KERNEL);
 	fresh = t23_aelift_new_session;	/* first start after the first open of a session (#749) */
+	if (fresh)
+		t23_ae_start.armed = 0;	/* t23_aelift_session_keep arms it */
 	same = t23_aelift_inited &&
 	       width == t23_aelift_init_w && height == t23_aelift_init_h &&
 	       fps == t23_aelift_init_fps;
