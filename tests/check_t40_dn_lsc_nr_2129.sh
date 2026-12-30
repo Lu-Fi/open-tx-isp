@@ -14,6 +14,8 @@ check() {  # $1 = recovered.c, $2 = lsc_lit.inc
 		'regtrace_mdns_main_init_lit(width, height)):tisp_mdns_par_refresh_lit(0, dns_ev, 1);' 'tisp_ydns_main_init()):tisp_ydns_par_refresh(0, dns_ev, 1);'; do
 		grep -F -A3 "${p%%:*}" "$W/dn" | grep -qF "${p#*:}" || { echo "check_t40_dn_lsc_nr_2129: no ${p#*:} after ${p%%:*}"; return 1; }
 	done
+	# openimp #2638: with the block switched off the switch does not program it
+	awk '/^    if \(regtrace_enable_ydns\) \{$/{p=1} /^    }$/{p=0} /tisp_ydns_par_refresh\(/{n++; if (!p) e=1} END{exit e || n != 1}' "$W/dn" || { echo "check_t40_dn_lsc_nr_2129: YDNS packed outside its enable"; return 1; }
 	fn "$1" 'static int regtrace_isp_block_init_once(' | grep -q 'WRITE_ONCE(regtrace_dns_ev_applied, 0xffffffffU);' || { echo "check_t40_dn_lsc_nr_2129: block init keeps the old applied gain"; return 1; }
 	fn "$1" 'static void t40_sensor_flip_direct(' | tr -d ' \n' | grep -qF '((uint32_t)mode>>1)&1U,(uint32_t)mode&1U);' || { echo "check_t40_dn_lsc_nr_2129: LSC mesh does not follow the sensor flip"; return 1; }
 	fn "$1" 'static void regtrace_t40_core_slake_reset(' | grep -q 'regtrace_lsc_lit_session_end();' || { echo "check_t40_dn_lsc_nr_2129: LSC orientation survives the session"; return 1; }
@@ -36,6 +38,7 @@ if [ $mut = 1 ]; then
 	m c '/t40_sdns_refresh(dns_ev, 1);/d'
 	m c '/tisp_mdns_par_refresh_lit(0, dns_ev, 1);/d'
 	m c '/tisp_ydns_par_refresh(0, dns_ev, 1);/d'
+	m c 's/^    if (regtrace_enable_ydns) {$/    if (regtrace_enable_ydns)/'
 	m c '/regtrace_lsc_lit_session_end();/d'
 	m c 's/((uint32_t)mode >> 1) & 1U, (uint32_t)mode & 1U/(uint32_t)mode \& 1U, ((uint32_t)mode >> 1) \& 1U/'
 	[ $k = $n ] || exit 1

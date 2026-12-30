@@ -21015,10 +21015,11 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
         if (!subret)
             (void)regtrace_mdns_ratio_lit();
     }
-    if (regtrace_enable_ydns)
+    if (regtrace_enable_ydns) {
         REGTRACE_T40_DN_STEP(tisp_ydns_main_init());
         if (dns_ev != 0xffffffffU)
             (void)tisp_ydns_par_refresh(0, dns_ev, 1);
+    }
     /*
      * #1212: OEM tisp_day_or_night_s_ctrl (vendor tx-isp-t40.ko 0x711dc..0x711ec) calls tisp_hldc_dn_params_refresh(sensor)
      * (= tiziano_hldc_params_refresh, 32-byte record from the new bank +0x18654, no register write) while TOP bit 20
