@@ -194,7 +194,7 @@ tx_isp_modulate_equidistant_u16(unsigned short x,
 	if (x == 0xffffU)
 		return table[table_len - 1U];
 
-	step = 0x10000U / (table_len - 1U);
+	step = (0x10000U / (table_len - 1U)) & 0xffffU;	/* 16 bits as stock: 0 for two entries */
 	if (!step)
 		return table[0];
 	index = x / step;
@@ -256,7 +256,7 @@ tx_isp_modulate_inverse_equidistant_u16(unsigned short x,
 		if (x < table[index])
 			break;
 
-	step = 0x10000U / (table_len - 1U);
+	step = (0x10000U / (table_len - 1U)) & 0xffffU;	/* 16 bits as stock */
 	if (table[index] == table[index - 1U])
 		return (index * step) & 0xffffU;
 
