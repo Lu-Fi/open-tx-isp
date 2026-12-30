@@ -26,6 +26,7 @@ static uint32_t regtrace_t40_force_active, regtrace_t40_force_bypass, regtrace_r
 static uint32_t regtrace_tisp_main_init_last_reg6c, regtrace_t40_gates_reg6c_writes;
 static bool regtrace_t40_gates_day_blc_on(void) { return false; }
 static void regtrace_t40_clm_top_bit(const uint8_t *f) { (void)f; }
+static bool t40_lsc_mesh_ok = true;	/* #2631 */
 #include BODY_INC
 
 #define T(c) do { if (!(c)) { printf("FAIL line %d: %s (case %d top 0x%08x want 0x%08x)\n", __LINE__, #c, i, regtrace_t40_quality_top40_final, want); return 1; } } while (0)

@@ -6,8 +6,8 @@ H=$(cd "$(dirname "$0")" && pwd); f=${1:-$H/../driver/t40}/tx_isp_t40_recovered.
 W=$(mktemp -d) || exit 2; trap 'rm -rf "$W"' EXIT
 fn() { awk -v n="$2" 'index($0, n) == 1 && !/;$/ {p=1} p{print} p&&/^}/{exit}' "$1"; }
 check() {
-	for q in 'uint32_t regtrace_t40_gates_reg6c_pack(' 'void regtrace_t40_gates_commit_reg6c(' 'void regtrace_t40_apply_raw_tuning_gates('; do fn "$1" "static $q"; done > "$W/b.inc"
-	[ "$(grep -c '^}' "$W/b.inc")" = 3 ] || { echo "check_t40_top_gates_2126: bodies not found"; return 1; }
+	for q in 'void t40_lsc_top_bit(' 'uint32_t regtrace_t40_gates_reg6c_pack(' 'void regtrace_t40_gates_commit_reg6c(' 'void regtrace_t40_apply_raw_tuning_gates('; do fn "$1" "static $q"; done > "$W/b.inc"
+	[ "$(grep -c '^}' "$W/b.inc")" = 4 ] || { echo "check_t40_top_gates_2126: bodies not found"; return 1; }
 	${CC:-cc} -O1 -w -DBODY_INC="\"$W/b.inc\"" "$H/t40_top_gates_2126_host.c" -o "$W/h" || { echo "check_t40_top_gates_2126: host build failed"; return 2; }
 	"$W/h" || return 1
 	fn "$1" 'static int regtrace_isp_block_init_once(' | grep -q '^    regtrace_t40_gates_commit_reg6c(true);' &&
