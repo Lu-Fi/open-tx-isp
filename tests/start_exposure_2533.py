@@ -252,6 +252,23 @@ int main(void)
 		e = frame(c[i].first); ae.hist[255] = 0;	/* the third statistics decide; log2 of the test ends in whole stops */
 		OK(c[i].first == 6 << 16 ? e == 18 << 16 : c[i].first < 0 ? e == last - (3 << 16) : e == last + c[i].first);
 	}
+	/* openimp #2627: a new target (half a stop up) or a manual exposure set before one of the first runs, in constant light */
+	for (i = 1; i <= 24; i++) {
+		int32_t d[4], night = i > 8 && i <= 16, manual = i > 16;
+		int k, at = (i - 1) % 8 + 1;
+
+		last = night ? 18 << 16 : 13 << 16; t20_ae_last.exposure_log2 = last; t20_ae_session_key(&ctx, t20_ae_last.key); pause_ = night ? 3000 : 200;
+		split(777, 55, 66); session(); memset(ae.hist, 0, sizeof(ae.hist)); ae.hist_total = 1000;
+		d[0] = d[1] = d[2] = d[3] = night ? t20_ae_first : last;
+		for (k = 1; k <= 200; k++) {
+			if (manual && k == at) { stab.global_manual_exposure = 1; stab.global_manual_exposure_time = 64 << 9; }
+			e = frame(last + (!manual && k >= at ? 1 << 15 : 0) - d[0]);
+			if (manual && k == at) { OK(e == 15 << 16); break; }
+			d[0] = d[1]; d[1] = d[2]; d[2] = e;
+		}
+		stab.global_manual_exposure = 0;
+		OK(manual || (e > last + (1 << 15) - 3000 && e < last + (1 << 15) + 3000));
+	}
 	/* openimp #2606: the first picture has the tone mapping, white balance and colour matrix of the last one */
 	for (i = 0; i < 6; i++) {	/* 0 short pause, 1 longer one, 2 compact AWB never ran, 3 night probe, 4 another rate, 5 manual exposure */
 		t20_ae_last.exposure_log2 = i == 3 ? 18 << 16 : 13 << 16; t20_ae_session_key(&ctx, t20_ae_last.key);
@@ -374,6 +391,7 @@ MUT = [
     (T20F, 'diff < -(1 << 15) || diff > 1 << 15', '0'), (T20F, '		isp->cmos.history[i] = set;\n', '		;\n'), (T20F, '	isp->cmos.next = set;\n', ''), (T20F, '	isp->cmos.exposure_log2 = t20_ae_first;\n', ''), (T20F, '	isp->cmos.integration_time = set.integration_time;\n', ''),
     (T20F, '	c->set_integration_time(&c->sbus, set.integration_time, &c->param);\n', ''), (T20F, '	c->set_analog_gain(&c->sbus, set.again_reg, &c->param.sensor_ctx);\n', ''), (T20F, '	c->set_digital_gain(&c->sbus, set.dgain_reg, &c->param.sensor_ctx);\n', ''),
     (T20F, 'set.exposure_log2 = t20_ae_first = t20_ae_log2(lines);', 'set.exposure_log2 = t20_ae_log2(lines);'), (T20F, '		set.integration_time = lines;\n', ''), (T20F, '		memset(&set, 0, sizeof(set));\n', ''),
+    (T20F, '	if (manual_exposure == 0) {\n		int32_t hdr_byte', '	if (manual_exposure == 0 || t20_ae_start.armed) {\n		int32_t hdr_byte'), (T20F, '	switch (tx_isp_ae_start_step(&t20_ae_start,', '	t20_ae_start.wait += step > 0;\n	switch (tx_isp_ae_start_step(&t20_ae_start,'),
     (T20F, '#define T20_AES_FIRST	2U', '#define T20_AES_FIRST	3U'), (T20F, 'step > 5 << 16 ? 7 << 16 : step', 'step > 7 << 16 ? 7 << 16 : step'), (T20F, '(7 << 16) - e + (clip ? 1 << 16 : 0), 16, 0), 128, ~0U, T20_AES_WAIT)', '(7 << 16) - e, 16, 0), 128, ~0U, T20_AES_WAIT)'),
 ]
 
