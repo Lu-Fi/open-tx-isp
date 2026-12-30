@@ -30,11 +30,11 @@ if [ $mut = 1 ]; then
 	done
 	echo "check_t4x_kmalloc_1676: $n/$n source mutants killed"
 fi
-python3 -c "import unicorn, elftools" 2>/dev/null || { echo "check_t4x_kmalloc_1676: source ok, oracle SKIP (python3 unicorn+pyelftools)"; exit 0; }
+python3 -c "import unicorn, elftools" 2>/dev/null || { echo "check_t4x_kmalloc_1676: source ok, oracle SKIP (python3 unicorn+pyelftools)"; [ -z "${T40_ORACLE_STRICT:-}" ] || exit 1; exit 0; }
 K=$H/../tools/ko_emu; done_=
 for s in 41 40; do
 	eval ko=\${T${s}_OEM_KO:-} o=\${T${s}_RECOVERED_O:-}
-	[ -r "$ko" ] && [ -r "$o" ] || { echo "check_t4x_kmalloc_1676: T$s oracle SKIP (T${s}_OEM_KO / T${s}_RECOVERED_O)"; continue; }
+	[ -r "$ko" ] && [ -r "$o" ] || { echo "check_t4x_kmalloc_1676: T$s oracle SKIP (T${s}_OEM_KO / T${s}_RECOVERED_O)"; [ -z "${T40_ORACLE_STRICT:-}" ] || exit 1; continue; }
 	out=$(python3 "$K/oracle_t4x_kmalloc_1676.py" "$ko" "$o" --n "${N:-400}" 2>&1 | tail -1)
 	echo "$out" | grep -q ' 0 mismatches$' || { echo "check_t4x_kmalloc_1676: oracle FAIL T$s: $out"; exit 1; }
 	done_="$done_ T$s"
