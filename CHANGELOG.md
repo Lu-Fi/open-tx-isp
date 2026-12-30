@@ -82,6 +82,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `t3x_ae_lightstep_2591_check` (settings before each of the first runs), 49 mutants. T21, T23 and T31 keep their mark
   during the hold and do not have the fault. Host proof only, no camera run yet.
 
+## 2026-12-30: T30 the direct NV12 writer switches Y and UV together (openimp #2626)
+
+- A core output channel linked without the LFB block in NV12 / NV21 has a Y and a UV writer. The driver switched only the Y writer
+  on and off; the UV writer kept the state and the bank addresses of the session before. Both follow the buffers now, UV first, as
+  in the stock driver. Only the direct graph is affected, not the default one. Host test with mutants; no camera run yet.
+
 ## 2026-12-29: T40 a night exposure is not used after a long pause (openimp #2533, #2591, beyond vendor)
 
 - A session starts with the exposure of the last one. After a night exposure (more than 8 x the start lines at gain 1) and a pause
