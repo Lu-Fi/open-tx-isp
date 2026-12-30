@@ -6700,6 +6700,12 @@ CHECK_TARGETS += t40_awb_algo_back_2647_check
 t40_awb_algo_back_2647_check:
 	sh ./check_t40_awb_algo_back_2647.sh --mutate ../driver/t40
 
+# openimp #2070: stock module parameters exist with the stock permission
+.PHONY: vendor_params_2070_check
+CHECK_TARGETS += vendor_params_2070_check
+vendor_params_2070_check:
+	python3 ./vendor_params_2070.py --mutate
+
 # openimp #2613: T40 frozen AWB pass, load without device nodes, resend of a refused exposure
 .PHONY: t40_review_2613_check
 CHECK_TARGETS += t40_review_2613_check

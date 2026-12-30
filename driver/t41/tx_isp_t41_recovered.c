@@ -379,7 +379,7 @@ static struct tx_isp_ae_speed_state t41_ae_speed_st[2] T41AES;
 
 static int tx_isp_core_ioctl_mask;	/* lifted word, only the dead lifted isp_save_cmd_set uses it */
 extern unsigned short t41_core_ioctl_mask[12];	/* openimp #1103: stock ushort [12] param (.bss+0x160) */
-module_param_array_named(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0);
+module_param_array_named(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0644);
 /* Real ISP bypass (IMP_ISP_Tuning_SetISPBypass(DISABLE) / RAW capture, #125): route
  * frame channel 0 to the VIC frame-channel (MDMA) ops.  Off by default: the
  * request is refused and nothing changes. */
@@ -1590,11 +1590,11 @@ struct t41_irq_slots {
 };
 
 static int ivdc_threshold_line;
-module_param(ivdc_threshold_line, int, 0);
+module_param(ivdc_threshold_line, int, 0444);
 MODULE_PARM_DESC(ivdc_threshold_line, "ivdc threshold line");
 
 static int ivdc_mem_line;
-module_param(ivdc_mem_line, int, 0);
+module_param(ivdc_mem_line, int, 0444);
 MODULE_PARM_DESC(ivdc_mem_line, "ivdc mem line");
 
 /*
@@ -1606,15 +1606,15 @@ MODULE_PARM_DESC(ivdc_mem_line, "ivdc mem line");
  * config sets direct_mode.
  */
 static int direct_mode;
-module_param(direct_mode, int, 0);
+module_param(direct_mode, int, 0444);
 MODULE_PARM_DESC(direct_mode, "isp direct mode");
 
 static int isp_ch0_pre_dequeue_time;
-module_param(isp_ch0_pre_dequeue_time, int, 0);
+module_param(isp_ch0_pre_dequeue_time, int, 0444);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_time, "isp pre dequeue time, unit ms");
 
 static int isp_memopt = 1;
-module_param(isp_memopt, int, 0);
+module_param(isp_memopt, int, 0444);
 MODULE_PARM_DESC(isp_memopt, "isp memory optimize");
 
 /*
@@ -1626,31 +1626,31 @@ MODULE_PARM_DESC(isp_memopt, "isp memory optimize");
  */
 #define T41_ISP_CLKA_MAX 550000000
 static int isp_clka = 550000000;
-module_param(isp_clka, int, 0);
+module_param(isp_clka, int, 0444);
 MODULE_PARM_DESC(isp_clka, "isp axi bus clock freq (default 550 MHz, clamped to <= 550 MHz)");
 
 static int isp_clks = 550000000;
-module_param(isp_clks, int, 0);
+module_param(isp_clks, int, 0444);
 MODULE_PARM_DESC(isp_clks, "isp scaler clock freq");
 
 static int isp_clk = 300000000;
-module_param(isp_clk, int, 0);
+module_param(isp_clk, int, 0444);
 MODULE_PARM_DESC(isp_clk, "isp clock freq");
 
 static char *clka_name = "sclka";
-module_param(clka_name, charp, 0);
+module_param(clka_name, charp, 0444);
 MODULE_PARM_DESC(clka_name, "select the axi bus parent clock");
 
 static char *clks_name = "sclka";
-module_param(clks_name, charp, 0);
+module_param(clks_name, charp, 0444);
 MODULE_PARM_DESC(clks_name, "select the scaler parent clock");
 
 static char *clk_name = "vpll";
-module_param(clk_name, charp, 0);
+module_param(clk_name, charp, 0444);
 MODULE_PARM_DESC(clk_name, "select the isp parent clock");
 
 static int print_level = 1;
-module_param(print_level, int, 0);
+module_param(print_level, int, 0444);
 MODULE_PARM_DESC(print_level, "isp print level");
 
 /*

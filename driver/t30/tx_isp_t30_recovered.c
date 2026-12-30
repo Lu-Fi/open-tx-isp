@@ -680,11 +680,11 @@ extern struct module __this_module;
 #endif
 
 static int isp_clk = 90000000;
-module_param(isp_clk, int, 0);
+module_param(isp_clk, int, 0444);
 MODULE_PARM_DESC(isp_clk, "isp core clock");
 
 static int print_level = 1;
-module_param(print_level, int, 0);
+module_param(print_level, int, 0444);
 MODULE_PARM_DESC(print_level, "isp print level");
 
 /*
@@ -727,47 +727,47 @@ MODULE_PARM_DESC(simple_awb,
 		 "1 = compact recovery AWB instead of the vendor AWB graph (default 0)");
 
 static int isp_m2_bufs = 2;
-module_param(isp_m2_bufs, int, 0);
+module_param(isp_m2_bufs, int, 0444);
 MODULE_PARM_DESC(isp_m2_bufs, "isp inter buffers");
 
 static int isp_m1_bufs = 2;
-module_param(isp_m1_bufs, int, 0);
+module_param(isp_m1_bufs, int, 0444);
 MODULE_PARM_DESC(isp_m1_bufs, "isp m1 inter buffers");
 
 static int ispscalerwh;
-module_param(ispscalerwh, int, 0);
+module_param(ispscalerwh, int, 0444);
 MODULE_PARM_DESC(ispscalerwh, "The size of isp's scaler");
 
 static int ispscaler;
-module_param(ispscaler, int, 0);
+module_param(ispscaler, int, 0444);
 MODULE_PARM_DESC(ispscaler, "The function of isp's crop");
 
 static int ispcroptl;
-module_param(ispcroptl, int, 0);
+module_param(ispcroptl, int, 0444);
 MODULE_PARM_DESC(ispcroptl, "The begin point of isp's crop");
 
 static int ispcropwh;
-module_param(ispcropwh, int, 0);
+module_param(ispcropwh, int, 0444);
 MODULE_PARM_DESC(ispcropwh, "The size of isp's crop");
 
 static int ispcrop;
-module_param(ispcrop, int, 0);
+module_param(ispcrop, int, 0444);
 MODULE_PARM_DESC(ispcrop, "The function of isp's crop");
 
 static int ispleft;
-module_param(ispleft, int, 0);
+module_param(ispleft, int, 0444);
 MODULE_PARM_DESC(ispleft, "The left of isp's output");
 
 static int isptop;
-module_param(isptop, int, 0);
+module_param(isptop, int, 0444);
 MODULE_PARM_DESC(isptop, "The top of isp's output");
 
 static int isph;
-module_param(isph, int, 0);
+module_param(isph, int, 0444);
 MODULE_PARM_DESC(isph, "The height of isp's output");
 
 static int ispw;
-module_param(ispw, int, 0);
+module_param(ispw, int, 0444);
 MODULE_PARM_DESC(ispw, "The width of isp's output");
 
 /* WHOLE_DRIVER_PLATFORM_DERIVATION

@@ -669,7 +669,7 @@ extern struct module __this_module;
 #endif
 
 static int isp_clk = 90000000;
-module_param(isp_clk, int, 0);
+module_param(isp_clk, int, 0444);
 MODULE_PARM_DESC(isp_clk, "isp core clock");
 
 /* Temporary bring-up aid: identify the last completed FSM before a

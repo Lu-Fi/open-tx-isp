@@ -672,11 +672,11 @@ extern struct module __this_module;
 #endif
 
 static int isp_clk = 100000000;
-module_param(isp_clk, int, 0);
+module_param(isp_clk, int, 0444);
 MODULE_PARM_DESC(isp_clk, "isp clock freq");
 
 static int print_level = 1;
-module_param(print_level, int, 0);
+module_param(print_level, int, 0444);
 MODULE_PARM_DESC(print_level, "isp print level");
 
 /* WHOLE_DRIVER_PLATFORM_DERIVATION

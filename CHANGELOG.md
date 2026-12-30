@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T20, T21, T30, T40, T41: the stock module parameters can be read in sysfs (openimp #2070)
+
+- `isp_clk`, `print_level`, the T30 crop and buffer parameters and the T40 / T41 clock names had permission 0, so
+  /sys/module/tx_isp_tNN/parameters did not show them. All stock modules have 0444 there (`__param` section), and 0644 for
+  `tx_isp_core_ioctl_mask` of T41. T10 uses the T20 source. T23, T31, T32 and T33 were right.
+- `vendor_params_2070`: names and permissions of all stock parameters for the ten SoCs (red before: 35 rows, 4 mutants).
+
 ## 2026-12-30: T40: a killed streamer does not leave its custom AE / AWB library behind (openimp #2648)
 
 - The libraries were unregistered only by their close ioctls. After a `kill -9` the AE library stayed registered, and the own exposure

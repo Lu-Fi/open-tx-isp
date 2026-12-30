@@ -161,7 +161,7 @@ static noinline int t40_printk(const char *fmt, ...)
 #endif
 
 static int isp_dual_buf = 65538;
-module_param(isp_dual_buf, int, 0);
+module_param(isp_dual_buf, int, 0444);
 MODULE_PARM_DESC(isp_dual_buf, "isp dual buff");
 
 /* openimp #1104 ae_speed (hook before t40_aet_tune2, update function at the end of the file).  T40-LAYOUT: state
@@ -197,23 +197,23 @@ module_param_named(ae_speed_hist, t40_ae_speed_custom[4], uint, 0644);
 MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (mp48[2], bin 1), 0 = bin");
 
 static int isp_ch0_pre_dequeue_time;
-module_param(isp_ch0_pre_dequeue_time, int, 0);
+module_param(isp_ch0_pre_dequeue_time, int, 0444);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_time, "isp pre dequeue time, unit ms");
 
 static int isp_memopt;
-module_param(isp_memopt, int, 0);
+module_param(isp_memopt, int, 0444);
 MODULE_PARM_DESC(isp_memopt, "isp memory optimize");
 
 static int isp_clk = 200000000;
-module_param(isp_clk, int, 0);
+module_param(isp_clk, int, 0444);
 MODULE_PARM_DESC(isp_clk, "isp clock freq");
 
 static char * clk_name;
-module_param(clk_name, charp, 0);
+module_param(clk_name, charp, 0444);
 MODULE_PARM_DESC(clk_name, "chose parent clk");
 
 static int print_level = 1;
-module_param(print_level, int, 0);
+module_param(print_level, int, 0444);
 
 module_param(t40_runtime_trace, int, 0644);
 MODULE_PARM_DESC(t40_runtime_trace, "1 = log bring-up and progress notes (default 0: only warnings and errors)");
