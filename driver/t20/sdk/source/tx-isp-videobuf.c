@@ -292,22 +292,6 @@ static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
 		return -EINVAL;
 	}
 	size = min_t(unsigned long, vma->vm_end - vma->vm_start, buf->size);
-#if 0
-	struct vb2_dc_conf *conf = buf->conf;
-	/*
-	 * dma_mmap_* uses vm_pgoff as in-buffer offset, but we want to
-	 * map whole buffer
-	 */
-	vma->vm_pgoff = 0;
-
-	ret = dma_mmap_coherent(conf->dev, vma, buf->vaddr,
-		buf->paddr, buf->size);
-
-	if (ret) {
-		pr_err("Remapping memory failed, error: %d\n", ret);
-		return ret;
-	}
-#else
 
 	vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
 	ret = remap_pfn_range(vma, vma->vm_start, ((unsigned long)buf->paddr) >> PAGE_SHIFT,
@@ -316,7 +300,6 @@ static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
 		printk(KERN_ERR "Remapping memory failed, error: %d\n", ret);
 		return ret;
 	}
-#endif
 #ifdef TX_ISP_T20_K7
 	vm_flags_set(vma, VM_DONTEXPAND | VM_DONTDUMP);
 #else
@@ -411,28 +394,6 @@ static void *frame_channel_vb2_get_userptr(void *alloc_ctx, unsigned long vaddr,
 	buf = kzalloc(sizeof(*buf), GFP_KERNEL);
 	if (!buf)
 		return ERR_PTR(-ENOMEM);
-#if 0
-	struct vb2_dc_conf *conf = alloc_ctx;
-	struct vm_area_struct *vma;
-	dma_addr_t paddr = 0;
-	int ret = 0;
-	if(conf->tlb_enable){
-		/* tlb mmap ops */
-		buf->vma = NULL;
-	}else{
-		ret = vb2_get_contig_userptr(vaddr, size, &vma, &paddr);
-		if (ret) {
-			ISP_PRINT(ISP_ERROR_LEVEL,KERN_ERR "Failed acquiring VMA for vaddr 0x%08lx\n",
-					vaddr);
-			kfree(buf);
-			return ERR_PTR(ret);
-		}
-		buf->vma = vma;
-	}
-	buf->size = size;
-	buf->paddr = paddr;
-	buf->vaddr = (void *)vaddr;
-#endif
 	buf->size = size;
 	buf->paddr = (dma_addr_t)vaddr;
 	buf->vaddr = (void *)vaddr;
@@ -446,11 +407,6 @@ static void frame_channel_vb2_put_userptr(void *mem_priv)
 
 	if (!buf)
 		return;
-#if 0
-	struct vb2_dc_conf *conf = buf->conf;
-	if(conf->tlb_enable != 0)
-		vb2_put_vma(buf->vma);
-#endif
 	kfree(buf);
 }
 

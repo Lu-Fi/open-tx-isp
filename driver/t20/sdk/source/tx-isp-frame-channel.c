@@ -50,13 +50,6 @@ static int frame_channel_video_irq_notify(frame_chan_vdev_t  *vdev, u32 phyaddr,
 			break;
 		}
 	}
-#if 0
-	if (!list_empty(&vdev->active_list)){
-		buf = list_entry(vdev->active_list.next,
-				struct frame_channel_video_buffer, entry);
-		list_del(&buf->entry);
-	}
-#endif
 	spin_unlock_irqrestore(&vdev->slock, flags);
 	if(buf && buf->vb.state == VB2_BUF_STATE_ACTIVE){
 #ifdef TX_ISP_T20_K7
@@ -529,12 +522,8 @@ static int frame_channel_vidioc_g_fmt_vid_cap(struct file *file, void *priv,
 {
 	frame_chan_vdev_t *vdev = video_drvdata(file);
 	struct v4l2_format	*out = &vdev->attr.output;
-#if 0
-	f->fmt.pix.pixelformat = output->fmt.pix.pixelformat;
-#else
 	memcpy(f, &vdev->attr.output, sizeof(*f));
 	f->fmt.pix.priv = 0;	/* #1959 A-10: the core keeps a kernel pointer there */
-#endif
 	pr_debug("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
 	out->fmt.pix.pixelformat, out->fmt.pix.width, out->fmt.pix.height, out->fmt.pix.bytesperline, out->fmt.pix.sizeimage);
 	pr_debug("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
@@ -1335,10 +1324,6 @@ int tx_isp_frame_channel_device_register(frame_chan_vdev_t *vdev)
 	}
 
 	set_bitmap(vdev->index);
-#if 0
-	/* init v4l2_priority */
-	v4l2_prio_init(&camdev->prio);
-#endif
 	return 0;
 free_video_device:
 	video_device_release(vfd);
@@ -1359,22 +1344,3 @@ void tx_isp_frame_channel_device_unregister(frame_chan_vdev_t *vdev)
 	clear_bitmap(vdev->index);
 }
 
-#if 0
-static int frame_channel_camera_suspend(struct device *dev)
-{
-	struct frame_channel_camera_dev *camdev = dev_get_drvdata(dev);
-
-	isp_dev_call(camdev->isp, suspend, NULL);
-
-	return 0;
-}
-
-static int frame_channel_camera_resume(struct device *dev)
-{
-	struct frame_channel_camera_dev *camdev = dev_get_drvdata(dev);
-
-	isp_dev_call(camdev->isp, resume, NULL);
-
-	return 0;
-}
-#endif
