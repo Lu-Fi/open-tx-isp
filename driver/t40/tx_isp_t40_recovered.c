@@ -11449,12 +11449,12 @@ static void regtrace_t40_clm_top_bit(const uint8_t *flags)
         regtrace_t40_quality_top40_final &= ~BIT(16);
 }
 
-/* #2612: the last mesh offered to the lens shading block was refused.  The gates below clear TOP bit 1 from the bank flag alone, so
- * a day/night switch would start the block without a mesh. */
-static bool t40_lsc_mesh_bad T40C2;
+/* #2612: the lens shading block has a mesh of this session.  Without one TOP bit 1 stays set, also when the bank flag is on: a
+ * refused mesh, or a start bank without lens shading. */
+static bool t40_lsc_mesh_ok T40C2;
 static void t40_lsc_top_bit(void)
 {
-    if (t40_lsc_mesh_bad || (regtrace_t40_force_bypass & BIT(1)))
+    if (!t40_lsc_mesh_ok || (regtrace_t40_force_bypass & BIT(1)))
         regtrace_t40_quality_top40_final |= BIT(1);
     else
         regtrace_t40_quality_top40_final &= ~BIT(1);
@@ -11494,7 +11494,7 @@ static void regtrace_t40_apply_raw_tuning_gates(uint32_t nbuf)
         regtrace_t40_quality_top40_final |= BIT(1);
     } else {
         regtrace_enable_lsc_lit = true;
-        regtrace_t40_quality_top40_final &= ~BIT(1);
+        t40_lsc_top_bit();      /* this word goes out before the mesh of the new bank is loaded */
     }
 
     if (flags[5]) {
@@ -12347,6 +12347,7 @@ static int regtrace_isp_block_init_once(const char *where)
         return -ENOENT;
     }
 
+    t40_lsc_mesh_ok = false;
     regtrace_t40_apply_raw_tuning_gates(nbuf);
 
     pi = (uint32_t)(uintptr_t)&tisp_par_info;
@@ -12516,7 +12517,7 @@ static int regtrace_isp_block_init_once(const char *where)
                                              lsc_width, lsc_height);
         printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init lsc-lit ret=%d\n",
                lsc_ret);
-        t40_lsc_mesh_bad = lsc_ret != 0;    /* #2133: no usable mesh: the block stays bypassed */
+        t40_lsc_mesh_ok = lsc_ret == 0;    /* #2133: no usable mesh: the block stays bypassed */
         t40_lsc_top_bit();
         /*
          * WBG gains are not a calibrated colour-temperature measurement.
@@ -20921,7 +20922,7 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
         if (regtrace_t40_lsc_bank_matches(nbuf, width, height)) {
             REGTRACE_T40_DN_STEP(regtrace_lsc_main_init_lit(
                 0, (const uint8_t *)(uintptr_t)nbuf, width, height));
-            t40_lsc_mesh_bad = subret != 0;
+            t40_lsc_mesh_ok = subret == 0;
         }
         t40_lsc_top_bit();
     }

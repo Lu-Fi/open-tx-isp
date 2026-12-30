@@ -13,12 +13,15 @@ cut_fn() { awk -v h="$2" 'index($0, h) == 1 { p = 1 } p { print } p && /^}/ { ex
 run() { # directory
 	r=$1/tx_isp_t40_recovered.c
 	{
-		grep '^static bool t40_lsc_mesh_bad' "$r"
+		grep '^static bool t40_lsc_mesh_ok' "$r"
 		cut_fn "$r" 'static void t40_lsc_top_bit('
 		cut_fn "$r" 'static bool regtrace_t40_lsc_bank_matches('
 		echo 'static void gate(const uint8_t *flags) {'
 		cut_fn "$r" 'static void regtrace_t40_apply_raw_tuning_gates(' | awk '/^    if \(flags\[1\]\) \{/ { p = 1 } p { print } p && /^    }$/ { exit }'
 		echo '}'
+		echo 'static void start_gate(const uint8_t *flags) {'
+		cut_fn "$r" 'static int regtrace_isp_block_init_once(' | grep '^    t40_lsc_mesh_ok = false;'
+		echo 'gate(flags); }'
 		echo 'static void block_init(uint32_t nbuf) {'
 		cut_fn "$r" 'static int regtrace_isp_block_init_once(' | awk '/^    if \(regtrace_enable_lsc_lit\) \{/ { p = 1 } p { print } p && /^    }$/ { exit }'
 		echo '}'
@@ -43,12 +46,14 @@ while IFS='@' read -r file m; do
 	[ $rc = 1 ] || { echo "mutation rc $rc, not killed: $m"; head -3 "$T/out"; exit 1; }
 	k=$((k + 1))
 done <<'EOF'
-tx_isp_t40_recovered.c@s/^        t40_lsc_mesh_bad = lsc_ret != 0;.*//
+tx_isp_t40_recovered.c@s/^        t40_lsc_mesh_ok = lsc_ret == 0;.*/        t40_lsc_mesh_ok = true;/
 tx_isp_t40_recovered.c@/^static int regtrace_t40_refresh_daynight_pipeline(/,/^}/s/^        t40_lsc_top_bit();//
-tx_isp_t40_recovered.c@s/^            t40_lsc_mesh_bad = subret != 0;//
-tx_isp_t40_recovered.c@s/^            t40_lsc_mesh_bad = subret != 0;/            t40_lsc_mesh_bad = true;/
-tx_isp_t40_recovered.c@s/^    if (t40_lsc_mesh_bad || (regtrace_t40_force_bypass \& BIT(1)))/    if (t40_lsc_mesh_bad)/
-tx_isp_t40_recovered.c@s/^    if (t40_lsc_mesh_bad || (regtrace_t40_force_bypass \& BIT(1)))/    if (regtrace_t40_force_bypass \& BIT(1))/
+tx_isp_t40_recovered.c@s/^            t40_lsc_mesh_ok = subret == 0;//
+tx_isp_t40_recovered.c@s/^            t40_lsc_mesh_ok = subret == 0;/            t40_lsc_mesh_ok = false;/
+tx_isp_t40_recovered.c@s/^    if (!t40_lsc_mesh_ok || (regtrace_t40_force_bypass \& BIT(1)))/    if (!t40_lsc_mesh_ok)/
+tx_isp_t40_recovered.c@s/^    if (!t40_lsc_mesh_ok || (regtrace_t40_force_bypass \& BIT(1)))/    if (regtrace_t40_force_bypass \& BIT(1))/
+tx_isp_t40_recovered.c@s/^        t40_lsc_top_bit();      .*/        regtrace_t40_quality_top40_final \&= ~BIT(1);/
+tx_isp_t40_recovered.c@s/^    t40_lsc_mesh_ok = false;//
 tx_isp_t40_lsc_lit.inc@s/words > LSC_LIT_MAX_WORDS/words > 65535/
 tx_isp_t40_lsc_lit.inc@s/^	if (lsc_lit_valid_judge(height, width, cell_h, cell_w, count) < 0) {/	if (0) {/
 EOF
