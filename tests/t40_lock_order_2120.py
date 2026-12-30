@@ -167,7 +167,7 @@ for f in users:
 def regions(f, lock, unlock):
     """(text, held) parts of the body, in text order; after an early unlock + return the rest is held"""
     now, out = False, []
-    b = re.sub(re.escape(unlock) + r';\s*return\b[^;]*;(?=\s*\S)', ' ', body[f])
+    b = re.sub(re.escape(unlock) + r';\s*(?:kfree\(\w+\);\s*)?return\b[^;]*;(?=\s*\S)', ' ', body[f])
     for p in re.split('(%s|%s)' % (re.escape(lock), re.escape(unlock)), b):
         if p == lock:
             check(not now, '%s takes %s twice' % (f, lock))

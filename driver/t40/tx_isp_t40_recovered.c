@@ -7285,6 +7285,7 @@ module_param_named(t40_antiflick_hz, regtrace_t40_antiflick_hz, uint, 0644);
 static uint32_t t40_antiflick_pending[2];        /* SetAntiFlickerAttr received before the AE context exists (timps start order) */
 static uint32_t t40_antiflick_pending_a2;
 static bool t40_antiflick_pending_valid;
+static void t40_antiflick_pending_apply(void);
 static uint32_t t40_runmode_pending;             /* SetISPRunningMode (CID 0x8000071) received before the tuning context exists */
 static bool t40_runmode_pending_valid;
 /* T40 AWB: the OEM chain as C (tx_isp_t40_awb_*.inc, tx_isp_t40_vawb.h).  Set when its init succeeded: it owns pstMainAwbOri. */
@@ -12402,9 +12403,7 @@ static int regtrace_isp_block_init_once(const char *where)
             (int)tisp_ae_main_init(ae_width, ae_height);
     }
     if (t40_antiflick_pending_valid) {   /* T40-ANTIFLICK-DEFER: timps calls SetAntiFlickerAttr after EnableTuning but before the stream/AE init */
-        uint32_t af[2] = { t40_antiflick_pending[0], t40_antiflick_pending[1] };
-        t40_antiflick_pending_valid = false;
-        (void)tisp_s_antiflick(0, (uintptr_t)af, t40_antiflick_pending_a2);
+        t40_antiflick_pending_apply();
     } else if (regtrace_t40_antiflick_hz == 50U || regtrace_t40_antiflick_hz == 60U) {
         /* bin default is 60 Hz; the vendor app sets 50 Hz via SetAntiFlickerAttr -> do the same here when no app will */
         uint32_t af[2] = { regtrace_t40_antiflick_hz == 50U ? 1U : 2U, regtrace_t40_antiflick_hz };
@@ -12991,8 +12990,8 @@ struct regtrace_isp_m0_tuning_ctrl {
  * tisp_main_init -> regtrace_isp_block_init_once), so a set made between EnableTuning and the
  * stream on was refused (-ENODEV) or rebuilt away by the AE / AWB init.  The sets of that window
  * are kept in order (payload copied, up to T40_PSET_MAX bytes) and replayed through the same ioctl
- * path after the block init (t40_pset_replay).  The antiflicker attribute and the running mode keep
- * their own pending values, the sensor fps is applied at once.
+ * path after the block init (t40_pset_replay).  The antiflicker attribute (t40_antiflick_window) and the
+ * running mode keep their own pending values, the sensor fps is applied at once.
  */
 #define T40_PSET_N	32U
 #define T40_PSET_MAX	2048U
@@ -13022,6 +13021,57 @@ static bool t40_pset_wanted(const struct regtrace_isp_m0_tuning_ctrl *c)
            c->id != TX_ISP_TUNING_CMD_T41_SENSOR_FPS &&
            !READ_ONCE(t40_pset_live) &&
            READ_ONCE(t40_pset_replayer) != current;
+}
+
+/*
+ * openimp #2625: a SetAntiFlickerAttr before the session's block init waits for it.  Stock applies it at once (tisp_s_antiflick
+ * 0x738f8), its AE context is built at the core init before.  From the second session on the old context still takes
+ * the set, then the bank load and tisp_ae_main_init bring the 60 Hz of the bin back.
+ */
+static bool t40_antiflick_window(const struct regtrace_isp_m0_tuning_ctrl *c, bool no_tuning, long *ret)
+{
+    void __user *user = (void __user *)(uintptr_t)(uint32_t)c->value;
+    uint32_t af[2] = { 0, 0 };
+    bool hit;
+
+    if (c->id != 0x08000026U || c->vinum || c->dir > 1U)
+        return false;
+    if (c->dir == 0 && copy_from_user(af, user, sizeof(af))) {
+        *ret = -EFAULT;
+        return true;
+    }
+    mutex_lock(&t40_pset_lock);
+    hit = !READ_ONCE(t40_pset_live) || no_tuning;
+    if (c->dir) {
+        hit = hit && t40_antiflick_pending_valid;
+        af[0] = t40_antiflick_pending[0];
+        af[1] = af[0] ? t40_antiflick_pending[1] & 0xffU : 0;
+    } else if (hit) {
+        t40_antiflick_pending[0] = af[0];
+        t40_antiflick_pending[1] = af[1];
+        t40_antiflick_pending_a2 = READ_ONCE(regtrace_running_mode) ? 1U : 0U;
+        t40_antiflick_pending_valid = true;
+    }
+    mutex_unlock(&t40_pset_lock);
+    if (hit)
+        *ret = c->dir && copy_to_user(user, af, sizeof(af)) ? -EFAULT : 0;
+    return hit;
+}
+
+static void t40_antiflick_pending_apply(void)
+{
+    uint32_t af[2], bank;
+    bool valid;
+
+    mutex_lock(&t40_pset_lock);
+    af[0] = t40_antiflick_pending[0];
+    af[1] = t40_antiflick_pending[1];
+    bank = t40_antiflick_pending_a2;
+    valid = t40_antiflick_pending_valid;
+    t40_antiflick_pending_valid = false;
+    mutex_unlock(&t40_pset_lock);
+    if (valid)
+        (void)tisp_s_antiflick(0, (uintptr_t)af, bank);
 }
 
 static void t40_pset_drop(u32 i)
@@ -13137,7 +13187,8 @@ static void t40_pset_replay(const char *where)
 {
     static struct t40_pset log[T40_PSET_N];	/* serialised by t40_pset_replay_lock */
     static DEFINE_MUTEX(t40_pset_replay_lock);
-    u32 n, i;
+    u32 n, i, af_try = 0;
+    bool af;
 
     if (!READ_ONCE(regtrace_isp_block_init_ran))
         return;
@@ -13147,9 +13198,13 @@ again:
     n = t40_pset_n;
     memcpy(log, t40_pset_log, n * sizeof(log[0]));
     t40_pset_n = 0;
-    if (!n)
+    /* #2625: an antiflicker set that came during the block init; bounded, tisp_s_antiflick keeps it when there is no AE context */
+    af = t40_antiflick_pending_valid && !READ_ONCE(t40_pset_live) && af_try++ < 4U;
+    if (!n && !af)
         WRITE_ONCE(t40_pset_live, true);
     mutex_unlock(&t40_pset_lock);
+    if (af)
+        t40_antiflick_pending_apply();
     for (i = 0; i < n; i++) {
         struct regtrace_isp_m0_tuning_ctrl k = log[i].c;
         mm_segment_t oldfs = get_fs();
@@ -13170,7 +13225,7 @@ again:
                where, log[i].c.id, log[i].c.vinum, log[i].len, ret);
         kfree(log[i].d);
     }
-    if (n)
+    if (n || af)
         goto again;     /* sets that came meanwhile */
     mutex_unlock(&t40_pset_replay_lock);
 }
@@ -21528,21 +21583,9 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
         return ret;
     core = regtrace_resolve_core_dev();
     tuning = regtrace_is_kernel_ptr((void *)core) ? regtrace_get_u32(core, 992) : 0;
+    if (t40_antiflick_window(&ctrl, !regtrace_is_kernel_ptr((void *)tuning), &ret))
+        return ret;
     if (!regtrace_is_kernel_ptr((void *)tuning)) {
-        /* T40-ANTIFLICK-EARLY: timps sends SetAntiFlickerAttr after EnableTuning but before the stream/tuning context exists
-         * (TP5: "/dev/isp-m0 ioctl cmd=0xc0105436 ret=-19" 2.3 s after insmod).  Cache it; the AE-init shim applies it. */
-        if (ctrl.dir == 0 && ctrl.id == 0x08000026U && ctrl.vinum == 0) {
-            uint32_t af[2];
-            if (copy_from_user(af, (const void __user *)(uintptr_t)(uint32_t)ctrl.value, sizeof(af)))
-                return -EFAULT;
-            t40_antiflick_pending[0] = af[0];
-            t40_antiflick_pending[1] = af[1];
-            t40_antiflick_pending_a2 = READ_ONCE(regtrace_running_mode) ? 1U : 0U;
-            t40_antiflick_pending_valid = true;
-            printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick mode=%u freq=%u cached before tuning init (applied at AE init)\n",
-                   af[0], af[1] & 0xffU);
-            return 0;
-        }
         if (ctrl.dir == 0 && ctrl.id == TX_ISP_TUNING_CMD_T41_RUNNING_MODE && ctrl.vinum == 0) {
             /* T40-RUNMODE-EARLY: same start order as the antiflicker attribute (timps SetISPRunningMode right after EnableTuning,
              * TP5..TP20 "ioctl 0xc0105436 ret=-19" / libimp "failed: 19").  The OEM gate is the same tuning object (core+992). */
