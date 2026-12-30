@@ -31,7 +31,7 @@ int main(void)
 	OK(t40_ae_keep_wait(&k, 100) && k.hold == 4);				/* the interrupt of the start does not count */
 	for (i = 1; i <= 4; i++) { OK(t40_ae_keep_wait(&k, 100 + i)); OK(t40_ae_keep_wait(&k, 100 + i) || i == 4); }
 	OK(!t40_ae_keep_wait(&k, 105));
-	OK(!start(3840, 2160, 45000, true));					/* a session without an AE step keeps nothing */
+	OK(start(3840, 2160, 45000, true));					/* a session without an AE step: still the kept one (openimp #2630) */
 	for (i = 0; i < 3; i++) {						/* another size or line rate: the old start, then the new mode counts */
 		uint32_t w = 3840 - 2 * (i == 0), h = 2160 - 2 * (i == 1), l = 45000 + 1000 * (i == 2);
 
@@ -80,6 +80,24 @@ int main(void)
 	}
 	k.judge = 1;
 	OK(!t40_ae_keep_night(&k, 0, 100, 1919, NIGHT(1919, 8)) && k.judge == 1);	/* not a night exposure */
+	{	/* openimp #2630: a session that ends before its first AE step keeps the exposure, also the one held back */
+		struct t40_ae_keep s = k;
+		int n;
+
+		k = (struct t40_ae_keep){ 0 };
+		start(2560, 1440, 30000, true); k.ran = 1;
+		OK(start(2560, 1440, 30000, true) && !k.open); OK(t40_ae_keep_night(&k, 0, 100, 1919, NIGHT(2241, 64)));
+		for (n = 0; n < 2; n++) {	/* restarts after 2 s, the driver's exposure is the short one */
+			k.off = 1000; k.off_valid = true;
+			OK(start(2560, 1440, 30000, true) && k.open);
+			OK(t40_ae_keep_night(&k, 1200, 100, 1919, NIGHT(1919, 1)) && k.judge == 3 && k.kept == NIGHT(2241, 64) && !k.open);
+		}
+		k.ran = 1; k.judge = 3; k.off = 1000; k.off_valid = true;	/* stepped with a manual exposure: nothing is held back */
+		OK(start(2560, 1440, 30000, true) && !k.open); OK(!t40_ae_keep_night(&k, 1200, 100, 1919, NIGHT(1919, 1)));
+		OK(start(2560, 1440, 30000, true) && !k.open);	/* kept, no step: kept again */
+		OK(!start(2560, 1440, 30000, false)); OK(!start(2560, 1440, 30000, true));	/* off: nothing to keep */
+		k = s;
+	}
 	OK(t40_ae_keep_night(&k, 0, 100, 1919, NIGHT(1920, 8)));
 	OK(!t40_ae_keep_night(&k, 0, 100, 0, NIGHT(1920, 8)));
 	k.judge = 3; k.hold = 0; k.passes = 9; it = 1919; ag = 0; dg = 1024;
@@ -234,8 +252,8 @@ def run(src, tmp):
 
 
 MUT = [(H, a, b) for a, b in (
-    ('k->ran && lps && w == k->w', 'lps && w == k->w'), ('lps && w == k->w && h', 'lps && h'), ('&& h == k->h', ''), ('&& d <= lps / 64U', '&& d + 1'),
-    ('d <= lps / 64U', 'd == 0'), ('k->ran && lps &&', 'k->ran &&'), ('	k->ran = 0;\n', ''), ('k->hold = on && same ?', 'k->hold = same ?'), ('k->judge = on && same;', 'k->judge = same;'),
+    ('(k->ran || k->judge) && lps', 'lps'), ('(k->ran || k->judge)', 'k->ran'), ('!k->ran && k->judge == 3U', 'k->judge == 3U'), ('k->judge == 3U;', 'k->judge;'), ('		ev = k->kept;\n', ''), ('		quick = false;\n', ''), ('		k->open = false;\n', ''), ('lps && w == k->w && h', 'lps && h'), ('&& h == k->h', ''), ('&& d <= lps / 64U', '&& d + 1'),
+    ('d <= lps / 64U', 'd == 0'), ('(k->ran || k->judge) && lps &&', '(k->ran || k->judge) &&'), ('	k->ran = 0;\n', ''), ('k->hold = on && same ?', 'k->hold = same ?'), ('k->judge = on && same;', 'k->judge = same;'),
     ('	return on && same;', '	return same;'), ('	k->lps = lps;\n', ''), ('	k->irqs = irqs;\n	k->passes = 0;\n	return', '	k->passes = 0;\n	return'),
     ('#define T40_AEK_HOLD	4U', '#define T40_AEK_HOLD	3U'), ('++k->passes >=', 'k->passes >='), ('		k->irqs = irqs;\n		k->hold--;', '		k->hold--;'),
     ('	k->judge = 0;\n', ''), ('luma / 3U', 'luma / 2U'), ('luma - luma / 5U', 'luma'), ('!judge || !target ||', '!judge ||'), ('!*again && *dgain', '*dgain'), (' && *dgain <= 1024U', ''),

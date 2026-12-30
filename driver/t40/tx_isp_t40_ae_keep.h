@@ -19,16 +19,21 @@ struct t40_ae_keep {
 	uint32_t hold, irqs, passes;
 	uint32_t judge;		/* 1: the first step after the hold checks for a much brighter scene, 2: after the restart, 3: night start */
 	uint32_t kept;		/* night start: the EV (Q10) that was held back */
+	bool open;		/* the last session ended before its night start was judged: kept still counts */
 	unsigned long off;	/* jiffies of the last stream-off */
 	bool off_valid;
 };
 
-/* Session start: true = same sensor mode as the last session and its AE ran.  Remembers the new mode. */
+/*
+ * Session start: true = same sensor mode as the last session, and its AE ran or it still waited with a kept exposure
+ * (openimp #2630).  Remembers the new mode.
+ */
 static inline bool t40_ae_keep_start(struct t40_ae_keep *k, uint32_t w, uint32_t h, uint32_t lps, uint32_t irqs, bool on)
 {
 	uint32_t d = lps > k->lps ? lps - k->lps : k->lps - lps;
-	bool same = k->ran && lps && w == k->w && h == k->h && d <= lps / 64U;
+	bool same = (k->ran || k->judge) && lps && w == k->w && h == k->h && d <= lps / 64U;
 
+	k->open = on && same && !k->ran && k->judge == 3U;
 	k->w = w;
 	k->h = h;
 	k->lps = lps;
@@ -52,6 +57,11 @@ static inline bool t40_ae_keep_night(struct t40_ae_keep *k, unsigned long now, u
 	bool quick = k->off_valid && now - k->off <= T40_AEK_PAUSE * hz;
 
 	k->off_valid = false;
+	if (k->open) {	/* ev is the short start: start short again */
+		k->open = false;
+		quick = false;
+		ev = k->kept;
+	}
 	if (quick || !lines || (ev >> 10) / T40_AEK_NIGHT <= lines)
 		return false;
 	k->judge = 3;
