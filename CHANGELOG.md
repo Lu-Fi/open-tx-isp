@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T40 the anti-flicker setting reaches the ISP in every session (openimp #2625)
+
+- From the second session after a module load `/proc/jz/isp/isp-m0` showed `auto freq: 60` with the 375-line nodes although the
+  application had set 50 Hz. The set comes before the stream on; from the second session on it went into the AE context and the
+  bank of the session before, and the block init loaded the bank of the bin over it. The set now waits for the block init, as in
+  the first session, and a get in that time returns it. Stock builds the context at the core init before the application can set.
+- The frame AE itself always used the 50 Hz step (450 lines): it keeps its own copy of the request.
+- Test: `t40_antiflick_session_2625_check`, red on the old code, 14 mutants.
+
 ## 2026-12-29: T40 a night exposure is not used after a long pause (openimp #2533, #2591, beyond vendor)
 
 - A session starts with the exposure of the last one. After a night exposure (more than 8 x the start lines at gain 1) and a pause

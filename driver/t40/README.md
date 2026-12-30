@@ -1075,6 +1075,8 @@ format: `Antiflicker : %s freq: %d` and `Antiflicker nodes: %d: step : ` + `%d. 
 (`t40_isp_info_antiflicker_show`, vendor block 0x77260..0x7764c via `tisp_g_antiflick` and
 `tisp_get_antiflicker_step`). Device 2026-12-05 Eufy T40XP, runtime ko: `Antiflicker : normal freq: 50`,
 `Antiflicker nodes: 5: step : 450. 900. 1350. 1800. 2250.` (the mains-locked ladder of #494).
+A set before the session's block init waits for it in every session (`t40_antiflick_window`, openimp #2625); before, the
+rows showed the 60 Hz of the bin from the second session on while the frame AE kept its 50 Hz step.
 Guard: `tests/check_t40_isp_info_1218.sh`.
 
 ## Not ported: IMP_ISP_Bypass_Bind (openimp #1431)
