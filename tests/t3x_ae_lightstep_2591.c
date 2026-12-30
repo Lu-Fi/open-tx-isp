@@ -160,6 +160,67 @@ static void pauses(void)
 	if (t32_aes.brief)
 		bad = 1, printf("FAIL: old short exposure kept\n");
 }
+/* openimp #2627: a setting made before run "at" of a session with the kept exposure, in a scene that needs no correction.  As
+ * in the driver the parameter update sets R + 1285 before the run and the caller clears it afterwards. */
+static void set_in_start(int at, int manual, unsigned long pause, u32 dg0)
+{
+	u32 it = 1000, ag = dg0 > 1024 ? 32768 : 1024, dg = dg0, want = manual ? TARGET : 90, i;
+	double d[16], lines = it * (ag / 1024.0) * (dg / 1024.0), e = 0;
+	u8 mode = 0, *flag = &mode;
+
+	memset(T, 0, sizeof(T)); memset(B, 0, sizeof(B)); memset(R, 0, sizeof(R));
+#ifdef TX_ISP_T33
+	flag = R + T33_AE_R_READY;
+#endif
+	*flag = 0;
+	t32_wr16(T, 1736, 10); t32_wr16(T, 2852, 0x9a); t32_wr16(T, 2854, 50); t32_wr16(T, 2856, 4);
+	t32_wr16(T, 2858, 0x200); t32_wr16(T, 2860, 0x200); t32_wr16(T, 2862, 1100); t32_wr16(T, 2864, 950); t32_wr16(T, 2866, 3); t32_wr16(T, 2868, 3);
+	t32_wr32(R, 608, 1); t32_wr32(R, 612, 1024); t32_wr32(R, 620, 1024); t32_wr32(R, 624, 1310); t32_wr32(R, 628, 32 << 10); t32_wr32(R, 636, 8 << 10);
+	t32_wr32(R, 1540, 1); R[1297] = 1; R[1296] = TARGET;
+	t32_wr16(B, 8566, 1); t32_wr16(B, 8570, TARGET);
+	t32_wr32(R, 576, it); t32_wr32(R, 580, ag); t32_wr32(R, 588, dg);
+	hist();
+	t32_wr32(R, 576, 0); t32_wr32(R, 580, 0); t32_wr32(R, 588, 0);
+	pause_j = pause;
+	start(it, ag, dg, 1310);
+	it = t32_ld32(K.R, 576); ag = t32_ld32(K.R, 580); dg = t32_ld32(K.R, 588);
+	t32_wr32(B, 7616, it); t32_wr32(B, 7620, ag); t32_wr32(B, 7628, dg);
+	for (i = 0; i <= LAT; i++)
+		d[i] = it * (ag / 1024.0) * (dg / 1024.0);
+	for (i = 1; i <= 120; i++) {
+		u32 k, mean;
+
+		R[1285] = i == at;
+		if (i == at && manual) {
+			R[1276] = R[1277] = R[1279] = 1;
+			t32_wr32(B, 8608, 700); t32_wr32(B, 8612, 2048); t32_wr32(B, 8620, 1024);
+		} else if (i == at) {
+			R[1296] = want;
+		}
+		e = d[0] / lines * TARGET;
+		mean = e > 200 ? 200 : e < 1 ? 1 : (u32)(e + 0.5);
+#ifdef TX_ISP_T33
+		t33_ae_tune(T, B, R, flag, 0, 0, mean, P, 0, &t32_aec_uops);
+#else
+		t32_ae_tune(T, B, R, flag, 0, 0, mean, P, w, &t32_aec_uops);
+#endif
+		for (k = 0; k < LAT; k++)
+			d[k] = d[k + 1];
+		d[LAT] = ev();
+		hist();
+		if (!ev()) {
+			bad = 1, printf("FAIL: run %u allocates no exposure\n", i);
+			return;
+		}
+		if (manual && i >= at && (t32_ld32(R, 576) != 700 || t32_ld32(R, 580) != 2048 || t32_ld32(R, 588) != 1024)) {
+			printf("FAIL: exposure set before run %d: run %u has %u lines, gains %u / %u\n", at, i, t32_ld32(R, 576), t32_ld32(R, 580), t32_ld32(R, 588));
+			bad = 1;
+			return;
+		}
+	}
+	if (!manual && (e < want - 6 || e > want + 6))
+		bad = 1, printf("FAIL: target %u set before run %d: mean %.0f\n", want, at, e);
+}
 int main(int argc, char **argv)
 {
 	int old = argc > 1;
@@ -180,5 +241,10 @@ int main(int argc, char **argv)
 	scene("2000 x, 2 s", 1310, 32768, 8192, 160, 200, old, 3 * LAT + 3, 4 * LAT + 4);
 	if (!old)
 		words(), pauses();
+	for (argc = 1; !old && argc <= 2 * LAT + 4; argc++) {	/* a restart in the same light, and a night one after a long pause */
+		set_in_start(argc, 1, 200, 1024);
+		set_in_start(argc, 0, 200, 1024);
+		set_in_start(argc, 1, LONG, 8192);
+	}
 	return bad;
 }
