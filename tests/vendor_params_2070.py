@@ -25,8 +25,9 @@ STOCK = {
 }
 # stock name -> reason: not (or differently) in the open module on purpose
 KNOWN = {('t32', 'print_level'): 0o644}
-# streamoff_mode is in tx-isp-t32.ko only, the open T32 / T33 module does not have it yet
-VENDOR_ONLY = {'t32': {'streamoff_mode': 0o444}}
+# in tx-isp-t32.ko only: the shared T32 / T33 source has it for the T32 build alone (openimp #2649)
+T32_ONLY = {'streamoff_mode': 0o444}
+T32_ONLY_RE = r'#ifndef TX_ISP_T33\n(?:(?!#)[^\n]*\n)*module_param\(streamoff_mode, int, 0444\);\n(?:(?!#)[^\n]*\n)*#endif'
 
 
 def table(soc):
@@ -49,6 +50,8 @@ def check(soc, text):
             err.append('%s %s: no such parameter' % (soc, n))
         elif have[n] != KNOWN.get((soc, n), perm):
             err.append('%s %s: permission %04o, stock %04o' % (soc, n, have[n], perm))
+    if soc == 't32' and not re.search(T32_ONLY_RE, text):
+        err.append('t32 streamoff_mode: not a 0444 parameter of the T32 build alone')
     return err
 
 
@@ -78,7 +81,7 @@ for ko_soc in list(STOCK) + ['t33']:
     ko = os.path.join(kd, 'tx-isp-%s.ko' % ko_soc)
     if kd and os.path.exists(ko):
         n += 1
-        if vendor(ko) != dict(table(soc), **VENDOR_ONLY.get(ko_soc, {})):
+        if vendor(ko) != dict(table(soc), **(T32_ONLY if ko_soc == 't32' else {})):
             bad.append('%s: the table is not the __param section of the stock module' % ko_soc)
 if bad:
     print('\n'.join(bad))
@@ -88,10 +91,12 @@ if '--mutate' in sys.argv:
     for soc, a, b in (('t30', 'module_param(isp_m1_bufs, int, 0444);', 'module_param(isp_m1_bufs, int, 0);'),
                       ('t41', 'ushort, NULL, 0644);', 'ushort, NULL, 0);'),
                       ('t40', 'module_param(clk_name, charp, 0444);', ''),
+                      ('t32', 'module_param(streamoff_mode, int, 0444);', ''),
+                      ('t32', '#ifndef TX_ISP_T33\n/* openimp #2649', '/* openimp #2649'),
                       ('t31', 'module_param(isp_memopt, int, S_IRUGO);', 'module_param(isp_memopt, int, 0644);')):
         t = read(soc)
         if a not in t or not check(soc, t.replace(a, b)):
             print('vendor_params_2070: mutant survived: ' + a)
             sys.exit(1)
-    print('vendor_params_2070: 4 mutants killed')
+    print('vendor_params_2070: 6 mutants killed')
 print('vendor_params_2070: ok (%d SoCs, %d stock modules read)' % (len(STOCK), n))

@@ -1571,6 +1571,12 @@ module_param(isp_clkv, int, 0444);
 MODULE_PARM_DESC(isp_clkv, "vpu clock freq");
 module_param(isp_clkl, int, 0444);
 MODULE_PARM_DESC(isp_clkl, "ldc clock freq");
+#ifndef TX_ISP_T33
+/* openimp #2649: accepted and readable as in stock tx-isp-t32.ko; nothing reads it there either */
+static int streamoff_mode;
+module_param(streamoff_mode, int, 0444);
+MODULE_PARM_DESC(streamoff_mode, "sensor streamoff mode (no effect, as in the stock module)");
+#endif
 
 /*
  * Further vendor glue parameters.  direct_mode / ivdc_*: IVDC direct mode
