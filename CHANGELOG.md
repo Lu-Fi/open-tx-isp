@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T30 equidistant table lookups use the 16 bit step of stock (openimp #2085)
+
+- `calc_equidistant_modulation_u16` and its inverse keep the step in 16 bits like stock (tx-isp-t30.ko 0x1cc64, 0x1cdec; the T20 / T10 copy
+  did already). Only a table of two entries is affected (the first entry is returned instead of an interpolated one); no caller has one.
+
 ## 2026-12-30: tests: the T32 / T33 tone mapping curves settle on a still picture (openimp #2621)
 
 - `t3x_lce_settle_2621_check`: with an unchanged histogram the curves end at the same place from any start, with every T32 bin and the

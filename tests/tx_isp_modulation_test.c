@@ -83,6 +83,10 @@ static void test_equidistant_modulation(void)
 	const unsigned short table_u16[] = { 0, 100, 200 };
 	const unsigned int table_u32[] = { 0, 100000, 200000 };
 
+	/* two entries: the 16 bit step of stock is 0 (T30 ko 0x1cc98 andi v1,v0,0xffff), openimp #2085 */
+	assert(tx_isp_modulate_equidistant_u16(0x8000, table_u16 + 1, 2) == 100);
+	assert(tx_isp_modulate_equidistant_u16(0xffff, table_u16 + 1, 2) == 200);
+	assert(tx_isp_modulate_equidistant_u32(0x8000, table_u32 + 1, 2) == 150000);
 	assert(tx_isp_modulate_equidistant_u16(0, table_u16, 3) == 0);
 	assert(tx_isp_modulate_equidistant_u16(0x4000, table_u16, 3) ==
 	       50);
@@ -103,6 +107,9 @@ static void test_inverse_equidistant_modulation(void)
 	const unsigned short table_u16[] = { 0, 100, 200 };
 	const unsigned int table_u32[] = { 0, 100000, 200000 };
 
+	assert(tx_isp_modulate_inverse_equidistant_u16(150, table_u16 + 1, 2) == 0);	/* 16 bit step, as above */
+	assert(tx_isp_modulate_inverse_equidistant_u16(200, table_u16 + 1, 2) == 0xffff);
+	assert(tx_isp_modulate_inverse_equidistant_u32(150000, table_u32 + 1, 2) == 0x8000);
 	assert(tx_isp_modulate_inverse_equidistant_u16(
 		       0, table_u16, 3) == 0);
 	assert(tx_isp_modulate_inverse_equidistant_u16(
