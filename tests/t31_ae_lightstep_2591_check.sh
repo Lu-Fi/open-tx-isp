@@ -80,4 +80,7 @@ m t31/tx_isp_module.c 's/if (tisp_session_expo()) {/if (0) {/'
 m t31/tx_isp_module.c 's/^                flush_work(&sensor_expo_work);$/;/'
 m t31/tx_isp_module.c 's/^            tisp_session_off();$/;/'
 pause_mutants
+# openimp #2627: a setting in the first runs
+m $A 's/t.ev != t.new_ev || data_a0df8 != 0 || data_a0dfc == 0/t.ev != t.new_ev/'
+m $A 's/^    if (data_a0df4 == 1)$/    if (0)/'
 echo "$N: $n mutations killed"

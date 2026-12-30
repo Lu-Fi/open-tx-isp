@@ -26,6 +26,7 @@ static uint32_t run1(uint32_t wmean)
 static double ev(void) { return blk[RES][0] * (blk[RES][1] / 1024.0) * (blk[RES][2] / 1024.0); }
 static int bad;
 static int pause_s;	/* #2591: 1 = session after a short pause, 2 = after a long one, 0 = kept exposure only */
+static int set_at, set_kind, set_bad;	/* openimp #2627: before this run 1 = manual integration time 200, 2 = AE target 90 */
 static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double lines, int old, int max_white, int max_settle)
 {
 	static const uint32_t step[5] = { 154, 51, 4, 1024, 512 }, tol[4] = { 1126, 922, 4, 4 };
@@ -34,7 +35,7 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 	int i, white = 0, dark = 0, settle = 0;
 
 	memset(blk, 0, sizeof(blk)); memset(oem_IspAeFlag, 0, sizeof(oem_IspAeFlag)); memset(oem_tisp_ae_ctrls, 0, sizeof(oem_tisp_ae_ctrls));
-	blk[PQ][0] = 10; blk[PNODES][0] = 1; blk[EXP][0] = 2994; blk[EXP][2] = 1; tgv = target;
+	blk[PQ][0] = 10; blk[PNODES][0] = 1; blk[EXP][0] = 2994; blk[EXP][1] = 10; blk[EXP][2] = 1; tgv = target;
 	memcpy(blk[STEP], step, sizeof(step)); memcpy(blk[TOL], tol, sizeof(tol));
 	blk[ITM_][0] = 2994; blk[AGM_][0] = 32 << 10; blk[DGM_][0] = 4 << 10; blk[ITm][0] = 1; blk[AGm][0] = blk[DGm][0] = 1024;
 	blk[STAT][0] = target; blk[RES][0] = it; blk[RES][1] = ag; blk[RES][2] = dg;
@@ -57,8 +58,26 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 		if (mean > target * 5 / 4 || mean < target * 4 / 5)
 			settle = i;
 		d[0] = d[1]; d[1] = d[2];
+		if (i == set_at && set_kind == 1) {	/* t23x_ae_ctrls_done_locked */
+			((uint32_t *)(void *)oem_tisp_ae_ctrls)[15] = 1; ((uint32_t *)(void *)oem_tisp_ae_ctrls)[3] = 200; ((uint32_t *)(void *)oem_IspAeFlag)[7] = 0;
+		} else if (i == set_at) {
+			((uint32_t *)(void *)oem_IspAeFlag)[5] = 1; tgv = 90;
+			blk[STAT][1] = 0;	/* flag [4], ae0_interrupt_static */
+		}
 		run1(mean);
+		if (set_at && set_kind == 1 && i >= set_at && blk[RES][0] != 200) {
+			printf("time set before run %d (pause %d): run %d has %u lines\n", set_at, pause_s, i, blk[RES][0]);
+			set_bad++;
+			return;
+		}
 		d[2] = ev();
+	}
+	if (set_at) {
+		if (set_kind == 2 && (d[0] / lines * target < 78 || d[0] / lines * target > 96)) {
+			printf("target 90 set before run %d (pause %d): mean %.0f\n", set_at, pause_s, d[0] / lines * target);
+			set_bad++;
+		}
+		return;
 	}
 	printf("%-22s %s white %2d dark %2d settled at %2d\n", n, old ? "stock law" : "new      ", white, dark, settle + 1);
 	if (white > max_white || dark || settle >= max_settle) {
@@ -83,5 +102,11 @@ int main(int argc, char **argv)
 	pause_s = 2;
 	scene("400 x, 30 s", 2994, 32768, 4096, 998, old, 0, 8);
 	scene("20 x, 30 s", 2994, 32768, 4096, 19000, old, 0, 8);
+	for (set_at = 1; !old && set_at <= 9; set_at++)	/* openimp #2627: a restart in the same light with a setting in its first runs */
+		for (set_kind = 1; set_kind <= 2; set_kind++)
+			for (pause_s = 0; pause_s <= 2; pause_s++)
+				scene("set", 1000, 1024, 1024, 1000, old, 0, 1);
+	if (set_bad)
+		bad = 1, printf("FAIL: %d settings of the first runs are lost\n", set_bad);
 	return bad;
 }
