@@ -7028,16 +7028,12 @@ static struct miscdevice misc_ret = {
  */
 static uint32_t awb_ev = 0x64000;
 #include "tx_isp_t21_ae_comp.h"
-/* The AE caches its target (ctx[0] of the tune state) and only asks
- * tisp_ae_target again when the luma leaves the tolerance band; the stock
- * compensation_set raises trig/force_trig, which a converged AE ignores.
- * After a brightness change ae_tune2 therefore re-derives the cached target
- * from the last stock target (t21_ae_comp_pending). */
-static uint32_t t21_ae_raw_target;
-static uint32_t t21_ae_comp_pending;
+/* A converged AE keeps its target: trig makes ae_interrupt_static end that state, force_trig makes ae_tune2 step to the
+ * new target inside the dead band (as the stock tiziano_ae_compensation_set, 0x2c5d4). */
 static void t21_ae_comp_refresh(void)
 {
-	ACCESS_ONCE(t21_ae_comp_pending) = 1;
+	ACCESS_ONCE(force_trig) = 1;
+	ACCESS_ONCE(trig) = 1;
 }
 /* openimp #1157: ae_speed set-2 hooks at two stock sites of the lifted ae_tune2 (tisp_ae_tune call, step factor after
  * the minimum step); defined next to the ae_speed parameters */
@@ -23765,6 +23761,10 @@ int32_t ae_interrupt_static(void)
 	dma_cache_sync(NULL, (void *)(uintptr_t)(base + offset), 0x1000, 0);
 	tisp_ae_get_statistics((const struct t21_ae_stat_record *)(uintptr_t)(base + offset),
 			       0xf001f001);
+	if (trig == 1) {	/* a setting changed: the converged AE decides again (vendor 0x29b7c..0x29b98) */
+		((u32 *)_ae_stat)[1] = 0;
+		trig = 0;
+	}
 	return IRQ_HANDLED;
 }
 
