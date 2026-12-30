@@ -113,6 +113,9 @@ int main(void)
 		tisp_adr_process(); OK(adrs == 2);
 		tiziano_ae_init(1080, 1920, 1); t21_ae_session_stream(&sens, 1); tisp_adr_process(); OK(adrs == 2);	/* ends after one ADR run */
 		t21_ae_session_keep = 0; tiziano_ae_init(1080, 1920, 1); OK(BIN); tisp_adr_process(); OK(adrs == 3); t21_ae_session_keep = 1;	/* a stock start: none left out */
+		/* openimp #2630: a kept start that ended before its stream-on leaves nothing to send for the stock start after it */
+		tiziano_ae_init(1080, 1920, 1); OK(ARMED && t21_ae_start_send); t21_ae_session_keep = 0; tiziano_ae_init(1080, 1920, 1); OK(BIN);
+		sentc = 0; UPD[0].pending = 1; t21_ae_session_stream(&sens, 1); OK(!sentc && UPD[0].pending); UPD[0].pending = 0; t21_ae_session_keep = 1;
 	}
 	return bad;
 }
@@ -150,7 +153,7 @@ MUT = [(H, a, b) for a, b in (
     ('	LIFT_CALL(L_tisp_set_sensor_analog_gain, res[3], 0, 0, 0);\n', ''), ('	*(u32 *)(void *)trig_cal = 0;	/* the next', '	/* the next'), ('	((struct t21_ae_ctrls_view *)(void *)tisp_ae_ctrls)->ev_q10 =\n', '	(void)\n'),
     ('core && core->sensor && (core->fps & 0xffff)', 'core && core->sensor'), ('	t21_ae_result_send();\n	t21_ae_start_first = true;', '	t21_ae_start_first = true;'), ('	if (!ctrls[0] && !ctrls[13])\n		memcpy', '	if (!ctrls[0])\n		memcpy'),
     ('	if (ctrls[0] || ctrls[13])\n		t21_ae_start.armed', '	if (ctrls[0])\n		t21_ae_start.armed'), ('	tx_isp_ae_start_arm(&t21_ae_start, T21_AEK_HOLD);\n', ''), ('	t21_ae_start_first = true;\n', ''),
-    ('	t21_ae_start.armed = 0;\n	t21_ae_start_first = false;\n	tx_isp_ae_start_on', '	tx_isp_ae_start_on'),
+    ('	t21_ae_start.armed = 0;\n	t21_ae_start_first = false;\n	t21_ae_start_send', '	t21_ae_start_send'), ('	t21_ae_start_send = false;	/* nor of one that ended before its stream-on */\n', ''),
     ('	if (!ret)\n		t21_ae_session_start', '	t21_ae_session_start'), ('	t21_ae_session_step();\n	return ret;', '	return ret;'), ('		t21_ae_session_events();\n', '		;\n'), ('else if (t21_ae_start_first)', 'else'),
     ('	total_gain_old = (u32)LIFT', '	u32 z_ = (u32)LIFT'), ('	again_old = res[3] << 6;\n', ''),
     ('	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);\n', ''), ('		tx_isp_ae_start_off(&t21_ae_start, jiffies);\n		return;', '		return;'), ('		res[1] = 1 << q;	/*', '		/*'),
