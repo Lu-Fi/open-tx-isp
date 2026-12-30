@@ -26,6 +26,10 @@ K(tisp_lce_curve_init_default) K(tisp_lce_deinit) K(tisp_lce_dn_params_refresh) 
 K(tisp_lce_main_interrupt_static) K(tisp_lce_main_process) K(tisp_lce_seco_interrupt_static) K(tisp_lce_seco_process)
 K(tisp_lce_tgain_interp_strength) K(tisp_lce_tgain_update) K(tisp_lce_tool_to_awdr) K(tisp_lce_write_all_reg)
 #include "lit/lce_lit.inc"
+/* openimp #2621: no session start here, t40_lce_tone_left stays 0 */
+#define div64_u64(a, b) ((uint64_t)(a) / (uint64_t)(b))
+#include "../../../driver/t40/tx_isp_t40_ae_keep.h"
+static struct t40_ae_keep t40_aek; static struct { uint32_t stable; } t40_ae_tune_st;
 #ifndef LCE_H
 #define LCE_H "../../../driver/t40/tx_isp_t40_lce.h"
 #endif
