@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: tests: the T21 defog check sees uninitialised stock reads again (openimp #1491)
+
+- `t21_defog_uninit_1440_check` proved that its harness matters by running without it; that half was blind since the readable rewrite.
+  It now gives the stock code another start word than 0 (`POISON`), in s4 alone and in its frame alone: the state must differ both times.
+
 ## 2026-12-30: shared headers: pad type names as in the vendor enum, unused helpers removed (openimp #2085)
 
 - `TX_ISP_SUBDEV_PAD_INPUT` is 1 and `_OUTPUT` 2, as in the vendor enum and in `tx_isp_subdev_abi.h`; the names were swapped, the
