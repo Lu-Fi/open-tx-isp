@@ -40,6 +40,7 @@
 #define T41_V4L2_GAIN_MAX_Q16		(6U << 16)
 #define T41_V4L2_MIN_EXPOSURE		1
 
+#define T41_SD_NOTIFY_OFF		128	/* tx_isp_module_init stores tx_isp_notify there */
 #define T41_SD_OPS_OFF			252
 #define T41_SD_DEV_PRIV_OFF		268
 #define T41_SD_HOST_PRIV_OFF		272
@@ -458,10 +459,14 @@ static int t41_v4l2_sensor_g_chip_ident(void *sd, void *arg)
 
 static int t41_v4l2_sensor_notify(struct t41_v4l2_sensor *s)
 {
-	void *notify = *(void **)((u8 *)s + 124);
+	void *notify = *(void **)((u8 *)s + T41_SD_NOTIFY_OFF);
 
+	/*
+	 * Not -ENOIOCTLCMD: the core takes that for "no handler" and answers 0,
+	 * and the AE keeps the limits of the previous frame rate (openimp #1099).
+	 */
 	if (!notify)
-		return -ENOIOCTLCMD;
+		return -ENODEV;
 
 	return ((int (*)(void *, unsigned int, void *))notify)
 		(s, 0x01000001U, &s->sensor.video);

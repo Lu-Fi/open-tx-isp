@@ -62,6 +62,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
+## 2026-12-31: T41, kernel 7: the AE follows a frame rate change (openimp #1099)
+
+- The V4L2 sensor bridge read the notify callback at offset 124 of the sensor subdevice. `tx_isp_module_init` stores it at 128, and the
+  vendor sensor modules read it there (sensor_sc5336_t41.ko `sensor_set_fps`: `lw v0,128(s0)`). The sync event never ran, the core took
+  the bridge's -ENOIOCTLCMD for success, and the AE kept the exposure limit of the previous rate (1792 instead of 2152 lines at 25 fps).
+- A missing callback is an error now. `check_v4l2_exp_limit_1099` compares both offsets. Only kernel 7 builds with this bridge change.
+- QEMU (7.4.0, sc5336): limit 2152 at 25 fps and 3592 at 15 fps, no AE division guard. Not on a camera yet.
+
 ## 2026-12-30: tests: two T21 guards follow the new AE code (openimp #2629, #2630)
 
 - `t21_oem_small_539_check` read a variable that #2629 removed. It compares the AE target with the vendor function as before, and now
