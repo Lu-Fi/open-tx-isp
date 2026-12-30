@@ -712,10 +712,6 @@ extern int filp_close(void *filp, void *id, ...);
 extern ssize_t vfs_read(void *file, char *buf, size_t count, loff_t *pos, ...);
 extern unsigned long long memparse(const char *ptr, char **retptr, ...);
 extern void __mutex_init(struct mutex *lock, const char *name, ...);
-#define _hardwareRegister(reg) ((void)(reg), 0)
-#define _setLLBit(value) ((void)(value))
-#define _checkLLBit() (1)
-#define get_gp() ((void *)current_thread_info())
 static inline void mtc0_hwrena(uint32_t value) { mtc0(value, c0_hwrena); }
 static inline void mtc0_status(uint32_t value) { mtc0(value, c0_status); }
 static inline uint32_t mfc0_status(void) { return (uint32_t)mfc0(c0_status); }

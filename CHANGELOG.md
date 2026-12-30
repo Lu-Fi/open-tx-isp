@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: shared headers: pad type names as in the vendor enum, unused helpers removed (openimp #2085)
+
+- `TX_ISP_SUBDEV_PAD_INPUT` is 1 and `_OUTPUT` 2, as in the vendor enum and in `tx_isp_subdev_abi.h`; the names were swapped, the
+  numbers the code compares with are unchanged.
+- Removed without a user: `tx_isp_reg_profile_apply`, `tx_isp_tuning_cmd_table_validate`, `tx_isp_tuning_t41_ae_scence_parse`, the CP0, rotate
+  and LL/SC shims (`_checkLLBit()` returned 1, a lifted LL/SC loop would have become a plain store).
+
 ## 2026-12-30: T30 equidistant table lookups use the 16 bit step of stock (openimp #2085)
 
 - `calc_equidistant_modulation_u16` and its inverse keep the step in 16 bits like stock (tx-isp-t30.ko 0x1cc64, 0x1cdec; the T20 / T10 copy
