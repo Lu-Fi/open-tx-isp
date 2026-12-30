@@ -6708,6 +6708,12 @@ CHECK_TARGETS += t40_awb_session_2621_check
 t40_awb_session_2621_check:
 	sh ./check_t40_awb_session_2621.sh --mutate ../driver/t40
 
+# openimp #2621: the local contrast of a session on a kept exposure does not depend on its first frames
+.PHONY: t40_lce_start_2621_check
+CHECK_TARGETS += t40_lce_start_2621_check
+t40_lce_start_2621_check:
+	sh ./check_t40_lce_start_2621.sh --mutate ../driver/t40
+
 # openimp #2621: a second session on the exposure of the first one, every rebuilt block still gets gain, EV and CT once
 .PHONY: t40_ev_session_2621_check session_gates_2621_check
 CHECK_TARGETS += t40_ev_session_2621_check session_gates_2621_check
