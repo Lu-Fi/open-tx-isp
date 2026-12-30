@@ -6342,7 +6342,6 @@ static uint64_t L_tisp_ae_target(uint32_t cur_ev_q, uint32_t ev_list, uint32_t a
 	uint32_t compensation = t21_ae_comp_combine((uint32_t)ACCESS_ONCE(ae_compensation),
 						    ACCESS_ONCE(t21_ae_comp_user));
 
-	ACCESS_ONCE(t21_ae_raw_target) = (uint32_t)stock_target;
 	if (compensation == T21_AE_COMP_NEUTRAL)
 		return stock_target;
 	return (stock_target & ~0xffffffffull) | t21_ae_comp_scale((uint32_t)stock_target, compensation);
