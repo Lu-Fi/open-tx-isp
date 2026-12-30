@@ -39,6 +39,7 @@ model() {	# model <glue.inc>
 #define T23_AELIFT_CALL(...) ((void)0)
 #include "../common/tx_isp_ae_start.h"
 #define T23_AES_WAIT 3U
+#define T23_AES_SHORT 2U
 #define HZ 100
 static unsigned long jiffies = (unsigned long)-150;	/* wraps in the first pause */
 static struct tx_isp_ae_start t23_ae_start;
@@ -101,15 +102,15 @@ int main(void)
 	/* a tool that opens and closes the node between two streamers does not lose it */
 	run_ae(500, 1024, 1024, 128);
 	t23_aelift_session_open(); t23_aelift_session_open(); t23_aelift_start(); ck("tool open", 1, 500, 1024, 1024, 500, 128);
-	/* #2591: a night exposure is exact after a pause up to 5 s, the longest lines at gain 1 after a longer one */
+	/* #2591: a night exposure is exact after a pause up to 5 s, half of the longest lines at gain 1 after a longer one */
 	oem_sensor_info[0x4c] = 2994 & 0xff; oem_sensor_info[0x4d] = 2994 >> 8;
 	run_ae(2994, 8192, 2048, 300); pause_(500); ck("night, 5 s", 1, 2994, 8192, 2048, 2994, 300);
-	if (t23_ae_start.probe || t23_ae_start.brief != 2994) { printf("5 s: probe %u brief %u\n", t23_ae_start.probe, t23_ae_start.brief); bad = 1; }
-	run_ae(2900, 8192, 2048, 300); pause_(501); ck("night, more than 5 s", 1, 2994, 1024, 1024, 2994, 7);
-	if (t23_ae_start.probe != 2994 || t23_ae_start.kept != 2900 * 16) { printf("long: probe %u kept %u\n", t23_ae_start.probe, t23_ae_start.kept); bad = 1; }
-	run_ae(1500, 8192, 1024, 300); pause_(3000); ck("evening, 30 s", 1, 1500, 8192, 1024, 1500, 300);
+	if (t23_ae_start.probe || t23_ae_start.brief != 1497) { printf("5 s: probe %u brief %u\n", t23_ae_start.probe, t23_ae_start.brief); bad = 1; }
+	run_ae(2900, 8192, 2048, 300); pause_(501); ck("night, more than 5 s", 1, 1497, 1024, 1024, 1497, 7);
+	if (t23_ae_start.probe != 1497 || t23_ae_start.kept != 2900 * 16) { printf("long: probe %u kept %u\n", t23_ae_start.probe, t23_ae_start.kept); bad = 1; }
+	run_ae(1500, 4096, 1024, 300); pause_(3000); ck("evening, 30 s", 1, 1500, 4096, 1024, 1500, 300);
 	run_ae(2994, 8192, 2048, 300); t23_aelift_session_open(); t23_ae_start.off_valid = 0; t23_ae_start.live = 0; t23_aelift_start();
-	ck("no stream-off seen", 1, 2994, 1024, 1024, 2994, 7);
+	ck("no stream-off seen", 1, 1497, 1024, 1024, 1497, 7);
 	/* another frame rate: line units differ, start from the bin */
 	run_ae(500, 1024, 1024, 128); held_fps = 0x1000f;
 	t23_aelift_session_open(); t23_aelift_start(); ck("other fps", 1, 1, 1024, 1024, 0, 0);
@@ -159,8 +160,8 @@ m no-on '/tx_isp_ae_start_on(&t23_ae_start, jiffies, HZ);/d'
 m no-off '/tx_isp_ae_start_off(&t23_ae_start, jiffies);/d'
 m probe-word 's/oem_sensor_info + 0x4c/oem_sensor_info + 0x4a/'
 m probe-no-code 's/^		t23_aelift_again = code;$//'
-m probe-no-it 's/^		t23_aelift_it = max_it;$//'
-m probe-no-result 's/^		res\[0\] = max_it;$//'
+m probe-no-it 's/^		t23_aelift_it = lines;$//'
+m probe-no-result 's/^		res\[0\] = lines;$//'
 m probe-no-gain 's/^		res\[1\] = res\[2\] = 1U << q;$//'
 m kept-no-dgain 's/ \* carry\[2\]) >> q)/) )/'
 sed '/^            t23_aelift_stream_off();/d' "$C" > "$W/c.c"

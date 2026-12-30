@@ -835,7 +835,7 @@ static uint32_t t23_aelift_max_it(void)
 static void t23_aelift_session_keep(const uint32_t *carry)
 {
 	uint32_t q = ((const uint32_t *)(const void *)oem__AePointPos)[0] & 31, *res = (uint32_t *)(void *)oem__ae_result;
-	uint32_t max_it = t23_aelift_max_it();
+	uint32_t lines = t23_aelift_max_it() / T23_AES_SHORT;
 	uint16_t code = 0;
 
 	((uint32_t *)(void *)oem_IspAeFlag)[0] = 1;	/* stock fast approach (ae0_tune2: ftune_wmeans) */
@@ -845,12 +845,12 @@ static void t23_aelift_session_keep(const uint32_t *carry)
 	memcpy(oem__ae_result, carry, sizeof(oem__ae_result));
 	t23_aelift_it = t23_aelift_last[0];	/* sent after the stream on (t23_aelift_stream_packed) */
 	t23_aelift_again = t23_aelift_last[1];
-	/* #2591: a night exposure after a long pause: the longest lines at gain 1, the first AE run decides */
-	if (tx_isp_ae_start_probe(&t23_ae_start, max_it, 1, (uint32_t)((((uint64_t)carry[0] * carry[1] >> q) * carry[2]) >> q))) {
+	/* #2591: a night exposure after a long pause: half of the longest lines at gain 1, the first AE run decides */
+	if (tx_isp_ae_start_probe(&t23_ae_start, lines, 1, (uint32_t)((((uint64_t)carry[0] * carry[1] >> q) * carry[2]) >> q))) {
 		t23_aelift_alloc_again(0, &code, 0, 0);
-		res[0] = max_it;
+		res[0] = lines;
 		res[1] = res[2] = 1U << q;
-		t23_aelift_it = max_it;
+		t23_aelift_it = lines;
 		t23_aelift_again = code;
 	}
 }

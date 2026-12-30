@@ -30,6 +30,7 @@ struct tx_isp_ae_start {
 	unsigned int off_valid;
 	unsigned int quick;	/* this session follows the last one after a short pause */
 	unsigned int brief;	/* and kept a night exposure: the short one in case the picture is white */
+	unsigned int black;	/* the short start saw nothing: the kept exposure is only taken back, never raised */
 	unsigned int open;	/* the last session ended before its short start was judged: the exposure it held back */
 };
 
@@ -42,6 +43,7 @@ static inline void tx_isp_ae_start_arm(struct tx_isp_ae_start *s, unsigned int w
 	s->cuts = 0;
 	s->probe = 0;
 	s->brief = 0;
+	s->black = 0;
 }
 
 /*
@@ -75,7 +77,9 @@ static inline void tx_isp_ae_start_on(struct tx_isp_ae_start *s, unsigned long n
  * A session can end before the first statistics of its short start.  The driver's last exposure is the short one then: the
  * next session starts short again, whatever the pause, and its first statistics decide about the exposure held back.
  */
+#ifndef TX_ISP_AES_NIGHT	/* T32 / T33 have their own */
 #define TX_ISP_AES_NIGHT	8U
+#endif
 
 static inline int tx_isp_ae_start_probe(struct tx_isp_ae_start *s, unsigned int lines, unsigned int gain,
 					unsigned int kept)
@@ -108,8 +112,12 @@ static inline unsigned int tx_isp_ae_start_judge(struct tx_isp_ae_start *s, unsi
 	s->probe = 0;
 	s->wait = wait;
 	s->cuts = 1;
-	if (!target || mean == 1 || ev + ev / 2 >= s->kept) {	/* 1: black, tells nothing more */
+	if (!target || ev + ev / 2 >= s->kept) {
 		s->cuts = TX_ISP_AES_CUTS;	/* no further step: the stock law goes on from it */
+		return s->kept;
+	}
+	if (mean == 1) {	/* black, tells nothing more: the kept exposure, a white picture still takes it back */
+		s->black = 1;
 		return s->kept;
 	}
 	return ev ? ev : 1;
@@ -135,10 +143,11 @@ static inline int tx_isp_ae_start_step(struct tx_isp_ae_start *s, unsigned int m
 	}
 	/* first look: 1.5 x the target; after a cut: 1.25 x to both sides */
 	if (!target || s->cuts >= TX_ISP_AES_CUTS ||
-	    (s->cuts ? mean - mean / 5 <= target && mean + mean / 4 >= target : mean - mean / 3 <= target)) {
+	    (s->cuts && !s->black ? mean - mean / 5 <= target && mean + mean / 4 >= target : mean - mean / 3 <= target)) {
 		s->armed = 0;
 		return TX_ISP_AES_LAW;
 	}
+	s->black = 0;
 	*num = target;
 	*den = mean;
 	if (mean >= clip) {

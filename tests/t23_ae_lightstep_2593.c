@@ -45,14 +45,14 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 	if (!old)
 		tx_isp_ae_start_arm(&t23_ae_start, T23_AES_WAIT);
 	t23_ae_start.quick = pause_s == 1;
-	if (!old && pause_s && tx_isp_ae_start_probe(&t23_ae_start, 2994, 1, it * (ag >> 10) * (dg >> 10))) {
-		blk[RES][0] = 2994; blk[RES][1] = blk[RES][2] = 1024;
+	if (!old && pause_s && tx_isp_ae_start_probe(&t23_ae_start, 2994 / T23_AES_SHORT, 1, it * (ag >> 10) * (dg >> 10))) {
+		blk[RES][0] = 2994 / T23_AES_SHORT; blk[RES][1] = blk[RES][2] = 1024;
 	}
 	if (ended) {	/* the session ends before its first statistics, the next one starts 2 s later */
 		t23_ae_start.live = 1;
 		tx_isp_ae_start_off(&t23_ae_start, 1000); tx_isp_ae_start_on(&t23_ae_start, 1200, 100); tx_isp_ae_start_arm(&t23_ae_start, T23_AES_WAIT);
-		if (tx_isp_ae_start_probe(&t23_ae_start, 2994, 1, blk[RES][0] * (blk[RES][1] >> 10) * (blk[RES][2] >> 10))) {
-			blk[RES][0] = 2994; blk[RES][1] = blk[RES][2] = 1024;
+		if (tx_isp_ae_start_probe(&t23_ae_start, 2994 / T23_AES_SHORT, 1, blk[RES][0] * (blk[RES][1] >> 10) * (blk[RES][2] >> 10))) {
+			blk[RES][0] = 2994 / T23_AES_SHORT; blk[RES][1] = blk[RES][2] = 1024;
 		}
 	}
 	d[0] = d[1] = d[2] = ev();
@@ -109,6 +109,8 @@ int main(int argc, char **argv)
 	scene("400 x, 2 s", 2994, 32768, 4096, 998, old, 4, 14);
 	pause_s = 2;
 	scene("400 x, 30 s", 2994, 32768, 4096, 998, old, 0, 8);
+	scene("lit room, 30 s", 2994, 32768, 4096, 1289, old, 0, 5);	/* .23 in the cellar, 2026-12-30: 0.43 x the frame time */
+	scene("3 x, dim, 30 s", 2994, 32768, 4096, 2994 * 42, old, 3, 12);	/* the short start is black */
 	scene("20 x, 30 s", 2994, 32768, 4096, 19000, old, 0, 8);
 	for (ended = 0; !old && ended < 2; ended++) {
 		dark_ = 6;

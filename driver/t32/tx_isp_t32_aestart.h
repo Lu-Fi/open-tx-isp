@@ -6,6 +6,7 @@
  * openimp #2591 / #2593: the first AE runs of a kept exposure (../common/tx_isp_ae_start.h), long AE of the first sensor.
  * R + 624 = longest integration time, X = EV in Q sh.
  */
+#define TX_ISP_AES_NIGHT	4U	/* .136 in the cellar: 6 x the longest integration time, light on: 4 white pictures */
 #include "../common/tx_isp_ae_start.h"
 #include "tx_isp_t32_stats.h"
 #include "tx_isp_t32_aekeep.h"

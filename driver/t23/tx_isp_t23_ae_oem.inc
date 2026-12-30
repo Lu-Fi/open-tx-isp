@@ -4189,6 +4189,11 @@ static uint32_t t23_ae_dfk_nodes(uint32_t nodes)
 
 #include "../common/tx_isp_ae_start.h"
 #define T23_AES_WAIT	3U	/* AE runs until a new exposure shows in the statistics */
+/*
+ * The short start has 1 / 2 of the longest integration time: room light over a whole frame time clipped (.23: 231).  Only
+ * here: the mean has 10 bits.  With 8 bits (T32, T33) half of it took a dim room for a dark one (white pictures).
+ */
+#define T23_AES_SHORT	2U
 #define T23_AES_CLIP	640U	/* mean (10 bit) of a clipped picture; a white scene reaches about 740 */
 static struct tx_isp_ae_start t23_ae_start;	/* armed by t23_aelift_session_keep */
 

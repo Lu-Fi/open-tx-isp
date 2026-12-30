@@ -39,6 +39,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   "current gain x factor" never converged and could not go back to its start. It carries the gains of the last register write now
   (256 = 1.0, the unit of the result), and the stored manual pair as stock before the first AWB pass.
 - `check_t40_awb_info_2644` (red before, 8 mutants). Not device-tested yet.
+## 2026-12-30: T23 T32 T33: fewer white pictures when the light came on before the start (openimp #2591, beyond vendor)
+
+- T23: the short start after a pause of more than 5 s has half of the longest integration time (`T23_AES_SHORT`); room light over the
+  whole one clipped (.23: 168 231 230 99).
+- T32 / T33: the kept exposure counts as a night one from 4 x the longest integration time on, not from 8 x. .136 had 6 x in the cellar,
+  so it did not start short (225 225 226 224 89).
+- All: a short start that sees nothing (mean 0 or 1) goes back to the kept exposure as before, but a white picture still takes that one
+  back. T33 .122, dim light, white pictures: 7 instead of 17.
+- Limit: T33 keeps the whole integration time and is too bright for 4 pictures in full room light (183, before and now). Half of it was
+  tried: in dim light the 8 bit mean then read as black and gave 7 (T33) and 8 (T32) white pictures.
+- Price: a T32 / T33 in an unchanged dim room (4 to 8 x) shows some darker pictures before the first statistics (0.1 to 0.2 s).
+- Camera proof with the white LED of .23 as light; full room light with the new module is still owed.
+- Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
+  `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
 ## 2026-12-30: tests: two T21 guards follow the new AE code (openimp #2629, #2630)
 

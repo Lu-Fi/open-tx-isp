@@ -81,8 +81,10 @@ for f in t32/tx_isp_t32_ae.c t33/tx_isp_t33_aec.c; do
 done
 m t32/tx_isp_t32_ae.c '/t32_hw_wr(T32_AE_REG_B, t32_ae_pair(t32_ld32(b->R, 588)));/d'
 m t32/tx_isp_t32_core.c '/t32_ae_session_expo(vi->width/d'
-m $C 's/#define TX_ISP_AES_NIGHT	8U/#define TX_ISP_AES_NIGHT	800U/'
-m $C 's/mean == 1 || //'
+m $A 's/#define TX_ISP_AES_NIGHT	4U/#define TX_ISP_AES_NIGHT	800U/'
+m $C 's/if (mean == 1) {/if (0) {/'
+m $C 's/^		s->black = 1;$//'
+m $A 's/#define TX_ISP_AES_NIGHT	4U/#define TX_ISP_AES_NIGHT	8U/'
 m $C 's/s->probe = 0;$/;/'
 m $A 's/if (t32_aes.probe) {/if (0) {/'
 m $A 's/\*den = t32_aes.probe;/*den = 1;/'
