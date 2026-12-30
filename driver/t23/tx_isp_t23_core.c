@@ -24512,7 +24512,7 @@ int32_t tiziano_gamma_dn_params_refresh(void);
 int32_t tiziano_gamma_init(void);
 int32_t tisp_gamma_param_array_get(int32_t param_id, int32_t *out_buf,
                                    int32_t *size_buf);
-static int32_t tisp_api_gamma_param_set(const void *src);
+static int32_t tisp_api_gamma_param_set(uint32_t channel, const void *src);
 int tiziano_adr_gamma_refresh(void);
 static int32_t tisp_code_destroy_tuning_node(void);
 int32_t system_reg_write_gib(int32_t arg1, int32_t arg2, int32_t arg3);
@@ -35944,9 +35944,7 @@ int32_t tisp_msca_set_omi_api(uint32_t channel, uintptr_t state_addr)
 
 /*
  * MSCA mirror/flip scratch record: three channel blocks, each with a
- * horizontal and a vertical flip byte.  tisp_msca_api_set_mirr_flip() reads
- * exactly these fields as 32-bit words; the flags are 0/1, so the overlapping
- * word loads only alias the neighbouring flip byte.
+ * horizontal and a vertical flip byte (stock 0x1b238: lbu).
  */
 struct t23_msca_flip_scratch {
 	uint8_t reserved0[0x12];
@@ -35964,12 +35962,12 @@ struct t23_msca_flip_scratch {
 int32_t tisp_msca_api_set_mirr_flip(int32_t msca,
 				    const struct t23_msca_flip_scratch *scratch)
 {
-	uint32_t vflip2 = zx_d(&scratch->vflip2);
-	uint32_t vflip1 = zx_d(&scratch->vflip1);
-	uint32_t vflip0 = zx_d(&scratch->vflip0);
-	uint32_t hflip2 = zx_d(&scratch->hflip2);
-	uint32_t hflip1 = zx_d(&scratch->hflip1);
-	uint32_t hflip0 = zx_d(&scratch->hflip0);
+	uint32_t vflip2 = scratch->vflip2;
+	uint32_t vflip1 = scratch->vflip1;
+	uint32_t vflip0 = scratch->vflip0;
+	uint32_t hflip2 = scratch->hflip2;
+	uint32_t hflip1 = scratch->hflip1;
+	uint32_t hflip0 = scratch->hflip0;
 	uint32_t flip_bits;
 	uint32_t reg_val;
 	uint32_t value;
@@ -35985,6 +35983,8 @@ int32_t tisp_msca_api_set_mirr_flip(int32_t msca,
 	reg_val = t23_msca_d050_base();	/* staged word, #1182 */
 	value = (reg_val & 0xc00001ff) | flip_bits |
 		(hflip1 << 0x11) | (hflip0 << 0x10);
+	if (*(const uint32_t *)dpc_s_con_par_array == 1U)
+		value |= 0x11U;		/* stock 0x1b2cc..0x1b2dc */
 
 	/* write back; no update request for unchanged bits (see
 	 * msca_flip_skip_noop) */
@@ -36242,8 +36242,9 @@ int32_t tisp_gamma_param_array_get(int32_t param_id, int32_t *out_buf,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bca8 origin=model_output original=tisp_api_gamma_param_set */
-static int32_t tisp_api_gamma_param_set(const void *src)
+static int32_t tisp_api_gamma_param_set(uint32_t channel, const void *src)
 {
+	(void)channel;
 	memcpy(&tiziano_gamma_lut, src, 258);
 	return 0;
 }
@@ -54640,13 +54641,10 @@ static int32_t tisp_s_Gamma(uint32_t channel, uint32_t gamma_addr)
 	unsigned char *gamma_data = (unsigned char *)(uintptr_t)gamma_addr;
 
 	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);	/* #1163: a user curve stops the EV law (T41 fixed curve) */
-	memcpy(tparams, gamma_data, sizeof(tiziano_gamma_lut));
-
-	/* The stock callee takes the channel/index next to the LUT pointer,
-	 * but the recovered tisp_api_gamma_param_set prototype only carries
-	 * the LUT; keep the recovered two-argument call shape. */
-	((uintptr_t (*)(uintptr_t, uintptr_t))tisp_api_gamma_param_set)
-		(channel, (uintptr_t)gamma_data);
+	/* active bank: tparams + 0x13100, stock 0x65d80 / 0x65d8c = tparams + 0x15998 */
+	memcpy((unsigned char *)tparams + 0x13100 + T23_TPARAMS_GAMMA_OFFSET,
+	       gamma_data, sizeof(tiziano_gamma_lut));
+	tisp_api_gamma_param_set(channel, gamma_data);
 
 	memcpy((unsigned char *)tparams_day + T23_TPARAMS_GAMMA_OFFSET,
 	       gamma_data, sizeof(tiziano_gamma_lut));

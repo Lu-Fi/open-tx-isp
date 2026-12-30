@@ -12,6 +12,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the exact exposure as before; `ae_session_keep=0` is the stock start.
 - Test: `t40_ae_session_2533.py`, 54 mutants, with a closed loop over five light levels. Host proof only, no camera run yet.
 
+## 2026-12-30: T23 three kept functions that the module does not link are equal to stock (openimp #2623)
+
+- `tisp_msca_api_set_mirr_flip` read the six flip bytes as unaligned words, so a flip byte also set the mirror repeat bits, and it
+  did not add 0x11 when word 0 of `dpc_s_con_par_array` is 1 (stock 0x1b238, 0x1b2cc). `tisp_s_Gamma` wrote the curve to the head of
+  `tparams` instead of the active bank (stock `tparams` + 0x15998), and `tisp_api_gamma_param_set` used the channel as the curve
+  address (stock: second argument). The running paths (`regtrace_t23_isp_flip_apply`, `t23x_gamma`) never had these faults and the
+  module does not change.
+- Test: `t23_hand_2505_oracle`, hand specs against the stock module, 11 more mutants.
+
 ## 2026-12-29: the T21 module keeps 14 KB less RAM (openimp #2505)
 
 - 12 KB: a copy of the stock `.rodata` and the address map of the lifted code stayed in the module for two tables, three names and
