@@ -2322,7 +2322,6 @@ void* mem_write_u32(uintptr_t a0, uint32_t a1);
 uint32_t apical_sbus_read_u8(int32_t *arg1, uint32_t arg2);
 uint32_t apical_sbus_read_u16(uint32_t *dev, uint32_t addr);
 uint32_t apical_sbus_read_u32(int32_t *base, uint32_t offset);
-static int32_t apical_sbus_read_data_u32(uintptr_t a0, uint32_t a1, uintptr_t a2, uint32_t a3);
 int32_t apical_sbus_write_u8(int32_t *arg1, int32_t arg2, char arg3);
 int32_t apical_sbus_write_u16(int32_t *arg1, uint32_t arg2, int16_t arg3);
 int32_t apical_sbus_write_u32(struct apical_sbus_dev *dev, uint32_t reg, uint32_t val);
@@ -14404,45 +14403,6 @@ uint32_t apical_sbus_read_u32(int32_t *base, uint32_t offset)
 	return result;
 }
 
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000029d5c origin=fragment_seed original=apical_sbus_read_data_u32 */
-static int32_t apical_sbus_read_data_u32(uintptr_t sbus, uint32_t addr, uintptr_t buf, uint32_t count)
-{
-	uint32_t mask = *(uint32_t *)((char *)sbus + 0);
-	uint32_t step;
-	uint32_t i = 0;
-
-	if (mask & 128)
-		step = 1;
-	else if (mask & 64)
-		step = 2;
-	else
-		step = 4;
-
-	if ((buf & 3) == 0) {
-		/* OEM calls through a one-argument pointer here. */
-		uintptr_t (*read1)(uintptr_t) =
-			(uintptr_t (*)(uintptr_t))(uintptr_t)apical_sbus_read_u32;
-
-		while (i < count) {
-			uintptr_t value = read1(sbus);
-
-			((uint32_t *)buf)[i] = value;
-			addr += step;
-			i++;
-		}
-	} else {
-		while (i < count) {
-			uintptr_t value =
-				((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)apical_sbus_read_u32)(sbus, addr);
-
-			mem_write_u32(buf + (i << 2), value);
-			addr += step;
-			i++;
-		}
-	}
-	return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029e74 origin=model_output original=apical_sbus_write_u8 */
 int32_t apical_sbus_write_u8(int32_t *bus, int32_t addr, char value)

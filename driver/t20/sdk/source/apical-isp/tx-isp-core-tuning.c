@@ -111,10 +111,6 @@ static int apical_isp_wb_s_control(struct tx_isp_core_device *core, struct v4l2_
 		api.id = AWB_ROI_ID;
 		api.value = attr->zone_sel.val;
 		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-#if 0
-		/* config the weight of every zone  */
-		for(i = 0; i < WEIGHT_ZONE_NUM; i++)
-#endif
 			break;
 	case IMAGE_TUNING_CID_MWB_ATTR:
 		if (copy_from_user(mattr, (const void __user *)control->value, sizeof(*mattr)))
@@ -202,10 +198,6 @@ static int apical_isp_ae_s_control(struct tx_isp_core_device *core, struct v4l2_
 		api.id = AE_ROI_ID;
 		api.value = attr->zone_sel.val;
 		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-#if 0
-		/* config the weight of every zone  */
-		for(i = 0; i < WEIGHT_ZONE_NUM; i++)
-#endif
 			break;
 	default:
 		ret = -EINVAL;
@@ -242,10 +234,6 @@ static int apical_isp_ae_g_attr(struct tx_isp_core_device *core, struct v4l2_con
 	attr->zone_sel.val = reason;
 	if (copy_to_user((void __user *)control->value, (const void *)attr, sizeof(*attr)))
 		return -EFAULT;
-#if 0
-	/* config the weight of every zone  */
-	for(i = 0; i < WEIGHT_ZONE_NUM; i++)
-#endif
 		return 0;
 }
 
@@ -372,19 +360,6 @@ static inline int apical_isp_hflip_s_control(struct tx_isp_core_device *core, st
 //	struct apical_isp_contrl *contrl = &core->contrl;
 	int ret = ISP_SUCCESS;
 	core->hflip_state = tuning->ctrls.hflip->val;
-#if 0
-	unsigned char color = apical_isp_top_rggb_start_read();
-	if(tuning->ctrls.hflip->val){
-		color ^= 1;
-	}else{
-		if(contrl->pattern != color){
-			color ^= 1;
-		}
-	}
-//	printk("$$$$ %s %d pattern = %d color = %d $$$$$\n", __func__,__LINE__,contrl->pattern,color);
-	apical_isp_top_rggb_start_write(color);
-	apical_isp_top_bypass_mirror_write(tuning->ctrls.hflip->val ?0:1);
-#endif
 	return ret;
 }
 
@@ -427,50 +402,6 @@ static int apical_isp_sinter_dns_s_attr(struct tx_isp_core_device *core, struct 
 		ret = -ISP_ERROR;
 	return ret;
 }
-#if 0
-static int apical_isp_temper_dns_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
-{
-	struct video_device *video = core->tun;
-	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
-	struct apical_isp_contrl *contrl = &core->contrl;
-	struct v4l2_ctrl *temper = tuning->ctrls.temper;
-
-	if(tuning->temper_paddr == 0){
-		return -EPERM;
-	}
-	pr_debug("###### %s %d #######\n",__func__,__LINE__);
-//	while(core->frame_state)
-//		mdelay(1);
-	pr_debug("###### %s %d #######\n",__func__,__LINE__);
-	if(temper->val == ISPCORE_MODULE_ENABLE){
-		apical_isp_temper_frame_buffer_active_width_write(contrl->inwidth);
-		apical_isp_temper_frame_buffer_active_height_write(contrl->inheight);
-		apical_isp_temper_frame_buffer_line_offset_write(contrl->inwidth * 4);
-		apical_isp_temper_frame_buffer_bank0_base_write(tuning->temper_paddr);
-		apical_isp_temper_frame_buffer_bank1_base_write(tuning->temper_paddr);
-	//	apical_isp_temper_frame_buffer_bank1_base_write(tuning->temper_paddr + (tuning->temper_buffer_size >> 1));
-		apical_isp_temper_frame_buffer_frame_write_cancel_write(0);
-		apical_isp_temper_frame_buffer_frame_read_cancel_write(0);
-		apical_isp_temper_frame_buffer_frame_write_on_write(1);
-		apical_isp_temper_frame_buffer_frame_read_on_write(1);
-	}else{
-		apical_isp_temper_frame_buffer_frame_write_cancel_write(1);
-		apical_isp_temper_frame_buffer_frame_read_cancel_write(1);
-		apical_isp_temper_frame_buffer_frame_write_on_write(0);
-		apical_isp_temper_frame_buffer_frame_read_on_write(0);
-	}
-	/* enable the module mean that disable bypass function */
-	apical_isp_temper_frame_buffer_axi_port_enable_write(temper->val);
-	apical_isp_top_bypass_temper_write(temper->val?0:1);
-	apical_isp_temper_enable_write(temper->val);
-//	printk("##[%s %d] width = %d height = %d \n", __func__, __LINE__,APICAL_READ_32(0xa10),APICAL_READ_32(0xa14));
-//	printk("##[%s %d] bank0 = 0x%08x bank1 = 0x%08x \n", __func__, __LINE__,APICAL_READ_32(0xa18),APICAL_READ_32(0xa1c));
-//	printk("##[%s %d] axi port = 0x%08x temper enable = 0x%08x \n", __func__, __LINE__,APICAL_READ_32(0xa28),APICAL_READ_32(0x2c0));
-//	printk("##[%s %d] 0xa00 = 0x%08x 0xa24 = 0x%08x \n", __func__, __LINE__,APICAL_READ_32(0xa00),APICAL_READ_32(0xa24));
-
-	return ISP_SUCCESS;
-}
-#else
 static int apical_isp_temper_dns_s_control(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
 	struct video_device *video = core->tun;
@@ -522,7 +453,6 @@ static int apical_isp_temper_dns_s_control(struct tx_isp_core_device *core, stru
 
 	return ISP_SUCCESS;
 }
-#endif
 
 static int apical_isp_temper_dns_s_strength(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
@@ -826,13 +756,6 @@ static inline int apical_isp_drc_s_attr(struct tx_isp_core_device *core, struct 
 	api.id = IRIDIX_STRENGTH_ID;
 	api.value = attr->strength;
 	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-#if 0
-	apical_isp_iridix_strength_write(attr->strength);
-	apical_isp_iridix_slope_max_write(attr->slope_max);
-	apical_isp_iridix_slope_min_write(attr->slope_min);
-	apical_isp_iridix_black_level_write(attr->black_level);
-	apical_isp_iridix_white_level_write(attr->white_level);
-#endif
 	return ISP_SUCCESS;
 }
 
@@ -1003,26 +926,6 @@ static inline int apical_isp_test_s_control(struct tx_isp_core_device *core, str
 	image_tuning_vdrv_t *tuning = video_get_drvdata(video);
 	struct v4l2_ctrl *test = tuning->ctrls.test_pattern;
 	int ret = ISP_SUCCESS;
-#if 0
-	apical_api_control_t api;
-	unsigned char status = 0;
-	int reason = 0;
-	api.type = TSYSTEM;
-	api.dir = COMMAND_SET;
-	if(test->val == 0){
-		api.id = TEST_PATTERN_ENABLE_ID;
-		api.value = OFF;
-		status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-		return ret;
-	}
-	api.id = TEST_PATTERN_MODE_ID;
-	api.value = test->val - 1;
-	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-
-	api.id = TEST_PATTERN_ENABLE_ID;
-	api.value = ON;
-	status = apical_command(api.type, api.id, api.value, api.dir, &reason);
-#else
 	if(test->val == 0){
 		apical_isp_top_bypass_video_test_gen_write(1);
 		apical_isp_video_test_gen_test_pattern_off_on_write(0);
@@ -1031,7 +934,6 @@ static inline int apical_isp_test_s_control(struct tx_isp_core_device *core, str
 	apical_isp_video_test_gen_pattern_type_write(test->val-1);
 	apical_isp_video_test_gen_test_pattern_off_on_write(1);
 	apical_isp_top_bypass_video_test_gen_write(0);
-#endif
 	return ret;
 }
 

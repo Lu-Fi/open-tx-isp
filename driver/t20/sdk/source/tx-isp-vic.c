@@ -7,20 +7,6 @@
 #include "tx-isp-vic.h"
 
 //#ifdef CONFIG_PRODUCT_FPGA
-#if 0
-static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
-{
-	return 0;
-}
-static long isp_vic_set_clk(struct tx_isp_vic_driver *vsd, int state)
-{
-	return 0;
-}
-static int isp_vic_release_clk(struct tx_isp_vic_driver *vsd)
-{
-	return 0;
-}
-#else
 static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
 {
 	struct clk **clks = NULL;
@@ -109,7 +95,6 @@ static int isp_vic_release_clk(struct tx_isp_vic_driver *vsd)
 	kfree(clks);
 	return 0;
 }
-#endif
 void dump_vic_reg(struct tx_isp_vic_driver *vsd)
 {
 	printk("BT_DVP_CFG : %08x\n", tx_isp_vic_readl(vsd,VIC_DB_CFG));

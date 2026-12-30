@@ -235,33 +235,6 @@ static void mipi_csih_dphy_write(struct tx_isp_csi_driver *csd,unsigned char add
         }
 	mipi_csih_dphy_test_data_out();
 }
-#if 0
-static void csi_phy_configure(struct tx_isp_csi_driver *csd)
-{
-	unsigned char data[4];
-
-	csi_core_write_part(csd,PHY_TST_CTRL0, 0, 0, 1);
-//	udelay(5);
-        csi_core_write(csd,PHY_TST_CTRL1, 0);
-	csi_core_write_part(csd,PHY_TST_CTRL0, 0, 16, 1);
-
-//	mipi_csih_dphy_test_data_in(0);
-//	mipi_csih_dphy_test_en(0);
-//	mipi_csih_dphy_test_clock(0);
-        csi_core_write_part(csd,PHY_TST_CTRL0, 0, 1, 1);
-	data[0]=0x00;
-	//data[0]=0x06; /*448Mbps*/
-//data[0]=0x13;
-	mipi_csih_dphy_write(csd,0x44,data, 1);
-
-	data[0]=0x1e;
-	mipi_csih_dphy_write(csd,0xb0,data, 1);
-
-	data[0]=0x1;
-	mipi_csih_dphy_write(csd,0xb1,data, 1);
-
-}
-#endif
 static int csi_phy_ready(struct tx_isp_csi_driver *csd)
 {
 	int ready;
@@ -286,13 +259,6 @@ static int csi_phy_ready(struct tx_isp_csi_driver *csd)
 	return !!ret;
 }
 
-#if 0
-static int csi_phy_init(void)
-{
-	//ISP_PRINT(ISP_INFO_LEVEL,"csi_phy_init being called ....\n");
-	return 0;
-}
-#endif
 static int csi_phy_release(struct tx_isp_csi_driver *csd)
 {
 	csi_core_write_part(csd,CSI2_RESETN, 0, 0, 1);

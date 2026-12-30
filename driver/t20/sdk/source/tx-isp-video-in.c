@@ -47,20 +47,6 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 		v4l2_warn(v4l2_dev, "the devnode does't have been opened.\n");
 		return -ISP_ERROR;
 	}
-#if 0
-	if(atomic_read(&vi->state) == TX_ISP_STATE_RUN){
-		v4l2_warn(v4l2_dev, "the devnode is running,please stop it firstly.\n");
-		return -ISP_ERROR;
-	}
-#endif
-#if 0
-	/* 放在sensor驱动中 */
-	sensor = (struct tx_isp_sensor_instance *)kzalloc(sizeof(*sensor), GFP_KERNEL);
-	if(!sensor){
-		v4l2_err(v4l2_dev, "Failed to allocate sensor subdev.\n",);
-		return -ENOMEM;
-	}
-#endif
 	if(info->cbus_type == TX_SENSOR_CONTROL_INTERFACE_I2C){
 		struct i2c_adapter *adapter;
 		struct i2c_board_info board_info;
