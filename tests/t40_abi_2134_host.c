@@ -46,6 +46,8 @@ static struct task_struct *t40_pset_replayer;
 static bool t40_pset_live;
 static unsigned int t40_pset_rec_count, t40_pset_replay_count, t40_pset_replay_fail;
 static void t40_pset_drop(u32 i) { (void)i; }
+static bool t40_antiflick_pending_valid;	/* openimp #2625: check_t40_antiflick_session_2625.sh */
+static void t40_antiflick_pending_apply(void) { }
 static uint32_t hw, late;	/* the value in the block; a set that arrives while the replay runs */
 static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long arg);
 static bool t40_pset_wanted(const struct regtrace_isp_m0_tuning_ctrl *c);
