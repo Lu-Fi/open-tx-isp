@@ -88,6 +88,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   on and off; the UV writer kept the state and the bank addresses of the session before. Both follow the buffers now, UV first, as
   in the stock driver. Only the direct graph is affected, not the default one. Host test with mutants; no camera run yet.
 
+## 2026-12-30: T40 the stream header no longer names the colour matrix of the last session (openimp #2607)
+
+- The colour standard goes back to the start value at the last close, not only at the first stream-on. The library asks for it before
+  that and writes it into the stream header: after a session with BT.601 limited the next one was tagged so and streamed BT.709 full.
+
 ## 2026-12-30: T40 a restart no longer lifts the mid-tones by 4 Y (openimp #2621, beyond vendor)
 
 - The first session after a module load was about 4 Y darker than all later ones at the same exposure (camera .184: 129.5, then 133.7).
