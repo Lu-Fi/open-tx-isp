@@ -826,23 +826,6 @@ static void isp_core_send_sensor_regs(struct tx_isp_core_device *core)
  * the ops of isp's clks
  */
 //#ifdef CONFIG_PRODUCT_FPGA
-#if 0
-static int isp_core_init_clk(struct tx_isp_core_device *core)
-{
-	*(volatile unsigned int*)(0xb0000080) = 0x20000007;
-	while(*(volatile unsigned int*)(0xb0000080) & (1 << 28));
-	return 0;
-}
-static long isp_core_set_clk(struct tx_isp_core_device *core, int state)
-{
-	*(volatile unsigned int*)(0xb0000020) &= ~(1 << 23);
-	return 0;
-}
-static int isp_core_release_clk(struct tx_isp_core_device *core)
-{
-	return 0;
-}
-#else
 static int isp_core_init_clk(struct tx_isp_core_device *core)
 {
 	struct clk **clks = NULL;
@@ -930,7 +913,6 @@ static long isp_core_set_clk(struct tx_isp_core_device *core, int state)
 	}
 	return ISP_SUCCESS;
 }
-#endif
 extern void tx_isp_t20_simple_awb_thread(void);
 extern void tx_isp_t20_simple_awb_thread_reset(void);
 #if !ISP_HAS_CONNECTION_DEBUG
@@ -1993,25 +1975,6 @@ static int isp_core_frame_channel_streamon_locked(struct tx_isp_core_device *cor
 	atomic_add(TX_ISP_STATE_RUN, &core->chan_state);
 	mutex_unlock(&core->mlock);
 
-#if 0
-	printk("0x%08x = 0x%08x\n",0x40, APICAL_READ_32(0x40));
-	printk("0x%08x = 0x%08x\n",0x44, APICAL_READ_32(0x44));
-	printk("0x%08x = 0x%08x\n", base + 0x00, APICAL_READ_32(base + 0x00));
-	printk("0x%08x = 0x%08x\n", base + 0x04, APICAL_READ_32(base + 0x04));
-	printk("0x%08x = 0x%08x\n", base + 0x1c, APICAL_READ_32(base + 0x1c));
-	printk("0x%08x = 0x%08x\n", base + 0x20, APICAL_READ_32(base + 0x20));
-	printk("0x%08x = 0x%08x\n", base + 0x80 + 0x00, APICAL_READ_32(base + 0x80 + 0x00));
-	printk("0x%08x = 0x%08x\n", base + 0x80 + 0x04, APICAL_READ_32(base + 0x80 + 0x04));
-	printk("0x%08x = 0x%08x\n", base + 0x80 + 0x1c, APICAL_READ_32(base + 0x80 + 0x1c));
-	printk("0x%08x = 0x%08x\n", base + 0x80 + 0x20, APICAL_READ_32(base + 0x80 + 0x20));
-	{
-		unsigned int reg;
-		for (reg = 0x80; reg < 0xa4; reg = reg + 4)
-			printk("0x%08x = 0x%08x\n", reg, APICAL_READ_32(reg));
-		for (reg = 0x640; reg < 0x66c; reg = reg + 4)
-			printk("0x%08x = 0x%08x\n", reg, APICAL_READ_32(reg));
-	}
-#endif
 	return ISP_SUCCESS;
 }
 
@@ -3232,12 +3195,6 @@ static int isp_gamma_show(struct seq_file *m, void *v)
 		len += seq_printf(m ," %d", gamma[i]);
 	}
 	len += seq_printf(m ,"\n");
-#if 0
-	for (i = 0; i < 129; i++) {
-		len += seq_printf(m ," %d", APICAL_READ_32(0x10400+4*i));
-	}
-	len += seq_printf(m ,"\n");
-#endif
 	return len;
 }
 
@@ -3298,11 +3255,6 @@ static ssize_t isp_gamma_put(struct file *file, const char __user *buffer, size_
 
 end_gamma_parse:
 	apical_api_calibration(CALIBRATION_GAMMA_LINEAR, COMMAND_SET, gamma, 1*129*2, &ret);
-#if 0
-	for (i = 0; i < 129; i++) {
-		APICAL_WRITE_32(0x10400+4*i, gamma[i]);
-	}
-#endif
 	printk("isp gamma set ok\n");
 	kfree(buf);
 	return count;
