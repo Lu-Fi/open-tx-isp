@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T10 / T20 and T23: unused code removed (openimp #1958, #2112)
+
+- T10 / T20: the `#if 0` blocks of seven SDK sources (287 lines) and `apical_sbus_read_data_u32`. T23: the lifted AF interrupt chain
+  (`af_interrupt_static`, `tisp_af_get_statistics`, `tisp_af_process_impl`); the running one is `tx_isp_t23_af.inc`. None had a caller.
+
 ## 2026-12-30: tests: the T21 defog check sees uninitialised stock reads again (openimp #1491)
 
 - `t21_defog_uninit_1440_check` proved that its harness matters by running without it; that half was blind since the readable rewrite.
