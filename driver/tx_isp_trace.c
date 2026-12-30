@@ -6,6 +6,8 @@
 #include <linux/delay.h>
 #include <linux/workqueue.h>
 #include <linux/slab.h>
+#include <linux/mm.h>
+#include <linux/vmalloc.h>
 #include <linux/jiffies.h>
 #include <linux/fs.h>
 #include <linux/uaccess.h>
@@ -259,9 +261,86 @@ module_param_named(memory_symbol, memory_symbol, charp, 0400);
 static void trace_write(const char *fmt, ...);
 static u32 trace_reg_read(u8 base_sel, u32 offset);
 
+/* readable without a fault: the unmapped segments (KSEG0 / KSEG1), or a mapped page of the vmalloc / module area */
 static bool trace_kernel_ptr(unsigned long ptr)
 {
-	return ptr >= 0x80000000UL && ptr <= 0xfffffff0UL;
+	if (ptr < 0x80000000UL || ptr > 0xfffffff0UL)
+		return false;
+	return ptr < 0xc0000000UL ||
+	       (is_vmalloc_addr((void *)ptr) && vmalloc_to_page((void *)ptr));
+}
+
+/* openimp #2086: the modules behind the address parameters stay loaded until the tracer is gone */
+static unsigned long *const trace_addr_params[] = {
+	&system_reg_read_addr, &tmo_info_addr, &gamma_info_addr, &ysp_info_addr,
+	&gib_info_addr, &dmsc_info_addr, &lsc_info_addr, &ae_info_addr,
+	&awb_info_addr, &adr_info_addr, &lce_info_addr, &stat_y_out_addr,
+	&msca_info_addr, &mscaler_addr, &msca_hardpar_addr, &memory_addr,
+};
+static struct module *trace_owner[ARRAY_SIZE(trace_addr_params)];
+static bool trace_symbol_held;
+
+/* take the module that owns addr; false: nothing readable there, or an owner that cannot be held */
+static bool trace_hold_address(unsigned long addr, struct module **owner)
+{
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+	struct module *mod;
+	bool ok;
+
+	preempt_disable();
+	mod = __module_address(addr);
+	ok = mod ? try_module_get(mod) : trace_kernel_ptr(addr);
+	preempt_enable();
+	if (ok)
+		*owner = mod;
+	return ok;
+#else
+	/* mainline does not export __module_address(): memory_symbol only */
+	return trace_kernel_ptr(addr) && addr < 0xc0000000UL;
+#endif
+}
+
+static void trace_release_owners(void)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(trace_owner); i++) {
+		module_put(trace_owner[i]);	/* NULL: nothing */
+		trace_owner[i] = NULL;
+	}
+	if (trace_symbol_held)
+		__symbol_put(memory_symbol);
+	trace_symbol_held = false;
+}
+
+static void trace_hold_owners(void)
+{
+	void *sym;
+	int i;
+
+	if (memory_symbol && memory_symbol[0]) {
+		sym = __symbol_get(memory_symbol);
+		if (!sym) {
+			pr_warn("isp-trace: exported symbol %s was not found\n",
+				memory_symbol);
+		} else {
+			trace_symbol_held = true;
+			memory_addr = (unsigned long)sym;
+			pr_info("isp-trace: resolved %s at 0x%08lx\n",
+				memory_symbol, memory_addr);
+		}
+	}
+	for (i = 0; i < ARRAY_SIZE(trace_addr_params); i++) {
+		unsigned long addr = *trace_addr_params[i];
+
+		if (!addr || (trace_symbol_held && trace_addr_params[i] == &memory_addr))
+			continue;
+		if (!trace_hold_address(addr, &trace_owner[i])) {
+			pr_warn("isp-trace: address 0x%08lx cannot be held, ignored\n",
+				addr);
+			*trace_addr_params[i] = 0;
+		}
+	}
 }
 
 static void dump_tmo_memory(void)
@@ -1039,22 +1118,9 @@ static void trace_check_changes(struct work_struct *work)
 static int __init isp_trace_init(void)
 {
 	int ret;
-	void *symbol_addr;
 
 	pr_info("ISP Tuning Trace v%s initializing vendor_read=%#lx\n",
 		ISP_MONITOR_VERSION, system_reg_read_addr);
-	if (memory_symbol && memory_symbol[0]) {
-		symbol_addr = __symbol_get(memory_symbol);
-		if (!symbol_addr) {
-			pr_warn("isp-trace: exported symbol %s was not found\n",
-				memory_symbol);
-		} else {
-			memory_addr = (unsigned long)symbol_addr;
-			pr_info("isp-trace: resolved %s at 0x%08lx\n",
-				memory_symbol, memory_addr);
-			__symbol_put(memory_symbol);
-		}
-	}
 	if (trace_t31_front_only) {
 		active_trace_ranges = t31_front_trace_ranges;
 		active_trace_range_count = ARRAY_SIZE(t31_front_trace_ranges);
@@ -1125,6 +1191,8 @@ static int __init isp_trace_init(void)
 		return -ENOMEM;
 	}
 
+	trace_hold_owners();	/* no error return below */
+
 	ret = open_trace_file();
 	if (ret)
 		pr_warn("isp-trace: no trace file, using pr_info only\n");
@@ -1179,6 +1247,7 @@ static void __exit isp_trace_exit(void)
 
 	if (!trace_snapshot_only && isp_base && reg_snapshot)
 		dump_full_snapshot("FINAL");
+	trace_release_owners();
 
 	close_trace_file();
 	kfree(reg_snapshot);

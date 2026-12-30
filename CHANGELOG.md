@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: tx_isp_trace.ko holds the modules it reads from (openimp #2086)
+
+- The register tracer (lab tool, not in images) called a function and read data of other modules through raw addresses without a
+  reference: an unload of that module under the tracer read freed memory. The module behind every address parameter and the module of
+  `memory_symbol` stay loaded now until the tracer has written its last snapshot; an address that is not mapped is ignored with a
+  warning. Kernels from 5.0 on do not export the lookup: there an address in the module area is refused, `memory_symbol` works.
+- `check_trace_2086`: 5 mutants more. Builds for 3.10.14, 4.4.94 and 7.x.
+
 ## 2026-12-30: T20, T21, T30, T40, T41: the stock module parameters can be read in sysfs (openimp #2070)
 
 - `isp_clk`, `print_level`, the T30 crop and buffer parameters and the T40 / T41 clock names had permission 0, so
