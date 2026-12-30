@@ -254,6 +254,7 @@ static inline void t33_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *state, u32
 #include "../common/tx_isp_ae_start.h"
 #ifndef T32_AE_START
 #define T32_AE_START(ch, R, sh, X, mean, target, num, den) TX_ISP_AES_LAW
+#define T32_AE_START_ON(ch) 0
 #endif
 static inline int t33_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u32 total, const u8 *p,
 			      int tagerr, const struct t32_aeu_ops *o)
@@ -287,11 +288,17 @@ static inline int t33_ae_tune(u8 *T, u8 *B, u8 *R, u8 *eflag, u32 dcw, u32 ch, u
 	if (t32_st16(B, 8568) == 1 && !(q < t32_st16(T, 2862) && t32_st16(T, 2864) < q))
 		t32_wr16(B, 8568, 0);
 	t32_wr16(B, 8572, total);
+	if (T32_AE_START_ON(ch) && R[1285]) {	/* a setting changed (openimp #2627): its target, the caller clears R + 1285 */
+		tgt = R[1297] ? R[1296] : t32_ae_long_target(X, tab, y, sh, o->ae);
+		if (R[1297])
+			tgt = tgt < 10 ? 10 : tgt > 200 ? 200 : tgt;
+		t32_wr16(B, 8570, tgt);
+	}
 	cur = t32_st16(B, 8570);
 	i = tagerr ? TX_ISP_AES_LAW : T32_AE_START(ch, R, sh, X, total, cur, &up, &r);
-	if (i == TX_ISP_AES_HOLD && *eflag == 1)
+	if (i == TX_ISP_AES_HOLD && *eflag == 1 && R[1285] == 0)
 		return 1;
-	if (i != TX_ISP_AES_LAW) {	/* the first run always allocates: R + 576 .. are the history */
+	if (i != TX_ISP_AES_LAW) {	/* the first run and a new setting always allocate: R + 576 .. are the history */
 		tgt = cur;
 		W = i == TX_ISP_AES_SCALE ? o->ev->div64(sh2, up, r) : one;
 		goto apply;

@@ -63,12 +63,15 @@ m $C 's/s->wait = wait;$/s->wait = 0;/'
 m $C 's/#define TX_ISP_AES_CLIP	2U/#define TX_ISP_AES_CLIP	400U/'
 m $C 's/#define TX_ISP_AES_CUTS	6U/#define TX_ISP_AES_CUTS	1U/'
 m $A 's/if (ch)/if (!ch)/'
+m $A 's/#define T32_AE_START_ON(ch) .*/#define T32_AE_START_ON(ch) 0/'
 m $A 's/T32_AES_CLIP	160U/T32_AES_CLIP	30U/'
 m $A 's/R, 624)/R, 636)/'
 for f in t32/tx_isp_t32_aefu.h t32/tx_isp_t33_aealg.h; do
-	m $f 's/if (i == TX_ISP_AES_HOLD \&\& \*eflag == 1)/if (i == TX_ISP_AES_HOLD)/'
+	m $f 's/if (i == TX_ISP_AES_HOLD \&\& \*eflag == 1 /if (i == TX_ISP_AES_HOLD /'
 	m $f 's/W = i == TX_ISP_AES_SCALE ? o->ev->div64(sh2, up, r) : one;/W = one;/'
 	m $f 's/^		tgt = cur;$/		tgt = 0; W = one \/ 3; goto apply;/'
+	m $f 's/ \&\& \*eflag == 1 \&\& R\[1285\] == 0)/ \&\& *eflag == 1)/'	# openimp #2627: a setting in the first runs
+	m $f 's/if (T32_AE_START_ON(ch) \&\& R\[1285\]) {/if (0) {/'
 done
 for f in t32/tx_isp_t32_ae.c t33/tx_isp_t33_aec.c; do
 	m $f '/^		t32_aes.armed = 0;$/d'
