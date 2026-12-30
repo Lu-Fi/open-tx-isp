@@ -24955,6 +24955,7 @@ static void t40_ae_session_send(void)
 {
     uint32_t ag, lines;
 
+    mutex_lock(&regtrace_t40_running_mode_lock);   /* the fan-out uses the block contexts */
     mutex_lock(&t40_ae_pass_mutex);
     /* openimp #2582: the last session may have run at a lower rate; its lines do not fit the frame of this one */
     regtrace_ae_soft_cur_it = min_t(uint32_t, regtrace_ae_soft_cur_it, regtrace_t40_ae_max_it());
@@ -24965,6 +24966,7 @@ static void t40_ae_session_send(void)
         regtrace_ae_soft_cur_it = lines;
         regtrace_ae_soft_cur_again = 0;
         WRITE_ONCE(regtrace_ae_isp_dgain_cur, 1024U);
+        regtrace_gc4653_tuning_again_update(0);     /* #2637: the block init handed out the kept night gain */
     }
     t40_aek_resend = 1;
     regtrace_ae_sensor_apply_force_packed = (regtrace_ae_soft_cur_again << 16) | (regtrace_ae_soft_cur_it & 0xffffU);
@@ -24972,6 +24974,7 @@ static void t40_ae_session_send(void)
     if (regtrace_t40_ae_isp_dgain_apply() == 0)
         system_reg_set_ae_trig(3, 0);
     mutex_unlock(&t40_ae_pass_mutex);
+    mutex_unlock(&regtrace_t40_running_mode_lock);
 }
 
 static int regtrace_core_event_stream(void *pad_arg, int enable)
