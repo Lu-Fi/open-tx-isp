@@ -41,6 +41,8 @@ C
 		echo '}'
 		echo 'static void main_init(void) { static const unsigned regtrace_tisp_main_init_csc_version_value = 2;'
 		fn "$1" 'int64_t tisp_main_init(' | awk '/t40_csc_session_start\(/{print} /regtrace_isp_block_init_sync\(/{print "block_init();"; exit}'
+		echo '} static void last_close(void) { static const unsigned regtrace_tisp_main_init_csc_version_value = 2;'
+		fn "$1" 'static int regtrace_tx_isp_release(' | grep '^        t40_csc_session_start('
 		cat <<'C'
 }
 static void is(int line, uint32_t want)
@@ -58,6 +60,12 @@ int main(void)
 	main_init(); IS(2);
 	for (m = 0; m <= 4; m++) {
 		set(m); IS(m); day_night(); IS(m);	/* the set stays in its session */
+		if (m & 1) {	/* the library reads the gamut for the stream header before the first stream-on (GET before main_init) */
+			uint32_t a[23];
+
+			last_close(); t40_csc_attr_get(0, (uint8_t *)a);
+			if (a[0] != 2) { printf("after the last close of a session with gamut %u: getter %u want 2\n", m, a[0]); bad = 1; }
+		}
 		main_init(); IS(2); day_night(); IS(2);	/* and ends with it */
 	}
 	regtrace_bcsh_mode = 0; main_init(); if (block != 0) { puts("module parameter bcsh_mode lost"); bad = 1; }
@@ -72,7 +80,7 @@ C
 run "$f" || { echo "$n: FAIL"; exit 1; }
 [ $mut = 1 ] || { echo "$n: ok"; exit 0; }
 k=0
-for m in 's/^    t40_csc_session_start(.*//' 's/^    WRITE_ONCE(t40_csc_user, -1);//' 's/^    \*(uint32_t \*)t40_csc_state\[0\] = standard;//' \
+for m in 's/^        t40_csc_session_start(.*//' 's/^    t40_csc_session_start(.*//' 's/^    WRITE_ONCE(t40_csc_user, -1);//' 's/^    \*(uint32_t \*)t40_csc_state\[0\] = standard;//' \
 	's/bcsh_ret = t40_bcsh_init(t40_csc_bcsh_mode())/bcsh_ret = t40_bcsh_init(regtrace_bcsh_mode)/;s/^    WRITE_ONCE(t40_csc_user, (int32_t)/    regtrace_bcsh_mode = (/' \
 	's/^            t40_bcsh_init(t40_csc_bcsh_mode()));/            t40_bcsh_init(regtrace_bcsh_mode));/' \
 	's/^    return user >= 0 ? (uint32_t)user : regtrace_bcsh_mode;/    return user >= 0 ? (uint32_t)user : 2;/' 's/^    t40_bcsh_set_csc(gamut);//'; do

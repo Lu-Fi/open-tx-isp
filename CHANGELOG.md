@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T40 the stream header no longer names the colour matrix of the last session (openimp #2607)
+
+- The colour standard goes back to the start value at the last close, not only at the first stream-on. The library asks for it before
+  that and writes it into the stream header: after a session with BT.601 limited the next one was tagged so and streamed BT.709 full.
+
 ## 2026-12-30: T40 a restart no longer lifts the mid-tones by 4 Y (openimp #2621, beyond vendor)
 
 - The first session after a module load was about 4 Y darker than all later ones at the same exposure (camera .184: 129.5, then 133.7).

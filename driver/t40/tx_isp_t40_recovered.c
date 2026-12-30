@@ -11000,8 +11000,9 @@ out:
     return ret;
 }
 
-/* tisp_main_init: stock runs tisp_set_csc_version(0, 2) (0x1e6e0) and builds the BCSH block anew, so the gamut of the last
- * session ends here and the getter reports the start standard (openimp #2607) */
+/* last close and tisp_main_init: stock runs tisp_set_csc_version(0, 2) (0x1e6e0) and builds the BCSH block anew, so the gamut of the last
+ * session ends here and the getter reports the start standard (openimp #2607).  Already at the last close: the library asks
+ * for it before the first stream-on of the next session and writes it into the stream header. */
 static void t40_csc_session_start(uint32_t standard)
 {
     mutex_lock(&t40_csc_attr_lock);
@@ -19936,6 +19937,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
         regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
         t40_pset_clear();   /* #1360: sets of a session without stream on end with it (vendor: next core init) */
         t40_ae_session_clear();   /* #2534 */
+        t40_csc_session_start(regtrace_tisp_main_init_csc_version_value);
         /*
          * openimp #1210: an ISP H/V flip ends with the session.  Vendor tx-isp-t40.ko 1.3.1
          * tisp_main_init (0x1e2f8, once per core init of the next session) calls Tzn_Msca_init_cfg
