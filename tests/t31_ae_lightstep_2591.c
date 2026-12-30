@@ -32,6 +32,7 @@ int printk(const char *fmt, ...) { (void)fmt; return 0; }
 int tisp_event_push(void *event) { (void)event; return 0; }
 static int bad;
 static double ev(void) { return _ae_reg.data[0] * (ae0_req_ag / 1024.0) * (ae0_req_dg / 1024.0); }
+static int set_at, set_kind, set_bad;	/* openimp #2627: before this run 1 = manual integration time 1400, 2 = AE target 90 */
 static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double lines, unsigned long pause, int old, int max_white, int max_settle)
 {
 	static const uint32_t step[5] = { 154, 51, 4, 1024, 512 }, tol[4] = { 1126, 922, 3, 3 };
@@ -60,11 +61,31 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 		dark += mean < TARGET / 3;
 		if (mean > TARGET * 5 / 4 || mean < TARGET * 4 / 5)
 			settle = i;
+		if (i == set_at && set_kind == 1) {
+			tisp_ae_ctrls[13] = 1; tisp_ae_ctrls[3] = 1400; data_a0df8 = 1;
+		} else if (i == set_at) {	/* tisp_ae_s_at_list */
+			for (k = 0; k < 10; k++)
+				ae_at_list.data[k] = 90;
+			data_a0dfc = 0; data_a0df4 = 1;
+			_ae_stat.data[1] = 0;	/* data_a0df0, ae0_interrupt_static */
+		}
 		ae0_tune2(mean, 10, mean, &nit, &nag, &ndg);
 		_ae_reg.data[0] = nit; ae0_req_ag = nag; ae0_req_dg = ndg;
+		if (set_at && set_kind == 1 && i == set_at && nit != 1400) {
+			printf("time set before run %d (pause %lu): %u lines\n", set_at, pause, nit);
+			set_bad++;
+		}
 		for (k = 0; k < LAT; k++)
 			d[k] = d[k + 1];
 		d[LAT] = ev();
+	}
+	if (set_at) {
+		tisp_ae_ctrls[13] = tisp_ae_ctrls[3] = 0;
+		if (set_kind == 2 && (d[0] / lines * TARGET < 78 || d[0] / lines * TARGET > 96)) {
+			printf("target 90 set before run %d (pause %lu): mean %.0f\n", set_at, pause, d[0] / lines * TARGET);
+			set_bad++;
+		}
+		return;
 	}
 	printf("%-16s %s white %2d dark %2d settled at %2d (EV %.0f of %.0f)\n", n, old ? "stock law" : "new", white, dark, settle + 1, ev(), lines);
 	if (white > max_white || dark || settle >= max_settle) {
@@ -170,5 +191,14 @@ int main(int argc, char **argv)
 	scene("12 x (9), 2 s", 1496, 9216, 1024, 750, 200, old, 5, 12);
 	if (!old)
 		dark_room(), manual_room(), pauses();
+	for (set_at = 1; !old && set_at <= 13; set_at++)	/* openimp #2627: a restart in the same light with a setting in its first runs */
+		for (set_kind = 1; set_kind <= 2; set_kind++) {
+			scene("set", 1000, 1024, 1024, 1000, LONG, old, 0, 1);
+			scene("set", 1000, 1024, 1024, 1000, 200, old, 0, 1);
+			if (set_kind == 1)
+				scene("set", 1496, 16384, 4096, 1496 * 64, LONG, old, 0, 1);
+		}
+	if (set_bad)
+		bad = 1, printf("FAIL: %d settings of the first runs are lost\n", set_bad);
 	return bad;
 }

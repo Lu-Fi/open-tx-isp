@@ -49,4 +49,7 @@ m o.inc 's/if (act == TX_ISP_AES_SCALE)/if (0)/'
 m o.inc 's/if (t23_ae_start.probe) {/if (0) {/'
 m o.inc 's/T23_AES_CLIP, T23_AES_WAIT) << (q & 31);/T23_AES_CLIP, T23_AES_WAIT);/'
 m s.h 's/if (s->brief \&\& /if (0 \&\& /'
+# openimp #2627: a setting in the first runs
+m o.inc 's/ev_new == ev_old \&\& flag\[6\] == 0 \&\& flag\[7\] != 0/ev_new == ev_old/'
+m o.inc 's/^		if (flag\[5\] != 1) {/		if (1) {/'
 echo "$N: $n mutations killed"
