@@ -343,9 +343,6 @@ const struct tx_isp_tuning_cmd_desc *
 tx_isp_tuning_cmd_find(const struct tx_isp_tuning_cmd_desc *table,
 		       unsigned int count, u32 id, u8 direction);
 
-int tx_isp_tuning_cmd_table_validate(
-	const struct tx_isp_tuning_cmd_desc *table, unsigned int count);
-
 int tx_isp_tuning_expr_pack(struct tx_isp_tuning_expr *out, u32 mode,
 			    u32 integration_time, u32 integration_time_min,
 			    u32 integration_time_max, u32 one_line_expr_in_us);
@@ -374,9 +371,6 @@ int tx_isp_tuning_t41_ae_stats_pack(void *out, unsigned int out_bytes,
 
 int tx_isp_tuning_t41_ae_expr_parse(const void *in, unsigned int in_bytes,
 				    struct tx_isp_tuning_t41_ae_limits *out);
-
-int tx_isp_tuning_t41_ae_scence_parse(const void *in, unsigned int in_bytes,
-				      u32 *comp_en, u32 *comp);
 
 int tx_isp_tuning_t41_ae_scence_parse_ex(const void *in, unsigned int in_bytes,
 					 int vendor_ae, u32 *comp_en,

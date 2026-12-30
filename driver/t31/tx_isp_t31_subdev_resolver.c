@@ -55,11 +55,12 @@ static const char *tx_isp_t31_subdev_name(void *subdev)
 	return 0;
 }
 
+/* type 1 is the word at +0xca / +0xd0 as in stock; the pad set-up of this driver keeps its output pads there */
 static unsigned int tx_isp_t31_pad_count(void *subdev, unsigned int type)
 {
 	struct tx_isp_subdev *sd = subdev;
 
-	return type == TX_ISP_SUBDEV_PAD_OUTPUT ?
+	return type == TX_ISP_SUBDEV_PAD_INPUT ?
 		tx_isp_subdev_raw_num_outpads_get(sd) :
 		tx_isp_subdev_raw_num_inpads_get(sd);
 }
@@ -68,7 +69,7 @@ static void *tx_isp_t31_pad_base(void *subdev, unsigned int type)
 {
 	struct tx_isp_subdev *sd = subdev;
 
-	return type == TX_ISP_SUBDEV_PAD_OUTPUT ?
+	return type == TX_ISP_SUBDEV_PAD_INPUT ?
 		tx_isp_subdev_raw_outpads_get(sd) :
 		tx_isp_subdev_raw_inpads_get(sd);
 }

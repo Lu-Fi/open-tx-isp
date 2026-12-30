@@ -3,10 +3,11 @@
 
 /*
  * Generation-neutral description of one endpoint in the TX-ISP graph.
- * OEM link records encode output as type 1 and input as type 2.
+ * Pad types as in the vendor enum and tx_isp_subdev_abi.h (stock find_subdev_link_pad:
+ * type 1 reads the count at +0xca, type 2 the one at +0xc8).
  */
-#define TX_ISP_SUBDEV_PAD_OUTPUT 1U
-#define TX_ISP_SUBDEV_PAD_INPUT  2U
+#define TX_ISP_SUBDEV_PAD_INPUT  1U
+#define TX_ISP_SUBDEV_PAD_OUTPUT 2U
 
 /*
  * Compiler-independent MIPS32 graph record ABI. The two bytes after index are

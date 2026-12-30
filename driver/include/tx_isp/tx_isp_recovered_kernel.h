@@ -68,50 +68,6 @@ extern int jzgpio_set_func(int port, int func, unsigned long pins, ...);
 	__regtrace_mfc0_value; \
 })
 #endif
-
-static inline void regtrace_write_c0_hwrena(u32 value)
-{
-	mtc0(value, c0_hwrena);
-}
-
-static inline void regtrace_write_c0_status(u32 value)
-{
-	mtc0(value, c0_status);
-}
-
-static inline u32 regtrace_read_c0_status(void)
-{
-	return (u32)mfc0(c0_status);
-}
-
-static inline u32 __wsbh(u32 value)
-{
-	return ((value & 0x00ff00ffU) << 8) |
-	       ((value & 0xff00ff00U) >> 8);
-}
-
-#ifndef __ror
-static inline u32 __ror(u32 value, unsigned int shift)
-{
-	shift &= 31U;
-	return (value >> shift) | (value << ((32U - shift) & 31U));
-}
-#endif
-#ifndef ror_d
-#define ror_d(value, shift) __ror((u32)(value), (shift))
-#endif
-#ifndef read_c0_status
-#define read_c0_status() regtrace_read_c0_status()
-#endif
-#ifndef write_c0_status
-#define write_c0_status(value) regtrace_write_c0_status(value)
-#endif
-#ifndef read_c0_hwrena
-#define read_c0_hwrena() ((u32)mfc0(c0_hwrena))
-#endif
-#ifndef write_c0_hwrena
-#define write_c0_hwrena(value) regtrace_write_c0_hwrena(value)
-#endif
 #endif /* __mips__ || CONFIG_MIPS */
 
 #ifndef REGTRACE_SYNC_IOB
@@ -133,15 +89,5 @@ static inline void trap(int code)
 {
 	(void)code;
 }
-
-#define _hardwareRegister(reg) ((void)(reg), 0)
-#define _setLLBit(value) ((void)(value))
-#define _checkLLBit() (1)
-#define get_gp() ((void *)current_thread_info())
-
-typedef void *void_ptr;
-typedef const char *const_char_ptr;
-typedef char *char_ptr;
-typedef void *void_iomem_ptr;
 
 #endif /* TX_ISP_RECOVERED_KERNEL_H */
