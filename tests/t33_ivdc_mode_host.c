@@ -46,7 +46,8 @@ static void f_udelay(u32 us)
 		t32_g_wr32(busy, 0, t32_g_rd32(busy, 0) & ~1u);
 }
 static volatile u32 cpmw[64];
-static const struct t32_ivdc_os os = { .cpm = (volatile u8 *)cpmw, .lock = f_lock, .unlock = f_unlock, .clka = f_void,
+static void f_srbc(u32 clear, u32 set) { cpmw[T32_CPM_CLKGATE / 4] = (cpmw[T32_CPM_CLKGATE / 4] & ~clear) | set; }
+static const struct t32_ivdc_os os = { .srbc_change = f_srbc, .lock = f_lock, .unlock = f_unlock, .clka = f_void,
 				       .clkv = f_void, .clk_disable_unprepare = f_clk, .msleep = f_msleep, .udelay = f_udelay };
 
 static int fails;
