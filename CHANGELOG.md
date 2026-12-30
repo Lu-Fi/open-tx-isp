@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T32 the tone mapping keeps one set of parameters per frame (openimp #2186)
+
+- `t32_lce_t41` copies its parameter block at entry, so a gain step that arrives while the 72 tile groups run counts from the next frame.
+  Before, the upper and lower part of one frame could use different curves. Test: `check_t32_lce_par_2186`. Host proof only.
+
 ## 2026-12-30: T40 tests: six vendor comparisons no longer pass when they did not run (openimp #1897)
 
 - With `T40_ORACLE_STRICT=1` a comparison that cannot run is a failure. Six scripts ignored it; `check_t40_oracle_strict_1897` checks all.
