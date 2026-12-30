@@ -19,7 +19,11 @@ PY
 	gcc -O1 -w -no-pie -I$T/b/x -I. -o $T/h t23_ae_lightstep_2593.c -lz
 }
 build $D/tx_isp_t23_ae_oem.inc ../driver/common/tx_isp_ae_start.h
+clean() {	# a fresh session starts without the state of an ended one
+	awk '/^static void t23_aelift_start\(void\)$/{p=1} p{print} p&&/t23_aelift_session_keep/{exit}' "$1" | grep -A1 '^	if (fresh)$' | grep -q '^		t23_ae_start.armed = 0;'
+}
 if [ "$1" != "--mutate" ]; then
+	clean $D/tx_isp_t23_ae_oem_glue.inc || { echo "$N: FAIL (start state of an ended session)"; exit 1; }
 	timeout 60 $T/h || { echo "$N: FAIL"; exit 1; }
 	timeout 60 $T/h old > $T/old && { echo "$N: FAIL (the stock law passes too: the test sees nothing)"; exit 1; }
 	grep '^380' $T/old
@@ -49,6 +53,8 @@ m o.inc 's/if (act == TX_ISP_AES_SCALE)/if (0)/'
 m o.inc 's/if (t23_ae_start.probe) {/if (0) {/'
 m o.inc 's/T23_AES_CLIP, T23_AES_WAIT) << (q & 31);/T23_AES_CLIP, T23_AES_WAIT);/'
 m s.h 's/if (s->brief \&\& /if (0 \&\& /'
+m s.h 's/^	s->open = s->armed .*//'
+m s.h 's/if (s->quick \&\& !open) {/if (s->quick) {/'
 # openimp #2627: a setting in the first runs
 m o.inc 's/ev_new == ev_old \&\& flag\[6\] == 0 \&\& flag\[7\] != 0/ev_new == ev_old/'
 m o.inc 's/^		if (flag\[5\] != 1) {/		if (1) {/'

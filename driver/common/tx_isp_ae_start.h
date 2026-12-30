@@ -30,6 +30,7 @@ struct tx_isp_ae_start {
 	unsigned int off_valid;
 	unsigned int quick;	/* this session follows the last one after a short pause */
 	unsigned int brief;	/* and kept a night exposure: the short one in case the picture is white */
+	unsigned int open;	/* the last session ended before its short start was judged: the exposure it held back */
 };
 
 enum { TX_ISP_AES_LAW, TX_ISP_AES_HOLD, TX_ISP_AES_SCALE };
@@ -52,6 +53,7 @@ static inline void tx_isp_ae_start_off(struct tx_isp_ae_start *s, unsigned long 
 	if (!s->live)
 		return;
 	s->live = 0;
+	s->open = s->armed && s->probe ? s->kept : 0;
 	s->off = now;
 	s->off_valid = 1;
 }
@@ -69,16 +71,24 @@ static inline void tx_isp_ae_start_on(struct tx_isp_ae_start *s, unsigned long n
  * clipped mean does not tell how far to go.  The session starts with lines x gain (1 or 2); its first statistics tell
  * which one fits.  After a short pause that exposure is only noted: the first cut goes to it if the picture is white
  * all over (tx_isp_ae_start_step).
+ *
+ * A session can end before the first statistics of its short start.  The driver's last exposure is the short one then: the
+ * next session starts short again, whatever the pause, and its first statistics decide about the exposure held back.
  */
 #define TX_ISP_AES_NIGHT	8U
 
 static inline int tx_isp_ae_start_probe(struct tx_isp_ae_start *s, unsigned int lines, unsigned int gain,
 					unsigned int kept)
 {
+	unsigned int open = s->open;
+
+	s->open = 0;
+	if (open)
+		kept = open;
 	if (!s->armed || s->cuts || !lines || kept / TX_ISP_AES_NIGHT <= lines)
 		return 0;
 	s->kept = kept;
-	if (s->quick) {
+	if (s->quick && !open) {
 		s->brief = lines * gain;
 		return 0;
 	}
