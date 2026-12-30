@@ -50,7 +50,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Limit: T33 keeps the whole integration time and is too bright for 4 pictures in full room light (183, before and now). Half of it was
   tried: in dim light the 8 bit mean then read as black and gave 7 (T33) and 8 (T32) white pictures.
 - Price: a T32 / T33 in an unchanged dim room (4 to 8 x) shows some darker pictures before the first statistics (0.1 to 0.2 s).
-- Camera proof with the white LED of .23 as light; full room light with the new module is still owed.
+- Camera proof (.23, .122, .136, room light and the white LED of .23): T23 149 214 213 126 instead of 168 231 230 99. What is left on
+  T23 is not the exposure (openimp #2650). The new T32 limit has a host proof only.
 - Tests: `t3x_ae_lightstep_2591_check` (53 mutants), `t23_ae_lightstep_2593_check`, `check_t23_ae_session_keep_2529`,
   `t31_ae_lightstep_2591_check`. T20 and T21 keep their start.
 
