@@ -6409,6 +6409,12 @@ CHECK_TARGETS += t20_chan_open_early_2532_check
 t20_chan_open_early_2532_check:
 	sh ./check_t20_chan_open_early_2532.sh --mutate
 
+# openimp #2621: T32 / T33 the LCE curves reach their place on a picture that stays the same (T32_IQ_DIR, T33_IQ_BIN, else SKIP)
+.PHONY: t3x_lce_settle_2621_check
+CHECK_TARGETS += t3x_lce_settle_2621_check
+t3x_lce_settle_2621_check:
+	sh ./check_t3x_lce_settle_2621.sh
+
 # openimp #2533: T32 / T33 / T20 / T10 a stream start goes on from the last exposure
 .PHONY: start_exposure_2533_check
 CHECK_TARGETS += start_exposure_2533_check
