@@ -51,7 +51,7 @@ need=[(body('dump_aisp_info_open'), r'single_open_size\([^;]*aisp_core_debug_sho
       (src, r'uint8_t reserved_0ec\[0x114 - 0xec\];\s*uint32_t width;', 'w02 snapraw: VIC +0x114 = width'),
       (src, r'uint8_t reserved_14c\[0x1a8 - 0x14c\];\s*uint32_t snap_paddr;', 'w02 snapraw: VIC +0x1a8 = snap buffer paddr'),
       (body('t41_proc_ivdc_writel'), r'\*\(uint32_t \*\)\(regs \+ 0xbc\) = stride << 16 \| stride;', 'ivdc snapyuv: stride register +0xbc'),
-      (src, r'module_param_array_named\(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0\);', 'tx_isp_core_ioctl_mask is the stock ushort [12] array'),
+      (src, r'module_param_array_named\(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0644\);', 'tx_isp_core_ioctl_mask is the stock ushort [12] array, 0644'),
       (src, r'static char t41_vic_dir_buf\[64\][^;]*= "/tmp";', 'snapraw dir default /tmp (stock .data 0xfac)'),
       (src, r'static uint32_t t41_snapraw_mode [^;]*= 2;', 'snapraw mode default 2 (stock .data 0xfa8)')]
 for txt,rx,msg in need:
