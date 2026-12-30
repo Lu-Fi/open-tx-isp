@@ -34,6 +34,7 @@ static int regtrace_framechan_index(struct file *f) { return f->ch; }
 static void regtrace_t40_pipe_session_end(void) { OK(regtrace_tx_isp_open_lock && pipe_held); stops += parked; parked = false; }
 static void t40_pset_clear(void) { clears++; }
 static void t40_ae_session_clear(void) { }
+static void t40_algo_session_end(void) { }     /* #2648 */
 #define t40_csc_session_start(v) ((void)0)
 static void regtrace_t40_core_slake_reset(void)
 {

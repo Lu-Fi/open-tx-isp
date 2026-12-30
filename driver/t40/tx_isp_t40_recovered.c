@@ -19975,6 +19975,8 @@ static void t40_session_end_late(void)
     mutex_unlock(&regtrace_tx_isp_open_lock);
 }
 
+static void t40_algo_session_end(void);   /* #2648, below the algo ioctls */
+
 static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
 {
     (void)inode;
@@ -19984,6 +19986,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     mutex_lock(&regtrace_tx_isp_open_lock);
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
+        t40_algo_session_end();
         t40_session_end();
     }
     mutex_unlock(&regtrace_tx_isp_open_lock);
@@ -41514,6 +41517,16 @@ static int32_t tx_isp_ioctl_algo_close(int awb, uint32_t ch)
     t40_algo_release_locked(awb, ch);
     mutex_unlock(&t40_algo_mutex);
     return 0;
+}
+
+/* #2648: a killed application never sends the close ioctls: the last close of /dev/tx-isp unregisters its libraries */
+static void t40_algo_session_end(void)
+{
+    uint32_t k;
+
+    for (k = 0; k < 2U * T40_ALGO_IDX_COUNT; k++)
+        if (READ_ONCE(t40_algo_slot(k & 1U)[k >> 1]))
+            (void)tx_isp_ioctl_algo_close(k & 1U, k >> 1);
 }
 
 /* AWB algo open after the version check (0xc0045425): ours (H1).

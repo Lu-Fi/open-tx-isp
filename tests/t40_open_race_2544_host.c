@@ -60,6 +60,7 @@ static int pipe_held;
 #define regtrace_t40_pipe_session_end down
 #define t40_pset_clear down
 #define t40_ae_session_clear down
+#define t40_algo_session_end down            /* #2648 */
 #define regtrace_t40_core_slake_reset down
 #define t40_csc_session_start(v) down()     /* #2607 */
 #include "body.inc"

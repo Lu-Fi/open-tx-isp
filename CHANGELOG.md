@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T40: a killed streamer does not leave its custom AE / AWB library behind (openimp #2648)
+
+- The libraries were unregistered only by their close ioctls. After a `kill -9` the AE library stayed registered, and the own exposure
+  loop stands still while one is: the next streamer had no automatic exposure until the module was loaded again. The last close of
+  /dev/tx-isp unregisters them now (T23, T31, T33 and T41 already do).
+- `check_t40_awb_algo_back_2647` covers it (3 mutants more). Not device-tested yet.
+
 ## 2026-12-30: T40: the white balance comes back when a custom AWB library unregisters (openimp #2647)
 
 - With the translated AWB chain the results of the library are a manual mode in the AWB context, and the unregister left its last gains
