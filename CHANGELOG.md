@@ -88,6 +88,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   on and off; the UV writer kept the state and the bank addresses of the session before. Both follow the buffers now, UV first, as
   in the stock driver. Only the direct graph is affected, not the default one. Host test with mutants; no camera run yet.
 
+## 2026-12-30: T40 a session that ends before its first AE step keeps the exposure (openimp #2630, beyond vendor)
+
+- Such a session left nothing to the next one, also when it had started short after a night exposure. The next session now takes the
+  kept exposure again, or starts short again and still knows the one held back. Test: `t40_ae_session_2533.py`. Host proof only.
+
 ## 2026-12-30: T40 lens shading runs only with a mesh of this session (openimp #2631)
 
 - The first TOP word of a day / night switch started the block although the mesh of the bank had been refused, and a start bank without
