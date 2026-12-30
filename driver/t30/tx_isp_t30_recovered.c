@@ -709,14 +709,15 @@ static void csi_reset_wait(int busy)
 	}
 }
 
-static bool simple_3a = true;
+/* #2052: the vendor AE graph is the default; load-time only (like the vendor parameters, perm 0) */
+static bool simple_3a;
 module_param(simple_3a, bool, 0);
 MODULE_PARM_DESC(simple_3a,
-		 "use the calibration-driven recovery AE/AWB path");
+		 "1 = compact recovery AE instead of the vendor AE graph (default 0)");
 
 /*
  * #840: the white balance runs the vendor AWB state graph by default (as the
- * vendor firmware, also under the compact AE).  The compact recovery AWB held
+ * vendor firmware, also under the compact AE); simple_awb needs simple_3a=1.  The compact recovery AWB held
  * the calibration seed on the device (R/G 1.16, B/G 0.52 against the vendor
  * 1.04 / 0.76 under warm light); simple_awb=1 at insmod keeps it available.
  * Load-time only: the graph and the compact controller re-arm source 4
@@ -725,7 +726,7 @@ MODULE_PARM_DESC(simple_3a,
 static bool simple_awb;
 module_param(simple_awb, bool, 0444);
 MODULE_PARM_DESC(simple_awb,
-		 "1 = compact recovery AWB instead of the vendor AWB graph (default 0)");
+		 "1 = compact recovery AWB instead of the vendor AWB graph (default 0, needs simple_3a=1)");
 
 static int isp_m2_bufs = 2;
 module_param(isp_m2_bufs, int, 0444);
@@ -12887,16 +12888,16 @@ static void tx_isp_t30_dispatch_firmware_irqs(u32 status)
 	/*
 	 * APICAL interrupt status bits are the firmware source indices installed
 	 * through system_set_interrupt_handler().  The OEM module dispatches every
-	 * asserted source, but several recovered callbacks are not yet safe enough
-	 * to do that.  Source 7 enters the incomplete CMOS history state machine
-	 * and corrupts the live pipeline.  Keep frame end (0), AE (3), and AWB (4):
-	 * source 0 is required for event 0xb and per-frame tuning/NR updates.
+	 * asserted source; here frame end (0), AE (3), AWB (4) and, with the
+	 * vendor AE, frame start (7).  Source 0 is required for event 0xb and
+	 * per-frame tuning/NR updates.
 	 */
 	if (tx_isp_t30_fw_dispatch_trace_count++ < 8)
 		pr_debug("tx-isp-t30: APICAL dispatch status=%04x fe=%p ae=%p awb=%p ctx=%p\n",
 		       status, isr_func[0], isr_func[3], isr_func[4],
 		       isr_param[0]);
-	if (status & BIT(7))
+	/* compact AE only: with the vendor AE, source 7 moves the ring itself (#2052) */
+	if (simple_3a && (status & BIT(7)))
 		tx_isp_t30_frame_start_ring();
 	/*
 	 * #620: with simple_3a=0 the vendor AE graph only reaches the sensor

@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T30: the vendor AE is the default (openimp #2052)
+
+- `simple_3a` is 0 now: the vendor AE graph runs, as on T10 / T20 since #609. `simple_3a=1` at load time keeps the compact AE.
+- What changes: the AE strategy (integration time first) works, the sensor digital gain is used where the sensor has one, `ae_speed` has an
+  effect. A stream starts dark and is settled after 20 to 30 frames, as with the stock module (the compact AE started bright).
+- Fixed on the way: with the vendor AE the exposure history moved two steps per frame, once in the CMOS state machine and once in the ring step
+  that belongs to the compact AE. A sensor with different delays for time and gain got them in the wrong frames. Now one step per frame.
+- `simple_awb=1` needs `simple_3a=1`; this was so before, the parameter text says it now.
+- Tests: `t30_ae_default_2052_check` (default, one ring step per frame, no compact state in the vendor path).
+
 ## 2026-12-31: T32: the stock load parameter streamoff_mode exists (openimp #2649)
 
 - `insmod tx-isp-t32.ko streamoff_mode=1` (the vendor manual asks for it with some sensors) is accepted and the value can be
