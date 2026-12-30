@@ -8,7 +8,8 @@ H=$(cd "$(dirname "$0")" && pwd); f=${1:-$H/../driver/t40}/tx_isp_t40_recovered.
 W=$(mktemp -d) || exit 2; trap 'rm -rf "$W"' EXIT
 fn() { awk -v n="$2" 'index($0, n) == 1 && !/;$/ {p=1} p{print} p&&/^}/{exit}' "$1"; }
 check() {
-	{ fn "$1" 'static int regtrace_tx_isp_open('; fn "$1" 'static int regtrace_tx_isp_release('; } > "$W/body.inc"
+	{ fn "$1" 'static int regtrace_tx_isp_open('; fn "$1" 'static bool t40_no_channel_streams('
+	  fn "$1" 'static void t40_session_end('; fn "$1" 'static int regtrace_tx_isp_release('; } > "$W/body.inc"
 	${CC:-cc} -O1 -w -I"$W" "$H/t40_open_race_2544_host.c" -o "$W/h" || { echo "$n: host build failed"; return 2; }
 	"$W/h"
 }
@@ -24,7 +25,7 @@ if [ $mut = 1 ]; then
 	m "$r"'s/^    mutex_lock(.*//;'"$r"'s/^    mutex_unlock(.*//'
 	m "$r"'s/^    mutex_unlock(.*//'
 	m "$o"'s/^    mutex_unlock(.*//'
-	m "$r"'s/^    if (atomic_dec_return(/    mutex_unlock(\&regtrace_tx_isp_open_lock); mutex_lock(\&regtrace_tx_isp_open_lock);&/;'"$r"'s/^        regtrace_t40_pipe_session_end();.*/        mutex_unlock(\&regtrace_tx_isp_open_lock); mutex_lock(\&regtrace_tx_isp_open_lock);&/'
+	m "$r"'s/^    if (atomic_dec_return(/    mutex_unlock(\&regtrace_tx_isp_open_lock); mutex_lock(\&regtrace_tx_isp_open_lock);&/;'"$r"'s/^        t40_session_end();.*/        mutex_unlock(\&regtrace_tx_isp_open_lock); mutex_lock(\&regtrace_tx_isp_open_lock);&/'
 	m "$o"'s/ == 1)/ >= 1)/'
 	[ $k = $t ] || exit 1
 	echo "$n: $k/$t mutants killed"

@@ -15,6 +15,7 @@ static atomic_t regtrace_tx_isp_open_count;
 static int regtrace_tx_isp_open_lock;
 static unsigned char regtrace_tx_isp_context[64];
 static uint32_t regtrace_t40_msca_cfg_1602c_value, regtrace_msca_ch_en;
+static bool t40_session_end_owed;
 static bool regtrace_t40_release_reset = true;
 static int locked, blocked, steps, at, wiped, torn, opened;
 static struct file second;
@@ -60,6 +61,7 @@ static int pipe_held;
 #define t40_pset_clear down
 #define t40_ae_session_clear down
 #define regtrace_t40_core_slake_reset down
+#define t40_csc_session_start(v) down()     /* #2607 */
 #include "body.inc"
 
 int main(void)

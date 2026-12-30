@@ -124,7 +124,7 @@ echo "$blk" | awk '/regtrace_t40_pipe_park_ref\(channel\);/{p=NR; n++; if (prev 
 	/regtrace_core_irq_stream\(channel, 0\);/{i++; if(!p)e=1} /regtrace_framechan_call_vic_stream\(channel, 0\);/{v++; if(!p)e=1}
 	/regtrace_framechan_call_csi_stream\(channel, 0\);/{c++; if(!p)e=1} {prev=$0} END{exit e||n!=1||i!=1||v!=1||c!=1}' || { echo "t40_pipe_park_1207: park_ref must be the first step of the stream-off teardown, before the IRQ / VIC / CSI stops"; fail=1; }
 echo "$blk" | grep -q 'regtrace_t40_pipe_unpark_ref(channel);' || { echo "t40_pipe_park_1207: unpark missing in stream on"; fail=1; }
-rel=$(awk '/^static int regtrace_tx_isp_release\(/{on=1} on{print} on&&/^}/{exit}' "$f")
+rel=$(awk '/^static void t40_session_end\(/{on=1} on{print} on&&/^}/{exit}' "$f")
 echo "$rel" | awk '/regtrace_t40_pipe_session_end\(\);/{p=NR} /regtrace_t40_core_slake_reset\(\);/{s=NR} END{exit !(p&&s&&p<s)}' || { echo "t40_pipe_park_1207: session end must stop the parked pipeline before the core slake reset"; fail=1; }
 grep -q '^static bool regtrace_t40_pipe_park = true;' "$f" || { echo "t40_pipe_park_1207: t40_pipe_park must default to 1"; fail=1; }
 exit $fail

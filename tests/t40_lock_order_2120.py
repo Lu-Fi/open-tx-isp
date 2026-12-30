@@ -78,7 +78,7 @@ w = body['regtrace_isp_block_init_workfn']
 check(0 <= w.find('t40_pipe_lock()') < w.find('regtrace_isp_block_init_sync(') < w.find('t40_pset_replay(') < w.find('t40_pipe_unlock()'),
       'the block-init work replays the sets without the pipeline lock')
 seen = reach('regtrace_core_event_stream')
-check('regtrace_tx_isp_open' not in seen and 'regtrace_tx_isp_release' not in seen, 'a stream start reaches regtrace_tx_isp_open_lock')
+check('regtrace_tx_isp_open' not in seen and 'regtrace_tx_isp_release' not in seen and 't40_session_end_late' not in seen, 'a stream start reaches regtrace_tx_isp_open_lock')
 
 # 2. the stream state is only touched under the pipeline lock
 entry = sorted(f for f in body if f.endswith('_excl') and PIPE_LOCK in word[f])
@@ -105,7 +105,7 @@ for f in writers:
 flip = sorted(f for f in callers['tisp_hv_flip_enable'] if not held(f))
 check(len(callers['tisp_hv_flip_enable']) >= 2 and len(flip) == 1 and flip[0] in reach('ispcore_interrupt_service_routine'),
       'flip without the pipeline lock from process context: %s' % flip)
-rel = body['regtrace_tx_isp_release']
+rel = body['t40_session_end']
 check(0 <= rel.find('t40_pipe_lock()') < rel.find('regtrace_t40_pipe_session_end()') < rel.find('regtrace_t40_core_slake_reset()')
       < rel.find('t40_pipe_unlock()'), 'the last close stops and resets the pipeline without the lock')
 

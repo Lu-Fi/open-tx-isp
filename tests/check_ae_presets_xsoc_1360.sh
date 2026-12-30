@@ -31,7 +31,7 @@ run() {
 	echo "$r" | grep -q 'if (!READ_ONCE(regtrace_isp_block_init_ran))' || { echo "$F: T40 replay before the block init"; return 1; }
 	grep -q '^        t40_pset_replay("streamon");' "$c" || { echo "$F: T40 no replay after the stream-on block init"; return 1; }
 	grep -q '^    t40_pset_replay("frame-done-work");' "$c" || { echo "$F: T40 no replay after the delayed block init"; return 1; }
-	awk '/^static int regtrace_tx_isp_release\(/ {p=1} p{print} p&&/^}/{exit}' "$c" | grep -q 't40_pset_clear();' \
+	awk '/^static void t40_session_end\(/ {p=1} p{print} p&&/^}/{exit}' "$c" | grep -q 't40_pset_clear();' \
 		|| { echo "$F: T40 log not cleared at the last close"; return 1; }
 	# T40 gets of the same window read the last set back (read-after-write, not the vendor's live context)
 	echo "$io" | grep -A1 'else if (t40_pset_get(&ctrl, &ret))' | grep -q 'return ret;' || { echo "$F: T40 early get does not read the kept sets"; return 1; }
@@ -71,7 +71,7 @@ for m in 't40/tx_isp_t40_recovered.c@    if (pset)
 	 't40/tx_isp_t40_recovered.c@        set_fs(KERNEL_DS);@        ;' \
 	 't40/tx_isp_t40_recovered.c@        t40_pset_replay("streamon");@        ;' \
 	 't40/tx_isp_t40_recovered.c@    t40_pset_replay("frame-done-work");@    ;' \
-	 't40/tx_isp_t40_recovered.c@        t40_pset_clear();   /* #1360@        ;   /* #1360' \
+	 't40/tx_isp_t40_recovered.c@    t40_pset_clear();   /* #1360@    ;   /* #1360' \
 	 't40/tx_isp_t40_recovered.c@    for (i = t40_pset_n; i-- > 0; ) {@    for (i = 0; i < t40_pset_n; i++) {' \
 	 't40/tx_isp_t40_recovered.c@            t40_pset_log[i].d && t40_pset_log[i].len >= sz) {@            t40_pset_log[i].d) {' \
 	 't40/tx_isp_t40_recovered.c@    case 0x08000024U: return 0x34;@    case 0x08000024U: return 0x38;' \

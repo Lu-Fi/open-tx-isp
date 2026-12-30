@@ -42,7 +42,7 @@ C
 		echo 'static void main_init(void) { static const unsigned regtrace_tisp_main_init_csc_version_value = 2;'
 		fn "$1" 'int64_t tisp_main_init(' | awk '/t40_csc_session_start\(/{print} /regtrace_isp_block_init_sync\(/{print "block_init();"; exit}'
 		echo '} static void last_close(void) { static const unsigned regtrace_tisp_main_init_csc_version_value = 2;'
-		fn "$1" 'static int regtrace_tx_isp_release(' | grep '^        t40_csc_session_start('
+		fn "$1" 'static void t40_session_end(' | grep '^    t40_csc_session_start('
 		cat <<'C'
 }
 static void is(int line, uint32_t want)
@@ -80,7 +80,7 @@ C
 run "$f" || { echo "$n: FAIL"; exit 1; }
 [ $mut = 1 ] || { echo "$n: ok"; exit 0; }
 k=0
-for m in 's/^        t40_csc_session_start(.*//' 's/^    t40_csc_session_start(.*//' 's/^    WRITE_ONCE(t40_csc_user, -1);//' 's/^    \*(uint32_t \*)t40_csc_state\[0\] = standard;//' \
+for m in '/^static void t40_session_end(/,/^}/s/^    t40_csc_session_start(.*//' '/^int64_t tisp_main_init(/,/^}/s/^    t40_csc_session_start(.*//' 's/^    WRITE_ONCE(t40_csc_user, -1);//' 's/^    \*(uint32_t \*)t40_csc_state\[0\] = standard;//' \
 	's/bcsh_ret = t40_bcsh_init(t40_csc_bcsh_mode())/bcsh_ret = t40_bcsh_init(regtrace_bcsh_mode)/;s/^    WRITE_ONCE(t40_csc_user, (int32_t)/    regtrace_bcsh_mode = (/' \
 	's/^            t40_bcsh_init(t40_csc_bcsh_mode()));/            t40_bcsh_init(regtrace_bcsh_mode));/' \
 	's/^    return user >= 0 ? (uint32_t)user : regtrace_bcsh_mode;/    return user >= 0 ? (uint32_t)user : 2;/' 's/^    t40_bcsh_set_csc(gamut);//'; do
