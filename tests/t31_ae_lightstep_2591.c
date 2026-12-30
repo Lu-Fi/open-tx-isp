@@ -110,6 +110,23 @@ static void dark_room(void)
 				bad = 1, printf("FAIL: dark room, run %u: EV %.0f\n", i + 1, ev());
 		}
 	}
+	for (int runs = 0; runs < 3; runs++) {	/* the short start ends before its first statistics (0 runs), then a restart in 2 s, twice */
+		_ae_reg.data[0] = 1496; ae0_req_ag = 15872; ae0_req_dg = 4096; data_a0dfc = data_a0e04 = 0; ftune_wmeans_state = 0;
+		restart(LONG);
+		for (i = 0; i <= runs; i++)
+			restart(200);
+		if (ev() != 2 * 1496)
+			bad = 1, printf("FAIL: restart of a short start: EV %.0f\n", ev());
+		for (i = 0; i < 8; i++) {
+			ae0_tune2(i < 4 ? 1 : 4, 10, i < 4 ? 1 : 4, &it, &ag, &dg);
+			_ae_reg.data[0] = it; ae0_req_ag = ag; ae0_req_dg = dg;
+			if (ev() < 90000)
+				bad = 1, printf("FAIL: %d restarts of a short start, run %u: EV %.0f, the night exposure is lost\n", runs + 1, i + 1, ev());
+		}
+		restart(200);	/* judged: the exact exposure again */
+		if (ev() < 90000 || t31_ae_start.probe)
+			bad = 1, printf("FAIL: restart after the judged one: EV %.0f\n", ev());
+	}
 	_ae_reg.data[0] = 1496; ae0_req_ag = 10240; ae0_req_dg = 1024; manual = 0;	/* a coarse mean does not raise the kept one */
 	restart(LONG);
 	ae0_tune2(1, 10, 1, &it, &ag, &dg);
@@ -154,6 +171,7 @@ static void pauses(void)
 	tisp_session_expo();
 	if (ev() != 2 * 1496)
 		bad = 1, printf("FAIL: unknown pause: EV %.0f\n", ev());
+	t31_ae_start.probe = 0;	/* judged */
 	/* a night exposure noted by one session does not live on in the next */
 	_ae_reg.data[0] = 1496; ae0_req_ag = 15872; ae0_req_dg = 4096;
 	restart(200);

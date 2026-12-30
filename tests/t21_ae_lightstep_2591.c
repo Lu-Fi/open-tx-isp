@@ -35,6 +35,7 @@ static void run1(uint32_t wmean)
 	memcpy(blk[4], blk[5], 16);
 }
 static double ev(void) { return blk[4][2] * (blk[4][1] / 1024.0) * (blk[4][3] / 1024.0); }
+static int ended, dark_;	/* runs that may be dark */
 static int pause_s;	/* session start: 1 = after a short pause, 2 = after a long one, 0 = kept exposure only */
 static int set_at, set_kind, set_bad;	/* openimp #2627: before this run 1 = manual integration time 200, 2 = AE target 90 */
 static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double lines, int old, int max_white, int max_settle)
@@ -58,6 +59,13 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 	if (!old && pause_s && tx_isp_ae_start_probe(&t21_ae_start, 1121, T21_AES_PROBE, it * (ag >> 10) * (dg >> 10))) {
 		blk[4][1] = 1024; blk[4][2] = 1121; blk[4][3] = T21_AES_PROBE << 10;
 	}
+	if (ended) {	/* the session ends before its first statistics count, the next one starts 2 s later */
+		t21_ae_start.live = 1;
+		tx_isp_ae_start_off(&t21_ae_start, 1000); tx_isp_ae_start_on(&t21_ae_start, 1200, 100); tx_isp_ae_start_arm(&t21_ae_start, 4);
+		if (tx_isp_ae_start_probe(&t21_ae_start, 1121, T21_AES_PROBE, blk[4][2] * (blk[4][3] >> 10) * (blk[4][1] >> 10))) {
+			blk[4][1] = 1024; blk[4][2] = 1121; blk[4][3] = T21_AES_PROBE << 10;
+		}
+	}
 	d[0] = d[1] = d[2] = d[3] = ev();
 	for (i = 1; i <= 90; i++) {
 		double e = d[0] / lines * TARGET;
@@ -67,7 +75,7 @@ static void scene(const char *n, uint32_t it, uint32_t ag, uint32_t dg, double l
 			mean = i;	/* .24: the first picture is black */
 
 		white += mean >= T21_AES_CLIP;
-		dark += mean < TARGET / 3 && !(pause_s == 2 && i < 3);
+		dark += mean < TARGET / 3 && i > dark_ && !(pause_s == 2 && i < 3);
 		if (mean > TARGET * 5 / 4 || mean < TARGET * 4 / 5)
 			settle = i;
 		d[0] = d[1]; d[1] = d[2]; d[2] = d[3];
@@ -114,6 +122,12 @@ int main(int argc, char **argv)
 	pause_s = 2;
 	scene("60 x, 30 s", 1121, 16384, 4096, 1196, old, 0, 8);
 	scene("20 x, 30 s", 1121, 16384, 4096, 3600, old, 0, 8);
+	for (ended = 0; !old && ended < 2; ended++) {
+		dark_ = 8;
+		scene(ended ? "dark, ended early" : "dark, 30 s", 1121, 16384, 4096, 1121 * 64, old, 0, 8);
+		dark_ = 0;
+	}
+	ended = 0;
 	for (set_at = 1; !old && set_at <= 9; set_at++)	/* openimp #2627: a restart in the same light with a setting in its first runs */
 		for (set_kind = 1; set_kind <= 2; set_kind++)
 			for (pause_s = 0; pause_s <= 2; pause_s++)

@@ -83,7 +83,7 @@ static void ck(const char *n, uint32_t f0, uint32_t it, uint32_t ag, uint32_t dg
 	}
 }
 static void run_ae(uint32_t it, uint32_t ag, uint32_t dg, uint32_t code)
-{ flag[0] = 0; res[0] = it; res[1] = ag; res[2] = dg; res[3] = 7; t23_aelift_it = it; t23_aelift_again = code; }
+{ flag[0] = 0; t23_ae_start.probe = 0; /* judged */ res[0] = it; res[1] = ag; res[2] = dg; res[3] = 7; t23_aelift_it = it; t23_aelift_again = code; }
 static void pause_(unsigned long t) { t23_aelift_stream_off(); jiffies += t; t23_aelift_session_open(); t23_aelift_start(); }
 int main(void)
 {

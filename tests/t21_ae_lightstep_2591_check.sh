@@ -23,7 +23,11 @@ PY
 	gcc -O1 -w -no-pie -I$T/b/x -I. -o $T/h t21_ae_lightstep_2591.c -lz
 }
 build $D/tx_isp_t21_adr_oem.inc ../driver/common/tx_isp_ae_start.h
+clean() {	# a fresh session starts without the state of an ended one
+	awk '/^static void t21_ae_session_start\(/{p=1} p{print} p&&/t21_ae_keep_start/{exit}' "$1" | grep -q '^	t21_ae_start_send = false;'
+}
 if [ "$1" != "--mutate" ]; then
+	clean $D/tx_isp_t21_recovered.c || { echo "$N: FAIL (t21_ae_start_send of an ended session)"; exit 1; }
 	timeout 60 $T/h || { echo "$N: FAIL"; exit 1; }
 	timeout 60 $T/h old > $T/old && { echo "$N: FAIL (the stock law passes too: the test sees nothing)"; exit 1; }
 	grep '^60 x' $T/old
@@ -54,6 +58,8 @@ m o.inc 's/T21_AES_FIRST	2U/T21_AES_FIRST	4U/'
 m o.inc 's/T21_AES_CLIP, T21_AES_WAIT) << sh;/T21_AES_CLIP, T21_AES_WAIT);/'
 m s.h 's/if (s->brief \&\& /if (0 \&\& /'
 # openimp #2627: a setting in the first runs, or in a converged AE
+m s.h 's/^	s->open = s->armed .*//'
+m s.h 's/if (s->quick \&\& !open) {/if (s->quick) {/'
 m r.c 's/^	if (trig == 1) {.*/	if (0) {/'
 m r.c 's/^	ACCESS_ONCE(force_trig) = 1;/	;/'
 m r.c 's/^		((u32 \*)_ae_stat)\[1\] = 0;/		;/'

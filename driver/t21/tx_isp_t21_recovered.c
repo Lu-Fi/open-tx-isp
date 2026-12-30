@@ -24024,6 +24024,7 @@ static void t21_ae_session_start(u32 height, u32 width)
 		lps = core->sensor->total_height * (core->fps >> 16) / (core->fps & 0xffff);
 	t21_ae_start.armed = 0;
 	t21_ae_start_first = false;
+	t21_ae_start_send = false;	/* nor of one that ended before its stream-on */
 	tx_isp_ae_start_on(&t21_ae_start, jiffies, HZ);
 	t21_adr_skip = 0;	/* a session that ended before its second ADR run leaves none for this one */
 	if (!t21_ae_keep_start(&t21_aek, width, height, lps, ACCESS_ONCE(t21_ae_session_keep) != 0))
