@@ -5,7 +5,7 @@
 # (tools/ko_emu/oracle_t21_adr_deep.py) gives the vendor the same s4 = 0 behind its prologue save and zeroes both
 # frames at entry.  Source guard (always): the readable rewrite (openimp #539) keeps s4 = 0 and frame word 188 = 0 at entry, the oracle keeps both harness fixes.
 # Oracle (T21_OEM_KO + T21_RECOVERED_O + T21_IQ_BIN = jxf23.bin + python3 unicorn/pyelftools, else SKIP): the
-# #1440 repro state is equal, and with NOSREG=1 (old harness) it differs again.  --mutate: the guard must fail.
+# #1440 repro state is equal, and it differs when the vendor starts with another word than 0 (POISON, openimp #1491).  --mutate: the guard must fail.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
 SRC=$H/../driver/t21/tx_isp_t21_adr_oem.inc
@@ -45,6 +45,10 @@ fi
 run() { ONLY=11 python3 "$ORA" "$T21_OEM_KO" "$T21_RECOVERED_O" tiziano_defog_algorithm --n 12 --seed 18871 --bin "$T21_IQ_BIN" --show 0 | tail -1; }
 r=$(run); echo "$r"
 case "$r" in *" 0 mismatches"*) ;; *) echo "t21_defog_uninit_1440_check: FAIL (repro state differs)"; exit 1;; esac
-# The old-harness check (NOSREG=1 NOZERO=1 must differ) relied on the lift's static frame keeping word 188 across
-# calls; the readable rewrite starts it at 0 per call, so both harnesses agree (openimp #539, 2026-12-22).
+# openimp #1491: the old-harness check (NOSREG=1 NOZERO=1 must differ) went blind when the readable rewrite started both
+# at 0.  Instead the vendor gets another word than 0 in s4 alone, then in its frame alone: the state must differ.
+for h in NOZERO NOSREG; do
+	r=$(export POISON=0x5a5a5a5a $h=1; run)
+	case "$r" in *" 1 mismatches"*) ;; *) echo "t21_defog_uninit_1440_check: FAIL (blind: POISON with $h=1: $r)"; exit 1;; esac
+done
 echo "t21_defog_uninit_1440_check: ok"

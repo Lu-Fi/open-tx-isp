@@ -208,6 +208,9 @@ if os.environ.get("PRINT_FN"):     # debug: entry a1..a3 + o32 stack words 4..8 
 # the entry of L_<fn>; the states with such a read are counted as "uninit-read" and compared.  Loads / stores are
 # decoded in a code hook (no mem hooks: Unicorn re-executes delay-slot stores); memcpy / memset (HLE) mark their
 # destination.  UNINIT=f,g overrides the function list, UNINIT_SHOW=1 prints frame word + pc, NOZERO=1 = old harness.
+# POISON=<word> (openimp #1491): the vendor frame and s4 start with this word instead of 0; a state that then differs
+# shows that the comparison sees the uninitialised reads at all.
+_PZ = int(os.environ.get("POISON", "0"), 0)
 UNIF = [False]; UNI = {}
 _RG = [getattr(__import__("unicorn.mips_const", fromlist=["x"]), "UC_MIPS_REG_%d" % r) for r in range(32)]
 def _umark(a0, n):
@@ -221,6 +224,7 @@ for _uf in (os.environ["UNINIT"].split(",") if os.environ.get("UNINIT") else COV
     def _ue(uc, ad, sz, ud, fs=_fs):
         f = V.get_reg(UC_MIPS_REG_SP) - fs; UNI.update(lo=f, hi=f + fs, w=set())
         if not os.environ.get("NOZERO"): V.write(f, bytes(fs))
+        if _PZ and not os.environ.get("NOZERO"): V.write(f, struct.pack("<I", _PZ) * (fs // 4))
     V.uc.hook_add(UC_HOOK_CODE, _ue, None, _vt + _ua, _vt + _ua)
     _of = [(O.symaddr["%s@%x" % (x.name, x["st_value"])], x["st_size"]) for x in O.elf.get_section_by_name(".symtab").iter_symbols()
            if x.name.startswith("frame.") and x["st_info"]["type"] == "STT_OBJECT" and x["st_size"] == _fs]
@@ -250,7 +254,7 @@ for _uf, _rl in UREG.items():
         _ua = VSYM[_uf][0] + _off - 4
         if struct.unpack("<I", V.uc.mem_read(_vt + _ua, 4))[0] != 0xafb400f8:
             sys.exit("oracle: %s+%#x is not sw s4,248(sp)" % (_uf, _off - 4))
-        V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud, r=_rg: V.set_reg(r, 0), None, _vt + _ua + 4, _vt + _ua + 4)
+        V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud, r=_rg: V.set_reg(r, _PZ), None, _vt + _ua + 4, _vt + _ua + 4)
 for _nm in ("memcpy", "memset"):
     if _nm in V.stubs:
         V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: _umark(V.get_reg(UC_MIPS_REG_A0), V.get_reg(UC_MIPS_REG_A2)),
