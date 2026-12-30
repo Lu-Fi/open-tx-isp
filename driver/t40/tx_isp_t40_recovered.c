@@ -24905,6 +24905,7 @@ static bool t40_ae_session_prepare(void)
          !t40_ae_ex.freeze && !t40_ae_ex.it_manual && !t40_ae_ex.again_manual && !t40_ae_ex.ispdgain_manual;
     keep = t40_ae_keep_start(&t40_aek, pi[0], pi[1], regtrace_t40_lines_per_s(), READ_ONCE(t40_ae_hw_hist_irqs), on);
     WRITE_ONCE(t40_adr_tone_left, on ? T40_AEK_TONE : 0U);
+    WRITE_ONCE(t40_lce_tone_left, on ? T40_AEK_TONE : 0U);
     if (on) {
         t40_ae_tune_on = false;   /* the next step is an OEM refresh: metered luma, no old history */
         t40_ae_tune_st.stable = 0;

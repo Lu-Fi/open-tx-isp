@@ -88,12 +88,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   on and off; the UV writer kept the state and the bank addresses of the session before. Both follow the buffers now, UV first, as
   in the stock driver. Only the direct graph is affected, not the default one. Host test with mutants; no camera run yet.
 
+## 2026-12-30: T40 a restart no longer lifts the mid-tones by 4 Y (openimp #2621, beyond vendor)
+
+- The first session after a module load was about 4 Y darker than all later ones at the same exposure (camera .184: 129.5, then 133.7).
+  The LCE moves the centre of a curve by one bin per changed histogram and skips the unchanged ones. Stock changes the histogram often
+  enough while its AE ramps up; with the kept exposure of #2533 the centres stopped on the way. No step with the LCE off (123.3, 123.4)
+  or with `ae_session_keep=0` (130.1, 130.3). While the kept exposure settles (at most 60 passes) every histogram counts and the centres
+  go to their place at once: 24 sessions, the first one included, 129.7 to 130.1 (spread 0.39 Y; stock 0.89 Y in 19 restarts).
+- `ae_session_keep=0` starts the LCE like stock.
+- Test: `t40_lce_start_2621_check`, red on the old code, 6 mutants.
+
 ## 2026-12-30: T40 the white balance starts from the defaults in every session (openimp #2621)
 
 - The AWB working block (60328 bytes) stayed from session to session. Stock frees it at the session end (`tisp_awb_main_deinit`
   0x2fc08) and copies its defaults into a new one at the next core init (0x31298). Camera .184, 3000 K, 20 to 24 streamer restarts:
-  stock 2999 to 3014 K in every session, open 3046 K in the first and 2829 to 2886 K in all later ones, with a brightness step
-  of 3 Y after the first restart.
+  stock 2999 to 3014 K in every session, open 3046 K in the first and 2829 to 2886 K in all later ones. With the fix 2999 to 3022 K
+  in 16 sessions, and the two groups of restarts with mid-tones 1.2 Y apart did not show again.
 - Test: `t40_awb_session_2621_check`, red on the old code, 4 mutants.
 
 ## 2026-12-30: T40 the anti-flicker setting reaches the ISP in every session (openimp #2625)
