@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-30: T20 / T10 manual white balance does not leak into the next automatic session (openimp #2634)
+
+- The first picture of a session has the white balance registers of the last one (#2606). After a session with manual white balance
+  these are the manual gains, but the first run of the automatic one took its statistics as if they were its own. It now applies its
+  last result first and skips that frame, as the change inside a session does. Test: `start_exposure_2533_check`. Host proof only.
+
 ## 2026-12-30: the night exposure survives a session that ends during its short start (openimp #2630, #2632, beyond vendor)
 
 - T10 / T20, T21, T23, T31, T32, T33: after a pause of more than 5 s a dark room starts with a short exposure and the first statistics
